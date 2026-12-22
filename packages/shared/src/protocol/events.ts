@@ -58,6 +58,7 @@ import * as titleDescriptionEvents from './titleDescriptionEvents.js'
 import * as aliasEvents from './aliasEvents.js'
 import * as mailEvents from './mailEvents.js'
 import * as groupEvents from './groupEvents.js'
+import * as marriageEvents from './marriageEvents.js'
 import * as boardEvents from './boardEvents.js'
 import * as forgeEvents from './forgeEvents.js'
 import * as renameRememberEvents from './renameRememberEvents.js'
@@ -758,6 +759,7 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   groupEvents.groupMembersEventSchema,
   groupEvents.groupSaidEventSchema,
   groupEvents.groupNoticeEventSchema,
+  ...marriageEvents.MARRIAGE_EVENT_SCHEMAS, // 결혼 결과·통지·사랑말(marriage-commands §3.5)
   // 게시판 목록·쓰기 허락·등록·글·삭제·관찰 통지(room-bulletin-boards G5) — 규칙은 boardEvents.ts 머리말이 담당한다.
   boardEvents.boardListingEventSchema,
   boardEvents.boardComposingEventSchema,

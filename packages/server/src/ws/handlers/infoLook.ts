@@ -19,6 +19,7 @@ import {
 import { judgeLookItem, type LookItemInput } from '../../info/lookItem.js'
 import { LOOK_MESSAGES } from '../../info/lookMessages.js'
 import { resolveCarriedObject, wornInSlotOrder } from '../../items/carriedTargetResolver.js'
+import { isMarried } from '../../marriage/marriageRules.js'
 import { hasFlag, XCLOSD } from '../../world/door.js'
 import { findExit } from '../../world/findExit.js'
 import { F_ISSET, MMALES, PBLIND, PINVIS, PKNOWA } from '../../world/hexFlags.js'
@@ -225,6 +226,7 @@ function selfResult(ctx: LookContext): CreatureResult {
     fighting: null,
     consider: 0,
     equipment: equipmentOf(inventory),
+    ...spouseOf(character),
   }
 }
 
@@ -246,7 +248,13 @@ function playerResult(ctx: LookContext, target: LiveCharacter): CreatureResult {
     fighting: null,
     consider: null,
     equipment: equipmentOf(inventory),
+    ...spouseOf(character),
   }
+}
+
+/** 기혼자의 배우자 이름(command2.c:178·240). 미혼이면 키를 싣지 않는다. */
+function spouseOf(character: LiveCharacter['character']): Pick<CreatureResult, 'spouse'> {
+  return isMarried(character) ? { spouse: character.spouseName } : {}
 }
 
 /** 착용품을 슬롯 오름차순으로(원본 `equip_list`의 `ready[]` 순서). */

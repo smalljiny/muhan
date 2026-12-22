@@ -226,6 +226,9 @@ export const characterSchema = z.strictObject({
   // 누적 접속 시간(선택, 초) — 오라클 lasttime[LT_HOURS].interval. 접속 중 벽시계 초를 20초마다 더하고 세션 종료에서
   // 정산한다. 나이 = 18 + floor(값/86400). 키 부재 = 0. backfill·스키마 버전 변경 없음.
   playedSeconds: z.int().min(0).max(PLAYED_SECONDS_MAX).optional(),
+  // 배우자 이름(선택) — 원본 key[2]의 "m"+이름에서 이름만 둔다. 문자열이면 기혼(PMARRI)이다.
+  // null·키 부재 = 미혼. backfill·스키마 버전 변경 없음.
+  spouseName: z.string().min(1).max(CHARACTER_NAME_MAX).nullable().optional(),
 })
 
 export type Character = z.infer<typeof characterSchema>

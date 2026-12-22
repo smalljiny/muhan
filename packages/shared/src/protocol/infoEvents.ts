@@ -4,6 +4,7 @@ import { healthResultSchema, infoSheetResultSchema } from './infoSheetEvents.js'
 import { appraiseResultSchema } from './appraiseEvents.js'
 import { playerTitleTextSchema } from './titleDescriptionCommands.js'
 import { helpResultSchema, welcomeResultSchema } from './helpDocs.js'
+import { marriageNameSchema } from './marriageEvents.js'
 
 /**
  * 정보 명령 결과 이벤트(info-compare-status-time 스펙 §3.3, 누구·사용자검색은 info-who-list 스펙 §3.3). events.ts가 상한에 가까워 merchantEvents.ts
@@ -146,6 +147,8 @@ const lookCreatureResultSchema = z
     equipment: z.array(
       z.strictObject({ slot: z.int().min(0).max(EQUIPMENT_SLOT_MAX), name: z.string() }),
     ),
+    // 배우자 이름(command2.c:178-181) — 미혼·몬스터는 키가 없다(marriage-commands §3.5).
+    spouse: marriageNameSchema.optional(),
   })
   .refine(hasConsiderUnlessPlayer, {
     path: ['consider'],

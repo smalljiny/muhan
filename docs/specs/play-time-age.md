@@ -76,7 +76,7 @@
 | 소비자 | 원본 | 상태 |
 |---|---|---|
 | 투표 21세 | `command11.c:197` | [`vote-ballot.md`](vote-ballot.md) |
-| 결혼·청혼 25세 | `command11.c:1134·1169` | 후속(#37) |
+| 결혼·청혼 25세 | `command11.c:1134·1169` | [`marriage.md`](marriage.md) |
 | 정보 접속시간 줄 | `command4.c:270-276` | 후속([`info-commands.md`](info-commands.md) H-D5) |
 | 사용자검색 나이 열 | `command5.c:535` | 후속([`info-commands.md`](info-commands.md) W4) |
 

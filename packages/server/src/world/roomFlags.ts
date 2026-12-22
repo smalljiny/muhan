@@ -91,3 +91,6 @@ export const RBANK = 39
 
 /** 기혼자 전용 방 — RONMAR bit 40(mtype.h:341 `결혼한 사람만 갈수 있음`). 봐 출구 엿보기 거부(command2.c:80). */
 export const RONMAR = 40
+
+/** 결혼식장 방 — RMARRI bit 41(mtype.h:342). 결혼 명령의 진입 게이트. 기준 월드 방 3299 `예식장`. */
+export const RMARRI = 41

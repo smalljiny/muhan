@@ -1,4 +1,5 @@
 import type { Character, ObjectInstance } from 'shared'
+import { isMarried } from '../marriage/marriageRules.js'
 import { FEMALE } from './flags.js'
 import type { WearActor } from './wear.js'
 
@@ -7,12 +8,12 @@ import type { WearActor } from './wear.js'
  *
  * - `class`·`level`·`race`·`alignment`는 문서 값을 그대로 쓴다.
  * - `gender`가 없으면 여성으로 본다. 오라클 성별 판정은 PMALES 유무라(`command3.c:68`) 미설정은 남성이 아니다.
- * - `married`는 늘 false다. 결혼 시스템이 아직 없어 모두 미혼이다.
+ * - `married`는 배우자 이름으로 판정한다. 원본은 착용할 때만 보므로(`command3.c:105`) 이혼해도 입은 것은 벗기지 않는다.
  *
  * 순수 함수다 — 입력 문서를 변형하지 않는다.
  */
 export function toWearActor(
-  character: Pick<Character, 'class' | 'level' | 'race' | 'alignment' | 'gender'>,
+  character: Pick<Character, 'class' | 'level' | 'race' | 'alignment' | 'gender' | 'spouseName'>,
 ): WearActor {
   return {
     class: character.class,
@@ -20,7 +21,7 @@ export function toWearActor(
     race: character.race,
     alignment: character.alignment,
     gender: character.gender ?? FEMALE,
-    married: false,
+    married: isMarried(character),
   }
 }
 

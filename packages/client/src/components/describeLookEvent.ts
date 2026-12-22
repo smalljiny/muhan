@@ -7,7 +7,7 @@
 // 보존한다(info:result는 MULTILINE_EVENT_TYPES).
 //
 // 조사 병기(스펙 §3.2): `%I%j "0"` → `은(는)`, `%M%j "3"` → `을(를)`, `%S%j "2"` → `와(과)`, `%S%j "1"` → `이(가)`.
-import type { ServerEvent } from 'shared/protocol'
+import { MARRIAGE_TEXT, type ServerEvent } from 'shared/protocol'
 
 import { obscuredRoomLines } from './obscuredRoomText'
 import { WEAR_SLOT_ORDER } from './wearSlots'
@@ -124,6 +124,8 @@ function describeCreature(event: CreatureLook): string {
   const he = event.male ? '그' : '그녀'
   // c2:169 거울 / c2:174·238 `당신은 %M%j 봅니다.`("3" → 을(를)).
   const out = [event.mirror ? CREATURE_MIRROR : `당신은 ${event.name}을(를) 봅니다.`]
+  // c2:178·240 — 기혼자 줄은 첫 줄 바로 뒤다. 미혼과 몬스터는 spouse가 없다.
+  if (event.spouse !== undefined) out.push(MARRIAGE_TEXT.spouseLine(he, event.spouse))
   if (event.subject === 'monster') {
     // c2:185·187
     out.push(event.description === '' ? CREATURE_NO_DESCRIPTION : event.description)

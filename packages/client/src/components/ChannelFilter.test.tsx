@@ -6,7 +6,7 @@ import { ChannelFilter } from './ChannelFilter'
 import { CHAT_STREAM_CHANNELS } from './streamChannel'
 import type { ChatStreamChannel } from './streamChannel'
 
-const LABELS = ['말', '표현', '감정표현', '외침', '이야기', '그룹말', '잡담', '환호', '공지']
+const LABELS = ['말', '표현', '감정표현', '외침', '이야기', '그룹말', '사랑말', '잡담', '환호', '공지']
 
 function renderFilter(hiddenIds: readonly ChatStreamChannel[] = []) {
   const user = userEvent.setup()
@@ -18,7 +18,7 @@ function renderFilter(hiddenIds: readonly ChatStreamChannel[] = []) {
 }
 
 describe('ChannelFilter', () => {
-  it('renders the nine channel checkboxes in order inside the named group', () => {
+  it('renders the ten channel checkboxes in order inside the named group', () => {
     const { group, checkbox } = renderFilter()
 
     // toEqual은 DOM 노드를 구조로 비교해 순서가 바뀌어도 통과하므로 자리마다 toBe로 같은 요소인지 본다.
