@@ -44,6 +44,7 @@ function setup(present: readonly Character[] = [], opts: { withStore?: boolean }
   const sendToCharacter = vi.fn((id: string, event: ServerEvent) => {
     order.push(`send:${event.type}`)
     received.push({ id, event })
+    return true
   })
   const logger = { error: vi.fn(), warn: vi.fn() }
   const innerPlace = vi.fn((l: LiveCharacter) => {

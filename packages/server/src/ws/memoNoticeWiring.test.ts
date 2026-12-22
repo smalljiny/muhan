@@ -37,6 +37,7 @@ function setup(memos: readonly StoredMemo[] = [memo(1), memo(2), memo(3)]) {
   })
   const sendToCharacter = vi.fn<MemoDeliveryDeps['sendToCharacter']>(() => {
     order.push('send')
+    return true
   })
   const logger = { error: vi.fn() }
   const isCurrentBatch = vi.fn(() => {
@@ -100,9 +101,12 @@ describe('deliverMemos — 전달', () => {
 })
 
 describe('deliverMemos — 보내지 못한 메모', () => {
-  it('송신 함수가 false를 돌려주면 지우지 않고 오류로 기록하지도 않는다', async () => {
+  it.each([
+    { name: 'false(소켓 없음)', sent: false },
+    { name: '값 없음(전송 없는 조립)', sent: undefined },
+  ])('송신 함수가 $name을 돌려주면 지우지 않고 오류로 기록하지도 않는다', async ({ sent }) => {
     const s = setup()
-    s.sendToCharacter.mockReturnValue(false)
+    s.sendToCharacter.mockReturnValue(sent)
     await s.run()
     expect(s.sendToCharacter).toHaveBeenCalledTimes(1)
     expect(s.store.deleteDelivered).not.toHaveBeenCalled()

@@ -9,7 +9,7 @@ import { safeLogError, type IsolateLogger } from './isolate.js'
  *
  * - 남긴 순 목록을 `memo:delivered` 한 건으로 보낸 뒤 **보낸 `_id`만** 지운다. 조회 뒤 들어온 메모는 남는다.
  * - 조회가 풀린 때 같은 배치가 아니면 보내지도 지우지도 않는다 — 다음 배치가 다시 전달한다.
- * - 송신이 던지거나 소켓이 없어 건너뛰면(false) 지우지 않는다. link-dead 유예 동안은 라이브 엔트리가 남아
+ * - 송신이 던지거나 true를 돌려주지 않으면(소켓 없음 등) 지우지 않는다. link-dead 유예 동안은 라이브 엔트리가 남아
  *   배치 판정만으로는 끊긴 연결을 가르지 못한다. 그래서 전달은 최소 한 번이다(드물게 중복).
  * - 알려진 한계: 소켓이 닫히는 중이거나 송신 버퍼 상한을 넘어 `safeSend`가 버린 이벤트는 알 수 없어 지운다.
  */
@@ -17,7 +17,7 @@ import { safeLogError, type IsolateLogger } from './isolate.js'
 /** 메모 전달이 쓰는 의존. */
 export interface MemoDeliveryDeps {
   readonly store: Pick<MemoStore, 'listForRecipient' | 'deleteDelivered'>
-  /** 소켓에 넘기지 못했으면 false. 묶음의 타입은 void라 결과를 `unknown`으로 받아 false만 가른다. */
+  /** 소켓에 넘겼으면 true. 묶음의 타입은 void라 결과를 `unknown`으로 받고, true가 아니면 못 보낸 것으로 본다. */
   readonly sendToCharacter: (characterId: string, event: ServerEvent) => unknown
   readonly logger: IsolateLogger
 }
@@ -39,7 +39,7 @@ export async function deliverMemos(
       type: 'memo:delivered',
       memos: docs.map(toMemoView),
     })
-    if (sent === false) return
+    if (sent !== true) return
     await store.deleteDelivered(
       characterId,
       docs.map((doc) => doc._id),
