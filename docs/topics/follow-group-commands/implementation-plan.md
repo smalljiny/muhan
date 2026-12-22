@@ -473,28 +473,29 @@ COMMIT_MSG
   Refs #37
   ```
 
-### [ ] Story 7: 입력란 따라·내보내·그룹·그룹말 해석과 결과 표시
+### [x] Story 7: 입력란 따라·내보내·그룹·그룹말 해석과 결과 표시
 
 - **Type**: tdd
 - **Goal**: 입력란 네 동사가 와이어 명령을 보내고(정상 줄은 `bad_payload` 없음), 결과·통지 이벤트를 `GROUP_TEXT` 원문으로 그린다(G5, §3.9, D14).
 - **Tasks**:
-  - [ ] T7.1 — Add interpretGroupCommand and interpretGroupSay with local rejects
+  - [x] T7.1 — Add interpretGroupCommand and interpretGroupSay with local rejects
     - 새 `packages/client/src/commandLine/interpretGroupCommand.ts`(< 100줄): 스펙 §3.9 표. `GROUP_LOCAL_REJECT`(`followNoArgs`·`followNotHere`·`loseNotFollower`는 `GROUP_TEXT` 참조, 상한 초과는 `CHAT_LOCAL_REJECT.tooLong`과 같은 문구). `follow`·`lose`는 첫 인자만 `toArgNameForm`, 서수 범위 밖 로컬 거부, `나`는 그대로. `interpretGroupSay(head)`는 빈 문자열도 `group:say{text: ''}`, 상한 판정은 `groupSayCommandSchema.shape.text.safeParse`.
     - `interpretCommandLine.ts`: import 1(:29 뒤), `HANDLERS` `['ignore', …]`(:136) 뒤 `follow`·`lose`·`group` 3행, `ply_aliases` 분기(:171) 뒤 `if (handlerName === 'gtalk') return interpretGroupSay(chatHeadOf(line))`.
     - `interpretCommandLine.test.ts` G7(46행 교체).
     - 새 테스트 `interpretGroupCommand.test.ts`(동사 넷 × 인자 0·1·2개, `따라`·`내보내`·`그룹`·`무리`·`그룹말`·`무리말`·`=` 각각, 서수 0·1·99·100, `나`, 빈 그룹말, `CHAT_TEXT_MAX`·+1)와 `interpretGroupCommand.property.test.ts`(동사가 일곱 입력 중 하나인 임의 줄은 passthrough가 아니고, 명령이면 `clientCommandSchema` 통과 — `bad_payload` 없음, 거부면 문구가 `GROUP_LOCAL_REJECT` 값 안).
-  - [ ] T7.2 — Render group events with describeGroupEvent and preserve alignment
+  - [x] T7.2 — Render group events with describeGroupEvent and preserve alignment
     - 새 `packages/client/src/components/describeGroupEvent.ts`(< 130줄): 스펙 §3.9 표. `m` = `name`이 있으면 `${name}님`, null이면 `누군가`. `group:members`는 `groupHeader` 뒤 대장 줄 `'  ' + padLegacyStart(label, 14) + '  체력:' + String(hp).padStart(4) + ' 도력:' + String(mp).padStart(4) + ' (대장)'`, 그룹원 줄은 꼬리표 없이, `label` = `이름(*)님`/`이름님`/`누군가`. 줄은 `\n`으로 잇는다. 다른 이벤트는 `undefined`.
     - `describeEvent.ts`: import 1(:172 뒤), `mailText` 분기(:299) 뒤 2줄. `EventLog.tsx`: `'finger:result',`(:55) 뒤 `'group:members',`.
     - 새 테스트 `describeGroupEvent.test.ts`: 모든 이벤트·notice kind 여덟·갈래 문구가 `GROUP_TEXT`와 같음, `group:followed` 두 갈래·둘 다, 14바이트 맞춤(한글 이름·ASCII 이름·14바이트 초과 미절단), `%4d`(4자리 초과), `(*)`·`누군가`·가림 조사(`누군가이`). 새 테스트 `EventLog.group.test.tsx`: `group:members` 행 `code` 요소 `style.whiteSpace === 'pre-wrap'`, `group:said` 행은 style 없음.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령 모두 exit 0
-  - [ ] `grep -cE "\['(follow|lose|group)'," packages/client/src/commandLine/interpretCommandLine.ts` 출력 3, `grep -cE "handlerName === 'gtalk'" packages/client/src/commandLine/interpretCommandLine.ts` 출력 1
-  - [ ] 동사 표·토크나이저 보존 검증: `git diff --exit-code "$MB" -- packages/client/src/commandLine/oracleVerbTable.ts packages/client/src/commandLine/tokenizeCommandLine.ts packages/client/src/commandLine/argForms.ts packages/client/src/components/legacyPad.ts` exit 0
-  - [ ] `wc -l < packages/client/src/components/describeEvent.ts` 출력이 800 미만
-  - [ ] knip 검증: P-V knip 명령이 출력 없음, exit 1
-  - [ ] P-A: `interpretCommandLine.test.ts` 1(46), 그 밖 이 Story 기존 파일 삭제 0
-  - [ ] P-L(Story 7 행)·P-F(`EventLog.tsx` 제외)·P-G·P-T(G7만)·P-X 통과
+  - [x] P-V 다섯 명령 모두 exit 0
+  - [x] `grep -cE "\['(follow|lose|group)'," packages/client/src/commandLine/interpretCommandLine.ts` 출력 3, `grep -cE "handlerName === 'gtalk'" packages/client/src/commandLine/interpretCommandLine.ts` 출력 1
+  - [x] 동사 표·토크나이저 보존 검증: `git diff --exit-code "$MB" -- packages/client/src/commandLine/oracleVerbTable.ts packages/client/src/commandLine/tokenizeCommandLine.ts packages/client/src/commandLine/argForms.ts packages/client/src/components/legacyPad.ts` exit 0
+  - [x] `wc -l < packages/client/src/components/describeEvent.ts` 출력이 800 미만
+  - [x] knip 검증: P-V knip 명령이 출력 없음, exit 1
+  - [x] P-A: `interpretCommandLine.test.ts` 1(46), 그 밖 이 Story 기존 파일 삭제 0
+  - [x] P-L(Story 7 행)·P-F(`EventLog.tsx` 제외)·P-G·P-T(G7만)·P-X 통과
+- **Done**: 4e4bf9aa175c36b7fda4c24aa283c5912fc981eb
 - **Commit**: `feat(client): 입력란 따라·내보내·그룹·그룹말을 보내고 결과를 원문으로 그린다`
   ```
   입력란의 따라·내보내·그룹·그룹말 동사를 와이어 명령으로 해석하고,

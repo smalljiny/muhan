@@ -23,6 +23,10 @@
 | `burn` (태워·소각) — 아홉 동사 밖, #343 | `global.c:369-370` | `command2.c:1692-1754` | 0 / 1+ (첫 인자만) | 인자 없음은 로컬 거부 "무엇을 태우시려구요?", 서수 1~99 밖은 "당신은 그런것을 갖고 있지 않습니다.", 그 밖은 `item:incinerate{target, ordinal?}`(기준은 [`item-burn-appraise.md`](item-burn-appraise.md) §입력란 해석) |
 | `info_obj` (감정) — 아홉 동사 밖, #343 | `global.c:385` | `command3.c:958-1045` | 0 / 1+ (첫 인자만) | 인자 없음도 `info:query{action:'appraise', target:''}`(직업 검사가 먼저), 서수 1~99 밖만 로컬 거부 "당신은 그런것을 갖고 있지 않습니다." (기준은 [`item-burn-appraise.md`](item-burn-appraise.md)) |
 | `trade` (교환) — 아홉 동사 밖, #343 | `global.c:360` | `command10.c:664-790` | 2+ (둘째까지) | `item:trade{target, ordinal?, trader, traderOrdinal?}`. 인자 0개는 "누구와 교환하시려구요?", 1개는 사용법, 서수 1~99 밖은 몬스터·아이템 순으로 로컬 거부(기준은 [`item-trade.md`](item-trade.md) §입력란 해석) |
+| `follow` (따라) — 아홉 동사 밖, #37 | `global.c:279` | `command4.c:626-718` | 0 / 1+ (첫 인자만) | `group:follow{target, ordinal?}`(`나`도 그대로 보낸다). 인자 없음은 "누구를 따라 가시고 싶으세요?", 서수 1~99 밖은 "그런 사람은 여기 없습니다."로 로컬 거부(기준은 [`follow-group.md`](follow-group.md) §입력란 해석) |
+| `lose` (내보내) — 아홉 동사 밖, #37 | `global.c:280` | `command4.c:728-808` | 0 / 1+ (첫 인자만) | 인자 없음은 `group:lose`(내 대장을 떠난다), 있으면 `group:lose{target, ordinal?}`. 서수 1~99 밖은 "그 사람은 당신을 따라다니고 있지 않습니다."로 로컬 거부(기준은 [`follow-group.md`](follow-group.md) §입력란 해석) |
+| `group` (그룹·무리) — 아홉 동사 밖, #37 | `global.c:281-282` | `command4.c:817-871` | 무시 | `group:list`(기준은 [`follow-group.md`](follow-group.md)) |
+| `gtalk` (그룹말·무리말·=) — 아홉 동사 밖, #37 | `global.c:328-330` | `command10.c:244-318` | 동사 앞 원문 | `group:say{text}`. 빈 본문도 보내 서버가 원본 순서(그룹 없음 → 빈 본문)로 거부하고, 상한 초과만 로컬 거부한다(기준은 [`follow-group.md`](follow-group.md) §입력란 해석) |
 | `forge` (제련) — 아홉 동사 밖, #345 | `global.c:373` | `command7.c:669-861` | 무시 | `forge:open{variant:'forge'}`. 이어지는 종류·재료·담금질·이름·확인은 composer `forge` 갈래가 묻는다(기준은 [`smithy-forge.md`](smithy-forge.md)) |
 | `newforge` (무기만들기) — 아홉 동사 밖, #345 | `global.c:374` | `command7.c:871-1103` | 무시 | `forge:open{variant:'newforge'}`(기준은 [`smithy-forge.md`](smithy-forge.md)) |
 | `chg_name` (명명) — 아홉 동사 밖, #346 | `global.c:384` | `command8.c:1021-1103` | 2+ (원문 재해석) | 인자 2개 미만은 로컬 거부 "어떤 물건을 무슨 이름으로 바꾸고 싶으세요? <물건> [#] <이름> 명명". 원문 줄의 둘째 단어 숫자를 서수로 읽고(1~99 밖은 "그런 물건은 없어요.") 나머지를 이름 금지 문자 제거·79바이트 절단해 `item:rename{target, ordinal?, name}`(공백만 남으면 빈 이름, 빈 이름도 송신, 기준은 [`growth-personal-commands.md`](growth-personal-commands.md)) |
@@ -148,7 +152,7 @@
 |---|---|
 | #347 안내·공동체 | `talk`(대화), `vote`(투표), `welcome`(환영), `help`(도움말·?) |
 | #37 E7 — post-office-mail | `postsend`(편지보내기), `postread`(편지받기), `postdelete`(편지삭제) |
-| #37 E7 — family-marriage-follow | `family`·`out_family`·`fm_out`·`family_talk`·`family_who`·`family_member`·`family_news`·`list_family`·`boss_family`(패거리 계열·가입허가), `call_war`(선전포고), `marriage`(결혼), `divorce`(이혼), `invite`(초대), `m_send`(사랑말), `follow`(따라), `lose`(내보내), `group`(그룹·무리), `gtalk`(그룹말·무리말·=) |
+| #37 E7 — family-marriage-follow | `family`·`out_family`·`fm_out`·`family_talk`·`family_who`·`family_member`·`family_news`·`list_family`·`boss_family`(패거리 계열·가입허가), `call_war`(선전포고), `marriage`(결혼), `divorce`(이혼), `invite`(초대), `m_send`(사랑말) |
 | DM·빌더 명령 트랙 | `*`로 시작하는 `dm_*` 계열 전부, `notepad`, `list_act`, `list_enm`, `list_charm` |
 
 목록은 병행 토픽이 병합되면 줄어든다(예: post-office-mail이 `post*` 세 handler를 더한다). 진행 대조는 #206에서 한다.
