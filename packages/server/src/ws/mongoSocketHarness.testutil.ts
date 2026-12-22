@@ -9,6 +9,7 @@ import { BankRepository } from '../repo/bankRepository.js'
 import { MailRepository } from '../repo/mailRepository.js'
 import type { MailStore } from '../mail/mailStore.js'
 import type { BoardStore } from '../board/boardStore.js'
+import type { MemoStore } from '../memo/memoStore.js'
 import { WorldRepository } from '../repo/worldRepository.js'
 import { ObjectRepository, type ObjectRepositoryLogger } from '../repo/objectRepository.js'
 import type { ObjectTemplateIndex } from '../items/objectTemplate.js'
@@ -119,6 +120,7 @@ export function buildMongoSocketApp(
   board?: { readonly store: BoardStore },
   // 템플릿 인덱스(대장간 900~904 등) — 주면 묶음 `objectTemplates`로 싣는다.
   objectTemplates?: ObjectTemplateIndex,
+  memo?: { readonly store: MemoStore },
 ): MongoSocketApp {
   const worldGraph = new Map<number, RoomNode>(rooms.map((room) => [room.roomId, room]))
   const clock = new FakeClock()
@@ -155,6 +157,7 @@ export function buildMongoSocketApp(
     ...(mail === undefined ? {} : { mailStore: mail.store }),
     ...(board === undefined ? {} : { boardStore: board.store }),
     ...(objectTemplates === undefined ? {} : { objectTemplates }),
+    ...(memo === undefined ? {} : { memoStore: memo.store }),
   }
 
   const sessionAuth = new InMemorySessionAuthAdapter({

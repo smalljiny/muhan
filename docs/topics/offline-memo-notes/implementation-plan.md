@@ -308,27 +308,28 @@ grep -nE 'PROTOCOL_VERSION = [0-9]+' docs/specs/transport-protocol.md
   Refs #206
   ```
 
-### [ ] Story 6: 접속 때 메모 전달과 알림 사슬
+### [x] Story 6: 접속 때 메모 전달과 알림 사슬
 - **Type**: tdd
 - **Goal**: 새 배치마다 받는 사람의 메모를 남긴 순 최대 40건 `memo:delivered` 한 건으로 보낸 뒤 보낸 `_id`만 지우고, 같은 사슬에서 편지 알림을 그 뒤에 돌린다(G2, D7·D15, 스펙 §3.4).
 - **Tasks**:
-  - [ ] T6.1 — Create ws/memoNoticeWiring.ts with a never-rejecting deliverMemos
+  - [x] T6.1 — Create ws/memoNoticeWiring.ts with a never-rejecting deliverMemos
     - `deliverMemos(deps: {store: Pick<MemoStore, 'listForRecipient' | 'deleteDelivered'>, sendToCharacter, logger}, characterId, isCurrentBatch): Promise<void>` — `async` 함수 본문 전체를 try/catch로 감싸 동기 throw도 reject도 밖으로 내지 않는다.
     - 순서: 조회 → 0건이면 끝 → `isCurrentBatch()` 거짓이면 송신·삭제 없이 끝 → `sendToCharacter(characterId, {type: 'memo:delivered', memos: docs.map(toMemoView)})`(throw면 삭제 없이 끝, false를 돌려주면 소켓이 없어 보내지 못한 것이라 삭제 없이 끝 — 계획 정정) → `deleteDelivered(characterId, docs의 _id)`. 오류는 `safeLogError(logger)`로 `{err, characterId}`만 기록한다.
-  - [ ] T6.2 — Chain memo delivery before the mail notice in withMailNotice
+  - [x] T6.2 — Chain memo delivery before the mail notice in withMailNotice
     - `mailStore`와 `memoStore`가 **모두** 없을 때만 같은 참조를 돌려준다(`:19` 조건 수정, `:15` JSDoc 문장 수정).
     - `memoStore`가 없으면 편지 알림 조회를 지금처럼 `place` 안에서 동기로 부른다 — 기존 테스트의 `order === ['place', 'hasLetters']`가 그대로 통과해야 한다. `notify` 첫머리에 `mailStore`가 없으면 반환하는 가드 1줄을 더한다.
     - `memoStore`가 있으면 `:53` 호출을 `void deliverMemos(…, () => generations.get(characterId) === generation && castDeps.liveRegistry.get(characterId) !== undefined).then(() => notify(characterId, generation))`로 바꾼다. `deliverMemos`가 reject하지 않으므로 메모 단계가 실패해도 편지 단계가 돈다.
     - 머리 JSDoc에 원본 R3 → R4 순서(`player.c:243-253`)와 메모 사슬을 추가 줄로 적는다. `worldNoticeWiring.ts`는 바꾸지 않는다.
     - 계획 정정(2026-12-22, hub 승인): Story 6 리뷰에서 메모 유실이 재현됐다. 조회 중 소켓이 끊기면 link-dead 유예 동안 라이브 엔트리가 남아 `isCurrentBatch`가 참이고, `createSendToCharacter`는 소켓이 없어 조용히 끝나 보내지 못한 메모가 지워졌다. `roomChannelPortAssembly.ts`의 `createSendToCharacter`가 전송 여부를 돌려주게 해 막는다. `plugin.ts`의 `safeSend`는 동결을 유지하므로 소켓 CLOSING·버퍼 상한 초과로 버려지는 창은 남으며, S9에서 `## 메모` 절의 "알려진 한계"로 적는다. 스펙은 고치지 않는다.
-  - [ ] T6.3 — Add chain tests to mailNoticeWiring.test.ts without touching existing cases
+  - [x] T6.3 — Add chain tests to mailNoticeWiring.test.ts without touching existing cases
     - 기존 `setup`·케이스는 그대로 두고, 파일 끝에 메모 저장소용 setup 헬퍼와 `describe` 블록을 더한다(삭제 0).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/memoNoticeWiring.test.ts src/ws/mailNoticeWiring.test.ts` 통과. `memoNoticeWiring.test.ts` 포함 케이스: 0건이면 송신·삭제 0; 3건이면 남긴 순 `memo:delivered` 1건 뒤 그 세 `_id`로 `deleteDelivered` 1회; `isCurrentBatch` 거짓이면 송신·삭제 0; 송신 throw → 삭제 0·`logger.error` 1회; 조회 reject·조회 동기 throw·삭제 reject 모두 반환 Promise가 resolve되고 `logger.error` 인자에 본문 없음; `logger.error`가 던져도 resolve. `mailNoticeWiring.test.ts` 추가 블록 포함 케이스: 두 저장소 모두 없으면 같은 참조, `memoStore`만 있어도 감쌈, 메모 조회를 늦게 풀어도 송신 순서가 `memo:delivered` → `mail:waiting`, 메모 조회 reject 뒤에도 `mail:waiting` 1회, rebind면 메모 조회 0회, 조회 중 끊었다 다시 배치되면 새 배치 몫으로 한 번만 전달. 조회 중 소켓이 끊기면(라이브 엔트리는 남음) `deleteDelivered` 0회이고 다음 새 배치가 전달. 송신 함수가 false면 삭제 0·로그 0, `createSendToCharacter`의 반환값(바인딩 없음·소켓 없음 false, 전송 true). 기존 케이스 전부 수정 없이 통과.
-  - [ ] `pnpm --filter server test`·`pnpm -r type-check`·`pnpm -r lint` 통과(P-S 적용).
-  - [ ] P-L: `mailNoticeWiring.ts` ≤ 84, `memoNoticeWiring.ts` < 90, `mailNoticeWiring.test.ts` < 450.
-  - [ ] P-A: `ALLOW_RE`·DR 검사, `git diff --numstat "$MB" -- packages/server/src/ws/mailNoticeWiring.test.ts | awk '$2 != 0'` 출력 0, `mailNoticeWiring.ts` 삭제 열 3(6 이하, 3 초과분은 보고서에 줄별 사유).
-  - [ ] P-F 출력 0·exit 0(특히 `worldNoticeWiring.ts`·`plugin.ts`·`ws/fsm/sessionFsm.ts`), P-W 두 출력 일치·`console.` 추가 없음.
+  - [x] `pnpm --filter server exec vitest run src/ws/memoNoticeWiring.test.ts src/ws/mailNoticeWiring.test.ts` 통과. `memoNoticeWiring.test.ts` 포함 케이스: 0건이면 송신·삭제 0; 3건이면 남긴 순 `memo:delivered` 1건 뒤 그 세 `_id`로 `deleteDelivered` 1회; `isCurrentBatch` 거짓이면 송신·삭제 0; 송신 throw → 삭제 0·`logger.error` 1회; 조회 reject·조회 동기 throw·삭제 reject 모두 반환 Promise가 resolve되고 `logger.error` 인자에 본문 없음; `logger.error`가 던져도 resolve. `mailNoticeWiring.test.ts` 추가 블록 포함 케이스: 두 저장소 모두 없으면 같은 참조, `memoStore`만 있어도 감쌈, 메모 조회를 늦게 풀어도 송신 순서가 `memo:delivered` → `mail:waiting`, 메모 조회 reject 뒤에도 `mail:waiting` 1회, rebind면 메모 조회 0회, 조회 중 끊었다 다시 배치되면 새 배치 몫으로 한 번만 전달. 조회 중 소켓이 끊기면(라이브 엔트리는 남음) `deleteDelivered` 0회이고 다음 새 배치가 전달. 송신 함수가 false면 삭제 0·로그 0, `createSendToCharacter`의 반환값(바인딩 없음·소켓 없음 false, 전송 true). 기존 케이스 전부 수정 없이 통과.
+  - [x] `pnpm --filter server test`·`pnpm -r type-check`·`pnpm -r lint` 통과(P-S 적용).
+  - [x] P-L: `mailNoticeWiring.ts` ≤ 84, `memoNoticeWiring.ts` < 90, `mailNoticeWiring.test.ts` < 450.
+  - [x] P-A: `ALLOW_RE`·DR 검사, `git diff --numstat "$MB" -- packages/server/src/ws/mailNoticeWiring.test.ts | awk '$2 != 0'` 출력 0, `mailNoticeWiring.ts` 삭제 열 3(6 이하, 3 초과분은 보고서에 줄별 사유).
+  - [x] P-F 출력 0·exit 0(특히 `worldNoticeWiring.ts`·`plugin.ts`·`ws/fsm/sessionFsm.ts`), P-W 두 출력 일치·`console.` 추가 없음.
+- **Done**: fef262435ce7298fafa9c1d46d9cc22d46476d50
 - **Commit**: `feat(server): 접속 때 메모를 편지 알림보다 먼저 전달하고 지운다`
   ```
   새 배치마다 받는 사람의 메모를 남긴 순 최대 40건 한 이벤트로 보내고 보낸
