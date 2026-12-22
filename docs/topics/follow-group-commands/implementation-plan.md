@@ -260,38 +260,39 @@ COMMIT_MSG
 
 ## Story List
 
-### [ ] Story 1: 추종·그룹 와이어 명령·이벤트와 클라이언트 전수 분류·그룹말 채널
+### [x] Story 1: 추종·그룹 와이어 명령·이벤트와 클라이언트 전수 분류·그룹말 채널
 
 - **Type**: tdd
 - **Goal**: 문구 표 `GROUP_TEXT`, 명령 4·이벤트 5 스키마를 공유 프로토콜에 더해 PROTOCOL을 71로 올리고, 클라이언트 이벤트 전수 표와 채널 표시 필터의 새 채널 `그룹말`에 분류를 넣는다(G5 와이어·채널, §3.4·§3.9 채널, D12·D13·D15).
 - **Tasks**:
-  - [ ] T1.1 — Create groupText.ts with the GROUP_TEXT oracle message table
+  - [x] T1.1 — Create groupText.ts with the GROUP_TEXT oracle message table
     - 새 `packages/shared/src/protocol/groupText.ts`(< 90줄): 스펙 §3.4 `GROUP_TEXT` 표의 키 전부(`followNoArgs`~`followerLeft`, 함수형 키는 `(n: string) => string`). 항목마다 원본 줄 번호 주석. 원문 띄어쓰기 차이(`따라 다니지`/`따라다니지`, `속해 있지`/`속해있지`)를 그대로 둔다(D8).
     - 새 테스트 `groupText.test.ts`: 키 집합 정확 일치(`Object.keys(GROUP_TEXT).sort()`), 고정 문구 전부와 함수형 문구(`'가람'`·`'누군가'` 인자)를 스펙 표와 문자 단위 대조(`it.each`, 행 이름에 `// command4.c:<줄>`).
-  - [ ] T1.2 — Create groupCommands.ts with the four group command schemas
+  - [x] T1.2 — Create groupCommands.ts with the four group command schemas
     - 새 `packages/shared/src/protocol/groupCommands.ts`(< 90줄): `group:follow{target 1..32, ordinal? 1..99, id?}`(`item:give` 지목 형태), `group:lose{target?, ordinal?, id?}`(target 없이 ordinal이면 refine 거부), `group:list{id?}`, `group:say{text 0..CHAT_TEXT_MAX, id?}`(빈 문자열 허용, 금지 문자 규칙은 `chatGlobalCommandSchema.shape.text`와 같은 판정에서 최소 길이만 0). 모두 `z.strictObject`.
     - 새 테스트 `groupCommands.test.ts`: 경계(target 1·32·33자, ordinal 0·1·99·100), `나` 통과, `group:lose` 서수 단독 거부, 빈 `group:say.text` 통과, `CHAT_TEXT_MAX`+1 거부, 여분 키 거부.
-  - [ ] T1.3 — Create groupEvents.ts with the five group event schemas
+  - [x] T1.3 — Create groupEvents.ts with the five group event schemas
     - 새 `packages/shared/src/protocol/groupEvents.ts`(< 150줄): 스펙 §3.4 형태. 이름 필드는 `chatEvents.ts`의 이름 규칙(1..`CHARACTER_NAME_MAX` + `containsForbiddenNameChars` refine), 본문은 채팅 본문 규칙(1..`CHAT_TEXT_MAX` + `containsForbiddenChatChars` refine)을 이 파일 안에서 같은 판정으로 만든다(`chatEvents.ts`의 비공개 함수는 동결이라 import하지 않는다). `group:followed`는 둘 다 null이면 refine 거부. `group:said`의 `speakerCharacterId`·`speakerName`은 함께 null이거나 함께 문자열. `group:notice.notice`는 kind 8개 판별 union. 모두 correlationId 없음.
     - 새 테스트 `groupEvents.test.ts`: 이벤트별 정상·여분 키·null 조합·kind 여덟 각각, `group:members`의 hp·mp 정수, `GroupMemberView` strict.
-  - [ ] T1.4 — Register group schemas in unions, re-export, bump PROTOCOL to 71
+  - [x] T1.4 — Register group schemas in unions, re-export, bump PROTOCOL to 71
     - `commands.ts`: import 1(:19 뒤) + union 주석 1 + 4(:753 뒤). `events.ts`: import 1(:58 뒤) + union 주석 1 + 5(:745 뒤). `index.ts` :379 뒤 export 블록 셋.
     - `version.ts`: 100행 뒤 ` *` + 71 단락("71 — follow-group-commands: 추종·그룹 명령 group:follow·group:lose·group:list·group:say와 이벤트 group:followed·group:lost·group:members·group:said·group:notice. 판별 union variant 아홉 추가로 구버전이 거부한다. 병합 직전 develop 값(70) + 1이며, 앞서면 develop + 1로 다시 매긴다(D13).") 삽입, 102행 값 71. `version.test.ts` 5·6행, `index.test.ts:97`.
     - 새 테스트 `groupWire.test.ts`: 명령 넷이 `clientCommandSchema`, 이벤트 다섯이 `serverEventSchema`를 통과·거부(기존 union 테스트는 고치지 않는다).
-  - [ ] T1.5 — Classify group events in client exhaustive tables and add 그룹말 channel
+  - [x] T1.5 — Classify group events in client exhaustive tables and add 그룹말 channel
     - `combatLogFilter.ts` :193 뒤 주석 1 + 5행 모두 `false`. `errorLifetime.ts` :261 뒤 주석 1 + 5행(`group:followed`·`group:lost`·`group:members` true, `group:said`·`group:notice` false).
     - `streamChannel.ts`: 1행 주석 "9개", `CHAT_STREAM_CHANNELS` `tell` 뒤 `{ id: 'group', label: '그룹말' }`, `CHAT_TYPE_CHANNEL` `'chat:told'` 뒤 `'group:said': 'group'`, `isSelfAuthored`의 `chat:tellSent` 갈래 뒤 `case 'group:said': return selfCharacterId !== null && event.speakerCharacterId === selfCharacterId`.
     - 기존 테스트는 G1~G6·G9 행만 고친다. 새 테스트 `streamChannel.group.test.ts`: `group:said` → `group`, 나머지 넷 → `game`, `isSelfAuthored`(본인 id·타인·가려진 화자·본인 id 모름), `group` 채널을 끄면 남의 그룹말만 빠지고 본인 그룹말·게임 줄은 남음.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령 모두 exit 0
-  - [ ] P-B 값 일치 검사 중 `version.ts`·`version.test.ts`·`index.test.ts` 세 줄이 각각 1을 출력한다
-  - [ ] 버전 이력 보존 검증: `removed packages/shared/src/protocol/version.ts` 출력이 `-export const PROTOCOL_VERSION = 70` 한 줄뿐(69·70 단락 삭제 없음)
-  - [ ] 채널 수 검증: `grep -c "id: '" packages/client/src/components/streamChannel.ts` 출력 9, `grep -cE 'toHaveLength\(9\)' packages/client/src/App.channelFilter.test.tsx` 출력 1
-  - [ ] e2e 라벨 검증: `sed -n 14p packages/client/e2e/channelFilter.spec.ts | grep -c "'이야기', '그룹말', '잡담'"` 출력 1
-  - [ ] 서버에는 아직 등록되지 않는다: `grep -rnE "'group:(follow|lose|list|say)'" packages/server/src --include='*.ts'` exit 1, 출력 없음
-  - [ ] `chat:said` 채널 열거 보존 검증: `git diff --exit-code "$MB" -- packages/shared/src/protocol/chatEvents.ts packages/client/src/components/streamChannel.property.test.ts` exit 0
-  - [ ] P-A: `version.ts` 1, `version.test.ts` 2, `index.test.ts` 1, `streamChannel.ts` 1, `streamChannel.test.ts` 2, `ChannelFilter.test.tsx` 2, `App.channelFilter.test.tsx` 1, `e2e/channelFilter.spec.ts` 2, 그 밖 삭제 0
-  - [ ] P-L(Story 1 행)·P-F·P-G·P-T(G1~G6·G9만)·P-X 통과
+  - [x] P-V 다섯 명령 모두 exit 0
+  - [x] P-B 값 일치 검사 중 `version.ts`·`version.test.ts`·`index.test.ts` 세 줄이 각각 1을 출력한다
+  - [x] 버전 이력 보존 검증: `removed packages/shared/src/protocol/version.ts` 출력이 `-export const PROTOCOL_VERSION = 70` 한 줄뿐(69·70 단락 삭제 없음)
+  - [x] 채널 수 검증: `grep -c "id: '" packages/client/src/components/streamChannel.ts` 출력 9, `grep -cE 'toHaveLength\(9\)' packages/client/src/App.channelFilter.test.tsx` 출력 1
+  - [x] e2e 라벨 검증: `sed -n 14p packages/client/e2e/channelFilter.spec.ts | grep -c "'이야기', '그룹말', '잡담'"` 출력 1
+  - [x] 서버에는 아직 등록되지 않는다: `grep -rnE "'group:(follow|lose|list|say)'" packages/server/src --include='*.ts'` exit 1, 출력 없음
+  - [x] `chat:said` 채널 열거 보존 검증: `git diff --exit-code "$MB" -- packages/shared/src/protocol/chatEvents.ts packages/client/src/components/streamChannel.property.test.ts` exit 0
+  - [x] P-A: `version.ts` 1, `version.test.ts` 2, `index.test.ts` 1, `streamChannel.ts` 1, `streamChannel.test.ts` 2, `ChannelFilter.test.tsx` 2, `App.channelFilter.test.tsx` 1, `e2e/channelFilter.spec.ts` 2, 그 밖 삭제 0
+  - [x] P-L(Story 1 행)·P-F·P-G·P-T(G1~G6·G9만)·P-X 통과
+- **Done**: e5068a167891ae9b8b1a2d676ccbda5399868081
 - **Commit**: `feat(shared): 추종·그룹 명령과 이벤트를 와이어에 더하고 그룹말 채널을 둔다`
   ```
   따라·내보내·그룹·그룹말 명령 넷과 결과·통지 이벤트 다섯, 원문 문구 표
