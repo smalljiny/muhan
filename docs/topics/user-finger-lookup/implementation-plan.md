@@ -307,29 +307,30 @@ develop 병합이 필요하면 Story 경계(작업 트리 깨끗)에서만 `git 
   Refs #206
   ```
 
-### [ ] Story 4: 입력란 사용자정보 해석과 결과 표시
+### [x] Story 4: 입력란 사용자정보 해석과 결과 표시
 
 - **Type**: tdd
 - **Goal**: 입력란 `<이름> 사용자정보`를 `finger:lookup`으로 보내고(정상 줄은 `bad_payload`를 만들지 않음), `finger:result`를 원본 줄 형식으로 그린다(G3, §3.7, D12·D13·D17).
 - **Tasks**:
-  - [ ] T4.1 — Add interpretFingerCommand and hook pfinger in interpretCommandLine
+  - [x] T4.1 — Add interpretFingerCommand and hook pfinger in interpretCommandLine
     - 새 `packages/client/src/commandLine/interpretFingerCommand.ts`(< 40줄): 인자 없음 → `finger:lookup{name: ''}`; 첫 인자(`parsed.args[0].word`)에 `stripForbiddenNameChars` → 비거나 40자 초과면 로컬 거부 `FINGER_TEXT.noSuchUser`, 아니면 `finger:lookup{name}`. 서수·뒤 인자 버림.
     - `interpretCommandLine.ts`: import 1 + 170행 뒤 `if (handlerName === 'pfinger') return interpretFingerCommand(parsed)`.
     - 새 테스트 `interpretFingerCommand.test.ts`(스펙 §3.7 표, 40·41자, 금지 문자만 있는 인자, 서수·두 인자) + `interpretFingerCommand.property.test.ts`(동사가 `사용자정보`인 임의 줄은 passthrough가 아니고, 명령이면 `clientCommandSchema`를 통과).
-  - [ ] T4.2 — Add padLegacyStart right-aligned byte-width padding
+  - [x] T4.2 — Add padLegacyStart right-aligned byte-width padding
     - `components/legacyPad.ts` 끝에 `padLegacyStart(text, width)`(+5): 원본 바이트 폭으로 왼쪽 공백, 넘치면 자르지 않음.
     - 새 테스트 `components/legacyPad.start.test.ts`: `Unknown`(7바이트) → 공백 18 + 원문, `땅귀신족`(8바이트) → 공백 17, 25바이트 초과 원문 그대로.
-  - [ ] T4.3 — Render finger:result lines with describeFingerEvent
+  - [x] T4.3 — Render finger:result lines with describeFingerEvent
     - 새 `components/describeFingerEvent.ts`(< 50줄): 머리 줄 `${name} ${padLegacyStart(raceLabel(race), 25)} ${classLabel(class)}`, 둘째 줄 `FINGER_TEXT.online` 또는 `` `${FINGER_TEXT.lastSeenPrefix} ` `` + (`null` → `FINGER_TEXT.lastSeenUnknown`, 값 → `formatCtime`), 셋째 줄 `mail === null` 없음 / `none` → `noMail` / `arrived` → `newMailPrefix` + ` ` + `formatCtime(at)`. `\n`으로 잇는다. 접두 뒤 공백 1칸은 원본 `"마지막 접속시간: %s"` 형식을 따른다.
     - `describeEvent.ts`: import 1 + 272-273(`statUpgradeText`) 뒤 연결 2줄. `EventLog.tsx` `MULTILINE_EVENT_TYPES` 끝(`'world:room'` 뒤)에 `'finger:result'`.
     - 새 테스트 `describeFingerEvent.test.ts`: 세 갈래(online+none, offline 값+arrived, offline null+mail null) 전체 문자열 비교(`formatCtime`은 `Asia/Seoul`, 고정 epoch), 다른 이벤트에 `undefined`. 머리 줄 공백 보존은 새 테스트 `EventLog.finger.test.tsx`에서 `finger:result` 행의 `code` 요소 `style.whiteSpace === 'pre-wrap'`으로 확인.
 - **Completion Criteria**:
-  - [ ] `pnpm type-check`, `pnpm lint`, `pnpm test` 모두 exit 0
-  - [ ] `grep -nE "handlerName === 'pfinger'" packages/client/src/commandLine/interpretCommandLine.ts` 한 줄
-  - [ ] 동사 표 보존 검증: `git diff --exit-code "$MB" -- packages/client/src/commandLine/oracleVerbTable.ts packages/client/src/components/describeMailEvent.ts` exit 0
-  - [ ] `wc -l packages/client/src/components/describeEvent.ts` 800 미만
-  - [ ] P-A: 이 Story가 바꾼 기존 파일 삭제 0
-  - [ ] P-L·P-F·P-G·P-T(이 Story에서 기존 테스트 파일 변경 없음)·P-X 통과
+  - [x] `pnpm type-check`, `pnpm lint`, `pnpm test` 모두 exit 0
+  - [x] `grep -nE "handlerName === 'pfinger'" packages/client/src/commandLine/interpretCommandLine.ts` 한 줄
+  - [x] 동사 표 보존 검증: `git diff --exit-code "$MB" -- packages/client/src/commandLine/oracleVerbTable.ts packages/client/src/components/describeMailEvent.ts` exit 0
+  - [x] `wc -l packages/client/src/components/describeEvent.ts` 800 미만
+  - [x] P-A: 이 Story가 바꾼 기존 파일 삭제 0
+  - [x] P-L·P-F·P-G·P-T(이 Story에서 기존 테스트 파일 변경 없음)·P-X 통과
+- **Done**: eafd0d2d01dc86a226bf5a5c49a5aa82b86fe0ca
 - **Commit**: `feat(client): 입력란 사용자정보 줄을 보내고 결과를 원본 형식으로 그린다`
   ```
   입력란의 사용자정보 동사를 조회 명령으로 해석하고, 금지 문자를 지운
