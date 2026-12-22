@@ -291,6 +291,18 @@ export {
   type FingerLookupCommand,
 } from './fingerCommands.js'
 export { fingerResultEventSchema, type FingerResultEvent } from './fingerEvents.js'
+export {
+  VOTE_TEXT,
+  VOTE_CHOICES,
+  VOTE_QUESTION_MAX,
+  VOTE_QUESTION_TEXT_MAX,
+  voteOpenCommandSchema,
+  voteCastCommandSchema,
+  type VoteOpenCommand,
+  type VoteCastCommand,
+} from './voteCommands.js'
+export { voteComposingEventSchema, voteRecordedEventSchema } from './voteEvents.js'
+export type { VoteComposingEvent, VoteRecordedEvent } from './voteEvents.js'
 export { stripForbiddenNameChars } from './chatText.js'
 export { appraiseTraitSchema, appraiseResultSchema } from './appraiseEvents.js'
 export type { AppraiseTrait, AppraiseResult } from './appraiseEvents.js'

@@ -354,43 +354,44 @@ COMMIT_MSG
   Refs #206
   ```
 
-### [ ] Story 2: 접속 시간 누적 원장·월드 슬롯과 세션 종료 정산
+### [x] Story 2: 접속 시간 누적 원장·월드 슬롯과 세션 종료 정산
 
 - **Type**: tdd
 - **Goal**: 접속해 있는 플레이어의 벽시계 경과를 1Hz 월드 슬롯에서 플레이어별 20초 주기로 라이브 캐릭터 `playedSeconds`에 더하고, 세션 종료에서 남은 초를 정산해 마지막 스냅샷에 싣는다(G2 누적, §3.2.2~§3.2.5, D4~D7·D21).
 - **Tasks**:
-  - [ ] T2.1 — Create playTimeBinding deferred slot with PlayTimeHandler type
+  - [x] T2.1 — Create playTimeBinding deferred slot with PlayTimeHandler type
     - 새 `packages/server/src/world/playTimeBinding.ts`(< 60줄): `export type PlayTimeHandler = (tickSec: number) => void`, `createPlayTimeBinding()` — `upDmgExpiryBinding.ts`와 같은 계약(슬롯 이름 `playTime`, `intervalSec: 1`, 바인딩 전 no-op, 2회 바인딩 throw, 슬롯 참조 안정).
     - 새 `playTimeBinding.test.ts`(`healthPulseBinding.test.ts` 구조): 바인딩 전 no-op, 바인딩 후 tickSec 위임, 2회 throw 뒤 첫 처리기 유지, 슬롯 참조 동일, 인스턴스 독립.
-  - [ ] T2.2 — Register the playTime slot after healthPulse in registerWorldSlots
+  - [x] T2.2 — Register the playTime slot after healthPulse in registerWorldSlots
     - `WorldSlotSources`에 JSDoc + `readonly playTime: WorldTickSlot`(12 뒤), 36 뒤 `clock.register(sources.playTime)`, 30 뒤 머리 주석 1줄("누적 접속 시간은 다른 슬롯이 읽지 않아 맨 뒤에 둔다").
     - `registerWorldSlots.test.ts`: `sources()`에 `playTime: slot('playTime')`, 29-35 목록 끝에 `'playTime'`, 57행 인스턴스 목록 끝에 `src.playTime`. 기존 순서 단언(38-45)은 그대로 통과해야 한다.
-  - [ ] T2.3 — Implement createPlayTimeLedger with tick and settle
+  - [x] T2.3 — Implement createPlayTimeLedger with tick and settle
     - 새 `packages/server/src/ws/playTimeWiring.ts`(< 160줄): `PLAY_TIME_ACCRUAL_INTERVAL_SEC = 20`, `PLAY_TIME_STEP_MAX_SEC = 300`, `PlayTimeLedger { tick(): void; settle(characterId, character): Character }`, `createPlayTimeLedger({ liveRegistry: Pick<…,'get'|'register'|'list'>, combatRegistry: Pick<…,'get'>, markCharacterDirty, wallNowMs, logger })`. 로거 타입은 묶음 `logger`를 그대로 받을 수 있는 `error` 보유 타입으로 둔다.
     - `tick()`은 스펙 §3.2.2 1~5단계(정리·등록 → 도래 판정 → 누적·기준점 이동(남는 ms 보존, 300초 상한이면 지금) → 라이브 재조회·`applyVitals`·`addPlayedSeconds`·`register`·`markCharacterDirty` → 플레이어 단위 예외 격리 `logger.error({ err, characterId }, …)`). `settle`은 기준점 없음 → 같은 참조(키 생성 없음), 있음 → 같은 규칙(음수 0, 상한 300, 20초 미만도 정산)으로 더한 새 문서 + 기준점 삭제.
     - 새 `playTimeWiring.test.ts`(가짜 벽시계, 스펙 §3.11 "누적 처리기" 목록 전부): 첫 관측 0, 19.999초 0, 20초 → 20, 20.7초 → 20(다음 기준점 +20s), 역행 → 0·재기준, 301초 걸음 → 300, 레지스트리 이탈 시 기준점 삭제(다시 나타나면 새 관측), 확정 문서가 등록 전투상태 hp를 싣는다, 한 플레이어 `register` throw에도 다른 플레이어 누적·로그 컨텍스트 `{err, characterId}`, `settle` 기준점 없음 → `toBe(같은 참조)`·`'playedSeconds' in` false, 있음 → 정산 + 다음 `tick`이 새로 관측.
     - 새 `playTimeWiring.property.test.ts`: 단조 증가 벽시계 걸음 열(**각 걸음 0~280초**, ms 단위 임의)에서 걸음마다 `tick`하고 끝에 `settle`하면 누적 합 = `floor((마지막 − 첫 관측)/1000)`(± 0). 역행 걸음이 섞이면 합 ≤ 순방향 걸음 합. 비-vacuity: 20초 이상 걸음이 실제로 누적된 실행 수 > 0.
-  - [ ] T2.4 — Settle play time in the lifecycle adapter before register and mark
+  - [x] T2.4 — Settle play time in the lifecycle adapter before register and mark
     - `liveSessionLifecycleAdapter.ts`: deps 111 뒤 스펙 §3.2.3 JSDoc + `readonly settlePlayTime?: (characterId: string, character: Character) => Character`. 129행 `const vitals: Character =`로 바꾸고 130 뒤 `// (1.5) 누적 접속 시간 정산 — …` + `const character = deps.settlePlayTime?.(ctx.characterId, vitals) ?? vitals`. 팩토리 JSDoc(116 뒤)에 정산 한 줄.
     - 새 `liveSessionLifecycleAdapter.playTime.test.ts`: 호출 순서 되쓰기(`combatRegistry.get`) → `settlePlayTime`(되쓴 hp를 받는다) → `register`(정산 문서) → `markCharacterDirty`(같은 문서) → `release`, `settlePlayTime` 없으면 기존과 같은 문서 참조, 사유(`shutdown`·`quit`·`graceExpired`)마다 같은 경로.
-  - [ ] T2.5 — Wire the shared ledger into live world wiring, bundle and boot
+  - [x] T2.5 — Wire the shared ledger into live world wiring, bundle and boot
     - `liveWorldWiringBundle.ts`: `PlayTimeHandler` import, 185 뒤 JSDoc + `readonly bindPlayTime?: (handler: PlayTimeHandler) => void`, JSDoc + `readonly wallNowMs?: () => number`(테스트 seam, 기본 `systemWallClockMs`).
     - `liveWorldWiring.ts`: 47 뒤 `createPlayTimeLedger` import, 381 앞에 원장 생성(`wallNowMs: bundle.wallNowMs ?? systemWallClockMs`), 387 뒤 `settlePlayTime: playTime.settle,`, 536 뒤 주석 + `bundle.bindPlayTime?.(() => playTime.tick())`.
     - `index.ts`: 33 뒤 `createPlayTimeBinding` import, 132 뒤 주석 2줄 + `const playTimeBinding = createPlayTimeBinding()`, 195 뒤 주석 + `bindPlayTime: (handler) => playTimeBinding.bind(handler),`, 251 뒤 `playTime: playTimeBinding.slot,`.
     - 새 `liveWorldWiring.playTime.test.ts`(`combatWiring.test.ts:427-470` 선례): `bindPlayTime`이 처리기를 정확히 1회 받는다, 없어도 throw 없이 조립, 가짜 `wallNowMs`로 처리기 관측 → +25초 처리기 → `lifecyclePort.onSessionEnd` 뒤 마지막 스냅샷 `playedSeconds`가 25 + 정산분으로 **이중 계산이 없다**(같은 원장 인스턴스), `bindPlayTime` 없는 조립의 `onSessionEnd` 스냅샷에 키가 없다.
-  - [ ] T2.6 — Add a real socket accrual integration test via a harness play time seam
+  - [x] T2.6 — Add a real socket accrual integration test via a harness play time seam
     - `mongoSocketHarness.testutil.ts`: `buildMongoSocketApp` 끝에 선택 인자 `playTime?: { readonly wallNowMs: () => number; readonly bindPlayTime: (handler: PlayTimeHandler) => void }`와 묶음 spread(`wallNowMs`·`bindPlayTime`). 인자를 주지 않는 기존 호출은 바뀌지 않는다.
     - 새 `ws/playTimeLiveWorld.integration.test.ts`(실소켓·실 Mongo, `fingerLiveWorld.integration.test.ts` 하네스 사용 방식): 가짜 벽시계와 처리기 포획 → 접속 → 처리기 호출(관측) → 벽시계 +25초·처리기(+25) → +10초·처리기(20초 미만, 0) → +10초 뒤 소켓 종료(정산 +20) → flush 뒤 저장 문서 `playedSeconds === 45` → 재접속 hydrate 라이브 값 45.
 - **Completion Criteria**:
-  - [ ] P-V 명령 전부 exit 0, 새 knip·deps 경고 0줄
-  - [ ] `SNAPSHOT_KEYS` 보존 검증: `pnpm --filter server exec vitest run src/ws/reconnectRevert.regression.test.ts src/ws/reconnectRevert.settleFailure.regression.test.ts` exit 0이고 `git diff --exit-code "$MB" -- packages/server/src/ws/reconnectRevert.testutil.ts` exit 0
-  - [ ] 기존 수명 어댑터 테스트 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/liveSessionLifecycleAdapter.test.ts` exit 0이고 `pnpm --filter server exec vitest run src/ws/liveSessionLifecycleAdapter` exit 0
-  - [ ] 슬롯 순서 보존 검증: `pnpm --filter server exec vitest run src/world/registerWorldSlots.test.ts` exit 0(기존 `upDmgExpiry < creatureTick < healthPulse` 단언 포함)
-  - [ ] 동결 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/healthPulseWiring.ts packages/server/src/ws/tickHandlerWiring.ts packages/server/src/world/worldClock.ts packages/server/src/world/markCharacterDirty.ts packages/server/src/ws/fsm/sessionFsm.ts` exit 0
-  - [ ] 조립 이름 정리 검증: `grep -rnE 'createPlayTimeHandler|assembleAndBindPlayTime' packages/server/src --include='*.ts'` exit 1, 출력 없음. `grep -nE 'bindPlayTime\?\.\(\(\) => playTime\.tick\(\)\)' packages/server/src/ws/liveWorldWiring.ts` 한 줄
-  - [ ] `grep -nE 'playTime: playTimeBinding\.slot' packages/server/src/index.ts` 한 줄
-  - [ ] P-A: `liveSessionLifecycleAdapter.ts` 삭제 1(MB 129행), `registerWorldSlots.test.ts` 삭제 ≤2, Story 1 값 유지, 그 밖 삭제 0
-  - [ ] P-L·P-F·P-N·P-T(이 Story 행만)·P-X 통과
+  - [x] P-V 명령 전부 exit 0, 새 knip·deps 경고 0줄
+  - [x] `SNAPSHOT_KEYS` 보존 검증: `pnpm --filter server exec vitest run src/ws/reconnectRevert.regression.test.ts src/ws/reconnectRevert.settleFailure.regression.test.ts` exit 0이고 `git diff --exit-code "$MB" -- packages/server/src/ws/reconnectRevert.testutil.ts` exit 0
+  - [x] 기존 수명 어댑터 테스트 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/liveSessionLifecycleAdapter.test.ts` exit 0이고 `pnpm --filter server exec vitest run src/ws/liveSessionLifecycleAdapter` exit 0
+  - [x] 슬롯 순서 보존 검증: `pnpm --filter server exec vitest run src/world/registerWorldSlots.test.ts` exit 0(기존 `upDmgExpiry < creatureTick < healthPulse` 단언 포함)
+  - [x] 동결 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/healthPulseWiring.ts packages/server/src/ws/tickHandlerWiring.ts packages/server/src/world/worldClock.ts packages/server/src/world/markCharacterDirty.ts packages/server/src/ws/fsm/sessionFsm.ts` exit 0
+  - [x] 조립 이름 정리 검증: `grep -rnE 'createPlayTimeHandler|assembleAndBindPlayTime' packages/server/src --include='*.ts'` exit 1, 출력 없음. `grep -nE 'bindPlayTime\?\.\(\(\) => playTime\.tick\(\)\)' packages/server/src/ws/liveWorldWiring.ts` 한 줄
+  - [x] `grep -nE 'playTime: playTimeBinding\.slot' packages/server/src/index.ts` 한 줄
+  - [x] P-A: `liveSessionLifecycleAdapter.ts` 삭제 1(MB 129행), `registerWorldSlots.test.ts` 삭제 ≤2, Story 1 값 유지, 그 밖 삭제 0
+  - [x] P-L·P-F·P-N·P-T(이 Story 행만)·P-X 통과
+- **Done**: 531b53264c4808cf6d3def9a407218af9bcd5d0a
 - **Commit**: `feat(server): 접속 중 누적 접속 시간을 20초마다 더하고 세션 종료에 정산한다`
   ```
   캐릭터별 마지막 누적 기준 시각만 갖는 원장을 두고, 1Hz 월드 슬롯에서

@@ -31,6 +31,7 @@ import { itemRememberCommandSchema, itemRenameCommandSchema } from './renameReme
 import { memoWriteCommandSchema } from './memoCommands.js'
 import { statUpgradeCommandSchema } from './statUpgradeCommands.js'
 import { fingerLookupCommandSchema } from './fingerCommands.js'
+import { voteCastCommandSchema, voteOpenCommandSchema } from './voteCommands.js'
 
 // 설정 키 스키마는 accountCommands.ts로 옮겼다 — 기존 import 경로를 지키려고 재노출한다.
 export { optionKeySchema } from './accountCommands.js'
@@ -581,6 +582,9 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   statUpgradeCommandSchema,
   // 사용자정보(user-finger-lookup §3.6) — 판정 분담은 fingerCommands.ts 머리말.
   fingerLookupCommandSchema,
+  // 투표(vote-booth-ballot §3.6) — 판정 분담은 voteCommands.ts 머리말.
+  voteOpenCommandSchema,
+  voteCastCommandSchema,
   // 넣기 명령 — 소지품의 물건을 컨테이너에 넣는다. 물건은 item:drop과 같은 3형태, 컨테이너는 소지품 id·바닥
   // id·이름(+서수) 중 정확히 하나다. id는 상관 키(선택, 거부 error의 correlationId로 반향).
   z
