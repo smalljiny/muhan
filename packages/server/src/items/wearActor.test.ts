@@ -27,8 +27,10 @@ describe('toWearActor — 캐릭터 문서를 착용 주체로 바꾼다(D11)', 
     expect(toWearActor(makeCharacter({ gender: FEMALE })).gender).toBe(FEMALE)
   })
 
-  it('married는 항상 false다(결혼 시스템 없음)', () => {
-    expect(toWearActor(makeCharacter({ gender: MALE })).married).toBe(false)
+  it('배우자 이름이 있으면 기혼, 키가 없거나 null이면 미혼이다', () => {
+    expect(toWearActor(makeCharacter({ spouseName: '춘향' })).married).toBe(true)
+    expect(toWearActor(makeCharacter()).married).toBe(false)
+    expect(toWearActor(makeCharacter({ spouseName: null })).married).toBe(false)
   })
 
   it('입력 문서를 바꾸지 않는다', () => {

@@ -496,30 +496,31 @@ grep -c "PROTOCOL_VERSION = $N" docs/specs/transport-protocol.md
   Refs #37
   ```
 
-### [ ] Story 5: 이혼과 사랑말 처리
+### [x] Story 5: 이혼과 사랑말 처리
 
 - **Type**: tdd
 - **Goal**: 이혼 신청·수락·배우자 부재 해제와 사랑말을 처리한다(G3·G4, §3.4 이혼·사랑말, D5·D6·D7·D13).
 - **Tasks**:
-  - [ ] T5.1 — Implement the marriage:divorce handler with re-judgment after lookup
+  - [x] T5.1 — Implement the marriage:divorce handler with re-judgment after lookup
     - 새 `packages/server/src/ws/handlers/marriageDivorce.ts`: 스펙 §3.4 이혼 1~5단계. 배우자가 라이브에 없을 때만 `findActiveByName`을 await하고, 뒤에 라이브를 다시 읽어 1단계부터 동기로 재판정한다. 조회한 이름이 달라졌으면 V5다(C10). 조회가 실패하거나 본인이 라이브에서 사라졌으면 상태를 바꾸지 않고 `error{internal}`이다.
     - V7 공지는 `broadcastWorldNotice(…, { refuseNoBroadcast: true, exclude: 행위자 })`. 본인이 `noBroadcast`면 응답에도 싣지 않는다.
     - 새 테스트 `packages/server/src/ws/handlers/marriageDivorce.test.ts`: V1~V7 각 결과·문구, V1은 방·나이와 무관, V7 순서와 first = 수락자·second = 신청자, `noBroadcast` 수신자·본인 제외, 라이브 불일치 → 본인만 해제하고 상대 문서 불변, 조회 중 배우자 접속 → V6, 조회 중 본인 해제 → V2, 조회 중 배우자 이름 변경 → V5, 조회 거절 → 상태 불변, 라이브 배우자면 조회 0회.
-  - [ ] T5.2 — Implement the marriage:say handler without chat filters
+  - [x] T5.2 — Implement the marriage:say handler without chat filters
     - 새 `packages/server/src/ws/handlers/marriageSay.ts`: S1 → S2 → S3(`normalizeChatText`) → 배우자 `received` → 본인 `sent`. 이름은 `nameSeenBy(subject, observerId, observerFlags)` 순서로 구한다.
     - 새 테스트 `packages/server/src/ws/handlers/marriageSay.test.ts`: S1~S5(S4 :1264, S5 :1271), 침묵·실명·이야기 듣기 거부·듣기거부 목록이 있어도 전달, 투명한 화자·투명한 배우자의 이름 null과 PDINVI 예외, 공백만 있는 본문 거부, 유예 중 배우자는 거부 없이 송신만 사라짐, 다른 접속자에게 가지 않음.
-  - [ ] T5.3 — Register divorce and say on the shared ledger
+  - [x] T5.3 — Register divorce and say on the shared ledger
     - `packages/server/src/ws/marriageRegistration.ts`에 두 행. `packages/server/src/ws/router.marriage.test.ts`에 세 핸들러가 같은 원장을 쓰는 케이스(결혼으로 청혼 → 이혼으로 취소 → 결혼이 다시 청혼)를 더한다. 두 파일은 Story 4가 만든 새 파일이다.
-  - [ ] T5.4 — Add a model-based sequence property for the marriage relation
+  - [x] T5.4 — Add a model-based sequence property for the marriage relation
     - 새 테스트 `packages/server/src/ws/handlers/marriageSequence.property.test.ts`: fast-check `commands`로 3~6명의 결혼·이혼·사랑말·재접속(저장 문서로 라이브 재등록, 원장 유지) 순서를 실제 핸들러에 돌린다. 매 단계 불변식: 기혼 대칭(`a.spouseName = b.name ⇔ b.spouseName = a.name`), 자기 자신이 배우자가 아님, 한 사람이 둘의 배우자가 아님, 원장 청혼은 미혼자에게만 있음, 이혼 신청은 기혼자에게만 있음.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령 모두 exit 0, 통과 수가 기준선 이상
-  - [ ] 조회 1곳 검증: `grep -cE '\bawait\b' packages/server/src/ws/handlers/marriageDivorce.ts` 출력 1
-  - [ ] 필터 미사용 검증: `grep -nE 'PSILNC|noTells|ignore' packages/server/src/ws/handlers/marriageSay.ts` 출력 0·exit 1
-  - [ ] 등록 검증: `grep -cE "'marriage:(marry|divorce|say)'" packages/server/src/ws/marriageRegistration.ts` 출력 3
-  - [ ] `marriageSequence.property.test.ts`의 다섯 불변식 통과
-  - [ ] P-A: 이 Story는 `MB`에 있던 파일을 새로 바꾸지 않는다
-  - [ ] P-L·P-F·P-T(기존 테스트 변경 없음)·P-X 통과
+  - [x] P-V 다섯 명령 모두 exit 0, 통과 수가 기준선 이상
+  - [x] 조회 1곳 검증: `grep -cE '\bawait\b' packages/server/src/ws/handlers/marriageDivorce.ts` 출력 1
+  - [x] 필터 미사용 검증: `grep -nE 'PSILNC|noTells|ignore' packages/server/src/ws/handlers/marriageSay.ts` 출력 0·exit 1
+  - [x] 등록 검증: `grep -cE "'marriage:(marry|divorce|say)'" packages/server/src/ws/marriageRegistration.ts` 출력 3
+  - [x] `marriageSequence.property.test.ts`의 다섯 불변식 통과
+  - [x] P-A: 이 Story는 `MB`에 있던 파일을 새로 바꾸지 않는다
+  - [x] P-L·P-F·P-T(기존 테스트 변경 없음)·P-X 통과
+- **Done**: 1e01e61846a35781864de114e0cfe611e148460f
 - **Commit**: `feat(server): 이혼과 사랑말을 원본 순서대로 처리한다`
   ```
   이혼은 신청과 수락 두 단계이고, 배우자가 삭제됐거나 나를 배우자로 보지
