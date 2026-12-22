@@ -426,16 +426,16 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   Refs #206
   ```
 
-### [ ] Story 7: 칭호·묘사 명령을 등록하고 실소켓으로 검증한다
+### [x] Story 7: 칭호·묘사 명령을 등록하고 실소켓으로 검증한다
 - **Type**: tdd
 - **Goal**: `deps.options`가 있을 때만 네 명령 타입을 같은 핸들러 인스턴스로 등록하고(D14, 새 deps 필드·`commandRegistryDeps.ts` 변경 없음), 실소켓에서 설정·표시·저장·재접속·삭제·묘사 지우기를 확인한다.
 - **Tasks**:
-  - [ ] T7.1 — Write failing router test for conditional four-type registration
+  - [x] T7.1 — Write failing router test for conditional four-type registration
     - 새 `packages/server/src/ws/router.titleDescription.test.ts`(`router.aliases.test.ts` 모양): `options` 묶음이 없으면 네 타입 모두 `rejected{unknown_type}`, 있으면 디스패치되어 결과 이벤트가 나온다. 레지스트리에서 네 타입이 같은 핸들러 참조를 가리킨다(`router.aliases.test.ts`가 쓰는 방식으로 확인)
-  - [ ] T7.2 — Register title description handler after class change block
+  - [x] T7.2 — Register title description handler after class change block
     - `router.ts`: `import { createClassChangeHandler, type ClassChangeHandlerDeps } from './handlers/classChange.js'` 줄 바로 뒤 `import { createTitleDescriptionHandler } from './handlers/titleDescription.js'` 1줄
     - `if (deps?.classChange !== undefined) {` 블록의 닫는 `  }`(`    registry.set('progress:classChange', classChange)` 다음 줄) 바로 뒤 7줄 블록: `if (deps?.options !== undefined) {` / `const titleDescription = createTitleDescriptionHandler(deps.options)` / `registry.set('character:showTitle', titleDescription)` 외 3줄 / `}`. classChange 블록처럼 주석 줄은 두지 않는다(상한 B+8). 기존 `options` 블록(설정·줄임말)은 고치지 않는다
-  - [ ] T7.3 — Add live-socket integration test for set, show, persist and clear
+  - [x] T7.3 — Add live-socket integration test for set, show, persist and clear
     - 새 `packages/server/src/ws/titleDescriptionLiveWorld.integration.test.ts`(`aliasLiveWorld.integration.test.ts` 모양, `mongoSocketHarness.testutil.ts`·`wsTestClient.testutil.ts` 인자 변경 없음)
     - ① A가 `character:setTitle{title:'{빨무한}검객'}` → `character:title{change:'set'}`, `character:setDescription{description:'웃으며'}` → `character:described{description:'웃으며 '}`
     - ② 같은 방 B의 `info:query{action:'whois', target: A}` → `title: '{빨무한}검객'`, B의 봐 A(기존 사람 지목 형태) → `description: '웃으며 '`. A의 소켓은 B 조작에 기존 봐 통지 `info:observed` 1건 말고는 아무 프레임도 받지 않는다(칭호·묘사 통지 없음)
@@ -444,12 +444,13 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
     - ⑤ `character:clearTitle` → `change:'cleared'`·`title: null`, 다시 → `error{rule_rejected, '칭호가 설정되어 있지 않습니다.'}`
     - ⑥ `character:setDescription{description:''}` → `described{''}`, flush 뒤 저장 `description === ''`
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/router.titleDescription.test.ts src/ws/router.aliases.test.ts src/ws/titleDescriptionLiveWorld.integration.test.ts src/ws/aliasLiveWorld.integration.test.ts` 통과
-  - [ ] `git diff "$MB" -- packages/server/src/ws/titleDescriptionLiveWorld.integration.test.ts | grep -cE "^\+[^+].*'character:(setTitle|showTitle|clearTitle|setDescription)'"`가 4 이상
-  - [ ] P-A: `git diff --numstat "$MB" -- packages/server/src/ws/router.ts` 첫째 열 8, 둘째 열 0
-  - [ ] `git diff --exit-code "$MB" -- packages/server/src/ws/commandRegistryDeps.ts packages/server/src/ws/handlers/options.ts` exit 0(새 deps 필드 없음, D14)
-  - [ ] P-L 출력 없음(`router.ts` ≤ B+8), P-N 출력 없음(라우터 테스트 < 120, 통합 테스트 < 390), P-F exit 0(`liveWorldWiring.ts`·`liveWorldWiringBundle.ts`·`mongoSocketHarness.testutil.ts`·`wsTestClient.testutil.ts` 포함), P-T 허용 목록 안
-  - [ ] P-Q 통과
+  - [x] `pnpm --filter server exec vitest run src/ws/router.titleDescription.test.ts src/ws/router.aliases.test.ts src/ws/titleDescriptionLiveWorld.integration.test.ts src/ws/aliasLiveWorld.integration.test.ts` 통과
+  - [x] `git diff "$MB" -- packages/server/src/ws/titleDescriptionLiveWorld.integration.test.ts | grep -cE "^\+[^+].*'character:(setTitle|showTitle|clearTitle|setDescription)'"`가 4 이상
+  - [x] P-A: `git diff --numstat "$MB" -- packages/server/src/ws/router.ts` 첫째 열 8, 둘째 열 0
+  - [x] `git diff --exit-code "$MB" -- packages/server/src/ws/commandRegistryDeps.ts packages/server/src/ws/handlers/options.ts` exit 0(새 deps 필드 없음, D14)
+  - [x] P-L 출력 없음(`router.ts` ≤ B+8), P-N 출력 없음(라우터 테스트 < 120, 통합 테스트 < 390), P-F exit 0(`liveWorldWiring.ts`·`liveWorldWiringBundle.ts`·`mongoSocketHarness.testutil.ts`·`wsTestClient.testutil.ts` 포함), P-T 허용 목록 안
+  - [x] P-Q 통과
+- **Done**: 42cbbc14bf1724799b08a48e7be758a3e949581f
 - **Commit**: `feat(server): 칭호·묘사 명령을 등록하고 실소켓 통합 테스트를 더한다`
   ```
   설정 의존 묶음이 있을 때만 칭호 보기·설정·삭제와 묘사 명령을 직업전환
