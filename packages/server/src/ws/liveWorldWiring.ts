@@ -153,6 +153,8 @@ export interface LiveWorldWiring {
   readonly boardStore?: LiveWorldWiringBundle['boardStore']
   /** 메모 저장소(`memoStore`) — 묶음 값 그대로(없으면 메모 명령 미등록, D14). */
   readonly memoStore?: LiveWorldWiringBundle['memoStore']
+  /** 사용자정보 저장소(`fingerStore`) — 묶음 값 그대로(없으면 사용자정보 명령 미등록). */
+  readonly fingerStore?: LiveWorldWiringBundle['fingerStore']
   /**
    * combat:upDmg 연결용 잠력격발 의존(#249). 굴림 seam만 새로 1회 만들고, 만료 정리 루틴은 아래 `upDmgExpiry`와
    * **같은 참조**(D21), 나머지(레지스트리·마킹·by-character 방 리졸버·이름 리졸버·방 송신기·시계·logger)는 기존
@@ -549,6 +551,7 @@ export function createLiveWorldWiring(
     mailStore: bundle.mailStore,
     boardStore: bundle.boardStore,
     memoStore: bundle.memoStore,
+    fingerStore: bundle.fingerStore,
     upDmgDeps,
     optionsDeps,
     getDeps: itemDeps,

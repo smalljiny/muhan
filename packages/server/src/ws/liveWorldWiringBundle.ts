@@ -13,6 +13,7 @@ import type { RawMarkDirty } from '../save/markObjectDeleted.js'
 import type { MailStore } from '../mail/mailStore.js'
 import type { BoardStore } from '../board/boardStore.js'
 import type { MemoStore } from '../memo/memoStore.js'
+import type { FingerStore } from '../finger/fingerStore.js'
 
 /**
  * 라이브 월드 부트 원재료 계약 — index.ts boot가 조립하는 `LiveWorldWiringBundle`과 그 logger seam.
@@ -99,6 +100,8 @@ export interface LiveWorldWiringBundle {
    * 없으면 메모 명령을 등록하지 않고 접속 때 메모 전달도 없다.
    */
   readonly memoStore?: MemoStore
+  /** 사용자정보 저장소 — 캐릭터 프로필·최근 편지 시각 조회 묶음(user-finger-lookup D6). 없으면 명령 미등록. */
+  readonly fingerStore?: FingerStore
   /** 변경 엔티티 side registry 기록 — 이동 write-behind·종료 정리가 소비한다(실 flush는 저장 스케줄러). */
   readonly markDirty: (collection: string, id: string, snapshot: unknown) => void
   /**

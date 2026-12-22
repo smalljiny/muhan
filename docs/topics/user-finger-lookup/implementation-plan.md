@@ -225,34 +225,35 @@ develop 병합이 필요하면 Story 경계(작업 트리 깨끗)에서만 `git 
   Refs #206
   ```
 
-### [ ] Story 2: 사용자정보 와이어 명령·이벤트와 클라이언트 전수 분류
+### [x] Story 2: 사용자정보 와이어 명령·이벤트와 클라이언트 전수 분류
 
 - **Type**: tdd
 - **Goal**: `finger:lookup` 명령·`finger:result` 이벤트·원문 문구 표 `FINGER_TEXT`를 공유 프로토콜에 더하고 PROTOCOL을 69로 올리며, 이벤트 전수 표(클라이언트 `combatLogFilter`·`errorLifetime`과 그 테스트, `streamChannel` 테스트)에 분류 행을 넣어 type-check를 지킨다(G3 와이어, §3.6, D14·D15).
 - **Tasks**:
-  - [ ] T2.1 — Create fingerCommands.ts with FINGER_TEXT and finger:lookup schema
+  - [x] T2.1 — Create fingerCommands.ts with FINGER_TEXT and finger:lookup schema
     - 새 `packages/shared/src/protocol/fingerCommands.ts`(< 60줄): `FINGER_TEXT`(스펙 §3.6 표 10개 키, 항목마다 원본 줄 번호 주석; `internal`은 `'사용자 정보를 처리할 수 없습니다'`, `busy`는 `'사용자 정보를 찾고 있습니다. 잠시 후 다시 하세요.'`), `fingerLookupCommandSchema = z.strictObject({ type: z.literal('finger:lookup'), name: z.string().max(CHARACTER_NAME_MAX).refine(t => !containsForbiddenNameChars(t)), id: z.string().optional() })` — 빈 문자열 허용(서버 F1). `id` 형식은 메모 명령 스키마의 `id` 정의를 그대로 따른다.
     - 새 테스트 `fingerCommands.test.ts`: 빈 이름·40자 통과, 41자·금지 문자·모르는 키 거부, `id` 선택, `FINGER_TEXT` 값이 스펙 표와 문자 단위로 같음(표 테스트).
-  - [ ] T2.2 — Create fingerEvents.ts with the finger:result strict schema
+  - [x] T2.2 — Create fingerEvents.ts with the finger:result strict schema
     - 새 `packages/shared/src/protocol/fingerEvents.ts`(< 50줄): 스펙 §3.6 형태. `name` 1~40자 길이만(금지 문자 검사 없음 — `mail:letters.sender` 선례), `race`·`class` 정수, `presence`는 `kind` 판별 union(`online` | `offline{lastSeenAt: int>=0 | null}`), `mail`은 `none` | `arrived{at: int>=0}` | `null`.
     - 새 테스트 `fingerEvents.test.ts`: 세 갈래 조합 통과, 모르는 키·음수 시각·소수·`presence` 누락·`mail` 누락 거부, 금지 문자가 든 저장 이름도 통과(#338 선례).
-  - [ ] T2.3 — Register finger schemas in command and event unions and re-export
+  - [x] T2.3 — Register finger schemas in command and event unions and re-export
     - `commands.ts`: import(31 뒤) 1 + union `statUpgradeCommandSchema`(577) 뒤 주석 1 + 항목 1. `events.ts`: import(62 뒤) + union(648 뒤) 같은 방식. `index.ts` 280 뒤 재노출(`FINGER_TEXT`·스키마·타입).
     - `clientCommandSchema`·`serverEventSchema` 파싱 확인은 위 새 테스트 파일에서 한다(기존 union 테스트는 고치지 않는다).
-  - [ ] T2.4 — Bump PROTOCOL_VERSION to 69 with the history paragraph
+  - [x] T2.4 — Bump PROTOCOL_VERSION to 69 with the history paragraph
     - `version.ts`: 95행(`*/`) 앞에 빈 주석 줄 + 69 단락("user-finger-lookup: 사용자정보 명령 finger:lookup과 이벤트 finger:result. 판별 union variant 추가로 구버전이 거부한다. 병합 직전 develop 값(68) + 1이며, 앞서면 develop + 1로 다시 매긴다(D15).") 삽입, 96행 값 69.
     - `version.test.ts` 5·6행(이름 "…버전은 69이다", `toBe(69)`), `index.test.ts:97` `toBe(69)`.
-  - [ ] T2.5 — Classify finger:result in client exhaustive event tables
+  - [x] T2.5 — Classify finger:result in client exhaustive event tables
     - `combatLogFilter.ts` 166 뒤 `'finger:result': false`(+주석 1), `errorLifetime.ts` 94 뒤 `'finger:result': true`(+주석 1). `streamChannel.ts`는 희소 표 기본값 `'game'`이라 고치지 않는다.
     - 테스트: `combatLogFilter.test.ts` EXPECTED 133 뒤 `'finger:result': false`, FIXTURES 593 뒤 유효한 `finger:result` 픽스처 1개(`presence: {kind:'online'}`, `mail: {kind:'none'}`); `streamChannel.test.ts` 60행 앞 `'finger:result': 'game'`; `errorLifetime.test.ts` 63 뒤 `'finger:result'`.
 - **Completion Criteria**:
-  - [ ] `pnpm type-check`, `pnpm lint`, `pnpm test` 모두 exit 0
-  - [ ] `grep -nE 'PROTOCOL_VERSION = 69$' packages/shared/src/protocol/version.ts` 한 줄, `grep -nE 'toBe\(69\)' packages/shared/src/protocol/version.test.ts packages/shared/src/protocol/index.test.ts` 두 줄
-  - [ ] 버전 이력 보존 검증: `git diff -U0 "$MB" -- packages/shared/src/protocol/version.ts | grep -E '^-[^-]'` 출력이 `-export const PROTOCOL_VERSION = 68` 한 줄뿐(67·68 단락 삭제 없음)
-  - [ ] P-A: `version.ts` 1, `version.test.ts` 2, `index.test.ts` 1, 그 밖 삭제 0
-  - [ ] `git diff --exit-code "$MB" -- packages/client/src/components/streamChannel.ts` exit 0
-  - [ ] `finger:lookup`은 서버에 아직 등록되지 않는다: `grep -rn "'finger:lookup'" packages/server/src --include='*.ts'` exit 1, 출력 없음
-  - [ ] P-L·P-F·P-G·P-T(이 Story 행만)·P-X 통과
+  - [x] `pnpm type-check`, `pnpm lint`, `pnpm test` 모두 exit 0
+  - [x] `grep -nE 'PROTOCOL_VERSION = 69$' packages/shared/src/protocol/version.ts` 한 줄, `grep -nE 'toBe\(69\)' packages/shared/src/protocol/version.test.ts packages/shared/src/protocol/index.test.ts` 두 줄
+  - [x] 버전 이력 보존 검증: `git diff -U0 "$MB" -- packages/shared/src/protocol/version.ts | grep -E '^-[^-]'` 출력이 `-export const PROTOCOL_VERSION = 68` 한 줄뿐(67·68 단락 삭제 없음)
+  - [x] P-A: `version.ts` 1, `version.test.ts` 2, `index.test.ts` 1, 그 밖 삭제 0
+  - [x] `git diff --exit-code "$MB" -- packages/client/src/components/streamChannel.ts` exit 0
+  - [x] `finger:lookup`은 서버에 아직 등록되지 않는다: `grep -rn "'finger:lookup'" packages/server/src --include='*.ts'` exit 1, 출력 없음
+  - [x] P-L·P-F·P-G·P-T(이 Story 행만)·P-X 통과
+- **Done**: e901bfbd80a178e8b37486de58b436aa139fac36
 - **Commit**: `feat(shared): 사용자정보 조회 명령과 결과 이벤트를 와이어에 더한다`
   ```
   finger:lookup 명령과 finger:result 이벤트, 원문 문구 표 FINGER_TEXT를
