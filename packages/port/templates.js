@@ -6,6 +6,8 @@
  * 문자열은 NUL까지 raw 바이트 hex로 출력 → 인코딩 독립 비교.
  */
 
+const { cleanLegacyText } = require('./legacyText.js');
+
 const SZ = { object: 352, creature: 1184 };
 
 // object 필드 오프셋 (32비트 ABI)
@@ -27,7 +29,7 @@ const CRT = {
 };
 
 const dec = new TextDecoder('euc-kr');
-function cstr(b, s, max) { let e = s; const lim = s + max; while (e < lim && b[e] !== 0) e++; return dec.decode(b.subarray(s, e)); }
+function cstr(b, s, max) { let e = s; const lim = s + max; while (e < lim && b[e] !== 0) e++; return cleanLegacyText(dec.decode(b.subarray(s, e))); }
 function hexToNul(b, s, max) { let e = s; const lim = s + max; while (e < lim && b[e] !== 0) e++; return b.subarray(s, e).toString('hex'); }
 function hexFixed(b, s, n) { return b.subarray(s, s + n).toString('hex'); }
 
@@ -35,7 +37,8 @@ function hexFixed(b, s, n) { return b.subarray(s, s + n).toString('hex'); }
  * `char key[3][20]` 별칭 슬롯 추출. start는 key 배열의 **절대** 오프셋(base + OBJ/CRT.key).
  * 위생 규칙: 각 슬롯을 trim하고, 빈 슬롯은 배열에서 제외한다. 보관값은 trim된 문자열이다
  * (선행 공백이 남으면 접두 매칭이 깨진다). cstr이 NUL 종단·20B 필드 경계를 이미 처리한다.
- * 정규화·치환은 하지 않는다 — EUC-KR 디코드 실패로 생긴 U+FFFD도 그대로 보존한다(D3).
+ * cstr이 백스페이스를 풀고 제어 문자를 지운 뒤의 글을 trim한다. 그 밖의 정규화·치환은 하지 않는다 —
+ * EUC-KR 디코드 실패로 생긴 U+FFFD도 그대로 보존한다(D3).
  */
 function readKeys(b, start) {
   const keys = [];

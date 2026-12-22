@@ -12,6 +12,7 @@
  * 모든 정수 little-endian. 텍스트 EUC-KR.
  */
 
+const { cleanLegacyText } = require('./legacyText.js');
 const { readCreature, readCarry, readKeys, OBJ } = require('./templates.js');
 
 function pick(src, keys) {
@@ -40,7 +41,7 @@ function cstr(buf, start, max) {
   let end = start;
   const limit = start + max;
   while (end < limit && buf[end] !== 0) end++;
-  return dec.decode(buf.subarray(start, end));
+  return cleanLegacyText(dec.decode(buf.subarray(start, end)));
 }
 
 class Cursor {
@@ -170,7 +171,7 @@ function parseRoom(buf) {
   const readDesc = () => {
     const len = c.i32();
     if (len <= 0) return '';
-    const s = dec.decode(b.subarray(c.off, c.off + len - 1)); // NUL 제외
+    const s = cleanLegacyText(dec.decode(b.subarray(c.off, c.off + len - 1))); // NUL 제외
     c.off += len;
     return s;
   };
