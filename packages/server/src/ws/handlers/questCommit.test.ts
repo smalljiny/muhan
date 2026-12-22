@@ -74,6 +74,7 @@ describe('prepareQuestCompletion', () => {
       ...before,
       experience: 10 + EXP_2 + EXP_3,
       realm: [1 + share, 2 + share, 3 + share, 4 + share],
+      weaponProficiency: [share, share, share, share, share],
       completedQuests: [2, 3],
     })
     expect(prepared.stats).toEqual(characterStatsEvent(prepared.character, NOW))

@@ -1,9 +1,15 @@
-import type { EffectiveStatContext } from 'shared'
-import { projectEquipStats } from '../items/equipStats.js'
+import type { Character, EffectiveStatContext } from 'shared'
+import { findWieldedPair, projectEquipStats } from '../items/equipStats.js'
 import { pairObjects } from '../items/objectPairing.js'
 import type { LiveCharacter } from '../world/liveCharacterRegistry.js'
 import { F_ISSET, PPROTE } from '../world/hexFlags.js'
 import { effectiveStatFromFlags } from './selfBuffModifiers.js'
+import {
+  profic,
+  weaponIndexOf,
+  weaponProficiencyOf,
+  type WeaponIndex,
+} from './weaponProficiency.js'
 
 /**
  * 라이브 캐릭터 → `EffectiveStatContext` 조립 — 전투 조립(`assemblePlayerCombatState`)과 소지
@@ -18,16 +24,21 @@ import { effectiveStatFromFlags } from './selfBuffModifiers.js'
  * (`effectiveStatFromFlags`). 비트가 없으면 base가 곧 effective다. 근거는
  * `assemblePlayerCombatState.ts` 헤더 D1.
  *
- * ## 무기 숙련도 0 고정 (D2)
+ * ## 무기 숙련
  *
- * 숙련도 영속 필드가 없어 `weaponProficiency`는 `UNPERSISTED_PROFICIENCY`(0)다. 같은 상수를 전투
- * 무기 서술자도 쓴다 — 두 자리가 함께 움직여야 하므로 상수를 이 모듈에서 내보낸다.
+ * `weaponProficiency`는 든 무기 종류의 환산값(%)이고, 맨손이면 봉의 환산값이다(player.c:1057-1061).
+ * 전투 무기 서술자는 이 값을 그대로 받아 명중과 피해가 같은 무기의 숙련을 쓴다.
  *
  * 순수 함수다 — 입력을 변형하지 않고 새 객체를 반환한다.
  */
 
-/** D2 divergence의 단일 출처 — 무기 숙련도 영속 필드가 없어 싣는 값이다. */
-export const UNPERSISTED_PROFICIENCY = 0
+/** 맨손이 쓰는 숙련 칸 — 봉(원본 BLUNT). */
+export const BARE_HAND_INDEX: WeaponIndex = 2
+
+/** 캐릭터의 숙련 한 칸을 직업별 환산값(%)으로 읽는다. */
+export function proficiencyPercentOf(character: Character, index: WeaponIndex): number {
+  return profic(character.class, weaponProficiencyOf(character)[index])
+}
 
 /**
  * @param live 라이브 캐릭터 엔트리(캐릭터 문서 + 소유 아이템 인스턴스).
@@ -35,7 +46,10 @@ export const UNPERSISTED_PROFICIENCY = 0
  */
 export function buildStatContext(live: LiveCharacter, flags: string): EffectiveStatContext {
   const { character } = live
-  const equipContribution = projectEquipStats(pairObjects(live.inventory), UNPERSISTED_PROFICIENCY)
+  const paired = pairObjects(live.inventory)
+  const wield = findWieldedPair(paired)
+  const index = wield === undefined ? BARE_HAND_INDEX : weaponIndexOf(wield.template.type)
+  const equipContribution = projectEquipStats(paired, proficiencyPercentOf(character, index))
   return {
     // spread를 **맨 앞**에 둔다 — 장비 기여가 나중에 능력치 필드로 넓어져도 아래 명시 필드를
     // 조용히 덮어쓰지 못한다(명시가 항상 이긴다).

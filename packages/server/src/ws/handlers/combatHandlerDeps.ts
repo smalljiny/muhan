@@ -21,6 +21,7 @@ import type { ReleaseStealth } from '../stealthRelease.js'
 import type { PresenceBroadcaster } from '../presenceBroadcaster.js'
 import type { ReleaseInvisibility } from '../invisibilityRelease.js'
 import type { PvpAttackDeps } from '../pvpWiring.js'
+import type { GrowWeaponProficiency } from '../weaponGrowth.js'
 
 /**
  * attack 핸들러 의존성 seam(전역 금지 — 인자 주입).
@@ -92,6 +93,8 @@ export interface AttackHandlerDeps extends DeathSeams, RoomViewSources {
    * 핸들러가 `firePvpDeath`를 처치자 id 클로저로 감싸 넘긴다. 시전·아이템 핸들러도 공격 주문 PvP 처치에서 쓴다.
    */
   readonly pvp: PvpAttackDeps
+  /** 몬스터를 무기로 맞힌 타격의 숙련 성장 확정(`ws/weaponGrowth.ts`). 오프너 문맥에 그대로 싣는다. */
+  readonly growWeaponProficiency?: GrowWeaponProficiency
 }
 
 /** 주문이 월드를 바꿀 때 쓰는 묶음(축지법·저주해소) — wiring이 가진 기존 인스턴스의 참조만 싣는다(#3). */

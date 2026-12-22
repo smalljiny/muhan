@@ -394,6 +394,7 @@ function executeAttack(
       fireCreatureDeath: deps.fireCreatureDeath,
       firePlayerDeath: deps.firePlayerDeath,
       ledger: deps.ledgers.for(creature.instanceId),
+      growWeaponProficiency: deps.growWeaponProficiency,
     }),
   )
   if (!result.ok) {

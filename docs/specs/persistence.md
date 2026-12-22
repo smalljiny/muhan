@@ -51,6 +51,7 @@
 | `playedSeconds` | `int().min(0).max(2147483647).optional()` | 누적 접속 시간(초, 선택). 원본 `lasttime[LT_HOURS].interval`. 접속 중 20초마다 더하고 세션 종료에서 정산한다. 나이 = 18 + 하루당 1. 키 부재는 0이다. backfill·`schemaVersion` bump가 없다. 되돌릴 때는 서버를 내린 뒤 필드를 `$unset`한다([play-time-age.md](play-time-age.md)) |
 | `spouseName` | `string().min(1).max(40).nullable().optional()` | 배우자 이름(선택). 원본 `key[2]`의 `"m"`+이름에서 이름만 둔다. 문자열이면 기혼, `null`·키 부재는 미혼이고 이혼은 `null` 대입이다. backfill·`schemaVersion` bump가 없다. 이 필드를 모르는 빌드로 되돌릴 때는 서버를 내린 뒤 `db.characters.updateMany({}, {$unset: {spouseName: ''}})`를 실행하고 띄운다([marriage.md](marriage.md)) |
 | `completedQuests` | `z.array(int().min(1).max(128)).max(128).optional()` | 완료한 임무 번호(선택). 원본 완료 비트 128개(`quests[16]`). 쓰는 쪽이 오름차순·중복 없음을 지키고 스키마는 순서를 보지 않는다. 키가 없으면 완료한 임무가 없다. backfill·`schemaVersion` bump가 없다. 이 필드를 모르는 빌드로 되돌릴 때는 서버를 내린 뒤 `db.characters.updateMany({}, {$unset: {completedQuests: ''}})`를 실행하고 띄운다([quests.md](quests.md)) |
+| `weaponProficiency` | `tuple([int.min(0)×5]).optional()` | 무기 숙련 누적값(선택). 칸 순서는 도·검·봉·창·궁이다. 키 부재는 아직 오른 적이 없다는 뜻이고 시작값은 `weapon`으로 계산한다([combat.md](combat.md) §무기 숙련). backfill·`schemaVersion` bump가 없고 배포 때 실행할 명령도 없다. 되돌리기는 아래 「무기 숙련 되돌리기」 |
 | `hidden` | `strictObject({ until: int().min(0) }).nullable().optional()` | 은신(PHIDDN) 만료 영속. 선택 필드, `null`=꺼짐, 절대-틱 만료([character-flags.md](character-flags.md)) |
 | `upDmg` | `strictObject({ until: int().min(0).nullable(), readyAt: int().min(0) }).nullable().optional()` | 잠력격발(PUPDMG) 효과·대기 영속. 선택 필드, 키 부재·`null`=사용 이력 없음. `until`은 효과 만료 틱(`null`=꺼짐), `readyAt`은 다음 시도 가능 틱이며 둘 다 절대 틱이다. 끄기는 키 삭제가 아니라 `until: null` 대입이고 `readyAt`은 남는다. 로그인 hydrate의 오프라인 보정이 `until`(null이 아닐 때)과 `readyAt`을 함께 민다([character-flags.md](character-flags.md)) |
 | `selfBuffs` | `strictObject({ haste?, pray?, power?, accurate?, meditate? })`, 각 엔트리 `strictObject({ until: int().min(0).nullable(), readyAt: int().min(0) })`, 전체 optional | 직업 자기 강화 기술 다섯 개(활보법·신원법·기공집결·살기충전·참선, PHASTE·PPRAYD·PPOWER·PSLAYE·PMEDIT) 효과·대기 영속. 엔트리 모양과 규칙은 `upDmg`와 같다 — 키·엔트리 부재=사용 이력 없음, `until`은 효과 만료 틱(`null`=꺼짐), `readyAt`은 다음 시도 가능 틱, 끄기는 `until: null` 대입이고 `readyAt`은 남는다. `.default`·backfill·`schemaVersion` bump가 없다. 오프라인 보정은 엔트리마다 `until`(null이 아닐 때)과 `readyAt`을 함께 민다. `buffs`는 주문번호 키 전용이라 쓰지 않는다([class-skills.md](class-skills.md)) |
@@ -215,6 +216,18 @@ db.characters.updateMany({ nameKey: { $exists: true } }, { $unset: { nameKey: ''
 ```
 
 실행하지 않으면 새 빌드에서 캐릭터를 만든 계정이 캐릭터 목록을 읽지 못한다. 그 캐릭터가 패거리원이면 그 패거리의 명부 조회와 추방도 실패한다. 인덱스는 남겨도 된다. 다시 올릴 때 할 일은 없다. 키가 없는 문서는 기존 문서로 다뤄진다.
+
+### 무기 숙련 되돌리기
+
+`weaponProficiency`를 모르는 옛 빌드는 strict 스키마 때문에 이 필드가 있는 문서를 거부한다. 옛 빌드로 내리기 전에 서버를 멈추고 아래를 실행한 뒤 옛 빌드를 올린다.
+
+`$unset` 전에 `characters` 컬렉션을 백업한다(예: `mongodump --db=<DB 이름> --collection=characters`). 쌓은 숙련은 지우면 되살릴 수 없다.
+
+```js
+db.characters.updateMany({}, { $unset: { weaponProficiency: '' } })
+```
+
+쌓은 숙련은 사라진다. 다시 올리면 시작값부터 센다. `nameKey`도 모르는 빌드로 내릴 때는 위 「캐릭터 이름의 유일성」의 `$unset`도 함께 실행한다.
 
 ### 부팅 월드 로드 (`packages/server/src/world/worldGraph.ts`)
 

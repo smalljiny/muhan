@@ -63,14 +63,16 @@ server에 두고, 순수 공식 하위 모듈로 나눠 테스트하기 쉽게 �
 | `deathDistribution.ts` | `distributeCreatureDeath(dead, room, ledger, deps)`. 데미지 비례 exp 분배, 성향 보정, 전리품/골드 드롭을 순수하게 계산해 반환한다. |
 | `aggro.ts` | `selectAggroTarget`/`dexEvades`/`resolveAggro`. 선공 대상을 가중 랜덤으로 고르고 민첩 회피를 판정한다. |
 | `flee.ts` | `decideFlee`(PWIMPY/PFEARS 도주 결정, 순수 boolean)와 `paladinFleePenalty`(도망 시 팔라딘 경험치 손실량, 순수). `decideFlee`는 `combatTick`의 자동 도주 seam이 부른다. 도망 실행 코어(`runFlee`)·출구 선택은 `ws/handlers/flee.ts`·`world/flee.ts`가 맡는다. |
-| `combatTick.ts` | `createCombatTick(deps)`. `onCombatTick` 핸들러 팩토리다(몬스터 근접, MMAGIC seam, 적 플레이어 반격, #91 라운드 순서, 라운드 보고 seam `onRoundResolved`, 자동 도주 seam `autoFlee`). `CombatRoundReport`·`IncomingAction`·`AutoFleeSeam` 타입도 여기서 정의한다. |
+| `combatTick.ts` | `createCombatTick(deps)`. `onCombatTick` 핸들러 팩토리다(몬스터 근접, MMAGIC seam, 적 플레이어 반격, #91 라운드 순서, 라운드 보고 seam `onRoundResolved`, 자동 도주 seam `autoFlee`, 숙련 성장 seam `growWeaponProficiency`). `CombatRoundReport`·`IncomingAction`·`AutoFleeSeam` 타입도 여기서 정의한다. |
 | `initiateAttack.ts` | 플레이어 오프너 `initiateAttack`. 개시 게이트(pre/post 무적 분해), `resolveAttack` 1회, death ripple, 적대 등록을 묶는다. **#121이 `ws/handlers/attack.ts`에서 라이브로 호출한다.** |
 | `assemblePlayerCombatState.ts` | `LiveCharacter` → `PlayerCombatState` 조립기(순수, #121). 장비 페어링, `projectEquipStats` 변환, WIELD 무기 해석을 묶어 전투 입력을 만든다. `flags`는 합성하지 않고 주입받는다. 다음 조립으로 넘길 7필드(hp·mp·`nextAttackAt`·`nextCastAt`·`charmList`·`charmedPlayers`·`charmedUntil`)를 만드는 `toCarry`도 함께 export한다. |
+| `weaponProficiency.ts` | 무기 숙련의 환산(`profic`)·시작값(`weaponProficiencyOf`)·성장(`growWeaponProficiency`)·임무 몫(`addProficiencyShare`) 순수 함수. 아래 "무기 숙련"에서 설명한다. |
 | `applyVitals.ts` | 전투상태의 hp·mp를 캐릭터 문서에 병합한다(순수, #121). 하한 0 클램프를 담당한다. `combatant.ts`의 피해 차감에는 클램프가 없어 음수가 될 수 있다. 그런데 `characterSchema`와 와이어 `character:stats`가 둘 다 `min(0)`이라 음수 값은 조용한 flush 실패로 이어진다. 되쓰기 지점이 둘(공격 핸들러, 세션 종료)이라 별도 모듈로 뺐다. |
 | `creatureLedgers.ts` | `createCreatureLedgers()`. `Map<instanceId, DamageLedger>` 라우터다(#121). 아래 "ledger per-creature 스코핑" 문제를 해결한다. `for`(없으면 생성)·`discard`(원장 폐기)·`forget`(공격자 항목 하나 제거, 원장을 만들지 않고 비면 라우터에서 삭제)·`has`(조회 전용)와, 적 항목·원장 항목을 짝으로 지우는 `forgetEnemy`를 제공한다. |
 | `clearCharacterEnmity.ts` | `clearCharacterEnmity(rooms, ledgers, characterId)`. 주어진 방들의 모든 몬스터에서 한 캐릭터의 적 항목·원장 항목을 짝으로 지운다(세션 종결 정리, 오라클 `clear_enm_crt`). |
 | `playerDeathSeam.ts` | `FirePlayerDeath` 타입. 죽인 주체(`killer`)를 받는 플레이어 사망 seam 4인자 시그니처의 단일 출처다. |
 | `ws/statusGrant.ts` | `createStatusGrant(deps)`. 라운드 통지기 0단계(되쓰기 앞)에서 근접 `specialAttack` 마커(poison·disease·blind)를 표적 라이브 문서 `statusEffects`에 무기한(`INDEFINITE_UNTIL`) 부여한다. 그 라운드에 사망한 표적은 제외한다(D13). |
+| `ws/weaponGrowth.ts` | `createWeaponGrowth(deps)`. 타격으로 오른 무기 숙련을 라이브 문서와 등록 전투상태에 확정하고 저장 표시를 한다. 아래 "무기 숙련"에서 설명한다. |
 | `ws/refreshCombatState.ts` | statusEffects 변경 뒤 flags 재합성과 carry 보존 재조립을 하는 공용 헬퍼다(`statusGrant`·`healthPulseWiring`과 착용·벗기·무장·쥐기 핸들러의 공용 조각 `ws/handlers/equipCommon.ts`가 공유). |
 | `ws/healthPulseWiring.ts` | 플레이어별 `LT_HEALS` 스케줄 처리기. 아래 "health-pulse 라이브 연결"에서 설명한다. 1Hz 지연 바인딩 슬롯은 `world/healthPulseBinding.ts`다. |
 | `ws/revivalNotice.ts` | `sendRevivalNotice`. 라운드 통지기와 health-pulse가 공유하는 부활 이동 알림 전송이다(stats 전송은 호출자 책임). |
@@ -337,7 +339,7 @@ PFEARS(`ff` 공식 굴림)를 보는 else-if 체인으로 도주 여부를 boole
 
 - **전투 중 판정**: 오라클 `ply_is_attacking`대로 출발 방 몬스터의 `enemies`에 도망자 `characterId`가 하나라도 있으면 전투 중이다(`world/moveGates.ts` `isFightingInRoom`). 플레이어가 공격하지 않았어도 선공 몬스터의 적이 되면 전투 중이다. 이동의 전투 게이트와 같은 술어다. 비전투 도망은 `error{rule_rejected, "누구에게서 도망가시려구요?"}`다.
 - **굴림**: 후보 출구마다 `rng(1,100) < 65 + bonusOf(dex)*5`이며 `rng`는 공격과 같은 `CombatRng` 인스턴스다. 첫 성공 출구가 도망 출구다.
-- **팔라딘 경험치 손실**: `paladinFleePenalty(class, level, exp)`는 `class === PALADIN && level > 20`일 때 `min(exp, trunc((level+3)/4) * 10)`을 반환하고 아니면 0이다. 손실량만 계산하며(C 정수 나눗셈은 `Math.trunc`) 반영은 핸들러가 한다. 손실은 도착 판정보다 먼저 매기므로 `bounced`여도 유지되고, 반영은 재조회한 문서에 `max(0, exp − expLost)`로 한다. 오라클이 이어 부르는 `lower_prof`(숙련 하향)는 포트에 대응 함수가 없어 생략한다(`specialAttack.ts`·`debuffEffects.ts` 선례).
+- **팔라딘 경험치 손실**: `paladinFleePenalty(class, level, exp)`는 `class === PALADIN && level > 20`일 때 `min(exp, trunc((level+3)/4) * 10)`을 반환하고 아니면 0이다. 손실량만 계산하며(C 정수 나눗셈은 `Math.trunc`) 반영은 핸들러가 한다. 손실은 도착 판정보다 먼저 매기므로 `bounced`여도 유지되고, 반영은 재조회한 문서에 `max(0, exp − expLost)`로 한다. 오라클이 이어 부르는 `lower_prof`(숙련 하향)는 옮기지 않았다(아래 "무기 숙련"의 후속).
 - **적대 상태는 남는다**: 도망해도 몬스터의 `enemies`와 피해 원장은 지우지 않는다(오라클 그대로). 몬스터는 도망자를 쫓지 않고(추적은 #200), 같은 방으로 돌아오면 다시 전투 중이다. 전투 tick은 몬스터와 같은 방에 있는 점유자만 공격하므로, 도망으로 방을 옮긴 플레이어는 남은 몬스터의 공격 대상에서 빠진다. 이 흐름은 라이브 통합 테스트가 고정한다.
 - **전투 중 걸어 나가기 차단**: 이동의 전투 게이트(`world:move`)가 같은 `enemies` 판정으로 거부한다(`싸우는 중에는 이동할 수 없습니다`). 전투에서 나가는 길은 도망과 사망뿐이다.
 - **자동 도주**: 몬스터 근접에 맞은 PWIMPY·PFEARS 플레이어는 명령 없이 같은 실행 코어로 도망한다(아래 §자동 도주).
@@ -383,7 +385,7 @@ PFEARS(`ff` 공식 굴림)를 보는 else-if 체인으로 도주 여부를 boole
 `resolveAttack`이 fire-free가 되면서(위 절) 오라클의 근접 라운드 순서를 충실히 재현할 수 있게 됐다.
 
 deps는 다음과 같다. `rng`·`registry`·`now`·`fireCreatureDeath`·`firePlayerDeath`는 필수이고 `castSpell`·
-`onRoundResolved`·`onAggro`·`autoFlee`는 선택이다. 데미지 원장은 단일 `ledger`가 아니라 몬스터별 라우터 `ledgers`(`Pick<CreatureLedgers,
+`onRoundResolved`·`onAggro`·`autoFlee`·`growWeaponProficiency`는 선택이다. 데미지 원장은 단일 `ledger`가 아니라 몬스터별 라우터 `ledgers`(`Pick<CreatureLedgers,
 'for'>`)로 받는다. 라운드마다 `ledgers.for(creature.instanceId)`로 이번 몬스터의 원장을 얻고, 조기 반환
 경로(몬스터 사망·present 적 없음 — 선공 분기 포함)에서는 `for()`를 부르지 않는다. 공격 핸들러와 같은 라우터 인스턴스를
 주입해야 반격 피해가 오프너 처치 보상에 합산된다.
@@ -760,7 +762,7 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
 
 **Non-goal(다른 토픽 담당)**:
 - 장비 용해(MDISIT)와 명중 후 방어구 마모 → 별도 후속 이슈(미발행). 착용 슬롯·내구도 substrate가 없다.
-- exp드레인의 `lower_prof`(숙련 하향) → 포트에 무기 숙련 배열(`proficiency[5]`)도 대응 함수도 없다. 담당 이슈 미등록.
+- exp드레인의 `lower_prof`(숙련 하향) → 아래 "무기 숙련"의 후속(#396).
 - MDINVI 은신 플레이어 탐지 → 후속 토픽(은신 플래그는 #247이 연결했으나 탐지 소비처는 아직 없다).
 - tier5 class 검사 시점 재배치(D5) — 범위 밖(#221), [magic.md](magic.md) as-built 참조.
 - 플레이어 사망 페널티(exp 손실, 부활, 레벨 하락) → progression(#81) `applyPlayerDeath` 담당. 이 토픽은
@@ -768,7 +770,7 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
 - 몬스터 자체 도주(MFLEER)는 오라클에서 dead code라 이식하지 않았다.
 - 영속 write-back → save 정책. 이 토픽은 인메모리 라이브 상태와 순수 변이만 다룬다.
 - 마법 데미지와 몬스터 시전 공식 → [magic](magic.md).
-- **의도적 미이식(#82 계승)**: 크리 시 무기 파괴 굴림, 불발 시 `compute_thaco` 재계산, 숙련 XP 적립, 무기
+- **의도적 미이식(#82 계승)**: 크리 시 무기 파괴 굴림, 불발 시 `compute_thaco` 재계산, 무기
   아이템의 실제 이동(낙하, 마모)은 플래그로만 드러낸다. PHASTE 가속과 PBLESS thaco는 출시본에서도 동작하지
   않는(as-shipped dead) 코드다. `update.c`의 return 2 라운드 재시작은 이식하지 않았다.
 
@@ -850,6 +852,81 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
   MDISIT)는 오라클과 정확히 같다. 다만 `monsterDamage`(melee)는 오라클처럼 중간에 굴리지 않고, `??` 지연
   때문에 post-status 게이트 **뒤**에 굴린다. status 게이트가 melee 값과 무관하므로 동작에는 영향이 없다(behaviorally inert).
 
+### 무기 숙련
+
+도·검·봉·창·궁 다섯 칸의 누적값이다(원본 `proficiency[5]`, #396). 명중·피해·치명타·떨어뜨림과 `정보`의 무기사용능력이 읽고, 몬스터를 무기로 맞히거나 임무를 완료하면 오른다.
+
+**저장과 시작값**: 누적값은 캐릭터 문서의 선택 필드 `weaponProficiency`에만 있다([persistence.md](persistence.md)). 읽는 곳은 모두 `combat/weaponProficiency.ts`의 `weaponProficiencyOf`를 거친다. 필드가 없으면 생성 때 고른 무기(`weapon` 1~5) 칸만 1024이고, 고른 무기도 없으면 모두 0이다(command1.c:290-298). 처음 오를 때 시작값에 더한 다섯 칸을 모두 쓴다. 덧셈은 `Number.MAX_SAFE_INTEGER`에서 멈춘다.
+
+**환산**: `profic(class, 누적값)`이 직업별 임계표의 구간을 선형 보간해 0~100%로 바꾼다(player.c:1120-1194). 0번 칸은 0, 11번 칸은 모두 500000000이다.
+
+| 직업 | 임계 1~10번 칸 |
+|---|---|
+| 검사·무적·초인·부운영자·운영자 | 768, 1024, 1440, 1910, 16000, 31214, 167000, 268488, 695000, 934808 |
+| 권법가 | 1536, 2048, 2880, 3820, 32000, 62428, 334000, 536976, 1390000, 1869616 |
+| 도둑·포졸 | 2304, 3072, 4320, 5730, 48000, 93642, 501000, 805464, 2085000, 2804424 |
+| 불제자·무사·자객 | 3072, 4096, 5076, 7640, 64000, 124856, 668000, 1073952, 2780000, 3939232 |
+| 도술사 | 5376, 7168, 10080, 13370, 112000, 218498, 1169000, 1879416, 4865000, 6543656 |
+
+- 5076과 3939232는 다른 줄의 배수 관계에서 벗어나지만 원본 값이다. 골든 `oracle/fixtures/profic.json`이 표를 고정한다.
+- 100%를 넘는 구간은 5억까지 109%로 오르고, 5억 이상은 110%다. 원본은 배열 밖을 읽는 정의되지 않은 동작이다.
+- 시작값 1024는 검사 계열 20%, 권법가 6%, 도둑·포졸 4%, 자객·불제자·무사 3%, 도술사 1%다.
+
+**읽는 자리**: 전투상태는 환산값(%)만 갖는다. `buildStatContext`가 든 무기 종류의 %를 싣고, 무기 서술자 `weapon.proficiency`가 같은 값을 받는다. `weapon.proficiencyIndex`는 그 칸 번호다. 맨손은 봉 숙련을 쓰며(player.c:1061) `bareHandProficiency`에 따로 둔다.
+
+| 쓰임 | 식 |
+|---|---|
+| THAC0 | `trunc(% / 나눗수)`만큼 뺀다. 나눗수는 직업별 20·25·30·40이다(`proficDivisorOf`) |
+| 무기 피해 | `trunc(% / 10)`을 더한다. 도술사·불제자와 맨손에는 없다 |
+| 치명타 | `1d100 <= trunc(% / 나눗수)` |
+| 떨어뜨림 | `1d100 <= 5 − trunc(% / 나눗수)`. 맨손에는 없다 |
+| 기습·맹공 | THAC0로만 영향을 받는다 |
+
+**성장**: 몬스터를 무기로 맞힌 타격마다 `min(trunc(m × 몬스터 경험치 / max(최대 체력, 1)), 몬스터 경험치)`를 든 무기의 칸에 더한다(command5.c:329-338). `m`은 남은 체력으로 자른 피해다. 식은 마법 영역 성장(`realmGrowthAmount`)과 같다.
+
+- 공격 명령과 자동 반격은 `performStrike`가 원장을 쌓은 바로 뒤에 `growWeaponProficiency` seam으로 알린다. 다중공격은 타격마다 한 번이다.
+- 기습·맹공은 `resolveAttack`을 거치지 않아 `executeCreatureMeleeSkill`이 `strikeCreature` 앞에서 알린다. `m`은 원장 값이다.
+- 빗맞음, 떨어뜨린 타격, 맨손, 사람 대상, 교란, 차기, 대기 공유 기술에는 성장이 없다.
+- 성장 문구는 원본에도 없어 만들지 않았다.
+- 임무 완료는 다섯 칸에 각각 `floor(경험치/9)`를 더한다([quests.md](quests.md)).
+
+**확정**: `ws/weaponGrowth.ts`의 `createWeaponGrowth`가 한 동기 구간에서 라이브 문서를 다시 읽어 더하고, 등록하고, 전투상태의 환산값을 고치고, 저장 표시를 한다. 순서는 원본처럼 성장 → 사망 보상이다.
+
+- 누적값을 전투상태에도 두면 되쓰기가 임무로 바뀐 값을 옛 값으로 덮을 수 있다. 그래서 문서만 단일 출처다. 사망 보상·라운드 되쓰기·도망·시전·임무는 모두 라이브 문서를 다시 읽고 자기 필드만 얹으므로 성장이 남는다.
+- 전투상태는 **등록된 같은 객체**에 대입한다. 진행 중인 라운드가 그 객체를 쥐고 있기 때문이다. 든 무기의 칸과 오른 칸이 같을 때만 `weapon.proficiency`를, 봉 칸이 올랐을 때만 `bareHandProficiency`를 바꾼다.
+- THAC0는 성장 때 다시 계산하지 않는다(원본과 같다). 다음 재조립 때 반영된다.
+- 라운드 되쓰기는 HP·MP가 바뀐 사람만 다룬다. 맞지 않고 때리기만 한 사람이 빠지므로 저장 표시를 성장 쪽에서 한다. 저장 엔진이 캐릭터마다 마지막 스냅샷만 주기적으로 쓰므로 타격 수만큼 DB 쓰기가 늘지는 않는다.
+- 등록이 실패하면 저장 표시도 하지 않는다. 예외는 기록하고 삼켜 라운드를 끊지 않는다.
+
+**전투 수치 변화**: 숙련이 늘 0이던 때와 비교한 값이다. `p`는 `trunc(% / 나눗수)`다.
+
+| p | THAC0 | 명중률(1d30) | 치명타 | 떨어뜨림 | 치명타·떨어뜨림의 기대 피해 |
+|---|---|---|---|---|---|
+| 0 | 0 | — | 0% | 5% | — |
+| 1 | −1 | +3.3%p | 1% | 4% | +4.8% |
+| 2 | −2 | +6.7%p | 2% | 3% | +9.5% |
+| 3 | −3 | +10.0%p | 3% | 2% | +14.3% |
+| 4 | −4 | +13.3%p | 4% | 1% | +19.0% |
+| 5 | −5 | +16.7%p | 5% | 0% | +23.7% |
+
+시작 무기를 든 새 검사는 THAC0 −1, 피해 +2, 치명타 1%, 떨어뜨림 4%다. 다른 직업의 시작값은 전투 수치를 바꾸지 않는다. 이미 THAC0 하한인 고레벨은 명중이 변하지 않는다. 사람 대상 공격도 같은 식으로 강해진다. 기대 피해는 치명타 배수를 평균 4.5배로 계산했고, 자동 치명타(OALCRT)·저주(OCURSE) 무기는 값이 다르다. 기습·맹공은 1d20이라 THAC0 1마다 5%p다.
+
+결정과 근거는 아래 [Decisions](#decisions)의 "무기 숙련"에 있다.
+
+**계획과 달라진 점**
+
+| 계획 | 구현 | 까닭 |
+|---|---|---|
+| 맨손의 떨어뜨림도 봉 숙련으로 판정한다 | 치명타만 봉 숙련을 쓴다 | 원본도 맨손은 떨어뜨리지 않는다(command5.c:302-303) |
+| 새 파일은 400줄 미만 | 골든 `profic.json`은 2027줄 | 직업 12 × 24사례를 담은 생성 데이터다 |
+
+**후속 — 숙련 하향(#396)**: 숙련과 마법 영역은 지금 오르기만 한다.
+
+- 원본 `lower_prof(잃은 경험치)`(command10.c:324-372)는 무사 도망(command7.c:112), 백치술의 본인·대상(magic7.c:474·521), 몬스터의 경험치 흡수(update.c:434)가 부른다. 남은 양 `min(잃은 경험치, 아홉 칸 합)`이 9보다 크고 직전 회차에 바닥난 칸이 9개 미만인 동안, 무기 다섯과 영역 넷에서 차례로 `trunc(남은 양/(9−n))`을 뺀다. `n`은 칸 번호 0~8이다. 음수가 된 칸은 0으로 두고 모자란 만큼 남은 양에 돌려놓는다. 끝나면 가장 큰 무기 칸을 1024 이상으로 올린다.
+- 사망(creature.c:412-456)은 남은 양을 `max(0, 아홉 칸 합 − 경험치 − 1024)`로 두고 같은 일을 한다. RSUVIV 방과 전쟁 상대는 제외한다.
+- **위험**: 아홉 칸을 함께 줄이므로 이미 쌓은 마법 영역까지 내려간다. 직업 전환이나 향상으로 경험치를 크게 쓴 캐릭터는 첫 사망에서 합이 `경험치 + 1024`로 줄어든다. 있는 캐릭터의 값을 줄이는 변경이라 따로 결정한다.
+- 경험치 흡수는 포트가 경험치를 실제로 빼지 않으므로 흡수를 옮길 때 함께 정한다.
+
 ### 알려진 차이·후속(#189)
 
 - **OQ1 — 첫 pulse 시점(오라클 확인 결과)**: 포트는 `INITIAL_HEAL_INTERVAL_SEC=5`를 쓰고 1Hz로 평가하며, 도래 판정이
@@ -925,3 +1002,18 @@ PvP 게이트 개방(#248, `pvp-gate-opening`)의 결정이다.
 | 성향 D9 연마 성향 실패의 비법서 처리: 거부(아이템 잔류)를 유지하고 원본의 바닥 이동·화염 문구(magic1.c:314-316)는 후속으로 둔다 | 연마용 튕김 통지는 `item:bounced.action`에 `study`가 없어 와이어 변경이 필요하다. 게이트 판정 자체는 원본대로 동작한다 |
 | 성향 D10 PALADIN 문구: 피해 보정만 동작하고 원본 문구(command5.c:271·275)는 후속으로 둔다 | 공격 결과 이벤트에 대응 필드가 없어 와이어 변경이 필요하다 |
 | 성향 D11 클라이언트 안내 문구: `create:alignment` 단계에 원문 동의 안내와 정수 응답 형식을 보여 준다 | 신규 "악" 선택이 PCHAOS가 되므로 원본과 같은 동의를 받아야 한다. 다른 단계의 안내 형식(`STEP_GUIDANCE`)을 따른다 |
+
+무기 숙련(#396)의 결정이다.
+
+| Decision | Rationale |
+|----------|-----------|
+| D1 저장 모양: 선택 필드 `weaponProficiency` 다섯 칸, 스키마 버전 유지 | `completedQuests` 선례. 기존 문서를 바꾸지 않고 읽는다. 칸 순서는 원본 배열과 와이어가 같다 |
+| D2 시작값: 필드가 없으면 `weapon`으로 원본 생성값(한 칸 1024)을 계산한다. 레벨·경험치로 소급하지 않는다 | 원본에서 모든 캐릭터는 이 값으로 시작한다. 어떤 무기로 싸웠는지 기록이 없어 경험치를 나누면 지어낸 값이 된다 |
+| D3 단일 출처: 누적값은 문서에만 두고 타격 직후 라이브 문서에 확정한다 | 사망 보상 경험치와 같은 경로라 되쓰기가 옛 값으로 덮지 않는다 |
+| D4 맨손: 명중·치명타에 봉 숙련을 쓴다 | 원본 player.c:1061. 무기만 옮기면 봉에 익숙한 권법가의 맨손이 원본보다 약하다 |
+| D5 종류가 4를 넘는 무기: 읽기와 쓰기 모두 `min(type, 4)` | 월드 데이터에 종류 6·7·8 무기가 있다. 원본은 쓸 때 궁으로 자르고, 피해 계산은 배열 밖을 읽고, 명중은 봉을 쓴다. 배열 밖 읽기는 옮길 수 없어 쓰기 규칙으로 통일한다 |
+| D6 THAC0 갱신: 성장 때 바로 다시 계산하지 않는다 | 원본도 그렇다. 피해·치명타는 다음 타격부터 새 값이다 |
+| D7 숙련 하향: 도망·백치술·사망의 하향을 옮기지 않았다 | 아홉 칸을 함께 줄이므로 이미 쌓은 마법 영역까지 내려간다. 있는 캐릭터의 값을 줄이는 변경은 따로 결정한다 |
+| D8 임무 몫의 소급: 이미 완료한 임무의 무기 몫은 주지 않는다 | 배포 간격이 짧고, 완료 번호로 다시 계산하는 코드는 한 번만 쓰인다 |
+| D9 와이어: 그대로 두고 성장 알림을 만들지 않는다 | `info:result`에 자리가 이미 있고 원본에도 성장 문구가 없다 |
+| D10 처치 임무: 뺀다 | 임무 번호를 가진 몬스터가 월드 데이터에 없다. #396에 남아 있다 |

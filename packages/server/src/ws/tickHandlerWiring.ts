@@ -16,6 +16,7 @@ import { createHealthPulseHandler, type HealthPulseWiringDeps } from './healthPu
 import { safeLogError } from './isolate.js'
 import type { LiveWorldWiringBundle } from './liveWorldWiringBundle.js'
 import type { SendToRoom } from './roomBroadcast.js'
+import { createWeaponGrowth } from './weaponGrowth.js'
 
 /**
  * 틱 처리기 조립 — `createLiveWorldWiring`이 1회씩 만든 인스턴스로 몬스터 전투 tick·플레이어 health-pulse
@@ -83,6 +84,8 @@ export function assembleAndBindCombatTick(
       sendToCharacter: parts.notifierDeps.sendToCharacter,
       logger: bundle.logger,
     }),
+    // 반격 타격의 숙련 성장 — 라운드 되쓰기와 같은 레지스트리·저장 표시를 쓴다.
+    growWeaponProficiency: createWeaponGrowth({ ...parts.notifierDeps, logger: bundle.logger }),
   })
   const collector = parts.awardCollector
   const logError = safeLogError(bundle.logger)

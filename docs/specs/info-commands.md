@@ -190,7 +190,7 @@ info:result { action: 'help'|'welcome', lines: string[≤200] }   // 상세는 h
 | `chaos`·`alignmentBand` | `PCHAOS`, `alignmentBand(alignment)`: `< −100` evil, `< 101` neutral, 그 밖 good | c4:251-256·266 |
 | `stats` | 다섯 칸 `effectiveStatFromFlags`(자기 강화 기술 가산 포함) | c4:278-281 |
 | `weight`·`itemCount` | `carryState(live, flags).weightCarried`, 착용 수 + `purchaseInvCount(inventory)`(200 상한) | c4:258-260·288 |
-| `weaponProficiency` | 다섯 칸 `UNPERSISTED_PROFICIENCY`(0) — 숙련 영속 필드가 없다(H-D5) | c4:291-296 |
+| `weaponProficiency` | 도·검·봉·창·궁 다섯 칸의 환산값 `profic(class, weaponProficiency[i])`(%) — 전투와 같은 값이다([`combat.md`](combat.md) §무기 숙련) | c4:291-296 |
 | `realmProficiency` | `mprofic(class, realm, 1..4)`(땅·바람·불·물) | c4:298-302 |
 | `spells` | `knownSpellNames`: 주문번호 0-55 중 아는 `koreanName`을 EUC-KR 바이트 순으로 정렬(카탈로그 이름이 모두 완성형 음절이라 기본 정렬과 같다) | c4:336-352 |
 | `effects` | `activeEffectsFromFlags`: 14비트(`PBLESS`…`PSSHLD`)를 원본 순서로 거른 키 | c4:354-375 |
@@ -324,7 +324,7 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 
 효과 라벨은 원문(c4:355-368) 순서·문구이고 `은둔감지`·`주문감지`는 카탈로그 이름과 다르다.
 
-원본과의 차이: 페이지 넘김 프롬프트(c4:305)·중단 경로와 접속시간 줄(c4:270-276)이 없다(H-D4·H-D5). 임무 줄은 1번부터 이어서 완료한 개수를 싣고([`quests.md`](quests.md)), 무기 숙련은 늘 0%, 묘사와 고른 칭호는 저장값을 싣는다([`growth-personal-commands.md`](growth-personal-commands.md) §칭호·묘사). 최면은 전투상태라 재접속하면 꺼진다.
+원본과의 차이: 페이지 넘김 프롬프트(c4:305)·중단 경로와 접속시간 줄(c4:270-276)이 없다(H-D4·H-D5). 임무 줄은 1번부터 이어서 완료한 개수를 싣고([`quests.md`](quests.md)), 무기 숙련은 전투와 같은 환산값을, 묘사와 고른 칭호는 저장값을 싣는다([`growth-personal-commands.md`](growth-personal-commands.md) §칭호·묘사). 최면은 전투상태라 재접속하면 꺼진다.
 
 ### 이벤트 로그 (`EventLog`)
 
@@ -389,7 +389,7 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 | H-D2 문구 위치 | 서버는 값만, 판정 식(경험치 목표·성향 구간·효과 목록·주문 정렬·최면 만료)은 서버 순수 함수, 줄은 클라이언트 | W7 선례 |
 | H-D3 주문 목록 | 서버가 EUC-KR 바이트 순으로 정렬한 이름 배열 | 정렬이 원본 판정(`qsort strcmp`)이고 주문 카탈로그는 protocol 배럴 밖이다 |
 | H-D4 페이지 넘김 | 결과 1건을 로그 한 행으로, 프롬프트 줄과 `.` 중단 경로 없음 | 웹 로그는 스크롤된다. 엔터 대기 상태를 만들지 않는다 |
-| H-D5 스키마에 없는 값 | 캐릭터 스키마 불변. 무기 숙련은 전투와 같은 0, 접속시간 줄은 그리지 않고 임무 줄은 0 갈래 고정(임무 줄은 #396에서 필수 필드 `questProgress`로 대체됨, [`quests.md`](quests.md)) | 출처가 없는 값을 지어내지 않는다(W4 선례). 접속시간은 출처([`play-time-age.md`](play-time-age.md))가 생겼고 표시는 후속이다. 체계가 생기면 필드·번호를 더한다 |
+| H-D5 스키마에 없는 값 | 캐릭터 스키마 불변. 무기 숙련은 전투와 같은 0(#396에서 저장 필드 `weaponProficiency`의 환산값으로 대체됨, [`combat.md`](combat.md) §무기 숙련), 접속시간 줄은 그리지 않고 임무 줄은 0 갈래 고정(임무 줄은 #396에서 필수 필드 `questProgress`로 대체됨, [`quests.md`](quests.md)) | 출처가 없는 값을 지어내지 않는다(W4 선례). 접속시간은 출처([`play-time-age.md`](play-time-age.md))가 생겼고 표시는 후속이다. 체계가 생기면 필드·번호를 더한다 |
 | H-D6 묘사 | 건강 결과의 `description`에 캐릭터 묘사 저장값을 싣는다 | #346이 서버만 바꿔 채웠다([`growth-personal-commands.md`](growth-personal-commands.md) §칭호·묘사). 봐 L-D4와 같다 |
 | H-D7 최면 출처 | `InfoHandlerDeps.combatRegistry`(시전 deps 같은 인스턴스)의 `charmedUntil` | 플레이어 매혹은 합성 flags가 아니라 전투상태에 있다. 만료 규칙은 `isPlayerCharmRefused`와 같다 |
 | H-D8 값 출처·목표치 식 | 최대치·방어력·무게·개수·능력치·주술 숙련은 기존 모듈을 재사용하고 새 식은 `neededExpForDisplay`(`<`)·`alignmentBand`·`healthExpGauge`뿐 | 상태 패널·전투와 같은 수가 나와야 한다. 원본 health·info와 수련의 비교가 달라 함수를 따로 둔다 |

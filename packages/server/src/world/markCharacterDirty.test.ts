@@ -616,6 +616,7 @@ describe('createMarkCharacterDirty', () => {
         'trapPrepare',
         'upDmg',
         'weapon',
+        'weaponProficiency',
         'wimpy',
       ]
 

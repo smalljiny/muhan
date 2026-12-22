@@ -1,6 +1,7 @@
 import { computeAc, computeThaco, type EffectiveStatContext, type Character } from 'shared'
 import type { DiceSpec } from './dice.js'
 import { effectiveStatFromFlags, selfBuffThacoDelta } from './selfBuffModifiers.js'
+import type { WeaponIndex } from './weaponProficiency.js'
 
 /**
  * 라이브 플레이어 전투상태 — 세션 액터의 매-라운드 전투 입력·가변 상태를 담는다(플랜 D2/T4.1).
@@ -13,7 +14,7 @@ import { effectiveStatFromFlags, selfBuffThacoDelta } from './selfBuffModifiers.
  * 가변 carve-out: coding-style immutability 원칙과 달리 이 객체는 **가변**이다. 전투 resolver가
  * hpCurrent/mpCurrent/nextAttackAt/nextCastAt/charmedUntil을 in-place로 차감·갱신하고
  * (charmList·charmedPlayers는 새 배열로 재대입), 몬스터 처치 성향 적립은 사망 seam이
- * alignment를 in-place로 대입한다. 레지스트리는 그 참조를 보유한다.
+ * alignment를, 무기 숙련 성장은 `ws/weaponGrowth.ts`가 환산값을 in-place로 대입한다. 레지스트리는 그 참조를 보유한다.
  * 조립 헬퍼(toPlayerCombatState)는 새 객체를 반환하지만(조립 자체는 불변), 반환 객체는 freeze하지
  * 않는다.
  */
@@ -71,6 +72,11 @@ export type PlayerCombatState = {
   alignment: number
   /** 무기 데미지 서술자 — 미착용이면 null(맨손 분기). mdice(weapon)은 착용 시에만 소비. */
   readonly weapon: WeaponDamage | null
+  /**
+   * 봉 숙련 환산값(%) — 맨손의 치명타 판정이 읽는다. 조립기가 늘 채우고, 없으면 0이다.
+   * 타격 성장이 같은 객체에 대입한다(가변, `alignment` 선례).
+   */
+  bareHandProficiency?: number
   /**
    * LT_ATTCK 반격 쿨다운 게이트 — 다음 공격 도래 시각.
    * 몬스터 CreatureInstance.nextActionAt과 **구분되는 별도 필드**다(플레이어 세션 액터 타이머).
@@ -131,7 +137,10 @@ export type PlayerCombatState = {
  */
 export type WeaponDamage = DiceSpec & {
   readonly adjustment: number
-  readonly proficiency: number
+  /** 숙련 환산값(%) — 누적값은 캐릭터 문서에만 있다. 타격 성장이 같은 객체에 대입한다(가변). */
+  proficiency: number
+  /** `proficiency`를 읽은 숙련 칸. 조립기가 늘 채운다. */
+  readonly proficiencyIndex?: WeaponIndex
   /**
    * 무기 object flags(hex string) — 크리/불발 판정용(OALCRT=42 자동 크리, OCURSE=22 낙하 제외).
    * 옵셔널(additive non-breaking) — 미지정이면 빈 hex로 취급해 어느 플래그도 세팅되지 않은 것과 동일.
