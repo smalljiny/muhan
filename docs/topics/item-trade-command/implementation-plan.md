@@ -113,24 +113,25 @@
   Refs #206
   ```
 
-### [ ] Story 2: 교환 순수 판정 — 일치 칸·닳음·임무 보상
+### [x] Story 2: 교환 순수 판정 — 일치 칸·닳음·임무 보상
 - **Type**: tdd
 - **Goal**: `judgeTrade`·`isTrader`·`findTradeSlot`·`isWornOut`이 T4·T6~T12 판정 순서와 의도된 일치 칸 정의(칸 i → 보상 칸 i+5)를 입력 불변·굴림 없이 재현한다(G1, D3·D5·D7).
 - **Tasks**:
-  - [ ] T2.1 — Write the origin-line table tests for judgeTrade
+  - [x] T2.1 — Write the origin-line table tests for judgeTrade
     - 새 `packages/server/src/items/trade.test.ts`: 스펙 §3.10 대조 표의 판정 행(T4·T6·T7·T8·T9·T10·T11·T12 자리·T13·중복 칸)을 `it.each`로, 행 이름에 `// command10.c:<줄>`. T7은 `carry` 전부 0·음수만·키 부재, T8 네 경우, T9 다섯 경우(10/100·11/100·0/0 비MISC·0/0 MISC·불일치), T12는 보상 `questnum` 5 → `quest-reward`, T11은 `{kind:'reward-missing', rewardObjnum}`
     - 경계: `carry` 길이 10 미만(누락 칸 0 취급), 원하는 칸 5개 모두 사용, 판정 순서(ONAMED이면서 `carry` 전부 0 → `named`가 먼저)
-  - [ ] T2.2 — Write property tests for findTradeSlot and input immutability
+  - [x] T2.2 — Write property tests for findTradeSlot and input immutability
     - 새 `packages/server/src/items/trade.property.test.ts`: 중복·빈칸 없는 임의 `carry`에서 원본 알고리즘 직역(테스트 안 참조 구현, §1.1.2 코드)과 `findTradeSlot` 결과가 같다. 임의 입력에서 `judgeTrade`가 입력 객체를 바꾸지 않는다(깊은 동등 + 참조 비교)
-  - [ ] T2.3 — Implement items/trade.ts with judgeTrade and helpers
+  - [x] T2.3 — Implement items/trade.ts with judgeTrade and helpers
     - 새 `packages/server/src/items/trade.ts`(< 160줄), 스펙 §3.2. 입력 `{ creature, object, templates }`만 받는다(관찰자 플래그 없음). `isTrader(creature)`를 따로 내보낸다(§3.5 2단계). MTRADE는 `world/hexFlags.ts`, ONAMED는 `items/renameRemember.ts`, MISC는 `items/taxonomy.ts`에서 import만 한다(동결). `isWornOut`은 `Math.trunc(shotsmax / 10)`, 임무 판정 `questnum > 0`. rng·시계 없음
 - **Completion Criteria**:
-  - [ ] T2.1·T2.2 새 테스트가 T2.3 전에 실패하고 후에 통과한다: `pnpm --filter server exec vitest run src/items/trade.test.ts src/items/trade.property.test.ts` exit 0
-  - [ ] 대조 표 행 이름에 원본 줄 번호가 모두 있다: `:695`·`:709`·`:714`·`:733`·`:743`·`:746`·`:756`·`:758`·`:762` 각각 `grep -c '<번호>' packages/server/src/items/trade.test.ts` ≥ 1
-  - [ ] `added -- packages/server/src/items/trade.ts | grep -nE 'observerFlags|mrand|now\('` 출력 0, exit 1(관찰자 플래그·굴림·시계 없음)
-  - [ ] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과, 새 파일 커버리지 80% 이상, P-T 밖 기존 테스트 수정 0(P-X)
-  - [ ] `items/trade.ts` < 160줄, 테스트 파일 각 < 400줄(P-L), 기존 파일 변경 0(P-A)
-  - [ ] `hexFlags.ts`·`renameRemember.ts`·`taxonomy.ts`·`worldGraph.ts` 포함 P-F 동결 diff 0, P-G 출력 0
+  - [x] T2.1·T2.2 새 테스트가 T2.3 전에 실패하고 후에 통과한다: `pnpm --filter server exec vitest run src/items/trade.test.ts src/items/trade.property.test.ts` exit 0
+  - [x] 대조 표 행 이름에 원본 줄 번호가 모두 있다: `:695`·`:709`·`:714`·`:733`·`:743`·`:746`·`:756`·`:758`·`:762` 각각 `grep -c '<번호>' packages/server/src/items/trade.test.ts` ≥ 1
+  - [x] `added -- packages/server/src/items/trade.ts | grep -nE 'observerFlags|mrand|now\('` 출력 0, exit 1(관찰자 플래그·굴림·시계 없음)
+  - [x] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과, 새 파일 커버리지 80% 이상, P-T 밖 기존 테스트 수정 0(P-X)
+  - [x] `items/trade.ts` < 160줄, 테스트 파일 각 < 400줄(P-L), 기존 파일 변경 0(P-A)
+  - [x] `hexFlags.ts`·`renameRemember.ts`·`taxonomy.ts`·`worldGraph.ts` 포함 P-F 동결 diff 0, P-G 출력 0
+- **Done**: f2fff558db822a60b21c401026dfda45aa926366
 - **Commit**: `feat(server): 교환 일치 칸·닳음·임무 보상 판정 순수 규칙을 더한다`
   ```
   judgeTrade가 원본 trade의 교역 몬스터·명명 아이템·판매 목록·일치 칸·
