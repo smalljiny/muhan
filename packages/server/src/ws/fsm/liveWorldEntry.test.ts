@@ -24,6 +24,8 @@ function makeLiveWorld(summary: ReturnType<SessionLiveWorld['roomSummary']>): Se
   return {
     hydrate: vi.fn(),
     place: vi.fn((l: LiveCharacter) => l),
+    isFresh: () => true,
+    captureRelease: (_characterId, run) => ({ result: run(), released: undefined }),
     roomSummary: vi.fn(() => summary),
     now: vi.fn(() => NOW),
   }

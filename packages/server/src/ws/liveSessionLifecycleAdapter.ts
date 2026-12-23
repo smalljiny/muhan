@@ -135,10 +135,10 @@ export function createLiveSessionLifecycleAdapter(
       // (1.5) 누적 접속 시간 정산 — 등록 앞이라 라이브와 종료 스냅샷이 같은 값을 갖는다.
       const character = deps.settlePlayTime?.(ctx.characterId, vitals) ?? vitals
 
-      // (2) 라이브 엔트리도 갱신한다 — markDirty에만 실으면 라이브 hp가 낡은 채 남는다. evict 경로가
-      //     그 차이를 드러낸다: 새 세션은 `hydrate` → 형제 evict(`onSessionEnd`) → `place` 순으로
-      //     움직여 **되쓰기 이전에 뽑아 둔 엔트리 객체**를 다시 등록하므로, markDirty에 실린 올바른
-      //     hp가 다음 flush에서 낡은 값으로 덮인다(#124와 같은 계열의 되돌림).
+      // (2) 라이브 엔트리도 갱신한다 — release보다 앞서야 한다. 새 로그인의 등록이 이 종결을 일으켰으면 진입
+      //     코어의 `captureRelease`가 release 직전에 등록돼 있던 엔트리를 잡아 새 세션에 배치한다(#421).
+      //     markDirty에만 실으면 정산 전 엔트리가 배치되어, 저장 표시한 hp·접속 시간이 다음 flush에서
+      //     낡은 값으로 덮인다(#124와 같은 계열의 되돌림).
       deps.liveRegistry.register({ ...live, character })
 
       // (3) dirty-before-release(D-A1/T6.3): release가 엔트리를 제거하기 전에 종료 시점 문서를 스냅샷한다.

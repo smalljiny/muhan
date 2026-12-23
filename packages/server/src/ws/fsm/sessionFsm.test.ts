@@ -1449,6 +1449,12 @@ describe('delete 와이어 계약 보존 (T8.5 — 신규 메시지 타입 없�
 
 // ── Story 4: 월드 진입 seam(liveWorld) — hydrate→enterWorld→place→world:room ──────
 
+/** 진입 코어 없이 만든 liveWorld의 기본 답 — 낡지 않았고, 종결된 엔트리가 없다. */
+const FRESH_READ: Pick<SessionLiveWorld, 'isFresh' | 'captureRelease'> = {
+  isFresh: () => true,
+  captureRelease: (_characterId, run) => ({ result: run(), released: undefined }),
+}
+
 /** 진입 뷰 시계(`SessionLiveWorld.now`) — `character:stats` 유효 최대치 판정 시점. */
 const ENTRY_NOW = 5000
 
@@ -1554,7 +1560,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       clearDeadline: vi.fn(),
       enterWorld,
       isClosed: () => false,
-      liveWorld: { hydrate, place, roomSummary, now: () => ENTRY_NOW },
+      liveWorld: { hydrate, place, roomSummary, now: () => ENTRY_NOW, ...FRESH_READ },
     }
 
     const next = await stateHandlers[ConnectionState.characterSelect].handleInput(makeCtx(), session, {
@@ -1645,6 +1651,8 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
         now: () => ENTRY_NOW,
         hydrate: (id) => entry.hydrate(id),
         place: (l) => entry.place(l),
+        isFresh: (l) => entry.isFresh(l),
+        captureRelease: (id, run) => entry.captureRelease(id, run),
         roomSummary: (roomId) => {
           const r = rooms.get(roomId)
           return r === undefined ? undefined : makeRoomView(r.roomId, r.exits.map((e) => e.name))
@@ -1714,6 +1722,8 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
         now: () => ENTRY_NOW,
         hydrate: (id) => entry.hydrate(id),
         place: (l) => entry.place(l),
+        isFresh: (l) => entry.isFresh(l),
+        captureRelease: (id, run) => entry.captureRelease(id, run),
         roomSummary: (roomId) => {
           const r = rooms.get(roomId)
           return r === undefined ? undefined : makeRoomView(r.roomId, r.exits.map((e) => e.name))
@@ -1795,6 +1805,8 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
         now: () => ENTRY_NOW,
         hydrate: vi.fn(() => Promise.resolve(staleCopy)),
         place: (l) => entry.place(l),
+        isFresh: (l) => entry.isFresh(l),
+        captureRelease: (id, run) => entry.captureRelease(id, run),
         roomSummary: (roomId) => makeRoomView(roomId, ['남']),
       },
     }
@@ -1835,6 +1847,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
         now: () => ENTRY_NOW,
         hydrate: vi.fn(() => Promise.resolve(live)),
         place: vi.fn((l: LiveCharacter) => l),
+        ...FRESH_READ,
         roomSummary: (roomId) => makeRoomView(roomId, []),
       },
     }
@@ -1873,7 +1886,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       clearDeadline: vi.fn(),
       enterWorld,
       isClosed: () => true, // hydrate await 도중 소켓이 닫혔다.
-      liveWorld: { hydrate, place, roomSummary: vi.fn(), now: () => ENTRY_NOW },
+      liveWorld: { hydrate, place, roomSummary: vi.fn(), now: () => ENTRY_NOW, ...FRESH_READ },
     }
 
     const next = await stateHandlers[ConnectionState.characterSelect].handleInput(makeCtx(), session, {
@@ -1907,6 +1920,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       liveWorld: {
         hydrate,
         place,
+        ...FRESH_READ,
         roomSummary: (roomId) => makeRoomView(roomId, ['북']),
         now: () => ENTRY_NOW,
       },
