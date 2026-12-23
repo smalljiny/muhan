@@ -229,7 +229,7 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
 
 **재시전 대기시간**(`spellCooldownSeconds`): CLERIC·MAGE·CARETAKER 3초, DM·SUB_DM 0초, 그 외(INVINCIBLE 포함) 5초(magic1.c:103-112). **`hit`·`self`·`restored`·`debuffed`(적용)·`buffed`에만** 걸고 `failed`·`mage-only`·반탄·면역·거부에는 걸지 않는다(`restored`는 §지원 주문 경로, `debuffed`는 §디버프 주문 경로, `buffed`는 §버프 주문 경로). 시각은 등록 전투상태의 `nextCastAt`에 두며 **영속하지 않는다**(D6) — 다시 로그인하면 이어지고(#426) 서버를 다시 시작하면 사라진다.
 
-**반영 순서**: 라이브 엔트리 재조회(사망 seam이 엔트리를 교체했을 수 있다) → `applyVitals`(HP·MP) → (`hit`) `applyRealmGrowth`([magic-progression.md](magic-progression.md) §G3, D13) → (`hit`·`self`) `nextCastAt` 갱신 → `liveRegistry.register` → `refreshCombatState` → `markCharacterDirty` 1회. 와이어 형태·응답 순서는 [transport-protocol.md](transport-protocol.md)를 따른다.
+**반영 순서**: 라이브 엔트리 재조회(사망 seam이 엔트리를 교체했을 수 있다) → `applyVitals`(HP·MP) → (`hit`) `applyRealmGrowth`([magic-progression.md](magic-progression.md) §G3, D13) → (`hit`·`self`) `nextCastAt` 갱신 → `liveRegistry.register` → `refreshCombatState` → `markCharacterDirty` 1회. 와이어 형태·응답 순서는 [protocol-events.md](protocol-events.md)를 따른다.
 
 **공격 주문의 사람 대상 (pvp-spell-debuff-opening)**: CAST와 아이템 경로(읽어·zap·사용)의 공격 주문은 다른 사람을 해석하면 원본 `offensive_spell`의 사람 분기(magic1.c:1020-1132·:1257-1263)를 같은 순서로 따른다. 게이트는 `ws/spellPvpGate.ts`의 `checkSpellPlayerTarget`이 읽기만 하며 판정하고(재조립·등록은 실행 단계의 몫, D6), 실행은 `ws/handlers/offensiveAtPlayer.ts`가 맡는다.
 
