@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { ServerEvent } from 'shared'
 import { PBLIND } from '../world/hexFlags.js'
-import { RDARKR } from '../world/roomFlags.js'
 import {
   flagsHex,
   HIDDEN_FLAGS,
@@ -9,7 +8,6 @@ import {
   makeRoom,
   makeRoomViewSources,
   NO_FLAGS,
-  roomFlags,
 } from '../world/roomFixtures.testutil.js'
 import { projectRoomView } from '../world/roomView.js'
 import { createRoomChangedNotifier } from './roomChangedNotifier.js'
@@ -98,14 +96,13 @@ describe('createRoomChangedNotifier', () => {
       ...makeRoomViewSources(),
       resolveActorFlags: (id) => {
         if (id === 'p2') throw new Error('flags 합성 실패')
-        return ''
+        return flagsHex(PBLIND)
       },
       logger: { error },
     })
-    // 빛 없는 어두운 방 — p1은 가려진 뷰라 점유자 flags를 읽지 않고, p2만 본인 시야 판정에서 던진다.
+    // p1은 실명이라 점유자 flags를 읽지 않고, p2만 본인 flags 합성에서 던진다.
     const room = makeRoom({
       roomId: 100,
-      flags: roomFlags(RDARKR),
       occupants: new Set(['p1', 'p2']),
     })
 
