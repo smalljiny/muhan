@@ -57,23 +57,24 @@ git diff --exit-code "$MB" -- data packages/shared packages/client "$S/ws/hideCo
 
 ## Story List
 
-### [ ] Story 1: 관찰자 통지를 공용 모듈로 옮긴다
+### [x] Story 1: 관찰자 통지를 공용 모듈로 옮긴다
 
 - **Type**: refactor
 - **Goal**: 핸들러가 다른 핸들러에서 통지 함수를 가져오지 않고, 의존 묶음 타입의 출처가 하나다(G1, 스펙 §3.1).
 - **Tasks**:
-  - [ ] T1.1 — Move the observer notice into its own module
+  - [x] T1.1 — Move the observer notice into its own module
     - `$S/ws/searchTrackObservers.ts`를 만들어 `notifySearchTrackObservers`와 `ObservedActor`를 본문 그대로 옮긴다. `handlers/search.ts`와 `handlers/track.ts`가 여기서 가져온다.
-  - [ ] T1.2 — Import the deps type from its source module
+  - [x] T1.2 — Import the deps type from its source module
     - `handlers/search.ts`의 타입 재export와 주석을 지운다. `$S/ws/router.ts`, `handlers/search.test.ts`, `handlers/track.test.ts`는 `searchTrackDeps.js`에서 타입을 가져온다. `$S/ws/searchTrackDeps.ts`는 머리 주석의 "라우터가 핸들러를 통해 이 타입을 본다"만 새 구조에 맞춘다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/search.test.ts src/ws/handlers/track.test.ts src/ws/router.searchTrack.test.ts src/ws/searchTrack` exit 0
-  - [ ] `grep -nE "from './search\.js'" packages/server/src/ws/handlers/track.ts packages/server/src/ws/handlers/track.test.ts` 출력 0줄(exit 1)
-  - [ ] `grep -nE 'export type|T5\.4' packages/server/src/ws/handlers/search.ts` 출력 0줄(exit 1)
-  - [ ] `grep -rln 'export function notifySearchTrackObservers' packages/server/src` 출력이 `packages/server/src/ws/searchTrackObservers.ts` 한 줄이다(exit 0)
-  - [ ] `grep -n '핸들러를 통해' packages/server/src/ws/searchTrackDeps.ts` 출력 0줄(exit 1)이고, 그 파일의 diff에서 바뀐 줄이 모두 주석이다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/search.test.ts src/ws/handlers/track.test.ts src/ws/router.searchTrack.test.ts src/ws/searchTrack` exit 0
+  - [x] `grep -nE "from './search\.js'" packages/server/src/ws/handlers/track.ts packages/server/src/ws/handlers/track.test.ts` 출력 0줄(exit 1)
+  - [x] `grep -nE 'export type|T5\.4' packages/server/src/ws/handlers/search.ts` 출력 0줄(exit 1)
+  - [x] `grep -rln 'export function notifySearchTrackObservers' packages/server/src` 출력이 `packages/server/src/ws/searchTrackObservers.ts` 한 줄이다(exit 0)
+  - [x] `grep -n '핸들러를 통해' packages/server/src/ws/searchTrackDeps.ts` 출력 0줄(exit 1)이고, 그 파일의 diff에서 바뀐 줄이 모두 주석이다
+  - [x] P-F·P-L 통과
+- **Done**: 29980bb81c7f2d5ffeeb1f0395ce9ced18d0035d
 - **Commit**: `refactor(server): 검색·추적의 관찰자 통지를 공용 모듈로 옮긴다`
   ```
   추적 핸들러가 검색 핸들러에서 통지 함수를 가져오고, 라우터는 의존 묶음

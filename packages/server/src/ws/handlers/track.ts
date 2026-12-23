@@ -47,14 +47,13 @@ export function createTrackHandler(deps: SearchTrackHandlerDeps): CommandHandler
     }
 
     // (2) 은신 해제 → (3) 대기 → (4) 대기 기록.
-    deps.releaseStealth(characterId)
+    const released = (deps.releaseStealth(characterId) ?? scope.live).character
     const wait = deps.trackCooldowns.remaining(characterId, now)
     if (wait > 0) return makeErrorEvent('rule_rejected', pleaseWaitMessage(wait), command.id)
     const dexBonus = bonusOf(effectiveStatsAt(character, now)[StatIndex.dexterity])
     deps.trackCooldowns.consume(characterId, now, trackInterval(dexBonus))
 
     // (5) 실명 — 은신 해제 뒤 엔트리로 합성한다.
-    const released = deps.liveRegistry.get(characterId)?.character ?? character
     const flags = composeCharacterFlags(released, now)
     if (F_ISSET(flags, PBLIND)) {
       return makeErrorEvent('rule_rejected', SEARCH_TRACK_TEXT.blindTrack, command.id)

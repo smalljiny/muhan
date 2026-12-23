@@ -89,7 +89,11 @@ export function canTrack(cls: number): boolean {
   return cls === SEARCH_TRACK_CLASS.RANGER || cls >= SEARCH_TRACK_CLASS.INVINCIBLE
 }
 
-/** 추적 대기 간격(초, command4.c:906). 음수·0이면 다음 틱에 대기가 없다. */
+/**
+ * 추적 대기 간격(초, command4.c:906). 음수·0이면 다음 틱에 대기가 없다.
+ * 민첩 보너스 6과 7에서는 음수다. 남은 시간의 하한 0은 `HideCooldowns.remaining`이 맡으므로
+ * 이 값은 화면 표시에 쓰지 않는다.
+ */
 export function trackInterval(dexBonus: number): number {
   return TRACK_WAIT_BASE_SEC - dexBonus
 }
