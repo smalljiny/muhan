@@ -459,9 +459,9 @@ export function createLiveWorldWiring(
     ledgers,
     markCharacterDirty,
     // 수집기 인터페이스가 메서드 선언이라 화살표로 감싸 this 분리를 피한다(동작은 record 그대로).
-    onCreatureDeathAwards: (ids) => {
-      awardCollector.record(ids)
-      openerAwardCollector.record(ids)
+    onCreatureDeathAwards: (ids, quest) => {
+      awardCollector.record(ids, quest)
+      openerAwardCollector.record(ids, quest)
     },
     creatureDeathDeps: {
       templates: bundle.spawnTemplates,
@@ -525,6 +525,7 @@ export function createLiveWorldWiring(
       ...roomViewSources,
       presence,
       awardedPlayerIds: () => awardCollector.current(),
+      takeKillQuests: () => awardCollector.takeQuests(),
       // 특수공격 상태 부여 — 같은 라이브·전투 레지스트리·시계·영속 마킹 인스턴스를 싣는다(#3).
       grantStatuses: createStatusGrant({
         liveRegistry: bundle.liveRegistry,

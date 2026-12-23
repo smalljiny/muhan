@@ -2,6 +2,7 @@ import type { RoomNode, ServerEvent } from 'shared'
 import { applyVitals } from '../combat/applyVitals.js'
 import type { CombatRegistry } from '../combat/combatRegistry.js'
 import type { CombatRoundReport } from '../combat/index.js'
+import type { KillQuestResult } from '../quest/killQuest.js'
 import type { EntryLogger } from '../world/liveCharacterEntry.js'
 import type { LiveCharacter, LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
@@ -9,6 +10,7 @@ import { createRoomViewProjector, type RoomViewSources } from '../world/roomView
 import { characterStatsEvent } from './characterStatsEvent.js'
 import { computeRoundAudience, projectCombatRound } from './combatRoundProjection.js'
 import { sendDeathInventory, sendDeathRoomView } from './deathDropNotice.js'
+import { killQuestEventsFor } from './killQuestEvents.js'
 import { sendRevivalNotice } from './revivalNotice.js'
 import { safeLogError, type SafeLogError } from './isolate.js'
 import { broadcastToObservers } from './observerBroadcast.js'
@@ -29,7 +31,9 @@ import { sendDeathNotice } from './worldNotice.js'
  *   1. 생존한 상태 변경자 되쓰기(전송 없음)
  *   1'. 경험치 흡수가 발동했으면 싸운 방에서 표적을 뺀 점유자에게 `combat:drainObserved`(원본이 피해보다 먼저 알린다)
  *   2. 라운드 수신자 각자에게 수신자별 투영 `combat:round`
- *   3. 상태 변경자 ∪ 흡수로 경험치를 잃은 표적 ∪ 경험치 수령자에게 `character:stats` 1건씩(최신 라이브 문서에서 변환)
+ *   3. 상태 변경자 ∪ 흡수로 경험치를 잃은 표적 ∪ 경험치 수령자에게 `character:stats` 1건씩(최신 라이브 문서에서 변환).
+ *      처치 임무를 받은 사람에게는 그 바로 뒤에 임무 이벤트를 보낸다. 결과는 꺼내면 비워지므로 한 tick 범위에서
+ *      보고서가 여럿이어도 처치마다 한 번이다. 스탯과 따로 격리해, 스탯 전송이 던져도 보낸다.
  *   4. 몬스터가 죽었으면 그 방 점유자 전원에게 그 방의 `world:room`(사망 seam이 이미 몬스터를 뺐다).
  *      수신자마다 그 관찰자 기준으로 숨은 점유자를 뺀 뷰다(#247).
  *      수신자는 `sendToRoom` 호출 시점의 점유자 스냅샷이다 — 라운드 비참여 점유자도 받는다(#186).
@@ -79,6 +83,8 @@ export interface CombatRoundNotifierDeps extends RoomViewSources {
   readonly presence: PresenceBroadcaster
   /** 이번 tick 호출의 경험치 수령자(tick 범위 수집기의 `current`). */
   readonly awardedPlayerIds: () => ReadonlySet<string>
+  /** 아직 알리지 않은 처치 임무 결과를 꺼내고 비운다(tick 범위 수집기의 `takeQuests`). */
+  readonly takeKillQuests: () => readonly KillQuestResult[]
   /** 0단계 특수공격 상태 부여(`createStatusGrant`). 표적 단위로 격리해 호출한다. */
   readonly grantStatuses: (report: CombatRoundReport) => void
   /**
@@ -238,8 +244,13 @@ function notifyRound(ctx: RoundContext, report: CombatRoundReport): void {
   for (const id of audience.roundRecipients) {
     isolate(ctx, id, 'round', () => deps.sendToCharacter(id, projectCombatRound(report, id)))
   }
+  // 임무 결과를 받은 사람은 경험치 수령자이기도 해서 늘 스탯 수신자에 든다.
+  const quests = deps.takeKillQuests()
   for (const id of audience.statsRecipients) {
     isolate(ctx, id, 'stats', () => sendStats(ctx, id))
+    for (const event of killQuestEventsFor(quests, id)) {
+      isolate(ctx, id, 'quest', () => deps.sendToCharacter(id, event))
+    }
   }
   if (report.monsterDied) sendRoomViews(ctx, report.room)
   for (const id of report.playerDeaths) {

@@ -169,7 +169,7 @@ describe('strikeCreature — export된 몬스터 타격 단계', () => {
     const { deps, h, creature, attacker } = arrange({ invisible: false })
     registerSkillState(deps, attacker)
 
-    const died = strikeCreature(deps, attacker, creature, {
+    const { died } = strikeCreature(deps, attacker, creature, {
       succeeded: true,
       damage: { amount: 30, ledger: 40 },
     })
@@ -184,7 +184,7 @@ describe('strikeCreature — export된 몬스터 타격 단계', () => {
     const { deps, h, creature, attacker } = arrange({ invisible: false })
     registerSkillState(deps, attacker)
 
-    const died = strikeCreature(deps, attacker, creature, {
+    const { died } = strikeCreature(deps, attacker, creature, {
       succeeded: true,
       damage: { amount: 500, ledger: 500 },
     })
@@ -200,7 +200,7 @@ describe('strikeCreature — export된 몬스터 타격 단계', () => {
     const { deps, h, creature, attacker } = arrange({ invisible: false })
     registerSkillState(deps, attacker)
 
-    const died = strikeCreature(deps, attacker, creature, { succeeded: true })
+    const { died } = strikeCreature(deps, attacker, creature, { succeeded: true })
 
     expect(died).toBe(false)
     expect(creature.hpcur).toBe(500)

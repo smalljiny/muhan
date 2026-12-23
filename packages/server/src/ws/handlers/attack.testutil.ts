@@ -196,7 +196,7 @@ export function setup(options: SetupOptions = {}): AttackHarness {
     liveRegistry,
     ledgers,
     markCharacterDirty,
-    onCreatureDeathAwards: (ids) => openerAwards.record(ids),
+    onCreatureDeathAwards: (ids, quest) => openerAwards.record(ids, quest),
     creatureDeathDeps: {
       templates: buildSpawnTemplateIndex([]),
       alloc: createInstanceIdAllocator(),

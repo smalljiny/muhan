@@ -111,24 +111,25 @@ git diff --name-only HEAD -- data packages/port
   Refs #396
   ```
 
-### [ ] Story 3: 사망 보상에서 임무를 확정한다
+### [x] Story 3: 사망 보상에서 임무를 확정한다
 
 - **Type**: tdd
 - **Goal**: 정해진 한 사람의 처치 경험치와 임무 보상이 함께 확정된다(G2, 스펙 §3.2·§3.3).
 - **Tasks**:
-  - [ ] T3.1 — Write failing tests for the recipient rule and the commit
+  - [x] T3.1 — Write failing tests for the recipient rule and the commit
     - 스펙 §3.7의 받을 사람 네 경우와 실패 격리 세 경우, 이미 완료한 경우, 번호가 없는 몬스터를 본다.
-  - [ ] T3.2 — Add the kill quest rule as a separate module
+  - [x] T3.2 — Add the kill quest rule as a separate module
     - `packages/server/src/quest/killQuest.ts`에 둔다. 완료 판정과 보상은 `quests.ts`를 부른다.
-  - [ ] T3.3 — Apply the rule in the creature death seam
+  - [x] T3.3 — Apply the rule in the creature death seam
     - 준비 단계에서 적립 문서에 얹고, 등록 뒤 `syncProficiency`로 전투상태에 대입한다. 관찰자에 임무 결과를 넘긴다. 파일 상단 설명의 단계 목록도 고친다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T3.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 임무 몬스터 처치에서 받을 사람의 `register`와 `markCharacterDirty`가 각각 한 번이라는 단언이 있다
-  - [ ] 전투상태 객체의 참조가 처치 앞뒤로 같고 숙련과 영역 값은 새 문서와 같다는 단언이 있다
-  - [ ] 번호가 없는 몬스터를 다루는 기존 사망 테스트의 단언이 바뀌지 않았다(관찰자 인자 모양 제외)
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T3.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 임무 몬스터 처치에서 받을 사람의 `register`와 `markCharacterDirty`가 각각 한 번이라는 단언이 있다
+  - [x] 전투상태 객체의 참조가 처치 앞뒤로 같고 숙련과 영역 값은 새 문서와 같다는 단언이 있다
+  - [x] 번호가 없는 몬스터를 다루는 기존 사망 테스트의 단언이 바뀌지 않았다(관찰자 인자 모양 제외)
+  - [x] P-F·P-L 통과
+- **Done**: 3e2f462a823ca7f056e16bdd7ce9d00b9494fcba
 - **Commit**: `feat(server): 임무 몬스터를 처치하면 완료와 보상을 확정한다`
   ```
   경험치를 받은 사람 중 적 목록의 마지막 한 사람이 받는다. 처치

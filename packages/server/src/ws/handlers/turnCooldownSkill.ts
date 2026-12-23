@@ -28,7 +28,7 @@ import {
   type PreparedSkill,
   type RegisteredSkillAttacker,
 } from './skillExecCommon.js'
-import { strikeCreature } from './skillStrike.js'
+import { strikeCreature, type CreatureStrikeResult } from './skillStrike.js'
 import {
   buildTurnCooldownObserved,
   buildTurnCooldownResult,
@@ -56,7 +56,7 @@ import {
  * 6. 적용 — 독살포 성공 MPOISN(D5) → 흡성대법 반동 본인 MP 0 / 흡수 본인 HP 증가(상한 없음, D7) → 피해가
  *    있으면 `strikeCreature`(원장 → 피해 → 처치면 매혹 정리·사망 seam·기여자 통지, D14).
  * 7. 관찰자 `skill:turnCooldownObserved`(처치면 이어 `world:room`) → 재조회 되쓰기 →
- *    `[...lead, skill:turnCooldownResult, character:stats, (처치) world:room]`.
+ *    `[...lead, skill:turnCooldownResult, character:stats, (임무) quest:*, (처치) world:room]`.
  *
  * 실행 단계 거부(대기·MUNKIL)는 `[...lead, error]`뿐이다 — 관찰자 통지·`character:stats` 없음(D17).
  * 다른 type → undefined(라우터는 `skill:turnCooldown`에만 연결한다).
@@ -97,13 +97,13 @@ function prepareTurnCooldownSkill(
   return { actor, command, now, room, live, flags, registered, creature }
 }
 
-/** 판정 결과를 본인·대상에 적용하고 피해·처치를 수행한다. 처치했으면 true. */
+/** 판정 결과를 본인·대상에 적용하고 피해·처치를 수행한다. */
 function applyResolution(
   deps: AttackHandlerDeps,
   attacker: RegisteredSkillAttacker<TurnCooldownSkillCommand>,
   creature: CreatureInstance,
   resolution: TurnCooldownResolution,
-): boolean {
+): CreatureStrikeResult {
   const { state, prepared } = attacker
   if (resolution.poison === true) {
     applyDebuffToCreature(creature, { applied: true, flag: MPOISN }, prepared.now)
@@ -149,7 +149,7 @@ function executeTurnCooldownSkill(
       undead: F_ISSET(creature.flags, MUNDED),
     },
   })
-  const died = applyResolution(deps, attacker, creature, resolution)
+  const { died, questEvents } = applyResolution(deps, attacker, creature, resolution)
 
   const target = turnCooldownTarget(creature)
   // 관찰자 통지는 처치·기여자 통지 뒤, 공격자 재조회 앞이다(`executeCreatureMeleeSkill`과 같다).
@@ -165,9 +165,9 @@ function executeTurnCooldownSkill(
     killed: died,
     logFields: { attackerId: actor.characterId, targetInstanceId: creature.instanceId, skill },
   })
-  // 처치면 사망 seam이 방 creatures[]에서 이미 뺐다 — 공격자 소켓에만 방 뷰를 덧붙인다.
+  // 처치면 사망 seam이 방 creatures[]에서 이미 뺐다 — 공격자 소켓에만 임무 이벤트와 방 뷰를 덧붙인다.
   const tail: ServerEvent[] = died
-    ? [{ type: 'world:room', ...projectRoomView(room, deps, actor.characterId) }]
+    ? [...questEvents, { type: 'world:room', ...projectRoomView(room, deps, actor.characterId) }]
     : []
   const result = buildTurnCooldownResult(skill, target, resolution, died)
   return respondSkill(deps, attacker, result, tail)

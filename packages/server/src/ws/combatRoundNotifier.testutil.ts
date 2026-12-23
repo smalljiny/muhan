@@ -137,6 +137,7 @@ export function setup(rooms: readonly RoomNode[]): NotifierHarness {
       logger,
     }),
     awardedPlayerIds: () => awarded.ids,
+    takeKillQuests: () => [],
     grantStatuses: vi.fn<(report: CombatRoundReport) => void>(),
     now: vi.fn(() => NOW),
     logger,
