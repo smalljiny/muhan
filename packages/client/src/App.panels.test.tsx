@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { App } from './App'
 import { driveToEntered, driveToResumed, emit, makeFakeSocket } from './test/appHarness.testutil'
+import { openExtraInputs } from './test/extraInputs.testutil'
 import {
   inventoryAddedEvent,
   inventorySnapshotEvent,
@@ -160,19 +161,20 @@ describe('App 로그 하나', () => {
     expect(log.getByText('들쥐가 당신을 공격합니다.')).toBeInTheDocument()
   })
 
-  it('스탯 → 방 → 행동 → 주문 입력 → 말 입력 → 로그 → 보내기 순서로 놓는다', () => {
+  it('스탯 → 로그 → 행동 → 보내기 → 주문 입력 → 말 입력 → 방 순서로 놓는다', () => {
     const socket = renderEntered()
 
     emit(socket, roomEvent(makeRoom()))
+    openExtraInputs()
 
     const ordered = [
       screen.getByRole('region', { name: '스탯' }),
-      screen.getByRole('region', { name: '방' }),
+      screen.getByRole('log', { name: '기록' }),
       screen.getByRole('group', { name: '행동' }),
+      screen.getByRole('button', { name: '보내기' }),
       screen.getByRole('textbox', { name: '주문명' }),
       screen.getByRole('textbox', { name: '말 입력' }),
-      screen.getByRole('log', { name: '기록' }),
-      screen.getByRole('button', { name: '보내기' }),
+      screen.getByRole('region', { name: '방' }),
     ]
     for (const [index, element] of ordered.entries()) {
       const next = ordered[index + 1]
@@ -223,15 +225,15 @@ describe('App 인벤 패널 배치', () => {
     ).toEqual(['단검 버려', '횃불 버려', '약초 버려'])
   })
 
-  it('방을 받으면 방 → 소지품 → 수련 순서로 놓는다', () => {
+  it('방을 받으면 소지품 → 수련 → 방 순서로 놓는다', () => {
     const socket = renderEntered()
 
     emit(socket, roomEvent(makeRoom()))
 
     const ordered = [
-      screen.getByRole('region', { name: '방' }),
       inventoryRegion(),
       screen.getByRole('button', { name: '수련' }),
+      screen.getByRole('region', { name: '방' }),
     ]
     for (const [index, element] of ordered.entries()) {
       const next = ordered[index + 1]

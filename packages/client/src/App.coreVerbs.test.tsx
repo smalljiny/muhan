@@ -6,6 +6,7 @@ import type { Mock } from 'vitest'
 
 import { App } from './App'
 import { driveToEntered, emit, makeFakeSocket } from './test/appHarness.testutil'
+import { openExtraInputs } from './test/extraInputs.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import type { SocketLike } from './transport/wsClient'
 
@@ -103,6 +104,7 @@ describe('App 명령 입력란 공격·주문', () => {
     const typed = sentFrames(send)
     send.mockClear()
 
+    openExtraInputs()
     await user.type(screen.getByRole('textbox', { name: '주문명' }), '화염')
     await user.selectOptions(screen.getByRole('combobox', { name: '대상' }), '자신')
     await user.click(screen.getByRole('button', { name: '주문' }))

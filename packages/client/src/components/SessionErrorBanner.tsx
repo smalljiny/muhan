@@ -2,6 +2,8 @@
 // error가 null이면 아무것도 렌더하지 않고, code별로 구분된 안내와 서버 원본 message를 함께 표시한다.
 import type { ErrorCode } from 'shared/protocol'
 
+import styles from './SessionErrorBanner.module.css'
+
 // ErrorCode → 사용자 안내 문구 매핑. 매핑에 없는 코드는 일반 오류 안내로 폴백한다.
 const CODE_GUIDANCE: Partial<Record<ErrorCode, string>> = {
   unauthorized: '해당 캐릭터에 대한 권한이 없습니다.',
@@ -23,9 +25,9 @@ export function SessionErrorBanner({ error, onDismiss }: SessionErrorBannerProps
   }
   const guidance = CODE_GUIDANCE[error.code] ?? FALLBACK_GUIDANCE
   return (
-    <div role="alert">
-      <p>{guidance}</p>
-      <p>{error.message}</p>
+    <div role="alert" className={styles.banner}>
+      <p className={styles.guidance}>{guidance}</p>
+      <p className={styles.message}>{error.message}</p>
       <button type="button" onClick={onDismiss}>
         닫기
       </button>

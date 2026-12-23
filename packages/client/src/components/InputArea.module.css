@@ -1,0 +1,31 @@
+.area {
+  flex: none;
+  padding: 10px 16px;
+  border-top: 2px solid var(--color-divider);
+  background: var(--color-surface);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: var(--size-log-max-width);
+  margin: 0 auto;
+}
+
+.summary {
+  width: fit-content;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  cursor: pointer;
+}
+
+/* 펼쳐도 로그가 남게 높이를 묶고 안에서 스크롤한다. 안쪽 여백은 초점선이 잘리지 않게 한다. */
+.extra {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 32dvh;
+  padding: 10px 4px 4px;
+  overflow-y: auto;
+}

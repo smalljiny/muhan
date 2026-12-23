@@ -65,12 +65,12 @@ describe('InventoryPanel', () => {
     expect(itemTexts('착용 장비')).toEqual(['머리 투구'])
   })
 
-  it('빈 인벤이면 두 빈 문구를 각 구역에 착용 장비 → 소지품 순으로 보인다', () => {
+  it('빈 인벤이면 두 빈 문구를 각 구역에 소지품 → 착용 장비 순으로 보인다', () => {
     render(<InventoryPanel inventory={[]} />)
 
     expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual([
-      '착용 장비',
       '소지품',
+      '착용 장비',
     ])
     expect(sectionBodyText('착용 장비')).toBe('걸치고 있는 것이 없습니다.')
     expect(sectionBodyText('소지품')).toBe('없음.')

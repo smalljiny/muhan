@@ -1,4 +1,4 @@
-// 본인 인벤을 렌더하는 순수 컴포넌트 — '착용 장비'와 '소지품' 두 구역.
+// 본인 인벤을 렌더하는 순수 컴포넌트 — '소지품'과 '착용 장비' 두 구역.
 // WsClient를 참조하지 않고 prop 주입만으로 동작한다(StatsPanel·RoomPanel 관례).
 //
 // - D1 두 구역: 오라클이 `장비`(equip_list)와 `소지품`(inventory)을 별개 명령으로 보이고, 소지품 요약도
@@ -25,6 +25,8 @@ import type { ItemUseVerb } from 'shared'
 
 import type { InventoryState } from '../transport/inventoryState'
 import { formatNameGroup, groupAdjacentNames } from './groupAdjacentNames'
+import styles from './InventoryPanel.module.css'
+import panel from './panel.module.css'
 import { formatEquippedEntry, orderEquipped } from './wearSlots'
 
 /** 첫 `inventory:snapshot`을 받기 전(진입 직후)의 대체 문구. */
@@ -93,6 +95,7 @@ interface RowButton {
 }
 
 interface ItemRowProps {
+  readonly className: string | undefined
   readonly text: string
   readonly objectId: string
   readonly buttons: readonly RowButton[]
@@ -100,18 +103,22 @@ interface ItemRowProps {
 }
 
 /** 텍스트 + 행동 버튼들 한 행. 그릴 버튼이 없으면 버튼 없는 읽기 전용 행이다. */
-function ItemRow({ text, objectId, buttons, disabled }: ItemRowProps) {
+function ItemRow({ className, text, objectId, buttons, disabled }: ItemRowProps) {
   const shown = buttons.flatMap(({ label, onAction }) =>
     onAction === undefined ? [] : [{ label, onAction }],
   )
-  if (shown.length === 0) return <li>{text}</li>
   return (
-    <li>
-      <span>{text}</span>
+    <li className={className}>
+      <span className={panel.name}>{text}</span>
       {shown.map(({ label, onAction }) => (
         <Fragment key={label}>
           {' '}
-          <button type="button" disabled={disabled} onClick={() => onAction(objectId)}>
+          <button
+            type="button"
+            className={panel.action}
+            disabled={disabled}
+            onClick={() => onAction(objectId)}
+          >
             {label}
           </button>
         </Fragment>
@@ -130,15 +137,18 @@ function EquippedSection({ inventory, onRemoveItem, disabled }: EquippedSectionP
   const headingId = useId()
   const entries = orderEquipped(inventory)
   return (
-    <>
-      <h2 id={headingId}>착용 장비</h2>
+    <div className={panel.section}>
+      <h2 id={headingId} className={panel.title}>
+        착용 장비
+      </h2>
       {entries.length === 0 ? (
-        <p>{NO_EQUIPPED}</p>
+        <p className={panel.empty}>{NO_EQUIPPED}</p>
       ) : (
-        <ul aria-labelledby={headingId}>
+        <ul role="list" aria-labelledby={headingId} className={panel.list}>
           {entries.map((entry) => (
             <ItemRow
               key={entry.item.id}
+              className={panel.plainRow}
               text={formatEquippedEntry(entry)}
               objectId={entry.item.id}
               buttons={[{ label: '벗어', onAction: onRemoveItem }]}
@@ -147,7 +157,7 @@ function EquippedSection({ inventory, onRemoveItem, disabled }: EquippedSectionP
           ))}
         </ul>
       )}
-    </>
+    </div>
   )
 }
 
@@ -176,15 +186,18 @@ function CarriedSection({ inventory, onDropItem, onUseItem, disabled }: CarriedS
   const headingId = useId()
   const entries = groupCarried(inventory)
   return (
-    <>
-      <h2 id={headingId}>소지품</h2>
+    <div className={panel.section}>
+      <h2 id={headingId} className={panel.title}>
+        소지품
+      </h2>
       {entries.length === 0 ? (
-        <p>{NO_CARRIED}</p>
+        <p className={panel.empty}>{NO_CARRIED}</p>
       ) : (
-        <ul aria-labelledby={headingId}>
+        <ul role="list" aria-labelledby={headingId} className={panel.list}>
           {entries.map((entry) => (
             <ItemRow
               key={entry.id}
+              className={panel.row}
               text={entry.text}
               objectId={entry.id}
               buttons={carriedButtons(entry, onDropItem, onUseItem)}
@@ -193,7 +206,7 @@ function CarriedSection({ inventory, onDropItem, onUseItem, disabled }: CarriedS
           ))}
         </ul>
       )}
-    </>
+    </div>
   )
 }
 
@@ -205,18 +218,18 @@ export function InventoryPanel({
   disabled,
 }: InventoryPanelProps) {
   return (
-    <section aria-label="소지품">
+    <section aria-label="소지품" className={styles.inventory}>
       {inventory === null ? (
-        <p>{WAITING}</p>
+        <p className={panel.empty}>{WAITING}</p>
       ) : (
         <>
-          <EquippedSection inventory={inventory} onRemoveItem={onRemoveItem} disabled={disabled} />
           <CarriedSection
             inventory={inventory}
             onDropItem={onDropItem}
             onUseItem={onUseItem}
             disabled={disabled}
           />
+          <EquippedSection inventory={inventory} onRemoveItem={onRemoveItem} disabled={disabled} />
         </>
       )}
     </section>

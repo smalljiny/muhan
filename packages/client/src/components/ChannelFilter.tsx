@@ -3,6 +3,7 @@
 // - 체크 = 보임이다. 순서와 라벨은 CHAT_STREAM_CHANNELS를 따른다.
 // - 여러 채널을 함께 켜는 다중 선택이라 네이티브 체크박스를 쓴다. 이름·키보드(Tab·Space)를 그대로 얻는다(D9).
 // - 연결 상태와 무관한 로컬 표시 설정이라 미연결이어도 조작을 막지 않는다.
+import styles from './forms.module.css'
 import { CHAT_STREAM_CHANNELS } from './streamChannel'
 import type { ChatStreamChannel } from './streamChannel'
 
@@ -19,9 +20,9 @@ const CHECKBOXES_STYLE = { display: 'flex', flexWrap: 'wrap', gap: '0.75em' } as
 export function ChannelFilter({ hidden, onToggle }: ChannelFilterProps) {
   return (
     <fieldset>
-      <legend>채널 표시</legend>
+      <legend className={styles.legend}>채널 표시</legend>
       {/* legend는 fieldset의 특별한 자식이라 fieldset에 flex를 주면 배치가 브라우저마다 다를 수 있다. */}
-      <div style={CHECKBOXES_STYLE}>
+      <div className={styles.channels} style={CHECKBOXES_STYLE}>
         {CHAT_STREAM_CHANNELS.map(({ id, label }) => (
           <label key={id}>
             <input type="checkbox" checked={!hidden.has(id)} onChange={() => onToggle(id)} />

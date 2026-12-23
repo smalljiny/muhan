@@ -1,0 +1,40 @@
+.columns {
+  display: grid;
+  flex: 1;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: var(--size-self-panel-width) minmax(0, 1fr) var(--size-room-panel-width);
+  min-height: 0;
+}
+
+/* 안쪽 여백은 가장자리 버튼의 초점선이 잘리지 않게 한다. */
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-section-gap);
+  min-height: 0;
+  padding: 18px 16px;
+  overflow-y: auto;
+  background: var(--color-surface);
+}
+
+.self {
+  border-right: 1px solid var(--color-divider);
+}
+
+.room {
+  border-left: 1px solid var(--color-divider);
+}
+
+.center {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.resumed {
+  flex: none;
+  padding: 4px 26px;
+  color: var(--color-text-notice);
+  font-size: var(--font-size-small);
+}

@@ -1,7 +1,8 @@
 .root {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  height: 60vh;
+  min-height: 0;
 }
 
 .tabs {

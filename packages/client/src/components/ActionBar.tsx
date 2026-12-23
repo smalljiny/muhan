@@ -15,6 +15,8 @@
 // `잠력격발`은 `숨어` 뒤에 클래스와 무관하게 항상 두고 disabled를 공유한다(숨어 선례). 무적·초인 자격, 사용 중,
 // 대기 거부는 서버가 error{rule_rejected}로 알리고, 결과·관찰·만료는 combat:upDmg* 문장이 로그에 보인다.
 
+import styles from './ActionBar.module.css'
+
 export interface ActionBarProps {
   /** `수련` — 레벨업 명령 송신 콜백(인자 없음). */
   onTrain: () => void
@@ -39,7 +41,7 @@ export function ActionBar({
   disabled,
 }: ActionBarProps) {
   return (
-    <div role="group" aria-label="행동">
+    <div role="group" aria-label="행동" className={styles.bar}>
       <button type="button" disabled={disabled} onClick={() => onTrain()}>
         수련
       </button>{' '}

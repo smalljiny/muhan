@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { App } from './App'
 import type { ChatSaidEvent } from './components/chatSaidParts'
 import { driveToEntered, emit, makeFakeSocket } from './test/appHarness.testutil'
+import { openExtraInputs } from './test/extraInputs.testutil'
 
 // App 채널 표시 필터 연결 테스트(chat-channel-stream-filter 스펙 §3.5·§3.9) — 체크박스가 로그의 채팅 줄만
 // 거르고 전투 줄·composer는 그대로인지, 끈 채널이 localStorage로 보존되는지 본다. 본인은 c1, 타인은 c2다.
@@ -61,6 +62,7 @@ function renderEntered() {
   const socket = makeFakeSocket()
   const view = render(<App socketFactory={() => socket} />)
   driveToEntered(socket)
+  openExtraInputs()
   return { socket, unmount: view.unmount }
 }
 
@@ -89,12 +91,12 @@ describe('App 채널 표시 필터', () => {
     for (const text of STREAM_TEXTS) expect(gameLog()).toHaveTextContent(text)
   })
 
-  it('체크박스 묶음은 로그 앞에 온다', () => {
+  it('체크박스 묶음은 로그 뒤에 온다', () => {
     renderEntered()
 
     const group = channelGroup()
     const following = Node.DOCUMENT_POSITION_FOLLOWING
-    expect(group.compareDocumentPosition(gameLog()) & following).toBeTruthy()
+    expect(gameLog().compareDocumentPosition(group) & following).toBeTruthy()
   })
 
   it('잡담을 끄면 잡담 줄만 빠지고 나머지 줄과 전투 줄은 그대로다', async () => {

@@ -1,0 +1,44 @@
+.header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+  height: var(--size-header-height);
+  padding: 0 16px;
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.title {
+  display: flex;
+  flex: none;
+}
+
+.roomName {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.connection {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.status {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.status[data-status='ready'] {
+  color: var(--color-positive);
+}
+
+.status[data-status='disconnected'] {
+  color: var(--color-danger);
+}

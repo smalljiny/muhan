@@ -1,8 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { PROTOCOL_VERSION } from 'shared'
-import { describe, expect, it, vi } from 'vitest'
-import type { Mock } from 'vitest'
+import { describe, expect, it, vi, type Mock } from 'vitest'
 
 import { App } from './App'
 import {
@@ -12,6 +11,7 @@ import {
   emit,
   makeFakeSocket,
 } from './test/appHarness.testutil'
+import { openExtraInputs } from './test/extraInputs.testutil'
 import { makeEmptyRoom, makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import type { SocketLike } from './transport/wsClient'
 
@@ -34,9 +34,9 @@ function driveToCreating(socket: SocketLike): void {
 }
 
 describe('App', () => {
-  it('renders the placeholder heading', () => {
+  it('renders the logo heading', () => {
     render(<App socketFactory={() => makeFakeSocket()} />)
-    expect(screen.getByRole('heading', { name: '무한' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '무한대전' })).toBeInTheDocument()
   })
 
   it('renders the connecting placeholder before entering a session (phase=connecting)', () => {
@@ -65,7 +65,7 @@ describe('App', () => {
     expect(factory).toHaveBeenCalledTimes(2)
   })
 
-  it('keeps the connection status and reconnect button across phase branches', () => {
+  it('keeps the connection status across phases and shows reconnect only before ready', () => {
     const socket = makeFakeSocket()
     render(<App socketFactory={() => socket} />)
 
@@ -73,10 +73,10 @@ describe('App', () => {
     expect(screen.getByLabelText('연결 상태')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '재연결' })).toBeInTheDocument()
 
-    // 진입 완료 후에도 phase 분기와 무관하게 상단에 유지된다.
+    // 진입 완료 후에도 연결 상태는 남고, 재연결은 준비 상태가 아닐 때만 보인다.
     driveToEntered(socket)
     expect(screen.getByLabelText('연결 상태')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '재연결' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '재연결' })).not.toBeInTheDocument()
   })
 
   it('reflects the connection status on socket open', () => {
@@ -85,7 +85,7 @@ describe('App', () => {
 
     // 소켓 open → status 스냅샷 변경이 구독을 통해 재렌더로 흐른다(phase는 아직 connecting).
     act(() => socket.onopen?.(new Event('open')))
-    expect(screen.getByLabelText('연결 상태')).toHaveTextContent('connected')
+    expect(screen.getByLabelText('연결 상태')).toHaveAttribute('data-status', 'connected')
   })
 
   it('renders the entered shell (GameLog + CommandInput) after driving to entered', () => {
@@ -260,7 +260,8 @@ describe('App', () => {
     emit(socket, roomEvent(makeRoom()))
 
     const panel = within(screen.getByLabelText('방'))
-    expect(panel.getByRole('heading', { name: '무한의 광장' })).toBeInTheDocument()
+    expect(panel.getByRole('button', { name: '북' })).toBeInTheDocument()
+    expect(within(screen.getByRole('banner')).getByText('무한의 광장')).toBeInTheDocument()
     // 진입 시퀀스의 본인(c1)은 사람 목록에서 빠지고, 목록이 비므로 섹션 자체가 없다.
     // selfCharacterId 연결을 잡는 유일한 단정 — RoomPanel 자체 내용 검증은 RoomPanel.test.tsx가 담당한다.
     expect(panel.queryByLabelText('사람')).not.toBeInTheDocument()
@@ -277,18 +278,15 @@ describe('App', () => {
     expect(log.getByText('무한의 광장')).toBeInTheDocument()
   })
 
-  it('places the room panel above the log', () => {
+  it('places the room panel after the log', () => {
     const socket = makeFakeSocket()
     render(<App socketFactory={() => socket} />)
 
     driveToEntered(socket)
     emit(socket, roomEvent(makeRoom()))
 
-    // 방 패널이 먼저 와야 이동 후 새 방이 로그 위에서 바로 보인다(플랜 T4.4).
-    // DOCUMENT_POSITION_FOLLOWING = 방 패널 기준으로 로그가 뒤에 있다.
-    const position = screen
-      .getByLabelText('방')
-      .compareDocumentPosition(screen.getByRole('log', { name: '기록' }))
+    const log = screen.getByRole('log', { name: '기록' })
+    const position = log.compareDocumentPosition(screen.getByLabelText('방'))
     expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
@@ -315,8 +313,8 @@ describe('App', () => {
     emit(socket, roomEvent(makeEmptyRoom()))
 
     const panel = within(screen.getByLabelText('방'))
-    expect(panel.getByRole('heading', { name: '좁은 골목' })).toBeInTheDocument()
-    expect(panel.queryByRole('heading', { name: '무한의 광장' })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('banner')).getByText('좁은 골목')).toBeInTheDocument()
+    expect(within(screen.getByRole('banner')).queryByText('무한의 광장')).toBeNull()
     // 갱신은 델타가 아니라 교체다 — 이전 방의 출구·사물이 남지 않는다.
     expect(panel.getByRole('button', { name: '남' })).toBeInTheDocument()
     expect(panel.queryByRole('button', { name: '북' })).not.toBeInTheDocument()
@@ -332,7 +330,7 @@ describe('App', () => {
 
     expect(screen.getByText('재접속됨')).toBeInTheDocument()
     const panel = within(screen.getByLabelText('방'))
-    expect(panel.getByRole('heading', { name: '무한의 광장' })).toBeInTheDocument()
+    expect(panel.getByRole('button', { name: '북' })).toBeInTheDocument()
   })
 
   it('omits the room panel while no room has been received yet (room === null)', () => {
@@ -570,14 +568,14 @@ describe('App', () => {
       for (const button of buttons()) expect(button).toBeDisabled()
     })
 
-    it('renders the action bar between the room panel and the log', () => {
+    it('renders the action bar between the log and the room panel', () => {
       renderInRoom()
 
       const room = screen.getByLabelText('방')
       const bar = screen.getByRole('group', { name: '행동' })
       const log = screen.getByRole('log', { name: '기록' })
-      expect(room.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      expect(bar.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(log.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(bar.compareDocumentPosition(room) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
   })
 
@@ -597,6 +595,7 @@ describe('App', () => {
       render(<App socketFactory={() => socket} />)
       driveToEntered(socket)
       emit(socket, roomEvent(makeRoom()))
+      openExtraInputs()
       return { user, send, socket, state }
     }
 
@@ -652,14 +651,14 @@ describe('App', () => {
       expect(screen.getByRole('button', { name: '말' })).toBeDisabled()
     })
 
-    it('renders the say input between the action bar and the log', () => {
+    it('renders the say input after the log and the action bar', () => {
       renderInRoom()
 
       const bar = screen.getByRole('group', { name: '행동' })
       const say = screen.getByRole('textbox', { name: '말 입력' })
       const log = screen.getByRole('log', { name: '기록' })
+      expect(log.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       expect(bar.compareDocumentPosition(say) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      expect(say.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
   })
 
@@ -683,6 +682,7 @@ describe('App', () => {
       render(<App socketFactory={() => socket} />)
       driveToEntered(socket)
       emit(socket, roomEvent(CAST_ROOM))
+      openExtraInputs()
       return { user, send, socket }
     }
 
@@ -774,16 +774,16 @@ describe('App', () => {
       expect(castButton()).toBeDisabled()
     })
 
-    it('renders RoomPanel, ActionBar, CastForm, SayInput, GameLog, CommandInput in DOM order', () => {
+    it('renders GameLog, ActionBar, CommandInput, CastForm, SayInput, RoomPanel in DOM order', () => {
       renderInCastRoom()
 
       const ordered = [
-        screen.getByLabelText('방'),
+        screen.getByRole('log', { name: '기록' }),
         screen.getByRole('group', { name: '행동' }),
+        screen.getByRole('button', { name: '보내기' }),
         spellInput(),
         screen.getByRole('textbox', { name: '말 입력' }),
-        screen.getByRole('log', { name: '기록' }),
-        screen.getByRole('button', { name: '보내기' }),
+        screen.getByLabelText('방'),
       ]
       for (const [index, element] of ordered.entries()) {
         const next = ordered[index + 1]
@@ -839,12 +839,12 @@ describe('App', () => {
       emit(first, roomEvent(makeRoom()))
       expectControlsDisabled(false)
 
+      act(() => first.onclose?.(new CloseEvent('close')))
       await user.click(screen.getByRole('button', { name: '재연결' }))
       expect(factory).toHaveBeenCalledTimes(2)
-
       // (a) 새 소켓 open 직후·hello 전 — status는 connected, phase는 entered 그대로라 셸이 렌더된다.
       act(() => second.onopen?.(new Event('open')))
-      expect(screen.getByLabelText('연결 상태')).toHaveTextContent('connected')
+      expect(screen.getByLabelText('연결 상태')).toHaveAttribute('data-status', 'connected')
       expect(screen.getByLabelText('방')).toBeInTheDocument()
       expectControlsDisabled(true)
 

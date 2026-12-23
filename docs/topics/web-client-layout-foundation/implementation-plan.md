@@ -160,26 +160,27 @@ grep -rnE '#[0-9A-Fa-f]{6}|#[0-9A-Fa-f]{3}\b' packages/client/src --include='*.c
   Refs #455
   ```
 
-### [ ] Story 5: 로그를 하나로 합친다
+### [x] Story 5: 로그를 하나로 합친다
 
 - **Type**: tdd
 - **Goal**: 받은 순서대로 한 로그에 쌓이고 탭으로 거른다(G5, 스펙 §3.5).
 - **Tasks**:
-  - [ ] T5.1 — Write failing tests for the merged log
+  - [x] T5.1 — Write failing tests for the merged log
     - 방 띠 규칙(다른 방, 같은 방, 가려진 방, 마지막 띠), 탭과 채널 표시의 조합, 자동 스크롤, 탭을 바꿀 때 바닥, 버퍼 앞쪽이 잘린 경우를 본다.
-  - [ ] T5.2 — Add the merged log and remove the two old ones
+  - [x] T5.2 — Add the merged log and remove the two old ones
     - `packages/client/src/components/GameLog.tsx`를 만들고 `CombatLog.tsx`, `EventLog.tsx`를 지운다. 두 컴포넌트의 테스트는 P-T대로 옮긴다.
-  - [ ] T5.3 — Move presence sentences from room state to the log
+  - [x] T5.3 — Move presence sentences from room state to the log
     - `RoomState.notices`와 방 패널의 알림 목록을 없앤다.
-  - [ ] T5.4 — Update the end-to-end selectors for the merged log
+  - [x] T5.4 — Update the end-to-end selectors for the merged log
     - 로그 이름과, 핸드셰이크·에코 확인을 스펙 §3.6대로 바꾼다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T5.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 지우기 전 두 컴포넌트의 사례마다 옮긴 곳이나 없앤 까닭이 로컬 폴더의 표에 있다
-  - [ ] `grep -rnE 'CombatLog\b|EventLog\b|notices' packages/client/src --include='*.ts' --include='*.tsx'` 출력이 0줄(exit 1)이다
-  - [ ] 여러 줄 공백 보존, `ChatSaidLine`, `data-target-instance-id`를 단언하는 사례가 있다
-  - [ ] P-F·P-L·P-C 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T5.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 지우기 전 두 컴포넌트의 사례마다 옮긴 곳이나 없앤 까닭이 로컬 폴더의 표에 있다
+  - [x] `grep -rnE 'CombatLog\b|EventLog\b|notices' packages/client/src --include='*.ts' --include='*.tsx'` 출력이 0줄(exit 1)이다
+  - [x] 여러 줄 공백 보존, `ChatSaidLine`, `data-target-instance-id`를 단언하는 사례가 있다
+  - [x] P-F·P-L·P-C 통과
+- **Done**: 0247caf7f642aa0eefcdda3ae0b28887ca3c96b6
 - **Commit**: `feat(client): 전투와 이벤트 로그를 하나로 합친다`
   ```
   방을 옮길 때만 방 설명을 로그에 띠로 그린다. 입퇴장 문장도 로그로

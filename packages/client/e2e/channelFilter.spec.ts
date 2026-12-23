@@ -1,6 +1,11 @@
 import { expect, test } from '@playwright/test'
 
-import { enterAsSeedCharacter, HANDSHAKE_TIMEOUT, loginWithDevCookie } from './session'
+import {
+  enterAsSeedCharacter,
+  HANDSHAKE_TIMEOUT,
+  loginWithDevCookie,
+  openExtraInputs,
+} from './session'
 
 // 채널 표시 필터 e2e(chat-channel-stream-filter 스펙 §3.9) — 실브라우저에서 체크박스 연결과 localStorage 보존을 본다.
 // 시드 캐릭터 하나뿐이라 남의 채팅을 숨기는 동작은 App.channelFilter.test.tsx가 맡는다.
@@ -42,6 +47,7 @@ test('채널 표시: 말을 꺼도 본인 발화는 보이고, 끈 상태와 켠
 
   await test.step('진입 → 체크박스 11개가 모두 체크로 보인다', async () => {
     await enterAsSeedCharacter(page)
+    await openExtraInputs(page)
     await expect(group).toBeVisible()
     await expect(group.getByRole('checkbox')).toHaveCount(CHANNEL_LABELS.length)
     for (const label of CHANNEL_LABELS) {
@@ -63,6 +69,7 @@ test('채널 표시: 말을 꺼도 본인 발화는 보이고, 끈 상태와 켠
 
   await test.step('새로고침 → 말 해제가 복원된다', async () => {
     await enterAsSeedCharacter(page)
+    await openExtraInputs(page)
     await expect(sayCheckbox).not.toBeChecked()
     await expect(group.getByRole('checkbox', { checked: true })).toHaveCount(
       CHANNEL_LABELS.length - 1,
@@ -72,6 +79,7 @@ test('채널 표시: 말을 꺼도 본인 발화는 보이고, 끈 상태와 켠
   await test.step('말 다시 체크 → 새로고침 뒤에도 체크다', async () => {
     await sayCheckbox.check()
     await enterAsSeedCharacter(page)
+    await openExtraInputs(page)
     await expect(group.getByRole('checkbox', { checked: true })).toHaveCount(CHANNEL_LABELS.length)
   })
 })

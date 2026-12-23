@@ -9,6 +9,8 @@
 import { useState, type FormEvent } from 'react'
 import { CHAT_TEXT_MAX } from 'shared/protocol'
 
+import styles from './forms.module.css'
+
 export interface SayInputProps {
   /** 방 채팅 송신 콜백. 송신에 성공하면 true, 실패하면 false를 돌려준다. */
   onSay: (text: string) => boolean
@@ -31,10 +33,13 @@ export function SayInput({ onSay, disabled }: SayInputProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit}>
-      <label htmlFor="say-input">말 입력</label>
+    <form className={styles.form} onSubmit={handleSubmit}>
+      <label htmlFor="say-input" className={styles.lead}>
+        말 입력
+      </label>
       <input
         id="say-input"
+        className={styles.field}
         value={draft}
         maxLength={CHAT_TEXT_MAX}
         onChange={(event) => setDraft(event.target.value)}
@@ -42,7 +47,11 @@ export function SayInput({ onSay, disabled }: SayInputProps) {
       <button type="submit" disabled={disabled}>
         말
       </button>
-      {failed && <p role="alert">{SEND_FAILED_TEXT}</p>}
+      {failed && (
+        <p role="alert" className={styles.error}>
+          {SEND_FAILED_TEXT}
+        </p>
+      )}
     </form>
   )
 }

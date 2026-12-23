@@ -1,0 +1,10 @@
+.room {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-section-gap);
+}
+
+.obscured {
+  color: var(--color-text-notice);
+  word-break: keep-all;
+}

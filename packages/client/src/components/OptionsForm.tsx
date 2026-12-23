@@ -13,6 +13,8 @@
 // disabled는 입력과 두 버튼을 모두 막는다(ActionBar와 같은 미연결 차단).
 import { useState } from 'react'
 
+import styles from './forms.module.css'
+
 export interface OptionsFormProps {
   /** 미연결 시 조작 차단 — 참이면 입력과 두 버튼을 비활성화한다. */
   disabled: boolean
@@ -56,10 +58,13 @@ export function OptionsForm({ disabled, onSet, onClear }: OptionsFormProps) {
   }
 
   return (
-    <div role="group" aria-label="도망수치 설정">
-      <label htmlFor="option-wimpy">도망수치</label>
+    <div role="group" aria-label="도망수치 설정" className={styles.form}>
+      <label htmlFor="option-wimpy" className={styles.lead}>
+        도망수치
+      </label>
       <input
         id="option-wimpy"
+        className={styles.short}
         inputMode="numeric"
         value={draft}
         disabled={disabled}
@@ -72,7 +77,11 @@ export function OptionsForm({ disabled, onSet, onClear }: OptionsFormProps) {
       <button type="button" disabled={disabled} onClick={() => onClear()}>
         해제
       </button>
-      {invalid && <p role="alert">{INVALID_TEXT}</p>}
+      {invalid && (
+        <p role="alert" className={styles.error}>
+          {INVALID_TEXT}
+        </p>
+      )}
     </div>
   )
 }

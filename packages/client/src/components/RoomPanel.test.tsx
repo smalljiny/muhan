@@ -10,7 +10,7 @@ import { RoomPanel } from './RoomPanel'
 // 정의를 공유해야 계약이 갈라지지 않는다(리터럴 사본을 새로 만들지 않는다).
 
 describe('RoomPanel', () => {
-  it('renders the room name, description, exits, people, items and creatures', () => {
+  it('renders exits, creatures, people and items under their headings in order', () => {
     render(
       <RoomPanel
         room={makeRoom()}
@@ -21,8 +21,12 @@ describe('RoomPanel', () => {
       />,
     )
 
-    expect(screen.getByRole('heading', { name: '무한의 광장' })).toBeInTheDocument()
-    expect(screen.getByText('넓은 광장이 펼쳐져 있다.')).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 2 }).map((el) => el.textContent)).toEqual([
+      '출구',
+      '몬스터',
+      '사람',
+      '사물',
+    ])
     expect(screen.getByRole('button', { name: '북' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '동' })).toBeInTheDocument()
     expect(within(screen.getByLabelText('사람')).getByText('타이')).toBeInTheDocument()
@@ -79,10 +83,15 @@ describe('RoomPanel', () => {
     expectRoomContentHidden()
   })
 
-  it('falls back to 이름 없는 곳 when the room name is empty (OQ2)', () => {
+  // 방 이름은 머리글(Header)이, 설명은 로그의 방 띠(RoomBand)가 빈 값의 대체 문구까지 맡는다.
+  it.each([
+    ['이름과 설명이 있어도', {}],
+    ['이름이 비어도', { name: '' }],
+    ['설명이 비어도', { longDesc: '' }],
+  ])('%s 방 이름과 설명을 그리지 않는다', (_name, overrides) => {
     render(
       <RoomPanel
-        room={makeRoom({ name: '' })}
+        room={makeRoom(overrides)}
         selfCharacterId={null}
         onMove={vi.fn()}
         onAttack={vi.fn()}
@@ -90,21 +99,15 @@ describe('RoomPanel', () => {
       />,
     )
 
-    expect(screen.getByRole('heading', { name: '이름 없는 곳' })).toBeInTheDocument()
-  })
-
-  it("falls back to 설명이 없다. when the long description is empty (OQ2')", () => {
-    render(
-      <RoomPanel
-        room={makeRoom({ longDesc: '' })}
-        selfCharacterId={null}
-        onMove={vi.fn()}
-        onAttack={vi.fn()}
-        onGetItem={vi.fn()}
-      />,
-    )
-
-    expect(screen.getByText('설명이 없다.')).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: '출구' })).toBeInTheDocument()
+    for (const text of [
+      '무한의 광장',
+      '이름 없는 곳',
+      '넓은 광장이 펼쳐져 있다.',
+      '설명이 없다.',
+    ]) {
+      expect(screen.queryByText(text)).not.toBeInTheDocument()
+    }
   })
 
   const TWO_OCCUPANTS = [
@@ -257,7 +260,7 @@ describe('RoomPanel', () => {
     // 사물·몬스터 행의 조작 버튼(주워·공격)은 출구와 무관하게 남는다 — 출구 버튼이 하나도 없음을
     // 패널 전체 버튼 중 행 조작 버튼만 남는다는 것으로 확인한다.
     const labels = screen.queryAllByRole('button').map((button) => button.textContent)
-    expect(labels).toEqual(['주워', '공격'])
+    expect(labels).toEqual(['공격', '주워'])
   })
 
   it('renders a hostile occupant name as text without creating an element from it', () => {

@@ -10,7 +10,7 @@ import { expect, test } from '@playwright/test'
 // 앱이 먼저 마운트되면 쿠키 없이 /game upgrade에 접속해 서버 쿠키 게이트에서 401난다. beforeEach가
 // goto('/dev/login')로 쿠키를 먼저 심고, 각 test가 goto('/')로 앱을 로드한다.
 //
-// 관측 접점(UI 단언): 연결 상태 span(aria-label '연결 상태'), 캐릭터 카드의 '선택' 버튼,
+// 관측 접점(UI 단언): 연결 상태 span(aria-label '연결 상태', 원래 값은 data-status), 캐릭터 카드의 '선택' 버튼,
 // 로그 ol(role log, aria-label '기록'), 명령 입력(label '명령')+'보내기' 버튼.
 // 상태 도달은 web-first assertion(자동 재시도)으로 대기한다 — 고정 sleep 금지.
 
@@ -25,8 +25,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('전송 왕복: 인증 접속(G1)·버전 협상(G2)·debug:echo 왕복(G3)', async ({ page }) => {
-  // 연결 상태 span은 implicit role이 없어 getByLabel 매칭이 불확실하므로 aria-label 속성 선택자로 확실히 잡는다.
-  const connectionStatus = page.locator('[aria-label="연결 상태"]')
+  const connectionStatus = page.getByRole('status', { name: '연결 상태' })
   const log = page.getByRole('log', { name: '기록' })
 
   await test.step('G1: 앱 로드 → __session 쿠키로 /game WS 접속 → 캐릭터 선택 → ready 도달', async () => {
@@ -39,7 +38,9 @@ test('전송 왕복: 인증 접속(G1)·버전 협상(G2)·debug:echo 왕복(G3)
     await selectButton.click()
     // ready = session:entered 도달 = 핸드셰이크+인증+command 상태 완료. G1(접속)+G2(협상)를 동시에 증명한다.
     // 협상 이벤트(system:hello)는 로그에 줄을 쓰지 않는다.
-    await expect(connectionStatus).toHaveText('ready', { timeout: HANDSHAKE_TIMEOUT })
+    await expect(connectionStatus).toHaveAttribute('data-status', 'ready', {
+      timeout: HANDSHAKE_TIMEOUT,
+    })
   })
 
   await test.step('G3: debug:echo 송신 → 해석하지 못한 명령 줄이 로그에 표시됨', async () => {
