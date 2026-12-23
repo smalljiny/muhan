@@ -18,7 +18,8 @@
 
 | 파일 | 역할 |
 |------|------|
-| `bank/bankVault.ts` | 보관 집합 읽기(`loadBankVault`, `overlayPendingBankHoldings`)와 `모두` 보관·인출의 순수 판정(`planStoreAll`, `planRetrieveAll`). `BANK_SLOT_LIMIT = 200`(오라클 `shotsmax`). 보관함 정렬 비교 `compareVaultOrder`가 이 파일에만 있다 |
+| `bank/bankVault.ts` | 보관 집합 읽기(`loadBankVault`, `overlayPendingBankHoldings`)와 `모두` 보관·인출의 순수 판정(`planStoreAll`, `planRetrieveAll`). `BANK_SLOT_LIMIT = 200`(오라클 `shotsmax`) |
+| `world/overlayPendingHoldings.ts` | 저장소에서 읽은 물건 위에 objects pending을 겹치고 정렬하는 공용 함수. 은행(`overlayPendingBankHoldings`)과 접속(`world/overlayPendingObjects.ts`)이 함께 쓴다 |
 | `bank/bankLane.ts` | 캐릭터별 직렬 레인. 작업 하나의 throw는 레인을 멈추지 않는다(`onTaskError`) |
 | `repo/bankRepository.ts` | `findByOwner`, `ensureForOwner`(owner unique 인덱스 upsert, 중복 키는 한 번 재조회로 흡수, `{account, created}` 반환) |
 | `ws/bankGates.ts` | 원문 `BANK_MESSAGES`와 명령별 동기·적용 단계 판정 표(첫 실패 반환, 상점 `checkShopGates` 형태) |
@@ -26,26 +27,29 @@
 | `ws/handlers/bankCommand.ts` | `item:bank` 핸들러. 동기 단계 → 레인 제출 → 정착 시점 `sendToCharacter` |
 | `ws/handlers/bankVaultFlow.ts` | 물품 명령의 비동기 단계(계좌 확보·보관 집합 읽기)와 적용 단계 연결 |
 | `ws/handlers/bankVaultTrade.ts` | 적용 단계: 라이브 재해석, 인벤 변경, 마킹, 이벤트. 인벤 삽입(`insertByInventoryOrder` 계열) 호출이 은행 쪽에서는 이 파일에만 있다 |
-| `ws/handlers/bankObservers.ts` | 같은 방 관찰 통지(`bank:observed`) |
+| `ws/handlers/bankObservers.ts` | 명령한 방에 보내는 관찰 통지(`bank:observed`) |
 
 ### 보관 집합 읽기 (`loadBankVault`)
 
 1. `ensureForOwner(characterId)`로 계좌 id를 얻는다. 목적지 계좌가 여기서 보장된다.
 2. 같은 동기 구간에서 `peekPendingObjects()`를 읽고 `objects.findByOwner({type:'bank', id})`를 시작한다(진입 hydrate의 선형화 지점과 같은 형태).
 3. `overlayPendingBankHoldings`가 겹친다.
+   - 지금까지 겹친 집합에 없는 id이고 owner가 다른 주체인 문서는 스키마로 검증하지 않고 건너뛴다. 검증해도 "집합에 없는 id를 뺀다"가 되어 결과가 같다. pending은 서버 전체의 대기 문서라 대부분이 여기에 든다.
    - 툼스톤 id는 뺀다.
    - owner가 이 계좌인 pending 문서는 추가하거나 교체한다.
-   - owner가 다른 주체인 pending 문서는 뺀다.
-   - 스키마에 맞지 않는 스냅샷은 `logger.error` 1건을 남기고 그 건만 건너뛴다.
+   - 집합에 있는 id인데 owner가 다른 주체인 pending 문서는 뺀다(인출로 옮겨 간 물건).
+   - 검증한 스냅샷이 스키마에 맞지 않으면 `logger.error` 1건을 남기고 그 건만 건너뛴다. 로그가 남는 경우는 [save-policy.md](save-policy.md) §재적재 시 미영속 objects 반영에 있다.
 4. 결과를 소지품과 같은 `compareInventoryOrder`(이름 → adjustment → `_id` 바이트)로 정렬한다.
 
 pending을 DB 조회보다 먼저 읽어도 되는 이유가 있다. 그 사이 flush되는 스냅샷은 DB 값과 같고, 새 마킹은 레인 때문에 이 작업이 끝나기 전에 생기지 않는다.
 
-캐릭터 진입용 `world/overlayPendingObjects.ts`는 캐릭터 전용이라 일반화하지 않고 은행용 함수를 따로 둔다.
+겹치는 규칙은 공용 함수 `overlayPendingHoldings` 하나에 있다. `overlayPendingBankHoldings`와 `overlayPendingObjects`는 읽는 주체와 로그 문구만 정한다.
 
 ## 동작
 
-모든 명령은 먼저 RBANK(방 플래그 39) 게이트를 본다. 판정 거부는 `error{rule_rejected, 원문}`이고, 동기 거부는 핸들러 반환값으로, 비동기 거부는 정착 시점에 보낸다. 문구는 줄바꿈·띄어쓰기까지 원문 그대로다. 은행 명령은 은신을 풀지 않는다(오라클 `bank.c`에 PHIDDN 해제가 없다).
+모든 명령은 먼저 RBANK(방 플래그 39) 게이트를 본다. 판정 거부는 `error{rule_rejected, 원문}`이고, 동기 거부는 핸들러 반환값으로, 비동기 거부는 정착 시점에 보낸다. 문구는 원문에서 앞뒤 줄바꿈만 뺀다. 띄어쓰기와 맞춤법은 원문 그대로다. 은행 명령은 은신을 풀지 않는다(오라클 `bank.c`에 PHIDDN 해제가 없다).
+
+보관·받아의 관찰 통지는 **명령한 방**에 나간다. 동기 단계가 해석한 방을 `BankVaultScene`에 싣고 적용 단계가 그 방을 쓴다. 보관함을 읽는 사이 행위자가 다른 방으로 가도 명령은 적용되고 통지는 은행에만 나간다. 받는 사람은 통지 시점에 그 방에 있는 사람이고, 행위자의 이름과 투명 여부도 통지할 때 읽는다. 원본은 명령과 통지가 같은 순간, 같은 방이다(`bank.c:181`·`:252`·`:475`·`:583`).
 
 ### 금화 명령 (잔액·입금·출금)
 
@@ -55,7 +59,7 @@ pending을 DB 조회보다 먼저 읽어도 되는 이유가 있다. 그 사이 
 - **입금**:
   1. 동기 판정 순서: RBANK "은행에서만 가능합니다." → 금액 형태(`amount`·`all` 둘 다 없음) "얼마를 입금하시려고요?" → `amount`가 라이브 소지금보다 큼 "당신은 그만큼의 돈을 가지고 있지 않습니다."
   2. 비동기: `ensureForOwner`로 계좌를 보장하고 금액을 확정한다(`all`이면 그 시점 라이브 소지금). 금액이 0이면 트랜잭션 없이 `bank:result{deposit, amount: 0, bankGold}`를 보낸다(오라클 `입금 모두`는 금액 검사를 건너뛴다). 아니면 `coordinator.deposit`.
-  3. 정착: 성공이면 `character:stats` → `bank:result{deposit, amount, bankGold}`. `BankCapExceededError`는 "\n은행에는 3억이상 입금할 수 없습니다. 죄송합니다\n"이고 환불된 금화를 `character:stats`로 알린다. 조정기 `InsufficientFundsError`(판정 뒤 금화가 줄었을 때)는 소지금 부족 문구다.
+  3. 정착: 성공이면 `character:stats` → `bank:result{deposit, amount, bankGold}`. `BankCapExceededError`는 "은행에는 3억이상 입금할 수 없습니다. 죄송합니다"이고 환불된 금화를 `character:stats`로 알린다. 조정기 `InsufficientFundsError`(판정 뒤 금화가 줄었을 때)는 소지금 부족 문구다.
 - **출금**: 동기 RBANK → 금액 형태 "얼마를 출금하시려고요?" → 비동기 `ensureForOwner` → `all`이면 금액 = 계좌 잔고 → 0이면 트랜잭션 없이 0냥 결과 → `coordinator.withdraw` → 성공이면 `character:stats` → 결과. 은행 CAS의 `InsufficientFundsError`는 "당신은 그만큼의 돈을 저금해두지 않았습니다."
 - **오류 대응**: `BankOperationInProgressError`·`BankLaneFullError`는 레인 포화 문구(앞의 것은 레인 때문에 정상 흐름에서 나오지 않는 방어용)다. `CharacterNotLiveError`는 조용히 끝난다(세션 종료 — 금화는 조정기가 보류 스냅샷으로 처리한다). `BankCommitUnknownError`(커밋 결과 판정 불가)·`SaveEngineShuttingDownError`와 그 밖의 오류는 `logger.error` + `error{internal}`이다.
 
@@ -69,8 +73,8 @@ pending을 DB 조회보다 먼저 읽어도 되는 이유가 있다. 그 사이 
 2. 비동기: `loadBankVault`.
 3. 적용(오라클 `input_bank` 순서):
    1. 라이브를 다시 읽고 물건을 `_id`로 다시 찾는다. 세션이 끝났으면 아무것도 하지 않는다. 물건이 없으면 같은 "갖고 있지 않습니다" 문구다.
-   2. 보관 집합 길이가 200 이상이면 "보관함 안에 더이상 넣을 수 없습니다.\n"
-   3. OCONTN이면 "보따리 종류는 보관할 수 없습니다.\n" — 물건 인스턴스의 `flags`로 직접 판정한다(`items/carryState.ts`와 같은 방식).
+   2. 보관 집합 길이가 200 이상이면 "보관함 안에 더이상 넣을 수 없습니다."
+   3. OCONTN이면 "보따리 종류는 보관할 수 없습니다." — 물건 인스턴스의 `flags`로 직접 판정한다(`items/carryState.ts`와 같은 방식).
    4. 라이브 인벤에서 빼고 `markObjectDirty({...doc, owner:{type:'bank', id}})`.
    5. `inventory:removed` → `bank:result{store, items:[이름]}` → 관찰 통지.
 
@@ -114,8 +118,23 @@ slot 검사가 OCONTN 검사보다 먼저다. 가득 찬 은행에 보따리를 
 
 결과:
 - 받은 것이 있으면 마킹한다. 순서는 물건 `markObjectDirty` → 금화가 바뀌었으면 `markCharacterDirty` → 금화 물건 `markObjectDeleted`이다("더하는 쪽 먼저"). 이벤트는 `inventory:added`·`character:stats` → `bank:result{retrieve, items, failed?, goldNow?}` → 관찰 통지. `goldNow`는 MONEY 물건마다 더한 뒤의 소지금이다(오라클이 항목마다 문구를 낸다). 금화만 받아 `items`가 비면 관찰 통지는 보내지 않는다.
-- 받은 물건도 금화도 없으면: 대상이 없을 때 "보관품이 아무것도 없습니다.", heavy가 하나라도 있을 때 "가지고 있는 물건이 너무 무거워 들 수가 없습니다.\n"로 거부한다. 대상은 있었지만 heavy도 없이 전부 건너뛰었으면 아무 문구 없이 끝난다.
+- 받은 물건도 금화도 없으면: 대상이 없을 때 "보관품이 아무것도 없습니다.", heavy가 하나라도 있을 때 "가지고 있는 물건이 너무 무거워 들 수가 없습니다."로 거부한다. 대상은 있었지만 heavy도 없이 전부 건너뛰었으면 아무 문구 없이 끝난다.
 - 오라클은 금화만 받았을 때 `save_bank` 없이 끝나 금화가 복제되는 버그가 있다. 포트는 따르지 않고 금화 물건을 툼스톤한다.
+
+### 단일과 `모두`의 거름 조건
+
+단일은 `모두`보다 덜 거른다. 원본도 같다. 단일은 `find_obj`(`object.c:134-161`)가 이름과 OINVIS만 보고, `모두`는 `bank.c`의 순회가 따로 거른다.
+
+| 조건 | 단일 보관 (`bank.c:159-175`) | `모두` 보관 (`:410-444`) | 단일 받아 (`:232-265`) | `모두` 받아 (`:510-563`) |
+|---|---|---|---|---|
+| 투명한 물건(감지 없음) | 못 찾음 | 거름 | 못 찾음 | 거름 |
+| 숨긴 물건·배경 물건·못 줍는 물건 | 됨 | 됨 | 됨 | 거름 |
+| 임무 물건 | 됨 | 건너뜀(DM 제외) | 됨 | 됨 |
+| 이벤트 물건 | 됨 | 건너뜀 | 받은 뒤 사라짐(ONEWEV 제외) | 건너뜀(ONEWEV 제외) |
+| 보따리 | 거부 | 못 넣음(안내) | 됨 | 됨 |
+| 무게 초과 | 해당 없음 | 해당 없음 | 보지 않음 | 못 받음 |
+
+모든 칸을 `ws/bankFilterMatrix.test.ts`가 확인한다.
 
 ### 마킹 순서와 캐릭터 문서
 
@@ -147,6 +166,7 @@ slot 검사가 OCONTN 검사보다 먼저다. 가득 찬 은행에 보따리를 
 - **보관 실패 시 계좌 생성** — 보관이 거부돼도 계좌는 이미 `ensureForOwner`로 만들어진다. 오라클은 거부 경로에서 계좌 파일을 저장하지 않는 경우가 있다.
 - **`모든X` 대상 선별** — 오라클 `get_all_bank`는 `모든X`에서 OHIDDN·OSCENE·ONOTAK 물건도 뽑힐 수 있지만, 포트는 제외를 먼저 적용한다.
 - **로컬 서수 거부** — 클라이언트는 범위 밖 서수를 서버에 보내지 않고 원문으로 거부한다("당신은 그런것을 갖고 있지 않습니다."·"그 안에 그런것은 없어요."). 이 경로는 RBANK 게이트를 거치지 않는다(상점과 같은 종류의 차이).
+- **저장이 끝내 실패한 물건** — 영구 실패나 재시도 소진으로 끝난 스냅샷은 저장 엔진이 버린다([`save-policy.md`](save-policy.md) §제약사항). 그 뒤 보관 집합은 저장소의 옛 값을 읽으므로, 받아 간 물건이나 금화로 바뀐 물건이 보관함에 다시 보일 수 있다. 보관이 버려지면 반대로 보관함에서 빠지고, 재접속하면 저장소의 옛 소유대로 소지품에 돌아온다. 한 번도 저장되지 않은 물건이면 사라진다. 저장 계층 전체의 성질이라 은행에서 따로 처리하지 않는다. 실패는 로그로 확인한다.
 - **shutdown 뒤 마킹** — 종료는 은행 레인이 비기를 최대 5초 기다린 뒤 저장 엔진을 멈추므로, 그 안에 끝난 명령의 마킹은 마지막 flush에 실린다([`runtime-foundation.md`](runtime-foundation.md)). 5초를 넘긴 명령의 적용 단계가 저장 엔진이 멈춘 뒤 마킹하면 그 마킹은 drain에 들어가지 못할 수 있다. 결과는 크래시와 같다. 그 명령이 금화 fence를 쥐고 있으면 저장 엔진이 해제를 제한 없이 기다린다.
 
 ## 관련 문서
@@ -171,9 +191,12 @@ slot 검사가 OCONTN 검사보다 먼저다. 가득 찬 은행에 보따리를 
 | 커밋 결과 불확실: fence 안에서 트랜잭션 전 은행 잔고를 읽고, 불확실 오류면 재조회해 `before±amt`면 커밋, 마지막 재조회가 `before`면 abort로 판정한다(첫 관측이 `before`여도 majority 반영이 늦을 수 있어 남은 재조회를 계속한다). 마지막 재조회가 실패하거나 둘 다 아닌 값이면 판정 불가로 abort 반영 + error 로그 | 은행 계좌는 단일 writer이고 레인·fence가 동시 작업을 막아 잔고 비교가 결정적이다. fence 밖에서 사후 보정하면 환불된 라이브 금화가 이미 쓰였을 수 있다. 계좌 스키마에 트랜잭션 표식을 더하는 방식은 스키마 변경이 필요해 택하지 않는다 |
 | 물품 소유 이동: write-behind 마킹(`markObjectDirty` owner 교체)으로 옮긴다. 직접 write 서비스(`BankItemService`)는 지웠다 | 직접 `updateById`는 같은 물건의 옛 pending 스냅샷에 덮여 소유가 되돌아간다. 막으려면 objects 키 fence + 라이브 인벤 반영 + 재마킹이 필요한데 그 결과가 마킹 한 번과 같다 |
 | 보관 집합 출처: 저장소 `findByOwner({type:'bank'})` + `peekPendingObjects` 겹치기를 명령마다 읽는다. 세션 캐시는 두지 않는다 | 은행 소유 물건은 라이브 그래프에 없다. 진입 hydrate에 실으면 `liveCharacterEntry.ts`를 고쳐야 하고 진입 비용이 늘며 캐시 수명 관리가 생긴다. 오라클도 명령마다 계좌 파일을 읽는다 |
-| 보관함 순서: 소지품과 같은 `compareInventoryOrder`로 정렬한다. 비교 호출은 `bankVault.ts` 한 곳 | 오라클 보관함은 `add_obj_obj`의 이름·adjustment 순이고 소지품 `add_obj_crt`와 같은 기준이다. 서수 지목(`칼 2 받아`)이 재접속·flush 전후로 바뀌지 않아야 한다 |
+| 보관함 순서: 소지품과 같은 `compareInventoryOrder`로 정렬한다. 정렬은 접속과 함께 쓰는 `overlayPendingHoldings`가 한다 | 오라클 보관함은 `add_obj_obj`의 이름·adjustment 순이고 소지품 `add_obj_crt`와 같은 기준이다. 서수 지목(`칼 2 받아`)이 재접속·flush 전후로 바뀌지 않아야 한다 |
 | 조립 경로: `BankWiringInputs`를 `index.ts` → `buildApp` → `registerWebsocket` → `buildGameCommandDeps`로 넘기고, `ws/bankDeps.ts`가 시전·아이템 deps와 합친다. 조정기·레인은 거기서 1회 만든다 | `liveWorldWiring.ts`를 늘리지 않는다. `assembleShopDeps` 선례대로 공유 인스턴스(시계·방 송신기·마킹 seam)는 참조 그대로 싣는다 |
 | 금액 0: `입금 모두`(소지금 0)·`출금 모두`(잔고 0)는 트랜잭션 없이 0냥 성공 결과를 낸다 | 오라클은 `모두`에서 금액 검사를 건너뛰고 0냥 문구를 낸다. 조정기는 양의 정수만 받는다(`assertPositiveIntAmount`) |
-| 원문 유지: 문구는 줄바꿈·띄어쓰기까지 원문 그대로 둔다. 이름 뒤 조사는 관찰 받아의 고정 "이"까지 [받침으로 고른다](transport-shell.md#이름-뒤-조사) | 상점·문 명령과 같은 규칙이다 |
+| 원문 유지: 문구는 앞뒤 줄바꿈만 빼고 원문 그대로 둔다. 이름 뒤 조사는 관찰 받아의 고정 "이"까지 [받침으로 고른다](transport-shell.md#이름-뒤-조사) | 상점과 같은 규칙이다. 앞뒤 줄바꿈은 터미널의 줄 나눔이라 웹에서는 뜻이 없다. 클라이언트가 두 문장을 이을 때 넣는 줄바꿈(`describeBankEvent.ts`)은 문장을 나누는 것이라 남는다 |
+| 대기 문서 고르기: 읽는 쪽이 원시 값의 `_id`와 `owner`만 먼저 보고, 결과를 바꿀 수 없는 문서는 검증하지 않는다 | 검증 비용이 서버 전체의 저장 대기량을 따라 늘지 않는다. 저장 계층은 문서의 뜻을 모른다는 계약을 지킨다. 소유자별 색인을 두면 마킹·저장·폐기마다 맞춰야 한다. 남는 것은 문서마다 필드 몇 개를 보는 순회다 |
+| 겹치기 함수: 은행과 접속이 `overlayPendingHoldings` 하나를 쓴다 | 고르는 규칙이 두 벌이 되지 않는다 |
+| 통지 방: 명령한 방. 그 사이 자리를 떠난 명령도 적용한다 | 원본은 명령과 통지가 같은 순간, 같은 방이다. 동기 판정을 이미 통과한 명령을 취소하면 답 없는 명령이 생긴다 |
 | 단일 받아 무게: 개수 > 150만 본다 | `read_obj`가 `parent_rom`을 0으로 두어 오라클 무게 조건이 늘 거짓이다(`files1.c:386`, `bank.c:240-241`). `모두` 받아는 무게를 본다 |
 | 은신: 은행 명령은 은신을 풀지 않는다 | 오라클 `bank.c`에 PHIDDN 해제가 없다(상점과 다름) |

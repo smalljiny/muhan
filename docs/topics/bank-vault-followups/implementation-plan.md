@@ -84,27 +84,28 @@ git diff --exit-code "$MB" -- packages/shared packages/client data "$S/save" "$S
   Refs #314
   ```
 
-### [ ] Story 2: 통지는 명령한 은행으로, 문구는 앞뒤 줄바꿈 없이
+### [x] Story 2: 통지는 명령한 은행으로, 문구는 앞뒤 줄바꿈 없이
 
 - **Type**: tdd
 - **Goal**: 관찰 통지가 명령한 방에 나가고, 거부 문구의 앞뒤 줄바꿈이 없고, 거름 조건을 테스트가 지킨다(G3~G5, 스펙 §3.3·§3.4).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for the room of the notice
+  - [x] T2.1 — Write failing tests for the room of the notice
     - 새 파일 `$S/ws/handlers/bankVaultRoom.test.ts`: 보관, `모두` 보관, 받아, `모두` 받아, 사라지는 이벤트 물건마다 보관함을 읽는 동안 행위자가 다른 방으로 옮긴다. 통지는 은행에만 나가고, 옮겨 간 방에는 나가지 않으며, 물건은 옮겨지고 본인 결과가 온다. 방을 옮기지 않은 사례는 회귀 확인용이다.
-  - [ ] T2.2 — Write failing tests for messages without edge line breaks
+  - [x] T2.2 — Write failing tests for messages without edge line breaks
     - `BANK_MESSAGES`의 모든 문구가 앞뒤에 줄바꿈이 없다는 사례를 더하고, 기존 네 문구의 기대값을 고친다.
-  - [ ] T2.3 — Pin the filter differences with table tests
+  - [x] T2.3 — Pin the filter differences with table tests
     - 새 파일 `$S/ws/bankFilterMatrix.test.ts`: 스펙 §3.4 표의 모든 칸을 단일과 `모두`의 판정 함수로 확인한다. 단일 받아의 이벤트 물건이 사라지는 칸은 판정 함수가 아니라 `bankVaultTrade.ts`의 `applyRetrieve`가 정하므로 그 함수로 확인한다. 줄마다 `bank.c`나 `object.c`의 줄 번호를 적는다. 동작을 바꾸지 않으므로 회귀 확인용이다. 표와 다른 칸이 나오면 고치지 말고 멈춰 보고한다.
-  - [ ] T2.4 — Carry the starting room through the vault flow
+  - [x] T2.4 — Carry the starting room through the vault flow
     - `$S/ws/handlers/bankVaultFlow.ts`가 해석한 방을 `BankVaultScene`에 싣고, `$S/ws/handlers/bankVaultTrade.ts`의 통지가 그 방을 쓴다. 쓰지 않게 된 `resolveRoom` 의존은 이 파일의 타입에서 뺀다.
-  - [ ] T2.5 — Trim the four rejection messages
+  - [x] T2.5 — Trim the four rejection messages
     - `$S/ws/bankGates.ts`의 `depositCap`·`vaultFull`·`storeContainer`·`retrieveAllHeavy`와 문구 규칙을 적은 주석.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers src/ws/bankGates.test.ts src/ws/bankFilterMatrix.test.ts` exit 0
-  - [ ] `grep -n 'resolveRoom' packages/server/src/ws/handlers/bankVaultTrade.ts` 출력 0줄(exit 1)
-  - [ ] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다. 회귀 확인용 사례는 구분해 적었다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers src/ws/bankGates.test.ts src/ws/bankFilterMatrix.test.ts` exit 0
+  - [x] `grep -n 'resolveRoom' packages/server/src/ws/handlers/bankVaultTrade.ts` 출력 0줄(exit 1)
+  - [x] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다. 회귀 확인용 사례는 구분해 적었다
+  - [x] P-F·P-L 통과
+- **Done**: 15ad36618096b8a81195056a07aab80d625ee945
 - **Commit**: `fix(server): 보관·받아 통지를 명령한 은행으로 보낸다`
   ```
   보관함을 읽는 사이 방을 옮기면 통지가 옮겨 간 방에 나갔다. 거부 문구 앞뒤의 터미널
