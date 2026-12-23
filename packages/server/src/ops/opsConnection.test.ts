@@ -15,7 +15,7 @@ interface Failures {
 }
 
 /** env를 읽고 연결해 명령을 돌린다. 단계와 stderr 줄을 일어난 순서대로 한 목록에 적는다. */
-async function run(fields: readonly string[], failures: Failures = {}) {
+async function run(fields: readonly string[], failures: Failures = {}, target = TARGET) {
   const log: string[] = []
 
   function step<T>(name: string, value: T, failure?: Error): Promise<T> {
@@ -28,7 +28,7 @@ async function run(fields: readonly string[], failures: Failures = {}) {
     connect: ({ MONGODB_DB_NAME }: typeof ENV) =>
       step(`connect ${MONGODB_DB_NAME}`, {
         repo: '저장소',
-        target: TARGET,
+        target,
         close: () => step('close', undefined, failures.close),
       }),
     err: (line: string) => void log.push(line),
@@ -55,6 +55,31 @@ describe('opsConnection', () => {
       code: COMMAND_CODE,
       log: ['connect muhan', TARGET_LINE, 'execute 저장소', 'close'],
     })
+  })
+
+  it.each([
+    { name: 'mongodb', dbName: 'mongodb://ops:s3cret@localhost:27017/muhan' },
+    { name: '비밀번호에 공백이 든 mongodb+srv', dbName: 'mongodb+srv://ops:my s3cret@localhost' },
+  ])(
+    '대상 DB 줄은 DB 이름 자리의 $name 접속 문자열을 가리고 호스트를 남긴다',
+    async ({ dbName }) => {
+      const { code, log } = await run([], {}, `${dbName} (db.example:27017)`)
+
+      expect(log.join('\n')).not.toMatch(/ops|s3cret/)
+      expect(log).toEqual([
+        'connect muhan',
+        '대상 DB: <접속 문자열> (db.example:27017)',
+        'execute 저장소',
+        'close',
+      ])
+      expect(code).toBe(COMMAND_CODE)
+    },
+  )
+
+  it('대상 DB 줄은 평범한 대상을 글자까지 그대로 찍는다', async () => {
+    const target = 'muhan-운영_1 (a.example:27017, b.example:27018)'
+
+    expect((await run([], {}, target)).log).toContain(`대상 DB: ${target}`)
   })
 
   it.each<{ name: string; failures: Failures; line: string }>([

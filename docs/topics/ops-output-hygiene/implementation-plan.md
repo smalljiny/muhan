@@ -57,27 +57,28 @@ git diff --exit-code "$MB" -- packages/shared packages/client data "$S/ws" "$S/w
 
 ## Story List
 
-### [ ] Story 1: 이름의 숨은 문자를 드러낸다
+### [x] Story 1: 이름의 숨은 문자를 드러낸다
 
 - **Type**: tdd
 - **Goal**: `ops:names`와 `ops:family`가 찍는 이름에서 숨은 문자가 `\uXXXX`로 보이고, 평범한 이름의 출력은 그대로다(G1, G2, G4, 스펙 §3.1).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for revealing hidden characters
+  - [x] T1.1 — Write failing tests for revealing hidden characters
     - `$S/ops/opsOutput.test.ts`나 새 파일 `$S/ops/opsNames.test.ts`: 이름 금지 문자의 대표(점자 빈칸, `U+FFFC`, `U+1D159`, `U+13440`, `U+16FE4`, 변이 선택자, ZWJ, 짝 없는 서로게이트)와 지금 바꾸는 문자(`U+0600`, C1 제어 문자, 줄 구분자)가 모두 바뀐다. 보이는 문자(한글, 이모지, 한자)는 그대로다. 글자 그대로 `\u2800`인 이름과 점자 빈칸인 이름이 다르게 찍힌다.
     - 무작위 문자열로 확인한다: 찍은 결과에 이름 금지 문자가 없고, 서로 다른 두 이름의 결과가 다르다. 금지 여부는 `containsForbiddenNameChars`로 판정하고 집합을 테스트에 다시 적지 않는다.
     - 이 파일들의 숨은 문자는 이스케이프나 코드 포인트로만 적는다.
-  - [ ] T1.2 — Write failing tests for every line of the family command that prints a name
+  - [x] T1.2 — Write failing tests for every line of the family command that prints a name
     - 새 파일 `$S/ops/familyCli.names.test.ts`: 숨은 문자와 줄바꿈이 든 저장된 패거리 이름과 두목 이름으로 `list`·`show`·`create`·`boss`·`subsidy`·`dissolve`의 미리 보기, 결과, 거부 문구를 본다. 출력한 줄마다 숨은 문자와 줄바꿈이 없다. 운영자가 넣은 두목 이름을 되비추는 거부 문구도 같다. 저장소에 넘기는 값은 원래 값이다.
     - `$S/ops/nameCheckCli.test.ts`에 지금 그대로 나오는 문자의 사례를 더한다.
-  - [ ] T1.3 — Add the shared functions and use them in both commands
+  - [x] T1.3 — Add the shared functions and use them in both commands
     - `$S/ops/opsOutput.ts`에 스펙 §3.1의 두 함수를 두고 `$S/ops/nameCheckCli.ts`와 `$S/ops/familyCli.ts`가 쓴다. `nameCheckCli.ts`에 따로 있던 정규식과 함수는 지운다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ops` exit 0
-  - [ ] `grep -n 'UNESCAPED_INVISIBLES' packages/server/src/ops/nameCheckCli.ts` 출력 0줄(exit 1)
-  - [ ] `familyCli.ts`에서 이름을 찍는 자리를 모두 적은 목록과 각 자리를 지키는 테스트 이름이 로컬 폴더에 있다
-  - [ ] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다. 회귀 확인용 사례는 구분해 적었다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/ops` exit 0
+  - [x] `grep -n 'UNESCAPED_INVISIBLES' packages/server/src/ops/nameCheckCli.ts` 출력 0줄(exit 1)
+  - [x] `familyCli.ts`에서 이름을 찍는 자리를 모두 적은 목록과 각 자리를 지키는 테스트 이름이 로컬 폴더에 있다
+  - [x] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다. 회귀 확인용 사례는 구분해 적었다
+  - [x] P-F·P-L 통과
+- **Done**: a3c7c8a3430605cfedf7ab82729d16acfc8c6c10
 - **Commit**: `fix(server): 운영 명령이 찍는 이름의 숨은 문자를 드러낸다`
   ```
   점자 빈칸 같은 문자가 든 이름은 다른 이름과 똑같이 보였고, ops:family는 줄바꿈이나
