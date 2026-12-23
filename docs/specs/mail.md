@@ -107,10 +107,11 @@
 | `mails` | `{_id: string, schemaVersion: 1, recipientId, senderId, senderName, sentAt: Date, lines: string[]}` | `{recipientId:1, sentAt:1, _id:1}` | `insertOne`·`deleteMany({recipientId})`, 즉시 await |
 
 - `SaveEngine`·`DirtyTracker`·`markCharacterDirty`를 거치지 않는다(즉시 단일 문서 쓰기 — [`save-policy.md`](save-policy.md)). Character 문서는 바뀌지 않고 `schema/character.ts`도 그대로다. `insertLetter`가 풀리면 문서가 이미 컬렉션에 있다.
-- 모든 쓰기는 경계 Zod 스키마(서버 전용 `mailLetterDocSchema`, `mailRepository.ts` 안)로 검증한 뒤 한다(`bankRepository` 관례). 스키마는 strict이고 `lines`는 1~40줄, 줄은 원본 바이트 폭 79 이하, `senderName`은 1~40자(`CHARACTER_NAME_MAX`)다.
+- 모든 쓰기는 경계 Zod 스키마(서버 전용 `mailLetterDocSchema`, `mailRepository.ts` 안)로 검증한 뒤 한다(`bankRepository` 관례). 스키마는 strict이고 `lines`는 1~40줄, 줄은 원본 바이트 폭 79 이하, `senderName`은 1~40자(`CHARACTER_NAME_MAX`, 정의는 `shared/src/protocol/payloads.ts` 하나)다.
 - **저장 스키마는 금지 문자를 검사하지 않는다.** 줄·보낸이 이름 모두 구조와 길이만 본다(#338, PR #337 리뷰 권고). 와이어 금지 집합(`containsForbiddenChatChars`·`containsForbiddenNameChars`)을 넓혀도 이미 저장된 문서의 로드가 깨지지 않게 하기 위해서다. 금지 문자 정규화는 송출 단계(`readMail`)가 한다(아래 와이어).
 - 필터에는 서버가 만든 값만 넣는다. 모든 메서드가 `recipientId`를 비지 않은 문자열로 검증한 뒤 `{recipientId}` 필터에 쓰고, `countFromSender(recipientId, senderId)`만 같은 방식으로 검증한 `senderId`를 더한다([`persistence.md`](persistence.md) 제약사항의 operator 주입 경로 없음). 받는 사람 이름은 `findActiveByName`의 정확 일치 값으로만 쓰인다.
 - `listForRecipient`는 `{sentAt:1, _id:1}` 오름차순으로 최대 `MAILBOX_READ_LIMIT`(40)통을 돌려준다. 읽을 때도 문서마다 경계 스키마를 다시 통과시킨다.
+- `latestSentAt`은 가장 최근 문서의 `sentAt`만 읽어 같은 날짜 규칙에 "1970년 이후" 조건을 더해 검증한다. 어긋나면 던지고, 편지가 없을 때만 `null`이다(실패의 처리는 [`user-finger.md`](user-finger.md) §조회 저장소).
 - 보낸이별 건수에 새 인덱스를 두지 않는다. 받는 사람 앞 편지는 20통 남짓이고 기존 인덱스가 받는 사람으로 좁힌다.
 - 컬렉션 하나·인덱스 하나가 새로 생긴다. Character·objects·roomStates·bankAccounts는 바뀌지 않는다.
 - **되돌림**: 되돌린 빌드는 새 컬렉션을 읽지 않는다. 데이터는 남고 다시 배포하면 이어진다. 정리가 필요하면 `db.mails.drop()`.

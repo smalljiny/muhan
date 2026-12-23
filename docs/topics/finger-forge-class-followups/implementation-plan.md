@@ -133,20 +133,21 @@ git diff --exit-code "$MB" -- data "$S/bank" "$S/family" "$S/combat" "$S/world" 
   Refs #380
   ```
 
-### [ ] Story 4: 대장간 테스트와 주석
+### [x] Story 4: 대장간 테스트와 주석
 
 - **Type**: refactor
 - **Goal**: 대장간 테스트가 실제 제작 경로와 같은 플래그 전이를 쓰고 주석이 바르다(G5, 스펙 §3.4).
 - **Tasks**:
-  - [ ] T4.1 — Use the purchase transition in the real data test
+  - [x] T4.1 — Use the purchase transition in the real data test
     - `$S/items/forge.realData.test.ts`의 `toOwnedObject` 호출에 `purchaseTransition`을 명시한다.
-  - [ ] T4.2 — Correct the class and material names in comments
+  - [x] T4.2 — Correct the class and material names in comments
     - `$S/ws/forgeLiveWorld.integration.test.ts`의 주석 둘을 실제 상수와 원본(`command7.c`)에서 확인해 고친다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/items/forge src/ws/forgeLiveWorld.integration.test.ts` exit 0
-  - [ ] `git diff --name-only HEAD -- packages`가 위 두 파일만 낸다(커밋 직전 기준, exit 0)
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/items/forge src/ws/forgeLiveWorld.integration.test.ts` exit 0
+  - [x] `git diff --name-only HEAD -- packages`가 위 두 파일만 낸다(커밋 직전 기준, exit 0)
+  - [x] P-F·P-L 통과
+- **Done**: 1657cc3c52833effe478cf0d2dafc527d5c8aa9c
 - **Commit**: `test(server): 대장간 테스트를 실제 제작 경로에 맞춘다`
   ```
   Refs #375
