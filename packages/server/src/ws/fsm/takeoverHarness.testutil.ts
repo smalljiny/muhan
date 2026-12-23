@@ -141,8 +141,6 @@ export function createTakeoverHarness({ creatures }: TakeoverHarnessOptions = {}
     {
       characterRepo: { findById, hydrateInventory },
       liveRegistry,
-      onRoomEntered,
-      onRoomLeft: vi.fn(),
       peekPending: (collection, id) => saves.get(`${collection}:${id}`),
       peekPendingObjects: () =>
         [...saves].filter(([key]) => key.startsWith(`${OBJECTS_COLLECTION}:`)).map(([, s]) => s),
@@ -150,7 +148,7 @@ export function createTakeoverHarness({ creatures }: TakeoverHarnessOptions = {}
       now: () => NOW,
       logger,
     },
-    { resolveRoom, broadcastJoin, broadcastLeave: vi.fn() },
+    { resolveRoom, broadcastJoin, broadcastLeave: vi.fn(), onRoomEntered, onRoomLeft: vi.fn() },
   )
   const entry = wrapLiveEntryWithCombat(entryCore, {
     combatRegistry,

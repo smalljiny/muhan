@@ -20,6 +20,7 @@ import type { TrainHandlerDeps } from './handlers/train.js'
 import type { StudyHandlerDeps } from './handlers/study.js'
 import { createPresenceBroadcaster } from './presenceBroadcaster.js'
 import { assembleLiveEntry, wrapLiveEntryWithCombat } from './liveEntryWiring.js'
+import { isolateRoomHooks } from './isolatedRoomHooks.js'
 import type { ReleaseStealth } from './stealthRelease.js'
 import { createRoomBroadcast } from './roomBroadcast.js'
 import { createRoomChangedNotifier } from './roomChangedNotifier.js'
@@ -296,11 +297,15 @@ export function createLiveWorldWiring(
     }),
   )
 
+  // 방 훅 격리 — **1회** 감싸 진입 코어와 이동 seam이 같은 참조를 쓴다(#3). 훅이 던져도 이동·접속·해제가 끝난다.
+  const roomHooks = isolateRoomHooks(bundle, bundle.logger)
+
   // 진입 코어 — 단일 인스턴스로 생성해 liveWorldBinding·lifecyclePort가 공유한다(#3). 'characters' 좁힘은 조립 쪽 1곳.
   const entryCore = assembleLiveEntry(bundle, {
     resolveRoom: resolveRoomById,
     broadcastJoin: presence.broadcastJoin,
     broadcastLeave: presence.broadcastLeave,
+    ...roomHooks,
   })
 
   // 몬스터별 데미지 원장 라우터 — **1회** 생성해 공격 누적(attackDeps.ledgers)과 사망 분배
@@ -372,8 +377,7 @@ export function createLiveWorldWiring(
     currentHour: bundle.currentHour,
     broadcastLeave: presence.broadcastLeave,
     broadcastJoin: presence.broadcastJoin,
-    onRoomEntered: bundle.onRoomEntered,
-    onRoomLeft: bundle.onRoomLeft,
+    ...roomHooks,
     stealthRng: hide.stealthRng,
     releaseStealth: (actor) => {
       releaseStealth(actor.characterId)
@@ -466,8 +470,9 @@ export function createLiveWorldWiring(
       carryRoller: bundle.carryRoller,
     },
     logger: bundle.logger,
-    // 플레이어 사망(§3.5) — 공격 핸들러와 같은 전투 레지스트리·방 해석기·이동 훅, 아이템 명령과 같은 objects
-    // 마킹 두 개를 넘긴다(#3). 전송은 사망 seam이 하지 않는다(seam 헤더 D10).
+    // 플레이어 사망(§3.5) — 공격 핸들러와 같은 전투 레지스트리·방 해석기, 아이템 명령과 같은 objects
+    // 마킹 두 개를 넘긴다(#3). 방 훅은 사망 seam이 스스로 격리하므로 묶음 값 그대로다. 전송은 사망 seam이 하지
+    // 않는다(seam 헤더 D10).
     playerDeathDeps: {
       resolveRoom: resolveRoomById,
       combatRegistry,

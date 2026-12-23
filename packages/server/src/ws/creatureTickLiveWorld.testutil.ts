@@ -28,6 +28,7 @@ import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { makeCreature, makeRoom } from '../world/roomFixtures.testutil.js'
 import { F_SET } from '../world/hexFlags.js'
 import { DEFAULT_REVIVE_ROOM } from '../progression/death.js'
+import type { RoomHooks } from './isolatedRoomHooks.js'
 import {
   createLiveWorldWiring,
   type LiveWorldWiring,
@@ -164,6 +165,10 @@ export interface HarnessOptions {
    * 실제 호출자 경유로 재현한다. `revive` 노드는 그대로 돌려주지만 어떤 리졸버도 찾지 못한다.
    */
   readonly omitReviveRoom?: boolean
+  /** 월드 그래프에 더 넣을 방(기본 없음). */
+  readonly extraRooms?: readonly RoomNode[]
+  /** 묶음에 싣는 방 훅을 바꿔 끼운다 — 실 훅을 받아 대신 실을 훅을 돌려준다(기본은 실 훅 그대로). */
+  readonly wrapRoomHooks?: (hooks: RoomHooks) => RoomHooks
   /**
    * 진입 소지품(캐릭터 id → 소유 문서). `characterRepo.hydrateInventory`가 그 배열의 복사본을 돌려주므로
    * 진입(hydrate → place)이 이 착용품으로 전투상태를 조립한다. 미지정 캐릭터는 빈 소지품이다.
@@ -250,6 +255,7 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
           [REVIVE, revive],
         ],
   )
+  for (const room of options.extraRooms ?? []) worldGraph.set(room.roomId, room)
   const seeds = new Map(options.seeds.map((c) => [c._id, c]))
 
   let clock = START_TICK
@@ -277,6 +283,7 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
   const markDirtyRelocating = vi.fn<(collection: string, id: string, snapshot: unknown) => void>()
   const send = vi.fn<(characterId: string, event: ServerEvent) => void>()
   const logger = { warn: vi.fn(), error: vi.fn() }
+  const roomHooks: RoomHooks = options.wrapRoomHooks?.(worldRuntime) ?? worldRuntime
   const bundle: LiveWorldWiringBundle = {
     worldGraph,
     liveRegistry,
@@ -293,8 +300,8 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
     whenUnfenced: () => Promise.resolve(),
     currentHour: () => 12,
     now,
-    onRoomEntered: worldRuntime.onRoomEntered,
-    onRoomLeft: worldRuntime.onRoomLeft,
+    onRoomEntered: roomHooks.onRoomEntered,
+    onRoomLeft: roomHooks.onRoomLeft,
     bindCombatTick: (handler) => combatTickBinding.bind(handler),
     bindHealthPulse: (handler) => healthPulseBinding.bind(handler),
     bindUpDmgExpiry: (handler) => upDmgExpiryBinding.bind(handler),
