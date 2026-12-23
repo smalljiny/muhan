@@ -16,7 +16,7 @@ CP1("걸어볼 수 있는 무한")이 요구하는 "방 설명을 읽고 이동�
 
 | 파일 | 계층 | 역할 |
 |---|---|---|
-| `shared/src/protocol/events.ts` | shared | `world:room` variant 7필드 계약 |
+| `shared/src/protocol/worldEvents.ts` | shared | `world:room` variant 7필드 계약 |
 | `shared/src/protocol/version.ts` | shared | `PROTOCOL_VERSION` — 이 계층이 3 → 4 bump를 담당했다(현재값은 [`transport-protocol.md`](transport-protocol.md)가 단일 출처) |
 | `server/src/world/roomView.ts` | server | `projectRoomView`(관찰자 기준 가시성 필터 + 이름 해석 순수 함수)와 방 단위 전송용 `createRoomViewProjector` |
 | `server/src/world/door.ts` · `hexFlags.ts` | server | 표시 필터용 비트 상수(`XSECRT`/`XINVIS`, `OINVIS`/`MHIDDN`/`MINVIS`) |

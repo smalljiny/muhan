@@ -71,8 +71,8 @@ export const progressStudiedEventSchema = z.strictObject({
 // 수신자별로 variant를 나눈다(teach-command D2): 한 variant에 역할 필드를 두면 수신자마다 필요한 필드
 // (대상의 spells)가 달라 strict 스키마가 느슨해진다. 셋 다 상태 이벤트라 correlationId를 싣지 않는다
 // (progress:studied 선례 — 거부만 error가 상관 키를 반향한다). spellNo 상한은 progress:studied와 같이
-// SPELL_MASK_BYTES에서 파생한다. 이 파일 안에 인라인으로 두는 이유는 SPELL_MASK_BYTES가 비공개 상수라
-// 별도 모듈로 빼면 순환 import가 생기기 때문이다.
+// SPELL_MASK_BYTES에서 파생한다. SPELL_MASK_BYTES가 비공개 상수라 progress:studied와
+// 같은 파일에 둔다.
 //
 // 시전자 통지 — 원본 magic1.c:241 `print(fd, …)`. 누구에게 어떤 주문을 전수했는지 싣는다.
 export const progressTaughtEventSchema = z.strictObject({

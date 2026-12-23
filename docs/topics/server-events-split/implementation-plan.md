@@ -62,24 +62,25 @@ dump > "$L/after.json" && diff "$L/before.json" "$L/after.json"
 
 ## Story List
 
-### [ ] Story 1: 시스템·월드·성장 이벤트를 옮긴다
+### [x] Story 1: 시스템·월드·성장 이벤트를 옮긴다
 
 - **Type**: refactor
 - **Goal**: 20종을 새 파일 셋으로 옮긴다(G2·G3).
 - **Tasks**:
-  - [ ] T1.1 — Record the baseline output
+  - [x] T1.1 — Record the baseline output
     - P-0의 `before.json`을 만들고 이벤트 수를 로컬 기록에 적는다.
-  - [ ] T1.2 — Move eight events to systemEvents.ts
+  - [x] T1.2 — Move eight events to systemEvents.ts
     - `system:hello`·`system:reload`·`debug:echo:result`·`error`·`session:prompt`·`session:characterList`·`session:entered`·`session:resumed`와 `errorCodeSchema`.
-  - [ ] T1.3 — Move six events to worldEvents.ts
+  - [x] T1.3 — Move six events to worldEvents.ts
     - `world:room`·`world:presence`·`world:hid`·`world:hideObserved`·`world:unveiled`·`world:stealthFailed`와 `unveilCauseSchema`.
-  - [ ] T1.4 — Move six events to progressEvents.ts
+  - [x] T1.4 — Move six events to progressEvents.ts
     - `progress:*` 다섯과 `character:stats`, `SPELL_MASK_BYTES`, `wireStatsSchema`.
 - **Completion Criteria**:
-  - [ ] P-V의 모든 명령이 exit 0
-  - [ ] P-F의 테스트 보존 명령이 exit 0
-  - [ ] `git diff --exit-code "$MB" -- packages/server packages/client packages/shared/src/protocol/version.ts packages/shared/src/protocol/index.ts` exit 0
-  - [ ] `grep -c 'type: z.literal(' packages/shared/src/protocol/events.ts` 출력이 12(시작할 때 32)
+  - [x] P-V의 모든 명령이 exit 0
+  - [x] P-F의 테스트 보존 명령이 exit 0
+  - [x] `git diff --exit-code "$MB" -- packages/server packages/client packages/shared/src/protocol/version.ts packages/shared/src/protocol/index.ts` exit 0
+  - [x] `grep -c 'type: z.literal(' packages/shared/src/protocol/events.ts` 출력이 12(시작할 때 32)
+- **Done**: 63f3bc8289d24c27aef0bf94c0638ce691dd0631
 - **Commit**: `refactor(shared): 시스템·월드·성장 이벤트를 영역별 파일로 옮긴다`
   ```
   events.ts가 799줄이라 이벤트를 더 넣을 수 없다. 정의를 글자 그대로 옮기며
