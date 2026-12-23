@@ -57,30 +57,31 @@ git diff --exit-code "$MB" -- packages/shared packages/client data "$S/shutdownS
 
 ## Story List
 
-### [ ] Story 1: 닫히지 않는 연결을 2초 뒤에 끊는다
+### [x] Story 1: 닫히지 않는 연결을 2초 뒤에 끊는다
 
 - **Type**: tdd
 - **Goal**: 어떤 연결이 남아 있어도 닫기 단계가 2초 남짓에 끝난다(G1~G5, 스펙 §3.1·§3.2·§3.4).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for closing with a deadline
+  - [x] T1.1 — Write failing tests for closing with a deadline
     - 새 파일 `$S/closeWithDeadline.test.ts`. 실제 포트를 여는 작은 Fastify 앱에 `@fastify/websocket`을 등록하고 원시 TCP로 접속한다. 제한 시간은 인자로 짧게(예: 200ms) 준다.
     - 끊는 사례: 닫기에 답하지 않는 웹소켓, 아무것도 보내지 않은 연결, 요청 머리를 보내다 만 연결, 본문을 보내다 만 연결. 각각 닫기가 끝나고 상대 소켓이 닫힌다. 넷이 함께 있어도 끝난다.
     - 끊지 않는 사례: 남은 연결이 없으면 제한 시간을 기다리지 않는다. 닫기에 답하는 클라이언트는 1006이 아닌 닫기 코드를 받는다. 이때 경고는 0회다.
     - 경고는 끊었을 때 한 번이고 끊은 웹소켓 수를 담는다. 웹소켓 없이 HTTP 연결만 끊은 때도 한 번이고 수는 0이다.
     - 격리: 한 소켓의 `terminate`가 던져도 나머지를 끊는다. 경고가 던져도 닫기가 끝난다. `app.close()`가 거부하면 같은 오류를 전달하고 타이머가 남지 않는다.
     - 상한을 재는 단언은 넉넉하게 둔다(제한 200ms면 5초 안). 정확한 시각은 단언하지 않는다.
-  - [ ] T1.2 — Add the bounded close and use it on shutdown
+  - [x] T1.2 — Add the bounded close and use it on shutdown
     - 새 파일 `$S/closeWithDeadline.ts`. `closeWithDeadline(app, { timeoutMs, logger })`와 상수 `APP_CLOSE_TIMEOUT_MS = 2_000`을 둔다. 웹소켓은 `app.websocketServer.clients`를 복사해 `terminate()`하고, 이어 `app.server.closeAllConnections()`를 부른다.
     - `$S/index.ts`의 `closeApp` 단계가 이 함수를 부른다.
     - `$S/ws/commandLanes.ts`의 `clearTimeout`을 `finally`로 옮긴다. `$S/ws/commandLanes.test.ts`에 레인이 던지면 타이머가 남지 않는 사례를 더한다.
-  - [ ] T1.3 — Add a socket integration test for the shutdown order
+  - [x] T1.3 — Add a socket integration test for the shutdown order
     - 새 파일 `$S/ws/shutdownStuckSocket.integration.test.ts`. 로그인해 월드에 들어간 소켓이 닫기에 답하지 않아도, 실제 종료 순서가 저장까지 가고 그 캐릭터의 변경이 DB에 있다. 접속 유예로 들어가지 않고 세션 종결은 한 번이다. `shutdownLanes.integration.test.ts`의 구성을 따른다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/closeWithDeadline.test.ts src/shutdownSequence.test.ts src/ws/commandLanes.test.ts src/ws/shutdownStuckSocket.integration.test.ts src/ws/shutdownLanes.integration.test.ts` exit 0
-  - [ ] 새 연결 테스트 둘을 다섯 번 되풀이해 모두 통과한 기록이 로컬 폴더에 있다
-  - [ ] 끊는 사례가 `app.close()`만 부를 때 제한 시간 안에 끝나지 않는 기록이 로컬 폴더에 있다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/closeWithDeadline.test.ts src/shutdownSequence.test.ts src/ws/commandLanes.test.ts src/ws/shutdownStuckSocket.integration.test.ts src/ws/shutdownLanes.integration.test.ts` exit 0
+  - [x] 새 연결 테스트 둘을 다섯 번 되풀이해 모두 통과한 기록이 로컬 폴더에 있다
+  - [x] 끊는 사례가 `app.close()`만 부를 때 제한 시간 안에 끝나지 않는 기록이 로컬 폴더에 있다
+  - [x] P-F·P-L 통과
+- **Done**: 1b8dd97e0b58cb70d34078cd4da1ac4eeed027d2
 - **Commit**: `fix(server): 서버를 끌 때 닫히지 않는 연결을 2초 뒤에 끊는다`
   ```
   닫기에 답하지 않는 소켓은 30초, 아무것도 보내지 않은 연결은 그보다 오래 종료를
