@@ -1,9 +1,9 @@
 // 누구·사용자검색(info-who-list 스펙 §3.3·§3.4·계획 P5)의 입력란 해석 — who의 long 판정, whois의 첫 인자·서수 무시,
 // 40/41자 경계와 와이어 상한 교차 단언을 단정한다. 입력은 tokenizeCommandLine으로 만든다.
-import { clientCommandSchema, type ClientCommand } from 'shared/protocol'
+import { CHARACTER_NAME_MAX, clientCommandSchema, type ClientCommand } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'
 
-import { interpretWhoCommand, WHO_LOCAL_REJECT, WHOIS_TARGET_MAX } from './interpretWhoCommand.js'
+import { interpretWhoCommand, WHO_LOCAL_REJECT } from './interpretWhoCommand.js'
 import { tokenizeCommandLine } from './tokenizeCommandLine.js'
 
 describe('interpretWhoCommand — 누구(who)', () => {
@@ -59,11 +59,11 @@ describe('interpretWhoCommand — 사용자검색(whois)', () => {
     expect(WHO_LOCAL_REJECT).toStrictEqual({ whoisNotFound: '현재 이용중이 아닙니다.' })
   })
 
-  it('WHOIS_TARGET_MAX가 와이어 계약의 whois target 상한과 같다(P5)', () => {
-    expect(WHOIS_TARGET_MAX).toBe(40)
+  it('CHARACTER_NAME_MAX가 와이어 계약의 whois target 상한과 같다(P5)', () => {
+    expect(CHARACTER_NAME_MAX).toBe(40)
     const accepts = (target: string): boolean =>
       clientCommandSchema.safeParse({ type: 'info:query', action: 'whois', target }).success
-    expect(accepts('a'.repeat(WHOIS_TARGET_MAX))).toBe(true)
-    expect(accepts('a'.repeat(WHOIS_TARGET_MAX + 1))).toBe(false)
+    expect(accepts('a'.repeat(CHARACTER_NAME_MAX))).toBe(true)
+    expect(accepts('a'.repeat(CHARACTER_NAME_MAX + 1))).toBe(false)
   })
 })

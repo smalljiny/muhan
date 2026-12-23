@@ -44,7 +44,7 @@ import {
  * 위에서 프로덕션 조립 경로(`buildApp` → `buildGameCommandDeps` → `forge:open`·`forge:make`)를 관통한다.
  * 템플릿 900~904는 하네스 묶음 `objectTemplates`로 주입한다(`merchantLiveWorld.integration.test.ts` 선례).
  *
- * - 방 611(RFORGE, 안개도시 대장간)에 X(무사, 금화 충분)·Z(관찰자, 금화 0)·W(불제자)가 있다.
+ * - 방 611(RFORGE, 안개도시 대장간)에 X(검사, 금화 충분)·Z(관찰자, 금화 0)·W(불제자)가 있다.
  * - 방 1042(RFORGE)에 A, 일반 방에 B가 있다 — 진입 게이트 문구를 본다.
  * - SaveEngine은 FakeClock이라 영속은 오직 `shutdown()`이다. 무기 문서와 금화 차감은 flush 뒤 Mongo에서 본다.
  */
@@ -52,7 +52,7 @@ import {
 const FORGE_ROOM = 611
 const PLAIN_ROOM = 700
 const START_GOLD = 10_000_000
-/** 무기만들기 금강석(재료 3)·담금질 5 합계 — 3,000,000 + 5,000,000. */
+/** 무기만들기 일루션(재료 3)·담금질 5 합계 — 3,000,000 + 5,000,000. */
 const NEWFORGE_TOP_COST = 8_000_000
 
 interface Person {

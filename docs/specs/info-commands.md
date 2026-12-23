@@ -37,7 +37,7 @@
 | `ws/handlers/infoSheetCommand.ts` | server | `runHealth`·`runInfoSheet`(값 수집)과 순수 조립 `buildHealthResult`·`buildInfoSheetResult` |
 | `components/describeStatusSheet.ts` | client | 건강·정보 결과의 원본 printf 형식 문구, 효과 라벨 `ACTIVE_EFFECT_LABELS` |
 | `commandLine/interpretInfoCommand.ts` | client | 입력란 문장 → `info:query` 또는 로컬 거부 |
-| `commandLine/interpretWhoCommand.ts` | client | 누구·사용자검색 입력 해석, `WHOIS_TARGET_MAX`(40) 로컬 거부 |
+| `commandLine/interpretWhoCommand.ts` | client | 누구·사용자검색 입력 해석, `CHARACTER_NAME_MAX`(40) 초과 로컬 거부 |
 | `components/describeInfoEvent.ts` | client | 결과 이벤트의 로그 문구, look·`info:observed`·who·whois·health·info는 위임 |
 | `components/describeLookEvent.ts` | client | 봐 결과와 관찰 통지의 원문 문구 |
 | `components/describeWhoEvent.ts` | client | 누구·사용자검색 결과의 원본 열 배치 문구 |
@@ -270,7 +270,7 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 - `시간`: 인자를 모두 버리고 `{type:'info:query', action:'time'}`을 보낸다.
 - `봐`·`보다`·`조사`(handler `look`): 인자가 없으면 `target: ''`(현재 방), 첫 인자만 대상이다(`나 봐`는 자신). 서수 범위 밖은 "그런 건 보이지 않습니다."로 로컬 거부한다(`INFO_LOCAL_REJECT.lookNotFound`).
 - `[l] 누구`(`interpretWhoCommand`): 인자가 정확히 하나이고 그 단어가 `l`일 때만 `long: true`다(토크나이저가 ASCII를 소문자로 바꾸므로 `L 누구`도 같다, command1.c:461). `l 3 누구`처럼 서수가 붙어도 인자가 하나면 `long`이다. 그 밖(`l x 누구`·`ll 누구`·`x 누구`)은 `long: false`다.
-- `<이름> 사용자검색`: 첫 인자의 단어를 서수 해석 없이 `target`으로 보낸다(둘째 이후 인자·서수는 버린다). 인자가 없으면 `target: ''`. 40자(`WHOIS_TARGET_MAX`, 와이어 상한 `CHARACTER_NAME_MAX`와 테스트로 교차 단언)를 넘으면 보내지 않고 "현재 이용중이 아닙니다."로 로컬 거부한다. 원본은 이름 없음·실명·숨김을 같은 문구로 거부하므로 서버 판정을 건너뛰어도 보이는 결과는 같다.
+- `<이름> 사용자검색`: 첫 인자의 단어를 서수 해석 없이 `target`으로 보낸다(둘째 이후 인자·서수는 버린다). 인자가 없으면 `target: ''`. 40자(와이어 상한과 같은 `CHARACTER_NAME_MAX`)를 넘으면 보내지 않고 "현재 이용중이 아닙니다."로 로컬 거부한다. 원본은 이름 없음·실명·숨김을 같은 문구로 거부하므로 서버 판정을 건너뛰어도 보이는 결과는 같다.
 
 ### 로그 문구 (`describeInfoEvent`)
 
@@ -358,7 +358,7 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 | W8 사용자검색 거부 판정 | 빈 target 검사를 먼저 하고, 이름 없음·대상 PDMINV·관찰자 PBLIND·숨김은 같은 문구 하나로 거부 | 계획 P3. 원본 c5:512가 인자 검사를 먼저 하고 c5:520-521의 네 조건은 같은 문구다 |
 | W9 이름 비교 | ASCII A-Z만 접은 완전 일치, 첫 일치 | 계획 P4. 토크나이저 `lowercizeAscii`와 같은 범위다 |
 | W10 표시 표 노출 경로 | `naming/characterLabels.ts`를 protocol 배럴에서 재노출 | 계획 P1. 브라우저 클라이언트는 `node:fs`를 끌어오지 않는 `shared/protocol`로만 값을 import한다 |
-| W11 사용자검색 이름 상한(클라이언트) | `WHOIS_TARGET_MAX = 40`을 따로 두고 `clientCommandSchema`와 교차 단언 | 계획 P5. `CHARACTER_NAME_MAX`는 TS2308 충돌 때문에 protocol 배럴에 없다 |
+| W11 사용자검색 이름 상한(클라이언트) | `shared/protocol`의 `CHARACTER_NAME_MAX`를 쓰고 `clientCommandSchema`와 교차 단언 | 와이어·저장·클라이언트의 상한 정의가 하나다(#394) |
 | W12 라이브 레지스트리 열람 | `InfoHandlerDeps.liveRegistry`가 `list`를 싣는다. 출처인 시전·공격 묶음(`AttackHandlerDeps`)과 공유 부품(`HideWiringParts`)의 `liveRegistry` Pick에 `list`를 더하는 타입만의 변경이고, 조립 모듈(`liveWorldWiring.ts`·`infoDeps.ts`·`commandRegistryDeps.ts`)은 그대로다 | 조립이 이미 같은 실제 레지스트리 인스턴스(`bundle.liveRegistry`)를 넘겨 런타임 동작은 바뀌지 않는다. 런타임 가드보다 타입으로 보장하는 편이 조립 오류를 컴파일 시점에 잡는다 |
 
 봐(둘째 하위 토픽) 결정:

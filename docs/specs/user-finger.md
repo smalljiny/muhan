@@ -77,6 +77,7 @@
 
 - 이름 후보는 [첫 ASCII 대문자화, 원문, ASCII 소문자화] 순서의 정확 일치다([`mail.md`](mail.md) §받는 사람 찾기와 같다). 프로필은 프로젝션과 같은 키를 고른 스키마로 검증한다.
 - `latestSentAt`은 기존 인덱스 `{recipientId, sentAt, _id}`를 역방향으로 읽는다. 새 인덱스가 없다.
+- `latestSentAt`은 가장 최근 문서의 `sentAt`을 편지 문서와 같은 날짜 규칙에 "1970년 이후" 조건을 더해 검증한다(`finger:result`의 `at`이 0 이상의 정수다). 날짜가 아니거나 없거나 음수이면 편지가 없는 것으로 보지 않고 던진다. 사용자에게는 다른 저장소 오류처럼 `error{internal}`로 답한다(#394).
 - 라이브 월드 묶음의 선택 필드 `fingerStore?`로 주입한다. 없으면 명령을 등록하지 않아 `unknown_type`이다.
 
 ## 서버 흐름 — `finger:lookup`
@@ -98,6 +99,7 @@
 | 명령 | `finger:lookup` | `name`(0~40자, 이름 금지 문자 거부, 빈 문자열은 서버가 F1로 거부), `id?` |
 | 이벤트 | `finger:result` | `name`(1~40자, 길이만 검증 — 저장 이름), `race`·`class`(정수 코드), `presence`, `mail` |
 
+- 이름 상한 40은 `CHARACTER_NAME_MAX`(`shared/src/protocol/payloads.ts`) 하나다. 저장 스키마와 클라이언트 입력란 해석도 이 값을 쓴다.
 - `presence`: `{kind: 'online'}` 또는 `{kind: 'offline', lastSeenAt: epoch ms | null}`.
 - `mail`: `{kind: 'none'}`, `{kind: 'arrived', at: epoch ms}`, 또는 `null`(편지 줄 없음 — F9 위장).
 
@@ -148,6 +150,7 @@
 | D14 별도 명령·이벤트를 쓴다 | `info:query` 핸들러의 동기 계약을 지킨다 |
 | D16 전용 레인을 쓴다 | 연타가 DB 조회를 무한히 쌓지 않는다 |
 | D17 입력란이 이름을 정리해 정상 줄은 `bad_payload`를 만들지 않는다 | 메모·사용자검색 선례 |
+| 손상된 편지 시각은 편지가 없는 것으로 보지 않고 조회를 실패시킨다(#394) | 같은 저장소의 다른 읽기와 같고, 손상을 감추지 않는다 |
 
 ## 테스트 위치
 
@@ -158,7 +161,7 @@
 | `packages/server/src/finger/fingerRules.test.ts`·`fingerStore.test.ts` | 원본 조건식과의 전수 대조, 표시 시각 선택, 저장소 위임 |
 | `packages/server/src/ws/handlers/finger.test.ts`·`finger.lane.test.ts`·`ws/router.finger.test.ts` | 판정 갈래, 레인 포화·저장소 오류·라이브 없음, 묶음이 있을 때만 등록 |
 | `packages/server/src/repo/characterRepository.finger.test.ts` | 실 Mongo: 프로필 조회의 후보·삭제 제외·구버전 문서 |
-| `packages/server/src/repo/mailRepository.latestSentAt.test.ts` | 실 Mongo: 가장 최근 편지 시각 |
+| `packages/server/src/repo/mailRepository.latestSentAt.test.ts` | 실 Mongo: 가장 최근 편지 시각, 손상·음수 시각의 검증 실패 |
 | `packages/server/src/world/markCharacterDirty.test.ts`·`ws/lastSeenAtStamp.test.ts` | 스냅샷 스탬프와 프로덕션 조립의 시계 연결 |
 | `packages/server/src/world/liveCharacterEntry.lastSeenAtMs.test.ts` | hydrate가 직전 접속 시각을 라이브에 그대로 남김(F9 위장의 전제) |
 | `packages/server/src/ws/fingerLiveWorld.integration.test.ts` | 실소켓·실 Mongo: 접속 → 종료 → 편지 → 구버전 문서 조회 |

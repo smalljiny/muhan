@@ -3,7 +3,7 @@ import { FINGER_TEXT, clientCommandSchema, fingerLookupCommandSchema } from './i
 
 /**
  * 사용자정보 명령 스키마·문구(user-finger-lookup 스펙 §3.6). 원문 문구는 원본
- * `command11.c:394-467`(iconv -f euc-kr)과 대조하고, 기대값은 리터럴로 적는다.
+ * `command11.c:394-468`(iconv -f euc-kr)과 대조하고, 기대값은 리터럴로 적는다.
  */
 
 const lookup = (over: Record<string, unknown> = {}) => ({

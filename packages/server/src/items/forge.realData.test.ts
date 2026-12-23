@@ -3,6 +3,7 @@ import { loadWorldFile, objectSchema, type ForgeVariant } from 'shared'
 import { hasFlag } from '../world/door.js'
 import { F_ISSET } from '../world/hexFlags.js'
 import { RFORGE } from '../world/roomFlags.js'
+import { purchaseTransition } from './flagTransitions.js'
 import { ONSHAT } from './flags.js'
 import { FORGE_TEMPLATE_BASE, craftForgedItem } from './forge.js'
 import { instantiateObjectTemplate, loadObjectTemplates } from './objectTemplate.js'
@@ -52,7 +53,7 @@ describe('대장간 실데이터', () => {
               { material, temper },
               LONGEST_NAME,
             )
-            const result = toOwnedObject(item, CHARACTER_ID, OBJECT_ID)
+            const result = toOwnedObject(item, CHARACTER_ID, OBJECT_ID, purchaseTransition)
             expect(result.ok, `${variant} ${kind}/${material}/${temper}`).toBe(true)
             if (!result.ok) continue
             expect(objectSchema.safeParse(result.doc).success).toBe(true)

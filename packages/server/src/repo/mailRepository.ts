@@ -42,6 +42,12 @@ const mailLetterDocSchema = z.strictObject({
   lines: z.array(storedMailLineSchema).min(1).max(MAIL_MAX_LINES),
 })
 
+/**
+ * latestSentAt이 돌려줄 시각 — 편지 문서의 날짜 규칙에 1970년 이후 조건을 더한다.
+ * 이 값을 싣는 `finger:result` 스키마가 0 이상의 정수(epoch ms)만 받기 때문이다.
+ */
+const latestSentAtSchema = mailLetterDocSchema.shape.sentAt.min(new Date(0))
+
 type MailLetterDoc = z.infer<typeof mailLetterDocSchema>
 
 /** insertLetter 입력 — `_id`·`schemaVersion`은 저장소가 채운다. */
@@ -130,13 +136,16 @@ export class MailRepository {
     return doc !== null
   }
 
-  /** 가장 최근 편지의 보낸 시각(epoch ms). 없으면 null. init()의 인덱스를 역방향으로 읽는다. */
+  /**
+   * 가장 최근 편지의 보낸 시각(epoch ms, 0 이상). 없으면 null. init()의 인덱스를 역방향으로 읽는다.
+   * 그 편지의 시각이 날짜가 아니거나 1970년 이전이면 편지가 없는 것으로 보지 않고 throw한다.
+   */
   async latestSentAt(recipientId: string): Promise<number | null> {
     const doc = await this.collection.findOne(this.filterFor(recipientId), {
       sort: { sentAt: -1, _id: -1 },
       projection: { sentAt: 1 },
     })
-    return doc === null ? null : doc.sentAt.getTime()
+    return doc === null ? null : latestSentAtSchema.parse(doc.sentAt).getTime()
   }
 
   /** 받는 사람의 편지 수. */

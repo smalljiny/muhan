@@ -354,7 +354,7 @@ memo:delivered { memos: { sender, sentAt, text }[] }    // 1~40건, 남긴 순. 
 | K1 | command7.c:1190 | 줄이 `예`로 **시작**하면 확정(`strncmp(str,"예",2)`) — `예스`·`예아니오`도 확정, 앞 공백·빈 줄은 취소 | composer `line.startsWith('예')` |
 | K2 | command7.c:1193-1194 | 취소 | "직업전환이 되지 않았습니다" (마침표 없음) |
 | K3 | command7.c:1158-1162 | 새 직업을 **지금 방**의 비트로 다시 계산(원본은 게이트를 다시 보지 않는다) | 서버가 확정 때 지금 방에서 계산, 게이트도 다시 본다 |
-| K4 | command7.c:1163 | `experience -= 100000`(하한 없음) | `applyClassChange` |
+| K4 | command7.c:1163 | `experience -= 100000`(하한 없음) | `applyClassChange` — 경험치가 100,000 미만이면 계산 전에 `RangeError` |
 | K5 | command7.c:1164 | `class = new_class` | 〃 |
 | K6 | command7.c:1165-1167 | `exp_to_lev(experience)`보다 높은 동안 `down_level` — 직업을 바꾼 **뒤** 내리므로 새 직업의 `class_stats`·`level_cycle`을 쓴다 | `expToLevel`·`downLevel` 반복 |
 | K7 | command7.c:1168 | 본인 | "당신의 직업이 전환되었습니다." |
@@ -391,6 +391,7 @@ applyClassChange(char, newClass, now)  // K4·K5, K6 강등 루프, 마무리 �
 ```
 
 - `judgeClassChange`는 입력을 바꾸지 않고 `applyClassChange`는 새 `Character`를 돌려준다. 마킹·register는 핸들러가 한다. `flags`는 호출자가 `composeCharacterFlags`로 합성한 hex이고 PBLIND만 읽는다.
+- `applyClassChange`는 경험치가 `CLASS_CHANGE_EXP_COST` 미만이면 계산을 시작하기 전에 `RangeError`를 던진다. 음수 경험치가 저장되지 않게 하는 전제 검사이고, 핸들러는 판정(C6)을 통과한 뒤에만 부르므로 사용자가 보는 동작은 같다(#380).
 - 강등 루프는 `level > expToLevel(experience)`에서만 돌아 `downLevel`의 전제(`level >= 2`)를 늘 만족한다.
 - 마무리로 `hpCurrent`·`mpCurrent`를 새 직업의 유효 최대치로 클램프한다(올리지 않는다). 강등이 없어도 최대치가 새 직업 식으로 바뀌기 때문이다. 활성 잠력격발이 남아 있으면 유효 최대치(+100) 기준이라 보너스를 지우지 않는다.
 - `trainingRoomClass`는 `train.ts`의 수련 직업 비트 해석과 같은 사상이다. `train.ts`는 고치지 않고 property 테스트가 같음을 고정한다.
@@ -477,7 +478,7 @@ deps `ClassChangeHandlerDeps`는 `liveRegistry`·`resolveRoom`·`combatRegistry`
 |---|---|
 | `packages/shared/src/protocol/classChangeCommands.test.ts`·`classChangeEvents.test.ts` | strict 형태, 여분 키 거부, 원문 문구 |
 | `packages/server/src/progression/classChange.test.ts`·`.property.test.ts`·`.realData.test.ts` | 원본 줄 번호 대조 표(C1~C6·K4~K6), 경계, 적용 불변식(property), 수련 비트 해석과 같음, RTRAIN 8방 |
-| `packages/server/src/ws/handlers/classChange.test.ts`·`.property.test.ts`·`.markOrder.test.ts` | 판정 순서·응답·재검사, 거부면 register·마킹 0회(property), 재조립 → register → 마킹 1회 순서 |
+| `packages/server/src/ws/handlers/classChange.test.ts`·`.property.test.ts`·`.markOrder.test.ts` | 판정 순서·응답·재검사, 전투 중 전환의 체력·도력 한도와 전투상태의 직업·레벨, 거부면 register·마킹 0회(property), 재조립 → register → 마킹 1회 순서 |
 | `packages/server/src/ws/router.classChange.test.ts` | 묶음이 있을 때만 두 타입 등록 |
 | `packages/server/src/ws/classChangeLiveWorld.integration.test.ts` | 실소켓: 열기 → 확정 → 같은 세션 반영 → 저장·재접속, 같은 직업 거부, 열지 않은 확정의 게이트 |
 | `packages/client/src/commandLine/interpretCoreVerbCommand.test.ts`·`interpretCommandLine.changeClass.property.test.ts` | `직업전환` → 열기 명령, 인자 무시 |

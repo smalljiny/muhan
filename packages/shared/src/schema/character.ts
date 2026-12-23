@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { SPELL_CATALOG } from '../magic/catalog.js'
 import { aliasEntrySchema, ALIAS_MAX_COUNT } from '../protocol/aliasCommands.js'
+import { CHARACTER_NAME_MAX } from '../protocol/payloads.js'
 import { storedDescriptionSchema, storedTitleSchema } from '../protocol/titleDescriptionCommands.js'
 import { PLAYED_SECONDS_MAX } from '../progression/playTime.js'
 
@@ -51,11 +52,10 @@ const selfBuffEntrySchema = z.strictObject({
 })
 
 /**
- * 영속 캐릭터 이름 상한(문자 수) — 생성 이름 검증(server sessionFsm)과 영속 name이 함께 쓴다. 원작
- * creature name 필드(80바이트 EUC-KR, 한글 2바이트 ≈ 40자) 기준이다. 와이어 쪽 같은 이름 상수
- * (protocol/payloads.ts)와 값이 같아야 한다(events.chat.test.ts 교차 테스트가 강제).
+ * 캐릭터 이름 상한 — 정의는 protocol/payloads.ts 하나다. 생성 이름 검증(server sessionFsm)과 영속 name이
+ * 함께 쓰므로 같은 이름으로 다시 내보낸다. 두 배럴이 같은 정의를 가리켜 이름이 충돌하지 않는다.
  */
-export const CHARACTER_NAME_MAX = 40
+export { CHARACTER_NAME_MAX }
 
 /**
  * 성향(alignment) 값 범위 — 원본 몬스터 처치 적립이 ±1000으로 클램프한다(creature.c:305-309).

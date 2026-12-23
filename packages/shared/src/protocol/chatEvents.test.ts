@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { serverEventSchema } from './events.js'
 import {
   characterSchema,
@@ -133,8 +133,8 @@ describe('chat:said.text 금지 문자 거부', () => {
 })
 
 /**
- * 캐릭터 이름 상한 교차 검증 — 와이어(`payloads.ts`)와 영속(`schema/character.ts`)이 같은 이름의
- * 상수를 따로 선언한다(배럴 TS2308 회피). 두 값과 실제 accept/reject 경계가 어긋나지 않음을 여기서 강제한다.
+ * 캐릭터 이름 상한 교차 검증 — 정의는 와이어(`payloads.ts`) 하나이고 영속(`schema/character.ts`)은 그것을
+ * 다시 내보낸다. 같은 정의를 가리키는지와 실제 accept/reject 경계가 어긋나지 않는지를 여기서 강제한다.
  */
 describe('CHARACTER_NAME_MAX 와이어·영속 일치', () => {
   function saidWithSpeakerName(speakerName: string | null): unknown {
@@ -147,9 +147,24 @@ describe('CHARACTER_NAME_MAX 와이어·영속 일치', () => {
     }
   }
 
-  it('와이어 상수와 영속 상수의 값이 같다 (40)', () => {
-    expect(WIRE_CHARACTER_NAME_MAX).toBe(PERSISTED_CHARACTER_NAME_MAX)
+  it('영속 상수는 와이어 상수의 정의를 가리킨다 (40)', async () => {
+    expect(PERSISTED_CHARACTER_NAME_MAX).toBe(WIRE_CHARACTER_NAME_MAX)
     expect(WIRE_CHARACTER_NAME_MAX).toBe(40)
+
+    // 원시값은 비교만으로 출처를 알 수 없다. 와이어 정의를 바꾸면 영속 쪽이 따라오는지 본다.
+    vi.resetModules()
+    vi.doMock('./payloads.js', async (importOriginal) => ({
+      ...(await importOriginal<object>()),
+      CHARACTER_NAME_MAX: 7,
+    }))
+    try {
+      const persisted = await import('../schema/character.js')
+      expect(persisted.CHARACTER_NAME_MAX).toBe(7)
+      expect(persisted.characterSchema.shape.name.safeParse('가'.repeat(8)).success).toBe(false)
+    } finally {
+      vi.doUnmock('./payloads.js')
+      vi.resetModules()
+    }
   })
 
   it.each([

@@ -2,7 +2,7 @@ import type { Character } from 'shared'
 import { DM, SUB_DM } from '../combat/constants.js'
 
 /**
- * 사용자정보 순수 판정(user-finger-lookup 스펙 §3.4, 원본 `pfinger` command11.c:394-467).
+ * 사용자정보 순수 판정(user-finger-lookup 스펙 §3.4, 원본 `pfinger` command11.c:394-468).
  *
  * 접속 갈래는 DM 투명(PDMINV)만, 비접속 갈래는 직업만 본다. 투명 주문(PINVIS)·은신(PHIDDN)·관찰자
  * 실명은 원본처럼 보지 않는다(D9). PDMINV는 `dmInvisible === true`만으로 정해져 플래그를 합성하지 않는다.
