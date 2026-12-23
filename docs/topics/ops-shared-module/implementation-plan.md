@@ -113,23 +113,24 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
   Refs #465
   ```
 
-### [ ] Story 3: BOM
+### [x] Story 3: BOM
 
 - **Type**: tdd
 - **Goal**: BOM이 가리는 범위를 끊지 않고 코드 표기로 보인다(G3).
 - **Tasks**:
-  - [ ] T3.1 — Write failing tests for byte order marks
+  - [x] T3.1 — Write failing tests for byte order marks
     - 지금은 BOM을 보는 단언이 없으므로 새로 더한다.
-  - [ ] T3.2 — Stop treating a byte order mark as whitespace
+  - [x] T3.2 — Stop treating a byte order mark as whitespace
     - `opsOutput.ts`의 가리기와 공백 줄이기. 다른 공백류는 바꾸지 않는다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T3.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] `mongodb://ops:my<BOM>pw`가 통째로 가려진다는 단언이 있다
-  - [ ] 스킴 바로 뒤가 BOM이면 가린다는 단언이 있다
-  - [ ] 오류 줄의 BOM이 `\ufeff`로 나온다는 단언이 있다
-  - [ ] 줄바꿈, 탭, U+2028, U+2029, U+00A0은 지금처럼 이어진 만큼 공백 하나가 된다는 단언이 있다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T3.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] `mongodb://ops:my<BOM>pw`가 통째로 가려진다는 단언이 있다
+  - [x] 스킴 바로 뒤가 BOM이면 가린다는 단언이 있다
+  - [x] 오류 줄의 BOM이 `\ufeff`로 나온다는 단언이 있다
+  - [x] 줄바꿈, 탭, U+2028, U+2029, U+00A0은 지금처럼 이어진 만큼 공백 하나가 된다는 단언이 있다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: e078a9fa4e0861250bbcf0d171a030f93bbf1263
 - **Commit**: `fix(server): 운영 명령의 오류 줄에서 BOM을 드러낸다`
   ```
   Refs #465
