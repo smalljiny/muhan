@@ -20,7 +20,7 @@
 |------|------|
 | `bank/bankVault.ts` | 보관 집합 읽기(`loadBankVault`, `overlayPendingBankHoldings`)와 `모두` 보관·인출의 순수 판정(`planStoreAll`, `planRetrieveAll`). `BANK_SLOT_LIMIT = 200`(오라클 `shotsmax`) |
 | `world/overlayPendingHoldings.ts` | 저장소에서 읽은 물건 위에 objects pending을 겹치고 정렬하는 공용 함수. 은행(`overlayPendingBankHoldings`)과 접속(`world/overlayPendingObjects.ts`)이 함께 쓴다 |
-| `bank/bankLane.ts` | 캐릭터별 직렬 레인. 작업 하나의 throw는 레인을 멈추지 않는다(`onTaskError`) |
+| `bank/bankLane.ts` | 캐릭터별 직렬 레인. 작업 하나의 throw는 레인을 멈추지 않는다(`onTaskError`). 오류를 로그로 남기는 조립은 `ws/loggedLane.ts`의 `createLoggedLane`이 맡는다 |
 | `repo/bankRepository.ts` | `findByOwner`, `ensureForOwner`(owner unique 인덱스 upsert, 중복 키는 한 번 재조회로 흡수, `{account, created}` 반환) |
 | `ws/bankGates.ts` | 원문 `BANK_MESSAGES`와 명령별 동기·적용 단계 판정 표(첫 실패 반환, 상점 `checkShopGates` 형태) |
 | `ws/bankDeps.ts` | `BankWiringInputs` → `BankHandlerDeps` 조립(`assembleBankDeps`). 조정기 프로덕션 인스턴스도 여기서 만든다 |

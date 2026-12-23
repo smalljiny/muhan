@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { legacyByteWidth } from '../naming/legacyByteWidth.js'
 import { containsForbiddenNameChars } from './chatText.js'
+import { legacyBytesSchema } from './legacyText.js'
 import { correlationIdFieldSchema } from './payloads.js'
 
 /**
@@ -40,28 +40,24 @@ export const TITLE_DESCRIPTION_TEXT = {
   descriptionSet: (description: string) => `당신은 이제부터 ${description}서 있습니다.`,
 } as const
 
-/** 원본 바이트 폭이 max 이하인 문자열. 코드 포인트 수는 폭을 넘지 않으므로 큰 입력을 먼저 싸게 거른다. */
-const legacyBytesSchema = (max: number) =>
-  z
-    .string()
-    .max(max, { abort: true })
-    .refine((text) => legacyByteWidth(text) <= max, `${max}바이트를 넘는다`)
-
 /** 와이어 문자열 — 폭 상한에 더해 이름 금지 문자가 없고 공백 아닌 글자가 하나 이상이다. */
-const visibleTextSchema = (max: number) =>
-  legacyBytesSchema(max)
+const visibleTextSchema = (max: number, label: string) =>
+  legacyBytesSchema(max, label)
     .refine((text) => !containsForbiddenNameChars(text), '금지 문자가 있다')
     .refine((text) => text.trim() !== '', '보이는 글자가 없다')
 
 /** 칭호 원문(색 코드·앞뒤 공백 포함) — 명령·이벤트·정보 결과가 함께 쓴다. */
-export const playerTitleTextSchema = visibleTextSchema(TITLE_MAX_BYTES)
+export const playerTitleTextSchema = visibleTextSchema(TITLE_MAX_BYTES, '칭호 값')
 /** 묘사 몸통 — `''`는 지우기다(D2). */
-const descriptionBodySchema = z.union([z.literal(''), visibleTextSchema(DESCRIPTION_MAX_BYTES)])
+const descriptionBodySchema = z.union([
+  z.literal(''),
+  visibleTextSchema(DESCRIPTION_MAX_BYTES, '묘사 값'),
+])
 
 /** 캐릭터 문서의 칭호 — 길이만 본다. `''`는 칭호 없음이다. */
-export const storedTitleSchema = legacyBytesSchema(TITLE_MAX_BYTES)
+export const storedTitleSchema = legacyBytesSchema(TITLE_MAX_BYTES, '칭호 값')
 /** 캐릭터 문서의 묘사(끝 공백 포함) — 길이만 본다. */
-export const storedDescriptionSchema = legacyBytesSchema(DESCRIPTION_STORE_MAX_BYTES)
+export const storedDescriptionSchema = legacyBytesSchema(DESCRIPTION_STORE_MAX_BYTES, '묘사 값')
 
 /** 지금 칭호 보기. */
 export const showTitleCommandSchema = z.strictObject({

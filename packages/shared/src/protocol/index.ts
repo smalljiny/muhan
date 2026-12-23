@@ -116,6 +116,7 @@ export {
 } from './aliasCommands.js'
 export { aliasTableEventSchema } from './aliasEvents.js'
 export { legacyByteWidth, truncateLegacyBytes } from '../naming/legacyByteWidth.js'
+export { legacyBytesSchema } from './legacyText.js'
 export {
   chatMessageCommandSchema,
   chatActionCommandSchema,

@@ -8,7 +8,7 @@ import {
   FAMILY_NEWS_WRITE_MAX_LINES,
   FAMILY_SUBSIDY_UNITS_MAX,
   familyNameSchema,
-  legacyByteWidth,
+  legacyBytesSchema,
   storedFamilyNameSchema,
 } from 'shared'
 
@@ -49,12 +49,11 @@ const memberDocSchema = z.strictObject({
   since: z.date(),
 })
 
-/** 저장용 공지 줄 — 바이트 폭만 본다. 금지 문자는 우편처럼 송출 단계(`toNewsView`)가 지운다. */
-const storedNewsLineSchema = z
-  .string()
-  // 코드 포인트 수는 바이트 폭을 넘지 않으므로 큰 입력을 refine 전에 싸게 거른다.
-  .max(FAMILY_NEWS_LINE_MAX_BYTES, { abort: true })
-  .refine((line) => legacyByteWidth(line) <= FAMILY_NEWS_LINE_MAX_BYTES, '공지 줄이 너무 길다')
+/**
+ * 저장용 공지 줄 — 바이트 폭만 본다. 와이어 금지 집합을 넓혀도 저장된 공지의 로드가 깨지지 않게
+ * 금지 문자는 보지 않고(#338), 우편처럼 송출 단계(`toNewsView`)가 지운다.
+ */
+const storedNewsLineSchema = legacyBytesSchema(FAMILY_NEWS_LINE_MAX_BYTES, '공지 줄')
 
 /** 공지 문서 경계 스키마. `_id`가 패거리 번호다. 원본 파일 `family_news_<번호>`(`post.c:311`). */
 const newsDocSchema = z.strictObject({

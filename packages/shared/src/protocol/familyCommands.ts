@@ -1,8 +1,7 @@
 import { z } from 'zod'
-import { legacyByteWidth } from '../naming/legacyByteWidth.js'
-import { containsForbiddenChatChars } from './chatText.js'
 import { familyNameSchema } from './familyText.js'
 import { FAMILY_NEWS_LINE_MAX_BYTES, FAMILY_NEWS_WRITE_MAX_LINES } from './familyText.js'
+import { legacyChatTextSchema } from './legacyText.js'
 import { CHARACTER_NAME_MAX } from './payloads.js'
 import { CHAT_TEXT_MAX, correlationIdFieldSchema } from './payloads.js'
 
@@ -89,15 +88,7 @@ export const familyNewsCommandSchema = z.strictObject({
 })
 
 /** 공지 한 줄 — 빈 줄 허용, 원본 바이트 폭 79 이하, 본문 금지 문자 없음(mailLineSchema와 같은 규칙). */
-export const familyNewsLineSchema = z
-  .string()
-  // 코드 포인트 수는 바이트 폭을 넘지 않으므로 큰 입력을 refine 전에 싸게 거른다.
-  .max(FAMILY_NEWS_LINE_MAX_BYTES, { abort: true })
-  .refine(
-    (line) => legacyByteWidth(line) <= FAMILY_NEWS_LINE_MAX_BYTES,
-    `공지 줄이 ${FAMILY_NEWS_LINE_MAX_BYTES}바이트를 넘는다`,
-  )
-  .refine((line) => !containsForbiddenChatChars(line), '공지 줄에 금지 문자가 있다')
+export const familyNewsLineSchema = legacyChatTextSchema(FAMILY_NEWS_LINE_MAX_BYTES, '공지 줄')
 
 /** 공지 쓰기 확정 — 모은 줄을 한 번에 싣는다. 줄이 없어도 보낸다(post.c:362-366). */
 export const familyNewsWriteCommandSchema = z.strictObject({

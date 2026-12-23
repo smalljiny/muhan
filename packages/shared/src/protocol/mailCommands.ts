@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { containsForbiddenChatChars, containsForbiddenNameChars } from './chatText.js'
-import { legacyByteWidth } from '../naming/legacyByteWidth.js'
+import { containsForbiddenNameChars } from './chatText.js'
+import { legacyChatTextSchema } from './legacyText.js'
 import { CHAT_TARGET_MAX, correlationIdFieldSchema } from './payloads.js'
 
 /**
@@ -61,15 +61,7 @@ export const MAIL_TEXT = {
 } as const
 
 /** 편지 한 줄 — 빈 줄 허용, 원본 바이트 폭 79 이하, 본문 금지 문자 없음(앞뒤 공백 허용). */
-export const mailLineSchema = z
-  .string()
-  // 코드 포인트 수는 바이트 폭을 넘지 않으므로 큰 입력을 refine 전에 싸게 거른다.
-  .max(MAIL_LINE_MAX_BYTES, { abort: true })
-  .refine(
-    (line) => legacyByteWidth(line) <= MAIL_LINE_MAX_BYTES,
-    `편지 줄이 ${MAIL_LINE_MAX_BYTES}바이트를 넘는다`,
-  )
-  .refine((line) => !containsForbiddenChatChars(line), '편지 줄에 금지 문자가 있다')
+export const mailLineSchema = legacyChatTextSchema(MAIL_LINE_MAX_BYTES, '편지 줄')
 
 /** 받는 사람 이름 — 1~64자, 이름 금지 문자 없음. 존재 여부는 서버가 판정한다. */
 export const mailRecipientSchema = z
