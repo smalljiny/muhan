@@ -11,7 +11,7 @@ import { expect, test } from '@playwright/test'
 // goto('/dev/login')로 쿠키를 먼저 심고, 각 test가 goto('/')로 앱을 로드한다.
 //
 // 관측 접점(UI 단언): 연결 상태 span(aria-label '연결 상태', 원래 값은 data-status), 캐릭터 카드의 '선택' 버튼,
-// 로그 ol(role log, aria-label '기록'), 명령 입력(label '명령')+'보내기' 버튼.
+// 로그 div(role log, aria-label '기록'), 명령 입력(label '명령')+'보내기' 버튼.
 // 상태 도달은 web-first assertion(자동 재시도)으로 대기한다 — 고정 sleep 금지.
 
 // WS 핸드셰이크·인증·왕복은 비동기라 상태 도달에 넉넉한 타임아웃을 둔다.

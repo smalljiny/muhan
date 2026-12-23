@@ -42,6 +42,8 @@ const MULTILINE_EVENT_TYPES: ReadonlySet<ServerEvent['type']> = new Set([
   'finger:result',
   'vote:composing',
   'group:members',
+  // 여러 줄인 거부 문구(패거리 탈퇴 등).
+  'error',
   // 대장을 바꾼 두 줄(describeGroupEvent).
   'group:followed',
   // 패거리 대화·결과·통지·목록의 여러 줄과 정렬 공백(describeFamilyEvent).

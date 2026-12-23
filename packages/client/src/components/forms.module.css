@@ -23,6 +23,7 @@
 
 .short {
   width: 120px;
+  min-height: var(--size-button-height);
 }
 
 .error,

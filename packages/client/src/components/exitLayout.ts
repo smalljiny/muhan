@@ -33,3 +33,10 @@ export function exitLayout(exits: readonly string[]): ExitLayout {
   )
   return { cells, others }
 }
+
+/** 목록의 키. 같은 이름이 몇 번째인지로 가려, 옮긴 방에서 순서가 달라져도 같은 출구의 버튼과 초점이 남는다. */
+export function exitKeys(names: readonly string[]): readonly string[] {
+  return names.map(
+    (name, index) => `${name}:${names.slice(0, index).filter((other) => other === name).length}`,
+  )
+}

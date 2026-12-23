@@ -49,6 +49,16 @@ describe('App 출구 줄의 초점', () => {
     expect(exitGroup()).not.toHaveFocus()
     expect(document.body).not.toHaveFocus()
   })
+
+  it('옮긴 방에도 같은 출구가 있으면 순서가 달라도 초점이 남는다', async () => {
+    const user = userEvent.setup()
+    const socket = renderRoom()
+    await user.click(screen.getByRole('button', { name: '동' }))
+
+    emit(socket, roomEvent(makeRoom({ roomId: 2, exits: ['북', '동'] })))
+
+    expect(screen.getByRole('button', { name: '동' })).toHaveFocus()
+  })
 })
 
 describe('App 화면 폭이 바뀔 때의 초점', () => {
@@ -73,6 +83,15 @@ describe('App 화면 폭이 바뀔 때의 초점', () => {
     viewport.resize(DESKTOP)
 
     expect(document.activeElement?.id).toBe(id)
+  })
+
+  it('출구 줄에 초점을 둔 채 넓어지면 방 패널로 옮긴다', () => {
+    renderRoom()
+    act(() => screen.getByRole('button', { name: '동' }).focus())
+
+    viewport.resize(DESKTOP)
+
+    expect(document.activeElement?.id).toBe('room-panel')
   })
 
   it('다른 곳에 초점이 있으면 옮기지 않는다', () => {

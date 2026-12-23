@@ -201,3 +201,14 @@ describe('GameLog bank:list rows', () => {
     expect(code?.textContent).toBe('당신의 이름이 새겨진 보관함입니다.\n보관품의 목록 : 칼, 방패.')
   })
 })
+
+describe('GameLog error rows', () => {
+  it('두 줄인 오류 문구의 줄바꿈을 보존한다', () => {
+    const event: ServerEvent = { type: 'error', code: 'rule_rejected', message: '첫 줄\n둘째 줄' }
+    render(<GameLog events={logged([event])} />)
+
+    const code = screen.getByRole('listitem').querySelector('code')
+    expect(code).toHaveStyle({ whiteSpace: 'pre-wrap' })
+    expect(code?.textContent).toBe('첫 줄\n둘째 줄')
+  })
+})

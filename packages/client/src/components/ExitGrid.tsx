@@ -2,7 +2,7 @@
 // 없는 방위는 버튼이 아닌 흐린 칸이고 접근성 트리에서 빠져, 스크린 리더는 갈 수 있는 출구만 읽는다.
 // 표시를 없앤 목록을 Safari가 목록으로 읽지 않을 수 있어 role을 적는다.
 import styles from './ExitGrid.module.css'
-import { exitLayout, type ExitCell } from './exitLayout'
+import { exitKeys, exitLayout, type ExitCell } from './exitLayout'
 
 export interface ExitGridProps {
   exits: readonly string[]
@@ -13,6 +13,7 @@ export interface ExitGridProps {
 
 export function ExitGrid({ exits, onMove, disabled }: ExitGridProps) {
   const { cells, others } = exitLayout(exits)
+  const otherKeys = exitKeys(others)
 
   const exitButton = (name: string) => (
     <button type="button" className={styles.exit} disabled={disabled} onClick={() => onMove(name)}>
@@ -36,7 +37,7 @@ export function ExitGrid({ exits, onMove, disabled }: ExitGridProps) {
     <ul role="list" aria-label="출구" className={styles.grid}>
       {cells.map(renderCell)}
       {others.map((name, index) => (
-        <li key={`${name}:${index}`} className={styles.other}>
+        <li key={otherKeys[index]} className={styles.other}>
           {exitButton(name)}
         </li>
       ))}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { exitLayout } from './exitLayout'
+import { exitKeys, exitLayout } from './exitLayout'
 
 const namesOf = (exits: readonly string[]) =>
   exitLayout(exits).cells.map((cell) => (cell.kind === 'blank' ? '' : cell.name))
@@ -31,5 +31,13 @@ describe('exitLayout', () => {
   it('같은 방위가 또 오면 나머지를 그 밖의 출구로 남긴다', () => {
     expect(openOf(['북', '북'])).toEqual(['북'])
     expect(exitLayout(['북', '북']).others).toEqual(['북'])
+  })
+})
+
+describe('exitKeys', () => {
+  it('순서가 달라도 같은 출구의 키가 같고, 이름이 겹치면 키가 갈린다', () => {
+    expect(exitKeys(['동', '북'])).toEqual(['동:0', '북:0'])
+    expect(exitKeys(['북', '동'])).toEqual(['북:0', '동:0'])
+    expect(exitKeys(['문', '문'])).toEqual(['문:0', '문:1'])
   })
 })

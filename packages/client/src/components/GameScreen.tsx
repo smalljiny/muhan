@@ -28,7 +28,7 @@ export function GameScreen({ snapshot, actions, commandLine, channelFilter }: Ga
   const { room, stats, inventory, events, session } = snapshot
   const selfCharacterId = session.characterId
   const narrow = useNarrowViewport()
-  const { openPanel, dismiss, sheet, openerProps } = usePanelSheet(narrow)
+  const { openPanel, dismiss, sheet, openerProps, counterpartProps } = usePanelSheet(narrow)
   // 닫힌 소켓과 hello 전 새 소켓 구간의 송신을 막는다.
   const disabled = snapshot.status !== 'ready'
   const roomProps = { room, onMove: actions.move, disabled }
@@ -56,7 +56,15 @@ export function GameScreen({ snapshot, actions, commandLine, channelFilter }: Ga
           disabled={disabled}
           // 연 패널이 이 영역을 덮으므로, 초점이 들어오면 패널을 닫아 가려진 채로 두지 않는다.
           onFocus={dismiss}
-          exitRow={narrow && <ExitRow {...roomProps} covered={openPanel === 'room'} />}
+          exitRow={
+            narrow && (
+              <ExitRow
+                {...roomProps}
+                {...counterpartProps('room')}
+                covered={openPanel === 'room'}
+              />
+            )
+          }
           panelButtons={narrow && <PanelButtons openerProps={openerProps} />}
         />
       </main>

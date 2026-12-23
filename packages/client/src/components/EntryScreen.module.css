@@ -67,4 +67,5 @@
 .answer {
   flex: 1;
   min-width: 0;
+  min-height: var(--size-button-height);
 }
