@@ -28,7 +28,7 @@ import {
 /**
  * 우편 라이브 월드 통합 테스트(post-office-mail G1·G3, D5·D8) — 실 소켓·실 Mongo 하네스에 우편 저장소
  * (`createMailStore(repos.mails, repos.characters)`)를 선택 인자로 얹는다. 명령은 프로덕션과 같은 조립 경로
- * (`buildApp` → `buildGameCommandDeps` → `mail:*`)를, 접속 알림은 `withWorldNotices` → `withMailNotice`를 탄다.
+ * (`buildApp` → `buildGameCommandDeps` → `mail:*`)를, 접속 알림은 `withEntryWirings` → `withMailNotice`를 탄다.
  *
  * 편지는 SaveEngine write-behind를 거치지 않고 곧바로 `mails` 컬렉션에 쓰인다 — `saveEngine.shutdown()` 전에
  * DB에서 확인한다.

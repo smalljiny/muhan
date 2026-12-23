@@ -3,8 +3,8 @@
  *
  * 연결 하나마다 용량(capacity)과 초당 리필(refillPerSec)을 가진 버킷을 두고, 프레임이 도착할 때마다
  * `check(now)`로 토큰 1개를 소비 시도한다. clock을 인자로 받아 부수효과 없이(setTimeout·전송·close 없음)
- * verdict만 반환하는 순수 코어다 — 실제 전송·경고·종료 같은 부수효과는 상위 플러그인이 이 verdict를 읽고
- * 수행한다. 위반 카운터와 경고 엣지(warn-edge)를 코어가 담당해, 플러그인이 엣지를 재계산하지 않고 verdict만
+ * verdict만 반환하는 순수 코어다 — 실제 전송·경고·종료 같은 부수효과는 `gameSocket.ts`가 이 verdict를 읽고
+ * 수행한다. 위반 카운터와 경고 엣지(warn-edge)를 코어가 담당해, 호출자가 엣지를 재계산하지 않고 verdict만
  * 소비하게 한다. 상한은 thunk로 지연 조회해(createConnectionQuota 관례 미러) 미설정 env가 팩토리 생성을
  * 막지 않게 하고, 첫 check 시점의 최신값을 시드로 반영한다.
  *
@@ -92,7 +92,7 @@ export interface ConnectionRateLimiter {
 
 /**
  * 유량 제한기 factory. 계정 버킷 레지스트리를 직접 소유하고 연결 핸들을 발급·정리한다.
- * plugin(연결 Story)이 소켓 open 시 `createConnection(accountId)`로 핸들을 얻고, 프레임마다
+ * `gameSocket.ts`가 소켓 open 시 `createConnection(accountId)`로 핸들을 얻고, 프레임마다
  * `handle.check(now)`/`handle.shouldTerminate()`를 호출하며, close 시 `releaseAccount(accountId)`로
  * 계정 참조를 반납한다.
  */

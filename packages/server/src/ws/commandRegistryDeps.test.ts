@@ -19,6 +19,7 @@ const wiring = {
   moveDeps: {
     tag: 'move',
     tryMoveDeps: { tag: 'tryMove', resolveRoom: () => undefined, currentHour: () => 13 },
+    markCharacterDirty: () => {},
   },
   trainDeps: { tag: 'train' },
   studyDeps: { tag: 'study' },
@@ -134,6 +135,12 @@ describe('buildGameCommandDeps', () => {
     const deps = buildGameCommandDeps(wiring, wiring.liveWorldBinding)
 
     expect(deps?.quit?.tryMoveDeps).toBe(wiring.moveDeps.tryMoveDeps)
+  })
+
+  it('묶음이 있으면 저장 묶음을 싣는다(참조 동일성은 accountCommandDeps.test.ts)', () => {
+    const deps = buildGameCommandDeps(wiring, wiring.liveWorldBinding)
+
+    expect(deps?.save?.markCharacterDirty).toBe(wiring.moveDeps.markCharacterDirty)
   })
 
   it('묶음이 있으면 경계 묶음을 싣는다(참조 동일성은 movementCommandDeps.test.ts)', () => {

@@ -16,7 +16,7 @@
 
 ## 구조 / 스키마
 
-### 인증 게이트 (`packages/server/src/ws/plugin.ts`, `cookies.ts`)
+### 인증 게이트 (`packages/server/src/ws/gameAuthPreValidation.ts`, `cookies.ts`)
 
 `gameAuthPreValidation(sessionAuth, quota)`가 `/game` 라우트 옵션의 `preValidation` 훅을 만든다. 다층 guard 순서:
 
@@ -58,7 +58,7 @@
 
 - **1층 순수 decider** (`sessionDeciders.ts`) — `decideCharacterSelectInput(frame)`·`decideCreateInput(progress, frame)`. 포트·emit·소켓 없이 (상태 기준) 프레임→결정만 계산한다. `clientCommandSchema.safeParse` + variant narrow로만 판별하고 필드를 hand-parse하지 않는다(우회 표면 재도입 금지). plain-data로 단위 테스트한다.
 - **2층 StateHandler** (`sessionFsm.ts`) — `onEnter`(prompt 발생)·`handleInput`(포트 호출 후 다음 상태 반환)·선택 `onExit`. 이벤트는 주입 `emit` 콜백으로만 내보낸다(소켓 직접 접근 금지).
-- **3층 연결** (`sessionFsm.ts`) — `enterState`(ctx.state 대입 + onEnter 실행, 유일한 상태 변이 지점)·`applyTransition`·`enterInitialState`·`handleSessionFrame`. 셸(plugin)이 `emit = (e) => safeSend(socket, e)`를 주입해 호출한다.
+- **3층 연결** (`sessionFsm.ts`) — `enterState`(ctx.state 대입 + onEnter 실행, 유일한 상태 변이 지점)·`applyTransition`·`enterInitialState`·`handleSessionFrame`. 셸(`gameFrame.ts`)이 `emit = (e) => safeSend(socket, e)`를 주입해 호출한다.
 
 `SessionContext`는 `account`(게이트 확정 신원)·`sessionAuth`·`emit`·`rearmDeadline`·`clearDeadline`을 담는다(데드라인 콜백은 required — 주입 누락 시 컴파일에서 걸려 silent DoS 방지). create 대화 서브상태(`createProgress`)는 소켓 수명 동안 유지되는 `FsmContext`에 둔다.
 
@@ -129,5 +129,5 @@ E3-1 `wsTestClient.testutil.ts`(실서버 포트 0 + 실 `ws` + `injectWS`)를 �
 - **라이브 캐릭터 월드 인스턴스화(`WorldEntryPort`)는 E4(#34)** — 포트는 신원·소유권·요약까지만.
 - **세션 레지스트리·중복 로그인 방어·재연결·상태 복원은 E3-3(#47)**.
 - **실제 캐릭터 생성 규칙(스탯 롤·클래스/종족 코드 테이블 검증)은 E6/후속** — `create`는 최소 필드 다단만. class/race 범위 검증은 E5에서 `port/templates.js` 대조 후 확정.
-- **정원 게이트(동시 접속 상한)·per-connection rate limiting·아웃바운드 send backpressure는 하드닝 토픽(#54)** — 미진행 유휴 연결은 진행 데드라인이 방어하나, 인증 쿠키 1개로 무제한 연결·응답 큐 무제한 증가 같은 자원 고갈 방어는 이 토픽 밖 seam이다. `plugin.ts`가 정원 게이트 자리를 주석 seam으로 남긴다.
+- **정원 게이트(동시 접속 상한)·per-connection rate limiting·아웃바운드 send backpressure는 하드닝 토픽(#54)** — 미진행 유휴 연결은 진행 데드라인이 방어하나, 인증 쿠키 1개로 무제한 연결·응답 큐 무제한 증가 같은 자원 고갈 방어는 이 토픽 밖 seam이다. 정원 게이트는 그 뒤 `gameAuthPreValidation.ts`의 세 번째 층으로 붙었다([`ws-resource-guard.md`](ws-resource-guard.md)).
 - **`WS_SESSION_DEADLINE_MS` 단발 타이머 모델** — #50(SchedulerClock 공유 모듈)·#51(heartbeat 소유권) 타이머 계층 정리와 일치하도록 타이머 주입 seam을 둔다.

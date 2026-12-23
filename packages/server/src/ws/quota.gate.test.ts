@@ -3,7 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { WebSocket } from 'ws'
 import { resetConfigForTests } from '../config/env.js'
 import type { SessionAuthPort } from '../auth/sessionAuthPort.js'
-import { gameAuthPreValidation } from './plugin.js'
+import { gameAuthPreValidation } from './gameAuthPreValidation.js'
 import { createConnectionQuota } from './connectionQuota.js'
 import {
   buildSeededApp,
