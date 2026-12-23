@@ -72,7 +72,7 @@ export function createGoHandler(deps: MoveHandlerDeps): CommandHandler {
     }
 
     // 이동 단계 — go 프로필로 통합 이동 경로를 탄다(공격 대기 13b 포함).
-    const moveActor = buildMoveActor(actor.characterId, live, flags, state, now)
+    const moveActor = buildMoveActor(deps, actor.characterId, live, flags, state, now)
     const profile = createGoMoveProfile({
       now,
       nextAttackAt: state?.nextAttackAt ?? 0,

@@ -62,29 +62,30 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
 
 ## Story List
 
-### [ ] Story 1: 집 번호와 명단을 저장하고 메모리에 둔다
+### [x] Story 1: 집 번호와 명단을 저장하고 메모리에 둔다
 
 - **Type**: tdd
 - **Goal**: 두 컬렉션의 저장소와, 게이트가 동기로 읽을 표가 있다(스펙 §3.1, §3.2).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for the house repository and directory
+  - [x] T1.1 — Write failing tests for the house repository and directory
     - 저장소 테스트는 `familyRepository.test.ts`처럼 `mongoTestDb.testutil.ts`를 쓴다. 표는 가짜 시계와 가짜 읽기로 본다.
-  - [ ] T1.2 — Implement the house repository
+  - [x] T1.2 — Implement the house repository
     - `packages/server/src/repo/houseRepository.ts`. 번호는 1~127 정수, 명단은 1~10명으로 검증한다. 빈 명단을 저장하면 문서를 지운다.
-  - [ ] T1.3 — Implement the house directory
+  - [x] T1.3 — Implement the house directory
     - `packages/server/src/house/houseDirectory.ts`. 스펙 §3.2의 첫 읽기, 60초 주기, 오래된 결과 버리기, 끝나지 않은 읽기 거르기(5분)를 만든다. `houseIdOf(characterId)`, `isInvited(houseId, name)`, `invitesOf(houseId)`, 명단 교체를 둔다. 명단은 주기 읽기에 넣지 않는다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 번호 0, 128과 열한 명짜리 명단을 저장소가 거부한다는 단언이 있다
-  - [ ] 빈 명단을 저장하면 문서가 없어진다는 단언이 있다
-  - [ ] 한 번호를 두 캐릭터가 가질 수 있고, 한 캐릭터에 다시 주면 번호가 바뀐다는 단언이 있다
-  - [ ] 첫 읽기가 실패하면 시작이 실패하고, 주기 읽기가 실패하면 앞의 표가 남고 오류를 알린다는 단언이 있다
-  - [ ] 먼저 시작한 읽기가 나중에 끝나도 표를 되돌리지 않는다는 단언이 있다
-  - [ ] 끝나지 않은 읽기가 있으면 다음 주기를 거르고, 5분이 지나면 다시 읽는다는 단언이 있다
-  - [ ] 주기 읽기가 명단을 다시 읽지 않는다는 단언과, 멈춘 뒤에는 읽지 않는다는 단언이 있다
-  - [ ] `isInvited`가 영문 대소문자를 무시한다는 단언이 있다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 번호 0, 128과 열한 명짜리 명단을 저장소가 거부한다는 단언이 있다
+  - [x] 빈 명단을 저장하면 문서가 없어진다는 단언이 있다
+  - [x] 한 번호를 두 캐릭터가 가질 수 있고, 한 캐릭터에 다시 주면 번호가 바뀐다는 단언이 있다
+  - [x] 첫 읽기가 실패하면 시작이 실패하고, 주기 읽기가 실패하면 앞의 표가 남고 오류를 알린다는 단언이 있다
+  - [x] 먼저 시작한 읽기가 나중에 끝나도 표를 되돌리지 않는다는 단언이 있다
+  - [x] 끝나지 않은 읽기가 있으면 다음 주기를 거르고, 5분이 지나면 다시 읽는다는 단언이 있다
+  - [x] 주기 읽기가 명단을 다시 읽지 않는다는 단언과, 멈춘 뒤에는 읽지 않는다는 단언이 있다
+  - [x] `isInvited`가 영문 대소문자를 무시한다는 단언이 있다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: fbdc14e5d6b8d9a593aca90093c5068fadd4b798
 - **Commit**: `feat(server): 집 번호와 초대 명단을 저장한다`
   ```
   Refs #37

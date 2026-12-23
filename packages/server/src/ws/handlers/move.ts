@@ -22,6 +22,7 @@ import { composeCharacterFlags } from '../../character/flags.js'
 import { clearPrepareOnArrival } from '../../character/trapPrepare.js'
 import { carryState } from '../../items/carryState.js'
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
+import type { HouseDirectory } from '../../house/houseDirectory.js'
 import { projectRoomView, type RoomViewSources } from '../../world/roomView.js'
 import { makeErrorEvent } from '../serverEvent.js'
 
@@ -43,9 +44,14 @@ export interface MoveHandlerDeps extends RoomViewSources {
   readonly tryMoveDeps: TryMoveDeps
   readonly markCharacterDirty: MarkCharacterDirty
   readonly now: () => number
+  /** 결혼(사유지) 게이트가 보는 집 번호와 초대 명단. 없으면 번호 0과 빈 명단으로 본다. */
+  readonly houseDirectory?: HouseLookup
   /** 등반 낙상 응답·사망 통지 의존. 조립은 `ws/moveWiring.ts` `createMoveDeps`가 맡는다. */
   readonly fall: MoveFallDeps
 }
+
+/** 이동자의 집 번호와 초대 여부를 읽는 창구. */
+type HouseLookup = Pick<HouseDirectory, 'houseIdOf' | 'isInvited'>
 
 /**
  * 이동 핸들러의 낙상 의존 — 사망 통지 헬퍼(`notifyPlayerDeath`)에 그대로 넘길 수 있는 모양에 전투상태 조회와
@@ -80,7 +86,8 @@ export type MoveBaseDeps = Omit<MoveHandlerDeps, 'fall' | 'tryMoveDeps'> & {
  *
  * 이동 게이트가 읽는 값: 라이브 문서의 level·class·성별(`gender`, 미설정은 남성 아님)·유효 민첩(`effectiveStatsAt`),
  * `deps.now()` 시각으로 1회 합성한 P-flag(침묵·비행·경비), 라이브 인벤토리 `carryState(live, flags).weightCarried`
- * 소지 무게(무소지 게이트, 오라클 `weight_ply`), 패거리 번호 `family?.id ?? 0`(패거리 전용 게이트)이다.
+ * 소지 무게(무소지 게이트, 오라클 `weight_ply`), 패거리 번호 `family?.id ?? 0`(패거리 전용 게이트),
+ * `houseDirectory`의 집 번호와 초대 명단(결혼 게이트)이다.
  *
  * 점유자 재배치·leave/join 방송·leave/enter 훅은 `tryMove`가 담당한다(`relocateOccupant`) —
  * 핸들러는 occupants Set을 건드리지 않고, 성공 시 `live.character.currentRoom`만 in-place 갱신
@@ -148,7 +155,7 @@ export function createMoveHandler(deps: MoveHandlerDeps): CommandHandler {
       state,
     })
     if (isolated !== undefined) return isolated
-    const moveActor = buildMoveActor(actor.characterId, live, flags, state, now)
+    const moveActor = buildMoveActor(deps, actor.characterId, live, flags, state, now)
 
     // (4) 통합 이동 — mode는 directional 고정(D-B). tryMove가 점유자 재배치·방송·훅·낙상 반영을 담당한다.
     const result = tryMove(deps.tryMoveDeps, moveActor, command.direction, 'directional')
@@ -196,9 +203,11 @@ function isolateMissingCombatState(
 
 /**
  * 이동자 조립 — hp는 전투상태 우선, 낙상 저항은 등반 단계가 발동할 때만 계산하는 지연 값이다. 민첩은 `now`
- * 시각의 유효 민첩(`effectiveStatsAt`, 활성 자기 강화 기술 가산 포함)이다. `go` 핸들러도 쓴다.
+ * 시각의 유효 민첩(`effectiveStatsAt`, 활성 자기 강화 기술 가산 포함)이다. 초대는 라이브 이름으로 묻는다.
+ * `go` 핸들러도 쓴다.
  */
 export function buildMoveActor(
+  { houseDirectory }: Pick<MoveHandlerDeps, 'houseDirectory'>,
   characterId: string,
   live: LiveCharacter,
   flags: string,
@@ -216,6 +225,8 @@ export function buildMoveActor(
     gender: live.character.gender,
     carriedWeight: carryState(live, flags).weightCarried,
     familyId: live.character.family?.id ?? 0,
+    houseId: houseDirectory?.houseIdOf(characterId) ?? 0,
+    isInvitedTo: (houseId) => houseDirectory?.isInvited(houseId, live.character.name) ?? false,
     hpCurrent: state?.hpCurrent ?? live.character.hpCurrent,
     fallResistance: () => fallResistance(dexterity, live.inventory),
   }

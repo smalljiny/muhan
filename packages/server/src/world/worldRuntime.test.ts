@@ -367,6 +367,8 @@ describe('createWorldRuntime — onRoomLeft를 tryMove leave 경로로 실행', 
       gender: 1,
       carriedWeight: 0,
       familyId: 0,
+      houseId: 0,
+      isInvitedTo: () => false,
       hpCurrent: 50,
       fallResistance: () => 0,
     }

@@ -42,6 +42,8 @@ const NEUTRAL: TryMoveActor = {
   gender: 1,
   carriedWeight: 0,
   familyId: 0,
+  houseId: 0,
+  isInvitedTo: () => false,
   hpCurrent: 50,
   fallResistance: () => 0,
 }

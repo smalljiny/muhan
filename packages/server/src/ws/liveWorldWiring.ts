@@ -389,6 +389,7 @@ export function createLiveWorldWiring(
     markCharacterDirty,
     ...roomViewSources,
     now: bundle.now,
+    houseDirectory: bundle.houseDirectory,
   }
 
   // 누적 접속 시간 원장 — **1회** 생성해 슬롯 처리기와 세션 종료 정산이 공유한다(#3, 갈리면 남은 초가 빠진다).

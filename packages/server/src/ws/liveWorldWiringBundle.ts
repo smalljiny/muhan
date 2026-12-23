@@ -17,6 +17,7 @@ import type { FingerStore } from '../finger/fingerStore.js'
 import type { VoteStore } from '../repo/voteRepository.js'
 import type { PlayTimeHandler } from '../world/playTimeBinding.js'
 import type { FamilyStore } from '../family/familyStore.js'
+import type { HouseDirectory } from '../house/houseDirectory.js'
 
 /**
  * 라이브 월드 부트 원재료 계약 — index.ts boot가 조립하는 `LiveWorldWiringBundle`과 그 logger seam.
@@ -109,6 +110,8 @@ export interface LiveWorldWiringBundle {
   readonly voteStore?: VoteStore
   /** 패거리 저장소 — 패거리·소속 문서와 표 캐시(family-guild-membership §3.1). 없으면 명령 미등록, 접속 정리 없음. */
   readonly familyStore?: FamilyStore
+  /** 집 번호와 초대 명단의 표(private-house-invite §3.2). 없으면 번호 0과 빈 명단으로 본다. */
+  readonly houseDirectory?: Pick<HouseDirectory, 'houseIdOf' | 'isInvited'>
   /** 변경 엔티티 side registry 기록 — 이동 write-behind·종료 정리가 소비한다(실 flush는 저장 스케줄러). */
   readonly markDirty: (collection: string, id: string, snapshot: unknown) => void
   /**
