@@ -120,23 +120,24 @@ P-T의 세 경우 말고 기존 단언이 깨지거나, P-F 파일을 고쳐야 
   Refs #356
   ```
 
-### [ ] Story 3: 쓰기가 시작되면 남은 줄임말 조각을 실행하지 않는다
+### [x] Story 3: 쓰기가 시작되면 남은 줄임말 조각을 실행하지 않는다
 
 - **Type**: tdd
 - **Goal**: 쓰기 허락이 담긴 커밋 안에서 composer가 활성이 된다(G4, 스펙 §3.3).
 - **Tasks**:
-  - [ ] T3.1 — Write a failing test for the gap
+  - [x] T3.1 — Write a failing test for the gap
     - 새 `$C/useComposer.queueRace.test.tsx`. `useComposer`와 `useCommandQueue`를 `App.tsx`와 같은 방식(`active: ready && !composer.active`)으로 이은 작은 컴포넌트를 쓴다.
     - 허락이 담긴 커밋의 layout 단계가 끝난 때 composer가 이미 활성임을 본다. 컴포넌트의 부모 `useLayoutEffect`나 passive effect보다 먼저 도는 관찰 지점에서 확인하고, `useEffect`로 되돌리면 실패하는 것을 기록한다.
     - 줄임말 조각이 남아 타이머가 걸린 상태에서 허락이 오면 타이머가 지나도 남은 조각이 실행되지 않는다. 허락이 오지 않으면 지금처럼 실행된다.
     - 게시판 시작 이벤트(`board:composing`)로도 같은지 한 사례를 둔다.
-  - [ ] T3.2 — Process the start event in a layout effect
+  - [x] T3.2 — Process the start event in a layout effect
     - `$C/useComposer.ts`의 이벤트 처리 effect를 `useLayoutEffect`로 바꾸고, 이유를 주석 한두 줄로 적는다. 커서와 초기화의 코드는 바꾸지 않는다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter client exec vitest run src/commandLine` exit 0
-  - [ ] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다
-  - [ ] P-F·P-L 통과, `$C/useComposer.test.tsx`의 기존 단언이 그대로다
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter client exec vitest run src/commandLine` exit 0
+  - [x] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다
+  - [x] P-F·P-L 통과, `$C/useComposer.test.tsx`의 기존 단언이 그대로다
+- **Done**: f0ed0a15c334a5b8c4016e23044307bb3d9a7c37
 - **Commit**: `fix(client): 글쓰기가 시작되면 남은 줄임말을 실행하지 않는다`
   ```
   쓰기 허락이 화면에 반영된 직후 줄임말 타이머가 먼저 돌면 남은 조각이 명령으로
