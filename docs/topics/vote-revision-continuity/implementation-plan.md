@@ -85,22 +85,23 @@ P-T에 없는 기존 단언이 깨지거나, P-F 파일을 고쳐야 하거나, 
   Refs #404
   ```
 
-### [ ] Story 2: 투표 자격을 다시 보고, 0초는 정산하지 않는다
+### [x] Story 2: 투표 자격을 다시 보고, 0초는 정산하지 않는다
 
 - **Type**: tdd
 - **Goal**: 확정 직전에 나이·투표소를 다시 보고(G2), 더할 시간이 없으면 문서를 바꾸지 않는다(G5).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for the checks inside the lane
+  - [x] T2.1 — Write failing tests for the checks inside the lane
     - `$S/ws/handlers/vote.lane.test.ts`: 레인이 막힌 사이 투표소를 떠나면 두 명령이 원문 거부를 보내고 쓰기는 0회다. 안건을 읽는 동안 떠나도 같다. 나이가 모자라게 바뀐 경우도 같다. 안건을 읽는 동안 라이브가 없어지면 보내지 않고 쓰지 않는다. 투표소를 떠났고 안건도 없으면 투표소 거부가 먼저다.
     - `$S/ws/playTimeWiring.test.ts`: 기준점이 있고 1초가 되기 전에 정산하면 받은 문서와 같은 객체를 돌려주고 `playedSeconds` 키를 만들지 않는다. 시각이 거꾸로 간 경우도 키를 만들지 않는다. 그 뒤 다시 정산해도 더하지 않는다.
-  - [ ] T2.2 — Check again after the agenda is read, skip empty settlements
+  - [x] T2.2 — Check again after the agenda is read, skip empty settlements
     - `$S/vote/voteService.ts`: 스펙 §3.2의 순서대로 안건을 읽은 뒤 라이브와 `voteGateMessage`를 다시 본다. 판정과 `writeBallot` 호출 사이에 `await`를 두지 않는다. 나이·투표소를 레인 앞에서만 본다고 적은 주석을 고친다.
     - `$S/ws/playTimeWiring.ts`: `settle`이 0초면 받은 문서를 돌려준다. 기준점은 지운다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/vote src/ws/playTimeWiring src/vote src/ws/voteLiveWorld.integration.test.ts` exit 0
-  - [ ] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/vote src/ws/playTimeWiring src/vote src/ws/voteLiveWorld.integration.test.ts` exit 0
+  - [x] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다
+  - [x] P-F·P-L 통과
+- **Done**: 9d9760b07b77722b0c6b02caec53ca78dad91211
 - **Commit**: `fix(server): 투표를 저장하기 직전에 나이와 투표소를 다시 본다`
   ```
   명령을 겹쳐 보내면 투표소를 떠난 뒤에도 확정이 저장될 수 있었다. 안건을 읽은

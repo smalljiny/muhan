@@ -6,6 +6,8 @@ import { runVoteAgendaCli } from './voteAgendaCli.js'
 
 const NOW = new Date(Date.UTC(2026, 11, 22, 0, 0, 0))
 
+const TARGET = 'muhan_vote_cli_test (test)'
+
 const FILES: Readonly<Record<string, string>> = {
   'issue.txt': '2\n새 사냥터를 열까요? a) 연다 b) 미룬다\n둘째 문항\n',
   'warn.txt': '1 무사\n하나\n둘\n',
@@ -34,12 +36,17 @@ describe('runVoteAgendaCli (integration)', () => {
     )
   })
 
-  /** 명령을 한 번 돌리고 종료 코드와 두 출력의 줄을 모은다. */
+  /**
+   * 명령을 한 번 돌리고 종료 코드와 두 출력의 줄을 모은다. 연결할 때마다 찍는 대상 DB 줄은 뺀다 —
+   * 그 줄과 실행 순서는 voteAgendaCli.order.test.ts가 본다.
+   */
   async function run(argv: readonly string[], target: VoteRepository = repo) {
     const out: string[] = []
     const err: string[] = []
     const code = await runVoteAgendaCli(argv, {
-      repo: target,
+      parseEnv: () => ({ ok: true, env: { MONGODB_URI: '', MONGODB_DB_NAME: '' } }),
+      connect: () =>
+        Promise.resolve({ repo: target, target: TARGET, close: () => Promise.resolve() }),
       readFile: (path) => {
         const text = FILES[path]
         return text === undefined
@@ -49,7 +56,7 @@ describe('runVoteAgendaCli (integration)', () => {
       out: (line) => out.push(line),
       err: (line) => err.push(line),
     })
-    return { code, out, err }
+    return { code, out, err: err.filter((line) => line !== `대상 DB: ${TARGET}`) }
   }
 
   describe('set', () => {
