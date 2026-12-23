@@ -74,6 +74,7 @@ const FIXED: readonly [source: string, key: TextKey, expected: string][] = [
   ['// post.c:343', 'newsNone', '패거리의 공지사항이 없습니다.'],
   ['// post.c:364', 'newsWritten', '공지를 남겼습니다.'],
   ['// post.c:371', 'newsHeader', '                      === 패거리 공지 ==='],
+  ['포트 문구(D7)', 'approveTargetGoldFull', '그 사람은 더 이상 돈을 받을 수 없습니다.'],
   ['포트 문구(D6)', 'newsFull', '패거리 공지가 가득 찼습니다. 두목이 지워야 더 쓸 수 있습니다.'],
   ['포트 문구(D6)', 'newsTooLong', '공지가 너무 깁니다. 줄 처음에 [.]을 치면 남깁니다.'],
 ]

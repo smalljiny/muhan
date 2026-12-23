@@ -44,6 +44,12 @@ const EXIT_REJECTED = 1
 
 const CONFIRM_FLAG = '--yes'
 
+/**
+ * 해체한 번호를 다시 쓰기까지 기다리는 시간. 서버의 소속 점검이 60초마다 접속 중인 옛 소속원을 풀므로, 점검이
+ * 몇 번 실패해도 새 패거리에 섞이지 않게 넉넉히 둔다(family-membership-hardening 스펙 §3.5).
+ */
+const REUSE_WAIT_MINUTES = 5
+
 const USAGE = [
   '사용법: ops:family <하위 명령> [인자]',
   '  list                                          패거리 표를 본다(번호·이름·두목·보조금·해체·인원·신청)',
@@ -105,6 +111,15 @@ async function requireActiveFamily(rawId: string, deps: FamilyCliDeps): Promise<
     reject(`${String(family.id)}번 패거리는 해체된 상태입니다: ${family.name}`)
   }
   return family
+}
+
+/** 해체한 번호면 해체 시각(`updatedAt`)에서 정해진 시간이 지났는지 본다. 다시 해체하면 새로 기다린다. */
+function requireReuseWait({ id, updatedAt }: Family, now: Date): void {
+  const remainingMs = updatedAt.getTime() + REUSE_WAIT_MINUTES * 60_000 - now.getTime()
+  if (remainingMs <= 0) return
+  reject(
+    `${String(id)}번은 해체한 지 ${String(REUSE_WAIT_MINUTES)}분이 지나야 다시 쓸 수 있습니다. ${String(Math.ceil(remainingMs / 1000))}초 뒤에 다시 하세요`,
+  )
 }
 
 /**
@@ -226,19 +241,14 @@ async function createFamily(
   if (previous?.dissolved === false) {
     reject(`${String(family.id)}번은 쓰는 중인 번호입니다: ${previous.name}`)
   }
+  if (previous !== null) requireReuseWait(previous, now)
   const sameName = await repo.findFamilyByName(family.name)
   if (sameName !== null && sameName.id !== family.id) {
     reject(`${String(sameName.id)}번 패거리가 이미 쓰는 이름입니다: ${family.name}`)
   }
   const bossId = await requireBossId(bossName, family.id, deps)
 
-  const overwrite =
-    previous === null
-      ? []
-      : [
-          '해체된 패거리를 덮어씁니다',
-          '접속 중인 옛 소속원은 다음 접속이나 패거리 명령 때까지 새 패거리 소속으로 보인다',
-        ]
+  const overwrite = previous === null ? [] : ['해체된 패거리를 덮어씁니다']
   if (!yes) return preview(deps, [familyLine(family), ...overwrite], '만듭니다')
 
   // 해체와 겹쳐 뒤늦게 들어온 행이 새 패거리 소속이 되지 않게 남은 행부터 지운다.
@@ -295,7 +305,7 @@ async function dissolveFamily(deps: FamilyCliDeps, yes: boolean, rawId: string):
     const lines = [
       countedLine(family, counts),
       `지워질 소속·신청 ${String(counts.members + counts.applicants)}건`,
-      '접속 중인 소속원은 다음 접속이나 패거리 명령 때 풀린다',
+      '접속 중인 소속원은 1분 안에 풀린다',
     ]
     return preview(deps, lines, '해체합니다')
   }
