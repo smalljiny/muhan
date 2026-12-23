@@ -57,20 +57,21 @@ git diff --name-only "$MB" -- data packages | grep -vE '\.(test|testutil)\.tsx?$
 
 ## Story List
 
-### [ ] Story 1: 큰 클라이언트 테스트를 나눈다
+### [x] Story 1: 큰 클라이언트 테스트를 나눈다
 
 - **Type**: refactor
 - **Goal**: 두 파일과 나눈 파일이 모두 400줄 미만이고 사례는 그대로다(G1, 스펙 §3.1).
 - **Tasks**:
-  - [ ] T1.1 — Record the test names before splitting
+  - [x] T1.1 — Record the test names before splitting
     - 나누기 전에 `pnpm --filter client exec vitest list src/components/describeEvent.test.ts src/transport/wsClient.test.ts`의 출력을 로컬 폴더에 남긴다.
-  - [ ] T1.2 — Split both files by top-level describe block
+  - [x] T1.2 — Split both files by top-level describe block
     - 스펙 §3.1 표대로 옮긴다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] 나눈 일곱 파일의 `vitest list` 출력에서 파일 경로를 지우고 정렬한 것이 T1.1의 것과 같다(`diff` exit 0)
-  - [ ] `wc -l packages/client/src/components/describeEvent.test.ts packages/client/src/components/describeEvent.combat.test.ts packages/client/src/components/describeEvent.magic.test.ts packages/client/src/transport/wsClient.test.ts packages/client/src/transport/wsClient.lastError.test.ts packages/client/src/transport/wsClient.room.test.ts packages/client/src/transport/wsClient.validation.test.ts`에서 파일마다 400 미만이다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] 나눈 일곱 파일의 `vitest list` 출력에서 파일 경로를 지우고 정렬한 것이 T1.1의 것과 같다(`diff` exit 0)
+  - [x] `wc -l packages/client/src/components/describeEvent.test.ts packages/client/src/components/describeEvent.combat.test.ts packages/client/src/components/describeEvent.magic.test.ts packages/client/src/transport/wsClient.test.ts packages/client/src/transport/wsClient.lastError.test.ts packages/client/src/transport/wsClient.room.test.ts packages/client/src/transport/wsClient.validation.test.ts`에서 파일마다 400 미만이다
+  - [x] P-F·P-L 통과
+- **Done**: dd0fa8ea7fde85098819a35b3cc246cfe4c39398
 - **Commit**: `test(client): 이벤트 문구와 소켓 클라이언트 테스트를 주제별로 나눈다`
   ```
   800줄 상한을 넘은 두 파일을 나눈다. 사례는 그대로다.

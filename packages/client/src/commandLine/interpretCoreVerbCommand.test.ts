@@ -1,6 +1,8 @@
 // 입력란 경유 인자 있는 핵심 동사 해석(command-line-core-verbs G2·D4·D5·D6·D9). 마지막 단어가 동사(SOV)이고,
 // 공격·주문·배워/연마는 passthrough가 아니라 와이어 명령 또는 원문 로컬 거부로 풀린다. 로컬 거부는 필수 인자
 // 없음·서수 1~99 밖뿐이고, 대상·주문 이름 해석은 서버가 한다. 표 행마다 원본 판정 위치를 적는다.
+// 인자 없는 동사(수련·도망·숨어/숨겨·잠력격발·소지품)도 다룬다. 인자를 버리고 로컬 거부가 없으며, 숨어/숨겨만
+// 인자가 있으면 passthrough다.
 import type { ClientCommand } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'
 
