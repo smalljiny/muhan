@@ -58,7 +58,7 @@ test('채널 표시: 말을 꺼도 본인 발화는 보이고, 끈 상태와 켠
 
   await test.step('말 해제 → 본인 발화와 게임 줄은 그대로 보인다', async () => {
     await sayCheckbox.uncheck()
-    // 한 단어에는 `말` 버튼이 없다.
+    // `안녕`처럼 동사 표에 있는 한 단어에는 `말` 버튼이 없어 두 단어로 쓴다.
     const text = `채널 표시-${Date.now()}`
     await page.getByRole('textbox', { name: '명령' }).fill(text)
     await page

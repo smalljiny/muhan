@@ -100,6 +100,39 @@ describe('App 이름 버튼', () => {
 
     expect(input()).toHaveValue('타이 안녕')
   })
+
+  // 끝이 공백인 줄은 말하기라, 그대로 보내면 고른 이름을 방에 말한다.
+  it('채운 글을 고치지 않고 보내면 보내지 않고 글을 둔다', async () => {
+    const { user, frames } = renderInRoom()
+
+    await user.click(button('늙은 해적'))
+    await user.keyboard('{Enter}')
+    await user.click(screen.getByRole('button', { name: '보내기' }))
+
+    expect(frames()).toEqual([])
+    expect(commandTexts()).toEqual([])
+    expect(input()).toHaveValue('늙은 ')
+    expect(labels()).toEqual(['도망', '공격', '봐'])
+  })
+
+  it('채운 글을 고치면 보낸다', async () => {
+    const { user, frames } = renderInRoom()
+
+    await user.click(button('늙은 해적'))
+    await user.keyboard('봐{Enter}')
+
+    expect(frames()).toHaveLength(1)
+    expect(commandTexts()).toEqual(['늙은 봐'])
+    expect(input()).toHaveValue('')
+  })
+
+  it('끝에 공백을 직접 친 줄은 원작처럼 말한다', async () => {
+    const { user, frames } = renderInRoom()
+
+    await user.type(input(), '늙은 {Enter}')
+
+    expect(frames()).toEqual([{ type: 'chat:message', channel: 'say', text: '늙은' }])
+  })
 })
 
 /** 같은 화면에서 한 일이 남긴 프레임과 명령 줄. */
@@ -281,6 +314,17 @@ describe('App 버튼 줄의 구성', () => {
     write('')
     await user.type(input(), '.{Enter}')
     expect(labels()).toContain('봐')
+  })
+
+  it('채운 뒤 글쓰기가 열리면 그 줄도 편지 줄로 보낸다', async () => {
+    const { user, socket, frames } = renderInRoom()
+    await user.click(button('타이'))
+    emit(socket, { type: 'mail:composing', recipient: '철수' })
+
+    await user.keyboard('{Enter}')
+
+    expect(input()).toHaveValue('')
+    expect(frames()).toEqual([])
   })
 
   it('같은 방 정보를 다시 받으면 옮긴 스크롤을 두고, 바뀌면 처음으로 돌린다', () => {

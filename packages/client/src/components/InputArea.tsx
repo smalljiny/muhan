@@ -4,7 +4,7 @@
 // 결과는 로그에, 거부는 오류 배너에 보인다. 방이 없어도 명령은 보낼 수 있어 그대로 그린다.
 import { useMemo, useState, type ReactNode } from 'react'
 
-import { typedLine } from '../commandLine/commandHistory'
+import { typedLine, type InputLine } from '../commandLine/commandHistory'
 import { suggestionsFor, type Suggestions } from '../commandLine/suggestions'
 import type { InventoryState } from '../transport/inventoryState'
 import type { GameActions } from '../useGameActions'
@@ -25,7 +25,7 @@ const NO_SUGGESTIONS: Suggestions = { items: [], hint: null }
 
 export interface CommandLineProps extends Omit<
   CommandInputProps,
-  'disabled' | 'line' | 'onLineChange' | 'focusRequest'
+  'disabled' | 'held' | 'line' | 'onLineChange' | 'focusRequest'
 > {
   /** 편지나 게시글을 쓰는 중인지. 이때 입력줄의 글은 명령이 아니라 추천하지 않는다. */
   composing?: boolean
@@ -60,6 +60,8 @@ export function InputArea({
 }: InputAreaProps) {
   const { actions, room, selfCharacterId } = extra
   const [line, setLine] = useState(() => typedLine(''))
+  // 이름 버튼이 채운 줄. 고치면 line이 새 객체가 되어 달라진다.
+  const [filledLine, setFilledLine] = useState<InputLine | null>(null)
   const [focusRequest, setFocusRequest] = useState(0)
   const { text } = line
   const suggestions = useMemo(
@@ -69,7 +71,9 @@ export function InputArea({
   const focusInput = () => setFocusRequest((count) => count + 1)
 
   function fill(next: string): void {
-    setLine(typedLine(next))
+    const filled = typedLine(next)
+    setLine(filled)
+    setFilledLine(filled)
     focusInput()
   }
 
@@ -99,6 +103,8 @@ export function InputArea({
           {...commandLine}
           line={line}
           onLineChange={setLine}
+          // 채운 글은 공백으로 끝나 그대로 보내면 말하기가 된다. 동작을 고르기 전에는 보내지 않는다.
+          held={!composing && line === filledLine}
           focusRequest={focusRequest}
           disabled={disabled}
         />

@@ -123,13 +123,23 @@ function matchingActions(
   return actions.filter(({ label }) => label.startsWith(rest))
 }
 
-/** 맞는 동작과, 사람이면 이야기. 보일 것이 없으면 null이다. */
+/** 이야기는 첫 공백 앞만 대상으로 읽는다. 이름에 공백이 있으면 그 단어를 쓰는 다른 사람에게 갈 수 있다. */
+function canTell(name: string): boolean {
+  const result = interpretCommandLine(`${name} 말 이야기`)
+  return (
+    result.kind === 'command' &&
+    result.command.type === 'chat:tell' &&
+    result.command.target === name
+  )
+}
+
+/** 맞는 동작과, 이야기할 수 있는 사람이면 이야기. 보일 것이 없으면 null이다. */
 function forPicked({ targets, rest }: Picked): Suggestions | null {
   const merged = targets.flatMap((target) => matchingActions(target, rest))
   const actions = merged.filter(
     ({ text }, index) => merged.findIndex((other) => other.text === text) === index,
   )
-  const person = targets.find(({ kind }) => kind === 'person')
+  const person = targets.find(({ kind, callWord }) => kind === 'person' && canTell(callWord))
   const tells =
     person !== undefined && rest !== '' && !actions.some(({ label }) => label === rest)
       ? [run('이야기', `${person.callWord} ${rest} 이야기`)]

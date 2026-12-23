@@ -58,7 +58,7 @@ const rest = fc.oneof(
 
 interface World {
   readonly creatures: readonly string[]
-  /** 이름에 공백이 없고 겹치지 않는다. 첫 사람이 본인이다. */
+  /** 이름이 겹치지 않는다. 첫 사람이 본인이다. */
   readonly people: readonly string[]
   readonly carried: readonly string[]
   readonly items: readonly string[]
@@ -67,7 +67,7 @@ interface World {
 
 const world: fc.Arbitrary<World> = fc.record({
   creatures: names,
-  people: fc.uniqueArray(word, { maxLength: 4 }),
+  people: fc.uniqueArray(name, { maxLength: 4 }),
   carried: names,
   items: names,
   exits: names,
@@ -161,7 +161,11 @@ describe('suggestionsFor properties', () => {
       fc.property(typed, ([it, text]) => {
         const { items } = suggestionsFor({ text, ...sourcesOf(it) })
         for (const item of items) {
-          if (item.kind === 'run') expect(interpretCommandLine(item.text).kind).toBe('command')
+          if (item.kind !== 'run') continue
+          const result = interpretCommandLine(item.text)
+          expect(result.kind).toBe('command')
+          // 이야기는 방에 있는 사람의 온전한 이름으로만 간다.
+          if (item.label === '이야기') expect(it.people).toContain(targetOf(item.text).target)
         }
         const trimmed = text.trim()
         const labels = items.flatMap(({ kind, label }) => (kind === 'run' ? [label] : []))

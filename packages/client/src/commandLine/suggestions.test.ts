@@ -185,6 +185,15 @@ describe('사람을 고름', () => {
     )
   })
 
+  it('이름에 공백이 있으면 이야기를 보이지 않는다', () => {
+    // `타이 손 비밀 이야기`는 `타이`에게 간다.
+    const world = { people: ['타이 손'] }
+    expect(suggest('타이 손', world)).toStrictEqual(
+      plain(run('봐', '타이 봐'), run('따라', '타이 따라')),
+    )
+    expect(suggest('타이 손 비밀', world)).toStrictEqual(speech('타이 손 비밀'))
+  })
+
   it('나머지가 동작의 앞부분이면 동작 뒤에 이야기를 더한다', () => {
     expect(suggest('타이 따', world)).toStrictEqual(
       plain(run('따라', '타이 따라'), run('이야기', '타이 따 이야기')),
