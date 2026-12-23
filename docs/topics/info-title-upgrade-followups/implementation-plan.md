@@ -57,21 +57,22 @@ git diff --name-only "$MB" -- data packages/shared/src/schema packages/shared/sr
 
 ## Story List
 
-### [ ] Story 1: 상태 표지와 감정 타입을 한 번만 정한다
+### [x] Story 1: 상태 표지와 감정 타입을 한 번만 정한다
 
 - **Type**: refactor
 - **Goal**: 표지를 한 번만 만들고 감정 검증 함수의 타입을 스키마에서 끌어낸다(G1, G3, 스펙 §3.1·§3.2). 결과와 받아들이는 값은 그대로다.
 - **Tasks**:
-  - [ ] T1.1 — Carry the status markers in the sheet sources
+  - [x] T1.1 — Carry the status markers in the sheet sources
     - `$S/ws/handlers/infoSheetCommand.ts`를 스펙 §3.1대로 고치고 `$S/info/statusSheet.property.test.ts`의 값 묶음을 새 필드에 맞춘다.
-  - [ ] T1.2 — Derive the appraise field type from the schema
+  - [x] T1.2 — Derive the appraise field type from the schema
     - `packages/shared/src/protocol/appraiseEvents.ts`를 스펙 §3.2대로 고친다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `grep -c 'statusMarkers(' packages/server/src/ws/handlers/infoSheetCommand.ts` 출력이 `1`이다(exit 0)
-  - [ ] `grep -n 'type AppraiseFields = {' packages/shared/src/protocol/appraiseEvents.ts` 출력 0줄(exit 1)
-  - [ ] `git diff --name-only HEAD -- packages/server/src/ws/handlers/infoCommand.sheet.test.ts packages/server/src/info/statusSheet.test.ts packages/shared/src/protocol/appraiseEvents.test.ts` 출력 0줄(exit 0)
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `grep -c 'statusMarkers(' packages/server/src/ws/handlers/infoSheetCommand.ts` 출력이 `1`이다(exit 0)
+  - [x] `grep -n 'type AppraiseFields = {' packages/shared/src/protocol/appraiseEvents.ts` 출력 0줄(exit 1)
+  - [x] `git diff --name-only HEAD -- packages/server/src/ws/handlers/infoCommand.sheet.test.ts packages/server/src/info/statusSheet.test.ts packages/shared/src/protocol/appraiseEvents.test.ts` 출력 0줄(exit 0)
+  - [x] P-F·P-L 통과
+- **Done**: c151431658b3772332b2ef1857185ca53762fb05
 - **Commit**: `refactor(server): 건강 화면의 상태 표지를 한 번만 만든다`
   ```
   더미 인자로 다시 부르고 최면을 덮어쓰던 것을 없앤다. 감정 결과의 검증

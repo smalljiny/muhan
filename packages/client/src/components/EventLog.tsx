@@ -9,9 +9,10 @@
 // - selfCharacterId(기본 null)는 각 행의 describeEvent로 넘겨 combat:aggro 표적이 자신인지 가리는 데 쓴다.
 // - describeEvent가 null을 돌려준 이벤트(진입 소지품 스냅샷 등 상태 동기화 전용)는 행을 그리지 않는다.
 // - character:options(설정 목록)·shop:list(상점 품목)·merchant:list(몬스터 상점 선택 목록)·info:result(비교·
-//   상태·시간 결과) 행의 <code>에만 white-space: pre-wrap을 건다 — 여러 줄과 정렬 공백을 접지 않기 위해서다(D13·
-//   shop-commands §3.6·monster-shop-purchase §3.6·info-compare-status-time §3.2). 다른 행은 style을 두지 않아
-//   기존 표시(공백 접힘)가 그대로다.
+//   상태·시간 결과) 등의 행 <code>에만 white-space: pre-wrap을 건다 — 여러 줄과 정렬 공백을 접지 않기 위해서다(D13·
+//   shop-commands §3.6·monster-shop-purchase §3.6·info-compare-status-time §3.2). character:title·
+//   character:described(칭호·묘사 확인 줄)도 연속 공백을 그대로 보이려고 건다. 전체 목록은 MULTILINE_EVENT_TYPES다.
+//   다른 행은 style을 두지 않아 기존 표시(공백 접힘)가 그대로다.
 // - info:result 중 action 'status'(체력 막대) 행만 <li>에 색 단계 클래스 `hp-bar-<tier>`와 같은 단계의 인라인
 //   글자색(HP_BAR_TIER_COLOR)을 건다. 클라이언트에 스타일시트가 없어 클래스는 계약 훅이고 색은 인라인이
 //   맡는다(계획 P5). 원본(creature.c:910-940)은 막대 안만 칠하지만 이 포트는 행 전체에 건다(스펙 §3.2).
@@ -63,6 +64,9 @@ const MULTILINE_EVENT_TYPES: ReadonlySet<ServerEvent['type']> = new Set([
   'family:listing',
   'family:notice',
   'family:newsShown',
+  // 칭호·묘사 확인 줄 — 원본이 쓴 공백을 그대로 찍는다(alias.c:344·command12.c:496).
+  'character:title',
+  'character:described',
 ])
 // 체력 막대 색 단계별 글자색 — 원본 display_status의 ANSI 색(creature.c:906-916)에 대응한다(계획 P5).
 const HP_BAR_TIER_COLOR: Readonly<Record<HpBarTier, string>> = {
