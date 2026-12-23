@@ -39,6 +39,7 @@
 | `marriage` (결혼) — 아홉 동사 밖, #37 | `global.c:433` | `command11.c:1112-1228` | 0 / 1+ (첫 인자만, 서수 무시) | `marriage:marry{target}`. 인자 없음도 빈 대상으로 보내 서버가 원본 순서(결혼식장 → 나이 → 신청 취소 → 기혼 → 인자 없음)로 판정하고, 이름 상한 초과만 "그런 사람을 찾을 수가 없군요."로 로컬 거부한다(기준은 [`marriage.md`](marriage.md)) |
 | `divorce` (이혼) — 아홉 동사 밖, #37 | `global.c:435` | `command11.c:1279-1339` | 무시 | `marriage:divorce`(기준은 [`marriage.md`](marriage.md)) |
 | `m_send` (사랑말) — 아홉 동사 밖, #37 | `global.c:434` | `command11.c:1235-1274` | 동사 앞 원문 | `marriage:say{text}`. 빈 본문도 보내 서버가 원본 순서(미혼 → 배우자 부재 → 빈 본문)로 거부하고, 상한 초과만 로컬 거부한다(기준은 [`marriage.md`](marriage.md)) |
+| `invite` (초대) — 아홉 동사 밖, #37 | `global.c:438` | `command12.c:337-428` | 1 / 그 밖(명단 보기, 서수는 세지 않음) | `house:invite{target}`. 인자가 정확히 하나일 때만 이름을 싣고, 이름 상한 초과만 "사람의 이름은 한글로 적어야 합니다."로 로컬 거부한다(기준은 [`private-house.md`](private-house.md)) |
 | `forge` (제련) — 아홉 동사 밖, #345 | `global.c:373` | `command7.c:669-861` | 무시 | `forge:open{variant:'forge'}`. 이어지는 종류·재료·담금질·이름·확인은 composer `forge` 갈래가 묻는다(기준은 [`smithy-forge.md`](smithy-forge.md)) |
 | `newforge` (무기만들기) — 아홉 동사 밖, #345 | `global.c:374` | `command7.c:871-1103` | 무시 | `forge:open{variant:'newforge'}`(기준은 [`smithy-forge.md`](smithy-forge.md)) |
 | `chg_name` (명명) — 아홉 동사 밖, #346 | `global.c:384` | `command8.c:1021-1103` | 2+ (원문 재해석) | 인자 2개 미만은 로컬 거부 "어떤 물건을 무슨 이름으로 바꾸고 싶으세요? <물건> [#] <이름> 명명". 원문 줄의 둘째 단어 숫자를 서수로 읽고(1~99 밖은 "그런 물건은 없어요.") 나머지를 이름 금지 문자 제거·79바이트 절단해 `item:rename{target, ordinal?, name}`(공백만 남으면 빈 이름, 빈 이름도 송신, 기준은 [`growth-personal-commands.md`](growth-personal-commands.md)) |
@@ -164,7 +165,7 @@
 | 배정 | handler (동사) |
 |---|---|
 | #37 E7 — post-office-mail | `postsend`(편지보내기), `postread`(편지받기), `postdelete`(편지삭제) |
-| #37 E7 — family-marriage-follow | `call_war`(선전포고), `invite`(초대) |
+| #37 E7 — family-marriage-follow | `call_war`(선전포고) |
 | DM·빌더 명령 트랙 | `*`로 시작하는 `dm_*` 계열 전부, `notepad`, `list_act`, `list_enm`, `list_charm` |
 
 목록은 병행 토픽이 병합되면 줄어든다(예: post-office-mail이 `post*` 세 handler를 더한다). 진행 대조는 #206에서 한다.

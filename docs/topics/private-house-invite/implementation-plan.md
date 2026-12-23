@@ -231,31 +231,32 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
   Refs #37
   ```
 
-### [ ] Story 7: 운영 명령 `ops:house`
+### [x] Story 7: 운영 명령 `ops:house`
 
 - **Type**: tdd
 - **Goal**: 운영자가 번호를 주고, 거두고, 본다(G1, 스펙 §3.6).
 - **Tasks**:
-  - [ ] T7.1 — Write failing tests for the command
+  - [x] T7.1 — Write failing tests for the command
     - `familyCli.testutil.ts`처럼 출력과 연결을 주입한다.
-  - [ ] T7.2 — Implement the command
+  - [x] T7.2 — Implement the command
     - `packages/server/src/ops/`의 `houseArgs.ts`, `houseCli.ts`, `houseMain.ts`. 연결, 종료 코드, 숨은 문자, 접속 문자열 거부는 `opsConnection.ts`와 `opsOutput.ts`를 쓴다. 번호는 월드 파일의 사유지 번호와 견준다. 명단 컬렉션은 읽기만 한다.
-  - [ ] T7.3 — Add the script entry
+  - [x] T7.3 — Add the script entry
     - `packages/server/package.json`에 `ops:house`를 더하고 `packages/server/vitest.config.ts`의 커버리지 제외에 `houseMain.ts`를 더한다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T7.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] `assign`과 `release`가 `--yes` 없이는 쓰지 않고 1로 끝난다는 단언이 있다
-  - [ ] 월드에 없는 번호와 0을 거부하고, 그때 DB에 연결하지 않는다는 단언이 있다
-  - [ ] 이름의 대소문자만 다르면 비슷한 이름을 알려 주고 거부한다는 단언이 있다
-  - [ ] 접속 문자열을 이름 자리에 넣으면 값을 찍지 않고 거부하며, 이름의 숨은 문자가 드러난다는 단언이 있다
-  - [ ] `assign`의 미리 보기에 방, 지금 거주자, 남은 명단이 나오고, 다른 번호를 가진 사람이면 바뀌는 번호가 나온다는 단언이 있다
-  - [ ] `list`가 번호 순서이고 삭제된 캐릭터를 `(삭제됨)`과 id로 적는다는 단언이 있다
-  - [ ] `show`가 방 번호와 이름, 거주자, 명단을 적는다는 단언이 있다
-  - [ ] 적용한 뒤 서버에 60초 안에 반영된다고 적는다는 단언이 있다
-  - [ ] DB 오류의 종료 코드가 2라는 단언이 있다
-  - [ ] CLI의 저장소 타입에 명단을 쓰는 메서드가 없다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T7.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] `assign`과 `release`가 `--yes` 없이는 쓰지 않고 1로 끝난다는 단언이 있다
+  - [x] 월드에 없는 번호와 0을 거부하고, 그때 DB에 연결하지 않는다는 단언이 있다
+  - [x] 이름의 대소문자만 다르면 비슷한 이름을 알려 주고 거부한다는 단언이 있다
+  - [x] 접속 문자열을 이름 자리에 넣으면 값을 찍지 않고 거부하며, 이름의 숨은 문자가 드러난다는 단언이 있다
+  - [x] `assign`의 미리 보기에 방, 지금 거주자, 남은 명단이 나오고, 다른 번호를 가진 사람이면 바뀌는 번호가 나온다는 단언이 있다
+  - [x] `list`가 번호 순서이고 삭제된 캐릭터를 `(삭제됨)`과 id로 적는다는 단언이 있다
+  - [x] `show`가 방 번호와 이름, 거주자, 명단을 적는다는 단언이 있다
+  - [x] 적용한 뒤 서버에 60초 안에 반영된다고 적는다는 단언이 있다
+  - [x] DB 오류의 종료 코드가 2라는 단언이 있다
+  - [x] CLI의 저장소 타입에 명단을 쓰는 메서드가 없다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 67179e2cac47f021be7b3b0e7e69907e814ac889
 - **Commit**: `feat(server): 집 번호를 주는 운영 명령을 더한다`
   ```
   Refs #37
