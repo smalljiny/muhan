@@ -138,26 +138,27 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
   Refs #329
   ```
 
-### [ ] Story 4: 연결과 프레임
+### [x] Story 4: 연결과 프레임
 
 - **Type**: refactor
 - **Goal**: 연결 하나의 수명과 프레임 하나의 처리가 자기 파일에 있다(G1, G3).
 - **Tasks**:
-  - [ ] T4.1 — Move the frame processing into its own file
+  - [x] T4.1 — Move the frame processing into its own file
     - `packages/server/src/ws/gameFrame.ts`의 `createFrameProcessor`. `buildSession`, `frameToText`, `assertNever`도 옮긴다.
-  - [ ] T4.2 — Move the connection lifecycle into its own file
+  - [x] T4.2 — Move the connection lifecycle into its own file
     - `packages/server/src/ws/gameSocket.ts`의 `createGameSocketHandler`. 유량 검사와 프레임 줄 세우기, `close` 정리를 함께 옮긴다.
-  - [ ] T4.3 — Reduce the plugin to assembly
+  - [x] T4.3 — Reduce the plugin to assembly
     - `plugin.ts`에는 상수, Fastify 타입 확장, `registerWebsocket`이 남는다. `socketForContext`처럼 조립만 쓰는 도우미도 남는다. 옮긴 뒤 자리가 맞지 않는 주석을 고친다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `plugin.ts`가 450줄 이하이고 새 파일은 모두 400줄 미만이다
-  - [ ] 옮긴 코드의 본문이 클로저 값을 인자로 받는 것 말고는 옮기기 전과 같다. 견준 결과를 보고서에 적는다
-  - [ ] 지금 코드의 까닭 주석이 사라지지 않았고, 옛 자리를 가리키는 말이 남지 않았다
-  - [ ] `git grep -n "plugin.js" -- packages/server/src/ws/gameFrame.ts packages/server/src/ws/gameSocket.ts packages/server/src/ws/safeSend.ts packages/server/src/ws/gameAuthPreValidation.ts` 출력 0줄(exit 1)
-  - [ ] `getConfig()`를 부르는 자리와 횟수가 옮기기 전과 같다
-  - [ ] `packages/server/src/ws`의 커버리지 네 값이 옮기기 전보다 낮아지지 않았다. 두 값을 보고서에 적는다
-  - [ ] P-F·P-L·P-T·P-O 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `plugin.ts`가 450줄 이하이고 새 파일은 모두 400줄 미만이다
+  - [x] 옮긴 코드의 본문이 클로저 값을 인자로 받는 것 말고는 옮기기 전과 같다. 견준 결과를 보고서에 적는다
+  - [x] 지금 코드의 까닭 주석이 사라지지 않았고, 옛 자리를 가리키는 말이 남지 않았다
+  - [x] `git grep -n "plugin.js" -- packages/server/src/ws/gameFrame.ts packages/server/src/ws/gameSocket.ts packages/server/src/ws/safeSend.ts packages/server/src/ws/gameAuthPreValidation.ts` 출력 0줄(exit 1)
+  - [x] `getConfig()`를 부르는 자리와 횟수가 옮기기 전과 같다
+  - [x] `packages/server/src/ws`의 커버리지 네 값이 옮기기 전보다 낮아지지 않았다. 두 값을 보고서에 적는다
+  - [x] P-F·P-L·P-T·P-O 통과
+- **Done**: c70978d1ae1c3430311f4322fb6805d1df3ecf83
 - **Commit**: `refactor(server): 게임 소켓의 연결과 프레임 처리를 조립에서 떼어 낸다`
   ```
   Refs #329
