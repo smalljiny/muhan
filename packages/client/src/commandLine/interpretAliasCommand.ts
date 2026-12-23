@@ -41,11 +41,11 @@ function aliasBodyOf(head: string): string {
   return head.slice(start + 1).trim()
 }
 
-/** 삭제 — 14바이트를 넘는 이름은 저장될 수 없으므로 로컬로 "없습니다"를 낸다(OQ8, alias.c:191). */
+/** 삭제 — 14바이트를 넘거나 스키마가 거부하는 이름은 저장될 수 없으므로 로컬로 "없습니다"를 낸다(OQ8, alias.c:191). */
 function interpretDelete(name: string): CommandLineInterpretation {
   if (legacyByteWidth(name) > ALIAS_NAME_MAX_BYTES) return reject(ALIAS_TEXT.notFound)
   const parsed = aliasDeleteCommandSchema.safeParse({ type: 'alias:delete', name })
-  return parsed.success ? command(parsed.data) : reject(ALIAS_TEXT.reservedName)
+  return parsed.success ? command(parsed.data) : reject(ALIAS_TEXT.notFound)
 }
 
 /** 정의 — `~!`·이름 금지 문자 → 이름 폭 → 본문 길이 → 본문 금지 문자 순서로 로컬 거부한다(alias.c:196-213). */

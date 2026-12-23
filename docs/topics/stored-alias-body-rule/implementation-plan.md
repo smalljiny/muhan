@@ -59,24 +59,25 @@ git diff --exit-code "$MB" -- data "$S/bank" "$S/family" "$S/repo" "$S/combat" "
 
 ## Story List
 
-### [ ] Story 1: 본문의 저장 규칙을 나눈다
+### [x] Story 1: 본문의 저장 규칙을 나눈다
 
 - **Type**: tdd
 - **Goal**: 본문 금지 문자가 든 줄임말이 저장된 캐릭터를 읽을 수 있고 정의 명령은 지금처럼 거부한다(G1, G2, 스펙 §3.1).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for stored alias bodies
+  - [x] T1.1 — Write failing tests for stored alias bodies
     - `$H/protocol/aliasCommands.stored.test.ts`: 본문에 제어문자, 양방향 서식 문자, 폭 0 문자가 든 캐릭터 문서와 `alias:table`이 값 그대로 통과한다. 같은 본문의 정의 명령은 거부한다. 빈 본문과 257자 본문은 셋 모두 거부한다.
     - `$H/schema/character.aliases.test.ts`: P-T의 예외 사례를 바꾼다.
     - `$S/ws/aliasLiveWorld.integration.test.ts`: 본문에 금지 문자가 든 줄임말이 저장된 캐릭터로 접속해 표를 받고, 그 항목을 지울 수 있다.
-  - [ ] T1.2 — Split the stored body schema from the define rule
+  - [x] T1.2 — Split the stored body schema from the define rule
     - `$H/protocol/aliasCommands.ts`를 스펙 §3.1대로 고치고 머리 주석을 맞춘다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/alias src/schema/character.aliases.test.ts` exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ws/aliasLiveWorld.integration.test.ts src/ws/handlers/aliases` exit 0
-  - [ ] `git diff "$MB" -- "$H/protocol" | grep 'PROTOCOL_VERSION'` 출력 0줄(exit 1)
-  - [ ] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다. 회귀 확인용 사례는 구분해 적었다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter shared exec vitest run src/protocol/alias src/schema/character.aliases.test.ts` exit 0
+  - [x] `pnpm --filter server exec vitest run src/ws/aliasLiveWorld.integration.test.ts src/ws/handlers/aliases` exit 0
+  - [x] `git diff "$MB" -- "$H/protocol" | grep 'PROTOCOL_VERSION'` 출력 0줄(exit 1)
+  - [x] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다. 회귀 확인용 사례는 구분해 적었다
+  - [x] P-F·P-L 통과
+- **Done**: 7edb8fc11c642aecd4bf60bf2daafa7f686e700f
 - **Commit**: `fix(shared): 저장된 줄임말 본문은 길이만 검사한다`
   ```
   캐릭터 문서가 와이어의 금지 문자 규칙을 그대로 써서, 금지 문자를 늘리면 그
