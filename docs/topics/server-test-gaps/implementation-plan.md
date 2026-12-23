@@ -102,25 +102,26 @@ git diff --name-only "$MB" -- data packages | grep -vE '\.(test|testutil)\.ts$'
   Refs #340
   ```
 
-### [ ] Story 3: 관측 카운터 단언을 한곳에 둔다
+### [x] Story 3: 관측 카운터 단언을 한곳에 둔다
 
 - **Type**: tdd
 - **Goal**: 0인 카운터를 모두 seed와 함께 알려 주고, 쓰이지 않는 export를 뺀다(G4, G5의 export, 스펙 §3.4·§3.5).
 - **Tasks**:
-  - [ ] T3.1 — Write the helper tests and the shared assertion
+  - [x] T3.1 — Write the helper tests and the shared assertion
     - `$S/property/expectAllSeen.testutil.ts`와 `$S/property/expectAllSeen.test.ts`를 스펙 §3.4대로 만든다.
-  - [ ] T3.2 — Use the shared assertion in the three property tests
+  - [x] T3.2 — Use the shared assertion in the three property tests
     - `$S/bank/bankVault.property.test.ts`, `$S/bank/bankGoldCoordinator.property.test.ts`, `$S/vote/agendaText.property.test.ts`의 반복문을 바꾼다. 은행 두 테스트의 `interface Stats`는 같은 내용의 `type`으로 바꾼다.
-  - [ ] T3.3 — Drop the unused export
+  - [x] T3.3 — Drop the unused export
     - `$S/ws/handlers/shopTrade.ts`의 `BuySource`에서 `export`만 뺀다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] 도우미 테스트가 도우미를 만들기 전에 실패한 기록이 로컬 폴더에 있다
-  - [ ] `pnpm --filter server exec vitest run src/property src/vote/agendaText.property.test.ts src/bank/bankVault.property.test.ts src/bank/bankGoldCoordinator.property.test.ts` exit 0
-  - [ ] `grep -rn 'Object.entries(stats)' packages/server/src --include='*.property.test.ts'` 출력 0줄(exit 1)
-  - [ ] `grep -rln 'function expectAllSeen' packages/server/src` 출력이 `packages/server/src/property/expectAllSeen.testutil.ts` 한 줄이다(exit 0)
-  - [ ] `git diff "$MB" -- packages/server/src/ws/handlers/shopTrade.ts`에서 바뀐 것이 `export` 하나다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] 도우미 테스트가 도우미를 만들기 전에 실패한 기록이 로컬 폴더에 있다
+  - [x] `pnpm --filter server exec vitest run src/property src/vote/agendaText.property.test.ts src/bank/bankVault.property.test.ts src/bank/bankGoldCoordinator.property.test.ts` exit 0
+  - [x] `grep -rn 'Object.entries(stats)' packages/server/src --include='*.property.test.ts'` 출력 0줄(exit 1)
+  - [x] `grep -rln 'function expectAllSeen' packages/server/src` 출력이 `packages/server/src/property/expectAllSeen.testutil.ts` 한 줄이다(exit 0)
+  - [x] `git diff "$MB" -- packages/server/src/ws/handlers/shopTrade.ts`에서 바뀐 것이 `export` 하나다
+  - [x] P-F·P-L 통과
+- **Done**: 58f15ce599b5ea37b6a8cf170ef4aff74c31243f
 - **Commit**: `test(server): 관측 카운터 단언을 한곳에 두고 빈 카운터를 모두 알린다`
   ```
   세 property 테스트가 같은 반복문을 따로 두었고, 0인 카운터가 여럿이어도
