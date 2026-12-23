@@ -57,22 +57,23 @@ git diff --name-only "$MB" -- data packages | grep -vE '\.(test|testutil)\.ts$'
 
 ## Story List
 
-### [ ] Story 1: 재연결과 귀환의 빠진 사례를 더한다
+### [x] Story 1: 재연결과 귀환의 빠진 사례를 더한다
 
 - **Type**: refactor
 - **Goal**: 재연결의 조립 출처와 귀환의 시야를 테스트가 고정한다(G1, G2, 스펙 §3.1·§3.2). 모두 고치기 전에도 통과하는 회귀 확인용이다.
 - **Tasks**:
-  - [ ] T1.1 — Cover the combat state source on reconnect
+  - [x] T1.1 — Cover the combat state source on reconnect
     - `$S/ws/liveEntryWiring.combatTimers.test.ts`에 스펙 §3.1의 사례를 더한다.
-  - [ ] T1.2 — Extract the recall harness and cover the sight gate
+  - [x] T1.2 — Extract the recall harness and cover the sight gate
     - `$S/ws/handlers/recall.test.ts`의 하네스를 `$S/ws/handlers/recall.testutil.ts`로 옮기고, `$S/ws/handlers/recall.sight.test.ts`에 스펙 §3.2의 두 사례를 둔다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ws/liveEntryWiring src/ws/handlers/recall` exit 0
-  - [ ] `$S/ws/liveEntryWiring.ts`가 `authoritative` 대신 인자 `live`로 조립하도록 잠시 바꾼 코드에서 새 사례가 실패한 기록이 로컬 폴더에 있다. 바꾼 코드는 되돌렸다
-  - [ ] `$S/world/roomSight.ts`의 `judgeSight`가 늘 `'clear'`를 돌려주도록 잠시 바꾼 코드에서 귀환의 두 사례가 실패한 기록이 로컬 폴더에 있다. 바꾼 코드는 되돌렸다
-  - [ ] `recall.test.ts`의 `it` 이름과 수가 옮기기 전과 같다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/ws/liveEntryWiring src/ws/handlers/recall` exit 0
+  - [x] `$S/ws/liveEntryWiring.ts`가 `authoritative` 대신 인자 `live`로 조립하도록 잠시 바꾼 코드에서 새 사례가 실패한 기록이 로컬 폴더에 있다. 바꾼 코드는 되돌렸다
+  - [x] `$S/world/roomSight.ts`의 `judgeSight`가 늘 `'clear'`를 돌려주도록 잠시 바꾼 코드에서 귀환의 두 사례가 실패한 기록이 로컬 폴더에 있다. 바꾼 코드는 되돌렸다
+  - [x] `recall.test.ts`의 `it` 이름과 수가 옮기기 전과 같다
+  - [x] P-F·P-L 통과
+- **Done**: 822834dd69e1d40275223a5f84b26f0d9248af51
 - **Commit**: `test(server): 재연결의 전투상태 출처와 귀환의 시야를 고정한다`
   ```
   Refs #322
