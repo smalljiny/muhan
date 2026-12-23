@@ -112,7 +112,7 @@ describe('buildGameCommandDeps', () => {
     expect(deps?.itemUse?.relocate.resolveRoom).toBe(wiring.moveDeps.tryMoveDeps.resolveRoom)
   })
 
-  it('아이템 사용 묶음은 묶음의 두루마리 읽기 대기 저장소를 같은 참조로 싣는다(세션 종결 정리와 공유)', () => {
+  it('아이템 사용 묶음은 묶음의 두루마리 읽기 대기 저장소를 같은 참조로 싣는다', () => {
     const deps = buildGameCommandDeps(wiring, wiring.liveWorldBinding)
 
     expect(deps?.itemUse?.readCooldowns).toBe(wiring.readCooldowns)

@@ -87,8 +87,6 @@ export function assembleLiveEntry(
  *
  * 최초 입장(등록 상태 없음)은 carry 없이 조립한다 — 캐릭터 문서의 hp·mp가 초기값이 되고
  * `nextAttackAt`은 0이라 첫 공격에 쿨다운 게이트가 없다.
- *
- * `release`가 마지막에 부르는 대기 저장소(`releaseStores`)의 순서는 호출부가 정한다 — 배열 순서대로 `clear`한다.
  */
 export function wrapLiveEntryWithCombat(
   entryCore: LiveCharacterEntry,
@@ -98,8 +96,6 @@ export function wrapLiveEntryWithCombat(
     readonly logger: EntryLogger
     /** 세션 종결 적대 정리(G2c) — release의 첫 단계. */
     readonly clearEnmity: (characterId: string) => void
-    /** release 마지막에 이 순서대로 `clear`를 부른다(은신 대기 → 두루마리 대기 → 자물쇠 대기). */
-    readonly releaseStores: readonly { clear(characterId: string): void }[]
   },
 ): LiveCharacterEntry {
   return {
@@ -135,7 +131,6 @@ export function wrapLiveEntryWithCombat(
       parts.clearEnmity(characterId)
       entryCore.release(characterId)
       parts.combatRegistry.remove(characterId)
-      for (const store of parts.releaseStores) store.clear(characterId)
     },
   }
 }

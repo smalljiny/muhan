@@ -42,18 +42,4 @@ describe('createHideCooldowns', () => {
 
     expect(cooldowns.remaining('char-1', 120)).toBe(5)
   })
-
-  it('clear 뒤에는 남은 대기가 0이다', () => {
-    const cooldowns = createHideCooldowns()
-    cooldowns.consume('char-1', 100, 15)
-    cooldowns.clear('char-1')
-
-    expect(cooldowns.remaining('char-1', 100)).toBe(0)
-  })
-
-  it('기록 없는 캐릭터의 clear는 무해하다', () => {
-    const cooldowns = createHideCooldowns()
-
-    expect(() => cooldowns.clear('nobody')).not.toThrow()
-  })
 })

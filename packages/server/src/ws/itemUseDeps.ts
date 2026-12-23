@@ -24,8 +24,8 @@ export type ItemUseDeps = CastHandlerDeps & {
    */
   readonly relocate: RelocateDeps & Pick<TryMoveBaseDeps, 'resolveRoom'>
   /**
-   * 두루마리 읽기 대기(LT_READS, 라이브 전용 D8) — wiring이 1회 만들고 세션 종결(`entry.release`)이 같은 참조로
-   * 지운다(#3).
+   * 두루마리 읽기 대기(LT_READS, D8) — wiring이 1회 만든다(#3). 메모리에만 두고 세션 종결을 넘겨 이어진다
+   * (서버 재시작이면 사라진다).
    */
   readonly readCooldowns: ReadCooldowns
 }

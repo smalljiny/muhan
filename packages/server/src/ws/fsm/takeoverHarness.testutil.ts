@@ -148,7 +148,6 @@ export function createTakeoverHarness(): TakeoverHarness {
     now: () => NOW,
     logger,
     clearEnmity: vi.fn(),
-    releaseStores: [],
   })
 
   let wallMs = 0
