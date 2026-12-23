@@ -79,21 +79,22 @@ git diff --name-only "$MB" -- data packages | grep -vE '\.(test|testutil)\.tsx?$
   Refs #317
   ```
 
-### [ ] Story 2: 핵심 동사 property의 판정을 생성기에서 뗀다
+### [x] Story 2: 핵심 동사 property의 판정을 생성기에서 뗀다
 
 - **Type**: refactor
 - **Goal**: 숨기 동사인지를 고른 동사로 판정한다(G2, 스펙 §3.2). 고치기 전에도 통과하는 회귀 확인용이다.
 - **Tasks**:
-  - [ ] T2.1 — Return the chosen verb with the generated sentence
+  - [x] T2.1 — Return the chosen verb with the generated sentence
     - `packages/client/src/commandLine/interpretCommandLine.coreVerbs.property.test.ts`를 스펙 §3.2대로 고친다.
-  - [ ] T2.2 — Describe the argument-free verbs in the test header
+  - [x] T2.2 — Describe the argument-free verbs in the test header
     - `packages/client/src/commandLine/interpretCoreVerbCommand.test.ts`의 머리 주석을 스펙 §3.3대로 고친다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `grep -n "split(' ')" packages/client/src/commandLine/interpretCommandLine.coreVerbs.property.test.ts` 출력 0줄(exit 1)
-  - [ ] `packages/client/src/commandLine/interpretCoreVerbCommand.ts`가 인자 없는 `수련`을 passthrough로 돌려주도록 잠시 바꾼 코드에서 이 property 테스트가 실패한 기록이 로컬 폴더에 있다. 바꾼 코드는 되돌렸다
-  - [ ] `interpretCoreVerbCommand.test.ts`의 머리 주석이 수련·도망·숨어·잠력격발·소지품을 말하고, 그 파일의 diff는 주석뿐이다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `grep -n "split(' ')" packages/client/src/commandLine/interpretCommandLine.coreVerbs.property.test.ts` 출력 0줄(exit 1)
+  - [x] `packages/client/src/commandLine/interpretCoreVerbCommand.ts`가 인자 없는 `수련`을 passthrough로 돌려주도록 잠시 바꾼 코드에서 이 property 테스트가 실패한 기록이 로컬 폴더에 있다. 바꾼 코드는 되돌렸다
+  - [x] `interpretCoreVerbCommand.test.ts`의 머리 주석이 수련·도망·숨어·잠력격발·소지품을 말하고, 그 파일의 diff는 주석뿐이다
+  - [x] P-F·P-L 통과
+- **Done**: 1c16f84403eb2a67c7ffaf3e9db7a659acc487df
 - **Commit**: `test(client): 핵심 동사 property가 고른 동사로 숨기를 판정한다`
   ```
   문장을 다시 쪼개 동사를 얻으면 생성기가 잇는 방식에 기댄다.

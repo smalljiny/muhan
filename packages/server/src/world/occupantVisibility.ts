@@ -9,7 +9,7 @@ import { F_ISSET, PDINVI, PHIDDN, PINVIS } from './hexFlags.js'
  * - `isHiddenFrom`(은신 포함)은 목록 — 방 점유자 투영·`world:presence` — 에만 쓴다.
  * - `isInvisibleTo`(투명만)는 플레이어 지목 리졸버·관찰자 이벤트·대상 통지에 쓴다.
  *
- * 본인은 항상 보인다. DM 투명(PDMINV)은 켜는 명령이 없어 넣지 않는다(#129 몫).
+ * 본인은 항상 보인다. DM 투명(PDMINV)은 켜는 명령이 없어 넣지 않는다(#206 몫).
  * 인자는 `composeCharacterFlags`가 합성한 P-flag hex다 — wiring의 `resolveActorFlags`가 만든다.
  */
 

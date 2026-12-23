@@ -29,7 +29,7 @@ import type { RecipientEventBuilder, SendToRoom } from './roomBroadcast.js'
  *   투명(PINVIS) 주체의 등장·출발·종료는 투명체 감지(PDINVI)가 없는 수신자에게 가지 않는다. 숨은 주체의
  *   출발(`moved-out`)은 원본대로 보낸다(D13).
  * - `announce`는 이동자 플래그만으로 판정한다(`isPresenceAnnounced`) — 보내는 수신자 모두에게 같은 값이다.
- *   PINVIS 몫은 위 수신자별 전달 판정으로 연결됐고, DM 투명(PDMINV) 목록 필터만 #129에 남는다.
+ *   PINVIS 몫은 위 수신자별 전달 판정으로 연결됐고, DM 투명(PDMINV) 목록 필터만 #206에 남는다.
  * - `broadcastVisibility`는 은신 전이(`concealed`·`revealed`, announce false)를 같은 수신 규칙으로 보낸다.
  *   네 번째 인자 audience(기본 `'all'`)로 수신자 범위를 고른다 — 숨어·은신 해제는 `'all'`, 은둔법 적용·투명
  *   해제는 투명을 못 보던 수신자에게만 보내는 `'invisibleTo'`다(`world/presence.ts` `PresenceAudience`).

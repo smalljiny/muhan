@@ -29,7 +29,7 @@
  *     `revealed`는 방어 한 겹이다.
  *   - 본인 수신자는 항상 true다(방 송신기가 본인을 제외하므로 실제로는 오지 않는다).
  * - **문장 여부(`isPresenceAnnounced`)** — 전달하는 이벤트의 원본 메시지 표시 여부. `PDMINV` 억제는
- *   이벤트를 막지 않고 `announce`만 false로 만든다(PDMINV 목록 필터는 #129 몫).
+ *   이벤트를 막지 않고 `announce`만 false로 만든다(PDMINV 목록 필터는 #206 몫).
  *
  * 은신 전이(`concealed`·`revealed`)는 같은 방에서 숨어 성공·은신 해제로 관찰자 목록이 바뀌는 델타다.
  * 원본에 목록 변화 문장이 없으므로 `announce`는 항상 false다.
@@ -37,7 +37,7 @@
  * 만료(`hidden.until < now`)는 PHIDDN을 끄지만 그 순간 전이 델타를 보내지 않는다. 만료된 `hidden`이 남은
  * 캐릭터가 해제 지점 명령을 실행하면 해제 헬퍼(`ws/stealthRelease.ts`)가 `hidden`을 정리하며 `revealed`를
  * 보내 관찰자 목록에 복귀시킨다. 행동 없는 순수 만료는 관찰자의 다음 `world:room`까지 목록 반영이 늦다.
- * 수신자별 가시성 중 DM 투명(PDMINV) 목록 필터는 #129 몫으로 남는다.
+ * 수신자별 가시성 중 DM 투명(PDMINV) 목록 필터는 #206 몫으로 남는다.
  */
 import type { ExitEdge, RoomNode } from 'shared'
 import { F_ISSET, PDMINV, PHIDDN } from './hexFlags.js'
