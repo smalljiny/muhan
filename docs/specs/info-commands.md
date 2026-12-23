@@ -403,6 +403,7 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 | H-D7 최면 출처 | `InfoHandlerDeps.combatRegistry`(시전 deps 같은 인스턴스)의 `charmedUntil` | 플레이어 매혹은 합성 flags가 아니라 전투상태에 있다. 만료 규칙은 `isPlayerCharmRefused`와 같다 |
 | H-D8 값 출처·목표치 식 | 최대치·방어력·무게·개수·능력치·주술 숙련은 기존 모듈을 재사용하고 새 식은 `neededExpForDisplay`(`<`)·`alignmentBand`·`healthExpGauge`뿐 | 상태 패널·전투와 같은 수가 나와야 한다. 원본 health·info와 수련의 비교가 달라 함수를 따로 둔다 |
 | H-D9 실명 원문 위치 | `info/statusSheet.ts`의 `HEALTH_MESSAGES` | `info/messages.ts`는 병행 토픽 충돌 지점이다(L-P6) |
+| H-D10 표지 묶음 | `gatherSheetSources`가 `statusMarkers`를 한 번 불러 묶음째 넘긴다. 최면 판정 함수를 따로 떼지 않는다 | 표지를 두 번 만들 까닭이 없고 함수가 늘지 않는다 |
 
 ## 관련 문서
 
