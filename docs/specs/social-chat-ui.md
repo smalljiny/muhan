@@ -69,12 +69,13 @@
 - 저장소는 `localStorage`, 키는 `muhan:eventLog:hiddenChannels:v1`, 값은 끈 채널만 담은 `{"hidden":["broadcast","cheer"]}`이다. 끈 쪽을 저장하므로 나중에 더해진 채널은 켜진 채로 시작한다.
 - 저장 단위는 브라우저(origin)다. 캐릭터별로 나누지 않고, 열려 있는 다른 탭과 실시간으로 맞추지 않는다.
 - 키 없음·JSON 파싱 실패·형식 불일치·읽기 예외는 모두 "모두 켬"으로 시작한다. 알 수 없는 채널 이름은 그것만 버린다.
-- 쓰기 예외(용량·보안 정책)는 삼키고 화면 상태를 유지한다. `window.localStorage` 접근 자체가 막혀 있으면 메모리에서만 동작한다.
+- 쓰기 예외(용량·보안 정책)는 삼키고 화면 상태를 유지한다. `window.localStorage` 접근 자체가 막혀 있거나 값이 `undefined`이면 저장소가 없는 것으로 보고, 읽기와 쓰기 없이 메모리에서만 동작한다.
 
 ### App 연결과 UI
 
 - `App.tsx`는 `splitCombatEvents`로 전투 로그 대상을 나눈 **뒤** 나머지에만 필터를 걸어 `EventLog`에 넘긴다. 전투 로그·`useComposer`·오류 배너는 거르지 않은 입력을 받는다. 그래서 채널을 꺼도 편지·게시판 쓰기 composer가 정상으로 열린다.
-- `ChannelFilter`는 진입 분기의 `CombatLog`와 `EventLog` 사이에 있다. `<fieldset>`·`<legend>채널 표시</legend>` 안에 `<label>`로 감싼 네이티브 체크박스를 둔다. 체크가 보임이다.
+- `ChannelFilter`는 진입 분기의 `CombatLog`와 `EventLog` 사이에 있다. `<fieldset>`의 첫 자식은 `<legend>채널 표시</legend>`이고, 그다음 `<div>` 하나가 `<label>`로 감싼 네이티브 체크박스를 담는다. 체크가 보임이다.
+- 배치 스타일(`flex`)은 안쪽 `<div>`에만 준다. `<legend>`가 `<fieldset>`의 특별한 자식이라 `<fieldset>`에 주면 배치가 브라우저마다 다를 수 있다. 이 `<div>`에는 역할과 이름을 주지 않는다.
 - 연결 상태와 무관한 로컬 설정이라 미연결이어도 막지 않는다.
 
 ### 서버 수신 거부와의 차이
@@ -102,9 +103,9 @@
 | `src/components/streamChannel.test.ts` | 이벤트 타입 전수 분류, 본인 발화 판정, 필터 |
 | `src/components/streamChannel.property.test.ts` | 부분 수열·보존·단조성 불변식 |
 | `src/components/channelFilterStorage.test.ts` | 저장 형식, 깨진 값, 저장소 예외 |
-| `src/components/useChannelFilter.test.tsx` | 복원, 토글 저장, 연속 토글, `localStorage` 접근 거부 |
-| `src/components/ChannelFilter.test.tsx` | 묶음 이름, 라벨, 클릭·Space |
-| `src/App.channelFilter.test.tsx` | 숨김·원래 자리 복귀, 전투 로그·composer 불변, 보존 |
+| `src/components/useChannelFilter.test.tsx` | 복원, 토글 저장, 연속 토글, `localStorage` 접근 거부와 `undefined` |
+| `src/components/ChannelFilter.test.tsx` | 묶음 이름, 라벨, 클릭·Space, 배치 요소 |
+| `src/App.channelFilter.test.tsx` | 숨김·원래 자리 복귀, 전투 로그·composer 불변, 보존, 미연결 상태의 조작 |
 | `e2e/channelFilter.spec.ts` | 실브라우저에서 본인 발화 표시와 다시 로드한 뒤 복원 |
 
 전역 테스트 셋업(`src/test/setup.ts`)은 테스트마다 `localStorage`를 비운다.

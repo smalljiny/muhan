@@ -84,21 +84,22 @@ git diff --exit-code "$MB" -- packages/server packages/shared data "$C/App.tsx" 
   Refs #382
   ```
 
-### [ ] Story 2: 입력란 말하기
+### [x] Story 2: 입력란 말하기
 
 - **Type**: tdd
 - **Goal**: 말하기 판정이 이미 구한 값을 쓰고 경계 입력 셋을 표 테스트가 고정한다(G4, 스펙 §3.2).
 - **Tasks**:
-  - [ ] T2.1 — Add the three boundary rows
+  - [x] T2.1 — Add the three boundary rows
     - `$C/commandLine/interpretCommandLine.say.test.ts`의 원본 대조 표에 스펙 §3.2의 세 행을 원본 줄 주석과 함께 더한다.
-  - [ ] T2.2 — Use the resolved handler name in the say branch
+  - [x] T2.2 — Use the resolved handler name in the say branch
     - `$C/commandLine/interpretCommandLine.ts`의 말하기 분기 조건을 `handlerName === 'say'`로 바꾼다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter client exec vitest run src/commandLine` exit 0
-  - [ ] `grep -n "entry?.handler === 'say'" packages/client/src/commandLine/interpretCommandLine.ts` 출력 0줄(exit 1)
-  - [ ] 세 행이 지키는 코드를 잠깐 바꾸면 실패하는 것을 기록하고 되돌렸다(기록은 로컬 폴더)
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter client exec vitest run src/commandLine` exit 0
+  - [x] `grep -n "entry?.handler === 'say'" packages/client/src/commandLine/interpretCommandLine.ts` 출력 0줄(exit 1)
+  - [x] 세 행이 지키는 코드를 잠깐 바꾸면 실패하는 것을 기록하고 되돌렸다(기록은 로컬 폴더)
+  - [x] P-F·P-L 통과
+- **Done**: 22d953df3a896c3adb66778aa8030cb9c7fa0358
 - **Commit**: `test(client): 입력란 말하기의 경계 입력을 고정한다`
   ```
   말하기 분기는 바로 위에서 구한 핸들러 이름을 쓴다. 해석 결과는 같다.
