@@ -2,7 +2,7 @@ import type { RoomNode } from 'shared'
 import { NO_HOUSE_ID } from '../house/houseDirectory.js'
 import { hasFlag } from '../world/door.js'
 import { RONMAR } from '../world/roomFlags.js'
-import { CONFIRM_FLAG, reject } from './familyArgs.js'
+import { CONFIRM_FLAG, reject } from './opsCommand.js'
 
 /**
  * `ops:house`의 사용법과 인자 검증. DB 없이 알 수 있는 것만 보므로 연결하기 전에 부른다

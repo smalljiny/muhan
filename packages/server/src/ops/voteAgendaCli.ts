@@ -1,6 +1,7 @@
 import { VOTE_CHOICES } from 'shared'
 import type { VoteAgenda, VoteBallot, VoteRepository } from '../repo/voteRepository.js'
 import { parseAgendaText } from '../vote/agendaText.js'
+import { CONFIRM_FLAG, EXIT_OK, EXIT_REJECTED, printLines } from './opsCommand.js'
 import { readOpsEnv, runConnected, type OpsCliDeps, type OpsConnection } from './opsConnection.js'
 import { EXIT_FAILURE, maskedMessage } from './opsOutput.js'
 
@@ -50,11 +51,6 @@ type ReadyCommand =
   | Exclude<Command, { kind: 'set' }>
   | { readonly kind: 'set'; readonly agenda: ParsedAgenda; readonly yes: boolean }
 
-/** 종료 코드 — 0 성공, 1 사용법·상태(미리 보기 포함), 2 env·DB. */
-const EXIT_OK = 0
-const EXIT_REJECTED = 1
-
-const CONFIRM_FLAG = '--yes'
 const NO_AGENDA = '안건 없음'
 
 const USAGE = [
@@ -75,10 +71,6 @@ function agendaTitle({ revision, open }: VoteAgenda): string {
 
 function questionLine(question: string, index: number): string {
   return `${String(index + 1)}. ${question}`
-}
-
-function printLines(print: (line: string) => void, lines: readonly string[]): void {
-  for (const line of lines) print(line)
 }
 
 /** 인자를 해석한다. 사용법에 맞지 않으면 null이다. */
