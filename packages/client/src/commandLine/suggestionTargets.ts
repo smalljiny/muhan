@@ -1,13 +1,12 @@
 // 추천할 대상과 그 부름말(web-client-suggestions 스펙 §3.1 「대상」). 동작의 글은 고른 대상을 부를 수 있을 때만
 // 둔다.
 
-import type { ItemUseVerb } from 'shared/protocol'
-
 import type { InventoryState } from '../transport/inventoryState.js'
 import type { RoomState } from '../transport/wsClient.js'
 import {
   callableTargetText,
   callWordOf,
+  ITEM_USE_VERBS,
   numbered,
   PLAIN_COMMAND_TEXT,
   setWimpyCommandText,
@@ -35,12 +34,6 @@ export interface SuggestionTargetSources {
   readonly room: RoomState | null
   readonly inventory: InventoryState | null
   readonly selfCharacterId: string | null
-}
-
-const USE_VERBS: Readonly<Record<ItemUseVerb, TargetVerb>> = {
-  drink: '마셔',
-  read: '읽어',
-  zap: '사용',
 }
 
 const WIMPY_NAME = '도망수치'
@@ -127,7 +120,7 @@ function objectTargets<T extends { readonly name: string }>(
 }
 
 function carriedVerbs({ useVerb }: InventoryState[number]): readonly TargetVerb[] {
-  return useVerb === undefined ? ['봐', '버려'] : ['봐', USE_VERBS[useVerb], '버려']
+  return useVerb === undefined ? ['봐', '버려'] : ['봐', ITEM_USE_VERBS[useVerb], '버려']
 }
 
 /** 가려진 방은 없는 것으로 본다. */

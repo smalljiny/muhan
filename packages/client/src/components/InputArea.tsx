@@ -1,29 +1,40 @@
-// 로그 아래의 입력 영역 — 행동 버튼, 명령 입력란, 접어 둔 추가 입력.
+// 로그 아래의 입력 영역 — 추천 버튼, 명령 입력란, 접어 둔 추가 입력.
 // 좁은 화면에서는 맨 위에 출구 줄, 맨 아래에 패널을 여는 버튼이 더 온다.
 // 추가 입력에는 주문·말·설정 폼과 채널 표시가 있다. 접혀 있어도 마운트돼 있어 쓰던 글이 남는다.
 // 결과는 로그에, 거부는 오류 배너에 보인다. 방이 없어도 명령은 보낼 수 있어 그대로 그린다.
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 
 import { typedLine } from '../commandLine/commandHistory'
+import { suggestionsFor, type Suggestions } from '../commandLine/suggestions'
+import type { InventoryState } from '../transport/inventoryState'
 import type { GameActions } from '../useGameActions'
 import type { RoomState } from '../transport/wsClient'
-import { ActionBar } from './ActionBar'
 import { CastForm } from './CastForm'
 import { ChannelFilter } from './ChannelFilter'
 import { CommandInput, type CommandInputProps } from './CommandInput'
 import styles from './InputArea.module.css'
 import { OptionsForm } from './OptionsForm'
 import { SayInput } from './SayInput'
+import { SuggestionBar } from './SuggestionBar'
 import type { ChannelFilterState } from './useChannelFilter'
 
 // 방이 없을 때 CastForm에 넘길 빈 목록 — 렌더마다 새 배열을 만들지 않게 모듈 상수로 둔다.
 const NO_CREATURES: RoomState['creatures'] = []
 const NO_OCCUPANTS: RoomState['occupants'] = []
 
-export type CommandLineProps = Omit<CommandInputProps, 'disabled' | 'line' | 'onLineChange'>
+const NO_SUGGESTIONS: Suggestions = { items: [], hint: null }
+
+export interface CommandLineProps extends Omit<
+  CommandInputProps,
+  'disabled' | 'line' | 'onLineChange' | 'focusRequest'
+> {
+  /** 편지나 게시글을 쓰는 중인지. 이때 입력줄의 글은 명령이 아니라 추천하지 않는다. */
+  composing?: boolean
+}
 
 export interface InputAreaProps {
   room: RoomState | null
+  inventory: InventoryState | null
   selfCharacterId: string | null
   actions: GameActions
   commandLine: CommandLineProps
@@ -32,33 +43,66 @@ export interface InputAreaProps {
   disabled: boolean
   /** 영역 안의 무엇이든 초점을 받으면 부른다. */
   onFocus: () => void
+  /** 한 단 배치인지. */
+  narrow: boolean
   exitRow: ReactNode
   panelButtons: ReactNode
 }
 
 export function InputArea({
-  commandLine,
+  commandLine: { composing = false, ...commandLine },
+  inventory,
   disabled,
   onFocus,
+  narrow,
   exitRow,
   panelButtons,
   ...extra
 }: InputAreaProps) {
-  const { actions } = extra
+  const { actions, room, selfCharacterId } = extra
   const [line, setLine] = useState(() => typedLine(''))
+  const [focusRequest, setFocusRequest] = useState(0)
+  const { text } = line
+  const suggestions = useMemo(
+    () => (composing ? NO_SUGGESTIONS : suggestionsFor({ text, room, inventory, selfCharacterId })),
+    [composing, text, room, inventory, selfCharacterId],
+  )
+  const focusInput = () => setFocusRequest((count) => count + 1)
+
+  function fill(next: string): void {
+    setLine(typedLine(next))
+    focusInput()
+  }
+
+  function run(command: string, byPointer: boolean): void {
+    commandLine.onSubmit(command)
+    setLine(typedLine(''))
+    // 손가락으로 눌렀을 때 초점을 옮기면 화면 키보드가 올라온다.
+    if (!byPointer || !narrow) focusInput()
+  }
+
   return (
     <div className={styles.area} onFocus={onFocus}>
       <div className={styles.content}>
         {exitRow}
-        <ActionBar
-          onTrain={actions.train}
-          onListInventory={actions.listInventory}
+        <SuggestionBar
+          suggestions={suggestions}
+          idle={!composing && text.trim() === ''}
+          onFill={fill}
+          onRun={run}
           onFlee={actions.flee}
           onHide={actions.hide}
+          onTrain={actions.train}
           onUpDmg={actions.upDmg}
           disabled={disabled}
         />
-        <CommandInput {...commandLine} line={line} onLineChange={setLine} disabled={disabled} />
+        <CommandInput
+          {...commandLine}
+          line={line}
+          onLineChange={setLine}
+          focusRequest={focusRequest}
+          disabled={disabled}
+        />
         <ExtraInputs {...extra} disabled={disabled} />
         {panelButtons}
       </div>
@@ -72,7 +116,7 @@ function ExtraInputs({
   actions,
   channelFilter,
   disabled,
-}: Omit<InputAreaProps, 'commandLine' | 'onFocus' | 'exitRow' | 'panelButtons'>) {
+}: Pick<InputAreaProps, 'room' | 'selfCharacterId' | 'actions' | 'channelFilter' | 'disabled'>) {
   return (
     <details className={styles.details}>
       <summary className={styles.summary}>추가 입력</summary>

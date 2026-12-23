@@ -120,9 +120,6 @@ const CASES: Readonly<Record<keyof GameActions, readonly Case[]>> = {
     },
   ],
   train: [{ press: (a) => a.train(), frame: { type: 'progress:train' }, text: '수련' }],
-  listInventory: [
-    { press: (a) => a.listInventory(), frame: { type: 'inventory:list' }, text: '소지품' },
-  ],
   flee: [{ press: (a) => a.flee(), frame: { type: 'combat:flee' }, text: '도망' }],
   hide: [{ press: (a) => a.hide(), frame: { type: 'world:hide' }, text: '숨어' }],
   upDmg: [{ press: (a) => a.upDmg(), frame: { type: 'combat:upDmg' }, text: '잠력격발' }],

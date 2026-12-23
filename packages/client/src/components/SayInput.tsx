@@ -1,5 +1,5 @@
 // 방 채팅(say 채널) 입력 폼 — 입력란 + 제출 버튼 `말`. WsClient를 참조하지 않고 onSay 콜백 주입만으로 동작한다
-// (RoomPanel·ActionBar 관례).
+// (RoomPanel·SuggestionBar 관례).
 //
 // 입력 상한은 shared/protocol의 CHAT_TEXT_MAX를 maxLength로 건다 — 값을 복제하지 않아 길이 때문에 송신 검증이
 // 실패하는 경로가 없다(D15). 빈 문자열은 min(1) 위반이므로 UI에서 막는다(콜백 미호출).

@@ -117,18 +117,19 @@ P-T 밖의 단언이 깨지거나, 이 계획에 없는 제품 코드를 고쳐�
   Refs #459
   ```
 
-### [ ] Story 3: 입력줄의 상태를 올린다
+### [x] Story 3: 입력줄의 상태를 올린다
 
 - **Type**: refactor
 - **Goal**: 입력줄 밖에서 글을 읽고 바꿀 수 있다. 동작은 그대로다(스펙 §3.2).
 - **Tasks**:
-  - [ ] T3.1 — Move the input line state from the command input to the input area
+  - [x] T3.1 — Move the input line state from the command input to the input area
     - `CommandInput`은 `line`과 `onLineChange`를 받는다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] 방향키, Esc, 조합 중의 키, 제출을 보는 기존 단언이 바뀌지 않고 통과한다
-  - [ ] 폭이 바뀌어도 쓰던 글이 남는다는 기존 테스트가 통과한다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] 방향키, Esc, 조합 중의 키, 제출을 보는 기존 단언이 바뀌지 않고 통과한다
+  - [x] 폭이 바뀌어도 쓰던 글이 남는다는 기존 테스트가 통과한다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 62e0271ff2bf02abeb20d560c3dca9195d91da97
 - **Commit**: `refactor(client): 입력줄의 상태를 입력 영역으로 올린다`
   ```
   Refs #459

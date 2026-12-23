@@ -3,7 +3,7 @@
 
 import type { InventoryState } from '../transport/inventoryState.js'
 import type { RoomState } from '../transport/wsClient.js'
-import { callableExitText, PLAIN_COMMAND_TEXT, setWimpyCommandText } from './commandText.js'
+import { callableExitText, setWimpyCommandText } from './commandText.js'
 import { interpretCommandLine } from './interpretCommandLine.js'
 import { ORACLE_VERB_TABLE } from './oracleVerbTable.js'
 import {
@@ -58,11 +58,7 @@ function nameButtons(targets: readonly SuggestionTarget[], limit: number): reado
 function forBlank(targets: readonly SuggestionTarget[]): Suggestions {
   const inRoom = targets.filter(({ kind }) => kind !== 'carried' && kind !== 'wimpy')
   return {
-    items: [
-      run('봐', '봐'),
-      run('소지품', PLAIN_COMMAND_TEXT.listInventory),
-      ...nameButtons(inRoom, BLANK_NAME_LIMIT),
-    ],
+    items: [run('봐', '봐'), run('소지품', '소지품'), ...nameButtons(inRoom, BLANK_NAME_LIMIT)],
     hint: null,
   }
 }

@@ -58,7 +58,7 @@ describe('App 좁은 화면의 배치', () => {
       screen.getByRole('group', { name: '보기' }),
       screen.getByRole('log', { name: '기록' }),
       screen.getByRole('list', { name: '출구' }),
-      screen.getByRole('group', { name: '행동' }),
+      screen.getByRole('group', { name: '이어 쓸 말' }),
       screen.getByRole('textbox', { name: '명령' }),
       screen.getByText('추가 입력'),
       opener('방'),

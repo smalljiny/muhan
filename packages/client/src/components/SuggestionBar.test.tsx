@@ -1,0 +1,244 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+
+import type { Suggestion, Suggestions } from '../commandLine/suggestions'
+import { SuggestionBar, type SuggestionBarProps } from './SuggestionBar'
+import styles from './SuggestionBar.module.css'
+
+const LOOK: Suggestion = { kind: 'run', label: '봐', text: '봐', chat: false }
+const INVENTORY: Suggestion = { kind: 'run', label: '소지품', text: '소지품', chat: false }
+const PIRATE: Suggestion = { kind: 'fill', label: '늙은 해적', text: '늙은 ' }
+const SAY: Suggestion = { kind: 'run', label: '말', text: '안녕 말', chat: true }
+
+const suggestions = (...items: readonly Suggestion[]): Suggestions => ({ items, hint: null })
+
+function makeProps(overrides: Partial<SuggestionBarProps> = {}): SuggestionBarProps {
+  return {
+    suggestions: suggestions(LOOK, INVENTORY, PIRATE),
+    idle: true,
+    onFill: vi.fn(),
+    onRun: vi.fn(),
+    onFlee: vi.fn(),
+    onHide: vi.fn(),
+    onTrain: vi.fn(),
+    onUpDmg: vi.fn(),
+    ...overrides,
+  }
+}
+
+function renderBar(overrides: Partial<SuggestionBarProps> = {}) {
+  const props = makeProps(overrides)
+  const { rerender } = render(<SuggestionBar {...props} />)
+  return {
+    props,
+    update: (next: Partial<SuggestionBarProps>) => rerender(<SuggestionBar {...props} {...next} />),
+  }
+}
+
+const bar = () => screen.getByRole('group', { name: '이어 쓸 말' })
+const button = (name: string) => screen.getByRole('button', { name })
+const labels = () =>
+  within(bar())
+    .queryAllByRole('button')
+    .map((it) => it.textContent)
+
+/** 부른 콜백의 이름. */
+function calledNames(props: SuggestionBarProps): readonly string[] {
+  return Object.entries(props)
+    .filter(([, value]) => vi.isMockFunction(value) && value.mock.calls.length > 0)
+    .map(([name]) => name)
+}
+
+const FIXED = [
+  ['도망', 'onFlee'],
+  ['숨어', 'onHide'],
+  ['수련', 'onTrain'],
+  ['잠력격발', 'onUpDmg'],
+] as const
+
+describe('SuggestionBar의 순서', () => {
+  it('입력줄이 비었으면 도망, 추천, 숨어, 수련, 잠력격발이다', () => {
+    renderBar()
+
+    expect(labels()).toEqual(['도망', '봐', '소지품', '늙은 해적', '숨어', '수련', '잠력격발'])
+  })
+
+  it('글이 있으면 도망, 추천, 안내만 있다', () => {
+    renderBar({ idle: false, suggestions: { items: [SAY], hint: '어디에 말할까요?' } })
+
+    expect(labels()).toEqual(['도망', '말'])
+    expect(bar().lastElementChild).toHaveTextContent('어디에 말할까요?')
+  })
+
+  it('안내가 없으면 빈 안내도 그리지 않는다', () => {
+    renderBar({ idle: false, suggestions: suggestions(SAY) })
+
+    expect(bar().children).toHaveLength(2)
+  })
+
+  it('추천이 없으면 도망만 남는다', () => {
+    renderBar({ idle: false, suggestions: suggestions() })
+
+    expect(labels()).toEqual(['도망'])
+  })
+
+  it('추천이 바뀌어도 도망은 같은 버튼이고 초점을 잃지 않는다', () => {
+    const { update } = renderBar()
+    const flee = button('도망')
+    flee.focus()
+
+    update({ idle: false, suggestions: suggestions(SAY) })
+
+    expect(button('도망')).toBe(flee)
+    expect(flee).toHaveFocus()
+    expect(labels()[0]).toBe('도망')
+  })
+
+  it('이름이나 채울 글이 같은 버튼도 모두 그린다', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    renderBar({
+      idle: false,
+      suggestions: suggestions(
+        { kind: 'run', label: '봐', text: '낡은 2 봐', chat: false },
+        { kind: 'run', label: '봐', text: '낡은 봐', chat: false },
+        { kind: 'fill', label: '타이', text: '타이 ' },
+        { kind: 'fill', label: '타이 왕', text: '타이 ' },
+      ),
+    })
+
+    expect(labels()).toEqual(['도망', '봐', '봐', '타이', '타이 왕'])
+    expect(errors).not.toHaveBeenCalled()
+    errors.mockRestore()
+  })
+})
+
+describe('SuggestionBar의 버튼', () => {
+  it.each(FIXED)('%s은(는) 인자 없이 %s만 한 번 부른다', async (label, callback) => {
+    const { props } = renderBar()
+
+    await userEvent.click(button(label))
+
+    expect(calledNames(props)).toEqual([callback])
+    expect(props[callback]).toHaveBeenCalledTimes(1)
+    expect(props[callback]).toHaveBeenCalledWith()
+  })
+
+  it('이름은 채울 글을 넘긴다', async () => {
+    const { props } = renderBar()
+
+    await userEvent.click(button('늙은 해적'))
+
+    expect(calledNames(props)).toEqual(['onFill'])
+    expect(props.onFill).toHaveBeenCalledWith('늙은 ')
+  })
+
+  it('소지품은 친 것과 같은 글을 넘긴다', async () => {
+    const { props } = renderBar()
+
+    await userEvent.click(button('소지품'))
+
+    expect(calledNames(props)).toEqual(['onRun'])
+    expect(props.onRun).toHaveBeenCalledTimes(1)
+    expect(props.onRun).toHaveBeenCalledWith('소지품', true)
+  })
+
+  it('키보드로 누른 것을 포인터와 가른다', async () => {
+    const { props } = renderBar()
+    button('봐').focus()
+
+    await userEvent.keyboard('{Enter}')
+
+    expect(props.onRun).toHaveBeenCalledWith('봐', false)
+  })
+
+  it('감싼 폼을 제출하지 않게 모두 type="button"이다', () => {
+    renderBar()
+
+    for (const it of within(bar()).getAllByRole('button')) {
+      expect(it).toHaveAttribute('type', 'button')
+    }
+  })
+
+  // `연마`는 오라클에서 학습(study)의 다른 이름이다.
+  it('수련 버튼에 연마라는 이름을 쓰지 않는다', () => {
+    renderBar()
+
+    expect(screen.queryByRole('button', { name: '연마' })).not.toBeInTheDocument()
+  })
+
+  // 자격과 대기의 거부는 서버가 error{rule_rejected}로 알린다.
+  it('잠력격발은 직업을 몰라도 쓸 수 있다', () => {
+    renderBar()
+
+    expect(button('잠력격발')).toBeEnabled()
+  })
+})
+
+describe('SuggestionBar의 미연결', () => {
+  it.each([...FIXED.map(([label]) => label), '봐', '소지품'])(
+    '%s은(는) 못 쓰고 눌러도 부르지 않는다',
+    async (label) => {
+      const { props } = renderBar({ disabled: true })
+      expect(button(label)).toBeDisabled()
+
+      await userEvent.click(button(label))
+
+      expect(calledNames(props)).toEqual([])
+    },
+  )
+
+  it('이름은 채우기만 하므로 쓸 수 있다', async () => {
+    const { props } = renderBar({ disabled: true })
+    expect(button('늙은 해적')).toBeEnabled()
+
+    await userEvent.click(button('늙은 해적'))
+
+    expect(props.onFill).toHaveBeenCalledWith('늙은 ')
+  })
+})
+
+describe('SuggestionBar의 모양', () => {
+  it('동작, 이름, 말과 안내의 색을 가른다', () => {
+    renderBar({ suggestions: { items: [LOOK, PIRATE, SAY], hint: '안내' } })
+
+    expect(button('도망')).toHaveClass(styles.action!)
+    expect(button('봐')).toHaveClass(styles.action!)
+    expect(button('늙은 해적')).toHaveClass(styles.name!)
+    expect(button('말')).toHaveClass(styles.chat!)
+    expect(screen.getByText('안내')).toHaveClass(styles.hint!)
+  })
+
+  it('라이브 영역이 아니다', () => {
+    renderBar({ suggestions: { items: [LOOK], hint: '안내' } })
+
+    expect(bar().closest('[aria-live], [role="status"], [role="log"], [role="alert"]')).toBeNull()
+    expect(
+      bar().querySelector('[aria-live], [role="status"], [role="log"], [role="alert"]'),
+    ).toBeNull()
+  })
+})
+
+describe('SuggestionBar의 스크롤', () => {
+  it.each<[string, Partial<SuggestionBarProps>]>([
+    ['추천이 바뀌면', { suggestions: suggestions(LOOK) }],
+    ['글만 바뀌면', { suggestions: suggestions(LOOK, INVENTORY, { ...PIRATE, text: '늙은 2 ' }) }],
+    ['입력줄에 글이 생기면', { idle: false }],
+  ])('%s 처음으로 돌아간다', (_name, next) => {
+    const { update } = renderBar()
+    fireEvent.scroll(bar(), { target: { scrollLeft: 120 } })
+
+    update(next)
+
+    expect(bar().scrollLeft).toBe(0)
+  })
+
+  it('내용이 같으면 다시 그려도 옮긴 자리에 있다', () => {
+    const { update } = renderBar()
+    fireEvent.scroll(bar(), { target: { scrollLeft: 120 } })
+
+    update({ suggestions: suggestions({ ...LOOK }, { ...INVENTORY }, { ...PIRATE }) })
+
+    expect(bar().scrollLeft).toBe(120)
+  })
+})

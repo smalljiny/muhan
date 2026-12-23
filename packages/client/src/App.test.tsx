@@ -568,11 +568,11 @@ describe('App', () => {
       for (const button of buttons()) expect(button).toBeDisabled()
     })
 
-    it('renders the action bar between the log and the room panel', () => {
+    it('renders the suggestion bar between the log and the room panel', () => {
       renderInRoom()
 
       const room = screen.getByLabelText('방')
-      const bar = screen.getByRole('group', { name: '행동' })
+      const bar = screen.getByRole('group', { name: '이어 쓸 말' })
       const log = screen.getByRole('log', { name: '기록' })
       expect(log.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       expect(bar.compareDocumentPosition(room) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -651,10 +651,10 @@ describe('App', () => {
       expect(screen.getByRole('button', { name: '말' })).toBeDisabled()
     })
 
-    it('renders the say input after the log and the action bar', () => {
+    it('renders the say input after the log and the suggestion bar', () => {
       renderInRoom()
 
-      const bar = screen.getByRole('group', { name: '행동' })
+      const bar = screen.getByRole('group', { name: '이어 쓸 말' })
       const say = screen.getByRole('textbox', { name: '말 입력' })
       const log = screen.getByRole('log', { name: '기록' })
       expect(log.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -774,12 +774,12 @@ describe('App', () => {
       expect(castButton()).toBeDisabled()
     })
 
-    it('renders GameLog, ActionBar, CommandInput, CastForm, SayInput, RoomPanel in DOM order', () => {
+    it('renders GameLog, SuggestionBar, CommandInput, CastForm, SayInput, RoomPanel in DOM order', () => {
       renderInCastRoom()
 
       const ordered = [
         screen.getByRole('log', { name: '기록' }),
-        screen.getByRole('group', { name: '행동' }),
+        screen.getByRole('group', { name: '이어 쓸 말' }),
         screen.getByRole('button', { name: '보내기' }),
         spellInput(),
         screen.getByRole('textbox', { name: '말 입력' }),

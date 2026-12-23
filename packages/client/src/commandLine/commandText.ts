@@ -6,7 +6,7 @@
 // - 주문 이름과 말은 확인하지 않는다. 폼에 친 그대로 적는다.
 // - 이름 목록은 부르는 쪽이 서버가 그 동사로 찾는 종류와 순서대로 넘긴다.
 
-import type { ClientCommand } from 'shared/protocol'
+import type { ClientCommand, ItemUseVerb } from 'shared/protocol'
 
 import { interpretCommandLine } from './interpretCommandLine.js'
 
@@ -29,10 +29,16 @@ export type CallableVerb = keyof typeof COMMAND_TYPES
 /** `<대상> <동사>`로 적는 동사. 출구와 주문은 글의 모양이 달라 따로 만든다. */
 export type TargetVerb = Exclude<CallableVerb, '가' | '주문'>
 
+/** 소지품의 종류마다 쓰는 동사. */
+export const ITEM_USE_VERBS: Readonly<Record<ItemUseVerb, TargetVerb>> = {
+  drink: '마셔',
+  read: '읽어',
+  zap: '사용',
+}
+
 /** 대상도 값도 없는 조작의 글. */
 export const PLAIN_COMMAND_TEXT = {
   train: '수련',
-  listInventory: '소지품',
   flee: '도망',
   hide: '숨어',
   upDmg: '잠력격발',

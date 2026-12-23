@@ -196,7 +196,6 @@ describe('castCommandText', () => {
 describe('대상이 없는 글', () => {
   it.each<[string, string, ClientCommand['type']]>([
     [PLAIN_COMMAND_TEXT.train, '수련', 'progress:train'],
-    [PLAIN_COMMAND_TEXT.listInventory, '소지품', 'inventory:list'],
     [PLAIN_COMMAND_TEXT.flee, '도망', 'combat:flee'],
     [PLAIN_COMMAND_TEXT.hide, '숨어', 'world:hide'],
     [PLAIN_COMMAND_TEXT.upDmg, '잠력격발', 'combat:upDmg'],

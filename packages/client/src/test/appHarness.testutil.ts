@@ -60,7 +60,7 @@ export function sentFramesOfType(send: Mock<(data: string) => void>, type: strin
     .filter((frame) => frame.type === type)
 }
 
-// 소지품 패널의 소지품 목록 — 같은 이름 '소지품'인 행동 막대 버튼·구역 제목과 구분되게 region 역할로 한정한다.
+// 소지품 패널의 소지품 목록 — 같은 이름 '소지품'인 추천 버튼·구역 제목과 구분되게 region 역할로 한정한다.
 export function carriedList(): HTMLElement {
   const region = screen.getByRole('region', { name: '소지품' })
   return within(region).getByRole('list', { name: '소지품' })

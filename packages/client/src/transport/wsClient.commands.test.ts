@@ -150,12 +150,6 @@ describe('WsClient game command methods', () => {
     expect(sentFrames(h.last())).toEqual([{ type: 'progress:train' }])
   })
 
-  it('listInventory sends inventory:list', () => {
-    const h = openHarness()
-    expect(h.client.listInventory()).toBe(true)
-    expect(sentFrames(h.last())).toEqual([{ type: 'inventory:list' }])
-  })
-
   it('flee sends combat:flee', () => {
     const h = openHarness()
     expect(h.client.flee()).toBe(true)

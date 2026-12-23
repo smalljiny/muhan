@@ -9,6 +9,7 @@ import type { ItemUseVerb } from 'shared'
 import {
   castCommandText,
   exitCommandText,
+  ITEM_USE_VERBS,
   PLAIN_COMMAND_TEXT,
   sayCommandText,
   setWimpyCommandText,
@@ -17,17 +18,12 @@ import {
 } from './commandLine/commandText'
 import type { CastTarget, WsClient } from './transport/wsClient'
 
-interface ItemUse {
-  readonly verb: TargetVerb
-  readonly send: (client: WsClient, objectId: string) => boolean
-}
-
 // 소지품 패널의 종류별 사용 버튼. 막대는 원본 `사용` 명령(item:use)으로 보내 서버가 zap에 넘긴다
 // (command9.c:540 위임).
-const ITEM_USES: Readonly<Record<ItemUseVerb, ItemUse>> = {
-  drink: { verb: '마셔', send: (client, objectId) => client.drinkItem(objectId) },
-  read: { verb: '읽어', send: (client, objectId) => client.readItem(objectId) },
-  zap: { verb: '사용', send: (client, objectId) => client.useItem(objectId) },
+const ITEM_USES: Readonly<Record<ItemUseVerb, (client: WsClient, objectId: string) => boolean>> = {
+  drink: (client, objectId) => client.drinkItem(objectId),
+  read: (client, objectId) => client.readItem(objectId),
+  zap: (client, objectId) => client.useItem(objectId),
 }
 
 interface Picked {
@@ -113,14 +109,11 @@ function createGameActions(client: WsClient) {
       ),
     removeItem: (objectId: string) =>
       sendLogged(targetText('벗어', pickWorn(client, objectId)), () => client.removeItem(objectId)),
-    activateItem: (use: ItemUseVerb, objectId: string) => {
-      const { verb, send } = ITEM_USES[use]
-      return sendLogged(targetText(verb, pickCarried(client, objectId)), () =>
-        send(client, objectId),
-      )
-    },
+    activateItem: (use: ItemUseVerb, objectId: string) =>
+      sendLogged(targetText(ITEM_USE_VERBS[use], pickCarried(client, objectId)), () =>
+        ITEM_USES[use](client, objectId),
+      ),
     train: () => sendLogged(PLAIN_COMMAND_TEXT.train, () => client.train()),
-    listInventory: () => sendLogged(PLAIN_COMMAND_TEXT.listInventory, () => client.listInventory()),
     flee: () => sendLogged(PLAIN_COMMAND_TEXT.flee, () => client.flee()),
     hide: () => sendLogged(PLAIN_COMMAND_TEXT.hide, () => client.hide()),
     upDmg: () => sendLogged(PLAIN_COMMAND_TEXT.upDmg, () => client.upDmg()),

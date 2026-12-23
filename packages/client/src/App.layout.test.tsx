@@ -48,7 +48,7 @@ describe('App 게임 화면의 배치', () => {
       screen.getByRole('complementary', { name: '나' }),
       screen.getByRole('group', { name: '보기' }),
       screen.getByRole('log', { name: '기록' }),
-      screen.getByRole('group', { name: '행동' }),
+      screen.getByRole('group', { name: '이어 쓸 말' }),
       screen.getByRole('textbox', { name: '명령' }),
       screen.getByRole('textbox', { name: '주문명' }),
       screen.getByRole('textbox', { name: '말 입력' }),
@@ -106,12 +106,10 @@ describe('App 게임 화면의 배치', () => {
       ...['버려', '마셔', '버려', '읽어', '버려', '사용'],
       '벗어',
     ])
-    expect(buttonNames(screen.getByRole('group', { name: '행동' }))).toEqual([
-      '수련',
-      '소지품',
-      '도망',
-      '숨어',
-      '잠력격발',
+    expect(buttonNames(screen.getByRole('group', { name: '이어 쓸 말' }))).toEqual([
+      ...['도망', '봐', '소지품'],
+      ...['들쥐', '단검'],
+      ...['숨어', '수련', '잠력격발'],
     ])
     expect(buttonNames(screen.getByRole('group', { name: '보기' }))).toEqual([
       '전체',

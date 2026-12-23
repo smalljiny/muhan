@@ -54,6 +54,7 @@ export function GameScreen({ snapshot, actions, commandLine, channelFilter }: Ga
         />
         <InputArea
           room={room}
+          inventory={inventory}
           selfCharacterId={selfCharacterId}
           actions={actions}
           commandLine={commandLine}
@@ -61,6 +62,7 @@ export function GameScreen({ snapshot, actions, commandLine, channelFilter }: Ga
           disabled={disabled}
           // 연 패널이 이 영역을 덮으므로, 초점이 들어오면 패널을 닫아 가려진 채로 두지 않는다.
           onFocus={dismiss}
+          narrow={narrow}
           exitRow={
             narrow && (
               <ExitRow

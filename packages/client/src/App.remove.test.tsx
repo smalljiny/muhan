@@ -24,7 +24,7 @@ function renderWithInventory() {
   return { user, send, socket }
 }
 
-// 같은 이름 '소지품'인 행동 막대 버튼과 구분되게 region 역할로 한정한다.
+// 같은 이름 '소지품'인 추천 버튼과 구분되게 region 역할로 한정한다.
 function listIn(name: string): HTMLElement {
   const region = screen.getByRole('region', { name: '소지품' })
   return within(region).getByRole('list', { name })

@@ -170,7 +170,7 @@ describe('App 로그 하나', () => {
     const ordered = [
       screen.getByRole('region', { name: '스탯' }),
       screen.getByRole('log', { name: '기록' }),
-      screen.getByRole('group', { name: '행동' }),
+      screen.getByRole('group', { name: '이어 쓸 말' }),
       screen.getByRole('button', { name: '보내기' }),
       screen.getByRole('textbox', { name: '주문명' }),
       screen.getByRole('textbox', { name: '말 입력' }),
@@ -189,7 +189,7 @@ describe('App 인벤 패널 배치', () => {
   const HERB = makeItemView({ id: 'item-c', name: '약초' })
   const SWORD = makeItemView({ id: 'item-w', name: '장검', equipped: true, slot: 19 })
 
-  // 같은 이름 '소지품'인 ActionBar 버튼·구역 제목과 구분되게 region 역할로 한정한다.
+  // 같은 이름 '소지품'인 추천 버튼·구역 제목과 구분되게 region 역할로 한정한다.
   function inventoryRegion() {
     return screen.getByRole('region', { name: '소지품' })
   }

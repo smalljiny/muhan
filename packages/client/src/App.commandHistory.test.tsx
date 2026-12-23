@@ -59,11 +59,11 @@ describe('App 이전 명령', () => {
     expect(input()).toHaveValue('사과 배 ㅂ')
   })
 
-  it('버튼으로 한 일과 공백뿐인 줄은 기억하지 않는다', async () => {
+  it('바로 보내는 버튼으로 한 일과 공백뿐인 줄은 기억하지 않는다', async () => {
     const { user, send } = renderEntered()
     await user.type(input(), '북{Enter}')
-    await user.click(screen.getByRole('button', { name: '소지품' }))
-    expect(sentFramesOfType(send, 'inventory:list')).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: '숨어' }))
+    expect(sentFramesOfType(send, 'world:hide')).toHaveLength(1)
     await user.type(input(), '   {Enter}')
 
     await user.keyboard('{ArrowUp}')

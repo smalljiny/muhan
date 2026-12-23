@@ -11,6 +11,8 @@ export interface CommandInputProps {
   /** 입력줄의 글과 불러온 명령의 자리. 입력란 밖에서도 읽고 바꾸므로 부르는 쪽이 든다. */
   line: InputLine
   onLineChange: (line: InputLine) => void
+  /** 값이 바뀔 때마다 초점을 글 끝에 둔다. 처음 값에서는 옮기지 않는다. */
+  focusRequest?: number
   onSubmit: (text: string) => void
   /** 미연결 시 명령 제출 차단 — 참이면 제출 버튼과 submit 처리를 막는다. 입력란은 비활성화하지 않는다. */
   disabled?: boolean
@@ -43,7 +45,7 @@ function lineAfterKey(
 
 export function CommandInput(props: CommandInputProps) {
   const { line, onLineChange, onSubmit, disabled, placeholder, history } = props
-  const { allowEmpty = false, hint } = props
+  const { allowEmpty = false, hint, focusRequest = 0 } = props
   const { text } = line
   const inputRef = useRef<HTMLInputElement>(null)
   const caretToEnd = useRef(false)
@@ -54,6 +56,13 @@ export function CommandInput(props: CommandInputProps) {
     caretToEnd.current = false
     inputRef.current?.setSelectionRange(line.text.length, line.text.length)
   }, [line])
+
+  useLayoutEffect(() => {
+    const input = inputRef.current
+    if (focusRequest === 0 || input === null) return
+    input.focus()
+    input.setSelectionRange(input.value.length, input.value.length)
+  }, [focusRequest])
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
     if (isReservedKey(event)) return

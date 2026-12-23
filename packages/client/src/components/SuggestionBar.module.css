@@ -1,0 +1,42 @@
+.bar {
+  display: flex;
+  gap: var(--space-button-gap);
+  min-width: 0;
+  overflow-x: auto;
+  /* 막대가 자리를 차지하면 넘칠 때만 줄이 높아진다. */
+  scrollbar-width: none;
+}
+
+.bar > * {
+  flex: none;
+}
+
+/* 스크롤 칸이 바깥선을 자르지 않게 안쪽에 그린다. */
+.button:focus-visible {
+  outline-offset: -2px;
+}
+
+.action {
+  color: var(--color-action);
+}
+
+.name {
+  color: var(--color-text-heading);
+}
+
+.chat {
+  color: var(--color-chat);
+}
+
+.hint {
+  align-self: center;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  white-space: nowrap;
+}
+
+@media (max-width: 1080px) and (max-height: 600px) {
+  .bar {
+    flex: 1 1 0;
+  }
+}
