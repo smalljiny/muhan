@@ -40,7 +40,25 @@
 
 ### 전송 연결 (`packages/server/src/ws/`)
 
-`plugin.ts`가 연결의 중심이다. `GAME_SOCKET_PATH = '/game'`, `MAX_FRAME_BYTES = 64 * 1024`.
+게임 소켓의 코드는 역할마다 파일이 다르다. `plugin.ts`가 나머지 넷을 가져오고, 그 넷은 `plugin.ts`를 가져오지 않는다.
+
+| 파일 | 맡는 일 |
+|---|---|
+| `plugin.ts` | 부품을 만들어 앱에 붙이는 조립(`registerWebsocket`), `GAME_SOCKET_PATH = '/game'`, `MAX_FRAME_BYTES = 64 * 1024`, Fastify 타입 확장 |
+| `gameAuthPreValidation.ts` | 업그레이드 전 검사(Origin → 쿠키 → 정원, [`auth-session.md`](auth-session.md)) |
+| `gameSocket.ts` | 연결 하나의 수명(`createGameSocketHandler`). 컨텍스트, 정원과 유량 반납, 하트비트, 데드라인, `system:hello`, 유량 검사와 프레임 줄 세우기, `close` 정리 |
+| `gameFrame.ts` | 프레임 하나의 처리(`createFrameProcessor`). JSON 파싱, 핸드셰이크 결과의 실행, 명령과 세션 단계의 갈림, 바인딩 신원 가드, 오류 격리 |
+| `safeSend.ts` | 안전한 송신(`createSafeSend`) |
+
+다음 순서는 동작의 일부라 바꾸지 않는다.
+
+1. 정원 점유(`reserve`)부터 반납 연결과 `destroyed` 확인까지 `await`가 없다.
+2. 소켓이 열리면 컨텍스트 등록 → 정원 반납 연결 → 유량 제한기 → 하트비트 → 데드라인 → `pong` → `system:hello` 예약 → `message` → `close` 순서로 붙는다. `close` 리스너 셋도 이 순서로 돈다.
+3. 유량 검사는 파싱과 줄 세우기보다 먼저, 동기로 한다.
+4. `close`는 `ctx.closed`를 가장 먼저 세운다.
+5. `getConfig()`는 쓰는 시점에 읽는다. 앱을 만들 때 미리 읽지 않는다.
+
+`gameSocketOrder.regression.test.ts`와 `gameSocketConfigTiming.regression.test.ts`, 유량 검사와 파싱의 앞뒤를 보는 `plugin.rateLimit.test.ts`가 이 순서를 확인한다.
 
 - **`connection.ts`** — 연결마다 하나씩 두는 컨텍스트. `ConnectionContext { protocolVersion: number(불변, 서버가 기준), ready: boolean(핸드셰이크 완료 여부), heartbeat: Heartbeat | null }`. `heartbeat` 슬롯은 하트비트 매니저에 대한 참조이고 타이머 핸들이 아니다(타이머는 매니저만 소유한다). `createConnectionContext()`가 `PROTOCOL_VERSION`·`ready=false`·`heartbeat=null`로 초기화한다. `cleanupConnection()`은 슬롯이 차 있으면 매니저의 `stop()`(멱등)을 부르고 슬롯을 `null`로 비운 뒤 레지스트리에서 컨텍스트를 제거한다. `connection.ts`는 `Heartbeat`를 `import type`으로만 가져오고 `clearInterval`을 직접 부르지 않는다.
 - **`frame.ts`** — 파싱된 프레임(`unknown`)에서 payload 스키마 검증 전에 필드를 안전하게 읽는 primitive.
@@ -175,7 +193,7 @@ type DispatchResult = { outcome: 'handled'; events: readonly ServerEvent[] }
                     | { outcome: 'rejected'; events: readonly [ServerEvent] }
 ```
 
-성공과 거부 두 경로 모두 `events` 배열로 통일한다. 모양이 다르면 소비하는 곳에서 분기해야 하기 때문이다. `rejected`는 **길이-1 튜플**로 좁혀, "거부에는 error가 정확히 하나"라는 규칙을 타입으로 강제한다. 세 반환 형태(`undefined`·단일·배열)를 배열로 바꾸는 `normalizeHandlerEvents`를 export해, 테스트 하네스가 같은 정규화를 다시 구현하지 않게 한다. 소비하는 곳은 `ws/plugin.ts` 한 곳뿐이라 변경 범위가 거기서 끝난다(`result.events`를 순회해 `safeSend`).
+성공과 거부 두 경로 모두 `events` 배열로 통일한다. 모양이 다르면 소비하는 곳에서 분기해야 하기 때문이다. `rejected`는 **길이-1 튜플**로 좁혀, "거부에는 error가 정확히 하나"라는 규칙을 타입으로 강제한다. 세 반환 형태(`undefined`·단일·배열)를 배열로 바꾸는 `normalizeHandlerEvents`를 export해, 테스트 하네스가 같은 정규화를 다시 구현하지 않게 한다. 소비하는 곳은 `ws/gameFrame.ts` 한 곳뿐이라 변경 범위가 거기서 끝난다(`result.events`를 순회해 `safeSend`).
 
 명령이 늘 때마다 팩토리에 optional **위치 파라미터**를 덧붙이면, 호출부가 인자 순서에 묶인다. 중간 명령만 빼려면 `undefined`로 자리를 채워야 한다. 필드 번들은 이 결합을 끊는다.
 
@@ -204,7 +222,7 @@ type DispatchResult = { outcome: 'handled'; events: readonly ServerEvent[] }
 - `WS_HEARTBEAT_MAX_MISSED`(기본 3) — 연속으로 몇 번 놓치면 종료할지 정하는 임계값.
 - `WS_HEARTBEAT_PONG_TIMEOUT_MS`(기본 10000) — **예약 seam**. 현재 단일 인터벌 모델은 이 값을 쓰지 않는다. 실질 마감은 이 값이 아니라 `PING_INTERVAL`이다. 나중에 이중 타이머 모델을 도입하면 쓴다. 운영자가 오해하지 않도록 지금은 효과가 없다는 점을 스키마 주석에 밝혀 둔다.
 
-`plugin.ts`는 연결마다 `getConfig()`를 읽어 `createHeartbeat`에 `pingIntervalMs`·`maxMissed`를 넘긴다.
+`gameSocket.ts`는 연결마다 `getConfig()`를 읽어 `createHeartbeat`에 `pingIntervalMs`·`maxMissed`를 넘긴다.
 
 E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CONNECTIONS_PER_ACCOUNT`·`WS_MAX_BUFFERED_BYTES`)를 같은 `EnvSchema`에 더했다. 연결 정원과 아웃바운드 backpressure 튜닝값이며, 기준은 [`ws-resource-guard.md`](ws-resource-guard.md)다. E3 하드닝 후속(#64)은 인바운드 유량 상한 필드 5개를 더했다.
 
@@ -324,3 +342,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 | 버전 이력은 까닭까지 적은 설명 하나로 둔다 (#325) | 까닭이 있어야 다음에 번호를 올릴지 판단할 수 있다 |
 | Decisions 표는 나누지 않고 이 문서에 둔다 (#325) | 결정이 명령과 이벤트에 함께 걸려 있어 나누면 근거가 갈린다 |
 | 줄 수 상한을 지키는 자동 검사는 두지 않는다 (#325) | `combat.md`가 이미 상한을 넘어 있어 넣으면 바로 실패한다. 사람이 본다 |
+| 프레임 처리와 연결 수명을 두 파일로 나눈다: `gameFrame.ts`, `gameSocket.ts` (#329) | 합치면 주석까지 400줄에 닿아 같은 문제가 다시 생긴다. 프레임 처리는 소켓 이벤트를 몰라도 읽힌다 |
+| 옮긴 함수를 `plugin.ts`에서 다시 내보내지 않는다 (#329) | 옛 경로를 남기면 코드가 어디에 있는지 헷갈린다 |
+| 접속 처리의 순서는 그대로 두고 `withEntryWirings` 한 함수에 드러낸다 (#329, #356) | 원본의 접속 순서(메모 → 편지)와 이벤트 순서 계약이 걸려 있다 |
+| 조립 함수 `registerWebsocket`은 더 나누지 않는다 (#329) | 남은 것은 한 번 도는 배선이다. 나누면 인자만 늘어난다 |

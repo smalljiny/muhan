@@ -108,7 +108,7 @@ export function createShutdownConverger(deps: ShutdownConvergerDeps): ShutdownCo
 SIGTERM/SIGINT를 받으면 `index.ts`의 `gracefulShutdown`이 각 단계를 넘겨 아래 순서로 실행한다. 캐시된 Promise를 쓰므로 idempotent하다. 신호가 중복으로 와도 같은 Promise를 반환한다. 신호 처리, 로그, `process.exit`는 `index.ts`에 있다.
 
 1. **`app.wsShutdown.markShuttingDown()`** — 서버 주도 종료 플래그를 set한다.
-   - 이후 들어오는 소켓 close는 `ws/plugin.ts` close 핸들러의 `isShuttingDown` 가드에 걸려 `markLinkDead`(grace)를 건너뛴다.
+   - 이후 들어오는 소켓 close는 `ws/gameSocket.ts` close 핸들러의 `isShuttingDown` 가드에 걸려 `markLinkDead`(grace)를 건너뛴다.
    - 이렇게 해서 서버 종료가 클라이언트 주도 drop으로 잘못 판정되고 referenced grace 타이머가 걸리는 일을 막는다.
 2. **`worldClock.stop()`** — 월드 틱을 멈춘다. 새 게임 이벤트가 들어오지 않게 하고 referenced interval을 해제한다. 이어서 패거리 표 갱신과 소속 점검을 멈춘다. 진행 중이던 점검도 더는 거울을 바꾸지 않는다([`family-guild.md`](family-guild.md)).
 3. **`app.wsShutdown.converge()`** (1차) — `listBindings` 스냅샷의 모든 바인딩을 `resolveDisconnect(binding, 'shutdown')`로 일괄 종결한다.

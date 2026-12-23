@@ -111,7 +111,7 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 - **같은 캐릭터 새 로그인(evict)**: 형제 세션 종결(퇴장 공지) 뒤 새 `place`(입장 공지) 순서로 퇴장 → 입장이 나간다.
 - **서버 종료(`shutdown`)**: 모든 소켓을 닫는 중이라 퇴장 공지를 보내지 않는다. 나머지 종결 사유(`quit`·`graceExpired`·`idleTimeout`·`evictedByNewLogin`)는 공지한다.
 - **통지기 deps**: `CombatRoundNotifierDeps.liveRegistry`·`PlayerDeathNoticeDeps.liveRegistry`의 `list`는 선택이다. 없으면 사망 공지를 건너뛴다(기존 fake와 `move.ts`·`pvpWiring.ts`·`healthPulseWiring.ts`를 바꾸지 않으려는 선택이고, 프로덕션 조립은 모두 전체 레지스트리를 넘긴다).
-- `ws/liveWorldWiring.ts`·`ws/fsm/sessionFsm.ts`·`ws/assembleDeathSeams.ts`·`ws/resolveDisconnect.ts`·`ws/sessionLifecycle.ts`는 바꾸지 않았다. `plugin.ts`는 `createLiveWorldWiring` 결과를 `withWorldNotices`로 감싸는 한 지점만 바뀌었다.
+- `ws/liveWorldWiring.ts`·`ws/fsm/sessionFsm.ts`·`ws/assembleDeathSeams.ts`·`ws/resolveDisconnect.ts`·`ws/sessionLifecycle.ts`는 바꾸지 않았다. `withWorldNotices`는 입장과 퇴장 공지만 붙이고, 다른 접속 처리와의 순서는 `ws/liveWorldEntryWiring.ts`의 `withEntryWirings`가 정한다.
 
 ## 일일한도 재검토
 

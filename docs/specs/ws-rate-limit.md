@@ -38,9 +38,9 @@ E3 하드닝 후속(#64). [`ws-resource-guard.md`](ws-resource-guard.md)(#54)가
 
 `ConnectionContext`에 `rateLimiter: ConnectionRateLimiter | null` 슬롯을 추가한다(`deadline`/`idle` 슬롯 관례 미러). 소켓 open 시 팩토리가 핸들을 대입하고, `cleanupConnection`이 슬롯을 null로 비운다 — 순수 회계 핸들이라 clear할 타이머가 없어(heartbeat/deadline/idle과 달리 null 전 부수효과가 없다) 무조건 대입으로 충분하다. **계정 버킷 반납은 여기서 하지 않는다** — 별도 close 리스너(`releaseAccount`)가 담당한다(여기서 반납하면 이중 감소로 형제 연결의 계정 엔트리를 지운다).
 
-### 게이트 연결 (`packages/server/src/ws/plugin.ts`)
+### 게이트 연결 (`packages/server/src/ws/plugin.ts`, `gameSocket.ts`)
 
-`registerWebsocket` 스코프에서 팩토리를 1회 인스턴스화해 `app.wsMessageRateLimiter`로 노출한다(진단·테스트 관찰의 단일 출처, `wsSessionRegistry` 관례 미러). 상한 projection은 첫 `check`에서 한 번만 만들어 캐시한다 — `check`는 매 프레임 도는 hot path라 프레임마다 새 5-필드 객체를 할당하면 flood 시 공격률에 비례한 GC garbage가 된다. config는 첫 파싱 후 불변이므로 캐시 수명(=팩토리 수명)에 staleness가 없다.
+`plugin.ts`가 팩토리를 만들고, `gameSocket.ts`가 연결마다 핸들을 만들어 프레임을 검사한다. `registerWebsocket` 스코프에서 팩토리를 1회 인스턴스화해 `app.wsMessageRateLimiter`로 노출한다(진단·테스트 관찰의 단일 출처, `wsSessionRegistry` 관례 미러). 상한 projection은 첫 `check`에서 한 번만 만들어 캐시한다 — `check`는 매 프레임 도는 hot path라 프레임마다 새 5-필드 객체를 할당하면 flood 시 공격률에 비례한 GC garbage가 된다. config는 첫 파싱 후 불변이므로 캐시 수명(=팩토리 수명)에 staleness가 없다.
 
 ### Env 정책값 (`packages/server/src/config/env.ts`)
 
