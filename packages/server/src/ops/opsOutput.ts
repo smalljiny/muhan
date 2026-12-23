@@ -1,6 +1,6 @@
 import { containsForbiddenNameChars } from 'shared'
 
-/** 운영 CLI(`ops:*`) 공용 출력 — env·DB 실패 종료 코드, 접속 문자열을 가린 오류 줄, 숨은 문자를 드러낸 이름. */
+/** 운영 CLI(`ops:*`) 공용 출력 — env·DB 실패 종료 코드, 접속 문자열을 가리고 숨은 문자를 드러낸 줄과 이름. */
 export const EXIT_FAILURE = 2
 
 const MASK = '<접속 문자열>'
@@ -41,12 +41,18 @@ export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-/** 오류나 문자열을 접속 문자열을 가린 한 줄로 만든다. 줄바꿈을 비롯한 공백류는 이어진 만큼 보통 공백 하나가 된다. */
+/**
+ * 오류나 문자열을 접속 문자열을 가리고 숨은 문자를 드러낸 한 줄로 만든다. 줄바꿈을 비롯한 공백류는 이어진
+ * 만큼 보통 공백 하나가 된다.
+ *
+ * 가리는 규칙이 원문의 공백을 보고 범위를 정하므로 가리기가 먼저고, 줄바꿈이 `\u000a`로 나오지 않게 공백을
+ * 줄인 뒤에 드러낸다. 파일 경로를 그대로 읽게 역슬래시는 늘리지 않는다.
+ */
 export function maskedMessage(value: unknown): string {
-  return maskConnectionStrings(errorMessage(value)).replace(/\s+/g, ' ')
+  return escapeHiddenChars(maskConnectionStrings(errorMessage(value)).replace(/\s+/g, ' '))
 }
 
-/** DB 오류를 stderr 한 줄로 만든다. 접속 문자열은 가린다. */
+/** DB 오류를 stderr 한 줄로 만든다. 접속 문자열은 가리고 숨은 문자는 드러낸다. */
 export function dbErrorLine(error: unknown): string {
   return `DB 오류: ${maskedMessage(error)}`
 }
