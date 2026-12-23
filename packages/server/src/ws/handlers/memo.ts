@@ -15,6 +15,8 @@ import { ruleRejected } from './itemUseCommon.js'
  * 라이브 없음(`error{internal}`)과 레인 포화(`MEMO_TEXT.busy`)뿐이고, 결과와 거부는 정착 시점에 본인에게
  * `sendToCharacter`로 보낸다. 받는 사람에게는 보내지 않는다(D8).
  *
+ * 레인은 보낸이별이다. 남기기는 그 안에서 받는 사람별 차례(`deps.perRecipient`)를 기다려 메모함 상한을 지킨다.
+ *
  * 저장소 오류는 error 로그 + `error{internal}`로 답한다. 로그에는 메모 본문과 받는 사람을 넣지 않는다.
  *
  * 라우터 모듈을 import하지 않는다(순환 방지) — 시그니처는 라우터 `CommandHandler`와 구조적으로 맞는다.
@@ -37,7 +39,7 @@ async function runMemo(
   const sender = { id: characterId, name: live.character.name }
   let result: MemoWriteResult
   try {
-    result = await writeMemo(deps.store, sender, command, deps.nowDate())
+    result = await writeMemo(deps.store, sender, command, deps.nowDate(), deps.perRecipient)
   } catch (err) {
     safeLogError(deps.logger)(
       { err, characterId, type: command.type },

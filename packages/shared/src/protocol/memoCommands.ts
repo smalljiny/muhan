@@ -15,11 +15,11 @@ import { CHAT_TARGET_MAX, correlationIdFieldSchema } from './payloads.js'
 
 /** 줄 최대 원본 바이트 폭 — "이름 본문" 전체와 본문 와이어 상한에 함께 쓴다(`command12.c:111`). */
 export const MEMO_LINE_MAX_BYTES = 80
-/** 받는 사람당 메모 상한 — 남기기 판정 기준. */
+/** 받는 사람당 메모 상한 — 남기기 판정 기준. 받는 사람별 차례로 정확히 지킨다. */
 export const MEMO_INBOX_MAX = 20
 /** 한 보낸이가 한 받는 사람 앞에 쌓아 둘 수 있는 메모 상한 — 한 사람이 메모함을 다 채우지 못하게 한다. */
 export const MEMO_PER_SENDER_MAX = 5
-/** 읽기 한도 — 남기기 상한의 두 배라 경쟁으로 넘친 메모도 전달된다. */
+/** 읽기 한도 — 남기기 상한의 두 배라 상한이 근사이던 때 넘친 메모도 전달된다. */
 export const MEMO_READ_LIMIT = 40
 /** 받는 사람 이름 최대 글자 수 — 채팅 대상 이름 상한과 같은 와이어 상한. */
 export const MEMO_RECIPIENT_MAX = CHAT_TARGET_MAX

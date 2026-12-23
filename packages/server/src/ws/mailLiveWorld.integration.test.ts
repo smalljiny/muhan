@@ -1,9 +1,12 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest'
-import type { ClientCommand, ServerEvent } from 'shared'
+import { MAIL_TEXT, type ClientCommand, type ServerEvent } from 'shared'
 import { resetConfigForTests } from '../config/env.js'
 import { createMongoTestDb, type MongoTestDb } from '../repo/mongoTestDb.testutil.js'
 import { makeTemplateIndex } from '../items/objectFixtures.testutil.js'
 import { createMailStore } from '../mail/mailStore.js'
+import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
+import { createMailHandler } from './handlers/mail.js'
+import { assembleMailDeps } from './mailDeps.js'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { makeRoom, roomFlags } from '../world/roomFixtures.testutil.js'
 import { RPOSTO } from '../world/roomFlags.js'
@@ -207,5 +210,38 @@ describe('우편 — 오프라인 받는 사람 흐름 (실 소켓 · 실 Mongo)
 
     send(b.client, { type: 'mail:read', id: 'r1' })
     expect((await untilType(b.s.reader, 'error')).frame).toMatchObject({ code: 'unknown_type' })
+  })
+
+  it('서로 다른 보낸이 30명이 한꺼번에 보내도 정확히 20통이고 나머지는 가득 참을 받는다', async () => {
+    await seed(B, B_NAME, B_ACCOUNT, POST_ROOM)
+    // 저장소·레인·차례는 프로덕션 조립 그대로고, 라이브 조회와 송신만 가짜다.
+    const senders = Array.from({ length: 30 }, (_, i) => `mail-live-crowd-${i}`)
+    const answers: ServerEvent[] = []
+    const castDeps = {
+      liveRegistry: { get: (id: string) => ({ character: makeCharacter({ _id: id }) }) },
+      resolveRoom: () => ROOMS[0],
+      sendToCharacter: (_id: string, event: ServerEvent) => answers.push(event),
+      logger: { error: vi.fn() },
+    } as unknown as CastHandlerDeps
+    const deps = assembleMailDeps(castDeps, createMailStore(repos.mails, repos.characters))
+    if (deps === undefined) throw new Error('우편 묶음이 조립되지 않았다')
+    const handler = createMailHandler(deps)
+
+    for (const characterId of senders) {
+      const command: ClientCommand = { type: 'mail:send', recipient: B_NAME, lines: LINES }
+      expect(handler(command, { accountId: characterId, characterId })).toBeUndefined()
+    }
+    await vi.waitFor(() => expect(answers).toHaveLength(senders.length), { timeout: 10_000 })
+
+    const mails = mongo.db.collection('mails')
+    expect(await mails.countDocuments({ recipientId: B })).toBe(20)
+    expect(await mails.distinct('senderId', { recipientId: B })).toHaveLength(20)
+    expect(answers.filter((event) => event.type === 'mail:sent')).toHaveLength(20)
+    const refused = answers.filter((event) => event.type !== 'mail:sent')
+    expect(refused).toHaveLength(10)
+    for (const event of refused) {
+      expect(event).toMatchObject({ code: 'rule_rejected', message: MAIL_TEXT.mailboxFull })
+    }
+    expect(deps.perRecipient.size()).toBe(0)
   })
 })
