@@ -57,25 +57,26 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
 
 ## Story List
 
-### [ ] Story 1: 키별 차례 도구
+### [x] Story 1: 키별 차례 도구
 
 - **Type**: tdd
 - **Goal**: 같은 키의 작업을 하나씩 돌리고 결과를 돌려준다(G3).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for the keyed serial runner
+  - [x] T1.1 — Write failing tests for the keyed serial runner
     - 풀리는 때를 테스트가 정하는 Promise로 순서를 본다. 실제 시간을 기다리지 않는다.
-  - [ ] T1.2 — Implement the keyed serial runner
+  - [x] T1.2 — Implement the keyed serial runner
     - `packages/server/src/util/keyedSerial.ts`의 `createKeyedSerial()`. `run`과 `size`만 둔다. 대기 수의 상한은 두지 않는다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 같은 키의 세 작업이 부른 순서대로 하나씩 돌고 저마다 자기 결과를 받는다는 단언이 있다
-  - [ ] 다른 키의 작업은 앞 키의 작업이 끝나지 않아도 시작한다는 단언이 있다
-  - [ ] 앞 작업이 거부되거나 동기로 던져도 다음 작업이 돌고, 실패는 그 작업을 부른 쪽만 받는다는 단언이 있다
-  - [ ] 실패한 작업 뒤에 처리되지 않은 거부(`unhandledRejection`)가 남지 않는다는 단언이 있다
-  - [ ] 마지막 작업이 끝나면 성공이든 실패든 `size()`가 0이라는 단언이 있다
-  - [ ] 대기 작업이 5개를 넘어도 거부하지 않는다는 단언이 있다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 같은 키의 세 작업이 부른 순서대로 하나씩 돌고 저마다 자기 결과를 받는다는 단언이 있다
+  - [x] 다른 키의 작업은 앞 키의 작업이 끝나지 않아도 시작한다는 단언이 있다
+  - [x] 앞 작업이 거부되거나 동기로 던져도 다음 작업이 돌고, 실패는 그 작업을 부른 쪽만 받는다는 단언이 있다
+  - [x] 실패한 작업 뒤에 처리되지 않은 거부(`unhandledRejection`)가 남지 않는다는 단언이 있다
+  - [x] 마지막 작업이 끝나면 성공이든 실패든 `size()`가 0이라는 단언이 있다
+  - [x] 대기 작업이 5개를 넘어도 거부하지 않는다는 단언이 있다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 6b2c3e0cd9d4b09a3791917ddd6b20270d89b54d
 - **Commit**: `feat(server): 같은 키의 작업을 하나씩 돌리는 도구를 만든다`
   ```
   Refs #356

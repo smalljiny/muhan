@@ -8,6 +8,7 @@ import {
   type MailLetterView,
   type ServerEvent,
 } from 'shared'
+import type { KeyedSerial } from '../util/keyedSerial.js'
 import type { MailStore, StoredLetter } from './mailStore.js'
 import { toSenderName } from './senderName.js'
 
@@ -23,10 +24,11 @@ import { toSenderName } from './senderName.js'
  * 쓰지 않은 채 보냄으로 답한다(post.c:91-95 `.`만 친 경우).
  *
  * ## 상한 둘(포트)
- * 원본에는 편지 수 제한이 없다. 받는 사람당 20통은 근사다(OQ2). ④ 개수 조회와 ⑤ 저장 사이에 다른
- * 보낸이가 끼면 넘을 수 있고, 넘친 편지는 읽기 한도(40통)가 덮는다(D3). 보낸이별 5통은 한 사람이
- * 남의 우편함을 다 채우지 못하게 한다. 같은 보낸이의 명령은 캐릭터별 직렬 레인에서 하나씩 돌아
- * 경쟁으로 넘치지 않는다. 자기 자신에게 보내는 편지도 같은 상한을 따른다.
+ * 원본에는 편지 수 제한이 없다. 받는 사람당 20통, 보낸이별 5통이고 둘 다 정확하다. 편지를 넣는 곳은
+ * 게임 서버 한 프로세스뿐이고, 확정은 ④ 개수 조회와 ⑤ 저장을 받는 사람마다 한 번에 하나씩
+ * 돌려(`perRecipient`) 그 사이에 다른 보낸이가 끼지 못한다(inbox-cap-exact 스펙 §3.2). 서버를 둘 이상
+ * 돌리면 이 전제가 깨진다. 읽기 한도(40통)는 이 차례가 생기기 전에 넘친 편지만 덮는다. 보낸이별
+ * 상한은 한 사람이 남의 우편함을 다 채우지 못하게 한다. 자기 자신에게 보내는 편지도 같은 상한을 따른다.
  *
  * ## 송출 정규화(#338)
  * 저장 스키마는 금지 문자를 검사하지 않는다 — 와이어 금지 집합을 넓혀도 저장된 문서 로드가 깨지지
@@ -83,26 +85,32 @@ export async function composeMail(
   return { ok: true, event: { type: 'mail:composing', recipient: found.name } }
 }
 
-/** 보내기 확정 ③받는 사람 ④상한 ⑤저장. */
+/**
+ * 보내기 확정 ③받는 사람 ④상한 ⑤저장. ④⑤는 `perRecipient`에서 받는 사람 id의 차례에 돈다.
+ * ③과 줄 없는 확정은 차례를 기다리지 않는다. 받는 사람이 같은 확정은 모두 같은 `perRecipient`를 써야 한다.
+ */
 export async function sendMail(
   store: MailStore,
   actor: MailActor,
   input: MailSendInput,
   now: Date,
+  perRecipient: KeyedSerial,
 ): Promise<MailServiceResult> {
   const found = await store.findActiveByName(input.recipient)
   if (found === null) return NO_SUCH_USER
   if (input.lines.length === 0) return { ok: true, event: { type: 'mail:sent' } }
-  const refused = await checkMailboxLimits(store, found._id, actor.id)
-  if (refused !== null) return refused
-  await store.insertLetter({
-    recipientId: found._id,
-    senderId: actor.id,
-    senderName: actor.name,
-    sentAt: now,
-    lines: [...input.lines],
+  return perRecipient.run(found._id, async (): Promise<MailServiceResult> => {
+    const refused = await checkMailboxLimits(store, found._id, actor.id)
+    if (refused !== null) return refused
+    await store.insertLetter({
+      recipientId: found._id,
+      senderId: actor.id,
+      senderName: actor.name,
+      sentAt: now,
+      lines: [...input.lines],
+    })
+    return { ok: true, event: { type: 'mail:sent' } }
   })
-  return { ok: true, event: { type: 'mail:sent' } }
 }
 
 /** 저장된 편지 한 통을 송출 뷰로 바꾼다 — 이름 정규화, 줄의 금지 문자 제거·바이트 절단(#338). */
