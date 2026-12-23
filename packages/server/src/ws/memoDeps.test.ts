@@ -37,6 +37,7 @@ describe('assembleMemoDeps', () => {
     expect(deps?.sendToCharacter).toBe(castDeps.sendToCharacter)
     expect(deps?.logger).toBe(castDeps.logger)
     expect(deps?.nowDate()).toBeInstanceOf(Date)
+    expect(deps?.perRecipient.size()).toBe(0)
   })
 
   it('레인은 같은 시전 deps로 만든 우편 레인과 다른 인스턴스다', () => {
@@ -49,6 +50,19 @@ describe('assembleMemoDeps', () => {
     expect(memo?.lane).toBeDefined()
     expect(memo?.lane).not.toBe(mail?.lane)
     expect(memo?.lane.isIdle('char-1')).toBe(true)
+  })
+
+  it('받는 사람별 차례는 같은 시전 deps로 만든 우편의 차례와 다른 인스턴스다', () => {
+    const { castDeps } = castDepsOf()
+    const mail = assembleMailDeps(castDeps, setupMail().store)
+    const memo = assembleMemoDeps(castDeps, fakeMemoStore())
+
+    void mail?.perRecipient.run('char-1', () => new Promise<void>(() => {}))
+
+    expect(mail?.perRecipient.size()).toBe(1)
+    expect(memo?.perRecipient).toBeDefined()
+    expect(memo?.perRecipient).not.toBe(mail?.perRecipient)
+    expect(memo?.perRecipient.size()).toBe(0)
   })
 
   it('레인 작업의 예상 밖 오류는 캐릭터 id와 함께 기록하고 레인을 멈추지 않는다', () => {

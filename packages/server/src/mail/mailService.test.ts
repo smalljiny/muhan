@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { mailLettersEventSchema, serverEventSchema } from 'shared'
 import type { MailLetterInput, MailStore, StoredLetter } from './mailStore.js'
 import { composeMail, deleteMail, readMail, sendMail } from './mailService.js'
+import { createKeyedSerial } from '../util/keyedSerial.js'
 
 /**
  * 우편 흐름(③받는 사람 ④우편함 ⑤저장) — 가짜 MailStore(메모리 배열, 호출 기록)로 고정한다.
@@ -139,7 +140,13 @@ describe('sendMail — 보내기 확정(③받는 사람 ④우편함 ⑤저장)
     '$line 없는 이름 → 거부·저장 0회',
     async ({ message }) => {
       const store = fakeStore([KIM])
-      const result = await sendMail(store, ACTOR, { recipient: '없는이름', lines: ['안녕'] }, NOW)
+      const result = await sendMail(
+        store,
+        ACTOR,
+        { recipient: '없는이름', lines: ['안녕'] },
+        NOW,
+        createKeyedSerial(),
+      )
       expect(result).toEqual({ ok: false, message })
       expect(store.count('countForRecipient')).toBe(0)
       expect(store.count('insertLetter')).toBe(0)
@@ -150,7 +157,13 @@ describe('sendMail — 보내기 확정(③받는 사람 ④우편함 ⑤저장)
     '$line 내용 없는 편지(lines: []) → mail:sent·개수 조회와 저장 0회',
     async () => {
       const store = fakeStore([KIM])
-      const result = await sendMail(store, ACTOR, { recipient: 'kim', lines: [] }, NOW)
+      const result = await sendMail(
+        store,
+        ACTOR,
+        { recipient: 'kim', lines: [] },
+        NOW,
+        createKeyedSerial(),
+      )
       expect(result).toEqual({ ok: true, event: { type: 'mail:sent' } })
       expect(store.count('countForRecipient')).toBe(0)
       expect(store.count('insertLetter')).toBe(0)
@@ -159,7 +172,13 @@ describe('sendMail — 보내기 확정(③받는 사람 ④우편함 ⑤저장)
 
   it('우편함 19통 → 저장 1회·mail:sent', async () => {
     const store = fakeStore([KIM], lettersFor(KIM._id, 19))
-    const result = await sendMail(store, ACTOR, { recipient: 'kim', lines: ['안녕'] }, NOW)
+    const result = await sendMail(
+      store,
+      ACTOR,
+      { recipient: 'kim', lines: ['안녕'] },
+      NOW,
+      createKeyedSerial(),
+    )
     expect(result).toEqual({ ok: true, event: { type: 'mail:sent' } })
     expect(store.count('insertLetter')).toBe(1)
     expect(store.letters.filter((l) => l.recipientId === KIM._id)).toHaveLength(20)
@@ -167,7 +186,13 @@ describe('sendMail — 보내기 확정(③받는 사람 ④우편함 ⑤저장)
 
   it('우편함 20통 → "그 사람의 우편함이 가득 찼습니다."·저장 0회', async () => {
     const store = fakeStore([KIM], lettersFor(KIM._id, 20))
-    const result = await sendMail(store, ACTOR, { recipient: 'kim', lines: ['안녕'] }, NOW)
+    const result = await sendMail(
+      store,
+      ACTOR,
+      { recipient: 'kim', lines: ['안녕'] },
+      NOW,
+      createKeyedSerial(),
+    )
     expect(result).toEqual({ ok: false, message: '그 사람의 우편함이 가득 찼습니다.' })
     expect(store.count('insertLetter')).toBe(0)
   })
@@ -175,7 +200,7 @@ describe('sendMail — 보내기 확정(③받는 사람 ④우편함 ⑤저장)
   it('저장 인자는 찾은 _id·행위자 id·이름·now·lines다', async () => {
     const store = fakeStore([KIM])
     const lines = ['  들여쓴 줄', '', '끝']
-    await sendMail(store, ACTOR, { recipient: 'kim', lines }, NOW)
+    await sendMail(store, ACTOR, { recipient: 'kim', lines }, NOW, createKeyedSerial())
     expect(store.calls.find((c) => c.method === 'insertLetter')?.args).toEqual([
       { recipientId: 'c-kim', senderId: 'c-me', senderName: '철수', sentAt: NOW, lines },
     ])
@@ -193,7 +218,13 @@ describe('보낸이별 상한(포트)', () => {
 
   it.each(cases)('확정: $name → $message', async ({ own, others, message }) => {
     const store = seeded(own, others)
-    const result = await sendMail(store, ACTOR, { recipient: 'kim', lines: ['안녕'] }, NOW)
+    const result = await sendMail(
+      store,
+      ACTOR,
+      { recipient: 'kim', lines: ['안녕'] },
+      NOW,
+      createKeyedSerial(),
+    )
     expect(result).toEqual(
       message === null ? { ok: true, event: { type: 'mail:sent' } } : { ok: false, message },
     )
@@ -213,15 +244,24 @@ describe('보낸이별 상한(포트)', () => {
   it('자기 자신에게 보내는 편지도 5통이다', async () => {
     const store = seeded(5, 0, { _id: ACTOR.id, name: ACTOR.name })
     const input = { recipient: ACTOR.name, lines: ['안녕'] }
-    expect(await sendMail(store, ACTOR, input, NOW)).toEqual({ ok: false, message: SENDER_FULL })
+    expect(await sendMail(store, ACTOR, input, NOW, createKeyedSerial())).toEqual({
+      ok: false,
+      message: SENDER_FULL,
+    })
     expect(store.count('insertLetter')).toBe(0)
   })
 
   it('없는 이름이거나 줄이 없으면 두 건수를 세지 않는다', async () => {
     const store = seeded(5, 15)
     await composeMail(store, ACTOR, '없는이름')
-    await sendMail(store, ACTOR, { recipient: '없는이름', lines: ['안녕'] }, NOW)
-    await sendMail(store, ACTOR, { recipient: 'kim', lines: [] }, NOW)
+    await sendMail(
+      store,
+      ACTOR,
+      { recipient: '없는이름', lines: ['안녕'] },
+      NOW,
+      createKeyedSerial(),
+    )
+    await sendMail(store, ACTOR, { recipient: 'kim', lines: [] }, NOW, createKeyedSerial())
     expect(store.count('findActiveByName')).toBe(3)
     expect(store.count('countForRecipient')).toBe(0)
     expect(store.count('countFromSender')).toBe(0)
@@ -232,8 +272,118 @@ describe('보낸이별 상한(포트)', () => {
     const store = seeded(0)
     store.countFromSender = () => Promise.reject(boom)
     await expect(composeMail(store, ACTOR, 'kim')).rejects.toBe(boom)
-    await expect(sendMail(store, ACTOR, { recipient: 'kim', lines: ['a'] }, NOW)).rejects.toBe(boom)
+    await expect(
+      sendMail(store, ACTOR, { recipient: 'kim', lines: ['a'] }, NOW, createKeyedSerial()),
+    ).rejects.toBe(boom)
     expect(store.count('insertLetter')).toBe(0)
+  })
+})
+
+/** 마이크로태스크 큐를 충분히 비운다. */
+async function flush(): Promise<void> {
+  for (let i = 0; i < 20; i += 1) await Promise.resolve()
+}
+
+/**
+ * 받는 사람당 개수 조회를 테스트가 놓아줄 때까지 붙잡는다. 개수는 부른 때의 값으로 정해 둔다 —
+ * 조회를 마친 뒤 저장하기 전에 다른 보낸이가 끼는 경우를 만든다.
+ */
+function holdCounts(store: FakeStore, onlyFor?: string) {
+  const held: (() => void)[] = []
+  const countNow = store.countForRecipient
+  store.countForRecipient = async (recipientId) => {
+    const count = await countNow(recipientId)
+    if (onlyFor === undefined || recipientId === onlyFor) {
+      await new Promise<void>((resolve) => {
+        held.push(resolve)
+      })
+    }
+    return count
+  }
+  return {
+    /** 지금 붙잡힌 조회 수. */
+    waiting: () => held.length,
+    /** 붙잡힌 조회가 없어질 때까지 놓아준다. 뒤이어 시작한 조회도 놓아준다. */
+    releaseAll: async () => {
+      await flush()
+      while (held.length > 0) {
+        for (const release of held.splice(0)) release()
+        await flush()
+      }
+    },
+  }
+}
+
+describe('sendMail — 받는 사람별 차례(동시에 보내기)', () => {
+  const OTHER = { id: 'c-you', name: '민수' }
+  const LEE: Character = { _id: 'c-lee', name: 'Lee' }
+  const TO_KIM = { recipient: 'kim', lines: ['안녕'] }
+  const SENT = { ok: true, event: { type: 'mail:sent' } }
+
+  it('19통에서 두 보낸이가 함께 보내면 하나만 저장되고 하나는 가득 참을 받는다', async () => {
+    const store = fakeStore([KIM], lettersFor(KIM._id, 19))
+    const counts = holdCounts(store)
+    const turns = createKeyedSerial()
+
+    const results = [ACTOR, OTHER].map((who) => sendMail(store, who, TO_KIM, NOW, turns))
+    await counts.releaseAll()
+
+    expect(await Promise.all(results)).toEqual([SENT, { ok: false, message: MAILBOX_FULL }])
+    expect(store.letters).toHaveLength(20)
+    expect(turns.size()).toBe(0)
+  })
+
+  it('앞사람의 저장이 실패하면 그 사람만 오류를 받고 기다리던 사람의 편지는 저장된다', async () => {
+    const boom = new Error('db down')
+    const store = fakeStore([KIM], lettersFor(KIM._id, 19))
+    const insert = store.insertLetter
+    store.insertLetter = (letter) =>
+      letter.senderId === ACTOR.id ? Promise.reject(boom) : insert(letter)
+    const counts = holdCounts(store)
+    const turns = createKeyedSerial()
+
+    const results = Promise.allSettled(
+      [ACTOR, OTHER].map((who) => sendMail(store, who, TO_KIM, NOW, turns)),
+    )
+    await flush()
+    // 뒷사람은 아직 세지 않고 앞사람을 기다린다
+    expect(counts.waiting()).toBe(1)
+    await counts.releaseAll()
+
+    expect(await results).toEqual([
+      { status: 'rejected', reason: boom },
+      { status: 'fulfilled', value: SENT },
+    ])
+    expect(store.letters).toHaveLength(20)
+    expect(store.letters.at(-1)?.senderId).toBe(OTHER.id)
+    expect(turns.size()).toBe(0)
+  })
+
+  it.each([
+    { name: '받는 사람이 다르면', input: { recipient: 'lee', lines: ['안녕'] }, expected: SENT },
+    {
+      name: '없는 받는 사람이면',
+      input: { recipient: '없는이름', lines: ['안녕'] },
+      expected: { ok: false, message: '그런 사용자는 없습니다.' },
+    },
+    { name: '줄이 없으면', input: { recipient: 'kim', lines: [] }, expected: SENT },
+  ])('$name 앞 작업이 끝나지 않아도 답한다', async ({ input, expected }) => {
+    const store = fakeStore([KIM, LEE])
+    const counts = holdCounts(store, KIM._id)
+    const turns = createKeyedSerial()
+    const first = sendMail(store, ACTOR, TO_KIM, NOW, turns)
+    await flush()
+    expect(counts.waiting()).toBe(1)
+
+    const answered: unknown[] = []
+    const second = sendMail(store, OTHER, input, NOW, turns).then((r) => answered.push(r))
+    await flush()
+
+    expect(answered).toEqual([expected])
+    expect(counts.waiting()).toBe(1)
+    await counts.releaseAll()
+    await second
+    expect(await first).toEqual(SENT)
   })
 })
 
@@ -331,7 +481,9 @@ describe('저장소 오류 전파', () => {
     store.deleteAllForRecipient = () => Promise.reject(boom)
     await expect(readMail(store, KIM._id)).rejects.toBe(boom)
     await expect(composeMail(store, ACTOR, 'kim')).rejects.toBe(boom)
-    await expect(sendMail(store, ACTOR, { recipient: 'kim', lines: ['a'] }, NOW)).rejects.toBe(boom)
+    await expect(
+      sendMail(store, ACTOR, { recipient: 'kim', lines: ['a'] }, NOW, createKeyedSerial()),
+    ).rejects.toBe(boom)
     await expect(deleteMail(store, KIM._id)).rejects.toBe(boom)
   })
 })

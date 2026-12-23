@@ -15,11 +15,11 @@ import { CHAT_TARGET_MAX, correlationIdFieldSchema } from './payloads.js'
  * 우편함 상한은 서버가, 줄 금지 문자 제거와 79바이트 절단은 클라이언트가 맡는다(D3·D7).
  */
 
-/** 받는 사람 우편함 상한 — 보내기 판정 기준(D3, 근사치 OQ2). */
+/** 받는 사람 우편함 상한 — 보내기 판정 기준(D3). 받는 사람별 차례로 정확히 지킨다. */
 export const MAILBOX_MAX_LETTERS = 20
 /** 한 보낸이가 한 받는 사람 앞에 쌓아 둘 수 있는 편지 상한 — 한 사람이 우편함을 다 채우지 못하게 한다. */
 export const MAIL_PER_SENDER_MAX = 5
-/** 읽기 한도 — 보내기 상한의 두 배라 경쟁으로 넘친 편지도 읽힌다(D3). */
+/** 읽기 한도 — 보내기 상한의 두 배라 상한이 근사이던 때 넘친 편지도 읽힌다(D3). */
 export const MAILBOX_READ_LIMIT = 40
 /** 편지 한 통의 최대 줄 수(D3). */
 export const MAIL_MAX_LINES = 40

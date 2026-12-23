@@ -1,5 +1,6 @@
 import { createBankLane, type BankLane } from '../bank/bankLane.js'
 import type { MailStore } from '../mail/mailStore.js'
+import { createKeyedSerial, type KeyedSerial } from '../util/keyedSerial.js'
 import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
 
 /**
@@ -9,6 +10,8 @@ import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
  * - `store`는 라이브 월드 묶음의 `mailStore` 그대로다(D8).
  * - `lane`은 조립 때 한 번 만든 우편 전용 직렬 레인이다 — 은행 레인(`createBankLane`)을 재사용하되 인스턴스는
  *   따로 둔다. 대기 상한은 은행과 같다(진행 1 + 대기 `BANK_LANE_MAX_QUEUED`).
+ * - `perRecipient`는 조립 때 한 번 만든 받는 사람별 차례다. 편지 확정의 개수 조회와 저장을 묶어 우편함 상한을
+ *   정확히 지킨다. `lane`은 보낸이로 나뉘어 서로 다른 보낸이를 막지 못하므로 따로 둔다(inbox-cap-exact 스펙 §3.2).
  * - `nowDate`는 편지 보낸 시각이다.
  *
  * 라우터 모듈을 import하지 않는다(순환 방지, `bankDeps.ts` 선례).
@@ -19,6 +22,7 @@ export type MailHandlerDeps = Pick<
 > & {
   readonly store: MailStore
   readonly lane: BankLane
+  readonly perRecipient: KeyedSerial
   readonly nowDate: () => Date
 }
 
@@ -42,6 +46,7 @@ export function assembleMailDeps(
     logger,
     store,
     lane,
+    perRecipient: createKeyedSerial(),
     nowDate: () => new Date(),
   }
 }

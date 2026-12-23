@@ -36,6 +36,7 @@ describe('assembleMailDeps', () => {
     expect(deps?.sendToCharacter).toBe(castDeps.sendToCharacter)
     expect(deps?.logger).toBe(castDeps.logger)
     expect(deps?.lane.isIdle('char-1')).toBe(true)
+    expect(deps?.perRecipient.size()).toBe(0)
   })
 
   it('레인 작업의 예상 밖 오류는 캐릭터 id와 함께 기록하고 레인을 멈추지 않는다', () => {
