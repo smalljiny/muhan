@@ -2,6 +2,7 @@ import { expect, vi, type Mock } from 'vitest'
 import { serverEventSchema, type ClientCommand, type ServerEvent } from 'shared'
 import { createBankLane } from '../../bank/bankLane.js'
 import type { MemoStore } from '../../memo/memoStore.js'
+import { createKeyedSerial } from '../../util/keyedSerial.js'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import {
   createLiveCharacterRegistry,
@@ -70,6 +71,7 @@ export function setupMemo(options: MemoSetupOptions = {}): MemoHarness {
         logger.error({ err, characterId }, 'lane')
       },
     }),
+    perRecipient: createKeyedSerial(),
     nowDate: () => NOW,
   }
   const handler = createMemoHandler(deps)

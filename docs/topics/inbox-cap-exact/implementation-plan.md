@@ -82,31 +82,32 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
   Refs #356
   ```
 
-### [ ] Story 2: 우편함의 상한을 정확히 지킨다
+### [x] Story 2: 우편함의 상한을 정확히 지킨다
 
 - **Type**: tdd
 - **Goal**: 여러 보낸이가 동시에 보내도 우편함은 20통을 넘지 않는다(G1).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for concurrent senders
+  - [x] T2.1 — Write failing tests for concurrent senders
     - 개수 조회가 늦게 풀리는 가짜 저장소에 19통을 두고 두 보낸이가 함께 보낸다.
-  - [ ] T2.2 — Run the limit check and the insert in one turn
+  - [x] T2.2 — Run the limit check and the insert in one turn
     - `packages/server/src/mail/mailService.ts`의 `sendMail`이 `KeyedSerial`을 마지막 필수 인자로 받는다. 받는 사람 찾기와 줄 없는 확정은 차례 밖에 둔다. `composeMail`, 읽기, 지우기는 바꾸지 않는다. 파일 머리의 근사라는 설명을 고친다.
-  - [ ] T2.3 — Create the runner when the mail deps are assembled
+  - [x] T2.3 — Create the runner when the mail deps are assembled
     - `packages/server/src/ws/mailDeps.ts`의 묶음에 `perRecipient`를 두고 `ws/handlers/mail.ts`가 넘긴다.
-  - [ ] T2.4 — Add a property test and a MongoDB test
+  - [x] T2.4 — Add a property test and a MongoDB test
     - 통합 테스트는 `ws/mailLiveWorld.integration.test.ts`의 준비 코드를 따른다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 19통에서 두 보낸이가 함께 보내면 하나는 `mail:sent`를, 하나는 `MAIL_TEXT.mailboxFull`을 받고 20통이 된다는 단언이 있다
-  - [ ] 한 사람의 저장이 실패해도 기다리던 다음 사람의 편지는 저장된다는 단언이 있다
-  - [ ] 받는 사람이 다르면 기다리지 않는다는 단언이 있다
-  - [ ] 없는 받는 사람과 줄 없는 확정은 앞 작업이 끝나지 않아도 답한다는 단언이 있다
-  - [ ] 임의의 시작 개수와 보낸이들에서 20통과 보낸이별 5통을 넘지 않는다는 property 단언이 있다
-  - [ ] 실제 MongoDB에서 서로 다른 보낸이의 편지를 한꺼번에 보내 정확히 20통이 된다는 단언이 있다
-  - [ ] `git diff HEAD -- $S/mail/mailService.ts`에서 `composeMail`, `readMail`, `deleteMail`의 본문이 바뀌지 않았다
-  - [ ] `grep -n '근사' $S/mail/mailService.ts` 출력 0줄(exit 1)
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 19통에서 두 보낸이가 함께 보내면 하나는 `mail:sent`를, 하나는 `MAIL_TEXT.mailboxFull`을 받고 20통이 된다는 단언이 있다
+  - [x] 한 사람의 저장이 실패해도 기다리던 다음 사람의 편지는 저장된다는 단언이 있다
+  - [x] 받는 사람이 다르면 기다리지 않는다는 단언이 있다
+  - [x] 없는 받는 사람과 줄 없는 확정은 앞 작업이 끝나지 않아도 답한다는 단언이 있다
+  - [x] 임의의 시작 개수와 보낸이들에서 20통과 보낸이별 5통을 넘지 않는다는 property 단언이 있다
+  - [x] 실제 MongoDB에서 서로 다른 보낸이의 편지를 한꺼번에 보내 정확히 20통이 된다는 단언이 있다
+  - [x] `git diff HEAD -- $S/mail/mailService.ts`에서 `composeMail`, `readMail`, `deleteMail`의 본문이 바뀌지 않았다
+  - [x] `grep -n '근사' $S/mail/mailService.ts` 출력 0줄(exit 1)
+  - [x] P-F·P-L·P-T 통과
+- **Done**: e2d6ca806484f3729756486289f9b818eee6c1a3
 - **Commit**: `fix(server): 여러 사람이 동시에 보내도 우편함 상한을 지킨다`
   ```
   Refs #356
