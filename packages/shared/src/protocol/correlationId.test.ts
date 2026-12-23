@@ -4,7 +4,8 @@ import { CORRELATION_ID_MAX, clientCommandSchema, correlationIdFieldSchema } fro
 
 /**
  * 상관 키 `id`의 전수 테스트(command-id-length-cap 스펙 §3.1). 명령을 손으로 적지 않고 clientCommandSchema에서
- * 직접 열거하므로, 새 명령이 상한 없는 `id`를 두면 여기서 실패한다. 이름을 적는 것은 `id`가 없는 명령뿐이다.
+ * 직접 열거하므로, 새 명령이 상한 없는 `id`를 두면 여기서 실패한다. 이름은 열거가 빠지지
+ * 않았는지 보는 확인에만 적고, 상한 단언에는 적지 않는다.
  */
 
 interface CommandBranch {

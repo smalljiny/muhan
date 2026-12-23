@@ -60,7 +60,8 @@ export const CORRELATION_ID_MAX = 64
 /**
  * 모든 명령이 쓰는 상관 키 필드(선택) — 새 명령의 `id`도 이것을 쓴다(correlationId.test.ts가 강제한다).
  * 개체를 가리키는 commandIdSchema와 상한은 같지만 따로 둔다. 상관 키는 서버가 뜻을 읽지 않고 되돌려 주기만
- * 하는 값이라 빈 문자열도 유효하다. 이벤트 쪽 `correlationId`는 서버가 만드는 값이라 좁히지 않는다.
+ * 하는 값이라 빈 문자열도 유효하다. 이벤트 쪽 `correlationId`는 좁히지 않는다 — 서버가 상한 안의 값만 싣고,
+ * 좁히면 클라이언트의 strict 파싱이 프레임 전체를 버리는 위험만 생긴다.
  */
 export const correlationIdFieldSchema = z.string().max(CORRELATION_ID_MAX).optional()
 

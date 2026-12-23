@@ -82,7 +82,7 @@ info:result { action: 'help'|'welcome', lines: string[≤200] }   // 상세는 h
 ```
 
 - compare·status의 빈 `target`은 스키마가 받는다. 인자 생략은 서버가 원문으로 거부한다.
-- time에 `target`·`ordinal`이 오면 라우터가 스키마 위반으로 `error{bad_payload}`를 돌려준다(`id`가 있으면 `correlationId`로 반향).
+- time에 `target`·`ordinal`이 오면 라우터가 스키마 위반으로 `error{bad_payload}`를 돌려준다(`id`가 64자 이하 문자열이면 `correlationId`로 반향).
 - 거부는 `error{rule_rejected, message: INFO_MESSAGES 원문}`이고 `id`를 `correlationId`로 반향한다(계획 P7). `info:result`는 상관 키를 싣지 않는다.
 - 라이브 상태·방을 해석하지 못하면 `error{internal}`이다.
 
