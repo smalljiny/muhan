@@ -168,22 +168,23 @@ git diff --exit-code "$MB" -- packages/client packages/shared/src/schema data "$
   Refs #411
   ```
 
-### [ ] Story 5: 허가와 탈퇴가 어긋난 상태를 남기지 않는다
+### [x] Story 5: 허가와 탈퇴가 어긋난 상태를 남기지 않는다
 
 - **Type**: tdd
 - **Goal**: 해체된 패거리의 허가와 소지금 상한을 넘는 허가를 거부하고, 알림을 만들지 못하면 상태를 바꾸지 않는다(G5·G6, 스펙 §3.7).
 - **Tasks**:
-  - [ ] T5.1 — Write failing tests for the rules
+  - [x] T5.1 — Write failing tests for the rules
     - 새 `$S/family/familyRules.goldCap.test.ts`: 받는 쪽이 `Number.MAX_SAFE_INTEGER`에 딱 맞으면 허가, 1을 넘으면 새 거부. 두목의 부족이 먼저다. 보조금 0이면 상한에서도 허가다.
-  - [ ] T5.2 — Write failing tests for the approve race and event order
+  - [x] T5.2 — Write failing tests for the approve race and event order
     - 새 `$S/ws/handlers/familyJoin.race.test.ts`: 행을 올린 뒤 해체되면 `approveNotApplicant`이고 두 사람의 금화·거울·마킹이 그대로이며 행이 남지 않는다. 문서를 다시 읽다 실패하면 신청 행이 신청 시각까지 돌아오고 `internal`이다. 그 사이 받는 쪽 소지금이 늘어 상한을 넘으면 되돌리고 거부한다. 이벤트 생성이 던지면 금화·거울이 그대로이고 행이 돌아온다. 탈퇴도 이벤트 생성이 던지면 금화가 그대로이고 가입 시각까지 돌아온다.
-  - [ ] T5.3 — Add the refusal text and implement both flows
+  - [x] T5.3 — Add the refusal text and implement both flows
     - `FAMILY_TEXT`에 `approveTargetGoldFull` 하나를 더한다. 원본에 없는 문구임을 주석과 `familyText.test.ts`의 원문 대조 예외에 적는다. `settleSubsidy`가 두 거부를 구별해 돌려준다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/family/familyRules.goldCap.test.ts src/ws/handlers/familyJoin.race.test.ts` exit 0
-  - [ ] `git diff --exit-code "$MB" -- "$S/ws/handlers/familyJoin.approve.test.ts" "$S/ws/handlers/familyLeave.test.ts"` exit 0(P-T로 고친 준비 코드가 있으면 그 내용을 기록하고 이 항목을 대신한다)
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/family/familyRules.goldCap.test.ts src/ws/handlers/familyJoin.race.test.ts` exit 0
+  - [x] `git diff --exit-code "$MB" -- "$S/ws/handlers/familyJoin.approve.test.ts" "$S/ws/handlers/familyLeave.test.ts"` exit 0(P-T로 고친 준비 코드가 있으면 그 내용을 기록하고 이 항목을 대신한다)
+  - [x] P-F·P-L 통과
+- **Done**: 65b2de08196bf75f427c996e30aaaca0fc2f0027
 - **Commit**: `fix(server): 해체된 패거리의 가입 허가와 소지금 초과를 막는다`
   ```
   허가하는 순간 운영자가 해체하면 보조금이 옮겨졌다. 행을 올린 뒤 패거리를 다시
