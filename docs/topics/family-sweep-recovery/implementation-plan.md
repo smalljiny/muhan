@@ -111,22 +111,23 @@ git diff --exit-code "$MB" -- packages/client packages/shared data "$S/ops" "$S/
   Refs #411
   ```
 
-### [ ] Story 3: 부팅에서 점검의 시작을 빠뜨리지 못하게 한다
+### [x] Story 3: 부팅에서 점검의 시작을 빠뜨리지 못하게 한다
 
 - **Type**: tdd
 - **Goal**: 표 캐시와 점검을 함께 시작하는 함수가 멈추는 함수를 돌려주고 종료 절차가 그것을 쓴다(G4, 스펙 §3.3).
 - **Tasks**:
-  - [ ] T3.1 — Write failing tests for the startup helper
+  - [x] T3.1 — Write failing tests for the startup helper
     - 새 파일 `$S/ws/familyUpkeep.test.ts`: 부르면 표를 바로 한 번 읽고 표와 점검의 주기 타이머가 하나씩 걸린다. 60초 차례에 어긋난 접속자가 정리된다. 표 읽기 실패와 점검 실패는 지금 문구로 기록된다. 돌려받은 함수를 부르면 두 타이머가 모두 걷히고, 여러 번 불러도 안전하다.
-  - [ ] T3.2 — Add the helper and use it at boot
+  - [x] T3.2 — Add the helper and use it at boot
     - 새 파일 `$S/ws/familyUpkeep.ts`에 함수를 두고 `$S/index.ts`의 시작과 종료 절차가 그것만 쓴다. 시작 순서와 기록 문구는 그대로다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ws/familyUpkeep src/ws/familySweep` exit 0
-  - [ ] `grep -nE 'directory\.(start|stop)|familySweep|createFamilySweep' packages/server/src/index.ts` 출력 0줄(exit 1)
-  - [ ] `index.ts`에서 시작 호출을 지우면 `pnpm --filter server exec tsc --noEmit`이 실패하는 것을 확인하고 되돌린 기록이 로컬 폴더에 있다
-  - [ ] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/ws/familyUpkeep src/ws/familySweep` exit 0
+  - [x] `grep -nE 'directory\.(start|stop)|familySweep|createFamilySweep' packages/server/src/index.ts` 출력 0줄(exit 1)
+  - [x] `index.ts`에서 시작 호출을 지우면 `pnpm --filter server exec tsc --noEmit`이 실패하는 것을 확인하고 되돌린 기록이 로컬 폴더에 있다
+  - [x] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다
+  - [x] P-F·P-L 통과
+- **Done**: 459132ede48c1c393d9860241bdac145aab78234
 - **Commit**: `refactor(server): 패거리 표와 소속 점검을 함께 시작하고 멈춘다`
   ```
   부팅에서 점검 시작을 빠뜨려도 알려 주는 검사가 없었다. 종료 절차가 시작이
