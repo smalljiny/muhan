@@ -111,6 +111,7 @@ describe('projectCombatRound', () => {
       damage: 0,
       critical: false,
       fumble: false,
+      expDrained: null,
     })
   })
 
@@ -123,6 +124,7 @@ describe('projectCombatRound', () => {
       damage: 0,
       critical: false,
       fumble: false,
+      expDrained: null,
     })
   })
 
@@ -140,6 +142,7 @@ describe('projectCombatRound', () => {
       damage: 12,
       critical: true,
       fumble: false,
+      expDrained: null,
     })
   })
 

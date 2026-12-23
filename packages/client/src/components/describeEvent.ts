@@ -3,9 +3,10 @@
 // 요약하고(직렬화하지 않는다), 그 밖의 타입은 원시 JSON을 그대로 돌려준다.
 //
 // combat:round도 직렬화하지 않고 `[전투] <몬스터 이름>` 뒤에 ` · `로 세그먼트를 이어 한 줄로 요약한다.
-// 세그먼트 순서는 피격 → 반격 → 처치 → 사망이며, 해당 사항이 없는 세그먼트는 생략한다.
+// 세그먼트 순서는 피격 → 경험치 흡수 → 반격 → 처치 → 사망이며, 해당 사항이 없는 세그먼트는 생략한다.
 // - received: 근접 명중 `피격 <damage>`(치명타면 `피격 <damage> 치명`), 근접 빗맞음 `피격 빗나감`,
 //   시전 `주문 <damage>`, null이면 생략. 몬스터의 근접 실수(fumble)는 빗맞음이므로 `피격 빗나감`으로 쓴다.
+// - 경험치 흡수와 방 통지 combat:drainObserved의 문구는 describeExpDrain.ts가 맡는다.
 // - counter: 명중 `반격 <damage>`, 실수(fumble) `반격 불발`, 빗맞음 `반격 빗나감`, null이면 생략.
 // - monsterDied면 `처치`, youDied면 `사망`.
 // 방의 몬스터 목록은 이 이벤트로 고치지 않는다 — 방 상태의 출처는 world:room 스냅샷뿐이다(D12).
@@ -174,6 +175,7 @@ import { describeItemEvent } from './describeItemEvent'
 import { describeGiveEvent } from './describeGiveEvent'
 import { describeMailEvent } from './describeMailEvent'
 import { describeGroupEvent } from './describeGroupEvent'
+import { describeDrainObserved, describeExpDrained } from './describeExpDrain'
 import { describeFamilyEvent } from './describeFamilyEvent'
 import { describeMarriageEvent } from './describeMarriageEvent'
 import { describeQuestEvent } from './describeQuestEvent'
@@ -366,6 +368,9 @@ function describeCombatEvent(
   if (event.type === 'combat:aggro') {
     return describeCombatAggro(event, selfCharacterId)
   }
+  if (event.type === 'combat:drainObserved') {
+    return describeDrainObserved(event)
+  }
   if (event.type === 'combat:flee') {
     return describeCombatFlee(event)
   }
@@ -438,6 +443,7 @@ function describeCombatRound(event: CombatRoundEvent): string {
   const segments = [
     `[전투] ${event.creatureName}`,
     describeReceived(event.received),
+    describeExpDrained(event.received),
     describeCounter(event.counter),
     event.monsterDied ? '처치' : null,
     event.youDied ? '사망' : null,

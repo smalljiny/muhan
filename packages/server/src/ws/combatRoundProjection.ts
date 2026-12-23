@@ -12,7 +12,7 @@ export interface RoundVitals {
 
 /**
  * 라운드 보고서에서 계산한 통지 대상 집합(스펙 §2 G2 표). 모든 집합은 새로 만든 것이며 삽입 순서가
- * 결정적이다(표적 → 반격 순서, statsBefore 순서 → playerDeaths 순서 → 경험치 수령자 순서).
+ * 결정적이다(표적 → 반격 순서, statsBefore 순서 → playerDeaths 순서 → 흡수당한 표적 → 경험치 수령자 순서).
  */
 export interface RoundAudience {
   /** 라운드 수신자 — 표적 ∪ 반격을 굴린 플레이어(중복 제거). `combat:round` 1건씩. */
@@ -21,7 +21,7 @@ export interface RoundAudience {
   readonly statsChanged: ReadonlySet<string>
   /** 되쓰기 대상 — 상태 변경자 중 사망하지 않은 플레이어(사망자는 사망 seam이 이미 되썼다). */
   readonly survivorsToWriteBack: ReadonlySet<string>
-  /** `character:stats` 수신자 — 상태 변경자 ∪ 경험치 수령자, 1인 1건. */
+  /** `character:stats` 수신자 — 상태 변경자 ∪ 흡수로 경험치를 잃은 표적 ∪ 경험치 수령자, 1인 1건. */
   readonly statsRecipients: ReadonlySet<string>
 }
 
@@ -38,10 +38,13 @@ function toStrike(outcome: AttackOutcome): StrikeResult {
   }
 }
 
-/** 표적에 대한 몬스터 행동을 `received` 와이어 값으로 바꾼다. */
-function toReceived(incoming: IncomingAction): CombatRoundEvent['received'] {
+/** 표적에 대한 몬스터 행동을 `received` 와이어 값으로 바꾼다. 흡수는 근접에만 있다. */
+function toReceived(
+  incoming: IncomingAction,
+  expDrained: number | null,
+): CombatRoundEvent['received'] {
   if (incoming.kind === 'cast') return { kind: 'cast', damage: incoming.damage }
-  return { kind: 'melee', ...toStrike(incoming.outcome) }
+  return { kind: 'melee', ...toStrike(incoming.outcome), expDrained }
 }
 
 /**
@@ -61,7 +64,8 @@ export function projectCombatRound(
     type: 'combat:round',
     creatureInstanceId: report.creature.instanceId,
     creatureName: report.creature.name,
-    received: recipientId === report.targetId ? toReceived(report.incoming) : null,
+    received:
+      recipientId === report.targetId ? toReceived(report.incoming, report.expDrained) : null,
     counter: counter === undefined ? null : toStrike(counter.outcome),
     monsterDied: report.monsterDied,
     youDied: report.playerDeaths.includes(recipientId),
@@ -107,7 +111,9 @@ export function computeRoundAudience(
   const survivorsToWriteBack = new Set(
     [...statsChanged].filter((characterId) => !dead.has(characterId)),
   )
-  const statsRecipients = new Set<string>([...statsChanged, ...awarded])
+  // 피해가 0이어도 경험치가 줄었으면 새 값을 알려야 한다.
+  const drained = (report.expDrained ?? 0) > 0 ? [report.targetId] : []
+  const statsRecipients = new Set<string>([...statsChanged, ...drained, ...awarded])
   return {
     roundRecipients,
     statsChanged,

@@ -43,7 +43,7 @@ git diff --exit-code "$MB" -- data "$S/save" "$S/repo" "$S/family" "$S/ws/fsm" "
 
 ### P-T 기존 테스트
 
-기존 단언을 지우지 않는다. `combat:round`의 `melee` 리터럴과 라운드 보고서 리터럴에는 `expDrained: null`만 더한다. 버전을 고정한 단언은 새 번호로 고친다.
+기존 단언을 지우지 않는다. `combat:round`의 `melee` 리터럴과 라운드 보고서 리터럴에는 `expDrained: null`만 더한다. 버전을 고정한 단언은 새 번호로 고친다. `ServerEvent` 타입을 모두 나열한 분류표에 새 타입 키를 추가한다. 이때 기존 키와 값은 바꾸지 않는다.
 
 ### P-X 계획 밖 변경
 
@@ -63,28 +63,29 @@ git diff --exit-code "$MB" -- data "$S/save" "$S/repo" "$S/family" "$S/ws/fsm" "
 
 ## Story List
 
-### [ ] Story 1: 흡수가 경험치와 숙련을 뺀다
+### [x] Story 1: 흡수가 경험치와 숙련을 뺀다
 
 - **Type**: tdd
 - **Goal**: 흡수가 반격과 사망보다 먼저 라이브 문서에 반영된다(G1·G2, 스펙 §3.1·§3.2).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for the combat tick seam
+  - [x] T1.1 — Write failing tests for the combat tick seam
     - 새 `$S/combat/combatTick.expDrain.test.ts`. `makeDeps`에 선택 `drainExperience`를 더해 쓴다.
     - 발동하면 표적 id와 굴린 양으로 한 번, 반격 굴림보다 먼저 불린다. 보고서의 `expDrained`가 반환값이다(양수와 0). 반격으로 몬스터가 죽은 라운드와 표적이 죽는 라운드에서도 불리고, 사망 seam보다 먼저다.
     - 게이트 실패·빗맞음·브레스·시전·매혹·사망 취소 표적에서는 불리지 않고 `expDrained`가 `null`이다. seam이 없으면 발동해도 `null`이고, 있을 때와 없을 때의 굴림 횟수와 인자가 같다.
-  - [ ] T1.2 — Add the seam to the combat tick
+  - [x] T1.2 — Add the seam to the combat tick
     - `$S/combat/combatTick.ts`: `CombatTickDeps`의 선택 `drainExperience(characterId, rolled) => number`, `CombatRoundReport`의 필수 `expDrained: number | null`. 표적 행동이 정해진 뒤 반격 루프 앞에서 부른다. 시전 치사 분기는 `null`로 보고한다. 파일이 길어지므로 판정은 작은 함수로 뗀다.
     - `specialAttack.ts`와 `resolveAttack.ts`의 "차감은 후속"·"substrate gap" 주석을 지금 동작으로 고친다. 큰 수 상한은 그대로 두고 실제 상한이 seam에 있음을 적는다.
-  - [ ] T1.3 — Write failing tests for the deduction
+  - [x] T1.3 — Write failing tests for the deduction
     - 새 `$S/ws/experienceDrain.test.ts`: 경험치가 충분할 때, 굴린 양보다 적을 때, 0일 때(문서·저장 표시 불변). 줄어든 숙련이 `lowerProficiency` 결과와 같고, 등록돼 있던 같은 전투상태 객체에 환산값과 영역이 들어가며 THAC0와 HP는 그대로다. 라이브 엔트리가 없으면 0이다. 등록이 던지면 0이고 저장 표시가 없다. 동기화가 던져도 저장 표시를 하고 실제로 뺀 양을 돌려준다. 어떤 경우에도 던지지 않는다.
-  - [ ] T1.4 — Implement and wire the deduction
+  - [x] T1.4 — Implement and wire the deduction
     - 새 `$S/ws/experienceDrain.ts`의 `createExperienceDrain`. 라이브 읽기와 계산도 예외 격리 안에 둔다. 단계 순서는 `weaponGrowth.ts`처럼 등록 → 전투상태 동기화 → 저장 표시다. `$S/ws/tickHandlerWiring.ts`가 `createWeaponGrowth`와 같은 재료로 꽂는다.
-  - [ ] T1.5 — Prove the order through the real wiring
+  - [x] T1.5 — Prove the order through the real wiring
     - 새 `$S/ws/creatureTickLiveWorld.expDrain.integration.test.ts`. 기존 testutil로 흡수와 치사 타격이 한 라운드에 나게 굴림을 정한다. 사망 뒤 경험치와 숙련이 "흡수 → 사망 손실" 순서로 직접 계산한 값과 같고, 반대 순서로 계산한 값과는 다른 입력을 고른다. 저장 표시한 문서와 라이브 문서의 경험치·숙련이 같다. 죽지 않은 라운드도 본다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/combat/combatTick.expDrain.test.ts src/ws/experienceDrain.test.ts src/ws/creatureTickLiveWorld.expDrain.integration.test.ts src/combat/combatTick.test.ts src/combat/specialAttack.test.ts src/combat/resolveAttack.test.ts` exit 0
-  - [ ] P-F·P-L 통과, `specialAttack.ts`·`resolveAttack.ts`의 diff가 주석 줄뿐이다
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/combat/combatTick.expDrain.test.ts src/ws/experienceDrain.test.ts src/ws/creatureTickLiveWorld.expDrain.integration.test.ts src/combat/combatTick.test.ts src/combat/specialAttack.test.ts src/combat/resolveAttack.test.ts` exit 0
+  - [x] P-F·P-L 통과, `specialAttack.ts`·`resolveAttack.ts`의 diff가 주석 줄뿐이다
+- **Done**: d0ce66232cdc0505d072221608ea1c462a39c3b5
 - **Commit**: `feat(server): 몬스터의 흡수가 경험치와 숙련을 뺀다`
   ```
   흡수 능력이 있는 몬스터가 때리면 원본처럼 9% 확률로 경험치를 잃고, 같은 양으로
@@ -115,7 +116,7 @@ git diff --exit-code "$MB" -- data "$S/save" "$S/repo" "$S/family" "$S/ws/fsm" "
   - [ ] `pnpm --filter server exec vitest run src/ws/combatRoundNotifier.expDrain.test.ts src/ws/combatRoundNotifier.test.ts src/ws/combatRoundProjection.test.ts` exit 0
   - [ ] `pnpm --filter client exec vitest run src/components/describeEvent.expDrain.test.ts src/components/combatLogFilter.test.ts src/transport/errorLifetime.test.ts` exit 0
   - [ ] `PROTOCOL_VERSION`이 `origin/develop`의 값 + 1이다
-  - [ ] P-F·P-L 통과, 고친 기존 테스트의 diff가 P-T의 두 경우뿐이다
+  - [ ] P-F·P-L 통과, 고친 기존 테스트의 diff가 P-T의 세 경우뿐이다
 - **Commit**: `feat(shared): 경험치 흡수를 본인과 같은 방에 알린다`
   ```
   맞은 사람은 전투 요약에서 잃은 경험치를 보고, 같은 방 사람은 흡수당했다는 사실을

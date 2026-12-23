@@ -66,7 +66,14 @@ describe('describeEvent combat:round', () => {
     }
   }
 
-  const MELEE = { kind: 'melee', hit: true, damage: 12, critical: false, fumble: false } as const
+  const MELEE = {
+    kind: 'melee',
+    hit: true,
+    damage: 12,
+    critical: false,
+    fumble: false,
+    expDrained: null,
+  } as const
   const COUNTER = { hit: true, damage: 5, critical: false, fumble: false } as const
 
   afterEach(() => {

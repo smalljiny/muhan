@@ -17,6 +17,7 @@ import {
   REVIVE,
   RICH_EXP,
   monster,
+  only,
   player,
   useTrackedHarness,
 } from './creatureTickLiveWorld.testutil.js'
@@ -28,6 +29,7 @@ import { flagsHex } from '../world/roomFixtures.testutil.js'
 /** 경험치 흡수 통합 — 프로덕션 조립에서 차감이 같은 라운드의 사망 손실보다 먼저 반영된다(스펙 G2). */
 
 const P = 'char-p'
+const OBSERVER = 'char-o'
 /** MENEDR 게이트 `rng(1,100) < 10`을 통과하는 굴림. */
 const GATE_PASS = 1
 /** 127레벨은 q=32라 32개의 5면 주사위에 160을 더한다. 모두 최댓값이면 320이다. */
@@ -77,9 +79,11 @@ async function fight({ seed, creature = {}, counter = [MISS] }: Fight) {
   })
   const h = harness({
     arenaCreatures: [m],
-    seeds: [player(P, '갑돌', ARENA, seed)],
+    seeds: [player(P, '갑돌', ARENA, seed), player(OBSERVER, '을순', ARENA)],
   })
   await h.enter(P)
+  await h.enter(OBSERVER)
+  h.clearSent()
   const before = h.live(P)
   const state = h.state(P)
 
@@ -117,6 +121,22 @@ describe('몬스터의 경험치 흡수 — 프로덕션 조립 경로', () => {
     })
     expect(live.experience).toBe(RICH_EXP - DRAINED + 1000)
     expect(saved.experience).toBe(live.experience)
+  })
+
+  it('본인은 잃은 양과 새 경험치를, 방의 다른 사람은 흡수 사실만 받는다', async () => {
+    const { h } = await fight({ seed: { ...SEED, hpCurrent: 40 } })
+
+    const own = h.eventsFor(P)
+    expect(only(own, 'combat:round').received).toMatchObject({ kind: 'melee', expDrained: DRAINED })
+    expect(only(own, 'character:stats').experience).toBe(RICH_EXP - DRAINED)
+    expect(own.map(({ type }) => type)).not.toContain('combat:drainObserved')
+    expect(h.eventsFor(OBSERVER)).toEqual([
+      {
+        type: 'combat:drainObserved',
+        creature: { instanceId: `${ARENA}:c0`, name: '이시스' },
+        target: { characterId: P, name: '갑돌' },
+      },
+    ])
   })
 
   it('죽지 않은 라운드는 흡수만 반영하고 전투상태의 숙련을 맞춘다', async () => {

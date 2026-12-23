@@ -185,6 +185,7 @@ describe('혼동 효과 소비 — 몬스터 근접 피해 /3', () => {
       damage: expected,
       critical: false,
       fumble: false,
+      expDrained: null,
     })
     expect(round.received).not.toMatchObject({ damage: unbefuddled })
     expect(hpBefore - h.state(A).hpCurrent).toBe(expected)
@@ -212,6 +213,7 @@ describe('혼동 효과 소비 — 몬스터 근접 피해 /3', () => {
       damage: unbefuddled,
       critical: false,
       fumble: false,
+      expDrained: null,
     })
     expect(hpBefore - h.state(A).hpCurrent).toBe(unbefuddled)
   })
@@ -248,6 +250,7 @@ describe('이혼대법 효과 소비 — 매혹한 시전자 대상 시전·근�
       damage: 0,
       critical: false,
       fumble: false,
+      expDrained: null,
     })
     expect(h.state(A).hpCurrent).toBe(hpBefore)
     expect(F_ISSET(victimOf(h).flags, MCHARM)).toBe(true)

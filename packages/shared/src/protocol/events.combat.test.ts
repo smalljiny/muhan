@@ -218,7 +218,14 @@ describe('serverEventSchema (전투 이벤트)', () => {
 
   describe('combat:round', () => {
     /** 근접 피격 형태의 received. */
-    const meleeReceived = { kind: 'melee', hit: true, damage: 12, critical: false, fumble: false }
+    const meleeReceived = {
+      kind: 'melee',
+      hit: true,
+      damage: 12,
+      critical: false,
+      fumble: false,
+      expDrained: null,
+    }
     /** 시전 피격 형태의 received. */
     const castReceived = { kind: 'cast', damage: 9 }
     /** 반격 결과. */

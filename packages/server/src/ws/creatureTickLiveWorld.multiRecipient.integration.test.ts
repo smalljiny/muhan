@@ -74,6 +74,7 @@ describe('다인 라운드 와이어 값 — 프로덕션 조립 경로', () => 
       damage: 0,
       critical: false,
       fumble: false,
+      expDrained: null,
     })
     expect(tRound.counter).toEqual({ hit: false, damage: 0, critical: false, fumble: false })
     expect(cRound.received).toBeNull()
@@ -115,6 +116,7 @@ describe('다인 라운드 와이어 값 — 프로덕션 조립 경로', () => 
       damage: tDamage,
       critical: false,
       fumble: false,
+      expDrained: null,
     })
     expect(h.eventsFor(T).map((e) => e.type)).toEqual(['combat:round', 'character:stats'])
   })
