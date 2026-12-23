@@ -14,8 +14,9 @@ import { correlationIdFieldSchema } from './payloads.js'
  * 판정 분담(D6): 클라이언트가 `~!` → 이름 14바이트를 로컬 거부하고, 서버 핸들러가 중복 → "이름 본문"
  * 70바이트 → 50개 순서로 판정한다. 스키마는 클라이언트 몫(`~!`·14바이트)을 다시 막고, 70바이트 판정은
  * 표와 순서가 필요해 넣지 않는다. 문자 위생(D18)은 정의 이름에 이름 금지 문자, 본문에 본문 금지 문자를
- * 거부한다. 캐릭터 문서와 `alias:table`의 이름은 구조·길이만, 삭제 이름은 길이만 본다 — 금지 집합이 넓어져도
- * 저장된 줄임말을 로드하고 지울 수 있다(stored-name-rule-gaps 스펙 §3.2).
+ * 거부한다. 캐릭터 문서와 `alias:table`은 이름의 구조·길이와 본문의 길이만, 삭제 이름은 길이만 본다 — 금지
+ * 집합이 넓어져도 저장된 줄임말을 로드하고 지울 수 있다(stored-name-rule-gaps 스펙 §3.2,
+ * stored-alias-body-rule 스펙 §3.1).
  */
 
 /** 캐릭터당 줄임말 최대 개수(`alias.c:15` MAX_ALIAS). */
@@ -83,17 +84,19 @@ export const aliasNameSchema = storedAliasNameSchema.refine(
   '줄임말 이름에 금지 문자가 있다',
 )
 
-/** 줄임말 본문 — 1~256자, 본문 금지 문자 없음(ZWNJ·ZWJ는 허용). */
-export const aliasBodySchema = z
-  .string()
-  .min(1)
-  .max(ALIAS_BODY_MAX)
-  .refine((body) => !containsForbiddenChatChars(body), '줄임말 본문에 금지 문자가 있다')
+// 저장된 줄임말 본문 — 1~256자.
+const storedAliasBodySchema = z.string().min(1).max(ALIAS_BODY_MAX)
+
+/** 정의 명령의 줄임말 본문 — 저장 본문 규칙에 본문 금지 문자 없음을 더한다(ZWNJ·ZWJ는 허용). */
+export const aliasBodySchema = storedAliasBodySchema.refine(
+  (body) => !containsForbiddenChatChars(body),
+  '줄임말 본문에 금지 문자가 있다',
+)
 
 /** 줄임말 한 항목 — 와이어 표와 캐릭터 문서가 같은 저장 규칙을 쓴다. */
 export const aliasEntrySchema = z.strictObject({
   name: storedAliasNameSchema,
-  body: aliasBodySchema,
+  body: storedAliasBodySchema,
 })
 export type AliasEntry = z.infer<typeof aliasEntrySchema>
 
@@ -105,6 +108,7 @@ export const aliasListCommandSchema = z.strictObject({
 
 export const aliasDefineCommandSchema = aliasEntrySchema.extend({
   name: aliasNameSchema,
+  body: aliasBodySchema,
   type: z.literal('alias:define'),
   id: correlationIdFieldSchema,
 })

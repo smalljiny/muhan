@@ -736,7 +736,7 @@ if (!isCurrentBinding || ctx.closed) break   // 조용히 무시, idle 재-arm �
 4. `permission.check(command, actor)`가 false이면 `error{forbidden}`(E3-4). 검증을 통과한 명령(`parseResult.data`)만 권한 판정에 넘긴다. 순서는 payload 검증 다음, 핸들러 이전이다. E3 permissive 어댑터는 항상 allow하므로 지금 이 레이어는 inert다(회귀 없음).
 5. `permission.check`나 `handler(command, actor)`가 throw하면 `error{internal}`. 권한 판정과 핸들러의 예외를 같은 try/catch 격리 경계에서 잡아 소켓을 살려 둔다. `check`가 false를 반환하면 `forbidden`, throw하면 `internal`로 구분한다. throw하는 실제 어댑터(E5)의 예외가 dispatch 밖으로 빠져나가 correlationId를 잃지 않게 하려는 격리다.
 
-상관 키 `id`는 type 판별 직후, payload 검증 전에 `readStringField`로 꺼낸다(빈 문자열도 유효하므로 `typeof`로 판별). 그래서 `bad_payload`·`forbidden`·`internal` 응답에도 상관 키를 실어, 클라이언트가 어느 요청이 실패했는지 짝지을 수 있다. `unknown_type`은 type 판별 이전 단계라 상관 키를 싣지 않는다. `errorEvent()`는 `correlationId`가 있을 때만 키를 넣는다(undefined 키 금지).
+상관 키 `id`는 type 판별 직후, payload 검증 전에 `readEchoableId`로 꺼낸다(빈 문자열도 유효하므로 `typeof`로 판별). 그래서 `bad_payload`·`forbidden`·`internal` 응답에도 상관 키를 실어, 클라이언트가 어느 요청이 실패했는지 짝지을 수 있다. `unknown_type`은 type 판별 이전 단계라 상관 키를 싣지 않는다. `makeErrorEvent()`는 `correlationId`가 있을 때만 키를 넣는다(undefined 키 금지).
 
 **상관 키의 상한** (#338) — `id`는 64자까지 받는다. 넘으면 스키마가 거부하고, 라우터도 검증 전에 꺼낸 값을 없는 것으로 보므로 응답은 `correlationId` 없는 `error{bad_payload}` 하나다. 핸들러는 부르지 않는다. 캐릭터를 고르기 전 단계의 명령(`session:reply`·`session:selectCharacter`)은 라우터 대신 세션 FSM이 검증하므로 `correlationId` 없는 `error{session_state}`로 거부된다. 64자를 넘는 `id`를 보낸 쪽은 실패를 요청과 짝지을 수 없다.
 

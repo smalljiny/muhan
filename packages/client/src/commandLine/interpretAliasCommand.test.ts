@@ -1,8 +1,13 @@
 // 줄·줄임말 입력 해석 표 테스트(command-aliases 스펙 §1.1.1·§3.3, D6·D8·D19, 계획 OQ8·OQ9).
 // interpretCommandLine을 거쳐 SOV 입력(마지막 단어가 동사)으로 목록·삭제·정의·로컬 거부를 고정한다.
 // 원문 문구는 `alias.c`(iconv -f euc-kr)에서 리터럴로 옮겼다.
-import { describe, expect, it } from 'vitest'
+import { aliasDeleteCommandSchema } from 'shared/protocol'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { interpretCommandLine } from './interpretCommandLine.js'
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 describe('interpretAliasCommand (interpretCommandLine 경유)', () => {
   it.each([['줄'], ['줄임말'], ['줄임']])('%j는 목록 명령이다(alias.c:162)', (line) => {
@@ -93,6 +98,20 @@ describe('interpretAliasCommand (interpretCommandLine 경유)', () => {
     },
   ])('$input 은 $line 문구로 로컬 거부한다', ({ input, message }) => {
     expect(interpretCommandLine(input)).toStrictEqual({ kind: 'reject', message })
+  })
+
+  // 토크나이저는 빈 이름을 만들지 않고 긴 이름은 바이트 폭에서 먼저 걸려, 입력란으로는 스키마 거부에 닿지 못한다.
+  // 그래서 스키마의 실제 거부 결과(빈 이름)를 감시로 돌려준다.
+  it('삭제 이름을 명령 스키마가 거부하면 :191 문구로 로컬 거부한다', () => {
+    const rejected = aliasDeleteCommandSchema.safeParse({ type: 'alias:delete', name: '' })
+    expect(rejected.success).toBe(false)
+    const safeParse = vi.spyOn(aliasDeleteCommandSchema, 'safeParse').mockReturnValue(rejected)
+
+    expect(interpretCommandLine('공 줄')).toStrictEqual({
+      kind: 'reject',
+      message: '그 이름으로 설정된 줄임말이 없습니다.',
+    })
+    expect(safeParse).toHaveBeenCalledWith({ type: 'alias:delete', name: '공' })
   })
 
   it('`줄.`은 말하기라 방 말하기다', () => {

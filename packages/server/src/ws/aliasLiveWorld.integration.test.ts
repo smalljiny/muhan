@@ -1,6 +1,12 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { WebSocket } from 'ws'
-import { PROTOCOL_VERSION, serverEventSchema, type AliasEntry, type ServerEvent } from 'shared'
+import {
+  PROTOCOL_VERSION,
+  characterSchema,
+  serverEventSchema,
+  type AliasEntry,
+  type ServerEvent,
+} from 'shared'
 import { loadWorldGraph } from '../world/worldGraph.js'
 import { createInstanceIdAllocator } from '../world/spawn.js'
 import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
@@ -44,7 +50,10 @@ import { createCommandRegistry, dispatch } from './router.js'
 const SEED_ALIASES: AliasEntry[] = [{ name: 'ㄱ', body: '북' }]
 const DEFINED: AliasEntry = { name: 'ㅂ', body: '$1 버려' }
 
-/** 다계정 하네스와 같은 조립 — 묶음의 `markDirty`를 함께 돌려준다. */
+/**
+ * 다계정 하네스와 같은 조립 — 묶음의 `markDirty`를 함께 돌려준다. `findById`는 실제 저장소처럼 읽을 때
+ * 문서를 `characterSchema`로 검증한다.
+ */
 function makeAliasApp(accounts: readonly LiveAccount[]) {
   const byId = new Map(accounts.map((a) => [a.character._id, a.character]))
   const markDirty = vi.fn<LiveWorldWiringBundle['markDirty']>()
@@ -52,7 +61,8 @@ function makeAliasApp(accounts: readonly LiveAccount[]) {
     worldGraph: loadWorldGraph(),
     liveRegistry: createLiveCharacterRegistry(),
     characterRepo: {
-      findById: (id) => Promise.resolve(byId.get(id) ?? null),
+      findById: (id) =>
+        Promise.resolve(byId.get(id) ?? null).then((doc) => doc && characterSchema.parse(doc)),
       hydrateInventory: () => Promise.resolve([]),
     },
     spawnTemplates: new Map(),
@@ -181,6 +191,38 @@ describe('줄임말 실소켓 — 진입 동기화와 정의(OQ1)', () => {
     })
 
     await shutdownApp(app, [second.ws])
+  })
+
+  it('본문에 금지 문자가 든 줄임말이 저장된 캐릭터가 접속해 표를 받고 그 항목을 지운다', async () => {
+    const stored: AliasEntry[] = [{ name: 'ㅁ', body: '공\u0007\u202E\u200B격' }, ...SEED_ALIASES]
+    // 픽스처도 스키마를 거치므로 저장된 값은 그 뒤에 얹는다 — 검증은 접속할 때의 findById가 한다.
+    const base = liveAccount('alias-c', '다솜')
+    const acc: LiveAccount = { ...base, character: { ...base.character, aliases: stored } }
+    const { app, markDirty } = makeAliasApp([acc])
+    await app.ready()
+
+    const { ws, events } = await enterAndSync(app, acc)
+    expect(events.find((e) => e.type === 'alias:table')).toEqual({
+      type: 'alias:table',
+      reason: 'sync',
+      entries: stored,
+    })
+
+    markDirty.mockClear()
+    const from = events.length
+    ws.send(JSON.stringify({ type: 'alias:delete', name: 'ㅁ', id: 'x1' }))
+    expect(await nextTable(events, from)).toEqual({
+      type: 'alias:table',
+      reason: 'deleted',
+      entries: SEED_ALIASES,
+    })
+    expect(markDirty).toHaveBeenCalledWith(
+      'characters',
+      acc.character._id,
+      expect.objectContaining({ aliases: SEED_ALIASES }),
+    )
+
+    await shutdownApp(app, [ws])
   })
 })
 
