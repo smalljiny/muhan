@@ -172,6 +172,33 @@ describe('MemoRepository (integration)', () => {
     })
   })
 
+  describe('countFromSender', () => {
+    it('받는 사람과 보낸이가 모두 맞는 메모만 센다', async () => {
+      expect(await repo.countFromSender('char-a', 'char-s')).toBe(0)
+      for (let i = 0; i < 3; i++) await repo.insertMemo(makeMemo())
+      // 같은 보낸이가 다른 사람에게, 다른 보낸이가 같은 사람에게, 두 id를 맞바꾼 메모
+      await repo.insertMemo(makeMemo({ recipientId: 'char-b' }))
+      await repo.insertMemo(makeMemo({ senderId: 'char-t' }))
+      await repo.insertMemo(makeMemo({ recipientId: 'char-s', senderId: 'char-a' }))
+
+      expect(await repo.countFromSender('char-a', 'char-s')).toBe(3)
+      expect(await repo.countFromSender('char-b', 'char-s')).toBe(1)
+      expect(await repo.countFromSender('char-a', 'char-t')).toBe(1)
+    })
+
+    const invalidIds: ReadonlyArray<{ name: string; value: unknown }> = [
+      { name: "{ $ne: '' } 객체", value: { $ne: '' } },
+      { name: '빈 문자열', value: '' },
+      { name: 'undefined', value: undefined },
+    ]
+
+    it.each(invalidIds)('두 id 각각 $name이면 throw한다', async ({ value }) => {
+      const id = value as string
+      await expect(repo.countFromSender(id, 'char-s')).rejects.toThrow()
+      await expect(repo.countFromSender('char-a', id)).rejects.toThrow()
+    })
+  })
+
   describe('deleteDelivered', () => {
     beforeEach(async () => {
       const seeded = new MemoRepository(db, queuedIds(['a-1', 'a-2', 'a-3', 'b-1']))

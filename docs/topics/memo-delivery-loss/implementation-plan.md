@@ -62,25 +62,26 @@ P-T의 세 경우 말고 기존 단언이 깨지거나, P-F 파일을 고쳐야 
 
 ## Story List
 
-### [ ] Story 1: 보내지 못한 메모를 남긴다
+### [x] Story 1: 보내지 못한 메모를 남긴다
 
 - **Type**: tdd
 - **Goal**: 서버가 버린 송신 뒤에는 메모를 지우지 않고, 끝난 배치의 편지 조회를 하지 않는다(G1·G3, 스펙 §3.1·§3.3).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for the send result
+  - [x] T1.1 — Write failing tests for the send result
     - `$S/ws/safeSend.test.ts`에 새 사례를 더한다. OPEN이 아님·버퍼 상한 초과·`send`의 동기 예외는 `false`, `send`를 부르면 `true`. 콜백으로 오는 오류는 `send`를 불렀으므로 `true`이고 지금처럼 소켓을 닫고 기록한다.
     - `$S/ws/memoNoticeWiring.test.ts`: 바인딩과 소켓이 있어도 `safeSend`가 `false`면 `createSendToCharacter`가 `false`를 돌려준다. 실제 `createSafeSend`·`createSendToCharacter`·`deliverMemos`를 잇고 가짜 소켓만 바꿔, 닫히는 중인 소켓과 버퍼가 찬 소켓에서 `deleteDelivered`가 0회이고 열린 소켓에서 1회인지 본다.
     - `$S/ws/mailNoticeWiring.test.ts`: 소켓이 버려 남은 메모를 다음 새 배치가 전달하고 지운다. 메모 전달을 기다리는 사이 레지스트리에서 빠지면 `hasLetters`가 0회다. 기다리는 사이 나갔다 다시 배치되면 새 배치 몫으로만 1회다. 메모 단계가 실패해도 같은 배치면 1회다.
-  - [ ] T1.2 — Return the result
+  - [x] T1.2 — Return the result
     - `$S/ws/plugin.ts`의 `createSafeSend`가 `boolean`을 돌려준다. 닫기 코드와 로그는 그대로다. 함수 주석에 결과의 뜻(소켓에 넘겼는지이며 도착은 아님)을 적는다.
     - `$S/ws/roomChannelPortAssembly.ts`: `RoomChannelPortDeps.safeSend`의 타입을 `boolean`으로 바꾸고 `createSendToCharacter`가 그 값을 돌려준다. `$S/ws/memoNoticeWiring.ts`는 코드를 바꾸지 않고, 두 파일의 "버린 것을 구분하지 못한다"는 주석을 고친다. 비동기 전송 오류가 남는 한계는 적어 둔다.
     - `sendToCharacter`를 `void`로 받는 다른 의존 타입은 바꾸지 않는다.
-  - [ ] T1.3 — Skip the letter lookup of a finished placement
+  - [x] T1.3 — Skip the letter lookup of a finished placement
     - `$S/ws/mailNoticeWiring.ts`: 메모 전달 뒤 `isCurrentBatch()`가 거짓이면 `notify`를 부르지 않는다. 조회 뒤의 확인은 남긴다. `memoStore`가 없는 갈래는 그대로다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ws/safeSend.test.ts src/ws/memoNoticeWiring.test.ts src/ws/mailNoticeWiring.test.ts src/ws/roomChannelPortAssembly.test.ts src/ws/backpressure.test.ts` exit 0
-  - [ ] P-F·P-L 통과, 고친 기존 테스트의 diff가 P-T의 1번뿐이다
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/ws/safeSend.test.ts src/ws/memoNoticeWiring.test.ts src/ws/mailNoticeWiring.test.ts src/ws/roomChannelPortAssembly.test.ts src/ws/backpressure.test.ts` exit 0
+  - [x] P-F·P-L 통과, 고친 기존 테스트의 diff가 P-T의 1번뿐이다
+- **Done**: ed55b02fbaabd2eaa373e72aaacc4806dcd812bf
 - **Commit**: `fix(server): 보내지 못한 메모를 지우지 않는다`
   ```
   접속 순간 소켓이 닫히거나 송신 버퍼가 차서 서버가 메모를 버려도 보낸 것으로 알고
@@ -110,7 +111,7 @@ P-T의 세 경우 말고 기존 단언이 깨지거나, P-F 파일을 고쳐야 
   - [ ] P-V 다섯 명령이 모두 exit 0
   - [ ] `pnpm --filter server exec vitest run src/memo src/repo/memoRepository.test.ts src/ws/handlers/memo.test.ts` exit 0
   - [ ] `git diff "$MB" -- "$P/mailCommands.ts"`의 바뀐 줄이 주석 한 줄뿐이다
-  - [ ] `grep -rn 'UTF-16 길이는 바이트 폭' packages --include='*.ts'` 출력 0줄, exit 1
+  - [ ] `grep -n 'UTF-16 길이는 바이트 폭' packages/shared/src/protocol/memoCommands.ts packages/shared/src/protocol/mailCommands.ts packages/server/src/repo/memoRepository.ts` 출력 0줄, exit 1 (구현 중 정정: 처음에는 `packages` 전체를 봤으나 스펙 §3.4 밖 여섯 파일에도 같은 주석이 있고 그중 `mailRepository.ts`는 P-F 동결 대상이다)
   - [ ] P-F·P-L 통과
 - **Commit**: `fix(server): 한 사람이 남의 메모함을 다 채우지 못하게 한다`
   ```

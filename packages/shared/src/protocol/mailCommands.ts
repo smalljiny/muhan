@@ -59,7 +59,7 @@ export const MAIL_TEXT = {
 /** 편지 한 줄 — 빈 줄 허용, 원본 바이트 폭 79 이하, 본문 금지 문자 없음(앞뒤 공백 허용). */
 export const mailLineSchema = z
   .string()
-  // UTF-16 길이는 바이트 폭을 넘지 않으므로 큰 입력을 refine 전에 싸게 거른다.
+  // 코드 포인트 수는 바이트 폭을 넘지 않으므로 큰 입력을 refine 전에 싸게 거른다.
   .max(MAIL_LINE_MAX_BYTES, { abort: true })
   .refine(
     (line) => legacyByteWidth(line) <= MAIL_LINE_MAX_BYTES,
