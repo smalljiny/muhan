@@ -203,6 +203,8 @@ describe('family:approve — 다시 읽기', () => {
     expectState(h, untouched(PROMOTED))
     expect(loggedErrors(h)).toContainEqual(expect.objectContaining(APPLICATION))
     expect(loggedErrors(h).at(-1)).toMatchObject({ err: { message: 'read boom' } })
+    // 거울이 꺼진 채 패거리원 행이 남았으므로 주기 점검이 찾을 수 있어야 한다.
+    expect(h.store.tracker.isUnverified('a')).toBe(true)
   })
 
   it('소속 판만 오르고 행이 그대로면 다시 읽어 허가한다', async () => {

@@ -26,6 +26,7 @@ export function withFamilyEntry(wiring: LiveWorldWiring): LiveWorldWiring {
   const { liveRegistry, markCharacterDirty, sendToCharacter, logger } = castDeps
   const innerEntry = binding.entry
   // 라이브 엔트리는 상태가 바뀔 때마다 새 객체라, 같은 배치인지는 참조 대신 캐릭터별 세대로 판정한다.
+  // 미확인 표시의 토큰은 정리가 성공하면 지워져, 그 뒤 공지를 보낼 때까지 배치를 가릴 세대를 대신하지 못한다.
   const generations = new Map<string, number>()
 
   const place = (live: LiveCharacter): LiveCharacter => {

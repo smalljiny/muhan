@@ -50,7 +50,8 @@ export function announceFamily(
 
 /**
  * 앞서 쓴 소속 행을 되돌리고(D14) 거울을 되돌린 행에 맞춘다 — 그 사이 다른 정리가 낡은 행으로 거울을 바꿨을 수
- * 있다. 되돌리지 못하면 손으로 복구할 수 있게 원래 행을 기록한다.
+ * 있다. 되돌리지 못하면 손으로 복구할 수 있게 원래 행을 기록한다. 오류로 끝나면 거울과 행이 어긋난 채일 수
+ * 있어 미확인으로 표시한다 — 거울이 꺼진 사람은 이 표시가 있어야 주기 점검이 찾는다.
  */
 export async function undoMembershipWrite(
   deps: FamilyHandlerDeps,
@@ -59,12 +60,17 @@ export async function undoMembershipWrite(
 ): Promise<void> {
   const logFailure = (err?: unknown) =>
     safeLogError(deps.logger)({ err, ...row }, '패거리 소속 행을 되돌리지 못했다')
-  const undone = await undo().catch((err: unknown) => {
-    logFailure(err)
+  try {
+    const undone = await undo().catch((err: unknown) => {
+      logFailure(err)
+      throw err
+    })
+    if (!undone) logFailure()
+    await reconcileActor(deps, row.characterId)
+  } catch (err) {
+    deps.store.tracker.markUnverified(row.characterId)
     throw err
-  })
-  if (!undone) logFailure()
-  await reconcileActor(deps, row.characterId)
+  }
 }
 
 /**
