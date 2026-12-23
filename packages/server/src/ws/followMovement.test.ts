@@ -120,6 +120,27 @@ describe('withFollowers — 데려가지 않는 경우', () => {
     expect(h.called()).toEqual(['a'])
   })
 
+  it.each<[string, Pick<Options, 'away' | 'offline'>]>([
+    ['모두 다른 방에 있으면', { away: ['b', 'c'] }],
+    ['모두 연결이 없으면', { offline: ['b', 'c'] }],
+  ])('따르는 사람이 %s 결과를 같은 참조로 돌려주고 따로 보내지 않는다', (_name, absent) => {
+    const h = setup({
+      follows: [
+        ['b', 'a'],
+        ['c', 'a'],
+      ],
+      outcomes: { a: 'pass-hurt' },
+      ...absent,
+    })
+
+    const result = h.lead()
+
+    expect(result).toBeDefined()
+    expect(result).toBe(h.leaderResult())
+    expect(h.called()).toEqual(['a'])
+    expect(h.sent).toEqual([])
+  })
+
   it('다른 방에 있거나 라이브가 아니거나 연결이 없는 사람은 건너뛰고 관계는 남긴다', () => {
     const h = setup({
       follows: [
@@ -193,6 +214,23 @@ describe('withFollowers — 따라가기', () => {
     expect(h.followRegistry.leaderOf('b')).toBe('a')
   })
 
+  it('앞사람을 옮기는 사이 출발 방을 떠난 사람은 건너뛴다', () => {
+    const h = setup({
+      follows: [
+        ['b', 'a'],
+        ['c', 'a'],
+      ],
+      afterInner: (id, moveTo) => {
+        if (id === 'c') moveTo('b', AWAY)
+      },
+    })
+
+    expect(h.lead()).toBeUndefined()
+
+    expect(h.called()).toEqual(['a', 'c'])
+    expect(h.sent.map(({ to }) => to)).toEqual(['a', 'c'])
+  })
+
   it('따르는 사람을 따르는 사람까지 이어지고 각자 결과를 한 번만 받는다', () => {
     const h = setup({
       follows: [
@@ -250,6 +288,27 @@ describe('withFollowers — 순환 추종', () => {
     h.lead()
 
     expect(h.called()).toEqual(['a', 'b', 'c'])
+  })
+
+  it('따르는 사람이 이미 처리한 대장뿐이면 직접 보내지 않고 결과를 바깥에 돌려준다', () => {
+    // 재귀 안쪽의 반환값은 볼 수 없다. c에게 보내기가 던질 때 누가 보냈는지를 로그로 가른다.
+    // a를 출발 방에 되돌려 두어 처리 표시만이 a를 거르게 한다.
+    const h = setup({
+      follows: CYCLE,
+      throwsFor: 'c',
+      afterInner: (id, moveTo) => {
+        if (id === 'c') moveTo('a', HERE)
+      },
+    })
+
+    h.lead()
+
+    expect(h.called()).toEqual(['a', 'b', 'c'])
+    expect(h.logError).toHaveBeenCalledTimes(1)
+    expect(h.logError).toHaveBeenCalledWith(
+      expect.objectContaining({ leaderId: 'b', followerId: 'c' }),
+      '따르는 사람 이동 실패',
+    )
   })
 
   it('처리 표시는 명령마다 새로 시작한다', () => {

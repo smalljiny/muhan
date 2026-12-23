@@ -57,30 +57,31 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
 
 ## Story List
 
-### [ ] Story 1: 이야기의 비용을 줄이고 송신을 격리한다
+### [x] Story 1: 이야기의 비용을 줄이고 송신을 격리한다
 
 - **Type**: tdd
 - **Goal**: 이름이 맞는 후보의 상태만 읽고, 송신 실패가 발신자에게 오류로 돌아가지 않는다(G1, G2, G3의 후보 함수).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for lazy flags and send isolation
+  - [x] T1.1 — Write failing tests for lazy flags and send isolation
     - 이름이 맞지 않는 접속자의 `resolveActorFlags` 호출이 없음을 본다. 송신이 던지는 경우는 이야기와 대답을 따로 본다.
-  - [ ] T1.2 — Evaluate the invisibility flag after the name match
+  - [x] T1.2 — Evaluate the invisibility flag after the name match
     - `packages/server/src/chat/tellTarget.ts`의 `dmInvisible`을 함수로 바꾸고 `ws/handlers/tell.ts`를 맞춘다. 고르는 결과는 그대로다.
-  - [ ] T1.3 — Isolate the delivery
+  - [x] T1.3 — Isolate the delivery
     - `tell.ts`의 `deliver`에서 상대에게 보내기와 `replyTo` 바꾸기만 `isolateCall`로 감싼다. 판정은 감싸지 않는다.
-  - [ ] T1.4 — Move the candidate helper to its own module
+  - [x] T1.4 — Move the candidate helper to its own module
     - `ws/handlers/chatCandidates.ts`로 옮기고 `tell.ts`와 `ignore.ts`가 거기서 가져온다. 동작은 바꾸지 않는다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 이름이 맞지 않는 접속자와, 발신자가 `DM` 이상일 때의 후보에 대해 상태를 읽지 않는다는 단언이 있다
-  - [ ] 옛 구현을 테스트 안에 두고 임의의 후보, 질의, 계급에서 같은 대상을 고른다는 property 단언이 있다
-  - [ ] 이야기와 대답 각각에서 송신이 던지면 `chat:tellSent`가 돌아오고, 상대의 `replyTo`가 그대로이고, 로그가 한 번 남는다는 단언이 있다
-  - [ ] 그 로그에 이름과 본문이 없고 두 캐릭터 id가 있다는 단언이 있다
-  - [ ] 판정에서 난 예외는 그대로 던져진다는 단언이 있다
-  - [ ] `grep -n "from './tell.js'" packages/server/src/ws/handlers/ignore.ts` 출력 0줄(exit 1)
-  - [ ] `tell.test.ts`와 `ignore.test.ts`의 기존 단언이 바뀌지 않았다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 이름이 맞지 않는 접속자와, 발신자가 `DM` 이상일 때의 후보에 대해 상태를 읽지 않는다는 단언이 있다
+  - [x] 옛 구현을 테스트 안에 두고 임의의 후보, 질의, 계급에서 같은 대상을 고른다는 property 단언이 있다
+  - [x] 이야기와 대답 각각에서 송신이 던지면 `chat:tellSent`가 돌아오고, 상대의 `replyTo`가 그대로이고, 로그가 한 번 남는다는 단언이 있다
+  - [x] 그 로그에 이름과 본문이 없고 두 캐릭터 id가 있다는 단언이 있다
+  - [x] 판정에서 난 예외는 그대로 던져진다는 단언이 있다
+  - [x] `grep -n "from './tell.js'" packages/server/src/ws/handlers/ignore.ts` 출력 0줄(exit 1)
+  - [x] `tell.test.ts`와 `ignore.test.ts`의 기존 단언이 바뀌지 않았다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 001d62a9ca6787cf92c8012b51bc47cab5372cb7
 - **Commit**: `fix(server): 이야기의 상태 조회를 줄이고 송신 실패를 격리한다`
   ```
   Refs #332
