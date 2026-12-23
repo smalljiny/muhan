@@ -28,8 +28,12 @@ describe('HOUSE_TEXT', () => {
     expect(HOUSE_TEXT.full).toContain(`${HOUSE_INVITES_MAX}명`)
   })
 
-  it('키 집합이 원문 여덟 줄과 포트 문구 한 줄이다', () => {
-    const covered = [...ORACLE.map(([, key]) => key), 'full']
+  it('앞의 명령을 기다리는 사람이 너무 많을 때의 포트 문구가 있다', () => {
+    expect(HOUSE_TEXT).toHaveProperty('busy', '초대 명단을 고치고 있습니다. 잠시 후 다시 하세요.')
+  })
+
+  it('키 집합이 원문 여덟 줄과 포트 문구 두 줄이다', () => {
+    const covered = [...ORACLE.map(([, key]) => key), 'full', 'busy']
     expect(Object.keys(HOUSE_TEXT).sort()).toEqual(covered.sort())
   })
 })

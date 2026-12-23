@@ -9,7 +9,7 @@ const REFRESH_INTERVAL_MS = 60_000
 const PENDING_READ_LIMIT_MS = 5 * 60_000
 
 /** 번호가 없는 캐릭터의 집 번호. 번호 0인 사유지 방의 `special`과 같은 값이다. */
-const NO_HOUSE_ID = 0
+export const NO_HOUSE_ID = 0
 
 export interface HouseDirectoryDeps {
   readonly loadResidents: () => Promise<readonly HouseResident[]>

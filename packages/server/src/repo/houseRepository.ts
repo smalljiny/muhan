@@ -45,6 +45,9 @@ export interface HouseInvites {
   readonly updatedAt: Date
 }
 
+/** 초대 명령이 쓰는 저장소 — 명단만 고친다(D2). */
+export type HouseInviteStore = Pick<HouseRepository, 'saveInvites'>
+
 function toResident(raw: unknown): HouseResident {
   const { _id, ...rest } = residentDocSchema.parse(raw)
   return { characterId: _id, ...rest }

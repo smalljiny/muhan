@@ -148,27 +148,28 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
   Refs #37
   ```
 
-### [ ] Story 4: 와이어와 화면 표시
+### [x] Story 4: 와이어와 화면 표시
 
 - **Type**: tdd
 - **Goal**: `house:invite`와 두 이벤트의 계약이 있고, 화면이 원본 문구로 그린다(스펙 §3.4).
 - **Tasks**:
-  - [ ] T4.1 — Write failing tests for the wire and the texts
+  - [x] T4.1 — Write failing tests for the wire and the texts
     - 문구마다 원본의 줄 번호를 단 표로 견준다(`marriageText.test.ts` 선례).
-  - [ ] T4.2 — Add the schemas and the text table
+  - [x] T4.2 — Add the schemas and the text table
     - `packages/shared/src/protocol/`의 `houseCommands.ts`, `houseEvents.ts`, `houseText.ts`. `PROTOCOL_VERSION`을 하나 올리고 이력을 적는다.
-  - [ ] T4.3 — Render the events in the client
+  - [x] T4.3 — Render the events in the client
     - `describeHouseEvent.ts`를 만들어 `describeEvent.ts`에 잇는다. 분류는 `안내`, 전투 탭에는 넣지 않는다. 이벤트 표(`errorLifetime.ts`, `combatLogFilter.ts`, `logCategory.ts`, `streamChannel.ts`)에 더한다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T4.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 스펙 §3.4 표의 문구 아홉 줄이 모두 문구 표에 있고, 원본에 있는 여덟 줄은 글자 그대로라는 단언이 있다
-  - [ ] 40자를 넘는 `target`과 금지 문자가 든 이벤트 이름을 스키마가 거부한다는 단언이 있다
-  - [ ] 명단이 제목 줄 다음에 한 줄에 한 명씩 나온다는 단언이 있다
-  - [ ] 추가와 삭제 문구에 이름이 들어가지 않는다는 단언이 있다
-  - [ ] 두 이벤트의 분류가 `안내`이고 전투 탭에서 빠진다는 단언이 있다
-  - [ ] `PROTOCOL_VERSION`이 `origin/develop`의 값 + 1이다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T4.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 스펙 §3.4 표의 문구 아홉 줄이 모두 문구 표에 있고, 원본에 있는 여덟 줄은 글자 그대로라는 단언이 있다
+  - [x] 40자를 넘는 `target`과 금지 문자가 든 이벤트 이름을 스키마가 거부한다는 단언이 있다
+  - [x] 명단이 제목 줄 다음에 한 줄에 한 명씩 나온다는 단언이 있다
+  - [x] 추가와 삭제 문구에 이름이 들어가지 않는다는 단언이 있다
+  - [x] 두 이벤트의 분류가 `안내`이고 전투 탭에서 빠진다는 단언이 있다
+  - [x] `PROTOCOL_VERSION`이 `origin/develop`의 값 + 1이다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 38048e6ade92437c5b4f523ac00abaee1dde3ef3
 - **Commit**: `feat(shared): 초대 명령과 이벤트의 와이어를 더한다`
   ```
   Refs #37

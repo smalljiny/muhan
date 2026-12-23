@@ -30,6 +30,7 @@ import { assembleMailDeps } from './mailDeps.js'
 import { assembleGroupDeps } from './groupDeps.js'
 import { assembleFamilyDeps } from './familyDeps.js'
 import { assembleMarriageDeps } from './marriageDeps.js'
+import { assembleHouseDeps } from './houseDeps.js'
 import { assembleBoardDeps } from './boardDeps.js'
 import { createWorldAnnouncer } from './worldNotice.js'
 
@@ -61,6 +62,8 @@ export type CommandDepsWiring = Pick<
   | 'fingerStore'
   | 'voteStore'
   | 'familyStore'
+  | 'houseDirectory'
+  | 'houseInviteStore'
 >
 
 /**
@@ -166,6 +169,7 @@ export function buildGameCommandDeps(
       wiring.attackDeps.combatRegistry,
       wiring.mailStore,
     ),
+    house: assembleHouseDeps(wiring.castDeps, wiring.houseDirectory, wiring.houseInviteStore),
     board,
   }
 }

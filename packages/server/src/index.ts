@@ -237,6 +237,7 @@ async function boot(): Promise<void> {
     voteStore: votes,
     familyStore,
     houseDirectory,
+    houseInviteStore: houses,
     logger: {
       warn: (context, message) => app.log.warn(context, message),
       error: (context, message) => app.log.error(context, message),

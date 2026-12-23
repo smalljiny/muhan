@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createBankLane, type BankLane } from '../bank/bankLane.js'
 import { createMemoryBoardStore } from '../board/boardStore.memory.testutil.js'
 import { createFakeFamilyStore } from '../family/fakeFamilyStore.testutil.js'
+import { createHouseDirectory } from '../house/houseDirectory.js'
 import type { BankWiringInputs } from './bankDeps.js'
 import { makeBundle, makeCharacter, makeRoom } from './combatWiring.testutil.js'
 import { buildGameCommandDeps, type CommandDepsWiring } from './commandRegistryDeps.js'
@@ -24,7 +25,8 @@ vi.mock('../bank/bankLane.js', async (importOriginal) => {
   return { ...mod, createBankLane: vi.fn(mod.createBankLane) }
 })
 
-type StoreKey = Extract<keyof CommandDepsWiring, `${string}Store`>
+// 초대 명령은 명단 저장소와 집 표가 모두 있어야 등록된다.
+type StoreKey = Extract<keyof CommandDepsWiring, `${string}Store` | 'houseDirectory'>
 type AllStores = { readonly [K in StoreKey]-?: NonNullable<CommandDepsWiring[K]> }
 
 /** 묶음이 받는 저장소 전부. 새 저장소가 생기면 타입 검사가 여기서 실패한다. */
@@ -36,6 +38,11 @@ function allStores(): AllStores {
     fingerStore: fakeFingerStore(),
     voteStore: fakeVoteStore(),
     familyStore: createFakeFamilyStore().store,
+    houseInviteStore: { saveInvites: () => Promise.resolve() },
+    houseDirectory: createHouseDirectory({
+      loadResidents: () => Promise.resolve([]),
+      loadInvites: () => Promise.resolve([]),
+    }),
   }
 }
 
@@ -96,7 +103,7 @@ describe('collectCommandLanes', () => {
     const collected = collectCommandLanes(deps)
 
     const found = findLanes(deps)
-    expect(found.size).toBe(9)
+    expect(found.size).toBe(10)
     // 묶음의 값으로 닿지 않는 레인(클로저에 숨은 것)도 없다.
     expect(created).toHaveLength(found.size)
     expect(created.filter((lane) => !found.has(lane))).toEqual([])
@@ -129,6 +136,7 @@ describe('collectCommandLanes', () => {
     expect(byName.get('familyPerson')).toBe(deps?.family?.personLane)
     expect(byName.get('family')).toBe(deps?.family?.lane)
     expect(byName.get('marriageLookup')).toBe(deps?.marriage?.lookupLane)
+    expect(byName.get('house')).toBe(deps?.house?.lane)
   })
 
   it('저장소가 없는 묶음과 없는 묶음은 빈 목록이다', () => {

@@ -235,7 +235,14 @@ describe('라이브 조립 — 묶음의 집 번호 표', () => {
       makeCharacter({ _id: OWNER, currentRoom: HOUSE }),
       houseId === undefined
         ? {}
-        : { houseDirectory: { houseIdOf: () => houseId, isInvited: () => true } },
+        : {
+            houseDirectory: {
+              houseIdOf: () => houseId,
+              isInvited: () => true,
+              invitesOf: () => [],
+              replaceInvites: () => {},
+            },
+          },
     )
     const { entry } = createLiveWorldWiring(bundle).liveWorldBinding
     return entry.place(await entry.hydrate(OWNER)).character.currentRoom
