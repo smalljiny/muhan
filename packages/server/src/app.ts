@@ -1,6 +1,7 @@
 import Fastify, { type FastifyInstance } from 'fastify'
 import type { ServerOptions as HttpsServerOptions } from 'node:https'
 import type { HealthStatus } from 'shared'
+import { handleHttpError } from './httpErrorHandler.js'
 import { registerWebsocket } from './ws/plugin.js'
 import type { SessionAuthPort } from './auth/sessionAuthPort.js'
 import { InMemorySessionAuthAdapter } from './auth/inMemorySessionAuthAdapter.js'
@@ -59,6 +60,9 @@ export function buildApp(deps?: {
     ? Fastify({ logger: true, https: deps.https })
     : Fastify({ logger: true })
   const pingDb = deps?.pingDb
+
+  // 루트에 한 번 걸면 캡슐 안의 라우트(`/game`)도 물려받는다.
+  app.setErrorHandler(handleHttpError)
 
   app.get('/health', async (): Promise<HealthStatus> => {
     if (!pingDb) return { status: 'degraded', db: 'down' }
