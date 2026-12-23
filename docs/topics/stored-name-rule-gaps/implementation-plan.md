@@ -119,23 +119,24 @@ P-T에 없는 기존 단언이 깨지거나, P-F 파일을 고쳐야 하거나, 
   Refs #386
   ```
 
-### [ ] Story 3: 이름 금지 집합을 넓힌다
+### [x] Story 3: 이름 금지 집합을 넓힌다
 
 - **Type**: tdd
 - **Goal**: 남은 보이지 않는 문자를 이름에서 막고 빈 말로 본다(G1, 스펙 §3.1·§3.4).
 - **Tasks**:
-  - [ ] T3.1 — Write failing tests for the added characters
+  - [x] T3.1 — Write failing tests for the added characters
     - `$H/protocol/chatText.invisible.test.ts`의 새 문자 표에 스펙 §3.1의 각 범위 양 끝과 가운데를 더한다. 드리프트 테스트의 기대 집합에 같은 범위를 더한다. 범위 바로 밖의 문자(`U+FFFD`, `U+1342F`, `U+13441`, `U+1D158`, `U+1D15A`)와 보이는 서식 문자 `U+0600`은 이름에서 막지 않는다.
-  - [ ] T3.2 — Extend the forbidden set
+  - [x] T3.2 — Extend the forbidden set
     - `$H/protocol/chatText.ts`에 문자 모음 상수를 하나 더해 `INVISIBLE_CLASS`에 넣고 머리 주석을 고친다. 결합 문자의 배치는 ESLint `no-misleading-character-class`를 끄지 않고 통과하게 한다.
     - `$S/ws/fsm/sessionDeciders.ts`와 `$H/protocol/chatEvents.ts`의 진단용 문구가 점자 빈칸과 짝 없는 서로게이트, 이번 문자를 포함하게 고친다. 문자 이름을 길게 나열하지 말고 "보이지 않거나 거의 보이지 않는 문자"처럼 부류로 적는다.
-  - [ ] T3.3 — Bump the protocol version
+  - [x] T3.3 — Bump the protocol version
     - P-B 규칙으로 번호를 81로 올리고 `version.ts`에 항목을 더한다: 이름 금지 집합 확장, `alias:delete` 이름의 금지 문자 검사 제거, `memo:delivered.sender`의 금지 문자 거부.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/chatText src/protocol/version.test.ts src/protocol/index.test.ts` exit 0
-  - [ ] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter shared exec vitest run src/protocol/chatText src/protocol/version.test.ts src/protocol/index.test.ts` exit 0
+  - [x] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다
+  - [x] P-F·P-L 통과
+- **Done**: 597110310cb95cc29ffa59d6a8e3e7f671d11d17
 - **Commit**: `feat(shared): 이름 금지 집합에 거의 보이지 않는 문자를 더한다`
   ```
   행간 주석, 물체 자리, 카이티 숫자 기호, 이집트 문자 배치 기호, 음표 빈 머리가

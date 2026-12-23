@@ -67,7 +67,7 @@ const ALIAS_NAME_SEPARATOR = /[\s#]/u
 const storedAliasNameSchema = z
   .string()
   .min(1)
-  // UTF-16 길이는 바이트 폭을 넘지 않으므로 큰 입력을 refine 전에 싸게 거른다.
+  // 코드 포인트 수는 바이트 폭을 넘지 않으므로 폭 상한 안의 이름은 막지 않는다. abort가 없어 넘어도 refine은 돈다.
   .max(ALIAS_NAME_MAX_BYTES)
   .refine(
     (name) => legacyByteWidth(name) <= ALIAS_NAME_MAX_BYTES,
