@@ -189,30 +189,31 @@ P-T 밖의 단언이 깨지거나, 다른 제품 코드를 고쳐야 하거나, 
   Refs #459
   ```
 
-### [ ] Story 6: 이전 명령을 부르고 Esc로 비운다
+### [x] Story 6: 이전 명령을 부르고 Esc로 비운다
 
 - **Type**: tdd
 - **Goal**: 입력줄의 방향키와 Esc가 스펙 §3.4대로 동작한다(G3).
 - **Tasks**:
-  - [ ] T6.1 — Write failing tests for the history state and the keys
+  - [x] T6.1 — Write failing tests for the history state and the keys
     - 순수 상태와 컴포넌트를 나눠 본다. 조합 중과 보조 키, 글쓰기 중을 포함한다.
-  - [ ] T6.2 — Add the command history
+  - [x] T6.2 — Add the command history
     - 상태는 순수 함수로 두고 `useCommandHistory`가 React에 잇는다. `App.tsx`에 두고 `CommandInput.tsx`에 넘긴다. 기억하는 때는 Story 5의 콜백과 같다.
-  - [ ] T6.3 — Handle the arrow and Escape keys in the command input
+  - [x] T6.3 — Handle the arrow and Escape keys in the command input
     - Enter는 손대지 않는다.
-  - [ ] T6.4 — Extend the end-to-end test with recalling a command
+  - [x] T6.4 — Extend the end-to-end test with recalling a command
     - Story 5의 e2e 파일에 사례를 더한다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T6.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 쓰던 글이 아래쪽 방향키로 돌아온다는 단언과, 불러온 글을 고치면 자리가 처음으로 돌아간다는 단언이 있다
-  - [ ] `isComposing`과 `keyCode` 229에서 방향키와 Esc가 글을 바꾸지 않는다는 단언이 있다
-  - [ ] 100개를 넘으면 오래된 것부터 빠지고, 바로 앞과 같은 글은 한 번만 들어간다는 단언이 있다
-  - [ ] 재접속 뒤에도 이전 명령을 부를 수 있다는 단언이 있다
-  - [ ] Enter의 `keydown`이 막히지 않고(`defaultPrevented`가 거짓) 폼 제출로 한 번만 보낸다는 단언이 있다
-  - [ ] `commandLog.spec.ts`에 위쪽 방향키로 이전 명령이 입력줄에 돌아온다는 단언이 있다
-  - [ ] 좁은 화면에서 연 패널이 Esc로 닫히는 기존 테스트가 그대로 통과한다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T6.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 쓰던 글이 아래쪽 방향키로 돌아온다는 단언과, 불러온 글을 고치면 자리가 처음으로 돌아간다는 단언이 있다
+  - [x] `isComposing`과 `keyCode` 229에서 방향키와 Esc가 글을 바꾸지 않는다는 단언이 있다
+  - [x] 100개를 넘으면 오래된 것부터 빠지고, 바로 앞과 같은 글은 한 번만 들어간다는 단언이 있다
+  - [x] 재접속 뒤에도 이전 명령을 부를 수 있다는 단언이 있다
+  - [x] Enter의 `keydown`이 막히지 않고(`defaultPrevented`가 거짓) 폼 제출로 한 번만 보낸다는 단언이 있다
+  - [x] `commandLog.spec.ts`에 위쪽 방향키로 이전 명령이 입력줄에 돌아온다는 단언이 있다
+  - [x] 좁은 화면에서 연 패널이 Esc로 닫히는 기존 테스트가 그대로 통과한다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 1851db9ffda7479ef4df94c22b693ebea36a9a77
 - **Commit**: `feat(client): 입력줄에서 이전 명령을 부르고 Esc로 비운다`
   ```
   Refs #459
