@@ -1,8 +1,8 @@
 import type { RoomNode } from 'shared'
 import { NO_HOUSE_ID } from '../house/houseDirectory.js'
 import { hasFlag } from '../world/door.js'
-import { RONMAR } from '../world/moveGates.js'
-import { CONFIRM_FLAG, reject, rejectConnectionString } from './familyArgs.js'
+import { RONMAR } from '../world/roomFlags.js'
+import { CONFIRM_FLAG, reject } from './familyArgs.js'
 
 /**
  * `ops:house`의 사용법과 인자 검증. DB 없이 알 수 있는 것만 보므로 연결하기 전에 부른다
@@ -45,10 +45,4 @@ export function parseHouse(raw: string, houseRooms: readonly HouseRoom[]): House
   const rooms = houseRooms.filter(({ houseId }) => houseId === id)
   if (rooms.length === 0) reject('번호는 사유지 방이 쓰는 1 이상의 번호여야 합니다')
   return { id, rooms }
-}
-
-/** 접속 문자열인지만 본다. 그런 캐릭터가 있는지는 연결한 뒤에 본다. */
-export function parseCharacterName(raw: string): string {
-  rejectConnectionString(raw)
-  return raw
 }

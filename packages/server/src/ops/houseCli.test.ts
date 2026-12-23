@@ -166,13 +166,24 @@ describe('runHouseCli (integration)', () => {
       await cli.repo.assignResident('c-narae', 5, SINCE)
     })
 
-    it('--yes가 없으면 거둘 번호만 보이고 쓰지 않고 1이다', async () => {
+    it('--yes가 없으면 거둘 번호와 남은 명단을 보이고 쓰지 않고 1이다', async () => {
+      await cli.repo.saveInvites(5, ['가람', '손님'], SINCE)
+      await cli.repo.saveInvites(7, ['다른손님'], SINCE)
+
       expect(await cli.run(['release', '가람'])).toEqual({
         code: 1,
-        out: ['가람: 5번 → 번호 없음', PREVIEW_RELEASE],
+        out: ['가람: 5번 → 번호 없음', '남은 명단 2명', '  가람', '  손님', PREVIEW_RELEASE],
         err: [],
       })
       expect(await cli.repo.listResidents()).toHaveLength(2)
+    })
+
+    it('명단이 비었으면 남은 명단이 없다고 보인다', async () => {
+      expect((await cli.run(['release', '가람'])).out).toEqual([
+        '가람: 5번 → 번호 없음',
+        '남은 명단 없음',
+        PREVIEW_RELEASE,
+      ])
     })
 
     it('--yes가 있으면 그 사람의 번호만 거두고 명단은 남기며 반영 시점을 적는다', async () => {

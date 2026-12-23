@@ -180,7 +180,7 @@ describe('runHouseCli의 순서', () => {
     { argv: ['list'], calls: ['listResidents', 'findActiveRosterEntries'], code: 0 },
     {
       argv: ['release', RESIDENT.raw],
-      calls: ['findActiveByName', 'listResidents'],
+      calls: ['findActiveByName', 'listResidents', 'listInvites'],
       code: 1,
     },
     {
@@ -195,7 +195,7 @@ describe('runHouseCli의 순서', () => {
       code: 0,
     },
   ])(
-    '$argv은 거주자 이름을 한 번에 읽고 한 번 닫는다',
+    '$argv은 연결한 뒤 정해진 순서로 부르고 한 번 닫는다',
     async ({ argv, before = [], calls, code }) => {
       const result = await run(argv)
 

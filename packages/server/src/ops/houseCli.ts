@@ -1,6 +1,6 @@
 import type { CharacterRepository } from '../repo/characterRepository.js'
 import type { HouseRepository, HouseResident } from '../repo/houseRepository.js'
-import { reject, Rejection } from './familyArgs.js'
+import { parseCharacterName, reject, Rejection } from './familyArgs.js'
 import {
   EXIT_OK,
   preview,
@@ -9,7 +9,7 @@ import {
   requireCharacterId,
   selectCommand,
 } from './familyCli.js'
-import { parseCharacterName, parseHouse, USAGE, type House, type HouseRoom } from './houseArgs.js'
+import { parseHouse, USAGE, type House, type HouseRoom } from './houseArgs.js'
 import { readOpsEnv, runConnected, type OpsCliDeps, type OpsConnection } from './opsConnection.js'
 import { EXIT_FAILURE, maskedMessage, nameText } from './opsOutput.js'
 
@@ -39,6 +39,9 @@ type CommandDeps = Pick<HouseConnection, 'repo' | 'characters'> & Pick<HouseCliD
 /** 서버가 거주자 표를 다시 읽는 간격(`houseDirectory.ts`)을 알린다. */
 const REFLECTED_LINE = '서버가 떠 있으면 60초 안에 반영된다'
 
+/** 명단은 번호에 남으므로 번호를 주거나 거둘 때 미리 보인다. */
+const LEFT_INVITES = '남은 명단'
+
 // ── 출력 ────────────────────────────────────────────────────────────────
 
 /** 거주자마다 한 줄. 이름은 한 번에 읽고, 찾지 못한 캐릭터는 `(삭제됨)`과 id로 적는다. */
@@ -62,6 +65,12 @@ const section = (title: string, unit: string, items: readonly string[]): readonl
     ? [`${title} 없음`]
     : [`${title} ${String(items.length)}${unit}`, ...items.map((item) => `  ${item}`)]
 
+/** 한 번호의 초대 명단. */
+async function inviteLines(id: number, title: string, { repo }: CommandDeps) {
+  const invites = (await repo.listInvites()).find(({ houseId }) => houseId === id)
+  return section(title, '명', (invites?.names ?? []).map(nameText))
+}
+
 /** 한 번호의 방, 거주자, 명단. */
 async function houseLines(
   { id, rooms }: House,
@@ -73,7 +82,7 @@ async function houseLines(
     residents.filter(({ houseId }) => houseId === id),
     deps,
   )
-  const invites = (await deps.repo.listInvites()).find(({ houseId }) => houseId === id)
+  const invites = await inviteLines(id, titles.invites, deps)
   return [
     ...section(
       '방',
@@ -85,7 +94,7 @@ async function houseLines(
       '명',
       living.map(({ text }) => text),
     ),
-    ...section(titles.invites, '명', (invites?.names ?? []).map(nameText)),
+    ...invites,
   ]
 }
 
@@ -137,7 +146,7 @@ async function assignHouse(
   const change = changeLine(name, current, house.id)
   if (!yes) {
     // 새 거주자가 앞 사람의 명단을 이어받으므로 남은 명단도 보인다.
-    const titles = { residents: '지금 거주자', invites: '남은 명단' }
+    const titles = { residents: '지금 거주자', invites: LEFT_INVITES }
     const lines = await houseLines(house, residents, titles, deps)
     return preview(deps, [change, ...lines], '번호를 줍니다')
   }
@@ -151,7 +160,11 @@ async function releaseHouse(deps: CommandDeps, yes: boolean, name: string): Prom
   const rejectUnhoused = (): never => reject(`번호가 없는 캐릭터입니다: ${nameText(name)}`)
   if (current === undefined) return rejectUnhoused()
   const change = changeLine(name, current, undefined)
-  if (!yes) return preview(deps, [change], '번호를 거둡니다')
+  if (!yes) {
+    // 명단에 남은 사람은 번호를 거둔 뒤에도 들어온다. 거둔 사람 자신일 수도 있다.
+    const invites = await inviteLines(current, LEFT_INVITES, deps)
+    return preview(deps, [change, ...invites], '번호를 거둡니다')
+  }
 
   if (!(await deps.repo.releaseResident(characterId))) return rejectUnhoused()
   printLines(deps.out, [change, '번호를 거두었습니다', REFLECTED_LINE])

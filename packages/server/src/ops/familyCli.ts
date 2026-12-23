@@ -2,7 +2,7 @@ import type { CharacterRepository } from '../repo/characterRepository.js'
 import type { Family, FamilyMembership, FamilyRepository } from '../repo/familyRepository.js'
 import {
   CONFIRM_FLAG,
-  parseBossName,
+  parseCharacterName,
   parseFamilyId,
   parseFamilyName,
   parseSubsidy,
@@ -318,7 +318,7 @@ const COMMANDS: ReadonlyMap<string, Command> = new Map<string, Command>([
       parse: ([rawId = '', rawName = '', rawBossName = '', rawSubsidy = ''], yes) => {
         const id = parseFamilyId(rawId)
         const name = parseFamilyName(rawName)
-        const bossName = parseBossName(rawBossName)
+        const bossName = parseCharacterName(rawBossName)
         const subsidyUnits = parseSubsidy(rawSubsidy)
         return (deps) => createFamily(deps, yes, { id, name, bossName, subsidyUnits })
       },
@@ -331,7 +331,7 @@ const COMMANDS: ReadonlyMap<string, Command> = new Map<string, Command>([
       writes: true,
       parse: ([rawId = '', rawBossName = ''], yes) => {
         const id = parseFamilyId(rawId)
-        const bossName = parseBossName(rawBossName)
+        const bossName = parseCharacterName(rawBossName)
         return (deps) => changeBoss(deps, yes, id, bossName)
       },
     },

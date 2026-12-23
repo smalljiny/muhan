@@ -49,7 +49,7 @@ export const parseSubsidy = (raw: string): number =>
   parseInteger(raw, '보조금은', 0, FAMILY_SUBSIDY_UNITS_MAX)
 
 /** 이름 자리에 잘못 넣은 접속 문자열을 거부한다. 비밀번호가 들어 있을 수 있어 넣은 값을 찍지 않는다. */
-export function rejectConnectionString(raw: string): void {
+function rejectConnectionString(raw: string): void {
   if (containsConnectionScheme(raw)) reject('이름 자리에 접속 문자열을 넣을 수 없습니다')
 }
 
@@ -63,7 +63,7 @@ export function parseFamilyName(raw: string): string {
 }
 
 /** 접속 문자열인지만 본다. 그런 캐릭터가 있는지는 연결한 뒤에 본다. */
-export function parseBossName(raw: string): string {
+export function parseCharacterName(raw: string): string {
   rejectConnectionString(raw)
   return raw
 }
