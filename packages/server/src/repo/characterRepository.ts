@@ -78,6 +78,7 @@ export class CharacterRepository implements IRepository<Character> {
   constructor(
     private readonly db: Db,
     private readonly objects: ObjectRepository,
+    /** 이름과 명부 조회 셋에만 건다. 접속, 계정, 생성의 조회는 실패했을 때의 처리를 정하지 않아 걸지 않는다. */
     private readonly readTimeoutMs: number = READ_TIMEOUT_MS,
   ) {}
 
@@ -186,7 +187,10 @@ export class CharacterRepository implements IRepository<Character> {
     return docs.map((doc) => rosterEntrySchema.parse(doc))
   }
 
-  /** 이름 후보 중 앞 순위로 맞는 삭제되지 않은 문서(후보 규칙은 findActiveByName 주석 참조). */
+  /**
+   * 이름 후보 중 앞 순위로 맞는 삭제되지 않은 문서(후보 규칙은 findActiveByName 주석 참조). 후보가 많아야 셋이고
+   * name이 유일해 묶음 크기를 정하지 않아도 한 번의 응답으로 끝난다.
+   */
   private async findByNameCandidates(name: string, projection: Readonly<Record<string, true>>) {
     const raw = z.string().min(1).parse(name)
     const lower = raw.replace(/[A-Z]/g, (ch) => ch.toLowerCase())

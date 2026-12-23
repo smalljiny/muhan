@@ -4,6 +4,7 @@ export const READ_TIMEOUT_MS = 30_000
 /**
  * 행을 한 번의 응답으로 다 받는 묶음 크기. 드라이버는 `signal`을 첫 명령에만 넘기고 다음 묶음을 받는
  * `getMore`에는 넘기지 않아, 기본값(101건)이면 긴 결과의 둘째 묶음이 제한 없이 기다린다.
+ * 이보다 많은 행을 읽으면 이 크기로도 마찬가지다.
  */
 export const SINGLE_BATCH_SIZE = 10_000
 
