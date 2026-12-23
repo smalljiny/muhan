@@ -111,25 +111,26 @@ git diff --exit-code "$MB" -- data packages/client packages/shared/src/protocol 
   Refs #357
   ```
 
-### [ ] Story 3: 자기 강화의 두 투영 경로를 견준다
+### [x] Story 3: 자기 강화의 두 투영 경로를 견준다
 
 - **Type**: refactor
 - **Goal**: 시각 경로와 플래그 경로가 같은 능력치를 내는 것을 property 테스트가 확인하고, 이름과 로그 문구가 여섯 효과를 함께 가리킨다(G4, G5, 스펙 §3.4·§3.5).
 - **Tasks**:
-  - [ ] T3.1 — Add a property test comparing both projection paths
+  - [x] T3.1 — Add a property test comparing both projection paths
     - `$S/combat/selfBuffProjection.property.test.ts`를 스펙 §3.4대로 만든다. 고치기 전에도 통과하는 회귀 확인용이다.
-  - [ ] T3.2 — Rename the switched-off effect type
+  - [x] T3.2 — Rename the switched-off effect type
     - `packages/shared/src/progression/upDmg.ts`의 `UpDmgOff`를 `TimedSkillOff`로 바꾸고 주석을 맞춘다. `packages/shared/src/progression/selfBuffs.ts`의 사용처를 고친다.
-  - [ ] T3.3 — Generalize the expiry log messages and the flag table
+  - [x] T3.3 — Generalize the expiry log messages and the flag table
     - `$S/ws/upDmgExpiry.ts`와 `$S/ws/upDmgExpiryWiring.ts`의 로그 문구를 `시한 기술 만료`로 시작하게 한다. `$S/character/flags.ts` 머리 주석의 비트 소유 표에 자기 강화 다섯 비트와 출처 `selfBuffs`를 더한다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/combat/selfBuffProjection src/ws/upDmgExpiry src/character/flags` exit 0
-  - [ ] `isSelfBuffActive`의 `now <= until`을 `now < until`로 바꾼 것만으로는 두 경로가 함께 바뀌어 통과한다. `SELF_BUFF_FLAG`의 두 비트를 맞바꾸는 것도 쓰는 쪽과 읽는 쪽이 같은 표를 보아 통과한다(실측). 그래서 쓰는 쪽 `projectBuffFlags`에서만 두 비트를 맞바꾼 코드에서 property 테스트가 실패한 기록이 로컬 폴더에 있다. 바꾼 코드는 되돌렸다(P-F 통과)
-  - [ ] `grep -rn 'upDmg 만료' packages/server/src --include='*.ts'` 출력 0줄(exit 1)
-  - [ ] `grep -rnw 'UpDmgOff' packages --include='*.ts' --exclude-dir=node_modules --exclude-dir=dist` 출력 0줄(exit 1)
-  - [ ] `git diff "$MB" -- packages/server/src/character/flags.ts`에서 바뀐 줄이 모두 주석이고, 다섯 비트 이름(PHASTE·PPRAYD·PPOWER·PSLAYE·PMEDIT)이 표에 있다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/combat/selfBuffProjection src/ws/upDmgExpiry src/character/flags` exit 0
+  - [x] `isSelfBuffActive`의 `now <= until`을 `now < until`로 바꾼 것만으로는 두 경로가 함께 바뀌어 통과한다. `SELF_BUFF_FLAG`의 두 비트를 맞바꾸는 것도 쓰는 쪽과 읽는 쪽이 같은 표를 보아 통과한다(실측). 그래서 쓰는 쪽 `projectBuffFlags`에서만 두 비트를 맞바꾼 코드에서 property 테스트가 실패한 기록이 로컬 폴더에 있다. 바꾼 코드는 되돌렸다(P-F 통과)
+  - [x] `grep -rn 'upDmg 만료' packages/server/src --include='*.ts'` 출력 0줄(exit 1)
+  - [x] `grep -rnw 'UpDmgOff' packages --include='*.ts' --exclude-dir=node_modules --exclude-dir=dist` 출력 0줄(exit 1)
+  - [x] `git diff "$MB" -- packages/server/src/character/flags.ts`에서 바뀐 줄이 모두 주석이고, 다섯 비트 이름(PHASTE·PPRAYD·PPOWER·PSLAYE·PMEDIT)이 표에 있다
+  - [x] P-F·P-L 통과
+- **Done**: 905c417e83e87b68f948d45649cc54cc9ecf7a54
 - **Commit**: `refactor(server): 자기 강화의 두 능력치 경로를 견주고 이름을 맞춘다`
   ```
   시각으로 읽는 경로와 플래그로 읽는 경로가 같은 값을 내는지 직접 보는
