@@ -134,7 +134,7 @@
 
 ### 연결 계층 (`packages/server/src/db/`)
 
-`connection.ts`의 `connectMongo(uri, dbName, options?)`가 네이티브 `mongodb` 드라이버로 부팅 시 연결한다. `new MongoClient(uri, { serverSelectionTimeoutMS })`로 client를 만든 뒤, `serverHeartbeatSucceeded`/`serverHeartbeatFailed` 리스너를 `client.connect()` 호출 **이전**에 붙인다. 그래야 초기 handshake heartbeat를 놓치지 않는다. `createConnectionState()`는 이 두 이벤트로 `isConnected()` boolean 플래그를 유지하는 `ConnectionState`를 만든다(SDAM heartbeat 기반 재연결 감시). 연결 실패는 삼키지 않고 그대로 propagate한다(fail-fast). 다만 실패한 client의 topology 모니터가 남지 않도록 `close()`한 뒤 원래 에러를 다시 던진다. 성공하면 `{ db, client, isConnected, close }` 형태의 `MongoConnection`을 반환한다.
+`connection.ts`의 `connectMongo(uri, dbName, options?)`가 네이티브 `mongodb` 드라이버로 부팅 시 연결한다. `new MongoClient(uri, { serverSelectionTimeoutMS })`로 client를 만든 뒤, `serverHeartbeatSucceeded`/`serverHeartbeatFailed` 리스너를 `client.connect()` 호출 **이전**에 붙인다. 그래야 초기 handshake heartbeat를 놓치지 않는다. `createConnectionState()`는 이 두 이벤트로 `isConnected()` boolean 플래그를 유지하는 `ConnectionState`를 만든다(SDAM heartbeat 기반 재연결 감시). 연결 실패와, 연결한 뒤 `client.db(dbName)`이 거부하는 잘못된 DB 이름은 삼키지 않고 그대로 propagate한다(fail-fast). 다만 실패한 client의 연결과 topology 모니터가 남지 않도록 `close()`한 뒤 원래 에러를 다시 던진다. `close()`가 실패해도 원래 에러를 던진다. 성공하면 `{ db, client, isConnected, close }` 형태의 `MongoConnection`을 반환한다.
 
 `health.ts`의 `pingDb(db)`는 `db.command({ ping: 1 })`을 감싸, 예외를 밖으로 던지지 않고 성공/실패를 boolean으로 바꾼다. `/health` 상태의 **진실 원천**은 이 ping이다(감시 플래그가 아니다).
 

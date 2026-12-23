@@ -74,4 +74,113 @@ describe('opsOutput', () => {
   ])('dbErrorLine은 스킴만 적힌 안내 문구를 그대로 둔다: %s', (raw) => {
     expect(dbErrorLine(new Error(raw))).toBe(`DB 오류: ${raw}`)
   })
+
+  it.each([
+    {
+      name: '스킴 뒤 공백',
+      raw: '실패 mongodb:// ops:s3cret@h/db 끝',
+      line: '실패 <접속 문자열> 끝',
+    },
+    {
+      name: '비밀번호 안의 공백',
+      raw: '실패 mongodb://ops:my s3cret@h/db 끝',
+      line: '실패 <접속 문자열> 끝',
+    },
+    {
+      name: '비밀번호 안의 탭',
+      raw: '실패 mongodb+srv://ops:my\ts3cret@h/db 끝',
+      line: '실패 <접속 문자열> 끝',
+    },
+    {
+      name: '비밀번호 안의 줄바꿈',
+      raw: '실패 mongodb://ops:my\r\ns3cret@h/db 끝',
+      line: '실패 <접속 문자열> 끝',
+    },
+    {
+      name: '비밀번호 안의 @',
+      raw: '실패 mongodb://ops:my@s3cret@h/db 끝',
+      line: '실패 <접속 문자열> 끝',
+    },
+    {
+      name: '비밀번호 안의 @와 공백',
+      raw: '실패 mongodb://ops:my@ s3cret@h/db 끝',
+      line: '실패 <접속 문자열> 끝',
+    },
+    {
+      name: '닫는 따옴표와 공백 뒤의 자격 증명',
+      raw: '실패 mongodb://" ops:s3cret@h/db 끝',
+      line: '실패 <접속 문자열> 끝',
+    },
+    {
+      name: '닫는 따옴표와 구두점 뒤의 자격 증명',
+      raw: "실패 mongodb://', ops:s3cret@h/db 끝",
+      line: '실패 <접속 문자열> 끝',
+    },
+    {
+      name: '공백이 든 접속 문자열 둘',
+      raw: '첫째 mongodb://ops:my s3cret@h/x 둘째 MongoDB+SRV://ops:my s3cret@h/y 끝',
+      line: '첫째 <접속 문자열> 둘째 <접속 문자열> 끝',
+    },
+    {
+      name: '안내 문구 앞의 공백이 든 접속 문자열',
+      raw: 'mongodb://ops:my s3cret@h/x use "mongodb://", 끝',
+      line: '<접속 문자열> use "mongodb://", 끝',
+    },
+  ])('dbErrorLine은 $name을 마지막 @와 호스트까지 가린다', ({ raw, line }) => {
+    const result = dbErrorLine(new Error(raw))
+
+    expect(result).not.toContain('ops')
+    expect(result).not.toContain('s3cret')
+    expect(result).toBe(`DB 오류: ${line}`)
+  })
+
+  it.each([',', '.', ';', ':', ')', ']', '}'])(
+    'dbErrorLine은 안내 문구의 닫는 따옴표 뒤에 %s가 붙어도 그대로 둔다',
+    (mark) => {
+      const raw = `use "mongodb://"${mark} or 'mongodb+srv://'${mark}`
+
+      expect(dbErrorLine(new Error(raw))).toBe(`DB 오류: ${raw}`)
+    },
+  )
+
+  it.each(['스킴은 mongodb:// 이다', '스킴은 mongodb+srv://'])(
+    'dbErrorLine은 @ 없이 스킴 바로 뒤가 공백이거나 끝이면 그대로 둔다: %s',
+    (raw) => {
+      expect(dbErrorLine(new Error(raw))).toBe(`DB 오류: ${raw}`)
+    },
+  )
+
+  it.each([
+    {
+      name: '호스트만 있는 접속 문자열',
+      raw: '실패 mongodb://host/db 끝',
+      line: '실패 <접속 문자열> 끝',
+    },
+    {
+      name: '따옴표 뒤에 글자가 이어진 문자열',
+      raw: '실패 mongodb://"host 끝',
+      line: '실패 <접속 문자열> 끝',
+    },
+  ])('dbErrorLine은 @가 없는 $name을 공백 앞까지 가린다', ({ raw, line }) => {
+    expect(dbErrorLine(new Error(raw))).toBe(`DB 오류: ${line}`)
+  })
+
+  it.each([
+    { name: '@ 없는 스킴', unit: 'mongodb://', tail: '' },
+    { name: '공백이 이어진 스킴', unit: 'mongodb:// ', tail: '' },
+    { name: '안내 문구', unit: '"mongodb://", ', tail: '' },
+    { name: '자격 증명이 든 스킴', unit: 'mongodb://ops:my s3cret@h ', tail: '' },
+    { name: '끝에만 @가 있는 스킴', unit: 'mongodb:// ', tail: 'ops:s3cret@h' },
+    { name: '스킴 하나 뒤의 많은 @', unit: '@ ', tail: 'mongodb://' + 'ops @'.repeat(50_000) },
+  ])('dbErrorLine은 $name이 많은 20만 자 넘는 입력을 1초 안에 정리한다', ({ unit, tail }) => {
+    const raw = unit.repeat(Math.ceil(210_000 / unit.length)) + tail
+    const startedAt = performance.now()
+    const result = dbErrorLine(new Error(raw))
+    const elapsedMs = performance.now() - startedAt
+
+    expect(raw.length).toBeGreaterThan(200_000)
+    expect(elapsedMs).toBeLessThan(1000)
+    expect(result).not.toContain('ops')
+    expect(result).not.toContain('s3cret')
+  })
 })
