@@ -83,12 +83,12 @@ git diff --exit-code "$MB" -- packages/client packages/shared data "$S/save" "$S
   Refs #421
   ```
 
-### [ ] Story 2: 새 세션이 최신 상태에서 시작한다
+### [x] Story 2: 새 세션이 최신 상태에서 시작한다
 
 - **Type**: tdd
 - **Goal**: 재로그인이 진행을 되돌리거나 물건을 되살리지 않는다(G1·G2·G3, 스펙 §3.2·§3.3).
 - **Tasks**:
-  - [ ] T2.1 — Write failing FSM tests
+  - [x] T2.1 — Write failing FSM tests
     - 새 `$S/ws/fsm/sessionFsm.takeover.test.ts`. 실제 진입 코어·라이브 레지스트리·`createSessionRegistry`·`createSessionLifecycle`·`createLiveSessionLifecycleAdapter`를 잇고 저장소만 가짜로 둔다. 저장 표시는 가짜 대기열에 넣고 `peekPending*`이 그것을 돌려준다.
     - P1: A와 B가 함께 읽기 시작 → A 배치 → A의 금화·소지품·방이 바뀜 → B 진입. B는 A의 마지막 금화·소지품·방으로 시작하고, 버린 물건이 소지품에 없고, 점유는 한 방에만 있다.
     - P2: 접속 중 재로그인. 전투상태의 체력·도력과 정산한 접속 시간이 새 라이브 문서와 새 전투상태에 있다. 저장 표시한 문서와 새 라이브 문서의 값이 같다.
@@ -97,20 +97,21 @@ git diff --exit-code "$MB" -- packages/client packages/shared data "$S/save" "$S
     - 캐릭터 생성 완료 경로도 같은 함수를 지난다(낡음 한 번 → 다시 읽기).
     - 종결 포트가 `release` 전에 던지면 등록돼 있던 엔트리로 들어간다.
     - 회귀: 첫 로그인은 `findById`·`hydrateInventory`가 한 번씩이다. 끊긴 세션의 재연결은 읽지 않고 `session:resumed`와 등록된 엔트리를 쓴다.
-  - [ ] T2.2 — Wire freshness and capture into world entry
+  - [x] T2.2 — Wire freshness and capture into world entry
     - `$S/ws/fsm/liveWorldEntry.ts`의 `SessionLiveWorld`에 두 함수를 필수로 더하고 `$S/ws/liveWorldBinding.ts`가 `binding.entry`에 잇는다.
     - `$S/ws/fsm/sessionFsm.ts`: 캐릭터 선택과 생성 완료의 `hydrate` → 닫힘 확인 → `enterCommand`를 한 비동기 함수로 모은다. 닫혔을 때 돌아갈 상태는 호출자가 준다. 낡음 확인부터 `place`까지 `await`를 두지 않는다. 상한 5는 이름 있는 상수다. `liveWorld`가 없으면 지금처럼 등록만 한다.
     - `$S/world/liveCharacterEntry.ts`의 `place`는 라이브에 등록된 엔트리가 있으면 그것을, 없으면 인자를 기준으로 방 해석·점유 확인·등록·방송·반환을 한다. 지금은 인자 문서의 방에서만 점유를 봐서, 읽는 사이 상대가 방을 옮기고 끊기면 재연결이 옛 문서를 등록하고 두 방을 점유한다. 등록됐지만 점유가 없으면 지금처럼 배치한다.
     - `hydrate`가 등록된 엔트리를 재로드하지 않는 규칙, `enterWorld` → `place` 순서, 진입 이벤트 순서는 그대로다. `enterCommand`와 `place`의 주석에서 틀리게 된 설명을 고친다.
-  - [ ] T2.3 — Prove it through the real plugin
+  - [x] T2.3 — Prove it through the real plugin
     - 새 `$S/ws/pluginTakeover.integration.test.ts`. `pluginLiveWorld.test.ts`의 "evict된 소켓" 묶음과 같은 방식으로 소켓 둘을 붙인다. 두 소켓이 같은 캐릭터를 함께 고르고, 늦은 쪽의 저장소 읽기를 붙잡아 둔 채 앞 소켓이 방을 옮기고 물건을 버린다. 늦은 쪽이 들어온 뒤 `world:room`과 `inventory:snapshot`이 앞 소켓의 마지막 상태와 같고, 버린 물건이 바닥에만 있다. 이 테스트는 T2.2를 넣기 전에 먼저 써서 실패를 확인하고, 실패한 단언을 P-0의 기록 폴더 `red-pluginTakeover.txt`에 남긴다.
     - 준비 코드를 함께 쓰려면 기존 테스트의 도우미를 import만 하고 옮기지 않는다. export가 필요하면 `*.testutil.ts`에 새로 둔다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ws/fsm/sessionFsm.takeover.test.ts src/ws/pluginTakeover.integration.test.ts src/ws/fsm/sessionFsm.test.ts src/ws/pluginLiveWorld.test.ts src/ws/reconnectRevert.regression.test.ts src/ws/reconnectInventory.regression.test.ts` exit 0
-  - [ ] `test -s docs/_local/topics/overlapping-login-stale-entry/red-pluginTakeover.txt` exit 0, T2.2 이전 코드에서 실패한 단언이 적혀 있다
-  - [ ] `grep -nE 'liveWorld\??\.(hydrate|place)\(' "$S/ws/fsm/sessionFsm.ts"`에 각각 한 줄만 나온다
-  - [ ] P-F·P-L 통과, 고친 기존 테스트의 diff에 지운 단언이 없다
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/ws/fsm/sessionFsm.takeover.test.ts src/ws/pluginTakeover.integration.test.ts src/ws/fsm/sessionFsm.test.ts src/ws/pluginLiveWorld.test.ts src/ws/reconnectRevert.regression.test.ts src/ws/reconnectInventory.regression.test.ts` exit 0
+  - [x] `test -s docs/_local/topics/overlapping-login-stale-entry/red-pluginTakeover.txt` exit 0, T2.2 이전 코드에서 실패한 단언이 적혀 있다
+  - [x] `grep -nE 'liveWorld\??\.(hydrate|place)\(' "$S/ws/fsm/sessionFsm.ts"`에 각각 한 줄만 나온다
+  - [x] P-F·P-L 통과, 고친 기존 테스트의 diff에 지운 단언이 없다
+- **Done**: f8c34e7c63b4286fd43038a657208679eeac0eed
 - **Commit**: `fix(server): 다시 로그인하면 옛 세션의 마지막 상태에서 이어 간다`
   ```
   같은 캐릭터로 거의 동시에 로그인하면 미리 읽어 둔 옛 문서로 시작해 진행이

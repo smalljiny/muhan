@@ -157,6 +157,8 @@ stale 판별의 불변식은 **객체 identity** `registry.get(characterId) === 
 [만료] graceTimer 발화 → identity 확인 → resolveDisconnect(graceExpired)
 
 [동시 재접속 경합] 단일 스레드 직렬 실행 → 마지막 재접속이 이긴다(선행은 evictedByNewLogin으로 종료)
+    나중 로그인이 옛 세션의 마지막 상태를 이어받는다. 캐릭터를 읽는 사이 다른 세션이 들어왔다 나갔으면 다시 읽는다
+    (live-world-foundation.md "낡음 판정과 종결 엔트리 잡기")
 ```
 
 ### 제어 흐름 확장 seam

@@ -17,10 +17,10 @@ walking-skeleton 완결 조건은 **입장 → 저장된 방 배치 → 이동 �
 | 파일 | 레이어 | 역할 |
 |---|---|---|
 | `server/src/world/liveCharacterRegistry.ts` | world | `character._id → LiveCharacter` 인메모리 Map. 등록·조회·제거·목록. |
-| `server/src/world/liveCharacterEntry.ts` | world | 진입 코어 — `hydrate`(로드) / `place`(방 배치) / `release`(퇴장). |
+| `server/src/world/liveCharacterEntry.ts` | world | 진입 코어 — `hydrate`(로드) / `place`(방 배치) / `release`(퇴장) / `isFresh`(낡음 판정) / `captureRelease`(종결 엔트리 잡기). |
 | `server/src/ws/liveEntryWiring.ts` | ws | 진입 코어 단일 인스턴스 조립(`assembleLiveEntry(bundle, parts)`). 원시 `(collection, id)` seam인 `peekPending`·`whenUnfenced`를 `characters`로 좁히는 단일 지점이다. 진입 코어의 `place`/`release`에 전투상태 등록·정리를 덧씌우는 `wrapLiveEntryWithCombat(entryCore, parts)`도 여기 있다. |
 | `server/src/ws/handlers/move.ts` | ws | `world:move` → 레지스트리 조회 → `tryMove` → `currentRoom` 갱신 + `markDirty`. |
-| `server/src/ws/liveWorldBinding.ts` | ws | FSM이 소비하는 `SessionLiveWorld`(hydrate/place/roomSummary) 조립. |
+| `server/src/ws/liveWorldBinding.ts` | ws | FSM이 소비하는 `SessionLiveWorld`(hydrate/isFresh/captureRelease/place/roomSummary/now) 조립. |
 | `server/src/ws/fsm/liveWorldEntry.ts` | ws | `SessionLiveWorld` 계약(FSM 소유)과 진입 뷰(`world:room`·`inventory:snapshot{entry}`) 발생 `emitEntryView`. |
 | `server/src/ws/liveSessionLifecycleAdapter.ts` | ws | 세션 종결 시 `markDirty` → `release` 순으로 정리하는 실 `SessionLifecyclePort`. |
 | `server/src/ws/liveWorldWiring.ts` | ws | 부트 의존 묶음을 진입·이동·수명·방 채널 seam으로 파생하는 조립 팩토리. 조립 순서와 지연 바인딩을 관리하고 명령별 의존성 조립은 하위 모듈에 맡긴다. |
@@ -112,13 +112,42 @@ interface LiveCharacter {
 
 `place(live)`는 동기이며 occupants Set을 in-place 변경하고 **유효 라이브 엔트리**(레지스트리 기준)를 반환한다.
 
-1. 방 미해석이면 던진다 — `hydrate`가 유효 방을 보장하지만 async hydrate와 sync place 사이에 그래프가 바뀔 수 있는 TOCTOU 가드다. 배치 계약 경계이므로 `tryMove`의 soft `NO_EXIT`과 달리 조용히 삼키지 않는다.
-2. 이미 점유자면 즉시 반환한다(**멱등** — 재접속의 중복 추가·중복 훅 호출 방지). 반환값은 인자가 아니라 먼저 등록된 레지스트리 엔트리다 — 두 hydrate가 겹치면(인계 로그인이 DB 왕복 중) 뒤쪽 인자는 hydrate했다가 버려지는 사본이기 때문이다.
-3. 레지스트리 등록 → `occupants.add` → `onRoomEntered` 훅. 반환값은 인자 `live` 자체다.
+배치 기준은 **라이브에 등록된 엔트리가 있으면 그것, 없으면 인자 `live`**다. 두 hydrate가 겹치면 뒤쪽 인자는 방까지 옛 값인 사본일 수 있다. 인자의 방으로 점유를 보면, 그사이 다른 방으로 옮겨 간 엔트리를 옛 사본으로 덮고 두 방을 점유한다. 아래 세 단계가 모두 이 기준을 쓴다.
 
-FSM(`sessionFsm.ts`)은 레지스트리·월드 그래프를 직접 만지지 않고 주입된 `SessionLiveWorld`의 3콜백(`hydrate`/`place`/`roomSummary`)만 호출한다. 인터페이스는 소비자인 FSM이 담당하고(DIP), `liveWorldBinding.ts`가 실 진입 코어·그래프로 연결한다.
+1. 기준의 방이 미해석이면 던진다 — `hydrate`가 유효 방을 보장하지만 async hydrate와 sync place 사이에 그래프가 바뀔 수 있는 TOCTOU 가드다. 배치 계약 경계이므로 `tryMove`의 soft `NO_EXIT`과 달리 조용히 삼키지 않는다.
+2. 기준이 이미 그 방의 점유자면 그대로 반환한다(**멱등** — 재접속의 중복 추가·중복 방송·중복 훅 호출 방지).
+3. 아니면 레지스트리 등록 → `occupants.add` → 입장 방송 → `onRoomEntered` 훅을 거쳐 기준을 반환한다. 등록만 되고 점유가 없는 엔트리도 여기서 배치된다.
 
-`enterCommand`가 **`enterWorld`(세션 등록/재연결 rebind) → `place` → `session:entered`/`session:resumed` → `world:room`** 순서를 담당한다. 이 순서를 함수 하나가 담당해야 caller가 순서를 어겨 옛 세션 종결(등록이 트리거)이 새 배치를 지우는 레이스를 만들 수 없다. `world:room`과 진입 스냅샷은 hydrate 결과가 아니라 `place`가 돌려준 유효 엔트리에서 투영한다(`ws/fsm/liveWorldEntry.ts`의 `emitEntryView`). place가 no-op된 resumed·겹친 hydrate 경로에서도 발생하며 그사이 줍기 등으로 갱신된 레지스트리 엔트리를 싣는다 — 재연결 클라도 command 상태에 진입해 자기 위치가 필요하기 때문이다. `world:room` 다음에 `inventory:snapshot{reason:'entry'}`를 1회 보낸다(`session:entered|resumed → world:room → inventory:snapshot`, 계약은 [`transport-protocol.md`](transport-protocol.md)).
+#### 낡음 판정과 종결 엔트리 잡기 (#421)
+
+hydrate가 저장소를 읽는 사이 같은 캐릭터의 다른 세션이 들어왔다 나가면, 읽은 결과는 그 세션의 변경을 모른다. 진입 코어가 캐릭터별 **종결 횟수**를 기억해 이를 알아본다. `release`는 엔트리를 레지스트리에서 지우는 동기 구간에서 횟수를 올리고, hydrate는 pending을 읽는 동기 구간에서 그때의 횟수를 결과와 짝짓는다.
+
+- **`isFresh(live)`** — 그 캐릭터가 라이브에 있으면 참이다(배치 기준이 라이브 엔트리다). 없으면 짝지은 횟수가 지금 횟수와 같을 때만 참이고, 짝이 없으면 거짓이다.
+- **`captureRelease(characterId, run)`** — `run`을 동기로 실행하고, 그 안에서 그 캐릭터가 종결됐으면 지우기 직전의 엔트리를 `run`의 결과와 함께 돌려준다. 종결 어댑터가 정산한 엔트리를 등록하고 저장 표시를 한 뒤 `release`를 부르므로, 잡힌 엔트리는 저장 대기열과 같은 값이다.
+
+#### FSM의 진입 순서
+
+FSM(`sessionFsm.ts`)은 레지스트리·월드 그래프를 직접 만지지 않고 주입된 `SessionLiveWorld`의 콜백(`hydrate`/`isFresh`/`captureRelease`/`place`/`roomSummary`/`now`)만 호출한다. 인터페이스는 소비자인 FSM이 담당하고(DIP), `liveWorldBinding.ts`가 실 진입 코어·그래프로 연결한다.
+
+캐릭터 선택과 생성 완료는 `hydrateAndEnter` 하나를 함께 쓴다.
+
+1. `hydrate`를 기다린다. 그사이 소켓이 닫혔으면 등록 없이 현재 단계에 머문다.
+2. `isFresh`가 거짓이면 등록도 종결도 하지 않고 1로 돌아간다. 5번 읽어도 낡았으면 던지고, 셸의 방어 `catch`가 `error{internal}`을 보낸다.
+3. `enterCommand`가 `captureRelease`로 `enterWorld`(세션 등록/재연결 rebind)를 부른다. 옛 세션이 종결됐으면 잡힌 엔트리를, 아니면 hydrate 결과를 `place`에 넘긴다.
+4. `session:entered`/`session:resumed` → `world:room` → `inventory:snapshot{reason:'entry'}` → `character:stats` 순으로 보낸다(계약은 [`transport-protocol.md`](transport-protocol.md)).
+
+2의 확인부터 3의 `place`까지는 **한 동기 구간**이다. 사이에 `await`를 넣으면 그 틈에 다른 세션이 끼어들어 확인이 무효가 된다. 등록과 배치의 순서도 함수 하나가 담당해야 한다. 순서가 어긋나면 옛 세션 종결(등록이 트리거)이 새 배치를 지운다.
+
+| 확인 시점의 상태 | 배치되는 것 |
+|---|---|
+| 라이브 없음, 읽는 동안 종결 없음 | hydrate 결과 |
+| 라이브 없음, 읽는 동안 종결 있음 | 다시 읽은 결과(pending을 겹침) |
+| 접속 중인 옛 세션 있음 | 옛 세션이 정산한 엔트리 |
+| 끊긴 세션 있음, 같은 계정 | 등록된 엔트리 그대로(`resumed`) |
+
+종결 포트가 `release` 전에 던지면 잡힌 것이 없고 라이브 엔트리가 남으므로 `place`가 그 엔트리를 쓴다.
+
+진입 뷰(`world:room`·`inventory:snapshot`·`character:stats`)는 hydrate 결과가 아니라 `place`가 돌려준 유효 엔트리에서 투영한다(`ws/fsm/liveWorldEntry.ts`의 `emitEntryView`). `place`가 멱등으로 끝난 재연결에서도 보낸다 — 재연결 클라도 command 상태에 진입해 자기 위치가 필요하기 때문이다.
 
 라이브 월드 의존이 미주입이면 진입 seam 전체를 건너뛴다(기존 동작 보존).
 
@@ -210,6 +239,8 @@ fan-out 대상 결정은 `createRoomChannelAdapter`(발화자 현재 방의 occu
 - **인벤 변경의 영속 경로는 upsert와 삭제(툼스톤)** — 줍기(#222)·꺼내기(#224)는 `markObjectDirty`로 소유 문서 upsert를, 버리기·넣기(#224)와 `study`의 비법서 소멸은 `markObjectDeleted`로 툼스톤을 같은 `objects` 라우트에 싣는다. 소지·착용 컨테이너의 내용물 변경은 컨테이너 문서 upsert로 싣는다(마킹 순서는 [save-policy.md](save-policy.md)). 착용 토글 같은 나머지 인벤 변경은 라이브 메모리에만 남고 영속되지 않는다. 해당 명령들이 연결될 때 함께 온다.
 - **pending overlay는 `characters`와 `objects`를 합성한다(#124, #222)** — hydrate가 캐릭터 pending(`peekPending`)과 같은 선형화 지점에서 objects pending(`peekPendingObjects`)을 읽어 저장소 인벤에 겹친다(툼스톤 제외·문서 추가/교체·타 소유 제외, `compareInventoryOrder` 정렬). 그래서 flush 전에 재접속해도 줍기가 사라지거나 삭제 대기 중인 비법서가 되살아나지 않는다. 이전(#124)에는 objects pending을 합성하지 않아 삭제 마킹됐지만 아직 flush되지 않은 비법서가 인벤에 유령으로 남았고, 줍기·버리기·건네주기 경로가 0건이라 복제 경로가 없어 무해했다. 은행 보관 조회의 pending 반영은 여전히 범위 밖이다. 재적재 규칙의 기준은 save-policy.md §재적재 시 미영속 objects 반영이다.
 - **`world:room`은 스냅샷이고 입·퇴장 델타는 `world:presence`가 담당한다** — `world:room`은 발생 시점이 진입·이동 성공 두 곳뿐이다. 내가 가만히 있는 동안 다른 사람이 들어오거나 나가는 변화는 `world:presence`가 점유자 목록과 알림에 반영하고, 다음 `world:room`에서 목록이 다시 수렴한다. 몬스터·아이템 변화는 여전히 델타가 없다.
+- **재로그인이 지우는 전투 상태** — 접속 중인 캐릭터로 다시 로그인하면 옛 세션이 종결되므로 공격·주문 대기 시간과 매혹 목록이 사라진다. 끊긴 세션의 재연결은 그대로 이어진다.
+- **낡음 판정은 세션 종결만 본다** — 접속하지 않은 캐릭터의 문서를 다른 기능이나 운영 명령이 바꾸는 일과 로그인이 겹치면 알아보지 못한다.
 - **스폰 정책 미완결** — orphan `currentRoom`은 `DEFAULT_START_ROOM = 1` 단일 폴백으로만 방어한다. 레벨·종족·소속별 시작지 정책은 별도다.
 - **채널 fan-out에 가시성 필터 없음** — 방 채널 fan-out은 occupants 전 멤버 대상이며 발화자 자신도 제외하지 않는다. PINVIS·어둠·투명 필터는 E5가 담당한다. (방 **표시**의 가시성 필터는 E11에서 별도로 들어왔다 — [`movement-rooms.md`](movement-rooms.md) §방 표시 가시성 필터. 두 필터는 다른 관심사다.)
 - **방 채널은 방 단위, 외침만 인접 방 1홉** — 실 방 어댑터는 `say`·`yell`·`pose`를 방 단위로 전달하고, 외침(`yell`)은 방 fan-out 뒤 인접 방 1홉에 화자 없는 `chat:yellEchoed`를 더 보낸다(#37, `ws/roomChannelPortAssembly.ts`). 전역 채널(잡담·환호)은 이 어댑터가 아니라 `chat:global` 핸들러가 레벨·침묵·비용을 판정한 뒤 라이브 접속자 전원에게 보낸다([`freechat-permission-seam.md`](freechat-permission-seam.md)).
@@ -232,3 +263,7 @@ fan-out 대상 결정은 `createRoomChannelAdapter`(발화자 현재 방의 occu
 | 모델을 맨 아래에: `ConnectionState`·상수·progress·context 타입을 `sessionModel.ts`에 모으고, 이 모듈은 다른 FSM 모듈을 import하지 않는다 | `tsPreCompilationDeps: true`라 타입 전용 import도 순환으로 잡힌다. 모델이 바닥에 있으면 그래프가 단방향이 된다 |
 | 기존 import 경로: `sessionFsm.ts`·`liveWorldWiring.ts`가 옮긴 것을 다시 내보내고, 가져다 쓰는 곳은 그대로 둔다(`tickHandlerWiring.ts`만 순환을 끊으려고 새 모듈을 직접 참조) | `liveWorldEntry.ts`·`roomChannelPortAssembly.ts` 재내보내기 선례다. 테스트 파일을 바꾸지 않은 채 통과하는 것이 동작 불변의 증거가 된다 |
 | 모듈 이름: `ws/liveWorldWiringBundle.ts`, `ws/fsm/sessionModel.ts`, `ws/fsm/sessionDeciders.ts` | 서버에 `*Types.ts` 관례가 없고, 내용(묶음 계약, 상태 모델, decider)을 그대로 적는 기존 이름 방식을 따른다 |
+| 옛 세션을 내보낸 뒤의 출처: DB를 다시 읽지 않고 종결 직전의 라이브 엔트리를 쓴다(#421) | 원본은 끊은 뒤 다시 읽지만(`command1.c` `login` case 3), 여기서 다시 읽으면 등록과 배치 사이에 기다림이 생겨 그동안 캐릭터가 월드에 없고 다른 로그인이 또 끼어든다. 값은 저장 대기열과 같다 |
+| 낡음 판정 위치: `hydrate` 안이 아니라 등록 직전 한 곳(#421) | `hydrate`가 끝난 뒤 FSM이 이어지기까지의 틈도 덮는다 |
+| 낡음 판정 기준: 시각이나 문서 비교가 아니라 종결 횟수(#421) | 들어왔다가 바로 나간 세션도 잡는다. 문서는 저장 전까지 DB에 흔적이 없다 |
+| 읽기 상한: 5회(#421) | 정상 상황에서는 한 번 더 읽으면 끝난다. 무한 반복을 막는 안전장치다 |
