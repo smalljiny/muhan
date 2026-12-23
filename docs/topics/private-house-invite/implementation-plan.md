@@ -91,30 +91,31 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
   Refs #37
   ```
 
-### [ ] Story 2: 사유지 게이트가 번호와 명단을 본다
+### [x] Story 2: 사유지 게이트가 번호와 명단을 본다
 
 - **Type**: tdd
 - **Goal**: 방향 이동과 `가`가 스펙 §3.3의 조건으로 사유지를 막는다(G2).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for the private room gate
+  - [x] T2.1 — Write failing tests for the private room gate
     - 계급, 번호, 명단, `special` 0의 조합을 본다. 기준 월드의 사유지 107개 방을 모두 도는 회귀 테스트를 둔다.
-  - [ ] T2.2 — Complete the gate condition
+  - [x] T2.2 — Complete the gate condition
     - `packages/server/src/world/moveGates.ts`의 `marriageGate`와 `MoveGateActor`, `tryMove.ts`의 `TryMoveActor`를 고친다. 게이트의 순서와 문구는 그대로 둔다. 상수 `UNMARRIED_MARRIAGE_ID`와 틀린 주석을 정리한다.
-  - [ ] T2.3 — Feed the gate from the house directory
+  - [x] T2.3 — Feed the gate from the house directory
     - `buildMoveActor`가 표에서 번호와 초대 여부를 얻는다. 표는 `liveWorldWiringBundle.ts`의 필드로 넘긴다. 표가 없는 조립은 번호 0과 빈 명단으로 본다.
-  - [ ] T2.4 — Load the directory at boot and stop it at shutdown
+  - [x] T2.4 — Load the directory at boot and stop it at shutdown
     - `packages/server/src/index.ts`에서 다른 저장소의 `init` 뒤, 앱을 만들기 전에 첫 읽기를 기다린다. 종료 절차의 첫 단계(`stopIntake`)에서 주기를 멈춘다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 거주자와 명단이 비었을 때 사유지 107개 방의 게이트 결과가 고치기 전과 같다는 단언이 있다
-  - [ ] 방향 이동과 `가` 각각에서 집주인과 초대받은 사람이 들어가고, 다른 사람은 원래 문구로 막힌다는 단언이 있다
-  - [ ] 번호를 받은 사람이 `special`이 0인 사유지에서 막힌다는 단언이 있다
-  - [ ] `DM`은 번호와 명단 없이 들어간다는 단언이 있다
-  - [ ] 게이트 순서 테스트(`goGates.order.test.ts`, `moveGates.test.ts`)의 순서 단언이 바뀌지 않았다
-  - [ ] `git diff --name-only HEAD -- packages/server/src/world/flee.ts packages/server/src/ws/handlers/infoLook.ts` 출력 0줄(exit 0)
-  - [ ] `index.ts`에서 첫 읽기가 앱 조립보다 앞에 있고 멈추기가 `stopIntake` 안에 있음을 보고에 적었다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 거주자와 명단이 비었을 때 사유지 107개 방의 게이트 결과가 고치기 전과 같다는 단언이 있다
+  - [x] 방향 이동과 `가` 각각에서 집주인과 초대받은 사람이 들어가고, 다른 사람은 원래 문구로 막힌다는 단언이 있다
+  - [x] 번호를 받은 사람이 `special`이 0인 사유지에서 막힌다는 단언이 있다
+  - [x] `DM`은 번호와 명단 없이 들어간다는 단언이 있다
+  - [x] 게이트 순서 테스트(`goGates.order.test.ts`, `moveGates.test.ts`)의 순서 단언이 바뀌지 않았다
+  - [x] `git diff --name-only HEAD -- packages/server/src/world/flee.ts packages/server/src/ws/handlers/infoLook.ts` 출력 0줄(exit 0)
+  - [x] `index.ts`에서 첫 읽기가 앱 조립보다 앞에 있고 멈추기가 `stopIntake` 안에 있음을 보고에 적었다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 2472f853be84d77db35cd5a1f15e26f229820712
 - **Commit**: `feat(server): 사유지 출입에 집 번호와 초대 명단을 본다`
   ```
   Refs #37
