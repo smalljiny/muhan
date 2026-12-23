@@ -5,7 +5,6 @@ import { makeStats, statsEvent } from '../test/statsFixtures.testutil'
 import { describeEvent } from './describeEvent'
 
 // describeEvent의 #61 요약 규칙(공격 결과·수련 한 줄 요약, 스탯 스냅샷 로그 줄 생략) 테스트.
-// describeEvent.test.ts가 이미 커서 새 요약 테스트를 이 파일에 둔다.
 
 type ProgressTrainedEvent = Extract<ServerEvent, { type: 'progress:trained' }>
 type CombatAttackedEvent = Extract<ServerEvent, { type: 'combat:attacked' }>
