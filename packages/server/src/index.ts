@@ -19,6 +19,9 @@ import { createFingerStore } from './finger/fingerStore.js'
 import { VoteRepository } from './repo/voteRepository.js'
 import { FamilyRepository } from './repo/familyRepository.js'
 import { createFamilyStore } from './family/familyStore.js'
+import { createFamilySweep } from './ws/familySweep.js'
+import { systemWallClockMs } from './ws/infoDeps.js'
+import { createMarkCharacterDirty } from './world/markCharacterDirty.js'
 import { SaveEngine } from './save/saveEngine.js'
 import type { SaveLogger } from './save/logger.js'
 import { loadObjectTemplates } from './items/objectTemplate.js'
@@ -269,6 +272,12 @@ async function boot(): Promise<void> {
   })
   worldClock.start()
   familyStore.directory.start((err) => app.log.warn({ err }, '패거리 표 갱신 실패'))
+  const familySweep = createFamilySweep({
+    store: familyStore,
+    liveRegistry,
+    markCharacterDirty: createMarkCharacterDirty(liveWorldDeps.markDirty, now, systemWallClockMs),
+  })
+  familySweep.start((err, target) => app.log.warn({ err, ...target }, '패거리 소속 점검 실패'))
 
   // graceful shutdown — SaveEngine.shutdown()으로 잔여 dirty를 flush·drain한 뒤 DB 연결을 닫는다.
   // 캐시된 Promise로 idempotent 보장: SIGTERM 중복 도착이나 shutdown 진행 중 재수신 시 같은
@@ -290,6 +299,7 @@ async function boot(): Promise<void> {
         app.wsShutdown.markShuttingDown()
         worldClock.stop()
         familyStore.directory.stop()
+        familySweep.stop()
         app.wsShutdown.converge()
         await app.close()
         // 2차 일괄 종료 — 1차 스냅샷 이후 app.close 대기 중 큐잉 프레임이 enterWorld로 등록한 late 바인딩을

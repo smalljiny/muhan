@@ -160,7 +160,7 @@ raw `flags` hex 필드를 두지 않는 규약대로, 성격 플래그도 플래
 
 - 범위 밖 입력에는 `RangeError`를 던진다. 호출자 버그를 저장 전에 드러내기 위해서다(flush 단계의 스키마 거부는 로그만 남아 원인 추적이 어렵다).
 - **끄기는 명시값 대입이다.** `null`/`false`를 대입하고 키를 지우지 않는다. 저장 flush는 `$set`만 쓰고 `$unset` 경로가 없어, 키를 지우면 저장된 값이 남는다.
-- **`family` 필드는 소속 문서(`familyMembers`)를 비춘 사본, 곧 거울이다.** `family` 거울을 켜고 끄는 경로는 패거리 명령(가입허가·탈퇴·추방)과 소속 정리(새 접속, 본인 소속을 보는 패거리 명령(패거리말 제외)의 시작)뿐이다([`family-guild.md`](family-guild.md)).
+- **`family` 필드는 소속 문서(`familyMembers`)를 비춘 사본, 곧 거울이다.** `family` 거울을 켜고 끄는 경로는 패거리 명령(가입허가·탈퇴·추방)과 소속 정리(새 접속, 본인 소속을 보는 패거리 명령(패거리말 제외)의 시작, 60초 주기의 소속 점검, 허가·탈퇴가 어긋난 뒤)뿐이다([`family-guild.md`](family-guild.md)).
 
 ### 스냅샷 복사 규칙
 
@@ -176,7 +176,7 @@ boolean 6개(`dmInvisible`·`chaos`·`familyRecall`·`noTells`·`noBroadcast`·`
 
 ### 성격 플래그의 알려진 차이(known-divergence)
 
-- **패거리 해체 검사는 접속 정리가 맡는다** — 소속 문서와 패거리 표로 `family` 거울을 다시 맞춘다. 원본의 로그인 검사(player.c:75)에 해당한다([`family-guild.md`](family-guild.md)).
+- **패거리 해체 검사는 접속 정리와 60초 주기의 소속 점검이 맡는다** — 소속 문서와 패거리 표로 `family` 거울을 다시 맞춘다. 원본의 로그인 검사(player.c:75)에 해당한다([`family-guild.md`](family-guild.md)).
 - **은신은 절대 틱 기준이며 로그인 때 오프라인 경과만큼 보정된다** — 오라클 `init_ply`는 모든 `lasttime[]`을 오프라인 시간만큼 뒤로 밀어 은신 잔여 시간이 로그아웃을 건너 이어진다. 포트의 `hidden.until`은 buffs·statusEffects와 같이 절대 틱(epoch 초)이고, hydrate가 `delta = now - lastSeenTick > 0`일 때 세 필드를 함께 `delta`만큼 민다([live-world-foundation.md](live-world-foundation.md) §오프라인 타이머 보정). 월드 틱이 epoch 초로 시작하므로 재시작을 건너서도 `until`의 기준이 유지된다([runtime-foundation.md](runtime-foundation.md)). `hidden: null`은 그대로 두며, 크래시·시계 역행 같은 남은 차이는 같은 절이 담당한다.
 - **PFMBOS(57)·PRDFML(56)은 합성하지 않는다** — 두목은 패거리 표의 두목 이름과 비교해 계산하고, 가입 대기는 소속 문서의 `status: 'applicant'`가 나타낸다([`family-guild.md`](family-guild.md)).
 - **PMARRI(60)·PRDMAR(61)·PRDDIV(40)는 합성하지 않는다(#37)** — 기혼(PMARRI)은 `spouseName`이 문자열인지로 판정하고(`marriage/marriageRules.ts` `isMarried`), 청혼(PRDMAR)과 이혼 신청(PRDDIV)은 저장하지 않는 메모리 원장이 맡는다([marriage.md](marriage.md)).

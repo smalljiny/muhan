@@ -56,10 +56,12 @@ beforeEach(async () => {
   await families.putFamily(makeFamily({ id: 2, name: '사악', bossName: '나리' }))
 })
 
-/** 실 저장소를 쓰는 하네스. `drain`은 두 레인이 모두 빌 때까지 기다린다. */
+/** 실 저장소를 쓰는 하네스. `drain`은 명령을 보내는 두 사람의 레인과 패거리 1의 레인이 빌 때까지 기다린다. */
 function setup(options: FamilySetupOptions) {
   const h = setupFamily({ ...options, store: createFamilyStore(families, repos.characters) })
-  const drain = () => waitFor(() => ['0', '1'].every((id) => h.deps.lane.isIdle(id)), 5000)
+  const { personLane, lane } = h.deps
+  const drain = () =>
+    waitFor(() => [SELF, 'a'].every((id) => personLane.isIdle(id)) && lane.isIdle('1'), 5000)
   return { ...h, drain }
 }
 
@@ -80,6 +82,8 @@ describe('패거리 레인 (실 Mongo)', () => {
   it('(b) 서로 다른 두 사람이 같은 패거리에 이어서 신청하면 둘 다 신청자다', async () => {
     const h = setup({ others: [ALICE, { ...BOSS, _id: 'boss' }] })
     h.run(apply('낭인'))
+    // 무소속 두 사람은 서로 다른 레인에서 돌아 순서가 정해지지 않으므로 앞 신청이 끝난 뒤 보낸다.
+    await h.drain()
     h.run(apply('낭인'), 'a')
     await h.drain()
 
@@ -90,6 +94,19 @@ describe('패거리 레인 (실 Mongo)', () => {
         notice: { kind: 'applicationReceived', name },
       })),
     )
+  })
+
+  it('(b-2) 두 사람의 신청이 함께 돌아도 둘 다 신청자이고 두목이 두 번 듣는다', async () => {
+    const h = setup({ others: [ALICE, { ...BOSS, _id: 'boss' }] })
+    h.run(apply('낭인'))
+    h.run(apply('낭인'), 'a')
+    await h.drain()
+
+    expect(await families.countMemberships(1)).toEqual({ members: 0, applicants: 2 })
+    const names = h
+      .eventsTo('boss')
+      .map((event) => event.type === 'family:notice' && 'name' in event.notice && event.notice.name)
+    expect(names.sort()).toEqual(['Alice', SELF_NAME].sort())
   })
 
   it('(c) 한 사람이 두 패거리에 이어서 신청하면 하나만 받는다', async () => {
