@@ -113,30 +113,31 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
   Refs #356
   ```
 
-### [ ] Story 3: 메모함의 상한을 정확히 지킨다
+### [x] Story 3: 메모함의 상한을 정확히 지킨다
 
 - **Type**: tdd
 - **Goal**: 여러 보낸이가 동시에 남겨도 메모함은 20건을 넘지 않는다(G2).
 - **Tasks**:
-  - [ ] T3.1 — Write failing tests for concurrent memo senders
+  - [x] T3.1 — Write failing tests for concurrent memo senders
     - Story 2와 같은 방식이다.
-  - [ ] T3.2 — Run the memo limit check and the insert in one turn
+  - [x] T3.2 — Run the memo limit check and the insert in one turn
     - `packages/server/src/memo/memoService.ts`의 `writeMemo`. 받는 사람 찾기, 길이, 빈 본문의 판정은 차례 밖에 둔다. 파일 머리의 근사라는 설명을 고친다.
-  - [ ] T3.3 — Create the runner when the memo deps are assembled
+  - [x] T3.3 — Create the runner when the memo deps are assembled
     - `packages/server/src/ws/memoDeps.ts`와 `ws/handlers/memo.ts`. 우편과 다른 인스턴스다.
-  - [ ] T3.4 — Add a property test and a MongoDB test
+  - [x] T3.4 — Add a property test and a MongoDB test
     - 통합 테스트는 `ws/memoLiveWorld.integration.test.ts`의 준비 코드를 따른다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T3.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 19건에서 두 보낸이가 함께 남기면 하나는 남고 하나는 `MEMO_TEXT.inboxFull`을 받아 20건이 된다는 단언이 있다
-  - [ ] 한 사람의 저장이 실패해도 기다리던 다음 사람의 메모는 남는다는 단언이 있다
-  - [ ] 없는 받는 사람, 너무 긴 본문, 빈 본문은 앞 작업이 끝나지 않아도 답한다는 단언이 있다
-  - [ ] 임의의 시작 개수와 보낸이들에서 20건과 보낸이별 5건을 넘지 않는다는 property 단언이 있다
-  - [ ] 실제 MongoDB에서 서로 다른 보낸이의 메모를 한꺼번에 남겨 정확히 20건이 된다는 단언이 있다
-  - [ ] 우편과 메모의 묶음이 서로 다른 `perRecipient`를 가진다는 단언이 있다
-  - [ ] `grep -n '근사' $S/memo/memoService.ts` 출력 0줄(exit 1)
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T3.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 19건에서 두 보낸이가 함께 남기면 하나는 남고 하나는 `MEMO_TEXT.inboxFull`을 받아 20건이 된다는 단언이 있다
+  - [x] 한 사람의 저장이 실패해도 기다리던 다음 사람의 메모는 남는다는 단언이 있다
+  - [x] 없는 받는 사람, 너무 긴 본문, 빈 본문은 앞 작업이 끝나지 않아도 답한다는 단언이 있다
+  - [x] 임의의 시작 개수와 보낸이들에서 20건과 보낸이별 5건을 넘지 않는다는 property 단언이 있다
+  - [x] 실제 MongoDB에서 서로 다른 보낸이의 메모를 한꺼번에 남겨 정확히 20건이 된다는 단언이 있다
+  - [x] 우편과 메모의 묶음이 서로 다른 `perRecipient`를 가진다는 단언이 있다
+  - [x] `grep -n '근사' $S/memo/memoService.ts` 출력 0줄(exit 1)
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 383c0f7afeb76073b3c74a0f9e889c8e30a49db8
 - **Commit**: `fix(server): 여러 사람이 동시에 남겨도 메모함 상한을 지킨다`
   ```
   Refs #356
