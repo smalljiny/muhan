@@ -10,19 +10,25 @@ import {
 } from '../../family/familyRules.js'
 import { isFoundByWhois } from '../../info/whoList.js'
 import type { Family } from '../../repo/familyRepository.js'
+import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { ActorContext } from '../actorContext.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import type { FamilyHandlerDeps } from '../familyDeps.js'
 import {
-  commitCharacter,
   findAllOnline,
   findOnlineBoss,
+  MAX_MEMBERSHIP_READS,
+  readMembership,
+  reconcileActor,
+  unstableMembership,
+  type MembershipRead,
   type ReconciledActor,
 } from './familyActor.js'
 import {
   announceFamily,
   sendIsolated,
   submitReconciled,
+  undoAndRethrow,
   undoMembershipWrite,
   type FamilyCommand,
 } from './familyCommand.js'
@@ -123,33 +129,72 @@ async function findApplicant(
   return { id, input: { visible, membership, gold } }
 }
 
-/** 두 사람을 다시 본 결과. 거부면 아무것도 바꾸지 않았고, 허가면 갱신한 두 사람을 싣는다. */
+/** 신청 행을 올린 허가. */
+interface PromotedApproval {
+  readonly bossId: string
+  readonly targetId: string
+  readonly familyId: number
+  /** 신청 시각 — 되돌릴 때 쓴다. */
+  readonly appliedAt: Date
+}
+
+/** 등록할 사람 하나 — 바꾼 캐릭터와 그 능력치 이벤트. */
+interface PreparedPerson {
+  readonly live: LiveCharacter
+  readonly character: Character
+  readonly stats: ServerEvent
+}
+
+/** 올린 행의 재판정. 거부 `kind`는 문구 표의 키다. 어느 쪽이든 아직 아무것도 바꾸지 않았다. */
 type ApprovalOutcome =
-  | { readonly kind: 'targetNotOnline' | 'approveShortOfGold' }
-  | { readonly kind: 'approved'; readonly boss: Character; readonly joined: Character }
+  | { readonly kind: 'targetNotOnline' | 'approveShortOfGold' | 'approveTargetGoldFull' }
+  | {
+      readonly kind: 'approveNotApplicant'
+      /** 올린 행이 없어진 패거리에 남아 있는가. */
+      readonly orphaned: boolean
+    }
+  | {
+      readonly kind: 'approved'
+      readonly family: Family
+      readonly boss: PreparedPerson
+      readonly joined: PreparedPerson
+    }
 
 /**
- * 올린 행의 뒷일 — 두 사람과 소지금을 다시 읽어 가입보조금을 옮기고 대상의 거울을 켠다. 모두 한 동기
- * 구간이다. 가시성은 다시 보지 않는다.
+ * 다시 읽은 소속과 두 사람의 지금 소지금으로 허가를 다시 판정하고, 등록할 캐릭터 둘과 능력치 이벤트 둘을
+ * 만든다(family-membership-hardening 스펙 §3.7). 가시성은 다시 보지 않는다.
  */
-function commitApproval(
+function prepareApproval(
   deps: FamilyHandlerDeps,
-  family: Family,
-  bossId: string,
-  targetId: string,
+  { bossId, targetId, familyId }: PromotedApproval,
+  { membership, family }: MembershipRead,
 ): ApprovalOutcome {
+  const stillMember = membership?.status === 'member' && membership.familyId === familyId
+  if (!stillMember) return { kind: 'approveNotApplicant', orphaned: false }
+  if (family === null || family.dissolved) return { kind: 'approveNotApplicant', orphaned: true }
+
   const boss = deps.liveRegistry.get(bossId)
   const target = deps.liveRegistry.get(targetId)
   if (boss === undefined || target === undefined) return { kind: 'targetNotOnline' }
   const settled = settleSubsidy(family, boss.character.gold, target.character.gold)
-  if (settled === null) return { kind: 'approveShortOfGold' }
+  if (settled.kind !== 'settled') return settled
 
-  // 대상 쪽 정리가 거울을 먼저 켰어도 금화는 반영해야 하므로 둘을 합쳐 등록한다. 받는 쪽을 먼저 마킹한다.
-  const joined = setFamily({ ...target.character, gold: settled.targetGoldAfter }, family.id)
-  const paid = { ...boss.character, gold: settled.bossGoldAfter }
-  commitCharacter(deps, target, joined)
-  commitCharacter(deps, boss, paid, deps.markCharacterDirtyRelocating)
-  return { kind: 'approved', boss: paid, joined }
+  const now = deps.now()
+  const prepare = (live: LiveCharacter, character: Character): PreparedPerson => ({
+    live,
+    character,
+    stats: characterStatsEvent(character, now),
+  })
+  return {
+    kind: 'approved',
+    family,
+    boss: prepare(boss, { ...boss.character, gold: settled.bossGoldAfter }),
+    // 대상 쪽 정리가 거울을 먼저 켰어도 금화는 반영해야 하므로 둘을 합쳐 등록한다.
+    joined: prepare(
+      target,
+      setFamily({ ...target.character, gold: settled.targetGoldAfter }, family.id),
+    ),
+  }
 }
 
 /**
@@ -159,19 +204,76 @@ function commitApproval(
 function announceApproval(
   deps: FamilyHandlerDeps,
   family: Family,
-  boss: Character,
-  joined: Character,
+  boss: PreparedPerson,
+  joined: PreparedPerson,
 ): void {
-  const { _id: targetId, name, gold } = joined
-  const now = deps.now()
-  sendIsolated(deps, boss._id, { type: 'family:result', result: { kind: 'approved', name } })
-  sendIsolated(deps, boss._id, characterStatsEvent(boss, now))
+  const { _id: bossId } = boss.character
+  const { _id: targetId, name, gold } = joined.character
+  sendIsolated(deps, bossId, { type: 'family:result', result: { kind: 'approved', name } })
+  sendIsolated(deps, bossId, boss.stats)
   announceFamily(deps, { kind: 'familyJoined', name, family: family.name })
   sendIsolated(deps, targetId, { type: 'family:notice', notice: { kind: 'joinApproved', gold } })
-  sendIsolated(deps, targetId, characterStatsEvent(joined, now))
+  sendIsolated(deps, targetId, joined.stats)
 }
 
-/** 가입허가(A1~A6). 신청 행을 조건부로 올린 뒤 다시 판정하고, 어긋나면 되돌려 거부한다(D14). */
+/**
+ * 올린 행의 뒷일 — 소속을 다시 읽어 재판정하고 두 사람을 등록한 뒤 알린다. 거울이 꺼진 대상은 이 패거리의
+ * 레인 밖에서 돌아 그 사이 탈퇴할 수 있으므로, 읽는 동안 소속 판이 바뀌었으면 다시 읽는다. 실패한 쓰기도 판을
+ * 올려 판만으로는 떠났다고 보지 않는다.
+ *
+ * 마지막 읽기부터 알림까지는 한 동기 구간이다. 되돌리기는 등록하기 전의 오류에만 한다 — 등록을 시작했으면
+ * 금화가 이미 옮겨졌을 수 있다.
+ */
+async function completeApproval(
+  deps: FamilyHandlerDeps,
+  command: ApproveCommand,
+  approval: PromotedApproval,
+): Promise<ServerEvent | undefined> {
+  const { store } = deps
+  const { targetId, familyId, appliedAt } = approval
+  const undo = () =>
+    undoMembershipWrite(
+      deps,
+      { characterId: targetId, familyId, status: 'applicant', since: appliedAt },
+      () => store.demoteMember(targetId, familyId, appliedAt),
+    )
+
+  let outcome: ApprovalOutcome | undefined
+  try {
+    for (let reads = 0; outcome === undefined; reads += 1) {
+      if (reads === MAX_MEMBERSHIP_READS) throw unstableMembership(targetId)
+      const revision = store.tracker.revisionOf(targetId)
+      const read = await readMembership(store, targetId)
+      if (store.tracker.revisionOf(targetId) === revision) {
+        outcome = prepareApproval(deps, approval, read)
+      }
+    }
+  } catch (err) {
+    return undoAndRethrow(deps, targetId, err, undo)
+  }
+
+  if (outcome.kind === 'approved') {
+    const { family, boss, joined } = outcome
+    // 둘 다 등록한 뒤 받는 쪽부터 마킹한다 — 마킹이 던져도 한쪽 금화만 바뀌지 않는다(`giveGold.ts` 선례).
+    deps.liveRegistry.register({ ...boss.live, character: boss.character })
+    deps.liveRegistry.register({ ...joined.live, character: joined.character })
+    deps.markCharacterDirty(joined.character._id, joined.character)
+    deps.markCharacterDirtyRelocating(boss.character._id, boss.character)
+    announceApproval(deps, family, boss, joined)
+    return undefined
+  }
+  if (outcome.kind === 'approveNotApplicant') {
+    // 신청으로 되돌릴 패거리가 없다. 대상이 나갔으면 정리가 행을 지우지 않으므로 여기서 지운다. 읽었을 때 이미
+    // 없던 행은 지우지 않는다 — 대상의 탈퇴가 되돌려지며 되살린 행일 수 있다.
+    if (outcome.orphaned) await store.removeMember(targetId, familyId)
+    await reconcileActor(deps, targetId)
+  } else {
+    await undo()
+  }
+  return ruleRejected(FAMILY_TEXT[outcome.kind], command.id)
+}
+
+/** 가입허가(A1~A6). 신청 행을 조건부로 올린 뒤 `completeApproval`이 다시 판정한다(D14). */
 async function runApprove(
   deps: FamilyHandlerDeps,
   command: ApproveCommand,
@@ -200,17 +302,7 @@ async function runApprove(
   if (!(await store.promoteApplicant(targetId, family.id, deps.nowDate()))) {
     return ruleRejected(FAMILY_TEXT.approveNotApplicant, command.id)
   }
-  const outcome = commitApproval(deps, family, bossId, targetId)
-  if (outcome.kind !== 'approved') {
-    await undoMembershipWrite(
-      deps,
-      { characterId: targetId, familyId: family.id, status: 'applicant', since: appliedAt },
-      () => store.demoteMember(targetId, family.id, appliedAt),
-    )
-    return ruleRejected(FAMILY_TEXT[outcome.kind], command.id)
-  }
-  announceApproval(deps, family, outcome.boss, outcome.joined)
-  return undefined
+  return completeApproval(deps, command, { bossId, targetId, familyId: family.id, appliedAt })
 }
 
 /** 패거리가입·가입허가 명령 셋의 핸들러 팩토리. */

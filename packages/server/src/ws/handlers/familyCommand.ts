@@ -67,6 +67,24 @@ export async function undoMembershipWrite(
   await reconcileActor(deps, row.characterId)
 }
 
+/**
+ * 소속 행을 쓴 뒤 상태를 바꾸기 전에 난 오류를 정리한다 — 행을 되돌리고 원래 오류를 다시 던진다. 되돌리기까지
+ * 실패하면 그 오류는 기록만 하고 원래 오류를 잃지 않는다.
+ */
+export async function undoAndRethrow(
+  deps: FamilyHandlerDeps,
+  characterId: string,
+  cause: unknown,
+  undo: () => Promise<void>,
+): Promise<never> {
+  try {
+    await undo()
+  } catch (err) {
+    safeLogError(deps.logger)({ err, characterId }, '패거리 소속 되돌리기가 오류로 끝났다')
+  }
+  throw cause
+}
+
 async function runFamilyFlow(
   deps: FamilyHandlerDeps,
   command: FamilyCommand,

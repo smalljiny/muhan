@@ -145,19 +145,20 @@ git diff --exit-code "$MB" -- packages/client packages/shared/src/schema data "$
   Refs #411
   ```
 
-### [ ] Story 4: 한 사람이 패거리 명령을 막지 못한다
+### [x] Story 4: 한 사람이 패거리 명령을 막지 못한다
 
 - **Type**: tdd
 - **Goal**: 한 사람은 패거리 레인에서 한 자리만 차지하고, 조회와 무소속은 그 레인을 쓰지 않는다(G4, 스펙 §3.6).
 - **Tasks**:
-  - [ ] T4.1 — Write failing tests for the two lanes
+  - [x] T4.1 — Write failing tests for the two lanes
     - 새 `$S/ws/handlers/familyCommand.lanes.test.ts`: 한 패거리원이 조회나 거부될 허가를 5건 이어 보내도 두목의 추방이 처리된다. 한 사람의 명령은 섞여 있어도 보낸 순서로 끝난다. 한 사람의 6번째 명령은 동기로 `busy`다. 여섯 사람이 동시에 쓰기 명령을 내면 여섯째만 비동기로 `busy`를 한 번 받는다. 무소속 여섯 명의 신청이 모두 처리된다. 패거리 레인의 일이 던져도 두 레인이 다음 일을 돌린다.
-  - [ ] T4.2 — Add the person lane and route by command
+  - [x] T4.2 — Add the person lane and route by command
     - `FamilyHandlerDeps`에 `personLane`을 더하고 `lane`은 패거리 레인으로 둔다. 어느 명령이 패거리 레인을 쓰는지는 `familyCommand.ts`의 한 곳에서 정하고, 명령 종류가 늘면 컴파일이 막히게 한다. `bank/bankLane.ts`는 고치지 않는다. 레인 `'0'`을 없앤다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/familyCommand.lanes.test.ts src/ws/familyLane.integration.test.ts src/ws/handlers/familyInfo.test.ts` exit 0
-  - [ ] P-F·P-L 통과, P-T 밖의 기존 단언 변경 없음
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/familyCommand.lanes.test.ts src/ws/familyLane.integration.test.ts src/ws/handlers/familyInfo.test.ts` exit 0
+  - [x] P-F·P-L 통과, P-T 밖의 기존 단언 변경 없음
+- **Done**: f7743b2f675742e3ab85bb6b948b43dc811d83cf
 - **Commit**: `fix(server): 한 사람이 패거리 명령 대기열을 채우지 못하게 한다`
   ```
   조회나 거부될 명령을 연달아 보내면 두목의 허가와 추방이 거부됐다. 사람마다

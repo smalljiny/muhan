@@ -7,6 +7,7 @@ import {
 } from '../../family/familyReconcile.js'
 import type { FamilyStore } from '../../family/familyStore.js'
 import { findWhoTarget, foldAscii } from '../../info/whoList.js'
+import type { Family, FamilyMembership } from '../../repo/familyRepository.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import type { FamilyHandlerDeps } from '../familyDeps.js'
@@ -68,8 +69,17 @@ export function applyMirror(
   return commitCharacter(deps, live, setFamily(live.character, id))
 }
 
+/** 소속 행과 그 행이 가리키는 패거리 문서. */
+export interface MembershipRead {
+  readonly membership: FamilyMembership | null
+  readonly family: Family | null
+}
+
 /** 소속 행과 그 패거리 문서를 읽는다. 아무것도 고치지 않는다. */
-async function readMembership(store: FamilyStore, characterId: string) {
+export async function readMembership(
+  store: FamilyStore,
+  characterId: string,
+): Promise<MembershipRead> {
   const membership = await store.findMembership(characterId)
   const family = membership === null ? null : await store.getFamily(membership.familyId)
   return { membership, family }
@@ -90,8 +100,12 @@ export interface ReconciledActor {
   readonly standing: FamilyStanding
 }
 
-/** 소속 정리 한 번이 소속을 읽는 최대 횟수. */
-const MAX_RECONCILE_READS = 5
+/** 읽는 동안 소속 판이 바뀌었을 때 소속을 읽는 최대 횟수. */
+export const MAX_MEMBERSHIP_READS = 5
+
+/** 최대 횟수까지 읽어도 소속 판이 계속 바뀌었다는 오류. */
+export const unstableMembership = (characterId: string): Error =>
+  new Error(`소속을 ${MAX_MEMBERSHIP_READS}번 읽는 동안 계속 바뀌었다: ${characterId}`)
 
 /**
  * 소속 문서로 캐릭터 거울을 다시 맞춘다 — 소속 판 기억 → 읽기 → 해체된 소속 행 삭제 → 라이브와 판 재조회 →
@@ -100,7 +114,7 @@ const MAX_RECONCILE_READS = 5
  *
  * 판이 바뀌었으면 읽은 소속이 낡았을 수 있어 거울을 건드리지 않고 다시 읽는다. 꺼진 거울의 추방이나 켜진 거울의
  * 탈퇴 되돌리기처럼 거울에 흔적이 없는 쓰기도 판에는 남는다. 해체된 행을 여기서 지웠을 때도 판이 올라 한 번 더
- * 읽는다. `MAX_RECONCILE_READS`번 읽어도 판이 계속 바뀌면 거울을 그대로 두고 던진다.
+ * 읽는다. `MAX_MEMBERSHIP_READS`번 읽어도 판이 계속 바뀌면 거울을 그대로 두고 던진다.
  *
  * 적용할 때 시작 시점 배치의 미확인 표시를 지운다. 그 뒤 새로 배치됐으면 토큰이 달라 표시가 남는다.
  */
@@ -114,7 +128,7 @@ export async function reconcileActor(
   const placement = tracker.unverifiedTokenOf(characterId)
   const current = () => (isCurrent() ? liveRegistry.get(characterId) : undefined)
   let live = current()
-  for (let reads = 0; live !== undefined && reads < MAX_RECONCILE_READS; reads += 1) {
+  for (let reads = 0; live !== undefined && reads < MAX_MEMBERSHIP_READS; reads += 1) {
     const revision = tracker.revisionOf(characterId)
     const { membership, family } = await readMembership(store, characterId)
     const { mirror, dropMembership } = reconcileFamily(live.character, membership, family)
@@ -130,5 +144,5 @@ export async function reconcileActor(
     }
   }
   if (live === undefined) return undefined
-  throw new Error(`소속을 ${MAX_RECONCILE_READS}번 읽는 동안 계속 바뀌었다: ${characterId}`)
+  throw unstableMembership(characterId)
 }

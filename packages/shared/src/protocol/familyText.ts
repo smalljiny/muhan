@@ -94,6 +94,8 @@ export const FAMILY_TEXT = {
   approveNotApplicant: '당신의 패거리에 가입신청을 한 사람이 아닙니다.',
   // command11.c:630 (A5)
   approveShortOfGold: '당신의 자금사정으로는 패거리원을 받을수 없습니다.',
+  // 원문 아님(포트 문구, family-membership-hardening 스펙 D7) — 받는 쪽 소지금의 저장 상한
+  approveTargetGoldFull: '그 사람은 더 이상 돈을 받을 수 없습니다.',
   // command11.c:640 (A6, 두목 첫 줄)
   approved: (n: string) => `${n}님의 패거리 가입을 허가하였습니다.`,
   // command11.c:641 (A6, 두목 둘째 줄)

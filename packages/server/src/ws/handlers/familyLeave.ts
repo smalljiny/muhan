@@ -22,6 +22,7 @@ import {
   announceFamily,
   sendIsolated,
   submitReconciled,
+  undoAndRethrow,
   undoMembershipWrite,
   type FamilyCommand,
 } from './familyCommand.js'
@@ -74,7 +75,8 @@ async function reopen(
 
 /**
  * 탈퇴 확정(L1~L3·L6·L7). 소속 행을 먼저 지우고 다시 읽은 소지금에서 탈퇴비를 뺀다. 그 사이 소지금이
- * 모자라졌거나 나갔으면 행을 원래 가입 시각으로 되살린다(D14) — 탈퇴비를 내지 않고 나가는 길을 막는다.
+ * 모자라졌거나 나갔으면 행을 원래 가입 시각으로 되살린다(D14) — 탈퇴비를 내지 않고 나가는 길을 막는다. 알릴
+ * 능력치 이벤트를 먼저 만들고, 만들지 못해도 금화를 빼지 않고 되살린다.
  */
 async function runLeave(
   deps: FamilyHandlerDeps,
@@ -91,22 +93,30 @@ async function runLeave(
   const { family, joinedAt } = decision
   if (!(await store.removeMember(actorId, family.id))) return reopen(deps, command, actorId)
 
-  const latest = liveRegistry.get(actorId)
-  const gold = latest === undefined ? null : settleLeaveFee(family, latest.character.gold)
-  if (latest === undefined || gold === null) {
-    await undoMembershipWrite(
+  const undo = () =>
+    undoMembershipWrite(
       deps,
       { characterId: actorId, familyId: family.id, status: 'member', since: joinedAt },
       () => store.restoreMember(actorId, family.id, joinedAt),
     )
+  const latest = liveRegistry.get(actorId)
+  const gold = latest === undefined ? null : settleLeaveFee(family, latest.character.gold)
+  if (latest === undefined || gold === null) {
+    await undo()
     return latest && ruleRejected(SHORT_OF_GOLD, command.id)
   }
 
   // 원본은 패거리귀환(PFRTUN)을 끄지 않는다.
   const left = setFamily({ ...latest.character, gold }, null)
+  let stats: ServerEvent
+  try {
+    stats = characterStatsEvent(left, deps.now())
+  } catch (err) {
+    return undoAndRethrow(deps, actorId, err, undo)
+  }
   commitCharacter(deps, latest, left)
   sendIsolated(deps, actorId, { type: 'family:result', result: { kind: 'left', gold } })
-  sendIsolated(deps, actorId, characterStatsEvent(left, deps.now()))
+  sendIsolated(deps, actorId, stats)
   announceFamily(deps, { kind: 'familyLeft', name: left.name, family: family.name })
   return undefined
 }

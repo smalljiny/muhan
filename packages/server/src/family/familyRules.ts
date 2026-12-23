@@ -1,4 +1,5 @@
 import { FAMILY_LEAVE_FEE_MULTIPLIER, FAMILY_SUBSIDY_UNIT } from 'shared'
+import { isAddableAmount } from '../economy/moneyService.js'
 import type { Family, FamilyMembership } from '../repo/familyRepository.js'
 import type { FamilyStanding } from './familyReconcile.js'
 
@@ -79,6 +80,7 @@ export type ApproveDecision =
         | 'targetNotOnline'
         | 'approveNotApplicant'
         | 'approveShortOfGold'
+        | 'approveTargetGoldFull'
     }
   | {
       readonly kind: 'approve'
@@ -89,19 +91,34 @@ export type ApproveDecision =
       readonly targetGoldAfter: number
     }
 
+/** 가입보조금 판정. 거부 `kind`는 문구 표의 키다. */
+export type SubsidySettlement =
+  | { readonly kind: 'approveShortOfGold' | 'approveTargetGoldFull' }
+  | {
+      readonly kind: 'settled'
+      readonly bossGoldAfter: number
+      readonly targetGoldAfter: number
+    }
+
 /**
- * 가입보조금을 옮긴 뒤의 두 소지금(A5·A6). 두목의 돈이 모자라면 null이다. 핸들러는 행을 올린 뒤 두 사람이
- * 접속 중인지 보고 다시 읽은 소지금으로 이것만 다시 부른다 — 가시성은 다시 보지 않는다.
+ * 가입보조금을 옮긴 뒤의 두 소지금(A5·A6). 두목의 돈이 모자란지 먼저 보고, 받는 쪽이 저장할 수 있는 범위를
+ * 넘는지 본다 — 뒤의 거부는 원본에 없다(family-membership-hardening 스펙 §3.7). 핸들러는 행을 올린 뒤 두
+ * 사람이 접속 중인지 보고 다시 읽은 소지금으로 이것만 다시 부른다 — 가시성은 다시 보지 않는다.
  */
 export function settleSubsidy(
   { subsidyUnits }: Pick<Family, 'subsidyUnits'>,
   bossGold: number,
   targetGold: number,
-): { readonly bossGoldAfter: number; readonly targetGoldAfter: number } | null {
+): SubsidySettlement {
   // A5 command11.c:629, A6 command11.c:638-639
   const subsidy = subsidyUnits * FAMILY_SUBSIDY_UNIT
-  if (bossGold < subsidy) return null
-  return { bossGoldAfter: bossGold - subsidy, targetGoldAfter: targetGold + subsidy }
+  if (bossGold < subsidy) return { kind: 'approveShortOfGold' }
+  if (!isAddableAmount(targetGold, subsidy)) return { kind: 'approveTargetGoldFull' }
+  return {
+    kind: 'settled',
+    bossGoldAfter: bossGold - subsidy,
+    targetGoldAfter: targetGold + subsidy,
+  }
 }
 
 /** 가입허가 판정(A1~A6). */
@@ -118,8 +135,9 @@ export function judgeApprove(input: ApproveInput): ApproveDecision {
     return { kind: 'approveNotApplicant' }
   }
   const settled = settleSubsidy(family, bossGold, target.gold)
-  if (settled === null) return { kind: 'approveShortOfGold' }
-  return { kind: 'approve', family, appliedAt: membership.since, ...settled }
+  if (settled.kind !== 'settled') return settled
+  const { bossGoldAfter, targetGoldAfter } = settled
+  return { kind: 'approve', family, appliedAt: membership.since, bossGoldAfter, targetGoldAfter }
 }
 
 type LeaveRefusal =
