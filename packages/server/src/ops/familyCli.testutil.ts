@@ -51,14 +51,14 @@ export function setupFamilyCli(dbName: string) {
     get characters() {
       return characters
     },
-    /** 명령을 한 번 돌리고 종료 코드와 두 출력의 줄을 모은다. */
-    async run(argv: readonly string[], target: FamilyRepository = repo) {
+    /** 명령을 `now`에 한 번 돌리고 종료 코드와 두 출력의 줄을 모은다. */
+    async run(argv: readonly string[], target: FamilyRepository = repo, now: Date = CLI_NOW) {
       const out: string[] = []
       const err: string[] = []
       const code = await runFamilyCli(argv, {
         repo: target,
         characters,
-        now: () => CLI_NOW,
+        now: () => now,
         out: (line) => out.push(line),
         err: (line) => err.push(line),
       })

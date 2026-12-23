@@ -17,7 +17,7 @@ import type { LiveWorldWiring } from './liveWorldWiring.js'
  * - 정리한 결과가 패거리원이면 패거리 공지를 한 번 보낸다(family-talk-news 스펙 §3.3, 원본 `player.c:234-241`).
  *   메모·편지 알림과의 순서는 보장하지 않는다.
  * - 실패는 기록만 하고 배치 흐름으로 새지 않는다. 표시가 남아 패거리말은 계속 막히고, 다음 패거리 명령이나
- *   접속이 다시 정리한다.
+ *   접속, 60초마다 도는 주기 점검(`familySweep.ts`)이 다시 정리한다.
  * - `familyStore`가 없으면 같은 참조를 돌려준다. `place` 밖 필드는 같은 참조로 둔다.
  */
 export function withFamilyEntry(wiring: LiveWorldWiring): LiveWorldWiring {

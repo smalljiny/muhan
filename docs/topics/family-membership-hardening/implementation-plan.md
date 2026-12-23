@@ -92,20 +92,21 @@ git diff --exit-code "$MB" -- packages/client packages/shared/src/schema data "$
   Refs #411
   ```
 
-### [ ] Story 2: 소속을 확인하기 전에는 패거리말을 막는다
+### [x] Story 2: 소속을 확인하기 전에는 패거리말을 막는다
 
 - **Type**: tdd
 - **Goal**: 새 접속의 정리가 성공하기 전에는 패거리말을 하지도 듣지도 못한다(G2, 스펙 §3.3).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for unconfirmed talk
+  - [x] T2.1 — Write failing tests for unconfirmed talk
     - 새 `$S/ws/familyUnconfirmed.test.ts`: 새 배치 직후 화자는 `FAMILY_TEXT.busy`로 거부되고 청자는 건너뛴다. 정리가 끝나면 둘 다 된다. 정리가 실패하면 계속 막히고, 본인의 다음 패거리 명령이 성공하면 풀린다. 재연결은 막지 않는다. 옛 배치의 늦은 정리는 새 배치를 풀지 않는다. 거울이 꺼진 사람은 지금처럼 W1로 거부된다.
-  - [ ] T2.2 — Mark at placement and confirm on success
+  - [x] T2.2 — Mark at placement and confirm on success
     - `familyEntryWiring.ts`가 `isNew`일 때 배치와 같은 동기 구간에서 표시한다. `reconcileActor`가 시작할 때 토큰을 읽고 적용과 같은 동기 구간에서 지운다. `familyTalk.ts`는 동기로 두고 저장소를 읽지 않는다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ws/familyUnconfirmed.test.ts src/ws/handlers/familyTalk.test.ts` exit 0
-  - [ ] `git diff --exit-code "$MB" -- "$S/ws/handlers/familyTalk.test.ts"` exit 0
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/ws/familyUnconfirmed.test.ts src/ws/handlers/familyTalk.test.ts` exit 0
+  - [x] `git diff --exit-code "$MB" -- "$S/ws/handlers/familyTalk.test.ts"` exit 0
+  - [x] P-F·P-L 통과
+- **Done**: 28c8b7a8a8b12601262974c851c558eb866b8716
 - **Commit**: `fix(server): 접속 직후 소속을 확인하기 전에는 패거리말을 막는다`
   ```
   접속하지 않은 동안 추방된 사람이 재접속 직후 옛 패거리의 말을 주고받을 수

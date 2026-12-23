@@ -6,7 +6,8 @@ import { createLiveWorldWiring } from './liveWorldWiring.js'
 
 /**
  * 마지막 접속 벽시계 스탬프의 프로덕션 연결(user-finger-lookup 스펙 §3.2·D3).
- * characters 마킹 조립 두 곳이 모두 실제 벽시계(`systemWallClockMs`)를 넘기는지 고정한다.
+ * characters 마킹 조립 두 곳이 모두 실제 벽시계(`systemWallClockMs`)를 넘기는지 고정한다. 부팅(`index.ts`)이
+ * 소속 점검용으로 만드는 조립은 여기서 보지 않는다.
  */
 function setup() {
   const world = new Map<number, RoomNode>([[7, makeRoom(7)]])

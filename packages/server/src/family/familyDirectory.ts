@@ -1,14 +1,8 @@
 import type { Family } from '../repo/familyRepository.js'
-import { defaultClock, type IntervalHandle, type SchedulerClock } from '../util/clock.js'
+import { unrefClock, type IntervalHandle, type SchedulerClock } from '../util/clock.js'
 
 /** 운영 CLI가 다른 프로세스에서 바꾼 표를 따라잡는 간격(D5). */
 const REFRESH_INTERVAL_MS = 60_000
-
-/** 주기 갱신이 프로세스 종료를 붙잡지 않게 하는 기본 clock. */
-const unrefClock: SchedulerClock = {
-  ...defaultClock,
-  setInterval: (callback, ms) => defaultClock.setInterval(callback, ms).unref(),
-}
 
 /**
  * 동기 소비처(누구 목록의 패거리 이름)용 패거리 표 캐시(family-guild-membership 스펙 §3.3).

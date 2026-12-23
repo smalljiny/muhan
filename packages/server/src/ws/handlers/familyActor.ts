@@ -11,7 +11,7 @@ import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import type { FamilyHandlerDeps } from '../familyDeps.js'
 
-/** 소속 정리와 거울 갱신 — 패거리 명령 핸들러와 접속 정리가 함께 쓴다(family-guild-membership 스펙 §3.4). */
+/** 소속 정리와 거울 갱신 — 패거리 명령 핸들러와 접속 정리, 주기 점검이 함께 쓴다(family-guild-membership 스펙 §3.4). */
 
 type MirrorDeps = Pick<FamilyHandlerDeps, 'liveRegistry' | 'markCharacterDirty'>
 
