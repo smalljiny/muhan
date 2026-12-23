@@ -153,6 +153,8 @@ export interface CombatRoundReport {
   readonly monsterDied: boolean
   /** 이번 라운드에 사망 seam이 실행된 플레이어의 characterId(실행 순서). */
   readonly playerDeaths: readonly string[]
+  /** 표적이 흡수로 실제로 잃은 경험치. 발동하지 않았거나 seam이 없으면 `null`, 가진 경험치가 없었으면 0이다. */
+  readonly expDrained: number | null
   /** 라운드 시작 시 presentEnemies 전원의 hp·mp 스냅샷(상태 변경자 판정용). */
   readonly statsBefore: ReadonlyMap<
     string,
@@ -285,6 +287,22 @@ export interface CombatTickDeps {
   readonly autoFlee?: AutoFleeSeam
   /** 반격 타격의 무기 숙련 성장 통지(옵셔널) — 틱 문맥에 그대로 싣는다. 던지지 않는 계약이다. */
   readonly growWeaponProficiency?: ResolveContext['growWeaponProficiency']
+  /**
+   * 경험치 흡수 seam(옵셔널) — 근접이 굴린 흡수량을 받아 차감하고 실제로 뺀 양을 돌려준다. 반격과 사망보다
+   * 먼저 불리므로 같은 라운드의 사망 손실은 줄어든 경험치에서 센다. 던지지 않는 계약이다.
+   */
+  readonly drainExperience?: (characterId: string, rolled: number) => number
+}
+
+/** 근접이 굴린 흡수를 seam에 넘긴다. 발동한 흡수는 늘 6 이상이라 0이면 발동하지 않은 것이다. */
+function drainTarget(
+  seam: CombatTickDeps['drainExperience'],
+  characterId: string,
+  incoming: IncomingAction,
+): number | null {
+  if (seam === undefined || incoming.kind !== 'melee') return null
+  const rolled = incoming.outcome.specialAttack?.expDrain ?? 0
+  return rolled > 0 ? seam(characterId, rolled) : null
 }
 
 /** 전투상태 → 선공 후보 shape(스펙 §3.3). id는 characterId, flags는 tick 시각 합성값이다. */
@@ -400,7 +418,11 @@ export function createCombatTick(deps: CombatTickDeps): OnCombatTick {
       deps.firePlayerDeath(dead, deathRoom, deathNow, creature)
     }
     const counters: { characterId: string; outcome: AttackOutcome }[] = []
-    const report = (incoming: IncomingAction, monsterDied: boolean): void => {
+    const report = (
+      incoming: IncomingAction,
+      monsterDied: boolean,
+      expDrained: number | null,
+    ): void => {
       if (onReport === undefined || statsBefore === undefined) return
       onReport({
         creature,
@@ -410,6 +432,7 @@ export function createCombatTick(deps: CombatTickDeps): OnCombatTick {
         counters,
         monsterDied,
         playerDeaths,
+        expDrained,
         statsBefore,
       })
     }
@@ -445,7 +468,7 @@ export function createCombatTick(deps: CombatTickDeps): OnCombatTick {
 
     // 시전 치사(D7) — 시전 안에서 표적 사망 seam이 실행됐으면 근접·반격 없이 보고하고 라운드를 끝낸다.
     if (castIncoming !== null && playerDeaths.includes(target.characterId)) {
-      report(castIncoming, false)
+      report(castIncoming, false, null)
       return
     }
 
@@ -456,6 +479,8 @@ export function createCombatTick(deps: CombatTickDeps): OnCombatTick {
     // 없어 end-of-round 사망도 없다.
     const deathCancelled = aliveAtStart.get(target) !== true // 라운드 시작(시전 전) HP<1
     const action = targetAction(castIncoming, creature, target, ctx, deathCancelled, charmed)
+    // 원본처럼 반격과 사망보다 먼저 뺀다(update.c:426-436).
+    const expDrained = drainTarget(deps.drainExperience, target.characterId, action.incoming)
 
     // counter 역순(update.c:501~530): OTHER enemies(presentEnemies[1..]) 먼저, TARGET(presentEnemies[0])
     // 마지막. attack_crt엔 attacker-HP 가드가 없으므로 근접에 죽어가는 target도 last에 반격을 날린다.
@@ -495,7 +520,7 @@ export function createCombatTick(deps: CombatTickDeps): OnCombatTick {
     }
 
     // 모든 상태 변경(end-of-round 사망 실행 포함) 뒤 보고 1회.
-    report(action.incoming, monsterDied)
+    report(action.incoming, monsterDied, expDrained)
 
     // 보고 뒤 자동 도주 판정(#198, update.c:525-553) — 근접 명중 분기에만 체인이 있고, 반격 처치(continue)와
     // 라운드 끝 사망(체인 첫 분기)이 우선한다. 미주입이면 판정·굴림 없음.

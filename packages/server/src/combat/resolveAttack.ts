@@ -69,7 +69,8 @@ export interface AttackDescriptor {
   readonly weaponDropped: boolean
   /**
    * 몬스터 특수공격(update.c:387~480) 결과 마커 — 브레스·에너지드레인·독·질병·실명·장비용해 서술.
-   * 실 status 부여·exp 차감·장비용해 적용은 #99 보류(여기선 마커만 드러냄). 플레이어·미명중은 null.
+   * 여기선 마커만 드러낸다. 상태 부여는 라운드 통지기가, 경험치 차감은 combatTick의 `drainExperience` seam이 하고,
+   * 장비용해는 아직 적용하지 않는다. 플레이어·미명중은 null.
    */
   readonly specialAttack: SpecialAttackResult | null
 }
@@ -182,10 +183,11 @@ function resolveCritFumble(state: PlayerCombatState, n: number, rng: CombatRng):
  *     →MDISIT)는 오라클 순서를 정확히 보존하나, monsterDamage(melee)는 오라클(중간)과 달리 `??` 지연으로
  *     post-status 게이트 **뒤**에 굴려진다. status 게이트가 melee 값과 독립이라 behaviorally inert다.
  *
- * ## substrate gap (#99 보류)
- * PlayerCombatState는 experience 필드가 없어 흡수 상한을 실효 무효화한다 — MAX_SAFE_INTEGER를 넘겨
- * pre-cap raw drain을 산출하고, 실 exp 대비 상한·차감은 #99 담당이다. status 부여·장비용해 적용도 #99로
- * 보류하며 여기선 SpecialAttackResult 마커만 드러낸다(AttackOutcome은 새 객체, HP·ledger만 in-place).
+ * ## 특수공격 효과의 적용 위치
+ * PlayerCombatState에는 경험치가 없어 흡수 상한으로 MAX_SAFE_INTEGER를 넘긴다. 가진 경험치로 자르고 빼는
+ * 일은 라이브 문서를 읽는 combatTick의 `drainExperience` seam이 한다. 상태 부여는 라운드 통지기가 하고,
+ * 장비용해는 아직 적용하지 않는다. 여기서는 SpecialAttackResult 마커만 드러낸다(AttackOutcome은 새 객체,
+ * HP·ledger만 in-place).
  */
 function computeStrike(attacker: Combatant, defender: Combatant, rng: CombatRng): StrikeDamage {
   if (attacker.kind === 'creature') {

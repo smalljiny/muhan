@@ -187,6 +187,8 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'combat:pvpObserved': false,
   // 몬스터 tick이 일으키는 선공 시작 통지다. 본인 조작 결과가 아니다.
   'combat:aggro': false,
+  // 몬스터 tick이 일으키는 경험치 흡수 관찰 통지다. 본인 조작 결과가 아니다(combat:aggro 선례).
+  'combat:drainObserved': false,
   // 다른 플레이어의 줍기·버리기·넣기·꺼내기·착용 계열(#201) 통지라 본인 조작 결과가 아니다(world:presence 선례). 함께 오는 world:room은 해제한다.
   'item:observed': false,
   // 다른 플레이어의 봐(생물) 통지라 본인 조작 결과가 아니다(item:observed 선례, info-look-target 계획 P2).

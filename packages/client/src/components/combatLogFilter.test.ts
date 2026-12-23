@@ -15,6 +15,7 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'combat:round': true,
   'combat:observed': true,
   'combat:aggro': true,
+  'combat:drainObserved': true,
   'combat:flee': true,
   'combat:upDmgResult': true,
   'combat:upDmgObserved': true,
@@ -216,6 +217,11 @@ const FIXTURES: { readonly [K in EventType]: Extract<ServerEvent, { type: K }> }
   },
   'combat:aggro': {
     type: 'combat:aggro',
+    creature: { instanceId: 'm1', name: '들쥐' },
+    target: { characterId: 'c1', name: '개발전사' },
+  },
+  'combat:drainObserved': {
+    type: 'combat:drainObserved',
     creature: { instanceId: 'm1', name: '들쥐' },
     target: { characterId: 'c1', name: '개발전사' },
   },

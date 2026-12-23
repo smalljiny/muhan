@@ -1,5 +1,5 @@
 // 전투 로그 판별 — 수신 이벤트가 전투 로그 패널 대상인지 가리는 순수 함수(스펙 G5).
-// - 대상은 전투·주문 27타입(combat:attacked·combat:round·combat:observed·combat:aggro·combat:flee·
+// - 대상은 전투·주문 28타입(combat:attacked·combat:round·combat:observed·combat:aggro·combat:drainObserved·combat:flee·
 //   combat:upDmgResult·combat:upDmgObserved·combat:upDmgExpired·skill:selfBuffResult·
 //   skill:selfBuffObserved·skill:selfBuffExpired·skill:meleeResult·skill:meleeReceived·
 //   skill:meleeObserved·combat:pvpAttacked·combat:pvpReceived·
@@ -22,6 +22,8 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'combat:observed': true,
   // 몬스터 선공 시작.
   'combat:aggro': true,
+  // 같은 방 다른 플레이어가 당한 경험치 흡수.
+  'combat:drainObserved': true,
   // 본인 도망 결과.
   'combat:flee': true,
   // 본인 잠력격발 결과.
