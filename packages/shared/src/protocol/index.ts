@@ -15,6 +15,7 @@ export {
   COMMAND_TARGET_MAX,
   COMMAND_ORDINAL_MAX,
   CHAT_TEXT_MAX,
+  CHARACTER_NAME_MAX,
   type NoArgsPayload,
   type TargetOrdinalPayload,
   type TargetSecondaryPayload,

@@ -8,7 +8,7 @@ import {
 } from './fingerRules.js'
 
 /**
- * 사용자정보 순수 판정(user-finger-lookup 스펙 §3.4) — 원본 `pfinger`(command11.c:394-467)와 대조한다.
+ * 사용자정보 순수 판정(user-finger-lookup 스펙 §3.4) — 원본 `pfinger`(command11.c:394-468)와 대조한다.
  * 조회·편지 줄이 걸린 행(T1·T2·T6·T13~T16)은 `ws/handlers/finger.test.ts`가 맡는다.
  */
 

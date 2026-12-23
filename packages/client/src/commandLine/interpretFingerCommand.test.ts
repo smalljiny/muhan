@@ -1,10 +1,9 @@
 // 사용자정보 입력란 해석(user-finger-lookup 스펙 §3.7, D17). interpretCommandLine을 거쳐 동사 표의
 // `사용자정보`가 고른 handler로 해석되는지 본다.
-import { clientCommandSchema } from 'shared/protocol'
+import { CHARACTER_NAME_MAX, clientCommandSchema } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'
 
 import { interpretCommandLine } from './interpretCommandLine.js'
-import { FINGER_NAME_MAX } from './interpretFingerCommand.js'
 
 const NO_SUCH_USER = { kind: 'reject', message: '그런 사용자는 없습니다.' }
 
@@ -39,21 +38,21 @@ describe('interpretFingerCommand', () => {
   })
 
   it('40자까지 보내고 41자는 거부한다', () => {
-    const longest = '가'.repeat(FINGER_NAME_MAX)
+    const longest = '가'.repeat(CHARACTER_NAME_MAX)
     expect(interpretCommandLine(`${longest} 사용자정보`)).toEqual(lookup(longest))
     expect(interpretCommandLine(`${longest}나 사용자정보`)).toEqual(NO_SUCH_USER)
   })
 
   it('길이는 금지 문자를 지운 뒤에 잰다', () => {
-    const longest = '가'.repeat(FINGER_NAME_MAX)
+    const longest = '가'.repeat(CHARACTER_NAME_MAX)
     expect(interpretCommandLine(`\u200b${longest} 사용자정보`)).toEqual(lookup(longest))
   })
 
   it('이름 상한은 와이어 스키마의 상한과 같다', () => {
     const passes = (length: number) =>
       clientCommandSchema.safeParse({ type: 'finger:lookup', name: 'a'.repeat(length) }).success
-    expect(FINGER_NAME_MAX).toBe(40)
-    expect(passes(FINGER_NAME_MAX)).toBe(true)
-    expect(passes(FINGER_NAME_MAX + 1)).toBe(false)
+    expect(CHARACTER_NAME_MAX).toBe(40)
+    expect(passes(CHARACTER_NAME_MAX)).toBe(true)
+    expect(passes(CHARACTER_NAME_MAX + 1)).toBe(false)
   })
 })

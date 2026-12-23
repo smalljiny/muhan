@@ -3,7 +3,7 @@ import { containsForbiddenNameChars } from './chatText.js'
 import { CHARACTER_NAME_MAX, correlationIdFieldSchema } from './payloads.js'
 
 /**
- * 사용자정보 명령 와이어(user-finger-lookup 스펙 §3.6·D14). 원본 위치: `pfinger`, `command11.c:394-467`.
+ * 사용자정보 명령 와이어(user-finger-lookup 스펙 §3.6·D14). 원본 위치: `pfinger`, `command11.c:394-468`.
  *
  * - `finger:lookup` — 접속하지 않은 캐릭터까지 이름으로 찾아 정보를 본다.
  *
