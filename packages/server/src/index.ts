@@ -25,6 +25,8 @@ import { createFingerStore } from './finger/fingerStore.js'
 import { VoteRepository } from './repo/voteRepository.js'
 import { FamilyRepository } from './repo/familyRepository.js'
 import { createFamilyStore } from './family/familyStore.js'
+import { HouseRepository } from './repo/houseRepository.js'
+import { createHouseDirectory } from './house/houseDirectory.js'
 import { startFamilyUpkeep } from './ws/familyUpkeep.js'
 import { systemWallClockMs } from './ws/infoDeps.js'
 import { createMarkCharacterDirty } from './world/markCharacterDirty.js'
@@ -88,6 +90,16 @@ async function boot(): Promise<void> {
   await votes.init()
   await families.init()
   const familyStore = createFamilyStore(families, characters)
+  // 사유지 게이트가 동기로 읽는 표. 첫 읽기가 실패하면 throw해 부팅을 멈춘다. 그 뒤의 실패는 앞의 표를 두고
+  // 로그만 남긴다(app.log는 호출 시점에 읽는다 — 주기 읽기는 60초 뒤에야 시작한다).
+  const houses = new HouseRepository(conn.db)
+  const houseDirectory = createHouseDirectory({
+    loadResidents: () => houses.listResidents(),
+    loadInvites: () => houses.listInvites(),
+  })
+  await houseDirectory.start((err) =>
+    app.log.error({ err }, '집 번호를 다시 읽지 못해 앞의 표를 그대로 쓴다'),
+  )
 
   // 기준 방 번들을 인메모리 그래프로 로드한다(부팅 스코프에 보관). 템플릿·리스폰은 E4 범위.
   // 부활 방(1008)이 없으면 throw해 boot().catch fail-fast로 부팅을 중단한다(D9).
@@ -224,6 +236,8 @@ async function boot(): Promise<void> {
     fingerStore: createFingerStore(characters, mails),
     voteStore: votes,
     familyStore,
+    houseDirectory,
+    houseInviteStore: houses,
     logger: {
       warn: (context, message) => app.log.warn(context, message),
       error: (context, message) => app.log.error(context, message),
@@ -301,6 +315,7 @@ async function boot(): Promise<void> {
           app.wsShutdown.markShuttingDown()
           worldClock.stop()
           stopFamilyUpkeep()
+          houseDirectory.stop()
         },
         convergeSessions: () => app.wsShutdown.converge(),
         closeApp: () =>

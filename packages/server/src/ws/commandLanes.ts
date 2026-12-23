@@ -39,6 +39,7 @@ export function collectCommandLanes(deps: GameCommandDeps | undefined): readonly
     { name: 'familyPerson', lane: deps?.family?.personLane },
     { name: 'family', lane: deps?.family?.lane },
     { name: 'marriageLookup', lane: deps?.marriage?.lookupLane },
+    { name: 'house', lane: deps?.house?.lane },
   ]
   return candidates.flatMap(({ name, lane }) => (lane === undefined ? [] : [{ name, lane }]))
 }

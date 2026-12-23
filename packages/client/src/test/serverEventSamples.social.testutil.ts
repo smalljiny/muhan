@@ -93,6 +93,8 @@ export const SOCIAL_EVENT_SAMPLES = {
     notice: { kind: 'proposalReceived', name: '철수' },
   },
   'marriage:said': { type: 'marriage:said', direction: 'sent', name: '철수', text: '안녕' },
+  'house:inviteList': { type: 'house:inviteList', names: ['철수'] },
+  'house:inviteChanged': { type: 'house:inviteChanged', name: '철수', change: 'added' },
   'board:listing': { type: 'board:listing', entries: [] },
   'board:composing': { type: 'board:composing' },
   'board:posted': { type: 'board:posted' },

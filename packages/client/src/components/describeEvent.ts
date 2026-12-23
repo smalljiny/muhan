@@ -180,6 +180,7 @@ import { describeGroupEvent } from './describeGroupEvent'
 import { describeDrainObserved, describeExpDrained } from './describeExpDrain'
 import { describeFamilyEvent } from './describeFamilyEvent'
 import { describeMarriageEvent } from './describeMarriageEvent'
+import { describeHouseEvent } from './describeHouseEvent'
 import { describeQuestEvent } from './describeQuestEvent'
 import { describeBoardEvent } from './describeBoardEvent'
 import { describeMerchantEvent } from './describeMerchantEvent'
@@ -321,6 +322,8 @@ export function describeEvent(
   if (familyText !== undefined) return familyText
   const marriageText = describeMarriageEvent(event)
   if (marriageText !== undefined) return marriageText
+  const houseText = describeHouseEvent(event)
+  if (houseText !== undefined) return houseText
   const questText = describeQuestEvent(event)
   if (questText !== undefined) return questText
   const boardText = describeBoardEvent(event)

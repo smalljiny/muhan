@@ -62,8 +62,8 @@ export type MoveActor = {
 
 /**
  * tryMove의 이동자 — 방송·훅 seam이 받는 `MoveActor`에 게이트가 읽는 level·class·flags·gender·carriedWeight·
- * familyId를 더한다. gender는 라이브 문서 값, carriedWeight는 `carryState(...).weightCarried`(오라클 `weight_ply`),
- * familyId는 `family?.id ?? 0`(패거리 전용 게이트)이다.
+ * familyId·houseId·isInvitedTo를 더한다. gender는 라이브 문서 값, carriedWeight는 `carryState(...).weightCarried`(오라클 `weight_ply`),
+ * familyId는 `family?.id ?? 0`(패거리 전용 게이트), houseId·isInvitedTo는 집 번호와 초대 명단(결혼 게이트)이다.
  * `MoveActor` 자체는 넓히지 않는다(presence 방송·사망 재배치·부활 통지는 게이트를 타지 않는다).
  * 상위 타입이라 방송·훅 seam에 그대로 넘어간다. flags는 호출부가 `composeCharacterFlags`로 합성한다.
  * dexterity는 캐릭터 유효 민첩(`effectiveStatsAt`)이다 — 은신 유지 굴림이 `bonusOf`로 바꾼다(D6).
@@ -72,7 +72,17 @@ export type MoveActor = {
  * 출구에서만 불린다.
  */
 export type TryMoveActor = MoveActor &
-  Pick<MoveGateActor, 'level' | 'class' | 'flags' | 'gender' | 'carriedWeight' | 'familyId'> & {
+  Pick<
+    MoveGateActor,
+    | 'level'
+    | 'class'
+    | 'flags'
+    | 'gender'
+    | 'carriedWeight'
+    | 'familyId'
+    | 'houseId'
+    | 'isInvitedTo'
+  > & {
     readonly dexterity: number
     readonly hpCurrent: number
     readonly fallResistance: () => number
@@ -410,7 +420,7 @@ export function moveThroughExit(
 
   // (4) 출발 측 게이트(1b~12) — dangling·전투·XLOCKD·XCLOSD·시간·경비 등 순서 보존. 거부면 굴리지 않는다.
   //     전투·경비는 출발 방 몬스터를, 경비는 이동자 class·flags를, 성별·무소지는 gender·carriedWeight를 읽는다.
-  //     같은 입력을 (6) 목적지 측 게이트도 쓴다(패거리 전용 게이트는 familyId를 읽는다).
+  //     같은 입력을 (6) 목적지 측 게이트도 쓴다(패거리 전용 게이트는 familyId를, 결혼 게이트는 houseId·isInvitedTo를 읽는다).
   const gateInput: MoveGateInput = {
     exit,
     sourceRoom,
@@ -423,6 +433,8 @@ export function moveThroughExit(
       gender: actor.gender,
       carriedWeight: actor.carriedWeight,
       familyId: actor.familyId,
+      houseId: actor.houseId,
+      isInvitedTo: actor.isInvitedTo,
     },
     currentHour: deps.currentHour(),
   }

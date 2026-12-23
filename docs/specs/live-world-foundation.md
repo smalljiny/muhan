@@ -70,7 +70,7 @@ interface LiveCharacter {
 3. `peekPendingCharacter(characterId)`로 미영속 스냅샷을 **동기로 먼저** 조회한다(아래 pending overlay).
 4. 문서가 없으면 던진다.
 5. 스냅샷이 있으면 DB 문서 위에 overlay한다.
-6. `currentRoom`이 월드 그래프에서 미해석(orphan/삭제)이면 `DEFAULT_START_ROOM = 1`로 교정하고 경고를 남긴다. 캐릭터 생성 기본값(START_ROOM=1)을 미러하는 단일 안전 홈이며, 레벨·종족·소속별 완전한 스폰 정책은 이 계층 범위 밖이다.
+6. `currentRoom`이 월드 그래프에서 미해석(orphan/삭제)이면 `DEFAULT_START_ROOM = 1`로 교정하고 경고를 남긴다. 캐릭터 생성 기본값(START_ROOM=1)을 미러하는 단일 안전 홈이며, 레벨·종족·소속별 완전한 스폰 정책은 이 계층 범위 밖이다. 방이 있어도 번호가 내 집 번호와 다른 사유지이면 같은 시작 방으로 옮기고 경고를 남긴다([`private-house.md`](private-house.md) §접속 배치).
 7. `hydrateInventory(characterId)`로 소지품을 로드해 `LiveCharacter.inventory`에 싣는다(#120). 조기 반환 경로(1·2번)는 이미 인벤을 가진 엔트리를 돌려주므로 재조회하지 않는다.
 
 #### 금화 fence 대기 (#43)

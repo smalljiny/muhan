@@ -52,6 +52,8 @@ const MULTILINE_EVENT_TYPES: ReadonlySet<ServerEvent['type']> = new Set([
   'family:listing',
   'family:notice',
   'family:newsShown',
+  // 초대 명단은 한 줄에 한 명이다(describeHouseEvent).
+  'house:inviteList',
   // 칭호·묘사 확인 줄 — 원본이 쓴 공백을 그대로 찍는다(alias.c:344·command12.c:496).
   'character:title',
   'character:described',

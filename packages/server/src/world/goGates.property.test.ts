@@ -138,6 +138,8 @@ const inputArb: fc.Arbitrary<MoveGateInput> = fc
       gender: r.gender,
       carriedWeight: r.carriedWeight,
       familyId: r.familyId,
+      houseId: 0,
+      isInvitedTo: () => false,
     },
     currentHour: r.currentHour,
   }))

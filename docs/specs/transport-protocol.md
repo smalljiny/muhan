@@ -28,9 +28,10 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 83`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다. 다른 기준 문서는 와이어 설명에 번호를 붙이지 않는다. 병합 이력을 적을 때만 예외다.
+**`version.ts`** — `PROTOCOL_VERSION = 84`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다. 다른 기준 문서는 와이어 설명에 번호를 붙이지 않는다. 병합 이력을 적을 때만 예외다.
 
-- 직전 bump(82 → 83, 프로토콜 v83)는 #396 몬스터 처치 임무다. `quest:completed`의 `source`에 `kill`을 더하고 이벤트 `quest:alreadyCompleted`를 신설했다(`protocol/questEvents.ts`). 구버전이 새 값과 새 variant를 거부해 올렸고, 번호는 병합 직전 develop(82) + 1이며 상세는 [`quests.md`](quests.md)가 소유한다.
+- 직전 bump(83 → 84, 프로토콜 v84)는 #37 개인 집의 명령 `house:invite`와 이벤트 `house:inviteList`·`house:inviteChanged` 신설이다(`protocol/houseCommands.ts`·`protocol/houseEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(83) + 1이며 상세는 [`private-house.md`](private-house.md)가 소유한다.
+- 그 전 bump(82 → 83, 프로토콜 v83)는 #396 몬스터 처치 임무다. `quest:completed`의 `source`에 `kill`을 더하고 이벤트 `quest:alreadyCompleted`를 신설했다(`protocol/questEvents.ts`). 구버전이 새 값과 새 variant를 거부해 올렸고, 번호는 병합 직전 develop(82) + 1이며 상세는 [`quests.md`](quests.md)가 소유한다.
 - 그 전 bump(81 → 82, 프로토콜 v82)는 #304의 이름 금지 집합 확장이다(`protocol/chatText.ts`). 거란 소자 채움 문자 `U+16FE4`를 더해 이름을 싣는 명령·이벤트의 refine이 좁아진다. 종류와 필드는 그대로지만 구버전과 섞이면 프레임을 거부해 올렸고, 번호는 병합 직전 develop(81) + 1이다. 집합은 아래 `chat:said`의 이름 금지 문자 규칙이 소유한다.
 - 그 전 bump(80 → 81, 프로토콜 v81)는 #392의 이름 금지 집합 확장이다(`protocol/chatText.ts`·`protocol/aliasCommands.ts`·`protocol/memoEvents.ts`). 집합에 거의 보이지 않는 문자를 더해 이름을 싣는 명령·이벤트의 refine이 좁아지고, `memo:delivered`의 `sender`도 이름 금지 문자를 거부하며, `alias:delete`의 `name`은 금지 문자 검사가 빠져 넓어진다. 종류와 필드는 그대로지만 구버전과 섞이면 프레임을 거부해 올렸고, 번호는 병합 직전 develop(80) + 1이다. 집합은 아래 `chat:said`의 이름 금지 문자 규칙이, 줄임말 삭제와 메모 이름은 [`command-aliases.md`](command-aliases.md)·[`growth-personal-commands.md`](growth-personal-commands.md)가 소유한다.
 - 그 전 bump(79 → 80, 프로토콜 v80)는 #396 몬스터의 경험치 흡수다. `combat:round`의 `received` 중 `melee`에 필수 필드 `expDrained`를 더하고 이벤트 `combat:drainObserved`를 신설했다(`protocol/combatEvents.ts`). `strictObject` 새 키와 판별 union variant로 구버전이 거부해 올렸고, 번호는 병합 직전 develop(79) + 1이며 상세는 [`combat.md`](combat.md)가 소유한다.
@@ -932,6 +933,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 80→81: #392 이름 금지 집합 확장(거의 보이지 않는 문자), `alias:delete` 이름의 금지 문자 검사 제거, `memo:delivered.sender` 이름 금지 문자 refine(`chatText.ts`·`aliasCommands.ts`·`memoEvents.ts`)
   - 81→82: #304 이름 금지 집합에 `U+16FE4` 추가(`chatText.ts`)
   - 82→83: #396 `quest:completed`의 `source`에 `kill` 추가, `quest:alreadyCompleted` 이벤트 신설(`questEvents.ts`)
+  - 83→84: #37 `house:invite` 명령, `house:inviteList`·`house:inviteChanged` 이벤트 신설(`houseCommands.ts`·`houseEvents.ts`)
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.

@@ -284,6 +284,9 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'marriage:result': true,
   'marriage:notice': false,
   'marriage:said': false,
+  // 초대 명단과 그 변경은 본인 요청의 성공이다.
+  'house:inviteList': true,
+  'house:inviteChanged': true,
   // 임무 완료는 본인 조작의 결과로 보고, 이미 완료한 임무 안내는 처치에 딸려 오는 통지라 해제하지 않는다.
   'quest:completed': true,
   'quest:alreadyCompleted': false,

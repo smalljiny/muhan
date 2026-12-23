@@ -25,7 +25,7 @@ export const USAGE = [
   '--yes가 없으면 미리 보기만 한다(종료 코드 1).',
 ] as const
 
-/** 입력이나 현재 상태 때문에 명령을 거부한다. `familyCli.ts`가 줄을 stderr에 찍고 1로 끝낸다. */
+/** 입력이나 현재 상태 때문에 명령을 거부한다. `reportRejection`이 줄을 stderr에 찍고 1로 끝낸다. */
 export class Rejection extends Error {
   constructor(readonly lines: readonly string[]) {
     super(lines.join('\n'))
@@ -63,7 +63,7 @@ export function parseFamilyName(raw: string): string {
 }
 
 /** 접속 문자열인지만 본다. 그런 캐릭터가 있는지는 연결한 뒤에 본다. */
-export function parseBossName(raw: string): string {
+export function parseCharacterName(raw: string): string {
   rejectConnectionString(raw)
   return raw
 }

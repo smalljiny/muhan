@@ -64,6 +64,9 @@
 | 결혼한 상대 플레이어 | 배우자 | `spouseName`, 봐 결과의 `spouse` | 짝, 파트너 |
 | 배우자에게만 가는 말(원본 명령어 `사랑말`) | 사랑말 | `m_send`, 와이어 `marriage:say`·`marriage:said` | 부부 채팅 |
 | 결혼을 신청하고 받아들일 수 있는 방(원본 `RMARRI`, 기준 월드 방 3299) | 결혼식장 | `RMARRI`(방 플래그 41) | 예식장. 집 번호가 맞거나 초대받은 사람만 들어가는 사유지(`RONMAR`)와는 다르다 |
+| 집 번호가 맞거나 초대받은 사람만 들어가는 방(원본 `RONMAR`) | 사유지 | `RONMAR`(방 플래그 40), `marriageGate` | 결혼방 |
+| 운영자가 캐릭터에게 주는, 사유지 방의 `special`과 견주는 번호(원본 `daily[DL_MARRI].max`) | 집 번호. 받은 사람은 집주인 | `houseId`, `houseResidents` 컬렉션, `ops:house` | 결혼 번호 |
+| 집 번호마다 하나씩 있는, 들어와도 되는 사람의 이름 목록(원본 명령어 `초대`, 파일 `invite_<번호>`) | 초대 명단. 명단에 든 사람은 손님 | `houseInvites` 컬렉션, `invite`, 와이어 `house:invite`·`house:inviteList`·`house:inviteChanged` | 화이트리스트 |
 | 같은 방 몬스터에게 말을 걸거나 키워드를 물어 응답과 행동을 받는 일(원본 명령어 `대화`) | 대화. 물어보는 말은 키워드 | `talk`, 비트 `MTALKS`·`MTLKAG`, 와이어 `talk:*` | 토크, 문답 |
 | 이동할 때 순서대로 거치는 거부 검사 목록 | 게이트 검사 | `evaluateMoveGates`, `MOVE_GATE_ORDER` | 건틀릿 |
 
