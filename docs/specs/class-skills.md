@@ -76,7 +76,7 @@ selfBuffs: z
 | `selfBuffDuration(skill, level)` | `baseSec + perFiveCirclesSec * trunc(circle/5)` |
 | `selfBuffStatModifiers(skills)` | 능력치 가산을 `StatModifier`(`source: 'selfBuff:<skill>'`)로 만든다. 살기충전은 건너뛴다 |
 | `effectiveStatsAt(character, now)` | 유효 능력치 5-튜플(아래 "유효 능력치 투영") |
-| `selfBuffEffectOff({ readyAt })` | `{ until: null, readyAt }` 값을 만든다(`upDmgEffectOff`와 같다). 입력은 변이하지 않는다 |
+| `selfBuffEffectOff({ readyAt })` | `{ until: null, readyAt }` 값(`TimedSkillOff`, 잠력격발과 함께 쓰는 타입)을 만든다(`upDmgEffectOff`와 같다). 입력은 변이하지 않는다 |
 
 ### 서버 모듈 지도
 
@@ -134,6 +134,8 @@ selfBuffs: z
 - **시각 없는 조립 경로** — `buildStatContext(live, flags)`·`toPlayerCombatState(..., flags)`는 시각을 읽지 않는 규약이라 flags 비트에서 가산을 고른다(`effectiveStatFromFlags(base, stat, flags)`). 비트는 `projectBuffFlags(character, now)`가 `isSelfBuffActive`로 세우므로 두 경로의 활성 판정은 같은 함수다.
 - **그 밖의 지점** — `effectiveStatsAt(character, now)`가 `isSelfBuffActive`로 직접 계산한다. 활성 기술이 없어도 base와 같은 값의 **새** 튜플을 돌려주고 입력은 변이하지 않는다.
 
+두 진입점이 같은 값을 내는 것은 `combat/selfBuffProjection.property.test.ts`가 임의 능력치·엔트리·시각으로 견준다. 두 경로가 함께 틀리는 경우는 이 테스트가 잡지 못하므로, 가산 값과 기술별 비트는 `combat/selfBuffProjection.test.ts`가, 비트 번호는 `magic/buffEffects.selfBuff.test.ts`가 고정한다.
+
 | 지점 | 읽는 능력치 | 바뀌는 것 | 경로 |
 |---|---|---|---|
 | `combat/buildStatContext.ts` → `computeAc`·`computeThaco`·`maxWeight`(`items/carryState`) | 민첩·힘 | AC(활보법), THAC0·소지 한도(기공집결) | flags |
@@ -174,7 +176,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 | (e) 만료 이벤트 | 정리한 효과마다 원본 순서(활보법 → 기공집결 → 잠력격발 → 살기충전 → 참선 → 신원법)로 `skill:selfBuffExpired{skill}` 또는 `combat:upDmgExpired`. **효과별로 송신을 격리한다** — 한 효과의 송신 실패가 다른 효과의 통지를 막지 않는다 |
 | (f) 스탯 | `characterStatsEvent(최종 문서, now)` 1개 |
 
-- 실패 경계(재조립 실패 시 `'failed'`·연속 실패 60회마다 1번 로그·라이브 미등록 정리·플레이어 단위 격리)와 결과 타입 `'none' | 'expired' | 'failed'`, 함수·슬롯 이름(`upDmgExpiry`)은 잠력격발 때 그대로다. 부팅·`liveWorldWiring.ts`·`registerWorldSlots.ts`를 고치지 않기 위해서다.
+- 실패 경계(재조립 실패 시 `'failed'`·연속 실패 60회마다 1번 로그·라이브 미등록 정리·플레이어 단위 격리)와 결과 타입 `'none' | 'expired' | 'failed'`, 함수·슬롯 이름(`upDmgExpiry`)은 잠력격발 때 그대로다. 부팅·`liveWorldWiring.ts`·`registerWorldSlots.ts`를 고치지 않기 위해서다. 로그 문구는 여섯 효과를 함께 가리키도록 `시한 기술 만료`로 시작하고, 효과별 송신 실패는 구조화 필드 `effect`로 구분한다.
 - 잠력격발 명령의 만료 우선 정리도 다섯 기술을 함께 정리한다.
 - 슬롯은 1Hz이고 활성은 `now <= until`이다.
 - 사망·연마·강등은 다섯 기술을 풀지 않는다(원본이 PUPDMG만 푼다, `command7.c:557`·`player.c:826`).
@@ -248,6 +250,8 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 | OQ1 스탯 패널 | `character:stats.stats`는 유효값만 싣고 base·가산 분리 표시와 효과 표시는 비목표 | 원본 점수 화면도 가산된 필드를 보인다. 별도 와이어 필드가 없다 |
 | OQ4 `now` 인자 | 유효값 전환 11지점 중 `move.ts` `buildMoveActor`와 `itemUseSpecialPotion.ts` `raisedStats`에만 `now` 인자를 더했다 | 나머지는 그 함수가 이미 `now`를 가졌다. 둘 다 export되지 않은 내부 함수다 |
 | OQ5 실패 vitals | 전투 중 실패 확정은 `live.character`에 `selfBuffs[skill]`만 얹고 `applyVitals`를 적용하지 않는다 | `upDmg` 선례. 현재치 되쓰기 지점이 갈리지 않게 한다 |
+| 투영 캐시 없음 | `effectiveStatsAt`과 `composeCharacterFlags`는 부를 때마다 다시 계산한다 | 느리다는 측정이 없다. 캐시는 만료 경계에서 옛 값을 돌려줄 수 있다 |
+| 만료 파일 이름 | `upDmgExpiry*`를 유지하고 로그 문구만 넓힌다 | 부르는 곳이 많다 |
 
 ## 원본과의 알려진 차이
 
@@ -541,6 +545,9 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 | D12 입력: 입력란 `<대상>[ 서수] <동사>`(SOV). 로컬 거부는 인자 없음(기술별 원문)과 범위 밖 서수뿐, 행동 막대 버튼·`instanceId` 지목 없음 | 근접 기술 D12·D14 선례 |
 | D13 deps: `turnCooldownSkill: wiring.attackDeps` — `plugin.ts`·`assembleDeathSeams.ts`·`liveWorldWiring.ts`·`sessionFsm.ts` 무변경 | 필요한 deps가 모두 근접 공격 묶음에 있다 |
 | D14 재사용: 실행 공통 단계는 `skillExecCommon.ts`(명령 타입 매개변수·기본값 `MeleeSkillCommand`, 해제 `cause` 인자·기본 `'skill'`), 몬스터 타격 `strikeCreature`는 `skillStrike.ts`를 근접 기술과 함께 쓴다. 두 모듈과 이 기술의 핸들러는 `ws/handlers/meleeSkill*.ts`를 가져오지 않는다 | 해제 뒤 재합성·등록·carry와 사망 경로를 복제하면 두 벌이 갈라진다 |
+| 공통 단계의 명령 타입 매개변수는 기본값 `MeleeSkillCommand`를 둔다 | 근접 기술 호출처 여러 곳이 기본값에 기댄다. 지우면 주석만 늘고 막아 주는 오류가 없다 |
+| 응답 함수 `respondSkill`의 `result`는 두 기술의 결과 이벤트 합집합(`SkillResultEvent`)으로 고정하고 타입 매개변수로 두지 않는다 | 매개변수로 두면 넘긴 값에서 타입이 추론되어 아무 이벤트나 통과한다. 좁힌 것은 `skillExecCommon.test.ts`의 `@ts-expect-error`가 지킨다 |
+| 성공률 입력을 뽑는 `skillAttacker`는 `skillExecCommon.ts`에 둔다 | 몬스터·사람 대상 실행이 함께 쓴다. 규칙 모듈 `combat/meleeSkill.ts`의 타입을 가져오는 것은 핸들러 사이의 결합이 아니다 |
 | D15 번호: merge-base develop + 1(52 → 우편 병합 뒤 53), 병합 직전 develop이 앞서면 다시 매긴다 | 병행 토픽과 병합 순서로 푼다. 다시 매길 때 `version.ts`·`version.test.ts`·`index.test.ts`·`transport-protocol.md`·이 문서를 함께 고친다 |
 | D17 응답: 굴림까지 간 결과(`resisted` 포함)에만 본인 결과 + `character:stats` + 관찰자 통지 | 근접 기술 OQ7 선례. 흡성대법 HP/MP 변화와 처치 경험치를 한 경로로 알린다 |
 | D18 문서: 상세는 이 절, `combat.md`·`transport-protocol.md`는 링크·버전·이력, `glossary.md` 1행 | 두 문서가 이미 800줄을 넘는다 |
