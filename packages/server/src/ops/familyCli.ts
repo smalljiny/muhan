@@ -2,6 +2,7 @@ import type { CharacterRepository } from '../repo/characterRepository.js'
 import type { Family, FamilyMembership, FamilyRepository } from '../repo/familyRepository.js'
 import {
   CONFIRM_FLAG,
+  parseBossName,
   parseFamilyId,
   parseFamilyName,
   parseSubsidy,
@@ -109,7 +110,10 @@ async function requireBossId(
   return found._id
 }
 
-/** 두목의 패거리원 행을 넣는다. 확인한 뒤 서버에서 다른 패거리에 들어갔으면 거부한다. */
+/**
+ * 두목의 패거리원 행을 넣는다. 확인한 뒤 서버에서 다른 패거리에 들어갔으면 거부한다. 찍는 이름은 바꿔 적은
+ * 표기이거나 셸이 읽는 문자를 담을 수 있어, 안내하는 명령에는 자리 이름만 적는다.
+ */
 async function enrollBoss(
   bossId: string,
   bossName: string,
@@ -118,9 +122,8 @@ async function enrollBoss(
   { repo }: CommandDeps,
 ): Promise<void> {
   if (await repo.upsertBossMembership(bossId, familyId, now)) return
-  const shownBoss = nameText(bossName)
   reject(
-    `두목이 그 사이 다른 패거리에 들어가 소속을 넣지 못했습니다(${shownBoss}). 정리한 뒤 boss ${String(familyId)} ${shownBoss} ${CONFIRM_FLAG}를 실행하세요`,
+    `두목이 그 사이 다른 패거리에 들어가 소속을 넣지 못했습니다(${nameText(bossName)}). 정리한 뒤 같은 두목 이름으로 boss ${String(familyId)} <두목> ${CONFIRM_FLAG}를 실행하세요`,
   )
 }
 
@@ -300,9 +303,10 @@ const COMMANDS: ReadonlyMap<string, Command> = new Map<string, Command>([
     {
       operands: 4,
       writes: true,
-      parse: ([rawId = '', rawName = '', bossName = '', rawSubsidy = ''], yes) => {
+      parse: ([rawId = '', rawName = '', rawBossName = '', rawSubsidy = ''], yes) => {
         const id = parseFamilyId(rawId)
         const name = parseFamilyName(rawName)
+        const bossName = parseBossName(rawBossName)
         const subsidyUnits = parseSubsidy(rawSubsidy)
         return (deps) => createFamily(deps, yes, { id, name, bossName, subsidyUnits })
       },
@@ -313,8 +317,9 @@ const COMMANDS: ReadonlyMap<string, Command> = new Map<string, Command>([
     {
       operands: 2,
       writes: true,
-      parse: ([rawId = '', bossName = ''], yes) => {
+      parse: ([rawId = '', rawBossName = ''], yes) => {
         const id = parseFamilyId(rawId)
+        const bossName = parseBossName(rawBossName)
         return (deps) => changeBoss(deps, yes, id, bossName)
       },
     },

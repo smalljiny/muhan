@@ -125,6 +125,11 @@ describe('runVoteAgendaCli의 순서', () => {
       path: '/srv/muhan/안건-1.txt',
       shown: "'/srv/muhan/안건-1.txt'",
     },
+    {
+      name: 'ESC가 든 경로는 코드 표기로 드러낸다',
+      path: '/srv/\u001b[31m안건.txt',
+      shown: "'/srv/\\u001b[31m안건.txt'",
+    },
   ])('파일 읽기 오류 줄에서 $name', async ({ path, shown }) => {
     const readFile = new Error(`ENOENT: no such file or directory, open '${path}'`)
     const result = await run(['set', path], { readFile })

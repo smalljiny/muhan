@@ -10,6 +10,8 @@ const ID_LINE = '번호는 1~15 정수여야 합니다'
 const SUBSIDY_LINE = '보조금은 0~10000 정수여야 합니다'
 const NAME_LINE = '이름은 공백·금지 문자가 없는 14바이트 이하여야 하고 *해체*는 쓸 수 없습니다'
 
+const CONNECTION_LINE = '이름 자리에 접속 문자열을 넣을 수 없습니다'
+
 /** 두목으로 지정할 수 있는 유일한 캐릭터. */
 const BOSS = { _id: 'c-boss', name: '나래' }
 
@@ -144,6 +146,50 @@ describe('runFamilyCli의 순서', () => {
     if (argv[0] !== 'show') {
       expect(await run([...argv, '--yes'], { env: true })).toEqual(rejected)
     }
+  })
+
+  describe.each<{ slot: string; argvOf: (value: string) => string[] }>([
+    { slot: 'create의 패거리 이름', argvOf: (value) => ['create', '2', value, '나래', '3'] },
+    { slot: 'create의 두목', argvOf: (value) => ['create', '2', '무영문', value, '3'] },
+    { slot: 'boss의 두목', argvOf: (value) => ['boss', '1', value] },
+  ])('$slot 자리의 접속 문자열', ({ argvOf }) => {
+    it.each([
+      { name: 'mongodb', value: 'mongodb://opsuser:s3cret@db.example/muhan' },
+      { name: 'mongodb+srv', value: 'mongodb+srv://opsuser:s3cret@db.example/muhan' },
+      { name: '대문자 mongodb', value: 'MONGODB://opsuser:s3cret@db.example/muhan' },
+      { name: '대문자 mongodb+srv', value: 'MONGODB+SRV://opsuser:s3cret@db.example/muhan' },
+      { name: '값 중간의 스킴', value: 'URI=mongodb://opsuser:s3cret@db.example/muhan' },
+      // 14바이트 이하라 패거리 이름의 형식 검사를 지난다.
+      { name: '짧은 값', value: 'mongodb://db' },
+    ])('$name은 env를 읽지도 연결하지도 않고 되비추지 않는다', async ({ value }) => {
+      for (const flags of [[], ['--yes']]) {
+        const result = await run([...argvOf(value), ...flags], { env: true })
+        const printed = [...result.out, ...result.err].join('\n')
+
+        for (const piece of ['opsuser', 's3cret', 'db.example', value]) {
+          expect(printed).not.toContain(piece)
+        }
+        expect(result).toEqual({ code: 1, out: [], err: [CONNECTION_LINE], steps: [] })
+      }
+    })
+  })
+
+  const URI = 'mongodb://opsuser:s3cret@db.example/muhan'
+  it.each<{ name: string; argv: string[]; line: string }>([
+    { name: 'create 번호가 먼저', argv: ['create', '0', URI, URI, '3'], line: ID_LINE },
+    { name: 'boss 번호가 먼저', argv: ['boss', '0', URI], line: ID_LINE },
+    {
+      name: 'create 이름 형식이 두목보다 먼저',
+      argv: ['create', '2', '무 영문', URI, '3'],
+      line: NAME_LINE,
+    },
+    {
+      name: 'create 두목이 보조금보다 먼저',
+      argv: ['create', '2', '무영문', URI, '10001'],
+      line: CONNECTION_LINE,
+    },
+  ])('접속 문자열과 다른 잘못이 겹치면 하나만 알린다($name)', async ({ argv, line }) => {
+    expect(await run(argv, { env: true })).toEqual({ code: 1, out: [], err: [line], steps: [] })
   })
 
   it.each([['list'], ['show', '1'], [...WRITE_ARGV.subsidy, '--yes']])(

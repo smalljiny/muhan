@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { dbErrorLine, errorMessage, EXIT_FAILURE } from './opsOutput.js'
+import { containsConnectionScheme, dbErrorLine, errorMessage, EXIT_FAILURE } from './opsOutput.js'
 
 describe('opsOutput', () => {
   it('env·DB 실패 종료 코드는 2다', () => {
@@ -164,6 +164,68 @@ describe('opsOutput', () => {
   ])('dbErrorLine은 @가 없는 $name을 공백 앞까지 가린다', ({ raw, line }) => {
     expect(dbErrorLine(new Error(raw))).toBe(`DB 오류: ${line}`)
   })
+
+  it.each([
+    { name: 'ESC', raw: '끊김 \u001b[31m빨강', line: '끊김 \\u001b[31m빨강' },
+    { name: 'U+200B', raw: '무\u200b한', line: '무\\u200b한' },
+    { name: 'U+202E', raw: '무\u202e한', line: '무\\u202e한' },
+    { name: '짝 없는 상위 서로게이트', raw: '무\ud83d한', line: '무\\ud83d한' },
+    { name: '짝 없는 하위 서로게이트', raw: '무\ude00한', line: '무\\ude00한' },
+  ])('dbErrorLine은 $name를 코드 표기로 드러낸다', ({ raw, line }) => {
+    expect(dbErrorLine(new Error(raw))).toBe(`DB 오류: ${line}`)
+  })
+
+  it.each([
+    {
+      name: '비밀번호 안에 숨은 문자가 있는',
+      raw: '실패 mongodb://ops:my\u200bs3\u001bcret@h/db 끝',
+      line: '실패 <접속 문자열> 끝',
+    },
+    {
+      name: '비밀번호 안에 숨은 문자와 공백이 함께 있는',
+      raw: '실패 mongodb+srv://ops:my\u200b \u202es3cret@h/db 끝',
+      line: '실패 <접속 문자열> 끝',
+    },
+    {
+      name: '밖에 숨은 문자가 있는',
+      raw: '실\u001b패 mongodb://ops:my s3cret@h/db 끝\u200b',
+      line: '실\\u001b패 <접속 문자열> 끝\\u200b',
+    },
+    {
+      name: '안팎에 숨은 문자가 있는',
+      raw: '\u202e실패 mongodb://ops:my\u200b s3cret@h/db 끝',
+      line: '\\u202e실패 <접속 문자열> 끝',
+    },
+    {
+      name: '바로 뒤가 줄바꿈인',
+      raw: '실패 mongodb://ops:my s3cret@h/db\n끝',
+      line: '실패 <접속 문자열> 끝',
+    },
+  ])('dbErrorLine은 $name 접속 문자열을 조각 없이 가린다', ({ raw, line }) => {
+    const result = dbErrorLine(new Error(raw))
+
+    expect(result).not.toMatch(/ops|my|s3|cret/)
+    expect(result).toBe(`DB 오류: ${line}`)
+  })
+
+  it.each([
+    { text: 'mongodb://h', found: true },
+    { text: 'mongodb+srv://h', found: true },
+    { text: '앞 MongoDB+SRV://h', found: true },
+    { text: '', found: false },
+    { text: 'mongodb:/h', found: false },
+    { text: 'mongodb+x://h', found: false },
+    { text: '나래', found: false },
+  ])('containsConnectionScheme은 거듭 불러도 $text에 $found를 준다', ({ text, found }) => {
+    expect([1, 2, 3].map(() => containsConnectionScheme(text))).toEqual([found, found, found])
+  })
+
+  it.each(['연결이 끊겼습니다: 시간 초과', "ENOENT: open 'C:\\srv\\안건.txt'"])(
+    'dbErrorLine은 숨은 문자가 없는 문구를 글자까지 그대로 둔다: %s',
+    (raw) => {
+      expect(dbErrorLine(new Error(raw))).toBe(`DB 오류: ${raw}`)
+    },
+  )
 
   it.each([
     { name: '@ 없는 스킴', unit: 'mongodb://', tail: '' },

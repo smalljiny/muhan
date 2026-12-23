@@ -82,6 +82,12 @@ describe('opsConnection', () => {
     expect((await run([], {}, target)).log).toContain(`대상 DB: ${target}`)
   })
 
+  it('대상 DB 줄은 ESC를 코드 표기로 드러낸다', async () => {
+    const { log } = await run([], {}, 'mu\u001b[31mhan (db.example:27017)')
+
+    expect(log).toContain('대상 DB: mu\\u001b[31mhan (db.example:27017)')
+  })
+
   it.each<{ name: string; failures: Failures; line: string }>([
     {
       name: '명령이',

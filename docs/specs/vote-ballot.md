@@ -22,7 +22,7 @@
 | `vote/agendaText.ts` | server | 안건 파일 해석 `parseAgendaText` |
 | `ops/voteAgendaCli.ts`·`ops/voteAgendaMain.ts`·`ops/opsEnv.ts` | server | 운영 명령 본체, 진입점, 운영용 env |
 | `ops/opsConnection.ts` | server | `ops:*` 공용 env 읽기 `readOpsEnv`, 연결 절차 `runConnected` |
-| `ops/opsOutput.ts` | server | `ops:*` 공용 출력. 접속 문자열 가리기 `maskedMessage`·`dbErrorLine`, 숨은 문자 드러내기 `nameText`·`escapeHiddenChars` |
+| `ops/opsOutput.ts` | server | `ops:*` 공용 출력. 접속 문자열을 가리고 숨은 문자를 드러낸 줄 `maskedMessage`·`dbErrorLine`, 숨은 문자 드러내기 `nameText`·`escapeHiddenChars`, 접속 문자열 찾기 `containsConnectionScheme` |
 | `commandLine/interpretVoteCommand.ts` | client | 입력란 해석 |
 | `commandLine/composerVote.ts` | client | composer `vote` 갈래 |
 | `components/describeVoteEvent.ts` | client | 로그 문구 |
@@ -131,19 +131,25 @@
 - **순서**: 인자 해석 → env 검증 → 안건 파일 읽기·해석(`set`) → DB 연결 → 인덱스 보장(`set --yes`) → 명령 → 연결 닫기. 앞에서 틀리면 뒤로 가지 않으므로 사용법 오류는 env를 읽지 않고, 안건 파일 오류는 DB에 연결하지 않는다. 둘 다 1로 끝난다. 연결한 뒤에는 실패해도 닫는다.
 - 인덱스는 `set --yes`만 만든다. 서버도 켤 때 같은 인덱스를 보장하고, 다른 명령은 인덱스가 없어도 결과가 같다.
 - 연결하면 하위 명령보다 먼저 stderr에 `대상 DB: <이름> (<호스트>)`를 찍는다. DB 이름 자리에 접속 문자열을 잘못 넣어도 가려서 찍고 호스트는 남긴다.
-- env가 잘못되면 필드 이름만, DB 오류면 접속 문자열을 가린 메시지를 stderr에 찍고 2로 끝난다. 명령의 DB 오류와 닫기 오류가 겹치면 명령의 오류만 찍는다.
+- env가 잘못되면 필드 이름만, DB 오류면 접속 문자열을 가리고 숨은 문자를 드러낸 메시지를 stderr에 찍고 2로 끝난다. 명령의 DB 오류와 닫기 오류가 겹치면 명령의 오류만 찍는다.
 - `tally`는 선택 길이가 문항 수와 다른 투표를 세지 않고 건수만 따로 찍는다.
 - 원본처럼 운영자는 DB에서 개인의 선택을 볼 수 있다. `tally`는 개수만 찍는다.
 
-### 접속 문자열 가리기
+### 접속 문자열 가리기와 숨은 문자
 
-가리는 줄은 셋이고 모두 `opsOutput.ts`의 `maskedMessage`를 거친다. 새 운영 명령도 접속 문자열이 섞일 수 있는 오류나 설정값은 이 함수로 찍는다.
+가리는 줄은 셋이고 모두 `opsOutput.ts`의 `maskedMessage`를 거친다. 새 운영 명령도 접속 문자열이나 숨은 문자가 섞일 수 있는 오류나 설정값은 이 함수로 찍는다.
 
 - `DB 오류:` 줄(`ops:vote`·`ops:family`·`ops:names`). `dbErrorLine`이 만든다.
 - `대상 DB:` 줄(세 명령). 공용 연결 절차 `runConnected`가 가리므로 진입점은 값을 그대로 넘긴다.
 - `ops:vote set <파일>`의 `파일을 읽을 수 없습니다:` 줄.
 
-세 줄 모두 한 줄로 만들면서 공백류 문자를 이어진 만큼 보통 공백 하나로 바꾼다. 스킴(`mongodb://`·`mongodb+srv://`, 대소문자 무관)마다 다음 스킴이나 메시지 끝까지를 범위로 보고, 위에서부터 처음 맞는 줄을 따른다. 가린 자리는 `<접속 문자열>`이다.
+세 줄 모두 다음 순서로 바꾼다.
+
+1. 접속 문자열을 가린다. 가리는 규칙이 원문의 공백을 보고 범위를 정하므로 먼저 한다.
+2. 줄바꿈, 탭, BOM(U+FEFF)을 비롯한 공백류 문자를 이어진 만큼 보통 공백 하나로 바꿔 한 줄로 만든다.
+3. 남은 제어 문자와 숨은 문자를 `escapeHiddenChars`로 `\uXXXX`로 바꾼다(ESC는 `\u001b`). 바꾸는 문자는 [`family-guild.md`](family-guild.md) §운영 명령의 이름 찍기와 같다. 역슬래시는 늘리지 않아 파일 경로를 그대로 읽을 수 있다. 그래서 글자 그대로의 `\u001b`와 ESC가 같은 모양이 된다.
+
+가리는 범위는 이렇게 정한다. 스킴(`mongodb://`·`mongodb+srv://`, 대소문자 무관)마다 다음 스킴이나 메시지 끝까지를 범위로 보고, 위에서부터 처음 맞는 줄을 따른다. 가린 자리는 `<접속 문자열>`이다.
 
 | 범위의 모양 | 처리 |
 |---|---|
@@ -153,8 +159,9 @@
 
 - 뒤에 다른 `@`가 있으면 그 사이의 문구까지 넓게 가린다. 문구를 조금 잃는 편이 비밀번호가 남는 것보다 낫다.
 - 호스트 앞에서 잘린 문자열은 공백 뒤가 남을 수 있다. `mongodb://ops:my pw`는 `pw`가, `mongodb://ops:p@ss pw`는 `pw`가 남는다.
+- 스킴 글자 사이에 숨은 문자가 끼면 스킴으로 보지 않는다. 가리지 않고, `ops:family`의 두목 자리에서도 거부하지 않아 숨은 문자만 드러낸 값이 찍힌다.
 - **비밀번호의 특수문자는 퍼센트 인코딩한다**(`@`는 `%40`, `/`는 `%2F`, `:`는 `%3A`, `?`는 `%3F`, `#`은 `%23`, `[`는 `%5B`, `]`는 `%5D`, `%`는 `%25`). 인코딩하지 않은 `@` 뒤에 `/`나 `?`가 있으면 드라이버가 그 사이의 비밀번호 조각을 호스트로 읽을 수 있고, 그 조각이 오류 줄이나 `대상 DB:` 줄의 호스트 자리에 나올 수 있다. 스킴이 없는 조각은 평범한 호스트와 구분할 수 없어 가리지 못한다.
-- 가리는 것은 위 세 줄뿐이다. `pnpm`은 실행한 명령과 인자를 스스로 화면에 찍으므로 인자에 넣은 접속 문자열은 그대로 나온다(`pnpm -s`면 찍지 않는다). `ops:family`가 되비추는 이름 인자는 접속 문자열이어도 가리지 않는다.
+- 가려서 찍는 것은 위 세 줄뿐이다. `pnpm`은 실행한 명령과 인자를 스스로 화면에 찍으므로 인자에 넣은 접속 문자열은 그대로 나온다(`pnpm -s`면 찍지 않는다). `ops:family`는 이름 인자에 접속 문자열이 있으면 되비추지 않고 거부한다([`family-guild.md`](family-guild.md) §운영 명령). `ops:family`와 `ops:names`가 찍는 DB의 이름은 가리지 않는다.
 
 ### 안건 파일
 
@@ -209,9 +216,10 @@
 | D12 운영은 게임 밖 명령으로 하고, 지우는 명령은 `--yes`가 없으면 미리 보기만 한다 | 원본에도 게임 안 명령이 없다. 서버 패키지 안에 두어 저장소·스키마를 그대로 쓴다 |
 | `ops:vote`의 인덱스는 등록할 때만 만든다 | 읽기 명령과 미리 보기가 DDL을 실행하지 않는다. 서버가 켤 때 만든다 |
 | `ops:vote`·`ops:family`·`ops:names`가 같은 순서와 공용 연결 절차를 쓴다 | 사용법만 틀려도 운영 DB에 연결하던 같은 결함이 있었다. 공용 함수를 쓰면 진입점은 주입만 한다 |
-| `ops:family`의 두목 이름은 연결한 뒤에 확인한다 | DB에서 찾아야만 맞는지 알 수 있다 |
+| `ops:family`의 두목이 실제로 있는지는 연결한 뒤에 확인한다 | DB에서 찾아야만 맞는지 알 수 있다 |
 | 호스트로 잘못 읽힌 비밀번호 조각은 코드로 가리지 않는다 | 스킴이 없어 평범한 호스트와 구분할 수 없다. 모든 호스트를 가리면 어느 DB인지 알 수 없다 |
 | 접속 문자열은 뒤에 오는 다른 `@`까지 넓게 가린다 | 오류 줄은 운영자가 복사해 공유한다. 문구를 조금 잃는 편이 안전하다 |
+| 오류 줄은 접속 문자열을 가린 뒤에 숨은 문자를 드러낸다 | 비밀번호를 가리는 규칙이 원문을 봐야 한다 |
 | D13 안건 입력은 원본 `ISSUE` 형식이다 | 원본 운영 절차를 그대로 쓰고, 조용히 이상하게 동작하던 입력은 오류·경고로 바꾼다 |
 | D14 여러 단계 입력은 composer가 맡고 서버는 확정 하나만 받는다 | 우편·대장간 선례. 끊겨도 반쪽 투표가 없다 |
 | D15 `y`만으로 기존 투표를 지우지 않는다 | 잘못 누르거나 끊기면 투표가 조용히 사라진다 |
@@ -232,7 +240,7 @@
 | `packages/server/src/vote/voteService.revision.test.ts` | 실 Mongo: 안건을 지우고 새로 올리면 옛 문항의 확정을 거부 |
 | `packages/server/src/vote/agendaText.test.ts`·`.property.test.ts` | 안건 파일 표, 왕복, 던지지 않음 |
 | `packages/server/src/ops/voteAgendaCli.test.ts`·`opsEnv.test.ts` | 하위 명령의 출력·종료 코드, 값 비노출 |
-| `packages/server/src/ops/voteAgendaCli.order.test.ts`·`opsConnection.test.ts`·`opsOutput.test.ts` | 실행 순서·인덱스, 공용 연결 절차와 닫기, 접속 문자열 가리기 |
+| `packages/server/src/ops/voteAgendaCli.order.test.ts`·`opsConnection.test.ts`·`opsOutput.test.ts` | 실행 순서·인덱스, 공용 연결 절차와 닫기, 접속 문자열 가리기와 숨은 문자 |
 | `packages/server/src/world/roomFlags.relect.data.test.ts` | 실데이터의 투표소 방 |
 | `packages/server/src/ws/voteLiveWorld.integration.test.ts` | 실소켓·실 Mongo: 열기 → 확정 → 다시 열기 → 안건 교체 |
 | `packages/client/src/commandLine/composerVote.test.ts`·`.property.test.ts`·`interpretVoteCommand.test.ts`·`interpretCommandLine.vote.property.test.ts` | composer 갈래, 입력란 해석 |
