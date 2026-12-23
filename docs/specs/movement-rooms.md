@@ -114,6 +114,8 @@ export function getDirectionHints(room: RoomNode): DirectionHints
 
 **`relocateOccupant`** — 이동과 도망이 공유하는 재배치다. 게이트 검사는 호출부 책임이고 이 함수는 검사 없이 재배치만 한다. 순서: `broadcastLeave`(actor가 아직 출발 방 점유자, ctx `{ change: 'moved-out', mode, exit }`) → 출발 방 `occupants.delete` → `onRoomLeft`(delete 後여야 빈 방 deactivate가 성립) → 도착 방 `occupants.add` → `broadcastJoin`(actor가 이미 도착 방 점유자, ctx `{ change: 'moved-in', mode, exit }`) → `onRoomEntered`.
 
+**방 훅 격리** — `currentRoom`은 `relocateOccupant`가 돌아온 뒤에 호출자가 바꾸고 저장 표시한다. 두 훅은 방 활성화·리스폰·출구 재설정을 하므로 던질 수 있어, 라이브 월드 조립(`ws/liveWorldWiring.ts`)이 `isolateRoomHooks`(`ws/isolatedRoomHooks.ts`)로 한 번 감싼 훅을 `tryMoveDeps`에 넣는다. 훅이 던지면 훅 이름·방 번호·캐릭터 id를 오류 로그로 남기고 이동을 끝까지 마친다. 그래서 점유·`currentRoom`·저장 표시가 모두 도착 방을 가리킨다. `tryMoveDeps`를 쓰는 걷기·들어가기·도망(자동 도주 포함)·귀환·축지법(시전·아이템·대화)·초인의 돌에 모두 적용된다. 사망 부활은 사망 seam이 스스로 격리한다([`combat.md`](combat.md)).
+
 방송 seam 시그니처는 `broadcastLeave(room, actor, ctx)`·`broadcastJoin(room, actor, ctx)`다. `ctx`는 변화 문맥이다 — 이동 퇴장은 `{ change: 'moved-out', mode, exit }`, 이동 도착은 `{ change: 'moved-in', mode, exit }`로 사용한 mode와 출구를 싣는다(`world/presence.ts`의 `PresenceLeaveContext`·`PresenceJoinContext`). 같은 seam을 세션 진입(`entered`)·종료(`exited`)도 쓰며 이때 ctx는 `change`만 갖는다. 종료의 `exited`는 `release`가 **실제로 점유를 해제했을 때만** 방송한다. 프로덕션 연결은 `ws/presenceBroadcaster.ts`가 이를 `world:presence`로 바꿔 방 송신기(`ws/roomBroadcast.ts`)로 이동자를 제외한 방 점유자에게 보낸다([`live-world-foundation.md`](live-world-foundation.md)). 전송이 연결되지 않은 호출자의 기본값은 no-op이다.
 
 `directional/named/sneak`는 출구 선택 단계에서 의도적으로 동일한 이름 탐색이다 — 은신 유지 판정은 mode와 무관하게 은신 유지 단계가 맡아 선택 단계에서 갈리지 않는다. 방송 ctx의 `mode`는 `world:presence` `moved-out`의 `fled`(`mode === 'flee'`)를 가르는 데만 쓰인다.
@@ -432,6 +434,7 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 - **이동 통지는 `world:presence`로 연결됨, 전달 여부만 수신자별이다** — `broadcastLeave`/`broadcastJoin`은 프로덕션에서 presence 방송기에 연결돼 `world:presence`를 보낸다. `announce` 판정은 이동자 플래그만 보고 수신자를 보지 않는다. 이벤트를 그 수신자에게 보낼지는 은신·투명 판정(위 §방 표시 가시성 필터)으로 수신자마다 정한다. DM 투명(`PDMINV`) 수신자별 가시성은 DM 투명 명령 트랙(#206) 몫이다. 방 채팅 전파는 여전히 채널 포트가 담당한다.
 - **비밀·투명 출구 이름이 `moved-out` 방향으로 노출된다(as-shipped)** — `world:room`의 `exits`는 `XSECRT`·`XINVIS`·`XNOSEE` 출구를 숨기지만, `tryMove`는 `XSECRT`·`XINVIS` 출구도 통행시키고 그 출구로 나간 이동자의 `moved-out` 통지는 `direction`에 출구 이름(`ExitEdge.name`)을 그대로 싣는다. 원본 `command2.c` `move()`의 `"%M이 %s쪽으로 갔습니다."`도 같은 이름을 출력하므로 원본 동작을 유지한다. 가리는 것은 원본 변경이라 하지 않는다(#129에서 검토 후 as-shipped 유지로 확정).
 - **라이브 상태만 — write-back 없음** — 방 점유자·문 상태는 인메모리 라이브 상태다. 문 상태는 저장하지 않으며 재부팅 시 데이터 초기 상태(`ltime=0`·`interval=0`)로 복귀한다. 그래서 재설정 능력이 없는 닫힌 출구(방 15 '로손' 하나)는 한 번 열면 재부팅 전까지 열린 채다(오라클은 방 캐시 축출로 디스크에 남는다, divergence).
+- **던진 방 훅이 맡은 일은 빠질 수 있다** — 훅이 중간에 던지면 그 방의 활성화·리스폰·출구 재설정 가운데 뒤의 것을 하지 않는다. 나갈 때 던지면 빈 방이 활성으로 남을 수 있다. 되돌리거나 다시 부르지 않으며 다음 입·퇴장이 훅을 다시 부른다. 사망 부활도 같다.
 - **좌표 없음** — 서버가 기준으로 삼는 것은 그래프+방향 힌트뿐이다. automap 좌표 합성·렌더는 클라 파생(E11에서도 미구현 — 현재 방만 렌더한다).
 - **방 표시 가시성 필터는 시야(실명·어둠·빛)와 `PHIDDN`·`PINVIS`(+`PDINVI` 예외)까지 관찰자 의존** — `PDMINV`는 구현하지 않는다(DM 투명 명령 트랙 #206). 위 §방 표시 가시성 필터를 따른다.
 - **dangling 1b와 은신 단계 순서(known-divergence)** — 원본은 dangling 출구를 은신 분기 뒤(`command2.c:499-503`)에서 실패시킨다. 포트는 출발 측 게이트 1b에서 거부하므로 굴림이 없고 은신이 유지된다.

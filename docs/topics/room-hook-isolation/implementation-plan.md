@@ -57,28 +57,29 @@ git diff --exit-code "$MB" -- packages/shared packages/client data "$S/world" "$
 
 ## Story List
 
-### [ ] Story 1: 방 훅이 던져도 이동과 접속을 끝낸다
+### [x] Story 1: 방 훅이 던져도 이동과 접속을 끝낸다
 
 - **Type**: tdd
 - **Goal**: 훅의 오류가 점유, `currentRoom`, 저장 표시를 어긋나게 하지 않는다(G1~G5, 스펙 §3).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for the isolated room hooks
+  - [x] T1.1 — Write failing tests for the isolated room hooks
     - 새 파일 `$S/ws/isolatedRoomHooks.test.ts`: 던지지 않으면 같은 인자로 한 번 부르고 로그가 없다. 던지면 삼키고 훅 이름, 방 번호, 캐릭터 id가 든 오류 로그가 한 건이다. 로그가 던져도 던지지 않는다.
-  - [ ] T1.2 — Write failing tests for every kind of move with a throwing hook
+  - [x] T1.2 — Write failing tests for every kind of move with a throwing hook
     - 새 파일 `$S/ws/roomHookFailure.integration.test.ts`: 실제 라이브 월드 조립에 던지는 훅을 넣는다. 걷기, 들어가기, 도망, 귀환, 축지법, 초인의 돌마다 `onRoomLeft`가 던질 때와 `onRoomEntered`가 던질 때를 본다. 점유는 도착 방에만 있고, `currentRoom`과 저장 표시된 문서가 도착 방이며, 본인이 도착 방 `world:room`을 받고, 오류 로그가 한 건이다. 자동 도주와 대화 축지법은 같은 함수를 거치므로 한 사례씩 둔다.
     - 접속할 때 `onRoomEntered`가 던져도 접속되고, 나갈 때 `onRoomLeft`가 던져도 점유와 라이브 엔트리가 없다.
     - 훅이 던지지 않을 때 방송, 점유 변경, 훅의 순서가 전과 같다. 이 사례는 회귀 확인용이다.
-  - [ ] T1.3 — Wrap the hooks once in the live world wiring
+  - [x] T1.3 — Wrap the hooks once in the live world wiring
     - 새 파일 `$S/ws/isolatedRoomHooks.ts`. `$S/ws/liveWorldWiring.ts`가 묶음의 두 훅을 한 번 감싸 `tryMoveDeps`와 접속 코어에 넣는다. 접속 코어를 만드는 `$S/ws/liveEntryWiring.ts`의 `assembleLiveEntry`는 지금 묶음에서 훅을 직접 읽으므로, 감싼 훅을 두 번째 인자(`parts`)로 받게 바꾼다. 사망 처리는 스스로 격리하므로 받은 훅을 그대로 넘긴다.
-  - [ ] T1.4 — Correct the outdated comments and log text
+  - [x] T1.4 — Correct the outdated comments and log text
     - `$S/ws/castGates.ts`의 지원 주문 수와 같은 줄의 "남은 미연결" 목록(지금 연결되지 않은 주문을 코드에서 확인해 적는다), `$S/ws/handlers/talk.ts`의 `afterResponse` 설명과 주석과 송신 실패 로그 문구(스펙 §3.3).
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ws/isolatedRoomHooks.test.ts src/ws/roomHookFailure.integration.test.ts` exit 0
-  - [ ] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다. 회귀 확인용 사례는 구분해 적었다
-  - [ ] `grep -n '회복·치유 8종)' packages/server/src/ws/castGates.ts` 출력 0줄(exit 1)
-  - [ ] `grep -n '대화 주문 처치 응답 송신 실패' packages/server/src/ws/handlers/talk.ts` 출력 0줄(exit 1)
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/ws/isolatedRoomHooks.test.ts src/ws/roomHookFailure.integration.test.ts` exit 0
+  - [x] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다. 회귀 확인용 사례는 구분해 적었다
+  - [x] `grep -n '회복·치유 8종)' packages/server/src/ws/castGates.ts` 출력 0줄(exit 1)
+  - [x] `grep -n '대화 주문 처치 응답 송신 실패' packages/server/src/ws/handlers/talk.ts` 출력 0줄(exit 1)
+  - [x] P-F·P-L 통과
+- **Done**: ecc817533cab2729afe49b3f6e70ac7d72dec582
 - **Commit**: `fix(server): 방 훅이 던져도 이동한 위치를 맞춘다`
   ```
   방 활성화나 리스폰이 던지면 점유는 옮겨졌는데 저장되는 위치는 출발 방에 남았다.

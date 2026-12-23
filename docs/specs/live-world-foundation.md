@@ -116,7 +116,7 @@ interface LiveCharacter {
 
 1. 기준의 방이 미해석이면 던진다 — `hydrate`가 유효 방을 보장하지만 async hydrate와 sync place 사이에 그래프가 바뀔 수 있는 TOCTOU 가드다. 배치 계약 경계이므로 `tryMove`의 soft `NO_EXIT`과 달리 조용히 삼키지 않는다.
 2. 기준이 이미 그 방의 점유자면 그대로 반환한다(**멱등** — 재접속의 중복 추가·중복 방송·중복 훅 호출 방지).
-3. 아니면 레지스트리 등록 → `occupants.add` → 입장 방송 → `onRoomEntered` 훅을 거쳐 기준을 반환한다. 등록만 되고 점유가 없는 엔트리도 여기서 배치된다.
+3. 아니면 레지스트리 등록 → `occupants.add` → 입장 방송 → `onRoomEntered` 훅을 거쳐 기준을 반환한다. 등록만 되고 점유가 없는 엔트리도 여기서 배치된다. 훅이 던져도 오류 로그만 남기고 접속 처리를 끝까지 마친다(아래 §조립의 방 훅 격리).
 
 #### 낡음 판정과 종결 엔트리 잡기 (#421)
 
@@ -177,7 +177,7 @@ fan-out 대상 결정은 `createRoomChannelAdapter`(발화자 현재 방의 occu
 3. `markCharacterDirty(id, character)` — 정산한 캐릭터를 전체 문서로 스냅샷.
 4. 진입 코어의 `release` — `occupants.delete` → `onRoomLeft` → 레지스트리 제거.
 
-**dirty-before-release가 순서 계약이다.** release가 엔트리를 제거하면 `currentRoom`을 더 이상 읽을 수 없다. `release` 내부의 `occupants.delete` → `onRoomLeft` 순서도 계약이며(leave-hook은 빈 방을 전제로 비활성화한다) `tryMove`의 순서를 미러한다.
+**dirty-before-release가 순서 계약이다.** release가 엔트리를 제거하면 `currentRoom`을 더 이상 읽을 수 없다. `release` 내부의 `occupants.delete` → `onRoomLeft` 순서도 계약이며(leave-hook은 빈 방을 전제로 비활성화한다) `tryMove`의 순서를 미러한다. `onRoomLeft`가 던져도 오류 로그만 남기고 레지스트리 제거까지 간다.
 
 이 `markDirty`는 이동 핸들러의 write-through와 중복이 아니다. **한 번도 이동하지 않고 종료한 경로에서는 유일한 영속 경로**이며, 특히 hydrate가 orphan `currentRoom`을 폴백으로 교정한 경우 그 교정은 이 지점에서만 영속된다. 비-이동 `currentRoom` 변이(귀환·축지법·부활)는 스스로 markDirty하며, 앞으로 생길 변이가 자기-markDirty를 빠뜨려도 여기서 최종 값이 잡힌다.
 
@@ -208,6 +208,10 @@ fan-out 대상 결정은 `createRoomChannelAdapter`(발화자 현재 방의 occu
 - `resolveRoomCreature`는 의존이 없어 모듈 함수를 그대로 싣는다(참조가 곧 단일 인스턴스). 관찰자 flags는 **호출 인자**이지 연결 원재료가 아니다 — 호출부가 `composeCharacterFlags(character, now)`로 합성해 넘기므로 `now` 의존성이 순수 리졸버 밖에 남는다.
 - `resolveRoomPlayer`는 위 `resolveCharacterName` **인스턴스를 재사용해** 1회 생성한다(불변식 확장). 새로 만들면 지목 경로가 두 `world:room` 생산자와 다른 클로저를 배후에 두게 되어 "보이는 이름"과 "지목되는 이름"이 갈린다. 테스트가 행동 동등이 아닌 **객체 동일성**으로 이를 잡는다.
 
+부트는 `onRoomEntered`/`onRoomLeft`를 월드 런타임 훅에 위임해 이동과 세션 진입/퇴장이 **동일 활성 집합**을 갱신하게 한다 — 이전까지 dormant였던 활성 집합 경계가 여기서 해소된다.
+
+**방 훅 격리** — 팩토리가 두 훅을 `isolateRoomHooks`(`ws/isolatedRoomHooks.ts`)로 **1회** 감싸 진입 코어와 이동 의존(`tryMoveDeps`)에 같은 참조로 넣는다. `assembleLiveEntry`는 훅을 묶음이 아니라 `parts`로 받으므로 감싸지 않은 훅을 읽지 않는다. 던진 훅이 맡은 일은 빠질 수 있다([`movement-rooms.md`](movement-rooms.md) §제약사항). 사망 seam은 단계마다 스스로 격리하므로 묶음의 훅을 그대로 받는다.
+
 ### 방 뷰 변환 (`world/roomView.ts`)
 
 `projectRoomView(room, sources, observerId)`가 `RoomNode`를 `world:room` 표시 페이로드로 거르는 **순수 함수**다. 기준은 [`movement-rooms.md`](movement-rooms.md) §방 표시 가시성 필터.
@@ -217,8 +221,6 @@ fan-out 대상 결정은 `createRoomChannelAdapter`(발화자 현재 방의 occu
 `buildRoomSummary(resolveRoom, resolveCharacterName)`는 이 변환에 위임하며 미해석 방은 계속 `undefined`를 돌려 이벤트 발생을 생략한다. FSM 쪽 `SessionLiveWorld.roomSummary`의 반환 타입은 server 셸 모듈이 아니라 shared 계약(`Omit<Extract<ServerEvent, {type:'world:room'}>, 'type'>`)으로 표현해 3층 경계를 유지한다.
 
 명시 `lifecyclePort`·`channelPort`가 함께 주어지면 묶음 파생보다 우선한다(explicit > bundle). 묶음 미주입이면 라이브 상태 seam을 요구하는 게임 명령(`world:move`·`progress:train`)이 라우터에 등록되지 않아 `unknown_type`으로 남고, 진입 seam도 통째로 생략된다(조건부 등록 번들 `GameCommandDeps`는 [`transport-protocol.md`](transport-protocol.md)가 기준).
-
-부트는 `onRoomEntered`/`onRoomLeft`를 월드 런타임 훅에 위임해 이동과 세션 진입/퇴장이 **동일 활성 집합**을 갱신하게 한다 — 이전까지 dormant였던 활성 집합 경계가 여기서 해소된다.
 
 ### 몬스터 전투 tick 조립
 
