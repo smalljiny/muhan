@@ -21,6 +21,7 @@
 | `ws/handlers/vote.ts`·`ws/voteDeps.ts` | server | 핸들러, deps·전용 레인 조립 `assembleVoteDeps` |
 | `vote/agendaText.ts` | server | 안건 파일 해석 `parseAgendaText` |
 | `ops/voteAgendaCli.ts`·`ops/voteAgendaMain.ts`·`ops/opsEnv.ts` | server | 운영 명령 본체, 진입점, 운영용 env |
+| `ops/opsOutput.ts` | server | `ops:*` 공용 오류 줄과 접속 문자열 가리기 |
 | `commandLine/interpretVoteCommand.ts` | client | 입력란 해석 |
 | `commandLine/composerVote.ts` | client | composer `vote` 갈래 |
 | `components/describeVoteEvent.ts` | client | 이벤트 로그 문구 |
@@ -53,13 +54,18 @@
 | 컬렉션 | 문서 | 인덱스 |
 |---|---|---|
 | `voteAgendas` | `{_id: 'current', schemaVersion: 1, revision, open, questions, updatedAt}` — 0건 또는 1건. `questions`는 1~79개, 각 1~500자 | 없음 |
+| `voteAgendas` | `{_id: 'lastRevision', schemaVersion: 1, revision}` — 0건 또는 1건. 지운 안건 가운데 가장 큰 revision | 없음 |
 | `voteBallots` | `{_id: <characterId>, schemaVersion: 1, revision, choices, castAt}` — 캐릭터마다 0건 또는 1건. `choices`는 `/^[A-G]{1,79}$/`이고 글자 하나가 문항 하나다 | `{revision: 1}` |
 
 - 쓰기는 SaveEngine 밖 즉시 쓰기다. 투표는 캐릭터 문서를 바꾸지 않으므로 마킹이 없다.
 - 읽기·쓰기 모두 서버 전용 strict 스키마로 검증하고, 필터에는 검증한 값만 넣는다. 와이어 스키마를 재사용하지 않는다.
 - 서버는 안건을 캐시하지 않는다. 운영 명령의 변경이 다음 `투표`에 바로 보인다.
 - **revision**: 교체할 때마다 1 오르고, 교체는 다른 revision의 투표를 지운다. 두 쓰기는 트랜잭션이 아니지만 "이미 투표"와 집계가 현재 revision만 세므로 남은 옛 투표는 결과를 바꾸지 않는다.
-- 안건이 없던 상태에서 등록하면 남아 있던 투표를 모두 지운 뒤 revision 1로 시작한다.
+- **revision 잇기**: 다음 revision은 현재 안건과 `lastRevision` 가운데 큰 값 + 1이고, 둘 다 없으면 1이다. 그래서 안건을 지우고 새로 올려도 지우기 전 문항의 확정은 거부된다.
+  - 지울 때만 `lastRevision`을 쓴다. 안건의 revision까지 올린 뒤(내리지 않는다) 안건과 투표를 지우므로, 중간에 멈춰도 번호가 뒤로 가지 않고 다시 실행하면 이어서 지운다.
+  - 스키마에 맞지 않는 안건도 지울 수 있게 `revision` 한 필드만 본다. 1 이상의 정수가 아니면 `lastRevision`을 그대로 둔다. 안건이 없을 때 지워도 바꾸지 않는다.
+  - 게임 서버는 `lastRevision`을 읽지 않는다. 이 문서를 모르는 이전 빌드로 되돌려도 동작한다.
+- 안건이 없던 상태에서 등록하면 남아 있던 투표를 모두 지운다.
 - 삭제된 캐릭터의 투표는 지우지 않고 집계에 넣는다. 원본도 `vote/` 파일이 남았다.
 
 ## 서버 흐름
@@ -67,7 +73,7 @@
 두 명령은 같은 앞단을 거친다.
 
 1. **동기**: 라이브 없음 → `error{internal}`. V1 → V2 거부. 통과하면 캐릭터별 투표 레인(진행 1 + 대기 4)에 넣고, 가득 차면 `busy` 거부.
-2. **레인 차례**: 라이브가 없으면(세션 종료) 아무것도 보내지 않는다. 안건을 읽어 V3 → V4를 판정한다.
+2. **레인 차례**: 라이브가 없으면(세션 종료) 저장소를 읽지 않고 아무것도 보내지 않는다. 안건을 읽은 뒤 라이브를 다시 찾아 V1 → V2 → V3 → V4를 판정한다. 읽는 동안 라이브가 없어졌으면 아무것도 보내지 않는다.
 
 이어지는 일은 명령마다 다르다.
 
@@ -76,7 +82,7 @@
 | `vote:open` | 투표를 읽어 revision이 같으면 `alreadyVoted: true`로 `vote:composing`을 보낸다 |
 | `vote:cast` | revision이나 선택 길이가 안건과 다르면 "투표 안건이 바뀌었습니다. 다시 투표하세요."로 거부한다. 같으면 투표 문서를 통째로 덮어쓰고 `vote:recorded`를 보낸다 |
 
-나이·투표소는 레인에 넣기 전에만 본다. 확정도 이 앞단을 다시 거치므로 문항을 받은 뒤 투표소를 떠나면 거부된다.
+나이·투표소는 레인에 넣기 전과 안건을 읽은 뒤 두 번 본다. 앞의 확인은 곧바로 거부할 명령이 레인 자리를 쓰지 않게 하고, 뒤의 확인은 줄을 서거나 안건을 읽는 동안 투표소를 떠난 경우를 막는다. 확정은 뒤의 판정과 쓰기 호출 사이에 `await`가 없어 그 사이에 방이 바뀌지 않는다.
 
 저장소 오류는 error 로그와 `error{internal}`로 답한다. 로그에는 `characterId`·`type`만 싣고 투표 내용은 싣지 않는다. 거부는 명령 `id`를 반향하고 두 이벤트에는 `correlationId`가 없다. 라이브 월드 묶음의 `voteStore?`가 없으면 명령을 등록하지 않아 `unknown_type`이다.
 
@@ -121,8 +127,10 @@
 | `set <파일>`·`remove`(`--yes` 없음) | 지워질 투표 수를 보여 주고 쓰지 않는다 | 1 |
 | 그 밖(남는 인자 포함) | 사용법 | 1 |
 
+- **순서**: 인자 해석 → env 검증 → 안건 파일 읽기·해석(`set`) → DB 연결 → 인덱스 보장(`set --yes`) → 명령 → 연결 닫기. 앞에서 틀리면 뒤로 가지 않으므로 사용법 오류는 env를 읽지 않고, 안건 파일 오류는 DB에 연결하지 않는다. 둘 다 1로 끝난다. 연결한 뒤에는 실패해도 닫는다.
+- 인덱스는 `set --yes`만 만든다. 서버도 켤 때 같은 인덱스를 보장하고, 다른 명령은 인덱스가 없어도 결과가 같다.
 - 연결하면 하위 명령보다 먼저 stderr에 `대상 DB: <이름> (<호스트>)`를 찍는다. 자격 증명은 찍지 않는다.
-- env가 잘못되면 필드 이름만, DB 오류면 접속 문자열을 가린 메시지를 stderr에 찍고 2로 끝난다.
+- env가 잘못되면 필드 이름만, DB 오류면 접속 문자열을 가린 메시지를 stderr에 찍고 2로 끝난다. 스킴의 대소문자나 따옴표와 관계없이 가리고, 스킴만 적힌 드라이버 안내 문구(`"mongodb://"`)는 그대로 둔다. `ops:family`·`ops:names`도 같은 가리기를 쓴다.
 - `tally`는 선택 길이가 문항 수와 다른 투표를 세지 않고 건수만 따로 찍는다.
 - 원본처럼 운영자는 DB에서 개인의 선택을 볼 수 있다. `tally`는 개수만 찍는다.
 
@@ -161,8 +169,9 @@
 
 ## 제약
 
-- `remove` 뒤 `set`은 revision을 1부터 다시 센다. 삭제 전 revision 1의 문항을 열어 둔 사람이 확정하고 문항 수까지 같으면 새 안건의 투표로 저장될 수 있다. `remove` 대신 `set`으로 교체하면 피한다.
-- 등록을 동시에 두 번 실행하면 같은 revision이 나올 수 있다. 운영자는 한 번에 하나만 실행한다.
+- `lastRevision`을 쓰지 않는 이전 빌드에서 지운 안건의 번호는 남아 있지 않다. 이 문서가 아직 없으면 그 뒤 첫 등록은 한 번 revision 1부터 시작한다.
+- `lastRevision` 문서가 스키마에 맞지 않으면 `set --yes`가 오류로 끝나고 안건을 쓰지 않는다. `remove`로 고쳐지지 않을 수 있으므로 DB에서 직접 바로잡는다. 정상 경로로는 생기지 않는다.
+- 등록과 삭제를 동시에 실행하면 같은 revision이 다시 나올 수 있다. 운영자는 한 번에 하나만 실행한다.
 
 ## 결정
 
@@ -172,13 +181,16 @@
 | D7 무적 이상은 나이를 보지 않고, 투표소는 모든 직업이 본다 | 원본 :198·:202 |
 | D8 안건은 고정 `_id` 문서 하나다 | 원본 `ISSUE` 파일 하나에 대응한다. 500자는 원본 줄 버퍼 1024바이트에 맞춘 값이다 |
 | D9 투표는 `_id`가 캐릭터 id인 문서 하나이고 즉시 쓴다 | 원본 `vote/<이름>_v`에 대응한다. "이미 투표" 조회가 `_id` 한 번이고 이름 재사용과 무관하다. 캐릭터 문서와 묶을 원자성이 없다 |
-| D10 안건 교체는 revision을 올리고 옛 투표를 지우며, 다른 revision의 확정은 거부한다 | 다른 안건의 선택을 받으면 문항과 선택의 대응이 깨진다 |
+| D10 안건 교체는 revision을 올리고 옛 투표를 지우며, 다른 revision의 확정은 거부한다. 안건을 지워도 번호를 `lastRevision`에 남겨 잇는다 | 다른 안건의 선택을 받으면 문항과 선택의 대응이 깨진다. 안건 문서를 남겨 "지워짐"을 표시하면 이전 빌드의 strict 스키마가 던지고, 새 컬렉션은 문서 하나에 과하다 |
+| `lastRevision`은 안건을 지울 때만 쓰고, 이 문서가 없던 때 지운 번호는 채우지 않는다 | 안건이 있으면 안건 문서가 번호를 갖는다. 등록마다 쓰면 두 곳이 어긋날 수 있다. 이미 지운 번호는 남아 있지 않다 |
 | D11 안건 없음과 마감을 나눈다 | 마감은 투표를 보존해 집계할 수 있다 |
 | D12 운영은 게임 밖 명령으로 하고, 지우는 명령은 `--yes`가 없으면 미리 보기만 한다 | 원본에도 게임 안 명령이 없다. 서버 패키지 안에 두어 저장소·스키마를 그대로 쓴다 |
+| `ops:vote`의 인덱스는 등록할 때만 만든다 | 읽기 명령과 미리 보기가 DDL을 실행하지 않는다. 서버가 켤 때 만든다 |
+| `ops:family`는 이 실행 순서를 따르지 않고 먼저 연결한다 | 명령 구성이 다르다 |
 | D13 안건 입력은 원본 `ISSUE` 형식이다 | 원본 운영 절차를 그대로 쓰고, 조용히 이상하게 동작하던 입력은 오류·경고로 바꾼다 |
 | D14 여러 단계 입력은 composer가 맡고 서버는 확정 하나만 받는다 | 우편·대장간 선례. 끊겨도 반쪽 투표가 없다 |
 | D15 `y`만으로 기존 투표를 지우지 않는다 | 잘못 누르거나 끊기면 투표가 조용히 사라진다 |
-| D16 확정 때 나이·투표소·안건을 다시 본다 | 원본은 입력 중 이동할 수 없었지만 포트는 버튼으로 움직일 수 있다 |
+| D16 확정 때 나이·투표소·안건을 다시 보고, 나이·투표소는 저장 직전에 한 번 더 본다 | 원본은 입력 중 이동할 수 없었지만 포트는 버튼으로 움직일 수 있다. 명령을 겹쳐 보내면 레인에서 기다리는 동안에도 움직일 수 있다 |
 | D17 열기와 확정이 투표 전용 레인 하나를 나눠 쓴다 | 한 캐릭터의 순서를 지키고 연타가 DB 조회를 쌓지 않는다 |
 | D20 1번 문항은 로그, 나머지는 힌트로 보인다 | composer 결과에 로그 줄이 없고, 갈래 공통 구조를 넓히지 않는다 |
 | D22 직업 제한을 옮기지 않는다 | 원본에서 실행되지 않는 코드다 |
@@ -190,10 +202,12 @@
 |---|---|
 | `packages/shared/src/protocol/voteCommands.test.ts`·`voteEvents.test.ts` | 스키마 경계, 원문 문구 |
 | `packages/server/src/vote/voteRules.test.ts` | 원본 조건식 대조 |
-| `packages/server/src/ws/handlers/vote.test.ts`·`vote.lane.test.ts`·`ws/router.vote.test.ts` | 판정 갈래, 레인 포화·저장소 오류·라이브 없음, 묶음이 있을 때만 등록 |
-| `packages/server/src/repo/voteRepository.test.ts` | 실 Mongo: 교체·마감·삭제·덮어쓰기·경계 스키마 |
+| `packages/server/src/ws/handlers/vote.test.ts`·`vote.lane.test.ts`·`ws/router.vote.test.ts` | 판정 갈래, 레인 포화·저장소 오류·라이브 없음, 레인 안 재확인, 묶음이 있을 때만 등록 |
+| `packages/server/src/repo/voteRepository.test.ts` | 실 Mongo: 교체·마감·삭제·덮어쓰기·경계 스키마, 삭제 뒤 revision 잇기 |
+| `packages/server/src/vote/voteService.revision.test.ts` | 실 Mongo: 안건을 지우고 새로 올리면 옛 문항의 확정을 거부 |
 | `packages/server/src/vote/agendaText.test.ts`·`.property.test.ts` | 안건 파일 표, 왕복, 던지지 않음 |
 | `packages/server/src/ops/voteAgendaCli.test.ts`·`opsEnv.test.ts` | 하위 명령의 출력·종료 코드, 값 비노출 |
+| `packages/server/src/ops/voteAgendaCli.order.test.ts`·`opsOutput.test.ts` | 실행 순서·인덱스·연결 닫기, 접속 문자열 가리기 |
 | `packages/server/src/world/roomFlags.relect.data.test.ts` | 실데이터의 투표소 방 |
 | `packages/server/src/ws/voteLiveWorld.integration.test.ts` | 실소켓·실 Mongo: 열기 → 확정 → 다시 열기 → 안건 교체 |
 | `packages/client/src/commandLine/composerVote.test.ts`·`.property.test.ts`·`interpretVoteCommand.test.ts`·`interpretCommandLine.vote.property.test.ts` | composer 갈래, 입력란 해석 |
