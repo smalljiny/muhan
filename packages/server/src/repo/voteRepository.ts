@@ -8,6 +8,9 @@ const BALLOT_COLLECTION = 'voteBallots'
 /** 안건은 늘 0건 또는 1건이다 — 고정 `_id`(D8). */
 const AGENDA_ID = 'current'
 
+/** 지운 안건 가운데 가장 큰 revision을 남기는 문서의 고정 `_id`. 안건과 같은 컬렉션에 둔다. */
+const LAST_REVISION_ID = 'lastRevision'
+
 /** 안건·투표 문서의 현재 schemaVersion. */
 const VOTE_SCHEMA_VERSION = 1
 
@@ -29,6 +32,13 @@ const agendaDocSchema = z.strictObject({
   updatedAt: z.date(),
 })
 
+/** 지운 안건의 가장 큰 revision(서버 전용). 0건 또는 1건이고, 안건을 지울 때만 쓴다. */
+const lastRevisionDocSchema = z.strictObject({
+  _id: z.literal(LAST_REVISION_ID),
+  schemaVersion: z.literal(VOTE_SCHEMA_VERSION),
+  revision: revisionSchema,
+})
+
 /** 투표 문서 경계 스키마(서버 전용). 위와 같은 이유로 선택 형식을 와이어 `vote:cast`와 따로 적는다. */
 const ballotDocSchema = z.strictObject({
   _id: characterIdSchema,
@@ -39,9 +49,10 @@ const ballotDocSchema = z.strictObject({
 })
 
 type AgendaDoc = z.infer<typeof agendaDocSchema>
+type LastRevisionDoc = z.infer<typeof lastRevisionDocSchema>
 type BallotDoc = z.infer<typeof ballotDocSchema>
 
-/** 현재 안건. `revision`은 교체할 때마다 1 오른다(D10). */
+/** 현재 안건. `revision`은 교체할 때마다 1 오르고, 지웠다 새로 등록해도 이어진다(D10). */
 export interface VoteAgenda {
   readonly revision: number
   readonly open: boolean
@@ -86,6 +97,10 @@ export class VoteRepository implements VoteStore {
     return this.db.collection<AgendaDoc>(AGENDA_COLLECTION)
   }
 
+  private get lastRevisions(): Collection<LastRevisionDoc> {
+    return this.db.collection<LastRevisionDoc>(AGENDA_COLLECTION)
+  }
+
   private get ballots(): Collection<BallotDoc> {
     return this.db.collection<BallotDoc>(BALLOT_COLLECTION)
   }
@@ -127,17 +142,21 @@ export class VoteRepository implements VoteStore {
    * 두 쓰기는 트랜잭션이 아니다. 사이에 들어온 옛 투표는 다음 교체·삭제가 지우고, 그 전까지는
    * 판정·집계가 revision으로 거른다(D10).
    *
-   * 한계: 안건이 없으면 revision이 1부터 다시 시작하므로, 삭제 뒤 새로 등록하면 삭제 전 revision 1과
-   * 구분되지 않는다. 그래서 안건이 없던 상태의 투표(삭제와 겹친 확정이 남긴 것)는 등록 전에 모두 지운다. 등록을 동시에 두 번 돌리면 같은 revision이 나올 수 있다 — 운영자는 한 번에 하나만 실행한다.
+   * 다음 revision은 현재 안건과 지운 안건(`lastRevision`)의 revision 가운데 큰 값 + 1이다. 그래서 삭제 뒤
+   * 새로 등록해도 삭제 전 문항의 확정은 revision이 달라 거부된다. 안건이 없던 상태의 투표(삭제와 겹친 확정이
+   * 남긴 것)는 등록 전에 모두 지운다.
+   *
+   * 한계: 등록·삭제를 동시에 돌리면 같은 revision이 다시 나올 수 있다 — 운영자는 한 번에 하나만 실행한다.
    */
   async replaceAgenda(
     questions: readonly string[],
   ): Promise<{ revision: number; removedBallots: number }> {
     const current = await this.readAgenda()
+    const lastRevision = await this.readLastRevision()
     const doc = agendaDocSchema.parse({
       _id: AGENDA_ID,
       schemaVersion: VOTE_SCHEMA_VERSION,
-      revision: (current?.revision ?? 0) + 1,
+      revision: Math.max(current?.revision ?? 0, lastRevision) + 1,
       open: true,
       questions,
       updatedAt: this.now(),
@@ -157,11 +176,37 @@ export class VoteRepository implements VoteStore {
     return matchedCount > 0
   }
 
-  /** 안건 문서와 모든 투표 문서를 지운다. */
+  /**
+   * 안건 문서와 모든 투표 문서를 지운다. 지운 안건의 revision은 `lastRevision`에 남긴다.
+   *
+   * revision을 먼저 쓰므로 중간에 멈춰도 번호가 뒤로 가지 않고, 다시 실행하면 이어서 지운다.
+   */
   async removeAgenda(): Promise<{ removed: boolean; removedBallots: number }> {
+    await this.keepRevision()
     const agenda = await this.agendas.deleteOne({ _id: AGENDA_ID })
     const ballots = await this.ballots.deleteMany({})
     return { removed: agenda.deletedCount > 0, removedBallots: ballots.deletedCount }
+  }
+
+  /** 지운 안건의 가장 큰 revision. 지운 적이 없으면 0. */
+  private async readLastRevision(): Promise<number> {
+    const raw = await this.lastRevisions.findOne({ _id: LAST_REVISION_ID })
+    return raw === null ? 0 : lastRevisionDocSchema.parse(raw).revision
+  }
+
+  /**
+   * 현재 안건의 revision까지 `lastRevision`을 올린다(내리지 않는다). 삭제는 스키마에 맞지 않는 안건의 유일한
+   * 복구 방법이므로 `revision` 한 필드만 보고, 안건이 없거나 그 값이 틀리면 아무것도 쓰지 않는다.
+   */
+  private async keepRevision(): Promise<void> {
+    const raw = await this.agendas.findOne({ _id: AGENDA_ID }, { projection: { revision: 1 } })
+    const revision = revisionSchema.safeParse(raw?.revision)
+    if (!revision.success) return
+    await this.lastRevisions.updateOne(
+      { _id: LAST_REVISION_ID },
+      { $max: { revision: revision.data }, $setOnInsert: { schemaVersion: VOTE_SCHEMA_VERSION } },
+      { upsert: true },
+    )
   }
 
   /** 그 revision의 투표 전부(집계용). */

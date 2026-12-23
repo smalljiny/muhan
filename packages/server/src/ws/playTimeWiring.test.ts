@@ -244,6 +244,34 @@ describe('createPlayTimeLedger — settle(세션 종료, player.c:325)', () => {
   })
 
   it.each([
+    { name: '같은 시각', stepMs: 0 },
+    { name: '0.999초 뒤', stepMs: 999 },
+    { name: '시각이 거꾸로 간 뒤', stepMs: -60_000 },
+  ])('$name 정산은 받은 문서를 그대로 돌려주고 기준점을 지운다', ({ stepMs }) => {
+    const character = makeCharacter()
+    const h = setup(character)
+    h.ledger.tick()
+    h.clock.ms += stepMs
+
+    const settled = h.ledger.settle(ID, character)
+
+    expect('playedSeconds' in settled).toBe(false)
+    expect(settled).toBe(character)
+    // 기준점이 남아 있으면 여기서 시간이 더해진다.
+    h.clock.ms += 100_000
+    expect(h.ledger.settle(ID, character)).toBe(character)
+  })
+
+  it('키가 없던 문서도 1초부터는 정산한다', () => {
+    const character = makeCharacter()
+    const h = setup(character)
+    h.ledger.tick()
+    h.clock.ms += 1_000
+
+    expect(h.ledger.settle(ID, character).playedSeconds).toBe(1)
+  })
+
+  it.each([
     { name: '역행', stepMs: -60_000, expected: 100 },
     { name: '301초', stepMs: 301_000, expected: 400 },
   ])('$name 걸음은 tick과 같은 규칙으로 정산한다', ({ stepMs, expected }) => {
