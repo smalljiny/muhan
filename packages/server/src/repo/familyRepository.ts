@@ -11,6 +11,7 @@ import {
   legacyBytesSchema,
   storedFamilyNameSchema,
 } from 'shared'
+import { readLimit, READ_TIMEOUT_MS, SINGLE_BATCH_SIZE } from './readLimit.js'
 
 const FAMILY_COLLECTION = 'families'
 const MEMBER_COLLECTION = 'familyMembers'
@@ -18,15 +19,6 @@ const NEWS_COLLECTION = 'familyNews'
 
 /** MongoDB 중복 키 오류 코드(unique 인덱스 위반). */
 const DUPLICATE_KEY_CODE = 11000
-
-/** 읽기 하나의 상한. 응답하지 않는 읽기가 연결을 끝없이 잡지 않게 한다. */
-export const FAMILY_READ_TIMEOUT_MS = 30_000
-
-/**
- * 소속 행을 한 번의 응답으로 다 받는 묶음 크기. 드라이버는 `signal`을 첫 명령에만 넘기고 다음 묶음을 받는
- * `getMore`에는 넘기지 않아, 기본값(101건)이면 긴 명부의 둘째 묶음이 제한 없이 기다린다.
- */
-const MEMBER_READ_BATCH_SIZE = 10_000
 
 const familyIdSchema = z.int().min(FAMILY_ID_MIN).max(FAMILY_ID_MAX)
 
@@ -151,7 +143,7 @@ async function falseOnDuplicate(write: Promise<unknown>): Promise<boolean> {
 export class FamilyRepository {
   constructor(
     private readonly db: Db,
-    private readonly readTimeoutMs: number = FAMILY_READ_TIMEOUT_MS,
+    private readonly readTimeoutMs: number = READ_TIMEOUT_MS,
   ) {}
 
   private get families(): Collection<FamilyDoc> {
@@ -176,25 +168,34 @@ export class FamilyRepository {
 
   /** 해체한 패거리까지 번호 순서로 모두 읽는다. */
   async listFamilies(): Promise<readonly Family[]> {
-    const docs = await this.families.find({}, this.readOptions()).sort({ _id: 1 }).toArray()
+    const docs = await this.families
+      .find({}, readLimit(this.readTimeoutMs))
+      .sort({ _id: 1 })
+      .toArray()
     return docs.map(toFamily)
   }
 
   async getFamily(id: number): Promise<Family | null> {
-    const raw = await this.families.findOne({ _id: familyIdSchema.parse(id) }, this.readOptions())
+    const raw = await this.families.findOne(
+      { _id: familyIdSchema.parse(id) },
+      readLimit(this.readTimeoutMs),
+    )
     return raw === null ? null : toFamily(raw)
   }
 
   /** 이름 완전 일치(`strcmp`, `command11.c:547`). 입력은 이름 규칙으로 검사하지 않고 저장된 값과만 견준다. */
   async findFamilyByName(name: string): Promise<Family | null> {
-    const raw = await this.families.findOne({ name: z.string().parse(name) }, this.readOptions())
+    const raw = await this.families.findOne(
+      { name: z.string().parse(name) },
+      readLimit(this.readTimeoutMs),
+    )
     return raw === null ? null : toFamily(raw)
   }
 
   async findMembership(characterId: string): Promise<FamilyMembership | null> {
     const raw = await this.members.findOne(
       { _id: characterIdSchema.parse(characterId) },
-      this.readOptions(),
+      readLimit(this.readTimeoutMs),
     )
     return raw === null ? null : toMembership(raw)
   }
@@ -204,7 +205,7 @@ export class FamilyRepository {
     const docs = await this.members
       .find(
         { familyId: familyIdSchema.parse(familyId) },
-        { ...this.readOptions(), batchSize: MEMBER_READ_BATCH_SIZE },
+        { ...readLimit(this.readTimeoutMs), batchSize: SINGLE_BATCH_SIZE },
       )
       .sort({ since: 1, _id: 1 })
       .toArray()
@@ -222,7 +223,7 @@ export class FamilyRepository {
           _id: { $in: z.array(characterIdSchema).parse(characterIds) },
           familyId: familyIdSchema.parse(familyId),
         },
-        { ...this.readOptions(), batchSize: MEMBER_READ_BATCH_SIZE },
+        { ...readLimit(this.readTimeoutMs), batchSize: SINGLE_BATCH_SIZE },
       )
       .toArray()
     return docs.map(toMembership)
@@ -230,7 +231,7 @@ export class FamilyRepository {
 
   async countMemberships(familyId: number): Promise<{ members: number; applicants: number }> {
     const id = familyIdSchema.parse(familyId)
-    const options = this.readOptions()
+    const options = readLimit(this.readTimeoutMs)
     const [members, applicants] = await Promise.all([
       this.members.countDocuments({ familyId: id, status: 'member' }, options),
       this.members.countDocuments({ familyId: id, status: 'applicant' }, options),
@@ -240,7 +241,10 @@ export class FamilyRepository {
 
   /** 공지 줄을 쓴 순서로 읽는다. 빈 배열은 공지가 없다는 뜻이다. */
   async readNews(familyId: number): Promise<readonly string[]> {
-    const raw = await this.news.findOne({ _id: familyIdSchema.parse(familyId) }, this.readOptions())
+    const raw = await this.news.findOne(
+      { _id: familyIdSchema.parse(familyId) },
+      readLimit(this.readTimeoutMs),
+    )
     return raw === null ? [] : newsDocSchema.parse(raw).lines
   }
 
@@ -351,14 +355,6 @@ export class FamilyRepository {
   }
 
   // ── 내부 ──────────────────────────────────────────────────────────────
-
-  /**
-   * 읽기 메서드 한 번의 제한. 시계가 만든 때부터 가므로 부를 때마다 새로 만든다. 드라이버의 `timeoutMS`는
-   * 폐기된 옵션이라 걸어도 끊기지 않는다. 쓰기에는 걸지 않는다 — 끊긴 쓰기는 반영됐는지 알 수 없다.
-   */
-  private readOptions(): { signal: AbortSignal } {
-    return { signal: AbortSignal.timeout(this.readTimeoutMs) }
-  }
 
   private async insertMembership(
     characterId: string,
