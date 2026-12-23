@@ -12,10 +12,15 @@ export interface ChannelFilterState {
   readonly toggle: (id: ChatStreamChannel) => void
 }
 
-/** 보안 정책으로 막힌 브라우저는 localStorage 속성 접근부터 던진다. 그때는 저장 없이 동작한다. */
+/**
+ * 보안 정책으로 막힌 브라우저는 localStorage 속성 접근부터 던지고, 저장소가 없는 환경은 undefined를 준다.
+ * 둘 다 저장 없이 동작한다.
+ */
 function browserStorage(): ChannelFilterStorage | null {
   try {
-    return window.localStorage
+    // lib.dom은 늘 Storage라고 선언하므로 없을 수 있는 값으로 받는다.
+    const host: { readonly localStorage?: ChannelFilterStorage } = window
+    return host.localStorage ?? null
   } catch {
     return null
   }

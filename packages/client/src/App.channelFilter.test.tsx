@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ServerEvent } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'
@@ -158,6 +158,29 @@ describe('App 채널 표시 필터', () => {
     expect(checkbox('말')).toBeChecked()
     expect(eventLog()).not.toHaveTextContent('[잡담]')
     expect(eventLog()).toHaveTextContent('[말] 나래: 방에서 하는 말')
+  })
+
+  it('연결이 끊겨도 채널을 끄고 켤 수 있고 이벤트 로그와 저장소에 반영된다', async () => {
+    const user = userEvent.setup()
+    const { socket } = renderWithStream()
+    act(() => socket.onclose?.(new CloseEvent('close')))
+
+    const actionBar = screen.getByRole('group', { name: '행동' })
+    for (const button of within(actionBar).getAllByRole('button')) expect(button).toBeDisabled()
+    for (const box of within(channelGroup()).getAllByRole('checkbox')) expect(box).toBeEnabled()
+    const before = rowTexts(eventLog())
+
+    await user.click(checkbox('잡담'))
+    const withoutBroadcast = before.filter((text) => !text.includes('[잡담]'))
+    expect(withoutBroadcast).toHaveLength(before.length - 2)
+    expect(rowTexts(eventLog())).toEqual(withoutBroadcast)
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')).toEqual({
+      hidden: ['broadcast'],
+    })
+
+    await user.click(checkbox('잡담'))
+    expect(rowTexts(eventLog())).toEqual(before)
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')).toEqual({ hidden: [] })
   })
 
   it('저장 값이 깨져 있으면 모두 켠 상태로 시작한다', () => {

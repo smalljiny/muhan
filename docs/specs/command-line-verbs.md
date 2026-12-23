@@ -130,8 +130,8 @@
 |---|---|---|
 | 말하기 줄(끝 글자 공백·`.`·`!`·`?`) | `안녕하세요.`, `북.`, `웃어.`, `안녕 ` | 본문 = 줄 전체를 trim한 값(끝 글자 포함) |
 | `말`·`"`·`'` 동사 줄 | `안녕 말`, `반가워 '` | 본문 = 동사 앞 원문(`chatHeadOf`) |
-| `!`로 시작하는 줄 | `!안녕.` | passthrough 그대로 |
-| 앞머리 `"`·`say` 항목이 아닌 동사 | `"안녕`, `말해` | passthrough 그대로 |
+| `!`로 시작하는 줄 | `!안녕.` | passthrough 그대로. 앞에 공백이 있으면 이 행이 아니라 다른 행으로 판정한다(` !안녕.`은 끝 글자가 `.`이라 말하기 줄) |
+| 앞머리 `"`·`'`, `say` 항목이 아닌 동사 | `"안녕`, `'안녕`, `말해` | passthrough 그대로 |
 
 - **판정**: 토크나이저가 말하기 줄에 동사 `말`을 붙이고 `resolveVerbEntry`가 `말`·`"`·`'`를 정확 일치로 `say` 항목에 푼다. 진입점은 `say` 항목이면 `isSpeech(line)`로 본문을 고른다. 판정 순서에서 감정표현·채팅보다 앞이라 명령 동사로 끝나는 말하기 줄(`북.`·`쥐 공격 `·`안녕 잡담 `)도 말하기다. 탭은 동사 분리 공백이 아니라 `안녕\t말`은 passthrough다.
 - **본문**: 소문자화 전 원문이다(원본 `fullstr`, `command1.c:460`).
@@ -180,7 +180,7 @@
 - [combat.md](combat.md)·[up-damage.md](up-damage.md) — 공격·도망·잠력격발
 - [info-commands.md](info-commands.md) — `info:query` action 확장 선례(#349)
 - [transport-protocol.md](transport-protocol.md) — 와이어 명령
-- 원본: `legacy/muhan/src/global.c:203-557·254-256`, `command1.c:469·516-520`, `command2.c:284-360·639-685·1193`, `command5.c:36-87·741-835`, `command7.c:19·529`, `command9.c:202`, `magic1.c:23-115·259-342·880-1040`
+- 원본: `legacy/muhan/src/global.c:203-557`, `command1.c:469·516-520`, `command2.c:284-360·639-685·1193`, `command5.c:36-87·741-835`, `command7.c:19·529`, `command9.c:202`, `magic1.c:23-115·259-342·880-1040`
 
 ## Decisions
 

@@ -176,7 +176,7 @@ export function interpretCommandLine(line: string): CommandLineInterpretation {
   const parsed = tokenizeCommandLine(line)
   const entry = resolveVerbEntry(parsed.verb)
   const handlerName = entry?.handler ?? null
-  if (entry?.handler === 'say')
+  if (handlerName === 'say')
     return interpretSayCommand(isSpeech(line) ? line.trim() : chatHeadOf(line))
   if (titleDescription.isTitleDescriptionHandler(handlerName))
     return titleDescription.interpretTitleDescription(handlerName, parsed, line)

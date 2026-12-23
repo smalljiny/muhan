@@ -14,18 +14,21 @@ export interface ChannelFilterProps {
 }
 
 // 렌더마다 새 객체를 만들지 않게 모듈 상수로 둔다.
-const GROUP_STYLE = { display: 'flex', flexWrap: 'wrap', gap: '0.75em' } as const
+const CHECKBOXES_STYLE = { display: 'flex', flexWrap: 'wrap', gap: '0.75em' } as const
 
 export function ChannelFilter({ hidden, onToggle }: ChannelFilterProps) {
   return (
-    <fieldset style={GROUP_STYLE}>
+    <fieldset>
       <legend>채널 표시</legend>
-      {CHAT_STREAM_CHANNELS.map(({ id, label }) => (
-        <label key={id}>
-          <input type="checkbox" checked={!hidden.has(id)} onChange={() => onToggle(id)} />
-          {label}
-        </label>
-      ))}
+      {/* legend는 fieldset의 특별한 자식이라 fieldset에 flex를 주면 배치가 브라우저마다 다를 수 있다. */}
+      <div style={CHECKBOXES_STYLE}>
+        {CHAT_STREAM_CHANNELS.map(({ id, label }) => (
+          <label key={id}>
+            <input type="checkbox" checked={!hidden.has(id)} onChange={() => onToggle(id)} />
+            {label}
+          </label>
+        ))}
+      </div>
     </fieldset>
   )
 }
