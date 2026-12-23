@@ -157,6 +157,8 @@ stale 판별의 불변식은 **객체 identity** `registry.get(characterId) === 
 [만료] graceTimer 발화 → identity 확인 → resolveDisconnect(graceExpired)
 
 [동시 재접속 경합] 단일 스레드 직렬 실행 → 마지막 재접속이 이긴다(선행은 evictedByNewLogin으로 종료)
+    나중 로그인이 옛 세션의 마지막 상태를 이어받는다. 캐릭터를 읽는 사이 다른 세션이 들어왔다 나갔으면 다시 읽는다
+    (live-world-foundation.md "낡음 판정과 종결 엔트리 잡기")
 ```
 
 ### 제어 흐름 확장 seam
@@ -207,7 +209,7 @@ grace·idle 창은 env로 튜닝하며 스키마는 `z.coerce.number().int().min
 
 ## 제약사항
 
-- **저장 범위는 방 위치까지** — 실 어댑터가 종료 시 영속화하는 것은 `currentRoom`이며, HP/MP/인벤 등 나머지 라이브 필드의 저장은 그 필드를 실제로 변이하는 후속 규칙 연결 토픽이 함께 얹는다. 포트 시그니처(async 반환·world snapshot 핸들·write-ahead) 확장도 필요 시점에 한다.
+- **종결 때 저장하는 것은 캐릭터 문서다** — 실 어댑터가 hp·mp와 접속 시간을 정산한 전체 문서를 저장 표시한다. 소지품은 바꾼 명령이 그때 `objects`에 저장 표시하며 종결이 따로 싣지 않는다([`save-policy.md`](save-policy.md)). 포트 시그니처(async 반환·world snapshot 핸들·write-ahead) 확장도 필요 시점에 한다.
 - **월드측 link-dead 동작은 범위 밖** — 세션 계층 rebind만 한다. link-dead 캐릭터는 grace 동안 라이브 레지스트리와 방 점유에 그대로 남으며(종결 시점에만 해제), 피격 가능한지·전투가 지속되는지는 후속 규칙 토픽이 결정한다.
 - **놓친 이벤트 리플레이 없음** — rebind는 `command` 복원 + `session:resumed` + 현재 위치 `world:room`까지다. 단절 중 놓친 이벤트(채팅·전투 로그) 재전송은 없다.
 - **로그아웃은 `끝` 명령뿐** — `끝`(`session:quit`) → 핸들러가 `session:farewell` 반환 → plugin `endSessionOnFarewell` → `resolveDisconnect(binding, 'quit')`. grace 없이 종결하고 재접속은 `session:entered`다(위 "끝 명령 종결").

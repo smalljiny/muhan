@@ -125,7 +125,7 @@ export interface SessionContext {
   /**
    * 라이브 월드 진입 seam(Story 4) — 캐릭터를 로드해 저장된 방에 배치하고 방 요약을 파생한다.
    *
-   * **atomic single optional**(all-or-nothing): 세 콜백을 하나의 옵셔널 객체로 묶는다. 개별 옵셔널 3개면
+   * **atomic single optional**(all-or-nothing): 콜백들을 하나의 옵셔널 객체로 묶는다. 개별 옵셔널이면
    * 일부만 주입된 half-wired 상태(예: place는 있고 roomSummary는 없음)가 표현 가능해지지만, 이 코드베이스는
    * seam을 required-with-noop이나 번들로 묶어 miswiring을 구조적으로 잡는다 — 하나의 옵셔널 객체는
    * 전부-or-전무라 그 어긋남이 불가능하다. 미주입(undefined)은 T4.5의 정상 상태다: 라이브 월드 의존이
@@ -138,6 +138,8 @@ export interface SessionContext {
    *    `LiveCharacter`만 조립해 돌려준다 — 그래서 hydrate 뒤 isClosed 가드에서 bail해도 롤백할 상태가 없다.
    *  - `place`는 동기·멱등(D-G 1)이다. 재연결(resumed)·재-배치는 이미 점유 중이면 no-op이라, 옛 세션 종결이
    *    새 배치를 지우는 레이스에서 register→place 순서로 place가 이긴다(enterCommand가 순서를 담당).
+   *  - `isFresh`·`captureRelease`는 옛 세션의 변경을 잃지 않게 한다(#421). 읽는 사이 종결이 있었으면 다시 읽고,
+   *    등록이 옛 세션을 종결하면 그 세션의 마지막 엔트리를 배치한다.
    *  - `roomSummary`는 world:room emit용 방 요약을 `live.character.currentRoom`과 **독립적으로**(place 실행
    *    여부와 무관하게) 월드 그래프에서 파생한다 — resumed에서 place가 no-op이어도 위치 통지가 나가야 한다(D-C).
    *    미해석 방이면 undefined를 돌려 world:room을 생략한다.

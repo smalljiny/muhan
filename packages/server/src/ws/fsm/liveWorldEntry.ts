@@ -14,10 +14,17 @@ import { toInventoryItemViews } from '../inventoryView.js'
 export interface SessionLiveWorld {
   hydrate(characterId: string): Promise<LiveCharacter>
   /**
-   * 배치하고 유효 라이브 엔트리(레지스트리 기준)를 반환한다. 이미 점유자라 멱등 no-op이면 인자가 아니라 먼저
-   * 등록된 엔트리다 — 겹친 hydrate(인계 로그인이 DB 왕복 중)에서 인자는 버려지는 사본이기 때문이다.
+   * 배치하고 유효 라이브 엔트리를 반환한다. 라이브에 등록된 엔트리가 있으면 인자가 아니라 그 엔트리가 기준이다 —
+   * 겹친 hydrate의 인자는 그 뒤의 변경을 모르는 사본이다. 기준이 이미 점유자면 멱등 no-op이다.
    */
   place(live: LiveCharacter): LiveCharacter
+  /** hydrate 결과로 배치해도 되는지 — 라이브에 있거나, 읽은 뒤 그 캐릭터의 종결이 없었으면 참이다(#421). */
+  isFresh(live: LiveCharacter): boolean
+  /** `run`을 동기로 실행하고, 그 안에서 종결된 그 캐릭터의 마지막 라이브 엔트리를 `released`로 함께 준다. */
+  captureRelease<T>(
+    characterId: string,
+    run: () => T,
+  ): { readonly result: T; readonly released: LiveCharacter | undefined }
   /**
    * 방 뷰 파생 — world:room이 싣는 필드 전량(id·이름·설명·출구·점유자·아이템·몬스터)을 돌려준다.
    * 반환 타입을 shared 와이어 계약에서 파생해 FSM이 셸 모듈 타입(`world/roomView.ts`)에 의존하지 않는다
