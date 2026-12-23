@@ -110,24 +110,25 @@ P-T에 없는 기존 단언이 깨지거나, P-F 파일을 고쳐야 하거나, 
   Refs #404
   ```
 
-### [ ] Story 3: 운영 명령이 필요한 때만 DB에 연결한다
+### [x] Story 3: 운영 명령이 필요한 때만 DB에 연결한다
 
 - **Type**: tdd
 - **Goal**: 사용법·파일 오류는 연결 없이 끝나고 인덱스는 `set --yes`만 만들며(G3), 오류 줄이 접속 문자열을 모두 가린다(G4).
 - **Tasks**:
-  - [ ] T3.1 — Write failing tests for the order and the masking
+  - [x] T3.1 — Write failing tests for the order and the masking
     - `$S/ops/voteAgendaCli.order.test.ts`(새 파일, 가짜 env 판정·연결·저장소): 사용법 오류는 env 판정과 연결이 모두 0회이고 1이다. env가 틀리면 필드 이름만 찍고 2이며 파일도 읽지 않는다. 파일 읽기·해석 오류는 연결 0회이고 1이다. `init`은 `set --yes`에서만 1회이고 등록보다 먼저다. `set` 미리 보기·`show`·`close`·`open`·`tally`·`remove`·`remove --yes`에서는 0회다. 연결한 모든 경우에 닫기가 1회다. 명령이 던져도, `init`이 던져도 닫는다. 연결 실패는 접속 문자열을 가린 한 줄과 2다.
     - `$S/ops/opsOutput.test.ts`: 대문자·섞인 스킴, 스킴 뒤 따옴표로 시작하는 접속 문자열, 따옴표로 묶은 접속 문자열을 가린다. 결과에 사용자 이름과 비밀번호가 없다. 스킴만 적힌 안내 문구 두 가지는 그대로다.
-  - [ ] T3.2 — Parse first, connect late, create the index only for writes
+  - [x] T3.2 — Parse first, connect late, create the index only for writes
     - `$S/ops/voteAgendaCli.ts`: 인자 해석을 순수 함수로 나눈다. 묶음은 저장소 대신 env 판정과 연결 함수(저장소·대상 표시·닫기를 돌려준다)를 받는다. 순서는 스펙 §3.3이다. 하위 명령의 출력과 종료 코드는 바꾸지 않는다.
     - `$S/ops/voteAgendaMain.ts`: `parseOpsEnv`·`connectMongo`·`VoteRepository`를 주입만 한다. 커버리지 제외 파일이므로 분기를 두지 않는다.
     - `$S/ops/opsOutput.ts`: 스펙 §3.4대로 정규식을 고친다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ops` exit 0
-  - [ ] `env -u MONGODB_URI -u MONGODB_DB_NAME pnpm --filter server exec tsx src/ops/voteAgendaMain.ts nope`가 사용법을 찍고 exit 1이다(DB에 연결하지 않는다)
-  - [ ] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/ops` exit 0
+  - [x] `env -u MONGODB_URI -u MONGODB_DB_NAME pnpm --filter server exec tsx src/ops/voteAgendaMain.ts nope`가 사용법을 찍고 exit 1이다(DB에 연결하지 않는다)
+  - [x] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다
+  - [x] P-F·P-L 통과
+- **Done**: d1901a88e8343779107d2796c79977378573c06a
 - **Commit**: `fix(server): 투표 운영 명령이 필요한 때만 DB에 연결한다`
   ```
   사용법이나 안건 파일이 틀려도 DB에 연결하고, 읽기 명령도 인덱스를 만들었다.
