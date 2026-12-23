@@ -87,27 +87,28 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
   Refs #332
   ```
 
-### [ ] Story 2: 그룹 목록과 동행 이동을 정리한다
+### [x] Story 2: 그룹 목록과 동행 이동을 정리한다
 
 - **Type**: tdd
 - **Goal**: 함께 움직일 사람이 없으면 대장의 결과를 그대로 돌려주고, 그룹 목록은 한 번만 훑는다(G3).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for moves without companions
+  - [x] T2.1 — Write failing tests for moves without companions
     - 따르는 사람이 모두 다른 방에 있는 경우, 모두 연결이 없는 경우, 이미 처리한 경우를 본다.
-  - [ ] T2.2 — Return the leader result when nobody can follow
+  - [x] T2.2 — Return the leader result when nobody can follow
     - `packages/server/src/ws/followMovement.ts`. 한 명이라도 있으면 지금 순서를 지키고, 차례가 온 사람마다 다시 확인하는 것도 그대로 둔다.
-  - [ ] T2.3 — Filter the group list with a set
+  - [x] T2.3 — Filter the group list with a set
     - `packages/server/src/ws/handlers/groupTalk.ts`의 `createGroupListHandler`. 순서는 `members`의 순서다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 함께 움직일 사람이 없는 세 경우마다 `sendToCharacter`를 부르지 않고 대장의 결과를 같은 참조로 돌려준다는 단언이 있다
-  - [ ] 함께 움직일 사람이 있을 때 대장의 이벤트가 먼저 나간다는 기존 단언이 그대로 통과한다
-  - [ ] 앞사람을 옮기는 사이 방이 바뀐 사람을 건너뛴다는 단언이 있다(없으면 회귀 확인용으로 더한다)
-  - [ ] 그룹 목록의 순서가 `members`의 순서라는 단언이 있다(없으면 회귀 확인용으로 더한다)
-  - [ ] `grep -n 'memberIds.includes' packages/server/src/ws/handlers/groupTalk.ts` 출력 0줄(exit 1)
-  - [ ] `followMovement.test.ts`, `followMovement.property.test.ts`, `groupTalk.list.test.ts`의 기존 단언이 바뀌지 않았다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 함께 움직일 사람이 없는 세 경우마다 `sendToCharacter`를 부르지 않고 대장의 결과를 같은 참조로 돌려준다는 단언이 있다
+  - [x] 함께 움직일 사람이 있을 때 대장의 이벤트가 먼저 나간다는 기존 단언이 그대로 통과한다
+  - [x] 앞사람을 옮기는 사이 방이 바뀐 사람을 건너뛴다는 단언이 있다(없으면 회귀 확인용으로 더한다)
+  - [x] 그룹 목록의 순서가 `members`의 순서라는 단언이 있다(없으면 회귀 확인용으로 더한다)
+  - [x] `grep -n 'memberIds.includes' packages/server/src/ws/handlers/groupTalk.ts` 출력 0줄(exit 1)
+  - [x] `followMovement.test.ts`, `followMovement.property.test.ts`, `groupTalk.list.test.ts`의 기존 단언이 바뀌지 않았다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 1b7fb5b3c9d4dd2f4d2b8b06a4a2086ea645c1c5
 - **Commit**: `refactor(server): 함께 움직일 사람이 없으면 이동 응답을 그대로 돌려준다`
   ```
   Refs #403

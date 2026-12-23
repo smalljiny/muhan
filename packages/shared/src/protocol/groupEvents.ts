@@ -47,7 +47,7 @@ export const groupLostEventSchema = z.strictObject({
   name: nameSchema.nullable(),
 })
 
-/** 그룹 목록 한 줄 — 표시 이름, 은신 표시(`(*)`), 현재 체력·도력(command4.c:847-857). */
+/** 그룹 목록 한 줄 — 표시 이름, 투명 표시(`(*)`), 현재 체력·도력(command4.c:847-857). */
 export const groupMemberViewSchema = z.strictObject({
   name: nameSchema.nullable(),
   invisible: z.boolean(),
