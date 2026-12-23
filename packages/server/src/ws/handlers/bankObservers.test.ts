@@ -8,7 +8,7 @@ import { notifyBankObservers } from './bankObservers.js'
 
 /**
  * 은행 관찰자 통지 — 본인을 뺀 방 점유자에게 `bank:observed{action, actor, items}`(스펙 §3.2, 상점 관찰 선례).
- * 원문 bank.c:181·:461 `broadcast_rom`. 실제 방 송신기(`createRoomBroadcast`)로 수신자별 격리까지 본다.
+ * 원문 bank.c:181·:252·:475·:583 `broadcast_rom`. 실제 방 송신기(`createRoomBroadcast`)로 수신자별 격리까지 본다.
  */
 
 const ACTOR_ID = 'actor'

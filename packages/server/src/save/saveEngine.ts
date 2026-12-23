@@ -264,8 +264,9 @@ export class SaveEngine {
    *
    * 반환은 **검증 전 원시 스냅샷**(`unknown`)이며 tracker가 보관한 라이브 참조다 — mutate하지 마라.
    * 여기서 검증·throw하지 않는 이유: 원시 markDirty로 손상 스냅샷 한 건이 objects 키에 들어오면 이
-   * 조회 전체가 던져 그 캐릭터의 재진입(hydrate)이 막힌다. 검증은 `peekPending`과 같이 소비 지점
-   * (`overlayPendingObjects`)이 자기 스키마로 하고, 실패 건만 error 로그 후 건너뛴다.
+   * 조회 전체가 던져 그 캐릭터의 재진입(hydrate)이 막힌다. 검증은 `peekPending`과 같이 소비 지점이
+   * 한다. 접속과 은행이 함께 쓰는 `overlayPendingHoldings`가 자기 스키마로 검증해 실패 건만 건너뛰고,
+   * 부른 쪽이 그 건을 error 로그로 남긴다.
    */
   peekPendingObjects(): ReadonlyArray<unknown> {
     return this.tracker.peekCollection(OBJECTS_COLLECTION).map((entry) => entry.snapshot)

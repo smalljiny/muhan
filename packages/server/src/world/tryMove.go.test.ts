@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { RoomNode } from 'shared'
+import { THIEF } from '../combat/constants.js'
 import { createGoMoveProfile } from './goGates.js'
+import { PHIDDN } from './hexFlags.js'
 import { XCLIMB, XFEMAL, XNAKED, XREPEL } from './moveGates.js'
 import { exitFlags, flagsHex, makeExitTo, makeRoom } from './roomFixtures.testutil.js'
 import { createScriptedMrand } from './scriptedMrand.testutil.js'
@@ -47,10 +49,19 @@ interface Scenario {
   /** true면 도착 방을 그래프에 넣지 않는다(dangling). */
   readonly dangling?: boolean
   readonly actor?: Partial<TryMoveActor>
+  /** 굴림 자격이 있는 숨은 이동자의 은신 유지 굴림 값. 기본 1은 유지, 100은 실패다(성공률 상한 85). */
+  readonly stealthRoll?: number
 }
 
 /** 시나리오로 세계를 만들고 seam 호출을 기록하는 deps를 돌려준다. */
-function build({ exitBits = [], climbRolls = [], target = {}, dangling, actor = {} }: Scenario) {
+function build({
+  exitBits = [],
+  climbRolls = [],
+  target = {},
+  dangling,
+  actor = {},
+  stealthRoll = 1,
+}: Scenario) {
   const source = makeRoom({
     roomId: SOURCE,
     exits: [makeExitTo('문', TARGET, exitFlags(...exitBits))],
@@ -66,7 +77,7 @@ function build({ exitBits = [], climbRolls = [], target = {}, dangling, actor = 
     broadcastJoin: vi.fn<TryMoveDeps['broadcastJoin']>(),
     onRoomEntered: vi.fn<TryMoveDeps['onRoomEntered']>(),
     onRoomLeft: vi.fn<TryMoveDeps['onRoomLeft']>(),
-    stealthRng: vi.fn<TryMoveDeps['stealthRng']>(() => 1),
+    stealthRng: vi.fn<TryMoveDeps['stealthRng']>(() => stealthRoll),
     releaseStealth: vi.fn<TryMoveDeps['releaseStealth']>(),
     climbRng: climb.rng,
     applyFall: vi.fn<TryMoveDeps['applyFall']>(),
@@ -74,6 +85,12 @@ function build({ exitBits = [], climbRolls = [], target = {}, dangling, actor = 
   const exit = findMoveExit(source, '문')!
   const mover: TryMoveActor = { ...NEUTRAL, ...actor }
   return { deps, source, exit, mover }
+}
+
+/** 숨은 도둑 — 은신 굴림 자격이 있고, 굴리면 반드시 실패한다. */
+const HIDDEN_THIEF_LOSING: Scenario = {
+  actor: { class: THIEF, flags: flagsHex(PHIDDN) },
+  stealthRoll: 100,
 }
 
 /** 대기 문구 가짜 — 인자(남은 초)를 기록하고 식별 가능한 문구를 돌려준다. */
@@ -108,6 +125,28 @@ describe('공격 대기 단계(13b)', () => {
     expect(deps.onRoomLeft).not.toHaveBeenCalled()
     expect(deps.onRoomEntered).not.toHaveBeenCalled()
     expect(source.occupants.has('me')).toBe(true)
+  })
+
+  it('숨은 도둑도 대기로 거부되면 은신을 굴리지도 풀지도 않는다', () => {
+    // command6.c:207-210 — 대기 거부가 은신 굴림(:212-236)보다 앞이다
+    const { result, deps } = goMove(HIDDEN_THIEF_LOSING, 1000, 1003)
+    expect(result).toEqual({
+      ok: false,
+      kind: 'rejected',
+      reason: '대기 3초',
+      stealth: 'not-hidden',
+      fall: { kind: 'none' },
+    })
+    expect(deps.stealthRng).not.toHaveBeenCalled()
+    expect(deps.releaseStealth).not.toHaveBeenCalled()
+  })
+
+  it('대조: 같은 숨은 도둑이 대기 없이 가면 한 번 굴리고, 실패하면 은신이 풀린다', () => {
+    // command6.c:220-223 — mrand(1,100) > chance이면 PHIDDN을 끈다
+    const { result, deps } = goMove(HIDDEN_THIEF_LOSING, 1000, 0)
+    expect(result).toMatchObject({ ok: true, stealth: 'lost-roll' })
+    expect(deps.stealthRng).toHaveBeenCalledTimes(1)
+    expect(deps.releaseStealth).toHaveBeenCalledTimes(1)
   })
 
   it('남은 시간의 소수 차이 0.4초는 1초로 올린다', () => {
