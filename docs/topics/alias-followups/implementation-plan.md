@@ -109,26 +109,27 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
   Refs #338
   ```
 
-### [ ] Story 3: 명령 대기열의 상한
+### [x] Story 3: 명령 대기열의 상한
 
 - **Type**: tdd
 - **Goal**: 기다리는 사용자 줄이 20개를 넘지 않고, 넘친 줄은 까닭을 알린다(G1, 스펙 §3.1).
 - **Tasks**:
-  - [ ] T3.1 — Write failing tests for the full queue
+  - [x] T3.1 — Write failing tests for the full queue
     - 순수 상태와 훅을 나누어 본다. 가짜 시계를 쓴다.
-  - [ ] T3.2 — Refuse typed lines beyond the limit
+  - [x] T3.2 — Refuse typed lines beyond the limit
     - `commandQueue.ts`에 `COMMAND_QUEUE_TYPED_MAX`와 `COMMAND_QUEUE_FULL_TEXT`를 두고 훅에 `onFull`을 더한다. 콜백은 다른 콜백처럼 ref로 읽어 `submit` 참조를 유지한다.
-  - [ ] T3.3 — Show the refusal in the banner
+  - [x] T3.3 — Show the refusal in the banner
     - `App.tsx`에서 `client.rejectLocally`로 잇는다. 이 파일은 병행 토픽도 고치므로 이 연결만 더한다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T3.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 20줄까지 받고 21번째에서 `onFull`이 한 번 불리며 `onAccept`가 불리지 않는 단언이 있다
-  - [ ] 한 줄이 나가면 다시 받는 것과, 펼친 조각을 세지 않는 것의 단언이 있다
-  - [ ] App 테스트가 넘친 줄의 문구가 배너에 보이고 로그와 이전 명령에 남지 않는 것을 본다
-  - [ ] `onFull`이 바뀌어도 `submit` 참조가 그대로이고 최신 `onFull`이 불리는 단언이 있다
-  - [ ] `App.tsx`의 변경이 `onFull` 연결과 그 import뿐이다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T3.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 20줄까지 받고 21번째에서 `onFull`이 한 번 불리며 `onAccept`가 불리지 않는 단언이 있다
+  - [x] 한 줄이 나가면 다시 받는 것과, 펼친 조각을 세지 않는 것의 단언이 있다
+  - [x] App 테스트가 넘친 줄의 문구가 배너에 보이고 로그와 이전 명령에 남지 않는 것을 본다
+  - [x] `onFull`이 바뀌어도 `submit` 참조가 그대로이고 최신 `onFull`이 불리는 단언이 있다
+  - [x] `App.tsx`의 변경이 `onFull` 연결과 그 import뿐이다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 8c983a89028124f7441a652a1e9971852c4013eb
 - **Commit**: `fix(client): 기다리는 명령을 스무 줄까지만 받는다`
   ```
   Refs #338

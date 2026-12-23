@@ -3,8 +3,8 @@ import fc from 'fast-check'
 import { legacyByteWidth, truncateLegacyBytes } from './legacyByteWidth.js'
 
 /**
- * 원본 EUC-KR 바이트 폭(command-aliases D7). 코드 포인트마다 ASCII(< 0x80)는 1, 그 밖은 2로 센다 —
- * client `legacyPad.ts`의 `legacyWidth`와 같은 규칙이다. 절단은 반쪽 글자를 남기지 않는다.
+ * 원본 EUC-KR 바이트 폭(command-aliases D7). 코드 포인트마다 ASCII(< 0x80)는 1, 그 밖은 2로 센다.
+ * 절단은 반쪽 글자를 남기지 않는다. 상한 판정과 화면 칸 맞춤이 함께 쓴다.
  */
 
 describe('legacyByteWidth', () => {
@@ -27,6 +27,16 @@ describe('truncateLegacyBytes', () => {
 
   it('ASCII 뒤 한글이 상한을 넘으면 그 한글을 버린다', () => {
     expect(truncateLegacyBytes('abc가', 4)).toBe('abc')
+  })
+
+  it.each([
+    // 원본 `%-4.4s` 직업 자르기(info-who-list 계획 P6)
+    ['권법가', '권법'],
+    ['운영자', '운영'],
+    ['a권법', 'a권'],
+    ['', ''],
+  ])('%j를 4바이트로 자르면 %j다', (text, cut) => {
+    expect(truncateLegacyBytes(text, 4)).toBe(cut)
   })
 
   it('상한 안이면 그대로 돌려준다', () => {
