@@ -33,6 +33,7 @@ import { interpretGroupCommand, interpretGroupSay } from './interpretGroupComman
 import { interpretFamilyCommand, isFamilyHandler } from './interpretFamilyCommand.js'
 import { interpretFamilySay } from './interpretFamilyCommand.js'
 import { interpretMarriageCommand, interpretMarriageSay } from './interpretMarriageCommand.js'
+import { interpretHouseCommand } from './interpretHouseCommand.js'
 import { interpretBoardCommand } from './interpretBoardCommand.js'
 import { interpretMeleeSkillCommand } from './interpretMeleeSkillCommand.js'
 import { interpretTurnCooldownSkillCommand } from './interpretTurnCooldownSkillCommand.js'
@@ -147,6 +148,7 @@ const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, Comman
   ['group', (parsed) => interpretGroupCommand('group', parsed)],
   ['marriage', (parsed) => interpretMarriageCommand('marriage', parsed)],
   ['divorce', (parsed) => interpretMarriageCommand('divorce', parsed)],
+  ['invite', interpretHouseCommand],
   ['postsend', (parsed) => interpretMailCommand('postsend', parsed)],
   ['postread', (parsed) => interpretMailCommand('postread', parsed)],
   ['postdelete', (parsed) => interpretMailCommand('postdelete', parsed)],

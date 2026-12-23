@@ -175,34 +175,35 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
   Refs #37
   ```
 
-### [ ] Story 5: 서버의 `초대`
+### [x] Story 5: 서버의 `초대`
 
 - **Type**: tdd
 - **Goal**: `house:invite`가 스펙 §3.4의 순서로 판정하고 명단을 고친다(G3).
 - **Tasks**:
-  - [ ] T5.1 — Write failing tests for the invite rules and handler
+  - [x] T5.1 — Write failing tests for the invite rules and handler
     - 판정은 순수 함수로 두고 표의 아홉 행을 순서까지 본다.
-  - [ ] T5.2 — Implement the rules and the handler
+  - [x] T5.2 — Implement the rules and the handler
     - `packages/server/src/house/houseRules.ts`와 `packages/server/src/ws/handlers/houseInvite.ts`. 이름 검사는 이름 와이어 스키마와 같은 규칙이다. 이름을 싣는 명령만 번호별 레인(`createBankLane`)을 거치고, 레인 안에서 처음부터 다시 판정한다. 저장에 성공한 뒤 표를 바꾼다.
-  - [ ] T5.3 — Register the handler
+  - [x] T5.3 — Register the handler
     - `houseDeps.ts`, `houseRegistration.ts`를 두고 `commandRegistryDeps.ts`와 `router.ts`에 잇는다(`marriageDeps.ts` 선례). 표나 저장소가 없으면 등록하지 않는다.
-  - [ ] T5.4 — Write an integration test for the whole flow
+  - [x] T5.4 — Write an integration test for the whole flow
     - 실제 저장소와 조립으로 번호 주기 → 들어가기 → 초대 → 손님 들어가기 → 빼기 → 막히기를 본다. 손님이 안에서 접속을 끊고 새로 접속하는 경우를 더한다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T5.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 앞 행과 뒤 행의 조건이 함께 맞을 때 앞 행으로 답한다는 단언이 이웃한 행마다 있다
-  - [ ] 남의 집에서 고쳐도 자기 번호의 명단만 바뀐다는 단언이 있다
-  - [ ] 영문 이름을 넣을 수 있고, 대소문자만 다른 이름으로 뺄 수 있고, 명단에는 넣은 글자가 그대로 남는다는 단언이 있다
-  - [ ] 없는 캐릭터의 이름도 넣을 수 있다는 단언이 있다
-  - [ ] 저장이 실패하면 `error{internal}`이 나가고 명단이 그대로라는 단언이 있다
-  - [ ] 같은 번호의 두 사람이 동시에 넣어도 둘 다 남고 열 명을 넘지 않는다는 단언이 있다
-  - [ ] 레인이 가득 차면 `rule_rejected`와 스펙 §3.4의 포트 문구로 거부하고, 명단 보기는 레인을 기다리지 않는다는 단언이 있다
-  - [ ] 저장을 기다리는 사이 세션이 끝나면 응답을 보내지 않고 명단은 바뀐다는 단언이 있다
-  - [ ] 초대받은 사람에게 아무것도 보내지 않는다는 단언이 있다
-  - [ ] 표가 없는 조립에서 `unknown_type`이라는 단언이 있다
-  - [ ] T5.4의 통합 테스트가 통과한다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T5.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 앞 행과 뒤 행의 조건이 함께 맞을 때 앞 행으로 답한다는 단언이 이웃한 행마다 있다
+  - [x] 남의 집에서 고쳐도 자기 번호의 명단만 바뀐다는 단언이 있다
+  - [x] 영문 이름을 넣을 수 있고, 대소문자만 다른 이름으로 뺄 수 있고, 명단에는 넣은 글자가 그대로 남는다는 단언이 있다
+  - [x] 없는 캐릭터의 이름도 넣을 수 있다는 단언이 있다
+  - [x] 저장이 실패하면 `error{internal}`이 나가고 명단이 그대로라는 단언이 있다
+  - [x] 같은 번호의 두 사람이 동시에 넣어도 둘 다 남고 열 명을 넘지 않는다는 단언이 있다
+  - [x] 레인이 가득 차면 `rule_rejected`와 스펙 §3.4의 포트 문구로 거부하고, 명단 보기는 레인을 기다리지 않는다는 단언이 있다
+  - [x] 저장을 기다리는 사이 세션이 끝나면 응답을 보내지 않고 명단은 바뀐다는 단언이 있다
+  - [x] 초대받은 사람에게 아무것도 보내지 않는다는 단언이 있다
+  - [x] 표가 없는 조립에서 `unknown_type`이라는 단언이 있다
+  - [x] T5.4의 통합 테스트가 통과한다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 7ba571117e02e87d544782854f895ba5d69ff401
 - **Commit**: `feat(server): 집주인이 초대 명단을 고친다`
   ```
   Refs #37

@@ -2,7 +2,7 @@
 // 스키마를 통과하며, 로컬 거부 문구는 원본 문구 표 안에 있다.
 import fc from 'fast-check'
 import { clientCommandSchema } from 'shared/protocol'
-import { BOARD_TEXT, MEMO_TEXT, RENAME_REMEMBER_TEXT } from 'shared/protocol'
+import { BOARD_TEXT, HOUSE_TEXT, MEMO_TEXT, RENAME_REMEMBER_TEXT } from 'shared/protocol'
 import { withJosa } from 'shared/naming'
 import { describe, expect, it } from 'vitest'
 import { ITEM_LOCAL_REJECT } from './interpretItemCommand.js'
@@ -75,6 +75,7 @@ const OTHER_REJECT_MESSAGES: ReadonlySet<string> = new Set([
   ALIAS_TEXT.reservedName,
   BOARD_TEXT.outOfRange,
   FINGER_TEXT.noSuchUser,
+  HOUSE_TEXT.badName,
   MEMO_TEXT.noSuchUser,
   RENAME_REMEMBER_TEXT.noSuchObject,
   RENAME_REMEMBER_TEXT.rememberUsage,
