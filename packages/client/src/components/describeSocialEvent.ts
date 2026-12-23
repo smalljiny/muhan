@@ -19,13 +19,10 @@ import {
   classLabel,
   type ServerEvent,
 } from 'shared/protocol'
-import { SOCIAL_ACTION_PHRASES, type PhraseLines } from './socialActionPhrases'
+import { SOCIAL_ACTION_PHRASES, TARGET_JOSA, type PhraseLines } from './socialActionPhrases'
 
 type ActedEvent = Extract<ServerEvent, { type: 'chat:acted' }>
 type ActedTarget = NonNullable<ActedEvent['target']>
-
-/** 문구의 `josa`가 가리키는 조사 쌍. */
-const TARGET_JOSA = { object: '을/를', with: '과/와' } as const
 
 function targetName(target: ActedTarget | undefined): string {
   if (target === undefined) return ''

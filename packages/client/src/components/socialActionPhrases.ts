@@ -26,6 +26,9 @@ export type Phrase = {
   readonly untargeted: PhraseLines
 }
 
+/** 문구의 `josa`가 가리키는 조사 쌍. */
+export const TARGET_JOSA = { object: '을/를', with: '과/와' } as const
+
 // prettier-ignore
 export const SOCIAL_ACTION_PHRASES: Readonly<Record<SocialActionGroup, Phrase>> = Object.freeze({
   // action.c:106-108

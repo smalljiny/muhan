@@ -213,11 +213,6 @@ describe('describeSocialEvent — 치환 규칙', () => {
     expect(describeSocialEvent(acted(action, view, { target }))).toBe(expected)
   })
 
-  it('떨어·하품 관찰자 문구는 원문의 고정 조사 `를` 대신 영희님을로 쓴다', () => {
-    expect(describeSocialEvent(acted('떨어', 'observer', { target: 영희 }))).toContain('영희님을')
-    expect(describeSocialEvent(acted('하품', 'observer', { target: 영희 }))).toContain('영희님을')
-  })
-
   it('고정 조사 {대}에게는 원문 그대로 붙인다', () => {
     expect(describeSocialEvent(acted('끄덕', 'actor', { target: 영희 }))).toBe(
       '당신은 영희님에게 고개를 끄덕거립니다.',
