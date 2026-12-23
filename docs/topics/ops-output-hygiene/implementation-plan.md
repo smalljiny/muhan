@@ -88,22 +88,23 @@ git diff --exit-code "$MB" -- packages/shared packages/client data "$S/ws" "$S/w
   Refs #304
   ```
 
-### [ ] Story 2: 남은 두 줄의 접속 문자열을 가린다
+### [x] Story 2: 남은 두 줄의 접속 문자열을 가린다
 
 - **Type**: tdd
 - **Goal**: 파일 읽기 오류 줄과 대상 DB 줄도 접속 문자열을 가린다(G3, G4, 스펙 §3.2).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for the two unmasked lines
+  - [x] T2.1 — Write failing tests for the two unmasked lines
     - `$S/ops/opsConnection.test.ts`: `target`에 접속 문자열이 든 DB 이름이 있으면 `대상 DB:` 줄에 비밀번호가 없고, 뒤의 호스트 표시는 남는다. 평범한 대상은 글자까지 그대로다.
     - `ops:vote`의 테스트 파일 하나에: 경로 자리에 접속 문자열을 넣은 읽기 오류 줄에 비밀번호가 없다. 평범한 경로의 오류 줄은 그대로다. 접속 문자열은 가짜 값이다.
-  - [ ] T2.2 — Route both lines through the shared masking function
+  - [x] T2.2 — Route both lines through the shared masking function
     - `$S/ops/opsOutput.ts`가 가린 한 줄 메시지를 돌려주는 함수를 내보내고, `$S/ops/opsConnection.ts`와 `$S/ops/voteAgendaCli.ts`가 쓴다. 가리는 규칙은 바꾸지 않는다. 쓰는 곳이 없어진 내보내기는 지운다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ops` exit 0
-  - [ ] `grep -n 'errorMessage(' packages/server/src/ops/voteAgendaCli.ts` 출력 0줄(exit 1)
-  - [ ] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다. 회귀 확인용 사례는 구분해 적었다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/ops` exit 0
+  - [x] `grep -n 'errorMessage(' packages/server/src/ops/voteAgendaCli.ts` 출력 0줄(exit 1)
+  - [x] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다. 회귀 확인용 사례는 구분해 적었다
+  - [x] P-F·P-L 통과
+- **Done**: fffd37d7bcffb35707f7454e9dfd1d02a4f1b35c
 - **Commit**: `fix(server): 파일 오류와 대상 DB 줄의 접속 문자열도 가린다`
   ```
   파일 경로나 DB 이름 자리에 접속 문자열을 잘못 넣으면 비밀번호가 화면에 나왔다.
