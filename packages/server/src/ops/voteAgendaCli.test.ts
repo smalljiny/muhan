@@ -29,7 +29,9 @@ describe('runVoteAgendaCli (integration)', () => {
   })
 
   beforeEach(async () => {
-    await repo.removeAgenda()
+    await Promise.all(
+      ['voteAgendas', 'voteBallots'].map((name) => db.collection(name).deleteMany({})),
+    )
   })
 
   /** 명령을 한 번 돌리고 종료 코드와 두 출력의 줄을 모은다. */

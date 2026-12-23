@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
-import type { Db } from 'mongodb'
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest'
+import { Collection, type Db } from 'mongodb'
 import { VOTE_QUESTION_MAX, VOTE_QUESTION_TEXT_MAX } from 'shared'
 import { VoteRepository } from './voteRepository.js'
 import { createMongoTestDb, type MongoTestDb } from './mongoTestDb.testutil.js'
@@ -124,7 +124,7 @@ describe('VoteRepository (integration)', () => {
       // 삭제와 겹친 확정이 남긴 투표.
       await repo.writeBallot('char-a', 1, 'A')
 
-      expect(await repo.replaceAgenda(['새 문항'])).toEqual({ revision: 1, removedBallots: 1 })
+      expect(await repo.replaceAgenda(['새 문항'])).toEqual({ revision: 2, removedBallots: 1 })
       expect(await repo.countBallots()).toBe(0)
     })
 
@@ -190,12 +190,104 @@ describe('VoteRepository (integration)', () => {
 
       expect(await repo.removeAgenda()).toEqual({ removed: true, removedBallots: 2 })
 
-      expect(await agendas().countDocuments()).toBe(0)
+      expect(await agendas().countDocuments({ _id: 'current' })).toBe(0)
       expect(await ballots().countDocuments()).toBe(0)
     })
 
     it('안건이 없으면 removed가 false다', async () => {
       expect(await repo.removeAgenda()).toEqual({ removed: false, removedBallots: 0 })
+    })
+  })
+
+  describe('지운 안건의 번호(vote-revision-continuity 스펙 §3.1)', () => {
+    const LAST_REVISION_DOC: RawDoc = { _id: 'lastRevision', schemaVersion: 1, revision: 3 }
+    const lastRevision = () => agendas().findOne({ _id: 'lastRevision' })
+
+    it('3번 안건을 지우고 등록하면 4번이고, 그 번호로 남아 있던 투표도 지운다', async () => {
+      await agendas().insertOne({ ...AGENDA_DOC, revision: 3 })
+      await repo.removeAgenda()
+      expect(await lastRevision()).toEqual(LAST_REVISION_DOC)
+      await repo.writeBallot('char-a', 4, 'A')
+
+      expect(await repo.replaceAgenda(['새 문항'])).toEqual({ revision: 4, removedBallots: 1 })
+      // 등록은 남긴 번호를 고치지 않는다(D2).
+      expect(await lastRevision()).toEqual(LAST_REVISION_DOC)
+      expect(await repo.replaceAgenda(['또 새 문항'])).toMatchObject({ revision: 5 })
+    })
+
+    it('등록하지 않고 두 번 지워도 번호가 내려가지 않는다', async () => {
+      await agendas().insertOne({ ...AGENDA_DOC, revision: 3 })
+      await repo.removeAgenda()
+
+      expect(await repo.removeAgenda()).toEqual({ removed: false, removedBallots: 0 })
+
+      expect(await repo.replaceAgenda(['새 문항'])).toMatchObject({ revision: 4 })
+    })
+
+    it('남긴 번호보다 작은 안건을 지워도 번호가 내려가지 않는다', async () => {
+      await agendas().insertMany([LAST_REVISION_DOC, AGENDA_DOC])
+
+      await repo.removeAgenda()
+
+      expect(await lastRevision()).toEqual(LAST_REVISION_DOC)
+    })
+
+    it('안건이 없을 때 지우면 lastRevision 문서를 만들지 않고 다음 등록은 1번이다', async () => {
+      await repo.removeAgenda()
+
+      expect(await agendas().countDocuments()).toBe(0)
+      expect(await repo.replaceAgenda(['첫째'])).toMatchObject({ revision: 1 })
+    })
+
+    it.each<{ name: string; patch: Record<string, unknown>; next: number }>([
+      { name: '여분 키가 있고 revision이 5', patch: { revision: 5, extra: 1 }, next: 6 },
+      { name: 'revision이 0', patch: { revision: 0 }, next: 4 },
+      { name: 'revision이 정수가 아님', patch: { revision: 7.5 }, next: 4 },
+      { name: 'revision이 문자열', patch: { revision: '9' }, next: 4 },
+      { name: 'revision이 null', patch: { revision: null }, next: 4 },
+    ])('깨진 안건($name)도 지우고 다음 번호는 $next이다', async ({ patch, next }) => {
+      await agendas().insertMany([LAST_REVISION_DOC, { ...AGENDA_DOC, ...patch }])
+
+      expect(await repo.removeAgenda()).toEqual({ removed: true, removedBallots: 0 })
+
+      expect(await repo.replaceAgenda(['새 문항'])).toMatchObject({ revision: next })
+    })
+
+    it('번호를 쓴 뒤 안건 삭제가 실패해도 다시 지우고 등록하면 번호가 더 크다', async () => {
+      await agendas().insertOne({ ...AGENDA_DOC, revision: 3 })
+      const deleteOne = vi
+        .spyOn(Collection.prototype, 'deleteOne')
+        .mockRejectedValueOnce(new Error('삭제 실패'))
+      try {
+        await expect(repo.removeAgenda()).rejects.toThrow('삭제 실패')
+      } finally {
+        deleteOne.mockRestore()
+      }
+      expect(await repo.readAgenda()).toMatchObject({ revision: 3 })
+      expect(await lastRevision()).toEqual(LAST_REVISION_DOC)
+
+      expect(await repo.removeAgenda()).toMatchObject({ removed: true })
+      expect(await repo.replaceAgenda(['새 문항'])).toMatchObject({ revision: 4 })
+    })
+
+    it.each<{ name: string; patch: Record<string, unknown> }>([
+      { name: '모르는 schemaVersion', patch: { schemaVersion: 2 } },
+      { name: 'revision 0', patch: { revision: 0 } },
+      { name: '여분 키', patch: { extra: 1 } },
+    ])('lastRevision 문서가 $name이면 등록이 던지고 안건을 쓰지 않는다', async ({ patch }) => {
+      await agendas().insertOne({ ...LAST_REVISION_DOC, ...patch })
+      await repo.writeBallot('char-a', 1, 'A')
+
+      await expect(repo.replaceAgenda(['새 문항'])).rejects.toThrow()
+
+      expect(await agendas().countDocuments({ _id: 'current' })).toBe(0)
+      expect(await repo.countBallots()).toBe(1)
+    })
+
+    it('lastRevision 문서만 있으면 readAgenda는 null이다', async () => {
+      await agendas().insertOne(LAST_REVISION_DOC)
+
+      expect(await repo.readAgenda()).toBeNull()
     })
   })
 
