@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { createMemoStore, type MemoInput, type StoredMemo } from './memoStore.js'
 
-/** createMemoStore — 이름 조회는 캐릭터 저장소로, 나머지 넷은 메모 저장소로 같은 인자를 넘긴다. */
+/** createMemoStore — 이름 조회는 캐릭터 저장소로, 나머지는 메모 저장소로 같은 인자를 넘긴다. */
 describe('createMemoStore', () => {
   function setup() {
     const memo: StoredMemo = {
@@ -16,6 +16,7 @@ describe('createMemoStore', () => {
     const memos = {
       insertMemo: vi.fn().mockResolvedValue(undefined),
       countForRecipient: vi.fn().mockResolvedValue(7),
+      countFromSender: vi.fn().mockResolvedValue(3),
       listForRecipient: vi.fn().mockResolvedValue(list),
       deleteDelivered: vi.fn().mockResolvedValue(undefined),
     }
@@ -52,5 +53,12 @@ describe('createMemoStore', () => {
     expect(memos.listForRecipient.mock.calls).toEqual([['r2']])
     expect(memos.deleteDelivered.mock.calls).toEqual([['r3', ids]])
     expect(memos.deleteDelivered.mock.calls[0]?.[1]).toBe(ids)
+  })
+
+  it('countFromSender는 메모 저장소로 받는 사람·보낸이 순서 그대로 넘긴다', async () => {
+    const { memos, store } = setup()
+
+    expect(await store.countFromSender('r1', 's1')).toBe(3)
+    expect(memos.countFromSender.mock.calls).toEqual([['r1', 's1']])
   })
 })

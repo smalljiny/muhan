@@ -15,7 +15,8 @@ import { deliverMemos } from './memoNoticeWiring.js'
  * - 조회 실패(동기 throw·reject)는 `safeLogError`로 기록만 하고 배치 흐름으로 새지 않는다.
  * - `memoStore`가 있으면 같은 새 배치에서 메모 전달(`memoNoticeWiring.ts`)을 먼저 끝낸 뒤 편지를 조회한다.
  *   원본도 메모(R3, `player.c:243-248`) 다음에 편지 알림(R4, `:251-253`)을 보인다(offline-memo-notes D15).
- *   메모 단계가 실패해도 편지 알림은 돈다. `memoStore`가 없으면 편지 조회를 `place` 안에서 바로 시작한다.
+ *   메모 단계가 실패해도 편지 알림은 돈다. 메모를 기다리는 사이 배치가 끝났으면 편지를 조회하지 않는다.
+ *   `memoStore`가 없으면 편지 조회를 `place` 안에서 바로 시작한다.
  * - `mailStore`와 `memoStore`가 모두 없으면 같은 참조를 돌려준다. `entry`의 `place` 밖 필드와 묶음의 다른 필드는 같은 참조로 둔다.
  */
 export function withMailNotice(wiring: LiveWorldWiring): LiveWorldWiring {
@@ -68,7 +69,9 @@ export function withMailNotice(wiring: LiveWorldWiring): LiveWorldWiring {
           isCurrentBatch,
         )
           // deliverMemos는 reject하지 않으므로 메모 단계가 실패해도 이어진다.
-          .then(() => notify(characterId, generation))
+          .then(() => {
+            if (isCurrentBatch()) notify(characterId, generation)
+          })
       }
     }
     return placed

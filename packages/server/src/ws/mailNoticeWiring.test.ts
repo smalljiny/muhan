@@ -379,7 +379,7 @@ describe('withMailNotice — 메모 전달 사슬(스펙 §3.4, player.c:243-253
     const s = setupMemoChain([], { withStore: false })
     // 운영 송신 함수를 그대로 쓴다 — link-dead 유예 동안 바인딩은 남고 소켓만 사라진다.
     let socket: string | undefined = 'socket'
-    const safeSend = vi.fn<(socket: string, event: ServerEvent) => void>()
+    const safeSend = vi.fn<(socket: string, event: ServerEvent) => boolean>(() => true)
     const sendToCharacter = createSendToCharacter<string>({
       registry: { get: () => ({ connection: {} }) as SessionBinding },
       resolveSocket: () => socket,
@@ -402,5 +402,62 @@ describe('withMailNotice — 메모 전달 사슬(스펙 §3.4, player.c:243-253
     await flush()
     expect(safeSend.mock.calls.map(([, event]) => event.type)).toEqual(['memo:delivered'])
     expect(s.memoStore.deleteDelivered.mock.calls).toEqual([['n', ['memo-1']]])
+  })
+
+  it('소켓이 버린 메모는 남고, 다음 새 배치가 전달하고 지운다', async () => {
+    const s = setupMemoChain([], { withStore: false })
+    const safeSend = vi.fn<(socket: string, event: ServerEvent) => boolean>(() => true)
+    safeSend.mockReturnValueOnce(false)
+    const sendToCharacter = createSendToCharacter<string>({
+      registry: { get: () => ({ connection: {} }) as SessionBinding },
+      resolveSocket: () => 'socket',
+      safeSend,
+    })
+    const castDeps = { ...s.wiring.castDeps, sendToCharacter }
+    const wrapped = withMailNotice({ ...s.wiring, castDeps, memoStore: s.memoStore })
+    const { entry } = wrapped.liveWorldBinding
+    entry.place(live(ch('n')))
+    s.lists[0]?.resolve([MEMO])
+    await flush()
+    expect(safeSend).toHaveBeenCalledTimes(1)
+    expect(s.memoStore.deleteDelivered).not.toHaveBeenCalled()
+
+    s.liveRegistry.remove('n')
+    entry.place(live(ch('n')))
+    s.lists[1]?.resolve([MEMO])
+    await flush()
+    expect(safeSend).toHaveBeenCalledTimes(2)
+    expect(s.memoStore.deleteDelivered.mock.calls).toEqual([['n', ['memo-1']]])
+  })
+
+  it('메모 전달을 기다리는 사이 레지스트리에서 빠지면 편지를 조회하지 않는다', async () => {
+    const s = setupMemoChain()
+    s.wrapped.liveWorldBinding.entry.place(live(ch('n')))
+    s.liveRegistry.remove('n')
+    s.lists[0]?.resolve([MEMO])
+    await flush()
+    expect(s.hasLetters).not.toHaveBeenCalled()
+  })
+
+  it('메모 전달을 기다리는 사이 나갔다 다시 배치되면 새 배치 몫으로만 편지를 조회한다', async () => {
+    const s = setupMemoChain()
+    s.wrapped.liveWorldBinding.entry.place(live(ch('n')))
+    s.liveRegistry.remove('n')
+    s.wrapped.liveWorldBinding.entry.place(live(ch('n')))
+    s.lists[0]?.resolve([MEMO])
+    await flush()
+    expect(s.hasLetters).not.toHaveBeenCalled()
+
+    s.lists[1]?.resolve([MEMO])
+    await flush()
+    expect(s.hasLetters).toHaveBeenCalledTimes(1)
+  })
+
+  it('메모 단계가 실패해도 같은 배치면 편지를 한 번 조회한다', async () => {
+    const s = setupMemoChain()
+    s.wrapped.liveWorldBinding.entry.place(live(ch('n')))
+    s.lists[0]?.reject(new Error('db down'))
+    await flush()
+    expect(s.hasLetters).toHaveBeenCalledTimes(1)
   })
 })

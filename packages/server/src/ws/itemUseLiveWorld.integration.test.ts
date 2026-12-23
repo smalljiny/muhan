@@ -133,7 +133,10 @@ async function buildWorld(inventory: readonly ObjectInstance[]): Promise<World> 
     resolveRoomById: h.wiring.resolveRoomById,
     registry: sessionRegistry,
     resolveSocket: (connection) => socketByCtx.get(connection),
-    safeSend: (socket, event) => h.send(socket, event),
+    safeSend: (socket, event) => {
+      h.send(socket, event)
+      return true
+    },
     resolveActorFlags: h.wiring.getDeps.resolveActorFlags,
     logger: { error: vi.fn() },
   })

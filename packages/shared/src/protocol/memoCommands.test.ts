@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   MEMO_INBOX_MAX,
   MEMO_LINE_MAX_BYTES,
+  MEMO_PER_SENDER_MAX,
   MEMO_READ_LIMIT,
   MEMO_RECIPIENT_MAX,
   MEMO_TEXT,
@@ -27,10 +28,15 @@ describe('메모 상한 상수', () => {
   it.each([
     ['MEMO_LINE_MAX_BYTES', MEMO_LINE_MAX_BYTES, 80],
     ['MEMO_INBOX_MAX', MEMO_INBOX_MAX, 20],
+    ['MEMO_PER_SENDER_MAX', MEMO_PER_SENDER_MAX, 5],
     ['MEMO_READ_LIMIT', MEMO_READ_LIMIT, 40],
     ['MEMO_RECIPIENT_MAX', MEMO_RECIPIENT_MAX, 64],
   ])('%s = %i', (_name, actual, expected) => {
     expect(actual).toBe(expected)
+  })
+
+  it('보낸이별 상한은 받는 사람당 상한보다 작다 — 한 사람이 메모함을 다 채우지 못한다', () => {
+    expect(MEMO_PER_SENDER_MAX).toBeLessThan(MEMO_INBOX_MAX)
   })
 })
 
@@ -44,6 +50,11 @@ describe('문구 표(command12.c)', () => {
     ['W8 :135-141', MEMO_TEXT.header, ' 에 [{sender}] 님이 남기신 메모 : '],
     ['W9 :142-145', MEMO_TEXT.bodyPrefix, '>>>>> '],
     ['포트 문구 inboxFull', MEMO_TEXT.inboxFull, '그 사람에게 남긴 메모가 너무 많습니다.'],
+    [
+      '포트 문구 senderFull',
+      MEMO_TEXT.senderFull,
+      '그 사람에게는 메모를 다섯 건까지만 남겨 둘 수 있습니다.',
+    ],
     ['포트 문구 busy', MEMO_TEXT.busy, '메모를 남기고 있습니다. 잠시 후 다시 하세요.'],
     ['포트 문구 internal', MEMO_TEXT.internal, '메모를 처리할 수 없습니다'],
   ])('%s', (_line, actual, expected) => {

@@ -680,7 +680,7 @@
 3. `setImmediate`로 `system:hello{protocolVersion}`를 push한다. 동기적으로 push하면 injectWS 클라이언트가 message 리스너를 붙이기 전에 프레임이 나가 드롭되는 레이스가 생긴다. 그래서 리스너 부착(promise 기반이라 `process.nextTick`보다 늦음) 뒤로 미룬다. 버전은 연결별 기준 값인 `ctx.protocolVersion`을 단일 출처로 쓴다.
 4. `socket.on('close')`가 `heartbeat.stop()`과 `cleanupConnection()`으로 타이머를 멈추고 정리한다. 서버 주도 종결(`resolveDisconnect`의 `teardown`)은 `cleanupConnection()`이 먼저 `ctx.heartbeat.stop()`을 부른 뒤 `sock.close()`하므로, 상대가 종료 핸드셰이크에 응답하지 않아 `close` 이벤트가 늦어져도 하트비트는 곧바로 멈춘다. 두 경로가 각각 `stop()`을 불러도 멱등이라 안전하다.
 
-서버에서 클라로 가는 전송은 모두 `safeSend(socket, event)`를 거친다. `readyState === OPEN`일 때만 전송하고, 프레임을 받은 뒤 응답하기 전에 피어가 닫아서 `send`가 throw하는 경우는 삼킨다(곧 `close`가 발생해 cleanup이 실행된다). 여기에 아웃바운드 backpressure 가드가 더해져 있다. payload를 미리 직렬화해 `bufferedAmount + payloadBytes > WS_MAX_BUFFERED_BYTES`이면 느린 소비자로 보고 `close(1013)`한다. send 콜백 오류는 로깅한 뒤 코드 없는 `close()`로 끊는다(기준 [`ws-resource-guard.md`](ws-resource-guard.md)). 서버가 종료될 때 소켓 닫기는 `@fastify/websocket` 기본 `preClose`가 맡는다.
+서버에서 클라로 가는 전송은 모두 `safeSend(socket, event)`를 거친다. `readyState === OPEN`일 때만 전송하고, 프레임을 받은 뒤 응답하기 전에 피어가 닫아서 `send`가 throw하는 경우는 삼킨다(곧 `close`가 발생해 cleanup이 실행된다). 여기에 아웃바운드 backpressure 가드가 더해져 있다. payload를 미리 직렬화해 `bufferedAmount + payloadBytes > WS_MAX_BUFFERED_BYTES`이면 느린 소비자로 보고 `close(1013)`한다. 돌려주는 값은 소켓에 넘겼는지다. `send`를 예외 없이 불렀으면 `true`, 위 세 경우처럼 버렸으면 `false`이고, 도착했다는 뜻은 아니다. 이 값은 메모 전달만 본다([`growth-personal-commands.md`](growth-personal-commands.md) §메모). send 콜백 오류는 로깅한 뒤 코드 없는 `close()`로 끊는다(기준 [`ws-resource-guard.md`](ws-resource-guard.md)). 서버가 종료될 때 소켓 닫기는 `@fastify/websocket` 기본 `preClose`가 맡는다.
 
 ### 메시지 처리 파이프라인
 

@@ -126,16 +126,19 @@ function frameToText(data: RawData): string {
  * 받아 로깅하고 codeless close로 잘라낸다(backpressure의 1013과 달리 transport 실패이므로 코드 없이 닫는다,
  * deadline 관례 미러). 콜백형에서 not-OPEN send는 동기 throw 대신 콜백 err로 오지만(OPEN 가드가 이미 선차단),
  * 잔여 동기 throw를 방어하기 위해 try/catch를 defense-in-depth로 유지한다. Story 4-6의 응답 경로가 이 가드를 재사용한다.
+ *
+ * 돌려주는 값은 소켓에 넘겼는지다 — `send`를 예외 없이 불렀으면 true, (1)·(2)·동기 throw로 버렸으면 false.
+ * 도착했다는 뜻은 아니다. 콜백으로 오는 비동기 오류는 이미 true를 돌려준 뒤다.
  */
 export function createSafeSend(
   log: FastifyBaseLogger,
-): (socket: WebSocket, event: ServerEvent) => void {
+): (socket: WebSocket, event: ServerEvent) => boolean {
   return (socket, event) => {
-    if (socket.readyState !== socket.OPEN) return
+    if (socket.readyState !== socket.OPEN) return false
     const payload = JSON.stringify(event)
     if (socket.bufferedAmount + Buffer.byteLength(payload) > getConfig().WS_MAX_BUFFERED_BYTES) {
       socket.close(1013)
-      return
+      return false
     }
     try {
       socket.send(payload, (err) => {
@@ -144,8 +147,10 @@ export function createSafeSend(
           if (socket.readyState === socket.OPEN) socket.close()
         }
       })
+      return true
     } catch {
-      // 전송 직전 소켓이 닫힌 경우. 곧 'close'가 발생해 cleanup이 돌므로 무시한다.
+      // 전송 직전 소켓이 닫힌 경우. 곧 'close'가 발생해 cleanup이 돌므로 버린 것만 알린다.
+      return false
     }
   }
 }
