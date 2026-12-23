@@ -190,7 +190,7 @@ info:result { action: 'appraise', item, shotscur: int,
 | D4 문구 | 원문 그대로·끝 마침표 보존. 사람 이름에 `님`, 물건 조사는 [받침으로 고른다](transport-shell.md#이름-뒤-조사). 태워는 한 행 공백 연결, 감정은 `\n` 연결 | #343 안 일관성(줘와 같은 규칙). 줄 연결은 pre-wrap 대상 여부를 따른다 |
 | D5 행운 식 | `(wallClockSec() + rng(1,100)) % 250 === 9`를 원본 그대로, 성공 경로에서 굴림 1회 | 원본 이식. 굴림·시계를 주입해 결정적으로 테스트한다 |
 | D6 영속 순서 | 한 동기 블록에서 `register` → `markCharacterDirty` → `markObjectDeleted`. 트랜잭션 없음 | 상점 팔아와 같은 모양. 중단 시 복제 쪽 창이 소실보다 덜 해롭다 |
-| D7 대기 저장소 | `assembleIncinerateDeps`가 `createHideCooldowns()` 하나를 만든다. 캐릭터 id별·비영속·성공 때만 2초 | 세션 종료 정리에 넣으려면 `liveWorldWiring.ts`를 고쳐야 한다. 남는 항목은 2초 뒤 의미가 없다 |
+| D7 대기 저장소 | `assembleIncinerateDeps`가 `createHideCooldowns()` 하나를 만든다. 캐릭터 id별·비영속·성공 때만 2초 | 다른 대기처럼 세션이 끝나도 비우지 않는다(#426). 남는 항목은 2초 뒤 의미가 없다 |
 | D8 보상 넘침 | `Number.MAX_SAFE_INTEGER`에서 포화, 거부하지 않는다 | 생기는 돈이라 보존 법칙이 없다. 저장 스키마만 지킨다 |
 | D9 감정 와이어 | `info:query` action `appraise`와 `info:result{action:'appraise'}` | 원본이 감정·비교를 같은 명령 번호 96으로 묶었다. 정보 유니온은 action만 늘린다 |
 | D10 감정 문구 위치 | 서버는 값만, 종류 이름·`%2.2d`·특성 줄은 클라이언트 `describeAppraise.ts` | "문구는 클라이언트" 선례 |

@@ -82,6 +82,7 @@ export type PlayerCombatState = {
   /**
    * LT_ATTCK 반격 쿨다운 게이트 — 다음 공격 도래 시각.
    * 몬스터 CreatureInstance.nextActionAt과 **구분되는 별도 필드**다(플레이어 세션 액터 타이머).
+   * 세션이 끝난 뒤 다시 로그인하면 남은 만료 시각을 `combatTimerMemory`가 잇는다(#426).
    */
   nextAttackAt: number
   /**
@@ -89,19 +90,19 @@ export type PlayerCombatState = {
    *
    * 시전 성공(`hit`·`self`) 직후 `now + spellCooldownSeconds(class)`로 in-place 갱신한다(magic1.c:103-112).
    * `nextAttackAt`과 같이 **영속하지 않는다** — 캐릭터 문서에 대응 필드가 없고, 재조립 시 `toCarry`가
-   * 등록 상태에서 이어받는다. 최초 조립은 0(즉시 시전 가능)이다.
+   * 등록 상태에서, 재로그인 시 `combatTimerMemory`가 이어받는다(#426). 이을 것이 없으면 0(즉시 시전 가능)이다.
    */
   nextCastAt: number
   /**
-   * LT_KICK 차기 대기 — 다음 차기가 허용되는 시각(초). 부재 = 0(즉시 가능)이라 최초 조립은 키를 두지 않는다.
+   * LT_KICK 차기 대기 — 다음 차기가 허용되는 시각(초). 부재 = 0(즉시 가능)이라 이을 것이 없으면 키를 두지 않는다.
    * `nextAttackAt`과 독립인 슬롯이다(command8.c:1232-1241·1304). `nextCastAt`과 같은 가변 carve-out이며
-   * **영속하지 않고** 재조립 시 `toCarry`가 이어받는다(melee-attack-skills D17).
+   * **영속하지 않고** 재조립 시 `toCarry`가, 재로그인 시 `combatTimerMemory`가 이어받는다(melee-attack-skills D17, #426).
    */
   nextKickAt?: number
   /**
    * LT_TURNS 대기(mtype.h:176) — 혈도봉쇄·독살포·방혼술·흡성대법 네 기술이 공유하는 슬롯이다(간격 20/15/30/30초).
-   * 부재 = 0(즉시 가능)이라 최초 조립은 키를 두지 않는다. `nextKickAt`과 같이 **영속하지 않고** 재조립 시
-   * `toCarry`가 이어받는다(turn-cooldown-skills D8).
+   * 부재 = 0(즉시 가능)이라 이을 것이 없으면 키를 두지 않는다. `nextKickAt`과 같이 **영속하지 않고** 재조립 시
+   * `toCarry`가, 재로그인 시 `combatTimerMemory`가 이어받는다(turn-cooldown-skills D8, #426).
    */
   nextTurnAt?: number
   /**
@@ -127,7 +128,7 @@ export type PlayerCombatState = {
   /**
    * 플레이어 매혹 만료 시각(절대 틱) — 원본 PCHARM + `LT_CHRMD`. 0이면 매혹 아님, `charmedUntil < now`면
    * 만료다(`statusEffects` 관례). 가변 carve-out(필드 재대입)이며 **영속하지 않는다**(스펙 D12) — 재조립·
-   * 사망 부활은 `toCarry`로 이어받고, 재접속은 0이다.
+   * 사망 부활은 `toCarry`로, 재로그인은 `combatTimerMemory`로 이어받는다(#426). 이을 것이 없으면 0이다.
    */
   charmedUntil: number
 }

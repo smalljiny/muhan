@@ -343,7 +343,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 | 원본 | 포트 | writer |
 |---|---|---|
 | LT_ATTCK | `PlayerCombatState.nextAttackAt`(기존) | 기습(1/2, 빗맞음 ×3)·교란(2/3)·맹공(1). 근접 공격·자동 반격(`combatTick`)과 같은 필드라 기술 뒤 반격 박자와 `끝` 게이트(`world/quitGate.ts`)가 그대로 따라온다 |
-| LT_KICK | `PlayerCombatState.nextKickAt?`(신규, 선택, 부재 = 0, D17) | 차기(2, 명중 3)만. 저장하지 않고 `toCarry`로 재조립을 넘긴다. 세션 종결로 전투상태가 지워지면 사라진다(`nextCastAt` 선례). 차기는 `nextAttackAt`을 건드리지 않아 일반 공격과 서로 독립이다 |
+| LT_KICK | `PlayerCombatState.nextKickAt?`(신규, 선택, 부재 = 0, D17) | 차기(2, 명중 3)만. 저장하지 않고 `toCarry`로 재조립을, `combatTimerMemory`로 세션 종결을 넘긴다(`nextCastAt`과 같다, #426). 차기는 `nextAttackAt`을 건드리지 않아 일반 공격과 서로 독립이다 |
 
 대기 판정은 사전 단계 `wait`가 `castWaitMessage`(= 원본 `please_wait`, 남은 초 올림)로 한다. 등록 전투상태가 없으면(첫 사용) 대기가 없다.
 
@@ -422,7 +422,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 
 - **비목표**: 토픽 3의 동사(혈도봉쇄·독살포·방혼술·흡성대법), 무기 마모(D11), 차기 체력 막대, 사람 대상 혼동 효과, 피해자 자동 반격·지속 PvP 라운드(근접 공격과 같다), 행동 막대 버튼, `instanceId` 지목, DM 투명(PDMINV)·패거리 전쟁 선포(`checkWar`는 근접 공격처럼 항상 통과).
 - **동결**: `attack.ts`·`attackPlayer.ts`·`initiateAttack.ts`·`resolveAttack.ts`·`pvp.ts`·`combatTick.ts`·`combatRoundNotifier.ts`·`playerDeathNotice.ts`·`plugin.ts`·`assembleDeathSeams.ts`·`liveWorldWiring.ts`·`sessionFsm.ts`는 바꾸지 않는다. 근접 공격 와이어(`combat:attacked`·`combat:pvp*`)와 문구도 그대로다.
-- **상태 비저장**: `nextKickAt`은 저장하지 않는다. 재부팅·세션 종료 시 0이다.
+- **상태 비저장**: `nextKickAt`은 저장하지 않는다. 다시 로그인하면 이어지고 재부팅하면 0이다. 원본과 달리 나가 있는 동안에도 줄어든다.
 
 ### 소스 위치 (전투 기술)
 
@@ -523,7 +523,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 
 | 원본 | 포트 | writer |
 |---|---|---|
-| LT_TURNS | `PlayerCombatState.nextTurnAt?`(신규, 선택, 부재 = 0, D8) | 네 기술 공유 — 혈도봉쇄 20·독살포 15·방혼술 30·흡성대법 30초. 한 기술을 쓰면 네 기술 모두 기다린다. 저장하지 않고 `toCarry`(조건부 spread)로 재조립을 넘기며 세션 종결로 전투상태가 지워지면 사라진다(`nextKickAt` 선례) |
+| LT_TURNS | `PlayerCombatState.nextTurnAt?`(신규, 선택, 부재 = 0, D8) | 네 기술 공유 — 혈도봉쇄 20·독살포 15·방혼술 30·흡성대법 30초. 한 기술을 쓰면 네 기술 모두 기다린다. 저장하지 않고 `toCarry`(조건부 spread)로 재조립을, `combatTimerMemory`로 세션 종결을 넘긴다(`nextKickAt`과 같다, #426) |
 | LT_ATTCK | `nextAttackAt`(기존) | 네 기술 — `max(현재, now + 1)`(D9). 근접 공격·자동 반격(`combatTick`)과 `끝` 게이트(`quitGate.ts`)가 그대로 따라온다 |
 
 ### 결정 (이 토픽 스펙의 번호)
@@ -574,7 +574,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 
 - **비목표**: 사람 대상·PvP, 혈도봉쇄의 실제 침묵 효과·몬스터 독 주기 피해(원본에 없다), DM 몬스터 상태 화면, 행동 막대 버튼, `instanceId` 지목, 근접 기술 판정·문구 변경(D14는 타입 일반화만), LT_ATTCK 간격 필드 신설(D9).
 - **동결**: `attack.ts`·`attackPlayer.ts`·`initiateAttack.ts`·`resolveAttack.ts`·`pvp.ts`·`combatTick.ts`·`castDebuff.ts`·`debuffEffects.ts`·`plugin.ts`·`assembleDeathSeams.ts`·`liveWorldWiring.ts`·`sessionFsm.ts`는 바꾸지 않는다. 근접 기술 와이어·문구도 그대로다.
-- **상태 비저장**: `nextTurnAt`·대상 MPOISN은 저장하지 않는다(재부팅·세션 종료 시 0). 흡성대법 HP가 최대치를 넘은 채 남을 수 있고 다음 재생 틱이 자른다.
+- **상태 비저장**: `nextTurnAt`·대상 MPOISN은 저장하지 않는다(재부팅 시 0). `nextTurnAt`은 다시 로그인하면 이어지고, 원본과 달리 나가 있는 동안에도 줄어든다. 흡성대법 HP가 최대치를 넘은 채 남을 수 있고 다음 재생 틱이 자른다.
 
 ### 소스 위치 (대기 공유 기술)
 

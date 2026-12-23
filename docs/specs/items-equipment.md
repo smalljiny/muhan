@@ -514,7 +514,7 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 
 **소비와 응답**: 마셔 성공은 본인 `[효과 이벤트, item:consumed{drink}, inventory:updated | inventory:removed]`와 관찰자 `item:observed{drink}`다. 읽어는 `item:consumed{read}` + `inventory:removed`이고 방 문구가 없다. 명령 단계 실패는 본인 `magic:cast{failed, delivery}` 뒤에 소비한다. zap은 소비 문구가 없어 `inventory:updated`만 보낸다(`InventoryItemView`에 `shotscur`가 없어 바뀐 항목만 알린다). 파괴는 `markObjectDeleted`(툼스톤)이고 착용품이면 착용에서도 빼고 전투상태를 다시 조립한다. 공격 주문 물약의 자기 대상은 관찰 통지가 없다. `use_output`은 객체 스키마에 있지만 마셔·읽어·zap은 출력하지 않는다(열쇠 풀기만 쓴다, #272).
 
-**`읽어` 대기**: `readCooldowns`(`ws/readCooldowns.ts`)는 숨어 대기와 같은 구현의 별도 인스턴스이고 3초(`READ_COOLDOWN_SECONDS`), 라이브 전용이며 세션 종결(`entry.release`)에서 지운다. zap의 대기는 등록 전투상태의 `nextCastAt`에 쓴다(미등록이면 조립·등록 뒤 쓴다).
+**`읽어` 대기**: `readCooldowns`(`ws/readCooldowns.ts`)는 숨어 대기와 같은 구현의 별도 인스턴스이고 3초(`READ_COOLDOWN_SECONDS`), 메모리에만 두고 세션이 끝나도 이어진다(#426). 서버를 다시 시작하면 사라지고, 원본과 달리 나가 있는 동안에도 줄어든다. zap의 대기는 등록 전투상태의 `nextCastAt`에 쓴다(미등록이면 조립·등록 뒤 쓴다).
 
 **`사용`**(원본 `use()`, command9.c:482-552): 지목 없음·소지품(미착용)에 없음은 "무엇을 사용하시려구요?"다. `all: true`(`사용 모두`)는 `item:wear{all}`로 위임한다. 그 밖에는 은신을 푼 뒤 타입별로 위임한다. 위임은 찾은 인스턴스의 `objectId`로 해서 서수·가시성 차이로 다른 아이템을 집지 않는다.
 

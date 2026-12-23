@@ -37,13 +37,4 @@ describe('createPickCooldowns', () => {
 
     expect(cooldowns.remaining('char-2', 100)).toBe(0)
   })
-
-  it('clear 뒤에는 남은 대기가 0이고, 기록 없는 캐릭터의 clear는 무해하다', () => {
-    const cooldowns = createPickCooldowns()
-    cooldowns.consume('char-1', 100, PICK_COOLDOWN_SECONDS)
-    cooldowns.clear('char-1')
-
-    expect(cooldowns.remaining('char-1', 100)).toBe(0)
-    expect(() => cooldowns.clear('nobody')).not.toThrow()
-  })
 })
