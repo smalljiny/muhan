@@ -24,7 +24,7 @@ const memoDocSchema = z.strictObject({
   text: z
     .string()
     .min(1)
-    // UTF-16 길이는 바이트 폭을 넘지 않으므로 큰 입력을 refine 전에 싸게 거른다.
+    // 코드 포인트 수는 바이트 폭을 넘지 않으므로 큰 입력을 refine 전에 싸게 거른다.
     .max(MEMO_LINE_MAX_BYTES, { abort: true })
     .refine(
       (text) => legacyByteWidth(text) <= MEMO_LINE_MAX_BYTES,
@@ -40,8 +40,8 @@ export type MemoInsert = Omit<MemoDoc, '_id' | 'schemaVersion'>
 /** listForRecipient가 돌려주는 메모 한 건. */
 export type Memo = Readonly<Omit<MemoDoc, 'schemaVersion' | 'recipientId'>>
 
-/** 필터에 들어갈 받는 사람 id — 문자열만 통과시켜 operator 객체가 필터로 가지 않게 한다. */
-const recipientIdSchema = z.string().min(1)
+/** 필터에 들어갈 캐릭터 id(받는 사람·보낸이) — 문자열만 통과시켜 operator 객체가 필터로 가지 않게 한다. */
+const characterIdSchema = z.string().min(1)
 
 /** 삭제 필터에 들어갈 메모 id 목록 — 한 번에 읽는 최대 건수까지만 받는다. */
 const deliveredIdsSchema = z.array(z.string().min(1)).min(1).max(MEMO_READ_LIMIT)
@@ -66,7 +66,7 @@ export class MemoRepository {
   }
 
   private filterFor(recipientId: string): Filter<MemoDoc> {
-    return { recipientId: recipientIdSchema.parse(recipientId) }
+    return { recipientId: characterIdSchema.parse(recipientId) }
   }
 
   /** 받는 사람별 정렬 조회 인덱스를 보장한다. createIndex는 멱등이다. */
@@ -87,6 +87,14 @@ export class MemoRepository {
   /** 받는 사람의 메모 수. */
   async countForRecipient(recipientId: string): Promise<number> {
     return this.collection.countDocuments(this.filterFor(recipientId))
+  }
+
+  /** 한 보낸이가 그 받는 사람 앞에 남긴 메모 수. */
+  async countFromSender(recipientId: string, senderId: string): Promise<number> {
+    return this.collection.countDocuments({
+      ...this.filterFor(recipientId),
+      senderId: characterIdSchema.parse(senderId),
+    })
   }
 
   /** 받는 사람의 메모를 남긴 시각·`_id` 오름차순으로 최대 MEMO_READ_LIMIT건 돌려준다. */

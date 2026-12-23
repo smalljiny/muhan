@@ -34,6 +34,7 @@ async function runWrite(recipient: string, text: string, exists: boolean, count:
     findActiveByName: (name) => Promise.resolve(exists ? { _id: 'c-to', name } : null),
     insertMemo,
     countForRecipient: () => Promise.resolve(count),
+    countFromSender: () => Promise.resolve(0),
     listForRecipient: () => Promise.resolve([]),
     deleteDelivered: () => Promise.resolve(),
   }

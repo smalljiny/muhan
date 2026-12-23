@@ -1,6 +1,7 @@
 import {
   MEMO_INBOX_MAX,
   MEMO_LINE_MAX_BYTES,
+  MEMO_PER_SENDER_MAX,
   MEMO_RECIPIENT_MAX,
   MEMO_TEXT,
   memoExceedsLimit,
@@ -14,13 +15,16 @@ import type { MemoStore, StoredMemo } from './memoStore.js'
  * 메모 흐름 — 남기기 판정과 송출 정규화(offline-memo-notes 스펙 §3.3·§3.5, 원본 command12.c:84-149).
  *
  * ## 판정 순서
- * 받는 사람 존재(W3) → 길이(W4) → 빈 본문(W7) → 받는 사람당 상한(포트) → 저장 → 남김(W10).
+ * 받는 사람 존재(W3) → 길이(W4) → 빈 본문(W7) → 받는 사람당 상한(포트) → 보낸이별
+ * 상한(포트) → 저장 → 남김(W10).
  * W4가 W7보다 먼저라 공백만으로 80바이트를 넘긴 본문은 "너무 깁니다"로 끝난다. 받는 사람의
  * 접속 여부는 보지 않는다(D8).
  *
- * ## 상한은 근사(D4)
- * 개수 조회와 저장 사이에 다른 보낸이가 끼면 상한을 넘을 수 있다. 같은 보낸이의 경쟁은 캐릭터별
- * 직렬 레인이 없애고, 넘친 메모는 읽기 한도(40건)가 덮는다.
+ * ## 상한 둘(D4)
+ * 받는 사람당 20건은 근사다. 개수 조회와 저장 사이에 다른 보낸이가 끼면 넘을 수 있고, 넘친 메모는
+ * 읽기 한도(40건)가 덮는다. 보낸이별 5건은 한 사람이 남의 메모함을 다 채우지 못하게 한다. 같은
+ * 보낸이의 명령은 캐릭터별 직렬 레인에서 하나씩 돌아 경쟁으로 넘치지 않는다. 자기 자신에게 남기는
+ * 메모도 같은 상한을 따른다.
  *
  * 시각은 인자로 받는다. 저장소 오류는 잡지 않고 그대로 전파한다(로그·`internal` 응답은 핸들러 몫).
  */
@@ -59,6 +63,8 @@ export async function writeMemo(
   if (body === '') return rejected(MEMO_TEXT.emptyBody)
   const count = await store.countForRecipient(found._id)
   if (count >= MEMO_INBOX_MAX) return rejected(MEMO_TEXT.inboxFull)
+  const fromSender = await store.countFromSender(found._id, actor.id)
+  if (fromSender >= MEMO_PER_SENDER_MAX) return rejected(MEMO_TEXT.senderFull)
   await store.insertMemo({
     recipientId: found._id,
     senderId: actor.id,

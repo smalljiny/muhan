@@ -122,4 +122,43 @@ describe('createSafeSend', () => {
     expect(socket.close).toHaveBeenCalledWith()
     expect(log.error).toHaveBeenCalled()
   })
+
+  it.each([
+    { name: 'OPEN이 아니면', overrides: { readyState: 2 } },
+    { name: '이미 쌓인 버퍼가 상한을 넘으면', overrides: { bufferedAmount: 1001 } },
+    { name: 'payload를 더해 상한을 넘으면', overrides: { bufferedAmount: 1000 } },
+  ])('$name 버린 것이므로 false를 돌려준다', ({ overrides }) => {
+    const socket = createFakeSocket(overrides)
+    const sent = createSafeSend(createFakeLog())(socket as unknown as WebSocket, SAMPLE_EVENT)
+    expect(sent).toBe(false)
+  })
+
+  it('send가 동기로 던지면 false를 돌려주고 소켓을 닫지 않는다', () => {
+    const send = vi.fn(() => {
+      throw new Error('sync boom')
+    })
+    const socket = createFakeSocket({ send })
+    expect(createSafeSend(createFakeLog())(socket as unknown as WebSocket, SAMPLE_EVENT)).toBe(false)
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(socket.close).not.toHaveBeenCalled()
+  })
+
+  it('send를 부르면 true를 돌려준다', () => {
+    const socket = createFakeSocket()
+    expect(createSafeSend(createFakeLog())(socket as unknown as WebSocket, SAMPLE_EVENT)).toBe(true)
+    expect(socket.send).toHaveBeenCalledTimes(1)
+  })
+
+  it('콜백으로 오류가 와도 send를 불렀으므로 true이고, 지금처럼 닫고 기록한다', () => {
+    const log = createFakeLog()
+    const socket = createFakeSocket()
+
+    const sent = createSafeSend(log)(socket as unknown as WebSocket, SAMPLE_EVENT)
+    const callback = socket.send.mock.calls[0]?.[1] as (err?: Error) => void
+    callback(new Error('async boom'))
+
+    expect(sent).toBe(true)
+    expect(socket.close.mock.calls).toEqual([[]])
+    expect(log.error).toHaveBeenCalledTimes(1)
+  })
 })

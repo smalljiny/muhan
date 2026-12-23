@@ -82,6 +82,28 @@ describe('createMemoHandler — 레인', () => {
     ])
   })
 
+  it('메모 4건인 보낸이가 잇달아 두 번 남기면 하나만 저장하고 하나는 보낸이별 상한으로 거부한다', async () => {
+    const h = setupMemo()
+    // 건수가 저장을 따라 는다. 저장은 한 박자 늦게 끝나, 두 명령이 겹쳐 돌면 둘 다 4건을 본다.
+    let stored = 4
+    h.store.countForRecipient.mockImplementation(() => Promise.resolve(stored))
+    h.store.countFromSender.mockImplementation(() => Promise.resolve(stored))
+    h.store.insertMemo.mockImplementation(async () => {
+      await Promise.resolve()
+      stored += 1
+    })
+
+    expect(h.run(memoCommand('kim', '다섯째', 'c5'))).toBeUndefined()
+    expect(h.run(memoCommand('kim', '여섯째', 'c6'))).toBeUndefined()
+    await settle()
+
+    expect(h.store.insertMemo.mock.calls.map(([memo]) => memo.text)).toEqual(['다섯째'])
+    expect(h.sentTo()).toEqual([
+      { type: 'memo:written' },
+      ruleError('그 사람에게는 메모를 다섯 건까지만 남겨 둘 수 있습니다.', 'c6'),
+    ])
+  })
+
   it('차례가 왔을 때 라이브가 빠졌으면 저장소를 부르지 않고 보내지도 않는다', async () => {
     const h = setupMemo()
     let release = (): void => undefined

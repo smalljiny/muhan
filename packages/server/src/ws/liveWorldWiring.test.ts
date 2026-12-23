@@ -81,12 +81,12 @@ describe('createSendToCharacter (characterId → 소켓 전송)', () => {
   function makeLookup(): {
     sessionRegistry: ReturnType<typeof createSessionRegistry>
     socketByCtx: Map<ConnectionContext, FakeSocket>
-    safeSend: ReturnType<typeof vi.fn<(socket: FakeSocket, event: ServerEvent) => void>>
+    safeSend: ReturnType<typeof vi.fn<(socket: FakeSocket, event: ServerEvent) => boolean>>
   } {
     return {
       sessionRegistry: createSessionRegistry(),
       socketByCtx: new Map<ConnectionContext, FakeSocket>(),
-      safeSend: vi.fn<(socket: FakeSocket, event: ServerEvent) => void>(),
+      safeSend: vi.fn<(socket: FakeSocket, event: ServerEvent) => boolean>(() => true),
     }
   }
 
@@ -545,7 +545,7 @@ describe('assembleRoomChannelPort (#6 채팅 전파 — wiring 레벨)', () => {
 
   type ChatHarness = {
     channelPort: ChannelPort
-    safeSend: ReturnType<typeof vi.fn<(socket: FakeSocket, event: ServerEvent) => void>>
+    safeSend: ReturnType<typeof vi.fn<(socket: FakeSocket, event: ServerEvent) => boolean>>
   }
 
   function makeChatHarness(): ChatHarness {
@@ -570,7 +570,7 @@ describe('assembleRoomChannelPort (#6 채팅 전파 — wiring 레벨)', () => {
       socketByCtx.set(ctx, { id: `sock-${id}` })
     }
 
-    const safeSend = vi.fn<(socket: FakeSocket, event: ServerEvent) => void>()
+    const safeSend = vi.fn<(socket: FakeSocket, event: ServerEvent) => boolean>(() => true)
     const channelPort = assembleRoomChannelPort<FakeSocket>({
       resolveRoom: wiring.resolveRoom,
       resolveRoomById: wiring.resolveRoomById,
@@ -667,7 +667,7 @@ describe('assembleRoomChannelPort (#6 채팅 전파 — wiring 레벨)', () => {
     socketByCtx.set(ctx, { id: 'sock-char-a1' })
     // char-ghost는 세션 색인에 없다 → registry.get이 undefined → sendTo가 소켓 해석 전에 bail.
 
-    const safeSend = vi.fn<(socket: FakeSocket, event: ServerEvent) => void>()
+    const safeSend = vi.fn<(socket: FakeSocket, event: ServerEvent) => boolean>(() => true)
     const channelPort = assembleRoomChannelPort<FakeSocket>({
       resolveRoom: wiring.resolveRoom,
       resolveRoomById: wiring.resolveRoomById,
@@ -702,7 +702,7 @@ describe('assembleRoomChannelPort (#6 채팅 전파 — wiring 레벨)', () => {
     const ctxDropped = createConnectionContext()
     sessionRegistry.register('char-dropped', 'acct-1', ctxDropped, () => {})
 
-    const safeSend = vi.fn<(socket: FakeSocket, event: ServerEvent) => void>()
+    const safeSend = vi.fn<(socket: FakeSocket, event: ServerEvent) => boolean>(() => true)
     const channelPort = assembleRoomChannelPort<FakeSocket>({
       resolveRoom: wiring.resolveRoom,
       resolveRoomById: wiring.resolveRoomById,
