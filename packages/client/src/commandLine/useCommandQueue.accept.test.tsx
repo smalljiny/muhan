@@ -16,6 +16,7 @@ function setup(active: boolean) {
         aliases: ALIASES,
         active: props.active,
         onAccept: (line) => calls.push(`받음 ${line}`),
+        onFull: () => {},
         run: (line) => calls.push(`처리 ${line}`),
       }),
     { initialProps: { active } },

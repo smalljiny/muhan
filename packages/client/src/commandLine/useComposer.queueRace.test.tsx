@@ -56,6 +56,7 @@ function setup() {
       aliases: ALIASES,
       active: !composer.active,
       onAccept: ignore,
+      onFull: ignore,
       run,
     })
     useLayoutEffect(() => {

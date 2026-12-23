@@ -87,22 +87,23 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
   Refs #338
   ```
 
-### [ ] Story 2: 상관 키 전수 테스트
+### [x] Story 2: 상관 키 전수 테스트
 
 - **Type**: tdd
 - **Goal**: 객체 수준 검사가 `id`를 막으면 전수 테스트가 실패한다(G5, 스펙 §3.6).
 - **Tasks**:
-  - [ ] T2.1 — Prove the current gap with a fake schema
+  - [x] T2.1 — Prove the current gap with a fake schema
     - `id`에 객체 수준 조건을 거는 가짜 스키마를 테스트 안에 만들어, 지금 방식으로는 걸리지 않고 견본 방식으로는 걸리는 것을 보인다.
-  - [ ] T2.2 — Add a valid sample per refined command branch
+  - [x] T2.2 — Add a valid sample per refined command branch
     - 견본이 없는 갈래가 있으면 명령 이름을 보이며 실패한다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] 객체 수준 검사가 붙은 갈래마다 견본이 있고, 견본 하나를 빼면 그 명령의 이름과 함께 실패한 기록이 로컬 폴더에 있다
-  - [ ] 견본마다 65자 `id`는 `id`의 `too_big` 하나만 나고 64자, 빈 문자열, 생략은 통과한다
-  - [ ] 가짜 스키마의 조건을 견본 방식이 잡는 단언이 있다
-  - [ ] 제품 코드가 바뀌지 않았다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] 객체 수준 검사가 붙은 갈래마다 견본이 있고, 견본 하나를 빼면 그 명령의 이름과 함께 실패한 기록이 로컬 폴더에 있다
+  - [x] 견본마다 65자 `id`는 `id`의 `too_big` 하나만 나고 64자, 빈 문자열, 생략은 통과한다
+  - [x] 가짜 스키마의 조건을 견본 방식이 잡는 단언이 있다
+  - [x] 제품 코드가 바뀌지 않았다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: f30939b369bd33abf9192944e948d50bcd9ef2d6
 - **Commit**: `test(shared): 객체 수준 검사가 상관 키를 막는지 전수로 본다`
   ```
   Refs #338
