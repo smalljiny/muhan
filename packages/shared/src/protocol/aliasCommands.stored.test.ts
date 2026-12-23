@@ -9,7 +9,8 @@ import {
 
 /**
  * 줄임말 이름의 저장 규칙과 와이어 규칙 분리(name-invisible-char-hardening 스펙 §3.5·D9).
- * 저장 문서는 이름의 구조·길이만 보고, 이름 금지 문자는 정의·삭제 명령이 막는다.
+ * 저장 문서는 이름의 구조·길이만 보고, 이름 금지 문자는 정의 명령만 막는다. 삭제 명령은 저장된 이름을
+ * 지울 수 있게 받는다(stored-name-rule-gaps 스펙 §3.2).
  */
 const INVISIBLE_NAME = 'a\uFE0F'
 
@@ -63,8 +64,8 @@ describe('이름 금지 문자가 든 줄임말 이름', () => {
     expect(defined(INVISIBLE_NAME)).toBe(false)
   })
 
-  it('삭제 명령은 거부한다', () => {
-    expect(deleted(INVISIBLE_NAME)).toBe(false)
+  it('삭제 명령은 받는다', () => {
+    expect(deleted(INVISIBLE_NAME)).toBe(true)
   })
 })
 

@@ -2,15 +2,14 @@ import {
   MAILBOX_MAX_LETTERS,
   MAIL_LINE_MAX_BYTES,
   MAIL_PER_SENDER_MAX,
-  MAIL_RECIPIENT_MAX,
   MAIL_TEXT,
   stripForbiddenChatChars,
-  stripForbiddenNameChars,
   truncateLegacyBytes,
   type MailLetterView,
   type ServerEvent,
 } from 'shared'
 import type { MailStore, StoredLetter } from './mailStore.js'
+import { toSenderName } from './senderName.js'
 
 /**
  * 우편 흐름 — 보내기 시작·확정, 읽기, 지우기(post-office-mail 스펙 §3.3, 원본 post.c:28-194).
@@ -32,9 +31,9 @@ import type { MailStore, StoredLetter } from './mailStore.js'
  * ## 송출 정규화(#338)
  * 저장 스키마는 금지 문자를 검사하지 않는다 — 와이어 금지 집합을 넓혀도 저장된 문서 로드가 깨지지
  * 않게 하기 위해서다. 그래서 `readMail`이 `mail:letters`를 만들 때 각 줄에서 본문 금지 문자를 지우고
- * (앞뒤 공백 보존) 79바이트로 잘라 이벤트 스키마를 늘 통과하게 한다. 보낸이 이름은 이름 금지 문자를
- * 지운 뒤 이벤트 상한(코드 포인트 64자)으로 자르고, 보이는 글자가 남지 않으면 "누군가"로 바꾼다 —
- * 이름 하나 때문에 목록 전체가 버려지지 않게 한다.
+ * (앞뒤 공백 보존) 79바이트로 잘라 이벤트 스키마를 늘 통과하게 한다. 보낸이 이름은 메모와 함께 쓰는
+ * `toSenderName`이 이름 금지 문자를 지운 뒤 이벤트 상한(코드 포인트 64자)으로 자르고, 보이는 글자가
+ * 남지 않으면 "누군가"로 바꾼다 — 이름 하나 때문에 목록 전체가 버려지지 않게 한다.
  *
  * 시각은 인자로 받는다. 저장소 오류는 잡지 않고 그대로 전파한다(로그·`internal` 응답은 핸들러 몫).
  */
@@ -104,15 +103,6 @@ export async function sendMail(
     lines: [...input.lines],
   })
   return { ok: true, event: { type: 'mail:sent' } }
-}
-
-/** 보이는 글자가 없는 보낸이 이름의 대체 — 클라이언트가 이름을 모를 때 쓰는 말과 같다. */
-const UNKNOWN_SENDER = '누군가'
-
-/** 저장된 보낸이 이름을 송출 이름으로 바꾼다. 코드 포인트로 잘라 이모지를 반쪽 내지 않는다. */
-function toSenderName(stored: string): string {
-  const name = [...stripForbiddenNameChars(stored)].slice(0, MAIL_RECIPIENT_MAX).join('')
-  return name.trim() === '' ? UNKNOWN_SENDER : name
 }
 
 /** 저장된 편지 한 통을 송출 뷰로 바꾼다 — 이름 정규화, 줄의 금지 문자 제거·바이트 절단(#338). */

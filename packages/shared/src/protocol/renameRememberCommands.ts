@@ -43,7 +43,7 @@ export const RENAME_REMEMBER_TEXT = {
 export const itemRenameCommandSchema = z.strictObject({
   type: z.literal('item:rename'),
   ...targetOrdinalPayloadSchema.shape,
-  // UTF-16 길이 ≤ 바이트 폭이라 max가 먼저 거대 입력을 끊는다. 입력란이 금지 문자를 지우고 폭으로
+  // 코드 포인트 수 ≤ 바이트 폭이라 max가 먼저 거대 입력을 끊는다. 입력란이 금지 문자를 지우고 폭으로
   // 자른 뒤 보내므로 이 거부는 조작된 프레임에서만 난다.
   name: z
     .string()

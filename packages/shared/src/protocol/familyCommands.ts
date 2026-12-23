@@ -91,7 +91,7 @@ export const familyNewsCommandSchema = z.strictObject({
 /** 공지 한 줄 — 빈 줄 허용, 원본 바이트 폭 79 이하, 본문 금지 문자 없음(mailLineSchema와 같은 규칙). */
 export const familyNewsLineSchema = z
   .string()
-  // UTF-16 길이는 바이트 폭을 넘지 않으므로 큰 입력을 refine 전에 싸게 거른다.
+  // 코드 포인트 수는 바이트 폭을 넘지 않으므로 큰 입력을 refine 전에 싸게 거른다.
   .max(FAMILY_NEWS_LINE_MAX_BYTES, { abort: true })
   .refine(
     (line) => legacyByteWidth(line) <= FAMILY_NEWS_LINE_MAX_BYTES,

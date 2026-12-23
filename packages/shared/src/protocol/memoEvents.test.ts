@@ -50,7 +50,7 @@ describe('memoViewSchema', () => {
     ['sender 빈 문자열', { sender: '' }, false],
     ['sender 64자', { sender: '가'.repeat(64) }, true],
     ['sender 65자', { sender: '가'.repeat(65) }, false],
-    ['sender 금지 문자', { sender: '철\u202e수' }, true],
+    ['sender 금지 문자', { sender: '철\u202e수' }, false],
     ['text 빈 문자열', { text: '' }, true],
     ['text 80바이트', { text: '가'.repeat(40) }, true],
     ['text 81바이트', { text: 'a'.repeat(81) }, false],

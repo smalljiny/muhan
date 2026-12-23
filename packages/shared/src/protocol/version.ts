@@ -131,5 +131,9 @@
  *
  * 80 — monster-experience-drain: combat:round의 melee received에 필수 expDrained, 이벤트 combat:drainObserved. strict 새
  * 키·판별 union variant 추가로 구버전이 거부한다. 병합 직전 develop 값(79) + 1이며, 앞서면 develop + 1로 다시 매긴다.
+ *
+ * 81 — stored-name-rule-gaps: 이름 금지 집합에 거의 보이지 않는 문자를 더해 이름을 싣는 양방향 refine이 좁아지고,
+ * memo:delivered.sender도 이름 금지 문자를 거부하며, alias:delete 이름은 금지 문자 검사가 빠져 넓어진다. 구버전과 섞이면
+ * 프레임을 거부한다. 병합 직전 develop 값(80) + 1이며, 앞서면 develop + 1로 다시 매긴다(D4).
  */
-export const PROTOCOL_VERSION = 80
+export const PROTOCOL_VERSION = 81
