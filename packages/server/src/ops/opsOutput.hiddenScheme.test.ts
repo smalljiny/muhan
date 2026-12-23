@@ -198,6 +198,16 @@ function previousMaskedMessage(message: string): string {
     .replace(/\s+/g, ' ')
 }
 
+/** 보통 공백(U+0020) 아닌 공백. 옛 규칙은 스킴을 찾을 때 이 공백을 건너뛰지 않는다. */
+const NON_ASCII_SPACE = /(?! )\p{Zs}/gu
+
+const countPlainSchemes = (text: string): number =>
+  text.match(/mongodb(?:\+srv)?:\/\//gi)?.length ?? 0
+
+/** 보통 공백 아닌 공백이 스킴 글자 사이에 낀 글인지 본다. 그 공백을 지우면 스킴이 는다. */
+const hasSpacedScheme = (text: string): boolean =>
+  countPlainSchemes(text.replace(NON_ASCII_SPACE, '')) !== countPlainSchemes(text)
+
 describe('숨은 문자가 없는 글', () => {
   const pieceArb = fc.oneof(
     { weight: 3, arbitrary: fc.constantFrom(...SCHEMES, 'MongoDB://', 'MONGODB+SRV://') },
@@ -212,29 +222,40 @@ describe('숨은 문자가 없는 글', () => {
     .map((pieces) => pieces.join(''))
     .filter((text) => escapeHiddenChars(text) === text)
 
-  it('결과가 숨은 문자를 무시하기 전의 규칙과 같다(property)', () => {
-    const stats = { noScheme: 0, noticeKept: 0, maskedToAt: 0, maskedToSpace: 0, twoSchemes: 0 }
+  it('스킴 글자 사이에 공백이 끼지 않으면 결과가 숨은 문자를 무시하기 전의 규칙과 같다(property)', () => {
+    const stats = {
+      noScheme: 0,
+      noticeKept: 0,
+      maskedToAt: 0,
+      maskedToSpace: 0,
+      twoSchemes: 0,
+      spaceOutsideScheme: 0,
+    }
     const examples: Array<[string]> = [
       ['연결이  끊겼습니다'],
       ['use "mongodb://", 끝'],
       ['실패 mongodb://ops:my s3cret@h/db 끝'],
       ['실패 mongodb://h/db 끝'],
       ['mongodb://ops:s3cret@h MONGODB+SRV://h 끝'],
+      ['실패\u00a0mongodb://ops:s3cret@h/db\u3000끝'],
     ]
     const seed = resolvePropertySeed()
     fc.assert(
       fc.property(plainTextArb, (text) => {
+        fc.pre(!hasSpacedScheme(text))
         const result = maskedMessage(text)
 
         expect(result).toBe(previousMaskedMessage(text))
 
-        const schemes = text.match(/mongodb(?:\+srv)?:\/\//gi)?.length ?? 0
+        const schemes = countPlainSchemes(text)
         const masked = result.includes(MASK)
         if (schemes === 0) stats.noScheme += 1
         if (schemes > 0 && !masked) stats.noticeKept += 1
         if (masked && text.includes('@')) stats.maskedToAt += 1
         if (masked && !text.includes('@')) stats.maskedToSpace += 1
         if (schemes > 1) stats.twoSchemes += 1
+        // 낀 글은 위에서 뺐으므로 남은 공백은 모두 스킴 밖에 있다.
+        if (schemes > 0 && text.search(NON_ASCII_SPACE) !== -1) stats.spaceOutsideScheme += 1
       }),
       { seed, numRuns: RANDOM_RUNS * 4 + examples.length, examples },
     )

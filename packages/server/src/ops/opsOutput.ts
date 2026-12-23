@@ -15,20 +15,23 @@ const HIDDEN_CATEGORY = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u
 const isHiddenChar = (char: string): boolean =>
   containsForbiddenNameChars(char) || HIDDEN_CATEGORY.test(char)
 
+/** 보통 공백(U+0020) 아닌 공백. 스킴을 찾을 때만 건너뛰고, 숨은 문자로 드러내지는 않는다. */
+const NON_ASCII_SPACE = /(?! )\p{Zs}/u
+
 /** 원문에서 스킴이 차지하는 자리(코드 유닛). `end`는 마지막 글자 다음이다. */
 interface SchemeRange {
   readonly start: number
   readonly end: number
 }
 
-/** 글자 사이에 낀 숨은 문자를 무시하고 스킴을 모두 찾는다. */
+/** 글자 사이에 낀 숨은 문자와 보통 공백 아닌 공백을 무시하고 스킴을 모두 찾는다. 보통 공백은 무시하지 않는다. */
 function findSchemes(text: string): readonly SchemeRange[] {
   let visible = ''
   /** `visible`의 코드 유닛마다 원문의 자리. */
   const offsets: number[] = []
   let offset = 0
   for (const char of text) {
-    if (!isHiddenChar(char)) {
+    if (!isHiddenChar(char) && !NON_ASCII_SPACE.test(char)) {
       visible += char
       for (let unit = 0; unit < char.length; unit += 1) offsets.push(offset + unit)
     }
@@ -47,7 +50,7 @@ const SPACE_RUN = new RegExp(`${SPACE.source}+`, 'g')
 /** 스킴 뒤에 가릴 것이 없는 모양 — 공백이나 끝, 또는 닫는 따옴표와 그 뒤의 공백·구두점·끝. */
 const NOTHING_TO_MASK = new RegExp(`^(?:["'](?:${SPACE.source}|[,.;:)\\]}]|$)|${SPACE.source}|$)`)
 
-/** 스킴으로 시작해 다음 스킴 앞에서 끝나는 조각 하나를 가린다. 스킴 길이에는 낀 숨은 문자도 든다. */
+/** 스킴으로 시작해 다음 스킴 앞에서 끝나는 조각 하나를 가린다. 스킴 길이에는 낀 숨은 문자와 공백도 든다. */
 function maskSegment(segment: string, schemeLength: number): string {
   const lastAt = segment.lastIndexOf('@')
   if (lastAt === -1 && NOTHING_TO_MASK.test(segment.slice(schemeLength))) return segment
@@ -59,7 +62,8 @@ function maskSegment(segment: string, schemeLength: number): string {
 
 /**
  * 오류 메시지에 섞여 들어올 수 있는 접속 문자열(비밀번호 포함)을 가린다. 스킴마다 다음 스킴이나 메시지
- * 끝까지를 범위로 본다. 숨은 문자를 무시하는 것은 스킴을 찾을 때뿐이고, 아래 규칙은 원문에 적용한다.
+ * 끝까지를 범위로 본다. 숨은 문자와 보통 공백 아닌 공백을 무시하는 것은 스킴을 찾을 때뿐이고, 아래 규칙은
+ * 원문에 적용한다.
  *
  * 1. 범위에 `@`가 있으면 마지막 `@`와 그 뒤에 이어진 글자(호스트)까지 가린다. 비밀번호에 공백이나 `@`가
  *    있어도 남지 않게 하려는 것이라, 뒤에 오는 다른 `@`까지 넓게 가릴 수 있다.
@@ -74,7 +78,7 @@ function maskConnectionStrings(message: string): string {
   return message.slice(0, schemes[0]?.start) + segments.join('')
 }
 
-/** 문자열 안 어디든 접속 문자열의 스킴이 있는지 본다. 글자 사이에 숨은 문자가 끼어도 찾는다. */
+/** 문자열 안 어디든 접속 문자열의 스킴이 있는지 본다. 글자 사이에 숨은 문자나 보통 공백 아닌 공백이 끼어도 찾는다. */
 export const containsConnectionScheme = (text: string): boolean => findSchemes(text).length > 0
 
 export function errorMessage(error: unknown): string {
