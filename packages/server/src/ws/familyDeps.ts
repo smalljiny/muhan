@@ -1,8 +1,9 @@
-import { createBankLane, type BankLane } from '../bank/bankLane.js'
+import type { BankLane } from '../bank/bankLane.js'
 import type { FamilyStore } from '../family/familyStore.js'
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import type { ResolveConnection } from './chatSessionState.js'
 import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
+import { createLoggedLane } from './loggedLane.js'
 
 /**
  * 패거리 명령(`family:*`) 의존 묶음(family-guild-membership 스펙 §3.1).
@@ -51,16 +52,15 @@ export function assembleFamilyDeps(
   if (familyStore === undefined) return undefined
   const { logger } = castDeps
   // 작업 하나의 throw·reject는 레인을 멈추지 않는다.
-  const personLane = createBankLane({
-    onTaskError: (err, characterId) => {
-      logger.error({ err, characterId }, 'family person lane: 패거리 명령이 예상 밖 오류로 끝났다')
-    },
-  })
-  const lane = createBankLane({
-    onTaskError: (err, familyId) => {
-      logger.error({ err, familyId }, 'family lane: 패거리 작업이 예상 밖 오류로 끝났다')
-    },
-  })
+  const personLane = createLoggedLane(
+    logger,
+    'family person lane: 패거리 명령이 예상 밖 오류로 끝났다',
+  )
+  const lane = createLoggedLane(
+    logger,
+    'family lane: 패거리 작업이 예상 밖 오류로 끝났다',
+    'familyId',
+  )
   return {
     liveRegistry: castDeps.liveRegistry,
     sendToCharacter: castDeps.sendToCharacter,

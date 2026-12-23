@@ -1,6 +1,7 @@
-import { createBankLane, type BankLane } from '../bank/bankLane.js'
+import type { BankLane } from '../bank/bankLane.js'
 import type { FingerStore } from '../finger/fingerStore.js'
 import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
+import { createLoggedLane } from './loggedLane.js'
 
 /**
  * 사용자정보 명령 의존 묶음(user-finger-lookup 스펙 §3.5, D16).
@@ -26,10 +27,6 @@ export function assembleFingerDeps(
   if (store === undefined) return undefined
   const { liveRegistry, sendToCharacter, logger } = castDeps
   // 작업 하나의 throw·reject는 레인을 멈추지 않는다 — 행위자 id만 남긴다(조회 이름은 싣지 않는다).
-  const lane = createBankLane({
-    onTaskError: (err, characterId) => {
-      logger.error({ err, characterId }, 'finger lane: 사용자정보 작업이 예상 밖 오류로 끝났다')
-    },
-  })
+  const lane = createLoggedLane(logger, 'finger lane: 사용자정보 작업이 예상 밖 오류로 끝났다')
   return { liveRegistry, sendToCharacter, logger, store, lane }
 }

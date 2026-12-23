@@ -1,6 +1,6 @@
 import { ObjectId, type Collection, type Db, type Filter } from 'mongodb'
 import { z } from 'zod'
-import { CHARACTER_NAME_MAX, MEMO_LINE_MAX_BYTES, MEMO_READ_LIMIT, legacyByteWidth } from 'shared'
+import { CHARACTER_NAME_MAX, MEMO_LINE_MAX_BYTES, MEMO_READ_LIMIT, legacyBytesSchema } from 'shared'
 
 const COLLECTION_NAME = 'memos'
 
@@ -21,15 +21,7 @@ const memoDocSchema = z.strictObject({
   senderId: z.string().min(1),
   senderName: z.string().min(1).max(CHARACTER_NAME_MAX),
   sentAt: z.date(),
-  text: z
-    .string()
-    .min(1)
-    // 코드 포인트 수는 바이트 폭을 넘지 않으므로 큰 입력을 refine 전에 싸게 거른다.
-    .max(MEMO_LINE_MAX_BYTES, { abort: true })
-    .refine(
-      (text) => legacyByteWidth(text) <= MEMO_LINE_MAX_BYTES,
-      `메모 본문이 ${MEMO_LINE_MAX_BYTES}바이트를 넘는다`,
-    ),
+  text: legacyBytesSchema(MEMO_LINE_MAX_BYTES, '메모 본문').min(1),
 })
 
 type MemoDoc = z.infer<typeof memoDocSchema>

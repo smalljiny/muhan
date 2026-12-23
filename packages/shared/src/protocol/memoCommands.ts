@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { containsForbiddenChatChars } from './chatText.js'
 import { legacyByteWidth } from '../naming/legacyByteWidth.js'
+import { legacyChatTextSchema } from './legacyText.js'
 import { mailRecipientSchema } from './mailCommands.js'
 import { CHAT_TARGET_MAX, correlationIdFieldSchema } from './payloads.js'
 
@@ -54,15 +54,7 @@ export const MEMO_TEXT = {
 const memoRecipientSchema = mailRecipientSchema
 
 /** 메모 본문 — 빈 문자열 허용, 원본 바이트 폭 80 이하, 본문 금지 문자 없음. */
-export const memoTextSchema = z
-  .string()
-  // 코드 포인트 수는 바이트 폭을 넘지 않으므로 큰 입력을 refine 전에 싸게 거른다.
-  .max(MEMO_LINE_MAX_BYTES, { abort: true })
-  .refine(
-    (text) => legacyByteWidth(text) <= MEMO_LINE_MAX_BYTES,
-    `메모 본문이 ${MEMO_LINE_MAX_BYTES}바이트를 넘는다`,
-  )
-  .refine((text) => !containsForbiddenChatChars(text), '메모 본문에 금지 문자가 있다')
+export const memoTextSchema = legacyChatTextSchema(MEMO_LINE_MAX_BYTES, '메모 본문')
 
 export const memoWriteCommandSchema = z.strictObject({
   type: z.literal('memo:write'),

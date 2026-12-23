@@ -20,6 +20,7 @@
 | 계층 | 파일 | 역할 |
 |---|---|---|
 | shared | `protocol/mailCommands.ts`·`protocol/mailEvents.ts` | 상한 상수, 원문 문구 표 `MAIL_TEXT`, 줄·받는 사람 스키마, 명령 4종, 이벤트 5종 |
+| shared | `protocol/legacyText.ts` | 원본 바이트 폭 스키마. 와이어의 줄은 본문 금지 문자까지 보는 `legacyChatTextSchema`, 저장하는 줄은 폭만 보는 `legacyBytesSchema`를 쓴다. 게시판·메모·패거리 공지도 같고, 칭호·묘사는 `legacyBytesSchema`를 쓴다 |
 | shared | `protocol/chatText.ts` | `stripForbiddenChatChars`(본문)·`stripForbiddenNameChars`(이름) — 앞뒤 공백을 보존하고 금지 문자만 지운다 |
 | server repo | `repo/mailRepository.ts` | 편지 문서 경계 스키마, `init`·`insertLetter`·`listForRecipient`·`hasLetters`·`countForRecipient`·`countFromSender`·`deleteAllForRecipient` |
 | server repo | `repo/mailRepository.ts` | `latestSentAt` — 받는 사람 앞 가장 최근 편지의 보낸 시각. 우편 명령이 아니라 사용자정보가 쓴다([`user-finger.md`](user-finger.md)) |
@@ -30,6 +31,7 @@
 | server domain | `mail/senderName.ts` | `toSenderName` — 저장된 보낸이 이름의 송출 정리. 메모와 함께 쓴다([`growth-personal-commands.md`](growth-personal-commands.md) §메모) |
 | server util | `util/keyedSerial.ts` | `createKeyedSerial` — 같은 키의 작업을 부른 순서대로 하나씩 돌리고 결과를 돌려준다. 메모와 함께 쓴다 |
 | server ws | `ws/handlers/mail.ts`·`ws/mailDeps.ts` | 핸들러, 우편 전용 직렬 레인과 받는 사람별 차례 조립 |
+| server ws | `ws/loggedLane.ts` | `createLoggedLane` — 작업의 오류를 로그로 남기는 직렬 레인. 은행 레인을 감싸며, 직렬 레인을 두는 모든 기능의 조립이 쓴다 |
 | server ws | `ws/mailNoticeWiring.ts`·`ws/worldNoticeWiring.ts` | 접속 편지 알림(`withMailNotice`)과 그 연결 |
 | server ws | `ws/liveWorldWiringBundle.ts`·`ws/liveWorldWiring.ts`·`ws/commandRegistryDeps.ts`·`ws/router.ts` | `mailStore` 패스스루와 명령 등록 |
 | server world | `world/roomFlags.ts` | `RPOSTO = 10` |
@@ -71,7 +73,7 @@
 
 ### 핸들러와 레인
 
-핸들러는 라우터의 동기 `CommandHandler` 계약을 지킨다(은행 `bankCommand.ts`와 같은 구조). 우편 레인은 은행 레인(`createBankLane`)을 재사용하고 인스턴스는 따로 둔다. 상한은 진행 1 + 대기 4다.
+핸들러는 라우터의 동기 `CommandHandler` 계약을 지킨다(은행 `bankCommand.ts`와 같은 구조). 우편 레인은 `createLoggedLane`(`ws/loggedLane.ts`)으로 만든다. 안쪽은 은행 레인이고 인스턴스는 따로 둔다. 상한은 진행 1 + 대기 4다.
 
 1. 레인이 비어 있으면 동기 게이트(①②)를 그 자리에서 판정한다. 거부는 반환값이고 레인에 넣지 않는다. 통과하면 저장소 단계를 레인에 넣고 `undefined`를 돌려준다. 결과는 정착 시점에 `sendToCharacter`로 보낸다.
 2. 레인이 바쁘면 동기 단계째로 대기열에 넣는다. 차례가 오면 그때 상태(라이브·방)로 다시 판정하고 거부도 `sendToCharacter`로 보낸다. 차례가 왔을 때 라이브가 없으면(세션 종료) 아무것도 하지 않는다.
@@ -287,3 +289,7 @@ SOV — 동사는 마지막 단어다. 로컬 거부는 없고 판정은 모두 
 | 보낸이별 상한: 받는 사람마다 5통, 받는 사람당 20통을 먼저 본다 | 한 사람이 20통을 채우면 받는 사람이 지울 때까지 아무도 보내지 못했다. 메모와 같은 값이라 규칙이 하나이고, 채우는 데 네 명이 필요하다. 한 통에 40줄까지 쓸 수 있어 긴 용건도 담긴다. 순서는 이미 나오던 거부를 바꾸지 않는다 |
 | 시작 때도 두 상한을 본다 | 확정이 거부되면 모은 줄을 버린다(OQ4). 편지는 지울 때까지 남아 상한에 닿는 일이 메모보다 잦으므로 다 쓴 뒤 거부되면 손해가 크다 |
 | 보낸이 이름은 송출 때 이름 금지 문자를 지우고, 남는 글자가 없으면 "누군가"로 바꾼다 | 금지 문자 규칙보다 먼저 저장된 이름이 있을 수 있다. 와이어 스키마가 한 글자 이상을 요구하므로 이름 하나 때문에 편지 목록 전체가 버려지지 않게 한다. 저장 스키마는 좁히지 않는다(#338) |
+| 폭 스키마와 레인 조립은 우편·메모·게시판뿐 아니라 같은 모양을 쓰는 패거리 공지, 칭호·묘사, 다른 레인도 함께 쓴다(#386) | 같은 코드가 여러 벌이면 다음 기능이 어느 쪽을 베낄지 정해지지 않는다 |
+| 폭 스키마는 금지 문자 검사를 선택 인자로 두지 않고 함수 둘로 나눈다. 배럴은 `legacyBytesSchema`만 내보낸다(#386) | 저장 쪽에서 실수로 켜면 저장된 글을 못 읽는다. 이름이 다르면 리뷰에서 보인다 |
+| 우편과 메모의 저장소 클래스는 합치지 않는다(#386) | 문서 모양, 읽기 한도, 지우는 방법이 다르다. 줄어드는 코드는 적고 두 컬렉션의 변경이 서로 묶인다 |
+| `createLoggedLane`은 `bank/`가 아니라 `ws/`에 둔다(#386) | 부르는 곳이 모두 `ws/`의 조립 파일이고 은행 레인은 로그를 모른다 |

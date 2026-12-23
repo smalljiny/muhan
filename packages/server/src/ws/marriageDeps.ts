@@ -1,9 +1,9 @@
-import { createBankLane, type BankLane } from '../bank/bankLane.js'
+import type { BankLane } from '../bank/bankLane.js'
 import type { CombatRegistry } from '../combat/combatRegistry.js'
 import type { MailStore } from '../mail/mailStore.js'
 import { createMarriageLedger, type MarriageLedger } from '../marriage/marriageLedger.js'
 import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
-import { safeLogError } from './isolate.js'
+import { createLoggedLane } from './loggedLane.js'
 import { createWorldAnnouncer, type WorldAnnouncer } from './worldNotice.js'
 
 /**
@@ -48,10 +48,6 @@ export function assembleMarriageDeps(
     announce: createWorldAnnouncer(castDeps),
     characterNames: mailStore,
     // 작업 하나의 오류는 레인을 멈추지 않는다. 배우자 이름은 남기지 않는다.
-    lookupLane: createBankLane({
-      onTaskError: (err, characterId) => {
-        safeLogError(castDeps.logger)({ err, characterId }, '이혼 작업이 예상 밖 오류로 끝났다')
-      },
-    }),
+    lookupLane: createLoggedLane(castDeps.logger, '이혼 작업이 예상 밖 오류로 끝났다'),
   }
 }

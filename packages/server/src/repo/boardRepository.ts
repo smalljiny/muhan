@@ -8,7 +8,7 @@ import {
   BOARD_TITLE_MAX_BYTES,
   BOARD_TYPES,
   CHARACTER_NAME_MAX,
-  legacyByteWidth,
+  legacyBytesSchema,
 } from 'shared'
 
 const POSTS_COLLECTION = 'boardPosts'
@@ -30,23 +30,12 @@ const listOptionsSchema = z.strictObject({
 })
 
 /**
- * 원본 바이트 폭 상한 문자열(저장용).
+ * 게시물 문서 경계 스키마(서버 전용).
  *
  * 와이어 `boardTitleSchema`·`boardLineSchema`를 재사용하지 않는다: 저장 경계는 구조·길이만 보고
  * 금지 문자를 검사하지 않는다(#338, `mailRepository` 관례). 금지 문자 정규화는 송출 단계가 맡는다.
- */
-function storedText(maxBytes: number, label: string) {
-  return (
-    z
-      .string()
-      // 코드 포인트 수는 바이트 폭을 넘지 않으므로 큰 입력을 refine 전에 싸게 거른다.
-      .max(maxBytes, { abort: true })
-      .refine((text) => legacyByteWidth(text) <= maxBytes, `${label}이 ${maxBytes}바이트를 넘는다`)
-  )
-}
-
-/**
- * 게시물 문서 경계 스키마(서버 전용). authorName도 이름 금지 문자를 검사하지 않고 길이만 본다.
+ * authorName도 이름 금지 문자를 검사하지 않고 길이만 본다.
+ *
  * `lineCount`는 실제 줄 수와 같아야 한다(원본 +1 결함은 옮기지 않는다, D13).
  */
 const boardPostDocSchema = z
@@ -60,8 +49,8 @@ const boardPostDocSchema = z
     postedAt: z.date(),
     lineCount: z.int().min(0).max(BOARD_MAX_LINES),
     readnum: z.int(),
-    title: storedText(BOARD_TITLE_MAX_BYTES, '게시물 제목').pipe(z.string().min(1)),
-    lines: z.array(storedText(BOARD_LINE_MAX_BYTES, '게시물 줄')).max(BOARD_MAX_LINES),
+    title: legacyBytesSchema(BOARD_TITLE_MAX_BYTES, '게시물 제목').pipe(z.string().min(1)),
+    lines: z.array(legacyBytesSchema(BOARD_LINE_MAX_BYTES, '게시물 줄')).max(BOARD_MAX_LINES),
   })
   .refine((doc) => doc.lineCount === doc.lines.length, 'lineCount가 줄 수와 다르다')
   .refine((doc) => doc._id === postId(doc.board, doc.number), '_id가 <board>:<number>가 아니다')

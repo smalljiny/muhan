@@ -1,7 +1,8 @@
-import { createBankLane, type BankLane } from '../bank/bankLane.js'
+import type { BankLane } from '../bank/bankLane.js'
 import type { HouseDirectory } from '../house/houseDirectory.js'
 import type { HouseInviteStore } from '../repo/houseRepository.js'
 import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
+import { createLoggedLane } from './loggedLane.js'
 
 type HouseCastDeps = Pick<
   CastHandlerDeps,
@@ -26,11 +27,7 @@ export function assembleHouseDeps(
   store: HouseInviteStore | undefined,
 ): HouseHandlerDeps | undefined {
   if (directory === undefined || store === undefined) return undefined
-  const lane = createBankLane({
-    onTaskError: (err, houseId) => {
-      logger.error({ err, houseId }, 'house lane: 초대 작업이 예상 밖 오류로 끝났다')
-    },
-  })
+  const lane = createLoggedLane(logger, 'house lane: 초대 작업이 예상 밖 오류로 끝났다', 'houseId')
   return {
     liveRegistry,
     resolveRoom,
