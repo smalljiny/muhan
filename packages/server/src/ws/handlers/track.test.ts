@@ -11,7 +11,7 @@ import { createHideCooldowns } from '../hideCooldowns.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { createRoomBroadcast, type SendToRoom } from '../roomBroadcast.js'
 import { createStealthRelease, type ReleaseStealth } from '../stealthRelease.js'
-import type { SearchTrackHandlerDeps } from './search.js'
+import type { SearchTrackHandlerDeps } from '../searchTrackDeps.js'
 import { createTrackHandler } from './track.js'
 
 /**

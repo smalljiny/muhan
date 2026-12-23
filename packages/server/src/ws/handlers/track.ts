@@ -6,9 +6,9 @@ import type { ActorContext } from '../actorContext.js'
 import { pleaseWaitMessage } from '../castGates.js'
 import type { CommandHandler } from '../router.js'
 import type { SearchTrackHandlerDeps } from '../searchTrackDeps.js'
+import { notifySearchTrackObservers } from '../searchTrackObservers.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { resolveLiveScope } from './itemHandlerCommon.js'
-import { notifySearchTrackObservers } from './search.js'
 
 /**
  * `world:track{id?}`를 오라클 track(command4.c:881-930)으로 잇는 핸들러 팩토리(스펙 §3.4).
