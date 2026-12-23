@@ -220,7 +220,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 | `commandLine/interpretSkillCommand.ts`·`interpretCommandLine.ts` | `haste`·`pray`·`power`·`accurate`·`meditate` 다섯 handler를 `skill:selfBuff{ skill: handler }`로 푼다. 입력된 인자는 버린다(D16 — 원본 함수가 `cmnd`를 읽지 않는다). handler 값이 그대로 와이어 `skill` 값이라 해석이 동사 표 조회 한 번이다 |
 | `components/describeSkillEvent.ts`·`describeEvent.ts` | 세 이벤트를 위 문구 표대로 그린다. `describeEvent`는 `describeAccountEvent` 선례대로 위임만 한다. `skill:` 밖의 이벤트는 `undefined` |
 | `transport/errorLifetime.ts`·`components/combatLogFilter.ts` | `skill:selfBuffResult`는 transient 오류를 해제하고, 관찰·만료 이벤트는 해제하지 않는다. 세 이벤트 모두 전투 탭 대상이다 |
-| `commandLine/oracleVerbTable.ts`·`transport/wsClient.ts`·`components/ActionBar.tsx` | 변경 없음. 행동 막대 버튼은 더하지 않는다(D16 — 클래스별 기술이라 모든 사용자에게 버튼 다섯 개를 보이는 것은 맞지 않다) |
+| `commandLine/oracleVerbTable.ts`·`transport/wsClient.ts`·`components/SuggestionBar.tsx` | 변경 없음. 버튼 줄의 버튼은 더하지 않는다(D16 — 클래스별 기술이라 모든 사용자에게 버튼 다섯 개를 보이는 것은 맞지 않다) |
 
 ### 골든 fixture
 
@@ -245,7 +245,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 | D13 비트 투영 | PHASTE·PPRAYD·PPOWER·PSLAYE·PMEDIT를 `projectBuffFlags`가 세운다 | 시각을 읽지 않는 전투 조립 경로가 flags로 가산을 고른다. 다른 writer가 없다 |
 | D14 와이어 번호 | 브랜치 기준 develop + 1, 병합 시 다시 매긴다 | 병행 토픽끼리 번호 충돌을 병합 순서로 푼다 |
 | D15 문서 | 진입 문서 `class-skills.md`를 두고 `transport-protocol.md`에는 버전·이력·요약·링크만 | `transport-protocol.md`가 이미 크다(잠력격발 `up-damage.md` 선례) |
-| D16 입력 | 다섯 동사는 인자를 받지 않고 버린다. 행동 막대 버튼 없음 | 원본 함수가 `cmnd`를 읽지 않는다. 클래스별 기술이라 버튼 다섯 개는 맞지 않다 |
+| D16 입력 | 다섯 동사는 인자를 받지 않고 버린다. 버튼 줄의 버튼 없음 | 원본 함수가 `cmnd`를 읽지 않는다. 클래스별 기술이라 버튼 다섯 개는 맞지 않다 |
 | D17 만료 해상도 | 1Hz, `now <= until` 활성 | 잠력격발과 같다. 원본은 20초 주기라 지속이 0~20초 길다 |
 | OQ1 스탯 패널 | `character:stats.stats`는 유효값만 싣고 base·가산 분리 표시와 효과 표시는 비목표 | 원본 점수 화면도 가산된 필드를 보인다. 별도 와이어 필드가 없다 |
 | OQ4 `now` 인자 | 유효값 전환 11지점 중 `move.ts` `buildMoveActor`와 `itemUseSpecialPotion.ts` `raisedStats`에만 `now` 인자를 더했다 | 나머지는 그 함수가 이미 `now`를 가졌다. 둘 다 export되지 않은 내부 함수다 |
@@ -387,7 +387,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 
 | 파일 | 내용 |
 |---|---|
-| `commandLine/interpretMeleeSkillCommand.ts`·`interpretCommandLine.ts` | `<대상>[ 서수] 동사`(SOV)를 `skill:melee`로 푼다. 로컬 거부는 인자 없음(기술별 원문)과 와이어 범위 밖 서수("그런 …없습니다")뿐이다. 둘째 이후 인자는 버린다. 행동 막대 버튼은 더하지 않는다(D12) |
+| `commandLine/interpretMeleeSkillCommand.ts`·`interpretCommandLine.ts` | `<대상>[ 서수] 동사`(SOV)를 `skill:melee`로 푼다. 로컬 거부는 인자 없음(기술별 원문)과 와이어 범위 밖 서수("그런 …없습니다")뿐이다. 둘째 이후 인자는 버린다. 버튼 줄의 버튼은 더하지 않는다(D12) |
 | `components/describeMeleeSkillEvent.ts`·`describeSkillEvent.ts`·`describeEvent.ts` | 세 이벤트를 `Record<MeleeSkill, …>` 문구 표로 그린다(원문 공백 보존, `%M이`·`%j`는 이름의 받침으로 고른 조사, 사람 대상 기습 선행은 피해자에게 두 줄). `UNVEIL_TEXT`에 `skill` |
 | `transport/errorLifetime.ts`·`components/combatLogFilter.ts` | `skill:meleeResult`만 transient 오류를 해제하고 세 이벤트 모두 전투 탭 대상이다 |
 
@@ -401,7 +401,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 | D7·D8 PvP·매혹: `SKILL_PVP_RULES` 규칙표(`pvp.ts` 무변경), 매혹 조건은 원본 그대로(기습은 공격자, 나머지는 피해자 방향) | `checkPvpGate`의 규칙표 seam을 그대로 쓴다. 매혹 방향은 도달 가능한 원본 조건이라 콘텐츠로 옮긴다(OQ2) |
 | D9 투명 해제 문구: `world:unveiled.cause skill` | 기술 문구가 근접 공격과 시제가 달라 원인별 문구를 클라이언트가 고른다 |
 | D10 사망 취소 상태 대상: 피해 기술(기습·맹공·차기)은 대상 HP < 1이면 굴림 없이 빗맞음(교란은 가드 없음) | 사망 seam 재실행·음수 원장을 막는 `resolveAttack` 진입 가드와 같은 이유다 |
-| D12·D14 입력·지목: 입력란 `<대상>[ 서수] <동사>`(SOV), 인자 없음·서수 범위 밖은 클라이언트가 원문으로 거부, 이름 지목만(`instanceId` 없음) | 행동 막대 버튼이 없어 id 지목 송신자가 없다. 자기 강화 입력 선례와 같다 |
+| D12·D14 입력·지목: 입력란 `<대상>[ 서수] <동사>`(SOV), 인자 없음·서수 범위 밖은 클라이언트가 원문으로 거부, 이름 지목만(`instanceId` 없음) | 버튼 줄의 버튼이 없어 id 지목 송신자가 없다. 자기 강화 입력 선례와 같다 |
 | D13 deps: `meleeSkill: wiring.attackDeps` — `liveWorldWiring.ts`·`plugin.ts`·`assembleDeathSeams.ts`·`sessionFsm.ts` 무변경 | 필요한 레지스트리·리졸버·사망 seam·원장·해제 헬퍼·`pvp` 묶음이 모두 근접 공격 deps에 있다 |
 | D15·D16·D17·D18 번호·처치자·대기·혼동: 번호는 develop + 1(51), PvP 사망 공지에 `killerId`, `nextKickAt` 선택 필드, MBEFUD는 `applyDebuffToCreature` 재사용 | 병렬 토픽과 번호 충돌을 병합 시점에 푼다. 처치자 이름은 선택 필드라 빠뜨려도 컴파일되므로 명시한다. 선택 필드는 기존 테스트 리터럴을 바꾸지 않는다. 혼동술과 같은 필드·만료·피해 감소를 쓴다 |
 | D19 문서: 상세는 이 문서에 두고 `combat.md`·`transport-protocol.md`에는 링크·버전·이력만 | 두 문서가 이미 800줄을 넘는다 |
@@ -424,7 +424,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 
 ### 제약사항 (전투 기술)
 
-- **비목표**: 토픽 3의 동사(혈도봉쇄·독살포·방혼술·흡성대법), 무기 마모(D11), 차기 체력 막대, 사람 대상 혼동 효과, 피해자 자동 반격·지속 PvP 라운드(근접 공격과 같다), 행동 막대 버튼, `instanceId` 지목, DM 투명(PDMINV)·패거리 전쟁 선포(`checkWar`는 근접 공격처럼 항상 통과).
+- **비목표**: 토픽 3의 동사(혈도봉쇄·독살포·방혼술·흡성대법), 무기 마모(D11), 차기 체력 막대, 사람 대상 혼동 효과, 피해자 자동 반격·지속 PvP 라운드(근접 공격과 같다), 버튼 줄의 버튼, `instanceId` 지목, DM 투명(PDMINV)·패거리 전쟁 선포(`checkWar`는 근접 공격처럼 항상 통과).
 - **동결**: `attack.ts`·`attackPlayer.ts`·`initiateAttack.ts`·`resolveAttack.ts`·`pvp.ts`·`combatTick.ts`·`combatRoundNotifier.ts`·`playerDeathNotice.ts`·`plugin.ts`·`assembleDeathSeams.ts`·`liveWorldWiring.ts`·`sessionFsm.ts`는 바꾸지 않는다. 근접 공격 와이어(`combat:attacked`·`combat:pvp*`)와 문구도 그대로다.
 - **상태 비저장**: `nextKickAt`은 저장하지 않는다. 다시 로그인하면 이어지고 재부팅하면 0이다. 원본과 달리 나가 있는 동안에도 줄어든다.
 
@@ -542,7 +542,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 | D7 흡성대법 본인: 흡수면 HP `+= max(1, dmg)`(상한 없음), 반동이면 MP 0 | 포트가 최대치 초과 HP를 이미 허용한다(잠력격발 만료 선례) |
 | D8 LT_TURNS: `nextTurnAt?` 선택 필드, 네 기술 공유, 저장하지 않음 | `nextKickAt` 선례. 선택 필드라 기존 테스트 리터럴이 바뀌지 않는다 |
 | D11 해제: 투명만 푼다(`cause 'turnCooldown'`), 은신은 풀지 않는다 | 원본 네 함수에 `F_CLR(PHIDDN)`이 없고 문구가 기존 원인과 다르다 |
-| D12 입력: 입력란 `<대상>[ 서수] <동사>`(SOV). 로컬 거부는 인자 없음(기술별 원문)과 범위 밖 서수뿐, 행동 막대 버튼·`instanceId` 지목 없음 | 근접 기술 D12·D14 선례 |
+| D12 입력: 입력란 `<대상>[ 서수] <동사>`(SOV). 로컬 거부는 인자 없음(기술별 원문)과 범위 밖 서수뿐, 버튼 줄의 버튼·`instanceId` 지목 없음 | 근접 기술 D12·D14 선례 |
 | D13 deps: `turnCooldownSkill: wiring.attackDeps` — `plugin.ts`·`assembleDeathSeams.ts`·`liveWorldWiring.ts`·`sessionFsm.ts` 무변경 | 필요한 deps가 모두 근접 공격 묶음에 있다 |
 | D14 재사용: 실행 공통 단계는 `skillExecCommon.ts`(명령 타입 매개변수·기본값 `MeleeSkillCommand`, 해제 `cause` 인자·기본 `'skill'`), 몬스터 타격 `strikeCreature`는 `skillStrike.ts`를 근접 기술과 함께 쓴다. 두 모듈과 이 기술의 핸들러는 `ws/handlers/meleeSkill*.ts`를 가져오지 않는다 | 해제 뒤 재합성·등록·carry와 사망 경로를 복제하면 두 벌이 갈라진다 |
 | 공통 단계의 명령 타입 매개변수는 기본값 `MeleeSkillCommand`를 둔다 | 근접 기술 호출처 여러 곳이 기본값에 기댄다. 지우면 주석만 늘고 막아 주는 오류가 없다 |
@@ -580,7 +580,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 
 ### 제약사항 (대기 공유 기술)
 
-- **비목표**: 사람 대상·PvP, 혈도봉쇄의 실제 침묵 효과·몬스터 독 주기 피해(원본에 없다), DM 몬스터 상태 화면, 행동 막대 버튼, `instanceId` 지목, 근접 기술 판정·문구 변경(D14는 타입 일반화만), LT_ATTCK 간격 필드 신설(D9).
+- **비목표**: 사람 대상·PvP, 혈도봉쇄의 실제 침묵 효과·몬스터 독 주기 피해(원본에 없다), DM 몬스터 상태 화면, 버튼 줄의 버튼, `instanceId` 지목, 근접 기술 판정·문구 변경(D14는 타입 일반화만), LT_ATTCK 간격 필드 신설(D9).
 - **동결**: `attack.ts`·`attackPlayer.ts`·`initiateAttack.ts`·`resolveAttack.ts`·`pvp.ts`·`combatTick.ts`·`castDebuff.ts`·`debuffEffects.ts`·`plugin.ts`·`assembleDeathSeams.ts`·`liveWorldWiring.ts`·`sessionFsm.ts`는 바꾸지 않는다. 근접 기술 와이어·문구도 그대로다.
 - **상태 비저장**: `nextTurnAt`·대상 MPOISN은 저장하지 않는다(재부팅 시 0). `nextTurnAt`은 다시 로그인하면 이어지고, 원본과 달리 나가 있는 동안에도 줄어든다. 흡성대법 HP가 최대치를 넘은 채 남을 수 있고 다음 재생 틱이 자른다.
 

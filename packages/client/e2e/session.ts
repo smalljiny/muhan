@@ -25,7 +25,7 @@ export async function enterAsSeedCharacter(page: Page): Promise<void> {
   })
 }
 
-/** 접힌 `추가 입력`을 연다 — 주문·말·설정 폼과 채널 표시가 그 안에 있다. 앱을 새로 로드하면 다시 접힌다. */
+/** 접힌 `추가 입력`을 연다 — 주문·설정 폼과 채널 표시가 그 안에 있다. 앱을 새로 로드하면 다시 접힌다. */
 export async function openExtraInputs(page: Page): Promise<void> {
   await page.getByText('추가 입력', { exact: true }).click()
 }

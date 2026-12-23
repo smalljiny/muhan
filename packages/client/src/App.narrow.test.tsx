@@ -58,7 +58,7 @@ describe('App 좁은 화면의 배치', () => {
       screen.getByRole('group', { name: '보기' }),
       screen.getByRole('log', { name: '기록' }),
       screen.getByRole('list', { name: '출구' }),
-      screen.getByRole('group', { name: '행동' }),
+      screen.getByRole('group', { name: '이어 쓸 말' }),
       screen.getByRole('textbox', { name: '명령' }),
       screen.getByText('추가 입력'),
       opener('방'),
@@ -309,7 +309,7 @@ describe('App 화면 폭이 바뀔 때', () => {
     const user = userEvent.setup()
     renderFull()
     openExtraInputs()
-    const drafts = { 명령: '북쪽에 누가', 주문명: '회복', '말 입력': '잠깐만요', 도망수치: '50' }
+    const drafts = { 명령: '북쪽에 누가', 주문명: '회복', 도망수치: '50' }
     for (const [name, text] of Object.entries(drafts)) {
       await user.type(screen.getByRole('textbox', { name }), text)
     }

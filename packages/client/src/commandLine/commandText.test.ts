@@ -4,10 +4,12 @@ import type { ClientCommand } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'
 
 import {
+  callableExitText,
+  callableTargetText,
+  callsTarget,
   castCommandText,
   exitCommandText,
   PLAIN_COMMAND_TEXT,
-  sayCommandText,
   setWimpyCommandText,
   targetCommandText,
   type TargetVerb,
@@ -91,6 +93,43 @@ describe('targetCommandText', () => {
   })
 })
 
+// 추천 버튼만 쓰는 동사(web-client-suggestions 스펙 §3.1).
+describe('callableTargetText: 봐와 따라', () => {
+  const names = ['작은 거미', '큰 거미', '작은 쥐']
+
+  it.each<['봐' | '따라', number, string, ClientCommand]>([
+    ['봐', 0, '작은 봐', { type: 'info:query', action: 'look', target: '작은' }],
+    ['봐', 2, '작은 2 봐', { type: 'info:query', action: 'look', target: '작은', ordinal: 2 }],
+    ['따라', 0, '작은 따라', { type: 'group:follow', target: '작은' }],
+    ['따라', 2, '작은 2 따라', { type: 'group:follow', target: '작은', ordinal: 2 }],
+  ])('%s: %i번째 대상은 %s', (verb, index, expected, command) => {
+    const text = callableTargetText(verb, names, index)
+    expect(text).toBe(expected)
+    expect(commandOf(text)).toStrictEqual(command)
+  })
+
+  it.each(['봐', '따라'] as const)('%s: 부를 수 없는 이름은 null이다', (verb) => {
+    expect(callableTargetText(verb, ['30 백금 조각들'], 0)).toBeNull()
+  })
+
+  // 월드 데이터에 이름이 공백뿐인 물건이 있다. `봐`만 보내면 대상이 아니라 방을 본다.
+  it.each(['봐', '따라'] as const)('%s: 공백으로 시작하는 이름은 null이다', (verb) => {
+    expect(callableTargetText(verb, [' '], 0)).toBeNull()
+  })
+})
+
+describe('callsTarget', () => {
+  it('봐는 같은 info:query라도 뜻이 다른 상태를 인정하지 않는다', () => {
+    expect(commandOf('거미 상태')).toStrictEqual({
+      type: 'info:query',
+      action: 'status',
+      target: '거미',
+    })
+    expect(callsTarget('거미 봐', '봐', '거미', 1)).toBe(true)
+    expect(callsTarget('거미 상태', '봐', '거미', 1)).toBe(false)
+  })
+})
+
 describe('exitCommandText', () => {
   it.each(['동', '서', '남', '북', '위', '밑', '밖'])(
     '방향 %s은(는) 이름 그대로 적는다',
@@ -115,6 +154,17 @@ describe('exitCommandText', () => {
   it('부를 수 없는 이름은 전체를 적고, 목록에 없는 자리면 null이다', () => {
     expect(exitCommandText(['30 계단'], 0)).toBe('30 계단 가')
     expect(exitCommandText(['동'], -1)).toBeNull()
+  })
+})
+
+describe('callableExitText', () => {
+  it.each<[readonly string[], number, string | null]>([
+    [['문', '동'], 1, '동'],
+    [['낡은 문', '낡은 다리'], 1, '낡은 2 가'],
+    [['30 계단'], 0, null],
+    [['동'], -1, null],
+  ])('%j의 %i번째는 %s', (names, index, expected) => {
+    expect(callableExitText(names, index)).toBe(expected)
   })
 })
 
@@ -145,14 +195,12 @@ describe('castCommandText', () => {
 describe('대상이 없는 글', () => {
   it.each<[string, string, ClientCommand['type']]>([
     [PLAIN_COMMAND_TEXT.train, '수련', 'progress:train'],
-    [PLAIN_COMMAND_TEXT.listInventory, '소지품', 'inventory:list'],
     [PLAIN_COMMAND_TEXT.flee, '도망', 'combat:flee'],
     [PLAIN_COMMAND_TEXT.hide, '숨어', 'world:hide'],
     [PLAIN_COMMAND_TEXT.upDmg, '잠력격발', 'combat:upDmg'],
     [PLAIN_COMMAND_TEXT.clearWimpy, '도망수치 해제', 'character:clearOption'],
     [setWimpyCommandText(), '도망수치 설정', 'character:setOption'],
     [setWimpyCommandText(30), '도망수치 30 설정', 'character:setOption'],
-    [sayCommandText('안녕 여러분'), '안녕 여러분 말', 'chat:message'],
   ])('%s', (text, expected, type) => {
     expect(text).toBe(expected)
     expect(commandOf(text)?.type).toBe(type)
@@ -164,9 +212,5 @@ describe('대상이 없는 글', () => {
       option: 'wimpy',
       value: 30,
     })
-  })
-
-  it('말은 확인하지 않고 그대로 적는다', () => {
-    expect(sayCommandText('!안녕')).toBe('!안녕 말')
   })
 })

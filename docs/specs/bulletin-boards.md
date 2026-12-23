@@ -270,7 +270,7 @@ composer 공통 계약(시작 이벤트 표, 갈래 표, 활성 중 별칭·대�
 | D16 문서 배치: 상세는 이 문서, `transport-protocol.md`에는 버전·이력·링크만 | `transport-protocol.md`는 이미 상한을 넘었다 |
 | OQ1 상한 숫자: 글 100줄·줄 255바이트·목록 100행을 두고 게시판당 글 수 상한은 두지 않는다 | 원본에 상한이 없어 디스크를 무한히 채울 수 있다. 글 수 상한은 운영 판단이 필요해 후속으로 둔다 |
 | OQ2 확정 실패 때 초안: 버린다(3a OQ4와 같다) | 서버가 무상태 확정이라 거부 응답과 초안을 잇는 상관 상태가 composer에 생긴다. #62와 함께 정한다 |
-| OQ3 `봐` 응답 형태: `board:listing`으로 답한다 | `info:result`를 읽는 클라이언트 지점은 로그 문구·상태 색·오류 해제 분류뿐이고 행동 막대·패널은 읽지 않는다. `board:listing`도 오류 해제 분류가 true라 동작이 같다 |
+| OQ3 `봐` 응답 형태: `board:listing`으로 답한다 | `info:result`를 읽는 클라이언트 지점은 로그 문구·상태 색·오류 해제 분류뿐이고 버튼 줄·패널은 읽지 않는다. `board:listing`도 오류 해제 분류가 true라 동작이 같다 |
 | OQ4 `postedAt` 타입: epoch ms 정수 | 3a `mail:letters.sentAt` 선례다 |
 | OQ5 클라이언트 입력 경계: 제목 단계에서 금지 문자 제거 뒤 빈 문자열은 빈 줄과 같이 로컬 취소, `게시판 <번호> 글삭제`의 999999 초과·1 미만 번호는 로컬 거부 | 스키마 거부(`bad_payload`)를 정상 입력에서 피한다. 음수·0도 와이어 `number ≥ 1`이 거부하므로 같은 문구로 맞춘다 |
 | OQ6 `봐` 비동기 연결: `InfoHandlerDeps`에 `board?: BoardHandlerDeps` 하나를 더한다 | `boardStore?`·`sendToCharacter` 두 필드 대신 게시판 deps 묶음을 그대로 넣어 명령 경로와 `봐` 경로가 같은 레인 인스턴스를 쓴다. `infoCommand.ts`는 바뀌지 않는다 |

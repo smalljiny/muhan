@@ -2,13 +2,13 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
-import { CommandInput } from './CommandInput'
+import { StatefulCommandInput } from '../test/StatefulCommandInput.testutil'
 
 describe('CommandInput', () => {
   it('calls onSubmit with the typed text on submit', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn()
-    render(<CommandInput onSubmit={onSubmit} />)
+    render(<StatefulCommandInput onSubmit={onSubmit} />)
 
     await user.type(screen.getByRole('textbox'), '안녕')
     await user.click(screen.getByRole('button', { name: '보내기' }))
@@ -19,7 +19,7 @@ describe('CommandInput', () => {
 
   it('clears the input after a successful submit', async () => {
     const user = userEvent.setup()
-    render(<CommandInput onSubmit={vi.fn()} />)
+    render(<StatefulCommandInput onSubmit={vi.fn()} />)
 
     const input = screen.getByRole('textbox')
     await user.type(input, '반향')
@@ -31,7 +31,7 @@ describe('CommandInput', () => {
   it('submits via Enter key inside the field', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn()
-    render(<CommandInput onSubmit={onSubmit} />)
+    render(<StatefulCommandInput onSubmit={onSubmit} />)
 
     await user.type(screen.getByRole('textbox'), '엔터{Enter}')
 
@@ -41,7 +41,7 @@ describe('CommandInput', () => {
   it('does not call onSubmit when the input is empty', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn()
-    render(<CommandInput onSubmit={onSubmit} />)
+    render(<StatefulCommandInput onSubmit={onSubmit} />)
 
     await user.click(screen.getByRole('button', { name: '보내기' }))
 
@@ -50,7 +50,7 @@ describe('CommandInput', () => {
 
   describe('when disabled', () => {
     it('disables the submit button', () => {
-      render(<CommandInput onSubmit={vi.fn()} disabled />)
+      render(<StatefulCommandInput onSubmit={vi.fn()} disabled />)
 
       expect(screen.getByRole('button', { name: '보내기' })).toBeDisabled()
     })
@@ -58,7 +58,7 @@ describe('CommandInput', () => {
     it('does not call onSubmit when Enter is pressed', async () => {
       const user = userEvent.setup()
       const onSubmit = vi.fn()
-      render(<CommandInput onSubmit={onSubmit} disabled />)
+      render(<StatefulCommandInput onSubmit={onSubmit} disabled />)
 
       await user.type(screen.getByRole('textbox'), '봐{Enter}')
 
@@ -70,7 +70,7 @@ describe('CommandInput', () => {
       // disabled 가드만이 송신을 막는다.
       const user = userEvent.setup()
       const onSubmit = vi.fn()
-      render(<CommandInput onSubmit={onSubmit} disabled />)
+      render(<StatefulCommandInput onSubmit={onSubmit} disabled />)
 
       const input = screen.getByRole('textbox')
       await user.type(input, '봐')

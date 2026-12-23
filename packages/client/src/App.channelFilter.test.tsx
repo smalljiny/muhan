@@ -167,8 +167,8 @@ describe('App 채널 표시 필터', () => {
     const { socket } = renderWithStream()
     act(() => socket.onclose?.(new CloseEvent('close')))
 
-    const actionBar = screen.getByRole('group', { name: '행동' })
-    for (const button of within(actionBar).getAllByRole('button')) expect(button).toBeDisabled()
+    const bar = screen.getByRole('group', { name: '이어 쓸 말' })
+    for (const button of within(bar).getAllByRole('button')) expect(button).toBeDisabled()
     for (const box of within(channelGroup()).getAllByRole('checkbox')) expect(box).toBeEnabled()
     const before = rowTexts(gameLog())
 

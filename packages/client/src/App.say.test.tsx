@@ -1,4 +1,4 @@
-import { act, cleanup, configure, getConfig, render, screen } from '@testing-library/react'
+import { act, configure, getConfig, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { AliasEntry } from 'shared/protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,11 +6,10 @@ import type { Mock } from 'vitest'
 
 import { App } from './App'
 import { driveToEntered, emit, makeFakeSocket } from './test/appHarness.testutil'
-import { openExtraInputs } from './test/extraInputs.testutil'
 import type { SocketLike } from './transport/wsClient'
 
-// App 명령 입력란 말하기 배선(command-line-say Story 3, 스펙 §3.4·D6·D7·D9) — 입력란 말하기 줄이 말 입력란과
-// 같은 chat:message 프레임을 보내고, 줄임말 가로채기·조각 간격·편지 작성 우선·사용자 줄 `;` 미분할이
+// App 명령 입력란 말하기 배선(command-line-say Story 3, 스펙 §3.4·D6·D7·D9) — 입력란 말하기 줄이
+// chat:message 프레임을 보내고, 줄임말 가로채기·조각 간격·편지 작성 우선·사용자 줄 `;` 미분할이
 // 원본 순서(alias.c:107·112-123)대로인지 본다.
 
 const SAY_HELLO = { type: 'chat:message', channel: 'say', text: '안녕하세요.' }
@@ -51,19 +50,12 @@ afterEach(() => {
 })
 
 describe('App 명령 입력란 말하기', () => {
-  it('입력란 `안녕하세요.`는 말 입력란의 같은 초안과 같은 프레임을 보낸다(D9)', async () => {
-    const first = renderEntered()
-    await first.user.type(input(), '안녕하세요.{Enter}')
-    const fromCommandLine = sentFrames(first.send)
-    cleanup()
+  it('문장 부호로 끝난 `안녕하세요.`를 말한다(D9)', async () => {
+    const { user, send } = renderEntered()
 
-    const second = renderEntered()
-    openExtraInputs()
-    await second.user.type(screen.getByLabelText('말 입력'), '안녕하세요.{Enter}')
-    const fromSayInput = sentFrames(second.send)
+    await user.type(input(), '안녕하세요.{Enter}')
 
-    expect(fromCommandLine).toEqual([SAY_HELLO])
-    expect(fromSayInput).toEqual([SAY_HELLO])
+    expect(sentFrames(send)).toEqual([SAY_HELLO])
   })
 
   it('`안녕 말`은 동사 앞 원문을 말하고, 본문 없는 `말`은 프레임 없이 원본 문구를 보인다', async () => {

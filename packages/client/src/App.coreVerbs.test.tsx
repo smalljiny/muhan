@@ -125,14 +125,14 @@ describe('App 명령 입력란 공격·주문', () => {
 })
 
 describe('App 명령 입력란 인자 없는 동사', () => {
-  // 버튼 활성 조건은 App.test.tsx의 행동 막대 케이스와 같다 — 입장(driveToEntered) 뒤 world:room을 받은 상태.
+  // 버튼 활성 조건은 App.test.tsx의 버튼 케이스와 같다 — 입장(driveToEntered) 뒤 world:room을 받은 상태.
   it.each<[string, string]>([
     ['소지품', 'inventory:list'],
     ['수련', 'progress:train'],
     ['도망', 'combat:flee'],
     ['숨어', 'world:hide'],
     ['잠력격발', 'combat:upDmg'],
-  ])('`%s` 입력란 송신 프레임은 행동 막대 버튼 클릭 프레임과 같다', async (verb, type) => {
+  ])('`%s` 입력란 송신 프레임은 버튼 줄 클릭 프레임과 같다', async (verb, type) => {
     const { user, send, socket } = renderWithAliases([])
     emit(socket, roomEvent(makeRoom()))
     send.mockClear()
@@ -141,7 +141,7 @@ describe('App 명령 입력란 인자 없는 동사', () => {
     const typed = sentFrames(send)
     send.mockClear()
 
-    const button = within(screen.getByRole('group', { name: '행동' })).getByRole('button', {
+    const button = within(screen.getByRole('group', { name: '이어 쓸 말' })).getByRole('button', {
       name: verb,
     })
     expect(button).toBeEnabled()

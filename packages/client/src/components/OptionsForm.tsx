@@ -1,5 +1,5 @@
 // 도망수치 설정 폼 — `도망수치 [정수 입력][설정][해제]`. WsClient를 참조하지 않고 onSet·onClear 콜백 주입만으로
-// 동작한다(CastForm·ActionBar 관례). 텍스트 명령 파서가 없어(CommandInput은 debug:echo 전용) 이 폼이 원본
+// 동작한다(CastForm·SuggestionBar 관례). 텍스트 명령 파서가 없어(CommandInput은 debug:echo 전용) 이 폼이 원본
 // `설정 도망수치 [값]`·`해제 도망수치`의 유일한 입력 경로다(D10, CastForm 선례). 버튼 라벨은 원본 동사다.
 //
 // 입력 해석: 앞뒤 공백을 뗀 값이 비었으면 onSet(undefined)(원본 인자 없음 → 서버가 10으로 해석). `/^-?\d+$/`이고
@@ -10,7 +10,7 @@
 //
 // 결과는 이 컴포넌트가 다루지 않는다 — character:options·character:optionCleared는 로그가 보인다.
 // 입력 초안은 로컬 상태이고 송신 뒤에도 비우지 않는다. 폼 안에 놓여도 제출하지 않도록 버튼은 type="button"이다.
-// disabled는 입력과 두 버튼을 모두 막는다(ActionBar와 같은 미연결 차단).
+// disabled는 입력과 두 버튼을 모두 막는다(SuggestionBar와 같은 미연결 차단).
 import { useState } from 'react'
 
 import styles from './forms.module.css'

@@ -150,12 +150,6 @@ describe('WsClient game command methods', () => {
     expect(sentFrames(h.last())).toEqual([{ type: 'progress:train' }])
   })
 
-  it('listInventory sends inventory:list', () => {
-    const h = openHarness()
-    expect(h.client.listInventory()).toBe(true)
-    expect(sentFrames(h.last())).toEqual([{ type: 'inventory:list' }])
-  })
-
   it('flee sends combat:flee', () => {
     const h = openHarness()
     expect(h.client.flee()).toBe(true)
@@ -205,19 +199,6 @@ describe('WsClient game command methods', () => {
     expect(h.last().sent).toEqual([])
   })
 
-  it('say sends chat:message on the say channel', () => {
-    const h = openHarness()
-    expect(h.client.say('안녕')).toBe(true)
-    expect(sentFrames(h.last())).toEqual([{ type: 'chat:message', channel: 'say', text: '안녕' }])
-  })
-
-  it('blocks an empty say at send validation', () => {
-    const h = openHarness()
-    expect(h.client.say('')).toBe(false)
-    expect(lastErrorKind(h)).toBe('send-validation')
-    expect(h.last().sent).toEqual([])
-  })
-
   it('returns false from a command method when the socket is CLOSING', () => {
     const h = openHarness()
     h.last().readyState = SOCKET_CLOSING
@@ -230,7 +211,7 @@ describe('WsClient game command methods', () => {
     const h = openHarness()
     const before = Object.keys(h.client.getSnapshot()).sort()
     h.client.attack('64:c0')
-    h.client.say('안녕')
+    h.client.flee()
     expect(Object.keys(h.client.getSnapshot()).sort()).toEqual(before)
   })
 })

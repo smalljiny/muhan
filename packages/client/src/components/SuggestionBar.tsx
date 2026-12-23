@@ -1,0 +1,88 @@
+// 입력줄 위의 버튼 줄(web-client-suggestions 스펙 §3.3). 어떤 말을 보일지는 부르는 쪽이 정하고, 여기서는 그리고
+// 누른 것을 알린다.
+// - `도망`은 급할 때 누르므로 늘 맨 앞에 있고 자리가 바뀌지 않는다. 교전 중인지는 서버만 알아 늘 쓸 수 있게 두고,
+//   거부는 오류 배너에 보인다. `숨어`, `수련`, `잠력격발`의 자격과 대기도 서버가 가린다.
+// - 글자를 칠 때마다 바뀌므로 라이브 영역으로 알리지 않는다.
+import { useLayoutEffect, useRef, type MouseEvent } from 'react'
+
+import type { Suggestion, Suggestions } from '../commandLine/suggestions'
+import styles from './SuggestionBar.module.css'
+
+export interface SuggestionBarProps {
+  suggestions: Suggestions
+  /** 입력줄이 비어 있는지. 이때만 `숨어`, `수련`, `잠력격발`을 보인다. */
+  idle: boolean
+  /** 입력줄을 이 글로 바꾼다. */
+  onFill: (text: string) => void
+  /** 이 글을 친 것처럼 보낸다. byPointer는 키보드가 아니라 마우스나 손가락으로 눌렀는지다. */
+  onRun: (text: string, byPointer: boolean) => void
+  onFlee: () => void
+  onHide: () => void
+  onTrain: () => void
+  onUpDmg: () => void
+  /** 미연결 시 송신 차단. 채우기만 하는 이름 버튼은 막지 않는다. */
+  disabled?: boolean
+}
+
+function toneOf(suggestion: Suggestion): string | undefined {
+  if (suggestion.kind === 'fill') return styles.name
+  return suggestion.chat ? styles.chat : styles.action
+}
+
+export function SuggestionBar({
+  suggestions: { items, hint },
+  idle,
+  onFill,
+  onRun,
+  onFlee,
+  onHide,
+  onTrain,
+  onUpDmg,
+  disabled,
+}: SuggestionBarProps) {
+  const barRef = useRef<HTMLDivElement>(null)
+  // 방 정보가 올 때마다 새 객체가 오므로 내용으로 견준다.
+  const content = JSON.stringify([idle, items, hint])
+  useLayoutEffect(() => {
+    if (barRef.current !== null) barRef.current.scrollLeft = 0
+  }, [content])
+
+  function press(suggestion: Suggestion, event: MouseEvent): void {
+    if (suggestion.kind === 'fill') onFill(suggestion.text)
+    // 키보드로 누른 click은 detail이 0이다. 이어서 누른 click(2 이상)은 이름을 두 번 누를 때 그 자리로 온 동작에
+    // 떨어질 수 있어 보내지 않는다.
+    else if (event.detail <= 1) onRun(suggestion.text, event.detail !== 0)
+  }
+
+  const fixed = (label: string, onPress: () => void) => (
+    <button
+      key={label}
+      type="button"
+      className={`${styles.button} ${styles.action}`}
+      disabled={disabled}
+      onClick={() => onPress()}
+    >
+      {label}
+    </button>
+  )
+
+  return (
+    <div ref={barRef} role="group" aria-label="이어 쓸 말" className={styles.bar}>
+      {fixed('도망', onFlee)}
+      {items.map((suggestion) => (
+        <button
+          // 이름이 같고 글이 다르거나, 채울 글이 같고 이름이 다른 버튼이 함께 올 수 있다.
+          key={JSON.stringify([suggestion.kind, suggestion.text, suggestion.label])}
+          type="button"
+          className={`${styles.button} ${toneOf(suggestion)}`}
+          disabled={disabled && suggestion.kind === 'run'}
+          onClick={(event) => press(suggestion, event)}
+        >
+          {suggestion.label}
+        </button>
+      ))}
+      {hint !== null && <span className={styles.hint}>{hint}</span>}
+      {idle && [fixed('숨어', onHide), fixed('수련', onTrain), fixed('잠력격발', onUpDmg)]}
+    </div>
+  )
+}

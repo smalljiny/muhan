@@ -110,10 +110,10 @@ describe('App 도망수치 설정 폼', () => {
     expect(screen.getByRole('button', { name: '해제' })).toBeDisabled()
   })
 
-  it('renders the options form after the log and the action bar', () => {
+  it('renders the options form after the log and the suggestion bar', () => {
     renderInRoom()
 
-    const bar = screen.getByRole('group', { name: '행동' })
+    const bar = screen.getByRole('group', { name: '이어 쓸 말' })
     const form = screen.getByRole('group', { name: '도망수치 설정' })
     const log = screen.getByRole('log', { name: '기록' })
     expect(log.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

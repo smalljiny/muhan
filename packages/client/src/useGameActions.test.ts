@@ -120,9 +120,6 @@ const CASES: Readonly<Record<keyof GameActions, readonly Case[]>> = {
     },
   ],
   train: [{ press: (a) => a.train(), frame: { type: 'progress:train' }, text: '수련' }],
-  listInventory: [
-    { press: (a) => a.listInventory(), frame: { type: 'inventory:list' }, text: '소지품' },
-  ],
   flee: [{ press: (a) => a.flee(), frame: { type: 'combat:flee' }, text: '도망' }],
   hide: [{ press: (a) => a.hide(), frame: { type: 'world:hide' }, text: '숨어' }],
   upDmg: [{ press: (a) => a.upDmg(), frame: { type: 'combat:upDmg' }, text: '잠력격발' }],
@@ -143,13 +140,6 @@ const CASES: Readonly<Record<keyof GameActions, readonly Case[]>> = {
       press: (a) => a.clearWimpy(),
       frame: { type: 'character:clearOption', option: 'wimpy' },
       text: '도망수치 해제',
-    },
-  ],
-  say: [
-    {
-      press: (a) => a.say('안녕 하세요'),
-      frame: { type: 'chat:message', channel: 'say', text: '안녕 하세요' },
-      text: '안녕 하세요 말',
     },
   ],
   cast: [

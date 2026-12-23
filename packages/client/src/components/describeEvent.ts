@@ -103,7 +103,7 @@
 // attack command5.c:133-134. 방 문구의 `%M이`는 받침에 맞춰 `이/가`에서 고르고 오타("모습니"·"나타나개")는 원문 그대로다.
 //
 // progress:trained(본인 수련 결과)는 `[수련] 레벨 <level>` 뒤에 오른 레벨 수와 승급을 붙여 한 줄로 쓴다.
-// 머리말은 오라클 동사 `수련`(train)이다 — `연마`는 학습(study) 별칭이라 쓰지 않는다(ActionBar D6과 같다).
+// 머리말은 오라클 동사 `수련`(train)이다 — `연마`는 학습(study) 별칭이라 쓰지 않는다(버튼의 이름도 같다).
 // - levelsGained가 0보다 크면 ` (+<levelsGained>)`를 붙인다(무적·초인 승급은 레벨이 오르지 않아 0일 수 있다).
 // - prestige가 invincible이면 ` · 무적`, caretaker면 ` · 초인`, none이면 붙이지 않는다.
 // combat:flee(본인 도망 결과)는 outcome kind로 가르고, 오라클(command7.c flee()) 문구를 한 줄로 쓴다.

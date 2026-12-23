@@ -2,15 +2,22 @@
 // debug:echo)은 호출자(App)가 한다(#264). 빈 문자열은 UI에서 막는다(콜백 미호출) — allowEmpty일 때만 연다.
 // 위아래 방향키로 이전 명령을 부르고 Esc로 비운다. Enter는 폼 제출에 맡긴다 — 직접 처리하면 한글 조합을 끝내는
 // Enter에서 두 번 보낸다.
-import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useLayoutEffect, useRef, type FormEvent, type KeyboardEvent } from 'react'
 
 import { recallNewer, recallOlder, typedLine, type InputLine } from '../commandLine/commandHistory'
 import styles from './CommandInput.module.css'
 
 export interface CommandInputProps {
+  /** 입력줄의 글과 불러온 명령의 자리. 입력란 밖에서도 읽고 바꾸므로 부르는 쪽이 든다. */
+  line: InputLine
+  onLineChange: (line: InputLine) => void
+  /** 값이 바뀔 때마다 초점을 글 끝에 둔다. 처음 값에서는 옮기지 않는다. */
+  focusRequest?: number
   onSubmit: (text: string) => void
   /** 미연결 시 명령 제출 차단 — 참이면 제출 버튼과 submit 처리를 막는다. 입력란은 비활성화하지 않는다. */
   disabled?: boolean
+  /** 참이면 제출해도 보내지 않고 글을 둔다. 버튼은 막지 않는다. */
+  held?: boolean
   /** 편지 쓰기 중 자리표시("-: "·": "), 빈 줄 제출 허용, 입력란 위 한 줄 상태 힌트(post-office-mail 결정 6). */
   placeholder?: string
   allowEmpty?: boolean
@@ -39,8 +46,8 @@ function lineAfterKey(
 }
 
 export function CommandInput(props: CommandInputProps) {
-  const { onSubmit, disabled, placeholder, allowEmpty = false, hint, history } = props
-  const [line, setLine] = useState(() => typedLine(''))
+  const { line, onLineChange, onSubmit, disabled, placeholder, history } = props
+  const { allowEmpty = false, held = false, hint, focusRequest = 0 } = props
   const { text } = line
   const inputRef = useRef<HTMLInputElement>(null)
   const caretToEnd = useRef(false)
@@ -51,6 +58,13 @@ export function CommandInput(props: CommandInputProps) {
     caretToEnd.current = false
     inputRef.current?.setSelectionRange(line.text.length, line.text.length)
   }, [line])
+
+  useLayoutEffect(() => {
+    const input = inputRef.current
+    if (focusRequest === 0 || input === null) return
+    input.focus()
+    input.setSelectionRange(input.value.length, input.value.length)
+  }, [focusRequest])
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
     if (isReservedKey(event)) return
@@ -64,14 +78,14 @@ export function CommandInput(props: CommandInputProps) {
     }
     event.preventDefault()
     caretToEnd.current = true
-    setLine(next)
+    onLineChange(next)
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
-    if (disabled || (text === '' && !allowEmpty)) return
+    if (disabled || held || (text === '' && !allowEmpty)) return
     onSubmit(text)
-    setLine(typedLine(''))
+    onLineChange(typedLine(''))
   }
 
   return (
@@ -92,7 +106,7 @@ export function CommandInput(props: CommandInputProps) {
           placeholder={placeholder}
           // 브라우저의 제안 목록이 뜨면 방향키가 그 목록으로 간다.
           autoComplete="off"
-          onChange={(event) => setLine(typedLine(event.target.value))}
+          onChange={(event) => onLineChange(typedLine(event.target.value))}
           onKeyDown={handleKeyDown}
         />
         <button type="submit" className={styles.send} disabled={disabled}>
