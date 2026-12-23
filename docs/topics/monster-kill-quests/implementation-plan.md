@@ -163,22 +163,23 @@ git diff --name-only HEAD -- data packages/port
   Refs #396
   ```
 
-### [ ] Story 5: 남은 코드 정리
+### [x] Story 5: 남은 코드 정리
 
 - **Type**: tdd
 - **Goal**: 숙련 성장이 던져도 라운드가 끊기지 않고 낡은 설명이 없다(G4, 스펙 §3.6).
 - **Tasks**:
-  - [ ] T5.1 — Write a failing test for a throwing lookup in weapon growth
-  - [ ] T5.2 — Isolate the live lookup and the growth calculation
+  - [x] T5.1 — Write a failing test for a throwing lookup in weapon growth
+  - [x] T5.2 — Isolate the live lookup and the growth calculation
     - `packages/server/src/ws/weaponGrowth.ts`를 고친다.
-  - [ ] T5.3 — Correct the stale comments and the test title
+  - [x] T5.3 — Correct the stale comments and the test title
     - `items/equipStats.ts`, `ws/itemCommandDeps.ts`, `meleeSkillCreature.outcome.test.ts`를 고친다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T5.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 조회와 계산이 각각 던질 때 로그 한 건이 남고 등록과 저장 표시가 없다는 단언이 있다
-  - [ ] `grep -n 'E6 보류' packages/server/src/items/equipStats.ts` 출력 0줄(exit 1)
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T5.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 조회와 계산이 각각 던질 때 로그 한 건이 남고 등록과 저장 표시가 없다는 단언이 있다
+  - [x] `grep -n 'E6 보류' packages/server/src/items/equipStats.ts` 출력 0줄(exit 1)
+  - [x] P-F·P-L 통과
+- **Done**: 711d431636ed9d897ce169363bc4924fa8d1f54d
 - **Commit**: `fix(server): 무기 숙련 성장의 조회와 계산도 예외를 격리한다`
   ```
   Refs #396
