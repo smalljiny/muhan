@@ -107,7 +107,7 @@ test('몬스터 공격 왕복: 64번 방 생쥐 행의 공격이 그 instanceId�
     await mouseRow.getByRole('button', { name: '공격' }).click()
 
     // 클릭이 만든 첫 combat:attacked는 클릭 전 마지막 행 다음(nth(before))이다. 이후 행이 더 붙어도 무관하다.
-    // 요약 문장(`[전투] 당신 → 생쥐 · …`)에는 instanceId가 없어, 로그 행의 data-target-instance-id로
+    // 요약 문장(`당신 → 생쥐 · …`)에는 instanceId가 없어, 로그 행의 data-target-instance-id로
     // 대상을 단언한다 — 같은 이름 몬스터가 여럿이어도 클릭한 행이 지목됐는지 가린다.
     await expect.poll(() => attackedRows.count(), { timeout: STEP_TIMEOUT }).toBeGreaterThan(before)
     await expect(attackedRows.nth(before)).toHaveAttribute('data-target-instance-id', instanceId)

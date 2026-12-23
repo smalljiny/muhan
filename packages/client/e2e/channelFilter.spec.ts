@@ -63,7 +63,7 @@ test('채널 표시: 말을 꺼도 본인 발화는 보이고, 끈 상태와 켠
 
     const ownRow = eventRows.filter({ hasText: text })
     await expect(ownRow).toHaveCount(1, { timeout: HANDSHAKE_TIMEOUT })
-    await expect(ownRow).toContainText('[말]')
+    await expect(ownRow).toHaveText(new RegExp(`^말 \\S+: ${text}$`))
     await expect(roomRow.first()).toBeVisible()
   })
 
