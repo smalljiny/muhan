@@ -1,4 +1,4 @@
-import type { ObjectInstance, ServerEvent } from 'shared'
+import type { ObjectInstance, RoomNode, ServerEvent } from 'shared'
 import { planRetrieveAll, planStoreAll, type BankVault } from '../../bank/bankVault.js'
 import { carryState } from '../../items/carryState.js'
 import { resolveUnwornObjectById } from '../../items/carriedTargetResolver.js'
@@ -41,6 +41,9 @@ import { notifyBankObservers } from './bankObservers.js'
  *   (미착용만) 없으면 지목 실패 문구로 거부한다.
  * - owner를 바꾼 문서는 register **전에** 저장 스키마로 검증한다 — 마킹이 던져 등록과 영속이 어긋나지 않게 한다.
  * - 은신을 풀지 않는다(D17). 관찰 통지는 본인 결과 뒤다(오라클 print → broadcast_rom 순서).
+ * - 관찰 통지는 명령한 방(`scene.room`)에 나간다. 보관함을 읽는 사이 행위자가 방을 옮겨도 여기서 방을 다시 찾지
+ *   않는다 — 원본은 명령과 통지가 같은 순간, 같은 방이다(bank-vault-followups 스펙 §3.3). 방은 라이브 노드라
+ *   받는 사람은 통지 시점의 점유자이고, 투명 여부와 이름도 통지할 때 읽는다.
  *
  * - 받아의 마킹은 "더하는 쪽 먼저"(`shop-commands.md` 영속 순서, 팔아와 같다)다 — 물건 owner 교체 → 금화가
  *   늘어난 캐릭터 → 금화 물건 툼스톤 순이다. 금화가 바뀌지 않는 받아는 캐릭터를 마킹하지 않는다.
@@ -60,7 +63,6 @@ import { notifyBankObservers } from './bankObservers.js'
 export type BankVaultTradeDeps = Pick<
   BankHandlerDeps,
   | 'liveRegistry'
-  | 'resolveRoom'
   | 'sendToCharacter'
   | 'sendToRoom'
   | 'resolveCharacterName'
@@ -72,9 +74,14 @@ export type BankVaultTradeDeps = Pick<
   | 'markCharacterDirty'
 >
 
-/** 명령 장면 — 행위자와 거부가 반향할 상관 키. */
+/** 명령 장면 — 행위자, 명령한 방, 거부가 반향할 상관 키. */
 export interface BankVaultScene {
   readonly characterId: string
+  /**
+   * 동기 판정을 한 순간의 방(라이브 노드) — 관찰 통지가 나갈 방이다. 레인에서 기다린 명령은 차례가 와서 다시
+   * 판정한 순간의 방이다.
+   */
+  readonly room: RoomNode
   readonly correlationId?: string | undefined
 }
 
@@ -189,10 +196,7 @@ function moveToVault(
     ...objects.map((object): ServerEvent => ({ type: 'inventory:removed', ids: [object._id] })),
     { type: 'bank:result', action: 'store', items: names, ...(failed ? { failed: true } : {}) },
   ])
-  const room = deps.resolveRoom(scene.characterId)
-  if (room !== undefined) {
-    notifyBankObservers(deps, room, scene.characterId, { action: 'store', items: names })
-  }
+  notifyBankObservers(deps, scene.room, scene.characterId, { action: 'store', items: names })
 }
 
 // ── 받아(bank.c `output_bank` :190-269, `get_all_bank` :484-588) ───────────────────────────────────────
@@ -208,12 +212,9 @@ function toCharacterOwned(object: ObjectInstance, characterId: string): ObjectIn
   return { ...object, owner: { type: 'character', id: characterId } }
 }
 
-/** 관찰 통지 — 방이 해석될 때만(본인 결과 뒤, 오라클 print → broadcast_rom 순서). */
+/** 관찰 통지 — 명령한 방에 보낸다(본인 결과 뒤, 오라클 print → broadcast_rom 순서). */
 function notifyRetrieve(deps: BankVaultTradeDeps, scene: BankVaultScene, names: string[]): void {
-  const room = deps.resolveRoom(scene.characterId)
-  if (room !== undefined) {
-    notifyBankObservers(deps, room, scene.characterId, { action: 'retrieve', items: names })
-  }
+  notifyBankObservers(deps, scene.room, scene.characterId, { action: 'retrieve', items: names })
 }
 
 /**
