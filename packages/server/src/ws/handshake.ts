@@ -3,9 +3,9 @@ import type { ConnectionContext } from './connection.js'
 import { readField, readStringField } from './frame.js'
 
 /**
- * 핸드셰이크 프레임 처리 결과 — message 핸들러가 수행할 부수효과를 순수 함수로 기술한 명령.
+ * 핸드셰이크 프레임 처리 결과 — 프레임 처리(`gameFrame.ts`)가 수행할 부수효과를 순수 함수로 기술한 명령.
  *
- * 순수 함수 `handleHandshakeFrame`이 상태 전이를 계산하고, message 핸들러가 이 결과를 해석해
+ * 순수 함수 `handleHandshakeFrame`이 상태 전이를 계산하고, 프레임 처리가 이 결과를 해석해
  * I/O(전송·close)·상태 변이(`ctx.ready = true`)를 실행한다. 분리 덕에 상태 전이표를 소켓 없이 단위 검증한다.
  */
 export type HandshakeResult =
@@ -17,7 +17,7 @@ export type HandshakeResult =
 /**
  * 1회 버전 협상 핸드셰이크의 상태 전이를 계산한다(순수 함수 — 부수효과 없음).
  *
- * 상태 전이표(malformed JSON은 호출 전에 message 핸들러가 bad_payload로 걸러 여기 도달하지 않는다):
+ * 상태 전이표(malformed JSON은 호출 전에 프레임 처리가 bad_payload로 걸러 여기 도달하지 않는다):
  * - ready + system:ready(중복) → error(handshake_required): 핸드셰이크는 연결당 1회, 첫 메시지로만 유효.
  * - ready + 그 외 → pass: 핸드셰이크 완료 후 프레임은 셸이 세션 상태로 라우팅한다(command 상태면 라우터, 그 이전 상태면 세션 FSM).
  * - pre-ready + system:ready 아님 → error(handshake_required): 핸드셰이크 전 명령 거부.

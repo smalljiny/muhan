@@ -114,24 +114,25 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
   Refs #329, #356
   ```
 
-### [ ] Story 3: 송신과 업그레이드 전 검사
+### [x] Story 3: 송신과 업그레이드 전 검사
 
 - **Type**: refactor
 - **Goal**: 안전한 송신과 업그레이드 전 검사가 자기 파일에 있다(G1, G3).
 - **Tasks**:
-  - [ ] T3.1 — Move the safe send factory into its own file
+  - [x] T3.1 — Move the safe send factory into its own file
     - `packages/server/src/ws/safeSend.ts`. 본문과 주석을 그대로 옮긴다.
-  - [ ] T3.2 — Move the upgrade gate into its own file
+  - [x] T3.2 — Move the upgrade gate into its own file
     - `packages/server/src/ws/gameAuthPreValidation.ts`. O1을 적은 주석을 함께 옮기고 줄 번호로 가리키던 말은 고친다.
-  - [ ] T3.3 — Update the import paths of the four tests
+  - [x] T3.3 — Update the import paths of the four tests
     - P-T의 첫 항목이다. `plugin.ts`에서 다시 내보내지 않는다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] 두 함수의 본문이 옮기기 전과 같다(주석의 자리 설명은 뺀다). 견준 결과를 보고서에 적는다
-  - [ ] O1의 주석이 새 파일에 있고 줄 번호로 가리키는 말이 없다
-  - [ ] `git grep -nE 'createSafeSend|gameAuthPreValidation' -- packages/server/src/ws/plugin.ts`에 import와 부르는 줄만 있다
-  - [ ] 새 파일 둘이 `plugin.ts`를 가져오지 않는다
-  - [ ] P-F·P-L·P-T·P-O 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] 두 함수의 본문이 옮기기 전과 같다(주석의 자리 설명은 뺀다). 견준 결과를 보고서에 적는다
+  - [x] O1의 주석이 새 파일에 있고 줄 번호로 가리키는 말이 없다
+  - [x] `git grep -nE 'createSafeSend|gameAuthPreValidation' -- packages/server/src/ws/plugin.ts`에 import와 부르는 줄만 있다
+  - [x] 새 파일 둘이 `plugin.ts`를 가져오지 않는다
+  - [x] P-F·P-L·P-T·P-O 통과
+- **Done**: cc4ed6d2460016f7f9272caf38625cd7c66c2c03
 - **Commit**: `refactor(server): 안전한 송신과 업그레이드 전 검사를 따로 둔다`
   ```
   Refs #329
