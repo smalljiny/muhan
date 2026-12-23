@@ -12,6 +12,7 @@ import {
   setupMail,
   storeCalls,
   storedLetter,
+  type MailHarness,
 } from './mail.testutil.js'
 import { MAIL_INTERNAL_MESSAGE } from './mail.js'
 
@@ -185,6 +186,63 @@ describe('createMailHandler — 레인 결과', () => {
 
     expect(h.sentTo()).toEqual([{ type: 'mail:deleted' }])
     expect(h.store.deleteAllForRecipient).toHaveBeenCalledWith(CHAR_ID)
+  })
+})
+
+describe('createMailHandler — 보낸이별 상한(포트)', () => {
+  const SENDER_FULL = '그 사람에게는 편지를 다섯 통까지만 보내 둘 수 있습니다.'
+
+  /** 받는 사람 우편함에 한 보낸이의 편지 n통을 더 쌓는다. */
+  async function fill(h: MailHarness, senderId: string, n: number): Promise<void> {
+    for (let i = 0; i < n; i += 1) {
+      const lines = [`${senderId} ${i}`]
+      await h.store.insertLetter({
+        recipientId: KIM_ID,
+        senderId,
+        senderName: '이름',
+        sentAt: NOW,
+        lines,
+      })
+    }
+  }
+
+  it('자기 것이 5통이면 보내기 시작을 거부한다', async () => {
+    const h = setupMail()
+    await fill(h, CHAR_ID, 5)
+
+    expect(h.run(compose('kim'))).toBeUndefined()
+    await settle()
+
+    expect(h.sentTo()).toEqual([ruleError(SENDER_FULL)])
+  })
+
+  it('4통에서 확정 둘을 잇달아 보내면 하나만 저장한다', async () => {
+    const h = setupMail()
+    await fill(h, CHAR_ID, 4)
+
+    h.run(send('kim', ['다섯째'], 'a'))
+    h.run(send('kim', ['여섯째'], 'b'))
+    await settle()
+
+    expect(h.sentTo()).toEqual([{ type: 'mail:sent' }, ruleError(SENDER_FULL, 'b')])
+    expect(h.lettersOf(KIM_ID)).toHaveLength(5)
+    expect(h.lettersOf(KIM_ID).at(-1)?.lines).toEqual(['다섯째'])
+  })
+
+  it('시작 뒤 확정 전에 우편함이 20통이 되면 확정에서 거부한다', async () => {
+    const h = setupMail({ kimLetters: 19 })
+
+    h.run(compose('kim', 'c'))
+    await settle()
+    await fill(h, OTHER_ID, 1)
+    h.run(send('kim', ['안녕'], 's'))
+    await settle()
+
+    expect(h.sentTo()).toEqual([
+      { type: 'mail:composing', recipient: 'Kim' },
+      ruleError('그 사람의 우편함이 가득 찼습니다.', 's'),
+    ])
+    expect(h.lettersOf(KIM_ID)).toHaveLength(20)
   })
 })
 

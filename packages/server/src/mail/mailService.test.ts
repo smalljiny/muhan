@@ -64,6 +64,11 @@ function fakeStore(
       record('countForRecipient', [recipientId])
       return Promise.resolve(forRecipient(recipientId).length)
     },
+    countFromSender: (recipientId, senderId) => {
+      record('countFromSender', [recipientId, senderId])
+      const own = forRecipient(recipientId).filter((letter) => letter.senderId === senderId)
+      return Promise.resolve(own.length)
+    },
     deleteAllForRecipient: (recipientId) => {
       record('deleteAllForRecipient', [recipientId])
       for (let i = letters.length - 1; i >= 0; i -= 1) {
@@ -89,19 +94,32 @@ function lettersFor(recipientId: string, n: number): (MailLetterInput & { _id: s
   }))
 }
 
+/** 받는 사람 앞에 행위자 편지 own통과 다른 보낸이 편지 others통을 미리 넣는다. */
+function seeded(own: number, others = 0, to = KIM): FakeStore {
+  const mine = lettersFor(to._id, own).map((l) => ({
+    ...l,
+    _id: `my-${l._id}`,
+    senderId: ACTOR.id,
+  }))
+  return fakeStore([to], [...lettersFor(to._id, others), ...mine])
+}
+
+const MAILBOX_FULL = '그 사람의 우편함이 가득 찼습니다.'
+const SENDER_FULL = '그 사람에게는 편지를 다섯 통까지만 보내 둘 수 있습니다.'
+
 describe('composeMail — 보내기 시작(③받는 사람)', () => {
   it.each([{ line: 'post.c:54', recipient: '없는이름', message: '그런 사용자는 없습니다.' }])(
     '$line 없는 이름 → 거부(조회 1회)',
     async ({ recipient, message }) => {
       const store = fakeStore([KIM])
-      expect(await composeMail(store, recipient)).toEqual({ ok: false, message })
+      expect(await composeMail(store, ACTOR, recipient)).toEqual({ ok: false, message })
       expect(store.count('findActiveByName')).toBe(1)
     },
   )
 
   it('있는 이름 kim → 서버가 찾은 저장 이름 Kim으로 mail:composing', async () => {
     const store = fakeStore([KIM])
-    expect(await composeMail(store, 'kim')).toEqual({
+    expect(await composeMail(store, ACTOR, 'kim')).toEqual({
       ok: true,
       event: { type: 'mail:composing', recipient: 'Kim' },
     })
@@ -109,7 +127,7 @@ describe('composeMail — 보내기 시작(③받는 사람)', () => {
 
   it('자기 자신 이름도 통과한다', async () => {
     const store = fakeStore([KIM, { _id: ACTOR.id, name: ACTOR.name }])
-    expect(await composeMail(store, ACTOR.name)).toEqual({
+    expect(await composeMail(store, ACTOR, ACTOR.name)).toEqual({
       ok: true,
       event: { type: 'mail:composing', recipient: '철수' },
     })
@@ -161,6 +179,61 @@ describe('sendMail — 보내기 확정(③받는 사람 ④우편함 ⑤저장)
     expect(store.calls.find((c) => c.method === 'insertLetter')?.args).toEqual([
       { recipientId: 'c-kim', senderId: 'c-me', senderName: '철수', sentAt: NOW, lines },
     ])
+  })
+})
+
+describe('보낸이별 상한(포트)', () => {
+  const cases = [
+    { name: '자기 것 4통', own: 4, others: 0, message: null },
+    { name: '자기 것 5통', own: 5, others: 0, message: SENDER_FULL },
+    { name: '자기 것 0통·남의 것 19통', own: 0, others: 19, message: null },
+    { name: '자기 것 0통·남의 것 20통', own: 0, others: 20, message: MAILBOX_FULL },
+    { name: '두 상한에 함께 걸림(5+15통)', own: 5, others: 15, message: MAILBOX_FULL },
+  ]
+
+  it.each(cases)('확정: $name → $message', async ({ own, others, message }) => {
+    const store = seeded(own, others)
+    const result = await sendMail(store, ACTOR, { recipient: 'kim', lines: ['안녕'] }, NOW)
+    expect(result).toEqual(
+      message === null ? { ok: true, event: { type: 'mail:sent' } } : { ok: false, message },
+    )
+    expect(store.count('insertLetter')).toBe(message === null ? 1 : 0)
+  })
+
+  it.each(cases)('시작: $name → $message, 저장 0회', async ({ own, others, message }) => {
+    const store = seeded(own, others)
+    expect(await composeMail(store, ACTOR, 'kim')).toEqual(
+      message === null
+        ? { ok: true, event: { type: 'mail:composing', recipient: 'Kim' } }
+        : { ok: false, message },
+    )
+    expect(store.count('insertLetter')).toBe(0)
+  })
+
+  it('자기 자신에게 보내는 편지도 5통이다', async () => {
+    const store = seeded(5, 0, { _id: ACTOR.id, name: ACTOR.name })
+    const input = { recipient: ACTOR.name, lines: ['안녕'] }
+    expect(await sendMail(store, ACTOR, input, NOW)).toEqual({ ok: false, message: SENDER_FULL })
+    expect(store.count('insertLetter')).toBe(0)
+  })
+
+  it('없는 이름이거나 줄이 없으면 두 건수를 세지 않는다', async () => {
+    const store = seeded(5, 15)
+    await composeMail(store, ACTOR, '없는이름')
+    await sendMail(store, ACTOR, { recipient: '없는이름', lines: ['안녕'] }, NOW)
+    await sendMail(store, ACTOR, { recipient: 'kim', lines: [] }, NOW)
+    expect(store.count('findActiveByName')).toBe(3)
+    expect(store.count('countForRecipient')).toBe(0)
+    expect(store.count('countFromSender')).toBe(0)
+  })
+
+  it('보낸이별 조회의 오류를 그대로 던지고 저장하지 않는다', async () => {
+    const boom = new Error('db down')
+    const store = seeded(0)
+    store.countFromSender = () => Promise.reject(boom)
+    await expect(composeMail(store, ACTOR, 'kim')).rejects.toBe(boom)
+    await expect(sendMail(store, ACTOR, { recipient: 'kim', lines: ['a'] }, NOW)).rejects.toBe(boom)
+    expect(store.count('insertLetter')).toBe(0)
   })
 })
 
@@ -257,7 +330,7 @@ describe('저장소 오류 전파', () => {
     store.findActiveByName = () => Promise.reject(boom)
     store.deleteAllForRecipient = () => Promise.reject(boom)
     await expect(readMail(store, KIM._id)).rejects.toBe(boom)
-    await expect(composeMail(store, 'kim')).rejects.toBe(boom)
+    await expect(composeMail(store, ACTOR, 'kim')).rejects.toBe(boom)
     await expect(sendMail(store, ACTOR, { recipient: 'kim', lines: ['a'] }, NOW)).rejects.toBe(boom)
     await expect(deleteMail(store, KIM._id)).rejects.toBe(boom)
   })

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
 import type { Db } from 'mongodb'
+import { ZodError } from 'zod'
 import { MailRepository, type MailLetterInsert } from './mailRepository.js'
 import { createMongoTestDb, type MongoTestDb } from './mongoTestDb.testutil.js'
 
@@ -175,6 +176,33 @@ describe('MailRepository (integration)', () => {
         await repo.insertLetter(makeLetter({ sentAt: minutesAfterBase(i) }))
       await repo.insertLetter(makeLetter({ recipientId: 'char-b' }))
       expect(await repo.countForRecipient('char-a')).toBe(20)
+    })
+  })
+
+  describe('countFromSender', () => {
+    it('받는 사람과 보낸이가 모두 맞는 편지만 센다', async () => {
+      expect(await repo.countFromSender('char-a', 'char-s')).toBe(0)
+      for (let i = 0; i < 3; i++) await repo.insertLetter(makeLetter())
+      // 같은 보낸이가 다른 사람에게, 다른 보낸이가 같은 사람에게, 두 id를 맞바꾼 편지
+      await repo.insertLetter(makeLetter({ recipientId: 'char-b' }))
+      await repo.insertLetter(makeLetter({ senderId: 'char-t' }))
+      await repo.insertLetter(makeLetter({ recipientId: 'char-s', senderId: 'char-a' }))
+
+      expect(await repo.countFromSender('char-a', 'char-s')).toBe(3)
+      expect(await repo.countFromSender('char-b', 'char-s')).toBe(1)
+      expect(await repo.countFromSender('char-a', 'char-t')).toBe(1)
+    })
+
+    const invalidIds: ReadonlyArray<{ name: string; value: unknown }> = [
+      { name: "{ $ne: '' } 객체", value: { $ne: '' } },
+      { name: '빈 문자열', value: '' },
+      { name: 'undefined', value: undefined },
+    ]
+
+    it.each(invalidIds)('두 id 각각 $name이면 reject된다', async ({ value }) => {
+      const id = value as string
+      await expect(repo.countFromSender(id, 'char-s')).rejects.toThrow(ZodError)
+      await expect(repo.countFromSender('char-a', id)).rejects.toThrow(ZodError)
     })
   })
 
