@@ -156,19 +156,20 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
   Refs #338
   ```
 
-### [ ] Story 5: 문구 표
+### [x] Story 5: 문구 표
 
 - **Type**: refactor
 - **Goal**: `ALIAS_TEXT`에 문구만 있다(G4, 스펙 §3.5).
 - **Tasks**:
-  - [ ] T5.1 — Move the list name width out of the text table
+  - [x] T5.1 — Move the list name width out of the text table
     - `ALIAS_LIST_NAME_WIDTH`를 원본 위치 주석과 함께 내보내고 쓰는 두 곳을 고친다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `git grep -n 'listNameWidth' -- packages` 출력 0줄(exit 1)
-  - [ ] `ALIAS_TEXT`의 값이 모두 문자열이라는 단언이 있다
-  - [ ] 새 상수의 값 14와 원본 위치(`alias.c:170`)를 `aliasCommands.test.ts`가 본다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `git grep -n 'listNameWidth' -- packages` 출력 0줄(exit 1)
+  - [x] `ALIAS_TEXT`의 값이 모두 문자열이라는 단언이 있다
+  - [x] 새 상수의 값 14와 원본 위치(`alias.c:170`)를 `aliasCommands.test.ts`가 본다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 4245a0b043fbec9bc1daf4ebaf12545578cc0dbc
 - **Commit**: `refactor(shared): 줄임말 문구 표에서 칸 폭을 꺼낸다`
   ```
   Refs #338

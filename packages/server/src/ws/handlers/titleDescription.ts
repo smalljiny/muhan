@@ -6,7 +6,6 @@ import {
 } from 'shared'
 import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
-import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { OptionsHandlerDeps } from './options.js'
 import {
   clearTitle,
@@ -15,6 +14,7 @@ import {
   setDescription,
   setTitle,
 } from '../../character/titleDescription.js'
+import { commitLiveCharacter } from '../commitLiveCharacter.js'
 import { makeErrorEvent } from '../serverEvent.js'
 
 /**
@@ -47,12 +47,6 @@ function titleEvent(change: TitleChange, c: Character): ServerEvent {
   }
 }
 
-/** 갱신한 캐릭터를 새 라이브 엔트리로 register한 뒤 1회 마킹한다. */
-function commit(deps: OptionsHandlerDeps, live: LiveCharacter, updated: Character): void {
-  deps.liveRegistry.register({ ...live, character: updated })
-  deps.markCharacterDirty(updated._id, updated)
-}
-
 /** 네 명령을 한 핸들러가 `command.type`으로 나눠 처리한다. deps는 설정 명령과 같다. */
 export function createTitleDescriptionHandler(deps: OptionsHandlerDeps): CommandHandler {
   return (
@@ -76,7 +70,7 @@ export function createTitleDescriptionHandler(deps: OptionsHandlerDeps): Command
         return [titleEvent('current', live.character)]
       case 'character:setTitle': {
         const updated = setTitle(live.character, command.title)
-        commit(deps, live, updated)
+        commitLiveCharacter(deps, live, updated)
         return [titleEvent('set', updated)]
       }
       case 'character:clearTitle': {
@@ -84,12 +78,12 @@ export function createTitleDescriptionHandler(deps: OptionsHandlerDeps): Command
         if (!result.ok) {
           return makeErrorEvent('rule_rejected', TITLE_DESCRIPTION_TEXT.titleNotSet, command.id)
         }
-        commit(deps, live, result.character)
+        commitLiveCharacter(deps, live, result.character)
         return [titleEvent('cleared', result.character)]
       }
       case 'character:setDescription': {
         const updated = setDescription(live.character, command.description)
-        commit(deps, live, updated)
+        commitLiveCharacter(deps, live, updated)
         return [{ type: 'character:described', description: emittedDescription(updated) }]
       }
     }

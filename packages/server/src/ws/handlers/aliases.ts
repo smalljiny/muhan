@@ -5,14 +5,13 @@ import {
   legacyByteWidth,
   stripForbiddenNameChars,
   type AliasEntry,
-  type Character,
   type ClientCommand,
   type ServerEvent,
 } from 'shared'
 import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
-import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { OptionsHandlerDeps } from './options.js'
+import { commitLiveCharacter } from '../commitLiveCharacter.js'
 import { makeErrorEvent } from '../serverEvent.js'
 
 /**
@@ -44,13 +43,6 @@ type AliasTableReason = Extract<ServerEvent, { type: 'alias:table' }>['reason']
 
 function tableEvent(reason: AliasTableReason, entries: readonly AliasEntry[]): ServerEvent[] {
   return [{ type: 'alias:table', reason, entries: [...entries] }]
-}
-
-/** 새 표를 담은 문서를 새 라이브 엔트리로 register한 뒤 1회 마킹한다. */
-function commit(deps: OptionsHandlerDeps, live: LiveCharacter, aliases: AliasEntry[]): void {
-  const updated: Character = { ...live.character, aliases }
-  deps.liveRegistry.register({ ...live, character: updated })
-  deps.markCharacterDirty(updated._id, updated)
 }
 
 /** 원본 정의 판정 — 거부 문구 또는 통과(undefined). 순서: 중복 → 70바이트 → 50개. */
@@ -102,14 +94,14 @@ export function createAliasHandler(deps: OptionsHandlerDeps): CommandHandler {
         const rejection = defineRejection(table, entry)
         if (rejection !== undefined) return makeErrorEvent('rule_rejected', rejection, command.id)
         const next = [...table, entry]
-        commit(deps, live, next)
+        commitLiveCharacter(deps, live, { ...live.character, aliases: next })
         return tableEvent('set', next)
       }
       case 'alias:delete': {
         const index = findDeleteIndex(table, command.name)
         if (index < 0) return makeErrorEvent('rule_rejected', ALIAS_TEXT.notFound, command.id)
         const next = table.filter((_, i) => i !== index)
-        commit(deps, live, next)
+        commitLiveCharacter(deps, live, { ...live.character, aliases: next })
         return tableEvent('deleted', next)
       }
     }
