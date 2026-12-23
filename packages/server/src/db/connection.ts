@@ -59,22 +59,19 @@ export async function connectMongo(
   client.on('serverHeartbeatSucceeded', state.onHeartbeatSucceeded)
   client.on('serverHeartbeatFailed', state.onHeartbeatFailed)
 
-  // 연결 실패는 삼키지 않고 그대로 전파한다(fail-fast). 단, 실패한 client의
-  // topology 모니터가 남지 않도록 close 후 원 에러를 다시 던진다.
-  // close가 거부해도 원 connect 에러를 가리지 않게 가드한다.
+  // 돌려주기 전의 실패(연결, 잘못된 DB 이름)는 삼키지 않고 그대로 전파한다(fail-fast). 단, 실패한
+  // client의 연결과 topology 모니터가 남지 않도록 close 후 원 에러를 다시 던진다.
+  // close가 거부해도 원 에러를 가리지 않게 가드한다.
   try {
     await client.connect()
+    return {
+      db: client.db(dbName),
+      client,
+      isConnected: state.isConnected,
+      close: () => client.close(),
+    }
   } catch (err) {
     await client.close().catch(() => {})
     throw err
-  }
-
-  const db = client.db(dbName)
-
-  return {
-    db,
-    client,
-    isConnected: state.isConnected,
-    close: () => client.close(),
   }
 }

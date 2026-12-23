@@ -1,12 +1,39 @@
 /** 운영 CLI(`ops:*`) 공용 출력 — env·DB 실패 종료 코드와 접속 문자열을 가린 오류 줄. */
 export const EXIT_FAILURE = 2
 
+const MASK = '<접속 문자열>'
+
+/** 스킴이 시작하는 자리마다 메시지를 나눈다. 스킴의 대소문자는 가리지 않는다. */
+const SCHEME_START = /(?=mongodb(?:\+srv)?:\/\/)/i
+const SCHEME = /^mongodb(?:\+srv)?:\/\//i
+
+/** 스킴 뒤에 가릴 것이 없는 모양 — 공백이나 끝, 또는 닫는 따옴표와 그 뒤의 공백·구두점·끝. */
+const NOTHING_TO_MASK = /^(?:["'](?:[\s,.;:)\]}]|$)|\s|$)/
+
+/** 스킴으로 시작해 다음 스킴 앞에서 끝나는 조각 하나를 가린다. 스킴이 없는 조각은 그대로 준다. */
+function maskSegment(segment: string): string {
+  const scheme = SCHEME.exec(segment)?.[0]
+  if (scheme === undefined) return segment
+
+  const lastAt = segment.lastIndexOf('@')
+  if (lastAt === -1 && NOTHING_TO_MASK.test(segment.slice(scheme.length))) return segment
+
+  const tail = segment.slice(lastAt === -1 ? scheme.length : lastAt + 1)
+  return MASK + tail.replace(/^\S+/, '')
+}
+
 /**
- * 오류 메시지에 섞여 들어올 수 있는 접속 문자열(비밀번호 포함). 스킴의 대소문자를 가리지 않고, `//` 뒤가
- * 따옴표여도 글자가 이어지면 가린다. 스킴만 따옴표로 묶은 드라이버 안내 문구(`"mongodb://"`)는 `//` 뒤에
- * 닫는 따옴표만 있고 공백이나 문장 끝이 오므로 가리지 않는다.
+ * 오류 메시지에 섞여 들어올 수 있는 접속 문자열(비밀번호 포함)을 가린다. 스킴마다 다음 스킴이나 메시지
+ * 끝까지를 범위로 본다.
+ *
+ * 1. 범위에 `@`가 있으면 마지막 `@`와 그 뒤에 이어진 글자(호스트)까지 가린다. 비밀번호에 공백이나 `@`가
+ *    있어도 남지 않게 하려는 것이라, 뒤에 오는 다른 `@`까지 넓게 가릴 수 있다.
+ * 2. `@`가 없고 스킴만 적힌 안내 문구(`"mongodb://",`)면 그대로 둔다.
+ * 3. 그 밖에는 공백 앞까지 가린다.
  */
-const CONNECTION_STRING_PATTERN = /mongodb(?:\+srv)?:\/\/(?!["'](?:\s|$))\S+/gi
+function maskConnectionStrings(message: string): string {
+  return message.split(SCHEME_START).map(maskSegment).join('')
+}
 
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
@@ -14,8 +41,6 @@ export function errorMessage(error: unknown): string {
 
 /** DB 오류를 stderr 한 줄로 만든다. 접속 문자열은 가린다. */
 export function dbErrorLine(error: unknown): string {
-  const message = errorMessage(error)
-    .replace(CONNECTION_STRING_PATTERN, '<접속 문자열>')
-    .replace(/\s+/g, ' ')
+  const message = maskConnectionStrings(errorMessage(error)).replace(/\s+/g, ' ')
   return `DB 오류: ${message}`
 }
