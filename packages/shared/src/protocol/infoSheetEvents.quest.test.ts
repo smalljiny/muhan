@@ -27,6 +27,7 @@ const INFO_WITHOUT_QUEST = {
   realmProficiency: [0, 0, 0, 0],
   spells: [],
   effects: [],
+  playedSeconds: 0,
 }
 
 const accepts = (event: unknown): boolean => infoSheetResultSchema.safeParse(event).success

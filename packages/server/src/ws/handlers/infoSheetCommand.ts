@@ -157,6 +157,8 @@ export function buildInfoSheetResult(sources: InfoSheetSources): InfoSheetResult
     spells: knownSpellNames(character.spells),
     effects: activeEffectsFromFlags(flags),
     questProgress: questProgress(character),
+    // 라이브 값 그대로다 — 읽기 전에 정산하지 않아 누적 주기만큼 늦을 수 있다(원본도 같다).
+    playedSeconds: character.playedSeconds ?? 0,
     ...titleField(character),
   }
 }

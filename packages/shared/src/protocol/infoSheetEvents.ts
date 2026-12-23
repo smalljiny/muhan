@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { PLAYED_SECONDS_MAX } from '../progression/playTime.js'
 import { playerTitleTextSchema } from './titleDescriptionCommands.js'
 
 /**
@@ -90,6 +91,7 @@ export const infoSheetResultSchema = z.strictObject({
   spells: z.array(z.string().min(1)).max(56), // 서버가 정렬한 이름
   effects: z.array(activeEffectSchema).max(14), // 원본 순서, 중복 없음
   questProgress: z.int().min(0).max(128), // 1번부터 이어서 완료한 임무 수(command4.c:377-380)
+  playedSeconds: z.int().min(0).max(PLAYED_SECONDS_MAX), // 누적 접속 시간(초, command4.c:270-276)
   // 고른 칭호 원문. 고르지 않았으면 키가 없다. 그리기는 displayTitle이 한다.
   title: playerTitleTextSchema.optional(),
 })

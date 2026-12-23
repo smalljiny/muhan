@@ -32,6 +32,7 @@ const INFO: InfoSheetResult = {
   spells: [],
   effects: [],
   questProgress: 0,
+  playedSeconds: 0,
 }
 
 describe('describeInfoSheet 임무 줄', () => {

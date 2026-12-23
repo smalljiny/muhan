@@ -89,6 +89,7 @@ function sheetCharacter(overrides: Partial<Character> = {}): Character {
     currentRoom: ROOM,
     spells: setKnown(setKnown(emptySpellStore(), SPELL_NO.SVIGOR), SPELL_NO.SHURTS),
     buffs: { [String(SPELL_NO.SPROTE)]: { until: NOW + 100 } },
+    playedSeconds: 97_925,
     ...overrides,
   })
 }
@@ -193,6 +194,7 @@ describe('건강·정보 라이브 월드', () => {
       effects: ['protect'],
       itemCount: 3,
       defense: 25,
+      playedSeconds: 97_925,
     })
   })
 

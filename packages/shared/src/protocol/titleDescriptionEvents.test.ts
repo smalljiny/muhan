@@ -89,6 +89,7 @@ describe('info:result 선택 키 title', () => {
     spells: [],
     effects: [],
     questProgress: 0,
+    playedSeconds: 0,
   }
 
   it.each([
