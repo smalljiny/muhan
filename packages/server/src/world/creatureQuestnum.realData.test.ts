@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { loadWorldFile } from 'shared'
+import { onDeathSummon } from './creatureDeath.js'
 import { createInstanceIdAllocator, loadSpawnTemplates, respawnPermCreatures } from './spawn.js'
 import { loadWorldGraph } from './worldGraph.js'
 
@@ -21,6 +22,8 @@ const QUEST_TEMPLATES = [
 
 const RAJAK_ROOM = 8102
 const RAJAK_TEMPLATE = 254
+const TATAR_ROOM = 3566
+const TATAR_HEAD = 98
 
 describe('임무 몬스터 — 실데이터', () => {
   it('0이 아닌 임무 번호를 가진 템플릿은 스펙 표의 여섯뿐이다', () => {
@@ -53,6 +56,31 @@ describe('임무 몬스터 — 실데이터', () => {
 
     expect(spawned.map(({ templateId, questnum }) => ({ templateId, questnum }))).toEqual([
       { templateId: RAJAK_TEMPLATE, questnum: 13 },
+    ])
+  })
+
+  it('방 3566의 타타르의 머리에서 이어지는 소환의 끝은 9번을 가진 타타르의 몸이다', () => {
+    const room = loadWorldGraph().get(TATAR_ROOM)
+    if (room === undefined) throw new Error('방 3566이 없다')
+    const slot = room.permMon.find(({ misc }) => misc === TATAR_HEAD)
+    if (slot === undefined) throw new Error('방 3566에 타타르의 머리 스폰 칸이 없다')
+    const deps = { templates: loadSpawnTemplates(), alloc: createInstanceIdAllocator([room]) }
+    const now = slot.ltime + slot.interval
+
+    const chain = respawnPermCreatures(room, now, deps)
+    // 배열이 자라는 동안 이어 돈다. 소환이 끊기거나 여섯을 넘으면 아래 단언이 실패한다.
+    for (const dead of chain) {
+      if (chain.length > QUEST_TEMPLATES.length) break
+      chain.push(...onDeathSummon(dead, room, now, deps))
+    }
+
+    expect(chain.map(({ templateId, questnum }) => [templateId, questnum])).toEqual([
+      [98, 0],
+      [99, 0],
+      [100, 0],
+      [101, 0],
+      [102, 0],
+      [97, 9],
     ])
   })
 })

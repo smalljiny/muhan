@@ -205,11 +205,12 @@ function buildObservedEvent(
  *
  * 반환:
  *   - 활성 투명을 풀었으면 성공·무적 게이트 거부 응답 맨 앞에 `world:unveiled`가 붙는다(#229).
- *   - 성공 → `[combat:attacked, character:stats]`. 대상이 죽었으면 `world:room`을 세 번째로 덧붙인다
+ *   - 성공 → `[combat:attacked, character:stats]`. 대상이 죽었으면 `world:room`을 마지막에 덧붙인다
  *     (D14 — 이벤트 추가가 아니라 발생 지점 추가. 안 보내면 클라 방 목록에 죽은 몬스터가 남는다).
  *     상태 이벤트라 correlationId를 싣지 않는다(progress:trained 선례).
  *   - 공격자가 처치 임무를 받았으면 `character:stats` 바로 뒤, `world:room` 앞에 임무 이벤트를 싣는다. 다른
- *     사람이 받았으면 그 사람의 기여자 통지가 싣는다(monster-kill-quests 스펙 §3.4).
+ *     사람이 받았으면 그 사람의 기여자 통지가 싣는다(monster-kill-quests 스펙 §3.4). 공격자 재조회가 실패해
+ *     `error{internal}`로 끝나면 스탯과 함께 임무 이벤트도 빠진다(지금 조립에서는 닿지 않는다).
  *   - 대상이 죽어 경험치를 받은 기여자 중 **공격자를 뺀** 각자에게는 반환이 아니라 `sendToCharacter`로
  *     `character:stats`를 1건씩(임무를 받았으면 임무 이벤트를 이어) 보낸다(스펙 §3.5·G5). 문서는 사망 seam이 등록한 레지스트리의 최신 문서이고,
  *     미등록 id는 건너뛴다. 처치 직후(공격자 되쓰기 앞) 보내므로 공격자 재조회 실패(internal)와 무관하다. 수령자 id는 `initiateAttack` 직전 `begin()`~`finally` `end()`로 연 오프너 범위

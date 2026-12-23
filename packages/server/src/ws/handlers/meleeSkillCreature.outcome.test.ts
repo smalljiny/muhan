@@ -193,6 +193,7 @@ describe('관찰자 대명사·무기 마모(OQ3·D11)', () => {
   })
 
   it('처치해도 소지품의 shotscur와 전투상태의 숙련 환산값은 그대로다(D11)', () => {
+    // 성장 확정을 연결하지 않은 조립이다. 실제 성장은 `meleeSkillCreature.weaponGrowth.test.ts`가 본다.
     const weapon = makeWeapon()
     const r = arrange('backstab', {
       character: thief(),

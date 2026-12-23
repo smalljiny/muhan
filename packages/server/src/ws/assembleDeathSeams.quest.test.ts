@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Character, CreatureInstance } from 'shared'
 import { composeCharacterFlags } from '../character/flags.js'
 import { assemblePlayerCombatState } from '../combat/assemblePlayerCombatState.js'
-import { proficiencyPercentOf } from '../combat/buildStatContext.js'
+import { BARE_HAND_INDEX, proficiencyPercentOf } from '../combat/buildStatContext.js'
 import { createCombatRegistry } from '../combat/combatRegistry.js'
 import { createCreatureLedgers } from '../combat/creatureLedgers.js'
 import { accumulateDamage } from '../combat/enmity.js'
@@ -282,7 +282,7 @@ describe('처치 임무 — 단일 확정과 전투상태', () => {
   })
 
   it('전투상태는 같은 객체로 남고 숙련과 영역이 새 문서와 같다', () => {
-    const ctx = solo()
+    const ctx = solo({ character: { weaponProficiency: [1_000, 2_000, 30_000, 4_000, 5_000] } })
     const before = ctx.combatRegistry.get('p1')
     const oldWeapon = before?.weapon?.proficiency
     const oldBareHand = before?.bareHandProficiency
@@ -297,9 +297,10 @@ describe('처치 임무 — 단일 확정과 전투상태', () => {
     expect(after).toBe(before)
     expect(ctx.combatRegister).not.toHaveBeenCalled()
     expect(after.weapon?.proficiency).toBe(proficiencyPercentOf(character, index))
-    expect(after.bareHandProficiency).toBe(proficiencyPercentOf(character, 2))
+    expect(after.bareHandProficiency).toBe(proficiencyPercentOf(character, BARE_HAND_INDEX))
     expect(after.realm).toEqual(character.realm)
-    // 양성 전제 — 보상이 환산값을 실제로 바꿨다.
+    // 양성 전제 — 두 칸의 환산값이 서로 다르고, 보상이 둘 다 실제로 바꿨다.
+    expect(after.weapon?.proficiency).not.toBe(after.bareHandProficiency)
     expect(after.weapon?.proficiency).not.toBe(oldWeapon)
     expect(after.bareHandProficiency).not.toBe(oldBareHand)
   })

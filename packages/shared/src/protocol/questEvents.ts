@@ -1,8 +1,8 @@
 import { z } from 'zod'
 
 /**
- * 임무 완료 이벤트 와이어와 원문 문구(quest-completion-rewards 스펙 §3.5, D11). 상태 이벤트라 correlationId를
- * 받지 않는다(strict). 본인에게만 보내고 관찰자에게는 알리지 않는다.
+ * 임무 완료와 "이미 완료했다"는 안내의 이벤트 와이어와 원문 문구(quest-completion-rewards 스펙 §3.5·D11,
+ * monster-kill-quests 스펙 §3.5). 상태 이벤트라 correlationId를 받지 않는다(strict). 본인에게만 보내고 관찰자에게는 알리지 않는다.
  *
  * 완료 갈래마다 원문이 달라 `source`로 가른다. 서버는 값만 보내고 문구는 클라이언트가 `QUEST_TEXT`로 그린다.
  */

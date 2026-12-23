@@ -222,32 +222,32 @@ describe.each(PATHS)('처치 임무 알림 — $name', (path) => {
     expect(savedExperience(h, A)).toBe(start + 2 * (plain - start) + REWARD)
   })
 
-  it.skipIf(path.opensFight)(
-    '다른 사람이 받으면 그 사람에게 스탯 바로 뒤에 보내고 행위자의 응답에는 없다',
-    async () => {
-      const plain = await plainExperience(path, [A, B], B)
-      const h = await scene(path, [A, B])
+  // 싸움을 여는 기술은 이미 싸우는 상대에게 쓰지 못해 행위자가 늘 마지막이다. 다른 사람이 받는 경우가 없다.
+  if (path.opensFight) return
 
-      const events = kill(h, path, FIRST)
+  it('다른 사람이 받으면 그 사람에게 스탯 바로 뒤에 보내고 행위자의 응답에는 없다', async () => {
+    const plain = await plainExperience(path, [A, B], B)
+    const h = await scene(path, [A, B])
 
-      expect(typesOf(events)).toEqual(responseTypes())
-      expect(sentQuests(h)).toEqual([[B, COMPLETED]])
-      expect(sentTypes(h, B)).toEqual([
-        'character:stats',
-        'quest:completed',
-        path.observed,
-        'world:room',
-      ])
-      expect(h.lastSaved(B)?.completedQuests).toEqual([QUEST])
-      expect(savedExperience(h, B)).toBe(plain + REWARD)
-      expect(h.lastSaved(A)?.completedQuests ?? []).toEqual([])
+    const events = kill(h, path, FIRST)
 
-      // 되풀이 처치의 안내도 같은 자리에 같은 사람에게 간다.
-      h.setNow(LATER)
-      h.clearSent()
-      expect(questEvents(kill(h, path, SECOND))).toEqual([])
-      expect(sentQuests(h)).toEqual([[B, ALREADY]])
-      expect(sentTypes(h, B).slice(0, 2)).toEqual(['character:stats', 'quest:alreadyCompleted'])
-    },
-  )
+    expect(typesOf(events)).toEqual(responseTypes())
+    expect(sentQuests(h)).toEqual([[B, COMPLETED]])
+    expect(sentTypes(h, B)).toEqual([
+      'character:stats',
+      'quest:completed',
+      path.observed,
+      'world:room',
+    ])
+    expect(h.lastSaved(B)?.completedQuests).toEqual([QUEST])
+    expect(savedExperience(h, B)).toBe(plain + REWARD)
+    expect(h.lastSaved(A)?.completedQuests ?? []).toEqual([])
+
+    // 되풀이 처치의 안내도 같은 자리에 같은 사람에게 간다.
+    h.setNow(LATER)
+    h.clearSent()
+    expect(questEvents(kill(h, path, SECOND))).toEqual([])
+    expect(sentQuests(h)).toEqual([[B, ALREADY]])
+    expect(sentTypes(h, B).slice(0, 2)).toEqual(['character:stats', 'quest:alreadyCompleted'])
+  })
 })

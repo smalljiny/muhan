@@ -72,7 +72,8 @@ type OffensiveSpell = Extract<CastGateResult, { kind: 'offensive' }>
  * spellCooldownSeconds(class)`를 쓴다. `failed`·`mage-only`·재조회 실패는 대기시간을 걸지 않는다(D6).
  *
  * 반환:
- *   - 성공 → `[magic:cast, character:stats]`, 처치면 `world:room`을 세 번째로 덧붙인다. correlationId 없음.
+ *   - 성공 → `[magic:cast, character:stats]`, 처치면 `world:room`을 마지막에 덧붙인다(시전자가 처치 임무를
+ *     받았으면 그 앞에 임무 이벤트). correlationId 없음.
  *     활성 투명을 풀었으면 성공·대상 거부 응답 맨 앞에 `world:unveiled`가 붙는다(#229).
  *   - 관찰자(시전자 제외)는 `hit`·`self`에서만 `magic:observed`(처치면 뒤이어 `world:room`)를 받는다.
  *   - 게이트·대상 거부 → `error{rule_rejected}`(id 반향). 재조회 실패 → `error{internal}`.
