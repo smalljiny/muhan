@@ -18,6 +18,8 @@ const VERBS: readonly CallableVerb[] = [
   '마셔',
   '읽어',
   '사용',
+  '봐',
+  '따라',
   '가',
   '주문',
 ]

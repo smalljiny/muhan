@@ -4,6 +4,8 @@ import type { ClientCommand } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'
 
 import {
+  callableTargetText,
+  callsTarget,
   castCommandText,
   exitCommandText,
   PLAIN_COMMAND_TEXT,
@@ -88,6 +90,43 @@ describe('targetCommandText', () => {
     expect(texts).toStrictEqual(
       VERBS.map((verb) => `${wholeNameVerbs.includes(verb) ? name : word} ${verb}`),
     )
+  })
+})
+
+// 추천 버튼만 쓰는 동사(web-client-suggestions 스펙 §3.1).
+describe('callableTargetText: 봐와 따라', () => {
+  const names = ['작은 거미', '큰 거미', '작은 쥐']
+
+  it.each<['봐' | '따라', number, string, ClientCommand]>([
+    ['봐', 0, '작은 봐', { type: 'info:query', action: 'look', target: '작은' }],
+    ['봐', 2, '작은 2 봐', { type: 'info:query', action: 'look', target: '작은', ordinal: 2 }],
+    ['따라', 0, '작은 따라', { type: 'group:follow', target: '작은' }],
+    ['따라', 2, '작은 2 따라', { type: 'group:follow', target: '작은', ordinal: 2 }],
+  ])('%s: %i번째 대상은 %s', (verb, index, expected, command) => {
+    const text = callableTargetText(verb, names, index)
+    expect(text).toBe(expected)
+    expect(commandOf(text)).toStrictEqual(command)
+  })
+
+  it.each(['봐', '따라'] as const)('%s: 부를 수 없는 이름은 null이다', (verb) => {
+    expect(callableTargetText(verb, ['30 백금 조각들'], 0)).toBeNull()
+  })
+
+  // 월드 데이터에 이름이 공백뿐인 물건이 있다. `봐`만 보내면 대상이 아니라 방을 본다.
+  it.each(['봐', '따라'] as const)('%s: 공백으로 시작하는 이름은 null이다', (verb) => {
+    expect(callableTargetText(verb, [' '], 0)).toBeNull()
+  })
+})
+
+describe('callsTarget', () => {
+  it('봐는 같은 info:query라도 뜻이 다른 상태를 인정하지 않는다', () => {
+    expect(commandOf('거미 상태')).toStrictEqual({
+      type: 'info:query',
+      action: 'status',
+      target: '거미',
+    })
+    expect(callsTarget('거미 봐', '봐', '거미', 1)).toBe(true)
+    expect(callsTarget('거미 상태', '봐', '거미', 1)).toBe(false)
   })
 })
 
