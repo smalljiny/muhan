@@ -25,7 +25,7 @@ import { createFingerStore } from './finger/fingerStore.js'
 import { VoteRepository } from './repo/voteRepository.js'
 import { FamilyRepository } from './repo/familyRepository.js'
 import { createFamilyStore } from './family/familyStore.js'
-import { createFamilySweep } from './ws/familySweep.js'
+import { startFamilyUpkeep } from './ws/familyUpkeep.js'
 import { systemWallClockMs } from './ws/infoDeps.js'
 import { createMarkCharacterDirty } from './world/markCharacterDirty.js'
 import { SaveEngine } from './save/saveEngine.js'
@@ -278,13 +278,14 @@ async function boot(): Promise<void> {
     playTime: playTimeBinding.slot,
   })
   worldClock.start()
-  familyStore.directory.start((err) => app.log.warn({ err }, '패거리 표 갱신 실패'))
-  const familySweep = createFamilySweep({
-    store: familyStore,
-    liveRegistry,
-    markCharacterDirty: createMarkCharacterDirty(liveWorldDeps.markDirty, now, systemWallClockMs),
-  })
-  familySweep.start((err, target) => app.log.warn({ err, ...target }, '패거리 소속 점검 실패'))
+  const stopFamilyUpkeep = startFamilyUpkeep(
+    {
+      store: familyStore,
+      liveRegistry,
+      markCharacterDirty: createMarkCharacterDirty(liveWorldDeps.markDirty, now, systemWallClockMs),
+    },
+    app.log,
+  )
 
   // graceful shutdown — 받은 명령을 마치고 SaveEngine.shutdown()으로 잔여 dirty를 flush·drain한 뒤 DB 연결을 닫는다.
   // 캐시된 Promise로 idempotent 보장: SIGTERM 중복 도착이나 shutdown 진행 중 재수신 시 같은
@@ -299,8 +300,7 @@ async function boot(): Promise<void> {
         stopIntake: () => {
           app.wsShutdown.markShuttingDown()
           worldClock.stop()
-          familyStore.directory.stop()
-          familySweep.stop()
+          stopFamilyUpkeep()
         },
         convergeSessions: () => app.wsShutdown.converge(),
         closeApp: () =>

@@ -85,23 +85,24 @@ git diff --exit-code "$MB" -- packages/client packages/shared data "$S/ops" "$S/
   Refs #411
   ```
 
-### [ ] Story 2: 명부를 한 번에 읽는다
+### [x] Story 2: 명부를 한 번에 읽는다
 
 - **Type**: tdd
 - **Goal**: 명부 조회와 추방의 이름 찾기가 인원과 무관하게 DB를 두 번만 읽고 결과와 순서는 같다(G3, 스펙 §3.2).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for the batched roster read
+  - [x] T2.1 — Write failing tests for the batched roster read
     - 새 파일 `$S/repo/characterRepository.roster.test.ts`(실 Mongo): 목록에 든 사람만 `_id`, `name`, `class`로 싣고, 삭제된 사람과 없는 id는 빠진다. 빈 목록은 DB를 부르지 않고 빈 배열이다. 명부에 필요 없는 필드가 손상된 문서는 읽히고, 이름이나 직업이 손상된 문서는 거부된다. 구버전 문서도 읽힌다.
     - 새 파일 `$S/family/familyStore.roster.test.ts`: 패거리원이 셋 이상이어도 `listRoster`와 `findMembersByName`이 각각 캐릭터 읽기를 한 번만 부르고, 저장소가 순서를 섞어 돌려줘도 가입 순서로 나온다.
-  - [ ] T2.2 — Add the batched read and use it in the family store
+  - [x] T2.2 — Add the batched read and use it in the family store
     - `$S/repo/characterRepository.ts`에 메서드를 더하고 `$S/family/familyStore.ts`의 `readMembers`와 `FamilyStoreCharacters`를 고친다. 가짜 구현 둘을 맞춘다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/family src/repo/characterRepository src/ws/handlers/family` exit 0
-  - [ ] `git diff --exit-code "$MB" -- "$S/family/familyStore.test.ts"` exit 0
-  - [ ] `grep -n 'findById' packages/server/src/family/familyStore.ts` 출력 0줄(exit 1)
-  - [ ] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다. 회귀 확인용 사례는 구분해 적었다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/family src/repo/characterRepository src/ws/handlers/family` exit 0
+  - [x] `git diff --exit-code "$MB" -- "$S/family/familyStore.test.ts"` exit 0
+  - [x] `grep -n 'findById' packages/server/src/family/familyStore.ts` 출력 0줄(exit 1)
+  - [x] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다. 회귀 확인용 사례는 구분해 적었다
+  - [x] P-F·P-L 통과
+- **Done**: cf199521e2bbc2867069c36abead75c7ded9d9ed
 - **Commit**: `perf(server): 패거리 명부를 한 번에 읽는다`
   ```
   패거리원마다 캐릭터 문서 전체를 따로 읽었다. 명부에 쓰는 세 필드만 한 번에

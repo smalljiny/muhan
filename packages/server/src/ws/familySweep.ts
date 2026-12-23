@@ -10,7 +10,7 @@ const SWEEP_INTERVAL_MS = 60_000
 /** 끝나지 않는 점검 하나를 기다려 건너뛰는 차례 수. 그다음 차례(180초)가 포기한다. */
 const MAX_SKIPPED_TICKS = 2
 
-interface FamilySweepDeps {
+export interface FamilySweepDeps {
   readonly store: FamilyStore
   readonly liveRegistry: LiveCharacterRegistry
   readonly markCharacterDirty: MarkCharacterDirty

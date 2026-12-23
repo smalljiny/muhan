@@ -73,7 +73,7 @@ export interface FamilyStore extends FamilyStoreFamilies {
   readonly tracker: FamilyTracker
 }
 
-/** 부팅 조립 — 주기 갱신은 걸지 않는다. 부팅이 `directory.start`, 종료가 `directory.stop`을 부른다. */
+/** 부팅 조립 — 주기 갱신은 걸지 않는다. 시작과 멈춤은 `ws/familyUpkeep.ts`의 `startFamilyUpkeep`이 맡는다. */
 export function createFamilyStore(
   families: FamilyStoreFamilies,
   characters: FamilyStoreCharacters,
