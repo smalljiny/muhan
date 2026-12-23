@@ -219,7 +219,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 |---|---|
 | `commandLine/interpretSkillCommand.ts`·`interpretCommandLine.ts` | `haste`·`pray`·`power`·`accurate`·`meditate` 다섯 handler를 `skill:selfBuff{ skill: handler }`로 푼다. 입력된 인자는 버린다(D16 — 원본 함수가 `cmnd`를 읽지 않는다). handler 값이 그대로 와이어 `skill` 값이라 해석이 동사 표 조회 한 번이다 |
 | `components/describeSkillEvent.ts`·`describeEvent.ts` | 세 이벤트를 위 문구 표대로 그린다. `describeEvent`는 `describeAccountEvent` 선례대로 위임만 한다. `skill:` 밖의 이벤트는 `undefined` |
-| `transport/errorLifetime.ts`·`components/combatLogFilter.ts` | `skill:selfBuffResult`는 transient 오류를 해제하고, 관찰·만료 이벤트는 해제하지 않는다. 세 이벤트 모두 전투 로그 대상이다 |
+| `transport/errorLifetime.ts`·`components/combatLogFilter.ts` | `skill:selfBuffResult`는 transient 오류를 해제하고, 관찰·만료 이벤트는 해제하지 않는다. 세 이벤트 모두 전투 탭 대상이다 |
 | `commandLine/oracleVerbTable.ts`·`transport/wsClient.ts`·`components/ActionBar.tsx` | 변경 없음. 행동 막대 버튼은 더하지 않는다(D16 — 클래스별 기술이라 모든 사용자에게 버튼 다섯 개를 보이는 것은 맞지 않다) |
 
 ### 골든 fixture
@@ -389,7 +389,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 |---|---|
 | `commandLine/interpretMeleeSkillCommand.ts`·`interpretCommandLine.ts` | `<대상>[ 서수] 동사`(SOV)를 `skill:melee`로 푼다. 로컬 거부는 인자 없음(기술별 원문)과 와이어 범위 밖 서수("그런 …없습니다")뿐이다. 둘째 이후 인자는 버린다. 행동 막대 버튼은 더하지 않는다(D12) |
 | `components/describeMeleeSkillEvent.ts`·`describeSkillEvent.ts`·`describeEvent.ts` | 세 이벤트를 `Record<MeleeSkill, …>` 문구 표로 그린다(원문 공백 보존, `%M이`·`%j`는 이름의 받침으로 고른 조사, 사람 대상 기습 선행은 피해자에게 두 줄). `UNVEIL_TEXT`에 `skill` |
-| `transport/errorLifetime.ts`·`components/combatLogFilter.ts` | `skill:meleeResult`만 transient 오류를 해제하고 세 이벤트 모두 전투 로그 대상이다 |
+| `transport/errorLifetime.ts`·`components/combatLogFilter.ts` | `skill:meleeResult`만 transient 오류를 해제하고 세 이벤트 모두 전투 탭 대상이다 |
 
 ### 결정 (이 토픽 스펙의 번호)
 
@@ -576,7 +576,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 |---|---|
 | `commandLine/interpretTurnCooldownSkillCommand.ts`·`interpretCommandLine.ts` | `magic_stop`·`poison_mon`·`turn`·`absorb` 네 handler를 `skill:turnCooldown`으로 푼다. 로컬 거부는 인자 없음(기술별 원문 "누구의 혈도를 봉쇄하실려구요?"·"누구를 중독시키시려고요?"·"누구에게 주문을 거실려고요?")과 범위 밖 서수("그런 괴물은 존재하지 않습니다.")뿐이고 둘째 이후 인자는 버린다 |
 | `components/describeTurnCooldownSkillEvent.ts`·`describeSkillEvent.ts`·`describeEvent.ts` | 두 이벤트를 `Record<TurnCooldownSkill, …>` 문구 표로 그린다(갈래 → 처치 문구 순, 한 이벤트 = 한 행). `UNVEIL_TEXT`에 `turnCooldown` |
-| `transport/errorLifetime.ts`·`components/combatLogFilter.ts` | `skill:turnCooldownResult`만 transient 오류를 해제하고 두 이벤트 모두 전투 로그 대상이다 |
+| `transport/errorLifetime.ts`·`components/combatLogFilter.ts` | `skill:turnCooldownResult`만 transient 오류를 해제하고 두 이벤트 모두 전투 탭 대상이다 |
 
 ### 제약사항 (대기 공유 기술)
 

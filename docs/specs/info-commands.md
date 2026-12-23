@@ -42,7 +42,7 @@
 | `components/describeLookEvent.ts` | client | 봐 결과와 관찰 통지의 원문 문구 |
 | `components/describeWhoEvent.ts` | client | 누구·사용자검색 결과의 원본 열 배치 문구 |
 | `components/legacyPad.ts` | client | EUC-KR 바이트 폭 `legacyWidth`·`padLegacy`, `%-N.Ns` 자르기 `truncLegacy` |
-| `components/EventLog.tsx` | client | pre-wrap 보존, 체력 막대 행의 색 단계 클래스·인라인 색 |
+| `components/GameLogRow.tsx` | client | pre-wrap 보존, 체력 막대 줄의 색 단계 클래스·인라인 색 |
 
 `infoDeps.ts`와 핸들러는 라우터를 import하지 않는다(순환 방지). 조립은 `commandRegistryDeps.ts`의 `buildGameCommandDeps`가 `assembleInfoDeps(wiring.castDeps, wiring.moveDeps.tryMoveDeps.currentHour, wiring.resolveRoomById)` 한 줄로 하고, `liveWorldWiring.ts`는 바꾸지 않는다(스펙 D4).
 
@@ -293,11 +293,11 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 
 `describeInfoEvent(event, selfCharacterId)`는 look 결과와 `info:observed`를 `describeLookEvent`에 위임한다. 원문은 EUC-KR 원본에서 옮기고 상수마다 원문 줄 번호를 단다. 여러 줄은 한 행에 `\n`으로 잇는다.
 
-- **room**(계획 P3, `display_rom` room.c:551-710 순서): ① `== {name} ==`(빈 이름은 `== 이름 없는 곳 ==`, 방 패널과 같은 라벨) ② 빈 줄 ③ `longDesc`(빈 문자열이면 생략) ④ `[ 출구 : a, b ]`(없으면 `[ 출구 : 없음  ]`, `없음` 뒤 공백 둘) ⑤ 관찰자 본인을 뺀 점유자 `{a, b}님이 서 있습니다.`(0명이면 생략) ⑥ 몬스터 이름 한 줄씩(묶음 없음) ⑦ `{a, b}이/가 놓여져 있습니다.`(0개면 생략).
+- **room**(계획 P3, `display_rom` room.c:551-710 순서): ① `== {name} ==`(빈 이름은 `== 이름 없는 곳 ==`, 머리글, 로그의 방 띠와 같은 문구) ② 빈 줄 ③ `longDesc`(빈 문자열이면 생략) ④ `[ 출구 : a, b ]`(없으면 `[ 출구 : 없음  ]`, `없음` 뒤 공백 둘) ⑤ 관찰자 본인을 뺀 점유자 `{a, b}님이 서 있습니다.`(0명이면 생략) ⑥ 몬스터 이름 한 줄씩(묶음 없음) ⑦ `{a, b}이/가 놓여져 있습니다.`(0개면 생략).
 - **item**: 묘사(빈 문자열 → "특별한 점이 없습니다.") → 광채 줄 → `내용물: a, b.`(빈 배열이면 생략) → `{name}은/는 {무기 문구}` → 내구도 줄.
 - **creature**: 거울 "당신은 거울을 들고 자신을 봅니다." 또는 `당신은 {name}을/를 봅니다.` → 묘사(몬스터 빈 문자열 → "특별한 것은 보이지 않습니다.", 자신·사람 → `{그|그녀}는 {description}서 있습니다.`) → 광채 → 부상 → 적의 → 교전(`{name}과/와`) → `consider` 문구(null이면 생략) → 장비 `[{label}] {name}`(`WEAR_SLOT_ORDER` 순서).
 - **info:observed**: `mirror` → `{actor}이/가 거울을 들고 자신을 바라 봅니다.`, 아니면 `{actor}이/가 {target}을/를 봅니다.`(`target`이 null이면 `누군가`).
-- `info:observed`는 transient 오류를 해제하지 않고(`errorLifetime.ts` `false`) 전투 로그 대상이 아니다(`combatLogFilter.ts` `false`).
+- `info:observed`는 transient 오류를 해제하지 않고(`errorLifetime.ts` `false`) 전투 탭 대상이 아니다(`combatLogFilter.ts` `false`).
 ### 문구 — 누구·사용자검색 (`describeWhoEvent`)
 
 결과 한 건을 줄 배열을 `\n`으로 이은 한 행으로 그린다(W7). 열 폭은 EUC-KR 바이트(`legacyWidth`, 한글 2바이트)로 세고, 직업 `%-4.4s`는 `truncLegacy`로 4바이트까지 자른 뒤 `padLegacy`로 채운다 — "권법가"→"권법", "운영자"→"운영". 폭을 넘기는 글자는 반쪽으로 자르지 않고 통째로 버린다(W6). 원본 줄 끝 공백(`]  `·`%-32s` 채움)은 지우지 않는다. 직업·종족은 shared 카탈로그(`classLabel`·`raceLabel`)로 고르고 범위 밖 코드는 `?`다. 칭호는 `displayTitle`이 그린다. 고른 칭호가 있으면 그것을, 없으면 직업·레벨 칭호(`levelTitle`, 범위 밖 직업은 빈 문자열)를 쓴다. 직업·레벨 칭호의 단계는 `min(7, trunc((trunc((level+3)/4)−1)/3))`(player.c:958-960)다.
@@ -335,11 +335,11 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 
 임무 줄과 무기 숙련은 원본과 같다. 임무 줄은 1번부터 이어서 완료한 개수를 싣고(c4:377-380, [`quests.md`](quests.md)), 무기 숙련은 전투와 같은 환산값을 싣는다(c4:291-296).
 
-### 이벤트 로그 (`EventLog`)
+### 로그 (`GameLogRow`)
 
-- `info:result`는 `MULTILINE_EVENT_TYPES`에 들어 있어 행의 `<code>`에 `white-space: pre-wrap`이 걸린다. 두 줄 안내와 체력 막대의 정렬 공백이 보존된다.
-- status 행의 `<li>`에만 클래스 `hp-bar-<tier>`와 인라인 글자색을 건다(계획 P5). 클라이언트에 스타일시트가 없어 클래스는 계약 훅이고 색은 `HP_BAR_TIER_COLOR`(cyan `darkcyan`, green `green`, yellow `darkgoldenrod`, magenta `darkmagenta`, red `red`)가 맡는다. 원본(`display_status`, creature.c:910-940)은 이름·`[`·`]`를 흰색으로 두고 막대 안의 `=`와 공백만 단계 색으로 칠한다. 이 포트는 스펙 §3.2대로 행 전체에 색을 걸어 type 라벨·이름·괄호까지 같은 색이 된다(원본과의 표시 차이).
-- `info:result`는 transient 오류를 해제하고 전투 로그 대상이 아니다.
+- `info:result`는 `MULTILINE_EVENT_TYPES`에 들어 있어 줄의 `<code>`에 `white-space: pre-wrap`이 걸린다. 두 줄 안내와 체력 막대의 정렬 공백이 보존된다.
+- status 줄의 `<li>`에만 클래스 `hp-bar-<tier>`와 인라인 글자색을 건다(계획 P5). 클래스는 테스트가 단계를 확인하는 훅이고, 색은 `healthTier.ts`의 `HEALTH_TIER_COLOR`가 `tokens.css`의 체력 색 변수로 정한다([`DESIGN.md`](../../DESIGN.md)의 "체력 색"). 원본(`display_status`, creature.c:910-940)은 이름·`[`·`]`를 흰색으로 두고 막대 안의 `=`와 공백만 단계 색으로 칠한다. 이 포트는 스펙 §3.2대로 문장 전체에 색을 걸어 이름·괄호까지 같은 색이 된다(원본과의 표시 차이).
+- `info:result`는 transient 오류를 해제하고 전투 탭 대상이 아니다.
 
 ## 결정
 

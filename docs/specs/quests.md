@@ -103,7 +103,7 @@
 
 ## 와이어
 
-- `quest:completed { source: 'get' | 'getAll' | 'trade' | 'talk', experience: int ≥ 0 }` — 본인에게만 간다. `correlationId`를 싣지 않고 transient 오류를 해제하며 전투 로그 대상이 아니다. 서버는 문구를 보내지 않고 클라이언트가 `QUEST_TEXT[source]`의 문장을 공백으로 이어 한 행으로 그린다.
+- `quest:completed { source: 'get' | 'getAll' | 'trade' | 'talk', experience: int ≥ 0 }` — 본인에게만 간다. `correlationId`를 싣지 않고 transient 오류를 해제하며 전투 탭 대상이 아니다. 서버는 문구를 보내지 않고 클라이언트가 `QUEST_TEXT[source]`의 문장을 공백으로 이어 한 행으로 그린다.
 - `info:result{action:'info'}`의 필수 필드 `questProgress: int 0..128`.
 - 버전 이력은 [`transport-protocol.md`](transport-protocol.md)에 있다.
 

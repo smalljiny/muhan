@@ -115,13 +115,13 @@
 | `철수 사용자정보` | `finger:lookup{name: '철수'}` |
 | 이름 금지 문자를 지운 결과가 비거나 40자 초과 | 로컬 거부 "그런 사용자는 없습니다." |
 
-결과는 줄바꿈으로 이은 여러 줄이다. 머리 줄의 맞춤 공백이 접히지 않도록 `EventLog`의 여러 줄 이벤트에 든다.
+결과는 줄바꿈으로 이은 여러 줄이다. 머리 줄의 맞춤 공백이 접히지 않도록 `GameLogRow`의 여러 줄 이벤트에 든다.
 
 1. `이름 종족 직업` — 종족은 원본 바이트 폭(ASCII 1, 그 밖 2) 25칸 오른쪽 맞춤이고 넘치면 자르지 않는다.
 2. "현재 접속 중 입니다." 또는 "마지막 접속시간: <시각>".
 3. "받은 편지가 없습니다." 또는 "새 편지가 도착한 날짜: <시각>". `mail`이 `null`이면 줄이 없다.
 
-시각은 `formatCtime`(`Www Mmm dd hh:mm:ss yyyy`, `Asia/Seoul`)으로 그린다. 이벤트는 비전투 로그이고, 본인 명령의 성공 결과라 일시 오류를 해제한다.
+시각은 `formatCtime`(`Www Mmm dd hh:mm:ss yyyy`, `Asia/Seoul`)으로 그린다. 이벤트는 전투 탭 대상이 아니고, 본인 명령의 성공 결과라 일시 오류를 해제한다.
 
 ## 원본과의 알려진 차이
 
@@ -166,7 +166,7 @@
 | `packages/server/src/world/liveCharacterEntry.lastSeenAtMs.test.ts` | hydrate가 직전 접속 시각을 라이브에 그대로 남김(F9 위장의 전제) |
 | `packages/server/src/ws/fingerLiveWorld.integration.test.ts` | 실소켓·실 Mongo: 접속 → 종료 → 편지 → 구버전 문서 조회 |
 | `packages/client/src/commandLine/interpretFingerCommand.test.ts`·`.property.test.ts` | 로컬 거부, 이름 정리, 정상 줄이 명령 스키마를 통과함 |
-| `packages/client/src/components/describeFingerEvent.test.ts`·`legacyPad.start.test.ts`·`EventLog.finger.test.tsx` | 줄 조립, 오른쪽 맞춤, 공백·줄바꿈 보존 |
+| `packages/client/src/components/describeFingerEvent.test.ts`·`legacyPad.start.test.ts`·`GameLog.finger.test.tsx` | 줄 조립, 오른쪽 맞춤, 공백·줄바꿈 보존 |
 
 ## 범위 밖
 

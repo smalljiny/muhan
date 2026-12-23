@@ -25,7 +25,7 @@
 | `ops/opsOutput.ts` | server | `ops:*` 공용 출력. 접속 문자열 가리기 `maskedMessage`·`dbErrorLine`, 숨은 문자 드러내기 `nameText`·`escapeHiddenChars` |
 | `commandLine/interpretVoteCommand.ts` | client | 입력란 해석 |
 | `commandLine/composerVote.ts` | client | composer `vote` 갈래 |
-| `components/describeVoteEvent.ts` | client | 이벤트 로그 문구 |
+| `components/describeVoteEvent.ts` | client | 로그 문구 |
 
 ## 원본 판정 표
 
@@ -110,8 +110,8 @@
 | | 그 밖(빈 줄·앞 공백·전각 포함) | "잘못된 선택입니다. 중단합니다."로 끝남 |
 
 - 자리표시는 원문 프롬프트이고, 힌트는 지금 묻는 문항이다. 중단 문구는 배너로 나온다.
-- 이벤트 로그에는 `vote:composing`이 1번 문항 또는 "당신은 이미 투표를 했습니다."로, `vote:recorded`가 "투표를 하였습니다."로 나온다.
-- 이벤트는 비전투 로그이고, 본인 명령의 성공 결과라 일시 오류를 해제한다.
+- 로그에는 `vote:composing`이 1번 문항 또는 "당신은 이미 투표를 했습니다."로, `vote:recorded`가 "투표를 하였습니다."로 나온다.
+- 이벤트는 전투 탭 대상이 아니고, 본인 명령의 성공 결과라 일시 오류를 해제한다.
 - 연결·세션이 바뀔 때의 초기화 같은 공통 규칙은 [`mail.md`](mail.md) §composer 계약을 따른다.
 
 ## 운영 명령 — `ops:vote`
@@ -236,7 +236,7 @@
 | `packages/server/src/world/roomFlags.relect.data.test.ts` | 실데이터의 투표소 방 |
 | `packages/server/src/ws/voteLiveWorld.integration.test.ts` | 실소켓·실 Mongo: 열기 → 확정 → 다시 열기 → 안건 교체 |
 | `packages/client/src/commandLine/composerVote.test.ts`·`.property.test.ts`·`interpretVoteCommand.test.ts`·`interpretCommandLine.vote.property.test.ts` | composer 갈래, 입력란 해석 |
-| `packages/client/src/components/describeVoteEvent.test.ts`·`EventLog.vote.test.tsx`·`packages/client/src/App.vote.test.tsx` | 문구, 공백 보존, 화면 배선 |
+| `packages/client/src/components/describeVoteEvent.test.ts`·`GameLog.vote.test.tsx`·`packages/client/src/App.vote.test.tsx` | 문구, 공백 보존, 화면 배선 |
 
 ## 범위 밖
 

@@ -37,7 +37,7 @@
 | `protocol/shopEvents.ts` | shared | `shop:list`·`shop:result`·`shop:observed` 스키마 |
 | `commandLine/interpretShopCommand.ts` | client | 입력란 문장 → `item:shop` 또는 로컬 거부 |
 | `components/describeShopEvent.ts` | client | 품목·결과·관찰 이벤트의 로그 문구 |
-| `components/EventLog.tsx` | client | `shop:list` 행의 줄바꿈·정렬 공백 보존 |
+| `components/GameLogRow.tsx` | client | `shop:list` 행의 줄바꿈·정렬 공백 보존 |
 
 `liveWorldWiring.ts`에는 `resolveRoomById` 전달만 더하고 조립은 `shopDeps.ts`에 둔다. `ShopHandlerDeps`는 아이템 deps의 구조적 부분집합이라 라우터를 import하지 않는다.
 
@@ -137,7 +137,7 @@
 
 원문을 따르되, 이름 뒤 조사는 원문이 고정 조사로 쓴 자리까지 [이름의 받침으로 고른다](transport-shell.md#이름-뒤-조사). 원문 안쪽 `\n` 조각은 공백 하나로 잇는다.
 
-- 품목: 머리 `상품들:` 뒤에 행 `   <이름>   가격: <price>`를 줄바꿈으로 잇는다. 이름 칸은 원문 `%-30s`대로 EUC-KR 바이트 폭(ASCII 밖 글자는 2칸) 30칸을 채우고, 넘치면 자르지 않는다. `EventLog`가 `shop:list` 행에 `white-space: pre-wrap`을 걸어 줄바꿈과 정렬 공백을 보존한다(`character:options`와 같은 목록).
+- 품목: 머리 `상품들:` 뒤에 행 `   <이름>   가격: <price>`를 줄바꿈으로 잇는다. 이름 칸은 원문 `%-30s`대로 EUC-KR 바이트 폭(ASCII 밖 글자는 2칸) 30칸을 채우고, 넘치면 자르지 않는다. `GameLogRow`가 `shop:list` 행에 `white-space: pre-wrap`을 걸어 줄바꿈과 정렬 공백을 보존한다(`character:options`와 같은 목록).
 - 사: "당신은 {I}을/를 샀습니다"(원문에 마침표가 없다)
 - 팔아: "제가 {I}을/를 사죠." + (lucky면 "오늘은 기분이 좋으니 두배로 드리죠.") + "전당포주인이 당신에게 {n}냥을 줍니다."
 - 가치·가격: "상점주인이 \"{I}이라면/라면 {n}냥  정도는 드릴 수  있어요.\"라고 말합니다."(두 칸 공백은 원문) / "상점주인이 \"{I}을/를 수리하는데 {n}냥이 듭니다.\"라고 말합니다."
@@ -146,7 +146,7 @@
   - 아니면 (downgraded면 "수리점 주인이 \"수리가 다되었네.\"라고 말합니다.") + "수리점 주인이 당신에게 {I}을/를 되돌려 줍니다." + "그것은 거의 새것처럼 보입니다."
 - 관찰: "{M}이/가 {I}을/를 샀습니다." · "{M}이/가 전당포주인에게 {I}을/를 팝니다." · "{M}이/가 {I}의 가치를 알아봅니다." · "{M}이/가 수리를 위해 수리점 주인에게 {I}을/를 건네주었습니다." · "이런 주인이 실수를 했습니다."
 
-`shop:list`·`shop:result`는 본인 조작 결과라 transient 오류를 해제하고, `shop:observed`는 해제하지 않는다. 세 이벤트 모두 전투 로그 대상이 아니다.
+`shop:list`·`shop:result`는 본인 조작 결과라 transient 오류를 해제하고, `shop:observed`는 해제하지 않는다. 세 이벤트 모두 전투 탭 대상이 아니다.
 
 ## 몬스터 상점 (선택·구입)
 
@@ -170,7 +170,7 @@ MPURIT(36) 몬스터가 파는 물건을 `선택`으로 보고 `구입`으로 �
 | `protocol/merchantEvents.ts`·`protocol/commands.ts` | shared | `merchant:list`·`merchant:result`·`merchant:observed` 스키마, `item:merchant` 명령과 `merchantActionSchema` |
 | `commandLine/interpretMerchantCommand.ts` | client | 입력란 문장 → `item:merchant` 또는 로컬 거부 |
 | `components/describeMerchantEvent.ts` | client | 선택 목록·구입 결과·관찰 이벤트의 로그 문구 |
-| `components/legacyPad.ts`·`components/EventLog.tsx` | client | 이름 칸 EUC-KR 폭 맞춤, `merchant:list` 행의 줄바꿈·정렬 공백 보존 |
+| `components/legacyPad.ts`·`components/GameLogRow.tsx` | client | 이름 칸 EUC-KR 폭 맞춤, `merchant:list` 행의 줄바꿈·정렬 공백 보존 |
 
 `liveWorldWiring.ts`는 묶음의 선택 필드 `objectTemplates`를 받아 wiring 출력에 싣고(미지정이면 빈 인덱스), `assembleMerchantDeps`가 이를 소비한다. 부팅(`index.ts`)이 한 번 로드한 같은 템플릿 인덱스를 넘긴다. `merchantDeps`·`merchantCommand`는 라우터를 import하지 않는다(문 명령·방 상점과 같은 순환 방지).
 
@@ -245,11 +245,11 @@ MPURIT(36) 몬스터가 파는 물건을 `선택`으로 보고 `구입`으로 �
 
 원문을 따르되 이름 뒤 조사는 받침으로 고른다(방 상점과 같다).
 
-- 선택: 머리 "{M}의 물건들:" 뒤에 행 "{n}) {이름}    {가격}냥" 또는 "{n}) 매진."을 줄바꿈으로 잇는다. n은 매진 칸을 포함한 슬롯 순서(1부터)다. 이름 칸은 원문 `%-22s`대로 EUC-KR 바이트 폭(`padLegacy`) 22칸을 채우고 넘치면 자르지 않는다. 원문 끝의 빈 줄은 로그 행 구분이 대신한다. `EventLog`가 `merchant:list` 행에 `pre-wrap`을 걸어 줄바꿈과 정렬 공백을 보존한다.
+- 선택: 머리 "{M}의 물건들:" 뒤에 행 "{n}) {이름}    {가격}냥" 또는 "{n}) 매진."을 줄바꿈으로 잇는다. n은 매진 칸을 포함한 슬롯 순서(1부터)다. 이름 칸은 원문 `%-22s`대로 EUC-KR 바이트 폭(`padLegacy`) 22칸을 채우고 넘치면 자르지 않는다. 원문 끝의 빈 줄은 로그 행 구분이 대신한다. `GameLogRow`가 `merchant:list` 행에 `pre-wrap`을 걸어 줄바꿈과 정렬 공백을 보존한다.
 - 구입 결과: "당신은 {M}에게 {amt}냥을 줍니다." + "{M}이/가 \"고맙습니다. 여기 {I}이/가 있습니다.\"라고 말합니다."
 - 관찰: "{행위자}이/가 {M}에게 {I}을/를 구입할 돈 {amt}냥을 줍니다."
 
-`merchant:list`·`merchant:result`는 본인 조작 결과라 transient 오류를 해제하고, `merchant:observed`는 해제하지 않는다. 세 이벤트 모두 전투 로그 대상이 아니다.
+`merchant:list`·`merchant:result`는 본인 조작 결과라 transient 오류를 해제하고, `merchant:observed`는 해제하지 않는다. 세 이벤트 모두 전투 탭 대상이 아니다.
 
 ## 제약사항
 

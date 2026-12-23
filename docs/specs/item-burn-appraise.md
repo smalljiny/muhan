@@ -122,7 +122,7 @@ info:result { action: 'appraise', item, shotscur: int,
 ```
 
 - 결과는 상태 이벤트라 correlationId를 싣지 않는다. 거부는 `error{rule_rejected, 원문, correlationId: id}`다.
-- `item:incinerated`는 transient 오류를 해제하고 `item:incinerateObserved`는 해제하지 않는다. 둘 다 전투 로그 대상이 아니다. 감정 결과는 기존 `info:result` 분류를 쓴다.
+- `item:incinerated`는 transient 오류를 해제하고 `item:incinerateObserved`는 해제하지 않는다. 둘 다 전투 탭 대상이 아니다. 감정 결과는 기존 `info:result` 분류를 쓴다.
 - 기존 `item:burned`(착용·무장 게이트가 물건을 태운 결과)는 바꾸지 않았다(D3).
 
 ## 입력란 해석
@@ -158,7 +158,7 @@ info:result { action: 'appraise', item, shotscur: int,
 특성 : <항목, 항목>. | 특성 : 특성 없음.
 ```
 
-태워 문구는 원본의 `\n` 구분 대신 한 행에 공백으로 잇는다(두 이벤트는 `EventLog.tsx`의 pre-wrap 대상이 아니다). 음수 보정은 원본처럼 `(+-3)`이 된다.
+태워 문구는 원본의 `\n` 구분 대신 한 행에 공백으로 잇는다(두 이벤트는 `GameLogRow.tsx`의 pre-wrap 대상이 아니다). 음수 보정은 원본처럼 `(+-3)`이 된다.
 
 ## 원본과의 알려진 차이
 

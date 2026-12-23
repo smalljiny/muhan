@@ -216,22 +216,23 @@ grep -rnE '#[0-9A-Fa-f]{6}|#[0-9A-Fa-f]{3}\b' packages/client/src --include='*.c
   Refs #455
   ```
 
-### [ ] Story 7: 모바일 배치
+### [x] Story 7: 모바일 배치
 
 - **Type**: tdd
 - **Goal**: 1080px 이하에서 한 단이고 패널을 아래에서 연다(G4, 스펙 §3.4).
 - **Tasks**:
-  - [ ] T7.1 — Write failing tests for the bottom panels
+  - [x] T7.1 — Write failing tests for the bottom panels
     - 열기, 닫기 버튼, Esc, 연 버튼으로 돌아가는 초점, 한 번에 하나만 열리는 것을 본다.
-  - [ ] T7.2 — Add the mobile summary, exit row and bottom panels
-  - [ ] T7.3 — Add end-to-end checks for both viewports and requests
+  - [x] T7.2 — Add the mobile summary, exit row and bottom panels
+  - [x] T7.3 — Add end-to-end checks for both viewports and requests
     - 스펙 §3.6의 배치와 외부 요청을 본다. 외부 요청은 모든 요청의 origin을 모아 앱의 것이 아닌 것이 0건인지 본다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T7.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 390×844에서 찍은 화면 사진(패널을 닫은 것, 방, 나)이 로컬 폴더에 있고 버튼 높이가 44px 이상이다
-  - [ ] 새 e2e 사례가 두 화면 크기와 외부 요청 0건을 단언한다. 로컬에서 돌리지 못했으면 그렇게 적고 CI에서 확인한다
-  - [ ] P-F·P-L·P-C 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T7.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 390×844에서 찍은 화면 사진(패널을 닫은 것, 방, 나)이 로컬 폴더에 있고 버튼 높이가 44px 이상이다
+  - [x] 새 e2e 사례가 두 화면 크기와 외부 요청 0건을 단언한다. 로컬에서 돌리지 못했으면 그렇게 적고 CI에서 확인한다
+  - [x] P-F·P-L·P-C 통과
+- **Done**: 1e2bb90d344e84c3e72940f98cf3163636bfa113
 - **Commit**: `feat(client): 좁은 화면에서 패널을 아래에서 연다`
   ```
   Refs #455
