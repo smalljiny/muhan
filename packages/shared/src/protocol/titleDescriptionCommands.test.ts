@@ -150,7 +150,7 @@ describe('TITLE_DESCRIPTION_TEXT 원문', () => {
     ['D3 command12.c:487-490', T.descriptionTooLong, '묘사가 너무 깁니다.'], // command12.c:487-490
     ['D2 command12.c:480-485', T.descriptionCleared, '당신은 서 있습니다.'], // command12.c:480-485
     ['T1 alias.c:331', T.titleCurrent('검객', '철수'), '당신은 검객 철수입니다.'], // alias.c:331
-    ['T3 alias.c:344', T.titleChanged('검객', '철수'), '당신은 이제부터 검객 철수입니다.'], // alias.c:344
+    ['T4 alias.c:344', T.titleChanged('검객', '철수'), '당신은 이제부터 검객 철수입니다.'], // alias.c:344
     ['X3 alias.c:368', T.titleChanged('무사', '철수'), '당신은 이제부터 무사 철수입니다.'], // alias.c:368
     ['D5 command12.c:496', T.descriptionSet('웃으며 '), '당신은 이제부터 웃으며 서 있습니다.'], // command12.c:496
   ])('%s', (_row, actual, expected) => {

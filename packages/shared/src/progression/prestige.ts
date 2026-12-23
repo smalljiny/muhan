@@ -13,9 +13,8 @@ import { resolveHpMax, resolveMpMax } from './maxResolvers.js'
  * ## 담당 밖 (다른 시스템 담당)
  * - **gold 차감**: 원본은 승급 시 goldneeded를 차감하지만, 비용 게이트·차감은 train 담당이다.
  *   prestige는 순수 class/level/experience/vitals 전이만 담당한다.
- * - **dice(ndice/sdice/pdice=4)**: 초인의 4d4+4 데미지는 combat 라이브 변환(#82
- *   PlayerCombatState) 담당이며 characterSchema에 dice 필드가 없다. progression은 class 전이만
- *   담당하고 dice는 담당하지 않는다.
+ * - **dice(ndice/sdice/pdice)**: 원본은 초인 승급 때만 주사위를 4·4·4로 대입한다(command7.c:628-630).
+ *   포트는 저장 필드가 없고 초인의 맨손 전투가 `class_stats`의 5·5·5를 쓴다.
  * - **가족/소셜(edit_member PFAMIL)·broadcast(I/O)**: progression 무관, skip.
  *
  * ## vitals 정책 (D4 예외 — 풀회복)

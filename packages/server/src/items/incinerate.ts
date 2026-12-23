@@ -19,7 +19,10 @@ import { ONEWEV, ONOBUN } from './flags.js'
 
 /** 원문 문구 표(§1.1.1 1·4~7행). 끝 문장부호를 보존한다(D4). */
 export const INCINERATE_TEXT = {
-  /** command2.c:1704 */
+  /**
+   * command2.c:1704. 서버는 보내지 않는다. 빈 대상은 입력란(interpretIncinerateCommand.ts)이 같은 문구로
+   * 막고 와이어도 거부한다. 원문 대조용이다.
+   */
   noTarget: '무엇을 태우시려구요?',
   /** command2.c:1721 */
   notCarried: '당신은 그런것을 갖고 있지 않습니다.',

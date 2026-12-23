@@ -163,7 +163,8 @@ const lookResultSchema = z.discriminatedUnion('kind', [
   lookCreatureResultSchema,
 ])
 
-// 누구 결과의 접속자 한 명(info-who-list 스펙 §3.3) — 직업·종족·칭호 문구는 클라이언트가 정수 코드로 그린다.
+// 누구 결과의 접속자 한 명(info-who-list 스펙 §3.3) — 직업·종족 문구는 클라이언트가 정수 코드로 그린다.
+// title은 고른 칭호 원문이고 고르지 않았으면 키가 없다. 칭호는 displayTitle이 그리며, 없으면 직업·레벨로 그린다.
 // marked는 대상이 PDMINV 또는 PINVIS라 (*)를 붙이는지다. familyId 0("패거리 없음")은 null이고,
 // familyName은 번호를 표에서 찾지 못할 때도 null이다.
 const whoPlayerSchema = z.strictObject({
@@ -186,6 +187,7 @@ const whoResultSchema = z.strictObject({
 })
 
 // 사용자검색 결과 — 한 명의 저장 이름·성별·레벨·직업·종족.
+// title은 고른 칭호 원문이고 고르지 않았으면 키가 없다. 그리기는 displayTitle이 한다.
 const whoisResultSchema = z.strictObject({
   type: z.literal('info:result'),
   action: z.literal('whois'),

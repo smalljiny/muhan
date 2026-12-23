@@ -123,16 +123,16 @@ const JUDGE_ROWS: readonly Row[] = [
   [':973 U5 레벨 128은 상한이 없다', { hpMaxBonus: 1200, level: 128 }, 'hp', vital('hp', 5)],
   [':973 U5 도력 가산분은 보지 않는다', { mpMaxBonus: 1400 }, 'hp', vital('hp', 5)],
   // U7
-  [':993 U7 최대 도력 1999', { mpMaxBonus: 1399 }, 'mp', vital('mp', 5)],
-  [':993 U7 최대 도력 2000', { mpMaxBonus: 1400 }, 'mp', reject('mp-capped')],
+  [':992 U7 최대 도력 1999', { mpMaxBonus: 1399 }, 'mp', vital('mp', 5)],
+  [':992 U7 최대 도력 2000', { mpMaxBonus: 1400 }, 'mp', reject('mp-capped')],
   [
-    ':993 U7 최대 도력 1900 + 잠력격발',
+    ':992 U7 최대 도력 1900 + 잠력격발',
     { mpMaxBonus: 1300, ...UP_DMG_ACTIVE },
     'mp',
     reject('mp-capped'),
   ],
-  [':993 U7 레벨 128은 상한이 없다', { mpMaxBonus: 1400, level: 128 }, 'mp', vital('mp', 5)],
-  [':993 U7 체력 가산분은 보지 않는다', { hpMaxBonus: 1200 }, 'mp', vital('mp', 5)],
+  [':992 U7 레벨 128은 상한이 없다', { mpMaxBonus: 1400, level: 128 }, 'mp', vital('mp', 5)],
+  [':992 U7 체력 가산분은 보지 않는다', { hpMaxBonus: 1200 }, 'mp', vital('mp', 5)],
   // U9 — 능력치 상한보다 먼저다
   [
     ':1012 U9 경험치 101,999,999',
@@ -179,7 +179,7 @@ describe('judgeStatUpgrade — command11.c 대조 표', () => {
   })
 })
 
-/** 체력·도력 대칭 — U6(:978)과 U8(:998). */
+/** 체력·도력 대칭 — U6(:978)과 U8(:997). */
 const VITALS = [
   {
     row: ':978 U6 체력',
@@ -191,7 +191,7 @@ const VITALS = [
     otherCurrent: 'mpCurrent',
   },
   {
-    row: ':998 U8 도력',
+    row: ':997 U8 도력',
     target: 'mp',
     bonus: 'mpMaxBonus',
     current: 'mpCurrent',

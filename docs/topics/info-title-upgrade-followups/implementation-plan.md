@@ -82,22 +82,23 @@ git diff --name-only "$MB" -- data packages/shared/src/schema packages/shared/sr
   Refs #369
   ```
 
-### [ ] Story 2: 칭호·묘사 확인 줄의 공백을 보존한다
+### [x] Story 2: 칭호·묘사 확인 줄의 공백을 보존한다
 
 - **Type**: tdd
 - **Goal**: 확인 줄이 연속 공백을 그대로 보여 주고, 비어 있지 않은 묘사의 건강 화면을 테스트가 고정한다(G2, G4, 스펙 §3.3·§3.4).
 - **Tasks**:
-  - [ ] T2.1 — Write the failing whitespace tests for title and description rows
+  - [x] T2.1 — Write the failing whitespace tests for title and description rows
     - 새 파일 `packages/client/src/components/EventLog.title.test.tsx`에서 `character:title`과 `character:described` 행의 `<code>`가 `pre-wrap`이고 문구의 연속 공백이 그대로인 것을 본다.
-  - [ ] T2.2 — Preserve whitespace for both events
+  - [x] T2.2 — Preserve whitespace for both events
     - `packages/client/src/components/EventLog.tsx`의 `MULTILINE_EVENT_TYPES`에 두 이벤트를 까닭을 적은 주석과 함께 더한다.
-  - [ ] T2.3 — Cover a non-empty description on the health sheet
+  - [x] T2.3 — Cover a non-empty description on the health sheet
     - `packages/client/src/components/describeStatusSheet.test.ts`에 스펙 §3.4의 사례를 더한다(회귀 확인용).
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T2.1의 두 사례가 T2.2 전에 실패한 기록이 로컬 폴더에 있다
-  - [ ] T2.3의 사례가 `describeStatusSheet.ts`에서 묘사를 `trim()`하도록 잠시 바꾼 코드에서 실패한 기록이 로컬 폴더에 있다. 바꾼 코드는 되돌렸다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T2.1의 두 사례가 T2.2 전에 실패한 기록이 로컬 폴더에 있다
+  - [x] T2.3의 사례가 `describeStatusSheet.ts`에서 묘사를 `trim()`하도록 잠시 바꾼 코드에서 실패한 기록이 로컬 폴더에 있다. 바꾼 코드는 되돌렸다
+  - [x] P-F·P-L 통과
+- **Done**: b3fc964d69348cb04307e519312d3cd288c54357
 - **Commit**: `fix(client): 칭호와 묘사 확인 줄의 연속 공백을 그대로 보여 준다`
   ```
   원본은 확인 문구를 공백까지 그대로 찍는다. 비어 있지 않은 묘사가 건강
