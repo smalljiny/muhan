@@ -109,22 +109,23 @@ git diff --exit-code "$MB" -- data "$S/bank" "$S/family" "$S/combat" "$S/world" 
   Refs #394
   ```
 
-### [ ] Story 3: 직업전환의 전제를 검사한다
+### [x] Story 3: 직업전환의 전제를 검사한다
 
 - **Type**: tdd
 - **Goal**: 경험치가 모자란 입력을 거부하고 전투 중 전환을 테스트가 고정한다(G3, G4, 스펙 §3.3).
 - **Tasks**:
-  - [ ] T3.1 — Write tests for the experience guard and a change during combat
+  - [x] T3.1 — Write tests for the experience guard and a change during combat
     - 직업전환 순수 함수 테스트: 경험치 99,999는 `RangeError`이고 100,000은 통과해 경험치 0이 된다. 입력 객체는 바뀌지 않는다.
     - `$S/ws/handlers/classChange.test.ts`: 전투상태의 체력과 도력이 새 최대치보다 크면 결과, 라이브 문서, 전투상태가 모두 새 최대치이고, 전투상태의 직업과 레벨이 새 값이다. 회귀 확인용이다.
-  - [ ] T3.2 — Reject a class change without enough experience
+  - [x] T3.2 — Reject a class change without enough experience
     - `$S/progression/classChange.ts`의 `applyClassChange` 첫머리에 검사를 두고 JSDoc을 맞춘다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/progression/classChange src/ws/handlers/classChange` exit 0
-  - [ ] 전투 중 사례가 지키는 코드를 잠깐 바꾸면 실패하는 것을 기록하고 되돌렸다(기록은 로컬 폴더)
-  - [ ] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다. 회귀 확인용 사례는 구분해 적었다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/progression/classChange src/ws/handlers/classChange` exit 0
+  - [x] 전투 중 사례가 지키는 코드를 잠깐 바꾸면 실패하는 것을 기록하고 되돌렸다(기록은 로컬 폴더)
+  - [x] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다. 회귀 확인용 사례는 구분해 적었다
+  - [x] P-F·P-L 통과
+- **Done**: dd84012d4c7e7bebc98bc9aad6928be86aff4869
 - **Commit**: `fix(server): 경험치가 모자란 직업전환 적용을 거부한다`
   ```
   전제를 주석으로만 두어, 어기면 음수 경험치가 저장될 수 있었다.
