@@ -131,29 +131,30 @@ P-T 밖의 단언이 깨지거나, 다른 제품 코드를 고쳐야 하거나, 
   Refs #459
   ```
 
-### [ ] Story 4: 명령을 기록하고 로그에 그린다
+### [x] Story 4: 명령을 기록하고 로그에 그린다
 
 - **Type**: tdd
 - **Goal**: 기록한 명령이 이벤트와 순서대로 `>` 줄로 보인다(G1, 스펙 §3.1).
 - **Tasks**:
-  - [ ] T4.1 — Write failing tests for the command buffer and the merged order
+  - [x] T4.1 — Write failing tests for the command buffer and the merged order
     - 번호, 상한, 앞선 명령 빼기, 재연결, 세 탭과 채널 표시를 본다.
-  - [ ] T4.2 — Record commands in the client snapshot
+  - [x] T4.2 — Record commands in the client snapshot
     - `wsClient.ts`에 `commands`와 `logCommand`를 더한다.
-  - [ ] T4.3 — Merge commands into the log items
+  - [x] T4.3 — Merge commands into the log items
     - `gameLogRows.ts`가 두 배열을 번호 순서로 합치고 Story 2의 함수가 명령 줄도 센다. 방 띠의 판정은 바꾸지 않는다.
-  - [ ] T4.4 — Draw the command row
+  - [x] T4.4 — Draw the command row
     - 새 컴포넌트로 그리고 메모한다. 색은 `GameLog.module.css`에 토큰으로 더한다. `GameScreen.tsx`가 `commands`를 넘긴다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T4.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 이벤트가 상한에 차면 남은 첫 이벤트보다 앞선 명령이 빠진다는 단언이 있다
-  - [ ] `logCommand`가 `events` 배열의 참조를 바꾸지 않는다는 단언이 있다
-  - [ ] 명령 줄이 `전체` 탭에만 있고, 스크린 리더용 글 `명령`이 있다는 단언이 있다
-  - [ ] 명령 줄이 붙을 때 바닥이면 따라가고 40px보다 위면 그대로라는 단언이 있다
-  - [ ] 새 이벤트가 와도 이미 그린 명령 줄이 다시 그려지지 않는다는 단언이 있다
-  - [ ] 두 `world:room` 사이에 명령 줄이 있어도 방 띠의 항목이 명령이 없을 때와 같다는 단언이 있다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T4.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 이벤트가 상한에 차면 남은 첫 이벤트보다 앞선 명령이 빠진다는 단언이 있다
+  - [x] `logCommand`가 `events` 배열의 참조를 바꾸지 않는다는 단언이 있다
+  - [x] 명령 줄이 `전체` 탭에만 있고, 스크린 리더용 글 `명령`이 있다는 단언이 있다
+  - [x] 명령 줄이 붙을 때 바닥이면 따라가고 40px보다 위면 그대로라는 단언이 있다
+  - [x] 새 이벤트가 와도 이미 그린 명령 줄이 다시 그려지지 않는다는 단언이 있다
+  - [x] 두 `world:room` 사이에 명령 줄이 있어도 방 띠의 항목이 명령이 없을 때와 같다는 단언이 있다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 784d1afe9c09cf2b4db85143c7178b840c0fa72e
 - **Commit**: `feat(client): 로그에 내가 한 명령을 남기는 줄을 만든다`
   ```
   Refs #459

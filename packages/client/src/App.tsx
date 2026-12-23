@@ -62,6 +62,13 @@ export function App({ socketFactory }: AppProps = {}) {
     },
     [client],
   )
+  // 입력줄에서 받은 명령을 친 그대로 로그에 남긴다. 해석하지 못하거나 거부할 줄도 남기고 빈 줄은 남기지 않는다.
+  const acceptCommandLine = useCallback(
+    (text: string) => {
+      if (text.trim() !== '') client.logCommand(text)
+    },
+    [client],
+  )
   // 편지 쓰기 composer(post-office-mail OQ6) — 쓰기 허락 이벤트로 열리고, 연결·단계·캐릭터가 바뀌면 버린다.
   const composer = useComposer({
     events: snapshot.events,
@@ -76,6 +83,7 @@ export function App({ socketFactory }: AppProps = {}) {
   const submitCommandLine = useCommandQueue({
     aliases: snapshot.aliases,
     active: snapshot.status === 'ready' && entered && !composer.active,
+    onAccept: acceptCommandLine,
     run: runCommandLine,
   })
   const actions = useGameActions(client)
