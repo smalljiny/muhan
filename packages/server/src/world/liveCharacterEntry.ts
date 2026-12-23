@@ -96,6 +96,12 @@ import { overlayPendingObjects } from './overlayPendingObjects.js'
  *    실으므로, 그 전에 크래시해도 저장소는 옛 `until`·옛 `lastSeenTick` 쌍을 유지해 다음 hydrate가
  *    같은 보정을 다시 한다.
  *  - 이동 규칙(대상 필드·무기한 센티널)은 `character/timerShift.ts`가 정하고 연결 계층이 주입한다(D11).
+ *
+ * ## 낡음 판정 (#421)
+ * hydrate가 읽는 사이 다른 세션이 들어왔다 나가면 손에 쥔 결과는 그 세션의 변경을 모른다. 캐릭터별 종결
+ * 횟수를 `release`가 레지스트리에서 지우는 동기 구간에서 올리고, hydrate가 선형화 구간에서 읽은 횟수를
+ * 결과와 짝짓는다. `isFresh`는 라이브에 있거나 짝이 지금 횟수와 같을 때만 참이다. `captureRelease`는
+ * 콜백 안에서 종결된 캐릭터의 마지막 엔트리를 돌려준다.
  */
 
 /**
@@ -199,6 +205,26 @@ export interface LiveCharacterEntry {
    */
   place(live: LiveCharacter): LiveCharacter
   release(characterId: string): void
+  /**
+   * `live`로 배치해도 되는지 답한다 — 그 캐릭터가 라이브에 있으면(기준은 라이브 엔트리다) 참, 없으면
+   * hydrate가 돌려준 객체이고 그 읽기 뒤에 종결이 없었을 때만 참이다.
+   */
+  isFresh(live: LiveCharacter): boolean
+  /**
+   * `run`을 동기로 실행하고, 그 안에서 `characterId`가 종결됐으면 지우기 직전에 등록돼 있던 엔트리를
+   * `released`로 준다. `run`이 던지면 그대로 던진다. `run`이 반환한 뒤의 종결은 잡지 않는다.
+   */
+  captureRelease<T>(
+    characterId: string,
+    run: () => T,
+  ): { readonly result: T; readonly released: LiveCharacter | undefined }
+}
+
+/** 진행 중인 `captureRelease` 한 건. 중첩되면 `outer`로 바깥 호출을 잇는다. */
+interface ReleaseCapture {
+  readonly characterId: string
+  readonly outer: ReleaseCapture | undefined
+  released: LiveCharacter | undefined
 }
 
 /**
@@ -275,11 +301,23 @@ function toActor(character: Character): MoveActor {
 }
 
 export function createLiveCharacterEntry(deps: LiveCharacterEntryDeps): LiveCharacterEntry {
+  // 지우지 않는다 — 0으로 돌아가면 진행 중인 읽기가 다시 최신으로 보인다. 크기는 캐릭터 수로 제한된다.
+  const releaseCounts = new Map<string, number>()
+  // 엔트리 객체가 키인 WeakMap이라 배치되지 않고 버려진 결과는 메모리에 남지 않는다.
+  const readCounts = new WeakMap<LiveCharacter, number>()
+  let capture: ReleaseCapture | undefined
+
+  const releaseCountOf = (characterId: string): number => releaseCounts.get(characterId) ?? 0
+  const pairWithCount = (live: LiveCharacter, count: number): LiveCharacter => {
+    readCounts.set(live, count)
+    return live
+  }
+
   return {
     async hydrate(characterId) {
       // D-G 1: 재접속은 재로드하지 않는다. 등록된 엔트리를 그대로 반환한다.
       const existing = deps.liveRegistry.get(characterId)
-      if (existing !== undefined) return existing
+      if (existing !== undefined) return pairWithCount(existing, releaseCountOf(characterId))
 
       // 금화 fence 해제 대기 — 선형화 구간 **앞**이다. fence 중 커밋될 금화는 아직 pending·저장소 어디에도
       // 없으므로, 기다리지 않고 읽으면 커밋 전 금화로 엔트리를 만들어 다음 flush가 커밋을 되돌린다.
@@ -288,7 +326,7 @@ export function createLiveCharacterEntry(deps: LiveCharacterEntryDeps): LiveChar
       // 대기 중 다른 경로(겹친 hydrate의 place 등)로 등록됐으면 그 엔트리를 쓴다(D-G 1) — 재로드하면
       // 그 엔트리의 미영속 라이브 변경을 디스크 문서로 덮는다.
       const registered = deps.liveRegistry.get(characterId)
-      if (registered !== undefined) return registered
+      if (registered !== undefined) return pairWithCount(registered, releaseCountOf(characterId))
 
       // 선형화 지점(§8.5): pending 조회를 **동기로 먼저** 끝낸다. findById를 await한 뒤에 읽으면
       // 그 사이 in-flight write가 ack되어 pending이 사라지고, 이미 낡은 문서를 손에 쥔 채 "미영속
@@ -297,6 +335,8 @@ export function createLiveCharacterEntry(deps: LiveCharacterEntryDeps): LiveChar
       // ack된 upsert·툼스톤이 pending에서도 사라지고 이미 낡은 인벤 조회 결과에도 없어 같은 창이 열린다.
       const pending = deps.peekPendingCharacter(characterId)
       const pendingObjects = deps.peekPendingObjects()
+      // 종결 횟수도 같은 동기 구간에서 읽는다 — 뒤에 읽으면 조회 중의 종결을 놓친다.
+      const readCount = releaseCountOf(characterId)
 
       const stored = await deps.characterRepo.findById(characterId)
       if (stored === null) {
@@ -330,10 +370,11 @@ export function createLiveCharacterEntry(deps: LiveCharacterEntryDeps): LiveChar
           { characterId, orphanRoom: character.currentRoom, fallback: DEFAULT_START_ROOM },
           'hydrate: currentRoom orphan — DEFAULT_START_ROOM으로 폴백',
         )
-        return { character: { ...character, currentRoom: DEFAULT_START_ROOM }, inventory }
+        const relocated = { ...character, currentRoom: DEFAULT_START_ROOM }
+        return pairWithCount({ character: relocated, inventory }, readCount)
       }
 
-      return { character, inventory }
+      return pairWithCount({ character, inventory }, readCount)
     },
 
     place(live) {
@@ -375,7 +416,32 @@ export function createLiveCharacterEntry(deps: LiveCharacterEntryDeps): LiveChar
         room.occupants.delete(characterId)
         deps.onRoomLeft(room, actor)
       }
+      // 위 훅이 엔트리를 교체 등록했을 수 있어 지우기 직전에 다시 읽는다.
+      const last = deps.liveRegistry.get(characterId)
+      if (last === undefined) return
       deps.liveRegistry.remove(characterId)
+      releaseCounts.set(characterId, releaseCountOf(characterId) + 1)
+      for (let c = capture; c !== undefined; c = c.outer) {
+        if (c.characterId === characterId) c.released = last
+      }
+    },
+
+    isFresh(live) {
+      const characterId = live.character._id
+      if (deps.liveRegistry.has(characterId)) return true
+      return readCounts.get(live) === releaseCountOf(characterId)
+    },
+
+    captureRelease(characterId, run) {
+      const outer = capture
+      const current: ReleaseCapture = { characterId, outer, released: undefined }
+      capture = current
+      try {
+        const result = run()
+        return { result, released: current.released }
+      } finally {
+        capture = outer
+      }
     },
   }
 }

@@ -174,7 +174,13 @@ describe('buildSessionLiveWorld', () => {
     const live: LiveCharacter = { character, inventory: [] }
     const hydrate = vi.fn(() => Promise.resolve(live))
     const place = vi.fn((l: LiveCharacter) => l)
-    const entry: LiveCharacterEntry = { hydrate, place, release: vi.fn() }
+    const entry: LiveCharacterEntry = {
+      hydrate,
+      place,
+      release: vi.fn(),
+      isFresh: () => true,
+      captureRelease: (_characterId, run) => ({ result: run(), released: undefined }),
+    }
     const rooms = new Map<number, RoomNode>([
       [12, makeRoom(12, ['위'], { occupants: new Set(['char-1']) })],
     ])
