@@ -40,8 +40,12 @@ function findSchemes(text: string): readonly SchemeRange[] {
   }))
 }
 
+/** 공백류 하나. `\s`는 BOM(U+FEFF)도 공백으로 보지만 BOM은 이어진 글자로 다룬다. */
+const SPACE = /[^\S\ufeff]/
+const SPACE_RUN = new RegExp(`${SPACE.source}+`, 'g')
+
 /** 스킴 뒤에 가릴 것이 없는 모양 — 공백이나 끝, 또는 닫는 따옴표와 그 뒤의 공백·구두점·끝. */
-const NOTHING_TO_MASK = /^(?:["'](?:[\s,.;:)\]}]|$)|\s|$)/
+const NOTHING_TO_MASK = new RegExp(`^(?:["'](?:${SPACE.source}|[,.;:)\\]}]|$)|${SPACE.source}|$)`)
 
 /** 스킴으로 시작해 다음 스킴 앞에서 끝나는 조각 하나를 가린다. 스킴 길이에는 낀 숨은 문자도 든다. */
 function maskSegment(segment: string, schemeLength: number): string {
@@ -49,7 +53,8 @@ function maskSegment(segment: string, schemeLength: number): string {
   if (lastAt === -1 && NOTHING_TO_MASK.test(segment.slice(schemeLength))) return segment
 
   const tail = segment.slice(lastAt === -1 ? schemeLength : lastAt + 1)
-  return MASK + tail.replace(/^\S+/, '')
+  const spaceAt = tail.search(SPACE)
+  return MASK + (spaceAt === -1 ? '' : tail.slice(spaceAt))
 }
 
 /**
@@ -78,13 +83,13 @@ export function errorMessage(error: unknown): string {
 
 /**
  * 오류나 문자열을 접속 문자열을 가리고 숨은 문자를 드러낸 한 줄로 만든다. 줄바꿈을 비롯한 공백류는 이어진
- * 만큼 보통 공백 하나가 된다.
+ * 만큼 보통 공백 하나가 된다. BOM은 공백이 아니라 숨은 문자라서 `\ufeff`로 남는다.
  *
  * 가리는 규칙이 원문의 공백을 보고 범위를 정하므로 가리기가 먼저고, 줄바꿈이 `\u000a`로 나오지 않게 공백을
  * 줄인 뒤에 드러낸다. 파일 경로를 그대로 읽게 역슬래시는 늘리지 않는다.
  */
 export function maskedMessage(value: unknown): string {
-  return escapeHiddenChars(maskConnectionStrings(errorMessage(value)).replace(/\s+/g, ' '))
+  return escapeHiddenChars(maskConnectionStrings(errorMessage(value)).replace(SPACE_RUN, ' '))
 }
 
 /** DB 오류를 stderr 한 줄로 만든다. 접속 문자열은 가리고 숨은 문자는 드러낸다. */

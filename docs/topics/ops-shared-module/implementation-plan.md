@@ -85,28 +85,29 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
   Refs #465
   ```
 
-### [ ] Story 2: 숨은 문자가 낀 스킴
+### [x] Story 2: 숨은 문자가 낀 스킴
 
 - **Type**: tdd
 - **Goal**: 스킴 글자 사이에 숨은 문자가 끼어도 가리고 거부한다(G2).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for schemes with hidden characters
+  - [x] T2.1 — Write failing tests for schemes with hidden characters
     - 스킴의 글자 사이마다 숨은 문자를 끼우는 property 테스트와 스펙 §3.6의 고정 예를 둔다. BOM 예는 스킴 글자 사이에 낀 경우만 여기서 본다.
-  - [ ] T2.2 — Find schemes while ignoring hidden characters
+  - [x] T2.2 — Find schemes while ignoring hidden characters
     - `packages/server/src/ops/opsOutput.ts`. 숨은 문자를 뺀 글에서 찾고 시작과 끝을 원문의 자리로 되돌린다(스펙 §3.2). 숨은 문자의 판정은 `escapeHiddenChars`와 함수 하나를 함께 쓴다.
-  - [ ] T2.3 — Reject such strings in the name operands
+  - [x] T2.3 — Reject such strings in the name operands
     - `containsConnectionScheme`이 같은 찾기를 쓴다. `ops:family`와 `ops:house`에 넣어 확인하는 테스트를 더한다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 두 스킴의 어느 글자 사이에 숨은 문자를 끼워도 비밀번호가 `maskedMessage`의 결과에 남지 않는다는 property 단언이 있다
-  - [ ] U+200B, U+FEFF, U+202E, U+FE0F, U+E0001, 줄바꿈, 탭이 낀 고정 예가 있다
-  - [ ] 한 줄에 접속 문자열이 둘이고 하나에만 숨은 문자가 끼어도 둘 다 가린다는 단언이 있다
-  - [ ] 스킴 밖의 숨은 문자는 지워지지 않고 지금처럼 `\uXXXX`로 나온다는 단언이 있다
-  - [ ] 숨은 문자가 없는 임의의 글에서 결과가 고치기 전 규칙과 같다는 단언이 있다
-  - [ ] `ops:family create`의 이름과 두목, `boss`의 두목, `ops:house assign`과 `release`의 이름 자리에서 1로 끝나고, 연결하지 않으며, 출력에 넣은 값의 비밀번호가 없다는 단언이 있다
-  - [ ] 숨은 문자의 판정식이 `opsOutput.ts`에 하나만 있다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 두 스킴의 어느 글자 사이에 숨은 문자를 끼워도 비밀번호가 `maskedMessage`의 결과에 남지 않는다는 property 단언이 있다
+  - [x] U+200B, U+FEFF, U+202E, U+FE0F, U+E0001, 줄바꿈, 탭이 낀 고정 예가 있다
+  - [x] 한 줄에 접속 문자열이 둘이고 하나에만 숨은 문자가 끼어도 둘 다 가린다는 단언이 있다
+  - [x] 스킴 밖의 숨은 문자는 지워지지 않고 지금처럼 `\uXXXX`로 나온다는 단언이 있다
+  - [x] 숨은 문자가 없는 임의의 글에서 결과가 고치기 전 규칙과 같다는 단언이 있다
+  - [x] `ops:family create`의 이름과 두목, `boss`의 두목, `ops:house assign`과 `release`의 이름 자리에서 1로 끝나고, 연결하지 않으며, 출력에 넣은 값의 비밀번호가 없다는 단언이 있다
+  - [x] 숨은 문자의 판정식이 `opsOutput.ts`에 하나만 있다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 28415ab1b9cdd309c93727c829a8696022606ec2
 - **Commit**: `fix(server): 숨은 문자가 낀 접속 문자열도 가리고 거부한다`
   ```
   Refs #465
