@@ -65,26 +65,27 @@ P-T의 세 경우 말고 기존 단언이 깨지거나, P-F 파일을 고쳐야 
 
 ## Story List
 
-### [ ] Story 1: 한 사람이 남의 우편함을 다 채우지 못한다
+### [x] Story 1: 한 사람이 남의 우편함을 다 채우지 못한다
 
 - **Type**: tdd
 - **Goal**: 한 보낸이가 한 받는 사람 앞에 쌓아 둘 수 있는 편지는 5통이고, 쓰기 전에 알린다(G1·G2, 스펙 §3.1).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for the per-sender limit
+  - [x] T1.1 — Write failing tests for the per-sender limit
     - `$P/mailCommands.test.ts`: `MAIL_PER_SENDER_MAX`는 5이고 `MAILBOX_MAX_LETTERS`보다 작다. `senderFull` 문구.
     - `$S/repo/mailRepository.test.ts`: `countFromSender`는 받는 사람과 보낸이가 모두 맞는 문서만 센다. 같은 보낸이가 다른 사람에게, 다른 보낸이가 같은 사람에게 보낸 것은 세지 않는다. 두 id 각각에 대해 객체이거나 빈 값이면 reject된다.
     - `$S/mail/mailService.test.ts` 확정: 4통이면 저장하고 5통이면 `senderFull`로 거부하며 저장 0회. 다른 보낸이가 19통을 채운 우편함에 자기 것이 없으면 저장한다. 두 상한에 함께 걸리면 `mailboxFull`이다. 없는 이름이거나 줄이 없으면 두 건수를 세지 않는다. 자기 자신에게 보내는 편지도 5통이다. 새 조회의 오류를 그대로 던진다.
     - 같은 파일 시작: 20통이면 `mailboxFull`, 자기 것 5통이면 `senderFull`, 둘 다면 `mailboxFull`이고 `mail:composing`이 없다. 4통이면 `mail:composing`이다. 없는 이름이면 건수를 세지 않는다. 시작은 저장하지 않는다.
     - `$S/ws/handlers/mail.test.ts`: 자기 것 5통이면 `mail:compose`에 `error{rule_rejected}`로 `senderFull`을 받는다. 같은 보낸이가 4통인 상태에서 `mail:send` 둘을 잇달아 보내면 하나만 저장되고 하나는 거부된다. 시작 뒤 확정 전에 우편함이 20통이 되면 확정이 `mailboxFull`이다.
-  - [ ] T1.2 — Implement the limit
+  - [x] T1.2 — Implement the limit
     - `$P/mailCommands.ts`에 `MAIL_PER_SENDER_MAX`와 `MAIL_TEXT.senderFull`("그 사람에게는 편지를 다섯 통까지만 보내 둘 수 있습니다.")을 더하고 `$P/index.ts`에서 상수를 내보낸다. 포트 문구임을 주석에 적는다.
     - `$S/repo/mailRepository.ts`에 `countFromSender(recipientId, senderId)`를 더하고 두 id를 스키마로 검증한다. `$S/mail/mailStore.ts`의 `MailStore`·`MailStoreMails`·`createMailStore`가 이를 넘긴다. 인덱스는 더하지 않는다.
     - `$S/mail/mailService.ts`: 두 상한의 판정을 함수 하나로 두고 `composeMail`과 `sendMail`이 함께 쓴다. `composeMail`은 행위자를 받는다. 머리 주석의 판정 순서와 상한 설명을 고친다.
     - `$S/ws/handlers/mail.ts`: `mail:compose`가 보낸이를 넘긴다. 레인과 게이트는 바꾸지 않는다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/mail src/repo/mailRepository src/ws/handlers/mail src/ws/router.mail.test.ts src/ws/mailLiveWorld.integration.test.ts` exit 0
-  - [ ] P-F·P-L 통과, 고친 기존 테스트의 diff가 P-T 범위 안이다
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/mail src/repo/mailRepository src/ws/handlers/mail src/ws/router.mail.test.ts src/ws/mailLiveWorld.integration.test.ts` exit 0
+  - [x] P-F·P-L 통과, 고친 기존 테스트의 diff가 P-T 범위 안이다
+- **Done**: 63d2212effd851878f9a4bcf8302c1cf89c41ea4
 - **Commit**: `fix(server): 한 사람이 남의 우편함을 다 채우지 못하게 한다`
   ```
   한 사람이 20통을 다 채우면 받는 사람이 지울 때까지 아무도 편지를 보내지 못했다.
