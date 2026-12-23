@@ -251,7 +251,7 @@ describe('createHealthPulseHandler', () => {
     expect(h.liveDoc(P)).toBe(before)
   })
 
-  it('레지스트리에서 빠진 플레이어의 스케줄을 지우고, 재진입하면 그 tick부터 다시 초기화한다', () => {
+  it('레지스트리에서 빠진 플레이어의 스케줄을 남겨, 재진입해도 원래 시각에 처리한다', () => {
     const h = setup()
     h.enter(woundedPlayer())
     h.runAt(ENTER)
@@ -260,11 +260,11 @@ describe('createHealthPulseHandler', () => {
     h.runAt(ENTER + 1)
     h.enter(woundedPlayer())
     h.runAt(ENTER + 2)
-    // 옛 스케줄이 남았다면 FIRST_DUE에 실행됐을 것이다 — 재진입 tick(ENTER+2)으로 재초기화돼 미실행.
-    h.runAt(FIRST_DUE)
+    h.runAt(FIRST_DUE - 1)
     expect(h.markCharacterDirty).not.toHaveBeenCalled()
 
-    h.runAt(ENTER + 2 + INITIAL_HEAL_INTERVAL_SEC + 1)
+    // 재진입 tick(ENTER+2)으로 다시 초기화됐다면 아직 실행되지 않는다.
+    h.runAt(FIRST_DUE)
     expect(h.markCharacterDirty).toHaveBeenCalledTimes(1)
   })
 
