@@ -9,7 +9,7 @@ import { createLoggedLane } from './loggedLane.js'
  *
  * - 라이브 registry·송신기·로거는 시전 deps 인스턴스다(#3). 비동기 결과는 `sendToCharacter`로 보낸다.
  * - `store`는 라이브 월드 묶음의 `memoStore` 그대로다.
- * - `lane`은 조립 때 한 번 만든 메모 전용 직렬 레인이다 — `createBankLane`을 재사용하되 인스턴스는 따로 둬
+ * - `lane`은 조립 때 한 번 만든 메모 전용 직렬 레인이다 — `createLoggedLane`으로 만들되 인스턴스는 따로 둬
  *   우편 대기열이 차도 메모가 막히지 않는다.
  * - `perRecipient`는 조립 때 한 번 만든 받는 사람별 차례다. 개수 조회와 저장을 묶어 메모함 상한을 정확히
  *   지킨다. `lane`은 보낸이로 나뉘어 서로 다른 보낸이를 막지 못하므로 따로 두고, 우편의 차례와도 다른

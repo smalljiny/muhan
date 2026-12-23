@@ -1,15 +1,11 @@
 import { describe, it, expect, vi } from 'vitest'
-import { createLoggedLane } from './loggedLane.js'
+import { createLoggedLane, type LaneIdField } from './loggedLane.js'
 
 const MESSAGE = 'test lane: 작업이 예상 밖 오류로 끝났다'
 
-function setup(idField?: 'characterId' | 'familyId' | 'houseId') {
+function setup(idField?: LaneIdField) {
   const error = vi.fn<(fields: unknown, msg: string) => void>()
-  const lane =
-    idField === undefined
-      ? createLoggedLane({ error }, MESSAGE)
-      : createLoggedLane({ error }, MESSAGE, idField)
-  return { error, lane }
+  return { error, lane: createLoggedLane({ error }, MESSAGE, idField) }
 }
 
 describe('createLoggedLane', () => {
