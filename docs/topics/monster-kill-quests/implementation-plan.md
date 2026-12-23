@@ -57,27 +57,28 @@ git diff --name-only HEAD -- data packages/port
 
 ## Story List
 
-### [ ] Story 1: 몬스터의 임무 번호를 데이터와 인스턴스에 싣는다
+### [x] Story 1: 몬스터의 임무 번호를 데이터와 인스턴스에 싣는다
 
 - **Type**: tdd
 - **Goal**: 월드 데이터와 살아 있는 몬스터가 원본의 임무 번호를 가진다(G1, 스펙 §3.1).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for the quest number in the converter and factory
+  - [x] T1.1 — Write failing tests for the quest number in the converter and factory
     - 스펙 §1.1 표의 여섯 템플릿, 방 1001과 1901의 계석치무, 방 8102의 스폰으로 태어난 라작을 본다.
-  - [ ] T1.2 — Read the quest number in the creature converter
+  - [x] T1.2 — Read the quest number in the creature converter
     - `packages/port/templates.js`의 `readCreature`에 더한다. `carry`는 지금처럼 마지막 키로 남는다.
-  - [ ] T1.3 — Regenerate the world data
+  - [x] T1.3 — Regenerate the world data
     - `node packages/port/convertWorld.js legacy/muhan data/world`를 돌린다. `--pretty`를 붙이면 형식이 달라져 모든 파일이 바뀐다. 변환기가 만들지 않는 `events.json`은 그대로 둔다. 이 명령이 지금 데이터를 그대로 다시 만드는지 T1.2 전에 먼저 확인한다.
-  - [ ] T1.4 — Carry the quest number on creature instances
+  - [x] T1.4 — Carry the quest number on creature instances
     - `CreatureInstance`에 선택 필드로 더하고 `creatureFactory.ts`가 두 생성 경로에서 옮긴다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] T1.2 전에 변환기를 다시 돌려 `git diff --stat -- data`가 0줄이었거나, 달랐다면 까닭을 확인한 기록이 로컬 폴더에 있다
-  - [ ] 다시 만든 데이터에서 `questnum` 키를 뺀 값이 이전 데이터와 같다. 견준 스크립트의 출력이 로컬 폴더에 있다
-  - [ ] 템플릿 엔트리의 마지막 키가 `carry`라는 기존 단언이 그대로 통과한다
-  - [ ] 0이 아닌 번호를 가진 템플릿이 스펙 §1.1의 여섯과 같다는 실제 데이터 테스트가 있다
-  - [ ] P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] T1.2 전에 변환기를 다시 돌려 `git diff --stat -- data`가 0줄이었거나, 달랐다면 까닭을 확인한 기록이 로컬 폴더에 있다
+  - [x] 다시 만든 데이터에서 `questnum` 키를 뺀 값이 이전 데이터와 같다. 견준 스크립트의 출력이 로컬 폴더에 있다
+  - [x] 템플릿 엔트리의 마지막 키가 `carry`라는 기존 단언이 그대로 통과한다
+  - [x] 0이 아닌 번호를 가진 템플릿이 스펙 §1.1의 여섯과 같다는 실제 데이터 테스트가 있다
+  - [x] P-L 통과
+- **Done**: 0d3d4aef11de13cb2db8cf917412174930c1fde8
 - **Commit**: `feat(world): 몬스터의 임무 번호를 월드 데이터에 싣는다`
   ```
   원본 구조체의 questnum을 변환기가 읽고 월드 데이터를 다시 만든다.
