@@ -73,8 +73,8 @@ const PALADIN_FLEE_PENALTY_LEVEL = 20
  * 손실량만 반환하고 경험치를 직접 줄이지 않는다(호출자가 새 문서에 반영). 오라클은 손실을 도착 판정보다
  * 먼저 매기므로, 되돌아와도 손실은 유지된다(D5).
  *
- * known-divergence(D5): 오라클이 이어 부르는 `lower_prof(ply_ptr, n)`(숙련 하향)은 생략한다. 포트에 대응
- * 함수가 없다(specialAttack.ts·debuffEffects.ts 선례).
+ * 오라클이 이어 부르는 `lower_prof(ply_ptr, n)`(숙련 하향)은 호출자가 실제로 뺀 경험치로 적용한다
+ * (`ws/handlers/flee.ts`의 `persistChange`).
  */
 export function paladinFleePenalty(cls: number, level: number, exp: number): number {
   if (cls !== PALADIN || level <= PALADIN_FLEE_PENALTY_LEVEL) return 0
