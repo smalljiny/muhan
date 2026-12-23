@@ -6,7 +6,7 @@
 
 E3-3([`session-lifecycle.md`](session-lifecycle.md))의 남은 절반이다. 명령 디스패치 경로에 세 seam을 얹는다: (1) 두 목표의 공통 토대인 **actor-context threading**, (2) 자유 텍스트 채팅 입력의 **`ChannelPort` 핸드오프**, (3) 명령 실행 자격을 게이트하는 **`PermissionPort` 훅**. 세 seam 모두 E3-3의 `SessionLifecyclePort` 선례(도메인 어휘 인터페이스 + no-op 어댑터, 실 동작은 후속 에픽 어댑터 교체)를 미러하며 **live-state 의존이 zero**다.
 
-프로토콜 계약(chat variant·`forbidden` ErrorCode)과 dispatch 메커니즘 자체는 [`transport-protocol.md`](transport-protocol.md)가 기준으로 담당한다 — 이 문서는 그 위에 얹는 seam 서브시스템(actor/channel/permission 도메인 타입·어댑터·핸들러)을 다룬다.
+프로토콜 계약은 [`protocol-commands.md`](protocol-commands.md)(chat 명령)와 [`protocol-events.md`](protocol-events.md)(`forbidden` ErrorCode)가, dispatch 메커니즘 자체는 [`transport-protocol.md`](transport-protocol.md)가 기준으로 담당한다 — 이 문서는 그 위에 얹는 seam 서브시스템(actor/channel/permission 도메인 타입·어댑터·핸들러)을 다룬다.
 
 **seam+skeleton 원칙**: 채널 전파·자원 소비·역할 판정은 포트 뒤로 미루고, E3 스켈레톤 어댑터는 permissive/no-op이다. 게이트 메타(레벨 자격·자원 비용)는 **선언만 하고 강제하지 않는다** — 선언≠강제. 강제 코드가 E3에 유입되면 seam 경계 위반이다.
 

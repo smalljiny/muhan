@@ -23,7 +23,7 @@
 | 잠력격발 뼈대(영속 엔트리·만료 루틴·슬롯 순서·오프라인 보정) | [up-damage](up-damage.md) |
 | 탐색 기술 검색·찾아·추적(포졸 전용 추적, LT_SERCH·LT_TRACK) | [thief-search-skills](thief-search-skills.md) |
 | `selfBuffs` 영속·스냅샷 복사·오프라인 보정 | [persistence](persistence.md), [save-policy](save-policy.md) |
-| 프로토콜 버전·이력(`skill:` 요약) | [transport-protocol](transport-protocol.md) |
+| 프로토콜 버전·이력(`skill:` 요약) | [transport-protocol](transport-protocol.md) · [protocol-history](protocol-history.md)(요약은 [protocol-commands](protocol-commands.md)·[protocol-events](protocol-events.md)) |
 | 용어(활보법·신원법·기공집결·살기충전·참선·유효 능력치) | [glossary](../glossary.md) |
 
 ## 구조 / 스키마
@@ -203,7 +203,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 | | `skill:selfBuffObserved { skill, actor: { characterId, name }, succeeded }`(같은 방 다른 플레이어) |
 | | `skill:selfBuffExpired { skill }`(본인, 만료 1건마다) |
 | 거부 | 새 이벤트 없이 `error{rule_rejected, 원문}`. `id`를 반향한다 |
-| 버전 | 이 토픽이 올린 번호는 `PROTOCOL_VERSION` 48(현재 값·이력은 [transport-protocol](transport-protocol.md)) |
+| 버전 | 이 토픽이 올린 번호는 `PROTOCOL_VERSION` 48(현재 값은 [transport-protocol](transport-protocol.md), 이력은 [protocol-history](protocol-history.md)) |
 
 - 세 이벤트는 상태 이벤트라 `correlationId`를 싣는 필드가 없다. 정의는 `protocol/skillEvents.ts`다.
 - `skill:` 네임스페이스는 직업 기술용이다. 잠력격발(`combat:upDmg*`)은 옮기지 않는다. 후속 토픽의 명령도 `skillCommands.ts`·`skillEvents.ts`와 클라이언트 `interpretSkillCommand.ts`·`describeSkillEvent.ts`에 얹는다.
@@ -366,7 +366,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 | `target` | `{ kind: 'creature', instanceId, name } \| { kind: 'player', characterId, name }` 판별 union |
 | 투명 해제 | `world:unveiled.cause`에 `'skill'` |
 | 거부 | 새 이벤트 없이 `error{rule_rejected, 원문}`(`id` 반향). 조립 오류는 `error{internal}` |
-| 버전 | `PROTOCOL_VERSION` 51(병합 직전 develop 50 + 1, D15). 이력은 [transport-protocol](transport-protocol.md) |
+| 버전 | `PROTOCOL_VERSION` 51(병합 직전 develop 50 + 1, D15). 이력은 [protocol-history](protocol-history.md) |
 
 - `succeeded`는 기습·맹공·차기는 명중(성공률·임계 모두 통과), 교란은 성공률 통과다. `damage`는 정수 ≥ 0이고 실패·교란이면 0이다. `died`는 교란이면 항상 false(스키마 refine). 처치 문구는 별도 이벤트 없이 `died: true`로 표현한다.
 - `actor.name`·`attacker.name`은 금지 문자 refine을 거친 스키마를 쓴다(`skill:selfBuffObserved` 선례). 세 이벤트 모두 상태 이벤트라 `correlationId`가 없다. 정의는 `protocol/skillEvents.ts`·`protocol/skillCommands.ts`다.
@@ -471,7 +471,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 | 관찰자 | `skill:turnCooldownObserved { skill, actor: { characterId, name }, target, outcome, damage, died }` — 본인을 뺀 같은 방 사람에게 1건씩. 대명사 필드 없음(원문 "그의" 고정) |
 | 투명 해제 | `world:unveiled.cause`에 `'turnCooldown'`(D11) |
 | 거부 | 새 이벤트 없이 `error{rule_rejected, 원문}`(`id` 반향). 조립 오류는 `error{internal}` |
-| 버전 | `PROTOCOL_VERSION` 53(병합 직전 develop 52 + 1, D15 — 우편 v52 뒤 다시 매김). 이력은 [transport-protocol](transport-protocol.md) |
+| 버전 | `PROTOCOL_VERSION` 53(병합 직전 develop 52 + 1, D15 — 우편 v52 뒤 다시 매김). 이력은 [protocol-history](protocol-history.md) |
 
 `outcome`은 `'resisted'|'applied'|'damaged'|'destroyed'|'backlash'`이고 기술별 허용 집합을 `protocol/skillEvents.ts` refine이 고정한다.
 

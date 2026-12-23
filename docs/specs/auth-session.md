@@ -64,7 +64,7 @@
 
 **prompt 규약**: `SELECT_CHARACTER_PROMPT_ID = 'session:select-character'`, create 서브상태별 고정 `CREATE_PROMPT_IDS`(`name`/`class`/`race`/`confirm`). step만 저장하고 promptId는 step에서 파생한다(derivable-state 중복 저장 금지). `CREATE_SENTINEL = 'create'`(선택 화면에서 신규 생성 신호), `CREATE_CONFIRM_VALUE = 'yes'`(확인 승인값).
 
-**입력 검증**: 이름은 `z.string().refine(이름 금지 문자 없음).trim().min(1).max(40)`(원작 creature name 80바이트 EUC-KR ≈ 40 한글자 기준 방어적 상한)이다. 이름 금지 문자(`containsForbiddenNameChars` — 제어·양방향 서식·줄·문단 구분자, ZWNJ·ZWJ·변이 선택자를 포함한 보이지 않는 문자, 점자 빈칸, 행간 주석·물체 자리처럼 거의 보이지 않는 문자, 짝 없는 서로게이트)가 든 이름은 정규화하지 않고 trim **전에** 거부한다(#296·#304·#392, [`transport-protocol.md`](transport-protocol.md) 이름 금지 문자 규칙). class·race는 `z.coerce.number().int()`, 확인 단계에서 누적 dto를 최종 재검증한다.
+**입력 검증**: 이름은 `z.string().refine(이름 금지 문자 없음).trim().min(1).max(40)`(원작 creature name 80바이트 EUC-KR ≈ 40 한글자 기준 방어적 상한)이다. 이름 금지 문자(`containsForbiddenNameChars` — 제어·양방향 서식·줄·문단 구분자, ZWNJ·ZWJ·변이 선택자를 포함한 보이지 않는 문자, 점자 빈칸, 행간 주석·물체 자리처럼 거의 보이지 않는 문자, 짝 없는 서로게이트)가 든 이름은 정규화하지 않고 trim **전에** 거부한다(#296·#304·#392, [`protocol-events.md`](protocol-events.md) 이름 금지 문자 규칙). class·race는 `z.coerce.number().int()`, 확인 단계에서 누적 dto를 최종 재검증한다.
 
 ### 연결 진행 데드라인 (`packages/server/src/ws/deadline.ts`)
 

@@ -140,7 +140,7 @@
 
 ## 와이어
 
-메시지 형태는 이 절이 기준이고, 번호 이력은 [`transport-protocol.md`](transport-protocol.md)에 있다.
+메시지 형태는 이 절이 기준이고, 번호 이력은 [`protocol-history.md`](protocol-history.md)에 있다.
 
 ```text
 group:follow   { target: string(1..32), ordinal?: int(1..99), id?: string }   // '나'는 자기 자신

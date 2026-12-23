@@ -146,7 +146,7 @@ familyNews    { _id: int(1..15) 패거리 번호, lines: string[], updatedAt: Da
 - 명부 순서는 `since`다. 이름과 직업은 읽을 때마다 캐릭터 문서에서 가져오므로 직업전환 뒤 따로 갱신할 것이 없다. 삭제된 캐릭터는 명부에서 뺀다.
 - 가입보조금은 `subsidyUnits × 10,000`냥이고 탈퇴비는 그 두 배다. 보조금은 두목이 새 패거리원에게 주고, 탈퇴비는 아무에게도 가지 않고 사라진다.
 - 번호 1~15는 귀환 방 `3300 + 번호`, 게시판 type `100 + 번호`와 맞물린다. 0은 무소속이다.
-- 새로 쓰는 이름은 14바이트(EUC-KR) 이하이고 공백·금지 문자와 `*해체*`를 쓸 수 없다(`familyNameSchema`). 금지 문자는 [`transport-protocol.md`](transport-protocol.md)의 이름 금지 문자 규칙을 따른다.
+- 새로 쓰는 이름은 14바이트(EUC-KR) 이하이고 공백·금지 문자와 `*해체*`를 쓸 수 없다(`familyNameSchema`). 금지 문자는 [`protocol-events.md`](protocol-events.md)의 이름 금지 문자 규칙을 따른다.
 - **저장된 이름**을 읽을 때는 금지 문자만 빼고 같은 규칙으로 검사한다(`storedFamilyNameSchema`). 공백으로도 치는 금지 문자(`U+FEFF`·`U+2028` 등)는 공백 규칙이 읽을 때도 거부한다. 금지 집합이 넓어지기 전에 저장된 이름 하나가 패거리 표 전체를 막지 않게 하기 위해서다. 저장소는 저장된 값을 그대로 돌려준다. 유일 인덱스와 운영 명령이 그 값을 쓴다.
 - 소속 행 쓰기는 모두 조건부다. `insertApplicant`·`cancelApplication`·`promoteApplicant`·`removeMember`와 되돌리기용 `demoteMember`·`restoreMember`가 기대한 패거리와 상태일 때만 성공한다.
 - **공지**는 패거리마다 문서 하나이고 줄 배열이다. 한 줄은 79바이트(`FAMILY_NEWS_LINE_MAX_BYTES`), 한 번에 40줄(`FAMILY_NEWS_WRITE_MAX_LINES`), 모두 100줄(`FAMILY_NEWS_MAX_LINES`)까지다. 문서가 없거나 배열이 비면 공지가 없는 것이다.
@@ -241,7 +241,7 @@ familyNews    { _id: int(1..15) 패거리 번호, lines: string[], updatedAt: Da
 
 ## 와이어
 
-모두 strict 스키마다. 번호 이력은 [`transport-protocol.md`](transport-protocol.md)에 있다. 이벤트의 `family`, `families[]`의 `name`·`boss`, 누구 목록의 `familyName`은 위 「보내는 이름」을 거친 값이다. 사람 이름(`people`·`members`와 결과·알림의 `name`)은 저장된 값 그대로다.
+모두 strict 스키마다. 번호 이력은 [`protocol-history.md`](protocol-history.md)에 있다. 이벤트의 `family`, `families[]`의 `name`·`boss`, 누구 목록의 `familyName`은 위 「보내는 이름」을 거친 값이다. 사람 이름(`people`·`members`와 결과·알림의 `name`)은 저장된 값 그대로다.
 
 ```text
 family:joinOpen   { id? }
