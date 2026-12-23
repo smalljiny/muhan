@@ -958,6 +958,10 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 | 나머지 설정 키와 설정 도움말 줄은 이식하지 않는다 (#206) | 소비자가 없거나 웹 UI가 대체했다. 효과 없는 원문은 사용자를 속인다 |
 | 암호·목매달기: 와이어 없이 클라이언트가 계정·캐릭터 선택 화면 안내 문구로 로컬 거부한다 (#206) | 게임 비밀번호가 없고, 게임 안 삭제 대화는 FSM 전이를 새로 만들어야 한다 |
 | 계정 와이어·표시는 `accountCommands.ts`·`accountEvents.ts`·`describeAccountEvent.ts`에 두고 원래 파일에는 union 등록만 남긴다 (#206) | `events.ts`·`commands.ts`·`describeEvent.ts`가 800줄 상한에 가깝다 |
+| 이벤트 정의는 이벤트 이름의 영역별 파일에 두고 `events.ts`에는 합집합 등록과 재수출만 둔다. 예외로 `character:stats`는 `progressEvents.ts`에 둔다 (#396) | `events.ts`가 800줄 상한에 닿으면 이벤트를 더할 수 없다. 기존 영역별 파일과 같은 기준이라 찾기 쉽고, `character:stats`는 `progress:trained`와 능력치 튜플 `wireStatsSchema`를 함께 쓴다 |
+| 초기 이벤트는 합집합에 스키마 이름을 한 줄씩 등록하고 묶음 튜플을 만들지 않는다 (#396) | 합집합 순서를 그대로 둘 수 있고 여유 줄이 충분하다 |
+| 새 영역별 파일의 스키마는 배럴에 노출하지 않고, 소비처는 배럴이나 `events.ts`를 쓴다 (#396) | 공개 이름을 유지해 변경을 `protocol/` 폴더 안으로 묶는다 |
+| `commands.ts`는 나누지 않는다. 명령을 더하는 토픽이 같은 방법으로 나눈다 (#396) | 먼저 막히는 곳은 이벤트 파일이다 |
 | 줄임말·줄은 하위 토픽으로 나눈다 (#206) | 영속 필드·확장 엔진·연쇄 실행을 함께 정해야 하고 다른 동사와 공유하는 코드가 거의 없다. 하위 토픽 command-aliases가 v50에서 이식했다([`command-aliases.md`](command-aliases.md)) |
 | 전역 채널 명령: 새 명령 `chat:global{channel}`로 받고 `chat:message.channel`에서 `broadcast`를 뺀다 (#37) | 전역 채널은 게이트·비용·응답(거부·stats)이 있어 fire-and-forget인 `ChannelPort`와 성격이 다르다. 옛 경로를 남기면 게이트 없는 우회로가 된다. `chat:said`는 그대로 써서 표시·가림 계약을 하나로 둔다 |
 | 전역 fan-out 위치: `ChannelPort`를 거치지 않고 `ws/globalChatBroadcast.ts`가 `liveRegistry.list()` + `sendToCharacter`로 보낸다 (#37) | 방 어댑터는 방 점유자 집합이 단위다. 전역은 접속자 전원이 단위이고 수신 필터가 다르다. `sendToCharacter`가 미등록·정리된 소켓을 건너뛰므로 link-dead 처리가 따로 필요 없다 |
