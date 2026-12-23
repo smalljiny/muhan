@@ -266,7 +266,6 @@ fan-out 대상 결정은 `createRoomChannelAdapter`(발화자 현재 방의 occu
 | 나가 있던 시간은 대기에서 뺀다(#426) | 원본은 나가 있는 동안 대기가 멈춘다. 접속하지 않고 기다리는 것은 대기를 피하는 방법이 아니므로 만료 시각을 그대로 둔다 |
 | 대기는 모든 종결에서 잇는다(#426) | 종결 까닭마다 규칙이 다르면 `끝`이나 끊고 기다리기가 우회로가 된다 |
 | 매혹된 상태는 잇고 내가 매혹한 목록은 잇지 않는다(#426) | 매혹된 상태는 원본이 플래그와 시각으로 저장한다. 매혹한 목록은 원본에서도 접속 단위다 |
-| 지난 회복·주기 피해 일정도 지우지 않고, 밀린 횟수와 상관없이 한 번만 처리한다(#429) | 지우면 나갔다 들어오는 것으로 다시 미룰 수 있다. 원본도 들어올 때 한 번 평가해 시각이 지났을 때만 처리한다(`player.c:219`, `player.c:587`). 몰아서 처리하면 오래 쉰 사람이 들어오자마자 죽는다 |
 | 상점 잔여분: 묶음 필드 `objectTemplates?`는 묶음 타입과 함께 두고, 빈 인덱스 기본값과 산출 필드는 팩토리에 남긴다 | 남은 상점 코드는 약 20줄이고 `resolveRoomById`는 공용 리졸버라 상점 모듈이 가지면 책임이 어긋난다. 상점·상인 deps 조립은 이미 `shopDeps.ts`·`merchantDeps.ts`·`commandRegistryDeps.ts`에 있다 |
 | `sessionFsm` 분할 기준: 3층 구조를 따라 모델(`sessionModel.ts`) / 1층 decider(`sessionDeciders.ts`) / 2·3층(`sessionFsm.ts`)으로 나눈다 | 1층은 포트·emit·소켓이 없는 순수 함수라 파일 경계로 그 규칙을 강제할 수 있다. 2층과 3층은 `stateHandlers`를 함께 써 더 나누지 않는다 |
 | 모델을 맨 아래에: `ConnectionState`·상수·progress·context 타입을 `sessionModel.ts`에 모으고, 이 모듈은 다른 FSM 모듈을 import하지 않는다 | `tsPreCompilationDeps: true`라 타입 전용 import도 순환으로 잡힌다. 모델이 바닥에 있으면 그래프가 단방향이 된다 |
