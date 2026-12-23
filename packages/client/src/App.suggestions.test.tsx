@@ -115,6 +115,19 @@ describe('App 이름 버튼', () => {
     expect(labels()).toEqual(['도망', '공격', '봐'])
   })
 
+  it('이전 명령을 불렀다가 채운 글로 돌아와도 보내지 않는다', async () => {
+    const { user, frames } = renderInRoom()
+    await user.type(input(), '봐{Enter}')
+    await user.click(button('늙은 해적'))
+
+    await user.keyboard('{ArrowUp}')
+    expect(input()).toHaveValue('봐')
+    await user.keyboard('{ArrowDown}{Enter}')
+
+    expect(input()).toHaveValue('늙은 ')
+    expect(frames()).toHaveLength(1)
+  })
+
   it('채운 글을 고치면 보낸다', async () => {
     const { user, frames } = renderInRoom()
 

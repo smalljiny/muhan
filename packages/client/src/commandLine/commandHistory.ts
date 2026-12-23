@@ -6,8 +6,8 @@ export const COMMAND_HISTORY_LIMIT = 100
 
 export interface InputLine {
   readonly text: string
-  /** 불러온 명령의 자리와 그 전에 쓰던 글. 새로 쓰는 글이면 null이다. */
-  readonly recalled: { readonly index: number; readonly draft: string } | null
+  /** 불러온 명령의 자리와 그 전에 쓰던 줄. 새로 쓰는 글이면 null이다. */
+  readonly recalled: { readonly index: number; readonly draft: InputLine } | null
 }
 
 export function typedLine(text: string): InputLine {
@@ -25,14 +25,14 @@ export function recallOlder(line: InputLine, entries: readonly string[]): InputL
   const index = (line.recalled?.index ?? entries.length) - 1
   const text = entries[index]
   if (text === undefined) return line
-  return { text, recalled: { index, draft: line.recalled?.draft ?? line.text } }
+  return { text, recalled: { index, draft: line.recalled?.draft ?? line } }
 }
 
-/** 하나 다음 명령. 가장 최근 명령 다음은 쓰던 글이다. */
+/** 하나 다음 명령. 가장 최근 명령 다음은 쓰던 줄이다. 받은 객체 그대로 돌려줘 이름 버튼이 채운 줄인지 가릴 수 있다. */
 export function recallNewer(line: InputLine, entries: readonly string[]): InputLine {
   if (line.recalled === null) return line
   const { index, draft } = line.recalled
   const text = entries[index + 1]
-  if (text === undefined) return typedLine(draft)
+  if (text === undefined) return draft
   return { text, recalled: { index: index + 1, draft } }
 }
