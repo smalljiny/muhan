@@ -117,7 +117,7 @@
 
 ## 와이어
 
-우편을 더할 때 `PROTOCOL_VERSION`은 52였다(v51 + 1, 병합 직전 develop 값 기준). 현재 값은 [`transport-protocol.md`](transport-protocol.md)에 있다. 보낸이별 상한과 이름 규칙은 종류와 필드를 바꾸지 않아 번호를 올리지 않았다. 병합 직전 develop이 앞서 있으면 develop을 병합한 뒤 develop + 1로 다시 매기며, 고칠 곳은 `version.ts`·`version.test.ts`·`index.test.ts`·`transport-protocol.md`·이 문서·스키마 테스트 단언이다(D11). 3b는 자기 병합 직전에 따로 한 번 올린다.
+우편을 더할 때 `PROTOCOL_VERSION`은 52였다(v51 + 1, 병합 직전 develop 값 기준). 현재 값은 [`transport-protocol.md`](transport-protocol.md)에 있다. 병합 직전 develop이 앞서 있으면 develop을 병합한 뒤 develop + 1로 다시 매기며, 고칠 곳은 `version.ts`·`version.test.ts`·`index.test.ts`·`transport-protocol.md`·이 문서·스키마 테스트 단언이다(D11). 3b는 자기 병합 직전에 따로 한 번 올린다. 보낸이별 상한과 이름 규칙은 종류와 필드를 바꾸지 않아 번호를 올리지 않았다.
 
 **상한**(`protocol/mailCommands.ts`):
 

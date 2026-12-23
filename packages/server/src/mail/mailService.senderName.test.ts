@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mailLettersEventSchema, serverEventSchema, type MailLetterView } from 'shared'
+import { mailLettersEventSchema, serverEventSchema } from 'shared'
 import type { MailStore, StoredLetter } from './mailStore.js'
 import { readMail } from './mailService.js'
 
@@ -34,9 +34,8 @@ function storeWith(senderNames: readonly string[]): MailStore {
 async function sentNames(...senderNames: string[]): Promise<string[]> {
   const result = await readMail(storeWith(senderNames), 'c-kim')
   if (!result.ok) throw new Error('읽기가 거부됐다')
-  expect(mailLettersEventSchema.safeParse(result.event).success).toBe(true)
   expect(serverEventSchema.safeParse(result.event).success).toBe(true)
-  const { letters } = result.event as { letters: MailLetterView[] }
+  const { letters } = mailLettersEventSchema.parse(result.event)
   return letters.map((letter) => letter.sender)
 }
 
