@@ -19,9 +19,10 @@ interface Props {
 
 function setup(initial: Props) {
   const run = vi.fn<(line: string) => void>()
-  const hook = renderHook((props: Props) => useCommandQueue({ ...props, onAccept: noop, run }), {
-    initialProps: initial,
-  })
+  const hook = renderHook(
+    (props: Props) => useCommandQueue({ ...props, onAccept: noop, onFull: noop, run }),
+    { initialProps: initial },
+  )
   const submit = (line: string) =>
     act(() => {
       hook.result.current(line)
@@ -150,6 +151,7 @@ describe('useCommandQueue', () => {
           aliases: props.aliases,
           active: props.active,
           onAccept: noop,
+          onFull: noop,
           run,
         })
         useLayoutEffect(() => {

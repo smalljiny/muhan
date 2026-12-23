@@ -1,13 +1,24 @@
 import { describe, it, expect, vi } from 'vitest'
 import fc from 'fast-check'
 import { MEMO_TEXT, containsForbiddenChatChars, legacyByteWidth, normalizeChatText } from 'shared'
+import {
+  INBOX_CAP_EXAMPLES,
+  RECIPIENTS,
+  SENDERS,
+  delaysArb,
+  seedArb,
+  sendsArb,
+  yieldingInbox,
+} from '../mail/inboxCap.testutil.js'
+import { createKeyedSerial } from '../util/keyedSerial.js'
 import type { MemoInput, MemoStore } from './memoStore.js'
 import { writeMemo } from './memoService.js'
 
 /**
  * 메모 쓰기 property — 거부면 저장이 없고, 성공이면 저장 본문이 이미 정규화된 80바이트 이하 값이다.
  * 와이어 스키마를 거치지 않은 임의 입력에서도 성립한다. 상한은 받는 사람당 20건을 먼저, 보낸이별
- * 5건을 다음에 본다.
+ * 5건을 다음에 본다. 여러 보낸이가 한꺼번에 남겨도 두 상한을 넘지 않는다 — 저장소가 조회와 저장마다
+ * 임의의 횟수만큼 양보해 남기기들이 서로 끼어들게 하므로, 받는 사람별 차례가 없으면 실패한다.
  */
 
 const RUNS = { numRuns: 1000 }
@@ -78,6 +89,7 @@ async function runWrite(recipient: string, text: string, exists: boolean, counts
     { id: 'c-me', name: '나' },
     { recipient, text },
     new Date(0),
+    createKeyedSerial(),
   )
   return { result, inserted: insertMemo.mock.calls.map(([memo]) => memo) }
 }
@@ -127,5 +139,74 @@ describe('writeMemo property', () => {
       { ...RUNS, examples: BOUNDARY_COUNTS.map((counts) => ['가', counts]) },
     )
     expect([...reached].sort()).toEqual(['inboxFull', 'senderFull', 'written'])
+  })
+})
+
+/** 개수를 센 뒤와 저장하기 전에 양보하는 메모리 저장소. */
+function yieldingStore(memos: MemoInput[], delays: readonly number[]): MemoStore {
+  const { insert, ...inbox } = yieldingInbox(memos, delays)
+  return {
+    ...inbox,
+    insertMemo: insert,
+    listForRecipient: () => Promise.resolve([]),
+    deleteDelivered: () => Promise.resolve(),
+  }
+}
+
+describe('writeMemo property — 동시에 남기기', () => {
+  it('한꺼번에 남겨도 받는 사람당 20건, 보낸이별 5건을 넘지 않고 자리가 있으면 거부하지 않는다', async () => {
+    const reached = new Set<string>()
+    await fc.assert(
+      fc.asyncProperty(seedArb, sendsArb, delaysArb, async (seed, writes, delays) => {
+        // 시작 메모는 c-kim에게만 있다. c-lee는 빈 메모함에서 시작한다.
+        const memos: MemoInput[] = seed.map((from) => ({
+          recipientId: 'c-kim',
+          senderId: from,
+          senderName: from,
+          sentAt: new Date(0),
+          text: '시작',
+        }))
+        const store = yieldingStore(memos, delays)
+        const perRecipient = createKeyedSerial()
+
+        const results = await Promise.all(
+          writes.map(({ to, from }) =>
+            writeMemo(
+              store,
+              { id: from, name: from },
+              { recipient: to, text: '안녕' },
+              new Date(1),
+              perRecipient,
+            ),
+          ),
+        )
+
+        const total = (to: string) => memos.filter((m) => m.recipientId === to).length
+        const own = (to: string, from: string) =>
+          memos.filter((m) => m.recipientId === to && m.senderId === from).length
+        for (const to of RECIPIENTS) {
+          expect(total(to)).toBeLessThanOrEqual(20)
+          for (const from of SENDERS) expect(own(to, from)).toBeLessThanOrEqual(5)
+        }
+        // 남겼다고 답한 만큼만 저장되고, 거부는 그 상한이 실제로 찼을 때만 나온다.
+        const written = results.filter((r) => r.kind === 'written')
+        expect(memos).toHaveLength(seed.length + written.length)
+        results.forEach((result, i) => {
+          const { to, from } = writes[i]!
+          reached.add(result.kind === 'written' ? 'written' : result.message)
+          if (result.kind === 'written') return
+          if (result.message === MEMO_TEXT.inboxFull) expect(total(to)).toBe(20)
+          else {
+            expect(result.message).toBe(MEMO_TEXT.senderFull)
+            expect(own(to, from)).toBe(5)
+          }
+        })
+        expect(perRecipient.size()).toBe(0)
+      }),
+      { numRuns: 500, examples: INBOX_CAP_EXAMPLES },
+    )
+    expect([...reached].sort()).toEqual(
+      ['written', MEMO_TEXT.inboxFull, MEMO_TEXT.senderFull].sort(),
+    )
   })
 })

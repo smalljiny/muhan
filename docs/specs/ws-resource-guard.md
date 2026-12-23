@@ -23,9 +23,9 @@ E3-2(인증·세션 FSM) adversarial 리뷰가 자원 고갈(DoS) 지점 2건을
 
 상한은 thunk(`getLimits`)로 지연 조회한다 — graceMs/idleMs 관례를 미러해 미설정 env가 팩토리 생성을 막지 않게 하고, `reserve` 시점의 최신값을 반영한다. 상태는 `registerWebsocket` 스코프에서 1회 생성해 연결 간 공유한다(sessionRegistry는 characterId 색인이라 재사용 불가 — 정원은 accountId 회계).
 
-### 게이트 연결 (`packages/server/src/ws/plugin.ts`)
+### 게이트 연결 (`packages/server/src/ws/gameAuthPreValidation.ts`)
 
-`gameAuthPreValidation(sessionAuth, quota)`가 `/game` 라우트의 `preValidation` 훅을 만든다. `app.decorateRequest('releaseQuota', null)`로 요청별 null 슬롯을 심고, reserve 성공 시 훅이 요청 전용 반납 클로저를 대입한다(객체 리터럴 데코레이트 금지).
+`gameAuthPreValidation(sessionAuth, quota)`가 `/game` 라우트의 `preValidation` 훅을 만든다. `plugin.ts`가 `app.decorateRequest('releaseQuota', null)`로 요청별 null 슬롯을 심고, reserve 성공 시 훅이 요청 전용 반납 클로저를 대입한다(객체 리터럴 데코레이트 금지).
 
 ### Env 정책값 (`packages/server/src/config/env.ts`)
 

@@ -13,6 +13,7 @@ export interface CommitRefreshedCharacterDeps extends RefreshCombatStateDeps {
 /**
  * 명령 핸들러가 만든 결과 문서를 확정한다 — (등록 시) 재조립 → 새 전투상태 hp·mp 동기 → 라이브 register →
  * 마킹. 연마(`handlers/train.ts`)와 잠력격발 성공(`handlers/upDmg.ts`)이 공유한다(#249 D5·D13).
+ * 전투 능력치에 영향이 없는 문서만 바뀌면 재조립 없는 `commitLiveCharacter`를 쓴다.
  *
  * - **재조립을 맨 앞에 둔다**(스펙 D5, §3.6 "전투상태 동기화" 1단계). 재조립이 던지면 register·마킹 없이 그대로
  *   전파해(라우터가 `error{internal}`로 격리) 라이브 문서·등록 전투상태·저장 대기열이 모두 불변이다. 전투상태

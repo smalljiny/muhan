@@ -26,6 +26,7 @@ import { ruleRejected } from './itemUseCommon.js'
  * - 레인이 바쁘면 **동기 단계째로** 대기열에 넣는다. 차례가 오면 그때 상태로 다시 판정하고 거부도
  *   `sendToCharacter`로 보낸다. 차례가 왔을 때 라이브가 없으면(세션 종료) 아무것도 하지 않는다.
  * - 대기열이 차면 포트 문구를 동기로 돌려준다(`MAIL_TEXT.busy`).
+ * - 레인은 보낸이별이다. 확정은 그 안에서 받는 사람별 차례(`deps.perRecipient`)를 기다려 우편함 상한을 지킨다.
  *
  * 저장소 오류는 error 로그 + `error{internal}`로 답한다. 로그에는 편지 본문(`lines`)을 넣지 않는다.
  *
@@ -87,7 +88,7 @@ function prepare(deps: MailHandlerDeps, command: MailCommand, characterId: strin
       return gated(
         checkMailSendSync({ roomFlags: room.flags, recipient: command.recipient }),
         command,
-        () => sendMail(store, sender, input, deps.nowDate()),
+        () => sendMail(store, sender, input, deps.nowDate(), deps.perRecipient),
       )
     }
     case 'mail:read':

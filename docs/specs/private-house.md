@@ -17,7 +17,7 @@
 | 와이어 명령·이벤트, 문구 `HOUSE_TEXT` | `packages/shared/src/protocol/`의 `houseCommands.ts`, `houseEvents.ts`, `houseText.ts` |
 | 입력란 해석 `interpretHouseCommand` | `packages/client/src/commandLine/interpretHouseCommand.ts` |
 | 표시 문구 `describeHouseEvent` | `packages/client/src/components/describeHouseEvent.ts` |
-| 운영 명령 `ops:house` | `packages/server/src/ops/`의 `houseArgs.ts`, `houseCli.ts`, `houseMain.ts` |
+| 운영 명령 `ops:house` | `packages/server/src/ops/`의 `houseArgs.ts`, `houseCli.ts`, `houseMain.ts`. 패거리, 투표 명령과 함께 쓰는 처리는 `opsCommand.ts` |
 
 - **사유지**는 방 플래그 `RONMAR`(40)가 있는 방이다. 기준 월드에 107개 있다.
 - **집 번호**는 사유지 방의 `special`과 견주는 번호다. 방 105개가 1 이상의 번호를 쓰고, 두 방(3439, 3445)은 0이다. 한 번호를 여러 방이 쓸 수 있다(104번은 3410, 3427, 3437번 방).

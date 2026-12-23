@@ -198,7 +198,10 @@ docker compose down
 
 | 문서 | 내용 |
 |------|------|
-| [`transport-protocol.md`](docs/specs/transport-protocol.md) | WS 게임 소켓 연결·Zod 프로토콜 계약·버전 협상·하트비트·라우터 (E3-1) |
+| [`transport-protocol.md`](docs/specs/transport-protocol.md) | WS 게임 소켓 연결·Zod 프로토콜 계약의 규칙·버전 협상·하트비트·라우터 (E3-1) |
+| [`protocol-commands.md`](docs/specs/protocol-commands.md) | 클라이언트 명령 목록과 명령 인자·세션 이벤트의 조각 |
+| [`protocol-events.md`](docs/specs/protocol-events.md) | 서버 이벤트 목록과 소켓별 응답 순서, 오류 코드 |
+| [`protocol-history.md`](docs/specs/protocol-history.md) | `PROTOCOL_VERSION`을 올린 기록 |
 | [`auth-session.md`](docs/specs/auth-session.md) | 인증 게이트·세션 FSM(select→create→command)·SessionAuthPort DIP seam (E3-2) |
 | [`session-lifecycle.md`](docs/specs/session-lifecycle.md) | 세션 레지스트리·link-dead grace 재연결·idle timeout·disconnect 일괄 정리 seam (E3-3) |
 | [`freechat-permission-seam.md`](docs/specs/freechat-permission-seam.md) | actor-context threading·ChannelPort·PermissionPort seam+skeleton (E3-4) |

@@ -1,15 +1,17 @@
 import type { CharacterRepository } from '../repo/characterRepository.js'
 import type { Family, FamilyMembership, FamilyRepository } from '../repo/familyRepository.js'
+import { parseFamilyId, parseFamilyName, parseSubsidy, USAGE } from './familyArgs.js'
 import {
   CONFIRM_FLAG,
+  EXIT_OK,
   parseCharacterName,
-  parseFamilyId,
-  parseFamilyName,
-  parseSubsidy,
+  preview,
+  printLines,
   reject,
-  Rejection,
-  USAGE,
-} from './familyArgs.js'
+  reportRejection,
+  requireCharacterId,
+  selectCommand,
+} from './opsCommand.js'
 import { readOpsEnv, runConnected, type OpsCliDeps, type OpsConnection } from './opsConnection.js'
 import { EXIT_FAILURE, nameText } from './opsOutput.js'
 
@@ -47,10 +49,6 @@ interface FamilyCliDeps extends OpsCliDeps<FamilyConnection> {
 type CommandDeps = Pick<FamilyConnection, 'repo' | 'characters'> &
   Pick<FamilyCliDeps, 'now' | 'out'>
 
-/** 종료 코드 — 0 성공, 1 사용법·상태(미리 보기 포함), 2 env·DB(`EXIT_FAILURE`). */
-export const EXIT_OK = 0
-const EXIT_REJECTED = 1
-
 /**
  * 해체한 번호를 다시 쓰기까지 기다리는 시간. 서버의 소속 점검이 60초마다 접속 중인 옛 소속원을 풀므로, 점검이
  * 몇 번 실패해도 새 패거리에 섞이지 않게 넉넉히 둔다(family-membership-hardening 스펙 §3.5).
@@ -83,22 +81,6 @@ function requireReuseWait({ id, updatedAt }: Family, now: Date): void {
   reject(
     `${String(id)}번은 해체한 지 ${String(REUSE_WAIT_MINUTES)}분이 지나야 다시 쓸 수 있습니다. ${String(Math.ceil(remainingMs / 1000))}초 뒤에 다시 하세요`,
   )
-}
-
-/**
- * 이름이 완전히 같은 캐릭터의 id를 찾는다. `findActiveByName`은 대소문자 후보까지 찾으므로 다시 견준다.
- * 첫 글자만 대소문자가 다른 두 캐릭터가 있으면 대문자 쪽이 먼저 잡혀 소문자 쪽은 지정할 수 없다.
- * `missing`은 없을 때 이름 앞에 찍는 말이다.
- */
-export async function requireCharacterId(
-  name: string,
-  characters: Pick<CharacterRepository, 'findActiveByName'>,
-  missing: string,
-): Promise<string> {
-  const found = name === '' ? null : await characters.findActiveByName(name)
-  if (found?.name === name) return found._id
-  const similar = found === null ? '' : ` (대소문자만 다른 이름: ${nameText(found.name)})`
-  return reject(`${missing}: ${nameText(name)}${similar}`)
 }
 
 /** 두목이 될 캐릭터의 id를 찾는다. 다른 패거리의 소속·신청 행이 있으면 거부한다. */
@@ -138,19 +120,6 @@ async function enrollBoss(
 type FamilyCounts = Awaited<ReturnType<FamilyRepository['countMemberships']>>
 
 // ── 출력 ────────────────────────────────────────────────────────────────
-
-export function printLines(print: (line: string) => void, lines: readonly string[]): void {
-  for (const line of lines) print(line)
-}
-
-export function preview(
-  { out }: Pick<CommandDeps, 'out'>,
-  lines: readonly string[],
-  action: string,
-): number {
-  printLines(out, [...lines, `미리 보기 — ${CONFIRM_FLAG}를 붙이면 ${action}`])
-  return EXIT_REJECTED
-}
 
 const familyTitle = ({ id, name }: Family): string => `${String(id)}. ${nameText(name)}`
 
@@ -361,38 +330,10 @@ const COMMANDS: ReadonlyMap<string, Command> = new Map<string, Command>([
   ],
 ])
 
-/** 하위 명령을 고르고 인자를 `--yes`와 나눈다. 모양이 틀리면 사용법을 담은 `Rejection`을 던진다. */
-export function selectCommand<Selected extends Pick<Command, 'operands' | 'writes'>>(
-  argv: readonly string[],
-  commands: ReadonlyMap<string, Selected>,
-  usage: readonly string[],
-): { command: Selected; operands: readonly string[]; yes: boolean } {
-  const [name = '', ...args] = argv
-  const command = commands.get(name)
-  const yes = args.includes(CONFIRM_FLAG)
-  const operands = args.filter((arg) => arg !== CONFIRM_FLAG)
-  // 모르는 명령·옵션과 남는 인자는 오타일 수 있어 실행하지 않는다.
-  if (
-    command?.operands !== operands.length ||
-    operands.some((arg) => arg.startsWith('--')) ||
-    (yes && !command.writes)
-  ) {
-    return reject(...usage)
-  }
-  return { command, operands, yes }
-}
-
 /** 사용법과 인자를 보고 실행할 일을 돌려준다. 틀리면 `Rejection`을 던진다. */
 function parseCommand(argv: readonly string[]): { execute: Execute; yes: boolean } {
   const { command, operands, yes } = selectCommand(argv, COMMANDS, USAGE)
   return { execute: command.parse(operands, yes), yes }
-}
-
-/** 거부면 줄을 찍고 1을 돌려준다. 다른 오류는 그대로 던진다. */
-export function reportRejection(error: unknown, err: FamilyCliDeps['err']): number {
-  if (!(error instanceof Rejection)) throw error
-  printLines(err, error.lines)
-  return EXIT_REJECTED
 }
 
 /**

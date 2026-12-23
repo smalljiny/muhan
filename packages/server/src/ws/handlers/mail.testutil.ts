@@ -2,6 +2,7 @@ import { expect, vi, type Mock } from 'vitest'
 import { serverEventSchema, type ClientCommand, type RoomNode, type ServerEvent } from 'shared'
 import { createBankLane, type BankLane } from '../../bank/bankLane.js'
 import type { MailStore, StoredLetter } from '../../mail/mailStore.js'
+import { createKeyedSerial } from '../../util/keyedSerial.js'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import {
   createLiveCharacterRegistry,
@@ -164,6 +165,7 @@ export function setupMail(options: MailSetupOptions = {}): MailHarness {
     logger,
     store,
     lane,
+    perRecipient: createKeyedSerial(),
     nowDate: () => NOW,
   }
   const handler = createMailHandler(deps)

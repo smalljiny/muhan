@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { MARRIAGE_TEXT, type Character, type ClientCommand } from 'shared'
 import { resolvePropertySeed } from '../../bank/bankGoldCoordinator.testutil.js'
 import { FEMALE, MALE } from '../../items/flags.js'
+import { expectAllSeen } from '../../property/expectAllSeen.testutil.js'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import { settle } from './mail.testutil.js'
 import { secondsForAge, setupMarriage } from './marriage.testutil.js'
@@ -16,6 +17,9 @@ import { createMarriageSayHandler } from './marriageSay.js'
  *
  * 완전 무작위로는 성혼에 거의 닿지 않으므로, 지금 가능한 청혼·수락·이혼 신청·이혼 수락을 골라 하는 명령을 함께
  * 섞는다. 모델은 그 선택에 쓰는 직전 단계의 관계 사본이다.
+ *
+ * 비-vacuity: 관측 카운터 6개는 그 경로를 확실히 밟는 정해진 순서(`EXAMPLES`)를 fast-check `examples`로 먼저
+ * 실행해 모든 seed에서 ≥ 1을 보장한다(`docs/specs/property-testing.md` "CI 비-vacuity 카운터").
  */
 
 type Pair = readonly [from: string, to: string]
@@ -29,8 +33,31 @@ interface Relations {
   divorceRequests: ReadonlySet<string>
 }
 
-/** 한 실행에서 각 결과에 닿은 횟수. */
-type Reached = Record<string, number>
+/** 한 번의 `fc.assert` 전체에서 각 경로에 닿은 횟수 — 비-vacuity 단언용. */
+// interface에는 색인 서명이 없어 `expectAllSeen`의 Record 인자로 넘길 수 없으므로 type으로 둔다.
+type Reached = {
+  /** 청혼을 받아들여 성혼했다. */
+  accepted: number
+  /** 이혼을 신청했다. */
+  divorceRequested: number
+  /** 이혼 신청을 받아들여 이혼했다. */
+  divorced: number
+  /** 배우자에게 사랑말을 보냈다. */
+  sent: number
+  /** 배우자가 접속하지 않아 거부됐다. */
+  spouseOffline: number
+  /** 이름을 조회하는 사이 배우자가 돌아와, 답이 온 뒤의 재판정이 이혼 신청이 됐다. */
+  requestedAfterLookup: number
+}
+
+const newReached = (): Reached => ({
+  accepted: 0,
+  divorceRequested: 0,
+  divorced: 0,
+  sent: 0,
+  spouseOffline: 0,
+  requestedAfterLookup: 0,
+})
 
 function createWorld(males: readonly boolean[], reached: Reached) {
   const saved = new Map(
@@ -60,8 +87,10 @@ function createWorld(males: readonly boolean[], reached: Reached) {
         })
       }),
   )
+  const isCounted = (key: string): key is keyof Reached => Object.hasOwn(reached, key)
+  // 확인하는 여섯 경로만 센다. 그 밖의 결과 종류(취소 등)는 넘긴다.
   const count = (key: string): void => {
-    reached[key] = (reached[key] ?? 0) + 1
+    if (isCounted(key)) reached[key] += 1
   }
   const tally = (events: readonly unknown[]): void => {
     for (const event of events as ReturnType<typeof h.fire>) {
@@ -98,7 +127,7 @@ function createWorld(males: readonly boolean[], reached: Reached) {
       while (waiting.length > 0) {
         const answers = waiting
         const before = h.sent.length
-        const settledBefore = reached['divorceRequested'] ?? 0
+        const settledBefore = reached.divorceRequested
         waiting = []
         for (const answer of answers) answer()
         await settle()
@@ -110,7 +139,7 @@ function createWorld(males: readonly boolean[], reached: Reached) {
             .map(({ event }) => event)
             .filter((event) => event.type === 'marriage:result' || event.type === 'error'),
         )
-        if ((reached['divorceRequested'] ?? 0) > settledBefore) count('requestedAfterLookup')
+        if (reached.divorceRequested > settledBefore) count('requestedAfterLookup')
       }
     },
     relations(): Relations {
@@ -195,11 +224,15 @@ const divorce = (world: World, who: Character): void => {
   world.send(who._id, { type: 'marriage:divorce' })
 }
 
+/** 한 종류의 명령. 무작위 쪽(`random`)과 정해진 순서 쪽(`at`)이 같은 선택지와 실행 코드를 쓴다. */
 const step = <T>(
   label: string,
   choices: (model: Readonly<Relations>) => readonly T[],
   act: (world: World, choice: T) => void | Promise<void>,
-) => fc.nat({ max: 999 }).map((pick) => new Step(label, pick, choices, act))
+) => {
+  const at = (pick: number) => new Step(label, pick, choices, act)
+  return { at, random: fc.nat({ max: 999 }).map(at) }
+}
 
 /** 아무나 고르는 명령 — 자기 자신·동성·미접속·기혼 상대도 나온다. */
 const anyMarry = step('아무나 결혼', (m) => pairs(onlinePeople(m), m.people), marry)
@@ -280,17 +313,49 @@ const STEPS = [
   requestDivorce,
   acceptDivorce,
   spouseReturns,
-]
+].map(({ random }) => random)
 
 // 남녀가 적어도 한 명씩 있고 나머지 1~4명은 아무 성별이다.
 const malesArb = fc
   .array(fc.boolean(), { minLength: 1, maxLength: 4 })
   .map((rest) => [true, false, ...rest])
 
+/** 남자 p0이 청혼하고 여자 p1이 받아들인다 — accepted. 아래 모든 예시가 여기서 시작한다. */
+const MARRIED = [propose.at(0), accept.at(0)]
+
+/**
+ * 여섯 경로를 확실히 밟는 정해진 순서 — `fc.assert`의 `examples`로 무작위 표본보다 먼저 실행한다(이슈 #473:
+ * 무작위 200회만으로는 드물게 한 경로에 닿지 않았다). 모두 남녀 한 쌍(p0, p1)이다. `check`에 걸린 명령은
+ * 조용히 빠지므로, 고치면 `numRuns: EXAMPLES.length`로 예시만 돌려 카운터가 모두 1 이상인지 확인한다.
+ */
+const EXAMPLES: ReadonlyArray<[boolean[], Iterable<fc.AsyncCommand<Relations, World>>]> = [
+  // 사랑말 — accepted, sent(둘 다 접속한 채 p0이 말한다).
+  [
+    [true, false],
+    [...MARRIED, say.at(0)],
+  ],
+  // 배우자 미접속 — accepted, spouseOffline(p1이 나간 뒤 p0이 이혼하고 이름 조회가 끝난다).
+  [
+    [true, false],
+    [...MARRIED, toggle.at(1), requestDivorce.at(0), finishLookups.at(0)],
+  ],
+  // 조회 중 배우자 접속 — accepted, requestedAfterLookup(p0이 이혼해 p1을 조회하는 사이 p1이 돌아온다).
+  // 재판정이 이혼 신청이 되므로 divorceRequested도 함께 센다.
+  [
+    [true, false],
+    [...MARRIED, spouseReturns.at(0)],
+  ],
+  // 이혼 — accepted, divorceRequested(p0이 신청), divorced(p1이 수락).
+  [
+    [true, false],
+    [...MARRIED, requestDivorce.at(0), acceptDivorce.at(0)],
+  ],
+]
+
 describe('결혼 관계 — 명령 순서 성질', () => {
   it('어떤 순서에서도 다섯 불변식을 지키고 성혼·이혼 신청·이혼 성립에 닿는다', async () => {
     const seed = resolvePropertySeed()
-    const reached: Reached = {}
+    const reached = newReached()
     await fc.assert(
       fc.asyncProperty(
         malesArb,
@@ -302,19 +367,11 @@ describe('결혼 관계 — 명령 순서 성질', () => {
           checkInvariants(world.relations())
         },
       ),
-      { numRuns: 200, seed },
+      // examples는 numRuns 안에서 먼저 소비 — 무작위 200회 유지.
+      { numRuns: 200 + EXAMPLES.length, seed, examples: [...EXAMPLES] },
     )
 
-    // 비-vacuity — 각 상태에 실제로 닿았다. `FC_SEED`로 재현한다.
-    for (const kind of [
-      'accepted',
-      'divorceRequested',
-      'divorced',
-      'sent',
-      'spouseOffline',
-      'requestedAfterLookup',
-    ]) {
-      expect(reached[kind] ?? 0, `${kind} seed=${String(seed)}`).toBeGreaterThanOrEqual(1)
-    }
+    // 비-vacuity — 각 경로에 실제로 닿았다. `FC_SEED`로 재현한다.
+    expectAllSeen(reached, seed)
   })
 })

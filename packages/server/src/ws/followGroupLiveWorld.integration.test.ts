@@ -17,7 +17,7 @@ import { departedNotice } from './worldNotice.js'
 /**
  * 추종·그룹 라이브 월드 통합 테스트(follow-group-commands 스펙 §3.12 실소켓) — 실 소켓·실 Mongo 하네스 위에서
  * 따라 → 이동 → 그룹 → 그룹말 → 귀환 → 끝을 프로덕션 조립(`buildApp`)으로 관통한다. `plugin.ts`가
- * `withWorldNotices(withFollowGroups(...))` 순서로 감싸는지는 ①(저장소가 있음)과 ⑥(통지 순서)이 잡는다.
+ * 추종 정리를 퇴장 공지보다 안쪽에 감싸는지(`withEntryWirings`)는 ①(저장소가 있음)과 ⑥(통지 순서)이 잡는다.
  */
 
 const [START, NORTH] = [300, 301]

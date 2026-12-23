@@ -533,7 +533,7 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 
 ### 텍스트 입력 (`packages/client/src/commandLine/`, #264)
 
-웹 클라이언트 명령 입력란(`CommandInput`)에 친 한 줄을 오라클 `parse`·`process_cmd`·`get`·`drop` 규칙으로 해석해 위 구조화 명령으로 보낸다. 해석은 클라이언트 순수 모듈이 하고 서버·와이어는 바뀌지 않는다. 결과는 `command`(와이어 명령)·`reject`(원본 문구, 송신 없음)·`passthrough`(원문 `debug:echo`) 셋 중 하나이고, `command`는 늘 `clientCommandSchema`를 통과한다(fast-check property로 고정).
+웹 클라이언트 명령 입력란(`CommandInput`)에 친 한 줄을 오라클 `parse`·`process_cmd`·`get`·`drop` 규칙으로 해석해 위 구조화 명령으로 보낸다. 해석은 클라이언트 순수 모듈이 하고 서버·와이어는 바뀌지 않는다. 결과는 `command`(와이어 명령)·`reject`(로컬 거부 문구, 송신 없음)·`passthrough`(원문 `debug:echo`) 셋 중 하나이고, `command`는 늘 `clientCommandSchema`를 통과한다(fast-check property로 고정). `passthrough`가 될 줄이 `debug:echo`의 상한(`CHAT_TEXT_MAX`, 512자)을 넘으면 `reject`로 바꿔 "명령이 너무 깁니다."를 보인다. 그대로 두면 송신 검증이 막아 사용자는 아무것도 보지 못한다. 이 문구는 원본에 없는 포트 문구다.
 
 | 모듈 | 역할 |
 |------|------|

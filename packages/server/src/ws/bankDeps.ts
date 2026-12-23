@@ -1,5 +1,5 @@
 import { BankGoldCoordinator } from '../bank/bankGoldCoordinator.js'
-import { createBankLane, type BankLane } from '../bank/bankLane.js'
+import type { BankLane } from '../bank/bankLane.js'
 import type { BankTransactionService } from '../bank/bankTransactionService.js'
 import type { BankRepository } from '../repo/bankRepository.js'
 import type { ObjectRepository } from '../repo/objectRepository.js'
@@ -13,6 +13,7 @@ import {
   type RawMarkDirty,
 } from '../world/markCharacterDirty.js'
 import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
+import { createLoggedLane } from './loggedLane.js'
 
 /**
  * 은행 명령 조립 입력 — 라이브 월드 묶음이 아니라 별도 인자로 `index.ts` → `buildApp` →
@@ -101,11 +102,7 @@ export function assembleBankDeps(
     logger,
   })
   // 작업 하나의 throw·reject는 레인을 멈추지 않는다 — 흔적만 남긴다(§3.3).
-  const lane = createBankLane({
-    onTaskError: (err, characterId) => {
-      logger.error({ err, characterId }, 'bank lane: 은행 작업이 예상 밖 오류로 끝났다')
-    },
-  })
+  const lane = createLoggedLane(logger, 'bank lane: 은행 작업이 예상 밖 오류로 끝났다')
   return {
     liveRegistry: castDeps.liveRegistry,
     resolveRoom: castDeps.resolveRoom,

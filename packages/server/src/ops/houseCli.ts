@@ -1,15 +1,17 @@
 import type { CharacterRepository } from '../repo/characterRepository.js'
 import type { HouseRepository, HouseResident } from '../repo/houseRepository.js'
-import { parseCharacterName, reject, Rejection } from './familyArgs.js'
+import { parseHouse, USAGE, type House, type HouseRoom } from './houseArgs.js'
 import {
   EXIT_OK,
+  parseCharacterName,
   preview,
   printLines,
+  reject,
+  Rejection,
   reportRejection,
   requireCharacterId,
   selectCommand,
-} from './familyCli.js'
-import { parseHouse, USAGE, type House, type HouseRoom } from './houseArgs.js'
+} from './opsCommand.js'
 import { readOpsEnv, runConnected, type OpsCliDeps, type OpsConnection } from './opsConnection.js'
 import { EXIT_FAILURE, maskedMessage, nameText } from './opsOutput.js'
 

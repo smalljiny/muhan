@@ -6,7 +6,7 @@
 
 E3-3([`session-lifecycle.md`](session-lifecycle.md))의 남은 절반이다. 명령 디스패치 경로에 세 seam을 얹는다: (1) 두 목표의 공통 토대인 **actor-context threading**, (2) 자유 텍스트 채팅 입력의 **`ChannelPort` 핸드오프**, (3) 명령 실행 자격을 게이트하는 **`PermissionPort` 훅**. 세 seam 모두 E3-3의 `SessionLifecyclePort` 선례(도메인 어휘 인터페이스 + no-op 어댑터, 실 동작은 후속 에픽 어댑터 교체)를 미러하며 **live-state 의존이 zero**다.
 
-프로토콜 계약(chat variant·`forbidden` ErrorCode)과 dispatch 메커니즘 자체는 [`transport-protocol.md`](transport-protocol.md)가 기준으로 담당한다 — 이 문서는 그 위에 얹는 seam 서브시스템(actor/channel/permission 도메인 타입·어댑터·핸들러)을 다룬다.
+프로토콜 계약은 [`protocol-commands.md`](protocol-commands.md)(chat 명령)와 [`protocol-events.md`](protocol-events.md)(`forbidden` ErrorCode)가, dispatch 메커니즘 자체는 [`transport-protocol.md`](transport-protocol.md)가 기준으로 담당한다 — 이 문서는 그 위에 얹는 seam 서브시스템(actor/channel/permission 도메인 타입·어댑터·핸들러)을 다룬다.
 
 **seam+skeleton 원칙**: 채널 전파·자원 소비·역할 판정은 포트 뒤로 미루고, E3 스켈레톤 어댑터는 permissive/no-op이다. 게이트 메타(레벨 자격·자원 비용)는 **선언만 하고 강제하지 않는다** — 선언≠강제. 강제 코드가 E3에 유입되면 seam 경계 위반이다.
 
@@ -28,7 +28,7 @@ interface ActorContext {
 
 `accountId`·`characterId`는 command 상태에서 항상 확정된 신원이라 필수다. `class`·`level`·`flags`는 권한·게임 규칙 판정이 참조할 캐릭터 상태이나, E3엔 실 캐릭터 상태 조회원이 없어 optional로 두고 E4가 채운다. 전 필드 `readonly`로 둬 E4가 mutation이 아니라 construction-time 대입으로 채우게 강제한다(immutability 규칙 일관).
 
-`buildActorContext(ctx: ConnectionContext): ActorContext` — dispatch 호출부가 command 상태 진입 시 쓴다. `ctx.account === null` 또는 `ctx.boundCharacterId === null`이면 throw한다. 이 둘은 command 상태에서 둘 다 non-null이 연결 불변식이다(characterSelect 핸들러가 `enterWorld`→register/rebind로 `boundCharacterId`를 대입한 **뒤** FSM이 state=command로 전이하므로, 단일 스레드 동기 경로에서 command 상태에서 이 둘이 null이면 연결 오류다). 따라서 throw는 **순수 방어선**이며 런타임 정상 경로에선 도달하지 않는다(`buildSession`의 세션 불변식 위반 선례 미러). 이 throw는 `plugin.ts`의 message 핸들러 방어 try/catch가 `error{internal}`로 격리한다 — 추가 연결 없이 기존 방어선을 재사용한다(원인은 클라이언트 비노출, 서버 로깅만).
+`buildActorContext(ctx: ConnectionContext): ActorContext` — dispatch 호출부가 command 상태 진입 시 쓴다. `ctx.account === null` 또는 `ctx.boundCharacterId === null`이면 throw한다. 이 둘은 command 상태에서 둘 다 non-null이 연결 불변식이다(characterSelect 핸들러가 `enterWorld`→register/rebind로 `boundCharacterId`를 대입한 **뒤** FSM이 state=command로 전이하므로, 단일 스레드 동기 경로에서 command 상태에서 이 둘이 null이면 연결 오류다). 따라서 throw는 **순수 방어선**이며 런타임 정상 경로에선 도달하지 않는다(`buildSession`의 세션 불변식 위반 선례 미러). 이 throw는 `gameFrame.ts`의 프레임 처리 방어 try/catch가 `error{internal}`로 격리한다 — 추가 연결 없이 기존 방어선을 재사용한다(원인은 클라이언트 비노출, 서버 로깅만).
 
 ### ChannelPort (`packages/server/src/ws/channelPort.ts`)
 
@@ -108,7 +108,7 @@ registerWebsocket(
 )
 ```
 
-모듈 레벨 싱글턴이던 `commandRegistry`를 `registerWebsocket` 스코프로 이동해 `createCommandRegistry(channelPort)`로 조립한다(레지스트리는 stateless Map이라 이동 비용 zero). command 상태 프레임의 dispatch 호출부는 `dispatch(commandRegistry, parsed, buildActorContext(ctx), permissionPort)`다. `buildActorContext`의 연결 불변식 throw는 이 호출을 감싸는 기존 message 핸들러 방어 try/catch가 `error{internal}`로 격리한다.
+모듈 레벨 싱글턴이던 `commandRegistry`를 `registerWebsocket` 스코프로 이동해 `createCommandRegistry(channelPort)`로 조립한다(레지스트리는 stateless Map이라 이동 비용 zero). command 상태 프레임의 dispatch 호출부(`gameFrame.ts`)는 `dispatch(commandRegistry, parsed, buildActorContext(ctx), permissionPort)`다. `buildActorContext`의 연결 불변식 throw는 이 호출을 감싸는 프레임 처리의 방어 try/catch가 `error{internal}`로 격리한다.
 
 ## 제약사항
 

@@ -4,6 +4,7 @@ import { characterSchema, type Character, type ObjectInstance } from 'shared'
 import { foldAscii } from '../util/foldAscii.js'
 import { DocumentNotFoundError, DuplicateCharacterNameError, type IRepository } from './types.js'
 import { characterPatchSchema } from './characterSchemas.js'
+import { READ_TIMEOUT_MS, SINGLE_BATCH_SIZE, readLimit } from './readLimit.js'
 
 // 검증 스키마의 기준은 의존 0 모듈 `characterSchemas.ts`다(계층 역전 회피 — 그 파일 주석 참조).
 // 저장소를 통해 쓰던 기존 import 경로를 깨지 않도록 여기서 재-export한다.
@@ -77,6 +78,8 @@ export class CharacterRepository implements IRepository<Character> {
   constructor(
     private readonly db: Db,
     private readonly objects: ObjectRepository,
+    /** 이름과 명부 조회 셋에만 건다. 접속, 계정, 생성의 조회는 실패했을 때의 처리를 정하지 않아 걸지 않는다. */
+    private readonly readTimeoutMs: number = READ_TIMEOUT_MS,
   ) {}
 
   private get collection(): Collection<StoredCharacter> {
@@ -177,12 +180,17 @@ export class CharacterRepository implements IRepository<Character> {
     const docs = await this.collection
       .find({ _id: { $in: ids }, status: { $ne: 'deleted' } } as Filter<Character>, {
         projection: ROSTER_ENTRY_KEYS,
+        batchSize: SINGLE_BATCH_SIZE,
+        ...readLimit(this.readTimeoutMs),
       })
       .toArray()
     return docs.map((doc) => rosterEntrySchema.parse(doc))
   }
 
-  /** 이름 후보 중 앞 순위로 맞는 삭제되지 않은 문서(후보 규칙은 findActiveByName 주석 참조). */
+  /**
+   * 이름 후보 중 앞 순위로 맞는 삭제되지 않은 문서(후보 규칙은 findActiveByName 주석 참조). 후보가 많아야 셋이고
+   * name이 유일해 묶음 크기를 정하지 않아도 한 번의 응답으로 끝난다.
+   */
   private async findByNameCandidates(name: string, projection: Readonly<Record<string, true>>) {
     const raw = z.string().min(1).parse(name)
     const lower = raw.replace(/[A-Z]/g, (ch) => ch.toLowerCase())
@@ -191,6 +199,7 @@ export class CharacterRepository implements IRepository<Character> {
     const docs = await this.collection
       .find({ name: { $in: candidates }, status: { $ne: 'deleted' } } as Filter<Character>, {
         projection,
+        ...readLimit(this.readTimeoutMs),
       })
       .toArray()
     for (const candidate of candidates) {

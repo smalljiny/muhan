@@ -7,7 +7,7 @@ import { resetConfigForTests } from '../config/env.js'
 import type { StoredMemo } from '../memo/memoStore.js'
 import { fakeMemoStore } from './handlers/memo.testutil.js'
 import { deliverMemos, type MemoDeliveryDeps } from './memoNoticeWiring.js'
-import { createSafeSend } from './plugin.js'
+import { createSafeSend } from './safeSend.js'
 import { createSendToCharacter } from './roomChannelPortAssembly.js'
 import type { SessionBinding } from './sessionRegistry.js'
 

@@ -2,7 +2,6 @@
 import fc from 'fast-check'
 import { legacyByteWidth, type AliasEntry } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'
-import { legacyWidth } from '../components/legacyPad.js'
 import { expandAlias } from './expandAlias.js'
 import { tokenizeCommandLine } from './tokenizeCommandLine.js'
 
@@ -109,14 +108,6 @@ describe('expandAlias property', () => {
         const verb = tokenizeCommandLine(line).verb
         const others: readonly AliasEntry[] = entries.filter((e) => e.name !== verb)
         expect(expandAlias(others, line)).toBeNull()
-      }),
-    )
-  })
-
-  it('shared legacyByteWidth와 client legacyWidth는 임의 문자열에서 같다', () => {
-    fc.assert(
-      fc.property(fc.string({ unit: 'binary' }), (text) => {
-        expect(legacyByteWidth(text)).toBe(legacyWidth(text))
       }),
     )
   })

@@ -144,5 +144,8 @@
  *
  * 84 — private-house-invite: 명령 house:invite와 이벤트 house:inviteList·house:inviteChanged. 판별 union variant 셋
  * 추가로 구버전이 거부한다. 병합 직전 develop 값(83) + 1이며, 앞서면 develop + 1로 다시 매긴다.
+ *
+ * 85 — play-time-display: info:result{action:'info'}의 필수 playedSeconds와 info:result{action:'whois'}의 필수 age. strict
+ * 새 키로 구버전이 거부한다. 병합 직전 develop 값(84) + 1이며, 앞서면 develop + 1로 다시 매긴다.
  */
-export const PROTOCOL_VERSION = 84
+export const PROTOCOL_VERSION = 85

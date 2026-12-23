@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { containsForbiddenChatChars, containsForbiddenNameChars } from './chatText.js'
-import { legacyByteWidth } from '../naming/legacyByteWidth.js'
+import { containsForbiddenNameChars } from './chatText.js'
+import { legacyChatTextSchema } from './legacyText.js'
 import { CHAT_TARGET_MAX, correlationIdFieldSchema } from './payloads.js'
 
 /**
@@ -15,11 +15,11 @@ import { CHAT_TARGET_MAX, correlationIdFieldSchema } from './payloads.js'
  * 우편함 상한은 서버가, 줄 금지 문자 제거와 79바이트 절단은 클라이언트가 맡는다(D3·D7).
  */
 
-/** 받는 사람 우편함 상한 — 보내기 판정 기준(D3, 근사치 OQ2). */
+/** 받는 사람 우편함 상한 — 보내기 판정 기준(D3). 받는 사람별 차례로 정확히 지킨다. */
 export const MAILBOX_MAX_LETTERS = 20
 /** 한 보낸이가 한 받는 사람 앞에 쌓아 둘 수 있는 편지 상한 — 한 사람이 우편함을 다 채우지 못하게 한다. */
 export const MAIL_PER_SENDER_MAX = 5
-/** 읽기 한도 — 보내기 상한의 두 배라 경쟁으로 넘친 편지도 읽힌다(D3). */
+/** 읽기 한도 — 보내기 상한의 두 배라 상한이 근사이던 때 넘친 편지도 읽힌다(D3). */
 export const MAILBOX_READ_LIMIT = 40
 /** 편지 한 통의 최대 줄 수(D3). */
 export const MAIL_MAX_LINES = 40
@@ -61,15 +61,7 @@ export const MAIL_TEXT = {
 } as const
 
 /** 편지 한 줄 — 빈 줄 허용, 원본 바이트 폭 79 이하, 본문 금지 문자 없음(앞뒤 공백 허용). */
-export const mailLineSchema = z
-  .string()
-  // 코드 포인트 수는 바이트 폭을 넘지 않으므로 큰 입력을 refine 전에 싸게 거른다.
-  .max(MAIL_LINE_MAX_BYTES, { abort: true })
-  .refine(
-    (line) => legacyByteWidth(line) <= MAIL_LINE_MAX_BYTES,
-    `편지 줄이 ${MAIL_LINE_MAX_BYTES}바이트를 넘는다`,
-  )
-  .refine((line) => !containsForbiddenChatChars(line), '편지 줄에 금지 문자가 있다')
+export const mailLineSchema = legacyChatTextSchema(MAIL_LINE_MAX_BYTES, '편지 줄')
 
 /** 받는 사람 이름 — 1~64자, 이름 금지 문자 없음. 존재 여부는 서버가 판정한다. */
 export const mailRecipientSchema = z

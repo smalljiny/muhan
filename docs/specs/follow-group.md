@@ -17,7 +17,7 @@
 | 이동 래퍼 `withFollowers(inner, deps)` | `packages/server/src/ws/followMovement.ts` |
 | 세션 종료 래퍼 `withFollowGroups(wiring)` | `packages/server/src/ws/followGroupWiring.ts` |
 | deps 조립 `assembleGroupDeps` | `packages/server/src/ws/groupDeps.ts` |
-| 등록 | `router.ts`의 `group?` 묶음(있을 때만 네 명령 등록과 이동 래핑), `commandRegistryDeps.ts`의 조립, `plugin.ts`의 래퍼 |
+| 등록 | `router.ts`의 `group?` 묶음(있을 때만 네 명령 등록과 이동 래핑), `commandRegistryDeps.ts`의 조립, `liveWorldEntryWiring.ts`의 래퍼 |
 | 입력란 해석 `interpretGroupCommand`·`interpretGroupSay`·`GROUP_LOCAL_REJECT` | `packages/client/src/commandLine/interpretGroupCommand.ts` |
 | 표시 문구 `describeGroupEvent` | `packages/client/src/components/describeGroupEvent.ts` |
 
@@ -127,7 +127,7 @@
 
 ## 세션 종료와 귀환
 
-**세션 종료**(원본 `player.c:283-314`): 모든 사유에서 `release`로 양방향을 끊는다. `shutdown`이 아니면 따르던 사람마다 `leaderLeft`를, 대장에게 `followerLeft`를 보낸다. 떠나는 사람이 PDMINV면 `followerLeft`는 보내지 않는다. `plugin.ts`가 `withWorldNotices(withFollowGroups(…))` 순서로 감싸므로 추종 통지가 퇴장 공지(`:326-327`)보다 먼저 나간다.
+**세션 종료**(원본 `player.c:283-314`): 모든 사유에서 `release`로 양방향을 끊는다. `shutdown`이 아니면 따르던 사람마다 `leaderLeft`를, 대장에게 `followerLeft`를 보낸다. 떠나는 사람이 PDMINV면 `followerLeft`는 보내지 않는다. `liveWorldEntryWiring.ts`의 `withEntryWirings`가 추종을 공지보다 안쪽에 감싸므로 추종 통지가 퇴장 공지(`:326-327`)보다 먼저 나간다.
 
 | 상황 | 관계 |
 |---|---|
@@ -140,7 +140,7 @@
 
 ## 와이어
 
-메시지 형태는 이 절이 기준이고, 번호 이력은 [`transport-protocol.md`](transport-protocol.md)에 있다.
+메시지 형태는 이 절이 기준이고, 번호 이력은 [`protocol-history.md`](protocol-history.md)에 있다.
 
 ```text
 group:follow   { target: string(1..32), ordinal?: int(1..99), id?: string }   // '나'는 자기 자신

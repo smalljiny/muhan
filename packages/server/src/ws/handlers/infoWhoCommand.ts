@@ -1,4 +1,4 @@
-import type { ClientCommand, ServerEvent } from 'shared'
+import { ageFromPlayedSeconds, type ClientCommand, type ServerEvent } from 'shared'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { toShownFamilyName } from '../../family/familyName.js'
 import { MALE } from '../../items/flags.js'
@@ -92,6 +92,7 @@ export function runWhois(
     level: character.level,
     class: character.class,
     race: character.race,
+    age: ageFromPlayedSeconds(character.playedSeconds),
     ...titleField(character),
   }
 }

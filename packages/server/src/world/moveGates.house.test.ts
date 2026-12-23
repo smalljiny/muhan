@@ -39,9 +39,9 @@ const house = (special?: number): RoomNode =>
     ...(special === undefined ? {} : { special }),
   })
 
-const enter = (targetRoom: RoomNode, actor: Partial<MoveGateActor> = {}) =>
+const enter = (targetRoom: RoomNode | undefined, actor: Partial<MoveGateActor> = {}) =>
   marriageGate({
-    exit: makeExitTo('동', targetRoom.roomId),
+    exit: makeExitTo('동', targetRoom?.roomId ?? 200),
     sourceRoom: makeRoom({ roomId: 100 }),
     targetRoom,
     actor: { ...stranger, ...actor },
@@ -49,7 +49,7 @@ const enter = (targetRoom: RoomNode, actor: Partial<MoveGateActor> = {}) =>
   })
 
 describe('결혼 게이트 — 집 번호와 초대 명단', () => {
-  it.each<[string, RoomNode, Partial<MoveGateActor>, unknown]>([
+  it.each<[string, RoomNode | undefined, Partial<MoveGateActor>, unknown]>([
     ['번호가 같으면 들어간다', house(5), { houseId: 5 }, PASS],
     ['번호가 다르면 막힌다', house(5), { houseId: 6 }, REJECT],
     ['번호도 초대도 없으면 막힌다', house(5), {}, REJECT],
@@ -78,6 +78,15 @@ describe('결혼 게이트 — 집 번호와 초대 명단', () => {
       { houseId: 5, class: MOVE_GATE_CLASS.DM },
       PASS,
     ],
+    ['집 번호가 없으면 special 키가 없는 방에 들어간다', house(), {}, PASS],
+    ['familyId가 special과 같아도 집 번호가 아니면 막힌다', house(5), { familyId: 5 }, REJECT],
+    [
+      'RONMAR 없는 방은 집 번호를 보지 않고 들어간다',
+      makeRoom({ roomId: 200, flags: roomFlags(), special: 5 }),
+      {},
+      PASS,
+    ],
+    ['도착 방이 없으면 집 번호를 보지 않고 통과한다', undefined, {}, PASS],
   ])('%s', (_name, target, actor, expected) => {
     expect(enter(target, actor)).toEqual(expected)
   })

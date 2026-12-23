@@ -25,8 +25,8 @@ export type LinkState = 'live' | 'link-dead'
  * Story 3의 `register`는 `evictedByNewLogin`만 발생시킨다.
  * `quit`은 끝 명령이 작별 이벤트 뒤 grace 없이 끝내는 서버 주도 종결이다(account-environment-commands D2·D3).
  */
-// prettier-ignore
-export type DisconnectReason = 'evictedByNewLogin' | 'graceExpired' | 'idleTimeout' | 'shutdown' | 'quit'
+export type DisconnectReason =
+  'evictedByNewLogin' | 'graceExpired' | 'idleTimeout' | 'shutdown' | 'quit'
 
 /** 등록된 기존 엔트리를 종결하는 주입 콜백. Story 4의 `resolveDisconnect`가 이 형태로 연결된다. */
 export type TerminateCallback = (existing: SessionBinding, reason: DisconnectReason) => void

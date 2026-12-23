@@ -108,7 +108,7 @@ export function createShutdownConverger(deps: ShutdownConvergerDeps): ShutdownCo
 SIGTERM/SIGINT를 받으면 `index.ts`의 `gracefulShutdown`이 각 단계를 넘겨 아래 순서로 실행한다. 캐시된 Promise를 쓰므로 idempotent하다. 신호가 중복으로 와도 같은 Promise를 반환한다. 신호 처리, 로그, `process.exit`는 `index.ts`에 있다.
 
 1. **`app.wsShutdown.markShuttingDown()`** — 서버 주도 종료 플래그를 set한다.
-   - 이후 들어오는 소켓 close는 `ws/plugin.ts` close 핸들러의 `isShuttingDown` 가드에 걸려 `markLinkDead`(grace)를 건너뛴다.
+   - 이후 들어오는 소켓 close는 `ws/gameSocket.ts` close 핸들러의 `isShuttingDown` 가드에 걸려 `markLinkDead`(grace)를 건너뛴다.
    - 이렇게 해서 서버 종료가 클라이언트 주도 drop으로 잘못 판정되고 referenced grace 타이머가 걸리는 일을 막는다.
 2. **`worldClock.stop()`** — 월드 틱을 멈춘다. 새 게임 이벤트가 들어오지 않게 하고 referenced interval을 해제한다. 이어서 패거리 표 갱신과 소속 점검을 멈춘다. 진행 중이던 점검도 더는 거울을 바꾸지 않는다([`family-guild.md`](family-guild.md)).
 3. **`app.wsShutdown.converge()`** (1차) — `listBindings` 스냅샷의 모든 바인딩을 `resolveDisconnect(binding, 'shutdown')`로 일괄 종결한다.
@@ -169,7 +169,7 @@ SIGTERM/SIGINT를 받으면 `index.ts`의 `gracefulShutdown`이 각 단계를 �
 | Decision | Rationale |
 |---|---|
 | 범위: 레인을 쓰는 모든 명령을 기다린다 | 끊기는 까닭이 같고 고치는 곳이 하나다. 패거리만 기다리면 우편과 투표에 같은 문제가 남는다 |
-| 기다리는 시간: 5초 | 한 레인에 최대 다섯 작업이고 하나가 수십 ms다. 흔한 종료 유예 10초 안에 저장까지 끝낼 여유를 둔다 |
+| 기다리는 시간: 5초 | 한 레인에 최대 다섯 작업이고 하나가 수십 ms다. 우편과 메모의 작업은 같은 받는 사람의 앞 작업도 기다려 더 걸릴 수 있다. 흔한 종료 유예 10초 안에 저장까지 끝낼 여유를 둔다 |
 | 레인을 모으는 곳: 조립이 끝난 명령 묶음 | 레인을 만드는 여덟 조립 함수의 인자를 바꾸지 않는다. 빠뜨리는 것은 묶음을 훑는 테스트가 막는다 |
 | 시간이 다 됐을 때: 로그를 남기고 계속한다 | 멈춘 DB 때문에 종료가 막히면 강제 종료되어 마지막 flush까지 잃는다 |
 | 새 명령 거부: 따로 두지 않는다 | 소켓을 모두 닫은 뒤에 기다리므로 들어올 명령이 없다 |

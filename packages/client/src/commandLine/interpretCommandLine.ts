@@ -1,10 +1,12 @@
 // 명령 입력 줄 해석 진입점(스펙 §3.2) — 토크나이즈 → 동사 해석 → 핸들러 표로 위임한다.
 // `!`로 시작하는 줄(직전 명령 반복, 범위 밖)·핸들러가 없는 동사는 passthrough로 돌려
-// 기존 echo 경로에 맡긴다(D5). #206의 다른 동사는 핸들러 표에 항목을 더해 얹는다.
+// 기존 echo 경로에 맡긴다(D5). 다만 echo의 상한을 넘는 줄은 거부해 까닭을 보인다.
+// #206의 다른 동사는 핸들러 표에 항목을 더해 얹는다.
 // 말하기(say 항목)는 말하기 줄이면 trim한 원문, 아니면 동사 앞 원문을 방 말하기로 보낸다(command1.c:516-520·command2.c:650-659).
 // 자유 텍스트 채팅 동사는 토크나이저 결과 대신 동사 앞 원문을 채팅 해석에 넘긴다(chat-channels-and-tell §3.11).
 // 핵심 동사(이동·공격·주문·연마·수련·도망·숨어·잠력격발·소지품)는 버튼과 같은 와이어 명령으로 보낸다(command-line-core-verbs).
 
+import { CHAT_TEXT_MAX } from 'shared/protocol'
 import { interpretAccountCommand } from './interpretAccountCommand.js'
 import { interpretAliasCommand } from './interpretAliasCommand.js'
 import { interpretBankCommand } from './interpretBankCommand.js'
@@ -51,7 +53,7 @@ import { interpretStatUpgradeCommand } from './interpretStatUpgradeCommand.js'
 import { interpretSocialVerb } from './interpretSocialAction.js'
 import { resolveVerbEntry } from './resolveVerb.js'
 import { isSpeech, tokenizeCommandLine, type ParsedCommandLine } from './tokenizeCommandLine.js'
-import type { CommandLineInterpretation } from './types.js'
+import { reject, type CommandLineInterpretation } from './types.js'
 
 type CommandLineHandler = (parsed: ParsedCommandLine) => CommandLineInterpretation
 
@@ -160,6 +162,8 @@ const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, Comman
 
 const PASSTHROUGH: CommandLineInterpretation = { kind: 'passthrough' }
 const REPEAT_PREFIX = '!'
+/** 원본에 없어 포트가 정한 문구. */
+export const COMMAND_LINE_TOO_LONG_TEXT = '명령이 너무 깁니다.'
 
 /**
  * 원문 줄을 trim하고 마지막 공백 앞 부분(앞뒤 공백 제거)을 돌려준다. 공백이 없으면 빈 문자열이다.
@@ -171,8 +175,17 @@ function chatHeadOf(line: string): string {
   return lastSpace < 0 ? '' : trimmed.slice(0, lastSpace).trim()
 }
 
-/** 줄 한 개를 아이템 명령·로컬 거부·passthrough 중 하나로 푼다. 던지지 않는다. */
+/**
+ * 줄 한 개를 아이템 명령·로컬 거부·passthrough 중 하나로 푼다. 던지지 않는다.
+ * passthrough는 원문 그대로 debug:echo에 실리므로, 그 상한을 넘으면 송신 검증이 말없이 버리기 전에 거부한다.
+ */
 export function interpretCommandLine(line: string): CommandLineInterpretation {
+  const result = interpretLine(line)
+  const isTooLong = result.kind === 'passthrough' && line.length > CHAT_TEXT_MAX
+  return isTooLong ? reject(COMMAND_LINE_TOO_LONG_TEXT) : result
+}
+
+function interpretLine(line: string): CommandLineInterpretation {
   // 원본처럼 첫 글자만 본다 — 앞 공백이 있는 ` !…`는 펼치지 않고 일반 입력으로 해석한다(§3.8).
   if (line.startsWith(REPEAT_PREFIX)) return PASSTHROUGH
   const parsed = tokenizeCommandLine(line)

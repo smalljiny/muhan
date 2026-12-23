@@ -23,6 +23,8 @@ import { correlationIdFieldSchema } from './payloads.js'
 export const ALIAS_MAX_COUNT = 50
 /** 이름 최대 바이트(`alias.c:200`). */
 export const ALIAS_NAME_MAX_BYTES = 14
+/** 목록 행 `%-14s`의 이름 칸 폭(`alias.c:170`). */
+export const ALIAS_LIST_NAME_WIDTH = ALIAS_NAME_MAX_BYTES
 /** "이름 본문" 전체 최대 바이트(`alias.c:212`) — 핸들러가 판정한다. */
 export const ALIAS_LINE_MAX_BYTES = 70
 /** 펼친 결과 최대 바이트(`alias.c:295`). */
@@ -34,7 +36,7 @@ export const ALIAS_BODY_MAX = 256
 /** 삭제 요청 이름 최대 글자 수. */
 export const ALIAS_DELETE_NAME_MAX = 64
 
-/** 원문 문구(`alias.c`, iconv -f euc-kr). listNameWidth는 목록 행 `%-14s`의 이름 칸 폭이다. */
+/** 원문 문구(`alias.c`, iconv -f euc-kr). */
 export const ALIAS_TEXT = {
   // alias.c:139
   full: '더이상 줄임말을 설정할 수 없습니다.',
@@ -42,8 +44,6 @@ export const ALIAS_TEXT = {
   none: '설정된 줄임말이 없습니다.',
   // alias.c:168
   listHeader: '줄임말:',
-  // alias.c:170
-  listNameWidth: ALIAS_NAME_MAX_BYTES,
   // alias.c:187
   deleted: '줄임말이 삭제되었습니다.',
   // alias.c:191

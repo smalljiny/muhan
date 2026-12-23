@@ -66,6 +66,7 @@ const INFO: InfoSheetResult = {
   spells: ['물대포', '회복'],
   effects: ['bless', 'protect'],
   questProgress: 0,
+  playedSeconds: 97_925,
 }
 
 const HEALTH_LINES = [
@@ -80,6 +81,7 @@ const INFO_LINES = [
   '', // command4.c:262
   '[레  벨] 10                         [종  족] 인간족', // command4.c:264
   '[직  업] 검사                       [성  향] 선  (평범합니다)', // command4.c:266
+  '접속시간 : 1일 3시간 12분', // command4.c:270-276
   '', // command4.c:276
   '[  힘  ] 18      [민  첩] 9       [맷  집] 12', // command4.c:278
   '[지  식] 7       [신앙심] 3 ', // command4.c:280
@@ -181,17 +183,17 @@ describe('describeHealth — 경계', () => {
 })
 
 describe('describeInfoSheet — 원본 대조', () => {
-  it('정보 23줄을 원문 형식 그대로 한 행에 그린다', () => {
+  it('정보 24줄을 원문 형식 그대로 한 행에 그린다', () => {
     expect(describeInfoSheet(INFO)).toBe(INFO_LINES.join('\n'))
   })
 
-  it('접속시간 줄과 [엔터] 프롬프트 줄이 없다(D4·D5)', () => {
+  it('접속시간 줄은 하나이고 [엔터] 프롬프트 줄은 없다', () => {
     const text = describeInfoSheet(INFO)
     // command4.c:271
-    expect(text).not.toContain('접속시간')
+    expect(text.split('접속시간')).toHaveLength(2)
     // command4.c:305
     expect(text).not.toContain('[엔터]')
-    expect(text.split('\n')).toHaveLength(23)
+    expect(text.split('\n')).toHaveLength(24)
   })
 
   it('describeInfoEvent가 info action을 위임한다', () => {
@@ -242,9 +244,9 @@ describe('describeInfoSheet — 경계', () => {
       gold: 0,
     })
     // command4.c:283
-    expect(lines[8]).toBe('[체  력] 0    /0              [경험치] 0 ( 0의 경험치가 필요합니다. )')
+    expect(lines[9]).toBe('[체  력] 0    /0              [경험치] 0 ( 0의 경험치가 필요합니다. )')
     // command4.c:286
-    expect(lines[9]).toBe('[도  력] 0    /0              [  돈  ] 0      ')
+    expect(lines[10]).toBe('[도  력] 0    /0              [  돈  ] 0      ')
   })
 
   it('숙련 0은 " 0%", 110은 "110%"로 그린다', () => {
@@ -253,16 +255,16 @@ describe('describeInfoSheet — 경계', () => {
       realmProficiency: [110, 0, 110, 0],
     })
     // command4.c:292
-    expect(lines[14]).toBe('[ 도 ]  0%         [ 검 ] 110%         [ 봉 ]  0%')
+    expect(lines[15]).toBe('[ 도 ]  0%         [ 검 ] 110%         [ 봉 ]  0%')
     // command4.c:295
-    expect(lines[15]).toBe('[ 창 ] 110%         [ 궁 ]  0%')
+    expect(lines[16]).toBe('[ 창 ] 110%         [ 궁 ]  0%')
     // command4.c:300
-    expect(lines[18]).toBe('[ 땅 ] 110%      [바람]  0%    [ 불 ] 110%   [ 물 ]  0%')
+    expect(lines[19]).toBe('[ 땅 ] 110%      [바람]  0%    [ 불 ] 110%   [ 물 ]  0%')
   })
 
   it('음수 방어력을 부호 그대로 그린다', () => {
     // command4.c:288
-    expect(infoLines({ defense: -15 })[10]).toBe(
+    expect(infoLines({ defense: -15 })[11]).toBe(
       '[방어력] -15                  [소지품 무게] 23 근 (총 4개).',
     )
   })
@@ -270,20 +272,20 @@ describe('describeInfoSheet — 경계', () => {
   it('주문·효과가 비면 없음.으로 그린다', () => {
     const lines = infoLines({ spells: [], effects: [] })
     // command4.c:342
-    expect(lines[20]).toBe('주문: 없음.')
+    expect(lines[21]).toBe('주문: 없음.')
     // command4.c:370
-    expect(lines[21]).toBe('당신의 현주문: 없음.')
+    expect(lines[22]).toBe('당신의 현주문: 없음.')
   })
 
   it('주문 1개는 마침표로 끝난다', () => {
     // command4.c:349
-    expect(infoLines({ spells: ['회복'] })[20]).toBe('주문: 회복.')
+    expect(infoLines({ spells: ['회복'] })[21]).toBe('주문: 회복.')
   })
 
   it('효과 14개 전부를 원본 순서로 잇는다', () => {
     const effects = Object.keys(ACTIVE_EFFECT_LABELS) as InfoSheetResult['effects']
     // command4.c:355-372
-    expect(infoLines({ effects })[21]).toBe(
+    expect(infoLines({ effects })[22]).toBe(
       '당신의 현주문: 성현진, 발광, 수호진, 은둔법, 은둔감지, 주문감지, 부양술, 방열진, 비상술, 보마진, 선악감지, 방한진, 수생술, 지방호.',
     )
   })

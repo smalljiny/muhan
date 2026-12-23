@@ -1,3 +1,4 @@
+import type { IncomingHttpHeaders } from 'node:http'
 import { serverEventSchema, PROTOCOL_VERSION, type ServerEvent } from 'shared'
 import type { FastifyInstance } from 'fastify'
 import { WebSocket } from 'ws'
@@ -235,6 +236,32 @@ export function newAuthedClient(
 export function waitForUnexpectedResponse(ws: WebSocket, timeoutMs = 2000): Promise<number> {
   return waitForEvent<number>(timeoutMs, 'waitForUnexpectedResponse', (settle, fail) => {
     ws.once('unexpected-response', (_req, res) => settle(res.statusCode ?? 0))
+    ws.once('open', () => fail(new Error('거부되어야 할 upgrade가 열렸다')))
+  })
+}
+
+/** `readRejectedUpgrade`가 돌려주는 거부 응답. */
+export interface RejectedUpgrade {
+  status: number | undefined
+  headers: IncomingHttpHeaders
+  body: string
+}
+
+/** 거부된 upgrade의 상태·헤더와 끝까지 읽은 본문을 돌려준다. 상태만 보면 `waitForUnexpectedResponse`를 쓴다. */
+export function readRejectedUpgrade(ws: WebSocket, timeoutMs = 2000): Promise<RejectedUpgrade> {
+  return waitForEvent<RejectedUpgrade>(timeoutMs, 'readRejectedUpgrade', (settle, fail) => {
+    ws.once('unexpected-response', (_req, res) => {
+      const chunks: Buffer[] = []
+      res.on('data', (chunk: Buffer) => chunks.push(chunk))
+      res.once('error', fail)
+      res.once('end', () =>
+        settle({
+          status: res.statusCode,
+          headers: res.headers,
+          body: Buffer.concat(chunks).toString('utf8'),
+        }),
+      )
+    })
     ws.once('open', () => fail(new Error('거부되어야 할 upgrade가 열렸다')))
   })
 }

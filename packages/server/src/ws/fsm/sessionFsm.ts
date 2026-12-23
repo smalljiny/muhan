@@ -68,7 +68,7 @@ export {
  *      내보낸다(소켓 직접 접근 금지). 시드 어댑터 + 배열 수집 emit으로 소켓 없이 검증한다. create 핸들러는
  *      대화 상태(`ctx.createProgress`)를 읽고 써야 하므로 `FsmContext`도 인자로 받는다.
  *  3층 연결(`applyTransition`·`enterInitialState`·`handleSessionFrame`): ctx.state를 단일 지점에서
- *      변이하고 enter/exit 콜백을 실행한다. plugin의 message 핸들러(셸)가 emit=safeSend를 주입해 호출한다.
+ *      변이하고 enter/exit 콜백을 실행한다. `gameFrame.ts`의 프레임 처리(셸)가 emit=safeSend를 주입해 호출한다.
  */
 
 /** create 서브상태 prompt 이벤트를 만든다(step → 고정 promptId·createField kind). */
@@ -475,7 +475,7 @@ export async function enterInitialState(ctx: FsmContext, session: SessionContext
 /**
  * 3층 결합 — 현재 상태 처리기로 프레임을 처리하고 그 결과 상태로 전이한다.
  *
- * 셸(plugin)이 command 이전 상태의 pass 프레임에 대해 호출한다. handleInput이 이벤트를 emit하고 다음
+ * 셸(`gameFrame.ts`)이 command 이전 상태의 pass 프레임에 대해 호출한다. handleInput이 이벤트를 emit하고 다음
  * 상태를 반환하면 applyTransition이 전이를 확정한다.
  */
 export async function handleSessionFrame(

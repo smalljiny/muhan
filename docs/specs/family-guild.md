@@ -25,6 +25,7 @@
 | 의존 조립 `assembleFamilyDeps`, 등록 `registerFamilyHandlers` | `packages/server/src/ws/familyDeps.ts`·`familyRegistration.ts` |
 | 접속 정리와 접속 공지 `withFamilyEntry` | `packages/server/src/ws/familyEntryWiring.ts` |
 | 운영 CLI 본체, 인자 검증, 진입점 | `packages/server/src/ops/familyCli.ts`·`familyArgs.ts`·`familyMain.ts` |
+| 운영 명령 공용 처리(종료 코드, 거부, 하위 명령 고르기, 미리 보기, 캐릭터 찾기) | `packages/server/src/ops/opsCommand.ts` |
 | 입력란 해석 `interpretFamilyCommand`·`interpretFamilySay`·`FAMILY_LOCAL_REJECT` | `packages/client/src/commandLine/interpretFamilyCommand.ts` |
 | 대화 단계 `familyComposerBranch`, 공지 쓰기 단계 `familyNewsStep` | `packages/client/src/commandLine/composerFamily.ts`·`composerFamilyNews.ts` |
 | 표시 문구 `describeFamilyEvent` | `packages/client/src/components/describeFamilyEvent.ts` |
@@ -145,7 +146,7 @@ familyNews    { _id: int(1..15) 패거리 번호, lines: string[], updatedAt: Da
 - 명부 순서는 `since`다. 이름과 직업은 읽을 때마다 캐릭터 문서에서 가져오므로 직업전환 뒤 따로 갱신할 것이 없다. 삭제된 캐릭터는 명부에서 뺀다.
 - 가입보조금은 `subsidyUnits × 10,000`냥이고 탈퇴비는 그 두 배다. 보조금은 두목이 새 패거리원에게 주고, 탈퇴비는 아무에게도 가지 않고 사라진다.
 - 번호 1~15는 귀환 방 `3300 + 번호`, 게시판 type `100 + 번호`와 맞물린다. 0은 무소속이다.
-- 새로 쓰는 이름은 14바이트(EUC-KR) 이하이고 공백·금지 문자와 `*해체*`를 쓸 수 없다(`familyNameSchema`). 금지 문자는 [`transport-protocol.md`](transport-protocol.md)의 이름 금지 문자 규칙을 따른다.
+- 새로 쓰는 이름은 14바이트(EUC-KR) 이하이고 공백·금지 문자와 `*해체*`를 쓸 수 없다(`familyNameSchema`). 금지 문자는 [`protocol-events.md`](protocol-events.md)의 이름 금지 문자 규칙을 따른다.
 - **저장된 이름**을 읽을 때는 금지 문자만 빼고 같은 규칙으로 검사한다(`storedFamilyNameSchema`). 공백으로도 치는 금지 문자(`U+FEFF`·`U+2028` 등)는 공백 규칙이 읽을 때도 거부한다. 금지 집합이 넓어지기 전에 저장된 이름 하나가 패거리 표 전체를 막지 않게 하기 위해서다. 저장소는 저장된 값을 그대로 돌려준다. 유일 인덱스와 운영 명령이 그 값을 쓴다.
 - 소속 행 쓰기는 모두 조건부다. `insertApplicant`·`cancelApplication`·`promoteApplicant`·`removeMember`와 되돌리기용 `demoteMember`·`restoreMember`가 기대한 패거리와 상태일 때만 성공한다.
 - **공지**는 패거리마다 문서 하나이고 줄 배열이다. 한 줄은 79바이트(`FAMILY_NEWS_LINE_MAX_BYTES`), 한 번에 40줄(`FAMILY_NEWS_WRITE_MAX_LINES`), 모두 100줄(`FAMILY_NEWS_MAX_LINES`)까지다. 문서가 없거나 배열이 비면 공지가 없는 것이다.
@@ -154,7 +155,12 @@ familyNews    { _id: int(1..15) 패거리 번호, lines: string[], updatedAt: Da
 - 공지 저장은 줄 수와 바이트 폭만 확인한다. 금지 문자는 우편처럼 보낼 때 `toNewsView`가 지운다([`mail.md`](mail.md)).
 - 되돌릴 때 `familyNews`는 남겨도 된다. 옛 빌드는 읽지 않는다. 지우려면 `db.familyNews.drop()`을 쓴다.
 
-**표 캐시** `FamilyDirectory`는 누구 목록이 이름을 동기로 읽는 데와 주기 점검이 해체된 번호를 고르는 데 쓴다. 부팅 때와 60초마다, 그리고 패거리 명령이나 소속 정리가 `families`를 읽을 때 갱신한다. 표가 낡았어도 점검은 DB를 다시 읽어 판단한다. 명령의 판정은 캐시를 쓰지 않고 매번 DB를 읽는다.
+**읽기 제한** — `FamilyRepository`의 읽기 여덟은 저마다 30초(`READ_TIMEOUT_MS`) 안에 결과를 주거나 오류로 끝나고 연결을 돌려준다. 연결을 기다리는 시간도 들어간다. 호출자에게는 다른 저장소 오류와 같다. 쓰기에는 제한이 없다. 명부와 추방, 운영 명령이 부르는 캐릭터 조회(`findActiveRosterEntries`, `findActiveByName`)에도 같은 제한이 있다([`persistence.md`](persistence.md)). 제한 값, 묶음 크기, 신호를 만드는 코드는 두 저장소가 `repo/readLimit.ts` 한 곳에서 쓴다.
+
+- 읽기마다 새 `AbortSignal.timeout`을 드라이버에 넘긴다. 드라이버의 `timeoutMS`는 폐기된 옵션이라 걸어도 끊기지 않는다.
+- 드라이버는 이 신호를 커서의 첫 명령에만 넘기고 다음 묶음을 받는 `getMore`에는 넘기지 않는다. 그래서 소속 행을 여럿 읽는 `listMembershipsOf`와 `findMembershipsIn`은 묶음 크기를 10,000건(`SINGLE_BATCH_SIZE`)으로 늘려 한 번의 응답으로 끝낸다. `listFamilies`는 많아야 15건이라 기본 묶음(101건)으로 충분하다. 목록을 읽는 메서드를 더할 때도 한 묶음으로 끝나는지 본다.
+
+**표 캐시** `FamilyDirectory`는 누구 목록이 이름을 동기로 읽는 데와 주기 점검이 해체된 번호를 고르는 데 쓴다. 부팅 때와 60초마다, 그리고 패거리 명령이나 소속 정리가 `families`를 읽을 때 갱신한다. 표가 낡았어도 점검은 DB를 다시 읽어 판단한다. 명령의 판정은 캐시를 쓰지 않고 매번 DB를 읽는다. 갱신 간격(`REFRESH_INTERVAL_MS`)은 읽기 제한보다 길어 주기 갱신끼리 겹치지 않는다. 테스트가 이 관계를 지킨다.
 
 **명부 읽기** — `패거리원` 조회와 추방의 이름 찾기는 인원과 무관하게 소속 행을 한 번, 캐릭터를 많아야 한 번 읽는다. 캐릭터는 `CharacterRepository.findActiveRosterEntries`가 `_id`·`name`·`class`만 일괄로 읽고, 저장소 묶음이 소속 행의 순서(가입 순서)로 맞춘다. 삭제됐거나 없는 캐릭터는 뺀다. 검증하는 것도 이 세 필드뿐이라, 다른 필드가 손상된 문서는 명부와 추방을 막지 않는다. 이름이나 직업이 손상된 패거리원이 있으면 둘 다 실패한다.
 
@@ -195,8 +201,9 @@ familyNews    { _id: int(1..15) 패거리 번호, lines: string[], updatedAt: Da
 
 **끝나지 않는 점검** — DB 응답 하나가 오지 않아도 점검이 영영 멈추지 않게 한다.
 
+- 읽기 하나는 30초에 끊긴다. 끊긴 읽기는 그 번호나 그 사람의 실패로 기록하고 나머지를 계속하며, 다음 차례가 다시 본다. 점검 한 번은 여러 번 읽고 쓰기에는 제한이 없으므로, 점검 전체는 더 길어질 수 있어 아래 규칙을 둔다.
 - 앞 점검이 아직 돌고 있으면 그 점검이 시작된 뒤 첫째, 둘째 차례(60초, 120초)는 기록하고 건너뛴다. 셋째 차례(180초)는 앞 점검을 포기한다고 기록하고 바로 새 점검을 시작한다. 새 점검도 멈추면 같은 규칙으로 포기한다.
-- 포기한 점검은 응답이 뒤늦게 와도 거울, 미확인 표시, 소속 행을 바꾸지 않고 새 점검을 막지도 않는다. 읽기가 뒤늦게 실패하면 그 오류는 기록한다.
+- 포기한 점검은 응답이 뒤늦게 와도 거울, 미확인 표시, 소속 행을 바꾸지 않고 새 점검을 막지도 않는다. 읽기가 뒤늦게 실패하면 그 오류는 기록한다. 포기한 뒤에 이어지는 읽기는 많아야 둘(소속 행, 패거리 문서)이고 저마다 30초 안에 끝난다.
 - 이미 보낸 DB 쓰기는 되돌리거나 취소하지 않는다. 행 삭제를 보낸 뒤에 포기됐으면 그 삭제는 반영될 수 있다.
 
 ## 서버 흐름
@@ -240,7 +247,7 @@ familyNews    { _id: int(1..15) 패거리 번호, lines: string[], updatedAt: Da
 
 ## 와이어
 
-모두 strict 스키마다. 번호 이력은 [`transport-protocol.md`](transport-protocol.md)에 있다. 이벤트의 `family`, `families[]`의 `name`·`boss`, 누구 목록의 `familyName`은 위 「보내는 이름」을 거친 값이다. 사람 이름(`people`·`members`와 결과·알림의 `name`)은 저장된 값 그대로다.
+모두 strict 스키마다. 번호 이력은 [`protocol-history.md`](protocol-history.md)에 있다. 이벤트의 `family`, `families[]`의 `name`·`boss`, 누구 목록의 `familyName`은 위 「보내는 이름」을 거친 값이다. 사람 이름(`people`·`members`와 결과·알림의 `name`)은 저장된 값 그대로다.
 
 ```text
 family:joinOpen   { id? }
@@ -318,7 +325,7 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 - `boss`는 두목을 바꾼 뒤 소속 행을 한 번 더 넣는다. 그 사이 게임 안 탈퇴나 추방이 행을 지웠을 수 있어서다.
 - `create`는 두 번 쓰는데 트랜잭션이 아니다. 두목 행을 넣기 전에 끊기면 `boss <번호> <두목> --yes`로 채운다.
 - **해체한 번호**는 마지막으로 해체한 때(`updatedAt`)에서 5분이 지나야 다시 쓴다. 그 전에는 미리 보기와 `--yes` 모두 `<번호>번은 해체한 지 5분이 지나야 다시 쓸 수 있습니다. <남은 초>초 뒤에 다시 하세요`로 거부한다(종료 코드 1). 건너뛰는 옵션은 없다. 이미 해체한 번호를 다시 해체하면 새로 기다린다. 덮어쓰는 `create`가 남은 행을 지운 뒤 새 문서를 쓰지 못하고 끊겨도 다시 5분을 기다린다.
-- **이름 자리의 접속 문자열**: `create`의 패거리 이름과 두목, `boss`의 두목 안에 `mongodb://`나 `mongodb+srv://`(대소문자 무관)가 있으면 `이름 자리에 접속 문자열을 넣을 수 없습니다`로 거부하고 넣은 값을 되비추지 않는다. 패거리 이름은 형식보다 먼저 본다. DB에 저장된 이름은 보지 않는다.
+- **이름 자리의 접속 문자열**: `create`의 패거리 이름과 두목, `boss`의 두목 안에 `mongodb://`나 `mongodb+srv://`(대소문자 무관)가 있으면 글자 사이에 숨은 문자가 끼었어도 `이름 자리에 접속 문자열을 넣을 수 없습니다`로 거부하고 넣은 값을 되비추지 않는다. 패거리 이름은 형식보다 먼저 본다. DB에 저장된 이름은 보지 않는다.
 - **소속 경합**: 확인한 뒤 두목이 다른 패거리에 들어가 소속 행을 넣지 못하면 `두목이 그 사이 다른 패거리에 들어가 소속을 넣지 못했습니다(<이름>). 정리한 뒤 같은 두목 이름으로 boss <번호> <두목> --yes를 실행하세요`로 거부한다. `<이름>`과 `<번호>`에는 값이 들어가고 `<두목>`은 글자 그대로 나온다.
 - **이름 찍기**: 패거리와 두목의 이름은 저장된 값을 보여 주므로 게임 화면의 보내는 이름과 다를 수 있다. 미리 보기, 결과, 거부 문구의 모든 이름이 `opsOutput.ts`의 `nameText`를 거치고, 인자로 넣은 이름을 되비추는 곳도 같다. 소속 경합 안내의 명령 부분에는 이름을 넣지 않는다.
   - 이름 금지 문자(`shared`의 `containsForbiddenNameChars`)와 제어·서식 문자, 줄·문단 구분자는 UTF-16 단위마다 `\uXXXX`(소문자 16진수)로 바꾼다. 금지 집합이 넓어지면 함께 넓어진다. 금지 집합은 화면에 보이는 서식 문자(`U+0600` 등)를 빼므로 제어·서식 분류를 따로 더한다.
@@ -354,10 +361,10 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 
 ## 알려진 한계
 
-- 점검이 5분 넘게 계속 실패하거나, 새로 시작한 점검까지 거듭 멈춰 5분을 넘기는 동안 해체한 번호를 다시 쓰면, 접속 중이던 옛 소속원이 정리될 때까지 새 패거리 소속으로 보이고 새 패거리말도 듣고 할 수 있다. 응답 하나만 오지 않은 경우는 180초 뒤 새 점검이 정리한다. 실패, 건너뛴 차례, 포기는 매번 기록된다.
-- 해체된 행의 삭제를 이미 보냈거나, 포기되지 않는 정리(패거리 명령의 정리, 다시 접속하지 않은 사람의 접속 정리)의 읽기가 5분 넘게 늦어진 사이 번호를 다시 쓰면, 그 사람이 새 패거리에 만든 행이 지워질 수 있다.
-- 늦게 돌아온 패거리 문서 읽기는 포기한 점검의 것이어도 표 캐시에 옛 문서를 넣을 수 있다. 누구 목록의 이름이 다음 표 갱신까지(60초 이내) 옛 이름으로 보일 수 있다. 정리는 DB를 다시 읽으므로 거울은 틀어지지 않는다.
-- 포기한 점검이 보낸 DB 읽기는 취소되지 않아 응답이 올 때까지 연결을 하나씩 잡는다. 서버와의 연결은 살아 있는데 패거리 읽기만 끝없이 응답하지 않으면 180초마다 하나씩 쌓이고, 몇 시간 이어지면 연결 풀이 차 다른 저장도 기다릴 수 있다. 포기가 되풀이해 기록되면 DB를 확인한다.
+- 점검이 5분 넘게 계속 실패하거나, 새로 시작한 점검까지 거듭 멈춰 5분을 넘기는 동안 해체한 번호를 다시 쓰면, 접속 중이던 옛 소속원이 정리될 때까지 새 패거리 소속으로 보이고 새 패거리말도 듣고 할 수 있다. 읽기 응답 하나만 오지 않은 경우는 30초 뒤 그 읽기만 실패하고 다음 차례가 정리한다. 쓰기 응답이 오지 않은 경우는 180초 뒤 새 점검이 정리한다. 실패, 건너뛴 차례, 포기는 매번 기록된다.
+- 해체된 행의 삭제를 이미 보냈는데 연결을 기다리거나 DB가 늦어 5분 넘게 반영되지 않은 사이 번호를 다시 쓰면, 그 사람이 새 패거리에 만든 행이 지워질 수 있다. 읽기는 30초에 끊기므로 늦은 읽기만으로는 생기지 않는다.
+- 패거리 문서 읽기가 늦게 돌아오면 표 캐시에 옛 문서를 넣을 수 있다. 읽기 제한 때문에 늦어도 30초 안이고, 점검을 포기하기 직전이나 직후에 시작한 읽기도 같다. 누구 목록의 이름이 다음 표 갱신까지(60초 이내) 옛 이름으로 보일 수 있다. 정리는 DB를 다시 읽으므로 거울은 틀어지지 않는다.
+- 패거리 쓰기에는 시간 제한이 없다. 응답이 오지 않으면 그동안 연결을 하나씩 잡는다. 해체된 행의 삭제가 끝없이 응답하지 않으면 포기한 점검마다 하나씩 남는다. 포기가 되풀이해 기록되면 DB를 확인한다.
 - 접속 직후 소속 정리가 끝날 때까지 이동·PvP·귀환·누구 목록은 저장된 거울을 본다. 패거리말만 막는다.
 - 한 사람은 패거리 레인에서 한 자리만 차지하지만, 같은 패거리의 다섯 명이 함께 명령을 연달아 보내면 두목의 허가·추방이 레인이 찼다는 거부를 받을 수 있다.
 - 추방의 행 삭제가 DB에서 끝났으나 서버가 응답을 받기 전에 정리가 끝나면 거울이 잠깐 켜질 수 있다. 추방 흐름이 응답을 받는 즉시 끈다. 응답이 오류면 다음 패거리 명령이나 점검이 끈다.
@@ -449,12 +456,19 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 | 낡은 읽기 판별: 거울 값 대신 소속 판을 비교한다 | 거울이 바뀌지 않는 추방·되돌리기도 잡는다 |
 | 번호 재사용: 서버의 60초 점검과 운영 CLI의 5분 대기를 함께 두고, 대기를 건너뛰는 옵션은 두지 않는다 | CLI가 서버에 알릴 통로가 없다. 점검만으로는 최대 60초가 비고, 대기만으로는 거울이 꺼지지 않는다. 5분이면 점검이 몇 번 실패해도 덮고, 드문 운영 작업이라 기다릴 만하다 |
 | 멈춘 점검: 점검 단위로 포기하고, Mongo 클라이언트 전체에는 응답 제한을 걸지 않는다 (#411) | 전체 제한은 저장과 은행 트랜잭션에도 걸려, 느린 쓰기를 실패로 보고 결과를 모르는 상태를 만든다 |
+| 패거리 읽기: 전부에 요청 단위로 30초 제한을 건다. 점검과 표 갱신에만 걸지 않는다 (#411) | 점검은 명령과 같은 정리 함수로 읽어, 갈라 두면 같은 메서드에 제한이 있는 길과 없는 길이 생긴다. 명령의 읽기가 멈춰 뒤의 명령을 막는 일도 함께 풀린다. 서버가 재는 `maxTimeMS`는 응답이 오지 않거나 연결을 기다리는 경우를 막지 못한다 |
+| 패거리 쓰기: 제한을 걸지 않는다 (#411) | 끊긴 쓰기는 반영됐는지 알 수 없다 |
+| 읽기 제한 30초: 표 갱신 간격의 절반 (#411) | 정상 읽기는 몇 ms다. 60초보다 짧아야 갱신이 겹치지 않고, 너무 짧으면 잠깐 느린 DB에서 명령이 실패한다 |
+| 캐릭터 조회의 제한 범위: 이름과 명부 조회 셋에만 건다 (#411) | 게임 명령과 운영 명령이 쓰는 읽기이고 호출자가 모두 쓰기 앞에서 부른다. 접속의 `findById`는 실패했을 때의 화면과 재시도를 함께 정해야 한다 |
+| 캐릭터 조회의 제한 값: 패거리 읽기와 같은 30초 (#411) | 추방 한 번이 두 저장소를 잇달아 읽는다. 값을 달리할 근거가 없다 |
+| 제한을 거는 위치: 메서드에 건다. 패거리에서 부를 때만 걸지 않는다 (#411) | 같은 메서드에 제한이 있는 길과 없는 길을 만들지 않는다. 우편, 메모, 이혼, 사용자정보의 이름 조회도 함께 풀린다 |
+| 제한 코드: 두 저장소가 `readLimit.ts`를 함께 쓴다 (#411) | 드라이버의 두 함정(`timeoutMS`, `getMore`)을 적은 설명이 두 벌이 되면 한쪽이 낡는다 |
 | 포기 시점: 셋째 차례(180초). 180초를 넘기는 느린 점검도 포기한다 (#411) | 번호 재사용 대기 5분보다 짧아 한 번 멈춰도 그 전에 새 점검이 돈다. 60초는 느린 점검을 너무 빨리 끊는다. 느린 점검과 멈춘 점검은 구분할 수 없고, 읽는 양이 적어 정상이라면 넘지 않는다 |
 | 접속 정리 실패: 패거리말을 막은 채 둔다 | 확인하지 못한 사람에게 대화를 보내지 않는다. 60초 안에 점검이 다시 시도한다 |
 | 소지금 상한 거부: 새 문구를 하나 둔다 | 기존 자금 부족 문구는 두목 이야기라 사실과 다르다 |
 | 접속 정리 위치: 편지 알림과 같은 배치 래퍼 | 새 접속 판정 기준이 같다 |
 | 공지 필드: 미리 두지 않는다 | 선택 필드는 나중에 더해도 기존 문서를 깨지 않는다. 뒤에 별도 컬렉션 `familyNews`로 정했다(아래 공지 저장) |
-| 운영 CLI: 투표 안건 CLI와 같은 env·출력·미리 보기 규칙을 쓴다 | 공용 출력은 `ops/opsOutput.ts`로 옮겨 두 CLI가 엮이지 않는다 |
+| 운영 CLI: 투표 안건 CLI와 같은 env·출력·미리 보기 규칙을 쓴다 | 공용 출력은 `ops/opsOutput.ts`, 공용 명령 처리는 `ops/opsCommand.ts`에 두어 두 CLI가 엮이지 않는다 |
 | 누구 목록: `familyId`를 두고 `familyName`을 더한다 | 번호를 지우면 다른 소비처가 함께 바뀐다 |
 | 패거리말의 거름: 침묵만 보고 듣기 거부·실명을 보지 않으며 이름을 가리지 않는다 | 원본에 검사가 없고 이름이 `%s`다. 듣기 싫은 사람은 채널을 끌 수 있다 |
 | 패거리말의 소속 판정: 거울과 미확인 표시만 보고 동기로 처리한다 | 거울이 원본의 패거리원 플래그·번호에 해당한다. 레인에 넣으면 대화가 두목의 명령을 밀어낸다 |
@@ -480,7 +494,7 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 - 판정·정리: `family/familyRules.test.ts`(원본 줄 번호 대조)·`.property.test.ts`·`familyRules.goldCap.test.ts`, `familyReconcile.test.ts`·`.property.test.ts`, `familyTalkNewsRules.test.ts`
 - 소속 추적·점검: `family/familyTracker.test.ts`·`familyStore.revision.test.ts`, `ws/handlers/familyActor.reconcile.test.ts`, `ws/familyUnconfirmed.test.ts`(접속 직후의 패거리말), `ws/familySweep.test.ts`·`familySweep.stuck.test.ts`(멈춘 점검의 포기)·`familySweep.integration.test.ts`(실 Mongo에서 해체와 재창설), `ws/familyUpkeep.test.ts`(표 캐시와 점검의 시작·멈춤)
 - 저장된 이름과 보내는 이름: `family/familyName.test.ts`, `repo/familyRepository.storedName.test.ts`, `ws/handlers/familyStoredName.test.ts`(이름을 싣는 이벤트 전부)·`familyJoin.storedName.test.ts`(보이는 이름으로 신청)
-- 저장소·캐시: `repo/familyRepository.test.ts`·`familyRepository.writes.test.ts`·`familyRepository.news.test.ts`, `family/familyStore.test.ts`·`familyStore.roster.test.ts`(명부 일괄 읽기)·`familyDirectory.test.ts`, `repo/characterRepository.roster.test.ts`
+- 저장소·캐시: `repo/familyRepository.test.ts`·`familyRepository.writes.test.ts`·`familyRepository.news.test.ts`·`familyRepository.timeout.test.ts`(실 Mongo의 응답을 막아 읽기 제한 확인), `family/familyStore.test.ts`·`familyStore.roster.test.ts`(명부 일괄 읽기)·`familyDirectory.test.ts`, `repo/characterRepository.roster.test.ts`
 - 핸들러: `ws/handlers/familyInfo.test.ts`·`familyJoin.test.ts`·`familyJoin.approve.test.ts`·`familyJoin.race.test.ts`(허가·탈퇴 경쟁)·`familyCommand.lanes.test.ts`(두 레인)·`familyLeave.test.ts`·`familyLeave.expel.test.ts`·`family.caseTwins.test.ts`(대소문자만 다른 이름)·`familyTalk.test.ts`·`familyNews.test.ts`
 - 조립·접속: `ws/familyDeps.test.ts`·`familyEntryWiring.test.ts`·`familyEntryWiring.news.test.ts`·`router.family.test.ts`
 - 실 Mongo 경쟁과 실소켓: `ws/familyLane.integration.test.ts`·`familyLiveWorld.integration.test.ts`·`familyExpelLiveWorld.integration.test.ts`·`familyTalkNewsLiveWorld.integration.test.ts`

@@ -1,7 +1,6 @@
 // 원본 글(몬스터 이름·대사, 물건 이름)을 웹 화면에 옮기는 순수 함수(monster-keyword-talk 스펙 §3.8).
 // 서버는 원문을 그대로 보낸다. 원본 글에는 터미널 제어 문자가 섞여 있어 표시할 때 푼다.
-import { stripForbiddenChatChars } from 'shared/protocol'
-import { legacyWidth } from './legacyPad'
+import { legacyByteWidth, stripForbiddenChatChars } from 'shared/protocol'
 
 const ESC = '\u001B'
 const BACKSPACE = '\b'
@@ -22,7 +21,7 @@ function applyBackspaces(text: string): string {
       column = Math.max(0, column - 1)
       continue
     }
-    const end = column + legacyWidth(char)
+    const end = column + legacyByteWidth(char)
     if (cells[column] === '') cells[column - 1] = ' '
     if (cells[end] === '') cells[end] = ' '
     cells[column] = char

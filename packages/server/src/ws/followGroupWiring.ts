@@ -8,8 +8,7 @@ import type { SessionEndContext } from './sessionLifecyclePort.js'
  * 추종 저장소 소유와 접속 종료 정리(follow-group-commands 스펙 §3.7, D2·D7) — `createLiveWorldWiring` 결과를 감싸
  * 저장소를 1회 만들어 묶음 필드 `followRegistry`로 내보낸다. 명령·이동·귀환·세션 종료가 같은 참조를 쓴다.
  *
- * 원본 `uninit_ply`(player.c:283-314)는 추종을 정리한 뒤 퇴장 공지(:326-327)를 보낸다. 그래서 이 래퍼는
- * `withWorldNotices`의 **안쪽**에 둔다.
+ * 퇴장 공지와의 순서는 `withEntryWirings`(`liveWorldEntryWiring.ts`)가 정한다.
  *
  * 세션 종료 순서:
  * 1. 내부 종료가 라이브 엔트리를 지우므로 떠나는 사람의 이름·PDMINV를 먼저 읽고, 관계를 양방향으로 끊는다.

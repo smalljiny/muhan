@@ -7,8 +7,8 @@ import { createLiveCharacterRegistry, type LiveCharacter } from '../world/liveCh
 import { withFamilyEntry } from './familyEntryWiring.js'
 import { holdOnce, membershipOf } from './handlers/family.testutil.js'
 import { settle } from './handlers/mail.testutil.js'
+import { withEntryWirings } from './liveWorldEntryWiring.js'
 import type { LiveWorldWiring } from './liveWorldWiring.js'
-import { withWorldNotices } from './worldNoticeWiring.js'
 
 /**
  * 접속 소속 정리(family-guild-membership 스펙 §3.4, 원본 `player.c:69-82`) — 새 배치 뒤 소속 문서로 캐릭터
@@ -209,14 +209,14 @@ describe('withFamilyEntry', () => {
   })
 })
 
-describe('withWorldNotices 조립', () => {
+describe('withEntryWirings 조립', () => {
   it('입장 공지를 배치 안에서 보낸 뒤 소속을 정리한다', async () => {
     const watcher: LiveCharacter = {
       character: makeCharacter({ _id: 'w', name: '파수꾼' }),
       inventory: [],
     }
     const s = setup({ present: [watcher] })
-    withWorldNotices(s.wiring).liveWorldBinding.entry.place(live(MIRRORED))
+    withEntryWirings(s.wiring).liveWorldBinding.entry.place(live(MIRRORED))
 
     expect(s.sent).toMatchObject([{ id: 'w', event: { type: 'chat:notice' } }])
     expect(s.familyNow()).toEqual({ id: 1 })

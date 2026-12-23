@@ -137,7 +137,15 @@ describe('runHouseCli의 순서', () => {
     'mongodb://opsuser:s3cret@db.example/muhan',
     'MONGODB+SRV://opsuser:s3cret@db.example/muhan',
     'URI=mongodb://opsuser:s3cret@db.example/muhan',
-  ])('이름 자리의 접속 문자열은 연결하지 않고 값을 찍지 않는다(%s)', async (value) => {
+    // 스킴에 숨은 문자가 낀 값
+    'mongo\u200bdb://opsuser:s3cret@db.example/muhan',
+    'mongodb\ufeff://opsuser:s3cret@db.example/muhan',
+    'mongodb+\u202esrv://opsuser:s3cret@db.example/muhan',
+    'm\ufe0fongodb://opsuser:s3cret@db.example/muhan',
+    'mongodb:/\u{e0001}/opsuser:s3cret@db.example/muhan',
+    'mongodb:\n//opsuser:s3cret@db.example/muhan',
+    'mongodb+srv\t://opsuser:s3cret@db.example/muhan',
+  ])('이름 자리의 접속 문자열은 연결하지 않고 값을 찍지 않는다(%j)', async (value) => {
     for (const flags of [[], ['--yes']]) {
       const assigned = await run(['assign', '5', value, ...flags], { env: true })
       const released = await run(['release', value, ...flags], { env: true })

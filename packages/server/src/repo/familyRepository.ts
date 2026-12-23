@@ -8,9 +8,10 @@ import {
   FAMILY_NEWS_WRITE_MAX_LINES,
   FAMILY_SUBSIDY_UNITS_MAX,
   familyNameSchema,
-  legacyByteWidth,
+  legacyBytesSchema,
   storedFamilyNameSchema,
 } from 'shared'
+import { readLimit, READ_TIMEOUT_MS, SINGLE_BATCH_SIZE } from './readLimit.js'
 
 const FAMILY_COLLECTION = 'families'
 const MEMBER_COLLECTION = 'familyMembers'
@@ -49,12 +50,11 @@ const memberDocSchema = z.strictObject({
   since: z.date(),
 })
 
-/** 저장용 공지 줄 — 바이트 폭만 본다. 금지 문자는 우편처럼 송출 단계(`toNewsView`)가 지운다. */
-const storedNewsLineSchema = z
-  .string()
-  // 코드 포인트 수는 바이트 폭을 넘지 않으므로 큰 입력을 refine 전에 싸게 거른다.
-  .max(FAMILY_NEWS_LINE_MAX_BYTES, { abort: true })
-  .refine((line) => legacyByteWidth(line) <= FAMILY_NEWS_LINE_MAX_BYTES, '공지 줄이 너무 길다')
+/**
+ * 저장용 공지 줄 — 바이트 폭만 본다. 와이어 금지 집합을 넓혀도 저장된 공지의 로드가 깨지지 않게
+ * 금지 문자는 보지 않고(#338), 우편처럼 송출 단계(`toNewsView`)가 지운다.
+ */
+const storedNewsLineSchema = legacyBytesSchema(FAMILY_NEWS_LINE_MAX_BYTES, '공지 줄')
 
 /** 공지 문서 경계 스키마. `_id`가 패거리 번호다. 원본 파일 `family_news_<번호>`(`post.c:311`). */
 const newsDocSchema = z.strictObject({
@@ -141,7 +141,10 @@ async function falseOnDuplicate(write: Promise<unknown>): Promise<boolean> {
  * 검증 실패는 throw다. 조건부 쓰기의 반환값은 이번 호출이 행을 바꿨는지 여부다.
  */
 export class FamilyRepository {
-  constructor(private readonly db: Db) {}
+  constructor(
+    private readonly db: Db,
+    private readonly readTimeoutMs: number = READ_TIMEOUT_MS,
+  ) {}
 
   private get families(): Collection<FamilyDoc> {
     return this.db.collection<FamilyDoc>(FAMILY_COLLECTION)
@@ -165,30 +168,45 @@ export class FamilyRepository {
 
   /** 해체한 패거리까지 번호 순서로 모두 읽는다. */
   async listFamilies(): Promise<readonly Family[]> {
-    const docs = await this.families.find().sort({ _id: 1 }).toArray()
+    const docs = await this.families
+      .find({}, readLimit(this.readTimeoutMs))
+      .sort({ _id: 1 })
+      .toArray()
     return docs.map(toFamily)
   }
 
   async getFamily(id: number): Promise<Family | null> {
-    const raw = await this.families.findOne({ _id: familyIdSchema.parse(id) })
+    const raw = await this.families.findOne(
+      { _id: familyIdSchema.parse(id) },
+      readLimit(this.readTimeoutMs),
+    )
     return raw === null ? null : toFamily(raw)
   }
 
   /** 이름 완전 일치(`strcmp`, `command11.c:547`). 입력은 이름 규칙으로 검사하지 않고 저장된 값과만 견준다. */
   async findFamilyByName(name: string): Promise<Family | null> {
-    const raw = await this.families.findOne({ name: z.string().parse(name) })
+    const raw = await this.families.findOne(
+      { name: z.string().parse(name) },
+      readLimit(this.readTimeoutMs),
+    )
     return raw === null ? null : toFamily(raw)
   }
 
   async findMembership(characterId: string): Promise<FamilyMembership | null> {
-    const raw = await this.members.findOne({ _id: characterIdSchema.parse(characterId) })
+    const raw = await this.members.findOne(
+      { _id: characterIdSchema.parse(characterId) },
+      readLimit(this.readTimeoutMs),
+    )
     return raw === null ? null : toMembership(raw)
   }
 
   /** 그 패거리의 패거리원·신청자 전부를 `since` 순서(원본 명부 순서)로 읽는다. */
   async listMembershipsOf(familyId: number): Promise<readonly FamilyMembership[]> {
     const docs = await this.members
-      .find({ familyId: familyIdSchema.parse(familyId) })
+      .find(
+        { familyId: familyIdSchema.parse(familyId) },
+        { ...readLimit(this.readTimeoutMs), batchSize: SINGLE_BATCH_SIZE },
+      )
       .sort({ since: 1, _id: 1 })
       .toArray()
     return docs.map(toMembership)
@@ -200,26 +218,33 @@ export class FamilyRepository {
     characterIds: readonly string[],
   ): Promise<readonly FamilyMembership[]> {
     const docs = await this.members
-      .find({
-        _id: { $in: z.array(characterIdSchema).parse(characterIds) },
-        familyId: familyIdSchema.parse(familyId),
-      })
+      .find(
+        {
+          _id: { $in: z.array(characterIdSchema).parse(characterIds) },
+          familyId: familyIdSchema.parse(familyId),
+        },
+        { ...readLimit(this.readTimeoutMs), batchSize: SINGLE_BATCH_SIZE },
+      )
       .toArray()
     return docs.map(toMembership)
   }
 
   async countMemberships(familyId: number): Promise<{ members: number; applicants: number }> {
     const id = familyIdSchema.parse(familyId)
+    const options = readLimit(this.readTimeoutMs)
     const [members, applicants] = await Promise.all([
-      this.members.countDocuments({ familyId: id, status: 'member' }),
-      this.members.countDocuments({ familyId: id, status: 'applicant' }),
+      this.members.countDocuments({ familyId: id, status: 'member' }, options),
+      this.members.countDocuments({ familyId: id, status: 'applicant' }, options),
     ])
     return { members, applicants }
   }
 
   /** 공지 줄을 쓴 순서로 읽는다. 빈 배열은 공지가 없다는 뜻이다. */
   async readNews(familyId: number): Promise<readonly string[]> {
-    const raw = await this.news.findOne({ _id: familyIdSchema.parse(familyId) })
+    const raw = await this.news.findOne(
+      { _id: familyIdSchema.parse(familyId) },
+      readLimit(this.readTimeoutMs),
+    )
     return raw === null ? [] : newsDocSchema.parse(raw).lines
   }
 

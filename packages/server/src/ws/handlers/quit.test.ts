@@ -13,7 +13,7 @@ import { createQuitHandler } from './quit.js'
 
 /**
  * session:quit 핸들러 — 스펙 §3.3 1~3단계(라이브·방 해석 → 전투 직후 게이트 → 작별)를 고정한다. 핸들러는 상태를
- * 바꾸지 않는다 — 종결·되쓰기·마킹은 plugin의 `endSessionOnFarewell` → `resolveDisconnect` 경로가 맡는다.
+ * 바꾸지 않는다 — 종결·되쓰기·마킹은 `gameFrame.ts`의 `endSessionOnFarewell` → `resolveDisconnect` 경로가 맡는다.
  */
 
 const ME = 'char-me'

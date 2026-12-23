@@ -19,7 +19,7 @@ const ROOM_MISSING = '현재 방을 찾을 수 없습니다'
  *      `error{rule_rejected}`로 돌려주고 id를 반향한다. 전투상태가 없으면 `nextAttackAt = 0`(D1).
  *   3. 통과 → `[session:farewell]`. 핸들러는 상태를 바꾸지 않는다(등록·마킹 없음).
  *
- * 종결(4단계)은 plugin이 송신 뒤 `endSessionOnFarewell`로 `resolveDisconnect(binding, 'quit')`를 불러 한다(D2) —
+ * 종결(4단계)은 `gameFrame.ts`가 송신 뒤 `endSessionOnFarewell`로 `resolveDisconnect(binding, 'quit')`를 불러 한다(D2) —
  * 전투상태 hp·mp 되쓰기·마킹·방 점유 해제·관찰자 `exited`는 기존 종결 어댑터 몫이다.
  */
 export function createQuitHandler(deps: QuitHandlerDeps): CommandHandler {

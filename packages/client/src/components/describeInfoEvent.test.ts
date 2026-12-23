@@ -236,6 +236,7 @@ describe('describeInfoEvent 위임', () => {
       level: 7,
       class: 2,
       race: 5,
+      age: 18,
     } as const satisfies ServerEvent
 
     expect(describeInfoEvent(event)).toBe(describeWhois(event))

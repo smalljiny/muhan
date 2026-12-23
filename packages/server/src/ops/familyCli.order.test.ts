@@ -161,6 +161,13 @@ describe('runFamilyCli의 순서', () => {
       { name: '값 중간의 스킴', value: 'URI=mongodb://opsuser:s3cret@db.example/muhan' },
       // 14바이트 이하라 패거리 이름의 형식 검사를 지난다.
       { name: '짧은 값', value: 'mongodb://db' },
+      { name: 'U+200B가 낀 스킴', value: 'mongo\u200bdb://opsuser:s3cret@db.example/muhan' },
+      { name: 'U+FEFF가 낀 스킴', value: 'mongodb\ufeff://opsuser:s3cret@db.example/muhan' },
+      { name: 'U+202E가 낀 스킴', value: 'mongodb+\u202esrv://opsuser:s3cret@db.example/muhan' },
+      { name: 'U+FE0F가 낀 스킴', value: 'm\ufe0fongodb://opsuser:s3cret@db.example/muhan' },
+      { name: 'U+E0001가 낀 스킴', value: 'mongodb:/\u{e0001}/opsuser:s3cret@db.example/muhan' },
+      { name: '줄바꿈이 낀 스킴', value: 'mongodb:\n//opsuser:s3cret@db.example/muhan' },
+      { name: '탭이 낀 스킴', value: 'mongodb+srv\t://opsuser:s3cret@db.example/muhan' },
     ])('$name은 env를 읽지도 연결하지도 않고 되비추지 않는다', async ({ value }) => {
       for (const flags of [[], ['--yes']]) {
         const result = await run([...argvOf(value), ...flags], { env: true })

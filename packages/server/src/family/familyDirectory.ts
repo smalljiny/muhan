@@ -1,8 +1,11 @@
 import type { Family } from '../repo/familyRepository.js'
 import { unrefClock, type IntervalHandle, type SchedulerClock } from '../util/clock.js'
 
-/** 운영 CLI가 다른 프로세스에서 바꾼 표를 따라잡는 간격(D5). */
-const REFRESH_INTERVAL_MS = 60_000
+/**
+ * 운영 CLI가 다른 프로세스에서 바꾼 표를 따라잡는 간격(D5).
+ * 읽기 제한(`READ_TIMEOUT_MS`)보다 길어 앞 읽기와 겹치지 않는다.
+ */
+export const REFRESH_INTERVAL_MS = 60_000
 
 /**
  * 동기 소비처(누구 목록의 패거리 이름)용 패거리 표 캐시(family-guild-membership 스펙 §3.3).

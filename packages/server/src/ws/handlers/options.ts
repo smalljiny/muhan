@@ -1,10 +1,11 @@
 import type { Character, ClientCommand, ServerEvent } from 'shared'
 import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
-import type { LiveCharacter, LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
+import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import { setChannelRefusal, setFamilyRecall, setWimpy } from '../../character/personalityFlags.js'
 import { resolveWimpyThreshold } from '../../character/wimpyThreshold.js'
+import { commitLiveCharacter } from '../commitLiveCharacter.js'
 import { makeErrorEvent } from '../serverEvent.js'
 
 /**
@@ -90,12 +91,6 @@ function optionSetReply(
   return [{ type: 'character:optionSet', option, outcome }, optionsEvent(c)]
 }
 
-/** 갱신한 캐릭터를 새 라이브 엔트리로 register한 뒤 1회 마킹한다. */
-function commit(deps: OptionsHandlerDeps, live: LiveCharacter, updated: Character): void {
-  deps.liveRegistry.register({ ...live, character: updated })
-  deps.markCharacterDirty(updated._id, updated)
-}
-
 /** `character:setOption` — 키별 갈래를 처리하고 설정 목록을 돌려준다. 키 생략은 목록만이다(D6). */
 export function createSetOptionHandler(deps: OptionsHandlerDeps): CommandHandler {
   return (
@@ -114,7 +109,7 @@ export function createSetOptionHandler(deps: OptionsHandlerDeps): CommandHandler
         return [optionsEvent(live.character)]
       case 'wimpy': {
         const updated = setWimpy(live.character, resolveWimpyThreshold(command.value))
-        commit(deps, live, updated)
+        commitLiveCharacter(deps, live, updated)
         return [optionsEvent(updated)]
       }
       case 'familyRecall': {
@@ -122,7 +117,7 @@ export function createSetOptionHandler(deps: OptionsHandlerDeps): CommandHandler
           return optionSetReply(option, 'notInFamily', live.character)
         }
         const updated = setFamilyRecall(live.character, true)
-        commit(deps, live, updated)
+        commitLiveCharacter(deps, live, updated)
         return optionSetReply(option, 'set', updated)
       }
       case 'manualAttack':
@@ -133,7 +128,7 @@ export function createSetOptionHandler(deps: OptionsHandlerDeps): CommandHandler
         // 원본 set()은 세 키를 토글한다(D12) — 켜져 있으면 끄고, 꺼져 있거나 부재면 켠다.
         const field = REFUSAL_FIELD[option]
         const updated = setChannelRefusal(live.character, field, live.character[field] !== true)
-        commit(deps, live, updated)
+        commitLiveCharacter(deps, live, updated)
         return [optionsEvent(updated)]
       }
       default:
@@ -156,17 +151,21 @@ export function createClearOptionHandler(deps: OptionsHandlerDeps): CommandHandl
     const option = command.option
     switch (option) {
       case 'wimpy':
-        commit(deps, live, setWimpy(live.character, null))
+        commitLiveCharacter(deps, live, setWimpy(live.character, null))
         break
       case 'familyRecall':
-        commit(deps, live, setFamilyRecall(live.character, false))
+        commitLiveCharacter(deps, live, setFamilyRecall(live.character, false))
         break
       case 'manualAttack':
         // 상태가 없다(D9) — 확정 없이 문구만 낸다.
         break
       case 'tells':
       case 'broadcast':
-        commit(deps, live, setChannelRefusal(live.character, REFUSAL_FIELD[option], false))
+        commitLiveCharacter(
+          deps,
+          live,
+          setChannelRefusal(live.character, REFUSAL_FIELD[option], false),
+        )
         break
       default:
         return assertNeverOption(option)

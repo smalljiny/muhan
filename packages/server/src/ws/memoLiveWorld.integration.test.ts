@@ -1,11 +1,20 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest'
-import { MEMO_LINE_MAX_BYTES, legacyByteWidth, type ClientCommand, type ServerEvent } from 'shared'
+import {
+  MEMO_LINE_MAX_BYTES,
+  MEMO_TEXT,
+  legacyByteWidth,
+  type ClientCommand,
+  type ServerEvent,
+} from 'shared'
 import { resetConfigForTests } from '../config/env.js'
 import { MemoRepository } from '../repo/memoRepository.js'
 import { createMongoTestDb, type MongoTestDb } from '../repo/mongoTestDb.testutil.js'
 import { makeTemplateIndex } from '../items/objectFixtures.testutil.js'
 import { createMailStore } from '../mail/mailStore.js'
 import { createMemoStore } from '../memo/memoStore.js'
+import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
+import { createMemoHandler } from './handlers/memo.js'
+import { assembleMemoDeps } from './memoDeps.js'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { makeRoom } from '../world/roomFixtures.testutil.js'
 import { DEFAULT_TEST_ORIGIN, type MessageReader } from './wsTestClient.testutil.js'
@@ -202,5 +211,36 @@ describe('메모 — 남기기·접속 전달 (실 소켓 · 실 Mongo)', () => 
       correlationId: 'w1',
     })
     expect(await memoCount()).toBe(0)
+  })
+
+  it('서로 다른 보낸이 30명이 한꺼번에 남겨도 정확히 20건이고 나머지는 가득 참을 받는다', async () => {
+    // 저장소·레인·차례는 프로덕션 조립 그대로고, 라이브 조회와 송신만 가짜다.
+    const senders = Array.from({ length: 30 }, (_, i) => `memo-live-crowd-${i}`)
+    const answers: ServerEvent[] = []
+    const castDeps = {
+      liveRegistry: { get: (id: string) => ({ character: makeCharacter({ _id: id }) }) },
+      sendToCharacter: (_id: string, event: ServerEvent) => answers.push(event),
+      logger: { error: vi.fn() },
+    } as unknown as CastHandlerDeps
+    const deps = assembleMemoDeps(castDeps, createMemoStore(memos, repos.characters))
+    if (deps === undefined) throw new Error('메모 묶음이 조립되지 않았다')
+    const handler = createMemoHandler(deps)
+
+    for (const characterId of senders) {
+      const command: ClientCommand = { type: 'memo:write', recipient: B_NAME, text: TEXT, id: 'w1' }
+      expect(handler(command, { accountId: characterId, characterId })).toBeUndefined()
+    }
+    await vi.waitFor(() => expect(answers).toHaveLength(senders.length), { timeout: 10_000 })
+
+    expect(await memoCount({ recipientId: B })).toBe(20)
+    const savedSenders = await mongo.db.collection('memos').distinct('senderId', { recipientId: B })
+    expect(savedSenders).toHaveLength(20)
+    expect(answers.filter((event) => event.type === 'memo:written')).toHaveLength(20)
+    const refused = answers.filter((event) => event.type !== 'memo:written')
+    expect(refused).toHaveLength(10)
+    for (const event of refused) {
+      expect(event).toMatchObject({ code: 'rule_rejected', message: MEMO_TEXT.inboxFull })
+    }
+    expect(deps.perRecipient.size()).toBe(0)
   })
 })

@@ -11,9 +11,10 @@ import {
   type FamilyNotice,
   type FamilyResult,
   type ServerEvent,
+  truncateLegacyBytes,
 } from 'shared/protocol'
 
-import { padLegacy, truncLegacy } from './legacyPad'
+import { padLegacy } from './legacyPad'
 
 type ListingOf<K extends FamilyListingView['kind']> = Extract<FamilyListingView, { kind: K }>
 
@@ -117,7 +118,7 @@ function describeOnline({ family, status, people }: ListingOf<'online'>): string
 /** 오프라인을 포함한 명부 `[%-4.4s]  %-15s  `(c12:326-333). */
 function describeRoster({ family, members }: ListingOf<'roster'>): string {
   const cells = members.map((member) => {
-    const label = padLegacy(truncLegacy(classLabel(member.class), CLASS_WIDTH), CLASS_WIDTH)
+    const label = padLegacy(truncateLegacyBytes(classLabel(member.class), CLASS_WIDTH), CLASS_WIDTH)
     return `[${label}]  ${padLegacy(member.name, ROSTER_NAME_WIDTH)}  `
   })
   return joinLines(

@@ -111,7 +111,7 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 - **같은 캐릭터 새 로그인(evict)**: 형제 세션 종결(퇴장 공지) 뒤 새 `place`(입장 공지) 순서로 퇴장 → 입장이 나간다.
 - **서버 종료(`shutdown`)**: 모든 소켓을 닫는 중이라 퇴장 공지를 보내지 않는다. 나머지 종결 사유(`quit`·`graceExpired`·`idleTimeout`·`evictedByNewLogin`)는 공지한다.
 - **통지기 deps**: `CombatRoundNotifierDeps.liveRegistry`·`PlayerDeathNoticeDeps.liveRegistry`의 `list`는 선택이다. 없으면 사망 공지를 건너뛴다(기존 fake와 `move.ts`·`pvpWiring.ts`·`healthPulseWiring.ts`를 바꾸지 않으려는 선택이고, 프로덕션 조립은 모두 전체 레지스트리를 넘긴다).
-- `ws/liveWorldWiring.ts`·`ws/fsm/sessionFsm.ts`·`ws/assembleDeathSeams.ts`·`ws/resolveDisconnect.ts`·`ws/sessionLifecycle.ts`는 바꾸지 않았다. `plugin.ts`는 `createLiveWorldWiring` 결과를 `withWorldNotices`로 감싸는 한 지점만 바뀌었다.
+- `ws/liveWorldWiring.ts`·`ws/fsm/sessionFsm.ts`·`ws/assembleDeathSeams.ts`·`ws/resolveDisconnect.ts`·`ws/sessionLifecycle.ts`는 바꾸지 않았다. `withWorldNotices`는 입장과 퇴장 공지만 붙이고, 다른 접속 처리와의 순서는 `ws/liveWorldEntryWiring.ts`의 `withEntryWirings`가 정한다.
 
 ## 일일한도 재검토
 
@@ -191,7 +191,7 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 ## 관련 문서
 
 - [`freechat-permission-seam.md`](freechat-permission-seam.md) — 방 채팅 seam. 감정표현 허용 목록 제약이 이 문서로 해결됐다.
-- [`transport-protocol.md`](transport-protocol.md) — 프로토콜 번호·이력.
+- [`transport-protocol.md`](transport-protocol.md) — 프로토콜 번호. 이력은 [`protocol-history.md`](protocol-history.md).
 - [`mail.md`](mail.md) — 같은 에픽의 세 번째 토픽(우체국 우편). 접속 알림 배치 기준이 이 문서의 입장 공지와 같다.
 - [`monster-talk.md`](monster-talk.md) — 몬스터가 행위자인 사회 행동. 이 문서의 동사·문구 표를 쓴다.
 - [`bulletin-boards.md`](bulletin-boards.md) — 세 번째 토픽의 뒤쪽(방 게시판). 방 관찰자 통지가 이 문서의 투명 행위자 규칙을 따른다.

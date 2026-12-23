@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 
 import styles from './App.module.css'
+import { COMMAND_QUEUE_FULL_TEXT } from './commandLine/commandQueue'
 import { interpretCommandLine } from './commandLine/interpretCommandLine'
 import { useCommandHistory } from './commandLine/useCommandHistory'
 import { useCommandQueue } from './commandLine/useCommandQueue'
@@ -89,6 +90,7 @@ export function App({ socketFactory }: AppProps = {}) {
     aliases: snapshot.aliases,
     active: snapshot.status === 'ready' && entered && !composer.active,
     onAccept: acceptCommandLine,
+    onFull: () => client.rejectLocally(COMMAND_QUEUE_FULL_TEXT),
     run: runCommandLine,
   })
   const actions = useGameActions(client)

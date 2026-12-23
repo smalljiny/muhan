@@ -3,7 +3,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify'
 import { PROTOCOL_VERSION, type CharacterSummary } from 'shared'
 import { resetConfigForTests } from '../config/env.js'
 import type { SessionAuthPort } from '../auth/sessionAuthPort.js'
-import { gameAuthPreValidation } from './plugin.js'
+import { gameAuthPreValidation } from './gameAuthPreValidation.js'
 import { createConnectionQuota } from './connectionQuota.js'
 import {
   SEED_VALID_COOKIE,

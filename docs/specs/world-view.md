@@ -79,7 +79,7 @@ WsClientSnapshot
 
 **수신자별 빌더** — 방 단위 전송(`SendToRoom`, `ws/roomBroadcast.ts`)은 이벤트 대신 `RecipientEventBuilder`(`(recipientId) => ServerEvent`)를 받을 수 있다. 몬스터 사망·방 갱신처럼 방 점유자 전원에게 `world:room`을 보내는 경로가 이 빌더로 수신자마다 다른 뷰를 만든다. 빌더는 전송마다 `createRoomViewProjector(room, sources)`를 1회 만들고 관찰자마다 부른다. 투영기는 출구·아이템·몬스터 투영, 캐릭터별 합성 flags, 점유자별 이름을 캐시해 관찰자끼리 재사용하므로, 관찰자마다 점유자 전원의 플래그를 다시 합성하는 O(N²) 판정이 캐릭터당 1회로 준다. 관찰자 flags는 실명 판정에 쓰므로 관찰자마다 늘 읽는다. 투영기는 한 전송 안에서만 쓰고 보관하지 않는다. 반환 뷰의 출구·아이템·몬스터 배열은 관찰자끼리 공유하므로 변형하지 않는다.
 
-**presence와의 짝** — 점유자 목록은 `world:room` 스냅샷과 `world:presence` 델타가 함께 채우므로, 델타도 같은 은신·투명 규칙을 수신자별로 따른다. 수신자에게 `isHiddenFrom`인 주체의 `moved-in`·`entered`·`exited`는 그 수신자에게 보내지 않는다. 같은 방에서 은신이나 투명이 켜지면 `concealed`, 풀리면 `revealed`를 보내 관찰자 목록에서 빼고 넣는다(둘 다 `announce: false`, 주체 본인에게는 보내지 않는다). 은둔법 적용·투명 해제의 전이는 투명을 못 보던 관찰자에게만 간다. 은신 주체의 `moved-out`은 원본대로 보내고 투명 주체의 `moved-out`은 수신자에게 투명일 때 보내지 않는다. 순수 만료는 전이 델타가 없어, 만료된 은신·투명 점유자는 다음 `world:room`부터 목록에 돌아온다. 수신자별 판정표는 [`transport-protocol.md`](transport-protocol.md)와 [`movement-rooms.md`](movement-rooms.md)를 따른다.
+**presence와의 짝** — 점유자 목록은 `world:room` 스냅샷과 `world:presence` 델타가 함께 채우므로, 델타도 같은 은신·투명 규칙을 수신자별로 따른다. 수신자에게 `isHiddenFrom`인 주체의 `moved-in`·`entered`·`exited`는 그 수신자에게 보내지 않는다. 같은 방에서 은신이나 투명이 켜지면 `concealed`, 풀리면 `revealed`를 보내 관찰자 목록에서 빼고 넣는다(둘 다 `announce: false`, 주체 본인에게는 보내지 않는다). 은둔법 적용·투명 해제의 전이는 투명을 못 보던 관찰자에게만 간다. 은신 주체의 `moved-out`은 원본대로 보내고 투명 주체의 `moved-out`은 수신자에게 투명일 때 보내지 않는다. 순수 만료는 전이 델타가 없어, 만료된 은신·투명 점유자는 다음 `world:room`부터 목록에 돌아온다. 수신자별 판정표는 [`protocol-events.md`](protocol-events.md)와 [`movement-rooms.md`](movement-rooms.md)를 따른다.
 
 가시성 필터 규칙(숨김 아이템·숨김 몬스터·죽은 개체·비밀 출구 제외)은 [`movement-rooms.md`](movement-rooms.md) §방 표시 가시성 필터가 기준이다.
 
