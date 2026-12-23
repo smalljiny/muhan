@@ -36,7 +36,8 @@ export type EquipStatContribution = Pick<
  * - equipArmor = Σ template.armor (부호 유지 — 저주 장비 음수 armor·방패 포함, 착용 아이템 합).
  * - weaponAdjustment = WIELD 슬롯(0-based 19) 착용 아이템의 template.adjustment. 슬롯 번호로만
  *   판정한다 — HELD(16) 무기를 WIELD로 오인하지 않는다. WIELD 미착용이면 0.
- * - weaponProficiency = 명시 인자를 그대로 변환한다(Character.proficiency[5] 어댑터는 E6 보류).
+ * - weaponProficiency = 명시 인자를 그대로 싣는다. 누적값은 캐릭터 문서의 `weaponProficiency` 다섯 칸에 있고,
+ *   호출자 `buildStatContext`가 든 무기 종류의 칸(맨손이면 봉)을 직업별 환산값(%)으로 바꿔 넘긴다.
  *
  * 입력을 변형하지 않고 새 객체를 반환한다.
  */

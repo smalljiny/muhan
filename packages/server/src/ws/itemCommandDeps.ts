@@ -24,7 +24,9 @@ import type { RefreshCombatStateDeps } from './refreshCombatState.js'
  * seam(`markObjectDeleted`·`markObjectDirtyRelocating`)으로 마킹한다. 일반 markDirty는 이미 대기 중인 키의
  * 자리를 유지하므로, 앞 명령이 남긴 같은 키가 빠지는 쪽 write를 더하는 쪽보다 앞당기는 것을 꼬리 이동이 막는다
  * (`DirtyTracker.markDirtyRelocating`). 보장 범위는 `docs/specs/save-policy.md` D8 절을 따른다.
- * 금화가 빠지는 캐릭터(상점 사·수리)는 `markCharacterDirtyRelocating`으로 마킹해 물건 write 뒤로 보낸다.
+ * 금화가 빠지는 캐릭터(상점 사·수리 등)는 `markCharacterDirtyRelocating`으로 마킹해 물건 write 뒤로 보낸다.
+ * 임무 보상(줍기·교환·대화로 하는 완료, `handlers/questCommit.ts`)을 받는 캐릭터는 더하는 쪽이지만 예외로 이
+ * seam을 써서 새 물건 write 뒤로 보낸다. 완료 기록만 저장된 채 중단되면 물건을 다시 얻을 수 없기 때문이다.
  */
 export type ItemCommandDeps = GetHandlerDeps &
   RefreshCombatStateDeps & {
@@ -33,8 +35,8 @@ export type ItemCommandDeps = GetHandlerDeps &
     /** 내용물이 빠지는 컨테이너 문서 마킹(꺼내기) — 꼬리 이동 seam으로 조립한 objects 문서 마킹이다. */
     readonly markObjectDirtyRelocating: MarkObjectDirty
     /**
-     * 금화가 빠지는 캐릭터 문서 마킹(상점 사·수리) — 꼬리 이동 seam과 묶음의 `now`로 조립한 characters 마킹이다.
-     * 일반 `markCharacterDirty`와 다른 인스턴스다.
+     * 금화가 빠지는 캐릭터(상점 사·수리 등)와 임무 보상을 받는 캐릭터(`handlers/questCommit.ts`)의 문서 마킹 —
+     * 꼬리 이동 seam과 묶음의 `now`로 조립한 characters 마킹이다. 일반 `markCharacterDirty`와 다른 인스턴스다.
      */
     readonly markCharacterDirtyRelocating: MarkCharacterDirty
   }
@@ -46,8 +48,8 @@ export interface ItemCommandDepsBundle {
   /** 원시 markDirty seam — 소유 문서 upsert 마킹을 조립한다(upsert는 꼬리 이동이 필요 없다, `markObjectDirty` 헤더). */
   readonly markDirty: RawMarkDirty
   /**
-   * 꼬리 이동 markDirty seam — 내용물이 빠지는 컨테이너 문서 마킹(`markObjectDirtyRelocating`)과 금화가 빠지는
-   * 캐릭터 마킹(`markCharacterDirtyRelocating`)을 조립한다.
+   * 꼬리 이동 markDirty seam — 내용물이 빠지는 컨테이너 문서 마킹(`markObjectDirtyRelocating`)과 금화가 빠지거나
+   * 임무 보상을 받는 캐릭터 마킹(`markCharacterDirtyRelocating`)을 조립한다.
    */
   readonly markDirtyRelocating: RawMarkDirty
   readonly logger: ItemCommandDeps['logger']

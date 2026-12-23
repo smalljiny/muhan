@@ -138,25 +138,26 @@ git diff --name-only HEAD -- data packages/port
   Refs #396
   ```
 
-### [ ] Story 4: 처치 경로마다 임무 결과를 알린다
+### [x] Story 4: 처치 경로마다 임무 결과를 알린다
 
 - **Type**: tdd
 - **Goal**: 어느 쪽으로 죽여도 받은 사람이 스탯 바로 뒤에 결과를 한 번 받는다(G2·G3, 스펙 §3.4).
 - **Tasks**:
-  - [ ] T4.1 — Write failing integration tests for every kill path
+  - [x] T4.1 — Write failing integration tests for every kill path
     - 실제 조립에서 근접, 기습, 맹공, 공격 주문, 자동 라운드로 죽인다. 행위자가 받는 경우와 다른 사람이 받는 경우, 두 번째 처치의 안내를 본다. 파일은 둘로 나눠도 된다.
-  - [ ] T4.2 — Collect quest results in the award collectors
+  - [x] T4.2 — Collect quest results in the award collectors
     - `tickAwardCollector.ts`, `withOpenerAwards.ts`, `liveWorldWiring.ts`를 고친다.
-  - [ ] T4.3 — Send the quest results after the stats event
+  - [x] T4.3 — Send the quest results after the stats event
     - `notifyContributors.ts`, `handlers/attack.ts`, `handlers/meleeSkillCreature.ts`, `handlers/executeOffensiveSpell.ts`, `combatRoundNotifier.ts`를 고친다. `strikeCreature`를 부르는 다른 기술도 확인한다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T4.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 다섯 경로마다 이벤트 순서, 저장 문서의 완료 기록과 경험치를 단언한다
-  - [ ] 한 tick에서 라운드 보고서가 둘 이상일 때 임무 이벤트가 한 번이라는 사례가 있다
-  - [ ] 받지 않은 사람에게 임무 이벤트가 가지 않는다는 단언이 있다
-  - [ ] `fireCreatureDeath`와 `strikeCreature`를 부르는 곳을 모두 찾아 결과가 전달되는지 적은 표가 로컬 폴더에 있다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T4.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 다섯 경로마다 이벤트 순서, 저장 문서의 완료 기록과 경험치를 단언한다
+  - [x] 한 tick에서 라운드 보고서가 둘 이상일 때 임무 이벤트가 한 번이라는 사례가 있다
+  - [x] 받지 않은 사람에게 임무 이벤트가 가지 않는다는 단언이 있다
+  - [x] `fireCreatureDeath`와 `strikeCreature`를 부르는 곳을 모두 찾아 결과가 전달되는지 적은 표가 로컬 폴더에 있다
+  - [x] P-F·P-L 통과
+- **Done**: 17d013721855957be3035196ee189552a042bcee
 - **Commit**: `feat(server): 처치 임무의 결과를 받은 사람에게 알린다`
   ```
   Refs #396
