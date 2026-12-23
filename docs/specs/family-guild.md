@@ -23,7 +23,7 @@
 | 정리와 거울 갱신 `reconcileActor`, 레인 실행과 송신 `submitFamily` | 같은 폴더의 `familyActor.ts`·`familyCommand.ts` |
 | 의존 조립 `assembleFamilyDeps`, 등록 `registerFamilyHandlers` | `packages/server/src/ws/familyDeps.ts`·`familyRegistration.ts` |
 | 접속 정리와 접속 공지 `withFamilyEntry` | `packages/server/src/ws/familyEntryWiring.ts` |
-| 운영 CLI 본체와 진입점 | `packages/server/src/ops/familyCli.ts`·`familyMain.ts` |
+| 운영 CLI 본체, 인자 검증, 진입점 | `packages/server/src/ops/familyCli.ts`·`familyArgs.ts`·`familyMain.ts` |
 | 입력란 해석 `interpretFamilyCommand`·`interpretFamilySay`·`FAMILY_LOCAL_REJECT` | `packages/client/src/commandLine/interpretFamilyCommand.ts` |
 | 대화 단계 `familyComposerBranch`, 공지 쓰기 단계 `familyNewsStep` | `packages/client/src/commandLine/composerFamily.ts`·`composerFamilyNews.ts` |
 | 표시 문구 `describeFamilyEvent` | `packages/client/src/components/describeFamilyEvent.ts` |
@@ -300,6 +300,9 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 | `subsidy <번호> <보조금> [--yes]` | 가입보조금을 바꾼다 |
 | `dissolve <번호> [--yes]` | 해체로 표시하고 소속·신청 행과 공지를 모두 지운다. 해체한 번호에 다시 돌려도 된다 |
 
+- **순서**: 인자 → env → DB 연결 → 인덱스 보장(`--yes`) → 명령 → 연결 닫기. 앞에서 틀리면 뒤로 가지 않는다. 사용법, 번호, 보조금의 범위, 패거리 이름의 형식이 틀리면 env를 읽지도 연결하지도 않고 1로 끝난다. 두목 이름은 DB에서 찾아야 알 수 있어 연결한 뒤에 본다. 연결한 뒤에는 실패해도 닫는다.
+- 인덱스는 `--yes`를 붙인 `create`·`boss`·`subsidy`·`dissolve`만 쓰기 전에 만든다. 만들지 못하면 쓰지 않고 2로 끝난다. `list`·`show`와 미리 보기는 만들지 않는다. 서버도 켤 때 같은 인덱스를 보장한다.
+- 대상 DB 줄과 DB 오류 줄은 [`vote-ballot.md`](vote-ballot.md) §운영 명령과 같다.
 - 쓰는 명령은 `--yes`가 없으면 미리 보기만 하고 1로 끝난다. 종료 코드는 0 성공, 1 사용법·상태·미리 보기, 2 env·DB 오류다.
 - 두목은 이름이 완전히 같고 삭제되지 않은 캐릭터여야 한다. 다른 패거리에 속하거나 신청 중이면 거부하고, 같은 패거리의 신청자면 패거리원으로 올린다.
 - `boss`는 두목을 바꾼 뒤 소속 행을 한 번 더 넣는다. 그 사이 게임 안 탈퇴나 추방이 행을 지웠을 수 있어서다.
@@ -453,6 +456,6 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 - 핸들러: `ws/handlers/familyInfo.test.ts`·`familyJoin.test.ts`·`familyJoin.approve.test.ts`·`familyJoin.race.test.ts`(허가·탈퇴 경쟁)·`familyCommand.lanes.test.ts`(두 레인)·`familyLeave.test.ts`·`familyLeave.expel.test.ts`·`family.caseTwins.test.ts`(대소문자만 다른 이름)·`familyTalk.test.ts`·`familyNews.test.ts`
 - 조립·접속: `ws/familyDeps.test.ts`·`familyEntryWiring.test.ts`·`familyEntryWiring.news.test.ts`·`router.family.test.ts`
 - 실 Mongo 경쟁과 실소켓: `ws/familyLane.integration.test.ts`·`familyLiveWorld.integration.test.ts`·`familyExpelLiveWorld.integration.test.ts`·`familyTalkNewsLiveWorld.integration.test.ts`
-- 운영 CLI: `ops/familyCli.test.ts`·`familyCli.create.test.ts`·`familyCli.reuse.test.ts`(5분 대기)·`opsOutput.test.ts`
+- 운영 CLI: `ops/familyCli.test.ts`·`familyCli.create.test.ts`·`familyCli.reuse.test.ts`(5분 대기)·`familyCli.order.test.ts`(확인 순서·인덱스·연결 닫기)·`opsOutput.test.ts`
 - 와이어: `protocol/familyText.test.ts`·`familyCommands.test.ts`·`familyEvents.test.ts`·`familyWire.test.ts`·`familyTalkNews.test.ts`·`chatNotice.family.test.ts`
 - 클라이언트: `interpretFamilyCommand.test.ts`·`.property.test.ts`, `interpretFamilyTalkNews.test.ts`·`.property.test.ts`, `composerFamily.test.ts`·`composerFamilyNews.test.ts`, `describeFamilyEvent.test.ts`·`describeFamilyEvent.news.test.ts`, `streamChannel.family.test.ts`, `describeSocialEvent.family.test.ts`, `describeWhoEvent.family.test.ts`, `EventLog.family.test.tsx`, `e2e/family.spec.ts`
