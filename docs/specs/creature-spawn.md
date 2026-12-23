@@ -53,6 +53,8 @@ E4 월드 상태 엔진의 세 번째 토픽이다. E4-1a(`runtime-foundation.md
 
 이름 매칭용 별칭 `keys?: string[]`도 같은 선택 필드 관례를 따른다(원본 `char key[3][20]`, CRT 오프셋 255). 소비자는 방 스코프 크리처 리졸버이고, 규칙 기준은 [`name-matching.md`](name-matching.md)다. 인스턴스 생성 경로는 모두 필드를 하나씩 골라 복사한다. 그래서 타입만 추가하면 값이 어디에서도 채워지지 않는다. 게다가 `keys?`가 optional이라 컴파일도 통과하므로 **아무 경고 없이 값이 빠진다**. 따라서 `creatureFactory.ts`(embedded), `buildSpawnTemplateIndex`(template), `server/src/world/worldGraph.ts`(방 로드) 세 지점 모두에서 명시적으로 전파해야 한다. 프로덕션 리더와 인스턴스 생성은 별칭이 없어도 `[]`를 채운다. `undefined`는 금지한다. 매처가 두 경우를 따로 처리하지 않게 하려는 것이다.
 
+처치 임무 번호 `questnum?: number`도 같은 선택 필드 관례를 따르는 불변 콘텐츠다. 0은 임무가 없다는 뜻이고, 읽는 쪽은 `creature.questnum ?? 0`으로 읽는다. 변환기는 0도 빠짐없이 싣는다. 템플릿 스폰과 사망 소환은 `buildSpawnTemplateIndex`를 거치므로 이 매핑에서 빠지면 임무 몬스터가 번호 없이 태어난다. `creatureQuestnum.realData.test.ts`가 방에 박힌 몬스터, 스폰, 소환의 세 경로를 실데이터로 고정한다. 완료 규칙의 기준은 [`quests.md`](quests.md)다.
+
 ### `RoomNode` 스폰 필드 (G3)
 
 `RoomNode`에 라이브 `creatures: CreatureInstance[]`(가변)와 스폰 정의 필드를 추가한다:
