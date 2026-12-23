@@ -56,8 +56,8 @@ export interface MailLetter {
   readonly lines: string[]
 }
 
-/** 필터에 들어갈 받는 사람 id — 문자열만 통과시켜 operator 객체가 필터로 가지 않게 한다. */
-const recipientIdSchema = z.string().min(1)
+/** 필터에 들어갈 캐릭터 id(받는 사람·보낸이) — 문자열만 통과시켜 operator 객체가 필터로 가지 않게 한다. */
+const characterIdSchema = z.string().min(1)
 
 /**
  * 우편 영속 저장소 — 편지 한 통 = `mails` 문서 하나(post-office-mail D2·D3).
@@ -68,8 +68,9 @@ const recipientIdSchema = z.string().min(1)
  * 쓰기는 SaveEngine 밖에서 즉시 한다 — `insertLetter`가 풀리면 문서가 이미 컬렉션에 있다.
  * 넣기 전에 경계 스키마로 검증해 잘못된 문서는 쓰기 전에 throw한다(`bankRepository` 관례).
  *
- * 필터에는 서버가 만든 값만 넣는다(`persistence.md` 제약사항): 모든 메서드가 `recipientId`를
- * 비지 않은 문자열로 검증한 뒤 `{ recipientId }` 필터에만 쓴다. 사용자 문자열은 필터로 가지 않는다.
+ * 필터에는 서버가 만든 값만 넣는다(`persistence.md` 제약사항): 모든 메서드가 `recipientId`를,
+ * `countFromSender`는 `senderId`도 비지 않은 문자열로 검증한 뒤 필터에 쓴다. 사용자 문자열은
+ * 필터로 가지 않는다.
  *
  * 인덱스 수명주기는 이 저장소가 담당한다 — init()이 `{ recipientId, sentAt, _id }` 인덱스를 보장한다.
  */
@@ -84,7 +85,7 @@ export class MailRepository {
   }
 
   private filterFor(recipientId: string): Filter<MailLetterDoc> {
-    return { recipientId: recipientIdSchema.parse(recipientId) }
+    return { recipientId: characterIdSchema.parse(recipientId) }
   }
 
   /** 받는 사람별 정렬 조회 인덱스를 보장한다. createIndex는 멱등이다. */
@@ -141,6 +142,14 @@ export class MailRepository {
   /** 받는 사람의 편지 수. */
   async countForRecipient(recipientId: string): Promise<number> {
     return this.collection.countDocuments(this.filterFor(recipientId))
+  }
+
+  /** 한 보낸이가 그 받는 사람 앞에 보낸 편지 수. */
+  async countFromSender(recipientId: string, senderId: string): Promise<number> {
+    return this.collection.countDocuments({
+      ...this.filterFor(recipientId),
+      senderId: characterIdSchema.parse(senderId),
+    })
   }
 
   /** 받는 사람의 편지를 모두 지운다. 0통이어도 성공한다. */

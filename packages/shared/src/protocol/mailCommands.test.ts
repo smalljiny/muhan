@@ -4,6 +4,7 @@ import {
   MAILBOX_READ_LIMIT,
   MAIL_MAX_LINES,
   MAIL_LINE_MAX_BYTES,
+  MAIL_PER_SENDER_MAX,
   MAIL_RECIPIENT_MAX,
   MAIL_TEXT,
   mailLineSchema,
@@ -24,12 +25,17 @@ const HANGUL = '가'
 describe('우편 상한 상수', () => {
   it.each([
     ['MAILBOX_MAX_LETTERS', MAILBOX_MAX_LETTERS, 20],
+    ['MAIL_PER_SENDER_MAX', MAIL_PER_SENDER_MAX, 5],
     ['MAILBOX_READ_LIMIT', MAILBOX_READ_LIMIT, 40],
     ['MAIL_MAX_LINES', MAIL_MAX_LINES, 40],
     ['MAIL_LINE_MAX_BYTES', MAIL_LINE_MAX_BYTES, 79],
     ['MAIL_RECIPIENT_MAX', MAIL_RECIPIENT_MAX, 64],
   ])('%s = %i', (_name, actual, expected) => {
     expect(actual).toBe(expected)
+  })
+
+  it('보낸이별 상한은 받는 사람당 상한보다 작다 — 한 사람이 우편함을 다 채우지 못한다', () => {
+    expect(MAIL_PER_SENDER_MAX).toBeLessThan(MAILBOX_MAX_LETTERS)
   })
 })
 
@@ -65,6 +71,11 @@ describe('원문 문구 표(post.c·player.c)', () => {
     { line: 'port', actual: MAIL_TEXT.mailboxFull, expected: '그 사람의 우편함이 가득 찼습니다.' },
     {
       line: 'port',
+      actual: MAIL_TEXT.senderFull,
+      expected: '그 사람에게는 편지를 다섯 통까지만 보내 둘 수 있습니다.',
+    },
+    {
+      line: 'port',
       actual: MAIL_TEXT.tooLong,
       expected: '편지가 너무 깁니다. 줄 처음에 [.]을 치면 보냅니다.',
     },
@@ -79,8 +90,8 @@ describe('원문 문구 표(post.c·player.c)', () => {
     expect(actual).toBe(expected)
   })
 
-  it('문구 키는 원문 10개 + 포트 3개다', () => {
-    expect(Object.keys(MAIL_TEXT)).toHaveLength(13)
+  it('문구 키는 원문 10개 + 포트 4개다', () => {
+    expect(Object.keys(MAIL_TEXT)).toHaveLength(14)
   })
 })
 
