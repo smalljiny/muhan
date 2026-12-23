@@ -87,6 +87,40 @@ describe('mail:letters', () => {
   })
 })
 
+describe('mail:letters의 보낸이 이름', () => {
+  const parsesSender = (sender: string) => parsesLetters(letters([{ ...letter(), sender }]))
+
+  it.each([
+    ['제어문자', '철\u0007수'],
+    ['줄바꿈', '철\n수'],
+    ['양방향 서식 문자', '철\u202E수'],
+    ['ZWJ', '철\u200D수'],
+    ['폭 0 문자', '철\u200B수'],
+    ['짝 없는 앞 서로게이트', '철수\uD83D'],
+    ['짝 없는 뒤 서로게이트', '\uDE00철수'],
+  ])('이름에 든 %s — 거부한다', (_name, sender) => {
+    expect(parsesSender(sender)).toBe(false)
+  })
+
+  it.each([
+    ['한글', '철수'],
+    ['영문', 'Kim'],
+    ['가운데 공백', '김 철수'],
+    ['이모지', '철수\u{1F600}'],
+    ['64자', '가'.repeat(64)],
+    ['이모지 64자(코드 포인트로 센다)', '\u{1F600}'.repeat(64)],
+  ])('%s 이름은 통과시킨다', (_name, sender) => {
+    expect(parsesSender(sender)).toBe(true)
+  })
+
+  it.each([
+    ['한글', '가'.repeat(65)],
+    ['이모지', '\u{1F600}'.repeat(65)],
+  ])('%s 65자를 거부한다', (_name, sender) => {
+    expect(parsesSender(sender)).toBe(false)
+  })
+})
+
 describe('상태 이벤트는 correlationId를 거부한다', () => {
   it.each([
     ['mail:composing', mailComposingEventSchema, { type: 'mail:composing', recipient: '철수' }],

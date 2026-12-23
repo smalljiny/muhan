@@ -17,6 +17,8 @@ import { CHAT_TARGET_MAX } from './payloads.js'
 
 /** 받는 사람 우편함 상한 — 보내기 판정 기준(D3, 근사치 OQ2). */
 export const MAILBOX_MAX_LETTERS = 20
+/** 한 보낸이가 한 받는 사람 앞에 쌓아 둘 수 있는 편지 상한 — 한 사람이 우편함을 다 채우지 못하게 한다. */
+export const MAIL_PER_SENDER_MAX = 5
 /** 읽기 한도 — 보내기 상한의 두 배라 경쟁으로 넘친 편지도 읽힌다(D3). */
 export const MAILBOX_READ_LIMIT = 40
 /** 편지 한 통의 최대 줄 수(D3). */
@@ -50,6 +52,8 @@ export const MAIL_TEXT = {
   waiting: '*** 우체국에 편지가 와있습니다.',
   // 포트 문구 — 받는 사람 우편함 상한(D3)
   mailboxFull: '그 사람의 우편함이 가득 찼습니다.',
+  // 포트 문구 — 보낸이별 편지 상한(MAIL_PER_SENDER_MAX)
+  senderFull: '그 사람에게는 편지를 다섯 통까지만 보내 둘 수 있습니다.',
   // 포트 문구 — 편지 줄 수 상한(D3)
   tooLong: '편지가 너무 깁니다. 줄 처음에 [.]을 치면 보냅니다.',
   // 포트 문구 — 캐릭터별 직렬 레인 가득 참

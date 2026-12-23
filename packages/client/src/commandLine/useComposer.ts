@@ -6,7 +6,7 @@
 // - submitLine은 feedLine 결과의 effect를 차례로 send·notice로 실행한다. 확정 뒤 서버 거부는 초안을 되살리지 않는다(OQ4).
 // - 활성 중 입력란 줄이 별칭 확장·명령 대기열을 거치지 않게 하는 일은 호출자(App)가 `active`로 고른다(OQ6).
 // - 상태의 단일 출처는 ref다. 렌더 사이에 줄이 연달아 들어와도 직전 결과 위에 쌓는다.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { ClientCommand } from 'shared/protocol'
 
 import type { LoggedEvent } from '../transport/wsClient'
@@ -53,7 +53,9 @@ export function useComposer({ events, resetKey, send, notice }: ComposerHookOpti
   // 초기화와 시작 이벤트 처리를 한 effect에서 한다. resetKey가 바뀐 커밋에서는 커서를 그때 로그 끝으로 옮기고
   // 그 커밋의 이벤트를 넣지 않는다 — 끊기기 전에 온 쓰기 허락이 같은 렌더에 묶여 와도 composer를 다시 열지 않는다.
   // 커서 뒤 이벤트만 순서대로 넣는다. 커서를 먼저 옮겨 StrictMode 이중 effect에서도 한 번만 처리한다.
-  useEffect(() => {
+  // layout effect여야 한다 — 쓰기 허락이 담긴 커밋 안에서 활성이 되어, 줄임말 타이머가 그 사이에 끼어
+  // 남은 조각을 명령으로 실행하지 못한다(useCommandQueue의 active가 같은 화면 갱신에서 꺼진다).
+  useLayoutEffect(() => {
     if (resetKeyRef.current !== resetKey) {
       resetKeyRef.current = resetKey
       cursorRef.current = maxSeq(events)
