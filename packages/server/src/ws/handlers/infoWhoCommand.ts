@@ -1,5 +1,6 @@
 import type { ClientCommand, ServerEvent } from 'shared'
 import { composeCharacterFlags } from '../../character/flags.js'
+import { toShownFamilyName } from '../../family/familyName.js'
 import { MALE } from '../../items/flags.js'
 import { INFO_MESSAGES } from '../../info/messages.js'
 import {
@@ -51,6 +52,7 @@ export function runWho(
     const { character } = entry
     const flags = composeCharacterFlags(character, now)
     if (!isListedInWho(observer, { id: character._id, flags })) continue
+    const family = deps.familyDirectory?.get(character.family?.id)
     players.push({
       name: character.name,
       marked: isMarkedInWho(flags),
@@ -58,7 +60,7 @@ export function runWho(
       class: character.class,
       race: character.race,
       familyId: character.family?.id ?? null,
-      familyName: deps.familyDirectory?.get(character.family?.id)?.name ?? null,
+      familyName: family === undefined ? null : toShownFamilyName(family.name),
       ...titleField(character),
     })
   }

@@ -6,7 +6,7 @@
  * U+FEFF 폭 0 서식 문자, U+115F·U+1160·U+3164·U+FFA0 한글 채움 문자). `\p{Cf}` 전체를 막지는 않는다.
  * ZWNJ(U+200C)·ZWJ(U+200D)와 변이 선택자·태그 같은 그 밖의 Default_Ignorable 문자는 결합 이모지·문자
  * 결합에 쓰이므로 본문에서는 허용하되, 이것과 점자 빈칸(U+2800)·거의 보이지 않는 문자(U+FFF9–U+FFFC·
- * U+110BD·U+110CD·U+13430–U+13440·U+1D159)·공백만 남은 본문은 빈 본문으로 본다.
+ * U+110BD·U+110CD·U+13430–U+13440·U+16FE4·U+1D159)·공백만 남은 본문은 빈 본문으로 본다.
  * 이름 금지 집합은 본문 금지 집합에 ZWNJ·ZWJ, Default_Ignorable 전체, 점자 빈칸, 거의 보이지 않는 문자,
  * 짝 없는 서로게이트를 더한 것이다. 아랍 숫자 기호(U+0600 등)처럼 화면에 보이는 서식 문자는 막지 않는다.
  *
@@ -38,9 +38,11 @@ const DEFAULT_IGNORABLE_CLASS =
   '\\uFFF0-\\uFFF8\\u{1BCA0}-\\u{1BCA3}\\u{1D173}-\\u{1D17A}\\u{E0000}-\\u{E0FFF}'
 // 점자 빈칸 — Default_Ignorable도 공백도 아니지만 빈칸으로 그려진다.
 const BRAILLE_BLANK = '\\u2800'
-// 글자 모양이 없거나 거의 없는 문자 — 행간 주석·물체 자리, 카이티 숫자 기호, 이집트 문자 배치 기호, 음표 빈 머리.
-// 결합 문자 U+13440은 범위의 끝에 두어 ESLint no-misleading-character-class가 앞 글자와의 결합으로 읽지 않는다.
-const NEARLY_INVISIBLE_CLASS = '\\uFFF9-\\uFFFC\\u{110BD}\\u{110CD}\\u{13430}-\\u{13440}\\u{1D159}'
+// 글자 모양이 없거나 거의 없는 문자 — 행간 주석·물체 자리, 카이티 숫자 기호, 이집트 문자 배치 기호, 거란 소자
+// 채움 문자, 음표 빈 머리. 결합 문자 U+13440은 범위의 끝에, U+16FE4는 그 바로 뒤에 두어 ESLint
+// no-misleading-character-class가 앞 글자와의 결합으로 읽지 않는다(결합 문자끼리는 세지 않는다).
+const NEARLY_INVISIBLE_CLASS =
+  '\\uFFF9-\\uFFFC\\u{110BD}\\u{110CD}\\u{13430}-\\u{13440}\\u{16FE4}\\u{1D159}'
 // 본문에서는 남기지만 이름에서는 금지하고, 빈 본문 판정에서는 보이지 않는 문자로 센다.
 const INVISIBLE_CLASS = `${DEFAULT_IGNORABLE_CLASS}${NEARLY_INVISIBLE_CLASS}${BRAILLE_BLANK}${JOINER_CLASS}`
 const FORBIDDEN_CHAT_RE = new RegExp(`[${FORBIDDEN_CHAT_CLASS}]`, 'u')

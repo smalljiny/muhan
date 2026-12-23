@@ -445,6 +445,7 @@ export {
   FAMILY_NEWS_WRITE_MAX_LINES,
   FAMILY_NEWS_MAX_LINES,
   familyNameSchema,
+  storedFamilyNameSchema,
 } from './familyText.js'
 export {
   FAMILY_COMMAND_SCHEMAS,
