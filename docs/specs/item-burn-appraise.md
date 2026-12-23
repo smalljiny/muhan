@@ -144,8 +144,8 @@ info:result { action: 'appraise', item, shotscur: int,
 
 | 이벤트 | 문구 |
 |---|---|
-| `item:incinerated` | `당신은 <물건>을(를) 태웠습니다. 당신은 약간의 상금과 경험을 받았습니다.` + 행운이면 ` 신이 당신의 정성이 갸륵해서 경험치와 돈벼락을 내립니다.` |
-| `item:incinerateObserved` | `<이름>님이 <물건>을(를) 태웠습니다.` + 행운이면 ` 신이 <이름>님에게 경험치와 돈벼락을 내립니다.` |
+| `item:incinerated` | `당신은 <물건>을/를 태웠습니다. 당신은 약간의 상금과 경험을 받았습니다.` + 행운이면 ` 신이 당신의 정성이 갸륵해서 경험치와 돈벼락을 내립니다.` |
+| `item:incinerateObserved` | `<이름>님이 <물건>을/를 태웠습니다.` + 행운이면 ` 신이 <이름>님에게 경험치와 돈벼락을 내립니다.` |
 | `info:result{appraise}` | 아래 줄을 `\n`으로 이은 한 행(`info:result` pre-wrap) |
 
 ```
@@ -187,7 +187,7 @@ info:result { action: 'appraise', item, shotscur: int,
 |---|---|---|
 | D2 태워 와이어 | 명령 `item:incinerate{target, ordinal?, id?}`와 이벤트 둘을 새 파일에. 이름 지목만 | 원본에 전체·id 지목이 없다. 새 파일은 `commands.ts`·`events.ts` 상한 때문이다 |
 | D3 이름 `incinerate` | `item:burn` 대신. 기존 `item:burned`(착용 소각)는 그대로 | `item:burned`가 착용 게이트 결과라 오인된다 |
-| D4 문구 | 원문 그대로·끝 마침표 보존. 사람 이름에 `님`, 물건 조사 `을(를)`. 태워는 한 행 공백 연결, 감정은 `\n` 연결 | #343 안 일관성(줘와 같은 규칙). 줄 연결은 pre-wrap 대상 여부를 따른다 |
+| D4 문구 | 원문 그대로·끝 마침표 보존. 사람 이름에 `님`, 물건 조사는 [받침으로 고른다](transport-shell.md#이름-뒤-조사). 태워는 한 행 공백 연결, 감정은 `\n` 연결 | #343 안 일관성(줘와 같은 규칙). 줄 연결은 pre-wrap 대상 여부를 따른다 |
 | D5 행운 식 | `(wallClockSec() + rng(1,100)) % 250 === 9`를 원본 그대로, 성공 경로에서 굴림 1회 | 원본 이식. 굴림·시계를 주입해 결정적으로 테스트한다 |
 | D6 영속 순서 | 한 동기 블록에서 `register` → `markCharacterDirty` → `markObjectDeleted`. 트랜잭션 없음 | 상점 팔아와 같은 모양. 중단 시 복제 쪽 창이 소실보다 덜 해롭다 |
 | D7 대기 저장소 | `assembleIncinerateDeps`가 `createHideCooldowns()` 하나를 만든다. 캐릭터 id별·비영속·성공 때만 2초 | 세션 종료 정리에 넣으려면 `liveWorldWiring.ts`를 고쳐야 한다. 남는 항목은 2초 뒤 의미가 없다 |

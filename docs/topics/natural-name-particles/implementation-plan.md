@@ -112,23 +112,24 @@ git diff --exit-code "$MB" -- data packages/shared/src/schema packages/shared/sr
   Refs #422
   ```
 
-### [ ] Story 3: 클라이언트의 문구
+### [x] Story 3: 클라이언트의 문구
 
 - **Type**: tdd
 - **Goal**: 화면에 보이는 문구에 병기와 틀린 고정 조사가 없다(G1·G2·G4, 스펙 §3.3).
 - **Tasks**:
-  - [ ] T3.1 — Update the expectations first
+  - [x] T3.1 — Update the expectations first
     - client 테스트와 `packages/client/e2e/itemUse.spec.ts:56`의 기대값을 바꿔 실패를 확인한다(P-T). `describeEvent.buff.test.ts:276`과 두 입력 해석 property 테스트처럼 이름을 만들어 쓰는 곳은 그 이름에 맞춘다.
     - 받침 없는 이름의 사례가 없는 `describe*` 모듈마다 하나씩 더한다. 물건 목록은 마지막 이름으로 고르는지 본다.
-  - [ ] T3.2 — Replace in the client
+  - [x] T3.2 — Replace in the client
     - 병기: `packages/client/src`의 테스트 아닌 줄 전부. 주어를 미리 만드는 도우미는 `withJosa` 결과를 넘긴다. `누군가가`를 따로 적은 갈래는 같은 결과면 합쳐도 된다.
     - 틀 문구: `describeSocialEvent.ts`의 `JOSA` 표를 `josaFor`로 바꾸고, `describeTalkEvent.ts`에서 `{행이}`가 몬스터 이름일 때도 받침으로 고른다. 치환 오염을 막는 기존 규칙(한 번만 치환)은 지킨다.
     - 고정 조사: `describeBankEvent.ts:74`. `describeIncinerateEvent.ts:26`과 `describeTalkCast.ts:56`의 고정 조사는 앞말이 언제나 `님`으로 끝나므로 그대로 두고 병기만 고친다. `packages/client/src/components`에서 `\$\{[^}]+\}(은|는|이|가|을|를|과|와|으로|로)`를 다시 훑어 이름 뒤에 고정된 것이 더 있으면 함께 고치고, 그대로 둔 자리와 까닭을 보고서에 적는다.
     - `shared/naming`에서 import한다. 루트 `shared`는 Node 전용 코드를 끌어온다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `grep -rnE "$PAIR" packages/client/src packages/client/e2e` 출력 0줄(매치가 없으면 exit 1이 정상이다)
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `grep -rnE "$PAIR" packages/client/src packages/client/e2e` 출력 0줄(매치가 없으면 exit 1이 정상이다)
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 1fc0a16a2b4b361cab288737290b129211958afe
 - **Commit**: `feat(client): 화면 문구의 조사를 이름에 맞춘다`
   ```
   `나래이(가) 단검을(를)` 대신 `나래가 단검을`로 보인다. 물건 목록은 마지막

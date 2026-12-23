@@ -302,7 +302,7 @@
   - 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['world:hid'] = true`, 실패도 해제).
   - 클라는 `당신은 애써 숨어보려고 합니다.`를 항상 그리고, `succeeded`이면 `당신은 성공적으로 숨었습니다.`를 이어 그린다. 전투 로그 대상이 아니라 이벤트 로그에 남는다(`combatLogFilter`는 false).
 - `{ type: 'world:hideObserved', actor: { characterId: string(min 1), name: string(min 1) }, succeeded: boolean }` — 숨어 관찰자 통지(#247). 같은 방의 **본인을 뺀** 점유자 각자에게 1건씩 보낸다(`item:observed` 선례). 원본은 성공해도 방에 알리므로(as-shipped) `succeeded`와 무관하게 보내고, 이미 숨은 채 다시 시도해도 보낸다 — 숨은 사람의 이름이 그 방에 드러나는 의도적 노출이다. 단 행위자가 투명(PINVIS)이면 PDINVI가 없는 수신자에게는 보내지 않는다(#229).
-  - 문장 전용이라 점유자 목록은 건드리지 않는다(목록 델타는 `world:presence`가 단일 출처). 클라는 `X이(가) 그림자 사이로 숨었습니다.`(`succeeded`) 또는 `X이(가) 애써 숨어보려고 합니다.`를 그린다.
+  - 문장 전용이라 점유자 목록은 건드리지 않는다(목록 델타는 `world:presence`가 단일 출처). 클라는 `X이/가 그림자 사이로 숨었습니다.`(`succeeded`) 또는 `X이/가 애써 숨어보려고 합니다.`를 그린다.
   - **`correlationId`를 싣지 않는다.** 다른 사람이 일으킨 통지이고 **transient 오류를 해제하지 않는다**(`CLEARS_TRANSIENT_ERROR['world:hideObserved'] = false`). 전투 로그 대상이 아니다.
 - `{ type: 'world:searched', finds: { kind: 'exit'|'item'|'player'|'creature', name }[] }` · `{ type: 'world:searchObserved', actor, found, actorMale }` · `{ type: 'world:tracked', outcome: 'failed'|'none'|'found', direction: string|null }` · `{ type: 'world:trackObserved', actor }` — 검색·추적 결과와 관찰자 통지(#344, v59). 본인 둘은 transient 오류를 해제하고 관찰 둘은 본인을 뺀 방 전원에게 보내며(투명 행위자면 PDINVI 없는 수신자 생략, `trackObserved`는 성공 때만) 해제하지 않는다. `tracked`는 `found` ⇔ `direction !== null`이다. 넷 다 `correlationId`가 없고 전투 로그 대상이 아니다. 기준은 [`thief-search-skills.md`](thief-search-skills.md)다.
 - `{ type: 'world:peeked', outcome: 'failed'|'seen', targetMale: boolean|null, items: string[] }` · `{ type: 'world:peekNoticed', actor }` · `{ type: 'world:peekObserved', actor, targetName, targetKind }` · `{ type: 'world:stole', outcome: 'stolen'|'failed', victimKind, itemName }` · `{ type: 'world:stealNoticed', actor, itemName }` · `{ type: 'world:stealObserved', actor, victimName, victimKind }` — 엿봐·훔쳐 결과와 대상·관찰자 통지(#344). 본인 둘(`peeked`·`stole`)은 transient 오류를 해제하고 나머지 넷은 해제하지 않는다. `*Noticed`는 사람 대상에게만, `*Observed`는 행위자와 사람 대상을 뺀 방 전원에게 간다. `peeked`는 `failed` ⇔ `targetMale === null`이고 failed면 `items`가 비었다. 여섯 다 `correlationId`가 없고 전투 로그 대상이 아니다. 기준은 [`thief-search-skills.md`](thief-search-skills.md)다.
@@ -320,7 +320,7 @@
   - 부상은 반환 배열 앞쪽에 `world:fell` → `character:stats` 순으로 실리고, `XCLIMB` 부상은 이 둘로 끝난다(`error`·`world:room` 없음). `XREPEL` 부상은 이어서 `world:room` 또는 거부 `error`가 뒤따른다. 사망은 핸들러가 `world:fell{died}`를 먼저 push한 뒤 공용 사망 통지가 이어지고 반환 이벤트는 없다([`combat.md`](combat.md) §플레이어 사망 통지).
   - 상태 이벤트라 **`correlationId`를 싣지 않는다.** 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['world:fell'] = true`). 전투 로그 대상이 아니다(`combatLogFilter`는 false). 클라 문구는 `hurt`가 `당신은 구덩이에 떨어져서 <damage> 만큼의 상처를 입었습니다`, `died`가 `당신은 죽음이 다가오는것같은 느낌이 듭니다.`다.
 - `{ type: 'world:fellObserved', actor: { characterId: string(min 1), name: string(min 1) }, died: boolean }` — 이동 등반 낙상 관찰자 통지(#199, v40). 출발 방의 **본인을 뺀** 점유자 각자에게 1건씩 보낸다(`world:hideObserved` 선례). 행위자가 투명(PINVIS)이고 수신자가 그를 보지 못하면(`isInvisibleTo`) 그 수신자에게는 보내지 않으므로 `actor`는 항상 occupantRef다(null 마스킹 없음). 은신(PHIDDN) 행위자의 낙상은 그대로 통지한다. 이름을 해석하지 못하면 생략한다.
-  - **`correlationId`를 싣지 않는다.** 다른 사람이 일으킨 통지이고 **transient 오류를 해제하지 않는다**(`CLEARS_TRANSIENT_ERROR['world:fellObserved'] = false`). 전투 로그 대상이 아니다(`combatLogFilter`는 false). 클라 문구는 `<actor>이(가) 구덩이에 떨어졌습니다.`(`died`가 거짓), `<actor>이(가) 구덩이에 떨어져서 죽었습니다.`(`died`가 참)다.
+  - **`correlationId`를 싣지 않는다.** 다른 사람이 일으킨 통지이고 **transient 오류를 해제하지 않는다**(`CLEARS_TRANSIENT_ERROR['world:fellObserved'] = false`). 전투 로그 대상이 아니다(`combatLogFilter`는 false). 클라 문구는 `<actor>이/가 구덩이에 떨어졌습니다.`(`died`가 거짓), `<actor>이/가 구덩이에 떨어져서 죽었습니다.`(`died`가 참)다.
   - 기준은 [`movement-rooms.md`](movement-rooms.md) §등반 낙상 단계다.
 - `{ type: 'world:doorResult', action, exit: string(min 1), succeeded: boolean, useOutput?: string(min 1) }` — 문 명령 본인 결과(#272). **행위자 본인에게만** 핸들러 반환으로 1건 보낸다. `exit`는 해석된 출구 이름이다.
   - `succeeded: false`는 따기 굴림 실패뿐이다(`refine`). 그 밖의 거부는 이 이벤트가 아니라 `error`다.
@@ -388,7 +388,7 @@
 - 채팅 결과 이벤트 다섯 종(#37, v47, `protocol/chatEvents.ts`) — 모두 상태 통지라 `correlationId`를 싣지 않고(거부만 `error`가 상관 키를 반향한다) 전투 로그 대상이 아니다(`combatLogFilter` false). 본문은 `chat:said.text`와 같은 금지 문자 refine을 걸고, 이름은 `chat:said.speakerName`과 같은 이름 금지 문자 refine과 상한 40을 건다.
   - `{ type: 'chat:yellEchoed', text: string(min 1, max 512) }` — 외침의 인접 방 1홉 익명 전파. 발화자 방의 출구가 가리키는 인접 방(현재 방 제외·중복 제거)의 점유자(발화자 제외)에게 화자 필드 없이 1회씩 보낸다. 문 상태는 보지 않고 못 찾은 방은 건너뛴다(`roomChannelPortAssembly.ts`). 클라는 `누군가가 "<text>!"라고 외쳤습니다.`를 그린다. transient 오류를 해제하지 않는다(`false`).
   - `{ type: 'chat:tellSent', targetName: string(min 1, max 40), text }` — 이야기·대답의 발신 확인. 발신자에게만 보낸다. `targetName`은 대상의 실명이다. 클라는 `당신은 <targetName>에게 "<text>"라고 이야기합니다.`를 그린다. 본인 조작 결과라 transient 오류를 해제한다(`true`).
-  - `{ type: 'chat:told', speakerName: string(min 1, max 40) | null, text }` — 이야기 수신. 대상에게만 보낸다. 발신자가 대상에게 투명(`isInvisibleTo`)이면 `speakerName`이 `null`이고 클라가 `누군가`로 그린다(`<이름>이(가) 당신에게 "<text>"라고 이야기합니다.`). transient 오류를 해제하지 않는다(`false`).
+  - `{ type: 'chat:told', speakerName: string(min 1, max 40) | null, text }` — 이야기 수신. 대상에게만 보낸다. 발신자가 대상에게 투명(`isInvisibleTo`)이면 `speakerName`이 `null`이고 클라가 `누군가`로 그린다(`<이름>이/가 당신에게 "<text>"라고 이야기합니다.`). transient 오류를 해제하지 않는다(`false`).
   - `{ type: 'chat:ignoreList', names: string(min 1, max 40)[] }` — 듣기거부 목록(최근 추가가 앞, 빈 배열 유효). 클라는 `듣기 거부된 사용자: <이름들>.`(없으면 `없음`)을 그린다. transient 오류를 해제한다(`true`).
   - `{ type: 'chat:ignoreChanged', name: string(min 1, max 40), change: 'added'|'removed' }` — 듣기거부 토글 결과. 클라는 `<name>님을 이야기 듣기 거부 대상에 추가합니다.`·`…에서 삭제합니다.`를 그린다. transient 오류를 해제한다(`true`).
   - **알려진 원본 차이(#129 DM 투명에서 다룬다)**: `chat:told`의 가림은 `isInvisibleTo` 기준이라 원본 `crt_str`보다 좁다(발신자의 DM 투명 PDMINV와 본인 가림은 반영하지 않는다). `chat:tellSent.targetName`은 항상 실명이다. 둘 다 DM 전용 경우다.
@@ -425,7 +425,7 @@
   - 상태 이벤트라 **`correlationId`를 싣지 않는다**. 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['combat:upDmgResult'] = true`, 실패도 해제). 전투 로그 대상이다(`combatLogFilter` true).
   - 클라는 성공이면 `당신은 자신의 혈도를 짚으며 몸의 잠력을 격발시킵니다.`와 `온몸으로 기가 퍼져나가는것을 느낍니다.`를 `joinSentences`로 공백 연결한 한 행으로, 실패이면 `힘을 격발시키는데 실패했습니다.`를 그린다.
 - `{ type: 'combat:upDmgObserved', actor: { characterId: string(min 1), name: string(min 1) }, succeeded: boolean }` — 잠력격발 관찰자 통지(#249). 같은 방의 **본인을 뺀** 점유자 각자에게 1건씩 보낸다(`world:hideObserved` 선례). 이름을 해석하지 못하면 생략한다. 행위자가 투명(PINVIS)이면 PDINVI가 없는 수신자에게는 보내지 않는다(#259). 원본은 "누군가"로 알리지만 포트는 이름을 가리지 않고 송신을 생략한다.
-  - 문장 전용이다. 클라는 `X이(가) 자신의 혈도를 짚으며 힘을 끌어들입니다.`(`succeeded`) 또는 `X이(가) 잠력격발을 시도합니다.`를 그린다.
+  - 문장 전용이다. 클라는 `X이/가 자신의 혈도를 짚으며 힘을 끌어들입니다.`(`succeeded`) 또는 `X이/가 잠력격발을 시도합니다.`를 그린다.
   - **`correlationId`를 싣지 않는다.** **transient 오류를 해제하지 않는다**(`CLEARS_TRANSIENT_ERROR['combat:upDmgObserved'] = false`). 전투 로그 대상이다.
 - `{ type: 'combat:upDmgExpired' }` — 잠력격발 만료 통지(#249). 만료 정리 루틴이 효과를 정리했을 때 **본인에게만** 1회 보낸다. 필드가 없다(원본 문구에 인자가 없다). 기본 최대치로 돌아간 값은 이어서 오는 `character:stats`가 알린다.
   - 클라는 `당신의 기가 빠져나갑니다.`를 그린다. 시스템 통지라 **transient 오류를 해제하지 않고**(`CLEARS_TRANSIENT_ERROR['combat:upDmgExpired'] = false`) `correlationId`도 싣지 않는다. 전송은 보장하지 않는다(소켓 부재·재시작 경계에서 누락·재통지 가능).
@@ -451,7 +451,7 @@
   - `attacker`는 공격자를 식별한다. 서버가 공격자 이름을 해석하지 못하면 이 이벤트를 생략한다.
   - `targetName`·`targetInstanceId`·`hit`·`damage`·`critical`·`died`·`attacks`는 `combat:attacked`의 같은 필드와 같은 값이다. `attacks` 원소 스키마는 두 variant가 같은 상수 하나(`wireAttackSchema`)를 참조한다. `wireAttackSchema`는 `protocol/wireAttack.ts`에 정의하고 `events.ts`가 import해 다시 export한다(PvP 이벤트 모듈과의 순환 import를 막는다).
 - `{ type: 'combat:aggro', creature: { instanceId: string(min 1), name: string(min 1) }, target: { characterId: string(min 1), name: string(min 1) } }` — 선공 시작 통지(#195). 공격형 몬스터가 몬스터 tick에서 선공 표적에게 적대를 걸 때마다 방 점유자 전원(표적 포함)에게 **같은 페이로드**로 1건씩 보낸다. correlationId는 싣지 않는다(tick 통지).
-  - 클라이언트는 `target.characterId`를 자기 id와 비교해 "X이(가) 당신을 공격합니다." 또는 "X이(가) Y을(를) 공격합니다."를 고른다.
+  - 클라이언트는 `target.characterId`를 자기 id와 비교해 "X이/가 당신을 공격합니다." 또는 "X이/가 Y을/를 공격합니다."를 고른다.
   - 선공 tick에는 타격이 없으므로 결과 필드가 없다. 실제 타격은 몬스터의 다음 행동 시각에 `combat:round`가 알린다.
   - 서버가 몬스터나 표적 이름을 해석하지 못하면(빈 문자열 포함) 이 통지를 생략한다. 적대 등록은 그대로 일어난다.
 - `{ type: 'combat:drainObserved', creature: { instanceId: string(min 1), name: string(min 1) }, target: { characterId: string(min 1), name: string(min 1) } }` — 경험치 흡수의 관찰자 통지(#396). 몬스터의 근접이 경험치를 흡수하면 싸운 방에서 **표적을 뺀** 점유자에게 1건씩, 그 라운드의 `combat:round`보다 먼저 보낸다. correlationId는 싣지 않는다(tick 통지).
@@ -927,7 +927,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.
   - 전서버 방송(잡담·환호)과 외침 1홉 인접 전파는 #37이 붙였다(위 `chat:global`·`chat:yellEchoed`). 구독 필터는 수신 거부 필드로 대신한다.
   - 동사-후치 자유 텍스트 파서: 자유 모드 UI 토픽(구조화 명령은 클라가 이미 분리해 보냄)
-  - 조사 i18n 렌더, 클라이언트 UI: 프론트엔드 토픽
+  - 클라이언트 UI: 프론트엔드 토픽
 
 ## Decisions
 

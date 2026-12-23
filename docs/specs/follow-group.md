@@ -173,7 +173,7 @@ group:notice   { notice: { kind, … } }                           // 본인 명
 
 ## 문구
 
-`GROUP_TEXT`는 서버 거부 문구와 클라이언트 표시 문구의 단일 출처다. `n`은 이름, `m`은 `이름님` 또는 `누군가`다. 원문의 띄어쓰기 차이와 고정 조사(`누군가이`)를 그대로 둔다.
+`GROUP_TEXT`는 서버 거부 문구와 클라이언트 표시 문구의 단일 출처다. `n`은 이름, `m`은 `이름님` 또는 `누군가`다. 원문의 띄어쓰기 차이는 그대로 두고, 이름 뒤 조사는 원문이 고정한 자리도 [받침으로 고른다](transport-shell.md#이름-뒤-조사)(`누군가가`). `p`(`그`·`그녀`)와 `님` 뒤의 조사는 고정이다.
 
 | 키 | 문구 | 원본 |
 |---|---|---|
@@ -182,23 +182,23 @@ group:notice   { notice: { kind, … } }                           // 본인 명
 | `followSelf` | 자기자신을 따라 갈순 없습니다. | :658 |
 | `alreadyFollowingYou(p)` | 이미 ${p}는 당신을 따라다니고 있습니다. | :663-664 |
 | `stoppedFollowing(n)` | 당신은 ${n}님을 그만 따라 다니기로 하였습니다. | :685 |
-| `followerSwitched(m)` | ${m}은 이제 당신을 따라다니지 않습니다. | :687 |
+| `followerSwitched(m)` | ${m}은/는 이제 당신을 따라다니지 않습니다. | :687 |
 | `nowFollowing(n)` | 당신은 이제부터 ${n}님을 따라다닙니다. | :709 |
-| `followStarted(m)` | ${m}이 이제부터 당신을 따라다닙니다. | :711 |
-| `followObserved(a, b)` | ${a}이 이제부터 ${b}을 따라다닙니다. | :713 |
+| `followStarted(m)` | ${m}이/가 이제부터 당신을 따라다닙니다. | :711 |
+| `followObserved(a, b)` | ${a}이/가 이제부터 ${b}을/를 따라다닙니다. | :713 |
 | `loseNotFollowing` | 당신은 누구를 따라다니고 있지 않습니다. | :741 |
-| `quitFollowing(m)` | 당신은 ${m}을 그만 따라다니기로 하였습니다. | :761 |
-| `followerQuit(m)` | ${m}은 이제 당신을 따라 다니지 않습니다. | :763 |
+| `quitFollowing(m)` | 당신은 ${m}을/를 그만 따라다니기로 하였습니다. | :761 |
+| `followerQuit(m)` | ${m}은/는 이제 당신을 따라 다니지 않습니다. | :763 |
 | `loseNotFollower` | 그 사람은 당신을 따라다니고 있지 않습니다. | :774·:779 |
-| `expelledFollower(m)` | 당신은 ${m}이 당신을 못따라 오도록 하였습니다. | :799 |
-| `expelled(m)` | ${m}이 당신이 못따라 오도록 하였습니다. | :801 |
+| `expelledFollower(m)` | 당신은 ${m}이/가 당신을 못따라 오도록 하였습니다. | :799 |
+| `expelled(m)` | ${m}이/가 당신이 못따라 오도록 하였습니다. | :801 |
 | `groupNone` | 당신은 그룹에 속해 있지 않습니다. | :841·:862 |
 | `groupHeader`·`groupLeaderTag` | 그룹원: · (대장) | :846·:847 |
 | `gtalkNone` | 당신은 그룹에 속해있지 않습니다. | command10.c:267·:299 |
 | `gtalkEmpty` | 그룹원들에게 무슨말을 하시려구요? | :274 |
 | `gtalkSilenced` | 입이 막혀 말이 나오질 않습니다. | :278 |
-| `gtalkSaid(m, t)` | ${m}이 그룹원들에게 "${t}"라고 말합니다. | :290·:308 |
-| `refusingMember(n)` | ${n}는 이야기 듣기 거부 상태입니다. | :287 |
+| `gtalkSaid(m, t)` | ${m}이/가 그룹원들에게 "${t}"라고 말합니다. | :290·:308 |
+| `refusingMember(n)` | ${n}은/는 이야기 듣기 거부 상태입니다. | :287 |
 | `refusingLeader(n)` | ${n}님은 이야기 듣기 거부 상태입니다. | :305 |
 | `leaderLeft(n)` | 당신은 ${n}님을 그만 따라다닙니다. | player.c:286 |
 | `followerLeft(n)` | ${n}님이 당신을 그만 따라다닙니다. | player.c:312 |
