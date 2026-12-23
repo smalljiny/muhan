@@ -32,7 +32,7 @@
 | server util | `util/keyedSerial.ts` | `createKeyedSerial` — 같은 키의 작업을 부른 순서대로 하나씩 돌리고 결과를 돌려준다. 메모와 함께 쓴다 |
 | server ws | `ws/handlers/mail.ts`·`ws/mailDeps.ts` | 핸들러, 우편 전용 직렬 레인과 받는 사람별 차례 조립 |
 | server ws | `ws/loggedLane.ts` | `createLoggedLane` — 작업의 오류를 로그로 남기는 직렬 레인. 은행 레인을 감싸며, 직렬 레인을 두는 모든 기능의 조립이 쓴다 |
-| server ws | `ws/mailNoticeWiring.ts`·`ws/worldNoticeWiring.ts` | 접속 편지 알림(`withMailNotice`)과 그 연결 |
+| server ws | `ws/mailNoticeWiring.ts`·`ws/liveWorldEntryWiring.ts` | 접속 편지 알림(`withMailNotice`)과 그 연결 |
 | server ws | `ws/liveWorldWiringBundle.ts`·`ws/liveWorldWiring.ts`·`ws/commandRegistryDeps.ts`·`ws/router.ts` | `mailStore` 패스스루와 명령 등록 |
 | server world | `world/roomFlags.ts` | `RPOSTO = 10` |
 | client | `commandLine/interpretMailCommand.ts` | 입력란 해석 |
@@ -103,7 +103,7 @@
 
 ### 편지 알림
 
-`withMailNotice(wiring)`가 라이브 배치(`entry.place`)를 감싼다. `withWorldNotices`가 반환 직전에 이 감싸기를 적용하므로 `plugin.ts`·`sessionFsm.ts`는 바뀌지 않는다.
+`withMailNotice(wiring)`가 라이브 배치(`entry.place`)를 감싼다. 접속 처리를 감싸는 순서는 `ws/liveWorldEntryWiring.ts`의 `withEntryWirings`가 정하고, 이 감싸기는 가장 바깥이다. `plugin.ts`는 그 함수 하나를 부른다.
 
 - 내부 `place`를 부르기 **전** 레지스트리에 없던 캐릭터(새 배치)만 알린다. link-dead 재연결(rebind)은 알리지 않는다. 입장 공지와 같은 기준이다([`social-chat.md`](social-chat.md)).
 - `hasLetters(characterId)`는 비동기이고 `place`는 기다리지 않는다. 그래서 `mail:waiting`은 `session:entered`·진입 뷰 **뒤에** 도착한다. 새 배치마다 캐릭터별 배치 세대를 올려 두고, 조회가 풀린 때 같은 세대이고 레지스트리에 있을 때만 보낸다 — 연결이 끝났으면 보내지 않고, 조회 중 끊었다 다시 들어오면 새 배치 몫으로 한 번만 보낸다. 라이브 엔트리는 상태가 바뀔 때마다 새 객체로 교체되므로 객체 참조가 아니라 세대로 판정한다.
@@ -269,7 +269,7 @@ SOV — 동사는 마지막 단어다. 로컬 거부는 없고 판정은 모두 
 | D5 편지 알림: 새 배치에서 `hasLetters`가 참이면 본인에게 `mail:waiting`, rebind·실시간 알림은 없다 | 원본 `init_ply` 그대로다. 새 배치 판정은 입장 공지와 같은 기준이다 |
 | D6 여러 줄 입력: composer가 허락 이벤트 뒤의 줄을 모아 확정 명령 하나로 보낸다. 활성 중 줄은 별칭·대기열·해석을 거치지 않는다. 시작 이벤트 → 갈래 표로 두어 3b가 행만 더한다 | 서버가 편집 상태를 갖지 않고 끊김 때 반쪽 글이 생기지 않는다. 입력란 자리표시만 바꾸는 최소 UI로 #62와 경계를 긋는다 |
 | D7 모은 줄 정규화: 줄마다 금지 문자를 지우고(앞뒤 공백 보존) 79바이트로 자른다. 빈 줄 허용. 서버는 와이어에서 검증하고 저장 스키마는 구조·길이만 본다 | `normalizeChatText`는 들여쓰기를 지운다. 화자 위조 방지 금지 집합은 와이어에 그대로 적용하되, 저장 문서 로드가 금지 집합 확장에 깨지지 않게 송출 단계에서 정규화한다(#338) |
-| D8 저장소 주입: `LiveWorldWiringBundle.mailStore?`를 `LiveWorldWiring`으로 그대로 넘기고, 알림은 `withWorldNotices`가 `withMailNotice`로 감싼다. `plugin.ts`·`sessionFsm.ts`는 바꾸지 않는다 | `objectTemplates` 패스스루 선례다. `registerWebsocket` 인자를 늘리면 `plugin.ts`가 750줄 상한을 넘는다. 필드가 없으면 명령이 등록되지 않아 테스트 조립과 되돌림이 단순하다 |
+| D8 저장소 주입: `LiveWorldWiringBundle.mailStore?`를 `LiveWorldWiring`으로 그대로 넘기고, 알림은 `withEntryWirings`가 `withMailNotice`로 감싼다. `plugin.ts`·`sessionFsm.ts`는 바꾸지 않는다 | `objectTemplates` 패스스루 선례다. `registerWebsocket` 인자를 늘리면 `plugin.ts`가 750줄 상한을 넘는다. 필드가 없으면 명령이 등록되지 않아 테스트 조립과 되돌림이 단순하다 |
 | D9 시각: 저장은 UTC `Date`, 편지 머리 `ctime`은 클라이언트가 `Asia/Seoul`로 그린다 | 원본은 서버 현지 시각(한국)이다. 고정 시간대는 테스트를 결정적으로 만든다 |
 | D10 원본 값 결함: 깨진 바이트는 옮기지 않고, 동시 쓰기 섞임·반쪽 편지는 D2로 없앤다. 문구는 원문 그대로다 | 문구는 콘텐츠지만 깨진 바이트와 파일 이어 쓰기 결함은 화면 값·데이터를 망가뜨린다 |
 | D11 프로토콜 번호: 브랜치 merge-base develop 값 + 1. 병합 직전 develop이 앞서면 병합 뒤 develop + 1로 다시 매긴다 | 새 명령·이벤트는 하위 호환이지만 클라이언트·서버가 같은 union을 가져야 한다 |

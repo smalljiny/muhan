@@ -13,7 +13,7 @@ import { arrivedNotice, departedNotice } from './worldNotice.js'
 
 /*
  * 입장·퇴장 공지 라이브 월드 통합 테스트(스펙 §3.5, D11·D12·D13) — 실제 방 그래프와 plugin 조립
- * (`withWorldNotices(createLiveWorldWiring(…))`)을 계정 여럿의 소켓으로 관통한다. 관찰자와 입장·퇴장자는 서로
+ * (`withEntryWirings(createLiveWorldWiring(…))`)을 계정 여럿의 소켓으로 관통한다. 관찰자와 입장·퇴장자는 서로
  * 다른 방에 있다 — 공지는 방과 무관하게 라이브 접속자에게 간다.
  */
 

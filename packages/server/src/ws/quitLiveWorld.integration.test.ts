@@ -218,7 +218,7 @@ describe('session:quit 소켓 경로', () => {
     await waitFor(() => arrivals.includes('close'))
     // 서버측 'close' 리스너까지 돈 뒤에도 link-dead 바인딩이 생기지 않는다(grace 미진입, D3).
     // injectWS 메모리 스트림은 close 핸드셰이크 완료를 서버 소켓에 전달하지 않아 서버 'close'가 ws closeTimeout(30초)
-    // 뒤에야 난다. 서버 소켓을 terminate해 transport 종료를 앞당긴다 — plugin의 'close' 리스너(handleClose)는 그대로 돈다.
+    // 뒤에야 난다. 서버 소켓을 terminate해 transport 종료를 앞당긴다 — `gameSocket.ts`의 'close' 리스너(handleClose)는 그대로 돈다.
     sock.terminate()
     await waitFor(() => ctx.closed)
 

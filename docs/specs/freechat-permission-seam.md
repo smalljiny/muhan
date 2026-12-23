@@ -28,7 +28,7 @@ interface ActorContext {
 
 `accountId`·`characterId`는 command 상태에서 항상 확정된 신원이라 필수다. `class`·`level`·`flags`는 권한·게임 규칙 판정이 참조할 캐릭터 상태이나, E3엔 실 캐릭터 상태 조회원이 없어 optional로 두고 E4가 채운다. 전 필드 `readonly`로 둬 E4가 mutation이 아니라 construction-time 대입으로 채우게 강제한다(immutability 규칙 일관).
 
-`buildActorContext(ctx: ConnectionContext): ActorContext` — dispatch 호출부가 command 상태 진입 시 쓴다. `ctx.account === null` 또는 `ctx.boundCharacterId === null`이면 throw한다. 이 둘은 command 상태에서 둘 다 non-null이 연결 불변식이다(characterSelect 핸들러가 `enterWorld`→register/rebind로 `boundCharacterId`를 대입한 **뒤** FSM이 state=command로 전이하므로, 단일 스레드 동기 경로에서 command 상태에서 이 둘이 null이면 연결 오류다). 따라서 throw는 **순수 방어선**이며 런타임 정상 경로에선 도달하지 않는다(`buildSession`의 세션 불변식 위반 선례 미러). 이 throw는 `plugin.ts`의 message 핸들러 방어 try/catch가 `error{internal}`로 격리한다 — 추가 연결 없이 기존 방어선을 재사용한다(원인은 클라이언트 비노출, 서버 로깅만).
+`buildActorContext(ctx: ConnectionContext): ActorContext` — dispatch 호출부가 command 상태 진입 시 쓴다. `ctx.account === null` 또는 `ctx.boundCharacterId === null`이면 throw한다. 이 둘은 command 상태에서 둘 다 non-null이 연결 불변식이다(characterSelect 핸들러가 `enterWorld`→register/rebind로 `boundCharacterId`를 대입한 **뒤** FSM이 state=command로 전이하므로, 단일 스레드 동기 경로에서 command 상태에서 이 둘이 null이면 연결 오류다). 따라서 throw는 **순수 방어선**이며 런타임 정상 경로에선 도달하지 않는다(`buildSession`의 세션 불변식 위반 선례 미러). 이 throw는 `gameFrame.ts`의 프레임 처리 방어 try/catch가 `error{internal}`로 격리한다 — 추가 연결 없이 기존 방어선을 재사용한다(원인은 클라이언트 비노출, 서버 로깅만).
 
 ### ChannelPort (`packages/server/src/ws/channelPort.ts`)
 
@@ -108,7 +108,7 @@ registerWebsocket(
 )
 ```
 
-모듈 레벨 싱글턴이던 `commandRegistry`를 `registerWebsocket` 스코프로 이동해 `createCommandRegistry(channelPort)`로 조립한다(레지스트리는 stateless Map이라 이동 비용 zero). command 상태 프레임의 dispatch 호출부는 `dispatch(commandRegistry, parsed, buildActorContext(ctx), permissionPort)`다. `buildActorContext`의 연결 불변식 throw는 이 호출을 감싸는 기존 message 핸들러 방어 try/catch가 `error{internal}`로 격리한다.
+모듈 레벨 싱글턴이던 `commandRegistry`를 `registerWebsocket` 스코프로 이동해 `createCommandRegistry(channelPort)`로 조립한다(레지스트리는 stateless Map이라 이동 비용 zero). command 상태 프레임의 dispatch 호출부(`gameFrame.ts`)는 `dispatch(commandRegistry, parsed, buildActorContext(ctx), permissionPort)`다. `buildActorContext`의 연결 불변식 throw는 이 호출을 감싸는 프레임 처리의 방어 try/catch가 `error{internal}`로 격리한다.
 
 ## 제약사항
 
