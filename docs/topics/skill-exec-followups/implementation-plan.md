@@ -86,22 +86,23 @@ git diff --exit-code "$MB" -- data packages/client packages/shared/src/protocol 
   Refs #357
   ```
 
-### [ ] Story 2: 기술 응답의 결과 타입을 좁힌다
+### [x] Story 2: 기술 응답의 결과 타입을 좁힌다
 
 - **Type**: refactor
 - **Goal**: 응답 함수가 두 기술 결과만 받고, `TurnCooldownTarget`이 판정 입력만 가리킨다(G2, G3, G5의 라우터 설명, 스펙 §3.2·§3.3·§3.5).
 - **Tasks**:
-  - [ ] T2.1 — Narrow the result parameter to the two skill result events
+  - [x] T2.1 — Narrow the result parameter to the two skill result events
     - `$H/skillExecCommon.ts`의 `respondSkill`을 스펙 §3.2대로 고친다. `$H/skillExecCommon.test.ts`에 다른 이벤트를 넘기면 타입 오류인 사례를 `@ts-expect-error`로 더한다.
-  - [ ] T2.2 — Rename the wire target type and document the router field
+  - [x] T2.2 — Rename the wire target type and document the router field
     - `$H/turnCooldownSkillEvents.ts`의 타입을 `TurnCooldownWireTarget`으로 바꾼다. `$S/ws/router.ts`의 `turnCooldownSkill`에 한 줄 설명을 단다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/skillExecCommon.test.ts src/ws/handlers/turnCooldownSkill` exit 0
-  - [ ] `result`의 타입을 `ServerEvent`로 잠시 되돌리면 `pnpm --filter server type-check`가 `@ts-expect-error` 줄에서 실패한 기록이 로컬 폴더에 있다. 바꾼 코드는 되돌렸다
-  - [ ] `grep -rn 'TurnCooldownTarget' packages/server/src/ws --include='*.ts'` 출력 0줄(exit 1)
-  - [ ] `grep -B1 'readonly turnCooldownSkill?' packages/server/src/ws/router.ts | head -1` 출력이 주석 줄이다(exit 0)
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/skillExecCommon.test.ts src/ws/handlers/turnCooldownSkill` exit 0
+  - [x] `result`의 타입을 `ServerEvent`로 잠시 되돌리면 `pnpm --filter server type-check`가 `@ts-expect-error` 줄에서 실패한 기록이 로컬 폴더에 있다. 바꾼 코드는 되돌렸다
+  - [x] `grep -rn 'TurnCooldownTarget' packages/server/src/ws --include='*.ts'` 출력 0줄(exit 1)
+  - [x] `grep -B1 'readonly turnCooldownSkill?' packages/server/src/ws/router.ts | head -1` 출력이 주석 줄이다(exit 0)
+  - [x] P-F·P-L 통과
+- **Done**: 64f5708f5d6f3eba2ced5dbd68f1e35ce117a47f
 - **Commit**: `refactor(server): 기술 응답이 두 기술의 결과만 받게 한다`
   ```
   아무 서버 이벤트나 결과로 넘길 수 있었다. 판정 입력과 이름이 같던
@@ -124,7 +125,7 @@ git diff --exit-code "$MB" -- data packages/client packages/shared/src/protocol 
 - **Completion Criteria**:
   - [ ] P-V 다섯 명령이 모두 exit 0
   - [ ] `pnpm --filter server exec vitest run src/combat/selfBuffProjection src/ws/upDmgExpiry src/character/flags` exit 0
-  - [ ] `isSelfBuffActive`의 `now <= until`을 `now < until`로 바꾼 것만으로는 두 경로가 함께 바뀌어 통과한다. 그래서 `SELF_BUFF_FLAG`의 두 기술 비트를 잠시 맞바꾼 코드에서 property 테스트가 실패한 기록이 로컬 폴더에 있다. 바꾼 코드는 되돌렸다(P-F 통과)
+  - [ ] `isSelfBuffActive`의 `now <= until`을 `now < until`로 바꾼 것만으로는 두 경로가 함께 바뀌어 통과한다. `SELF_BUFF_FLAG`의 두 비트를 맞바꾸는 것도 쓰는 쪽과 읽는 쪽이 같은 표를 보아 통과한다(실측). 그래서 쓰는 쪽 `projectBuffFlags`에서만 두 비트를 맞바꾼 코드에서 property 테스트가 실패한 기록이 로컬 폴더에 있다. 바꾼 코드는 되돌렸다(P-F 통과)
   - [ ] `grep -rn 'upDmg 만료' packages/server/src --include='*.ts'` 출력 0줄(exit 1)
   - [ ] `grep -rnw 'UpDmgOff' packages --include='*.ts' --exclude-dir=node_modules --exclude-dir=dist` 출력 0줄(exit 1)
   - [ ] `git diff "$MB" -- packages/server/src/character/flags.ts`에서 바뀐 줄이 모두 주석이고, 다섯 비트 이름(PHASTE·PPRAYD·PPOWER·PSLAYE·PMEDIT)이 표에 있다
@@ -167,5 +168,5 @@ git diff --exit-code "$MB" -- data packages/client packages/shared/src/protocol 
 - [ ] G1: 대기 공유 기술 핸들러가 중립 모듈만 가져온다
 - [ ] G2: 응답 함수에 다른 이벤트를 넘기면 타입 오류다
 - [ ] G3: `TurnCooldownTarget`은 판정 입력만 가리킨다
-- [ ] G4: 두 경로 대조 property 테스트가 있고 비트를 맞바꾸면 실패한다
+- [ ] G4: 두 경로 대조 property 테스트가 있고 한쪽 경로의 비트만 맞바꾸면 실패한다
 - [ ] G5: 로그 문구, 타입 이름, 라우터 설명, 기준 문서가 고쳐졌다

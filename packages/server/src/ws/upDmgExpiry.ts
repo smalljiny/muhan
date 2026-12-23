@@ -86,7 +86,7 @@ export function createUpDmgExpiry(deps: UpDmgExpiryDeps): UpDmgExpire {
     if ((count - 1) % REBUILD_FAILURE_LOG_EVERY !== 0) return
     logError(
       { err, characterId, step: 'rebuild', consecutiveFailures: count },
-      'upDmg 만료: 전투상태 재조립 실패 — 다음 호출에서 다시 처리한다',
+      '시한 기술 만료: 전투상태 재조립 실패 — 다음 호출에서 다시 처리한다',
     )
   }
 
@@ -115,7 +115,7 @@ export function createUpDmgExpiry(deps: UpDmgExpiryDeps): UpDmgExpire {
     // (c) 만료 확정.
     deps.liveRegistry.register(finalLive)
     // (d) 마킹 — 실패해도 통지는 이어 간다.
-    isolateCall(logError, { characterId, step: 'mark' }, 'upDmg 만료: 마킹 실패', () => {
+    isolateCall(logError, { characterId, step: 'mark' }, '시한 기술 만료: 마킹 실패', () => {
       deps.markCharacterDirty(characterId, final)
     })
     // (e) 효과마다 원본 순서로, (f)와 함께 각각 격리.
@@ -123,13 +123,13 @@ export function createUpDmgExpiry(deps: UpDmgExpiryDeps): UpDmgExpire {
       isolateCall(
         logError,
         { characterId, step: 'expired', effect: key },
-        'upDmg 만료: 만료 이벤트 송신 실패',
+        '시한 기술 만료: 만료 이벤트 송신 실패',
         () => {
           deps.sendToCharacter(characterId, timedExpiryEvent(key))
         },
       )
     }
-    isolateCall(logError, { characterId, step: 'stats' }, 'upDmg 만료: 스탯 송신 실패', () => {
+    isolateCall(logError, { characterId, step: 'stats' }, '시한 기술 만료: 스탯 송신 실패', () => {
       deps.sendToCharacter(characterId, characterStatsEvent(final, now))
     })
     return 'expired'

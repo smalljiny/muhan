@@ -35,14 +35,14 @@ export function createUpDmgExpiryHandler(deps: UpDmgExpiryWiringDeps): UpDmgExpi
       now = deps.now()
       ids = deps.liveRegistry.list().map((live) => live.character._id)
     } catch (err) {
-      logError({ err }, 'upDmg 만료: 시각 읽기·라이브 순회 실패 — 이번 tick을 건너뛴다')
+      logError({ err }, '시한 기술 만료: 시각 읽기·라이브 순회 실패 — 이번 tick을 건너뛴다')
       return
     }
     for (const id of ids) {
       try {
         deps.expire(id, now)
       } catch (err) {
-        logError({ err, characterId: id }, 'upDmg 만료 처리 실패 — 이 플레이어만 건너뛴다')
+        logError({ err, characterId: id }, '시한 기술 만료 처리 실패 — 이 플레이어만 건너뛴다')
       }
     }
   }
