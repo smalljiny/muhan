@@ -8,8 +8,8 @@ import { seqRng } from './dice.testutil.js'
 import { F_SET } from '../world/hexFlags.js'
 
 /**
- * createCombatTick 테스트 공용 픽스처 — combatTick.test.ts·combatTick.aggro.test.ts·combatTick.autoFlee.test.ts가
- * 함께 쓴다.
+ * createCombatTick 테스트 공용 픽스처 — combatTick.test.ts·combatTick.aggro.test.ts·combatTick.autoFlee.test.ts·
+ * combatTick.expDrain.test.ts가 함께 쓴다.
  */
 
 export const ZERO_FLAGS = '0000000000000000'
@@ -117,6 +117,7 @@ export function makeDeps(
     onAggro?: CombatTickDeps['onAggro']
     currentFlags?: CombatTickDeps['currentFlags']
     autoFlee?: CombatTickDeps['autoFlee']
+    drainExperience?: CombatTickDeps['drainExperience']
   } = {},
 ): DepsHarness {
   const registry = createCombatRegistry()
@@ -141,6 +142,7 @@ export function makeDeps(
     ...(opts.onAggro !== undefined ? { onAggro: opts.onAggro } : {}),
     ...(opts.currentFlags !== undefined ? { currentFlags: opts.currentFlags } : {}),
     ...(opts.autoFlee !== undefined ? { autoFlee: opts.autoFlee } : {}),
+    ...(opts.drainExperience !== undefined ? { drainExperience: opts.drainExperience } : {}),
   }
   return { deps, registry, ledger, creatureDeaths, playerDeaths }
 }

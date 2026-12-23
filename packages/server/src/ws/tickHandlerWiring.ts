@@ -12,6 +12,7 @@ import type { FleeHandlerDeps } from './handlers/flee.js'
 import { createAutoFlee } from './autoFleeWiring.js'
 import { createCombatRoundNotifier, type CombatRoundNotifierDeps } from './combatRoundNotifier.js'
 import { createAggroNotifier } from './aggroNotifier.js'
+import { createExperienceDrain } from './experienceDrain.js'
 import { createHealthPulseHandler, type HealthPulseWiringDeps } from './healthPulseWiring.js'
 import { safeLogError } from './isolate.js'
 import type { LiveWorldWiringBundle } from './liveWorldWiringBundle.js'
@@ -86,6 +87,8 @@ export function assembleAndBindCombatTick(
     }),
     // 반격 타격의 숙련 성장 — 라운드 되쓰기와 같은 레지스트리·저장 표시를 쓴다.
     growWeaponProficiency: createWeaponGrowth({ ...parts.notifierDeps, logger: bundle.logger }),
+    // 몬스터의 경험치 흡수 — 통지기는 사망 처리 뒤에 돌므로 차감은 전투 틱 안에서 한다.
+    drainExperience: createExperienceDrain({ ...parts.notifierDeps, logger: bundle.logger }),
   })
   const collector = parts.awardCollector
   const logError = safeLogError(bundle.logger)

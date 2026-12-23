@@ -83,6 +83,7 @@ function makeReport(overrides: Partial<CombatRoundReport> = {}): CombatRoundRepo
     counters: [],
     monsterDied: false,
     playerDeaths: [],
+    expDrained: null,
     statsBefore: new Map<string, RoundVitals>([
       ['t1', { hpCurrent: 50, mpCurrent: 10 }],
       ['c1', { hpCurrent: 40, mpCurrent: 5 }],
