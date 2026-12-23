@@ -57,12 +57,12 @@ P-T에 없는 기존 단언이 깨지거나, P-F 파일을 고쳐야 하거나, 
 
 ## Story List
 
-### [ ] Story 1: 다시 들어와도 일정을 잇는다
+### [x] Story 1: 다시 들어와도 일정을 잇는다
 
 - **Type**: tdd
 - **Goal**: 세션이 끝나도 다음 처리 시각이 남는다(G1~G4, 스펙 §3).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for the kept schedule
+  - [x] T1.1 — Write failing tests for the kept schedule
     - P-T의 사례를 뒤집는다.
     - 새 `$S/ws/healthPulseWiring.relogin.test.ts`. 실제 라이브 레지스트리와 전투 레지스트리를 쓰고, 나가기는 두 레지스트리에서 빼는 것으로, 들어오기는 다시 등록하는 것으로 한다. 나가 있는 사이 처리기를 적어도 한 번 돌린다.
     - 중독된 사람이 피해를 한 번 받은 뒤 나갔다 오기를 6초보다 짧게 되풀이해도 다음 피해가 원래 시각에 한 번 온다.
@@ -70,15 +70,16 @@ P-T에 없는 기존 단언이 깨지거나, P-F 파일을 고쳐야 하거나, 
     - 나가 있는 동안 시각이 지났으면 들어온 뒤 첫 tick에 한 번 처리하고, 다음 처리는 새 간격 뒤다. 간격의 몇 배를 나가 있어도 한 번이다.
     - 나가 있는 동안에는 전투상태·문서·송신·마킹이 모두 0회다.
     - 다른 캐릭터의 일정은 영향을 받지 않는다. 처음 보는 캐릭터의 첫 처리는 6초 뒤다.
-  - [ ] T1.2 — Keep the schedules of players who left
+  - [x] T1.2 — Keep the schedules of players who left
     - `$S/ws/healthPulseWiring.ts`의 `dueCharacterIds`에서 레지스트리에 없는 캐릭터의 일정을 지우는 순회를 없앤다. 그 밖의 판정과 `pulsePlayer`는 바꾸지 않는다.
     - 머리 주석의 1단계("재접속하면 처음부터")와 함수 주석을 고친다. 지난 일정을 지우지 않는 까닭을 한 줄로 적는다. `INITIAL_HEAL_INTERVAL_SEC`의 주석은 서버를 시작한 뒤 처음 보는 캐릭터에게만 쓰인다는 것만 더한다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ws/healthPulse src/ws/combatWiring.test.ts src/ws/pvpSpellLiveWorld.integration.test.ts src/ws/moveFallLiveWorld.integration.test.ts` exit 0
-  - [ ] `grep -n 'schedules.delete' packages/server/src/ws/healthPulseWiring.ts` 출력 0줄, exit 1
-  - [ ] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/ws/healthPulse src/ws/combatWiring.test.ts src/ws/pvpSpellLiveWorld.integration.test.ts src/ws/moveFallLiveWorld.integration.test.ts` exit 0
+  - [x] `grep -n 'schedules.delete' packages/server/src/ws/healthPulseWiring.ts` 출력 0줄, exit 1
+  - [x] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다
+  - [x] P-F·P-L 통과
+- **Done**: ea3b2c89f8f6cfddba15d05c6c30e5d246f2af60
 - **Commit**: `fix(server): 다시 로그인해도 회복과 주기 피해의 일정이 이어진다`
   ```
   나갔다 들어오면 다음 회복·피해까지의 시간이 5초로 다시 잡혀, 중독 피해를 미루거나
