@@ -88,21 +88,22 @@ git diff --exit-code "$MB" -- packages/shared packages/client data "$S/repo" "$S
   Refs #404
   ```
 
-### [ ] Story 2: 연결 절차를 함께 쓰고 이름 점검이 인자를 먼저 본다
+### [x] Story 2: 연결 절차를 함께 쓰고 이름 점검이 인자를 먼저 본다
 
 - **Type**: tdd
 - **Goal**: 세 명령이 쓸 공용 연결 절차를 만들고 `ops:names`가 먼저 쓴다(G1, 스펙 §3.1).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for the shared connection steps
+  - [x] T2.1 — Write failing tests for the shared connection steps
     - 새 파일 `$S/ops/opsConnection.test.ts`: env가 틀리면 필드 이름 한 줄과 2, 연결 0회. 연결하면 `대상 DB:` 줄 다음에 실행한다. 성공·실패 모두 한 번 닫는다. 명령과 닫기가 함께 던지면 명령의 오류다. 닫기만 던지면 그 오류와 2다.
     - 새 파일 `$S/ops/nameCheckCli.order.test.ts`: 틀린 인자면 env를 읽지도 연결하지도 않는다. env가 틀리면 연결하지 않는다.
-  - [ ] T2.2 — Extract the steps and use them
+  - [x] T2.2 — Extract the steps and use them
     - 새 파일 `$S/ops/opsConnection.ts`. `voteAgendaCli.ts`의 `runConnected`와 env 오류 줄을 옮긴다. `voteAgendaCli.ts`, `nameCheckCli.ts`, `nameCheckMain.ts`가 쓴다. `voteAgendaCli.order.test.ts`는 고치지 않고 통과한다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ops` exit 0
-  - [ ] `nameCheckMain.js`를 인자 없이, env 없이 돌리면 사용법과 1이다(빌드 결과로 확인한 기록)
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/ops` exit 0
+  - [x] `nameCheckMain.js`를 인자 없이, env 없이 돌리면 사용법과 1이다(빌드 결과로 확인한 기록)
+  - [x] P-F·P-L 통과
+- **Done**: 576fbc00ec29ed5ecb990c3c2bdbd6853048e706
 - **Commit**: `fix(server): 이름 점검 명령이 사용법을 먼저 보고 연결한다`
   ```
   인자를 틀려도 운영 DB에 연결했다. 투표 명령의 연결 절차를 공용 함수로 옮겨 함께

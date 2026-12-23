@@ -43,8 +43,14 @@ afterAll(async () => {
 /** 해체 시각(`NOW_DATE`)에서 `ms` 뒤에 운영 명령을 돌리고 종료 코드를 돌려준다. */
 const ops = (ms: number, ...argv: readonly string[]): Promise<number> =>
   runFamilyCli(argv, {
-    repo: families,
-    characters: repos.characters,
+    parseEnv: () => ({ ok: true, env: { MONGODB_URI: '', MONGODB_DB_NAME: '' } }),
+    connect: () =>
+      Promise.resolve({
+        repo: families,
+        characters: repos.characters,
+        target: '',
+        close: () => Promise.resolve(),
+      }),
     now: () => new Date(NOW_DATE.getTime() + ms),
     out: () => undefined,
     err: () => undefined,
