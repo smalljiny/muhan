@@ -3,7 +3,7 @@
 // - 대상은 이름의 첫 단어와 번호로 적는다. 입력줄은 공백에서 인자를 나누고 서버는 이름의 앞부분이 맞는 대상을
 //   차례로 센다(matchTarget).
 // - 그렇게 부를 수 있는지는 만든 글을 입력줄 해석기로 풀어 본다. 규칙을 여기 따로 두면 해석기와 어긋난다.
-// - 주문 이름과 말은 확인하지 않는다. 폼에 친 그대로 적는다.
+// - 주문 이름은 확인하지 않는다. 폼에 친 그대로 적는다.
 // - 이름 목록은 부르는 쪽이 서버가 그 동사로 찾는 종류와 순서대로 넘긴다.
 
 import type { ClientCommand, ItemUseVerb } from 'shared/protocol'
@@ -160,9 +160,4 @@ export function castCommandText(
 /** 도망수치 설정 — 값이 없으면 값 없이 적는다. */
 export function setWimpyCommandText(value?: number): string {
   return value === undefined ? '도망수치 설정' : `도망수치 ${String(value)} 설정`
-}
-
-/** 말 — 다시 쳐도 말이 되는지는 확인하지 않는다. */
-export function sayCommandText(text: string): string {
-  return `${text} 말`
 }

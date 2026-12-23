@@ -39,7 +39,7 @@ test('채널 표시: 말을 꺼도 본인 발화는 보이고, 끈 상태와 켠
 }) => {
   const group = page.getByRole('group', { name: '채널 표시' })
   const sayCheckbox = group.getByRole('checkbox', { name: '말', exact: true })
-  // 말 폼이 남기는 명령 줄에도 같은 글이 있어 이벤트 줄로 좁힌다.
+  // 명령 줄에도 같은 글이 있어 이벤트 줄로 좁힌다.
   const eventRows = page.getByRole('log', { name: '기록' }).locator('li[data-event-type]')
   // 진입 때 오는 방 정보의 방 띠 — 채널이 없는 게임 줄이다.
   const roomRow = page
@@ -58,9 +58,13 @@ test('채널 표시: 말을 꺼도 본인 발화는 보이고, 끈 상태와 켠
 
   await test.step('말 해제 → 본인 발화와 게임 줄은 그대로 보인다', async () => {
     await sayCheckbox.uncheck()
-    const text = `채널표시-${Date.now()}`
-    await page.getByLabel('말 입력').fill(text)
-    await page.getByRole('button', { name: '말', exact: true }).click()
+    // 한 단어에는 `말` 버튼이 없다.
+    const text = `채널 표시-${Date.now()}`
+    await page.getByRole('textbox', { name: '명령' }).fill(text)
+    await page
+      .getByRole('group', { name: '이어 쓸 말' })
+      .getByRole('button', { name: '말', exact: true })
+      .click()
 
     const ownRow = eventRows.filter({ hasText: text })
     await expect(ownRow).toHaveCount(1, { timeout: HANDSHAKE_TIMEOUT })

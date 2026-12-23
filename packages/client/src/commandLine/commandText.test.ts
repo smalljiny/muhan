@@ -10,7 +10,6 @@ import {
   castCommandText,
   exitCommandText,
   PLAIN_COMMAND_TEXT,
-  sayCommandText,
   setWimpyCommandText,
   targetCommandText,
   type TargetVerb,
@@ -202,7 +201,6 @@ describe('대상이 없는 글', () => {
     [PLAIN_COMMAND_TEXT.clearWimpy, '도망수치 해제', 'character:clearOption'],
     [setWimpyCommandText(), '도망수치 설정', 'character:setOption'],
     [setWimpyCommandText(30), '도망수치 30 설정', 'character:setOption'],
-    [sayCommandText('안녕 여러분'), '안녕 여러분 말', 'chat:message'],
   ])('%s', (text, expected, type) => {
     expect(text).toBe(expected)
     expect(commandOf(text)?.type).toBe(type)
@@ -214,9 +212,5 @@ describe('대상이 없는 글', () => {
       option: 'wimpy',
       value: 30,
     })
-  })
-
-  it('말은 확인하지 않고 그대로 적는다', () => {
-    expect(sayCommandText('!안녕')).toBe('!안녕 말')
   })
 })

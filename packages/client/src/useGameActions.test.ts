@@ -142,13 +142,6 @@ const CASES: Readonly<Record<keyof GameActions, readonly Case[]>> = {
       text: '도망수치 해제',
     },
   ],
-  say: [
-    {
-      press: (a) => a.say('안녕 하세요'),
-      frame: { type: 'chat:message', channel: 'say', text: '안녕 하세요' },
-      text: '안녕 하세요 말',
-    },
-  ],
   cast: [
     {
       press: (a) => a.cast('화염', { kind: 'self' }),

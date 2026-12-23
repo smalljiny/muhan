@@ -1,6 +1,6 @@
 // 로그 아래의 입력 영역 — 추천 버튼, 명령 입력란, 접어 둔 추가 입력.
 // 좁은 화면에서는 맨 위에 출구 줄, 맨 아래에 패널을 여는 버튼이 더 온다.
-// 추가 입력에는 주문·말·설정 폼과 채널 표시가 있다. 접혀 있어도 마운트돼 있어 쓰던 글이 남는다.
+// 추가 입력에는 주문·설정 폼과 채널 표시가 있다. 접혀 있어도 마운트돼 있어 쓰던 글이 남는다.
 // 결과는 로그에, 거부는 오류 배너에 보인다. 방이 없어도 명령은 보낼 수 있어 그대로 그린다.
 import { useMemo, useState, type ReactNode } from 'react'
 
@@ -14,7 +14,6 @@ import { ChannelFilter } from './ChannelFilter'
 import { CommandInput, type CommandInputProps } from './CommandInput'
 import styles from './InputArea.module.css'
 import { OptionsForm } from './OptionsForm'
-import { SayInput } from './SayInput'
 import { SuggestionBar } from './SuggestionBar'
 import type { ChannelFilterState } from './useChannelFilter'
 
@@ -129,7 +128,6 @@ function ExtraInputs({
           onCast={actions.cast}
           disabled={disabled}
         />
-        <SayInput onSay={actions.say} disabled={disabled} />
         <OptionsForm onSet={actions.setWimpy} onClear={actions.clearWimpy} disabled={disabled} />
         <ChannelFilter hidden={channelFilter.hidden} onToggle={channelFilter.toggle} />
       </div>

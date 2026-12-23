@@ -309,7 +309,7 @@ describe('App 화면 폭이 바뀔 때', () => {
     const user = userEvent.setup()
     renderFull()
     openExtraInputs()
-    const drafts = { 명령: '북쪽에 누가', 주문명: '회복', '말 입력': '잠깐만요', 도망수치: '50' }
+    const drafts = { 명령: '북쪽에 누가', 주문명: '회복', 도망수치: '50' }
     for (const [name, text] of Object.entries(drafts)) {
       await user.type(screen.getByRole('textbox', { name }), text)
     }

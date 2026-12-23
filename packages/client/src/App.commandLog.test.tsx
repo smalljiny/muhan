@@ -158,19 +158,6 @@ describe('App 버튼과 폼의 명령 줄', () => {
     expect(commandTexts()).toEqual(['작은 2 공격'])
   })
 
-  it('보내지 못한 말은 남기지 않고 다시 보내면 한 줄 남긴다', async () => {
-    const { user, send } = renderEntered()
-    openExtraInputs()
-    failNextSend(send)
-
-    await user.type(screen.getByLabelText('말 입력'), '안녕{Enter}')
-    expect(screen.getByText('보내지 못했습니다.')).toBeInTheDocument()
-    expect(commandTexts()).toEqual([])
-
-    await user.type(screen.getByLabelText('말 입력'), '{Enter}')
-    expect(commandTexts()).toEqual(['안녕 말'])
-  })
-
   it('보내지 못한 주문은 남기지 않고 다시 보내면 한 줄 남긴다', async () => {
     const { user, send } = renderEntered()
     openExtraInputs()

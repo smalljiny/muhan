@@ -51,7 +51,6 @@ describe('App 게임 화면의 배치', () => {
       screen.getByRole('group', { name: '이어 쓸 말' }),
       screen.getByRole('textbox', { name: '명령' }),
       screen.getByRole('textbox', { name: '주문명' }),
-      screen.getByRole('textbox', { name: '말 입력' }),
       screen.getByRole('group', { name: '도망수치 설정' }),
       screen.getByRole('group', { name: '채널 표시' }),
       screen.getByRole('region', { name: '방' }),
@@ -88,8 +87,14 @@ describe('App 게임 화면의 배치', () => {
 
     await user.click(screen.getByText('추가 입력'))
 
-    expect(screen.getByRole('textbox', { name: '주문명' })).toBeVisible()
-    expect(screen.getByRole('group', { name: '채널 표시' })).toBeVisible()
+    const extra = within(screen.getByText('추가 입력').closest('details')!)
+    expect(extra.getAllByRole('textbox')).toEqual([
+      extra.getByRole('textbox', { name: '주문명' }),
+      extra.getByRole('textbox', { name: '도망수치' }),
+    ])
+    for (const field of extra.getAllByRole('textbox')) expect(field).toBeVisible()
+    expect(extra.getByRole('group', { name: '도망수치 설정' })).toBeVisible()
+    expect(extra.getByRole('group', { name: '채널 표시' })).toBeVisible()
   })
 
   it('조작이 모두 남아 있다', () => {
@@ -120,11 +125,11 @@ describe('App 게임 화면의 배치', () => {
       '설정',
       '해제',
     ])
-    for (const name of ['명령', '주문명', '말 입력', '도망수치']) {
+    for (const name of ['명령', '주문명', '도망수치']) {
       expect(screen.getByRole('textbox', { name })).toBeEnabled()
     }
     expect(screen.getByRole('combobox', { name: '대상' })).toBeEnabled()
-    for (const name of ['보내기', '주문', '말']) {
+    for (const name of ['보내기', '주문']) {
       expect(screen.getByRole('button', { name })).toBeEnabled()
     }
     expect(screen.getAllByRole('checkbox')).toHaveLength(11)

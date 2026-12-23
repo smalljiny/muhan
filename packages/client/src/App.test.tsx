@@ -579,87 +579,36 @@ describe('App', () => {
     })
   })
 
-  describe('say input', () => {
-    // readyState를 테스트가 바꿀 수 있도록 getter로 노출한다(SocketLike.readyState는 readonly).
-    function renderInRoom() {
-      const user = userEvent.setup()
-      const send = vi.fn<(data: string) => void>()
-      const state = { readyState: 1 }
-      const socket: SocketLike = {
-        ...makeFakeSocket(),
-        send,
-        get readyState() {
-          return state.readyState
-        },
-      }
-      render(<App socketFactory={() => socket} />)
-      driveToEntered(socket)
-      emit(socket, roomEvent(makeRoom()))
-      openExtraInputs()
-      return { user, send, socket, state }
-    }
+  it('sends chat:message on the say channel and logs chat:said as "말 이름: 내용"', async () => {
+    const user = userEvent.setup()
+    const send = vi.fn<(data: string) => void>()
+    const socket: SocketLike = { ...makeFakeSocket(), send }
+    render(<App socketFactory={() => socket} />)
+    driveToEntered(socket)
+    emit(socket, roomEvent(makeRoom()))
 
-    it('sends chat:message on the say channel and logs chat:said as "말 이름: 내용"', async () => {
-      const { user, send, socket } = renderInRoom()
+    await user.type(screen.getByRole('textbox', { name: '명령' }), '다들 안녕')
+    await user.click(screen.getByRole('button', { name: '말' }))
 
-      await user.type(screen.getByRole('textbox', { name: '말 입력' }), '안녕')
-      await user.click(screen.getByRole('button', { name: '말' }))
+    expect(JSON.parse(sentFrame(send, 'chat:message'))).toEqual({
+      type: 'chat:message',
+      channel: 'say',
+      text: '다들 안녕',
+    })
+    expect(screen.getByRole('textbox', { name: '명령' })).toHaveValue('')
 
-      expect(JSON.parse(sentFrame(send, 'chat:message'))).toEqual({
-        type: 'chat:message',
-        channel: 'say',
-        text: '안녕',
-      })
-      expect(screen.getByRole('textbox', { name: '말 입력' })).toHaveValue('')
-
-      emit(socket, {
-        type: 'chat:said',
-        channel: 'say',
-        speakerCharacterId: 'c2',
-        speakerName: '가람',
-        text: '반가워',
-      })
-
-      const log = within(screen.getByRole('log', { name: '기록' }))
-      const row = log.getByTestId('chat-speaker').closest('li')
-      expect(row).toHaveTextContent(/^말 가람: 반가워$/)
-      expect(log.getByTestId('chat-speaker')).toHaveTextContent(/^가람$/)
+    emit(socket, {
+      type: 'chat:said',
+      channel: 'say',
+      speakerCharacterId: 'c2',
+      speakerName: '가람',
+      text: '반가워',
     })
 
-    it('keeps the draft and shows 보내지 못했습니다. when the socket is closing', async () => {
-      const { user, send, state } = renderInRoom()
-      // CLOSING(2) — onclose 전이라 status는 ready로 남아 입력·제출이 열려 있다. WsClient.send만 송신을 막는다.
-      state.readyState = 2
-      const sayButton = screen.getByRole('button', { name: '말' })
-      expect(sayButton).toBeEnabled()
-
-      await user.type(screen.getByRole('textbox', { name: '말 입력' }), '안녕')
-      await user.click(sayButton)
-
-      const frames = send.mock.calls.map((call) => call[0])
-      expect(frames.some((f) => f.includes('"type":"chat:message"'))).toBe(false)
-      expect(screen.getByText('보내지 못했습니다.')).toBeInTheDocument()
-      expect(screen.getByRole('textbox', { name: '말 입력' })).toHaveValue('안녕')
-    })
-
-    it('disables 말 when the status is not ready', () => {
-      const { socket } = renderInRoom()
-      expect(screen.getByRole('button', { name: '말' })).toBeEnabled()
-
-      act(() => socket.onclose?.(new CloseEvent('close')))
-
-      expect(screen.getByRole('button', { name: '말' })).toBeDisabled()
-    })
-
-    it('renders the say input after the log and the suggestion bar', () => {
-      renderInRoom()
-
-      const bar = screen.getByRole('group', { name: '이어 쓸 말' })
-      const say = screen.getByRole('textbox', { name: '말 입력' })
-      const log = screen.getByRole('log', { name: '기록' })
-      expect(log.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      expect(bar.compareDocumentPosition(say) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    })
+    const log = within(screen.getByRole('log', { name: '기록' }))
+    const row = log.getByTestId('chat-speaker').closest('li')
+    expect(row).toHaveTextContent(/^말 가람: 반가워$/)
+    expect(log.getByTestId('chat-speaker')).toHaveTextContent(/^가람$/)
   })
 
   describe('cast form', () => {
@@ -774,7 +723,7 @@ describe('App', () => {
       expect(castButton()).toBeDisabled()
     })
 
-    it('renders GameLog, SuggestionBar, CommandInput, CastForm, SayInput, RoomPanel in DOM order', () => {
+    it('renders GameLog, SuggestionBar, CommandInput, CastForm, RoomPanel in DOM order', () => {
       renderInCastRoom()
 
       const ordered = [
@@ -782,7 +731,6 @@ describe('App', () => {
         screen.getByRole('group', { name: '이어 쓸 말' }),
         screen.getByRole('button', { name: '보내기' }),
         spellInput(),
-        screen.getByRole('textbox', { name: '말 입력' }),
         screen.getByLabelText('방'),
       ]
       for (const [index, element] of ordered.entries()) {

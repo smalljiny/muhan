@@ -7,11 +7,10 @@ import type { Mock } from 'vitest'
 import { App } from './App'
 import { interpretCommandLine } from './commandLine/interpretCommandLine'
 import { driveToEntered, emit, makeFakeSocket } from './test/appHarness.testutil'
-import { openExtraInputs } from './test/extraInputs.testutil'
 import type { SocketLike } from './transport/wsClient'
 
 // App 명령 입력란의 줄임말 펼침 배선(command-aliases Story 8, D12·D13) — 입력란 줄이 명령 대기열을 거쳐
-// 첫 조각은 즉시, 다음 조각은 100ms 뒤에 기존 해석으로 송신되는지 본다. 말 입력란은 대기열을 거치지 않는다.
+// 첫 조각은 즉시, 다음 조각은 100ms 뒤에 기존 해석으로 송신되는지 본다.
 
 function renderWithAliases(entries: AliasEntry[]) {
   const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
@@ -94,24 +93,5 @@ describe('App 명령 입력란 줄임말', () => {
 
     advance(1000)
     expect(send).not.toHaveBeenCalled()
-  })
-
-  it('말 입력란 송신은 조각 대기 중에도 대기열을 거치지 않고 즉시 보낸다', async () => {
-    const { user, send } = renderWithAliases([{ name: 'ㅂ', body: '$1 버려;$2 버려' }])
-
-    await user.type(screen.getByLabelText('명령'), '사과 배 ㅂ{Enter}')
-    openExtraInputs()
-    await user.type(screen.getByLabelText('말 입력'), '안녕{Enter}')
-
-    expect(sentFrames(send)).toEqual([
-      { type: 'item:drop', target: '사과' },
-      { type: 'chat:message', channel: 'say', text: '안녕' },
-    ])
-    advance(100)
-    expect(sentFrames(send)).toEqual([
-      { type: 'item:drop', target: '사과' },
-      { type: 'chat:message', channel: 'say', text: '안녕' },
-      { type: 'item:drop', target: '배' },
-    ])
   })
 })

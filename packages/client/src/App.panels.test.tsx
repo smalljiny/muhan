@@ -161,7 +161,7 @@ describe('App 로그 하나', () => {
     expect(log.getByText('들쥐가 당신을 공격합니다.')).toBeInTheDocument()
   })
 
-  it('스탯 → 로그 → 행동 → 보내기 → 주문 입력 → 말 입력 → 방 순서로 놓는다', () => {
+  it('스탯 → 로그 → 행동 → 보내기 → 주문 입력 → 방 순서로 놓는다', () => {
     const socket = renderEntered()
 
     emit(socket, roomEvent(makeRoom()))
@@ -173,7 +173,6 @@ describe('App 로그 하나', () => {
       screen.getByRole('group', { name: '이어 쓸 말' }),
       screen.getByRole('button', { name: '보내기' }),
       screen.getByRole('textbox', { name: '주문명' }),
-      screen.getByRole('textbox', { name: '말 입력' }),
       screen.getByRole('region', { name: '방' }),
     ]
     for (const [index, element] of ordered.entries()) {

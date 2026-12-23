@@ -1,5 +1,5 @@
 // 화면의 조작을 WsClient 송신으로 잇는 콜백 묶음. client가 같으면 같은 객체다.
-// 모든 콜백이 송신 성공 여부를 돌려준다. 말과 주문 폼만 이 값으로 초안을 남기고 실패 문구를 보이고, 나머지 실패는
+// 모든 콜백이 송신 성공 여부를 돌려준다. 주문 폼만 이 값으로 실패 문구를 보이고, 나머지 실패는
 // WsClient가 스냅샷 errors에 기록한다.
 // 보내기에 성공하면 같은 일을 하는 명령 글을 로그에 남긴다. 프레임은 id로 지목하고, 글은 누른 순간의 목록에서 만든다.
 // 목록에서 찾지 못한 대상은 보내기만 한다.
@@ -11,7 +11,6 @@ import {
   exitCommandText,
   ITEM_USE_VERBS,
   PLAIN_COMMAND_TEXT,
-  sayCommandText,
   setWimpyCommandText,
   targetCommandText,
   type TargetVerb,
@@ -121,7 +120,6 @@ function createGameActions(client: WsClient) {
     setWimpy: (value?: number) =>
       sendLogged(setWimpyCommandText(value), () => client.setOption('wimpy', value)),
     clearWimpy: () => sendLogged(PLAIN_COMMAND_TEXT.clearWimpy, () => client.clearOption('wimpy')),
-    say: (text: string) => sendLogged(sayCommandText(text), () => client.say(text)),
     cast: (spell: string, target: CastTarget) =>
       sendLogged(castText(client, spell, target), () => client.cast(spell, target)),
   }

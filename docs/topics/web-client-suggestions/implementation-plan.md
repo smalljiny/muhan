@@ -135,39 +135,40 @@ P-T 밖의 단언이 깨지거나, 이 계획에 없는 제품 코드를 고쳐�
   Refs #459
   ```
 
-### [ ] Story 4: 추천 버튼 줄
+### [x] Story 4: 추천 버튼 줄
 
 - **Type**: tdd
 - **Goal**: 추천이 버튼으로 보이고 친 것과 같이 돈다. 행동 버튼 막대를 대신한다(G1~G4, 스펙 §3.2~§3.4).
 - **Tasks**:
-  - [ ] T4.1 — Write failing tests for the bar and its wiring
+  - [x] T4.1 — Write failing tests for the bar and its wiring
     - 컴포넌트 테스트와 `App` 수준의 새 파일로 나눈다.
-  - [ ] T4.2 — Add the suggestion bar in place of the action bar
+  - [x] T4.2 — Add the suggestion bar in place of the action bar
     - `SuggestionBar.tsx`와 CSS 모듈을 만들고 `ActionBar`를 지운다. 색과 크기는 토큰을 쓴다.
-  - [ ] T4.3 — Fill or run from the input area and move focus
+  - [x] T4.3 — Fill or run from the input area and move focus
     - `run`은 `CommandInput`의 제출과 같은 콜백에 글을 넘긴다. `App.tsx`가 글쓰기 중인지를 `CommandLineProps`에 싣는다.
-  - [ ] T4.4 — Remove the unused inventory list action
+  - [x] T4.4 — Remove the unused inventory list action
     - `useGameActions`와 `PLAIN_COMMAND_TEXT`의 `listInventory`를 지우고, 호출부가 없으면 `WsClient.listInventory`도 지운다.
-  - [ ] T4.5 — Add an end-to-end test for picking a target and an action
+  - [x] T4.5 — Add an end-to-end test for picking a target and an action
     - `packages/client/e2e/suggestions.spec.ts`를 만든다. 서버 상태를 바꾸지 않는 동작(`봐`)을 쓰고, 390px 폭에서 버튼 줄의 높이가 버튼 하나의 높이와 같은지 본다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T4.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 이름을 누르면 `<부름말> `이 채워지고 커서가 끝에, 초점이 입력란에 있으며 프레임이 나가지 않는다는 단언이 있다
-  - [ ] 동작을 누르면 같은 글을 친 것과 같은 프레임과 로그 줄이 나오고, 입력줄이 비며, 위쪽 방향키로 그 글이 돌아온다는 단언이 있다
-  - [ ] 로컬에서 거부된 `run`(상한을 넘는 `말`)도 입력줄을 비우고 위쪽 방향키로 글이 돌아온다는 단언이 있다
-  - [ ] `말`, `잡담`, `이야기` 버튼이 저마다의 채팅 프레임을 보낸다는 단언이 있다
-  - [ ] `도망`이 입력줄의 글과 상관없이 맨 앞에 있고, 줄임말 조각이 도는 동안에도 바로 나간다는 단언이 있다
-  - [ ] `숨어`, `수련`, `잠력격발`이 입력줄이 비었을 때만 추천 뒤에 있다는 단언이 있다
-  - [ ] 미연결이면 보내는 버튼은 못 쓰고 이름 버튼은 쓸 수 있다는 단언이 있다
-  - [ ] 글쓰기 중에는 `도망`만 있다는 단언이 있다
-  - [ ] `run` 뒤의 초점을 키보드, 넓은 화면의 포인터, 좁은 화면의 포인터로 나눠 보는 단언이 있다
-  - [ ] 추천이 바뀌면 줄의 스크롤이 처음으로 돌아간다는 단언이 있다
-  - [ ] 줄이 이름 `이어 쓸 말`의 `group`이고 라이브 영역이 아니라는 단언이 있다
-  - [ ] `SuggestionBar`의 CSS 모듈이 동작에 `--color-action`, 이름에 `--color-text-heading`, `말`·`잡담`에 `--color-chat`, 안내에 `--color-text-muted`와 14px 글자 토큰을 쓴다
-  - [ ] `suggestions.spec.ts`에 이름 → `봐` → 결과 줄의 단언과 390px 폭의 높이 단언이 있다
-  - [ ] `grep -rnE 'ActionBar|listInventory' packages/client/src packages/client/e2e` 출력 0줄(exit 1)
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T4.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 이름을 누르면 `<부름말> `이 채워지고 커서가 끝에, 초점이 입력란에 있으며 프레임이 나가지 않는다는 단언이 있다
+  - [x] 동작을 누르면 같은 글을 친 것과 같은 프레임과 로그 줄이 나오고, 입력줄이 비며, 위쪽 방향키로 그 글이 돌아온다는 단언이 있다
+  - [x] 로컬에서 거부된 `run`(상한을 넘는 `말`)도 입력줄을 비우고 위쪽 방향키로 글이 돌아온다는 단언이 있다
+  - [x] `말`, `잡담`, `이야기` 버튼이 저마다의 채팅 프레임을 보낸다는 단언이 있다
+  - [x] `도망`이 입력줄의 글과 상관없이 맨 앞에 있고, 줄임말 조각이 도는 동안에도 바로 나간다는 단언이 있다
+  - [x] `숨어`, `수련`, `잠력격발`이 입력줄이 비었을 때만 추천 뒤에 있다는 단언이 있다
+  - [x] 미연결이면 보내는 버튼은 못 쓰고 이름 버튼은 쓸 수 있다는 단언이 있다
+  - [x] 글쓰기 중에는 `도망`만 있다는 단언이 있다
+  - [x] `run` 뒤의 초점을 키보드, 넓은 화면의 포인터, 좁은 화면의 포인터로 나눠 보는 단언이 있다
+  - [x] 추천이 바뀌면 줄의 스크롤이 처음으로 돌아간다는 단언이 있다
+  - [x] 줄이 이름 `이어 쓸 말`의 `group`이고 라이브 영역이 아니라는 단언이 있다
+  - [x] `SuggestionBar`의 CSS 모듈이 동작에 `--color-action`, 이름에 `--color-text-heading`, `말`·`잡담`에 `--color-chat`, 안내에 `--color-text-muted`와 14px 글자 토큰을 쓴다
+  - [x] `suggestions.spec.ts`에 이름 → `봐` → 결과 줄의 단언과 390px 폭의 높이 단언이 있다
+  - [x] `grep -rnE 'ActionBar|listInventory' packages/client/src packages/client/e2e` 출력 0줄(exit 1)
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 8ddb955b668d9c2ae65eaaaee713d35bee43d482
 - **Commit**: `feat(client): 입력줄 위에 이어서 칠 말을 버튼으로 놓는다`
   ```
   Refs #459
