@@ -84,24 +84,25 @@ pnpm deps:check
 
 ## Story List
 
-### [ ] Story 1: 하향 식과 골든
+### [x] Story 1: 하향 식과 골든
 
 - **Type**: tdd
 - **Goal**: 원본의 두 규칙을 정수 단위까지 같게 계산하는 순수 함수를 만든다(G1, 스펙 §1.1·§3.2·§3.4).
 - **Tasks**:
-  - [ ] T1.1 — Add the golden generator and fixture
+  - [x] T1.1 — Add the golden generator and fixture
     - 새 `packages/shared/src/oracle/generators/proficiencyLossFixture.ts`와 `proficiencyLossFixture.test.ts`, `packages/shared/src/oracle/fixtures/proficiencyLoss.json`. `proficFixture.ts`의 형식과 재생성 주석을 따른다. server를 import하지 않고 원본(command10.c:324-372, creature.c:415-454)을 따로 옮겨 적는다.
     - 입력은 `{ rule: 'lower' | 'death', values: 아홉 칸, amount }`다. `amount`는 `lower`면 잃은 경험치, `death`면 손실 뒤 경험치다.
     - 사례: 스펙 §3.4 표의 모든 줄(테스트에 표의 기대값을 직접 적어 생성기 자체도 확인한다), 줄일 양 9·10, 한 칸만 있는 문서, 최대 칸 동률, 잃은 경험치가 합보다 큰 경우, 5억을 넘는 값.
-  - [ ] T1.2 — Write failing tests for the pure functions
+  - [x] T1.2 — Write failing tests for the pure functions
     - 새 `packages/server/src/progression/proficiencyLoss.test.ts`: 골든 전 사례. `lostExp` 0이면 같은 참조. 아홉 칸이 그대로면 같은 참조이고 `weaponProficiency`가 생기지 않는다. 필드 없는 `weapon: 3` 문서는 셋째 칸 1024에서 줄인다. 입력을 바꾸지 않는다. property: 0 이상의 정수, 무기 최대 칸 1024 이상(`death` 전체와 `lostExp > 0`), 1024로 올린 칸을 빼면 늘지 않음.
-  - [ ] T1.3 — Implement lowerProficiency and lowerProficiencyOnDeath
+  - [x] T1.3 — Implement lowerProficiency and lowerProficiencyOnDeath
     - 새 `packages/server/src/progression/proficiencyLoss.ts`. 나누기 반복은 함수 하나로 두고 두 규칙은 줄일 양만 다르게 넘긴다. 무기 값은 `weaponProficiencyOf`로 읽는다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/progression/proficiencyLoss.test.ts` exit 0
-  - [ ] `pnpm --filter shared exec vitest run src/oracle/generators/proficiencyLossFixture.test.ts` exit 0
-  - [ ] P-L·P-F 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/progression/proficiencyLoss.test.ts` exit 0
+  - [x] `pnpm --filter shared exec vitest run src/oracle/generators/proficiencyLossFixture.test.ts` exit 0
+  - [x] P-L·P-F 통과
+- **Done**: f2261328fe0ce96e40915dff6a36d703e484f395
 - **Commit**: `feat(server): 원본의 숙련 하향 식을 순수 함수로 옮긴다`
   ```
   무기 숙련 다섯과 마법 영역 넷에서 잃은 양을 차례로 나눠 빼고 가장 큰 무기
