@@ -114,18 +114,19 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
   Refs #403
   ```
 
-### [ ] Story 3: 투명 표시를 용어집대로 적는다
+### [x] Story 3: 투명 표시를 용어집대로 적는다
 
 - **Type**: refactor
 - **Goal**: `(*)`를 투명 표시로 부른다(G4).
 - **Tasks**:
-  - [ ] T3.1 — Rename the mark in comments and the test title
+  - [x] T3.1 — Rename the mark in comments and the test title
     - `packages/shared/src/protocol/groupEvents.ts`, `packages/client/src/components/describeGroupEvent.ts`, `describeGroupEvent.test.ts`. 주석과 사례 이름만 바꾼다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `grep -rn '은신 표시' packages/shared/src packages/client/src packages/server/src` 출력 0줄(exit 1)
-  - [ ] `git diff HEAD`의 바뀐 줄이 주석과 사례 이름뿐이다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `grep -rn '은신 표시' packages/shared/src packages/client/src packages/server/src` 출력 0줄(exit 1)
+  - [x] `git diff HEAD`의 바뀐 줄이 주석과 사례 이름뿐이다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: d1018edaca5b2f37847acaebbe7143f56cdbf12f
 - **Commit**: `refactor(shared): 그룹 목록의 투명 표시를 용어집대로 적는다`
   ```
   Refs #403
