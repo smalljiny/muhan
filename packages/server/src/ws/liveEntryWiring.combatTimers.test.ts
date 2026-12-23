@@ -48,8 +48,6 @@ describe('wrapLiveEntryWithCombat — 대기 잇기', () => {
           hydrateInventory: () => Promise.resolve([]),
         },
         liveRegistry,
-        onRoomEntered: vi.fn(),
-        onRoomLeft: vi.fn(),
         peekPending: () => undefined,
         peekPendingObjects: () => [],
         whenUnfenced: () => Promise.resolve(),
@@ -60,6 +58,8 @@ describe('wrapLiveEntryWithCombat — 대기 잇기', () => {
         resolveRoom: (id) => (id === 1 ? room : undefined),
         broadcastJoin: vi.fn(),
         broadcastLeave: vi.fn(),
+        onRoomEntered: vi.fn(),
+        onRoomLeft: vi.fn(),
       },
     )
     entry = wrapLiveEntryWithCombat(core, {

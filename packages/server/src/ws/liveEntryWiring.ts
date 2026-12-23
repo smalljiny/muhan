@@ -20,22 +20,19 @@ import { isolateCall, safeLogError } from './isolate.js'
  */
 export type LiveEntryBundle = Pick<
   LiveCharacterEntryDeps,
-  | 'characterRepo'
-  | 'liveRegistry'
-  | 'onRoomEntered'
-  | 'onRoomLeft'
-  | 'peekPendingObjects'
-  | 'now'
-  | 'logger'
+  'characterRepo' | 'liveRegistry' | 'peekPendingObjects' | 'now' | 'logger'
 > & {
   readonly peekPending: (collection: string, id: string) => unknown
   readonly whenUnfenced: (collection: string, id: string) => Promise<void>
 }
 
-/** 호출자가 1회 만든 인스턴스를 그대로 넘기는 seam — presence 방송기는 이동 seam과 같은 참조여야 한다(#3). */
+/**
+ * 호출자가 1회 만든 인스턴스를 그대로 넘기는 seam — presence 방송기와 격리한 방 훅은 이동 seam과 같은 참조여야
+ * 한다(#3). 묶음의 원래 훅은 던질 수 있어 여기서 읽지 않는다.
+ */
 export type LiveEntryParts = Pick<
   LiveCharacterEntryDeps,
-  'resolveRoom' | 'broadcastJoin' | 'broadcastLeave'
+  'resolveRoom' | 'broadcastJoin' | 'broadcastLeave' | 'onRoomEntered' | 'onRoomLeft'
 >
 
 /**
@@ -54,8 +51,8 @@ export function assembleLiveEntry(
     characterRepo: bundle.characterRepo,
     liveRegistry: bundle.liveRegistry,
     resolveRoom: parts.resolveRoom,
-    onRoomEntered: bundle.onRoomEntered,
-    onRoomLeft: bundle.onRoomLeft,
+    onRoomEntered: parts.onRoomEntered,
+    onRoomLeft: parts.onRoomLeft,
     broadcastJoin: parts.broadcastJoin,
     broadcastLeave: parts.broadcastLeave,
     peekPendingCharacter: (id) => bundle.peekPending(CHARACTERS_COLLECTION, id),
