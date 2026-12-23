@@ -189,7 +189,7 @@ export interface LiveWorldWiring {
    * 세션 종료(되쓰기 후 제거)가 같은 참조를 본다. 세 소비자가 갈리면 hp가 갈래마다 다르게 보인다.
    */
   readonly combatRegistry: CombatRegistry
-  /** 세션 종료 수명 어댑터(전투상태 되쓰기 → markCharacterDirty → release(적대 정리 → 점유 해제 → 전투상태 제거)). liveWorldBinding.entry.release와 같은 인스턴스를 배후에 둔다. */
+  /** 세션 종료 수명 어댑터(전투상태 되쓰기 → markCharacterDirty → release(적대 정리 → 점유 해제 → 남은 대기 기억 → 전투상태 제거)). liveWorldBinding.entry.release와 같은 인스턴스를 배후에 둔다. */
   readonly lifecyclePort: SessionLifecyclePort
   /**
    * characters 전체 문서 스냅샷 seam(bundle.markDirty를 1회 감싼 단일 인스턴스). moveDeps·lifecyclePort가
