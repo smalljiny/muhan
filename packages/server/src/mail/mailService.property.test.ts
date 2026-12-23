@@ -2,6 +2,15 @@ import { describe, it, expect } from 'vitest'
 import fc from 'fast-check'
 import { MAIL_TEXT } from 'shared'
 import { createKeyedSerial } from '../util/keyedSerial.js'
+import {
+  INBOX_CAP_EXAMPLES,
+  RECIPIENTS,
+  SENDERS,
+  delaysArb,
+  seedArb,
+  sendsArb,
+  yieldingInbox,
+} from './inboxCap.testutil.js'
 import type { MailLetterInput, MailStore } from './mailStore.js'
 import { sendMail } from './mailService.js'
 
@@ -12,77 +21,13 @@ import { sendMail } from './mailService.js'
  */
 
 const RUNS = { numRuns: 500 }
-const RECIPIENTS = ['c-kim', 'c-lee'] as const
-const SENDERS = ['s0', 's1', 's2', 's3', 's4', 's5', 's6', 's7'] as const
-
-interface Send {
-  readonly to: string
-  readonly from: string
-}
-
-/** 시작 편지 — 보낸이마다 0~5통, 합쳐서 20통까지만 넣는다. */
-const seedArb = fc
-  .array(fc.integer({ min: 0, max: 5 }), {
-    minLength: SENDERS.length,
-    maxLength: SENDERS.length,
-  })
-  .map((perSender) =>
-    perSender.flatMap((n, i) => Array.from({ length: n }, () => SENDERS[i]!)).slice(0, 20),
-  )
-
-const sendsArb: fc.Arbitrary<Send[]> = fc.array(
-  fc.record({ to: fc.constantFrom(...RECIPIENTS), from: fc.constantFrom(...SENDERS) }),
-  { minLength: 2, maxLength: 30 },
-)
-
-/** 저장소 호출마다 돌아가며 쓰는 양보 횟수. */
-const delaysArb = fc.array(fc.integer({ min: 1, max: 6 }), { minLength: 1, maxLength: 12 })
-
-/** 난수와 무관하게 늘 도는 경계 — 19통에 두 보낸이, 4통을 보낸 사람이 두 통. */
-const FULL_BUT_ONE = SENDERS.slice(0, 4).flatMap((s) => Array.from({ length: 5 }, () => s))
-const EXAMPLES: [string[], Send[], number[]][] = [
-  [
-    FULL_BUT_ONE.slice(1),
-    [
-      { to: 'c-kim', from: 's6' },
-      { to: 'c-kim', from: 's7' },
-    ],
-    [1],
-  ],
-  [
-    ['s0', 's0', 's0', 's0'],
-    [
-      { to: 'c-kim', from: 's0' },
-      { to: 'c-kim', from: 's0' },
-    ],
-    [1],
-  ],
-]
 
 /** 개수를 센 뒤와 저장하기 전에 양보하는 메모리 저장소. */
 function yieldingStore(letters: MailLetterInput[], delays: readonly number[]): MailStore {
-  let calls = 0
-  const pause = async (): Promise<void> => {
-    const turns = delays[calls % delays.length] ?? 1
-    calls += 1
-    for (let i = 0; i < turns; i += 1) await Promise.resolve()
-  }
-  const countWhere = async (match: (l: MailLetterInput) => boolean): Promise<number> => {
-    const count = letters.filter(match).length
-    await pause()
-    return count
-  }
+  const { insert, ...inbox } = yieldingInbox(letters, delays)
   return {
-    findActiveByName: async (name) => {
-      await pause()
-      return { _id: name, name }
-    },
-    insertLetter: async (letter) => {
-      await pause()
-      letters.push(letter)
-    },
-    countForRecipient: (to) => countWhere((l) => l.recipientId === to),
-    countFromSender: (to, from) => countWhere((l) => l.recipientId === to && l.senderId === from),
+    ...inbox,
+    insertLetter: insert,
     listForRecipient: () => Promise.resolve([]),
     hasLetters: () => Promise.resolve(false),
     deleteAllForRecipient: () => Promise.resolve(),
@@ -138,7 +83,7 @@ describe('sendMail property', () => {
         })
         expect(perRecipient.size()).toBe(0)
       }),
-      { ...RUNS, examples: EXAMPLES },
+      { ...RUNS, examples: INBOX_CAP_EXAMPLES },
     )
     expect([...reached].sort()).toEqual(
       ['sent', MAIL_TEXT.mailboxFull, MAIL_TEXT.senderFull].sort(),

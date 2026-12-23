@@ -1,6 +1,15 @@
 import { describe, it, expect, vi } from 'vitest'
 import fc from 'fast-check'
 import { MEMO_TEXT, containsForbiddenChatChars, legacyByteWidth, normalizeChatText } from 'shared'
+import {
+  INBOX_CAP_EXAMPLES,
+  RECIPIENTS,
+  SENDERS,
+  delaysArb,
+  seedArb,
+  sendsArb,
+  yieldingInbox,
+} from '../mail/inboxCap.testutil.js'
 import { createKeyedSerial } from '../util/keyedSerial.js'
 import type { MemoInput, MemoStore } from './memoStore.js'
 import { writeMemo } from './memoService.js'
@@ -133,79 +142,12 @@ describe('writeMemo property', () => {
   })
 })
 
-const RECIPIENTS = ['c-kim', 'c-lee'] as const
-const SENDERS = ['s0', 's1', 's2', 's3', 's4', 's5', 's6', 's7'] as const
-
-interface Write {
-  readonly to: string
-  readonly from: string
-}
-
-/** 시작 메모 — 보낸이마다 0~5건, 합쳐서 20건까지만 넣는다. */
-const seedArb = fc
-  .array(fc.integer({ min: 0, max: 5 }), {
-    minLength: SENDERS.length,
-    maxLength: SENDERS.length,
-  })
-  .map((perSender) =>
-    perSender.flatMap((n, i) => Array.from({ length: n }, () => SENDERS[i]!)).slice(0, 20),
-  )
-
-const writesArb: fc.Arbitrary<Write[]> = fc.array(
-  fc.record({ to: fc.constantFrom(...RECIPIENTS), from: fc.constantFrom(...SENDERS) }),
-  { minLength: 2, maxLength: 30 },
-)
-
-/** 저장소 호출마다 돌아가며 쓰는 양보 횟수. */
-const delaysArb = fc.array(fc.integer({ min: 1, max: 6 }), { minLength: 1, maxLength: 12 })
-
-/** 난수와 무관하게 늘 도는 경계 — 19건에 두 보낸이, 4건을 남긴 사람이 두 건. */
-const FULL_BUT_ONE = SENDERS.slice(0, 4)
-  .flatMap((s) => Array.from({ length: 5 }, () => s))
-  .slice(1)
-const CONCURRENT_EXAMPLES: [string[], Write[], number[]][] = [
-  [
-    FULL_BUT_ONE,
-    [
-      { to: 'c-kim', from: 's6' },
-      { to: 'c-kim', from: 's7' },
-    ],
-    [1],
-  ],
-  [
-    ['s0', 's0', 's0', 's0'],
-    [
-      { to: 'c-kim', from: 's0' },
-      { to: 'c-kim', from: 's0' },
-    ],
-    [1],
-  ],
-]
-
 /** 개수를 센 뒤와 저장하기 전에 양보하는 메모리 저장소. */
 function yieldingStore(memos: MemoInput[], delays: readonly number[]): MemoStore {
-  let calls = 0
-  const pause = async (): Promise<void> => {
-    const turns = delays[calls % delays.length] ?? 1
-    calls += 1
-    for (let i = 0; i < turns; i += 1) await Promise.resolve()
-  }
-  const countWhere = async (match: (m: MemoInput) => boolean): Promise<number> => {
-    const count = memos.filter(match).length
-    await pause()
-    return count
-  }
+  const { insert, ...inbox } = yieldingInbox(memos, delays)
   return {
-    findActiveByName: async (name) => {
-      await pause()
-      return { _id: name, name }
-    },
-    insertMemo: async (memo) => {
-      await pause()
-      memos.push(memo)
-    },
-    countForRecipient: (to) => countWhere((m) => m.recipientId === to),
-    countFromSender: (to, from) => countWhere((m) => m.recipientId === to && m.senderId === from),
+    ...inbox,
+    insertMemo: insert,
     listForRecipient: () => Promise.resolve([]),
     deleteDelivered: () => Promise.resolve(),
   }
@@ -215,7 +157,7 @@ describe('writeMemo property — 동시에 남기기', () => {
   it('한꺼번에 남겨도 받는 사람당 20건, 보낸이별 5건을 넘지 않고 자리가 있으면 거부하지 않는다', async () => {
     const reached = new Set<string>()
     await fc.assert(
-      fc.asyncProperty(seedArb, writesArb, delaysArb, async (seed, writes, delays) => {
+      fc.asyncProperty(seedArb, sendsArb, delaysArb, async (seed, writes, delays) => {
         // 시작 메모는 c-kim에게만 있다. c-lee는 빈 메모함에서 시작한다.
         const memos: MemoInput[] = seed.map((from) => ({
           recipientId: 'c-kim',
@@ -261,7 +203,7 @@ describe('writeMemo property — 동시에 남기기', () => {
         })
         expect(perRecipient.size()).toBe(0)
       }),
-      { numRuns: 500, examples: CONCURRENT_EXAMPLES },
+      { numRuns: 500, examples: INBOX_CAP_EXAMPLES },
     )
     expect([...reached].sort()).toEqual(
       ['written', MEMO_TEXT.inboxFull, MEMO_TEXT.senderFull].sort(),

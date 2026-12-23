@@ -87,27 +87,28 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
   Refs #386
   ```
 
-### [ ] Story 2: 레인 조립
+### [x] Story 2: 레인 조립
 
 - **Type**: tdd
 - **Goal**: 오류를 로그로 남기는 레인의 조립이 한 곳에만 있다(G2, G4).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for the logged lane
+  - [x] T2.1 — Write failing tests for the logged lane
     - `packages/server/src/ws/loggedLane.test.ts`. 스펙 §3.5의 둘째 항목이다.
-  - [ ] T2.2 — Implement the logged lane
+  - [x] T2.2 — Implement the logged lane
     - `packages/server/src/ws/loggedLane.ts`의 `createLoggedLane(logger, message, idField?)`.
-  - [ ] T2.3 — Use the logged lane in all ten places
+  - [x] T2.3 — Use the logged lane in all ten places
     - `bankDeps.ts`, `boardDeps.ts`, `familyDeps.ts`(둘), `fingerDeps.ts`, `houseDeps.ts`, `mailDeps.ts`, `marriageDeps.ts`, `memoDeps.ts`, `voteDeps.ts`. 문구와 필드 이름을 그대로 넘기고, 로그에 싣지 않는 것을 적은 주석(본문, 배우자 이름)을 남긴다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 동기 예외와 거부마다 로그가 한 번 남고 문구와 필드가 맞다는 단언이 `characterId`, `familyId`, `houseId` 모두에 있다
-  - [ ] 오류 뒤에 다음 작업이 돈다는 단언과, 로거가 던져도 다음 작업이 돈다는 단언이 있다
-  - [ ] `git grep -n 'createBankLane(' -- packages/server/src ':!*.test.ts' ':!*.testutil.ts'`의 출력이 `bankLane.ts`와 `loggedLane.ts` 두 줄뿐이다
-  - [ ] 고치기 전과 후의 로그 문구 열 개와 필드 이름이 같음을 표로 보고서에 적는다
-  - [ ] 로그에 싣지 않는 것을 적은 주석(편지·메모·글의 본문, 배우자 이름)이 고치기 전과 같이 남아 있다
-  - [ ] 레인 인스턴스가 기능마다 따로 만들어진다(패거리는 둘)
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 동기 예외와 거부마다 로그가 한 번 남고 문구와 필드가 맞다는 단언이 `characterId`, `familyId`, `houseId` 모두에 있다
+  - [x] 오류 뒤에 다음 작업이 돈다는 단언과, 로거가 던져도 다음 작업이 돈다는 단언이 있다
+  - [x] `git grep -n 'createBankLane(' -- packages/server/src ':!*.test.ts' ':!*.testutil.ts'`의 출력이 `bankLane.ts`와 `loggedLane.ts` 두 줄뿐이다
+  - [x] 고치기 전과 후의 로그 문구 열 개와 필드 이름이 같음을 표로 보고서에 적는다
+  - [x] 로그에 싣지 않는 것을 적은 주석(편지·메모·글의 본문, 배우자 이름)이 고치기 전과 같이 남아 있다
+  - [x] 레인 인스턴스가 기능마다 따로 만들어진다(패거리는 둘)
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 02bf1760d698e19ec02e368d0b68242a2c42b8bf
 - **Commit**: `refactor(server): 오류를 기록하는 레인의 조립을 한 곳에 모은다`
   ```
   Refs #386
