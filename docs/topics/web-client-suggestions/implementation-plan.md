@@ -174,21 +174,22 @@ P-T 밖의 단언이 깨지거나, 이 계획에 없는 제품 코드를 고쳐�
   Refs #459
   ```
 
-### [ ] Story 5: 말 폼을 뺀다
+### [x] Story 5: 말 폼을 뺀다
 
 - **Type**: refactor
 - **Goal**: `말` 버튼이 대신하는 폼과 쓰지 않는 코드를 지운다(G4, 스펙 §3.4).
 - **Tasks**:
-  - [ ] T5.1 — Move the tests that used the say form to the command line
+  - [x] T5.1 — Move the tests that used the say form to the command line
     - `packages/client/e2e/channelFilter.spec.ts`는 입력줄과 `말` 버튼을 쓴다.
-  - [ ] T5.2 — Remove the say form and the code only it used
+  - [x] T5.2 — Remove the say form and the code only it used
     - `SayInput`, `useGameActions`의 `say`, `sayCommandText`를 지우고, 호출부가 없으면 `WsClient.say`도 지운다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `grep -rnE 'SayInput|sayCommandText|말 입력' packages/client/src packages/client/e2e` 출력 0줄(exit 1)
-  - [ ] `추가 입력`에 주문 폼, 설정 폼, 채널 표시가 남아 있다는 단언이 있다
-  - [ ] `channelFilter.spec.ts`가 `말` 버튼을 누르고, 나머지 단언은 그대로다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `grep -rnE 'SayInput|sayCommandText|말 입력' packages/client/src packages/client/e2e` 출력 0줄(exit 1)
+  - [x] `추가 입력`에 주문 폼, 설정 폼, 채널 표시가 남아 있다는 단언이 있다
+  - [x] `channelFilter.spec.ts`가 `말` 버튼을 누르고, 나머지 단언은 그대로다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 372c0516cf10680d4e44006024fd05afddde7f9e
 - **Commit**: `refactor(client): 추천이 대신하는 말 폼을 뺀다`
   ```
   Refs #459

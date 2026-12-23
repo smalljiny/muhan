@@ -55,7 +55,7 @@ E3 하드닝 후속(#64). [`ws-resource-guard.md`](ws-resource-guard.md)(#54)가
 | `WS_MSG_RATE_MAX_VIOLATIONS` | 10 | 연속 위반 종료 임계. 일시 버스트엔 여유를 주되 지속 flooder는 빠르게 초과해 graceful close. |
 | `WS_MSG_RATE_ACCOUNT_MAX_ENTRIES` | 4096 | 계정 버킷 레지스트리 엔트리 수의 hard cap(keep-until-refilled backstop). 동시 live 계정 수 상한(`WS_MAX_CONNECTIONS` 1000, 계정당 5연결 하에 그 이하)을 여유 있게 초과해 정상 부하에서 cap 미도달. |
 
-**줄임말 조각 간격과의 관계**: 클라이언트는 줄임말을 펼친 조각을 첫 조각은 바로, 다음부터 100ms 간격(`ALIAS_SEGMENT_INTERVAL_MS`, 고정 상수)으로 보낸다. 이 값은 연결 기본 리필률(초당 10)과 같아, 줄임말이 도는 동안 다른 송신이 없으면 긴 줄임말(최대 64조각)도 버스트 토큰을 소모하지 않는다. 대기열을 거치지 않는 송신(행동 막대·방 패널 등)이 섞이거나 같은 계정의 여러 탭이 동시에 긴 줄임말을 돌리면(계정 버킷 초당 20) 토큰을 쓴다. `WS_MSG_RATE_REFILL_PER_SEC`·`WS_MSG_RATE_ACCOUNT_REFILL_PER_SEC`를 낮추면 긴 줄임말의 뒤 조각이 버스트를 다 쓴 뒤 폐기될 수 있다(경고 `rate_limited`는 연속 폐기의 첫 프레임에만 간다). 클라이언트는 리필률을 모른다(`system:hello`에 싣지 않는다, [command-aliases.md](command-aliases.md)).
+**줄임말 조각 간격과의 관계**: 클라이언트는 줄임말을 펼친 조각을 첫 조각은 바로, 다음부터 100ms 간격(`ALIAS_SEGMENT_INTERVAL_MS`, 고정 상수)으로 보낸다. 이 값은 연결 기본 리필률(초당 10)과 같아, 줄임말이 도는 동안 다른 송신이 없으면 긴 줄임말(최대 64조각)도 버스트 토큰을 소모하지 않는다. 대기열을 거치지 않는 송신(`도망`·방 패널 버튼 등)이 섞이거나 같은 계정의 여러 탭이 동시에 긴 줄임말을 돌리면(계정 버킷 초당 20) 토큰을 쓴다. `WS_MSG_RATE_REFILL_PER_SEC`·`WS_MSG_RATE_ACCOUNT_REFILL_PER_SEC`를 낮추면 긴 줄임말의 뒤 조각이 버스트를 다 쓴 뒤 폐기될 수 있다(경고 `rate_limited`는 연속 폐기의 첫 프레임에만 간다). 클라이언트는 리필률을 모른다(`system:hello`에 싣지 않는다, [command-aliases.md](command-aliases.md)).
 
 `min(1)`은 여섯 값 모두 load-bearing이다 — capacity가 0이면 어떤 프레임도 통과 못 하고, max-entries가 0이면 어떤 계정도 등록 못 한다.
 
