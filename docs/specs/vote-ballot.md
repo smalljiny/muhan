@@ -21,6 +21,7 @@
 | `ws/handlers/vote.ts`·`ws/voteDeps.ts` | server | 핸들러, deps·전용 레인 조립 `assembleVoteDeps` |
 | `vote/agendaText.ts` | server | 안건 파일 해석 `parseAgendaText` |
 | `ops/voteAgendaCli.ts`·`ops/voteAgendaMain.ts`·`ops/opsEnv.ts` | server | 운영 명령 본체, 진입점, 운영용 env |
+| `ops/opsConnection.ts` | server | `ops:*` 공용 env 읽기 `readOpsEnv`, 연결 절차 `runConnected` |
 | `ops/opsOutput.ts` | server | `ops:*` 공용 오류 줄과 접속 문자열 가리기 |
 | `commandLine/interpretVoteCommand.ts` | client | 입력란 해석 |
 | `commandLine/composerVote.ts` | client | composer `vote` 갈래 |
@@ -130,9 +131,22 @@
 - **순서**: 인자 해석 → env 검증 → 안건 파일 읽기·해석(`set`) → DB 연결 → 인덱스 보장(`set --yes`) → 명령 → 연결 닫기. 앞에서 틀리면 뒤로 가지 않으므로 사용법 오류는 env를 읽지 않고, 안건 파일 오류는 DB에 연결하지 않는다. 둘 다 1로 끝난다. 연결한 뒤에는 실패해도 닫는다.
 - 인덱스는 `set --yes`만 만든다. 서버도 켤 때 같은 인덱스를 보장하고, 다른 명령은 인덱스가 없어도 결과가 같다.
 - 연결하면 하위 명령보다 먼저 stderr에 `대상 DB: <이름> (<호스트>)`를 찍는다. 자격 증명은 찍지 않는다.
-- env가 잘못되면 필드 이름만, DB 오류면 접속 문자열을 가린 메시지를 stderr에 찍고 2로 끝난다. 스킴의 대소문자나 따옴표와 관계없이 가리고, 스킴만 적힌 드라이버 안내 문구(`"mongodb://"`)는 그대로 둔다. `ops:family`·`ops:names`도 같은 가리기를 쓴다.
+- env가 잘못되면 필드 이름만, DB 오류면 접속 문자열을 가린 메시지를 stderr에 찍고 2로 끝난다. 명령의 DB 오류와 닫기 오류가 겹치면 명령의 오류만 찍는다.
 - `tally`는 선택 길이가 문항 수와 다른 투표를 세지 않고 건수만 따로 찍는다.
 - 원본처럼 운영자는 DB에서 개인의 선택을 볼 수 있다. `tally`는 개수만 찍는다.
+
+### 접속 문자열 가리기
+
+`ops:vote`·`ops:family`·`ops:names`의 DB 오류 줄이 함께 쓰는 규칙이다(`opsOutput.ts`의 `dbErrorLine`). 스킴(`mongodb://`·`mongodb+srv://`, 대소문자 무관)마다 다음 스킴이나 메시지 끝까지를 범위로 보고, 위에서부터 처음 맞는 줄을 따른다. 가린 자리는 `<접속 문자열>`이다.
+
+| 범위의 모양 | 처리 |
+|---|---|
+| `@`가 있음 | 스킴부터 마지막 `@`와 그 뒤에 이어진 공백 아닌 글자까지 가린다. 호스트까지 적힌 문자열이면 비밀번호에 공백이나 `@`가 있어도 남지 않는다 |
+| 스킴 바로 뒤가 공백이나 끝이거나, 닫는 따옴표와 그 뒤의 공백·구두점(`,` `.` `;` `:` `)` `]` `}`)·끝 | 그대로 둔다. 드라이버의 안내 문구(`"mongodb://",`)를 읽을 수 있다 |
+| 그 밖 | 공백 앞까지 가린다 |
+
+- 뒤에 다른 `@`가 있으면 그 사이의 문구까지 넓게 가린다. 문구를 조금 잃는 편이 비밀번호가 남는 것보다 낫다.
+- 호스트 앞에서 잘린 문자열은 공백 뒤가 남을 수 있다. `mongodb://ops:my pw`는 `pw`가, `mongodb://ops:p@ss pw`는 `pw`가 남는다.
 
 ### 안건 파일
 
@@ -157,7 +171,7 @@
 
 ### 운영 명령을 더할 때
 
-`packages/server/src/ops/`에 로직 `<이름>Cli.ts`와 연결만 하는 진입점 `<이름>Main.ts`를 두고, `package.json`에 `ops:<도메인>`을 더한다. env는 `opsEnv.ts`를 쓴다. 진입점은 커버리지에서 빼고 `knip.json`의 `src/ops/*Main.ts`가 entry로 잡는다.
+`packages/server/src/ops/`에 로직 `<이름>Cli.ts`와 연결만 하는 진입점 `<이름>Main.ts`를 두고, `package.json`에 `ops:<도메인>`을 더한다. env는 `opsEnv.ts`를 쓴다. 본체는 DB 없이 알 수 있는 입력 오류를 모두 거부한 뒤 `opsConnection.ts`의 `readOpsEnv`, `runConnected` 순서로 부르고, 진입점은 env 읽기·연결·출력을 주입만 한다. `runConnected`는 던진 것을 모두 DB 오류(2)로 알리므로, 연결한 뒤의 거부는 던지지 말고 종료 코드로 돌려준다. 진입점은 커버리지에서 빼고 `knip.json`의 `src/ops/*Main.ts`가 entry로 잡는다.
 
 ## 원본과의 알려진 차이
 
@@ -186,7 +200,6 @@
 | D11 안건 없음과 마감을 나눈다 | 마감은 투표를 보존해 집계할 수 있다 |
 | D12 운영은 게임 밖 명령으로 하고, 지우는 명령은 `--yes`가 없으면 미리 보기만 한다 | 원본에도 게임 안 명령이 없다. 서버 패키지 안에 두어 저장소·스키마를 그대로 쓴다 |
 | `ops:vote`의 인덱스는 등록할 때만 만든다 | 읽기 명령과 미리 보기가 DDL을 실행하지 않는다. 서버가 켤 때 만든다 |
-| `ops:family`는 이 실행 순서를 따르지 않고 먼저 연결한다 | 명령 구성이 다르다 |
 | D13 안건 입력은 원본 `ISSUE` 형식이다 | 원본 운영 절차를 그대로 쓰고, 조용히 이상하게 동작하던 입력은 오류·경고로 바꾼다 |
 | D14 여러 단계 입력은 composer가 맡고 서버는 확정 하나만 받는다 | 우편·대장간 선례. 끊겨도 반쪽 투표가 없다 |
 | D15 `y`만으로 기존 투표를 지우지 않는다 | 잘못 누르거나 끊기면 투표가 조용히 사라진다 |
@@ -207,7 +220,7 @@
 | `packages/server/src/vote/voteService.revision.test.ts` | 실 Mongo: 안건을 지우고 새로 올리면 옛 문항의 확정을 거부 |
 | `packages/server/src/vote/agendaText.test.ts`·`.property.test.ts` | 안건 파일 표, 왕복, 던지지 않음 |
 | `packages/server/src/ops/voteAgendaCli.test.ts`·`opsEnv.test.ts` | 하위 명령의 출력·종료 코드, 값 비노출 |
-| `packages/server/src/ops/voteAgendaCli.order.test.ts`·`opsOutput.test.ts` | 실행 순서·인덱스·연결 닫기, 접속 문자열 가리기 |
+| `packages/server/src/ops/voteAgendaCli.order.test.ts`·`opsConnection.test.ts`·`opsOutput.test.ts` | 실행 순서·인덱스, 공용 연결 절차와 닫기, 접속 문자열 가리기 |
 | `packages/server/src/world/roomFlags.relect.data.test.ts` | 실데이터의 투표소 방 |
 | `packages/server/src/ws/voteLiveWorld.integration.test.ts` | 실소켓·실 Mongo: 열기 → 확정 → 다시 열기 → 안건 교체 |
 | `packages/client/src/commandLine/composerVote.test.ts`·`.property.test.ts`·`interpretVoteCommand.test.ts`·`interpretCommandLine.vote.property.test.ts` | composer 갈래, 입력란 해석 |

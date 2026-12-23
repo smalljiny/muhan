@@ -114,6 +114,7 @@ E3-2의 `ConnectionState` 핸들러 맵에 `delete` 상태를 더하고, create 
 
 개발은 `pnpm --filter server ops:names check`, 운영은 `node --env-file=<env 파일> packages/server/dist/ops/nameCheckMain.js check`이다. env는 `MONGODB_URI`·`MONGODB_DB_NAME`만 읽는다. DB에 쓰지 않고 인덱스도 만들지 않으므로 서버가 떠 있거나 배포하기 전에도 돌릴 수 있다.
 
+- 인자 → env → DB 연결 순서로 확인하고 앞에서 틀리면 뒤로 가지 않는다. 사용법이 틀리면 env를 읽지도 연결하지도 않는다. 연결한 뒤에는 실패해도 닫는다. 대상 DB 줄과 DB 오류 줄은 [`vote-ballot.md`](vote-ballot.md) §운영 명령과 같다.
 - 접은 이름이 같은 캐릭터가 둘 이상인 묶음만 접은 이름 순서로 낸다. 묶음 안은 이름의 코드 유닛 순서이고, 이름이 같으면 id 순서다.
 - 캐릭터마다 이름(JSON 문자열), id, 삭제 여부를 보인다. 계정 id는 내지 않는다.
 - 끝줄은 `겹치는 이름 <n>묶음, 캐릭터 <m>명`이다. 없으면 `겹치는 이름이 없습니다.`이다.

@@ -112,21 +112,22 @@ git diff --exit-code "$MB" -- packages/shared packages/client data "$S/repo" "$S
   Refs #404
   ```
 
-### [ ] Story 3: 패거리 명령이 입력을 먼저 보고 연결한다
+### [x] Story 3: 패거리 명령이 입력을 먼저 보고 연결한다
 
 - **Type**: tdd
 - **Goal**: 틀린 입력은 연결 없이 거부하고 읽기는 인덱스를 만들지 않는다(G1, G2, G6, 스펙 §3.2).
 - **Tasks**:
-  - [ ] T3.1 — Write failing tests for the order of family commands
+  - [x] T3.1 — Write failing tests for the order of family commands
     - 새 파일 `$S/ops/familyCli.order.test.ts`: 사용법, 번호, 보조금, 패거리 이름이 틀리면 env를 읽지도 연결하지도 않고 지금의 문구와 1이다. env가 틀리면 연결하지 않는다. `list`·`show`와 `--yes` 없는 쓰기 명령은 인덱스를 만들지 않고, `--yes`가 붙은 넷은 쓰기 전에 한 번 만든다. 인덱스 생성이 실패하면 쓰지 않고 2이며 닫는다.
-  - [ ] T3.2 — Split parsing from execution
+  - [x] T3.2 — Split parsing from execution
     - `$S/ops/familyCli.ts`의 명령 표가 연결 전 해석과 연결 뒤 실행을 나눠 갖게 한다. `familyMain.ts`는 주입만 한다. 문구와 하위 명령의 판정 순서는 바꾸지 않는다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ops` exit 0
-  - [ ] `familyMain.js create 0 이름 두목 1`을 env 없이 돌리면 번호 문구와 1이다(빌드 결과로 확인한 기록)
-  - [ ] 새 테스트가 고치기 전 순서에서 실패한 기록이 로컬 폴더에 있다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/ops` exit 0
+  - [x] `familyMain.js create 0 이름 두목 1`을 env 없이 돌리면 번호 문구와 1이다(빌드 결과로 확인한 기록)
+  - [x] 새 테스트가 고치기 전 순서에서 실패한 기록이 로컬 폴더에 있다
+  - [x] P-F·P-L 통과
+- **Done**: 5c791ca2aba707797b4e138c7ca6a3e6ae72b7f9
 - **Commit**: `fix(server): 패거리 운영 명령이 입력을 먼저 보고 연결한다`
   ```
   번호나 사용법을 틀려도 운영 DB에 연결했고, 읽기 명령도 인덱스를 만들었다.
