@@ -107,24 +107,25 @@ P-T 밖의 단언이 깨지거나, 다른 제품 코드를 고쳐야 하거나, 
   Refs #459
   ```
 
-### [ ] Story 3: 버튼의 명령 글을 만든다
+### [x] Story 3: 버튼의 명령 글을 만든다
 
 - **Type**: tdd
 - **Goal**: 조작마다 다시 칠 수 있는 명령 글을 만드는 순수 함수가 있다(G2, 스펙 §3.3).
 - **Tasks**:
-  - [ ] T3.1 — Write failing tests for the target word and each action text
+  - [x] T3.1 — Write failing tests for the target word and each action text
     - 스펙 §3.3 표의 모든 줄과 `<대상>`의 규칙을 본다.
-  - [ ] T3.2 — Add the command text module
+  - [x] T3.2 — Add the command text module
     - `packages/client/src/commandLine/commandText.ts`에 둔다. 부를 수 있는 이름인지는 만든 글을 `interpretCommandLine`으로 풀어 확인하고 규칙을 따로 만들지 않는다.
-  - [ ] T3.3 — Add property tests for the target word
+  - [x] T3.3 — Add property tests for the target word
     - 공백과 숫자가 든 한글 이름 목록에서, 부를 수 있다고 판정한 글을 `interpretCommandLine`으로 푼 결과를 `shared/naming`의 `matchTarget`에 넣으면 같은 대상이 나온다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T3.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 스펙 §3.3 표의 줄마다 글과, 그 글을 `interpretCommandLine`으로 푼 명령의 종류를 보는 단언이 있다
-  - [ ] `작은 거미`, `작은 쥐`가 `작은 공격`, `작은 2 공격`이 되고, `30 백금 조각들`, `!표식`은 모든 대상 동사에서, `모두 검`, `백냥 주머니`는 전체나 돈으로 읽는 동사에서 이름 전체가 남는다는 단언이 있다(`모두의 검`은 해석기가 이름으로 풀어 부를 수 있으므로 고쳤다)
-  - [ ] T3.3의 property 테스트가 통과한다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T3.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 스펙 §3.3 표의 줄마다 글과, 그 글을 `interpretCommandLine`으로 푼 명령의 종류를 보는 단언이 있다
+  - [x] `작은 거미`, `작은 쥐`가 `작은 공격`, `작은 2 공격`이 되고, `30 백금 조각들`, `!표식`은 모든 대상 동사에서, `모두 검`, `백냥 주머니`는 전체나 돈으로 읽는 동사에서 이름 전체가 남는다는 단언이 있다(`모두의 검`은 해석기가 이름으로 풀어 부를 수 있으므로 고쳤다)
+  - [x] T3.3의 property 테스트가 통과한다
+  - [x] P-F·P-L 통과
+- **Done**: c0be9741306ad7712c8c621dda25ccc053df951e
 - **Commit**: `feat(client): 버튼으로 한 일을 다시 칠 수 있는 명령으로 적는다`
   ```
   Refs #459

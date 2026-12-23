@@ -3,9 +3,9 @@ import type { ServerEvent } from 'shared/protocol'
 
 import { makeEmptyRoom, makeRoom, roomEvent } from '../test/roomFixtures.testutil'
 import { SERVER_EVENT_SAMPLES, SERVER_EVENT_TYPES } from '../test/serverEventSamples.testutil'
-import type { LoggedEvent } from '../transport/wsClient'
+import type { LoggedCommand, LoggedEvent } from '../transport/wsClient'
 import { gameLogItems, lastVisibleSeq, type GameLogView } from './gameLogRows'
-import type { ChatStreamChannel } from './streamChannel'
+import { CHAT_STREAM_CHANNELS, type ChatStreamChannel } from './streamChannel'
 
 const S = SERVER_EVENT_SAMPLES
 const PLAZA = roomEvent(makeRoom({ roomId: 1 }))
@@ -27,9 +27,14 @@ const view = (overrides: Partial<GameLogView> = {}): GameLogView => ({
 })
 
 // 항목을 `<seq>:<모양>`으로 줄여 비교한다.
-function shapes(events: readonly LoggedEvent[], overrides: Partial<GameLogView> = {}): string[] {
-  return gameLogItems(events, view(overrides)).map((item) => {
+function shapes(
+  events: readonly LoggedEvent[],
+  overrides: Partial<GameLogView> = {},
+  commands?: readonly LoggedCommand[],
+): string[] {
+  return gameLogItems(events, view(overrides), commands).map((item) => {
     if (item.kind === 'line') return `${item.seq}:줄`
+    if (item.kind === 'command') return `${item.seq}:> ${item.text}`
     return `${item.seq}:${item.current ? '지금 띠' : '지난 띠'}`
   })
 }
@@ -123,6 +128,69 @@ describe('gameLogItems 탭과 채널', () => {
     const others = SERVER_EVENT_TYPES.filter((type) => type !== 'world:room')
     const all = logged(others.map((type) => S[type]))
     expect(shapes(all)).toEqual(all.map(({ seq }) => `${seq}:줄`))
+  })
+})
+
+describe('gameLogItems 명령 줄', () => {
+  const command = (seq: number, text = '동'): LoggedCommand => ({ seq, text })
+  const at = (seq: number, event: ServerEvent): LoggedEvent => ({ seq, event })
+
+  it('이벤트의 앞, 사이, 뒤에 번호 순서로 놓는다', () => {
+    const events = [at(1, NOTICE), at(4, NOTICE), at(5, NOTICE)]
+    const commands = [command(0, '가'), command(2, '나'), command(3, '다'), command(6, '라')]
+    expect(shapes(events, {}, commands)).toEqual([
+      '0:> 가',
+      '1:줄',
+      '2:> 나',
+      '3:> 다',
+      '4:줄',
+      '5:줄',
+      '6:> 라',
+    ])
+  })
+
+  it('이벤트가 없어도 명령 줄을 만든다', () => {
+    expect(shapes([], {}, [command(0), command(1)])).toEqual(['0:> 동', '1:> 동'])
+  })
+
+  it('전체 탭에만 있다', () => {
+    const events = [at(0, S['combat:attacked']), at(2, S['chat:told'])]
+    const commands = [command(1)]
+    expect(shapes(events, {}, commands)).toEqual(['0:줄', '1:> 동', '2:줄'])
+    expect(shapes(events, { tab: 'combat' }, commands)).toEqual(['0:줄'])
+    expect(shapes(events, { tab: 'chat' }, commands)).toEqual(['2:줄'])
+  })
+
+  it('채널 표시를 꺼도 남는다', () => {
+    const events = [at(0, S['chat:told']), at(2, NOTICE)]
+    const hidden = new Set(CHAT_STREAM_CHANNELS.map(({ id }) => id))
+    expect(shapes(events, { hidden }, [command(1), command(3)])).toEqual([
+      '1:> 동',
+      '2:줄',
+      '3:> 동',
+    ])
+  })
+
+  it.each([
+    ['다른 방', ALLEY],
+    ['같은 방의 갱신', PLAZA_REFRESHED],
+    ['가려진 방', PLAZA_DARK],
+  ])('두 world:room 사이에 있어도 방 띠는 명령이 없을 때와 같다: %s', (_name, second) => {
+    const events = [at(0, PLAZA), at(2, second)]
+    const withCommand = gameLogItems(events, view(), [command(1)])
+    expect(withCommand.filter(({ kind }) => kind === 'command')).toHaveLength(1)
+    expect(withCommand.filter(({ kind }) => kind !== 'command')).toEqual(
+      gameLogItems(events, view()),
+    )
+  })
+
+  it('마지막으로 그리는 항목으로 센다', () => {
+    const last = (events: readonly LoggedEvent[], commands: readonly LoggedCommand[]) =>
+      lastVisibleSeq(gameLogItems(events, view(), commands), 'c1')
+    const stats = S['character:stats']
+    expect(last([at(0, NOTICE)], [command(1)])).toBe(1)
+    expect(last([at(0, NOTICE), at(2, stats)], [command(1)])).toBe(1)
+    expect(last([at(2, NOTICE)], [command(1)])).toBe(2)
   })
 })
 

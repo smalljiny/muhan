@@ -1,13 +1,14 @@
-// 이벤트 배열을 로그에 그릴 항목으로 바꾸는 순수 함수.
+// 이벤트와 내 명령을 로그에 그릴 항목으로 바꾸는 순수 함수.
 // - world:room은 바로 앞의 world:room과 방 번호가 다를 때만 방 띠다. 같은 방의 갱신은 항목을 만들지 않는다.
 // - 가려진 방(obscured)은 방 번호가 같아도 늘 원문 문구 줄이다. 가려졌던 방이 보이면 번호가 같아도 띠를
 //   그린다. 그 전까지는 방 설명이 화면에 없었다.
 // - 앞의 world:room이 버퍼 상한으로 빠졌으면 받을 때 적어 둔 앞의 방(previousRoom)으로 판정한다.
 // - 띠는 거르지 않은 이벤트로 정한다. 탭이나 채널 표시가 띠를 바꾸지 않는다.
+// - 명령 줄은 번호 순서로 끼우고 전체 탭에만 둔다. 채널 표시는 명령 줄을 거르지 않는다.
 // - 자동 스크롤은 화면에 그리는 마지막 항목의 번호(lastVisibleSeq)를 따른다.
 import type { ServerEvent } from 'shared/protocol'
 
-import type { LoggedEvent } from '../transport/wsClient'
+import type { LoggedCommand, LoggedEvent } from '../transport/wsClient'
 import { describeEvent } from './describeEvent'
 import { logCategoryOf, type LogTab } from './logCategory'
 import { filterEventStream, type ChatStreamChannel } from './streamChannel'
@@ -17,6 +18,7 @@ export type RoomEvent = Extract<ServerEvent, { type: 'world:room' }>
 /** 로그 항목. 문장이 없는 줄(describeEvent가 null)도 들어 있고 GameLogRow가 그리지 않는다. 띠의 current는 지금 있는 방의 마지막 띠인지다. */
 export type GameLogItem =
   | { readonly kind: 'line'; readonly seq: number; readonly event: ServerEvent }
+  | { readonly kind: 'command'; readonly seq: number; readonly text: string }
   | {
       readonly kind: 'band'
       readonly seq: number
@@ -57,13 +59,23 @@ function roomBandsOf(events: readonly LoggedEvent[]): RoomBands {
   }
 }
 
-/** 고른 탭과 채널 표시에 맞는 항목을 받은 순서대로 돌려준다. */
+/** 명령을 번호 순서로 끼운다. 이벤트와 명령의 번호는 겹치지 않는다. */
+function withCommands(
+  items: readonly GameLogItem[],
+  commands: readonly LoggedCommand[],
+): readonly GameLogItem[] {
+  const rows = commands.map(({ seq, text }): GameLogItem => ({ kind: 'command', seq, text }))
+  return [...items, ...rows].sort((a, b) => a.seq - b.seq)
+}
+
+/** 고른 탭과 채널 표시에 맞는 항목을 기록한 순서대로 돌려준다. */
 export function gameLogItems(
   events: readonly LoggedEvent[],
   { tab, hidden, selfCharacterId }: GameLogView,
+  commands: readonly LoggedCommand[] = [],
 ): readonly GameLogItem[] {
   const bands = roomBandsOf(events)
-  return filterEventStream(events, hidden, selfCharacterId).flatMap(
+  const items = filterEventStream(events, hidden, selfCharacterId).flatMap(
     ({ seq, event }): GameLogItem[] => {
       if (tab !== 'all' && logCategoryOf(event, selfCharacterId).tab !== tab) return []
       if (event.type !== 'world:room' || event.obscured !== undefined) {
@@ -74,6 +86,7 @@ export function gameLogItems(
         : []
     },
   )
+  return tab === 'all' ? withCommands(items, commands) : items
 }
 
 /** 화면에 그리는 마지막 항목의 번호. 없으면 null이다. 문장은 뒤에서부터 처음 보이는 항목까지만 만든다. */
