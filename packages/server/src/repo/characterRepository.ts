@@ -4,6 +4,7 @@ import { characterSchema, type Character, type ObjectInstance } from 'shared'
 import { foldAscii } from '../util/foldAscii.js'
 import { DocumentNotFoundError, DuplicateCharacterNameError, type IRepository } from './types.js'
 import { characterPatchSchema } from './characterSchemas.js'
+import { READ_TIMEOUT_MS, SINGLE_BATCH_SIZE, readLimit } from './readLimit.js'
 
 // 검증 스키마의 기준은 의존 0 모듈 `characterSchemas.ts`다(계층 역전 회피 — 그 파일 주석 참조).
 // 저장소를 통해 쓰던 기존 import 경로를 깨지 않도록 여기서 재-export한다.
@@ -77,6 +78,7 @@ export class CharacterRepository implements IRepository<Character> {
   constructor(
     private readonly db: Db,
     private readonly objects: ObjectRepository,
+    private readonly readTimeoutMs: number = READ_TIMEOUT_MS,
   ) {}
 
   private get collection(): Collection<StoredCharacter> {
@@ -177,6 +179,8 @@ export class CharacterRepository implements IRepository<Character> {
     const docs = await this.collection
       .find({ _id: { $in: ids }, status: { $ne: 'deleted' } } as Filter<Character>, {
         projection: ROSTER_ENTRY_KEYS,
+        batchSize: SINGLE_BATCH_SIZE,
+        ...readLimit(this.readTimeoutMs),
       })
       .toArray()
     return docs.map((doc) => rosterEntrySchema.parse(doc))
@@ -191,6 +195,7 @@ export class CharacterRepository implements IRepository<Character> {
     const docs = await this.collection
       .find({ name: { $in: candidates }, status: { $ne: 'deleted' } } as Filter<Character>, {
         projection,
+        ...readLimit(this.readTimeoutMs),
       })
       .toArray()
     for (const candidate of candidates) {

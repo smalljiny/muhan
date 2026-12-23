@@ -25,7 +25,10 @@ export async function measure(run: () => Promise<unknown>): Promise<Outcome> {
   }
 }
 
-/** 부를 때마다 셈을 새로 시작하고 그 클라이언트의 연결 이벤트를 듣는다. */
+/**
+ * 부를 때마다 셈을 새로 시작하고 그 클라이언트의 연결 이벤트를 듣는다. `checkedOut`과 `peakCheckedOut`은
+ * getter라 구조 분해하면 그때의 값으로 굳는다.
+ */
 export function createBlockedReplies({ client, db }: MongoTestDb) {
   let checkedOut = 0
   /** 동시에 빌린 연결의 최댓값. 이벤트로 적어 두므로 그 순간을 놓치지 않는다. */
@@ -48,13 +51,17 @@ export function createBlockedReplies({ client, db }: MongoTestDb) {
   const unblockReplies = () =>
     client.db('admin').command({ configureFailPoint: 'failCommand', mode: 'off' })
 
-  /** 빌린 연결이 그 수가 되기를 기다린다. 막은 응답이 풀리기 전에 포기한다. */
+  /**
+   * 빌린 연결이 그 수가 되기를 기다린다. 막은 응답이 풀리기 전에 포기하도록, 막는 시간은 읽기 제한 + 800ms보다
+   * 길어야 한다.
+   */
   const waitForCheckedOut = (count: number) =>
     vi.waitFor(() => expect(checkedOut).toBe(count), { timeout: 800, interval: 5 })
 
   /**
    * 쉬는 연결을 그 수만큼 만들어 두고 최댓값을 다시 센다. 연결을 맺는 시간이 읽기 제한에 들지 않게 한다. 느린
    * 환경에서 앞의 ping이 끝난 연결을 뒤의 ping이 다시 쓰면 수가 모자라므로, 동시에 빌릴 때까지 되풀이한다.
+   * 막기 설정은 하나뿐이라 여기서 덮어쓰므로 `blockReplies`보다 먼저 부른다.
    */
   const warmPool = async (count: number) => {
     await blockReplies(['ping'], 50)

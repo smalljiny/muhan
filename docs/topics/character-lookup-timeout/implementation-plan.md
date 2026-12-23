@@ -62,23 +62,24 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
 
 ## Story List
 
-### [ ] Story 1: 읽기 제한과 테스트 도우미를 공용으로 옮긴다
+### [x] Story 1: 읽기 제한과 테스트 도우미를 공용으로 옮긴다
 
 - **Type**: refactor
 - **Goal**: 두 저장소가 한 곳의 제한을 쓸 수 있게 한다(G3). 동작은 바뀌지 않는다.
 - **Tasks**:
-  - [ ] T1.1 — Move the read limit into a shared module
+  - [x] T1.1 — Move the read limit into a shared module
     - `repo/readLimit.ts`에 `READ_TIMEOUT_MS`, `SINGLE_BATCH_SIZE`, `readLimit(timeoutMs)`를 두고 `FamilyRepository`가 쓴다. 스펙 §3.1의 세 주석을 함께 옮긴다. 옛 상수 이름은 남기지 않는다.
-  - [ ] T1.2 — Move the reply blocking helpers into a test utility
+  - [x] T1.2 — Move the reply blocking helpers into a test utility
     - `repo/blockedReplies.testutil.ts`. 응답 막기와 풀기, 연결 미리 만들기, 빌린 연결 세기, 걸린 시간 재기를 옮긴다. 상태는 부를 때마다 새로 만들고 모듈에 두지 않는다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `git grep -nE 'FAMILY_READ_TIMEOUT_MS|MEMBER_READ_BATCH_SIZE' -- packages`가 0줄이다(exit 1)
-  - [ ] `git grep -n 'AbortSignal.timeout(' -- packages/server/src/repo`의 제품 코드가 `readLimit.ts` 한 곳이다
-  - [ ] 스펙 §3.1의 세 주석이 `readLimit.ts`에 있고 `familyRepository.ts`에 두 벌로 남지 않았다
-  - [ ] `familyRepository.timeout.test.ts`의 단언이 상수 이름 말고는 그대로다
-  - [ ] 도우미 모듈에 모듈 수준의 변하는 상태가 없다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `git grep -nE 'FAMILY_READ_TIMEOUT_MS|MEMBER_READ_BATCH_SIZE' -- packages`가 0줄이다(exit 1)
+  - [x] `git grep -n 'AbortSignal.timeout(' -- packages/server/src/repo`의 제품 코드가 `readLimit.ts` 한 곳이다
+  - [x] 스펙 §3.1의 세 주석이 `readLimit.ts`에 있고 `familyRepository.ts`에 두 벌로 남지 않았다
+  - [x] `familyRepository.timeout.test.ts`의 단언이 상수 이름 말고는 그대로다
+  - [x] 도우미 모듈에 모듈 수준의 변하는 상태가 없다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 55cf2f9b1a58007a77b00422445bd33c2477da47
 - **Commit**: `refactor(server): 저장소 읽기 제한을 공용 모듈로 옮긴다`
   ```
   Refs #411
