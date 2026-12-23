@@ -91,28 +91,29 @@ P-T의 세 경우 말고 기존 단언이 깨지거나, P-F 파일을 고쳐야 
   Refs #386
   ```
 
-### [ ] Story 2: 한 사람이 남의 메모함을 다 채우지 못한다
+### [x] Story 2: 한 사람이 남의 메모함을 다 채우지 못한다
 
 - **Type**: tdd
 - **Goal**: 한 보낸이가 한 받는 사람 앞에 쌓아 둘 수 있는 메모는 5건이다(G2, 스펙 §3.2).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for the per-sender limit
+  - [x] T2.1 — Write failing tests for the per-sender limit
     - `$P/memoCommands.test.ts`: `MEMO_PER_SENDER_MAX`는 5이고 `MEMO_INBOX_MAX`보다 작다. `senderFull` 문구.
     - `$S/repo/memoRepository.test.ts`: 받는 사람과 보낸이가 모두 맞는 문서만 센다. 같은 보낸이가 다른 사람에게, 다른 보낸이가 같은 사람에게 남긴 것은 세지 않는다. 두 id 각각에 대해 문자열이 아니거나 빈 값은 throw한다.
     - `$S/memo/memoService.test.ts`: 4건이면 남기고 5건이면 `senderFull`로 거부하며 저장 0회. 다른 보낸이가 채운 메모함에 자기 것이 없으면 남긴다. 두 상한에 함께 걸리면 `inboxFull`이다. 앞 판정(W3·W4·W7)에 걸리면 두 건수를 세지 않는다. 자기 자신에게 남기는 메모도 5건이다. 새 조회의 오류를 그대로 던진다.
     - `$S/ws/handlers/memo.test.ts`: 같은 보낸이가 4건인 상태에서 두 명령을 잇달아 보내면 하나만 남고 하나는 `error{rule_rejected}`로 `senderFull`을 받는다. 가짜 저장소의 건수가 `insertMemo`를 따라 늘게 한다.
-  - [ ] T2.2 — Implement the limit
+  - [x] T2.2 — Implement the limit
     - `$P/memoCommands.ts`에 `MEMO_PER_SENDER_MAX`와 `MEMO_TEXT.senderFull`("그 사람에게는 메모를 다섯 건까지만 남겨 둘 수 있습니다.")을 더하고 `$P/index.ts`에서 상수를 내보낸다. 포트 문구임을 주석에 적는다.
     - `$S/repo/memoRepository.ts`에 `countFromSender(recipientId, senderId)`를 더하고 두 id를 스키마로 검증한다. `$S/memo/memoStore.ts`의 `MemoStore`·`MemoStoreMemos`·`createMemoStore`가 이를 넘긴다. 인덱스는 더하지 않는다.
     - `$S/memo/memoService.ts`의 `writeMemo`가 `inboxFull` 다음에 판정한다. 머리 주석의 판정 순서와 상한 설명을 고친다.
-  - [ ] T2.3 — Correct the length-unit comments
+  - [x] T2.3 — Correct the length-unit comments
     - `$P/memoCommands.ts`, `$P/mailCommands.ts`, `$S/repo/memoRepository.ts`의 "UTF-16 길이" 주석을 코드 포인트로 고친다. 코드는 바꾸지 않는다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/memo src/repo/memoRepository.test.ts src/ws/handlers/memo.test.ts` exit 0
-  - [ ] `git diff "$MB" -- "$P/mailCommands.ts"`의 바뀐 줄이 주석 한 줄뿐이다
-  - [ ] `grep -n 'UTF-16 길이는 바이트 폭' packages/shared/src/protocol/memoCommands.ts packages/shared/src/protocol/mailCommands.ts packages/server/src/repo/memoRepository.ts` 출력 0줄, exit 1 (구현 중 정정: 처음에는 `packages` 전체를 봤으나 스펙 §3.4 밖 여섯 파일에도 같은 주석이 있고 그중 `mailRepository.ts`는 P-F 동결 대상이다)
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/memo src/repo/memoRepository.test.ts src/ws/handlers/memo.test.ts` exit 0
+  - [x] `git diff "$MB" -- "$P/mailCommands.ts"`의 바뀐 줄이 주석 한 줄뿐이다
+  - [x] `grep -n 'UTF-16 길이는 바이트 폭' packages/shared/src/protocol/memoCommands.ts packages/shared/src/protocol/mailCommands.ts packages/server/src/repo/memoRepository.ts` 출력 0줄, exit 1 (구현 중 정정: 처음에는 `packages` 전체를 봤으나 스펙 §3.4 밖 여섯 파일에도 같은 주석이 있고 그중 `mailRepository.ts`는 P-F 동결 대상이다)
+  - [x] P-F·P-L 통과
+- **Done**: 5224192753a1572e6f090817938170db11741b4a
 - **Commit**: `fix(server): 한 사람이 남의 메모함을 다 채우지 못하게 한다`
   ```
   한 사람이 20칸을 다 채우면 받는 사람이 접속할 때까지 아무도 메모를 남기지 못했다.

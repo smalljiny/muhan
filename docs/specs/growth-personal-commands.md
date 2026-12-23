@@ -221,7 +221,7 @@ memo:delivered { memos: { sender, sentAt, text }[] }    // 1~40건, 남긴 순. 
 **남기기** — 핸들러는 라이브가 없으면 `error{internal}`, 레인이 차면 "메모를 남기고 있습니다. 잠시 후 다시 하세요."를 동기로 답하고, 나머지는 캐릭터별 직렬 레인에서 돈다. 결과와 거부는 정착 시점에 본인에게 보낸다.
 
 1. 레인 차례에 라이브가 없으면(세션 종료) 아무것도 하지 않는다.
-2. 받는 사람 조회(W3) → 길이(W4) → `normalizeChatText` 뒤 빈 본문(W7) → 받는 사람 앞 메모가 20건 이상이면 "그 사람에게 남긴 메모가 너무 많습니다."
+2. 받는 사람 조회(W3) → 길이(W4) → `normalizeChatText` 뒤 빈 본문(W7) → 받는 사람 앞 메모가 20건 이상이면 "그 사람에게 남긴 메모가 너무 많습니다." → 그중 같은 보낸이의 메모가 5건 이상이면 "그 사람에게는 메모를 다섯 건까지만 남겨 둘 수 있습니다."
 3. `insertMemo`를 await한 뒤 `memo:written`(W10). 거부면 쓰기는 0회다.
 
 저장소 오류는 로그와 `error{internal, '메모를 처리할 수 없습니다'}`다. 로그에 본문과 받는 사람을 싣지 않는다.
@@ -230,7 +230,7 @@ memo:delivered { memos: { sender, sentAt, text }[] }    // 1~40건, 남긴 순. 
 
 1. `listForRecipient`로 남긴 순 최대 40건을 읽는다. 0건이면 끝이다.
 2. 같은 배치가 아니거나 레지스트리에 없으면 보내지도 지우지도 않는다.
-3. `memo:delivered` 한 건으로 보낸다. 송신이 던지거나 `sendToCharacter`가 `true`를 돌려주지 않으면(바인딩·소켓 없음은 `false`) 지우지 않는다. link-dead 유예 동안에는 라이브 엔트리가 남아 2의 판정만으로 끊긴 연결을 가르지 못하기 때문이다.
+3. `memo:delivered` 한 건으로 보낸다. 송신이 던지거나 `sendToCharacter`가 `true`를 돌려주지 않으면 지우지 않는다. link-dead 유예 동안에는 라이브 엔트리가 남아 2의 판정만으로 끊긴 연결을 가르지 못하기 때문이다. 바인딩이나 소켓이 없을 때, 그리고 `safeSend`가 이벤트를 버렸을 때(소켓이 열려 있지 않음, 송신 버퍼 상한 초과, 동기 전송 오류) `false`다.
 4. 보낸 `_id`만 지운다. 조회 뒤 들어온 메모는 남는다.
 
 오류는 로그만 남기고 편지 알림을 막지 않는다. 아래 [알려진 한계](#메모-알려진-한계)를 빼면 전달은 최소 한 번이다. 송신 뒤 삭제 전에 프로세스가 죽거나 곧바로 다시 접속하면 같은 메모가 한 번 더 보일 수 있다. 남은 메모는 다음 새 배치 때 전달한다.
@@ -242,8 +242,8 @@ memo:delivered { memos: { sender, sentAt, text }[] }    // 1~40건, 남긴 순. 
 | `memos` | `{_id: string, schemaVersion: 1, recipientId, senderId, senderName, sentAt: Date, text: string}` | `{recipientId:1, sentAt:1, _id:1}` | `insertOne`·`deleteMany({recipientId, _id: {$in: ids}})`, 즉시 await |
 
 - 경계 스키마는 구조와 길이(본문 1~80바이트, 이름 1~40자)만 보고 금지 문자는 보지 않는다(#338). 송출 때 `toMemoView`가 다시 정규화한다.
-- 필터에는 서버가 만든 `recipientId`와 `_id` 목록만 넣는다.
-- 상한: 쓰기 20건(`MEMO_INBOX_MAX`, 근사 — 서로 다른 보낸이가 동시에 남기면 넘을 수 있다), 읽기 40건(`MEMO_READ_LIMIT`), 본문 80바이트(`MEMO_LINE_MAX_BYTES`).
+- 필터에는 서버가 만든 `recipientId`·`senderId`와 `_id` 목록만 넣는다.
+- 상한: 쓰기는 받는 사람당 20건(`MEMO_INBOX_MAX`, 근사 — 서로 다른 보낸이가 동시에 남기면 넘을 수 있다), 그중 같은 보낸이는 5건(`MEMO_PER_SENDER_MAX`, 캐릭터 id 기준이고 자기 자신에게 남기는 메모도 센다), 읽기 40건(`MEMO_READ_LIMIT`), 본문 80바이트(`MEMO_LINE_MAX_BYTES`).
 - 삭제된 캐릭터 앞 메모는 정리하지 않는다.
 
 ### 메모 입력란·표시
@@ -266,7 +266,7 @@ memo:delivered { memos: { sender, sentAt, text }[] }    // 1~40건, 남긴 순. 
 |---|---|---|
 | 저장 단위 | 받는 사람 이름 파일에 덧붙임 | 문서 하나, 받는 사람 `_id` 참조. 이름이 경로에 닿지 않는다 |
 | 빈 본문 거부 | 파일을 먼저 만들고 닫지 않는다 | 판정을 마친 뒤 삽입한다 |
-| 상한 | 없음 | 받는 사람당 20건(근사), 읽기 40건 |
+| 상한 | 없음 | 받는 사람당 20건(근사), 그중 같은 보낸이는 5건, 읽기 40건 |
 | 길이 판정 | 이름 뒤 연속 공백·서수·앞 공백까지 센다 | 이름 폭 + 1 + 정규화한 본문 폭 |
 | 앞 공백 줄 | 본문에 받는 사람 이름이 들어간다 | 줄을 trim하므로 들어가지 않는다 |
 | 본문 문자 | 원문 그대로(제어문자·ANSI 포함) | `normalizeChatText` |
@@ -277,7 +277,9 @@ memo:delivered { memos: { sender, sentAt, text }[] }    // 1~40건, 남긴 순. 
 
 ### 메모 알려진 한계
 
-- **버려진 송신**: `sendToCharacter`의 `true`는 소켓에 넘겼다는 뜻이다. 소켓이 열려 있지 않거나(닫히는 중인 CLOSING 등) 송신 버퍼가 `WS_MAX_BUFFERED_BYTES`를 넘어 `plugin.ts`의 `safeSend`가 이벤트를 버리면 호출부는 알 수 없고, 그 메모는 보이지 않은 채 지워진다. 전송 중 오류도 같다. 버려진 송신을 막으려면 `safeSend`가 결과를 돌려줘야 하고, 비동기 전송 오류까지 막으려면 전송 완료를 확인한 뒤 지워야 한다.
+- **보낸 뒤의 유실**: `sendToCharacter`의 `true`는 소켓에 넘겼다는 뜻이고 도착했다는 뜻이 아니다. 넘긴 뒤 콜백으로 오는 비동기 전송 오류와 네트워크 유실은 여전히 알 수 없어 그 메모는 보이지 않은 채 지워진다. 막으려면 클라이언트의 수신 확인이 필요하고 와이어가 바뀐다.
+- **재연결**: 끊긴 세션의 재연결은 새 배치가 아니라 메모를 다시 보내지 않는다. 버려진 송신으로 남은 메모는 그다음 새 배치 때 전달된다.
+- **여러 캐릭터**: 보낸이별 상한은 캐릭터 단위다. 한 사람이 캐릭터를 네 개 이상 쓰면 남의 메모함을 채울 수 있다.
 - **읽지 못하는 문서**: 경계 스키마에 맞지 않는 `memos` 문서가 한 건이라도 있으면 그 받는 사람의 전달 전체가 실패하고, 사용자가 비울 방법이 없다. 쓰기 전에 같은 스키마로 검증하므로 지금은 생기지 않지만, 스키마 버전이나 상한을 바꿀 때는 기존 문서를 옮기거나 지운다.
 
 ### 메모 결정
@@ -287,10 +289,10 @@ memo:delivered { memos: { sender, sentAt, text }[] }    // 1~40건, 남긴 순. 
 | 범위(D1·D8·D9) | 남기기와 접속 때 전달만 옮긴다. 실시간 알림·읽기·개별 삭제·접속 실패 기록은 없다 | 원본 메모 기능의 전부다. 포트 인증에는 캐릭터 암호 흐름이 없다 |
 | 판정 순서·원본 결함(D2·D10) | 원본 순서와 문구를 지키고, 빈 파일·기술자 누수·무응답은 재현하지 않는다 | 파일 I/O 결함은 문서 단위 저장이 없앤다 |
 | 저장 모델(D3) | 새 `memos` 컬렉션, `mails`와 공유하지 않는다 | `편지삭제`가 메모까지 지우고, 우편 스키마를 바꿔야 한다 |
-| 상한(D4) | 20건·40건·80바이트 | 원본은 디스크를 끝없이 채울 수 있었다. 숫자는 우편과 맞춘다 |
+| 상한(D4) | 받는 사람당 20건, 같은 보낸이 5건, 읽기 40건, 본문 80바이트. 받는 사람당 상한을 먼저 본다 | 원본은 디스크를 끝없이 채울 수 있었다. 20건·40건은 우편과 맞추고 80바이트는 원본(W4)이다. 보낸이별 상한이 없으면 한 사람이 20건을 채워 다른 사람의 메모를 막는다. 5건이면 다 채우는 데 네 명이 필요하고, 짧은 용건을 나눠 적기에 충분하다 |
 | 길이 판정(D5) | 서버가 판정하고 입력란은 자르기만 한다 | "없는 사람 + 긴 본문"이 원본처럼 W3으로 끝나야 한다 |
 | 정규화(D6) | 입력란·서버·송출이 `normalizeChatText`를 쓰고 저장은 구조·길이만 본다 | 한 줄 본문이라 채팅과 같은 규칙이 맞다 |
-| 전달(D7) | 보낸 `_id`만 지우고, 소켓에 넘기지 못했으면 남긴다 | 드문 중복이 유실보다 낫다 |
+| 전달(D7) | 보낸 `_id`만 지우고, 소켓에 넘기지 못했으면 남긴다. 버린 것은 `safeSend`가 결과로 알린다 | 드문 중복이 유실보다 낫다. 호출부가 소켓 상태를 따로 보면 버퍼 상한 규칙이 두 곳에 생긴다 |
 | 색(D11) | 옮기지 않는다 | 이벤트 로그에 행별 색 갈래가 없다 |
 | 와이어(D12·D13) | 새 `memo:` 이름과 새 파일 두 개. 번호는 [`transport-protocol.md`](transport-protocol.md)가 소유한다 | `commands.ts`·`events.ts`가 800줄 상한에 가깝다 |
 | 주입(D14) | `MemoStore`에 이름 조회를 함께 두고 묶음의 선택 필드로 넘긴다 | 필드 하나로 등록과 미등록이 갈린다 |
@@ -304,10 +306,10 @@ memo:delivered { memos: { sender, sentAt, text }[] }    // 1~40건, 남긴 순. 
 | 파일 | 고정하는 것 |
 |---|---|
 | `packages/shared/src/protocol/memoCommands.test.ts`·`.property.test.ts`·`memoEvents.test.ts` | 스키마 경계, 원문 문구, 80바이트 절단이 W4 판정을 바꾸지 않음(property) |
-| `packages/server/src/repo/memoRepository.test.ts` | 실 Mongo: 인덱스, 검증, 정렬·한도, 목록의 `_id`만 삭제 |
-| `packages/server/src/memo/memoService.test.ts`·`.property.test.ts`·`memoStore.test.ts` | 판정 순서, 상한 19/20건, 거부면 삽입 0회(property), 송출 정규화 |
-| `packages/server/src/ws/memoDeps.test.ts`·`handlers/memo.test.ts`·`router.memo.test.ts` | 조립, 레인 포화·저장소 오류·라이브 없음, 묶음이 있을 때만 등록 |
-| `packages/server/src/ws/memoNoticeWiring.test.ts`·`mailNoticeWiring.test.ts` | 보낸 뒤 삭제, 끊긴 소켓이면 남김, 메모 → 편지 순서, 실패 격리 |
+| `packages/server/src/repo/memoRepository.test.ts` | 실 Mongo: 인덱스, 검증, 정렬·한도, 받는 사람·보낸이별 건수, 목록의 `_id`만 삭제 |
+| `packages/server/src/memo/memoService.test.ts`·`.property.test.ts`·`memoStore.test.ts` | 판정 순서, 상한 19/20건, 보낸이별 상한 4/5건, 거부면 삽입 0회(property), 송출 정규화 |
+| `packages/server/src/ws/memoDeps.test.ts`·`handlers/memo.test.ts`·`router.memo.test.ts` | 조립, 레인 포화·저장소 오류·라이브 없음, 잇단 두 명령의 보낸이별 상한, 묶음이 있을 때만 등록 |
+| `packages/server/src/ws/memoNoticeWiring.test.ts`·`mailNoticeWiring.test.ts` | 보낸 뒤 삭제, 끊긴 소켓이나 버려진 송신이면 남김, 끝난 배치의 편지 조회 생략, 메모 → 편지 순서, 실패 격리 |
 | `packages/server/src/ws/memoLiveWorld.integration.test.ts` | 실소켓·실 Mongo: 남기기 → 접속 전달 → 삭제 → 재접속 때 없음, 접속 중 대상, 거부 |
 | `packages/client/src/commandLine/interpretMemoCommand.test.ts`·`.property.test.ts` | 로컬 거부, 원문 본문 읽기, 정규화·절단 |
 | `packages/client/src/components/describeMemoEvent.test.ts`·`EventLog.memo.test.tsx` | 머리줄·본문줄 원문, 서울 시각, 줄바꿈 보존 |
