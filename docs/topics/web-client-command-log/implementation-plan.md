@@ -160,29 +160,30 @@ P-T 밖의 단언이 깨지거나, 다른 제품 코드를 고쳐야 하거나, 
   Refs #459
   ```
 
-### [ ] Story 5: 입력줄과 버튼을 기록에 잇는다
+### [x] Story 5: 입력줄과 버튼을 기록에 잇는다
 
 - **Type**: tdd
 - **Goal**: 친 명령과 버튼으로 한 일이 스펙 §3.2의 때에 한 번씩 남는다(G1).
 - **Tasks**:
-  - [ ] T5.1 — Write failing tests for every path that logs a command
+  - [x] T5.1 — Write failing tests for every path that logs a command
     - 스펙 §3.2의 남기는 경로와 남기지 않는 경우를 모두 본다. 새 파일에 둔다.
-  - [ ] T5.2 — Log typed lines when the queue accepts them
+  - [x] T5.2 — Log typed lines when the queue accepts them
     - `useCommandQueue.ts`가 줄을 받을 때 한 번 부르는 콜백을 더하고 `App.tsx`가 잇는다.
-  - [ ] T5.3 — Log button actions after a successful send
+  - [x] T5.3 — Log button actions after a successful send
     - `useGameActions.ts`가 누른 순간의 스냅샷에서 이름과 목록을 찾아 Story 3의 함수로 글을 만든다. 보내는 프레임은 바꾸지 않는다.
-  - [ ] T5.4 — Add an end-to-end test for typed and pressed commands
+  - [x] T5.4 — Add an end-to-end test for typed and pressed commands
     - `packages/client/e2e/commandLog.spec.ts`를 새로 만든다. 친 명령의 줄이 결과 줄보다 앞에 있는지 본다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T5.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 줄임말은 친 글 한 줄만 남고, 글쓰기 줄과 자동으로 보낸 명령은 남지 않는다는 단언이 있다
-  - [ ] 보내기에 실패한 말과 주문은 남지 않고 다시 보내 성공하면 한 줄이라는 단언이 있다
-  - [ ] 목록에서 찾지 못한 대상은 남지 않고 프레임은 나간다는 단언이 있다
-  - [ ] `useGameActions`의 모든 콜백에 로그 줄 단언이 있다
-  - [ ] `commandLog.spec.ts`에 친 명령의 줄이 결과 줄보다 앞에 있다는 단언과, 버튼을 누른 뒤의 명령 줄 단언이 있다
-  - [ ] 보내는 프레임을 보는 기존 단언이 바뀌지 않았다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T5.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 줄임말은 친 글 한 줄만 남고, 글쓰기 줄과 자동으로 보낸 명령은 남지 않는다는 단언이 있다
+  - [x] 보내기에 실패한 말과 주문은 남지 않고 다시 보내 성공하면 한 줄이라는 단언이 있다
+  - [x] 목록에서 찾지 못한 대상은 남지 않고 프레임은 나간다는 단언이 있다
+  - [x] `useGameActions`의 모든 콜백에 로그 줄 단언이 있다
+  - [x] `commandLog.spec.ts`에 친 명령의 줄이 결과 줄보다 앞에 있다는 단언과, 버튼을 누른 뒤의 명령 줄 단언이 있다
+  - [x] 보내는 프레임을 보는 기존 단언이 바뀌지 않았다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 293d81bd0e40f09856c9bd8989b9d449175b7945
 - **Commit**: `feat(client): 친 명령과 버튼으로 한 일을 로그에 남긴다`
   ```
   Refs #459
