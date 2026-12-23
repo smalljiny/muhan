@@ -158,13 +158,15 @@ export function registerWebsocket(
   const wiring =
     liveWorldDeps === undefined
       ? undefined
-      : withEntryWirings(createLiveWorldWiring(liveWorldDeps, {
-          sendToCharacter: createSendToCharacter<WebSocket>({
-            registry,
-            resolveSocket,
-            safeSend,
+      : withEntryWirings(
+          createLiveWorldWiring(liveWorldDeps, {
+            sendToCharacter: createSendToCharacter<WebSocket>({
+              registry,
+              resolveSocket,
+              safeSend,
+            }),
           }),
-        }))
+        )
 
   // 채널 포트 우선순위(explicit > bundle-derived > noop). 묶음 파생 채널은 transport 결합 sendTo가 필요하므로
   // assembleRoomChannelPort에 registry·resolveSocket·safeSend를 넘긴다(위 presence 전송과 같은 결합 함수 사용).

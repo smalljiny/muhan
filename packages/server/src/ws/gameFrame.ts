@@ -15,8 +15,7 @@ import {
 import type { SessionAuthPort } from '../auth/sessionAuthPort.js'
 import type { PermissionPort } from './permissionPort.js'
 import { buildSessionLiveWorld, type LiveWorldBinding } from './liveWorldBinding.js'
-import type { SessionRegistry } from './sessionRegistry.js'
-import type { createResolveDisconnect } from './resolveDisconnect.js'
+import type { SessionRegistry, TerminateCallback } from './sessionRegistry.js'
 import { endSessionOnFarewell } from './sessionQuit.js'
 import type { SessionLifecycle } from './sessionLifecycle.js'
 
@@ -83,7 +82,7 @@ export interface FrameProcessorDeps {
   sessionAuth: SessionAuthPort
   registry: Pick<SessionRegistry, 'get'>
   lifecycle: Pick<SessionLifecycle, 'enterWorld'>
-  resolveDisconnect: ReturnType<typeof createResolveDisconnect>
+  resolveDisconnect: TerminateCallback
   commandRegistry: ReturnType<typeof createCommandRegistry>
   permissionPort: PermissionPort
   liveWorld: LiveWorldBinding | undefined
