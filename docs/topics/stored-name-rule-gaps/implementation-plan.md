@@ -94,22 +94,23 @@ P-T에 없는 기존 단언이 깨지거나, P-F 파일을 고쳐야 하거나, 
   Refs #392
   ```
 
-### [ ] Story 2: 메모 보낸이 이름을 정리해 보낸다
+### [x] Story 2: 메모 보낸이 이름을 정리해 보낸다
 
 - **Type**: tdd
 - **Goal**: 메모와 우편이 같은 함수로 보낸이 이름을 정리한다(G4, G5, 스펙 §3.3).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for the memo sender name
+  - [x] T2.1 — Write failing tests for the memo sender name
     - `$S/memo/memoService.senderName.test.ts`(새 파일). `mailService.senderName.test.ts`와 같은 사례를 `toMemoView`에 돌리고 결과가 `memo:delivered` 스키마를 통과하는지 본다. 이름이 깨진 메모와 정상 메모가 함께 있으면 둘 다 나간다.
     - `$H/protocol/memoEvents.test.ts`의 `sender 금지 문자`를 뒤집는다.
-  - [ ] T2.2 — Share the sender name projection
+  - [x] T2.2 — Share the sender name projection
     - 우편의 `toSenderName`과 "누군가"를 서버의 새 파일(`$S/character/`는 P-F이므로 `$S/mail/senderName.ts`)로 옮기고 `mailService.ts`와 `memoService.ts`가 함께 쓴다. 우편의 기존 테스트는 고치지 않는다.
     - `$H/protocol/memoEvents.ts`의 `sender`에 이름 금지 문자 검사를 더하고 주석을 고친다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/memo src/mail` exit 0
-  - [ ] `git diff --exit-code "$MB" -- packages/server/src/mail/mailService.senderName.test.ts packages/server/src/mail/mailService.test.ts` exit 0
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/memo src/mail` exit 0
+  - [x] `git diff --exit-code "$MB" -- packages/server/src/mail/mailService.senderName.test.ts packages/server/src/mail/mailService.test.ts` exit 0
+  - [x] P-F·P-L 통과
+- **Done**: 13b312cafd45fec96df0d3522bfddac2a6e497c3
 - **Commit**: `fix(server): 메모의 보낸이 이름에서 금지 문자를 지우고 보낸다`
   ```
   우편과 게시판은 보낸이 이름을 정리하는데 메모만 저장된 값을 그대로 보냈다.

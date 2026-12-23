@@ -16,7 +16,7 @@ function label(ch: string): string {
   return `U+${(ch.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}`
 }
 
-// 새로 막는 범위의 양 끝과 가운데 대표, 마지막은 점자 빈칸(DI가 아님).
+// 새로 막는 범위의 양 끝과 가운데 대표, 점자 빈칸(DI가 아님), 거의 보이지 않는 문자.
 const NEW_NAME_FORBIDDEN: readonly string[] = [
   '\u034F',
   '\u17B4',
@@ -38,6 +38,16 @@ const NEW_NAME_FORBIDDEN: readonly string[] = [
   '\u{E0100}',
   '\u{E0FFF}',
   '\u2800',
+  // 글자 모양이 없거나 거의 없는 문자(stored-name-rule-gaps 스펙 §3.1). DI도 공백도 아니다.
+  '\uFFF9',
+  '\uFFFB',
+  '\uFFFC',
+  '\u{110BD}',
+  '\u{110CD}',
+  '\u{13430}',
+  '\u{13438}',
+  '\u{13440}',
+  '\u{1D159}',
 ]
 const NEW_ROWS = NEW_NAME_FORBIDDEN.map((ch) => [label(ch), ch] as const)
 
@@ -63,6 +73,26 @@ describe('새 이름 금지 문자', () => {
 
   it.each(NEW_ROWS)('%s는 보이는 글자와 함께면 본문에 남는다', (_name, ch) => {
     expect(normalizeChatText(`가${ch}`)).toBe(`가${ch}`)
+  })
+})
+
+describe('막는 범위 바로 밖의 문자와 보이는 서식 문자', () => {
+  const ALLOWED = [
+    '\uFFFD',
+    '\u{110BC}',
+    '\u{110BE}',
+    '\u{110CC}',
+    '\u{110CE}',
+    '\u{1342F}',
+    '\u{13441}',
+    '\u{1D158}',
+    '\u{1D15A}',
+    '\u0600',
+  ].map((ch) => [label(ch), ch] as const)
+
+  it.each(ALLOWED)('%s는 이름에서 막지도 지우지도 않는다', (_name, ch) => {
+    expect(containsForbiddenNameChars(`가${ch}람`)).toBe(false)
+    expect(stripForbiddenNameChars(`가${ch}람`)).toBe(`가${ch}람`)
   })
 })
 
@@ -110,8 +140,9 @@ describe('짝 없는 서로게이트', () => {
 
 describe('유니코드 속성 드리프트', () => {
   // 실패하면 실행 엔진의 유니코드 버전이 바뀐 것이다 — chatText.ts의 DEFAULT_IGNORABLE_CLASS를 갱신한다.
-  it('이름 금지 집합은 DI·제어문자·줄·문단 구분자·점자 빈칸·짝 없는 서로게이트와 정확히 같다', () => {
-    const expected = /[\p{Default_Ignorable_Code_Point}\p{Cc}\p{Cs}\u2028\u2029\u2800]/u
+  it('이름 금지 집합은 DI·제어문자·줄·문단 구분자·점자 빈칸·거의 보이지 않는 문자·짝 없는 서로게이트와 정확히 같다', () => {
+    const expected =
+      /[\p{Default_Ignorable_Code_Point}\p{Cc}\p{Cs}\u2028\u2029\u2800\uFFF9-\uFFFC\u{110BD}\u{110CD}\u{13430}-\u{13440}\u{1D159}]/u
     const mismatches: string[] = []
     for (let cp = 0; cp <= 0x10ffff; cp += 1) {
       const ch = String.fromCodePoint(cp)
