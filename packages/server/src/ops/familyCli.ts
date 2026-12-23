@@ -48,7 +48,7 @@ type CommandDeps = Pick<FamilyConnection, 'repo' | 'characters'> &
   Pick<FamilyCliDeps, 'now' | 'out'>
 
 /** 종료 코드 — 0 성공, 1 사용법·상태(미리 보기 포함), 2 env·DB(`EXIT_FAILURE`). */
-const EXIT_OK = 0
+export const EXIT_OK = 0
 const EXIT_REJECTED = 1
 
 /**
@@ -86,28 +86,36 @@ function requireReuseWait({ id, updatedAt }: Family, now: Date): void {
 }
 
 /**
- * 두목이 될 캐릭터의 id를 찾는다. `findActiveByName`은 대소문자 후보까지 찾으므로 이름이 완전히 같을
- * 때만 받는다. 다른 패거리의 소속·신청 행이 있으면 거부한다. 첫 글자만 대소문자가 다른 두 캐릭터가
- * 있으면 대문자 쪽이 먼저 잡혀 소문자 쪽은 지정할 수 없다.
+ * 이름이 완전히 같은 캐릭터의 id를 찾는다. `findActiveByName`은 대소문자 후보까지 찾으므로 다시 견준다.
+ * 첫 글자만 대소문자가 다른 두 캐릭터가 있으면 대문자 쪽이 먼저 잡혀 소문자 쪽은 지정할 수 없다.
+ * `missing`은 없을 때 이름 앞에 찍는 말이다.
  */
+export async function requireCharacterId(
+  name: string,
+  characters: Pick<CharacterRepository, 'findActiveByName'>,
+  missing: string,
+): Promise<string> {
+  const found = name === '' ? null : await characters.findActiveByName(name)
+  if (found?.name === name) return found._id
+  const similar = found === null ? '' : ` (대소문자만 다른 이름: ${nameText(found.name)})`
+  return reject(`${missing}: ${nameText(name)}${similar}`)
+}
+
+/** 두목이 될 캐릭터의 id를 찾는다. 다른 패거리의 소속·신청 행이 있으면 거부한다. */
 async function requireBossId(
   name: string,
   familyId: number,
   { repo, characters }: CommandDeps,
 ): Promise<string> {
-  const found = name === '' ? null : await characters.findActiveByName(name)
-  if (found?.name !== name) {
-    const similar = found === null ? '' : ` (대소문자만 다른 이름: ${nameText(found.name)})`
-    return reject(`두목으로 지정할 캐릭터가 없습니다: ${nameText(name)}${similar}`)
-  }
-  const membership = await repo.findMembership(found._id)
+  const bossId = await requireCharacterId(name, characters, '두목으로 지정할 캐릭터가 없습니다')
+  const membership = await repo.findMembership(bossId)
   if (membership !== null && membership.familyId !== familyId) {
     const state = membership.status === 'member' ? '소속' : '신청'
     reject(
       `두목이 ${String(membership.familyId)}번 패거리에 ${state} 중입니다(${nameText(name)}). 그쪽을 먼저 정리하세요`,
     )
   }
-  return found._id
+  return bossId
 }
 
 /**
@@ -131,11 +139,15 @@ type FamilyCounts = Awaited<ReturnType<FamilyRepository['countMemberships']>>
 
 // ── 출력 ────────────────────────────────────────────────────────────────
 
-function printLines(print: (line: string) => void, lines: readonly string[]): void {
+export function printLines(print: (line: string) => void, lines: readonly string[]): void {
   for (const line of lines) print(line)
 }
 
-function preview({ out }: CommandDeps, lines: readonly string[], action: string): number {
+export function preview(
+  { out }: Pick<CommandDeps, 'out'>,
+  lines: readonly string[],
+  action: string,
+): number {
   printLines(out, [...lines, `미리 보기 — ${CONFIRM_FLAG}를 붙이면 ${action}`])
   return EXIT_REJECTED
 }
@@ -349,10 +361,14 @@ const COMMANDS: ReadonlyMap<string, Command> = new Map<string, Command>([
   ],
 ])
 
-/** 사용법과 인자를 보고 실행할 일을 돌려준다. 틀리면 `Rejection`을 던진다. */
-function parseCommand(argv: readonly string[]): { execute: Execute; yes: boolean } {
+/** 하위 명령을 고르고 인자를 `--yes`와 나눈다. 모양이 틀리면 사용법을 담은 `Rejection`을 던진다. */
+export function selectCommand<Selected extends Pick<Command, 'operands' | 'writes'>>(
+  argv: readonly string[],
+  commands: ReadonlyMap<string, Selected>,
+  usage: readonly string[],
+): { command: Selected; operands: readonly string[]; yes: boolean } {
   const [name = '', ...args] = argv
-  const command = COMMANDS.get(name)
+  const command = commands.get(name)
   const yes = args.includes(CONFIRM_FLAG)
   const operands = args.filter((arg) => arg !== CONFIRM_FLAG)
   // 모르는 명령·옵션과 남는 인자는 오타일 수 있어 실행하지 않는다.
@@ -361,13 +377,19 @@ function parseCommand(argv: readonly string[]): { execute: Execute; yes: boolean
     operands.some((arg) => arg.startsWith('--')) ||
     (yes && !command.writes)
   ) {
-    return reject(...USAGE)
+    return reject(...usage)
   }
+  return { command, operands, yes }
+}
+
+/** 사용법과 인자를 보고 실행할 일을 돌려준다. 틀리면 `Rejection`을 던진다. */
+function parseCommand(argv: readonly string[]): { execute: Execute; yes: boolean } {
+  const { command, operands, yes } = selectCommand(argv, COMMANDS, USAGE)
   return { execute: command.parse(operands, yes), yes }
 }
 
 /** 거부면 줄을 찍고 1을 돌려준다. 다른 오류는 그대로 던진다. */
-function reportRejection(error: unknown, err: FamilyCliDeps['err']): number {
+export function reportRejection(error: unknown, err: FamilyCliDeps['err']): number {
   if (!(error instanceof Rejection)) throw error
   printLines(err, error.lines)
   return EXIT_REJECTED

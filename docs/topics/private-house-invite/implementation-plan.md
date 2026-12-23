@@ -209,22 +209,23 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
   Refs #37
   ```
 
-### [ ] Story 6: 입력란의 `초대`
+### [x] Story 6: 입력란의 `초대`
 
 - **Type**: tdd
 - **Goal**: `<이름> 초대`와 `초대`가 `house:invite`로 나간다(G3).
 - **Tasks**:
-  - [ ] T6.1 — Write failing tests for the verb
+  - [x] T6.1 — Write failing tests for the verb
     - 인자 수 0, 1, 2 이상과 40자를 넘는 이름을 본다. 임의의 줄에 대한 property 테스트를 둔다(`interpretMarriageCommand.property.test.ts` 선례).
-  - [ ] T6.2 — Interpret the verb
+  - [x] T6.2 — Interpret the verb
     - `packages/client/src/commandLine/interpretHouseCommand.ts`를 만들어 `interpretCommandLine.ts`의 `invite`에 잇는다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T6.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 인자가 하나일 때만 이름을 싣고, 없거나 둘 이상이면 빈 `target`이라는 단언이 있다
-  - [ ] 40자를 넘는 이름은 보내지 않고 스펙 표 5번의 문구로 거부한다는 단언이 있다
-  - [ ] 해석한 명령이 언제나 와이어 스키마를 통과한다는 property 단언이 있다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T6.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 인자가 하나일 때만 이름을 싣고, 없거나 둘 이상이면 빈 `target`이라는 단언이 있다
+  - [x] 40자를 넘는 이름은 보내지 않고 스펙 표 5번의 문구로 거부한다는 단언이 있다
+  - [x] 해석한 명령이 언제나 와이어 스키마를 통과한다는 property 단언이 있다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: fbcb029f4ea780f26c3c7374ca968c66666b807f
 - **Commit**: `feat(client): 입력란에서 초대를 받는다`
   ```
   Refs #37

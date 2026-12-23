@@ -25,7 +25,7 @@ export const USAGE = [
   '--yes가 없으면 미리 보기만 한다(종료 코드 1).',
 ] as const
 
-/** 입력이나 현재 상태 때문에 명령을 거부한다. `familyCli.ts`가 줄을 stderr에 찍고 1로 끝낸다. */
+/** 입력이나 현재 상태 때문에 명령을 거부한다. `reportRejection`이 줄을 stderr에 찍고 1로 끝낸다. */
 export class Rejection extends Error {
   constructor(readonly lines: readonly string[]) {
     super(lines.join('\n'))
@@ -49,7 +49,7 @@ export const parseSubsidy = (raw: string): number =>
   parseInteger(raw, '보조금은', 0, FAMILY_SUBSIDY_UNITS_MAX)
 
 /** 이름 자리에 잘못 넣은 접속 문자열을 거부한다. 비밀번호가 들어 있을 수 있어 넣은 값을 찍지 않는다. */
-function rejectConnectionString(raw: string): void {
+export function rejectConnectionString(raw: string): void {
   if (containsConnectionScheme(raw)) reject('이름 자리에 접속 문자열을 넣을 수 없습니다')
 }
 
