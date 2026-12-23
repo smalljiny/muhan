@@ -304,12 +304,12 @@ describe('경비 게이트 (9)', () => {
   const guardExit = () => makeExit([XPGUAR])
   const guard = (name: string, ...extra: number[]) =>
     makeMonster(name, { flags: flagsHex(MPGUAR, ...extra) })
-  const blocked = (name: string) => ({ ok: false, reason: `${name}이(가) 당신의 길을 막습니다` })
+  const blocked = (subject: string) => ({ ok: false, reason: `${subject} 당신의 길을 막습니다` })
   const invisible = flagsHex(PINVIS)
 
   it('XPGUAR 출구 + MPGUAR 몬스터 + PINVIS 없음 + class < SUB_DM이면 거부한다', () => {
     const input = baseInput({ exit: guardExit(), sourceRoom: sourceWith(guard('문지기')) })
-    expect(evaluateMoveGates(input)).toEqual(blocked('문지기'))
+    expect(evaluateMoveGates(input)).toEqual(blocked('문지기가'))
   })
 
   it('PINVIS 있음 + MDINVI 없는 몬스터면 통과한다', () => {
@@ -327,12 +327,12 @@ describe('경비 게이트 (9)', () => {
       sourceRoom: sourceWith(guard('문지기', MDINVI)),
       actor: withActor({ flags: invisible }),
     })
-    expect(guardGate(input)).toEqual(blocked('문지기'))
+    expect(guardGate(input)).toEqual(blocked('문지기가'))
   })
 
   it('PINVIS 없음 + MDINVI 몬스터면 거부한다', () => {
     const input = baseInput({ exit: guardExit(), sourceRoom: sourceWith(guard('문지기', MDINVI)) })
-    expect(guardGate(input)).toEqual(blocked('문지기'))
+    expect(guardGate(input)).toEqual(blocked('문지기가'))
   })
 
   it('class = SUB_DM이면 PINVIS 없음·MDINVI 있음 모두 통과하고, SUB_DM-1은 거부한다', () => {
@@ -340,7 +340,7 @@ describe('경비 게이트 (9)', () => {
     const at = (cls: number) =>
       guardGate(baseInput({ exit: guardExit(), sourceRoom, actor: withActor({ class: cls }) }))
     expect(at(COMBAT_SUB_DM)).toEqual({ ok: true })
-    expect(at(COMBAT_SUB_DM - 1)).toEqual(blocked('문지기'))
+    expect(at(COMBAT_SUB_DM - 1)).toEqual(blocked('문지기가'))
     const plain = guardGate(
       baseInput({
         exit: guardExit(),
@@ -362,7 +362,7 @@ describe('경비 게이트 (9)', () => {
 
   it('경비 몬스터가 둘이고 PINVIS 없음이면 첫 MPGUAR 몬스터 이름이 나온다', () => {
     const sourceRoom = sourceWith(makeMonster('쥐'), guard('갑'), guard('을', MDINVI))
-    expect(guardGate(baseInput({ exit: guardExit(), sourceRoom }))).toEqual(blocked('갑'))
+    expect(guardGate(baseInput({ exit: guardExit(), sourceRoom }))).toEqual(blocked('갑이'))
   })
 
   it('경비 몬스터가 둘이고 PINVIS 있음이면 MDINVI가 있는 첫 MPGUAR 몬스터 이름이 나온다', () => {
@@ -372,7 +372,7 @@ describe('경비 게이트 (9)', () => {
       sourceRoom,
       actor: withActor({ flags: invisible }),
     })
-    expect(guardGate(input)).toEqual(blocked('을'))
+    expect(guardGate(input)).toEqual(blocked('을이'))
   })
 })
 
@@ -590,7 +590,7 @@ describe('게이트 검사 순서 (§3.3)', () => {
     const result = evaluateMoveGates(
       baseInput({ sourceRoom, exit: makeExit([XPGUAR, XMALES]), actor: withActor({ gender: 2 }) }),
     )
-    expect(result).toEqual({ ok: false, reason: '문지기이(가) 당신의 길을 막습니다' })
+    expect(result).toEqual({ ok: false, reason: '문지기가 당신의 길을 막습니다' })
   })
 
   it('성별과 무소지가 동시 성립하면 성별(10·11)이 무소지(12)보다 먼저 거부한다', () => {
@@ -608,7 +608,7 @@ describe('게이트 검사 순서 (§3.3)', () => {
     const result = evaluateMoveGates(
       baseInput({ sourceRoom, exit: makeExit([XPGUAR]), targetRoom: targetWithLevels(99, 0) }),
     )
-    expect(result).toEqual({ ok: false, reason: '문지기이(가) 당신의 길을 막습니다' })
+    expect(result).toEqual({ ok: false, reason: '문지기가 당신의 길을 막습니다' })
   })
 })
 

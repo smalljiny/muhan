@@ -76,7 +76,7 @@ describe('App 몬스터 상점 명령', () => {
     // logRowCode는 행이 없으면 던지므로 존재와 공백 미보존을 함께 단정한다.
     expect(
       logRowCode(
-        '당신은 문주에게 30냥을 줍니다. 문주이(가) "고맙습니다. 여기 단검이(가) 있습니다."라고 말합니다.',
+        '당신은 문주에게 30냥을 줍니다. 문주가 "고맙습니다. 여기 단검이 있습니다."라고 말합니다.',
       ).style.whiteSpace,
     ).toBe('')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -104,7 +104,7 @@ describe('App 몬스터 상점 명령', () => {
     })
 
     expect(
-      screen.getByText('무한도사이(가) 문주에게 단검을(를) 구입할 돈 30냥을 줍니다.'),
+      screen.getByText('무한도사가 문주에게 단검을 구입할 돈 30냥을 줍니다.'),
     ).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('그런 사람은 없습니다.')
   })

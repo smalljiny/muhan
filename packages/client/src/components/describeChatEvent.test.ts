@@ -17,12 +17,12 @@ describe('describeChatEvent — 이야기', () => {
 
   it('chat:told는 발신자 이름으로 수신 문장을 쓴다', () => {
     const event: ServerEvent = { type: 'chat:told', speakerName: '철수', text: '안녕' }
-    expect(describeChatEvent(event)).toBe('철수이(가) 당신에게 "안녕"라고 이야기합니다.')
+    expect(describeChatEvent(event)).toBe('철수가 당신에게 "안녕"라고 이야기합니다.')
   })
 
   it('chat:told의 발신자가 가려지면(null) 누군가로 쓴다', () => {
     const event: ServerEvent = { type: 'chat:told', speakerName: null, text: '안녕' }
-    expect(describeChatEvent(event)).toBe('누군가이(가) 당신에게 "안녕"라고 이야기합니다.')
+    expect(describeChatEvent(event)).toBe('누군가가 당신에게 "안녕"라고 이야기합니다.')
   })
 })
 

@@ -53,7 +53,7 @@ test('물약 마시기: 소지품 패널 마셔 버튼으로 마시면 소비 �
       timeout: STEP_TIMEOUT,
     })
     // 소비 문구(magic1.c:651, item:consumed drink) — 이벤트 로그.
-    await expect(eventLog).toContainText(`당신은 ${POTION_NAME}을(를) 먹었습니다.`, {
+    await expect(eventLog).toContainText(`당신은 ${POTION_NAME}을 먹었습니다.`, {
       timeout: STEP_TIMEOUT,
     })
     // 충전 1 → 0이라 파괴되어 inventory:removed가 소지품에서 뺀다.

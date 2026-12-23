@@ -402,7 +402,7 @@ describe('App', () => {
 
       const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
       expect(
-        log.getByText('당신은 37냥을(를) 줍습니다. 당신은 이제 537냥을 갖고 있습니다.'),
+        log.getByText('당신은 37냥을 줍습니다. 당신은 이제 537냥을 갖고 있습니다.'),
       ).toBeInTheDocument()
     })
 

@@ -93,7 +93,7 @@ describe('describeLookEvent 방(room) — display_rom 줄 순서(P3)', () => {
       '무한도사, 나그네님이 서 있습니다.',
       '노동자',
       '노동자',
-      '단검, 횃불이(가) 놓여져 있습니다.',
+      '단검, 횃불이 놓여져 있습니다.',
     ])
   })
 
@@ -125,9 +125,7 @@ describe('describeLookEvent 방(room) — display_rom 줄 순서(P3)', () => {
   })
 
   it('몬스터가 없으면 몬스터 줄이 없다', () => {
-    expect(lines(roomLook({ creatures: [] })).slice(5)).toEqual([
-      '단검, 횃불이(가) 놓여져 있습니다.',
-    ])
+    expect(lines(roomLook({ creatures: [] })).slice(5)).toEqual(['단검, 횃불이 놓여져 있습니다.'])
   })
 
   it('아이템이 없으면 아이템 줄을 생략한다', () => {
@@ -191,11 +189,11 @@ describe('describeLookEvent 아이템(item) — command2.c:121-157', () => {
   })
 
   it.each([
-    ['sharp', "장검은(는) 매우 날카로운 '도'입니다."],
-    ['thrust', "장검은(는) 매우 공격적인 '검'입니다."],
-    ['pole', "장검은(는) 날이 바짝 선 '창'입니다."],
-    ['blunt', "장검은(는) 매우 위력적인 '봉'입니다."],
-    ['missile', "장검은(는) 매우 강력하게 보이는 '궁'입니다."],
+    ['sharp', "장검은 매우 날카로운 '도'입니다."],
+    ['thrust', "장검은 매우 공격적인 '검'입니다."],
+    ['pole', "장검은 날이 바짝 선 '창'입니다."],
+    ['blunt', "장검은 매우 위력적인 '봉'입니다."],
+    ['missile', "장검은 매우 강력하게 보이는 '궁'입니다."],
   ] as const)('무기 종류 %s → %s(c2:141-147)', (weaponClass, expected) => {
     expect(lines(itemLook({ weaponClass }))[1]).toBe(expected)
   })
@@ -220,7 +218,7 @@ describe('describeLookEvent 아이템(item) — command2.c:121-157', () => {
       '특별한 점이 없습니다.',
       '푸른 광채가 뻗어 나오고 있습니다.',
       '내용물: 사과.',
-      "장검은(는) 매우 날카로운 '도'입니다.",
+      "장검은 매우 날카로운 '도'입니다.",
       '그것은 곧 부서질것 같습니다.',
     ])
   })
@@ -229,7 +227,7 @@ describe('describeLookEvent 아이템(item) — command2.c:121-157', () => {
 describe('describeLookEvent 생물(creature) — command2.c:162-266', () => {
   it('몬스터 기본: 첫 줄(c2:174)·묘사(c2:185)·consider 0(creature.c:685)', () => {
     expect(lines(creatureLook())).toEqual([
-      '당신은 노동자을(를) 봅니다.',
+      '당신은 노동자를 봅니다.',
       '억세보이는 노동자가 서있습니다.',
       '그는 당신과 꼭 맞는 상대입니다!',
     ])
@@ -253,7 +251,7 @@ describe('describeLookEvent 생물(creature) — command2.c:162-266', () => {
       description: '',
       consider: null,
     })
-    expect(lines(player)).toEqual(['당신은 무한도사을(를) 봅니다.', '그녀는 서 있습니다.'])
+    expect(lines(player)).toEqual(['당신은 무한도사를 봅니다.', '그녀는 서 있습니다.'])
   })
 
   it('광채 red·blue(c2:194-199)', () => {
@@ -279,10 +277,10 @@ describe('describeLookEvent 생물(creature) — command2.c:162-266', () => {
     expect(lines(creatureLook({ angry: true }))[2]).toBe('그는 당신에게 매우 화가 난것 같습니다.')
   })
 
-  it('교전 you(c2:221)·name(c2:224, `와(과)` 병기)', () => {
+  it('교전 you(c2:221)·name(c2:224, 이름에 맞는 `과/와`)', () => {
     expect(lines(creatureLook({ fighting: { you: true } }))[2]).toBe('그는 당신과 싸우고 있습니다.')
     expect(lines(creatureLook({ fighting: { name: '무한도사' } }))[2]).toBe(
-      '그는 무한도사와(과) 싸우고 있습니다.',
+      '그는 무한도사와 싸우고 있습니다.',
     )
   })
 
@@ -342,7 +340,7 @@ describe('describeLookEvent 생물(creature) — command2.c:162-266', () => {
       equipment: [{ slot: 17, name: '방패' }],
     })
     expect(lines(event)).toEqual([
-      '당신은 노동자을(를) 봅니다.',
+      '당신은 노동자를 봅니다.',
       '억세보이는 노동자가 서있습니다.',
       '그에게서 붉은 광채가 뻗어 나오고 있습니다.',
       '그는 죽기 직전입니다.',
@@ -358,19 +356,19 @@ describe('describeLookEvent 관찰 통지(info:observed)', () => {
   it('mirror면 거울 문구(c2:171)', () => {
     expect(
       describeLookEvent({ type: 'info:observed', actor: '용사', mirror: true, target: null }),
-    ).toBe('용사이(가) 거울을 들고 자신을 바라 봅니다.')
+    ).toBe('용사가 거울을 들고 자신을 바라 봅니다.')
   })
 
-  it('target이 있으면 `{actor}이(가) {target}을(를) 봅니다.`(c2:176·239)', () => {
+  it('target이 있으면 `{actor}이/가 {target}을/를 봅니다.`(c2:176·239)', () => {
     expect(
       describeLookEvent({ type: 'info:observed', actor: '용사', mirror: false, target: '노동자' }),
-    ).toBe('용사이(가) 노동자을(를) 봅니다.')
+    ).toBe('용사가 노동자를 봅니다.')
   })
 
   it('거울이 아닌데 target이 null이면 가려진 대상을 "누군가"로 쓴다(crt_str, misc.c:138-140)', () => {
     expect(
       describeLookEvent({ type: 'info:observed', actor: '용사', mirror: false, target: null }),
-    ).toBe('용사이(가) 누군가을(를) 봅니다.')
+    ).toBe('용사가 누군가를 봅니다.')
   })
 })
 

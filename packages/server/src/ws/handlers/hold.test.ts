@@ -243,7 +243,7 @@ describe('createHoldHandler — 규칙 거부(상관 키 반향, 상태 불변)'
       'class(이름 보간)',
       BY_NAME,
       { inventory: [spare(), torch({ flags: F_SET(NO_FLAGS, OCLSEL) })] },
-      '횃불은(는) 당신의 직업에 맞지 않습니다.',
+      '횃불은 당신의 직업에 맞지 않습니다.',
     ],
     [
       'not-found(이름 지목 실패)',

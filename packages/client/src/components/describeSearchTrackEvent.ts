@@ -2,8 +2,9 @@
 // describeEvent.ts가 800줄 상한에 가까워 이 모듈로 뺐다. describeEvent는 위임만 한다.
 //
 // 원본 command5.c search(:549-641)·command4.c track(:881-930)의 문구다. 물건·몬스터·사람 이름의 조사는
-// `을(를)`로 병기한다. 찾은 사람은 원본 `%S`라 `님`이 없고, 관찰자 행위자는 원본 `%M`이라 `<이름>님`에
+// 받침에 맞춰 `을/를`에서 고른다. 찾은 사람은 원본 `%S`라 `님`이 없고, 관찰자 행위자는 원본 `%M`이라 `<이름>님`에
 // 조사 `이`를 고정한다. 원본은 찾을 때마다 한 줄씩 print하지만 포트는 한 이벤트의 finds를 `\n`으로 잇는다.
+import { withJosa } from 'shared/naming'
 import type { ServerEvent } from 'shared/protocol'
 
 type SearchFind = Extract<ServerEvent, { type: 'world:searched' }>['finds'][number]
@@ -23,11 +24,11 @@ function describeFind(find: SearchFind): string {
       return `출구를 찾았습니다: ${find.name}.`
     case 'item':
       // command5.c:607
-      return `당신은 ${find.name}을(를) 찾았습니다.`
+      return `당신은 ${withJosa(find.name, '을/를')} 찾았습니다.`
     case 'player':
     case 'creature':
       // command5.c:618 · command5.c:628
-      return `당신은 숨어있는 ${find.name}을(를) 찾아내었습니다.`
+      return `당신은 숨어있는 ${withJosa(find.name, '을/를')} 찾아내었습니다.`
   }
 }
 

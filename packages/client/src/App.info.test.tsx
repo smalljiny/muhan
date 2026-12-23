@@ -51,7 +51,7 @@ describe('App 정보 명령', () => {
       perClass: null,
     })
 
-    expect(logRowCode('장검은(는) 12 레벨부터 무장할 수 있습니다.')).toBeInTheDocument()
+    expect(logRowCode('장검은 12 레벨부터 무장할 수 있습니다.')).toBeInTheDocument()
   })
 
   it('상태 입력은 info:query{status}를 보내고, 결과 행에 hp-bar-<tier> 클래스와 막대가 보인다', async () => {
@@ -140,7 +140,7 @@ describe('App 정보 명령', () => {
         '[ 출구 : 북 ]',
         '무한도사님이 서 있습니다.',
         '노동자',
-        '단검이(가) 놓여져 있습니다.',
+        '단검이 놓여져 있습니다.',
       ].join('\n'),
     )
     expect(code).toHaveStyle({ whiteSpace: 'pre-wrap' })

@@ -116,7 +116,7 @@ describe('App 전투 로그 분리', () => {
 
   const ATTACKED_TEXT = '[전투] 당신 → 생쥐 · 피해 5'
   const MAGIC_CAST_TEXT = '당신은 화염 주문을 자신에게 겁니다. 주술이 7만큼의 피해를 주었습니다.'
-  const GOT_GOLD_TEXT = '당신은 37냥을(를) 줍습니다. 당신은 이제 537냥을 갖고 있습니다.'
+  const GOT_GOLD_TEXT = '당신은 37냥을 줍습니다. 당신은 이제 537냥을 갖고 있습니다.'
   const CHAT_SAID_TEXT = '[말] 가람: 반가워'
 
   it('전투 대상 이벤트는 전투 로그에만, 나머지는 이벤트 로그에만 그린다', () => {
@@ -153,7 +153,7 @@ describe('App 전투 로그 분리', () => {
     })
 
     const combatLog = within(screen.getByRole('log', { name: '전투 로그' }))
-    expect(combatLog.getByText('들쥐이(가) 당신을 공격합니다.')).toBeInTheDocument()
+    expect(combatLog.getByText('들쥐가 당신을 공격합니다.')).toBeInTheDocument()
   })
 
   it('스탯 → 방 → 행동 → 주문 입력 → 말 입력 → 전투 로그 → 이벤트 로그 → 보내기 순서로 놓는다', () => {

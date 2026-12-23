@@ -259,13 +259,13 @@ describe('createWieldHandler — 규칙 거부(상관 키 반향, 상태 불변)
         inventory: [spare(), sword({ flags: F_SET(NO_FLAGS, ONOFEM) })],
         character: { gender: FEMALE },
       },
-      '장검은(는) 남자들만 무장할 수 있습니다.',
+      '장검은 남자들만 무장할 수 있습니다.',
     ],
     [
       'occupied(점유물 보간)',
       BY_NAME,
       { inventory: [dagger(), spare(), sword()] },
-      '당신은 이미 단검을(를) 무장하고 있습니다.',
+      '당신은 이미 단검을 무장하고 있습니다.',
     ],
     [
       'bound-other(고정 문구)',
@@ -317,7 +317,7 @@ describe('createWieldHandler — 규칙 거부(상관 키 반향, 상태 불변)
       {
         type: 'error',
         code: 'rule_rejected',
-        message: '당신은 이미 단검을(를) 무장하고 있습니다.',
+        message: '당신은 이미 단검을 무장하고 있습니다.',
         correlationId: 'c1',
       },
     ])

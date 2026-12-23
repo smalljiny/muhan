@@ -118,7 +118,7 @@ const REJECT_CASES: readonly RejectCase[] = [
         creatures: [makeCreature('m-1', '문지기', { flags: flagsHex(MGUARD) })],
       }),
     target: '동전',
-    message: '문지기이(가) 당신이 어떤것을 줍는 것을 방해합니다.',
+    message: '문지기가 당신이 어떤것을 줍는 것을 방해합니다.',
   },
   {
     label: 'blind',

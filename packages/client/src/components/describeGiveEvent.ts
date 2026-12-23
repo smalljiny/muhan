@@ -2,13 +2,14 @@
 // describeEvent.ts가 800줄 상한에 가까워 이 모듈로 뺐다. describeEvent는 위임만 한다.
 //
 // 사람 이름에는 원본 `%M`(crt_str) 출력대로 `님`을 붙인다 — `님`이 받침 ㅁ이라 뒤 조사가 `이`·`에게`로 정해진다.
-// 몬스터 받는이는 이름 그대로 쓰고(`에게`는 받침과 무관하다), 물건 이름의 조사는 describeItemEvent 관례대로
-// `을(를)`로 병기한다. 원문이 고정 조사를 쓰는 `<N>냥을`은 그대로 둔다. 끝 마침표는 원문대로 보존한다.
+// 몬스터 받는이는 이름 그대로 쓰고(`에게`는 받침과 무관하다), 물건 이름의 조사는 받침에 맞춰
+// `을/를`에서 고른다. 원문이 고정 조사를 쓰는 `<N>냥을`은 그대로 둔다. 끝 마침표는 원문대로 보존한다.
 //
 // item:given(본인): `당신은 <받는이>에게 <목적어>`
 // item:received(받는 사람): `<주는이>님이 당신에게 <목적어>` — giverName null(투명한 주는 사람)은 `누군가가`
 // item:giveObserved(관찰자): `<주는이>님이 <받는이>에게 <목적어>`
-// <목적어>는 물건이면 `<물건>을(를) 줍니다.`, 금화면 `<N>냥을 주었습니다.`다.
+// <목적어>는 물건이면 `<물건>을/를 줍니다.`, 금화면 `<N>냥을 주었습니다.`다.
+import { withJosa } from 'shared/naming'
 import type { ServerEvent } from 'shared/protocol'
 
 type GiveEvent = Extract<
@@ -40,6 +41,6 @@ function recipientText(name: string, kind: RecipientKind): string {
 // 스키마가 itemName과 amount 중 정확히 하나만 싣는다고 보장한다.
 function giftText(event: GiveEvent): string {
   return event.itemName !== null
-    ? `${event.itemName}을(를) 줍니다.`
+    ? `${withJosa(event.itemName, '을/를')} 줍니다.`
     : `${event.amount}냥을 주었습니다.`
 }

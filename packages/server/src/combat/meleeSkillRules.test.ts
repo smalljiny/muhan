@@ -16,7 +16,7 @@ import { RNOKIL } from '../world/moveGates.js'
  * 직업 전투 기술 규칙표 — 원본 대조 표(스펙 §1.1.1·§1.1.3, D3·D7·D8, OQ2·OQ8).
  *
  * 기대 문자열은 `iconv -f euc-kr -t utf-8 -c legacy/muhan/src/command{7,8}.c` 출력에서 옮긴 리터럴이다
- * (끝의 `\n` 제외, `%M%j` "3"은 `을(를)`, `%s를`은 원문 그대로). 구현 상수로 기대값을 만들지 않는다.
+ * (끝의 `\n` 제외, 이름 뒤 조사는 이름의 받침에 맞춘 값). 구현 상수로 기대값을 만들지 않는다.
  */
 
 describe('MELEE_SKILL_STEPS — 사전 단계 순서(OQ8)', () => {
@@ -268,13 +268,13 @@ describe('MELEE_SKILL_TEXT — 이름 문구', () => {
       line: 'command7.c:425',
       skill: 'backstab',
       key: 'charm2',
-      text: '당신은  고블린를  너무 좋아해서   그렇게 할 용기가   나지 않는군요.',
+      text: '당신은  고블린을  너무 좋아해서   그렇게 할 용기가   나지 않는군요.',
     },
     {
       line: 'command7.c:414',
       skill: 'backstab',
       key: 'playerCharmed',
-      text: '당신은 철수을(를) 아끼기 때문에 그를 해칠 수 없습니다.',
+      text: '당신은 철수를 아끼기 때문에 그를 해칠 수 없습니다.',
     },
     {
       line: 'command8.c:408',
@@ -286,19 +286,37 @@ describe('MELEE_SKILL_TEXT — 이름 문구', () => {
       line: 'command8.c:561',
       skill: 'bash',
       key: 'playerCharmed',
-      text: '당신은 철수을(를) 너무 좋아해 그렇게 할 수 없습니다.',
+      text: '당신은 철수를 너무 좋아해 그렇게 할 수 없습니다.',
     },
     {
       line: 'command8.c:1226',
       skill: 'kick',
       key: 'playerCharmed',
-      text: '당신은 철수을(를) 너무 좋아해 그렇게 할 수 없습니다.',
+      text: '당신은 철수를 너무 좋아해 그렇게 할 수 없습니다.',
     },
   ]
 
   it.each(rows)('$line $skill $key', ({ skill, key, text }) => {
     const name = key === 'playerCharmed' ? '철수' : '고블린'
     expect(MELEE_SKILL_TEXT[skill][key]?.(name)).toBe(text)
+  })
+
+  it('이름의 받침이 바뀌면 조사도 바뀐다', () => {
+    expect(MELEE_SKILL_TEXT.backstab.charm2?.('철수')).toBe(
+      '당신은  철수를  너무 좋아해서   그렇게 할 용기가   나지 않는군요.',
+    )
+    expect(MELEE_SKILL_TEXT.backstab.playerCharmed('홍길동')).toBe(
+      '당신은 홍길동을 아끼기 때문에 그를 해칠 수 없습니다.',
+    )
+    expect(MELEE_SKILL_TEXT.circle.playerCharmed('홍길동')).toBe(
+      '당신은 홍길동을 너무 좋아해서 그렇게 할 수 없습니다.',
+    )
+    expect(MELEE_SKILL_TEXT.bash.playerCharmed('홍길동')).toBe(
+      '당신은 홍길동을 너무 좋아해 그렇게 할 수 없습니다.',
+    )
+    expect(MELEE_SKILL_TEXT.kick.playerCharmed('홍길동')).toBe(
+      '당신은 홍길동을 너무 좋아해 그렇게 할 수 없습니다.',
+    )
   })
 
   it('교란에는 MMGONL·MENONL 문구가 없고, 매혹2는 기습에만 있다', () => {

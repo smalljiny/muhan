@@ -3,6 +3,7 @@
 // 잘린 첫 인자로 만든 보간 문구와 정확히 같다. 판정은 정규식 없이 문자열 비교로 한다.
 import fc from 'fast-check'
 import { clientCommandSchema, type ClientCommand } from 'shared/protocol'
+import { withJosa } from 'shared/naming'
 import { describe, expect, it } from 'vitest'
 import { truncateTarget } from './argForms.js'
 import { interpretCommandLine } from './interpretCommandLine.js'
@@ -85,7 +86,7 @@ function expectRejectMessage(message: string, line: string): void {
   expect(first).toBeDefined()
   if (!first) return
   const name = truncateTarget(first.word)
-  expect(message).toBe(`당신은 ${name}을(를) 가지고 있지 않습니다.`)
+  expect(message).toBe(`당신은 ${withJosa(name, '을/를')} 가지고 있지 않습니다.`)
 }
 
 function assertEquipWellFormed(line: string): void {

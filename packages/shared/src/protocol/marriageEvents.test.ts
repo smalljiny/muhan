@@ -27,7 +27,7 @@ const acceptsResult = (body: object) => marriageResultEventSchema.safeParse(resu
 const acceptsNotice = (body: object) => marriageNoticeEventSchema.safeParse(notice(body)).success
 
 describe('marriageNameSchema', () => {
-  it.each(['가', '가'.repeat(CHARACTER_NAME_MAX)])('경계 길이 이름 %s을(를) 받는다', (name) => {
+  it.each(['가', '가'.repeat(CHARACTER_NAME_MAX)])('경계 길이 이름을 받는다: %s', (name) => {
     expect(marriageNameSchema.parse(name)).toBe(name)
   })
 
@@ -38,7 +38,7 @@ describe('marriageNameSchema', () => {
     ['ZWJ', '가\u200d람'],
     ['줄바꿈', '가\n람'],
     ['null', null],
-  ])('%s을(를) 거부한다', (_name, value) => {
+  ])('거부한다: %s', (_name, value) => {
     expect(marriageNameSchema.safeParse(value).success).toBe(false)
   })
 })
@@ -98,7 +98,7 @@ describe('marriage:said', () => {
     ['받은 말', { direction: 'received' }],
     ['가려진 이름', { direction: 'received', name: null }],
     ['상한 길이 본문', { text: 'a'.repeat(CHAT_TEXT_MAX) }],
-  ])('%s을(를) 받는다', (_name, over) => {
+  ])('받는다: %s', (_name, over) => {
     expect(marriageSaidEventSchema.parse(said(over))).toEqual(said(over))
   })
 
@@ -111,7 +111,7 @@ describe('marriage:said', () => {
     ['금지 문자가 든 본문', { text: '사\u202e랑' }],
     ['줄바꿈이 든 본문', { text: '사\n랑' }],
     ['여분 키', { correlationId: 's1' }],
-  ])('%s을(를) 거부한다', (_name, over) => {
+  ])('거부한다: %s', (_name, over) => {
     expect(marriageSaidEventSchema.safeParse(said(over)).success).toBe(false)
   })
 })

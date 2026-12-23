@@ -1,3 +1,4 @@
+import { withJosa } from 'shared'
 import { isPlayerCharmRefused } from './charmList.js'
 import type { MeleeSkill } from './meleeSkill.js'
 import type { PvpRules } from './pvp.js'
@@ -6,8 +7,8 @@ import type { PlayerCombatState } from './playerState.js'
 /**
  * 직업 전투 기술 규칙표 — 사전 단계 순서(D3·OQ8), 거부 문구, 기술용 PvP 규칙표(D7), 피해자 방향 매혹
  * 판정(D8·OQ2). 원본 command7.c:342-522(backstab), command8.c:340-477(circle)·487-703(bash)·
- * 1157-1336(kick). 문구는 끝의 `\n`을 빼고 원문 공백을 그대로 두며, `%M%j`("3")는 포트 관례대로
- * `을(를)`로 병기하고 `%s를`처럼 조사가 원문에 박힌 곳은 그대로 둔다.
+ * 1157-1336(kick). 문구는 끝의 `\n`을 빼고 원문 공백을 그대로 두며, 이름 뒤 조사는 `%M%j`("3")와
+ * 원문에 박힌 `%s를` 모두 이름의 받침으로 고른다. 대명사 뒤의 조사는 고정한다.
  */
 
 /** 사전 단계(부작용 없음) — 핸들러가 `MELEE_SKILL_STEPS[skill]` 순서로 실행한다. 실행 단계는 따로 둔다. */
@@ -83,9 +84,11 @@ export const MELEE_SKILL_TEXT: Readonly<Record<MeleeSkill, MeleeSkillTexts>> = {
     // command7.c:451
     enchantedOnly: (name) => `당신의 무기는 ${name}에게 아무 소용이 없습니다.`,
     // command7.c:425
-    charm2: (name) => `당신은  ${name}를  너무 좋아해서   그렇게 할 용기가   나지 않는군요.`,
+    charm2: (name) =>
+      `당신은  ${withJosa(name, '을/를')}  너무 좋아해서   그렇게 할 용기가   나지 않는군요.`,
     // command7.c:414
-    playerCharmed: (name) => `당신은 ${name}을(를) 아끼기 때문에 그를 해칠 수 없습니다.`,
+    playerCharmed: (name) =>
+      `당신은 ${withJosa(name, '을/를')} 아끼기 때문에 그를 해칠 수 없습니다.`,
   },
   circle: {
     // command8.c:363
@@ -97,7 +100,8 @@ export const MELEE_SKILL_TEXT: Readonly<Record<MeleeSkill, MeleeSkillTexts>> = {
     // command8.c:440
     unkillable: (male) => `당신은 ${pronoun(male)}를 해칠수 없습니다.`,
     // command8.c:408
-    playerCharmed: (name) => `당신은 ${name}를 너무 좋아해서 그렇게 할 수 없습니다.`,
+    playerCharmed: (name) =>
+      `당신은 ${withJosa(name, '을/를')} 너무 좋아해서 그렇게 할 수 없습니다.`,
   },
   bash: {
     // command8.c:510
@@ -115,7 +119,7 @@ export const MELEE_SKILL_TEXT: Readonly<Record<MeleeSkill, MeleeSkillTexts>> = {
     // command8.c:600
     enchantedOnly: (name) => `당신의 무기가 ${name}에게 아무 소용이 없는듯 합니다.`,
     // command8.c:561
-    playerCharmed: (name) => `당신은 ${name}을(를) 너무 좋아해 그렇게 할 수 없습니다.`,
+    playerCharmed: (name) => `당신은 ${withJosa(name, '을/를')} 너무 좋아해 그렇게 할 수 없습니다.`,
   },
   kick: {
     // command8.c:1175
@@ -131,7 +135,7 @@ export const MELEE_SKILL_TEXT: Readonly<Record<MeleeSkill, MeleeSkillTexts>> = {
     // command8.c:1265
     enchantedOnly: (name) => `당신의 공격이 ${name}에게 아무 소용이 없는듯 합니다.`,
     // command8.c:1226
-    playerCharmed: (name) => `당신은 ${name}을(를) 너무 좋아해 그렇게 할 수 없습니다.`,
+    playerCharmed: (name) => `당신은 ${withJosa(name, '을/를')} 너무 좋아해 그렇게 할 수 없습니다.`,
   },
 }
 

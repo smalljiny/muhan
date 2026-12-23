@@ -35,7 +35,7 @@ describe('vote:composing', () => {
     ['alreadyVoted 누락', { alreadyVoted: undefined }],
     ['불리언이 아닌 alreadyVoted', { alreadyVoted: 1 }],
     ['모르는 키', { correlationId: 'cmd-1' }],
-  ])('%s을(를) 거부한다', (_name, over) => {
+  ])('거부한다: %s', (_name, over) => {
     expect(voteComposingEventSchema.safeParse(composing(over)).success).toBe(false)
     expect(serverEventSchema.safeParse(composing(over)).success).toBe(false)
   })

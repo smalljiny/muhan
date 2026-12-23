@@ -289,7 +289,7 @@ describe('줘 명령 → 세 수신자 이벤트·write-behind (실 소켓 · �
     expect(await nextOfType(x.s.reader, 'error')).toEqual({
       type: 'error',
       code: 'rule_rejected',
-      message: `${Y_NAME}은(는) 더이상 가질 수 없습니다.`,
+      message: `${Y_NAME}는 더이상 가질 수 없습니다.`,
       correlationId: 'gv2',
     })
     expect(h.liveRegistry.get(X)?.inventory.map((o) => o._id)).toEqual([ANVIL_ID])

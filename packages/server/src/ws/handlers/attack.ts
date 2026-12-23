@@ -1,4 +1,10 @@
-import type { ClientCommand, CreatureInstance, RoomNode, ServerEvent } from 'shared'
+import {
+  withJosa,
+  type ClientCommand,
+  type CreatureInstance,
+  type RoomNode,
+  type ServerEvent,
+} from 'shared'
 import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
@@ -53,10 +59,10 @@ const REJECT_MESSAGES: Record<'cooldown' | 'not-found', string> = {
 
 /**
  * 플레이어 매혹 거부 문구(D13) — 원본 command5.c:123 "당신은 %S%j 너무 좋아해서 그럴수 없습니다."(`%j` "3" =
- * 을/를). 서버에 받침 판정이 없어 조사를 `을(를)`로 병기한다(equipMessages·doorGates 선례).
+ * 을/를). 조사는 이름의 받침으로 고른다.
  */
 function charmRefusedMessage(victimName: string): string {
-  return `당신은 ${victimName}을(를) 너무 좋아해서 그럴수 없습니다.`
+  return `당신은 ${withJosa(victimName, '을/를')} 너무 좋아해서 그럴수 없습니다.`
 }
 
 /** 대상 해석 결과 — 몬스터를 찾았거나, 사람을 찾았거나, 거부 사유(pvp-gate-opening §3.1). */

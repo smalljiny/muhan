@@ -45,7 +45,7 @@ const NAMES: ReadonlyMap<string, string> = new Map([
 const names = (id: string): string | undefined => NAMES.get(id)
 
 const SINVIS_KEY = String(SPELL_NO.SINVIS)
-const REFUSED = '당신은 홍길동을(를) 너무 좋아해서 그럴수 없습니다.'
+const REFUSED = '당신은 홍길동을 너무 좋아해서 그럴수 없습니다.'
 
 /** 숨고 투명한 공격자 — 거부 갈래가 해제하지 않는지 관측한다. */
 function attacker(over: Partial<Character> = {}): Character {

@@ -87,7 +87,7 @@ export function projectPersonalityFlags(character: Character, now: number): stri
 /** 정수이고 min 이상이 아니면 RangeError를 던진다(스키마 범위와 같은 경계). */
 function assertIntAtLeast(name: string, value: number, min: number): void {
   if (!(Number.isInteger(value) && value >= min)) {
-    throw new RangeError(`${name}은(는) ${min} 이상 정수여야 한다: ${value}`)
+    throw new RangeError(`${name}는 ${min} 이상 정수여야 한다: ${value}`)
   }
 }
 

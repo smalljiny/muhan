@@ -240,7 +240,7 @@ describe('구입 buy — 거부(8단계, 각 단계는 앞 단계를 모두 통�
     expectUnchanged(h, GOLD, 0)
   })
 
-  it('5. 판매 항목 없음 → "{M}은(는) 팔 물건을 갖고 있지 않습니다."', () => {
+  it('5. 판매 항목 없음 → "{M}은/는 팔 물건을 갖고 있지 않습니다."', () => {
     const h = setupMerchant({
       character: { gold: GOLD },
       creatures: [makeCreature('crt-4', '장사꾼', { flags: flagsHex(MPURIT), carry: [0, 0] })],

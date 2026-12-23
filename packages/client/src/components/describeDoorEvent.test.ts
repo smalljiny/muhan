@@ -5,7 +5,7 @@ import { describeDoorEvent } from './describeDoorEvent'
 import { describeEvent } from './describeEvent'
 
 // 문 명령 결과·관찰 이벤트의 로그 문구 표(#272 G6·T10.2). 원본 문구는 legacy/muhan/src/command6.c 줄 번호로
-// 적는다. 방 문구 `%M이`의 조사는 받침 판정 유틸이 없어 `이(가)`로 병기한다(플랜 P5·R6).
+// 적는다. 방 문구 `%M이`의 조사는 이름의 받침에 맞춰 `이/가`에서 고른다.
 
 const ACTOR = { characterId: 'c2', name: '무한도사' }
 
@@ -79,37 +79,37 @@ describe('describeDoorEvent 관찰(world:doorObserved)', () => {
     [
       'open',
       { type: 'world:doorObserved', action: 'open', actor: ACTOR, exit: '북' },
-      '무한도사이(가) 북쪽 출구를 열었습니다.',
+      '무한도사가 북쪽 출구를 열었습니다.',
     ],
     // :458
     [
       'close',
       { type: 'world:doorObserved', action: 'close', actor: ACTOR, exit: '북' },
-      '무한도사이(가) 북쪽 출구를 닫습니다.',
+      '무한도사가 북쪽 출구를 닫습니다.',
     ],
     // :540
     [
       'unlock',
       { type: 'world:doorObserved', action: 'unlock', actor: ACTOR, exit: '북' },
-      '무한도사이(가) 북쪽 출구를 풀었습니다.',
+      '무한도사가 북쪽 출구를 풀었습니다.',
     ],
     // :626
     [
       'lock',
       { type: 'world:doorObserved', action: 'lock', actor: ACTOR, exit: '북' },
-      '무한도사이(가) 북쪽 출구를 잠궜습니다.',
+      '무한도사가 북쪽 출구를 잠궜습니다.',
     ],
     // :699 — 굴림 전 시도 통지
     [
       'pick attempt',
       { type: 'world:doorObserved', action: 'pick', actor: ACTOR, exit: '북', phase: 'attempt' },
-      '무한도사이(가) 북쪽 출구를 따려고 합니다.',
+      '무한도사가 북쪽 출구를 따려고 합니다.',
     ],
     // :705 — 성공 통지는 출구 이름을 쓰지 않는다
     [
       'pick success',
       { type: 'world:doorObserved', action: 'pick', actor: ACTOR, exit: '북', phase: 'success' },
-      '무한도사이(가) 문을 땄습니다.',
+      '무한도사가 문을 땄습니다.',
     ],
   ]
 

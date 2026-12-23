@@ -247,20 +247,20 @@ describe('describeEvent combat:aggro', () => {
     vi.restoreAllMocks()
   })
 
-  it('renders "고블린이(가) 당신을 공격합니다." when the target is self', () => {
-    expect(describeEvent(AGGRO, 'c1')).toBe('고블린이(가) 당신을 공격합니다.')
+  it('renders "고블린이 당신을 공격합니다." when the target is self', () => {
+    expect(describeEvent(AGGRO, 'c1')).toBe('고블린이 당신을 공격합니다.')
   })
 
-  it('renders "고블린이(가) 개발전사을(를) 공격합니다." when the target is another player', () => {
-    expect(describeEvent(AGGRO, 'c2')).toBe('고블린이(가) 개발전사을(를) 공격합니다.')
+  it('renders "고블린이 개발전사를 공격합니다." when the target is another player', () => {
+    expect(describeEvent(AGGRO, 'c2')).toBe('고블린이 개발전사를 공격합니다.')
   })
 
   it('renders the other-player sentence when selfCharacterId is omitted', () => {
-    expect(describeEvent(AGGRO)).toBe('고블린이(가) 개발전사을(를) 공격합니다.')
+    expect(describeEvent(AGGRO)).toBe('고블린이 개발전사를 공격합니다.')
   })
 
   it('renders the other-player sentence when selfCharacterId is null', () => {
-    expect(describeEvent(AGGRO, null)).toBe('고블린이(가) 개발전사을(를) 공격합니다.')
+    expect(describeEvent(AGGRO, null)).toBe('고블린이 개발전사를 공격합니다.')
   })
 
   it('does not serialize a combat:aggro event', () => {
@@ -348,16 +348,16 @@ describe('describeEvent item events', () => {
 
   it('renders item:gotGold as the pickup sentence followed by the new gold total', () => {
     expect(describeEvent(GOT_GOLD)).toBe(
-      '당신은 37냥을(를) 줍습니다. 당신은 이제 537냥을 갖고 있습니다.',
+      '당신은 37냥을 줍습니다. 당신은 이제 537냥을 갖고 있습니다.',
     )
   })
 
-  it('renders item:observed as "<actor>이(가) <item>을(를) 줍습니다."', () => {
-    expect(describeEvent(OBSERVED)).toBe('무한도사이(가) 37냥을(를) 줍습니다.')
+  it('renders item:observed as "<actor>이/가 <item>을/를 줍습니다."', () => {
+    expect(describeEvent(OBSERVED)).toBe('무한도사가 37냥을 줍습니다.')
   })
 
   it('renders item:observed the same way even when the actor is self', () => {
-    expect(describeEvent(OBSERVED, 'c2')).toBe('무한도사이(가) 37냥을(를) 줍습니다.')
+    expect(describeEvent(OBSERVED, 'c2')).toBe('무한도사가 37냥을 줍습니다.')
   })
 
   it('keeps both item summaries on a single line', () => {
@@ -430,7 +430,7 @@ describe('describeEvent magic events', () => {
   it('appends the kill sentence to a killing magic:cast hit', () => {
     expect(describeEvent(hit(true))).toBe(
       '당신은 화염 주문을 고블린에게 걸었습니다. 주문이 12만큼의 피해를 주었습니다. ' +
-        '당신은 고블린을(를) 죽였습니다.',
+        '당신은 고블린을 죽였습니다.',
     )
   })
 
@@ -459,20 +459,20 @@ describe('describeEvent magic events', () => {
     )
   })
 
-  it('renders magic:observed on a creature as "<actor>이(가) <spell> 주문을 <name>에게 외웁니다."', () => {
+  it('renders magic:observed on a creature as "<actor>이/가 <spell> 주문을 <name>에게 외웁니다."', () => {
     expect(describeEvent(observedCreature(false))).toBe(
-      '무한도사이(가) 화염 주문을 고블린에게 외웁니다.',
+      '무한도사가 화염 주문을 고블린에게 외웁니다.',
     )
   })
 
   it('appends the kill sentence to a killing magic:observed on a creature', () => {
     expect(describeEvent(observedCreature(true))).toBe(
-      '무한도사이(가) 화염 주문을 고블린에게 외웁니다. 무한도사이(가) 고블린을(를) 죽여버렸습니다.',
+      '무한도사가 화염 주문을 고블린에게 외웁니다. 무한도사가 고블린을 죽여버렸습니다.',
     )
   })
 
-  it('renders magic:observed on self as "<actor>이(가) <spell> 주술을 자신에게 걸고 있습니다."', () => {
-    expect(describeEvent(OBSERVED_SELF)).toBe('무한도사이(가) 화염 주술을 자신에게 걸고 있습니다.')
+  it('renders magic:observed on self as "<actor>이/가 <spell> 주술을 자신에게 걸고 있습니다."', () => {
+    expect(describeEvent(OBSERVED_SELF)).toBe('무한도사가 화염 주술을 자신에게 걸고 있습니다.')
   })
 
   it('falls back to raw JSON for a magic:observed that violates the killed invariant', () => {
@@ -581,10 +581,8 @@ describe('describeEvent inventory events', () => {
     )
   })
 
-  it('renders item:got as "당신은 <itemName>을(를) 줍습니다."', () => {
-    expect(describeEvent({ type: 'item:got', itemName: '단검' })).toBe(
-      '당신은 단검을(를) 줍습니다.',
-    )
+  it('renders item:got as "당신은 <itemName>을/를 줍습니다."', () => {
+    expect(describeEvent({ type: 'item:got', itemName: '단검' })).toBe('당신은 단검을 줍습니다.')
   })
 
   it('renders inventory:added with the default raw JSON display', () => {
@@ -656,15 +654,15 @@ describe('describeEvent support spell events', () => {
   )
 
   it.each(EFFECTS)(
-    'renders magic:received with %s as "<actor>이(가) 당신에게 <spell> 주문을 걸었습니다. <effect>"',
+    'renders magic:received with %s as "<actor>이/가 당신에게 <spell> 주문을 걸었습니다. <effect>"',
     (_label, effect, effectText) => {
       expect(describeEvent(received(effect))).toBe(
-        `무한도사이(가) 당신에게 회복 주문을 걸었습니다. ${effectText}`,
+        `무한도사가 당신에게 회복 주문을 걸었습니다. ${effectText}`,
       )
     },
   )
 
-  it('renders magic:observed on a player as "<actor>이(가) <spell> 주문을 <name>에게 외웁니다." without a kill sentence', () => {
+  it('renders magic:observed on a player as "<actor>이/가 <spell> 주문을 <name>에게 외웁니다." without a kill sentence', () => {
     expect(
       describeEvent({
         type: 'magic:observed',
@@ -672,7 +670,7 @@ describe('describeEvent support spell events', () => {
         spellName: '회복',
         target: { kind: 'player', name: '테스토스' },
       }),
-    ).toBe('무한도사이(가) 회복 주문을 테스토스에게 외웁니다.')
+    ).toBe('무한도사가 회복 주문을 테스토스에게 외웁니다.')
   })
 
   it('falls back to raw JSON for a magic:observed on a player that carries killed', () => {
@@ -743,8 +741,8 @@ describe('describeEvent stealth events', () => {
   })
 
   it.each([
-    [true, '가람이(가) 그림자 사이로 숨었습니다.'],
-    [false, '가람이(가) 애써 숨어보려고 합니다.'],
+    [true, '가람이 그림자 사이로 숨었습니다.'],
+    [false, '가람이 애써 숨어보려고 합니다.'],
   ] as const)(
     'renders world:hideObserved{succeeded:%s} from actor.name alone',
     (succeeded, line) => {
@@ -770,8 +768,8 @@ describe('describeEvent fall events', () => {
   })
 
   it.each([
-    [false, '가람이(가) 구덩이에 떨어졌습니다.'],
-    [true, '가람이(가) 구덩이에 떨어져서 죽었습니다.'],
+    [false, '가람이 구덩이에 떨어졌습니다.'],
+    [true, '가람이 구덩이에 떨어져서 죽었습니다.'],
   ] as const)('renders world:fellObserved{died:%s} from actor.name alone', (died, line) => {
     expect(describeEvent({ type: 'world:fellObserved', actor, died })).toBe(line)
   })
@@ -794,8 +792,8 @@ describe('describeEvent up-damage events', () => {
   )
 
   it.each([
-    [true, '가람이(가) 자신의 혈도를 짚으며 힘을 끌어들입니다.'],
-    [false, '가람이(가) 잠력격발을 시도합니다.'],
+    [true, '가람이 자신의 혈도를 짚으며 힘을 끌어들입니다.'],
+    [false, '가람이 잠력격발을 시도합니다.'],
   ] as const)(
     'renders combat:upDmgObserved{succeeded:%s} from actor.name alone',
     (succeeded, line) => {

@@ -62,7 +62,7 @@ describe('finger:lookup', () => {
     ['name null', { name: null }],
     ['문자열이 아닌 name', { name: 1 }],
     ['문자열이 아닌 id', { id: 1 }],
-  ])('%s을(를) 거부한다', (_name, over) => {
+  ])('거부한다: %s', (_name, over) => {
     expect(parses(lookup(over))).toBe(false)
     expect(clientCommandSchema.safeParse(lookup(over)).success).toBe(false)
   })

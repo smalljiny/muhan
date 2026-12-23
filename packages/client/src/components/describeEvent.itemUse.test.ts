@@ -5,7 +5,7 @@ import { describeEquipEvent } from './describeEquipEvent'
 import { describeEvent } from './describeEvent'
 
 // 아이템 사용 결과 와이어(v28, #205 OQ1)의 로그 문구(T12.3). 원문은 print 인자에서 앞뒤 `\n`만 빼고, 안쪽 `\n` 조각은
-// 앞뒤 공백을 다듬어 공백 하나로 잇는다. `%M`·`%I`·`%1i`는 이름, 이름 뒤 조사는 `이(가)`·`을(를)`로 병기한다.
+// 앞뒤 공백을 다듬어 공백 하나로 잇는다. `%M`·`%I`·`%1i`는 이름, 이름 뒤 조사는 받침에 맞춰 `이/가`·`을/를`에서 고른다.
 // - magic:cast: delivery·notice가 원본 문구를 가르는 칸만 아이템 문구로 그리고, 나머지(서버 키 cast = 필드 생략)는
 //   CAST 문구를 그대로 쓴다 — 원본이 `how == CAST || SCROLL || WAND`로 같은 출력을 내는 칸이다.
 // - 비효과 결과(item:consumed·item:bounced 사용 action·item:observed drink)는 원본 소비·튕김 문구다.
@@ -203,7 +203,7 @@ describe('describeEvent 버프 아이템 문구', () => {
 
   // B군 비CAST 시전자 문구 — 자기 대상과 타인 대상(%M = 대상 이름).
   it.each<readonly [BuffEffectKind, string, string]>([
-    ['levitate', '당신의 몸이 공중으로 살짝 떠오릅니다.', '가람이(가) 떠다니기 시작합니다.'],
+    ['levitate', '당신의 몸이 공중으로 살짝 떠오릅니다.', '가람이 떠다니기 시작합니다.'],
     [
       'resistFire',
       '갑자기 오행중 수의 수호령들이 나타나 당신주위에 진을 형성합니다.',
@@ -222,7 +222,7 @@ describe('describeEvent 버프 아이템 문구', () => {
     [
       'knowAlignment',
       '당신은 선악을 감지할 수 있는 식별력이 높아졌습니다.',
-      '가람이(가) 선악을 감지할 수 있는 식별력이 높아졌습니다.',
+      '가람이 선악을 감지할 수 있는 식별력이 높아졌습니다.',
     ],
     [
       'resistCold',
@@ -279,7 +279,7 @@ describe('describeEvent 아이템 사용 비효과 결과', () => {
     [
       { type: 'item:consumed', action: 'drink', itemName: '회복약' },
       // magic1.c:589·651
-      '당신은 회복약을(를) 먹었습니다.',
+      '당신은 회복약을 먹었습니다.',
     ],
     [
       { type: 'item:consumed', action: 'read', itemName: '화염서' },
@@ -289,7 +289,7 @@ describe('describeEvent 아이템 사용 비효과 결과', () => {
     [
       { type: 'item:bounced', action: 'drink', itemName: '회복약' },
       // magic1.c:618
-      '회복약이(가) 당신의 손안에서 타버립니다.',
+      '회복약이 당신의 손안에서 타버립니다.',
     ],
     [
       { type: 'item:bounced', action: 'read', itemName: '화염서' },
@@ -323,6 +323,6 @@ describe('describeEvent 아이템 사용 비효과 결과', () => {
       amount: null,
       wearflag: null,
     }
-    expect(describeEvent(event)).toBe('무한도사이(가) 회복약을(를) 먹었습니다.')
+    expect(describeEvent(event)).toBe('무한도사가 회복약을 먹었습니다.')
   })
 })

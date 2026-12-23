@@ -1,4 +1,10 @@
-import { matchTarget, type CreatureInstance, type MerchantAction, type RoomNode } from 'shared'
+import {
+  matchTarget,
+  withJosa,
+  type CreatureInstance,
+  type MerchantAction,
+  type RoomNode,
+} from 'shared'
 import { merchantStock } from '../economy/merchantStock.js'
 import type { ShopRejectReason } from '../economy/shopService.js'
 import type { ObjectTemplate, ObjectTemplateIndex } from '../items/objectTemplate.js'
@@ -36,30 +42,30 @@ import { resolveRoomCreature } from '../world/roomTargetResolvers.js'
  * 몬스터 상점 거부 문구 — 원본 print 인자 원문(앞뒤 `\n`만 뺀다). 줄 번호는 command10.c다.
  * 원문 대조: `iconv -f euc-kr -t utf-8 -c legacy/muhan/src/command10.c`.
  *
- * `%M`·`%m`(몬스터 이름)은 함수 인자로 받는다. `%j` 조사는 서버에 받침 판정 유틸이 없어 병기한다 — 조사 코드
- * `"0"`은 `은(는)`, `"1"`은 `이(가)`다(io.c:604 `Josa`, `doorGates.ts` 선례). 원문에 조사를 고정으로 쓴 문구
- * (`%M는`·`%M은`)는 그대로 둔다. 원문 맞춤법(`깎아줄순`)도 그대로 둔다.
+ * `%M`·`%m`(몬스터 이름)은 함수 인자로 받는다. 이름 뒤 조사는 받침으로 고른다 — 조사 코드 `"0"`은
+ * 은/는, `"1"`은 이/가다(io.c:604 `Josa`). 원문에 조사를 고정으로 쓴 문구(`%M는`·`%M은`)도 같다.
+ * 원문 맞춤법(`깎아줄순`)은 그대로 둔다.
  *
- * `buyNoStock`(:542)은 조사 코드가 `"0"`이라 `은(는)`이다 — 스펙 §3.2 표의 `이(가)` 표기는 원문 조사 코드와
+ * `buyNoStock`(:542)은 조사 코드가 `"0"`이라 은/는이다 — 스펙 §3.2 표의 이/가 표기는 원문 조사 코드와
  * 다르며, 이 모듈은 원문을 따른다.
  */
 export const MERCHANT_MESSAGES = {
   // ── 선택 selection(c10:597) ──
   listWho: '누구의 물건을 봅니까?', // :611
   listNoSuchPerson: '그런 사람은 없습니다.', // :620
-  listNotMerchant: (name: string) => `${name}는 아무것도 없습니다.`, // :625 "%M는"
-  listNoStock: (name: string) => `${name}은 팔 물건이 없습니다.`, // :643 "%M은"
+  listNotMerchant: (name: string) => `${withJosa(name, '은/는')} 아무것도 없습니다.`, // :625 "%M는"
+  listNoStock: (name: string) => `${withJosa(name, '은/는')} 팔 물건이 없습니다.`, // :643 "%M은"
   // ── 구입 purchase(c10:492) ──
   buyWhat: '무엇을 구입하시려구요?', // :507
   buyUsage: '사용법: <괴물이름> <물건> 구입', // :512
   buyNotHere: '그것은 여기 없습니다.', // :520
   buyNotMerchant: (name: string) => `당신은 ${name}에게서 물건을 구입할 수 없습니다.`, // :525 "%m"
-  buyNoStock: (name: string) => `${name}은(는) 팔 물건을 갖고 있지 않습니다.`, // :542 "%M%j", "0"
+  buyNoStock: (name: string) => `${withJosa(name, '은/는')} 팔 물건을 갖고 있지 않습니다.`, // :542 "%M%j", "0"
   buyNotCarried: (name: string) =>
-    `${name}이(가) "미안합니다. 그런 물건은 갖고 있지 않습니다."라고 말합니다.`, // :560 "%M%j", "1"
+    `${withJosa(name, '이/가')} "미안합니다. 그런 물건은 갖고 있지 않습니다."라고 말합니다.`, // :560 "%M%j", "1"
   cannotCarry: '당신은 더이상 가질 수 없습니다.', // :568 — 무게 초과·개수 초과 한 조건
   noGold: (name: string, amount: number) =>
-    `${name}이(가) "${amount}냥입니다. 깎아줄순 없습니다."라고 말합니다.`, // :576 "%M%j", "1"
+    `${withJosa(name, '이/가')} "${amount}냥입니다. 깎아줄순 없습니다."라고 말합니다.`, // :576 "%M%j", "1"
 } as const
 
 /**

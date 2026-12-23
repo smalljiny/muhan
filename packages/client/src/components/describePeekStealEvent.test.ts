@@ -83,7 +83,7 @@ const CASES: readonly Case[] = [
     'world:stealNoticed',
     { type: 'world:stealNoticed', actor: ACTOR, itemName: '소주' },
     // command6.c:876-877
-    '철수님이 당신에게서 소주을(를) 훔치려고 합니다.',
+    '철수님이 당신에게서 소주를 훔치려고 합니다.',
   ],
   [
     'world:stealObserved 사람 대상',

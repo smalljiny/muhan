@@ -157,7 +157,7 @@ describe('go 문구 선택 — 출발 측', () => {
     // command6.c:147
     expect(evaluateGoDepartureGates(input)).toEqual({
       ok: false,
-      reason: '문지기이(가) 당신의 길을 막습니다.',
+      reason: '문지기가 당신의 길을 막습니다.',
     })
   })
 
@@ -173,7 +173,7 @@ describe('go 문구 선택 — 출발 측', () => {
           sourceRoom: sourceWith(monster('문지기', MPGUAR), monster('파수꾼', MPGUAR, MDINVI)),
         }),
       ),
-    ).toEqual({ ok: false, reason: '파수꾼이(가) 당신의 길을 막습니다.' })
+    ).toEqual({ ok: false, reason: '파수꾼이 당신의 길을 막습니다.' })
     expect(
       evaluateGoDepartureGates(
         baseInput({ exit, actor: invisible, sourceRoom: sourceWith(monster('문지기', MPGUAR)) }),

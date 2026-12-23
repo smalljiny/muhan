@@ -62,7 +62,7 @@ describe('vote:open', () => {
   it.each([
     ['모르는 키', { target: '1' }],
     ['문자열이 아닌 id', { id: 1 }],
-  ])('%s을(를) 거부한다', (_name, over) => {
+  ])('거부한다: %s', (_name, over) => {
     expect(voteOpenCommandSchema.safeParse(open(over)).success).toBe(false)
     expect(clientCommandSchema.safeParse(open(over)).success).toBe(false)
   })
@@ -95,7 +95,7 @@ describe('vote:cast', () => {
     ['revision 누락', { revision: undefined }],
     ['모르는 키', { name: '철수' }],
     ['문자열이 아닌 id', { id: 1 }],
-  ])('%s을(를) 거부한다', (_name, over) => {
+  ])('거부한다: %s', (_name, over) => {
     expect(voteCastCommandSchema.safeParse(cast(over)).success).toBe(false)
     expect(clientCommandSchema.safeParse(cast(over)).success).toBe(false)
   })

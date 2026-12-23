@@ -6,7 +6,7 @@ import { describeMerchantEvent } from './describeMerchantEvent'
 
 // 몬스터 상점 선택 목록·구입 결과·관찰 이벤트의 로그 문구 표(monster-shop-purchase 스펙 §3.5·§3.6). 원문 줄
 // 번호는 legacy/muhan/src/command10.c(c10)다. 원문의 안쪽 `\n` 조각은 공백 하나로 잇고(oracleText 공통 규칙),
-// 이름 뒤 조사는 병기한다(방 상점 선례). 선택 목록만 머리와 행을 줄바꿈으로 나눈다(shop:list 선례).
+// 이름 뒤 조사는 받침으로 고른다. 선택 목록만 머리와 행을 줄바꿈으로 나눈다(shop:list 선례).
 
 const ACTOR = { characterId: 'c2', name: '무한도사' }
 
@@ -62,7 +62,7 @@ describe('describeMerchantEvent 선택(merchant:list)', () => {
 })
 
 describe('describeMerchantEvent 구입 결과(merchant:result)', () => {
-  it('c10 건넴과 몬스터 대사를 공백 하나로 잇고 조사를 병기한다', () => {
+  it('c10 건넴과 몬스터 대사를 공백 하나로 잇고 조사를 이름에 맞춘다', () => {
     const event: ServerEvent = {
       type: 'merchant:result',
       merchant: '문주',
@@ -71,13 +71,13 @@ describe('describeMerchantEvent 구입 결과(merchant:result)', () => {
     }
 
     expect(describeMerchantEvent(event)).toBe(
-      '당신은 문주에게 30냥을 줍니다. 문주이(가) "고맙습니다. 여기 단검이(가) 있습니다."라고 말합니다.',
+      '당신은 문주에게 30냥을 줍니다. 문주가 "고맙습니다. 여기 단검이 있습니다."라고 말합니다.',
     )
   })
 })
 
 describe('describeMerchantEvent 관찰(merchant:observed)', () => {
-  it('행위자·몬스터·물건·금액으로 관찰 문구를 그리고 조사를 병기한다', () => {
+  it('행위자·몬스터·물건·금액으로 관찰 문구를 그리고 조사를 이름에 맞춘다', () => {
     const event: ServerEvent = {
       type: 'merchant:observed',
       actor: ACTOR,
@@ -86,9 +86,7 @@ describe('describeMerchantEvent 관찰(merchant:observed)', () => {
       amount: 30,
     }
 
-    expect(describeMerchantEvent(event)).toBe(
-      '무한도사이(가) 문주에게 단검을(를) 구입할 돈 30냥을 줍니다.',
-    )
+    expect(describeMerchantEvent(event)).toBe('무한도사가 문주에게 단검을 구입할 돈 30냥을 줍니다.')
   })
 })
 

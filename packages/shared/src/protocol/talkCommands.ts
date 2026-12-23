@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { withJosa } from '../naming/josa.js'
 import { containsForbiddenChatChars } from './chatText.js'
 import { COMMAND_TARGET_MAX, targetOrdinalPayloadSchema } from './payloads.js'
 
@@ -34,8 +35,8 @@ export type TalkAskCommand = z.infer<typeof talkAskCommandSchema>
 
 /**
  * 원문 문구(`command8.c`, iconv -f euc-kr) — 서버는 거부 문구를, 클라이언트는 결과·관찰 문구를 가져온다.
- * 앞뒤 줄바꿈만 버리고 띄어쓰기는 원문대로 둔다. 원본이 받침을 보고 고르던 조사(`%j`)는 병기하고, 원본이
- * 고정한 조사(이·는)는 그대로 둔다. 사람 이름에는 `님`이 붙는다(원본 `%M`).
+ * 앞뒤 줄바꿈만 버리고 띄어쓰기는 원문대로 둔다. 몬스터·물건 이름 뒤의 조사는 원본이 `%j`로
+ * 고르던 자리도, 한쪽으로 고정한 자리도 이름의 받침으로 고른다. 사람 이름에는 `님`이 붙는다(원본 `%M`).
  */
 export const TALK_TEXT = {
   // command8.c:812
@@ -43,40 +44,43 @@ export const TALK_TEXT = {
   // command8.c:820
   notHere: '그런 것은 여기 없습니다.',
   // command8.c:827
-  talksWith: (actor: string, creature: string) => `${actor}님이 ${creature}과(와) 이야기를 합니다.`,
+  talksWith: (actor: string, creature: string) =>
+    `${actor}님이 ${withJosa(creature, '과/와')} 이야기를 합니다.`,
   // command8.c:832·:856
   saysTo: (creature: string, actor: string, text: string) =>
-    `${creature}이(가) ${actor}님에게 "${text}"라고 이야기합니다.`,
+    `${withJosa(creature, '이/가')} ${actor}님에게 "${text}"라고 이야기합니다.`,
   // command8.c:834·:858
   saysToYou: (creature: string, text: string) =>
-    `${creature}이(가) 당신에게 "${text}"라고 이야기합니다.`,
+    `${withJosa(creature, '이/가')} 당신에게 "${text}"라고 이야기합니다.`,
   // command8.c:839 — 방 전체 방송이라 관찰자도 "당신을"로 본다(원문 그대로, D7).
-  stares: (creature: string) => `${creature}은(는) 단지 당신을 멍하니 바라봅니다.`,
+  stares: (creature: string) => `${withJosa(creature, '은/는')} 단지 당신을 멍하니 바라봅니다.`,
   // command8.c:849
   asks: (actor: string, creature: string, keyword: string) =>
     `${actor}님이 ${creature}에게 "${keyword}"에 관해 물어봅니다.`,
   // command8.c:865
-  shrugs: (creature: string) => `${creature}이(가) 어깨를 으쓱 거립니다.`,
+  shrugs: (creature: string) => `${withJosa(creature, '이/가')} 어깨를 으쓱 거립니다.`,
   // command8.c:906
-  attacks: (creature: string, actor: string) => `${creature}이(가) ${actor}님을 공격합니다.`,
+  attacks: (creature: string, actor: string) =>
+    `${withJosa(creature, '이/가')} ${actor}님을 공격합니다.`,
   // command8.c:907
-  attacksYou: (creature: string) => `${creature}이(가) 당신을 공격합니다.`,
+  attacksYou: (creature: string) => `${withJosa(creature, '이/가')} 당신을 공격합니다.`,
   // command8.c:1003 — 원문에 마침표가 없다.
-  givesYou: (creature: string, item: string) => `${creature}이(가) 당신에게 ${item}을(를) 줍니다`,
+  givesYou: (creature: string, item: string) =>
+    `${withJosa(creature, '이/가')} 당신에게 ${withJosa(item, '을/를')} 줍니다`,
   // command8.c:1005
   gives: (creature: string, actor: string, item: string) =>
-    `${creature}이(가) ${actor}님에게 ${item}을(를) 줍니다.`,
+    `${withJosa(creature, '이/가')} ${actor}님에게 ${withJosa(item, '을/를')} 줍니다.`,
   // command8.c:984
   cannotCarry: '당신은 더이상 가질 수 없습니다.',
-  // command8.c:1008 — 원문 고정 조사 `는`
+  // command8.c:1008 — 원문은 `는` 고정이다
   nothingToGive: (creature: string) =>
-    `${creature}는 당신에게 줄 물건을 아무것도 가지고 있지 않습니다.`,
+    `${withJosa(creature, '은/는')} 당신에게 줄 물건을 아무것도 가지고 있지 않습니다.`,
   // command8.c:988-992 — 이미 완료한 임무의 물건
   questItem: '당신은 그것을 가질 수 없습니다. 당신은 이미 이 임무를 달성했습니다.',
   // command8.c:957
   castRefused: (creature: string) =>
-    `${creature}이(가) 당신에게 어떤 주문을 거는것을 거부했습니다.`,
+    `${withJosa(creature, '이/가')} 당신에게 어떤 주문을 거는것을 거부했습니다.`,
   // command8.c:966
   castApology: (creature: string) =>
-    `${creature}이(가) 지금은 당신에게 주문을 걸어줄 수 없다고 사과합니다.`,
+    `${withJosa(creature, '이/가')} 지금은 당신에게 주문을 걸어줄 수 없다고 사과합니다.`,
 } as const

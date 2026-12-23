@@ -402,7 +402,7 @@ describe('디버프 PvP — 피해자 반영과 pulse 안정성', () => {
 })
 
 describe('플레이어 매혹 — 거부와 피해자 사망 뒤 유지', () => {
-  const charmRefusal = `당신은 ${A_NAME}을(를) 너무 좋아해서 그럴수 없습니다.`
+  const charmRefusal = `당신은 ${A_NAME}을 너무 좋아해서 그럴수 없습니다.`
 
   it('이혼대법 뒤 B가 A를 근접 공격하면 한국어 문구, 공격 주문이면 원문 영어로 거부된다', async () => {
     const h = await enterArena()

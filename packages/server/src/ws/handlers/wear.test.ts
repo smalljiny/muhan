@@ -232,25 +232,25 @@ describe('createWearHandler — 규칙 거부(상관 키 반향, 상태 불변)'
       'not-wearable(wearflag 0)',
       BY_NAME,
       { inventory: [spare(), armor({ wearflag: 0 })] },
-      '갑옷은(는) 입는 물건이 아닙니다.',
+      '갑옷은 입는 물건이 아닙니다.',
     ],
     [
       'not-wearable(범위 밖 wearflag 21)',
       BY_NAME,
       { inventory: [spare(), armor({ wearflag: 21 })] },
-      '갑옷은(는) 입는 물건이 아닙니다.',
+      '갑옷은 입는 물건이 아닙니다.',
     ],
     [
       'occupied-head(점유물 보간)',
       BY_NAME,
       { inventory: [helmet, spare(), armor({ wearflag: HEAD })] },
-      '당신은 이미 투구을(를) 머리에 쓰고 있습니다.',
+      '당신은 이미 투구를 머리에 쓰고 있습니다.',
     ],
     [
       'not-found-name(입력 보간)',
       { type: 'item:wear', target: '방패', id: 'c1' },
       {},
-      '당신은 방패을(를) 가지고 있지 않습니다.',
+      '당신은 방패를 가지고 있지 않습니다.',
     ],
     [
       'not-found-id',
@@ -280,7 +280,7 @@ describe('createWearHandler — 규칙 거부(상관 키 반향, 상태 불변)'
       {
         type: 'error',
         code: 'rule_rejected',
-        message: '당신은 방패을(를) 가지고 있지 않습니다.',
+        message: '당신은 방패를 가지고 있지 않습니다.',
         correlationId: 'c1',
       },
     ])
@@ -323,7 +323,7 @@ describe('createWearHandler — 은신 해제 엔트리', () => {
       {
         type: 'error',
         code: 'rule_rejected',
-        message: '당신은 방패을(를) 가지고 있지 않습니다.',
+        message: '당신은 방패를 가지고 있지 않습니다.',
         correlationId: 'c1',
       },
     ])

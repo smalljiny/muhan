@@ -3,10 +3,11 @@
 //
 // - skill:selfBuffResult(본인 결과)는 command9.c 성공·실패 본인 문구다. 두 줄 원문(`\n`으로 나뉜 성공 문구)은
 //   공백 하나로 잇는다(combat:upDmgResult 선례).
-// - skill:selfBuffObserved(같은 방 관찰)는 broadcast_rom 문구다. `%M이`는 `<이름>이(가)`로 쓴다 — 받침 판정
-//   없이 두 조사를 병기한다(combat:upDmgObserved 선례). 신원법은 성공·실패 방송이 같다(command9.c:180·188).
+// - skill:selfBuffObserved(같은 방 관찰)는 broadcast_rom 문구다. `%M이`는 `<이름>이/가`로 쓴다 — 조사는
+//   이름의 받침으로 고른다(combat:upDmgObserved 선례). 신원법은 성공·실패 방송이 같다(command9.c:180·188).
 // - skill:selfBuffExpired(만료)는 player.c update_ply 문구다.
 // 문구 표는 기술 키별 Record라 기술이 늘면 누락이 컴파일 오류로 드러난다.
+import { withJosa } from 'shared/naming'
 import type { SelfBuffSkill, ServerEvent } from 'shared'
 
 import { describeMeleeSkillEvent } from './describeMeleeSkillEvent'
@@ -16,7 +17,7 @@ interface SelfBuffTexts {
   /** 성공 본인 문구 — 원문 줄 단위. */
   readonly succeeded: readonly string[]
   readonly failed: string
-  /** 관찰 문구에서 `<이름>이(가) ` 뒤에 오는 부분. */
+  /** 관찰 문구에서 `<이름>이/가 ` 뒤에 오는 부분. */
   readonly observedSucceeded: string
   readonly observedFailed: string
   readonly expired: string
@@ -73,7 +74,7 @@ export function describeSkillEvent(event: ServerEvent): string | undefined {
     case 'skill:selfBuffObserved': {
       const texts = SELF_BUFF_TEXTS[event.skill]
       const rest = event.succeeded ? texts.observedSucceeded : texts.observedFailed
-      return `${event.actor.name}이(가) ${rest}`
+      return `${withJosa(event.actor.name, '이/가')} ${rest}`
     }
     case 'skill:selfBuffExpired':
       return SELF_BUFF_TEXTS[event.skill].expired

@@ -6,7 +6,7 @@ import { describeEvent } from './describeEvent'
 import { describeItemEvent } from './describeItemEvent'
 
 // 착용·벗기·무장·쥐기 결과와 관찰 통지의 로그 문구 표(스펙 §3.4 T-C3). 원본 문구는
-// legacy/muhan/src/command3.c 줄 번호로 적는다. 조사는 기존 관례대로 `을(를)`·`이(가)`·`으로(로)`를 병기한다.
+// legacy/muhan/src/command3.c 줄 번호로 적는다. 조사는 이름의 받침에 맞춰 `을/를`·`이/가`·`으로/로`에서 고른다.
 
 type ItemObservedEvent = Extract<ServerEvent, { type: 'item:observed' }>
 
@@ -44,17 +44,17 @@ function expectBoth(event: ServerEvent, expected: string | null): void {
 describe('describeEquipEvent 단일 착용 wearflag별 동사구', () => {
   // command3.c 225-271 — wearflag로 본인 문구를 가른다. NECK2(5)·개별 손가락(11) 같은 번호는 기본 문구다.
   it.each([
-    ['BODY', 1, '당신은 갑옷을(를) 입었습니다.'],
-    ['FEET', 8, '당신은 갑옷을(를) 신었습니다.'],
-    ['SHIELD', 18, '당신은 갑옷을(를) 방패로 삼습니다.'],
-    ['ARMS', 2, '당신은 갑옷을(를) 팔에 장착합니다.'],
-    ['HEAD', 7, '당신은 갑옷을(를) 머리에 씁니다.'],
-    ['NECK', 4, '당신은 갑옷을(를) 목에 두릅니다.'],
-    ['HANDS', 6, '당신은 갑옷을(를) 손에 끼웁니다.'],
-    ['LEGS', 3, '당신은 갑옷을(를) 입습니다.'],
-    ['FACE', 19, '당신은 갑옷을(를) 얼굴에 씁니다.'],
-    ['FINGER', 9, '당신은 갑옷을(를) 손가락에 끼웁니다.'],
-    ['그 밖(개별 손가락 11)', 11, '당신은 갑옷을(를) 입었습니다.'],
+    ['BODY', 1, '당신은 갑옷을 입었습니다.'],
+    ['FEET', 8, '당신은 갑옷을 신었습니다.'],
+    ['SHIELD', 18, '당신은 갑옷을 방패로 삼습니다.'],
+    ['ARMS', 2, '당신은 갑옷을 팔에 장착합니다.'],
+    ['HEAD', 7, '당신은 갑옷을 머리에 씁니다.'],
+    ['NECK', 4, '당신은 갑옷을 목에 두릅니다.'],
+    ['HANDS', 6, '당신은 갑옷을 손에 끼웁니다.'],
+    ['LEGS', 3, '당신은 갑옷을 입습니다.'],
+    ['FACE', 19, '당신은 갑옷을 얼굴에 씁니다.'],
+    ['FINGER', 9, '당신은 갑옷을 손가락에 끼웁니다.'],
+    ['그 밖(개별 손가락 11)', 11, '당신은 갑옷을 입었습니다.'],
   ] as const)('%s(%i)', (_label, wearflag, expected) => {
     expectBoth(equipped('wear', ['갑옷'], wearflag), expected)
   })
@@ -63,24 +63,20 @@ describe('describeEquipEvent 단일 착용 wearflag별 동사구', () => {
 describe('describeEquipEvent 본인 결과 이벤트', () => {
   it.each([
     // command3.c 470 — `모두` 착용은 wearflag가 null이고 목록 한 문장이다
-    ['모두 착용 목록', equipped('wear', ['갑옷', '투구']), '당신은 갑옷, 투구을(를) 입었습니다.'],
+    ['모두 착용 목록', equipped('wear', ['갑옷', '투구']), '당신은 갑옷, 투구를 입었습니다.'],
     // 이웃한 같은 이름은 기존 목록 관례대로 묶는다
-    [
-      '모두 착용 이웃 묶음',
-      equipped('wear', ['반지', '반지']),
-      '당신은 반지 2개을(를) 입었습니다.',
-    ],
+    ['모두 착용 이웃 묶음', equipped('wear', ['반지', '반지']), '당신은 반지 2개를 입었습니다.'],
     // command3.c 840
-    ['무장', equipped('wield', ['장검']), '당신은 장검으로(로) 전투태세를 취합니다.'],
+    ['무장', equipped('wield', ['장검']), '당신은 장검으로 전투태세를 취합니다.'],
     // command3.c 938
-    ['쥐기', equipped('hold', ['횃불']), '당신은 횃불을(를) 쥐었습니다.'],
+    ['쥐기', equipped('hold', ['횃불']), '당신은 횃불을 쥐었습니다.'],
     // command3.c 547
-    ['벗기 단일', { type: 'item:unequipped', items: ['갑옷'] }, '당신은 갑옷을(를) 벗었습니다.'],
+    ['벗기 단일', { type: 'item:unequipped', items: ['갑옷'] }, '당신은 갑옷을 벗었습니다.'],
     // command3.c 595
     [
       '벗기 목록',
       { type: 'item:unequipped', items: ['투구', '갑옷'] },
-      '당신은 투구, 갑옷을(를) 벗었습니다.',
+      '당신은 투구, 갑옷을 벗었습니다.',
     ],
     // command3.c 83·94
     [
@@ -98,19 +94,19 @@ describe('describeEquipEvent 본인 결과 이벤트', () => {
     [
       '착용 튕김',
       { type: 'item:bounced', action: 'wear', itemName: '갑옷' },
-      '갑옷이(가) 당신 몸에서 튕겨져 나가 바닥에 떨어집니다.',
+      '갑옷이 당신 몸에서 튕겨져 나가 바닥에 떨어집니다.',
     ],
     // command3.c 757·766
     [
       '무장 튕김',
       { type: 'item:bounced', action: 'wield', itemName: '장검' },
-      '장검이(가) 당신의 몸에서 튕겨져 나가 바닥에 떨어집니다.',
+      '장검이 당신의 몸에서 튕겨져 나가 바닥에 떨어집니다.',
     ],
     // command3.c 918·927
     [
       '쥐기 튕김',
       { type: 'item:bounced', action: 'hold', itemName: '횃불' },
-      '횃불이(가) 당신의 손에서 튕겨져 나가 땅에 떨어집니다.',
+      '횃불이 당신의 손에서 튕겨져 나가 땅에 떨어집니다.',
     ],
   ] as const satisfies readonly (readonly [string, ServerEvent, string])[])(
     '%s',
@@ -123,40 +119,28 @@ describe('describeEquipEvent 본인 결과 이벤트', () => {
 describe('describeEquipEvent 관찰 action', () => {
   it.each([
     // command3.c 228 — 단일 착용 관찰은 wearflag로 동사구를 고른다
-    ['착용(BODY)', observed({ wearflag: 1 }), '무한도사이(가) 갑옷을(를) 입었습니다.'],
+    ['착용(BODY)', observed({ wearflag: 1 }), '무한도사가 갑옷을 입었습니다.'],
     // command3.c 248 — NECK 관찰은 본인("목에 두릅니다")과 다르다
     [
       '착용(NECK)',
       observed({ itemNames: ['목걸이'], wearflag: 4 }),
-      '무한도사이(가) 목걸이을(를) 목에 겁니다.',
+      '무한도사가 목걸이를 목에 겁니다.',
     ],
     [
       '착용(HEAD)',
       observed({ itemNames: ['투구'], wearflag: 7 }),
-      '무한도사이(가) 투구을(를) 머리에 씁니다.',
+      '무한도사가 투구를 머리에 씁니다.',
     ],
     // command3.c 471 — `모두` 착용 관찰은 wearflag null
-    [
-      '모두 착용',
-      observed({ itemNames: ['갑옷', '투구'] }),
-      '무한도사이(가) 갑옷, 투구을(를) 입었습니다.',
-    ],
+    ['모두 착용', observed({ itemNames: ['갑옷', '투구'] }), '무한도사가 갑옷, 투구를 입었습니다.'],
     // command3.c 548·594
-    ['벗기', observed({ action: 'remove' }), '무한도사이(가) 갑옷을(를) 벗었습니다.'],
+    ['벗기', observed({ action: 'remove' }), '무한도사가 갑옷을 벗었습니다.'],
     // command3.c 841
-    [
-      '무장',
-      observed({ action: 'wield', itemNames: ['장검'] }),
-      '무한도사이(가) 장검으로(로) 무장합니다.',
-    ],
+    ['무장', observed({ action: 'wield', itemNames: ['장검'] }), '무한도사가 장검으로 무장합니다.'],
     // command3.c 939
-    [
-      '쥐기',
-      observed({ action: 'hold', itemNames: ['횃불'] }),
-      '무한도사이(가) 횃불을(를) 쥐었습니다.',
-    ],
+    ['쥐기', observed({ action: 'hold', itemNames: ['횃불'] }), '무한도사가 횃불을 쥐었습니다.'],
     // command3.c 145·758·919
-    ['튕김', observed({ action: 'bounce' }), '무한도사에게서 갑옷이(가) 튕겨져 나갑니다.'],
+    ['튕김', observed({ action: 'bounce' }), '무한도사에게서 갑옷이 튕겨져 나갑니다.'],
   ] as const)('%s', (_label, event, expected) => {
     if (!isEquipObserved(event)) throw new Error('착용 계열 action이어야 한다')
     expect(describeEquipObserved(event)).toBe(expected)

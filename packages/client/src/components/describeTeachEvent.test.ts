@@ -5,7 +5,7 @@ import { describeEvent } from './describeEvent'
 import { describeTeachEvent } from './describeTeachEvent'
 
 // 전수 결과 이벤트 세 종의 로그 문구 표(teach-command T3.4). 원문은 legacy/muhan/src/magic1.c 줄 번호로 적는다.
-// 원문 `\n` 조각은 앞뒤 공백을 다듬어 공백 하나로 잇고, 이름 뒤 고정 조사 `이`는 `이(가)`로 병기한다.
+// 원문 `\n` 조각은 앞뒤 공백을 다듬어 공백 하나로 잇고, 이름 뒤 고정 조사 `이`는 받침에 맞춰 `이/가`에서 고른다.
 
 const SPELLS = Array.from({ length: 16 }, () => 0)
 const OTHER_SPELLS = Array.from({ length: 16 }, (_, i) => (i === 0 ? 0b1001 : 255))
@@ -29,7 +29,7 @@ const cases: readonly (readonly [string, ServerEvent, string])[] = [
       spellName: '회복',
       spells: SPELLS,
     },
-    '무한도사이(가) 회복 주술의 시범을 보이며 주문 전수를 시킵니다. ' +
+    '무한도사가 회복 주술의 시범을 보이며 주문 전수를 시킵니다. ' +
       '오옷~~~ 이 주문을 외우자 주위에 이상한 기운이 모이는 것이 그 ' +
       '그 사람에게 상당한 도움이 될 것 같습니다.',
   ],
@@ -42,7 +42,7 @@ const cases: readonly (readonly [string, ServerEvent, string])[] = [
       targetName: '철수',
       spellName: '회복',
     },
-    '무한도사이(가) 철수에게 회복 주술의 시범을 보이며 주문 전수를 시킵니다. ' +
+    '무한도사가 철수에게 회복 주술의 시범을 보이며 주문 전수를 시킵니다. ' +
       '오옷~~~ 이 주문을 외우자 주위에 이상한 기운이 모이는 것이 ' +
       '그 사람에게 상당한 도움이 될 것 같습니다.',
   ],

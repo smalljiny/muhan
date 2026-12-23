@@ -15,7 +15,7 @@ const RESISTED: SupportEffect = { kind: 'teleport', resisted: true }
 
 const MOVED_TEXT = '몸이 안개에 휩싸이며 어디론가로 이동됩니다.'
 const UNCURSE_TEXT = '몸에서 저주가 물러가는 것이 느껴집니다.'
-const RESISTED_CAST_TEXT = '테스토스을(를) 공간이동 시키기엔 당신의 주문이 너무 약합니다.'
+const RESISTED_CAST_TEXT = '테스토스를 공간이동 시키기엔 당신의 주문이 너무 약합니다.'
 
 const restored = (
   spellName: string,
@@ -91,13 +91,13 @@ describe('magic:received — 대상', () => {
     ['저주해소', UNCURSE, UNCURSE_TEXT],
   ])('%s 성공은 시전 앞부분 뒤에 효과 문장을 잇는다', (spellName, effect, text) => {
     expect(describeEvent(received(spellName, effect))).toBe(
-      `무한도사이(가) 당신에게 ${spellName} 주문을 걸었습니다. ${text}`,
+      `무한도사가 당신에게 ${spellName} 주문을 걸었습니다. ${text}`,
     )
   })
 
   it('저항이면 시전자 이름을 넣은 저항 문구만 쓴다', () => {
     expect(describeEvent(received('축지법', RESISTED))).toBe(
-      '무한도사이(가) 공간이동술을 사용하여 당신을 이동 시키려 합니다.',
+      '무한도사가 공간이동술을 사용하여 당신을 이동 시키려 합니다.',
     )
   })
 
@@ -120,14 +120,12 @@ describe('describeTalkCastToYou — 몬스터 대화 시전', () => {
     ['축지법', MOVED, MOVED_TEXT],
     ['저주해소', UNCURSE, UNCURSE_TEXT],
   ])('%s 성공은 시전 앞부분 뒤에 효과 문장을 잇는다', (spellName, effect, text) => {
-    expect(toYou(spellName, effect)).toBe(
-      `포졸이(가) 당신에게 ${spellName} 주문을 걸었습니다. ${text}`,
-    )
+    expect(toYou(spellName, effect)).toBe(`포졸이 당신에게 ${spellName} 주문을 걸었습니다. ${text}`)
   })
 
   it('저항이면 저항 문구 한 줄만 쓴다', () => {
     expect(toYou('축지법', RESISTED)).toBe(
-      '포졸이(가) 공간이동술을 사용하여 당신을 이동 시키려 합니다.',
+      '포졸이 공간이동술을 사용하여 당신을 이동 시키려 합니다.',
     )
   })
 })
