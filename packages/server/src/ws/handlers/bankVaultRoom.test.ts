@@ -272,6 +272,7 @@ describe('레인에서 기다리는 동안 방을 옮긴 명령', () => {
     expect(replies).toEqual([ruleError(BANK_MESSAGES.notBank, testCase.command.id)])
     expect(eventsOf(BANK_OBSERVER)).toEqual([])
     expect(eventsOf(STREET_OBSERVER)).toEqual([])
+    expect(eventsOf(OTHER_BANK_OBSERVER)).toEqual([])
     expect(h.inventoryIds()).toEqual(testCase.inventory.map((object) => object._id))
     for (const id of Object.keys(testCase.pendingAfter)) {
       expect(h.pendingObject(id)).toBeUndefined()
@@ -285,6 +286,7 @@ describe('레인에서 기다리는 동안 방을 옮긴 명령', () => {
     expect(replies).toContainEqual(testCase.result)
     expect(eventsOf(OTHER_BANK_OBSERVER)).toEqual([observedEvent(testCase)])
     expect(eventsOf(BANK_OBSERVER)).toEqual([])
+    expect(eventsOf(STREET_OBSERVER)).toEqual([])
     expect(h.inventoryIds()).toEqual(testCase.inventoryAfter)
     for (const [id, expected] of Object.entries(testCase.pendingAfter)) {
       expect(h.pendingObject(id)).toMatchObject(expected)
