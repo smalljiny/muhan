@@ -1,0 +1,35 @@
+/* 출구가 없으면 줄 간격도 차지하지 않는다. */
+.root:empty {
+  position: absolute;
+}
+
+.row {
+  display: flex;
+  gap: var(--space-button-gap);
+  min-width: 0;
+  padding: 0;
+  overflow-x: auto;
+  list-style: none;
+}
+
+.row li {
+  flex: none;
+}
+
+.exit {
+  min-width: 44px;
+  border-color: var(--color-exit-border);
+  background: var(--color-active);
+  color: var(--color-text-heading);
+}
+
+/* 스크롤 칸이 바깥선을 자르지 않게 안쪽에 그린다. */
+.exit:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (max-width: 1080px) and (max-height: 600px) {
+  .root {
+    flex: 1 1 0;
+  }
+}

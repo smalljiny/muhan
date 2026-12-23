@@ -3,7 +3,7 @@
 //
 // - list: 원본 ply_aliases(alias.c:164-172). 빈 표면 `설정된 줄임말이 없습니다.`, 아니면 머리 `줄임말:` 다음
 //   행마다 `  %-14s: %s`를 개행으로 잇는다. 이름 칸은 원본 EUC-KR 바이트 폭(한글 2칸)으로 채운다(legacyPad 재사용).
-//   개행·정렬 공백은 EventLog가 MULTILINE_EVENT_TYPES로 보존한다. 원본의 꼬리 개행은 내지 않는다.
+//   개행·정렬 공백은 GameLog가 MULTILINE_EVENT_TYPES로 보존한다. 원본의 꼬리 개행은 내지 않는다.
 // - set: alias.c:225, deleted: alias.c:187 원문 한 줄.
 // - sync: 진입·재개 직후의 조용한 동기화라 로그 줄을 쓰지 않는다(null).
 import { ALIAS_TEXT, type ServerEvent } from 'shared/protocol'

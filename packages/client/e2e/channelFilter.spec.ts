@@ -1,6 +1,11 @@
 import { expect, test } from '@playwright/test'
 
-import { enterAsSeedCharacter, HANDSHAKE_TIMEOUT, loginWithDevCookie } from './session'
+import {
+  enterAsSeedCharacter,
+  HANDSHAKE_TIMEOUT,
+  loginWithDevCookie,
+  openExtraInputs,
+} from './session'
 
 // 채널 표시 필터 e2e(chat-channel-stream-filter 스펙 §3.9) — 실브라우저에서 체크박스 연결과 localStorage 보존을 본다.
 // 시드 캐릭터 하나뿐이라 남의 채팅을 숨기는 동작은 App.channelFilter.test.tsx가 맡는다.
@@ -34,11 +39,15 @@ test('채널 표시: 말을 꺼도 본인 발화는 보이고, 끈 상태와 켠
 }) => {
   const group = page.getByRole('group', { name: '채널 표시' })
   const sayCheckbox = group.getByRole('checkbox', { name: '말', exact: true })
-  const eventRows = page.getByRole('list', { name: '이벤트 로그' }).getByRole('listitem')
-  const helloRow = eventRows.filter({ hasText: 'system:hello' })
+  const eventRows = page.getByRole('log', { name: '기록' }).getByRole('listitem')
+  // 진입 때 오는 방 정보의 방 띠 — 채널이 없는 게임 줄이다.
+  const roomRow = page
+    .getByRole('log', { name: '기록' })
+    .locator('li[data-event-type="world:room"]')
 
   await test.step('진입 → 체크박스 11개가 모두 체크로 보인다', async () => {
     await enterAsSeedCharacter(page)
+    await openExtraInputs(page)
     await expect(group).toBeVisible()
     await expect(group.getByRole('checkbox')).toHaveCount(CHANNEL_LABELS.length)
     for (const label of CHANNEL_LABELS) {
@@ -55,11 +64,12 @@ test('채널 표시: 말을 꺼도 본인 발화는 보이고, 끈 상태와 켠
     const ownRow = eventRows.filter({ hasText: text })
     await expect(ownRow).toHaveCount(1, { timeout: HANDSHAKE_TIMEOUT })
     await expect(ownRow).toContainText('[말]')
-    await expect(helloRow).toHaveCount(1)
+    await expect(roomRow.first()).toBeVisible()
   })
 
   await test.step('새로고침 → 말 해제가 복원된다', async () => {
     await enterAsSeedCharacter(page)
+    await openExtraInputs(page)
     await expect(sayCheckbox).not.toBeChecked()
     await expect(group.getByRole('checkbox', { checked: true })).toHaveCount(
       CHANNEL_LABELS.length - 1,
@@ -69,6 +79,7 @@ test('채널 표시: 말을 꺼도 본인 발화는 보이고, 끈 상태와 켠
   await test.step('말 다시 체크 → 새로고침 뒤에도 체크다', async () => {
     await sayCheckbox.check()
     await enterAsSeedCharacter(page)
+    await openExtraInputs(page)
     await expect(group.getByRole('checkbox', { checked: true })).toHaveCount(CHANNEL_LABELS.length)
   })
 })

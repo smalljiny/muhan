@@ -3,7 +3,7 @@
 // describeInfoEvent.ts를 같이 고치므로 봐 문구를 이 파일에 모아 충돌 면을 줄인다.
 //
 // 원문은 EUC-KR 원본에서 옮겼다(c2 = legacy/muhan/src/command2.c, creature.c consider, room.c display_rom,
-// command3.c equip_list). 원문 끝·앞의 `\n`은 뺀다 — 한 행 안의 여러 줄은 `\n`으로 잇고 EventLog가 pre-wrap으로
+// command3.c equip_list). 원문 끝·앞의 `\n`은 뺀다 — 한 행 안의 여러 줄은 `\n`으로 잇고 GameLog가 pre-wrap으로
 // 보존한다(info:result는 MULTILINE_EVENT_TYPES).
 //
 // 이름 뒤 조사는 받침으로 고른다(스펙 §3.2):

@@ -2,6 +2,8 @@
 // debug:echo)은 호출자(App)가 한다(#264). 빈 문자열은 UI에서 막는다(콜백 미호출) — allowEmpty일 때만 연다.
 import { useState, type FormEvent } from 'react'
 
+import styles from './CommandInput.module.css'
+
 export interface CommandInputProps {
   onSubmit: (text: string) => void
   /** 미연결 시 명령 제출 차단 — 참이면 제출 버튼과 submit 처리를 막는다. 입력란은 비활성화하지 않는다. */
@@ -25,17 +27,25 @@ export function CommandInput(props: CommandInputProps) {
 
   return (
     <form onSubmit={handleSubmit}>
-      {hint !== undefined && hint !== '' && <p>{hint}</p>}
-      <label htmlFor="command-input">명령</label>
-      <input
-        id="command-input"
-        value={text}
-        placeholder={placeholder}
-        onChange={(event) => setText(event.target.value)}
-      />
-      <button type="submit" disabled={disabled}>
-        보내기
-      </button>
+      {hint !== undefined && hint !== '' && <p className={styles.hint}>{hint}</p>}
+      <div className={styles.box}>
+        <span className={styles.mark} aria-hidden="true">
+          &gt;
+        </span>
+        <label htmlFor="command-input" className="visually-hidden">
+          명령
+        </label>
+        <input
+          id="command-input"
+          className={styles.input}
+          value={text}
+          placeholder={placeholder}
+          onChange={(event) => setText(event.target.value)}
+        />
+        <button type="submit" className={styles.send} disabled={disabled}>
+          보내기
+        </button>
+      </div>
     </form>
   )
 }

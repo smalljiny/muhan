@@ -5,7 +5,7 @@ import { describeChatEvent } from './describeChatEvent'
 import { describeSocialEvent } from './describeSocialEvent'
 
 /**
- * 감정표현 결과 문구(social-actions-and-world-notices 스펙 D7·§3.4).
+ * 감정표현 결과 문구(docs/specs/social-chat.md).
  *
  * 기대값은 `iconv -f euc-kr -t utf-8 -c legacy/muhan/src/action.c | sed -n '106,274p'` 출력에서 직접 옮겼다.
  * 문구 표 모듈을 import해 만들지 않는다(독립 기대값). `line`은 action.c의 갈래 줄 범위다.

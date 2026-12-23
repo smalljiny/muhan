@@ -34,8 +34,7 @@ test('물약 마시기: 소지품 패널 마셔 버튼으로 마시면 소비 �
   const inventoryRegion = page.getByRole('region', { name: '소지품', exact: true })
   const carriedList = inventoryRegion.getByRole('list', { name: '소지품' })
   const potionRow = carriedList.getByRole('listitem').filter({ hasText: POTION_NAME })
-  const eventLog = page.getByRole('list', { name: '이벤트 로그' })
-  const combatLog = page.getByRole('log', { name: '전투 로그' })
+  const log = page.getByRole('log', { name: '기록' })
 
   await test.step('접속 → 캐릭터 선택 → ready', async () => {
     await enterAsSeedCharacter(page)
@@ -48,12 +47,12 @@ test('물약 마시기: 소지품 패널 마셔 버튼으로 마시면 소비 �
   await test.step('마셔 버튼 → 효과 문구·소비 문구, 소지품에서 빠짐', async () => {
     await potionRow.getByRole('button', { name: '마셔' }).click()
 
-    // 회복 물약 자기 대상 효과 문구(magic2.c:96, notice item) — magic:cast라 전투 로그에 그린다.
-    await expect(combatLog).toContainText('당신의 체력이 향상되었습니다.', {
+    // 회복 물약 자기 대상 효과 문구(magic2.c:96, notice item).
+    await expect(log).toContainText('당신의 체력이 향상되었습니다.', {
       timeout: STEP_TIMEOUT,
     })
-    // 소비 문구(magic1.c:651, item:consumed drink) — 이벤트 로그.
-    await expect(eventLog).toContainText(`당신은 ${POTION_NAME}을 먹었습니다.`, {
+    // 소비 문구(magic1.c:651, item:consumed drink).
+    await expect(log).toContainText(`당신은 ${POTION_NAME}을 먹었습니다.`, {
       timeout: STEP_TIMEOUT,
     })
     // 충전 1 → 0이라 파괴되어 inventory:removed가 소지품에서 뺀다.

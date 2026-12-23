@@ -1,0 +1,47 @@
+.hint {
+  margin-bottom: 6px;
+  color: var(--color-action);
+}
+
+.box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 6px 0 14px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+/* 입력칸은 상자의 테두리 안에 있어 초점도 상자에 그린다. */
+.box:has(.input:focus-visible) {
+  outline: 2px solid var(--color-action);
+}
+
+.input:focus-visible {
+  outline: none;
+}
+
+.mark {
+  color: var(--color-action);
+  font-weight: 700;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  caret-color: var(--color-action);
+}
+
+.send {
+  flex: none;
+  padding: 0 14px;
+  border: 0;
+  background: var(--color-action);
+  color: var(--color-bg);
+  font-weight: 700;
+}

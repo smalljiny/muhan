@@ -258,7 +258,7 @@ memo:delivered { memos: { sender, sentAt, text }[] }    // 1~40건, 남긴 순. 
 
 - 80바이트 절단은 W4 판정을 바꾸지 않는다. 이름이 1바이트 이상이라 잘린 본문은 반드시 80바이트를 넘어 거부된다.
 - 본문은 원본처럼 줄의 첫 공백 뒤다. `철수#안녕 하세요 메모`의 본문은 `하세요`, `2 철수 안녕 메모`의 본문은 `철수 안녕`이다.
-- 표시는 메모마다 머리줄(W8, `Asia/Seoul` `ctime`)과 본문줄(W9) 두 줄이고 메모 사이에 빈 줄이 없다. `EventLog`가 `memo:delivered`의 줄바꿈을 보존한다.
+- 표시는 메모마다 머리줄(W8, `Asia/Seoul` `ctime`)과 본문줄(W9) 두 줄이고 메모 사이에 빈 줄이 없다. `GameLogRow`가 `memo:delivered`의 줄바꿈을 보존한다.
 
 ### 메모 알려진 차이
 
@@ -314,7 +314,7 @@ memo:delivered { memos: { sender, sentAt, text }[] }    // 1~40건, 남긴 순. 
 | `packages/server/src/ws/memoNoticeWiring.test.ts`·`mailNoticeWiring.test.ts` | 보낸 뒤 삭제, 끊긴 소켓이나 버려진 송신이면 남김, 끝난 배치의 편지 조회 생략, 메모 → 편지 순서, 실패 격리 |
 | `packages/server/src/ws/memoLiveWorld.integration.test.ts` | 실소켓·실 Mongo: 남기기 → 접속 전달 → 삭제 → 재접속 때 없음, 접속 중 대상, 거부 |
 | `packages/client/src/commandLine/interpretMemoCommand.test.ts`·`.property.test.ts` | 로컬 거부, 원문 본문 읽기, 정규화·절단 |
-| `packages/client/src/components/describeMemoEvent.test.ts`·`EventLog.memo.test.tsx` | 머리줄·본문줄 원문, 서울 시각, 줄바꿈 보존 |
+| `packages/client/src/components/describeMemoEvent.test.ts`·`GameLog.memo.test.tsx` | 머리줄·본문줄 원문, 서울 시각, 줄바꿈 보존 |
 
 ## 직업전환
 
@@ -437,7 +437,7 @@ deps `ClassChangeHandlerDeps`는 `liveRegistry`·`resolveRoom`·`combatRegistry`
 | `classChange` | `예`로 시작 | send `progress:classChange{}` | idle |
 | `classChange` | 그 밖(빈 줄, 앞 공백 뒤 `예` 포함) | notice "직업전환이 되지 않았습니다" | idle |
 
-자리표시는 `": "`(원본 프롬프트 끝), hint는 `''`다 — 질문 두 줄은 `progress:classChangeComposing` 이벤트 로그 행에 한 번 나온다. 새 시작 이벤트가 진행 중 갈래를 덮고 연결·세션이 바뀌면 idle로 돌아가는 규칙은 `useComposer` 공통이다([`mail.md`](mail.md) §composer 계약).
+자리표시는 `": "`(원본 프롬프트 끝), hint는 `''`다 — 질문 두 줄은 `progress:classChangeComposing` 로그 행에 한 번 나온다. 새 시작 이벤트가 진행 중 갈래를 덮고 연결·세션이 바뀌면 idle로 돌아가는 규칙은 `useComposer` 공통이다([`mail.md`](mail.md) §composer 계약).
 
 **표시** — 원문의 앞뒤 줄바꿈과 프롬프트 끝 `": "`는 버리고 두 줄은 공백 하나로 잇는다. `progress:classChangeComposing`은 "직업전환을 하려면 경험치 10만이 필요합니다. 정말로 직업전환을 하시겠습니까?(예/아니오)", `progress:classChanged`는 "당신의 직업이 전환되었습니다."다. 거부 원문 5개·질문·취소·성공 문구의 단일 출처는 `CLASS_CHANGE_TEXT`이고, 서버 거부 사유 → 문구 사상은 `Record`로 빠짐없이 강제한다. 원본의 빨간색(ANSI)은 옮기지 않는다.
 
@@ -451,7 +451,7 @@ deps `ClassChangeHandlerDeps`는 `liveRegistry`·`resolveRoom`·`combatRegistry`
 | 강등 회복 | `down_level`이 체력·도력을 최대치로 채운다 | `downLevel`은 새 최대치로 클램프만 한다. 강등이 없어도 새 최대치로 클램프한다 |
 | 미뤄진 강등 | 사망이 `down_level`로 레벨을 맞춰 두므로 `level == exp_to_lev(exp)` | 사망이 레벨을 유지해 `expToLevel(exp) = level-1`일 수 있다. 전환이 원본 식(`while level > n`)을 그대로 써 그 1레벨도 함께 내려간다 |
 | 패거리 명단 | PFAMIL이면 `edit_member`로 직업 갱신 | 갱신하지 않는다. 명부가 읽을 때마다 현재 직업을 쓴다 |
-| 확인 질문 줄 | 두 줄 + 프롬프트 `": "` | 이벤트 로그 한 행(두 문장을 공백으로 잇고 `": "`는 입력란 자리표시) |
+| 확인 질문 줄 | 두 줄 + 프롬프트 `": "` | 로그 한 행(두 문장을 공백으로 잇고 `": "`는 입력란 자리표시) |
 | 색 | 실명 거부가 빨간색 | 색 없음 |
 
 ### 결정
@@ -648,7 +648,7 @@ db.characters.updateMany(
 | `packages/server/src/ws/router.titleDescription.test.ts`·`titleDescriptionLiveWorld.integration.test.ts` | 조건부 등록, 실소켓 설정·조회·저장·재접속·삭제 |
 | `packages/client/src/commandLine/interpretTitleDescriptionCommand.test.ts`·`.property.test.ts` | 판정 순서·폭 경계, `bad_payload` 없음(property) |
 | `packages/client/src/components/describeTitleDescriptionEvent.test.ts`·`describeWhoEvent.title.test.ts`·`describeStatusSheet.title.test.ts` | 다섯 문구, 칭호 열과 잘라내기 |
-| `packages/client/src/components/EventLog.title.test.tsx` | 칭호·묘사 확인 줄의 연속 공백 보존 |
+| `packages/client/src/components/GameLog.title.test.tsx` | 칭호·묘사 확인 줄의 연속 공백 보존 |
 
 ## 향상
 

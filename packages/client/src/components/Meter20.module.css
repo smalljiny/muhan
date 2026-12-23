@@ -1,0 +1,14 @@
+.bar {
+  display: flex;
+  gap: 2px;
+}
+
+.cell {
+  flex: 1;
+  height: 14px;
+  background: var(--color-rule);
+}
+
+.cell[data-filled='true'] {
+  background: var(--meter-color);
+}

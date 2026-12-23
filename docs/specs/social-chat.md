@@ -123,7 +123,7 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 
 ## 와이어
 
-모두 `protocol/chatCommands.ts`·`protocol/chatEvents.ts`·`protocol/socialActions.ts`에 있다. 이벤트는 상태 통지라 `correlationId`를 싣지 않고 거부만 `error{rule_rejected, message, correlationId}`다. 클라이언트 분류표(`transport/errorLifetime.ts`·`components/combatLogFilter.ts`)는 `chat:acted`·`chat:notice`를 둘 다 false(transient 오류 해제 안 함, 전투 로그 대상 아님)로 둔다.
+모두 `protocol/chatCommands.ts`·`protocol/chatEvents.ts`·`protocol/socialActions.ts`에 있다. 이벤트는 상태 통지라 `correlationId`를 싣지 않고 거부만 `error{rule_rejected, message, correlationId}`다. 클라이언트 분류표(`transport/errorLifetime.ts`·`components/combatLogFilter.ts`)는 `chat:acted`·`chat:notice`를 둘 다 false(transient 오류 해제 안 함, 전투 탭 대상 아님)로 둔다.
 
 | type | 방향 | 필드 |
 |---|---|---|

@@ -41,8 +41,8 @@ function run(count: number, alreadyVoted: boolean, lines: readonly string[]) {
     state = step.state
   }
   const sends = effects.filter((effect) => effect.kind === 'send')
-  const notices = effects.filter((effect) => effect.kind === 'notice')
-  return { state, sends, notices }
+  const messages = effects.filter((effect) => effect.kind === 'notice')
+  return { state, sends, messages }
 }
 
 function expectCast(send: Extract<ComposerEffect, { kind: 'send' }>, count: number): string {
@@ -71,15 +71,15 @@ describe('composer 투표 갈래 property', () => {
         fc.boolean(),
         fc.array(anyLineArb, { maxLength: VOTE_QUESTION_MAX + 5 }),
         (count, alreadyVoted, lines) => {
-          const { state, sends, notices } = run(count, alreadyVoted, lines)
-          expect(sends.length + notices.length).toBeLessThanOrEqual(1)
-          expect(state.kind).toBe(sends.length + notices.length === 1 ? 'idle' : 'vote')
+          const { state, sends, messages } = run(count, alreadyVoted, lines)
+          expect(sends.length + messages.length).toBeLessThanOrEqual(1)
+          expect(state.kind).toBe(sends.length + messages.length === 1 ? 'idle' : 'vote')
           const [send] = sends
           if (send !== undefined) {
             expectCast(send, count)
             seen.sent += 1
             if (alreadyVoted) seen.changed += 1
-          } else if (notices.length > 0) seen.aborted += 1
+          } else if (messages.length > 0) seen.aborted += 1
           else seen.unfinished += 1
         },
       ),
@@ -102,9 +102,9 @@ describe('composer 투표 갈래 property', () => {
         fc.boolean(),
         (lines, alreadyVoted) => {
           const input = alreadyVoted ? ['y', ...lines] : lines
-          const { state, sends, notices } = run(lines.length, alreadyVoted, input)
+          const { state, sends, messages } = run(lines.length, alreadyVoted, input)
           expect(state).toEqual({ kind: 'idle' })
-          expect(notices).toEqual([])
+          expect(messages).toEqual([])
           expect(sends).toHaveLength(1)
           const [send] = sends
           if (send === undefined) throw new Error('send expected')

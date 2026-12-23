@@ -75,7 +75,7 @@
 - 명령 `forge:make{variant, kind: 1..5, material: 1..3, temper: 1..5, name, id?}` — 확정. 선택지는 원본 메뉴 번호(1부터)다. `name`은 스키마가 `forgeNameProblem(name) === null`이고 금지 문자(`chatText.ts`)가 없을 때만 받는다 — composer가 금지 문자를 지운 뒤 판정하므로 이 거부(`bad_payload`)는 조작된 프레임에서만 난다.
 - 이벤트 `forge:composing{variant, classBarred}` — 본인. composer `forge` 갈래를 연다. `classBarred`는 제련이고 직업이 불제자·무사·도술사일 때 true, 무기만들기는 늘 false다.
 - 이벤트 `forge:made` — 본인 제작 결과. `forge:observed{actor}` — 같은 방 관찰자(본인 제외). `actor`는 `occupantRefShape`다.
-- 세 이벤트는 상태 이벤트라 `correlationId`가 없다. 거부는 `error{rule_rejected, 원문, correlationId: id}`다. `forge:composing`·`forge:made`는 transient 오류를 해제하고 `forge:observed`는 해제하지 않는다. 셋 다 전투 로그 대상이 아니다.
+- 세 이벤트는 상태 이벤트라 `correlationId`가 없다. 거부는 `error{rule_rejected, 원문, correlationId: id}`다. `forge:composing`·`forge:made`는 transient 오류를 해제하고 `forge:observed`는 해제하지 않는다. 셋 다 전투 탭 대상이 아니다.
 - 판별 union variant를 더해 구버전이 거부하므로 프로토콜 번호를 올렸다(번호는 [`transport-protocol.md`](transport-protocol.md)).
 
 ## 서버 흐름
@@ -126,7 +126,7 @@ deps는 시전 deps의 `liveRegistry`·`resolveRoom`·`now`·`sendToRoom`·`reso
 
 | 단계 | 입력 줄 | effect | 다음 |
 |---|---|---|---|
-| (시작) | `forge:composing` 수신 | hint `''`(종류 질문은 이벤트 로그에만) | `kind` |
+| (시작) | `forge:composing` 수신 | hint `''`(종류 질문은 로그에만) | `kind` |
 | `kind` | 첫 글자 `1`~`5` | hint = 재료 질문(명령별) | `material` |
 | `material` | `3`이고 제련·`classBarred` | notice "당신은 이런 무기를 사용할 능력이 없습니다. 다른재료를 선택하십시요" | `material` |
 | `material` | 첫 글자 `1`~`3` | hint = 담금질 질문(명령별) | `temper` |
@@ -147,7 +147,7 @@ deps는 시전 deps의 `liveRegistry`·`resolveRoom`·`now`·`sendToRoom`·`reso
 
 | 자리 | 문구 |
 |---|---|
-| `forge:composing`(이벤트 로그) | `어떤 종류의 무기를 원하십니까? 1. 도 2. 검 3. 봉 4. 창 5. 궁 ?` |
+| `forge:composing`(로그) | `어떤 종류의 무기를 원하십니까? 1. 도 2. 검 3. 봉 4. 창 5. 궁 ?` |
 | hint — 재료(제련) | `타격치에 영향을 주는 재료를 선택하십시요. 1.강 철 오만냥 2.귀금속 이십만냥 3.금강석 삼십만냥` |
 | hint — 재료(무기만들기) | `타격치에 영향을 주는 재료를 선택하십시요. 1.에메랄드 100만냥 2.티타늄 200만냥  3.일루션 300만냥` |
 | hint — 담금질(제련) | `훌륭한  무기는  담금질로 내구력이  향상됩니다. 몇번의  담금질을 원합니까? 1. 100번 오만냥 2. 200번 이십만냥  3. 300번 오십만냥 4. 400번 백만냥 5. 500번 이백만냥` |
@@ -164,7 +164,7 @@ deps는 시전 deps의 `liveRegistry`·`resolveRoom`·`now`·`sendToRoom`·`reso
 | 대화 상태 위치 | 서버 fd 슬롯과 `malloc` 아이템 구조체. PREADI 동안 다른 명령을 받지 않는다 | 클라이언트 composer. 서버는 무상태이고 확정 때 게이트를 다시 본다. 행동 막대·방 패널 버튼은 composer를 거치지 않아 대화 중 이동할 수 있고, 그러면 확정이 "여기는 대장간이 아닙니다."로 거부된다 |
 | 게이트 재검사 | 방은 진입 때, 직업은 재료 단계에서 한 번 | 확정이 방·611·직업을 다시 본다. 직업 거부 문구는 첫 문장만 |
 | 줄바꿈 | 문구마다 `\n` | 한 행에 공백 하나로 잇는다 |
-| 단계 질문 출력 | 매 단계 화면 출력 | 첫 질문은 이벤트 로그, 나머지는 hint, 재질문·취소는 notice |
+| 단계 질문 출력 | 매 단계 화면 출력 | 첫 질문은 로그, 나머지는 hint, 재질문·취소는 notice |
 | 이름 폭 | `strlen`(EUC-KR 바이트) | `legacyByteWidth`. 금지 문자는 지운 뒤 판정한다. 공백만 3칸인 이름도 원본처럼 받는다 |
 | 템플릿 없음 | "Error (%d)"를 찍고 대화 상태가 남는다 | 확정 때 로그 + `error{internal}` |
 | 즉시 반영 | 라이브 구조체 직접 변경, 주기 저장 | write-behind, 새 문서 먼저·금화 차감 꼬리 |

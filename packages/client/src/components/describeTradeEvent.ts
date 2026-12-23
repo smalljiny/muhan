@@ -2,7 +2,7 @@
 // describeEvent.ts가 800줄 상한에 가까워 이 모듈로 뺐다. describeEvent는 위임만 한다.
 //
 // 문구는 서버 거부 문구와 같은 원문 표(TRADE_TEXT)에서 가져온다. 원본은 줄마다 `\n`으로 바꾸지만 교환 이벤트는
-// EventLog pre-wrap 대상이 아니라 한 행에 공백으로 잇는다(태워·소각 선례). 대사의 큰따옴표가 두 줄에 걸쳐
+// GameLog pre-wrap 대상이 아니라 한 행에 공백으로 잇는다(태워·소각 선례). 대사의 큰따옴표가 두 줄에 걸쳐
 // 있어 줄 순서를 바꾸면 안 된다.
 import { TRADE_TEXT, type ServerEvent } from 'shared/protocol'
 

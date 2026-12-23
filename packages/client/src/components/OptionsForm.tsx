@@ -8,10 +8,12 @@
 // (CastForm 실패 문구 선례). 이 표시는 입력이 유효한 값으로 바뀌거나 유효한 설정을 보낼 때 지운다.
 // 1·0·음수 같은 값의 해석(10, 최소 2, 16비트 잘림)은 서버가 맡는다.
 //
-// 결과는 이 컴포넌트가 다루지 않는다 — character:options·character:optionCleared는 이벤트 로그가 보인다.
+// 결과는 이 컴포넌트가 다루지 않는다 — character:options·character:optionCleared는 로그가 보인다.
 // 입력 초안은 로컬 상태이고 송신 뒤에도 비우지 않는다. 폼 안에 놓여도 제출하지 않도록 버튼은 type="button"이다.
 // disabled는 입력과 두 버튼을 모두 막는다(ActionBar와 같은 미연결 차단).
 import { useState } from 'react'
+
+import styles from './forms.module.css'
 
 export interface OptionsFormProps {
   /** 미연결 시 조작 차단 — 참이면 입력과 두 버튼을 비활성화한다. */
@@ -56,10 +58,13 @@ export function OptionsForm({ disabled, onSet, onClear }: OptionsFormProps) {
   }
 
   return (
-    <div role="group" aria-label="도망수치 설정">
-      <label htmlFor="option-wimpy">도망수치</label>
+    <div role="group" aria-label="도망수치 설정" className={styles.form}>
+      <label htmlFor="option-wimpy" className={styles.lead}>
+        도망수치
+      </label>
       <input
         id="option-wimpy"
+        className={styles.short}
         inputMode="numeric"
         value={draft}
         disabled={disabled}
@@ -72,7 +77,11 @@ export function OptionsForm({ disabled, onSet, onClear }: OptionsFormProps) {
       <button type="button" disabled={disabled} onClick={() => onClear()}>
         해제
       </button>
-      {invalid && <p role="alert">{INVALID_TEXT}</p>}
+      {invalid && (
+        <p role="alert" className={styles.error}>
+          {INVALID_TEXT}
+        </p>
+      )}
     </div>
   )
 }

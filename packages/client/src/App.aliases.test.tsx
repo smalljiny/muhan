@@ -7,6 +7,7 @@ import type { Mock } from 'vitest'
 import { App } from './App'
 import { interpretCommandLine } from './commandLine/interpretCommandLine'
 import { driveToEntered, emit, makeFakeSocket } from './test/appHarness.testutil'
+import { openExtraInputs } from './test/extraInputs.testutil'
 import type { SocketLike } from './transport/wsClient'
 
 // App 명령 입력란의 줄임말 펼침 배선(command-aliases Story 8, D12·D13) — 입력란 줄이 명령 대기열을 거쳐
@@ -99,6 +100,7 @@ describe('App 명령 입력란 줄임말', () => {
     const { user, send } = renderWithAliases([{ name: 'ㅂ', body: '$1 버려;$2 버려' }])
 
     await user.type(screen.getByLabelText('명령'), '사과 배 ㅂ{Enter}')
+    openExtraInputs()
     await user.type(screen.getByLabelText('말 입력'), '안녕{Enter}')
 
     expect(sentFrames(send)).toEqual([

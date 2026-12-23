@@ -1,6 +1,6 @@
 // 감정 결과 info:result{action:'appraise'}의 로그 한 행 문구를 만드는 순수 함수(item-burn-appraise 스펙 §3.5).
 // 원문은 legacy/muhan/src/command3.c의 info_obj(:958-1045)다. 원본 print의 줄바꿈은 한 문자열 안의 `\n`이
-// 대신하고, EventLog가 info:result 행에 pre-wrap을 건다.
+// 대신하고, GameLog가 info:result 행에 pre-wrap을 건다.
 //
 // 줄 순서: `이름: {item}`(:990) → `사용회수 {n}`(:993, 콜론 없음) → 종류 줄 → 특성 줄.
 // 무기: `종류: {도|검|봉|창|궁} 무기.`(:995-1004) + `타격치: {s}면{n}굴림 더하기 {p}`(:1005) + 보정 ≠ 0이면 ` (+{adj})`

@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ServerEvent, SupportEffect, SupportTarget } from 'shared'
 
+import { unworded } from '../test/serverEventSamples.testutil'
 import { describeEvent } from './describeEvent'
 
 describe('describeEvent magic events', () => {
@@ -123,7 +124,7 @@ describe('describeEvent magic events', () => {
 
   it('does not serialize magic events', () => {
     const magicEvents = MAGIC_EVENTS
-    const other: ServerEvent = { type: 'debug:echo:result', text: '퐁' }
+    const other = unworded()
     const spy = vi.spyOn(JSON, 'stringify')
 
     magicEvents.forEach((event) => describeEvent(event))

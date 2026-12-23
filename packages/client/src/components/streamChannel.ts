@@ -1,4 +1,4 @@
-// 채널 분류·필터 — 이벤트 로그 줄을 채팅 채널 11개와 게임 줄로 나누고 끈 채널을 거르는 순수 함수
+// 채널 분류·필터 — 로그 줄을 채팅 채널 11개와 게임 줄로 나누고 끈 채널을 거르는 순수 함수
 // (chat-channel-stream-filter 스펙 §3.2·§3.3).
 // - 채팅 채널은 사람이 보낸 채팅과 서버 공지뿐이다. 명령 결과·방 상태·전투 등 그 밖은 'game'이고 늘 보인다(D3).
 // - 타입 표는 희소 표 + 기본값 'game'이라 새 이벤트 타입이 이 파일을 건드리지 않는다. 분류 누락은
@@ -27,7 +27,7 @@ export const CHAT_STREAM_CHANNELS = [
 /** 사용자가 켜고 끌 수 있는 채팅 채널. */
 export type ChatStreamChannel = (typeof CHAT_STREAM_CHANNELS)[number]['id']
 
-/** 이벤트 로그 줄의 채널. 'game'은 토글이 없고 늘 보인다. */
+/** 로그 줄의 채널. 'game'은 토글이 없고 늘 보인다. */
 export type StreamChannel = ChatStreamChannel | 'game'
 
 type TypeOnlyEventType = Exclude<ServerEvent['type'], 'chat:said'>

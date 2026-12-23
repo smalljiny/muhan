@@ -1,0 +1,26 @@
+/* 긴 문구가 와도 게임 화면을 밀어내지 않게 높이를 묶는다. */
+.banner {
+  display: flex;
+  flex: none;
+  align-items: safe center;
+  gap: 4px 16px;
+  max-height: 30dvh;
+  padding: 6px 16px;
+  overflow-y: auto;
+  border-bottom: 1px solid var(--color-danger);
+  background: var(--color-surface);
+}
+
+.guidance {
+  flex: none;
+  color: var(--color-danger);
+}
+
+.message {
+  flex: 1;
+  min-width: 0;
+  color: var(--color-text-heading);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  word-break: keep-all;
+}

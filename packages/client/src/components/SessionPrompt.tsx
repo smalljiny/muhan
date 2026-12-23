@@ -4,6 +4,8 @@
 import { useState, type FormEvent } from 'react'
 import type { PromptKind, PromptOption } from 'shared/protocol'
 
+import styles from './EntryScreen.module.css'
+
 // createField 단계별 화면 안내 문구. promptId → 안내 텍스트 매핑의 단일 출처.
 // confirm 단계는 사용자가 화면 정보만으로 완주하도록 요구 확인값 'yes'를 표시 텍스트에 명시한다.
 const STEP_GUIDANCE: Record<string, string> = {
@@ -40,7 +42,7 @@ export function SessionPrompt({ prompt, onSelectOption, onSubmitText }: SessionP
 
   if (prompt.options && prompt.options.length > 0) {
     return (
-      <div aria-label="선택지">
+      <div aria-label="선택지" className={styles.options}>
         {prompt.options.map((option) => (
           <button key={option.value} type="button" onClick={() => onSelectOption(option.value)}>
             {option.label}
@@ -53,9 +55,13 @@ export function SessionPrompt({ prompt, onSelectOption, onSubmitText }: SessionP
   const guidance = STEP_GUIDANCE[prompt.promptId] ?? FALLBACK_GUIDANCE
 
   return (
-    <form onSubmit={handleSubmit}>
-      <p>{guidance}</p>
-      <input value={text} onChange={(event) => setText(event.target.value)} />
+    <form className={styles.prompt} onSubmit={handleSubmit}>
+      <p className={styles.guidance}>{guidance}</p>
+      <input
+        className={styles.answer}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+      />
       <button type="submit">확인</button>
     </form>
   )
