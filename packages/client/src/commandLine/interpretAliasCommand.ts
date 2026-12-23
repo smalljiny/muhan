@@ -3,6 +3,8 @@
 // - 이름은 첫 인자(소문자화된 parse 결과, 원본 str[1])에서 `숫자` 접두를 뗀 값이다(alias.c:175-177).
 // - 본문은 동사 앞 원문(head, 원본 fullstr의 마지막 공백 앞)의 첫 공백 뒤다. 공백이 없으면 첫 `#` 뒤다(OQ9).
 // - 서버 스키마가 막을 값은 보내지 않고 원문 문구로 로컬 거부한다(OQ8) — 마지막에 명령 스키마로 한 번 더 확인한다.
+// - 이름 금지 문자는 정의만 로컬 거부한다(OQ8). 삭제는 바이트 폭만 보고 보낸다 — 금지 규칙보다 먼저 저장된
+//   줄임말일 수 있다(stored-name-rule-gaps 스펙 §3.2).
 
 import {
   ALIAS_BODY_MAX,
@@ -30,11 +32,6 @@ function aliasNameOf(word: string): string {
     : word
 }
 
-/** 이름이 서버에 저장될 수 없는지 — 원본 바이트 폭 14 초과 또는 이름 금지 문자. */
-function isUnstorableName(name: string): boolean {
-  return legacyByteWidth(name) > ALIAS_NAME_MAX_BYTES || containsForbiddenNameChars(name)
-}
-
 /** 동사 앞 원문에서 본문을 고른다 — 첫 공백 뒤, 공백이 없으면 첫 `#` 뒤(OQ9), 둘 다 없으면 빈 값. 앞뒤 공백 제거. */
 function aliasBodyOf(head: string): string {
   const space = head.indexOf(' ')
@@ -44,9 +41,9 @@ function aliasBodyOf(head: string): string {
   return head.slice(start + 1).trim()
 }
 
-/** 삭제 — 저장될 수 없는 이름은 서버에도 없으므로 로컬로 "없습니다"를 낸다(OQ8, alias.c:191). */
+/** 삭제 — 14바이트를 넘는 이름은 저장될 수 없으므로 로컬로 "없습니다"를 낸다(OQ8, alias.c:191). */
 function interpretDelete(name: string): CommandLineInterpretation {
-  if (isUnstorableName(name)) return reject(ALIAS_TEXT.notFound)
+  if (legacyByteWidth(name) > ALIAS_NAME_MAX_BYTES) return reject(ALIAS_TEXT.notFound)
   const parsed = aliasDeleteCommandSchema.safeParse({ type: 'alias:delete', name })
   return parsed.success ? command(parsed.data) : reject(ALIAS_TEXT.reservedName)
 }

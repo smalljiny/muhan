@@ -8,12 +8,13 @@ import { legacyByteWidth } from '../naming/legacyByteWidth.js'
  *
  * - `alias:list` — 목록. `show`는 `줄` 무인자, `sync`는 진입·재개 직후 표 동기화(D3).
  * - `alias:define` — 정의. 이름·본문 규칙만 스키마가 본다.
- * - `alias:delete` — 삭제. 이름은 느슨하게 받고 없는 이름은 서버가 원문으로 거부한다.
+ * - `alias:delete` — 삭제. 이름은 1~64자만 보고 없는 이름은 서버가 원문으로 거부한다.
  *
  * 판정 분담(D6): 클라이언트가 `~!` → 이름 14바이트를 로컬 거부하고, 서버 핸들러가 중복 → "이름 본문"
  * 70바이트 → 50개 순서로 판정한다. 스키마는 클라이언트 몫(`~!`·14바이트)을 다시 막고, 70바이트 판정은
- * 표와 순서가 필요해 넣지 않는다. 문자 위생(D18)은 정의·삭제 이름에 이름 금지 문자, 본문에 본문 금지
- * 문자를 거부한다. 캐릭터 문서와 `alias:table`의 이름은 구조·길이만 본다 — 금지 집합이 넓어져도 로드된다.
+ * 표와 순서가 필요해 넣지 않는다. 문자 위생(D18)은 정의 이름에 이름 금지 문자, 본문에 본문 금지 문자를
+ * 거부한다. 캐릭터 문서와 `alias:table`의 이름은 구조·길이만, 삭제 이름은 길이만 본다 — 금지 집합이 넓어져도
+ * 저장된 줄임말을 로드하고 지울 수 있다(stored-name-rule-gaps 스펙 §3.2).
  */
 
 /** 캐릭터당 줄임말 최대 개수(`alias.c:15` MAX_ALIAS). */
@@ -61,10 +62,6 @@ export const ALIAS_TEXT = {
 const RESERVED_ALIAS_NAME = '~!'
 // 이름 안에 올 수 없는 구분 문자(공백·토크나이저 구분자 `#`).
 const ALIAS_NAME_SEPARATOR = /[\s#]/u
-const NO_FORBIDDEN_NAME_CHARS = [
-  (name: string) => !containsForbiddenNameChars(name),
-  '줄임말 이름에 금지 문자가 있다',
-] as const
 
 // 저장된 줄임말 이름 — 1자 이상, 원본 바이트 폭 14 이하, 공백·`#` 없음, `~!` 아님.
 const storedAliasNameSchema = z
@@ -80,7 +77,10 @@ const storedAliasNameSchema = z
   .refine((name) => name !== RESERVED_ALIAS_NAME, '~!는 줄임말 이름으로 쓸 수 없다')
 
 /** 정의 명령의 줄임말 이름 — 저장 이름 규칙에 이름 금지 문자 없음을 더한다. */
-export const aliasNameSchema = storedAliasNameSchema.refine(...NO_FORBIDDEN_NAME_CHARS)
+export const aliasNameSchema = storedAliasNameSchema.refine(
+  (name) => !containsForbiddenNameChars(name),
+  '줄임말 이름에 금지 문자가 있다',
+)
 
 /** 줄임말 본문 — 1~256자, 본문 금지 문자 없음(ZWNJ·ZWJ는 허용). */
 export const aliasBodySchema = z
@@ -110,10 +110,6 @@ export const aliasDefineCommandSchema = aliasEntrySchema.extend({
 
 export const aliasDeleteCommandSchema = z.strictObject({
   type: z.literal('alias:delete'),
-  name: z
-    .string()
-    .min(1)
-    .max(ALIAS_DELETE_NAME_MAX)
-    .refine(...NO_FORBIDDEN_NAME_CHARS),
+  name: z.string().min(1).max(ALIAS_DELETE_NAME_MAX),
   id: z.string().optional(),
 })
