@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { containsForbiddenChatChars, containsForbiddenNameChars } from './chatText.js'
 import { legacyByteWidth } from '../naming/legacyByteWidth.js'
+import { correlationIdFieldSchema } from './payloads.js'
 
 /**
  * 줄임말 명령 와이어(command-aliases 스펙 §3.2·D4). 원본 위치: 동사 `줄임말`·`줄` `global.c:367-368`,
@@ -99,17 +100,17 @@ export type AliasEntry = z.infer<typeof aliasEntrySchema>
 export const aliasListCommandSchema = z.strictObject({
   type: z.literal('alias:list'),
   purpose: z.enum(['show', 'sync']),
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 export const aliasDefineCommandSchema = aliasEntrySchema.extend({
   name: aliasNameSchema,
   type: z.literal('alias:define'),
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 export const aliasDeleteCommandSchema = z.strictObject({
   type: z.literal('alias:delete'),
   name: z.string().min(1).max(ALIAS_DELETE_NAME_MAX),
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })

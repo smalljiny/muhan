@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { containsForbiddenChatChars, containsForbiddenNameChars } from './chatText.js'
 import { legacyByteWidth } from '../naming/legacyByteWidth.js'
-import { CHAT_TARGET_MAX } from './payloads.js'
+import { CHAT_TARGET_MAX, correlationIdFieldSchema } from './payloads.js'
 
 /**
  * 우편 명령 와이어(post-office-mail 스펙 §3.2·D3·D4·D7). 원본 위치: 동사 `편지보내기`·`편지삭제`·
@@ -81,22 +81,22 @@ export const mailRecipientSchema = z
 export const mailComposeCommandSchema = z.strictObject({
   type: z.literal('mail:compose'),
   recipient: mailRecipientSchema.optional(),
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 export const mailSendCommandSchema = z.strictObject({
   type: z.literal('mail:send'),
   recipient: mailRecipientSchema,
   lines: z.array(mailLineSchema).max(MAIL_MAX_LINES),
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 export const mailReadCommandSchema = z.strictObject({
   type: z.literal('mail:read'),
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 export const mailDeleteCommandSchema = z.strictObject({
   type: z.literal('mail:delete'),
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })

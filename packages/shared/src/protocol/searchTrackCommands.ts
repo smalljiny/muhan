@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { correlationIdFieldSchema } from './payloads.js'
 
 /**
  * 검색·추적 명령(`world:search`·`world:track`, search-track-skills 스펙 §3.2). commands.ts가 상한에 가까워
@@ -12,12 +13,12 @@ import { z } from 'zod'
 
 export const worldSearchCommandSchema = z.strictObject({
   type: z.literal('world:search'),
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 export const worldTrackCommandSchema = z.strictObject({
   type: z.literal('world:track'),
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 export type WorldSearchCommand = z.infer<typeof worldSearchCommandSchema>

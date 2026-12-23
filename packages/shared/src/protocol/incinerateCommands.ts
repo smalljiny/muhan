@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { targetOrdinalPayloadSchema } from './payloads.js'
+import { correlationIdFieldSchema, targetOrdinalPayloadSchema } from './payloads.js'
 
 /**
  * 태워·소각 명령(`item:incinerate`, item-burn-appraise 스펙 §3.2). commands.ts가 상한에 가까워 따로 두고
@@ -16,7 +16,7 @@ import { targetOrdinalPayloadSchema } from './payloads.js'
 export const itemIncinerateCommandSchema = z.strictObject({
   type: z.literal('item:incinerate'),
   ...targetOrdinalPayloadSchema.shape,
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 export type ItemIncinerateCommand = z.infer<typeof itemIncinerateCommandSchema>

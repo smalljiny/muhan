@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { correlationIdFieldSchema } from './payloads.js'
 
 /**
  * 향상 명령 와이어(stat-upgrade-purchase 스펙 §3.3·D8). 원본 위치: `buy_states`, `command11.c:942-1105`.
@@ -67,6 +68,6 @@ export const STAT_UPGRADE_WORDS: ReadonlyMap<string, StatUpgradeTarget> = new Ma
 export const statUpgradeCommandSchema = z.strictObject({
   type: z.literal('progress:statUpgrade'),
   target: statUpgradeTargetSchema.optional(),
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 export type StatUpgradeCommand = z.infer<typeof statUpgradeCommandSchema>

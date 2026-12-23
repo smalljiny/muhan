@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { correlationIdFieldSchema } from './payloads.js'
 
 /**
  * 투표 명령 와이어(vote-booth-ballot 스펙 §3.6). 원본 위치: `vote`·`vote_cmnd`, `command11.c:184-388`.
@@ -51,7 +52,7 @@ export const VOTE_TEXT = {
 
 export const voteOpenCommandSchema = z.strictObject({
   type: z.literal('vote:open'),
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 export type VoteOpenCommand = z.infer<typeof voteOpenCommandSchema>
 
@@ -61,6 +62,6 @@ export const voteCastCommandSchema = z.strictObject({
   revision: z.int().min(1),
   // 글자 하나가 문항 하나의 선택이다 — VOTE_CHOICES 글자, 1..VOTE_QUESTION_MAX자.
   choices: z.string().regex(/^[A-G]{1,79}$/),
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 export type VoteCastCommand = z.infer<typeof voteCastCommandSchema>

@@ -1,4 +1,5 @@
-import { clientCommandSchema, type ClientCommand, type ServerEvent } from 'shared'
+import { clientCommandSchema, CORRELATION_ID_MAX } from 'shared'
+import type { ClientCommand, ServerEvent } from 'shared'
 import { echoHandler } from './handlers/echo.js'
 import { createChatHandler, noActorFlags } from './handlers/chat.js'
 import { createMoveHandler, type MoveHandlerDeps } from './handlers/move.js'
@@ -527,6 +528,21 @@ export function normalizeHandlerEvents(
 }
 
 /**
+ * 응답에 되돌려 실을 상관 키를 꺼낸다. 상한을 넘으면 없는 것으로 본다 — 잘라 실으면 보낸 쪽의 어떤 요청과도
+ * 맞지 않는 키가 된다. 빈 문자열은 유효한 키다.
+ */
+function readEchoableId(parsed: unknown): string | undefined {
+  const id = readStringField(parsed, 'id')
+  return id !== undefined && id.length <= CORRELATION_ID_MAX ? id : undefined
+}
+
+/** 미등록 type의 거부 문구 — 상한 안의 이름만 싣고, 넘으면 이름을 뺀다. */
+function unregisteredTypeMessage(type: string): string {
+  const message = '등록되지 않은 명령 type이다'
+  return type.length <= CORRELATION_ID_MAX ? `${message}: ${type}` : message
+}
+
+/**
  * 핸드셰이크를 통과한 프레임을 레지스트리로 O(1) 디스패치한다(순수 함수 — 부수효과 없음).
  *
  * 레이어링은 distinct error code를 강제하기 위해 순서가 load-bearing이다:
@@ -540,6 +556,9 @@ export function normalizeHandlerEvents(
  *
  * `id`는 type 판별 직후 payload 검증 이전에 추출해, bad_payload·forbidden·internal 응답도 상관 키를 실어
  * 클라이언트가 실패를 상관지을 수 있게 한다. unknown_type은 type 판별 이전이라 상관 키를 싣지 않는다.
+ *
+ * 검증 전에 꺼낸 값은 길이를 믿을 수 없어, 되돌려 싣는 두 값(`id`와 미등록 `type`)에 상관 키 상한을 직접 건다
+ * (`readEchoableId`·`unregisteredTypeMessage`). 넘는 `id`는 스키마도 거부하므로 응답은 상관 키 없는 bad_payload다.
  *
  * 반환값은 `DispatchResult`다 — 핸들러가 성공(단일/다중 이벤트 또는 fire-and-forget)하면 `handled`,
  * 라우팅 레이어가 거부(unknown_type·bad_payload·forbidden·internal)하면 `rejected`를 태그해 셸이 idle
@@ -568,13 +587,13 @@ export function dispatch(
   if (handler === undefined) {
     return {
       outcome: 'rejected',
-      events: [makeErrorEvent('unknown_type', `등록되지 않은 명령 type이다: ${type}`, undefined)],
+      events: [makeErrorEvent('unknown_type', unregisteredTypeMessage(type), undefined)],
     }
   }
 
   // 상관 키 `id`는 payload 검증 이전에 추출한다(빈 문자열도 유효 → typeof로 판별). 그래야
-  // bad_payload·internal 응답도 상관 키를 실어 클라이언트가 실패를 상관지을 수 있다.
-  const correlationId = readStringField(parsed, 'id')
+  // bad_payload·internal 응답도 상관 키를 실어 클라이언트가 실패를 상관지을 수 있다. 상한을 넘으면 없는 것으로 본다.
+  const correlationId = readEchoableId(parsed)
 
   const parseResult = clientCommandSchema.safeParse(parsed)
   if (!parseResult.success) {

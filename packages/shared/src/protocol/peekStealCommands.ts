@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { targetOrdinalPayloadSchema } from './payloads.js'
+import { correlationIdFieldSchema, targetOrdinalPayloadSchema } from './payloads.js'
 
 /**
  * 엿봐·훔쳐 명령(`world:peek`·`world:steal`, 기준 문서 와이어 요약). commands.ts가 상한에 가까워
@@ -25,14 +25,14 @@ const victimShape = {
 export const worldPeekCommandSchema = z.strictObject({
   type: z.literal('world:peek'),
   ...targetOrdinalPayloadSchema.shape,
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 export const worldStealCommandSchema = z.strictObject({
   type: z.literal('world:steal'),
   ...targetOrdinalPayloadSchema.shape,
   ...victimShape,
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 export type WorldPeekCommand = z.infer<typeof worldPeekCommandSchema>

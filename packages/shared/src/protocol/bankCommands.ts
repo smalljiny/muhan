@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { targetOrdinalPayloadSchema } from './payloads.js'
+import { correlationIdFieldSchema, targetOrdinalPayloadSchema } from './payloads.js'
 
 /**
  * 은행 명령(`item:bank`, bank-command-wiring 스펙 §3.2 D2, v42). commands.ts가 상한에 가까워
@@ -53,7 +53,7 @@ function vaultMoveSchema<A extends 'store' | 'retrieve'>(action: A) {
       type: z.literal('item:bank'),
       action: z.literal(action),
       ...vaultItemShape,
-      id: z.string().optional(),
+      id: correlationIdFieldSchema,
     })
     .refine(hasOrdinalOnlyWithName, { path: ['ordinal'], message: ORDINAL_FORM_MESSAGE })
 }
@@ -66,7 +66,7 @@ function goldMoveSchema<A extends 'deposit' | 'withdraw'>(action: A) {
       action: z.literal(action),
       amount: z.int().min(1).max(Number.MAX_SAFE_INTEGER).optional(),
       all: z.literal(true).optional(),
-      id: z.string().optional(),
+      id: correlationIdFieldSchema,
     })
     .refine((command) => command.amount === undefined || command.all === undefined, {
       message: AMOUNT_WITH_ALL_MESSAGE,
@@ -77,14 +77,14 @@ export const bankCommandSchema = z.discriminatedUnion('action', [
   z.strictObject({
     type: z.literal('item:bank'),
     action: z.literal('balance'),
-    id: z.string().optional(),
+    id: correlationIdFieldSchema,
   }),
   goldMoveSchema('deposit'),
   goldMoveSchema('withdraw'),
   z.strictObject({
     type: z.literal('item:bank'),
     action: z.literal('list'),
-    id: z.string().optional(),
+    id: correlationIdFieldSchema,
   }),
   vaultMoveSchema('store').refine(
     (command) => command.target !== undefined || command.all !== undefined,

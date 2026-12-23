@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { legacyByteWidth } from '../naming/legacyByteWidth.js'
 import { containsForbiddenNameChars } from './chatText.js'
-import { targetOrdinalPayloadSchema } from './payloads.js'
+import { correlationIdFieldSchema, targetOrdinalPayloadSchema } from './payloads.js'
 
 /**
  * 명명·기억 명령(`item:rename`·`item:remember`, item-rename-stone-memory 스펙 §3.2). commands.ts가 상한에
@@ -50,14 +50,14 @@ export const itemRenameCommandSchema = z.strictObject({
     .max(ITEM_RENAME_MAX_BYTES, { abort: true })
     .refine((n) => legacyByteWidth(n) <= ITEM_RENAME_MAX_BYTES && !containsForbiddenNameChars(n))
     .refine((n) => n === '' || n.trim() !== ''),
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 /** 기억 — 빈 초인의 돌에 지금 방을 새긴다. 원본은 사용법의 `<이름>`을 읽지 않아 이름 필드가 없다. */
 export const itemRememberCommandSchema = z.strictObject({
   type: z.literal('item:remember'),
   ...targetOrdinalPayloadSchema.shape,
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 export type ItemRenameCommand = z.infer<typeof itemRenameCommandSchema>

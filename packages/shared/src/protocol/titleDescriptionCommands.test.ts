@@ -85,7 +85,7 @@ describe.each([
     expect(accepts(clientCommandSchema, { type, ...payload, ...extra })).toBe(false)
   })
 
-  it.each(['', 42, 'x'.repeat(65)])('잘못된 id %o를 거부한다', (id) => {
+  it.each([42, 'x'.repeat(65)])('잘못된 id %o를 거부한다', (id) => {
     expect(accepts(schema, { type, ...payload, id })).toBe(false)
   })
 })

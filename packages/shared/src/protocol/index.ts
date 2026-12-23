@@ -9,6 +9,8 @@ export {
   targetOrdinalPayloadSchema,
   targetSecondaryPayloadSchema,
   freeTextPayloadSchema,
+  correlationIdFieldSchema,
+  CORRELATION_ID_MAX,
   COMMAND_ID_MAX,
   COMMAND_TARGET_MAX,
   COMMAND_ORDINAL_MAX,

@@ -1,7 +1,11 @@
 import { z } from 'zod'
 import { withJosa } from '../naming/josa.js'
 import { containsForbiddenChatChars } from './chatText.js'
-import { COMMAND_TARGET_MAX, targetOrdinalPayloadSchema } from './payloads.js'
+import {
+  COMMAND_TARGET_MAX,
+  correlationIdFieldSchema,
+  targetOrdinalPayloadSchema,
+} from './payloads.js'
 
 /**
  * 물어볼 말. 플레이어가 쓴 글이 방 관찰자에게 그대로 보이므로 채팅 본문과 같은 금지 문자를 막는다.
@@ -28,7 +32,7 @@ export const talkAskCommandSchema = z.strictObject({
   type: z.literal('talk:ask'),
   ...targetOrdinalPayloadSchema.shape,
   keyword: talkKeywordSchema.optional(),
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 export type TalkAskCommand = z.infer<typeof talkAskCommandSchema>

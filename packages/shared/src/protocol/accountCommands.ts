@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { correlationIdFieldSchema } from './payloads.js'
 
 /**
  * 계정·환경 명령 와이어(account-environment-commands 스펙 D13). commands.ts가 상한에 가까워
@@ -50,7 +51,7 @@ export const setOptionCommandSchema = z
     type: z.literal('character:setOption'),
     option: optionKeySchema.optional(),
     value: z.int().min(INT32_MIN).max(INT32_MAX).optional(),
-    id: z.string().optional(),
+    id: correlationIdFieldSchema,
   })
   .refine((c) => c.value === undefined || c.option === 'wimpy', {
     path: ['value'],
@@ -60,15 +61,15 @@ export const setOptionCommandSchema = z
 export const clearOptionCommandSchema = z.strictObject({
   type: z.literal('character:clearOption'),
   option: clearableOptionKeySchema,
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 export const quitCommandSchema = z.strictObject({
   type: z.literal('session:quit'),
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 export const saveCommandSchema = z.strictObject({
   type: z.literal('character:save'),
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })

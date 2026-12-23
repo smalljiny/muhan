@@ -51,6 +51,19 @@ export const COMMAND_ID_MAX = 64
 /** 명령이 지목하는 개체·사람 id — 비어 있지 않고 COMMAND_ID_MAX 이하. 완전 일치로 해석된다. */
 export const commandIdSchema = z.string().min(1).max(COMMAND_ID_MAX)
 
+/**
+ * 명령의 상관 키 `id`의 길이 상한(문자 수) — UUID(36자)와 ObjectId hex(24자)가 넉넉히 든다. 목적은 입력
+ * 위생이다. 라우터는 검증 전에 꺼낸 값에도 이 상한을 걸어, 넘는 값을 거부 응답에 되돌려 싣지 않는다.
+ */
+export const CORRELATION_ID_MAX = 64
+
+/**
+ * 모든 명령이 쓰는 상관 키 필드(선택) — 새 명령의 `id`도 이것을 쓴다(correlationId.test.ts가 강제한다).
+ * 개체를 가리키는 commandIdSchema와 상한은 같지만 따로 둔다. 상관 키는 서버가 뜻을 읽지 않고 되돌려 주기만
+ * 하는 값이라 빈 문자열도 유효하다. 이벤트 쪽 `correlationId`는 서버가 만드는 값이라 좁히지 않는다.
+ */
+export const correlationIdFieldSchema = z.string().max(CORRELATION_ID_MAX).optional()
+
 /** (c) 대상 + 보조 대상 — 두 대상을 엮는 명령(예: 상자에 열쇠 사용). */
 export const targetSecondaryPayloadSchema = z.strictObject({
   target: z.string().min(1),
