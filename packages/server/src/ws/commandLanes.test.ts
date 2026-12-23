@@ -292,4 +292,19 @@ describe('waitForCommandLanes', () => {
     expect(done).toHaveBeenCalledTimes(1)
     expect(failed).not.toHaveBeenCalled()
   })
+
+  it('레인이 던지면 같은 오류를 전달하고 타이머를 남기지 않는다', async () => {
+    const { back, logger, start } = setup()
+    const error = new Error('lane')
+    back.submit('c1', never)
+    vi.spyOn(back, 'whenIdle').mockRejectedValue(error)
+
+    const { done, failed } = start()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(failed).toHaveBeenCalledExactlyOnceWith(error)
+    expect(done).not.toHaveBeenCalled()
+    expect(logger.warn).not.toHaveBeenCalled()
+    expect(vi.getTimerCount()).toBe(0)
+  })
 })
