@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { containsForbiddenNameChars } from './chatText.js'
 import { MEMO_READ_LIMIT, MEMO_RECIPIENT_MAX, memoTextSchema } from './memoCommands.js'
 
 /**
@@ -9,9 +10,13 @@ import { MEMO_READ_LIMIT, MEMO_RECIPIENT_MAX, memoTextSchema } from './memoComma
  * - `memo:delivered` — 접속 때 받은 메모 목록(1~40건, 남긴 순, `player.c:243-248`).
  */
 
-/** 메모 한 건의 표시 뷰 — 남긴 사람 이름(금지 문자 검사 없음), 남긴 시각(epoch ms), 본문. */
+/** 메모 한 건의 표시 뷰 — 남긴 사람 이름(이름 금지 문자 없음), 남긴 시각(epoch ms), 본문. */
 export const memoViewSchema = z.strictObject({
-  sender: z.string().min(1).max(MEMO_RECIPIENT_MAX),
+  sender: z
+    .string()
+    .min(1)
+    .max(MEMO_RECIPIENT_MAX)
+    .refine((name) => !containsForbiddenNameChars(name), '이름에 금지 문자가 있다'),
   sentAt: z.int().min(0),
   text: memoTextSchema,
 })

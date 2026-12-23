@@ -40,7 +40,7 @@ export const TITLE_DESCRIPTION_TEXT = {
   descriptionSet: (description: string) => `당신은 이제부터 ${description}서 있습니다.`,
 } as const
 
-/** 원본 바이트 폭이 max 이하인 문자열. UTF-16 길이는 폭을 넘지 않으므로 큰 입력을 먼저 싸게 거른다. */
+/** 원본 바이트 폭이 max 이하인 문자열. 코드 포인트 수는 폭을 넘지 않으므로 큰 입력을 먼저 싸게 거른다. */
 const legacyBytesSchema = (max: number) =>
   z
     .string()

@@ -13,7 +13,9 @@ const accepts = (name: string) =>
   itemRenameCommandSchema.safeParse({ type: 'item:rename', target: '검', name }).success
 
 const expected = (name: string) =>
-  legacyByteWidth(name) <= ITEM_RENAME_MAX_BYTES && !containsForbiddenNameChars(name) && (name === '' || name.trim() !== '')
+  legacyByteWidth(name) <= ITEM_RENAME_MAX_BYTES &&
+  !containsForbiddenNameChars(name) &&
+  (name === '' || name.trim() !== '')
 
 // 금지 문자·한글·ASCII가 섞이도록 고른 문자 집합
 const CHARS = ['a', ' ', '7', '(', '{', '가', '힣', '\u200c', '\u200d', '\u200e', '\n', '\u3164']

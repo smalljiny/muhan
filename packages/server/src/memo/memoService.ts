@@ -2,13 +2,13 @@ import {
   MEMO_INBOX_MAX,
   MEMO_LINE_MAX_BYTES,
   MEMO_PER_SENDER_MAX,
-  MEMO_RECIPIENT_MAX,
   MEMO_TEXT,
   memoExceedsLimit,
   normalizeChatText,
   truncateLegacyBytes,
   type MemoView,
 } from 'shared'
+import { toSenderName } from '../mail/senderName.js'
 import type { MemoStore, StoredMemo } from './memoStore.js'
 
 /**
@@ -25,6 +25,11 @@ import type { MemoStore, StoredMemo } from './memoStore.js'
  * 읽기 한도(40건)가 덮는다. 보낸이별 5건은 한 사람이 남의 메모함을 다 채우지 못하게 한다. 같은
  * 보낸이의 명령은 캐릭터별 직렬 레인에서 하나씩 돌아 경쟁으로 넘치지 않는다. 자기 자신에게 남기는
  * 메모도 같은 상한을 따른다.
+ *
+ * ## 송출 정규화(#338)
+ * 저장 스키마는 금지 문자를 검사하지 않으므로 `toMemoView`가 이벤트 스키마를 늘 통과하게 바꾼다.
+ * 본문은 다시 정규화해 80바이트로 자른다. 보낸이 이름은 우편과 함께 쓰는 `toSenderName`이 이름 금지
+ * 문자를 지운 뒤 코드 포인트 64자로 자르고, 보이는 글자가 남지 않으면 "누군가"로 바꾼다.
  *
  * 시각은 인자로 받는다. 저장소 오류는 잡지 않고 그대로 전파한다(로그·`internal` 응답은 핸들러 몫).
  */
@@ -76,13 +81,12 @@ export async function writeMemo(
 }
 
 /**
- * 저장된 메모 한 건을 송출 뷰로 바꾼다(#338). 저장 스키마는 금지 문자를 검사하지 않으므로 본문을
- * 다시 정규화한다. 다 지워져 빈 본문이 되어도 그대로 보낸다.
+ * 저장된 메모 한 건을 송출 뷰로 바꾼다(#338). 저장 스키마는 금지 문자를 검사하지 않으므로 이름과
+ * 본문을 다시 정규화한다. 본문은 다 지워져 비어도 그대로 보낸다.
  */
 export function toMemoView(memo: StoredMemo): MemoView {
   return {
-    // 와이어 상한이 코드 포인트로 세므로 같은 단위로 자른다.
-    sender: [...memo.senderName].slice(0, MEMO_RECIPIENT_MAX).join(''),
+    sender: toSenderName(memo.senderName),
     sentAt: memo.sentAt.getTime(),
     text: truncateLegacyBytes(normalizeChatText(memo.text), MEMO_LINE_MAX_BYTES),
   }

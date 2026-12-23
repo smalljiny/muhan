@@ -155,8 +155,17 @@ describe('alias:delete', () => {
     expect(parses(remove(''))).toBe(false)
   })
 
-  it('이름 금지 문자를 거부한다', () => {
-    expect(parses(remove('a\u200Db'))).toBe(false)
+  // 규칙보다 먼저 저장된 줄임말을 지울 수 있어야 한다(stored-name-rule-gaps 스펙 §3.2).
+  it.each([
+    ['가운데 ZWJ', 'a\u200Db'],
+    ['금지 문자 한 글자', '\u2800'],
+    ['금지 문자가 든 64자', `${'a'.repeat(63)}\u200B`],
+  ])('이름 금지 문자를 받는다: %s', (_label, name) => {
+    expect(parses(remove(name))).toBe(true)
+  })
+
+  it('금지 문자가 들어도 65자는 거부한다', () => {
+    expect(parses(remove(`${'a'.repeat(64)}\u200B`))).toBe(false)
   })
 
   // 정의 금지 코드라도 삭제 요청은 통과시킨다 — 서버가 "없습니다"로 답한다.

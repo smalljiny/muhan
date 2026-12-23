@@ -36,7 +36,7 @@ function characterNameSchema(field: string) {
     .min(1)
     .max(CHARACTER_NAME_MAX)
     .refine((n) => !containsForbiddenNameChars(n), {
-      message: `${field}은 제어문자·양방향 서식 문자·줄·문단 구분자·보이지 않는 문자·ZWNJ·ZWJ를 담을 수 없다`,
+      message: `${field}은 제어문자·양방향 서식 문자·줄·문단 구분자·보이지 않거나 거의 보이지 않는 문자·짝 없는 서로게이트를 담을 수 없다`,
     })
 }
 

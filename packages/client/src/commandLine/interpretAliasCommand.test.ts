@@ -24,6 +24,11 @@ describe('interpretAliasCommand (interpretCommandLine 경유)', () => {
     ['ㄱ 2 줄', 'ㄱ'],
     // 이름은 토크나이저가 ASCII 소문자로 바꾼 값이다.
     ['KIM 줄', 'kim'],
+    // 금지 문자가 든 이름도 서버로 보낸다 — 규칙보다 먼저 저장된 항목일 수 있다(OQ8).
+    ['a\u200Bb 줄', 'a\u200Bb'],
+    ['\u2800 줄', '\u2800'],
+    // 상한 경계: 금지 문자까지 세어 14바이트.
+    ['abcdefghijkl\u200B 줄', 'abcdefghijkl\u200B'],
   ])('%j는 삭제 명령이다(이름 %j)', (line, name) => {
     expect(interpretCommandLine(line)).toStrictEqual({
       kind: 'command',
@@ -79,9 +84,13 @@ describe('interpretAliasCommand (interpretCommandLine 경유)', () => {
     // 공백류 문자(전각 공백·탭)만 있는 본문은 trim 뒤 빈 본문이라 스키마 확인에서 거부한다(이름을 본문으로 쓰지 않는다).
     { line: ':197', input: '공 \u3000 줄', message: '그 코드로는 줄임말로 설정할 수 없습니다.' },
     { line: ':197', input: '공 \t 줄', message: '그 코드로는 줄임말로 설정할 수 없습니다.' },
-    // OQ8: 삭제 이름이 14바이트를 넘거나 금지 문자를 담으면 서버에도 없으므로 로컬로 "없습니다".
+    // OQ8: 삭제 이름이 14바이트를 넘으면 저장될 수 없으므로 로컬로 "없습니다".
     { line: ':191', input: 'abcdefghijklmno 줄', message: '그 이름으로 설정된 줄임말이 없습니다.' },
-    { line: ':191', input: 'a\u200Bb 줄', message: '그 이름으로 설정된 줄임말이 없습니다.' },
+    {
+      line: ':191',
+      input: 'abcdefghijklmn\u200B 줄',
+      message: '그 이름으로 설정된 줄임말이 없습니다.',
+    },
   ])('$input 은 $line 문구로 로컬 거부한다', ({ input, message }) => {
     expect(interpretCommandLine(input)).toStrictEqual({ kind: 'reject', message })
   })

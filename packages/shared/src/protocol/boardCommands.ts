@@ -77,7 +77,7 @@ function byteBoundedText(maxBytes: number, label: string) {
   return (
     z
       .string()
-      // UTF-16 길이는 바이트 폭을 넘지 않으므로 큰 입력을 refine 전에 싸게 거른다.
+      // 코드 포인트 수는 바이트 폭을 넘지 않으므로 큰 입력을 refine 전에 싸게 거른다.
       .max(maxBytes, { abort: true })
       .refine((text) => legacyByteWidth(text) <= maxBytes, `${label}이 ${maxBytes}바이트를 넘는다`)
       .refine((text) => !containsForbiddenChatChars(text), `${label}에 금지 문자가 있다`)
