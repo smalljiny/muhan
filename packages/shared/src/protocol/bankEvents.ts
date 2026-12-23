@@ -16,8 +16,8 @@ import { occupantRefShape } from './occupantRef.js'
  *   - retrieve 전용 — `vanished`(받은 직후 사라진 OEVENT·비ONEWEV 물건 이름), `goldNow`(`모두` 받아에서 MONEY
  *     물건마다 더한 뒤의 소지금, 비음수 안전 정수). action별 strict variant라 다른 action에서는 거부된다.
  * - 보관물 → `bank:list` — **행위자 본인에게만** 1건. hasAccount가 false면 계좌를 막 만든 경우다(items 빈 배열).
- * - 관찰자 통지 → `bank:observed` — 같은 방의 **본인을 뺀** 점유자 전원에게 1건씩(shop:observed 선례). actor는
- *   occupantRef이고 store·retrieve만 있다.
+ * - 관찰자 통지 → `bank:observed` — 명령을 판정한 은행 방의 **본인을 뺀** 점유자 전원에게 1건씩
+ *   (shop:observed 선례). actor는 occupantRef이고 store·retrieve만 있다.
  * - bankGold는 계좌 상한(MAX_BANK_GOLD, 영속 스키마 단일 출처) 안의 0 이상 정수다.
  *
  * 상태 이벤트라 correlationId를 싣지 않는다 — 판정 거부는 error{rule_rejected, 원문}이 상관 키를 반향한다.

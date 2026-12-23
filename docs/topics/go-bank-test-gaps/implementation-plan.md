@@ -89,19 +89,20 @@ git diff --exit-code "$MB" -- packages/client data "$S/ops" "$S/family" "$S/repo
   Refs #363
   ```
 
-### [ ] Story 2: 은행 테스트
+### [x] Story 2: 은행 테스트
 
 - **Type**: tdd
 - **Goal**: 기다리는 동안 방을 옮긴 은행 명령의 판정과 통지 방을 테스트가 지킨다(G4, 스펙 §3.2).
 - **Tasks**:
-  - [ ] T2.1 — Cover queued commands whose actor moved
+  - [x] T2.1 — Cover queued commands whose actor moved
     - `$S/ws/handlers/bankVaultRoom.test.ts`: 앞 명령이 레인을 잡은 동안 보관과 받아를 하나씩 보내고 방을 옮긴다. 은행이 아닌 방이면 거부가 본인에게 가고 두 방 모두 그 명령의 통지가 없고 물건이 그대로다. 다른 은행이면 물건이 옮겨지고 통지는 옮긴 은행에만 나간다. 명령이 정말 기다렸다는 것(방을 옮기기 전에 처리되지 않았음)도 확인한다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/bank` exit 0
-  - [ ] P-D 기록이 로컬 폴더에 있다
-  - [ ] `git diff --name-only HEAD -- packages | grep -v '\.test\.ts$'` 출력 0줄(exit 1)
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/bank` exit 0
+  - [x] P-D 기록이 로컬 폴더에 있다
+  - [x] `git diff --name-only HEAD -- packages | grep -v '\.test\.ts$'` 출력 0줄(exit 1)
+  - [x] P-F·P-L 통과
+- **Done**: df9ee2eec8d0a58babdf495ad30020b4929521e6
 - **Commit**: `test(server): 기다리는 동안 방을 옮긴 은행 명령을 고정한다`
   ```
   차례가 왔을 때의 방으로 다시 판정하는 동작에 테스트가 없었다.

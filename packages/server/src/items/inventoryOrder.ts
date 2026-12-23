@@ -7,8 +7,8 @@ import { compareObjectOrder } from '../world/nameOrder.js'
  * 1차 이름(EUC-KR 바이트, `compareEucKr`), 2차 `adjustment` 오름차순은 오라클 `add_obj_crt`
  * (`legacy/muhan/src/player.c:857-898`)의 이름 정렬 삽입과 같다. 오라클에는 3차 키가 없지만 포트는
  * 재접속 때 저장소 문서를 다시 정렬하므로 `_id` UTF-8 바이트(`compareIdBytes`)를 3차 키로 둬 전순서를
- * 만든다. 진입 정렬(`world/overlayPendingObjects.ts`)과 줍기·꺼내기·사기 삽입이 같은 전순서를 써야
- * 서수가 재접속 전후로 같다.
+ * 만든다. 진입 정렬(`world/overlayPendingHoldings.ts`)과 줍기·꺼내기·사기 삽입이 같은 전순서를 써야
+ * 서수가 재접속 전후로 같다. 은행 보관함도 같은 함수로 겹쳐 같은 순서를 쓴다.
  */
 
 /** 순서 키를 가진 소유 문서 최소 구조. */

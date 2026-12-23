@@ -7,7 +7,7 @@ export type BankObservedAction = BankObservedEvent['action']
 
 /**
  * 은행 물품 명령 관찰자 통지 — 본인을 뺀 방 점유자에게 `bank:observed{action, actor, items}`(스펙 §3.2, 오라클
- * bank.c:181·:246·:476 `broadcast_rom`). 규칙은 상점 관찰(`notifyShopObservers`)과 같다.
+ * bank.c:181·:252·:475·:583 `broadcast_rom`). 규칙은 상점 관찰(`notifyShopObservers`)과 같다.
  *
  * - 투명(PINVIS) 행위자는 감지(PDINVI) 못 하는 관찰자에게 보내지 않는다(`actorObservedFor`). 은행 명령은 은신을
  *   풀지 않으므로 행위자 flags는 명령 전 그대로다(D17).
