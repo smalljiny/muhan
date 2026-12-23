@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Character } from 'shared'
 import type { ActorContext } from '../actorContext.js'
 import { DM } from '../../combat/constants.js'
@@ -245,5 +245,93 @@ describe('createReplyHandler', () => {
     )
     expect(h.stateOf(SENDER).replyTo).toBe('영희')
     expect(h.runReply()).toEqual([{ type: 'chat:tellSent', targetName: '영희', text: '고마워' }])
+  })
+})
+
+describe('이야기 — 상태를 읽는 후보', () => {
+  const PREFIX = 'char-prefix'
+  const OTHER = 'char-other'
+
+  /** 발신자, 이름이 안 맞는 접속자, 접두만 맞는 접속자, 완전히 맞는 대상 순서로 등록하고 상태 조회를 센다. */
+  function countReads(senderClass: number) {
+    const h = socialChatHarness({
+      characters: [
+        { _id: SENDER, name: '철수', class: senderClass },
+        { _id: OTHER, name: '민수', class: 4 },
+        { _id: PREFIX, name: '영희야', class: 4 },
+        { _id: TARGET, name: '영희', class: 4 },
+      ],
+    })
+    const resolveActorFlags = vi.fn(h.deps.resolveActorFlags)
+    const tell = createTellHandler({ ...h.deps, resolveActorFlags })
+    const result = normalizeHandlerEvents(
+      tell({ type: 'chat:tell', target: '영희', text: '안녕', id: 't1' }, ACTOR),
+    )
+    expect(result).toEqual([{ type: 'chat:tellSent', targetName: '영희', text: '안녕' }])
+    return (id: string) => resolveActorFlags.mock.calls.filter(([read]) => read === id).length
+  }
+
+  it('이름이 맞지 않는 접속자의 상태는 읽지 않는다', () => {
+    const readsOf = countReads(4)
+    expect(readsOf(OTHER)).toBe(0)
+    expect(readsOf(PREFIX)).toBe(1)
+    // 대상 찾기에서 한 번, 전달 판정에서 한 번이다.
+    expect(readsOf(TARGET)).toBe(2)
+  })
+
+  it('DM 발신자의 대상 찾기는 후보의 상태를 읽지 않는다', () => {
+    const readsOf = countReads(DM)
+    expect(readsOf(OTHER)).toBe(0)
+    expect(readsOf(PREFIX)).toBe(0)
+    // 고른 대상은 전달 판정에서만 한 번 읽는다.
+    expect(readsOf(TARGET)).toBe(1)
+  })
+})
+
+describe.each(['이야기', '대답'] as const)('%s — 송신 격리', (kind) => {
+  const BODY = '비밀본문'
+
+  function run(h: ReturnType<typeof harness>) {
+    h.setReplyTo('영희')
+    h.deps.chatSessions.update(h.connectionOf(TARGET), { replyTo: '민수' })
+    return kind === '이야기' ? h.runTell('영희', BODY) : h.runReply(BODY)
+  }
+
+  function failingSend() {
+    const h = harness()
+    const failure = new Error('socket closed')
+    vi.mocked(h.deps.sendToCharacter).mockImplementation(() => {
+      throw failure
+    })
+    return { h, failure }
+  }
+
+  it('송신이 던져도 chat:tellSent를 돌려주고 상대의 replyTo는 그대로다', () => {
+    const { h } = failingSend()
+    expect(run(h)).toEqual([{ type: 'chat:tellSent', targetName: '영희', text: BODY }])
+    expect(h.deps.sendToCharacter).toHaveBeenCalledTimes(1)
+    expect(h.stateOf(TARGET).replyTo).toBe('민수')
+  })
+
+  it('송신 실패 로그는 한 번이고 두 캐릭터 id만 싣는다', () => {
+    const { h, failure } = failingSend()
+    run(h)
+    const { calls } = vi.mocked(h.deps.logger.error).mock
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.[0]).toEqual({ err: failure, senderId: SENDER, targetId: TARGET })
+    const logged = JSON.stringify(calls[0])
+    for (const secret of ['철수', '영희', '민수', BODY]) expect(logged).not.toContain(secret)
+  })
+
+  it('판정에서 난 예외는 그대로 던지고 로그를 남기지 않는다', () => {
+    // DM 발신자는 대상 찾기에서 상태를 읽지 않으므로 예외는 전달 판정에서 난다.
+    const h = harness({ sender: { class: DM } })
+    vi.spyOn(h.deps, 'resolveActorFlags').mockImplementation((id) => {
+      if (id === TARGET) throw new Error('flags broken')
+      return ''
+    })
+    expect(() => run(h)).toThrow('flags broken')
+    expect(h.deps.logger.error).not.toHaveBeenCalled()
+    expect(h.sent).toEqual([])
   })
 })

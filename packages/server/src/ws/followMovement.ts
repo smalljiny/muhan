@@ -12,7 +12,8 @@ import type { CommandHandler } from './router.js'
  *
  * - "이동함"은 결과에 `world:room`이 있고 라이브 `currentRoom`이 출발 방과 다른 것이다. 거부, 같은 방에 남는 등반
  *   부상, 낙상 사망(부활 방으로 옮겨지지만 `undefined`를 돌려준다)에는 따라가지 않는다.
- * - 이동하지 않았거나 따르는 사람이 없으면 안쪽 결과를 그대로 돌려준다.
+ * - 이동하지 않았거나 함께 움직일 사람이 없으면 안쪽 결과를 그대로 돌려준다. 함께 움직일 사람은 아직 처리하지
+ *   않았고, 출발 방에 있고, 연결이 있는 사람이다. 앞사람이 움직이는 사이 달라질 수 있어 차례마다 다시 확인한다.
  * - 데려갈 때는 대장 이벤트를 먼저 보내고 `undefined`를 돌려준다. 반환 이벤트는 핸들러가 끝난 뒤에 나가므로,
  *   돌려주면 따르는 사람의 도착 presence가 대장의 새 방 화면보다 먼저 간다.
  * - 따르는 사람이 거부되면 그 사람만 거부를 받는다. 관계는 남고 대장에게 알리지 않는다.
@@ -45,7 +46,10 @@ export function withFollowers(
     const events = eventsOf(result)
     if (!events.some((e) => e.type === 'world:room') || roomIdOf(leaderId) === origin) return result
     const followerIds = deps.followRegistry.followersOf(leaderId)
-    if (followerIds.length === 0) return result
+    /** 지금 함께 움직일 수 있으면 그 사람의 연결, 아니면 undefined. */
+    const companionConnection = (id: string) =>
+      handled.has(id) || roomIdOf(id) !== origin ? undefined : deps.resolveConnection(id)
+    if (!followerIds.some((id) => companionConnection(id) !== undefined)) return result
 
     for (const event of events) {
       isolateCall(logError, { leaderId, type: event.type }, '대장 이동 응답 송신 실패', () =>
@@ -53,8 +57,7 @@ export function withFollowers(
       )
     }
     for (const followerId of followerIds) {
-      if (handled.has(followerId) || roomIdOf(followerId) !== origin) continue
-      const connection = deps.resolveConnection(followerId)
+      const connection = companionConnection(followerId)
       if (connection === undefined) continue
       isolateCall(logError, { leaderId, followerId }, '따르는 사람 이동 실패', () => {
         const followed = lead(withoutId(command), buildActorContext(connection), handled)

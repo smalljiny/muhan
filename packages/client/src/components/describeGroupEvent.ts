@@ -33,7 +33,7 @@ function describeFollowed({ previousLeader, leader }: GroupFollowedEvent): strin
   return sentences.join('\n')
 }
 
-/** 목록 한 줄. 은신 표시 `(*)`는 이름과 `님` 사이에 온다. */
+/** 목록 한 줄. 투명 표시 `(*)`는 이름과 `님` 사이에 온다. */
 function memberLine({ name, invisible, hp, mp }: GroupMemberView): string {
   const label = displayName(name !== null && invisible ? `${name}(*)` : name)
   const hpText = String(hp).padStart(VITAL_WIDTH)

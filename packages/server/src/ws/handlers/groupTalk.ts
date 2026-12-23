@@ -117,13 +117,14 @@ export function createGroupListHandler(deps: GroupHandlerDeps): CommandHandler {
     if (decision.kind === 'none') {
       return makeErrorEvent('rule_rejected', GROUP_TEXT.groupNone, command.id)
     }
+    const listedIds = new Set(decision.memberIds)
     const leaderView = memberView(deps, leader)
     const leaderHidden = leader.dmInvisible && self.character.class < DM
     return {
       type: 'group:members',
       leader: leaderHidden ? { ...leaderView, name: null, invisible: false } : leaderView,
       members: members
-        .filter(({ id }) => decision.memberIds.includes(id))
+        .filter(({ id }) => listedIds.has(id))
         .map((member) => memberView(deps, member)),
     }
   }
