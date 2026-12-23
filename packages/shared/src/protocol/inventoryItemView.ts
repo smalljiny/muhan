@@ -12,7 +12,7 @@ import { z } from 'zod'
  *   것은 클라이언트가 오라클 종류 표를 다시 갖지 않게 하려는 것이다.
  * adjustment는 싣지 않는다(spec D8 — PDMAGI 관찰자 전용 정보라 상태 이벤트에 섞지 않는다).
  *
- * events.ts와 equipEvents.ts가 함께 쓰므로 별도 모듈에 둔다 — events.ts에 두면 events.ts ↔ equipEvents.ts
+ * inventoryEvents.ts와 equipEvents.ts가 함께 쓰므로 별도 모듈에 둔다 — events.ts에 두면 events.ts ↔ equipEvents.ts
  * 순환 import가 된다(ESM TDZ). 공개 API는 events.ts가 같은 이름으로 다시 내보낸다.
  */
 /** 소지품 사용 동사 — 물약·두루마리·막대의 원본 명령(drink·readscroll·zap)에 대응한다. */

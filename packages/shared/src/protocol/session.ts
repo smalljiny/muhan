@@ -3,8 +3,8 @@ import { z } from 'zod'
 /**
  * 세션 계열 계약 building block — 캐릭터 선택·생성 다단 대화의 와이어 전용 단일 출처.
  *
- * events.ts가 session:prompt·session:characterList variant에서 이 스키마들을 재사용한다.
- * import 방향은 events → session 단방향이며(session은 events를 import하지 않는다) 순환이 없다.
+ * systemEvents.ts가 session:prompt·session:characterList variant에서 이 스키마들을 재사용한다.
+ * import 방향은 systemEvents → session 단방향이며(session은 systemEvents를 import하지 않는다) 순환이 없다.
  * 영속 스키마(schema/character.ts)와 독립한 와이어 전용 신설이다 — Pick/파생하지 않는다.
  */
 
