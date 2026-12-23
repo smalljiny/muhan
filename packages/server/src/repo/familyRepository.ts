@@ -45,7 +45,7 @@ const memberDocSchema = z.strictObject({
 /** 저장용 공지 줄 — 바이트 폭만 본다. 금지 문자는 우편처럼 송출 단계(`toNewsView`)가 지운다. */
 const storedNewsLineSchema = z
   .string()
-  // UTF-16 길이는 바이트 폭을 넘지 않으므로 큰 입력을 refine 전에 싸게 거른다.
+  // 코드 포인트 수는 바이트 폭을 넘지 않으므로 큰 입력을 refine 전에 싸게 거른다.
   .max(FAMILY_NEWS_LINE_MAX_BYTES, { abort: true })
   .refine((line) => legacyByteWidth(line) <= FAMILY_NEWS_LINE_MAX_BYTES, '공지 줄이 너무 길다')
 

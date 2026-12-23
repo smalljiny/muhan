@@ -22,7 +22,7 @@ export const MAIL_LETTER_SCHEMA_VERSION = 1
  */
 const storedMailLineSchema = z
   .string()
-  // UTF-16 길이는 바이트 폭을 넘지 않으므로 큰 입력을 refine 전에 싸게 거른다.
+  // 코드 포인트 수는 바이트 폭을 넘지 않으므로 큰 입력을 refine 전에 싸게 거른다.
   .max(MAIL_LINE_MAX_BYTES, { abort: true })
   .refine(
     (line) => legacyByteWidth(line) <= MAIL_LINE_MAX_BYTES,

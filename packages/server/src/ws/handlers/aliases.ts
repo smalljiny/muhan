@@ -3,6 +3,7 @@ import {
   ALIAS_MAX_COUNT,
   ALIAS_TEXT,
   legacyByteWidth,
+  stripForbiddenNameChars,
   type AliasEntry,
   type Character,
   type ClientCommand,
@@ -20,8 +21,9 @@ import { makeErrorEvent } from '../serverEvent.js'
  * ## 오라클 대응 (`alias.c:153-228` ply_aliases, `:133-151` add_alias)
  *   - 목록(:162-172): 표 전체를 `alias:table{reason:'list'}`로 돌려준다. 빈 표 문구("설정된 줄임말이 없습니다.")와
  *     `%-14s` 행 모양은 클라이언트 표시 몫이다. 진입·재개 동기화(`purpose:'sync'`)는 같은 표를 `reason:'sync'`로 싣는다.
- *   - 삭제(:177-192): 같은 이름 항목을 지우고 뒤 항목을 당긴다(순서 유지). 없으면 "그 이름으로 설정된 줄임말이
- *     없습니다."(:191).
+ *   - 삭제(:177-192): 같은 이름 항목을 지우고 뒤 항목을 당긴다(순서 유지). 정확히 같은 이름이 없으면 이름 금지
+ *     문자를 지운 이름이 같은 첫 항목을 지운다(포트 확장, stored-name-rule-gaps 스펙 §3.2). 그래도 없으면 "그
+ *     이름으로 설정된 줄임말이 없습니다."(:191).
  *   - 정의(:194-227): `~!`(:196)·이름 14바이트(:200)는 클라이언트 로컬 거부와 스키마가 맡는다(D6). 핸들러는 원본
  *     순서대로 중복(:204-208) → "이름 본문" 70바이트(:211-214) → 50개(add_alias :138-141)를 판정하고, 통과하면
  *     끝에 붙인다(:144-148). 원본 cut_command는 "명령어 이름 본문" 길이를 재지만, 포트는 와이어로 받은 이름과
@@ -61,6 +63,18 @@ function defineRejection(table: readonly AliasEntry[], entry: AliasEntry): strin
   return undefined
 }
 
+/**
+ * 지울 항목의 위치(없으면 -1). 이름이 정확히 같은 항목이 먼저고, 없으면 이름 금지 문자를 지운 이름이 같은 첫
+ * 항목이다. 금지 문자뿐인 요청은 보이는 글자가 없으므로 정확히 같은 항목만 찾는다.
+ */
+function findDeleteIndex(table: readonly AliasEntry[], name: string): number {
+  const exact = table.findIndex((e) => e.name === name)
+  if (exact >= 0) return exact
+  const visible = stripForbiddenNameChars(name)
+  if (visible === '') return -1
+  return table.findIndex((e) => stripForbiddenNameChars(e.name) === visible)
+}
+
 /** 세 줄임말 명령을 한 핸들러가 `command.type`으로 나눠 처리한다. deps는 설정 명령과 같다(D20). */
 export function createAliasHandler(deps: OptionsHandlerDeps): CommandHandler {
   return (
@@ -92,7 +106,7 @@ export function createAliasHandler(deps: OptionsHandlerDeps): CommandHandler {
         return tableEvent('set', next)
       }
       case 'alias:delete': {
-        const index = table.findIndex((e) => e.name === command.name)
+        const index = findDeleteIndex(table, command.name)
         if (index < 0) return makeErrorEvent('rule_rejected', ALIAS_TEXT.notFound, command.id)
         const next = table.filter((_, i) => i !== index)
         commit(deps, live, next)
