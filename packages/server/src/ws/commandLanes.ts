@@ -63,10 +63,13 @@ export async function waitForCommandLanes(
     }, timeoutMs)
   })
 
-  while (!expired && lanes.some(({ lane }) => lane.activeCount() > 0)) {
-    await Promise.race([Promise.all(lanes.map(({ lane }) => lane.whenIdle())), timeout])
+  try {
+    while (!expired && lanes.some(({ lane }) => lane.activeCount() > 0)) {
+      await Promise.race([Promise.all(lanes.map(({ lane }) => lane.whenIdle())), timeout])
+    }
+  } finally {
+    clearTimeout(timer)
   }
-  clearTimeout(timer)
 
   const remaining = lanes
     .map(({ name, lane }) => ({ name, activeCount: lane.activeCount() }))
