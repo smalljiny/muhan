@@ -95,28 +95,29 @@ git diff --exit-code "$MB" -- data "$S/save" "$S/repo" "$S/family" "$S/ws/fsm" "
   Refs #396
   ```
 
-### [ ] Story 2: 흡수를 본인과 방에 알린다
+### [x] Story 2: 흡수를 본인과 방에 알린다
 
 - **Type**: tdd
 - **Goal**: 본인은 잃은 양과 새 경험치를, 방의 다른 사람은 흡수 사실을 본다(G3, 스펙 §3.3~§3.5).
 - **Tasks**:
-  - [ ] T2.1 — Write failing schema tests, then extend the protocol
+  - [x] T2.1 — Write failing schema tests, then extend the protocol
     - 새 `packages/shared/src/protocol/events.expDrain.test.ts`: `melee`의 `expDrained`는 필수이고 `null`·0·양의 정수를 받으며 음수·소수·누락을 거부한다. `cast`에는 이 필드가 없다. `combat:drainObserved`는 `creature`·`target` 모양을 받고 빈 이름과 모르는 키를 거부한다.
     - `combatEvents.ts`와 `events.ts`의 union, `version.ts`(P-W)와 버전 설명 한 문단.
-  - [ ] T2.2 — Write failing server notice tests, then implement
+  - [x] T2.2 — Write failing server notice tests, then implement
     - 새 `$S/ws/combatRoundNotifier.expDrain.test.ts`. 순서는 되쓰기 → `combat:drainObserved` → `combat:round` → `character:stats`다. 표적은 관찰 이벤트를 받지 않는다. 피해 0이고 경험치만 줄어도 표적이 `character:stats`를 한 번 받고 새 경험치가 실린다. HP도 줄었으면 역시 한 번이다. 잃은 양이 0이면 이 이유로는 보내지 않는다. 발동하지 않으면 관찰 이벤트가 없다. 몬스터나 표적 이름이 비면 생략한다. 투명한 표적은 감지하는 관찰자에게만 간다. 관찰 전송이 던져도 나머지 단계가 이어진다. 표적이 죽어 다른 방에서 부활해도 관찰 이벤트는 싸운 방에 간다.
     - `$S/ws/combatRoundProjection.ts`가 `expDrained`를 `received`에 싣고 `statsRecipients`에 실제로 잃은 표적을 더한다. 반격만 한 수신자의 이벤트에는 흡수가 나타나지 않는다.
     - `$S/ws/combatRoundNotifier.ts`는 `observerBroadcast.ts`의 `broadcastToObservers`를 표적을 행위자로, `killed: false`로 부른다. 투명 판정을 새로 만들지 않는다.
-  - [ ] T2.3 — Write failing client tests, then implement
+  - [x] T2.3 — Write failing client tests, then implement
     - 새 `packages/client/src/components/describeEvent.expDrain.test.ts`: `[전투] 이시스 · 피격 30 · 경험치 200 흡수당함`, 0일 때, `null`일 때 기존과 같은 문장, `사망`이 함께 있을 때의 조각 순서, 방 문구 `이시스이(가) 홍길동의 경험치를 갉아먹습니다!`. 전투 로그 분류와 오류 표시 수명도 이 파일에서 확인한다.
     - `describeEvent.ts`, `combatLogFilter.ts`, `transport/errorLifetime.ts`. 방 문구는 P-L을 지키도록 필요하면 새 파일에 둔다. 머리말의 타입 개수와 규칙 설명을 고친다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/events.expDrain.test.ts src/protocol/events.combat.test.ts` exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ws/combatRoundNotifier.expDrain.test.ts src/ws/combatRoundNotifier.test.ts src/ws/combatRoundProjection.test.ts` exit 0
-  - [ ] `pnpm --filter client exec vitest run src/components/describeEvent.expDrain.test.ts src/components/combatLogFilter.test.ts src/transport/errorLifetime.test.ts` exit 0
-  - [ ] `PROTOCOL_VERSION`이 `origin/develop`의 값 + 1이다
-  - [ ] P-F·P-L 통과, 고친 기존 테스트의 diff가 P-T의 세 경우뿐이다
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter shared exec vitest run src/protocol/events.expDrain.test.ts src/protocol/events.combat.test.ts` exit 0
+  - [x] `pnpm --filter server exec vitest run src/ws/combatRoundNotifier.expDrain.test.ts src/ws/combatRoundNotifier.test.ts src/ws/combatRoundProjection.test.ts` exit 0
+  - [x] `pnpm --filter client exec vitest run src/components/describeEvent.expDrain.test.ts src/components/combatLogFilter.test.ts src/transport/errorLifetime.test.ts` exit 0
+  - [x] `PROTOCOL_VERSION`이 `origin/develop`의 값 + 1이다
+  - [x] P-F·P-L 통과, 고친 기존 테스트의 diff가 P-T의 세 경우뿐이다
+- **Done**: 6d826ff903c70daa646d2815581abb1fcade05bf
 - **Commit**: `feat(shared): 경험치 흡수를 본인과 같은 방에 알린다`
   ```
   맞은 사람은 전투 요약에서 잃은 경험치를 보고, 같은 방 사람은 흡수당했다는 사실을
