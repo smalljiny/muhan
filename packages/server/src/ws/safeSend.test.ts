@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import type { FastifyBaseLogger } from 'fastify'
 import type { WebSocket } from 'ws'
 import type { ServerEvent } from 'shared'
-import { createSafeSend } from './plugin.js'
+import { createSafeSend } from './safeSend.js'
 import { resetConfigForTests } from '../config/env.js'
 
 // T4.2 — safeSend backpressure·전송오류 단위 스펙. 가짜 소켓을 주입해 backpressure 분기(1013 close)·

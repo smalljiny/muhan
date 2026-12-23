@@ -1,9 +1,11 @@
-import type { FastifyBaseLogger, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
 import fastifyWebsocket from '@fastify/websocket'
 import type { RawData, WebSocket } from 'ws'
 import type { ServerEvent } from 'shared'
 import { cleanupConnection, createConnectionContext, type ConnectionContext } from './connection.js'
 import { handleHandshakeFrame } from './handshake.js'
+import { createSafeSend } from './safeSend.js'
+import { gameAuthPreValidation } from './gameAuthPreValidation.js'
 import { createHeartbeat } from './heartbeat.js'
 import { createDeadline, type Deadline } from './deadline.js'
 import { createCommandRegistry, dispatch } from './router.js'
@@ -20,7 +22,6 @@ import {
 } from './fsm/sessionFsm.js'
 import { getConfig } from '../config/env.js'
 import type { AccountIdentity, SessionAuthPort } from '../auth/sessionAuthPort.js'
-import { extractSessionCookie } from './cookies.js'
 import type { SessionLifecyclePort } from './sessionLifecyclePort.js'
 import { createNoopSessionLifecycleAdapter } from './noopSessionLifecycleAdapter.js'
 import type { ChannelPort } from './channelPort.js'
@@ -39,7 +40,7 @@ import { createSessionRegistry, type SessionRegistry } from './sessionRegistry.j
 import { createResolveDisconnect } from './resolveDisconnect.js'
 import { endSessionOnFarewell } from './sessionQuit.js'
 import { createSessionLifecycle, type SessionLifecycle } from './sessionLifecycle.js'
-import { createConnectionQuota, type ConnectionQuota } from './connectionQuota.js'
+import { createConnectionQuota } from './connectionQuota.js'
 import { createShutdownConverger, type ShutdownConverger } from './shutdownConvergence.js'
 import {
   createMessageRateLimiterFactory,
@@ -116,49 +117,6 @@ function frameToText(data: RawData): string {
 }
 
 /**
- * 이벤트를 소켓으로 안전하게 직렬화·전송하는 함수를 만든다(팩토리 클로저 — 로거를 1회 캡처해
- * 호출부 churn을 없앤다). 반환 함수는 3층 경계를 지킨다(소켓은 셸에만 있다).
- *
- * 순서: (1) OPEN 가드 — 닫힌 소켓엔 전송·close 모두 스킵한다. (2) backpressure 가드 — 이번 payload를 미리
- * 직렬화해 그 바이트 수를 bufferedAmount에 더한 값(`bufferedAmount + payloadBytes`)이 상한을 넘으면 느린
- * 소비자로 판정해 1013(Try Again Later)로 close하고 전송하지 않는다. enqueue 직전에 대기 중인 payload 크기까지
- * 회계에 넣는 hard cap이라, 단일 이벤트가 큐를 상한 너머로 밀어넣고도 살아남는 one-message overshoot가 없다.
- * 서버가 상태를 결정해 이벤트를 push하는 구조라 프레임을 드롭·보류하면 상태가 어긋나므로 close가 유일하게 안전한 응답이다. 상한은
- * getConfig()로 호출 시점에 조회해 테스트가 env를 덮어쓸 수 있게 한다(팩토리 생성 시점 캡처 금지). payload는
- * 여기서 한 번만 직렬화해 send에 재사용한다(이중 직렬화 없음). (3) 콜백형 send — 비동기 전송 오류는 콜백으로
- * 받아 로깅하고 codeless close로 잘라낸다(backpressure의 1013과 달리 transport 실패이므로 코드 없이 닫는다,
- * deadline 관례 미러). 콜백형에서 not-OPEN send는 동기 throw 대신 콜백 err로 오지만(OPEN 가드가 이미 선차단),
- * 잔여 동기 throw를 방어하기 위해 try/catch를 defense-in-depth로 유지한다. Story 4-6의 응답 경로가 이 가드를 재사용한다.
- *
- * 돌려주는 값은 소켓에 넘겼는지다 — `send`를 예외 없이 불렀으면 true, (1)·(2)·동기 throw로 버렸으면 false.
- * 도착했다는 뜻은 아니다. 콜백으로 오는 비동기 오류는 이미 true를 돌려준 뒤다.
- */
-export function createSafeSend(
-  log: FastifyBaseLogger,
-): (socket: WebSocket, event: ServerEvent) => boolean {
-  return (socket, event) => {
-    if (socket.readyState !== socket.OPEN) return false
-    const payload = JSON.stringify(event)
-    if (socket.bufferedAmount + Buffer.byteLength(payload) > getConfig().WS_MAX_BUFFERED_BYTES) {
-      socket.close(1013)
-      return false
-    }
-    try {
-      socket.send(payload, (err) => {
-        if (err) {
-          log.error({ err }, 'ws send failed')
-          if (socket.readyState === socket.OPEN) socket.close()
-        }
-      })
-      return true
-    } catch {
-      // 전송 직전 소켓이 닫힌 경우. 곧 'close'가 발생해 cleanup이 돌므로 버린 것만 알린다.
-      return false
-    }
-  }
-}
-
-/**
  * 세션 컨텍스트를 조립한다 — FSM 핸들러가 포트 호출·이벤트 발생에 쓸 컨텍스트(Lock E).
  *
  * `ctx.account`를 여기서 1회 narrow한다: preValidation 게이트가 non-null을 보장하므로 null이면 연결
@@ -200,90 +158,6 @@ function buildSession(
     isClosed: () => ctx.closed,
     // 주입된 라이브 월드 의존이 있을 때만 진입 seam을 조립한다. 미주입이면 undefined(T4.5).
     liveWorld: liveWorld === undefined ? undefined : buildSessionLiveWorld(liveWorld),
-  }
-}
-
-/**
- * `/game` upgrade 게이트 팩토리 — Origin allowlist·세션 쿠키를 검증하는 preValidation 훅을 만든다.
- *
- * 순서(다층 guard): (1) Origin 헤더를 config.WS_ALLOWED_ORIGINS와 대조해 없거나 불일치면 403(fail-closed —
- * 브라우저는 upgrade에 항상 Origin을 싣지만 없는 경우도 명시 거부); (2) `__session` 쿠키를 추출해
- * sessionAuth.validateSessionCookie로 검증, 없거나 무효면 401. 통과하면 확정된 AccountIdentity를
- * req.account에 대입해 소켓 핸들러가 재사용하게 한다.
- *
- * (3) 정원 게이트 — 계정 신원이 확정된 뒤 quota.reserve로 슬롯 1개를 점유한다. 전역 초과는 503, 계정별
- * 초과는 429. reserve는 두 선행 게이트 뒤에 위치해 거부된 Origin·쿠키가 슬롯을 소비하지 않는다(check-then-
- * increment가 같은 동기 스택에서 끝나 overshoot 없음). 성공하면 이 요청 전용 idempotent 반납 클로저를 만들어
- * raw upgrade 소켓의 'close'(abort 포함)와 요청 데코레이션(소켓 핸들러가 ws 'close'에 연결)에 연결한다.
- *
- * async 훅에서 `return reply.code().send()`는 라이프사이클을 단락시켜 upgrade를 완료하지 않는다(거부).
- * 통과 시 undefined를 반환해 라이프사이클을 계속 진행시킨다.
- *
- * 불변식(정원 누수 방어): `reserve`(정원 점유)부터 `releaseOnce` 연결(raw 소켓 'close' + req.releaseQuota 대입)
- * 그리고 그 직후의 `req.raw.socket?.destroyed` 체크까지의 구간은 `await` 없이 완전 동기로 실행되어야 한다.
- * hook 진입 시점(또는 아래 async-gap 참조)에 raw 소켓이 이미 파괴됐으면 Node의 once-only 'close'가 과거에
- * 발생하고 끝나 연결한 리스너가 영영 안 돌므로, 그 already-destroyed 경우를 위한 liveness 체크
- * (`req.raw.socket?.destroyed`)를 release 연결 직후에 두어 놓친 반납을 직접 수행한다(released 플래그가 이중
- * 반납을 차단하므로 살아 있는 소켓에는 무해).
- *
- * async-gap 커버리지: `validateSessionCookie`가 이제 async(`Promise` 반환)라 그 await 도중에 소켓이 파괴될 수
- * 있다. 하지만 그 await는 `reserve` **이전**에 있고, reserve~destroyed-체크 구간은 여전히 완전 동기다. 따라서
- * await 도중 파괴된 소켓은 reserve 시점에는 이미 destroyed=true이므로 :destroyed 체크가 그 슬롯을 직접 반납한다
- * (연결한 'close' 리스너가 안 돌아도). 이 async-gap 경로는 회귀 테스트로 고정한다(reserve와 연결 사이에 새 await를
- * 절대 넣지 않는 것이 이 커버리지의 전제다).
- */
-export function gameAuthPreValidation(
-  sessionAuth: SessionAuthPort,
-  quota: ConnectionQuota,
-): (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> {
-  return async (req, reply) => {
-    const config = getConfig()
-
-    // (1) Origin 게이트 — fail-closed.
-    const origin = req.headers.origin
-    if (origin === undefined || !config.WS_ALLOWED_ORIGINS.includes(origin)) {
-      return reply.code(403).send({ error: 'forbidden_origin' })
-    }
-
-    // (2) 세션 쿠키 게이트 — __session 없음·무효 모두 401. validateSessionCookie는 이제 async라 await한다.
-    // 이 await 도중 소켓이 파괴될 수 있으나, reserve~:245 destroyed 체크 구간은 아래에서 여전히 완전 동기라
-    // 그 체크가 await-도중-파괴 경우까지 커버한다(reserve와 연결 사이에 새 await를 넣지 않는다 — 불변식).
-    const cookie = extractSessionCookie(req.headers.cookie)
-    const identity = cookie === undefined ? null : await sessionAuth.validateSessionCookie(cookie)
-    if (identity === null) {
-      return reply.code(401).send({ error: 'unauthenticated' })
-    }
-
-    req.account = identity
-
-    // (3) 정원 게이트 — 신원이 확정된(accountId를 아는) 지금 슬롯을 점유한다. 거부는 슬롯을 올리지 않으므로
-    // (Path 1) 반납할 것이 없다.
-    const reservation = quota.reserve(identity.accountId)
-    if (!reservation.ok) {
-      if (reservation.code === 503) return reply.code(503).send({ error: 'server_busy' })
-      return reply.code(429).send({ error: 'too_many_connections' })
-    }
-
-    // reserve 성공 직후 이 요청 전용 반납 클로저를 정확히 하나 만든다. released 플래그가 load-bearing이다:
-    // 같은 연결의 release가 두 번(raw-close + ws-close) 발생해도 실제 quota.release는 한 번만 돌게 해, 다른
-    // 살아 있는 연결의 슬롯을 잘못 반납하는 cap 우회를 막는다(정원 레벨 가드로는 이 per-connection 이중 발생을
-    // 구별할 수 없다). 예약한 바로 그 accountId를 캡처한다.
-    let released = false
-    const releaseOnce = (): void => {
-      if (released) return
-      released = true
-      quota.release(identity.accountId)
-    }
-    // (Path 3, abort) raw TCP 소켓의 'close'는 handleUpgrade abort(악성 핸드셰이크)에서도 발생한다 — 소켓
-    // 핸들러에 도달하지 못하는 누수 경로를 이 연결이 커버한다.
-    req.raw.socket?.once('close', releaseOnce)
-    // 소켓 핸들러가 ws 'close'에 연결하도록 같은 참조를 요청 데코레이션에 실어 넘긴다.
-    req.releaseQuota = releaseOnce
-    // 이미 파괴된 소켓이면 'close'는 과거에 한 번 발생하고 끝났으므로 위 리스너가 영영 안 돈다 —
-    // 놓친 반납을 여기서 직접 수행한다. releaseOnce의 released 플래그가 이중 반납을 막으므로,
-    // 소켓이 실제로 살아 있으면 리스너가 실행되고 이 직접 호출은 무해하게 중복 차단된다.
-    if (req.raw.socket?.destroyed) releaseOnce()
-    return undefined
   }
 }
 

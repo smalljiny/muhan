@@ -87,27 +87,28 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
   Refs #329
   ```
 
-### [ ] Story 2: 접속 처리의 조립
+### [x] Story 2: 접속 처리의 조립
 
 - **Type**: tdd
 - **Goal**: 접속 처리를 감싸는 순서가 한 함수에 있고 각 감싸개는 자기 일만 한다(G2).
 - **Tasks**:
-  - [ ] T2.1 — Write a failing test for the composed entry wiring
+  - [x] T2.1 — Write a failing test for the composed entry wiring
     - `liveWorldEntryWiring.test.ts`. 추종 저장소, 입장 공지, 패거리 정리, 메모와 편지가 모두 붙는지와 새 배치에서 이벤트가 나가는 순서를 본다.
-  - [ ] T2.2 — Compose the four wrappers in one function
+  - [x] T2.2 — Compose the four wrappers in one function
     - `packages/server/src/ws/liveWorldEntryWiring.ts`의 `withEntryWirings`. 안쪽부터 추종과 그룹, 입장과 퇴장 공지, 패거리, 편지와 메모다. 순서의 까닭을 주석에 모은다.
-  - [ ] T2.3 — Remove the hidden wrappers from the world notice wiring
+  - [x] T2.3 — Remove the hidden wrappers from the world notice wiring
     - `worldNoticeWiring.ts`에서 두 감싸개의 호출과 import를 뺀다. `plugin.ts`는 `withEntryWirings`만 부른다.
-  - [ ] T2.4 — Point the mixed tests at the composed function
+  - [x] T2.4 — Point the mixed tests at the composed function
     - P-T의 둘째 항목이다. 감싸개의 자리를 적은 다른 테스트 머리말의 주석도 맞게 고친다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] `git grep -nE 'withMailNotice|withFamilyEntry' -- packages/server/src/ws/worldNoticeWiring.ts` 출력 0줄(exit 1)
-  - [ ] `git grep -nE 'with(WorldNotices|FollowGroups|MailNotice|FamilyEntry)' -- packages/server/src/ws/plugin.ts` 출력 0줄(exit 1)
-  - [ ] 새 배치에서 입장 공지, 메모, 편지 알림이 나가는 순서와, 퇴장 때 공지가 나가는 단언이 있다
-  - [ ] `withEntryWirings`의 주석이 감싸는 순서와 까닭을 적고, 다른 파일에 남은 옛 자리의 설명이 없다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] `git grep -nE 'withMailNotice|withFamilyEntry' -- packages/server/src/ws/worldNoticeWiring.ts` 출력 0줄(exit 1)
+  - [x] `git grep -nE 'with(WorldNotices|FollowGroups|MailNotice|FamilyEntry)' -- packages/server/src/ws/plugin.ts` 출력 0줄(exit 1)
+  - [x] 새 배치에서 입장 공지, 메모, 편지 알림이 나가는 순서와, 퇴장 때 공지가 나가는 단언이 있다
+  - [x] `withEntryWirings`의 주석이 감싸는 순서와 까닭을 적고, 다른 파일에 남은 옛 자리의 설명이 없다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: d891afbc700c54598853f775e9480a4a287e43cd
 - **Commit**: `refactor(server): 접속 처리를 감싸는 순서를 한 함수에 모은다`
   ```
   Refs #329, #356
