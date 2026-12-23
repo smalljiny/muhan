@@ -66,23 +66,24 @@ grep -rnE '#[0-9A-Fa-f]{6}|#[0-9A-Fa-f]{3}\b' packages/client/src --include='*.c
 
 ## Story List
 
-### [ ] Story 1: 글꼴과 그림을 저장소에 둔다
+### [x] Story 1: 글꼴과 그림을 저장소에 둔다
 
 - **Type**: config
 - **Goal**: 화면이 쓸 리소스가 저장소에 있다(G1, 스펙 §3.1).
 - **Tasks**:
-  - [ ] T1.1 — Add the two font files with the license text
+  - [x] T1.1 — Add the two font files with the license text
     - `$D/font/`의 세 파일을 `packages/client/src/assets/fonts/`로 복사한다. 내용은 바꾸지 않는다.
-  - [ ] T1.2 — Extract the logo from the design copy
+  - [x] T1.2 — Extract the logo from the design copy
     - `$D/Main.dc.html` 머리글의 `svg`를 `packages/client/src/assets/logo.svg`로 꺼낸다.
-  - [ ] T1.3 — Extract the entry scene layers as data
+  - [x] T1.3 — Extract the entry scene layers as data
     - `$D/Entry.dc.html`의 `pre` 층을 순서대로 `packages/client/src/assets/entry-scene.json`에 담는다. 층마다 색과 줄 배열이고 HTML 엔티티는 글자로 푼다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] 글꼴 두 파일과 `OFL.txt`의 `shasum -a 256`이 `$D/font/`의 것과 같다
-  - [ ] `entry-scene.json`의 층 수와 각 층의 글자가 시안의 `pre`와 같다. 견준 스크립트의 출력이 로컬 폴더에 있다
-  - [ ] `logo.svg`의 `path`가 시안의 것과 같다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] 글꼴 두 파일과 `OFL.txt`의 `shasum -a 256`이 `$D/font/`의 것과 같다
+  - [x] `entry-scene.json`의 층 수와 각 층의 글자가 시안의 `pre`와 같다. 견준 스크립트의 출력이 로컬 폴더에 있다
+  - [x] `logo.svg`의 `path`가 시안의 것과 같다
+  - [x] P-F·P-L 통과
+- **Done**: 820a17520d42d4b6812c3552911f5b5aef2a0ed3
 - **Commit**: `chore(client): 시안의 글꼴과 로고와 접속 화면 그림을 더한다`
   ```
   글꼴은 원본을 WOFF2로 형식만 바꾼 것이고 라이선스 전문을 함께 둔다.

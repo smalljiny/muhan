@@ -347,37 +347,29 @@ describe('EventLog info:result rows', () => {
     return code as HTMLElement
   }
 
-  // jsdom은 요소의 색 이름을 rgb()로 정규화하므로 같은 정규화를 거친 기대값과 비교한다.
-  function normalizedColor(color: string): string {
-    const probe = document.createElement('span')
-    probe.style.color = color
-    expect(probe.style.color).not.toBe('')
-    return probe.style.color
-  }
-
-  it('sets the hp-bar-cyan class and darkcyan color on the status row and keeps its bar spaces', () => {
+  it('sets the hp-bar-cyan class and its health color variable on the status row and keeps its bar spaces', () => {
     render(<EventLog events={logged([statusEvent])} />)
 
     const item = screen.getByRole('listitem')
     expect(item).toHaveClass('hp-bar-cyan')
-    expect(item.style.color).toBe(normalizedColor('darkcyan'))
+    expect(item.style.color).toBe('var(--health-cyan)')
     const code = codeOf(item)
     expect(code).toHaveStyle({ whiteSpace: 'pre-wrap' })
     expect(code.textContent).toBe(`오크 : [${'='.repeat(13)}  ]`)
   })
 
   it.each([
-    ['cyan', 'darkcyan'],
-    ['green', 'green'],
-    ['yellow', 'darkgoldenrod'],
-    ['magenta', 'darkmagenta'],
-    ['red', 'red'],
+    ['cyan', 'var(--health-cyan)'],
+    ['green', 'var(--health-green)'],
+    ['yellow', 'var(--health-yellow)'],
+    ['magenta', 'var(--health-magenta)'],
+    ['red', 'var(--health-red)'],
   ] as const)('sets the hp-bar-%s class with color %s on the status row', (tier, color) => {
     render(<EventLog events={logged([{ ...statusEvent, tier }])} />)
 
     const item = screen.getByRole('listitem')
     expect(item.className).toBe(`hp-bar-${tier}`)
-    expect(item.style.color).toBe(normalizedColor(color))
+    expect(item.style.color).toBe(color)
   })
 
   it('applies pre-wrap to compare and time rows without a class or style on their <li>', () => {

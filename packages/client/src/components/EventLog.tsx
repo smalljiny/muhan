@@ -14,8 +14,9 @@
 //   character:described(칭호·묘사 확인 줄)도 연속 공백을 그대로 보이려고 건다. 전체 목록은 MULTILINE_EVENT_TYPES다.
 //   다른 행은 style을 두지 않아 기존 표시(공백 접힘)가 그대로다.
 // - info:result 중 action 'status'(체력 막대) 행만 <li>에 색 단계 클래스 `hp-bar-<tier>`와 같은 단계의 인라인
-//   글자색(HP_BAR_TIER_COLOR)을 건다. 클라이언트에 스타일시트가 없어 클래스는 계약 훅이고 색은 인라인이
-//   맡는다(계획 P5). 원본(creature.c:910-940)은 막대 안만 칠하지만 이 포트는 행 전체에 건다(스펙 §3.2).
+//   글자색을 건다. 단계는 서버가 준 event.tier이고, 색은 HEALTH_TIER_COLOR의 체력 색 변수(tokens.css)다.
+//   클래스는 테스트가 단계를 확인하는 훅이라 모양을 정하지 않는다. 원본(creature.c:910-940)은 막대 안만
+//   칠하지만 이 포트는 행 전체에 건다(스펙 §3.2).
 //   다른 행의 <li>에는 클래스·style을 두지 않는다.
 // - chat:said 행은 ChatSaidLine으로 화자 이름을 본문과 다른 요소로 그린다 — 본문의 머리말 흉내가 화자로 보이지 않게 한다.
 import { memo, useMemo } from 'react'
@@ -24,6 +25,7 @@ import type { HpBarTier, ServerEvent } from 'shared/protocol'
 import type { LoggedEvent } from '../transport/wsClient'
 import { ChatSaidLine } from './ChatSaidLine'
 import { describeEvent } from './describeEvent'
+import { HEALTH_TIER_COLOR } from './healthTier'
 
 export interface EventLogProps {
   events: readonly LoggedEvent[]
@@ -68,21 +70,13 @@ const MULTILINE_EVENT_TYPES: ReadonlySet<ServerEvent['type']> = new Set([
   'character:title',
   'character:described',
 ])
-// 체력 막대 색 단계별 글자색 — 원본 display_status의 ANSI 색(creature.c:906-916)에 대응한다(계획 P5).
-const HP_BAR_TIER_COLOR: Readonly<Record<HpBarTier, string>> = {
-  cyan: 'darkcyan',
-  green: 'green',
-  yellow: 'darkgoldenrod',
-  magenta: 'darkmagenta',
-  red: 'red',
-}
 // 단계별 인라인 style도 렌더마다 새로 만들지 않게 미리 만든다.
 const HP_BAR_TIER_STYLE: Readonly<Record<HpBarTier, { readonly color: string }>> = {
-  cyan: { color: HP_BAR_TIER_COLOR.cyan },
-  green: { color: HP_BAR_TIER_COLOR.green },
-  yellow: { color: HP_BAR_TIER_COLOR.yellow },
-  magenta: { color: HP_BAR_TIER_COLOR.magenta },
-  red: { color: HP_BAR_TIER_COLOR.red },
+  cyan: { color: HEALTH_TIER_COLOR.cyan },
+  green: { color: HEALTH_TIER_COLOR.green },
+  yellow: { color: HEALTH_TIER_COLOR.yellow },
+  magenta: { color: HEALTH_TIER_COLOR.magenta },
+  red: { color: HEALTH_TIER_COLOR.red },
 }
 
 // 체력 막대(info:result status) 행의 색 단계. 그 밖의 행은 undefined다.
