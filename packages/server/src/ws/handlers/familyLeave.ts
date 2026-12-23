@@ -1,5 +1,6 @@
 import { FAMILY_TEXT, type ClientCommand, type ServerEvent } from 'shared'
 import { setFamily } from '../../character/personalityFlags.js'
+import { toShownFamilyName } from '../../family/familyName.js'
 import {
   judgeExpel,
   judgeLeave,
@@ -117,7 +118,8 @@ async function runLeave(
   commitCharacter(deps, latest, left)
   sendIsolated(deps, actorId, { type: 'family:result', result: { kind: 'left', gold } })
   sendIsolated(deps, actorId, stats)
-  announceFamily(deps, { kind: 'familyLeft', name: left.name, family: family.name })
+  const leftFrom = toShownFamilyName(family.name)
+  announceFamily(deps, { kind: 'familyLeft', name: left.name, family: leftFrom })
   return undefined
 }
 

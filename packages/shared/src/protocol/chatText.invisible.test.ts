@@ -47,6 +47,7 @@ const NEW_NAME_FORBIDDEN: readonly string[] = [
   '\u{13430}',
   '\u{13438}',
   '\u{13440}',
+  '\u{16FE4}', // 거란 소자 채움 문자(stored-family-names 스펙 §3.4)
   '\u{1D159}',
 ]
 const NEW_ROWS = NEW_NAME_FORBIDDEN.map((ch) => [label(ch), ch] as const)
@@ -85,6 +86,8 @@ describe('막는 범위 바로 밖의 문자와 보이는 서식 문자', () => 
     '\u{110CE}',
     '\u{1342F}',
     '\u{13441}',
+    '\u{16FE3}',
+    '\u{16FE5}',
     '\u{1D158}',
     '\u{1D15A}',
     '\u0600',
@@ -142,7 +145,7 @@ describe('유니코드 속성 드리프트', () => {
   // 실패하면 실행 엔진의 유니코드 버전이 바뀐 것이다 — chatText.ts의 DEFAULT_IGNORABLE_CLASS를 갱신한다.
   it('이름 금지 집합은 DI·제어문자·줄·문단 구분자·점자 빈칸·거의 보이지 않는 문자·짝 없는 서로게이트와 정확히 같다', () => {
     const expected =
-      /[\p{Default_Ignorable_Code_Point}\p{Cc}\p{Cs}\u2028\u2029\u2800\uFFF9-\uFFFC\u{110BD}\u{110CD}\u{13430}-\u{13440}\u{1D159}]/u
+      /[\p{Default_Ignorable_Code_Point}\p{Cc}\p{Cs}\u2028\u2029\u2800\uFFF9-\uFFFC\u{110BD}\u{110CD}\u{13430}-\u{13440}\u{16FE4}\u{1D159}]/u
     const mismatches: string[] = []
     for (let cp = 0; cp <= 0x10ffff; cp += 1) {
       const ch = String.fromCodePoint(cp)

@@ -9,6 +9,7 @@ import {
   FAMILY_SUBSIDY_UNITS_MAX,
   familyNameSchema,
   legacyByteWidth,
+  storedFamilyNameSchema,
 } from 'shared'
 
 const FAMILY_COLLECTION = 'families'
@@ -23,16 +24,22 @@ const familyIdSchema = z.int().min(FAMILY_ID_MIN).max(FAMILY_ID_MAX)
 /** 필터에 들어갈 캐릭터 id — 문자열만 통과시켜 operator 객체가 필터로 가지 않게 한다. */
 const characterIdSchema = z.string().min(1)
 
-/** 패거리 문서 경계 스키마. 원본 `family_list`의 한 줄이다(`command11.c:474-492`). */
+/**
+ * 패거리 문서 경계 스키마. 원본 `family_list`의 한 줄이다(`command11.c:474-492`). 이름의 금지 문자는 보지
+ * 않는다 — 규칙이 넓어지기 전에 저장된 이름 하나가 표 전체를 막지 않게 하고, 보낼 때 지운다(`toShownFamilyName`).
+ */
 const familyDocSchema = z.strictObject({
   _id: familyIdSchema,
-  name: familyNameSchema,
+  name: storedFamilyNameSchema,
   bossName: z.string().min(1),
   subsidyUnits: z.int().min(0).max(FAMILY_SUBSIDY_UNITS_MAX),
   dissolved: z.boolean(),
   createdAt: z.date(),
   updatedAt: z.date(),
 })
+
+/** 새로 쓰는 패거리 문서 — 이름의 금지 문자까지 거부한다. */
+const familyWriteSchema = familyDocSchema.extend({ name: familyNameSchema })
 
 /** 소속 문서 경계 스키마. `_id`가 캐릭터 id라 한 캐릭터는 많아야 한 패거리에 속하거나 신청한다. */
 const memberDocSchema = z.strictObject({
@@ -167,7 +174,7 @@ export class FamilyRepository {
     return raw === null ? null : toFamily(raw)
   }
 
-  /** 이름 완전 일치(`strcmp`, `command11.c:547`). 이름 규칙에 어긋난 문자열은 못 찾은 것으로 본다. */
+  /** 이름 완전 일치(`strcmp`, `command11.c:547`). 입력은 이름 규칙으로 검사하지 않고 저장된 값과만 견준다. */
   async findFamilyByName(name: string): Promise<Family | null> {
     const raw = await this.families.findOne({ name: z.string().parse(name) })
     return raw === null ? null : toFamily(raw)
@@ -275,10 +282,10 @@ export class FamilyRepository {
 
   // ── 운영 쓰기(ops:family 전용) ─────────────────────────────────────────
 
-  /** 그 번호의 문서를 통째로 넣거나 바꾼다. 다른 번호가 같은 이름을 쓰면 throw한다. */
+  /** 그 번호의 문서를 통째로 넣거나 바꾼다. 이름에 금지 문자가 있거나 다른 번호가 같은 이름을 쓰면 throw한다. */
   async putFamily(family: Family): Promise<void> {
     const { id, ...rest } = family
-    const doc = familyDocSchema.parse({ _id: id, ...rest })
+    const doc = familyWriteSchema.parse({ _id: id, ...rest })
     await this.families.replaceOne({ _id: doc._id }, doc, { upsert: true })
   }
 

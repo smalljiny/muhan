@@ -146,7 +146,7 @@ info:result { action: 'help'|'welcome', lines: string[≤200] }   // 상세는 h
 - 접속자 집합은 라이브 레지스트리 전체(link-dead 포함, W2)이고 순서는 레지스트리 삽입 순(진입 순, W3)이다.
 - `marked`(`(*)`)는 대상이 PDMINV 또는 PINVIS면 켠다(c5:441-442). 보이는 행에만 붙는다.
 - 각 항목은 `name`·`level`·`class`·`race`와 `familyId`(`character.family?.id ?? null`)를 싣는다.
-- `familyName`은 패거리 표 캐시(`family/familyDirectory.ts`)에서 찾은 이름이다. 해체한 패거리도 이름을 싣고, 소속이 없거나 표에 없는 번호면 null이다([`family-guild.md`](family-guild.md)).
+- `familyName`은 패거리 표 캐시(`family/familyDirectory.ts`)에서 찾은 이름을 보내는 이름으로 바꾼 값이다. 해체한 패거리도 이름을 싣고, 소속이 없거나 표에 없는 번호면 null이다([`family-guild.md`](family-guild.md)).
 
 ### 사용자검색 (whois, command5.c:503)
 

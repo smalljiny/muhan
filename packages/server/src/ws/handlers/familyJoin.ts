@@ -1,5 +1,12 @@
-import { FAMILY_TEXT, type Character, type ClientCommand, type ServerEvent } from 'shared'
+import {
+  FAMILY_TEXT,
+  stripForbiddenNameChars,
+  type Character,
+  type ClientCommand,
+  type ServerEvent,
+} from 'shared'
 import { setFamily } from '../../character/personalityFlags.js'
+import { toShownBossName, toShownFamilyName } from '../../family/familyName.js'
 import {
   familyEntry,
   judgeApply,
@@ -55,11 +62,25 @@ async function runJoinOpen(
   if (decision.kind !== 'open') return ruleRejected(FAMILY_TEXT[decision.kind], command.id)
   const stored = await deps.store.listFamilies()
   const families = stored.map((family) => {
-    const entry = familyEntry(family)
-    const bossOnline = entry.boss !== null && findOnlineBoss(deps, entry.boss) !== undefined
-    return { ...entry, bossOnline }
+    // 접속은 저장된 이름으로 본다 — 목록에 싣는 이름은 다듬은 값이다.
+    const bossOnline = !family.dissolved && findOnlineBoss(deps, family.bossName) !== undefined
+    return { ...familyEntry(family), bossOnline }
   })
   return { type: 'family:composing', step: 'join', families }
+}
+
+/**
+ * 신청한 이름의 패거리를 찾는다. 저장된 이름이 정확히 같은 패거리가 먼저이고, 없을 때만 금지 문자를 지운 이름이
+ * 같은 첫 패거리(번호 순)다(stored-family-names 스펙 §3.3). 대체 이름(`이름없음`)과는 견주지 않는다.
+ */
+async function findAppliedFamily(
+  store: FamilyHandlerDeps['store'],
+  name: string,
+): Promise<Family | null> {
+  const exact = await store.findFamilyByName(name)
+  if (exact !== null) return exact
+  const families = await store.listFamilies()
+  return families.find((family) => stripForbiddenNameChars(family.name) === name) ?? null
 }
 
 /** 가입 신청 확정(J1·J2·J7·J4·J5·J9). 신청 쓰기는 소속 행이 없을 때만 되므로 실패하면 J2다. */
@@ -70,11 +91,11 @@ async function runApply(
 ): Promise<ServerEvent> {
   const { store } = deps
   const { _id: actorId, name } = live.character
-  const family = await store.findFamilyByName(command.name)
+  const family = await findAppliedFamily(store, command.name)
   const boss = family === null ? undefined : findOnlineBoss(deps, family.bossName)
   const decision = judgeApply({ actor: standing, family, bossOnline: boss !== undefined })
   if (decision.kind === 'joinBossOffline') {
-    return ruleRejected(FAMILY_TEXT.joinBossOffline(decision.bossName), command.id)
+    return ruleRejected(FAMILY_TEXT.joinBossOffline(toShownBossName(decision.bossName)), command.id)
   }
   if (decision.kind !== 'apply') return ruleRejected(FAMILY_TEXT[decision.kind], command.id)
 
@@ -88,7 +109,8 @@ async function runApply(
       notice: { kind: 'applicationReceived', name },
     })
   }
-  return { type: 'family:result', result: { kind: 'applied', family: decision.family.name } }
+  const appliedTo = toShownFamilyName(decision.family.name)
+  return { type: 'family:result', result: { kind: 'applied', family: appliedTo } }
 }
 
 /** 가입허가 대상과 판정 입력. */
@@ -211,7 +233,7 @@ function announceApproval(
   const { _id: targetId, name, gold } = joined.character
   sendIsolated(deps, bossId, { type: 'family:result', result: { kind: 'approved', name } })
   sendIsolated(deps, bossId, boss.stats)
-  announceFamily(deps, { kind: 'familyJoined', name, family: family.name })
+  announceFamily(deps, { kind: 'familyJoined', name, family: toShownFamilyName(family.name) })
   sendIsolated(deps, targetId, { type: 'family:notice', notice: { kind: 'joinApproved', gold } })
   sendIsolated(deps, targetId, joined.stats)
 }

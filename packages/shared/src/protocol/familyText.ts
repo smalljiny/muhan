@@ -30,20 +30,26 @@ export const FAMILY_NEWS_WRITE_MAX_LINES = 40
 /** 패거리 하나의 공지 전체 줄 수 상한 — 원본에는 없다(family-talk-news 스펙 D6). */
 export const FAMILY_NEWS_MAX_LINES = 100
 
-/** 패거리 이름. 원본이 `%s`로 읽어 공백을 담을 수 없고, 해체 표시와 같은 이름은 쓰지 않는다. */
-export const familyNameSchema = z
+/**
+ * 저장된 패거리 이름. 원본이 `%s`로 읽어 공백을 담을 수 없고, 해체 표시와 같은 이름은 쓰지 않는다.
+ * 금지 문자는 보지 않는다 — 금지 집합이 넓어지기 전에 저장된 이름도 읽어야 한다.
+ */
+export const storedFamilyNameSchema = z
   .string()
   .min(1)
   .refine((name) => legacyByteWidth(name) <= FAMILY_NAME_MAX_BYTES, {
     message: `패거리 이름은 ${FAMILY_NAME_MAX_BYTES}바이트 이하여야 한다`,
   })
   .refine((name) => !/\s/u.test(name), { message: '패거리 이름에 공백을 쓸 수 없다' })
-  .refine((name) => !containsForbiddenNameChars(name), {
-    message: '패거리 이름에 금지 문자를 쓸 수 없다',
-  })
   .refine((name) => name !== FAMILY_DISSOLVED_BOSS, {
     message: '해체 표시는 패거리 이름으로 쓸 수 없다',
   })
+
+/** 새로 저장하거나 주고받는 패거리 이름 — 저장된 이름의 규칙에 금지 문자 검사를 더한다. */
+export const familyNameSchema = storedFamilyNameSchema.refine(
+  (name) => !containsForbiddenNameChars(name),
+  { message: '패거리 이름에 금지 문자를 쓸 수 없다' },
+)
 
 /**
  * 패거리 원문 문구(family-guild-membership 스펙 §1.1.2~§1.1.6, iconv -f euc-kr). 앞뒤 줄바꿈만 버리고
