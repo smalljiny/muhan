@@ -57,30 +57,31 @@ git diff --exit-code "$MB" -- packages/shared packages/client data "$S/ops" "$S/
 
 ## Story List
 
-### [ ] Story 1: 어두운 방에서 되풀이하는 계산을 없앤다
+### [x] Story 1: 어두운 방에서 되풀이하는 계산을 없앤다
 
 - **Type**: tdd
 - **Goal**: 한 번의 전송에서 캐릭터마다 P-flag를 한 번만 합성하고, 결과에 쓰이지 않는 시야 특성과 점유자 빛을 구하지 않는다. 방 뷰는 그대로다(G1~G5, 스펙 §3.1~§3.3).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for the number of evaluations
+  - [x] T1.1 — Write failing tests for the number of evaluations
     - 새 파일 `$S/world/roomView.sightCost.test.ts`: 어두운 방에 여러 명이 있을 때 한 투영기로 모든 관찰자의 뷰를 만들면 캐릭터마다 P-flag 리졸버가 한 번만 불리고, 시야 특성 리졸버가 그 값을 받는다. 실명 관찰자만 있으면 시야 특성을 구하지 않는다. 엘프, 드워프, 초인 관찰자만 있으면 다른 점유자의 시야 특성을 구하지 않는다. 밝은 방에서는 아무도 구하지 않는다.
     - `$S/ws/roomViewSources.test.ts`: 시야 특성이 넘겨받은 P-flag의 빛 비트로 정해진다. 등록되지 않은 캐릭터의 결과는 그대로다.
     - 조립한 리졸버로 확인하는 사례 하나: 실제 `createRoomViewSources`와 투영기를 이어, 어두운 방의 캐릭터마다 시계 함수(`now`)가 한 번만 불린다.
-  - [ ] T1.2 — Prove that the views stay the same
+  - [x] T1.2 — Prove that the views stay the same
     - `$S/world/roomView.property.test.ts`나 새 파일: 고치기 전 판정 순서를 테스트 안에 그대로 옮긴 기준 함수와 `judgeSight`의 결과가 모든 종족·직업·빛·실명·어둠·다른 점유자의 빛 조합에서 같다. 조합은 전부 열거한다.
-  - [ ] T1.3 — Pass flags in and reorder the judgement
+  - [x] T1.3 — Pass flags in and reorder the judgement
     - `$S/world/roomView.ts`, `$S/world/roomSight.ts`, `$S/ws/roomViewSources.ts`를 스펙 §3.1과 §3.2대로 고친다. 쓰이지 않게 된 빈 특성 값은 지운다. 주석에 원본의 순서와 바꾼 까닭을 적는다.
     - `$S/world/door.ts`의 `hasFlag`가 `readonly number[]`를 받게 하고 `roomSight.ts`의 같은 함수를 지운다. `roomView.ts` 주석의 DM 투명 항목을 #206으로 고치고, 머리 주석과 `createRoomViewProjector` 주석의 판정 순서를 새 순서로 맞춘다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/world src/ws/roomViewSources.test.ts` exit 0
-  - [ ] `grep -n 'composeCharacterFlags(' packages/server/src/ws/roomViewSources.ts` 출력 1줄(exit 0)
-  - [ ] `grep -rn 'roomHasFlag' packages/server/src` 출력 0줄(exit 1)
-  - [ ] `roomSight.ts`와 `roomView.ts`의 주석에 적힌 판정 순서가 새 순서와 같다
-  - [ ] `grep -n 'PDMINV 몫은 #129' packages/server/src/world/roomView.ts` 출력 0줄(exit 1)
-  - [ ] T1.1의 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다. 회귀 확인용 사례(T1.2, 밝은 방, 미등록)는 구분해 적었다
-  - [ ] 바꾼 기존 단언의 목록과 까닭이 로컬 폴더에 있다(없으면 없다고 적는다)
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/world src/ws/roomViewSources.test.ts` exit 0
+  - [x] `grep -n 'composeCharacterFlags(' packages/server/src/ws/roomViewSources.ts` 출력 1줄(exit 0)
+  - [x] `grep -rn 'roomHasFlag' packages/server/src` 출력 0줄(exit 1)
+  - [x] `roomSight.ts`와 `roomView.ts`의 주석에 적힌 판정 순서가 새 순서와 같다
+  - [x] `grep -n 'PDMINV 몫은 #129' packages/server/src/world/roomView.ts` 출력 0줄(exit 1)
+  - [x] T1.1의 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다. 회귀 확인용 사례(T1.2, 밝은 방, 미등록)는 구분해 적었다
+  - [x] 바꾼 기존 단언의 목록과 까닭이 로컬 폴더에 있다(없으면 없다고 적는다)
+  - [x] P-F·P-L 통과
+- **Done**: 77c1826a13d39aebb7431989ea5d73e700705924
 - **Commit**: `perf(server): 어두운 방을 그릴 때 되풀이하는 계산을 없앤다`
   ```
   어두운 방에서는 캐릭터마다 P-flag를 두 번 합성하고, 실명이거나 어둠을 보는
