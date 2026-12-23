@@ -89,7 +89,7 @@ interface ActionResult {
   readonly trailing?: readonly ServerEvent[]
   /** 관찰자 통지 바로 뒤에 부를 은둔법 concealed 방송. */
   readonly afterObserved?: () => void
-  /** 응답을 보낸 뒤 부를 사망 처리. */
+  /** 응답을 보낸 뒤 부를 처리 — 주문에 죽은 플레이어의 사망 처리나 대화 축지법의 이동이다. */
   readonly afterResponse?: () => void
 }
 
@@ -281,8 +281,14 @@ function talk(
   const events = [...result.changes, replied, ...(result.trailing ?? [])]
   const { afterResponse } = result
   if (afterResponse === undefined) return events
-  // 죽었으면 응답을 먼저 보낸 뒤 사망을 처리한다 — 보낼 이벤트가 남지 않는다.
-  pushThenRun(deps, actorId, events, afterResponse, '대화 주문 처치 응답 송신 실패')
+  // 사망 처리나 축지법의 이동은 응답을 먼저 보낸 뒤에 한다 — 돌려줄 이벤트가 남지 않는다.
+  pushThenRun(
+    deps,
+    actorId,
+    events,
+    afterResponse,
+    '대화 주문 응답 송신 실패 — 사망·이동 처리는 계속',
+  )
   return undefined
 }
 

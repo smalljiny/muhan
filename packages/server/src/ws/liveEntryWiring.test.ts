@@ -6,7 +6,7 @@ import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import { makeRoom } from '../world/roomFixtures.testutil.js'
 import * as entryModule from '../world/liveCharacterEntry.js'
 import type { LiveCharacterEntryDeps } from '../world/liveCharacterEntry.js'
-import { assembleLiveEntry, type LiveEntryBundle } from './liveEntryWiring.js'
+import { assembleLiveEntry, type LiveEntryBundle, type LiveEntryParts } from './liveEntryWiring.js'
 
 /**
  * liveEntryWiring — 진입 코어 조립. 원시 `(collection, id)` seam을 'characters'로 **1회** 좁혀 진입 코어에
@@ -18,6 +18,8 @@ vi.mock('../world/liveCharacterEntry.js', async (importOriginal) => {
 })
 
 function makeBundle(): LiveEntryBundle & {
+  onRoomEntered: LiveEntryParts['onRoomEntered']
+  onRoomLeft: LiveEntryParts['onRoomLeft']
   whenUnfenced: ReturnType<typeof vi.fn>
   peekPending: ReturnType<typeof vi.fn>
 } {
@@ -47,13 +49,23 @@ describe('assembleLiveEntry', () => {
   const rooms = new Map<number, RoomNode>([[1, makeRoom({ roomId: 1 })]])
   const resolveRoom = (roomId: number): RoomNode | undefined => rooms.get(roomId)
 
+  const makeParts = (
+    hooks: Pick<LiveEntryParts, 'onRoomEntered' | 'onRoomLeft'>,
+  ): LiveEntryParts => ({
+    resolveRoom,
+    broadcastJoin: vi.fn(),
+    broadcastLeave: vi.fn(),
+    onRoomEntered: hooks.onRoomEntered,
+    onRoomLeft: hooks.onRoomLeft,
+  })
+
   beforeEach(() => {
     vi.clearAllMocks()
   })
 
   it("whenUnfenced를 ('characters', id)로 좁혀 bundle에 위임한다", async () => {
     const bundle = makeBundle()
-    assembleLiveEntry(bundle, { resolveRoom, broadcastJoin: vi.fn(), broadcastLeave: vi.fn() })
+    assembleLiveEntry(bundle, makeParts(bundle))
 
     await capturedDeps().whenUnfenced('char-1')
 
@@ -65,7 +77,7 @@ describe('assembleLiveEntry', () => {
     const bundle = makeBundle()
     const snapshot = { gold: 5 }
     bundle.peekPending.mockReturnValue(snapshot)
-    assembleLiveEntry(bundle, { resolveRoom, broadcastJoin: vi.fn(), broadcastLeave: vi.fn() })
+    assembleLiveEntry(bundle, makeParts(bundle))
 
     expect(capturedDeps().peekPendingCharacter('char-1')).toBe(snapshot)
     expect(bundle.peekPending).toHaveBeenCalledWith('characters', 'char-1')
@@ -75,7 +87,7 @@ describe('assembleLiveEntry', () => {
     const bundle = makeBundle()
     const broadcastJoin = vi.fn()
     const broadcastLeave = vi.fn()
-    assembleLiveEntry(bundle, { resolveRoom, broadcastJoin, broadcastLeave })
+    assembleLiveEntry(bundle, { ...makeParts(bundle), broadcastJoin, broadcastLeave })
 
     const deps = capturedDeps()
     expect(deps.broadcastJoin).toBe(broadcastJoin)
@@ -91,13 +103,18 @@ describe('assembleLiveEntry', () => {
     expect(deps.logger).toBe(bundle.logger)
   })
 
+  it('방 훅은 묶음이 아니라 parts에서 받는다', () => {
+    const hooks = { onRoomEntered: vi.fn(), onRoomLeft: vi.fn() }
+    assembleLiveEntry(makeBundle(), makeParts(hooks))
+
+    const deps = capturedDeps()
+    expect(deps.onRoomEntered).toBe(hooks.onRoomEntered)
+    expect(deps.onRoomLeft).toBe(hooks.onRoomLeft)
+  })
+
   it('조립된 진입 코어의 hydrate가 fence 대기 뒤 저장소를 읽는다', async () => {
     const bundle = makeBundle()
-    const entry = assembleLiveEntry(bundle, {
-      resolveRoom,
-      broadcastJoin: vi.fn(),
-      broadcastLeave: vi.fn(),
-    })
+    const entry = assembleLiveEntry(bundle, makeParts(bundle))
 
     const live = await entry.hydrate('char-1')
 
