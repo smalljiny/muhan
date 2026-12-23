@@ -36,43 +36,43 @@ describe('describeEvent combat:round', () => {
     vi.restoreAllMocks()
   })
 
-  it('renders the full example "[전투] 고블린 · 피격 12 · 반격 5 · 처치"', () => {
+  it('renders the full example "고블린 · 피격 12 · 반격 5 · 처치"', () => {
     const event = roundEvent({ received: MELEE, counter: COUNTER, monsterDied: true })
 
-    expect(describeEvent(event)).toBe('[전투] 고블린 · 피격 12 · 반격 5 · 처치')
+    expect(describeEvent(event)).toBe('고블린 · 피격 12 · 반격 5 · 처치')
   })
 
   it('renders only the header when every segment is absent', () => {
-    expect(describeEvent(roundEvent())).toBe('[전투] 고블린')
+    expect(describeEvent(roundEvent())).toBe('고블린')
   })
 
   it.each([
-    ['melee hit', MELEE, '[전투] 고블린 · 피격 12'],
-    ['melee critical hit', { ...MELEE, critical: true }, '[전투] 고블린 · 피격 12 치명'],
-    ['melee miss', { ...MELEE, hit: false, damage: 0 }, '[전투] 고블린 · 피격 빗나감'],
-    ['cast', { kind: 'cast', damage: 7 } as const, '[전투] 고블린 · 주문 7'],
-    ['cast without damage', { kind: 'cast', damage: 0 } as const, '[전투] 고블린 · 주문 0'],
+    ['melee hit', MELEE, '고블린 · 피격 12'],
+    ['melee critical hit', { ...MELEE, critical: true }, '고블린 · 피격 12 치명'],
+    ['melee miss', { ...MELEE, hit: false, damage: 0 }, '고블린 · 피격 빗나감'],
+    ['cast', { kind: 'cast', damage: 7 } as const, '고블린 · 주문 7'],
+    ['cast without damage', { kind: 'cast', damage: 0 } as const, '고블린 · 주문 0'],
   ] as const)('renders received %s', (_label, received, expected) => {
     expect(describeEvent(roundEvent({ received }))).toBe(expected)
   })
 
   it.each([
-    ['hit', COUNTER, '[전투] 고블린 · 반격 5'],
-    ['fumble', { ...COUNTER, hit: false, damage: 0, fumble: true }, '[전투] 고블린 · 반격 불발'],
-    ['miss', { ...COUNTER, hit: false, damage: 0 }, '[전투] 고블린 · 반격 빗나감'],
+    ['hit', COUNTER, '고블린 · 반격 5'],
+    ['fumble', { ...COUNTER, hit: false, damage: 0, fumble: true }, '고블린 · 반격 불발'],
+    ['miss', { ...COUNTER, hit: false, damage: 0 }, '고블린 · 반격 빗나감'],
   ] as const)('renders counter %s', (_label, counter, expected) => {
     expect(describeEvent(roundEvent({ counter }))).toBe(expected)
   })
 
   it('renders youDied as "사망"', () => {
     expect(describeEvent(roundEvent({ received: MELEE, youDied: true }))).toBe(
-      '[전투] 고블린 · 피격 12 · 사망',
+      '고블린 · 피격 12 · 사망',
     )
   })
 
   it('renders both deaths in the order 처치 then 사망', () => {
     expect(describeEvent(roundEvent({ monsterDied: true, youDied: true }))).toBe(
-      '[전투] 고블린 · 처치 · 사망',
+      '고블린 · 처치 · 사망',
     )
   })
 
@@ -127,20 +127,20 @@ describe('describeEvent combat:observed', () => {
     vi.restoreAllMocks()
   })
 
-  it('renders a hit as "[전투] 갑돌 → 고블린 · 피해 12"', () => {
-    expect(describeEvent(observedEvent())).toBe('[전투] 갑돌 → 고블린 · 피해 12')
+  it('renders a hit as "갑돌 → 고블린 · 피해 12"', () => {
+    expect(describeEvent(observedEvent())).toBe('갑돌 → 고블린 · 피해 12')
   })
 
   it('renders a critical hit as "피해 12 치명"', () => {
     const event = observedEvent({ critical: true, attacks: [{ ...ATTACK, critical: true }] })
 
-    expect(describeEvent(event)).toBe('[전투] 갑돌 → 고블린 · 피해 12 치명')
+    expect(describeEvent(event)).toBe('갑돌 → 고블린 · 피해 12 치명')
   })
 
   it('renders "빗나감" when every attack missed', () => {
     const event = observedEvent({ hit: false, damage: 0, attacks: [MISS, MISS] })
 
-    expect(describeEvent(event)).toBe('[전투] 갑돌 → 고블린 · 빗나감')
+    expect(describeEvent(event)).toBe('갑돌 → 고블린 · 빗나감')
   })
 
   it('appends "무기 떨굼" when any attack has weaponDropped', () => {
@@ -150,29 +150,27 @@ describe('describeEvent combat:observed', () => {
       attacks: [MISS, { ...MISS, fumble: true, weaponDropped: true }],
     })
 
-    expect(describeEvent(event)).toBe('[전투] 갑돌 → 고블린 · 빗나감 · 무기 떨굼')
+    expect(describeEvent(event)).toBe('갑돌 → 고블린 · 빗나감 · 무기 떨굼')
   })
 
   it('appends "처치" when the target died', () => {
-    expect(describeEvent(observedEvent({ died: true }))).toBe(
-      '[전투] 갑돌 → 고블린 · 피해 12 · 처치',
-    )
+    expect(describeEvent(observedEvent({ died: true }))).toBe('갑돌 → 고블린 · 피해 12 · 처치')
   })
 
-  it('combines critical and kill as "[전투] 갑돌 → 고블린 · 피해 12 치명 · 처치"', () => {
+  it('combines critical and kill as "갑돌 → 고블린 · 피해 12 치명 · 처치"', () => {
     const event = observedEvent({
       critical: true,
       died: true,
       attacks: [{ ...ATTACK, critical: true }],
     })
 
-    expect(describeEvent(event)).toBe('[전투] 갑돌 → 고블린 · 피해 12 치명 · 처치')
+    expect(describeEvent(event)).toBe('갑돌 → 고블린 · 피해 12 치명 · 처치')
   })
 
   it('ignores durabilityHit — no segment is added', () => {
     const event = observedEvent({ attacks: [{ ...ATTACK, durabilityHit: true }] })
 
-    expect(describeEvent(event)).toBe('[전투] 갑돌 → 고블린 · 피해 12')
+    expect(describeEvent(event)).toBe('갑돌 → 고블린 · 피해 12')
   })
 
   it('does not serialize a combat:observed event', () => {
@@ -330,33 +328,29 @@ describe('describeEvent PvP events', () => {
   }
 
   it('renders the attacker view with result, weapon drop, fumble and kill segments', () => {
-    expect(describeEvent(attacked(CRITICAL))).toBe('[전투] 당신 → 홍길동 · 피해 34 치명')
-    expect(describeEvent(attacked(MISS, true))).toBe(
-      '[전투] 당신 → 홍길동 · 빗나감 · 무기 떨굼 · 실수',
-    )
-    expect(describeEvent(attacked(LETHAL))).toBe('[전투] 당신 → 홍길동 · 피해 12 · 처치')
+    expect(describeEvent(attacked(CRITICAL))).toBe('당신 → 홍길동 · 피해 34 치명')
+    expect(describeEvent(attacked(MISS, true))).toBe('당신 → 홍길동 · 빗나감 · 무기 떨굼 · 실수')
+    expect(describeEvent(attacked(LETHAL))).toBe('당신 → 홍길동 · 피해 12 · 처치')
   })
 
   it('renders the victim view with hit-received wording and death', () => {
-    expect(describeEvent(received(CRITICAL))).toBe('[전투] 임꺽정 → 당신 · 피격 34 치명')
+    expect(describeEvent(received(CRITICAL))).toBe('임꺽정 → 당신 · 피격 34 치명')
     const plainMiss = { ...MISS, attacks: [{ ...FUMBLE_DROP, weaponDropped: false }] }
-    expect(describeEvent(received(plainMiss))).toBe('[전투] 임꺽정 → 당신 · 피격 빗나감')
-    expect(describeEvent(received(LETHAL, null))).toBe('[전투] 누군가 → 당신 · 피격 12 · 사망')
+    expect(describeEvent(received(plainMiss))).toBe('임꺽정 → 당신 · 피격 빗나감')
+    expect(describeEvent(received(LETHAL, null))).toBe('누군가 → 당신 · 피격 12 · 사망')
   })
 
   it('omits "실수" for the victim even with a fumbled attack and shows weaponDropped', () => {
-    expect(describeEvent(received(MISS))).toBe('[전투] 임꺽정 → 당신 · 피격 빗나감 · 무기 떨굼')
+    expect(describeEvent(received(MISS))).toBe('임꺽정 → 당신 · 피격 빗나감 · 무기 떨굼')
   })
 
   it('renders the observer view with result and kill segments', () => {
-    expect(describeEvent(observed(CRITICAL))).toBe('[전투] 임꺽정 → 홍길동 · 피해 34 치명')
-    expect(describeEvent(observed(LETHAL))).toBe('[전투] 임꺽정 → 홍길동 · 피해 12 · 처치')
+    expect(describeEvent(observed(CRITICAL))).toBe('임꺽정 → 홍길동 · 피해 34 치명')
+    expect(describeEvent(observed(LETHAL))).toBe('임꺽정 → 홍길동 · 피해 12 · 처치')
   })
 
   it('renders a non-critical hit for the victim as "피격 <damage>"', () => {
-    expect(describeEvent(received({ ...LETHAL, died: false }))).toBe(
-      '[전투] 임꺽정 → 당신 · 피격 12',
-    )
+    expect(describeEvent(received({ ...LETHAL, died: false }))).toBe('임꺽정 → 당신 · 피격 12')
   })
 
   it('does not serialize PvP events', () => {

@@ -25,7 +25,7 @@ export interface GameScreenProps {
 }
 
 export function GameScreen({ snapshot, actions, commandLine, channelFilter }: GameScreenProps) {
-  const { room, stats, inventory, events, session } = snapshot
+  const { room, stats, inventory, events, commands, session } = snapshot
   const selfCharacterId = session.characterId
   const narrow = useNarrowViewport()
   const { openPanel, dismiss, sheet, openerProps, counterpartProps } = usePanelSheet(narrow)
@@ -46,7 +46,12 @@ export function GameScreen({ snapshot, actions, commandLine, channelFilter }: Ga
       <main className={styles.center}>
         {session.phase === 'resumed' && <p className={styles.resumed}>재접속됨</p>}
         {narrow && <VitalsSummary stats={stats} />}
-        <GameLog events={events} hidden={channelFilter.hidden} selfCharacterId={selfCharacterId} />
+        <GameLog
+          events={events}
+          commands={commands}
+          hidden={channelFilter.hidden}
+          selfCharacterId={selfCharacterId}
+        />
         <InputArea
           room={room}
           selfCharacterId={selfCharacterId}

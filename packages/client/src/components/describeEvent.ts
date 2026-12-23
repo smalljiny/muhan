@@ -3,7 +3,7 @@
 // 띠(RoomBand)로 그린다. 모든 타입에 문구나 null(줄 없음)이 있고, 원시 JSON은 문구가 없는 값(발광 버프를
 // 남에게 거는 것 등 서버가 보내지 않는 조합)에만 나온다.
 //
-// combat:round도 직렬화하지 않고 `[전투] <몬스터 이름>` 뒤에 ` · `로 세그먼트를 이어 한 줄로 요약한다.
+// combat:round도 직렬화하지 않고 `<몬스터 이름>` 뒤에 ` · `로 세그먼트를 이어 한 줄로 요약한다.
 // 세그먼트 순서는 피격 → 경험치 흡수 → 반격 → 처치 → 사망이며, 해당 사항이 없는 세그먼트는 생략한다.
 // - received: 근접 명중 `피격 <damage>`(치명타면 `피격 <damage> 치명`), 근접 빗맞음 `피격 빗나감`,
 //   시전 `주문 <damage>`, null이면 생략. 몬스터의 근접 실수(fumble)는 빗맞음이므로 `피격 빗나감`으로 쓴다.
@@ -12,21 +12,21 @@
 // - monsterDied면 `처치`, youDied면 `사망`.
 // 방의 몬스터 목록은 이 이벤트로 고치지 않는다 — 방 상태의 출처는 world:room 스냅샷뿐이다(D12).
 //
-// combat:observed(같은 방 다른 플레이어의 공격 관찰)도 직렬화하지 않고 `[전투] <공격자> → <대상>` 뒤에
+// combat:observed(같은 방 다른 플레이어의 공격 관찰)도 직렬화하지 않고 `<공격자> → <대상>` 뒤에
 // ` · `로 세그먼트를 이어 한 줄로 요약한다. 세그먼트 순서는 결과 → 무기 떨굼 → 처치다.
 // - 결과: 명중이면 `피해 <damage>`(치명타면 `피해 <damage> 치명`), 전부 빗맞음이면 `빗나감`.
 // - 타격(attacks) 중 하나라도 weaponDropped면 `무기 떨굼`. durabilityHit은 파손 신호가 아니라 쓰지 않는다.
 // - died면 `처치`.
 // 이 요약도 방 상태는 고치지 않는다 — 처치된 몬스터는 뒤이어 오는 world:room 스냅샷이 빼낸다(D12).
 //
-// combat:attacked(본인 공격 명령의 결과)는 `[전투] 당신 → <대상>` 뒤에 ` · `로 세그먼트를 이어 한 줄로 쓴다.
+// combat:attacked(본인 공격 명령의 결과)는 `당신 → <대상>` 뒤에 ` · `로 세그먼트를 이어 한 줄로 쓴다.
 // 세그먼트 순서는 결과 → 무기 떨굼 → 실수 → 처치다. 결과·무기 떨굼·처치 규칙은 combat:observed와 같다.
 // - top-level fumble(본인 공격 실수)이면 `실수`. combat:observed에는 이 필드가 없어 관찰 요약에는 없다.
 // PvP 공격·피격·관찰(combat:pvp*)의 요약 규칙은 describePvpEvent.ts 머리말이 맡는다(공유 어휘는 combatSegments.ts).
 // 공격 주문·디버프 PvP 통지(magic:pvpReceived·magic:pvpObserved·magic:debuffReceived)의 원문 문구는
 // describePvpMagicEvent.ts 머리말이 맡는다.
 //
-// combat:aggro(몬스터의 선공 통지)는 `[전투]` 접두어 없이 한 문장으로 쓴다. 표적이 자신인지는 호출자가 넘긴
+// combat:aggro(몬스터의 선공 통지)는 세그먼트 없이 한 문장으로 쓴다. 표적이 자신인지는 호출자가 넘긴
 // selfCharacterId(기본 null)와 target.characterId를 비교해 가린다.
 // - 표적이 자신: `<몬스터>이/가 당신을 공격합니다.`
 // - 그 밖(타인이거나 selfCharacterId가 null): `<몬스터>이/가 <표적>을/를 공격합니다.`
@@ -448,7 +448,7 @@ function describeWorldAction(
 
 function describeCombatRound(event: CombatRoundEvent): string {
   const segments = [
-    `[전투] ${event.creatureName}`,
+    event.creatureName,
     describeReceived(event.received),
     describeExpDrained(event.received),
     describeCounter(event.counter),
@@ -473,7 +473,7 @@ function describeCounter(counter: CombatRoundEvent['counter']): string | null {
 
 function describeCombatAttacked(event: CombatAttackedEvent): string {
   const segments = [
-    `[전투] 당신 → ${event.targetName}`,
+    `당신 → ${event.targetName}`,
     describeAttackOutcome(event),
     describeWeaponDropped(event.attacks),
     event.fumble ? '실수' : null,
@@ -484,7 +484,7 @@ function describeCombatAttacked(event: CombatAttackedEvent): string {
 
 function describeCombatObserved(event: CombatObservedEvent): string {
   const segments = [
-    `[전투] ${event.attacker.name} → ${event.targetName}`,
+    `${event.attacker.name} → ${event.targetName}`,
     describeAttackOutcome(event),
     describeWeaponDropped(event.attacks),
     event.died ? '처치' : null,

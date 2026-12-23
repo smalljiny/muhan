@@ -36,11 +36,12 @@ const STREAM: readonly ServerEvent[] = [
     change: { change: 'moved-in', announce: true },
   },
 ]
+// 줄의 글은 분류 이름으로 시작한다. 채팅 줄의 채널은 분류 이름으로만 가린다.
 const STREAM_TEXTS = [
-  '[말] 나래: 방에서 하는 말',
-  '[잡담] 나래: 첫 잡담',
+  '말 나래: 방에서 하는 말',
+  '잡담 나래: 첫 잡담',
   '### 다온님이 나가셨습니다.',
-  '[잡담] 나래: 둘째 잡담',
+  '잡담 나래: 둘째 잡담',
   '나래가 당신에게 "귓속 이야기"라고 이야기합니다.',
   '나래님이 도착하였습니다.',
 ]
@@ -56,7 +57,7 @@ const COMBAT: ServerEvent = {
   died: false,
   attacks: [],
 }
-const COMBAT_TEXT = '[전투] 당신 → 생쥐 · 피해 5'
+const COMBAT_TEXT = '공격 당신 → 생쥐 · 피해 5'
 
 function renderEntered() {
   const socket = makeFakeSocket()
@@ -78,6 +79,7 @@ const rowTexts = (list: HTMLElement) =>
   within(list)
     .queryAllByRole('listitem')
     .map((row) => row.textContent ?? '')
+const isBroadcastRow = (text: string) => text.startsWith('잡담 ')
 const channelGroup = () => screen.getByRole('group', { name: '채널 표시' })
 const checkbox = (name: string) => within(channelGroup()).getByRole('checkbox', { name })
 
@@ -107,7 +109,7 @@ describe('App 채널 표시 필터', () => {
 
     await user.click(checkbox('잡담'))
 
-    const withoutBroadcast = before.filter((text) => !text.includes('[잡담]'))
+    const withoutBroadcast = before.filter((text) => !isBroadcastRow(text))
     expect(withoutBroadcast).toHaveLength(before.length - 2)
     expect(rowTexts(gameLog())).toEqual(withoutBroadcast)
     expect(rowTexts(gameLog()).at(-1)).toContain(COMBAT_TEXT)
@@ -122,7 +124,7 @@ describe('App 채널 표시 필터', () => {
     emit(socket, said('broadcast', '내가 보낸 잡담', 'c1'))
 
     expect(gameLog()).not.toHaveTextContent('남의 새 잡담')
-    expect(rowTexts(gameLog()).at(-1)).toContain('[잡담] 용사: 내가 보낸 잡담')
+    expect(rowTexts(gameLog()).at(-1)).toBe('잡담 용사: 내가 보낸 잡담')
   })
 
   it('다시 켜면 숨긴 줄이 수신 순서의 원래 자리로 돌아온다', async () => {
@@ -156,8 +158,8 @@ describe('App 채널 표시 필터', () => {
 
     expect(checkbox('잡담')).not.toBeChecked()
     expect(checkbox('말')).toBeChecked()
-    expect(gameLog()).not.toHaveTextContent('[잡담]')
-    expect(gameLog()).toHaveTextContent('[말] 나래: 방에서 하는 말')
+    expect(rowTexts(gameLog()).filter(isBroadcastRow)).toEqual([])
+    expect(gameLog()).toHaveTextContent('말 나래: 방에서 하는 말')
   })
 
   it('연결이 끊겨도 채널을 끄고 켤 수 있고 로그와 저장소에 반영된다', async () => {
@@ -171,7 +173,7 @@ describe('App 채널 표시 필터', () => {
     const before = rowTexts(gameLog())
 
     await user.click(checkbox('잡담'))
-    const withoutBroadcast = before.filter((text) => !text.includes('[잡담]'))
+    const withoutBroadcast = before.filter((text) => !isBroadcastRow(text))
     expect(withoutBroadcast).toHaveLength(before.length - 2)
     expect(rowTexts(gameLog())).toEqual(withoutBroadcast)
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')).toEqual({

@@ -1,4 +1,4 @@
-// 근접 전투 `[전투]` 한 줄 요약이 공유하는 세그먼트 어휘와 이음 함수.
+// 근접 전투 한 줄 요약이 공유하는 세그먼트 어휘와 이음 함수.
 // describeEvent.ts(combat:round·combat:attacked·combat:observed)와 describePvpEvent.ts(PvP 세 시점)가
 // 같은 어휘를 쓰도록 한 곳에 둔다 — 규칙 설명은 describeEvent.ts 머리말이 담당한다.
 

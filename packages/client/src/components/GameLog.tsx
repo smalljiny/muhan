@@ -1,17 +1,17 @@
-// 받은 이벤트를 순서대로 쌓는 로그와 보기 탭. props 주입 방식 — WsClient를 직접 참조하지 않는다.
-// - 기록은 WsClient가 최근 EVENT_LOG_LIMIT건으로 상한을 둔 LoggedEvent 배열이다. 무엇을 줄로, 무엇을 방 띠로
-//   그릴지와 탭·채널 표시로 거르는 규칙은 gameLogItems가 정한다.
-// - 키는 WsClient가 매긴 seq다. 상한으로 앞 항목이 빠져도 남은 줄의 키가 유지된다.
+// 받은 이벤트와 내 명령을 순서대로 쌓는 로그와 보기 탭. props 주입 방식 — WsClient를 직접 참조하지 않는다.
+// - 기록은 WsClient가 저마다 최근 EVENT_LOG_LIMIT건으로 상한을 둔 LoggedEvent와 LoggedCommand 배열이다. 두 배열을
+//   합치는 순서, 무엇을 줄로, 무엇을 방 띠로 그릴지와 탭·채널 표시로 거르는 규칙은 gameLogItems가 정한다.
+// - 키는 WsClient가 이벤트와 명령에 이어서 매긴 seq다. 상한으로 앞 항목이 빠져도 남은 줄의 키가 유지된다.
 // - 스크롤 칸이 role="log"(암묵 polite)이고 접근성 이름은 '기록'이다. 키보드로 스크롤할 수 있게 초점을 받는다.
 //   줄의 목록 구조를 지키려고 <ol>은 그 안에 따로 둔다.
 //
-// 자동 스크롤 — 새 항목이 붙거나 채널 표시가 바뀌는 커밋에서, 커밋의 DOM 변경 직전 바닥 거리가 40px 이내였으면 바닥으로 내린다.
+// 자동 스크롤 — 보이는 새 항목이 붙거나 채널 표시가 바뀌는 커밋에서, 커밋의 DOM 변경 직전 바닥 거리가 40px 이내였으면 바닥으로 내린다.
 // - 측정은 렌더 단계가 아니라 커밋 직전에 한다. React는 렌더와 커밋 사이에 간격을 허용하므로 렌더 시점
 //   측정은 낡을 수 있다. 함수 컴포넌트에는 커밋 직전 훅이 없어, 스크롤 컨테이너를 클래스 컴포넌트
 //   GameLogScroller로 두고 getSnapshotBeforeUpdate에서 scrollHeight·scrollTop·clientHeight를 함께 읽는다.
-// - 새 항목 판별은 개수가 아니라 마지막 seq 비교로 한다. 버퍼 상한에서 앞 항목 제거와 새 항목 추가가 한
-//   커밋에 함께 일어날 수 있다. 항목 제거만 있는 커밋(마지막 seq 불변)은 스크롤하지 않는다. 사용자 스크롤은
-//   커밋 직전 측정에 반영된다.
+// - 새 항목 판별은 개수가 아니라 화면에 그리는 마지막 항목의 seq(lastVisibleSeq) 비교로 한다. 버퍼 상한에서
+//   앞 항목 제거와 새 항목 추가가 한 커밋에 함께 일어날 수 있다. 항목 제거만 있거나 줄이 없는 이벤트만 온
+//   커밋은 스크롤하지 않는다. 사용자 스크롤은 커밋 직전 측정에 반영된다.
 // - 컨테이너에 overflow-anchor: none을 둔다. 브라우저 스크롤 앵커링이 앞 항목 제거·뒤 항목 추가 커밋에서
 //   scrollTop을 보정해 판정 기준(갱신 직전 거리)과 실제 위치가 갈리는 것을 막는다.
 // - 창이나 옆 칸(오류 배너, 펼친 추가 입력)이 바뀌어 칸이나 내용의 크기가 달라지면 바뀌기 전 크기로 거리를 재고,
@@ -22,10 +22,11 @@
 import { Component, createRef, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 
-import type { LoggedEvent } from '../transport/wsClient'
+import type { LoggedCommand, LoggedEvent } from '../transport/wsClient'
+import { CommandRow } from './CommandRow'
 import styles from './GameLog.module.css'
 import { GameLogRow } from './GameLogRow'
-import { gameLogItems } from './gameLogRows'
+import { gameLogItems, lastVisibleSeq, type GameLogItem } from './gameLogRows'
 import type { LogTab } from './logCategory'
 import { RoomBand } from './RoomBand'
 import type { ChatStreamChannel } from './streamChannel'
@@ -39,6 +40,7 @@ const TABS: readonly { readonly id: LogTab; readonly label: string }[] = [
   { id: 'chat', label: '대화' },
 ]
 
+const NO_COMMANDS: readonly LoggedCommand[] = []
 const NO_HIDDEN_CHANNELS: ReadonlySet<ChatStreamChannel> = new Set()
 
 // 렌더마다 새 객체를 만들지 않게 모듈 상수로 둔다.
@@ -46,12 +48,15 @@ const NO_SCROLL_ANCHORING = { overflowAnchor: 'none' } as const
 
 export interface GameLogProps {
   events: readonly LoggedEvent[]
+  /** 로그에 남긴 내 명령. */
+  commands?: readonly LoggedCommand[]
   /** 채널 표시에서 끈 채널. */
   hidden?: ReadonlySet<ChatStreamChannel>
   selfCharacterId?: string | null
 }
 
 interface GameLogScrollerProps {
+  /** 화면에 그리는 마지막 항목의 번호. */
   lastSeq: number | null
   hidden: ReadonlySet<ChatStreamChannel>
   children: ReactNode
@@ -60,7 +65,7 @@ interface GameLogScrollerProps {
 interface ScrollSnapshot {
   /** 커밋 직전 내용 높이. */
   readonly scrollHeight: number
-  /** 새 항목이나 채널 표시가 바뀐 커밋이면 커밋 직전 바닥 거리, 아니면 null. */
+  /** 보이는 새 항목이 붙거나 채널 표시가 바뀐 커밋이면 커밋 직전 바닥 거리, 아니면 null. */
   readonly distance: number | null
 }
 
@@ -157,16 +162,29 @@ class GameLogScroller extends Component<GameLogScrollerProps> {
   }
 }
 
+function logRow(item: GameLogItem, selfCharacterId: string | null): ReactNode {
+  switch (item.kind) {
+    case 'band':
+      return <RoomBand key={item.seq} event={item.event} current={item.current} />
+    case 'command':
+      return <CommandRow key={item.seq} text={item.text} />
+    case 'line':
+      return <GameLogRow key={item.seq} event={item.event} selfCharacterId={selfCharacterId} />
+  }
+}
+
 export function GameLog({
   events,
+  commands = NO_COMMANDS,
   hidden = NO_HIDDEN_CHANNELS,
   selfCharacterId = null,
 }: GameLogProps) {
   const [tab, setTab] = useState<LogTab>('all')
   const items = useMemo(
-    () => gameLogItems(events, { tab, hidden, selfCharacterId }),
-    [events, tab, hidden, selfCharacterId],
+    () => gameLogItems(events, { tab, hidden, selfCharacterId }, commands),
+    [events, commands, tab, hidden, selfCharacterId],
   )
+  const lastSeq = useMemo(() => lastVisibleSeq(items, selfCharacterId), [items, selfCharacterId])
   return (
     <div className={styles.root}>
       <div className={styles.tabs} role="group" aria-label="보기">
@@ -182,14 +200,8 @@ export function GameLog({
           </button>
         ))}
       </div>
-      <GameLogScroller key={tab} lastSeq={items.at(-1)?.seq ?? null} hidden={hidden}>
-        {items.map((item) =>
-          item.kind === 'band' ? (
-            <RoomBand key={item.seq} event={item.event} current={item.current} />
-          ) : (
-            <GameLogRow key={item.seq} event={item.event} selfCharacterId={selfCharacterId} />
-          ),
-        )}
+      <GameLogScroller key={tab} lastSeq={lastSeq} hidden={hidden}>
+        {items.map((item) => logRow(item, selfCharacterId))}
       </GameLogScroller>
     </div>
   )

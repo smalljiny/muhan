@@ -37,9 +37,9 @@ const OBSERVED: ServerEvent = {
 
 describe('combat:round의 흡수 조각', () => {
   it.each([
-    ['잃은 양', 200, '[전투] 이시스 · 피격 30 · 경험치 200 흡수당함'],
-    ['발동했지만 잃을 경험치가 없음', 0, '[전투] 이시스 · 피격 30 · 경험치 0 흡수당함'],
-    ['발동하지 않음', null, '[전투] 이시스 · 피격 30'],
+    ['잃은 양', 200, '이시스 · 피격 30 · 경험치 200 흡수당함'],
+    ['발동했지만 잃을 경험치가 없음', 0, '이시스 · 피격 30 · 경험치 0 흡수당함'],
+    ['발동하지 않음', null, '이시스 · 피격 30'],
   ])('%s', (_label, expDrained, expected) => {
     expect(describeEvent(round({ received: { ...MELEE, expDrained } }))).toBe(expected)
   })
@@ -52,15 +52,13 @@ describe('combat:round의 흡수 조각', () => {
       youDied: true,
     })
     expect(describeEvent(event)).toBe(
-      '[전투] 이시스 · 피격 30 치명 · 경험치 200 흡수당함 · 반격 5 · 처치 · 사망',
+      '이시스 · 피격 30 치명 · 경험치 200 흡수당함 · 반격 5 · 처치 · 사망',
     )
   })
 
   it('시전과 반격만 한 라운드에는 없다', () => {
-    expect(describeEvent(round({ received: { kind: 'cast', damage: 7 } }))).toBe(
-      '[전투] 이시스 · 주문 7',
-    )
-    expect(describeEvent(round({ received: null }))).toBe('[전투] 이시스')
+    expect(describeEvent(round({ received: { kind: 'cast', damage: 7 } }))).toBe('이시스 · 주문 7')
+    expect(describeEvent(round({ received: null }))).toBe('이시스')
   })
 })
 

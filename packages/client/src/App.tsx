@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 
 import styles from './App.module.css'
 import { interpretCommandLine } from './commandLine/interpretCommandLine'
+import { useCommandHistory } from './commandLine/useCommandHistory'
 import { useCommandQueue } from './commandLine/useCommandQueue'
 import { useComposer } from './commandLine/useComposer'
 import { EntryScreen } from './components/EntryScreen'
@@ -62,6 +63,17 @@ export function App({ socketFactory }: AppProps = {}) {
     },
     [client],
   )
+  // 재접속하면 입력줄이 다시 만들어지므로 이전 명령은 여기에 둔다.
+  const { entries: history, remember } = useCommandHistory()
+  // 입력줄에서 받은 명령을 친 그대로 로그에 남기고 기억한다. 해석하지 못하거나 거부할 줄도 남기고 빈 줄은 남기지 않는다.
+  const acceptCommandLine = useCallback(
+    (text: string) => {
+      if (text.trim() === '') return
+      client.logCommand(text)
+      remember(text)
+    },
+    [client, remember],
+  )
   // 편지 쓰기 composer(post-office-mail OQ6) — 쓰기 허락 이벤트로 열리고, 연결·단계·캐릭터가 바뀌면 버린다.
   const composer = useComposer({
     events: snapshot.events,
@@ -76,6 +88,7 @@ export function App({ socketFactory }: AppProps = {}) {
   const submitCommandLine = useCommandQueue({
     aliases: snapshot.aliases,
     active: snapshot.status === 'ready' && entered && !composer.active,
+    onAccept: acceptCommandLine,
     run: runCommandLine,
   })
   const actions = useGameActions(client)
@@ -103,6 +116,7 @@ export function App({ socketFactory }: AppProps = {}) {
             placeholder: composer.prompt,
             allowEmpty: composer.active,
             hint: composer.hint,
+            history: composer.active ? undefined : history,
           }}
           channelFilter={channelFilter}
         />

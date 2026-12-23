@@ -1,7 +1,10 @@
 // 명령 입력 폼. submit 시 주입된 onSubmit 콜백에 원문을 넘기고 입력을 클리어한다. 해석(아이템 명령·로컬 거부·
 // debug:echo)은 호출자(App)가 한다(#264). 빈 문자열은 UI에서 막는다(콜백 미호출) — allowEmpty일 때만 연다.
-import { useState, type FormEvent } from 'react'
+// 위아래 방향키로 이전 명령을 부르고 Esc로 비운다. Enter는 폼 제출에 맡긴다 — 직접 처리하면 한글 조합을 끝내는
+// Enter에서 두 번 보낸다.
+import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 
+import { recallNewer, recallOlder, typedLine, type InputLine } from '../commandLine/commandHistory'
 import styles from './CommandInput.module.css'
 
 export interface CommandInputProps {
@@ -12,17 +15,63 @@ export interface CommandInputProps {
   placeholder?: string
   allowEmpty?: boolean
   hint?: string
+  /** 이전 명령(오래된 것부터). 없으면 방향키를 처리하지 않는다. */
+  history?: readonly string[]
+}
+
+/** 조합 중인 글자나 브라우저 단축키에 쓰는 키인지. 조합 중인데 isComposing이 거짓인 브라우저는 keyCode 229로 가린다. */
+function isReservedKey(event: KeyboardEvent): boolean {
+  const { nativeEvent, keyCode, shiftKey, ctrlKey, altKey, metaKey } = event
+  return nativeEvent.isComposing || keyCode === 229 || shiftKey || ctrlKey || altKey || metaKey
+}
+
+/** 키를 누른 뒤의 줄. 바뀌지 않으면 받은 줄을 그대로 돌려준다. */
+function lineAfterKey(
+  key: string,
+  line: InputLine,
+  history: readonly string[] | undefined,
+): InputLine {
+  if (key === 'Escape') return line.text === '' ? line : typedLine('')
+  if (history === undefined) return line
+  if (key === 'ArrowUp') return recallOlder(line, history)
+  if (key === 'ArrowDown') return recallNewer(line, history)
+  return line
 }
 
 export function CommandInput(props: CommandInputProps) {
-  const { onSubmit, disabled, placeholder, allowEmpty = false, hint } = props
-  const [text, setText] = useState('')
+  const { onSubmit, disabled, placeholder, allowEmpty = false, hint, history } = props
+  const [line, setLine] = useState(() => typedLine(''))
+  const { text } = line
+  const inputRef = useRef<HTMLInputElement>(null)
+  const caretToEnd = useRef(false)
+
+  // 부른 글이 입력란에 들어간 뒤에 커서를 옮긴다. 글을 고칠 때는 커서를 건드리지 않는다.
+  useLayoutEffect(() => {
+    if (!caretToEnd.current) return
+    caretToEnd.current = false
+    inputRef.current?.setSelectionRange(line.text.length, line.text.length)
+  }, [line])
+
+  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
+    if (isReservedKey(event)) return
+    const next = lineAfterKey(event.key, line, history)
+    if (next === line) {
+      // 가장 오래된 명령에서 위쪽을 또 누르면 브라우저가 커서를 글 앞으로 옮긴다. 불러온 글에서는 막는다.
+      if (event.key === 'ArrowUp' && history !== undefined && line.recalled !== null) {
+        event.preventDefault()
+      }
+      return
+    }
+    event.preventDefault()
+    caretToEnd.current = true
+    setLine(next)
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
     if (disabled || (text === '' && !allowEmpty)) return
     onSubmit(text)
-    setText('')
+    setLine(typedLine(''))
   }
 
   return (
@@ -36,11 +85,15 @@ export function CommandInput(props: CommandInputProps) {
           명령
         </label>
         <input
+          ref={inputRef}
           id="command-input"
           className={styles.input}
           value={text}
           placeholder={placeholder}
-          onChange={(event) => setText(event.target.value)}
+          // 브라우저의 제안 목록이 뜨면 방향키가 그 목록으로 간다.
+          autoComplete="off"
+          onChange={(event) => setLine(typedLine(event.target.value))}
+          onKeyDown={handleKeyDown}
         />
         <button type="submit" className={styles.send} disabled={disabled}>
           보내기

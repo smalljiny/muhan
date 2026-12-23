@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { serverEventSchema, type ServerEvent } from 'shared/protocol'
 
 import type { LoggedEvent } from '../transport/wsClient'
-import { chatSaidParts, type ChatSaidEvent } from './chatSaidParts'
+import type { ChatSaidEvent } from './chatSaidParts'
+import { logCategoryOf } from './logCategory'
 import {
   CHAT_STREAM_CHANNELS,
   filterEventStream,
@@ -279,8 +280,8 @@ describe('CHAT_STREAM_CHANNELS', () => {
     ])
   })
 
-  it.each(SAID_CHANNELS)('labels %s like its log line prefix', (channel) => {
-    const { label } = chatSaidParts(said(channel, OTHER_ID))
+  it.each(SAID_CHANNELS)('labels %s like its log line category', (channel) => {
+    const { label } = logCategoryOf(said(channel, OTHER_ID), SELF_ID)
     expect(CHAT_STREAM_CHANNELS).toContainEqual({ id: SAID_EXPECTED[channel], label })
   })
 
