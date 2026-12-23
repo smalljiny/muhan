@@ -66,7 +66,7 @@ describe('combat:round의 흡수 조각', () => {
 
 describe('combat:drainObserved', () => {
   it('흡수 사실만 한 문장으로 쓴다', () => {
-    expect(describeEvent(OBSERVED)).toBe('이시스이(가) 홍길동의 경험치를 갉아먹습니다!')
+    expect(describeEvent(OBSERVED)).toBe('이시스가 홍길동의 경험치를 갉아먹습니다!')
   })
 
   it('전투 로그에 보이고 일시 오류를 지우지 않는다', () => {

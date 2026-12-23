@@ -10,8 +10,8 @@
 //
 // 물품(스펙 §3.8 물품 부분, D15): 한 결과에 대응하는 print 출력을 바이트 그대로(줄바꿈·띄어쓰기 포함, 사이에
 // 아무것도 넣지 않고) 이어 붙인 뒤 로그 한 행의 앞뒤 줄바꿈만 뺀다. `%1i`는 이름을 ", "로 이은 것이고
-// (get_all_bank의 obj_str 연결), 이름 뒤 조사(`%j`)는 받침 판정 유틸이 없어 상점 표시처럼 `을(를)`·`이(가)`로
-// 병기한다. 관찰 받아의 고정 "이"는 원문 그대로 둔다(OQ10).
+// (get_all_bank의 obj_str 연결), 이름 뒤 조사(`%j`)는 받침에 맞춰 `을/를`·`이/가`에서 고른다.
+// 원문이 "이"로 고정한 관찰 받아도 같다.
 // - bank:list — 계좌 없음 `보관하고 있는 물건이 없습니다.`(:79), 계좌 있음 `당신의 이름이 새겨진 보관함입니다.\n`
 //   (:88) 뒤에 `보관품의 목록 : <이름들>.\n`(:91) 또는 비었으면 `보관하고 있는 물건이 없습니다.`(:92)
 // - store — (failed면 `더이상 물건을 보관시킬 수 없습니다.`(:470)) + `당신은 %1i%j 보관시켰습니다.\n`(:180·474,
@@ -20,6 +20,7 @@
 //   `가지고 있는 물건이 너무 무거워 들 수가 없습니다.\n`(:576)) + `당신은 %1i%j 받았습니다.`(:251·582, 받은 물건이
 //   없으면 생략 :580) + 사라진 물건마다 `\n%I%j 사라졌습니다.`(:261)
 // - bank:observed — store `\n%M%j %1i%j 보관시켰습니다.`(:181·475), retrieve `\n%M이 %1i%j 받았습니다.`(:252·583)
+import { withJosa } from 'shared/naming'
 import type { ServerEvent } from 'shared/protocol'
 
 type BankResultEvent = Extract<ServerEvent, { type: 'bank:result' }>
@@ -52,7 +53,9 @@ function describeBankList(event: BankListEvent): string {
 function describeStoreResult(event: StoreResultEvent): string {
   const full = event.failed === true ? STORE_FULL : ''
   const stored =
-    event.items.length > 0 ? `당신은 ${joinNames(event.items)}을(를) 보관시켰습니다.\n` : ''
+    event.items.length > 0
+      ? `당신은 ${withJosa(joinNames(event.items), '을/를')} 보관시켰습니다.\n`
+      : ''
   return trimNewlines(full + stored)
 }
 
@@ -62,16 +65,22 @@ function describeRetrieveResult(event: RetrieveResultEvent): string {
     .join('')
   const heavy = event.failed === true ? RETRIEVE_HEAVY : ''
   const received =
-    event.items.length > 0 ? `당신은 ${joinNames(event.items)}을(를) 받았습니다.` : ''
-  const vanished = (event.vanished ?? []).map((name) => `\n${name}이(가) 사라졌습니다.`).join('')
+    event.items.length > 0 ? `당신은 ${withJosa(joinNames(event.items), '을/를')} 받았습니다.` : ''
+  const vanished = (event.vanished ?? [])
+    .map((name) => `\n${withJosa(name, '이/가')} 사라졌습니다.`)
+    .join('')
   return trimNewlines(gold + heavy + received + vanished)
 }
 
 function describeBankObserved(event: BankObservedEvent): string {
   const items = joinNames(event.items)
   return event.action === 'store'
-    ? trimNewlines(`\n${event.actor.name}이(가) ${items}을(를) 보관시켰습니다.`)
-    : trimNewlines(`\n${event.actor.name}이 ${items}을(를) 받았습니다.`)
+    ? trimNewlines(
+        `\n${withJosa(event.actor.name, '이/가')} ${withJosa(items, '을/를')} 보관시켰습니다.`,
+      )
+    : trimNewlines(
+        `\n${withJosa(event.actor.name, '이/가')} ${withJosa(items, '을/를')} 받았습니다.`,
+      )
 }
 
 function describeBankResult(event: BankResultEvent): string {

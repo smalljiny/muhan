@@ -216,6 +216,38 @@ describe('describeTalkEvent — 관찰자', () => {
   })
 })
 
+describe('describeTalkEvent — 받침 없는 몬스터 이름', () => {
+  it.each<readonly [TalkActorAction & { kind: 'social' }, string]>([
+    [{ kind: 'social', verb: '찔러', perspective: 'target' }, '나래가 당신을 쿡쿡 찌릅니다.'],
+    [
+      { kind: 'social', verb: '뽀뽀', perspective: 'observer' },
+      '나래가 자기 손바닥에다 뽀뽀를 합니다.',
+    ],
+  ])('본인이 보는 사회 행동: %j', (action, expected) => {
+    const event: ServerEvent = {
+      type: 'talk:replied',
+      creatureName: '나래',
+      reply: { kind: 'silent' },
+      action,
+    }
+    expect(describeTalkEvent(event)).toBe(expected)
+  })
+
+  it('관찰자가 보는 사회 행동', () => {
+    const event: ServerEvent = {
+      type: 'talk:observed',
+      actor: { characterId: 'c-1', name: '철수' },
+      creatureName: '나래',
+      keyword: null,
+      reply: { kind: 'shrug' },
+      action: { kind: 'social', verb: '악수', targeted: true },
+    }
+    expect(describeTalkEvent(event)).toBe(
+      '철수님이 나래와 이야기를 합니다. 나래가 어깨를 으쓱 거립니다. 나래가 철수님과 악수를 합니다.',
+    )
+  })
+})
+
 describe('describeTalkEvent — 원문 제어 문자', () => {
   const creatureName = `${RED}포${RESET}졸\u0008`
   const reply = {
@@ -279,7 +311,7 @@ describe('describeTalkEvent — 치환 오염', () => {
     const reply = { kind: 'shrug' } as const
     const mine = { ...poke, perspective: 'target' } as const
     expect(describeTalkEvent({ type: 'talk:replied', creatureName, reply, action: mine })).toBe(
-      `${creatureName}가 어깨를 으쓱 거립니다. ${creatureName}이 당신을 쿡쿡 찌릅니다.`,
+      `${creatureName}가 어깨를 으쓱 거립니다. ${creatureName}가 당신을 쿡쿡 찌릅니다.`,
     )
     const event: ServerEvent = {
       type: 'talk:observed',
@@ -292,7 +324,7 @@ describe('describeTalkEvent — 치환 오염', () => {
     expect(describeTalkEvent(event)).toBe(
       `{s}$&님이 ${creatureName}에게 "{대}$&"에 관해 물어봅니다. ` +
         `${creatureName}가 {s}$&님에게 "{행이}$&"라고 이야기합니다. ` +
-        `${creatureName}이 {s}$&님을 쿡쿡 찌릅니다.`,
+        `${creatureName}가 {s}$&님을 쿡쿡 찌릅니다.`,
     )
   })
 

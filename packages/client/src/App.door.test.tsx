@@ -62,7 +62,7 @@ describe('App 문 명령 입력', () => {
       phase: 'attempt',
     })
 
-    expect(screen.getByText('무한도사이(가) 문쪽 출구를 따려고 합니다.')).toBeInTheDocument()
+    expect(screen.getByText('무한도사가 문쪽 출구를 따려고 합니다.')).toBeInTheDocument()
   })
 
   it('범위 밖 출구 서수는 프레임 없이 오류 배너에 원문을 보인다', async () => {

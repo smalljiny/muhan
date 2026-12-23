@@ -63,8 +63,8 @@ describe('describeBankEvent 금화 결과(bank:result)', () => {
 
 // 은행 물품 목록·보관·받아·관찰(bank-command-wiring 스펙 §3.8 물품 부분, D15). 원문은 bank.c bank_inv(:79·88-92)·
 // input_bank(:180-181)·drop_all_bank(:470-475)·output_bank(:251-252·261)·get_all_bank(:556·576-583)다.
-// print 출력을 바이트 그대로 이어 붙이고 로그 한 행의 앞뒤 줄바꿈만 뺀다. `%1i%j`의 조사는 상점 표시처럼
-// `을(를)`·`이(가)`로 병기하고, 관찰 받아의 고정 "이"는 원문 그대로 둔다(OQ10).
+// print 출력을 바이트 그대로 이어 붙이고 로그 한 행의 앞뒤 줄바꿈만 뺀다. `%1i%j`의 조사는 이름의 받침에
+// 맞춰 `을/를`·`이/가`에서 고르고, 원문이 "이"로 고정한 관찰 받아도 같다.
 
 const actor = { characterId: 'c-1', name: '마리오' }
 
@@ -95,17 +95,17 @@ describe('describeBankEvent 보관 결과(bank:result store)', () => {
     [
       '단일 보관(bank.c:180)',
       { type: 'bank:result', action: 'store', items: ['칼'] },
-      '당신은 칼을(를) 보관시켰습니다.',
+      '당신은 칼을 보관시켰습니다.',
     ],
     [
       '모두 보관은 이름을 ", "로 잇는다(bank.c:474)',
       { type: 'bank:result', action: 'store', items: ['칼', '방패'] },
-      '당신은 칼, 방패을(를) 보관시켰습니다.',
+      '당신은 칼, 방패를 보관시켰습니다.',
     ],
     [
       'failed면 안내가 줄바꿈 없이 앞에 붙는다(bank.c:470·474)',
       { type: 'bank:result', action: 'store', items: ['칼'], failed: true },
-      '더이상 물건을 보관시킬 수 없습니다.당신은 칼을(를) 보관시켰습니다.',
+      '더이상 물건을 보관시킬 수 없습니다.당신은 칼을 보관시켰습니다.',
     ],
     [
       'failed이고 옮긴 것이 없으면 안내만이다(bank.c:472)',
@@ -122,22 +122,22 @@ describe('describeBankEvent 받아 결과(bank:result retrieve)', () => {
     [
       '단일 받아(bank.c:251)',
       { type: 'bank:result', action: 'retrieve', items: ['칼'] },
-      '당신은 칼을(를) 받았습니다.',
+      '당신은 칼을 받았습니다.',
     ],
     [
       '받은 직후 사라진 물건은 줄바꿈 뒤에 알린다(bank.c:261)',
       { type: 'bank:result', action: 'retrieve', items: ['편지'], vanished: ['편지'] },
-      '당신은 편지을(를) 받았습니다.\n편지이(가) 사라졌습니다.',
+      '당신은 편지를 받았습니다.\n편지가 사라졌습니다.',
     ],
     [
       '모두 받아는 이름을 ", "로 잇는다(bank.c:582)',
       { type: 'bank:result', action: 'retrieve', items: ['칼', '방패'] },
-      '당신은 칼, 방패을(를) 받았습니다.',
+      '당신은 칼, 방패를 받았습니다.',
     ],
     [
       'failed면 무거움 안내와 줄바꿈이 앞에 붙는다(bank.c:576·582)',
       { type: 'bank:result', action: 'retrieve', items: ['칼'], failed: true },
-      '가지고 있는 물건이 너무 무거워 들 수가 없습니다.\n당신은 칼을(를) 받았습니다.',
+      '가지고 있는 물건이 너무 무거워 들 수가 없습니다.\n당신은 칼을 받았습니다.',
     ],
     [
       'failed이고 받은 것이 없으면 안내만이다(bank.c:577)',
@@ -152,12 +152,12 @@ describe('describeBankEvent 받아 결과(bank:result retrieve)', () => {
     [
       '소지금 줄은 금화마다 줄바꿈으로 앞에 오고 받았습니다 줄이 줄바꿈 없이 뒤따른다(bank.c:556·582)',
       { type: 'bank:result', action: 'retrieve', items: ['칼'], goldNow: [100, 250] },
-      '당신은 이제 100냥을 가지고 있습니다.\n당신은 이제 250냥을 가지고 있습니다.당신은 칼을(를) 받았습니다.',
+      '당신은 이제 100냥을 가지고 있습니다.\n당신은 이제 250냥을 가지고 있습니다.당신은 칼을 받았습니다.',
     ],
     [
       '소지금 줄은 무거움 안내보다 먼저다(bank.c:556·576)',
       { type: 'bank:result', action: 'retrieve', items: ['칼'], failed: true, goldNow: [100] },
-      '당신은 이제 100냥을 가지고 있습니다.가지고 있는 물건이 너무 무거워 들 수가 없습니다.\n당신은 칼을(를) 받았습니다.',
+      '당신은 이제 100냥을 가지고 있습니다.가지고 있는 물건이 너무 무거워 들 수가 없습니다.\n당신은 칼을 받았습니다.',
     ],
   ])('%s', (_label, event, expected) => {
     expect(describeBankEvent(event)).toBe(expected)
@@ -173,13 +173,13 @@ describe('describeBankEvent 같은 방 관찰(bank:observed)', () => {
       items: ['칼', '방패'],
     }
 
-    expect(describeBankEvent(event)).toBe('마리오이(가) 칼, 방패을(를) 보관시켰습니다.')
+    expect(describeBankEvent(event)).toBe('마리오가 칼, 방패를 보관시켰습니다.')
   })
 
   it('받아 관찰은 원문의 고정 "이"를 그대로 둔다(bank.c:252·583, D15·OQ10)', () => {
     const event: ServerEvent = { type: 'bank:observed', action: 'retrieve', actor, items: ['칼'] }
 
-    expect(describeBankEvent(event)).toBe('마리오이 칼을(를) 받았습니다.')
+    expect(describeBankEvent(event)).toBe('마리오가 칼을 받았습니다.')
   })
 
   it('describeEvent는 목록과 관찰도 이 모듈에 위임한다', () => {
@@ -187,7 +187,7 @@ describe('describeBankEvent 같은 방 관찰(bank:observed)', () => {
       '보관하고 있는 물건이 없습니다.',
     )
     expect(describeEvent({ type: 'bank:observed', action: 'retrieve', actor, items: ['칼'] })).toBe(
-      '마리오이 칼을(를) 받았습니다.',
+      '마리오가 칼을 받았습니다.',
     )
   })
 })

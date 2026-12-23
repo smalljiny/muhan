@@ -2,7 +2,8 @@
 // 그린다. describeEquipEvent가 item:bounced를 이 함수 하나로 위임하므로 describeEvent의 위임 순서와 무관하다.
 //
 // 원문 줄 번호 — 착용 legacy/muhan/src/command3.c(144·757·918), 사용 magic1.c(618·423·727). 이름 바로 뒤 조사는
-// `이(가)`로 병기한다(받침 판정 유틸이 없다).
+// 받침에 맞춰 `이/가`에서 고른다.
+import { withJosa } from 'shared/naming'
 import type { ServerEvent } from 'shared/protocol'
 
 type BounceAction = Extract<ServerEvent, { type: 'item:bounced' }>['action']
@@ -14,10 +15,10 @@ export function scrollCrumbledText(itemName: string): string {
 
 // Record라 action이 늘면 키 누락이 컴파일 오류로 드러난다.
 const BOUNCE_TEXT: Readonly<Record<BounceAction, (itemName: string) => string>> = {
-  wear: (name) => `${name}이(가) 당신 몸에서 튕겨져 나가 바닥에 떨어집니다.`, // command3.c:144
-  wield: (name) => `${name}이(가) 당신의 몸에서 튕겨져 나가 바닥에 떨어집니다.`, // command3.c:757
-  hold: (name) => `${name}이(가) 당신의 손에서 튕겨져 나가 땅에 떨어집니다.`, // command3.c:918
-  drink: (name) => `${name}이(가) 당신의 손안에서 타버립니다.`, // magic1.c:618
+  wear: (name) => `${withJosa(name, '이/가')} 당신 몸에서 튕겨져 나가 바닥에 떨어집니다.`, // command3.c:144
+  wield: (name) => `${withJosa(name, '이/가')} 당신의 몸에서 튕겨져 나가 바닥에 떨어집니다.`, // command3.c:757
+  hold: (name) => `${withJosa(name, '이/가')} 당신의 손에서 튕겨져 나가 땅에 떨어집니다.`, // command3.c:918
+  drink: (name) => `${withJosa(name, '이/가')} 당신의 손안에서 타버립니다.`, // magic1.c:618
   read: scrollCrumbledText, // magic1.c:423
   zap: (name) => `${name}의 수명이 다한 듯 수증기처럼 증발해 버렸습니다.`, // magic1.c:727
 }

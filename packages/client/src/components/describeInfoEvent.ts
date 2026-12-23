@@ -3,12 +3,12 @@
 // 번호는 legacy/muhan/src/command12.c(c12, obj_compare)·command8.c(c8, prt_time)다. 판정 거부는 이 이벤트가
 // 아니라 error{rule_rejected, 원문}로 온다.
 //
-// 변환 규칙: 이름 뒤 조사 `%I%j "0"`(은/는)은 받침 판정 유틸이 없어 착용 문구 선례(equipMessages.ts)대로
-// `은(는)`으로 병기한다. 원문 끝의 `\n`은 로그 행 구분이 대신하고, 한 행 안의 두 줄은 `\n`으로 잇는다 — EventLog가
+// 변환 규칙: 이름 뒤 조사 `%I%j "0"`(은/는)은 이름의 받침으로 고른다.
+// 원문 끝의 `\n`은 로그 행 구분이 대신하고, 한 행 안의 두 줄은 `\n`으로 잇는다 — EventLog가
 // 이 행에 pre-wrap을 걸어 줄바꿈·정렬 공백을 보존한다.
 //
-// compare(c12): 방어구 `{I}은(는) {n} 레벨부터 입을 수 있습니다.`(:47) / `{I}은(는) 누구나 입을 수 있습니다.`(:50),
-// 무기 `{I}은(는) {n} 레벨부터 무장할 수 있습니다.`(:71) / `{I}은(는) 누구나 무장할 수 있습니다.`(:74).
+// compare(c12): 방어구 `{I}은/는 {n} 레벨부터 입을 수 있습니다.`(:47) / `{I}은/는 누구나 입을 수 있습니다.`(:50),
+// 무기 `{I}은/는 {n} 레벨부터 무장할 수 있습니다.`(:71) / `{I}은/는 누구나 무장할 수 있습니다.`(:74).
 // 관찰자 class ≥ INVINCIBLE이면 직업별 두 줄(:63·:65)이다 — 숫자는 순서대로 fighter·assassinThief·paladinRanger,
 // 둘째 줄 others다.
 // status(creature.c display_status): `{이름} : [` + `=`×cells + 공백×(15−cells) + `]`. 색 단계는 EventLog가 행에 건다.
@@ -18,6 +18,7 @@
 // 건강(health)·정보(info) 결과는 describeStatusSheet에 위임한다(status-health-info-commands 스펙 §3.4).
 // 감정(appraise) 결과는 describeAppraise에 위임한다(item-burn-appraise 스펙 §3.5).
 // 도움말(help)·환영(welcome) 결과는 문서 줄 배열을 `\n`으로 이은 한 행이다(help-welcome-commands 스펙 §3.6).
+import { withJosa } from 'shared/naming'
 import type { ServerEvent } from 'shared/protocol'
 
 import { describeLookEvent } from './describeLookEvent'
@@ -34,7 +35,7 @@ type TimeResult = Extract<InfoResultEvent, { action: 'time' }>
 const HP_BAR_WIDTH = 15
 
 function describeCompare(event: CompareResult): string {
-  const subject = `${event.item}은(는)`
+  const subject = withJosa(event.item, '은/는')
   if (event.kind === 'armor') {
     return event.minLevel === null
       ? `${subject} 누구나 입을 수 있습니다.`

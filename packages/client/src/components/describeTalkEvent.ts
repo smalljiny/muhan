@@ -3,8 +3,9 @@
 //
 // - 문구는 서버 거부 문구와 같은 원문 표(TALK_TEXT)에서, 사회 행동 줄은 SOCIAL_ACTION_PHRASES에서 가져온다.
 // - 원본은 줄마다 `\n`으로 바꾸지만 대화 이벤트는 EventLog pre-wrap 대상이 아니라 한 행에 공백 하나로 잇는다.
-// - 몬스터가 행위자라 `{행이}`에 `님`이 없고 조사는 원문 고정 `이`다. 토큰 규칙은 describeSocialEvent.ts와 같다.
+// - 몬스터가 행위자라 `{행이}`에 `님`이 없고 조사는 몬스터 이름의 받침으로 고른다. 토큰 규칙은 describeSocialEvent.ts와 같다.
 // - 서버는 몬스터 이름·대사·물건 이름을 원문 그대로 보낸다. 색 코드와 제어 문자는 legacyText.ts로 푼다.
+import { withJosa } from 'shared/naming'
 import {
   SOCIAL_ACTION_GROUP,
   TALK_TEXT,
@@ -35,6 +36,9 @@ type SocialView =
   | { readonly kind: 'watchTarget'; readonly targetName: string }
   | { readonly kind: 'untargeted' }
 
+/** 관찰 대상은 언제나 `님`으로 끝나는 플레이어 이름이라 조사가 하나로 정해진다. */
+const PLAYER_JOSA = { object: '을', with: '과' } as const
+
 /** 몬스터의 사회 행동 한 줄. 대상 갈래 문구가 없는 행동은 대상 없는 문구를 쓴다. */
 function socialLine(creature: string, action: SocialAction, view: SocialView): string {
   const phrase = SOCIAL_ACTION_PHRASES[SOCIAL_ACTION_GROUP[action.verb]]
@@ -42,11 +46,10 @@ function socialLine(creature: string, action: SocialAction, view: SocialView): s
   const lines = targeted ?? phrase.untargeted
   const template =
     targeted !== undefined && view.kind === 'target' ? targeted.target : lines.observer
-  const playerJosa = { object: '을', with: '과' } as const
   const values: Readonly<Record<'행이' | '대' | 'j' | 's', string>> = {
-    행이: `${creature}이`,
+    행이: withJosa(creature, '이/가'),
     대: view.kind === 'watchTarget' ? view.targetName : '',
-    j: targeted?.josa === undefined ? '' : playerJosa[targeted.josa],
+    j: targeted?.josa === undefined ? '' : PLAYER_JOSA[targeted.josa],
     s: action.modifier === undefined ? lines.defaultModifier : `${action.modifier} `,
   }
   return template

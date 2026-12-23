@@ -2,7 +2,7 @@
 // (melee-attack-skills §1.1.2, G2). describeSkillEvent가 이 모듈로 위임만 한다.
 //
 // 변환 규칙(describeSkillEvent 선례): 원문 낱말·띄어쓰기·마침표는 그대로 두고(원문의 겹공백 포함), `%M이`·
-// `%M%j`는 `<이름>이(가)`·`<이름>을(를)` 병기, 끝의 `\n`은 빼고 여러 줄 원문은 공백 하나로 잇는다.
+// `%M%j`는 `<이름>이/가`·`<이름>을/를`에서 받침에 맞춰 고르고, 끝의 `\n`은 빼고 여러 줄 원문은 공백 하나로 잇는다.
 // - 본인(print(fd, …)): 기습 선행 → 명중/빗맞음 → 처치 순. 기습 선행은 몬스터 대상(command7.c:441)과 사람
 //   대상(:458)의 원문 공백이 다르다.
 // - 피해자(print(crt_ptr->fd, …)): 기습 선행은 두 줄(command7.c:417·459)이다. 기습 빗맞음은 broadcast_rom이라
@@ -11,6 +11,7 @@
 // - 관찰자(broadcast_rom2·broadcast_rom): 기습 선행은 몬스터 대상(command7.c:443)과 사람 대상(:461, 느낌표)이
 //   다르다. 기습 명중 관찰 문구는 원본에 없다.
 // 기습 빗맞음 대명사는 공격자 성별(attackerMale·actorMale, 원본 PMALES)이다.
+import { withJosa } from 'shared/naming'
 import type { ServerEvent } from 'shared'
 
 type MeleeSkillEvent = Extract<
@@ -20,7 +21,7 @@ type MeleeSkillEvent = Extract<
 type MeleeSkill = MeleeSkillEvent['skill']
 type ReceivedEvent = Extract<MeleeSkillEvent, { type: 'skill:meleeReceived' }>
 
-/** 문구 보간 값. subject는 조사가 붙은 공격자 주어(`철수이(가)`·`누군가가`)다. */
+/** 문구 보간 값. subject는 조사가 붙은 공격자 주어(`철수가`·`누군가가`)다. */
 interface PhraseContext {
   readonly subject: string
   readonly attacker: string
@@ -81,7 +82,7 @@ const MELEE_SKILL_TEXTS: Readonly<Record<MeleeSkill, MeleeSkillTexts>> = {
   circle: {
     hit: {
       // command8.c:457·459·461
-      result: (c) => `당신은 이리저리 왔다갔다 하면서 ${c.target}을(를) 교란시킵니다.`,
+      result: (c) => `당신은 이리저리 왔다갔다 하면서 ${withJosa(c.target, '을/를')} 교란시킵니다.`,
       received: (c) => `${c.subject} 당신주위를 어지럽게 돌아다닙니다.`,
       observed: (c) => `${c.subject} ${c.target} 주위를 뱅글뱅글 돕니다.`,
     },
@@ -89,7 +90,7 @@ const MELEE_SKILL_TEXTS: Readonly<Record<MeleeSkill, MeleeSkillTexts>> = {
       // command8.c:466·467·469
       result: () => '당신은 적을 교란시키는데 실패하였습니다.',
       received: (c) => `${c.subject} 당신을 교란시키려고 합니다.`,
-      observed: (c) => `${c.subject} ${c.target}을(를) 교란시키려고 합니다.`,
+      observed: (c) => `${c.subject} ${withJosa(c.target, '을/를')} 교란시키려고 합니다.`,
     },
   },
   bash: {
@@ -124,9 +125,9 @@ const MELEE_SKILL_TEXTS: Readonly<Record<MeleeSkill, MeleeSkillTexts>> = {
 
 // command7.c:505·507, command8.c:674·677·1307·1310 — 교란은 died가 항상 false다(스키마 refine).
 const KILLED: RolePhrases = {
-  result: (c) => `당신은 ${c.target}을(를) 죽였습니다.`,
+  result: (c) => `당신은 ${withJosa(c.target, '을/를')} 죽였습니다.`,
   received: NONE,
-  observed: (c) => `${c.subject} ${c.target}을(를) 죽였습니다.`,
+  observed: (c) => `${c.subject} ${withJosa(c.target, '을/를')} 죽였습니다.`,
 }
 
 type Role = keyof RolePhrases
@@ -177,7 +178,7 @@ function contextOf(event: MeleeSkillEvent): { role: Role; context: PhraseContext
 
 // 공격자 주어 — 조사까지 붙인 형태다. 피해자에게 투명한 공격자(null)는 `누군가가`(describeEvent 선례).
 function actorSubject(actor: ReceivedEvent['attacker']): string {
-  return actor === null ? '누군가가' : `${actor.name}이(가)`
+  return actor === null ? '누군가가' : withJosa(actor.name, '이/가')
 }
 
 // 여러 문장을 공백 하나로 이어 한 줄로 만든다(null은 건너뛴다).

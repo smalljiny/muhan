@@ -6,11 +6,12 @@
 //   무대상 문구를 쓴다.
 // - `{행이}`: 이름이면 `<이름>님이`, 가려지면(null) `누군가가`.
 // - `{대}`: 플레이어면 `<이름>님`, 가려지면 `누군가`, 몬스터면 이름 그대로.
-// - `{j}`: 플레이어 을·과, 가려진 플레이어 를·와, 몬스터 을(를)·과(와) 병기.
+// - `{j}`: `{대}`에 넣은 이름의 받침으로 고른 을/를 또는 과/와.
 // - `{s}`: 사용자 부사 + 공백, 없으면 갈래 기본 부사.
 // - 원문 앞뒤 줄바꿈은 버린다.
 // 문자열은 React 텍스트 노드로만 렌더되므로 여기서 이스케이프하지 않는다.
 
+import { josaFor } from 'shared/naming'
 import {
   FAMILY_TEXT,
   MARRIAGE_TEXT,
@@ -23,21 +24,13 @@ import { SOCIAL_ACTION_PHRASES, type PhraseLines } from './socialActionPhrases'
 type ActedEvent = Extract<ServerEvent, { type: 'chat:acted' }>
 type ActedTarget = NonNullable<ActedEvent['target']>
 
-const JOSA = {
-  object: { player: '을', hidden: '를', creature: '을(를)' },
-  with: { player: '과', hidden: '와', creature: '과(와)' },
-} as const
+/** 문구의 `josa`가 가리키는 조사 쌍. */
+const TARGET_JOSA = { object: '을/를', with: '과/와' } as const
 
 function targetName(target: ActedTarget | undefined): string {
   if (target === undefined) return ''
   if (target.kind === 'creature') return target.name
   return target.name === null ? '누군가' : `${target.name}님`
-}
-
-function targetJosa(target: ActedTarget | undefined, josa: 'object' | 'with' | undefined): string {
-  if (target === undefined || josa === undefined) return ''
-  if (target.kind === 'creature') return JOSA[josa].creature
-  return target.name === null ? JOSA[josa].hidden : JOSA[josa].player
 }
 
 /** 문구 토큰 — 정규식의 네 갈래와 같다. */
@@ -53,10 +46,11 @@ function describeActed(event: ActedEvent): string {
       : event.perspective === 'actor'
         ? lines.actor
         : lines.observer
+  const target = targetName(event.target)
   const values: Record<PhraseToken, string> = {
     행이: event.actorName === null ? '누군가가' : `${event.actorName}님이`,
-    대: targetName(event.target),
-    j: targetJosa(event.target, targeted?.josa),
+    대: target,
+    j: targeted?.josa === undefined ? '' : josaFor(target, TARGET_JOSA[targeted.josa]),
     s: event.modifier !== undefined ? `${event.modifier} ` : lines.defaultModifier,
   }
   return template

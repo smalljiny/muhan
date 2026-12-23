@@ -87,22 +87,23 @@ git diff --exit-code "$MB" -- data packages/shared/src/schema packages/shared/sr
   Refs #422
   ```
 
-### [ ] Story 2: shared와 서버의 문구
+### [x] Story 2: shared와 서버의 문구
 
 - **Type**: tdd
 - **Goal**: 서버가 만드는 문구와 공용 문구 표에 병기와 틀린 고정 조사가 없다(G1·G2·G4, 스펙 §3.3).
 - **Tasks**:
-  - [ ] T2.1 — Update the expectations first
+  - [x] T2.1 — Update the expectations first
     - shared·server 테스트의 병기 기대값을 완성된 문장으로 바꿔 실패를 확인한다(P-T).
     - 고정 조사 자리(아래 T2.2)는 받침이 있는 이름과 없는 이름을 하나씩 단언한다. 없던 쪽을 더한다.
-  - [ ] T2.2 — Replace in shared and server
+  - [x] T2.2 — Replace in shared and server
     - 병기: `grep -rnE "$PAIR" packages/shared/src packages/server/src --include='*.ts'`의 테스트 아닌 줄 전부. `getMessages.ts`의 `guarded` 꼬리는 이름을 받는 함수로 바꾸고 호출부를 맞춘다.
     - 고정 조사: `combat/meleeSkillRules.ts`(:86, :100), `ws/merchantGates.ts`(:50, :51), `protocol/talkCommands.ts`(:73), `protocol/tradeCommands.ts`(:56-61), `protocol/groupText.ts`의 이름 인자(`m`·`n`·`a`·`b`). 대명사 인자 `p`와 `님` 뒤의 고정 조사는 그대로 둔다.
     - 조사를 병기한다고 적은 주석을 지금 동작으로 고친다. 원본 줄 번호와 `%j` 코드 설명은 남긴다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `grep -rnE "$PAIR" packages/shared/src packages/server/src --include='*.ts'`의 남은 줄이 0줄이거나, 사용자가 입력한 값을 흉내 낸 테스트뿐이고 보고서에 이유가 있다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `grep -rnE "$PAIR" packages/shared/src packages/server/src --include='*.ts'`의 남은 줄이 0줄이거나, 사용자가 입력한 값을 흉내 낸 테스트뿐이고 보고서에 이유가 있다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: f769c21ea085f197e6327dc47502e3c6c99cbaeb
 - **Commit**: `feat(server): 거부 문구와 공용 문구의 조사를 이름에 맞춘다`
   ```
   `이(가)`처럼 두 조사를 함께 적거나 한쪽으로 고정한 자리를 앞 이름의 받침으로

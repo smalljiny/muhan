@@ -1,11 +1,12 @@
 // 감정표현 35갈래 시점별 문구(social-actions-and-world-notices 스펙 D7·§3.4). action.c:106-274의 원문 전사 데이터다.
 //
 // 원문 문자열을 그대로 옮기고(앞뒤 줄바꿈 포함 — 버리기는 describeSocialEvent가 한다), 서식 지정자만 토큰으로 바꿨다.
-// - `{행이}`: 행위자 `%M이`. 고정 조사 "이"째 토큰 하나로 둔다(계획 "스펙과 다르게 정한 점" 8).
-// - `{대}`: 대상 `%M`. 뒤에 붙은 고정 조사(`을`·`를`·`에게`)는 원문 그대로 둔다.
-// - `{j}`: 대상 조사 `%j`. `josa`가 `object`("3")면 을/를, `with`("2")면 과/와.
+// - `{행이}`: 행위자 `%M이`. 조사까지 토큰 하나로 둔다(계획 "스펙과 다르게 정한 점" 8).
+// - `{대}`: 대상 `%M`. 뒤에 붙은 `에게`는 원문 그대로 둔다.
+// - `{j}`: 대상 조사 `%j`. `josa`가 `object`("3")면 을/를, `with`("2")면 과/와. 원문이 `%M을`·`%M를`로 고정한
+//   떨어·해·하품도 대상 이름의 받침으로 고르려고 이 토큰을 쓴다.
 // - `{s}`: 부사 `%s`. 사용자 부사가 없으면 `defaultModifier`(원본 OUT 매크로의 마지막 인자)를 넣는다.
-// 원문 결함(아니·하이파이브 관찰자 부사 누락, 떨어·하품 `%M를`, 설레 대상 문구, 띄어쓰기 차이)도 그대로 둔다(OQ5).
+// 원문 결함(아니·하이파이브 관찰자 부사 누락, 설레 대상 문구, 띄어쓰기 차이)도 그대로 둔다(OQ5).
 
 import type { SocialActionGroup } from 'shared/protocol'
 
@@ -63,17 +64,17 @@ export const SOCIAL_ACTION_PHRASES: Readonly<Record<SocialActionGroup, Phrase>> 
   },
   // action.c:139-143
   떨어: {
-    targeted: { actor: '당신은 {대}을 보고 {s}벌벌 떱니다.', target: '\n{행이} 당신을 보고 {s}벌벌 떱니다.', observer: '\n{행이} {대}를 보고 {s}벌벌 떱니다.', defaultModifier: '무서워서 ' },
+    targeted: { actor: '당신은 {대}{j} 보고 {s}벌벌 떱니다.', target: '\n{행이} 당신을 보고 {s}벌벌 떱니다.', observer: '\n{행이} {대}{j} 보고 {s}벌벌 떱니다.', defaultModifier: '무서워서 ', josa: 'object' },
     untargeted: { actor: '당신은 {s}벌벌 떱니다.', observer: '\n{행이} {s}벌벌 떱니다.', defaultModifier: '무서워서 ' },
   },
   // action.c:144-148
   해: {
-    targeted: { actor: '당신은 {대}을 {s}합니다.', target: '\n{행이} 당신을 {s}합니다.', observer: '\n{행이} {대}을 {s}합니다.', defaultModifier: '보며 심심해 ' },
+    targeted: { actor: '당신은 {대}{j} {s}합니다.', target: '\n{행이} 당신을 {s}합니다.', observer: '\n{행이} {대}{j} {s}합니다.', defaultModifier: '보며 심심해 ', josa: 'object' },
     untargeted: { actor: '당신은 {s}합니다.', observer: '\n{행이} {s}합니다.', defaultModifier: '심심해 ' },
   },
   // action.c:149-153
   하품: {
-    targeted: { actor: '당신은 {대}을 보고 {s}하품을 합니다. 아함~', target: '\n{행이} 당신을 보고 {s}하품을 합니다. 아함~', observer: '\n{행이} {대}를 보고 {s}하품을 합니다. 아함~', defaultModifier: '' },
+    targeted: { actor: '당신은 {대}{j} 보고 {s}하품을 합니다. 아함~', target: '\n{행이} 당신을 보고 {s}하품을 합니다. 아함~', observer: '\n{행이} {대}{j} 보고 {s}하품을 합니다. 아함~', defaultModifier: '', josa: 'object' },
     untargeted: { actor: '당신은 {s}하품을 합니다.', observer: '\n{행이} {s}하품을 합니다.', defaultModifier: '자지러지게 ' },
   },
   // action.c:154-158

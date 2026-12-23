@@ -3,7 +3,8 @@
 //
 // 원본 command4.c peek(:940-1028)·command6.c steal(:723-884)의 문구다. 행위자는 원본 `%M`이라
 // `<이름>님`에 조사 `이`를 고정하고, 대상은 사람이면 `<이름>님`, 몬스터면 이름 그대로다. 물건 조사는
-// `을(를)`로 병기한다. 엿봐 목록은 이름만 잇는다(같은 이름 묶음·강화치 표지 없음, PS10).
+// 받침에 맞춰 `을/를`에서 고른다. 엿봐 목록은 이름만 잇는다(같은 이름 묶음·강화치 표지 없음, PS10).
+import { withJosa } from 'shared/naming'
 import type { ServerEvent } from 'shared/protocol'
 
 type VictimKind = Extract<ServerEvent, { type: 'world:stole' }>['victimKind']
@@ -46,7 +47,7 @@ export function describePeekStealEvent(event: ServerEvent): string | undefined {
         : STEAL_FAILED_TEXT
     case 'world:stealNoticed':
       // command6.c:876-877
-      return `${event.actor.name}님이 당신에게서 ${event.itemName}을(를) 훔치려고 합니다.`
+      return `${event.actor.name}님이 당신에게서 ${withJosa(event.itemName, '을/를')} 훔치려고 합니다.`
     case 'world:stealObserved':
       // command6.c:871-873
       return `${event.actor.name}님이 ${victimLabel(event.victimName, event.victimKind)}에게서 물건을 훔치려고 합니다.`

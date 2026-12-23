@@ -3,6 +3,7 @@
 // 판정하고, 와이어가 받지 못하는 서수는 보내지 않고 원문 지목 실패 문구로 거부한다. 게이트·저주·실명
 // 판정은 전부 서버가 맡는다.
 
+import { withJosa } from 'shared/naming'
 import type { ClientCommand } from 'shared/protocol'
 import { ALL_WORD, toNameForm, truncateTarget } from './argForms.js'
 import type { ParsedArg, ParsedCommandLine } from './tokenizeCommandLine.js'
@@ -34,7 +35,7 @@ type EquipVerbSpec = {
 
 /** 착용 지목 실패 문구 — 이름은 와이어 target과 같은 잘린 첫 인자다(command3.c 50-53). */
 function wearNotCarried(name: string): string {
-  return `당신은 ${name}을(를) 가지고 있지 않습니다.`
+  return `당신은 ${withJosa(name, '을/를')} 가지고 있지 않습니다.`
 }
 
 // 키가 고정된 handler 리터럴 유니온이라 사용자 입력으로 조회되지 않는다.
