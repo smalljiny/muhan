@@ -3,6 +3,7 @@ import fc from 'fast-check'
 import { MongoError, type Db } from 'mongodb'
 import { MAX_BANK_GOLD, type Character } from 'shared'
 import { intInRangeArb } from 'shared/property/arbitraries.testutil'
+import { expectAllSeen } from '../property/expectAllSeen.testutil.js'
 import { createMongoTestDb, type MongoTestDb } from '../repo/mongoTestDb.testutil.js'
 import type { SaveEngine } from '../save/saveEngine.js'
 import { FakeClock } from '../util/clock.testutil.js'
@@ -62,8 +63,8 @@ import {
  *
  * 비-vacuity: 관측 카운터 10개는 카운터마다 경로를 확실히 밟는 지정 시나리오(`EXAMPLES`)를 fast-check
  * `examples`로 먼저 실행해 모든 seed에서 ≥ 1을 보장한다(무작위 표본 확률에 기대지 않는다). seed는
- * `resolvePropertySeed()`로 정해 `fc.assert`에 넘기고 비-vacuity 실패 메시지에 `<카운터> seed=<n>`으로
- * 남긴다. 재현: `FC_SEED=<n> pnpm --filter server exec vitest run <file>`.
+ * `resolvePropertySeed()`로 정해 `fc.assert`에 넘기고 비-vacuity 실패 메시지에
+ * `<빠진 카운터, …> seed=<n>`으로 남긴다. 재현: `FC_SEED=<n> pnpm --filter server exec vitest run <file>`.
  */
 
 /** 은행과 무관한 라이브 금화 변화(±) + 마킹 — 0 아래로는 내려가지 않게 실행 시점에 자른다. */
@@ -258,7 +259,8 @@ type Expected =
   | { readonly phase: 'ok' }
 
 /** 한 번의 `fc.assert` 전체에서 센 관측 카운터 — 비-vacuity 단언용. */
-interface Stats {
+// interface에는 색인 서명이 없어 `expectAllSeen`의 Record 인자로 넘길 수 없으므로 type으로 둔다.
+type Stats = {
   depositOk: number
   withdrawOk: number
   /** 입금 상한 초과 — 트랜잭션 abort(reject). */
@@ -695,9 +697,7 @@ describe('BankGoldCoordinator 금화 보존 property (real replset)', () => {
     )
 
     // 비-vacuity — 성공 거래, 종류별 실패, 겹침·불확실 경로가 이번 실행에서 실제로 나왔다. 메시지에
-    // 카운터 이름과 seed를 남겨 `FC_SEED`로 재현할 수 있게 한다.
-    for (const [name, count] of Object.entries(stats)) {
-      expect(count, `${name} seed=${String(seed)}`).toBeGreaterThanOrEqual(1)
-    }
+    // 빠진 카운터 이름 전부와 seed를 남겨 `FC_SEED`로 재현할 수 있게 한다.
+    expectAllSeen(stats, seed)
   }, 120_000)
 })

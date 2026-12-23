@@ -1,3 +1,4 @@
+import type { Character } from 'shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createCombatRegistry, type CombatRegistry } from '../combat/combatRegistry.js'
 import { createCombatTimerMemory, type CombatTimerMemory } from '../combat/combatTimerMemory.js'
@@ -28,6 +29,8 @@ describe('wrapLiveEntryWithCombat — 대기 잇기', () => {
   const logger = { warn: vi.fn(), error: vi.fn() }
   const clearEnmity = vi.fn()
   let now: number
+  /** 저장소가 돌려주는 문서의 값. 사례가 바꾸면 다음 hydrate가 읽는 문서가 달라진다. */
+  let stored: Partial<Character>
   let combatRegistry: CombatRegistry
   let liveRegistry: LiveCharacterRegistry
   let combatTimers: CombatTimerMemory
@@ -38,13 +41,14 @@ describe('wrapLiveEntryWithCombat — 대기 잇기', () => {
     vi.resetAllMocks()
     room.occupants.clear()
     now = START
+    stored = { ...DOC }
     combatRegistry = createCombatRegistry()
     liveRegistry = createLiveCharacterRegistry()
     combatTimers = createCombatTimerMemory()
     core = assembleLiveEntry(
       {
         characterRepo: {
-          findById: (id) => Promise.resolve(makeCharacter({ _id: id, currentRoom: 1, ...DOC })),
+          findById: (id) => Promise.resolve(makeCharacter({ _id: id, currentRoom: 1, ...stored })),
           hydrateInventory: () => Promise.resolve([]),
         },
         liveRegistry,
@@ -158,6 +162,23 @@ describe('wrapLiveEntryWithCombat — 대기 잇기', () => {
       charmedUntil: 0,
     })
     expect(take).not.toHaveBeenCalled()
+  })
+
+  it('재연결의 전투상태는 새로 읽은 문서가 아니라 레지스트리의 엔트리로 조립한다', async () => {
+    // 레지스트리에 엔트리가 있으면 hydrate는 다시 읽지 않는다. 새 문서는 배치 전에 겹친 hydrate에서만 생긴다.
+    const first = await entry.hydrate(ID)
+    stored = { ...stored, level: first.character.level + 1 }
+    const reread = await entry.hydrate(ID)
+    expect(reread.character.level).toBe(first.character.level + 1)
+    entry.place(first)
+    const before = combatOf()
+
+    const placed = entry.place(reread)
+
+    expect(placed).toBe(first)
+    expect(liveRegistry.get(ID)).toBe(first)
+    expect(combatOf()).not.toBe(before)
+    expect(combatOf().level).toBe(first.character.level)
   })
 
   it('전투상태가 없는 캐릭터의 종결은 던지지 않고 앞서 남긴 기록도 지우지 않는다', async () => {

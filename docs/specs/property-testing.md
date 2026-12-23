@@ -38,7 +38,15 @@ packages/server/src/world/
 packages/server/src/bank/
 ├── bankGoldCoordinator.property.test.ts  금화 보존 property(real replset). 비-vacuity 카운터 단언.
 ├── bankVault.property.test.ts            물품 보존 property(real replset). 비-vacuity 카운터 단언.
-└── bankGoldCoordinator.testutil.ts       두 property가 쓰는 하네스 헬퍼와 seed 해석 resolvePropertySeed. test-only.
+├── bankGoldCoordinator.testutil.ts       두 property가 쓰는 하네스 헬퍼와, 서버 property들이 함께 쓰는 seed 해석 resolvePropertySeed. test-only.
+└── bankGoldCoordinator.testutil.test.ts  resolvePropertySeed 단위 테스트.
+
+packages/server/src/vote/
+└── agendaText.property.test.ts  안건 텍스트 왕복·해석 property. 비-vacuity 카운터 단언.
+
+packages/server/src/property/
+├── expectAllSeen.testutil.ts   관측 카운터가 모두 1 이상인지 보는 단언 expectAllSeen. test-only.
+└── expectAllSeen.test.ts       빈 카운터 이름과 seed를 모두 알리는지 보는 단위 테스트.
 ```
 
 ### 공개 API 경계
@@ -88,11 +96,12 @@ shared·server 양쪽 테스트가 arbitrary를 **단일 shared 위치**에서 �
 
 ### CI 비-vacuity 카운터
 
-property 실행 중 경로별 관측 카운터를 세어 CI에서 `≥ 1`을 단언할 때는 다음 규약을 따른다. 은행 property 두 개(`bankGoldCoordinator.property.test.ts`·`bankVault.property.test.ts`)가 이 규약을 쓴다.
+property 실행 중 경로별 관측 카운터를 세어 CI에서 `≥ 1`을 단언할 때는 다음 규약을 따른다. 은행 property 두 개(`bankGoldCoordinator.property.test.ts`·`bankVault.property.test.ts`)와 투표 안건 property(`vote/agendaText.property.test.ts`)가 이 규약과 아래 단언 도우미를 쓴다.
 
 - **경로는 지정 시나리오로 보장한다.** 카운터마다 그 경로를 확실히 밟는 시나리오를 fast-check `examples`로 넣는다. 무작위 표본에서 경로가 나올 확률에 기대지 않는다. 이슈 #323에서 30회 1배치 기준 카운터가 0이 될 확률이 coordinator 2.25%, vault 0.5%로 측정되어 CI가 간헐 실패했다.
 - **무작위 횟수를 유지한다.** fast-check는 `examples`를 `numRuns` 안에서 먼저 소비하므로 `numRuns: <무작위 횟수> + examples.length`로 넘긴다. 같은 seed에서 무작위 부분은 examples 유무와 무관하게 같다.
-- **seed를 남긴다.** seed는 `resolvePropertySeed()`(`packages/server/src/bank/bankGoldCoordinator.testutil.ts`)로 정해 `fc.assert`에 넘기고, 비-vacuity 메시지에 `<카운터> seed=<n>`을 넣는다. `FC_SEED`가 안전 정수 범위의 정수 문자열이면 그 값을, 아니면 부호 있는 32비트 범위의 무작위 seed를 쓴다. 다른 패키지에 소비자가 생기면 `shared/property/arbitraries.testutil.ts`로 옮긴다.
+- **빈 카운터를 모두 알린다.** 서버 테스트의 단언은 `expectAllSeen(stats, seed)`(`packages/server/src/property/expectAllSeen.testutil.ts`)를 쓴다(`ws/playTimeWiring`·`ws/handlers/marriageSequence`처럼 아직 카운터를 따로 단언하는 property도 있다). 1 이상이 아닌 카운터(`NaN` 포함)의 이름을 모두 모아 한 번에 실패시킨다. 인자 타입이 `Readonly<Record<string, number>>`라 숫자가 아닌 필드는 컴파일되지 않는다. `interface`에는 색인 서명이 없어 넘길 수 없으므로 카운터 타입은 `type`으로 선언한다.
+- **seed를 남긴다.** seed는 `resolvePropertySeed()`(`packages/server/src/bank/bankGoldCoordinator.testutil.ts`)로 정해 `fc.assert`에 넘기고, 비-vacuity 메시지에 `<빠진 카운터, …> seed=<n>`을 넣는다. `FC_SEED`가 안전 정수 범위의 정수 문자열이면 그 값을, 아니면 부호 있는 32비트 범위의 무작위 seed를 쓴다. 다른 패키지에 소비자가 생기면 `shared/property/arbitraries.testutil.ts`로 옮긴다.
 - **재현**: `FC_SEED=<n> pnpm --filter server exec vitest run <file>`. 로컬 재현 전에 `pnpm --filter shared build`를 먼저 한다(dist가 소스보다 낡으면 `ZodError`로 실패한다). tick interleaving이 비결정적이라 불변식 실패 재현은 fast-check 출력의 `seed`와 `path`를 쓴다. `FC_SEED`는 로컬 재현용이며 CI에서 고정하지 않는다.
 - **examples 변경 시 수동 확인.** 카운터는 examples와 무작위 표본을 합쳐 세므로, 제품 코드나 생성기가 바뀌어 example이 경로를 놓치면 결정적으로 실패하지 않고 무작위 표본 확률의 간헐 실패로 되돌아간다. examples나 그 경로의 코드를 바꿀 때는 무작위 0회(`numRuns: examples.length`)로 examples만 실행해 카운터가 모두 1 이상인지 개발 시점에 확인한다. 이 확인은 CI 테스트로 두지 않는다.
 
@@ -110,6 +119,7 @@ property 실행 중 경로별 관측 카운터를 세어 CI에서 `≥ 1`을 단
 |---|---|
 | CI 비-vacuity 보장 방식: 카운터마다 경로를 확실히 밟는 지정 시나리오를 fast-check `examples`로 넣고, 무작위 횟수와 카운터 단언은 유지한다. `numRuns: <무작위 횟수> + examples.length`로 넘긴다 | 카운터 단언은 생성기 회귀(경로 누락)를 잡는 안전망이다. `numRuns`를 늘리면 실패 확률이 줄 뿐 0이 아니고 real replset 테스트 시간이 비례해 는다. seed 고정은 결정적이지만 탐색이 사라진다. `examples`는 결정적 보장과 무작위 탐색을 함께 준다 |
 | seed 고정·출력: 테스트가 seed를 직접 정해 `fc.assert`에 넘긴다. `FC_SEED`가 정수 문자열이면 그 값, 아니면 무작위. 비-vacuity 메시지에 seed를 넣는다 | `fc.assert`는 통과하면 seed를 출력하지 않아 카운터 실패를 재현할 수 없다. 같은 seed면 카운터가 결정적이다 |
-| seed 헬퍼 위치: 두 은행 property가 함께 import하는 `bank/bankGoldCoordinator.testutil.ts`에 둔다. 다른 패키지 property가 쓰게 되면 `shared/property/arbitraries.testutil.ts`로 옮긴다 | 지금 소비자가 은행 테스트 둘뿐이다. 범용 위치로 미리 옮기면 shared 경계(test-only subpath)를 건드리는 변경이 커진다 |
+| seed 헬퍼 위치: `bank/bankGoldCoordinator.testutil.ts`에 둔다. 다른 패키지 property가 쓰게 되면 `shared/property/arbitraries.testutil.ts`로 옮긴다 | 소비자가 모두 서버 테스트다. 범용 위치로 미리 옮기면 shared 경계(test-only subpath)를 건드리는 변경이 커진다 |
+| 카운터 단언 도우미 위치: `packages/server/src/property/`에 둔다. `resolvePropertySeed`는 함께 옮기지 않는다 | 은행 도우미 파일에 두면 투표 테스트의 카운터 단언이 은행 모듈에 기댄다. `resolvePropertySeed`는 부르는 곳이 많다 |
 | examples 경로 확인: examples나 그 경로 코드를 바꿀 때 examples만 실행하는 개발 시점 확인으로 하고, 별도 CI 테스트는 두지 않는다 | 카운터는 examples와 무작위 표본을 합쳐 세므로 example이 경로를 놓치면 결정적 실패가 아니라 원래 확률의 간헐 실패로 되돌아간다. 이를 CI에서 잡으려면 examples 구간 단언이 따로 필요하며, 지금은 개발 시점 확인으로 충분하다 |
 | 제품 코드: 이슈 #323 대응에서 은행 제품 코드는 바꾸지 않는다 | 두 실패 모두 `fc.assert` 통과 뒤 카운터 단언에서 났고, 측정 18,000 시나리오(coordinator 12,000 + vault 6,000)에서 불변식 실패가 0이다 |
