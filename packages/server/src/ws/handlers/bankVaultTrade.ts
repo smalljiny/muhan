@@ -77,7 +77,10 @@ export type BankVaultTradeDeps = Pick<
 /** 명령 장면 — 행위자, 명령한 방, 거부가 반향할 상관 키. */
 export interface BankVaultScene {
   readonly characterId: string
-  /** 명령을 받은 순간의 방(라이브 노드) — 관찰 통지가 나갈 방이다. */
+  /**
+   * 동기 판정을 한 순간의 방(라이브 노드) — 관찰 통지가 나갈 방이다. 레인에서 기다린 명령은 차례가 와서 다시
+   * 판정한 순간의 방이다.
+   */
   readonly room: RoomNode
   readonly correlationId?: string | undefined
 }
