@@ -278,7 +278,7 @@ objmon 템플릿 카탈로그(`objects.json`/`creatures.json`) 로딩과 몬스�
 | Story 3개, `listNameOverlaps`는 저장소 변경에 포함 | Story 4개로 나누고 문서를 마지막에 두었다. `listNameOverlaps`는 점검 명령과 함께 넣었다 | 코드와 문서를 나누었고, 이 조회는 점검 명령만 쓴다 |
 | 기준 문서 넷을 고친다 | `auth-session.md`와 `mail.md`도 고쳤다 | 포트 표가 `auth-session.md`에 있고, `mail.md`의 콜레이션 인덱스 설명이 새 인덱스와 어긋났다 |
 | 점검 명령의 묶음 안 순서를 정하지 않았다 | 이름의 코드 유닛 순서, 같으면 `_id` 순서 | 출력이 늘 같다 |
-| 점검 명령은 이름을 JSON 문자열로 감싼다 | DEL, C1 제어 문자, 줄·문단 구분자, 보이지 않는 서식 문자도 `\uXXXX`로 바꾼다 | `JSON.stringify`가 이 문자들을 그대로 두어 출력 줄이 늘거나 이름이 다르게 보일 수 있다 |
+| 점검 명령은 이름을 JSON 문자열로 감싼다 | DEL, C1 제어 문자, 줄·문단 구분자, 보이지 않는 서식 문자도 `\uXXXX`로 바꾼다. 지금은 이름 금지 문자도 모두 바꾼다([`account-character.md`](account-character.md)) | `JSON.stringify`가 이 문자들을 그대로 두어 출력 줄이 늘거나 이름이 다르게 보일 수 있다 |
 
 ## Decisions
 

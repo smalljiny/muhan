@@ -151,6 +151,15 @@ describe('runNameCheckCli (integration)', () => {
       { name: '문단 구분자', char: '\u2029', shown: '\\u2029' },
       { name: '양방향 서식', char: '\u202E', shown: '\\u202e' },
       { name: 'BMP 밖 서식', char: '\u{E0001}', shown: '\\udb40\\udc01' },
+      { name: '아랍 숫자 기호', char: '\u0600', shown: '\\u0600' },
+      { name: 'ZWJ', char: '\u200D', shown: '\\u200d' },
+      { name: '글자 그대로의 이스케이프', char: '\\u2800', shown: '\\\\u2800' },
+      { name: '점자 빈칸', char: '\u2800', shown: '\\u2800' },
+      { name: '물체 자리', char: '\uFFFC', shown: '\\ufffc' },
+      { name: '변이 선택자', char: '\uFE0F', shown: '\\ufe0f' },
+      { name: '음표 빈 머리', char: '\u{1D159}', shown: '\\ud834\\udd59' },
+      { name: '이집트 문자 배치 기호', char: '\u{13440}', shown: '\\ud80d\\udc40' },
+      { name: '거란 소자 채움 문자', char: '\u{16FE4}', shown: '\\ud81b\\udfe4' },
     ])('이름에 든 $name은 이스케이프해 한 줄로 찍는다', async ({ char, shown }) => {
       await raw(indexed).insertMany([
         named(`A${char}b`, { _id: 'c-1' }),

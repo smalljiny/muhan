@@ -2,7 +2,7 @@ import { VOTE_CHOICES } from 'shared'
 import type { VoteAgenda, VoteBallot, VoteRepository } from '../repo/voteRepository.js'
 import { parseAgendaText } from '../vote/agendaText.js'
 import { readOpsEnv, runConnected, type OpsCliDeps, type OpsConnection } from './opsConnection.js'
-import { errorMessage, EXIT_FAILURE } from './opsOutput.js'
+import { EXIT_FAILURE, maskedMessage } from './opsOutput.js'
 
 /**
  * 안건 운영 CLI `ops:vote`의 본체(vote-booth-ballot 스펙 §3.4, D12).
@@ -117,7 +117,7 @@ async function readAgendaFile(
   try {
     text = await readFile(path)
   } catch (error) {
-    err(`파일을 읽을 수 없습니다: ${errorMessage(error)}`)
+    err(`파일을 읽을 수 없습니다: ${maskedMessage(error)}`)
     return null
   }
   const parsed = parseAgendaText(text)

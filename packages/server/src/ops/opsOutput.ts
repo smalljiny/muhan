@@ -1,4 +1,6 @@
-/** 운영 CLI(`ops:*`) 공용 출력 — env·DB 실패 종료 코드와 접속 문자열을 가린 오류 줄. */
+import { containsForbiddenNameChars } from 'shared'
+
+/** 운영 CLI(`ops:*`) 공용 출력 — env·DB 실패 종료 코드, 접속 문자열을 가린 오류 줄, 숨은 문자를 드러낸 이름. */
 export const EXIT_FAILURE = 2
 
 const MASK = '<접속 문자열>'
@@ -39,8 +41,34 @@ export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
+/** 오류나 문자열을 접속 문자열을 가린 한 줄로 만든다. 줄바꿈을 비롯한 공백류는 이어진 만큼 보통 공백 하나가 된다. */
+export function maskedMessage(value: unknown): string {
+  return maskConnectionStrings(errorMessage(value)).replace(/\s+/g, ' ')
+}
+
 /** DB 오류를 stderr 한 줄로 만든다. 접속 문자열은 가린다. */
 export function dbErrorLine(error: unknown): string {
-  const message = maskConnectionStrings(errorMessage(error)).replace(/\s+/g, ' ')
-  return `DB 오류: ${message}`
+  return `DB 오류: ${maskedMessage(error)}`
 }
+
+/** 이름 금지 집합에 없어도 드러내는 분류 — 제어·서식 문자와 줄·문단 구분자. */
+const HIDDEN_CATEGORY = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u
+
+const escapeCodeUnits = (text: string): string =>
+  text
+    .split('')
+    .map((unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, '0')}`)
+    .join('')
+
+/** 숨은 문자(이름 금지 문자와 `HIDDEN_CATEGORY`)를 코드 유닛마다 `\uXXXX`로 바꾼다. */
+export function escapeHiddenChars(text: string): string {
+  return Array.from(text, (char) =>
+    containsForbiddenNameChars(char) || HIDDEN_CATEGORY.test(char) ? escapeCodeUnits(char) : char,
+  ).join('')
+}
+
+/**
+ * 이름을 따옴표 없이 찍을 모양으로 바꾼다. 역슬래시를 먼저 늘려, 글자 그대로 `\u2800`이 든 이름과 점자 빈칸이
+ * 든 이름이 다르게 보인다. 출력에만 쓰고 저장하거나 견주지 않는다.
+ */
+export const nameText = (name: string): string => escapeHiddenChars(name.replaceAll('\\', '\\\\'))
