@@ -143,9 +143,10 @@ import { isolateCall, safeLogError, type SafeLogError } from './isolate.js'
  *   0. 부활 방을 `resolveRoom`으로 **먼저** 조회한다. 부팅이 존재를 확인하므로(D9) 실패는 조립
  *      오류다 — 로그만 남기고 아무것도 바꾸지 않는다. 문서의 방 번호와 점유가 갈라지지 않게
  *      하려는 선행 조건이다. 라이브 엔트리가 없을 때도 같은 이유로 로그만 남긴다.
- *   0'. 라이브 문서에 `applyPlayerDeath`(경험치 손실·부활 방·hp/mp 풀회복·독/질병 해제)를 적용한 부활
+ *   0'. 라이브 문서에 `applyPlayerDeath`(경험치 손실·숙련 손실·부활 방·hp/mp 풀회복·독/질병 해제)를 적용한 부활
  *      문서와, 풀회복 값을 실은 **새** 전투상태 객체를 만든다. 인자 `dead`는 바꾸지 않는다 — 이번 라운드
  *      보고서의 시전 피해 산출(D5)과 반격 자격 판정이 옛 값을 계속 봐야 한다.
+ *      사망한 방이 RSUVIV면 `survivalRoom`을 넘겨 숙련 손실만 건너뛴다(PvP 갈래도 같다).
  *      새 전투상태의 `flags`는 부활 문서로 `composeCharacterFlags`를 다시 합성한다(D15). `dead.flags`를
  *      그대로 복사하면 해제한 독·질병의 PPOISN·PDISEA 비트가 남아, 전투상태 flags를 읽는
  *      소비처(명중 판정 등)가 부활한 플레이어를 여전히 독·질병 상태로 본다. 실명(PBLIND)은 부활 문서에
@@ -160,8 +161,8 @@ import { isolateCall, safeLogError, type SafeLogError } from './isolate.js'
  *      (hp·mp는 부활 문서 풀회복 값)다 — 조립기가 carry 5필드를 덮어쓰므로 dead의 hp·mp를 넘기면 I4가
  *      깨진다. `nextAttackAt`·`nextCastAt`·`charmList`는 dead에서 이어받는다(스펙 D10 — 원본 매혹 목록은
  *      접속 단위라 사망으로 지워지지 않는다). 재조립이 던지면
- *      `assembleRevivedCombat` 로그 1건을 남기고 `{ ...dead, ...carry, flags }`로 폴백한다 — 장비 파생 값은
- *      사망 전 그대로 남지만 I4(부활 방·풀회복)는 지킨다.
+ *      `assembleRevivedCombat` 로그 1건을 남기고 `{ ...dead, ...carry, flags }`로 폴백한다 — 장비 파생 값과
+ *      숙련·영역은 사망 전 그대로 남지만 I4(부활 방·풀회복)는 지킨다.
  *
  * **확정** — 대입은 그대로, 바닥 투입과 외부 호출(`onRoomLeft`·`onRoomEntered`·`markCharacterDirty`·
  * objects 마킹)은 각각 격리한다. 하나가 던져도 뒤의 대입과 호출이 실행된다:
@@ -206,8 +207,8 @@ import { isolateCall, safeLogError, type SafeLogError } from './isolate.js'
  * 둔다. 넓히면 `killer === undefined ? 'player' : 'creature'` 판정이 플레이어 처치자를 몬스터 원인으로 읽는다.
  * 준비·확정은 `firePlayerDeathImpl`을 그대로 공유하고 세 가지만 다르다:
  *   1. 부활 문서 — 라이브 문서에 `applyVitals(live.character, dead)`로 전투상태 hp·mp를 먼저 얹고(mp 하한이
- *      세션 권위 값을 보게) `applyPlayerDeath(…, { reviveRoom, killedBy: 'player' })`를 적용한다. 경험치
- *      무손실, hp 풀, mp `max(현재, trunc(유효 최대/10))`(creature.c:378·461-462).
+ *      세션 권위 값을 보게) `applyPlayerDeath(…, { reviveRoom, killedBy: 'player', survivalRoom })`를 적용한다. 경험치
+ *      무손실, 숙련 손실은 몬스터 사망과 같은 식, hp 풀, mp `max(현재, trunc(유효 최대/10))`(creature.c:378·461-462).
  *   2. 장비 낙하 원인 `'player'` — `killer`를 넘기지 않으므로 기존 판정이 그대로 `'player'`를 고른다(무기만
  *      temp_perm, 나머지 바닥, RSUVIV면 유지).
  *   3. `forgetEnemy`를 부르지 않는다 — 처치자가 몬스터가 아니다. 같은 방 몬스터의 적 목록·원장은 남는다.
@@ -600,7 +601,7 @@ interface PreparedDeathDrop {
 
 /**
  * 준비 — 상태를 바꾸지 않는다. (0) 선행 조건(부활 방·라이브 엔트리)이 실패하면 로그 1건을 남기고
- * `undefined`를 돌려준다(아무것도 바꾸지 않는다). 성공하면 경험치 손실·부활 방·풀회복을 적용한 부활
+ * `undefined`를 돌려준다(아무것도 바꾸지 않는다). 성공하면 경험치·숙련 손실·부활 방·풀회복을 적용한 부활
  * 문서, (0'') 장비 낙하 재료, 부활 라이브 엔트리로 다시 조립한 새 전투상태를 만든다. 인자 dead는 바꾸지
  * 않는다(D5·반격 자격 판정이 옛 값을 본다). flags는 부활 문서로 다시 합성해 해제된 독·질병 비트를 내린다(D15).
  */
@@ -636,13 +637,15 @@ function preparePlayerRevival(
     return undefined
   }
 
+  const survivalRoom = hasFlag(room.flags, RSUVIV)
   // PvP 사망은 전투상태 hp·mp를 먼저 얹어 mp 하한이 세션 권위 값을 보게 한다(파일 상단 "firePvpDeath" 절).
   const character =
     pvp === undefined
-      ? applyPlayerDeath(live.character, now, { reviveRoom: reviveRoomId })
+      ? applyPlayerDeath(live.character, now, { reviveRoom: reviveRoomId, survivalRoom })
       : applyPlayerDeath(applyVitals(live.character, dead), now, {
           reviveRoom: reviveRoomId,
           killedBy: 'player',
+          survivalRoom,
         })
   const drop = prepareDeathDrop(logError, site, live.inventory, room, killer)
   const revived: LiveCharacter = { ...live, character, inventory: drop.inventory }
@@ -660,8 +663,8 @@ function preparePlayerRevival(
 
 /**
  * 준비 — 부활 라이브 엔트리로 전투상태를 다시 조립한다. 조립이 던지면 `assembleRevivedCombat` 로그 1건을
- * 남기고 `{ ...dead, ...carry, flags }`로 폴백한다 — 장비 파생 값(armor·thaco·무기)은 사망 전 그대로지만
- * 부활 방·풀회복(I4)은 지킨다. 낡은 파생 값은 다음 재조립(장비 교체·버프 만료)이 바로잡는다.
+ * 남기고 `{ ...dead, ...carry, flags }`로 폴백한다 — 장비 파생 값(armor·thaco·무기)과 숙련 환산값·영역은
+ * 사망 전 그대로지만 부활 방·풀회복(I4)은 지킨다. 낡은 파생 값은 다음 재조립(장비 교체·버프 만료)이 바로잡는다.
  */
 function assembleRevivedCombat(
   logError: SafeLogError,

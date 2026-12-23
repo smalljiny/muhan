@@ -59,7 +59,8 @@ import { computeDebuffDur } from './spellDuration.js'
  *   - MUNKIL 차단(5개 오라클 함수 공통) → `DEBUFF_CAST_RULES`·`debuffCastGates.ts`가 담당.
  *   - caster-class 게이트(silence/blind class<SUB_DM·drain_exp class<DM) → `DEBUFF_CAST_RULES`·
  *     `debuffCastGates.ts`가 담당.
- *   - drain_exp lower_prof(무기 숙련 감소) → 보류(경험치 감소만, Story 본문).
+ *   - drain_exp lower_prof(숙련 하향) → 사람 대상은 `debuffPlayerEffects.ts`의 `applyDebuffToPlayer`가 적용한다.
+ *     몬스터 대상은 옮기지 않았다(`castDebuff.ts`의 `applyDebuffToCreature`).
  *   - befuddle 몬스터 2차 봉쇄(LT_SPELL=MIN(9,dur)) → 몬스터 crt_spell이 읽지 않아 쓰지 않는다.
  *
  * ## 사람 대상 (pvp-spell-debuff-opening 스펙 §3.3 표)

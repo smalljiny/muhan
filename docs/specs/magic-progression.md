@@ -239,7 +239,7 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 - **아이템(scroll/potion/wand) delivery** → **#205 완료**([magic.md](magic.md) §아이템 경로 (delivery) 분기). 이 계층의 effect 순수 함수는 `delivery`를 받아 비CAST 분기(회복량·지속시간·손실량)를 낸다. 미이식 주문 6종은 연결되지 않았다.
 - **self-heal 마나 검사·소비**(D7) → 담당 이슈 미등록. **SFHEAL 일일 제한** → #106(D8).
 - **realm 성장 write 위치**: `realmGrowthAmount`는 순수 성장량 스칼라만 반환한다. 플레이어 시전의 write는 `applyRealmGrowth`와 핸들러의 저장 마킹이 담당한다(#122, D13). 몬스터 시전자의 `caster.realm[]` in-place write와 `markDirty` 연결은 이 계층에서 하지 않는다(담당 이슈 미등록). full-스냅샷 dirtyTracker의 last-write-wins와 충돌할 수 있는 부분은 연결할 때 조정한다.
-- **PvP 마법 사망과 숙련 손실**(`realm[n-5] -= profloss/(9-n)`) → 사망 처리 토픽이 담당한다. 이 계층의 realm 성장은 증가(+) write만 다룬다.
+- **영역 손실**(`realm[n-5] -= profloss/(9-n)`) → 사망·무사 도망·사람이 맞은 백치술에서 무기 숙련과 함께 줄어든다(#396). 기준은 [combat.md](combat.md) §무기 숙련의 하향이다. 이 계층의 realm 성장은 증가(+) write만 다룬다.
 - **PINVIS 해제**(시전할 때 caster의 투명 해제) → 플레이어 시전은 핸들러가 한다(#229 — 공격 주문·혼동·실명·공포·봉합구, [magic.md](magic.md) §투명 해제). 이 계층의 effect 순수 함수는 풀지 않고 몬스터 시전자는 해당 없다(flags가 immutable hex). PHIDDN 해제도 시전 핸들러가 한다(#247).
 
 ## 관련 문서
