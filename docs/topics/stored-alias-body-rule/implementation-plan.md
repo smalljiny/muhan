@@ -86,20 +86,21 @@ git diff --exit-code "$MB" -- data "$S/bank" "$S/family" "$S/repo" "$S/combat" "
   Refs #338
   ```
 
-### [ ] Story 2: 삭제에 맞는 거부 문구를 낸다
+### [x] Story 2: 삭제에 맞는 거부 문구를 낸다
 
 - **Type**: tdd
 - **Goal**: 삭제 해석에서 스키마가 거부한 이름은 없는 줄임말로 답한다(G3, 스펙 §3.2).
 - **Tasks**:
-  - [ ] T2.1 — Write a failing test for the delete message
+  - [x] T2.1 — Write a failing test for the delete message
     - `$C/commandLine/interpretAliasCommand.test.ts`: 삭제 이름이 바이트 폭 검사는 통과하지만 명령 스키마가 거부하는 입력에서 원문 문구를 확인한다. 입력란으로 그런 이름을 만들 수 없으면 `aliasDeleteCommandSchema`의 `safeParse`를 감시로 실패시켜 본다. 스키마를 고치지는 않는다.
-  - [ ] T2.2 — Use the not-found message for rejected delete names
+  - [x] T2.2 — Use the not-found message for rejected delete names
     - `$C/commandLine/interpretAliasCommand.ts`의 `interpretDelete`를 고친다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter client exec vitest run src/commandLine/interpretAliasCommand` exit 0
-  - [ ] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다. 회귀 확인용 사례는 구분해 적었다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter client exec vitest run src/commandLine/interpretAliasCommand` exit 0
+  - [x] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다. 회귀 확인용 사례는 구분해 적었다
+  - [x] P-F·P-L 통과
+- **Done**: 07d8cdeab4370026c80277c739310fa96d92b641
 - **Commit**: `fix(client): 줄임말 삭제의 거부 문구를 바로잡는다`
   ```
   삭제 이름을 스키마가 거부하면 정의할 수 없다는 문구가 나왔다.
