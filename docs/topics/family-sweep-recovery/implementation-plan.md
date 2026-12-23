@@ -58,24 +58,25 @@ git diff --exit-code "$MB" -- packages/client packages/shared data "$S/ops" "$S/
 
 ## Story List
 
-### [ ] Story 1: 끝나지 않는 점검을 포기하고 새로 시작한다
+### [x] Story 1: 끝나지 않는 점검을 포기하고 새로 시작한다
 
 - **Type**: tdd
 - **Goal**: 점검이 끝나지 않으면 셋째 차례가 포기를 알리고 새 점검을 시작하며, 포기한 점검은 아무것도 바꾸지 않는다(G1, G2, 스펙 §3.1).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for giving up a stuck sweep
+  - [x] T1.1 — Write failing tests for giving up a stuck sweep
     - 새 파일 `$S/ws/familySweep.stuck.test.ts`. 소속 행 읽기가 영영 끝나지 않는 점검에서 첫째와 둘째 차례는 알리고 건너뛰고, 셋째 차례는 포기를 알리고 새 점검이 거울을 정리한다. 새 점검도 멈추면 다시 셋째 차례에 포기한다.
     - 포기한 점검의 응답이 뒤늦게 오면 거울, 미확인 표시, 소속 행이 그대로다. 번호 읽기에서 멈춘 경우와 한 사람의 정리에서 멈춘 경우를 따로 본다. 뒤의 경우는 해체된 패거리의 행을 읽다가 멈춘 것이고, 그 행을 지우지 않는다.
     - 포기한 점검이 새 점검이 도는 동안 끝나도, 다음 차례가 새 점검과 겹쳐 돌지 않는다.
     - 포기한 뒤 `stop`하면 새 점검도 더는 바꾸지 않는다.
-  - [ ] T1.2 — Give up the stuck sweep in the scheduler
+  - [x] T1.2 — Give up the stuck sweep in the scheduler
     - `$S/ws/familySweep.ts`를 스펙 §3.1대로 고친다. `$S/ws/handlers/familyActor.ts`의 `reconcileActor`는 소속 행을 지우기 전에 `isCurrent`를 확인한다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ws/familySweep src/ws/handlers/familyActor` exit 0
-  - [ ] `git diff --exit-code "$MB" -- "$S/ws/familySweep.test.ts" "$S/ws/handlers/familyActor.reconcile.test.ts"` exit 0
-  - [ ] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다. 회귀 확인용 사례는 구분해 적었다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/ws/familySweep src/ws/handlers/familyActor` exit 0
+  - [x] `git diff --exit-code "$MB" -- "$S/ws/familySweep.test.ts" "$S/ws/handlers/familyActor.reconcile.test.ts"` exit 0
+  - [x] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다. 회귀 확인용 사례는 구분해 적었다
+  - [x] P-F·P-L 통과
+- **Done**: 01f02255ff2b3a5b249137b964d974d4109a30d5
 - **Commit**: `fix(server): 멈춘 패거리 소속 점검을 포기하고 새로 시작한다`
   ```
   DB 응답 하나가 오지 않으면 그 뒤의 점검을 모두 건너뛰어, 해체한 패거리의
