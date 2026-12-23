@@ -58,25 +58,26 @@ git diff --exit-code "$MB" -- data packages/client packages/shared/src/protocol 
 
 ## Story List
 
-### [ ] Story 1: 공통 실행 단계를 중립 모듈로 옮긴다
+### [x] Story 1: 공통 실행 단계를 중립 모듈로 옮긴다
 
 - **Type**: refactor
 - **Goal**: 대기 공유 기술 핸들러가 `ws/handlers/meleeSkill*.ts`에서 아무것도 가져오지 않는다(G1, 스펙 §3.1).
 - **Tasks**:
-  - [ ] T1.1 — Rename the shared execution module and its names
+  - [x] T1.1 — Rename the shared execution module and its names
     - `git mv`로 `$H/meleeSkillExecCommon.ts`를 `$H/skillExecCommon.ts`로, `$H/meleeSkillExecCommon.generic.test.ts`를 `$H/skillExecCommon.test.ts`로 옮긴다. 함수와 타입 이름은 스펙 §3.1 표대로 바꾸고 본문은 바꾸지 않는다. 타입 매개변수 기본값(D1)과 `skillAttacker`의 자리(D6)는 그대로 둔다.
-  - [ ] T1.2 — Move the creature strike step into its own module
+  - [x] T1.2 — Move the creature strike step into its own module
     - `$H/skillStrike.ts`를 만들어 `strikeCreature`와 `CreatureStrike`를 본문 그대로 옮긴다. `notifyWeaponGrowth`는 `$H/meleeSkillCreature.ts`에 남긴다.
-  - [ ] T1.3 — Update every import and comment that names the old module
+  - [x] T1.3 — Update every import and comment that names the old module
     - 가져오는 쪽과 `packages/server/src`의 주석을 모두 새 이름에 맞춘다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/skillExecCommon.test.ts src/ws/handlers/meleeSkill src/ws/handlers/turnCooldownSkill src/ws/meleeSkill` exit 0
-  - [ ] `grep -rnE 'meleeSkillExecCommon|startMeleeSkill|rejectMeleeSkill|respondMeleeSkill|PreparedMeleeSkill|MeleeSkillAttacker' packages/server/src --include='*.ts'` 출력 0줄(exit 1)
-  - [ ] `grep -nE "from '\./meleeSkill" packages/server/src/ws/handlers/turnCooldownSkill.ts packages/server/src/ws/handlers/skillExecCommon.ts packages/server/src/ws/handlers/skillStrike.ts` 출력 0줄(exit 1)
-  - [ ] `grep -rln 'export function strikeCreature' packages/server/src` 출력이 `packages/server/src/ws/handlers/skillStrike.ts` 한 줄이다(exit 0)
-  - [ ] `git diff -M "$MB"`에서 옮긴 함수의 본문은 식별자 이름만 다르다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/skillExecCommon.test.ts src/ws/handlers/meleeSkill src/ws/handlers/turnCooldownSkill src/ws/meleeSkill` exit 0
+  - [x] `grep -rnE 'meleeSkillExecCommon|startMeleeSkill|rejectMeleeSkill|respondMeleeSkill|PreparedMeleeSkill|MeleeSkillAttacker' packages/server/src --include='*.ts'` 출력 0줄(exit 1)
+  - [x] `grep -nE "from '\./meleeSkill" packages/server/src/ws/handlers/turnCooldownSkill.ts packages/server/src/ws/handlers/skillExecCommon.ts packages/server/src/ws/handlers/skillStrike.ts` 출력 0줄(exit 1)
+  - [x] `grep -rln 'export function strikeCreature' packages/server/src` 출력이 `packages/server/src/ws/handlers/skillStrike.ts` 한 줄이다(exit 0)
+  - [x] `git diff -M "$MB"`에서 옮긴 함수의 본문은 식별자 이름만 다르다
+  - [x] P-F·P-L 통과
+- **Done**: 10fc95e26ba53127883df10be7fac5f312457fee
 - **Commit**: `refactor(server): 직업 기술의 공통 실행 단계를 중립 모듈로 옮긴다`
   ```
   대기 공유 기술이 근접 기술 이름의 모듈에서 실행 단계와 타격 단계를

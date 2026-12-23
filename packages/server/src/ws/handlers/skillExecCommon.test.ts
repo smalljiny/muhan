@@ -12,6 +12,7 @@ import {
   type SkillExecAttacker,
   type PreparedSkill,
 } from './skillExecCommon.js'
+import type { TurnCooldownResultEvent } from './turnCooldownSkillEvents.js'
 import { strikeCreature } from './skillStrike.js'
 import { ACTOR, CARRY, NOW, thief, tough } from './meleeSkillCreature.testutil.js'
 
@@ -19,7 +20,8 @@ import { ACTOR, CARRY, NOW, thief, tough } from './meleeSkillCreature.testutil.j
  * 직업 기술 실행 공통 단계의 일반화(turn-cooldown-skills D14, Story 4).
  *
  * 근접 기술 밖의 명령 타입(`skill:turnCooldown`)으로 준비값을 지어 공통 단계를 직접 부른다 — 투명 해제 원인 인자,
- * 원인 생략 시 기본값 `'skill'` 보존, 임의 `ServerEvent` 결과 응답, 몬스터 타격 단계(`strikeCreature`) export를 본다.
+ * 원인 생략 시 기본값 `'skill'` 보존, 기술 결과 이벤트 응답(다른 이벤트는 타입 오류), 몬스터 타격 단계
+ * (`strikeCreature`) export를 본다.
  * 근접 기술 동작 불변은 기존 근접 기술 테스트가 수정 없이 통과하는 것으로 본다.
  */
 
@@ -74,7 +76,7 @@ function arrange(over: { readonly invisible?: boolean } = {}): Arranged {
   return { h, deps, creature, attacker: startSkill(prepared) }
 }
 
-const turnResult = (died: boolean): ServerEvent => ({
+const turnResult = (died: boolean): TurnCooldownResultEvent => ({
   type: 'skill:turnCooldownResult',
   skill: 'turn',
   target: { instanceId: '1:c0', name: '고블린' },
@@ -115,7 +117,7 @@ describe('releaseSkillInvisibility — 해제 원인 인자', () => {
   })
 })
 
-describe('respondSkill — ServerEvent 결과', () => {
+describe('respondSkill — 기술 결과 이벤트', () => {
   it('skill:turnCooldownResult를 결과로 받아 [...lead, result, character:stats, ...tail]을 돌려준다', () => {
     const { deps, h, attacker } = arrange()
     releaseSkillInvisibility(deps, attacker, 'turnCooldown')
@@ -144,6 +146,21 @@ describe('respondSkill — ServerEvent 결과', () => {
     const events = respondSkill(deps, attacker, turnResult(false)) as readonly ServerEvent[]
 
     expect(events.map((e) => e.type)).toEqual(['skill:turnCooldownResult', 'character:stats'])
+  })
+
+  it('기술 결과가 아닌 서버 이벤트는 타입 오류다(런타임은 거르지 않는다)', () => {
+    const { deps, attacker } = arrange({ invisible: false })
+    registerSkillState(deps, attacker)
+    const other = {
+      type: 'error',
+      code: 'internal',
+      message: '기술 결과 아님',
+    } as const satisfies ServerEvent
+
+    // @ts-expect-error — `result`는 두 기술의 결과 이벤트만 받는다.
+    const events = respondSkill(deps, attacker, other) as readonly ServerEvent[]
+
+    expect(events.map((e) => e.type)).toEqual(['error', 'character:stats'])
   })
 })
 

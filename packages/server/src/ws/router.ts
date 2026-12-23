@@ -227,6 +227,7 @@ export interface GameCommandDeps {
   readonly selfBuff?: SelfBuffHandlerDeps
   /** 직업 전투 기술 묶음 — 기습·교란·맹공·차기(skill:melee)가 쓴다. 근접 공격 deps 그대로다(D13). */
   readonly meleeSkill?: AttackHandlerDeps
+  /** 직업 대기 공유 기술 묶음 — 혈도봉쇄·독살포·방혼술·흡성대법(skill:turnCooldown)이 쓴다. 근접 공격 deps 그대로다. */
   readonly turnCooldownSkill?: AttackHandlerDeps
   /** 설정·해제 명령 두 개(character:setOption·character:clearOption, #198)와 줄임말 명령 세 개(alias:*)가 같은 deps를 쓴다. */
   readonly options?: OptionsHandlerDeps

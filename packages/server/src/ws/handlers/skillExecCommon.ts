@@ -23,13 +23,18 @@ import { writeBackVitals } from './attackCommon.js'
  *   `attacker.state`의 최신 등록 상태를 쓴다.
  * - 재조립 carry는 지금 등록된 상태에서 잇는다 — 첫 재조립이면 사전 단계의 `registered`와 같은 상태(또는 투명
  *   해제가 그것을 재조립한 상태)이고, 미등록(첫 사용)이면 문서 값으로 시작한다(`attack.ts` (8)과 같다).
- * - 명령 타입 `C`(기본값 근접 기술)·투명 해제 원인(기본값 `'skill'`)·`ServerEvent` 결과로 일반화해 대기 공유
- *   기술도 같은 단계를 쓴다 — 근접 기술 동작은 바뀌지 않는다(turn-cooldown-skills D14).
+ * - 명령 타입 `C`(기본값 근접 기술)·투명 해제 원인(기본값 `'skill'`)을 일반화하고 결과는 `SkillResultEvent`로
+ *   받아 대기 공유 기술도 같은 단계를 쓴다 — 근접 기술 동작은 바뀌지 않는다(turn-cooldown-skills D14).
  */
 
 export type MeleeSkillCommand = Extract<ClientCommand, { type: 'skill:melee' }>
 /** 공통 단계가 명령에서 읽는 것은 상관 id뿐이다. */
 export type SkillCommand = { readonly id?: string | undefined }
+/** 응답 함수가 받는 결과 — 근접 기술과 대기 공유 기술의 결과 이벤트뿐이다. */
+export type SkillResultEvent = Extract<
+  ServerEvent,
+  { type: 'skill:meleeResult' | 'skill:turnCooldownResult' }
+>
 
 /**
  * 사전 단계를 통과한 준비값 — 근접 기술(몬스터·사람)과 대기 공유 기술 실행이 공유한다.
@@ -161,7 +166,7 @@ export function isMaleAttacker(attacker: SkillExecAttacker): boolean {
 export function respondSkill<C extends SkillCommand = MeleeSkillCommand>(
   deps: AttackHandlerDeps,
   attacker: RegisteredSkillAttacker<C>,
-  result: ServerEvent,
+  result: SkillResultEvent,
   tail: readonly ServerEvent[] = [],
 ): ServerEvent | readonly ServerEvent[] {
   const { actor, command, now } = attacker.prepared

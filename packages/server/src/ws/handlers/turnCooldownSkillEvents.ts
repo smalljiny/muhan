@@ -18,10 +18,10 @@ export type TurnCooldownResultEvent = Extract<ServerEvent, { type: 'skill:turnCo
 export type TurnCooldownObservedEvent = Extract<ServerEvent, { type: 'skill:turnCooldownObserved' }>
 
 /** 와이어 대상 — 몬스터뿐이다. */
-export type TurnCooldownTarget = TurnCooldownResultEvent['target']
+export type TurnCooldownWireTarget = TurnCooldownResultEvent['target']
 
 /** 몬스터 대상 — 죽은 뒤에도 "방금 지목한 그 개체"의 식별자를 싣는다. */
-export function turnCooldownTarget(creature: CreatureInstance): TurnCooldownTarget {
+export function turnCooldownTarget(creature: CreatureInstance): TurnCooldownWireTarget {
   return { instanceId: creature.instanceId, name: creature.name }
 }
 
@@ -33,7 +33,7 @@ export function wireDamage(resolution: TurnCooldownResolution): number {
 /** 두 이벤트 공통 필드(skill·target·outcome·damage·died). */
 function outcomeFields(
   skill: TurnCooldownSkill,
-  target: TurnCooldownTarget,
+  target: TurnCooldownWireTarget,
   resolution: TurnCooldownResolution,
   died: boolean,
 ) {
@@ -43,7 +43,7 @@ function outcomeFields(
 /** 본인 결과 — 상태 이벤트라 correlationId를 싣지 않는다. */
 export function buildTurnCooldownResult(
   skill: TurnCooldownSkill,
-  target: TurnCooldownTarget,
+  target: TurnCooldownWireTarget,
   resolution: TurnCooldownResolution,
   died: boolean,
 ): TurnCooldownResultEvent {
@@ -54,7 +54,7 @@ export function buildTurnCooldownResult(
 export function buildTurnCooldownObserved(
   skill: TurnCooldownSkill,
   actor: ActorRef,
-  target: TurnCooldownTarget,
+  target: TurnCooldownWireTarget,
   resolution: TurnCooldownResolution,
   died: boolean,
 ): TurnCooldownObservedEvent {
