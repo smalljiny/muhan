@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { dbErrorLine, errorMessage, EXIT_FAILURE } from './opsOutput.js'
+import { containsConnectionScheme, dbErrorLine, errorMessage, EXIT_FAILURE } from './opsOutput.js'
 
 describe('opsOutput', () => {
   it('env·DB 실패 종료 코드는 2다', () => {
@@ -206,6 +206,18 @@ describe('opsOutput', () => {
 
     expect(result).not.toMatch(/ops|my|s3|cret/)
     expect(result).toBe(`DB 오류: ${line}`)
+  })
+
+  it.each([
+    { text: 'mongodb://h', found: true },
+    { text: 'mongodb+srv://h', found: true },
+    { text: '앞 MongoDB+SRV://h', found: true },
+    { text: '', found: false },
+    { text: 'mongodb:/h', found: false },
+    { text: 'mongodb+x://h', found: false },
+    { text: '나래', found: false },
+  ])('containsConnectionScheme은 거듭 불러도 $text에 $found를 준다', ({ text, found }) => {
+    expect([1, 2, 3].map(() => containsConnectionScheme(text))).toEqual([found, found, found])
   })
 
   it.each(['연결이 끊겼습니다: 시간 초과', "ENOENT: open 'C:\\srv\\안건.txt'"])(

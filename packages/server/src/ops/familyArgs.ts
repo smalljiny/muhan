@@ -6,6 +6,7 @@ import {
   FAMILY_SUBSIDY_UNITS_MAX,
   familyNameSchema,
 } from 'shared'
+import { containsConnectionScheme } from './opsOutput.js'
 
 /**
  * `ops:family`의 사용법과 인자 검증. DB 없이 알 수 있는 것만 보므로 연결하기 전에 부른다
@@ -47,9 +48,22 @@ export const parseFamilyId = (raw: string): number =>
 export const parseSubsidy = (raw: string): number =>
   parseInteger(raw, '보조금은', 0, FAMILY_SUBSIDY_UNITS_MAX)
 
+/** 이름 자리에 잘못 넣은 접속 문자열을 거부한다. 비밀번호가 들어 있을 수 있어 넣은 값을 찍지 않는다. */
+function rejectConnectionString(raw: string): void {
+  if (containsConnectionScheme(raw)) reject('이름 자리에 접속 문자열을 넣을 수 없습니다')
+}
+
+/** 접속 문자열은 대부분 길이 제한도 넘으므로 형식보다 먼저 본다. */
 export function parseFamilyName(raw: string): string {
+  rejectConnectionString(raw)
   if (familyNameSchema.safeParse(raw).success) return raw
   return reject(
     `이름은 공백·금지 문자가 없는 ${String(FAMILY_NAME_MAX_BYTES)}바이트 이하여야 하고 ${FAMILY_DISSOLVED_BOSS}는 쓸 수 없습니다`,
   )
+}
+
+/** 접속 문자열인지만 본다. 그런 캐릭터가 있는지는 연결한 뒤에 본다. */
+export function parseBossName(raw: string): string {
+  rejectConnectionString(raw)
+  return raw
 }

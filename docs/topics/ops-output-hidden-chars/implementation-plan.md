@@ -57,23 +57,24 @@ git diff --name-only HEAD -- data packages/port packages/shared packages/client
 
 ## Story List
 
-### [ ] Story 1: 오류 줄의 숨은 문자를 드러낸다
+### [x] Story 1: 오류 줄의 숨은 문자를 드러낸다
 
 - **Type**: tdd
 - **Goal**: `maskedMessage`를 거친 줄에 숨은 문자가 그대로 나오지 않는다(G1, 스펙 §3.1).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for hidden characters in the three lines
+  - [x] T1.1 — Write failing tests for hidden characters in the three lines
     - 스펙 §3.4의 네 문자와, 접속 문자열과 섞인 경우, 그대로여야 하는 한글과 역슬래시 경로를 본다.
-  - [ ] T1.2 — Escape hidden characters after masking
+  - [x] T1.2 — Escape hidden characters after masking
     - `packages/server/src/ops/opsOutput.ts`의 `maskedMessage`만 고친다. 순서는 스펙 D1이다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] `DB 오류:`, `대상 DB:`, `파일을 읽을 수 없습니다:` 줄마다 ESC가 `\u001b`로 나온다는 단언이 있다
-  - [ ] 비밀번호 안에 숨은 문자가 있어도 비밀번호의 조각이 남지 않는다는 단언이 있다
-  - [ ] 한글 문구와 역슬래시가 든 경로가 그대로 나온다는 단언이 있다
-  - [ ] `opsOutput.test.ts`의 기존 단언이 바뀌지 않았다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] `DB 오류:`, `대상 DB:`, `파일을 읽을 수 없습니다:` 줄마다 ESC가 `\u001b`로 나온다는 단언이 있다
+  - [x] 비밀번호 안에 숨은 문자가 있어도 비밀번호의 조각이 남지 않는다는 단언이 있다
+  - [x] 한글 문구와 역슬래시가 든 경로가 그대로 나온다는 단언이 있다
+  - [x] `opsOutput.test.ts`의 기존 단언이 바뀌지 않았다
+  - [x] P-F·P-L 통과
+- **Done**: 02c941d535da0a55f3ae392f6836ce8ab25e2253
 - **Commit**: `fix(server): 운영 명령의 오류 줄에서 숨은 문자를 드러낸다`
   ```
   Refs #404

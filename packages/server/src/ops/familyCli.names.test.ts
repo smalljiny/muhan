@@ -110,6 +110,13 @@ describe('ops:family가 찍는 이름', () => {
       out: [`${TITLE} (해체) — 두목 ${OLD_BOSS.shown}, 보조금 10만 냥, 인원 0명, 신청 0명`],
     },
     {
+      name: 'list의 접속 문자열처럼 생긴 저장된 이름',
+      argv: ['list'],
+      state: { families: [{ ...STORED, name: 'mongodb://a' }] },
+      code: 0,
+      out: [`1. mongodb://a — 두목 ${OLD_BOSS.shown}, 보조금 10만 냥, 인원 0명, 신청 0명`],
+    },
+    {
       name: 'show',
       argv: ['show', '1'],
       code: 0,
@@ -221,16 +228,20 @@ describe('ops:family가 찍는 이름', () => {
   it.each([
     { name: 'create', id: 2, argv: [...CREATE, '--yes'] },
     { name: 'boss', id: 1, argv: [...BOSS, '--yes'] },
-  ])('$name의 소속 경합 거부는 두 자리 모두 드러낸다', async ({ id, argv }) => {
+  ])('$name의 소속 경합 거부는 괄호 안에만 이름을 드러낸다', async ({ id, argv }) => {
     const { printed } = await run(argv, { raced: true })
 
     expect(printed).toEqual({
       code: 1,
       out: [],
       err: [
-        `두목이 그 사이 다른 패거리에 들어가 소속을 넣지 못했습니다(${NEW_BOSS.shown}). 정리한 뒤 boss ${String(id)} ${NEW_BOSS.shown} --yes를 실행하세요`,
+        `두목이 그 사이 다른 패거리에 들어가 소속을 넣지 못했습니다(${NEW_BOSS.shown}). 정리한 뒤 같은 두목 이름으로 boss ${String(id)} <두목> --yes를 실행하세요`,
       ],
     })
+    const [, command] = printed.err.join('\n').split('정리한 뒤')
+    expect(command).toContain(`boss ${String(id)} `)
+    expect(command).not.toContain(NEW_BOSS.raw)
+    expect(command).not.toContain(NEW_BOSS.shown)
   })
 
   it('create는 원래 이름으로 찾고 저장한다', async () => {

@@ -5,9 +5,11 @@ export const EXIT_FAILURE = 2
 
 const MASK = '<접속 문자열>'
 
-/** 스킴이 시작하는 자리마다 메시지를 나눈다. 스킴의 대소문자는 가리지 않는다. */
-const SCHEME_START = /(?=mongodb(?:\+srv)?:\/\/)/i
-const SCHEME = /^mongodb(?:\+srv)?:\/\//i
+/** 접속 문자열의 스킴. 대소문자는 가리지 않는다. 아래 두 정규식도 이 모양을 쓴다. */
+const ANY_SCHEME = /mongodb(?:\+srv)?:\/\//i
+/** 스킴이 시작하는 자리마다 메시지를 나눈다. */
+const SCHEME_START = new RegExp(`(?=${ANY_SCHEME.source})`, 'i')
+const SCHEME = new RegExp(`^${ANY_SCHEME.source}`, 'i')
 
 /** 스킴 뒤에 가릴 것이 없는 모양 — 공백이나 끝, 또는 닫는 따옴표와 그 뒤의 공백·구두점·끝. */
 const NOTHING_TO_MASK = /^(?:["'](?:[\s,.;:)\]}]|$)|\s|$)/
@@ -36,6 +38,9 @@ function maskSegment(segment: string): string {
 function maskConnectionStrings(message: string): string {
   return message.split(SCHEME_START).map(maskSegment).join('')
 }
+
+/** 문자열 안 어디든 접속 문자열의 스킴이 있는지 본다. */
+export const containsConnectionScheme = (text: string): boolean => ANY_SCHEME.test(text)
 
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)

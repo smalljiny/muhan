@@ -156,7 +156,7 @@ describe('runFamilyCli 창설·두목 지정 (integration)', () => {
 
       expect(result.code).toBe(1)
       expect(result.err).toEqual([
-        '두목이 그 사이 다른 패거리에 들어가 소속을 넣지 못했습니다(가람). 정리한 뒤 boss 1 가람 --yes를 실행하세요',
+        '두목이 그 사이 다른 패거리에 들어가 소속을 넣지 못했습니다(가람). 정리한 뒤 같은 두목 이름으로 boss 1 <두목> --yes를 실행하세요',
       ])
       expect((await cli.repo.findMembership('c-garam'))?.familyId).toBe(2)
     })
