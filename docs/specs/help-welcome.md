@@ -7,7 +7,7 @@
 두 명령 모두 부수효과가 없는 조회다. 성공하면 본인에게 `info:result` 1건을 보내고, 거부하면 `error{rule_rejected, 원문}`으로 답한다. 관찰 통지는 없다(원본도 다른 사람에게 알리지 않는다). 실명·은신·방 검사가 없다.
 
 - 와이어는 기존 `info:query`의 action `help`·`welcome`과 `info:result`의 같은 이름 결과 둘이다(정보 명령 action 확장 규칙, [`info-commands.md`](info-commands.md)).
-- 문서 본문은 문구 틀이 아니라 데이터라 서버가 줄 배열로 싣는다. 클라이언트 번들에 넣지 않는다.
+- 문서 본문은 문구 틀이 아니라 데이터라 서버가 줄 배열로 싣는다. 클라이언트 번들에 넣지 않는다. 문구를 클라이언트가 만드는 정보 명령의 원칙([`info-commands.md`](info-commands.md) W7)에 대한 예외다.
 - 명령 주제는 클라이언트가 기존 동사 해석(`resolveVerbEntry`)으로 고른 handler 이름을 함께 보내고, 서버가 handler → 원본 명령 번호 표 `HELP_COMMAND_NO`로 문서를 고른다.
 
 ### 모듈
@@ -99,7 +99,7 @@ info:result { action: 'welcome', lines: string[≤200] (각 ≤200자) }
 
 ### 주술 주제 (`matchHelpSpell`)
 
-`SPELL_CATALOG`(spellNo 순 = 원본 spllist 순)을 차례로 돌며 `koreanName === topic`이면 그 주술을, 없으면 `koreanName.startsWith(topic)`인 첫 주술을 고른다. 원본 `str_compare`는 접두 일치마다 입력 길이를 돌려줘 더 깊은 일치가 생기지 않으므로, 원본도 완전 일치 우선·첫 접두다. 모호 거부(c4:193-198)는 원본에서 주석 처리되어 있어 거부하지 않는다. 시전용 `matchSpellName`은 접두가 둘 이상이면 거부해 재사용하지 않는다. 빈 주제는 모든 이름의 접두라 순서 1에서 먼저 끝난다.
+`SPELL_CATALOG`(spellNo 순 = 원본 spllist 순)을 차례로 돌며 `koreanName === topic`이면 그 주술을, 없으면 `koreanName.startsWith(topic)`인 첫 주술을 고른다. 원본 `str_compare`는 접두 일치마다 입력 길이를 돌려줘 더 깊은 일치가 생기지 않으므로, 원본도 완전 일치 우선·첫 접두다. 모호 거부(c4:193-198)는 원본에서 주석 처리되어 있어 거부하지 않는다. 시전용 `matchSpellName`은 접두가 둘 이상이면 거부해 재사용하지 않는다. 빈 주제는 모든 이름의 접두라 함수가 바로 `null`을 돌려준다. `resolveHelpDoc`은 순서 1에서 먼저 목차로 보내므로 여기까지 오지 않는다.
 
 ### 환영
 
@@ -146,7 +146,7 @@ info:result { action: 'welcome', lines: string[≤200] (각 ≤200자) }
 | `packages/port/convertHelp.test.js` | 문서 수 145·53·4, 줄 수(`welcome` 121·`help.120` 147), CR 제거, 탭 보존, U+FFFD 없음, 상한, 키 순서, 결정성, 커밋본 일치, 잘못된 바이트·중복 번호 throw |
 | `shared/src/protocol/helpDocs.test.ts` | 명령 수락·거부, 결과 상한 거부, 대표 cmdno(원본 줄 주석), 키 수 175 |
 | `client/src/commandLine/helpCommandNo.crosscheck.test.ts` | 동사 표 handler 집합 = `HELP_COMMAND_NO` 키 집합 |
-| `server/src/help/helpCorpus.test.ts` | 커밋본이 경계 스키마 통과, 잘못된 파일 throw, 보관 객체 동일 |
+| `server/src/help/helpCorpus.test.ts` | 커밋본이 경계 스키마 통과, 잘못된 파일 throw, 보관 객체 동일, 첫 읽기 실패는 보관하지 않고 다음 호출이 다시 읽음 |
 | `server/src/help/helpLookup.test.ts` | 원본 줄 주석을 단 판정 대조 표 — 순서 1-6, 문서 없는 cmdno·주술 전부, 프로토타입 키, 완전 일치·첫 접두 경계 |
 | `server/src/help/helpLookup.property.test.ts` | 임의 topic·handler의 `runHelp` 응답이 `serverEventSchema`를 통과하는 결과이거나 `HELP_MESSAGES` 문구의 거부 |
 | `server/src/ws/handlers/infoCommand.help.test.ts` | 결과에 상관 키 없음, 거부의 id 반향, 라이브 없음·로더 실패 → `error{internal}`, 상태 불변 |
@@ -160,7 +160,7 @@ info:result { action: 'welcome', lines: string[≤200] (각 ≤200자) }
 |---|---|
 | D1 범위: #347 가운데 `도움말`·`?`·`환영`만 | 다섯 동사의 데이터 원천이 정적 문서·비동기 캐릭터 조회·안건 문서·대화 파일로 다르고 각각 따로 배포된다. 도움말·환영은 선행 결정이 없고 composer를 쓰지 않는다 |
 | D2 와이어: `info:query` action `help`·`welcome`과 `info:result` 결과 둘 | 정보 명령 action 확장 규칙. `info:result`가 이미 pre-wrap·오류 해제·전투 로그 표에 있어 새 이벤트 type이 필요 없다 |
-| D3 문서 본문은 서버가 줄 배열로 싣는다 | 문서는 문구 틀이 아니라 데이터다(봐 결과의 `description` 선례). 약 60KB를 클라이언트 번들에 넣지 않는다 |
+| D3 문서 본문은 서버가 줄 배열로 싣는다 | 문서는 문구 틀이 아니라 데이터다(봐 결과의 `description` 선례). 약 60KB를 클라이언트 번들에 넣지 않는다. [`info-commands.md`](info-commands.md) W7(문구는 클라이언트)의 예외다 |
 | D4 자원 변환: `convertHelp.js` → `data/help/help.json`, 생성물 커밋, 재생성 일치 테스트 | 월드 데이터(`convertWorld.js` → `data/world`)와 같은 경로. 런타임에 EUC-KR 원본을 읽지 않는다 |
 | D5 명령 주제: 클라이언트가 `resolveVerbEntry`로 고른 handler를 싣고 서버가 번호 표로 문서를 고른다 | 동사 표와 해석의 단일 소유자는 클라이언트이고 help의 명령 일치 규칙이 `resolveVerbEntry`와 같다. 서버 사본이나 표 이전은 범위에 비해 크다 |
 | D6 번호 표 위치: `protocol/helpDocs.ts`, 배럴 노출 | 서버 판정과 클라이언트 교차 검사가 함께 쓸 수 있는 유일한 공통 위치다 |

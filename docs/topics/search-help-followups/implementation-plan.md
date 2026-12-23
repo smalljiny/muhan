@@ -107,22 +107,23 @@ git diff --exit-code "$MB" -- data packages/shared packages/client "$S/ws/hideCo
   Refs #371
   ```
 
-### [ ] Story 3: 도움말 조회의 빈 주제를 막는다
+### [x] Story 3: 도움말 조회의 빈 주제를 막는다
 
 - **Type**: tdd
 - **Goal**: 빈 주제는 어느 주술과도 맞지 않고, 자원 읽기는 실패 뒤 다시 시도된다(G3, G4, 스펙 §3.3).
 - **Tasks**:
-  - [ ] T3.1 — Write tests for the empty topic and the corpus retry
+  - [x] T3.1 — Write tests for the empty topic and the corpus retry
     - `$S/help/helpLookup.test.ts`: `matchHelpSpell('')`이 `null`이다.
     - `$S/help/helpCorpus.test.ts`: 첫 읽기만 실패시키면 첫 호출은 throw하고, 두 번째 호출은 자원을 돌려주며, 세 번째 호출은 같은 객체다. 모듈을 새로 불러 다른 테스트가 보관한 값의 영향을 받지 않게 하고, 끝나면 감시를 되돌린다. 이 사례는 고치기 전에도 통과하는 회귀 확인용이다.
-  - [ ] T3.2 — Return null for an empty help topic
+  - [x] T3.2 — Return null for an empty help topic
     - `$S/help/helpLookup.ts`의 `matchHelpSpell`에 방어를 두고, 호출 전에 걸러야 한다는 주석을 고친다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/help` exit 0
-  - [ ] 빈 주제 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다. 재시도 테스트는 회귀 확인용으로 구분해 적었다
-  - [ ] 재시도 테스트가 실패를 보관하도록 잠시 바꾼 코드에서 실패한 기록이 로컬 폴더에 있다. 바꾼 코드는 되돌렸다(P-F 통과)
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/help` exit 0
+  - [x] 빈 주제 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다. 재시도 테스트는 회귀 확인용으로 구분해 적었다
+  - [x] 재시도 테스트가 실패를 보관하도록 잠시 바꾼 코드에서 실패한 기록이 로컬 폴더에 있다. 바꾼 코드는 되돌렸다(P-F 통과)
+  - [x] P-F·P-L 통과
+- **Done**: b68c5093a8342b7fb6f3ce238a0a61440ed35a40
 - **Commit**: `fix(server): 도움말의 빈 주제는 어느 주술과도 맞지 않는다`
   ```
   matchHelpSpell('')이 첫 주술을 돌려주었다. 지금 호출 경로는 빈 주제를 먼저
