@@ -111,7 +111,7 @@ SIGTERM/SIGINT를 받으면 `index.ts`의 `gracefulShutdown`이 각 단계를 �
    - 이렇게 해서 서버 종료가 클라이언트 주도 drop으로 잘못 판정되고 referenced grace 타이머가 걸리는 일을 막는다.
 2. **`worldClock.stop()`** — 월드 틱을 멈춘다. 새 게임 이벤트가 들어오지 않게 하고 referenced interval을 해제한다. 이어서 패거리 표 갱신과 소속 점검을 멈춘다. 진행 중이던 점검도 더는 거울을 바꾸지 않는다([`family-guild.md`](family-guild.md)).
 3. **`app.wsShutdown.converge()`** (1차) — `listBindings` 스냅샷의 모든 바인딩을 `resolveDisconnect(binding, 'shutdown')`로 일괄 종결한다.
-   - `SessionLifecyclePort.onSessionEnd`가 바인딩마다 정확히 1회 호출된다. 지금은 no-op이고, 실제 save 포트가 머지되면 저장을 한다.
+   - `SessionLifecyclePort.onSessionEnd`가 바인딩마다 정확히 1회 호출된다. 프로덕션 어댑터는 캐릭터를 마킹한 뒤 라이브 엔트리와 방 점유를 해제한다([`session-lifecycle.md`](./session-lifecycle.md)). 실제 쓰기는 7의 flush가 한다.
    - grace/idle 타이머도 clear한다.
 4. **`await app.close()`** — `@fastify/websocket` preClose가 남은 소켓을 닫는다. 1의 플래그 덕분에 link-dead 상태를 거치지 않고 닫힌다.
 5. **`app.wsShutdown.converge()`** (2차) — late 바인딩을 한 번 더 일괄 종료한다.
@@ -122,7 +122,7 @@ SIGTERM/SIGINT를 받으면 `index.ts`의 `gracefulShutdown`이 각 단계를 �
    - 은행·우편·메모·게시판·투표·사용자정보·패거리(사람·번호)·이혼 조회 레인이 대상이다. `collectCommandLanes`가 조립된 명령 묶음에서 모은다. 새 명령의 레인이 목록에서 빠지면 `ws/commandLanes.test.ts`가 실패한다.
    - 한 레인의 작업이 다른 레인에 작업을 넣을 수 있으므로, 모든 레인이 함께 빈 것을 볼 때까지 되풀이한다.
    - 제한은 5초(`COMMAND_LANE_WAIT_MS`)다. 넘으면 남은 레인의 이름과 작업이 있는 키 수를 경고 한 번에 남기고 다음 단계로 간다.
-   - 세션이 이미 종결됐으므로 남은 명령은 접속을 끊은 사람의 명령과 같은 길로 끝난다. 이미 돌던 명령은 쓰기나 되돌리기를 마친다. 차례를 기다리던 명령은 라이브 캐릭터가 없어 아무것도 쓰지 않고 끝난다.
+   - 세션이 이미 종결됐으므로 남은 명령은 접속을 끊은 사람의 명령과 같은 길로 끝난다. 이미 쓰기를 시작한 명령은 그 쓰기와 되돌리기를 마친다. 쓰기 전에 라이브 캐릭터를 다시 확인하는 명령은 쓰지 않고 끝난다. 차례를 기다리던 명령은 라이브 캐릭터가 없어 아무것도 쓰지 않고 끝난다.
 7. **`saveEngine.shutdown()` → `conn.close()` → `process.exit(0)`** — 남은 dirty를 force-flush하고 DB 연결을 닫는다. 6에서 명령이 마킹한 변경도 여기에 실린다.
 
 1~5가 throw해도 6을 실행하고, 7의 flush와 close는 `finally`에 둔다. 그래서 converge나 `app.close`, 레인 대기가 throw해도 `saveEngine.shutdown()` force-flush는 반드시 실행된다. 오류는 호출자에게 전달되고, 앞 단계와 레인 대기가 모두 던지면 앞 단계의 오류를 고른다. 저장이 던지면 연결을 닫지 않고 저장 오류를 전달한다. `converge`는 바인딩마다 try/catch로 격리한다(`logConvergeFailure`). 바인딩 하나의 종결이 실패해도 나머지 종료 처리나 상위 flush는 멈추지 않는다. finally와 바인딩별 격리라는 이 이중 방어가 #56 유형의 결함, 곧 shutdown 연결 코드가 flush를 건너뛰는 경로가 다시 생기지 않게 막는다.
@@ -145,9 +145,7 @@ SIGTERM/SIGINT를 받으면 `index.ts`의 `gracefulShutdown`이 각 단계를 �
   - 나머지 실제 슬롯은 후속 소비 토픽이 붙인다. 몬스터 큐·스폰(#68), 저빈도 `update_*` 게임시간 주야, moonstone 등이 여기에 해당한다.
 - **소켓 ping/pong 정책 불변** — `ws/heartbeat`는 타이머 주입 seam만 `clock`으로 통일한다. 생존 판정 로직(미스 카운터, `maxMissed`, `terminate`)은 E3에서 확정한 그대로다.
 - **#51(ctx.heartbeat 타이머 단일 소유권) 범위 밖** — 이 토픽은 타이머 *주입 seam*만 통일했다. 소유권 리팩터는 별도 작업에서 끝났다. 이제 `ctx.heartbeat`는 하트비트 매니저를 담고, `cleanupConnection`은 `stop()`을 부른다([`transport-protocol.md`](./transport-protocol.md) §전송 연결·§하트비트).
-- **레인 대기가 보호하지 않는 것** — 강제 종료(SIGKILL)와 크래시, 레인을 쓰지 않는 비동기 작업(로그인, 캐릭터 생성), 5초 안에 끝나지 않은 명령은 중간에서 끊길 수 있다. 5초는 6단계에만 걸린다. `app.close()`와 `saveEngine.shutdown()`에는 시간 제한이 없다.
-- **실 save 포트 연결 없음** — `SessionLifecyclePort`는 no-op으로 남는다. shutdown 정리 경로가 포트를 바인딩마다 정확히 1회 호출한다는 점만 확정한다. 실제 저장 어댑터는 라이브 월드 캐릭터가 생기는 후속 에픽(E4/E5)이 담당한다.
-- **월드 상태 flush 경계는 세션 종료 포트까지** — 라이브 캐릭터의 방 위치 같은 월드 쪽 상태가 아직 없다(E4-1b/E2). 그래서 shutdown 정리는 세션 종료 포트 호출까지만 한다. 월드 상태 flush 경계는 E4-1b 이후 다시 검토한다.
+- **레인 대기가 보호하지 않는 것** — 강제 종료(SIGKILL)와 크래시, 레인을 쓰지 않는 비동기 작업(로그인, 캐릭터 생성, 접속 때의 메모 전달과 패거리 소속 정리, 진행 중이던 소속 점검 등), 5초 안에 끝나지 않은 명령은 중간에서 끊길 수 있다. 5초는 6단계에만 걸린다. `app.close()`는 닫기에 답하지 않는 소켓이 있으면 `ws` 기본값인 30초까지 걸리고, `saveEngine.shutdown()`에는 시간 제한이 없다.
 
 ## 관련 문서
 
