@@ -27,6 +27,7 @@
 | server domain | `mail/mailStore.ts` | `MailStore` 계약과 `createMailStore(mails, characters)` — 우편 저장소와 이름 조회를 한 묶음으로 둔다 |
 | server domain | `mail/mailGates.ts` | 순수 동기 게이트(우체국·받는 사람 인자) |
 | server domain | `mail/mailService.ts` | 저장소가 필요한 단계(받는 사람 존재·상한 둘·저장·읽기·지우기) |
+| server domain | `mail/senderName.ts` | `toSenderName` — 저장된 보낸이 이름의 송출 정리. 메모와 함께 쓴다([`growth-personal-commands.md`](growth-personal-commands.md) §메모) |
 | server ws | `ws/handlers/mail.ts`·`ws/mailDeps.ts` | 핸들러, 우편 전용 직렬 레인 조립 |
 | server ws | `ws/mailNoticeWiring.ts`·`ws/worldNoticeWiring.ts` | 접속 편지 알림(`withMailNotice`)과 그 연결 |
 | server ws | `ws/liveWorldWiringBundle.ts`·`ws/liveWorldWiring.ts`·`ws/commandRegistryDeps.ts`·`ws/router.ts` | `mailStore` 패스스루와 명령 등록 |
@@ -148,7 +149,7 @@
 | `mail:deleted` | — | "편지가 삭제되었습니다." |
 | `mail:waiting` | — | "*** 우체국에 편지가 와있습니다." |
 
-`mail:letters.sender`는 1~64자(코드 포인트)이고 이름 금지 문자가 없어야 한다. 편지 `lines`는 1~40줄이며 줄은 `mailLineSchema`(금지 문자 없음·79바이트 이하)를 통과해야 한다. 그래서 서버는 저장된 값을 그대로 싣지 않고 `readMail`의 송출 정규화를 거친다: 각 줄에서 `stripForbiddenChatChars`로 금지 문자를 지우고(앞뒤 공백 보존) `truncateLegacyBytes`로 79바이트에서 자른다. 보낸이 이름은 `stripForbiddenNameChars`로 이름 금지 문자를 지우고, 코드 포인트 64자로 자르고, 남은 글자가 없거나 공백뿐이면 "누군가"로 바꾼다(앞뒤 공백은 자르지 않는다). 저장 때는 와이어 위생 규칙을 쓰지 않으므로 이 단계가 이벤트 스키마 통과를 보장한다.
+`mail:letters.sender`는 1~64자(코드 포인트)이고 이름 금지 문자가 없어야 한다. 편지 `lines`는 1~40줄이며 줄은 `mailLineSchema`(금지 문자 없음·79바이트 이하)를 통과해야 한다. 그래서 서버는 저장된 값을 그대로 싣지 않고 `readMail`의 송출 정규화를 거친다: 각 줄에서 `stripForbiddenChatChars`로 금지 문자를 지우고(앞뒤 공백 보존) `truncateLegacyBytes`로 79바이트에서 자른다. 보낸이 이름은 `toSenderName`(`mail/senderName.ts`)이 `stripForbiddenNameChars`로 이름 금지 문자를 지우고, 코드 포인트 64자로 자르고, 남은 글자가 없거나 공백뿐이면 "누군가"로 바꾼다(앞뒤 공백은 자르지 않는다). 저장 때는 와이어 위생 규칙을 쓰지 않으므로 이 단계가 이벤트 스키마 통과를 보장한다.
 
 읽기 이벤트의 최대치(40통 × 40줄 × 79바이트 ≈ 한글 기준 240KB)는 아웃바운드 상한 `WS_MAX_BUFFERED_BYTES`(1MB) 안에 든다.
 

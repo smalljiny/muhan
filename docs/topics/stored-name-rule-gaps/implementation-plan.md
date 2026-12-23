@@ -145,23 +145,24 @@ P-T에 없는 기존 단언이 깨지거나, P-F 파일을 고쳐야 하거나, 
   Refs #392
   ```
 
-### [ ] Story 4: 남은 주석과 테스트 정리
+### [x] Story 4: 남은 주석과 테스트 정리
 
 - **Type**: tdd
 - **Goal**: 길이 단위를 잘못 적은 주석과 상한을 지나지 않던 메모 property 테스트를 고친다(스펙 §3.4).
 - **Tasks**:
-  - [ ] T4.1 — Cover the per-sender memo limit in the property test
+  - [x] T4.1 — Cover the per-sender memo limit in the property test
     - `$S/memo/memoService.property.test.ts`의 가짜 저장소가 보낸이별 건수도 생성하게 하고, 두 상한의 판정 순서와 거부면 삽입 0회를 단언한다. 제품 코드는 이미 맞으므로 처음부터 통과한다. `writeMemo`의 보낸이별 상한 판정을 잠시 지우면 실패하는 것을 기록하고 되돌린다.
     - `$H/protocol/renameRememberCommands.property.test.ts`의 `expected` 식을 100자 안으로 나눈다. 판정은 바꾸지 않는다.
-  - [ ] T4.2 — Correct the length unit in comments
+  - [x] T4.2 — Correct the length unit in comments
     - "UTF-16 길이" 주석을 코드 포인트로 고친다: `$S/repo/{mail,board,family}Repository.ts`, `$H/protocol/{alias,titleDescription,family,board,renameRemember}Commands.ts`. `memoCommands.ts`의 문장을 따른다. 코드는 바꾸지 않는다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/memo` exit 0
-  - [ ] `grep -rn 'UTF-16 길이' packages/server/src/repo packages/shared/src/protocol --include='*Repository.ts' --include='*Commands.ts'` 출력 0줄, exit 1
-  - [ ] `git diff HEAD -- packages/server/src/repo packages/shared/src/protocol/aliasCommands.ts packages/shared/src/protocol/titleDescriptionCommands.ts packages/shared/src/protocol/familyCommands.ts packages/shared/src/protocol/boardCommands.ts packages/shared/src/protocol/renameRememberCommands.ts`의 더하고 뺀 줄이 모두 주석이다(커밋 직전 기준)
-  - [ ] 상한 판정을 지웠을 때 실패한 기록이 로컬 폴더에 있다
-  - [ ] P-F(첫 명령)·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/memo` exit 0
+  - [x] `grep -rn 'UTF-16 길이' packages/server/src/repo packages/shared/src/protocol --include='*Repository.ts' --include='*Commands.ts'` 출력 0줄, exit 1
+  - [x] `git diff HEAD -- packages/server/src/repo packages/shared/src/protocol/aliasCommands.ts packages/shared/src/protocol/titleDescriptionCommands.ts packages/shared/src/protocol/familyCommands.ts packages/shared/src/protocol/boardCommands.ts packages/shared/src/protocol/renameRememberCommands.ts`의 더하고 뺀 줄이 모두 주석이다(커밋 직전 기준)
+  - [x] 상한 판정을 지웠을 때 실패한 기록이 로컬 폴더에 있다
+  - [x] P-F(첫 명령)·P-L 통과
+- **Done**: 8a85f8100feda560709f26a327e6d58dce77c9ea
 - **Commit**: `test(server): 메모 property 테스트가 보낸이별 상한을 지난다`
   ```
   가짜 저장소가 보낸이별 건수를 늘 0으로 줘 상한 갈래를 지나지 않았다. Zod max가

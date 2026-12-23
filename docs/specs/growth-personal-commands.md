@@ -209,7 +209,7 @@ item:renameObserved { actor } · item:rememberObserved { actor }        // 같�
 ```text
 memo:write     { recipient, text, id? }                 // 이름 1~64자·이름 금지 문자 없음, 본문 원본 바이트 폭 0~80·본문 금지 문자 없음
 memo:written   {}                                       // 본인 결과
-memo:delivered { memos: { sender, sentAt, text }[] }    // 1~40건, 남긴 순. sentAt = epoch ms
+memo:delivered { memos: { sender, sentAt, text }[] }    // 1~40건, 남긴 순. sentAt = epoch ms, sender 1~64자·이름 금지 문자 없음
 ```
 
 - 거부는 `error{rule_rejected, 문구, correlationId: id}` 1건이다. 두 이벤트는 상관 키 없는 상태 이벤트다.
@@ -230,7 +230,7 @@ memo:delivered { memos: { sender, sentAt, text }[] }    // 1~40건, 남긴 순. 
 
 1. `listForRecipient`로 남긴 순 최대 40건을 읽는다. 0건이면 끝이다.
 2. 같은 배치가 아니거나 레지스트리에 없으면 보내지도 지우지도 않는다.
-3. `memo:delivered` 한 건으로 보낸다. 송신이 던지거나 `sendToCharacter`가 `true`를 돌려주지 않으면 지우지 않는다. link-dead 유예 동안에는 라이브 엔트리가 남아 2의 판정만으로 끊긴 연결을 가르지 못하기 때문이다. 바인딩이나 소켓이 없을 때, 그리고 `safeSend`가 이벤트를 버렸을 때(소켓이 열려 있지 않음, 송신 버퍼 상한 초과, 동기 전송 오류) `false`다.
+3. `memo:delivered` 한 건으로 보낸다. 저장 스키마는 금지 문자를 검사하지 않으므로 `toMemoView`가 본문을 다시 정규화해 80바이트로 자르고, 보낸이 이름은 우편과 함께 쓰는 `toSenderName`(`packages/server/src/mail/senderName.ts`)으로 정리한다. 이름 금지 문자를 지우고 코드 포인트 64자로 자르며, 남은 글자가 없거나 공백뿐이면 "누군가"다([`mail.md`](mail.md)). 송신이 던지거나 `sendToCharacter`가 `true`를 돌려주지 않으면 지우지 않는다. link-dead 유예 동안에는 라이브 엔트리가 남아 2의 판정만으로 끊긴 연결을 가르지 못하기 때문이다. 바인딩이나 소켓이 없을 때, 그리고 `safeSend`가 이벤트를 버렸을 때(소켓이 열려 있지 않음, 송신 버퍼 상한 초과, 동기 전송 오류) `false`다.
 4. 보낸 `_id`만 지운다. 조회 뒤 들어온 메모는 남는다.
 
 오류는 로그만 남기고 편지 알림을 막지 않는다. 아래 [알려진 한계](#메모-알려진-한계)를 빼면 전달은 최소 한 번이다. 송신 뒤 삭제 전에 프로세스가 죽거나 곧바로 다시 접속하면 같은 메모가 한 번 더 보일 수 있다. 남은 메모는 다음 새 배치 때 전달한다.
@@ -300,6 +300,7 @@ memo:delivered { memos: { sender, sentAt, text }[] }    // 1~40건, 남긴 순. 
 | 알림 사슬(D15) | `withMailNotice` 한 곳에서 메모 → 편지 순서로 돌린다 | 따로 감싸면 저장소 응답 순서에 따라 편지 알림이 먼저 올 수 있다 |
 | 문서 위치(D16) | 이 문서에 절을 두고 `mail.md`에는 한 줄만 둔다 | 명령 범위가 #346이다 |
 | 입력란(D17) | 진입점 분기로 원문을 넘긴다 | 본문 대소문자 보존 |
+| 보낸이 이름의 송출(#392) | 우편과 같은 함수로 정리하고 와이어도 이름 금지 문자를 거부한다 | 규칙보다 먼저 저장된 이름이 있을 수 있다. 메모만 그대로 보내면 양방향 서식 문자 같은 것이 화면에 나온다. 저장 스키마는 좁히지 않는다 |
 | 레인(D18) | 메모 전용 직렬 레인 | 같은 보낸이의 상한 판정·삽입 경쟁을 없애고, 우편 대기열 포화와 떼어 둔다 |
 
 ### 메모 테스트 위치
@@ -308,7 +309,7 @@ memo:delivered { memos: { sender, sentAt, text }[] }    // 1~40건, 남긴 순. 
 |---|---|
 | `packages/shared/src/protocol/memoCommands.test.ts`·`.property.test.ts`·`memoEvents.test.ts` | 스키마 경계, 원문 문구, 80바이트 절단이 W4 판정을 바꾸지 않음(property) |
 | `packages/server/src/repo/memoRepository.test.ts` | 실 Mongo: 인덱스, 검증, 정렬·한도, 받는 사람·보낸이별 건수, 목록의 `_id`만 삭제 |
-| `packages/server/src/memo/memoService.test.ts`·`.property.test.ts`·`memoStore.test.ts` | 판정 순서, 상한 19/20건, 보낸이별 상한 4/5건, 거부면 삽입 0회(property), 송출 정규화 |
+| `packages/server/src/memo/memoService.test.ts`·`.senderName.test.ts`·`.property.test.ts`·`memoStore.test.ts` | 판정 순서, 상한 19/20건, 보낸이별 상한 4/5건, 두 상한의 순서와 거부면 삽입 0회(property), 송출 정규화, 보낸이 이름 정리 |
 | `packages/server/src/ws/memoDeps.test.ts`·`handlers/memo.test.ts`·`router.memo.test.ts` | 조립, 레인 포화·저장소 오류·라이브 없음, 잇단 두 명령의 보낸이별 상한, 묶음이 있을 때만 등록 |
 | `packages/server/src/ws/memoNoticeWiring.test.ts`·`mailNoticeWiring.test.ts` | 보낸 뒤 삭제, 끊긴 소켓이나 버려진 송신이면 남김, 끝난 배치의 편지 조회 생략, 메모 → 편지 순서, 실패 격리 |
 | `packages/server/src/ws/memoLiveWorld.integration.test.ts` | 실소켓·실 Mongo: 남기기 → 접속 전달 → 삭제 → 재접속 때 없음, 접속 중 대상, 거부 |
