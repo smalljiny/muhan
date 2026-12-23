@@ -130,13 +130,18 @@ function carriedVerbs({ useVerb }: InventoryState[number]): readonly TargetVerb[
   return useVerb === undefined ? ['봐', '버려'] : ['봐', USE_VERBS[useVerb], '버려']
 }
 
+/** 가려진 방은 없는 것으로 본다. */
+export function visibleRoom(room: RoomState | null): RoomState | null {
+  return room?.obscured === undefined ? room : null
+}
+
 /** 추천할 대상 — 몬스터, 사람, 소지품, 사물, 도망수치의 순서다. */
 export function suggestionTargets({
   room,
   inventory,
   selfCharacterId,
 }: SuggestionTargetSources): readonly SuggestionTarget[] {
-  const visible = room?.obscured === undefined ? room : null
+  const visible = visibleRoom(room)
   const carried = (inventory ?? []).filter(({ equipped }) => !equipped)
   return [
     ...creatureTargets(visible?.creatures ?? []),

@@ -4,6 +4,7 @@ import type { ClientCommand } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'
 
 import {
+  callableExitText,
   callableTargetText,
   callsTarget,
   castCommandText,
@@ -154,6 +155,17 @@ describe('exitCommandText', () => {
   it('부를 수 없는 이름은 전체를 적고, 목록에 없는 자리면 null이다', () => {
     expect(exitCommandText(['30 계단'], 0)).toBe('30 계단 가')
     expect(exitCommandText(['동'], -1)).toBeNull()
+  })
+})
+
+describe('callableExitText', () => {
+  it.each<[readonly string[], number, string | null]>([
+    [['문', '동'], 1, '동'],
+    [['낡은 문', '낡은 다리'], 1, '낡은 2 가'],
+    [['30 계단'], 0, null],
+    [['동'], -1, null],
+  ])('%j의 %i번째는 %s', (names, index, expected) => {
+    expect(callableExitText(names, index)).toBe(expected)
   })
 })
 

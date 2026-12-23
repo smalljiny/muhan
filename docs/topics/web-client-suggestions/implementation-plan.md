@@ -63,27 +63,28 @@ P-T 밖의 단언이 깨지거나, 이 계획에 없는 제품 코드를 고쳐�
 
 ## Story List
 
-### [ ] Story 1: 추천할 대상과 부름말
+### [x] Story 1: 추천할 대상과 부름말
 
 - **Type**: tdd
 - **Goal**: 방과 소지품에서 대상, 버튼의 이름, 부름말, 동작의 글을 만든다(G2, 스펙 §3.1 「대상」).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for targets, labels and call words
+  - [x] T1.1 — Write failing tests for targets, labels and call words
     - 스펙 §3.1 대상 표의 다섯 종류를 줄마다 본다.
-  - [ ] T1.2 — Teach the command text module the look and follow verbs
+  - [x] T1.2 — Teach the command text module the look and follow verbs
     - `commandText.ts`의 동사 표에 `봐`와 `따라`를 더한다. `info:query`는 `action`이 `look`인지까지 확인한다.
-  - [ ] T1.3 — Add the suggestion target module
+  - [x] T1.3 — Add the suggestion target module
     - `packages/client/src/commandLine/suggestionTargets.ts`에 순수 함수로 둔다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 다섯 종류마다 동작의 순서와 글을 보는 단언이 있다
-  - [ ] `봐`와 뜻이 다른 `info:query`(`상태`)를 `봐`로 인정하지 않는다는 단언이 있다
-  - [ ] `늙은 해적` 둘의 버튼 이름이 `늙은 해적`, `늙은 해적 2`이고 부름말이 `늙은`, `늙은 2`라는 단언이 있다
-  - [ ] 사람의 부름말이 이름 그대로이고, `봐`와 `따라`의 번호가 본인을 포함해 센 값이라는 단언이 있다
-  - [ ] 부를 수 있는 동작이 없는 대상(`모두의 검`)이 빠지고, 같은 이름의 소지품과 사물이 하나만 나온다는 단언이 있다
-  - [ ] 방이 없거나 가려졌으면 방의 대상이 없다는 단언이 있다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 다섯 종류마다 동작의 순서와 글을 보는 단언이 있다
+  - [x] `봐`와 뜻이 다른 `info:query`(`상태`)를 `봐`로 인정하지 않는다는 단언이 있다
+  - [x] `늙은 해적` 둘의 버튼 이름이 `늙은 해적`, `늙은 해적 2`이고 부름말이 `늙은`, `늙은 2`라는 단언이 있다
+  - [x] 사람의 부름말이 이름 그대로이고, `봐`와 `따라`의 번호가 본인을 포함해 센 값이라는 단언이 있다
+  - [x] 부를 수 있는 동작이 없는 대상(`모두의 검`)이 빠지고, 같은 이름의 소지품과 사물이 하나만 나온다는 단언이 있다
+  - [x] 방이 없거나 가려졌으면 방의 대상이 없다는 단언이 있다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 90fa6dc5c2974260a9fbcdb905a0ea9e2a37feb6
 - **Commit**: `feat(client): 추천할 대상과 부르는 말을 정한다`
   ```
   Refs #459

@@ -1,0 +1,233 @@
+// 추천한 글의 왕복 property(web-client-suggestions 스펙 §3.5). `run`의 글은 늘 명령으로 풀리고, 고른 대상의 동작은
+// 서버의 이름 찾기(matchTarget)로 그 대상을 찾는다. 생성한 말은 짧아 본문과 대상 이름의 상한을 넘지 않는다.
+import fc from 'fast-check'
+import { matchTarget } from 'shared'
+import { describe, expect, it } from 'vitest'
+
+import { makeItemView } from '../test/inventoryFixtures.testutil.js'
+import { expectAllSeen, resolveSeed } from '../test/property.testutil.js'
+import { makeEmptyRoom } from '../test/roomFixtures.testutil.js'
+import { callableTargetText, numbered, type TargetVerb } from './commandText.js'
+import { interpretCommandLine } from './interpretCommandLine.js'
+import { ORACLE_VERB_TABLE } from './oracleVerbTable.js'
+import { suggestionsFor, type SuggestionInput } from './suggestions.js'
+import { suggestionTargets, type SuggestionTargetKind } from './suggestionTargets.js'
+
+const SELF = 'c0'
+
+// 접두가 자주 겹치도록 작은 조각만 쓴다.
+const word = fc.oneof(
+  {
+    weight: 5,
+    arbitrary: fc.string({ unit: fc.constantFrom('작', '은', '동'), minLength: 1, maxLength: 3 }),
+  },
+  {
+    weight: 1,
+    arbitrary: fc.constantFrom(
+      '2',
+      '30',
+      '모두',
+      '모두의',
+      '!작',
+      'A작',
+      '작#은',
+      '도망수치',
+      '북',
+    ),
+  },
+)
+const name = fc.array(word, { minLength: 1, maxLength: 2 }).map((words) => words.join(' '))
+const names = fc.array(name, { maxLength: 4 })
+const rest = fc.oneof(
+  fc.constantFrom(
+    '',
+    '봐',
+    '공',
+    '공격',
+    '버',
+    '주워',
+    '따',
+    '해',
+    '100',
+    '-0',
+    '1',
+    '어디서 샀어요',
+  ),
+  name,
+)
+
+interface World {
+  readonly creatures: readonly string[]
+  /** 이름에 공백이 없고 겹치지 않는다. 첫 사람이 본인이다. */
+  readonly people: readonly string[]
+  readonly carried: readonly string[]
+  readonly items: readonly string[]
+  readonly exits: readonly string[]
+}
+
+const world: fc.Arbitrary<World> = fc.record({
+  creatures: names,
+  people: fc.uniqueArray(word, { maxLength: 4 }),
+  carried: names,
+  items: names,
+  exits: names,
+})
+
+function sourcesOf({ creatures, people, carried, items, exits }: World) {
+  return {
+    room: makeEmptyRoom({
+      creatures: creatures.map((it, i) => ({ instanceId: `m${String(i)}`, name: it, level: 1 })),
+      occupants: people.map((it, i) => ({ characterId: `c${String(i)}`, name: it })),
+      items: items.map((it, i) => ({ instanceId: `i${String(i)}`, name: it })),
+      exits: [...exits],
+    }),
+    inventory: carried.map((it, i) => makeItemView({ id: `o${String(i)}`, name: it })),
+    selfCharacterId: SELF,
+  } satisfies Omit<SuggestionInput, 'text'>
+}
+
+/** 방에 있는 이름이나 부름말로 시작하는 글이 자주 나오게 한다. */
+const typed = world.chain((it) => {
+  const targets = suggestionTargets(sourcesOf(it))
+  const heads = [...targets.flatMap(({ label, callWord }) => [label, callWord]), ...it.exits]
+  const head = fc.constantFrom(...heads)
+  const text = fc.oneof(
+    fc.constantFrom('', ' ', '!작', '먹어', '동', '안녕', '오늘 뭐 먹어', '도망수치 70'),
+    head,
+    head.map((full) => full.slice(0, 1)),
+    fc.tuple(head, rest).map((parts) => parts.join(' ')),
+    fc.array(word, { minLength: 1, maxLength: 3 }).map((words) => words.join(' ')),
+  )
+  return fc.tuple(fc.constant(it), text)
+})
+
+const VERBS_OF = {
+  creature: ['공격', '봐'],
+  person: ['봐', '따라'],
+  carried: ['봐', '버려'],
+  roomItem: ['봐', '주워'],
+} as const satisfies Readonly<Record<Exclude<SuggestionTargetKind, 'wimpy'>, readonly TargetVerb[]>>
+type PickedKind = keyof typeof VERBS_OF
+const KINDS = Object.keys(VERBS_OF) as readonly PickedKind[]
+
+function namesOfKind(it: World, kind: PickedKind): readonly string[] {
+  switch (kind) {
+    case 'creature':
+      return it.creatures
+    case 'person':
+      return it.people
+    case 'carried':
+      return it.carried
+    case 'roomItem':
+      return it.items
+  }
+}
+
+/** 목록에서 고른 자리. 목록이 모두 비면 값을 버린다. */
+const picked = world
+  .map((it) => ({
+    it,
+    places: KINDS.flatMap((kind) => namesOfKind(it, kind).map((_, index) => ({ kind, index }))),
+  }))
+  .filter(({ places }) => places.length > 0)
+  .chain(({ it, places }) => fc.tuple(fc.constant(it), fc.constantFrom(...places)))
+
+/** 푼 명령의 대상 이름과 번호. */
+function targetOf(text: string): { target: string; ordinal: number } {
+  const result = interpretCommandLine(text)
+  if (result.kind !== 'command') throw new Error(`명령이 아니다: ${text}`)
+  const { target, ordinal = 1 }: Readonly<Record<string, unknown>> = { ...result.command }
+  if (typeof target !== 'string' || typeof ordinal !== 'number') {
+    throw new Error(`대상이 없다: ${text}`)
+  }
+  return { target, ordinal }
+}
+
+describe('suggestionsFor properties', () => {
+  it('run의 글은 늘 명령으로 풀린다', () => {
+    const seed = resolveSeed()
+    const seen = {
+      blank: 0,
+      repeat: 0,
+      action: 0,
+      tell: 0,
+      wimpyValue: 0,
+      exit: 0,
+      names: 0,
+      verb: 0,
+      speech: 0,
+    }
+    fc.assert(
+      fc.property(typed, ([it, text]) => {
+        const { items } = suggestionsFor({ text, ...sourcesOf(it) })
+        for (const item of items) {
+          if (item.kind === 'run') expect(interpretCommandLine(item.text).kind).toBe('command')
+        }
+        const trimmed = text.trim()
+        const labels = items.flatMap(({ kind, label }) => (kind === 'run' ? [label] : []))
+        const has = (...wanted: readonly string[]) => wanted.some((label) => labels.includes(label))
+        if (trimmed === '') seen.blank++
+        else if (trimmed.startsWith('!')) seen.repeat++
+        else if (has('말')) seen.speech++
+        else if (has('0 설정', '70 설정')) seen.wimpyValue++
+        else if (has('가')) seen.exit++
+        else if (has('공격', '봐', '따라', '버려', '주워')) seen.action++
+        else if (items.some(({ kind }) => kind === 'fill')) seen.names++
+        else if (items.length === 0 && ORACLE_VERB_TABLE.some(({ verb }) => verb === trimmed)) {
+          seen.verb++
+        }
+        if (has('이야기')) seen.tell++
+      }),
+      { numRuns: 3000, seed },
+    )
+    expectAllSeen(seen, seed)
+  })
+
+  it('부름말을 채우면 고른 대상을 부르는 동작이 나온다', () => {
+    const seed = resolveSeed()
+    const seen = { creature: 0, person: 0, carried: 0, roomItem: 0, ordinal: 0, merged: 0 }
+    fc.assert(
+      fc.property(picked, ([it, { kind, index }]) => {
+        const list = namesOfKind(it, kind)
+        const own = list[index] ?? ''
+        const sameNames = list.slice(0, index + 1).filter((other) => other === own).length
+        // 본인과, 이름이 같은 둘째 물건은 버튼이 없다.
+        fc.pre(!(kind === 'person' && index === 0))
+        fc.pre(kind === 'creature' || sameNames === 1)
+        const label = kind === 'creature' ? numbered(own, sameNames) : own
+        const sources = sourcesOf(it)
+        const target = suggestionTargets(sources).find(
+          (candidate) =>
+            candidate.kind === kind &&
+            candidate.label === label &&
+            candidate.actions.some(
+              ({ label: verb, text }) =>
+                callableTargetText(verb as TargetVerb, list, index) === text,
+            ),
+        )
+        const callable = VERBS_OF[kind].filter(
+          (verb) => callableTargetText(verb, list, index) !== null,
+        )
+        expect(target === undefined).toBe(callable.length === 0)
+        if (target === undefined) return
+        seen[kind]++
+
+        const { items } = suggestionsFor({ text: `${target.callWord} `, ...sources })
+        const candidates = list.map((candidate) => ({ name: candidate }))
+        for (const verb of callable) {
+          const calls = items
+            .filter((item) => item.kind === 'run' && item.label === verb)
+            .map(({ text }) => targetOf(text))
+          // 같은 부름말의 다른 종류가 합쳐지면 같은 동작이 번호만 다르게 둘일 수 있다.
+          if (calls.length > 1) seen.merged++
+          expect(calls.map((call) => call.target)).toStrictEqual(calls.map(() => own.split(' ')[0]))
+          const found = calls.map((call) => matchTarget(candidates, call.target, call.ordinal))
+          expect(found.some((candidate) => candidate === candidates[index])).toBe(true)
+          if (calls.some(({ ordinal }) => ordinal >= 2)) seen.ordinal++
+        }
+      }),
+      { numRuns: 2000, seed },
+    )
+    expectAllSeen(seen, seed)
+  })
+})

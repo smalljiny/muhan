@@ -120,8 +120,8 @@ export function targetCommandText(
   return textOrWholeName(verb, names, index)
 }
 
-/** 출구 — 이름만 쳐도 그 방향으로 가면 이름 그대로, 아니면 `<대상> 가`. 목록에 없는 자리면 null이다. */
-export function exitCommandText(names: readonly string[], index: number): string | null {
+/** 출구 — 이름만 쳐도 그 방향으로 가면 이름 그대로, 아니면 `<대상> 가`. 부를 수 없거나 목록에 없는 자리면 null이다. */
+export function callableExitText(names: readonly string[], index: number): string | null {
   const name = names[index]
   if (name === undefined) return null
   const result = interpretCommandLine(name)
@@ -129,7 +129,12 @@ export function exitCommandText(names: readonly string[], index: number): string
     result.kind === 'command' &&
     result.command.type === 'world:move' &&
     result.command.direction === name
-  return isDirection ? name : textOrWholeName('가', names, index)
+  return isDirection ? name : callableTargetText('가', names, index)
+}
+
+/** 출구 — 부를 수 없으면 이름 전체로 적는다. 목록에 없는 자리면 null이다. */
+export function exitCommandText(names: readonly string[], index: number): string | null {
+  return callableExitText(names, index) ?? textOrWholeName('가', names, index)
 }
 
 /** 주문 — 자신에게 쓰면 대상을 넘기지 않는다. 대상이 목록에 없는 자리면 null이다. */
