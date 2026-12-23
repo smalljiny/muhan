@@ -84,23 +84,24 @@ git diff --exit-code "$MB" -- packages/client/src data "$S/ops" "$S/mail" "$S/me
   Refs #304
   ```
 
-### [ ] Story 2: 새 규칙에 걸리는 패거리 문서도 읽는다
+### [x] Story 2: 새 규칙에 걸리는 패거리 문서도 읽는다
 
 - **Type**: tdd
 - **Goal**: 저장된 이름은 금지 문자를 검사하지 않고 읽고, 보이는 이름으로 가입을 신청할 수 있다(G1, G3, G4, G6, 스펙 §3.1·§3.3).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for reading stored names
+  - [x] T2.1 — Write failing tests for reading stored names
     - 새 파일 `$S/repo/familyRepository.storedName.test.ts`: 금지 문자가 든 이름의 문서가 있어도 `listFamilies`·`getFamily`·`findFamilyByName`이 저장된 값 그대로 돌려준다. 공백, 15바이트, 해체 표시 이름은 전처럼 던진다. `putFamily`는 금지 문자가 든 이름을 거부하고 쓰지 않는다. `setBoss`·`setSubsidy`·해체는 그런 문서에도 된다.
     - `$P/familyText.test.ts`에 두 스키마의 차이가 금지 문자 하나뿐이라는 사례를 더한다.
-  - [ ] T2.2 — Write failing tests for applying by the visible name
+  - [x] T2.2 — Write failing tests for applying by the visible name
     - 새 파일 `$S/ws/handlers/familyJoin.storedName.test.ts`: 목록에 보인 이름으로 신청된다. 정확히 같은 이름이 있으면 그 패거리다. 지운 이름이 같은 것이 둘이면 번호가 작은 쪽이다. `이름없음`으로는 찾지 않는다. 없는 이름의 거부 문구는 전과 같다. 정확히 같은 이름이 있으면 목록을 읽지 않는다.
-  - [ ] T2.3 — Split the schema and add the fallback lookup
+  - [x] T2.3 — Split the schema and add the fallback lookup
     - `$P/familyText.ts`(저장된 이름 스키마, `protocol/index.ts`로 노출), `$S/repo/familyRepository.ts`, `$S/ws/handlers/familyJoin.ts`.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/repo src/family src/ws/handlers` exit 0
-  - [ ] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/repo src/family src/ws/handlers` exit 0
+  - [x] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다
+  - [x] P-F·P-L 통과
+- **Done**: d9813352623f5c6bddb57af453997aef31c9b52b
 - **Commit**: `fix(server): 이름 규칙에 걸리는 패거리가 있어도 목록을 읽는다`
   ```
   읽을 때도 이름 금지 문자를 검사해, 규칙이 넓어지기 전에 저장된 이름 하나가 패거리
