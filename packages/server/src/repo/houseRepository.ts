@@ -1,6 +1,6 @@
 import type { Collection, Db } from 'mongodb'
 import { z } from 'zod'
-import { CHARACTER_NAME_MAX } from 'shared'
+import { CHARACTER_NAME_MAX, HOUSE_INVITES_MAX } from 'shared'
 
 const RESIDENT_COLLECTION = 'houseResidents'
 const INVITE_COLLECTION = 'houseInvites'
@@ -8,9 +8,6 @@ const INVITE_COLLECTION = 'houseInvites'
 /** 원본의 집 번호는 부호 있는 한 바이트이고, 0은 번호가 없다는 뜻이다. */
 const HOUSE_ID_MIN = 1
 const HOUSE_ID_MAX = 127
-
-/** 원본은 명단 파일의 앞 열 줄만 읽는다(`command12.c:337-428`). */
-const HOUSE_INVITES_MAX = 10
 
 const houseIdSchema = z.int().min(HOUSE_ID_MIN).max(HOUSE_ID_MAX)
 

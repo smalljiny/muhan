@@ -146,6 +146,8 @@ export const LOG_GROUP: Readonly<Record<ServerEvent['type'], LogGroup>> = {
   'group:lost': 'notice',
   'group:members': 'notice',
   'group:notice': 'notice',
+  'house:inviteChanged': 'notice',
+  'house:inviteList': 'notice',
   'info:observed': 'notice',
   'info:result': 'notice',
   'mail:composing': 'notice',

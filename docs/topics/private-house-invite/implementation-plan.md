@@ -121,27 +121,28 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
   Refs #37
   ```
 
-### [ ] Story 3: 남의 집에서 시작하지 않는다
+### [x] Story 3: 남의 집에서 시작하지 않는다
 
 - **Type**: tdd
 - **Goal**: 번호가 다른 사유지에 저장된 캐릭터가 새로 접속하면 시작 방에 선다(G4, 스펙 §3.5).
 - **Tasks**:
-  - [ ] T3.1 — Write failing tests for relocation at entry
+  - [x] T3.1 — Write failing tests for relocation at entry
     - `liveCharacterEntry.house.test.ts`. 손님, DM, 집주인, 번호 0인 사유지, 유예 안의 재접속을 본다.
-  - [ ] T3.2 — Relocate during hydrate
+  - [x] T3.2 — Relocate during hydrate
     - `packages/server/src/world/liveCharacterEntry.ts`의 없는 방 교정 다음에 둔다. 번호 조회는 주입받는다. 옮기면 서버 로그를 남긴다. `place`는 고치지 않는다.
-  - [ ] T3.3 — Wire the lookup into the live entry
+  - [x] T3.3 — Wire the lookup into the live entry
     - `packages/server/src/ws/liveEntryWiring.ts`에서 Story 2의 표를 잇는다. 표가 없는 조립은 번호 0으로 본다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T3.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 초대받은 손님과 `DM`도 시작 방으로 옮긴다는 단언이 있다
-  - [ ] 집주인과 번호 없는 사람이 `special` 0인 사유지에 있던 경우는 그대로라는 단언이 있다
-  - [ ] 이미 등록된 캐릭터의 재접속은 방을 바꾸지 않는다는 단언이 있다
-  - [ ] 옮긴 때만 서버 로그가 남는다는 단언이 있다
-  - [ ] `git diff HEAD -- packages/server/src/world/liveCharacterEntry.ts`에 `place` 함수의 변경이 없다
-  - [ ] 저장 전에 남은 변경(pending)의 방으로 판정한다는 단언이 있다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T3.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 초대받은 손님과 `DM`도 시작 방으로 옮긴다는 단언이 있다
+  - [x] 집주인과 번호 없는 사람이 `special` 0인 사유지에 있던 경우는 그대로라는 단언이 있다
+  - [x] 이미 등록된 캐릭터의 재접속은 방을 바꾸지 않는다는 단언이 있다
+  - [x] 옮긴 때만 서버 로그가 남는다는 단언이 있다
+  - [x] `git diff HEAD -- packages/server/src/world/liveCharacterEntry.ts`에 `place` 함수의 변경이 없다
+  - [x] 저장 전에 남은 변경(pending)의 방으로 판정한다는 단언이 있다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: ab4d6993411a14e207dc251aa03299183be44f40
 - **Commit**: `feat(server): 남의 집에서 접속하면 시작 방에서 시작한다`
   ```
   Refs #37

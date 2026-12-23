@@ -435,6 +435,13 @@ export {
   type MarriageResult,
   type MarriageNotice,
 } from './marriageEvents.js'
+export { HOUSE_TEXT } from './houseText.js'
+export { houseInviteCommandSchema } from './houseCommands.js'
+export {
+  HOUSE_INVITES_MAX,
+  houseInviteListEventSchema,
+  houseInviteChangedEventSchema,
+} from './houseEvents.js'
 export {
   FAMILY_TEXT,
   FAMILY_ID_MIN,

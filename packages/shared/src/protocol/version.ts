@@ -141,5 +141,8 @@
  *
  * 83 — monster-kill-quests: quest:completed의 source에 kill, 이벤트 quest:alreadyCompleted. 열거 값·판별 union variant
  * 추가로 구버전이 거부한다. 병합 직전 develop 값(82) + 1이며, 앞서면 develop + 1로 다시 매긴다.
+ *
+ * 84 — private-house-invite: 명령 house:invite와 이벤트 house:inviteList·house:inviteChanged. 판별 union variant 셋
+ * 추가로 구버전이 거부한다. 병합 직전 develop 값(83) + 1이며, 앞서면 develop + 1로 다시 매긴다.
  */
-export const PROTOCOL_VERSION = 83
+export const PROTOCOL_VERSION = 84

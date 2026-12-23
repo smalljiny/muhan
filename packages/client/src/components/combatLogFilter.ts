@@ -216,6 +216,9 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'marriage:result': false,
   'marriage:notice': false,
   'marriage:said': false,
+  // 초대 명단과 그 변경은 전투가 아니라 전투 탭에 넣지 않는다.
+  'house:inviteList': false,
+  'house:inviteChanged': false,
   // 임무 완료와 이미 완료한 임무 안내는 처치에서 와도 전투가 아니라 전투 탭에 넣지 않는다.
   'quest:completed': false,
   'quest:alreadyCompleted': false,
