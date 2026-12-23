@@ -31,8 +31,8 @@ export interface RoomChannelPortDeps<Socket> {
   readonly registry: Pick<SessionRegistry, 'get'>
   /** 바인딩 connection → 소켓 역참조자. 소켓이 이미 정리됐으면 undefined. */
   readonly resolveSocket: (connection: ConnectionContext) => Socket | undefined
-  /** 소켓으로 서버 이벤트를 안전 전송(OPEN 가드·backpressure). */
-  readonly safeSend: (socket: Socket, event: ServerEvent) => void
+  /** 소켓으로 서버 이벤트를 안전 전송(OPEN 가드·backpressure). 소켓에 넘겼으면 true, 버렸으면 false. */
+  readonly safeSend: (socket: Socket, event: ServerEvent) => boolean
   /** 캐릭터 flags 리졸버(wiring.getDeps.resolveActorFlags). 화자 PINVIS·수신자 PDINVI 판정에 쓴다. */
   readonly resolveActorFlags: ResolveActorFlags
   /** 가림 판정 예외를 fail-closed로 삼킬 때 흔적을 남긴다. */
@@ -47,8 +47,9 @@ export interface RoomChannelPortDeps<Socket> {
  * 캐릭터(색인 없음)·정리된 소켓(역참조 undefined)은 조용히 건너뛴다. Socket 타입을 제네릭으로 열어 소켓
  * 구현(ws.WebSocket)에 결합하지 않아 fake 소켓으로 단위 테스트된다.
  *
- * 돌려주는 값은 소켓에 넘겼는지다 — 건너뛰었으면 false. safeSend가 닫히는 소켓·버퍼 상한으로 버린 것은
- * 구분하지 못해 true다. 보낸 뒤 원본을 지우는 메모 전달(`memoNoticeWiring.ts`)만 이 값을 본다.
+ * 돌려주는 값은 소켓에 넘겼는지다 — 건너뛰었거나 safeSend가 버렸으면(닫히는 소켓·버퍼 상한·동기 전송 오류)
+ * false. 넘긴 뒤의 비동기 전송 오류는 알 수 없어 true다. 보낸 뒤 원본을 지우는 메모 전달(`memoNoticeWiring.ts`)만
+ * 이 값을 본다.
  */
 export function createSendToCharacter<Socket>(
   deps: Pick<RoomChannelPortDeps<Socket>, 'registry' | 'resolveSocket' | 'safeSend'>,
@@ -58,8 +59,7 @@ export function createSendToCharacter<Socket>(
     if (binding === undefined) return false
     const socket = deps.resolveSocket(binding.connection)
     if (socket === undefined) return false
-    deps.safeSend(socket, event)
-    return true
+    return deps.safeSend(socket, event)
   }
 }
 

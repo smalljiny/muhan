@@ -55,6 +55,7 @@ function makeHarness(speakerFlags: string): Harness {
     resolveSocket: (connection) => socketByCtx.get(connection),
     safeSend: (socket, event) => {
       sent.push([socket, event])
+      return true
     },
     resolveActorFlags,
     logger: { error: logError },
@@ -269,6 +270,7 @@ describe('assembleRoomChannelPort 외침 인접 방 1홉 전파 (D6, c6:56-63)',
       resolveSocket: (connection) => socketByCtx.get(connection),
       safeSend: (socket, event) => {
         sent.push([socket, event])
+        return true
       },
       resolveActorFlags: (id) => (id === SPEAKER ? speakerFlags : ''),
       logger: { error: () => {} },
