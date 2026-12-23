@@ -308,7 +308,7 @@ describe('infoResultEventSchema (look)', () => {
  * 클라이언트가 그린다. familyId 0("패거리 없음")은 null로, 모르는 familyName도 null로 싣는다.
  */
 const WHO_PLAYER = { name: 'Alice', marked: false, level: 7, class: 4, race: 1, familyId: 3, familyName: '낭인' }
-const WHOIS_BASE = { type: 'info:result', action: 'whois', name: 'Alice', level: 7, class: 4, race: 1 }
+const WHOIS_BASE = { type: 'info:result', action: 'whois', name: 'Alice', level: 7, class: 4, race: 1, age: 18 }
 
 const WHO_VALID: ReadonlyArray<Record<string, unknown>> = [
   { type: 'info:result', action: 'who', layout: 'wide', players: [WHO_PLAYER] },

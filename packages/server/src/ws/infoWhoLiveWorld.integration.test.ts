@@ -64,6 +64,7 @@ const CHARACTERS: Readonly<Record<string, Character>> = {
     race: 3,
     gender: 1,
     family: { id: 3 },
+    playedSeconds: 86_400,
   }),
 }
 
@@ -171,6 +172,7 @@ describe('정보 명령 라이브 월드 — 누구·사용자검색', () => {
         level: 12,
         class: 2,
         race: 3,
+        age: 19,
       },
     ])
   })

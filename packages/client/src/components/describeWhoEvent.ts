@@ -7,10 +7,11 @@
 //   `%-13s%s ` + `[%s%02d ] ` + `%-4.4s ` + `%-8s ` + 패거리 + 칭호. 패거리는 이름 앞 4바이트를
 //   `[%-4.4s] `로, 이름이 없으면 `[중립] `으로 그린다(family-guild-membership 스펙 D18).
 // - 꼬리말(c5:486-487): 행 뒤 빈 줄 하나와 `총 %d명의 …` 또는 혼자 문구.
-// - 사용자검색(c5:527-536): 머리줄·구분선 `-`×76·행 한 줄. 나이 열은 포트에 누적 접속 시간이 없어 뺀다(스펙 D4).
+// - 사용자검색(c5:527-536): 머리줄·구분선 `-`×76·행 한 줄. 칭호와 종족 사이에 나이(`%-4d`)를 두고 네 자리를
+//   넘어도 자르지 않는다(play-time-display 스펙 §3.3).
 //
 // 열 폭은 EUC-KR 바이트(legacyPad)로 세고, `%-4.4s` 자르기는 truncateLegacyBytes가 맡는다. 원본 ANSI 색, 전쟁 중
-// 패거리 줄(c5:489-491), 나이 열은 재현하지 않는다. 줄 배열을 `\n`으로 이어 한 행으로 만들고(계획 P7), 원본의 줄 끝
+// 패거리 줄(c5:489-491)은 재현하지 않는다. 줄 배열을 `\n`으로 이어 한 행으로 만들고(계획 P7), 원본의 줄 끝
 // 공백(`]  `·`%-32s` 채움)은 지우지 않는다.
 import { classLabel, displayTitle, raceLabel, truncateLegacyBytes } from 'shared/protocol'
 import type { ServerEvent } from 'shared/protocol'
@@ -112,10 +113,11 @@ export function describeWho(event: WhoResult): string {
 export function describeWhois(event: WhoisResult): string {
   const header =
     `${padLegacy('사용자', 18)}  ${padLegacy('성별', 4)} [레벨] ${padLegacy('직업', 4)} ` +
-    `${padLegacy('칭호', 20)}  ${padLegacy('종족', 10)}`
+    `${padLegacy('칭호', 20)}  ${padLegacy('나이', 4)}  ${padLegacy('종족', 10)}`
   const row =
     `${padLegacy(event.name, 18)}  ${padLegacy(event.gender === 'male' ? ' 남' : ' 여', 4)} ` +
     `[ ${pad2(event.level)} ] ${fixedWidth(classLabel(event.class), 4)} ` +
-    `${padLegacy(displayTitle(event.title, event.class, event.level, false), 20)}  ${padLegacy(raceLabel(event.race), 10)}`
+    `${padLegacy(displayTitle(event.title, event.class, event.level, false), 20)}  ` +
+    `${padLegacy(String(event.age), 4)}  ${padLegacy(raceLabel(event.race), 10)}`
   return [header, '-'.repeat(WHOIS_RULE_WIDTH), row].join('\n')
 }

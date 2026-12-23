@@ -138,7 +138,7 @@ describe('describeWho 꼬리말(c5:486-487)', () => {
 })
 
 describe('describeWhois(c5:527-536)', () => {
-  const WHOIS_HEADER = '사용자              성별 [레벨] 직업 칭호                  종족      '
+  const WHOIS_HEADER = '사용자              성별 [레벨] 직업 칭호                  나이  종족      '
   const WHOIS_RULE = '----------------------------------------------------------------------------'
 
   function whois(overrides: Partial<WhoisResult>): WhoisResult {
@@ -150,29 +150,30 @@ describe('describeWhois(c5:527-536)', () => {
       level: 7,
       class: 2,
       race: 5,
+      age: 18,
       ...overrides,
     }
   }
 
-  it('머리줄·구분선·행 한 줄을 그리고 나이 열은 없다(D4)', () => {
+  it('머리줄·구분선·행 한 줄을 그린다', () => {
     expect(describeWhois(whois({}))).toBe(
       [
         WHOIS_HEADER,
         WHOIS_RULE,
-        'Merlin               남  [ 07 ] 권법 초보                  인간족    ',
+        'Merlin               남  [ 07 ] 권법 초보                  18    인간족    ',
       ].join('\n'),
     )
   })
 
   it('성별이 female이면 ` 여`', () => {
     expect(describeWhois(whois({ gender: 'female' })).split('\n')[2]).toBe(
-      'Merlin               여  [ 07 ] 권법 초보                  인간족    ',
+      'Merlin               여  [ 07 ] 권법 초보                  18    인간족    ',
     )
   })
 
   it('범위 밖 직업·종족 코드는 `?`, 칭호는 빈 문자열로 그린다', () => {
     expect(
       describeWhois(whois({ name: 'x', gender: 'female', class: 99, race: 99 })).split('\n')[2],
-    ).toBe('x                    여  [ 07 ] ?                          ?         ')
+    ).toBe('x                    여  [ 07 ] ?                          18    ?         ')
   })
 })

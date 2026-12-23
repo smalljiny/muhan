@@ -63,30 +63,31 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
 
 ## Story List
 
-### [ ] Story 1: 정보의 접속시간 줄
+### [x] Story 1: 정보의 접속시간 줄
 
 - **Type**: tdd
 - **Goal**: `정보`가 원본 자리에 원본 형식의 접속시간 줄을 그린다(G1). 필드가 없으면 0분이다(G3).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for the play time value and line
+  - [x] T1.1 — Write failing tests for the play time value and line
     - 스펙 §3.4의 `정보` 쪽 항목. 줄 문구는 스펙 §3.3 표의 모든 행을 리터럴로 적는다.
-  - [ ] T1.2 — Add the required playedSeconds key and raise the protocol version
+  - [x] T1.2 — Add the required playedSeconds key and raise the protocol version
     - `infoSheetResultSchema`의 상한은 `PLAYED_SECONDS_MAX`다. `version.ts`에 85 항목을 더한다. 항목에는 Story 2의 `age`도 함께 적는다.
-  - [ ] T1.3 — Send the live value from the info command
+  - [x] T1.3 — Send the live value from the info command
     - `buildInfoSheetResult`가 `character.playedSeconds ?? 0`을 싣는다. 정산하지 않는다.
-  - [ ] T1.4 — Draw the play time line on the info sheet
+  - [x] T1.4 — Draw the play time line on the info sheet
     - 직업 줄 바로 다음에 두고 그 뒤 빈 줄 하나를 지킨다. 파일 머리 주석을 고친다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 스키마가 0과 `PLAYED_SECONDS_MAX`를 받고 음수, 상한 + 1, 소수, 키 없음을 거부한다는 단언이 있다
-  - [ ] 스펙 §3.3 표의 모든 행이 리터럴 단언으로 있다
-  - [ ] 접속시간 줄이 직업 줄 다음이고 그 뒤가 빈 줄, 능력치 줄 순서라는 단언이 있다
-  - [ ] 필드가 있는 캐릭터와 없는 캐릭터의 서버 결과 단언이 있고, 명령 뒤 라이브 캐릭터가 그대로라는 단언이 있다
-  - [ ] `infoSheetLiveWorld` 통합 테스트가 새 키를 본다
-  - [ ] `PROTOCOL_VERSION`이 `origin/develop`의 값 + 1이다
-  - [ ] `describeStatusSheet.ts`에 접속시간 줄을 그리지 않는다는 주석이 남지 않았다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 스키마가 0과 `PLAYED_SECONDS_MAX`를 받고 음수, 상한 + 1, 소수, 키 없음을 거부한다는 단언이 있다
+  - [x] 스펙 §3.3 표의 모든 행이 리터럴 단언으로 있다
+  - [x] 접속시간 줄이 직업 줄 다음이고 그 뒤가 빈 줄, 능력치 줄 순서라는 단언이 있다
+  - [x] 필드가 있는 캐릭터와 없는 캐릭터의 서버 결과 단언이 있고, 명령 뒤 라이브 캐릭터가 그대로라는 단언이 있다
+  - [x] `infoSheetLiveWorld` 통합 테스트가 새 키를 본다
+  - [x] `PROTOCOL_VERSION`이 `origin/develop`의 값 + 1이다
+  - [x] `describeStatusSheet.ts`에 접속시간 줄을 그리지 않는다는 주석이 남지 않았다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 2b59b49fc749db941fae950d9b849c8f2900f119
 - **Commit**: `feat(server): 정보에 누적 접속 시간을 보인다`
   ```
   Refs #478
