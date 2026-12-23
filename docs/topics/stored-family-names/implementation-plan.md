@@ -110,20 +110,21 @@ git diff --exit-code "$MB" -- packages/client/src data "$S/ops" "$S/mail" "$S/me
   Refs #304
   ```
 
-### [ ] Story 3: 거란 소자 채움 문자를 이름에서 막는다
+### [x] Story 3: 거란 소자 채움 문자를 이름에서 막는다
 
 - **Type**: tdd
 - **Goal**: `U+16FE4`가 든 이름을 새로 만들 수 없다(G5, 스펙 §3.4).
 - **Tasks**:
-  - [ ] T3.1 — Write failing tests for the added character
+  - [x] T3.1 — Write failing tests for the added character
     - `$P/chatText.invisible.test.ts`: `U+16FE4`는 이름에서 금지되고, 본문에서는 남으며, 이 문자와 공백뿐인 본문은 빈 본문이다. 양옆 문자(`U+16FE3`, `U+16FE5`)는 막지 않는다.
-  - [ ] T3.2 — Add the character and raise the protocol number
+  - [x] T3.2 — Add the character and raise the protocol number
     - `$P/chatText.ts`, `$P/version.ts`(번호와 이력), 번호를 단언하는 `$P/version.test.ts`·`$P/index.test.ts`.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter shared exec vitest run src/protocol` exit 0
-  - [ ] `PROTOCOL_VERSION`이 `origin/develop`의 값 + 1이다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter shared exec vitest run src/protocol` exit 0
+  - [x] `PROTOCOL_VERSION`이 `origin/develop`의 값 + 1이다
+  - [x] P-F·P-L 통과
+- **Done**: f2d5e1e12048ba804f4123fa472bda2299b5ec76
 - **Commit**: `feat(shared): 거란 소자 채움 문자를 이름에서 막는다`
   ```
   글자 모양이 거의 없어 겉보기가 같은 이름을 만들 수 있다. 이름을 싣는 명령과 이벤트의

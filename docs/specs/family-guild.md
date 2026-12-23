@@ -6,7 +6,7 @@
 
 | 구성 요소 | 위치 |
 |---|---|
-| 원문 문구 `FAMILY_TEXT`, 상수, 이름 스키마 `familyNameSchema` | `packages/shared/src/protocol/familyText.ts` |
+| 원문 문구 `FAMILY_TEXT`, 상수, 이름 스키마 `familyNameSchema`(쓰기·와이어)·`storedFamilyNameSchema`(읽기) | `packages/shared/src/protocol/familyText.ts` |
 | 와이어 명령 묶음 `FAMILY_COMMAND_SCHEMAS` | `packages/shared/src/protocol/familyCommands.ts` |
 | 와이어 이벤트 묶음 `FAMILY_EVENT_SCHEMAS` | `packages/shared/src/protocol/familyEvents.ts` |
 | 전 서버 공지 kind `familyJoined`·`familyLeft` | `packages/shared/src/protocol/chatEvents.ts` |
@@ -16,6 +16,7 @@
 | 소속 추적기 `FamilyTracker`(소속 판, 미확인 표시) | `packages/server/src/family/familyTracker.ts` |
 | 소속 주기 점검 `createFamilySweep` | `packages/server/src/ws/familySweep.ts` |
 | 순수 판정 `judge*`, 금액 계산 `settleSubsidy`·`settleLeaveFee` | `packages/server/src/family/familyRules.ts` |
+| 보내는 이름 `toShownFamilyName`·`toShownBossName` | `packages/server/src/family/familyName.ts` |
 | 패거리말·공지 판정 `judgeFamilySay`·`judgeNews`·`judgeNewsWrite`, 송출 정규화 `toNewsView` | `packages/server/src/family/familyTalkNewsRules.ts` |
 | 소속 정리 판정 `reconcileFamily`·`familyStanding` | `packages/server/src/family/familyReconcile.ts` |
 | 핸들러 | `packages/server/src/ws/handlers/familyJoin.ts`·`familyLeave.ts`·`familyInfo.ts`·`familyTalk.ts`·`familyNews.ts` |
@@ -143,7 +144,8 @@ familyNews    { _id: int(1..15) 패거리 번호, lines: string[], updatedAt: Da
 - 명부 순서는 `since`다. 이름과 직업은 읽을 때마다 캐릭터 문서에서 가져오므로 직업전환 뒤 따로 갱신할 것이 없다. 삭제된 캐릭터는 명부에서 뺀다.
 - 가입보조금은 `subsidyUnits × 10,000`냥이고 탈퇴비는 그 두 배다. 보조금은 두목이 새 패거리원에게 주고, 탈퇴비는 아무에게도 가지 않고 사라진다.
 - 번호 1~15는 귀환 방 `3300 + 번호`, 게시판 type `100 + 번호`와 맞물린다. 0은 무소속이다.
-- 이름은 14바이트(EUC-KR) 이하이고 공백·금지 문자와 `*해체*`를 쓸 수 없다.
+- 새로 쓰는 이름은 14바이트(EUC-KR) 이하이고 공백·금지 문자와 `*해체*`를 쓸 수 없다(`familyNameSchema`). 금지 문자는 [`transport-protocol.md`](transport-protocol.md)의 이름 금지 문자 규칙을 따른다.
+- **저장된 이름**을 읽을 때는 금지 문자만 빼고 같은 규칙으로 검사한다(`storedFamilyNameSchema`). 공백으로도 치는 금지 문자(`U+FEFF`·`U+2028` 등)는 공백 규칙이 읽을 때도 거부한다. 금지 집합이 넓어지기 전에 저장된 이름 하나가 패거리 표 전체를 막지 않게 하기 위해서다. 저장소는 저장된 값을 그대로 돌려준다. 유일 인덱스와 운영 명령이 그 값을 쓴다.
 - 소속 행 쓰기는 모두 조건부다. `insertApplicant`·`cancelApplication`·`promoteApplicant`·`removeMember`와 되돌리기용 `demoteMember`·`restoreMember`가 기대한 패거리와 상태일 때만 성공한다.
 - **공지**는 패거리마다 문서 하나이고 줄 배열이다. 한 줄은 79바이트(`FAMILY_NEWS_LINE_MAX_BYTES`), 한 번에 40줄(`FAMILY_NEWS_WRITE_MAX_LINES`), 모두 100줄(`FAMILY_NEWS_MAX_LINES`)까지다. 문서가 없거나 배열이 비면 공지가 없는 것이다.
 - `appendNews`는 빈 문서를 먼저 보장한 뒤 상한 조건과 덧붙이기를 갱신 하나로 한다. 동시에 써도 100줄을 넘지 않고, 넘칠 쓰기는 일부도 붙지 않는다. 동시에 처음 쓸 때 나는 중복 키 오류(11000)는 상대가 빈 문서를 만든 것이라 삼키고 덧붙인다.
@@ -152,6 +154,12 @@ familyNews    { _id: int(1..15) 패거리 번호, lines: string[], updatedAt: Da
 - 되돌릴 때 `familyNews`는 남겨도 된다. 옛 빌드는 읽지 않는다. 지우려면 `db.familyNews.drop()`을 쓴다.
 
 **표 캐시** `FamilyDirectory`는 누구 목록이 이름을 동기로 읽는 데와 주기 점검이 해체된 번호를 고르는 데 쓴다. 부팅 때와 60초마다, 그리고 패거리 명령이나 소속 정리가 `families`를 읽을 때 갱신한다. 표가 낡았어도 점검은 DB를 다시 읽어 판단한다. 명령의 판정은 캐시를 쓰지 않고 매번 DB를 읽는다.
+
+**보내는 이름** — 와이어의 패거리 이름과 두목 이름은 금지 문자를 거부하고, 클라이언트는 스키마에 어긋난 이벤트를 통째로 버린다. 그래서 서버는 이벤트를 만들 때 저장된 이름을 다음과 같이 바꾼다.
+
+- 패거리 이름(`toShownFamilyName`): 이름 금지 문자를 지운다. 남은 값이 `familyNameSchema`를 통과하지 못하면(빈 문자열, 지우고 나니 `*해체*`가 된 이름) `이름없음`이다. 가입 목록·모든패거리, 신청 결과, 가입·탈퇴 알림, 패거리누구의 두 갈래, 패거리원 명부, 누구 목록이 모두 이 값을 싣는다.
+- 두목 이름(`toShownBossName`): 우편·메모의 보낸이와 같은 `toSenderName`으로 정리하고(남는 글자가 없으면 `누군가`, [`mail.md`](mail.md)) 40자(`CHARACTER_NAME_MAX`)에서 코드 포인트 단위로 자른다. 두 목록과 서버가 보내는 J5 문구에 쓴다.
+- 두목 권한과 접속 여부는 바꾸기 전의 저장된 이름으로 판정한다.
 
 ## 소속 정리
 
@@ -199,7 +207,7 @@ familyNews    { _id: int(1..15) 패거리 번호, lines: string[], updatedAt: Da
 | 명령 | 흐름 |
 |---|---|
 | `family:joinOpen` | 정리 → J1·J2 → 전체 목록과 두목 접속 여부를 `family:composing{step:'join'}`으로 |
-| `family:apply{name}` | 정리 → J1·J2·J7·J4·J5를 다시 본다 → 신청 행 쓰기(이미 행이 있으면 J2) → 두목 `applicationReceived`, 본인 `applied` |
+| `family:apply{name}` | 정리 → 저장된 이름이 정확히 같은 패거리를 찾고, 없을 때만 금지 문자를 지운 이름이 같은 첫 패거리(번호 순, 해체한 것 포함)를 찾는다. `이름없음`으로 바뀌어 보이는 패거리는 이 방법으로 찾지 않는다 → J1·J2·J7·J4·J5를 다시 본다 → 신청 행 쓰기(이미 행이 있으면 J2) → 두목 `applicationReceived`, 본인 `applied` |
 | `family:approve{target}` | 정리 → 이름이 대소문자를 무시하고 같은 접속자 가운데 내 패거리의 신청자를 고른다(둘 이상이면 A3) → A1~A5와 소지금 상한 → 신청 행을 `member`로 올림 → 소속 행과 패거리 문서를 다시 읽음 → 두 사람과 소지금을 다시 보고 능력치 이벤트를 만듦 → 금화 이동과 거울 켜기 → 알림 |
 | `family:leaveOpen` | 정리 → L1~L3 → `family:composing{step:'leave'}` |
 | `family:leave` | 정리 → L1~L3·L6 → 소속 행 삭제 → 소지금을 다시 보고 능력치 이벤트를 만듦 → 탈퇴비 빼기와 거울 끄기 → 알림 |
@@ -222,7 +230,7 @@ familyNews    { _id: int(1..15) 패거리 번호, lines: string[], updatedAt: Da
 
 ## 와이어
 
-모두 strict 스키마다. 번호 이력은 [`transport-protocol.md`](transport-protocol.md)에 있다(v76, 패거리말·공지는 v78).
+모두 strict 스키마다. 번호 이력은 [`transport-protocol.md`](transport-protocol.md)에 있다(v76, 패거리말·공지는 v78). 이벤트의 `family`, `families[]`의 `name`·`boss`, 누구 목록의 `familyName`은 위 「보내는 이름」을 거친 값이다. 사람 이름(`people`·`members`와 결과·알림의 `name`)은 저장된 값 그대로다.
 
 ```text
 family:joinOpen   { id? }
@@ -297,6 +305,7 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 - `boss`는 두목을 바꾼 뒤 소속 행을 한 번 더 넣는다. 그 사이 게임 안 탈퇴나 추방이 행을 지웠을 수 있어서다.
 - `create`는 두 번 쓰는데 트랜잭션이 아니다. 두목 행을 넣기 전에 끊기면 `boss <번호> <두목> --yes`로 채운다.
 - **해체한 번호**는 마지막으로 해체한 때(`updatedAt`)에서 5분이 지나야 다시 쓴다. 그 전에는 미리 보기와 `--yes` 모두 `<번호>번은 해체한 지 5분이 지나야 다시 쓸 수 있습니다. <남은 초>초 뒤에 다시 하세요`로 거부한다(종료 코드 1). 건너뛰는 옵션은 없다. 이미 해체한 번호를 다시 해체하면 새로 기다린다. 덮어쓰는 `create`가 남은 행을 지운 뒤 새 문서를 쓰지 못하고 끊겨도 다시 5분을 기다린다.
+- 이름은 저장된 값을 그대로 보여 준다. 게임 화면의 보내는 이름과 다를 수 있고, 보이지 않는 문자를 따로 표시하지 않는다. 읽을 수 있는 이름이면 금지 문자가 있어도 모든 하위 명령이 된다. `create`만 그런 이름을 새로 쓰지 못하게 거부한다.
 - 해체는 접속 중인 사람에게 60초 주기의 점검에서 반영된다. 새 두목의 거울은 그 사람의 다음 접속이나 패거리 명령 때 켜진다. 누구 목록의 이름은 60초 안에 바뀐다.
 
 ## 원본과의 알려진 차이
@@ -307,6 +316,7 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 | 접속하지 않은 사람의 추방 | 플레이어 파일을 읽고 고쳐 저장 | 소속 행만 지운다. 거울은 다음 접속 때 꺼진다 |
 | 해체·두목 교체 반영 | 재부팅이나 재접속 | 해체는 60초 주기의 점검, 다음 패거리 명령, 접속 가운데 먼저 오는 때. 새 두목의 거울은 다음 패거리 명령이나 접속 |
 | 접속 정리 시점 | 접속 처리 안 | 배치 뒤 비동기. 끝날 때까지 패거리말은 막고, 이동·PvP·누구 목록은 옛 거울로 판정할 수 있다. 정리가 저장소 오류로 실패하면 60초 주기의 점검이 다시 한다 |
+| 신청할 이름 | 완전히 같은 이름만 | 없으면 금지 문자를 지운 이름이 같은 첫 패거리까지 찾는다 |
 | 신청 중 두목 이탈 | null 역참조로 서버가 죽는다 | J5로 거부한다 |
 | 가입·탈퇴 대화의 판정 위치 | 서버가 단계마다 | 이름 단계는 클라이언트가 목록으로 먼저, 서버가 확정 때 다시. 탈퇴 확인에 `예`가 아닌 답은 늘 L5다 |
 | 받는 사람의 소지금 상한 | 검사하지 않는다 | 안전한 정수 범위를 넘으면 `그 사람은 더 이상 돈을 받을 수 없습니다.`로 거부한다. 두목의 자금 부족을 먼저 본다 |
@@ -335,7 +345,9 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 - 첫 글자의 대소문자만 다른 영문 이름이 둘 있으면 소문자 쪽은 `ops:family`로 두목에 지정할 수 없다.
 - 접속한 채로 삭제된 패거리원은 명부에서 빠져 그 접속이 끝날 때까지 추방되지 않는다(X5 문구). 이때 대소문자만 다른 패거리원이 있으면 그 사람이 추방된다.
 - 공지를 덧붙이는 짧은 사이에 운영자가 그 패거리를 해체하면 줄은 저장되지 않고 가득 찼다는 문구가 나갈 수 있다. 소속을 확인한 직후 해체가 끝나면 줄이 해체한 번호에 저장될 수 있다. 읽을 길은 없고 번호를 다시 쓸 때 지운다. 덧붙이기가 5분 넘게 늦어져 그 사이 번호를 다시 쓰면 새 패거리 공지에 남는다.
-- 우편·게시판과 달리 패거리 문서는 읽을 때도 이름 금지 문자를 검사한다(`familyNameSchema`). 금지 집합이 넓어지기 전에 만든 이름이 새 규칙에 걸리면 그 문서를 읽지 못하고, 패거리 전체를 읽는 목록·가입 목록·표 캐시 갱신·`ops:family list`도 함께 실패한다(#392에서 확인). 그 번호를 다루는 다른 `ops:family` 명령도 실패하므로 DB에서 이름을 직접 고쳐야 한다. 이름은 `ops:family`로만 만들고 운영 중인 서버가 없어 그대로 둔다.
+- 보이는 이름이 같은 패거리가 둘이면 한쪽에만 신청할 수 있다. 서버는 저장된 이름이 정확히 같은 쪽을, 없으면 앞 번호를 고른다. 입력란은 목록에서 이름이 같은 첫 줄로 해체와 두목 접속을 보므로, 서버가 고를 패거리가 뒤 번호여도 앞 번호가 해체됐거나 그 두목이 없으면 보내기 전에 J4·J5로 거부한다. `ops:family create`는 저장된 이름이 정확히 같을 때만 겹침을 거부하므로 이런 짝이 새로 생길 수도 있다. 이름은 운영자가 정하므로 드문 경우로 보고 그대로 둔다.
+- 이름이 `이름없음`으로 바뀌어 보이는 패거리에는 가입을 신청할 수 없다. 이름을 바꾸는 명령이 없어, 해체하고(소속·신청 행이 모두 지워진다) 다른 이름으로 다시 만들어야 한다.
+- 패거리원·신청자의 이름은 정리하지 않는다. 이름 금지 문자가 든 캐릭터가 있으면 그 이름을 싣는 명부·패거리누구·알림·패거리말을 클라이언트가 통째로 버린다([`transport-protocol.md`](transport-protocol.md)의 「저장된 캐릭터 이름」 결정).
 - 두 줄짜리 거부(L6)가 오류 배너에서 한 줄로 이어져 보인다([`bulletin-boards.md`](bulletin-boards.md)와 같은 한계).
 
 ## 범위 밖
@@ -436,6 +448,7 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 
 - 판정·정리: `family/familyRules.test.ts`(원본 줄 번호 대조)·`.property.test.ts`·`familyRules.goldCap.test.ts`, `familyReconcile.test.ts`·`.property.test.ts`, `familyTalkNewsRules.test.ts`
 - 소속 추적·점검: `family/familyTracker.test.ts`·`familyStore.revision.test.ts`, `ws/handlers/familyActor.reconcile.test.ts`, `ws/familyUnconfirmed.test.ts`(접속 직후의 패거리말), `ws/familySweep.test.ts`·`familySweep.integration.test.ts`(실 Mongo에서 해체와 재창설)
+- 저장된 이름과 보내는 이름: `family/familyName.test.ts`, `repo/familyRepository.storedName.test.ts`, `ws/handlers/familyStoredName.test.ts`(이름을 싣는 이벤트 전부)·`familyJoin.storedName.test.ts`(보이는 이름으로 신청)
 - 저장소·캐시: `repo/familyRepository.test.ts`·`familyRepository.writes.test.ts`·`familyRepository.news.test.ts`, `family/familyStore.test.ts`·`familyDirectory.test.ts`
 - 핸들러: `ws/handlers/familyInfo.test.ts`·`familyJoin.test.ts`·`familyJoin.approve.test.ts`·`familyJoin.race.test.ts`(허가·탈퇴 경쟁)·`familyCommand.lanes.test.ts`(두 레인)·`familyLeave.test.ts`·`familyLeave.expel.test.ts`·`family.caseTwins.test.ts`(대소문자만 다른 이름)·`familyTalk.test.ts`·`familyNews.test.ts`
 - 조립·접속: `ws/familyDeps.test.ts`·`familyEntryWiring.test.ts`·`familyEntryWiring.news.test.ts`·`router.family.test.ts`
