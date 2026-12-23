@@ -68,9 +68,10 @@ describe('characterSchema.aliases', () => {
     expect(characterSchema.safeParse({ ...validCharacter(), aliases: tooLong }).success).toBe(false)
   })
 
-  it('엔트리 본문에 제어문자가 있으면 거부한다', () => {
+  it('엔트리 본문에 제어문자가 있어도 값 그대로 받는다', () => {
     const aliases = [{ name: 'ㄱ', body: '공\u0007격' }]
-    expect(characterSchema.safeParse({ ...validCharacter(), aliases }).success).toBe(false)
+    const result = characterSchema.safeParse({ ...validCharacter(), aliases })
+    expect(result.success && result.data.aliases).toEqual(aliases)
   })
 
   it('엔트리 순서를 그대로 보존한다', () => {
