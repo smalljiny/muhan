@@ -87,22 +87,23 @@ git diff --name-only HEAD -- data packages/port
   Refs #396
   ```
 
-### [ ] Story 2: 처치 임무의 이벤트와 문구
+### [x] Story 2: 처치 임무의 이벤트와 문구
 
 - **Type**: tdd
 - **Goal**: 처치 완료와 이미 완료한 안내를 보내고 그릴 수 있다(G2, 스펙 §3.5).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for the wire events and their sentences
-  - [ ] T2.2 — Add the kill source and the already completed event
+  - [x] T2.1 — Write failing tests for the wire events and their sentences
+  - [x] T2.2 — Add the kill source and the already completed event
     - `packages/shared/src/protocol/questEvents.ts`와 `version.ts`(83)를 고친다. 문구는 원본 줄 번호를 적어 둔다.
-  - [ ] T2.3 — Render the new event in the client
+  - [x] T2.3 — Render the new event in the client
     - `describeQuestEvent.ts`, `combatLogFilter.ts`, `errorLifetime.ts`의 전수 표에 더한다. develop에 로그 분류표가 있으면 알림으로 더한다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 두 문구가 `creature.c:600-607`의 원문과 글자까지 같다
-  - [ ] `quest:alreadyCompleted`가 일시 오류를 해제하지 않고, `quest:completed`의 규칙은 그대로라는 단언이 있다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 두 문구가 `creature.c:600-607`의 원문과 글자까지 같다
+  - [x] `quest:alreadyCompleted`가 일시 오류를 해제하지 않고, `quest:completed`의 규칙은 그대로라는 단언이 있다
+  - [x] P-F·P-L 통과
+- **Done**: 62857313a3746b0511e45b34d15b4834b6c532f8
 - **Commit**: `feat(shared): 처치 임무의 완료와 안내 이벤트를 더한다`
   ```
   프로토콜 번호를 83으로 올린다.
