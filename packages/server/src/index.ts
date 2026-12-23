@@ -1,4 +1,9 @@
 import { buildApp } from './app.js'
+import {
+  APP_CLOSE_TIMEOUT_MS,
+  closeWithDeadline,
+  trackUpgradeSockets,
+} from './closeWithDeadline.js'
 import { runShutdownSequence } from './shutdownSequence.js'
 import { getConfig } from './config/env.js'
 import { DEV_SEED_CHARACTER } from './auth/devSeedSessionAuth.js'
@@ -254,6 +259,7 @@ async function boot(): Promise<void> {
     liveWorldDeps,
     bankWiringInputs,
   })
+  const upgradeSockets = trackUpgradeSockets(app)
   if (devSeedResult !== undefined) {
     app.log.info(`dev seed character ${DEV_SEED_CHARACTER.characterId}: ${devSeedResult}`)
   }
@@ -297,9 +303,12 @@ async function boot(): Promise<void> {
           familySweep.stop()
         },
         convergeSessions: () => app.wsShutdown.converge(),
-        closeApp: async () => {
-          await app.close()
-        },
+        closeApp: () =>
+          closeWithDeadline(app, {
+            timeoutMs: APP_CLOSE_TIMEOUT_MS,
+            logger: app.log,
+            upgradeSockets,
+          }),
         waitForCommands: () => app.commandLanes.waitUntilIdle(),
         flushSaves: () => saveEngine.shutdown(),
         closeDb: () => conn.close(),
