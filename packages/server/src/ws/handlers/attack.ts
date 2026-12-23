@@ -18,6 +18,7 @@ import { toCombatant } from '../../combat/combatant.js'
 import { initiateAttack } from '../../combat/initiateAttack.js'
 import { isPlayerCharmRefused, removePlayerCharm } from '../../combat/charmList.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
+import { killQuestEventsFor } from '../killQuestEvents.js'
 import { notifyContributors } from '../notifyContributors.js'
 import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from '../serverEvent.js'
 import { broadcastToObservers } from '../observerBroadcast.js'
@@ -204,11 +205,14 @@ function buildObservedEvent(
  *
  * 반환:
  *   - 활성 투명을 풀었으면 성공·무적 게이트 거부 응답 맨 앞에 `world:unveiled`가 붙는다(#229).
- *   - 성공 → `[combat:attacked, character:stats]`. 대상이 죽었으면 `world:room`을 세 번째로 덧붙인다
+ *   - 성공 → `[combat:attacked, character:stats]`. 대상이 죽었으면 `world:room`을 마지막에 덧붙인다
  *     (D14 — 이벤트 추가가 아니라 발생 지점 추가. 안 보내면 클라 방 목록에 죽은 몬스터가 남는다).
- *     셋 다 상태 이벤트라 correlationId를 싣지 않는다(progress:trained 선례).
+ *     상태 이벤트라 correlationId를 싣지 않는다(progress:trained 선례).
+ *   - 공격자가 처치 임무를 받았으면 `character:stats` 바로 뒤, `world:room` 앞에 임무 이벤트를 싣는다. 다른
+ *     사람이 받았으면 그 사람의 기여자 통지가 싣는다(monster-kill-quests 스펙 §3.4). 공격자 재조회가 실패해
+ *     `error{internal}`로 끝나면 스탯과 함께 임무 이벤트도 빠진다(지금 조립에서는 닿지 않는다).
  *   - 대상이 죽어 경험치를 받은 기여자 중 **공격자를 뺀** 각자에게는 반환이 아니라 `sendToCharacter`로
- *     `character:stats`를 1건씩 보낸다(스펙 §3.5·G5). 문서는 사망 seam이 등록한 레지스트리의 최신 문서이고,
+ *     `character:stats`를 1건씩(임무를 받았으면 임무 이벤트를 이어) 보낸다(스펙 §3.5·G5). 문서는 사망 seam이 등록한 레지스트리의 최신 문서이고,
  *     미등록 id는 건너뛴다. 처치 직후(공격자 되쓰기 앞) 보내므로 공격자 재조회 실패(internal)와 무관하다. 수령자 id는 `initiateAttack` 직전 `begin()`~`finally` `end()`로 연 오프너 범위
  *     수집기에서 `end()` 전에 복사한다. 공격자는 위 반환 이벤트로만 받는다(중복 전송 없음).
  *   - 게이트를 통과한 공격마다(빗맞음 포함, D4) 공격자를 뺀 방 점유자에게 `sendToRoom`으로 `combat:observed`를
@@ -392,7 +396,7 @@ function executeAttack(
   //     다른 몬스터에 준 데미지가 합산돼 사망 보상이 부풀려진다(creatureLedgers.ts 헤더).
   //     `withOpenerAwards`가 오프너 범위 수집기를 이 호출에만 켜고, 사망 seam 관찰자가 기록한 수령자를
   //     `end()` 전에 복사한다(`finally`라 게이트 거부·예외에도 수집기가 켜진 채 남지 않는다).
-  const { value: result, awardedIds } = withOpenerAwards(deps, () =>
+  const { value: result, ...awards } = withOpenerAwards(deps, () =>
     initiateAttack(toCombatant(state), toCombatant(creature), {
       rng: deps.rng,
       room,
@@ -411,7 +415,7 @@ function executeAttack(
 
   // 기여자 통지(G5) — 처치는 이미 확정됐고 기여자 경험치는 사망 seam이 등록했다. 공격자 되쓰기와 무관하므로
   // 아래 공격자 재조회 실패 갈래에 묶이지 않게 여기서 보낸다.
-  notifyContributors(deps, awardedIds, actor.characterId, now)
+  notifyContributors(deps, awards, actor.characterId, now)
 
   // 관찰자 전송(스펙 §3.4 2단계) — 공격 확정·몬스터 제거 뒤, 공격자 재조회 **앞**이다(D10). 공격자 쪽
   // 실패가 방의 상태 갱신을 막으면 죽은 몬스터 잔존 버그가 되살아난다. 이 호출은 던지지 않는다.
@@ -427,7 +431,14 @@ function executeAttack(
   //      +3이 실제로 더해지는 사람 대상 갈래는 `attackPlayer.ts`가 같은 규칙으로 더한다.
   state.nextAttackAt += result.cooldownIncrement
 
-  return finishAttack(deps, attack, creature, result.outcome)
+  const questEvents = killQuestEventsFor(awards.quests, actor.characterId)
+  return finishAttack(deps, attack, creature, { outcome: result.outcome, questEvents })
+}
+
+/** 오프너의 결과 — 판정과 공격자 본인이 받은 처치 임무 이벤트. */
+interface OpenerResult {
+  readonly outcome: AttackOutcome
+  readonly questEvents: readonly ServerEvent[]
 }
 
 /** (12) 공격자 재조회 → 되쓰기·마킹 → 응답. */
@@ -435,7 +446,7 @@ function finishAttack(
   deps: AttackHandlerDeps,
   attack: RegisteredAttack,
   creature: CreatureInstance,
-  outcome: AttackOutcome,
+  { outcome, questEvents }: OpenerResult,
 ): ServerEvent | readonly ServerEvent[] {
   const { actor, room, now, lead } = attack
   // 미등록은 이 토픽에 없는 상태이므로 조립 오류로 격리한다.
@@ -449,6 +460,8 @@ function finishAttack(
     { type: 'combat:attacked', ...judgementFields(creature, outcome), fumble: outcome.fumble },
     // 되쓰기 후 문서에서 변환한다 — 공격 시작 스냅샷을 쓰면 사망 보상 경험치가 한 박자 늦는다.
     characterStatsEvent(character, now),
+    // 처치 임무 결과는 스탯 바로 뒤, 방 뷰 앞이다(monster-kill-quests 스펙 §3.4).
+    ...questEvents,
   ]
   if (outcome.died) {
     // 사망 seam이 이미 방 creatures[]에서 제거한 뒤라, 이 변환에는 죽은 개체가 없다(D14).

@@ -68,7 +68,7 @@ server에 두고, 순수 공식 하위 모듈로 나눠 테스트하기 쉽게 �
 | `initiateAttack.ts` | 플레이어 오프너 `initiateAttack`. 개시 게이트(pre/post 무적 분해), `resolveAttack` 1회, death ripple, 적대 등록을 묶는다. **#121이 `ws/handlers/attack.ts`에서 라이브로 호출한다.** |
 | `assemblePlayerCombatState.ts` | `LiveCharacter` → `PlayerCombatState` 조립기(순수, #121). 장비 페어링, `projectEquipStats` 변환, WIELD 무기 해석을 묶어 전투 입력을 만든다. `flags`는 합성하지 않고 주입받는다. 다음 조립으로 넘길 7필드(hp·mp·`nextAttackAt`·`nextCastAt`·`charmList`·`charmedPlayers`·`charmedUntil`)를 만드는 `toCarry`도 함께 export한다. |
 | `weaponProficiency.ts` | 무기 숙련의 환산(`profic`)·시작값(`weaponProficiencyOf`)·성장(`growWeaponProficiency`)·임무 몫(`addProficiencyShare`) 순수 함수. 아래 "무기 숙련"에서 설명한다. |
-| `proficiencySync.ts` | `syncProficiency(state, character)`. 도망의 숙련 손실을 등록 전투상태의 같은 객체에 대입한다(환산값·영역, THAC0 제외). |
+| `proficiencySync.ts` | `syncProficiency(state, character)`. 도망의 숙련 손실과 처치 임무의 숙련 보상을 등록 전투상태의 같은 객체에 대입한다(환산값·영역, THAC0 제외). |
 | `applyVitals.ts` | 전투상태의 hp·mp를 캐릭터 문서에 병합한다(순수, #121). 하한 0 클램프를 담당한다. `combatant.ts`의 피해 차감에는 클램프가 없어 음수가 될 수 있다. 그런데 `characterSchema`와 와이어 `character:stats`가 둘 다 `min(0)`이라 음수 값은 조용한 flush 실패로 이어진다. 되쓰기 지점이 둘(공격 핸들러, 세션 종료)이라 별도 모듈로 뺐다. |
 | `creatureLedgers.ts` | `createCreatureLedgers()`. `Map<instanceId, DamageLedger>` 라우터다(#121). 아래 "ledger per-creature 스코핑" 문제를 해결한다. `for`(없으면 생성)·`discard`(원장 폐기)·`forget`(공격자 항목 하나 제거, 원장을 만들지 않고 비면 라우터에서 삭제)·`has`(조회 전용)와, 적 항목·원장 항목을 짝으로 지우는 `forgetEnemy`를 제공한다. |
 | `clearCharacterEnmity.ts` | `clearCharacterEnmity(rooms, ledgers, characterId)`. 주어진 방들의 모든 몬스터에서 한 캐릭터의 적 항목·원장 항목을 짝으로 지운다(세션 종결 정리, 오라클 `clear_enm_crt`). |
@@ -322,6 +322,7 @@ health-pulse는 5초 주기 반복 writer라 write-behind의 field-ownership 위
 - **exp**: `expdiv = trunc(exp * dmg / max(hpmax,1))`. 그룹킬(기여자 2명 이상)이면
   `expdiv + trunc(exp/10)`이고, `min(., exp)`로 상한을 둔다.
 - **성향**: 기여자마다 `alignmentDelta = -trunc(alignment/5)`를 준다(`distributeCreatureDeath`는 delta만 반환한다. 누적과 ±1000 클램프는 라이브 사망 seam이 `applyAlignmentDelta`로 한다 — 제약사항 절 참조).
+- **처치 임무**: 몬스터에 임무 번호(`questnum > 0`)가 있으면 경험치를 받는 사람 가운데 `enemies` 순서로 마지막 한 명이 임무 보상도 받는다. 분배 함수가 아니라 사망 seam이 정한다. 규칙은 [`quests.md`](quests.md) §처치 임무의 확정이 기준이다.
 - **전리품**: MTRADE 몬스터는 인벤토리를 떨어뜨리지 않는다(creature.c:311). 그 외에는 `dead.inventory`를 그대로
   drops에 넣는다. 인벤토리는 방 파일에 저장된 소지품(내장 몬스터)이나 `carry` 굴림 결과(템플릿 스폰)로 시작하고
   scavenge 회수분이 더해진다([creature-spawn.md](creature-spawn.md) §소지품 굴림). 소지품 id `<instanceId>:i<n>`가 그대로 바닥 id가 된다. **골드는 MTRADE와 관계없이 항상 떨어진다**(creature.c:325, 루프 밖이고 게이트 없음).
@@ -504,7 +505,7 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
   통과한 몬스터 대상 공격마다 보내며 빗맞음도 포함한다(D4). 사람 대상 공격의 관찰자 통지는 `combat:pvpObserved`다(아래 §근접 공격의 사람 대상). 공격자 이름을 해석하지 못하면(`undefined`·빈 문자열) 생략한다.
   2b는 몬스터가 죽었을 때만이며 `world:room`(죽은 몬스터가 빠진 방 뷰)이다. 2a·2b는 각각 `isolateCall`로 격리해
   하나가 던져도 다른 하나와 공격자 응답은 영향받지 않는다(핸들러 deps의 `logger`로 로그 1건). 공격자 본인은
-  핸들러 반환(`combat:attacked`·`character:stats`·사망 시 `world:room`)이 맡는다. 이 전파에 tick 관찰자 문장과
+  핸들러 반환(`combat:attacked`·`character:stats`·처치 임무를 받았으면 `quest:*`·사망 시 `world:room`)이 맡는다. 이 전파에 tick 관찰자 문장과
   무기 파손 문장은 없다. 수신자별 가시성은 2a의 투명 필터와 2b의 관찰자별 방 뷰만 있다(아래).
 - **투명 공격자의 관찰자 필터(#229)**: 2a `combat:observed`는 공격자가 그 관찰자에게 투명(PINVIS이고 관찰자에게
   PDINVI 없음)이면 그 관찰자에게 보내지 않는다. 공격 시작 시 투명을 푸므로(아래) 근접 공격의 공격자는 해제 뒤라
@@ -547,12 +548,13 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
   원자성") 사망 처리 도중의 외부 호출 실패는 이 래퍼까지 올라오지 않는다. 올라오는 것은 준비 단계 예외뿐이다.
 - **tick 범위 경험치 수집기**: 래퍼가 호출 시작에 수집기 `begin()`, `finally`에서 `end()`를 부른다. 수집기가 켜진
   동안 사망 seam의 경험치 수령자 관찰자(`onCreatureDeathAwards`)가 기록하고, 통지기가 라운드 수신자 밖의
-  기여자에게도 `character:stats`를 보낸다. 이 tick 인스턴스는 오프너 처치 시점에는 꺼져 있다.
+  기여자에게도 `character:stats`를 보낸다. 수집기는 처치 임무의 결과도 모으며, 통지기가 받은 사람에게 그 사람의
+  `character:stats` 바로 뒤에 임무 이벤트를 보낸다(격리 단계 `quest`). 이 tick 인스턴스는 오프너 처치 시점에는 꺼져 있다.
 - **오프너 전용 수집기(OQ3 결정, G5)**: 오프너 처치의 기여자 통지를 위해 `createTickAwardCollector()`
   인스턴스를 **하나 더**(`openerAwardCollector`) 만든다. 사망 seam 관찰자는 두 인스턴스에 fan-out하고, 각자
   자기 범위(`begin`~`end`)에서만 기록한다. 공격 핸들러(`ws/handlers/attack.ts`)가 `initiateAttack` 직전에
   `begin()`, `finally`에서 `end()`를 부르며, 처치 직후(공격자 되쓰기 재조회와 무관) 공격자를 뺀 기여자에게
-  `character:stats`를 보낸다(공격자 본인은 핸들러 반환이 맡는다). 단일 인스턴스를 공유하면 오프너 처치가 tick
+  `character:stats`를, 처치 임무를 받은 사람이면 바로 뒤에 임무 이벤트를 보낸다(공격자 본인은 핸들러 반환이 맡는다). 단일 인스턴스를 공유하면 오프너 처치가 tick
   수집기를 오염시키므로 분리하며, 이 분리는 `combatWiring.test`의 identity 가드로 고정한다.
 - **health-pulse**: 위 "health-pulse 라이브 연결"의 처리기를 `assembleAndBindHealthPulse`가 같은 레지스트리·
   사망 seam·rng·시계로 조립해 1Hz 슬롯에 꽂는다. 상태 부여기 `createStatusGrant`는 라운드 통지기 0단계에서
@@ -595,8 +597,8 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
   "준비·확정 분리 + 외부 호출 단계 격리"로 보장한다 — 실패할 수 있는 조회·계산은 상태 변경 전에 끝내고, 확정
   단계의 외부 호출(훅·영속 마킹·관찰자)은 하나씩 격리해 하나가 던져도 뒤의 대입과 호출이 실행된다. 삼킨 예외는
   `{ err, step, characterId 또는 creatureInstanceId, roomId }` 로그 1건을 남긴다.
-  - `fireCreatureDeath`: 분배 계산과 기여자별 적립 문서 생성(준비) → 기여자마다 `register`·`markCharacterDirty`를
-    각각 격리해 적립 → `onCreatureDeathAwards` 격리 호출 → `finally`에서 `onCreatureDeath`(격리)와 원장 폐기.
+  - `fireCreatureDeath`: 분배 계산과 기여자별 적립 문서 생성(준비, 처치 임무 완료 포함) → 기여자마다 `register`·`markCharacterDirty`를
+    각각 격리해 적립 → `onCreatureDeathAwards`(수령자와 처치 임무 결과) 격리 호출 → `finally`에서 `onCreatureDeath`(격리)와 원장 폐기.
     기여자 한 명의 적립 실패가 다른 기여자를 막지 않고, 경험치는 기여자마다 최대 1회이며, seam이 끝나면 죽은
     몬스터는 방에 없고 원장은 폐기돼 있다. `register`가 실패한 기여자는 수령자 목록에서 빠지고, `markCharacterDirty`만
     실패한 기여자는 라이브 경험치가 올랐으므로 목록에 남는다. `onCreatureDeath`(`world/creatureDeath.ts`)도 타이머·
@@ -776,6 +778,8 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
   등록 전투상태의 `alignment`를 **같은 객체에 in-place로** 대입해(새 객체로 `register`하지 않는다. 호출자가 쥔
   옛 참조의 `nextAttackAt`·`hpCurrent` 갱신이 유실되기 때문이다) 다음 자동 라운드의 PALADIN 보정과 성향형 선공이
   새 값을 본다. 전투상태가 없는 기여자는 건드리지 않는다. PvP 처치(`firePvpDeath`)는 원본대로 성향을 바꾸지 않는다.
+- **처치 임무의 보상도 같은 적립 문서에 얹는다(#396).** 완료 계산이 던지면 로그를 남기고 임무만 건너뛴다. 등록한 뒤
+  `syncProficiency`로 오른 무기 숙련과 마법 영역을 같은 전투상태 객체에 대입한다. `register`가 던지면 임무 보상도 없다.
 - **`drops`는 사망 seam이 `room.items`에 넣는다(#196).** 적립 확정 뒤 `onCreatureDeath` 앞의 격리 단계
   `placeDrops`가 `drops`를 순서대로 하나씩 `room.items`의 이름 순서 자리에 넣는다(MTRADE가 아니면 인벤토리, 이어서 gold > 0이면
   금화 — 오라클 `die` 순서). 던져도 로그 1건을 남기고 몬스터 제거·원장 폐기는 계속된다. 투입은 `onCreatureDeath`와
@@ -923,7 +927,7 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
 - 성장 문구는 원본에도 없어 만들지 않았다.
 - 임무 완료는 다섯 칸에 각각 `floor(경험치/9)`를 더한다([quests.md](quests.md)).
 
-**확정**: `ws/weaponGrowth.ts`의 `createWeaponGrowth`가 한 동기 구간에서 라이브 문서를 다시 읽어 더하고, 등록하고, 전투상태의 환산값을 고치고, 저장 표시를 한다. 순서는 원본처럼 성장 → 사망 보상이다.
+**확정**: `ws/weaponGrowth.ts`의 `createWeaponGrowth`가 한 동기 구간에서 라이브 문서를 다시 읽어 더하고, 등록하고, 전투상태의 환산값을 고치고, 저장 표시를 한다. 조회와 계산도 격리해, 던지면 로그를 남기고 성장만 건너뛰며 라운드는 이어진다. 순서는 원본처럼 성장 → 사망 보상이다.
 
 - 누적값을 전투상태에도 두면 되쓰기가 임무로 바뀐 값을 옛 값으로 덮을 수 있다. 그래서 문서만 단일 출처다. 사망 보상·라운드 되쓰기·도망·시전·임무는 모두 라이브 문서를 다시 읽고 자기 필드만 얹으므로 성장이 남는다.
 - 전투상태는 **등록된 같은 객체**에 대입한다. 진행 중인 라운드가 그 객체를 쥐고 있기 때문이다. 든 무기의 칸과 오른 칸이 같을 때만 `weapon.proficiency`를, 봉 칸이 올랐을 때만 `bareHandProficiency`를 바꾼다.
@@ -1073,7 +1077,7 @@ PvP 게이트 개방(#248, `pvp-gate-opening`)의 결정이다.
 | D7 숙련 하향: 사망·무사 도망·사람이 맞은 백치술의 하향을 원본대로 넣고 완화하지 않는다. 마법 영역도 함께 줄인다 | 사용자 결정(2026-12-23). 경험치를 쓴 캐릭터의 큰 손실도 원본 동작이다. 아래 "숙련 하향" 표에 세부 결정이 있다 |
 | D8 임무 몫의 소급: 이미 완료한 임무의 무기 몫은 주지 않는다 | 배포 간격이 짧고, 완료 번호로 다시 계산하는 코드는 한 번만 쓰인다 |
 | D9 와이어: 그대로 두고 성장 알림을 만들지 않는다 | `info:result`에 자리가 이미 있고 원본에도 성장 문구가 없다 |
-| D10 처치 임무: 뺀다 | 임무 번호를 가진 몬스터가 월드 데이터에 없다. #396에 남아 있다 |
+| D10 처치 임무: 이 작업에서는 뺐다 | 뒤에 따로 이식했다. 기준은 [`quests.md`](quests.md)다 |
 
 숙련 하향(#396)의 결정이다.
 

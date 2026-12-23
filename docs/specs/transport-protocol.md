@@ -28,9 +28,10 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 82`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다. 다른 기준 문서는 와이어 설명에 번호를 붙이지 않는다. 병합 이력을 적을 때만 예외다.
+**`version.ts`** — `PROTOCOL_VERSION = 83`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다. 다른 기준 문서는 와이어 설명에 번호를 붙이지 않는다. 병합 이력을 적을 때만 예외다.
 
-- 직전 bump(81 → 82, 프로토콜 v82)는 #304의 이름 금지 집합 확장이다(`protocol/chatText.ts`). 거란 소자 채움 문자 `U+16FE4`를 더해 이름을 싣는 명령·이벤트의 refine이 좁아진다. 종류와 필드는 그대로지만 구버전과 섞이면 프레임을 거부해 올렸고, 번호는 병합 직전 develop(81) + 1이다. 집합은 아래 `chat:said`의 이름 금지 문자 규칙이 소유한다.
+- 직전 bump(82 → 83, 프로토콜 v83)는 #396 몬스터 처치 임무다. `quest:completed`의 `source`에 `kill`을 더하고 이벤트 `quest:alreadyCompleted`를 신설했다(`protocol/questEvents.ts`). 구버전이 새 값과 새 variant를 거부해 올렸고, 번호는 병합 직전 develop(82) + 1이며 상세는 [`quests.md`](quests.md)가 소유한다.
+- 그 전 bump(81 → 82, 프로토콜 v82)는 #304의 이름 금지 집합 확장이다(`protocol/chatText.ts`). 거란 소자 채움 문자 `U+16FE4`를 더해 이름을 싣는 명령·이벤트의 refine이 좁아진다. 종류와 필드는 그대로지만 구버전과 섞이면 프레임을 거부해 올렸고, 번호는 병합 직전 develop(81) + 1이다. 집합은 아래 `chat:said`의 이름 금지 문자 규칙이 소유한다.
 - 그 전 bump(80 → 81, 프로토콜 v81)는 #392의 이름 금지 집합 확장이다(`protocol/chatText.ts`·`protocol/aliasCommands.ts`·`protocol/memoEvents.ts`). 집합에 거의 보이지 않는 문자를 더해 이름을 싣는 명령·이벤트의 refine이 좁아지고, `memo:delivered`의 `sender`도 이름 금지 문자를 거부하며, `alias:delete`의 `name`은 금지 문자 검사가 빠져 넓어진다. 종류와 필드는 그대로지만 구버전과 섞이면 프레임을 거부해 올렸고, 번호는 병합 직전 develop(80) + 1이다. 집합은 아래 `chat:said`의 이름 금지 문자 규칙이, 줄임말 삭제와 메모 이름은 [`command-aliases.md`](command-aliases.md)·[`growth-personal-commands.md`](growth-personal-commands.md)가 소유한다.
 - 그 전 bump(79 → 80, 프로토콜 v80)는 #396 몬스터의 경험치 흡수다. `combat:round`의 `received` 중 `melee`에 필수 필드 `expDrained`를 더하고 이벤트 `combat:drainObserved`를 신설했다(`protocol/combatEvents.ts`). `strictObject` 새 키와 판별 union variant로 구버전이 거부해 올렸고, 번호는 병합 직전 develop(79) + 1이며 상세는 [`combat.md`](combat.md)가 소유한다.
 - 그 전 bump(78 → 79, 프로토콜 v79)는 #405 축지법·저주해소의 `SupportEffect` kind `uncurse`·`teleport{resisted}` 추가다(`protocol/magicEvents.ts`). `magic:cast` restored·`magic:received`·`talk:replied`가 함께 싣는다. 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(78) + 1이며 상세는 [`magic.md`](magic.md)가 소유한다.
@@ -356,7 +357,8 @@
 - `{ type: 'bank:result', action: 'balance', bankGold } | { action: 'deposit'|'withdraw', amount, bankGold } | { action: 'store', items: string[], failed?: true } | { action: 'retrieve', items: string[], failed?: true, vanished?: string[], goldNow?: int[] }` — 은행 명령 본인 결과(#275). **행위자 본인에게만** 1건. `bankGold` 상한은 `MAX_BANK_GOLD`다. `failed`는 store의 "더이상 물건을 보관시킬 수 없습니다."·retrieve의 "가지고 있는 물건이 너무 무거워 들 수가 없습니다." 안내가 붙는 경우만 `true`다. `vanished`는 받은 직후 사라진 OEVENT·비ONEWEV 물건 이름, `goldNow`는 `모두` 받아에서 MONEY 물건마다 더한 뒤의 소지금이다. 금화·소지품 변화는 `character:stats`·`inventory:*`가 먼저 간다.
 - `{ type: 'bank:observed', action: 'store'|'retrieve', actor: { characterId: string(min 1), name: string(min 1) }, items: string[] }` — 은행 물품 명령 관찰자 통지(#275). 명령한 방의 **본인을 뺀** 점유자 각자에게 1건씩 보낸다. 행위자가 투명(PINVIS)이고 수신자가 그를 보지 못하면 그 수신자에게는 보내지 않는다.
   - `bank:list`·`bank:result`는 **transient 오류를 해제하고**, `bank:observed`는 해제하지 않는다. 세 이벤트 모두 `correlationId`를 싣지 않고 전투 로그 대상이 아니다. 판정 거부는 `error{rule_rejected, 원문}`이 명령 `id`를 `correlationId`로 반향한다.
-- `{ type: 'quest:completed', source: 'get'|'getAll'|'trade'|'talk', experience: int(min 0) }` — 임무 완료 통지(#396, v77, `questEvents.ts`). **행위자 본인에게만** 핸들러 반환으로 보내고 임무마다 1건이다. 문구는 클라이언트가 `source`로 고른다. 기준은 [`quests.md`](quests.md)다.
+- `{ type: 'quest:completed', source: 'get'|'getAll'|'trade'|'talk'|'kill', experience: int(min 0) }` — 임무 완료 통지(#396, v77·v83, `questEvents.ts`). **완료한 본인에게만** 임무마다 1건 보낸다. 핸들러 반환으로 가고, `kill`은 받은 사람이 명령한 본인이 아니면 push로 간다. 문구는 클라이언트가 `source`로 고른다. 기준은 [`quests.md`](quests.md)다.
+- `{ type: 'quest:alreadyCompleted' }` — 이미 완료한 임무의 몬스터를 처치했다는 안내(#396, v83, `questEvents.ts`). 받을 사람 본인에게만 `character:stats` 바로 뒤에 보낸다. transient 오류를 해제하지 않는다. 기준은 [`quests.md`](quests.md)다.
 - `{ type: 'info:result', action: 'compare'|'status'|'time'|'look'|'who'|'whois'|'health'|'info', … }` — 정보 명령 결과(#202 하위 토픽, `infoEvents.ts`). **행위자 본인에게만** 핸들러 반환으로 1건. `action` 판별 유니온이고 compare·status·time·who·whois 모양은 여섯과 health·info 둘, look은 아래 중첩 유니온 셋이다.
   - compare 방어구: `{ action: 'compare', item: string(min 1), kind: 'armor', minLevel: int | null }`
   - compare 무기: `{ action: 'compare', item: string(min 1), kind: 'weapon', minLevel: int | null, perClass: { fighter, assassinThief, paladinRanger, others: int } | null }`
@@ -453,6 +455,11 @@
 - `{ type: 'combat:observed', attacker: { characterId: string(min 1), name: string(min 1) }, targetName: string(min 1), targetInstanceId: string(min 1), hit: boolean, damage: int, critical: boolean, died: boolean, attacks: {hit, damage, critical, fumble, durabilityHit, weaponDropped}[] }` — 공격 관찰자 통지(#186). 플레이어 공격 명령이 게이트를 통과할 때마다 **공격자를 뺀** 같은 방 점유자 각자에게 1건씩 보낸다. 몬스터가 죽었으면 이어서 `world:room`을 같은 수신자에게 보낸다.
   - `attacker`는 공격자를 식별한다. 서버가 공격자 이름을 해석하지 못하면 이 이벤트를 생략한다.
   - `targetName`·`targetInstanceId`·`hit`·`damage`·`critical`·`died`·`attacks`는 `combat:attacked`의 같은 필드와 같은 값이다. `attacks` 원소 스키마는 두 variant가 같은 상수 하나(`wireAttackSchema`)를 참조한다. `wireAttackSchema`는 `protocol/wireAttack.ts`에 정의하고 `events.ts`가 import해 다시 export한다(PvP 이벤트 모듈과의 순환 import를 막는다).
+  - **top-level `fumble`을 싣지 않는다.** 관찰자에게 필요한 요약이 아니다(타격별 `attacks[].fumble`은 그대로 싣는다). `durabilityHit`은 무기 파손 신호가 아니다.
+  - 빗맞음도 보낸다(`hit: false`).
+  - `combat:attacked` 선례를 따라 **`correlationId`를 싣지 않는다**(상태 이벤트). 공격자 본인에게는 보내지 않는다.
+  - `combat:attacked`와 별개 타입이라 클라가 본인 공격과 관찰을 타입으로 구분한다.
+  - 기준은 [`combat.md`](combat.md)다.
 - `{ type: 'combat:aggro', creature: { instanceId: string(min 1), name: string(min 1) }, target: { characterId: string(min 1), name: string(min 1) } }` — 선공 시작 통지(#195). 공격형 몬스터가 몬스터 tick에서 선공 표적에게 적대를 걸 때마다 방 점유자 전원(표적 포함)에게 **같은 페이로드**로 1건씩 보낸다. correlationId는 싣지 않는다(tick 통지).
   - 클라이언트는 `target.characterId`를 자기 id와 비교해 "X이/가 당신을 공격합니다." 또는 "X이/가 Y을/를 공격합니다."를 고른다.
   - 선공 tick에는 타격이 없으므로 결과 필드가 없다. 실제 타격은 몬스터의 다음 행동 시각에 `combat:round`가 알린다.
@@ -461,11 +468,6 @@
   - 양은 싣지 않는다. 원본도 방에는 사실만 알린다. 표적 본인은 `combat:round`의 `expDrained`로 받는다.
   - 표적이 투명해 보이지 않는 관찰자에게는 보내지 않고, 몬스터나 표적 이름이 비면 통지를 생략한다.
   - 일시 오류를 해제하지 않는다(본인 조작 결과가 아니다).
-  - **top-level `fumble`을 싣지 않는다.** 관찰자에게 필요한 요약이 아니다(타격별 `attacks[].fumble`은 그대로 싣는다). `durabilityHit`은 무기 파손 신호가 아니다.
-  - 빗맞음도 보낸다(`hit: false`).
-  - `combat:attacked` 선례를 따라 **`correlationId`를 싣지 않는다**(상태 이벤트). 공격자 본인에게는 보내지 않는다.
-  - `combat:attacked`와 별개 타입이라 클라가 본인 공격과 관찰을 타입으로 구분한다.
-  - 기준은 [`combat.md`](combat.md)다.
 - PvP 이벤트 3종(`protocol/pvpEvents.ts`) — 근접 공격의 사람 대상이 게이트를 통과할 때 수신자별로 나뉜다. 세 variant는 판정 필드 `hit: boolean, damage: int, critical: boolean, died: boolean, attacks: {hit, damage, critical, fumble, durabilityHit, weaponDropped}[]`(원소는 `wireAttackSchema`)를 공유하고 모두 strict다. 상태 이벤트라 **`correlationId`를 싣지 않는다**(거부는 기존 `error{rule_rejected}`가 상관 키를 반향한다). 빗맞음도 보낸다. 기존 `combat:attacked`·`combat:observed`는 몬스터 `instanceId`가 계약이라 바꾸지 않는다.
   - `{ type: 'combat:pvpAttacked', target: occupantRef, …판정, fumble: boolean }` — 공격자 본인에게 1건(핸들러 반환, 사망 갈래는 push). `fumble`은 본인 정보라 이 이벤트에만 있다. 본인 조작 결과라 transient 오류를 해제한다(`CLEARS_TRANSIENT_ERROR['combat:pvpAttacked'] = true`).
   - `{ type: 'combat:pvpReceived', attacker: occupantRef | null, …판정 }` — 피해자에게 1건. 공격자가 피해자에게 투명(PINVIS이고 피해자에게 PDINVI 없음)이면 `attacker`는 `null`이다. null을 허용하는 것은 이 이벤트뿐이다. transient 오류를 해제하지 않는다(`false`).
@@ -554,7 +556,7 @@
   | 은둔법 전투 중 거부, 게이트·대상 거부 | `error{rule_rejected}` | 없음 | 없음 |
 
   시전자는 `[magic:cast, character:stats]` 둘을 핸들러 반환으로 받는다(`buffed`·`failed` 모두). 대상에게 `character:stats`는 보내지 않는다. 버프가 스탯 스냅샷 필드를 바꾸지 않기 때문이다. `magic:buffObserved`는 대상을 제외 목록(`alsoExclude`)에 넣어 같은 사람에게 두 이벤트가 가지 않는다. 대상·관찰자 통지는 효과 반영 전에 보낸다(소켓별 순서만 보장하고 시전자와 수신자 사이 상대 순서는 계약하지 않는다). 은둔법이 반영되면 방의 관찰자 중 PDINVI가 없는 사람에게 `world:presence concealed`가 간다.
-- **주문 시전 응답 순서**(소켓별 순서 계약, #122·#228) — 본인은 `magic:cast` → `character:stats`를 핸들러 반환으로 받고, 몬스터를 처치했으면 `world:room`이 세 번째로 붙는다. 지원 주문은 `[magic:cast, character:stats]` 둘뿐이다(`restored`·`failed` 모두). 공격 주문의 관찰자(`hit`·`self`에만)는 `magic:observed`를 받고 처치면 이어서 `world:room`을 받는다. 지원 주문의 대상 플레이어는 **`character:stats` → `magic:received`** 순서로 받는다(대상 반영 뒤 stats, 이어서 통지). 순서는 소켓마다 보장하고 시전자와 대상·관찰자 사이의 상대 순서는 계약하지 않는다. 처치 시 오프너 보상을 받은 기여자(시전자 외)에게는 최신 문서 기준 통지가 따로 간다. 대상 stats와 `magic:received`의 송신 실패는 수신자별로 격리되어 다른 수신자·시전자 응답에 영향을 주지 않는다. 버프 주문은 `[magic:cast, character:stats]` 둘뿐이다(#229). 시전자의 투명을 푸는 공격 주문·디버프 4종·근접 공격은 활성 투명이었을 때 응답 맨 앞에 `world:unveiled`가 붙는다(거부 응답 포함).
+- **주문 시전 응답 순서**(소켓별 순서 계약, #122·#228) — 본인은 `magic:cast` → `character:stats`를 핸들러 반환으로 받고, 몬스터를 처치했으면 `world:room`이 마지막에 붙는다(처치 임무를 받았으면 그 앞에 `quest:*`, [`quests.md`](quests.md)). 지원 주문은 `[magic:cast, character:stats]` 둘뿐이다(`restored`·`failed` 모두). 공격 주문의 관찰자(`hit`·`self`에만)는 `magic:observed`를 받고 처치면 이어서 `world:room`을 받는다. 지원 주문의 대상 플레이어는 **`character:stats` → `magic:received`** 순서로 받는다(대상 반영 뒤 stats, 이어서 통지). 순서는 소켓마다 보장하고 시전자와 대상·관찰자 사이의 상대 순서는 계약하지 않는다. 처치 시 오프너 보상을 받은 기여자(시전자 외)에게는 최신 문서 기준 통지가 따로 간다. 대상 stats와 `magic:received`의 송신 실패는 수신자별로 격리되어 다른 수신자·시전자 응답에 영향을 주지 않는다. 버프 주문은 `[magic:cast, character:stats]` 둘뿐이다(#229). 시전자의 투명을 푸는 공격 주문·디버프 4종·근접 공격은 활성 투명이었을 때 응답 맨 앞에 `world:unveiled`가 붙는다(거부 응답 포함).
   - 축지법의 예외(#405): 자기 시전이 성공하면 `[magic:cast, character:stats]` 뒤에 도착 방 `world:room`이 붙는다. 옮겨진 다른 사람은 `character:stats` 없이 `magic:received` → `world:room` 순으로 받고, 저항이면 `magic:received`만 받는다. 저항한 축지법은 `magic:observed`를 보내지 않는다.
 - `{ type: 'item:gotGold', name: string, amount: int(min 0), gold: int(min 0) }` — 금화 줍기 성공 통지(#196). **줍는 본인에게만** 1회 보낸다(핸들러 반환).
   - `name`은 주운 금화의 표시 이름(`N냥`), `amount`는 더한 금액, `gold`는 더한 뒤 소지금이다. `progress:trained`처럼 그 연산이 바꾼 필드를 싣는다.
@@ -778,7 +780,7 @@ createCommandRegistry(channelPort: ChannelPort, deps?: GameCommandDeps): Handler
 
 필드와 명령의 대응은 `router.ts` `createCommandRegistry`의 `if` 블록이 유일한 출처다.
 
-**핸들러 반환 계약 (#121에서 다중 이벤트로 확장)** — 한 명령이 여러 이벤트를 보내야 하는 경우가 생겨 계약을 넓혔다. `combat:attack`은 `combat:attacked`와 `character:stats`를 보내고, 사망 시에는 `world:room`까지 3종을 보낸다.
+**핸들러 반환 계약 (#121에서 다중 이벤트로 확장)** — 한 명령이 여러 이벤트를 보내야 하는 경우가 생겨 계약을 넓혔다. `combat:attack`은 `combat:attacked`와 `character:stats`를 보내고, 사망 시에는 `world:room`까지 3종을 보낸다(처치 임무를 받았으면 `world:room` 앞에 `quest:*`가 더해진다).
 
 ```ts
 type CommandHandler = (command, actor) => ServerEvent | readonly ServerEvent[] | undefined
@@ -929,6 +931,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 79→80: #396 `combat:round` `melee`의 필수 필드 `expDrained`, `combat:drainObserved` 이벤트 신설(`combatEvents.ts`)
   - 80→81: #392 이름 금지 집합 확장(거의 보이지 않는 문자), `alias:delete` 이름의 금지 문자 검사 제거, `memo:delivered.sender` 이름 금지 문자 refine(`chatText.ts`·`aliasCommands.ts`·`memoEvents.ts`)
   - 81→82: #304 이름 금지 집합에 `U+16FE4` 추가(`chatText.ts`)
+  - 82→83: #396 `quest:completed`의 `source`에 `kill` 추가, `quest:alreadyCompleted` 이벤트 신설(`questEvents.ts`)
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.

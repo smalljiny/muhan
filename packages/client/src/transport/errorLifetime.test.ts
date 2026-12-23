@@ -191,6 +191,7 @@ const NON_CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'item:renameObserved',
   'item:rememberObserved',
   'memo:delivered',
+  'quest:alreadyCompleted',
 ]
 
 describe('ERROR_LIFETIME', () => {
@@ -220,6 +221,16 @@ describe('clearsTransientError', () => {
 })
 
 describe('clearsTransientErrorOn', () => {
+  it('처치로 이룬 임무 완료도 다른 갈래처럼 일시 오류를 해제한다', () => {
+    expect(
+      clearsTransientErrorOn({ type: 'quest:completed', source: 'kill', experience: 120 }),
+    ).toBe(true)
+  })
+
+  it('이미 완료한 임무 안내는 일시 오류를 해제하지 않는다', () => {
+    expect(clearsTransientErrorOn({ type: 'quest:alreadyCompleted' })).toBe(false)
+  })
+
   const ROOM = {
     type: 'world:room',
     roomId: 1,

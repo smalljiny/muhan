@@ -9,6 +9,7 @@ import { castOffensiveAt, castOffensiveSelf } from '../../magic/castOffensive.js
 import { applyRealmGrowth } from '../../magic/realmGrowth.js'
 import type { CastTargetResult } from '../castGates.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
+import { killQuestEventsFor } from '../killQuestEvents.js'
 import { notifyContributors } from '../notifyContributors.js'
 import { broadcastToObservers } from '../observerBroadcast.js'
 import { withOpenerAwards } from '../withOpenerAwards.js'
@@ -132,18 +133,21 @@ export function executeOffensiveSpell(
   if (target.kind === 'player') return executeOffensiveAtPlayer(deps, input, target, unveil)
 
   // 실행 → 관찰자 전송. 관찰자 전송은 몬스터 제거 뒤·시전자 재조회 앞이며 던지지 않는다.
-  const execution: CastExecution =
+  const { execution, questEvents }: OffensiveScene =
     target.kind === 'creature'
       ? castAtCreature(deps, state, casterId, target.creature, { spell, delivery, room, now })
       : {
-          kind: 'self',
-          result: castOffensiveSelf(
-            toCaster(state),
-            spell.spellNo,
-            spell.osp,
-            state,
-            castContextOf({ rng: deps.rng, room }, delivery),
-          ),
+          execution: {
+            kind: 'self',
+            result: castOffensiveSelf(
+              toCaster(state),
+              spell.spellNo,
+              spell.osp,
+              state,
+              castContextOf({ rng: deps.rng, room }, delivery),
+            ),
+          },
+          questEvents: [],
         }
   const { result } = execution
   // 'hit'은 몬스터 실행에서만 나오므로 결과 종류만으로 처치를 판정한다.
@@ -161,7 +165,7 @@ export function executeOffensiveSpell(
     })
   }
 
-  return finishOffensive(deps, input, { unveil, execution, killed })
+  return finishOffensive(deps, input, { unveil, execution, questEvents, killed })
 }
 
 interface CreatureCastScene {
@@ -171,6 +175,12 @@ interface CreatureCastScene {
   readonly now: number
 }
 
+/** 실행 결과와, 시전자 본인이 받은 처치 임무 이벤트. */
+interface OffensiveScene {
+  readonly execution: CastExecution
+  readonly questEvents: readonly ServerEvent[]
+}
+
 /** 몬스터 대상 실행 — 오프너 범위 수집기를 이 호출에만 켜고 수령자 id를 `end()` 전에 복사한다. */
 function castAtCreature(
   deps: ExecuteOffensiveSpellDeps,
@@ -178,11 +188,11 @@ function castAtCreature(
   casterId: string,
   creature: CreatureInstance,
   scene: CreatureCastScene,
-): CastExecution {
+): OffensiveScene {
   const { spell, delivery, room, now } = scene
   // 원장은 이 몬스터 전용이어야 한다(creatureLedgers.ts 헤더). 수집기는 이 호출에만 켠다.
   // ledger 조회는 기존과 같이 수집기 안(콜백 첫 줄)에서 한다.
-  const { value: result, awardedIds } = withOpenerAwards(deps, () => {
+  const { value: result, ...awards } = withOpenerAwards(deps, () => {
     const ctx = castContextOf(
       {
         rng: deps.rng,
@@ -201,13 +211,15 @@ function castAtCreature(
   // 관측되지 않는다 — 실행 코어 뒤, 되쓰기 앞에서 등록 객체 필드에 재대입해 재조립이 이어받는다.
   if (result.kind === 'hit' && result.outcome.died) forgetCharmOnKill(state, creature)
   // 기여자 통지 — 처치 시 사망 seam이 등록한 최신 문서로 시전자 외 수령자에게 1회씩(시전자는 응답으로 받는다).
-  notifyContributors(deps, awardedIds, casterId, now)
-  return { kind: 'creature', creature, result }
+  notifyContributors(deps, awards, casterId, now)
+  return {
+    execution: { kind: 'creature', creature, result },
+    questEvents: killQuestEventsFor(awards.quests, casterId),
+  }
 }
 
-interface OffensiveOutcome {
+interface OffensiveOutcome extends OffensiveScene {
   readonly unveil: CastUnveilResult
-  readonly execution: CastExecution
   readonly killed: boolean
 }
 
@@ -242,11 +254,13 @@ function offensiveEvents(
   character: Character,
 ): readonly ServerEvent[] {
   const { room, casterId, now, spell } = input
-  const { unveil, execution, killed } = outcome
+  const { unveil, execution, questEvents, killed } = outcome
   const events: ServerEvent[] = [
     ...unveil.lead,
     buildMagicCastEvent(spell.spellName, execution),
     characterStatsEvent(character, now),
+    // 처치 임무 결과는 스탯 바로 뒤, 방 뷰 앞이다(monster-kill-quests 스펙 §3.4).
+    ...questEvents,
   ]
   if (killed) {
     // 사망 seam이 이미 방 creatures[]에서 제거했다. 다른 점유자는 관찰자 2b 단계에서 받는다.

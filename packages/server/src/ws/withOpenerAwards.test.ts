@@ -14,10 +14,21 @@ describe('withOpenerAwards', () => {
       return 42
     })
 
-    expect(out).toEqual({ value: 42, awardedIds: ['a', 'b'] })
+    expect(out).toEqual({ value: 42, awardedIds: ['a', 'b'], quests: [] })
     // end()가 불렸다 — 범위 밖 기록은 무시되고 집합도 비었다.
     openerAwards.record(['c'])
     expect([...openerAwards.current()]).toEqual([])
+  })
+
+  it('작업 중 기록된 임무 결과를 처치 순서대로 함께 돌려준다', () => {
+    const openerAwards = createTickAwardCollector()
+    const quest = { characterId: 'a', outcome: { kind: 'completed', experience: 500 } } as const
+
+    const out = withOpenerAwards({ openerAwards }, () => openerAwards.record(['a'], quest))
+
+    expect(out.quests).toEqual([quest])
+    // 다음 범위로 새지 않는다.
+    expect(withOpenerAwards({ openerAwards }, () => undefined).quests).toEqual([])
   })
 
   it('범위 시작 시 이전 잔여 기록을 비운다(begin)', () => {

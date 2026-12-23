@@ -208,6 +208,12 @@ export type CreatureInstance = {
    * 소비자는 `creature.talk ?? ''`로 읽는다.
    */
   talk?: string
+  /**
+   * 처치 임무 번호(콘텐츠, 불변) — 원본 `char questnum`(mstruct.h:200). 0은 임무 없음이다.
+   * 생성 시점에 소스 값을 옮긴다(소스에 없으면 0). `talk`과 같은 이유로 **선택 필드**이며,
+   * 소비자는 `creature.questnum ?? 0`으로 읽는다.
+   */
+  questnum?: number
   flags: string
   enemies: string[]
   /**

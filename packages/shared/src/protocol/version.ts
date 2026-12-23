@@ -138,5 +138,8 @@
  *
  * 82 — stored-family-names: 이름 금지 집합에 U+16FE4를 더해 이름을 싣는 양방향 refine이 좁아진다. 구버전과 섞이면
  * 프레임을 거부한다. 병합 직전 develop 값(81) + 1이며, 앞서면 develop + 1로 다시 매긴다.
+ *
+ * 83 — monster-kill-quests: quest:completed의 source에 kill, 이벤트 quest:alreadyCompleted. 열거 값·판별 union variant
+ * 추가로 구버전이 거부한다. 병합 직전 develop 값(82) + 1이며, 앞서면 develop + 1로 다시 매긴다.
  */
-export const PROTOCOL_VERSION = 82
+export const PROTOCOL_VERSION = 83

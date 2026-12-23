@@ -16,15 +16,23 @@ const EXPECTED: Record<QuestSource, string> = {
   trade:
     '임무를 완수했습니다! 버리지 마십시요! 당신은 버리면 그걸 다시 주울 수 없습니다. 당신은 경험치 500 를 얻었습니다.',
   talk: '임무 달성!  그것을 버리지 마십시요. 당신은 경험치 500를 얻었습니다.',
+  kill: '축하합니다. 당신은 임무를 달성하였습니다. 당신은 경험치 500를 얻었습니다.',
 }
 
-const SOURCES: readonly QuestSource[] = ['get', 'getAll', 'trade', 'talk']
+const SOURCES: readonly QuestSource[] = ['get', 'getAll', 'trade', 'talk', 'kill']
 
 describe('describeQuestEvent', () => {
   it.each(SOURCES)('%s 완료를 한 행으로 그리고 describeEvent도 같다', (source) => {
     const event: ServerEvent = { type: 'quest:completed', source, experience: 500 }
     expect(describeQuestEvent(event)).toBe(EXPECTED[source])
     expect(describeEvent(event)).toBe(EXPECTED[source])
+  })
+
+  it('이미 완료한 임무 안내를 한 행으로 그리고 describeEvent도 같다', () => {
+    const event: ServerEvent = { type: 'quest:alreadyCompleted' }
+    const expected = '당신은 이미 임무를 달성하여 경험치를 받을 자격이 없습니다.'
+    expect(describeQuestEvent(event)).toBe(expected)
+    expect(describeEvent(event)).toBe(expected)
   })
 
   it('다른 이벤트는 undefined다', () => {

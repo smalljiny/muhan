@@ -284,7 +284,9 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'marriage:result': true,
   'marriage:notice': false,
   'marriage:said': false,
+  // 임무 완료는 본인 조작의 결과로 보고, 이미 완료한 임무 안내는 처치에 딸려 오는 통지라 해제하지 않는다.
   'quest:completed': true,
+  'quest:alreadyCompleted': false,
   // 게시판 목록·쓰기 허락·등록·글·삭제는 본인 요청의 성공이고, 관찰 통지는 타인 행동 통지다.
   'board:listing': true,
   'board:composing': true,

@@ -17,12 +17,19 @@ import {
 } from '../combat/deathDistribution.js'
 import type { FirePlayerDeath } from '../combat/playerDeathSeam.js'
 import type { PlayerCombatState } from '../combat/playerState.js'
+import { syncProficiency } from '../combat/proficiencySync.js'
 import {
   applyDeathDropToInventory,
   planDeathEquipmentDrop,
   toDeathFloorItems,
 } from '../items/deathDrop.js'
 import { applyPlayerDeath, DEFAULT_REVIVE_ROOM } from '../progression/death.js'
+import {
+  applyKillQuest,
+  selectKillQuestRecipient,
+  type KillQuestOutcome,
+  type KillQuestResult,
+} from '../quest/killQuest.js'
 import type { MarkObjectDeleted } from '../save/markObjectDeleted.js'
 import type { MarkObjectDirty } from '../save/markObjectDirty.js'
 import { hasFlag } from '../world/door.js'
@@ -46,7 +53,7 @@ import { isolateCall, safeLogError, type SafeLogError } from './isolate.js'
  * ## 처리 순서가 load-bearing이다
  * `fireCreatureDeath`는 다음 순서를 지킨다:
  *   1. `ledgers.for(dead.instanceId)`로 이 몬스터 원장을 읽어 `distributeCreatureDeath`에 넘긴다.
- *   2. 기여자 경험치·성향을 라이브 레지스트리에 적립하고, 관찰자가 있으면 수령자 목록을 알린다(D11).
+ *   2. 기여자 경험치·성향·처치 임무 보상을 라이브 레지스트리에 적립하고 관찰자에 수령자와 임무 결과를 알린다(D11).
  *   3. 분배 결과의 드롭(인벤 + 금화)을 `room.items` 끝에 넣는다(#196 — 아래 "drops를 방에 넣는다").
  *   4. `onCreatureDeath`로 방에서 제거하고 리스폰 타이머를 리셋한다.
  *   5. `ledgers.discard(dead.instanceId)`로 원장을 버린다.
@@ -56,19 +63,22 @@ import { isolateCall, safeLogError, type SafeLogError } from './isolate.js'
  * 기여자마다 경험치 최대 1회(I1), seam이 끝나면 죽은 몬스터는 방에 없고 원장은 폐기됨(I2), 한 기여자의
  * 실패가 다른 기여자를 막지 않음(I3), 삼킨 예외는 로그 1건(I5).
  *   - **준비**(`try`): (1) 분배 계산과 기여자별 "적립 후 라이브 문서" 생성. 라이브 미등록 기여자는
- *     여기서 걸러진다. 상태를 바꾸지 않으므로 여기서 던지면 아무도 적립되지 않는다.
+ *     여기서 걸러진다. 상태를 바꾸지 않으므로 여기서 던지면 아무도 적립되지 않는다. 처치 임무를 얹는 계산만
+ *     격리한다(`applyKillQuest`) — 던지면 임무만 건너뛰고 적립은 그대로 확정한다.
  *   - **확정**(`try`): (2) 기여자마다 `register`와 `markCharacterDirty`를 **각각** 격리해 실행하고,
  *     (2') `onCreatureDeathAwards`를 격리해 부른다. 수령자 목록의 기준은 "적립 문서가 라이브 레지스트리에
  *     등록됐는가"다(#197 D3) — `register`가 던진 기여자는 빠지고(영속 마킹도 하지 않는다), `markCharacterDirty`만
  *     던진 기여자는 라이브 경험치가 실제로 올랐으므로 들어간다.
- *     `register`가 성공한 기여자는 그 사이에 등록 전투상태 성향 동기화(`syncCombatAlignment`)를 격리해 부른다.
+ *     `register`가 성공한 기여자는 그 사이에 등록 전투상태 성향 동기화(`syncCombatAlignment`)를, 임무를 새로
+ *     완료했으면 숙련·영역 동기화(`syncCombatProficiency`)도 격리해 부른다.
  *   - **정리**(`finally`): 방 소속(`room.creatures.includes(dead)`)을 1회 평가한 뒤, (3) 드롭 투입과
  *     (4) `onCreatureDeath`를 각각 격리해 부르고 (5) 원장을 폐기한다. `onCreatureDeath`는 내부에서 방
  *     제거를 `finally`로 보장하므로 타이머·소환이 던져도 몬스터는 방에서 빠진다. 투입이 던져도 (4)·(5)는
  *     실행된다(#196 D4).
  *   - 격리해서 삼킨 예외는 `{ err, step, characterId?, creatureInstanceId, roomId }` 로그 1건을 남긴다(I5).
- *     `step`은 `register`·`syncCombatAlignment`·`markCharacterDirty`·`onCreatureDeathAwards`·`placeDrops`·
- *     `onCreatureDeath` 중 하나이고, `characterId`는 기여자 단위 단계에만 싣는다. 로거 자체의 실패도 `safeLogError`가 삼킨다.
+ *     `step`은 `applyKillQuest`·`register`·`syncCombatAlignment`·`syncCombatProficiency`·`markCharacterDirty`·
+ *     `onCreatureDeathAwards`·`placeDrops`·`onCreatureDeath` 중 하나이고, `characterId`는 기여자 단위 단계에만
+ *     싣는다. 로거 자체의 실패도 `safeLogError`가 삼킨다.
  *
  * **준비 단계 예외는 삼키지 않는다.** `distributeCreatureDeath` 등이 던지면 `finally`가 방 제거·원장 폐기를
  * 끝낸 뒤 예외가 그대로 올라간다(I2 우선). 그 사망의 보상은 사라지고, tick 경로에서는 tick 래퍼가 몬스터
@@ -94,6 +104,7 @@ import { isolateCall, safeLogError, type SafeLogError } from './isolate.js'
  * 지켜 수집 측이 분기 없이 합집합만 쌓으면 되게 한다. 관찰자가 불리는 시점에 수령자의 레지스트리
  * 경험치는 이미 올라가 있다. 이 seam은 여전히 아무것도 전송하지 않는다 — 수령자에게 스탯을 보내는
  * 일은 관찰자를 소비하는 쪽(라운드 통지기)이 맡는다. 관찰자를 주지 않으면 동작은 이전과 같다.
+ * 처치 임무가 라이브에 확정됐을 때만 같은 호출의 둘째 인자로 결과(`KillQuestResult`)를 넘긴다.
  *
  * 오프너(`ws/handlers/attack.ts`)와 combatTick은 **같은** seam 인스턴스를 쓰므로 오프너 처치에서도
  * 관찰자가 실행된다. 프로덕션 관찰자는 범위 수집기 두 인스턴스(`ws/tickAwardCollector.ts`)에 `record`하는
@@ -115,6 +126,12 @@ import { isolateCall, safeLogError, type SafeLogError } from './isolate.js'
  * 쥔 옛 참조로 하는 `nextAttackAt`·`hpCurrent` in-place 갱신이 유실되기 때문이다(`ws/handlers/attack.ts`).
  * 전투상태가 등록되지 않은 기여자는 건드리지 않는다 — 등록·제거는 진입 래퍼 몫이다.
  * PvP 처치(`firePvpDeath`)는 원본대로 성향을 바꾸지 않는다.
+ *
+ * ## 처치 임무를 확정한다 (monster-kill-quests 스펙 §3.2·§3.3)
+ * 몬스터에 임무 번호가 있으면 적립 문서가 만들어진 기여자 중 적 목록의 마지막 한 사람이 받는다. 완료는 그
+ * 사람의 적립 문서에 얹으므로 처치 경험치와 같은 `register`·`markCharacterDirty` 한 번으로 확정된다. 그
+ * `register`가 던지면 임무 결과는 없고(이미 완료 안내도 없다) 다른 사람에게 넘기지 않는다. 새로 완료했으면
+ * 숙련·영역을 등록 전투상태의 **같은 객체**에 대입한다(성향과 같은 이유).
  *
  * ## drops를 방에 넣는다 (D8 해제, #196)
  * **투입 규칙** — `DeathDistribution.drops`(MTRADE가 아니면 인벤토리, 이어서 gold > 0이면 금화)를 적립
@@ -234,8 +251,11 @@ export interface DeathSeamDeps {
   readonly markCharacterDirty: MarkCharacterDirty
   readonly creatureDeathDeps: CreatureDeathDeps
   readonly logger: DeathSeamLogger
-  /** 몬스터 사망 1건마다 실제로 경험치가 적립된 라이브 플레이어 id 목록을 받는 선택 관찰자(D11). */
-  readonly onCreatureDeathAwards?: (awardedPlayerIds: readonly string[]) => void
+  /** 몬스터 사망 1건마다 실제로 적립된 라이브 플레이어 id 목록과 확정된 처치 임무 결과를 받는 선택 관찰자(D11). */
+  readonly onCreatureDeathAwards?: (
+    awardedPlayerIds: readonly string[],
+    quest?: KillQuestResult,
+  ) => void
   /** 플레이어 사망 처리 의존성(스펙 §3.5). 전송 함수는 의도적으로 없다(seam 헤더 D10). */
   readonly playerDeathDeps: PlayerDeathDeps
 }
@@ -300,14 +320,17 @@ export function assembleDeathSeams(deps: DeathSeamDeps): DeathSeams {
         // 준비 — (1) 이 몬스터에 스코핑된 원장으로 보상·드롭을 계산하고 적립 문서를 미리 만든다.
         //   deps 슬롯이 빈 인터페이스라 `{}`를 넘긴다.
         distribution = distributeCreatureDeath(dead, room, deps.ledgers.for(dead.instanceId), {})
-        const credits = prepareCredits(deps, distribution.awards)
+        const awarded = prepareCredits(deps, distribution.awards)
+        const credits = prepareKillQuest(logError, site, dead.questnum ?? 0, awarded)
 
         // 확정 — (2) 기여자 단위로 격리해 적립하고, (2') 적립을 마친 뒤 수령자 관찰자에 알린다
         //   (D11 — 파일 상단 참조). 전송은 하지 않는다.
-        const awardedPlayerIds = commitCredits(deps, logError, site, credits)
+        const { awardedPlayerIds, quest } = commitCredits(deps, logError, site, credits)
         const observer = deps.onCreatureDeathAwards
         if (observer !== undefined) {
-          isolateStep(logError, site, 'onCreatureDeathAwards', () => observer(awardedPlayerIds))
+          isolateStep(logError, site, 'onCreatureDeathAwards', () =>
+            quest === undefined ? observer(awardedPlayerIds) : observer(awardedPlayerIds, quest),
+          )
         }
       } finally {
         // 방 소속을 1회만 평가해 (3)·(4)에 같은 값을 쓴다 — 방에 이미 없으면(재진입) 둘 다 건너뛴다.
@@ -351,8 +374,10 @@ export function assembleDeathSeams(deps: DeathSeamDeps): DeathSeams {
 /** seam별로 격리하는 단계 이름(I5 로그의 `step`) — 파일 상단 각 절의 격리 대상 목록과 같다. */
 interface DeathSteps {
   readonly fireCreatureDeath:
+    | 'applyKillQuest'
     | 'register'
     | 'syncCombatAlignment'
+    | 'syncCombatProficiency'
     | 'markCharacterDirty'
     | 'onCreatureDeathAwards'
     | 'placeDrops'
@@ -423,6 +448,8 @@ function isolateStep<S extends StepSite>(
 interface PreparedCredit {
   readonly playerId: string
   readonly merged: LiveCharacter
+  /** 이 문서에 얹은 처치 임무의 결과 — 받을 한 사람에게만 있다. */
+  readonly quest?: KillQuestOutcome
 }
 
 /**
@@ -458,9 +485,27 @@ function prepareCredits(
   return credits
 }
 
+/** 준비 — 받을 한 사람의 적립 문서에 처치 임무를 얹는다. 던지면 로그 1건을 남기고 적립을 그대로 돌려준다. */
+function prepareKillQuest(
+  logError: SafeLogError,
+  site: CreatureStepSite,
+  questnum: number,
+  credits: readonly PreparedCredit[],
+): readonly PreparedCredit[] {
+  const recipient = selectKillQuestRecipient(questnum, credits)
+  if (recipient === undefined) return credits
+  let prepared = credits
+  isolateStep(logError, { ...site, characterId: recipient.playerId }, 'applyKillQuest', () => {
+    const { character, outcome } = applyKillQuest(recipient.merged.character, questnum)
+    const withQuest = { ...recipient, merged: { ...recipient.merged, character }, quest: outcome }
+    prepared = credits.map((credit) => (credit === recipient ? withQuest : credit))
+  })
+  return prepared
+}
+
 /**
- * 확정 — 기여자 한 명 단위로 `register` → `syncCombatAlignment` → `markCharacterDirty`를 격리해 실행한다
- * (#197 D4·I3).
+ * 확정 — 기여자 한 명 단위로 `register` → `syncCombatAlignment` → (임무를 새로 완료했으면)
+ * `syncCombatProficiency` → `markCharacterDirty`를 격리해 실행한다(#197 D4·I3).
  *
  * 수령자 목록의 기준은 "라이브 레지스트리에 적립 문서가 등록됐는가"다(#197 D3). `register`가 던진 기여자는
  * 라이브 경험치가 오르지 않았으므로 목록에서 빼고, 등록되지 않은 문서를 영속 마킹하지도 않는다(라이브와
@@ -472,24 +517,32 @@ function commitCredits(
   logError: SafeLogError,
   site: CreatureStepSite,
   credits: readonly PreparedCredit[],
-): readonly string[] {
+): { readonly awardedPlayerIds: readonly string[]; readonly quest?: KillQuestResult } {
   const awardedPlayerIds: string[] = []
-  for (const { playerId: characterId, merged } of credits) {
+  let quest: KillQuestResult | undefined
+  for (const { playerId: characterId, merged, quest: outcome } of credits) {
     const playerSite: CreatureStepSite = { ...site, characterId }
     if (!isolateStep(logError, playerSite, 'register', () => deps.liveRegistry.register(merged))) {
       continue
     }
     awardedPlayerIds.push(characterId)
+    if (outcome !== undefined) quest = { characterId, outcome }
     // 등록 전투상태가 있으면 같은 객체에 성향만 대입한다(D6 — 새 객체 교체·register 금지).
     isolateStep(logError, playerSite, 'syncCombatAlignment', () => {
       const combat = deps.playerDeathDeps.combatRegistry.get(characterId)
       if (combat !== undefined) combat.alignment = merged.character.alignment
     })
+    if (outcome?.kind === 'completed') {
+      isolateStep(logError, playerSite, 'syncCombatProficiency', () => {
+        const combat = deps.playerDeathDeps.combatRegistry.get(characterId)
+        if (combat !== undefined) syncProficiency(combat, merged.character)
+      })
+    }
     isolateStep(logError, playerSite, 'markCharacterDirty', () =>
       deps.markCharacterDirty(merged.character._id, merged.character),
     )
   }
-  return awardedPlayerIds
+  return { awardedPlayerIds, quest }
 }
 
 /**

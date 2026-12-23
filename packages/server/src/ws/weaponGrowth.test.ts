@@ -145,6 +145,40 @@ describe('createWeaponGrowth — 실패 격리', () => {
     throw boom
   }
 
+  it('라이브 조회가 던지면 한 번 기록하고 등록과 저장 표시를 하지 않는다', () => {
+    const w = setup(liveWith(POLE))
+    const register = vi.spyOn(w.liveRegistry, 'register')
+    vi.spyOn(w.liveRegistry, 'get').mockImplementation(fail)
+
+    expect(() => w.grow(ID, 3, TO_TWENTY_PERCENT)).not.toThrow()
+
+    expect(register).not.toHaveBeenCalled()
+    expect(w.state.weapon?.proficiency).toBe(0)
+    expect(w.markCharacterDirty).not.toHaveBeenCalled()
+    expect(w.logger.error).toHaveBeenCalledTimes(1)
+    expect(w.logger.error.mock.calls[0]?.[0]).toMatchObject({ err: boom, characterId: ID })
+  })
+
+  it('성장 계산이 던지면 한 번 기록하고 등록과 저장 표시를 하지 않는다', () => {
+    const w = setup(liveWith(POLE))
+    // 누적값이 null로 깨진 문서는 다섯 칸을 펼칠 때 실제로 던진다. 픽스처가 스키마로 거르므로 만든 뒤에 깨뜨린다.
+    const broken = null as unknown as Character['weaponProficiency']
+    const sound = liveWith(POLE)
+    const live = { ...sound, character: { ...sound.character, weaponProficiency: broken } }
+    w.liveRegistry.register(live)
+    const register = vi.spyOn(w.liveRegistry, 'register')
+
+    expect(() => w.grow(ID, 3, TO_TWENTY_PERCENT)).not.toThrow()
+
+    expect(register).not.toHaveBeenCalled()
+    expect(w.liveRegistry.get(ID)).toBe(live)
+    expect(w.state.weapon?.proficiency).toBe(0)
+    expect(w.markCharacterDirty).not.toHaveBeenCalled()
+    expect(w.logger.error).toHaveBeenCalledTimes(1)
+    expect(w.logger.error.mock.calls[0]?.[0]).toMatchObject({ characterId: ID })
+    expect(w.logger.error.mock.calls[0]?.[0]).toHaveProperty('err.name', 'TypeError')
+  })
+
   it('등록이 던지면 기록만 하고 전투상태와 저장 표시를 건드리지 않는다', () => {
     const w = setup(liveWith(POLE))
     vi.spyOn(w.liveRegistry, 'register').mockImplementation(fail)

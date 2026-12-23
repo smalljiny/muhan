@@ -120,7 +120,7 @@ node packages/port/parseRoom.js legacy/muhan/rooms/r00/r00001 --json
 node packages/port/templates.js obj legacy/muhan/objmon/o05
 
 # 전체 월드 → JSON 재변환 (멱등, data/world/ 덮어씀)
-node packages/port/convertWorld.js legacy/muhan data/world --pretty
+node packages/port/convertWorld.js legacy/muhan data/world
 ```
 
 **전송 왕복 e2e** (`packages/client/e2e`, Playwright 실브라우저) — compose 스택(server+mongo)을 SUT로 삼아 인증 접속(G1)·버전 협상(G2)·`debug:echo` 왕복(G3)을 end-to-end 검증한다. compose는 e2e 실행 전 외부에서 미리 부팅하고(server:3000+mongo), Playwright는 호스트 Vite(5173)만 실행한다 — Vite가 `/game`·`/dev/login`을 서버로 프록시해 브라우저가 same-origin으로만 통신한다. compose는 서버 listen을 기다리지 않으므로 2단계는 `/health`가 `ok`일 때까지 대기한 뒤 e2e를 실행한다.

@@ -86,6 +86,8 @@ function readCreature(b, base = 0) {
     ndice: b.readInt16LE(c('ndice')), sdice: b.readInt16LE(c('sdice')), pdice: b.readInt16LE(c('pdice')),
     special: b.readInt16LE(c('special')), rom_num: b.readInt16LE(c('rom_num')),
     flags: hexFixed(b, c('flags'), 8), spells: hexFixed(b, c('spells'), 16),
+    // 처치 임무 번호. 물건처럼 0(임무 없음)도 싣는다. 기존 키 뒤에 둬 재생성 diff를 필드 추가로 한정한다.
+    questnum: b.readInt8(c('questnum')),
   };
 }
 
