@@ -128,7 +128,7 @@ describe('describeGroupEvent', () => {
   it.each([
     ['가려진 그룹원', { ...LEADER, name: null }, '          누군가  체력: 100 도력:  50'],
     [
-      '가려졌으면 은신 표시도 없다',
+      '가려졌으면 투명 표시도 없다',
       { ...LEADER, name: null, invisible: true },
       '          누군가  체력: 100 도력:  50',
     ],

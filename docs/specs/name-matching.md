@@ -101,7 +101,7 @@ else if(!strncmp(str, spllist[c].splstr, strlen(str))) { match++; splno = c; }
 
 - 순서: 완전 일치 우선(즉시 확정) → 없으면 등록 순서의 마지막 접두 일치. 포트는 fd 순서를 라이브 레지스트리 등록 순서(`liveRegistry.list()`)로 옮긴다. 같은 키 재등록은 순서를 유지하고, 새 로그인으로 지워졌다 다시 들어가면 끝으로 간다.
 - 비교는 ASCII 대소문자를 무시한다(`foldAscii`, 누구·사용자검색 `findWhoTarget`과 같은 접기). 한글 이름에는 영향이 없다.
-- 발신자 class < DM이면 DM 투명(PDMINV) 대상을 후보에서 뺀다. 연결이 없는 항목(link-dead)은 호출자가 후보를 거를 때 뺀다.
+- 발신자 class < DM이면 DM 투명(PDMINV) 대상을 후보에서 뺀다. 상태는 이름을 견준 다음에 읽는다: 접두로도 맞지 않는 후보와, 발신자가 DM 이상일 때의 후보는 상태를 합성하지 않는다(`dmInvisible`은 함수로 받는다). 상태를 먼저 읽어도 고르는 대상은 같다. 연결이 없는 항목(link-dead)은 호출자가 후보를 거를 때 뺀다.
 - 빈 질의·일치 없음은 `undefined`다. 모호 거부가 없고 서수도 없다 — 주문명 규칙(모호 거부)·대상 규칙(서수 N번째 선택)과 어느 쪽도 같지 않아 **통합하지 않는다**(비통합 원칙).
 - 대답(`chat:reply`)·듣기거부(`chat:ignore`)는 이 규칙이 아니라 `findWhoTarget`(완전 일치만)을 쓴다. 원본 `resend`·`ignore`가 `find_who`로 찾기 때문이다.
 

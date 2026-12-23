@@ -8,7 +8,7 @@ import { IGNORE_MESSAGES } from '../../chat/chatMessages.js'
 import { isIgnored, toggleIgnored } from '../../chat/ignoreList.js'
 import { findWhoTarget } from '../../info/whoList.js'
 import { F_ISSET, PDMINV } from '../../world/hexFlags.js'
-import { liveCandidates } from './tell.js'
+import { liveCandidates } from './chatCandidates.js'
 
 const CONNECTION_MISSING = '세션 연결을 찾을 수 없습니다'
 

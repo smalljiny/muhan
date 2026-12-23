@@ -13,7 +13,16 @@ interface Entry {
   readonly dmInvisible?: boolean
 }
 
-const view = (e: Entry) => ({ name: e.name, dmInvisible: e.dmInvisible === true })
+const view = (e: Entry) => ({ name: e.name, dmInvisible: () => e.dmInvisible === true })
+
+/** `view`와 같되 DM 투명 여부를 읽은 후보의 tag를 차례로 적는다. */
+const recordingView = (read: string[]) => (e: Entry) => ({
+  name: e.name,
+  dmInvisible: () => {
+    read.push(e.tag)
+    return e.dmInvisible === true
+  },
+})
 
 describe('findTellTarget', () => {
   it('완전 일치가 앞선 접두 일치보다 우선한다', () => {
@@ -64,5 +73,28 @@ describe('findTellTarget', () => {
 
   it('일치가 없으면 undefined다', () => {
     expect(findTellTarget([{ tag: 'a', name: '철수' }], '영희', 4, view)).toBeUndefined()
+  })
+
+  it('접두로도 맞지 않는 후보의 DM 투명 여부는 읽지 않는다', () => {
+    const read: string[] = []
+    const entries: Entry[] = [
+      { tag: 'other', name: '민수' },
+      { tag: 'shorter', name: '철' },
+      { tag: 'prefix', name: '철수왕' },
+    ]
+    const found = findTellTarget(entries, '철수', SUB_DM, recordingView(read))
+    expect(found?.tag).toBe('prefix')
+    expect(read).toEqual(['prefix'])
+  })
+
+  it('DM 이상 발신자에게는 아무 후보의 DM 투명 여부도 읽지 않는다', () => {
+    const read: string[] = []
+    const entries: Entry[] = [
+      { tag: 'prefix', name: '철수왕', dmInvisible: true },
+      { tag: 'exact', name: '철수', dmInvisible: true },
+    ]
+    const found = findTellTarget(entries, '철수', DM, recordingView(read))
+    expect(found?.tag).toBe('exact')
+    expect(read).toEqual([])
   })
 })
