@@ -60,21 +60,22 @@ P-T에 없는 기존 단언이 깨지거나, P-F 파일을 고쳐야 하거나, 
 
 ## Story List
 
-### [ ] Story 1: 안건을 지워도 개정 번호가 이어진다
+### [x] Story 1: 안건을 지워도 개정 번호가 이어진다
 
 - **Type**: tdd
 - **Goal**: 지운 뒤 새로 등록한 안건의 번호가 지우기 전보다 크다(G1, 스펙 §3.1).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for the kept revision
+  - [x] T1.1 — Write failing tests for the kept revision
     - `$S/repo/voteRepository.test.ts`: 3번 안건을 지우고 등록하면 4번이다. 등록하지 않고 두 번 지워도 번호가 내려가지 않는다. 안건이 없을 때 지우면 `lastRevision` 문서가 생기지 않는다. 처음 등록은 1번이다. 스키마에 맞지 않는 안건도 지워지고, `revision`이 1 이상의 정수면 그 번호를 잇고 아니면 기존 번호를 둔다. 번호를 쓴 뒤 안건 삭제가 실패해도 다시 지우고 등록하면 번호가 더 크다. `lastRevision` 문서가 형식에 맞지 않으면 등록이 던지고 안건을 쓰지 않는다. `readAgenda`는 `lastRevision` 문서만 있으면 null이다.
     - `$S/vote/voteService.revision.test.ts`(새 파일, 실제 저장소와 `mongoTestDb.testutil.ts`): 1번 안건의 문항을 받은 뒤 안건을 지우고 같은 문항 수로 새로 등록하면, 옛 번호의 확정이 "투표 안건이 바뀌었습니다. 다시 투표하세요."로 거부되고 투표가 0건이다.
-  - [ ] T1.2 — Keep the last removed revision
+  - [x] T1.2 — Keep the last removed revision
     - `$S/repo/voteRepository.ts`: `_id: 'lastRevision'` 문서와 strict 스키마를 더한다. `removeAgenda`는 안건의 `revision`만 읽어 `$max`로 번호를 올린 뒤 지운다. `replaceAgenda`는 두 번호 가운데 큰 값에 1을 더한다. `replaceAgenda`의 "한계" 주석을 새 동작으로 고친다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/repo/voteRepository.test.ts src/vote src/ws/voteLiveWorld.integration.test.ts` exit 0
-  - [ ] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/repo/voteRepository.test.ts src/vote src/ws/voteLiveWorld.integration.test.ts` exit 0
+  - [x] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다
+  - [x] P-F·P-L 통과
+- **Done**: ff7a0ca0697d320323f7b854fc4be8367031e57d
 - **Commit**: `fix(server): 투표 안건을 지워도 개정 번호가 이어진다`
   ```
   안건을 지우고 새로 올리면 번호가 1부터 다시 시작해, 지우기 전 문항을 열어 둔

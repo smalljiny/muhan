@@ -26,7 +26,8 @@ export interface PlayTimeLedger {
   readonly tick: () => void
   /**
    * 세션 종료 정산(원본 `uninit_ply`, player.c:325) — 기준점이 있으면 남은 초를 더한 새 문서를 돌려주고 기준점을
-   * 지운다. 20초 미만도 더한다. 기준점이 없으면 같은 문서를 돌려준다(키를 만들지 않는다).
+   * 지운다. 20초 미만도 더한다. 기준점이 없거나 더할 초가 0이면 받은 문서를 그대로 돌려준다(키를 만들지
+   * 않는다). 0초여도 기준점은 지운다.
    */
   readonly settle: (characterId: string, character: Character) => Character
 }
@@ -111,7 +112,8 @@ export function createPlayTimeLedger(deps: PlayTimeLedgerDeps): PlayTimeLedger {
       const anchorMs = anchors.get(characterId)
       if (anchorMs === undefined) return character
       anchors.delete(characterId)
-      return withPlayedSeconds(character, measure(anchorMs, deps.wallNowMs()).seconds)
+      const { seconds } = measure(anchorMs, deps.wallNowMs())
+      return seconds === 0 ? character : withPlayedSeconds(character, seconds)
     },
   }
 }

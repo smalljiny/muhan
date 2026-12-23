@@ -35,12 +35,26 @@ export function voteGateMessage(
   return reason === null ? undefined : VOTE_TEXT[reason]
 }
 
-/** 진행 중인 안건이 있으면 `run`을 돌리고, 없거나 마감이면 원문으로 거부한다(:207-218). */
+/**
+ * 두 명령이 나눠 쓰는 레인 차례의 앞단(vote-revision-continuity 스펙 §3.2). 안건을 읽은 뒤 라이브를 다시
+ * 찾아 나이·투표소(:197-205) → 안건 없음·마감(:207-218) 순서로 보고, 통과하면 `run`을 부른다. 핸들러가
+ * 레인에 넣기 전에 본 자격은 줄을 서거나 안건을 읽는 동안 바뀔 수 있다. 라이브가 없으면(세션 종료)
+ * `undefined`다.
+ *
+ * 판정부터 `run` 호출까지 `await`를 두지 않는다 — 그 사이에 방이 바뀌지 않는다.
+ */
 async function withOpenAgenda(
-  store: VoteStore,
+  deps: VoteServiceDeps,
+  characterId: string,
   run: (agenda: VoteAgenda) => Promise<VoteOutcome>,
-): Promise<VoteOutcome> {
-  const agenda = await store.readAgenda()
+): Promise<VoteOutcome | undefined> {
+  if (deps.liveRegistry.get(characterId) === undefined) return undefined
+  const agenda = await deps.store.readAgenda()
+
+  const live = deps.liveRegistry.get(characterId)
+  if (live === undefined) return undefined
+  const gateMessage = voteGateMessage(deps, live.character)
+  if (gateMessage !== undefined) return { kind: 'rejected', message: gateMessage }
   const refusal = judgeAgenda(agenda)
   // `judgeAgenda(null)`은 늘 거부라 뒤 조건은 타입 좁히기일 뿐이다.
   if (refusal !== null || agenda === null) return rejected(refusal ?? 'noAgenda')
@@ -52,13 +66,11 @@ async function withOpenAgenda(
  * 것으로 본다(D10). 라이브가 없으면(세션 종료) `undefined`다.
  */
 export async function openVote(
-  { liveRegistry, store }: VoteServiceDeps,
+  deps: VoteServiceDeps,
   characterId: string,
 ): Promise<VoteOutcome | undefined> {
-  if (liveRegistry.get(characterId) === undefined) return undefined
-
-  return withOpenAgenda(store, async ({ revision, questions }) => {
-    const ballot = await store.readBallot(characterId)
+  return withOpenAgenda(deps, characterId, async ({ revision, questions }) => {
+    const ballot = await deps.store.readBallot(characterId)
     const alreadyVoted = ballot?.revision === revision
     return {
       kind: 'done',
@@ -68,23 +80,21 @@ export async function openVote(
 }
 
 /**
- * 선택을 확정한다(:374-387). 나이·투표소는 핸들러가 레인에 넣기 전에 다시 봤고(D16), 여기서는 안건 → 개정
- * 번호·선택 길이를 확인한 뒤에만 쓴다. 기존 투표는 새 투표가 통째로 덮는다(D15).
+ * 선택을 확정한다(:374-387). 나이·투표소 → 안건 → 개정 번호·선택 길이를 확인한 뒤에만 쓰고, 그 판정과
+ * `writeBallot` 호출 사이에 `await`를 두지 않는다. 기존 투표는 새 투표가 통째로 덮는다(D15).
  *
  * 안건을 읽은 뒤 쓰기 전에 교체되면 옛 revision 투표로 남아 집계에서 빠진다 — 다시 열면 투표하지 않은 것으로 보인다(D10).
  */
 export async function castVote(
-  { liveRegistry, store }: VoteServiceDeps,
+  deps: VoteServiceDeps,
   characterId: string,
   cast: { readonly revision: number; readonly choices: string },
 ): Promise<VoteOutcome | undefined> {
-  if (liveRegistry.get(characterId) === undefined) return undefined
-
-  return withOpenAgenda(store, async (agenda) => {
+  return withOpenAgenda(deps, characterId, async (agenda) => {
     const mismatch = judgeCast(agenda, cast.revision, cast.choices)
     if (mismatch !== null) return rejected(mismatch)
 
-    await store.writeBallot(characterId, cast.revision, cast.choices)
+    await deps.store.writeBallot(characterId, cast.revision, cast.choices)
     return { kind: 'done', event: { type: 'vote:recorded' } }
   })
 }
