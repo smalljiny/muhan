@@ -82,11 +82,16 @@ export function judgeClassChange(
  * 최대치가 새 직업 식으로 바뀌기 때문이다. 활성 잠력격발이 남아 있으면(강등이 없었으면) 유효 최대치(+100)
  * 기준이라 보너스를 지우지 않는다.
  *
- * 전제: 호출자는 같은 입력으로 `judgeClassChange`를 통과시킨 뒤 그 `newClass`로 부른다(경험치가 100,000
- * 미만이면 결과 경험치가 음수가 된다).
+ * 전제: 호출자는 같은 입력으로 `judgeClassChange`를 통과시킨 뒤 그 `newClass`로 부른다. 원본은 차감할 때
+ * 하한을 검사하지 않지만, 여기서는 음수 경험치가 저장되지 않게 계산 전에 거부한다.
+ *
+ * @throws {RangeError} 경험치가 `CLASS_CHANGE_EXP_COST` 미만이면 던진다.
  */
 export function applyClassChange(char: Character, newClass: number, now: number): Character {
-  // command7.c:1163-1164 — 경험치 차감(하한 없음)·직업 변경
+  if (char.experience < CLASS_CHANGE_EXP_COST) {
+    throw new RangeError(`직업전환에는 경험치가 ${CLASS_CHANGE_EXP_COST} 이상 필요하다`)
+  }
+  // command7.c:1163-1164 — 경험치 차감·직업 변경
   let next: Character = {
     ...char,
     experience: char.experience - CLASS_CHANGE_EXP_COST,

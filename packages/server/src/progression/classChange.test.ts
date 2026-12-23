@@ -226,6 +226,22 @@ describe('applyClassChange — 경험치·직업·레벨', () => {
   })
 })
 
+describe('applyClassChange — 경험치 전제', () => {
+  it('경험치 99,999면 RangeError를 던지고 입력 객체는 그대로다', () => {
+    const char = makeChar({ experience: 99999 })
+    const before = structuredClone(char)
+    expect(() => applyClassChange(char, 2, NOW)).toThrow(RangeError)
+    expect(char).toEqual(before)
+  })
+
+  it('경험치 100,000이면 통과해 경험치 0이 되고 입력 객체는 그대로다', () => {
+    const char = makeChar({ experience: 100000 })
+    const before = structuredClone(char)
+    expect(applyClassChange(char, 2, NOW).experience).toBe(0)
+    expect(char).toEqual(before)
+  })
+})
+
 describe('applyClassChange — 잠력격발과 체력·도력 클램프', () => {
   const active = { until: NOW + 60, readyAt: NOW + 1000 }
 

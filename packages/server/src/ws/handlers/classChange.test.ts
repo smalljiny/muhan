@@ -272,6 +272,43 @@ describe('createClassChangeHandler — 확정 성공', () => {
     expect(sideEffectCounts(h)).toEqual({ register: 1, mark: 1, combatRegister: 1 })
   })
 
+  // 강등이 있으면 강등 단계도 최대치로 줄이므로, 강등이 없는 행이 마무리 클램프를 따로 고정한다.
+  // 그 행의 체력·도력은 새 최대치를 확실히 넘기려고 100을 더한 값이다.
+  it.each([
+    [
+      '37레벨에서 강등',
+      37,
+      resolveHpMax({ class: 4, level: 37 }),
+      resolveMpMax({ class: 4, level: 37 }),
+    ],
+    [
+      '1레벨이라 강등 없음',
+      1,
+      resolveHpMax({ class: 2, level: 1 }) + 100,
+      resolveMpMax({ class: 2, level: 1 }) + 100,
+    ],
+  ])(
+    '전투 중 체력·도력이 새 최대치보다 크면 응답·라이브 문서·전투상태가 모두 새 최대치다 — %s',
+    (_name, level, hpCurrent, mpCurrent) => {
+      const h = setup({ character: makeActor({ level }), combat: { hpCurrent, mpCurrent } })
+      const expected = {
+        hpCurrent: resolveHpMax({ class: 2, level: 1 }),
+        mpCurrent: resolveMpMax({ class: 2, level: 1 }),
+      }
+      // 사전 조건: 등록된 전투상태가 옛 직업·레벨이고 체력·도력이 새 최대치보다 크다.
+      const before = h.realCombat.get(ACTOR_ID)
+      expect(before).toMatchObject({ class: 4, level, hpCurrent, mpCurrent })
+      expect(before?.hpCurrent).toBeGreaterThan(expected.hpCurrent)
+      expect(before?.mpCurrent).toBeGreaterThan(expected.mpCurrent)
+
+      const events = h.run(CONFIRM)
+
+      expect(events[1]).toMatchObject({ type: 'character:stats', level: 1, ...expected })
+      expect(h.current()).toMatchObject({ class: 2, level: 1, ...expected })
+      expect(h.realCombat.get(ACTOR_ID)).toMatchObject({ class: 2, level: 1, ...expected })
+    },
+  )
+
   it('전투상태가 없으면 라이브 문서가 입력이다', () => {
     const h = setup({ character: makeActor({ hpCurrent: 4, mpCurrent: 1 }) })
 

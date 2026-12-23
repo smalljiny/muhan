@@ -86,21 +86,22 @@ git diff --exit-code "$MB" -- data "$S/bank" "$S/family" "$S/combat" "$S/world" 
   Refs #394
   ```
 
-### [ ] Story 2: 손상된 편지 시각을 거부한다
+### [x] Story 2: 손상된 편지 시각을 거부한다
 
 - **Type**: tdd
 - **Goal**: 올바르지 않거나 음수인 시각이면 가장 최근 편지의 조회가 실패한다(G2, 스펙 §3.2).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for corrupted mail times
+  - [x] T2.1 — Write failing tests for corrupted mail times
     - `$S/repo/mailRepository.latestSentAt.test.ts`(실 Mongo): 문자열, 숫자, 없는 시각, 1970년 이전 시각이 든 문서를 직접 넣으면 조회가 실패한다. 1970년 1월 1일 0시는 0으로 통과한다. 조회는 가장 최근 문서만 본다.
     - 사용자정보 핸들러 테스트에 저장소 읽기가 실패할 때의 답을 보는 사례가 없으면 하나 더한다.
-  - [ ] T2.2 — Validate the latest mail time
+  - [x] T2.2 — Validate the latest mail time
     - `$S/repo/mailRepository.ts`의 `latestSentAt`을 스펙 §3.2대로 고친다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/repo/mailRepository src/finger src/ws/handlers/finger` exit 0
-  - [ ] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다. 회귀 확인용 사례는 구분해 적었다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/repo/mailRepository src/finger src/ws/handlers/finger` exit 0
+  - [x] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다. 회귀 확인용 사례는 구분해 적었다
+  - [x] P-F·P-L 통과
+- **Done**: 149cf9aa82414095703abb842ce284996d1b6197
 - **Commit**: `fix(server): 손상된 편지 시각을 사용자정보에 싣지 않는다`
   ```
   다른 읽기와 달리 가장 최근 편지의 시각만 검증 없이 돌려줬다.
