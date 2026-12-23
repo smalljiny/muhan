@@ -80,24 +80,25 @@ git diff --name-only HEAD -- data packages/port packages/shared packages/client
   Refs #404
   ```
 
-### [ ] Story 2: 이름 인자의 접속 문자열과 경합 안내
+### [x] Story 2: 이름 인자의 접속 문자열과 경합 안내
 
 - **Type**: tdd
 - **Goal**: 이름 자리의 접속 문자열을 연결 전에 거부하고 경합 안내가 늘 맞다(G2·G3, 스펙 §3.2·§3.3).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for connection strings in name arguments
+  - [x] T2.1 — Write failing tests for connection strings in name arguments
     - 세 이름 자리에 두 스킴과 대문자 스킴을 넣는다.
-  - [ ] T2.2 — Reject connection strings before connecting
+  - [x] T2.2 — Reject connection strings before connecting
     - `packages/server/src/ops/familyArgs.ts`에 두고 `familyCli.ts`의 `create`와 `boss` 해석이 부른다. 스킴을 찾는 함수는 `opsOutput.ts`에서 내보낸다. 패거리 이름은 형식 검사보다 먼저 본다.
-  - [ ] T2.3 — Reword the membership race guidance
+  - [x] T2.3 — Reword the membership race guidance
     - 스펙 §3.2의 문구로 바꾸고 기존 단언 두 곳을 맞춘다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 거부한 출력에 넣은 사용자 이름, 비밀번호, 호스트가 없고, env 읽기와 연결이 0번이며, 종료 코드가 1이라는 단언이 있다
-  - [ ] 스킴이 값 중간에 있어도, 길이 제한을 넘는 패거리 이름이어도 스펙 §3.3의 문구가 나온다는 단언이 있다
-  - [ ] 숨은 문자가 든 두목 이름의 경합 안내에서 명령 부분에 이름이 들어 있지 않다는 단언이 있다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 거부한 출력에 넣은 사용자 이름, 비밀번호, 호스트가 없고, env 읽기와 연결이 0번이며, 종료 코드가 1이라는 단언이 있다
+  - [x] 스킴이 값 중간에 있어도, 길이 제한을 넘는 패거리 이름이어도 스펙 §3.3의 문구가 나온다는 단언이 있다
+  - [x] 숨은 문자가 든 두목 이름의 경합 안내에서 명령 부분에 이름이 들어 있지 않다는 단언이 있다
+  - [x] P-F·P-L 통과
+- **Done**: fb863030cb981a9334829c7ad3a9aed5c70c366e
 - **Commit**: `fix(server): 패거리 운영 명령이 이름 자리의 접속 문자열을 되비추지 않는다`
   ```
   소속 경합 안내는 붙여 쓸 수 없는 이름 대신 자리 이름을 적는다.
