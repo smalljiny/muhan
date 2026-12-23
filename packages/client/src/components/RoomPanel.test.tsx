@@ -33,7 +33,7 @@ describe('RoomPanel', () => {
     expect(creatures.getByText('Lv.2')).toBeInTheDocument()
   })
 
-  // 가려진 방(obscured, 스펙 §3.5·D10) — 문구 줄과 알림만 그린다. 서버가 내용을 비워 보내지만
+  // 가려진 방(obscured, 스펙 §3.5·D10) — 문구 줄만 그린다. 서버가 내용을 비워 보내지만
   // 패널이 obscured만으로 섹션을 건너뛰는지 확인하려고 내용 필드를 채운 픽스처를 쓴다.
   const BLIND_LINE = '당신은 눈이 멀어 아무것도 볼 수 없습니다.'
   const DARK_LINE = '너무 어두워서 볼 수가 없습니다.'
@@ -41,7 +41,7 @@ describe('RoomPanel', () => {
   function renderObscured(obscured: 'dark' | 'blind') {
     render(
       <RoomPanel
-        room={makeRoom({ obscured, notices: ['개발전사님이 도착하였습니다.'] })}
+        room={makeRoom({ obscured })}
         selfCharacterId={null}
         onMove={vi.fn()}
         onAttack={vi.fn()}
@@ -61,12 +61,9 @@ describe('RoomPanel', () => {
     expect(screen.queryByLabelText('사물')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('몬스터')).not.toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
-    expect(
-      within(screen.getByLabelText('알림')).getByText('개발전사님이 도착하였습니다.'),
-    ).toBeInTheDocument()
   }
 
-  it('renders only the blind and dark lines plus notices for an obscured blind room', () => {
+  it('renders only the blind and dark lines for an obscured blind room', () => {
     renderObscured('blind')
 
     const lines = screen.getAllByText(/볼 수/)
@@ -74,7 +71,7 @@ describe('RoomPanel', () => {
     expectRoomContentHidden()
   })
 
-  it('renders only the dark line plus notices for an obscured dark room', () => {
+  it('renders only the dark line for an obscured dark room', () => {
     renderObscured('dark')
 
     const lines = screen.getAllByText(/볼 수/)
@@ -404,7 +401,7 @@ describe('RoomPanel', () => {
     })
   })
 
-  describe('notices', () => {
+  describe('presence', () => {
     // world:presence 픽스처 — 대상은 makeRoom() 점유자(c1)와 다른 c2다.
     function presence(change: PresenceEvent['change'], name = '개발전사'): PresenceEvent {
       return {
@@ -415,82 +412,12 @@ describe('RoomPanel', () => {
       }
     }
 
-    it('renders notices in order under the 알림 list', () => {
-      const notices = ['개발전사님이 도착하였습니다.', '개발전사님이 북쪽으로 갔습니다.']
-      render(
-        <RoomPanel
-          room={makeRoom({ notices })}
-          selfCharacterId="c1"
-          onMove={vi.fn()}
-          onAttack={vi.fn()}
-          onGetItem={vi.fn()}
-        />,
-      )
-
-      const items = within(screen.getByLabelText('알림'))
-        .getAllByRole('listitem')
-        .map((li) => li.textContent)
-      expect(items).toEqual(notices)
-    })
-
-    it('renders repeated identical notices as separate items', () => {
-      // 같은 문장이 반복될 수 있다(같은 사람이 들락날락) — 둘 다 보여야 한다.
-      const notices = ['개발전사님이 도착하였습니다.', '개발전사님이 도착하였습니다.']
-      render(
-        <RoomPanel
-          room={makeRoom({ notices })}
-          selfCharacterId="c1"
-          onMove={vi.fn()}
-          onAttack={vi.fn()}
-          onGetItem={vi.fn()}
-        />,
-      )
-
-      expect(within(screen.getByLabelText('알림')).getAllByRole('listitem')).toHaveLength(2)
-    })
-
-    it('omits the notices list when there are no notices', () => {
-      render(
-        <RoomPanel
-          room={makeRoom({ notices: [] })}
-          selfCharacterId="c1"
-          onMove={vi.fn()}
-          onAttack={vi.fn()}
-          onGetItem={vi.fn()}
-        />,
-      )
-
-      expect(screen.queryByLabelText('알림')).not.toBeInTheDocument()
-    })
-
-    it('renders a notice with a markup name as text only', () => {
-      const room = applyPresence(
-        makeRoom({ notices: [] }),
-        presence({ change: 'entered', announce: true }, '<b>x</b>'),
-      )
-      const { container } = render(
-        <RoomPanel
-          room={room}
-          selfCharacterId="c1"
-          onMove={vi.fn()}
-          onAttack={vi.fn()}
-          onGetItem={vi.fn()}
-        />,
-      )
-
-      expect(container.querySelector('b')).toBeNull()
-      expect(
-        within(screen.getByLabelText('알림')).getByText('<b>x</b>님이 도착하였습니다.'),
-      ).toBeInTheDocument()
-    })
-
-    it('drops an exited occupant from people without adding a notice', () => {
+    it('drops an exited occupant from people', () => {
       const start = makeRoom({
         occupants: [
           { characterId: 'c1', name: '타이' },
           { characterId: 'c2', name: '개발전사' },
         ],
-        notices: [],
       })
       const room = applyPresence(start, presence({ change: 'exited', announce: false }))
       render(
@@ -505,7 +432,6 @@ describe('RoomPanel', () => {
 
       expect(screen.queryByText('개발전사')).not.toBeInTheDocument()
       expect(screen.queryByLabelText('사람')).not.toBeInTheDocument()
-      expect(screen.queryByLabelText('알림')).not.toBeInTheDocument()
     })
   })
 })

@@ -2,7 +2,7 @@
 // describeEvent.ts가 800줄 상한에 가까워 이 모듈로 뺐다. describeEvent는 위임만 한다.
 //
 // 사람 이름에는 원본 `%M`(crt_str) 출력대로 `님`을 붙이고, 물건 이름의 조사는 받침에 맞춰 `을/를`에서 고른다.
-// 원본은 문구마다 `\n`으로 줄을 바꾸지만 두 이벤트는 EventLog pre-wrap 대상이 아니라 한 행에 공백으로 잇는다
+// 원본은 문구마다 `\n`으로 줄을 바꾸지만 두 이벤트는 GameLog pre-wrap 대상이 아니라 한 행에 공백으로 잇는다
 // (버리기 제물 문구 선례). 끝 마침표는 원문대로 보존한다.
 import { withJosa } from 'shared/naming'
 import type { ServerEvent } from 'shared/protocol'

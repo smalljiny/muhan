@@ -4,7 +4,7 @@
 // - 제련 재료 3(금강석)은 서버가 알려 준 classBarred면 두 문장으로 거부하고 같은 단계를 다시 묻는다(D5).
 // - 이름은 본문 금지 문자를 지운 값을 앞뒤 공백까지 그대로 쓰고 괄호 → 긴 이름 → 짧은 이름 순으로 판정한다.
 // - 확인 줄이 `예`로 시작하면 `forge:make` 하나를 보내고, 그 밖(빈 줄 포함)은 취소 안내 뒤 idle이 된다.
-// - 단계 질문은 hint로, 재질문·거부·취소는 notice로 낸다. 종류 질문은 이벤트 로그에만 나오므로 첫 hint는 비었다(R2-1).
+// - 단계 질문은 hint로, 재질문·거부·취소는 notice로 낸다. 종류 질문은 로그에만 나오므로 첫 hint는 비었다(R2-1).
 import {
   FORGE_TEXT,
   forgeNameProblem,
@@ -113,7 +113,7 @@ function onForgeLine(state: ForgeComposerState, line: string): ComposerStep {
 
 function forgeHint(state: ForgeComposerState): string {
   switch (state.stage) {
-    // 종류 질문은 forge:composing 이벤트 로그에만 한 번 나온다(D10, R2-1).
+    // 종류 질문은 forge:composing의 로그 줄에만 한 번 나온다(D10, R2-1).
     case 'kind':
       return ''
     case 'material':

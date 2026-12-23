@@ -43,6 +43,20 @@ describe('WsClient event log bound', () => {
     expect(after[0]?.seq).toBe(1)
   })
 
+  it('world:room에 받기 직전의 방을 적고 첫 방과 다른 이벤트에는 적지 않는다', () => {
+    const h = openHarness()
+    h.last().emit(roomEvent(makeRoom({ roomId: 1 })))
+    h.last().emit({ type: 'mail:waiting' })
+    h.last().emit(roomEvent(makeRoom({ roomId: 2, obscured: 'dark' })))
+    h.last().emit(roomEvent(makeRoom({ roomId: 2 })))
+    expect(h.client.getSnapshot().events.map((e) => e.previousRoom)).toEqual([
+      undefined,
+      undefined,
+      { roomId: 1 },
+      { roomId: 2, obscured: 'dark' },
+    ])
+  })
+
   it('continues seq across reconnect without clearing the log', () => {
     const h = openHarness()
     emitRooms(h, 3)

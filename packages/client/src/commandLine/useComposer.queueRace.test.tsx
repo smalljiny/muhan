@@ -22,7 +22,7 @@ const UNRELATED: ServerEvent = { type: 'mail:sent' }
 const realSetTimeout = globalThis.setTimeout
 
 /** WsClient처럼 이벤트 로그를 새 배열로 바꾸고 구독자에게 알리는 작은 저장소. */
-function createEventLog() {
+function createEventStore() {
   let events: readonly LoggedEvent[] = []
   const listeners = new Set<() => void>()
   return {
@@ -41,7 +41,7 @@ function createEventLog() {
 }
 
 function setup() {
-  const log = createEventLog()
+  const log = createEventStore()
   const run = vi.fn<(line: string) => void>()
   const ignore = () => {}
   const ran = () => run.mock.calls.map((call) => call[0])

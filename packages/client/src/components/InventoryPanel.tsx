@@ -3,10 +3,10 @@
 //
 // - D1 두 구역: 오라클이 `장비`(equip_list)와 `소지품`(inventory)을 별개 명령으로 보이고, 소지품 요약도
 //   착용품을 먼저 뺀다. 빈 슬롯은 그리지 않는다 — 오라클도 착용한 슬롯만 보인다.
-//   소지품 묶음은 이벤트 로그 `reason: 'list'` 문구와 같은 함수(groupAdjacentNames)를 써서 같은 결과를 보인다.
+//   소지품 묶음은 로그 `reason: 'list'` 문구와 같은 함수(groupAdjacentNames)를 써서 같은 결과를 보인다.
 // - D4 실명 무관: 클라이언트는 실명 여부를 받지 못하고 진입 스냅샷은 실명과 무관하게 이름을 싣는다.
 //   그래서 실명 중에도 그대로 보인다(오라클과의 차이는 스펙 OQ1).
-// - D5 라이브 영역 아님: 스탯 패널과 같은 이유로 aria-live를 두지 않는다. 획득은 이벤트 로그가 알린다.
+// - D5 라이브 영역 아님: 스탯 패널과 같은 이유로 aria-live를 두지 않는다. 획득은 로그가 알린다.
 //   행 선택 상태가 없으므로 listbox·grid 대신 네이티브 <ul>을 쓰고, 행 조작은 행 안 버튼으로 둔다(RoomPanel 관례).
 // - #224 D11 `버려` 버튼: onDropItem을 주면 미착용(소지품) 행마다 `버려` 버튼을 두어 그 행의 objectId를 넘긴다.
 //   착용 장비 행에는 두지 않는다 — 오라클 drop도 착용품은 지목하지 않는다(벗은 뒤 버린다).
@@ -31,7 +31,7 @@ import { formatEquippedEntry, orderEquipped } from './wearSlots'
 const WAITING = '소지품 정보를 기다리는 중…'
 /** 착용품이 없을 때의 문구. */
 const NO_EQUIPPED = '걸치고 있는 것이 없습니다.'
-/** 소지품이 없을 때의 문구 — 이벤트 로그 `소지품: 없음.`과 같은 말. */
+/** 소지품이 없을 때의 문구 — 로그 `소지품: 없음.`과 같은 말. */
 const NO_CARRIED = '없음.'
 
 export interface InventoryPanelProps {

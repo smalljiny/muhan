@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import type { ServerEvent } from 'shared/protocol'
 
-import { EventLog } from './EventLog'
+import { GameLog } from './GameLog'
 
 // 원본은 칭호와 묘사를 공백까지 그대로 찍는다(info-title-upgrade-followups 스펙 §3.3).
 const cases: readonly (readonly [string, ServerEvent, string])[] = [
@@ -26,7 +26,7 @@ const cases: readonly (readonly [string, ServerEvent, string])[] = [
 ]
 
 it.each(cases)('%s', (_label, event, expected) => {
-  render(<EventLog events={[{ seq: 0, event }]} />)
+  render(<GameLog events={[{ seq: 0, event }]} />)
 
   const code = screen.getByRole('listitem').querySelector('code')
   expect(code?.style.whiteSpace).toBe('pre-wrap')

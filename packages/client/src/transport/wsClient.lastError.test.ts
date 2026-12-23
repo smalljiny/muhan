@@ -245,14 +245,13 @@ describe('WsClient lastError lifetime', () => {
     expect(room).not.toHaveProperty('refresh')
   })
 
-  it('C9b world:room refresh keeps the notices of the same room', () => {
+  it('C9b world:room refresh replaces occupants changed by a presence', () => {
     const h = harnessWithError('rule_rejected')
     h.last().emit(WORLD_PRESENCE)
-    const notices = h.client.getSnapshot().room?.notices
-    expect(notices).toHaveLength(1)
+    expect(h.client.getSnapshot().room?.occupants).not.toEqual(makeRoom().occupants)
     h.last().emit({ ...roomEvent(makeRoom({ creatures: [] })), refresh: true })
     expect(h.client.getSnapshot().room?.creatures).toEqual([])
-    expect(h.client.getSnapshot().room?.notices).toEqual(notices)
+    expect(h.client.getSnapshot().room?.occupants).toEqual(makeRoom().occupants)
   })
 
   it('D1 replaces a transient rule_rejected with a newer transient session_state', () => {

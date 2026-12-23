@@ -2,16 +2,16 @@ import { render, screen } from '@testing-library/react'
 import type { ServerEvent } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'
 
-import { EventLog } from './EventLog'
+import { GameLog } from './GameLog'
 
 // 그룹 목록의 줄바꿈과 이름 맞춤 공백을 pre-wrap으로 보존한다(follow-group-commands 스펙 §3.9).
 
 function renderCode(event: ServerEvent): HTMLElement | null {
-  render(<EventLog events={[{ seq: 0, event }]} />)
+  render(<GameLog events={[{ seq: 0, event }]} />)
   return screen.getByRole('listitem').querySelector('code')
 }
 
-describe('EventLog group rows', () => {
+describe('GameLog group rows', () => {
   it('preserves alignment spaces and line breaks of the member list', () => {
     const code = renderCode({
       type: 'group:members',

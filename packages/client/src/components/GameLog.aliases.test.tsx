@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { ServerEvent } from 'shared'
 
 import type { LoggedEvent } from '../transport/wsClient'
-import { EventLog } from './EventLog'
+import { GameLog } from './GameLog'
 
 // 줄임말 목록 행은 설정 목록 행처럼 개행·정렬 공백을 보존하고, 조용한 동기화 표는 그리지 않는다(D15).
 
@@ -36,9 +36,9 @@ const LIST: ServerEvent = {
   ],
 }
 
-describe('EventLog alias rows', () => {
+describe('GameLog alias rows', () => {
   it('renders the alias list row with the same whitespace style as the options row', () => {
-    render(<EventLog events={logged([OPTIONS, LIST])} />)
+    render(<GameLog events={logged([OPTIONS, LIST])} />)
 
     const items = screen.getAllByRole('listitem')
     const optionsCode = codeOf(items[0] as HTMLElement)
@@ -55,7 +55,7 @@ describe('EventLog alias rows', () => {
 
   it('does not render the sync alias table row', () => {
     render(
-      <EventLog
+      <GameLog
         events={logged([
           { type: 'alias:table', reason: 'sync', entries: [{ name: 'ㄱ', body: '북' }] },
           { type: 'debug:echo:result', text: '퐁' },

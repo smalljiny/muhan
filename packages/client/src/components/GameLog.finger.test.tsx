@@ -1,12 +1,12 @@
 import { render, screen } from '@testing-library/react'
 import { expect, it } from 'vitest'
 
-import { EventLog } from './EventLog'
+import { GameLog } from './GameLog'
 
 // 머리 줄의 오른쪽 맞춤 공백과 줄바꿈을 pre-wrap으로 보존한다(user-finger-lookup 스펙 §3.7).
 it('preserves alignment spaces and line breaks of finger results', () => {
   render(
-    <EventLog
+    <GameLog
       events={[
         {
           seq: 0,

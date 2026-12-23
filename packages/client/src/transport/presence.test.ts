@@ -2,12 +2,7 @@ import { describe, it, expect } from 'vitest'
 import fc from 'fast-check'
 import { compareEucKr } from 'shared'
 import type { ServerEvent } from 'shared/protocol'
-import {
-  applyPresence,
-  formatPresenceNotice,
-  NOTICE_LIMIT,
-  type PresenceEvent,
-} from './presence.js'
+import { applyPresence, formatPresenceNotice, type PresenceEvent } from './presence.js'
 import { makeRoom } from '../test/roomFixtures.testutil.js'
 
 type Change = Extract<ServerEvent, { type: 'world:presence' }>['change']
@@ -64,25 +59,25 @@ describe('applyPresence occupants', () => {
   it.each([IN_ANNOUNCED, ENTERED_ANNOUNCED])(
     'adds the subject in name order on $change',
     (change) => {
-      const room = makeRoom({ occupants: [C1], notices: [] })
+      const room = makeRoom({ occupants: [C1] })
       expect(applyPresence(room, presence(change)).occupants).toEqual([C2, C1])
     },
   )
 
   it('removes the subject on a fled moved-out just like a walked one', () => {
-    const room = makeRoom({ occupants: [C1, C2], notices: [] })
+    const room = makeRoom({ occupants: [C1, C2] })
     expect(applyPresence(room, presence(FLED_ANNOUNCED)).occupants).toEqual([C1])
   })
 
   it.each([OUT_ANNOUNCED, EXITED])('removes the subject on $change', (change) => {
-    const room = makeRoom({ occupants: [C1, C2], notices: [] })
+    const room = makeRoom({ occupants: [C1, C2] })
     expect(applyPresence(room, presence(change)).occupants).toEqual([C1])
   })
 
   it.each([IN_ANNOUNCED, ENTERED_ANNOUNCED])(
     'does not duplicate an existing characterId on $change',
     (change) => {
-      const room = makeRoom({ occupants: [C1, C2], notices: [] })
+      const room = makeRoom({ occupants: [C1, C2] })
       expect(applyPresence(room, presence(change)).occupants).toEqual([C1, C2])
     },
   )
@@ -90,60 +85,15 @@ describe('applyPresence occupants', () => {
   it.each([OUT_ANNOUNCED, EXITED])(
     'keeps occupants unchanged when the $change subject is absent',
     (change) => {
-      const room = makeRoom({ occupants: [C1], notices: [] })
+      const room = makeRoom({ occupants: [C1] })
       expect(applyPresence(room, presence(change)).occupants).toEqual([C1])
     },
   )
 
   it('updates occupants even when announce is false', () => {
-    const room = makeRoom({ occupants: [C1], notices: [] })
+    const room = makeRoom({ occupants: [C1] })
     const next = applyPresence(room, presence({ change: 'moved-in', announce: false }))
     expect(next.occupants).toEqual([C2, C1])
-  })
-})
-
-describe('applyPresence notices', () => {
-  it.each<Change>([
-    { change: 'moved-out', direction: '북', announce: false, fled: false },
-    { change: 'moved-out', direction: '북', announce: false, fled: true },
-    { change: 'moved-in', announce: false },
-    { change: 'entered', announce: false },
-  ])('leaves notices unchanged when $change is not announced', (change) => {
-    const room = makeRoom({ occupants: [C1, C2], notices: ['이전 알림'] })
-    expect(applyPresence(room, presence(change)).notices).toEqual(['이전 알림'])
-  })
-
-  it('appends the sentence when announce is true', () => {
-    const room = makeRoom({ occupants: [C1], notices: ['이전 알림'] })
-    expect(applyPresence(room, presence(IN_ANNOUNCED)).notices).toEqual([
-      '이전 알림',
-      '개발전사님이 도착하였습니다.',
-    ])
-  })
-
-  it('appends the sentence for an announced moved-out whose subject is not in occupants', () => {
-    const room = makeRoom({ occupants: [C1], notices: [] })
-    expect(applyPresence(room, presence(OUT_ANNOUNCED)).notices).toEqual([
-      '개발전사님이 북쪽으로 갔습니다.',
-    ])
-  })
-
-  it.each([
-    ['present', [C1, C2]],
-    ['absent', [C1]],
-  ])('keeps notices unchanged on exited when the subject is %s', (_label, occupants) => {
-    const room = makeRoom({ occupants, notices: ['이전 알림'] })
-    expect(applyPresence(room, presence(EXITED)).notices).toEqual(['이전 알림'])
-  })
-
-  it('drops the oldest notice when the 21st arrives, keeping 20', () => {
-    expect(NOTICE_LIMIT).toBe(20)
-    const full = Array.from({ length: 20 }, (_, i) => `알림 ${i}`)
-    const room = makeRoom({ occupants: [C1], notices: full })
-    const next = applyPresence(room, presence(IN_ANNOUNCED))
-    expect(next.notices).toHaveLength(20)
-    expect(next.notices[0]).toBe('알림 1')
-    expect(next.notices[19]).toBe('개발전사님이 도착하였습니다.')
   })
 })
 
@@ -152,13 +102,11 @@ describe('applyPresence immutability', () => {
     'does not mutate the input room on $change',
     (change) => {
       const occupants = [C1, C2]
-      const notices = ['이전 알림']
-      const room = makeRoom({ occupants, notices })
+      const room = makeRoom({ occupants })
       const snapshot = structuredClone(room)
       const next = applyPresence(room, presence(change))
       expect(room).toEqual(snapshot)
       expect(room.occupants).toBe(occupants)
-      expect(room.notices).toBe(notices)
       expect(next).not.toBe(room)
     },
   )
@@ -171,32 +119,27 @@ describe('applyPresence stealth transitions', () => {
   })
 
   it('removes a present subject on concealed', () => {
-    const room = makeRoom({ occupants: [C1, C2], notices: [] })
+    const room = makeRoom({ occupants: [C1, C2] })
     expect(applyPresence(room, presence(CONCEALED)).occupants).toEqual([C1])
   })
 
   it('keeps occupants unchanged on concealed when the subject is absent', () => {
-    const room = makeRoom({ occupants: [C1], notices: [] })
+    const room = makeRoom({ occupants: [C1] })
     expect(applyPresence(room, presence(CONCEALED)).occupants).toEqual([C1])
   })
 
   it('adds an absent subject in name order on revealed', () => {
-    const room = makeRoom({ occupants: [C1], notices: [] })
+    const room = makeRoom({ occupants: [C1] })
     expect(applyPresence(room, presence(REVEALED)).occupants).toEqual([C2, C1])
   })
 
   it('does not duplicate an existing characterId on revealed', () => {
-    const room = makeRoom({ occupants: [C1, C2], notices: [] })
+    const room = makeRoom({ occupants: [C1, C2] })
     expect(applyPresence(room, presence(REVEALED)).occupants).toEqual([C1, C2])
   })
 
-  it.each([CONCEALED, REVEALED])('leaves notices unchanged on $change', (change) => {
-    const room = makeRoom({ occupants: [C1, C2], notices: ['이전 알림'] })
-    expect(applyPresence(room, presence(change)).notices).toEqual(['이전 알림'])
-  })
-
   it.each([CONCEALED, REVEALED])('does not mutate the input room on $change', (change) => {
-    const room = makeRoom({ occupants: [C1, C2], notices: ['이전 알림'] })
+    const room = makeRoom({ occupants: [C1, C2] })
     const snapshot = structuredClone(room)
     applyPresence(room, presence(change))
     expect(room).toEqual(snapshot)
@@ -211,29 +154,29 @@ describe('applyPresence name-ordered insertion', () => {
   const T = { characterId: 't', name: '타이' }
 
   it.each(ARRIVALS)('inserts before the first larger name on $change', (change) => {
-    const room = makeRoom({ occupants: [A, T], notices: [] })
+    const room = makeRoom({ occupants: [A, T] })
     expect(applyPresence(room, presence(change, M)).occupants).toEqual([A, M, T])
   })
 
   it.each(ARRIVALS)('inserts at the front when the name is smallest on $change', (change) => {
-    const room = makeRoom({ occupants: [M, T], notices: [] })
+    const room = makeRoom({ occupants: [M, T] })
     expect(applyPresence(room, presence(change, A)).occupants).toEqual([A, M, T])
   })
 
   it.each(ARRIVALS)('appends when no name is larger on $change', (change) => {
-    const room = makeRoom({ occupants: [A, M], notices: [] })
+    const room = makeRoom({ occupants: [A, M] })
     expect(applyPresence(room, presence(change, T)).occupants).toEqual([A, M, T])
   })
 
   it.each(ARRIVALS)('keeps an existing occupant in place on $change', (change) => {
     // 서버 순서와 어긋난 목록이어도 이미 있는 점유자는 옮기지 않는다.
     const occupants = [T, A]
-    const room = makeRoom({ occupants, notices: [] })
+    const room = makeRoom({ occupants })
     expect(applyPresence(room, presence(change, A)).occupants).toBe(occupants)
   })
 
   it('inserts into an empty list', () => {
-    const room = makeRoom({ occupants: [], notices: [] })
+    const room = makeRoom({ occupants: [] })
     expect(applyPresence(room, presence(IN_ANNOUNCED, M)).occupants).toEqual([M])
   })
 
@@ -243,7 +186,7 @@ describe('applyPresence name-ordered insertion', () => {
     const fullWidth = { characterId: 'p2', name: 'Ａ전사' }
     const hangul = { characterId: 'p3', name: '타이' }
     const hanja = { characterId: 'p4', name: '漢무사' }
-    let room = makeRoom({ occupants: [], notices: [] })
+    let room = makeRoom({ occupants: [] })
     for (const subject of [hanja, hangul, ascii, fullWidth]) {
       room = applyPresence(room, presence(ENTERED_ANNOUNCED, subject))
     }
@@ -269,7 +212,7 @@ describe('applyPresence name-ordered insertion', () => {
     })
     fc.assert(
       fc.property(fc.array(deltaArb, { maxLength: 30 }), (deltas) => {
-        let room = makeRoom({ occupants: [], notices: [] })
+        let room = makeRoom({ occupants: [] })
         // 기대값 모델: 점유자 집합(characterId → name)을 따로 유지하고 끝에 이름 순으로 정렬한다.
         const model = new Map<string, string>()
         for (const { id, name, change } of deltas) {

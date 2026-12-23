@@ -1,6 +1,6 @@
 // 패거리 이벤트의 로그 문구를 만드는 순수 함수(family-guild-membership 스펙 §3.7). describeEvent는 위임만 한다.
 // 원문은 legacy/muhan/src/command11.c(c11)·command12.c(c12)이고 문구는 shared `FAMILY_TEXT`가 단일 출처다.
-// - 여러 줄은 `\n`으로 잇고 줄 끝 공백도 원문대로 둔다 — EventLog가 네 이벤트 행의 공백을 보존한다.
+// - 여러 줄은 `\n`으로 잇고 줄 끝 공백도 원문대로 둔다 — GameLog가 네 이벤트 행의 공백을 보존한다.
 // - 칸 맞춤 `%-Ns`는 EUC-KR 바이트 폭(legacyPad)이고 넘쳐도 자르지 않는다. 직업 `%-4.4s`만 자른다.
 import {
   classLabel,

@@ -2,7 +2,7 @@
 // (:1175-1196)의 확인 줄 하나다.
 // - 줄이 `예`로 시작하면(앞 공백 없이) `progress:classChange` 하나를 보낸다. 새 직업은 서버가 정한다.
 // - 그 밖의 줄(빈 줄·앞 공백 포함)은 마침표 없는 원문으로 취소를 알린다.
-// - 어느 쪽이든 idle로 끝난다. 확인 질문은 이벤트 로그에만 나오므로 hint는 비었다.
+// - 어느 쪽이든 idle로 끝난다. 확인 질문은 로그에만 나오므로 hint는 비었다.
 import { CLASS_CHANGE_TEXT } from 'shared/protocol'
 import type { ComposerBranch, ComposerEffect, ComposerStep } from './composer.js'
 

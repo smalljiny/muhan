@@ -11,7 +11,7 @@ import { expect, test } from '@playwright/test'
 // goto('/dev/login')로 쿠키를 먼저 심고, 각 test가 goto('/')로 앱을 로드한다.
 //
 // 관측 접점(UI 단언): 연결 상태 span(aria-label '연결 상태'), 캐릭터 카드의 '선택' 버튼,
-// 이벤트 로그 ul(aria-label '이벤트 로그'), 명령 입력(label '명령')+'보내기' 버튼.
+// 로그 ol(role log, aria-label '기록'), 명령 입력(label '명령')+'보내기' 버튼.
 // 상태 도달은 web-first assertion(자동 재시도)으로 대기한다 — 고정 sleep 금지.
 
 // WS 핸드셰이크·인증·왕복은 비동기라 상태 도달에 넉넉한 타임아웃을 둔다.
@@ -27,7 +27,7 @@ test.beforeEach(async ({ page }) => {
 test('전송 왕복: 인증 접속(G1)·버전 협상(G2)·debug:echo 왕복(G3)', async ({ page }) => {
   // 연결 상태 span은 implicit role이 없어 getByLabel 매칭이 불확실하므로 aria-label 속성 선택자로 확실히 잡는다.
   const connectionStatus = page.locator('[aria-label="연결 상태"]')
-  const eventLog = page.getByRole('list', { name: '이벤트 로그' })
+  const log = page.getByRole('log', { name: '기록' })
 
   await test.step('G1: 앱 로드 → __session 쿠키로 /game WS 접속 → 캐릭터 선택 → ready 도달', async () => {
     // 쿠키가 심긴 뒤 앱을 로드한다. WsClient가 ws://localhost:5173/game으로 연결하고 쿠키가 첨부된다.
@@ -48,7 +48,7 @@ test('전송 왕복: 인증 접속(G1)·버전 협상(G2)·debug:echo 왕복(G3)
     const echoText = 'hello-e2e'
     await page.getByLabel('명령').fill(echoText)
     await page.getByRole('button', { name: '보내기' }).click()
-    await expect(eventLog).toContainText(`해석하지 못한 명령: ${echoText}`, {
+    await expect(log).toContainText(`해석하지 못한 명령: ${echoText}`, {
       timeout: HANDSHAKE_TIMEOUT,
     })
   })

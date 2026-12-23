@@ -1,4 +1,4 @@
-// 이벤트 로그에 보일 채팅 채널을 고르는 체크박스 묶음(chat-channel-stream-filter 스펙 §3.6). props 주입만으로
+// 로그에 보일 채팅 채널을 고르는 체크박스 묶음(chat-channel-stream-filter 스펙 §3.6). props 주입만으로
 // 동작하는 순수 컴포넌트다 — 끈 채널의 상태와 저장은 useChannelFilter가 맡는다.
 // - 체크 = 보임이다. 순서와 라벨은 CHAT_STREAM_CHANNELS를 따른다.
 // - 여러 채널을 함께 켜는 다중 선택이라 네이티브 체크박스를 쓴다. 이름·키보드(Tab·Space)를 그대로 얻는다(D9).

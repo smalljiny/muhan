@@ -1,12 +1,12 @@
 import { render, screen } from '@testing-library/react'
 import { expect, it } from 'vitest'
 
-import { EventLog } from './EventLog'
+import { GameLog } from './GameLog'
 
 // 접속 때 받은 메모의 머리줄·본문줄 줄바꿈을 pre-wrap으로 보존한다(offline-memo-notes 스펙 §3.6).
 it('preserves line breaks of delivered memos', () => {
   render(
-    <EventLog
+    <GameLog
       events={[
         {
           seq: 0,

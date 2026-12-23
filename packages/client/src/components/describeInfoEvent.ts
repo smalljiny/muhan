@@ -4,14 +4,14 @@
 // 아니라 error{rule_rejected, 원문}로 온다.
 //
 // 변환 규칙: 이름 뒤 조사 `%I%j "0"`(은/는)은 이름의 받침으로 고른다.
-// 원문 끝의 `\n`은 로그 행 구분이 대신하고, 한 행 안의 두 줄은 `\n`으로 잇는다 — EventLog가
+// 원문 끝의 `\n`은 로그 행 구분이 대신하고, 한 행 안의 두 줄은 `\n`으로 잇는다 — GameLog가
 // 이 행에 pre-wrap을 걸어 줄바꿈·정렬 공백을 보존한다.
 //
 // compare(c12): 방어구 `{I}은/는 {n} 레벨부터 입을 수 있습니다.`(:47) / `{I}은/는 누구나 입을 수 있습니다.`(:50),
 // 무기 `{I}은/는 {n} 레벨부터 무장할 수 있습니다.`(:71) / `{I}은/는 누구나 무장할 수 있습니다.`(:74).
 // 관찰자 class ≥ INVINCIBLE이면 직업별 두 줄(:63·:65)이다 — 숫자는 순서대로 fighter·assassinThief·paladinRanger,
 // 둘째 줄 others다.
-// status(creature.c display_status): `{이름} : [` + `=`×cells + 공백×(15−cells) + `]`. 색 단계는 EventLog가 행에 건다.
+// status(creature.c display_status): `{이름} : [` + `=`×cells + 공백×(15−cells) + `]`. 색 단계는 GameLog가 행에 건다.
 // time(c8): `현재 시간: {오전|오후} {h}시.`(:319, `hour > 11`이면 오후, `hour % 12 === 0`이면 12) + 줄바꿈 +
 // `실제 시간: {YYYY-MM-DD HH:mm:ss}.`(:327). 원문의 ctime·`(PST)` 대신 사용자 시간대 24시간제로 쓴다(스펙 §3.2, 계획 P4).
 // look(봐) 결과와 관찰 통지 info:observed는 describeLookEvent에 위임한다(info-look-target 계획 P2).

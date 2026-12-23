@@ -76,7 +76,7 @@ describe('App 도망수치 설정 폼', () => {
       cheer: true,
     })
 
-    const log = screen.getByRole('list', { name: '이벤트 로그' })
+    const log = screen.getByRole('log', { name: '기록' })
     const code = Array.from(log.querySelectorAll('code')).find((el) =>
       el.textContent?.startsWith('현재 설정 상태:'),
     )
@@ -92,7 +92,7 @@ describe('App 도망수치 설정 폼', () => {
     emit(socket, { type: 'session:farewell' })
     act(() => socket.onclose?.(new CloseEvent('close')))
 
-    const log = screen.getByRole('list', { name: '이벤트 로그' })
+    const log = screen.getByRole('log', { name: '기록' })
     expect(log).toHaveTextContent('안녕히 가십시요!')
     expect(screen.getByLabelText('연결 상태')).toHaveTextContent('disconnected')
   })
@@ -108,12 +108,12 @@ describe('App 도망수치 설정 폼', () => {
     expect(screen.getByRole('button', { name: '해제' })).toBeDisabled()
   })
 
-  it('renders the options form after the action bar and before the logs', () => {
+  it('renders the options form after the action bar and before the log', () => {
     renderInRoom()
 
     const bar = screen.getByRole('group', { name: '행동' })
     const form = screen.getByRole('group', { name: '도망수치 설정' })
-    const log = screen.getByRole('list', { name: '이벤트 로그' })
+    const log = screen.getByRole('log', { name: '기록' })
     expect(bar.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(form.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })

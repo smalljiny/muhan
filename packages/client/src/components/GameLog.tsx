@@ -1,0 +1,138 @@
+// 받은 이벤트를 순서대로 쌓는 로그와 보기 탭. props 주입 방식 — WsClient를 직접 참조하지 않는다.
+// - 기록은 WsClient가 최근 EVENT_LOG_LIMIT건으로 상한을 둔 LoggedEvent 배열이다. 무엇을 줄로, 무엇을 방 띠로
+//   그릴지와 탭·채널 표시로 거르는 규칙은 gameLogItems가 정한다.
+// - 키는 WsClient가 매긴 seq다. 상한으로 앞 항목이 빠져도 남은 줄의 키가 유지된다.
+// - 스크롤 칸이 role="log"(암묵 polite)이고 접근성 이름은 '기록'이다. 키보드로 스크롤할 수 있게 초점을 받는다.
+//   줄의 목록 구조를 지키려고 <ol>은 그 안에 따로 둔다.
+//
+// 자동 스크롤 — 새 항목이 붙거나 채널 표시가 바뀌는 커밋에서, 커밋의 DOM 변경 직전 바닥 거리가 40px 이내였으면 바닥으로 내린다.
+// - 측정은 렌더 단계가 아니라 커밋 직전에 한다. React는 렌더와 커밋 사이에 간격을 허용하므로 렌더 시점
+//   측정은 낡을 수 있다. 함수 컴포넌트에는 커밋 직전 훅이 없어, 스크롤 컨테이너를 클래스 컴포넌트
+//   GameLogScroller로 두고 getSnapshotBeforeUpdate에서 scrollHeight·scrollTop·clientHeight를 함께 읽는다.
+// - 새 항목 판별은 개수가 아니라 마지막 seq 비교로 한다. 버퍼 상한에서 앞 항목 제거와 새 항목 추가가 한
+//   커밋에 함께 일어날 수 있다. 항목 제거만 있는 커밋(마지막 seq 불변)은 스크롤하지 않는다. 사용자 스크롤은
+//   커밋 직전 측정에 반영되므로 onScroll은 두지 않는다.
+// - 컨테이너에 overflow-anchor: none을 둔다. 브라우저 스크롤 앵커링이 앞 항목 제거·뒤 항목 추가 커밋에서
+//   scrollTop을 보정해 판정 기준(갱신 직전 거리)과 실제 위치가 갈리는 것을 막는다.
+// - 첫 마운트는 거리와 상관없이 바닥으로 내린다. 탭을 바꾸면 스크롤 칸을 새로 마운트해 바닥에서 시작하고,
+//   바뀐 줄 전부가 새로 온 줄로 읽히지 않게 한다.
+import { Component, createRef, useMemo, useState } from 'react'
+import type { ReactNode } from 'react'
+
+import type { LoggedEvent } from '../transport/wsClient'
+import styles from './GameLog.module.css'
+import { GameLogRow } from './GameLogRow'
+import { gameLogItems } from './gameLogRows'
+import type { LogTab } from './logCategory'
+import { RoomBand } from './RoomBand'
+import type { ChatStreamChannel } from './streamChannel'
+
+/** 커밋 직전 바닥 거리가 이 값 이하이면 새 항목을 따라 바닥으로 내린다. */
+const AUTO_SCROLL_THRESHOLD_PX = 40
+
+const TABS: readonly { readonly id: LogTab; readonly label: string }[] = [
+  { id: 'all', label: '전체' },
+  { id: 'combat', label: '전투' },
+  { id: 'chat', label: '대화' },
+]
+
+const NO_HIDDEN_CHANNELS: ReadonlySet<ChatStreamChannel> = new Set()
+
+// 렌더마다 새 객체를 만들지 않게 모듈 상수로 둔다.
+const NO_SCROLL_ANCHORING = { overflowAnchor: 'none' } as const
+
+export interface GameLogProps {
+  events: readonly LoggedEvent[]
+  /** 채널 표시에서 끈 채널. */
+  hidden?: ReadonlySet<ChatStreamChannel>
+  selfCharacterId?: string | null
+}
+
+interface GameLogScrollerProps {
+  lastSeq: number | null
+  hidden: ReadonlySet<ChatStreamChannel>
+  children: ReactNode
+}
+
+/** 스크롤 컨테이너. 커밋 직전 바닥 거리를 스냅샷으로 넘겨 바닥 근처일 때만 바닥을 따라간다. */
+class GameLogScroller extends Component<GameLogScrollerProps> {
+  private readonly listRef = createRef<HTMLDivElement>()
+
+  override componentDidMount(): void {
+    this.scrollToBottom()
+  }
+
+  override getSnapshotBeforeUpdate(prevProps: Readonly<GameLogScrollerProps>): number | null {
+    const { lastSeq, hidden } = this.props
+    const el = this.listRef.current
+    const added = lastSeq !== null && lastSeq !== prevProps.lastSeq
+    if (el === null || (!added && hidden === prevProps.hidden)) return null
+    return el.scrollHeight - el.scrollTop - el.clientHeight
+  }
+
+  override componentDidUpdate(
+    _prevProps: Readonly<GameLogScrollerProps>,
+    _prevState: unknown,
+    snapshot: number | null,
+  ): void {
+    if (snapshot !== null && snapshot <= AUTO_SCROLL_THRESHOLD_PX) this.scrollToBottom()
+  }
+
+  private scrollToBottom(): void {
+    const el = this.listRef.current
+    if (el !== null) el.scrollTop = el.scrollHeight
+  }
+
+  override render(): ReactNode {
+    return (
+      <div
+        ref={this.listRef}
+        className={styles.log}
+        role="log"
+        aria-label="기록"
+        tabIndex={0}
+        style={NO_SCROLL_ANCHORING}
+      >
+        <ol className={styles.lines}>{this.props.children}</ol>
+      </div>
+    )
+  }
+}
+
+export function GameLog({
+  events,
+  hidden = NO_HIDDEN_CHANNELS,
+  selfCharacterId = null,
+}: GameLogProps) {
+  const [tab, setTab] = useState<LogTab>('all')
+  const items = useMemo(
+    () => gameLogItems(events, { tab, hidden, selfCharacterId }),
+    [events, tab, hidden, selfCharacterId],
+  )
+  return (
+    <div className={styles.root}>
+      <div className={styles.tabs} role="group" aria-label="보기">
+        {TABS.map(({ id, label }) => (
+          <button
+            key={id}
+            type="button"
+            className={styles.tab}
+            aria-pressed={id === tab}
+            onClick={() => setTab(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <GameLogScroller key={tab} lastSeq={items.at(-1)?.seq ?? null} hidden={hidden}>
+        {items.map((item) =>
+          item.kind === 'band' ? (
+            <RoomBand key={item.seq} event={item.event} current={item.current} />
+          ) : (
+            <GameLogRow key={item.seq} event={item.event} selfCharacterId={selfCharacterId} />
+          ),
+        )}
+      </GameLogScroller>
+    </div>
+  )
+}

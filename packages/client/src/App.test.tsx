@@ -44,7 +44,7 @@ describe('App', () => {
 
     // 초기 phase='connecting'에서는 진입 대기 안내만 렌더되고 셸은 아직 없다.
     expect(screen.getByText('연결 중…')).toBeInTheDocument()
-    expect(screen.queryByRole('list', { name: '이벤트 로그' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('log', { name: '기록' })).not.toBeInTheDocument()
   })
 
   it('connects the client on mount via the injected socket factory', () => {
@@ -88,18 +88,18 @@ describe('App', () => {
     expect(screen.getByLabelText('연결 상태')).toHaveTextContent('connected')
   })
 
-  it('renders the entered shell (EventLog + CommandInput) after driving to entered', () => {
+  it('renders the entered shell (GameLog + CommandInput) after driving to entered', () => {
     const socket = makeFakeSocket()
     render(<App socketFactory={() => socket} />)
 
     driveToEntered(socket)
 
-    expect(screen.getByRole('list', { name: '이벤트 로그' })).toBeInTheDocument()
+    expect(screen.getByRole('log', { name: '기록' })).toBeInTheDocument()
     expect(screen.getByLabelText('명령')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '보내기' })).toBeInTheDocument()
   })
 
-  it('reflects received events in the EventLog once entered', () => {
+  it('reflects received events in the GameLog once entered', () => {
     const socket = makeFakeSocket()
     render(<App socketFactory={() => socket} />)
 
@@ -131,7 +131,7 @@ describe('App', () => {
 
     driveToResumed(socket)
 
-    expect(screen.getByRole('list', { name: '이벤트 로그' })).toBeInTheDocument()
+    expect(screen.getByRole('log', { name: '기록' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '보내기' })).toBeInTheDocument()
     expect(screen.getByText('재접속됨')).toBeInTheDocument()
   })
@@ -251,7 +251,7 @@ describe('App', () => {
   })
 
   // 방 패널 연결 — 소켓에서 온 world:room이 스냅샷을 거쳐 화면에 도달하는 전 구간을 통합으로 확인한다.
-  // 방 내용 단정은 방 섹션 안으로 범위를 좁힌다(EventLog가 방 이름을 요약 줄로도 렌더한다).
+  // 방 내용 단정은 방 섹션 안으로 범위를 좁힌다(로그의 방 띠도 방 이름을 그린다).
   it('renders the room panel after a world:room frame arrives in the entered shell', () => {
     const socket = makeFakeSocket()
     render(<App socketFactory={() => socket} />)
@@ -266,18 +266,18 @@ describe('App', () => {
     expect(panel.queryByLabelText('사람')).not.toBeInTheDocument()
   })
 
-  it('summarizes a world:room frame as one line in the event log', () => {
+  it('draws a world:room frame as a room band in the log', () => {
     const socket = makeFakeSocket()
     render(<App socketFactory={() => socket} />)
 
     driveToEntered(socket)
     emit(socket, roomEvent(makeRoom()))
 
-    const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
-    expect(log.getByText('무한의 광장 (#1)')).toBeInTheDocument()
+    const log = within(screen.getByRole('log', { name: '기록' }))
+    expect(log.getByText('무한의 광장')).toBeInTheDocument()
   })
 
-  it('places the room panel above the event log', () => {
+  it('places the room panel above the log', () => {
     const socket = makeFakeSocket()
     render(<App socketFactory={() => socket} />)
 
@@ -288,7 +288,7 @@ describe('App', () => {
     // DOCUMENT_POSITION_FOLLOWING = 방 패널 기준으로 로그가 뒤에 있다.
     const position = screen
       .getByLabelText('방')
-      .compareDocumentPosition(screen.getByRole('list', { name: '이벤트 로그' }))
+      .compareDocumentPosition(screen.getByRole('log', { name: '기록' }))
     expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
@@ -343,7 +343,7 @@ describe('App', () => {
     driveToEntered(socket)
 
     expect(screen.queryByLabelText('방')).not.toBeInTheDocument()
-    expect(screen.getByRole('list', { name: '이벤트 로그' })).toBeInTheDocument()
+    expect(screen.getByRole('log', { name: '기록' })).toBeInTheDocument()
     expect(screen.getByLabelText('명령')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '보내기' })).toBeInTheDocument()
   })
@@ -395,12 +395,12 @@ describe('App', () => {
       expect(parsedFrame(send, 'item:get')).toEqual({ type: 'item:get', instanceId: '64:i0' })
     })
 
-    it('shows the pickup sentence in the event log on item:gotGold', () => {
+    it('shows the pickup sentence in the log on item:gotGold', () => {
       const { socket } = renderInBattleRoom()
 
       emit(socket, { type: 'item:gotGold', name: '37냥', amount: 37, gold: 537 })
 
-      const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
+      const log = within(screen.getByRole('log', { name: '기록' }))
       expect(
         log.getByText('당신은 37냥을 줍습니다. 당신은 이제 537냥을 갖고 있습니다.'),
       ).toBeInTheDocument()
@@ -471,7 +471,7 @@ describe('App', () => {
       emit(socket, TRAINED)
 
       // progress:trained는 describeEvent가 `[수련] 레벨 <level> (+<levelsGained>)` 한 줄로 요약한다(승급 시 ` · 무적|초인`).
-      const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
+      const log = within(screen.getByRole('log', { name: '기록' }))
       expect(log.getByText('[수련] 레벨 6 (+1)')).toBeInTheDocument()
     })
 
@@ -502,7 +502,7 @@ describe('App', () => {
         ],
       })
 
-      const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
+      const log = within(screen.getByRole('log', { name: '기록' }))
       expect(log.getByText('소지품: 단검, 약초 2개.')).toBeInTheDocument()
     })
 
@@ -570,12 +570,12 @@ describe('App', () => {
       for (const button of buttons()) expect(button).toBeDisabled()
     })
 
-    it('renders the action bar between the room panel and the logs', () => {
+    it('renders the action bar between the room panel and the log', () => {
       renderInRoom()
 
       const room = screen.getByLabelText('방')
       const bar = screen.getByRole('group', { name: '행동' })
-      const log = screen.getByRole('list', { name: '이벤트 로그' })
+      const log = screen.getByRole('log', { name: '기록' })
       expect(room.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       expect(bar.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
@@ -621,8 +621,8 @@ describe('App', () => {
         text: '반가워',
       })
 
-      const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
-      const row = log.getByText('chat:said').closest('li')
+      const log = within(screen.getByRole('log', { name: '기록' }))
+      const row = log.getByTestId('chat-speaker').closest('li')
       expect(row).toHaveTextContent('[말] 가람: 반가워')
       expect(log.getByTestId('chat-speaker')).toHaveTextContent(/^가람$/)
     })
@@ -652,12 +652,12 @@ describe('App', () => {
       expect(screen.getByRole('button', { name: '말' })).toBeDisabled()
     })
 
-    it('renders the say input between the action bar and the logs', () => {
+    it('renders the say input between the action bar and the log', () => {
       renderInRoom()
 
       const bar = screen.getByRole('group', { name: '행동' })
       const say = screen.getByRole('textbox', { name: '말 입력' })
-      const log = screen.getByRole('list', { name: '이벤트 로그' })
+      const log = screen.getByRole('log', { name: '기록' })
       expect(bar.compareDocumentPosition(say) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       expect(say.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
@@ -710,7 +710,7 @@ describe('App', () => {
         clampedToOne: false,
       })
 
-      const log = within(screen.getByRole('log', { name: '전투 로그' }))
+      const log = within(screen.getByRole('log', { name: '기록' }))
       expect(
         log.getByText('당신은 화염 주문을 자신에게 겁니다. 주술이 7만큼의 피해를 주었습니다.'),
       ).toBeInTheDocument()
@@ -734,7 +734,7 @@ describe('App', () => {
         killed: false,
       })
 
-      const log = within(screen.getByRole('log', { name: '전투 로그' }))
+      const log = within(screen.getByRole('log', { name: '기록' }))
       expect(
         log.getByText('당신은 화염 주문을 들쥐에게 걸었습니다. 주문이 12만큼의 피해를 주었습니다.'),
       ).toBeInTheDocument()
@@ -774,7 +774,7 @@ describe('App', () => {
       expect(castButton()).toBeDisabled()
     })
 
-    it('renders RoomPanel, ActionBar, CastForm, SayInput, EventLog, CommandInput in DOM order', () => {
+    it('renders RoomPanel, ActionBar, CastForm, SayInput, GameLog, CommandInput in DOM order', () => {
       renderInCastRoom()
 
       const ordered = [
@@ -782,7 +782,7 @@ describe('App', () => {
         screen.getByRole('group', { name: '행동' }),
         spellInput(),
         screen.getByRole('textbox', { name: '말 입력' }),
-        screen.getByRole('list', { name: '이벤트 로그' }),
+        screen.getByRole('log', { name: '기록' }),
         screen.getByRole('button', { name: '보내기' }),
       ]
       for (const [index, element] of ordered.entries()) {

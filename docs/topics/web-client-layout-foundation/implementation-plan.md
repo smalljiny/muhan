@@ -137,23 +137,24 @@ grep -rnE '#[0-9A-Fa-f]{6}|#[0-9A-Fa-f]{3}\b' packages/client/src --include='*.c
   Refs #455
   ```
 
-### [ ] Story 4: 로그 줄의 분류와 문구
+### [x] Story 4: 로그 줄의 분류와 문구
 
 - **Type**: tdd
 - **Goal**: 모든 이벤트에 분류가 있고 JSON이 나오지 않는다(G5, 스펙 §3.5).
 - **Tasks**:
-  - [ ] T4.1 — Build one valid sample per server event type
+  - [x] T4.1 — Build one valid sample per server event type
     - 이벤트 타입 전체를 키로 요구하는 표를 테스트 도우미로 둔다. 400줄이 넘으면 나눈다. 모두 `serverEventSchema`를 통과한다.
-  - [ ] T4.2 — Write failing tests for categories and missing sentences
+  - [x] T4.2 — Write failing tests for categories and missing sentences
     - 분류 이름과 탭, 전투 줄의 우선순서, 그리지 않는 것, 새 문구 셋, 모든 표본에서 JSON이 나오지 않는 것을 본다.
-  - [ ] T4.3 — Implement the category table and the new sentences
+  - [x] T4.3 — Implement the category table and the new sentences
     - `packages/client/src/components/logCategory.ts`를 만들고 `describeEvent.ts`에 문구를 더한다. 전투와 채팅 판정은 `isCombatLogEvent`와 `streamChannelOf`를 부른다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T4.2의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 분류표에서 타입 하나를 지우면 `type-check`가 실패한 기록이 로컬 폴더에 있다. 지운 것은 되돌렸다
-  - [ ] 표본 전체에서 `describeEvent`의 결과가 null이거나 `{`로 시작하지 않는다
-  - [ ] P-F·P-L·P-C 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T4.2의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 분류표에서 타입 하나를 지우면 `type-check`가 실패한 기록이 로컬 폴더에 있다. 지운 것은 되돌렸다
+  - [x] 표본 전체에서 `describeEvent`의 결과가 null이거나 `{`로 시작하지 않는다
+  - [x] P-F·P-L·P-C 통과
+- **Done**: b14fed8f113eda259bc4851278f19e5ee2bffa2f
 - **Commit**: `feat(client): 로그 줄마다 분류를 정하고 빠진 문구를 채운다`
   ```
   Refs #455

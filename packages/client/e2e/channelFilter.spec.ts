@@ -34,9 +34,11 @@ test('채널 표시: 말을 꺼도 본인 발화는 보이고, 끈 상태와 켠
 }) => {
   const group = page.getByRole('group', { name: '채널 표시' })
   const sayCheckbox = group.getByRole('checkbox', { name: '말', exact: true })
-  const eventRows = page.getByRole('list', { name: '이벤트 로그' }).getByRole('listitem')
-  // 진입 때 오는 방 정보 줄 `이름 (#번호)` — 채널이 없는 게임 줄이다.
-  const roomRow = eventRows.filter({ hasText: /\(#\d+\)/ })
+  const eventRows = page.getByRole('log', { name: '기록' }).getByRole('listitem')
+  // 진입 때 오는 방 정보의 방 띠 — 채널이 없는 게임 줄이다.
+  const roomRow = page
+    .getByRole('log', { name: '기록' })
+    .locator('li[data-event-type="world:room"]')
 
   await test.step('진입 → 체크박스 11개가 모두 체크로 보인다', async () => {
     await enterAsSeedCharacter(page)
