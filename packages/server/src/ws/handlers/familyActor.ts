@@ -112,6 +112,10 @@ export const unstableMembership = (characterId: string): Error =>
  * 적용(family-membership-hardening 스펙 §3.2). 재조회부터 적용까지는 같은 동기 구간이다. 그 사이 나갔거나
  * `isCurrent`가 거짓이면 적용하지 않고 `undefined`다.
  *
+ * 해체된 행을 지우기 직전에도 `isCurrent`를 본다. 거짓이면 지우지 않고 `undefined`다 — 늦게 돌아온 정리가 그 사이
+ * 같은 번호로 새로 만든 패거리의 행을 지우지 않게 한다(family-sweep-recovery 스펙 §3.1). 접속은 보지 않으므로
+ * 읽는 동안 나간 사람의 해체된 행은 지운다.
+ *
  * 판이 바뀌었으면 읽은 소속이 낡았을 수 있어 거울을 건드리지 않고 다시 읽는다. 꺼진 거울의 추방이나 켜진 거울의
  * 탈퇴 되돌리기처럼 거울에 흔적이 없는 쓰기도 판에는 남는다. 해체된 행을 여기서 지웠을 때도 판이 올라 한 번 더
  * 읽는다. `MAX_MEMBERSHIP_READS`번 읽어도 판이 계속 바뀌면 거울을 그대로 두고 던진다.
@@ -133,6 +137,7 @@ export async function reconcileActor(
     const { membership, family } = await readMembership(store, characterId)
     const { mirror, dropMembership } = reconcileFamily(live.character, membership, family)
     if (membership !== null && dropMembership) {
+      if (!isCurrent()) return undefined
       if (membership.status === 'member') await store.removeMember(characterId, membership.familyId)
       else await store.cancelApplication(characterId, membership.familyId)
     }

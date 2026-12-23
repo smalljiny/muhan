@@ -56,6 +56,10 @@ const FINGER_PROFILE_KEYS = {
 } as const
 const fingerProfileSchema = characterSchema.pick(FINGER_PROFILE_KEYS)
 
+/** 패거리 명부 한 줄의 경계 스키마 — 아래 조회의 프로젝션과 같은 키를 고른다. */
+const ROSTER_ENTRY_KEYS = { _id: true, name: true, class: true } as const
+const rosterEntrySchema = characterSchema.pick(ROSTER_ENTRY_KEYS)
+
 /**
  * 캐릭터 영속 저장소.
  *
@@ -160,6 +164,22 @@ export class CharacterRepository implements IRepository<Character> {
   async findFingerProfileByName(name: string): Promise<z.infer<typeof fingerProfileSchema> | null> {
     const hit = await this.findByNameCandidates(name, FINGER_PROFILE_KEYS)
     return hit === null ? null : fingerProfileSchema.parse(hit)
+  }
+
+  /**
+   * 패거리 명부용 일괄 조회 — 삭제되지 않은 캐릭터만 싣고 없는 id는 빠진다. 돌려주는 순서는 약속하지 않는다.
+   * 세 필드는 첫 스키마부터 있어 backfill을 거치지 않는다.
+   */
+  async findActiveRosterEntries(
+    ids: readonly string[],
+  ): Promise<z.infer<typeof rosterEntrySchema>[]> {
+    if (ids.length === 0) return []
+    const docs = await this.collection
+      .find({ _id: { $in: ids }, status: { $ne: 'deleted' } } as Filter<Character>, {
+        projection: ROSTER_ENTRY_KEYS,
+      })
+      .toArray()
+    return docs.map((doc) => rosterEntrySchema.parse(doc))
   }
 
   /** 이름 후보 중 앞 순위로 맞는 삭제되지 않은 문서(후보 규칙은 findActiveByName 주석 참조). */

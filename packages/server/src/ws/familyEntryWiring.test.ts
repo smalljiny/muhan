@@ -162,6 +162,28 @@ describe('withFamilyEntry', () => {
     expect(s.markCharacterDirty).not.toHaveBeenCalled()
   })
 
+  it('해체 문서를 읽는 동안 다시 배치되면 옛 배치는 그 사이 생긴 소속 행을 지우지 않는다', async () => {
+    const s = setup({
+      families: [makeFamily({ dissolved: true })],
+      memberships: [membershipOf('n')],
+    })
+    const release = holdOnce(s.store, 'getFamily')
+    s.place(live(MIRRORED))
+    await settle()
+    s.liveRegistry.remove('n')
+    // 그 사이 같은 번호로 새 패거리가 생기고 다시 가입했다.
+    const rejoined = membershipOf('n', 'member', 1, 2)
+    s.families.set(1, makeFamily({ name: '새벽' }))
+    s.memberships.set('n', rejoined)
+    s.place(live(MIRRORED))
+    await settle()
+    release()
+    await settle()
+
+    expect(s.memberships.get('n')).toEqual(rejoined)
+    expect(s.familyNow()).toEqual({ id: 1 })
+  })
+
   it('조회가 실패하면 로그 1건만 남기고 배치는 그대로다', async () => {
     const s = setup()
     const err = new Error('db down')

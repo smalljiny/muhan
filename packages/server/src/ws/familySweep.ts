@@ -7,7 +7,10 @@ import { mirrorId, reconcileActor } from './handlers/familyActor.js'
 /** 해체처럼 운영 CLI가 다른 프로세스에서 지운 소속을 따라잡는 간격. */
 const SWEEP_INTERVAL_MS = 60_000
 
-interface FamilySweepDeps {
+/** 끝나지 않는 점검 하나를 기다려 건너뛰는 차례 수. 그다음 차례(180초)가 포기한다. */
+const MAX_SKIPPED_TICKS = 2
+
+export interface FamilySweepDeps {
   readonly store: FamilyStore
   readonly liveRegistry: LiveCharacterRegistry
   readonly markCharacterDirty: MarkCharacterDirty
@@ -16,7 +19,7 @@ interface FamilySweepDeps {
 /** 실패한 대상 — 한 번호의 읽기이거나 한 사람의 정리다. */
 type SweepTarget = { readonly familyId: number } | { readonly characterId: string }
 
-/** 앞 점검이 끝나지 않아 건너뛴 차례는 대상 없이 알린다. */
+/** 앞 점검이 끝나지 않아 건너뛴 차례와 앞 점검의 포기는 대상 없이 알린다. */
 type SweepErrorHandler = (error: unknown, target?: SweepTarget) => void
 
 /**
@@ -27,11 +30,18 @@ type SweepErrorHandler = (error: unknown, target?: SweepTarget) => void
  *
  * 해체는 표시를 먼저 쓰고 행을 나중에 지우므로 그 사이 끊기면 행이 남는다. 패거리 표(`directory`)에서 해체로
  * 보이는 번호는 행이 있어도 모두 정리한다. 표가 낡았어도 정리가 DB를 다시 읽어 판단한다.
+ *
+ * DB 응답 하나가 오지 않아도 점검이 영영 멈추지 않게, 끝나지 않는 점검은 셋째 차례가 포기하고 새로 시작한다
+ * (family-sweep-recovery 스펙 §3.1). 포기한 점검은 응답이 뒤늦게 와도 거울, 미확인 표시, 소속 행을 바꾸지 않고
+ * 새 점검을 막지 않는다. 늦은 실패는 알린다. 이미 보낸 쓰기는 되돌리지 않는다.
  */
 export interface FamilySweep {
-  /** 60초마다 점검한다. 바로 돌지는 않는다. 앞 점검이 끝나지 않았으면 알리고 건너뛴다. */
+  /**
+   * 60초마다 점검한다. 바로 돌지는 않는다. 앞 점검이 끝나지 않았으면 두 차례까지 알리고 건너뛰고, 셋째 차례에
+   * 포기를 알리고 새 점검을 시작한다.
+   */
   start(onError: SweepErrorHandler): void
-  /** 멈춘다. 진행 중이던 점검도 더는 거울을 바꾸지 않는다. 여러 번 불러도 안전하다. */
+  /** 멈춘다. 진행 중이던 점검도 더는 거울, 표시, 소속 행을 바꾸지 않는다. 여러 번 불러도 안전하다. */
   stop(): void
 }
 
@@ -50,15 +60,22 @@ export function createFamilySweep(
   return {
     start: (onError) => {
       stop()
-      let running = false
+      // 진행 중인 점검. 포기한 점검이 자기 것이 아님을 알도록 점검마다 새 객체를 둔다.
+      let running: { skippedTicks: number } | undefined
       const handle = clock.setInterval(() => {
-        if (running) {
-          notifySafely(onError, new Error('앞 소속 점검이 끝나지 않아 이번 차례를 건너뛰었다'))
-          return
+        if (running !== undefined) {
+          if (running.skippedTicks < MAX_SKIPPED_TICKS) {
+            running.skippedTicks += 1
+            notifySafely(onError, new Error('앞 소속 점검이 끝나지 않아 이번 차례를 건너뛰었다'))
+            return
+          }
+          notifySafely(onError, new Error('끝나지 않는 앞 소속 점검을 포기하고 새로 시작한다'))
         }
-        running = true
-        void sweepOnce(deps, () => timer === handle, onError).finally(() => {
-          running = false
+        const current = { skippedTicks: 0 }
+        running = current
+        const isActive = (): boolean => timer === handle && running === current
+        void sweepOnce(deps, isActive, onError).finally(() => {
+          if (running === current) running = undefined
         })
       }, SWEEP_INTERVAL_MS)
       timer = handle

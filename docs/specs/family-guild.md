@@ -15,6 +15,7 @@
 | 표 캐시 `FamilyDirectory` | `packages/server/src/family/familyDirectory.ts` |
 | 소속 추적기 `FamilyTracker`(소속 판, 미확인 표시) | `packages/server/src/family/familyTracker.ts` |
 | 소속 주기 점검 `createFamilySweep` | `packages/server/src/ws/familySweep.ts` |
+| 표 캐시와 점검의 부팅 조립 `startFamilyUpkeep` | `packages/server/src/ws/familyUpkeep.ts` |
 | 순수 판정 `judge*`, 금액 계산 `settleSubsidy`·`settleLeaveFee` | `packages/server/src/family/familyRules.ts` |
 | 보내는 이름 `toShownFamilyName`·`toShownBossName` | `packages/server/src/family/familyName.ts` |
 | 패거리말·공지 판정 `judgeFamilySay`·`judgeNews`·`judgeNewsWrite`, 송출 정규화 `toNewsView` | `packages/server/src/family/familyTalkNewsRules.ts` |
@@ -155,6 +156,8 @@ familyNews    { _id: int(1..15) 패거리 번호, lines: string[], updatedAt: Da
 
 **표 캐시** `FamilyDirectory`는 누구 목록이 이름을 동기로 읽는 데와 주기 점검이 해체된 번호를 고르는 데 쓴다. 부팅 때와 60초마다, 그리고 패거리 명령이나 소속 정리가 `families`를 읽을 때 갱신한다. 표가 낡았어도 점검은 DB를 다시 읽어 판단한다. 명령의 판정은 캐시를 쓰지 않고 매번 DB를 읽는다.
 
+**명부 읽기** — `패거리원` 조회와 추방의 이름 찾기는 인원과 무관하게 소속 행을 한 번, 캐릭터를 많아야 한 번 읽는다. 캐릭터는 `CharacterRepository.findActiveRosterEntries`가 `_id`·`name`·`class`만 일괄로 읽고, 저장소 묶음이 소속 행의 순서(가입 순서)로 맞춘다. 삭제됐거나 없는 캐릭터는 뺀다. 검증하는 것도 이 세 필드뿐이라, 다른 필드가 손상된 문서는 명부와 추방을 막지 않는다. 이름이나 직업이 손상된 패거리원이 있으면 둘 다 실패한다.
+
 **보내는 이름** — 와이어의 패거리 이름과 두목 이름은 금지 문자를 거부하고, 클라이언트는 스키마에 어긋난 이벤트를 통째로 버린다. 그래서 서버는 이벤트를 만들 때 저장된 이름을 다음과 같이 바꾼다.
 
 - 패거리 이름(`toShownFamilyName`): 이름 금지 문자를 지운다. 남은 값이 `familyNameSchema`를 통과하지 못하면(빈 문자열, 지우고 나니 `*해체*`가 된 이름) `이름없음`이다. 가입 목록·모든패거리, 신청 결과, 가입·탈퇴 알림, 패거리누구의 두 갈래, 패거리원 명부, 누구 목록이 모두 이 값을 싣는다.
@@ -176,18 +179,25 @@ familyNews    { _id: int(1..15) 패거리 번호, lines: string[], updatedAt: Da
 - **두목** = 패거리원이고 `bossName`이 자기 이름과 완전히 같은 사람. 저장하지 않고 매번 계산한다.
 - **소속 판**: 저장소 묶음(`FamilyStore`)은 소속 쓰기 여섯이 끝날 때마다, 성공이든 실패든 호출자에게 돌아가기 전에 그 캐릭터의 판을 올린다. 정리는 읽기 전과 뒤의 판이 같을 때만 같은 동기 구간에서 거울을 바꾼다. 다르면 거울을 건드리지 않고 다시 읽는다. 해체된 행을 스스로 지웠을 때도 한 번 더 읽는다. 거울에 흔적이 없는 추방·되돌리기도 판에는 남으므로, 낡은 읽기로 거울을 켜지 않는다.
 - 5번 읽어도 판이 계속 바뀌면 거울을 그대로 두고 오류로 끝낸다. 읽는 동안 나갔거나 다시 접속했으면 적용하지 않는다.
+- **해체된 행을 지우기 직전**에 이 정리가 아직 유효한지 다시 본다. 포기한 점검, 서버 종료로 멈춘 점검, 같은 사람이 다시 접속해 밀려난 접속 정리는 행을 지우지 않고 끝난다. 늦게 돌아온 정리가 그 사이 같은 번호로 새로 만든 패거리의 행을 지우지 않게 하기 위해서다. 다시 접속한 사람의 해체된 행은 새 접속의 정리가 지운다. 나가기만 한 사람의 해체된 행은 그대로 지운다.
 - **미확인 표시**: 새 접속은 배치하기 전에 미확인으로 표시하고, 그 배치에 대한 정리가 성공하면 어느 경로의 정리든 지운다. 이전 배치의 늦은 정리는 새 배치의 표시를 지우지 않는다. 정리가 실패하면 표시가 남아 패거리말이 막히고, 다음 점검이나 본인의 패거리 명령이 다시 시도한다. 소속 행을 되돌리다 오류가 나도 표시한다. 거울이 꺼진 채 행만 남은 사람을 점검이 찾게 하기 위해서다.
 - 소속 판과 미확인 표시는 서버 메모리에만 있다. 운영 CLI의 쓰기는 판을 올리지 않으므로 주기 점검이 따라잡는다.
 - 패거리귀환(`familyRecall`)은 원본처럼 건드리지 않는다.
 
 ### 주기 점검
 
-`createFamilySweep`이 60초마다 접속자를 살핀다. `index.ts`가 표 캐시와 같은 자리에서 시작하고 멈춘다.
+`createFamilySweep`이 60초마다 접속자를 살핀다. 부팅은 `startFamilyUpkeep`으로 표 캐시와 점검을 차례로 시작하고, 종료 절차는 그 함수가 돌려준 함수로만 둘을 멈춘다. 그래서 부팅에서 시작을 지우면 컴파일되지 않는다. 함수 안에서 둘 가운데 하나를 빠뜨리면 단위 테스트가 실패한다.
 
 1. 거울이 켜진 접속자를 패거리 번호로 묶어 번호마다 소속 행을 한 번에 읽는다. 질의는 많아야 15번이다.
 2. 그 번호의 `member` 행이 없는 사람, 표 캐시에서 해체로 보이는 번호의 사람, 미확인인 사람을 `reconcileActor`로 정리한다. 점검이 거울을 직접 끄지 않으므로 그 사이 다시 가입한 사람은 그대로다.
 
-해체로 보이는 번호를 따로 보는 까닭은, 해체가 표시를 먼저 쓰고 행을 나중에 지워 중간에 끊기면 행이 남기 때문이다. 한 번호나 한 사람의 실패는 기록하고 나머지를 계속한다. 앞 점검이 끝나지 않았으면 기록하고 건너뛴다. 본인에게는 알리지 않는다.
+해체로 보이는 번호를 따로 보는 까닭은, 해체가 표시를 먼저 쓰고 행을 나중에 지워 중간에 끊기면 행이 남기 때문이다. 한 번호나 한 사람의 실패는 기록하고 나머지를 계속한다. 본인에게는 알리지 않는다.
+
+**끝나지 않는 점검** — DB 응답 하나가 오지 않아도 점검이 영영 멈추지 않게 한다.
+
+- 앞 점검이 아직 돌고 있으면 그 점검이 시작된 뒤 첫째, 둘째 차례(60초, 120초)는 기록하고 건너뛴다. 셋째 차례(180초)는 앞 점검을 포기한다고 기록하고 바로 새 점검을 시작한다. 새 점검도 멈추면 같은 규칙으로 포기한다.
+- 포기한 점검은 응답이 뒤늦게 와도 거울, 미확인 표시, 소속 행을 바꾸지 않고 새 점검을 막지도 않는다. 읽기가 뒤늦게 실패하면 그 오류는 기록한다.
+- 이미 보낸 DB 쓰기는 되돌리거나 취소하지 않는다. 행 삭제를 보낸 뒤에 포기됐으면 그 삭제는 반영될 수 있다.
 
 ## 서버 흐름
 
@@ -342,7 +352,10 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 
 ## 알려진 한계
 
-- 점검이 5분 넘게 계속 실패하는 동안 해체한 번호를 다시 쓰면, 접속 중이던 옛 소속원이 정리될 때까지 새 패거리 소속으로 보이고 새 패거리말도 듣고 할 수 있다. 점검 실패는 매번 기록된다.
+- 점검이 5분 넘게 계속 실패하거나, 새로 시작한 점검까지 거듭 멈춰 5분을 넘기는 동안 해체한 번호를 다시 쓰면, 접속 중이던 옛 소속원이 정리될 때까지 새 패거리 소속으로 보이고 새 패거리말도 듣고 할 수 있다. 응답 하나만 오지 않은 경우는 180초 뒤 새 점검이 정리한다. 실패, 건너뛴 차례, 포기는 매번 기록된다.
+- 해체된 행의 삭제를 이미 보냈거나, 포기되지 않는 정리(패거리 명령의 정리, 다시 접속하지 않은 사람의 접속 정리)의 읽기가 5분 넘게 늦어진 사이 번호를 다시 쓰면, 그 사람이 새 패거리에 만든 행이 지워질 수 있다.
+- 늦게 돌아온 패거리 문서 읽기는 포기한 점검의 것이어도 표 캐시에 옛 문서를 넣을 수 있다. 누구 목록의 이름이 다음 표 갱신까지(60초 이내) 옛 이름으로 보일 수 있다. 정리는 DB를 다시 읽으므로 거울은 틀어지지 않는다.
+- 포기한 점검이 보낸 DB 읽기는 취소되지 않아 응답이 올 때까지 연결을 하나씩 잡는다. 서버와의 연결은 살아 있는데 패거리 읽기만 끝없이 응답하지 않으면 180초마다 하나씩 쌓이고, 몇 시간 이어지면 연결 풀이 차 다른 저장도 기다릴 수 있다. 포기가 되풀이해 기록되면 DB를 확인한다.
 - 접속 직후 소속 정리가 끝날 때까지 이동·PvP·귀환·누구 목록은 저장된 거울을 본다. 패거리말만 막는다.
 - 한 사람은 패거리 레인에서 한 자리만 차지하지만, 같은 패거리의 다섯 명이 함께 명령을 연달아 보내면 두목의 허가·추방이 레인이 찼다는 거부를 받을 수 있다.
 - 추방의 행 삭제가 DB에서 끝났으나 서버가 응답을 받기 전에 정리가 끝나면 거울이 잠깐 켜질 수 있다. 추방 흐름이 응답을 받는 즉시 끈다. 응답이 오류면 다음 패거리 명령이나 점검이 끈다.
@@ -379,7 +392,7 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 | C7 | 로컬 거부는 대화 단계뿐 | 40자를 넘는 대상도 로컬에서 거부한다 | 와이어 스키마가 받지 않아 보내면 `bad_payload`가 된다 |
 | C8 | 공유 파일 다섯의 줄 수 상한 | 넷은 1~2줄 더 늘었고 `voteAgendaCli.ts`는 더 줄었다 | 묶음 전달 한 줄, 캐시 시작·정지, 필드 설명, 이력 행이 빠져 있었다. 공용 출력 함수도 함께 옮겼다 |
 | C9 | 표 캐시의 소유자를 정하지 않음 | `createFamilyStore`가 만들어 `directory` 필드로 싣는다 | 명령·누구 목록·부팅이 같은 인스턴스를 써야 한다 |
-| C10 | 명부의 직업·이름을 캐릭터 문서에서 읽는다 | 행마다 `findById`로 읽는다 | 캐릭터 저장소에 id 목록 조회가 없고 그 파일은 이 변경에서 고치지 않는다 |
+| C10 | 명부의 직업·이름을 캐릭터 문서에서 읽는다 | 처음에는 행마다 `findById`로 읽었고, 지금은 `findActiveRosterEntries`로 세 필드만 한 번에 읽는다(#411) | 처음에는 캐릭터 저장소에 id 목록 조회가 없었다. 한 사람의 문서가 손상되면 그 패거리의 명부와 추방이 모두 실패했다 |
 | — | 허가·추방의 송신 순서를 정하지 않거나 다르게 적음 | 허가는 두목 → 전 서버 → 대상, 추방은 두목 → 대상 | 원본 출력 순서(`command11.c:640-645`, `command12.c:221-222`) |
 | — | 프로토콜 번호 74 | 76 | 대화 주문(74)과 결혼(75)이 먼저 병합됐다 |
 | — | `events.ts`에는 한 줄만 더한다 | 우편 이벤트 다섯 줄도 묶음 `MAIL_EVENT_SCHEMAS` 한 줄로 바꾼다 | 병합한 파일이 800줄을 넘었다. 스펙이 정한 대체 규칙이다 |
@@ -433,6 +446,8 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 | 레인: 사람 레인 뒤에 패거리 레인을 둔다 | 조회만 빼면 거부될 허가·추방을 연달아 보내는 사람이 여전히 패거리 레인을 채운다 |
 | 낡은 읽기 판별: 거울 값 대신 소속 판을 비교한다 | 거울이 바뀌지 않는 추방·되돌리기도 잡는다 |
 | 번호 재사용: 서버의 60초 점검과 운영 CLI의 5분 대기를 함께 두고, 대기를 건너뛰는 옵션은 두지 않는다 | CLI가 서버에 알릴 통로가 없다. 점검만으로는 최대 60초가 비고, 대기만으로는 거울이 꺼지지 않는다. 5분이면 점검이 몇 번 실패해도 덮고, 드문 운영 작업이라 기다릴 만하다 |
+| 멈춘 점검: 점검 단위로 포기하고, Mongo 클라이언트 전체에는 응답 제한을 걸지 않는다 (#411) | 전체 제한은 저장과 은행 트랜잭션에도 걸려, 느린 쓰기를 실패로 보고 결과를 모르는 상태를 만든다 |
+| 포기 시점: 셋째 차례(180초). 180초를 넘기는 느린 점검도 포기한다 (#411) | 번호 재사용 대기 5분보다 짧아 한 번 멈춰도 그 전에 새 점검이 돈다. 60초는 느린 점검을 너무 빨리 끊는다. 느린 점검과 멈춘 점검은 구분할 수 없고, 읽는 양이 적어 정상이라면 넘지 않는다 |
 | 접속 정리 실패: 패거리말을 막은 채 둔다 | 확인하지 못한 사람에게 대화를 보내지 않는다. 60초 안에 점검이 다시 시도한다 |
 | 소지금 상한 거부: 새 문구를 하나 둔다 | 기존 자금 부족 문구는 두목 이야기라 사실과 다르다 |
 | 접속 정리 위치: 편지 알림과 같은 배치 래퍼 | 새 접속 판정 기준이 같다 |
@@ -459,9 +474,9 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 ## 테스트
 
 - 판정·정리: `family/familyRules.test.ts`(원본 줄 번호 대조)·`.property.test.ts`·`familyRules.goldCap.test.ts`, `familyReconcile.test.ts`·`.property.test.ts`, `familyTalkNewsRules.test.ts`
-- 소속 추적·점검: `family/familyTracker.test.ts`·`familyStore.revision.test.ts`, `ws/handlers/familyActor.reconcile.test.ts`, `ws/familyUnconfirmed.test.ts`(접속 직후의 패거리말), `ws/familySweep.test.ts`·`familySweep.integration.test.ts`(실 Mongo에서 해체와 재창설)
+- 소속 추적·점검: `family/familyTracker.test.ts`·`familyStore.revision.test.ts`, `ws/handlers/familyActor.reconcile.test.ts`, `ws/familyUnconfirmed.test.ts`(접속 직후의 패거리말), `ws/familySweep.test.ts`·`familySweep.stuck.test.ts`(멈춘 점검의 포기)·`familySweep.integration.test.ts`(실 Mongo에서 해체와 재창설), `ws/familyUpkeep.test.ts`(표 캐시와 점검의 시작·멈춤)
 - 저장된 이름과 보내는 이름: `family/familyName.test.ts`, `repo/familyRepository.storedName.test.ts`, `ws/handlers/familyStoredName.test.ts`(이름을 싣는 이벤트 전부)·`familyJoin.storedName.test.ts`(보이는 이름으로 신청)
-- 저장소·캐시: `repo/familyRepository.test.ts`·`familyRepository.writes.test.ts`·`familyRepository.news.test.ts`, `family/familyStore.test.ts`·`familyDirectory.test.ts`
+- 저장소·캐시: `repo/familyRepository.test.ts`·`familyRepository.writes.test.ts`·`familyRepository.news.test.ts`, `family/familyStore.test.ts`·`familyStore.roster.test.ts`(명부 일괄 읽기)·`familyDirectory.test.ts`, `repo/characterRepository.roster.test.ts`
 - 핸들러: `ws/handlers/familyInfo.test.ts`·`familyJoin.test.ts`·`familyJoin.approve.test.ts`·`familyJoin.race.test.ts`(허가·탈퇴 경쟁)·`familyCommand.lanes.test.ts`(두 레인)·`familyLeave.test.ts`·`familyLeave.expel.test.ts`·`family.caseTwins.test.ts`(대소문자만 다른 이름)·`familyTalk.test.ts`·`familyNews.test.ts`
 - 조립·접속: `ws/familyDeps.test.ts`·`familyEntryWiring.test.ts`·`familyEntryWiring.news.test.ts`·`router.family.test.ts`
 - 실 Mongo 경쟁과 실소켓: `ws/familyLane.integration.test.ts`·`familyLiveWorld.integration.test.ts`·`familyExpelLiveWorld.integration.test.ts`·`familyTalkNewsLiveWorld.integration.test.ts`

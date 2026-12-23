@@ -40,7 +40,7 @@ const READS_AND_NEWS = [
 
 const noCharacters: FamilyStoreCharacters = {
   findActiveByName: () => Promise.resolve(null),
-  findById: () => Promise.resolve(null),
+  findActiveRosterEntries: () => Promise.resolve([]),
 }
 
 /** 쓰기 하나만 바꾼 저장소 — 나머지 메서드는 부르지 않는다. */

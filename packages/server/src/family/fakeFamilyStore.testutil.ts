@@ -159,7 +159,12 @@ function memoryFamilies(
 
 function memoryCharacters(characters: ReadonlyMap<string, Character>): FamilyStoreCharacters {
   return {
-    findById: (id) => Promise.resolve(characters.get(id) ?? null),
+    findActiveRosterEntries: (ids) =>
+      Promise.resolve(
+        [...characters.values()]
+          .filter((doc) => ids.includes(doc._id) && doc.status !== 'deleted')
+          .map((doc) => ({ _id: doc._id, name: doc.name, class: doc.class })),
+      ),
     // 후보 규칙은 CharacterRepository.findActiveByName과 같다(첫 ASCII 대문자화, 원문, 소문자화).
     findActiveByName: (name) => {
       const lower = foldAscii(name)

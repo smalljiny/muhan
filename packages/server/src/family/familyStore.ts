@@ -40,7 +40,10 @@ export type FamilyStoreWrites = Pick<
 export type FamilyStoreFamilies = FamilyStoreReads & FamilyStoreWrites
 
 /** 캐릭터 저장소에서 쓰는 메서드. */
-export type FamilyStoreCharacters = Pick<CharacterRepository, 'findActiveByName' | 'findById'>
+export type FamilyStoreCharacters = Pick<
+  CharacterRepository,
+  'findActiveByName' | 'findActiveRosterEntries'
+>
 
 /** 명부 한 줄 — 읽는 시점의 캐릭터 이름과 직업. */
 interface FamilyRosterMember {
@@ -70,7 +73,7 @@ export interface FamilyStore extends FamilyStoreFamilies {
   readonly tracker: FamilyTracker
 }
 
-/** 부팅 조립 — 주기 갱신은 걸지 않는다. 부팅이 `directory.start`, 종료가 `directory.stop`을 부른다. */
+/** 부팅 조립 — 주기 갱신은 걸지 않는다. 시작과 멈춤은 `ws/familyUpkeep.ts`의 `startFamilyUpkeep`이 맡는다. */
 export function createFamilyStore(
   families: FamilyStoreFamilies,
   characters: FamilyStoreCharacters,
@@ -96,15 +99,16 @@ export function createFamilyStore(
     if (family !== null) directory.upsert(family)
     return family
   }
-  /** 삭제되지 않은 패거리원의 캐릭터 문서를 가입 순서로 읽는다. */
+  /** 삭제되지 않은 패거리원을 가입 순서로 읽는다. 캐릭터 조회는 순서를 약속하지 않아 소속 행에 맞춘다. */
   const readMembers = async (familyId: number) => {
     const rows = await families.listMembershipsOf(familyId)
-    const docs = await Promise.all(
-      rows
-        .filter(({ status }) => status === 'member')
-        .map(({ characterId }) => characters.findById(characterId)),
+    const ids = rows
+      .filter(({ status }) => status === 'member')
+      .map(({ characterId }) => characterId)
+    const entries = new Map(
+      (await characters.findActiveRosterEntries(ids)).map((entry) => [entry._id, entry]),
     )
-    return docs.filter((doc) => doc !== null).filter(({ status }) => status !== 'deleted')
+    return ids.map((id) => entries.get(id)).filter((entry) => entry !== undefined)
   }
 
   return {
