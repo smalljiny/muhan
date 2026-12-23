@@ -101,7 +101,10 @@ export function createHouseDirectory({
     },
     invitesOf,
     replaceInvites: (houseId, names) => {
-      inviteNames = new Map(inviteNames).set(houseId, [...names])
+      const next = new Map(inviteNames)
+      if (names.length === 0) next.delete(houseId)
+      else next.set(houseId, [...names])
+      inviteNames = next
     },
     start: async (onError) => {
       stop()

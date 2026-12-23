@@ -8,10 +8,16 @@ const NOW = new Date(Date.UTC(2026, 11, 22, 0, 0, 0))
 
 const TARGET = 'muhan_vote_cli_test (test)'
 
+/** 안건 파일이 받는 숨은 문자(U+202E, U+009B)가 든 문항과, 그대로 찍는 탭·역슬래시만 든 문항. */
+const HIDDEN_QUESTION = '열까요?\ta) 연\u202e다\tb) 미\u009b룬다'
+const PLAIN_QUESTION = 'C:\\issue\ta) \\u202e\tb) \\\\'
+
 const FILES: Readonly<Record<string, string>> = {
   'issue.txt': '2\n새 사냥터를 열까요? a) 연다 b) 미룬다\n둘째 문항\n',
   'warn.txt': '1 무사\n하나\n둘\n',
   'bad.txt': '문항 수 없음\n하나\n',
+  'hidden.txt': `1\n${HIDDEN_QUESTION}\n`,
+  'plain.txt': `1\n${PLAIN_QUESTION}\n`,
 }
 
 describe('runVoteAgendaCli (integration)', () => {
@@ -217,6 +223,45 @@ describe('runVoteAgendaCli (integration)', () => {
         ],
         err: [],
       })
+    })
+  })
+
+  describe('문항의 숨은 문자', () => {
+    const PRINTING_COMMANDS = [
+      { name: '미리 보기', argv: (file: string) => ['set', file], line: 0 },
+      { name: 'show', argv: () => ['show'], line: 1 },
+      { name: 'tally', argv: () => ['tally'], line: 1 },
+    ]
+
+    it.each(PRINTING_COMMANDS)(
+      '$name는 숨은 문자를 코드 표기로 찍고 탭은 그대로 둔다',
+      async ({ argv, line }) => {
+        await repo.replaceAgenda([HIDDEN_QUESTION])
+
+        const { out } = await run(argv('hidden.txt'))
+
+        expect(out[line]).toBe('1. 열까요?\ta) 연\\u202e다\tb) 미\\u009b룬다')
+      },
+    )
+
+    it.each(PRINTING_COMMANDS)(
+      '$name는 탭과 역슬래시만 든 문항을 그대로 찍는다',
+      async ({ argv, line }) => {
+        await repo.replaceAgenda([PLAIN_QUESTION])
+
+        const { out } = await run(argv('plain.txt'))
+
+        expect(out[line]).toBe('1. C:\\issue\ta) \\u202e\tb) \\\\')
+      },
+    )
+
+    it.each([
+      { file: 'hidden.txt', question: HIDDEN_QUESTION },
+      { file: 'plain.txt', question: PLAIN_QUESTION },
+    ])('set --yes는 $file의 문항을 원문 그대로 저장한다', async ({ file, question }) => {
+      expect((await run(['set', file, '--yes'])).code).toBe(0)
+
+      expect((await repo.readAgenda())?.questions).toEqual([question])
     })
   })
 

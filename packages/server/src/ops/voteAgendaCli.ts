@@ -1,8 +1,9 @@
 import { VOTE_CHOICES } from 'shared'
 import type { VoteAgenda, VoteBallot, VoteRepository } from '../repo/voteRepository.js'
 import { parseAgendaText } from '../vote/agendaText.js'
+import { CONFIRM_FLAG, EXIT_OK, EXIT_REJECTED, printLines } from './opsCommand.js'
 import { readOpsEnv, runConnected, type OpsCliDeps, type OpsConnection } from './opsConnection.js'
-import { EXIT_FAILURE, maskedMessage } from './opsOutput.js'
+import { escapeHiddenChars, EXIT_FAILURE, maskedMessage } from './opsOutput.js'
 
 /**
  * 안건 운영 CLI `ops:vote`의 본체(vote-booth-ballot 스펙 §3.4, D12).
@@ -50,11 +51,6 @@ type ReadyCommand =
   | Exclude<Command, { kind: 'set' }>
   | { readonly kind: 'set'; readonly agenda: ParsedAgenda; readonly yes: boolean }
 
-/** 종료 코드 — 0 성공, 1 사용법·상태(미리 보기 포함), 2 env·DB. */
-const EXIT_OK = 0
-const EXIT_REJECTED = 1
-
-const CONFIRM_FLAG = '--yes'
 const NO_AGENDA = '안건 없음'
 
 const USAGE = [
@@ -73,12 +69,13 @@ function agendaTitle({ revision, open }: VoteAgenda): string {
   return `안건 revision ${String(revision)} (${open ? '진행 중' : '마감'})`
 }
 
+/**
+ * 문항 한 줄. 숨은 문자는 `\uXXXX`로 드러낸다. 탭은 안건 파일이 받고 선택지를 맞추는 데 쓰므로 나눠서
+ * 그대로 두고, 역슬래시는 문항을 원래 모양으로 읽게 늘리지 않는다. 찍을 때만 쓰고 저장하지 않는다.
+ */
 function questionLine(question: string, index: number): string {
-  return `${String(index + 1)}. ${question}`
-}
-
-function printLines(print: (line: string) => void, lines: readonly string[]): void {
-  for (const line of lines) print(line)
+  const visible = question.split('\t').map(escapeHiddenChars).join('\t')
+  return `${String(index + 1)}. ${visible}`
 }
 
 /** 인자를 해석한다. 사용법에 맞지 않으면 null이다. */

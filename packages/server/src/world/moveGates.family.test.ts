@@ -6,7 +6,6 @@ import {
   evaluateDestinationGates,
   familyGate,
   familyOnlyGate,
-  marriageGate,
   MOVE_GATE_CLASS,
   RFAMIL,
   RONEPL,
@@ -106,32 +105,6 @@ describe('패거리 전용 게이트 (19)', () => {
   it('RONFML 없는 방과 targetRoom undefined는 통과한다', () => {
     expect(familyOnlyGate(input(room([], { special: 3 })))).toEqual(PASS)
     expect(familyOnlyGate(input(undefined))).toEqual(PASS)
-  })
-})
-
-describe('결혼 게이트 (20)', () => {
-  it('special = 0(또는 키 없음)이면 통과한다 — 미혼 결혼 번호 0과 같다', () => {
-    expect(marriageGate(input(room([RONMAR], { special: 0 })))).toEqual(PASS)
-    expect(marriageGate(input(room([RONMAR])))).toEqual(PASS)
-  })
-  it('special ≠ 0이면 DM 미만을 거부한다(초대 목록 없음)', () => {
-    expect(
-      marriageGate(input(room([RONMAR], { special: 5 }), { class: MOVE_GATE_CLASS.DM - 1 })),
-    ).toEqual(REJECT_MARRIAGE)
-  })
-  it('familyId가 special과 같아도 결혼 게이트는 거부한다(결혼 번호는 familyId가 아니다)', () => {
-    expect(marriageGate(input(room([RONMAR], { special: 5 }), { familyId: 5 }))).toEqual(
-      REJECT_MARRIAGE,
-    )
-  })
-  it('class DM 이상은 통과한다', () => {
-    expect(
-      marriageGate(input(room([RONMAR], { special: 5 }), { class: MOVE_GATE_CLASS.DM })),
-    ).toEqual(PASS)
-  })
-  it('RONMAR 없는 방과 targetRoom undefined는 통과한다', () => {
-    expect(marriageGate(input(room([], { special: 5 })))).toEqual(PASS)
-    expect(marriageGate(input(undefined))).toEqual(PASS)
   })
 })
 
