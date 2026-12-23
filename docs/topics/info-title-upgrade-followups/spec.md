@@ -15,7 +15,7 @@
 - `describeStatusSheet.test.ts`에는 묘사가 비어 있는 사례만 있다. 지금은 묘사가 저장되므로 비어 있지 않은 값이 실제로 온다.
 - `protocol/appraiseEvents.ts`의 `AppraiseFields`는 손으로 쓴 타입이다. 기준 문서는 와이어 타입을 `z.infer`로만 만들라고 한다.
 - `items/incinerate.ts`의 `INCINERATE_TEXT.noTarget`은 테스트만 읽는데 까닭이 적혀 있지 않다.
-- 와이어 설명 뒤의 프로토콜 번호 표기(`(v56)`, `(v52 …)`, `(프로토콜 v27)` 등)가 `transport-protocol.md` 밖의 기준 문서 여덟 곳(열세 줄)에 남아 있다. 번호를 다시 매길 때 함께 고칠 목록에 없어 틀리기 쉽다.
+- 와이어 설명 뒤의 프로토콜 번호 표기(`(v56)`, `(v52 …)`, `(프로토콜 v27)` 등)가 `transport-protocol.md` 밖의 기준 문서 아홉 곳(열다섯 줄)에 남아 있다. 번호를 다시 매길 때 함께 고칠 목록에 없어 틀리기 쉽다.
 - 원본은 칭호·묘사 확인 문구를 공백까지 그대로 찍는다(`alias.c:344`, `command12.c:496`). 포트의 이벤트 로그는 이 두 이벤트의 연속 공백을 하나로 접는다.
 - 원본 인용과 주석 몇 곳이 틀렸다. 색 이름 배열은 `alias.c:376`이고, 도력 갈래는 `command11.c:992-1008`이며, 칭호 확인 문구의 행 ID는 T4다. `prestige.ts`는 초인의 맨손 주사위를 4d4+4라고 적었지만 포트가 쓰는 값은 `class_stats`의 5·5·5다.
 - 향상 property 테스트의 `REJECT_TEXTS`에 성공 문구 둘(`notice`, `congrats`)이 섞여 있다.
@@ -71,7 +71,7 @@
 ### 3.6 기준 문서 (G6)
 
 - `info-commands.md`: 칭호를 `levelTitle`로 고른다는 두 설명(누구·사용자검색, 건강·정보)을 `displayTitle`(고른 칭호 우선, 없으면 직업·레벨 칭호)로 고친다. 건강·정보 절 끝의 "원본과의 차이" 문단을 표로 바꾼다. 내용은 그대로다. `(vNN)` 셋을 지운다.
-- `bank-items.md`, `mail.md`, `bulletin-boards.md`(각각 머리 인용구와 관련 문서 절), `family-guild.md`, `world-view.md`, `items-equipment.md`, `freechat-permission-seam.md`: 와이어 설명 뒤의 번호만 지우고 괄호 안의 다른 내용은 남긴다. 이슈·PR과 함께 적은 병합 이력(`magic.md`, `social-chat.md`, `class-skills.md`)은 그대로 둔다.
+- `bank-items.md`, `mail.md`, `bulletin-boards.md`(각각 머리 인용구와 관련 문서 절), `family-guild.md`, `world-view.md`, `items-equipment.md`, `freechat-permission-seam.md`, `shop-commands.md`(제목 두 곳): 와이어 설명 뒤의 번호만 지우고 괄호 안의 다른 내용은 남긴다. 이슈·PR과 함께 적은 병합 이력(`magic.md`, `social-chat.md`, `class-skills.md`, `mail.md`의 재번호 문장)은 그대로 둔다.
 - `transport-protocol.md`: `version.ts` 설명에 "다른 기준 문서는 와이어 설명에 번호를 붙이지 않는다. 병합 이력을 적을 때만 예외다"를 더한다.
 - `growth-personal-commands.md`: 칭호·묘사 차이 표에서 "확인 문구의 공백" 행을 지우고, 색 표지만 넣은 칭호가 빈칸으로 보이는 것은 원본과 같다고 적는다.
 
