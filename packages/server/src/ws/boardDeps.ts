@@ -1,6 +1,7 @@
-import { createBankLane, type BankLane } from '../bank/bankLane.js'
+import type { BankLane } from '../bank/bankLane.js'
 import type { BoardStore } from '../board/boardStore.js'
 import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
+import { createLoggedLane } from './loggedLane.js'
 
 /**
  * 게시판 명령 의존 묶음(room-bulletin-boards 계획 Story 5, `mailDeps.ts` 관례).
@@ -37,11 +38,7 @@ export function assembleBoardDeps(
   if (store === undefined) return undefined
   const { logger } = castDeps
   // 작업 하나의 throw·reject는 레인을 멈추지 않는다 — 흔적만 남긴다(글 본문은 싣지 않는다).
-  const lane = createBankLane({
-    onTaskError: (err, characterId) => {
-      logger.error({ err, characterId }, 'board lane: 게시판 작업이 예상 밖 오류로 끝났다')
-    },
-  })
+  const lane = createLoggedLane(logger, 'board lane: 게시판 작업이 예상 밖 오류로 끝났다')
   return {
     liveRegistry: castDeps.liveRegistry,
     resolveRoom: castDeps.resolveRoom,

@@ -57,30 +57,31 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
 
 ## Story List
 
-### [ ] Story 1: 글자 폭 스키마
+### [x] Story 1: 글자 폭 스키마
 
 - **Type**: tdd
 - **Goal**: 원본 바이트 폭 스키마의 구현이 한 곳에만 있다(G1, G4).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for the shared text schemas
+  - [x] T1.1 — Write failing tests for the shared text schemas
     - `packages/shared/src/protocol/legacyText.test.ts`. 스펙 §3.5의 첫 항목이다.
-  - [ ] T1.2 — Implement the two shared text schemas
+  - [x] T1.2 — Implement the two shared text schemas
     - `packages/shared/src/protocol/legacyText.ts`의 `legacyBytesSchema`와 `legacyChatTextSchema`. 배럴에는 `legacyBytesSchema`만 더한다.
-  - [ ] T1.3 — Replace the five wire copies
+  - [x] T1.3 — Replace the five wire copies
     - `boardCommands.ts`, `mailCommands.ts`, `memoCommands.ts`, `familyCommands.ts`, `titleDescriptionCommands.ts`. 칭호와 묘사의 이름표는 "칭호 값"과 "묘사 값"이다.
-  - [ ] T1.4 — Replace the four stored copies
+  - [x] T1.4 — Replace the four stored copies
     - `boardRepository.ts`, `mailRepository.ts`, `memoRepository.ts`, `familyRepository.ts`. 저장 경계가 금지 문자를 보지 않는 까닭의 주석을 남긴다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 한글과 ASCII로 상한은 받고 상한+1은 거부한다는 단언과, 빈 문자열을 받는다는 단언이 있다
-  - [ ] `legacyChatTextSchema`는 본문 금지 문자를 거부하고 `legacyBytesSchema`는 받는다는 단언이 있다
-  - [ ] 거부 문구 두 가지의 단언이 있다
-  - [ ] 코드 포인트가 상한을 넘는 입력은 오류가 하나뿐이라는 단언이 있다(폭을 재지 않고 끝난다)
-  - [ ] `git grep -lE 'legacyByteWidth\([a-z]+\) <=' -- packages/shared/src packages/server/src ':!*.test.ts'`의 출력이 `aliasCommands.ts`, `familyText.ts`, `legacyText.ts`, `renameRememberCommands.ts` 넷뿐이다
-  - [ ] `git grep -n 'legacyChatTextSchema' -- packages/shared/src/protocol/index.ts packages/server/src` 출력 0줄(exit 1)
-  - [ ] 저장소 넷에 금지 문자를 보지 않는 까닭의 주석이 있다. 지금 주석이 없는 곳에는 한 줄을 더한다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 한글과 ASCII로 상한은 받고 상한+1은 거부한다는 단언과, 빈 문자열을 받는다는 단언이 있다
+  - [x] `legacyChatTextSchema`는 본문 금지 문자를 거부하고 `legacyBytesSchema`는 받는다는 단언이 있다
+  - [x] 거부 문구 두 가지의 단언이 있다
+  - [x] 코드 포인트가 상한을 넘는 입력은 오류가 하나뿐이라는 단언이 있다(폭을 재지 않고 끝난다)
+  - [x] `git grep -lE 'legacyByteWidth\([a-z]+\) <=' -- packages/shared/src packages/server/src ':!*.test.ts'`의 출력이 `aliasCommands.ts`, `familyText.ts`, `legacyText.ts`, `renameRememberCommands.ts` 넷뿐이다
+  - [x] `git grep -n 'legacyChatTextSchema' -- packages/shared/src/protocol/index.ts packages/server/src` 출력 0줄(exit 1)
+  - [x] 저장소 넷에 금지 문자를 보지 않는 까닭의 주석이 있다. 지금 주석이 없는 곳에는 한 줄을 더한다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: a5a38a2c29a0a82a819c0c86ff0968e9d1d5a33b
 - **Commit**: `refactor(shared): 원본 바이트 폭 스키마를 한 곳에 모은다`
   ```
   Refs #386

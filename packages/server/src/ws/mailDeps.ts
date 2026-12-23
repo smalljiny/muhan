@@ -1,7 +1,8 @@
-import { createBankLane, type BankLane } from '../bank/bankLane.js'
+import type { BankLane } from '../bank/bankLane.js'
 import type { MailStore } from '../mail/mailStore.js'
 import { createKeyedSerial, type KeyedSerial } from '../util/keyedSerial.js'
 import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
+import { createLoggedLane } from './loggedLane.js'
 
 /**
  * 우편 명령 의존 묶음(post-office-mail 계획 Story 5, 스펙과 다르게 정한 점 1).
@@ -34,11 +35,7 @@ export function assembleMailDeps(
   if (store === undefined) return undefined
   const { logger } = castDeps
   // 작업 하나의 throw·reject는 레인을 멈추지 않는다 — 흔적만 남긴다(본문은 싣지 않는다).
-  const lane = createBankLane({
-    onTaskError: (err, characterId) => {
-      logger.error({ err, characterId }, 'mail lane: 우편 작업이 예상 밖 오류로 끝났다')
-    },
-  })
+  const lane = createLoggedLane(logger, 'mail lane: 우편 작업이 예상 밖 오류로 끝났다')
   return {
     liveRegistry: castDeps.liveRegistry,
     resolveRoom: castDeps.resolveRoom,
