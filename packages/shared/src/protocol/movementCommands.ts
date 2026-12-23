@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { targetOrdinalPayloadSchema } from './payloads.js'
+import { correlationIdFieldSchema, targetOrdinalPayloadSchema } from './payloads.js'
 
 /**
  * 이동 확장 명령(귀환·경계·눌러, movement-command-extensions 스펙 §3.3 D10, v45). commands.ts가 상한에 가까워
@@ -22,12 +22,12 @@ const ORDINAL_WITHOUT_TARGET_MESSAGE = 'ordinal은 target이 있을 때만 허�
 
 export const recallCommandSchema = z.strictObject({
   type: z.literal('world:recall'),
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 export const prepareCommandSchema = z.strictObject({
   type: z.literal('world:prepare'),
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 export const pushCommandSchema = z
@@ -35,7 +35,7 @@ export const pushCommandSchema = z
     type: z.literal('world:push'),
     target: targetOrdinalPayloadSchema.shape.target.optional(),
     ordinal: targetOrdinalPayloadSchema.shape.ordinal,
-    id: z.string().optional(),
+    id: correlationIdFieldSchema,
   })
   .refine((command) => command.ordinal === undefined || command.target !== undefined, {
     path: ['ordinal'],
@@ -47,7 +47,7 @@ export const goCommandSchema = z
     type: z.literal('world:go'),
     exit: targetOrdinalPayloadSchema.shape.target.optional(), // 1..COMMAND_TARGET_MAX(32), 출구 이름 접두
     exitOrdinal: targetOrdinalPayloadSchema.shape.ordinal, // 1..99, 생략 = 1
-    id: z.string().optional(),
+    id: correlationIdFieldSchema,
   })
   .refine((c) => c.exitOrdinal === undefined || c.exit !== undefined, {
     path: ['exitOrdinal'],

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { targetOrdinalPayloadSchema } from './payloads.js'
+import { correlationIdFieldSchema, targetOrdinalPayloadSchema } from './payloads.js'
 
 /**
  * 줘 명령(`item:give`·`item:giveGold`, item-give-command 스펙 §3.2, v57). commands.ts가 상한에 가까워
@@ -27,14 +27,14 @@ export const itemGiveCommandSchema = z.strictObject({
   type: z.literal('item:give'),
   ...targetOrdinalPayloadSchema.shape,
   ...recipientShape,
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 export const itemGiveGoldCommandSchema = z.strictObject({
   type: z.literal('item:giveGold'),
   amount: z.int().min(1).max(Number.MAX_SAFE_INTEGER),
   ...recipientShape,
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 export type ItemGiveCommand = z.infer<typeof itemGiveCommandSchema>

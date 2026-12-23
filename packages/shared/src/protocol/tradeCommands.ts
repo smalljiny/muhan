@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { withJosa } from '../naming/josa.js'
-import { targetOrdinalPayloadSchema } from './payloads.js'
+import { correlationIdFieldSchema, targetOrdinalPayloadSchema } from './payloads.js'
 
 /**
  * 교환 명령(`item:trade`, item-trade-command 스펙 §3.3). commands.ts가 상한에 가까워 따로 두고
@@ -19,7 +19,7 @@ export const itemTradeCommandSchema = z.strictObject({
   ...targetOrdinalPayloadSchema.shape,
   trader: targetOrdinalPayloadSchema.shape.target,
   traderOrdinal: targetOrdinalPayloadSchema.shape.ordinal,
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 export type ItemTradeCommand = z.infer<typeof itemTradeCommandSchema>

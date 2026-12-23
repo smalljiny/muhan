@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { legacyByteWidth } from '../naming/legacyByteWidth.js'
 import { containsForbiddenNameChars } from './chatText.js'
-import { commandIdSchema } from './payloads.js'
+import { correlationIdFieldSchema } from './payloads.js'
 
 /**
  * 칭호·칭호삭제·묘사 명령(title-description-commands 스펙 §3.2·§3.3)의 상한·원문 문구·스키마.
@@ -66,25 +66,25 @@ export const storedDescriptionSchema = legacyBytesSchema(DESCRIPTION_STORE_MAX_B
 /** 지금 칭호 보기. */
 export const showTitleCommandSchema = z.strictObject({
   type: z.literal('character:showTitle'),
-  id: commandIdSchema.optional(),
+  id: correlationIdFieldSchema,
 })
 
 /** 칭호 설정. */
 export const setTitleCommandSchema = z.strictObject({
   type: z.literal('character:setTitle'),
   title: playerTitleTextSchema,
-  id: commandIdSchema.optional(),
+  id: correlationIdFieldSchema,
 })
 
 /** 칭호 삭제. */
 export const clearTitleCommandSchema = z.strictObject({
   type: z.literal('character:clearTitle'),
-  id: commandIdSchema.optional(),
+  id: correlationIdFieldSchema,
 })
 
 /** 묘사 설정·지우기. */
 export const setDescriptionCommandSchema = z.strictObject({
   type: z.literal('character:setDescription'),
   description: descriptionBodySchema,
-  id: commandIdSchema.optional(),
+  id: correlationIdFieldSchema,
 })

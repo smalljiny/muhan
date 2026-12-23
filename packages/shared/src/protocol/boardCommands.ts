@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { containsForbiddenChatChars } from './chatText.js'
 import { legacyByteWidth } from '../naming/legacyByteWidth.js'
+import { correlationIdFieldSchema } from './payloads.js'
 
 /**
  * 게시판 명령 와이어(room-bulletin-boards 스펙 §3.2·D3·D4·D5·D10). 원본 위치: 동사 `읽어`·`써`·`글삭제`·
@@ -101,29 +102,29 @@ const boardNumber = (min: number) => z.int().min(min).max(BOARD_NUMBER_MAX)
 
 export const boardListCommandSchema = z.strictObject({
   type: z.literal('board:list'),
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 export const boardComposeCommandSchema = z.strictObject({
   type: z.literal('board:compose'),
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 export const boardPostCommandSchema = z.strictObject({
   type: z.literal('board:post'),
   title: boardTitleSchema,
   lines: boardLinesSchema,
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 export const boardReadCommandSchema = z.strictObject({
   type: z.literal('board:read'),
   number: boardNumber(2),
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 export const boardDeleteCommandSchema = z.strictObject({
   type: z.literal('board:delete'),
   number: boardNumber(1),
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })

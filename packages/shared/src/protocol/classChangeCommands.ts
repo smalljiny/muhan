@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { correlationIdFieldSchema } from './payloads.js'
 
 /**
  * 직업전환 명령(`progress:classChangeOpen`·`progress:classChange`, class-change-command 스펙 §3.2).
@@ -42,13 +43,13 @@ export const CLASS_CHANGE_TEXT = {
 /** 열기 — 진입 판정(C1~C6)을 통과하면 서버가 progress:classChangeComposing으로 확인을 허락한다. */
 export const classChangeOpenCommandSchema = z.strictObject({
   type: z.literal('progress:classChangeOpen'),
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 /** 확정 — 확인 줄이 `예`로 시작하면 composer가 보낸다. 게이트를 다시 본 뒤 적용한다. */
 export const classChangeCommandSchema = z.strictObject({
   type: z.literal('progress:classChange'),
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 export type ClassChangeOpenCommand = z.infer<typeof classChangeOpenCommandSchema>

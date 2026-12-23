@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { legacyByteWidth } from '../naming/legacyByteWidth.js'
 import { containsForbiddenChatChars } from './chatText.js'
+import { correlationIdFieldSchema } from './payloads.js'
 
 /**
  * 대장간 명령(`forge:open`·`forge:make`, smithy-forge-commands 스펙 §3.2). commands.ts가 상한에 가까워
@@ -85,7 +86,7 @@ export const FORGE_TEXT = {
 export const forgeOpenCommandSchema = z.strictObject({
   type: z.literal('forge:open'),
   variant: forgeVariantSchema,
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 /** 확정 — 대화의 네 답을 한 번에 싣는다. */
@@ -101,7 +102,7 @@ export const forgeMakeCommandSchema = z.strictObject({
     .string()
     .max(FORGE_NAME_MAX_BYTES, { abort: true })
     .refine((n) => forgeNameProblem(n) === null && !containsForbiddenChatChars(n)),
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 export type ForgeVariant = z.infer<typeof forgeVariantSchema>

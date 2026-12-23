@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { targetOrdinalPayloadSchema } from './payloads.js'
+import { correlationIdFieldSchema, targetOrdinalPayloadSchema } from './payloads.js'
 
 /**
  * 직업 기술 명령 와이어(class-self-buff-skills 스펙 §3.2·G6). commands.ts가 상한에 가까워
@@ -29,7 +29,7 @@ export const selfBuffSkillSchema = z.enum(['haste', 'pray', 'power', 'accurate',
 export const selfBuffCommandSchema = z.strictObject({
   type: z.literal('skill:selfBuff'),
   skill: selfBuffSkillSchema,
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 /**
@@ -42,7 +42,7 @@ export const meleeSkillCommandSchema = z.strictObject({
   type: z.literal('skill:melee'),
   skill: meleeSkillSchema,
   ...targetOrdinalPayloadSchema.shape,
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 /**
@@ -61,5 +61,5 @@ export const turnCooldownSkillCommandSchema = z.strictObject({
   type: z.literal('skill:turnCooldown'),
   skill: turnCooldownSkillSchema,
   ...targetOrdinalPayloadSchema.shape,
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })

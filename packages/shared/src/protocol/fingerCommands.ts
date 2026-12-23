@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { containsForbiddenNameChars } from './chatText.js'
-import { CHARACTER_NAME_MAX } from './payloads.js'
+import { CHARACTER_NAME_MAX, correlationIdFieldSchema } from './payloads.js'
 
 /**
  * 사용자정보 명령 와이어(user-finger-lookup 스펙 §3.6·D14). 원본 위치: `pfinger`, `command11.c:394-467`.
@@ -41,6 +41,6 @@ export const fingerLookupCommandSchema = z.strictObject({
     .string()
     .max(CHARACTER_NAME_MAX)
     .refine((name) => !containsForbiddenNameChars(name), '이름에 금지 문자가 있다'),
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 export type FingerLookupCommand = z.infer<typeof fingerLookupCommandSchema>

@@ -117,6 +117,7 @@
 | `noArgsPayloadSchema` | `{}` | (a) 무인자. 대상이나 텍스트 없이 동작만 한다(예: 둘러보기) |
 | `targetOrdinalPayloadSchema` | `{ target: string(1..32), ordinal?: int(1..99) }` | (b) 대상+서수. 같은 이름의 대상이 여럿일 때 n번째를 지목한다(생략 시 첫 번째). 상한은 모듈 상수 `COMMAND_TARGET_MAX`(32)·`COMMAND_ORDINAL_MAX`(99)가 정하고, `progress:study`가 이 블록을 spread한다. `combat:attack`·`item:get`·`progress:cast`는 `target`이 선택이라 spread하지 않고 `shape.target`·`shape.ordinal`을 필드 단위로 가져와 형태·상한의 단일 출처를 지킨다 |
 | `commandIdSchema` | `string(1..64)` | (4패턴 외 보조) 명령이 지목하는 개체·사람 id(`instanceId`·`characterId`). 상한은 `COMMAND_ID_MAX`(64)이고 입력 위생용이다. 완전 일치로 해석한다. 이벤트 쪽 id는 서버가 만드는 값이라 상한을 두지 않는다. 배럴이 `COMMAND_ID_MAX`·`CHAT_TEXT_MAX`·`COMMAND_TARGET_MAX`를 노출해 클라이언트 입력란의 `maxLength`가 같은 값을 쓴다 |
+| `correlationIdFieldSchema` | `string(0..64)`, optional | (4패턴 외 보조) 모든 명령의 상관 키 `id`(아래 `commands.ts` 목록의 `id?: string`). 상한은 `CORRELATION_ID_MAX`(64)이고 입력 위생용이다. 서버가 뜻을 읽지 않고 되돌려 주기만 하는 값이라 빈 문자열도 받으며, 그래서 `commandIdSchema`와 따로 둔다. 새 명령의 `id`도 이 스키마를 쓴다. `correlationId.test.ts`가 `clientCommandSchema`의 모든 갈래를 열거해 강제한다 |
 | `targetSecondaryPayloadSchema` | `{ target: string, secondary: string }` | (c) 대상+보조대상. 두 대상을 엮는다(예: 상자에 열쇠 사용) |
 | `freeTextPayloadSchema` | `{ text: string }` | (d) 자유 텍스트. 임의 문자열 한 덩어리다(예: 말하기·echo) |
 
@@ -166,7 +167,7 @@
 
 - `{ type: 'item:get', target?: string(min 1, max 32), ordinal?: int(min 1, max 99), instanceId?: string(min 1, max 64), all?: true, id?: string }` — 방 바닥 아이템 줍기(금화 #196, 일반 아이템 #222, `모두` #224).
   - `combat:attack`과 같은 지목 문법이다. `target`·`ordinal`은 `targetOrdinalPayloadSchema.shape`에서 필드 단위로 가져오고(`target`만 optional), `instanceId`는 `commandIdSchema`다. **`target`·`instanceId`·`all` 중 정확히 하나의 형태**가 있어야 하고(`refine` `hasExactlyOneItemForm('instanceId')`), `ordinal`은 이름 지목(`target`이 있고 `all`이 아님)일 때만 허용한다(위반은 `bad_payload`). `all`과 함께 온 `target`은 `모든X`의 X(이름 필터)라 이름 지목으로 세지 않는다. `target`은 방 아이템 이름이나 별칭(`keys`)과 대조할 문자열이고, `instanceId`는 방 안 아이템을 완전 일치로 지목한다. 서버는 어느 쪽이든 행위자의 현재 방 스코프 안에서만 해석한다.
-  - 스키마 위반(빈 `target`, 문자열이 아닌 `id` 등)은 라우터가 `bad_payload`와 같은 `correlationId`로 거부하고 핸들러를 부르지 않는다. 게임 규칙 거부(초인의 돌·경비·실명·대상 없음·줍기 불가·`not-yet`·`overflow`·`too-heavy`·`quest-done`)는 `error{rule_rejected}`이고 `id`를 `correlationId`로 반향한다. 성공 통지(`item:gotGold`·`item:got`)는 상태 이벤트라 상관 키를 싣지 않는다. 주운 아이템을 소유 문서로 바꾸지 못한 경우(내용물이 저장 스키마 밖)는 `error{internal}`이다.
+  - 스키마 위반(빈 `target` 등)은 라우터가 `bad_payload`로 거부하고 핸들러를 부르지 않는다. `id`가 64자 이하 문자열이면 같은 값을 `correlationId`로 싣는다. 게임 규칙 거부(초인의 돌·경비·실명·대상 없음·줍기 불가·`not-yet`·`overflow`·`too-heavy`·`quest-done`)는 `error{rule_rejected}`이고 `id`를 `correlationId`로 반향한다. 성공 통지(`item:gotGold`·`item:got`)는 상태 이벤트라 상관 키를 싣지 않는다. 주운 아이템을 소유 문서로 바꾸지 못한 경우(내용물이 저장 스키마 밖)는 `error{internal}`이다.
   - 금화(MONEY)는 `item:gotGold`, 일반 아이템은 `item:got` → `inventory:added`로 답한다. 무게·개수 초과는 `too-heavy`, 이미 완료한 임무 아이템은 `quest-done`, `type > 14`는 `not-yet`이다. 임무 아이템을 처음 주우면 `world:room` 앞에 `quest:completed`와 `character:stats`가 온다([`quests.md`](quests.md)). 기준은 [`items-equipment.md`](items-equipment.md) §줍기다.
   - `all`(`모두`·`모든X`)은 (임무 아이템마다) `quest:completed` → `item:gotAll` → `inventory:added`×N → (금화나 임무 아이템) `character:stats` 1회 → `world:room`으로 답한다(§`모두` 응답 순서). 판정 기준은 [`items-equipment.md`](items-equipment.md) §버리기·`냥` 버리기·넣기·꺼내기·`모두`다.
 - `{ type: 'item:drop', target?: string(min 1, max 32), ordinal?: int(min 1, max 99), objectId?: string(min 1, max 64), all?: true, id?: string }` — 소지품(미착용) 아이템 버리기(#224). 지목은 `item:get`과 같은 3형태다 — `objectId`(소지품 항목 id, `inventory:snapshot`의 `id`)·이름(+서수)·`all`(선택 `target` 이름 필터) 중 정확히 하나(`refine` `hasExactlyOneItemForm('objectId')`, 술어는 `item:get`·`item:put`(아이템)과 공유한다). 게이트·제물 방(RDUMPR) 판정은 전부 서버가 담당한다. 결과 `item:dropped`는 상태 이벤트라 상관 키를 싣지 않고, 거부 `error{rule_rejected}`가 `id`를 `correlationId`로 반향한다.
@@ -730,12 +731,14 @@ if (!isCurrentBinding || ctx.closed) break   // 조용히 무시, idle 재-arm �
 `dispatch(registry, parsed, actor, permission)`는 핸드셰이크를 통과(`pass`)한 프레임을 O(1)로 디스패치하는 순수 함수다. E3-4가 `actor: ActorContext`(3번째)와 `permission: PermissionPort`(4번째) 파라미터를 추가했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 서로 다른 error code를 보장하려면 아래 레이어 순서를 반드시 지켜야 한다.
 
 1. `readStringField(parsed, 'type')`이 없으면 `error{unknown_type}`(상관 키 없음).
-2. `registry.get(type)`이 실패하면 `error{unknown_type}`. 등록되지 않았거나 알 수 없는 type을 막는 **allowlist 가드**다. 레지스트리가 plain object가 아니라 실제 `Map`이라 `get('__proto__')`가 prototype 속성에 닿지 않고 undefined를 반환한다. 그래서 prototype-pollution 우회가 원천적으로 막힌다.
+2. `registry.get(type)`이 실패하면 `error{unknown_type}`. 등록되지 않았거나 알 수 없는 type을 막는 **allowlist 가드**다. 받은 `type`이 64자(`CORRELATION_ID_MAX`) 이하면 오류 문구에 그 이름을 싣고, 넘으면 이름을 뺀 `등록되지 않은 명령 type이다`만 보낸다. 레지스트리가 plain object가 아니라 실제 `Map`이라 `get('__proto__')`가 prototype 속성에 닿지 않고 undefined를 반환한다. 그래서 prototype-pollution 우회가 원천적으로 막힌다.
 3. `clientCommandSchema.safeParse`가 실패하면 `error{bad_payload}`. 등록된 type이지만 payload가 잘못된 경우다. discriminator가 등록된 type인지 확인한 뒤 파싱하므로 정확히 그 variant를 검증한다(shared 계약이 단일 출처).
 4. `permission.check(command, actor)`가 false이면 `error{forbidden}`(E3-4). 검증을 통과한 명령(`parseResult.data`)만 권한 판정에 넘긴다. 순서는 payload 검증 다음, 핸들러 이전이다. E3 permissive 어댑터는 항상 allow하므로 지금 이 레이어는 inert다(회귀 없음).
 5. `permission.check`나 `handler(command, actor)`가 throw하면 `error{internal}`. 권한 판정과 핸들러의 예외를 같은 try/catch 격리 경계에서 잡아 소켓을 살려 둔다. `check`가 false를 반환하면 `forbidden`, throw하면 `internal`로 구분한다. throw하는 실제 어댑터(E5)의 예외가 dispatch 밖으로 빠져나가 correlationId를 잃지 않게 하려는 격리다.
 
 상관 키 `id`는 type 판별 직후, payload 검증 전에 `readStringField`로 꺼낸다(빈 문자열도 유효하므로 `typeof`로 판별). 그래서 `bad_payload`·`forbidden`·`internal` 응답에도 상관 키를 실어, 클라이언트가 어느 요청이 실패했는지 짝지을 수 있다. `unknown_type`은 type 판별 이전 단계라 상관 키를 싣지 않는다. `errorEvent()`는 `correlationId`가 있을 때만 키를 넣는다(undefined 키 금지).
+
+**상관 키의 상한** (#338) — `id`는 64자까지 받는다. 넘으면 스키마가 거부하고, 라우터도 검증 전에 꺼낸 값을 없는 것으로 보므로 응답은 `correlationId` 없는 `error{bad_payload}` 하나다. 핸들러는 부르지 않는다. 캐릭터를 고르기 전 단계의 명령(`session:reply`·`session:selectCharacter`)은 라우터 대신 세션 FSM이 검증하므로 `correlationId` 없는 `error{session_state}`로 거부된다. 64자를 넘는 `id`를 보낸 쪽은 실패를 요청과 짝지을 수 없다.
 
 `createCommandRegistry(channelPort, deps?)`는 무인증 `debug:echo`와 자유채팅 `chat:message`(→ `createChatHandler(channelPort, resolveSpeakerName)` 클로저)를 무조건 연결한다. 화자 이름 출처는 `deps.chat.resolveSpeakerName`이고, `chat` 미주입이면 항상 미해석 리졸버를 써서 chat 명령은 handled로 끝나되 발화는 전달되지 않는다. `plugin.ts`는 묶음 파생 바인딩 하나(`wiring.liveWorldBinding`)인 라이브 월드의 `resolveCharacterName`을 주입한다(`ws/commandRegistryDeps.ts` `buildGameCommandDeps`). 라이브 월드가 없으면 `chat`을 싣지 않는다. E3-4부터 `channelPort`는 필수 파라미터다. 레지스트리 팩토리가 어댑터를 소유하지 않고, `registerWebsocket`이 default를 주입한다. 또 모듈 싱글턴이던 레지스트리를 `registerWebsocket` 스코프로 옮겼다. 레지스트리는 의도적으로 `clientCommandSchema`보다 좁은 런타임 디스패치 집합이다. `system:ready`는 스키마에 있지만 핸드셰이크가 `pass` 전에 소비하므로 등록하지 않는다. 새 핸들러를 넣으면 반드시 `clientCommandSchema`에도 variant를 추가해야 한다. 스키마에 없는 type의 핸들러는 `safeParse`가 매칭하지 못해 언제나 `bad_payload`로 떨어진다.
 
@@ -1002,3 +1005,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 | 거의 보이지 않는 문자: 글자 모양이 없거나 거의 없는 문자만 이름 금지 집합에 더하고, 점자 빈칸처럼 본문에서는 빈 판정에만 쓴다 (#392) | 이 문자로도 겉보기가 같은 이름이나 빈 말을 만들 수 있다. 아랍 숫자 기호(`U+0600` 등)는 서식 문자로 분류되지만 화면에 보이므로 막지 않는다 |
 | 프로토콜: 80 → 81 (#392) | 이름 refine과 `memo:delivered.sender`는 좁아지고 `alias:delete` 이름은 넓어져, 구버전과 섞이면 프레임 거부가 생긴다 |
 | 프로토콜: 81 → 82 (#304) | 이름 refine이 `U+16FE4`만큼 좁아져 구버전과 섞이면 프레임 거부가 생긴다 |
+| 상관 키 상한: 64자 (#338) | 개체 id 상한과 같다. UUID(36자)와 ObjectId hex(24자)가 넉넉히 든다 |
+| 상한을 넘는 상관 키: 잘라 싣지 않고 뺀다 (#338) | 잘린 키는 보낸 쪽의 어떤 요청과도 맞지 않는다 |
+| 상관 키의 빈 문자열: 모든 명령이 받는다 (#338) | 라우터와 `makeErrorEvent`가 빈 문자열을 유효한 키로 다룬다. 칭호·묘사 명령 네 개만 `commandIdSchema`를 써서 거부하던 것을 공통 스키마로 맞췄다. 당시 계획에는 없던 변경이다 |
+| 프로토콜: 상관 키 상한으로는 올리지 않는다 (#338) | 클라이언트가 `id`를 보내지 않아 옛 클라이언트와 새 서버가 섞여도 거부되는 프레임이 없고, 이벤트의 모양도 그대로다 |

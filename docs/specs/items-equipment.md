@@ -162,7 +162,7 @@ v2 인스턴스는 자기기술이라 결합이 템플릿 인덱스를 조회하
 
 | 순서 | 판정 | outcome | 문구 |
 |------|------|---------|------|
-| 0 | `target` 빈 문자열, `target`·`instanceId`·`all` 중 정확히 하나가 아님 등 페이로드 스키마 위반 | 라우터 거부 `error{bad_payload, correlationId: id}`, 핸들러 미호출 | — |
+| 0 | `target` 빈 문자열, `target`·`instanceId`·`all` 중 정확히 하나가 아님 등 페이로드 스키마 위반 | 라우터 거부 `error{bad_payload, correlationId: id}`(`id`가 64자 이하 문자열일 때만 싣는다), 핸들러 미호출 | — |
 | 1 | 같은 서수의 `초인의 돌` 아이템 value가 1001이고 class < CARETAKER(10) | `stone` | 초인의 돌의 힘이 당신이 무언가를 줍는것을 방해합니다. |
 | 2 | 방에 MGUARD 몬스터(첫 번째)가 있고 class < CARETAKER | `guarded` | `<몬스터 이름>이/가 당신이 어떤것을 줍는 것을 방해합니다.` |
 | 3 | 관찰자 flags에 PBLIND | `blind` | 그런 건 보이지 않습니다. |

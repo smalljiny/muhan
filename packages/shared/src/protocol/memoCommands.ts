@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { containsForbiddenChatChars } from './chatText.js'
 import { legacyByteWidth } from '../naming/legacyByteWidth.js'
 import { mailRecipientSchema } from './mailCommands.js'
-import { CHAT_TARGET_MAX } from './payloads.js'
+import { CHAT_TARGET_MAX, correlationIdFieldSchema } from './payloads.js'
 
 /**
  * 메모 명령 와이어(offline-memo-notes 스펙 §3.2·D2·D5). 원본 위치: `memo`, `command12.c:84-149`.
@@ -68,7 +68,7 @@ export const memoWriteCommandSchema = z.strictObject({
   type: z.literal('memo:write'),
   recipient: memoRecipientSchema,
   text: memoTextSchema,
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 /** W4 판정 — 이름 폭 + 공백 1 + 본문 폭이 80을 넘으면 true(`command12.c:110-114`). */

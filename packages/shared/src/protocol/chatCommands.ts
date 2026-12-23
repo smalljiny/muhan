@@ -1,5 +1,10 @@
 import { z } from 'zod'
-import { CHARACTER_NAME_MAX, CHAT_TARGET_MAX, CHAT_TEXT_MAX } from './payloads.js'
+import {
+  CHARACTER_NAME_MAX,
+  CHAT_TARGET_MAX,
+  CHAT_TEXT_MAX,
+  correlationIdFieldSchema,
+} from './payloads.js'
 import { socialActionSchema } from './socialActions.js'
 
 /**
@@ -26,7 +31,7 @@ export const chatMessageCommandSchema = z.strictObject({
   type: z.literal('chat:message'),
   channel: z.enum(['say', 'yell', 'pose']),
   text: chatText,
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 // 감정표현 — action은 40개 정규 동사 enum(D1). target은 대상 질의, ordinal은 같은 이름 중 몇 번째(1부터),
@@ -38,7 +43,7 @@ export const chatActionCommandSchema = z
     target: z.string().min(1).max(CHAT_TARGET_MAX).optional(),
     ordinal: z.int().min(1).optional(),
     text: chatText.optional(),
-    id: z.string().optional(),
+    id: correlationIdFieldSchema,
   })
   .refine((c) => c.ordinal === undefined || c.target !== undefined, {
     path: ['ordinal'],
@@ -50,7 +55,7 @@ export const chatGlobalCommandSchema = z.strictObject({
   type: z.literal('chat:global'),
   channel: z.enum(['broadcast', 'cheer']),
   text: chatText,
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 // 이야기 — target은 대상 캐릭터 이름(캐릭터 이름 상한), text는 전할 말.
@@ -58,19 +63,19 @@ export const chatTellCommandSchema = z.strictObject({
   type: z.literal('chat:tell'),
   target: characterName,
   text: chatText,
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 // 대답 — 마지막으로 이야기를 보낸 상대에게 답한다. 상대는 서버가 연결 단위로 기억한다.
 export const chatReplyCommandSchema = z.strictObject({
   type: z.literal('chat:reply'),
   text: chatText,
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 // 듣기거부 — target이 있으면 거부 목록에서 토글하고, 생략하면 목록을 조회한다.
 export const chatIgnoreCommandSchema = z.strictObject({
   type: z.literal('chat:ignore'),
   target: characterName.optional(),
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })

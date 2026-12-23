@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import {
   commandIdSchema,
+  correlationIdFieldSchema,
   freeTextPayloadSchema,
   targetOrdinalPayloadSchema,
   CHARACTER_NAME_MAX,
@@ -65,7 +66,7 @@ const infoTargetShape = {
   type: z.literal('info:query'),
   target: z.string().max(COMMAND_TARGET_MAX),
   ordinal: targetOrdinalPayloadSchema.shape.ordinal,
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 }
 
 /** 열쇠 인자를 받는 문 명령 — 풀어·잠궈만 열쇠를 지목한다(오라클 :472·:553의 `cmnd->str[2]`). */
@@ -285,7 +286,7 @@ function targetedItemUseBase<T extends 'item:read' | 'item:zap' | 'item:use'>(ty
     type: z.literal(type),
     ...usedItemShape,
     ...itemCastTargetShape,
-    id: z.string().optional(),
+    id: correlationIdFieldSchema,
   })
 }
 
@@ -315,7 +316,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('debug:echo'),
     ...freeTextPayloadSchema.shape,
-    id: z.string().optional(),
+    id: correlationIdFieldSchema,
   }),
   // 세션 prompt 응답 — promptId가 지목한 질문에 value로 답한다. id는 응답을 짝짓는 상관 키.
   // value는 자유 사용자 입력(이름·선택값)이라 거친 외곽 상한(256)을 둔다 — 도메인별 세부 상한은
@@ -324,13 +325,13 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     type: z.literal('session:reply'),
     promptId: z.string().min(1),
     value: z.string().min(1).max(256),
-    id: z.string().optional(),
+    id: correlationIdFieldSchema,
   }),
   // 캐릭터 선택 — characterId로 입장할 캐릭터를 지목한다. id는 응답을 짝짓는 상관 키.
   z.strictObject({
     type: z.literal('session:selectCharacter'),
     characterId: z.string().min(1),
-    id: z.string().optional(),
+    id: correlationIdFieldSchema,
   }),
   // 채팅·감정표현·전역·개인 채팅 명령 — 규칙은 chatCommands.ts 머리말이 담당한다.
   chatMessageCommandSchema,
@@ -345,14 +346,14 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('world:move'),
     direction: z.string().min(1).max(32),
-    id: z.string().optional(),
+    id: correlationIdFieldSchema,
   }),
   // 숨어 명령 — 인자가 없다(D2 — 원본의 물건 숨기기 분기는 미이식, 자기 은신만). 대기 간격·성공률·실명 상한
   // 판정은 전부 서버(world/stealth)가 담당한다. id는 상관 키(선택) — 결과는 상관 키 없는 상태 이벤트
   // world:hid로 오고, 거부(대기 중 등) 시에만 error 이벤트가 이 id를 correlationId로 반향한다.
   z.strictObject({
     type: z.literal('world:hide'),
-    id: z.string().optional(),
+    id: correlationIdFieldSchema,
   }),
   // 검색·추적 명령(#344) — 인자 없음·응답 규칙은 searchTrackCommands.ts 머리말이 담당한다.
   worldSearchCommandSchema,
@@ -375,7 +376,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
       exitOrdinal: targetOrdinalPayloadSchema.shape.ordinal,
       key: z.string().max(COMMAND_TARGET_MAX).optional(),
       keyOrdinal: targetOrdinalPayloadSchema.shape.ordinal,
-      id: z.string().optional(),
+      id: correlationIdFieldSchema,
     })
     .refine(hasKeyOrdinalOnlyWithKey, { message: 'keyOrdinal은 key가 있을 때만 허용한다' })
     .refine(hasKeyOnlyForKeyedAction, { message: 'key·keyOrdinal은 lock·unlock에서만 허용한다' }),
@@ -388,7 +389,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
       type: z.literal('item:shop'),
       action: shopActionSchema,
       ...itemNameShape,
-      id: z.string().optional(),
+      id: correlationIdFieldSchema,
     })
     .refine(hasOrdinalOnlyWithTarget, {
       path: ['ordinal'],
@@ -406,7 +407,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
       merchant: targetOrdinalPayloadSchema.shape.target.optional(),
       merchantOrdinal: targetOrdinalPayloadSchema.shape.ordinal,
       ...itemNameShape,
-      id: z.string().optional(),
+      id: correlationIdFieldSchema,
     })
     .refine(hasOrdinalOnlyWithTarget, {
       path: ['ordinal'],
@@ -434,31 +435,31 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     z.strictObject({
       type: z.literal('info:query'),
       action: z.literal('time'),
-      id: z.string().optional(),
+      id: correlationIdFieldSchema,
     }),
     z.strictObject({
       type: z.literal('info:query'),
       action: z.literal('who'),
       long: z.boolean(),
-      id: z.string().optional(),
+      id: correlationIdFieldSchema,
     }),
     z.strictObject({
       type: z.literal('info:query'),
       action: z.literal('whois'),
       target: z.string().max(CHARACTER_NAME_MAX),
-      id: z.string().optional(),
+      id: correlationIdFieldSchema,
     }),
     // 건강·점수(원본 health, command4.c:30)·정보(원본 info, command4.c:234) — 원본이 인자를 읽지 않아
     // 상관 키 id만 둔다. strict라 target·ordinal 같은 키가 오면 스키마가 거부한다.
     z.strictObject({
       type: z.literal('info:query'),
       action: z.literal('health'),
-      id: z.string().optional(),
+      id: correlationIdFieldSchema,
     }),
     z.strictObject({
       type: z.literal('info:query'),
       action: z.literal('info'),
-      id: z.string().optional(),
+      id: correlationIdFieldSchema,
     }),
     // 도움말(원본 help, command4.c:118)·환영(welcome, command4.c:212) — help는 첫 인자(topic, 빈 문자열 = 인자 없음)와
     // 클라이언트 동사 표가 topic으로 고른 handler 이름(없으면 null)을 싣는다. 문서 선택은 서버가 한다(helpDocs.ts).
@@ -467,12 +468,12 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
       action: z.literal('help'),
       topic: z.string().max(COMMAND_TARGET_MAX),
       handler: z.string().min(1).max(COMMAND_TARGET_MAX).nullable(),
-      id: z.string().optional(),
+      id: correlationIdFieldSchema,
     }),
     z.strictObject({
       type: z.literal('info:query'),
       action: z.literal('welcome'),
-      id: z.string().optional(),
+      id: correlationIdFieldSchema,
     }),
   ]),
   // 연마 명령 — 인자가 없다. 훈련방 여부·클래스 일치·exp·gold 게이트는 전부 서버(progression/train)가
@@ -481,7 +482,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   // error 이벤트가 이 id를 correlationId로 반향한다.
   z.strictObject({
     type: z.literal('progress:train'),
-    id: z.string().optional(),
+    id: correlationIdFieldSchema,
   }),
   // 연마(주문 학습) 명령 — 소지품에서 비법서를 지목해 주문을 익힌다. progress:train과 달리 인자가 있다
   // (오라클 `study`는 대상 아이템을 요구한다). 클래스·레벨·중복 습득 게이트는 서버가 담당하고, 클라는
@@ -494,7 +495,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('progress:study'),
     ...targetOrdinalPayloadSchema.shape,
-    id: z.string().optional(),
+    id: correlationIdFieldSchema,
   }),
   // 전수(주문 가르치기) 명령 — 같은 방 사람(target·ordinal)에게 자기가 아는 주문(spell)을 전수한다
   // (오라클 `가르쳐`, magic1.c:125-249). 시전(progress:cast)과 달리 마나·대기시간이 없는 지식 이전이라
@@ -510,7 +511,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     type: z.literal('progress:teach'),
     ...targetOrdinalPayloadSchema.shape,
     spell: spellNameFieldSchema,
-    id: z.string().optional(),
+    id: correlationIdFieldSchema,
   }),
   // 공격 명령 — 방 안의 대상을 지목해 전투를 개시한다. 대상 해석은 방 대상 리졸버가 담당하고,
   // 명중·피해·사망 판정은 전부 서버(combat)가 담당한다. 클라는 지목만 보낸다.
@@ -527,7 +528,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
       target: targetOrdinalPayloadSchema.shape.target.optional(),
       ordinal: targetOrdinalPayloadSchema.shape.ordinal,
       instanceId: commandIdSchema.optional(),
-      id: z.string().optional(),
+      id: correlationIdFieldSchema,
     })
     .refine(hasExactlyOneRoomTarget, {
       message: 'target·instanceId 중 정확히 하나가 필요하다',
@@ -548,7 +549,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
       type: z.literal('item:get'),
       ...itemNameAllShape,
       instanceId: commandIdSchema.optional(),
-      id: z.string().optional(),
+      id: correlationIdFieldSchema,
     })
     .refine(hasExactlyOneItemForm('instanceId'), { message: ITEM_FORM_MESSAGE }),
   // 버리기 명령 — 소지품(미착용)의 물건을 방 바닥에 버린다. objectId는 소지품 항목 id다. 지목은 item:get과
@@ -559,7 +560,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
       type: z.literal('item:drop'),
       ...itemNameAllShape,
       objectId: commandIdSchema.optional(),
-      id: z.string().optional(),
+      id: correlationIdFieldSchema,
     })
     .refine(hasExactlyOneItemForm('objectId'), { message: ITEM_FORM_MESSAGE }),
   // 금화 버리기 명령 — amount냥을 방 바닥에 버린다. `냥` 문자열 해석은 클라 명령 입력란 파서
@@ -568,7 +569,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('item:dropGold'),
     amount: z.int().min(1).max(Number.MAX_SAFE_INTEGER),
-    id: z.string().optional(),
+    id: correlationIdFieldSchema,
   }),
   // 태워·소각 명령(item-burn-appraise §3.2) — 지목 규칙은 incinerateCommands.ts 머리말.
   itemIncinerateCommandSchema,
@@ -599,7 +600,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
       ...itemNameAllShape,
       objectId: commandIdSchema.optional(),
       ...containerShape,
-      id: z.string().optional(),
+      id: correlationIdFieldSchema,
     })
     .refine(hasExactlyOneItemForm('objectId'), { message: ITEM_FORM_MESSAGE })
     .refine(hasExactlyOneContainer, { message: CONTAINER_MESSAGE }),
@@ -610,7 +611,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
       type: z.literal('item:take'),
       ...itemNameAllShape,
       ...containerShape,
-      id: z.string().optional(),
+      id: correlationIdFieldSchema,
     })
     .refine(hasExactlyOneItemForm(), { message: ITEM_FORM_MESSAGE })
     .refine(hasExactlyOneContainer, { message: CONTAINER_MESSAGE }),
@@ -619,7 +620,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   // 이 id를 correlationId로 반향한다.
   z.strictObject({
     type: z.literal('inventory:list'),
-    id: z.string().optional(),
+    id: correlationIdFieldSchema,
   }),
   // 착용·벗기 명령 — 소지품의 물건을 입거나(item:wear, 미착용 지목) 벗는다(item:remove, 착용품 지목). 지목은
   // id·이름·`all` 중 정확히 하나이고 item:drop과 같은 술어를 쓴다. `모든X` 필터가 없어 `all`은 target과 함께
@@ -630,7 +631,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
       type: z.literal('item:wear'),
       ...itemNameAllShape,
       objectId: commandIdSchema.optional(),
-      id: z.string().optional(),
+      id: correlationIdFieldSchema,
     })
     .refine(hasExactlyOneItemForm('objectId'), { message: ITEM_FORM_MESSAGE })
     .refine(hasNoTargetWithAll, { message: ALL_TARGET_MESSAGE }),
@@ -639,7 +640,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
       type: z.literal('item:remove'),
       ...itemNameAllShape,
       objectId: commandIdSchema.optional(),
-      id: z.string().optional(),
+      id: correlationIdFieldSchema,
     })
     .refine(hasExactlyOneItemForm('objectId'), { message: ITEM_FORM_MESSAGE })
     .refine(hasNoTargetWithAll, { message: ALL_TARGET_MESSAGE }),
@@ -650,7 +651,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
       type: z.literal('item:wield'),
       ...itemNameShape,
       objectId: commandIdSchema.optional(),
-      id: z.string().optional(),
+      id: correlationIdFieldSchema,
     })
     .refine(hasExactlyOneItemForm('objectId'), { message: ITEM_NAME_FORM_MESSAGE }),
   z
@@ -658,14 +659,14 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
       type: z.literal('item:hold'),
       ...itemNameShape,
       objectId: commandIdSchema.optional(),
-      id: z.string().optional(),
+      id: correlationIdFieldSchema,
     })
     .refine(hasExactlyOneItemForm('objectId'), { message: ITEM_NAME_FORM_MESSAGE }),
   // 장비 조회 명령 — 인자가 없다(inventory:list 선례). 실명 거부와 투영은 서버가 담당하고, 응답은
   // inventory:snapshot{reason:'equipment'} 상태 이벤트다. id는 상관 키(선택, 거부 error로 반향).
   z.strictObject({
     type: z.literal('equipment:list'),
-    id: z.string().optional(),
+    id: correlationIdFieldSchema,
   }),
   // 도망 명령 — 인자가 없다(inventory:list 선례). 출구 선택(후보 필터·순차 굴림)·비전투 판정·경험치 손실·
   // 도착 판정은 전부 서버가 담당하고, 클라는 명령만 보낸다.
@@ -673,7 +674,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   // (fled·failed·bounced)는 상관 키 없는 상태 이벤트 combat:flee로 온다(combat:attack 선례).
   z.strictObject({
     type: z.literal('combat:flee'),
-    id: z.string().optional(),
+    id: correlationIdFieldSchema,
   }),
   // 잠력격발 명령(오라클 up_dmg) — 인자가 없다(combat:flee 선례). 클래스(무적·초인) 자격·사용 중·대기·성공률
   // 판정은 전부 서버가 담당하고, 클라는 명령만 보낸다. 효과가 전투 능력(PUPDMG·맨손 주사위)을 바꾸는 전투
@@ -682,7 +683,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   // 반향하고, 결과는 상관 키 없는 상태 이벤트 combat:upDmgResult로 온다.
   z.strictObject({
     type: z.literal('combat:upDmg'),
-    id: z.string().optional(),
+    id: correlationIdFieldSchema,
   }),
   // 주문 시전 명령 — spell은 주문명(정확 일치 또는 유일 접두 — 해석은 서버 담당). 대상은 이름(target·ordinal)·
   // 몬스터 id(instanceId)·사람 id(characterId) 중 최대 하나이고, 대상 필드가 모두 없으면 주문별 대상 생략 규칙
@@ -704,7 +705,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
       ordinal: targetOrdinalPayloadSchema.shape.ordinal,
       instanceId: commandIdSchema.optional(),
       characterId: commandIdSchema.optional(),
-      id: z.string().optional(),
+      id: correlationIdFieldSchema,
     })
     .refine(hasAtMostOneCastTarget, {
       message: 'target·instanceId·characterId 중 최대 하나만 허용한다',
@@ -721,7 +722,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     .strictObject({
       type: z.literal('item:drink'),
       ...usedItemShape,
-      id: z.string().optional(),
+      id: correlationIdFieldSchema,
     })
     .refine(hasAtMostOneUsedItem, { message: USED_ITEM_MESSAGE }),
   // 읽어(두루마리)·zap(막대) — 주문 대상을 받는다.

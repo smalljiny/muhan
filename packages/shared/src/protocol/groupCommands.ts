@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { CHAT_TEXT_MAX, targetOrdinalPayloadSchema } from './payloads.js'
+import { CHAT_TEXT_MAX, correlationIdFieldSchema, targetOrdinalPayloadSchema } from './payloads.js'
 
 /**
  * 추종·그룹 명령 와이어(follow-group-commands 스펙 §3.4, v72). commands.ts가 상한에 가까워 따로 두고
@@ -18,7 +18,7 @@ import { CHAT_TEXT_MAX, targetOrdinalPayloadSchema } from './payloads.js'
 export const groupFollowCommandSchema = z.strictObject({
   type: z.literal('group:follow'),
   ...targetOrdinalPayloadSchema.shape,
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 // 서수만 있고 이름이 없는 프레임은 뜻이 없어 거부한다.
@@ -27,7 +27,7 @@ export const groupLoseCommandSchema = z
     type: z.literal('group:lose'),
     target: targetOrdinalPayloadSchema.shape.target.optional(),
     ordinal: targetOrdinalPayloadSchema.shape.ordinal,
-    id: z.string().optional(),
+    id: correlationIdFieldSchema,
   })
   .refine((c) => c.ordinal === undefined || c.target !== undefined, {
     path: ['ordinal'],
@@ -36,12 +36,12 @@ export const groupLoseCommandSchema = z
 
 export const groupListCommandSchema = z.strictObject({
   type: z.literal('group:list'),
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })
 
 // 빈 문자열을 받는다 — 그룹 없음(command10.c:267)이 빈 본문(:274)보다 먼저라 서버가 순서대로 판정한다.
 export const groupSayCommandSchema = z.strictObject({
   type: z.literal('group:say'),
   text: z.string().max(CHAT_TEXT_MAX),
-  id: z.string().optional(),
+  id: correlationIdFieldSchema,
 })

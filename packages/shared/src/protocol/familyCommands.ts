@@ -4,7 +4,7 @@ import { containsForbiddenChatChars } from './chatText.js'
 import { familyNameSchema } from './familyText.js'
 import { FAMILY_NEWS_LINE_MAX_BYTES, FAMILY_NEWS_WRITE_MAX_LINES } from './familyText.js'
 import { CHARACTER_NAME_MAX } from './payloads.js'
-import { CHAT_TEXT_MAX } from './payloads.js'
+import { CHAT_TEXT_MAX, correlationIdFieldSchema } from './payloads.js'
 
 /**
  * 패거리 명령 와이어(family-guild-membership 스펙 §3.6). commands.ts가 상한에 가까워 따로 두고
@@ -20,7 +20,7 @@ import { CHAT_TEXT_MAX } from './payloads.js'
  * 자격·대상 판정은 서버가 맡는다. id는 상관 키이고 거부 error만 correlationId로 반향한다.
  */
 
-const correlationShape = { id: z.string().optional() }
+const correlationShape = { id: correlationIdFieldSchema }
 
 // 빈 문자열을 받는다 — 두목 판정(A1·X1)이 대상 없음(A2·X2)보다 먼저라 서버가 순서대로 판정한다.
 const bossTargetSchema = z.string().max(CHARACTER_NAME_MAX)
