@@ -165,7 +165,7 @@
 - 뒤에 다른 `@`가 있으면 그 사이의 문구까지 넓게 가린다. 문구를 조금 잃는 편이 비밀번호가 남는 것보다 낫다.
 - 호스트 앞에서 잘린 문자열은 공백 뒤가 남을 수 있다. `mongodb://ops:my pw`는 `pw`가, `mongodb://ops:p@ss pw`는 `pw`가 남는다. 바로 뒤에 다른 접속 문자열이 이어져도 같다.
 - `@` 없이 스킴 바로 뒤에서 줄이 바뀌거나 공백이 오면 안내 문구로 보아 그 뒤를 가리지 않는다.
-- 이름 인자를 거부하는 `containsConnectionScheme`도 같은 방법으로 스킴을 찾는다. 사람이 보기에만 비슷한 글자(전각, 키릴 문자)로 쓴 스킴은 찾지 못한다.
+- 이름 인자를 거부하는 `containsConnectionScheme`도 같은 방법으로 스킴을 찾는다. 사람이 보기에만 비슷한 글자(전각, 키릴 문자)로 쓴 스킴과, 글자 사이에 숨은 문자가 아닌 공백(보통 공백, U+00A0, U+3000 등)이 낀 스킴은 찾지 못한다.
 - **비밀번호의 특수문자는 퍼센트 인코딩한다**(`@`는 `%40`, `/`는 `%2F`, `:`는 `%3A`, `?`는 `%3F`, `#`은 `%23`, `[`는 `%5B`, `]`는 `%5D`, `%`는 `%25`). 인코딩하지 않은 `@` 뒤에 `/`나 `?`가 있으면 드라이버가 그 사이의 비밀번호 조각을 호스트로 읽을 수 있고, 그 조각이 오류 줄이나 `대상 DB:` 줄의 호스트 자리에 나올 수 있다. 스킴이 없는 조각은 평범한 호스트와 구분할 수 없어 가리지 못한다.
 - 가려서 찍는 것은 위 네 줄뿐이다. `pnpm`은 실행한 명령과 인자를 스스로 화면에 찍으므로 인자에 넣은 접속 문자열은 그대로 나온다(`pnpm -s`면 찍지 않는다). `ops:family`와 `ops:house`는 이름 인자에 접속 문자열이 있으면 되비추지 않고 거부한다([`family-guild.md`](family-guild.md) §운영 명령). `ops:family`, `ops:house`, `ops:names`가 찍는 DB의 이름은 가리지 않는다.
 
@@ -192,7 +192,7 @@
 
 ### 운영 명령을 더할 때
 
-`packages/server/src/ops/`에 로직 `<이름>Cli.ts`와 연결만 하는 진입점 `<이름>Main.ts`를 두고, `package.json`에 `ops:<도메인>`을 더한다. env는 `opsEnv.ts`를 쓴다. 본체는 DB 없이 알 수 있는 입력 오류를 모두 거부한 뒤 `opsConnection.ts`의 `readOpsEnv`, `runConnected` 순서로 부르고, 진입점은 env 읽기·연결·출력을 주입만 한다. `runConnected`는 던진 것을 모두 DB 오류(2)로 알리므로, 연결한 뒤의 거부는 던지지 말고 종료 코드로 돌려준다. 진입점은 커버리지에서 빼고 `knip.json`의 `src/ops/*Main.ts`가 entry로 잡는다.
+`packages/server/src/ops/`에 로직 `<이름>Cli.ts`와 연결만 하는 진입점 `<이름>Main.ts`를 두고, `package.json`에 `ops:<도메인>`을 더한다. env는 `opsEnv.ts`를, 종료 코드, `--yes`, 하위 명령 고르기, 거부는 `opsCommand.ts`를 쓴다. 캐릭터 이름 인자는 `parseCharacterName`으로 받아 접속 문자열을 거부한다. 본체는 DB 없이 알 수 있는 입력 오류를 모두 거부한 뒤 `opsConnection.ts`의 `readOpsEnv`, `runConnected` 순서로 부르고, 진입점은 env 읽기·연결·출력을 주입만 한다. `runConnected`는 던진 것을 모두 DB 오류(2)로 알리므로, 연결한 뒤의 거부는 `runConnected` 밖으로 던지지 말고 종료 코드로 돌려준다. `Rejection`을 던졌으면 넘기는 함수 안에서 잡아 `reportRejection`으로 바꾼다. 진입점은 커버리지에서 빼고 `knip.json`의 `src/ops/*Main.ts`가 entry로 잡는다.
 
 ## 원본과의 알려진 차이
 
