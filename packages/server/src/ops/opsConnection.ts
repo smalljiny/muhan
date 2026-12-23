@@ -1,5 +1,5 @@
 import type { parseOpsEnv } from './opsEnv.js'
-import { dbErrorLine, EXIT_FAILURE } from './opsOutput.js'
+import { dbErrorLine, EXIT_FAILURE, maskedMessage } from './opsOutput.js'
 
 /**
  * 운영 CLI(`ops:*`)가 함께 쓰는 env 읽기와 연결 절차(ops-check-before-connect 스펙 §3.1).
@@ -12,7 +12,7 @@ type OpsEnv = Extract<OpsEnvResult, { ok: true }>['env']
 
 /** 명령이 쓰는 연결. 명령마다 저장소를 더해 넓힌다. */
 export interface OpsConnection {
-  /** 대상 DB 표시. 자격 증명을 싣지 않는다. */
+  /** 대상 DB 표시. 찍을 때 접속 문자열을 가린다. */
   readonly target: string
   readonly close: () => Promise<void>
 }
@@ -65,7 +65,7 @@ export async function runConnected<Connection extends OpsConnection>(
   try {
     const connection = await connect(env)
     return await executeAndClose(connection.close, () => {
-      err(`대상 DB: ${connection.target}`)
+      err(`대상 DB: ${maskedMessage(connection.target)}`)
       return execute(connection)
     })
   } catch (error) {

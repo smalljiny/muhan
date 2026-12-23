@@ -10,7 +10,7 @@ import {
   USAGE,
 } from './familyArgs.js'
 import { readOpsEnv, runConnected, type OpsCliDeps, type OpsConnection } from './opsConnection.js'
-import { EXIT_FAILURE } from './opsOutput.js'
+import { EXIT_FAILURE, nameText } from './opsOutput.js'
 
 /**
  * 패거리 운영 CLI `ops:family`의 본체(family-guild-membership 스펙 §3.8, D7·D8).
@@ -70,7 +70,7 @@ async function requireFamily(id: number, { repo }: CommandDeps): Promise<Family>
 async function requireActiveFamily(id: number, deps: CommandDeps): Promise<Family> {
   const family = await requireFamily(id, deps)
   if (family.dissolved) {
-    reject(`${String(family.id)}번 패거리는 해체된 상태입니다: ${family.name}`)
+    reject(`${String(family.id)}번 패거리는 해체된 상태입니다: ${nameText(family.name)}`)
   }
   return family
 }
@@ -96,14 +96,14 @@ async function requireBossId(
 ): Promise<string> {
   const found = name === '' ? null : await characters.findActiveByName(name)
   if (found?.name !== name) {
-    const similar = found === null ? '' : ` (대소문자만 다른 이름: ${found.name})`
-    return reject(`두목으로 지정할 캐릭터가 없습니다: ${name}${similar}`)
+    const similar = found === null ? '' : ` (대소문자만 다른 이름: ${nameText(found.name)})`
+    return reject(`두목으로 지정할 캐릭터가 없습니다: ${nameText(name)}${similar}`)
   }
   const membership = await repo.findMembership(found._id)
   if (membership !== null && membership.familyId !== familyId) {
     const state = membership.status === 'member' ? '소속' : '신청'
     reject(
-      `두목이 ${String(membership.familyId)}번 패거리에 ${state} 중입니다(${name}). 그쪽을 먼저 정리하세요`,
+      `두목이 ${String(membership.familyId)}번 패거리에 ${state} 중입니다(${nameText(name)}). 그쪽을 먼저 정리하세요`,
     )
   }
   return found._id
@@ -118,8 +118,9 @@ async function enrollBoss(
   { repo }: CommandDeps,
 ): Promise<void> {
   if (await repo.upsertBossMembership(bossId, familyId, now)) return
+  const shownBoss = nameText(bossName)
   reject(
-    `두목이 그 사이 다른 패거리에 들어가 소속을 넣지 못했습니다(${bossName}). 정리한 뒤 boss ${String(familyId)} ${bossName} ${CONFIRM_FLAG}를 실행하세요`,
+    `두목이 그 사이 다른 패거리에 들어가 소속을 넣지 못했습니다(${shownBoss}). 정리한 뒤 boss ${String(familyId)} ${shownBoss} ${CONFIRM_FLAG}를 실행하세요`,
   )
 }
 
@@ -136,13 +137,13 @@ function preview({ out }: CommandDeps, lines: readonly string[], action: string)
   return EXIT_REJECTED
 }
 
-const familyTitle = ({ id, name }: Family): string => `${String(id)}. ${name}`
+const familyTitle = ({ id, name }: Family): string => `${String(id)}. ${nameText(name)}`
 
 const subsidyText = (units: number): string => `${String(units)}만 냥`
 
 function familyLine(family: Family): string {
   const mark = family.dissolved ? ' (해체)' : ''
-  return `${familyTitle(family)}${mark} — 두목 ${family.bossName}, 보조금 ${subsidyText(family.subsidyUnits)}`
+  return `${familyTitle(family)}${mark} — 두목 ${nameText(family.bossName)}, 보조금 ${subsidyText(family.subsidyUnits)}`
 }
 
 /**
@@ -195,12 +196,12 @@ async function createFamily(
   }
   const previous = await repo.getFamily(family.id)
   if (previous?.dissolved === false) {
-    reject(`${String(family.id)}번은 쓰는 중인 번호입니다: ${previous.name}`)
+    reject(`${String(family.id)}번은 쓰는 중인 번호입니다: ${nameText(previous.name)}`)
   }
   if (previous !== null) requireReuseWait(previous, now)
   const sameName = await repo.findFamilyByName(family.name)
   if (sameName !== null && sameName.id !== family.id) {
-    reject(`${String(sameName.id)}번 패거리가 이미 쓰는 이름입니다: ${family.name}`)
+    reject(`${String(sameName.id)}번 패거리가 이미 쓰는 이름입니다: ${nameText(family.name)}`)
   }
   const bossId = await requireBossId(family.bossName, family.id, deps)
 
@@ -224,7 +225,7 @@ async function changeBoss(
 ): Promise<number> {
   const family = await requireActiveFamily(id, deps)
   const bossId = await requireBossId(bossName, family.id, deps)
-  const change = `${familyTitle(family)}: 두목 ${family.bossName} → ${bossName}`
+  const change = `${familyTitle(family)}: 두목 ${nameText(family.bossName)} → ${nameText(bossName)}`
   if (!yes) return preview(deps, [change], '바꿉니다')
 
   const now = deps.now()

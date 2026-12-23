@@ -14,6 +14,7 @@ const FILES: Readonly<Record<string, string>> = {
 /** 실패시킬 단계. */
 interface Failures {
   readonly env?: boolean
+  readonly readFile?: Error
   readonly connect?: Error
   readonly init?: Error
   readonly command?: Error
@@ -57,7 +58,8 @@ async function run(argv: readonly string[], failures: Failures = {}) {
       ),
     readFile: (path) => {
       const text = FILES[path]
-      return step('readFile', text ?? '', text === undefined ? new Error('ENOENT') : undefined)
+      const missing = text === undefined ? new Error('ENOENT') : undefined
+      return step('readFile', text ?? '', failures.readFile ?? missing)
     },
     out: (line) => out.push(line),
     err: (line) => err.push(line),
@@ -110,6 +112,30 @@ describe('runVoteAgendaCli의 순서', () => {
         steps: ['env', 'readFile'],
       })
     }
+  })
+
+  it.each([
+    {
+      name: '접속 문자열인 경로는 가린다',
+      path: 'mongodb://ops:s3cret@db.example/muhan',
+      shown: "'<접속 문자열>",
+    },
+    {
+      name: '평범한 경로는 그대로 둔다',
+      path: '/srv/muhan/안건-1.txt',
+      shown: "'/srv/muhan/안건-1.txt'",
+    },
+  ])('파일 읽기 오류 줄에서 $name', async ({ path, shown }) => {
+    const readFile = new Error(`ENOENT: no such file or directory, open '${path}'`)
+    const result = await run(['set', path], { readFile })
+
+    expect(result.err.join('\n')).not.toMatch(/ops|s3cret/)
+    expect(result).toEqual({
+      code: 1,
+      out: [],
+      err: [`파일을 읽을 수 없습니다: ENOENT: no such file or directory, open ${shown}`],
+      steps: ['env', 'readFile'],
+    })
   })
 
   it('set --yes만 등록하기 전에 인덱스를 한 번 보장한다', async () => {

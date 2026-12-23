@@ -308,7 +308,11 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 - `boss`는 두목을 바꾼 뒤 소속 행을 한 번 더 넣는다. 그 사이 게임 안 탈퇴나 추방이 행을 지웠을 수 있어서다.
 - `create`는 두 번 쓰는데 트랜잭션이 아니다. 두목 행을 넣기 전에 끊기면 `boss <번호> <두목> --yes`로 채운다.
 - **해체한 번호**는 마지막으로 해체한 때(`updatedAt`)에서 5분이 지나야 다시 쓴다. 그 전에는 미리 보기와 `--yes` 모두 `<번호>번은 해체한 지 5분이 지나야 다시 쓸 수 있습니다. <남은 초>초 뒤에 다시 하세요`로 거부한다(종료 코드 1). 건너뛰는 옵션은 없다. 이미 해체한 번호를 다시 해체하면 새로 기다린다. 덮어쓰는 `create`가 남은 행을 지운 뒤 새 문서를 쓰지 못하고 끊겨도 다시 5분을 기다린다.
-- 이름은 저장된 값을 그대로 보여 준다. 게임 화면의 보내는 이름과 다를 수 있고, 보이지 않는 문자를 따로 표시하지 않는다. 읽을 수 있는 이름이면 금지 문자가 있어도 모든 하위 명령이 된다. `create`만 그런 이름을 새로 쓰지 못하게 거부한다.
+- **이름 찍기**: 패거리와 두목의 이름은 저장된 값을 보여 주므로 게임 화면의 보내는 이름과 다를 수 있다. 미리 보기, 결과, 거부 문구의 모든 이름이 `opsOutput.ts`의 `nameText`를 거치고, 인자로 넣은 이름을 되비추는 곳도 같다.
+  - 이름 금지 문자(`shared`의 `containsForbiddenNameChars`)와 제어·서식 문자, 줄·문단 구분자는 UTF-16 단위마다 `\uXXXX`(소문자 16진수)로 바꾼다. 금지 집합이 넓어지면 함께 넓어진다. 금지 집합은 화면에 보이는 서식 문자(`U+0600` 등)를 빼므로 제어·서식 분류를 따로 더한다.
+  - 역슬래시는 둘로 늘린다. 글자 그대로 `\u2800`이 든 이름과 점자 빈칸이 든 이름이 다르게 보인다. 그 밖의 이름은 그대로 나온다.
+  - 바꾼 이름은 출력에만 쓴다. 바뀐 표기를 인자로 붙여 넣으면 그 캐릭터를 찾지 못한다.
+- 읽을 수 있는 이름이면 금지 문자가 있어도 모든 하위 명령이 된다. `create`만 그런 이름을 새로 쓰지 못하게 거부한다.
 - 해체는 접속 중인 사람에게 60초 주기의 점검에서 반영된다. 새 두목의 거울은 그 사람의 다음 접속이나 패거리 명령 때 켜진다. 누구 목록의 이름은 60초 안에 바뀐다.
 
 ## 원본과의 알려진 차이
@@ -449,6 +453,7 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 | 보내는 이름: 저장소가 아니라 이벤트를 만들 때 바꾼다 (#304) | 저장소가 바꾸면 운영자가 실제 이름을 볼 수 없고, 유일 인덱스가 지키는 값과 달라진다 |
 | 금지 문자가 든 저장된 이름: 자동으로 고치지 않는다 (#304) | 고친 이름이 다른 패거리와 겹칠 수 있다. 운영 데이터가 아직 없다 |
 | 신청할 패거리 찾기: 정확히 같은 이름이 먼저, 그다음 금지 문자를 지운 이름이 같은 앞 번호다 (#304) | 줄임말 삭제와 같은 규칙이고([`command-aliases.md`](command-aliases.md)) 금지 문자가 없는 이름의 동작이 바뀌지 않는다 |
+| 운영 명령이 찍는 이름: 따옴표 없이 숨은 문자만 드러낸다 (#304) | 평범한 이름의 출력이 바뀌지 않는다. 되비추는 인자도 같아서, 붙여 넣은 이름에 숨은 문자가 있어 찾지 못한 경우를 알아볼 수 있다 |
 | 이름을 싣는 이벤트의 스키마: 느슨하게 하지 않는다 (#304) | 클라이언트가 보이지 않는 문자를 그대로 그리지 않게 하는 경계다 |
 
 ## 테스트
@@ -460,6 +465,6 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 - 핸들러: `ws/handlers/familyInfo.test.ts`·`familyJoin.test.ts`·`familyJoin.approve.test.ts`·`familyJoin.race.test.ts`(허가·탈퇴 경쟁)·`familyCommand.lanes.test.ts`(두 레인)·`familyLeave.test.ts`·`familyLeave.expel.test.ts`·`family.caseTwins.test.ts`(대소문자만 다른 이름)·`familyTalk.test.ts`·`familyNews.test.ts`
 - 조립·접속: `ws/familyDeps.test.ts`·`familyEntryWiring.test.ts`·`familyEntryWiring.news.test.ts`·`router.family.test.ts`
 - 실 Mongo 경쟁과 실소켓: `ws/familyLane.integration.test.ts`·`familyLiveWorld.integration.test.ts`·`familyExpelLiveWorld.integration.test.ts`·`familyTalkNewsLiveWorld.integration.test.ts`
-- 운영 CLI: `ops/familyCli.test.ts`·`familyCli.create.test.ts`·`familyCli.reuse.test.ts`(5분 대기)·`familyCli.order.test.ts`(확인 순서·인덱스·연결 닫기)·`opsOutput.test.ts`
+- 운영 CLI: `ops/familyCli.test.ts`·`familyCli.create.test.ts`·`familyCli.reuse.test.ts`(5분 대기)·`familyCli.order.test.ts`(확인 순서·인덱스·연결 닫기)·`familyCli.names.test.ts`(이름을 찍는 모든 자리)·`opsNames.test.ts`(숨은 문자)·`opsOutput.test.ts`
 - 와이어: `protocol/familyText.test.ts`·`familyCommands.test.ts`·`familyEvents.test.ts`·`familyWire.test.ts`·`familyTalkNews.test.ts`·`chatNotice.family.test.ts`
 - 클라이언트: `interpretFamilyCommand.test.ts`·`.property.test.ts`, `interpretFamilyTalkNews.test.ts`·`.property.test.ts`, `composerFamily.test.ts`·`composerFamilyNews.test.ts`, `describeFamilyEvent.test.ts`·`describeFamilyEvent.news.test.ts`, `streamChannel.family.test.ts`, `describeSocialEvent.family.test.ts`, `describeWhoEvent.family.test.ts`, `EventLog.family.test.tsx`, `e2e/family.spec.ts`

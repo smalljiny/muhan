@@ -1,6 +1,6 @@
 import type { CharacterRepository } from '../repo/characterRepository.js'
 import { readOpsEnv, runConnected, type OpsCliDeps, type OpsConnection } from './opsConnection.js'
-import { EXIT_FAILURE } from './opsOutput.js'
+import { escapeHiddenChars, EXIT_FAILURE } from './opsOutput.js'
 
 /**
  * 이름 점검 CLI `ops:names`의 본체(character-name-case-uniqueness 스펙 §3.5, D5).
@@ -21,17 +21,8 @@ const USAGE = [
   '  check  영문 대소문자만 다른 캐릭터 이름을 묶어 본다(삭제된 캐릭터 포함). DB에 쓰지 않는다',
 ] as const
 
-/** `JSON.stringify`가 그대로 두는 DEL·C1 제어 문자, 줄·문단 구분자, 보이지 않는 서식 문자. */
-const UNESCAPED_INVISIBLES = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu
-
-const escapeCodeUnits = (text: string): string =>
-  text
-    .split('')
-    .map((unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, '0')}`)
-    .join('')
-
-const quoteName = (name: string): string =>
-  JSON.stringify(name).replace(UNESCAPED_INVISIBLES, escapeCodeUnits)
+/** 따옴표로 감싼다. `JSON.stringify`가 그대로 두는 숨은 문자까지 드러낸다. */
+const quoteName = (name: string): string => escapeHiddenChars(JSON.stringify(name))
 
 async function checkNames(
   { characters }: NameCheckConnection,
