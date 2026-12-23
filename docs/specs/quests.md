@@ -136,7 +136,7 @@
 - `quest:completed { source: 'get' | 'getAll' | 'trade' | 'talk' | 'kill', experience: int ≥ 0 }` — 본인에게만 간다. `correlationId`를 싣지 않고 transient 오류를 해제하며 전투 탭 대상이 아니다. 서버는 문구를 보내지 않고 클라이언트가 `QUEST_TEXT[source]`의 문장을 공백으로 이어 한 행으로 그린다.
 - `quest:alreadyCompleted {}` — 이미 완료한 임무의 몬스터를 처치했을 때 받을 사람 본인에게만 간다. `quest:completed`와 달리 transient 오류를 해제하지 않는다. `correlationId`를 싣지 않고 전투 탭 대상이 아니다. 문구는 `QUEST_TEXT.alreadyCompleted`다.
 - `info:result{action:'info'}`의 필수 필드 `questProgress: int 0..128`.
-- 버전 이력은 [`transport-protocol.md`](transport-protocol.md)에 있다.
+- 버전 이력은 [`protocol-history.md`](protocol-history.md)에 있다.
 
 ## 원본과의 알려진 차이
 

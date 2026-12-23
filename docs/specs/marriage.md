@@ -121,7 +121,7 @@
 
 ## 와이어
 
-스키마는 모두 strict다. 번호 이력은 [`transport-protocol.md`](transport-protocol.md)가 담당한다(PROTOCOL 75).
+스키마는 모두 strict다. 번호 이력은 [`protocol-history.md`](protocol-history.md)가 담당한다(PROTOCOL 75).
 
 ```text
 marriage:marry    { target: string(0..CHARACTER_NAME_MAX), id? }

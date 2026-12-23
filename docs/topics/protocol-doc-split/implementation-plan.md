@@ -85,26 +85,27 @@ git diff --name-only HEAD -- packages data legacy scripts pnpm-lock.yaml
   Refs #325
   ```
 
-### [ ] Story 2: 명령과 이벤트 목록
+### [x] Story 2: 명령과 이벤트 목록
 
 - **Type**: config
 - **Goal**: 명령과 이벤트 목록이 각자의 문서에 있고 내용이 모두 남는다(G1, G2).
 - **Tasks**:
-  - [ ] T2.1 — Move the command list into its own document
+  - [x] T2.1 — Move the command list into its own document
     - `docs/specs/protocol-commands.md`. `payloads.ts`, `session.ts`, `commands.ts`의 설명과 목록이다.
-  - [ ] T2.2 — Move the event list into its own document
+  - [x] T2.2 — Move the event list into its own document
     - `docs/specs/protocol-events.md`. `events.ts`의 설명과 목록, 오류 코드다.
-  - [ ] T2.3 — Point to the three documents from the protocol document
+  - [x] T2.3 — Point to the three documents from the protocol document
     - `프로토콜 계약` 절에 문서 셋과 담는 것을 적은 표를 둔다. 새 문서의 첫머리에는 담는 것과 돌아가는 링크를 둔다.
-  - [ ] T2.4 — Replace relative wording that crosses documents
+  - [x] T2.4 — Replace relative wording that crosses documents
     - 네 문서에서 "위", "아래"가 다른 문서로 간 내용을 가리키면 그 문서의 링크로 바꾼다. Story 1에서 `transport-protocol.md`를 가리키게 한 이력의 링크 가운데 이벤트를 말하는 것도 `protocol-events.md`로 고친다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] 원래 문서의 비어 있지 않은 줄마다 같은 줄이 네 문서 가운데 하나에 있거나, 예외와 까닭이 기록에 있다(스크립트). 이력 목록의 줄은 Story 1의 확인으로 갈음한다
-  - [ ] 옮긴 줄이 두 문서에 겹쳐 있지 않다(스크립트)
-  - [ ] 네 문서에서 `위`와 `아래`가 든 줄을 모두 보고, 다른 문서의 내용을 가리키는 말이 남지 않았음을 보고서에 적는다
-  - [ ] P-L 통과(`wc -l` 출력을 보고서에 적는다)
-  - [ ] P-F 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] 원래 문서의 비어 있지 않은 줄마다 같은 줄이 네 문서 가운데 하나에 있거나, 예외와 까닭이 기록에 있다(스크립트). 이력 목록의 줄은 Story 1의 확인으로 갈음한다
+  - [x] 옮긴 줄이 두 문서에 겹쳐 있지 않다(스크립트)
+  - [x] 네 문서에서 `위`와 `아래`가 든 줄을 모두 보고, 다른 문서의 내용을 가리키는 말이 남지 않았음을 보고서에 적는다
+  - [x] P-L 통과(`wc -l` 출력을 보고서에 적는다)
+  - [x] P-F 통과
+- **Done**: 4b211e97d6a4b78ab4778b2dd1a3602689d58fc9
 - **Commit**: `docs(specs): 프로토콜의 명령과 이벤트 목록을 따로 둔다`
   ```
   Refs #325

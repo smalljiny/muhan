@@ -9,7 +9,7 @@ E3 하드닝 후속(#64). [`ws-resource-guard.md`](ws-resource-guard.md)(#54)가
 - `maxPayload`(`MAX_FRAME_BYTES = 64KB`)는 **프레임 크기**만 막고 **도착률**을 막지 않는다.
 - backpressure는 **아웃바운드** 큐만 막고 인바운드 처리율을 막지 않는다.
 
-이 문서는 인바운드 유량 상한과 이를 튜닝하는 `WS_MSG_RATE_*` env 정책값의 기준을 담당한다. 게이트가 걸리는 지점은 [`transport-protocol.md`](transport-protocol.md)의 message 처리 파이프라인(`JSON.parse` 최상단)이며, `error{code:'rate_limited'}` 통지는 같은 문서의 `errorCodeSchema` 계약을 쓴다.
+이 문서는 인바운드 유량 상한과 이를 튜닝하는 `WS_MSG_RATE_*` env 정책값의 기준을 담당한다. 게이트가 걸리는 지점은 [`transport-protocol.md`](transport-protocol.md)의 message 처리 파이프라인(`JSON.parse` 최상단)이며, `error{code:'rate_limited'}` 통지는 [`protocol-events.md`](protocol-events.md)의 `errorCodeSchema` 계약을 쓴다.
 
 이 방어는 기존 자원 방어와 **다른 층**이다: `maxPayload`(프레임 크기) → **rate limit(도착률, 신규)** → backpressure(아웃바운드 큐) → idle-nonrearm(유휴 종료). rate limit 드롭이 idle 타이머를 재-arm하지 않는 것은 rejected-nonrearm과 같은 원리 — flood는 유휴 종료를 앞당겨야지 연장해선 안 된다.
 
@@ -114,7 +114,8 @@ socket.on('message', (data) => {
 
 ## 관련 문서
 
-- [`transport-protocol.md`](transport-protocol.md) — 유량 게이트가 얹히는 message 처리 파이프라인·`errorCodeSchema` 계약 기준.
+- [`transport-protocol.md`](transport-protocol.md) — 유량 게이트가 얹히는 message 처리 파이프라인 기준.
+- [`protocol-events.md`](protocol-events.md) — `errorCodeSchema` 계약 기준.
 - [`ws-resource-guard.md`](ws-resource-guard.md) — 형제 방어 계층(연결 정원 + 아웃바운드 backpressure) 기준 문서.
 - [`auth-session.md`](auth-session.md) — arm 대상이 되는 인증된 연결의 게이트 기준.
 - 이슈 #64(인바운드 유량 상한), #77(계정 버킷 keep-until-refilled churn 우회 차단), #54(선행: 연결 정원 + backpressure). ADR #14(D1 단일프로세스).
