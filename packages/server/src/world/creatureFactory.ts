@@ -60,6 +60,8 @@ export type CreatureSource = Pick<
   | 'description'
   // 기본 대화 문구(monster-keyword-talk D15) — `description`과 같은 선택 필드다.
   | 'talk'
+  // 처치 임무 번호(monster-kill-quests §3.1) — `talk`과 같은 선택 필드다.
+  | 'questnum'
 >
 
 /**
@@ -186,6 +188,8 @@ function materialize(
     description: src.description ?? '',
     // 기본 대화 문구(monster-keyword-talk D15) — 소스에서 옮기고, 없으면 빈 문자열로 정규화한다.
     talk: src.talk ?? '',
+    // 처치 임무 번호(monster-kill-quests §3.1) — 소스에서 옮기고, 없으면 0(임무 없음)으로 정규화한다.
+    questnum: src.questnum ?? 0,
     flags: src.flags,
     enemies: [],
     // inventory는 라이브 가변 배열(scavenge 회수분·Story 5 드롭 출처). embedded는 방 파일 소지품을
