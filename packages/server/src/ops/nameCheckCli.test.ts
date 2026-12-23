@@ -11,6 +11,7 @@ import { runNameCheckCli } from './nameCheckCli.js'
 type RawCharacterDoc = { _id: string } & Record<string, unknown>
 
 const ACCOUNT_ID = 'secret-account'
+const TARGET = 'muhan_name_check_test (test)'
 
 const named = (name: string, overrides: Partial<Character> = {}): Character =>
   makeCharacter({ _id: `c-${name}`, name, accountId: ACCOUNT_ID, ...overrides })
@@ -42,7 +43,10 @@ describe('runNameCheckCli (integration)', () => {
     await bare.dropDatabase()
   })
 
-  /** 명령을 한 번 돌리고 종료 코드와 두 출력의 줄을 모은다. */
+  /**
+   * 명령을 한 번 돌리고 종료 코드와 두 출력의 줄을 모은다. 연결할 때마다 찍는 대상 DB 줄은 뺀다 —
+   * 그 줄은 opsConnection.test.ts가, 실행 순서는 nameCheckCli.order.test.ts가 본다.
+   */
   async function run(
     argv: readonly string[],
     characters: Pick<CharacterRepository, 'listNameOverlaps'> = openRepo(indexed),
@@ -50,11 +54,13 @@ describe('runNameCheckCli (integration)', () => {
     const out: string[] = []
     const err: string[] = []
     const code = await runNameCheckCli(argv, {
-      characters,
+      parseEnv: () => ({ ok: true, env: { MONGODB_URI: '', MONGODB_DB_NAME: '' } }),
+      connect: () =>
+        Promise.resolve({ characters, target: TARGET, close: () => Promise.resolve() }),
       out: (line) => out.push(line),
       err: (line) => err.push(line),
     })
-    return { code, out, err }
+    return { code, out, err: err.filter((line) => line !== `대상 DB: ${TARGET}`) }
   }
 
   describe('check', () => {

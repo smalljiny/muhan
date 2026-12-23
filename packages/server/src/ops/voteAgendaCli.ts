@@ -1,8 +1,8 @@
 import { VOTE_CHOICES } from 'shared'
 import type { VoteAgenda, VoteBallot, VoteRepository } from '../repo/voteRepository.js'
 import { parseAgendaText } from '../vote/agendaText.js'
-import type { parseOpsEnv } from './opsEnv.js'
-import { dbErrorLine, errorMessage, EXIT_FAILURE } from './opsOutput.js'
+import { readOpsEnv, runConnected, type OpsCliDeps, type OpsConnection } from './opsConnection.js'
+import { errorMessage, EXIT_FAILURE } from './opsOutput.js'
 
 /**
  * 안건 운영 CLI `ops:vote`의 본체(vote-booth-ballot 스펙 §3.4, D12).
@@ -11,9 +11,6 @@ import { dbErrorLine, errorMessage, EXIT_FAILURE } from './opsOutput.js'
  * 일을 대신한다. 분기와 실행 순서는 모두 여기에 두고 env 판정·연결·출력·파일 읽기를 주입받는다. 진입점
  * (`voteAgendaMain.ts`)은 주입만 한다. 서버는 안건을 캐시하지 않으므로 서버가 떠 있는 동안 돌려도 된다.
  */
-type OpsEnvResult = ReturnType<typeof parseOpsEnv>
-type OpsEnv = Extract<OpsEnvResult, { ok: true }>['env']
-
 type VoteAgendaRepo = Pick<
   VoteRepository,
   | 'init'
@@ -25,19 +22,12 @@ type VoteAgendaRepo = Pick<
   | 'countBallots'
 >
 
-interface VoteAgendaConnection {
+interface VoteAgendaConnection extends OpsConnection {
   readonly repo: VoteAgendaRepo
-  /** 대상 DB 표시. 자격 증명을 싣지 않는다. */
-  readonly target: string
-  readonly close: () => Promise<void>
 }
 
-interface VoteAgendaCliDeps {
-  readonly parseEnv: () => OpsEnvResult
-  readonly connect: (env: OpsEnv) => Promise<VoteAgendaConnection>
+interface VoteAgendaCliDeps extends OpsCliDeps<VoteAgendaConnection> {
   readonly readFile: (path: string) => Promise<string>
-  readonly out: (line: string) => void
-  readonly err: (line: string) => void
 }
 
 /** 연결한 뒤 하위 명령이 쓰는 것. */
@@ -250,50 +240,24 @@ function execute(command: ReadyCommand, context: CommandContext): Promise<number
   }
 }
 
-/** 연결해서 명령을 실행하고 닫는다. 명령이 던지면 닫기 오류가 그 오류를 가리지 않게 한다. */
-async function runConnected(
-  command: ReadyCommand,
-  env: OpsEnv,
-  { connect, out, err }: VoteAgendaCliDeps,
+/**
+ * 하위 명령 하나를 실행하고 종료 코드를 돌려준다. 던지지 않는다 — DB 오류는 stderr 한 줄과 2다.
+ *
+ * 인자 → env → 안건 파일 → 연결 순서다. 앞에서 틀리면 뒤로 가지 않는다.
+ */
+export async function runVoteAgendaCli(
+  argv: readonly string[],
+  deps: VoteAgendaCliDeps,
 ): Promise<number> {
-  const { repo, target, close } = await connect(env)
-  let code: number
-  try {
-    err(`대상 DB: ${target}`)
-    code = await execute(command, { repo, out })
-  } catch (error) {
-    await close().catch(() => undefined)
-    throw error
-  }
-  await close()
-  return code
-}
-
-/** 인자 → env → 안건 파일 → 연결 순서다. 앞에서 틀리면 뒤로 가지 않는다. */
-async function runInOrder(argv: readonly string[], deps: VoteAgendaCliDeps): Promise<number> {
   const command = parseCommand(argv)
   if (command === null) {
     printLines(deps.err, USAGE)
     return EXIT_REJECTED
   }
-  const parsed = deps.parseEnv()
-  if (!parsed.ok) {
-    deps.err(`환경 변수가 없거나 잘못됐습니다: ${parsed.fields.join(', ')}`)
-    return EXIT_FAILURE
-  }
-  const ready = await prepare(command, deps)
-  return ready === null ? EXIT_REJECTED : runConnected(ready, parsed.env, deps)
-}
+  const env = readOpsEnv(deps)
+  if (env === null) return EXIT_FAILURE
 
-/** 하위 명령 하나를 실행하고 종료 코드를 돌려준다. 던지지 않는다 — DB 오류는 stderr 한 줄과 2다. */
-export async function runVoteAgendaCli(
-  argv: readonly string[],
-  deps: VoteAgendaCliDeps,
-): Promise<number> {
-  try {
-    return await runInOrder(argv, deps)
-  } catch (error) {
-    deps.err(dbErrorLine(error))
-    return EXIT_FAILURE
-  }
+  const ready = await prepare(command, deps)
+  if (ready === null) return EXIT_REJECTED
+  return runConnected(env, deps, ({ repo }) => execute(ready, { repo, out: deps.out }))
 }
