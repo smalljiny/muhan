@@ -6,6 +6,7 @@ import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { F_SET } from '../world/hexFlags.js'
 import { NO_FLAGS } from '../world/roomFixtures.testutil.js'
 import { buildHealthResult, buildInfoSheetResult } from '../ws/handlers/infoSheetCommand.js'
+import { statusMarkers } from './statusSheet.js'
 
 /**
  * 건강·정보 결과 조립 property — 임의 캐릭터 값·flags 비트 조합에서 조립 함수 결과가 늘
@@ -60,7 +61,9 @@ describe('buildHealthResult — 스키마 유효성', () => {
         vitalArb,
         intInRangeArb(-27, 227),
         (character, flags, charmed, hpMax, mpMax, defense) => {
-          const result = buildHealthResult({ character, flags, charmed, hpMax, mpMax, defense })
+          // 최면이면 만료 시각을 now(0)보다 뒤로 둔다.
+          const markers = statusMarkers(flags, charmed ? 1 : undefined, 0)
+          const result = buildHealthResult({ character, flags, markers, hpMax, mpMax, defense })
           expect(serverEventSchema.safeParse(result).success).toBe(true)
           expect(result.markers.charmed).toBe(charmed)
         },
@@ -83,7 +86,8 @@ describe('buildInfoSheetResult — 스키마 유효성', () => {
           itemCount: intInRangeArb(0, 400),
         }),
         (character, flags, values) => {
-          const result = buildInfoSheetResult({ character, flags, charmed: false, ...values })
+          const markers = statusMarkers(flags, undefined, 0)
+          const result = buildInfoSheetResult({ character, flags, markers, ...values })
           expect(serverEventSchema.safeParse(result).success).toBe(true)
           expect(result.expRemaining).toBeGreaterThanOrEqual(0)
         },

@@ -19,16 +19,33 @@ export const appraiseTraitSchema = z.enum([
   'noFemale',
 ])
 
-type AppraiseFields = {
-  category: string
-  weaponClass: string | null
-  dice: object | null
-  armor: number | null
-  traits: readonly z.infer<typeof appraiseTraitSchema>[]
-}
+const appraiseResultBaseSchema = z.strictObject({
+  type: z.literal('info:result'),
+  action: z.literal('appraise'),
+  item: z.string().min(1),
+  shotscur: z.int(),
+  category: z.enum([
+    'weapon',
+    'armor',
+    'potion',
+    'scroll',
+    'wand',
+    'container',
+    'key',
+    'light',
+    'misc',
+    'none',
+  ]),
+  weaponClass: z.enum(['sharp', 'thrust', 'blunt', 'pole', 'missile']).nullable(),
+  dice: z
+    .strictObject({ sdice: z.int(), ndice: z.int(), pdice: z.int(), adjustment: z.int() })
+    .nullable(),
+  armor: z.int().nullable(),
+  traits: z.array(appraiseTraitSchema).max(6),
+})
 
 // 무기 종류·주사위는 weapon일 때만, 방어력은 armor일 때만 값이 있다.
-function hasFieldsMatchingCategory(event: AppraiseFields): boolean {
+function hasFieldsMatchingCategory(event: z.infer<typeof appraiseResultBaseSchema>): boolean {
   const weapon = event.category === 'weapon'
   return (
     (event.weaponClass !== null) === weapon &&
@@ -38,38 +55,14 @@ function hasFieldsMatchingCategory(event: AppraiseFields): boolean {
 }
 
 // 특성은 중복 없이 enum 순서대로(엄격 오름차순) 싣는다.
-function hasTraitsInOrder(event: AppraiseFields): boolean {
+function hasTraitsInOrder(event: z.infer<typeof appraiseResultBaseSchema>): boolean {
   const order = appraiseTraitSchema.options
   return event.traits.every(
     (trait, i) => i === 0 || order.indexOf(event.traits[i - 1]!) < order.indexOf(trait),
   )
 }
 
-export const appraiseResultSchema = z
-  .strictObject({
-    type: z.literal('info:result'),
-    action: z.literal('appraise'),
-    item: z.string().min(1),
-    shotscur: z.int(),
-    category: z.enum([
-      'weapon',
-      'armor',
-      'potion',
-      'scroll',
-      'wand',
-      'container',
-      'key',
-      'light',
-      'misc',
-      'none',
-    ]),
-    weaponClass: z.enum(['sharp', 'thrust', 'blunt', 'pole', 'missile']).nullable(),
-    dice: z
-      .strictObject({ sdice: z.int(), ndice: z.int(), pdice: z.int(), adjustment: z.int() })
-      .nullable(),
-    armor: z.int().nullable(),
-    traits: z.array(appraiseTraitSchema).max(6),
-  })
+export const appraiseResultSchema = appraiseResultBaseSchema
   .refine(hasFieldsMatchingCategory, {
     path: ['category'],
     message: 'weaponClass·dice는 weapon에만, armor는 armor에만 값이 있다',

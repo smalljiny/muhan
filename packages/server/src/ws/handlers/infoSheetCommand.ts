@@ -19,6 +19,7 @@ import {
   healthExpGauge,
   knownSpellNames,
   statusMarkers,
+  type StatusMarkers,
 } from '../../info/statusSheet.js'
 import { carryState, purchaseInvCount } from '../../items/carryState.js'
 import { mprofic } from '../../magic/mprofic.js'
@@ -57,8 +58,8 @@ export interface StatusSheetSources {
   readonly character: Character
   /** `composeCharacterFlags(character, now)` 합성 flags. */
   readonly flags: string
-  /** 전투상태 `charmedUntil`로 판정한 최면 여부(`statusMarkers`, P4). */
-  readonly charmed: boolean
+  /** 상태 표지 — flags 비트 넷과 전투상태 `charmedUntil`로 판정한 최면(`statusMarkers`, P4). */
+  readonly markers: StatusMarkers
   readonly hpMax: number
   readonly mpMax: number
   /** `100 - computeAc` — 원본 `100 - armor`. */
@@ -85,7 +86,7 @@ function gatherSheetSources(
   return {
     character,
     flags,
-    charmed: statusMarkers(flags, charmedUntil, now).charmed,
+    markers: statusMarkers(flags, charmedUntil, now),
     hpMax: resolveEffectiveHpMax(character, now),
     mpMax: resolveEffectiveMpMax(character, now),
     defense: 100 - computeAc(buildStatContext(live, flags)),
@@ -94,7 +95,7 @@ function gatherSheetSources(
 
 /** 모은 값으로 건강 결과를 만든다(순수). 묘사는 저장값을 송출 정규화해 싣는다(title-description-commands). */
 export function buildHealthResult(sources: StatusSheetSources): HealthResult {
-  const { character, flags } = sources
+  const { character } = sources
   const gauge = healthExpGauge(character.class, character.level, character.experience)
   return {
     type: 'info:result',
@@ -102,8 +103,7 @@ export function buildHealthResult(sources: StatusSheetSources): HealthResult {
     name: character.name,
     level: character.level,
     class: character.class,
-    // flags 표지 넷은 statusMarkers로, 최면은 모을 때 판정한 값으로 덮는다.
-    markers: { ...statusMarkers(flags, undefined, 0), charmed: sources.charmed },
+    markers: sources.markers,
     hpCurrent: character.hpCurrent,
     hpMax: sources.hpMax,
     mpCurrent: character.mpCurrent,
