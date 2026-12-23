@@ -74,15 +74,15 @@ function prepare(deps: MailHandlerDeps, command: MailCommand, characterId: strin
   const room = deps.resolveRoom(characterId)
   if (live === undefined || room === undefined) return { ok: false, error: internalError(command) }
   const { store } = deps
+  const sender = { id: characterId, name: live.character.name }
   switch (command.type) {
     case 'mail:compose': {
       const { recipient } = command
       return gated(checkMailSendSync({ roomFlags: room.flags, recipient }), command, () =>
-        composeMail(store, recipient ?? ''),
+        composeMail(store, sender, recipient ?? ''),
       )
     }
     case 'mail:send': {
-      const sender = { id: characterId, name: live.character.name }
       const input = { recipient: command.recipient, lines: command.lines }
       return gated(
         checkMailSendSync({ roomFlags: room.flags, recipient: command.recipient }),

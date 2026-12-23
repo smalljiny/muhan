@@ -140,6 +140,9 @@ export function setupMail(options: MailSetupOptions = {}): MailHarness {
     countForRecipient: vi.fn<MailStore['countForRecipient']>((id) =>
       gated('countForRecipient', () => boxOf(id).length),
     ),
+    countFromSender: vi.fn<MailStore['countFromSender']>((id, senderId) =>
+      gated('countFromSender', () => boxOf(id).filter((l) => l.senderId === senderId).length),
+    ),
     deleteAllForRecipient: vi.fn<MailStore['deleteAllForRecipient']>((id) =>
       gated('deleteAllForRecipient', () => {
         boxes.set(id, [])

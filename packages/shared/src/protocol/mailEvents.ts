@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { containsForbiddenNameChars } from './chatText.js'
 import {
   MAILBOX_READ_LIMIT,
   MAIL_MAX_LINES,
@@ -17,9 +18,13 @@ import {
  * - `mail:waiting` — 접속 때 편지 알림(`player.c:251-253`).
  */
 
-/** 편지 한 통의 표시 뷰 — 보낸이 이름, 보낸 시각(epoch ms), 본문 1~40줄. */
+/** 편지 한 통의 표시 뷰 — 보낸이 이름(이름 금지 문자 없음), 보낸 시각(epoch ms), 본문 1~40줄. */
 export const mailLetterViewSchema = z.strictObject({
-  sender: z.string().min(1).max(MAIL_RECIPIENT_MAX),
+  sender: z
+    .string()
+    .min(1)
+    .max(MAIL_RECIPIENT_MAX)
+    .refine((name) => !containsForbiddenNameChars(name), '이름에 금지 문자가 있다'),
   sentAt: z.int().min(0),
   lines: z.array(mailLineSchema).min(1).max(MAIL_MAX_LINES),
 })
