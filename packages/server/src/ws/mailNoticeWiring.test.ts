@@ -6,11 +6,11 @@ import type { LiveCharacter } from '../world/liveCharacterRegistry.js'
 import type { MailStore } from '../mail/mailStore.js'
 import type { StoredMemo } from '../memo/memoStore.js'
 import { fakeMemoStore } from './handlers/memo.testutil.js'
+import { withEntryWirings } from './liveWorldEntryWiring.js'
 import type { LiveWorldWiring } from './liveWorldWiring.js'
 import { withMailNotice } from './mailNoticeWiring.js'
 import { createSendToCharacter } from './roomChannelPortAssembly.js'
 import type { SessionBinding } from './sessionRegistry.js'
-import { withWorldNotices } from './worldNoticeWiring.js'
 
 /**
  * 접속 편지 알림 감싸기(post-office-mail D5, 원본 `init_ply` `player.c:251-253`) — 새 배치에서 우편함이
@@ -257,10 +257,10 @@ describe('withMailNotice — 참조 보존', () => {
   })
 })
 
-describe('withWorldNotices — 편지 알림 적용', () => {
+describe('withEntryWirings — 편지 알림 적용', () => {
   it('새 배치 + 편지 있음이면 입장 공지와 함께 본인에게 mail:waiting 1회가 간다', async () => {
     const s = setup([ch('a')])
-    const wrapped = withWorldNotices(s.wiring)
+    const wrapped = withEntryWirings(s.wiring)
 
     wrapped.liveWorldBinding.entry.place(live(ch('n', { class: 3 })))
     s.pending.resolve(true)
@@ -270,9 +270,9 @@ describe('withWorldNotices — 편지 알림 적용', () => {
     expect(waiting(s.received)).toEqual([{ id: 'n', event: { type: 'mail:waiting' } }])
   })
 
-  it('mailStore가 없으면 withWorldNotices는 편지 조회 없이 입장 공지만 보낸다', async () => {
+  it('mailStore가 없으면 withEntryWirings는 편지 조회 없이 입장 공지만 보낸다', async () => {
     const s = setup([ch('a')], { withStore: false })
-    const wrapped = withWorldNotices(s.wiring)
+    const wrapped = withEntryWirings(s.wiring)
     wrapped.liveWorldBinding.entry.place(live(ch('n', { class: 3 })))
     await flush()
     expect(s.hasLetters).not.toHaveBeenCalled()

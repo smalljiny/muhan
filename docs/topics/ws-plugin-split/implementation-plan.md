@@ -65,22 +65,23 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
 
 ## Story List
 
-### [ ] Story 1: 순서를 지키는 테스트
+### [x] Story 1: 순서를 지키는 테스트
 
 - **Type**: tdd
 - **Goal**: 옮기다 깨지기 쉬운 순서 다섯 가지를 테스트가 지킨다(G3).
 - **Tasks**:
-  - [ ] T1.1 — Map each ordering rule to the tests that guard it
+  - [x] T1.1 — Map each ordering rule to the tests that guard it
     - O1~O5마다 지키는 기존 테스트의 파일과 이름을 표로 적는다. 테스트가 정말 지키는지는 순서를 잠시 어긋나게 해 실패하는 것으로 본다.
-  - [ ] T1.2 — Add tests for the rules that no test guards
+  - [x] T1.2 — Add tests for the rules that no test guards
     - 표에서 빈 칸인 것만 더한다. 지금 제품 코드에서 통과해야 한다. 소켓을 흉내 내어 보기 어려운 것은 더하지 않고 까닭을 표에 적는다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] O1~O5의 표가 로컬 폴더에 있고, 칸마다 지키는 테스트나 더하지 않은 까닭이 있다
-  - [ ] 표의 테스트마다 순서를 어긋나게 했을 때 실패한 기록이 로컬 폴더에 있다
-  - [ ] 더할 테스트가 없으면 이 Story는 커밋하지 않고 표만 보고한다
-  - [ ] 제품 코드가 바뀌지 않았다(`git diff --name-only HEAD -- packages/server/src ':!*.test.ts' ':!*.testutil.ts'` 출력 0줄)
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] O1~O5의 표가 로컬 폴더에 있고, 칸마다 지키는 테스트나 더하지 않은 까닭이 있다
+  - [x] 표의 테스트마다 순서를 어긋나게 했을 때 실패한 기록이 로컬 폴더에 있다
+  - [x] 더할 테스트가 없으면 이 Story는 커밋하지 않고 표만 보고한다
+  - [x] 제품 코드가 바뀌지 않았다(`git diff --name-only HEAD -- packages/server/src ':!*.test.ts' ':!*.testutil.ts'` 출력 0줄)
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 530760c21121ff8b69e54ff611b28ef63115aab4
 - **Commit**: `test(server): 게임 소켓 연결의 처리 순서를 테스트로 고정한다`
   ```
   Refs #329
