@@ -14,6 +14,9 @@ const LIMIT_MS = 400
 const READ_BLOCK_MS = 1_300
 const WRITE_BLOCK_MS = 600
 
+/** mongod와 Node의 시계 차이. 막은 시간을 다 기다렸는지 볼 때 뺀다. 빼고도 쓰기의 하한은 읽기 제한보다 길다. */
+const CLOCK_SLACK_MS = 50
+
 const READ_COMMANDS = ['find', 'aggregate']
 const WRITE_COMMANDS = ['insert', 'update', 'delete']
 
@@ -51,6 +54,8 @@ describe('FamilyRepository 읽기 제한 (integration)', () => {
   let db: Db
   let limited: FamilyRepository
   let checkedOut = 0
+  /** 동시에 빌린 연결의 최댓값. 이벤트로 적어 두므로 그 순간을 놓치지 않는다. */
+  let peakCheckedOut = 0
   let poolCleared = 0
 
   /** 그 명령들의 응답을 늦춘다. 횟수를 주지 않으면 끌 때까지 모두 늦춘다. */
@@ -68,9 +73,29 @@ describe('FamilyRepository 읽기 제한 (integration)', () => {
   const waitForCheckedOut = (count: number) =>
     vi.waitFor(() => expect(checkedOut).toBe(count), { timeout: 800, interval: 5 })
 
+  /**
+   * 쉬는 연결을 그 수만큼 만들어 두고 최댓값을 다시 센다. 연결을 맺는 시간이 읽기 제한에 들지 않게 한다. 느린
+   * 환경에서 앞의 ping이 끝난 연결을 뒤의 ping이 다시 쓰면 수가 모자라므로, 동시에 빌릴 때까지 되풀이한다.
+   */
+  const warmPool = async (count: number) => {
+    await blockReplies(['ping'], 50)
+    await vi.waitFor(
+      async () => {
+        peakCheckedOut = 0
+        await Promise.all(Array.from({ length: count }, () => db.command({ ping: 1 })))
+        expect(peakCheckedOut).toBe(count)
+      },
+      { timeout: 3_000, interval: 5 },
+    )
+    peakCheckedOut = 0
+  }
+
   beforeAll(async () => {
     harness = await createMongoTestDb('muhan_family_timeout_test', { enableTestCommands: true })
-    harness.client.on('connectionCheckedOut', () => (checkedOut += 1))
+    harness.client.on('connectionCheckedOut', () => {
+      checkedOut += 1
+      peakCheckedOut = Math.max(peakCheckedOut, checkedOut)
+    })
     harness.client.on('connectionCheckedIn', () => (checkedOut -= 1))
     harness.client.on('connectionPoolCleared', () => (poolCleared += 1))
     db = harness.db
@@ -99,13 +124,13 @@ describe('FamilyRepository 읽기 제한 (integration)', () => {
 
   describe('응답이 오지 않을 때', () => {
     it('읽기 여덟이 저마다 제한 시간 뒤 오류로 끝나고 연결을 돌려준다', async () => {
+      // `countMemberships`만 집계 둘을 함께 보낸다.
+      const connections = READS.length + 1
+      await warmPool(connections)
       await blockReplies(READ_COMMANDS, READ_BLOCK_MS)
       expect(checkedOut).toBe(0)
 
-      const pending = READS.map(([, read]) => measure(() => read(limited)))
-      // `countMemberships`만 집계 둘을 함께 보낸다.
-      await waitForCheckedOut(READS.length + 1)
-      const outcomes = await Promise.all(pending)
+      const outcomes = await Promise.all(READS.map(([, read]) => measure(() => read(limited))))
 
       const results = outcomes.map(({ error, elapsedMs }, index) => ({
         read: READS[index]?.[0],
@@ -113,22 +138,24 @@ describe('FamilyRepository 읽기 제한 (integration)', () => {
         beforeReply: elapsedMs < READ_BLOCK_MS,
       }))
       expect(results).toEqual(READS.map(([read]) => ({ read, timedOut: true, beforeReply: true })))
+      expect(peakCheckedOut).toBe(connections)
       await waitForCheckedOut(0)
     })
 
     it('한 읽기가 끊겨도 같은 클라이언트에서 돌던 다른 읽기는 정상으로 끝난다', async () => {
+      await warmPool(2)
       await blockReplies(READ_COMMANDS, READ_BLOCK_MS)
       const other = measure(() => new FamilyRepository(db).getFamily(1))
       const cut = measure(() => limited.findMembership('char-a'))
-      await waitForCheckedOut(2)
 
       expect((await cut).error).toBeInstanceOf(MongoOperationTimeoutError)
+      expect(peakCheckedOut).toBe(2)
       // 다른 읽기는 아직 연결을 잡고 응답을 기다린다.
       await waitForCheckedOut(1)
 
       const { value, elapsedMs } = await other
       expect(value).toEqual(FAMILY)
-      expect(elapsedMs).toBeGreaterThanOrEqual(READ_BLOCK_MS)
+      expect(elapsedMs).toBeGreaterThanOrEqual(READ_BLOCK_MS - CLOCK_SLACK_MS)
       // 풀이 비워지면 드라이버가 다시 읽어 성공할 수 있으므로 결과만으로는 모른다.
       expect(poolCleared).toBe(0)
       await waitForCheckedOut(0)
@@ -187,7 +214,9 @@ describe('FamilyRepository 읽기 제한 (integration)', () => {
       undefined,
       undefined,
     ])
-    for (const { elapsedMs } of writes) expect(elapsedMs).toBeGreaterThanOrEqual(WRITE_BLOCK_MS)
+    for (const { elapsedMs } of writes) {
+      expect(elapsedMs).toBeGreaterThanOrEqual(WRITE_BLOCK_MS - CLOCK_SLACK_MS)
+    }
 
     expect((await limited.findMembership('char-d'))?.status).toBe('applicant')
     expect((await limited.findMembership('char-b'))?.status).toBe('member')
