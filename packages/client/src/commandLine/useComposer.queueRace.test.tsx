@@ -52,7 +52,12 @@ function setup() {
   function Host() {
     const events = useSyncExternalStore(log.subscribe, log.getSnapshot)
     const composer = useComposer({ events, resetKey: 'ready', send: ignore, notice: ignore })
-    const submitLine = useCommandQueue({ aliases: ALIASES, active: !composer.active, run })
+    const submitLine = useCommandQueue({
+      aliases: ALIASES,
+      active: !composer.active,
+      onAccept: ignore,
+      run,
+    })
     useLayoutEffect(() => {
       submit = submitLine
     }, [submitLine])

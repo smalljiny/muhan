@@ -1,38 +1,136 @@
 // 화면의 조작을 WsClient 송신으로 잇는 콜백 묶음. client가 같으면 같은 객체다.
-// 대부분 송신 성공 여부를 버린다 — 실패는 WsClient가 스냅샷 errors에 기록한다. say와 cast는 그대로 돌려주어
-// 폼이 초안을 남기고 실패 문구를 보인다.
+// 모든 콜백이 송신 성공 여부를 돌려준다. 말과 주문 폼만 이 값으로 초안을 남기고 실패 문구를 보이고, 나머지 실패는
+// WsClient가 스냅샷 errors에 기록한다.
+// 보내기에 성공하면 같은 일을 하는 명령 글을 로그에 남긴다. 프레임은 id로 지목하고, 글은 누른 순간의 목록에서 만든다.
+// 목록에서 찾지 못한 대상은 보내기만 한다.
 import { useMemo } from 'react'
 import type { ItemUseVerb } from 'shared'
 
+import {
+  castCommandText,
+  exitCommandText,
+  PLAIN_COMMAND_TEXT,
+  sayCommandText,
+  setWimpyCommandText,
+  targetCommandText,
+  type TargetVerb,
+} from './commandLine/commandText'
 import type { CastTarget, WsClient } from './transport/wsClient'
 
-// 소지품 패널의 종류별 사용 버튼이 보내는 명령. 막대는 원본 `사용` 명령(item:use)으로 보내 서버가 zap에 넘긴다
+interface ItemUse {
+  readonly verb: TargetVerb
+  readonly send: (client: WsClient, objectId: string) => boolean
+}
+
+// 소지품 패널의 종류별 사용 버튼. 막대는 원본 `사용` 명령(item:use)으로 보내 서버가 zap에 넘긴다
 // (command9.c:540 위임).
-const USE_SENDERS: Readonly<Record<ItemUseVerb, (client: WsClient, objectId: string) => boolean>> =
-  {
-    drink: (client, objectId) => client.drinkItem(objectId),
-    read: (client, objectId) => client.readItem(objectId),
-    zap: (client, objectId) => client.useItem(objectId),
+const ITEM_USES: Readonly<Record<ItemUseVerb, ItemUse>> = {
+  drink: { verb: '마셔', send: (client, objectId) => client.drinkItem(objectId) },
+  read: { verb: '읽어', send: (client, objectId) => client.readItem(objectId) },
+  zap: { verb: '사용', send: (client, objectId) => client.useItem(objectId) },
+}
+
+interface Picked {
+  readonly names: readonly string[]
+  readonly index: number
+}
+
+/** 목록의 이름과 고른 것의 자리. 목록을 아직 받지 않았거나 고른 것이 없으면 자리는 -1이다. */
+function pick<T extends { readonly name: string }>(
+  items: readonly T[] | undefined,
+  isPicked: (item: T) => boolean,
+): Picked {
+  const list = items ?? []
+  return { names: list.map(({ name }) => name), index: list.findIndex(isPicked) }
+}
+
+function pickCreature(client: WsClient, instanceId: string): Picked {
+  return pick(client.getSnapshot().room?.creatures, (it) => it.instanceId === instanceId)
+}
+
+function pickCarried(client: WsClient, objectId: string): Picked {
+  const carried = client.getSnapshot().inventory?.filter(({ equipped }) => !equipped)
+  return pick(carried, ({ id }) => id === objectId)
+}
+
+/** 착용한 장비. 서버가 벗을 것을 슬롯 번호 순서로 찾으므로 받은 순서가 아니라 그 순서로 센다. */
+function pickWorn(client: WsClient, objectId: string): Picked {
+  const worn = (client.getSnapshot().inventory ?? [])
+    .filter(({ equipped }) => equipped)
+    .sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0))
+  return pick(worn, ({ id }) => id === objectId)
+}
+
+function castText(client: WsClient, spell: string, target: CastTarget): string | null {
+  switch (target.kind) {
+    case 'self':
+      return castCommandText(spell)
+    case 'creature':
+      return castCommandText(spell, pickCreature(client, target.instanceId))
+    case 'player': {
+      // 서버가 본인도 번호에 세므로 본인을 빼지 않는다.
+      const { characterId } = target
+      const { room } = client.getSnapshot()
+      return castCommandText(
+        spell,
+        pick(room?.occupants, (it) => it.characterId === characterId),
+      )
+    }
   }
+}
+
+function targetText(verb: TargetVerb, { names, index }: Picked): string | null {
+  return targetCommandText(verb, names, index)
+}
 
 function createGameActions(client: WsClient) {
+  // 글은 인자로 먼저 만들어진다. 보낸 뒤에는 목록이 바뀌었을 수 있다.
+  const sendLogged = (text: string | null, send: () => boolean): boolean => {
+    const sent = send()
+    if (sent && text !== null) client.logCommand(text)
+    return sent
+  }
+
   return {
-    move: (direction: string) => client.move(direction),
-    attack: (instanceId: string) => client.attack(instanceId),
-    getItem: (instanceId: string) => client.getItem(instanceId),
-    dropItem: (objectId: string) => client.dropItem(objectId),
-    removeItem: (objectId: string) => client.removeItem(objectId),
-    activateItem: (verb: ItemUseVerb, objectId: string) => USE_SENDERS[verb](client, objectId),
-    train: () => client.train(),
-    listInventory: () => client.listInventory(),
-    flee: () => client.flee(),
-    hide: () => client.hide(),
-    upDmg: () => client.upDmg(),
+    move: (direction: string) => {
+      const exits = client.getSnapshot().room?.exits ?? []
+      return sendLogged(exitCommandText(exits, exits.indexOf(direction)), () =>
+        client.move(direction),
+      )
+    },
+    attack: (instanceId: string) =>
+      sendLogged(targetText('공격', pickCreature(client, instanceId)), () =>
+        client.attack(instanceId),
+      ),
+    getItem: (instanceId: string) => {
+      const items = client.getSnapshot().room?.items
+      const picked = pick(items, (it) => it.instanceId === instanceId)
+      return sendLogged(targetText('주워', picked), () => client.getItem(instanceId))
+    },
+    dropItem: (objectId: string) =>
+      sendLogged(targetText('버려', pickCarried(client, objectId)), () =>
+        client.dropItem(objectId),
+      ),
+    removeItem: (objectId: string) =>
+      sendLogged(targetText('벗어', pickWorn(client, objectId)), () => client.removeItem(objectId)),
+    activateItem: (use: ItemUseVerb, objectId: string) => {
+      const { verb, send } = ITEM_USES[use]
+      return sendLogged(targetText(verb, pickCarried(client, objectId)), () =>
+        send(client, objectId),
+      )
+    },
+    train: () => sendLogged(PLAIN_COMMAND_TEXT.train, () => client.train()),
+    listInventory: () => sendLogged(PLAIN_COMMAND_TEXT.listInventory, () => client.listInventory()),
+    flee: () => sendLogged(PLAIN_COMMAND_TEXT.flee, () => client.flee()),
+    hide: () => sendLogged(PLAIN_COMMAND_TEXT.hide, () => client.hide()),
+    upDmg: () => sendLogged(PLAIN_COMMAND_TEXT.upDmg, () => client.upDmg()),
     // 폼이 다루는 설정은 도망수치뿐이다.
-    setWimpy: (value?: number) => client.setOption('wimpy', value),
-    clearWimpy: () => client.clearOption('wimpy'),
-    say: (text: string) => client.say(text),
-    cast: (spell: string, target: CastTarget) => client.cast(spell, target),
+    setWimpy: (value?: number) =>
+      sendLogged(setWimpyCommandText(value), () => client.setOption('wimpy', value)),
+    clearWimpy: () => sendLogged(PLAIN_COMMAND_TEXT.clearWimpy, () => client.clearOption('wimpy')),
+    say: (text: string) => sendLogged(sayCommandText(text), () => client.say(text)),
+    cast: (spell: string, target: CastTarget) =>
+      sendLogged(castText(client, spell, target), () => client.cast(spell, target)),
   }
 }
 

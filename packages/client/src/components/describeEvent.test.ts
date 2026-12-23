@@ -4,6 +4,7 @@ import type { ServerEvent } from 'shared'
 import { makeRoom, roomEvent } from '../test/roomFixtures.testutil'
 import { unworded } from '../test/serverEventSamples.testutil'
 import { describeEvent } from './describeEvent'
+import { logCategoryOf } from './logCategory'
 
 describe('describeEvent', () => {
   afterEach(() => {
@@ -192,22 +193,25 @@ describe('describeEvent chat:said', () => {
     }
   }
 
-  it('summarizes the say channel as "[말] <speakerName>: <text>"', () => {
-    expect(describeEvent(chatSaid())).toBe('[말] 가람: 안녕')
+  it('summarizes the say channel as "<speakerName>: <text>"', () => {
+    expect(describeEvent(chatSaid())).toBe('가람: 안녕')
+    expect(logCategoryOf(chatSaid(), null).label).toBe('말')
   })
 
   it.each([
     ['yell', '외침'],
     ['broadcast', '잡담'],
     ['pose', '표현'],
-  ] as const)('prefixes the %s channel with its Korean label %s', (channel, label) => {
-    expect(describeEvent(chatSaid({ channel, text: '모두 들어라' }))).toBe(
-      `[${label}] 가람: 모두 들어라`,
-    )
+  ] as const)('leaves the %s channel to the category label %s', (channel, label) => {
+    const event = chatSaid({ channel, text: '모두 들어라' })
+    expect(describeEvent(event)).toBe('가람: 모두 들어라')
+    expect(logCategoryOf(event, null).label).toBe(label)
   })
 
   it('renders the summary for the speaker too (self speech is not distinguished)', () => {
-    expect(describeEvent(chatSaid({ speakerCharacterId: 'c1' }), 'c1')).toBe('[말] 가람: 안녕')
+    const event = chatSaid({ speakerCharacterId: 'c1' })
+    expect(describeEvent(event, 'c1')).toBe('가람: 안녕')
+    expect(logCategoryOf(event, 'c1').label).toBe('말')
   })
 })
 

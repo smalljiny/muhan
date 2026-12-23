@@ -12,7 +12,8 @@
 // world:room 제외) 처리 뒤 지우고,
 // sticky 오류(unauthorized·forbidden)는 새 transient 오류로 덮어쓰지 않고 dismissError()로만 지운다.
 // 줄임말 표(aliases)는 진입·재개 때 비운 뒤 alias:list{sync}로 다시 받고, alias:table마다 통째로 교체된다.
-// 로그 상한: events는 seq를 매긴 최근 EVENT_LOG_LIMIT건, errors는 최근 TRANSPORT_ERROR_LIMIT건만 유지한다.
+// 명령 기록(commands)은 logCommand가 적은 글이다. 보내지 않고 로그에만 남기며, 이벤트와 같은 번호를 이어 써 순서를 잇는다.
+// 로그 상한: events와 commands는 seq를 매긴 최근 EVENT_LOG_LIMIT건씩, errors는 최근 TRANSPORT_ERROR_LIMIT건만 유지한다.
 
 import {
   clientCommandSchema,
@@ -33,7 +34,7 @@ import { clearsTransientErrorOn, isStickyError } from './errorLifetime.js'
 import { insertAt, removeById, replaceById, type InventoryState } from './inventoryState.js'
 import { applyPresence } from './presence.js'
 
-/** 스냅샷 events가 유지하는 최근 수신 이벤트 건수 상한. */
+/** 스냅샷 events와 commands가 저마다 유지하는 최근 건수 상한. */
 export const EVENT_LOG_LIMIT = 200
 
 /** 스냅샷 errors가 유지하는 최근 전송 오류 건수 상한. */
@@ -52,6 +53,7 @@ const SOCKET_OPEN = 1
 
 /**
  * 기록된 수신 이벤트 — seq는 WsClient 인스턴스 단위로 0부터 단조 증가하며 재연결에도 이어진다.
+ * 명령 기록과 번호를 함께 써서 이웃한 이벤트의 번호가 건너뛸 수 있다.
  * 상한으로 앞 항목이 빠져도 남은 항목의 seq·참조는 바뀌지 않아 렌더 키로 쓸 수 있다.
  */
 export interface LoggedEvent {
@@ -62,6 +64,12 @@ export interface LoggedEvent {
    * 받은 방이 처음이거나 다른 이벤트면 없다.
    */
   readonly previousRoom?: Pick<RoomState, 'roomId' | 'obscured'>
+}
+
+/** 로그에 남긴 내 명령. seq는 LoggedEvent와 같은 번호를 이어 써서 번호 순서가 곧 로그의 순서다. */
+export interface LoggedCommand {
+  readonly seq: number
+  readonly text: string
 }
 
 /** 연결 라이프사이클 상태. ready = echo 가능(session:entered/resumed 도달). */
@@ -139,8 +147,8 @@ export type WsError =
 /**
  * 불변 스냅샷 — 변경이 있을 때만 새 객체로 재할당해 참조 안정성을 보장한다.
  *
- * 층 경계: **최상위**는 전송 라이프사이클(`status`·`events`·`errors`)과 서버가 확정해 준 월드
- * 스냅샷(`room`)이고, **`session`**은 command 상태 도달까지의 진입 대화 서브상태다(`phase`·
+ * 층 경계: **최상위**는 전송 라이프사이클(`status`·`events`·`errors`), 내 명령 기록(`commands`), 서버가 확정해 준
+ * 월드 스냅샷(`room`)이고, **`session`**은 command 상태 도달까지의 진입 대화 서브상태다(`phase`·
  * `characterList`·`activePrompt`·`lastError`·`characterId` — 전부 핸드셰이크 산출물).
  * 후속 월드 상태(스탯·인벤·채팅)는 `session`이 아니라 최상위에 놓거나 최상위 `world` 그룹으로
  * 묶는다 — 진입 대화가 아니라 서버가 기준인 상태이기 때문이다.
@@ -152,6 +160,11 @@ export interface WsClientSnapshot {
    * connect·disconnect·reconnect로 초기화되지 않는다(로그도 비우지 않는다).
    */
   events: readonly LoggedEvent[]
+  /**
+   * logCommand로 적은 최근 EVENT_LOG_LIMIT건(적은 순서). events가 상한에 차서 앞이 빠지면 남은 첫 이벤트보다
+   * 앞선 명령도 빠진다. 결과 없는 명령이 로그 앞에 몰리지 않게 한다. events처럼 재연결로 비우지 않는다.
+   */
+  commands: readonly LoggedCommand[]
   /** 최근 TRANSPORT_ERROR_LIMIT건의 전송 오류(들어온 순서). */
   errors: readonly WsError[]
   session: SessionState
@@ -189,16 +202,27 @@ export interface WsClientOptions {
 
 const defaultSocketFactory: SocketFactory = (url) => new WebSocket(url)
 
+/** firstSeq보다 앞선 명령을 뺀다. 뺄 것이 없으면 같은 참조를 돌려줘 로그를 다시 계산하지 않게 한다. */
+function commandsFrom(
+  commands: readonly LoggedCommand[],
+  firstSeq: number,
+): readonly LoggedCommand[] {
+  const first = commands[0]
+  if (first === undefined || first.seq > firstSeq) return commands
+  return commands.filter(({ seq }) => seq > firstSeq)
+}
+
 export class WsClient {
   private readonly url: string
   private readonly socketFactory: SocketFactory
   private socket: SocketLike | null = null
   private listeners: readonly (() => void)[] = []
-  /** 다음 기록 이벤트에 매길 seq — 인스턴스 수명 동안 단조 증가한다. */
+  /** 다음에 기록할 이벤트나 명령에 매길 seq — 인스턴스 수명 동안 단조 증가한다. */
   private nextSeq = 0
   private snapshot: WsClientSnapshot = {
     status: 'disconnected',
     events: [],
+    commands: [],
     errors: [],
     session: {
       phase: 'connecting',
@@ -315,6 +339,16 @@ export class WsClient {
    */
   rejectLocally(message: string): void {
     this.applyError({ code: 'rule_rejected', message })
+  }
+
+  /** 내가 한 명령을 로그에 남긴다. 보내지 않고 글을 고치지도 않는다. 무엇을 언제 남길지는 호출자가 정한다. */
+  logCommand(text: string): void {
+    const logged: LoggedCommand = { seq: this.nextSeq++, text }
+    this.snapshot = {
+      ...this.snapshot,
+      commands: appendBounded(this.snapshot.commands, logged, EVENT_LOG_LIMIT),
+    }
+    this.notify()
   }
 
   /** 캐릭터 선택 명령 송신. send 검증 경로를 재사용하며, characterId min(1) 위반은 차단된다. */
@@ -608,15 +642,18 @@ export class WsClient {
   }
 
   private recordEvent(event: ServerEvent): void {
-    const { room, events } = this.snapshot
+    const { room, events, commands } = this.snapshot
     const seq = this.nextSeq++
     const logged: LoggedEvent =
       event.type === 'world:room' && room !== null
         ? { seq, event, previousRoom: { roomId: room.roomId, obscured: room.obscured } }
         : { seq, event }
+    const nextEvents = appendBounded(events, logged, EVENT_LOG_LIMIT)
+    const dropped = events.length === EVENT_LOG_LIMIT
     this.snapshot = {
       ...this.snapshot,
-      events: appendBounded(events, logged, EVENT_LOG_LIMIT),
+      events: nextEvents,
+      commands: dropped ? commandsFrom(commands, nextEvents[0]?.seq ?? seq) : commands,
     }
     this.notify()
   }

@@ -121,10 +121,10 @@ describe('App 로그 하나', () => {
     text: '반가워',
   }
 
-  const ATTACKED_TEXT = '[전투] 당신 → 생쥐 · 피해 5'
+  const ATTACKED_TEXT = '당신 → 생쥐 · 피해 5'
   const MAGIC_CAST_TEXT = '당신은 화염 주문을 자신에게 겁니다. 주술이 7만큼의 피해를 주었습니다.'
   const GOT_GOLD_TEXT = '당신은 37냥을 줍습니다. 당신은 이제 537냥을 갖고 있습니다.'
-  const CHAT_SAID_TEXT = '[말] 가람: 반가워'
+  const CHAT_SAID_TEXT = /^말 가람: 반가워$/
 
   it('전투와 그 밖의 이벤트를 한 로그에 받은 순서로 한 번씩 그리고 탭으로 가른다', async () => {
     const user = userEvent.setup()

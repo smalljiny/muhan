@@ -40,7 +40,8 @@ describe('GameLog memoized rows', () => {
     const added = unworded('넷')
     rerender(<GameLog events={[...events, { seq: 3, event: added }]} />)
 
-    expect(callsFor(added)).toBe(1)
+    // 마지막으로 보이는 줄을 찾을 때 한 번, 줄을 그릴 때 한 번이다.
+    expect(callsFor(added)).toBe(2)
     for (const event of initial) {
       expect(callsFor(event)).toBe(0)
     }

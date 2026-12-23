@@ -865,7 +865,7 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
   지운다(`creature.c:400-413`). 같은 방의 다른 몬스터는 사망자를 계속 적으로 기억한다 — 부활한 플레이어가 그
   방에 돌아오면 다시 공격하고, 그 몬스터를 잡으면 사망 전 누적 피해가 보상에 포함된다. 죽인 몬스터를 다시 잡으면
   보상은 부활 이후 피해만으로 계산된다.
-- **PvP 출력은 `[전투]` 한 줄 요약(의도된 차이)**: 원본은 사람 대상 공격마다 문장을 낸다(대상 "%M%j 당신을 공격합니다!"·"당신은 %M에게서 %d 만큼의 피해를 입었습니다.", 방 "%M%j %M%j 공격합니다!", 공격자 "당신은 %M%j 죽였습니다." 등, 다중공격은 타격마다). 포트는 `combat:pvpAttacked`·`combat:pvpReceived`·`combat:pvpObserved`를 기존 근접 전투 이벤트(`combat:attacked`·`combat:observed`·`combat:round`)와 같은 `[전투] <행위자> → <대상>` 한 줄 요약으로 그린다. 로그의 전투 줄 표기를 하나로 맞추고 타격별 문장과 집계 한 줄의 대응 문제를 피하려는 것이다.
+- **PvP 출력은 한 줄 요약(의도된 차이)**: 원본은 사람 대상 공격마다 문장을 낸다(대상 "%M%j 당신을 공격합니다!"·"당신은 %M에게서 %d 만큼의 피해를 입었습니다.", 방 "%M%j %M%j 공격합니다!", 공격자 "당신은 %M%j 죽였습니다." 등, 다중공격은 타격마다). 포트는 `combat:pvpAttacked`·`combat:pvpReceived`·`combat:pvpObserved`를 기존 근접 전투 이벤트(`combat:attacked`·`combat:observed`·`combat:round`)와 같은 `<행위자> → <대상>` 한 줄 요약으로 그린다. 로그의 전투 줄 표기를 하나로 맞추고 타격별 문장과 집계 한 줄의 대응 문제를 피하려는 것이다.
 - **피해자 3인칭 문장 생략(의도된 차이)**: 원본은 피해자가 `broadcast_rom`의 3인칭 문장(치명타·무기 떨굼·피해)과 2인칭 문장을 모두 받는다. 포트의 피해자 이벤트는 `attacks[]`에 치명타·떨굼·피해량을 모두 싣고 요약 한 줄(`피격 N`·`피격 빗나감`·`무기 떨굼`·`사망`)로 대신한다. 관찰자(`broadcast_rom2`)는 공격자·피해자를 제외한다.
 - **은신·투명 해제 위치**: 사람 지목 공격은 PvP 게이트 앞에서 은신·투명이 풀리고 기본 쿨다운이 소모된다(원본 :130-145 → :175-201 순서). 자기·짧은 질의 거부는 그 앞이라 해제·쿨다운이 없다.
 - **세션 종결 시 적대 정리 시점(오라클보다 이르다)**: 오라클 `clear_enm_crt`는 활성 몬스터만 돌고, 비활성 방의
@@ -1040,7 +1040,7 @@ PvP 게이트 개방(#248, `pvp-gate-opening`)의 결정이다.
 | D13 관찰자 수신 범위: 공격자·피해자 제외, subjectIds로 피해자를 못 보는 관찰자 제외 | 원본 `broadcast_rom2`(공격자·대상 제외)와 포트 투명 필터 관례. 원본 `broadcast_rom` 문장을 피해자도 받던 부분은 피해자 전용 이벤트의 `attacks[]`가 같은 정보를 싣는다 |
 | D14 조립 위치: ws/pvpWiring.ts + assembleCombatCommands 한 줄, liveWorldWiring.ts 불변 | wiring이 800줄 상한에 닿았다. `assembleCombatCommands`가 이미 `moveDeps`·`deathSeams`를 받는다 |
 | D15 PROTOCOL_VERSION: develop의 현재 값보다 하나 올린다(41) | 서버 이벤트 유니온에 세 갈래가 생긴다. 진행 중인 다른 토픽과 충돌하면 나중에 병합하는 쪽이 한 번 더 올린다 |
-| D17 클라이언트 출력 형식: 세 이벤트 모두 [전투] 한 줄 요약. 원본 문장은 쓰지 않는다 | 전투 로그 패널의 근접 전투 이벤트(`combat:attacked`·`combat:observed`·`combat:round`)가 모두 요약 형식이다. 원본 문장을 섞으면 같은 패널에서 표기가 갈리고, 타격별 문장과 집계 한 줄이 대응하지 않는다 |
+| D17 클라이언트 출력 형식: 세 이벤트 모두 한 줄 요약. 원본 문장은 쓰지 않는다 | 전투 로그 패널의 근접 전투 이벤트(`combat:attacked`·`combat:observed`·`combat:round`)가 모두 요약 형식이다. 원본 문장을 섞으면 같은 패널에서 표기가 갈리고, 타격별 문장과 집계 한 줄이 대응하지 않는다 |
 | D18 사망 갈래 실패 순서: 공격자 재조회(internal)·송신 실패와 무관하게 피해자 notifyPlayerDeath를 항상 실행 | 피해자 HP는 이미 1 미만이다. seam을 건너뛰면 사망 처리 없이 방에 남는다. 관찰자 전송의 "공격자 쪽 실패가 방 갱신을 막지 않는다"와 같은 원칙이다 |
 | P1 wireAttackSchema 위치: protocol/wireAttack.ts로 옮기고 events.ts가 import 뒤 다시 export | `pvpEvents.ts`와 `events.ts`가 서로 import하면 순환이 되어 모듈 최상위 `z.array(wireAttackSchema)`가 초기화 전 바인딩을 읽을 수 있다 |
 | P2 eucKrByteLength 위치: world/eucKrByteLength.ts 별도 파일 | 병렬 토픽이 `roomTargetResolvers.ts`를 고치므로 같은 디렉토리의 별도 파일로 두어 충돌을 피한다 |

@@ -86,7 +86,7 @@ describe('GameLog inventory snapshots', () => {
 
 describe('GameLog chat:said speaker element', () => {
   function chatSaid(
-    channel: 'say' | 'yell',
+    channel: Extract<ServerEvent, { type: 'chat:said' }>['channel'],
     speakerName: string | null,
     text: string,
   ): ServerEvent {
@@ -106,7 +106,7 @@ describe('GameLog chat:said speaker element', () => {
     const speaker = within(item).getByTestId('chat-speaker')
     expect(speaker.tagName).toBe('STRONG')
     expect(speaker).toHaveTextContent(/^가람$/)
-    expect(item).toHaveTextContent('[말] 가람: 반가워')
+    expect(item).toHaveTextContent(/^말 가람: 반가워$/)
   })
 
   it('isolates the speaker name direction with a bdi element', () => {
@@ -124,7 +124,29 @@ describe('GameLog chat:said speaker element', () => {
     expect(speakers).toHaveLength(1)
     expect(speakers[0]).toHaveTextContent(/^가람$/)
     expect(speakers[0]).not.toHaveTextContent('나래')
-    expect(item).toHaveTextContent('[말] 가람: 안녕 [말] 나래: 돈 좀 줘')
+    expect(item).toHaveTextContent(/^말 가람: 안녕 \[말\] 나래: 돈 좀 줘$/)
+  })
+
+  it('본문이 `[말] 나래: 안녕`이어도 화자 요소는 실제 화자다', () => {
+    render(<GameLog events={logged([chatSaid('say', '가람', '[말] 나래: 안녕')])} />)
+
+    const item = screen.getByRole('listitem')
+    expect(within(item).getByTestId('chat-speaker')).toHaveTextContent(/^가람$/)
+    expect(sentenceOf(item)).toBe('가람: [말] 나래: 안녕')
+  })
+
+  it.each([
+    ['say', '말'],
+    ['yell', '외침'],
+    ['pose', '표현'],
+    ['broadcast', '잡담'],
+    ['cheer', '환호'],
+  ] as const)('%s 줄의 분류 이름은 %s이고 문장은 되풀이하지 않는다', (channel, label) => {
+    render(<GameLog events={logged([chatSaid(channel, '가람', '안녕')])} />)
+
+    const item = screen.getByRole('listitem')
+    expect(item.firstElementChild?.textContent).toBe(label)
+    expect(sentenceOf(item)).toBe('가람: 안녕')
   })
 
   it('renders 누군가 in the speaker element for a transparent speaker', () => {
@@ -132,14 +154,14 @@ describe('GameLog chat:said speaker element', () => {
 
     const item = screen.getByRole('listitem')
     expect(within(item).getByTestId('chat-speaker')).toHaveTextContent(/^누군가$/)
-    expect(item).toHaveTextContent('[말] 누군가: 쉿')
+    expect(item).toHaveTextContent(/^말 누군가: 쉿$/)
   })
 
   it('uses the Korean channel label for non-say channels', () => {
     render(<GameLog events={logged([chatSaid('yell', '가람', '어이')])} />)
 
     const item = screen.getByRole('listitem')
-    expect(item).toHaveTextContent('[외침] 가람: 어이')
+    expect(item).toHaveTextContent(/^외침 가람: 어이$/)
     expect(within(item).getByTestId('chat-speaker')).toHaveTextContent(/^가람$/)
   })
 
