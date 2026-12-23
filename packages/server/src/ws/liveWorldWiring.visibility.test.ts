@@ -230,8 +230,9 @@ describe('createLiveWorldWiring — presence 방송기 연결', () => {
     expect(sendToCharacter.mock.calls.filter(([to]) => to === 'char-1')).toEqual([])
   })
 
-  it('세션 종결(entry.release)은 숨어 대기를 지운다(#247 D4)', () => {
+  it('세션 종결(entry.release) 뒤 다시 들어와도 숨어 대기가 만료 시각까지 이어진다(#426)', async () => {
     const { h } = makePresenceWorld()
+    h.findById.mockResolvedValue(makeCharacter('char-1', 100))
     const wiring = createLiveWorldWiring(h.bundle, { sendToCharacter: vi.fn() })
     createHideHandler({ ...wiring.hideDeps, stealthRng: () => 100 })(
       { type: 'world:hide' },
@@ -239,9 +240,15 @@ describe('createLiveWorldWiring — presence 방송기 연결', () => {
     )
     expect(wiring.hideDeps.cooldowns.remaining('char-1', NOW_TICK)).toBe(15)
 
-    wiring.liveWorldBinding.entry.release('char-1')
+    const { entry } = wiring.liveWorldBinding
+    entry.release('char-1')
+    expect(wiring.hideDeps.cooldowns.remaining('char-1', NOW_TICK)).toBe(15)
 
-    expect(wiring.hideDeps.cooldowns.remaining('char-1', NOW_TICK)).toBe(0)
+    entry.place(await entry.hydrate('char-1'))
+    expect(wiring.hideDeps.cooldowns.remaining('char-1', NOW_TICK)).toBe(15)
+    expect(wiring.hideDeps.cooldowns.remaining('char-1', NOW_TICK + 14)).toBe(1)
+    expect(wiring.hideDeps.cooldowns.remaining('char-1', NOW_TICK + 15)).toBe(0)
+    expect(wiring.hideDeps.cooldowns.remaining('char-2', NOW_TICK)).toBe(0)
   })
 
   it('전송 인자가 없으면 이동·진입·종료가 예외 없이 끝나고 점유 상태가 갱신된다', () => {

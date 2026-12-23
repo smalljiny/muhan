@@ -146,6 +146,23 @@ describe('createLiveWorldWiring — 전투상태 세션 수명 연결', () => {
     expect(after?.nextAttackAt).toBe(999)
   })
 
+  it('종결 뒤 다시 들어오면 남은 대기가 이어진다(#426)', async () => {
+    const worldGraph = new Map<number, RoomNode>([[4, makeRoom(4)]])
+    const wiring = createLiveWorldWiring(makeBundle(worldGraph, makeCharacter('char-1', 4)).bundle)
+    const { entry } = wiring.liveWorldBinding
+    entry.place(await entry.hydrate('char-1'))
+    const before = wiring.combatRegistry.get('char-1')
+    if (before === undefined) throw new Error('전투상태가 없다')
+    before.nextTurnAt = 999
+
+    entry.release('char-1')
+    entry.place(await entry.hydrate('char-1'))
+
+    const after = wiring.combatRegistry.get('char-1')
+    expect(after).not.toBe(before)
+    expect(after?.nextTurnAt).toBe(999)
+  })
+
   it('세션 종료는 되쓰기 → markCharacterDirty → release → combatRegistry.remove 순서로 처리한다', () => {
     const room = makeRoom(4)
     const worldGraph = new Map<number, RoomNode>([[4, room]])
@@ -179,7 +196,7 @@ describe('createLiveWorldWiring — 전투상태 세션 수명 연결', () => {
 
     // 제거는 lifecyclePort가 아니라 조립 팩토리의 release 래퍼가 담당한다(place와 대칭) —
     // 그래서 release 훅 마커 뒤에 온다.
-    expect(order).toEqual(['combat.get', 'markDirty', 'release', 'combat.remove'])
+    expect(order).toEqual(['combat.get', 'markDirty', 'release', 'combat.get', 'combat.remove'])
   })
 
   it('전투로 깎인 hp가 종료 시 markCharacterDirty 스냅샷에 실린다', () => {

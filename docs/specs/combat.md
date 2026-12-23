@@ -51,6 +51,7 @@ server에 두고, 순수 공식 하위 모듈로 나눠 테스트하기 쉽게 �
 | `constants.ts` | 튜닝 상수. 크리티컬 배수(3~6), 명중 굴림 상한(플레이어 30, 몬스터 20), PvP 쿨다운 증분(+3), MMAGIC 시전 확률(20%), 반격 쿨다운(기본 1초, 실명 6초), 클래스 인덱스. |
 | `playerState.ts` | `PlayerCombatState`(라이브 플레이어 전투상태)·`WeaponDamage` 타입과 `toPlayerCombatState` 조립 헬퍼. `flags`는 합성하지 않고 **인자로 받는다**([character-flags.md](character-flags.md)). |
 | `combatRegistry.ts` | `CombatRegistry`. characterId를 키로 라이브 전투상태를 담는 인메모리 저장소(register/get/remove/has). |
+| `combatTimerMemory.ts` | 끝난 세션의 남은 대기·매혹 만료 시각을 캐릭터별로 기억하는 인메모리 저장소(remember/take/size, #426). |
 | `combatant.ts` | `Combatant` discriminated-union 어댑터. 플레이어(`PlayerCombatState`)와 몬스터(`CreatureInstance`)를 같은 전투 operand로 다룬다. `toCombatant` 오버로드. |
 | `attackStats.ts` | 명중 임계값, 피해 분기, PALADIN 성향 보정(순수). 플레이어는 stats-core 파생값을 소비하고, 몬스터는 템플릿을 읽는다. |
 | `pvp.ts` | 개시 자격 게이트(순수). `checkTargetImmunityPre`(MUNKIL), `checkTargetImmunityPost`(MMGONL/MENONL), `checkPvpGate`(PvP 3중), `checkWar(a, b, atWar = 0)`(원본 `check_war`, command12.c:430-449). |
@@ -713,9 +714,15 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
 - **가변 carve-out**: 이 객체는 가변이다. 전투 resolver가 `hpCurrent`/`mpCurrent`/`nextAttackAt`을
   in-place로 갱신하고, 레지스트리는 그 참조를 들고 있다.
 - `nextAttackAt`은 몬스터의 `nextActionAt`과 다른 별도 필드(플레이어 세션 액터 타이머)다.
-- `nextKickAt?`(차기 LT_KICK, 선택·부재 = 0)은 `nextAttackAt`과 독립인 별도 슬롯이다. 저장하지 않고 `toCarry`로 재조립을 넘긴다([class-skills.md](class-skills.md) "대기 슬롯").
-- `nextTurnAt?`(대기 공유 기술 LT_TURNS, 선택·부재 = 0)은 혈도봉쇄·독살포·방혼술·흡성대법이 공유하는 슬롯이다. 저장하지 않고 `toCarry`로 재조립을 넘기며 `nextAttackAt`은 `max`로만 갱신한다([class-skills.md](class-skills.md) "직업 대기 공유 기술").
-- `nextCastAt`(#122)은 재시전 대기시간 타이머다. 시전 핸들러가 `hit`·`self`·`restored`(지원 주문 성공, #228) 뒤 등록 상태에 쓰고, 근접 `nextAttackAt`과 독립이며 저장하지 않는다(재부팅·세션 종료 시 0).
+- `nextKickAt?`(차기 LT_KICK, 선택·부재 = 0)은 `nextAttackAt`과 독립인 별도 슬롯이다. 저장하지 않고 `toCarry`로 재조립을, `combatTimerMemory`로 세션 종결을 넘긴다([class-skills.md](class-skills.md) "대기 슬롯").
+- `nextTurnAt?`(대기 공유 기술 LT_TURNS, 선택·부재 = 0)은 혈도봉쇄·독살포·방혼술·흡성대법이 공유하는 슬롯이다. 저장하지 않고 `toCarry`로 재조립을, `combatTimerMemory`로 세션 종결을 넘기며 `nextAttackAt`은 `max`로만 갱신한다([class-skills.md](class-skills.md) "직업 대기 공유 기술").
+- `nextCastAt`(#122)은 재시전 대기시간 타이머다. 시전 핸들러가 `hit`·`self`·`restored`(지원 주문 성공, #228) 뒤 등록 상태에 쓰고, 근접 `nextAttackAt`과 독립이며 저장하지 않는다(재부팅 시 0).
+- **세션을 넘기는 만료 시각(#426)**: `combat/combatTimerMemory.ts`가 `nextAttackAt`·`nextCastAt`·`nextKickAt`·`nextTurnAt`·`charmedUntil`
+  다섯 값만 캐릭터별로 기억한다. 진입 래퍼의 `release`가 전투상태를 지우기 직전에 기억하고, 등록된 전투상태가 없는 `place`가
+  꺼내 조립 결과에 얹는다. 등록된 상태가 있는 재연결은 `toCarry`만 쓰고 기록을 보지 않는다. 지난 값은 잇지 않는다. 대기 넷은
+  만료 시각이 지금과 같으면 지난 값이고, `charmedUntil`은 그 시각까지 매혹이라 같아도 남은 값이다. 기억하거나 꺼내다 실패하면
+  로그만 남기고 종결과 입장을 끝낸다. 체력·도력은 문서의 값이고 매혹한 목록은 비운다. 메모리에만 두므로 서버를 다시 시작하면
+  사라지고, 원본과 달리 나가 있는 동안에도 대기와 매혹이 줄어든다.
 - **전투 중 대상 회복(#228 D14)**: 지원 주문의 대상이 전투 중이면 HP·MP의 진실은 등록된 전투상태다. `applySupportEffect`는 등록 전투상태가 있으면 그 `hpCurrent`·`mpCurrent`를 기준으로 회복을 계산하고(상한은 문서의 class·level로 `resolveHpMax`·`resolveMpMax`), 전투상태 값을 in-place로 갱신한 뒤 `applyVitals`로 문서에도 쓴다. 등록 전투상태가 없으면 문서 값이 기준이다. 문서만 바꾸면 다음 재조립(`toCarry`)에서 전투상태 값이 문서를 덮어써 회복이 사라지기 때문이다. 이어서 `refreshCombatState`가 flags를 재합성하며 갱신된 HP·MP를 이어받는다.
 
 **세션 lifecycle 연결은 #121이 채웠다.** `ws/liveWorldWiring.ts`가 진입 코어의 `place`/`release`를 감싸서
@@ -725,7 +732,7 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
 
 조립 입력은 `assemblePlayerCombatState(live, flags, carry?)`가 만든다. 다시 조립하는 시점은
 **공격·시전할 때마다, 그리고 세션 진입(`place`)**이다. 진행 중인 전투의 hp, mp, `nextAttackAt`, `nextCastAt`(#122 재시전 대기시간), `charmList`(#257 매혹 목록), `charmedPlayers`(내가 매혹한 사람의 characterId 목록)·`charmedUntil`(내가 매혹된 만료 절대 틱, 0 = 매혹 아님)은 `toCarry`로
-이어받는다. 플레이어 매혹 두 필드는 저장하지 않는 라이브 값이다(스펙 D12, 원본 매혹 목록이 접속 단위인 것과 같다). 이렇게 하면 무효화 규칙 없이도 레벨업과 장비 변경이 다음 공격에 자동으로 반영되고, 진행 중인
+이어받는다. 플레이어 매혹 두 필드는 저장하지 않는 라이브 값이다(스펙 D12). `charmedPlayers`는 원본 목록처럼 접속 단위이고, `charmedUntil`은 위 "세션을 넘기는 만료 시각"으로 이어진다. 이렇게 하면 무효화 규칙 없이도 레벨업과 장비 변경이 다음 공격에 자동으로 반영되고, 진행 중인
 전투는 초기화되지 않는다. 착용 명령(#201)은 여기에 더해 즉시 재조립한다 — 착용·벗기·무장·쥐기 성공 시 `ws/handlers/equipCommon.ts`가
 `refreshCombatState`로 등록 전투상태를 즉시 한 번 재조립하고(착용 상태가 바뀐 문서를 소지품에 반영한 뒤, `모두` 착용·`모두` 벗기도 문서 수와
 무관하게 1회), 소각·튕김·거부·빈 결과·장비 조회는 재조립하지 않는다. 등록 전투상태가 없으면 조립하지 않는다(진입·해제 래퍼의 몫).

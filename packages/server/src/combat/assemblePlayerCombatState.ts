@@ -41,8 +41,9 @@ import { weaponIndexOf } from './weaponProficiency.js'
  * 넘겨 유지한다(D4). `nextCastAt`·`charmList`는 영속하지 않으므로 재조립을 건너 살아남는 유일한 경로가 이
  * carry다(#122 D6 — 시전 직후 영역 성장 반영이 재조립을 일으켜도 대기시간이 풀리지 않는다. 매혹 목록도
  * 같은 이유로 이혼대법 직후 되쓰기 재조립을 건너 유지된다). 플레이어 매혹 `charmedPlayers`·`charmedUntil`도
- * 영속하지 않아 이 carry로만 이어진다 — 사망 부활(`preparePlayerRevival`)도 이 carry로 재조립하므로 원본 `die()`
+ * 영속하지 않아 재조립은 이 carry로 건넌다 — 사망 부활(`preparePlayerRevival`)도 이 carry로 재조립하므로 원본 `die()`
  * PLAYER 분기처럼 사망 뒤에도 남는다(creature.c:371-526은 PCHARM·매혹 목록을 지우지 않는다, 스펙 D12).
+ * 세션 종결을 넘기는 것은 이 carry가 아니라 `combatTimerMemory`이고, 만료 시각만 잇는다(#426).
  */
 export type CombatStateCarry = Pick<
   PlayerCombatState,
@@ -106,7 +107,7 @@ function resolveWieldedWeapon(
  *
  * @param live 라이브 캐릭터 엔트리(캐릭터 문서 + 소유 아이템 인스턴스).
  * @param flags P-flag hex 스냅샷. 연결 계층이 `composeCharacterFlags(character, now)`로 합성해 주입한다.
- * @param carry 넘겨줄 가변 필드. 최초 조립에는 생략한다(캐릭터 문서 HP/MP + nextAttackAt·nextCastAt 0 +
+ * @param carry 넘겨줄 가변 필드. 등록된 전투상태가 없으면 생략한다(캐릭터 문서 HP/MP + nextAttackAt·nextCastAt 0 +
  *   charmList·charmedPlayers 빈 배열 + charmedUntil 0).
  */
 export function assemblePlayerCombatState(
