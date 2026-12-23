@@ -69,7 +69,8 @@ export interface AttackDescriptor {
   readonly weaponDropped: boolean
   /**
    * 몬스터 특수공격(update.c:387~480) 결과 마커 — 브레스·에너지드레인·독·질병·실명·장비용해 서술.
-   * 실 status 부여·exp 차감·장비용해 적용은 #99 보류(여기선 마커만 드러냄). 플레이어·미명중은 null.
+   * 여기선 마커만 드러낸다. 상태 부여는 라운드 통지기가, 경험치 차감은 combatTick의 `drainExperience` seam이 하고,
+   * 장비용해는 아직 적용하지 않는다. 플레이어·미명중은 null.
    */
   readonly specialAttack: SpecialAttackResult | null
 }
