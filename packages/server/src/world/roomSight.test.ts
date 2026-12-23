@@ -102,7 +102,7 @@ describe('judgeSight', () => {
     expect(
       judgeSight({
         observerFlags: BLIND_FLAGS,
-        observer: HUMAN_TRAITS,
+        observerTraits: () => HUMAN_TRAITS,
         roomDark: false,
         anyOccupantLit,
       }),
@@ -114,7 +114,7 @@ describe('judgeSight', () => {
     expect(
       judgeSight({
         observerFlags: BLIND_FLAGS,
-        observer: { ...HUMAN_TRAITS, hasLight: true },
+        observerTraits: () => ({ ...HUMAN_TRAITS, hasLight: true }),
         roomDark: true,
         anyOccupantLit: never,
       }),
@@ -126,7 +126,7 @@ describe('judgeSight', () => {
     expect(
       judgeSight({
         observerFlags: EMPTY_HEX,
-        observer: HUMAN_TRAITS,
+        observerTraits: () => HUMAN_TRAITS,
         roomDark: false,
         anyOccupantLit,
       }),
@@ -139,7 +139,7 @@ describe('judgeSight', () => {
     expect(
       judgeSight({
         observerFlags: EMPTY_HEX,
-        observer: { ...HUMAN_TRAITS, hasLight: true },
+        observerTraits: () => ({ ...HUMAN_TRAITS, hasLight: true }),
         roomDark: true,
         anyOccupantLit,
       }),
@@ -152,7 +152,7 @@ describe('judgeSight', () => {
     expect(
       judgeSight({
         observerFlags: EMPTY_HEX,
-        observer: HUMAN_TRAITS,
+        observerTraits: () => HUMAN_TRAITS,
         roomDark: true,
         anyOccupantLit,
       }),
@@ -167,7 +167,7 @@ describe('judgeSight', () => {
     expect(
       judgeSight({
         observerFlags: EMPTY_HEX,
-        observer: { race, charClass: 1, hasLight: false },
+        observerTraits: () => ({ race, charClass: 1, hasLight: false }),
         roomDark: true,
         anyOccupantLit: never,
       }),
@@ -178,7 +178,7 @@ describe('judgeSight', () => {
     expect(
       judgeSight({
         observerFlags: EMPTY_HEX,
-        observer: { race: 0, charClass, hasLight: false },
+        observerTraits: () => ({ race: 0, charClass, hasLight: false }),
         roomDark: true,
         anyOccupantLit: never,
       }),
@@ -189,11 +189,37 @@ describe('judgeSight', () => {
     expect(
       judgeSight({
         observerFlags: EMPTY_HEX,
-        observer: HUMAN_TRAITS,
+        observerTraits: () => HUMAN_TRAITS,
         roomDark: true,
         anyOccupantLit: never,
       }),
     ).toBe('dark')
+  })
+})
+
+describe('judgeSight — 필요할 때만 구한다', () => {
+  it.each([
+    ['실명', BLIND_FLAGS, true],
+    ['밝은 방', EMPTY_HEX, false],
+  ])('%s이면 관찰자의 시야 특성을 구하지 않는다', (_name, observerFlags, roomDark) => {
+    const observerTraits = vi.fn(() => HUMAN_TRAITS)
+    judgeSight({ observerFlags, observerTraits, roomDark, anyOccupantLit: () => false })
+    expect(observerTraits).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['ELF', { ...HUMAN_TRAITS, race: ELF }],
+    ['DWARF', { ...HUMAN_TRAITS, race: DWARF }],
+    ['CARETAKER', { ...HUMAN_TRAITS, charClass: CARETAKER }],
+  ])('어두운 방에서 %s는 anyOccupantLit을 부르지 않는다', (_name, traits) => {
+    const anyOccupantLit = vi.fn(() => true)
+    judgeSight({
+      observerFlags: EMPTY_HEX,
+      observerTraits: () => traits,
+      roomDark: true,
+      anyOccupantLit,
+    })
+    expect(anyOccupantLit).not.toHaveBeenCalled()
   })
 })
 

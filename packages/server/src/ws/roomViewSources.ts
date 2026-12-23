@@ -15,8 +15,9 @@ import { hasLight, type SightTraits } from '../world/roomSight.js'
  *   (억제 없음)다. 방송기는 이 값으로 PHIDDN·PDMINV 억제(announce)를 판정하고, 방 뷰는 점유자 PHIDDN·PINVIS와
  *   관찰자 PDINVI를 읽는다(#247·#229). 만료된 `hidden`·`buffs`는 비트를 내지 않으므로 다음 스냅샷부터 자동으로
  *   다시 보인다.
- * - `resolveSightTraits`: 라이브 문서의 `race`·`class`와, 합성 flags(PLIGHT)·착용 물건으로 낸 `hasLight`.
- *   미등록이면 `{ race: 0, charClass: 0, hasLight: false }`.
+ * - `resolveSightTraits`: 라이브 문서의 `race`·`class`와, 넘겨받은 합성 flags(PLIGHT)·착용 물건으로 낸
+ *   `hasLight`. flags는 직접 합성하지 않는다 — 부르는 쪽이 같은 캐릭터의 `resolveActorFlags` 결과를 넘긴다.
+ *   미등록이면 flags와 무관하게 `{ race: 0, charClass: 0, hasLight: false }`.
  * - `currentHour`: 주입한 게임 시각 함수를 그대로 싣는다.
  */
 export interface RoomViewSourcesDeps {
@@ -41,10 +42,9 @@ export function createRoomViewSources(deps: RoomViewSourcesDeps): RoomViewSource
     return live === undefined ? '' : composeCharacterFlags(live.character, now())
   }
 
-  const resolveSightTraits = (characterId: string): SightTraits => {
+  const resolveSightTraits = (characterId: string, flags: string): SightTraits => {
     const live = liveRegistry.get(characterId)
     if (live === undefined) return UNKNOWN_SIGHT
-    const flags = composeCharacterFlags(live.character, now())
     return {
       race: live.character.race,
       charClass: live.character.class,

@@ -77,7 +77,7 @@ export const DOOR_CLASS = {
  * 원본 `F_ISSET(p,f) = flags[f/8] & (1<<(f%8))`(mtype.h:566) 이식. flags는 바이트당
  * 한 원소(0–255)인 number[]다. 인덱스가 배열 범위 밖이면 `?? 0`으로 false를 반환한다(안전 가드).
  */
-export function hasFlag(flags: number[], bit: number): boolean {
+export function hasFlag(flags: readonly number[], bit: number): boolean {
   const idx = Math.floor(bit / 8)
   return ((flags[idx] ?? 0) & (1 << (bit % 8))) !== 0
 }
