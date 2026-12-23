@@ -112,7 +112,7 @@ interface LoadedEntry {
  * 라이브 배치(Story 4): `loaded`가 주어지면(`hydrateAndEnter`가 로드) `enterWorld` **직후** place한다 —
  * register→place 순서를 이 함수가 담당해, caller가 순서를 어겨 옛 세션 종결(register가 트리거)이 새 배치를
  * 지우는 레이스를 만들 수 없게 한다(D-G 3). 등록이 옛 세션을 종결했으면 hydrate 결과가 아니라 그 세션이 정산한
- * 마지막 엔트리(`released`)를 배치한다(#421) — 저장 대기열과 같은 값이라 다시 읽지 않는다. place는 멱등이라
+ * 마지막 엔트리(`released`)를 배치한다(#421) — 저장 표시한 문서와 같은 진행이라 다시 읽지 않는다. place는 멱등이라
  * resumed·재-배치에서 no-op이다(D-G 1). 진입 뷰(world:room·inventory:snapshot·character:stats)는 place가 돌려준
  * **유효 엔트리**에서 투영한다 — 등록된 엔트리가 있으면 그것이 진실이다(`emitEntryView`). entered·resumed
  * **양쪽 모두** 진입 뷰를 발생시킨다 — 재연결 클라도 command 상태에 진입해 자기 위치·인벤·스탯이 필요하기 때문이다(D-C, 완료
