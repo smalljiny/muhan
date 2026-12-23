@@ -3,7 +3,7 @@ import type { DebuffEffectKind, ServerEvent } from 'shared'
 
 import { describeEvent } from './describeEvent'
 
-// describeEvent의 디버프 시전 결과·관찰 통지(#230) 테스트. describeEvent.test.ts가 이미 커서 이 파일에 둔다.
+// describeEvent의 디버프 시전 결과·관찰 통지(#230) 테스트.
 // 기대 문자열은 오라클(legacy/muhan/src magic3.c·magic7.c·magic8.c) CAST 출력 원문에 기존 변환 규칙을
 // 적용한 값이다 — `\n` 조각은 앞뒤 공백을 다듬어 공백 하나로 잇고, `%M`/`%s`는 이름, 이름 바로 뒤 조사
 // `이`는 받침에 맞춰 `이/가`에서 고른다. 그 밖 낱말·띄어쓰기·마침표(누락 포함)는 원문 그대로다.

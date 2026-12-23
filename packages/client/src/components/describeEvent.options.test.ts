@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { describeEvent } from './describeEvent'
 
-// describeEvent의 설정 목록·해제 문구 테스트(#198) — describeEvent.test.ts가 800줄 상한에 가까워 새 파일에 둔다.
+// describeEvent의 설정 목록·해제 문구 테스트(#198).
 // 원본 문구: command5.c flag_list()의 머리·수신 거부 세 줄·도망수치 줄(`%-6d`)·패거리귀환 줄, clear()의 해제 문장.
 
 const LISTENING = { tells: true, broadcast: true, cheer: true } as const

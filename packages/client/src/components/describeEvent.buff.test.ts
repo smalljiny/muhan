@@ -4,7 +4,7 @@ import type { BuffEffectKind, ServerEvent } from 'shared'
 import { describeEvent } from './describeEvent'
 
 /**
- * 버프 시전 프로토콜(v24, #229) 문구 — 이 파일은 `describeEvent.test.ts`(771줄)를 손대지 않고 둔다(PD16).
+ * 버프 시전 프로토콜(v24, #229) 문구 — 이 파일은 `describeEvent.test.ts`를 손대지 않고 둔다(PD16).
  * 기대 문자열은 오라클(legacy/muhan/src magic2~7.c) 버프 14종 CAST 분기 출력 원문에 변환 규칙(PD12)을 적용한
  * 값이다 — `\n` 조각은 앞뒤 공백을 다듬어 공백 하나로 잇고, `%M`은 이름, 이름 바로 뒤 조사 `이`는 받침에 맞춰
  * `이/가`에서 고른다. 이중 공백·오타·부양술 "걸 수 없습니다"·끝 "."은 원문 그대로다.

@@ -3,7 +3,7 @@ import type { ServerEvent, UnveilCause } from 'shared'
 
 import { describeEvent } from './describeEvent'
 
-// world:unveiled(투명 해제, #229) 문구 테스트. describeEvent.test.ts(771줄)를 손대지 않고 이 파일에 둔다(PD16).
+// world:unveiled(투명 해제, #229) 문구 테스트. describeEvent.test.ts를 손대지 않고 이 파일에 둔다(PD16).
 // 기대 문자열은 오라클 해제 지점(스펙 §3.1.4)의 본인 print·방 broadcast_rom 원문이다. `%M`은 이름, 이름 바로 뒤
 // 조사 `이`는 받침에 맞춰 `이/가`에서 고르고, 오타("모습니"·"나타나개")와 마침표 유무는 원문 그대로다. 본인 여부는
 // actor.characterId === selfCharacterId로 가른다.

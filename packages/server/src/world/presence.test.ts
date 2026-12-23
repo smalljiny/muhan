@@ -106,7 +106,7 @@ describe('isPresenceListed', () => {
     expect(listed(NONE, change)).toBe(true)
   })
 
-  it.each(all)('PDMINV만 켜진 주체의 %s는 전달한다(PDMINV 몫은 #129)', (change) => {
+  it.each(all)('PDMINV만 켜진 주체의 %s는 전달한다(PDMINV 몫은 #206)', (change) => {
     expect(listed(DMINV, change)).toBe(true)
   })
 
@@ -264,7 +264,7 @@ describe('isPresenceListed — 수신자별 투명 판정', () => {
     },
   )
 
-  it('PDMINV는 수신자별 판정에 쓰지 않는다(#129 몫)', () => {
+  it('PDMINV는 수신자별 판정에 쓰지 않는다(#206 몫)', () => {
     const subject = { characterId: 'subject', flags: DMINV }
     expect(isPresenceListed('moved-in', subject, { characterId: 'plain', flags: NONE })).toBe(true)
   })
