@@ -62,22 +62,23 @@ git diff --exit-code "$MB" -- data packages/shared/src/schema packages/shared/sr
 
 ## Story List
 
-### [ ] Story 1: 받침으로 조사를 고르는 함수
+### [x] Story 1: 받침으로 조사를 고르는 함수
 
 - **Type**: tdd
 - **Goal**: 앞말과 조사 쌍을 주면 맞는 조사를 고른다(G3, 스펙 §3.1·§3.2).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests
+  - [x] T1.1 — Write failing tests
     - 새 `packages/shared/src/naming/josa.test.ts`. 여섯 쌍을 받침 있음(`단검`)·없음(`나래`)·ㄹ 받침(`칼`)으로 모두 적는다. `칼로`, `단검으로`, `나래로`.
     - 끝 다듬기: `무적 칼(+15)`, `나래(*)`, `기쁨 -초류향-`, `눈덩이~!`, `수리점 `(끝 공백), `<<기진이보창>>`, `검 (강화)`, 괄호가 겹치거나 짝이 없는 `가)`·`(가)`·`가(나)(다)`. `hill giant`·`제2`·`ㄱ`·`***`·빈 문자열은 받침 없음이다. 목록 `단검, 방패`는 `방패`로 고른다. 앞말은 한 글자도 바뀌지 않는다.
     - 새 `josa.property.test.ts`: 한글 음절 전체에서 받침 판정이 `normalize('NFD')`의 길이(3이면 받침 있음)와 같다. 임의 문자열에서 던지지 않고, 결과가 앞말로 시작하고, 나머지가 그 쌍의 둘 중 하나다. 긴 괄호·기호 반복(1만 자)에서도 바로 끝난다.
-  - [ ] T1.2 — Implement and export
+  - [x] T1.2 — Implement and export
     - 새 `packages/shared/src/naming/josa.ts`: 조사만 주는 `josaFor(word, pair)`와 붙여 주는 `withJosa(word, pair)`. 틀 문구처럼 이름과 조사를 따로 치환하는 곳이 앞의 것을 쓴다. `JosaPair`는 닫힌 유니온이다. 끝에서부터 한 번 훑어 판정하고, 되돌아보기가 큰 정규식을 쓰지 않는다.
     - `naming/index.ts`와 루트 `index.ts`에서 내보낸다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter shared exec vitest run src/naming` exit 0
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter shared exec vitest run src/naming` exit 0
+  - [x] P-F·P-L 통과
+- **Done**: ba65937225bf238dbc51213685c6253257f03ec5
 - **Commit**: `feat(shared): 앞말의 받침으로 조사를 고르는 함수를 더한다`
   ```
   괄호와 문장부호로 끝나는 이름은 그 앞 글자로 고르고, 한글로 끝나지 않는

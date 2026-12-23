@@ -1,4 +1,10 @@
-import type { DoorAction, ExitEdge, ObjectInstance, RoomNode } from 'shared'
+import {
+  withJosa,
+  type DoorAction,
+  type ExitEdge,
+  type ObjectInstance,
+  type RoomNode,
+} from 'shared'
 import { resolveUnwornObject } from '../items/carriedTargetResolver.js'
 import {
   canPickLock,
@@ -36,8 +42,8 @@ import { F_ISSET, PBLIND } from '../world/hexFlags.js'
  * 문 명령 거부 문구 — 오라클 command6.c:365-713 print 인자 원문(앞뒤 `\n`만 뺀다).
  *
  * 키마다 원문 줄 번호를 단다. 원문 대조: `iconv -f euc-kr -t utf-8 -c legacy/muhan/src/command6.c`.
- * `%I%j`는 서버에 받침 판정 유틸이 없어 조사를 병기한다(플랜 P5) — 조사 코드 `"0"`은 `은(는)`,
- * `"1"`은 `이(가)`. 풀어(:521 부숴져)와 잠궈(:612 부서져)의 철자 차이는 원문 그대로 둔다.
+ * `%I%j`의 조사는 물건 이름의 받침으로 고른다 — 조사 코드 `"0"`은 은/는, `"1"`은 이/가.
+ * 풀어(:521 부숴져)와 잠궈(:612 부서져)의 철자 차이는 원문 그대로 둔다.
  */
 export const DOOR_MESSAGES = {
   // ── 열어 openexit(:365) ──
@@ -56,17 +62,17 @@ export const DOOR_MESSAGES = {
   unlockNoKeyArg: '뭘 가지고 열려구요?', // :503
   unlockKeyNotCarried: '당신은 그런것을 갖고 있지 않습니다.', // :511
   unlockNotKey: '그것은 열쇠가 아닙니다.', // :516
-  unlockKeyBroken: (itemName: string) => `${itemName}이(가) 부숴져 버렸습니다.`, // :521 "%I%j", "1"
+  unlockKeyBroken: (itemName: string) => `${withJosa(itemName, '이/가')} 부숴져 버렸습니다.`, // :521 "%I%j", "1"
   unlockKeyMismatch: '열쇠가 맞지 않습니다.', // :526
   // ── 잠궈 lock(:553) ──
   lockWhat: '무엇을 잠굴려구요?', // :566(인자 없음)·:574(미해석) 같은 문구
   lockAlreadyLocked: '그것은 이미 잠궈져 있습니다.', // :579
   lockNoKeyArg: '뭘 가지고 잠구려구요?', // :584
   lockKeyNotCarried: '당신은 그런것을 가지고 있지 않습니다.', // :592
-  lockNotKey: (itemName: string) => `${itemName}은(는) 열쇠가 아닙니다.`, // :597 "%I%j", "0"
+  lockNotKey: (itemName: string) => `${withJosa(itemName, '은/는')} 열쇠가 아닙니다.`, // :597 "%I%j", "0"
   lockNotLockable: '당신은 그것을 잠굴수 없습니다.', // :602
   lockNotClosed: '먼저 문을 닫아야 될것 같군요.', // :607
-  lockKeyBroken: (itemName: string) => `${itemName}이(가) 부서져 버렸습니다.`, // :612 "%I%j", "1"
+  lockKeyBroken: (itemName: string) => `${withJosa(itemName, '이/가')} 부서져 버렸습니다.`, // :612 "%I%j", "1"
   lockKeyMismatch: '열쇠가 맞지 않습니다.', // :617
   // ── 따 picklock(:641) ──
   pickNotThief: '도둑만 자물쇠를 딸 수 있습니다.', // :654

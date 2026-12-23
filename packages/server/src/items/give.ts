@@ -1,4 +1,4 @@
-import { canCarry, type ContainedObject, type ObjectInstance } from 'shared'
+import { canCarry, withJosa, type ContainedObject, type ObjectInstance } from 'shared'
 import { DM } from '../combat/constants.js'
 import { isAddableAmount } from '../economy/moneyService.js'
 import { F_ISSET } from '../world/hexFlags.js'
@@ -50,8 +50,8 @@ export const GIVE_TEXT = {
   contentsQuest: '임무에 관련되는 물건이 들어있으면 타인에게 줄 수 없습니다.',
   /** command8.c:104 */
   contentsEvent: '이벤트 아이템이 들어있으면 타인에게 줄 수 없습니다.',
-  /** command8.c:115 — `%S%j`(`"0"` 은/는)를 `은(는)`으로 병기한다. 금화 가산 범위 거부(D9)도 이 문구다. */
-  cannotCarry: (name: string): string => `${name}은(는) 더이상 가질 수 없습니다.`,
+  /** command8.c:115 — `%S%j`(`"0"` 은/는)는 이름의 받침으로 고른다. 금화 가산 범위 거부(D9)도 이 문구다. */
+  cannotCarry: (name: string): string => `${withJosa(name, '은/는')} 더이상 가질 수 없습니다.`,
   /** command8.c:157 */
   negativeAmount: '돈의 단위는 음수가 될수 없습니다.',
   /** command8.c:161 */

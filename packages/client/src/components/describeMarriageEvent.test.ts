@@ -51,10 +51,10 @@ const CASES: Array<{ event: ServerEvent; expected: string }> = [
     expected: NOTICES[kind],
   })),
   { event: said('sent', NAME), expected: '당신은 가람님에게 "안녕"라고 이야기합니다.' },
-  { event: said('received', NAME), expected: '가람님이(가) 당신에게 "안녕"라고 이야기합니다.' },
+  { event: said('received', NAME), expected: '가람님이 당신에게 "안녕"라고 이야기합니다.' },
   // 가려진 이름은 `님` 없이 누군가다(%M).
   { event: said('sent', null), expected: '당신은 누군가에게 "안녕"라고 이야기합니다.' },
-  { event: said('received', null), expected: '누군가이(가) 당신에게 "안녕"라고 이야기합니다.' },
+  { event: said('received', null), expected: '누군가가 당신에게 "안녕"라고 이야기합니다.' },
 ]
 
 describe('describeMarriageEvent', () => {

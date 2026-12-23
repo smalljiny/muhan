@@ -18,7 +18,7 @@ describe('marriage:marry', () => {
     ['빈 대상 — 서버가 M1~M5 순서로 판정한다', { target: '' }],
     ['상한 길이 대상', { target: '가'.repeat(CHARACTER_NAME_MAX) }],
     ['상관 키', { id: 'm1' }],
-  ])('%s을(를) 받는다', (_name, over) => {
+  ])('받는다: %s', (_name, over) => {
     expect(marriageMarryCommandSchema.parse(marry(over))).toEqual(marry(over))
   })
 
@@ -28,14 +28,14 @@ describe('marriage:marry', () => {
     ['null 대상', { target: null }],
     ['문자열이 아닌 id', { id: 1 }],
     ['여분 키', { ordinal: 2 }],
-  ])('%s을(를) 거부한다', (_name, over) => {
+  ])('거부한다: %s', (_name, over) => {
     expect(accepts(over)).toBe(false)
   })
 })
 
 describe('marriage:divorce', () => {
   it.each([{ type: 'marriage:divorce' }, { type: 'marriage:divorce', id: 'd1' }])(
-    '%o을(를) 받는다',
+    '%o를 받는다',
     (command) => {
       expect(marriageDivorceCommandSchema.parse(command)).toEqual(command)
     },
@@ -55,7 +55,7 @@ describe('marriage:say', () => {
     ['빈 본문 — S1·S2가 S3보다 먼저다', { text: '' }],
     ['상한 길이 본문', { text: 'a'.repeat(CHAT_TEXT_MAX) }],
     ['상관 키', { id: 's1' }],
-  ])('%s을(를) 받는다', (_name, over) => {
+  ])('받는다: %s', (_name, over) => {
     expect(marriageSayCommandSchema.parse(say(over))).toEqual(say(over))
   })
 
@@ -63,7 +63,7 @@ describe('marriage:say', () => {
     ['상한 + 1 본문', { text: 'a'.repeat(CHAT_TEXT_MAX + 1) }],
     ['본문 없음', { text: undefined }],
     ['여분 키', { target: '가람' }],
-  ])('%s을(를) 거부한다', (_name, over) => {
+  ])('거부한다: %s', (_name, over) => {
     expect(marriageSayCommandSchema.safeParse(say(over)).success).toBe(false)
   })
 })

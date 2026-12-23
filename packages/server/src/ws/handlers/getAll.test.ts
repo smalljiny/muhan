@@ -246,7 +246,7 @@ describe('handleGetAll — 전체 거부(상태 불변)', () => {
 
     const events = normalizeHandlerEvents(createGetHandler(h.deps)(ALL, ACTOR))
 
-    expect(events).toEqual([rejection('문지기이(가) 당신이 어떤것을 줍는 것을 방해합니다.')])
+    expect(events).toEqual([rejection('문지기가 당신이 어떤것을 줍는 것을 방해합니다.')])
     expectUnchanged({ ...h, events }, floor)
     expect(h.registry.get(ACTOR_ID)?.character.hidden).toBeNull()
   })

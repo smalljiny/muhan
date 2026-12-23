@@ -15,7 +15,7 @@ describe('progress:statUpgraded', () => {
   it.each([
     ['상관 키', { correlationId: 'cmd-1' }],
     ['여분 키', { target: 'hp' }],
-  ])('%s을(를) 거부한다', (_name, over) => {
+  ])('거부한다: %s', (_name, over) => {
     expect(statUpgradedEventSchema.safeParse({ ...event, ...over }).success).toBe(false)
     expect(serverEventSchema.safeParse({ ...event, ...over }).success).toBe(false)
   })

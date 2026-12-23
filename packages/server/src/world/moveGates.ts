@@ -1,4 +1,4 @@
-import type { ExitEdge, RoomNode } from 'shared'
+import { withJosa, type ExitEdge, type RoomNode } from 'shared'
 import { hasFlag, XLOCKD, XCLOSD } from './door.js'
 import { F_ISSET, MDINVI, MPGUAR, PFAMIL, PFLYSP, PINVIS, PSILNC } from './hexFlags.js'
 
@@ -13,7 +13,7 @@ import { F_ISSET, MDINVI, MPGUAR, PFAMIL, PFLYSP, PINVIS, PSILNC } from './hexFl
  *   PSILNC, 비행은 XFLYSP 출구의 PFLYSP, 성별은 XFEMAL·XMALES 출구의 gender, 무소지는 XNAKED 출구의 소지 무게).
  *
  * 문구: 오라클 문구 끝의 마침표는 빼고 옮긴다(기존 게이트 문구 관례 — "문이 잠겨 있습니다" 등).
- *   `%M%j`의 조사 선택 유틸이 서버에 없어 경비 문구는 `이(가)`를 고정 병기한다(get.ts 관례).
+ *   경비 문구의 `%M%j`는 몬스터 이름의 받침으로 고른다.
  *
  * 범위: gate 1(출구 존재)·XNOSEE 이름 탐색 제외는 이 모듈 밖(tryMove 담당, Story 7)이다.
  *   여기서는 gate 1b(dangling)부터 20까지를 다룬다. 통과 시 leave/join·점유자 재배치도 tryMove가 한다.
@@ -276,7 +276,7 @@ export function guardGate(input: MoveGateInput): MoveGateResult {
   )
   return blocker === undefined
     ? PASS
-    : { ok: false, reason: `${blocker.name}이(가) 당신의 길을 막습니다` }
+    : { ok: false, reason: `${withJosa(blocker.name, '이/가')} 당신의 길을 막습니다` }
 }
 
 /**

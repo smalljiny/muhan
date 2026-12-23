@@ -433,7 +433,7 @@ describe('createGetHandler — instanceId 지목', () => {
       {
         type: 'error',
         code: 'rule_rejected',
-        message: '문지기이(가) 당신이 어떤것을 줍는 것을 방해합니다.',
+        message: '문지기가 당신이 어떤것을 줍는 것을 방해합니다.',
         correlationId: 'g3',
       },
     ])

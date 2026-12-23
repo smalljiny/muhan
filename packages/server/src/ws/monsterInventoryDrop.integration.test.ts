@@ -278,7 +278,7 @@ function ownedNamed(world: TestWorld, name: string): ObjectInstance {
 
 function floorFlags(room: RoomNode, name: string): string {
   const found = room.items.find((i) => i.name === name)
-  if (found === undefined) throw new Error(`${name}이(가) 바닥에 없다`)
+  if (found === undefined) throw new Error(`바닥에 없다: ${name}`)
   return found.flags
 }
 

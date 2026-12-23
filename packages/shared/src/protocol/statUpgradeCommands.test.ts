@@ -35,7 +35,7 @@ describe('progress:statUpgrade', () => {
     ...TARGETS.map((target) => [`target ${target}`, { target }] as const),
     ['target 키 없음(U2)', {}] as const,
     ['상관 키', { target: 'hp', id: 'cmd-1' }] as const,
-  ])('%s을(를) 값 그대로 받는다', (_name, over) => {
+  ])('값 그대로 받는다: %s', (_name, over) => {
     expect(statUpgradeCommandSchema.parse(command(over))).toEqual(command(over))
     expect(clientCommandSchema.parse(command(over))).toEqual(command(over))
   })
@@ -48,7 +48,7 @@ describe('progress:statUpgrade', () => {
     ['숫자', { target: 1 }],
     ['여분 키', { target: 'hp', amount: 1 }],
     ['문자열이 아닌 id', { target: 'hp', id: 1 }],
-  ])('%s을(를) 거부한다', (_name, over) => {
+  ])('거부한다: %s', (_name, over) => {
     expect(statUpgradeCommandSchema.safeParse(command(over)).success).toBe(false)
     expect(clientCommandSchema.safeParse(command(over)).success).toBe(false)
   })

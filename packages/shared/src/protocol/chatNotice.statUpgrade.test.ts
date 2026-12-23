@@ -20,7 +20,7 @@ describe('chat:notice — statUpgrade', () => {
     ['null 이름', { name: null }],
     ['금지 문자가 든 이름', { name: '철\u202e수' }],
     ['여분 키', { target: 'hp' }],
-  ])('%s을(를) 거부한다', (_name, over) => {
+  ])('거부한다: %s', (_name, over) => {
     expect(chatNoticeEventSchema.safeParse(notice(over)).success).toBe(false)
   })
 })

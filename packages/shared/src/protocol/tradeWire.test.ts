@@ -47,25 +47,38 @@ describe('TRADE_TEXT — command10.c:664-790 원문', () => {
     expect(TRADE_TEXT.nothingToGive).toBe('그런데 당신에게 줄게 없는데.."라고 말합니다.')
   })
 
-  it('거부 문구는 몬스터 이름에 조사를 병기한다', () => {
-    expect(TRADE_TEXT.notTrader('허준')).toBe('당신은 허준과(와) 교역할 수 없습니다.')
-    expect(TRADE_TEXT.noStock('허준')).toBe('허준은(는) 교역할 물건을 갖고있지 않습니다.')
-    expect(TRADE_TEXT.notWanted('허준')).toBe('허준이(가) "난 그런거 필요없어요!"라고 말합니다.')
+  it('거부 문구의 조사는 몬스터 이름의 받침에 맞는다', () => {
+    expect(TRADE_TEXT.notTrader('허준')).toBe('당신은 허준과 교역할 수 없습니다.')
+    expect(TRADE_TEXT.noStock('허준')).toBe('허준은 교역할 물건을 갖고있지 않습니다.')
+    expect(TRADE_TEXT.notWanted('허준')).toBe('허준이 "난 그런거 필요없어요!"라고 말합니다.')
+    expect(TRADE_TEXT.notTrader('문주')).toBe('당신은 문주와 교역할 수 없습니다.')
+    expect(TRADE_TEXT.noStock('문주')).toBe('문주는 교역할 물건을 갖고있지 않습니다.')
+    expect(TRADE_TEXT.notWanted('문주')).toBe('문주가 "난 그런거 필요없어요!"라고 말합니다.')
   })
 
-  it('성공 문구는 원문의 고정 조사와 띄어쓰기를 지킨다', () => {
+  it('성공 문구는 조사를 이름에 맞추고 띄어쓰기는 원문을 지킨다', () => {
     expect(TRADE_TEXT.thanksNoReward('허준', '산삼')).toBe(
-      '허준이(가) "고맙습니다! 산삼이(가) 필요했는데 잘됐군요.',
+      '허준이 "고맙습니다! 산삼이 필요했는데 잘됐군요.',
     )
     expect(TRADE_TEXT.thanks('허준', '산삼')).toBe(
-      '허준가 "고맙습니다. 절 위해 산삼를 찾아주시다니..',
+      '허준이 "고맙습니다. 절 위해 산삼을 찾아주시다니..',
     )
-    expect(TRADE_TEXT.repay('영약')).toBe('당신에게 영약로 보답을 하고싶습니다."라고 말합니다.')
-    expect(TRADE_TEXT.gives('허준', '영약')).toBe('허준가 당신에게 영약를 줍니다.')
+    expect(TRADE_TEXT.thanksNoReward('문주', '사과')).toBe(
+      '문주가 "고맙습니다! 사과가 필요했는데 잘됐군요.',
+    )
+    expect(TRADE_TEXT.thanks('문주', '사과')).toBe(
+      '문주가 "고맙습니다. 절 위해 사과를 찾아주시다니..',
+    )
+    expect(TRADE_TEXT.repay('영약')).toBe('당신에게 영약으로 보답을 하고싶습니다."라고 말합니다.')
+    expect(TRADE_TEXT.repay('사과')).toBe('당신에게 사과로 보답을 하고싶습니다."라고 말합니다.')
+    expect(TRADE_TEXT.repay('칼')).toBe('당신에게 칼로 보답을 하고싶습니다."라고 말합니다.')
+    expect(TRADE_TEXT.gives('허준', '영약')).toBe('허준이 당신에게 영약을 줍니다.')
+    expect(TRADE_TEXT.gives('문주', '사과')).toBe('문주가 당신에게 사과를 줍니다.')
   })
 
-  it('관찰 문구가 원문과 같다', () => {
-    expect(TRADE_TEXT.observed('철수', '허준', '산삼')).toBe('철수님이 허준에게 산삼를 교환합니다.')
+  it('관찰 문구의 조사는 물건 이름에 맞는다', () => {
+    expect(TRADE_TEXT.observed('철수', '허준', '산삼')).toBe('철수님이 허준에게 산삼을 교환합니다.')
+    expect(TRADE_TEXT.observed('철수', '문주', '사과')).toBe('철수님이 문주에게 사과를 교환합니다.')
   })
 
   it('표의 키는 스펙 §3.3의 열다섯 개뿐이다', () => {

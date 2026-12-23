@@ -43,10 +43,10 @@ const FEAR_SEEN =
 describe('describeTalkCastToYou — 본인', () => {
   it('거부와 사과는 원문 그대로다', () => {
     expect(describeTalkCastToYou('포졸', { kind: 'castRefused' })).toBe(
-      '포졸이(가) 당신에게 어떤 주문을 거는것을 거부했습니다.',
+      '포졸이 당신에게 어떤 주문을 거는것을 거부했습니다.',
     )
     expect(describeTalkCastToYou('포졸', { kind: 'castApology' })).toBe(
-      '포졸이(가) 지금은 당신에게 주문을 걸어줄 수 없다고 사과합니다.',
+      '포졸이 지금은 당신에게 주문을 걸어줄 수 없다고 사과합니다.',
     )
   })
 
@@ -121,15 +121,15 @@ describe('describeTalkCastSeen — 관찰자', () => {
 
 describe('describeTalkEvent 위임 — 응답 줄 뒤에 공백 하나로 잇는다', () => {
   const reply = { kind: 'said', text: '어서 오게' } as const
-  const says = '포졸이(가) 당신에게 "어서 오게"라고 이야기합니다.'
+  const says = '포졸이 당신에게 "어서 오게"라고 이야기합니다.'
 
   it.each<readonly [TalkActorAction, string]>([
     [
       { kind: 'cast', spellName: '화궁', result: { kind: 'offensive', damage: 3, died: false } },
       '포졸이(가) 화궁 주술로 당신에게 3만큼의 피해를 주었습니다.',
     ],
-    [{ kind: 'castRefused' }, '포졸이(가) 당신에게 어떤 주문을 거는것을 거부했습니다.'],
-    [{ kind: 'castApology' }, '포졸이(가) 지금은 당신에게 주문을 걸어줄 수 없다고 사과합니다.'],
+    [{ kind: 'castRefused' }, '포졸이 당신에게 어떤 주문을 거는것을 거부했습니다.'],
+    [{ kind: 'castApology' }, '포졸이 지금은 당신에게 주문을 걸어줄 수 없다고 사과합니다.'],
   ])('본인 %j', (action, line) => {
     const event: ServerEvent = { type: 'talk:replied', creatureName: '포졸', reply, action }
     expect(describeTalkEvent(event)).toBe(`${says} ${line}`)
@@ -146,7 +146,7 @@ describe('describeTalkEvent 위임 — 응답 줄 뒤에 공백 하나로 잇는
       action: { kind: 'cast', spellName: '회복', result: { kind: 'support' } },
     }
     const expected =
-      '철수님이 포졸에게 "치료"에 관해 물어봅니다. 포졸이(가) 철수님에게 "어서 오게"라고 이야기합니다. ' +
+      '철수님이 포졸에게 "치료"에 관해 물어봅니다. 포졸이 철수님에게 "어서 오게"라고 이야기합니다. ' +
       '포졸이(가) 회복 주문을 철수님에게 외웁니다.'
     expect(describeTalkEvent(event)).toBe(expected)
     expect(describeEvent(event)).toBe(expected)

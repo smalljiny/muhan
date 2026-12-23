@@ -1,3 +1,4 @@
+import { withJosa } from 'shared'
 import type { GetOutcome } from '../../items/get.js'
 
 /**
@@ -12,16 +13,14 @@ type SuccessOutcome = Extract<GetOutcome, { kind: 'money' | 'object' }>
 export type GetRejectOutcome = Exclude<GetOutcome, SuccessOutcome>
 
 /**
- * 거부 문구 — spec §3.3 표의 문구를 그대로 옮긴다. `Record`가 outcome 누락을 컴파일에서 막는다
+ * 이름 없는 거부 문구 — spec §3.3 표의 문구를 그대로 옮긴다. `Record`가 outcome 누락을 컴파일에서 막는다
  * (train·study·attack 핸들러 선례).
  *
- * `guarded`만 몬스터 이름 뒤에 붙는 꼬리다 — 오라클 `%M%j`의 조사 선택 유틸이 서버에 없어 `이(가)`를
- * 병기한다(`combat:aggro` 클라이언트 표시 선례). `not-yet`·`overflow`는 포트 전용 거부이고, `overflow`는
- * 오라클 소지 상한 문구(`too-heavy`, command2.c:772-775)를 재사용한다.
+ * `not-yet`·`overflow`는 포트 전용 거부이고, `overflow`는 오라클 소지 상한 문구(`too-heavy`,
+ * command2.c:772-775)를 재사용한다.
  */
-const REJECT_MESSAGES: Record<GetRejectOutcome['kind'], string> = {
+const REJECT_MESSAGES: Record<Exclude<GetRejectOutcome['kind'], 'guarded'>, string> = {
   stone: '초인의 돌의 힘이 당신이 무언가를 줍는것을 방해합니다.',
-  guarded: '이(가) 당신이 어떤것을 줍는 것을 방해합니다.',
   blind: '그런 건 보이지 않습니다.',
   'not-found': '그런건 여기 없어요.',
   'not-takeable': '주을 수 있는 물건이 아닙니다.',
@@ -32,8 +31,13 @@ const REJECT_MESSAGES: Record<GetRejectOutcome['kind'], string> = {
   'quest-done': '당신은 그것을 주울수 없습니다. 이미 당신은 임무를 완수하였습니다..',
 }
 
-/** 거부 outcome → 사람용 문구. guarded는 몬스터 이름을 앞에 붙인다. */
+/** 경비 거부 문구 — 몬스터 이름에 맞는 조사를 붙인다(오라클 `%M%j`). */
+function guardedMessage(guardName: string): string {
+  return `${withJosa(guardName, '이/가')} 당신이 어떤것을 줍는 것을 방해합니다.`
+}
+
+/** 거부 outcome → 사람용 문구. */
 export function getRejectMessage(outcome: GetRejectOutcome): string {
-  if (outcome.kind === 'guarded') return `${outcome.guardName}${REJECT_MESSAGES.guarded}`
+  if (outcome.kind === 'guarded') return guardedMessage(outcome.guardName)
   return REJECT_MESSAGES[outcome.kind]
 }

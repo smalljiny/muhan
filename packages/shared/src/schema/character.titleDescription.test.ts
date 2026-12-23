@@ -69,7 +69,7 @@ describe('characterSchema.title·description', () => {
     ['ZWJ', '검\u200d객'],
     ['한글 채움 문자', '검\u3164객'],
     ['공백만', '   '],
-  ])('저장 스키마는 길이만 본다 — %s이(가) 든 값도 통과시킨다', (_name, text) => {
+  ])('저장 스키마는 길이만 보고 통과시킨다: %s', (_name, text) => {
     expect(parse({ title: text, description: text }).data).toMatchObject({
       title: text,
       description: text,

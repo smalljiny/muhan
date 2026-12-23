@@ -17,14 +17,14 @@ const CASES: readonly Case[] = [
     { type: 'item:traded', traderName: '상인', itemName: '사과', rewardName: null },
     [TRADE_TEXT.thanksNoReward('상인', '사과'), TRADE_TEXT.nothingToGive],
     // command10.c:750-752
-    '상인이(가) "고맙습니다! 사과이(가) 필요했는데 잘됐군요. 그런데 당신에게 줄게 없는데.."라고 말합니다.',
+    '상인이 "고맙습니다! 사과가 필요했는데 잘됐군요. 그런데 당신에게 줄게 없는데.."라고 말합니다.',
   ],
   [
     '본인, 보상 있음',
     { type: 'item:traded', traderName: '상인', itemName: '사과', rewardName: '장검' },
     [TRADE_TEXT.thanks('상인', '사과'), TRADE_TEXT.repay('장검'), TRADE_TEXT.gives('상인', '장검')],
     // command10.c:767-770
-    '상인가 "고맙습니다. 절 위해 사과를 찾아주시다니.. 당신에게 장검로 보답을 하고싶습니다."라고 말합니다. 상인가 당신에게 장검를 줍니다.',
+    '상인이 "고맙습니다. 절 위해 사과를 찾아주시다니.. 당신에게 장검으로 보답을 하고싶습니다."라고 말합니다. 상인이 당신에게 장검을 줍니다.',
   ],
   [
     '관찰자',

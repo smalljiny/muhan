@@ -165,7 +165,7 @@ const BY_PAIR: readonly [
     'saidReceived',
     MARRIAGE_TEXT.saidReceived,
     ['누군가', '사랑해'],
-    '누군가이(가) 당신에게 "사랑해"라고 이야기합니다.',
+    '누군가가 당신에게 "사랑해"라고 이야기합니다.',
   ],
   [
     'command2.c:179·241',

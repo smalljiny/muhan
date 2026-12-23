@@ -17,7 +17,7 @@ describe.each(['familyJoined', 'familyLeft'])('chat:notice — %s', (kind) => {
     ['빈 이름', { name: '' }],
     ['빈 패거리 이름', { family: '' }],
     ['여분 키', { gold: 1 }],
-  ])('%s을(를) 거부한다', (_name, over) => {
+  ])('거부한다: %s', (_name, over) => {
     expect(chatNoticeEventSchema.safeParse(notice(over)).success).toBe(false)
   })
 })

@@ -56,9 +56,9 @@ const ROWS: readonly Row[] = [
     GROUP_TEXT.gtalkSaid('철수님', '안녕'),
   ],
   [
-    '가려진 화자의 그룹말 — 조사는 원문 그대로 이다',
+    '가려진 화자의 그룹말 — 조사는 가다',
     { type: 'group:said', speakerCharacterId: null, speakerName: null, text: '안녕' },
-    '누군가이 그룹원들에게 "안녕"라고 말합니다.',
+    '누군가가 그룹원들에게 "안녕"라고 말합니다.',
   ],
 ]
 
