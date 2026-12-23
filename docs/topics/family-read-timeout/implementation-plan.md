@@ -57,33 +57,34 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
 
 ## Story List
 
-### [ ] Story 1: 패거리 읽기의 시간 제한
+### [x] Story 1: 패거리 읽기의 시간 제한
 
 - **Type**: tdd
 - **Goal**: 읽기 여덟이 제한 시간 안에 끝나고 연결을 돌려준다(G1, G3).
 - **Tasks**:
-  - [ ] T1.1 — Let the Mongo test helper enable server test commands
+  - [x] T1.1 — Let the Mongo test helper enable server test commands
     - `createMongoTestDb`의 선택 인자다. 켜면 mongod를 `--setParameter enableTestCommands=1`로 띄운다. 넘기지 않으면 지금과 같다.
-  - [ ] T1.2 — Write failing tests for reads that never get a reply
+  - [x] T1.2 — Write failing tests for reads that never get a reply
     - 새 파일 `packages/server/src/repo/familyRepository.timeout.test.ts`. `failCommand`의 `blockConnection`으로 `find`와 `aggregate`의 응답을 막고, 생성자에 짧은 제한을 넣는다. 스펙 §3.4의 다섯 항목을 본다. 빌린 연결 수는 클라이언트의 `connectionCheckedOut`, `connectionCheckedIn` 이벤트로 센다.
     - 사례마다 끝난 뒤 `failCommand`를 끈다. 앞 사례가 막은 것이 다음 사례로 넘어가지 않게 한다.
-  - [ ] T1.3 — Pass a fresh abort signal to every family read
+  - [x] T1.3 — Pass a fresh abort signal to every family read
     - `packages/server/src/repo/familyRepository.ts`. `FAMILY_READ_TIMEOUT_MS`, 생성자의 둘째 인자 `readTimeoutMs`, 비공개 `readOptions()`를 둔다. `countMemberships`의 두 집계는 신호 하나를 함께 쓴다.
     - 주석에는 `timeoutMS`를 쓰지 않는 까닭, 쓰기에 걸지 않는 까닭을 적는다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T1.2의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 읽기 여덟이 저마다 제한 시간 뒤, 막은 시간보다 먼저 오류로 끝난다는 단언이 있다
-  - [ ] 끝난 뒤 빌린 연결 수가 0이라는 단언이 있다
-  - [ ] 한 읽기가 끊겨도 같은 클라이언트의 다른 읽기가 정상으로 끝나고, 끊긴 뒤의 다음 읽기가 정상 결과를 준다는 단언이 있다
-  - [ ] 제한보다 오래 걸리는 쓰기가 끊기지 않고 끝난다는 단언이 있다
-  - [ ] 기본 제한이 30초라는 단언이 있다
-  - [ ] 사례마다 `failCommand`를 끄고, 새 테스트 파일을 따로 돌려 10초 안에 끝난다. 잰 시간을 보고서에 적는다
-  - [ ] 새 테스트 파일을 다섯 번 잇달아 돌려 모두 통과한 기록이 로컬 폴더에 있다
-  - [ ] `git grep -n 'AbortSignal.timeout' -- packages/server/src/repo/familyRepository.ts`가 한 줄이고, 쓰기 메서드는 `readOptions()`를 부르지 않는다
-  - [ ] 두 주석(T1.3)이 있다
-  - [ ] `createMongoTestDb`를 부르는 기존 코드가 바뀌지 않았다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T1.2의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 읽기 여덟이 저마다 제한 시간 뒤, 막은 시간보다 먼저 오류로 끝난다는 단언이 있다
+  - [x] 끝난 뒤 빌린 연결 수가 0이라는 단언이 있다
+  - [x] 한 읽기가 끊겨도 같은 클라이언트의 다른 읽기가 정상으로 끝나고, 끊긴 뒤의 다음 읽기가 정상 결과를 준다는 단언이 있다
+  - [x] 제한보다 오래 걸리는 쓰기가 끊기지 않고 끝난다는 단언이 있다
+  - [x] 기본 제한이 30초라는 단언이 있다
+  - [x] 사례마다 `failCommand`를 끄고, 새 테스트 파일을 따로 돌려 10초 안에 끝난다. 잰 시간을 보고서에 적는다
+  - [x] 새 테스트 파일을 다섯 번 잇달아 돌려 모두 통과한 기록이 로컬 폴더에 있다
+  - [x] `git grep -n 'AbortSignal.timeout' -- packages/server/src/repo/familyRepository.ts`가 한 줄이고, 쓰기 메서드는 `readOptions()`를 부르지 않는다
+  - [x] 두 주석(T1.3)이 있다
+  - [x] `createMongoTestDb`를 부르는 기존 코드가 바뀌지 않았다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: feb49e88b4517f2a1f3979f624697cbb3313f608
 - **Commit**: `fix(server): 응답하지 않는 패거리 읽기를 30초 뒤에 끊는다`
   ```
   Refs #411
