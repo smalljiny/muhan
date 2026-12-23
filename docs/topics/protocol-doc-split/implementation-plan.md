@@ -57,28 +57,29 @@ git diff --name-only HEAD -- packages data legacy scripts pnpm-lock.yaml
 
 ## Story List
 
-### [ ] Story 1: 버전 이력
+### [x] Story 1: 버전 이력
 
 - **Type**: config
 - **Goal**: 버전 이력이 한 문서에만 있고 두 목록의 내용이 모두 남는다(G2, G3).
 - **Tasks**:
-  - [ ] T1.1 — Merge the two version lists into one history document
+  - [x] T1.1 — Merge the two version lists into one history document
     - `docs/specs/protocol-history.md`. 스펙 §3.2를 따른다. 새 번호가 위에 오고 항목은 `83 → 84`로 시작한다. 첫머리에 담는 것과 `transport-protocol.md` 링크를 둔다.
-  - [ ] T1.2 — Remove both lists from the protocol document
+  - [x] T1.2 — Remove both lists from the protocol document
     - `version.ts` 설명과 번호를 언제 올리는지에 관한 문장은 남기고 이력 문서로 링크한다. 낡은 "현재 `37`"을 지운다. 번호를 올릴 때 고칠 곳(`version.ts`, `version.ts` 설명의 번호, 이력 문서)을 한 문장으로 적는다.
-  - [ ] T1.3 — Replace relative wording in the moved entries
+  - [x] T1.3 — Replace relative wording in the moved entries
     - "아래 `chat:said`의 이름 금지 문자 규칙", "아래 §진입 이벤트 순서" 같은 말을 링크로 바꾼다. 이벤트 목록이 아직 옮겨 가지 않았으므로 이 Story에서는 `transport-protocol.md`를 가리킨다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] 이력 문서의 항목이 1에서 84까지 하나씩 있고 빠지거나 겹친 번호가 없다(스크립트)
-  - [ ] 두 목록의 번호마다 백틱으로 감싼 말과 `#숫자`가 합친 이력의 같은 번호 항목에 있거나, 예외와 근거가 기록에 있다(스크립트)
-  - [ ] 두 목록이 어긋난 번호마다 근거 커밋이 보고서에 있다. 없으면 없다고 적는다
-  - [ ] 이력 문서에서 `위`와 `아래`가 든 줄을 모두 보고, 다른 문서의 내용을 가리키는 말이 링크로 바뀌었음을 보고서에 적는다
-  - [ ] `grep -nE '직전 bump|그 전 bump|그보다' docs/specs/protocol-history.md` 출력 0줄(exit 1)
-  - [ ] `grep -nE '[0-9]+(→| → )[0-9]+: ' docs/specs/transport-protocol.md` 출력 0줄(exit 1)
-  - [ ] ``grep -nF '현재 `37`' docs/specs/transport-protocol.md`` 출력 0줄(exit 1)
-  - [ ] 두 이력 목록 밖에서 바뀐 줄이 T1.2의 문장뿐이다(`git diff HEAD -- docs/specs/transport-protocol.md`)
-  - [ ] P-F 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] 이력 문서의 항목이 1에서 84까지 하나씩 있고 빠지거나 겹친 번호가 없다(스크립트)
+  - [x] 두 목록의 번호마다 백틱으로 감싼 말과 `#숫자`가 합친 이력의 같은 번호 항목에 있거나, 예외와 근거가 기록에 있다(스크립트)
+  - [x] 두 목록이 어긋난 번호마다 근거 커밋이 보고서에 있다. 없으면 없다고 적는다
+  - [x] 이력 문서에서 `위`와 `아래`가 든 줄을 모두 보고, 다른 문서의 내용을 가리키는 말이 링크로 바뀌었음을 보고서에 적는다
+  - [x] `grep -nE '직전 bump|그 전 bump|그보다' docs/specs/protocol-history.md` 출력 0줄(exit 1)
+  - [x] `grep -nE '[0-9]+(→| → )[0-9]+: ' docs/specs/transport-protocol.md` 출력 0줄(exit 1)
+  - [x] ``grep -nF '현재 `37`' docs/specs/transport-protocol.md`` 출력 0줄(exit 1)
+  - [x] 두 이력 목록 밖에서 바뀐 줄이 T1.2의 문장뿐이다(`git diff HEAD -- docs/specs/transport-protocol.md`)
+  - [x] P-F 통과
+- **Done**: 6ac0051f8c1722fc34ee95d43ae03823f25d60a2
 - **Commit**: `docs(specs): 프로토콜 버전 이력을 한 문서로 합친다`
   ```
   Refs #325
