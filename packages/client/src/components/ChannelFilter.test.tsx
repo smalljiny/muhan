@@ -93,6 +93,18 @@ describe('ChannelFilter', () => {
     expect(checkbox('말')).not.toBeChecked()
   })
 
+  it('lays out the checkboxes in an inner element, not in the fieldset', () => {
+    const { group, checkbox } = renderFilter()
+
+    expect(group.style.display).toBe('')
+    expect(group.firstElementChild?.tagName).toBe('LEGEND')
+    for (const label of LABELS) {
+      const wrapper = checkbox(label).closest('label')?.parentElement
+      expect(wrapper?.parentElement).toBe(group)
+      expect(wrapper).toHaveStyle({ display: 'flex' })
+    }
+  })
+
   it('uses no tab, toggle-button or live-region semantics', () => {
     const { container } = renderFilter()
 

@@ -3,7 +3,11 @@ import { act, renderHook } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { loadHiddenChannels, saveHiddenChannels } from './channelFilterStorage'
 import { useChannelFilter } from './useChannelFilter'
+
+// 구현은 그대로 두고 호출만 기록한다. 저장 함수가 오류를 삼켜 화면만으로는 불렸는지 알 수 없다.
+vi.mock('./channelFilterStorage', { spy: true })
 
 const STORAGE_KEY = 'muhan:eventLog:hiddenChannels:v1'
 
@@ -19,10 +23,11 @@ function fakeStorage(initial: string | null = null) {
   }
 }
 
-// 이 파일의 afterEach는 전역 셋업의 afterEach보다 먼저 돈다. 던지는 localStorage getter를 여기서
+// 이 파일의 afterEach는 전역 셋업의 afterEach보다 먼저 돈다. 던지거나 undefined인 localStorage를 여기서
 // 되돌려야 전역 localStorage.clear()가 진짜 저장소를 비운다.
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 describe('useChannelFilter — 주입한 저장소', () => {
@@ -142,5 +147,22 @@ describe('useChannelFilter — 저장소 미주입', () => {
 
     act(() => result.current.toggle('pose'))
     expect(result.current.hidden).toEqual(new Set())
+  })
+
+  it('window.localStorage가 undefined이면 읽기와 쓰기 없이 메모리로만 동작한다', () => {
+    vi.mocked(loadHiddenChannels).mockClear()
+    vi.mocked(saveHiddenChannels).mockClear()
+    vi.stubGlobal('localStorage', undefined)
+    expect(window.localStorage).toBeUndefined()
+    const { result } = renderHook(() => useChannelFilter())
+    expect(result.current.hidden).toEqual(new Set())
+
+    act(() => result.current.toggle('pose'))
+    expect(result.current.hidden).toEqual(new Set(['pose']))
+    act(() => result.current.toggle('pose'))
+    expect(result.current.hidden).toEqual(new Set())
+
+    expect(loadHiddenChannels).not.toHaveBeenCalled()
+    expect(saveHiddenChannels).not.toHaveBeenCalled()
   })
 })
