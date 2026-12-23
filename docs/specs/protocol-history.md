@@ -2,8 +2,9 @@
 
 > `PROTOCOL_VERSION`을 올린 기록이다. 번호마다 무엇이 바뀌었는지를 적고, 까닭이 남아 있으면 함께 적는다. 번호를 올리는 규칙과 현재 번호는 [`transport-protocol.md`](transport-protocol.md)가 기준이다.
 
-새 번호를 맨 위에 더한다. `83 → 84`는 프로토콜 v83을 v84로 올린 변경이다.
+새 번호를 맨 위에 더한다. `84 → 85`는 프로토콜 v84를 v85로 올린 변경이다.
 
+- 84 → 85: #478 `info:result{action:'info'}`의 필수 `playedSeconds`와 `info:result{action:'whois'}`의 필수 `age`다(`protocol/infoSheetEvents.ts`·`protocol/infoEvents.ts`). strict 스키마에 필수 키가 생기면 구버전과 서로 읽지 못해 올렸고, 번호는 병합 직전 develop(84) + 1이며 상세는 [`info-commands.md`](info-commands.md)가 소유한다.
 - 83 → 84: #37 개인 집의 명령 `house:invite`와 이벤트 `house:inviteList`·`house:inviteChanged` 신설이다(`protocol/houseCommands.ts`·`protocol/houseEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(83) + 1이며 상세는 [`private-house.md`](private-house.md)가 소유한다.
 - 82 → 83: #396 몬스터 처치 임무다. `quest:completed`의 `source`에 `kill`을 더하고 이벤트 `quest:alreadyCompleted`를 신설했다(`protocol/questEvents.ts`). 구버전이 새 값과 새 variant를 거부해 올렸고, 번호는 병합 직전 develop(82) + 1이며 상세는 [`quests.md`](quests.md)가 소유한다.
 - 81 → 82: #304의 이름 금지 집합 확장이다(`protocol/chatText.ts`). 거란 소자 채움 문자 `U+16FE4`를 더해 이름을 싣는 명령·이벤트의 refine이 좁아진다. 종류와 필드는 그대로지만 구버전과 섞이면 프레임을 거부해 올렸고, 번호는 병합 직전 develop(81) + 1이다. 집합은 [`protocol-events.md`](protocol-events.md)의 `chat:said` 이름 금지 문자 규칙이 소유한다.

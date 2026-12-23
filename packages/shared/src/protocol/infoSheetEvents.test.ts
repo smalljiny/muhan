@@ -56,6 +56,7 @@ const info = {
   spells: [],
   effects: [],
   questProgress: 0,
+  playedSeconds: 0,
 }
 
 const ORIGINAL_EFFECT_ORDER = [

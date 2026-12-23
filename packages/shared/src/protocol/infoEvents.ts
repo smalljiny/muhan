@@ -6,6 +6,7 @@ import { familyNameSchema } from './familyText.js'
 import { playerTitleTextSchema } from './titleDescriptionCommands.js'
 import { helpResultSchema, welcomeResultSchema } from './helpDocs.js'
 import { marriageNameSchema } from './marriageEvents.js'
+import { AGE_BASE_YEARS } from '../progression/playTime.js'
 
 /**
  * 정보 명령 결과 이벤트(info-compare-status-time 스펙 §3.3, 누구·사용자검색은 info-who-list 스펙 §3.3). events.ts가 상한에 가까워 merchantEvents.ts
@@ -186,7 +187,8 @@ const whoResultSchema = z.strictObject({
   players: z.array(whoPlayerSchema),
 })
 
-// 사용자검색 결과 — 한 명의 저장 이름·성별·레벨·직업·종족.
+// 사용자검색 결과 — 한 명의 저장 이름·성별·레벨·직업·종족·나이. 나이는 서버가 누적 접속 시간으로 구하고,
+// 남의 접속 시간 자체는 싣지 않는다(play-time-display 스펙 §3.1).
 // title은 고른 칭호 원문이고 고르지 않았으면 키가 없다. 그리기는 displayTitle이 한다.
 const whoisResultSchema = z.strictObject({
   type: z.literal('info:result'),
@@ -196,6 +198,7 @@ const whoisResultSchema = z.strictObject({
   level: z.int().min(1),
   class: z.int(),
   race: z.int(),
+  age: z.int().min(AGE_BASE_YEARS),
   title: playerTitleTextSchema.optional(),
 })
 

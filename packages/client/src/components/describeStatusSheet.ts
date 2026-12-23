@@ -5,7 +5,7 @@
 // 변환 규칙: 줄 배열을 `\n`으로 이어 한 행으로 만들고, 원문 처음·끝의 `\n`은 로그 행 구분이 대신한다. 줄 끝 채움
 // 공백은 지우지 않는다. 숫자 `%-Nd`·ASCII `%-Ns`는 padEnd, `%2d`는 padStart, `%d`·`%lu`·`%ld`는 채움 없음. 한글이
 // 들어가는 폭 지정은 정보의 직업 `%-20s` 하나라 그것만 padLegacy(EUC-KR 바이트 폭)로 채운다. ANSI 색은 그리지
-// 않는다. 정보는 두 화면을 한 행에 그리고 [엔터] 프롬프트(:305)·접속시간 줄(:270-276)은 그리지 않는다(D4·D5).
+// 않는다. 정보는 두 화면을 한 행에 그리고 [엔터] 프롬프트(:305)는 그리지 않는다(D4).
 import { classLabel, displayTitle, raceLabel } from 'shared/protocol'
 import type { ServerEvent } from 'shared/protocol'
 
@@ -60,6 +60,21 @@ export const ACTIVE_EFFECT_LABELS: Readonly<Record<ActiveEffect, string>> = Obje
 // 빈 목록 문구(:342·:370)
 const NONE_TEXT = '없음.'
 
+const SECONDS_PER_MINUTE = 60
+const SECONDS_PER_HOUR = 3_600
+const SECONDS_PER_DAY = 86_400
+
+// 접속시간 줄(:270-276) — 원본의 `>` 비교 그대로라 꼭 3600초·86400초에는 윗단위가 빠진다.
+function playTimeLine(seconds: number): string {
+  const days = seconds > SECONDS_PER_DAY ? `${Math.floor(seconds / SECONDS_PER_DAY)}일 ` : ''
+  const hours =
+    seconds > SECONDS_PER_HOUR
+      ? `${Math.floor((seconds % SECONDS_PER_DAY) / SECONDS_PER_HOUR)}시간 `
+      : ''
+  const minutes = Math.floor((seconds % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE)
+  return `접속시간 : ${days}${hours}${minutes}분`
+}
+
 // 임무 줄 — 1번부터 이어서 완료한 개수(:377-380)
 function questLine(progress: number): string {
   return progress === 0
@@ -97,7 +112,7 @@ export function describeHealth(event: HealthResult): string {
   ].join('\n')
 }
 
-/** 정보 결과 23줄 — info·info_2 두 화면을 한 행으로 그린다(command4.c:262-379). */
+/** 정보 결과 24줄 — info·info_2 두 화면을 한 행으로 그린다(command4.c:262-379). */
 export function describeInfoSheet(event: InfoSheetResult): string {
   const [strength, dexterity, constitution, intelligence, piety] = event.stats
   const [sharp, thrust, blunt, pole, missile] = event.weaponProficiency
@@ -109,7 +124,8 @@ export function describeInfoSheet(event: InfoSheetResult): string {
     '',
     `[레  벨] ${left(event.level, 20)}       [종  족] ${raceLabel(event.race)}`, // :264
     `[직  업] ${padLegacy(classLabel(event.class), 20)}       [성  향] ${chaos} ${ALIGNMENT_TEXT[event.alignmentBand]}`, // :266
-    '', // 접속시간 줄(:270-276)을 빼고 그 끝 빈 줄만 남긴다
+    playTimeLine(event.playedSeconds), // :270-276
+    '',
     `[  힘  ] ${left(strength, 2)}      [민  첩] ${left(dexterity, 2)}      [맷  집] ${left(constitution, 2)}`, // :278
     `[지  식] ${left(intelligence, 2)}      [신앙심] ${left(piety, 2)}`, // :280
     '',

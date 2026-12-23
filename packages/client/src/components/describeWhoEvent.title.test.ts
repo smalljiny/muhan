@@ -33,6 +33,7 @@ const WHOIS: WhoisResult = {
   level: 5,
   class: 2,
   race: 5,
+  age: 18,
 }
 const WHOIS_ROW_HEAD = '홍길동               남  [ 05 ] 권법 '
 
@@ -65,6 +66,8 @@ describe('describeWhois 칭호 열', () => {
   ])('P2 command5.c:534 %s', (_label, title, expected) => {
     const event = title === undefined ? WHOIS : { ...WHOIS, title }
 
-    expect(describeWhois(event).split('\n')[2]).toBe(`${WHOIS_ROW_HEAD}${expected}  인간족    `)
+    expect(describeWhois(event).split('\n')[2]).toBe(
+      `${WHOIS_ROW_HEAD}${expected}  18    인간족    `,
+    )
   })
 })

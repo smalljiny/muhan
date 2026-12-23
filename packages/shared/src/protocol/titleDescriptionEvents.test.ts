@@ -89,11 +89,12 @@ describe('info:result 선택 키 title', () => {
     spells: [],
     effects: [],
     questProgress: 0,
+    playedSeconds: 0,
   }
 
   it.each([
     ['who', (extra: object) => info('who', { layout: 'wide', players: players(extra) })],
-    ['whois', (extra: object) => info('whois', { ...who, gender: 'male', ...extra })],
+    ['whois', (extra: object) => info('whois', { ...who, gender: 'male', age: 18, ...extra })],
     ['health', (extra: object) => info('health', { ...health, ...extra })],
     ['info', (extra: object) => info('info', { ...sheet, ...extra })],
   ])('%s — 키가 없거나 칭호 원문이면 받고 빈 값·금지 문자는 거부한다', (_action, build) => {

@@ -220,6 +220,7 @@ describe('사용자검색 whois — 결과', () => {
         level: 7,
         class: 4,
         race: 1,
+        age: 18,
       },
     ])
   })
@@ -238,6 +239,7 @@ describe('사용자검색 whois — 결과', () => {
         level: 12,
         class: 2,
         race: 3,
+        age: 18,
       },
     ])
   })

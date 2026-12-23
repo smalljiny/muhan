@@ -229,6 +229,7 @@ describe('정보 info — 결과', () => {
       spells: [],
       effects: [],
       questProgress: 0,
+      playedSeconds: 0,
     })
   })
 

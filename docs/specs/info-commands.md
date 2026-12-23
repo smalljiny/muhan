@@ -75,9 +75,9 @@ info:result { action: 'look', kind: 'item',     name, description, goodGlow, evi
 info:result { action: 'look', kind: 'creature', subject, name, mirror, male, description, glow|null, wound|null, angry, fighting|null, consider|null, equipment[], spouse? }
 info:observed { actor: string, mirror: bool, target: string|null }   // mirror면 target null, 아니면 null = 투명 대상(누군가)
 info:result { action: 'who',     layout: 'wide'|'compact', players: [{ name, marked: boolean, level: int≥1, class: int, race: int, familyId: int≥1|null, familyName: string|null }] }
-info:result { action: 'whois',   name, gender: 'male'|'female', level: int≥1, class: int, race: int }
+info:result { action: 'whois',   name, gender: 'male'|'female', level: int≥1, class: int, race: int, age: int≥18 }
 info:result { action: 'health', name, level, class, markers{hidden,poisoned,charmed,silenced,diseased}, hpCurrent, hpMax, mpCurrent, mpMax, defense, expLabel: 'goal'|'advance', expValue, gold, description }
-info:result { action: 'info', name, level, class, race, chaos, alignmentBand, stats[5], hp·mp, experience, expRemaining, gold, defense, weight, itemCount, weaponProficiency[5], realmProficiency[4], spells: string[≤56], effects[≤14], questProgress: int(0..128) }
+info:result { action: 'info', name, level, class, race, chaos, alignmentBand, stats[5], hp·mp, experience, expRemaining, gold, defense, weight, itemCount, weaponProficiency[5], realmProficiency[4], spells: string[≤56], effects[≤14], questProgress: int(0..128), playedSeconds: int(0..2147483647) }
 info:result { action: 'help'|'welcome', lines: string[≤200] }   // 상세는 help-welcome.md
 ```
 
@@ -195,6 +195,7 @@ info:result { action: 'help'|'welcome', lines: string[≤200] }   // 상세는 h
 | `spells` | `knownSpellNames`: 주문번호 0-55 중 아는 `koreanName`을 EUC-KR 바이트 순으로 정렬(카탈로그 이름이 모두 완성형 음절이라 기본 정렬과 같다) | c4:336-352 |
 | `effects` | `activeEffectsFromFlags`: 14비트(`PBLESS`…`PSSHLD`)를 원본 순서로 거른 키 | c4:354-375 |
 | `questProgress` | `questProgress(character)`: 1번부터 끊기지 않고 완료한 임무 개수([`quests.md`](quests.md)) | c4:377-380 |
+| `playedSeconds` (정보) | `character.playedSeconds ?? 0`(초). 읽기 전에 정산하지 않아 최대 20초 늦다([`play-time-age.md`](play-time-age.md)) | c4:270-276 |
 
 `neededExpForDisplay(level)`(`shared/progression/expCurve.ts`)는 원본 `level < 128` 비교라 수련의 `neededExp`(`<=`, c7:590)와 레벨 128에서만 다르다(105,000,000 대 190,000,000).
 
@@ -305,7 +306,7 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 - **상세**(`wide`, c5:422-487): 머리줄 `%-13s     레벨  %-4s %-8s %-6s %-32s`(사용자·직업·종족·패거리·칭호), 구분선 `-`×70, 행 `{이름 %-13s}{(*)|공백3} [{레벨} ] {직업 %-4.4s} {종족 %-8s} {패거리} {칭호}`. 레벨은 100 미만이면 앞에 공백 하나와 `%02d`(`[ 05 ]`), 이상이면 `[100 ]`. 패거리는 `familyName` 앞 4바이트를 `[%-4.4s]`로 그리고, null이면 `[중립]`이다(W5).
 - **압축**(`compact`, c5:390-414): 머리줄 `%-14s    [레벨 직업]  %-14s    [레벨 직업]`(두 자리 모두 `사용자`), 구분선 `-`×60, 칸 `{이름 %-14s}{(*)|공백3} [{레벨}  {직업 %-4.4s}]  `을 두 칸마다 한 줄로 묶는다. 홀수면 마지막 줄에 한 칸만 둔다.
 - **꼬리말**(c5:486-487): 행 뒤 빈 줄 하나와, 보이는 수가 1이 아니면 `총 {n}명의 사용자가 무한대전을 이용하고 있습니다.`, 1이면 `당신 혼자서 외로이 무한대전을 이용하고 있습니다.`. 빈 목록은 머리줄·구분선·빈 줄·꼬리말이다.
-- **사용자검색**(c5:527-536): 머리줄 `%-18s  %-4s [레벨] %-4s %-20s  %-10s`(사용자·성별·직업·칭호·종족), 구분선 `-`×76, 행 `{이름 %-18s}  {' 남'|' 여' %-4s} [ {레벨 %02d} ] {직업 %-4.4s} {칭호 %-20s}  {종족 %-10s}`. 나이 열은 없다(W4).
+- **사용자검색**(c5:527-536): 머리줄 `%-18s  %-4s [레벨] %-4s %-20s  %-4s  %-10s`(사용자·성별·직업·칭호·나이·종족), 구분선 `-`×76, 행 `{이름 %-18s}  {' 남'|' 여' %-4s} [ {레벨 %02d} ] {직업 %-4.4s} {칭호 %-20s}  {나이 %-4d}  {종족 %-10s}`. 네 자리를 넘는 나이는 원본처럼 자르지 않는다(W4).
 
 원본 ANSI 색, 전쟁 중 패거리 줄(c5:489-491), 마지막 명령 열은 재현하지 않는다. 사용자 지정 칭호(`ply_titles`)는 선택 키 `title`로 싣고 상세 목록만 35바이트에서 자른다([`growth-personal-commands.md`](growth-personal-commands.md) §칭호·묘사).
 
@@ -318,9 +319,10 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 | 건강 1 | `{name} : {칭호} (레벨 {level})` + 켜진 표지마다 ` *은신* `·` *중독* `·` *최면* `·` *벙어리* `·` *질병* `(c4:50-79) |
 | 건강 2-4 | ` [체  력] {hp/hpMax %-16s} [도  력] {mp/mpMax %-16s}[방어력]: {defense}`, ` [목표치\|향상치] {expValue %-16} [  돈  ] {gold}냥`, ` 당신은 {description}서 있습니다.`(c4:86-106) |
 | 정보 1-4 | `[이  름]`·`[칭  호]`, 빈 줄, `[레  벨] %-20d`·`[종  족]`, `[직  업] %-20s`·`[성  향] {악\|선} {alstr}`(`alstr`는 앞 공백, good은 끝 공백까지 원문, c4:262-268) |
-| 정보 5-12 | 빈 줄(접속시간 줄 대신), 능력치 두 줄(`%-2d`), 빈 줄, 체력·경험치/도력·돈/방어력·소지품 무게 세 줄(`%-5d`·`%-7lu`), 빈 줄(c4:276-289) |
-| 정보 13-19 | `## 무기사용능력 ##`, 빈 줄, 숙련 두 줄(`%2d%%`), 빈 줄, `## 주 술  계 열 ##:`, 주술 한 줄(c4:291-302) |
-| 정보 20-23 | 빈 줄(프롬프트 대신), `주문: a, b.`, `당신의 현주문: a, b.`(빈 목록은 `없음.`), `당신은 현재 달성한 임무가 없습니다.` 또는 `당신은 현재 임무 N까지 달성하였습니다.`(c4:336-380, N은 `questProgress`) |
+| 정보 5 | `접속시간 : [{일}일 ][{시간}시간 ]{분}분`. 일은 누적 초가 86400보다 클 때만, 시간은 3600보다 클 때만 붙는다(c4:270-276) |
+| 정보 6-13 | 빈 줄, 능력치 두 줄(`%-2d`), 빈 줄, 체력·경험치/도력·돈/방어력·소지품 무게 세 줄(`%-5d`·`%-7lu`), 빈 줄(c4:276-289) |
+| 정보 14-20 | `## 무기사용능력 ##`, 빈 줄, 숙련 두 줄(`%2d%%`), 빈 줄, `## 주 술  계 열 ##:`, 주술 한 줄(c4:291-302) |
+| 정보 21-24 | 빈 줄(프롬프트 대신), `주문: a, b.`, `당신의 현주문: a, b.`(빈 목록은 `없음.`), `당신은 현재 달성한 임무가 없습니다.` 또는 `당신은 현재 임무 N까지 달성하였습니다.`(c4:336-380, N은 `questProgress`) |
 
 효과 라벨은 원문(c4:355-368) 순서·문구이고 `은둔감지`·`주문감지`는 카탈로그 이름과 다르다.
 
@@ -329,11 +331,10 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 | 차이 | 원본 | 포트 |
 |---|---|---|
 | 페이지 넘김 | 프롬프트(c4:305)와 중단 경로가 있다 | 없다. 두 화면을 한 행에 싣는다(H-D4) |
-| 접속시간 | 접속시간 줄을 찍는다(c4:270-276) | 없다(H-D5) |
 | 묘사·고른 칭호 | 묘사는 캐릭터 구조체, 고른 칭호는 줄임말 파일에서 읽는다 | 캐릭터 문서의 저장값을 싣는다([`growth-personal-commands.md`](growth-personal-commands.md) §칭호·묘사) |
 | 최면 | `PCHARM` 플래그를 본다(c4:62). 만료 때 지우고(player.c:572-575), 남은 시간은 접속 중에만 준다(player.c:121-126) | 다시 로그인해도 만료까지 이어지고(#426), 서버를 다시 시작하면 꺼진다 |
 
-임무 줄과 무기 숙련은 원본과 같다. 임무 줄은 1번부터 이어서 완료한 개수를 싣고(c4:377-380, [`quests.md`](quests.md)), 무기 숙련은 전투와 같은 환산값을 싣는다(c4:291-296).
+접속시간 줄, 임무 줄, 무기 숙련은 원본과 같다. 접속시간 줄은 원본의 `>` 비교를 그대로 옮겨 꼭 3600초면 `0분`, 꼭 86400초면 `0시간 0분`이다. 임무 줄은 1번부터 이어서 완료한 개수를 싣고(c4:377-380, [`quests.md`](quests.md)), 무기 숙련은 전투와 같은 환산값을 싣는다(c4:291-296).
 
 ### 로그 (`GameLogRow`)
 
@@ -360,7 +361,7 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 | W1 누구·사용자검색 가시성 | 원본 그대로 이식(누구의 SUB_DM 예외·PINVIS 본인 예외, 사용자검색의 예외 없음, 은신 무시) | 누구·사용자검색 스펙 D1. 두 함수의 비대칭이 원본 동작이다. PDMINV를 켜는 명령은 아직 없지만 영속 필드(`dmInvisible`)가 있어 판정은 지금 넣는다 |
 | W2 접속자 집합 | 라이브 레지스트리 전체, link-dead 포함 | 스펙 D2. link-dead 캐릭터는 grace 동안 방 점유자로 남아 보이고 지목된다 |
 | W3 정렬 | 레지스트리 삽입 순(진입 순) | 스펙 D3. 원본 fd 슬롯 순의 가장 가까운 근사다 |
-| W4 나이 열 | 싣지 않고 머리줄·행에서 뺀다 | 스펙 D4. 누적 접속 시간 필드는 [`play-time-age.md`](play-time-age.md)에 있고 표시는 후속이다 |
+| W4 나이 열 | 서버가 `ageFromPlayedSeconds`로 구한 나이를 필수 필드 `age`로 싣고 칭호와 종족 사이에 그린다 | 투표·결혼의 판정과 화면의 나이가 어긋나지 않는다([`play-time-age.md`](play-time-age.md)) |
 | W5 패거리 열 | 해소 | 패거리 표가 생겨 원본처럼 이름을 그린다([`family-guild.md`](family-guild.md)) |
 | W6 바이트 자르기의 반쪽 글자 | `truncateLegacyBytes`는 폭을 넘기는 글자를 통째로 버리고 `padLegacy`가 채운다 | 계획 P6. 원본 `%-4.4s`는 EUC-KR 2바이트 글자 중간을 자를 수 있지만 깨진 바이트는 웹에서 그릴 수 없다 |
 | W7 문구 생성 위치·행 조립 | 서버는 정수 코드만, 클라이언트가 shared 카탈로그로 그려 줄 배열을 `\n`으로 이은 한 행으로 만든다 | 스펙 D6, 계획 P7. "문구는 클라이언트" 원칙과 이벤트 한 건 = 로그 한 행(P4) |
@@ -398,12 +399,20 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 | H-D2 문구 위치 | 서버는 값만, 판정 식(경험치 목표·성향 구간·효과 목록·주문 정렬·최면 만료)은 서버 순수 함수, 줄은 클라이언트 | W7 선례 |
 | H-D3 주문 목록 | 서버가 EUC-KR 바이트 순으로 정렬한 이름 배열 | 정렬이 원본 판정(`qsort strcmp`)이고 주문 카탈로그는 protocol 배럴 밖이다 |
 | H-D4 페이지 넘김 | 결과 1건을 로그 한 행으로, 프롬프트 줄과 `.` 중단 경로 없음 | 웹 로그는 스크롤된다. 엔터 대기 상태를 만들지 않는다 |
-| H-D5 스키마에 없는 값 | 캐릭터 스키마 불변. 무기 숙련은 전투와 같은 0(#396에서 저장 필드 `weaponProficiency`의 환산값으로 대체됨, [`combat.md`](combat.md) §무기 숙련), 접속시간 줄은 그리지 않고 임무 줄은 0 갈래 고정(임무 줄은 #396에서 필수 필드 `questProgress`로 대체됨, [`quests.md`](quests.md)) | 출처가 없는 값을 지어내지 않는다(W4 선례). 접속시간은 출처([`play-time-age.md`](play-time-age.md))가 생겼고 표시는 후속이다. 체계가 생기면 필드·번호를 더한다 |
+| H-D5 스키마에 없는 값 | 캐릭터 스키마 불변. 무기 숙련은 전투와 같은 0(#396에서 저장 필드 `weaponProficiency`의 환산값으로 대체됨, [`combat.md`](combat.md) §무기 숙련), 접속시간 줄은 필수 필드 `playedSeconds`로 그리고(PT-1), 임무 줄은 0 갈래 고정(임무 줄은 #396에서 필수 필드 `questProgress`로 대체됨, [`quests.md`](quests.md)) | 출처가 없는 값을 지어내지 않는다. 접속시간의 출처는 [`play-time-age.md`](play-time-age.md)에 있다. 체계가 생기면 필드·번호를 더한다 |
 | H-D6 묘사 | 건강 결과의 `description`에 캐릭터 묘사 저장값을 싣는다 | #346이 서버만 바꿔 채웠다([`growth-personal-commands.md`](growth-personal-commands.md) §칭호·묘사). 봐 L-D4와 같다 |
 | H-D7 최면 출처 | `InfoHandlerDeps.combatRegistry`(시전 deps 같은 인스턴스)의 `charmedUntil` | 플레이어 매혹은 합성 flags가 아니라 전투상태에 있다. 만료 규칙은 `isPlayerCharmRefused`와 같다 |
 | H-D8 값 출처·목표치 식 | 최대치·방어력·무게·개수·능력치·주술 숙련은 기존 모듈을 재사용하고 새 식은 `neededExpForDisplay`(`<`)·`alignmentBand`·`healthExpGauge`뿐 | 상태 패널·전투와 같은 수가 나와야 한다. 원본 health·info와 수련의 비교가 달라 함수를 따로 둔다 |
 | H-D9 실명 원문 위치 | `info/statusSheet.ts`의 `HEALTH_MESSAGES` | `info/messages.ts`는 병행 토픽 충돌 지점이다(L-P6) |
 | H-D10 표지 묶음 | `gatherSheetSources`가 `statusMarkers`를 한 번 불러 묶음째 넘긴다. 최면 판정 함수를 따로 떼지 않는다 | 표지를 두 번 만들 까닭이 없고 함수가 늘지 않는다 |
+
+접속시간·나이(#478) 결정:
+
+| ID | 결정 | 근거 |
+|---|---|---|
+| PT-1 싣는 값 | `정보`는 누적 초, `사용자검색`은 나이를 싣는다 | 문구는 클라이언트가 만든다. 남에게는 원본이 보이던 것보다 자세한 값을 주지 않는다 |
+| PT-2 정각의 문구 | 원본의 `>` 비교를 그대로 옮긴다 | 꼭 3600초면 `0분`으로 보이지만 다음 누적에서 풀린다. 원본 형식을 따르는 규칙을 이 줄에서만 바꿀 이유가 없다 |
+| PT-3 필수 키 | `playedSeconds`와 `age`를 선택 키로 두지 않는다 | 서버가 늘 값을 안다. 없을 수 있는 키로 두면 클라이언트에 빈 갈래가 생긴다 |
 
 ## 관련 문서
 

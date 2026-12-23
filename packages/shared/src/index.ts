@@ -108,7 +108,7 @@ export { upLevel, downLevel } from './progression/levelUp.js'
 // gold 차감(train)·dice(combat)는 담당하지 않고 순수 class/level/experience/vitals 전이만 담당한다.
 export { invinciblePrestige, caretakerPrestige, classifyPrestige } from './progression/prestige.js'
 
-// 누적 접속 시간(playedSeconds)의 나이 계산·포화 덧셈과 상수 — 특수 물약·투표가 함께 쓴다.
+// 누적 접속 시간(playedSeconds)의 나이 계산·포화 덧셈과 상수 — 특수 물약·투표·결혼·정보 명령이 함께 쓴다.
 export * from './progression/playTime.js'
 
 // 주문 카탈로그 read-only 선언 테이블 — spllist 56 메타데이터 + ospell 20 realm×tier 격자(byte 원본).
