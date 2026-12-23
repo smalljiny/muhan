@@ -231,7 +231,7 @@ fan-out 대상 결정은 `createRoomChannelAdapter`(발화자 현재 방의 occu
 - **tick 범위 경험치 수집기**(`ws/tickAwardCollector.ts`) — 사망 seam의 `onCreatureDeathAwards` 관찰자로 꽂힌다. 핸들러 래퍼가 `begin()`~`end()`로 켠 동안만 수령자를 기록하므로, 같은 seam을 쓰는 오프너 처치는 기록을 남기지 않는다. 통지기가 수령자 목록(`awardedPlayerIds`)을 읽어 `character:stats`를 보낸다.
 - **몬스터 단위 예외 격리** — 핸들러 래퍼가 예외를 잡아 `{ err, creatureInstanceId, roomId }`를 로그로 남기고 삼킨다. creatureTick이 `onCombatTick`을 try/catch 없이 부르므로, 격리하지 않으면 한 몬스터의 예외가 그 tick의 나머지 방·몬스터를 건너뛰게 한다. 사망 seam은 준비·확정 분리와 단계 격리로 사망 처리 도중의 실패를 스스로 가두므로([`combat.md`](combat.md) "사망 seam 원자성"), 이 래퍼까지 올라오는 것은 준비 단계 예외뿐이다.
 
-공격 핸들러(`attackDeps`, 조립은 `ws/combatCommandDeps.ts`)와 combatTick이 **같은 인스턴스**를 공유한다: 전투 레지스트리, 원장 라우터, 사망 seam, rng, `now`, 전송 함수, presence 방송기, 이름 리졸버. 원장 라우터가 둘로 갈리면 사망 시점에 읽는 원장이 비어 보상이 조용히 0이 된다. 같은 원장 라우터를 비사망 소멸 핸들러(`bindCreatureRemoved` — wander-out된 몬스터의 원장 폐기)와 진입 래퍼의 `release`(세션 종결 시 모든 몬스터에서 그 캐릭터의 적 항목·원장 항목 정리)도 쓴다. `release` 래퍼의 순서는 적대 정리(격리) → 진입 코어 `release` → 전투상태 제거이고, 정리가 실패해도 뒤 둘은 실행된다. 두 조립 조각은 `ws/enmityLifecycleWiring.ts`에 있다. `sendToCharacter`는 `transport?.sendToCharacter ?? sendNothing`으로 **한 번** 계산하고, 그 위에 방 송신기 `sendToRoom`(`ws/roomBroadcast.ts`)을 **한 번** 만들어 presence 방송기·라운드 통지기·공격 핸들러가 같은 인스턴스를 쓴다. 송신기는 호출 시점의 점유자 스냅샷을 순회하고 수신자마다 예외를 격리하며 던지지 않는다. 전송 인자가 없으면 모두 아무것도 보내지 않는다.
+공격 핸들러(`attackDeps`, 조립은 `ws/combatCommandDeps.ts`)와 combatTick이 **같은 인스턴스**를 공유한다: 전투 레지스트리, 원장 라우터, 사망 seam, rng, `now`, 전송 함수, presence 방송기, 이름 리졸버. 원장 라우터가 둘로 갈리면 사망 시점에 읽는 원장이 비어 보상이 조용히 0이 된다. 같은 원장 라우터를 비사망 소멸 핸들러(`bindCreatureRemoved` — wander-out된 몬스터의 원장 폐기)와 진입 래퍼의 `release`(세션 종결 시 모든 몬스터에서 그 캐릭터의 적 항목·원장 항목 정리)도 쓴다. `release` 래퍼의 순서는 적대 정리(격리) → 진입 코어 `release` → 남은 대기 기억(격리, #426) → 전투상태 제거이고, 정리나 기억이 실패해도 다음 단계는 실행된다. 두 조립 조각은 `ws/enmityLifecycleWiring.ts`에 있다. `sendToCharacter`는 `transport?.sendToCharacter ?? sendNothing`으로 **한 번** 계산하고, 그 위에 방 송신기 `sendToRoom`(`ws/roomBroadcast.ts`)을 **한 번** 만들어 presence 방송기·라운드 통지기·공격 핸들러가 같은 인스턴스를 쓴다. 송신기는 호출 시점의 점유자 스냅샷을 순회하고 수신자마다 예외를 격리하며 던지지 않는다. 전송 인자가 없으면 모두 아무것도 보내지 않는다.
 
 ## 제약사항
 
@@ -241,7 +241,8 @@ fan-out 대상 결정은 `createRoomChannelAdapter`(발화자 현재 방의 occu
 - **인벤 변경의 영속 경로는 upsert와 삭제(툼스톤)** — 줍기(#222)·꺼내기(#224)는 `markObjectDirty`로 소유 문서 upsert를, 버리기·넣기(#224)와 `study`의 비법서 소멸은 `markObjectDeleted`로 툼스톤을 같은 `objects` 라우트에 싣는다. 소지·착용 컨테이너의 내용물 변경은 컨테이너 문서 upsert로 싣는다(마킹 순서는 [save-policy.md](save-policy.md)). 착용 토글 같은 나머지 인벤 변경은 라이브 메모리에만 남고 영속되지 않는다. 해당 명령들이 연결될 때 함께 온다.
 - **pending overlay는 `characters`와 `objects`를 합성한다(#124, #222)** — hydrate가 캐릭터 pending(`peekPending`)과 같은 선형화 지점에서 objects pending(`peekPendingObjects`)을 읽어 저장소 인벤에 겹친다(툼스톤 제외·문서 추가/교체·타 소유 제외, `compareInventoryOrder` 정렬). 그래서 flush 전에 재접속해도 줍기가 사라지거나 삭제 대기 중인 비법서가 되살아나지 않는다. 이전(#124)에는 objects pending을 합성하지 않아 삭제 마킹됐지만 아직 flush되지 않은 비법서가 인벤에 유령으로 남았고, 줍기·버리기·건네주기 경로가 0건이라 복제 경로가 없어 무해했다. 은행 보관 조회의 pending 반영은 여전히 범위 밖이다. 재적재 규칙의 기준은 save-policy.md §재적재 시 미영속 objects 반영이다.
 - **`world:room`은 스냅샷이고 입·퇴장 델타는 `world:presence`가 담당한다** — `world:room`은 발생 시점이 진입·이동 성공 두 곳뿐이다. 내가 가만히 있는 동안 다른 사람이 들어오거나 나가는 변화는 `world:presence`가 점유자 목록과 알림에 반영하고, 다음 `world:room`에서 목록이 다시 수렴한다. 몬스터·아이템 변화는 여전히 델타가 없다.
-- **재로그인이 지우는 상태** — 접속 중인 캐릭터로 다시 로그인하면 옛 세션이 종결된다. 전투상태에서 hp·mp를 뺀 값(공격·주문·기술 대기 시간, 매혹 목록과 매혹된 상태), 은신·두루마리·자물쇠 대기 시간, 몬스터의 적 목록·원장 항목이 사라진다. 끊긴 세션의 재연결은 그대로 이어진다.
+- **재로그인이 지우는 상태** — 접속 중인 캐릭터로 다시 로그인하면 옛 세션이 종결된다. 내가 매혹한 목록(`charmList`·`charmedPlayers`)과 몬스터의 적 목록·원장 항목이 사라진다. 끊긴 세션의 재연결은 그대로 이어진다.
+- **세션이 끝나도 이어지는 대기(#426)** — 공격·주문·차기·공유 기술 대기와 매혹된 상태는 `combat/combatTimerMemory.ts`가 만료 시각을 기억했다가 다음 `place`에서 잇는다. 숨어·두루마리·자물쇠 대기는 저장소를 비우지 않아 그대로 남는다. 종결 까닭은 가리지 않는다. 모두 메모리에만 두므로 원본과 두 가지가 다르다. 서버를 다시 시작하면 사라지고, 나가 있는 동안에도 대기와 매혹이 줄어든다(원본은 나가 있던 시간만큼 뒤로 민다).
 - **낡음 판정은 세션 종결만 본다** — 접속하지 않은 캐릭터의 문서를 다른 기능이나 운영 명령이 바꾸는 일과 로그인이 겹치면 알아보지 못한다.
 - **스폰 정책 미완결** — orphan `currentRoom`은 `DEFAULT_START_ROOM = 1` 단일 폴백으로만 방어한다. 레벨·종족·소속별 시작지 정책은 별도다.
 - **채널 fan-out에 가시성 필터 없음** — 방 채널 fan-out은 occupants 전 멤버 대상이며 발화자 자신도 제외하지 않는다. PINVIS·어둠·투명 필터는 E5가 담당한다. (방 **표시**의 가시성 필터는 E11에서 별도로 들어왔다 — [`movement-rooms.md`](movement-rooms.md) §방 표시 가시성 필터. 두 필터는 다른 관심사다.)
@@ -259,7 +260,11 @@ fan-out 대상 결정은 `createRoomChannelAdapter`(발화자 현재 방의 occu
 | Decision | Rationale |
 |---|---|
 | `liveWorldWiring` 분할 단위: 묶음 계약(타입)과 진입 전투상태 래퍼 두 개만 뺀다. 전투 명령·사망 seam·tick 조립은 팩토리에 둔다 | 두 단위는 팩토리 지역 변수를 거의 읽지 않아 옮겨도 조립 순서를 건드리지 않는다. 묶음 분리는 `tickHandlerWiring.ts`와의 순환 경고도 없앤다. 사망 seam·전투 명령 근처는 인스턴스 공유(#3)가 촘촘해 옮길 이득보다 위험이 크다 |
-| 래퍼 위치: 새 파일이 아니라 `ws/liveEntryWiring.ts`의 `wrapLiveEntryWithCombat`에 둔다 | 진입 코어 조립(`assembleLiveEntry`)과 같은 책임(진입 seam 조립)이다. `release` 정리 대상은 `releaseStores` 배열로 받아 순서를 호출부가 정한다 |
+| 래퍼 위치: 새 파일이 아니라 `ws/liveEntryWiring.ts`의 `wrapLiveEntryWithCombat`에 둔다 | 진입 코어 조립(`assembleLiveEntry`)과 같은 책임(진입 seam 조립)이다. |
+| 세션을 넘기는 대기의 보관 위치: 서버 메모리(#426) | 가장 긴 기술 대기가 30초다. 재시작까지 이으려면 캐릭터 스키마를 바꿔야 하는데 얻는 것이 적다. 살펴보기·추적 대기와 같은 방식이다 |
+| 나가 있던 시간은 대기에서 뺀다(#426) | 원본은 나가 있는 동안 대기가 멈춘다. 접속하지 않고 기다리는 것은 대기를 피하는 방법이 아니므로 만료 시각을 그대로 둔다 |
+| 대기는 모든 종결에서 잇는다(#426) | 종결 까닭마다 규칙이 다르면 `끝`이나 끊고 기다리기가 우회로가 된다 |
+| 매혹된 상태는 잇고 내가 매혹한 목록은 잇지 않는다(#426) | 매혹된 상태는 원본이 플래그와 시각으로 저장한다. 매혹한 목록은 원본에서도 접속 단위다 |
 | 상점 잔여분: 묶음 필드 `objectTemplates?`는 묶음 타입과 함께 두고, 빈 인덱스 기본값과 산출 필드는 팩토리에 남긴다 | 남은 상점 코드는 약 20줄이고 `resolveRoomById`는 공용 리졸버라 상점 모듈이 가지면 책임이 어긋난다. 상점·상인 deps 조립은 이미 `shopDeps.ts`·`merchantDeps.ts`·`commandRegistryDeps.ts`에 있다 |
 | `sessionFsm` 분할 기준: 3층 구조를 따라 모델(`sessionModel.ts`) / 1층 decider(`sessionDeciders.ts`) / 2·3층(`sessionFsm.ts`)으로 나눈다 | 1층은 포트·emit·소켓이 없는 순수 함수라 파일 경계로 그 규칙을 강제할 수 있다. 2층과 3층은 `stateHandlers`를 함께 써 더 나누지 않는다 |
 | 모델을 맨 아래에: `ConnectionState`·상수·progress·context 타입을 `sessionModel.ts`에 모으고, 이 모듈은 다른 FSM 모듈을 import하지 않는다 | `tsPreCompilationDeps: true`라 타입 전용 import도 순환으로 잡힌다. 모델이 바닥에 있으면 그래프가 단방향이 된다 |

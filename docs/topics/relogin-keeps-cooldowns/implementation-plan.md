@@ -87,29 +87,30 @@ git diff --exit-code "$MB" -- packages/client packages/shared data "$S/save" "$S
   Refs #426
   ```
 
-### [ ] Story 2: 공격·주문·기술 대기와 매혹이 이어진다
+### [x] Story 2: 공격·주문·기술 대기와 매혹이 이어진다
 
 - **Type**: tdd
 - **Goal**: 전투상태의 다섯 만료 시각이 세션 종결을 넘겨 이어진다(G1·G2·G3, 스펙 §3.1).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for the record
+  - [x] T2.1 — Write failing tests for the record
     - 새 `$S/combat/combatTimerMemory.test.ts`. 다섯 값 각각이 지금보다 뒤면 돌아오고, 지금과 같거나 앞이면 버려진다. 섞여 있으면 뒤인 것만 온다. 모두 지났으면 기록이 없고, 전에 있던 그 캐릭터의 기록도 지운다. 꺼내면 지워져 두 번째는 없음이다. 기억한 뒤 시간이 지나 만료된 값은 꺼낼 때 빠진다. 캐릭터끼리 섞이지 않는다. 다른 캐릭터를 기억할 때 모두 만료된 기록이 버려진다(크기를 볼 수 있는 읽기 전용 값으로 확인). 기억한 뒤 원래 전투상태를 바꿔도 기록이 바뀌지 않는다. 없던 선택 필드(`nextKickAt`·`nextTurnAt`)는 결과에 키가 없다.
     - `charmedUntil`은 매혹 판정이 `>=`이므로 지금과 같은 값도 살아 있다. 이 필드만 경계가 다르다. 대기 넷은 지금과 같으면 끝난 것이다.
-  - [ ] T2.2 — Implement the record
+  - [x] T2.2 — Implement the record
     - 새 `$S/combat/combatTimerMemory.ts`. 시각은 인자로 받는다. 다룰 필드는 한 곳에만 적고 타입을 거기서 끌어낸다. `ws`를 import하지 않는다.
-  - [ ] T2.3 — Write failing tests for the entry wrapper
+  - [x] T2.3 — Write failing tests for the entry wrapper
     - 새 `$S/ws/liveEntryWiring.combatTimers.test.ts`. 실제 진입 코어와 전투 레지스트리를 쓴다.
     - `release` → `hydrate` → `place` 뒤 다섯 값이 끝날 때와 같다. 체력·도력은 문서의 값이고 `charmList`·`charmedPlayers`는 빈 배열이다. 첫 로그인은 0이다. 끊긴 세션의 재연결(등록된 상태가 있음)은 `toCarry` 값을 쓰고 기록이 끼어들지 않는다. 전투상태가 없는 캐릭터의 `release`는 던지지 않는다.
     - 기억하기가 던져도 점유 해제와 전투상태 제거가 끝나고 로그가 한 번 남는다. 꺼내기가 던져도 대기 없이 등록되고 로그가 한 번 남는다.
     - 접속 중 재로그인: `takeoverHarness.testutil.ts`로 새 사례를 `$S/ws/fsm/sessionFsm.takeoverTimers.test.ts`에 둔다. 옛 세션의 `nextAttackAt`·`nextCastAt`·`nextTurnAt`이 새 전투상태에 있고, 몬스터의 적 목록에서는 빠져 있다.
-  - [ ] T2.4 — Wire the record into the wrapper
+  - [x] T2.4 — Wire the record into the wrapper
     - `$S/ws/liveEntryWiring.ts`: `release`는 전투상태를 지우기 직전에 기억하고, `place`는 등록된 상태가 없을 때만 꺼내 조립 결과에 얹는다. 기록 객체는 `$S/ws/liveWorldWiring.ts`가 한 번 만들어 넘기거나 래퍼가 한 번 만든다. 예외는 `logger`에만 남긴다.
     - 파일의 주석에서 "최초 입장은 `nextAttackAt`이 0"과 `combat/assemblePlayerCombatState.ts`·`combat/playerState.ts`의 관련 설명 가운데 틀리게 된 것을 고친다. `playerState.ts`는 동결이므로 고칠 곳이 있으면 P-X로 보고한다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/combat/combatTimerMemory.test.ts src/ws/liveEntryWiring.combatTimers.test.ts src/ws/fsm/sessionFsm.takeoverTimers.test.ts src/ws/fsm/sessionFsm.takeover.test.ts src/ws/pluginLiveWorld.test.ts` exit 0
-  - [ ] `grep -n "from '../ws" packages/server/src/combat/combatTimerMemory.ts` 출력 0줄
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/combat/combatTimerMemory.test.ts src/ws/liveEntryWiring.combatTimers.test.ts src/ws/fsm/sessionFsm.takeoverTimers.test.ts src/ws/fsm/sessionFsm.takeover.test.ts src/ws/pluginLiveWorld.test.ts` exit 0
+  - [x] `grep -n "from '../ws" packages/server/src/combat/combatTimerMemory.ts` 출력 0줄
+  - [x] P-F·P-L 통과
+- **Done**: c71927aa928707c8e202b37bc49e2ce6e59a88c2
 - **Commit**: `fix(server): 다시 로그인해도 공격·주문·기술 대기와 매혹이 이어진다`
   ```
   세션이 끝나면 전투상태를 지우면서 대기 시간도 함께 사라져, 긴 기술을 쓴 직후
