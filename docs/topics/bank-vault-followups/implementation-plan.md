@@ -57,24 +57,25 @@ git diff --exit-code "$MB" -- packages/shared packages/client data "$S/save" "$S
 
 ## Story List
 
-### [ ] Story 1: 결과에 쓰이지 않는 대기 문서는 검증하지 않는다
+### [x] Story 1: 결과에 쓰이지 않는 대기 문서는 검증하지 않는다
 
 - **Type**: tdd
 - **Goal**: 다른 사람의 대기 문서가 늘어도 스키마 검증 횟수가 늘지 않고, 겹친 결과는 그대로다(G1, G2, 스펙 §3.1·§3.2).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for skipping irrelevant pending documents
+  - [x] T1.1 — Write failing tests for skipping irrelevant pending documents
     - 새 파일 `$S/world/overlayPendingHoldings.test.ts`: 다른 주체의 문서 여러 건은 전체 스키마로 검증하지 않는다. 검증 횟수는 시간을 재지 말고, 원시 문서에 접근을 세는 getter를 두거나 스키마의 `safeParse`를 감시해 센다. 다른 주체의 손상된 문서는 로그 없이 건너뛴다. 주인을 알 수 없는 손상 문서와 `null`은 로그 한 건씩이다. 저장된 집합에 있는 id의 문서는 주인이 누구든 검증하고 뺀다. 같은 id가 앞에서 더해졌으면 뒤 문서도 본다.
-  - [ ] T1.2 — Write a property test against the previous rules
+  - [x] T1.2 — Write a property test against the previous rules
     - 같은 파일이나 옆 파일에, 저장된 집합과 대기 목록(내 것, 남의 것, 다른 종류의 주인, 툼스톤, 손상, 겹치는 id)을 무작위로 만들어 모든 문서를 검증하는 단순한 참조 구현과 결과가 같은지 본다. 참조 구현은 테스트 파일에만 둔다. 이 사례는 회귀 확인용이다.
-  - [ ] T1.3 — Share one overlay function between the bank and the inventory
+  - [x] T1.3 — Share one overlay function between the bank and the inventory
     - 새 파일 `$S/world/overlayPendingHoldings.ts`에 공용 함수를 둔다. `overlayPendingObjects`와 `overlayPendingBankHoldings`는 이름, 인자, 로그의 필드와 문구를 그대로 두고 그 함수를 부른다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/world src/bank` exit 0
-  - [ ] `$S/world/overlayPendingObjects.test.ts`와 `$S/bank/bankVault.test.ts`를 고치지 않았다(`git diff --exit-code "$MB" -- packages/server/src/world/overlayPendingObjects.test.ts packages/server/src/bank/bankVault.test.ts` exit 0)
-  - [ ] `grep -rln 'objectTombstoneSchema.safeParse' packages/server/src/world packages/server/src/bank --include='*.ts' --exclude='*.test.ts'` 출력이 `overlayPendingHoldings.ts` 한 줄이다(exit 0)
-  - [ ] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다. 회귀 확인용 사례는 구분해 적었다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/world src/bank` exit 0
+  - [x] `$S/world/overlayPendingObjects.test.ts`와 `$S/bank/bankVault.test.ts`를 고치지 않았다(`git diff --exit-code "$MB" -- packages/server/src/world/overlayPendingObjects.test.ts packages/server/src/bank/bankVault.test.ts` exit 0)
+  - [x] `grep -rln 'objectTombstoneSchema.safeParse' packages/server/src/world packages/server/src/bank --include='*.ts' --exclude='*.test.ts'` 출력이 `overlayPendingHoldings.ts` 한 줄이다(exit 0)
+  - [x] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다. 회귀 확인용 사례는 구분해 적었다
+  - [x] P-F·P-L 통과
+- **Done**: 28cfaad713185d960e6af8d8e02b336cc337eab5
 - **Commit**: `perf(server): 결과에 쓰이지 않는 저장 대기 물건은 검증하지 않는다`
   ```
   은행 보관 명령과 접속이 서버 전체의 저장 대기 물건을 하나씩 전체 스키마로 검증했다.

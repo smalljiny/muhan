@@ -22,7 +22,7 @@ import {
 } from './bankGates.js'
 
 /**
- * 은행 금화 거부 문구 표 — 오라클 bank.c print 인자 원문(줄바꿈 포함, D15).
+ * 은행 금화 거부 문구 표 — 오라클 bank.c print 인자 원문(앞뒤 `\n`만 뺀다).
  * 원문 대조: `iconv -f euc-kr -t utf-8 -c legacy/muhan/src/bank.c`.
  * 레인 포화 문구만 원문이 없는 포트 문구다(D5·OQ9).
  */
@@ -31,27 +31,26 @@ describe('BANK_MESSAGES — bank.c 원문', () => {
     ['notBank', '은행에서만 가능합니다.'], // bank.c:113·:283·:345
     ['depositHowMuch', '얼마를 입금하시려고요?'], // bank.c:287
     ['depositNoGold', '당신은 그만큼의 돈을 가지고 있지 않습니다.'], // bank.c:302
-    ['depositCap', '\n은행에는 3억이상 입금할 수 없습니다. 죄송합니다\n'], // bank.c:315
+    ['depositCap', '은행에는 3억이상 입금할 수 없습니다. 죄송합니다'], // bank.c:315
     ['withdrawHowMuch', '얼마를 출금하시려고요?'], // bank.c:349
     ['withdrawNoBalance', '당신은 그만큼의 돈을 저금해두지 않았습니다.'], // bank.c:371
     ['laneFull', '은행 일을 보고 있습니다. 잠시 후 다시 하세요.'], // 포트 문구(D5)
     ['notCarried', '당신은 그런것을 갖고 있지 않습니다.'], // bank.c:163
-    ['vaultFull', '보관함 안에 더이상 넣을 수 없습니다.\n'], // bank.c:168
-    ['storeContainer', '보따리 종류는 보관할 수 없습니다.\n'], // bank.c:173
+    ['vaultFull', '보관함 안에 더이상 넣을 수 없습니다.'], // bank.c:168
+    ['storeContainer', '보따리 종류는 보관할 수 없습니다.'], // bank.c:173
     ['storeAllNothing', '당신은 보관시킬 물건을 아무것도 갖고 있지 않습니다.'], // bank.c:465
     ['storeAllFull', '더이상 물건을 보관시킬 수 없습니다.'], // bank.c:470 — failed 안내(클라이언트 표시)
     ['retrieveWhat', '은행으로부터 무엇을 받으시려고요?'], // bank.c:219
     ['retrieveNotFound', '그 안에 그런것은 없어요.'], // bank.c:236
     ['retrieveCantCarry', '당신은 더이상 가질 수 없습니다.'], // bank.c:242
     ['retrieveAllNothing', '보관품이 아무것도 없습니다.'], // bank.c:571
-    ['retrieveAllHeavy', '가지고 있는 물건이 너무 무거워 들 수가 없습니다.\n'], // bank.c:576
+    ['retrieveAllHeavy', '가지고 있는 물건이 너무 무거워 들 수가 없습니다.'], // bank.c:576
   ] as const)('%s는 원문 %j이다', (key, expected) => {
     expect(BANK_MESSAGES[key]).toBe(expected)
   })
 
-  it('상한 초과 문구는 앞뒤 줄바꿈을 지닌다(D15)', () => {
-    expect(BANK_MESSAGES.depositCap.startsWith('\n')).toBe(true)
-    expect(BANK_MESSAGES.depositCap.endsWith('\n')).toBe(true)
+  it.each(Object.entries(BANK_MESSAGES))('%s의 앞뒤에 줄바꿈이 없다', (_key, message) => {
+    expect(message).not.toMatch(/^[\r\n]|[\r\n]$/)
   })
 })
 
@@ -278,7 +277,7 @@ describe('checkBankStoreApply — 보관물 X 적용 단계(bank.c:166-174)', ()
     })
   })
 
-  it('보관 집합이 200 이상이면 "보관함 안에 더이상 넣을 수 없습니다.\\n"', () => {
+  it('보관 집합이 200 이상이면 "보관함 안에 더이상 넣을 수 없습니다."', () => {
     for (const vaultSize of [BANK_SLOT_LIMIT, BANK_SLOT_LIMIT + 5]) {
       expect(checkBankStoreApply({ vaultSize, object: SWORD })).toEqual({
         ok: false,
@@ -287,7 +286,7 @@ describe('checkBankStoreApply — 보관물 X 적용 단계(bank.c:166-174)', ()
     }
   })
 
-  it('OCONTN이면 "보따리 종류는 보관할 수 없습니다.\\n"', () => {
+  it('OCONTN이면 "보따리 종류는 보관할 수 없습니다."', () => {
     expect(checkBankStoreApply({ vaultSize: 0, object: BAG })).toEqual({
       ok: false,
       message: BANK_MESSAGES.storeContainer,
@@ -422,7 +421,7 @@ describe('checkBankRetrieveAllApply — 받아 모두 결과(bank.c:566-580)', (
     })
   })
 
-  it('대상이 전부 heavy면 "가지고 있는 물건이 너무 무거워 들 수가 없습니다.\\n"', () => {
+  it('대상이 전부 heavy면 "가지고 있는 물건이 너무 무거워 들 수가 없습니다."', () => {
     expect(checkBankRetrieveAllApply(plan({ heavy: [SWORD], found: 1 }))).toEqual({
       kind: 'reject',
       message: BANK_MESSAGES.retrieveAllHeavy,

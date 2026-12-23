@@ -30,21 +30,22 @@ import { RBANK } from '../world/roomFlags.js'
  */
 
 /**
- * 은행 금화 명령 거부 문구 — 오라클 print 인자 원문(줄바꿈·띄어쓰기 포함, D15). 줄 번호는 bank.c다.
+ * 은행 명령 거부 문구 — 오라클 print 인자 원문(앞뒤 `\n`만 뺀다). 줄 번호는 bank.c다. 앞뒤 줄바꿈은 터미널의 줄
+ * 나눔이라 웹에서는 뜻이 없다(상점 `SHOP_MESSAGES`와 같은 규칙). 띄어쓰기와 맞춤법은 원문 그대로 둔다.
  * 원문 대조: `iconv -f euc-kr -t utf-8 -c legacy/muhan/src/bank.c`.
  */
 export const BANK_MESSAGES = {
   notBank: '은행에서만 가능합니다.', // :113(잔액)·:283(입금)·:345(출금)
   depositHowMuch: '얼마를 입금하시려고요?', // :287
   depositNoGold: '당신은 그만큼의 돈을 가지고 있지 않습니다.', // :302 — 동기 표·조정기 InsufficientFundsError
-  depositCap: '\n은행에는 3억이상 입금할 수 없습니다. 죄송합니다\n', // :315 — BankCapExceededError
+  depositCap: '은행에는 3억이상 입금할 수 없습니다. 죄송합니다', // :315 — BankCapExceededError
   withdrawHowMuch: '얼마를 출금하시려고요?', // :349
   withdrawNoBalance: '당신은 그만큼의 돈을 저금해두지 않았습니다.', // :371 — 은행 CAS InsufficientFundsError
   /** 원문 없음 — 레인 포화·진행 중 작업의 포트 문구(D5·OQ9 권장값). */
   laneFull: '은행 일을 보고 있습니다. 잠시 후 다시 하세요.',
   notCarried: '당신은 그런것을 갖고 있지 않습니다.', // :163 — 보관물 X 미착용 소지품 지목 실패
-  vaultFull: '보관함 안에 더이상 넣을 수 없습니다.\n', // :168 — 보관 집합 ≥ BANK_SLOT_LIMIT
-  storeContainer: '보따리 종류는 보관할 수 없습니다.\n', // :173 — OCONTN
+  vaultFull: '보관함 안에 더이상 넣을 수 없습니다.', // :168 — 보관 집합 ≥ BANK_SLOT_LIMIT
+  storeContainer: '보따리 종류는 보관할 수 없습니다.', // :173 — OCONTN
   storeAllNothing: '당신은 보관시킬 물건을 아무것도 갖고 있지 않습니다.', // :465 — `모두` 보관한 것 없음
   /** :470 — `모두` 보관의 실패 안내. 서버는 `bank:result{failed: true}`로 싣고 클라이언트가 성공 문구 앞에 그린다. */
   storeAllFull: '더이상 물건을 보관시킬 수 없습니다.',
@@ -53,7 +54,7 @@ export const BANK_MESSAGES = {
   retrieveCantCarry: '당신은 더이상 가질 수 없습니다.', // :242 — 개수 > 150
   retrieveAllNothing: '보관품이 아무것도 없습니다.', // :571 — `모두` 받아 대상 없음
   /** :576 — `모두` 받아 heavy 안내. 받은 것이 있으면 `bank:result{failed: true}`로 싣는다. */
-  retrieveAllHeavy: '가지고 있는 물건이 너무 무거워 들 수가 없습니다.\n',
+  retrieveAllHeavy: '가지고 있는 물건이 너무 무거워 들 수가 없습니다.',
 } as const
 
 /** 금화 명령 action. */
