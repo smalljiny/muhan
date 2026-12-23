@@ -136,22 +136,23 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
   Refs #465
   ```
 
-### [ ] Story 4: 안건 문항
+### [x] Story 4: 안건 문항
 
 - **Type**: tdd
 - **Goal**: `ops:vote`가 찍는 문항의 숨은 문자가 보인다(G4).
 - **Tasks**:
-  - [ ] T4.1 — Write failing tests for hidden characters in questions
-  - [ ] T4.2 — Escape hidden characters in the printed questions
+  - [x] T4.1 — Write failing tests for hidden characters in questions
+  - [x] T4.2 — Escape hidden characters in the printed questions
     - `voteAgendaCli.ts`의 `questionLine`. 탭을 기준으로 나눠 `escapeHiddenChars`를 씌우고 다시 탭으로 잇는다. 저장하는 값은 바꾸지 않는다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T4.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] U+202E와 U+009B가 든 문항이 미리 보기, `show`, `tally`에서 `\u202e`와 `\u009b`로 나온다는 단언이 있다
-  - [ ] 문항의 탭과 역슬래시는 그대로 나온다는 단언이 있다
-  - [ ] `set --yes`로 저장한 문항이 원문 그대로라는 단언이 있다
-  - [ ] `git diff --name-only HEAD -- $S/vote packages/shared` 출력 0줄
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T4.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] U+202E와 U+009B가 든 문항이 미리 보기, `show`, `tally`에서 `\u202e`와 `\u009b`로 나온다는 단언이 있다
+  - [x] 문항의 탭과 역슬래시는 그대로 나온다는 단언이 있다
+  - [x] `set --yes`로 저장한 문항이 원문 그대로라는 단언이 있다
+  - [x] `git diff --name-only HEAD -- $S/vote packages/shared` 출력 0줄
+  - [x] P-F·P-L·P-T 통과
+- **Done**: cd59e5c6b3c7c2e3257538765dccda1edefb5f2c
 - **Commit**: `fix(server): 안건을 찍을 때 문항의 숨은 문자를 드러낸다`
   ```
   Refs #465
