@@ -55,20 +55,27 @@ describe('MERCHANT_MESSAGES — command10.c 원문', () => {
     expect(MERCHANT_MESSAGES[key]).toBe(expected)
   })
 
-  it('몬스터 이름을 넣는 문구는 이름을 보간한다', () => {
+  it('몬스터 이름을 넣는 문구는 이름을 보간하고 조사를 받침에 맞춘다', () => {
     expect(MERCHANT_MESSAGES.listNotMerchant('문지기')).toBe('문지기는 아무것도 없습니다.')
+    expect(MERCHANT_MESSAGES.listNotMerchant('장사꾼')).toBe('장사꾼은 아무것도 없습니다.')
     expect(MERCHANT_MESSAGES.listNoStock('장사꾼')).toBe('장사꾼은 팔 물건이 없습니다.')
+    expect(MERCHANT_MESSAGES.listNoStock('문주')).toBe('문주는 팔 물건이 없습니다.')
     expect(MERCHANT_MESSAGES.buyNotMerchant('문지기')).toBe(
       '당신은 문지기에게서 물건을 구입할 수 없습니다.',
     )
-    expect(MERCHANT_MESSAGES.buyNoStock('장사꾼')).toBe(
-      '장사꾼은(는) 팔 물건을 갖고 있지 않습니다.',
-    )
+    expect(MERCHANT_MESSAGES.buyNoStock('장사꾼')).toBe('장사꾼은 팔 물건을 갖고 있지 않습니다.')
     expect(MERCHANT_MESSAGES.buyNotCarried('문주')).toBe(
-      '문주이(가) "미안합니다. 그런 물건은 갖고 있지 않습니다."라고 말합니다.',
+      '문주가 "미안합니다. 그런 물건은 갖고 있지 않습니다."라고 말합니다.',
     )
     expect(MERCHANT_MESSAGES.noGold('문주', 100)).toBe(
-      '문주이(가) "100냥입니다. 깎아줄순 없습니다."라고 말합니다.',
+      '문주가 "100냥입니다. 깎아줄순 없습니다."라고 말합니다.',
+    )
+    expect(MERCHANT_MESSAGES.buyNoStock('문주')).toBe('문주는 팔 물건을 갖고 있지 않습니다.')
+    expect(MERCHANT_MESSAGES.buyNotCarried('장사꾼')).toBe(
+      '장사꾼이 "미안합니다. 그런 물건은 갖고 있지 않습니다."라고 말합니다.',
+    )
+    expect(MERCHANT_MESSAGES.noGold('장사꾼', 100)).toBe(
+      '장사꾼이 "100냥입니다. 깎아줄순 없습니다."라고 말합니다.',
     )
   })
 })
@@ -207,7 +214,7 @@ describe('checkMerchantGates — 구입(buy) 6단계', () => {
     })
   })
 
-  it('5. 판매 항목 없음 → "{M}은(는) 팔 물건을 갖고 있지 않습니다."', () => {
+  it('5. 판매 항목 없음 → "{M}은/는 팔 물건을 갖고 있지 않습니다."', () => {
     expect(checkMerchantGates(input({ merchant: '장사꾼' }))).toEqual({
       ok: false,
       message: MERCHANT_MESSAGES.buyNoStock('장사꾼'),

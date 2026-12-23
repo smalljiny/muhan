@@ -9,10 +9,11 @@
 // - lock `## 찰칵 ##`(625)
 // - pick 성공 `당신은 문을 따는데 성공했습니다.`(703) / 실패 `실패하였습니다!`(709)
 // world:doorObserved(같은 방 다른 점유자의 관찰): 원문 `\n%M이 …`의 앞 줄바꿈은 로그 한 행이라 뺀다. 고정 조사
-// `이`는 받침 판정 유틸이 없어 world:hideObserved 선례대로 `이(가)`로 병기한다(플랜 P5·R6).
-// - open `<actor>이(가) <exit>쪽 출구를 열었습니다.`(405) / close `… 닫습니다.`(458)
+// `이`는 이름의 받침에 맞춰 `이/가`에서 고른다.
+// - open `<actor>이/가 <exit>쪽 출구를 열었습니다.`(405) / close `… 닫습니다.`(458)
 // - unlock `… 풀었습니다.`(540) / lock `… 잠궜습니다.`(626)
-// - pick attempt `<actor>이(가) <exit>쪽 출구를 따려고 합니다.`(699) / success `<actor>이(가) 문을 땄습니다.`(705)
+// - pick attempt `<actor>이/가 <exit>쪽 출구를 따려고 합니다.`(699) / success `<actor>이/가 문을 땄습니다.`(705)
+import { withJosa } from 'shared/naming'
 import type { ServerEvent } from 'shared/protocol'
 
 type DoorResultEvent = Extract<ServerEvent, { type: 'world:doorResult' }>
@@ -45,7 +46,7 @@ function describeDoorResult(event: DoorResultEvent): string {
 }
 
 function describeDoorObserved(event: DoorObservedEvent): string {
-  const actor = `${event.actor.name}이(가)`
+  const actor = withJosa(event.actor.name, '이/가')
   if (event.action !== 'pick') {
     return `${actor} ${event.exit}쪽 출구를 ${OBSERVED_VERB[event.action]}`
   }

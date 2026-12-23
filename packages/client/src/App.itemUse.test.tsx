@@ -51,7 +51,7 @@ describe('App 소지품 종류별 사용 버튼', () => {
     emit(socket, { type: 'item:consumed', action: 'drink', itemName: '회복단' })
     emit(socket, { type: 'inventory:removed', ids: ['obj-potion'] })
 
-    expect(screen.getByText('당신은 회복단을(를) 먹었습니다.')).toBeInTheDocument()
+    expect(screen.getByText('당신은 회복단을 먹었습니다.')).toBeInTheDocument()
     const region = screen.getByRole('region', { name: '소지품' })
     expect(within(region).queryByText('회복단')).not.toBeInTheDocument()
   })

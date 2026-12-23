@@ -369,7 +369,7 @@ describe('tryMove 게이트 입력 (출발 방·level·class·flags)', () => {
     expect(run(4)).toEqual({
       ok: false,
       kind: 'rejected',
-      reason: '문지기이(가) 당신의 길을 막습니다',
+      reason: '문지기가 당신의 길을 막습니다',
       stealth: 'not-hidden',
       fall: { kind: 'none' },
     })

@@ -6,10 +6,10 @@ import { describeInfoEvent } from './describeInfoEvent'
 import { describeWho, describeWhois } from './describeWhoEvent'
 
 // 정보 명령(비교·상태·시간) 결과 행의 로그 문구 표(info-compare-status-time 스펙 §3.2). 원문 줄 번호는
-// legacy/muhan/src/command12.c(c12)·command8.c(c8)다. `%I%j "0"`(은/는)은 `은(는)`으로 병기한다.
+// legacy/muhan/src/command12.c(c12)·command8.c(c8)다. `%I%j "0"`(은/는)은 이름의 받침으로 고른다.
 
 describe('describeInfoEvent 비교(compare) 방어구', () => {
-  it('minLevel이 있으면 `{I}은(는) {n} 레벨부터 입을 수 있습니다.`(c12:47)', () => {
+  it('minLevel이 있으면 `{I}은/는 {n} 레벨부터 입을 수 있습니다.`(c12:47)', () => {
     const event: ServerEvent = {
       type: 'info:result',
       action: 'compare',
@@ -18,10 +18,10 @@ describe('describeInfoEvent 비교(compare) 방어구', () => {
       minLevel: 30,
     }
 
-    expect(describeInfoEvent(event)).toBe('장갑은(는) 30 레벨부터 입을 수 있습니다.')
+    expect(describeInfoEvent(event)).toBe('장갑은 30 레벨부터 입을 수 있습니다.')
   })
 
-  it('minLevel이 null이면 `{I}은(는) 누구나 입을 수 있습니다.`(c12:50)', () => {
+  it('minLevel이 null이면 `{I}은/는 누구나 입을 수 있습니다.`(c12:50)', () => {
     const event: ServerEvent = {
       type: 'info:result',
       action: 'compare',
@@ -30,12 +30,12 @@ describe('describeInfoEvent 비교(compare) 방어구', () => {
       minLevel: null,
     }
 
-    expect(describeInfoEvent(event)).toBe('장갑은(는) 누구나 입을 수 있습니다.')
+    expect(describeInfoEvent(event)).toBe('장갑은 누구나 입을 수 있습니다.')
   })
 })
 
 describe('describeInfoEvent 비교(compare) 무기', () => {
-  it('minLevel이 있으면 `{I}은(는) {n} 레벨부터 무장할 수 있습니다.`(c12:71)', () => {
+  it('minLevel이 있으면 `{I}은/는 {n} 레벨부터 무장할 수 있습니다.`(c12:71)', () => {
     const event: ServerEvent = {
       type: 'info:result',
       action: 'compare',
@@ -45,10 +45,10 @@ describe('describeInfoEvent 비교(compare) 무기', () => {
       perClass: null,
     }
 
-    expect(describeInfoEvent(event)).toBe('장검은(는) 51 레벨부터 무장할 수 있습니다.')
+    expect(describeInfoEvent(event)).toBe('장검은 51 레벨부터 무장할 수 있습니다.')
   })
 
-  it('minLevel·perClass가 모두 null이면 `{I}은(는) 누구나 무장할 수 있습니다.`(c12:74)', () => {
+  it('minLevel·perClass가 모두 null이면 `{I}은/는 누구나 무장할 수 있습니다.`(c12:74)', () => {
     const event: ServerEvent = {
       type: 'info:result',
       action: 'compare',
@@ -58,7 +58,7 @@ describe('describeInfoEvent 비교(compare) 무기', () => {
       perClass: null,
     }
 
-    expect(describeInfoEvent(event)).toBe('장검은(는) 누구나 무장할 수 있습니다.')
+    expect(describeInfoEvent(event)).toBe('장검은 누구나 무장할 수 있습니다.')
   })
 
   it('perClass가 있으면 직업별 두 줄을 줄바꿈으로 잇는다(c12:63·65)', () => {
@@ -73,7 +73,7 @@ describe('describeInfoEvent 비교(compare) 무기', () => {
 
     expect(describeInfoEvent(event)).toBe(
       [
-        '장검은(는) 검사는 27레벨, 자객 도둑은 39레벨, 무사 포졸은 42레벨,',
+        '장검은 검사는 27레벨, 자객 도둑은 39레벨, 무사 포졸은 42레벨,',
         '권법가 불제자 도술사는 48레벨부터 사용할 수 있습니다.',
       ].join('\n'),
     )
@@ -166,7 +166,7 @@ describe('describeInfoEvent 위임', () => {
       condition: null,
     }
 
-    expect(describeInfoEvent(event)).toBe("특별한 점이 없습니다.\n장검은(는) 매우 날카로운 '도'입니다.")
+    expect(describeInfoEvent(event)).toBe("특별한 점이 없습니다.\n장검은 매우 날카로운 '도'입니다.")
   })
 
   it('info:observed는 describeLookEvent 관찰 통지 문구를 돌려준다', () => {
@@ -177,7 +177,7 @@ describe('describeInfoEvent 위임', () => {
       target: '노동자',
     }
 
-    expect(describeInfoEvent(event)).toBe('용사이(가) 노동자을(를) 봅니다.')
+    expect(describeInfoEvent(event)).toBe('용사가 노동자를 봅니다.')
   })
 
   it('look 방 결과는 selfCharacterId로 관찰자 본인을 점유자 줄에서 뺀다', () => {

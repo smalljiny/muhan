@@ -193,7 +193,7 @@ describe('EventLog memoized rows', () => {
     render(<EventLog events={logged([aggro])} selfCharacterId="c1" />)
 
     const item = screen.getByRole('listitem')
-    expect(item.querySelector('code')?.textContent).toBe('고블린이(가) 당신을 공격합니다.')
+    expect(item.querySelector('code')?.textContent).toBe('고블린이 당신을 공격합니다.')
   })
 })
 
@@ -310,7 +310,7 @@ describe('EventLog chat:said speaker element', () => {
 
     const items = screen.getAllByRole('listitem')
     expect(items).toHaveLength(2)
-    expect(items[0]).toHaveTextContent('철수이(가) 당신에게 "안녕"라고 이야기합니다.')
+    expect(items[0]).toHaveTextContent('철수가 당신에게 "안녕"라고 이야기합니다.')
     expect(items[1]).toHaveTextContent('누군가가 "도와줘!"라고 외쳤습니다.')
     expect(screen.queryByTestId('chat-speaker')).toBeNull()
   })
@@ -385,7 +385,7 @@ describe('EventLog info:result rows', () => {
 
     const items = screen.getAllByRole('listitem')
     expect(codeOf(items[0] as HTMLElement).textContent).toBe(
-      '장검은(는) 검사는 27레벨, 자객 도둑은 39레벨, 무사 포졸은 42레벨,\n권법가 불제자 도술사는 48레벨부터 사용할 수 있습니다.',
+      '장검은 검사는 27레벨, 자객 도둑은 39레벨, 무사 포졸은 42레벨,\n권법가 불제자 도술사는 48레벨부터 사용할 수 있습니다.',
     )
     expect(codeOf(items[1] as HTMLElement).textContent).toBe(
       '현재 시간: 오후 1시.\n실제 시간: 2026-12-20 09:05:03.',

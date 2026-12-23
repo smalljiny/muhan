@@ -58,7 +58,7 @@ describe('App 상점 명령', () => {
     emit(socket, { type: 'shop:result', action: 'buy', item: '단검', amount: 30 })
 
     // logRowCode는 행이 없으면 던지므로 존재와 공백 미보존을 함께 단정한다.
-    expect(logRowCode('당신은 단검을(를) 샀습니다').style.whiteSpace).toBe('')
+    expect(logRowCode('당신은 단검을 샀습니다').style.whiteSpace).toBe('')
   })
 
   it('팔아 결과가 lucky면 두 배 문구가 함께 보인다', async () => {
@@ -73,7 +73,7 @@ describe('App 상점 명령', () => {
 
     expect(
       screen.getByText(
-        '제가 단검을(를) 사죠. 오늘은 기분이 좋으니 두배로 드리죠. 전당포주인이 당신에게 80냥을 줍니다.',
+        '제가 단검을 사죠. 오늘은 기분이 좋으니 두배로 드리죠. 전당포주인이 당신에게 80냥을 줍니다.',
       ),
     ).toBeInTheDocument()
   })
@@ -96,7 +96,7 @@ describe('App 상점 명령', () => {
 
     expect(
       screen.getByText(
-        '당신은 수리점 주인에게 수리비 20냥을 건네주었습니다. 수리점 주인이 "수리가 다되었네."라고 말합니다. 수리점 주인이 당신에게 단검을(를) 되돌려 줍니다. 그것은 거의 새것처럼 보입니다.',
+        '당신은 수리점 주인에게 수리비 20냥을 건네주었습니다. 수리점 주인이 "수리가 다되었네."라고 말합니다. 수리점 주인이 당신에게 단검을 되돌려 줍니다. 그것은 거의 새것처럼 보입니다.',
       ),
     ).toBeInTheDocument()
   })
@@ -106,6 +106,6 @@ describe('App 상점 명령', () => {
 
     emit(socket, { type: 'shop:observed', action: 'value', actor: ACTOR, item: '단검' })
 
-    expect(screen.getByText('무한도사이(가) 단검의 가치를 알아봅니다.')).toBeInTheDocument()
+    expect(screen.getByText('무한도사가 단검의 가치를 알아봅니다.')).toBeInTheDocument()
   })
 })

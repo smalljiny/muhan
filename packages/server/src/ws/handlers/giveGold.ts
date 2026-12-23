@@ -22,7 +22,7 @@ import { resolveLiveScope, type HandlerResult } from './itemHandlerCommon.js'
  * 1. `amount > gold` → "당신은 그만큼의 돈을 가지고 있지 않습니다."(:160-163) — 받는 쪽을 찾기 전이다.
  * 2. `resolveRoomPlayer`가 없거나 본인이면 같은 질의·서수로 `resolveRoomCreature`(:165-177, D5). 둘 다 없으면
  *    "그런 사람은 여기 없어요!"
- * 3. 받는 쪽 가산이 `isAddableAmount` 밖 → `${이름}은(는) 더이상 가질 수 없습니다.`(포트 전용, D9).
+ * 3. 받는 쪽 가산이 `isAddableAmount` 밖 → `<이름>은/는 더이상 가질 수 없습니다.`(포트 전용, D9).
  * 4a. 사람: `giveMoney` → 두 스탯 이벤트를 상태 변경 전에 만든 뒤 두 register → `markCharacterDirty(받는 사람)` →
  *     `markCharacterDirtyRelocating(주는 사람)`("더하는 쪽 먼저, 빠지는 쪽 꼬리 이동", D8).
  * 4b. 몬스터: 주는 사람 register → `creature.gold`에 in-place로 더한다(같은 객체 참조 유지 — 전투·적대 목록이

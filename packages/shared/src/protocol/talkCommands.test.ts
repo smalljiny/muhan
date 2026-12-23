@@ -72,27 +72,48 @@ describe('TALK_TEXT — command8.c:798-1010 원문', () => {
   const EXPECTED: Record<keyof typeof TALK_TEXT, string> = {
     noArgs: '누구에게 이야기하시려구요?',
     notHere: '그런 것은 여기 없습니다.',
-    talksWith: '철수님이 포졸과(와) 이야기를 합니다.',
-    saysTo: '포졸이(가) 철수님에게 "안녕"라고 이야기합니다.',
-    saysToYou: '포졸이(가) 당신에게 "안녕"라고 이야기합니다.',
-    stares: '포졸은(는) 단지 당신을 멍하니 바라봅니다.',
+    talksWith: '철수님이 포졸과 이야기를 합니다.',
+    saysTo: '포졸이 철수님에게 "안녕"라고 이야기합니다.',
+    saysToYou: '포졸이 당신에게 "안녕"라고 이야기합니다.',
+    stares: '포졸은 단지 당신을 멍하니 바라봅니다.',
     asks: '철수님이 포졸에게 "임무"에 관해 물어봅니다.',
-    shrugs: '포졸이(가) 어깨를 으쓱 거립니다.',
-    attacks: '포졸이(가) 철수님을 공격합니다.',
-    attacksYou: '포졸이(가) 당신을 공격합니다.',
+    shrugs: '포졸이 어깨를 으쓱 거립니다.',
+    attacks: '포졸이 철수님을 공격합니다.',
+    attacksYou: '포졸이 당신을 공격합니다.',
     // 원문에 마침표가 없다(:1003).
-    givesYou: '포졸이(가) 당신에게 산삼을(를) 줍니다',
-    gives: '포졸이(가) 철수님에게 산삼을(를) 줍니다.',
+    givesYou: '포졸이 당신에게 산삼을 줍니다',
+    gives: '포졸이 철수님에게 산삼을 줍니다.',
     cannotCarry: '당신은 더이상 가질 수 없습니다.',
-    // 원문 고정 조사 `는`(:1008).
-    nothingToGive: '포졸는 당신에게 줄 물건을 아무것도 가지고 있지 않습니다.',
+    // 원문은 `는` 고정이다(:1008).
+    nothingToGive: '포졸은 당신에게 줄 물건을 아무것도 가지고 있지 않습니다.',
     questItem: '당신은 그것을 가질 수 없습니다. 당신은 이미 이 임무를 달성했습니다.',
-    castRefused: '포졸이(가) 당신에게 어떤 주문을 거는것을 거부했습니다.',
-    castApology: '포졸이(가) 지금은 당신에게 주문을 걸어줄 수 없다고 사과합니다.',
+    castRefused: '포졸이 당신에게 어떤 주문을 거는것을 거부했습니다.',
+    castApology: '포졸이 지금은 당신에게 주문을 걸어줄 수 없다고 사과합니다.',
   }
 
-  it('모든 문구가 원문과 같다', () => {
+  it('모든 문구가 원문과 같고 조사는 이름에 맞는다', () => {
     expect(rendered).toEqual(EXPECTED)
+  })
+
+  it('받침 없는 이름에는 받침 없는 조사를 붙인다', () => {
+    expect(TALK_TEXT.talksWith('철수', '문주')).toBe('철수님이 문주와 이야기를 합니다.')
+    expect(TALK_TEXT.saysTo('문주', '철수', '안녕')).toBe(
+      '문주가 철수님에게 "안녕"라고 이야기합니다.',
+    )
+    expect(TALK_TEXT.saysToYou('문주', '안녕')).toBe('문주가 당신에게 "안녕"라고 이야기합니다.')
+    expect(TALK_TEXT.stares('문주')).toBe('문주는 단지 당신을 멍하니 바라봅니다.')
+    expect(TALK_TEXT.shrugs('문주')).toBe('문주가 어깨를 으쓱 거립니다.')
+    expect(TALK_TEXT.attacks('문주', '철수')).toBe('문주가 철수님을 공격합니다.')
+    expect(TALK_TEXT.attacksYou('문주')).toBe('문주가 당신을 공격합니다.')
+    expect(TALK_TEXT.givesYou('문주', '사과')).toBe('문주가 당신에게 사과를 줍니다')
+    expect(TALK_TEXT.gives('문주', '철수', '사과')).toBe('문주가 철수님에게 사과를 줍니다.')
+    expect(TALK_TEXT.nothingToGive('문주')).toBe(
+      '문주는 당신에게 줄 물건을 아무것도 가지고 있지 않습니다.',
+    )
+    expect(TALK_TEXT.castRefused('문주')).toBe('문주가 당신에게 어떤 주문을 거는것을 거부했습니다.')
+    expect(TALK_TEXT.castApology('문주')).toBe(
+      '문주가 지금은 당신에게 주문을 걸어줄 수 없다고 사과합니다.',
+    )
   })
 
   it('표의 키는 스펙 §3.6의 열일곱 개뿐이다', () => {

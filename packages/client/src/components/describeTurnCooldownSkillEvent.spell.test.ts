@@ -46,14 +46,14 @@ describe('describeTurnCooldownSkillEvent — 방혼술(turn)', () => {
       // magic3.c:230-232
       line: 'magic3.c:231',
       event: result('turn', 'resisted'),
-      text: '부적을 하늘로 날리며 혼을 소환하는 방혼술의 주문을 외쳤습니다.하지만 주문이 튕겨져 나오면서 해골이(가) 당신의 주술을 견뎌냈습니다.',
+      text: '부적을 하늘로 날리며 혼을 소환하는 방혼술의 주문을 외쳤습니다.하지만 주문이 튕겨져 나오면서 해골이 당신의 주술을 견뎌냈습니다.',
     },
     {
       name: '실패 관찰자',
       // magic3.c:233-235
       line: 'magic3.c:234',
       event: observed('turn', 'resisted'),
-      text: '철수이(가) 부적을 하늘로 날리며 혼을 소환시키는 방혼술의 주문을 외칩니다. 하지만 주문이 튕겨져 나오면서 해골이(가) 그의 주술을 견뎌냈습니다.',
+      text: '철수가 부적을 하늘로 날리며 혼을 소환시키는 방혼술의 주문을 외칩니다. 하지만 주문이 튕겨져 나오면서 해골이 그의 주술을 견뎌냈습니다.',
     },
     {
       name: '소멸 본인 — 빙글비글 오타 보존',
@@ -67,7 +67,7 @@ describe('describeTurnCooldownSkillEvent — 방혼술(turn)', () => {
       // magic3.c:243-245
       line: 'magic3.c:244',
       event: observed('turn', 'destroyed', 0, true),
-      text: '철수이(가) 부적을 하늘로 날리며 혼을 소환시키는 방혼술의 주문을 외칩니다. 부적이 빙글빙글 돌면서 소용돌이를 일으키자 그 자리에서 저승사자가 올라와 해골의 혼을소멸시켜 버렸습니다.',
+      text: '철수가 부적을 하늘로 날리며 혼을 소환시키는 방혼술의 주문을 외칩니다. 부적이 빙글빙글 돌면서 소용돌이를 일으키자 그 자리에서 저승사자가 올라와 해골의 혼을소멸시켜 버렸습니다.',
     },
     {
       name: '피해 본인 — 마침표 없음 보존',
@@ -81,7 +81,7 @@ describe('describeTurnCooldownSkillEvent — 방혼술(turn)', () => {
       // magic3.c:258-260
       line: 'magic3.c:259',
       event: observed('turn', 'damaged', 25),
-      text: '철수이(가) 부적을 하늘로 날리며 혼을 소환시키는 방혼술의 주문을 외칩니다. 부적이 해골의 몸을 공격하며 타격을 입혔습니다',
+      text: '철수가 부적을 하늘로 날리며 혼을 소환시키는 방혼술의 주문을 외칩니다. 부적이 해골의 몸을 공격하며 타격을 입혔습니다',
     },
     {
       name: '처치 본인',
@@ -95,7 +95,7 @@ describe('describeTurnCooldownSkillEvent — 방혼술(turn)', () => {
       // magic3.c:259·266
       line: 'magic3.c:266',
       event: observed('turn', 'damaged', 1, true),
-      text: '철수이(가) 부적을 하늘로 날리며 혼을 소환시키는 방혼술의 주문을 외칩니다. 부적이 해골의 몸을 공격하며 타격을 입혔습니다 철수이(가) 해골의  혼을 소멸시켰습니다. 해골의 혼이 사라지자 몸이 녹아버립니다.',
+      text: '철수가 부적을 하늘로 날리며 혼을 소환시키는 방혼술의 주문을 외칩니다. 부적이 해골의 몸을 공격하며 타격을 입혔습니다 철수가 해골의  혼을 소멸시켰습니다. 해골의 혼이 사라지자 몸이 녹아버립니다.',
     },
   ])('$name ($line)', ({ event, text }) => {
     expect(describeTurnCooldownSkillEvent(event)).toBe(text)
@@ -109,14 +109,14 @@ describe('describeTurnCooldownSkillEvent — 흡성대법(absorb)', () => {
       // magic3.c:351-353
       line: 'magic3.c:352',
       event: result('absorb', 'resisted'),
-      text: '손을 적에게 뻗으며 기를 흡수하는 흡성대법의 주문을 외쳤습니다.하지만 주문이 튕겨져 나오면서 해골이(가) 당신의 주술을 견뎌냈습니다.',
+      text: '손을 적에게 뻗으며 기를 흡수하는 흡성대법의 주문을 외쳤습니다.하지만 주문이 튕겨져 나오면서 해골이 당신의 주술을 견뎌냈습니다.',
     },
     {
       name: '실패 관찰자',
       // magic3.c:354-356
       line: 'magic3.c:355',
       event: observed('absorb', 'resisted'),
-      text: '철수이(가) 손을 적에게 뻗으며 기를 흡수하는 흡성대법의 주문을 외칩니다. 하지만 주문이 튕겨져 나오면서 해골이(가) 그의 주술을 견뎌냈습니다.',
+      text: '철수가 손을 적에게 뻗으며 기를 흡수하는 흡성대법의 주문을 외칩니다. 하지만 주문이 튕겨져 나오면서 해골이 그의 주술을 견뎌냈습니다.',
     },
     {
       name: '흡수(생존) 본인 — 성공 줄만',
@@ -130,7 +130,7 @@ describe('describeTurnCooldownSkillEvent — 흡성대법(absorb)', () => {
       // magic3.c:363-365
       line: 'magic3.c:364',
       event: observed('absorb', 'damaged', 180),
-      text: '철수이(가) 손을 적에게 뻗으며 기를 흡수하는 흡성대법의 주문을 외칩니다. 해골의 몸에서 기가 흘러나와 손으로 빨려듭니다.',
+      text: '철수가 손을 적에게 뻗으며 기를 흡수하는 흡성대법의 주문을 외칩니다. 해골의 몸에서 기가 흘러나와 손으로 빨려듭니다.',
     },
     {
       name: '반동 본인 — 성공 줄 + 윽',
@@ -144,7 +144,7 @@ describe('describeTurnCooldownSkillEvent — 흡성대법(absorb)', () => {
       // magic3.c:364 (반동 :368-369는 본인 print뿐)
       line: 'magic3.c:364',
       event: observed('absorb', 'backlash'),
-      text: '철수이(가) 손을 적에게 뻗으며 기를 흡수하는 흡성대법의 주문을 외칩니다. 해골의 몸에서 기가 흘러나와 손으로 빨려듭니다.',
+      text: '철수가 손을 적에게 뻗으며 기를 흡수하는 흡성대법의 주문을 외칩니다. 해골의 몸에서 기가 흘러나와 손으로 빨려듭니다.',
     },
     {
       name: '처치 본인 — 모든기 보존',
@@ -158,7 +158,7 @@ describe('describeTurnCooldownSkillEvent — 흡성대법(absorb)', () => {
       // magic3.c:364·391
       line: 'magic3.c:391',
       event: observed('absorb', 'damaged', 180, true),
-      text: '철수이(가) 손을 적에게 뻗으며 기를 흡수하는 흡성대법의 주문을 외칩니다. 해골의 몸에서 기가 흘러나와 손으로 빨려듭니다. 철수이(가) 해골의  모든기를 흡수했습니다.  해골의 기운이 철수 의 몸 주위로 둘러싸이면서 하얀 기운을 내뿜습니다. 해골의 몸에서 기가 빠지자 쓰러져 버립니다.',
+      text: '철수가 손을 적에게 뻗으며 기를 흡수하는 흡성대법의 주문을 외칩니다. 해골의 몸에서 기가 흘러나와 손으로 빨려듭니다. 철수가 해골의  모든기를 흡수했습니다.  해골의 기운이 철수 의 몸 주위로 둘러싸이면서 하얀 기운을 내뿜습니다. 해골의 몸에서 기가 빠지자 쓰러져 버립니다.',
     },
   ])('$name ($line)', ({ event, text }) => {
     expect(describeTurnCooldownSkillEvent(event)).toBe(text)
@@ -190,7 +190,7 @@ describe('describeSkillEvent — 대기 공유 기술 위임', () => {
   it('skill:turnCooldownObserved를 위임한다 (command7.c:1369)', () => {
     const event = observed('poison_mon', 'resisted')
     expect(describeSkillEvent(event)).toBe(
-      '철수이(가) 적에게 독을 뿌렸습니다. 그러나  해골이(가) 살짝 피했습니다.',
+      '철수가 적에게 독을 뿌렸습니다. 그러나  해골이 살짝 피했습니다.',
     )
   })
 })

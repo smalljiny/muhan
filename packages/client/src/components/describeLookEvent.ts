@@ -6,7 +6,9 @@
 // command3.c equip_list). 원문 끝·앞의 `\n`은 뺀다 — 한 행 안의 여러 줄은 `\n`으로 잇고 EventLog가 pre-wrap으로
 // 보존한다(info:result는 MULTILINE_EVENT_TYPES).
 //
-// 조사 병기(스펙 §3.2): `%I%j "0"` → `은(는)`, `%M%j "3"` → `을(를)`, `%S%j "2"` → `와(과)`, `%S%j "1"` → `이(가)`.
+// 이름 뒤 조사는 받침으로 고른다(스펙 §3.2):
+// `%I%j "0"` → `은/는`, `%M%j "3"` → `을/를`, `%S%j "2"` → `과/와`, `%S%j "1"` → `이/가`.
+import { withJosa } from 'shared/naming'
 import { MARRIAGE_TEXT, type ServerEvent } from 'shared/protocol'
 
 import { obscuredRoomLines } from './obscuredRoomText'
@@ -40,9 +42,9 @@ function describeRoom(event: RoomLook, selfCharacterId: string | null): string {
   if (others.length > 0) out.push(`${others.map((o) => o.name).join(', ')}님이 서 있습니다.`)
   // room.c:670-700 — 몬스터는 개체마다 한 줄(묶음·묘사 문장 없음, 스펙 D1·D2).
   for (const creature of view.creatures) out.push(creature.name)
-  // room.c:706-710 `%S%j 놓여져 있습니다.`("1" → 이(가)).
+  // room.c:706-710 `%S%j 놓여져 있습니다.`("1" → 이/가).
   if (view.items.length > 0) {
-    out.push(`${view.items.map((i) => i.name).join(', ')}이(가) 놓여져 있습니다.`)
+    out.push(`${withJosa(view.items.map((i) => i.name).join(', '), '이/가')} 놓여져 있습니다.`)
   }
   return out.join('\n')
 }
@@ -77,7 +79,7 @@ function describeItem(event: ItemLook): string {
     out.push(`${ITEM_CONTENTS_PREFIX}${event.contents.join(', ')}.`)
   }
   if (event.weaponClass !== null) {
-    out.push(`${event.name}은(는) ${WEAPON_CLASS_TEXT[event.weaponClass]}`)
+    out.push(`${withJosa(event.name, '은/는')} ${WEAPON_CLASS_TEXT[event.weaponClass]}`)
   }
   if (event.condition !== null) out.push(CONDITION_TEXT[event.condition])
   return out.join('\n')
@@ -122,8 +124,8 @@ function describeEquipment(equipment: CreatureLook['equipment']): string[] {
 
 function describeCreature(event: CreatureLook): string {
   const he = event.male ? '그' : '그녀'
-  // c2:169 거울 / c2:174·238 `당신은 %M%j 봅니다.`("3" → 을(를)).
-  const out = [event.mirror ? CREATURE_MIRROR : `당신은 ${event.name}을(를) 봅니다.`]
+  // c2:169 거울 / c2:174·238 `당신은 %M%j 봅니다.`("3" → 을/를).
+  const out = [event.mirror ? CREATURE_MIRROR : `당신은 ${withJosa(event.name, '을/를')} 봅니다.`]
   // c2:178·240 — 기혼자 줄은 첫 줄 바로 뒤다. 미혼과 몬스터는 spouse가 없다.
   if (event.spouse !== undefined) out.push(MARRIAGE_TEXT.spouseLine(he, event.spouse))
   if (event.subject === 'monster') {
@@ -144,7 +146,7 @@ function describeCreature(event: CreatureLook): string {
     out.push(
       'you' in event.fighting
         ? `${he}는 당신과 싸우고 있습니다.` // c2:221
-        : `${he}는 ${event.fighting.name}와(과) 싸우고 있습니다.`, // c2:224 `%S%j "2"`
+        : `${he}는 ${withJosa(event.fighting.name, '과/와')} 싸우고 있습니다.`, // c2:224 `%S%j "2"`
     )
   }
   if (event.consider !== null) {
@@ -161,10 +163,10 @@ function describeCreature(event: CreatureLook): string {
 const HIDDEN_TARGET = '누군가'
 
 function describeObserved(event: ObservedEvent): string {
-  // c2:171 `%M%j 거울을 들고 자신을 바라 봅니다.`("1" → 이(가)).
-  if (event.mirror) return `${event.actor}이(가) 거울을 들고 자신을 바라 봅니다.`
-  // c2:176·239 `%M%j %M%j 봅니다.`("1" → 이(가), "3" → 을(를)). target null은 수신자에게 투명한 대상이다.
-  return `${event.actor}이(가) ${event.target ?? HIDDEN_TARGET}을(를) 봅니다.`
+  // c2:171 `%M%j 거울을 들고 자신을 바라 봅니다.`("1" → 이/가).
+  if (event.mirror) return `${withJosa(event.actor, '이/가')} 거울을 들고 자신을 바라 봅니다.`
+  // c2:176·239 `%M%j %M%j 봅니다.`("1" → 이/가, "3" → 을/를). target null은 수신자에게 투명한 대상이다.
+  return `${withJosa(event.actor, '이/가')} ${withJosa(event.target ?? HIDDEN_TARGET, '을/를')} 봅니다.`
 }
 
 /**

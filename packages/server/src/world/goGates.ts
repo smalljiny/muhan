@@ -1,3 +1,4 @@
+import { withJosa } from 'shared'
 import { F_ISSET, MDINVI, MPGUAR, PINVIS } from './hexFlags.js'
 import {
   capacityGate,
@@ -31,7 +32,7 @@ import type { MoveProfile } from './tryMove.js'
  *     거부했을 때만 같은 입력으로 `go` 문구를 만든다(`wrapGate`). 그래서 이동과 `go`의 조건이 갈라지지 않는다.
  *   - 출발 측 순서는 원본 `go`대로 무소지(:159)가 성별(:164·:169)보다 앞이다. `move`는 성별이 앞이다.
  *   - 목적지 측 순서는 이동과 같다(:253-291).
- *   - 문구는 원문 그대로 끝 마침표를 보존한다. `%M%j`는 조사 선택 유틸이 없어 `이(가)`를 병기한다.
+ *   - 문구는 원문 그대로 끝 마침표를 보존한다. `%M%j`는 몬스터 이름의 받침으로 고른다.
  *     레벨 상한 문구는 원문 결함대로 `hilevel + 1`을 표시한다(판정은 `hilevel` 그대로).
  *   - 경비 문구의 몬스터 이름은 `guardGate`가 거부한 뒤에만 같은 탐색식으로 찾는다(`moveGates.ts`가
  *     차단 몬스터 탐색을 export하지 않아서다). 같은 몬스터를 고름은 property 테스트가 고정한다.
@@ -57,8 +58,8 @@ export const GO_TEXT = {
   nightOnly: '그 출구는 밤에만 갈 수 있습니다.',
   /** command6.c:138 */
   dayOnly: '그 출구로는 낮에만 갈 수 있습니다.',
-  /** command6.c:147·151 — `%M%j`를 `이(가)`로 병기한다. */
-  guard: (name: string): string => `${name}이(가) 당신의 길을 막습니다.`,
+  /** command6.c:147·151 — `%M%j`는 이름의 받침으로 고른다. */
+  guard: (name: string): string => `${withJosa(name, '이/가')} 당신의 길을 막습니다.`,
   /** command6.c:160 */
   naked: '뭘 가지고는 들어갈 수 없습니다.',
   /** command6.c:165 */

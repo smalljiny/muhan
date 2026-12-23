@@ -62,7 +62,7 @@ describe('finger:result', () => {
     ['소수 at', { mail: { kind: 'arrived', at: 0.5 } }],
     ['소수 race', { race: 1.5 }],
     ['소수 class', { class: 1.5 }],
-  ])('%s을(를) 거부한다', (_name, over) => {
+  ])('거부한다: %s', (_name, over) => {
     expect(parses(result(over))).toBe(false)
     expect(serverEventSchema.safeParse(result(over)).success).toBe(false)
   })

@@ -125,7 +125,7 @@ describe('결혼 — 청혼부터 이혼까지 (실 소켓 · 실 Mongo)', { tim
       {
         type: 'error',
         code: 'rule_rejected',
-        message: `${RING_NAME}은(는) 결혼한 사람들만 입을 수 있습니다.`,
+        message: `${RING_NAME}는 결혼한 사람들만 입을 수 있습니다.`,
         correlationId: 'w1',
       },
     ])

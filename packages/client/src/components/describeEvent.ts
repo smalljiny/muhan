@@ -27,10 +27,9 @@
 //
 // combat:aggro(몬스터의 선공 통지)는 `[전투]` 접두어 없이 한 문장으로 쓴다. 표적이 자신인지는 호출자가 넘긴
 // selfCharacterId(기본 null)와 target.characterId를 비교해 가린다.
-// - 표적이 자신: `<몬스터>이(가) 당신을 공격합니다.`
-// - 그 밖(타인이거나 selfCharacterId가 null): `<몬스터>이(가) <표적>을(를) 공격합니다.`
-// 조사는 `이(가)`·`을(를)`로 병기한다 — 클라이언트에 받침 판정 유틸이 없고 기존 요약도 조사를 다루지 않으므로,
-// 이름의 받침에 따라 조사를 고르지 않고 두 형태를 함께 적는다.
+// - 표적이 자신: `<몬스터>이/가 당신을 공격합니다.`
+// - 그 밖(타인이거나 selfCharacterId가 null): `<몬스터>이/가 <표적>을/를 공격합니다.`
+// 이름 뒤 조사는 shared/naming의 withJosa로 이름의 받침에 맞춘다. 이 파일의 `<이름>이/가` 표기는 그 결과를 뜻한다.
 //
 // 아이템 사용(#205)의 소비 결과(item:consumed)와 magic:cast 아이템 경로(delivery·notice) 문구는 itemUseMessages.ts가
 // 맡는다(T12.3). magic:cast는 그 모듈이 undefined를 돌려주면 아래 CAST 문구를 쓴다. item:bounced는 착용·사용 action
@@ -55,7 +54,7 @@
 // magic:cast(본인 주문 시전 결과)는 outcome으로 가르고, 오라클(magic1.c·magic8.c) 문장 여러 개를 공백 하나로
 // 이어 한 줄로 쓴다(item:gotGold 선례).
 // - hit: `당신은 <spell> 주문을 <target>에게 걸었습니다. 주문이 <damage>만큼의 피해를 주었습니다.`
-//   killed면 뒤에 `당신은 <target>을(를) 죽였습니다.`
+//   killed면 뒤에 `당신은 <target>을/를 죽였습니다.`
 // - self: `당신은 <spell> 주문을 자신에게 겁니다. 주술이 <damage>만큼의 피해를 주었습니다.`
 //   clampedToOne이면 뒤에 `!! 좋아요.. 죽을려면 무슨짓을 못하겠어요. !!`
 // - failed: `당신의 주문이 실패했습니다.` / mage-only: `도술사만이 쓸 수 있는 마법입니다.`
@@ -66,21 +65,21 @@
 // - fullHeal: `체력이 모두 회복되었습니다.`
 // - cure: poison `독이 해독되었습니다.` / disease `병이 치료되었습니다.` / blind `눈이 다시 보입니다.`
 // - teleport·uncurse: 원문 대상 문구의 효과 부분. 축지법 저항이면 앞부분 없이 teleportMessages.ts의 저항 문구만 쓴다.
-// magic:received(타인이 나에게 건 지원 주문)는 `<actor>이(가) 당신에게 <spell> 주문을 걸었습니다. <E>`로 쓴다.
+// magic:received(타인이 나에게 건 지원 주문)는 `<actor>이/가 당신에게 <spell> 주문을 걸었습니다. <E>`로 쓴다.
 // actor가 null(시전자가 투명, #229 D20)이면 주어를 `누군가가`로 쓴다.
 // magic:observed(같은 방 다른 플레이어의 시전 관찰)는 target.kind로 가른다.
-// - creature: `<actor>이(가) <spell> 주문을 <name>에게 외웁니다.` killed면 뒤에 `<actor>이(가) <name>을(를) 죽여버렸습니다.`
-// - player(지원 주문 타인 시전): `<actor>이(가) <spell> 주문을 <name>에게 외웁니다.` — 사망이 없어 처치 문장이 없다.
-// - self: `<actor>이(가) <spell> 주술을 자신에게 걸고 있습니다.`
-// 오라클 원문은 이름 뒤 조사를 `이`·`을`로 고정하지만, 이름 뒤 조사는 combat:aggro 선례대로 `이(가)`·`을(를)`로
-// 병기한다(받침 판정 유틸이 없다). 고정 낱말 뒤 조사(`주문을`·`주술을`)는 원문 그대로다.
+// - creature: `<actor>이/가 <spell> 주문을 <name>에게 외웁니다.` killed면 뒤에 `<actor>이/가 <name>을/를 죽여버렸습니다.`
+// - player(지원 주문 타인 시전): `<actor>이/가 <spell> 주문을 <name>에게 외웁니다.` — 사망이 없어 처치 문장이 없다.
+// - self: `<actor>이/가 <spell> 주술을 자신에게 걸고 있습니다.`
+// 오라클 원문은 이름 뒤 조사를 `이`·`을`로 고정하지만, 여기서는 이름의 받침으로 고른다. 고정 낱말 뒤
+// 조사(`주문을`·`주술을`)는 원문 그대로다.
 // magic:observed는 shared의 isWellFormedMagicObserved로 정확한 판별 타입(MagicObservedEvent)까지 좁혀 쓰고,
 // 좁혀지지 않는 값(스키마 refine이 막아 와이어로는 오지 않는다)은 기본(원시 JSON) 표시를 따른다.
 //
 // 디버프 시전(#230)은 지원 주문의 효과별 공통 한 줄과 달리 주문별 오라클 원문을 그대로 쓴다(spec D13 — 사용자
 // 사전 결정 "문구 오라클 그대로"). 원본은 주문마다 묘사문이 달라 공통 문장으로 묶으면 원문이 사라진다.
 // 변환 규칙: 원문의 `\n` 조각은 앞뒤 공백을 다듬어 공백 하나로 잇고, `%M`·`%s`는 이름, 이름 바로 뒤 조사
-// `이`는 `이(가)`로 병기한다. 그 밖 낱말·대명사 "그"·띄어쓰기·마침표(누락 포함)는 원문 그대로다.
+// `이`는 받침에 맞춰 `이/가`에서 고른다. 그 밖 낱말·대명사 "그"·띄어쓰기·마침표(누락 포함)는 원문 그대로다.
 // magic:cast debuffed(본인)는 effect·resisted로 가른다. 원문 위치(스펙 §3.8 표):
 // - 적용: befuddle magic3.c:794 / blind magic8.c:275 / fear magic8.c:407 / silence magic8.c:540 /
 //   charm magic8.c:760 / drainExp magic7.c:509 + :517(손실량 숫자는 대상에게만 출력되어 쓰지 않는다)
@@ -100,7 +99,7 @@
 // world:unveiled(투명 해제)는 cause별 오라클 해제 지점 원문(스펙 §3.1.4)을 쓴다. actor.characterId가
 // selfCharacterId면 본인 문구, 아니면(null 포함) 방 문구다. 원문 위치: offensive magic1.c:849-850 /
 // befuddle magic3.c:695-697 / blind magic8.c:211-212 / fear magic8.c:323-324 / silence magic8.c:461-462 /
-// attack command5.c:133-134. 방 문구의 `%M이`는 `이(가)`로 병기하고 오타("모습니"·"나타나개")는 원문 그대로다.
+// attack command5.c:133-134. 방 문구의 `%M이`는 받침에 맞춰 `이/가`에서 고르고 오타("모습니"·"나타나개")는 원문 그대로다.
 //
 // progress:trained(본인 수련 결과)는 `[수련] 레벨 <level>` 뒤에 오른 레벨 수와 승급을 붙여 한 줄로 쓴다.
 // 머리말은 오라클 동사 `수련`(train)이다 — `연마`는 학습(study) 별칭이라 쓰지 않는다(ActionBar D6과 같다).
@@ -115,27 +114,28 @@
 // - 성공 `당신은 애써 숨어보려고 합니다. 당신은 성공적으로 숨었습니다.` / 실패 `당신은 애써 숨어보려고 합니다.`
 // world:hideObserved(같은 방 다른 플레이어의 숨어 관찰)는 원문대로 성공해도 방에 알린다(D3). actor.name만으로
 // 문장을 만든다 — 실패 시 뒤이어 오는 world:presence{revealed}보다 먼저 도착하므로 점유자 목록에 기대지 않는다.
-// - 성공 `<actor>이(가) 그림자 사이로 숨었습니다.` / 실패 `<actor>이(가) 애써 숨어보려고 합니다.`
-// 원문 `%M%j`의 조사는 combat:aggro 선례대로 `이(가)`로 병기한다(받침 판정 유틸이 없다).
+// - 성공 `<actor>이/가 그림자 사이로 숨었습니다.` / 실패 `<actor>이/가 애써 숨어보려고 합니다.`
+// 원문 `%M%j`의 조사는 이름의 받침으로 고른다.
 // world:stealthFailed(이동 중 은신 유지 실패)는 오라클(command2.c move()) 문구
 // `당신은 은신술을 사용하는데 실패하였습니다.`를 쓴다.
 // world:fell(본인 등반 낙상)은 오라클(command2.c move()) 문구를 쓴다.
 // - hurt `당신은 구덩이에 떨어져서 <damage> 만큼의 상처를 입었습니다` / died `당신은 죽음이 다가오는것같은 느낌이 듭니다.`
 // world:fellObserved(출발 방 다른 플레이어의 낙상 관찰)는 actor.name만으로 문장을 만든다. 조사는
-// world:hideObserved 선례대로 `이(가)`로 병기한다.
-// - 생존 `<actor>이(가) 구덩이에 떨어졌습니다.` / 사망 `<actor>이(가) 구덩이에 떨어져서 죽었습니다.`
+// 이름의 받침으로 고른다.
+// - 생존 `<actor>이/가 구덩이에 떨어졌습니다.` / 사망 `<actor>이/가 구덩이에 떨어져서 죽었습니다.`
 // combat:upDmgResult(본인 잠력격발 결과)는 오라클(command9.c up_dmg()) 문구를 쓴다. 성공 원문은 두 문장을
 // 줄바꿈으로 잇지만 로그 한 행이라 공백 하나로 잇는다(world:hid 선례).
 // - 성공 `당신은 자신의 혈도를 짚으며 몸의 잠력을 격발시킵니다. 온몸으로 기가 퍼져나가는것을 느낍니다.`
 // - 실패 `힘을 격발시키는데 실패했습니다.`
 // combat:upDmgObserved(같은 방 다른 플레이어의 잠력격발 관찰)는 actor.name만으로 문장을 만든다. 원문 `%M이`의
-// 조사는 world:hideObserved 선례대로 `이(가)`로 병기한다.
-// - 성공 `<actor>이(가) 자신의 혈도를 짚으며 힘을 끌어들입니다.` / 실패 `<actor>이(가) 잠력격발을 시도합니다.`
+// 조사는 이름의 받침으로 고른다.
+// - 성공 `<actor>이/가 자신의 혈도를 짚으며 힘을 끌어들입니다.` / 실패 `<actor>이/가 잠력격발을 시도합니다.`
 // combat:upDmgExpired(잠력격발 만료)는 오라클 만료 문구 `당신의 기가 빠져나갑니다.`를 쓴다.
 // character:stats(스탯 스냅샷)는 로그 줄을 쓰지 않는다 — null을 돌려준다. 값은 스탯 패널이 보여 준다
 // (inventory:snapshot{entry} 선례).
 // 채팅 발화·채널 결과 문구는 describeChatEvent.ts가 맡는다.
 // 계정 명령 결과·설정 목록 문구(설정 목록·설정/해제 결과·작별·저장 완료)는 describeAccountEvent.ts가 맡는다.
+import { withJosa } from 'shared/naming'
 import {
   type DebuffEffectKind,
   isWellFormedMagicObserved,
@@ -212,11 +212,11 @@ const UNVEIL_TEXT: Readonly<
 > = {
   offensive: {
     self: '당신의 모습이 원래대로 돌아왔습니다.',
-    room: (a) => `${a}이(가) 모습이 나타납니다.`,
+    room: (a) => `${withJosa(a, '이/가')} 모습이 나타납니다.`,
   },
   befuddle: {
     self: '당신의 모습이 보이기 시작합니다.',
-    room: (a) => `${a}이(가) 보이기 시작합니다.`,
+    room: (a) => `${withJosa(a, '이/가')} 보이기 시작합니다.`,
   },
   blind: { self: '당신의 모습이 드러납니다.', room: (a) => `${a}의 모습니 나타나기 시작합니다.` },
   fear: { self: '당신의 모습이 드러납니다.', room: (a) => `${a}의 모습이 나타나기 시작합니다.` },
@@ -344,7 +344,7 @@ function describeUpDmgEvent(event: ServerEvent): string | undefined {
     const verb = event.succeeded
       ? '자신의 혈도를 짚으며 힘을 끌어들입니다.'
       : '잠력격발을 시도합니다.'
-    return `${event.actor.name}이(가) ${verb}`
+    return `${withJosa(event.actor.name, '이/가')} ${verb}`
   }
   if (event.type === 'combat:upDmgExpired') {
     return '당신의 기가 빠져나갑니다.'
@@ -422,7 +422,7 @@ function describeWorldAction(
   }
   if (event.type === 'world:hideObserved') {
     const verb = event.succeeded ? '그림자 사이로 숨었습니다.' : '애써 숨어보려고 합니다.'
-    return `${event.actor.name}이(가) ${verb}`
+    return `${withJosa(event.actor.name, '이/가')} ${verb}`
   }
   if (event.type === 'world:stealthFailed') {
     return '당신은 은신술을 사용하는데 실패하였습니다.'
@@ -434,7 +434,7 @@ function describeWorldAction(
   }
   if (event.type === 'world:fellObserved') {
     const verb = event.died ? '구덩이에 떨어져서 죽었습니다.' : '구덩이에 떨어졌습니다.'
-    return `${event.actor.name}이(가) ${verb}`
+    return `${withJosa(event.actor.name, '이/가')} ${verb}`
   }
   return undefined
 }
@@ -487,8 +487,8 @@ function describeCombatObserved(event: CombatObservedEvent): string {
 
 function describeCombatAggro(event: CombatAggroEvent, selfCharacterId: string | null): string {
   const isSelf = selfCharacterId !== null && event.target.characterId === selfCharacterId
-  const targetText = isSelf ? '당신을' : `${event.target.name}을(를)`
-  return `${event.creature.name}이(가) ${targetText} 공격합니다.`
+  const targetText = isSelf ? '당신을' : withJosa(event.target.name, '을/를')
+  return `${withJosa(event.creature.name, '이/가')} ${targetText} 공격합니다.`
 }
 
 function describeCombatFlee(event: CombatFleeEvent): string {
@@ -519,7 +519,7 @@ function describeMagicCast(event: MagicCastEvent): string | null {
       return joinSentences([
         `당신은 ${event.spellName} 주문을 ${event.targetName}에게 걸었습니다.`,
         `주문이 ${event.damage}만큼의 피해를 주었습니다.`,
-        event.killed ? `당신은 ${event.targetName}을(를) 죽였습니다.` : null,
+        event.killed ? `당신은 ${withJosa(event.targetName, '을/를')} 죽였습니다.` : null,
       ])
     case 'self':
       return joinSentences([
@@ -608,7 +608,7 @@ const DEBUFF_CAST_TEXT: DebuffWording<(target: string) => string> = {
       joinSentences([
         `당신은 ${target}에게 백치술의 주문을 외웁니다.`,
         '그는 갑자기 멍청해진듯 주위를 두리번 거립니다.',
-        `${target}이(가) 싸웠던 얼마간의 경험들을 잊어버린것 같습니다.`,
+        `${withJosa(target, '이/가')} 싸웠던 얼마간의 경험들을 잊어버린것 같습니다.`,
       ]),
     resisted: null,
   },
@@ -619,7 +619,7 @@ export const DEBUFF_OBSERVED_TEXT: DebuffWording<(actor: string, target: string)
   befuddle: {
     applied: (actor, target) =>
       joinSentences([
-        `${actor}이(가) 흑기를 땅에 꼿으며 혼동술의 일종인 흑안법을 ${target}에게 걸었습니다.`,
+        `${withJosa(actor, '이/가')} 흑기를 땅에 꼿으며 혼동술의 일종인 흑안법을 ${target}에게 걸었습니다.`,
         '주술을 걸자 갑자기 흑기에서 검은기류가 피어올라 그의 정신을 혼수상태에 빠뜨립니다.',
       ]),
     resisted: null,
@@ -627,7 +627,7 @@ export const DEBUFF_OBSERVED_TEXT: DebuffWording<(actor: string, target: string)
   blind: {
     applied: (actor, target) =>
       joinSentences([
-        `${actor}이(가) 손가락을 ${target}의 눈을 향하고서 실명 주문를 외웠습니다.`,
+        `${withJosa(actor, '이/가')} 손가락을 ${target}의 눈을 향하고서 실명 주문를 외웠습니다.`,
         '검은안개같은 기운이 손가락에서 나와 그의 눈을 찌르자 괴성을 지릅니다. 악~~ 내눈..',
       ]),
     resisted: null,
@@ -635,7 +635,7 @@ export const DEBUFF_OBSERVED_TEXT: DebuffWording<(actor: string, target: string)
   fear: {
     applied: (actor, target) =>
       joinSentences([
-        `${actor}이(가) ${target}에게 지옥구술을 던졌습니다.`,
+        `${withJosa(actor, '이/가')} ${target}에게 지옥구술을 던졌습니다.`,
         '구슬이 펑하고 터지자 갑자기 그가 괴성을 지릅니다. 악~~~ 저리가~~',
         '그는 공포에 떨지만 당신의 눈에는 아무것도 보이지 않습니다.',
       ]),
@@ -644,7 +644,7 @@ export const DEBUFF_OBSERVED_TEXT: DebuffWording<(actor: string, target: string)
   silence: {
     applied: (actor, target) =>
       joinSentences([
-        `${actor}이(가) 잽싸게 쫓아가 ${target}의 목을 치면서 봉합구 주문을 외웁니다.`,
+        `${withJosa(actor, '이/가')} 잽싸게 쫓아가 ${target}의 목을 치면서 봉합구 주문을 외웁니다.`,
         '그는 입을 벌려 말을 하려 하지만 목소리가 들이지 않습니다.',
       ]),
     resisted: null,
@@ -652,15 +652,16 @@ export const DEBUFF_OBSERVED_TEXT: DebuffWording<(actor: string, target: string)
   charm: {
     applied: (actor, target) =>
       joinSentences([
-        `${actor}이(가) ${target}에게 거울을 비추며 이혼대법을 겁니다.`,
+        `${withJosa(actor, '이/가')} ${target}에게 거울을 비추며 이혼대법을 겁니다.`,
         '거울을 보고나자 당신을 보면서 괜히 히죽히죽 거립니다. 저 자식이 미쳤나?',
       ]),
-    resisted: (actor, target) => `${actor}이(가) 이혼대법을 ${target}에게 걸려고 합니다.`,
+    resisted: (actor, target) =>
+      `${withJosa(actor, '이/가')} 이혼대법을 ${target}에게 걸려고 합니다.`,
   },
   drainExp: {
     applied: (actor, target) =>
       joinSentences([
-        `${actor}이(가) ${target}에게 백치술의 주문을 외웁니다.`,
+        `${withJosa(actor, '이/가')} ${target}에게 백치술의 주문을 외웁니다.`,
         '그는 갑자기 멍청해진듯 주위를 두리번 거립니다.',
       ]),
     resisted: null,
@@ -689,9 +690,9 @@ function describeMagicReceived(event: MagicReceivedEvent): string {
 }
 
 // 대상 통지의 주어 — actor가 null이면 시전자가 수신자에게 투명하다는 뜻이라 원본처럼 `누군가가`로 쓴다(#229 D20).
-// "누군가"는 받침이 없는 고정 낱말이라 조사를 확정한다. 이름은 combat:aggro 선례대로 `이(가)`를 병기한다.
+// "누군가"는 받침이 없는 고정 낱말이라 조사를 확정한다. 이름은 받침으로 고른다.
 function actorSubject(actor: MagicReceivedEvent['actor']): string {
-  return actor === null ? '누군가가' : `${actor.name}이(가)`
+  return actor === null ? '누군가가' : withJosa(actor.name, '이/가')
 }
 
 // 지원 주문 대상 표시 — 조사 `에게`까지 붙인 형태다.
@@ -741,15 +742,17 @@ const CURE_TEXT: Record<Extract<SupportEffect, { kind: 'cure' }>['status'], stri
 function describeMagicObserved(event: MagicObservedEvent): string {
   const actorName = event.actor.name
   if (event.target.kind === 'self') {
-    return `${actorName}이(가) ${event.spellName} 주술을 자신에게 걸고 있습니다.`
+    return `${withJosa(actorName, '이/가')} ${event.spellName} 주술을 자신에게 걸고 있습니다.`
   }
   if (event.target.kind === 'player') {
-    return `${actorName}이(가) ${event.spellName} 주문을 ${event.target.name}에게 외웁니다.`
+    return `${withJosa(actorName, '이/가')} ${event.spellName} 주문을 ${event.target.name}에게 외웁니다.`
   }
   const targetName = event.target.name
   return joinSentences([
-    `${actorName}이(가) ${event.spellName} 주문을 ${targetName}에게 외웁니다.`,
-    event.killed ? `${actorName}이(가) ${targetName}을(를) 죽여버렸습니다.` : null,
+    `${withJosa(actorName, '이/가')} ${event.spellName} 주문을 ${targetName}에게 외웁니다.`,
+    event.killed
+      ? `${withJosa(actorName, '이/가')} ${withJosa(targetName, '을/를')} 죽여버렸습니다.`
+      : null,
   ])
 }
 

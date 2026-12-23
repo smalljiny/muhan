@@ -29,19 +29,19 @@ describe('describeSearchTrackEvent 본인 검색(world:searched)', () => {
       'item',
       { type: 'world:searched', finds: [{ kind: 'item', name: '사과' }] },
       // command5.c:607
-      '당신은 사과을(를) 찾았습니다.',
+      '당신은 사과를 찾았습니다.',
     ],
     [
       'player — 님 없음',
       { type: 'world:searched', finds: [{ kind: 'player', name: '영희' }] },
       // command5.c:618
-      '당신은 숨어있는 영희을(를) 찾아내었습니다.',
+      '당신은 숨어있는 영희를 찾아내었습니다.',
     ],
     [
       'creature',
       { type: 'world:searched', finds: [{ kind: 'creature', name: '고블린' }] },
       // command5.c:628
-      '당신은 숨어있는 고블린을(를) 찾아내었습니다.',
+      '당신은 숨어있는 고블린을 찾아내었습니다.',
     ],
     [
       '네 종류가 섞인 finds는 순서대로 줄바꿈으로 잇는다',
@@ -58,10 +58,10 @@ describe('describeSearchTrackEvent 본인 검색(world:searched)', () => {
       // command5.c:597 · command5.c:607 · command5.c:618 · command5.c:628
       [
         '출구를 찾았습니다: 북.',
-        '당신은 열쇠을(를) 찾았습니다.',
-        '당신은 단검을(를) 찾았습니다.',
-        '당신은 숨어있는 영희을(를) 찾아내었습니다.',
-        '당신은 숨어있는 도적을(를) 찾아내었습니다.',
+        '당신은 열쇠를 찾았습니다.',
+        '당신은 단검을 찾았습니다.',
+        '당신은 숨어있는 영희를 찾아내었습니다.',
+        '당신은 숨어있는 도적을 찾아내었습니다.',
       ].join('\n'),
     ],
   ]

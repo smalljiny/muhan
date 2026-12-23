@@ -2,14 +2,15 @@
 // (pvp-spell-debuff-opening 스펙 §3.7, D18). describeEvent.ts가 상한에 가까워 따로 둔다.
 // magic:* 이벤트 관례대로 오라클 원문 문장을 쓴다(근접 PvP의 `[전투]` 요약 관례는 쓰지 않는다).
 // 변환 규칙은 디버프 문구(describeEvent.ts 머리말)와 같다 — 원문의 `\n` 조각은 앞뒤 공백을 다듬어 공백 하나로
-// 잇고, `%M`은 이름, 이름 바로 뒤 조사 `이`·`을`은 `이(가)`·`을(를)`로 병기한다. 그 밖 낱말·띄어쓰기·마침표는
+// 잇고, `%M`은 이름, 이름 바로 뒤 조사 `이`·`을`은 받침에 맞춰 `이/가`·`을/를`에서 고른다. 그 밖 낱말·띄어쓰기·마침표는
 // 원문 그대로다. 시전자가 투명(actor: null)이면 주어를 `누군가가`로 쓴다(magic:received 선례, #229 D20).
-// - magic:pvpReceived: `<시전자>이(가) <주문> 주술로 당신에게 <N>만큼의 피해를 주었습니다.` (magic1.c:1249-1250)
-// - magic:pvpObserved: `<시전자>이(가) <주문> 주문을 <대상>에게 외웁니다.` (magic1.c:1138-1139),
-//   died면 `<시전자>이(가) <대상>을(를) 죽여버렸습니다.`를 잇는다(magic1.c:1259-1260)
+// - magic:pvpReceived: `<시전자>이/가 <주문> 주술로 당신에게 <N>만큼의 피해를 주었습니다.` (magic1.c:1249-1250)
+// - magic:pvpObserved: `<시전자>이/가 <주문> 주문을 <대상>에게 외웁니다.` (magic1.c:1138-1139),
+//   died면 `<시전자>이/가 <대상>을/를 죽여버렸습니다.`를 잇는다(magic1.c:1259-1260)
 // - magic:debuffReceived: effect별 대상 문구 원문, 반탄은 이혼대법만(magic8.c:754). 백치술은 손실량 문장
 //   (magic7.c:516)을 잇는다. 반탄 원문이 없는 effect의 resisted:true(스키마 refine이 막는다)는 원시 JSON이다.
 // 세 이벤트 모두 방 상태를 고치지 않는다 — 피해자 퇴장은 뒤이어 오는 presence·world:room이 반영한다.
+import { withJosa } from 'shared/naming'
 import type { DebuffEffectKind, ServerEvent } from 'shared/protocol'
 
 type DebuffReceivedEvent = Extract<ServerEvent, { type: 'magic:debuffReceived' }>
@@ -94,8 +95,10 @@ export function describePvpMagicEvent(event: ServerEvent): string | undefined {
     const actor = event.actor.name
     const target = event.target.name
     return joinSentences([
-      `${actor}이(가) ${event.spellName} 주문을 ${target}에게 외웁니다.`,
-      event.died ? `${actor}이(가) ${target}을(를) 죽여버렸습니다.` : null,
+      `${withJosa(actor, '이/가')} ${event.spellName} 주문을 ${target}에게 외웁니다.`,
+      event.died
+        ? `${withJosa(actor, '이/가')} ${withJosa(target, '을/를')} 죽여버렸습니다.`
+        : null,
     ])
   }
   if (event.type === 'magic:debuffReceived') {
@@ -115,7 +118,7 @@ function describeDebuffReceived(event: DebuffReceivedEvent): string {
 
 // 피해자 통지의 주어 — null이면 시전자가 수신자에게 투명하다는 뜻이라 `누군가가`로 쓴다.
 function actorSubject(actor: PvpActor): string {
-  return actor === null ? '누군가가' : `${actor.name}이(가)`
+  return actor === null ? '누군가가' : withJosa(actor.name, '이/가')
 }
 
 // 여러 문장을 공백 하나로 이어 한 줄로 만든다(null은 건너뛴다).

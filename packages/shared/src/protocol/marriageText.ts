@@ -1,3 +1,5 @@
+import { withJosa } from '../naming/josa.js'
+
 /**
  * 결혼·이혼·사랑말 원문 문구(marriage-commands 스펙 §3.6, iconv -f euc-kr). 앞뒤 줄바꿈과 색만 버리고,
  * 원문의 띄어쓰기(`그사람은`, `결혼신청`, `준비중`)는 그대로 둔다.
@@ -47,8 +49,9 @@ export const MARRIAGE_TEXT = {
   sayEmpty: '무슨 말을 전하시려고요?',
   // command11.c:1265
   saidSent: (m: string, t: string) => `당신은 ${m}에게 "${t}"라고 이야기합니다.`,
-  // command11.c:1271 — `%j`("1")는 이야기 수신 문구처럼 `이(가)`로 그린다
-  saidReceived: (m: string, t: string) => `${m}이(가) 당신에게 "${t}"라고 이야기합니다.`,
+  // command11.c:1271 — `%j`("1")는 이야기 수신 문구처럼 이름의 받침으로 고른다
+  saidReceived: (m: string, t: string) =>
+    `${withJosa(m, '이/가')} 당신에게 "${t}"라고 이야기합니다.`,
   // command11.c:1299
   divorceCancelled: '이혼 신청을 취소합니다.',
   // command11.c:1309

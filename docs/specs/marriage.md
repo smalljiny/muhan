@@ -172,7 +172,7 @@ info:result 봐    creature.spouse?: 이름
 | `spouseAway` | 당신의 배우자는 지금 이용중이 아닙니다. | :1254 |
 | `sayEmpty` | 무슨 말을 전하시려고요? | :1261 |
 | `saidSent(m, t)` | 당신은 ${m}에게 "${t}"라고 이야기합니다. | :1265 |
-| `saidReceived(m, t)` | ${m}이(가) 당신에게 "${t}"라고 이야기합니다. | :1271 |
+| `saidReceived(m, t)` | ${m}이/가 당신에게 "${t}"라고 이야기합니다. | :1271 |
 | `divorceCancelled` | 이혼 신청을 취소합니다. | :1299 |
 | `spouseGone` | 당신의 배우자는 존재하지 않습니다. | :1309 |
 | `spouseOffline` | 당신의 배우자가 현재 접속중이지 않습니다. | :1314 |

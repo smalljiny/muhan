@@ -35,7 +35,7 @@ function lines(event: ServerEvent): string[] | undefined {
 describe('describeLookEvent 기혼자 줄', () => {
   it('다른 사람을 보면 첫 줄 바로 뒤에 온다', () => {
     expect(lines(playerLook({ spouse: '가람' }))).toEqual([
-      '당신은 나래을(를) 봅니다.',
+      '당신은 나래를 봅니다.',
       '그는 가람님과 결혼한 기혼자입니다.',
       '그는 늠름하게 서 있습니다.',
       '그에게서 푸른 광채가 뻗어 나오고 있습니다.',
@@ -53,7 +53,7 @@ describe('describeLookEvent 기혼자 줄', () => {
 
   it('spouse가 없으면 줄을 더하지 않는다', () => {
     expect(lines(playerLook())).toEqual([
-      '당신은 나래을(를) 봅니다.',
+      '당신은 나래를 봅니다.',
       '그는 늠름하게 서 있습니다.',
       '그에게서 푸른 광채가 뻗어 나오고 있습니다.',
     ])

@@ -3,13 +3,14 @@
 //
 // 표시 규칙(D16):
 // - 원문 낱말·마침표·줄 안 겹공백·오타(빙글비글·혼을소멸·모든기)는 그대로 둔다. 마침표 없는 원문도 그대로다.
-// - 조사는 받침 판정 없이 병기한다 — `%M이`·`%M가`·`%M%j("1")`는 `<이름>이(가)`, `%M을`·`%m을`·
-//   `%M%j("3")`은 `<이름>을(를)`.
+// - 조사는 이름의 받침으로 고른다 — `%M이`·`%M가`·`%M%j("1")`는 `<이름>이/가`, `%M을`·`%m을`·
+//   `%M%j("3")`은 `<이름>을/를`.
 // - 문구 표는 원본 print/broadcast_rom 문자열을 `\n`까지 그대로 옮긴다. 그리는 시점에 `\n`으로 나눠 줄 끝
 //   공백을 지우고, 빈 줄(공백만 남은 줄 포함)은 버린 뒤 공백 하나로 잇는다. 줄 앞 공백은 남는다(흡성대법
 //   처치 관찰 " <대상>의 기운이").
 // - 한 이벤트 = 한 행. 갈래 문구를 원본 출력 순서(성공 → 급소/피해 → 처치)대로 잇는다.
 // - 관찰자 damage는 혈도봉쇄·독살포 문구에만 있다. 방혼술·흡성대법 방 문구에는 수치가 없다.
+import { withJosa } from 'shared/naming'
 import type { ServerEvent } from 'shared'
 
 type TurnCooldownEvent = Extract<
@@ -43,32 +44,34 @@ interface SkillTexts {
 
 // command7.c:1282·1284·1389·1391 — 혈도봉쇄·독살포 처치 문구가 같다.
 const PHYSICAL_KILLED: RolePhrases = {
-  result: [(c) => `\n당신은 ${c.target}을(를) 죽였습니다.`],
-  observed: [(c) => `\n${c.actor}이(가)    ${c.target}을(를)    죽였습니다.`],
+  result: [(c) => `\n당신은 ${withJosa(c.target, '을/를')} 죽였습니다.`],
+  observed: [
+    (c) => `\n${withJosa(c.actor, '이/가')}    ${withJosa(c.target, '을/를')}    죽였습니다.`,
+  ],
 }
 
 // command7.c:1268·1271
 const stopResult: Phrase = () =>
   '\n당신은 적의 혈도를 재빨리 봉쇄했습니다.\n적의 혈도를 짚어 주문을 봉쇄했습니다.\n '
 const stopObserved: Phrase = (c) =>
-  `\n${c.actor}이(가) 적의 혈도를 재빨리 봉쇄했습니다.\n${c.target}의 혈도가 짚혀 주문이 봉쇄되었습니다.\n`
+  `\n${withJosa(c.actor, '이/가')} 적의 혈도를 재빨리 봉쇄했습니다.\n${c.target}의 혈도가 짚혀 주문이 봉쇄되었습니다.\n`
 
 // command7.c:1374·1377
 const poisonResult: Phrase = (c) =>
   `\n당신은 적에게 독을 뿌렸습니다.\n${c.target}의 몸이 중독되었습니다.\n `
 const poisonObserved: Phrase = (c) =>
-  `\n${c.actor}이(가) 적에게 독을 뿌렸습니다.\n${c.target}의 몸이 중독되었습니다.\n`
+  `\n${withJosa(c.actor, '이/가')} 적에게 독을 뿌렸습니다.\n${c.target}의 몸이 중독되었습니다.\n`
 
 // magic3.c:244·256·259 — 방혼술 방 문구 첫 두 줄은 소멸·피해가 같다.
 const turnObservedLead = (c: PhraseContext): string =>
-  `\n${c.actor}이(가) 부적을 하늘로 날리며 혼을 소환시키는 방혼술의 \n주문을 외칩니다.\n`
+  `\n${withJosa(c.actor, '이/가')} 부적을 하늘로 날리며 혼을 소환시키는 방혼술의 \n주문을 외칩니다.\n`
 const TURN_RESULT_LEAD = '\n부적을 하늘로 날리며 혼을 소환시키는 방혼술의 주문을 외칩니다.\n'
 
 // magic3.c:361·364
 const absorbResult: Phrase = () =>
   '\n손을 적에게 뻗으며 기를 흡수하는 흡성대법의 주문을 외칩니다.\n적의 몸에서 기가 흘러나와 손으로\n빨려 들어갑니다.\n '
 const absorbObserved: Phrase = (c) =>
-  `\n${c.actor}이(가) 손을 적에게 뻗으며 기를 흡수하는 흡성대법의 주문을 외칩니다.\n${c.target}의 몸에서 기가 흘러나와 손으로 빨려듭니다.\n`
+  `\n${withJosa(c.actor, '이/가')} 손을 적에게 뻗으며 기를 흡수하는 흡성대법의 주문을 외칩니다.\n${c.target}의 몸에서 기가 흘러나와 손으로 빨려듭니다.\n`
 
 const TURN_COOLDOWN_TEXTS: Readonly<Record<TurnCooldownSkill, SkillTexts>> = {
   magic_stop: {
@@ -80,7 +83,7 @@ const TURN_COOLDOWN_TEXTS: Readonly<Record<TurnCooldownSkill, SkillTexts>> = {
         ],
         observed: [
           (c) =>
-            `\n${c.actor}이(가) 적의 혈도를 재빨리 봉쇄했습니다.\n그러나 ${c.target}이(가) 살짝 피했습니다.\n`,
+            `\n${withJosa(c.actor, '이/가')} 적의 혈도를 재빨리 봉쇄했습니다.\n그러나 ${withJosa(c.target, '이/가')} 살짝 피했습니다.\n`,
         ],
       },
       applied: { result: [stopResult], observed: [stopObserved] },
@@ -92,7 +95,8 @@ const TURN_COOLDOWN_TEXTS: Readonly<Record<TurnCooldownSkill, SkillTexts>> = {
         ],
         observed: [
           stopObserved,
-          (c) => `${c.actor}이(가) ${c.target}의 급소를 짚어서 ${c.damage}의 피해를 입혔습니다.\n`,
+          (c) =>
+            `${withJosa(c.actor, '이/가')} ${c.target}의 급소를 짚어서 ${c.damage}의 피해를 입혔습니다.\n`,
         ],
       },
     },
@@ -105,7 +109,7 @@ const TURN_COOLDOWN_TEXTS: Readonly<Record<TurnCooldownSkill, SkillTexts>> = {
         result: [() => '\n당신은 적에게 독을 뿌렸습니다.\n그러나 적이 살짝 피해 실패했습니다.\n'],
         observed: [
           (c) =>
-            `\n${c.actor}이(가) 적에게 독을 뿌렸습니다.\n그러나  ${c.target}이(가) 살짝 피했습니다.\n`,
+            `\n${withJosa(c.actor, '이/가')} 적에게 독을 뿌렸습니다.\n그러나  ${withJosa(c.target, '이/가')} 살짝 피했습니다.\n`,
         ],
       },
       applied: { result: [poisonResult], observed: [poisonObserved] },
@@ -113,12 +117,13 @@ const TURN_COOLDOWN_TEXTS: Readonly<Record<TurnCooldownSkill, SkillTexts>> = {
         // command7.c:1382·1384
         result: [
           poisonResult,
-          (c) => `${c.target}을(를) 중독을  시켜서 ${c.damage}의  피해를 입혔습니다.\n`,
+          (c) =>
+            `${withJosa(c.target, '을/를')} 중독을  시켜서 ${c.damage}의  피해를 입혔습니다.\n`,
         ],
         observed: [
           poisonObserved,
           (c) =>
-            `${c.actor}이(가) ${c.target}을(를) 중독을  시켜서 ${c.damage}의  피해를 입혔습니다.\n`,
+            `${withJosa(c.actor, '이/가')} ${withJosa(c.target, '을/를')} 중독을  시켜서 ${c.damage}의  피해를 입혔습니다.\n`,
         ],
       },
     },
@@ -130,11 +135,11 @@ const TURN_COOLDOWN_TEXTS: Readonly<Record<TurnCooldownSkill, SkillTexts>> = {
         // magic3.c:231·234
         result: [
           (c) =>
-            `\n부적을 하늘로 날리며 혼을 소환하는 방혼술의 주문을 \n외쳤습니다.하지만 주문이 튕겨져 나오면서 ${c.target}이(가) 당신의 주술을 \n견뎌냈습니다.\n`,
+            `\n부적을 하늘로 날리며 혼을 소환하는 방혼술의 주문을 \n외쳤습니다.하지만 주문이 튕겨져 나오면서 ${withJosa(c.target, '이/가')} 당신의 주술을 \n견뎌냈습니다.\n`,
         ],
         observed: [
           (c) =>
-            `${turnObservedLead(c)}하지만 주문이 튕겨져 나오면서 ${c.target}이(가) 그의 주술을 \n견뎌냈습니다.\n`,
+            `${turnObservedLead(c)}하지만 주문이 튕겨져 나오면서 ${withJosa(c.target, '이/가')} 그의 주술을 \n견뎌냈습니다.\n`,
         ],
       },
       destroyed: {
@@ -167,7 +172,7 @@ const TURN_COOLDOWN_TEXTS: Readonly<Record<TurnCooldownSkill, SkillTexts>> = {
       ],
       observed: [
         (c) =>
-          `\n${c.actor}이(가) ${c.target}의  혼을 소멸시켰습니다.\n\n${c.target}의 혼이 사라지자 몸이 녹아버립니다.\n`,
+          `\n${withJosa(c.actor, '이/가')} ${c.target}의  혼을 소멸시켰습니다.\n\n${c.target}의 혼이 사라지자 몸이 녹아버립니다.\n`,
       ],
     },
   },
@@ -177,11 +182,11 @@ const TURN_COOLDOWN_TEXTS: Readonly<Record<TurnCooldownSkill, SkillTexts>> = {
         // magic3.c:352·355
         result: [
           (c) =>
-            `\n손을 적에게 뻗으며 기를 흡수하는 흡성대법의 주문을 \n외쳤습니다.하지만 주문이 튕겨져 나오면서 ${c.target}이(가) 당신의 주술을 \n견뎌냈습니다.\n`,
+            `\n손을 적에게 뻗으며 기를 흡수하는 흡성대법의 주문을 \n외쳤습니다.하지만 주문이 튕겨져 나오면서 ${withJosa(c.target, '이/가')} 당신의 주술을 \n견뎌냈습니다.\n`,
         ],
         observed: [
           (c) =>
-            `\n${c.actor}이(가) 손을 적에게 뻗으며 기를 흡수하는 흡성대법의 \n주문을 외칩니다.\n하지만 주문이 튕겨져 나오면서 ${c.target}이(가) 그의 주술을 \n견뎌냈습니다.\n`,
+            `\n${withJosa(c.actor, '이/가')} 손을 적에게 뻗으며 기를 흡수하는 흡성대법의 \n주문을 외칩니다.\n하지만 주문이 튕겨져 나오면서 ${withJosa(c.target, '이/가')} 그의 주술을 \n견뎌냈습니다.\n`,
         ],
       },
       // magic3.c:369 — 반동 문구는 본인 print뿐이다.
@@ -200,7 +205,7 @@ const TURN_COOLDOWN_TEXTS: Readonly<Record<TurnCooldownSkill, SkillTexts>> = {
       ],
       observed: [
         (c) =>
-          `\n${c.actor}이(가) ${c.target}의  모든기를 흡수했습니다.\n\n ${c.target}의 기운이 ${c.actor} 의 몸 주위로 둘러싸이면서 하얀 기운을 내뿜습니다.\n\n${c.target}의 몸에서 기가 빠지자 쓰러져 버립니다.\n`,
+          `\n${withJosa(c.actor, '이/가')} ${c.target}의  모든기를 흡수했습니다.\n\n ${c.target}의 기운이 ${c.actor} 의 몸 주위로 둘러싸이면서 하얀 기운을 내뿜습니다.\n\n${c.target}의 몸에서 기가 빠지자 쓰러져 버립니다.\n`,
       ],
     },
   },

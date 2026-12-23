@@ -1,6 +1,7 @@
 // 추종·그룹 이벤트의 로그 문구를 만드는 순수 함수(follow-group-commands 스펙 §3.9). describeEvent는 위임만 한다.
 // 원문은 legacy/muhan/src/command4.c·command10.c·player.c이고 문구는 shared `GROUP_TEXT`가 단일 출처다.
-// - 원본이 `%M`으로 찍는 이름은 `이름님`, 가려져 null이면 `누군가`다. 이름 뒤 조사는 원문 그대로 둔다(`누군가이`).
+// - 원본이 `%M`으로 찍는 이름은 `이름님`, 가려져 null이면 `누군가`다. 이름 뒤 조사는
+//   shared의 GROUP_TEXT가 받침으로 고른다(`누군가가`).
 // - group:followed — 옛 대장을 떠난 문장 뒤에 새 대장을 따르는 문장을 줄을 바꿔 잇는다(원문의 `\n`, command4.c:685).
 // - group:members — 머리 줄 뒤에 대장 줄, 그룹원 줄이 온다. 원문 `  %14s  체력:%4d 도력:%4d`
 //   (command4.c:847·853)의 이름 칸은 바이트 폭 오른쪽 맞춤이고, 넘쳐도 자르지 않는다.

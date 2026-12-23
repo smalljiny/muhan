@@ -274,15 +274,15 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 
 ### 로그 문구 (`describeInfoEvent`)
 
-`describeEvent`는 위임만 한다. 이름 뒤 조사 `%I%j "0"`은 착용 문구 선례대로 `은(는)`으로 병기한다.
+`describeEvent`는 위임만 한다. 이름 뒤 조사 `%I%j "0"`은 [이름의 받침으로 고른다](transport-shell.md#이름-뒤-조사).
 
 | 결과 | 문구 |
 |---|---|
-| armor, minLevel n | `{I}은(는) {n} 레벨부터 입을 수 있습니다.` |
-| armor, null | `{I}은(는) 누구나 입을 수 있습니다.` |
-| weapon, minLevel n | `{I}은(는) {n} 레벨부터 무장할 수 있습니다.` |
-| weapon, null·perClass null | `{I}은(는) 누구나 무장할 수 있습니다.` |
-| weapon, perClass | `{I}은(는) 검사는 {f}레벨, 자객 도둑은 {a}레벨, 무사 포졸은 {p}레벨,` + 줄바꿈 + `권법가 불제자 도술사는 {o}레벨부터 사용할 수 있습니다.` |
+| armor, minLevel n | `{I}은/는 {n} 레벨부터 입을 수 있습니다.` |
+| armor, null | `{I}은/는 누구나 입을 수 있습니다.` |
+| weapon, minLevel n | `{I}은/는 {n} 레벨부터 무장할 수 있습니다.` |
+| weapon, null·perClass null | `{I}은/는 누구나 무장할 수 있습니다.` |
+| weapon, perClass | `{I}은/는 검사는 {f}레벨, 자객 도둑은 {a}레벨, 무사 포졸은 {p}레벨,` + 줄바꿈 + `권법가 불제자 도술사는 {o}레벨부터 사용할 수 있습니다.` |
 | status | `{이름} : [` + `=`×cells + 공백×(15−cells) + `]` |
 | time | `현재 시간: {오전\|오후} {h}시.` + 줄바꿈 + `실제 시간: {YYYY-MM-DD HH:mm:ss}.` |
 
@@ -293,10 +293,10 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 
 `describeInfoEvent(event, selfCharacterId)`는 look 결과와 `info:observed`를 `describeLookEvent`에 위임한다. 원문은 EUC-KR 원본에서 옮기고 상수마다 원문 줄 번호를 단다. 여러 줄은 한 행에 `\n`으로 잇는다.
 
-- **room**(계획 P3, `display_rom` room.c:551-710 순서): ① `== {name} ==`(빈 이름은 `== 이름 없는 곳 ==`, 방 패널과 같은 라벨) ② 빈 줄 ③ `longDesc`(빈 문자열이면 생략) ④ `[ 출구 : a, b ]`(없으면 `[ 출구 : 없음  ]`, `없음` 뒤 공백 둘) ⑤ 관찰자 본인을 뺀 점유자 `{a, b}님이 서 있습니다.`(0명이면 생략) ⑥ 몬스터 이름 한 줄씩(묶음 없음) ⑦ `{a, b}이(가) 놓여져 있습니다.`(0개면 생략).
-- **item**: 묘사(빈 문자열 → "특별한 점이 없습니다.") → 광채 줄 → `내용물: a, b.`(빈 배열이면 생략) → `{name}은(는) {무기 문구}` → 내구도 줄.
-- **creature**: 거울 "당신은 거울을 들고 자신을 봅니다." 또는 `당신은 {name}을(를) 봅니다.` → 묘사(몬스터 빈 문자열 → "특별한 것은 보이지 않습니다.", 자신·사람 → `{그|그녀}는 {description}서 있습니다.`) → 광채 → 부상 → 적의 → 교전(`{name}와(과)`) → `consider` 문구(null이면 생략) → 장비 `[{label}] {name}`(`WEAR_SLOT_ORDER` 순서).
-- **info:observed**: `mirror` → `{actor}이(가) 거울을 들고 자신을 바라 봅니다.`, 아니면 `{actor}이(가) {target}을(를) 봅니다.`(`target`이 null이면 `누군가`).
+- **room**(계획 P3, `display_rom` room.c:551-710 순서): ① `== {name} ==`(빈 이름은 `== 이름 없는 곳 ==`, 방 패널과 같은 라벨) ② 빈 줄 ③ `longDesc`(빈 문자열이면 생략) ④ `[ 출구 : a, b ]`(없으면 `[ 출구 : 없음  ]`, `없음` 뒤 공백 둘) ⑤ 관찰자 본인을 뺀 점유자 `{a, b}님이 서 있습니다.`(0명이면 생략) ⑥ 몬스터 이름 한 줄씩(묶음 없음) ⑦ `{a, b}이/가 놓여져 있습니다.`(0개면 생략).
+- **item**: 묘사(빈 문자열 → "특별한 점이 없습니다.") → 광채 줄 → `내용물: a, b.`(빈 배열이면 생략) → `{name}은/는 {무기 문구}` → 내구도 줄.
+- **creature**: 거울 "당신은 거울을 들고 자신을 봅니다." 또는 `당신은 {name}을/를 봅니다.` → 묘사(몬스터 빈 문자열 → "특별한 것은 보이지 않습니다.", 자신·사람 → `{그|그녀}는 {description}서 있습니다.`) → 광채 → 부상 → 적의 → 교전(`{name}과/와`) → `consider` 문구(null이면 생략) → 장비 `[{label}] {name}`(`WEAR_SLOT_ORDER` 순서).
+- **info:observed**: `mirror` → `{actor}이/가 거울을 들고 자신을 바라 봅니다.`, 아니면 `{actor}이/가 {target}을/를 봅니다.`(`target`이 null이면 `누군가`).
 - `info:observed`는 transient 오류를 해제하지 않고(`errorLifetime.ts` `false`) 전투 로그 대상이 아니다(`combatLogFilter.ts` `false`).
 ### 문구 — 누구·사용자검색 (`describeWhoEvent`)
 
@@ -402,4 +402,4 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 - [`world-view.md`](world-view.md) — `RoomView`·몬스터 목록 표시 규칙
 - [`door-commands.md`](door-commands.md) — 빈 인자·로컬 거부 선례
 - [`shop-commands.md`](shop-commands.md) — action 판별 명령·pre-wrap 행 선례
-- [`items-equipment.md`](items-equipment.md) — 소지품 해석·`은(는)` 병기 선례
+- [`items-equipment.md`](items-equipment.md) — 소지품 해석·착용 문구

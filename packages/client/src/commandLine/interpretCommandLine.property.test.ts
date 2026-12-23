@@ -3,6 +3,7 @@
 import fc from 'fast-check'
 import { clientCommandSchema } from 'shared/protocol'
 import { BOARD_TEXT, MEMO_TEXT, RENAME_REMEMBER_TEXT } from 'shared/protocol'
+import { withJosa } from 'shared/naming'
 import { describe, expect, it } from 'vitest'
 import { ITEM_LOCAL_REJECT } from './interpretItemCommand.js'
 import { ACCOUNT_LOCAL_REJECT } from './interpretAccountCommand.js'
@@ -82,19 +83,17 @@ const OTHER_REJECT_MESSAGES: ReadonlySet<string> = new Set([
 ])
 
 const WEAR_NOT_CARRIED_PREFIX = '당신은 '
-const WEAR_NOT_CARRIED_SUFFIX = '을(를) 가지고 있지 않습니다.'
+const WEAR_NOT_CARRIED_SUFFIX = ' 가지고 있지 않습니다.'
 const WEAR_NAME_MAX = 32
 
 /**
- * 착용 지목 실패 보간 문구인지 — 접두·접미 문자열 비교와 가운데(잘린 이름) 길이 1~32로 판정한다.
+ * 착용 지목 실패 보간 문구인지 — 가운데에서 조사 한 글자를 뺀 이름(길이 1~32)으로 문구를 다시 만들어 비교한다.
  * 이름에 줄 구분자가 남을 수 있어 정규식 `.`을 쓰지 않는다.
  */
 function isWearNotCarriedMessage(message: string): boolean {
-  if (!message.startsWith(WEAR_NOT_CARRIED_PREFIX)) return false
-  if (!message.endsWith('을(를) 가지고 있지 않습니다.')) return false
-  const nameLength =
-    message.length - WEAR_NOT_CARRIED_PREFIX.length - WEAR_NOT_CARRIED_SUFFIX.length
-  return nameLength >= 1 && nameLength <= WEAR_NAME_MAX
+  const name = message.slice(WEAR_NOT_CARRIED_PREFIX.length, -(WEAR_NOT_CARRIED_SUFFIX.length + 1))
+  const expected = `${WEAR_NOT_CARRIED_PREFIX}${withJosa(name, '을/를')}${WEAR_NOT_CARRIED_SUFFIX}`
+  return message === expected && name.length >= 1 && name.length <= WEAR_NAME_MAX
 }
 
 const ITEM_VERBS = ['주워', '주', '가져', '꺼내', '꺼', '버려', '버', '넣어', '넣', '가']
@@ -200,15 +199,15 @@ describe('interpretCommandLine properties', () => {
     ['벗어', '뭘 벗고 싶으세요?'],
     ['무장', '무엇을 무장하시려구요?'],
     ['쥐어', '무엇을 쥐실려구요?'],
-    ['사과 0 입어', '당신은 사과을(를) 가지고 있지 않습니다.'],
-    ['사과 100 입어', '당신은 사과을(를) 가지고 있지 않습니다.'],
+    ['사과 0 입어', '당신은 사과를 가지고 있지 않습니다.'],
+    ['사과 100 입어', '당신은 사과를 가지고 있지 않습니다.'],
     ['사과 0 벗어', '당신은 그것을 입고 있지 않습니다.'],
     ['사과 0 무장', '당신은 그런 물건을 가지고 있지 않습니다.'],
     ['사과 0 쥐어', '당신은 그런 것을 가지고 있지 않습니다.'],
-    ['사과\u2028나무 0 입어', '당신은 사과\u2028나무을(를) 가지고 있지 않습니다.'],
-    ['사과\u2029나무 100 입어', '당신은 사과\u2029나무을(를) 가지고 있지 않습니다.'],
-    ['사과\n나무 0 입어', '당신은 사과\n나무을(를) 가지고 있지 않습니다.'],
-    ['가'.repeat(32) + '나 0 입어', `당신은 ${'가'.repeat(32)}을(를) 가지고 있지 않습니다.`],
+    ['사과\u2028나무 0 입어', '당신은 사과\u2028나무를 가지고 있지 않습니다.'],
+    ['사과\u2029나무 100 입어', '당신은 사과\u2029나무를 가지고 있지 않습니다.'],
+    ['사과\n나무 0 입어', '당신은 사과\n나무를 가지고 있지 않습니다.'],
+    ['가'.repeat(32) + '나 0 입어', `당신은 ${'가'.repeat(32)}를 가지고 있지 않습니다.`],
   ])('장비 동사 결정적 입력 %j는 기대 문구로 거부되고 허용 판정을 통과한다', (line, message) => {
     expect(interpretCommandLine(line)).toEqual({ kind: 'reject', message })
     assertWellFormed(line)

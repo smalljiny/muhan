@@ -1,6 +1,6 @@
 // 아이템 사용(마셔·먹어·읽어·zap·사용, #205 G7·T12.3)의 로그 문구 — describeEvent가 위임한다(800줄 상한 회피).
 //
-// 원문 변환 규칙은 oracleText.ts(`\n` 조각을 공백 하나로 잇는다)를 따른다. `%M`·`%I`·`%1i`는 이름이고 이름 바로 뒤 조사는 `이(가)`·`을(를)`로 병기한다(받침 판정 유틸이 없다).
+// 원문 변환 규칙은 oracleText.ts(`\n` 조각을 공백 하나로 잇는다)를 따른다. `%M`·`%I`·`%1i`는 이름이고 이름 바로 뒤 조사는 받침에 맞춰 `이/가`·`을/를`에서 고른다.
 // 오타·띄어쓰기·마침표(감지술 물약의 앞 `.` 포함)는 원문 그대로다. `use_output`은 스키마에는 있으나
 // 이 명령의 `use_output` 출력은 #272 범위 밖(열쇠만)이라 생략한다(R7).
 //
@@ -20,6 +20,7 @@
 // - item:consumed drink "당신은 %1i을 먹었습니다."(magic1.c:589·651), read 파괴 문구(:457·480).
 // - item:bounced(drink :618·read :423·zap :727)는 착용 튕김과 같은 표(bounceMessages.ts)가 그린다.
 // - item:observed drink "%M이 %1i을 먹었습니다."(:590·652) — describeItemEvent가 이 모듈의 함수를 부른다.
+import { withJosa } from 'shared/naming'
 import type { BuffEffectKind, ServerEvent, SupportEffect, WireSupportNotice } from 'shared/protocol'
 import { scrollCrumbledText } from './bounceMessages'
 import { oracle } from './oracleText'
@@ -126,7 +127,7 @@ interface ItemAnnouncedWording {
 const BUFF_ANNOUNCED_TEXT: Readonly<Record<GroupBKind, ItemAnnouncedWording>> = {
   levitate: {
     self: '당신의 몸이 공중으로 살짝 떠오릅니다.', // magic5.c:523
-    other: (t) => `${t}이(가) 떠다니기 시작합니다.`, // magic5.c:561
+    other: (t) => `${withJosa(t, '이/가')} 떠다니기 시작합니다.`, // magic5.c:561
   },
   resistFire: {
     self: oracle('갑자기 오행중 수의 수호령들이 나타나 당신주위에', '진을 형성합니다.'), // magic5.c:621
@@ -142,7 +143,7 @@ const BUFF_ANNOUNCED_TEXT: Readonly<Record<GroupBKind, ItemAnnouncedWording>> = 
   },
   knowAlignment: {
     self: '당신은 선악을 감지할 수 있는 식별력이 높아졌습니다.', // magic6.c:158
-    other: (t) => `${t}이(가) 선악을 감지할 수 있는 식별력이 높아졌습니다.`, // magic6.c:199
+    other: (t) => `${withJosa(t, '이/가')} 선악을 감지할 수 있는 식별력이 높아졌습니다.`, // magic6.c:199
   },
   resistCold: {
     self: oracle('당신의 주위에 오행중 화의 수호령들이 진을 형성하며', '주위를 둘러쌉니다.'), // magic7.c:63
@@ -205,12 +206,12 @@ export function describeItemDeliveryCast(event: MagicCastEvent): string | null |
 
 /** 방 소비 문구(magic1.c:590·652) — item:observed drink. names는 이미 묶은 이름 목록이다. */
 export function drankObservedText(actor: string, names: string): string {
-  return `${actor}이(가) ${names}을(를) 먹었습니다.`
+  return `${withJosa(actor, '이/가')} ${withJosa(names, '을/를')} 먹었습니다.`
 }
 
 // 소비 본인 문구. Record라 action이 늘면 키 누락이 컴파일 오류로 드러난다.
 const CONSUMED_TEXT: Readonly<Record<ConsumedAction, (itemName: string) => string>> = {
-  drink: (name) => `당신은 ${name}을(를) 먹었습니다.`, // magic1.c:589·651
+  drink: (name) => `당신은 ${withJosa(name, '을/를')} 먹었습니다.`, // magic1.c:589·651
   read: scrollCrumbledText, // magic1.c:457·480
 }
 

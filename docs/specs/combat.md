@@ -623,7 +623,7 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
 |---|---|---|
 | 1 | 자기 지목이거나 질의의 EUC-KR 바이트 길이가 2 미만이면 미해석 처리([name-matching.md](name-matching.md)). 은신·쿨다운 불변 | `error{rule_rejected, '그런 것이 여기에 없습니다'}` |
 | 2 | 피해자 조회 — 라이브 레지스트리·전투 레지스트리를 읽기만 한다 | 둘 중 하나라도 없으면 `error{internal}`(부작용 없음) |
-| 2' | **플레이어 매혹 거부**(D13, command5.c:121-128) — 공격자가 매혹 중(`charmedUntil >= now`)이고 피해자 `charmedPlayers`에 공격자가 있으면 끊는다. 쿨다운 검사 뒤·은신 해제 앞이라 은신·쿨다운이 불변이고 피해자·관찰자에게 아무것도 보내지 않는다. 거부되지 않으면(PvP 게이트 거부여도) 피해자 `charmedPlayers`에서 공격자를 지운다(`del_charm_crt`) | `error{rule_rejected, '당신은 {피해자}을(를) 너무 좋아해서 그럴수 없습니다.'}` (`%S%j`는 받침 판정이 서버에 없어 조사를 병기) |
+| 2' | **플레이어 매혹 거부**(D13, command5.c:121-128) — 공격자가 매혹 중(`charmedUntil >= now`)이고 피해자 `charmedPlayers`에 공격자가 있으면 끊는다. 쿨다운 검사 뒤·은신 해제 앞이라 은신·쿨다운이 불변이고 피해자·관찰자에게 아무것도 보내지 않는다. 거부되지 않으면(PvP 게이트 거부여도) 피해자 `charmedPlayers`에서 공격자를 지운다(`del_charm_crt`) | `error{rule_rejected, '당신은 {피해자}을/를 너무 좋아해서 그럴수 없습니다.'}` (`%S%j`는 [이름의 받침으로 고른다](transport-shell.md#이름-뒤-조사)) |
 | 3 | 은신·투명 해제, 공격자 전투상태 재조립·등록, 기본 쿨다운 소모 — 몬스터 경로와 같은 헬퍼 | — |
 | 4 | 피해자 재조립 `refreshCombatState` — flags(PCHAOS·PFAMIL·PINVIS)·armor를 현재 문서로 다시 파생하고 hp·mp·쿨다운은 이어받는다 | 결과 없으면 `error{internal}`(쿨다운은 이미 소모) |
 | 5 | `checkPvpGate`(RNOKIL·선악·패거리, `checkWarResult`는 항상 true) | `error{rule_rejected, 게이트 문구}`. 해제·기본 쿨다운은 이미 일어났고 +3은 없다. 피해자·관찰자에게는 아무것도 보내지 않는다 |

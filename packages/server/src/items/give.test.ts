@@ -79,8 +79,9 @@ describe('GIVE_TEXT — 원문 문구 표', () => {
     )
     // command8.c:104
     expect(GIVE_TEXT.contentsEvent).toBe('이벤트 아이템이 들어있으면 타인에게 줄 수 없습니다.')
-    // command8.c:115 — `%S%j`(`"0"` 은/는)를 `은(는)`으로 병기한다.
-    expect(GIVE_TEXT.cannotCarry('철수')).toBe('철수은(는) 더이상 가질 수 없습니다.')
+    // command8.c:115 — `%S%j`(`"0"` 은/는)는 이름의 받침으로 고른다.
+    expect(GIVE_TEXT.cannotCarry('철수')).toBe('철수는 더이상 가질 수 없습니다.')
+    expect(GIVE_TEXT.cannotCarry('홍길동')).toBe('홍길동은 더이상 가질 수 없습니다.')
     // command8.c:157
     expect(GIVE_TEXT.negativeAmount).toBe('돈의 단위는 음수가 될수 없습니다.')
     // command8.c:161

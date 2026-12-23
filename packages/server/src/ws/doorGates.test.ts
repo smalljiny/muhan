@@ -14,7 +14,7 @@ import { checkDoorGates, DOOR_MESSAGES, type DoorGateInput } from './doorGates.j
 
 /**
  * 문 명령 거부 문구 표 — 오라클 command6.c:365-713 print 인자 원문(앞뒤 `\n`만 뺀다).
- * 아이템 이름이 들어가는 문구는 서버 관례대로 조사를 병기한다(플랜 P5).
+ * 아이템 이름이 들어가는 문구는 이름의 받침으로 조사를 고른다.
  */
 describe('DOOR_MESSAGES — command6.c 원문', () => {
   it.each([
@@ -53,10 +53,13 @@ describe('DOOR_MESSAGES — command6.c 원문', () => {
     expect(DOOR_MESSAGES[key]).toBe(expected)
   })
 
-  it('아이템 이름 문구는 원문 조사 코드대로 병기한다(:521 "1"·:597 "0"·:612 "1")', () => {
-    expect(DOOR_MESSAGES.unlockKeyBroken('녹슨열쇠')).toBe('녹슨열쇠이(가) 부숴져 버렸습니다.')
-    expect(DOOR_MESSAGES.lockNotKey('사과')).toBe('사과은(는) 열쇠가 아닙니다.')
-    expect(DOOR_MESSAGES.lockKeyBroken('녹슨열쇠')).toBe('녹슨열쇠이(가) 부서져 버렸습니다.')
+  it('아이템 이름 문구는 원문 조사 코드의 쌍에서 받침으로 고른다(:521 "1"·:597 "0"·:612 "1")', () => {
+    expect(DOOR_MESSAGES.unlockKeyBroken('녹슨열쇠')).toBe('녹슨열쇠가 부숴져 버렸습니다.')
+    expect(DOOR_MESSAGES.lockNotKey('사과')).toBe('사과는 열쇠가 아닙니다.')
+    expect(DOOR_MESSAGES.lockKeyBroken('녹슨열쇠')).toBe('녹슨열쇠가 부서져 버렸습니다.')
+    expect(DOOR_MESSAGES.unlockKeyBroken('단검')).toBe('단검이 부숴져 버렸습니다.')
+    expect(DOOR_MESSAGES.lockNotKey('단검')).toBe('단검은 열쇠가 아닙니다.')
+    expect(DOOR_MESSAGES.lockKeyBroken('단검')).toBe('단검이 부서져 버렸습니다.')
   })
 })
 

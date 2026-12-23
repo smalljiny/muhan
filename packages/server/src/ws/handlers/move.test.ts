@@ -287,7 +287,7 @@ describe('createMoveHandler', () => {
       expect(run(101)).toMatchObject({
         type: 'error',
         code: 'rule_rejected',
-        message: '문지기이(가) 당신의 길을 막습니다',
+        message: '문지기가 당신의 길을 막습니다',
       })
     })
   })

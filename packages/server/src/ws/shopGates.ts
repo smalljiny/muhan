@@ -48,8 +48,8 @@ import { resolveRoomItem } from '../world/roomTargetResolvers.js'
  * 상점 명령 거부 문구 — 오라클 print 인자 원문(앞뒤 `\n`만 뺀다). 줄 번호는 `c7`=command7.c,
  * `c8`=command8.c다. 원문 대조: `iconv -f euc-kr -t utf-8 -c legacy/muhan/src/command7.c`(command8.c 같음).
  *
- * 거부 문구에는 아이템 이름 보간(`%I%j`)이 없다. 조사를 병기하는 결과·관찰 문구(c7:218·:274·:327 등)는
- * 클라이언트 `describeShopEvent`가 문 명령 P5 선례대로 `을(를)`처럼 병기한다.
+ * 거부 문구에는 아이템 이름 보간(`%I%j`)이 없다. 조사가 붙는 결과·관찰 문구(c7:218·:274·:327 등)는
+ * 클라이언트 `describeShopEvent`가 그린다.
  * 원문 맞춤법(`두루마기`·`수리할수`·`방호구`)은 그대로 둔다.
  */
 export const SHOP_MESSAGES = {
