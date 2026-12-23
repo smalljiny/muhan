@@ -60,25 +60,26 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
 
 ## Story List
 
-### [ ] Story 1: 공용 모듈
+### [x] Story 1: 공용 모듈
 
 - **Type**: refactor
 - **Goal**: 운영 명령이 함께 쓰는 함수가 중립 모듈에 있다(G1).
 - **Tasks**:
-  - [ ] T1.1 — Move the shared functions into a neutral module
+  - [x] T1.1 — Move the shared functions into a neutral module
     - `packages/server/src/ops/opsCommand.ts`. 옮길 목록은 스펙 §3.1의 표다. 본문과 문구를 바꾸지 않는다. `selectCommand`의 제약은 `operands`와 `writes`만 적은 타입이다. 옛 자리에서 다시 내보내지 않는다.
-  - [ ] T1.2 — Use the module from the family and house commands
+  - [x] T1.2 — Use the module from the family and house commands
     - `familyArgs.ts`, `familyCli.ts`, `houseArgs.ts`, `houseCli.ts`의 import를 바꾼다.
-  - [ ] T1.3 — Use the module from the vote command
+  - [x] T1.3 — Use the module from the vote command
     - `voteAgendaCli.ts`의 `EXIT_OK`, `EXIT_REJECTED`, `CONFIRM_FLAG`, `printLines`를 지우고 가져다 쓴다. 인자 해석은 그대로 둔다. `ops:names`는 바꾸지 않는다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `grep -nE "from './(family|house|vote)" $S/ops/opsCommand.ts` 출력 0줄(exit 1)
-  - [ ] `grep -nE "from './family" $S/ops/houseArgs.ts $S/ops/houseCli.ts $S/ops/voteAgendaCli.ts` 출력 0줄(exit 1)
-  - [ ] `grep -nE 'const (EXIT_OK|EXIT_REJECTED|CONFIRM_FLAG)|function printLines' $S/ops/voteAgendaCli.ts` 출력 0줄(exit 1)
-  - [ ] 옮긴 함수마다 정의가 `opsCommand.ts` 한 곳에만 있고 본문과 문구가 옮기기 전과 같다(`git diff HEAD`로 견준 결과를 보고서에 적는다)
-  - [ ] `git diff HEAD -- $S/ops/nameCheckCli.ts` 출력 0줄
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `grep -nE "from './(family|house|vote)" $S/ops/opsCommand.ts` 출력 0줄(exit 1)
+  - [x] `grep -nE "from './family" $S/ops/houseArgs.ts $S/ops/houseCli.ts $S/ops/voteAgendaCli.ts` 출력 0줄(exit 1)
+  - [x] `grep -nE 'const (EXIT_OK|EXIT_REJECTED|CONFIRM_FLAG)|function printLines' $S/ops/voteAgendaCli.ts` 출력 0줄(exit 1)
+  - [x] 옮긴 함수마다 정의가 `opsCommand.ts` 한 곳에만 있고 본문과 문구가 옮기기 전과 같다(`git diff HEAD`로 견준 결과를 보고서에 적는다)
+  - [x] `git diff HEAD -- $S/ops/nameCheckCli.ts` 출력 0줄
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 7bf9913f207f7b2fc72ec030b4e12390eae2d6de
 - **Commit**: `refactor(server): 운영 명령이 함께 쓰는 함수를 한 모듈로 모은다`
   ```
   Refs #465

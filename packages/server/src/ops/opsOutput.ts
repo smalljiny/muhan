@@ -5,30 +5,56 @@ export const EXIT_FAILURE = 2
 
 const MASK = '<접속 문자열>'
 
-/** 접속 문자열의 스킴. 대소문자는 가리지 않는다. 아래 두 정규식도 이 모양을 쓴다. */
-const ANY_SCHEME = /mongodb(?:\+srv)?:\/\//i
-/** 스킴이 시작하는 자리마다 메시지를 나눈다. */
-const SCHEME_START = new RegExp(`(?=${ANY_SCHEME.source})`, 'i')
-const SCHEME = new RegExp(`^${ANY_SCHEME.source}`, 'i')
+/** 접속 문자열의 스킴. 대소문자는 가리지 않는다. `matchAll` 전용이다. */
+const SCHEME = /mongodb(?:\+srv)?:\/\//gi
+
+/** 이름 금지 집합에 없어도 드러내는 분류 — 제어·서식 문자와 줄·문단 구분자. */
+const HIDDEN_CATEGORY = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u
+
+/** 숨은 문자(이름 금지 문자와 `HIDDEN_CATEGORY`)인지 본다. 줄바꿈과 탭도 숨은 문자다. */
+const isHiddenChar = (char: string): boolean =>
+  containsForbiddenNameChars(char) || HIDDEN_CATEGORY.test(char)
+
+/** 원문에서 스킴이 차지하는 자리(코드 유닛). `end`는 마지막 글자 다음이다. */
+interface SchemeRange {
+  readonly start: number
+  readonly end: number
+}
+
+/** 글자 사이에 낀 숨은 문자를 무시하고 스킴을 모두 찾는다. */
+function findSchemes(text: string): readonly SchemeRange[] {
+  let visible = ''
+  /** `visible`의 코드 유닛마다 원문의 자리. */
+  const offsets: number[] = []
+  let offset = 0
+  for (const char of text) {
+    if (!isHiddenChar(char)) {
+      visible += char
+      for (let unit = 0; unit < char.length; unit += 1) offsets.push(offset + unit)
+    }
+    offset += char.length
+  }
+  return Array.from(visible.matchAll(SCHEME), ({ index, 0: scheme }) => ({
+    start: offsets[index]!,
+    end: offsets[index + scheme.length - 1]! + 1,
+  }))
+}
 
 /** 스킴 뒤에 가릴 것이 없는 모양 — 공백이나 끝, 또는 닫는 따옴표와 그 뒤의 공백·구두점·끝. */
 const NOTHING_TO_MASK = /^(?:["'](?:[\s,.;:)\]}]|$)|\s|$)/
 
-/** 스킴으로 시작해 다음 스킴 앞에서 끝나는 조각 하나를 가린다. 스킴이 없는 조각은 그대로 준다. */
-function maskSegment(segment: string): string {
-  const scheme = SCHEME.exec(segment)?.[0]
-  if (scheme === undefined) return segment
-
+/** 스킴으로 시작해 다음 스킴 앞에서 끝나는 조각 하나를 가린다. 스킴 길이에는 낀 숨은 문자도 든다. */
+function maskSegment(segment: string, schemeLength: number): string {
   const lastAt = segment.lastIndexOf('@')
-  if (lastAt === -1 && NOTHING_TO_MASK.test(segment.slice(scheme.length))) return segment
+  if (lastAt === -1 && NOTHING_TO_MASK.test(segment.slice(schemeLength))) return segment
 
-  const tail = segment.slice(lastAt === -1 ? scheme.length : lastAt + 1)
+  const tail = segment.slice(lastAt === -1 ? schemeLength : lastAt + 1)
   return MASK + tail.replace(/^\S+/, '')
 }
 
 /**
  * 오류 메시지에 섞여 들어올 수 있는 접속 문자열(비밀번호 포함)을 가린다. 스킴마다 다음 스킴이나 메시지
- * 끝까지를 범위로 본다.
+ * 끝까지를 범위로 본다. 숨은 문자를 무시하는 것은 스킴을 찾을 때뿐이고, 아래 규칙은 원문에 적용한다.
  *
  * 1. 범위에 `@`가 있으면 마지막 `@`와 그 뒤에 이어진 글자(호스트)까지 가린다. 비밀번호에 공백이나 `@`가
  *    있어도 남지 않게 하려는 것이라, 뒤에 오는 다른 `@`까지 넓게 가릴 수 있다.
@@ -36,11 +62,15 @@ function maskSegment(segment: string): string {
  * 3. 그 밖에는 공백 앞까지 가린다.
  */
 function maskConnectionStrings(message: string): string {
-  return message.split(SCHEME_START).map(maskSegment).join('')
+  const schemes = findSchemes(message)
+  const segments = schemes.map(({ start, end }, index) =>
+    maskSegment(message.slice(start, schemes[index + 1]?.start), end - start),
+  )
+  return message.slice(0, schemes[0]?.start) + segments.join('')
 }
 
-/** 문자열 안 어디든 접속 문자열의 스킴이 있는지 본다. */
-export const containsConnectionScheme = (text: string): boolean => ANY_SCHEME.test(text)
+/** 문자열 안 어디든 접속 문자열의 스킴이 있는지 본다. 글자 사이에 숨은 문자가 끼어도 찾는다. */
+export const containsConnectionScheme = (text: string): boolean => findSchemes(text).length > 0
 
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
@@ -62,20 +92,15 @@ export function dbErrorLine(error: unknown): string {
   return `DB 오류: ${maskedMessage(error)}`
 }
 
-/** 이름 금지 집합에 없어도 드러내는 분류 — 제어·서식 문자와 줄·문단 구분자. */
-const HIDDEN_CATEGORY = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u
-
 const escapeCodeUnits = (text: string): string =>
   text
     .split('')
     .map((unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, '0')}`)
     .join('')
 
-/** 숨은 문자(이름 금지 문자와 `HIDDEN_CATEGORY`)를 코드 유닛마다 `\uXXXX`로 바꾼다. */
+/** 숨은 문자를 코드 유닛마다 `\uXXXX`로 바꾼다. */
 export function escapeHiddenChars(text: string): string {
-  return Array.from(text, (char) =>
-    containsForbiddenNameChars(char) || HIDDEN_CATEGORY.test(char) ? escapeCodeUnits(char) : char,
-  ).join('')
+  return Array.from(text, (char) => (isHiddenChar(char) ? escapeCodeUnits(char) : char)).join('')
 }
 
 /**
