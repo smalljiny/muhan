@@ -20,7 +20,7 @@
 
 | 계층 | 파일 | 역할 |
 |---|---|---|
-| shared | `packages/shared/src/protocol/boardCommands.ts` | 상한 상수, `BOARD_TYPES`, 원문 문구 표 `BOARD_TEXT`, 제목·줄 스키마, 명령 5종 |
+| shared | `packages/shared/src/protocol/boardCommands.ts` | 상한 상수, `BOARD_TYPES`, 원문 문구 표 `BOARD_TEXT`, 제목·줄 스키마(폭과 금지 문자 검사는 우편과 함께 쓰는 `legacyText.ts`), 명령 5종 |
 | shared | `packages/shared/src/protocol/boardEvents.ts` | 목록 행·이벤트 6종 스키마 |
 | server repo | `packages/server/src/repo/boardRepository.ts` | 글 문서 경계 스키마, `init`·`allocateNumber`·`insertPost`·`listPosts`·`findPost`·`readAndCount`·`toggleDeleted` |
 | server domain | `packages/server/src/board/boardStore.ts` | `BoardStore` 계약(타입만) — 부팅은 `BoardRepository`를 그대로 싣는다 |
@@ -75,7 +75,7 @@
 
 ### 핸들러와 레인
 
-핸들러는 라우터의 동기 `CommandHandler` 계약을 지킨다(우편 `ws/handlers/mail.ts`와 같은 prepare → settle → submit 구조). 게시판 레인은 은행 레인(`createBankLane`)을 재사용하고 인스턴스는 따로 둔다. 상한은 진행 1 + 대기 4다. 명령 경로와 `봐` 경로가 같은 레인 인스턴스를 쓴다(`commandRegistryDeps.ts`가 `assembleBoardDeps`를 한 번만 부른다).
+핸들러는 라우터의 동기 `CommandHandler` 계약을 지킨다(우편 `ws/handlers/mail.ts`와 같은 prepare → settle → submit 구조). 게시판 레인은 `createLoggedLane`(`packages/server/src/ws/loggedLane.ts`)으로 만든다. 안쪽은 은행 레인이고 인스턴스는 따로 둔다. 상한은 진행 1 + 대기 4다. 명령 경로와 `봐` 경로가 같은 레인 인스턴스를 쓴다(`commandRegistryDeps.ts`가 `assembleBoardDeps`를 한 번만 부른다).
 
 1. 레인이 비어 있으면 동기 게이트를 그 자리에서 판정한다. 거부는 반환값이고 레인에 넣지 않는다. 통과하면 저장소 단계를 레인에 넣고 `undefined`를 돌려준다. 결과는 정착 시점에 `sendToCharacter`로 보낸다.
 2. 레인이 바쁘면 동기 단계째로 대기열에 넣는다. 차례가 오면 그때 상태(라이브·방)로 다시 판정하고 거부도 `sendToCharacter`로 보낸다. 차례가 왔을 때 라이브가 없으면(세션 종료) 아무것도 하지 않는다.

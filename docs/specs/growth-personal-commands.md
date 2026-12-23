@@ -243,7 +243,7 @@ memo:delivered { memos: { sender, sentAt, text }[] }    // 1~40건, 남긴 순. 
 |---|---|---|---|
 | `memos` | `{_id: string, schemaVersion: 1, recipientId, senderId, senderName, sentAt: Date, text: string}` | `{recipientId:1, sentAt:1, _id:1}` | `insertOne`·`deleteMany({recipientId, _id: {$in: ids}})`, 즉시 await |
 
-- 경계 스키마는 구조와 길이(본문 1~80바이트, 이름 1~40자)만 보고 금지 문자는 보지 않는다(#338). 송출 때 `toMemoView`가 다시 정규화한다.
+- 경계 스키마는 구조와 길이(본문 1~80바이트, 이름 1~40자)만 보고 금지 문자는 보지 않는다(#338). 본문 폭은 우편과 함께 쓰는 `legacyBytesSchema`(`packages/shared/src/protocol/legacyText.ts`)가 본다. 송출 때 `toMemoView`가 다시 정규화한다.
 - 필터에는 서버가 만든 `recipientId`·`senderId`와 `_id` 목록만 넣는다.
 - 상한: 쓰기는 받는 사람당 20건(`MEMO_INBOX_MAX`, 받는 사람별 차례로 정확히 지킨다), 그중 같은 보낸이는 5건(`MEMO_PER_SENDER_MAX`, 캐릭터 id 기준이고 자기 자신에게 남기는 메모도 센다), 읽기 40건(`MEMO_READ_LIMIT`, 차례가 생기기 전에 넘친 메모도 전달하려고 두 배로 둔다), 본문 80바이트(`MEMO_LINE_MAX_BYTES`).
 - 삭제된 캐릭터 앞 메모는 정리하지 않는다.
@@ -573,7 +573,7 @@ character:described { description }                    // 저장값, '' = 지워
 info:result 누구 접속자·사용자검색·건강·정보의 title?   // 고른 칭호 원문(색 코드 포함), 없으면 키 없음
 ```
 
-- `playerTitleTextSchema`는 폭 ≤ 78, 이름 금지 문자 없음, 공백 아닌 글자 하나 이상이다. 묘사 몸통은 `''` 또는 같은 규칙의 폭 ≤ 28이다. 28은 줄 상한 31에서 가장 짧은 동사 `묘`(2)와 공백(1)을 뺀 값이다.
+- 폭은 와이어와 저장 모두 `legacyBytesSchema`(`packages/shared/src/protocol/legacyText.ts`)가 본다. `playerTitleTextSchema`는 폭 ≤ 78, 이름 금지 문자 없음, 공백 아닌 글자 하나 이상이다. 묘사 몸통은 `''` 또는 같은 규칙의 폭 ≤ 28이다. 28은 줄 상한 31에서 가장 짧은 동사 `묘`(2)와 공백(1)을 뺀 값이다.
 - 결과는 본인에게만 1건 가는 상태 이벤트라 `correlationId`가 없다. 거부는 `error{rule_rejected, 원문, correlationId: id}` 1건이다.
 - 클라이언트 분류: `CLEARS_TRANSIENT_ERROR`는 두 이벤트 true, `COMBAT_LOG_TYPES`는 둘 다 false, 채널 분류는 `game`이다. 프로토콜 번호는 [`transport-protocol.md`](transport-protocol.md)가 소유한다.
 
