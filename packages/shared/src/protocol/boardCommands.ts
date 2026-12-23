@@ -1,6 +1,5 @@
 import { z } from 'zod'
-import { containsForbiddenChatChars } from './chatText.js'
-import { legacyByteWidth } from '../naming/legacyByteWidth.js'
+import { legacyChatTextSchema } from './legacyText.js'
 import { correlationIdFieldSchema } from './payloads.js'
 
 /**
@@ -73,26 +72,14 @@ export const BOARD_TEXT = {
   busy: '게시판 일을 보고 있습니다. 잠시 후 다시 하세요.',
 } as const
 
-/** 원본 바이트 폭 상한과 본문 금지 문자만 보는 문자열(빈 문자열·앞뒤 공백 허용). */
-function byteBoundedText(maxBytes: number, label: string) {
-  return (
-    z
-      .string()
-      // 코드 포인트 수는 바이트 폭을 넘지 않으므로 큰 입력을 refine 전에 싸게 거른다.
-      .max(maxBytes, { abort: true })
-      .refine((text) => legacyByteWidth(text) <= maxBytes, `${label}이 ${maxBytes}바이트를 넘는다`)
-      .refine((text) => !containsForbiddenChatChars(text), `${label}에 금지 문자가 있다`)
-  )
-}
-
 /** 표시용 제목 — 0~40바이트. 송출 정규화로 비어도 통과한다(이벤트 쪽). */
-export const boardTitleViewSchema = byteBoundedText(BOARD_TITLE_MAX_BYTES, '게시물 제목')
+export const boardTitleViewSchema = legacyChatTextSchema(BOARD_TITLE_MAX_BYTES, '게시물 제목')
 
 /** 명령 제목 — 1~40바이트, 본문 금지 문자 없음(앞뒤 공백 허용). 빈 제목은 클라이언트가 로컬 취소한다. */
 export const boardTitleSchema = z.string().min(1).pipe(boardTitleViewSchema)
 
 /** 글 한 줄 — 빈 줄 허용, 원본 바이트 폭 255 이하, 본문 금지 문자 없음(앞뒤 공백 허용). */
-export const boardLineSchema = byteBoundedText(BOARD_LINE_MAX_BYTES, '게시물 줄')
+export const boardLineSchema = legacyChatTextSchema(BOARD_LINE_MAX_BYTES, '게시물 줄')
 
 /** 글 본문 — 0~100줄. */
 export const boardLinesSchema = z.array(boardLineSchema).max(BOARD_MAX_LINES)

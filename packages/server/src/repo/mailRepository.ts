@@ -5,7 +5,7 @@ import {
   MAILBOX_READ_LIMIT,
   MAIL_LINE_MAX_BYTES,
   MAIL_MAX_LINES,
-  legacyByteWidth,
+  legacyBytesSchema,
 } from 'shared'
 
 const COLLECTION_NAME = 'mails'
@@ -20,14 +20,7 @@ export const MAIL_LETTER_SCHEMA_VERSION = 1
  * (`containsForbiddenChatChars`)를 하지 않는다. 와이어 금지 집합을 넓혀도 이미 저장된 문서의
  * 로드가 깨지지 않게 하기 위해서다(#338). 금지 문자 정규화는 송출 단계(readMail)가 맡는다.
  */
-const storedMailLineSchema = z
-  .string()
-  // 코드 포인트 수는 바이트 폭을 넘지 않으므로 큰 입력을 refine 전에 싸게 거른다.
-  .max(MAIL_LINE_MAX_BYTES, { abort: true })
-  .refine(
-    (line) => legacyByteWidth(line) <= MAIL_LINE_MAX_BYTES,
-    `편지 줄이 ${MAIL_LINE_MAX_BYTES}바이트를 넘는다`,
-  )
+const storedMailLineSchema = legacyBytesSchema(MAIL_LINE_MAX_BYTES, '편지 줄')
 
 /**
  * 편지 문서 경계 스키마(서버 전용). senderName도 이름 금지 문자를 검사하지 않고 길이만 본다(#338).
