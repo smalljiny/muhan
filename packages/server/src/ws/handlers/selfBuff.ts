@@ -17,6 +17,7 @@ import { findWieldedPair } from '../../items/equipStats.js'
 import { pairObjects } from '../../items/objectPairing.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { isolateCall, safeLogError, type SafeLogError } from '../isolate.js'
+import { commitLiveCharacter } from '../commitLiveCharacter.js'
 import { commitRefreshedCharacter } from '../commitRefreshedCharacter.js'
 import { actorObservedFor } from '../observerBroadcast.js'
 import { makeErrorEvent } from '../serverEvent.js'
@@ -103,8 +104,7 @@ function commitFailure(
       [skill]: selfBuffEffectOff({ readyAt: now + SELF_BUFF_RULES[skill].failWaitSec }),
     },
   }
-  deps.liveRegistry.register({ ...live, character: updated })
-  deps.markCharacterDirty(updated._id, updated)
+  commitLiveCharacter(deps, live, updated)
 }
 
 /**

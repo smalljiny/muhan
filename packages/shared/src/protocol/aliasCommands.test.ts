@@ -8,6 +8,7 @@ import {
   ALIAS_BODY_MAX,
   ALIAS_DELETE_NAME_MAX,
   ALIAS_TEXT,
+  ALIAS_LIST_NAME_WIDTH,
   aliasListCommandSchema,
   aliasDefineCommandSchema,
   aliasDeleteCommandSchema,
@@ -37,7 +38,7 @@ describe('원문 문구 표(alias.c)', () => {
     { line: ':139', actual: ALIAS_TEXT.full, expected: '더이상 줄임말을 설정할 수 없습니다.' },
     { line: ':165', actual: ALIAS_TEXT.none, expected: '설정된 줄임말이 없습니다.' },
     { line: ':168', actual: ALIAS_TEXT.listHeader, expected: '줄임말:' },
-    { line: ':170', actual: ALIAS_TEXT.listNameWidth, expected: 14 },
+    { line: ':170', actual: ALIAS_LIST_NAME_WIDTH, expected: 14 },
     { line: ':187', actual: ALIAS_TEXT.deleted, expected: '줄임말이 삭제되었습니다.' },
     {
       line: ':191',
@@ -65,7 +66,8 @@ describe('원문 문구 표(alias.c)', () => {
 
   it('원문 표는 11행이다', () => {
     expect(rows).toHaveLength(11)
-    expect(Object.keys(ALIAS_TEXT)).toHaveLength(11)
+    expect(Object.values(ALIAS_TEXT).every((value) => typeof value === 'string')).toBe(true)
+    expect(Object.keys(ALIAS_TEXT)).toHaveLength(10)
   })
 })
 

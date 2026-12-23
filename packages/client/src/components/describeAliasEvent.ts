@@ -6,7 +6,7 @@
 //   개행·정렬 공백은 GameLog가 MULTILINE_EVENT_TYPES로 보존한다. 원본의 꼬리 개행은 내지 않는다.
 // - set: alias.c:225, deleted: alias.c:187 원문 한 줄.
 // - sync: 진입·재개 직후의 조용한 동기화라 로그 줄을 쓰지 않는다(null).
-import { ALIAS_TEXT, type ServerEvent } from 'shared/protocol'
+import { ALIAS_LIST_NAME_WIDTH, ALIAS_TEXT, type ServerEvent } from 'shared/protocol'
 import { padLegacy } from './legacyPad'
 
 type AliasTableEvent = Extract<ServerEvent, { type: 'alias:table' }>
@@ -29,7 +29,7 @@ export function describeAliasEvent(event: ServerEvent): string | null | undefine
 function describeAliasList(entries: AliasTableEvent['entries']): string {
   if (entries.length === 0) return ALIAS_TEXT.none
   const rows = entries.map(
-    ({ name, body }) => '  ' + padLegacy(name, ALIAS_TEXT.listNameWidth) + ': ' + body,
+    ({ name, body }) => '  ' + padLegacy(name, ALIAS_LIST_NAME_WIDTH) + ': ' + body,
   )
   return [ALIAS_TEXT.listHeader, ...rows].join('\n')
 }

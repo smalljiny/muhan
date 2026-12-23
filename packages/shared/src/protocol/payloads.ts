@@ -71,7 +71,7 @@ export const targetSecondaryPayloadSchema = z.strictObject({
   secondary: z.string().min(1),
 })
 
-/** (d) 자유 텍스트 — 임의 문자열 한 덩어리를 싣는 명령(예: 말하기·echo). */
+/** (d) 자유 텍스트 — 임의 문자열 한 덩어리. 상한이 없어 이벤트(echo 응답)만 쓰고, 명령은 CHAT_TEXT_MAX를 건다. */
 export const freeTextPayloadSchema = z.strictObject({
   text: z.string().min(1),
 })
@@ -81,6 +81,7 @@ export const freeTextPayloadSchema = z.strictObject({
  * 아웃바운드 전파 봉투(chat:said)가 공유하는 단일 출처. 프레임 상한(MAX_FRAME_BYTES)은 프레임 전체만
  * 막으므로, 채널로 전파되는 채팅 필드는 필드 단위로도 상한을 둔다(DoS 방어 floor). 한 곳에 두어
  * 인바운드·아웃바운드 상한이 구조적으로 같음을 보장한다 — E4/E7가 채널별 정책으로 더 좁힐 수 있다.
+ * debug:echo 명령의 text도 이 상한을 쓴다.
  */
 export const CHAT_TEXT_MAX = 512
 export const CHAT_TARGET_MAX = 64

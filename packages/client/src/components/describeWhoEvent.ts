@@ -9,13 +9,13 @@
 // - 꼬리말(c5:486-487): 행 뒤 빈 줄 하나와 `총 %d명의 …` 또는 혼자 문구.
 // - 사용자검색(c5:527-536): 머리줄·구분선 `-`×76·행 한 줄. 나이 열은 포트에 누적 접속 시간이 없어 뺀다(스펙 D4).
 //
-// 열 폭은 EUC-KR 바이트(legacyPad)로 세고, `%-4.4s` 자르기는 truncLegacy가 맡는다. 원본 ANSI 색, 전쟁 중
+// 열 폭은 EUC-KR 바이트(legacyPad)로 세고, `%-4.4s` 자르기는 truncateLegacyBytes가 맡는다. 원본 ANSI 색, 전쟁 중
 // 패거리 줄(c5:489-491), 나이 열은 재현하지 않는다. 줄 배열을 `\n`으로 이어 한 행으로 만들고(계획 P7), 원본의 줄 끝
 // 공백(`]  `·`%-32s` 채움)은 지우지 않는다.
-import { classLabel, displayTitle, raceLabel } from 'shared/protocol'
+import { classLabel, displayTitle, raceLabel, truncateLegacyBytes } from 'shared/protocol'
 import type { ServerEvent } from 'shared/protocol'
 
-import { padLegacy, truncLegacy } from './legacyPad'
+import { padLegacy } from './legacyPad'
 
 type InfoResultEvent = Extract<ServerEvent, { type: 'info:result' }>
 type WhoResult = Extract<InfoResultEvent, { action: 'who' }>
@@ -36,7 +36,7 @@ function pad2(value: number): string {
 
 // `%-N.Ns`
 function fixedWidth(text: string, width: number): string {
-  return padLegacy(truncLegacy(text, width), width)
+  return padLegacy(truncateLegacyBytes(text, width), width)
 }
 
 // 레벨 100 미만이면 앞에 공백 하나(`%s%02d`, c5:405·445)

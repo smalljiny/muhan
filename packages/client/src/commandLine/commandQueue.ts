@@ -15,6 +15,15 @@ import { expandAlias } from './expandAlias.js'
  */
 export const ALIAS_SEGMENT_INTERVAL_MS = 100
 
+/**
+ * 차례를 기다릴 수 있는 사용자 줄 수. 펼친 조각은 세지 않는다 — 세면 64조각 줄임말 하나가 상한을 채운다.
+ * 다음 사용자 줄은 앞 조각이 다 나간 뒤에야 펼쳐지므로 대기열은 이 수 + 63칸을 넘지 않는다.
+ */
+export const COMMAND_QUEUE_TYPED_MAX = 20
+
+/** 상한을 넘긴 줄을 받지 않을 때 보이는 문구. 원본에 없어 포트가 정했다. */
+export const COMMAND_QUEUE_FULL_TEXT = '기다리는 명령이 너무 많습니다. 잠시 후 다시 하세요.'
+
 /** 대기열 한 칸 — 사용자가 친 줄이면 expanded가 false, 줄임말에서 펼친 조각이면 true. */
 export interface QueuedLine {
   readonly line: string
@@ -25,6 +34,11 @@ export interface QueuedLine {
 export interface TakeResult {
   readonly queue: readonly QueuedLine[]
   readonly run: string | null
+}
+
+/** 기다리는 사용자 줄이 상한에 찼는지 본다. */
+export function isTypedQueueFull(queue: readonly QueuedLine[]): boolean {
+  return queue.filter((queued) => !queued.expanded).length >= COMMAND_QUEUE_TYPED_MAX
 }
 
 /** 사용자 줄을 대기열 끝에 붙인 새 대기열을 돌려준다. */

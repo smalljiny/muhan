@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { ITEM_LOCAL_REJECT } from './interpretItemCommand.js'
 import { ACCOUNT_LOCAL_REJECT } from './interpretAccountCommand.js'
 import { CHAT_LOCAL_REJECT } from './interpretChatCommand.js'
-import { interpretCommandLine } from './interpretCommandLine.js'
+import { COMMAND_LINE_TOO_LONG_TEXT, interpretCommandLine } from './interpretCommandLine.js'
 import { CORE_VERB_LOCAL_REJECT } from './interpretCoreVerbCommand.js'
 import { EQUIP_LOCAL_REJECT } from './interpretEquipCommand.js'
 import { FAMILY_LOCAL_REJECT } from './interpretFamilyCommand.js'
@@ -66,6 +66,7 @@ const OTHER_REJECT_MESSAGES: ReadonlySet<string> = new Set([
   ...Object.values(TRADE_LOCAL_REJECT),
   ...Object.values(WHO_LOCAL_REJECT),
   APPRAISE_NOT_CARRIED,
+  COMMAND_LINE_TOO_LONG_TEXT,
   // interpretTurnCooldownSkillCommand의 비공개 상수 TARGET_NOT_FOUND.
   '그런 괴물은 존재하지 않습니다.',
   // 공유 문구 표는 서버 응답 문구도 담아 해석기가 쓰는 항목만 넣는다.
