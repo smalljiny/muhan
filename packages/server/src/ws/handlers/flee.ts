@@ -21,7 +21,9 @@ import { carryState } from '../../items/carryState.js'
 import type { CombatRegistry } from '../../combat/combatRegistry.js'
 import type { CombatRng } from '../../combat/dice.js'
 import { paladinFleePenalty } from '../../combat/flee.js'
+import { syncProficiency } from '../../combat/proficiencySync.js'
 import { applyVitals } from '../../combat/applyVitals.js'
+import { lowerProficiency } from '../../progression/proficiencyLoss.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import type { ReleaseStealth } from '../stealthRelease.js'
@@ -75,6 +77,8 @@ interface FleeChange {
  * 엔트리를 교체했을 수 있으므로 시작 시점 참조를 쓰지 않는다(attack 핸들러 되쓰기 선례). 전투상태가 등록돼
  * 있으면 hp·mp를 얹는다 — 도망은 항상 전투 중이라, 얹지 않으면 flush 스냅샷·stats가 전투 전 HP로 되돌아간다.
  * 도착 방(`arrivedRoom`)이 있으면 같은 문서에서 그 방 함정 번호로 경계를 끈다(D8) — register·마킹 횟수는 그대로다.
+ * 실제로 뺀 경험치만큼 숙련도 줄인다(`lower_prof`). 전투상태를 다시 조립하지 않으므로, 숙련이 바뀌었으면 등록 뒤
+ * 같은 객체에 새 환산값과 영역을 대입한다.
  * 재조회 실패면 undefined(조립 오류, 호출자가 internal로 격리)다.
  */
 function persistChange(
@@ -86,15 +90,18 @@ function persistChange(
   if (relive === undefined) return undefined
   const state = deps.combatRegistry.get(characterId)
   const base = state === undefined ? relive.character : applyVitals(relive.character, state)
-  const moved: Character = {
+  // 시작 시점 경험치로 계산한 손실을 재조회 문서에 반영한다. 사이에 훅이 경험치를 바꿨으면 남은 만큼만 뺀다.
+  const lostExp = Math.min(change.expLost, base.experience)
+  const paid: Character = {
     ...base,
-    // 시작 시점 경험치로 계산한 손실을 재조회 문서에 반영한다. 사이에 훅이 경험치를 바꿨어도 음수가 되지 않게 막는다.
-    experience: Math.max(0, base.experience - change.expLost),
+    experience: base.experience - lostExp,
     currentRoom: change.currentRoom ?? base.currentRoom,
   }
+  const moved = lowerProficiency(paid, lostExp)
   const character =
     change.arrivedRoom === undefined ? moved : clearPrepareOnArrival(moved, change.arrivedRoom)
   deps.liveRegistry.register({ ...relive, character })
+  if (state !== undefined && moved !== paid) syncProficiency(state, character)
   deps.markCharacterDirty(characterId, character)
   return character
 }
@@ -232,7 +239,7 @@ export function runFlee(deps: FleeHandlerDeps, characterId: string, now: number)
  *   6. PHIDDN 해제·출발 방 "도망을 갑니다" 방송 — 출구가 정해진 직후 `releaseStealth`로 해제한다(command7.c:95,
  *      #247 — fled·bounced 모두, 손실과 무관). 방송은 재배치의 leave 방송(`world:presence` moved-out
  *      `fled:true`)이 대신한다. 되돌아오면 방송하지 않는다(D7).
- *   7. 팔라딘 level>20 경험치 손실 — `paladinFleePenalty`. `lower_prof`는 생략한다(D5).
+ *   7. 팔라딘 level>20 경험치 손실 — `paladinFleePenalty`. 같은 양으로 숙련도 줄인다(`lowerProficiency`).
  *   8. 대상 방 레벨(command7.c:117)·정원(:125) — `checkFleeArrival`. dangling도 되돌아옴이다(D16).
  *      손실은 되돌아와도 유지되고, 잃었을 때만 반영·마킹·stats를 낸다.
  *   9. 방 이동 — `relocateOccupant`(이동과 공유하는 재배치). 흔적은 은신 해제 뒤·도착 판정 앞에서 기록한다(:102-103).

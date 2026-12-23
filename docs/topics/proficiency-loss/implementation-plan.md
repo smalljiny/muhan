@@ -111,27 +111,28 @@ pnpm deps:check
   Refs #396
   ```
 
-### [ ] Story 2: 사망하면 숙련이 줄어든다
+### [x] Story 2: 사망하면 숙련이 줄어든다
 
 - **Type**: tdd
 - **Goal**: 대련장이 아닌 곳에서 죽으면 원인과 관계없이 숙련 합이 손실 뒤 `경험치 + 1024`를 넘는 만큼 줄어든다(G2·G5, D2·D3·D5).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for applyPlayerDeath
+  - [x] T2.1 — Write failing tests for applyPlayerDeath
     - 새 `packages/server/src/progression/death.proficiency.test.ts`: PvE는 손실 뒤 경험치 기준, 레벨 하한으로 되끌어올린 경험치 기준, PvP는 경험치가 그대로인 채 숙련만 감소, `survivalRoom: true`면 경험치만 줄고 숙련은 그대로, 입력 불변.
-  - [ ] T2.2 — Apply the loss inside applyPlayerDeath
+  - [x] T2.2 — Apply the loss inside applyPlayerDeath
     - `PlayerDeathOptions`에 선택 필드 `survivalRoom?: boolean`. 참이 아니면 경험치를 정한 문서에 `lowerProficiencyOnDeath`를 적용한다. 머리 주석의 오라클 대응에 이 단계를 더한다.
-  - [ ] T2.3 — Write failing tests for the death seams
+  - [x] T2.3 — Write failing tests for the death seams
     - 새 `packages/server/src/ws/assembleDeathSeams.proficiency.test.ts`: 몬스터 사망·처치자 없는 사망·PvP에서 라이브 문서와 저장 표시 문서, 새 전투상태의 환산값과 영역이 같은 값이다. RSUVIV 방에서는 숙련이 그대로다. 두 갈래를 모두 확인한다.
-  - [ ] T2.4 — Pass the arena flag from both branches
+  - [x] T2.4 — Pass the arena flag from both branches
     - `preparePlayerRevival`이 사망한 방의 `hasFlag(room.flags, RSUVIV)`를 두 `applyPlayerDeath` 호출에 넘긴다.
-  - [ ] T2.5 — Prove the loss in the real wiring
+  - [x] T2.5 — Prove the loss in the real wiring
     - 새 `packages/server/src/ws/proficiencyLossLiveWorld.integration.test.ts`(선례 `weaponProficiencyLiveWorld.integration.test.ts`): 숙련이 있는 캐릭터가 몬스터에게 죽은 뒤 `정보`의 무기사용능력과 주술 계열이 줄고 저장 스냅샷도 같은 값이다. 반격으로 숙련이 오른 같은 라운드에 죽으면 오른 값에서 줄인다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/progression/death.proficiency.test.ts src/ws/assembleDeathSeams.proficiency.test.ts src/ws/proficiencyLossLiveWorld.integration.test.ts` exit 0
-  - [ ] 두 갈래: `grep -c 'survivalRoom' "$S/ws/assembleDeathSeams.ts"` 출력이 2 이상
-  - [ ] 기존 단언 보존: `git diff --exit-code "$MB" -- "$S/progression/death.test.ts" "$S/ws/assembleDeathSeams.test.ts" "$S/ws/assembleDeathSeams.pvp.test.ts" "$S/ws/assembleDeathSeams.deathDrop.test.ts"` exit 0
-  - [ ] P-L·P-F 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/progression/death.proficiency.test.ts src/ws/assembleDeathSeams.proficiency.test.ts src/ws/proficiencyLossLiveWorld.integration.test.ts` exit 0
+  - [x] 두 갈래: `grep -c 'survivalRoom' "$S/ws/assembleDeathSeams.ts"` 출력이 2 이상
+  - [x] 기존 단언 보존: `git diff --exit-code "$MB" -- "$S/progression/death.test.ts" "$S/ws/assembleDeathSeams.test.ts" "$S/ws/assembleDeathSeams.pvp.test.ts" "$S/ws/assembleDeathSeams.deathDrop.test.ts"` exit 0
+  - [x] P-L·P-F 통과
+- **Done**: 08c925c1aef2a3a7368ea4c48f26e31a1a9004c2
 - **Commit**: `feat(server): 죽으면 무기 숙련과 마법 영역이 줄어든다`
   ```
   원본대로 숙련 합이 손실 뒤 경험치보다 1024 넘게 많으면 그만큼 줄인다. 사람에게

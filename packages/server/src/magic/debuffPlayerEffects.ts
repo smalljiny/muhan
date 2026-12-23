@@ -2,6 +2,7 @@ import type { Character, DebuffEffectKind } from 'shared'
 import { DM } from '../combat/constants.js'
 import type { PlayerCombatState } from '../combat/playerState.js'
 import { INDEFINITE_UNTIL, grantBlind, grantFear, grantSilence } from '../combat/statusEffects.js'
+import { lowerProficiency } from '../progression/proficiencyLoss.js'
 import type { DebuffOutcome } from './debuffEffects.js'
 
 /**
@@ -17,7 +18,7 @@ import type { DebuffOutcome } from './debuffEffects.js'
  * | 실명 | `grantBlind(INDEFINITE_UNTIL)` — 원본 PBLIND는 타이머가 없다(magic8.c:269-272) |
  * | 공포 | `grantFear(now + dur)` (magic8.c:399-403 LT_FEARS·PFEARS) |
  * | 봉합구 | `grantSilence(now + dur)` (magic8.c:532-536 LT_SILNC·PSILNC) |
- * | 백치술 | `experience -= expLoss`. 레벨은 그대로다(magic7.c:516, 원본도 즉시 강등 없음). `lower_prof`는 보류 |
+ * | 백치술 | `experience -= expLoss`. 레벨은 그대로다(magic7.c:520, 원본도 즉시 강등 없음). 같은 양으로 숙련도 줄인다(`lower_prof`, magic7.c:521) |
  * | 이혼대법 | 피해자 `charmedUntil = now + dur`(magic8.c:763-767 LT_CHRMD·PCHARM). 피해자 class < DM이면 시전자 매혹 목록에 넣으라고 지시한다(`add_charm_crt`, creature.c:762) |
  */
 
@@ -71,10 +72,8 @@ export function applyDebuffToPlayer(
       }
     case 'drainExp': {
       if (outcome.expLoss === undefined) throw new Error('사람 대상 백치술 결과에 expLoss가 없다')
-      return {
-        character: { ...victim, experience: victim.experience - outcome.expLoss },
-        addCasterCharm: false,
-      }
+      const drained = { ...victim, experience: victim.experience - outcome.expLoss }
+      return { character: lowerProficiency(drained, outcome.expLoss), addCasterCharm: false }
     }
     case 'charm':
       return {
