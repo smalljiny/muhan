@@ -6,6 +6,7 @@ import type { Mock } from 'vitest'
 
 import { App } from './App'
 import { driveToEntered, emit, makeFakeSocket } from './test/appHarness.testutil'
+import { openExtraInputs } from './test/extraInputs.testutil'
 import type { SocketLike } from './transport/wsClient'
 
 // App 명령 입력란 말하기 배선(command-line-say Story 3, 스펙 §3.4·D6·D7·D9) — 입력란 말하기 줄이 말 입력란과
@@ -57,6 +58,7 @@ describe('App 명령 입력란 말하기', () => {
     cleanup()
 
     const second = renderEntered()
+    openExtraInputs()
     await second.user.type(screen.getByLabelText('말 입력'), '안녕하세요.{Enter}')
     const fromSayInput = sentFrames(second.send)
 

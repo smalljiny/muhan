@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ServerEvent } from 'shared'
 
+import { unworded } from '../test/serverEventSamples.testutil'
 import { describeEvent } from './describeEvent'
 
 describe('describeEvent combat:round', () => {
@@ -77,7 +78,7 @@ describe('describeEvent combat:round', () => {
 
   it('does not serialize a combat:round event', () => {
     const event = roundEvent({ received: MELEE, counter: COUNTER })
-    const other: ServerEvent = { type: 'debug:echo:result', text: '퐁' }
+    const other = unworded()
     const spy = vi.spyOn(JSON, 'stringify')
 
     describeEvent(event)
@@ -176,7 +177,7 @@ describe('describeEvent combat:observed', () => {
 
   it('does not serialize a combat:observed event', () => {
     const event = observedEvent({ died: true })
-    const other: ServerEvent = { type: 'debug:echo:result', text: '퐁' }
+    const other = unworded()
     const spy = vi.spyOn(JSON, 'stringify')
 
     describeEvent(event)
@@ -219,7 +220,7 @@ describe('describeEvent combat:aggro', () => {
   })
 
   it('does not serialize a combat:aggro event', () => {
-    const other: ServerEvent = { type: 'debug:echo:result', text: '퐁' }
+    const other = unworded()
     const spy = vi.spyOn(JSON, 'stringify')
 
     describeEvent(AGGRO, 'c1')
@@ -273,7 +274,7 @@ describe('describeEvent combat:flee', () => {
 
   it('does not serialize a combat:flee event', () => {
     const event = flee(FLED)
-    const other: ServerEvent = { type: 'debug:echo:result', text: '퐁' }
+    const other = unworded()
     const spy = vi.spyOn(JSON, 'stringify')
 
     describeEvent(event)
@@ -364,7 +365,7 @@ describe('describeEvent PvP events', () => {
 
     for (const event of events) describeEvent(event)
 
-    const other: ServerEvent = { type: 'debug:echo:result', text: '퐁' }
+    const other = unworded()
     describeEvent(other)
 
     expect(spy.mock.calls.filter(([arg]) => events.some((event) => event === arg))).toHaveLength(0)

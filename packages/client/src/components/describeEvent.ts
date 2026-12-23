@@ -1,6 +1,7 @@
-// 이벤트 로그·전투 로그 한 행의 표시 문자열을 만드는 순수 함수.
-// world:room은 방 스냅샷 전체가 실려 직렬화 비용·가독성이 모두 나쁘므로 `<방 이름> (#<roomId>)` 한 줄로
-// 요약하고(직렬화하지 않는다), 그 밖의 타입은 원시 JSON을 그대로 돌려준다.
+// 로그 한 행의 표시 문자열을 만드는 순수 함수.
+// world:room은 `<방 이름> (#<roomId>)` 한 줄이다. 로그는 가려진 방에만 이 함수를 쓰고 보이는 방은
+// 띠(RoomBand)로 그린다. 모든 타입에 문구나 null(줄 없음)이 있고, 원시 JSON은 문구가 없는 값(발광 버프를
+// 남에게 거는 것 등 서버가 보내지 않는 조합)에만 나온다.
 //
 // combat:round도 직렬화하지 않고 `[전투] <몬스터 이름>` 뒤에 ` · `로 세그먼트를 이어 한 줄로 요약한다.
 // 세그먼트 순서는 피격 → 경험치 흡수 → 반격 → 처치 → 사망이며, 해당 사항이 없는 세그먼트는 생략한다.
@@ -34,9 +35,9 @@
 // 아이템 사용(#205)의 소비 결과(item:consumed)와 magic:cast 아이템 경로(delivery·notice) 문구는 itemUseMessages.ts가
 // 맡는다(T12.3). magic:cast는 그 모듈이 undefined를 돌려주면 아래 CAST 문구를 쓴다. item:bounced는 착용·사용 action
 // 모두 bounceMessages.ts 표 하나가 그린다(describeEquipEvent 경유).
-// 아이템 이벤트(item:*·inventory:removed)의 문구는 describeItemEvent.ts가 맡는다(#224 G7). inventory:added는
-// 별도 문구 없이 기본(원시 JSON) 표시를 따른다. 착용 이벤트(item:equipped 등·inventory:updated)와
-// inventory:snapshot{equipment}는 describeEquipEvent.ts가 맡는다(v27).
+// 아이템 이벤트(item:*·inventory:removed)의 문구는 describeItemEvent.ts가 맡는다(#224 G7). 착용 이벤트
+// (item:equipped 등·inventory:updated)와 inventory:snapshot{equipment}는 describeEquipEvent.ts가 맡는다(v27).
+// 입퇴장·오류·해석하지 못한 입력과 줄을 쓰지 않는 시스템·세션 이벤트는 describeSystemEvent.ts가 맡는다.
 // 문 명령 결과·관찰(world:doorResult·world:doorObserved)의 문구는 describeDoorEvent.ts가 맡는다(#272).
 // 직업 기술 결과·관찰·만료(skill:*) 문구는 describeSkillEvent.ts가 맡는다(class-self-buff-skills).
 // 상점 품목·결과·관찰(shop:list·shop:result·shop:observed)의 문구는 describeShopEvent.ts가 맡는다(shop-commands).
@@ -48,7 +49,7 @@
 // - list(소지품 조회 응답): `equipped: false`만 남긴 뒤 이웃한 같은 이름을 `<이름> N개`(N≥2)로 묶어 쉼표로
 //   나열하고 마침표로 끝낸다 — `소지품: A, B 2개.`. 남은 항목이 없으면 `소지품: 없음.`.
 //   adjustment가 와이어에 없어 이름만으로 묶는다(spec D8 known-divergence).
-// - entry(진입 상태 동기화): 로그 줄을 쓰지 않는다 — null을 돌려주고, EventLog는 null 행을 그리지 않는다.
+// - entry(진입 상태 동기화): 로그 줄을 쓰지 않는다 — null을 돌려주고, GameLog는 null 행을 그리지 않는다.
 // - death(사망 장비 처리, #226): 소지품과 무관하게 오라클 문구 `당신은 죽으면서 몇가지 물건을 떨어뜨렸습니다.`를 쓴다.
 //
 // magic:cast(본인 주문 시전 결과)는 outcome으로 가르고, 오라클(magic1.c·magic8.c) 문장 여러 개를 공백 하나로
@@ -168,6 +169,7 @@ import { describeForgeEvent } from './describeForgeEvent'
 import { describeRenameRememberEvent } from './describeRenameRememberEvent'
 import { describeMemoEvent } from './describeMemoEvent'
 import { describeStatUpgradeEvent } from './describeStatUpgradeEvent'
+import { describeSystemEvent } from './describeSystemEvent'
 import { describeFingerEvent } from './describeFingerEvent'
 import { describeVoteEvent } from './describeVoteEvent'
 import { describeInfoEvent } from './describeInfoEvent'
@@ -236,7 +238,7 @@ const UNVEIL_TEXT: Readonly<
 }
 
 /**
- * 이벤트 로그 한 행의 표시 문자열. null이면 로그 줄을 쓰지 않는 이벤트다(진입 소지품 스냅샷 등).
+ * 로그 한 행의 표시 문자열. null이면 로그 줄을 쓰지 않는 이벤트다(진입 소지품 스냅샷 등).
  */
 export function describeEvent(
   event: ServerEvent,
@@ -250,6 +252,8 @@ export function describeEvent(
   if (event.type === 'character:stats') {
     return null
   }
+  const systemText = describeSystemEvent(event)
+  if (systemText !== undefined) return systemText
   const accountText = describeAccountEvent(event)
   if (accountText !== undefined) return accountText
   const skillText = describeSkillEvent(event)

@@ -2,7 +2,7 @@
 // describeEvent.ts가 800줄 상한에 가까워 이 모듈로 뺐다. describeEvent는 위임만 한다.
 //
 // - 문구는 서버 거부 문구와 같은 원문 표(TALK_TEXT)에서, 사회 행동 줄은 SOCIAL_ACTION_PHRASES에서 가져온다.
-// - 원본은 줄마다 `\n`으로 바꾸지만 대화 이벤트는 EventLog pre-wrap 대상이 아니라 한 행에 공백 하나로 잇는다.
+// - 원본은 줄마다 `\n`으로 바꾸지만 대화 이벤트는 GameLog pre-wrap 대상이 아니라 한 행에 공백 하나로 잇는다.
 // - 몬스터가 행위자라 `{행이}`에 `님`이 없고 조사는 몬스터 이름의 받침으로 고른다. 토큰 규칙은 describeSocialEvent.ts와 같다.
 // - 서버는 몬스터 이름·대사·물건 이름을 원문 그대로 보낸다. 색 코드와 제어 문자는 legacyText.ts로 푼다.
 import { josaFor, withJosa } from 'shared/naming'

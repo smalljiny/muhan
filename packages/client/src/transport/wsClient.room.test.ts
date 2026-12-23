@@ -108,7 +108,6 @@ describe('WsClient world:presence', () => {
   }
 
   const C2 = { characterId: 'c2', name: '개발전사' }
-  const ARRIVED = '개발전사님이 도착하였습니다.'
 
   it('ignores presence while there is no room state but still records the event', () => {
     const { client, last } = makeHarness()
@@ -129,29 +128,22 @@ describe('WsClient world:presence', () => {
     expect(client.getSnapshot().events.map((e) => e.event)).toContainEqual(event)
   })
 
-  it('adds an announced arrival to occupants and notices for the current room', () => {
+  it('adds an announced arrival to occupants for the current room', () => {
     const { client, last } = enteredHarness()
-    last().emit(presenceEvent({ change: 'moved-in', announce: true }))
+    const event = presenceEvent({ change: 'moved-in', announce: true })
+    last().emit(event)
     const room = client.getSnapshot().room
     // 개발전사는 EUC-KR 이름 순으로 타이(roomA 점유자)보다 앞자리에 들어간다(D8).
     expect(room?.occupants).toEqual([C2, ...roomA.occupants])
-    expect(room?.notices).toEqual([ARRIVED])
+    expect(client.getSnapshot().events.at(-1)?.event).toEqual(event)
   })
 
-  it('clears notices when a world:room for a different room arrives', () => {
-    const { client, last } = enteredHarness()
-    last().emit(presenceEvent({ change: 'moved-in', announce: true }))
-    last().emit(roomEvent(roomB))
-    expect(client.getSnapshot().room?.notices).toEqual([])
-  })
-
-  it('keeps notices when a world:room for the same room arrives', () => {
+  it('replaces occupants and creatures when a world:room for the same room arrives', () => {
     const { client, last } = enteredHarness()
     last().emit(presenceEvent({ change: 'moved-in', announce: true }))
     last().emit(roomEvent(makeRoom({ creatures: [] })))
     const room = client.getSnapshot().room
-    expect(room?.notices).toEqual([ARRIVED])
-    // 스냅샷 자체는 교체된다 — 점유자는 서버 스냅샷 값으로 수렴한다.
+    // 스냅샷은 통째로 교체된다 — 점유자는 서버 스냅샷 값으로 수렴한다.
     expect(room?.creatures).toEqual([])
     expect(room?.occupants).toEqual(roomA.occupants)
   })
@@ -173,13 +165,11 @@ describe('WsClient world:presence', () => {
     last().emit(roomEvent(obscured))
     last().emit(presenceEvent({ change: 'moved-in', announce: true }))
     expect(client.getSnapshot().room?.occupants).toEqual([C2])
-    expect(client.getSnapshot().room?.notices).toEqual([ARRIVED])
 
     last().emit(roomEvent(roomA))
     const room = client.getSnapshot().room
     expect(room?.occupants).toEqual(roomA.occupants)
     expect(room?.obscured).toBeUndefined()
-    expect(room?.notices).toEqual([ARRIVED])
   })
 
   it.each([
@@ -205,17 +195,16 @@ describe('WsClient world:presence', () => {
   })
 
   // G3 재현 1 — 은신 도착: 목록에는 들어오지만 문장은 없다.
-  it('adds a silent moved-in to occupants without a notice', () => {
+  it('adds a silent moved-in to occupants', () => {
     const { client, last } = enteredHarness()
     last().emit(presenceEvent({ change: 'moved-in', announce: false }))
     const room = client.getSnapshot().room
     // 개발전사는 EUC-KR 이름 순으로 타이(roomA 점유자)보다 앞자리에 들어간다(D8).
     expect(room?.occupants).toEqual([C2, ...roomA.occupants])
-    expect(room?.notices).toEqual([])
   })
 
   // G3 재현 2 — DM 투명 퇴장: 목록에서는 빠지지만 문장은 없다.
-  it('removes a silent moved-out from occupants without a notice', () => {
+  it('removes a silent moved-out from occupants', () => {
     const { client, last } = makeHarness()
     client.connect()
     last().fireOpen()
@@ -225,6 +214,5 @@ describe('WsClient world:presence', () => {
     )
     const room = client.getSnapshot().room
     expect(room?.occupants).toEqual(roomA.occupants)
-    expect(room?.notices).toEqual([])
   })
 })

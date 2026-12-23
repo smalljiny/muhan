@@ -32,8 +32,8 @@
 | server boot | `packages/server/src/index.ts` | `BoardRepository` 생성·`init()`·묶음 필드 |
 | client | `packages/client/src/commandLine/interpretBoardCommand.ts`·`packages/client/src/commandLine/interpretItemUseCommand.ts`·`packages/client/src/commandLine/interpretCommandLine.ts` | 입력란 해석, `<번호> 읽어` 분기, 동사 표 3행 |
 | client | `packages/client/src/commandLine/composer.ts`·`packages/client/src/commandLine/composerBoard.ts` | composer 시작 표 행·갈래 표 행, 게시판 갈래 처리기 |
-| client | `packages/client/src/components/describeBoardEvent.ts`·`packages/client/src/components/describeEvent.ts`·`packages/client/src/components/EventLog.tsx` | 문구(위임), 목록·글의 정렬 공백 보존 |
-| client | `packages/client/src/transport/errorLifetime.ts`·`packages/client/src/components/combatLogFilter.ts` | 일시 오류 해제 표·전투 로그 분류표의 board 행 |
+| client | `packages/client/src/components/describeBoardEvent.ts`·`packages/client/src/components/describeEvent.ts`·`packages/client/src/components/GameLogRow.tsx` | 문구(위임), 목록·글의 정렬 공백 보존 |
+| client | `packages/client/src/transport/errorLifetime.ts`·`packages/client/src/components/combatLogFilter.ts` | 일시 오류 해제 표·전투 탭 분류표의 board 행 |
 
 ## 동작
 
@@ -194,7 +194,7 @@ SOV — 동사는 마지막 단어다. 동사 표는 이미 `게시판`·`써`·
 - **글**: "번호: %d  올린이: %s  제목: %s" / "올린날: YYYY년 M월 D일 H시 M분  총줄수: %d  읽은횟수: %d" / `-` 63개 / 본문. 읽은횟수는 증가 **전** 값이다.
 - 날짜는 모두 `Asia/Seoul`로 그리고 연도는 네 자리다(저장은 UTC `Date`).
 - **관찰자 문구 3종**은 `describeBoardEvent.ts`의 `OBSERVED_TEXT`에 있다(원문 `%M이`는 클라이언트 관례대로 "<이름>님이"). 게시판 갈래의 상태 힌트("게시물 제목을 쓰는 중"·"게시물을 쓰는 중 (<n>/100줄)")는 원문이 없는 포트 문구다.
-- `EventLog`의 `MULTILINE_EVENT_TYPES`(`board:listing`·`board:article`)가 정렬 공백·줄바꿈을 `pre-wrap`으로 보존한다.
+- `GameLogRow`의 `MULTILINE_EVENT_TYPES`(`board:listing`·`board:article`)가 정렬 공백·줄바꿈을 `pre-wrap`으로 보존한다.
 - 원본 쪽 넘기기 안내("다음 게시물을 계속 보시려면…")·"게시물을 그만 봅니다."는 목록을 한 번에 최대 100행 보내므로 옮기지 않는다.
 
 ### composer 게시판 갈래

@@ -168,7 +168,7 @@ group:notice   { notice: { kind, … } }                           // 본인 명
 
 - 스키마는 모두 strict다. 결과는 상태 이벤트라 correlationId를 싣지 않고, 거부 `error`만 `id`를 되돌린다.
 - `group:followed`의 null은 "없음", 그 밖의 null은 가려진 이름이다.
-- `group:followed`·`group:lost`·`group:members`는 transient 오류를 해제하고 `group:said`·`group:notice`는 해제하지 않는다. 다섯 모두 전투 로그 대상이 아니다.
+- `group:followed`·`group:lost`·`group:members`는 transient 오류를 해제하고 `group:said`·`group:notice`는 해제하지 않는다. 다섯 모두 전투 탭 대상이 아니다.
 - `group:said`는 스트림 채널 `group`(라벨 `그룹말`), 나머지는 `game`이다([`social-chat-ui.md`](social-chat-ui.md)).
 
 ## 문구
@@ -224,7 +224,7 @@ group:notice   { notice: { kind, … } }                           // 본인 명
 
 - `group:followed`에서 대장을 바꾸면 `stoppedFollowing`과 `nowFollowing`을 줄을 나눠 그린다.
 - `group:members`는 머리 줄, 대장 줄, 그룹원 줄 순서다. 한 줄은 `"  "` + 14바이트(EUC-KR) 오른쪽 맞춤 이름 + `"  체력:"` + 4칸 + `" 도력:"` + 4칸이고 대장 줄에 `(대장)`이 붙는다. 14바이트를 넘는 이름은 자르지 않는다.
-- 두 이벤트는 `EventLog.tsx`의 `MULTILINE_EVENT_TYPES`에 있어 줄바꿈과 맞춤 공백을 보존한다.
+- 두 이벤트는 `GameLogRow.tsx`의 `MULTILINE_EVENT_TYPES`에 있어 줄바꿈과 맞춤 공백을 보존한다.
 
 ## 원본과의 알려진 차이
 
@@ -242,7 +242,7 @@ group:notice   { notice: { kind, … } }                           // 본인 명
 | 대장 이동 뒤 순서 | 따르는 사람 → 적대 몬스터 추격 → 대장 함정 | 추격과 함정이 포트에 없다 |
 | 끊긴 사람 | 즉시 정리 | 유예가 끝날 때 정리하고 알린다(D6) |
 | 그룹말 길이 | 255바이트 절단 | 상한을 넘으면 로컬 거부 |
-| 색 | 그룹말 자홍색 | 색 없음 |
+| 색 | 그룹말 자홍색 | 원본 색은 옮기지 않는다. 로그의 분류 색을 쓴다 |
 
 ## 알려진 위험
 
@@ -290,4 +290,4 @@ group:notice   { notice: { kind, … } }                           // 본인 명
 - 조립·종료: `ws/groupDeps.test.ts`·`router.group.test.ts`·`followGroupWiring.test.ts`
 - 귀환: `world/recall.group.test.ts`·`ws/recall.group.test.ts`
 - 실소켓 통합: `ws/followGroupLiveWorld.integration.test.ts`, `ws/followMovementLiveWorld.integration.test.ts`(사슬·순환·레벨 거부·끊김과 재접속)
-- 와이어·클라이언트: `protocol/groupCommands.test.ts`·`groupEvents.test.ts`·`groupWire.test.ts`·`groupText.test.ts`, `interpretGroupCommand.test.ts`·`.property.test.ts`, `describeGroupEvent.test.ts`, `streamChannel.group.test.ts`, `EventLog.group.test.tsx`
+- 와이어·클라이언트: `protocol/groupCommands.test.ts`·`groupEvents.test.ts`·`groupWire.test.ts`·`groupText.test.ts`, `interpretGroupCommand.test.ts`·`.property.test.ts`, `describeGroupEvent.test.ts`, `streamChannel.group.test.ts`, `GameLog.group.test.tsx`

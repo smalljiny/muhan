@@ -6,7 +6,7 @@
 // `  환호듣기  : `(c5:852-854)·`  도망수치  : `·`  패거리귀환: ` 줄이다. 수신 거부 세 줄은 듣는 중(true)이면
 // `" 설정 "`, 거부 중이면 `"미설정"`이다. 도망수치 값은 원문 `%-6d`대로 `padEnd(6)`, 꺼짐(null)은 `미설정`이다.
 // 패거리귀환은 원문 `" 설정 "`/`"미설정"`(앞뒤 공백 포함)이다. 미이식 11줄과 꼬리 도움말 줄은 내지 않는다(D10).
-// 이벤트 하나를 여러 행으로 쪼개지 않고, 개행·정렬 공백은 EventLog가 이 행에만 pre-wrap으로 보존한다(D13).
+// 이벤트 하나를 여러 행으로 쪼개지 않고, 개행·정렬 공백은 GameLog가 이 행에만 pre-wrap으로 보존한다(D13).
 // character:optionCleared(해제 결과)는 오라클(command5.c clear()) 문구를 쓴다 — 도망수치 `도망수치 설정이
 // 해제되었습니다.`, 패거리귀환 `광장으로 귀환합니다.`(c5:1057-1060), 수동공격 `이제부터 자동으로 공격합니다.`(c5:1049-1052),
 // 이야기듣기거부 `이제부터 개인적인 이야기를 듣습니다.`(c5:1045-1048), 잡담듣기거부 `이제부터 잡담을 듣습니다.`(c5:993-996).
@@ -50,7 +50,7 @@ function onOffMark(on: boolean): string {
   return on ? ' 설정 ' : '미설정'
 }
 
-// 원문 `%-6d` — 6칸 왼쪽 정렬. 줄 사이 개행과 정렬 공백은 EventLog의 pre-wrap이 보존한다(D13).
+// 원문 `%-6d` — 6칸 왼쪽 정렬. 줄 사이 개행과 정렬 공백은 GameLog의 pre-wrap이 보존한다(D13).
 function describeCharacterOptions(event: CharacterOptionsEvent): string {
   const wimpy = event.wimpy === null ? '미설정' : String(event.wimpy).padEnd(6)
   return [

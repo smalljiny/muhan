@@ -23,6 +23,7 @@ import { useState, type FormEvent } from 'react'
 import { COMMAND_TARGET_MAX } from 'shared/protocol'
 
 import type { CastTarget, RoomState } from '../transport/wsClient'
+import styles from './forms.module.css'
 
 export interface CastFormProps {
   /** 방 몬스터 — 배열 순서가 곧 도착 순서(D12 번호 기준)다. */
@@ -113,10 +114,13 @@ export function CastForm({
   }
 
   return (
-    <form onSubmit={handleSubmit}>
-      <label htmlFor="cast-spell">주문명</label>
+    <form className={styles.form} onSubmit={handleSubmit}>
+      <label htmlFor="cast-spell" className={styles.lead}>
+        주문명
+      </label>
       <input
         id="cast-spell"
+        className={styles.field}
         value={spell}
         maxLength={COMMAND_TARGET_MAX}
         onChange={(event) => setSpell(event.target.value)}
@@ -124,6 +128,7 @@ export function CastForm({
       <label htmlFor="cast-target">대상</label>
       <select
         id="cast-target"
+        className={styles.field}
         value={selected ?? ''}
         onChange={(event) => setSelected(event.target.value)}
       >
@@ -139,8 +144,16 @@ export function CastForm({
       <button type="submit" disabled={disabled || selected === null}>
         주문
       </button>
-      {selected === null && <p role="status">{RESELECT_TEXT}</p>}
-      {failed && <p role="alert">{SEND_FAILED_TEXT}</p>}
+      {selected === null && (
+        <p role="status" className={styles.guide}>
+          {RESELECT_TEXT}
+        </p>
+      )}
+      {failed && (
+        <p role="alert" className={styles.error}>
+          {SEND_FAILED_TEXT}
+        </p>
+      )}
     </form>
   )
 }

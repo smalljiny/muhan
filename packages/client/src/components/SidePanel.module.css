@@ -1,0 +1,52 @@
+/* 안쪽 여백은 가장자리 버튼의 초점선이 잘리지 않게 한다. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-section-gap);
+  min-height: 0;
+  padding: 18px 16px;
+  overflow-y: auto;
+  background: var(--color-surface);
+}
+
+.panel[hidden] {
+  display: none;
+}
+
+/* 화면 가장자리가 바깥선을 자르지 않게 안쪽에 그린다. */
+.panel:focus-visible {
+  outline-offset: -2px;
+}
+
+.left {
+  border-right: 1px solid var(--color-divider);
+}
+
+.right {
+  border-left: 1px solid var(--color-divider);
+}
+
+/* 길게 스크롤해도 닫기가 남는다. */
+.close {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex: none;
+  color: var(--color-text);
+}
+
+@media (max-width: 1080px) {
+  .panel {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1;
+    max-height: 72dvh;
+    border: 0;
+    border-top: 2px solid var(--color-text-heading);
+    /* 초점이 간 버튼이 붙어 있는 닫기에 가리지 않게 한다. */
+    scroll-padding-top: 54px;
+    overscroll-behavior: contain;
+  }
+}

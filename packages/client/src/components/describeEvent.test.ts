@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ServerEvent } from 'shared'
 
 import { makeRoom, roomEvent } from '../test/roomFixtures.testutil'
+import { unworded } from '../test/serverEventSamples.testutil'
 import { describeEvent } from './describeEvent'
 
 describe('describeEvent', () => {
@@ -29,15 +30,15 @@ describe('describeEvent', () => {
     expect(describeEvent(event)).toBe('너무 어두워서 볼 수가 없습니다.')
   })
 
-  it('renders other event types as their raw JSON', () => {
-    const event: ServerEvent = { type: 'debug:echo:result', text: '퐁' }
+  it('renders a value without a sentence as its raw JSON', () => {
+    const event = unworded()
 
     expect(describeEvent(event)).toBe(JSON.stringify(event))
   })
 
   it('does not serialize a world:room event', () => {
     const event = roomEvent(makeRoom())
-    const other: ServerEvent = { type: 'debug:echo:result', text: '퐁' }
+    const other = unworded()
     const spy = vi.spyOn(JSON, 'stringify')
 
     describeEvent(event)
@@ -85,7 +86,7 @@ describe('describeEvent item events', () => {
   })
 
   it('does not serialize item events', () => {
-    const other: ServerEvent = { type: 'debug:echo:result', text: '퐁' }
+    const other = unworded()
     const spy = vi.spyOn(JSON, 'stringify')
 
     describeEvent(GOT_GOLD)
@@ -171,9 +172,9 @@ describe('describeEvent inventory events', () => {
     expect(describeEvent({ type: 'item:got', itemName: '단검' })).toBe('당신은 단검을 줍습니다.')
   })
 
-  it('renders inventory:added with the default raw JSON display', () => {
+  it('writes no line for inventory:added', () => {
     const event: ServerEvent = { type: 'inventory:added', item: item('단검'), index: 0 }
-    expect(describeEvent(event)).toBe(JSON.stringify(event))
+    expect(describeEvent(event)).toBeNull()
   })
 })
 

@@ -1,4 +1,4 @@
-// 감정표현 결과(chat:acted) 한 행 문구를 만드는 순수 함수(social-actions-and-world-notices 스펙 D7·§3.4).
+// 감정표현 결과(chat:acted) 한 행 문구를 만드는 순수 함수(docs/specs/social-chat.md).
 // 전 서버 공지(chat:notice) 문구(§1.1.2 원문, D10·D19)도 여기서 그린다.
 // describeChatEvent가 chat:acted·chat:notice를 이 모듈로 위임한다. 문구 데이터는 socialActionPhrases.ts의 action.c 전사다.
 //

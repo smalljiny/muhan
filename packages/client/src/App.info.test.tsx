@@ -8,7 +8,7 @@ import type { SocketLike } from './transport/wsClient'
 
 // 명령 입력란 정보 명령(비교·상태·시간·봐) → info:query 프레임 → info:result 로그 행 흐름
 // (info-compare-status-time 스펙 §3.3·T7.4). App.merchant.test.tsx 선례를 따른다. 문구 표 전체는
-// describeInfoEvent.test.ts가, 색 단계 표 전체는 EventLog.test.tsx가 단정한다.
+// describeInfoEvent.test.ts가, 색 단계 표 전체는 GameLog.multiline.test.tsx가 단정한다.
 
 function renderEntered() {
   const user = userEvent.setup()

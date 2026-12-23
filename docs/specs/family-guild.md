@@ -273,7 +273,7 @@ chat:notice       familyJoined { name, family } · familyLeft { name, family }
 info:result who   players[].familyName: string | null
 ```
 
-`boss`가 `null`이면 해체한 패거리다. `status`는 `'member' | 'applicant'`다. 결과·통지는 상태 이벤트라 `correlationId`를 싣지 않고 거부만 요청 `id`를 돌려준다. `newsLine`은 빈 줄을 허용하고 79바이트 이하이며 본문 금지 문자가 없다. `family:composing`·`family:result`·`family:listing`·`family:newsShown`은 앞선 일시 오류를 지우고 `family:notice`·`family:said`는 지우지 않는다. `family:said`는 스트림 채널 `family`(라벨 `패거리말`)이고 나머지는 모두 `game`이다([`social-chat-ui.md`](social-chat-ui.md)). 여섯 이벤트 모두 전투 로그에 들어가지 않는다.
+`boss`가 `null`이면 해체한 패거리다. `status`는 `'member' | 'applicant'`다. 결과·통지는 상태 이벤트라 `correlationId`를 싣지 않고 거부만 요청 `id`를 돌려준다. `newsLine`은 빈 줄을 허용하고 79바이트 이하이며 본문 금지 문자가 없다. `family:composing`·`family:result`·`family:listing`·`family:newsShown`은 앞선 일시 오류를 지우고 `family:notice`·`family:said`는 지우지 않는다. `family:said`는 스트림 채널 `family`(라벨 `패거리말`)이고 나머지는 모두 `game`이다([`social-chat-ui.md`](social-chat-ui.md)). 여섯 이벤트 모두 로그의 전투 탭에 보이지 않는다.
 
 ## 입력란과 대화 단계
 
@@ -343,7 +343,7 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 | 시험 데이터 | 번호 0에 사악파가 있다 | 번호 1~15만 쓰고 시드가 없다 |
 | 캐릭터 삭제 | 명부에서 지운다 | 행은 남고 읽을 때 뺀다 |
 | 패거리말 길이 | 255바이트에서 자른다 | 상한을 넘으면 로컬에서 거부한다 |
-| 패거리말·접속 공지 색 | 노랑, 청록 | 색 없음. 말은 채널로 가른다 |
+| 패거리말·접속 공지 색 | 노랑, 청록 | 원본 색은 옮기지 않는다. 로그의 분류 색을 쓴다 |
 | 운영자 도청 | 패거리말을 도청한다(W5) | 없음 |
 | 공지 저장 시점 | 줄마다 파일에 바로 붙는다 | `.`을 칠 때 한 번에 붙인다. 그 전에 끊기면 쓰던 줄이 사라진다 |
 | 공지 줄 수 | 상한 없음 | 한 번에 40줄, 모두 100줄. 넘치면 `패거리 공지가 가득 찼습니다. 두목이 지워야 더 쓸 수 있습니다.`로 거부한다 |
@@ -482,4 +482,4 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 - 실 Mongo 경쟁과 실소켓: `ws/familyLane.integration.test.ts`·`familyLiveWorld.integration.test.ts`·`familyExpelLiveWorld.integration.test.ts`·`familyTalkNewsLiveWorld.integration.test.ts`
 - 운영 CLI: `ops/familyCli.test.ts`·`familyCli.create.test.ts`·`familyCli.reuse.test.ts`(5분 대기)·`familyCli.order.test.ts`(확인 순서·인덱스·연결 닫기)·`familyCli.names.test.ts`(이름을 찍는 모든 자리)·`opsNames.test.ts`(숨은 문자)·`opsOutput.test.ts`
 - 와이어: `protocol/familyText.test.ts`·`familyCommands.test.ts`·`familyEvents.test.ts`·`familyWire.test.ts`·`familyTalkNews.test.ts`·`chatNotice.family.test.ts`
-- 클라이언트: `interpretFamilyCommand.test.ts`·`.property.test.ts`, `interpretFamilyTalkNews.test.ts`·`.property.test.ts`, `composerFamily.test.ts`·`composerFamilyNews.test.ts`, `describeFamilyEvent.test.ts`·`describeFamilyEvent.news.test.ts`, `streamChannel.family.test.ts`, `describeSocialEvent.family.test.ts`, `describeWhoEvent.family.test.ts`, `EventLog.family.test.tsx`, `e2e/family.spec.ts`
+- 클라이언트: `interpretFamilyCommand.test.ts`·`.property.test.ts`, `interpretFamilyTalkNews.test.ts`·`.property.test.ts`, `composerFamily.test.ts`·`composerFamilyNews.test.ts`, `describeFamilyEvent.test.ts`·`describeFamilyEvent.news.test.ts`, `streamChannel.family.test.ts`, `describeSocialEvent.family.test.ts`, `describeWhoEvent.family.test.ts`, `GameLog.family.test.tsx`, `e2e/family.spec.ts`

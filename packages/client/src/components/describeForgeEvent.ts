@@ -8,7 +8,7 @@ import { FORGE_TEXT, type ServerEvent } from 'shared/protocol'
 /** 대장간 이벤트 한 행의 표시 문자열. undefined면 대장간 이벤트가 아니다(호출자가 다른 규칙으로 그린다). */
 export function describeForgeEvent(event: ServerEvent): string | undefined {
   switch (event.type) {
-    // command7.c:714·:929 — 종류 질문은 쓰기 허락 때 이벤트 로그에만 한 번 나온다.
+    // command7.c:714·:929 — 종류 질문은 쓰기 허락 때 로그에만 한 번 나온다.
     case 'forge:composing':
       return FORGE_TEXT.kindPrompt
     // command7.c:848·:1090

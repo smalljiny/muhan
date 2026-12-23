@@ -1,4 +1,4 @@
-// world:presence 델타를 방 상태에 반영하는 순수 함수 — 점유자 목록 갱신과 원본 문장 알림 조립.
+// world:presence 델타를 방의 점유자 목록에 반영하고, 로그에 쓸 원본 문장을 만드는 순수 함수.
 // 문장은 원본처럼 조사를 계산하지 않는 고정 문장이다: 원본은 플레이어 이름 뒤에 항상 `님`을 붙이므로
 // 받침 유무와 상관없이 `<이름>님이 …`가 된다. exited는 원본이 알리지 않아 문장이 없다. 은신 전이
 // concealed·revealed(#247)도 문장 없이 점유자 목록만 고친다.
@@ -6,14 +6,10 @@
 
 import { compareEucKr } from 'shared/naming'
 import type { ServerEvent } from 'shared/protocol'
-import { appendBounded } from './appendBounded.js'
 import type { RoomState } from './wsClient.js'
 
 /** 방 입·퇴장 통지 이벤트. */
 export type PresenceEvent = Extract<ServerEvent, { type: 'world:presence' }>
-
-/** 방 상태가 유지하는 최근 알림 문장 수 상한. */
-export const NOTICE_LIMIT = 20
 
 /**
  * 통지를 원본 문장으로 만든다. 문장이 없는 변화(exited·concealed·revealed)는 null이다. announce 여부는
@@ -66,14 +62,6 @@ function nextOccupants(
   }
 }
 
-/** announce: true인 통지만 문장을 붙이고 최근 NOTICE_LIMIT개만 남긴다. */
-function nextNotices(notices: RoomState['notices'], event: PresenceEvent): RoomState['notices'] {
-  if (!event.change.announce) return notices
-  const sentence = formatPresenceNotice(event)
-  if (sentence === null) return notices
-  return appendBounded(notices, sentence, NOTICE_LIMIT)
-}
-
 /**
  * 통지를 방 상태에 불변 반영한다. roomId 일치 여부는 호출자(dispatch)가 거른다 — 이 함수는 받은
  * 통지가 현재 방의 것이라고 가정한다.
@@ -82,6 +70,5 @@ export function applyPresence(room: RoomState, event: PresenceEvent): RoomState 
   return {
     ...room,
     occupants: nextOccupants(room.occupants, event),
-    notices: nextNotices(room.notices, event),
   }
 }

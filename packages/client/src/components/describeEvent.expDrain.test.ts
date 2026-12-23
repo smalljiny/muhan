@@ -69,7 +69,7 @@ describe('combat:drainObserved', () => {
     expect(describeEvent(OBSERVED)).toBe('이시스가 홍길동의 경험치를 갉아먹습니다!')
   })
 
-  it('전투 로그에 보이고 일시 오류를 지우지 않는다', () => {
+  it('전투 탭에 보이고 일시 오류를 지우지 않는다', () => {
     expect(isCombatLogEvent(OBSERVED)).toBe(true)
     expect(clearsTransientError(OBSERVED.type)).toBe(false)
   })

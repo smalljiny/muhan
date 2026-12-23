@@ -6,7 +6,7 @@ import { describeInfoEvent } from './describeInfoEvent'
 
 // 감정 결과 문구(item-burn-appraise 스펙 §3.5). 원문은 legacy/muhan/src/command3.c의 info_obj(:958-1045)다
 // (iconv -f euc-kr -t utf-8 -c legacy/muhan/src/command3.c | sed -n '958,1045p'로 형식 대조).
-// 원본 print의 줄바꿈은 한 문자열 안의 `\n`이 대신하고, EventLog가 info:result 행에 pre-wrap을 건다.
+// 원본 print의 줄바꿈은 한 문자열 안의 `\n`이 대신하고, GameLog가 info:result 행에 pre-wrap을 건다.
 
 type AppraiseResult = Extract<ServerEvent, { type: 'info:result'; action: 'appraise' }>
 

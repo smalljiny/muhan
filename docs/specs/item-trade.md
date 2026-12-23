@@ -83,7 +83,7 @@ item:traded        { traderName: string(1..), itemName: string(1..), rewardName:
 item:tradeObserved { actor: OccupantRef, traderName: string(1..), itemName: string(1..) }              // 관찰자, itemName = 내놓은 아이템
 ```
 
-세 스키마 모두 strict다. 결과는 상태 이벤트라 correlationId를 싣지 않는다. `item:traded`는 transient 오류를 해제하고 `item:tradeObserved`는 해제하지 않는다. 둘 다 전투 로그 대상이 아니며 스트림 채널은 기본값 `game`이다.
+세 스키마 모두 strict다. 결과는 상태 이벤트라 correlationId를 싣지 않는다. `item:traded`는 transient 오류를 해제하고 `item:tradeObserved`는 해제하지 않는다. 둘 다 전투 탭 대상이 아니며 스트림 채널은 기본값 `game`이다.
 
 `TRADE_TEXT`는 서버 거부 문구와 클라이언트 표시 문구의 단일 출처다. 원문에서 앞뒤 `\n`만 뺐다.
 
@@ -127,7 +127,7 @@ item:tradeObserved { actor: OccupantRef, traderName: string(1..), itemName: stri
 | `item:traded`, `rewardName` 있음 | `thanks` + `repay` + `gives` |
 | `item:tradeObserved` | `observed` |
 
-원본의 줄들을 한 행에 공백으로 잇는다(`EventLog.tsx`의 pre-wrap 대상이 아니다, 태워와 같다). 대사의 큰따옴표가 두 줄에 걸쳐 있어 순서를 바꾸면 안 된다.
+원본의 줄들을 한 행에 공백으로 잇는다(`GameLogRow.tsx`의 pre-wrap 대상이 아니다, 태워와 같다). 대사의 큰따옴표가 두 줄에 걸쳐 있어 순서를 바꾸면 안 된다.
 
 ## 원본과의 알려진 차이
 

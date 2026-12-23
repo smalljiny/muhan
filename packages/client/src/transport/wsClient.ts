@@ -3,7 +3,7 @@
 // hello→ready 버전 협상, 세션 상태(phase·characterList·activePrompt·lastError·본인 characterId)와
 // 방 상태(room) 노출, selectCharacter/replyPrompt/move 사용자 조작 기반 명령, attack/getItem/dropItem/removeItem/drinkItem/readItem/useItem/cast/train/listInventory/flee/hide/upDmg/setOption/clearOption/say
 // 게임 명령, debug:echo 송신을 제공한다. 송신은 소켓이 OPEN일 때만 하고, 실패는 false + errors 기록으로 알린다.
-// 방 상태는 world:room 스냅샷으로 교체되고, 그 사이 world:presence 델타가 점유자·알림(notices)을 고친다.
+// 방 상태는 world:room 스냅샷으로 교체되고, 그 사이 world:presence 델타가 점유자를 고친다.
 // 스탯 상태(stats)는 character:stats 스냅샷으로만 통째로 교체되고, 재연결 중에도 직전 값을 유지한다.
 // 본인 인벤 상태(inventory)는 inventory:snapshot으로 통째로 교체되고, inventory:added가 index 위치에 끼우며
 // progress:studied가 소비 항목을, inventory:removed가 나열한 항목을 빼고, inventory:updated가 같은 id 항목을
@@ -57,6 +57,11 @@ const SOCKET_OPEN = 1
 export interface LoggedEvent {
   readonly seq: number
   readonly event: ServerEvent
+  /**
+   * world:room을 받기 직전의 방. 앞의 world:room이 상한으로 빠진 뒤에도 방을 옮긴 것인지 알 수 있다.
+   * 받은 방이 처음이거나 다른 이벤트면 없다.
+   */
+  readonly previousRoom?: Pick<RoomState, 'roomId' | 'obscured'>
 }
 
 /** 연결 라이프사이클 상태. ready = echo 가능(session:entered/resumed 도달). */
@@ -91,11 +96,8 @@ export interface SessionState {
 /**
  * 방 서브상태 — world:room 페이로드(`ServerEventPayload`)에서 전송 메타 refresh를 뺀 형태다. 서버의 `RoomView`와 같은
  * shared 계약 파생이라 와이어 계약이 바뀌면 양쪽이 함께 타입 에러로 드러난다.
- * `notices`는 클라이언트 전용 필드로, announce된 world:presence 문장을 최근 20개까지 담는다.
  */
-export type RoomState = Omit<ServerEventPayload<'world:room'>, 'refresh'> & {
-  readonly notices: readonly string[]
-}
+export type RoomState = Omit<ServerEventPayload<'world:room'>, 'refresh'>
 
 /**
  * 스탯 서브상태 — character:stats 페이로드(`ServerEventPayload`)를 그대로 쓰는 계약 파생 타입이다.
@@ -155,7 +157,7 @@ export interface WsClientSnapshot {
   session: SessionState
   /**
    * 마지막으로 통지받은 방. 방 상태가 없는 구간(서버가 이벤트 발생을 생략한 경우)은 null이다.
-   * 같은 방의 world:presence 델타가 점유자 목록과 notices에 반영된다.
+   * 같은 방의 world:presence 델타가 점유자 목록에 반영된다.
    */
   room: RoomState | null
   /**
@@ -483,13 +485,10 @@ export class WsClient {
         this.send({ type: 'alias:list', purpose: 'sync' })
         break
       case 'world:room': {
-        // 스냅샷이지 델타가 아니다 — 판별자만 떼고 방 전체를 통째로 교체한다. 알림은 같은 방
-        // 스냅샷(몬스터 사망 등)이면 유지하고, 방이 바뀌었거나 처음이면 비운다. refresh 표지는 오류 해제
+        // 스냅샷이지 델타가 아니다 — 판별자만 떼고 방 전체를 통째로 교체한다. refresh 표지는 오류 해제
         // 판정(clearsTransientErrorOn)에만 쓰는 전송 메타라 방 상태에 저장하지 않는다.
-        const { type: _type, refresh: _refresh, ...wire } = event
-        const prev = this.snapshot.room
-        const notices = prev !== null && prev.roomId === wire.roomId ? prev.notices : []
-        this.setRoom({ ...wire, notices })
+        const { type: _type, refresh: _refresh, ...room } = event
+        this.setRoom(room)
         break
       }
       case 'world:presence': {
@@ -609,9 +608,15 @@ export class WsClient {
   }
 
   private recordEvent(event: ServerEvent): void {
+    const { room, events } = this.snapshot
+    const seq = this.nextSeq++
+    const logged: LoggedEvent =
+      event.type === 'world:room' && room !== null
+        ? { seq, event, previousRoom: { roomId: room.roomId, obscured: room.obscured } }
+        : { seq, event }
     this.snapshot = {
       ...this.snapshot,
-      events: appendBounded(this.snapshot.events, { seq: this.nextSeq++, event }, EVENT_LOG_LIMIT),
+      events: appendBounded(events, logged, EVENT_LOG_LIMIT),
     }
     this.notify()
   }

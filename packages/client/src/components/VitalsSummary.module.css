@@ -1,0 +1,33 @@
+.summary {
+  display: flex;
+  flex: none;
+  gap: 14px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--color-divider);
+  font-size: var(--font-size-small);
+}
+
+/* 숨긴 meter의 기준 칸이기도 하다. */
+.vital {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.bar {
+  height: 6px;
+  background: var(--color-rule);
+}
+
+.fill {
+  display: block;
+  height: 100%;
+}
+
+@media (max-height: 280px) {
+  .summary {
+    display: none;
+  }
+}

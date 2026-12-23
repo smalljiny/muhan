@@ -6,9 +6,10 @@ import { describe, expect, it } from 'vitest'
 import { App } from './App'
 import type { ChatSaidEvent } from './components/chatSaidParts'
 import { driveToEntered, emit, makeFakeSocket } from './test/appHarness.testutil'
+import { openExtraInputs } from './test/extraInputs.testutil'
 
-// App 채널 표시 필터 연결 테스트(chat-channel-stream-filter 스펙 §3.5·§3.9) — 체크박스가 이벤트 로그 입력만
-// 거르고 전투 로그·composer는 그대로인지, 끈 채널이 localStorage로 보존되는지 본다. 본인은 c1, 타인은 c2다.
+// App 채널 표시 필터 연결 테스트(chat-channel-stream-filter 스펙 §3.5·§3.9) — 체크박스가 로그의 채팅 줄만
+// 거르고 전투 줄·composer는 그대로인지, 끈 채널이 localStorage로 보존되는지 본다. 본인은 c1, 타인은 c2다.
 
 const STORAGE_KEY = 'muhan:eventLog:hiddenChannels:v1'
 
@@ -41,7 +42,7 @@ const STREAM_TEXTS = [
   '### 다온님이 나가셨습니다.',
   '[잡담] 나래: 둘째 잡담',
   '나래가 당신에게 "귓속 이야기"라고 이야기합니다.',
-  'world:presence',
+  '나래님이 도착하였습니다.',
 ]
 
 const COMBAT: ServerEvent = {
@@ -55,11 +56,13 @@ const COMBAT: ServerEvent = {
   died: false,
   attacks: [],
 }
+const COMBAT_TEXT = '[전투] 당신 → 생쥐 · 피해 5'
 
 function renderEntered() {
   const socket = makeFakeSocket()
   const view = render(<App socketFactory={() => socket} />)
   driveToEntered(socket)
+  openExtraInputs()
   return { socket, unmount: view.unmount }
 }
 
@@ -70,8 +73,7 @@ function renderWithStream() {
   return rendered
 }
 
-const eventLog = () => screen.getByRole('list', { name: '이벤트 로그' })
-const combatLog = () => screen.getByRole('log', { name: '전투 로그' })
+const gameLog = () => screen.getByRole('log', { name: '기록' })
 const rowTexts = (list: HTMLElement) =>
   within(list)
     .queryAllByRole('listitem')
@@ -80,37 +82,35 @@ const channelGroup = () => screen.getByRole('group', { name: '채널 표시' })
 const checkbox = (name: string) => within(channelGroup()).getByRole('checkbox', { name })
 
 describe('App 채널 표시 필터', () => {
-  it('기본은 모두 켜져 있어 채팅·공지·게임 줄이 모두 이벤트 로그에 보인다', () => {
+  it('기본은 모두 켜져 있어 채팅·공지·게임 줄이 모두 로그에 보인다', () => {
     renderWithStream()
 
     const boxes = within(channelGroup()).getAllByRole('checkbox')
     expect(boxes).toHaveLength(11)
     for (const box of boxes) expect(box).toBeChecked()
-    for (const text of STREAM_TEXTS) expect(eventLog()).toHaveTextContent(text)
+    for (const text of STREAM_TEXTS) expect(gameLog()).toHaveTextContent(text)
   })
 
-  it('체크박스 묶음은 전투 로그와 이벤트 로그 사이에 온다', () => {
+  it('체크박스 묶음은 로그 뒤에 온다', () => {
     renderEntered()
 
     const group = channelGroup()
     const following = Node.DOCUMENT_POSITION_FOLLOWING
-    expect(combatLog().compareDocumentPosition(group) & following).toBeTruthy()
-    expect(group.compareDocumentPosition(eventLog()) & following).toBeTruthy()
+    expect(gameLog().compareDocumentPosition(group) & following).toBeTruthy()
   })
 
-  it('잡담을 끄면 잡담 줄만 빠지고 나머지 줄과 전투 로그는 그대로다', async () => {
+  it('잡담을 끄면 잡담 줄만 빠지고 나머지 줄과 전투 줄은 그대로다', async () => {
     const user = userEvent.setup()
     renderWithStream()
-    const before = rowTexts(eventLog())
-    const combatBefore = rowTexts(combatLog())
-    expect(combatBefore).toHaveLength(1)
+    const before = rowTexts(gameLog())
+    expect(before.at(-1)).toContain(COMBAT_TEXT)
 
     await user.click(checkbox('잡담'))
 
     const withoutBroadcast = before.filter((text) => !text.includes('[잡담]'))
     expect(withoutBroadcast).toHaveLength(before.length - 2)
-    expect(rowTexts(eventLog())).toEqual(withoutBroadcast)
-    expect(rowTexts(combatLog())).toEqual(combatBefore)
+    expect(rowTexts(gameLog())).toEqual(withoutBroadcast)
+    expect(rowTexts(gameLog()).at(-1)).toContain(COMBAT_TEXT)
   })
 
   it('잡담을 꺼도 새로 온 타인 줄만 숨고 본인이 보낸 줄은 보인다(D5)', async () => {
@@ -121,21 +121,21 @@ describe('App 채널 표시 필터', () => {
     emit(socket, said('broadcast', '남의 새 잡담'))
     emit(socket, said('broadcast', '내가 보낸 잡담', 'c1'))
 
-    expect(eventLog()).not.toHaveTextContent('남의 새 잡담')
-    expect(rowTexts(eventLog()).at(-1)).toContain('[잡담] 용사: 내가 보낸 잡담')
+    expect(gameLog()).not.toHaveTextContent('남의 새 잡담')
+    expect(rowTexts(gameLog()).at(-1)).toContain('[잡담] 용사: 내가 보낸 잡담')
   })
 
   it('다시 켜면 숨긴 줄이 수신 순서의 원래 자리로 돌아온다', async () => {
     const user = userEvent.setup()
     const { socket } = renderWithStream()
-    const before = rowTexts(eventLog())
+    const before = rowTexts(gameLog())
 
     await user.click(checkbox('잡담'))
     emit(socket, said('broadcast', '꺼 둔 동안 온 잡담'))
     emit(socket, said('broadcast', '내가 보낸 잡담', 'c1'))
     await user.click(checkbox('잡담'))
 
-    const after = rowTexts(eventLog())
+    const after = rowTexts(gameLog())
     expect(after.slice(0, before.length)).toEqual(before)
     expect(after.slice(before.length)).toEqual([
       expect.stringContaining('꺼 둔 동안 온 잡담'),
@@ -156,11 +156,11 @@ describe('App 채널 표시 필터', () => {
 
     expect(checkbox('잡담')).not.toBeChecked()
     expect(checkbox('말')).toBeChecked()
-    expect(eventLog()).not.toHaveTextContent('[잡담]')
-    expect(eventLog()).toHaveTextContent('[말] 나래: 방에서 하는 말')
+    expect(gameLog()).not.toHaveTextContent('[잡담]')
+    expect(gameLog()).toHaveTextContent('[말] 나래: 방에서 하는 말')
   })
 
-  it('연결이 끊겨도 채널을 끄고 켤 수 있고 이벤트 로그와 저장소에 반영된다', async () => {
+  it('연결이 끊겨도 채널을 끄고 켤 수 있고 로그와 저장소에 반영된다', async () => {
     const user = userEvent.setup()
     const { socket } = renderWithStream()
     act(() => socket.onclose?.(new CloseEvent('close')))
@@ -168,18 +168,18 @@ describe('App 채널 표시 필터', () => {
     const actionBar = screen.getByRole('group', { name: '행동' })
     for (const button of within(actionBar).getAllByRole('button')) expect(button).toBeDisabled()
     for (const box of within(channelGroup()).getAllByRole('checkbox')) expect(box).toBeEnabled()
-    const before = rowTexts(eventLog())
+    const before = rowTexts(gameLog())
 
     await user.click(checkbox('잡담'))
     const withoutBroadcast = before.filter((text) => !text.includes('[잡담]'))
     expect(withoutBroadcast).toHaveLength(before.length - 2)
-    expect(rowTexts(eventLog())).toEqual(withoutBroadcast)
+    expect(rowTexts(gameLog())).toEqual(withoutBroadcast)
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')).toEqual({
       hidden: ['broadcast'],
     })
 
     await user.click(checkbox('잡담'))
-    expect(rowTexts(eventLog())).toEqual(before)
+    expect(rowTexts(gameLog())).toEqual(before)
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')).toEqual({ hidden: [] })
   })
 
@@ -189,14 +189,14 @@ describe('App 채널 표시 필터', () => {
     renderWithStream()
 
     for (const box of screen.getAllByRole('checkbox')) expect(box).toBeChecked()
-    for (const text of STREAM_TEXTS) expect(eventLog()).toHaveTextContent(text)
+    for (const text of STREAM_TEXTS) expect(gameLog()).toHaveTextContent(text)
   })
 
   it('공지를 끈 상태에서도 mail:composing으로 편지 쓰기 composer가 열린다', async () => {
     const user = userEvent.setup()
     const { socket } = renderWithStream()
     await user.click(checkbox('공지'))
-    expect(eventLog()).not.toHaveTextContent('### 다온님이 나가셨습니다.')
+    expect(gameLog()).not.toHaveTextContent('### 다온님이 나가셨습니다.')
     expect(screen.getByLabelText('명령')).toHaveAttribute('placeholder', '')
 
     emit(socket, { type: 'mail:composing', recipient: '철수' })

@@ -56,7 +56,7 @@
 
 - 상한·금지 문자 위반은 스키마 단계 `bad_payload`다. 정상 클라이언트는 로컬 거부로 이런 프레임을 보내지 않는다.
 - 라이브 월드에 등록되지 않은 연결은 `error{internal}`이다(options 핸들러 선례).
-- `alias:table`은 본인 요청의 성공 응답이라 일시 오류 배너를 지운다(`CLEARS_TRANSIENT_ERROR`). 전투 로그 필터에서는 비전투 이벤트다.
+- `alias:table`은 본인 요청의 성공 응답이라 일시 오류 배너를 지운다(`CLEARS_TRANSIENT_ERROR`). 전투 탭 분류표(`combatLogFilter.ts`)에서는 비전투 이벤트다.
 - 명령 3종·이벤트 1종을 더하면서 `PROTOCOL_VERSION`을 50으로 올렸다. 병행 토픽과 번호가 겹치면 나중에 병합하는 쪽이 develop을 병합한 뒤 develop + 1로 다시 매긴다([`transport-protocol.md`](transport-protocol.md)).
 
 ### 저장

@@ -126,7 +126,7 @@ info:result { action: 'welcome', lines: string[≤200] (각 ≤200자) }
 
 - `describeInfoEvent`가 두 결과를 `event.lines.join('\n')` 한 행으로 그린다. `info:result`는 이미 pre-wrap 행이라 탭·줄 끝 공백·빈 줄이 보존된다. 탭 폭은 브라우저 기본 `tab-size` 8로, 원본 터미널 탭 정지와 같다.
 - 페이지 넘김 프롬프트와 `.` 중단 경로가 없다. 결과 1건 = 로그 한 행이다.
-- 새 이벤트 type이 없어 `EventLog`·오류 해제·전투 로그 표는 바뀌지 않는다.
+- 새 이벤트 type이 없어 `GameLogRow`·오류 해제·전투 탭 분류표는 바뀌지 않는다.
 
 ## 원본과의 알려진 차이
 

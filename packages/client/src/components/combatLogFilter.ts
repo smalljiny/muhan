@@ -1,12 +1,12 @@
-// 전투 로그 판별 — 수신 이벤트가 전투 로그 패널 대상인지 가리는 순수 함수(스펙 G5).
-// - 대상은 전투·주문 28타입(combat:attacked·combat:round·combat:observed·combat:aggro·combat:drainObserved·combat:flee·
+// 전투 줄 판별 — 수신 이벤트가 로그의 전투 탭 대상인지 가리는 순수 함수(스펙 G5).
+// - 대상은 전투·주문 타입(combat:attacked·combat:round·combat:observed·combat:aggro·combat:drainObserved·combat:flee·
 //   combat:upDmgResult·combat:upDmgObserved·combat:upDmgExpired·skill:selfBuffResult·
 //   skill:selfBuffObserved·skill:selfBuffExpired·skill:meleeResult·skill:meleeReceived·
 //   skill:meleeObserved·combat:pvpAttacked·combat:pvpReceived·
 //   combat:pvpObserved·magic:cast·magic:received·magic:observed·magic:debuffObserved·magic:buffReceived·
 //   magic:buffObserved·magic:pvpReceived·magic:pvpObserved·magic:debuffReceived·world:unveiled)이다.
 //   대기 공유 기술 skill:turnCooldownResult·skill:turnCooldownObserved도 대상이다(turn-cooldown-skills).
-//   나머지는 이벤트 로그에 남는다.
+//   나머지는 전투 탭에 보이지 않는다.
 // - 분류표를 Record<ServerEvent['type'], boolean>으로 선언해, shared 프로토콜에 이벤트 타입이 추가되면
 //   분류하지 않은 키가 컴파일 오류로 드러나게 한다(errorLifetime.ts 선례).
 // - shared/protocol의 타입만 import한다 — wsClient.ts를 import하지 않아 클라 모듈 사이에 새 순환을 만들지
@@ -79,12 +79,12 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'world:presence': false,
   'world:hid': false,
   'world:hideObserved': false,
-  // 검색·추적 본인 결과·관찰자 통지 — 비전투 탐색이라 이벤트 로그에 남는다(world:hid 선례, #344).
+  // 검색·추적 본인 결과·관찰자 통지 — 비전투 탐색이라 전투 탭에 넣지 않는다(world:hid 선례, #344).
   'world:searched': false,
   'world:searchObserved': false,
   'world:tracked': false,
   'world:trackObserved': false,
-  // 엿봐·훔쳐 본인 결과·대상 통지·관찰자 통지 — 비전투 도둑 기술이라 이벤트 로그에 남는다(world:hid 선례, #344).
+  // 엿봐·훔쳐 본인 결과·대상 통지·관찰자 통지 — 비전투 도둑 기술이라 전투 탭에 넣지 않는다(world:hid 선례, #344).
   'world:peeked': false,
   'world:peekNoticed': false,
   'world:peekObserved': false,
@@ -109,11 +109,11 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'merchant:result': false,
   'merchant:observed': false,
   'info:result': false,
-  // 다른 플레이어의 봐 통지 — 전투가 아닌 관찰 문장이라 이벤트 로그에 남는다.
+  // 다른 플레이어의 봐 통지 — 전투가 아닌 관찰 문장이라 전투 탭에 넣지 않는다.
   'info:observed': false,
   'world:stealthFailed': false,
   'chat:said': false,
-  // 외침 전파·이야기·듣기거부 — 전투가 아닌 채팅 통지라 이벤트 로그에 남는다.
+  // 외침 전파·이야기·듣기거부 — 전투가 아닌 채팅 통지라 전투 탭에 넣지 않는다.
   'chat:yellEchoed': false,
   'chat:tellSent': false,
   'chat:told': false,
@@ -123,7 +123,7 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'chat:notice': false,
   'progress:trained': false,
   'progress:studied': false,
-  // 전수 결과 세 종 — 전투가 아닌 학습 통지라 이벤트 로그에 남는다.
+  // 전수 결과 세 종 — 전투가 아닌 학습 통지라 전투 탭에 넣지 않는다.
   'progress:taught': false,
   'progress:learned': false,
   'progress:teachObserved': false,
@@ -186,11 +186,11 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'item:giveObserved': false,
   // 스탯 스냅샷은 스탯 패널이 그린다(로그 줄 없음).
   'character:stats': false,
-  // 본인 설정 목록·해제 결과 — 비전투 본인 조작 결과라 이벤트 로그에 남는다(world:hid 선례, #198).
+  // 본인 설정 목록·해제 결과 — 비전투 본인 조작 결과라 전투 탭에 넣지 않는다(world:hid 선례, #198).
   'character:options': false,
   'alias:table': false,
   'character:optionCleared': false,
-  // 본인 설정 결과·작별·저장 완료 — 비전투 본인 조작 결과라 이벤트 로그에 남는다(account-environment-commands).
+  // 본인 설정 결과·작별·저장 완료 — 비전투 본인 조작 결과라 전투 탭에 넣지 않는다(account-environment-commands).
   'character:optionSet': false,
   'session:farewell': false,
   'character:saved': false,
@@ -199,27 +199,27 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'mail:letters': false,
   'mail:deleted': false,
   'mail:waiting': false,
-  // 추종·그룹 결과·그룹말·통지는 전투가 아니라 이벤트 로그에 남는다.
+  // 추종·그룹 결과·그룹말·통지는 전투가 아니라 전투 탭에 넣지 않는다.
   'group:followed': false,
   'group:lost': false,
   'group:members': false,
   'group:said': false,
   'group:notice': false,
-  // 패거리 대화 단계·결과·통지·목록은 전투가 아니라 이벤트 로그에 남는다.
+  // 패거리 대화 단계·결과·통지·목록은 전투가 아니라 전투 탭에 넣지 않는다.
   'family:composing': false,
   'family:result': false,
   'family:notice': false,
   'family:listing': false,
   'family:said': false,
   'family:newsShown': false,
-  // 결혼 결과·통지·사랑말은 전투가 아니라 이벤트 로그에 남는다.
+  // 결혼 결과·통지·사랑말은 전투가 아니라 전투 탭에 넣지 않는다.
   'marriage:result': false,
   'marriage:notice': false,
   'marriage:said': false,
-  // 임무 완료와 이미 완료한 임무 안내는 처치에서 와도 전투가 아니라 이벤트 로그에 남는다.
+  // 임무 완료와 이미 완료한 임무 안내는 처치에서 와도 전투가 아니라 전투 탭에 넣지 않는다.
   'quest:completed': false,
   'quest:alreadyCompleted': false,
-  // 게시판 목록·쓰기 허락·등록·글·삭제·관찰 통지는 전투가 아니라 이벤트 로그에 남는다.
+  // 게시판 목록·쓰기 허락·등록·글·삭제·관찰 통지는 전투가 아니라 전투 탭에 넣지 않는다.
   'board:listing': false,
   'board:composing': false,
   'board:posted': false,
@@ -228,7 +228,7 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'board:observed': false,
 }
 
-/** 이 이벤트가 전투 로그 패널에 그릴 대상인지 판정한다. */
+/** 이 이벤트가 로그의 전투 탭에 그릴 대상인지 판정한다. */
 export function isCombatLogEvent(event: ServerEvent): boolean {
   return COMBAT_LOG_TYPES[event.type]
 }

@@ -42,7 +42,7 @@ test.beforeEach(async ({ page }) => {
 
 test('패거리가입: 목록과 질문이 보이고, 두목이 없으면 이름 줄에서 끝난다', async ({ page }) => {
   const commandInput = page.getByLabel('명령')
-  const rows = page.getByRole('list', { name: '이벤트 로그' }).getByRole('listitem')
+  const log = page.getByRole('log', { name: '기록' })
 
   await test.step('접속 → 캐릭터 선택 → ready', async () => {
     await enterAsSeedCharacter(page)
@@ -50,14 +50,14 @@ test('패거리가입: 목록과 질문이 보이고, 두목이 없으면 이름
 
   await test.step('모든패거리 → 심은 패거리와 두목이 목록에 보인다', async () => {
     await submitLine(page, '모든패거리')
-    const listing = rows.filter({ hasText: 'family:listing' })
+    const listing = log.locator('li[data-event-type="family:listing"]')
     await expect(listing).toContainText(/낭인\s+부재두목/, { timeout: HANDSHAKE_TIMEOUT })
     await expect(listing).toContainText('총 1 개의 패거리가 활동중에 있습니다.')
   })
 
   await test.step('패거리가입 → 목록과 질문이 보이고 입력란이 이름을 기다린다', async () => {
     await submitLine(page, '패거리가입')
-    const composing = rows.filter({ hasText: 'family:composing' })
+    const composing = log.locator('li[data-event-type="family:composing"]')
     await expect(composing).toContainText(/낭인\s+부재두목/, { timeout: HANDSHAKE_TIMEOUT })
     await expect(composing).toContainText('당신은 어떤 패거리에 가입을 원하십니까?')
     await expect(commandInput).toHaveAttribute('placeholder', /패거리의 이름을 입력해 주십시요\./)

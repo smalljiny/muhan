@@ -1,0 +1,60 @@
+/* 추가 입력 안의 한 줄짜리 폼. */
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-button-gap) 10px;
+}
+
+.form label {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.lead {
+  min-width: 60px;
+}
+
+.field {
+  min-height: var(--size-button-height);
+  flex: 1 1 120px;
+  min-width: 0;
+}
+
+.short {
+  width: 120px;
+  min-height: var(--size-button-height);
+}
+
+.error,
+.guide {
+  flex: 1 0 100%;
+  font-size: var(--font-size-small);
+}
+
+.error {
+  color: var(--color-danger);
+}
+
+.guide {
+  color: var(--color-action);
+}
+
+.channels label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend {
+  padding: 0 6px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+@media (max-width: 1080px) {
+  .channels label {
+    min-width: 44px;
+    min-height: var(--size-button-height-mobile);
+  }
+}

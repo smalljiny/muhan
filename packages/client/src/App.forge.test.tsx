@@ -12,7 +12,7 @@ import type { SocketLike } from './transport/wsClient'
 // 입력란 줄은 명령 해석·줄임말 펼치기·명령 대기열을 거치지 않고 composer 대장간 갈래로 가며, 확인 줄에서
 // forge:make 하나로 나간다. 단계 질문은 입력란 hint, 재질문·취소는 배너(alert)다.
 
-// command7.c:714·:929 — 종류 질문은 이벤트 로그에만 나온다.
+// command7.c:714·:929 — 종류 질문은 로그에만 나온다.
 const KIND_PROMPT = '어떤 종류의 무기를 원하십니까? 1. 도 2. 검 3. 봉 4. 창 5. 궁 ?'
 // command7.c:734-735
 const MATERIAL_HINT =

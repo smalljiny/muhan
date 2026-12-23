@@ -137,7 +137,7 @@ info:result 봐    creature.spouse?: 이름
 ```
 
 - 빈 `target`과 빈 `text`를 받는다. 결혼식장·나이·기혼 판정이 인자 없음보다 먼저다.
-- 이벤트 셋은 상태 이벤트라 `correlationId`가 없다. `marriage:result`만 일시 오류 표시를 지운다. 전투 로그에는 남지 않는다.
+- 이벤트 셋은 상태 이벤트라 `correlationId`가 없다. `marriage:result`만 일시 오류 표시를 지운다. 로그의 전투 탭에는 보이지 않는다.
 - 스트림 채널은 `marriage:said`가 `사랑말`(`marriage`), 나머지는 `game`이다([`social-chat-ui.md`](social-chat-ui.md)).
 
 ### 공지 송신
