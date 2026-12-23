@@ -103,20 +103,21 @@ git diff --name-only "$MB" -- data packages | grep -vE '\.(test|testutil)\.tsx?$
   Refs #354
   ```
 
-### [ ] Story 3: 주석의 담당 표기를 바로잡는다
+### [x] Story 3: 주석의 담당 표기를 바로잡는다
 
 - **Type**: refactor
 - **Goal**: 위임 목록과 DM 투명의 담당 이슈가 실제와 맞는다(G3, 스펙 §3.3).
 - **Tasks**:
-  - [ ] T3.1 — Add the studied event to the delegation comment
+  - [x] T3.1 — Add the studied event to the delegation comment
     - `packages/client/src/components/describeEvent.ts`의 머리 주석을 고친다.
-  - [ ] T3.2 — Point the remaining DM invisibility work to issue 206
+  - [x] T3.2 — Point the remaining DM invisibility work to issue 206
     - 스펙 §3.3 표의 서버 파일 주석과 사례 이름을 고친다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `grep -n 'progress:studied' packages/client/src/components/describeEvent.ts` 출력이 1줄 이상이다(exit 0)
-  - [ ] `grep -rln '#129' packages/server/src packages/client/src packages/shared/src --include='*.ts'` 출력이 `packages/server/src/ws/pvpSpellLiveWorld.integration.test.ts` 한 줄이다(exit 0, 광원·실명을 가리킨다)
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `grep -n 'progress:studied' packages/client/src/components/describeEvent.ts` 출력이 1줄 이상이다(exit 0)
+  - [x] `grep -rln '#129' packages/server/src packages/client/src packages/shared/src --include='*.ts'` 출력이 `packages/server/src/ws/pvpSpellLiveWorld.integration.test.ts` 한 줄이다(exit 0, 광원·실명을 가리킨다)
+  - [x] P-F·P-L 통과
+- **Done**: c03a29cbacbf8b7fd0ff44729c698ba55be6ff15
 - **Commit**: `refactor(server): DM 투명의 남은 일을 맡는 이슈를 바로 적는다`
   ```
   광원과 실명만 다룬 이슈가 아직 담당으로 적혀 있었다. 이벤트 문구의

@@ -1,6 +1,6 @@
 # 소셜 채팅 — 감정표현과 전 서버 공지 (E7 토픽 2)
 
-> 에픽 #37 "E7: 소셜·채널"의 두 번째 토픽이 만든 기준 문서다. 원본 `action` 명령(감정표현 동사 40개)과 포트에 이미 있는 기능이 원본에서 내는 전 서버 공지(입장·퇴장·사망·레벨 상승·초인 승급)를 다룬다. 와이어는 `chat:action`(명령), `chat:acted`·`chat:notice`(이벤트)이고 현재 `PROTOCOL_VERSION`은 49다. 첫 토픽(방·전역 채팅과 이야기)은 [`freechat-permission-seam.md`](freechat-permission-seam.md)와 [`transport-protocol.md`](transport-protocol.md)가 담당한다.
+> 에픽 #37 "E7: 소셜·채널"의 두 번째 토픽이 만든 기준 문서다. 원본 `action` 명령(감정표현 동사 40개)과 포트에 이미 있는 기능이 원본에서 내는 전 서버 공지(입장·퇴장·사망·레벨 상승·초인 승급)를 다룬다. 와이어는 `chat:action`(명령), `chat:acted`·`chat:notice`(이벤트)다. 현재 프로토콜 번호는 [`transport-protocol.md`](transport-protocol.md)에만 적는다. 첫 토픽(방·전역 채팅과 이야기)은 [`freechat-permission-seam.md`](freechat-permission-seam.md)와 [`transport-protocol.md`](transport-protocol.md)가 담당한다.
 
 ## 개요
 
@@ -134,7 +134,7 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 
 - 이름 필드에는 `containsForbiddenNameChars`, `modifier`·몬스터 이름에는 `containsForbiddenChatChars` refine을 건다.
 - **옛 `chat:emote` 프레임은 `unknown_type`으로 거부된다.** 라우터가 명령 레지스트리 조회를 먼저 하고 레지스트리에 그 type이 없어서다(스키마 단계 `bad_payload`가 아니다). 감정표현 핸들러는 `deps.cast` 블록에서 등록하므로 `deps.cast`가 없으면 `chat:action`도 `unknown_type`이다.
-- **`PROTOCOL_VERSION`은 49다.** `chat:emote` 삭제와 `chat:said.channel` 축소는 하위 비호환이라 올렸다. 번호 규칙(D17)은 병합 직전 develop의 `PROTOCOL_VERSION` + 1이다. 병행 토픽 class-self-buff-skills(PR #333, v48)가 먼저 병합되어 이 토픽은 48 → 49로 다시 매겼다. 와이어를 바꾸는 병행 토픽과 겹치면 나중에 병합하는 쪽이 develop을 병합한 뒤 `version.ts`·`version.test.ts`·`index.test.ts`·`transport-protocol.md`·이 문서·스키마 테스트 단언을 다시 맞춘다.
+- **이 토픽은 `PROTOCOL_VERSION`을 49로 올렸다.** `chat:emote` 삭제와 `chat:said.channel` 축소가 하위 비호환이기 때문이다. 번호 규칙(D17)은 병합 직전 develop의 `PROTOCOL_VERSION` + 1이다. 병행 토픽 class-self-buff-skills(PR #333, v48)가 먼저 병합되어 이 토픽은 48 → 49로 다시 매겼다. 와이어를 바꾸는 병행 토픽과 겹치면 나중에 병합하는 쪽이 develop을 병합한 뒤 `version.ts`·`version.test.ts`·`index.test.ts`·`transport-protocol.md`·이 문서·스키마 테스트 단언을 다시 맞춘다.
 
 ## 결정
 
