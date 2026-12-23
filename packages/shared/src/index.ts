@@ -141,6 +141,9 @@ export {
 // EUC-KR 바이트 strcmp와 같은 부호를 내는 이름 비교(D1·D3·D10). 서버·클라이언트가 함께 쓴다.
 export { compareEucKr, eucKrKey } from './naming/eucKrCollation.js'
 
+// 앞말의 받침으로 조사를 고른다. 서버·클라이언트·프로토콜 문구가 함께 쓴다.
+export { josaFor, withJosa, type JosaPair } from './naming/josa.js'
+
 export { emptySpellStore, isKnown, setKnown, SPELL_STORE_BYTES } from './magic/spellStore.js'
 export {
   NON_CAST_BUFF_DUR,
