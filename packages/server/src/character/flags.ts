@@ -5,7 +5,7 @@ import { projectResistFlags, projectBuffFlags } from '../magic/buffEffects.js'
 import { projectPersonalityFlags } from './personalityFlags.js'
 
 /**
- * character/flags — 캐릭터 P-flag hex의 **합성 계층**. 영속 필드(statusEffects·buffs·upDmg·성격 플래그 5종)에서
+ * character/flags — 캐릭터 P-flag hex의 **합성 계층**. 영속 필드(statusEffects·buffs·upDmg·selfBuffs·성격 플래그 5종)에서
  * 파생된 네 변환 결과를 OR해 소비측이 F_ISSET로 읽는 단일 16자 hex를 만든다.
  *
  * ## 왜 합성인가 — raw flags 영속 필드를 두지 않는다
@@ -36,7 +36,7 @@ import { projectPersonalityFlags } from './personalityFlags.js'
  * |---|---|---|
  * | `projectStatusFlags` | `statusEffects` | PPOISN(16)·PDISEA(41)·PBLIND(42)·PFEARS(43)·PSILNC(44) |
  * | `projectResistFlags` | `buffs`(저항 4주문) | PRFIRE(30)·PRMAGI(32)·PRCOLD(36)·PSSHLD(38) |
- * | `projectBuffFlags` | `buffs`(타이머 10주문)·`upDmg` | PBLESS(0)·PINVIS(2)·PPROTE(8)·PLIGHT(17)·PDMAGI(20)·PDINVI(21)·PLEVIT(25)·PFLYSP(31)·PKNOWA(33)·PBRWAT(37)·PUPDMG(59) |
+ * | `projectBuffFlags` | `buffs`(타이머 10주문)·`upDmg`·`selfBuffs` | PBLESS(0)·PINVIS(2)·PPROTE(8)·PLIGHT(17)·PHASTE(19)·PDMAGI(20)·PDINVI(21)·PPRAYD(22)·PLEVIT(25)·PFLYSP(31)·PKNOWA(33)·PBRWAT(37)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)·PUPDMG(59) |
  * | `projectPersonalityFlags` | `hidden`·`dmInvisible`·`chaos`·`wimpy`·`family` | PHIDDN(1)·PDMINV(10)·PWIMPY(14)·PCHAOS(28)·PFAMIL(55) |
  *
  * PFEARS(43)·PSILNC(44)의 생산자는 `projectStatusFlags` 단독이다 — `magic/buffEffects.ts`의
@@ -52,7 +52,7 @@ import { projectPersonalityFlags } from './personalityFlags.js'
  * composeCharacterFlags — 캐릭터의 16자 P-flag hex를 반환한다.
  *
  * **스코프: 상태이상·저항·버프·성격 플래그 네 변환의 OR이다**(파티션 표). PUPDMG(59)는 버프 변환이
- * 활성 `upDmg`에서 세운다(#249).
+ * 활성 `upDmg`에서 세우고(#249), 자기 강화 다섯 비트는 활성 `selfBuffs`에서 세운다.
  *
  * 네 변환 모두 16자 폭에서 시작하고 `orFlags`가 8바이트를 고정 순회하므로 반환 폭은 항상 16자다
  * (고바이트 절단 없음 — PFEARS 43·PSILNC 44는 byte 5, PFAMIL 55는 byte 6에 안착).

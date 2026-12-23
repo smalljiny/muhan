@@ -17,7 +17,7 @@ import { kickChance, skillHitThreshold } from '../combat/meleeSkill.js'
 import { composeCharacterFlags } from '../character/flags.js'
 import { hasFlag } from '../world/door.js'
 import { RNOKIL, RSUVIV } from '../world/moveGates.js'
-import { skillAttacker } from './handlers/meleeSkillExecCommon.js'
+import { skillAttacker } from './handlers/skillExecCommon.js'
 import { waitFor } from './wsTestClient.testutil.js'
 import {
   enterAs,

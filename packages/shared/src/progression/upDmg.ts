@@ -38,8 +38,11 @@ export function isUpDmgActive(character: Pick<Character, 'upDmg'>, now: number):
   return until != null && now <= until
 }
 
-/** 효과를 끈 `upDmg` 값 — `until: null`, 대기(`readyAt`)는 입력 그대로. */
-export interface UpDmgOff {
+/**
+ * 효과를 끈 시한 기술 값 — `until: null`, 대기(`readyAt`)는 입력 그대로. 잠력격발(`upDmg`)과 자기 강화
+ * (`selfBuffs` 엔트리)가 함께 쓴다.
+ */
+export interface TimedSkillOff {
   readonly until: null
   readonly readyAt: number
 }
@@ -49,7 +52,7 @@ export interface UpDmgOff {
  * 아니라 `until: null` 대입이다 — `schema/character.ts`). 만료 정리·연마 해제·강등 해제는 기존 `upDmg`를,
  * 실패 확정은 새 대기(`{ readyAt: now + 240 }`)를 넘긴다. 입력은 변이하지 않는다.
  */
-export function upDmgEffectOff(upDmg: { readonly readyAt: number }): UpDmgOff {
+export function upDmgEffectOff(upDmg: { readonly readyAt: number }): TimedSkillOff {
   return { until: null, readyAt: upDmg.readyAt }
 }
 

@@ -24,7 +24,7 @@ import {
 import { BARBARIAN, THIEF } from '../combat/constants.js'
 import { playerSelfDice } from '../combat/attackStats.js'
 import { bashChance, skillHitThreshold } from '../combat/meleeSkill.js'
-import { skillAttacker } from './handlers/meleeSkillExecCommon.js'
+import { skillAttacker } from './handlers/skillExecCommon.js'
 import { F_CLR, F_ISSET, MBEFUD } from '../world/hexFlags.js'
 import { makeWeapon, types } from './handlers/meleeSkillCreature.testutil.js'
 import { CMD_ID } from './handlers/meleeSkill.testutil.js'

@@ -1,7 +1,7 @@
 import type { Character } from '../schema/character.js'
 import { effectiveStat, type StatModifier } from '../stats/effectiveStat.js'
 import { StatIndex, type StatKey } from '../stats/tables.js'
-import { upDmgEffectOff, type UpDmgOff } from './upDmg.js'
+import { upDmgEffectOff, type TimedSkillOff } from './upDmg.js'
 
 /**
  * progression/selfBuffs — 직업 자기 강화 기술 다섯 개(활보법 `haste`·신원법 `pray`·기공집결 `power`·
@@ -163,4 +163,5 @@ export function effectiveStatsAt(
  * 효과만 끈 새 엔트리 — `until`만 null로 두고 `readyAt`은 입력 값을 유지한다(끄기는 키 삭제가 아니라
  * `until: null` 대입이다). 입력은 변이하지 않는다.
  */
-export const selfBuffEffectOff: (entry: { readonly readyAt: number }) => UpDmgOff = upDmgEffectOff
+export const selfBuffEffectOff: (entry: { readonly readyAt: number }) => TimedSkillOff =
+  upDmgEffectOff

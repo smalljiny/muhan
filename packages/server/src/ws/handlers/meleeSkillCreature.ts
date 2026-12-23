@@ -2,9 +2,7 @@ import type { CreatureInstance, ServerEvent } from 'shared'
 import { projectRoomView } from '../../world/roomView.js'
 import { F_ISSET, MBEFUD, MENONL, MMALES, MMGONL, MUNKIL, PHIDDN } from '../../world/hexFlags.js'
 import type { PlayerCombatState } from '../../combat/playerState.js'
-import { applyCombatantDamage, toCombatant } from '../../combat/combatant.js'
-import { accumulateDamage, registerEnemy } from '../../combat/enmity.js'
-import { forgetCharmOnKill } from '../../combat/charmList.js'
+import { registerEnemy } from '../../combat/enmity.js'
 import { playerSelfDice } from '../../combat/attackStats.js'
 import { CARETAKER } from '../../combat/constants.js'
 import {
@@ -33,9 +31,7 @@ import {
 import { MELEE_SKILL_TEXT } from '../../combat/meleeSkillRules.js'
 import { applyDebuffToCreature } from '../../magic/castDebuff.js'
 import { realmGrowthAmount } from '../../magic/realmGrowth.js'
-import { notifyContributors } from '../notifyContributors.js'
 import { broadcastToObservers } from '../observerBroadcast.js'
-import { withOpenerAwards } from '../withOpenerAwards.js'
 import type { AttackHandlerDeps } from './combatHandlerDeps.js'
 import {
   buildMeleeObserved,
@@ -46,17 +42,17 @@ import {
 import {
   isMaleAttacker,
   registerSkillState,
-  rejectMeleeSkill,
+  rejectSkill,
   releaseSkillInvisibility,
   releaseSkillStealth,
-  respondMeleeSkill,
+  respondSkill,
   skillAttacker,
-  startMeleeSkill,
-  type MeleeSkillAttacker,
-  type PreparedMeleeSkill,
+  startSkill,
+  type SkillExecAttacker,
+  type PreparedSkill,
   type RegisteredSkillAttacker,
-  type SkillCommand,
-} from './meleeSkillExecCommon.js'
+} from './skillExecCommon.js'
+import { strikeCreature, type CreatureStrike } from './skillStrike.js'
 
 /**
  * 직업 전투 기술 몬스터 대상 실행 모듈(melee-attack-skills 스펙 §3.3).
@@ -64,7 +60,8 @@ import {
  * 사전 단계(`meleeSkill.ts`, 부작용 없음)를 모두 통과한 준비값을 받아 원본 순서대로 해제·전투상태 재조립·대기
  * 소모·무적 거부·적대 등록·굴림·피해·원장·혼동·처치·통지·되쓰기를 한다. 기술마다 순서가 섞이므로 실행 순서는
  * 단계 이름 표가 아니라 기술별 함수 표 `CREATURE_FLOWS`로 두고, 공격자 쪽 공통
- * 단계(해제·재조립·거부·응답)는 `meleeSkillExecCommon.ts`에 두어 사람 대상 실행(`meleeSkillPlayer.ts`)과 공유한다.
+ * 단계(해제·재조립·거부·응답)는 `skillExecCommon.ts`에 두어 사람 대상 실행(`meleeSkillPlayer.ts`)·대기 공유
+ * 기술(`turnCooldownSkill.ts`)과 공유한다. 피해·처치 단계 `strikeCreature`는 `skillStrike.ts`에 있다.
  *
  * | 기술 | 실행 순서 | 원본 |
  * |---|---|---|
@@ -86,17 +83,8 @@ import {
  */
 
 /** 몬스터 대상 준비값. */
-export interface PreparedCreatureMeleeSkill extends PreparedMeleeSkill {
+export interface PreparedCreatureMeleeSkill extends PreparedSkill {
   readonly creature: CreatureInstance
-}
-
-/**
- * 굴림까지 간 판정. `damage`는 피해를 주는 명중에만 있다 — `amount`는 운영진 상한 뒤 실제로 깎을 값, `ledger`는
- * 원장 `m`(원본 순서의 상한 전 값). 교란 성공은 `succeeded`여도 피해가 없어 `damage`가 없다.
- */
-export interface CreatureStrike {
-  readonly succeeded: boolean
-  readonly damage?: { readonly amount: number; readonly ledger: number }
 }
 
 /** 기술 흐름의 결과 — 실행 단계 거부 문구이거나, 등록을 마친 공격자와 굴림 판정. */
@@ -106,7 +94,7 @@ type FlowResult =
 
 type CreatureFlow = (
   deps: AttackHandlerDeps,
-  attacker: MeleeSkillAttacker,
+  attacker: SkillExecAttacker,
   creature: CreatureInstance,
 ) => FlowResult
 
@@ -261,30 +249,9 @@ const kick: CreatureFlow = (deps, attacker, creature) => {
 /** 기술별 실행 순서(스펙 §3.3 표). */
 const CREATURE_FLOWS: Readonly<Record<MeleeSkill, CreatureFlow>> = { backstab, circle, bash, kick }
 
-/** 피해 적용 → (처치면) 매혹 정리·사망 seam·기여자 통지. 처치했으면 true. 피해 없는 판정(빗맞음·교란)은 건너뛴다. */
-export function strikeCreature<C extends SkillCommand>(
-  deps: AttackHandlerDeps,
-  attacker: RegisteredSkillAttacker<C>,
-  creature: CreatureInstance,
-  strike: CreatureStrike,
-): boolean {
-  if (strike.damage === undefined) return false
-  const { actor, room, now } = attacker.prepared
-  accumulateDamage(deps.ledgers.for(creature.instanceId), actor.characterId, strike.damage.ledger)
-  applyCombatantDamage(toCombatant(creature), strike.damage.amount)
-  if (creature.hpcur >= 1) return false
-  // 오프너 범위 수집기를 사망 seam 한 번에만 켠다 — 기여자 수령자를 `end()` 전에 복사한다.
-  const { awardedIds } = withOpenerAwards(deps, () => {
-    forgetCharmOnKill(attacker.state, creature)
-    deps.fireCreatureDeath(creature, room, now)
-  })
-  notifyContributors(deps, awardedIds, actor.characterId, now)
-  return true
-}
-
 /**
  * 기습·맹공의 무기 숙련 성장 통지(command7.c:488-499, command8.c:646-658) — 양은 원장 `m`으로 계산한다.
- * `strikeCreature`는 성장이 없는 대기 공유 기술도 쓰므로 그 안에 두지 않는다.
+ * `strikeCreature`(`skillStrike.ts`)는 성장이 없는 대기 공유 기술도 쓰므로 그 안에 두지 않는다.
  */
 function notifyWeaponGrowth(
   deps: AttackHandlerDeps,
@@ -308,9 +275,9 @@ export function executeCreatureMeleeSkill(
 ): ServerEvent | readonly ServerEvent[] {
   const { creature, command, actor, room } = prepared
   const { skill } = command
-  const started = startMeleeSkill(prepared)
+  const started = startSkill(prepared)
   const result = CREATURE_FLOWS[skill](deps, started, creature)
-  if ('rejected' in result) return rejectMeleeSkill(started, result.rejected)
+  if ('rejected' in result) return rejectSkill(started, result.rejected)
   const { attacker, strike } = result
 
   notifyWeaponGrowth(deps, attacker, creature, strike)
@@ -330,5 +297,5 @@ export function executeCreatureMeleeSkill(
   const tail: ServerEvent[] = died
     ? [{ type: 'world:room', ...projectRoomView(room, deps, actor.characterId) }]
     : []
-  return respondMeleeSkill(deps, attacker, buildMeleeResult(skill, target, outcome), tail)
+  return respondSkill(deps, attacker, buildMeleeResult(skill, target, outcome), tail)
 }
