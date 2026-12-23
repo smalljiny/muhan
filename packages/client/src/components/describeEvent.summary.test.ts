@@ -53,13 +53,13 @@ function trained(overrides: Partial<ProgressTrainedEvent> = {}): ProgressTrained
 }
 
 describe('describeEvent combat:attacked', () => {
-  it('명중이면 "[전투] 당신 → <대상> · 피해 <damage>"로 요약한다', () => {
-    expect(describeEvent(attacked())).toBe('[전투] 당신 → 생쥐 · 피해 5')
+  it('명중이면 "당신 → <대상> · 피해 <damage>"로 요약한다', () => {
+    expect(describeEvent(attacked())).toBe('당신 → 생쥐 · 피해 5')
   })
 
   it('치명타면 피해 뒤에 "치명"을 붙인다', () => {
     expect(describeEvent(attacked({ critical: true, attacks: [strike({ critical: true })] }))).toBe(
-      '[전투] 당신 → 생쥐 · 피해 5 치명',
+      '당신 → 생쥐 · 피해 5 치명',
     )
   })
 
@@ -68,26 +68,26 @@ describe('describeEvent combat:attacked', () => {
       describeEvent(
         attacked({ hit: false, damage: 0, attacks: [strike({ hit: false, damage: 0 })] }),
       ),
-    ).toBe('[전투] 당신 → 생쥐 · 빗나감')
+    ).toBe('당신 → 생쥐 · 빗나감')
   })
 
   it('타격 중 하나라도 무기를 떨구면 "무기 떨굼"을 붙인다', () => {
     expect(describeEvent(attacked({ attacks: [strike(), strike({ weaponDropped: true })] }))).toBe(
-      '[전투] 당신 → 생쥐 · 피해 5 · 무기 떨굼',
+      '당신 → 생쥐 · 피해 5 · 무기 떨굼',
     )
   })
 
   it('top-level fumble이면 "실수"를 붙인다', () => {
-    expect(describeEvent(attacked({ fumble: true }))).toBe('[전투] 당신 → 생쥐 · 피해 5 · 실수')
+    expect(describeEvent(attacked({ fumble: true }))).toBe('당신 → 생쥐 · 피해 5 · 실수')
   })
 
   it('대상이 죽으면 "처치"를 붙인다', () => {
-    expect(describeEvent(attacked({ died: true }))).toBe('[전투] 당신 → 생쥐 · 피해 5 · 처치')
+    expect(describeEvent(attacked({ died: true }))).toBe('당신 → 생쥐 · 피해 5 · 처치')
   })
 
   it('durabilityHit만으로는 아무 세그먼트도 붙이지 않는다', () => {
     expect(describeEvent(attacked({ attacks: [strike({ durabilityHit: true })] }))).toBe(
-      '[전투] 당신 → 생쥐 · 피해 5',
+      '당신 → 생쥐 · 피해 5',
     )
   })
 
@@ -100,7 +100,7 @@ describe('describeEvent combat:attacked', () => {
       attacks: [strike({ damage: 9, critical: true, weaponDropped: true })],
     })
 
-    expect(describeEvent(event)).toBe('[전투] 당신 → 생쥐 · 피해 9 치명 · 무기 떨굼 · 실수 · 처치')
+    expect(describeEvent(event)).toBe('당신 → 생쥐 · 피해 9 치명 · 무기 떨굼 · 실수 · 처치')
   })
 })
 

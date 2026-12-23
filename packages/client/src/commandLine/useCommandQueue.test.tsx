@@ -10,6 +10,8 @@ import { useCommandQueue } from './useCommandQueue'
 
 const THREE: AliasEntry[] = [{ name: 'ㅅ', body: '하나;둘;셋' }]
 
+const noop = () => {}
+
 interface Props {
   aliases: readonly AliasEntry[]
   active: boolean
@@ -17,7 +19,7 @@ interface Props {
 
 function setup(initial: Props) {
   const run = vi.fn<(line: string) => void>()
-  const hook = renderHook((props: Props) => useCommandQueue({ ...props, run }), {
+  const hook = renderHook((props: Props) => useCommandQueue({ ...props, onAccept: noop, run }), {
     initialProps: initial,
   })
   const submit = (line: string) =>
@@ -144,7 +146,12 @@ describe('useCommandQueue', () => {
     // 그 자리에서 타이머를 발화시켜 커밋과 정리 사이에 만료된 타이머를 재현한다.
     const hook = renderHook(
       (props: Props & { fire: boolean }) => {
-        const submit = useCommandQueue({ aliases: props.aliases, active: props.active, run })
+        const submit = useCommandQueue({
+          aliases: props.aliases,
+          active: props.active,
+          onAccept: noop,
+          run,
+        })
         useLayoutEffect(() => {
           if (props.fire) vi.advanceTimersByTime(100)
         }, [props.fire])

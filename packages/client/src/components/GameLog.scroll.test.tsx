@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { makeRoom, roomEvent } from '../test/roomFixtures.testutil'
+import { SERVER_EVENT_SAMPLES } from '../test/serverEventSamples.testutil'
 import type { LoggedEvent } from '../transport/wsClient'
 import { GameLog } from './GameLog'
 import type { ChatStreamChannel } from './streamChannel'
@@ -245,6 +246,62 @@ describe('GameLog 채널 표시와 스크롤', () => {
 
     rerender(<GameLog events={events} hidden={new Set()} />)
 
+    expect(gameLog().scrollTop).toBe(expected)
+  })
+})
+
+describe('GameLog 보이지 않는 이벤트', () => {
+  const stats = (seq: number): LoggedEvent => ({
+    seq,
+    event: SERVER_EVENT_SAMPLES['character:stats'],
+  })
+
+  it('줄이 없는 이벤트에는 자리를 지키고, 그 뒤 보이는 줄이 오면 바닥으로 간다', () => {
+    const initial = rows([1, 2, 3])
+    const { rerender } = render(<GameLog events={initial} />)
+    // 거리 = 100 - 30 - 50 = 20
+    const model: ScrollModel = { scrollHeight: 100, clientHeight: 50, scrollTop: 30 }
+    const setScrollTop = installScrollModel(gameLog(), model)
+
+    rerender(<GameLog events={[...initial, stats(4)]} />)
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(3)
+    expect(setScrollTop).not.toHaveBeenCalled()
+    expect(gameLog().scrollTop).toBe(30)
+
+    rerender(<GameLog events={[...initial, stats(4), aggro(5)]} />)
+
+    expect(gameLog().scrollTop).toBe(gameLog().scrollHeight)
+  })
+
+  it('상한에서 앞의 보이는 줄이 빠지고 뒤에 줄이 없는 이벤트가 붙으면 자리를 지킨다', () => {
+    const { rerender } = render(<GameLog events={rows([1, 2, 3])} />)
+    // 거리 = 100 - 30 - 50 = 20
+    const model: ScrollModel = { scrollHeight: 100, clientHeight: 50, scrollTop: 30 }
+    const setScrollTop = installScrollModel(gameLog(), model)
+
+    rerender(<GameLog events={[...rows([2, 3]), stats(4)]} />)
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+    expect(setScrollTop).not.toHaveBeenCalled()
+    expect(gameLog().scrollTop).toBe(30)
+  })
+})
+
+describe('GameLog 명령 줄과 스크롤', () => {
+  // 거리 = 100 - scrollTop - 50. 40px까지 따라간다.
+  it.each([
+    ['바닥이면 따라간다', 50, 100],
+    ['40px 위여도 따라간다', 10, 100],
+    ['40px보다 위로 올려 읽는 중이면 자리를 지킨다', 9, 9],
+  ])('%s', (_name, scrollTop, expected) => {
+    const events = rows([1, 2, 3])
+    const { rerender } = render(<GameLog events={events} commands={[]} />)
+    installScrollModel(gameLog(), { scrollHeight: 100, clientHeight: 50, scrollTop })
+
+    rerender(<GameLog events={events} commands={[{ seq: 4, text: '동' }]} />)
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(4)
     expect(gameLog().scrollTop).toBe(expected)
   })
 })

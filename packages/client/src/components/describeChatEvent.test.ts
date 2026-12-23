@@ -3,6 +3,7 @@ import type { ServerEvent } from 'shared/protocol'
 
 import { chatSaidParts, type ChatSaidEvent } from './chatSaidParts'
 import { describeChatEvent } from './describeChatEvent'
+import { logCategoryOf } from './logCategory'
 
 /**
  * 채팅 결과 문구(chat-channels-and-tell 스펙 D8) — 이야기 보냄·받음(c4:460-469), 인접 방 외침(c6:56-63),
@@ -55,7 +56,7 @@ describe('describeChatEvent — 듣기거부', () => {
   })
 })
 
-describe('chatSaidParts — 채널 머리말', () => {
+describe('chat:said — 채널은 분류 이름이 전한다', () => {
   const cases: ReadonlyArray<[ChatSaidEvent['channel'], string]> = [
     ['say', '말'],
     ['yell', '외침'],
@@ -64,7 +65,7 @@ describe('chatSaidParts — 채널 머리말', () => {
     ['cheer', '환호'],
   ]
 
-  it.each(cases)('%s 채널 머리말 — %s', (channel, label) => {
+  it.each(cases)('%s 채널의 분류 이름 — %s', (channel, label) => {
     const event: ChatSaidEvent = {
       type: 'chat:said',
       channel,
@@ -72,7 +73,8 @@ describe('chatSaidParts — 채널 머리말', () => {
       speakerName: '가람',
       text: '안녕',
     }
-    expect(chatSaidParts(event).label).toBe(label)
-    expect(describeChatEvent(event)).toBe(`[${label}] 가람: 안녕`)
+    expect(logCategoryOf(event, null).label).toBe(label)
+    expect(chatSaidParts(event)).toEqual({ speaker: '가람', text: '안녕' })
+    expect(describeChatEvent(event)).toBe('가람: 안녕')
   })
 })

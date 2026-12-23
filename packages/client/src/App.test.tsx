@@ -599,7 +599,7 @@ describe('App', () => {
       return { user, send, socket, state }
     }
 
-    it('sends chat:message on the say channel and logs chat:said as "[말] 이름: 내용"', async () => {
+    it('sends chat:message on the say channel and logs chat:said as "말 이름: 내용"', async () => {
       const { user, send, socket } = renderInRoom()
 
       await user.type(screen.getByRole('textbox', { name: '말 입력' }), '안녕')
@@ -622,7 +622,7 @@ describe('App', () => {
 
       const log = within(screen.getByRole('log', { name: '기록' }))
       const row = log.getByTestId('chat-speaker').closest('li')
-      expect(row).toHaveTextContent('[말] 가람: 반가워')
+      expect(row).toHaveTextContent(/^말 가람: 반가워$/)
       expect(log.getByTestId('chat-speaker')).toHaveTextContent(/^가람$/)
     })
 
