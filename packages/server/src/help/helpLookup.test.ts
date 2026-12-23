@@ -132,4 +132,8 @@ describe('matchHelpSpell', () => {
   it('맞는 주술이 없으면 null', () => {
     expect(matchHelpSpell('없는주제')).toBeNull() // command4.c:189
   })
+
+  it('빈 주제는 어느 주술과도 맞지 않는다', () => {
+    expect(matchHelpSpell('')).toBeNull()
+  })
 })
