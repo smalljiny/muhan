@@ -62,25 +62,26 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
 
 ## Story List
 
-### [ ] Story 1: 와이어 필드의 상한
+### [x] Story 1: 와이어 필드의 상한
 
 - **Type**: tdd
 - **Goal**: 상한이 없던 세 필드에 상한이 있고, 너무 긴 줄을 친 사용자가 까닭을 본다(G1, 스펙 §3.2).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for the three field limits
+  - [x] T1.1 — Write failing tests for the three field limits
     - 세 필드마다 상한과 상한 + 1, 빈 문자열을 본다. `debug:echo:result`와 `session:prompt`가 상한을 넘는 값도 받는 것을 함께 본다.
-  - [ ] T1.2 — Bound the three command fields
+  - [x] T1.2 — Bound the three command fields
     - `promptId`와 `characterId`는 `commandIdSchema`, `text`는 명령 쪽에만 `CHAT_TEXT_MAX`를 건다. `freeTextPayloadSchema`는 바꾸지 않는다. `debug:echo`에 상한이 없다고 적은 주석(`chatCommands.ts`, `commands.ts`)을 고친다.
-  - [ ] T1.3 — Reject overlong passthrough lines in the interpreter
+  - [x] T1.3 — Reject overlong passthrough lines in the interpreter
     - `interpretCommandLine`이 `passthrough`를 돌려주는 모든 갈래에 한 곳에서 건다. 문구는 스펙 그대로다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T1.1과 해석기의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 512자는 `passthrough`, 513자는 `reject`인 단언이 `!` 줄, 핸들러 없는 동사, 핸들러가 `passthrough`를 돌려주는 줄마다 있다
-  - [ ] 두 이벤트 스키마가 바뀌지 않았고 상한을 넘는 값을 받는 단언이 있다
-  - [ ] 서버가 만드는 `promptId`가 모두 64자 안이라는 단언이 있다
-  - [ ] `debug:echo`에 상한이 없다고 적은 주석이 남지 않았다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T1.1과 해석기의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 512자는 `passthrough`, 513자는 `reject`인 단언이 `!` 줄, 핸들러 없는 동사, 핸들러가 `passthrough`를 돌려주는 줄마다 있다
+  - [x] 두 이벤트 스키마가 바뀌지 않았고 상한을 넘는 값을 받는 단언이 있다
+  - [x] 서버가 만드는 `promptId`가 모두 64자 안이라는 단언이 있다
+  - [x] `debug:echo`에 상한이 없다고 적은 주석이 남지 않았다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 85d0f12fac493fdfe5d9ac6149e22b084f7eca3e
 - **Commit**: `fix(shared): 상한이 없던 세 명령 필드에 길이 상한을 둔다`
   ```
   Refs #338
