@@ -288,7 +288,7 @@ pending은 save 계층이 검증 없이 보관한 원시 스냅샷(`unknown`)이
 
 ### 부팅 조립·graceful shutdown (index.ts)
 
-부팅 시 `SaveEngine(characters, bank, world, saveLogger)`를 조립하고 `start()`한다. `saveLogger`는 fastify `app.log.error`에 위임하는 어댑터다(console 금지). `SIGTERM`/`SIGINT` 핸들러는 `saveEngine.shutdown()` → `conn.close()` 순으로 실행하며, Promise를 캐시해 두므로 시그널이 중복돼도 결과가 같다(idempotent). `shutdown()`은 다음 순서로 종료 전 유실을 막는다: (0) shutdown 시작 표시(이후 `openFence`는 `SaveEngineShuttingDownError`), (1) scheduler 정지, (2) 열린 키 fence가 모두 해제될 때까지 대기, (3) 남은 dirty 강제 flush, (4) queue drain. drain은 pending·in-flight뿐 아니라 **수락 대기 중인 enqueue**까지 소진하므로, 반환 시점에 큐 pending·enqueue 대기자·tracker `inProgress`가 모두 비어 있다(수락됐다가 영구 실패로 폐기된 항목은 기존 규칙대로 discard된다). 진행 중이던 tick flush가 backpressure로 아직 수락받지 못한 엔트리도 이 소진 대상이다. drain에는 타임아웃이 없다. bounded 큐라 언젠가 끝나고, 일부를 잃는 것보다 끝까지 처리하는 것이 우선이기 때문이다.
+부팅 시 `SaveEngine(characters, bank, world, saveLogger)`를 조립하고 `start()`한다. `saveLogger`는 fastify `app.log.error`에 위임하는 어댑터다(console 금지). `SIGTERM`/`SIGINT` 핸들러는 세션과 소켓을 닫고 직렬 레인의 명령을 최대 5초 기다린 뒤 `saveEngine.shutdown()` → `conn.close()` 순으로 실행하며([`runtime-foundation.md`](runtime-foundation.md)), Promise를 캐시해 두므로 시그널이 중복돼도 결과가 같다(idempotent). `shutdown()`은 다음 순서로 종료 전 유실을 막는다: (0) shutdown 시작 표시(이후 `openFence`는 `SaveEngineShuttingDownError`), (1) scheduler 정지, (2) 열린 키 fence가 모두 해제될 때까지 대기, (3) 남은 dirty 강제 flush, (4) queue drain. drain은 pending·in-flight뿐 아니라 **수락 대기 중인 enqueue**까지 소진하므로, 반환 시점에 큐 pending·enqueue 대기자·tracker `inProgress`가 모두 비어 있다(수락됐다가 영구 실패로 폐기된 항목은 기존 규칙대로 discard된다). 진행 중이던 tick flush가 backpressure로 아직 수락받지 못한 엔트리도 이 소진 대상이다. drain에는 타임아웃이 없다. bounded 큐라 언젠가 끝나고, 일부를 잃는 것보다 끝까지 처리하는 것이 우선이기 때문이다.
 
 ## 제약사항
 

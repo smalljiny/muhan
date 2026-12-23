@@ -86,23 +86,24 @@ git diff --exit-code "$MB" -- packages/client packages/shared data "$S/save" "$S
   Refs #411
   ```
 
-### [ ] Story 2: 종료 절차가 명령을 기다린다
+### [x] Story 2: 종료 절차가 명령을 기다린다
 
 - **Type**: tdd
 - **Goal**: 종료할 때 받은 명령이 끝난 뒤에 저장하고 연결을 닫는다(G1~G3, 스펙 §3.3).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for the shutdown order
+  - [x] T2.1 — Write failing tests for the shutdown order
     - `$S/shutdownSequence.test.ts`(새 파일). 단계의 호출 순서가 스펙 §3.3과 같다. 앞 단계(세션 종결, `app.close`)가 던져도 레인 대기 → 저장 → 연결 닫기가 순서대로 실행되고 오류는 호출자에게 전달된다. 레인 대기가 던져도 저장과 연결 닫기가 실행된다. 저장이 던지면 지금과 같게 끝난다.
-  - [ ] T2.2 — Extract the shutdown order and add the wait
+  - [x] T2.2 — Extract the shutdown order and add the wait
     - `$S/shutdownSequence.ts`(새 파일)에 단계 함수를 주입받는 순서 코드를 옮기고 `$S/index.ts`의 `gracefulShutdown`이 부른다. 신호 중복 방지, 로그, `process.exit`는 `index.ts`에 둔다. 저장이 던졌을 때 연결을 닫지 않는 지금의 동작은 바꾸지 않는다.
     - `$S/ws/plugin.ts`의 `registerWebsocket`이 `buildGameCommandDeps`의 결과를 변수로 받아 레지스트리와 대기 함수에 나눠 주고 `app.commandLanes`(`waitUntilIdle(): Promise<void>`)로 노출한다. 묶음이 없으면 바로 끝난다.
-  - [ ] T2.3 — Write the integration test
+  - [x] T2.3 — Write the integration test
     - `$S/ws/shutdownLanes.integration.test.ts`(새 파일). 실제 앱에 저장소 쓰기를 붙잡아 둔 명령 하나를 보내고 종료 순서를 돌린다. 쓰기를 풀기 전에는 저장 단계가 시작되지 않고, 푼 뒤에는 쓰기 → 저장 → 닫기 순서다. 대기 중이던 두 번째 명령도 저장보다 먼저 끝난다. 패거리의 소속 변경 뒤 캐릭터 문서 마킹이 저장 단계보다 먼저 일어난다. 세션이 이미 종결된 상태이므로 결과는 접속을 끊은 사람의 명령과 같다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/shutdownSequence.test.ts src/ws/shutdown` exit 0
-  - [ ] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/shutdownSequence.test.ts src/ws/shutdown` exit 0
+  - [x] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다
+  - [x] P-F·P-L 통과
+- **Done**: caf452ab7e9adcefc537f89df9922b76d5029901
 - **Commit**: `fix(server): 서버를 끌 때 진행 중인 명령을 마친 뒤 저장한다`
   ```
   종료가 직렬 레인의 명령을 기다리지 않아, 패거리 가입·탈퇴나 우편·투표가 중간에서

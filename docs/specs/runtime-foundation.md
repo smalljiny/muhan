@@ -15,6 +15,7 @@ E3(전송·세션 계층)는 WS 핸드셰이크, 세션 FSM, 재연결 레지스
 - **graceful shutdown 세션 일괄 종료** (`ws/shutdownConvergence.ts` + `index.ts` 연결)
   - 서버가 종료를 주도하면 월드 틱을 멈추고, live 세션 바인딩 전체를 즉시 `resolveDisconnect`로 일괄 종료한다(#56).
   - 그래서 `app.close()` 뒤에 registry 엔트리나 referenced 타이머가 남지 않는다.
+  - 소켓을 닫은 뒤 직렬 레인에 남은 명령이 끝나기를 최대 5초 기다리고 저장한다(`shutdownSequence.ts`·`ws/commandLanes.ts`, #411).
 
 세 축은 서로 의존한다. 월드 틱은 `util/clock.ts`를 clock으로 쓰고, shutdown 정리는 월드 틱을 정지 대상에 포함한다. `util/clock.ts` 통일은 월드 틱이라는 실제 소비자가 생기는 이 시점에야 의미가 있다. #50이 E4까지 미뤄진(defer) 이유가 이것이다. 또 월드 틱은 event loop를 붙잡는 referenced 타이머를 추가하므로, shutdown 정리를 함께 머지해야 hang을 막을 수 있다.
 
@@ -101,9 +102,9 @@ export function createShutdownConverger(deps: ShutdownConvergerDeps): ShutdownCo
 
 `onTick`은 매초 `tickSec = ++tickCounter`로 카운터를 올린다(시작값은 `initialTick`). 그리고 슬롯 컬렉션의 스냅샷(`[...slots]`)을 돌며 `tickSec % slot.intervalSec === 0`인 슬롯만 `run(tickSec)`한다. 스냅샷을 순회하므로 슬롯이 자기 콜백 안에서 해제해도 안전하다. 각 `run`은 try/catch로 감싸서, throw가 나면 logger에 기록하고 다음 슬롯을 계속 호출한다. 서버가 오래 떠 있어야 하므로, 서브시스템 하나의 오류가 전체 틱이나 다른 슬롯을 죽이면 안 된다. `start`는 이미 arm돼 있으면 다시 arm하지 않는다. `stop`은 정지 상태에서 불러도 아무 일도 하지 않는다(no-op).
 
-### shutdown 정리 순서 (`index.ts` `gracefulShutdown`)
+### shutdown 정리 순서 (`shutdownSequence.ts` `runShutdownSequence`)
 
-SIGTERM/SIGINT를 받으면 아래 순서로 진행한다. 캐시된 Promise를 쓰므로 idempotent하다. 신호가 중복으로 와도 같은 Promise를 반환한다.
+SIGTERM/SIGINT를 받으면 `index.ts`의 `gracefulShutdown`이 각 단계를 넘겨 아래 순서로 실행한다. 캐시된 Promise를 쓰므로 idempotent하다. 신호가 중복으로 와도 같은 Promise를 반환한다. 신호 처리, 로그, `process.exit`는 `index.ts`에 있다.
 
 1. **`app.wsShutdown.markShuttingDown()`** — 서버 주도 종료 플래그를 set한다.
    - 이후 들어오는 소켓 close는 `ws/plugin.ts` close 핸들러의 `isShuttingDown` 가드에 걸려 `markLinkDead`(grace)를 건너뛴다.
@@ -117,9 +118,14 @@ SIGTERM/SIGINT를 받으면 아래 순서로 진행한다. 캐시된 Promise를 
    - late 바인딩은 `app.close()`를 기다리는 동안 큐에 있던 프레임이 `enterWorld`로 등록한 것으로, 1차 스냅샷 이후에 들어온 몫이다.
    - 이 소켓의 close는 shutdown 플래그 가드 때문에 close 핸들러를 건너뛰므로 스스로 정리되지 못한다.
    - `app.close()`가 끝난 시점에는 소켓이 모두 닫혔고 새 등록도 불가능하다. 그래서 이때의 2차 일괄 종료가 레지스트리를 확실하게 비운다.
-6. **`saveEngine.shutdown()` → `conn.close()` → `process.exit(0)`** — 남은 dirty를 force-flush하고 DB 연결을 닫는다.
+6. **`await app.commandLanes.waitUntilIdle()`** — 직렬 레인에서 돌거나 기다리는 명령이 모두 끝나기를 기다린다.
+   - 은행·우편·메모·게시판·투표·사용자정보·패거리(사람·번호)·이혼 조회 레인이 대상이다. `collectCommandLanes`가 조립된 명령 묶음에서 모은다. 새 명령의 레인이 목록에서 빠지면 `ws/commandLanes.test.ts`가 실패한다.
+   - 한 레인의 작업이 다른 레인에 작업을 넣을 수 있으므로, 모든 레인이 함께 빈 것을 볼 때까지 되풀이한다.
+   - 제한은 5초(`COMMAND_LANE_WAIT_MS`)다. 넘으면 남은 레인의 이름과 작업이 있는 키 수를 경고 한 번에 남기고 다음 단계로 간다.
+   - 세션이 이미 종결됐으므로 남은 명령은 접속을 끊은 사람의 명령과 같은 길로 끝난다. 이미 돌던 명령은 쓰기나 되돌리기를 마친다. 차례를 기다리던 명령은 라이브 캐릭터가 없어 아무것도 쓰지 않고 끝난다.
+7. **`saveEngine.shutdown()` → `conn.close()` → `process.exit(0)`** — 남은 dirty를 force-flush하고 DB 연결을 닫는다. 6에서 명령이 마킹한 변경도 여기에 실린다.
 
-3·4·5는 `try`로 감싸고, 6의 flush와 close는 `finally`에 둔다. 그래서 converge나 `app.close`가 throw해도 `saveEngine.shutdown()` force-flush는 반드시 실행된다. `converge`는 바인딩마다 try/catch로 격리한다(`logConvergeFailure`). 바인딩 하나의 종결이 실패해도 나머지 종료 처리나 상위 flush는 멈추지 않는다. finally와 바인딩별 격리라는 이 이중 방어가 #56 유형의 결함, 곧 shutdown 연결 코드가 flush를 건너뛰는 경로가 다시 생기지 않게 막는다.
+1~5가 throw해도 6을 실행하고, 7의 flush와 close는 `finally`에 둔다. 그래서 converge나 `app.close`, 레인 대기가 throw해도 `saveEngine.shutdown()` force-flush는 반드시 실행된다. 오류는 호출자에게 전달되고, 앞 단계와 레인 대기가 모두 던지면 앞 단계의 오류를 고른다. 저장이 던지면 연결을 닫지 않고 저장 오류를 전달한다. `converge`는 바인딩마다 try/catch로 격리한다(`logConvergeFailure`). 바인딩 하나의 종결이 실패해도 나머지 종료 처리나 상위 flush는 멈추지 않는다. finally와 바인딩별 격리라는 이 이중 방어가 #56 유형의 결함, 곧 shutdown 연결 코드가 flush를 건너뛰는 경로가 다시 생기지 않게 막는다.
 
 ### 정리 멱등·안전
 
@@ -127,9 +133,9 @@ SIGTERM/SIGINT를 받으면 아래 순서로 진행한다. 캐시된 Promise를 
 
 ### 연결 (`index.ts` `boot`)
 
-`boot`는 `new WorldClock({ logger })`를 만든다. 이어서 `registerWorldSlots`로 실제 슬롯(게임시각 `createGameTime().slot` 등)을 `register`하고, `start()`로 1Hz 틱을 시작한다. 슬롯 실패를 격리해 기록하는 logger는 `app.log.error`에 위임한다(`console` 금지). `gracefulShutdown` 클로저는 `worldClock`과 `app.wsShutdown`을 캡처한다.
+`boot`는 `new WorldClock({ logger })`를 만든다. 이어서 `registerWorldSlots`로 실제 슬롯(게임시각 `createGameTime().slot` 등)을 `register`하고, `start()`로 1Hz 틱을 시작한다. 슬롯 실패를 격리해 기록하는 logger는 `app.log.error`에 위임한다(`console` 금지). `gracefulShutdown` 클로저는 `worldClock`, `app.wsShutdown`, `app.commandLanes`를 캡처한다.
 
-연결 코드는 기존 관례대로 커버리지에서 제외한다. 정리·정지 로직과 슬롯은 테스트할 수 있는 모듈(`worldClock.ts`·`shutdownConvergence.ts`·`gameTime.ts`)에 두고, 등록 순서는 `registerWorldSlots.test.ts`가 검증한다. `SchedulerClock`, `WorldClock`, `ShutdownConverger` 모듈은 각각 단위 커버리지 100%다. 이동·방 서브시스템이 슬롯을 어떻게 쓰는지는 [`movement-rooms.md`](./movement-rooms.md)를 참조한다.
+연결 코드는 기존 관례대로 커버리지에서 제외한다. 정리·정지 로직과 슬롯은 테스트할 수 있는 모듈(`worldClock.ts`·`shutdownConvergence.ts`·`shutdownSequence.ts`·`commandLanes.ts`·`gameTime.ts`)에 두고, 등록 순서는 `registerWorldSlots.test.ts`가 검증한다. `SchedulerClock`, `WorldClock`, `ShutdownConverger` 모듈은 각각 단위 커버리지 100%다. 이동·방 서브시스템이 슬롯을 어떻게 쓰는지는 [`movement-rooms.md`](./movement-rooms.md)를 참조한다.
 
 ## 제약사항
 
@@ -139,6 +145,7 @@ SIGTERM/SIGINT를 받으면 아래 순서로 진행한다. 캐시된 Promise를 
   - 나머지 실제 슬롯은 후속 소비 토픽이 붙인다. 몬스터 큐·스폰(#68), 저빈도 `update_*` 게임시간 주야, moonstone 등이 여기에 해당한다.
 - **소켓 ping/pong 정책 불변** — `ws/heartbeat`는 타이머 주입 seam만 `clock`으로 통일한다. 생존 판정 로직(미스 카운터, `maxMissed`, `terminate`)은 E3에서 확정한 그대로다.
 - **#51(ctx.heartbeat 타이머 단일 소유권) 범위 밖** — 이 토픽은 타이머 *주입 seam*만 통일했다. 소유권 리팩터는 별도 작업에서 끝났다. 이제 `ctx.heartbeat`는 하트비트 매니저를 담고, `cleanupConnection`은 `stop()`을 부른다([`transport-protocol.md`](./transport-protocol.md) §전송 연결·§하트비트).
+- **레인 대기가 보호하지 않는 것** — 강제 종료(SIGKILL)와 크래시, 레인을 쓰지 않는 비동기 작업(로그인, 캐릭터 생성), 5초 안에 끝나지 않은 명령은 중간에서 끊길 수 있다. 5초는 6단계에만 걸린다. `app.close()`와 `saveEngine.shutdown()`에는 시간 제한이 없다.
 - **실 save 포트 연결 없음** — `SessionLifecyclePort`는 no-op으로 남는다. shutdown 정리 경로가 포트를 바인딩마다 정확히 1회 호출한다는 점만 확정한다. 실제 저장 어댑터는 라이브 월드 캐릭터가 생기는 후속 에픽(E4/E5)이 담당한다.
 - **월드 상태 flush 경계는 세션 종료 포트까지** — 라이브 캐릭터의 방 위치 같은 월드 쪽 상태가 아직 없다(E4-1b/E2). 그래서 shutdown 정리는 세션 종료 포트 호출까지만 한다. 월드 상태 flush 경계는 E4-1b 이후 다시 검토한다.
 
@@ -147,5 +154,5 @@ SIGTERM/SIGINT를 받으면 아래 순서로 진행한다. 캐시된 Promise를 
 - ADR: [`architecture.md`](./architecture.md) §3.3 (D1 런타임 모델 — 1Hz heartbeat + modulo 서브시스템)
 - 세션 일괄 종료 seam: [`session-lifecycle.md`](./session-lifecycle.md) (`resolveDisconnect`·`DisconnectReason`·`listBindings`)
 - 타이머 seam 소비자: [`save-policy.md`](./save-policy.md)(saveScheduler) · [`transport-protocol.md`](./transport-protocol.md)(heartbeat)
-- 이슈: #50(타이머 seam 통일), #56(shutdown 정리), #34(부모 에픽 E4), #67(본 토픽)
+- 이슈: #50(타이머 seam 통일), #56(shutdown 정리), #411(명령 대기), #34(부모 에픽 E4), #67(본 토픽)
 - 후속: #69(E4-1b 이동·방 — 첫 실 슬롯 소비자), #68(E4-2 스폰·AI)
