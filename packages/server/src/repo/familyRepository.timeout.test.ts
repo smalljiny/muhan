@@ -1,8 +1,10 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MongoOperationTimeoutError, type Db } from 'mongodb'
 import { makeFamily } from '../family/fakeFamilyStore.testutil.js'
-import { FAMILY_READ_TIMEOUT_MS, FamilyRepository } from './familyRepository.js'
+import { createBlockedReplies, measure } from './blockedReplies.testutil.js'
+import { FamilyRepository } from './familyRepository.js'
 import { createMongoTestDb, type MongoTestDb } from './mongoTestDb.testutil.js'
+import { READ_TIMEOUT_MS } from './readLimit.js'
 
 const NOW = new Date(Date.UTC(2026, 11, 24, 0, 0, 0))
 
@@ -36,67 +38,16 @@ const READS: readonly (readonly [string, (repo: FamilyRepository) => Promise<unk
   ['readNews', (repo) => repo.readNews(1)],
 ]
 
-type Outcome = { readonly value?: unknown; readonly error?: unknown; readonly elapsedMs: number }
-
-/** 결과나 오류를 걸린 시간과 함께 돌려준다. 거부를 바로 받아 두어 처리되지 않은 거부가 생기지 않는다. */
-async function measure(run: () => Promise<unknown>): Promise<Outcome> {
-  const startedAt = performance.now()
-  try {
-    const value = await run()
-    return { value, elapsedMs: performance.now() - startedAt }
-  } catch (error) {
-    return { error, elapsedMs: performance.now() - startedAt }
-  }
-}
-
 describe('FamilyRepository 읽기 제한 (integration)', () => {
   let harness: MongoTestDb
   let db: Db
   let limited: FamilyRepository
-  let checkedOut = 0
-  /** 동시에 빌린 연결의 최댓값. 이벤트로 적어 두므로 그 순간을 놓치지 않는다. */
-  let peakCheckedOut = 0
+  let replies: ReturnType<typeof createBlockedReplies>
   let poolCleared = 0
-
-  /** 그 명령들의 응답을 늦춘다. 횟수를 주지 않으면 끌 때까지 모두 늦춘다. */
-  const blockReplies = (failCommands: readonly string[], blockTimeMS: number, times?: number) =>
-    harness.client.db('admin').command({
-      configureFailPoint: 'failCommand',
-      mode: times === undefined ? 'alwaysOn' : { times },
-      data: { failCommands, blockConnection: true, blockTimeMS },
-    })
-
-  const unblockReplies = () =>
-    harness.client.db('admin').command({ configureFailPoint: 'failCommand', mode: 'off' })
-
-  /** 빌린 연결이 그 수가 되기를 기다린다. 막은 응답이 풀리기 전에 포기한다. */
-  const waitForCheckedOut = (count: number) =>
-    vi.waitFor(() => expect(checkedOut).toBe(count), { timeout: 800, interval: 5 })
-
-  /**
-   * 쉬는 연결을 그 수만큼 만들어 두고 최댓값을 다시 센다. 연결을 맺는 시간이 읽기 제한에 들지 않게 한다. 느린
-   * 환경에서 앞의 ping이 끝난 연결을 뒤의 ping이 다시 쓰면 수가 모자라므로, 동시에 빌릴 때까지 되풀이한다.
-   */
-  const warmPool = async (count: number) => {
-    await blockReplies(['ping'], 50)
-    await vi.waitFor(
-      async () => {
-        peakCheckedOut = 0
-        await Promise.all(Array.from({ length: count }, () => db.command({ ping: 1 })))
-        expect(peakCheckedOut).toBe(count)
-      },
-      { timeout: 3_000, interval: 5 },
-    )
-    peakCheckedOut = 0
-  }
 
   beforeAll(async () => {
     harness = await createMongoTestDb('muhan_family_timeout_test', { enableTestCommands: true })
-    harness.client.on('connectionCheckedOut', () => {
-      checkedOut += 1
-      peakCheckedOut = Math.max(peakCheckedOut, checkedOut)
-    })
-    harness.client.on('connectionCheckedIn', () => (checkedOut -= 1))
+    replies = createBlockedReplies(harness)
     harness.client.on('connectionPoolCleared', () => (poolCleared += 1))
     db = harness.db
     limited = new FamilyRepository(db, LIMIT_MS)
@@ -119,16 +70,16 @@ describe('FamilyRepository 읽기 제한 (integration)', () => {
 
   afterEach(async () => {
     vi.restoreAllMocks()
-    await unblockReplies()
+    await replies.unblockReplies()
   })
 
   describe('응답이 오지 않을 때', () => {
     it('읽기 여덟이 저마다 제한 시간 뒤 오류로 끝나고 연결을 돌려준다', async () => {
       // `countMemberships`만 집계 둘을 함께 보낸다.
       const connections = READS.length + 1
-      await warmPool(connections)
-      await blockReplies(READ_COMMANDS, READ_BLOCK_MS)
-      expect(checkedOut).toBe(0)
+      await replies.warmPool(connections)
+      await replies.blockReplies(READ_COMMANDS, READ_BLOCK_MS)
+      expect(replies.checkedOut).toBe(0)
 
       const outcomes = await Promise.all(READS.map(([, read]) => measure(() => read(limited))))
 
@@ -138,31 +89,31 @@ describe('FamilyRepository 읽기 제한 (integration)', () => {
         beforeReply: elapsedMs < READ_BLOCK_MS,
       }))
       expect(results).toEqual(READS.map(([read]) => ({ read, timedOut: true, beforeReply: true })))
-      expect(peakCheckedOut).toBe(connections)
-      await waitForCheckedOut(0)
+      expect(replies.peakCheckedOut).toBe(connections)
+      await replies.waitForCheckedOut(0)
     })
 
     it('한 읽기가 끊겨도 같은 클라이언트에서 돌던 다른 읽기는 정상으로 끝난다', async () => {
-      await warmPool(2)
-      await blockReplies(READ_COMMANDS, READ_BLOCK_MS)
+      await replies.warmPool(2)
+      await replies.blockReplies(READ_COMMANDS, READ_BLOCK_MS)
       const other = measure(() => new FamilyRepository(db).getFamily(1))
       const cut = measure(() => limited.findMembership('char-a'))
 
       expect((await cut).error).toBeInstanceOf(MongoOperationTimeoutError)
-      expect(peakCheckedOut).toBe(2)
+      expect(replies.peakCheckedOut).toBe(2)
       // 다른 읽기는 아직 연결을 잡고 응답을 기다린다.
-      await waitForCheckedOut(1)
+      await replies.waitForCheckedOut(1)
 
       const { value, elapsedMs } = await other
       expect(value).toEqual(FAMILY)
       expect(elapsedMs).toBeGreaterThanOrEqual(READ_BLOCK_MS - CLOCK_SLACK_MS)
       // 풀이 비워지면 드라이버가 다시 읽어 성공할 수 있으므로 결과만으로는 모른다.
       expect(poolCleared).toBe(0)
-      await waitForCheckedOut(0)
+      await replies.waitForCheckedOut(0)
     })
 
     it('끊긴 뒤의 다음 읽기는 정상 결과를 준다', async () => {
-      await blockReplies(READ_COMMANDS, READ_BLOCK_MS, 1)
+      await replies.blockReplies(READ_COMMANDS, READ_BLOCK_MS, 1)
       const { error } = await measure(() => limited.getFamily(1))
       expect(error).toBeInstanceOf(MongoOperationTimeoutError)
 
@@ -177,7 +128,7 @@ describe('FamilyRepository 읽기 제한 (integration)', () => {
     await db
       .collection<{ _id: string }>('familyMembers')
       .insertMany(ids.map((_id) => ({ _id, familyId: 1, status: 'member', since: NOW })))
-    await blockReplies(['getMore'], READ_BLOCK_MS)
+    await replies.blockReplies(['getMore'], READ_BLOCK_MS)
 
     const roster = await measure(() => limited.listMembershipsOf(1))
     const found = await measure(() => limited.findMembershipsIn(1, ids))
@@ -192,7 +143,7 @@ describe('FamilyRepository 읽기 제한 (integration)', () => {
     await limited.insertApplicant('char-b', 1, NOW)
     await limited.restoreMember('char-c', 1, NOW)
     await limited.appendNews(2, ['지울 줄'], NOW)
-    await blockReplies(WRITE_COMMANDS, WRITE_BLOCK_MS)
+    await replies.blockReplies(WRITE_COMMANDS, WRITE_BLOCK_MS)
 
     const writes = await Promise.all([
       measure(() => limited.insertApplicant('char-d', 1, NOW)),
@@ -233,7 +184,7 @@ describe('FamilyRepository 읽기 제한 (integration)', () => {
 
       await new FamilyRepository(db).getFamily(1)
 
-      expect(FAMILY_READ_TIMEOUT_MS).toBe(30_000)
+      expect(READ_TIMEOUT_MS).toBe(30_000)
       expect(timeout.mock.calls).toEqual([[30_000]])
     })
 
