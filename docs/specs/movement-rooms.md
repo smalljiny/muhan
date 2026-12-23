@@ -145,7 +145,7 @@ export function getDirectionHints(room: RoomNode): DirectionHints
 2. `selectFleeExit`를 호출한다. `not-fighting`이면 `not-fighting`으로 끝난다. `failed`면 outcome `failed`(`expLost: 0`)로 끝난다.
 3. 출구가 정해지면 `releaseStealth`로 은신을 풀고 팔라딘 경험치 손실 `paladinFleePenalty(class, level, exp)`를 먼저 매긴 뒤(오라클 순서) 도착을 판정한다.
 4. 도착 판정이 실패하면 outcome `bounced{reason}`이다. 재배치·방송은 없고, 경험치를 잃었을 때만 영속화(`markCharacterDirty`)하고 `character:stats`를 보낸다.
-5. 통과하면 `relocateOccupant(..., { mode: 'flee', exit })`로 재배치한다(leave 방송이 `world:presence` `moved-out`에 `fled: true`를 싣는다). 이어 라이브 엔트리를 **다시 읽어** `max(0, exp − expLost)`와 새 `currentRoom`, 등록된 전투상태의 hp·mp를 얹은 새 문서를 `register`·`markCharacterDirty`한다(훅이 엔트리를 교체했을 수 있다). 재조회에 실패하면 `internal`이며 점유 이동·방송은 되돌리지 않는다(조립 오류 한정).
+5. 통과하면 `relocateOccupant(..., { mode: 'flee', exit })`로 재배치한다(leave 방송이 `world:presence` `moved-out`에 `fled: true`를 싣는다). 이어 라이브 엔트리를 **다시 읽어** `min(expLost, exp)`를 뺀 경험치와 새 `currentRoom`, 등록된 전투상태의 hp·mp를 얹은 새 문서를 `register`·`markCharacterDirty`한다(훅이 엔트리를 교체했을 수 있다). 실제로 뺀 경험치만큼 무기 숙련과 마법 영역도 줄고, 되돌아옴의 영속화도 같다([`combat.md`](combat.md) §무기 숙련의 하향). 재조회에 실패하면 `internal`이며 점유 이동·방송은 되돌리지 않는다(조립 오류 한정).
 6. 이벤트 순서는 `fled`가 `combat:flee` → (잃었으면) `character:stats` → 도착 방 `world:room`, `failed`·`bounced`가 `combat:flee` → (잃었으면) `character:stats`다.
 
 호출자는 결과를 각자 옮긴다.

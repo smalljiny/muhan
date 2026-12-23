@@ -26,6 +26,7 @@
 | `server/progression/train.ts` | server | `수련` 3게이트 핸들러(location→exp→gold)·prestige 디스패치·배치 upLevel |
 | `server/progression/regen.ts` | server | `regenVitals` 순수(1회분 재생량 계산). 호출 주기·분기는 `combat/healthPulse.ts`와 `ws/healthPulseWiring.ts`가 맡는다 |
 | `server/progression/death.ts` | server | `applyPlayerDeath` PvE 사망 페널티 순수 소비자, `DEFAULT_REVIVE_ROOM`(1008), `assertReviveRoom`(부팅 시 부활 방 존재 확인) |
+| `server/progression/proficiencyLoss.ts` | server | `lowerProficiency`(도망·백치술), `lowerProficiencyOnDeath`(사망) 숙련 하향 순수 함수 |
 | `shared/oracle/fixtures/needed_exp.json`·`level_cycle.json` | shared | 골든 fixture(옮겨 적기+독립 참조+하드 리터럴 앵커) |
 
 **영속 슬라이스**: 진행 변이가 쓰는 필드는 `level`·`experience`·`gold`·`stats`(5튜플 STR/DEX/CON/INT/PTY)·`hpCurrent`/`mpCurrent`·`class`. `experience`가 **유일한 신규 영속 필드**(required, `schemaVersion` 2→3 backfill), 나머지는 기존 필드 변이. `level`/`hpCurrent`/`mpCurrent` 필드 정의는 combat-resolve(#82) 담당이며 여기선 변이만 한다. **HP/MP 최대치는 저장하지 않는다** — compute-on-read.
@@ -97,8 +98,9 @@ backfill 시딩은 level과 일치: `level<=1 ? 0 : neededExp(level-1)`(그 레�
 - **상태이상 해제**: 독(poison)과 질병(disease)을 `statusEffects`에서 해제한다(오라클 `F_CLR PPOISN·PDISEA`, D4). 실명(blind)은 오라클이 해제하지 않으므로 유지한다. 사망 seam은 부활 전투상태의 flags도 재합성한다(D15).
 - **exp 손실**: `level<20`이면 `trunc(experience/20)`(5%); `level≥20`이면 `min(trunc(experience/15), 100,000)`(10만 캡). 이후 `max(0, ·)`.
 - **레벨 유지**: 깎인 exp가 레벨 임계 아래로 내려가면 하한 `expFloor(level) = level<=2 ? 0 : neededExp(level-2)`로 되끌어올린다(`level≤2`는 인덱스 OOB 가드로 0). `level` 필드는 변경하지 않는다.
+- **숙련 손실**: 무기 숙련 다섯과 마법 영역 넷의 합이 위에서 정한 경험치 + 1024를 넘으면 그만큼 줄인다(`lowerProficiencyOnDeath`, creature.c:415-454). 사람에게 죽어도 적용하고, `survivalRoom: true`(대련장)면 건너뛴다. 식과 수치는 [combat.md](combat.md) §무기 숙련의 하향이 기준이다.
 - **부활·회복**: `currentRoom = reviveRoom`(주입 상수, 기본 1008), `hpCurrent = resolveHpMax`(부활 풀회복), `mpCurrent = resolveMpMax`(몬스터 피살 풀회복).
-- **장비 단계**: `applyPlayerDeath`는 장비를 건드리지 않는다. 오라클 `die()`의 착용 장비 낙하·소지품 내림은 사망 seam이 `items/deathDrop.ts`로 처리한다(#226, [items-equipment.md](items-equipment.md) §플레이어 사망 장비 처리). 레벨 강등·숙련 손실은 여전히 옮기지 않았다.
+- **장비 단계**: `applyPlayerDeath`는 장비를 건드리지 않는다. 오라클 `die()`의 착용 장비 낙하·소지품 내림은 사망 seam이 `items/deathDrop.ts`로 처리한다(#226, [items-equipment.md](items-equipment.md) §플레이어 사망 장비 처리). 레벨 강등은 여전히 옮기지 않았다.
 
 ### 승급 (prestige)
 

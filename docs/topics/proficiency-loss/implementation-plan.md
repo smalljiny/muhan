@@ -142,27 +142,28 @@ pnpm deps:check
   Refs #396
   ```
 
-### [ ] Story 3: 무사의 도망과 백치술로 숙련이 줄어든다
+### [x] Story 3: 무사의 도망과 백치술로 숙련이 줄어든다
 
 - **Type**: tdd
 - **Goal**: 잃은 경험치만큼 `lower_prof`를 적용하고, 도망 뒤 전투가 새 값을 쓴다(G3·G4·G5, D4).
 - **Tasks**:
-  - [ ] T3.1 — Write failing tests for flee
+  - [x] T3.1 — Write failing tests for flee
     - 새 `packages/server/src/ws/handlers/flee.proficiency.test.ts`: 레벨 21 이상 무사의 통과와 되돌아옴에서 잃은 경험치만큼 줄고 등록·저장 표시는 지금처럼 한 번이다. 다른 직업, 레벨 20, 도망 실패, 경험치 0은 그대로다. 줄일 양은 재조회한 문서에서 실제로 뺀 경험치다. 등록된 전투상태는 **같은 객체**이고 든 무기 환산값·`bareHandProficiency`·`realm`이 새 문서와 같으며 `thaco`는 그대로다. 자동 도주가 쓰는 `runFlee`를 직접 불러도 같다.
-  - [ ] T3.2 — Lower proficiency in persistChange and sync the combat state
+  - [x] T3.2 — Lower proficiency in persistChange and sync the combat state
     - 새 `packages/server/src/combat/proficiencySync.ts`의 `syncProficiency(state, character)`가 같은 객체에 대입한다. 환산은 `proficiencyPercentOf`를 쓴다. `playerState.ts`의 `realm`은 속성 `readonly`만 풀고 배열 요소는 `readonly number[]`로 두며 까닭을 주석에 적는다.
     - 대입은 `register` 뒤, 문서가 바뀐 경우에만 한다.
     - `ws/handlers/flee.ts`와 `combat/flee.ts`의 "`lower_prof`는 생략한다(D5)" 주석을 고친다.
-  - [ ] T3.3 — Write failing tests for the experience drain spell
+  - [x] T3.3 — Write failing tests for the experience drain spell
     - 새 `packages/server/src/magic/debuffPlayerEffects.proficiency.test.ts`: `expLoss`만큼 줄고 0이면 숙련이 그대로다. 레벨은 그대로이고 입력을 바꾸지 않는다.
     - 새 `packages/server/src/ws/handlers/castDebuff.proficiency.test.ts`(선례 `castDebuff.pvp.test.ts`): 맞은 사람의 문서·저장 표시·재조립한 전투상태가 같은 값이다. 저항하면 그대로이고 시전자의 숙련은 바뀌지 않는다.
-  - [ ] T3.4 — Apply lowerProficiency in the drainExp branch
+  - [x] T3.4 — Apply lowerProficiency in the drainExp branch
     - 머리 주석 표의 "`lower_prof`는 보류"를 고친다. `debuffEffects.ts`의 같은 주석도 고친다. 몬스터 대상(`castDebuff.ts`)의 주석과 동작은 그대로 둔다(D9).
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/flee.proficiency.test.ts src/magic/debuffPlayerEffects.proficiency.test.ts src/ws/handlers/castDebuff.proficiency.test.ts` exit 0
-  - [ ] 기존 단언 보존: `git diff --exit-code "$MB" -- "$S/ws/handlers/flee.test.ts" "$S/ws/handlers/flee.runFlee.test.ts" "$S/magic/debuffPlayerEffects.test.ts" "$S/ws/handlers/castDebuff.pvp.test.ts" "$S/magic/castDebuff.ts"` exit 0
-  - [ ] P-L·P-F 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/flee.proficiency.test.ts src/magic/debuffPlayerEffects.proficiency.test.ts src/ws/handlers/castDebuff.proficiency.test.ts` exit 0
+  - [x] 기존 단언 보존: `git diff --exit-code "$MB" -- "$S/ws/handlers/flee.test.ts" "$S/ws/handlers/flee.runFlee.test.ts" "$S/magic/debuffPlayerEffects.test.ts" "$S/ws/handlers/castDebuff.pvp.test.ts" "$S/magic/castDebuff.ts"` exit 0
+  - [x] P-L·P-F 통과
+- **Done**: 3974c534f273cf68f8ff307b9b89d2ad7e734c84
 - **Commit**: `feat(server): 무사의 도망과 백치술로 숙련이 줄어든다`
   ```
   잃은 경험치만큼 무기 숙련과 마법 영역을 함께 줄인다. 도망은 전투상태를 다시
