@@ -57,25 +57,26 @@ git diff --exit-code "$MB" -- packages/client data packages/shared/src/protocol/
 
 ## Story List
 
-### [ ] Story 1: 상관 키에 상한을 두고 넘는 값을 되돌려 싣지 않는다
+### [x] Story 1: 상관 키에 상한을 두고 넘는 값을 되돌려 싣지 않는다
 
 - **Type**: tdd
 - **Goal**: 모든 명령의 `id`가 공통 스키마를 쓰고 64자를 넘으면 거부된다. 서버는 넘는 `id`와 미등록 `type`을 응답에 싣지 않는다(G1~G4, 스펙 §3.1, §3.2).
 - **Tasks**:
-  - [ ] T1.1 — Write a failing exhaustive test over every client command
+  - [x] T1.1 — Write a failing exhaustive test over every client command
     - 새 파일 `packages/shared/src/protocol/correlationId.test.ts`: `clientCommandSchema`에서 모든 명령 스키마를 열거한다(중첩된 union과 refine으로 감싼 것도 푼다). 알지 못하는 스키마 종류를 만나면 건너뛰지 않고 실패하게 해 빠진 갈래가 없음을 보인다. 같은 `type`이 갈래로 나뉘면 갈래마다 따로 본다. `id`가 있는 명령마다 `id` 필드가 생략, 빈 문자열, 64자는 받고 65자는 거부한다. `id`가 없는 명령은 이름을 나열해 고정한다.
-  - [ ] T1.2 — Write failing tests for the router echo
+  - [x] T1.2 — Write failing tests for the router echo
     - 새 파일 `packages/server/src/ws/router.correlationId.test.ts`: 65자 `id`는 `correlationId` 키가 없는 `bad_payload` 하나이고 핸들러를 부르지 않는다. 64자와 빈 문자열은 거부 응답에 그대로 실린다. 다른 필드가 틀린 명령에 65자 `id`가 있어도 실리지 않는다. 미등록 `type`은 64자면 문구에 있고 65자면 없다. 모든 응답이 `serverEventSchema`를 통과한다. 캐릭터를 고르기 전 단계에서 65자 `id`를 실은 명령은 `correlationId` 없는 `session_state`로 거부된다(이 사례는 `sessionDeciders`의 테스트 파일이나 새 파일에 둔다).
-  - [ ] T1.3 — Add the shared schema and use it in every command
+  - [x] T1.3 — Add the shared schema and use it in every command
     - `packages/shared/src/protocol/payloads.ts`에 `CORRELATION_ID_MAX`와 선택 필드 스키마를 두고 `index.ts`로 내보낸다. 명령 파일의 `id`를 모두 바꾼다. 필드의 순서와 다른 필드는 그대로 둔다.
     - `$S/ws/router.ts`에서 되돌려 싣는 두 값을 스펙 §3.2대로 고친다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter shared exec vitest run src/protocol` exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ws/router` exit 0
-  - [ ] `grep -rnE '\bid: z\.string\(\)\.optional\(\)' packages/shared/src/protocol --include='*.ts'` 출력 0줄(exit 1)
-  - [ ] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다. 회귀 확인용 사례는 구분해 적었다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter shared exec vitest run src/protocol` exit 0
+  - [x] `pnpm --filter server exec vitest run src/ws/router` exit 0
+  - [x] `grep -rnE '\bid: z\.string\(\)\.optional\(\)' packages/shared/src/protocol --include='*.ts'` 출력 0줄(exit 1)
+  - [x] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다. 회귀 확인용 사례는 구분해 적었다
+  - [x] P-F·P-L 통과
+- **Done**: b726ea0a1ab711d714e74338a2db6212a1f01a62
 - **Commit**: `fix(shared): 명령 상관 키에 길이 상한을 둔다`
   ```
   다른 문자열 필드와 달리 id에만 상한이 없었고, 검증에서 거부한 값도 응답에
