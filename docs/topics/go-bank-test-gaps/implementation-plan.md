@@ -62,24 +62,25 @@ git diff --exit-code "$MB" -- packages/client data "$S/ops" "$S/family" "$S/repo
 
 ## Story List
 
-### [ ] Story 1: 이동 테스트
+### [x] Story 1: 이동 테스트
 
 - **Type**: tdd
 - **Goal**: 대기 단계가 은신 단계를 막는 것, 경비 판정의 일치, 고정 문구의 짝을 테스트가 지킨다(G1~G3, 스펙 §3.1).
 - **Tasks**:
-  - [ ] T1.1 — Prove that the attack wait stops the stealth roll
+  - [x] T1.1 — Prove that the attack wait stops the stealth roll
     - `$S/world/tryMove.go.test.ts`: 숨은 도둑이 대기로 거부되면 은신 굴림과 해제를 부르지 않고 `stealth`는 `not-hidden`이다. 같은 이동자가 대기 없이 가면 굴림을 한 번 부른다.
-  - [ ] T1.2 — Compare both guard verdicts on every input
+  - [x] T1.2 — Compare both guard verdicts on every input
     - `$S/world/goGates.property.test.ts`의 경비 문구 property에 두 결과의 `ok`가 같다는 단언을 더한다.
-  - [ ] T1.3 — Pin the fixed messages through the ordered evaluation
+  - [x] T1.3 — Pin the fixed messages through the ordered evaluation
     - `$S/world/goGates.order.test.ts`: 스펙 §3.1의 열 게이트마다 그 게이트만 거부하는 입력으로 `evaluateGoDepartureGates`나 `evaluateGoDestinationGates`의 문구를 원문 문자열로 확인한다. 원본 줄을 주석으로 단다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/world/tryMove.go.test.ts src/world/goGates` exit 0
-  - [ ] T1.3의 사례가 열 게이트를 모두 담고 `GO_TEXT`를 가져오지 않는다
-  - [ ] P-D 기록이 로컬 폴더에 있다
-  - [ ] `git diff --name-only HEAD -- packages | grep -v '\.test\.ts$'` 출력 0줄(exit 1)
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/world/tryMove.go.test.ts src/world/goGates` exit 0
+  - [x] T1.3의 사례가 열 게이트를 모두 담고 `GO_TEXT`를 가져오지 않는다
+  - [x] P-D 기록이 로컬 폴더에 있다
+  - [x] `git diff --name-only HEAD -- packages | grep -v '\.test\.ts$'` 출력 0줄(exit 1)
+  - [x] P-F·P-L 통과
+- **Done**: eaa61c2aba141f27636a941b637aa486404137e1
 - **Commit**: `test(server): 이동 대기와 게이트 문구의 빈틈을 메운다`
   ```
   대기 거부 테스트의 이동자는 원래 은신 굴림을 하지 않아 단계 순서가 바뀌어도
