@@ -59,23 +59,24 @@ git diff --exit-code "$MB" -- data "$S/bank" "$S/family" "$S/combat" "$S/world" 
 
 ## Story List
 
-### [ ] Story 1: 이름 상한을 한 곳에 둔다
+### [x] Story 1: 이름 상한을 한 곳에 둔다
 
 - **Type**: refactor
 - **Goal**: 캐릭터 이름 상한의 정의가 하나이고 클라이언트가 그것을 쓴다(G1, 스펙 §3.1).
 - **Tasks**:
-  - [ ] T1.1 — Keep one definition of the character name limit
+  - [x] T1.1 — Keep one definition of the character name limit
     - `$H/schema/character.ts`의 정의를 `$H/protocol/payloads.ts`의 상수를 다시 내보내는 것으로 바꾸고, `$H/protocol/index.ts`에 이름을 더한다. 두 곳의 충돌 설명 주석을 새 구조에 맞춘다.
-  - [ ] T1.2 — Remove the client copies
+  - [x] T1.2 — Remove the client copies
     - `$C/commandLine/interpretFingerCommand.ts`와 `$C/commandLine/interpretWhoCommand.ts`가 `shared/protocol`의 상수를 쓴다. 관련 테스트를 P-T대로 맞춘다.
-  - [ ] T1.3 — Correct the original function range comments
+  - [x] T1.3 — Correct the original function range comments
     - 다섯 파일의 `394-467`을 `394-468`로 고친다: `$H/protocol/fingerCommands.ts`, `$H/protocol/fingerCommands.test.ts`, `$S/finger/fingerRules.ts`, `$S/finger/fingerRules.test.ts`, `$C/commandLine/interpretFingerCommand.ts`. 원본의 닫는 중괄호 줄은 `iconv -c -f euc-kr -t utf-8 legacy/muhan/src/command11.c | sed -n '394p;468p'`로 확인한다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `grep -rnE 'NAME_MAX = 40|TARGET_MAX = 40' packages/*/src --include='*.ts' --exclude='*.test.ts'` 출력이 `packages/shared/src/protocol/payloads.ts` 한 줄이다(exit 0)
-  - [ ] `grep -rn '394-467' packages/*/src docs/specs --include='*.ts' --include='*.md'` 출력 0줄(exit 1)
-  - [ ] 40자 통과와 41자 거부를 보는 단언이 저장 스키마, 사용자정보, 사용자검색에 모두 남아 있다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `grep -rnE 'NAME_MAX = 40|TARGET_MAX = 40' packages/*/src --include='*.ts' --exclude='*.test.ts'` 출력이 `packages/shared/src/protocol/payloads.ts` 한 줄이다(exit 0)
+  - [x] `grep -rn '394-467' packages/*/src docs/specs --include='*.ts' --include='*.md'` 출력 0줄(exit 1)
+  - [x] 40자 통과와 41자 거부를 보는 단언이 저장 스키마, 사용자정보, 사용자검색에 모두 남아 있다
+  - [x] P-F·P-L 통과
+- **Done**: bf8e2164beb694ef26527c88fec96c070c4d1b50
 - **Commit**: `refactor(shared): 캐릭터 이름 상한을 한 곳에 둔다`
   ```
   같은 값이 네 곳에 따로 적혀 있었다. 저장 스키마가 와이어의 상수를 다시
