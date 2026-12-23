@@ -67,24 +67,25 @@ P-T에 없는 기존 단언이 깨지거나, P-F 파일을 고쳐야 하거나, 
 
 ## Story List
 
-### [ ] Story 1: 금지 문자가 든 줄임말을 지운다
+### [x] Story 1: 금지 문자가 든 줄임말을 지운다
 
 - **Type**: tdd
 - **Goal**: 저장된 이름을 그대로 보내거나 보이는 글자만 쳐서 지울 수 있다(G2, G3, 스펙 §3.2).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for deleting stored aliases
+  - [x] T1.1 — Write failing tests for deleting stored aliases
     - 와이어: 금지 문자가 든 1~64자 삭제 이름을 받는다. 빈 이름과 65자는 거부한다. 정의는 여전히 거부한다.
     - 입력란: 금지 문자가 든 14바이트 이하 이름은 `alias:delete`로 나간다. 14바이트를 넘으면 로컬 거부다.
     - 서버(`$S/ws/handlers/aliases.delete.test.ts`, 새 파일): 정확히 같은 항목을 지운다. 보이는 글자만 쳐서 금지 문자가 든 항목을 지운다. 정확히 같은 항목과 보이는 글자가 같은 항목이 함께 있으면 순서와 관계없이 정확한 쪽을 먼저, 다음 요청에서 나머지를 지운다. 보이는 글자가 같은 항목이 둘이면 첫 항목 하나만 지운다. 금지 문자뿐인 요청은 정확히 같은 항목만 지우고, 없으면 원문 문구로 거부한다. 금지 문자뿐인 이름의 항목이 보통 요청에 지워지지 않는다. 거부하면 등록도 마킹도 0회다.
-  - [ ] T1.2 — Relax the delete path
+  - [x] T1.2 — Relax the delete path
     - `$H/protocol/aliasCommands.ts`의 `aliasDeleteCommandSchema`에서 금지 문자 검사를 뺀다. 머리 주석의 문자 위생 문장도 고친다.
     - `$C/commandLine/interpretAliasCommand.ts`의 `interpretDelete`는 바이트 폭만 본다. `isUnstorableName`은 쓰는 곳이 없어지면 지운다.
     - `$S/ws/handlers/aliases.ts`에서 지울 항목을 고르는 함수를 나눈다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/aliases src/ws/aliasLiveWorld.integration.test.ts` exit 0
-  - [ ] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/aliases src/ws/aliasLiveWorld.integration.test.ts` exit 0
+  - [x] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다
+  - [x] P-F·P-L 통과
+- **Done**: e42c7d7987b9aa09cccc3548296986b77d176f5d
 - **Commit**: `fix: 보이지 않는 문자가 든 줄임말을 지울 수 있다`
   ```
   금지 문자 규칙보다 먼저 저장된 줄임말은 목록에 보이지만 입력란과 스키마가 이름을
