@@ -27,8 +27,9 @@ import type { SendToRoom } from './roomBroadcast.js'
  *
  * ## 단계(§3.3)
  *   1. 스케줄 `Map<characterId, {lastAt, interval}>`은 이 처리기 인스턴스가 소유한다(영속하지 않음, D9).
- *      처음 보는 플레이어는 `{lastAt: now, interval: INITIAL_HEAL_INTERVAL_SEC}`, 레지스트리에서 빠진
- *      플레이어의 엔트리는 같은 순회에서 지운다(재접속하면 처음부터).
+ *      처음 보는 플레이어는 `{lastAt: now, interval: INITIAL_HEAL_INTERVAL_SEC}`로 시작한다. 레지스트리에서
+ *      빠져도 엔트리를 남겨 다시 들어오면 이어 쓴다. 나가 있는 동안에는 처리하지 않고, 그사이 시각이
+ *      지났으면 들어온 뒤 첫 tick에 한 번만 처리한다. 서버를 다시 시작하면 처음부터다.
  *   2. `now > lastAt + interval`인 플레이어만 처리한다. 전투상태 또는 방이 없으면 로그를 남기고 건너뛴다.
  *   3. 입력 = 라이브 문서에 `applyVitals`로 전투상태 hp·mp를 얹은 문서(세션 중 hp 기준은 전투상태, D8),
  *      flags = `composeCharacterFlags(입력, now)`. 전투상태 hp가 음수면 `applyVitals`가 0으로 클램프한 값에서
@@ -70,6 +71,8 @@ import type { SendToRoom } from './roomBroadcast.js'
  * 엄격 비교라 같은 초면 미통과, player.c:587), `update_users` 20초 정기 호출(update.c:49-50), 종료
  * 경로(command5.c:1093, player.c:325)에서 일어나 포트의 1Hz 평가와 다르다. 상수와 동작은 그대로 둔다.
  * 초기값·평가 주기 정합은 담당 이슈 미등록이다.
+ *
+ * 서버를 시작한 뒤 처음 보는 캐릭터에게만 쓰인다. 다시 들어온 캐릭터는 남은 스케줄을 잇는다.
  */
 export const INITIAL_HEAL_INTERVAL_SEC = 5
 
@@ -108,12 +111,13 @@ interface PulseContext {
   readonly now: number
 }
 
-/** (1) 이탈 플레이어 스케줄 삭제 + 신규 초기화. 도래한 플레이어 id를 반환한다(2단계 판정). */
+/**
+ * (1) 처음 보는 플레이어의 스케줄을 만들고, 도래한 플레이어 id를 반환한다(2단계 판정).
+ *
+ * 나간 플레이어의 스케줄은 시각이 지났어도 지우지 않는다 — 지우면 나갔다 들어와 첫 간격을 새로 벌 수 있다.
+ */
 function dueCharacterIds(ctx: PulseContext): string[] {
   const liveIds = new Set(ctx.deps.liveRegistry.list().map((live) => live.character._id))
-  for (const id of ctx.schedules.keys()) {
-    if (!liveIds.has(id)) ctx.schedules.delete(id)
-  }
   const due: string[] = []
   for (const id of liveIds) {
     const schedule = ctx.schedules.get(id)
