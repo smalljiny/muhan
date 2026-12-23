@@ -4,6 +4,7 @@ import type { MockInstance } from 'vitest'
 import type { ServerEvent } from 'shared'
 
 import { makeRoom, roomEvent } from '../test/roomFixtures.testutil'
+import { unworded } from '../test/serverEventSamples.testutil'
 import { appendBounded } from '../transport/appendBounded'
 import { EVENT_LOG_LIMIT } from '../transport/wsClient'
 import type { LoggedEvent } from '../transport/wsClient'
@@ -17,19 +18,19 @@ function logged(events: readonly ServerEvent[]): LoggedEvent[] {
 describe('EventLog', () => {
   it('renders received events in reception order', () => {
     const events: ServerEvent[] = [
-      { type: 'system:hello', protocolVersion: 1 },
+      { type: 'mail:waiting' },
       { type: 'debug:echo:result', text: '퐁' },
-      { type: 'session:entered', characterId: 'char-1' },
+      { type: 'session:farewell' },
     ]
 
     render(<EventLog events={logged(events)} />)
 
     const items = screen.getAllByRole('listitem')
     expect(items).toHaveLength(3)
-    expect(items[0]).toHaveTextContent('system:hello')
+    expect(items[0]).toHaveTextContent('mail:waiting')
     expect(items[1]).toHaveTextContent('debug:echo:result')
     expect(items[1]).toHaveTextContent('퐁')
-    expect(items[2]).toHaveTextContent('session:entered')
+    expect(items[2]).toHaveTextContent('session:farewell')
   })
 
   it('shows the original type and payload content of each event', () => {
@@ -55,7 +56,7 @@ describe('EventLog inventory snapshots', () => {
     const events: ServerEvent[] = [
       { type: 'debug:echo:result', text: '퐁' },
       { type: 'inventory:snapshot', reason: 'entry', items: [] },
-      { type: 'session:entered', characterId: 'char-1' },
+      { type: 'session:farewell' },
     ]
 
     render(<EventLog events={logged(events)} />)
@@ -63,7 +64,7 @@ describe('EventLog inventory snapshots', () => {
     const items = screen.getAllByRole('listitem')
     expect(items).toHaveLength(2)
     expect(items[0]).toHaveTextContent('debug:echo:result')
-    expect(items[1]).toHaveTextContent('session:entered')
+    expect(items[1]).toHaveTextContent('session:farewell')
   })
 
   it('renders a list inventory snapshot row with the inventory sentence', () => {
@@ -90,10 +91,6 @@ describe('EventLog memoized rows', () => {
     return spy.mock.calls.filter(([arg]) => arg === event).length
   }
 
-  function echo(text: string): ServerEvent {
-    return { type: 'debug:echo:result', text }
-  }
-
   beforeEach(() => {
     spy = vi.spyOn(JSON, 'stringify')
   })
@@ -103,12 +100,12 @@ describe('EventLog memoized rows', () => {
   })
 
   it('serializes only the appended event when a new event is added', () => {
-    const initial = [echo('하나'), echo('둘'), echo('셋')]
+    const initial = [unworded('하나'), unworded('둘'), unworded('셋')]
     const events = logged(initial)
     const { rerender } = render(<EventLog events={events} />)
     spy.mockClear()
 
-    const added = echo('넷')
+    const added = unworded('넷')
     rerender(<EventLog events={[...events, { seq: 3, event: added }]} />)
 
     expect(callsFor(added)).toBe(1)
@@ -129,7 +126,7 @@ describe('EventLog memoized rows', () => {
   })
 
   it('summarizes an appended world:room without serializing it', () => {
-    const events = logged([echo('하나')])
+    const events = logged([unworded('하나')])
     const { rerender } = render(<EventLog events={events} />)
     spy.mockClear()
 
@@ -150,7 +147,7 @@ describe('EventLog memoized rows', () => {
   })
 
   it('does not serialize anything when rerendered with the same array', () => {
-    const initial = [echo('하나'), echo('둘'), echo('셋')]
+    const initial = [unworded('하나'), unworded('둘'), unworded('셋')]
     const events = logged(initial)
     const { rerender } = render(<EventLog events={events} />)
     spy.mockClear()
@@ -163,12 +160,12 @@ describe('EventLog memoized rows', () => {
   })
 
   it('keeps remaining rows unserialized when the bound drops the oldest row', () => {
-    const initial = Array.from({ length: EVENT_LOG_LIMIT }, (_, i) => echo(`항목 ${i}`))
+    const initial = Array.from({ length: EVENT_LOG_LIMIT }, (_, i) => unworded(`항목 ${i}`))
     const events = logged(initial)
     const { rerender } = render(<EventLog events={events} />)
     spy.mockClear()
 
-    const added = echo('새 항목')
+    const added = unworded('새 항목')
     rerender(
       <EventLog
         events={appendBounded(events, { seq: EVENT_LOG_LIMIT, event: added }, EVENT_LOG_LIMIT)}

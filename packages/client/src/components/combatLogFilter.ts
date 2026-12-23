@@ -1,5 +1,5 @@
 // 전투 로그 판별 — 수신 이벤트가 전투 로그 패널 대상인지 가리는 순수 함수(스펙 G5).
-// - 대상은 전투·주문 28타입(combat:attacked·combat:round·combat:observed·combat:aggro·combat:drainObserved·combat:flee·
+// - 대상은 전투·주문 타입(combat:attacked·combat:round·combat:observed·combat:aggro·combat:drainObserved·combat:flee·
 //   combat:upDmgResult·combat:upDmgObserved·combat:upDmgExpired·skill:selfBuffResult·
 //   skill:selfBuffObserved·skill:selfBuffExpired·skill:meleeResult·skill:meleeReceived·
 //   skill:meleeObserved·combat:pvpAttacked·combat:pvpReceived·

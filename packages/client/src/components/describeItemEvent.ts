@@ -31,7 +31,7 @@
 //   목적어가 없거나(itemNames 빔 + amount 없음) 넣기·꺼내기에 컨테이너 이름이 없으면 와이어로는 오지 않는
 //   형태라 빈 문장 대신 기본 표시(원시 JSON)로 둔다(magic:observed 선례).
 // inventory:removed: 로그 줄을 쓰지 않는다(null) — 소지품 상태 갱신만 한다.
-// inventory:added는 별도 문구 없이 기본(원시 JSON) 표시를 따른다(아이템 이벤트로 다루지 않는다).
+// inventory:added도 줄을 쓰지 않는다(describeSystemEvent.ts).
 import { withJosa } from 'shared/naming'
 import type { ServerEvent } from 'shared/protocol'
 import { describeEquipObserved, isEquipObserved } from './describeEquipEvent'

@@ -115,22 +115,23 @@ grep -rnE '#[0-9A-Fa-f]{6}|#[0-9A-Fa-f]{3}\b' packages/client/src --include='*.c
   Refs #455
   ```
 
-### [ ] Story 3: DESIGN.md
+### [x] Story 3: DESIGN.md
 
 - **Type**: config
 - **Goal**: 시안을 열지 않아도 기준을 알 수 있다(G2, 스펙 §3.2).
 - **Tasks**:
-  - [ ] T3.1 — Write the design reference at the repository root
+  - [x] T3.1 — Write the design reference at the repository root
     - `DESIGN.md`를 스펙 §3.2의 절 순서로 쓴다. `$D`의 화면 열세 장을 모두 보고 구성 요소와 배치를 적는다.
-  - [ ] T3.2 — Link the design reference from the readme
+  - [x] T3.2 — Link the design reference from the readme
     - `README.md`의 문서 목록에 한 줄을 더한다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `DESIGN.md`에 스펙 §3.2의 절이 모두 있다
-  - [ ] `tokens.css`의 변수 이름이 모두 `DESIGN.md`에 있고, `DESIGN.md`가 말하는 변수가 모두 `tokens.css`에 있다. 견준 명령의 출력이 로컬 폴더에 있다
-  - [ ] 지금 데이터로 안 되는 것 다섯(교전 중, 직업과 칭호, 주문 목록과 도력, 성향, 로그인)과 맡을 단계가 있다
-  - [ ] `git ls-files`에 없는 `docs/_local` 경로나 시안 링크를 가리키지 않는다
-  - [ ] P-F·P-L·P-C 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `DESIGN.md`에 스펙 §3.2의 절이 모두 있다
+  - [x] `tokens.css`의 변수 이름이 모두 `DESIGN.md`에 있고, `DESIGN.md`가 말하는 변수가 모두 `tokens.css`에 있다. 견준 명령의 출력이 로컬 폴더에 있다
+  - [x] 지금 데이터로 안 되는 것 다섯(교전 중, 직업과 칭호, 주문 목록과 도력, 성향, 로그인)과 맡을 단계가 있다
+  - [x] `git ls-files`에 없는 `docs/_local` 경로나 시안 링크를 가리키지 않는다
+  - [x] P-F·P-L·P-C 통과
+- **Done**: 8f9cac453e84983235a647d07f8109ba3579a2fc
 - **Commit**: `docs: 웹 클라이언트의 디자인 기준을 쓴다`
   ```
   Refs #455

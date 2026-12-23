@@ -35,7 +35,8 @@ test('채널 표시: 말을 꺼도 본인 발화는 보이고, 끈 상태와 켠
   const group = page.getByRole('group', { name: '채널 표시' })
   const sayCheckbox = group.getByRole('checkbox', { name: '말', exact: true })
   const eventRows = page.getByRole('list', { name: '이벤트 로그' }).getByRole('listitem')
-  const helloRow = eventRows.filter({ hasText: 'system:hello' })
+  // 진입 때 오는 방 정보 줄 `이름 (#번호)` — 채널이 없는 게임 줄이다.
+  const roomRow = eventRows.filter({ hasText: /\(#\d+\)/ })
 
   await test.step('진입 → 체크박스 11개가 모두 체크로 보인다', async () => {
     await enterAsSeedCharacter(page)
@@ -55,7 +56,7 @@ test('채널 표시: 말을 꺼도 본인 발화는 보이고, 끈 상태와 켠
     const ownRow = eventRows.filter({ hasText: text })
     await expect(ownRow).toHaveCount(1, { timeout: HANDSHAKE_TIMEOUT })
     await expect(ownRow).toContainText('[말]')
-    await expect(helloRow).toHaveCount(1)
+    await expect(roomRow.first()).toBeVisible()
   })
 
   await test.step('새로고침 → 말 해제가 복원된다', async () => {

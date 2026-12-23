@@ -38,22 +38,19 @@ test('전송 왕복: 인증 접속(G1)·버전 협상(G2)·debug:echo 왕복(G3)
     await expect(selectButton).toBeVisible({ timeout: HANDSHAKE_TIMEOUT })
     await selectButton.click()
     // ready = session:entered 도달 = 핸드셰이크+인증+command 상태 완료. G1(접속)+G2(협상)를 동시에 증명한다.
+    // 협상 이벤트(system:hello)는 로그에 줄을 쓰지 않는다.
     await expect(connectionStatus).toHaveText('ready', { timeout: HANDSHAKE_TIMEOUT })
   })
 
-  await test.step('G2: hello→ready 협상 개시가 이벤트 로그에 나타남', async () => {
-    // WsClient는 모든 수신 이벤트를 events에 기록하므로 system:hello가 로그에 렌더된다.
-    await expect(eventLog).toContainText('system:hello', { timeout: HANDSHAKE_TIMEOUT })
-  })
-
-  await test.step('G3: debug:echo 송신 → debug:echo:result 왕복이 로그에 표시됨', async () => {
+  await test.step('G3: debug:echo 송신 → 해석하지 못한 명령 줄이 로그에 표시됨', async () => {
     // ready 도달 이후에만 sendEcho가 프레임을 보낸다(미ready 시 not-connected로 드롭). 위 step이
     // ready를 대기 완료했으므로 안전하다.
     const echoText = 'hello-e2e'
     await page.getByLabel('명령').fill(echoText)
     await page.getByRole('button', { name: '보내기' }).click()
-    await expect(eventLog).toContainText('debug:echo:result', { timeout: HANDSHAKE_TIMEOUT })
-    await expect(eventLog).toContainText(echoText, { timeout: HANDSHAKE_TIMEOUT })
+    await expect(eventLog).toContainText(`해석하지 못한 명령: ${echoText}`, {
+      timeout: HANDSHAKE_TIMEOUT,
+    })
   })
 
   await test.step('G4: 명령 입력란 아이템 문장 → item:drop 송신 → 서버 거부 문구가 오류 배너에 보임', async () => {
