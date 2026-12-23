@@ -1,12 +1,21 @@
-// 진입한 뒤의 게임 화면 — 나, 로그와 입력 영역, 방의 세 칸. 페이지는 스크롤하지 않고 로그와 양옆 칸이 각자 스크롤한다.
+// 진입한 뒤의 게임 화면. 페이지는 스크롤하지 않고 로그와 양옆 패널이 각자 스크롤한다.
+// - 넓은 화면: 나, 로그와 입력 영역, 방의 세 칸.
+// - 좁은 화면: 한 단이고 두 패널은 버튼으로 아래에서 연다. 요약, 출구 줄, 여는 버튼은 이때만 그린다.
+// 폭이 바뀌어도 로그와 입력 영역은 같은 자리에 남아, 쓰던 글과 고른 탭이 사라지지 않는다.
 import type { GameActions } from '../useGameActions'
-import type { WsClientSnapshot } from '../transport/wsClient'
+import type { RoomState, WsClientSnapshot } from '../transport/wsClient'
+import { ExitRow } from './ExitRow'
 import { GameLog } from './GameLog'
 import styles from './GameScreen.module.css'
 import { InputArea, type CommandLineProps } from './InputArea'
-import { RoomPanel } from './RoomPanel'
+import { PanelButtons } from './PanelButtons'
+import { RoomPanel, type RoomPanelProps } from './RoomPanel'
 import { SelfPanel } from './SelfPanel'
+import { SidePanel } from './SidePanel'
 import type { ChannelFilterState } from './useChannelFilter'
+import { useNarrowViewport } from './useNarrowViewport'
+import { usePanelSheet, type PanelSheet } from './usePanelSheet'
+import { VitalsSummary } from './VitalsSummary'
 
 export interface GameScreenProps {
   snapshot: WsClientSnapshot
@@ -18,11 +27,15 @@ export interface GameScreenProps {
 export function GameScreen({ snapshot, actions, commandLine, channelFilter }: GameScreenProps) {
   const { room, stats, inventory, events, session } = snapshot
   const selfCharacterId = session.characterId
+  const narrow = useNarrowViewport()
+  const { openPanel, dismiss, sheet, openerProps } = usePanelSheet(narrow)
   // 닫힌 소켓과 hello 전 새 소켓 구간의 송신을 막는다.
   const disabled = snapshot.status !== 'ready'
+  const roomProps = { room, onMove: actions.move, disabled }
   return (
     <div className={styles.columns}>
       <SelfPanel
+        sheet={sheet('self')}
         stats={stats}
         inventory={inventory}
         onDropItem={actions.dropItem}
@@ -32,6 +45,7 @@ export function GameScreen({ snapshot, actions, commandLine, channelFilter }: Ga
       />
       <main className={styles.center}>
         {session.phase === 'resumed' && <p className={styles.resumed}>재접속됨</p>}
+        {narrow && <VitalsSummary stats={stats} />}
         <GameLog events={events} hidden={channelFilter.hidden} selfCharacterId={selfCharacterId} />
         <InputArea
           room={room}
@@ -40,21 +54,37 @@ export function GameScreen({ snapshot, actions, commandLine, channelFilter }: Ga
           commandLine={commandLine}
           channelFilter={channelFilter}
           disabled={disabled}
+          // 연 패널이 이 영역을 덮으므로, 초점이 들어오면 패널을 닫아 가려진 채로 두지 않는다.
+          onFocus={dismiss}
+          exitRow={narrow && <ExitRow {...roomProps} covered={openPanel === 'room'} />}
+          panelButtons={narrow && <PanelButtons openerProps={openerProps} />}
         />
       </main>
-      {/* 방 정보가 아직 없어도 칸은 남겨 로그의 폭이 흔들리지 않게 한다. */}
-      <div className={`${styles.side} ${styles.room}`}>
-        {room !== null && (
-          <RoomPanel
-            room={room}
-            selfCharacterId={selfCharacterId}
-            onMove={actions.move}
-            onAttack={actions.attack}
-            onGetItem={actions.getItem}
-            disabled={disabled}
-          />
-        )}
-      </div>
+      <RoomSide
+        sheet={sheet('room')}
+        {...roomProps}
+        selfCharacterId={selfCharacterId}
+        onAttack={actions.attack}
+        onGetItem={actions.getItem}
+      />
     </div>
+  )
+}
+
+interface RoomSideProps extends Omit<RoomPanelProps, 'room'> {
+  sheet: PanelSheet
+  room: RoomState | null
+}
+
+// 넓은 화면에서는 안의 방 구역에 이름이 있어 칸에는 붙이지 않는다. 아래에서 여는 패널은 초점을 받으므로 이름이 있어야 한다.
+const ROOM_SHEET_NAME = { role: 'group', label: '방' } as const
+
+/** 방 정보가 아직 없어도 칸은 남겨 로그의 폭이 흔들리지 않게 한다. */
+function RoomSide({ sheet, room, ...props }: RoomSideProps) {
+  return (
+    <SidePanel sheet={sheet} {...(sheet.narrow ? ROOM_SHEET_NAME : {})} side="right">
+      {room !== null && <RoomPanel room={room} {...props} />}
+      {room === null && sheet.narrow && <p className={styles.waiting}>방 정보를 기다리는 중…</p>}
+    </SidePanel>
   )
 }

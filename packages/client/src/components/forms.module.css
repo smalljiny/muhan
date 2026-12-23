@@ -50,3 +50,10 @@
   color: var(--color-text-muted);
   font-size: var(--font-size-small);
 }
+
+@media (max-width: 1080px) {
+  .channels label {
+    min-width: 44px;
+    min-height: var(--size-button-height-mobile);
+  }
+}

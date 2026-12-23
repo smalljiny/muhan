@@ -20,6 +20,13 @@
   color-scheme: dark;
 }
 
+/* 좁은 화면에서는 손가락으로 누르도록 버튼과 입력칸을 키운다. */
+@media (max-width: 1080px) {
+  :root {
+    --size-button-height: var(--size-button-height-mobile);
+  }
+}
+
 *,
 *::before,
 *::after {

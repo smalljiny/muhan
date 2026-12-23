@@ -1,6 +1,9 @@
 // 로그 아래의 입력 영역 — 행동 버튼, 명령 입력란, 접어 둔 추가 입력.
+// 좁은 화면에서는 맨 위에 출구 줄, 맨 아래에 패널을 여는 버튼이 더 온다.
 // 추가 입력에는 주문·말·설정 폼과 채널 표시가 있다. 접혀 있어도 마운트돼 있어 쓰던 글이 남는다.
 // 결과는 로그에, 거부는 오류 배너에 보인다. 방이 없어도 명령은 보낼 수 있어 그대로 그린다.
+import type { ReactNode } from 'react'
+
 import type { GameActions } from '../useGameActions'
 import type { RoomState } from '../transport/wsClient'
 import { ActionBar } from './ActionBar'
@@ -26,13 +29,25 @@ export interface InputAreaProps {
   channelFilter: ChannelFilterState
   /** 미연결 시 송신 차단. 로컬 표시 설정인 채널 표시는 막지 않는다. */
   disabled: boolean
+  /** 영역 안의 무엇이든 초점을 받으면 부른다. */
+  onFocus: () => void
+  exitRow: ReactNode
+  panelButtons: ReactNode
 }
 
-export function InputArea({ commandLine, disabled, ...extra }: InputAreaProps) {
+export function InputArea({
+  commandLine,
+  disabled,
+  onFocus,
+  exitRow,
+  panelButtons,
+  ...extra
+}: InputAreaProps) {
   const { actions } = extra
   return (
-    <div className={styles.area}>
+    <div className={styles.area} onFocus={onFocus}>
       <div className={styles.content}>
+        {exitRow}
         <ActionBar
           onTrain={actions.train}
           onListInventory={actions.listInventory}
@@ -43,6 +58,7 @@ export function InputArea({ commandLine, disabled, ...extra }: InputAreaProps) {
         />
         <CommandInput {...commandLine} disabled={disabled} />
         <ExtraInputs {...extra} disabled={disabled} />
+        {panelButtons}
       </div>
     </div>
   )
@@ -54,9 +70,9 @@ function ExtraInputs({
   actions,
   channelFilter,
   disabled,
-}: Omit<InputAreaProps, 'commandLine'>) {
+}: Omit<InputAreaProps, 'commandLine' | 'onFocus' | 'exitRow' | 'panelButtons'>) {
   return (
-    <details>
+    <details className={styles.details}>
       <summary className={styles.summary}>추가 입력</summary>
       <div className={styles.extra}>
         {/* 방이 없으면 대상은 `자신`뿐이다. 본인 제외는 CastForm이 맡는다. */}

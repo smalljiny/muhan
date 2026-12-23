@@ -189,27 +189,28 @@ grep -rnE '#[0-9A-Fa-f]{6}|#[0-9A-Fa-f]{3}\b' packages/client/src --include='*.c
   Refs #455
   ```
 
-### [ ] Story 6: 넓은 화면의 3단 배치
+### [x] Story 6: 넓은 화면의 3단 배치
 
 - **Type**: tdd
 - **Goal**: 1080px을 넘는 폭에서 3단이고 지금의 조작을 모두 할 수 있다(G4·G6, 스펙 §3.4).
 - **Tasks**:
-  - [ ] T6.1 — Write failing tests for the header, meters and exits
+  - [x] T6.1 — Write failing tests for the header, meters and exits
     - 연결 상태 문구와 `data-status`, `재연결`이 보이는 조건, 20칸 막대, 출구의 자리와 그 밖의 출구, 없는 방위가 접근성 트리에 없는 것을 본다.
-  - [ ] T6.2 — Lay out the header, side panels and input area
+  - [x] T6.2 — Lay out the header, side panels and input area
     - `App.tsx`에서 배치 컴포넌트를 떼어 낸다. 모양은 CSS Modules로 둔다.
-  - [ ] T6.3 — Move the remaining forms into a collapsed section
+  - [x] T6.3 — Move the remaining forms into a collapsed section
     - 주문, 말, 설정 폼과 채널 표시를 `추가 입력`에 넣는다.
-  - [ ] T6.4 — Style the character selection and creation steps
+  - [x] T6.4 — Style the character selection and creation steps
     - 토큰과 기본 요소만 입힌다. 구조와 문구는 바꾸지 않는다(스펙 §3.4).
-  - [ ] T6.5 — Update the end-to-end selectors for the new layout
+  - [x] T6.5 — Update the end-to-end selectors for the new layout
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T6.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 바꾸기 전 화면의 버튼과 입력칸 목록이 바꾼 뒤에도 모두 있다. 견준 표가 로컬 폴더에 있다
-  - [ ] `meter` 두 개와 숫자가 남아 있고 막대 칸은 `aria-hidden`이다
-  - [ ] 1440×900에서 찍은 화면 사진이 로컬 폴더에 있고, 시안의 평상시와 전투 화면에 견줘 다른 점을 적었다
-  - [ ] P-F·P-L·P-C 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T6.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 바꾸기 전 화면의 버튼과 입력칸 목록이 바꾼 뒤에도 모두 있다. 견준 표가 로컬 폴더에 있다
+  - [x] `meter` 두 개와 숫자가 남아 있고 막대 칸은 `aria-hidden`이다
+  - [x] 1440×900에서 찍은 화면 사진이 로컬 폴더에 있고, 시안의 평상시와 전투 화면에 견줘 다른 점을 적었다
+  - [x] P-F·P-L·P-C 통과
+- **Done**: 925bd2fc425197b4447c055d1addbab7a149f4e8
 - **Commit**: `feat(client): 게임 화면을 3단으로 배치한다`
   ```
   Refs #455

@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { LoggedEvent } from '../transport/wsClient'
@@ -44,6 +44,11 @@ afterEach(() => {
   disconnect.mockClear()
 })
 
+function scrollTo(scrollTop: number): void {
+  layout.scrollTop = scrollTop
+  fireEvent.scroll(screen.getByRole('log', { name: '기록' }))
+}
+
 function resizeTo(size: Partial<typeof layout>): void {
   Object.assign(layout, size)
   act(() => notifyResize())
@@ -61,7 +66,7 @@ describe('GameLog 크기 변화', () => {
 
   it('위로 올려 읽는 중이면 자리를 지킨다', () => {
     render(<GameLog events={[farewell(1)]} />)
-    layout.scrollTop = 559
+    scrollTo(559)
 
     resizeTo({ clientHeight: 300 })
 
@@ -87,6 +92,27 @@ describe('GameLog 크기 변화', () => {
     expect(layout.scrollTop).toBe(700)
   })
 
+  it('칸이 좁아져 내용이 길어진 것을 알기 전에 다시 그려도 바닥에 남는다', () => {
+    const events = [farewell(1)]
+    const { rerender } = render(<GameLog events={events} />)
+
+    layout.scrollHeight = 1400
+    rerender(<GameLog events={events} />)
+    act(() => notifyResize())
+
+    expect(layout.scrollTop).toBe(1000)
+  })
+
+  it('내용이 잠깐 짧아져 브라우저가 위치를 끌어내렸어도 바닥에 남는다', () => {
+    render(<GameLog events={[farewell(1)]} />)
+
+    // scroll 이벤트는 다음 프레임에 오므로 크기 알림이 먼저다.
+    layout.scrollTop = 450
+    resizeTo({ clientHeight: 300 })
+
+    expect(layout.scrollTop).toBe(700)
+  })
+
   it('칸이 낮아진 것을 알기 전에 새 줄이 붙어도 바닥에 남는다', () => {
     const { rerender } = render(<GameLog events={[farewell(1)]} />)
 
@@ -98,9 +124,12 @@ describe('GameLog 크기 변화', () => {
 
   it('앞줄이 빠져 내용만 줄었을 때는 움직이지 않는다', () => {
     const { rerender } = render(<GameLog events={[farewell(1), farewell(2)]} />)
-    layout.scrollTop = 580
+    scrollTo(580)
+    // 줄이 빠지는 커밋에서 내용이 10px 줄어든다.
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(() =>
+      screen.getAllByRole('listitem').length === 2 ? 1000 : 990,
+    )
 
-    layout.scrollHeight = 990
     rerender(<GameLog events={[farewell(2)]} />)
     act(() => notifyResize())
 

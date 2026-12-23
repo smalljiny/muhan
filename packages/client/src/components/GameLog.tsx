@@ -11,11 +11,12 @@
 //   GameLogScroller로 두고 getSnapshotBeforeUpdate에서 scrollHeight·scrollTop·clientHeight를 함께 읽는다.
 // - 새 항목 판별은 개수가 아니라 마지막 seq 비교로 한다. 버퍼 상한에서 앞 항목 제거와 새 항목 추가가 한
 //   커밋에 함께 일어날 수 있다. 항목 제거만 있는 커밋(마지막 seq 불변)은 스크롤하지 않는다. 사용자 스크롤은
-//   커밋 직전 측정에 반영되므로 onScroll은 두지 않는다.
+//   커밋 직전 측정에 반영된다.
 // - 컨테이너에 overflow-anchor: none을 둔다. 브라우저 스크롤 앵커링이 앞 항목 제거·뒤 항목 추가 커밋에서
 //   scrollTop을 보정해 판정 기준(갱신 직전 거리)과 실제 위치가 갈리는 것을 막는다.
 // - 창이나 옆 칸(오류 배너, 펼친 추가 입력)이 바뀌어 칸이나 내용의 크기가 달라지면 바뀌기 전 크기로 거리를 재고,
-//   바닥 근처였으면 바닥으로 내린다. 크기를 바꾸는 쪽을 모두 알 수 없어 ResizeObserver로 본다.
+//   바닥 근처였으면 바닥으로 내린다. 크기를 바꾸는 쪽을 모두 알 수 없어 ResizeObserver로 본다. 내용이 잠깐
+//   짧아지면 브라우저가 scrollTop을 끌어내리므로, 위치는 마지막 scroll 이벤트 때 적어 둔 값을 쓴다.
 // - 첫 마운트는 거리와 상관없이 바닥으로 내린다. 탭을 바꾸면 스크롤 칸을 새로 마운트해 바닥에서 시작하고,
 //   바뀐 줄 전부가 새로 온 줄로 읽히지 않게 한다.
 import { Component, createRef, useMemo, useState } from 'react'
@@ -56,12 +57,20 @@ interface GameLogScrollerProps {
   children: ReactNode
 }
 
+interface ScrollSnapshot {
+  /** 커밋 직전 내용 높이. */
+  readonly scrollHeight: number
+  /** 새 항목이나 채널 표시가 바뀐 커밋이면 커밋 직전 바닥 거리, 아니면 null. */
+  readonly distance: number | null
+}
+
 /** 스크롤 컨테이너. 커밋 직전 바닥 거리를 스냅샷으로 넘겨 바닥 근처일 때만 바닥을 따라간다. */
 class GameLogScroller extends Component<GameLogScrollerProps> {
   private readonly listRef = createRef<HTMLDivElement>()
   private resizeObserver: ResizeObserver | null = null
   private scrollHeight = 0
   private clientHeight = 0
+  private scrollTop = 0
 
   override componentDidMount(): void {
     this.scrollToBottom()
@@ -79,23 +88,31 @@ class GameLogScroller extends Component<GameLogScrollerProps> {
     this.resizeObserver?.disconnect()
   }
 
-  override getSnapshotBeforeUpdate(prevProps: Readonly<GameLogScrollerProps>): number | null {
+  override getSnapshotBeforeUpdate(
+    prevProps: Readonly<GameLogScrollerProps>,
+  ): ScrollSnapshot | null {
     const { lastSeq, hidden } = this.props
     const el = this.listRef.current
     const added = lastSeq !== null && lastSeq !== prevProps.lastSeq
-    if (el === null || (!added && hidden === prevProps.hidden)) return null
+    if (el === null) return null
+    const { scrollHeight } = el
+    if (!added && hidden === prevProps.hidden) return { scrollHeight, distance: null }
     // 칸이 막 낮아져 handleResize가 아직 불리지 않았으면 낮아지기 전 높이로 잰다.
-    return el.scrollHeight - el.scrollTop - Math.max(el.clientHeight, this.clientHeight)
+    const distance = scrollHeight - el.scrollTop - Math.max(el.clientHeight, this.clientHeight)
+    return { scrollHeight, distance }
   }
 
   override componentDidUpdate(
     _prevProps: Readonly<GameLogScrollerProps>,
     _prevState: unknown,
-    snapshot: number | null,
+    snapshot: ScrollSnapshot | null,
   ): void {
-    if (snapshot !== null && snapshot <= AUTO_SCROLL_THRESHOLD_PX) this.scrollToBottom()
-    // 줄이 붙거나 빠진 만큼은 위에서 이미 판정했다. 칸 높이는 handleResize가 견주도록 그대로 둔다.
-    this.scrollHeight = this.listRef.current?.scrollHeight ?? 0
+    const el = this.listRef.current
+    if (el === null || snapshot === null) return
+    const { scrollHeight, distance } = snapshot
+    if (distance !== null && distance <= AUTO_SCROLL_THRESHOLD_PX) this.scrollToBottom()
+    // 이 커밋에서 줄이 붙거나 빠진 만큼만 더한다. 칸의 크기가 바뀐 몫은 handleResize가 견주도록 남긴다.
+    this.scrollHeight += el.scrollHeight - scrollHeight
   }
 
   private readonly handleResize = (): void => {
@@ -103,15 +120,22 @@ class GameLogScroller extends Component<GameLogScrollerProps> {
     if (el === null) return
     const { scrollHeight, clientHeight } = el
     if (scrollHeight === this.scrollHeight && clientHeight === this.clientHeight) return
-    const distance = this.scrollHeight - el.scrollTop - this.clientHeight
+    const distance = this.scrollHeight - this.scrollTop - this.clientHeight
     this.scrollHeight = scrollHeight
     this.clientHeight = clientHeight
     if (distance <= AUTO_SCROLL_THRESHOLD_PX) this.scrollToBottom()
+    else this.scrollTop = el.scrollTop
+  }
+
+  private readonly handleScroll = (): void => {
+    this.scrollTop = this.listRef.current?.scrollTop ?? 0
   }
 
   private scrollToBottom(): void {
     const el = this.listRef.current
-    if (el !== null) el.scrollTop = el.scrollHeight
+    if (el === null) return
+    el.scrollTop = el.scrollHeight
+    this.scrollTop = el.scrollTop
   }
 
   override render(): ReactNode {
@@ -123,6 +147,7 @@ class GameLogScroller extends Component<GameLogScrollerProps> {
         aria-label="기록"
         tabIndex={0}
         style={NO_SCROLL_ANCHORING}
+        onScroll={this.handleScroll}
       >
         <ol role="list" className={styles.lines}>
           {this.props.children}

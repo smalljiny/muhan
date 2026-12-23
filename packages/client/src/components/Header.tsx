@@ -1,9 +1,10 @@
-// 모든 단계가 함께 쓰는 머리글. 로고, 지금 있는 방의 이름, 연결 상태를 보인다.
+// 모든 단계가 함께 쓰는 머리글. 로고, 지금 있는 방의 이름, 연결 상태를 보인다. 좁은 화면에서는 방 이름을 뺀다.
 import logoUrl from '../assets/logo.svg'
 import type { ConnectionStatus as ConnectionStatusValue, RoomState } from '../transport/wsClient'
 import { ConnectionStatus } from './ConnectionStatus'
 import styles from './Header.module.css'
 import { UNNAMED_ROOM } from './roomFallbackText'
+import { useNarrowViewport } from './useNarrowViewport'
 
 export interface HeaderProps {
   /** 지금 있는 방. 진입 전이거나 아직 받지 못했으면 null이다. */
@@ -19,7 +20,8 @@ function visibleRoomName(room: RoomState | null): string | null {
 }
 
 export function Header({ room, status, onReconnect }: HeaderProps) {
-  const roomName = visibleRoomName(room)
+  const narrow = useNarrowViewport()
+  const roomName = narrow ? null : visibleRoomName(room)
   return (
     <header className={styles.header}>
       <h1 className={styles.title}>
