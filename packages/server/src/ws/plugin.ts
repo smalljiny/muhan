@@ -8,6 +8,7 @@ import { createHeartbeat } from './heartbeat.js'
 import { createDeadline, type Deadline } from './deadline.js'
 import { createCommandRegistry, dispatch } from './router.js'
 import { buildGameCommandDeps } from './commandRegistryDeps.js'
+import { COMMAND_LANE_WAIT_MS, collectCommandLanes, waitForCommandLanes } from './commandLanes.js'
 import { createResolveLiveConnection } from './chatSessionState.js'
 import type { BankWiringInputs } from './bankDeps.js'
 import { buildActorContext } from './actorContext.js'
@@ -78,6 +79,9 @@ declare module 'fastify' {
     // 서버 주도 일괄 종료 핸들. index.ts 신호 핸들러가 markShuttingDown→converge로 등록 바인딩을 일괄 종결하고,
     // 소켓 close 핸들러가 isShuttingDown()으로 link-dead 진입을 우회한다(wsSessionRegistry 관례 미러).
     wsShutdown: ShutdownConverger
+    // 직렬 레인에 남은 명령의 대기 핸들. 종료 절차가 소켓을 닫은 뒤 저장하기 전에 기다린다. 제한 시간은 안에서
+    // 정해지고, 명령 묶음이 없으면 바로 끝난다.
+    commandLanes: { waitUntilIdle(): Promise<void> }
     // 인바운드 유량 제한기 factory. 연결 간 공유되는 계정 버킷 레지스트리를 소유하며, 소켓 open 시 연결 핸들을
     // 발급하고 close 시 계정 참조를 반납한다. 진단·테스트 관찰의 단일 출처로 노출한다(wsSessionRegistry 관례 미러).
     wsMessageRateLimiter: MessageRateLimiterFactory
@@ -386,10 +390,22 @@ export function registerWebsocket(
   // buildGameCommandDeps에는 `wiring?.liveWorldBinding`(effectiveLiveWorld)만 넘긴다. 묶음이 있으면 규칙 명령이
   // 등록되고, 없으면 미등록(unknown_type)이다. 채팅 화자 이름 출처는 진입 seam과 같은 리졸버다(불변식 #3) —
   // 라이브 월드가 없으면 발화를 전달하지 않는다.
-  const commandRegistry = createCommandRegistry(
-    effectiveChannelPort,
-    buildGameCommandDeps(wiring, effectiveLiveWorld, bankWiringInputs, createResolveLiveConnection(registry)),
+  const commandDeps = buildGameCommandDeps(
+    wiring,
+    effectiveLiveWorld,
+    bankWiringInputs,
+    createResolveLiveConnection(registry),
   )
+  const commandRegistry = createCommandRegistry(effectiveChannelPort, commandDeps)
+  // 레지스트리와 같은 묶음의 레인을 기다린다.
+  const lanes = collectCommandLanes(commandDeps)
+  app.decorate('commandLanes', {
+    waitUntilIdle: () =>
+      waitForCommandLanes(lanes, {
+        timeoutMs: COMMAND_LANE_WAIT_MS,
+        logger: { warn: (context, message) => app.log.warn(context, message) },
+      }),
+  })
   app.decorate('wsConnections', connections)
   app.decorate('wsLifecyclePort', effectiveLifecyclePort)
 
