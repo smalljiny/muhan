@@ -1,6 +1,6 @@
 # 방 게시판
 
-> 방 바닥의 게시판 물건 — `게시판`(목록)·`써`·`<번호> 읽어`·`게시판 <번호> 글삭제`(삭제·복구)와 `봐`의 게시판 분기, 제목·본문 줄을 모으는 composer 게시판 갈래. 에픽 #37 "E7: 소셜·채널"의 세 번째 토픽을 둘로 나눈 뒤쪽(3b)이다. 오라클 `board.c`(`look_board`·`list_board`·`writeboard`·`write_board`·`read_board`·`del_board`)·`magic1.c:364-373`(`readscroll`의 게시판 분기)·`command2.c:88-115`(`look`의 게시판 분기) 이식. 와이어는 [`transport-protocol.md`](transport-protocol.md)(v54 `board:*`). 우편과 composer 공통 계약은 [`mail.md`](mail.md)다.
+> 방 바닥의 게시판 물건 — `게시판`(목록)·`써`·`<번호> 읽어`·`게시판 <번호> 글삭제`(삭제·복구)와 `봐`의 게시판 분기, 제목·본문 줄을 모으는 composer 게시판 갈래. 에픽 #37 "E7: 소셜·채널"의 세 번째 토픽을 둘로 나눈 뒤쪽(3b)이다. 오라클 `board.c`(`look_board`·`list_board`·`writeboard`·`write_board`·`read_board`·`del_board`)·`magic1.c:364-373`(`readscroll`의 게시판 분기)·`command2.c:88-115`(`look`의 게시판 분기) 이식. 와이어는 [`transport-protocol.md`](transport-protocol.md)(`board:*`). 우편과 composer 공통 계약은 [`mail.md`](mail.md)다.
 
 ## 개요
 
@@ -244,7 +244,7 @@ composer 공통 계약(시작 이벤트 표, 갈래 표, 활성 중 별칭·대�
 
 - **오라클**: `legacy/muhan/src/board.c:18-457`, `magic1.c:352-373`, `command2.c:88-115`, `global.c:249,310,381-383`, `mtype.h:556`, `legacy/muhan/docs/board_make`
 - **영속**: [persistence.md](persistence.md)(리포지토리·operator 주입 경로 없음) · [save-policy.md](save-policy.md)(저장 경로 표 — 게시판은 SaveEngine 밖 즉시 쓰기)
-- **와이어**: [transport-protocol.md](transport-protocol.md)(v54) · [ws-resource-guard.md](ws-resource-guard.md)(아웃바운드 상한) · [ws-rate-limit.md](ws-rate-limit.md)
+- **와이어**: [transport-protocol.md](transport-protocol.md) · [ws-resource-guard.md](ws-resource-guard.md)(아웃바운드 상한) · [ws-rate-limit.md](ws-rate-limit.md)
 - **형제 시스템**: [mail.md](mail.md)(composer 공통 계약·저장소 주입·직렬 레인 선례) · [social-chat.md](social-chat.md) · [bank-items.md](bank-items.md) · [command-aliases.md](command-aliases.md)(대기열·`legacyByteWidth`)
 - **정보 명령**: [info-commands.md](info-commands.md)(`봐`·L-D3) · [items-equipment.md](items-equipment.md)(`읽어` 동사)
 - **이름 규칙**: [name-matching.md](name-matching.md)

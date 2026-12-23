@@ -1,6 +1,6 @@
 # 우체국 우편
 
-> 우체국 방(RPOSTO)의 명령 세 개 — `편지보내기`·`편지받기`·`편지삭제` — 와 접속 때의 편지 알림, 여러 줄 본문을 모으는 입력란 상태기계(composer). 에픽 #37 "E7: 소셜·채널"의 세 번째 토픽을 둘로 나눈 앞쪽(3a)이다. 오라클 `post.c`(`postsend`·`postedit`·`postread`·`postdelete`)와 `player.c:251-253`(`init_ply` 편지 알림) 이식. 와이어는 [`transport-protocol.md`](transport-protocol.md)(v52 `mail:*`).
+> 우체국 방(RPOSTO)의 명령 세 개 — `편지보내기`·`편지받기`·`편지삭제` — 와 접속 때의 편지 알림, 여러 줄 본문을 모으는 입력란 상태기계(composer). 에픽 #37 "E7: 소셜·채널"의 세 번째 토픽을 둘로 나눈 앞쪽(3a)이다. 오라클 `post.c`(`postsend`·`postedit`·`postread`·`postdelete`)와 `player.c:251-253`(`init_ply` 편지 알림) 이식. 와이어는 [`transport-protocol.md`](transport-protocol.md)(`mail:*`).
 
 ## 개요
 
@@ -239,7 +239,7 @@ SOV — 동사는 마지막 단어다. 로컬 거부는 없고 판정은 모두 
 
 - **오라클**: `legacy/muhan/src/post.c:28-194`, `player.c:251-253`, `global.c:324-326`, `mtype.h:47`
 - **영속**: [persistence.md](persistence.md)(리포지토리·operator 주입 경로 없음) · [save-policy.md](save-policy.md)(저장 경로 표 — 우편은 SaveEngine 밖 즉시 쓰기)
-- **와이어**: [transport-protocol.md](transport-protocol.md)(v52) · [ws-resource-guard.md](ws-resource-guard.md)(아웃바운드 상한) · [ws-rate-limit.md](ws-rate-limit.md)
+- **와이어**: [transport-protocol.md](transport-protocol.md) · [ws-resource-guard.md](ws-resource-guard.md)(아웃바운드 상한) · [ws-rate-limit.md](ws-rate-limit.md)
 - **형제 시스템**: [social-chat.md](social-chat.md)(입장 공지 — 새 배치 기준) · [bank-items.md](bank-items.md)(별도 컬렉션·리포지토리·직렬 레인 선례) · [command-aliases.md](command-aliases.md)(대기열·`legacyByteWidth`)
 - **이름 규칙**: [name-matching.md](name-matching.md)
 

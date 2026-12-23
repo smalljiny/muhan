@@ -108,26 +108,27 @@ git diff --name-only "$MB" -- data packages/shared/src/schema packages/shared/sr
   Refs #366
   ```
 
-### [ ] Story 3: 향상 테스트와 원본 인용을 바로잡는다
+### [x] Story 3: 향상 테스트와 원본 인용을 바로잡는다
 
 - **Type**: refactor
 - **Goal**: 거부로 인정하는 문구를 아홉 개로 좁히고, 주석의 원본 줄 번호와 설명을 실제와 맞춘다(G5, G6의 주석, 스펙 §3.4·§3.5).
 - **Tasks**:
-  - [ ] T3.1 — Narrow the accepted reject texts to nine
+  - [x] T3.1 — Narrow the accepted reject texts to nine
     - `$S/ws/handlers/statUpgrade.property.test.ts`의 `REJECT_TEXTS`를 스펙 §3.4대로 고치고 길이가 9인 것을 확인한다.
-  - [ ] T3.2 — Correct the citations and comments
+  - [x] T3.2 — Correct the citations and comments
     - 스펙 §3.5 표의 파일을 모두 고친다. 고치기 전에 원본 줄을 `iconv -c -f euc-kr -t utf-8`로 읽어 맞는지 본다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `REJECT_TEXTS`의 길이가 9인 것을 보는 단언이 property 테스트 파일에 있다
-  - [ ] 거부 응답이 `STAT_UPGRADE_TEXT.congrats`를 싣도록 `$S/ws/handlers/statUpgrade.ts`를 잠시 바꾼 코드에서 property 테스트가 실패한 기록이 로컬 폴더에 있다. 바꾼 코드는 되돌렸다
-  - [ ] `grep -rnE 'command11\.c:993-997|:998-1009|:993 U7|:998 U8|U8\(:998\)' packages/server/src packages/shared/src --include='*.ts'` 출력 0줄(exit 1)
-  - [ ] `grep -rn 'alias\.c:377' packages/shared/src --include='*.ts'` 출력 0줄(exit 1)
-  - [ ] `grep -rn 'T3 alias\.c:344' packages/shared/src --include='*.ts'` 출력 0줄(exit 1)
-  - [ ] `grep -n '4d4' packages/shared/src/progression/prestige.ts` 출력 0줄(exit 1)
-  - [ ] `infoEvents.ts`와 `infoSheetEvents.ts`의 주석이 `title`을, `$S/items/incinerate.ts`의 주석이 `noTarget`을 스펙 §3.5대로 설명한다
-  - [ ] 테스트가 아닌 파일의 diff는 주석뿐이다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `REJECT_TEXTS`의 길이가 9인 것을 보는 단언이 property 테스트 파일에 있다
+  - [x] 거부 응답이 `STAT_UPGRADE_TEXT.congrats`를 싣도록 `$S/ws/handlers/statUpgrade.ts`를 잠시 바꾼 코드에서 property 테스트가 실패한 기록이 로컬 폴더에 있다. 바꾼 코드는 되돌렸다
+  - [x] `grep -rnE 'command11\.c:993-997|:998-1009|:993 U7|:998 U8|U8\(:998\)' packages/server/src packages/shared/src --include='*.ts'` 출력 0줄(exit 1)
+  - [x] `grep -rn 'alias\.c:377' packages/shared/src --include='*.ts'` 출력 0줄(exit 1)
+  - [x] `grep -rn 'T3 alias\.c:344' packages/shared/src --include='*.ts'` 출력 0줄(exit 1)
+  - [x] `grep -n '4d4' packages/shared/src/progression/prestige.ts` 출력 0줄(exit 1)
+  - [x] `infoEvents.ts`와 `infoSheetEvents.ts`의 주석이 `title`을, `$S/items/incinerate.ts`의 주석이 `noTarget`을 스펙 §3.5대로 설명한다
+  - [x] 테스트가 아닌 파일의 diff는 주석뿐이다
+  - [x] P-F·P-L 통과
+- **Done**: d809db70ce525a9d81a03819f6a18ec5254610f4
 - **Commit**: `test(server): 향상 거부 문구를 좁히고 원본 인용을 바로잡는다`
   ```
   성공 문구 둘이 거부 문구 집합에 섞여 있었다. 도력 갈래와 색 이름 배열의

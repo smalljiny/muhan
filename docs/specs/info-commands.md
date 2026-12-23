@@ -54,14 +54,14 @@
 
 ```
 info:query { action: 'compare', target: string(max 32), ordinal?: int(1..99), id?: string }
-info:query { action: 'appraise', target: string(max 32), ordinal?: int(1..99), id?: string }   // 빈 target 허용 (v58)
+info:query { action: 'appraise', target: string(max 32), ordinal?: int(1..99), id?: string }   // 빈 target 허용
 info:query { action: 'status',  target: string(max 32), ordinal?: int(1..99), id?: string }
 info:query { action: 'time', id?: string }   // strict
 info:query { action: 'look',    target: string(max 32), ordinal?: int(1..99), id?: string }   // 빈 target = 인자 없는 봐
 info:query { action: 'who',   long: boolean, id?: string }   // strict
 info:query { action: 'whois', target: string(max 40), id?: string }   // strict, 빈 값 허용, 서수 없음
-info:query { action: 'health', id?: string }   // strict, 인자 없음 (v56)
-info:query { action: 'info', id?: string }     // strict, 인자 없음 (v56)
+info:query { action: 'health', id?: string }   // strict, 인자 없음
+info:query { action: 'info', id?: string }     // strict, 인자 없음
 info:query { action: 'help', topic: string(max 32), handler: string(1..32)|null, id?: string }   // strict, 상세는 help-welcome.md
 info:query { action: 'welcome', id?: string }  // strict, 인자 없음
 
@@ -300,7 +300,7 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 - `info:observed`는 transient 오류를 해제하지 않고(`errorLifetime.ts` `false`) 전투 로그 대상이 아니다(`combatLogFilter.ts` `false`).
 ### 문구 — 누구·사용자검색 (`describeWhoEvent`)
 
-결과 한 건을 줄 배열을 `\n`으로 이은 한 행으로 그린다(W7). 열 폭은 EUC-KR 바이트(`legacyWidth`, 한글 2바이트)로 세고, 직업 `%-4.4s`는 `truncLegacy`로 4바이트까지 자른 뒤 `padLegacy`로 채운다 — "권법가"→"권법", "운영자"→"운영". 폭을 넘기는 글자는 반쪽으로 자르지 않고 통째로 버린다(W6). 원본 줄 끝 공백(`]  `·`%-32s` 채움)은 지우지 않는다. 직업·종족·칭호는 shared 카탈로그(`classLabel`·`raceLabel`·`levelTitle`)로 고르고, 범위 밖 코드는 직업·종족 `?`, 칭호 빈 문자열이다. 칭호 단계는 `min(7, trunc((trunc((level+3)/4)−1)/3))`(player.c:947)다.
+결과 한 건을 줄 배열을 `\n`으로 이은 한 행으로 그린다(W7). 열 폭은 EUC-KR 바이트(`legacyWidth`, 한글 2바이트)로 세고, 직업 `%-4.4s`는 `truncLegacy`로 4바이트까지 자른 뒤 `padLegacy`로 채운다 — "권법가"→"권법", "운영자"→"운영". 폭을 넘기는 글자는 반쪽으로 자르지 않고 통째로 버린다(W6). 원본 줄 끝 공백(`]  `·`%-32s` 채움)은 지우지 않는다. 직업·종족은 shared 카탈로그(`classLabel`·`raceLabel`)로 고르고 범위 밖 코드는 `?`다. 칭호는 `displayTitle`이 그린다. 고른 칭호가 있으면 그것을, 없으면 직업·레벨 칭호(`levelTitle`, 범위 밖 직업은 빈 문자열)를 쓴다. 직업·레벨 칭호의 단계는 `min(7, trunc((trunc((level+3)/4)−1)/3))`(player.c:958-960)다.
 
 - **상세**(`wide`, c5:422-487): 머리줄 `%-13s     레벨  %-4s %-8s %-6s %-32s`(사용자·직업·종족·패거리·칭호), 구분선 `-`×70, 행 `{이름 %-13s}{(*)|공백3} [{레벨} ] {직업 %-4.4s} {종족 %-8s} {패거리} {칭호}`. 레벨은 100 미만이면 앞에 공백 하나와 `%02d`(`[ 05 ]`), 이상이면 `[100 ]`. 패거리는 `familyName` 앞 4바이트를 `[%-4.4s]`로 그리고, null이면 `[중립]`이다(W5).
 - **압축**(`compact`, c5:390-414): 머리줄 `%-14s    [레벨 직업]  %-14s    [레벨 직업]`(두 자리 모두 `사용자`), 구분선 `-`×60, 칸 `{이름 %-14s}{(*)|공백3} [{레벨}  {직업 %-4.4s}]  `을 두 칸마다 한 줄로 묶는다. 홀수면 마지막 줄에 한 칸만 둔다.
@@ -311,7 +311,7 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 
 ### 문구 — 건강·정보 (`describeStatusSheet`)
 
-입력은 `건강`·`점수`→`{action:'health'}`, `정보`→`{action:'info'}`이고 인자·서수를 모두 버린다(원본 두 함수가 인자를 읽지 않는다, 로컬 거부 없음). 결과는 줄 배열을 `\n`으로 이은 한 행이다. 원문 printf의 공백·괄호를 그대로 두고 줄 끝 채움 공백을 지우지 않는다. 숫자·ASCII `%-Nd`·`%-Ns`는 `padEnd`, `%2d`는 `padStart`이고 한글 폭 지정은 정보의 직업 `%-20s` 하나라 그것만 `padLegacy`로 채운다. 칭호·직업·종족은 shared 카탈로그를 쓴다. ANSI 색은 없다.
+입력은 `건강`·`점수`→`{action:'health'}`, `정보`→`{action:'info'}`이고 인자·서수를 모두 버린다(원본 두 함수가 인자를 읽지 않는다, 로컬 거부 없음). 결과는 줄 배열을 `\n`으로 이은 한 행이다. 원문 printf의 공백·괄호를 그대로 두고 줄 끝 채움 공백을 지우지 않는다. 숫자·ASCII `%-Nd`·`%-Ns`는 `padEnd`, `%2d`는 `padStart`이고 한글 폭 지정은 정보의 직업 `%-20s` 하나라 그것만 `padLegacy`로 채운다. 직업·종족은 shared 카탈로그를 쓰고, 칭호는 `displayTitle`이 고른 칭호를 먼저, 없으면 직업·레벨 칭호를 그린다. ANSI 색은 없다.
 
 | 화면 | 줄 형식(원본 위치) |
 |---|---|
@@ -324,7 +324,16 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 
 효과 라벨은 원문(c4:355-368) 순서·문구이고 `은둔감지`·`주문감지`는 카탈로그 이름과 다르다.
 
-원본과의 차이: 페이지 넘김 프롬프트(c4:305)·중단 경로와 접속시간 줄(c4:270-276)이 없다(H-D4·H-D5). 임무 줄은 1번부터 이어서 완료한 개수를 싣고([`quests.md`](quests.md)), 무기 숙련은 전투와 같은 환산값을, 묘사와 고른 칭호는 저장값을 싣는다([`growth-personal-commands.md`](growth-personal-commands.md) §칭호·묘사). 최면은 다시 로그인해도 만료까지 이어지고(#426), 서버를 다시 시작하면 꺼진다.
+원본과의 차이:
+
+| 차이 | 원본 | 포트 |
+|---|---|---|
+| 페이지 넘김 | 프롬프트(c4:305)와 중단 경로가 있다 | 없다. 두 화면을 한 행에 싣는다(H-D4) |
+| 접속시간 | 접속시간 줄을 찍는다(c4:270-276) | 없다(H-D5) |
+| 임무 줄 | 같다(c4:377-380) | 1번부터 이어서 완료한 개수를 싣는다([`quests.md`](quests.md)) |
+| 무기 숙련 | 같다. `profic`이 환산한 %를 찍는다(c4:291-296) | 전투와 같은 환산값을 싣는다 |
+| 묘사·고른 칭호 | 묘사는 캐릭터 구조체, 고른 칭호는 줄임말 파일에서 읽는다 | 캐릭터 문서의 저장값을 싣는다([`growth-personal-commands.md`](growth-personal-commands.md) §칭호·묘사) |
+| 최면 | `PCHARM` 플래그를 본다(c4:62). 만료 때 지우고(player.c:572-575), 남은 시간은 접속 중에만 준다(player.c:121-126) | 다시 로그인해도 만료까지 이어지고(#426), 서버를 다시 시작하면 꺼진다 |
 
 ### 이벤트 로그 (`EventLog`)
 
@@ -397,7 +406,7 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 
 ## 관련 문서
 
-- [`transport-protocol.md`](transport-protocol.md) — `info:query`·`info:result`·`info:observed` 계약, `PROTOCOL_VERSION` 56
+- [`transport-protocol.md`](transport-protocol.md) — `info:query`·`info:result`·`info:observed` 계약
 - [`help-welcome.md`](help-welcome.md) — 도움말·환영(`info:query` action `help`·`welcome`) 판정·자원·와이어
 - [`world-view.md`](world-view.md) — `RoomView`·몬스터 목록 표시 규칙
 - [`door-commands.md`](door-commands.md) — 빈 인자·로컬 거부 선례

@@ -41,7 +41,7 @@
 
 `liveWorldWiring.ts`에는 `resolveRoomById` 전달만 더하고 조립은 `shopDeps.ts`에 둔다. `ShopHandlerDeps`는 아이템 deps의 구조적 부분집합이라 라우터를 import하지 않는다.
 
-### 와이어 계약 (프로토콜 v32)
+### 와이어 계약
 
 명령 하나(`item:shop`)와 이벤트 셋을 둔다. 정의는 [`transport-protocol.md`](transport-protocol.md)가 기준이다.
 
@@ -180,7 +180,7 @@ MPURIT(36) 몬스터가 파는 물건을 `선택`으로 보고 `구입`으로 �
 - 판매 항목 `merchantStockSlots(carry)`는 `carry`에서 0보다 큰 값을 처음 나온 순서대로 중복 없이 모은 목록이다. 원본 dedupe 루프는 `obj_num[i]`·`carry[i]`처럼 인덱스를 섞어 쓰는 버그가 있다. 이식하지 않고(D16) 위 규칙으로 둔다. 실데이터 8종은 결과가 같다.
 - `merchantStock(carry, templates)`는 각 슬롯을 아이템 템플릿 인덱스로 해석한다. 실패한 칸은 `null`(매진, 원본 `load_obj < 0`)이다. 선택 목록은 이 배열을 그대로 싣고, 구입 매칭은 `null`을 뺀 뒤 쓴다. 해석 실패 칸도 판매 항목 개수에는 센다(원본 `maxitem`과 같다). 실패 칸만 있는 몬스터는 "팔 물건 없음"이 아니라 전부 매진인 목록이 된다.
 
-### 와이어 계약 (프로토콜 v34)
+### 와이어 계약
 
 명령 하나(`item:merchant`)와 이벤트 셋을 둔다. 정의는 [`transport-protocol.md`](transport-protocol.md)가 기준이다. 방 상점 `item:shop`과 별도 variant인 이유는 몬스터 지목·매진 칸·문구가 달라 `item:shop`을 넓히면 action별 필드 제약이 복잡해지기 때문이다(D12).
 

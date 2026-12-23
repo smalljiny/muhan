@@ -376,7 +376,7 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 
 ### 착용·벗기·무장·쥐기·장비 명령 (`items/equip.ts`·`equipAll.ts`, `ws/handlers/`, #201)
 
-`item:wear`·`item:remove`·`item:wield`·`item:hold`·`equipment:list`가 소지품 아이템을 입고 벗고 무장하고 쥐고 착용 장비를 조회한다. 오라클 함수 다섯(`wear`·`remove_obj`·`ready`·`hold`·`equipment`, `global.c:265-271`)과 일대일인 와이어 명령이다. 판정은 `items/`의 순수 함수(`resolveWear`·`resolveRemove`·`planRemoveAll`·`resolveReady`·`resolveHold`·`planWearAll`)가 하고 상태를 바꾸지 않는다. 핸들러(`wear.ts`·`remove.ts`·`wield.ts`·`hold.ts`·`equipment.ts`)가 결과를 보고 상태 변경·마킹·전송을 하며, 착용 상태 변경·소각·튕김·관찰 통지 조각은 `ws/handlers/equipCommon.ts`, 거부 문구 표는 `ws/handlers/equipMessages.ts`, 방 바닥 이동은 `ws/handlers/carriedToFloor.ts`가 담는다. 다섯 핸들러는 아이템 명령 deps 묶음(`ItemCommandDeps`) 하나를 쓰고, 장비 조회만 라이브 레지스트리와 시계를 받는다. 이벤트 계약은 [transport-protocol.md](transport-protocol.md)(프로토콜 v27)다.
+`item:wear`·`item:remove`·`item:wield`·`item:hold`·`equipment:list`가 소지품 아이템을 입고 벗고 무장하고 쥐고 착용 장비를 조회한다. 오라클 함수 다섯(`wear`·`remove_obj`·`ready`·`hold`·`equipment`, `global.c:265-271`)과 일대일인 와이어 명령이다. 판정은 `items/`의 순수 함수(`resolveWear`·`resolveRemove`·`planRemoveAll`·`resolveReady`·`resolveHold`·`planWearAll`)가 하고 상태를 바꾸지 않는다. 핸들러(`wear.ts`·`remove.ts`·`wield.ts`·`hold.ts`·`equipment.ts`)가 결과를 보고 상태 변경·마킹·전송을 하며, 착용 상태 변경·소각·튕김·관찰 통지 조각은 `ws/handlers/equipCommon.ts`, 거부 문구 표는 `ws/handlers/equipMessages.ts`, 방 바닥 이동은 `ws/handlers/carriedToFloor.ts`가 담는다. 다섯 핸들러는 아이템 명령 deps 묶음(`ItemCommandDeps`) 하나를 쓰고, 장비 조회만 라이브 레지스트리와 시계를 받는다. 이벤트 계약은 [transport-protocol.md](transport-protocol.md)다.
 
 **공통 규칙**
 - **은신 해제** — 입어·벗어·무장·쥐어는 지목 형태 검증 뒤 판정 전에 `releaseStealth`로 은신을 풀고(`command3.c:38·504·707·875`, 거부돼도 풀린다) 반환 엔트리로만 이어서 처리한다. `모두` 분기도 빈 결과여도 푼다. 지목 필드가 어긋나 `bad_payload`로 끊기면 풀지 않는다. 장비 조회는 풀지 않는다. 인자가 없는 입력은 명령 입력란이 서버에 보내지 않고 로컬로 거부한다.
