@@ -183,6 +183,7 @@ describe('go 게이트 판정 동치', () => {
       fc.property(inputArb, (input) => {
         const move = guardGate(input)
         const go = goGuard!.evaluate(input)
+        expect(go.ok).toBe(move.ok)
         if (!move.ok && !go.ok) expect(go.reason).toBe(`${move.reason}.`)
       }),
       NUM_RUNS,

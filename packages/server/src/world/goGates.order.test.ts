@@ -1,18 +1,27 @@
 import { describe, expect, it } from 'vitest'
 import type { CreatureInstance, RoomNode } from 'shared'
 import { FIGHTER, SUB_DM } from '../combat/constants.js'
+import { XCLOSD, XLOCKD } from './door.js'
 import {
   evaluateGoDepartureGates,
   evaluateGoDestinationGates,
   GO_DEPARTURE_GATE_ORDER,
+  GO_DEPARTURE_GATES,
   GO_DESTINATION_GATE_ORDER,
+  GO_DESTINATION_GATES,
+  type GoGate,
 } from './goGates.js'
-import { MDINVI, MPGUAR, PINVIS } from './hexFlags.js'
+import { MDINVI, MPGUAR, PFAMIL, PINVIS, PSILNC } from './hexFlags.js'
 import {
   evaluateDepartureGates,
   MOVE_DESTINATION_GATE_ORDER,
+  RFAMIL,
+  RONEPL,
+  RONFML,
+  RONMAR,
   XDAYON,
   XFEMAL,
+  XFLYSP,
   XMALES,
   XNAKED,
   XNGHTO,
@@ -27,6 +36,7 @@ import {
   makeExit,
   makeRoom,
   NO_FLAGS,
+  roomFlags,
 } from './roomFixtures.testutil.js'
 
 // 중립 이동자 — level 10·FIGHTER·플래그 없음·여성(2)·소지 무게 0·패거리 없음.
@@ -62,6 +72,18 @@ function monster(name: string, ...bits: number[]): CreatureInstance {
 
 function sourceWith(...creatures: CreatureInstance[]): RoomNode {
   return makeRoom({ creatures })
+}
+
+/** 입력을 거부하는 게이트의 이름을 모두 모은다. */
+function rejectingGates(gates: readonly GoGate[], input: MoveGateInput): string[] {
+  return gates.filter((gate) => !gate.evaluate(input).ok).map((gate) => gate.name)
+}
+
+/** 고정 문구 사례 — `over`는 `gate` 하나만 거부하게 만든다. 문구는 원문 문자열로 적는다. */
+interface FixedReasonCase {
+  readonly gate: string
+  readonly over: Partial<MoveGateInput>
+  readonly reason: string
 }
 
 describe('go 게이트 순서', () => {
@@ -214,5 +236,85 @@ describe('go 문구 선택 — 목적지 측', () => {
         }),
       ),
     ).toEqual({ ok: false, reason: '그곳으로 갈려면 레벨 11이하여야만 합니다.' })
+  })
+})
+
+describe('go 고정 문구 — 한 게이트만 거부하는 입력', () => {
+  const departureCases: FixedReasonCase[] = [
+    {
+      gate: '침묵',
+      over: { actor: withActor({ flags: flagsHex(PSILNC) }) },
+      reason: '당신은 움직일 수가 없습니다.', // command6.c:108
+    },
+    {
+      gate: '전투',
+      over: { sourceRoom: sourceWith(makeCreature('m-늑대', '늑대', { enemies: ['me'] })) },
+      reason: '싸우는 중에는 이동할 수 없습니다.', // command6.c:113
+    },
+    {
+      gate: 'XLOCKD',
+      over: { exit: makeExit('문', exitFlags(XLOCKD)) },
+      reason: '그 출구는 잠겨 있습니다.', // command6.c:118
+    },
+    {
+      gate: 'XCLOSD',
+      over: { exit: makeExit('문', exitFlags(XCLOSD)) },
+      reason: '그 출구는 닫혀 있습니다.', // command6.c:122
+    },
+    {
+      gate: '비행',
+      over: { exit: makeExit('문', exitFlags(XFLYSP)) },
+      reason: '그곳에는 날아서만 갈 수 있습니다.', // command6.c:127
+    },
+    {
+      gate: '무소지',
+      over: { exit: makeExit('문', exitFlags(XNAKED)), actor: withActor({ carriedWeight: 5 }) },
+      reason: '뭘 가지고는 들어갈 수 없습니다.', // command6.c:160
+    },
+  ]
+
+  it.each(departureCases)('출발 측 $gate: $reason', ({ gate, over, reason }) => {
+    const input = baseInput(over)
+    expect(rejectingGates(GO_DEPARTURE_GATES, input)).toEqual([gate])
+    expect(evaluateGoDepartureGates(input)).toEqual({ ok: false, reason })
+  })
+
+  const destinationCases: FixedReasonCase[] = [
+    {
+      gate: '정원',
+      over: {
+        targetRoom: makeRoom({
+          roomId: 2,
+          flags: roomFlags(RONEPL),
+          occupants: new Set(['other']),
+        }),
+      },
+      reason: '그 방에 있는 사용자가 너무 많습니다.', // command6.c:267
+    },
+    {
+      gate: '패거리',
+      over: { targetRoom: makeRoom({ roomId: 2, flags: roomFlags(RFAMIL) }) },
+      reason: '그곳에는 패거리 가입자만 갈 수 있습니다.', // command6.c:271
+    },
+    {
+      // 가입자지만 패거리 번호가 방 special과 다르다.
+      gate: '패거리전용',
+      over: {
+        targetRoom: makeRoom({ roomId: 2, flags: roomFlags(RFAMIL, RONFML), special: 3 }),
+        actor: withActor({ flags: flagsHex(PFAMIL), familyId: 2 }),
+      },
+      reason: '그곳은 당신이 갈 수 없는 곳입니다.', // command6.c:275
+    },
+    {
+      gate: '결혼',
+      over: { targetRoom: makeRoom({ roomId: 2, flags: roomFlags(RONMAR), special: 7 }) },
+      reason: '그곳은 사유지입니다.', // command6.c:289
+    },
+  ]
+
+  it.each(destinationCases)('목적지 측 $gate: $reason', ({ gate, over, reason }) => {
+    const input = baseInput(over)
+    expect(rejectingGates(GO_DESTINATION_GATES, input)).toEqual([gate])
+    expect(evaluateGoDestinationGates(input)).toEqual({ ok: false, reason })
   })
 })
