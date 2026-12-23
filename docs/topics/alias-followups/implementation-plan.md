@@ -135,21 +135,22 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
   Refs #338
   ```
 
-### [ ] Story 4: 폭 계산
+### [x] Story 4: 폭 계산
 
 - **Type**: refactor
 - **Goal**: 원본 바이트 폭 계산이 shared 한 곳에만 있다(G2, 스펙 §3.3).
 - **Tasks**:
-  - [ ] T4.1 — Replace the client width helpers with the shared ones
+  - [x] T4.1 — Replace the client width helpers with the shared ones
     - `legacyPad.ts`의 두 채우기 함수, `legacyText.ts`, `describeFamilyEvent.ts`, `describeWhoEvent.ts`가 `legacyByteWidth`, `truncateLegacyBytes`를 쓴다.
-  - [ ] T4.2 — Remove the duplicates and move their unique tests
+  - [x] T4.2 — Remove the duplicates and move their unique tests
     - 지운 사례와 옮긴 사례를 보고서에 표로 적는다. `legacyByteWidth.ts` 머리말에서 클라이언트 함수를 가리키던 말을 고친다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `git grep -nE 'legacyWidth|truncLegacy' -- packages/client packages/shared` 출력 0줄(exit 1)
-  - [ ] 표시 테스트(`describe*.test.ts`, `legacyText`의 테스트)가 고치지 않고 통과한다
-  - [ ] 지운 사례마다 `legacyByteWidth.test.ts`에 같은 것을 보는 사례가 있다(두 함수의 동치 사례는 뺀다)
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `git grep -nE 'legacyWidth|truncLegacy' -- packages/client packages/shared` 출력 0줄(exit 1)
+  - [x] 표시 테스트(`describe*.test.ts`, `legacyText`의 테스트)가 고치지 않고 통과한다
+  - [x] 지운 사례마다 `legacyByteWidth.test.ts`에 같은 것을 보는 사례가 있다(두 함수의 동치 사례는 뺀다)
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 734003eb39814bcf4bcb0ff2e00de6c0039755c9
 - **Commit**: `refactor(client): 원본 바이트 폭 계산을 공용 함수로 모은다`
   ```
   Refs #338

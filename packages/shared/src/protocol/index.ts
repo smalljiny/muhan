@@ -106,6 +106,7 @@ export {
 export { ALIAS_MAX_COUNT, ALIAS_NAME_MAX_BYTES, ALIAS_LINE_MAX_BYTES } from './aliasCommands.js'
 export { ALIAS_EXPANDED_MAX_BYTES, ALIAS_SEGMENT_MAX, ALIAS_BODY_MAX } from './aliasCommands.js'
 export { ALIAS_DELETE_NAME_MAX, ALIAS_TEXT, type AliasEntry } from './aliasCommands.js'
+export { ALIAS_LIST_NAME_WIDTH } from './aliasCommands.js'
 export {
   aliasNameSchema,
   aliasBodySchema,
