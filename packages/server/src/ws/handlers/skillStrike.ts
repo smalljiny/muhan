@@ -1,7 +1,8 @@
-import type { CreatureInstance } from 'shared'
+import type { CreatureInstance, ServerEvent } from 'shared'
 import { applyCombatantDamage, toCombatant } from '../../combat/combatant.js'
 import { accumulateDamage } from '../../combat/enmity.js'
 import { forgetCharmOnKill } from '../../combat/charmList.js'
+import { killQuestEventsFor } from '../killQuestEvents.js'
 import { notifyContributors } from '../notifyContributors.js'
 import { withOpenerAwards } from '../withOpenerAwards.js'
 import type { AttackHandlerDeps } from './combatHandlerDeps.js'
@@ -21,23 +22,31 @@ export interface CreatureStrike {
   readonly damage?: { readonly amount: number; readonly ledger: number }
 }
 
-/** 피해 적용 → (처치면) 매혹 정리·사망 seam·기여자 통지. 처치했으면 true. 피해 없는 판정(빗맞음·교란)은 건너뛴다. */
+/** 타격의 결과 — 처치 여부와, 응답의 `character:stats` 바로 뒤에 실을 행위자 본인의 임무 이벤트. */
+export interface CreatureStrikeResult {
+  readonly died: boolean
+  readonly questEvents: readonly ServerEvent[]
+}
+
+const SURVIVED: CreatureStrikeResult = { died: false, questEvents: [] }
+
+/** 피해 적용 → (처치면) 매혹 정리·사망 seam·기여자 통지. 피해 없는 판정(빗맞음·교란)은 건너뛴다. */
 export function strikeCreature<C extends SkillCommand>(
   deps: AttackHandlerDeps,
   attacker: RegisteredSkillAttacker<C>,
   creature: CreatureInstance,
   strike: CreatureStrike,
-): boolean {
-  if (strike.damage === undefined) return false
+): CreatureStrikeResult {
+  if (strike.damage === undefined) return SURVIVED
   const { actor, room, now } = attacker.prepared
   accumulateDamage(deps.ledgers.for(creature.instanceId), actor.characterId, strike.damage.ledger)
   applyCombatantDamage(toCombatant(creature), strike.damage.amount)
-  if (creature.hpcur >= 1) return false
+  if (creature.hpcur >= 1) return SURVIVED
   // 오프너 범위 수집기를 사망 seam 한 번에만 켠다 — 기여자 수령자를 `end()` 전에 복사한다.
-  const { awardedIds } = withOpenerAwards(deps, () => {
+  const awards = withOpenerAwards(deps, () => {
     forgetCharmOnKill(attacker.state, creature)
     deps.fireCreatureDeath(creature, room, now)
   })
-  notifyContributors(deps, awardedIds, actor.characterId, now)
-  return true
+  notifyContributors(deps, awards, actor.characterId, now)
+  return { died: true, questEvents: killQuestEventsFor(awards.quests, actor.characterId) }
 }

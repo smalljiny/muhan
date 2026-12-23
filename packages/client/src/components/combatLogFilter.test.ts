@@ -173,6 +173,7 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'marriage:notice': false,
   'marriage:said': false,
   'quest:completed': false,
+  'quest:alreadyCompleted': false,
   'board:listing': false,
   'board:composing': false,
   'board:posted': false,

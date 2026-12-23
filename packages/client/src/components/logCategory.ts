@@ -166,6 +166,7 @@ export const LOG_GROUP: Readonly<Record<ServerEvent['type'], LogGroup>> = {
   'progress:teachObserved': 'notice',
   'progress:trained': 'notice',
   'quest:completed': 'notice',
+  'quest:alreadyCompleted': 'notice',
   'session:characterList': 'notice',
   'session:entered': 'notice',
   'session:farewell': 'notice',

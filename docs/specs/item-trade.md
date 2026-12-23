@@ -148,7 +148,7 @@ item:tradeObserved { actor: OccupantRef, traderName: string(1..), itemName: stri
 
 ## 범위 밖
 
-- **임무 체계**: 캐릭터 임무 비트, `quest_exp` 표, `add_prof`(무기 숙련·마법 영역 저장), 줍기 임무 갈래([`items-equipment.md`](items-equipment.md) #222 D5), 대화 행동 4, 정보 화면 임무 줄. #396이 이식했고 기준은 [`quests.md`](quests.md)이다. 선녀·제갈공명·동탁·루이스 도지슨의 임무 보상은 번호마다 한 번 받는다. 몬스터 처치 임무만 남았다.
+- **임무 체계**: 캐릭터 임무 비트, `quest_exp` 표, `add_prof`(무기 숙련·마법 영역 저장), 줍기 임무 갈래([`items-equipment.md`](items-equipment.md) #222 D5), 대화 행동 4, 정보 화면 임무 줄. #396이 이식했고 기준은 [`quests.md`](quests.md)이다. 선녀·제갈공명·동탁·루이스 도지슨의 임무 보상은 번호마다 한 번 받는다.
 - 몬스터 소지품에 내놓은 아이템 넣기(원본도 하지 않는다), 교환 횟수 제한·재고, UI 버튼·id 지목.
 - 월드 데이터의 누락 보상 템플릿(410 `해골 병사`의 749, 494 `Jahred the Chairman`의 384) 수정. 두 몬스터 모두 배치되지 않았다.
 

@@ -162,4 +162,5 @@ export const WORLD_EVENT_SAMPLES = {
   'session:farewell': { type: 'session:farewell' },
   'character:saved': { type: 'character:saved' },
   'quest:completed': { type: 'quest:completed', source: 'get', experience: 120 },
+  'quest:alreadyCompleted': { type: 'quest:alreadyCompleted' },
 } satisfies Partial<ServerEventSampleMap>

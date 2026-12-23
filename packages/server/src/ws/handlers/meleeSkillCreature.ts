@@ -79,7 +79,7 @@ import { strikeCreature, type CreatureStrike } from './skillStrike.js'
  * - 기습·맹공은 피해 적용 앞에서 무기 숙련 성장을 알린다(`notifyWeaponGrowth`). 교란·차기에는 없다.
  * - 처치: `forgetCharmOnKill` → `fireCreatureDeath` 1회(`withOpenerAwards` 안) → 기여자 통지(공격자 제외) →
  *   관찰자 `skill:meleeObserved{died}` → `world:room`. 공격자 응답은 재조회 문서로 되쓴 뒤
- *   `[...lead, skill:meleeResult, character:stats, (처치면) world:room]`이다(사망 seam 재조회 — `attack.ts` 헤더).
+ *   `[...lead, skill:meleeResult, character:stats, (임무) quest:*, (처치면) world:room]`이다(사망 seam 재조회 — `attack.ts` 헤더).
  */
 
 /** 몬스터 대상 준비값. */
@@ -281,7 +281,7 @@ export function executeCreatureMeleeSkill(
   const { attacker, strike } = result
 
   notifyWeaponGrowth(deps, attacker, creature, strike)
-  const died = strikeCreature(deps, attacker, creature, strike)
+  const { died, questEvents } = strikeCreature(deps, attacker, creature, strike)
   const damage = strike.damage?.amount ?? 0
   const outcome: MeleeOutcome = { succeeded: strike.succeeded, damage, died }
   const target = creatureMeleeTarget(creature)
@@ -293,9 +293,9 @@ export function executeCreatureMeleeSkill(
     killed: died,
     logFields: { attackerId: actor.characterId, targetInstanceId: creature.instanceId, skill },
   })
-  // 처치면 사망 seam이 방 creatures[]에서 이미 뺐다 — 공격자 소켓에만 방 뷰를 덧붙인다.
+  // 처치면 사망 seam이 방 creatures[]에서 이미 뺐다 — 공격자 소켓에만 임무 이벤트와 방 뷰를 덧붙인다.
   const tail: ServerEvent[] = died
-    ? [{ type: 'world:room', ...projectRoomView(room, deps, actor.characterId) }]
+    ? [...questEvents, { type: 'world:room', ...projectRoomView(room, deps, actor.characterId) }]
     : []
   return respondSkill(deps, attacker, buildMeleeResult(skill, target, outcome), tail)
 }

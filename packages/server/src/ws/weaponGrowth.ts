@@ -43,8 +43,8 @@ function syncCombatProficiency(
 /**
  * 성장 확정 함수를 만든다. 내부 상태가 없어 공격 명령과 전투 tick이 각각 만들어도 된다.
  *
- * 등록이 던지면 라이브가 바뀌지 않았으므로 거기서 끝낸다. 전투상태 대입이 던져도 저장 표시는 한다. 예외는
- * 기록하고 삼켜 라운드를 끊지 않는다.
+ * 조회·계산·등록 중 하나가 던지면 라이브가 바뀌지 않았으므로 거기서 끝낸다. 전투상태 대입이 던져도 저장 표시는
+ * 한다. 예외는 한 건씩 기록하고 삼켜 라운드를 끊지 않는다. 라이브 엔트리가 없으면 기록 없이 끝낸다.
  */
 export function createWeaponGrowth(deps: WeaponGrowthDeps): GrowWeaponProficiency {
   const { liveRegistry, combatRegistry, markCharacterDirty } = deps
@@ -54,13 +54,16 @@ export function createWeaponGrowth(deps: WeaponGrowthDeps): GrowWeaponProficienc
     const isolateStep = (step: string, work: () => void): boolean =>
       isolateCall(logError, { step, characterId }, `무기 숙련 성장 단계 실패(${step})`, work)
 
-    const live = liveRegistry.get(characterId)
-    if (live === undefined) return
-    const character = growWeaponProficiency(live.character, index, amount)
-    if (!isolateStep('register', () => liveRegistry.register({ ...live, character }))) return
-    isolateStep('syncCombatProficiency', () =>
-      syncCombatProficiency(combatRegistry, character, index),
-    )
-    isolateStep('markCharacterDirty', () => markCharacterDirty(characterId, character))
+    // 안쪽 단계는 스스로 격리돼 던지지 않는다. 바깥 격리에 걸리는 것은 조회와 계산뿐이다.
+    isolateStep('grow', () => {
+      const live = liveRegistry.get(characterId)
+      if (live === undefined) return
+      const character = growWeaponProficiency(live.character, index, amount)
+      if (!isolateStep('register', () => liveRegistry.register({ ...live, character }))) return
+      isolateStep('syncCombatProficiency', () =>
+        syncCombatProficiency(combatRegistry, character, index),
+      )
+      isolateStep('markCharacterDirty', () => markCharacterDirty(characterId, character))
+    })
   }
 }

@@ -75,6 +75,8 @@ export function buildSpawnTemplateIndex(raw: readonly RawCreatureTemplate[]): Sp
       description: c.description,
       // 기본 대화 문구(monster-keyword-talk D15) — 선택 필드라 누락해도 컴파일된다. spawn.talk.test.ts가 방어선이다.
       talk: c.talk,
+      // 처치 임무 번호(monster-kill-quests §3.1) — 선택 필드라 누락해도 컴파일된다. creatureQuestnum.realData.test.ts가 방어선이다.
+      questnum: c.questnum,
       flags: c.flags,
       numwander: c.numwander,
       // 소지 슬롯 carry — 템플릿 스폰 소지품 굴림 입력. 선택 필드라 여기서 누락해도 컴파일이 통과하고

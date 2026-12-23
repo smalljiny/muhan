@@ -216,7 +216,9 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'marriage:result': false,
   'marriage:notice': false,
   'marriage:said': false,
+  // 임무 완료와 이미 완료한 임무 안내는 처치에서 와도 전투가 아니라 전투 탭에 넣지 않는다.
   'quest:completed': false,
+  'quest:alreadyCompleted': false,
   // 게시판 목록·쓰기 허락·등록·글·삭제·관찰 통지는 전투가 아니라 전투 탭에 넣지 않는다.
   'board:listing': false,
   'board:composing': false,

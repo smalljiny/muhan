@@ -285,7 +285,7 @@ action  = { kind: 'attack' } | { kind: 'given', itemName }
 
 ## 범위 밖
 
-- 몬스터 처치 임무(#396의 남은 부분). `백학도인`의 337과 `흑검성주`의 346 주기는 이식했다([`quests.md`](quests.md)).
+- 몬스터 처치 임무. 대화와 무관하며 [`quests.md`](quests.md)가 기준이다.
 - `objmon/rndtalk/`의 혼잣말과 MSAYTLK 주기 발화. 원본에서도 읽는 코드가 없다([`creature-spawn.md`](creature-spawn.md)).
 - 영문 대화 파일 30개, 키워드 목록·힌트 UI.
 

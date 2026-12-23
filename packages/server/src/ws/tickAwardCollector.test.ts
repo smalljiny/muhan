@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import type { KillQuestResult } from '../quest/killQuest.js'
 import { createTickAwardCollector } from './tickAwardCollector.js'
 
 /**
@@ -79,5 +80,51 @@ describe('createTickAwardCollector', () => {
     expect(() => collector.record(ids)).not.toThrow()
     expect(ids).toEqual(['a', 'b'])
     collector.end()
+  })
+})
+
+describe('createTickAwardCollector — 처치 임무 결과', () => {
+  const first: KillQuestResult = {
+    characterId: 'a',
+    outcome: { kind: 'completed', experience: 500 },
+  }
+  const second: KillQuestResult = { characterId: 'a', outcome: { kind: 'alreadyCompleted' } }
+
+  it('범위 안의 임무 결과를 처치 순서대로 모으고 결과 없는 처치는 더하지 않는다', () => {
+    const collector = createTickAwardCollector()
+    collector.begin()
+    collector.record(['a'], first)
+    collector.record(['b'])
+    collector.record(['a'], second)
+    expect(collector.takeQuests()).toEqual([first, second])
+    collector.end()
+  })
+
+  it('한 번 꺼내면 비고 수령자 집합과 앞서 꺼낸 목록은 그대로다', () => {
+    const collector = createTickAwardCollector()
+    collector.begin()
+    collector.record(['a'], first)
+    const taken = collector.takeQuests()
+    expect(collector.takeQuests()).toEqual([])
+    expect([...collector.current()]).toEqual(['a'])
+    collector.record(['a'], second)
+    expect(collector.takeQuests()).toEqual([second])
+    collector.end()
+    expect(taken).toEqual([first])
+  })
+
+  it('범위 밖 기록은 무시하고 begin()과 end()가 잔여를 비운다', () => {
+    const collector = createTickAwardCollector()
+    collector.record(['a'], first)
+    collector.begin()
+    expect(collector.takeQuests()).toEqual([])
+    collector.record(['a'], first)
+    collector.begin()
+    expect(collector.takeQuests()).toEqual([])
+    collector.record(['a'], first)
+    collector.end()
+    expect(collector.takeQuests()).toEqual([])
+    collector.record(['a'], first)
+    expect(collector.takeQuests()).toEqual([])
   })
 })

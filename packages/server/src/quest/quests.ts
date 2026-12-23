@@ -5,7 +5,8 @@ import { QUEST_EXP } from './questExp.js'
 /**
  * quest/quests — 임무 완료 판정·적용 순수 규칙(quest-completion-rewards 스펙 §3.2).
  *
- * 입력을 바꾸지 않고 새 Character를 돌려준다. 라이브 반영·저장 표시·응답은 핸들러가 한다.
+ * 입력을 바꾸지 않고 새 Character를 돌려준다. 라이브 반영과 저장 표시는 핸들러나 사망 seam
+ * (`ws/assembleDeathSeams.ts`)이 하고, 알림은 그 결과를 받는 쪽이 한다.
  */
 
 /** 기록할 수 있는 가장 큰 임무 번호 — 원본 완료 비트 `quests[16]`의 128개(mstruct.h:198). */

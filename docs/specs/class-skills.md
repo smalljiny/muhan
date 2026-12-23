@@ -375,7 +375,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 
   | 수신자 | 몬스터 대상 | 사람 대상 생존 | 사람 대상 사망 |
   |---|---|---|---|
-  | 본인 | (`world:unveiled`) → `skill:meleeResult` → `character:stats` → (처치면) `world:room` — 핸들러 반환 | (`world:unveiled`) → `skill:meleeResult` → `character:stats` — 반환 | 같은 세 이벤트 → 피해자 퇴장 presence → `world:room` — **전부 push, 반환 없음**(`attackPlayer.ts` D10 선례) |
+  | 본인 | (`world:unveiled`) → `skill:meleeResult` → `character:stats` → (처치 임무를 받았으면) `quest:*` → (처치면) `world:room` — 핸들러 반환 | (`world:unveiled`) → `skill:meleeResult` → `character:stats` — 반환 | 같은 세 이벤트 → 피해자 퇴장 presence → `world:room` — **전부 push, 반환 없음**(`attackPlayer.ts` D10 선례) |
   | 피해자 | — | `skill:meleeReceived` → `character:stats` | `skill:meleeReceived{died}` → `chat:notice{died}`(RSUVIV 제외) → 부활 알림 → `inventory:snapshot{death}` → `character:stats` |
   | 관찰자 | `skill:meleeObserved` → (처치면) `world:room` | `skill:meleeObserved` | `skill:meleeObserved{died}` → 피해자 퇴장 presence → `world:room` |
 
@@ -485,7 +485,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 - `damage`는 정수 ≥ 0이고 `damaged`일 때만 0보다 클 수 있다(혈도봉쇄 급소가 hp 1이면 0). 방혼술 소멸은 내부 보고 피해가 `hpcur`여도 와이어 `damage`는 0이다(D6, `outcome === 'damaged' ? amount : 0`). `died`는 `damaged`·`destroyed`에서만 true이고 `destroyed`면 항상 true다.
 - 두 이벤트 모두 상태 이벤트라 `correlationId`가 없고 `actor.name`은 금지 문자 refine을 거친다. 관찰자 `damage`는 혈도봉쇄·독살포 방 문구에만 그린다(D16).
 - **`world:unveiled.cause`는 8값**이다(`'turnCooldown'` 추가). 원인별 문구는 client `describeEvent.ts` `UNVEIL_TEXT`가 가진다("당신의 모습이 나타나기 시작합니다." / "`<나>`의 모습이 보이기 시작합니다.").
-- **수신자별 순서**: 본인(핸들러 반환) 생존 `(world:unveiled) → skill:turnCooldownResult → character:stats`, 처치면 뒤에 `world:room`. 관찰자 생존 `skill:turnCooldownObserved`, 처치면 `skill:turnCooldownObserved{died} → world:room`. 관찰자 범위·투명 가림은 `broadcastToObservers` 그대로다.
+- **수신자별 순서**: 본인(핸들러 반환) 생존 `(world:unveiled) → skill:turnCooldownResult → character:stats`, 처치면 뒤에 (처치 임무를 받았으면) `quest:*`와 `world:room`. 관찰자 생존 `skill:turnCooldownObserved`, 처치면 `skill:turnCooldownObserved{died} → world:room`. 관찰자 범위·투명 가림은 `broadcastToObservers` 그대로다.
 
 ### 흐름
 
@@ -509,7 +509,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 | 4 | `registerSkillState` → `registerEnemy` → `nextTurnAt = now + 간격` → `nextAttackAt = max(기존, now + 1)`(D8·D9) |
 | 5 | `resolveTurnCooldownSkill(rng, …)` — 대상 `hpcur < 1`이면 굴림 없이 `resisted`(D10) |
 | 6 | 적용: 독살포 성공이면 MPOISN(16) → 흡성대법 반동이면 본인 MP 0, 흡수면 본인 HP `+= max(1, dmg)` → 피해가 있으면 `strikeCreature`(원장 → 피해 → 처치면 매혹 정리·`fireCreatureDeath`·기여자 통지) |
-| 7 | 관찰자 통지 → 재조회 되쓰기 → `[...lead, result, character:stats, (처치) world:room]`(D17) |
+| 7 | 관찰자 통지 → 재조회 되쓰기 → `[...lead, result, character:stats, (처치 임무) quest:*, (처치) world:room]`(D17) |
 
 - 실행 단계 거부(대기·MUNKIL)는 `[...lead, error{rule_rejected}]`뿐이고 관찰자 통지·`character:stats`가 없다. 투명 해제가 대기 판정보다 앞이라 대기 거부에도 `world:unveiled`가 붙는다(원본 순서).
 - **굴림 순서**(시드 고정 테스트의 기준): 혈도봉쇄 `1d100 → (성공) mrand(25,100) → dice(2,6)`, 독살포 `1d100 → (성공) mrand(10,100) → dice(2,6)`, 방혼술 `1d100 → (성공) 1d100`, 흡성대법 `1d100`. 혈도봉쇄·독살포는 처치 갈래가 원본에서 return하지 않아 **성공이면 굴림 4개를 늘 소비**한다(지속 굴림 값은 버린다). 대상 hp < 1은 0개다.
