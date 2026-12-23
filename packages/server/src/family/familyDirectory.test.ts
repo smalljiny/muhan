@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import type { Family } from '../repo/familyRepository.js'
+import { FAMILY_READ_TIMEOUT_MS, type Family } from '../repo/familyRepository.js'
 import { FakeClock } from '../util/clock.testutil.js'
-import { createFamilyDirectory } from './familyDirectory.js'
+import { createFamilyDirectory, REFRESH_INTERVAL_MS } from './familyDirectory.js'
 import { makeFamily } from './fakeFamilyStore.testutil.js'
 
 const NANGIN = makeFamily({ id: 1, name: '낭인' })
@@ -116,6 +116,10 @@ describe('createFamilyDirectory', () => {
 
       directory.stop()
       expect(clock.activeCount).toBe(0)
+    })
+
+    it('갱신 간격은 읽기 제한보다 길어 앞 읽기와 겹치지 않는다', () => {
+      expect(REFRESH_INTERVAL_MS).toBeGreaterThan(FAMILY_READ_TIMEOUT_MS)
     })
 
     it('기본 타이머는 프로세스 종료를 붙잡지 않는다', () => {
