@@ -20,6 +20,8 @@ export interface MemoStore {
   findActiveByName(name: string): Promise<{ _id: string; name: string } | null>
   insertMemo(memo: MemoInput): Promise<void>
   countForRecipient(recipientId: string): Promise<number>
+  /** 한 보낸이가 그 받는 사람 앞에 남긴 메모 수. */
+  countFromSender(recipientId: string, senderId: string): Promise<number>
   listForRecipient(recipientId: string): Promise<StoredMemo[]>
   /** 받는 사람 앞 메모 중 목록의 `_id`만 지운다. */
   deleteDelivered(recipientId: string, ids: readonly string[]): Promise<void>
@@ -28,7 +30,7 @@ export interface MemoStore {
 /** createMemoStore가 메모 저장소에서 쓰는 메서드. */
 export type MemoStoreMemos = Pick<
   MemoRepository,
-  'insertMemo' | 'countForRecipient' | 'listForRecipient' | 'deleteDelivered'
+  'insertMemo' | 'countForRecipient' | 'countFromSender' | 'listForRecipient' | 'deleteDelivered'
 >
 
 /** createMemoStore가 캐릭터 저장소에서 쓰는 메서드. */
@@ -40,6 +42,7 @@ export function createMemoStore(memos: MemoStoreMemos, characters: MemoStoreChar
     findActiveByName: (name) => characters.findActiveByName(name),
     insertMemo: (memo) => memos.insertMemo(memo),
     countForRecipient: (recipientId) => memos.countForRecipient(recipientId),
+    countFromSender: (recipientId, senderId) => memos.countFromSender(recipientId, senderId),
     listForRecipient: (recipientId) => memos.listForRecipient(recipientId),
     deleteDelivered: (recipientId, ids) => memos.deleteDelivered(recipientId, ids),
   }

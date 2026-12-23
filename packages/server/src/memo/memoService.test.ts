@@ -4,7 +4,7 @@ import type { MemoStore, StoredMemo } from './memoStore.js'
 import { toMemoView, writeMemo } from './memoService.js'
 
 /**
- * 메모 쓰기 판정(W3 → W4 → W7 → 포트 상한 → 삽입 → W10)과 송출 정규화.
+ * 메모 쓰기 판정(W3 → W4 → W7 → 포트 상한 둘 → 삽입 → W10)과 송출 정규화.
  * 원문 대조: `iconv -f euc-kr -t utf-8 -c legacy/muhan/src/command12.c | sed -n '84,149p'`.
  */
 
@@ -12,8 +12,8 @@ const KIM = { _id: 'c-kim', name: 'Kim' }
 const ACTOR = { id: 'c-me', name: '철수' }
 const NOW = new Date('2026-12-21T05:00:00.000Z')
 
-/** Kim과 행위자만 있는 저장소. count는 받는 사람 앞에 이미 쌓인 메모 수다. */
-function fakeStore(count = 0) {
+/** Kim과 행위자만 있는 저장소. count는 받는 사람 앞에 쌓인 메모 수, fromSender는 그중 행위자의 것이다. */
+function fakeStore(count = 0, fromSender = 0) {
   const characters = [KIM, { _id: ACTOR.id, name: ACTOR.name }]
   return {
     findActiveByName: vi.fn<MemoStore['findActiveByName']>((name) =>
@@ -21,6 +21,9 @@ function fakeStore(count = 0) {
     ),
     insertMemo: vi.fn<MemoStore['insertMemo']>(() => Promise.resolve()),
     countForRecipient: vi.fn<MemoStore['countForRecipient']>(() => Promise.resolve(count)),
+    countFromSender: vi.fn<MemoStore['countFromSender']>((_recipientId, senderId) =>
+      Promise.resolve(senderId === ACTOR.id ? fromSender : count - fromSender),
+    ),
     listForRecipient: vi.fn<MemoStore['listForRecipient']>(() => Promise.resolve([])),
     deleteDelivered: vi.fn<MemoStore['deleteDelivered']>(() => Promise.resolve()),
   }
@@ -122,8 +125,68 @@ describe('writeMemo — 받는 사람당 상한(포트)', () => {
   })
 })
 
+describe('writeMemo — 보낸이별 상한(포트)', () => {
+  const senderFull = {
+    kind: 'rejected',
+    message: '그 사람에게는 메모를 다섯 건까지만 남겨 둘 수 있습니다.',
+  }
+
+  it('자기 메모가 4건이면 남긴다', async () => {
+    const store = fakeStore(4, 4)
+    expect(await writeMemo(store, ACTOR, { recipient: 'kim', text: '안녕' }, NOW)).toEqual({
+      kind: 'written',
+    })
+    expect(store.countFromSender).toHaveBeenCalledExactlyOnceWith('c-kim', 'c-me')
+    expect(store.insertMemo).toHaveBeenCalledOnce()
+  })
+
+  it.each([5, 6])('자기 메모가 %i건이면 거부하고 저장하지 않는다', async (fromSender) => {
+    const store = fakeStore(fromSender, fromSender)
+    expect(await writeMemo(store, ACTOR, { recipient: 'kim', text: '안녕' }, NOW)).toEqual(
+      senderFull,
+    )
+    expect(store.insertMemo).not.toHaveBeenCalled()
+  })
+
+  it('다른 보낸이가 19건을 채웠어도 자기 것이 없으면 남긴다', async () => {
+    const store = fakeStore(19, 0)
+    expect(await writeMemo(store, ACTOR, { recipient: 'kim', text: '안녕' }, NOW)).toEqual({
+      kind: 'written',
+    })
+    expect(store.insertMemo).toHaveBeenCalledOnce()
+  })
+
+  it('두 상한에 함께 걸리면 받는 사람당 상한 문구로 거부한다', async () => {
+    const store = fakeStore(20, 5)
+    expect(await writeMemo(store, ACTOR, { recipient: 'kim', text: '안녕' }, NOW)).toEqual({
+      kind: 'rejected',
+      message: '그 사람에게 남긴 메모가 너무 많습니다.',
+    })
+    expect(store.insertMemo).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { name: 'W3 없는 사람', recipient: '없는이름', text: '안녕' },
+    { name: 'W4 긴 본문', recipient: 'kim', text: 'a'.repeat(77) },
+    { name: 'W7 빈 본문', recipient: 'kim', text: '   ' },
+  ])('$name이면 두 건수를 세지 않는다', async ({ recipient, text }) => {
+    const store = fakeStore(20, 5)
+    expect((await writeMemo(store, ACTOR, { recipient, text }, NOW)).kind).toBe('rejected')
+    expect(store.countForRecipient).not.toHaveBeenCalled()
+    expect(store.countFromSender).not.toHaveBeenCalled()
+  })
+
+  it('자기 자신에게 남기는 메모도 5건이면 거부한다', async () => {
+    const store = fakeStore(5, 5)
+    const input = { recipient: ACTOR.name, text: '잊지 말 것' }
+    expect(await writeMemo(store, ACTOR, input, NOW)).toEqual(senderFull)
+    expect(store.countFromSender).toHaveBeenCalledExactlyOnceWith(ACTOR.id, ACTOR.id)
+    expect(store.insertMemo).not.toHaveBeenCalled()
+  })
+})
+
 describe('writeMemo — 저장소 오류', () => {
-  it.each(['findActiveByName', 'countForRecipient', 'insertMemo'] as const)(
+  it.each(['findActiveByName', 'countForRecipient', 'countFromSender', 'insertMemo'] as const)(
     '%s reject를 그대로 던진다',
     async (method) => {
       const store = fakeStore()

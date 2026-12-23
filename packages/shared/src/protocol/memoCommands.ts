@@ -17,6 +17,8 @@ import { CHAT_TARGET_MAX } from './payloads.js'
 export const MEMO_LINE_MAX_BYTES = 80
 /** 받는 사람당 메모 상한 — 남기기 판정 기준. */
 export const MEMO_INBOX_MAX = 20
+/** 한 보낸이가 한 받는 사람 앞에 쌓아 둘 수 있는 메모 상한 — 한 사람이 메모함을 다 채우지 못하게 한다. */
+export const MEMO_PER_SENDER_MAX = 5
 /** 읽기 한도 — 남기기 상한의 두 배라 경쟁으로 넘친 메모도 전달된다. */
 export const MEMO_READ_LIMIT = 40
 /** 받는 사람 이름 최대 글자 수 — 채팅 대상 이름 상한과 같은 와이어 상한. */
@@ -40,6 +42,8 @@ export const MEMO_TEXT = {
   bodyPrefix: '>>>>> ',
   // 포트 문구 — 받는 사람당 메모 상한
   inboxFull: '그 사람에게 남긴 메모가 너무 많습니다.',
+  // 포트 문구 — 보낸이별 메모 상한(MEMO_PER_SENDER_MAX)
+  senderFull: '그 사람에게는 메모를 다섯 건까지만 남겨 둘 수 있습니다.',
   // 포트 문구 — 캐릭터별 직렬 레인 가득 참
   busy: '메모를 남기고 있습니다. 잠시 후 다시 하세요.',
   // 포트 문구 — 저장소 오류
@@ -52,7 +56,7 @@ const memoRecipientSchema = mailRecipientSchema
 /** 메모 본문 — 빈 문자열 허용, 원본 바이트 폭 80 이하, 본문 금지 문자 없음. */
 export const memoTextSchema = z
   .string()
-  // UTF-16 길이는 바이트 폭을 넘지 않으므로 큰 입력을 refine 전에 싸게 거른다.
+  // 코드 포인트 수는 바이트 폭을 넘지 않으므로 큰 입력을 refine 전에 싸게 거른다.
   .max(MEMO_LINE_MAX_BYTES, { abort: true })
   .refine(
     (text) => legacyByteWidth(text) <= MEMO_LINE_MAX_BYTES,

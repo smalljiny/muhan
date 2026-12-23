@@ -1,9 +1,13 @@
 import { inspect } from 'node:util'
-import { describe, expect, it, vi } from 'vitest'
+import type { FastifyBaseLogger } from 'fastify'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { WebSocket } from 'ws'
 import { serverEventSchema } from 'shared'
+import { resetConfigForTests } from '../config/env.js'
 import type { StoredMemo } from '../memo/memoStore.js'
 import { fakeMemoStore } from './handlers/memo.testutil.js'
 import { deliverMemos, type MemoDeliveryDeps } from './memoNoticeWiring.js'
+import { createSafeSend } from './plugin.js'
 import { createSendToCharacter } from './roomChannelPortAssembly.js'
 import type { SessionBinding } from './sessionRegistry.js'
 
@@ -118,7 +122,7 @@ describe('deliverMemos — 보내지 못한 메모', () => {
     { name: '소켓이 없으면 false', bound: true, socket: undefined, sent: false },
     { name: '소켓에 넘겼으면 true', bound: true, socket: 'socket', sent: true },
   ])('createSendToCharacter — $name', ({ bound, socket, sent }) => {
-    const safeSend = vi.fn()
+    const safeSend = vi.fn(() => true)
     const send = createSendToCharacter<string>({
       registry: { get: () => (bound ? ({ connection: {} } as SessionBinding) : undefined) },
       resolveSocket: () => socket,
@@ -126,6 +130,52 @@ describe('deliverMemos — 보내지 못한 메모', () => {
     })
     expect(send(RECIPIENT, { type: 'memo:written' })).toBe(sent)
     expect(safeSend).toHaveBeenCalledTimes(sent ? 1 : 0)
+  })
+
+  it('createSendToCharacter — 소켓이 있어도 safeSend가 버렸으면 false', () => {
+    const safeSend = vi.fn(() => false)
+    const send = createSendToCharacter<string>({
+      registry: { get: () => ({ connection: {} }) as SessionBinding },
+      resolveSocket: () => 'socket',
+      safeSend,
+    })
+    expect(send(RECIPIENT, { type: 'memo:written' })).toBe(false)
+    expect(safeSend).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('deliverMemos — 실제 송신 함수와 가짜 소켓', () => {
+  // createSafeSend가 getConfig()로 전체 env를 읽으므로 기본값 없는 필드를 채운다(safeSend.test.ts와 같다).
+  beforeEach(() => {
+    vi.stubEnv('MONGODB_URI', 'mongodb://localhost:27017')
+    vi.stubEnv('WS_ALLOWED_ORIGINS', 'http://localhost')
+    vi.stubEnv('WS_MAX_BUFFERED_BYTES', '1000')
+    resetConfigForTests()
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    resetConfigForTests()
+  })
+
+  it.each([
+    { name: '열린 소켓이면 보내고 지운다', readyState: 1, bufferedAmount: 0, sends: 1 },
+    { name: '닫히는 중이면 지우지 않는다', readyState: 2, bufferedAmount: 0, sends: 0 },
+    { name: '버퍼가 찼으면 지우지 않는다', readyState: 1, bufferedAmount: 1001, sends: 0 },
+  ])('$name', async ({ readyState, bufferedAmount, sends }) => {
+    const { store, logger, isCurrentBatch } = setup([memo(1)])
+    const socket = { readyState, OPEN: 1, bufferedAmount, send: vi.fn(), close: vi.fn() }
+    const sendToCharacter = createSendToCharacter<WebSocket>({
+      registry: { get: () => ({ connection: {} }) as SessionBinding },
+      resolveSocket: () => socket as unknown as WebSocket,
+      safeSend: createSafeSend(logger as unknown as FastifyBaseLogger),
+    })
+
+    await deliverMemos({ store, sendToCharacter, logger }, RECIPIENT, isCurrentBatch)
+
+    expect(socket.send).toHaveBeenCalledTimes(sends)
+    expect(store.deleteDelivered).toHaveBeenCalledTimes(sends)
+    expect(logger.error).not.toHaveBeenCalled()
   })
 })
 

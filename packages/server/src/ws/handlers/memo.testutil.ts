@@ -28,6 +28,7 @@ export function fakeMemoStore(count = 0): FakeMemoStore {
     ),
     insertMemo: vi.fn<MemoStore['insertMemo']>(() => Promise.resolve()),
     countForRecipient: vi.fn<MemoStore['countForRecipient']>(() => Promise.resolve(count)),
+    countFromSender: vi.fn<MemoStore['countFromSender']>(() => Promise.resolve(0)),
     listForRecipient: vi.fn<MemoStore['listForRecipient']>(() => Promise.resolve([])),
     deleteDelivered: vi.fn<MemoStore['deleteDelivered']>(() => Promise.resolve()),
   }
