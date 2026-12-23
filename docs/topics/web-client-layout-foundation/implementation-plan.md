@@ -91,24 +91,25 @@ grep -rnE '#[0-9A-Fa-f]{6}|#[0-9A-Fa-f]{3}\b' packages/client/src --include='*.c
   Refs #455
   ```
 
-### [ ] Story 2: 디자인 토큰과 기본 스타일
+### [x] Story 2: 디자인 토큰과 기본 스타일
 
 - **Type**: tdd
 - **Goal**: 색과 크기를 한곳에서 정하고 외부 요청 없이 글꼴을 쓴다(G1·G3, 스펙 §3.3).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for the health color tiers
+  - [x] T2.1 — Write failing tests for the health color tiers
     - 비율 80%·60%·40%·20%의 경계와 최대치 0을 본다.
-  - [ ] T2.2 — Add the token and base stylesheets
+  - [x] T2.2 — Add the token and base stylesheets
     - `packages/client/src/styles/tokens.css`, `base.css`를 만들고 `main.tsx`에서 불러온다. 값은 `$D/Guide.dc.html`에서 옮긴다.
-  - [ ] T2.3 — Replace the inline health bar colors with tokens
+  - [x] T2.3 — Replace the inline health bar colors with tokens
     - `EventLog.tsx`의 색 상수를 토큰으로 바꾸고, 비율에서 단계를 고르는 순수 함수를 둔다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 디자인 기준의 바탕과 선 8색, 글자 9색, 체력 5단계, 글자 크기 5단계, 간격이 `tokens.css`에 있다
-  - [ ] `base.css`에 초점 표시와 `prefers-reduced-motion` 처리가 있다
-  - [ ] `pnpm --filter client build` 산출물에 글꼴 두 개와 `OFL.txt`의 내용이 있고, `grep -rn 'fonts.googleapis\|fonts.gstatic' packages/client/dist packages/client/src packages/client/index.html` 출력이 0줄(exit 1)이다
-  - [ ] P-F·P-L·P-C 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 디자인 기준의 바탕과 선 8색, 글자 9색, 체력 5단계, 글자 크기 5단계, 간격이 `tokens.css`에 있다
+  - [x] `base.css`에 초점 표시와 `prefers-reduced-motion` 처리가 있다
+  - [x] `pnpm --filter client build` 산출물에 글꼴 두 개와 `OFL.txt`의 내용이 있고, `grep -rn 'fonts.googleapis\|fonts.gstatic' packages/client/dist packages/client/src packages/client/index.html` 출력이 0줄(exit 1)이다
+  - [x] P-F·P-L·P-C 통과
+- **Done**: 9f1330114bad073b3e38079053487b87ecba3748
 - **Commit**: `feat(client): 디자인 토큰과 기본 스타일을 더한다`
   ```
   Refs #455
