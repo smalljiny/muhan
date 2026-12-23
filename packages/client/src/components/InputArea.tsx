@@ -2,8 +2,9 @@
 // 좁은 화면에서는 맨 위에 출구 줄, 맨 아래에 패널을 여는 버튼이 더 온다.
 // 추가 입력에는 주문·말·설정 폼과 채널 표시가 있다. 접혀 있어도 마운트돼 있어 쓰던 글이 남는다.
 // 결과는 로그에, 거부는 오류 배너에 보인다. 방이 없어도 명령은 보낼 수 있어 그대로 그린다.
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 
+import { typedLine } from '../commandLine/commandHistory'
 import type { GameActions } from '../useGameActions'
 import type { RoomState } from '../transport/wsClient'
 import { ActionBar } from './ActionBar'
@@ -19,7 +20,7 @@ import type { ChannelFilterState } from './useChannelFilter'
 const NO_CREATURES: RoomState['creatures'] = []
 const NO_OCCUPANTS: RoomState['occupants'] = []
 
-export type CommandLineProps = Omit<CommandInputProps, 'disabled'>
+export type CommandLineProps = Omit<CommandInputProps, 'disabled' | 'line' | 'onLineChange'>
 
 export interface InputAreaProps {
   room: RoomState | null
@@ -44,6 +45,7 @@ export function InputArea({
   ...extra
 }: InputAreaProps) {
   const { actions } = extra
+  const [line, setLine] = useState(() => typedLine(''))
   return (
     <div className={styles.area} onFocus={onFocus}>
       <div className={styles.content}>
@@ -56,7 +58,7 @@ export function InputArea({
           onUpDmg={actions.upDmg}
           disabled={disabled}
         />
-        <CommandInput {...commandLine} disabled={disabled} />
+        <CommandInput {...commandLine} line={line} onLineChange={setLine} disabled={disabled} />
         <ExtraInputs {...extra} disabled={disabled} />
         {panelButtons}
       </div>

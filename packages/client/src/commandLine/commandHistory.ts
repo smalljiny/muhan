@@ -1,4 +1,4 @@
-// 이전 명령의 순수 상태(web-client-command-log 스펙 §3.4). 기억한 목록은 App이, 입력줄의 글과 자리는 CommandInput이 든다.
+// 이전 명령의 순수 상태(web-client-command-log 스펙 §3.4). 기억한 목록은 App이, 입력줄의 글과 자리는 InputArea가 든다.
 // 더 갈 곳이 없으면 받은 줄을 그대로 돌려줘, 호출자가 키를 처리했는지 참조로 가린다.
 import { appendBounded } from '../transport/appendBounded'
 

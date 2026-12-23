@@ -2,12 +2,15 @@
 // debug:echo)은 호출자(App)가 한다(#264). 빈 문자열은 UI에서 막는다(콜백 미호출) — allowEmpty일 때만 연다.
 // 위아래 방향키로 이전 명령을 부르고 Esc로 비운다. Enter는 폼 제출에 맡긴다 — 직접 처리하면 한글 조합을 끝내는
 // Enter에서 두 번 보낸다.
-import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useLayoutEffect, useRef, type FormEvent, type KeyboardEvent } from 'react'
 
 import { recallNewer, recallOlder, typedLine, type InputLine } from '../commandLine/commandHistory'
 import styles from './CommandInput.module.css'
 
 export interface CommandInputProps {
+  /** 입력줄의 글과 불러온 명령의 자리. 입력란 밖에서도 읽고 바꾸므로 부르는 쪽이 든다. */
+  line: InputLine
+  onLineChange: (line: InputLine) => void
   onSubmit: (text: string) => void
   /** 미연결 시 명령 제출 차단 — 참이면 제출 버튼과 submit 처리를 막는다. 입력란은 비활성화하지 않는다. */
   disabled?: boolean
@@ -39,8 +42,8 @@ function lineAfterKey(
 }
 
 export function CommandInput(props: CommandInputProps) {
-  const { onSubmit, disabled, placeholder, allowEmpty = false, hint, history } = props
-  const [line, setLine] = useState(() => typedLine(''))
+  const { line, onLineChange, onSubmit, disabled, placeholder, history } = props
+  const { allowEmpty = false, hint } = props
   const { text } = line
   const inputRef = useRef<HTMLInputElement>(null)
   const caretToEnd = useRef(false)
@@ -64,14 +67,14 @@ export function CommandInput(props: CommandInputProps) {
     }
     event.preventDefault()
     caretToEnd.current = true
-    setLine(next)
+    onLineChange(next)
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
     if (disabled || (text === '' && !allowEmpty)) return
     onSubmit(text)
-    setLine(typedLine(''))
+    onLineChange(typedLine(''))
   }
 
   return (
@@ -92,7 +95,7 @@ export function CommandInput(props: CommandInputProps) {
           placeholder={placeholder}
           // 브라우저의 제안 목록이 뜨면 방향키가 그 목록으로 간다.
           autoComplete="off"
-          onChange={(event) => setLine(typedLine(event.target.value))}
+          onChange={(event) => onLineChange(typedLine(event.target.value))}
           onKeyDown={handleKeyDown}
         />
         <button type="submit" className={styles.send} disabled={disabled}>

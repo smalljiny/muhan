@@ -2,7 +2,7 @@ import { createEvent, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
-import { CommandInput } from './CommandInput'
+import { StatefulCommandInput } from '../test/StatefulCommandInput.testutil'
 
 // 입력줄의 방향키와 Esc(web-client-command-log 스펙 §3.4).
 
@@ -11,7 +11,7 @@ const HISTORY = ['북', '사과 버려']
 function renderInput(history: readonly string[] | undefined = HISTORY) {
   const user = userEvent.setup()
   const onSubmit = vi.fn()
-  const view = render(<CommandInput onSubmit={onSubmit} history={history} />)
+  const view = render(<StatefulCommandInput onSubmit={onSubmit} history={history} />)
   return { user, onSubmit, rerender: view.rerender }
 }
 
@@ -63,7 +63,7 @@ describe('방향키', () => {
   it('보낼 수 없는 동안 Enter를 눌러도 불러온 글과 자리가 남는다', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn()
-    render(<CommandInput onSubmit={onSubmit} history={HISTORY} disabled />)
+    render(<StatefulCommandInput onSubmit={onSubmit} history={HISTORY} disabled />)
     await user.type(input(), '쓰던 글')
 
     await user.keyboard('{ArrowUp}{Enter}')
@@ -149,7 +149,7 @@ describe('방향키', () => {
     await user.keyboard('{ArrowUp}')
 
     // 불러온 사이에 글쓰기가 시작되면 App이 history를 넘기지 않는다.
-    rerender(<CommandInput onSubmit={vi.fn()} />)
+    rerender(<StatefulCommandInput onSubmit={vi.fn()} />)
 
     expect(press('ArrowUp')).toBe(false)
     expect(press('ArrowDown')).toBe(false)
@@ -172,7 +172,7 @@ describe('Esc', () => {
 
   it('이전 명령을 받지 않아도 비운다', async () => {
     const user = userEvent.setup()
-    render(<CommandInput onSubmit={vi.fn()} allowEmpty />)
+    render(<StatefulCommandInput onSubmit={vi.fn()} allowEmpty />)
 
     await user.type(input(), '편지 한 줄{Escape}')
 
