@@ -4,7 +4,7 @@ import { detectsInvisible, isHiddenFrom, isInvisibleTo } from './occupantVisibil
 
 /**
  * 점유자 가시성 판정(스펙 §3.9) — `isInvisibleTo`는 투명(PINVIS, 관찰자 PDINVI 예외)만,
- * `isHiddenFrom`은 은신(PHIDDN)까지 본다. 본인은 항상 보이고 PDMINV는 범위 밖이다(#129).
+ * `isHiddenFrom`은 은신(PHIDDN)까지 본다. 본인은 항상 보이고 PDMINV는 범위 밖이다(#206).
  */
 
 const NONE = ''

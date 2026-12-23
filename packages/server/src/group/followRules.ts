@@ -91,7 +91,7 @@ export interface FollowerCandidate {
  * 따르는 사람을 이름(접두·서수)으로 찾는다(L4, command4.c:770의 find_crt). 순서는 받은 목록 그대로 최근 순이다.
  * 관찰자에게 PDINVI가 없으면 투명한 사람을 매칭 전에 빼서 서수를 차지하지 않게 한다(creature.c:44-47).
  * 원본이 함께 빼는 DM 투명(class 10 이상 + PDMINV, creature.c:39-42) 후보는 여기서 빼지 않는다 — 켜는 명령이
- * 없어 방 플레이어 이름 해석(roomTargetResolvers.ts)과 함께 #129가 맡는다.
+ * 없어 방 플레이어 이름 해석(roomTargetResolvers.ts)과 함께 #206이 맡는다.
  */
 export function resolveFollowerByName<T extends FollowerCandidate>(
   followers: readonly T[],

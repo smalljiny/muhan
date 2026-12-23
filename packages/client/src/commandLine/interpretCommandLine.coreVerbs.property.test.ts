@@ -34,8 +34,9 @@ const CORE_VERB_REJECT_MESSAGES: ReadonlySet<string> = new Set(
 
 const WORD_PARTS = ['철수', '사과', 'abc', 'A', '0', '1', '2', '99', '100', '-1', '#', '-', '😀']
 
-// 한글·ASCII·숫자·#·-·긴 문자열·이모지 단어 0~6개 뒤에 동사를 둔 문장.
-function sentenceOf(verbs: readonly string[]): fc.Arbitrary<string> {
+// 한글·ASCII·숫자·#·-·긴 문자열·이모지 단어 0~6개 뒤에 동사를 둔 문장과 그때 고른 동사.
+// 문장을 다시 쪼개 동사를 얻으면 생성기의 연결 방식에 기대게 되므로 함께 넘긴다.
+function sentenceOf(verbs: readonly string[]): fc.Arbitrary<readonly [line: string, verb: string]> {
   return fc
     .tuple(
       fc.array(
@@ -50,13 +51,15 @@ function sentenceOf(verbs: readonly string[]): fc.Arbitrary<string> {
       ),
       fc.constantFrom(...verbs),
     )
-    .map(([parts, verb]) => (parts.length === 0 ? verb : `${parts.join(' ')} ${verb}`))
+    .map(
+      ([parts, verb]) => [parts.length === 0 ? verb : `${parts.join(' ')} ${verb}`, verb] as const,
+    )
 }
 
 describe('interpretCommandLine core verb properties', () => {
   it('move 문장은 던지지 않고 스키마를 통과하는 world:move가 되며 로컬 거부가 없다', () => {
     fc.assert(
-      fc.property(sentenceOf(MOVE_VERBS), (line) => {
+      fc.property(sentenceOf(MOVE_VERBS), ([line]) => {
         const result = interpretCommandLine(line)
         expect(result.kind).toBe('command')
         if (result.kind !== 'command') return
@@ -72,7 +75,7 @@ describe('interpretCommandLine core verb properties', () => {
 
   it('공격·주문·배워/연마 문장은 던지지 않고, 명령은 스키마를 통과하며 거부 문구는 표 안에 있다', () => {
     fc.assert(
-      fc.property(sentenceOf(ARG_VERBS), (line) => {
+      fc.property(sentenceOf(ARG_VERBS), ([line]) => {
         const result = interpretCommandLine(line)
         expect(result.kind).not.toBe('passthrough')
         if (result.kind === 'command') {
@@ -90,7 +93,7 @@ describe('interpretCommandLine core verb properties', () => {
 
   it('수련·도망·숨어/숨겨·잠력격발·소지품 문장은 던지지 않고 거부가 없으며, 명령은 스키마를 통과한다', () => {
     fc.assert(
-      fc.property(sentenceOf(NO_ARG_VERBS), (line) => {
+      fc.property(sentenceOf(NO_ARG_VERBS), ([line, verb]) => {
         const result = interpretCommandLine(line)
         expect(result.kind).not.toBe('reject')
         if (result.kind === 'command') {
@@ -104,7 +107,7 @@ describe('interpretCommandLine core verb properties', () => {
           ]).toContain(result.command.type)
         } else {
           // passthrough는 인자 있는 숨어/숨겨(물건 숨기기 미이식, D8)뿐이다.
-          expect(HIDE_VERBS.has(line.split(' ').at(-1) ?? '')).toBe(true)
+          expect(HIDE_VERBS.has(verb)).toBe(true)
         }
       }),
       { numRuns: 2000 },

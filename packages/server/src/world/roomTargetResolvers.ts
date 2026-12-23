@@ -43,7 +43,7 @@ import { detectsInvisible, isInvisibleTo, type ResolveActorFlags } from './occup
  *    서수 슬롯을 소비하지 않고, 관찰자 PDINVI면 통과, 본인은 투명이어도 자기 이름·id로 지목된다(스펙 §3.9 행 4,
  *    D12). 원본 find_crt에는 본인 예외가 없다 — 스펙 G7·§3.9의 의도적 divergence. 은신(PHIDDN)은 거르지 않는다 — 원본 `find_crt`에 은신 게이트가 없어 숨은 사람도 이름으로 지목된다
  *    (목록에서만 빠진다 — `isHiddenFrom`은 표시 경로 전용). DM 투명(PDMINV) 점유자 필터는 켜는 명령이 없어
- *    #129가 표시 경로와 함께 담당한다.
+ *    #206이 표시 경로와 함께 담당한다.
  * 2. **자기 자신 제외** — `command5.c:79`의 `crt_ptr == ply_ptr` 거부는 #121(attack 2단 해석) 몫이다.
  *    플레이어 리졸버는 관찰자 characterId를 받지만 투명 판정의 본인 예외에만 쓰고 후보에서 자신을 빼지 않는다.
  * 3. **`strlen(str) < 2` 거부** — `command5.c:79` 동일 조건(1바이트 접두로 플레이어 지목 차단)도 #121 몫이다.
