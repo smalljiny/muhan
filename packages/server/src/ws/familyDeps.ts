@@ -25,7 +25,12 @@ export type FamilyHandlerDeps = FamilyCastDeps &
     /** 캐릭터의 live 연결 — 패거리누구가 끊긴 사람을 뺄 때 쓴다(W5). */
     readonly resolveConnection: ResolveConnection
     readonly store: FamilyStore
-    /** 패거리 번호별 직렬 레인. 키는 번호 문자열이고 소속이 없으면 `'0'`이다(D14). */
+    /**
+     * 사람별 직렬 레인. 키는 캐릭터 id다. 패거리말을 뺀 모든 명령이 먼저 들어간다
+     * (family-membership-hardening 스펙 §3.6).
+     */
+    readonly personLane: BankLane
+    /** 패거리별 직렬 레인. 키는 거울의 패거리 번호다. 소속이나 공지를 바꾸는 명령만 사람 레인에서 들어온다. */
     readonly lane: BankLane
     /** 신청·허가 시각 — `now`는 월드 틱이라 저장소에 쓰지 못한다(`boardDeps.ts` 선례). */
     readonly nowDate: () => Date
@@ -46,6 +51,11 @@ export function assembleFamilyDeps(
   if (familyStore === undefined) return undefined
   const { logger } = castDeps
   // 작업 하나의 throw·reject는 레인을 멈추지 않는다.
+  const personLane = createBankLane({
+    onTaskError: (err, characterId) => {
+      logger.error({ err, characterId }, 'family person lane: 패거리 명령이 예상 밖 오류로 끝났다')
+    },
+  })
   const lane = createBankLane({
     onTaskError: (err, familyId) => {
       logger.error({ err, familyId }, 'family lane: 패거리 작업이 예상 밖 오류로 끝났다')
@@ -61,6 +71,7 @@ export function assembleFamilyDeps(
     markCharacterDirtyRelocating: itemDeps.markCharacterDirtyRelocating,
     resolveConnection,
     store: familyStore,
+    personLane,
     lane,
     nowDate: () => new Date(),
   }

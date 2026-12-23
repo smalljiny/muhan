@@ -115,26 +115,27 @@ git diff --exit-code "$MB" -- packages/client packages/shared/src/schema data "$
   Refs #411
   ```
 
-### [ ] Story 3: 해체한 패거리의 접속자를 주기로 정리한다
+### [x] Story 3: 해체한 패거리의 접속자를 주기로 정리한다
 
 - **Type**: tdd
 - **Goal**: 해체된 패거리원의 거울이 60초 주기의 점검에서 꺼지고, 해체한 번호는 5분 뒤에만 다시 쓴다(G1, 스펙 §3.4·§3.5).
 - **Tasks**:
-  - [ ] T3.1 — Write failing tests for the sweep
+  - [x] T3.1 — Write failing tests for the sweep
     - 새 `$S/ws/familySweep.test.ts`(가짜 clock): 행이 사라진 접속자의 거울만 끄고 마킹한다. 정상 패거리원은 `findMembershipsIn` 말고는 읽지 않는다. 신청자 행만 있는데 거울이 켜진 사람도 정리한다. 미확인인 사람은 거울이 꺼져 있어도 정리한다. 접속하지 않은 사람의 미확인 표시는 지운다. 한 번호의 읽기 실패와 한 사람의 정리 실패가 나머지를 막지 않는다. 앞 점검이 끝나지 않으면 건너뛴다. 정지 뒤에는 돌지 않는다. 아무에게도 송신하지 않는다.
-  - [ ] T3.2 — Implement the sweep and start it next to the directory refresh
+  - [x] T3.2 — Implement the sweep and start it next to the directory refresh
     - 새 `$S/ws/familySweep.ts`. 간격은 60초이고 `familyDirectory`처럼 `unref`한 타이머를 쓴다. `index.ts`가 `directory.start`·`stop` 옆에서 시작하고 멈춘다.
-  - [ ] T3.3 — Write failing tests for number reuse
+  - [x] T3.3 — Write failing tests for number reuse
     - 새 `$S/ops/familyCli.reuse.test.ts`(기존 CLI 테스트의 하네스 재사용): 해체 4분 59.5초 뒤에는 `1초 뒤에`로 거부, 정확히 5분 뒤에는 성공. 미리 보기도 거부한다. 다시 해체하면 새로 기다린다. 거부하면 DB가 그대로다. 해체한 적 없는 번호는 기다리지 않는다.
-  - [ ] T3.4 — Reject early reuse in createFamily and fix the notices
+  - [x] T3.4 — Reject early reuse in createFamily and fix the notices
     - 순서는 쓰는 중인 번호 → 5분 대기 → 이름 겹침이다. 남은 초는 올림해 1 이상이다.
-  - [ ] T3.5 — Prove the whole path with real Mongo
+  - [x] T3.5 — Prove the whole path with real Mongo
     - 새 `$S/ws/familySweep.integration.test.ts`: 접속자 둘이 있는 패거리를 `runFamilyCli`로 해체 → 점검 한 번 → 두 사람의 거울이 꺼짐 → 5분 뒤 같은 번호로 창설 → 새 두목의 패거리말이 옛 패거리원에게 가지 않고, 옛 패거리원의 패거리말은 W1로 거부된다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ws/familySweep.test.ts src/ws/familySweep.integration.test.ts src/ops/familyCli.reuse.test.ts` exit 0
-  - [ ] `grep -n 'familySweep' "$S/index.ts"`에 시작과 정지가 모두 있다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/ws/familySweep.test.ts src/ws/familySweep.integration.test.ts src/ops/familyCli.reuse.test.ts` exit 0
+  - [x] `grep -n 'familySweep' "$S/index.ts"`에 시작과 정지가 모두 있다
+  - [x] P-F·P-L 통과
+- **Done**: 3c86d5122ba149359f228eb0cbaa47936c39bee7
 - **Commit**: `fix(server): 해체한 패거리의 접속자를 60초마다 정리한다`
   ```
   해체한 번호를 다시 쓰면 접속 중이던 옛 패거리원이 새 패거리의 말을 듣고 할 수

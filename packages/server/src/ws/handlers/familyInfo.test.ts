@@ -309,7 +309,7 @@ describe('패거리 명령 공용 — 레인·오류', () => {
     for (let i = 0; i < 1 + BANK_LANE_MAX_QUEUED; i += 1) expect(h.run(LIST)).toEqual([])
 
     expect(h.run(LIST)).toEqual(ruleError(FAMILY_TEXT.busy))
-    // 레인 키는 패거리 번호라 다른 패거리의 명령은 받는다.
+    // 레인 키는 캐릭터 id라 다른 사람의 명령은 받는다.
     expect(h.run(LIST, 'b')).toEqual([])
     await settle()
     expect(h.eventsTo()).toHaveLength(1 + BANK_LANE_MAX_QUEUED)
@@ -318,7 +318,7 @@ describe('패거리 명령 공용 — 레인·오류', () => {
   it('차례가 왔을 때 나간 사람의 명령은 돌리지 않는다', async () => {
     const h = setupFamily(FAMILY)
     let release = (): void => undefined
-    h.deps.lane.submit('0', () => new Promise<void>((resolve) => (release = resolve)))
+    h.deps.personLane.submit(SELF, () => new Promise<void>((resolve) => (release = resolve)))
     h.run(LIST)
     h.liveRegistry.remove(SELF)
     release()

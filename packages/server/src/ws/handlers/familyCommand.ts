@@ -9,7 +9,7 @@ import { mirrorId, reconcileActor, type ReconciledActor } from './familyActor.js
 import type { HandlerResult } from './itemHandlerCommon.js'
 import { ruleRejected } from './itemUseCommon.js'
 
-/** 패거리 명령 핸들러의 공용 앞단 — 레인 실행과 응답 송신(family-guild-membership 스펙 §3.5, D14). */
+/** 패거리 명령 핸들러의 공용 앞단 — 레인 실행과 응답 송신(family-guild-membership 스펙 §3.5). */
 
 export type FamilyCommand = Extract<ClientCommand, { type: `family:${string}` }>
 
@@ -88,8 +88,74 @@ async function runFamilyFlow(
 }
 
 /**
- * 흐름을 행위자 패거리의 레인에 넣는다. 레인 키는 거울의 패거리 번호이고 없으면 `'0'`이다. 라이브 없음과
- * 레인 포화만 동기로 답하고 나머지는 흐름이 끝난 뒤 본인에게 보낸다.
+ * 패거리 레인을 거치는 명령인가 — 소속이나 공지를 바꾸는 명령만 그렇다(family-membership-hardening 스펙 §3.6).
+ * 명령 종류가 늘면 여기서 컴파일이 막힌다.
+ */
+function usesFamilyLane(command: FamilyCommand): boolean {
+  switch (command.type) {
+    case 'family:approve':
+    case 'family:expel':
+    case 'family:leave':
+    case 'family:newsWrite':
+      return true
+    case 'family:news':
+      return command.action === 'delete'
+    case 'family:joinOpen':
+    case 'family:apply':
+    case 'family:leaveOpen':
+    case 'family:who':
+    case 'family:members':
+    case 'family:list':
+    case 'family:say':
+      return false
+  }
+}
+
+/**
+ * 일을 패거리 레인에 넣고 끝날 때까지 기다린다. 레인이 찼으면 `BankLaneFullError`로 reject한다. 일이 던진 오류는
+ * 패거리 레인이 기록하므로 여기서는 끝난 것으로만 본다. 레인이 자리를 비우기 전에 다음 명령이 들어오지 않게,
+ * 기다리는 쪽을 푼 뒤에는 다른 것을 기다리지 않는다.
+ */
+function runInFamilyLane(
+  { lane }: FamilyHandlerDeps,
+  familyId: number,
+  task: () => Promise<void>,
+): Promise<void> {
+  return new Promise((resolve) => {
+    lane.submit(String(familyId), async () => {
+      try {
+        await task()
+      } finally {
+        resolve()
+      }
+    })
+  })
+}
+
+/** 사람 레인의 차례 — 패거리 레인은 지금 거울로 고른다. 거울이 꺼져 있으면 바로 돈다. */
+async function runPersonTurn(
+  deps: FamilyHandlerDeps,
+  command: FamilyCommand,
+  characterId: string,
+  flow: FamilyFlow,
+): Promise<void> {
+  const live = deps.liveRegistry.get(characterId)
+  if (live === undefined) return
+  const run = () => runFamilyFlow(deps, command, characterId, flow)
+  const familyId = usesFamilyLane(command) ? mirrorId(live) : null
+  if (familyId === null) return run()
+  try {
+    await runInFamilyLane(deps, familyId, run)
+  } catch (err) {
+    if (!(err instanceof BankLaneFullError)) throw err
+    if (deps.liveRegistry.get(characterId) === undefined) return
+    deps.sendToCharacter(characterId, ruleRejected(FAMILY_TEXT.busy, command.id))
+  }
+}
+
+/**
+ * 흐름을 행위자의 사람 레인에 넣는다. 라이브 없음과 사람 레인 포화만 동기로 답하고, 패거리 레인 포화와 흐름의
+ * 결과는 차례가 온 뒤 본인에게 보낸다. 패거리 레인의 일은 사람 레인을 기다리지 않으므로 교착이 없다.
  */
 export function submitFamily(
   deps: FamilyHandlerDeps,
@@ -97,12 +163,9 @@ export function submitFamily(
   characterId: string,
   flow: FamilyFlow,
 ): HandlerResult {
-  const live = deps.liveRegistry.get(characterId)
-  if (live === undefined) return internalError(command)
+  if (deps.liveRegistry.get(characterId) === undefined) return internalError(command)
   try {
-    deps.lane.submit(String(mirrorId(live) ?? 0), () =>
-      runFamilyFlow(deps, command, characterId, flow),
-    )
+    deps.personLane.submit(characterId, () => runPersonTurn(deps, command, characterId, flow))
     return []
   } catch (err) {
     if (err instanceof BankLaneFullError) return ruleRejected(FAMILY_TEXT.busy, command.id)
