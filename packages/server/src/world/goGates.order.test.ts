@@ -48,6 +48,8 @@ const actor: MoveGateActor = {
   gender: 2,
   carriedWeight: 0,
   familyId: 0,
+  houseId: 0,
+  isInvitedTo: () => false,
 }
 
 // 모든 게이트를 통과하는 중립 입력. 각 케이스는 한 게이트만 토글한다.

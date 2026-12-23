@@ -3,6 +3,7 @@ import { shiftCharacterTimers } from '../character/timerShift.js'
 import { assemblePlayerCombatState, toCarry } from '../combat/assemblePlayerCombatState.js'
 import type { CombatRegistry } from '../combat/combatRegistry.js'
 import type { CombatTimerMemory, CombatTimers } from '../combat/combatTimerMemory.js'
+import type { HouseDirectory } from '../house/houseDirectory.js'
 import {
   createLiveCharacterEntry,
   type EntryLogger,
@@ -24,6 +25,8 @@ export type LiveEntryBundle = Pick<
 > & {
   readonly peekPending: (collection: string, id: string) => unknown
   readonly whenUnfenced: (collection: string, id: string) => Promise<void>
+  /** 집 번호의 표. 없으면 모두 번호 0으로 본다. */
+  readonly houseDirectory?: Pick<HouseDirectory, 'houseIdOf'>
 }
 
 /**
@@ -62,6 +65,7 @@ export function assembleLiveEntry(
     // 오프라인 타이머 보정(#250) — 단일 시계(bundle.now)와 이동 규칙을 연결 계층에서 주입한다(D11 순환 회피).
     now: bundle.now,
     shiftTimers: shiftCharacterTimers,
+    houseIdOf: (id) => bundle.houseDirectory?.houseIdOf(id) ?? 0,
     logger: bundle.logger,
   })
 }

@@ -3,7 +3,9 @@ import { characterPatchSchema } from '../repo/characterSchemas.js'
 import type { LiveCharacter, LiveCharacterRegistry } from './liveCharacterRegistry.js'
 import type { PresenceJoinContext, PresenceLeaveContext } from './presence.js'
 import type { MoveActor } from './tryMove.js'
+import { hasFlag } from './door.js'
 import { overlayPendingObjects } from './overlayPendingObjects.js'
+import { RONMAR } from './roomFlags.js'
 
 /**
  * 라이브 캐릭터 진입 코어 — hydrate(로드) / place(방 배치) / release(퇴장)를 담당한다.
@@ -96,6 +98,10 @@ import { overlayPendingObjects } from './overlayPendingObjects.js'
  *    실으므로, 그 전에 크래시해도 저장소는 옛 `until`·옛 `lastSeenTick` 쌍을 유지해 다음 hydrate가
  *    같은 보정을 다시 한다.
  *  - 이동 규칙(대상 필드·무기한 센티널)은 `character/timerShift.ts`가 정하고 연결 계층이 주입한다(D11).
+ *
+ * ## 남의 집에서 접속 (private-house-invite §3.5)
+ * orphan 폴백 바로 다음에 방을 한 번 더 본다. 사유지의 번호가 내 집 번호와 다르면 시작 방으로 바꾼다
+ * (player.c:115-117). 명단과 계급은 보지 않는다. 레지스트리에 남은 재접속은 그 자리에 둔다.
  *
  * ## 낡음 판정 (#421)
  * hydrate가 읽는 사이 다른 세션이 들어왔다 나가면 손에 쥔 결과는 그 세션의 변경을 모른다. 캐릭터별 종결
@@ -194,6 +200,8 @@ export interface LiveCharacterEntryDeps {
    * 그것은 `world/hexFlags`를 import하므로 `world → character → combat → world` 순환이 생긴다.
    */
   readonly shiftTimers: (character: Character, delta: number) => Character
+  /** 집 번호 조회. 번호가 없는 캐릭터는 0이고, 이 조회가 없는 조립은 모두 0으로 봐 집주인도 시작 방으로 옮긴다. */
+  readonly houseIdOf?: (characterId: string) => number
   readonly logger: EntryLogger
 }
 
@@ -295,6 +303,11 @@ function shiftOfflineTimers(
   return { ...shifted, lastSeenTick: nowTick }
 }
 
+/** 번호가 `houseId`와 다른 사유지인지 답한다. 번호 없는 사유지는 0이다. */
+function isOthersHouse(room: RoomNode, houseId: number): boolean {
+  return hasFlag(room.flags, RONMAR) && (room.special ?? 0) !== houseId
+}
+
 /** live.character에서 이동/배치용 MoveActor를 파생한다. */
 function toActor(character: Character): MoveActor {
   return { characterId: character._id, currentRoomId: character.currentRoom }
@@ -352,7 +365,7 @@ export function createLiveCharacterEntry(deps: LiveCharacterEntryDeps): LiveChar
       const character = shiftOfflineTimers(overlaid, deps.now(), deps.shiftTimers)
 
       // 인벤 로드 — 진입당 정확히 1회(OQ3 상한). findById 뒤에 두어 미존재 캐릭터에는 조회하지
-      // 않는다(순차 왕복 2회). 아래 두 반환 지점이 이 결과를 공유하므로 orphan 폴백도 인벤을 싣는다.
+      // 않는다(순차 왕복 2회). 아래 반환 지점들이 이 결과를 공유하므로 orphan 폴백도 인벤을 싣는다.
       // 저장소 인벤 위에 미영속 objects(upsert·툼스톤)를 겹친다(D15).
       const inventory = overlayPendingObjects(
         await deps.characterRepo.hydrateInventory(characterId),
@@ -365,10 +378,20 @@ export function createLiveCharacterEntry(deps: LiveCharacterEntryDeps): LiveChar
       // 라이브 엔트리의 단일 출처(currentRoom)가 처음부터 유효하도록 불변 교체한다.
       // 전제: DEFAULT_START_ROOM은 월드 그래프에 항상 해석된다(기준 시작 방). 이 전제가 place()의
       // "hydrate가 유효 방을 보장" 계약을 성립시킨다 — 전제가 깨지면 place가 room-not-resolved로 던진다.
-      if (deps.resolveRoom(character.currentRoom) === undefined) {
+      const room = deps.resolveRoom(character.currentRoom)
+      if (room === undefined) {
         deps.logger.warn(
           { characterId, orphanRoom: character.currentRoom, fallback: DEFAULT_START_ROOM },
           'hydrate: currentRoom orphan — DEFAULT_START_ROOM으로 폴백',
+        )
+        const relocated = { ...character, currentRoom: DEFAULT_START_ROOM }
+        return pairWithCount({ character: relocated, inventory }, readCount)
+      }
+
+      if (isOthersHouse(room, deps.houseIdOf?.(characterId) ?? 0)) {
+        deps.logger.warn(
+          { characterId, houseRoom: character.currentRoom, fallback: DEFAULT_START_ROOM },
+          'hydrate: 번호가 다른 사유지에서 접속 — DEFAULT_START_ROOM으로 옮김',
         )
         const relocated = { ...character, currentRoom: DEFAULT_START_ROOM }
         return pairWithCount({ character: relocated, inventory }, readCount)

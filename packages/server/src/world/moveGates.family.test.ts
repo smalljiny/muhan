@@ -38,6 +38,8 @@ const baseActor: MoveGateActor = {
   gender: 1,
   carriedWeight: 0,
   familyId: 0,
+  houseId: 0,
+  isInvitedTo: () => false,
 }
 
 function input(

@@ -133,6 +133,7 @@ export function buildMongoSocketApp(
   },
   vote?: { readonly store: VoteStore },
   family?: { readonly store: FamilyStore },
+  house?: Pick<LiveWorldWiringBundle, 'houseDirectory' | 'houseInviteStore'>,
 ): MongoSocketApp {
   const worldGraph = new Map<number, RoomNode>(rooms.map((room) => [room.roomId, room]))
   const clock = new FakeClock()
@@ -174,6 +175,7 @@ export function buildMongoSocketApp(
     ...playTime,
     ...(vote === undefined ? {} : { voteStore: vote.store }),
     ...(family === undefined ? {} : { familyStore: family.store }),
+    ...house,
   }
 
   const sessionAuth = new InMemorySessionAuthAdapter({

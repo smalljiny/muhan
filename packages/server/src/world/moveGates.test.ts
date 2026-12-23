@@ -96,6 +96,8 @@ const actor: MoveGateActor = {
   gender: 1,
   carriedWeight: 0,
   familyId: 0,
+  houseId: 0,
+  isInvitedTo: () => false,
 }
 
 // 모든 강제 게이트를 통과하는 중립 입력. 각 리젝트 케이스는 이 위에 한 게이트만 토글한다

@@ -97,7 +97,7 @@ export const RTHREE = 16
 export const RFAMIL = 37
 /** 패거리 전용 방 — room.flags 비트 38(RONFML, mtype.h:339). 패거리 번호가 방 special과 같아야 한다. */
 export const RONFML = 38
-/** 결혼(사유지) 방 — room.flags 비트 40(RONMAR, mtype.h:341). 결혼 번호가 방 special과 같아야 한다. */
+/** 사유지 방 — room.flags 비트 40(RONMAR, mtype.h:341). 집 번호가 방 special과 같거나 초대받아야 한다. */
 export const RONMAR = 40
 
 // ── 입력·결과 타입 ────────────────────────────────────────────────────────────
@@ -113,6 +113,8 @@ export const RONMAR = 40
  *   - carriedWeight: `carryState(live, flags).weightCarried`(착용품 포함) = 오라클 `weight_ply`. 무소지 게이트가 읽는다.
  *   - familyId: 패거리 번호(`family?.id ?? 0`) = 오라클 `daily[DL_EXPND].max`. 패거리 전용 게이트가 방 special과
  *     대조한다. 패거리 가입 여부(PFAMIL)는 합성 flags에서 읽는다(패거리 게이트).
+ *   - houseId: 집 번호(없으면 0) = 오라클 `daily[DL_MARRI].max`. 결혼 게이트가 방 special과 대조한다.
+ *   - isInvitedTo: 그 번호의 초대 명단에 이동자가 있는지. 원본 파일 `invite_<번호>`. 결혼 게이트가 부른다.
  */
 export type MoveGateActor = {
   readonly characterId: string
@@ -122,6 +124,8 @@ export type MoveGateActor = {
   readonly gender: number | undefined
   readonly carriedWeight: number
   readonly familyId: number
+  readonly houseId: number
+  readonly isInvitedTo: (houseId: number) => boolean
 }
 
 /**
@@ -385,21 +389,20 @@ export function familyOnlyGate(input: MoveGateInput): MoveGateResult {
     : PASS
 }
 
-/** 포트 이동자의 결혼 번호. 결혼 시스템이 없어 원본 미혼 기본값 0으로 본다(D4). */
-const UNMARRIED_MARRIAGE_ID = 0
-
 /**
- * 20 결혼 — class < DM이고 RONMAR 방의 special이 이동자 결혼 번호와 다르면 거부한다(command2.c:534-549).
- * 포트에는 결혼 번호(`daily[DL_MARRI].max`)와 초대 파일(`invite_<special>`)이 없어, 결혼 번호는 미혼 기본값 0,
- * 초대 목록은 파일 없음으로 판정한다(D4). 그래서 special ≠ 0인 RONMAR 방은 DM 미만에게 모두 막힌다.
- * targetRoom undefined는 통과한다(capacityGate 관례).
+ * 20 결혼 — class < DM이고, RONMAR 방의 special이 집 번호와 다르고, 그 special의 명단에도 없으면 거부한다
+ * (command2.c:534-549). 원본처럼 기혼 여부는 보지 않는다. 번호 0의 명단은 없으므로, 번호를 받은 사람은
+ * special 0인 사유지에 들어가지 못한다. targetRoom undefined는 통과한다(capacityGate 관례).
  */
 export function marriageGate(input: MoveGateInput): MoveGateResult {
   const room = input.targetRoom
   if (room === undefined) return PASS
-  return input.actor.class < MOVE_GATE_CLASS.DM &&
+  const { actor } = input
+  const houseId = room.special ?? 0
+  return actor.class < MOVE_GATE_CLASS.DM &&
     hasFlag(room.flags, RONMAR) &&
-    (room.special ?? 0) !== UNMARRIED_MARRIAGE_ID
+    actor.houseId !== houseId &&
+    !actor.isInvitedTo(houseId)
     ? { ok: false, reason: '그곳은 사유지입니다' }
     : PASS
 }
@@ -447,7 +450,7 @@ const MOVE_DESTINATION_GATES: readonly MoveGate[] = [
   { name: '정원', evaluate: capacityGate }, // 17 강제(근사)
   { name: '패거리', evaluate: familyGate }, // 18 RFAMIL 강제(class 면제 없음)
   { name: '패거리전용', evaluate: familyOnlyGate }, // 19 RONFML 강제
-  { name: '결혼', evaluate: marriageGate }, // 20 RONMAR 강제(결혼 번호 0·초대 없음)
+  { name: '결혼', evaluate: marriageGate }, // 20 RONMAR 강제(집 번호·초대 명단)
 ]
 
 /** 출발 측 게이트 이름(1b~12 순서) — 분할 검증 테스트에 노출한다. */

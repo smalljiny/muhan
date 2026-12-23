@@ -92,7 +92,7 @@ export const RONFML = 38
 /** 은행 방 — RBANK bit 39(mtype.h:340 `Bank`). 은행 명령(잔액·입금·출금·보관물·받아)의 진입 게이트(bank.c). 기준 월드에서 방 11·1027 두 곳이다. */
 export const RBANK = 39
 
-/** 기혼자 전용 방 — RONMAR bit 40(mtype.h:341 `결혼한 사람만 갈수 있음`). 봐 출구 엿보기 거부(command2.c:80). */
+/** 사유지 방 — RONMAR bit 40(mtype.h:341 주석은 `결혼한 사람만 갈수 있음`이지만 판정은 집 번호를 본다, command2.c:534). 봐 출구 엿보기 거부(command2.c:80). */
 export const RONMAR = 40
 
 /** 결혼식장 방 — RMARRI bit 41(mtype.h:342). 결혼 명령의 진입 게이트. 기준 월드 방 3299 `예식장`. */

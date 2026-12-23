@@ -165,6 +165,9 @@ export interface LiveWorldWiring {
   readonly voteStore?: LiveWorldWiringBundle['voteStore']
   /** 패거리 저장소(`familyStore`) — 묶음 값 그대로(없으면 패거리 명령 미등록). */
   readonly familyStore?: LiveWorldWiringBundle['familyStore']
+  /** 집 표와 초대 명단 저장소 — 묶음 값 그대로(하나라도 없으면 초대 명령 미등록). */
+  readonly houseDirectory?: LiveWorldWiringBundle['houseDirectory']
+  readonly houseInviteStore?: LiveWorldWiringBundle['houseInviteStore']
   /**
    * combat:upDmg 연결용 잠력격발 의존(#249). 굴림 seam만 새로 1회 만들고, 만료 정리 루틴은 아래 `upDmgExpiry`와
    * **같은 참조**(D21), 나머지(레지스트리·마킹·by-character 방 리졸버·이름 리졸버·방 송신기·시계·logger)는 기존
@@ -389,6 +392,7 @@ export function createLiveWorldWiring(
     markCharacterDirty,
     ...roomViewSources,
     now: bundle.now,
+    houseDirectory: bundle.houseDirectory,
   }
 
   // 누적 접속 시간 원장 — **1회** 생성해 슬롯 처리기와 세션 종료 정산이 공유한다(#3, 갈리면 남은 초가 빠진다).
@@ -586,6 +590,8 @@ export function createLiveWorldWiring(
     fingerStore: bundle.fingerStore,
     voteStore: bundle.voteStore,
     familyStore: bundle.familyStore,
+    houseDirectory: bundle.houseDirectory,
+    houseInviteStore: bundle.houseInviteStore,
     upDmgDeps,
     optionsDeps,
     getDeps: itemDeps,

@@ -29,6 +29,8 @@ const GATE_STATS = {
   gender: 1,
   carriedWeight: 0,
   familyId: 0,
+  houseId: 0,
+  isInvitedTo: () => false,
   hpCurrent: 50,
   fallResistance: () => 0,
 } as const
@@ -455,6 +457,8 @@ describe('tryMove 은신 유지 단계 (14)', () => {
     gender: 1,
     carriedWeight: 0,
     familyId: 0,
+    houseId: 0,
+    isInvitedTo: () => false,
     hpCurrent: 50,
     fallResistance: () => 0,
   } as const
