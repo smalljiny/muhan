@@ -177,18 +177,23 @@ bounded 큐와 비동기 워커가 Mongo write를 게임 틱과 분리해 처리
 
 - **우선순위**: 단건 `peekPending`과 같다. registry(checkout 뒤 재마킹된 최신)가 inProgress(큐 대기·진행 중)보다 우선한다. 예: 진행 중 upsert + tracker 툼스톤이면 툼스톤 1건, 진행 중 툼스톤 + tracker upsert면 문서 1건이다. 순서는 계약이 아니다.
 - **원소**: `_id`를 포함한 문서(upsert 대기) 또는 툼스톤 `{_id, deleted: true}`(삭제 대기)다.
-- **반환 타입은 `unknown`의 배열이고 save 계층은 검증하지 않는다**: tracker가 보관한 **라이브 참조**이므로 mutate하지 마라. 여기서 검증·throw하면 원시 `markDirty`로 objects 키에 들어온 손상 스냅샷 한 건 때문에 이 조회 전체가 던져 그 캐릭터의 재진입(hydrate)이 막힌다. 검증은 소비 지점인 `world/overlayPendingObjects.ts`가 자기 스키마로 한다(아래 §재적재 시 미영속 objects 반영).
+- **반환 타입은 `unknown`의 배열이고 save 계층은 검증하지 않는다**: tracker가 보관한 **라이브 참조**이므로 mutate하지 마라. 여기서 검증·throw하면 원시 `markDirty`로 objects 키에 들어온 손상 스냅샷 한 건 때문에 이 조회 전체가 던져 그 캐릭터의 재진입(hydrate)이 막힌다. 검증은 소비 지점인 `world/overlayPendingHoldings.ts`(접속과 은행 보관 조회가 함께 쓴다)가 자기 스키마로 한다(아래 §재적재 시 미영속 objects 반영).
 
 ### 재적재 시 미영속 objects 반영 (hydrate, #222 D15)
 
 재접속 hydrate(`world/liveCharacterEntry.ts`)는 캐릭터 pending(`peekPending('characters', id)`)을 읽는 **같은 동기 선형화 지점**에서 `peekPendingObjects()`를 읽어, 저장소 인벤(`hydrateInventory` 결과) 위에 `overlayPendingObjects`로 겹친다. 종료 경로가 캐릭터를 마킹한 뒤 엔트리를 해제하므로, flush 전에 재로그인하면 저장소만 읽어서는 저장 대기 중인 줍기가 사라지고 삭제 대기 중인 비법서가 되살아난다. 규칙은 다음과 같다.
 
+- 지금까지 겹친 집합에 없는 id이고 owner가 **다른 주체**인 문서 → 검증하지 않고 건너뛴다(아래)
 - pending **툼스톤**의 id → 인벤에서 제외
 - pending **문서**의 owner가 이 캐릭터 → 추가 또는 같은 id 교체
-- pending 문서의 owner가 **다른 주체** → 제외(저장소에 같은 id가 있어도 소유가 옮겨 간 것이다)
+- 집합에 있는 id인데 owner가 **다른 주체** → 제외(소유가 옮겨 간 것이다)
 - 결과를 `compareInventoryOrder`(이름 → `adjustment` → `_id` 바이트)로 정렬한다(라이브 삽입과 같은 기준이라 겹친 뒤에도 서수가 flush 전후·재접속 전후로 바뀌지 않는다)
 
-pending은 save 계층이 검증 없이 보관한 원시 스냅샷(`unknown`)이다. `overlayPendingObjects`가 소비 지점이므로 **툼스톤 스키마를 먼저, 그다음 `objectSchema`로** 직접 검증한다. 둘 다 아니면 `logger.error` 1건을 남기고 **그 건만 건너뛴다** — hydrate는 던지지 않는다(손상 스냅샷 하나 때문에 진입 전체가 막히는 것보다 그 한 건을 저장소 값으로 두는 편이 낫고, 캐릭터 overlay와 같은 판단이다). 입력을 변경하지 않으며 겹친 문서는 `safeParse`가 새로 만든 값이라 앞으로 영속될 pending 스냅샷과 참조를 공유하지 않는다. 은행 보관 조회(`findByOwner({type:'bank'})`)의 pending 반영은 `bank/bankVault.ts`의 `overlayPendingBankHoldings`가 같은 규칙(툼스톤 먼저, owner가 이 계좌인 문서만 채택, 손상 스냅샷은 error 1건 후 건너뜀)으로 한다([`bank-items.md`](bank-items.md) §보관 집합 읽기).
+규칙은 공용 함수 `world/overlayPendingHoldings.ts`에 있다. `overlayPendingObjects`와 은행의 `overlayPendingBankHoldings`는 읽는 주체와 로그 문구만 정한다.
+
+**남의 대기 문서는 검증하지 않는다.** pending은 서버 전체의 대기 문서라 대부분이 다른 주체의 것이다. 검증하기 전에 원시 값에서 `_id`와 `owner`만 본다. `_id`가 문자열이고 집합에 없으며, `owner.type`과 `owner.id`가 문자열이고 읽는 주체가 아니면 건너뛴다. 검증해도 "집합에 없는 id를 뺀다"가 되어 결과가 같다. 그래서 전체 스키마 검증 횟수는 남의 대기 문서 수를 따라 늘지 않는다. 집합에 있는 id는 owner가 누구든 검증한다.
+
+나머지는 여기서 **툼스톤 스키마를 먼저, 그다음 `objectSchema`로** 직접 검증한다. 둘 다 아니면 `logger.error` 1건을 남기고 **그 건만 건너뛴다**. 로그가 남는 것은 읽는 주체의 손상 문서, 집합에 있는 id의 손상 문서, `_id`나 owner를 알 수 없는 손상 값이다. 건너뛴 남의 손상 문서는 여기서 로그를 남기지 않고, 그 주인이 읽을 때와 저장할 때 남는다(스키마에 없는 종류의 주인이면 저장할 때만). hydrate는 던지지 않는다(손상 스냅샷 하나 때문에 진입 전체가 막히는 것보다 그 한 건을 저장소 값으로 두는 편이 낫고, 캐릭터 overlay와 같은 판단이다). 입력을 변경하지 않으며 겹친 문서는 `safeParse`가 새로 만든 값이라 앞으로 영속될 pending 스냅샷과 참조를 공유하지 않는다. 은행 보관 조회(`findByOwner({type:'bank'})`)의 pending 반영도 같은 함수가 같은 규칙으로 한다([`bank-items.md`](bank-items.md) §보관 집합 읽기).
 
 ### collection dispatch 어댑터
 

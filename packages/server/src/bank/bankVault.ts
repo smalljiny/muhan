@@ -1,14 +1,11 @@
 import {
   canCarry,
   matchesTargetName,
-  objectSchema,
-  objectTombstoneSchema,
   weightOf,
   type CarrierState,
   type ObjectInstance,
   type ObjectOwner,
 } from 'shared'
-import { compareInventoryOrder } from '../items/inventoryOrder.js'
 import { DM } from '../combat/constants.js'
 import { isAddableAmount } from '../economy/moneyService.js'
 import { toWeightNode } from '../items/carryState.js'
@@ -26,6 +23,7 @@ import {
   OWTLES,
   PDINVI,
 } from '../world/hexFlags.js'
+import { overlayPendingHoldings } from '../world/overlayPendingHoldings.js'
 
 /**
  * 은행 보관 집합 — 읽기(저장소 + objects 보류 스냅샷 겹치기)와 `모두` 보관·인출의 순수 판정(스펙 §3.5, D10·D11·D12).
@@ -34,17 +32,12 @@ import {
  * 소유 이동은 이 모듈이 하지 않는다 — 적용 단계(`ws/handlers/bankVaultTrade.ts`)가 판정 결과를 보고
  * `markObjectDirty`(owner 교체)로 옮긴다(D10).
  *
- * 보관함 순서는 소지품과 같은 순서 비교(`compareInventoryOrder`: 이름 → adjustment → `_id` 바이트)로 정한다(D12).
- * 비교 호출은 이 파일 한 곳에만 둔다.
+ * 보관함 순서는 소지품과 같은 순서(이름 → adjustment → `_id` 바이트)다(D12). 정렬은 겹치기 공용 함수
+ * (`world/overlayPendingHoldings.ts`)가 한다.
  */
 
 /** slot 한도(오라클 shotsmax = 200, bank.c `load_bank` 실패 시 기본값). 보관 집합 길이가 이 값 이상이면 거부한다. */
 export const BANK_SLOT_LIMIT = 200
-
-/** 보관함 순서 비교(D12) — 이 파일의 유일한 정렬 비교 지점이다. */
-function compareVaultOrder(a: ObjectInstance, b: ObjectInstance): number {
-  return compareInventoryOrder(a, b)
-}
 
 /** 최소 logger seam — 손상 스냅샷을 삼킬 때 흔적을 남긴다(무로그 삼킴 금지). */
 export interface BankVaultLogger {
@@ -54,17 +47,12 @@ export interface BankVaultLogger {
 /**
  * 저장소 보관 집합 위에 objects 라우트의 미영속 스냅샷(문서·툼스톤)을 겹친다.
  *
- * 규칙(pending 순서대로 적용 — 같은 id의 뒤 스냅샷이 이긴다):
- *  - 툼스톤 id → 제외(삭제 대기 중인 문서가 되살아나지 않는다 — `모두` 받아의 금화 물건)
- *  - owner가 이 계좌인 문서 → 추가 또는 같은 id 교체(보관 대기 중인 문서)
- *  - owner가 다른 주체(캐릭터·다른 계좌)인 문서 → 제외(저장소에 같은 id가 있어도 — 인출로 소유가 옮겨 갔다)
- *  - 결과는 보관함 순서(D12)
+ * 겹치는 규칙과 정렬(보관함 순서, D12)은 접속과 함께 쓰는 `overlayPendingHoldings`가 정한다. 여기서는 읽는
+ * 주체(이 계좌)와 로그만 정한다. 보관 대기 중인 문서는 더해지고, 인출로 소유가 옮겨 간 문서와 `모두` 받아가
+ * 지운 금화 물건(툼스톤)은 빠진다.
  *
- * pending은 save 계층이 검증 없이 보관한 원시 스냅샷(`unknown`)이라 여기서 툼스톤·문서 스키마로 검증한다. 둘 다
- * 아니면 error 1건을 남기고 그 건만 건너뛴다 — 손상 스냅샷 하나 때문에 은행 명령 전체가 막히지 않게 한다.
- *
- * 캐릭터용 `world/overlayPendingObjects.ts`를 일반화하지 않고 따로 둔다 — 병행 토픽 #137이 그쪽 정렬 줄을 고친다(§3.10).
- * 입력을 변경하지 않는다. 겹친 문서는 safeParse가 새로 만든 값이라 대기 중인 스냅샷과 참조를 공유하지 않는다.
+ * 검증에 실패한 스냅샷은 error 1건을 남기고 그 건만 건너뛴다 — 손상 스냅샷 하나 때문에 은행 명령 전체가 막히지
+ * 않게 한다. 입력을 변경하지 않고, 겹친 문서는 대기 중인 스냅샷과 참조를 공유하지 않는다.
  */
 export function overlayPendingBankHoldings(
   stored: readonly ObjectInstance[],
@@ -72,33 +60,12 @@ export function overlayPendingBankHoldings(
   bankAccountId: string,
   logger: BankVaultLogger,
 ): ObjectInstance[] {
-  const byId = new Map<string, ObjectInstance>(stored.map((obj) => [obj._id, obj]))
-
-  for (const snapshot of pending) {
-    const tombstone = objectTombstoneSchema.safeParse(snapshot)
-    if (tombstone.success) {
-      byId.delete(tombstone.data._id)
-      continue
-    }
-
-    const doc = objectSchema.safeParse(snapshot)
-    if (!doc.success) {
-      logger.error(
-        { bankAccountId, issues: doc.error.issues },
-        'bank vault: pending objects 스냅샷 검증 실패 — 그 건만 건너뛴다',
-      )
-      continue
-    }
-
-    const { owner } = doc.data
-    if (owner.type === 'bank' && owner.id === bankAccountId) {
-      byId.set(doc.data._id, doc.data)
-    } else {
-      byId.delete(doc.data._id)
-    }
-  }
-
-  return [...byId.values()].sort(compareVaultOrder)
+  return overlayPendingHoldings(stored, pending, { type: 'bank', id: bankAccountId }, (issues) =>
+    logger.error(
+      { bankAccountId, issues },
+      'bank vault: pending objects 스냅샷 검증 실패 — 그 건만 건너뛴다',
+    ),
+  )
 }
 
 /** `loadBankVault` 의존 — 계좌 보장, objects 보류 스냅샷 조회, 저장소 owner 역참조. */
