@@ -58,23 +58,24 @@ git diff --exit-code "$MB" -- packages/server packages/shared data "$C/App.tsx" 
 
 ## Story List
 
-### [ ] Story 1: 채널 표시 필터
+### [x] Story 1: 채널 표시 필터
 
 - **Type**: tdd
 - **Goal**: 미연결 조작을 고정하고, 저장소가 없는 환경과 묶음의 배치를 고친다(G1~G3, 스펙 §3.1).
 - **Tasks**:
-  - [ ] T1.1 — Write tests for a disconnected client, a missing storage and the layout
+  - [x] T1.1 — Write tests for a disconnected client, a missing storage and the layout
     - `$C/App.channelFilter.test.tsx`: 진입한 뒤 소켓이 닫히면 행동 단추는 막히지만 채널 체크박스는 켜져 있다. 끄면 그 채널의 줄이 이벤트 로그에서 빠지고 저장소에 남으며, 다시 켜면 돌아온다.
     - `$C/components/useChannelFilter.test.tsx`: `window.localStorage`가 `undefined`이면 모두 켠 상태로 시작하고, 토글이 상태만 바꾸고, 읽기와 쓰기 함수(`channelFilterStorage`)를 부르지 않는다.
     - `$C/components/ChannelFilter.test.tsx`: `fieldset`에 `display` 스타일이 없고, 체크박스를 감싼 요소가 `flex`이며, `legend`가 `fieldset`의 첫 자식이다.
-  - [ ] T1.2 — Fix the storage guard and move the layout style
+  - [x] T1.2 — Fix the storage guard and move the layout style
     - `$C/components/useChannelFilter.ts`와 `$C/components/ChannelFilter.tsx`를 스펙 §3.1대로 고친다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter client exec vitest run src/App.channelFilter.test.tsx src/components/useChannelFilter.test.tsx src/components/ChannelFilter.test.tsx` exit 0
-  - [ ] `grep -n 'eslint-disable' packages/client/src/components/useChannelFilter.ts packages/client/src/components/ChannelFilter.tsx` 출력 0줄(exit 1)
-  - [ ] 저장소와 배치 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다. 미연결 테스트는 회귀 확인용이며, `App.tsx`에서 체크박스를 미연결일 때 막도록 잠깐 바꾸면 실패하는 것을 기록하고 되돌렸다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter client exec vitest run src/App.channelFilter.test.tsx src/components/useChannelFilter.test.tsx src/components/ChannelFilter.test.tsx` exit 0
+  - [x] `grep -n 'eslint-disable' packages/client/src/components/useChannelFilter.ts packages/client/src/components/ChannelFilter.tsx` 출력 0줄(exit 1)
+  - [x] 저장소와 배치 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다. 미연결 테스트는 회귀 확인용이며, `App.tsx`에서 체크박스를 미연결일 때 막도록 잠깐 바꾸면 실패하는 것을 기록하고 되돌렸다
+  - [x] P-F·P-L 통과
+- **Done**: 354144f61c770e18f7d3cb571b0a9f9e53ec2c86
 - **Commit**: `fix(client): 저장소가 없는 환경과 채널 묶음의 배치를 다룬다`
   ```
   localStorage가 undefined인 환경에서 선언한 타입과 실제 값이 달랐다. 연결이

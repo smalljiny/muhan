@@ -43,6 +43,9 @@ describe('interpretCommandLine — 말하기 원본 대조 표(§3.3)', () => {
     ['!안녕.', PASSTHROUGH], // command1.c:449-453 — 직전 명령 반복(D8)
     ['"안녕', PASSTHROUGH], // command1.c:612-616 — 없는 명령
     ['말해', PASSTHROUGH], // command1.c:838-850 — 입력이 더 길어 불일치
+    ['말 ', say('말')], // command1.c:517 — 끝 공백은 말하기 줄
+    [' !안녕.', say('!안녕.')], // command1.c:447-453 — 첫 글자가 !일 때만 반복
+    ["'안녕", PASSTHROUGH], // command1.c:612-616 — 없는 명령
   ])('%j → %j', (line, expected) => {
     expect(interpretCommandLine(line)).toStrictEqual(expected)
   })
