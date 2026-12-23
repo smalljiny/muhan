@@ -49,13 +49,13 @@ import {
   registerSkillState,
   releaseSkillInvisibility,
   releaseSkillStealth,
-  respondMeleeSkill,
+  respondSkill,
   skillAttacker,
-  startMeleeSkill,
-  type MeleeSkillAttacker,
-  type PreparedMeleeSkill,
+  startSkill,
+  type SkillExecAttacker,
+  type PreparedSkill,
   type RegisteredSkillAttacker,
-} from './meleeSkillExecCommon.js'
+} from './skillExecCommon.js'
 
 /**
  * 직업 전투 기술 사람 대상 실행 모듈(melee-attack-skills 스펙 §3.2·§3.3).
@@ -63,7 +63,7 @@ import {
  * 사전 단계(`meleeSkill.ts`, 부작용 없음 — PvP 관문·매혹 거부 포함, OQ8)를 통과한 준비값을 받는다. 실행 첫
  * 단계로 피해자 전투상태를 재조립·등록하고(`refreshCombatState` — 물약으로 바꾼 flags·벗은 장비 armor를 실행
  * 직전 문서로 다시 파생 — 사전 단계는 부작용이 없어야 해서 여기서 한다), 그 뒤 기술별 공격자 쪽 순서는 몬스터 대상
- * (`meleeSkillCreature.ts`)과 같은 공통 단계(`meleeSkillExecCommon.ts`)로 한다. 몬스터 전용 단계(무적 거부·적대
+ * (`meleeSkillCreature.ts`)과 같은 공통 단계(`skillExecCommon.ts`)로 한다. 몬스터 전용 단계(무적 거부·적대
  * 등록·원장)는 사람에게 없다.
  *
  * - 명중 임계는 재조립된 피해자 armor, 성공률의 대상 level·민첩·flags도 재조립 값이다. 교란의 MNOCIR 비트는
@@ -86,7 +86,7 @@ import {
  */
 
 /** 사람 대상 준비값 — 사전 단계가 읽은 피해자 라이브 엔트리(읽기만, 재조립은 실행 첫 단계). */
-export interface PreparedPlayerMeleeSkill extends PreparedMeleeSkill {
+export interface PreparedPlayerMeleeSkill extends PreparedSkill {
   readonly victimId: string
   readonly victim: LiveCharacter
 }
@@ -99,7 +99,7 @@ interface PlayerStrike {
 
 type PlayerFlow = (
   deps: AttackHandlerDeps,
-  attacker: MeleeSkillAttacker,
+  attacker: SkillExecAttacker,
   victim: PlayerCombatState,
 ) => { readonly attacker: RegisteredSkillAttacker; readonly strike: PlayerStrike }
 
@@ -223,7 +223,7 @@ export function executePlayerMeleeSkill(
     return makeErrorEvent('internal', TARGET_STATE_MISSING_MESSAGE, command.id)
   }
 
-  const { attacker, strike } = PLAYER_FLOWS[skill](deps, startMeleeSkill(prepared), victimState)
+  const { attacker, strike } = PLAYER_FLOWS[skill](deps, startSkill(prepared), victimState)
   const damage = strike.damage ?? 0
   // 피해 없는 판정(빗맞음·교란)은 0을 빼므로 hp가 그대로다 — D10 대상(hp < 1)은 흐름이 굴림 전에 빗맞음으로 끝낸다.
   victimState.hpCurrent -= damage
@@ -244,7 +244,7 @@ export function executePlayerMeleeSkill(
       '기술 PvP 피해자 되쓰기 실패',
       () => writeBackVictim(deps, victimId, victimState, now, logError),
     )
-    return respondMeleeSkill(deps, attacker, result)
+    return respondSkill(deps, attacker, result)
   }
 
   // 공격자 몫을 이벤트마다 격리해 push한 뒤 피해자 사망 처리를 항상 실행한다(송신 실패와 무관).
@@ -329,7 +329,7 @@ function attackerDeathEvents(
 ): readonly ServerEvent[] {
   const attackerId = attacker.prepared.actor.characterId
   try {
-    const response = respondMeleeSkill(deps, attacker, result)
+    const response = respondSkill(deps, attacker, result)
     const events = 'type' in response ? [response] : response
     if (events.some((event) => event.type === 'error')) {
       logError({ attackerId }, '기술 PvP 사망 갈래: 공격자 라이브 엔트리 없음')

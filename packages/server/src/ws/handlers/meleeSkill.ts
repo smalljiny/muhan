@@ -26,7 +26,7 @@ import { TARGET_STATE_MISSING_MESSAGE } from './attackCommon.js'
 import type { AttackHandlerDeps } from './combatHandlerDeps.js'
 import { executeCreatureMeleeSkill } from './meleeSkillCreature.js'
 import { executePlayerMeleeSkill } from './meleeSkillPlayer.js'
-import type { MeleeSkillCommand, PreparedMeleeSkill } from './meleeSkillExecCommon.js'
+import type { MeleeSkillCommand, PreparedSkill } from './skillExecCommon.js'
 
 /**
  * 직업 전투 기술 사전 단계 핸들러(melee-attack-skills 스펙 §1.1.1·§3.3, D3·D12·D13, OQ8).
@@ -81,7 +81,7 @@ type MeleeSkillTarget =
 /** 사전 단계 진행 상태 — `target` 단계가 대상을 채운다(표에서 `target`은 대상 의존 단계보다 늘 앞이다). */
 interface StepContext {
   readonly deps: AttackHandlerDeps
-  readonly prepared: PreparedMeleeSkill
+  readonly prepared: PreparedSkill
   target?: MeleeSkillTarget
 }
 

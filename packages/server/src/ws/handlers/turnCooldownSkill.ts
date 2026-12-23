@@ -19,16 +19,16 @@ import { broadcastToObservers } from '../observerBroadcast.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { liveMissingError } from '../writeBackCaster.js'
 import type { AttackHandlerDeps } from './combatHandlerDeps.js'
-import { strikeCreature } from './meleeSkillCreature.js'
 import {
   registerSkillState,
-  rejectMeleeSkill,
+  rejectSkill,
   releaseSkillInvisibility,
-  respondMeleeSkill,
-  startMeleeSkill,
-  type PreparedMeleeSkill,
+  respondSkill,
+  startSkill,
+  type PreparedSkill,
   type RegisteredSkillAttacker,
-} from './meleeSkillExecCommon.js'
+} from './skillExecCommon.js'
+import { strikeCreature } from './skillStrike.js'
 import {
   buildTurnCooldownObserved,
   buildTurnCooldownResult,
@@ -65,7 +65,7 @@ import {
 export type TurnCooldownSkillCommand = Extract<ClientCommand, { type: 'skill:turnCooldown' }>
 
 /** 사전 단계를 통과한 준비값 — 대상 몬스터를 더한다. */
-interface PreparedTurnCooldownSkill extends PreparedMeleeSkill<TurnCooldownSkillCommand> {
+interface PreparedTurnCooldownSkill extends PreparedSkill<TurnCooldownSkillCommand> {
   readonly creature: CreatureInstance
 }
 
@@ -124,13 +124,13 @@ function executeTurnCooldownSkill(
 ): ServerEvent | readonly ServerEvent[] {
   const { actor, command, now, room, creature } = prepared
   const { skill } = command
-  const attacker = startMeleeSkill(prepared)
+  const attacker = startSkill(prepared)
   releaseSkillInvisibility(deps, attacker, 'turnCooldown')
   const wait = castWaitMessage(now, deps.combatRegistry.get(actor.characterId)?.nextTurnAt ?? 0)
-  if (wait !== undefined) return rejectMeleeSkill(attacker, wait)
+  if (wait !== undefined) return rejectSkill(attacker, wait)
   if (F_ISSET(creature.flags, MUNKIL)) {
     const male = F_ISSET(creature.flags, MMALES)
-    return rejectMeleeSkill(attacker, TURN_COOLDOWN_SKILL_TEXT[skill].unkillable(male))
+    return rejectSkill(attacker, TURN_COOLDOWN_SKILL_TEXT[skill].unkillable(male))
   }
 
   registerSkillState(deps, attacker)
@@ -170,7 +170,7 @@ function executeTurnCooldownSkill(
     ? [{ type: 'world:room', ...projectRoomView(room, deps, actor.characterId) }]
     : []
   const result = buildTurnCooldownResult(skill, target, resolution, died)
-  return respondMeleeSkill(deps, attacker, result, tail)
+  return respondSkill(deps, attacker, result, tail)
 }
 
 /** `skill:turnCooldown` 핸들러 팩토리 — deps는 근접 공격 묶음 그대로다(D13). */

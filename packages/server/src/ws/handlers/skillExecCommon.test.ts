@@ -4,15 +4,15 @@ import { composeCharacterFlags } from '../../character/flags.js'
 import { projectRoomView } from '../../world/roomView.js'
 import { actor, setup, type AttackHarness } from './attack.testutil.js'
 import type { AttackHandlerDeps } from './combatHandlerDeps.js'
-import { strikeCreature } from './meleeSkillCreature.js'
 import {
   registerSkillState,
   releaseSkillInvisibility,
-  respondMeleeSkill,
-  startMeleeSkill,
-  type MeleeSkillAttacker,
-  type PreparedMeleeSkill,
-} from './meleeSkillExecCommon.js'
+  respondSkill,
+  startSkill,
+  type SkillExecAttacker,
+  type PreparedSkill,
+} from './skillExecCommon.js'
+import { strikeCreature } from './skillStrike.js'
 import { ACTOR, CARRY, NOW, thief, tough } from './meleeSkillCreature.testutil.js'
 
 /**
@@ -46,7 +46,7 @@ interface Arranged {
   readonly h: AttackHarness
   readonly deps: AttackHandlerDeps
   readonly creature: ReturnType<typeof tough>
-  readonly attacker: MeleeSkillAttacker<TurnCooldownCommand>
+  readonly attacker: SkillExecAttacker<TurnCooldownCommand>
 }
 
 /** 투명(활성)·은신 도둑과 hp 500 몬스터 — 실 투명 해제 헬퍼·실 사망 seam(spy 위임). */
@@ -62,7 +62,7 @@ function arrange(over: { readonly invisible?: boolean } = {}): Arranged {
   const deps: AttackHandlerDeps = { ...h.deps, fireCreatureDeath: vi.fn(h.deps.fireCreatureDeath) }
   const live = h.liveRegistry.get(ACTOR)
   if (live === undefined) throw new Error('하네스: 공격자 미등록')
-  const prepared: PreparedMeleeSkill<TurnCooldownCommand> = {
+  const prepared: PreparedSkill<TurnCooldownCommand> = {
     actor,
     command: COMMAND,
     now: NOW,
@@ -71,7 +71,7 @@ function arrange(over: { readonly invisible?: boolean } = {}): Arranged {
     flags: composeCharacterFlags(live.character, NOW),
     registered: h.combatRegistry.get(ACTOR),
   }
-  return { h, deps, creature, attacker: startMeleeSkill(prepared) }
+  return { h, deps, creature, attacker: startSkill(prepared) }
 }
 
 const turnResult = (died: boolean): ServerEvent => ({
@@ -115,7 +115,7 @@ describe('releaseSkillInvisibility — 해제 원인 인자', () => {
   })
 })
 
-describe('respondMeleeSkill — ServerEvent 결과', () => {
+describe('respondSkill — ServerEvent 결과', () => {
   it('skill:turnCooldownResult를 결과로 받아 [...lead, result, character:stats, ...tail]을 돌려준다', () => {
     const { deps, h, attacker } = arrange()
     releaseSkillInvisibility(deps, attacker, 'turnCooldown')
@@ -123,7 +123,7 @@ describe('respondMeleeSkill — ServerEvent 결과', () => {
     const result = turnResult(false)
     const tail: ServerEvent[] = [{ type: 'world:room', ...projectRoomView(h.room, deps, ACTOR) }]
 
-    const events = respondMeleeSkill(deps, attacker, result, tail)
+    const events = respondSkill(deps, attacker, result, tail)
 
     expect(Array.isArray(events)).toBe(true)
     const list = events as readonly ServerEvent[]
@@ -141,7 +141,7 @@ describe('respondMeleeSkill — ServerEvent 결과', () => {
     const { deps, attacker } = arrange({ invisible: false })
     registerSkillState(deps, attacker)
 
-    const events = respondMeleeSkill(deps, attacker, turnResult(false)) as readonly ServerEvent[]
+    const events = respondSkill(deps, attacker, turnResult(false)) as readonly ServerEvent[]
 
     expect(events.map((e) => e.type)).toEqual(['skill:turnCooldownResult', 'character:stats'])
   })
