@@ -2,6 +2,7 @@ import { foldAscii } from '../info/whoList.js'
 import type { CharacterRepository } from '../repo/characterRepository.js'
 import type { Family, FamilyRepository } from '../repo/familyRepository.js'
 import { createFamilyDirectory, type FamilyDirectory } from './familyDirectory.js'
+import { createFamilyTracker, type FamilyTracker } from './familyTracker.js'
 
 /**
  * 패거리 저장소 계약(family-guild-membership 스펙 §3.1).
@@ -50,6 +51,7 @@ interface FamilyRosterMember {
 /**
  * 모든 메서드는 저장소 오류를 그대로 throw한다. 패거리 문서를 읽는 세 메서드(`listFamilies`·
  * `getFamily`·`findFamilyByName`)는 읽은 결과로 `directory`를 갱신한다(§3.3).
+ * 소속 쓰기 여섯은 끝날 때마다 `tracker`의 소속 판을 올린다(family-membership-hardening 스펙 §3.1).
  */
 export interface FamilyStore extends FamilyStoreFamilies {
   /** 이름으로 삭제되지 않은 캐릭터를 찾는다. 후보 규칙은 findActiveByName과 같다. 없으면 null. */
@@ -65,6 +67,7 @@ export interface FamilyStore extends FamilyStoreFamilies {
     name: string,
   ): Promise<readonly { readonly _id: string; readonly name: string }[]>
   readonly directory: FamilyDirectory
+  readonly tracker: FamilyTracker
 }
 
 /** 부팅 조립 — 주기 갱신은 걸지 않는다. 부팅이 `directory.start`, 종료가 `directory.stop`을 부른다. */
@@ -73,6 +76,22 @@ export function createFamilyStore(
   characters: FamilyStoreCharacters,
 ): FamilyStore {
   const directory = createFamilyDirectory(() => families.listFamilies())
+  const tracker = createFamilyTracker()
+  /**
+   * 소속 쓰기를 감싸 호출자에게 돌아가기 전에 그 캐릭터의 소속 판을 올린다. 실패해도 DB에는 반영됐을 수 있어
+   * 결과와 상관없이 올린다.
+   */
+  const tracked =
+    <Rest extends readonly unknown[]>(
+      write: (characterId: string, ...rest: Rest) => Promise<boolean>,
+    ) =>
+    async (characterId: string, ...rest: Rest): Promise<boolean> => {
+      try {
+        return await write(characterId, ...rest)
+      } finally {
+        tracker.bumpRevision(characterId)
+      }
+    }
   const remember = (family: Family | null): Family | null => {
     if (family !== null) directory.upsert(family)
     return family
@@ -90,6 +109,7 @@ export function createFamilyStore(
 
   return {
     directory,
+    tracker,
     listFamilies: async () => {
       const listed = await families.listFamilies()
       directory.replace(listed)
@@ -102,16 +122,24 @@ export function createFamilyStore(
     findMembershipsIn: (familyId, characterIds) =>
       families.findMembershipsIn(familyId, characterIds),
     countMemberships: (familyId) => families.countMemberships(familyId),
-    insertApplicant: (characterId, familyId, now) =>
+    insertApplicant: tracked((characterId, familyId: number, now: Date) =>
       families.insertApplicant(characterId, familyId, now),
-    cancelApplication: (characterId, familyId) => families.cancelApplication(characterId, familyId),
-    promoteApplicant: (characterId, familyId, now) =>
+    ),
+    cancelApplication: tracked((characterId, familyId: number) =>
+      families.cancelApplication(characterId, familyId),
+    ),
+    promoteApplicant: tracked((characterId, familyId: number, now: Date) =>
       families.promoteApplicant(characterId, familyId, now),
-    demoteMember: (characterId, familyId, since) =>
+    ),
+    demoteMember: tracked((characterId, familyId: number, since: Date) =>
       families.demoteMember(characterId, familyId, since),
-    removeMember: (characterId, familyId) => families.removeMember(characterId, familyId),
-    restoreMember: (characterId, familyId, since) =>
+    ),
+    removeMember: tracked((characterId, familyId: number) =>
+      families.removeMember(characterId, familyId),
+    ),
+    restoreMember: tracked((characterId, familyId: number, since: Date) =>
       families.restoreMember(characterId, familyId, since),
+    ),
     readNews: (familyId) => families.readNews(familyId),
     appendNews: (familyId, lines, now) => families.appendNews(familyId, lines, now),
     clearNews: (familyId) => families.clearNews(familyId),

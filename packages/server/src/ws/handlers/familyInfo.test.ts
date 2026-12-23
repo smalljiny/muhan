@@ -279,7 +279,7 @@ describe('패거리 명령 공용 — 행위자 정리', () => {
     h.run(who())
     await settle()
     // 그 사이 두목이 허가했다.
-    h.memberships.set(SELF, membershipOf(SELF))
+    await h.store.promoteApplicant(SELF, 1, membershipOf(SELF).since)
     const live = h.liveRegistry.get(SELF)!
     h.liveRegistry.register({ ...live, character: { ...live.character, ...IN_FAMILY } })
     release()

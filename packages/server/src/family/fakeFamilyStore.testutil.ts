@@ -17,8 +17,8 @@ import {
  * 흉내 내지 않는다.
  */
 
-/** 표 캐시를 뺀 저장소 메서드 이름. */
-type FamilyStoreMethod = Exclude<keyof FamilyStore, 'directory'>
+/** 표 캐시와 소속 추적기를 뺀 저장소 메서드 이름. */
+type FamilyStoreMethod = Exclude<keyof FamilyStore, 'directory' | 'tracker'>
 
 type FamilyStoreWriteMethod = keyof FamilyStoreWrites
 
@@ -185,7 +185,7 @@ export function createFakeFamilyStore(options: FakeFamilyStoreOptions = {}): Fak
   )
   const calls: FamilyStoreCall[] = []
 
-  const { directory, ...methods } = createFamilyStore(
+  const { directory, tracker, ...methods } = createFamilyStore(
     memoryFamilies(families, memberships, news),
     memoryCharacters(characters),
   )
@@ -198,7 +198,14 @@ export function createFakeFamilyStore(options: FakeFamilyStoreOptions = {}): Fak
         return (methods[method] as (...a: unknown[]) => Promise<unknown>)(...args)
       },
     ]),
-  ) as unknown as Omit<FamilyStore, 'directory'>
+  ) as unknown as Omit<FamilyStore, 'directory' | 'tracker'>
 
-  return { store: { ...recorded, directory }, calls, families, memberships, characters, news }
+  return {
+    store: { ...recorded, directory, tracker },
+    calls,
+    families,
+    memberships,
+    characters,
+    news,
+  }
 }

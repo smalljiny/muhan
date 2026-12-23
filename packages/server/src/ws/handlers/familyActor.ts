@@ -90,12 +90,17 @@ export interface ReconciledActor {
   readonly standing: FamilyStanding
 }
 
+/** 소속 정리 한 번이 소속을 읽는 최대 횟수. */
+const MAX_RECONCILE_READS = 5
+
 /**
- * 소속 문서로 캐릭터 거울을 다시 맞춘다 — 읽기 → 해체된 소속 행 삭제 → 라이브 재조회 → 적용. 재조회부터
- * 적용까지는 같은 동기 구간이다. 그 사이 나갔거나 `isCurrent`가 거짓이면 적용하지 않고 `undefined`다.
+ * 소속 문서로 캐릭터 거울을 다시 맞춘다 — 소속 판 기억 → 읽기 → 해체된 소속 행 삭제 → 라이브와 판 재조회 →
+ * 적용(family-membership-hardening 스펙 §3.2). 재조회부터 적용까지는 같은 동기 구간이다. 그 사이 나갔거나
+ * `isCurrent`가 거짓이면 적용하지 않고 `undefined`다.
  *
- * 다른 레인(허가·추방)이 읽는 동안 거울을 바꿨으면 읽은 행이 낡았을 수 있어 다시 읽는다. 꺼진 거울의 추방이나
- * 켜진 거울의 탈퇴 되돌리기는 거울에 흔적을 남기지 않으므로, 여기서 거울을 바꿨을 때도 다시 읽어 확인한다.
+ * 판이 바뀌었으면 읽은 소속이 낡았을 수 있어 거울을 건드리지 않고 다시 읽는다. 꺼진 거울의 추방이나 켜진 거울의
+ * 탈퇴 되돌리기처럼 거울에 흔적이 없는 쓰기도 판에는 남는다. 해체된 행을 여기서 지웠을 때도 판이 올라 한 번 더
+ * 읽는다. `MAX_RECONCILE_READS`번 읽어도 판이 계속 바뀌면 거울을 그대로 두고 던진다.
  */
 export async function reconcileActor(
   deps: MirrorDeps & Pick<FamilyHandlerDeps, 'store'>,
@@ -103,25 +108,23 @@ export async function reconcileActor(
   isCurrent: () => boolean = () => true,
 ): Promise<ReconciledActor | undefined> {
   const { store, liveRegistry } = deps
+  const { tracker } = store
   const current = () => (isCurrent() ? liveRegistry.get(characterId) : undefined)
   let live = current()
-  while (live !== undefined) {
+  for (let reads = 0; live !== undefined && reads < MAX_RECONCILE_READS; reads += 1) {
+    const revision = tracker.revisionOf(characterId)
     const { membership, family } = await readMembership(store, characterId)
     const { mirror, dropMembership } = reconcileFamily(live.character, membership, family)
     if (membership !== null && dropMembership) {
       if (membership.status === 'member') await store.removeMember(characterId, membership.familyId)
       else await store.cancelApplication(characterId, membership.familyId)
     }
-    const latest = current()
-    if (latest === undefined || mirrorId(latest) !== mirrorId(live)) {
-      live = latest
-      continue
+    live = current()
+    if (live !== undefined && tracker.revisionOf(characterId) === revision) {
+      const applied = applyMirror(deps, live, mirror?.id ?? null)
+      return { live: applied, standing: familyStanding(applied.character, membership, family) }
     }
-    const applied = applyMirror(deps, latest, mirror?.id ?? null)
-    if (mirrorId(applied) === mirrorId(latest)) {
-      return { live: applied, standing: familyStanding(latest.character, membership, family) }
-    }
-    live = applied
   }
-  return undefined
+  if (live === undefined) return undefined
+  throw new Error(`소속을 ${MAX_RECONCILE_READS}번 읽는 동안 계속 바뀌었다: ${characterId}`)
 }
