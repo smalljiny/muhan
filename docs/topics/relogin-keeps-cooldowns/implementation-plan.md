@@ -64,20 +64,21 @@ git diff --exit-code "$MB" -- packages/client packages/shared data "$S/save" "$S
 
 ## Story List
 
-### [ ] Story 1: 숨어·두루마리·자물쇠 대기를 비우지 않는다
+### [x] Story 1: 숨어·두루마리·자물쇠 대기를 비우지 않는다
 
 - **Type**: tdd
 - **Goal**: 세 대기가 세션 종결을 넘겨 이어진다(G1, 스펙 §3.2).
 - **Tasks**:
-  - [ ] T1.1 — Flip the tests that expect the cooldowns to be cleared
+  - [x] T1.1 — Flip the tests that expect the cooldowns to be cleared
     - P-T의 세 배선 테스트를 "`entry.release` 뒤에도 남은 초가 그대로"로 바꾸고, 다시 `hydrate`·`place`한 뒤에도 같은지 본다. 시계가 만료 시각에 이르면 0이고, 다른 캐릭터의 남은 초는 0이다.
-  - [ ] T1.2 — Stop clearing the stores
+  - [x] T1.2 — Stop clearing the stores
     - `$S/ws/liveEntryWiring.ts`의 `releaseStores` 인자와 호출, `$S/ws/liveWorldWiring.ts:347`의 전달을 지운다. `HideCooldowns.clear`와 구현, 쓰지 않게 된 테스트 대역을 지운다.
     - `hideCooldowns.ts`·`readCooldowns.ts`·`pickCooldowns.ts`·`hideWiring.ts`·`liveWorldWiring.ts`의 "세션 종결이 지운다" 주석을 "메모리에만 두고 종결을 넘겨 이어진다"로 고친다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `grep -rn 'releaseStores' packages/server/src --include='*.ts'` 출력 0줄
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `grep -rn 'releaseStores' packages/server/src --include='*.ts'` 출력 0줄
+  - [x] P-F·P-L 통과
+- **Done**: b7d65f2c3a9dc6cb459717cedbe558616fefdc46
 - **Commit**: `fix(server): 다시 로그인해도 숨기·읽기·자물쇠 대기가 이어진다`
   ```
   세션이 끝날 때 세 대기를 비워서, 다시 로그인하면 기다리지 않고 바로 쓸 수 있었다.

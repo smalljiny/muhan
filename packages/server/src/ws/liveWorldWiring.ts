@@ -1,6 +1,7 @@
 import type { RoomNode, ServerEvent } from 'shared'
 import type { ObjectTemplateIndex } from '../items/objectTemplate.js'
 import { createCombatRegistry, type CombatRegistry } from '../combat/combatRegistry.js'
+import { createCombatTimerMemory } from '../combat/combatTimerMemory.js'
 import { createCreatureLedgers } from '../combat/creatureLedgers.js'
 import { defaultCombatRng } from '../combat/dice.js'
 import { createMarkCharacterDirty, type MarkCharacterDirty } from '../world/markCharacterDirty.js'
@@ -344,6 +345,7 @@ export function createLiveWorldWiring(
     now: bundle.now,
     logger: bundle.logger,
     clearEnmity,
+    combatTimers: createCombatTimerMemory(),
   })
 
   // 방 스코프 플레이어 리졸버 — 위 이름·flags 리졸버를 감싸 **1회 생성**한다(#3의 확장). 지목 경로가 표시
