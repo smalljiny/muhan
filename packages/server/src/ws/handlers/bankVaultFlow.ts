@@ -1,4 +1,4 @@
-import type { BankCommand, RoomNode } from 'shared'
+import type { BankCommand } from 'shared'
 import { loadBankVault, type BankVault } from '../../bank/bankVault.js'
 import type { BankHandlerDeps } from '../bankDeps.js'
 import {
@@ -31,6 +31,9 @@ import {
  * - 적용 단계(`bankVaultTrade.ts`): 라이브를 다시 해석해 남은 판정(보관 slot·OCONTN, 받아 지목·개수)과 소유
  *   이동을 하고 결과를 보낸다.
  *
+ * 관찰 통지는 명령한 방에 나간다. 동기 단계가 해석한 방을 명령 장면(`BankVaultScene`)에 실어 적용 단계로 넘긴다 —
+ * 보관함을 읽는 사이 행위자가 방을 옮겨도 명령은 적용되고 통지는 은행에 남는다(bank-vault-followups 스펙 §3.3).
+ *
  * 비동기·적용 단계가 던지면 error 로그를 남기고, 라이브가 있으면 `error{internal}`로 답한다(금화 흐름과 같은 대응).
  * 은신을 풀지 않는다(D17).
  */
@@ -48,7 +51,7 @@ export function prepareBankVault(
 ): BankPrepared {
   const scope = resolveLiveScope(deps, characterId, command.id)
   if (!scope.ok) return { ok: false, error: scope.error }
-  const scene: BankVaultScene = { characterId, correlationId: command.id }
+  const scene: BankVaultScene = { characterId, correlationId: command.id, room: scope.room }
 
   if (command.action === 'list') {
     const gate = checkBankListGates({ roomFlags: scope.room.flags })
@@ -59,7 +62,7 @@ export function prepareBankVault(
     }
   }
 
-  if (command.action === 'retrieve') return prepareRetrieve(deps, command, scene, scope.room.flags)
+  if (command.action === 'retrieve') return prepareRetrieve(deps, command, scene)
 
   const gate = checkBankStorePrepare({
     roomFlags: scope.room.flags,
@@ -83,9 +86,12 @@ function prepareRetrieve(
   deps: BankHandlerDeps,
   command: RetrieveCommand,
   scene: BankVaultScene,
-  roomFlags: RoomNode['flags'],
 ): BankPrepared {
-  const gate = checkBankRetrievePrepare({ roomFlags, target: command.target, all: command.all })
+  const gate = checkBankRetrievePrepare({
+    roomFlags: scene.room.flags,
+    target: command.target,
+    all: command.all,
+  })
   if (!gate.ok) return { ok: false, error: ruleRejected(gate.message, command.id) }
   // 판정을 통과했으면 `모두`가 아닌 명령에는 이름이 있다.
   const { target, ordinal } = command

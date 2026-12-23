@@ -15,7 +15,7 @@ import { createMarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import { RBANK } from '../../world/roomFlags.js'
 import { makeRoom, roomFlags } from '../../world/roomFixtures.testutil.js'
 import { createRoomBroadcast } from '../roomBroadcast.js'
-import type { BankVaultTradeDeps } from './bankVaultTrade.js'
+import type { BankVaultScene, BankVaultTradeDeps } from './bankVaultTrade.js'
 
 /**
  * 은행 보관물 적용 단계 테스트 공용 하네스(test-only) — 실 레지스트리·실 `DirtyTracker` 마킹·실 방 송신기를 쓰고,
@@ -45,7 +45,18 @@ export function held(id: string, overrides: Partial<ObjectInstance> = {}): Objec
   return makeObjectInstance({ _id: id, owner: { type: 'bank', id: BANK_ID }, ...overrides })
 }
 
-export const scene = { characterId: CHAR_ID, correlationId: 's1' }
+/** 명령한 은행 방 — 행위자와 관찰자 둘이 있다. 적용 단계는 방을 읽기만 하므로 모든 사례가 같이 쓴다. */
+const bankRoom = makeRoom({
+  roomId: 1027,
+  flags: roomFlags(RBANK),
+  occupants: new Set([CHAR_ID, OBSERVER_ID, SEER_ID]),
+})
+
+export const scene: BankVaultScene = {
+  characterId: CHAR_ID,
+  correlationId: 's1',
+  room: bankRoom,
+}
 
 export function ruleError(message: string): ServerEvent {
   return { type: 'error', code: 'rule_rejected', message, correlationId: 's1' }
@@ -84,11 +95,6 @@ export function setupTrade(options: TradeSetupOptions): TradeHarness {
     inventory: [...options.inventory],
   })
   const register = vi.spyOn(registry, 'register')
-  const room = makeRoom({
-    roomId: 1027,
-    flags: roomFlags(RBANK),
-    occupants: new Set([CHAR_ID, OBSERVER_ID, SEER_ID]),
-  })
   const tracker = new DirtyTracker()
   const marks: string[] = []
   const markObjectDirty = vi.fn<BankVaultTradeDeps['markObjectDirty']>(
@@ -117,7 +123,6 @@ export function setupTrade(options: TradeSetupOptions): TradeHarness {
   const logger = { error: vi.fn() }
   const deps: BankVaultTradeDeps = {
     liveRegistry: registry,
-    resolveRoom: (id) => (id === CHAR_ID ? room : undefined),
     sendToCharacter,
     sendToRoom: createRoomBroadcast({ sendToCharacter, logger }),
     resolveCharacterName: (id) => (id === CHAR_ID ? '테스토스' : undefined),
