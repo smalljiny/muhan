@@ -101,6 +101,8 @@ const MAX_RECONCILE_READS = 5
  * 판이 바뀌었으면 읽은 소속이 낡았을 수 있어 거울을 건드리지 않고 다시 읽는다. 꺼진 거울의 추방이나 켜진 거울의
  * 탈퇴 되돌리기처럼 거울에 흔적이 없는 쓰기도 판에는 남는다. 해체된 행을 여기서 지웠을 때도 판이 올라 한 번 더
  * 읽는다. `MAX_RECONCILE_READS`번 읽어도 판이 계속 바뀌면 거울을 그대로 두고 던진다.
+ *
+ * 적용할 때 시작 시점 배치의 미확인 표시를 지운다. 그 뒤 새로 배치됐으면 토큰이 달라 표시가 남는다.
  */
 export async function reconcileActor(
   deps: MirrorDeps & Pick<FamilyHandlerDeps, 'store'>,
@@ -109,6 +111,7 @@ export async function reconcileActor(
 ): Promise<ReconciledActor | undefined> {
   const { store, liveRegistry } = deps
   const { tracker } = store
+  const placement = tracker.unverifiedTokenOf(characterId)
   const current = () => (isCurrent() ? liveRegistry.get(characterId) : undefined)
   let live = current()
   for (let reads = 0; live !== undefined && reads < MAX_RECONCILE_READS; reads += 1) {
@@ -122,6 +125,7 @@ export async function reconcileActor(
     live = current()
     if (live !== undefined && tracker.revisionOf(characterId) === revision) {
       const applied = applyMirror(deps, live, mirror?.id ?? null)
+      if (placement !== undefined) tracker.clearUnverified(characterId, placement)
       return { live: applied, standing: familyStanding(applied.character, membership, family) }
     }
   }

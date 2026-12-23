@@ -11,11 +11,13 @@ import type { LiveWorldWiring } from './liveWorldWiring.js'
  *
  * - 새 배치 기준은 입장 공지·편지 알림(`mailNoticeWiring.ts`)과 같다 — 내부 `place` 호출 **전** 레지스트리에
  *   없던 캐릭터만 정리한다. link-dead 재연결(rebind)은 하지 않는다.
- * - `place`는 기다리지 않으므로 아주 짧게 옛 거울이 보일 수 있다(스펙 §3.9). 읽는 동안 그 배치가 끝났으면
- *   적용하지 않는다.
+ * - `place`는 기다리지 않으므로 정리가 끝날 때까지 옛 거울이 남는다. 그동안 옛 패거리의 말이 오가지 않게 배치와
+ *   같은 동기 구간에서 미확인으로 표시하고, 성공한 정리가 지운다(family-membership-hardening 스펙 §3.3).
+ *   읽는 동안 그 배치가 끝났으면 적용하지 않는다.
  * - 정리한 결과가 패거리원이면 패거리 공지를 한 번 보낸다(family-talk-news 스펙 §3.3, 원본 `player.c:234-241`).
  *   메모·편지 알림과의 순서는 보장하지 않는다.
- * - 실패는 기록만 하고 배치 흐름으로 새지 않는다. 다음 패거리 명령이나 접속이 다시 정리한다.
+ * - 실패는 기록만 하고 배치 흐름으로 새지 않는다. 표시가 남아 패거리말은 계속 막히고, 다음 패거리 명령이나
+ *   접속이 다시 정리한다.
  * - `familyStore`가 없으면 같은 참조를 돌려준다. `place` 밖 필드는 같은 참조로 둔다.
  */
 export function withFamilyEntry(wiring: LiveWorldWiring): LiveWorldWiring {
@@ -29,6 +31,8 @@ export function withFamilyEntry(wiring: LiveWorldWiring): LiveWorldWiring {
   const place = (live: LiveCharacter): LiveCharacter => {
     const characterId = live.character._id
     const isNew = liveRegistry.get(characterId) === undefined
+    // 배치가 등록한 뒤에 던져도 막힌 채로 남도록 먼저 표시한다.
+    if (isNew) store.tracker.markUnverified(characterId)
     const placed = innerEntry.place(live)
     if (isNew) {
       const generation = (generations.get(characterId) ?? 0) + 1

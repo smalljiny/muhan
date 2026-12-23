@@ -64,24 +64,25 @@ git diff --exit-code "$MB" -- packages/client packages/shared/src/schema data "$
 
 ## Story List
 
-### [ ] Story 1: 낡은 읽기로 거울을 바꾸지 않는다
+### [x] Story 1: 낡은 읽기로 거울을 바꾸지 않는다
 
 - **Type**: tdd
 - **Goal**: 소속 정리가 읽은 소속이 최신인지 확인한 뒤에만 거울을 바꾼다(G3, 스펙 §3.1·§3.2).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for the membership tracker
+  - [x] T1.1 — Write failing tests for the membership tracker
     - 새 `$S/family/familyTracker.test.ts`: 캐릭터별 판이 따로 오른다. 미확인 표시는 그 배치의 토큰으로만 지워지고, 다시 배치하면 옛 토큰으로 지워지지 않는다.
     - 새 `$S/family/familyStore.revision.test.ts`: 소속 쓰기 여섯이 성공·false·reject 어느 쪽이든 호출자의 `await`가 이어지기 전에 그 캐릭터의 판을 올린다. 읽기와 공지 쓰기는 올리지 않는다.
-  - [ ] T1.2 — Add the tracker and carry it in the store bundle
+  - [x] T1.2 — Add the tracker and carry it in the store bundle
     - 새 `$S/family/familyTracker.ts`. `createFamilyStore`가 만들어 `tracker` 필드로 싣고 여섯 쓰기를 감싼다. 가짜 저장소도 실제 조립의 `tracker`를 그대로 내보낸다.
-  - [ ] T1.3 — Write failing tests for reconcileActor
+  - [x] T1.3 — Write failing tests for reconcileActor
     - 새 `$S/ws/handlers/familyActor.reconcile.test.ts`: 거울이 꺼진 사람의 행을 읽는 동안 추방되면 한 번도 켜지지 않는다(등록 호출을 모두 기록해 확인). 행이 지워졌다 되살아나는 사이 읽어도 거울이 켜진 채 남는다. 바뀐 것이 없으면 한 번만 읽는다. 해체된 행은 지우고 거울을 끈다. 판이 계속 바뀌면 5회 뒤 오류이고 거울은 그대로다.
-  - [ ] T1.4 — Compare revisions before applying the mirror
+  - [x] T1.4 — Compare revisions before applying the mirror
     - 적용 뒤의 확인 읽기를 없앤다. 함수 주석을 새 규칙으로 고친다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/family/familyTracker.test.ts src/family/familyStore.revision.test.ts src/ws/handlers/familyActor.reconcile.test.ts` exit 0
-  - [ ] P-F·P-L 통과, P-T 밖의 기존 단언 변경 없음
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/family/familyTracker.test.ts src/family/familyStore.revision.test.ts src/ws/handlers/familyActor.reconcile.test.ts` exit 0
+  - [x] P-F·P-L 통과, P-T 밖의 기존 단언 변경 없음
+- **Done**: 18ffcd8c3947551c7b64d630ca27db4b58e8444f
 - **Commit**: `fix(server): 낡은 소속을 읽고 패거리 표시를 켜지 않는다`
   ```
   접속 정리와 추방이 겹치면 추방된 사람의 표시가 잠깐 켜졌고, 확인 읽기가
