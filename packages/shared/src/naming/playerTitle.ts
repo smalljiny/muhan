@@ -9,7 +9,7 @@ import { legacyByteWidth } from './legacyByteWidth.js'
 /** 잘라내기 자리에서 내는 최대 바이트(`alias.c:426-429`). */
 export const TITLE_CUT_BYTES = 35
 
-/** `{` 바로 뒤에 오면 색 표지가 되는 글자(`alias.c:377`). */
+/** `{` 바로 뒤에 오면 색 표지가 되는 글자(`alias.c:376`). */
 export const TITLE_COLOR_MARKS: readonly string[] = Object.freeze([
   '빨',
   '노',

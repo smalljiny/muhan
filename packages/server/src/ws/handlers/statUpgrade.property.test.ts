@@ -17,7 +17,10 @@ import {
  * 마킹 문서가 register 문서와 같다.
  */
 
-const REJECT_TEXTS: readonly string[] = Object.values(STAT_UPGRADE_TEXT)
+// 성공 문구(notice·congrats)만 뺀다. 문구 표에 새 키가 생기면 아래 길이 단언이 깨지므로 거부로 볼지 정한다.
+const REJECT_TEXTS: readonly string[] = Object.entries(STAT_UPGRADE_TEXT)
+  .filter(([key]) => key !== 'notice' && key !== 'congrats')
+  .map(([, text]) => text)
 
 const statArb = fc.integer({ min: 3, max: 50 })
 const caseArb = fc.record({
@@ -43,6 +46,10 @@ const caseArb = fc.record({
 })
 
 describe('향상 핸들러 property', () => {
+  it('거부 문구는 아홉 개다', () => {
+    expect(REJECT_TEXTS).toHaveLength(9)
+  })
+
   it('거부는 상태를 바꾸지 않고, 통과는 register·마킹이 1회이며 같은 문서다', () => {
     let accepted = 0
     let rejected = 0

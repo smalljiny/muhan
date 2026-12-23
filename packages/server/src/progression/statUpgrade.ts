@@ -88,7 +88,7 @@ export function judgeStatUpgrade(
       return cappedLevel && resolveEffectiveHpMax(char, now) >= STAT_UPGRADE_VITAL_CAP
         ? { ok: false, reason: 'hp-capped' }
         : { ok: true, kind: 'vital', vital: 'hp', units }
-    case 'mp': // command11.c:993-997
+    case 'mp': // command11.c:992-996
       return cappedLevel && resolveEffectiveMpMax(char, now) >= STAT_UPGRADE_VITAL_CAP
         ? { ok: false, reason: 'mp-capped' }
         : { ok: true, kind: 'vital', vital: 'mp', units }
@@ -123,7 +123,7 @@ export function applyStatUpgrade(
     : applyStat(char, judgement.index, mrand)
 }
 
-/** 체력(command11.c:978-989)·도력(:998-1009) 구입 — 현재치는 새 유효 최대치로 채운다(D6). */
+/** 체력(command11.c:978-989)·도력(:997-1008) 구입 — 현재치는 새 유효 최대치로 채운다(D6). */
 function applyVital(
   char: Character,
   vital: 'hp' | 'mp',

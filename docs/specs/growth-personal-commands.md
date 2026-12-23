@@ -604,8 +604,9 @@ deps는 설정 명령의 `OptionsHandlerDeps`(`liveRegistry`·`markCharacterDirt
 | 금지 문자만 남는 입력 | 그대로 저장 | 칭호는 보기, 묘사는 지우기로 처리한다 |
 | 색 | 보는 사람의 색 설정에 따라 ANSI 색 | 색 설정이 이식되지 않아 늘 코드를 지운다. 저장은 원문이다 |
 | 방 목록 묘사 | 묘사보기(PDSCRP)를 켠 사람에게 점유자마다 묘사 줄(원본 기본은 미설정) | 묘사보기가 이식되지 않아 이름만 싣는다 |
-| 확인 문구의 공백 | 그대로 찍는다 | 확인 줄은 이벤트 로그의 여러 줄 보존 대상이 아니라 연속 공백이 하나로 보인다. 저장값과 누구·건강·정보·봐 표시는 공백을 보존한다 |
 | DM `*상태` | 접속 중인 사람의 칭호 표시(`dm2.c:291`) | DM 상태 명령이 없다 |
+
+색 표지만 넣은 칭호(예: `{빨`)는 빈칸으로 보인다. 이는 원본과 같다.
 
 **되돌림 절차** — 되돌린 빌드의 strict `characterSchema`는 모르는 키를 거부한다. 배포 **전에** 지운다.
 
@@ -631,6 +632,8 @@ db.characters.updateMany(
 | 표시 범위 | 원본 표시 자리 중 포트에 화면이 있는 곳만 잇는다. 방 목록 묘사는 넣지 않는다 | 묘사보기는 원본 기본값이 미설정이고, 넣으면 방 이벤트 계약이 바뀐다 |
 | 영속·deps | 값이 같아도 확정하고, 설정 명령의 deps를 그대로 쓴다. [`save-policy.md`](save-policy.md) 마킹 순서 표에 행을 두지 않는다 | 줄임말·설정과 같은 캐릭터 한 문서 경로다 |
 | 연속 공백 | 칭호의 앞·안쪽·끝 연속 공백을 줄이지 않고 원본처럼 그대로 저장한다(#384) | 원본이 원문을 그대로 저장한다. 누구 목록은 칭호를 35바이트에서 자르고 줄바꿈은 금지 문자라 다른 사람의 행을 흉내 낼 수 없다 |
+| 확인 줄의 공백 | 칭호·묘사 확인 줄은 `EventLog`의 `MULTILINE_EVENT_TYPES`에 넣어 연속 공백을 보존한다 | 원본이 그대로 찍고(alias.c:344, command12.c:496) 누구·건강·정보·봐 표시도 보존한다 |
+| 색 표지만 넣은 칭호 | 막지 않고 빈칸으로 보여 준다 | 원본과 같은 동작이다 |
 
 ### 칭호·묘사 테스트 위치
 
@@ -645,6 +648,7 @@ db.characters.updateMany(
 | `packages/server/src/ws/router.titleDescription.test.ts`·`titleDescriptionLiveWorld.integration.test.ts` | 조건부 등록, 실소켓 설정·조회·저장·재접속·삭제 |
 | `packages/client/src/commandLine/interpretTitleDescriptionCommand.test.ts`·`.property.test.ts` | 판정 순서·폭 경계, `bad_payload` 없음(property) |
 | `packages/client/src/components/describeTitleDescriptionEvent.test.ts`·`describeWhoEvent.title.test.ts`·`describeStatusSheet.title.test.ts` | 다섯 문구, 칭호 열과 잘라내기 |
+| `packages/client/src/components/EventLog.title.test.tsx` | 칭호·묘사 확인 줄의 연속 공백 보존 |
 
 ## 향상
 

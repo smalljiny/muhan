@@ -52,6 +52,7 @@ export const healthResultSchema = z.strictObject({
   expValue: z.int().min(0),
   gold: z.int().min(0),
   description: z.string(),
+  // 고른 칭호 원문. 고르지 않았으면 키가 없다. 그리기는 displayTitle이 한다.
   title: playerTitleTextSchema.optional(),
 })
 
@@ -89,6 +90,7 @@ export const infoSheetResultSchema = z.strictObject({
   spells: z.array(z.string().min(1)).max(56), // 서버가 정렬한 이름
   effects: z.array(activeEffectSchema).max(14), // 원본 순서, 중복 없음
   questProgress: z.int().min(0).max(128), // 1번부터 이어서 완료한 임무 수(command4.c:377-380)
+  // 고른 칭호 원문. 고르지 않았으면 키가 없다. 그리기는 displayTitle이 한다.
   title: playerTitleTextSchema.optional(),
 })
 

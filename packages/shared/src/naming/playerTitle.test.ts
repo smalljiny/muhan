@@ -17,7 +17,7 @@ const a = (count: number) => 'a'.repeat(count)
 describe('상수', () => {
   it('원본의 잘라내기 바이트와 색 글자 일곱 개를 그대로 둔다', () => {
     expect(TITLE_CUT_BYTES).toBe(35) // alias.c:427
-    expect([...TITLE_COLOR_MARKS].sort()).toEqual([...'빨노파하보녹흰'].sort()) // alias.c:377
+    expect([...TITLE_COLOR_MARKS].sort()).toEqual([...'빨노파하보녹흰'].sort()) // alias.c:376
   })
 })
 

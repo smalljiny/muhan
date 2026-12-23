@@ -38,7 +38,7 @@ CP1("걸어볼 수 있는 무한")이 요구하는 "방 설명을 읽고 이동�
 | `occupants` | `{ characterId, name }[]` | **본인 포함** — 제외는 클라 책임 |
 | `items` | `{ instanceId, name }[]` | 바닥 아이템 |
 | `creatures` | `{ instanceId, name, level }[]` | 스냅샷. 몬스터가 죽으면 그 방 점유자에게 `world:room`이 다시 온다 |
-| `obscured` | `'dark' \| 'blind'`, 선택 | 관찰자가 어둠·실명으로 방을 볼 수 없을 때만 싣는다(v43, #129). 있으면 `roomId`만 남고 나머지 내용 필드는 비었다(아래 §광원·실명 게이트) |
+| `obscured` | `'dark' \| 'blind'`, 선택 | 관찰자가 어둠·실명으로 방을 볼 수 없을 때만 싣는다(#129). 있으면 `roomId`만 남고 나머지 내용 필드는 비었다(아래 §광원·실명 게이트) |
 
 `shortDesc`는 싣지 않는다 — 2341방 중 2327방(99.4%)이 빈 문자열이라 정보량이 0이다. 문 상태(`XLOCKD`/`XCLOSD`)도 싣지 않는다 — `exits`는 `string[]`을 유지하고, 잠긴 문은 눌렀을 때 서버가 기존 `error{rule_rejected}`로 답한다.
 

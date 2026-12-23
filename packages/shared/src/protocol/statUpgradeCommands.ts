@@ -23,7 +23,7 @@ export const STAT_UPGRADE_TEXT = {
   insufficientGold: '당신이 가진 돈으로는 능력치 향상을 할 수 없습니다.',
   // command11.c:973-977 (U5)
   hpCapped: '더이상은 체력을 올릴수 없습니다.',
-  // command11.c:993-997 (U7)
+  // command11.c:992-996 (U7)
   mpCapped: '더이상은 도력을 올릴수 없습니다.',
   // command11.c:1012-1015 외 4갈래 (U9)
   statInsufficientExp: '당신의 경험치로는 능력치를 올릴수 없습니다.',

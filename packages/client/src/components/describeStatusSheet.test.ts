@@ -169,6 +169,11 @@ describe('describeHealth — 경계', () => {
     )
   })
 
+  it('비어 있지 않은 묘사는 끝 공백까지 그대로 그린다', () => {
+    // command4.c:106
+    expect(healthLines({ description: '웃으며  ' })[3]).toBe(' 당신은 웃으며  서 있습니다.')
+  })
+
   it('범위 밖 직업 코드는 칭호를 빈 문자열로 그린다', () => {
     // command4.c:50
     expect(healthLines({ class: 99 })[0]).toBe('무한 :  (레벨 10) *중독* ')

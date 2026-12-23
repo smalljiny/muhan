@@ -240,7 +240,7 @@ familyNews    { _id: int(1..15) 패거리 번호, lines: string[], updatedAt: Da
 
 ## 와이어
 
-모두 strict 스키마다. 번호 이력은 [`transport-protocol.md`](transport-protocol.md)에 있다(v76, 패거리말·공지는 v78). 이벤트의 `family`, `families[]`의 `name`·`boss`, 누구 목록의 `familyName`은 위 「보내는 이름」을 거친 값이다. 사람 이름(`people`·`members`와 결과·알림의 `name`)은 저장된 값 그대로다.
+모두 strict 스키마다. 번호 이력은 [`transport-protocol.md`](transport-protocol.md)에 있다. 이벤트의 `family`, `families[]`의 `name`·`boss`, 누구 목록의 `familyName`은 위 「보내는 이름」을 거친 값이다. 사람 이름(`people`·`members`와 결과·알림의 `name`)은 저장된 값 그대로다.
 
 ```text
 family:joinOpen   { id? }
