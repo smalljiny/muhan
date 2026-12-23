@@ -158,14 +158,14 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
   Refs #465
   ```
 
-### [ ] Story 5: 개인 집 정리
+### [x] Story 5: 개인 집 정리
 
 - **Type**: refactor
 - **Goal**: 빈 명단이 표에서 지워지고 게이트 테스트가 한 용어를 쓴다(G5).
 - **Tasks**:
-  - [ ] T5.1 — Drop the entry when an invite list becomes empty
+  - [x] T5.1 — Drop the entry when an invite list becomes empty
     - `packages/server/src/house/houseDirectory.ts`의 `replaceInvites`. 표를 새로 만들어 바꾸는 방식은 그대로다.
-  - [ ] T5.2 — Merge the marriage gate cases into the house gate tests
+  - [x] T5.2 — Merge the marriage gate cases into the house gate tests
     - `packages/server/src/world/moveGates.family.test.ts`의 `결혼 게이트 (20)` 묶음을 아래 표대로 옮긴다. 옮기는 사례의 이름에는 "집 번호"를 쓴다.
 
       | 지금 사례 | 처리 |
@@ -178,12 +178,13 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
       | RONMAR 없는 방 통과, 도착 방 없음 통과 | 옮긴다 |
 
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `replaceInvites`가 빈 명단에서 항목을 지우고, `houseDirectory.test.ts`가 고치지 않은 채 통과한다
-  - [ ] 표의 여섯 줄마다 `moveGates.house.test.ts`에서 같은 입력과 결과를 확인하는 사례를 보고서에 짝지어 적는다
-  - [ ] `grep -n '결혼 번호' $S/world/moveGates.family.test.ts $S/world/moveGates.house.test.ts` 출력 0줄(exit 1)
-  - [ ] `moveGates.family.test.ts`의 다른 묶음은 바뀌지 않았다(쓰지 않게 된 import와 상수 정리는 뺀다)
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `replaceInvites`가 빈 명단에서 항목을 지우고, `houseDirectory.test.ts`가 고치지 않은 채 통과한다
+  - [x] 표의 여섯 줄마다 `moveGates.house.test.ts`에서 같은 입력과 결과를 확인하는 사례를 보고서에 짝지어 적는다
+  - [x] `grep -n '결혼 번호' $S/world/moveGates.family.test.ts $S/world/moveGates.house.test.ts` 출력 0줄(exit 1)
+  - [x] `moveGates.family.test.ts`의 다른 묶음은 바뀌지 않았다(쓰지 않게 된 import와 상수 정리는 뺀다)
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 515be9598f38609b609a8c0206f6a8473434251c
 - **Commit**: `refactor(server): 빈 초대 명단을 지우고 사유지 게이트 테스트를 모은다`
   ```
   Refs #465

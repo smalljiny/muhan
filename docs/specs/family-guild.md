@@ -25,6 +25,7 @@
 | 의존 조립 `assembleFamilyDeps`, 등록 `registerFamilyHandlers` | `packages/server/src/ws/familyDeps.ts`·`familyRegistration.ts` |
 | 접속 정리와 접속 공지 `withFamilyEntry` | `packages/server/src/ws/familyEntryWiring.ts` |
 | 운영 CLI 본체, 인자 검증, 진입점 | `packages/server/src/ops/familyCli.ts`·`familyArgs.ts`·`familyMain.ts` |
+| 운영 명령 공용 처리(종료 코드, 거부, 하위 명령 고르기, 미리 보기, 캐릭터 찾기) | `packages/server/src/ops/opsCommand.ts` |
 | 입력란 해석 `interpretFamilyCommand`·`interpretFamilySay`·`FAMILY_LOCAL_REJECT` | `packages/client/src/commandLine/interpretFamilyCommand.ts` |
 | 대화 단계 `familyComposerBranch`, 공지 쓰기 단계 `familyNewsStep` | `packages/client/src/commandLine/composerFamily.ts`·`composerFamilyNews.ts` |
 | 표시 문구 `describeFamilyEvent` | `packages/client/src/components/describeFamilyEvent.ts` |
@@ -318,7 +319,7 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 - `boss`는 두목을 바꾼 뒤 소속 행을 한 번 더 넣는다. 그 사이 게임 안 탈퇴나 추방이 행을 지웠을 수 있어서다.
 - `create`는 두 번 쓰는데 트랜잭션이 아니다. 두목 행을 넣기 전에 끊기면 `boss <번호> <두목> --yes`로 채운다.
 - **해체한 번호**는 마지막으로 해체한 때(`updatedAt`)에서 5분이 지나야 다시 쓴다. 그 전에는 미리 보기와 `--yes` 모두 `<번호>번은 해체한 지 5분이 지나야 다시 쓸 수 있습니다. <남은 초>초 뒤에 다시 하세요`로 거부한다(종료 코드 1). 건너뛰는 옵션은 없다. 이미 해체한 번호를 다시 해체하면 새로 기다린다. 덮어쓰는 `create`가 남은 행을 지운 뒤 새 문서를 쓰지 못하고 끊겨도 다시 5분을 기다린다.
-- **이름 자리의 접속 문자열**: `create`의 패거리 이름과 두목, `boss`의 두목 안에 `mongodb://`나 `mongodb+srv://`(대소문자 무관)가 있으면 `이름 자리에 접속 문자열을 넣을 수 없습니다`로 거부하고 넣은 값을 되비추지 않는다. 패거리 이름은 형식보다 먼저 본다. DB에 저장된 이름은 보지 않는다.
+- **이름 자리의 접속 문자열**: `create`의 패거리 이름과 두목, `boss`의 두목 안에 `mongodb://`나 `mongodb+srv://`(대소문자 무관)가 있으면 글자 사이에 숨은 문자가 끼었어도 `이름 자리에 접속 문자열을 넣을 수 없습니다`로 거부하고 넣은 값을 되비추지 않는다. 패거리 이름은 형식보다 먼저 본다. DB에 저장된 이름은 보지 않는다.
 - **소속 경합**: 확인한 뒤 두목이 다른 패거리에 들어가 소속 행을 넣지 못하면 `두목이 그 사이 다른 패거리에 들어가 소속을 넣지 못했습니다(<이름>). 정리한 뒤 같은 두목 이름으로 boss <번호> <두목> --yes를 실행하세요`로 거부한다. `<이름>`과 `<번호>`에는 값이 들어가고 `<두목>`은 글자 그대로 나온다.
 - **이름 찍기**: 패거리와 두목의 이름은 저장된 값을 보여 주므로 게임 화면의 보내는 이름과 다를 수 있다. 미리 보기, 결과, 거부 문구의 모든 이름이 `opsOutput.ts`의 `nameText`를 거치고, 인자로 넣은 이름을 되비추는 곳도 같다. 소속 경합 안내의 명령 부분에는 이름을 넣지 않는다.
   - 이름 금지 문자(`shared`의 `containsForbiddenNameChars`)와 제어·서식 문자, 줄·문단 구분자는 UTF-16 단위마다 `\uXXXX`(소문자 16진수)로 바꾼다. 금지 집합이 넓어지면 함께 넓어진다. 금지 집합은 화면에 보이는 서식 문자(`U+0600` 등)를 빼므로 제어·서식 분류를 따로 더한다.
@@ -454,7 +455,7 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 | 소지금 상한 거부: 새 문구를 하나 둔다 | 기존 자금 부족 문구는 두목 이야기라 사실과 다르다 |
 | 접속 정리 위치: 편지 알림과 같은 배치 래퍼 | 새 접속 판정 기준이 같다 |
 | 공지 필드: 미리 두지 않는다 | 선택 필드는 나중에 더해도 기존 문서를 깨지 않는다. 뒤에 별도 컬렉션 `familyNews`로 정했다(아래 공지 저장) |
-| 운영 CLI: 투표 안건 CLI와 같은 env·출력·미리 보기 규칙을 쓴다 | 공용 출력은 `ops/opsOutput.ts`로 옮겨 두 CLI가 엮이지 않는다 |
+| 운영 CLI: 투표 안건 CLI와 같은 env·출력·미리 보기 규칙을 쓴다 | 공용 출력은 `ops/opsOutput.ts`, 공용 명령 처리는 `ops/opsCommand.ts`에 두어 두 CLI가 엮이지 않는다 |
 | 누구 목록: `familyId`를 두고 `familyName`을 더한다 | 번호를 지우면 다른 소비처가 함께 바뀐다 |
 | 패거리말의 거름: 침묵만 보고 듣기 거부·실명을 보지 않으며 이름을 가리지 않는다 | 원본에 검사가 없고 이름이 `%s`다. 듣기 싫은 사람은 채널을 끌 수 있다 |
 | 패거리말의 소속 판정: 거울과 미확인 표시만 보고 동기로 처리한다 | 거울이 원본의 패거리원 플래그·번호에 해당한다. 레인에 넣으면 대화가 두목의 명령을 밀어낸다 |
