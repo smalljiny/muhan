@@ -402,7 +402,7 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
   | `fear` | `computeDebuffDur(SFEARS)` | dur/2 | `grantFear(now + dur)` |
   | `silence` | `computeDebuffDur(SSILNC)`(CAST 3600) | dur/2 | `grantSilence(now + dur)` |
   | `charm` | `computeDebuffDur(SCHARM)` 굴림 뒤 `시전자 level < 피해자 level`이면 반탄(사람은 레벨만 본다) | dur/2 | 피해자 `charmedUntil = now + dur`, 피해자 class < DM이면 시전자 `charmedPlayers`에 피해자 characterId 추가 |
-  | `drainExp` | `min(loss, 피해자 experience)` | 없음 | `experience -= loss`. 레벨은 바꾸지 않고 `lower_prof`는 몬스터와 같이 보류 |
+  | `drainExp` | `min(loss, 피해자 experience)` | 없음 | `experience -= loss`. 레벨은 바꾸지 않는다. 같은 양으로 무기 숙련과 마법 영역도 줄인다(`lowerProficiency`, 원본 `lower_prof`, [combat.md](combat.md) §무기 숙련의 하향) |
 
   문서가 바뀐 효과(실명·공포·봉합구·백치술)는 `liveRegistry.register` → `refreshCombatState`(PBLIND·PFEARS·PSILNC 합성) → `markCharacterDirty`로 반영한다. 혼동·이혼대법은 등록 전투상태 필드만 대입한다. 이혼대법 반탄의 MNOCHA 비트는 사람에게 SUICD와 겹치므로 포트는 의도적으로 사람 반탄 판정에서 뺀다(레벨만 본다, magic8.c:748-756).
 - **플레이어 매혹(PCHARM) 비저장(D12, 의도된 차이)**: 사람에게 이혼대법이 걸리면 PCHARM 비트가 아니라 전투상태의 `charmedUntil`(만료 절대 틱, 0 = 매혹 아님)과 시전자 `charmedPlayers`(characterId 목록)로 표현한다. 둘 다 `toCarry`로 재조립·사망 부활을 넘어 이어지고 저장하지 않는다. 원본 목록은 접속 단위(`Ply[fd].extr`)라 재접속하면 사라지고 PCHARM만 남는데 목록 없이는 거부가 일어나지 않으므로, 관측 차이는 만료 전 재접속 뒤 상태 표시뿐이고 표시(`*최면*`)는 범위 밖이다. 몬스터 이름 목록 `charmList`와 섞지 않는다. 거부 판정은 `isPlayerCharmRefused`(근접: [combat.md](combat.md) §근접 공격의 사람 대상, 공격 주문: 위 §공격 주문의 사람 대상)다.

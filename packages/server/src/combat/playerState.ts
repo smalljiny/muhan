@@ -14,7 +14,8 @@ import type { WeaponIndex } from './weaponProficiency.js'
  * 가변 carve-out: coding-style immutability 원칙과 달리 이 객체는 **가변**이다. 전투 resolver가
  * hpCurrent/mpCurrent/nextAttackAt/nextCastAt/charmedUntil을 in-place로 차감·갱신하고
  * (charmList·charmedPlayers는 새 배열로 재대입), 몬스터 처치 성향 적립은 사망 seam이
- * alignment를, 무기 숙련 성장은 `ws/weaponGrowth.ts`가 환산값을 in-place로 대입한다. 레지스트리는 그 참조를 보유한다.
+ * alignment를, 무기 숙련 성장은 `ws/weaponGrowth.ts`가 환산값을, 도망의 숙련 손실은 `combat/proficiencySync.ts`가
+ * 환산값과 realm(새 배열)을 in-place로 대입한다. 레지스트리는 그 참조를 보유한다.
  * 조립 헬퍼(toPlayerCombatState)는 새 객체를 반환하지만(조립 자체는 불변), 반환 객체는 freeze하지
  * 않는다.
  */
@@ -50,8 +51,9 @@ export type PlayerCombatState = {
   /**
    * realm[4] 누적경험치(Character.realm) — Caster.realm으로 노출돼 mprofic 숙련 환산에 소비된다.
    * #85가 실 store를 잇기 전 #84 seam은 [0,0,0,0]이었다 — 이제 캐릭터 영속값을 실이식한다.
+   * 도망의 숙련 손실은 재조립 없이 새 배열을 대입하므로 속성만 가변이고 배열 요소는 readonly다(`charmList` 선례).
    */
-  readonly realm: readonly number[]
+  realm: readonly number[]
   /**
    * 플레이어 상태 플래그 — creature flags와 동일한 hex string 바이트 배열(원작에서 플레이어도
    * creature 구조체). PBLIND=42·PFEARS=43은 비트 인덱스 >31이라 number bitfield로 표현 불가하므로
@@ -74,7 +76,7 @@ export type PlayerCombatState = {
   readonly weapon: WeaponDamage | null
   /**
    * 봉 숙련 환산값(%) — 맨손의 치명타 판정이 읽는다. 조립기가 늘 채우고, 없으면 0이다.
-   * 타격 성장이 같은 객체에 대입한다(가변, `alignment` 선례).
+   * 타격 성장과 도망의 손실이 같은 객체에 대입한다(가변, `alignment` 선례).
    */
   bareHandProficiency?: number
   /**
@@ -137,7 +139,7 @@ export type PlayerCombatState = {
  */
 export type WeaponDamage = DiceSpec & {
   readonly adjustment: number
-  /** 숙련 환산값(%) — 누적값은 캐릭터 문서에만 있다. 타격 성장이 같은 객체에 대입한다(가변). */
+  /** 숙련 환산값(%) — 누적값은 캐릭터 문서에만 있다. 타격 성장과 도망의 손실이 같은 객체에 대입한다(가변). */
   proficiency: number
   /** `proficiency`를 읽은 숙련 칸. 조립기가 늘 채운다. */
   readonly proficiencyIndex?: WeaponIndex
