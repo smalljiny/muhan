@@ -28,9 +28,10 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 79`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`version.ts`** — `PROTOCOL_VERSION = 80`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
-- 직전 bump(78 → 79, 프로토콜 v79)는 #405 축지법·저주해소의 `SupportEffect` kind `uncurse`·`teleport{resisted}` 추가다(`protocol/magicEvents.ts`). `magic:cast` restored·`magic:received`·`talk:replied`가 함께 싣는다. 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(78) + 1이며 상세는 [`magic.md`](magic.md)가 소유한다.
+- 직전 bump(79 → 80, 프로토콜 v80)는 #396 몬스터의 경험치 흡수다. `combat:round`의 `received` 중 `melee`에 필수 필드 `expDrained`를 더하고 이벤트 `combat:drainObserved`를 신설했다(`protocol/combatEvents.ts`). `strictObject` 새 키와 판별 union variant로 구버전이 거부해 올렸고, 번호는 병합 직전 develop(79) + 1이며 상세는 [`combat.md`](combat.md)가 소유한다.
+- 그 전 bump(78 → 79, 프로토콜 v79)는 #405 축지법·저주해소의 `SupportEffect` kind `uncurse`·`teleport{resisted}` 추가다(`protocol/magicEvents.ts`). `magic:cast` restored·`magic:received`·`talk:replied`가 함께 싣는다. 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(78) + 1이며 상세는 [`magic.md`](magic.md)가 소유한다.
 - 그 전 bump(77 → 78, 프로토콜 v78)는 #37 패거리말·패거리공지의 명령 `family:say`·`family:news`·`family:newsWrite`와 이벤트 `family:said`·`family:newsShown` 신설, `family:composing` step `news`와 `family:result` kind `newsWritten`·`newsDeleted` 추가다(`protocol/familyCommands.ts`·`protocol/familyEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(77) + 1이며 상세는 [`family-guild.md`](family-guild.md)가 소유한다.
 - 그 전 bump(76 → 77, 프로토콜 v77)는 #396 임무 완료의 이벤트 `quest:completed` 신설과 `info:result{action:'info'}`의 필수 필드 `questProgress` 추가다(`protocol/questEvents.ts`·`protocol/infoSheetEvents.ts`). 판별 union variant와 `strictObject` 새 키로 구버전이 거부해 올렸고, 번호는 병합 직전 develop(76) + 1이며 상세는 [`quests.md`](quests.md)가 소유한다.
 - 그 전 bump(75 → 76, 프로토콜 v76)는 #37 패거리의 명령 `family:joinOpen`·`family:apply`·`family:approve`·`family:leaveOpen`·`family:leave`·`family:expel`·`family:who`·`family:members`·`family:list`와 이벤트 `family:composing`·`family:result`·`family:notice`·`family:listing` 신설, `chat:notice` kind `familyJoined`·`familyLeft`와 `info:result` 누구 접속자 `familyName` 추가다(`protocol/familyCommands.ts`·`protocol/familyEvents.ts`·`protocol/chatEvents.ts`·`protocol/infoEvents.ts`). 판별 union variant·공지 kind·`strictObject` 새 키로 구버전이 거부해 올렸고, 번호는 병합 직전 develop(75) + 1이며 상세는 [`family-guild.md`](family-guild.md)가 소유한다.
@@ -453,6 +454,9 @@
   - 클라이언트는 `target.characterId`를 자기 id와 비교해 "X이(가) 당신을 공격합니다." 또는 "X이(가) Y을(를) 공격합니다."를 고른다.
   - 선공 tick에는 타격이 없으므로 결과 필드가 없다. 실제 타격은 몬스터의 다음 행동 시각에 `combat:round`가 알린다.
   - 서버가 몬스터나 표적 이름을 해석하지 못하면(빈 문자열 포함) 이 통지를 생략한다. 적대 등록은 그대로 일어난다.
+- `{ type: 'combat:drainObserved', creature: { instanceId: string(min 1), name: string(min 1) }, target: { characterId: string(min 1), name: string(min 1) } }` — 경험치 흡수의 관찰자 통지(#396). 몬스터의 근접이 경험치를 흡수하면 싸운 방에서 **표적을 뺀** 점유자에게 1건씩, 그 라운드의 `combat:round`보다 먼저 보낸다. correlationId는 싣지 않는다(tick 통지).
+  - 양은 싣지 않는다. 원본도 방에는 사실만 알린다. 표적 본인은 `combat:round`의 `expDrained`로 받는다.
+  - 표적이 투명해 보이지 않는 관찰자에게는 보내지 않고, 몬스터나 표적 이름이 비면 통지를 생략한다.
   - 일시 오류를 해제하지 않는다(본인 조작 결과가 아니다).
   - **top-level `fumble`을 싣지 않는다.** 관찰자에게 필요한 요약이 아니다(타격별 `attacks[].fumble`은 그대로 싣는다). `durabilityHit`은 무기 파손 신호가 아니다.
   - 빗맞음도 보낸다(`hit: false`).
@@ -609,11 +613,12 @@
   | `equipment:list` | `inventory:snapshot{reason:'equipment'}` | 없음 |
 
   `world:room`은 방 바닥 목록이 바뀌는 무장·쥐기 튕김에서만 보낸다. 판정 기준·문구는 [`items-equipment.md`](items-equipment.md) §착용·벗기·무장·쥐기·장비 명령이 기준이다.
-- `{ type: 'combat:round', creatureInstanceId: string(min 1), creatureName: string(min 1), received: null | { kind: 'melee', hit: boolean, damage: int, critical: boolean, fumble: boolean } | { kind: 'cast', damage: int }, counter: { hit: boolean, damage: int, critical: boolean, fumble: boolean } | null, monsterDied: boolean, youDied: boolean }` — 몬스터 tick 라운드 결과 통지. 몬스터가 행동한 라운드마다 라운드 수신자(표적·반격자) 각자에게 1건씩 보낸다.
+- `{ type: 'combat:round', creatureInstanceId: string(min 1), creatureName: string(min 1), received: null | { kind: 'melee', hit: boolean, damage: int, critical: boolean, fumble: boolean, expDrained: int(min 0) | null } | { kind: 'cast', damage: int }, counter: { hit: boolean, damage: int, critical: boolean, fumble: boolean } | null, monsterDied: boolean, youDied: boolean }` — 몬스터 tick 라운드 결과 통지. 몬스터가 행동한 라운드마다 라운드 수신자(표적·반격자) 각자에게 1건씩 보낸다.
   - 와이어 계약은 **수신자별 투영**이다. 같은 라운드라도 수신자마다 `received`·`counter`·`youDied`가 다르다.
   - `creatureInstanceId`·`creatureName`은 `combat:attacked`의 `targetInstanceId`·`targetName`과 같은 관용구(인스턴스 id와 표시 이름)로 몬스터를 식별한다.
   - `received`는 수신자가 이번 라운드의 표적이 아니면(반격만 한 플레이어) `null`이다. 표적이면 몬스터의 행동을 싣는다. `kind: 'melee'`는 근접 타격 결과이며 빗맞음은 `hit: false`·`damage: 0`이다. 사망 취소 상태 표적이 받는 근접도 `damage: 0`이다. `kind: 'cast'`는 시전이며 표적이 실제로 잃은 HP만 `damage`로 싣는다(피해 없는 시전은 0).
-  - `counter`는 수신자가 이번 라운드에 반격을 굴렸을 때만 채워지고, 굴리지 않았으면 `null`이다. 필드 형태는 `received`의 `melee`와 같다(`strikeResultShape` 공유).
+  - `expDrained`는 `melee`에만 있고, 표적이 흡수로 실제로 잃은 경험치다. 발동하지 않았으면 `null`, 발동했지만 가진 경험치가 없었으면 0이다. 1 이상이면 피해가 0이어도 새 경험치를 담은 `character:stats`가 이어진다.
+  - `counter`는 수신자가 이번 라운드에 반격을 굴렸을 때만 채워지고, 굴리지 않았으면 `null`이다. 타격 필드는 `received`의 `melee`와 같고(`strikeResultShape` 공유) `expDrained`는 없다.
   - `monsterDied`는 이번 라운드에 몬스터가 죽었는지, `youDied`는 수신자가 이번 라운드에 사망 seam을 거쳤는지다.
   - `damage`에 하한을 두지 않는 것은 `combat:attacked`와 같다(값 범위 해석은 전투 규칙이 담당).
   - **`correlationId`를 싣지 않는다.** 조작 응답이 아닌 tick 통지(상태 이벤트)다.
@@ -916,6 +921,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 76→77: #396 `quest:completed` 이벤트 신설(`questEvents.ts`), `info:result{action:'info'}` 필수 필드 `questProgress`(`infoSheetEvents.ts`)
   - 77→78: #37 `family:say`·`family:news`·`family:newsWrite` 명령, `family:said`·`family:newsShown` 이벤트 신설, `family:composing` step 하나와 `family:result` kind 둘 추가(`familyCommands.ts`·`familyEvents.ts`)
   - 78→79: #405 `SupportEffect` kind `uncurse`·`teleport` 추가(`magicEvents.ts`)
+  - 79→80: #396 `combat:round` `melee`의 필수 필드 `expDrained`, `combat:drainObserved` 이벤트 신설(`combatEvents.ts`)
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.

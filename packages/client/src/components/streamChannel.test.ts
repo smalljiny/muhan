@@ -52,6 +52,7 @@ const EXPECTED: Readonly<Record<Exclude<EventType, 'chat:said'>, StreamChannel>>
   'combat:round': 'game',
   'combat:observed': 'game',
   'combat:aggro': 'game',
+  'combat:drainObserved': 'game',
   'combat:flee': 'game',
   'combat:upDmgResult': 'game',
   'combat:upDmgObserved': 'game',

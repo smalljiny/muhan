@@ -128,5 +128,8 @@
  *
  * 79 — recall-and-uncurse-spells: 지원 주문 효과 kind 둘(uncurse·teleport{resisted}). 판별 union variant 추가로 구버전이
  * 거부한다. 병합 직전 develop 값(78) + 1이며, 앞서면 develop + 1로 다시 매긴다.
+ *
+ * 80 — monster-experience-drain: combat:round의 melee received에 필수 expDrained, 이벤트 combat:drainObserved. strict 새
+ * 키·판별 union variant 추가로 구버전이 거부한다. 병합 직전 develop 값(79) + 1이며, 앞서면 develop + 1로 다시 매긴다.
  */
-export const PROTOCOL_VERSION = 79
+export const PROTOCOL_VERSION = 80
