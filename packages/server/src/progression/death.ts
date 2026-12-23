@@ -38,7 +38,7 @@ import { lowerProficiencyOnDeath } from './proficiencyLoss.js'
 /** 사망 후 부활 방 기본값(D8). opts.reviveRoom 미지정 시·부팅 검증(D9)에 사용한다. */
 export const DEFAULT_REVIVE_ROOM = 1008
 
-/** level≥20 사망 exp 손실 상한(creature.c:445 — 10만 캡). */
+/** level≥20 사망 exp 손실 상한(creature.c:383-384 — 10만 캡). */
 const HIGH_LEVEL_EXP_LOSS_CAP = 100_000
 
 /** applyPlayerDeath 옵션 — reviveRoom을 주입 상수로 받는다(기본 1008). */

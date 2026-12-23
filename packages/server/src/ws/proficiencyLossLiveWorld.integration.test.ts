@@ -33,7 +33,7 @@ import { createCommandRegistry, dispatch } from './router.js'
 import { combatRngScript } from './scriptedCombatRng.testutil.js'
 
 /**
- * 사망 숙련 손실 라이브 통합 테스트(스펙 §3.3) — 실제 조립에서 몬스터에게 죽은 뒤 `정보`와 저장 스냅샷이 줄어든
+ * 사망 숙련 손실 라이브 통합 테스트 — 실제 조립에서 몬스터에게 죽은 뒤 `정보`와 저장 스냅샷이 줄어든
  * 값을 보이는지, 같은 라운드의 반격 성장이 손실과 겹쳐도 어느 쪽도 사라지지 않는지 본다.
  */
 
@@ -116,7 +116,7 @@ function shownProficiency(
   return { weaponProficiency, realmProficiency }
 }
 
-/** 레벨 20, 사망 뒤 경험치 140만 — 스펙 §3.4 표의 셋째 줄이다. */
+/** 레벨 20, 사망 뒤 경험치 140만 — combat.md "하향" 표의 셋째 줄이다. */
 const SPENT = {
   level: 20,
   experience: 1_500_000,

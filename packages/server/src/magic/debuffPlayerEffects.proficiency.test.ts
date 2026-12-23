@@ -3,7 +3,7 @@ import type { Character } from 'shared'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { applyDebuffToPlayer } from './debuffPlayerEffects.js'
 
-/** 사람이 맞은 백치술의 숙련 손실(magic7.c:521 `lower_prof`). 기대값은 스펙 §3.4 표다. */
+/** 사람이 맞은 백치술의 숙련 손실(magic7.c:521 `lower_prof`). 기대값은 combat.md "하향" 표다. */
 
 const NOW = 5000
 

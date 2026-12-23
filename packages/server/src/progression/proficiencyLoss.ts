@@ -77,7 +77,7 @@ function applyLoss(character: Character, before: ProficiencyCells, amount: numbe
  * 잃은 경험치만큼 숙련을 줄인다. 숙련 합보다 많이 줄이지 않는다.
  *
  * 잃은 경험치가 0이면 입력을 그대로 돌려준다. 원본은 이때도 가장 큰 무기 칸을 1024로 올리지만 경험치 0인
- * 캐릭터에서만 생기는 일이라 옮기지 않는다(스펙 D4).
+ * 캐릭터에서만 생기는 일이라 옮기지 않는다(combat.md "숙련 하향" D3).
  */
 export function lowerProficiency(character: Character, lostExp: number): Character {
   if (lostExp <= 0) return character

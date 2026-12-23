@@ -19,7 +19,7 @@ import { createFleeHandler, runFlee, type FleeHandlerDeps } from './flee.js'
 
 /**
  * 도망의 숙련 손실 — 레벨 21 이상 무사가 잃은 경험치만큼 숙련이 줄고, 등록된 전투상태가 같은 객체인 채 새 값을
- * 갖는지 본다(스펙 §3.3). 레벨 21의 손실은 trunc((21 + 3) / 4) × 10 = 60이다.
+ * 갖는지 본다. 레벨 21의 손실은 trunc((21 + 3) / 4) × 10 = 60이다.
  */
 
 const ME = 'char-1'
@@ -30,7 +30,7 @@ const MISSING = 999
 const NOW = 50
 const STALE = 77
 
-/** 스펙 §3.4 표의 "무사 도망, 경험치 60 손실" 줄. */
+/** combat.md "하향" 표의 "무사 도망, 경험치 60 손실" 줄. */
 const BEFORE = {
   weaponProficiency: [100_000, 1000, 0, 0, 0],
   realm: [500, 0, 0, 20_000],

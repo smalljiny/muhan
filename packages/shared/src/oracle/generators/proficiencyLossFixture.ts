@@ -82,10 +82,10 @@ const ONE_WEAPON: NineValues = [5000, 0, 0, 0, 0, 0, 0, 0, 0]
 const HUGE: NineValues = [600000000, 0, 0, 0, 0, 0, 0, 0, 700000000]
 
 /**
- * 스펙 §3.4 표의 일곱 줄과 경계 사례.
+ * combat.md "하향" 표의 일곱 줄과 경계 사례.
  *
  * `lower`에 잃은 경험치 0을 넣은 사례는 최대 무기 칸이 1024 이상인 것만 둔다. 그보다 작으면 원본은
- * 1024로 올리지만 서버는 입력을 그대로 돌려주기로 정했다(스펙 D4).
+ * 1024로 올리지만 서버는 입력을 그대로 돌려주기로 정했다(combat.md "숙련 하향" D3).
  */
 const INPUTS: readonly (readonly [note: string, input: ProficiencyLossInput])[] = [
   [

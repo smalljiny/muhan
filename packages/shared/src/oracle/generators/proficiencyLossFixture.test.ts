@@ -24,7 +24,7 @@ type Row = readonly [
 
 const MIXED: NineValues = [100000, 1000, 0, 0, 0, 500, 0, 0, 20000]
 
-/** 스펙 §3.4 표. 기대값은 표에서 그대로 옮긴 리터럴이다. */
+/** combat.md "하향" 표. 기대값은 표에서 그대로 옮긴 리터럴이다. */
 const SPEC_ROWS: readonly Row[] = [
   [
     '검사, 숙련 100만, 사망 뒤 경험치 933,334',
@@ -128,7 +128,7 @@ const EDGE_ROWS: readonly Row[] = [
 ]
 
 describe('proficiencyLossFixture — oracleProficiencyLoss 독립 옮겨 적기', () => {
-  it.each(SPEC_ROWS)('스펙 §3.4: %s', (_label, rule, values, amount, expected) => {
+  it.each(SPEC_ROWS)('기준 문서 표: %s', (_label, rule, values, amount, expected) => {
     expect(oracleProficiencyLoss({ rule, values, amount })).toEqual(expected)
   })
 
