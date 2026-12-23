@@ -95,22 +95,23 @@ P-T의 세 경우 말고 기존 단언이 깨지거나, P-F 파일을 고쳐야 
   Refs #356
   ```
 
-### [ ] Story 2: 보낸이 이름을 다른 이름과 같은 규칙으로 내보낸다
+### [x] Story 2: 보낸이 이름을 다른 이름과 같은 규칙으로 내보낸다
 
 - **Type**: tdd
 - **Goal**: `mail:letters`의 보낸이 이름에 금지 문자가 없고 보이는 글자가 있다(G3, 스펙 §3.2).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for the sender name
+  - [x] T2.1 — Write failing tests for the sender name
     - `$P/mailEvents.test.ts`: 제어문자, 양방향 서식 문자, ZWJ, 폭 0 문자, 짝 없는 서로게이트가 든 `sender`를 거부한다. 평범한 한글·영문 이름과 가운데 공백이 있는 이름은 통과한다. 64자는 통과하고 65자는 거부한다.
     - `$S/mail/mailService.test.ts`: 금지 문자가 섞인 저장 이름은 지워서 나간다. 금지 문자뿐이거나 지운 뒤 공백뿐인 이름은 "누군가"다. 이모지가 든 이름이 반쪽으로 잘리지 않는다. 평범한 이름은 그대로다. 이름이 깨진 편지와 정상 편지가 함께 있으면 둘 다 나간다. 모든 결과가 `mailLettersEventSchema`와 `serverEventSchema`를 통과한다.
-  - [ ] T2.2 — Normalize on output and check on the wire
+  - [x] T2.2 — Normalize on output and check on the wire
     - `$S/mail/mailService.ts`의 `toLetterView`: `stripForbiddenNameChars` → 코드 포인트로 자르기 → 비었거나 공백뿐이면 "누군가". 머리 주석의 송출 정규화 설명을 고친다.
     - `$P/mailEvents.ts`의 `mailLetterViewSchema.sender`에 `containsForbiddenNameChars` 검사를 더한다. 저장 스키마는 바꾸지 않는다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/mailEvents.test.ts src/protocol/mailWire.test.ts` exit 0
-  - [ ] `git diff "$MB" -- "$S/repo/mailRepository.ts"`에 문서 스키마(`mailLetterDocSchema`)의 변경이 없다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter shared exec vitest run src/protocol/mailEvents.test.ts src/protocol/mailWire.test.ts` exit 0
+  - [x] `git diff "$MB" -- "$S/repo/mailRepository.ts"`에 문서 스키마(`mailLetterDocSchema`)의 변경이 없다
+  - [x] P-F·P-L 통과
+- **Done**: 0c89da3c51bb1fb77790456c3e30c7a7defe2dc8
 - **Commit**: `fix(server): 편지의 보낸이 이름에서 금지 문자를 지운다`
   ```
   금지 문자 규칙보다 먼저 저장된 이름이 편지 목록에 그대로 나갈 수 있었다. 다른 이름
