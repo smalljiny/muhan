@@ -57,26 +57,27 @@ git diff --exit-code "$MB" -- packages/client packages/shared data "$S/save" "$S
 
 ## Story List
 
-### [ ] Story 1: 레인이 비기를 기다린다
+### [x] Story 1: 레인이 비기를 기다린다
 
 - **Type**: tdd
 - **Goal**: 명령 묶음의 모든 레인이 비기를 시간 제한 안에서 기다릴 수 있다(G2, G4, G5, 스펙 §3.1·§3.2).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for whenIdle
+  - [x] T1.1 — Write failing tests for whenIdle
     - `$S/bank/bankLane.whenIdle.test.ts`(새 파일). 빈 레인은 바로 끝난다. 진행 1과 대기 4가 모두 끝난 뒤에 끝난다. 기다리는 동안 들어온 작업도 기다린다. 두 캐릭터 가운데 하나만 끝나면 끝나지 않는다. 작업의 동기 throw와 reject 뒤에도 거부하지 않고 끝난다. 여러 번 기다려도 모두 끝난다. 비운 뒤 다시 쓴 레인도 기다린다. `activeCount`는 작업이 있는 캐릭터 수이고 대기 작업은 세지 않는다.
-  - [ ] T1.2 — Add whenIdle and activeCount to the lane
+  - [x] T1.2 — Add whenIdle and activeCount to the lane
     - `$S/bank/bankLane.ts`. `lanes`의 마지막 항목이 지워질 때 기다리던 쪽을 깨운다. `submit`·`isIdle`·오류 보고는 그대로다.
-  - [ ] T1.3 — Write failing tests for the lane collection and the wait
+  - [x] T1.3 — Write failing tests for the lane collection and the wait
     - `$S/ws/commandLanes.test.ts`(새 파일).
     - 수집: 실제 `buildGameCommandDeps`로 모든 저장소와 은행 입력을 넣은 묶음을 만들고, 묶음을 재귀로 훑어 찾은 레인 모양 객체의 집합이 `collectCommandLanes`의 결과와 같다. 게시판 레인은 `board`와 `info.board` 두 곳에 같은 참조로 실리므로 `Set`으로 중복을 뺀다. 찾은 레인은 아홉 개다. 저장소가 없는 묶음은 빈 목록이다.
     - 대기: 모두 비면 경고 없이 끝난다. 앞 레인의 작업이 뒤 레인에 작업을 넣어도, 뒤 레인의 작업이 앞 레인에 넣어도 모두 끝난 뒤에 끝난다. 5초가 지나면 남은 레인마다 이름과 `activeCount()`를 담은 경고 한 번을 남기고 끝난다. 첫 확인이 끝난 뒤 다시 채워진 레인도 경고에 든다. 시간은 vitest 가짜 타이머로 돌린다. 다 비면 타이머를 남기지 않는다. 로거가 던져도 거부하지 않는다.
-  - [ ] T1.4 — Implement the collection and the wait
+  - [x] T1.4 — Implement the collection and the wait
     - `$S/ws/commandLanes.ts`(새 파일)에 `collectCommandLanes`와 `waitForCommandLanes`를 둔다. 시간 제한은 `COMMAND_LANE_WAIT_MS = 5_000`이다. 타이머는 `setTimeout`을 쓰고 다 비면 `clearTimeout`한다. 경고에는 레인 이름과 수만 싣고 캐릭터 id나 명령 내용은 싣지 않는다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/bank/bankLane src/ws/commandLanes.test.ts` exit 0
-  - [ ] 새 테스트가 구현 전 코드에서 실패한 기록이 로컬 폴더에 있다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/bank/bankLane src/ws/commandLanes.test.ts` exit 0
+  - [x] 새 테스트가 구현 전 코드에서 실패한 기록이 로컬 폴더에 있다
+  - [x] P-F·P-L 통과
+- **Done**: 2cfd2319ea76d424c42aadeca6adc4c0bd29b199
 - **Commit**: `feat(server): 직렬 레인의 명령이 모두 끝나기를 기다릴 수 있다`
   ```
   레인에 whenIdle을 더하고, 명령 묶음의 레인을 모아 시간 제한 안에서 기다린다.

@@ -1,4 +1,5 @@
 import { buildApp } from './app.js'
+import { runShutdownSequence } from './shutdownSequence.js'
 import { getConfig } from './config/env.js'
 import { DEV_SEED_CHARACTER } from './auth/devSeedSessionAuth.js'
 import { assembleSessionAuth } from './auth/sessionAuthAssembly.js'
@@ -279,7 +280,7 @@ async function boot(): Promise<void> {
   })
   familySweep.start((err, target) => app.log.warn({ err, ...target }, '패거리 소속 점검 실패'))
 
-  // graceful shutdown — SaveEngine.shutdown()으로 잔여 dirty를 flush·drain한 뒤 DB 연결을 닫는다.
+  // graceful shutdown — 받은 명령을 마치고 SaveEngine.shutdown()으로 잔여 dirty를 flush·drain한 뒤 DB 연결을 닫는다.
   // 캐시된 Promise로 idempotent 보장: SIGTERM 중복 도착이나 shutdown 진행 중 재수신 시 같은
   // Promise를 반환해 두 번 실행하지 않는다.
   let shuttingDown: Promise<void> | null = null
@@ -287,30 +288,22 @@ async function boot(): Promise<void> {
     if (shuttingDown !== null) return shuttingDown
     shuttingDown = (async () => {
       app.log.info(`${signal} 수신 — graceful shutdown 시작`)
-      // 일괄 종료 순서(spec §3.3): ① 플래그 set으로 뒤늦은 close가 link-dead 처리로 새지 않도록
-      // 차단 → ② 월드 틱 정지로 신규 게임 이벤트 유입 차단 → ③ 등록된 세션을 일괄 종료(clean
-      // disconnect) → ④ app.close()로 잔여 소켓·리스너를 정리. 그 다음에야 save flush·DB close.
-      //
-      // 상위 단계(③④)를 try로 감싸고 flush·DB close를 finally에 둔다 — converge나 app.close가 throw해도
-      // saveEngine.shutdown()이 무조건 실행돼 잔여 dirty를 flush한다. saveEngine.shutdown()은 유일한
-      // force-flush 지점이라, 스킵되면 미저장 상태가 소실된다(#56 결함 클래스: shutdown 연결 자체가
-      // flush 스킵 경로를 만들지 않도록 격리). converge의 바인딩별 격리와 함께 이중 방어를 이룬다.
-      try {
-        app.wsShutdown.markShuttingDown()
-        worldClock.stop()
-        familyStore.directory.stop()
-        familySweep.stop()
-        app.wsShutdown.converge()
-        await app.close()
-        // 2차 일괄 종료 — 1차 스냅샷 이후 app.close 대기 중 큐잉 프레임이 enterWorld로 등록한 late 바인딩을
-        // 종결한다. app.close 완료 시점엔 소켓이 모두 닫혀 신규 등록이 불가하므로 이 일괄 종료가 레지스트리를
-        // 확정적으로 비운다(늦은 등록 레이스 방어 — 그 소켓의 close는 isShuttingDown 가드로 handleClose를
-        // 건너뛰어 스스로 종결되지 못한다). converge는 idempotent·바인딩별 격리라 재호출이 안전하다.
-        app.wsShutdown.converge()
-      } finally {
-        await saveEngine.shutdown()
-        await conn.close()
-      }
+      // 순서와 각 단계의 까닭은 runShutdownSequence가 소유한다. 어느 단계가 throw해도 저장은 실행된다(#56).
+      await runShutdownSequence({
+        stopIntake: () => {
+          app.wsShutdown.markShuttingDown()
+          worldClock.stop()
+          familyStore.directory.stop()
+          familySweep.stop()
+        },
+        convergeSessions: () => app.wsShutdown.converge(),
+        closeApp: async () => {
+          await app.close()
+        },
+        waitForCommands: () => app.commandLanes.waitUntilIdle(),
+        flushSaves: () => saveEngine.shutdown(),
+        closeDb: () => conn.close(),
+      })
       process.exit(0)
     })()
     return shuttingDown
