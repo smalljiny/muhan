@@ -4,7 +4,7 @@ import type { ServerEvent } from 'shared/protocol'
 import { makeEmptyRoom, makeRoom, roomEvent } from '../test/roomFixtures.testutil'
 import { SERVER_EVENT_SAMPLES, SERVER_EVENT_TYPES } from '../test/serverEventSamples.testutil'
 import type { LoggedEvent } from '../transport/wsClient'
-import { gameLogItems, type GameLogView } from './gameLogRows'
+import { gameLogItems, lastVisibleSeq, type GameLogView } from './gameLogRows'
 import type { ChatStreamChannel } from './streamChannel'
 
 const S = SERVER_EVENT_SAMPLES
@@ -123,5 +123,25 @@ describe('gameLogItems 탭과 채널', () => {
     const others = SERVER_EVENT_TYPES.filter((type) => type !== 'world:room')
     const all = logged(others.map((type) => S[type]))
     expect(shapes(all)).toEqual(all.map(({ seq }) => `${seq}:줄`))
+  })
+})
+
+describe('lastVisibleSeq', () => {
+  const STATS = S['character:stats']
+  const lastSeq = (events: readonly ServerEvent[]) =>
+    lastVisibleSeq(gameLogItems(logged(events), view()), 'c1')
+
+  it('문장이 없는 뒤쪽 줄을 건너뛴다', () => {
+    expect(lastSeq([NOTICE, NOTICE, STATS, STATS])).toBe(1)
+    expect(lastSeq([NOTICE, STATS, NOTICE])).toBe(2)
+  })
+
+  it('방 띠는 늘 그리는 항목이다', () => {
+    expect(lastSeq([NOTICE, PLAZA, STATS])).toBe(1)
+  })
+
+  it('그리는 항목이 없으면 null이다', () => {
+    expect(lastSeq([])).toBeNull()
+    expect(lastSeq([STATS, STATS])).toBeNull()
   })
 })

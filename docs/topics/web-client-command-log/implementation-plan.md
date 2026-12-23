@@ -62,24 +62,25 @@ P-T 밖의 단언이 깨지거나, 다른 제품 코드를 고쳐야 하거나, 
 
 ## Story List
 
-### [ ] Story 1: 분류 이름과 겹치는 머리말을 뺀다
+### [x] Story 1: 분류 이름과 겹치는 머리말을 뺀다
 
 - **Type**: tdd
 - **Goal**: 문장이 분류 이름을 되풀이하지 않고 채널은 분류 이름으로 구분된다(G4, 스펙 §3.5).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for sentences without the repeated prefix
+  - [x] T1.1 — Write failing tests for sentences without the repeated prefix
     - 전투 여섯 이벤트와 `chat:said` 다섯 채널을 본다. 다섯 채널의 분류 이름과 `chatSaidParts`의 이름이 같다는 단언을 먼저 둔다.
-  - [ ] T1.2 — Drop the combat and channel prefixes
+  - [x] T1.2 — Drop the combat and channel prefixes
     - `describeEvent.ts`, `describePvpEvent.ts`, `describeChatEvent.ts`, `ChatSaidLine.tsx`를 고치고 머리말을 설명하는 주석을 맞춘다. 쓰지 않게 된 `chatSaidParts`의 이름 표는 지운다.
-  - [ ] T1.3 — Update the end-to-end assertions that read the prefix
+  - [x] T1.3 — Update the end-to-end assertions that read the prefix
     - `packages/client/e2e/channelFilter.spec.ts`와 `attack.spec.ts`의 설명을 맞춘다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 다섯 채널마다 로그 줄의 분류 이름이 `말`, `외침`, `표현`, `잡담`, `환호`라는 단언이 있다
-  - [ ] 본문이 `[말] 나래: 안녕`인 말의 화자 요소가 실제 화자라는 단언이 있다
-  - [ ] `grep -rnF '[전투]' packages/client/src packages/client/e2e` 출력 0줄(exit 1)
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 다섯 채널마다 로그 줄의 분류 이름이 `말`, `외침`, `표현`, `잡담`, `환호`라는 단언이 있다
+  - [x] 본문이 `[말] 나래: 안녕`인 말의 화자 요소가 실제 화자라는 단언이 있다
+  - [x] `grep -rnF '[전투]' packages/client/src packages/client/e2e` 출력 0줄(exit 1)
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 2fedbc59e83aaccbbaeeb7cfa5ee122e364fc2da
 - **Commit**: `feat(client): 로그 문장에서 분류 이름과 겹치는 머리말을 뺀다`
   ```
   Refs #459

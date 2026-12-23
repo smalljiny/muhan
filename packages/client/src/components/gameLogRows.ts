@@ -4,9 +4,11 @@
 //   그린다. 그 전까지는 방 설명이 화면에 없었다.
 // - 앞의 world:room이 버퍼 상한으로 빠졌으면 받을 때 적어 둔 앞의 방(previousRoom)으로 판정한다.
 // - 띠는 거르지 않은 이벤트로 정한다. 탭이나 채널 표시가 띠를 바꾸지 않는다.
+// - 자동 스크롤은 화면에 그리는 마지막 항목의 번호(lastVisibleSeq)를 따른다.
 import type { ServerEvent } from 'shared/protocol'
 
 import type { LoggedEvent } from '../transport/wsClient'
+import { describeEvent } from './describeEvent'
 import { logCategoryOf, type LogTab } from './logCategory'
 import { filterEventStream, type ChatStreamChannel } from './streamChannel'
 
@@ -72,4 +74,17 @@ export function gameLogItems(
         : []
     },
   )
+}
+
+/** 화면에 그리는 마지막 항목의 번호. 없으면 null이다. 문장은 뒤에서부터 처음 보이는 항목까지만 만든다. */
+export function lastVisibleSeq(
+  items: readonly GameLogItem[],
+  selfCharacterId: string | null,
+): number | null {
+  for (let index = items.length - 1; index >= 0; index -= 1) {
+    const item = items[index]
+    if (item === undefined) continue
+    if (item.kind !== 'line' || describeEvent(item.event, selfCharacterId) !== null) return item.seq
+  }
+  return null
 }
