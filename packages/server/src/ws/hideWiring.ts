@@ -18,8 +18,8 @@ import { createStealthRelease, type ReleaseStealth } from './stealthRelease.js'
  * (castWiring·fleeWiring 선례).
  *
  * 새로 **1회씩** 만드는 것은 넷이다.
- * - `hideCooldowns`(LT_HIDES 대기, 비영속 D4) — 숨어 의존과 진입 래퍼의 `release`(세션 종결 시 삭제)가 같은
- *   저장소를 본다. 갈리면 종결된 캐릭터의 대기가 남아 누수가 된다.
+ * - `hideCooldowns`(LT_HIDES 대기, 비영속 D4) — 메모리에만 두고 세션 종결을 넘겨 이어진다(서버 재시작이면
+ *   사라진다).
  * - `stealthRng` — 부품의 `mrand`(wiring은 공격과 같은 `defaultCombatRng`)로 만들어 숨어·이동 은신 유지가 공유한다.
  * - `releaseStealth` — 해제 지점 명령(이동·대화·줍기·학습·공격·시전·도망)이 같은 참조를 쓴다.
  * - `releaseInvisibility`(#229) — 투명 해제 지점(공격 주문·디버프 4종·근접 공격)이 같은 참조를 쓴다. 은신 해제

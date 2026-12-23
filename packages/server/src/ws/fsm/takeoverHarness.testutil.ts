@@ -1,11 +1,13 @@
 import { vi } from 'vitest'
-import type { Character, ObjectInstance, RoomNode, ServerEvent } from 'shared'
+import type { Character, CreatureInstance, ObjectInstance, RoomNode, ServerEvent } from 'shared'
 import {
   createSeededAuthAdapter,
   SEED_ACCOUNT_ID,
   SEED_CHARACTER_ID,
 } from '../../auth/seedSessionAuth.testutil.js'
 import { createCombatRegistry, type CombatRegistry } from '../../combat/combatRegistry.js'
+import { createCombatTimerMemory } from '../../combat/combatTimerMemory.js'
+import { createCreatureLedgers } from '../../combat/creatureLedgers.js'
 import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
 import { createMarkObjectDeleted, OBJECTS_COLLECTION } from '../../save/markObjectDeleted.js'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
@@ -18,6 +20,7 @@ import {
 import { CHARACTERS_COLLECTION, createMarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import { makeRoom, makeRoomViewSources } from '../../world/roomFixtures.testutil.js'
 import { createConnectionContext, type ConnectionContext } from '../connection.js'
+import { createReleaseEnmityCleanup } from '../enmityLifecycleWiring.js'
 import { assembleLiveEntry, wrapLiveEntryWithCombat } from '../liveEntryWiring.js'
 import { createLiveSessionLifecycleAdapter } from '../liveSessionLifecycleAdapter.js'
 import { buildSessionLiveWorld } from '../liveWorldBinding.js'
@@ -90,8 +93,14 @@ function ownedItem(id: string, name: string): ObjectInstance {
   return makeObjectInstance({ _id: id, name, owner: { type: 'character', id: CHAR } })
 }
 
-export function createTakeoverHarness(): TakeoverHarness {
+export interface TakeoverHarnessOptions {
+  /** 옛 방에 둘 몬스터. 주면 종결의 적대 정리가 가짜 대신 실물로 돈다. */
+  readonly creatures?: readonly CreatureInstance[]
+}
+
+export function createTakeoverHarness({ creatures }: TakeoverHarnessOptions = {}): TakeoverHarness {
   const rooms = new Map([ROOM_OLD, ROOM_NEW].map((roomId) => [roomId, makeRoom({ roomId })]))
+  rooms.get(ROOM_OLD)?.creatures.push(...(creatures ?? []))
   const liveRegistry = createLiveCharacterRegistry()
   const combatRegistry = createCombatRegistry()
   const logger = { warn: vi.fn(), error: vi.fn() }
@@ -147,8 +156,11 @@ export function createTakeoverHarness(): TakeoverHarness {
     combatRegistry,
     now: () => NOW,
     logger,
-    clearEnmity: vi.fn(),
-    releaseStores: [],
+    clearEnmity:
+      creatures === undefined
+        ? vi.fn()
+        : createReleaseEnmityCleanup(rooms, createCreatureLedgers(), logger),
+    combatTimers: createCombatTimerMemory(),
   })
 
   let wallMs = 0

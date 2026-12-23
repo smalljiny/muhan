@@ -32,7 +32,7 @@ export type DoorUnlockDeps = Pick<
 export type DoorHandlerDeps = DoorUnlockDeps & {
   /** 굴림 seam — 시전 deps와 같은 인스턴스(프로덕션 `defaultCombatRng`). */
   readonly rng: CombatRng
-  /** 따기 대기(LT_PICKL, D5 비영속) — 라이브 월드 묶음이 1회 만들고 `entry.release`가 지운다. */
+  /** 따기 대기(LT_PICKL, D5 비영속) — 라이브 월드 묶음이 1회 만들고 세션 종결을 넘겨 이어진다. */
   readonly pickCooldowns: PickCooldowns
 }
 

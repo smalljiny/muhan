@@ -8,8 +8,8 @@ import { createHideCooldowns, type HideCooldowns } from './hideCooldowns.js'
  * (`nextAt = now + interval`) 하나를 characterId별로 든다 — 이라 같은 인터페이스·구현을 쓰고 인스턴스만 따로 둔다
  * (두 대기는 서로 독립이다).
  *
- * D8: 원본은 lasttime을 영속하지만 3초 대기라 라이브 전용으로 둔다. 세션 완전 종결(`entry.release`)이 `clear`로
- * 지운다. 스키마는 바꾸지 않는다.
+ * D8: 원본은 lasttime을 영속하지만 3초 대기라 메모리에만 둔다. 세션 종결을 넘겨 이어지고, 서버를 재시작하면
+ * 사라진다(#426). 스키마는 바꾸지 않는다.
  */
 export type ReadCooldowns = HideCooldowns
 

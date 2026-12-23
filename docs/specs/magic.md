@@ -227,7 +227,7 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
 
 플레이어가 해석되면 자기 자신 지목은 없음("그런 것은 여기에 존재하지 않습니다.")으로 처리하고(D15), 다른 플레이어는 `{kind: 'player', characterId}`로 돌려 PvP 게이트로 넘긴다(pvp-spell-debuff-opening). 이름 질의는 EUC-KR 바이트 길이가 2 미만이면 사람 후보를 없음으로 처리한다(magic1.c:1035, [name-matching.md](name-matching.md) §주문 대상 이름 질의 길이 경계). id 지목은 길이 검사가 없다. 미해석 사람도 없음이다. 사람 대상의 게이트·실행·통지는 아래 §공격 주문의 사람 대상을 따른다. id 리졸버는 이름 리졸버와 같은 가시성 게이트·후보 자격을 쓴다([name-matching.md](name-matching.md) §id 지목).
 
-**재시전 대기시간**(`spellCooldownSeconds`): CLERIC·MAGE·CARETAKER 3초, DM·SUB_DM 0초, 그 외(INVINCIBLE 포함) 5초(magic1.c:103-112). **`hit`·`self`·`restored`·`debuffed`(적용)·`buffed`에만** 걸고 `failed`·`mage-only`·반탄·면역·거부에는 걸지 않는다(`restored`는 §지원 주문 경로, `debuffed`는 §디버프 주문 경로, `buffed`는 §버프 주문 경로). 시각은 등록 전투상태의 `nextCastAt`에 두며 **영속하지 않는다**(D6) — 재접속하면 초기화된다.
+**재시전 대기시간**(`spellCooldownSeconds`): CLERIC·MAGE·CARETAKER 3초, DM·SUB_DM 0초, 그 외(INVINCIBLE 포함) 5초(magic1.c:103-112). **`hit`·`self`·`restored`·`debuffed`(적용)·`buffed`에만** 걸고 `failed`·`mage-only`·반탄·면역·거부에는 걸지 않는다(`restored`는 §지원 주문 경로, `debuffed`는 §디버프 주문 경로, `buffed`는 §버프 주문 경로). 시각은 등록 전투상태의 `nextCastAt`에 두며 **영속하지 않는다**(D6) — 다시 로그인하면 이어지고(#426) 서버를 다시 시작하면 사라진다.
 
 **반영 순서**: 라이브 엔트리 재조회(사망 seam이 엔트리를 교체했을 수 있다) → `applyVitals`(HP·MP) → (`hit`) `applyRealmGrowth`([magic-progression.md](magic-progression.md) §G3, D13) → (`hit`·`self`) `nextCastAt` 갱신 → `liveRegistry.register` → `refreshCombatState` → `markCharacterDirty` 1회. 와이어 형태·응답 순서는 [transport-protocol.md](transport-protocol.md)를 따른다.
 
@@ -405,7 +405,7 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
   | `drainExp` | `min(loss, 피해자 experience)` | 없음 | `experience -= loss`. 레벨은 바꾸지 않는다. 같은 양으로 무기 숙련과 마법 영역도 줄인다(`lowerProficiency`, 원본 `lower_prof`, [combat.md](combat.md) §무기 숙련의 하향) |
 
   문서가 바뀐 효과(실명·공포·봉합구·백치술)는 `liveRegistry.register` → `refreshCombatState`(PBLIND·PFEARS·PSILNC 합성) → `markCharacterDirty`로 반영한다. 혼동·이혼대법은 등록 전투상태 필드만 대입한다. 이혼대법 반탄의 MNOCHA 비트는 사람에게 SUICD와 겹치므로 포트는 의도적으로 사람 반탄 판정에서 뺀다(레벨만 본다, magic8.c:748-756).
-- **플레이어 매혹(PCHARM) 비저장(D12, 의도된 차이)**: 사람에게 이혼대법이 걸리면 PCHARM 비트가 아니라 전투상태의 `charmedUntil`(만료 절대 틱, 0 = 매혹 아님)과 시전자 `charmedPlayers`(characterId 목록)로 표현한다. 둘 다 `toCarry`로 재조립·사망 부활을 넘어 이어지고 저장하지 않는다. 원본 목록은 접속 단위(`Ply[fd].extr`)라 재접속하면 사라지고 PCHARM만 남는데 목록 없이는 거부가 일어나지 않으므로, 관측 차이는 만료 전 재접속 뒤 상태 표시뿐이고 표시(`*최면*`)는 범위 밖이다. 몬스터 이름 목록 `charmList`와 섞지 않는다. 거부 판정은 `isPlayerCharmRefused`(근접: [combat.md](combat.md) §근접 공격의 사람 대상, 공격 주문: 위 §공격 주문의 사람 대상)다.
+- **플레이어 매혹(PCHARM) 비저장(D12, 의도된 차이)**: 사람에게 이혼대법이 걸리면 PCHARM 비트가 아니라 전투상태의 `charmedUntil`(만료 절대 틱, 0 = 매혹 아님)과 시전자 `charmedPlayers`(characterId 목록)로 표현한다. 둘 다 `toCarry`로 재조립·사망 부활을 넘어 이어지고 저장하지 않는다. 원본 목록은 접속 단위(`Ply[fd].extr`)라 재접속하면 사라지고 PCHARM만 남는다. 포트도 다시 로그인하면 `charmedUntil`만 잇고 `charmedPlayers`는 비운다(#426). 서버를 다시 시작하면 둘 다 사라진다. 몬스터 이름 목록 `charmList`와 섞지 않는다. 거부 판정은 `isPlayerCharmRefused`(근접: [combat.md](combat.md) §근접 공격의 사람 대상, 공격 주문: 위 §공격 주문의 사람 대상)다.
 - **사람 대상 통지 순서**: 피해자 `magic:debuffReceived` → (문서가 바뀌었으면) `character:stats`, 관찰자 `magic:debuffObserved`(시전자·피해자 제외). 반탄은 시전자 `magic:cast{debuffed, resisted:true}`·피해자 `magic:debuffReceived{resisted:true}`·관찰자 `magic:debuffObserved{resisted:true}`다. spell_fail은 시전자에게만 알린다.
 - **범위 밖**: 자기 시전(`none`)과 사람 먼저 2종의 자기 지목은 미연결이다(D9). 이 절의 핸들러 순서는 CAST 경로이고, 아이템(scroll·wand·potion) 경로는 같은 실행기(`executeDebuffSpell`)를 공유한다(아래 §아이템 경로 (delivery) 분기). 투명(PINVIS) 해제는 혼동·실명·공포·봉합구가 오라클대로 하고(위 §투명 해제), 이혼대법·백치술은 오라클도 풀지 않는다.
 

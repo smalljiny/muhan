@@ -1,6 +1,7 @@
 import type { RoomNode, ServerEvent } from 'shared'
 import type { ObjectTemplateIndex } from '../items/objectTemplate.js'
 import { createCombatRegistry, type CombatRegistry } from '../combat/combatRegistry.js'
+import { createCombatTimerMemory } from '../combat/combatTimerMemory.js'
 import { createCreatureLedgers } from '../combat/creatureLedgers.js'
 import { defaultCombatRng } from '../combat/dice.js'
 import { createMarkCharacterDirty, type MarkCharacterDirty } from '../world/markCharacterDirty.js'
@@ -139,11 +140,11 @@ export interface LiveWorldWiring {
    */
   readonly hideDeps: HideHandlerDeps
   /**
-   * 두루마리 읽기 대기 저장소(LT_READS, #205 D8 라이브 전용) — 1회 만들어 아이템 사용 묶음과 진입 래퍼의
-   * `release`(세션 종결 시 삭제)가 같은 참조를 쓴다(#3).
+   * 두루마리 읽기 대기 저장소(LT_READS, #205 D8) — 1회 만들어 아이템 사용 묶음에 싣는다(#3). 메모리에만 두고
+   * 세션 종결을 넘겨 이어진다(서버 재시작이면 사라진다).
    */
   readonly readCooldowns: ReadCooldowns
-  /** 자물쇠 따기 대기 저장소(LT_PICKL, #272 D5 라이브 전용) — 문 명령 묶음과 `release`가 같은 참조를 쓴다(#3). */
+  /** 자물쇠 따기 대기 저장소(LT_PICKL, #272 D5) — 문 명령 묶음에 싣는다(#3). 읽기 대기처럼 종결을 넘겨 이어진다. */
   readonly pickCooldowns: PickCooldowns
   /** 방 번호 → 라이브 방 리졸버(그래프 조회 단일 인스턴스) — 상점 명령이 창고 방(`roomId + 1`)을 찾는다. */
   readonly resolveRoomById: (roomId: number) => RoomNode | undefined
@@ -188,7 +189,7 @@ export interface LiveWorldWiring {
    * 세션 종료(되쓰기 후 제거)가 같은 참조를 본다. 세 소비자가 갈리면 hp가 갈래마다 다르게 보인다.
    */
   readonly combatRegistry: CombatRegistry
-  /** 세션 종료 수명 어댑터(전투상태 되쓰기 → markCharacterDirty → release(적대 정리 → 점유 해제 → 전투상태 제거)). liveWorldBinding.entry.release와 같은 인스턴스를 배후에 둔다. */
+  /** 세션 종료 수명 어댑터(전투상태 되쓰기 → markCharacterDirty → release(적대 정리 → 점유 해제 → 남은 대기 기억 → 전투상태 제거)). liveWorldBinding.entry.release와 같은 인스턴스를 배후에 둔다. */
   readonly lifecyclePort: SessionLifecyclePort
   /**
    * characters 전체 문서 스냅샷 seam(bundle.markDirty를 1회 감싼 단일 인스턴스). moveDeps·lifecyclePort가
@@ -322,7 +323,7 @@ export function createLiveWorldWiring(
   }
 
   // 숨어·은신 조립(#247, hideWiring.ts) — 대기 저장소·굴림 seam(공격과 같은 mrand)·해제 헬퍼를 **1회씩** 만든다.
-  // 대기는 진입 래퍼의 `release`가 지우고, 굴림·해제 헬퍼는 이동 seam과 해제 지점 명령 deps가 같은 참조를 쓴다(#3).
+  // 대기는 메모리에만 두고 세션 종결을 넘겨 이어진다. 굴림·해제 헬퍼는 이동 seam과 해제 지점 명령 deps가 같은 참조를 쓴다(#3).
   const sharedParts = {
     liveRegistry: bundle.liveRegistry,
     combatRegistry,
@@ -344,7 +345,7 @@ export function createLiveWorldWiring(
     now: bundle.now,
     logger: bundle.logger,
     clearEnmity,
-    releaseStores: [hide.hideCooldowns, readCooldowns, pickCooldowns],
+    combatTimers: createCombatTimerMemory(),
   })
 
   // 방 스코프 플레이어 리졸버 — 위 이름·flags 리졸버를 감싸 **1회 생성**한다(#3의 확장). 지목 경로가 표시
