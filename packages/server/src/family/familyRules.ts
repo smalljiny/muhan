@@ -1,6 +1,7 @@
 import { FAMILY_LEAVE_FEE_MULTIPLIER, FAMILY_SUBSIDY_UNIT } from 'shared'
 import { isAddableAmount } from '../economy/moneyService.js'
 import type { Family, FamilyMembership } from '../repo/familyRepository.js'
+import { toShownBossName, toShownFamilyName } from './familyName.js'
 import type { FamilyStanding } from './familyReconcile.js'
 
 /**
@@ -11,12 +12,15 @@ import type { FamilyStanding } from './familyReconcile.js'
  * 거부 `kind`는 shared 패거리 문구 표의 키와 같다. 통과 `kind`는 그 표에 없는 이름이다.
  */
 
-/** 목록의 한 줄(J3·F1). 해체한 패거리도 싣고 두목 칸만 비운다. */
+/** 목록의 한 줄(J3·F1). 해체한 패거리도 싣고 두목 칸만 비운다. 두 이름은 보내는 이름이다. */
 export function familyEntry(family: Family): {
   readonly name: string
   readonly boss: string | null
 } {
-  return { name: family.name, boss: family.dissolved ? null : family.bossName }
+  return {
+    name: toShownFamilyName(family.name),
+    boss: family.dissolved ? null : toShownBossName(family.bossName),
+  }
 }
 
 type JoinRejection = { readonly kind: 'joinAlreadyMember' | 'joinAlreadyApplied' }

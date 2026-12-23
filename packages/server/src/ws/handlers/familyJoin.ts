@@ -1,5 +1,6 @@
 import { FAMILY_TEXT, type Character, type ClientCommand, type ServerEvent } from 'shared'
 import { setFamily } from '../../character/personalityFlags.js'
+import { toShownBossName, toShownFamilyName } from '../../family/familyName.js'
 import {
   familyEntry,
   judgeApply,
@@ -55,9 +56,9 @@ async function runJoinOpen(
   if (decision.kind !== 'open') return ruleRejected(FAMILY_TEXT[decision.kind], command.id)
   const stored = await deps.store.listFamilies()
   const families = stored.map((family) => {
-    const entry = familyEntry(family)
-    const bossOnline = entry.boss !== null && findOnlineBoss(deps, entry.boss) !== undefined
-    return { ...entry, bossOnline }
+    // 접속은 저장된 이름으로 본다 — 목록에 싣는 이름은 다듬은 값이다.
+    const bossOnline = !family.dissolved && findOnlineBoss(deps, family.bossName) !== undefined
+    return { ...familyEntry(family), bossOnline }
   })
   return { type: 'family:composing', step: 'join', families }
 }
@@ -74,7 +75,7 @@ async function runApply(
   const boss = family === null ? undefined : findOnlineBoss(deps, family.bossName)
   const decision = judgeApply({ actor: standing, family, bossOnline: boss !== undefined })
   if (decision.kind === 'joinBossOffline') {
-    return ruleRejected(FAMILY_TEXT.joinBossOffline(decision.bossName), command.id)
+    return ruleRejected(FAMILY_TEXT.joinBossOffline(toShownBossName(decision.bossName)), command.id)
   }
   if (decision.kind !== 'apply') return ruleRejected(FAMILY_TEXT[decision.kind], command.id)
 
@@ -88,7 +89,8 @@ async function runApply(
       notice: { kind: 'applicationReceived', name },
     })
   }
-  return { type: 'family:result', result: { kind: 'applied', family: decision.family.name } }
+  const appliedTo = toShownFamilyName(decision.family.name)
+  return { type: 'family:result', result: { kind: 'applied', family: appliedTo } }
 }
 
 /** 가입허가 대상과 판정 입력. */
@@ -211,7 +213,7 @@ function announceApproval(
   const { _id: targetId, name, gold } = joined.character
   sendIsolated(deps, bossId, { type: 'family:result', result: { kind: 'approved', name } })
   sendIsolated(deps, bossId, boss.stats)
-  announceFamily(deps, { kind: 'familyJoined', name, family: family.name })
+  announceFamily(deps, { kind: 'familyJoined', name, family: toShownFamilyName(family.name) })
   sendIsolated(deps, targetId, { type: 'family:notice', notice: { kind: 'joinApproved', gold } })
   sendIsolated(deps, targetId, joined.stats)
 }

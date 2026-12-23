@@ -1,4 +1,5 @@
 import { FAMILY_TEXT, type ClientCommand, type FamilyListingView, type ServerEvent } from 'shared'
+import { toShownFamilyName } from '../../family/familyName.js'
 import {
   familyEntry,
   judgeFamilyWho,
@@ -81,15 +82,17 @@ async function runWho(
       return ruleRejected(FAMILY_TEXT[decision.kind], command.id)
     case 'whoisNone':
       return ruleRejected(FAMILY_TEXT.whoisNone(name), command.id)
-    case 'whois':
-      return listing({ kind: 'whois', name, family: decision.family.name, status: decision.status })
+    case 'whois': {
+      const { family, status } = decision
+      return listing({ kind: 'whois', name, family: toShownFamilyName(family.name), status })
+    }
     case 'online': {
       const { family, status } = decision
       const connected = connectedPeople(deps)
       const ids = connected.map(({ id }) => id)
       const rows = await store.findMembershipsIn(family.id, ids)
       const people = [...onlineFamilyPeople(connected, rows)]
-      return listing({ kind: 'online', family: family.name, status, people })
+      return listing({ kind: 'online', family: toShownFamilyName(family.name), status, people })
     }
   }
 }
@@ -103,7 +106,8 @@ async function runMembers(
   const decision = judgeRoster(standing)
   if (decision.kind !== 'roster') return ruleRejected(FAMILY_TEXT[decision.kind], command.id)
   const { id, name } = decision.family
-  return listing({ kind: 'roster', family: name, members: [...(await deps.store.listRoster(id))] })
+  const members = [...(await deps.store.listRoster(id))]
+  return listing({ kind: 'roster', family: toShownFamilyName(name), members })
 }
 
 /** 모든패거리(F1) — 자격을 보지 않고 해체한 패거리까지 싣는다. */
