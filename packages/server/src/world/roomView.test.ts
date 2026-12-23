@@ -465,7 +465,7 @@ describe('RoomView 타입', () => {
 
 /**
  * 시야 게이트(스펙 §3.3 "투영기 안의 순서", D8·D9·D11) — 관찰자마다 `judgeSight`를 돌려 `clear`가 아니면
- * 점유자를 해석하지 않고 내용이 빈 가려진 뷰를 낸다. 방 어둠·`anyOccupantLit`은 투영기당 1회다.
+ * 점유자 이름을 해석하지 않고 내용이 빈 가려진 뷰를 낸다. 방 어둠·`anyOccupantLit`은 투영기당 1회다.
  */
 describe('createRoomViewProjector — 시야 게이트', () => {
   const NO_LIGHT: SightTraits = { race: 0, charClass: 0, hasLight: false }
@@ -522,11 +522,11 @@ describe('createRoomViewProjector — 시야 게이트', () => {
   })
 
   it.each([
-    ['dark', '', NO_LIGHT],
-    ['blind', BLIND_FLAGS, LIT],
+    ['dark', '', NO_LIGHT, ['me', 'a', 'b']],
+    ['blind', BLIND_FLAGS, LIT, ['me']],
   ] as const)(
-    '가려진(%s) 관찰자에 대해 이름과 점유자 flags를 읽지 않는다(관찰자 본인 flags만 읽는다)',
-    (obscured, observerFlags, traits) => {
+    '가려진(%s) 관찰자에 대해 이름을 읽지 않고, 점유자 flags는 dark의 빛 판정에만 한 번씩 읽는다',
+    (obscured, observerFlags, traits, flagReads) => {
       const resolveCharacterName = vi.fn(resolveAll)
       const resolveActorFlags = vi.fn((id: string) => (id === 'me' ? observerFlags : ''))
       const project = createRoomViewProjector(
@@ -540,7 +540,7 @@ describe('createRoomViewProjector — 시야 게이트', () => {
 
       expect(project('me').obscured).toBe(obscured)
       expect(resolveCharacterName).not.toHaveBeenCalled()
-      expect(resolveActorFlags.mock.calls.map(([id]) => id)).toEqual(['me'])
+      expect(resolveActorFlags.mock.calls.map(([id]) => id)).toEqual(flagReads)
     },
   )
 

@@ -100,7 +100,7 @@ function expectedSight(s: Scenario) {
   const character = (id: string) => characterOf(s, id)
   return judgeSight({
     observerFlags: character(s.observer).flags,
-    observer: character(s.observer).traits,
+    observerTraits: () => character(s.observer).traits,
     roomDark: isRoomDark(roomFlags(...s.darkBits), s.hour),
     anyOccupantLit: () => s.occupants.some((id) => character(id).traits.hasLight),
   })
