@@ -30,6 +30,12 @@
 
 거부 응답은 HTTP `{ error: 'forbidden_origin' | 'unauthenticated' }`이며 프로토콜 `error` 이벤트가 아니다(upgrade 전이라 소켓·프로토콜 계약 밖).
 
+검사 중 오류가 나면(예: 계정 문서 쓰기 실패) `500 internal_error`로 답한다. `buildApp`이 앱에 한 번 거는 오류 처리기(`packages/server/src/httpErrorHandler.ts`)가 맡으며, `/game`뿐 아니라 모든 HTTP 라우트에 적용된다.
+
+- 상태 400~499를 단 `Error`는 Fastify 기본 응답을 그대로 보낸다.
+- 그 밖의 오류와 `Error`가 아닌 값은 모두 상태 500과 고정 본문 `{ "error": "internal_error" }`로 답한다. 원래 오류의 문구·코드·스택은 응답에 없고 요청 로그에 error 수준으로만 남는다.
+- 이 오류는 정원을 차지하기 전에 나므로 반납할 자리가 없고, 원인이 사라지면 다음 접속이 성공한다.
+
 ### SessionAuthPort DIP (`packages/server/src/auth/`)
 
 `sessionAuthPort.ts`가 **소비자(server 게임 패키지) 담당** 인터페이스를 정의한다 — 메서드는 firebase-admin API가 아니라 게임 세션/계정 어휘로 표현한다(DIP: 추상화는 고수준 모듈 담당).
@@ -85,7 +91,7 @@ E3-1 컨텍스트에 `account: AccountIdentity | null`(게이트 확정 신원)�
 
 ### upgrade 인증 흐름
 
-브라우저가 `wss + Cookie(__session) + Origin`으로 upgrade를 요청하면, `preValidation` 훅이 (1) Origin allowlist 대조(없음·불일치 403), (2) `__session` 검증(없음·무효 401), (3) 정원 reserve(전역 초과 503·계정별 초과 429, E3 하드닝 #54)를 순서대로 돈다. 통과 시 `req.account`에 신원을 실어 소켓 핸들러가 `ctx.account`로 확정한다. `auth.gate.test.ts`가 거부 시 `wsConnections.size === 0`(HTTP status뿐 아니라 소켓 미개방)을 단언한다.
+브라우저가 `wss + Cookie(__session) + Origin`으로 upgrade를 요청하면, `preValidation` 훅이 (1) Origin allowlist 대조(없음·불일치 403), (2) `__session` 검증(없음·무효 401), (3) 정원 reserve(전역 초과 503·계정별 초과 429, E3 하드닝 #54)를 순서대로 돈다. 통과 시 `req.account`에 신원을 실어 소켓 핸들러가 `ctx.account`로 확정한다. `auth.gate.test.ts`가 거부 시 `wsConnections.size === 0`(HTTP status뿐 아니라 소켓 미개방)을 단언한다. 검사 중 난 오류의 응답은 `upgradeError.gate.test.ts`가 실제 서버로 확인한다.
 
 ### 세션 FSM 흐름
 
@@ -114,7 +120,7 @@ message 핸들러는 JSON 파싱 실패를 `bad_payload`로 우선 응답하고,
 - **인가**: `assertOwnership` collapse로 캐릭터 존재/소유 비공개, FSM은 generic `unauthorized` 메시지만 발생시킨다.
 - **입력 검증**: 프로토콜 스키마는 `strictObject` 판별 유니온(passthrough 없음), decider가 모든 값을 Zod 재검증. 자유 입력 문자열에 다층 길이 상한(`value` max 256, 이름 max 40).
 - **prototype pollution**: 쿠키 파서 예약 키 차단 + `Object.hasOwn` 가드.
-- **정보 미노출**: 에러 경로가 내부 상세를 노출하지 않음. 시드 자격증명은 프로덕션 빌드 제외.
+- **정보 미노출**: 에러 경로가 내부 상세를 노출하지 않음. 처리하지 못한 HTTP 오류는 앱의 오류 처리기가 고정 문구로 바꾼다. 시드 자격증명은 프로덕션 빌드 제외.
 - **프레임 상한**: E3-1 `maxPayload`(64KB)가 인바운드 프레임 크기를 서버측 강제.
 - **자원 고갈 방어**: E3 하드닝(#54)이 연결 정원(전역·계정별)과 아웃바운드 backpressure로 유효 쿠키 1개의 무제한 연결·무제한 송신 버퍼 누적을 차단([`ws-resource-guard.md`](ws-resource-guard.md)).
 
@@ -131,3 +137,13 @@ E3-1 `wsTestClient.testutil.ts`(실서버 포트 0 + 실 `ws` + `injectWS`)를 �
 - **실제 캐릭터 생성 규칙(스탯 롤·클래스/종족 코드 테이블 검증)은 E6/후속** — `create`는 최소 필드 다단만. class/race 범위 검증은 E5에서 `port/templates.js` 대조 후 확정.
 - **정원 게이트(동시 접속 상한)·per-connection rate limiting·아웃바운드 send backpressure는 하드닝 토픽(#54)** — 미진행 유휴 연결은 진행 데드라인이 방어하나, 인증 쿠키 1개로 무제한 연결·응답 큐 무제한 증가 같은 자원 고갈 방어는 이 토픽 밖 seam이다. 정원 게이트는 그 뒤 `gameAuthPreValidation.ts`의 세 번째 층으로 붙었다([`ws-resource-guard.md`](ws-resource-guard.md)).
 - **`WS_SESSION_DEADLINE_MS` 단발 타이머 모델** — #50(SchedulerClock 공유 모듈)·#51(heartbeat 소유권) 타이머 계층 정리와 일치하도록 타이머 주입 seam을 둔다.
+- **HTTP 오류 처리기가 가리지 못하는 오류** — 응답을 보내는 훅(`onSend`·`preSerialization`)이 던진 오류는 Fastify 기본 처리기로 넘어가 문구가 응답에 실릴 수 있다. 지금 서버에는 그런 훅이 없다. 상태 400~499를 단 외부 라이브러리 오류를 라우트가 그대로 던져도 문구가 나가므로, 그런 라우트는 오류를 직접 처리해야 한다.
+
+## Decisions
+
+| Decision | Rationale |
+|---|---|
+| 처리하지 못한 HTTP 오류는 앱의 오류 처리기 하나로 막는다 | 업그레이드 검사에서만 잡으면 나중에 더하는 HTTP 라우트가 같은 문제를 다시 만든다 |
+| 서버 오류의 상태는 500 하나로 모은다 | DB가 잠깐 끊긴 것인지 코드의 결함인지 처리기에서 가를 수 없다. 503은 정원 초과의 뜻으로 쓴다 |
+| 상태 400~499는 Fastify의 기본 응답을 둔다 | 요청이 왜 거부됐는지 알리는 문구이고 내부 정보가 아니다 |
+| 검사 중 난 DB 오류를 401로 답하지 않는다 | 유효한 세션을 가진 사람에게 다시 로그인하라고 알리는 셈이 되고 장애가 로그인 문제로 보인다 |
