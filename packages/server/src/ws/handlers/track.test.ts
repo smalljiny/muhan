@@ -252,6 +252,16 @@ describe('track — 실명(command4.c:908-911)', () => {
     expect(h.rng).toHaveBeenCalledTimes(0)
     expect(h.sent).not.toHaveBeenCalled()
   })
+
+  it('은신 해제가 엔트리를 돌려주지 않으면 처음 조회한 엔트리로 실명을 판정한다', () => {
+    const h = setupTrack({ character: blind })
+    h.releaseStealth.mockReturnValue(undefined)
+
+    expect(h.run()).toEqual([rejected(SEARCH_TRACK_TEXT.blindTrack)])
+    expect(h.releaseStealth).toHaveBeenCalledWith(ACTOR)
+    expect(h.remaining()).toBe(3)
+    expect(h.rng).toHaveBeenCalledTimes(0)
+  })
 })
 
 describe('track — 굴림·흔적(command4.c:912-925)', () => {
