@@ -2,9 +2,9 @@ import { z } from 'zod'
 import {
   commandIdSchema,
   correlationIdFieldSchema,
-  freeTextPayloadSchema,
   targetOrdinalPayloadSchema,
   CHARACTER_NAME_MAX,
+  CHAT_TEXT_MAX,
   COMMAND_TARGET_MAX,
 } from './payloads.js'
 import { clearOptionCommandSchema, setOptionCommandSchema } from './accountCommands.js'
@@ -304,8 +304,8 @@ function withTargetedItemUseRules<S extends z.ZodType<UsedItemFields & ItemCastT
  * client→server 명령 봉투 — 판별 유니온의 단일 출처.
  *
  * top-level `type` 리터럴로 명령을 판별한다(objectOwnerSchema 관용구와 동일). 각 variant는
- * 리터럴 discriminator를 둔 strictObject다. debug:echo는 자유 텍스트 payload building block의
- * shape를 새 strictObject에 spread해 재사용하되, 리터럴 discriminator·strict를 확실히 보존한다.
+ * 리터럴 discriminator를 둔 strictObject다. 공용 payload를 재사용할 때는 shape를 새 strictObject에
+ * spread해 리터럴 discriminator·strict를 확실히 보존한다.
  */
 export const clientCommandSchema = z.discriminatedUnion('type', [
   // 핸드셰이크 개시 — client가 자신이 아는 프로토콜 버전을 실어 보낸다.
@@ -313,10 +313,11 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     type: z.literal('system:ready'),
     protocolVersion: z.int(),
   }),
-  // 진단용 echo 요청 — text를 그대로 되돌려 받는다. id는 client가 응답을 짝짓는 상관 키.
+  // 진단용 echo 요청 — text를 그대로 되돌려 받는다. 이벤트와 함께 쓰는 freeTextPayloadSchema는 좁힐 수 없어
+  // 상한은 여기에만 둔다. id는 client가 응답을 짝짓는 상관 키.
   z.strictObject({
     type: z.literal('debug:echo'),
-    ...freeTextPayloadSchema.shape,
+    text: z.string().min(1).max(CHAT_TEXT_MAX),
     id: correlationIdFieldSchema,
   }),
   // 세션 prompt 응답 — promptId가 지목한 질문에 value로 답한다. id는 응답을 짝짓는 상관 키.
@@ -324,14 +325,14 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   // 각 prompt 핸들러(예: 캐릭터 이름 max 40)가 추가로 강제한다(다층 방어).
   z.strictObject({
     type: z.literal('session:reply'),
-    promptId: z.string().min(1),
+    promptId: commandIdSchema,
     value: z.string().min(1).max(256),
     id: correlationIdFieldSchema,
   }),
   // 캐릭터 선택 — characterId로 입장할 캐릭터를 지목한다. id는 응답을 짝짓는 상관 키.
   z.strictObject({
     type: z.literal('session:selectCharacter'),
-    characterId: z.string().min(1),
+    characterId: commandIdSchema,
     id: correlationIdFieldSchema,
   }),
   // 채팅·감정표현·전역·개인 채팅 명령 — 규칙은 chatCommands.ts 머리말이 담당한다.
@@ -491,8 +492,8 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   // 거부 시 error 이벤트가 이 id를 correlationId로 반향한다.
   //
   // target·ordinal 형태와 그 상한 근거는 payloads.ts의 targetOrdinalPayloadSchema가 담당한다.
-  // 그 블록을 spread해 리터럴 상한이 명령마다 흩어지는 것을 막는다(debug:echo가 freeTextPayloadSchema를
-  // spread하는 관용구와 같다 — 리터럴 discriminator와 strict는 새 strictObject가 그대로 보존한다).
+  // 그 블록을 spread해 리터럴 상한이 명령마다 흩어지는 것을 막는다(리터럴 discriminator와 strict는 새
+  // strictObject가 그대로 보존한다).
   z.strictObject({
     type: z.literal('progress:study'),
     ...targetOrdinalPayloadSchema.shape,

@@ -26,7 +26,7 @@ const characterName = z.string().min(1).max(CHARACTER_NAME_MAX)
 // 자유채팅 — 채널로 발화 대상 범위를 지목한다. text는 발화 내용. id는 상관 키.
 // 잡담(broadcast)은 chat:global로 옮겼다 — 옛 경로를 남기면 게이트 없는 우회로가 된다(D1). pose는 표현이다.
 // text는 freeTextPayloadSchema를 spread하지 않고 직접 선언한다 — 채널 전파 대상이라 CHAT_TEXT_MAX
-// 상한을 둬야 하는데, spread한 building block의 text는 상한이 없다(debug:echo는 fan-out이 아니라 상한 없이 유지).
+// 상한을 둬야 하는데, spread한 building block의 text는 이벤트도 써서 상한이 없다.
 export const chatMessageCommandSchema = z.strictObject({
   type: z.literal('chat:message'),
   channel: z.enum(['say', 'yell', 'pose']),

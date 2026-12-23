@@ -1,12 +1,13 @@
 // 입력란 핵심 동사 해석 property(command-line-core-verbs) — 핵심 동사를 마지막 단어로 둔 임의 문장에서
 // 던지지 않고, 만든 명령은 늘 클라이언트 명령 스키마를 통과한다. 이동(move) 문장은 로컬 거부 없이
 // direction 1~32자의 world:move가 된다. 인자 있는 동사(공격·주문·배워/연마)의 거부 문구는
-// CORE_VERB_LOCAL_REJECT 값 안에 있다. 인자 없는 동사(수련·도망·숨어/숨겨·잠력격발·소지품)는 거부가 없다.
+// CORE_VERB_LOCAL_REJECT 값 안에 있다. 인자 없는 동사(수련·도망·숨어/숨겨·잠력격발·소지품)는 거부가 없다 —
+// passthrough가 될 숨어/숨겨 줄이 echo 상한을 넘을 때만 긴 줄 거부가 난다(alias-followups 스펙 §3.2).
 import fc from 'fast-check'
-import { clientCommandSchema } from 'shared/protocol'
+import { CHAT_TEXT_MAX, clientCommandSchema } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'
 
-import { interpretCommandLine } from './interpretCommandLine.js'
+import { COMMAND_LINE_TOO_LONG_TEXT, interpretCommandLine } from './interpretCommandLine.js'
 import { CORE_VERB_LOCAL_REJECT } from './interpretCoreVerbCommand.js'
 import { ORACLE_VERB_TABLE } from './oracleVerbTable.js'
 
@@ -91,11 +92,10 @@ describe('interpretCommandLine core verb properties', () => {
     )
   })
 
-  it('수련·도망·숨어/숨겨·잠력격발·소지품 문장은 던지지 않고 거부가 없으며, 명령은 스키마를 통과한다', () => {
+  it('수련·도망·숨어/숨겨·잠력격발·소지품 문장은 던지지 않고 거부는 긴 숨어/숨겨 줄뿐이며, 명령은 스키마를 통과한다', () => {
     fc.assert(
       fc.property(sentenceOf(NO_ARG_VERBS), ([line, verb]) => {
         const result = interpretCommandLine(line)
-        expect(result.kind).not.toBe('reject')
         if (result.kind === 'command') {
           expect(clientCommandSchema.safeParse(result.command).success).toBe(true)
           expect([
@@ -106,8 +106,13 @@ describe('interpretCommandLine core verb properties', () => {
             'inventory:list',
           ]).toContain(result.command.type)
         } else {
-          // passthrough는 인자 있는 숨어/숨겨(물건 숨기기 미이식, D8)뿐이다.
+          // 명령이 아닌 것은 인자 있는 숨어/숨겨(물건 숨기기 미이식, D8)뿐이고, 상한을 넘을 때만 거부다.
           expect(HIDE_VERBS.has(verb)).toBe(true)
+          expect(result).toStrictEqual(
+            line.length > CHAT_TEXT_MAX
+              ? { kind: 'reject', message: COMMAND_LINE_TOO_LONG_TEXT }
+              : { kind: 'passthrough' },
+          )
         }
       }),
       { numRuns: 2000 },
