@@ -18,15 +18,16 @@
 | 파일 | 패키지 | 역할 |
 |---|---|---|
 | `naming/legacyByteWidth.ts` | shared | 원본 바이트 폭 `legacyByteWidth`(ASCII 1, 그 밖 2)와 글자 경계 절단 `truncateLegacyBytes` — 모든 바이트 상한의 단일 출처 |
-| `protocol/aliasCommands.ts` | shared | 명령 스키마 3종, 저장 엔트리 `aliasEntrySchema`(이름은 구조·길이만, 본문은 길이만)와 여기에 금지 문자 거부를 더한 정의 규칙 `aliasNameSchema`·`aliasBodySchema`, 상한 상수, 원문 문구 `ALIAS_TEXT`(서버 거부·클라이언트 로컬 거부·표시가 함께 쓴다) |
+| `protocol/aliasCommands.ts` | shared | 명령 스키마 3종, 저장 엔트리 `aliasEntrySchema`(이름은 구조·길이만, 본문은 길이만)와 여기에 금지 문자 거부를 더한 정의 규칙 `aliasNameSchema`·`aliasBodySchema`, 상한 상수, 목록의 이름 칸 폭 `ALIAS_LIST_NAME_WIDTH`(`alias.c:170`, `ALIAS_NAME_MAX_BYTES`와 같은 14), 원문 문구만 담는 `ALIAS_TEXT`(서버 거부·클라이언트 로컬 거부·표시가 함께 쓴다) |
 | `protocol/aliasEvents.ts` | shared | `alias:table` 이벤트 스키마 |
 | `schema/character.ts` | shared | `aliases` 선택 필드(`alias:table`과 같은 `aliasEntrySchema`를 쓴다) |
 | `ws/handlers/aliases.ts` | server | `createAliasHandler(deps: OptionsHandlerDeps)` — `type`으로 목록·정의·삭제를 나누고 확정한다 |
+| `ws/commitLiveCharacter.ts` | server | 캐릭터 확정 `commitLiveCharacter(deps, live, character)` — 새 문서를 담은 라이브 엔트리를 `register`한 뒤 `markCharacterDirty`를 한 번 부른다. 줄임말·설정·칭호/묘사 핸들러와 자기 강화 기술·잠력격발의 실패 처리가 함께 쓴다. 전투상태를 다시 조립해야 하는 변경은 `commitRefreshedCharacter`를 쓴다 |
 | `ws/router.ts` | server | 기존 `deps.options` 블록에 세 명령 등록(새 deps 없음) |
 | `world/markCharacterDirty.ts` | server | 스냅샷에서 `aliases` 배열과 엔트리를 새 참조로 복사 |
 | `commandLine/interpretAliasCommand.ts` | client | `줄`·`줄임말` 해석 — 갈래·이름·본문 추출, 로컬 거부 |
 | `commandLine/expandAlias.ts` | client | 순수 치환 — 이름 일치 → `$` 치환 → 255바이트 절단 → `;` 분할 |
-| `commandLine/commandQueue.ts` | client | 순수 대기열 상태(`enqueueTyped`·`takeNext`), 간격 상수 `ALIAS_SEGMENT_INTERVAL_MS = 100` |
+| `commandLine/commandQueue.ts` | client | 순수 대기열 상태(`enqueueTyped`·`takeNext`·`isTypedQueueFull`), 간격 상수 `ALIAS_SEGMENT_INTERVAL_MS = 100`, 기다리는 사용자 줄의 상한 `COMMAND_QUEUE_TYPED_MAX = 20`과 그 문구 `COMMAND_QUEUE_FULL_TEXT` |
 | `commandLine/useCommandQueue.ts` | client | 대기열에 타이머를 붙인 훅. `App.tsx`가 입력란 제출에만 쓴다 |
 | `transport/aliasState.ts` | client | `alias:table` → 스냅샷 `aliases` 교체 |
 | `components/describeAliasEvent.ts` | client | 목록·설정·삭제 결과 문구 |
@@ -41,8 +42,9 @@
 | `ALIAS_BODY_MAX` | 256자 | `Alias_Cmd.process[256]` | 클라이언트 로컬 거부 + 스키마 |
 | `ALIAS_EXPANDED_MAX_BYTES` | 255 | `alias.c:295,299` | `expandAlias` |
 | `ALIAS_SEGMENT_MAX` | 64 | `mextern.h:92` MAX_ALIAS_BUF | `expandAlias` |
+| `COMMAND_QUEUE_TYPED_MAX` | 20줄 | 없음(포트 규칙) | `useCommandQueue` |
 
-바이트 상한은 모두 원본 바이트 폭으로 잰다. 한글 이름은 7자, ASCII 이름은 14자까지다. 클라이언트 `components/legacyPad.ts`의 `legacyWidth`와 같은 규칙이며, property 테스트가 두 함수가 같음을 고정한다.
+바이트 상한은 모두 원본 바이트 폭으로 잰다. 한글 이름은 7자, ASCII 이름은 14자까지다. 클라이언트의 칸 맞춤(`components/legacyPad.ts`)도 shared `legacyByteWidth`로 폭을 잰다.
 
 ### 와이어 계약
 
@@ -67,7 +69,7 @@
 - 저장된 본문에 금지 문자가 있어도 고치지 않고 `alias:table`에 그대로 싣는다. 본인만 보는 값이고, 고치면 사용자가 저장한 명령이 말없이 달라진다. 펼친 줄은 직접 친 줄과 같은 검증을 거친다. 다른 사람에게 보내는 글은 서버가 정규화하거나 거부하고 대상 이름은 찾는 데만 쓰므로, 금지 문자가 다른 사람에게 전달되지 않는다.
 - 본문 금지 문자를 늘리는 변경은 `PROTOCOL_VERSION`을 올려야 한다. `alias:define`을 비롯해 같은 집합을 쓰는 명령·이벤트가 좁아져, 예를 들어 구버전 클라이언트가 보낸 정의를 신버전 서버가 거부하기 때문이다.
 - `snapshotCharacter`는 값이 있으면 배열과 각 엔트리를 새 참조로 복사한다. 핸들러는 늘 새 배열로 바꾸지만 복사 계약은 쓰기 방식과 무관하게 지킨다.
-- 확정은 라이브 `register` → `markCharacterDirty` 1회다([`save-policy.md`](save-policy.md)). 원본은 정의·삭제마다 별도 파일 `PLAYERPATH/alias/<이름>`을 즉시 다시 썼다.
+- 확정은 `commitLiveCharacter`의 라이브 `register` → `markCharacterDirty` 1회다([`save-policy.md`](save-policy.md)). 원본은 정의·삭제마다 별도 파일 `PLAYERPATH/alias/<이름>`을 즉시 다시 썼다.
 - 캐릭터 soft-delete는 문서째 남지만 같은 이름 새 캐릭터는 새 문서라 빈 목록으로 시작한다(원본 자살 때 파일을 `suic/`로 옮기던 것과 같은 결과).
 
 **되돌림 절차**: 이 기능을 되돌린 빌드의 `characterSchema`(strictObject)와 `characterPatchSchema`는 모르는 키 `aliases`를 거부한다. 모르는 키를 무시하는 로드 경로가 없으므로, `aliases`가 저장된 캐릭터는 로드에 실패한다. 되돌린 빌드를 배포하기 **전에** 필드를 지운다.
@@ -156,9 +158,12 @@ SOV 예시: `줄` → 목록, `공 $1 때려 줄` → 이름 `공`·본문 `$1 �
 | 펼친 조각 | 줄임말 검사를 건너뛰고 그대로 실행한다. 자기참조·상호참조 무한 루프가 구조적으로 없다 |
 | 간격 | 한 칸을 처리한 뒤 대기열이 남으면 `ALIAS_SEGMENT_INTERVAL_MS`(100ms) 뒤에 다음 칸을 처리한다 |
 | 조각 0개 | 일치했지만 조각이 없으면(본문이 `;`뿐 등) 사용자 줄만 소비하고 아무것도 보내지 않는다. 뒤에 기다리는 줄이 있으면 한 간격 뒤에 처리한다 |
+| 상한 | 차례를 기다리는 사용자 줄은 `COMMAND_QUEUE_TYPED_MAX`(20)개까지다. 펼친 조각은 세지 않는다. 가득 찼을 때 친 줄은 받지 않으므로 로그와 이전 명령에도 남지 않고, 오류 배너에 "기다리는 명령이 너무 많습니다. 잠시 후 다시 하세요."가 보인다. 먼저 친 줄은 밀어내지 않는다. 다음 사용자 줄은 앞 조각이 다 나간 뒤에야 펼쳐지므로 대기열은 20 + 63칸을 넘지 않는다 |
 | 비우기 | 연결 상태가 `ready`가 아니게 되거나 세션 단계가 `entered`·`resumed`를 벗어나면 남은 줄과 타이머를 버린다. 다시 들어와도 되살리지 않는다. 비활성 중 들어온 줄은 받지 않는다 |
 
 **OQ10 — 대기 사용자 줄의 실행 시점**: 펼친 조각 실행 중 친 줄은 마지막 조각 실행 뒤 한 간격(100ms)에 실행한다. 대기열이 빈 뒤에 친 줄은 즉시 실행한다. 3조각 줄임말이면 조각은 t=0·100·200에 실행되고, t=50에 친 줄은 t=300, t=250에 친 줄은 t=250에 실행된다. 원본 `handle_commands`(`io.c:771-781`)는 대기열 칸마다 입력 읽기를 건너뛰고, 대기열이 빈 다음 루프 바퀴에서야 사용자 입력을 읽었다.
+
+**상한 배너의 한계**: 배너는 `rejectLocally`의 `rule_rejected`라 다른 명령 거부와 수명이 같다. 넘친 뒤에도 앞서 기다리던 줄이 계속 나가므로, 그 명령이 성공하면 배너가 곧 지워질 수 있다.
 
 간격 100ms는 인바운드 유량 기본 리필률(초당 10)과 같아 긴 줄임말도 버스트 토큰을 소모하지 않는다([`ws-rate-limit.md`](ws-rate-limit.md)). 원본 루프 주기(75ms, 초당 약 13줄)에 가깝다.
 
@@ -202,6 +207,10 @@ SOV 예시: `줄` → 목록, `공 $1 때려 줄` → 이름 `공`·본문 `$1 �
 | D20 서버 deps | 기존 `OptionsHandlerDeps`(`liveRegistry`·`markCharacterDirty`)를 받아 `deps.options` 블록에 등록한다 | 필요한 seam이 같다. 와이어링 파일을 건드리지 않는다 |
 | 핸들러 형태 | 팩토리 `createAliasHandler` 하나가 `type`으로 세 갈래를 나누고 같은 인스턴스를 세 type에 등록한다 | 채팅 핸들러가 두 type을 공유하는 선례가 있다 |
 | 대기열 위치 | 훅 `useCommandQueue`에 두고 `App.tsx`는 훅 호출만 한다 | 가짜 시계 테스트를 App 없이 하고 `App.tsx` 증가를 줄인다 |
+| 대기열 상한 (#338) | 기다리는 사용자 줄만 20개까지 받고 펼친 조각은 세지 않는다 | 조각까지 세면 64조각 줄임말이 혼자 상한을 채운다. 손으로 6초 안에 20줄을 넘기는 일은 드물고, 붙여 넣기나 매크로만 막힌다 |
+| 넘친 줄 처리 (#338) | 새 줄을 버리고 알린다. 가장 오래된 줄을 밀어내지 않는다 | 먼저 친 명령이 조용히 사라지면 결과를 예측할 수 없다 |
+| 확정 함수의 범위 (#338) | `commitLiveCharacter`는 다섯 핸들러(`aliases`·`options`·`titleDescription`·`selfBuff`·`upDmg`)만 쓴다 | 다른 핸들러는 물건 저장이나 통지와의 순서가 저마다 뜻을 갖는다. 같은 두 줄이라는 이유로 바꾸면 순서를 읽기 어려워진다 |
+| 와이어 필드 상한의 범위 (#338) | `debug:echo`·`session:reply`·`session:selectCharacter`의 명령 필드만 좁히고 이벤트는 좁히지 않는다 | 이벤트 값은 서버가 만든다. 좁히면 클라이언트가 프레임을 버릴 위험만 생긴다 |
 | `줄`·`줄임말` 가림 (OQ3) | 원본대로 허용한다 | 원본 `alias_cmd`가 명령표보다 먼저 비교한다. 두 이름을 모두 정의해도 접두 `줄임`(예: `공 줄임`)은 줄임말 이름과 완전 일치하지 않아 `ply_aliases`로 가므로 스스로 지울 수 있다 |
 | 대문자 동사 (OQ4) | 펼친 조각도 토크나이저가 ASCII 소문자화한다 | 원본은 펼친 줄을 소문자화하지 않아 ASCII 대문자 동사가 명령표에 맞지 않는 결함이 있으나 재현 이득이 없다 |
 | 원본 데이터 (OQ5) | 마이그레이션 없음 | 저장소에 `alias/` 데이터가 없고 포트는 플레이어 세이브를 가져오지 않는다 |

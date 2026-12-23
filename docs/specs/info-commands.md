@@ -41,7 +41,7 @@
 | `components/describeInfoEvent.ts` | client | 결과 이벤트의 로그 문구, look·`info:observed`·who·whois·health·info는 위임 |
 | `components/describeLookEvent.ts` | client | 봐 결과와 관찰 통지의 원문 문구 |
 | `components/describeWhoEvent.ts` | client | 누구·사용자검색 결과의 원본 열 배치 문구 |
-| `components/legacyPad.ts` | client | EUC-KR 바이트 폭 `legacyWidth`·`padLegacy`, `%-N.Ns` 자르기 `truncLegacy` |
+| `components/legacyPad.ts` | client | EUC-KR 바이트 폭으로 칸을 채우는 `padLegacy`·`padLegacyStart`. 폭 `legacyByteWidth`와 `%-N.Ns` 자르기 `truncateLegacyBytes`는 shared `naming/legacyByteWidth.ts`에 있다 |
 | `components/GameLogRow.tsx` | client | pre-wrap 보존, 체력 막대 줄의 색 단계 클래스·인라인 색 |
 
 `infoDeps.ts`와 핸들러는 라우터를 import하지 않는다(순환 방지). 조립은 `commandRegistryDeps.ts`의 `buildGameCommandDeps`가 `assembleInfoDeps(wiring.castDeps, wiring.moveDeps.tryMoveDeps.currentHour, wiring.resolveRoomById)` 한 줄로 하고, `liveWorldWiring.ts`는 바꾸지 않는다(스펙 D4).
@@ -300,7 +300,7 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 - `info:observed`는 transient 오류를 해제하지 않고(`errorLifetime.ts` `false`) 전투 탭 대상이 아니다(`combatLogFilter.ts` `false`).
 ### 문구 — 누구·사용자검색 (`describeWhoEvent`)
 
-결과 한 건을 줄 배열을 `\n`으로 이은 한 행으로 그린다(W7). 열 폭은 EUC-KR 바이트(`legacyWidth`, 한글 2바이트)로 세고, 직업 `%-4.4s`는 `truncLegacy`로 4바이트까지 자른 뒤 `padLegacy`로 채운다 — "권법가"→"권법", "운영자"→"운영". 폭을 넘기는 글자는 반쪽으로 자르지 않고 통째로 버린다(W6). 원본 줄 끝 공백(`]  `·`%-32s` 채움)은 지우지 않는다. 직업·종족은 shared 카탈로그(`classLabel`·`raceLabel`)로 고르고 범위 밖 코드는 `?`다. 칭호는 `displayTitle`이 그린다. 고른 칭호가 있으면 그것을, 없으면 직업·레벨 칭호(`levelTitle`, 범위 밖 직업은 빈 문자열)를 쓴다. 직업·레벨 칭호의 단계는 `min(7, trunc((trunc((level+3)/4)−1)/3))`(player.c:958-960)다.
+결과 한 건을 줄 배열을 `\n`으로 이은 한 행으로 그린다(W7). 열 폭은 EUC-KR 바이트(`legacyByteWidth`, 한글 2바이트)로 세고, 직업 `%-4.4s`는 `truncateLegacyBytes`로 4바이트까지 자른 뒤 `padLegacy`로 채운다 — "권법가"→"권법", "운영자"→"운영". 폭을 넘기는 글자는 반쪽으로 자르지 않고 통째로 버린다(W6). 원본 줄 끝 공백(`]  `·`%-32s` 채움)은 지우지 않는다. 직업·종족은 shared 카탈로그(`classLabel`·`raceLabel`)로 고르고 범위 밖 코드는 `?`다. 칭호는 `displayTitle`이 그린다. 고른 칭호가 있으면 그것을, 없으면 직업·레벨 칭호(`levelTitle`, 범위 밖 직업은 빈 문자열)를 쓴다. 직업·레벨 칭호의 단계는 `min(7, trunc((trunc((level+3)/4)−1)/3))`(player.c:958-960)다.
 
 - **상세**(`wide`, c5:422-487): 머리줄 `%-13s     레벨  %-4s %-8s %-6s %-32s`(사용자·직업·종족·패거리·칭호), 구분선 `-`×70, 행 `{이름 %-13s}{(*)|공백3} [{레벨} ] {직업 %-4.4s} {종족 %-8s} {패거리} {칭호}`. 레벨은 100 미만이면 앞에 공백 하나와 `%02d`(`[ 05 ]`), 이상이면 `[100 ]`. 패거리는 `familyName` 앞 4바이트를 `[%-4.4s]`로 그리고, null이면 `[중립]`이다(W5).
 - **압축**(`compact`, c5:390-414): 머리줄 `%-14s    [레벨 직업]  %-14s    [레벨 직업]`(두 자리 모두 `사용자`), 구분선 `-`×60, 칸 `{이름 %-14s}{(*)|공백3} [{레벨}  {직업 %-4.4s}]  `을 두 칸마다 한 줄로 묶는다. 홀수면 마지막 줄에 한 칸만 둔다.
@@ -362,7 +362,7 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 | W3 정렬 | 레지스트리 삽입 순(진입 순) | 스펙 D3. 원본 fd 슬롯 순의 가장 가까운 근사다 |
 | W4 나이 열 | 싣지 않고 머리줄·행에서 뺀다 | 스펙 D4. 누적 접속 시간 필드는 [`play-time-age.md`](play-time-age.md)에 있고 표시는 후속이다 |
 | W5 패거리 열 | 해소 | 패거리 표가 생겨 원본처럼 이름을 그린다([`family-guild.md`](family-guild.md)) |
-| W6 바이트 자르기의 반쪽 글자 | `truncLegacy`는 폭을 넘기는 글자를 통째로 버리고 `padLegacy`가 채운다 | 계획 P6. 원본 `%-4.4s`는 EUC-KR 2바이트 글자 중간을 자를 수 있지만 깨진 바이트는 웹에서 그릴 수 없다 |
+| W6 바이트 자르기의 반쪽 글자 | `truncateLegacyBytes`는 폭을 넘기는 글자를 통째로 버리고 `padLegacy`가 채운다 | 계획 P6. 원본 `%-4.4s`는 EUC-KR 2바이트 글자 중간을 자를 수 있지만 깨진 바이트는 웹에서 그릴 수 없다 |
 | W7 문구 생성 위치·행 조립 | 서버는 정수 코드만, 클라이언트가 shared 카탈로그로 그려 줄 배열을 `\n`으로 이은 한 행으로 만든다 | 스펙 D6, 계획 P7. "문구는 클라이언트" 원칙과 이벤트 한 건 = 로그 한 행(P4) |
 | W8 사용자검색 거부 판정 | 빈 target 검사를 먼저 하고, 이름 없음·대상 PDMINV·관찰자 PBLIND·숨김은 같은 문구 하나로 거부 | 계획 P3. 원본 c5:512가 인자 검사를 먼저 하고 c5:520-521의 네 조건은 같은 문구다 |
 | W9 이름 비교 | ASCII A-Z만 접은 완전 일치, 첫 일치 | 계획 P4. 토크나이저 `lowercizeAscii`와 같은 범위다 |
