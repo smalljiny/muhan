@@ -5,6 +5,7 @@ import type { BankCommand, Character, ObjectInstance, ServerEvent } from 'shared
 import { intInRangeArb } from 'shared/property/arbitraries.testutil'
 import { makeObjectInstance } from '../items/objectFixtures.testutil.js'
 import { MONEY } from '../items/taxonomy.js'
+import { expectAllSeen } from '../property/expectAllSeen.testutil.js'
 import { createMongoTestDb, type MongoTestDb } from '../repo/mongoTestDb.testutil.js'
 import { createMarkObjectDeleted } from '../save/markObjectDeleted.js'
 import { createMarkObjectDirty } from '../save/markObjectDirty.js'
@@ -53,8 +54,8 @@ import { BANK_SLOT_LIMIT, loadBankVault } from './bankVault.js'
  * 비-vacuity: 이번 실행 전체에서 보관 성공·받아 성공(단일·`모두`)·금화 가산·slot 한도 거부가 각각 1회 이상
  * 나왔다. 카운터마다 경로를 확실히 밟는 지정 시나리오(`EXAMPLES`)를 fast-check `examples`로 먼저 실행해 모든
  * seed에서 ≥ 1을 보장한다(무작위 표본 확률에 기대지 않는다). seed는 `resolvePropertySeed()`로 정해
- * `fc.assert`에 넘기고 비-vacuity 실패 메시지에 `<카운터> seed=<n>`으로 남긴다. 재현:
- * `FC_SEED=<n> pnpm --filter server exec vitest run <file>`.
+ * `fc.assert`에 넘기고 비-vacuity 실패 메시지에 `<빠진 카운터, …> seed=<n>`으로 남긴다.
+ * 재현: `FC_SEED=<n> pnpm --filter server exec vitest run <file>`.
  *
  * 재현성 한계: tick은 flush 발사 뒤 실제 write 완료를 기다리지 않는다(macrotask 1회만 양보). 불변식은
  * write와 다음 명령의 interleaving과 무관해야 한다.
@@ -154,7 +155,8 @@ const EXAMPLES: ReadonlyArray<[Scenario]> = [
 ]
 
 /** 한 번의 `fc.assert` 전체에서 센 관측 카운터 — 비-vacuity 단언용. */
-interface Stats {
+// interface에는 색인 서명이 없어 `expectAllSeen`의 Record 인자로 넘길 수 없으므로 type으로 둔다.
+type Stats = {
   storeOk: number
   retrieveOk: number
   retrieveAllOk: number
@@ -472,9 +474,7 @@ describe('은행 물품 보존 property (real replset)', () => {
     )
 
     // 비-vacuity — 보관·받아(단일·모두) 성공, 금화 가산, slot 한도 거부가 이번 실행에서 실제로 나왔다.
-    // 메시지에 카운터 이름과 seed를 남겨 `FC_SEED`로 재현할 수 있게 한다.
-    for (const [name, count] of Object.entries(stats)) {
-      expect(count, `${name} seed=${String(seed)}`).toBeGreaterThanOrEqual(1)
-    }
+    // 메시지에 빠진 카운터 이름 전부와 seed를 남겨 `FC_SEED`로 재현할 수 있게 한다.
+    expectAllSeen(stats, seed)
   }, 180_000)
 })

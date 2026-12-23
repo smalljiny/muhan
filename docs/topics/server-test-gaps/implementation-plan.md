@@ -80,20 +80,21 @@ git diff --name-only "$MB" -- data packages | grep -vE '\.(test|testutil)\.ts$'
   Refs #325
   ```
 
-### [ ] Story 2: 근접 기술 규칙 테스트를 나눈다
+### [x] Story 2: 근접 기술 규칙 테스트를 나눈다
 
 - **Type**: refactor
 - **Goal**: 순수 규칙 테스트 파일이 모두 400줄 미만이고 사례는 그대로다(G3, 스펙 §3.3).
 - **Tasks**:
-  - [ ] T2.1 — Record the test names before splitting
+  - [x] T2.1 — Record the test names before splitting
     - 나누기 전에 `pnpm --filter server exec vitest list src/combat/meleeSkill.test.ts src/combat/meleeSkillRules.test.ts`의 출력을 로컬 폴더에 남긴다.
-  - [ ] T2.2 — Split both files by describe block
+  - [x] T2.2 — Split both files by describe block
     - 스펙 §3.3 표대로 `describe` 블록을 통째로 옮긴다. 도우미는 스펙 §3.3대로 쓰는 파일에 두고 공용 파일을 만들지 않는다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] 나눈 다섯 파일의 `vitest list` 출력에서 파일 경로를 지우고 정렬한 것이 T2.1의 것과 같다(`diff` exit 0)
-  - [ ] `wc -l packages/server/src/combat/meleeSkill.test.ts packages/server/src/combat/meleeSkill.damage.test.ts packages/server/src/combat/meleeSkill.property.test.ts packages/server/src/combat/meleeSkillRules.test.ts packages/server/src/combat/meleeSkillRules.text.test.ts`에서 파일마다 400 미만이다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] 나눈 다섯 파일의 `vitest list` 출력에서 파일 경로를 지우고 정렬한 것이 T2.1의 것과 같다(`diff` exit 0)
+  - [x] `wc -l packages/server/src/combat/meleeSkill.test.ts packages/server/src/combat/meleeSkill.damage.test.ts packages/server/src/combat/meleeSkill.property.test.ts packages/server/src/combat/meleeSkillRules.test.ts packages/server/src/combat/meleeSkillRules.text.test.ts`에서 파일마다 400 미만이다
+  - [x] P-F·P-L 통과
+- **Done**: c5cdd0c85fae3a45c20f3cc87e4738c22e30d4f3
 - **Commit**: `test(server): 근접 기술 규칙 테스트를 주제별 파일로 나눈다`
   ```
   새 파일의 줄 수 상한을 넘은 두 파일을 나눈다. 사례는 그대로다.

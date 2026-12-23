@@ -60,7 +60,7 @@ export type ShopApplyResult =
   | { readonly ok: false; readonly error: ServerEvent }
 
 /** 구입 호출 경로 — 로그 문맥 구분용. */
-export type BuySource = 'shop' | 'merchant' | 'forge'
+type BuySource = 'shop' | 'merchant' | 'forge'
 
 /** `applyBuy` 선택 인자 — 플래그 전이와 로그 문맥(호출 경로)을 함께 받는다. */
 export interface ApplyBuyOptions {

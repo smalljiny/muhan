@@ -2,12 +2,13 @@ import { describe, it, expect } from 'vitest'
 import fc from 'fast-check'
 import { VOTE_QUESTION_MAX, VOTE_QUESTION_TEXT_MAX } from 'shared'
 import { resolvePropertySeed } from '../bank/bankGoldCoordinator.testutil.js'
+import { expectAllSeen } from '../property/expectAllSeen.testutil.js'
 import { parseAgendaText } from './agendaText.js'
 
 /**
  * 안건 텍스트 해석 property(vote-booth-ballot 스펙 §3.11).
  *
- * 카운터마다 경로를 확실히 밟는 지정 시나리오를 `examples`로 넣고 seed를 메시지에 남긴다
+ * 카운터마다 경로를 확실히 밟는 지정 시나리오를 `examples`로 넣고, 빠진 카운터 이름 전부와 seed를 메시지에 남긴다
  * (docs/specs/property-testing.md "CI 비-vacuity 카운터"). 재현:
  * `FC_SEED=<n> pnpm --filter server exec vitest run src/vote/agendaText.property.test.ts`.
  */
@@ -32,12 +33,6 @@ const questionsArb = fc.array(questionArb, {
   maxLength: VOTE_QUESTION_MAX,
   size: 'medium',
 })
-
-function expectAllSeen(stats: Readonly<Record<string, number>>, seed: number): void {
-  for (const [name, count] of Object.entries(stats)) {
-    expect(count, `${name} seed=${String(seed)}`).toBeGreaterThanOrEqual(1)
-  }
-}
 
 describe('parseAgendaText (property)', () => {
   it('원본 형식으로 쓴 임의 문항 목록을 해석하면 같은 목록이고 경고가 없다(왕복)', () => {
