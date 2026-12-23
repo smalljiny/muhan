@@ -41,6 +41,9 @@ packages/server/src/bank/
 ├── bankGoldCoordinator.testutil.ts       두 property가 쓰는 하네스 헬퍼와, 서버 property들이 함께 쓰는 seed 해석 resolvePropertySeed. test-only.
 └── bankGoldCoordinator.testutil.test.ts  resolvePropertySeed 단위 테스트.
 
+packages/server/src/vote/
+└── agendaText.property.test.ts  안건 텍스트 왕복·해석 property. 비-vacuity 카운터 단언.
+
 packages/server/src/property/
 ├── expectAllSeen.testutil.ts   관측 카운터가 모두 1 이상인지 보는 단언 expectAllSeen. test-only.
 └── expectAllSeen.test.ts       빈 카운터 이름과 seed를 모두 알리는지 보는 단위 테스트.

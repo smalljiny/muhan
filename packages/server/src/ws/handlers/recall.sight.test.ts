@@ -5,7 +5,8 @@ import { RDARKR } from '../../world/roomFlags.js'
 import { ME, NOW, setup } from './recall.testutil.js'
 
 /**
- * 귀환 도착 `world:room`의 시야 게이트(스펙 §3.2) — 실명했거나 도착 방이 어두우면 내용이 빈 가려진 뷰를 받는다.
+ * 귀환 도착 `world:room`의 시야 게이트(`docs/specs/movement-rooms.md`) — 실명했거나 도착 방이 어두우면
+ * 내용이 빈 가려진 뷰를 받는다.
  * 기존 귀환 케이스는 `recall.test.ts`가 맡는다.
  */
 
