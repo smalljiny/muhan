@@ -1,5 +1,6 @@
 import type { CharacterRepository } from '../repo/characterRepository.js'
-import { dbErrorLine, EXIT_FAILURE } from './opsOutput.js'
+import { readOpsEnv, runConnected, type OpsCliDeps, type OpsConnection } from './opsConnection.js'
+import { EXIT_FAILURE } from './opsOutput.js'
 
 /**
  * 이름 점검 CLI `ops:names`의 본체(character-name-case-uniqueness 스펙 §3.5, D5).
@@ -7,10 +8,8 @@ import { dbErrorLine, EXIT_FAILURE } from './opsOutput.js'
  * 영문 대소문자만 다른 기존 캐릭터를 보여 주기만 한다. 배우자·두목 기록이 이름 문자열을 가리켜 이름을
  * 일괄로 고칠 수 없으므로 고치는 하위 명령은 두지 않는다. 읽기만 하므로 서버가 떠 있어도 돌릴 수 있다.
  */
-interface NameCheckCliDeps {
+interface NameCheckConnection extends OpsConnection {
   readonly characters: Pick<CharacterRepository, 'listNameOverlaps'>
-  readonly out: (line: string) => void
-  readonly err: (line: string) => void
 }
 
 /** 종료 코드 — 0 점검을 마침(겹침 유무와 무관), 1 사용법, 2 env·DB(`EXIT_FAILURE`). */
@@ -34,7 +33,10 @@ const escapeCodeUnits = (text: string): string =>
 const quoteName = (name: string): string =>
   JSON.stringify(name).replace(UNESCAPED_INVISIBLES, escapeCodeUnits)
 
-async function checkNames({ characters, out }: NameCheckCliDeps): Promise<number> {
+async function checkNames(
+  { characters }: NameCheckConnection,
+  out: (line: string) => void,
+): Promise<number> {
   const overlaps = await characters.listNameOverlaps()
   if (overlaps.length === 0) {
     out('겹치는 이름이 없습니다.')
@@ -51,19 +53,20 @@ async function checkNames({ characters, out }: NameCheckCliDeps): Promise<number
   return EXIT_OK
 }
 
-/** 하위 명령을 실행하고 종료 코드를 돌려준다. 던지지 않는다 — 저장소 오류는 stderr 한 줄과 2다. */
+/**
+ * 하위 명령을 실행하고 종료 코드를 돌려준다. 던지지 않는다 — DB 오류는 stderr 한 줄과 2다.
+ *
+ * 인자 → env → 연결 순서다. 앞에서 틀리면 뒤로 가지 않는다.
+ */
 export async function runNameCheckCli(
   argv: readonly string[],
-  deps: NameCheckCliDeps,
+  deps: OpsCliDeps<NameCheckConnection>,
 ): Promise<number> {
   if (argv.length !== 1 || argv[0] !== 'check') {
     for (const line of USAGE) deps.err(line)
     return EXIT_USAGE
   }
-  try {
-    return await checkNames(deps)
-  } catch (error) {
-    deps.err(dbErrorLine(error))
-    return EXIT_FAILURE
-  }
+  const env = readOpsEnv(deps)
+  if (env === null) return EXIT_FAILURE
+  return runConnected(env, deps, (connection) => checkNames(connection, deps.out))
 }

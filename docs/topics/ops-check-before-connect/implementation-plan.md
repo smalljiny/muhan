@@ -61,24 +61,25 @@ git diff --exit-code "$MB" -- packages/shared packages/client data "$S/repo" "$S
 
 ## Story List
 
-### [ ] Story 1: 오류 줄과 연결 정리의 틈을 막는다
+### [x] Story 1: 오류 줄과 연결 정리의 틈을 막는다
 
 - **Type**: tdd
 - **Goal**: 공백이 든 접속 문자열도 가리고, 돌려주지 못한 연결은 닫는다(G3~G5, 스펙 §3.3·§3.4).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for the masking rules
+  - [x] T1.1 — Write failing tests for the masking rules
     - `$S/ops/opsOutput.test.ts`에 더한다. 스킴 뒤 공백, 비밀번호 안의 공백·탭·줄바꿈·`@`, 닫는 따옴표 뒤에 공백과 자격 증명이 오는 것, 공백이 든 문자열이 둘일 때 자리도 둘인 것. 사용자 이름과 비밀번호가 결과에 없다.
     - 안내 문구 뒤에 `,`·`.`·`;`·`:`·`)`·`]`·`}`가 붙어도 그대로다. `@` 없이 스킴 바로 뒤가 공백이거나 끝이어도 그대로다. 호스트만 있는 `mongodb://host/db`는 전처럼 가린다.
     - 스킴이 많은 긴 입력(20만 자 이상)에서 1초 안에 끝난다.
-  - [ ] T1.2 — Write a failing test for closing after a bad database name
+  - [x] T1.2 — Write a failing test for closing after a bad database name
     - `$S/db/connection.test.ts`에 더한다. 연결은 되지만 `client.db()`가 던지는 이름이면 같은 오류로 거부하고 클라이언트를 닫는다. 닫기가 거부해도 원래 오류다.
-  - [ ] T1.3 — Fix the pattern and the connection cleanup
+  - [x] T1.3 — Fix the pattern and the connection cleanup
     - `$S/ops/opsOutput.ts`, `$S/db/connection.ts`.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ops/opsOutput.test.ts src/db` exit 0
-  - [ ] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/ops/opsOutput.test.ts src/db` exit 0
+  - [x] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다
+  - [x] P-F·P-L 통과
+- **Done**: 565516c473112ee7a292436ee3f79248cd306825
 - **Commit**: `fix(server): 공백이 든 접속 문자열도 오류 줄에서 가린다`
   ```
   비밀번호 안에 공백이 있으면 공백 뒤가 오류 줄에 남았다. 연결한 뒤 DB 이름 오류가
