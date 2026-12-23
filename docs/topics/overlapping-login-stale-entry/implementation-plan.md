@@ -57,23 +57,24 @@ git diff --exit-code "$MB" -- packages/client packages/shared data "$S/save" "$S
 
 ## Story List
 
-### [ ] Story 1: 진입 코어가 낡은 읽기를 알아본다
+### [x] Story 1: 진입 코어가 낡은 읽기를 알아본다
 
 - **Type**: tdd
 - **Goal**: 읽는 사이 종결이 있었는지, 종결 직전의 엔트리가 무엇인지 진입 코어가 답한다(스펙 §3.1).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for freshness and capture
+  - [x] T1.1 — Write failing tests for freshness and capture
     - 새 `$S/world/liveCharacterEntry.freshness.test.ts`. 저장소 읽기를 테스트가 직접 풀어 주는 Promise로 두고 순서를 만든다. 실제 시간을 기다리지 않는다.
     - `isFresh`: 종결 없이 읽은 결과는 참. 읽는 사이 같은 캐릭터가 배치됐다가 `release`되면 거짓. `findById` 대기 중과 `hydrateInventory` 대기 중의 종결을 각각 본다. `hydrate`가 끝난 뒤의 종결도 거짓. 등록된 엔트리를 그대로 돌려준 `hydrate` 뒤에 그 엔트리가 종결돼도 거짓. 라이브에 있으면 참. 다른 캐릭터의 종결은 영향이 없다. `hydrate`가 만들지 않은 객체는 라이브에 없으면 거짓. fence를 기다리는 동안의 종결은 읽기 전이므로 참이다. orphan 방 폴백으로 만든 결과도 같은 판정을 받는다.
     - `captureRelease`: `run` 안에서 종결되면 지우기 직전에 등록돼 있던 객체를 준다(종결 전에 새 객체로 `register`한 경우 그 새 객체). 종결이 없거나 다른 캐릭터만 종결되면 없음을 준다. `run`의 결과를 그대로 돌려준다. `run`이 던지면 그대로 던지고, 다음 호출에 앞의 것이 새지 않는다. 등록되지 않은 캐릭터의 `release`는 횟수를 올리지 않는다.
-  - [ ] T1.2 — Implement both in the entry core
+  - [x] T1.2 — Implement both in the entry core
     - `$S/world/liveCharacterEntry.ts`: 캐릭터별 종결 횟수 `Map`, 엔트리와 횟수를 짝짓는 `WeakMap`. 횟수는 `peekPendingCharacter`와 같은 동기 구간에서 읽는다. 등록된 엔트리를 돌려주는 두 갈래에서도 그 시점의 횟수를 짝짓는다. `release`는 레지스트리에서 지우는 같은 동기 구간에서 횟수를 올리고 잡는다.
     - `LiveCharacterEntry` 인터페이스에 두 함수를 필수로 더한다. `wrapLiveEntryWithCombat`는 `...entryCore`로 그대로 넘기므로 고치지 않는다. 파일 머리 주석에 낡음 판정을 적는다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/world/liveCharacterEntry.freshness.test.ts src/world/liveCharacterEntry.test.ts` exit 0
-  - [ ] `git diff --exit-code "$MB" -- packages/server/src/world/liveCharacterEntry.test.ts` exit 0
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/world/liveCharacterEntry.freshness.test.ts src/world/liveCharacterEntry.test.ts` exit 0
+  - [x] `git diff --exit-code "$MB" -- packages/server/src/world/liveCharacterEntry.test.ts` exit 0
+  - [x] P-F·P-L 통과
+- **Done**: eb6b6915d45e882b0d5658d8236ff09b2934e14d
 - **Commit**: `feat(server): 캐릭터를 읽는 사이 끝난 세션을 알아본다`
   ```
   로그인이 캐릭터를 읽는 동안 다른 세션이 들어왔다 나갔는지와, 세션이 끝날 때의
@@ -99,6 +100,7 @@ git diff --exit-code "$MB" -- packages/client packages/shared data "$S/save" "$S
   - [ ] T2.2 — Wire freshness and capture into world entry
     - `$S/ws/fsm/liveWorldEntry.ts`의 `SessionLiveWorld`에 두 함수를 필수로 더하고 `$S/ws/liveWorldBinding.ts`가 `binding.entry`에 잇는다.
     - `$S/ws/fsm/sessionFsm.ts`: 캐릭터 선택과 생성 완료의 `hydrate` → 닫힘 확인 → `enterCommand`를 한 비동기 함수로 모은다. 닫혔을 때 돌아갈 상태는 호출자가 준다. 낡음 확인부터 `place`까지 `await`를 두지 않는다. 상한 5는 이름 있는 상수다. `liveWorld`가 없으면 지금처럼 등록만 한다.
+    - `$S/world/liveCharacterEntry.ts`의 `place`는 라이브에 등록된 엔트리가 있으면 그것을, 없으면 인자를 기준으로 방 해석·점유 확인·등록·방송·반환을 한다. 지금은 인자 문서의 방에서만 점유를 봐서, 읽는 사이 상대가 방을 옮기고 끊기면 재연결이 옛 문서를 등록하고 두 방을 점유한다. 등록됐지만 점유가 없으면 지금처럼 배치한다.
     - `hydrate`가 등록된 엔트리를 재로드하지 않는 규칙, `enterWorld` → `place` 순서, 진입 이벤트 순서는 그대로다. `enterCommand`와 `place`의 주석에서 틀리게 된 설명을 고친다.
   - [ ] T2.3 — Prove it through the real plugin
     - 새 `$S/ws/pluginTakeover.integration.test.ts`. `pluginLiveWorld.test.ts`의 "evict된 소켓" 묶음과 같은 방식으로 소켓 둘을 붙인다. 두 소켓이 같은 캐릭터를 함께 고르고, 늦은 쪽의 저장소 읽기를 붙잡아 둔 채 앞 소켓이 방을 옮기고 물건을 버린다. 늦은 쪽이 들어온 뒤 `world:room`과 `inventory:snapshot`이 앞 소켓의 마지막 상태와 같고, 버린 물건이 바닥에만 있다. 이 테스트는 T2.2를 넣기 전에 먼저 써서 실패를 확인하고, 실패한 단언을 P-0의 기록 폴더 `red-pluginTakeover.txt`에 남긴다.
@@ -114,7 +116,8 @@ git diff --exit-code "$MB" -- packages/client packages/shared data "$S/save" "$S
   같은 캐릭터로 거의 동시에 로그인하면 미리 읽어 둔 옛 문서로 시작해 진행이
   되돌아가고 버린 물건이 다시 생겼다. 접속 중에 다시 로그인하면 옛 세션이 마지막에
   정산한 체력과 접속 시간도 사라졌다. 옛 세션의 마지막 상태를 이어받고, 읽는 사이
-  다른 세션이 다녀갔으면 다시 읽는다.
+  다른 세션이 다녀갔으면 다시 읽는다. 읽는 사이 상대가 방을 옮기고 끊겼으면
+  재연결이 옛 문서를 등록하지 않고 접속 중이던 상태를 그대로 쓴다.
 
   Refs #421
   ```
@@ -126,6 +129,7 @@ git diff --exit-code "$MB" -- packages/client packages/shared data "$S/save" "$S
 - **Tasks**:
   - [ ] T3.1 — Update the reference documents
     - `docs/specs/live-world-foundation.md`: 진입(hydrate → place) 절에 낡음 판정·잡기·다시 읽기를, FSM 순서 설명(:119-121)에 새 순서와 콜백 목록을 적는다. 결정 표에 스펙 D1~D4 가운데 남길 것을 옮긴다.
+    - `docs/specs/live-world-foundation.md`의 `place` 멱등 설명을 등록된 엔트리 기준으로 고친다.
     - `docs/specs/session-lifecycle.md`: 재연결 흐름의 동시 재접속 경합 줄에 "나중 로그인이 옛 세션의 마지막 상태를 이어받는다"를 더한다.
   - [ ] T3.2 — State the remaining limits
     - 재로그인이 공격·주문 대기 시간과 매혹 목록을 지우는 것, 세션 종결이 아닌 오프라인 문서 변경은 판정하지 않는 것.

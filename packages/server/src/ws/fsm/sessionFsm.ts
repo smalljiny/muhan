@@ -1,7 +1,7 @@
 import type { CharacterSummary, ServerEvent } from 'shared'
 import { CharacterNameTakenError, OwnershipError } from '../../auth/sessionAuthPort.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
-import { emitEntryView } from './liveWorldEntry.js'
+import { emitEntryView, type SessionLiveWorld } from './liveWorldEntry.js'
 import {
   ConnectionState,
   CREATE_PROMPT_IDS,
@@ -90,6 +90,12 @@ function nameTakenError(): ServerEvent {
   }
 }
 
+/** 배치할 라이브 엔트리와 그것을 읽은 seam — 함께 있어야만 배치가 성립한다. */
+interface LoadedEntry {
+  readonly liveWorld: SessionLiveWorld
+  readonly live: LiveCharacter
+}
+
 /**
  * 월드 진입 — session:entered를 발생시키고 command 상태를 반환한다.
  *
@@ -103,11 +109,12 @@ function nameTakenError(): ServerEvent {
  * 'entered'(신규 등록)면 session:entered를 발생시킨다. create 완주 경로도 이 함수를 공유하며 신규
  * 캐릭터는 link-dead일 수 없어 항상 'entered'다.
  *
- * 라이브 배치(Story 4): `live`가 주어지면(호출부에서 hydrate로 로드) `enterWorld` **직후** place한다 —
+ * 라이브 배치(Story 4): `loaded`가 주어지면(`hydrateAndEnter`가 로드) `enterWorld` **직후** place한다 —
  * register→place 순서를 이 함수가 담당해, caller가 순서를 어겨 옛 세션 종결(register가 트리거)이 새 배치를
- * 지우는 레이스를 만들 수 없게 한다(D-G 3). place는 멱등이라 resumed·재-배치에서 no-op이다(D-G 1). 진입 뷰
- * (world:room·inventory:snapshot·character:stats)는 hydrate 결과가 아니라 place가 돌려준 **유효 엔트리**에서
- * 투영한다 — 겹친 hydrate에서 place가 no-op이면 레지스트리 엔트리가 진실이다(`emitEntryView`). entered·resumed
+ * 지우는 레이스를 만들 수 없게 한다(D-G 3). 등록이 옛 세션을 종결했으면 hydrate 결과가 아니라 그 세션이 정산한
+ * 마지막 엔트리(`released`)를 배치한다(#421) — 저장 대기열과 같은 값이라 다시 읽지 않는다. place는 멱등이라
+ * resumed·재-배치에서 no-op이다(D-G 1). 진입 뷰(world:room·inventory:snapshot·character:stats)는 place가 돌려준
+ * **유효 엔트리**에서 투영한다 — 등록된 엔트리가 있으면 그것이 진실이다(`emitEntryView`). entered·resumed
  * **양쪽 모두** 진입 뷰를 발생시킨다 — 재연결 클라도 command 상태에 진입해 자기 위치·인벤·스탯이 필요하기 때문이다(D-C, 완료
  * 기준은 진입 시점만 요구하나 resumed도 의도적으로 포함). 소켓 프레임 순서는
  * `session:* → world:room → inventory:snapshot → character:stats`이다(#222 §3.5).
@@ -115,20 +122,48 @@ function nameTakenError(): ServerEvent {
 function enterCommand(
   session: SessionContext,
   characterId: string,
-  live?: LiveCharacter,
+  loaded?: LoadedEntry,
 ): ConnectionState {
-  const outcome = session.enterWorld(characterId)
-  // live는 session.liveWorld가 주입됐을 때만 채워진다(caller 상관). 두 조건을 명시 검사해 `?.`의
-  // fails-quiet(주입 어긋나면 배치를 조용히 건너뜀) 대신 명시 분기를 쓴다.
-  const liveWorld = live !== undefined ? session.liveWorld : undefined
-  const placed = live !== undefined && liveWorld !== undefined ? liveWorld.place(live) : undefined
+  const register = (): 'entered' | 'resumed' => session.enterWorld(characterId)
+  const { result: outcome, released } =
+    loaded === undefined
+      ? { result: register(), released: undefined }
+      : loaded.liveWorld.captureRelease(characterId, register)
+  const placed = loaded?.liveWorld.place(released ?? loaded.live)
   session.emit(
     outcome === 'resumed'
       ? { type: 'session:resumed', characterId }
       : { type: 'session:entered', characterId },
   )
-  if (liveWorld !== undefined && placed !== undefined) emitEntryView(liveWorld, placed, session.emit)
+  if (loaded !== undefined && placed !== undefined) emitEntryView(loaded.liveWorld, placed, session.emit)
   return ConnectionState.command
+}
+
+/** 한 번의 진입에서 읽기 상한 — 정상이면 한 번 더 읽어 끝난다. 무한 반복을 막는 안전장치다. */
+const MAX_HYDRATE_ATTEMPTS = 5
+
+/**
+ * 라이브 캐릭터를 읽고 월드에 들어간다 — 캐릭터 선택과 생성 완료가 공유한다. 소유가 확정된 **뒤**에만 부른다.
+ *
+ * hydrate는 부수효과가 없어(D-G 2) 읽은 결과를 그냥 버려도 된다. 읽는 사이 소켓이 닫혔으면 등록 없이 `stay`(현재
+ * 상태)를 돌려준다 — 좀비 바인딩·형제 세션 evict를 막고 applyTransition도 no-op이 된다. 읽는 사이 같은 캐릭터의
+ * 세션이 끝났으면 그 변경을 모르는 결과이므로 다시 읽는다(#421). 상한까지 낡았으면 던지고, 셸의 방어 catch가
+ * error{internal}을 보낸다. 낡음 확인부터 place까지 await를 두지 않는다 — 두면 그 틈에 다른 세션이 끼어든다.
+ * liveWorld 미주입이면 등록만 한다(T4.5).
+ */
+async function hydrateAndEnter(
+  session: SessionContext,
+  characterId: string,
+  stay: ConnectionState,
+): Promise<ConnectionState> {
+  const { liveWorld } = session
+  if (liveWorld === undefined) return session.isClosed() ? stay : enterCommand(session, characterId)
+  for (let attempt = 0; attempt < MAX_HYDRATE_ATTEMPTS; attempt += 1) {
+    const live = await liveWorld.hydrate(characterId)
+    if (session.isClosed()) return stay
+    if (liveWorld.isFresh(live)) return enterCommand(session, characterId, { liveWorld, live })
+  }
+  throw new Error(`월드 진입: ${MAX_HYDRATE_ATTEMPTS}번 읽는 동안 계속 세션 종결이 끼어들었다: ${characterId}`)
 }
 
 /**
@@ -201,16 +236,8 @@ const characterSelectHandler: StateHandler = {
       throw error
     }
 
-    // 라이브 캐릭터를 로드한다(hydrate) — assertOwnership을 통과해 소유가 증명된 **뒤**에만 로드하고
-    // (소유 미증명 캐릭터 로드 금지), isClosed 가드 **전**에 둔다. hydrate는 부수효과가 없어(D-G 2) 아래
-    // 가드에서 bail해도 롤백할 상태가 없다 — 로드했으나 미배치인 채 버려질 뿐이다. liveWorld 미주입이면 skip(T4.5).
-    const live = session.liveWorld ? await session.liveWorld.hydrate(decision.characterId) : undefined
-
-    // close-race 가드: 포트 await 도중 소켓이 닫혔으면 월드 등록·command 상태 대입 없이 현재 상태로 bail한다
-    // (좀비 바인딩·형제 세션 evict 방지). 현재 상태 반환이라 applyTransition이 no-op이 돼 상태 대입도 일어나지 않는다.
-    // hydrate가 부수효과 없어(D-G 2) 배치 없이 로드만 된 엔트리는 여기서 그냥 버려진다(정리 불필요).
-    if (session.isClosed()) return ConnectionState.characterSelect
-    return enterCommand(session, decision.characterId, live)
+    // assertOwnership을 통과해 소유가 증명된 **뒤**에만 로드한다(소유 미증명 캐릭터 로드 금지).
+    return hydrateAndEnter(session, decision.characterId, ConnectionState.characterSelect)
   },
 }
 
@@ -278,14 +305,9 @@ const createHandler: StateHandler = {
       if (error instanceof CharacterNameTakenError) return returnToNameStep(ctx, session)
       throw error
     }
-    // 생성 성공 후 라이브 캐릭터를 로드한다(hydrate) — createCharacter 완료(소유 확정) 뒤, isClosed 가드 전.
-    // characterSelect 경로와 동일한 순서·근거(부수효과 없는 로드, D-G 2). liveWorld 미주입이면 skip(T4.5).
-    const live = session.liveWorld ? await session.liveWorld.hydrate(summary.characterId) : undefined
-    // close-race 가드: createCharacter await 도중 소켓이 닫혔으면 command 진입 없이 bail한다(캐릭터는 이미
-    // 생성됐으나 죽은 연결을 등록하지 않는다 — 재접속 후 그 캐릭터를 선택하면 정상 진입한다). 현재 상태(create)
-    // 반환이라 applyTransition no-op으로 상태 대입도 건너뛴다.
-    if (session.isClosed()) return ConnectionState.create
-    return enterCommand(session, summary.characterId, live)
+    // createCharacter await 도중을 포함해 소켓이 닫혔으면 create에 머문다. 캐릭터는 이미 생성됐으므로 재접속 후
+    // 선택하면 정상 진입한다.
+    return hydrateAndEnter(session, summary.characterId, ConnectionState.create)
   },
   onExit(ctx) {
     ctx.createProgress = null

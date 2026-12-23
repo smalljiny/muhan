@@ -200,8 +200,8 @@ export interface LiveCharacterEntryDeps {
 export interface LiveCharacterEntry {
   hydrate(characterId: string): Promise<LiveCharacter>
   /**
-   * 배치하고 **유효 라이브 엔트리**(레지스트리 기준)를 반환한다. 신규 배치면 인자 `live` 자체, 이미 점유자면
-   * (멱등 no-op) 먼저 등록된 엔트리다 — 겹친 hydrate에서 인자는 버려지는 사본이라 그 뒤 투영은 반환값을 쓴다.
+   * 배치하고 **유효 라이브 엔트리**를 반환한다. 기준은 등록된 엔트리, 없으면 인자 `live`다. 기준이 이미 자기 방의
+   * 점유자면 멱등 no-op이다. 겹친 hydrate에서 인자는 방까지 옛 값인 사본일 수 있어 그 뒤 투영은 반환값을 쓴다.
    */
   place(live: LiveCharacter): LiveCharacter
   release(characterId: string): void
@@ -379,25 +379,27 @@ export function createLiveCharacterEntry(deps: LiveCharacterEntryDeps): LiveChar
 
     place(live) {
       const characterId = live.character._id
-      const room = deps.resolveRoom(live.character.currentRoom)
+      // 인자의 방으로 점유를 보면, 그사이 옮겨 간 엔트리를 옛 사본으로 덮고 두 방을 점유한다(#421).
+      const target = deps.liveRegistry.get(characterId) ?? live
+      const room = deps.resolveRoom(target.character.currentRoom)
       if (room === undefined) {
         // TOCTOU 가드: hydrate(async)가 유효 방을 보장하지만 place(later-sync)까지 사이에 월드 그래프가
         // 바뀌어(방 제거) 미해석이 될 수 있다. 정상 경로에선 도달하지 않으나 죽은 코드가 아니다 — 계약
         // 위반을 조용히 삼키지 않고 크게 던진다(tryMove의 soft NO_EXIT과 달리 여긴 배치 계약 경계다).
-        throw new Error(`place: room not resolved: ${live.character.currentRoom}`)
+        throw new Error(`place: room not resolved: ${target.character.currentRoom}`)
       }
 
       // 멱등(재접속·겹친 hydrate): 이미 방 점유자면 중복 추가·중복 훅 호출을 하지 않고 기준 엔트리를 돌려준다.
-      // `?? live`는 도달 불가 방어선이다 — 점유(occupants)와 레지스트리 엔트리는 `release`가 함께 지운다.
-      if (room.occupants.has(characterId)) return deps.liveRegistry.get(characterId) ?? live
+      // 등록만 되고 점유가 없으면 아래에서 배치한다.
+      if (room.occupants.has(characterId)) return target
 
-      deps.liveRegistry.register(live)
+      deps.liveRegistry.register(target)
       room.occupants.add(characterId)
-      const actor = toActor(live.character)
+      const actor = toActor(target.character)
       // 진입 방송은 add 뒤(actor가 이미 점유자) · entry-hook 앞 — tryMove의 join → onRoomEntered 미러.
       deps.broadcastJoin(room, actor, { change: 'entered' })
       deps.onRoomEntered(room, actor)
-      return live
+      return target
     },
 
     release(characterId) {
