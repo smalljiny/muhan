@@ -73,6 +73,7 @@ server에 두고, 순수 공식 하위 모듈로 나눠 테스트하기 쉽게 �
 | `clearCharacterEnmity.ts` | `clearCharacterEnmity(rooms, ledgers, characterId)`. 주어진 방들의 모든 몬스터에서 한 캐릭터의 적 항목·원장 항목을 짝으로 지운다(세션 종결 정리, 오라클 `clear_enm_crt`). |
 | `playerDeathSeam.ts` | `FirePlayerDeath` 타입. 죽인 주체(`killer`)를 받는 플레이어 사망 seam 4인자 시그니처의 단일 출처다. |
 | `ws/statusGrant.ts` | `createStatusGrant(deps)`. 라운드 통지기 0단계(되쓰기 앞)에서 근접 `specialAttack` 마커(poison·disease·blind)를 표적 라이브 문서 `statusEffects`에 무기한(`INDEFINITE_UNTIL`) 부여한다. 그 라운드에 사망한 표적은 제외한다(D13). |
+| `ws/experienceDrain.ts` | `createExperienceDrain(deps)`. 몬스터가 흡수한 경험치를 라이브 문서에서 빼고 숙련을 줄인 뒤 저장 표시를 한다. 아래 "경험치 흡수의 적용"에서 설명한다. |
 | `ws/weaponGrowth.ts` | `createWeaponGrowth(deps)`. 타격으로 오른 무기 숙련을 라이브 문서와 등록 전투상태에 확정하고 저장 표시를 한다. 아래 "무기 숙련"에서 설명한다. |
 | `ws/refreshCombatState.ts` | statusEffects 변경 뒤 flags 재합성과 carry 보존 재조립을 하는 공용 헬퍼다(`statusGrant`·`healthPulseWiring`과 착용·벗기·무장·쥐기 핸들러의 공용 조각 `ws/handlers/equipCommon.ts`가 공유). |
 | `ws/healthPulseWiring.ts` | 플레이어별 `LT_HEALS` 스케줄 처리기. 아래 "health-pulse 라이브 연결"에서 설명한다. 1Hz 지연 바인딩 슬롯은 `world/healthPulseBinding.ts`다. |
@@ -182,7 +183,7 @@ stale 공격이나 재진입 공격이 사망 뒤에 death seam을 다시 실행
 | 특수공격 | M-flag | 확률 게이트 | 효과 | 적용 여부 |
 |---|---|---|---|---|
 | 브레스(4타입) | MBRETH(+MBRWP1/2) | `rng(1,30)<5` | 침(`dice(q,3,0)`), 악취+독(`dice(q,2,1)`), 냉기(`dice(q,4/2,0)`, PRCOLD면 반감), 화염(`dice(q,4/2,0)`, PRFIRE면 반감). `q=trunc((level+3)/4)` | **적용**. breath-replace(`??` lazy)로 normal melee를 대체하고, MBEFUD면 breath에도 `/3` |
-| 에너지드레인 | MENEDR | `rng(1,100)<10`(브레스가 발동하지 않았을 때만, XOR) | `dice(q,5,q*5)`로 흡수량을 내고 defender.experience로 상한을 둠 | 흡수량 계산만 함. 실제 exp 차감은 substrate gap(`PlayerCombatState`에 experience 필드 없음. 후속) |
+| 에너지드레인 | MENEDR | `rng(1,100)<10`(브레스가 발동하지 않았을 때만, XOR) | `dice(q,5,q*5)`로 흡수량을 냄. 가진 경험치보다 많이 빼지 않음 | **적용**. 반격과 사망보다 먼저 `ws/experienceDrain.ts`가 라이브 문서에서 빼고 같은 양으로 숙련도 줄인다(아래 "경험치 흡수의 적용") |
 | 중독 | MPOISS | `rng(1,100)<=15` | poison 마커 | 마커 후 `ws/statusGrant.ts`가 무기한 부여 |
 | 질병 | MDISEA | `rng(1,100)<=10` | disease 마커 | 마커 후 `ws/statusGrant.ts`가 무기한 부여 |
 | 실명 | MBLNDR | `rng(1,100)<=10` | blind 마커 | 마커 후 `ws/statusGrant.ts`가 무기한 부여 |
@@ -191,9 +192,24 @@ stale 공격이나 재진입 공격이 사망 뒤에 death seam을 다시 실행
 브레스만 바로 피해에 반영된다. 나머지 5종은 `SpecialAttackResult` 마커로 `AttackOutcome.specialAttack`에
 드러날 뿐 `resolveAttack`이 defender를 바꾸지 않는다. `resolveSpecialAttack`은 순수 함수라 throwaway
 `{flags, experience: MAX_SAFE_INTEGER}` defender shape로 굴린다. 이렇게 하면 실제 exp 기준 상한이 사실상
-걸리지 않는다. 마커 중 poison·disease·blind는 #189가 만든 상태 부여기(`ws/statusGrant.ts`)가 라운드 통지기
-0단계에서 읽어 표적의 `statusEffects`에 부여한다(아래 "상태이상 데이터 모델·변환"). exp 차감과 장비용해 적용은
+걸리지 않으며, 가진 경험치로 자르는 일은 라이브 문서를 읽는 `drainExperience` seam이 한다. 마커 중 poison·disease·blind는 #189가 만든 상태 부여기(`ws/statusGrant.ts`)가 라운드 통지기
+0단계에서 읽어 표적의 `statusEffects`에 부여한다(아래 "상태이상 데이터 모델·변환"). 장비용해 적용은
 여전히 연결되지 않았다. 플레이어 attacker 경로는 특수공격을 호출하지 않는다(몬스터 한정).
+
+**경험치 흡수의 적용(#396, update.c:426-436)**: 근접이 굴린 흡수량이 0보다 크면 `combatTick`이 반격을 돌기 전에
+`drainExperience(characterId, rolled)` seam을 1회 부른다. 발동한 흡수는 늘 6 이상이라 0은 발동하지 않았다는 뜻이다.
+빗맞음, 브레스, 시전, 이번 표적이 매혹한 몬스터의 근접, 사망 취소 상태 표적에서는 부르지 않는다. seam은 난수를 쓰지 않는다.
+프로덕션 seam은 `ws/experienceDrain.ts`의 `createExperienceDrain`이다.
+
+1. 라이브 문서를 읽어 `min(굴린 양, 경험치)`를 뺀다. 문서가 없거나 경험치가 0이면 아무것도 바꾸지 않고 0을 돌려준다.
+2. 같은 양으로 `lowerProficiency`를 적용한 문서를 등록한다. 레벨은 내리지 않는다(원본과 같다).
+3. 숙련이 바뀌었으면 등록된 같은 전투상태에 `syncProficiency`로 새 값을 넣는다.
+4. 숙련이 바뀌지 않았어도 저장 표시를 한다.
+
+예외는 기록하고 삼킨다. 등록까지 끝나지 못했으면 0을, 그 뒤 단계가 던지면 이미 뺀 양을 돌려준다. 같은 라운드의 숙련
+성장·처치 보상·사망 처리는 라이브 문서를 다시 읽으므로 줄어든 값에서 이어진다. 그래서 흡수당한 라운드에 죽으면
+줄어든 경험치에서 사망 손실을 센다. 사망 처리의 레벨별 경험치 하한은 그 뒤에 적용되므로, 흡수로 하한 아래까지
+내려간 경험치는 죽으면 하한으로 돌아온다. 한 번에 빼는 양은 127레벨 몬스터가 192~320이다.
 
 ### 상태이상 데이터 모델·변환
 
@@ -386,7 +402,7 @@ PFEARS(`ff` 공식 굴림)를 보는 else-if 체인으로 도주 여부를 boole
 `resolveAttack`이 fire-free가 되면서(위 절) 오라클의 근접 라운드 순서를 충실히 재현할 수 있게 됐다.
 
 deps는 다음과 같다. `rng`·`registry`·`now`·`fireCreatureDeath`·`firePlayerDeath`는 필수이고 `castSpell`·
-`onRoundResolved`·`onAggro`·`autoFlee`·`growWeaponProficiency`는 선택이다. 데미지 원장은 단일 `ledger`가 아니라 몬스터별 라우터 `ledgers`(`Pick<CreatureLedgers,
+`onRoundResolved`·`onAggro`·`autoFlee`·`growWeaponProficiency`·`drainExperience`는 선택이다. 데미지 원장은 단일 `ledger`가 아니라 몬스터별 라우터 `ledgers`(`Pick<CreatureLedgers,
 'for'>`)로 받는다. 라운드마다 `ledgers.for(creature.instanceId)`로 이번 몬스터의 원장을 얻고, 조기 반환
 경로(몬스터 사망·present 적 없음 — 선공 분기 포함)에서는 `for()`를 부르지 않는다. 공격 핸들러와 같은 라우터 인스턴스를
 주입해야 반격 피해가 오프너 처치 보상에 합산된다.
@@ -425,6 +441,7 @@ deps는 다음과 같다. `rng`·`registry`·`now`·`fireCreatureDeath`·`firePl
    `noDamageOutcome(hit)`(피해 0)을 근접 결과로 쓴다. `resolveAttack`의 `DEAD_DEFENDER_NOOP` 가드는 그대로다.
    명중이 곧 사망 대기다(오라클 사망 판정이 명중 분기 안에 있다). 이 표적은 `aliveAtStart`가 false라 반격하지
    않는다. MMAGIC `'cast'`면 근접이 없어 그 라운드엔 사망하지 않는다.
+   근접이 경험치 흡수를 굴렸으면 여기서, 반격보다 먼저 `drainExperience`를 부른다(위 "경험치 흡수의 적용").
 6. **counter 역순**: `[...presentEnemies.slice(1), target]` 순서다. 나머지 적(OTHER enemies)이 먼저, TARGET이 마지막이다.
    `attack_crt`에는 attacker-HP 가드가 없으므로 근접에 죽어가는 target도 마지막에 반격한다.
    `aliveAtStart`가 false인(stale-dead) 플레이어는 반격 자격이 없다. 몬스터가 어떤 counter에 죽으면
@@ -441,7 +458,8 @@ deps는 다음과 같다. `rng`·`registry`·`now`·`fireCreatureDeath`·`firePl
    `!pendingTargetDeath`이면 표적에게 `decideFlee`를 적용하고 도주면 `execute`를 1회 부른다(위 §자동 도주).
 
 `CombatRoundReport`는 `creature`·`room`·`targetId`·`incoming`·`counters`·`monsterDied`·`playerDeaths`·
-`statsBefore`를 담는다. `incoming`은 `IncomingAction`으로 `{ kind: 'melee', outcome: AttackOutcome }` 또는
+`expDrained`·`statsBefore`를 담는다. `expDrained`는 표적이 흡수로 실제로 잃은 경험치이고, 발동하지 않았거나 seam이
+없으면 `null`, 발동했지만 가진 경험치가 없었으면 0이다. `incoming`은 `IncomingAction`으로 `{ kind: 'melee', outcome: AttackOutcome }` 또는
 `{ kind: 'cast', damage }`다. `counters`는 실제로 굴린 반격만 굴린 순서대로 담고(쿨다운 미도래·stale-dead는
 빠진다), `playerDeaths`는 사망 seam이 실행된 플레이어의 characterId를 실행 순서대로 담으며, `statsBefore`는
 라운드 시작 시 present 적 전원의 hp·mp 스냅샷이다. 콜백은 **throw하지 않는 것이 계약**이다(전송 실패는 콜백
@@ -469,6 +487,11 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
 `assembleAndBindCombatTick`). 도망 명령 핸들러와 같은 `fleeDeps`, 선공과 같은 `resolveActorFlags`, 라운드 통지기와
 같은 `sendToCharacter`를 싣는다.
 
+- **경험치 흡수 통지(#396)**: `expDrained`가 `null`이 아니면 라운드 통지기가 되쓰기 뒤, `combat:round` 앞에서 싸운 방의
+  표적을 뺀 점유자에게 `combat:drainObserved`를 보낸다. 원본이 피해보다 흡수를 먼저 알리기 때문이다. 표적이 같은 라운드에
+  죽어 다른 방에서 부활해도 싸운 방에 보낸다. `broadcastToObservers`에 표적을 행위자로 넘기므로 투명한 표적의 흡수는 그를
+  감지하는 관찰자에게만 가고, 몬스터나 표적 이름이 비면 생략한다. 본인은 `combat:round`의 `expDrained`로 양을 받는다.
+  실제로 잃은 표적은 피해가 0이어도 `character:stats` 수신자에 들어가 새 경험치를 받으며, 한 사람에게 한 번만 보낸다.
 - **방 전파(#186)**: 라운드 통지기의 방 뷰 단계(4단계)는 몬스터가 죽은 라운드에 `sendToRoom(report.room, view)`로
   그 방 점유자 전원에게 `world:room`을 보낸다. 라운드 수신자(`combat:round`·`character:stats`)는 그대로 표적·반격자
   기준이다. 공격 핸들러는 기여자 `character:stats` 통지 뒤, 공격자 되쓰기 재조회 앞에서 공격자를 `exclude`한
@@ -483,7 +506,7 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
   통지 시점에는 투명이 아니고, 이 필터는 같은 경로를 쓰는 다른 관찰자 통지(주문 시전)와 공유하는 단일 지점이다.
   원본처럼 "누군가"로 가리지 않고 노출만 막는다. 2b `world:room`은 이 필터를 쓰지 않고 관찰자별 방 뷰 투영이
   투명 점유자를 뺀다. 아이템 줍기 관찰 통지와 잠력격발 관찰 통지는 같은 판정으로 비감지 관찰자에게 보내지 않고,
-  방 채팅 `chat:said`의 say·yell·pose 화자는 수신자에게 투명이면 null 쌍으로 가린다(#259, 상세는
+  경험치 흡수 관찰 통지는 표적이 투명하면 같은 판정을 쓴다. 방 채팅 `chat:said`의 say·yell·pose 화자는 수신자에게 투명이면 null 쌍으로 가린다(#259, 상세는
   [magic.md](magic.md) §버프 주문 경로). 잡담·몬스터 라운드·선공 통지는 오라클대로 바꾸지 않는다.
 
 - **공격 명령 대상 해석**: 핸들러는 `toRoomTargetSelector`(`ws/targetSelector.ts`)로 와이어 지목 필드를
@@ -725,16 +748,15 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
 | 실행 | creature-spawn `onCreatureDeath`, 플레이어 사망 seam(#81) | HP<1을 감지하면 호출자(`combatTick`/`initiateAttack`)가 실행. 프로덕션에서는 `ws/assembleDeathSeams.ts`가 몬스터 제거·`distributeCreatureDeath` 접합과 플레이어 사망 처리를 수행한다 |
 | 공유 | `resolveAttack.fireDeath`·`combatant.combatantHp`/`applyCombatantDamage` | [magic](magic.md) offensive 데미지가 재사용(auto-hit이라 hit path를 건너뛰고, 사망은 1회 실행). fire-free로 바꾼 뒤에도 seam 시그니처는 그대로 |
 | 제공 | `castSpell` seam([magic](magic.md)이 `crtSpell`로 소비) | 몬스터 시전 게이트 |
-| 제공 | `resolveSpecialAttack`·`resolveHealthPulse`(`resolvePlayerDot` 포함)·`distributeCreatureDeath`·`selectAggroTarget`/`dexEvades`·`decideFlee` | `distributeCreatureDeath`는 라이브 사망 seam이, `resolveSpecialAttack` 마커(poison·disease·blind)는 `ws/statusGrant.ts`가, `resolveHealthPulse`는 `ws/healthPulseWiring.ts`가 소비한다. `selectAggroTarget`/`dexEvades`는 `resolveAggro`를 거쳐 `combatTick`의 선공 분기가 소비한다(#195). `decideFlee`는 `combatTick`의 자동 도주 판정이 소비한다(#198). 같은 모듈의 `paladinFleePenalty`는 도망 실행 코어(`ws/handlers/flee.ts` `runFlee`)가 소비한다(#198) |
+| 제공 | `resolveSpecialAttack`·`resolveHealthPulse`(`resolvePlayerDot` 포함)·`distributeCreatureDeath`·`selectAggroTarget`/`dexEvades`·`decideFlee` | `distributeCreatureDeath`는 라이브 사망 seam이, `resolveSpecialAttack` 마커(poison·disease·blind)는 `ws/statusGrant.ts`가, 흡수량(`expDrain`)은 `combatTick`이 `drainExperience` seam(`ws/experienceDrain.ts`)으로, `resolveHealthPulse`는 `ws/healthPulseWiring.ts`가 소비한다. `selectAggroTarget`/`dexEvades`는 `resolveAggro`를 거쳐 `combatTick`의 선공 분기가 소비한다(#195). `decideFlee`는 `combatTick`의 자동 도주 판정이 소비한다(#198). 같은 모듈의 `paladinFleePenalty`는 도망 실행 코어(`ws/handlers/flee.ts` `runFlee`)가 소비한다(#198) |
 
 ## 제약사항 / 범위 밖
 
 **연결되지 않은 것(후속)**:
 - 몬스터 전투 tick과 사망 seam(몬스터·플레이어)은 production boot에 연결돼 있다(위 "프로덕션 연결").
   MMAGIC 시전 seam도 채워졌다(magic). 특수공격 마커의 status 부여(독·질병·실명), 플레이어 HP·MP 재생 펄스,
-  DoT와 재생의 단일 resolver 조립은 #189가 연결했다. 하지만 다음은 계산까지만 하고 연결하지 않는다.
-  - 에너지드레인 exp 차감은 후속이다.
-    선공 등록과 표적 선정 dispatch는 #195가, 플레이어 도망 명령과 자동 도주(PWIMPY/PFEARS)는 #198이 연결했다.
+  DoT와 재생의 단일 resolver 조립은 #189가 연결했다. 에너지드레인의 경험치 차감은 #396이 연결했다.
+  선공 등록과 표적 선정 dispatch는 #195가, 플레이어 도망 명령과 자동 도주(PWIMPY/PFEARS)는 #198이 연결했다.
 - `distributeCreatureDeath`의 **exp 실제 누적은 연결돼 있다**(`ws/assembleDeathSeams.ts`가 라이브
   레지스트리에 반영하며, 오프너 처치와 tick 처치가 같은 seam을 쓴다). `alignmentDelta`도 같은 적립 문서에 적용한다.
   기여자마다 `alignment = applyAlignmentDelta(alignment, alignmentDelta)`(`character/alignment.ts`)로 더한 뒤
@@ -763,7 +785,6 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
 
 **Non-goal(다른 토픽 담당)**:
 - 장비 용해(MDISIT)와 명중 후 방어구 마모 → 별도 후속 이슈(미발행). 착용 슬롯·내구도 substrate가 없다.
-- 몬스터 경험치 흡수의 `lower_prof`(숙련 하향) → 아래 "무기 숙련"의 후속(#396). 사망·도망·백치술의 하향은 옮겼다.
 - MDINVI 은신 플레이어 탐지 → 후속 토픽(은신 플래그는 #247이 연결했으나 탐지 소비처는 아직 없다).
 - tier5 class 검사 시점 재배치(D5) — 범위 밖(#221), [magic.md](magic.md) as-built 참조.
 - 플레이어 사망 페널티(exp 손실, 부활, 레벨 하락) → progression(#81) `applyPlayerDeath` 담당. 이 토픽은
@@ -855,7 +876,7 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
 
 ### 무기 숙련
 
-도·검·봉·창·궁 다섯 칸의 누적값이다(원본 `proficiency[5]`, #396). 명중·피해·치명타·떨어뜨림과 `정보`의 무기사용능력이 읽고, 몬스터를 무기로 맞히거나 임무를 완료하면 오른다. 죽거나, 무사가 도망치거나, 백치술에 맞으면 줄어든다.
+도·검·봉·창·궁 다섯 칸의 누적값이다(원본 `proficiency[5]`, #396). 명중·피해·치명타·떨어뜨림과 `정보`의 무기사용능력이 읽고, 몬스터를 무기로 맞히거나 임무를 완료하면 오른다. 죽거나, 무사가 도망치거나, 백치술에 맞거나, 몬스터에게 경험치를 흡수당하면 줄어든다.
 
 **저장과 시작값**: 누적값은 캐릭터 문서의 선택 필드 `weaponProficiency`에만 있다([persistence.md](persistence.md)). 읽는 곳은 모두 `combat/weaponProficiency.ts`의 `weaponProficiencyOf`를 거친다. 필드가 없으면 생성 때 고른 무기(`weapon` 1~5) 칸만 1024이고, 고른 무기도 없으면 모두 0이다(command1.c:290-298). 처음 오르거나 줄 때 시작값에서 바뀐 다섯 칸을 모두 쓴다. 덧셈은 `Number.MAX_SAFE_INTEGER`에서 멈춘다.
 
@@ -921,18 +942,19 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
 | 맨손의 떨어뜨림도 봉 숙련으로 판정한다 | 치명타만 봉 숙련을 쓴다 | 원본도 맨손은 떨어뜨리지 않는다(command5.c:302-303) |
 | 새 파일은 400줄 미만 | 골든 `profic.json`은 2027줄 | 직업 12 × 24사례를 담은 생성 데이터다 |
 
-**하향**: 죽거나, 무사가 도망치거나, 백치술에 맞으면 무기 다섯 칸과 마법 영역 네 칸이 함께 줄어든다(#396). 식은 `progression/proficiencyLoss.ts`의 순수 함수 둘이고, 줄일 양만 다르다.
+**하향**: 죽거나, 무사가 도망치거나, 백치술에 맞거나, 몬스터에게 경험치를 흡수당하면 무기 다섯 칸과 마법 영역 네 칸이 함께 줄어든다(#396). 식은 `progression/proficiencyLoss.ts`의 순수 함수 둘이고, 줄일 양만 다르다.
 
 | 함수 | 줄일 양 | 부르는 자리 | 원본 |
 |---|---|---|---|
-| `lowerProficiency(character, lostExp)` | `min(잃은 경험치, 아홉 칸 합)` | 레벨 21 이상 무사의 도망(`ws/handlers/flee.ts` `persistChange`), 사람이 맞은 백치술(`magic/debuffPlayerEffects.ts`) | command10.c:324-372 |
+| `lowerProficiency(character, lostExp)` | `min(잃은 경험치, 아홉 칸 합)` | 레벨 21 이상 무사의 도망(`ws/handlers/flee.ts` `persistChange`), 사람이 맞은 백치술(`magic/debuffPlayerEffects.ts`), 몬스터의 경험치 흡수(`ws/experienceDrain.ts`) | command10.c:324-372 |
 | `lowerProficiencyOnDeath(character)` | `max(0, 아홉 칸 합 − 손실 뒤 경험치 − 1024)` | 플레이어 사망(`progression/death.ts` `applyPlayerDeath`) | creature.c:415-454 |
 
 - **나누는 방식**: 남은 양이 9보다 크고 직전 회차에 바닥난 칸이 9개 미만인 동안, 도·검·봉·창·궁·땅·바람·불·물 순서로 `trunc(남은 양/(9−n))`을 뺀다. `n`은 칸 번호 0~8이다. 음수가 된 칸은 0으로 두고 모자란 만큼 남은 양에 돌려놓는다. 끝나면 가장 큰 무기 칸(같으면 앞 칸)을 1024 이상으로 올린다. 이 하한은 줄일 양이 0이어도 적용된다.
-- **그대로인 문서**: 아홉 칸이 바뀌지 않으면 같은 참조를 돌려주므로 `weaponProficiency`가 새로 생기지 않는다. 잃은 경험치가 0인 도망·백치술은 아무것도 바꾸지 않는다.
+- **그대로인 문서**: 아홉 칸이 바뀌지 않으면 같은 참조를 돌려주므로 `weaponProficiency`가 새로 생기지 않는다. 잃은 경험치가 0인 도망·백치술·흡수는 아무것도 바꾸지 않는다.
 - **사망**: 몬스터·상태이상·사람 가운데 무엇에 죽어도 줄어든다. 사람에게 죽으면 경험치는 그대로이고 숙련만 줄어든다. 레벨 하한으로 되끌어올린 경험치를 기준으로 센다. 죽은 방이 대련장(RSUVIV)이면 `survivalRoom`으로 숙련 손실만 건너뛴다. 같은 라운드에 오른 숙련은 먼저 라이브 문서에 확정되므로 오른 값에서 줄어든다. 전투상태는 부활 문서로 다시 조립된다.
 - **도망**: 통과와 되돌아옴, 명령과 자동 도주가 같다. 줄일 양은 재조회한 문서에서 실제로 뺀 경험치다. 전투상태를 다시 조립하지 않으므로, 숙련이 바뀌었으면 `combat/proficiencySync.ts`의 `syncProficiency`가 등록된 같은 객체에 든 무기 환산값·`bareHandProficiency`·`realm`을 대입한다. THAC0는 다음 재조립 때 바뀐다(원본도 `lower_prof` 뒤에 `compute_thaco`를 부르지 않는다).
 - **백치술**: 맞은 사람만 줄어든다. 되쓰기가 전투상태를 다시 조립한다. 몬스터 대상은 숙련을 읽는 곳이 없어 줄이지 않는다.
+- **경험치 흡수**: 실제로 뺀 경험치만큼 줄어든다(update.c:434). 도망처럼 전투상태를 다시 조립하지 않고 `syncProficiency`로 맞춘다. 순서는 위 "경험치 흡수의 적용"에 있다.
 - **알림**: 원본처럼 줄었다는 문구가 없다. `정보`에서 보인다.
 
 | 상황 | 전 (무기 5 / 영역 4) | 후 |
@@ -947,7 +969,7 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
 
 싸워서 얻은 경험치를 쓰지 않은 캐릭터는 숙련 합이 경험치와 비슷해 사망 손실도 경험치 손실과 비슷하다. 직업 전환·향상으로 경험치를 쓴 캐릭터와, 경험치가 0부터 다시 시작하는 무적 승급 캐릭터는 첫 사망에서 숙련을 크게 잃는다. 원본 규칙이라 완화하지 않으며, 줄어든 값은 되돌릴 수 없다. 골든 `oracle/fixtures/proficiencyLoss.json`이 식을 고정한다.
 
-**후속 — 경험치 흡수(#396)**: 원본은 몬스터의 경험치 흡수(MENEDR, update.c:434)에서도 `lower_prof`를 부른다. 포트는 흡수를 굴리기만 하고 경험치를 빼지 않으므로 숙련도 줄지 않는다. 경험치를 빼려면 본인·관찰자 문구를 위한 와이어 변경이 필요해 함께 옮긴다. 본인 대상 백치술(magic7.c:474)은 이식되지 않았다.
+본인 대상 백치술(magic7.c:474)은 이식되지 않았다.
 
 ### 알려진 차이·후속(#189)
 
@@ -1046,9 +1068,19 @@ PvP 게이트 개방(#248, `pvp-gate-opening`)의 결정이다.
 |----------|-----------|
 | D1 전쟁 조건: `check_war`를 늘 참으로 본다 | 포트에 패거리 전쟁이 없다. 원본도 전쟁이 없으면 참이고, 사망 장비 낙하와 같은 처리다 |
 | D2 대련장: RSUVIV 방의 사망에서는 숙련을 줄이지 않는다. 경험치 손실은 유지한다 | 원본이 숙련 블록에만 이 조건을 둔다 |
-| D3 경험치 손실이 0인 도망·백치술: 아무것도 하지 않는다 | 원본은 이때도 가장 큰 무기 칸을 1024로 올리지만, 경험치가 0인 캐릭터에서만 생긴다. 도망은 되돌아왔고 손실이 없으면 저장하지 않는 규칙을 지킨다 |
+| D3 경험치 손실이 0인 도망·백치술·흡수: 아무것도 하지 않는다 | 원본은 이때도 가장 큰 무기 칸을 1024로 올리지만, 경험치가 0인 캐릭터에서만 생긴다. 도망은 되돌아왔고 손실이 없으면 저장하지 않는 규칙을 지킨다 |
 | D4 레벨 유지와의 관계: 하한으로 되끌어올린 경험치를 기준으로 센다 | 원본도 경험치를 조정한 뒤 숙련을 센다. 레벨 강등은 옮기지 않았다 |
-| D5 경험치 흡수: 후속으로 둔다 | 포트가 경험치를 빼지 않으므로 숙련만 줄이면 원본과 다르다 |
+| D5 경험치 흡수: 실제로 뺀 경험치와 같은 양으로 줄인다 | 원본과 같다(update.c:434). 적용 자리는 아래 "경험치 흡수" 표에 있다 |
 | D6 알림: 만들지 않는다 | 원본에도 없다 |
 | D7 소급: 이 규칙이 생기기 전의 사망·도망은 소급하지 않는다 | 기록이 없다 |
 | D8 몬스터 대상 백치술: 숙련을 줄이지 않는다 | 몬스터 숙련을 읽는 곳(MMAGIO 시전 확률)이 이식되지 않았다 |
+
+경험치 흡수(#396)의 결정이다.
+
+| Decision | Rationale |
+|----------|-----------|
+| D1 차감 자리: 라운드 통지기가 아니라 반격 앞의 전투 틱 seam에서 뺀다 | 통지기는 사망 처리 뒤에 돈다. 거기서 빼면 부활한 문서에서 빠져 사망 손실의 기준이 원본과 다르다 |
+| D2 상한: 라이브 문서를 읽는 seam이 적용한다 | 전투상태에 경험치를 두면 경험치를 바꾸는 모든 곳이 두 값을 맞춰야 한다 |
+| D3 통지: 본인은 `combat:round`의 필드로, 방은 새 이벤트로 알린다 | 본인은 라운드마다 요약을 받는다. 방의 다른 사람은 몬스터 라운드를 받지 않아 실을 곳이 없다 |
+| D4 본인 문구: 원문 두 줄 대신 요약 조각 하나로 쓴다 | 몬스터 라운드는 이미 한 줄 요약이고, 양과 사실이 모두 남는다 |
+| D5 저장 형식: 바꾸지 않는다 | 경험치·숙련·영역 필드가 이미 있다 |

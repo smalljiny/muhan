@@ -134,6 +134,7 @@ const NON_CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'combat:pvpReceived',
   'combat:pvpObserved',
   'combat:aggro',
+  'combat:drainObserved',
   'combat:upDmgObserved',
   'combat:upDmgExpired',
   'skill:selfBuffObserved',

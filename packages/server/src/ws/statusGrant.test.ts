@@ -56,6 +56,7 @@ function makeReport(overrides: Partial<CombatRoundReport> = {}): CombatRoundRepo
     counters: [],
     monsterDied: false,
     playerDeaths: [],
+    expDrained: null,
     statsBefore: new Map(),
     ...overrides,
   }

@@ -178,6 +178,7 @@ export function makeReport(
     counters: [],
     monsterDied: false,
     playerDeaths: [],
+    expDrained: null,
     statsBefore: new Map([['t1', { hpCurrent: 50, mpCurrent: 10 }]]),
     ...overrides,
   }

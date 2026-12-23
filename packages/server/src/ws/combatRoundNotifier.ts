@@ -11,6 +11,7 @@ import { computeRoundAudience, projectCombatRound } from './combatRoundProjectio
 import { sendDeathInventory, sendDeathRoomView } from './deathDropNotice.js'
 import { sendRevivalNotice } from './revivalNotice.js'
 import { safeLogError, type SafeLogError } from './isolate.js'
+import { broadcastToObservers } from './observerBroadcast.js'
 import type { PresenceBroadcaster } from './presenceBroadcaster.js'
 import type { SendToRoom } from './roomBroadcast.js'
 import { sendDeathNotice } from './worldNotice.js'
@@ -26,8 +27,9 @@ import { sendDeathNotice } from './worldNotice.js'
  *      스펙 §3.4 순서. 두 단계 모두 최신 엔트리를 재조회하므로 서로 덮어쓰지 않는다. 앞에 두면 되쓰기의
  *      마킹이 상태를 포함한 최종 스냅샷이 된다.
  *   1. 생존한 상태 변경자 되쓰기(전송 없음)
+ *   1'. 경험치 흡수가 발동했으면 싸운 방에서 표적을 뺀 점유자에게 `combat:drainObserved`(원본이 피해보다 먼저 알린다)
  *   2. 라운드 수신자 각자에게 수신자별 투영 `combat:round`
- *   3. 상태 변경자 ∪ 경험치 수령자에게 `character:stats` 1건씩(최신 라이브 문서에서 변환)
+ *   3. 상태 변경자 ∪ 흡수로 경험치를 잃은 표적 ∪ 경험치 수령자에게 `character:stats` 1건씩(최신 라이브 문서에서 변환)
  *   4. 몬스터가 죽었으면 그 방 점유자 전원에게 그 방의 `world:room`(사망 seam이 이미 몬스터를 뺐다).
  *      수신자마다 그 관찰자 기준으로 숨은 점유자를 뺀 뷰다(#247).
  *      수신자는 `sendToRoom` 호출 시점의 점유자 스냅샷이다 — 라운드 비참여 점유자도 받는다(#186).
@@ -131,6 +133,26 @@ function writeBack(ctx: RoundContext, characterId: string): void {
   deps.markCharacterDirty(characterId, character)
 }
 
+/**
+ * (1') 방의 다른 사람에게 흡수 사실만 알린다. 표적이 행위자 자리에 들어가 본인 제외·이름 해석·투명 필터·예외
+ * 격리를 관찰자 전송이 그대로 맡는다.
+ */
+function sendDrainObserved(ctx: RoundContext, report: CombatRoundReport): void {
+  const { instanceId, name: creatureName } = report.creature
+  broadcastToObservers(ctx.deps, report.room, report.targetId, {
+    observed: (targetName) =>
+      creatureName === ''
+        ? undefined
+        : {
+            type: 'combat:drainObserved',
+            creature: { instanceId, name: creatureName },
+            target: { characterId: report.targetId, name: targetName },
+          },
+    killed: false,
+    logFields: { creatureInstanceId: instanceId, characterId: report.targetId },
+  })
+}
+
 /** (3) 되쓰기 뒤 최신 문서에서 변환한다 — 사망자는 부활 후 값이 나간다. */
 function sendStats(ctx: RoundContext, characterId: string): void {
   const live = readLive(ctx, characterId, 'stats')
@@ -212,6 +234,7 @@ function notifyRound(ctx: RoundContext, report: CombatRoundReport): void {
   for (const id of audience.survivorsToWriteBack) {
     isolate(ctx, id, 'write-back', () => writeBack(ctx, id))
   }
+  if (report.expDrained !== null) sendDrainObserved(ctx, report)
   for (const id of audience.roundRecipients) {
     isolate(ctx, id, 'round', () => deps.sendToCharacter(id, projectCombatRound(report, id)))
   }

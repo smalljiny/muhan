@@ -95,6 +95,15 @@ export const combatAggroEventSchema = z.strictObject({
   target: z.strictObject({ characterId: z.string().min(1), name: z.string().min(1) }),
 })
 
+// 경험치 흡수 관찰자 통지 — 몬스터의 근접이 경험치를 흡수하면 **표적을 뺀** 같은 방 점유자에게 1건씩 발생시킨다.
+// 표적 본인은 combat:round의 expDrained로 받는다. 양은 싣지 않는다 — 원본도 방에는 사실만 알린다.
+// 표적이 투명해 보이지 않는 관찰자에게는 보내지 않고, 이름이 비면 combat:aggro처럼 통지를 생략한다.
+export const combatDrainObservedEventSchema = z.strictObject({
+  type: z.literal('combat:drainObserved'),
+  creature: z.strictObject({ instanceId: z.string().min(1), name: z.string().min(1) }),
+  target: z.strictObject(occupantRefShape),
+})
+
 // 몬스터 tick 라운드 결과 통지 — 몬스터가 행동한 라운드마다 라운드 수신자(표적·반격자) 각자에게
 // 1건씩 발생시킨다. correlationId는 싣지 않는다(조작 응답이 아닌 tick 통지 — 상태 이벤트).
 //
@@ -102,7 +111,8 @@ export const combatAggroEventSchema = z.strictObject({
 // 라운드 보고서의 표적 id·반격 목록으로 수신자마다 received·counter·youDied를 만든다.
 // - received: 수신자가 표적이 아니면(반격만 한 플레이어) null. 표적이면 몬스터 행동 — 근접은
 //   kind 'melee'(빗맞음은 hit false·damage 0, 사망 취소 상태 표적도 damage 0), 시전은 kind 'cast'에
-//   표적이 실제로 잃은 HP(피해 없는 시전은 0)만 싣는다.
+//   표적이 실제로 잃은 HP(피해 없는 시전은 0)만 싣는다. 근접의 expDrained는 흡수로 실제로 잃은 경험치다 —
+//   발동하지 않았으면 null, 발동했지만 가진 경험치가 없었으면 0이다.
 // - counter: 수신자가 이번 라운드에 반격을 굴리지 않았으면 null.
 // - monsterDied: 이번 라운드에 몬스터가 죽었는지. youDied: 수신자가 이번 라운드에 사망 seam을 거쳤는지.
 //
@@ -115,7 +125,11 @@ export const combatRoundEventSchema = z.strictObject({
   creatureName: z.string().min(1),
   received: z.union([
     z.null(),
-    z.strictObject({ kind: z.literal('melee'), ...strikeResultShape }),
+    z.strictObject({
+      kind: z.literal('melee'),
+      ...strikeResultShape,
+      expDrained: z.int().min(0).nullable(),
+    }),
     z.strictObject({ kind: z.literal('cast'), damage: z.int() }),
   ]),
   counter: z.strictObject(strikeResultShape).nullable(),

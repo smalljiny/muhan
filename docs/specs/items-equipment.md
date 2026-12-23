@@ -593,7 +593,7 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 - **바닥 투입**: 바닥 아이템의 instanceId는 `drop:<_id>`이고 사망한 방 `room.items`에 `plan.toFloor` 순서대로 하나씩 이름 순서 자리에 들어간다(`insertFloorItem`). 부활 전투상태는 `assemblePlayerCombatState`로 다시 조립해 armor·thaco·무기를 낙하 뒤 장비로 파생한다.
 - **영속**: 소지품에 남는 문서는 `markObjectDirty`, 바닥으로 간 문서는 `markObjectDeleted`다. 순서와 조건은 [save-policy.md](save-policy.md). 바닥은 비영속이라 서버를 재시작하면 떨어뜨린 장비는 사라진다.
 - **통지**: 본인 `inventory:snapshot{reason:'death'}`와 사망한 방 점유자(사망자 제외)의 `world:room`이다([transport-protocol.md](transport-protocol.md), [combat.md](combat.md)).
-- **실패 시 폴백**: 준비 단계(`prepareDeathDrops`)가 던지면 로그 1건을 남기고 장비 처리 없이 부활한다(부활·풀회복이 장비 처리보다 우선). 전투상태 재조립(`assembleRevivedCombat`)이 던지면 로그 1건을 남기고 `{ ...dead, ...carry, flags }` 스프레드로 폴백한다 — armor·thaco·무기 파생은 사망 전 값이 남지만 부활 방·풀회복은 지킨다.
+- **실패 시 폴백**: 준비 단계(`prepareDeathDrops`)가 던지면 로그 1건을 남기고 장비 처리 없이 부활한다(부활·풀회복이 장비 처리보다 우선). 전투상태 재조립(`assembleRevivedCombat`)이 던지면 로그 1건을 남기고 `{ ...dead, ...carry, flags }` 스프레드로 폴백한다 — armor·thaco·무기 파생과 숙련 환산값(`bareHandProficiency` 포함)·영역(`realm`)은 사망 전 값이 남지만 부활 방·풀회복은 지킨다.
 - **오라클과 다른 점**: `check_war`(패거리 전쟁 AT_WAR)는 항상 참으로 보고 문주 사망 방송은 없다. 사망 전체 방송은 통지 지점이 `chat:notice`로 보낸다([social-chat.md](social-chat.md), [combat.md](combat.md)). DoT 사망의 MP 회복 차이, 레벨 강등은 이 토픽 밖이다. 숙련 손실은 [combat.md](combat.md) §무기 숙련의 하향이 다룬다(대련장 조건이 장비와 같다).
 
 ## 제약사항

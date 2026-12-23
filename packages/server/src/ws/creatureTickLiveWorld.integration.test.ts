@@ -124,7 +124,14 @@ describe('몬스터 전투 tick 프로덕션 조립 — 피해·사망', () => {
       type: 'combat:round',
       creatureInstanceId: m.instanceId,
       creatureName: '고블린',
-      received: { kind: 'melee', hit: true, damage, critical: false, fumble: false },
+      received: {
+        kind: 'melee',
+        hit: true,
+        damage,
+        critical: false,
+        fumble: false,
+        expDrained: null,
+      },
       counter: { hit: false, damage: 0, critical: false, fumble: false },
       monsterDied: false,
       youDied: false,
@@ -175,7 +182,14 @@ describe('몬스터 전투 tick 프로덕션 조립 — 피해·사망', () => {
       type: 'combat:round',
       creatureInstanceId: m.instanceId,
       creatureName: '고블린',
-      received: { kind: 'melee', hit: true, damage, critical: false, fumble: false },
+      received: {
+        kind: 'melee',
+        hit: true,
+        damage,
+        critical: false,
+        fumble: false,
+        expDrained: null,
+      },
       counter: { hit: true, damage: counterDamage, critical: false, fumble: false },
       monsterDied: false,
       youDied: true,
@@ -409,6 +423,7 @@ describe('몬스터 전투 tick 프로덕션 조립 — 보상·방 뷰·수집 
       damage: 0,
       critical: false,
       fumble: false,
+      expDrained: null,
     })
     expect(round.counter?.hit).toBe(true)
     expect(round.monsterDied).toBe(true)
