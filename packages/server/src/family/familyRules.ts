@@ -37,7 +37,7 @@ export function judgeJoinOpen(actor: FamilyStanding): JoinOpenDecision {
 
 export interface ApplyInput {
   readonly actor: FamilyStanding
-  /** 이름이 완전히 같은 패거리. 없으면 null. */
+  /** 신청한 이름으로 찾은 패거리. 없으면 null. */
   readonly family: Family | null
   /** 그 두목이 접속 중인가. 가시성은 보지 않는다(D9). */
   readonly bossOnline: boolean

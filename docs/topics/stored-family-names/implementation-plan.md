@@ -58,23 +58,24 @@ git diff --exit-code "$MB" -- packages/client/src data "$S/ops" "$S/mail" "$S/me
 
 ## Story List
 
-### [ ] Story 1: 패거리 이름을 보낼 때 스키마에 맞춘다
+### [x] Story 1: 패거리 이름을 보낼 때 스키마에 맞춘다
 
 - **Type**: tdd
 - **Goal**: 패거리 이름을 싣는 이벤트가 늘 스키마를 통과한다(G2, G6, 스펙 §3.2).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for the outgoing family name
+  - [x] T1.1 — Write failing tests for the outgoing family name
     - 새 파일 `$S/family/familyName.test.ts`: 정상 이름은 그대로다. 금지 문자는 지운다. 금지 문자뿐인 이름과 지우고 나면 해체 표시가 되는 이름은 `이름없음`이다. 저장될 수 있는 어떤 이름을 넣어도 결과가 `familyNameSchema`를 통과한다(property).
     - 새 파일 `$S/ws/handlers/familyStoredName.test.ts`: 스펙 §3.2에 적은 모든 이벤트가 금지 문자가 든 패거리 이름에서도 `serverEventSchema`를 통과한다. 두목 이름에 금지 문자가 있거나 40자를 넘어도 목록이 통과하고(이모지가 잘리는 경계 포함), 그 두목이 접속해 있으면 `bossOnline`이 참이다.
-  - [ ] T1.2 — Add the function and use it at every send site
+  - [x] T1.2 — Add the function and use it at every send site
     - 새 파일 `$S/family/familyName.ts`. 쓰는 곳은 `$S/family/familyRules.ts`(`familyEntry`), `$S/ws/handlers/familyJoin.ts`, `familyLeave.ts`, `familyInfo.ts`, `infoWhoCommand.ts`다. `runJoinOpen`의 접속 판정은 `family.dissolved`와 저장된 `family.bossName`으로 한다. 두목 이름은 `$S/mail/senderName.ts`의 `toSenderName`을 가져다 쓰고 그 결과를 `CHARACTER_NAME_MAX`에서 코드 포인트 단위로 자른다. `familyInfo.ts`는 패거리누구의 두 갈래와 패거리원 명부, 세 곳이다.
     - `grep -rn 'family: \|familyName: \|family\.name' packages/server/src/ws packages/server/src/family --include='*.ts'`로 빠진 곳이 없는지 보고 결과를 로컬 폴더에 남긴다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/family src/ws/handlers` exit 0
-  - [ ] T1.2의 검색 결과가 로컬 폴더에 있고, 패거리 이름을 이벤트에 싣는 줄이 모두 새 함수를 거친다
-  - [ ] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/family src/ws/handlers` exit 0
+  - [x] T1.2의 검색 결과가 로컬 폴더에 있고, 패거리 이름을 이벤트에 싣는 줄이 모두 새 함수를 거친다
+  - [x] 새 테스트가 고치기 전 코드에서 실패한 기록이 로컬 폴더에 있다
+  - [x] P-F·P-L 통과
+- **Done**: 9dc122f9d4b14f95d5e38adcb4a7fc43587ce47d
 - **Commit**: `fix(server): 패거리 이름을 보낼 때 금지 문자를 지운다`
   ```
   이름 하나가 새 규칙에 걸리면 클라이언트가 목록 이벤트를 통째로 버린다. 두목 이름도

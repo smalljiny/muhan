@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest'
+import fc from 'fast-check'
+import { containsForbiddenNameChars } from './chatText.js'
 import {
   FAMILY_DISSOLVED_BOSS,
   FAMILY_ID_MAX,
@@ -9,6 +11,7 @@ import {
   FAMILY_SUBSIDY_UNITS_MAX,
   FAMILY_TEXT,
   familyNameSchema,
+  storedFamilyNameSchema,
 } from './familyText.js'
 
 /**
@@ -258,5 +261,45 @@ describe('familyNameSchema', () => {
   it('문자열이 아니면 거부한다', () => {
     expect(familyNameSchema.safeParse(null).success).toBe(false)
     expect(familyNameSchema.safeParse({ $ne: '' }).success).toBe(false)
+  })
+})
+
+describe('storedFamilyNameSchema', () => {
+  const accepts = (name: unknown) => ({
+    stored: storedFamilyNameSchema.safeParse(name).success,
+    writable: familyNameSchema.safeParse(name).success,
+  })
+
+  it.each([
+    ['폭 0 문자', '사악\u200B'],
+    ['제어문자', '사악\u0007'],
+    ['한글 채움 문자', '\u3164'],
+    ['지우면 해체 표시가 되는 이름', '*해\u200B체*'],
+  ])('금지 문자(%s)가 든 이름은 저장된 이름으로만 통과한다', (_label, name) => {
+    expect(accepts(name)).toEqual({ stored: true, writable: false })
+    expect(storedFamilyNameSchema.parse(name)).toBe(name)
+  })
+
+  it.each([
+    ['빈 문자열', ''],
+    ['혼합 15바이트', '가나다라마바사a'],
+    ['가운데 공백', '사악 파'],
+    ['전각 공백', '사악\u3000파'],
+    ['줄바꿈', '사악\n파'],
+    ['해체 표시', '*해체*'],
+    ['문자열이 아님', null],
+  ])('두 스키마가 모두 거부한다 — %s', (_label, name) => {
+    expect(accepts(name)).toEqual({ stored: false, writable: false })
+  })
+
+  it('두 스키마의 차이는 금지 문자 하나뿐이다', () => {
+    const unit = fc.constantFrom('낭', 'a', ' ', '\n', '\u3000', '\u200B', '\u0007', '*해체*', '😀')
+    fc.assert(
+      fc.property(fc.array(unit, { maxLength: 9 }), (units) => {
+        const name = units.join('')
+        const { stored, writable } = accepts(name)
+        expect(writable).toBe(stored && !containsForbiddenNameChars(name))
+      }),
+    )
   })
 })

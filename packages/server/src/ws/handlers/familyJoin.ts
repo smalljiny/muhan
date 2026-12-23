@@ -1,4 +1,10 @@
-import { FAMILY_TEXT, type Character, type ClientCommand, type ServerEvent } from 'shared'
+import {
+  FAMILY_TEXT,
+  stripForbiddenNameChars,
+  type Character,
+  type ClientCommand,
+  type ServerEvent,
+} from 'shared'
 import { setFamily } from '../../character/personalityFlags.js'
 import { toShownBossName, toShownFamilyName } from '../../family/familyName.js'
 import {
@@ -63,6 +69,20 @@ async function runJoinOpen(
   return { type: 'family:composing', step: 'join', families }
 }
 
+/**
+ * 신청한 이름의 패거리를 찾는다. 저장된 이름이 정확히 같은 패거리가 먼저이고, 없을 때만 금지 문자를 지운 이름이
+ * 같은 첫 패거리(번호 순)다(stored-family-names 스펙 §3.3). 대체 이름(`이름없음`)과는 견주지 않는다.
+ */
+async function findAppliedFamily(
+  store: FamilyHandlerDeps['store'],
+  name: string,
+): Promise<Family | null> {
+  const exact = await store.findFamilyByName(name)
+  if (exact !== null) return exact
+  const families = await store.listFamilies()
+  return families.find((family) => stripForbiddenNameChars(family.name) === name) ?? null
+}
+
 /** 가입 신청 확정(J1·J2·J7·J4·J5·J9). 신청 쓰기는 소속 행이 없을 때만 되므로 실패하면 J2다. */
 async function runApply(
   deps: FamilyHandlerDeps,
@@ -71,7 +91,7 @@ async function runApply(
 ): Promise<ServerEvent> {
   const { store } = deps
   const { _id: actorId, name } = live.character
-  const family = await store.findFamilyByName(command.name)
+  const family = await findAppliedFamily(store, command.name)
   const boss = family === null ? undefined : findOnlineBoss(deps, family.bossName)
   const decision = judgeApply({ actor: standing, family, bossOnline: boss !== undefined })
   if (decision.kind === 'joinBossOffline') {
