@@ -83,21 +83,22 @@ git diff --exit-code "$MB" -- data packages/shared packages/client "$S/ws/hideCo
   Refs #371
   ```
 
-### [ ] Story 2: 추적이 은신 해제가 돌려준 엔트리를 쓴다
+### [x] Story 2: 추적이 은신 해제가 돌려준 엔트리를 쓴다
 
 - **Type**: refactor
 - **Goal**: 해제 뒤 레지스트리를 다시 조회하지 않는다. 판정 순서와 결과는 그대로다(G2, G5의 주석, 스펙 §3.2·§3.4).
 - **Tasks**:
-  - [ ] T2.1 — Use the entry returned by the stealth release
+  - [x] T2.1 — Use the entry returned by the stealth release
     - `$S/ws/handlers/track.ts`를 스펙 §3.2대로 고친다.
-  - [ ] T2.2 — Document the negative range of the track interval
+  - [x] T2.2 — Document the negative range of the track interval
     - `$S/world/searchTrack.ts`의 `trackInterval` 주석에 민첩 보너스 6과 7에서 음수인 것, 하한 0은 `HideCooldowns.remaining`이 맡는 것, 표시에 쓰지 않는 것을 적는다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/track.test.ts src/world/searchTrack.test.ts src/ws/searchTrackSocket.integration.test.ts` exit 0
-  - [ ] `grep -n 'liveRegistry.get' packages/server/src/ws/handlers/track.ts` 출력 0줄(exit 1)
-  - [ ] `git diff "$MB" -- packages/server/src/world/searchTrack.ts`에서 바뀐 줄이 모두 주석이고 T2.2의 세 내용이 있다
-  - [ ] P-F·P-L 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/track.test.ts src/world/searchTrack.test.ts src/ws/searchTrackSocket.integration.test.ts` exit 0
+  - [x] `grep -n 'liveRegistry.get' packages/server/src/ws/handlers/track.ts` 출력 0줄(exit 1)
+  - [x] `git diff "$MB" -- packages/server/src/world/searchTrack.ts`에서 바뀐 줄이 모두 주석이고 T2.2의 세 내용이 있다
+  - [x] P-F·P-L 통과
+- **Done**: 8bcc652e2272be49fb5ae5deef9a6fa103a6ec17
 - **Commit**: `refactor(server): 추적이 은신 해제가 돌려준 엔트리를 쓴다`
   ```
   도망과 같은 방식으로 맞춘다. 추적 대기 간격이 음수일 수 있다는 것도

@@ -25,12 +25,14 @@ export type HelpDocResult =
 /**
  * 주제에 맞는 주술을 고른다(D8). 카탈로그 순서로 완전 일치가 있으면 그 주술, 없으면 첫 접두 주술이다.
  * 원본의 모호 거부(c4:193-198)는 주석 처리되어 있어 거부하지 않는다. `matchSpellName`은 모호하면
- * 거부하므로 재사용하지 않는다. 빈 주제는 모든 이름의 접두라 호출 전에 걸러야 한다(resolveHelpDoc 1단계).
+ * 거부하므로 재사용하지 않는다. 빈 주제는 모든 이름의 접두라 여기서 바로 null을 돌려준다
+ * (resolveHelpDoc은 1단계에서 빈 주제를 목차로 보내므로 여기까지 오지 않는다).
  */
 export function matchHelpSpell(
   topic: string,
   catalog: readonly SpellEntry[] = SPELL_CATALOG,
 ): SpellEntry | null {
+  if (topic === '') return null
   let firstPrefix: SpellEntry | null = null
   for (const spell of catalog) {
     if (spell.koreanName === topic) return spell

@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -109,5 +109,37 @@ describe('defaultHelpCorpus', () => {
     const first = defaultHelpCorpus()
     expect(defaultHelpCorpus()).toBe(first)
     expect(first.welcome.length).toBe(121)
+  })
+
+  describe('첫 읽기 실패', () => {
+    afterEach(() => {
+      vi.doUnmock('node:fs')
+      vi.resetModules()
+    })
+
+    it('실패는 보관하지 않고 다음 호출이 다시 읽어 성공한 결과만 보관한다', async () => {
+      const readError = new Error('첫 읽기 실패')
+      const actual = await vi.importActual<typeof import('node:fs')>('node:fs')
+      const readFileSync = vi.fn(actual.readFileSync).mockImplementationOnce(() => {
+        throw readError
+      })
+      // 내장 ESM 모듈은 spyOn으로 바꿀 수 없어 모듈을 바꿔 끼우고, 보관 값이 없는 새 모듈을 불러온다.
+      vi.doMock('node:fs', () => ({ ...actual, readFileSync }))
+      vi.resetModules()
+      const fresh = await import('./helpCorpus.js')
+
+      let thrown: unknown
+      try {
+        fresh.defaultHelpCorpus()
+      } catch (error) {
+        thrown = error
+      }
+      expect(thrown).toBe(readError)
+
+      const second = fresh.defaultHelpCorpus()
+      expect(second.welcome.length).toBe(121)
+      expect(fresh.defaultHelpCorpus()).toBe(second)
+      expect(readFileSync).toHaveBeenCalledTimes(2)
+    })
   })
 })
