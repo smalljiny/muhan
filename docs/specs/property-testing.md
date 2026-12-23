@@ -120,5 +120,6 @@ property 실행 중 경로별 관측 카운터를 세어 CI에서 `≥ 1`을 단
 | CI 비-vacuity 보장 방식: 카운터마다 경로를 확실히 밟는 지정 시나리오를 fast-check `examples`로 넣고, 무작위 횟수와 카운터 단언은 유지한다. `numRuns: <무작위 횟수> + examples.length`로 넘긴다 | 카운터 단언은 생성기 회귀(경로 누락)를 잡는 안전망이다. `numRuns`를 늘리면 실패 확률이 줄 뿐 0이 아니고 real replset 테스트 시간이 비례해 는다. seed 고정은 결정적이지만 탐색이 사라진다. `examples`는 결정적 보장과 무작위 탐색을 함께 준다 |
 | seed 고정·출력: 테스트가 seed를 직접 정해 `fc.assert`에 넘긴다. `FC_SEED`가 정수 문자열이면 그 값, 아니면 무작위. 비-vacuity 메시지에 seed를 넣는다 | `fc.assert`는 통과하면 seed를 출력하지 않아 카운터 실패를 재현할 수 없다. 같은 seed면 카운터가 결정적이다 |
 | seed 헬퍼 위치: `bank/bankGoldCoordinator.testutil.ts`에 둔다. 다른 패키지 property가 쓰게 되면 `shared/property/arbitraries.testutil.ts`로 옮긴다 | 소비자가 모두 서버 테스트다. 범용 위치로 미리 옮기면 shared 경계(test-only subpath)를 건드리는 변경이 커진다 |
+| 카운터 단언 도우미 위치: `packages/server/src/property/`에 둔다. `resolvePropertySeed`는 함께 옮기지 않는다 | 은행 도우미 파일에 두면 투표 테스트의 카운터 단언이 은행 모듈에 기댄다. `resolvePropertySeed`는 부르는 곳이 많다 |
 | examples 경로 확인: examples나 그 경로 코드를 바꿀 때 examples만 실행하는 개발 시점 확인으로 하고, 별도 CI 테스트는 두지 않는다 | 카운터는 examples와 무작위 표본을 합쳐 세므로 example이 경로를 놓치면 결정적 실패가 아니라 원래 확률의 간헐 실패로 되돌아간다. 이를 CI에서 잡으려면 examples 구간 단언이 따로 필요하며, 지금은 개발 시점 확인으로 충분하다 |
 | 제품 코드: 이슈 #323 대응에서 은행 제품 코드는 바꾸지 않는다 | 두 실패 모두 `fc.assert` 통과 뒤 카운터 단언에서 났고, 측정 18,000 시나리오(coordinator 12,000 + vault 6,000)에서 불변식 실패가 0이다 |
