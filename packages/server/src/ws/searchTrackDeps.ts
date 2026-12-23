@@ -11,7 +11,7 @@ import { createHideCooldowns, type HideCooldowns } from './hideCooldowns.js'
  * - `sendToRoom`·`resolveCharacterName`·`resolveActorFlags`·`logger`: 관찰자 통지(투명 행위자 생략, D11)와
  *   검색 후보의 사람 flags·이름 해석.
  *
- * 라우터 모듈을 import하지 않는다(순환 방지 — 라우터가 핸들러를 통해 이 타입을 본다).
+ * 라우터 모듈을 import하지 않는다(순환 방지 — 라우터가 이 타입을 여기서 직접 import한다).
  */
 export type SearchTrackHandlerDeps = Pick<
   CastHandlerDeps,

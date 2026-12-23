@@ -27,7 +27,8 @@ import { createHideCooldowns } from '../hideCooldowns.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { createRoomBroadcast, type SendToRoom } from '../roomBroadcast.js'
 import { createStealthRelease, type ReleaseStealth } from '../stealthRelease.js'
-import { createSearchHandler, type SearchTrackHandlerDeps } from './search.js'
+import type { SearchTrackHandlerDeps } from '../searchTrackDeps.js'
+import { createSearchHandler } from './search.js'
 
 /**
  * world:search — 오라클 search(command5.c:549-641) 순서: 확률(:563-573) → 대기(:575-581) → 은신 해제(:583) →

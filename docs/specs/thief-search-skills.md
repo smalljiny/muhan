@@ -12,7 +12,8 @@
 | 방 비트 `RPTRAK = 18` | `packages/server/src/world/roomFlags.ts`(`mtype.h:319` "Permanent tracks in room") |
 | 순수 규칙 | `packages/server/src/world/searchTrack.ts` — `searchChance`·`searchInterval`·`collectSearchFinds`·`canTrack`·`trackInterval`·`trackChance`·`recordTrack`, 거부 원문 `SEARCH_TRACK_TEXT`, 클래스 로컬 사본 `SEARCH_TRACK_CLASS` |
 | deps 조립 | `packages/server/src/ws/searchTrackDeps.ts` `assembleSearchTrackDeps(castDeps)` |
-| 핸들러 | `packages/server/src/ws/handlers/search.ts` `createSearchHandler`(관찰자 공용 헬퍼 `notifySearchTrackObservers` 포함)·`packages/server/src/ws/handlers/track.ts` `createTrackHandler` |
+| 핸들러 | `packages/server/src/ws/handlers/search.ts` `createSearchHandler`·`packages/server/src/ws/handlers/track.ts` `createTrackHandler` |
+| 관찰자 통지 | `packages/server/src/ws/searchTrackObservers.ts` `notifySearchTrackObservers`(두 핸들러 공용) |
 | 등록 | `packages/server/src/ws/router.ts` `searchTrack?` 필드 하나로 두 명령, `packages/server/src/ws/commandRegistryDeps.ts` 조립 1줄 |
 | 흔적 기록 | `packages/server/src/world/tryMove.ts` `moveThroughExit`, `packages/server/src/ws/handlers/flee.ts` `runFlee` |
 | 입력란 | `packages/client/src/commandLine/interpretSearchTrackCommand.ts`, `interpretCommandLine.ts` `HANDLERS` 2행 |
@@ -82,7 +83,7 @@
 
 ### deps
 
-`assembleSearchTrackDeps(castDeps)`는 시전 deps의 `liveRegistry`·`resolveRoom`·`now`·`rng`·`releaseStealth`·`sendToRoom`·`resolveCharacterName`·`resolveActorFlags`·`logger`를 참조 그대로 싣고, `createHideCooldowns()`를 두 번 불러 LT_SERCH(`searchCooldowns`)·LT_TRACK(`trackCooldowns`) 저장소를 만든다(`assembleDoorDeps` 선례). 조립은 `plugin.ts`가 명령 레지스트리를 만들 때 프로세스당 1회라 두 저장소는 모든 연결이 공유한다. 세션 종결 `release`로 지우지 않으므로 재접속 뒤에도 대기가 남는다(원본 `lasttime` 영속에 가깝다). 굴림은 시전 deps `rng(1, 100)`(프로덕션 `defaultCombatRng`)이다.
+`assembleSearchTrackDeps(castDeps)`는 시전 deps의 `liveRegistry`·`resolveRoom`·`now`·`rng`·`releaseStealth`·`sendToRoom`·`resolveCharacterName`·`resolveActorFlags`·`logger`를 참조 그대로 싣고, `createHideCooldowns()`를 두 번 불러 LT_SERCH(`searchCooldowns`)·LT_TRACK(`trackCooldowns`) 저장소를 만든다(`assembleDoorDeps` 선례). 조립은 `plugin.ts`가 명령 레지스트리를 만들 때 프로세스당 1회라 두 저장소는 모든 연결이 공유한다. 세션 종결 `release`로 지우지 않으므로 재접속 뒤에도 대기가 남는다(원본 `lasttime` 영속에 가깝다). 저장소는 캐릭터마다 숫자 하나만 두고 항목을 지우는 단계가 없다. 그래서 저장소마다 항목 수의 상계는 서버가 켜져 있는 동안 그 명령을 쓴 캐릭터 수다. 굴림은 시전 deps `rng(1, 100)`(프로덕션 `defaultCombatRng`)이다.
 
 ### `world:search`(`handlers/search.ts`)
 
@@ -116,7 +117,7 @@
 
 ### 관찰자
 
-두 핸들러는 `notifySearchTrackObservers`(`handlers/search.ts`)를 함께 쓴다. 본인을 뺀 방 전원(숨은 사람·실명인 사람 포함)에게 보낸다. 행위자가 투명(PINVIS)하면 `actorObservedForFlags`로 PDINVI 없는 관찰자를 건너뛴다(`world:hideObserved` 선례). 행위자 이름을 해석하지 못하면 보내지 않고, 송신 예외는 `isolateCall`로 격리한다. 추적의 실패·흔적 없음에는 관찰 이벤트가 없다.
+두 핸들러는 `notifySearchTrackObservers`(`ws/searchTrackObservers.ts`)를 함께 쓴다. 본인을 뺀 방 전원(숨은 사람·실명인 사람 포함)에게 보낸다. 행위자가 투명(PINVIS)하면 `actorObservedForFlags`로 PDINVI 없는 관찰자를 건너뛴다(`world:hideObserved` 선례). 행위자 이름을 해석하지 못하면 보내지 않고, 송신 예외는 `isolateCall`로 격리한다. 추적의 실패·흔적 없음에는 관찰 이벤트가 없다.
 
 ## 와이어
 
@@ -377,6 +378,8 @@ world:stealObserved{ actor: occupantRef, victimName: string(min 1), victimKind: 
 | D15 | 이슈 #344의 기준 문서는 이 문서 하나이고, 후속 도둑 토픽이 엿봐·훔쳐 절을 더한다 | 이슈 하나에 기준 문서 하나 |
 | D16 | `HANDLERS`의 `['hide', …]` 바로 뒤에 두 행, 인자는 버린다 | 원본이 인자를 읽지 않는다. 숨어와 달리 인자 분기가 없다 |
 | D17 | 골든 fixture 없이 원본 줄 번호 표 테스트·굴림 property·흔적 기록 테스트·실소켓 통합으로 동작을 고정한다 | 새 식은 정수 산술 몇 줄뿐이라 분포를 대조할 대상이 없다 |
+| D18 | 대기 저장소에 상한이나 정리 단계를 두지 않고 상계만 문서에 적는다 | 캐릭터마다 숫자 하나라 작고, 숨어·줍기 대기도 같은 저장소를 쓴다. 여기만 정리하면 규칙이 갈린다 |
+| D19 | `trackInterval`의 음수(민첩 보너스 6·7)는 그대로 둔다. 남은 시간의 하한 0은 `HideCooldowns.remaining`이 맡고 이 값은 화면 표시에 쓰지 않는다 | 원본 식 `5 - bonus[민첩]`(command4.c:906)이고 표 테스트가 음수를 고정한다 |
 
 | # | 결정 | 근거 |
 |---|---|---|

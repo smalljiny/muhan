@@ -13,15 +13,11 @@ import { orderOccupants } from '../../world/nameOrder.js'
 import { collectSearchFinds, searchChance, searchInterval } from '../../world/searchTrack.js'
 import type { ActorContext } from '../actorContext.js'
 import { pleaseWaitMessage } from '../castGates.js'
-import { isolateCall, safeLogError } from '../isolate.js'
-import { actorObservedForFlags } from '../observerBroadcast.js'
 import type { CommandHandler } from '../router.js'
 import type { SearchTrackHandlerDeps } from '../searchTrackDeps.js'
+import { notifySearchTrackObservers } from '../searchTrackObservers.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { resolveLiveScope } from './itemHandlerCommon.js'
-
-// 라우터가 핸들러 import 한 줄로 묶음 타입까지 받도록 다시 내보낸다(플랜 T5.4).
-export type { SearchTrackHandlerDeps } from '../searchTrackDeps.js'
 
 /**
  * 방 점유자를 원본 `first_ply` 순서로 읽는다 — `orderOccupants`(방 뷰와 같은 순서). 이름이 해석되지 않는 id는
@@ -31,34 +27,6 @@ function searchOccupants(deps: SearchTrackHandlerDeps, room: RoomNode): string[]
   return orderOccupants(room.occupants, deps.resolveCharacterName).map(
     (occupant) => occupant.characterId,
   )
-}
-
-/** 관찰 이벤트의 행위자 표기(`occupantRef`). */
-type ObservedActor = { readonly characterId: string; readonly name: string }
-
-/**
- * 검색·추적 공용 관찰자 통지 — 본인을 뺀 방 전원에게 `build(actor)` 이벤트를 보낸다. 행위자가 투명하면 PDINVI
- * 없는 관찰자를 건너뛴다(D11, `hide.ts` 선례). 이름 미해석이면 보내지 않고, 송신 실패는 격리한다.
- */
-export function notifySearchTrackObservers(
-  deps: SearchTrackHandlerDeps,
-  room: RoomNode,
-  actorId: string,
-  actorFlags: string,
-  log: { readonly step: string; readonly message: string },
-  build: (actor: ObservedActor) => ServerEvent,
-): void {
-  const logFields = { actorId, roomId: room.roomId, step: log.step }
-  isolateCall(safeLogError(deps.logger), logFields, log.message, () => {
-    const name = deps.resolveCharacterName(actorId)
-    if (name === undefined || name === '') return
-    const event = build({ characterId: actorId, name })
-    deps.sendToRoom(
-      room,
-      actorObservedForFlags(deps.resolveActorFlags, event, actorId, actorFlags),
-      new Set([actorId]),
-    )
-  })
 }
 
 /**
