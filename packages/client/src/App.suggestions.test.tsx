@@ -117,11 +117,11 @@ describe('App 이름 버튼', () => {
 
   it('이전 명령을 불렀다가 채운 글로 돌아와도 보내지 않는다', async () => {
     const { user, frames } = renderInRoom()
-    await user.type(input(), '봐{Enter}')
+    await user.type(input(), '늙은 봐{Enter}')
     await user.click(button('늙은 해적'))
 
     await user.keyboard('{ArrowUp}')
-    expect(input()).toHaveValue('봐')
+    expect(input()).toHaveValue('늙은 봐')
     await user.keyboard('{ArrowDown}{Enter}')
 
     expect(input()).toHaveValue('늙은 ')

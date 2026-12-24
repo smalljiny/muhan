@@ -105,7 +105,8 @@ describe.each(WIDTHS)('App 설정 버튼 누르기: %s', (_name, width) => {
     emit(socket, OPTIONS)
     expect(tables()).toHaveLength(1)
 
-    await user.type(input(), '{ArrowUp}')
+    await user.clear(input())
+    await user.keyboard('{ArrowUp}')
     expect(input()).toHaveValue('설정')
   })
 
