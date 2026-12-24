@@ -6,7 +6,7 @@ import type { Caster } from '../magic/caster.js'
 import { DEBUFF_CAST_RULES } from '../magic/debuffSpells.js'
 import { SUPPORT_SPELLS } from '../magic/supportSpells.js'
 import { MDINVI, PDMINV, PINVIS } from '../world/hexFlags.js'
-import { flagsHex, NO_FLAGS } from '../world/roomFixtures.testutil.js'
+import { flagsHex, NO_FLAGS, roomFlags } from '../world/roomFixtures.testutil.js'
 import {
   APOLOGY_EXEMPT,
   planTalkCast,
@@ -43,6 +43,7 @@ function inputOf(spellName: string, overrides: Partial<TalkCastInput> = {}): Tal
     playerName: '홍길동',
     playerFlags: NO_FLAGS,
     playerClass: MAGE,
+    room: { flags: roomFlags() },
     ...overrides,
   }
 }

@@ -43,6 +43,7 @@ function planWith(spellName: string, caster: Caster): TalkCastPlan {
     playerName: '홍길동',
     playerFlags: NO_FLAGS,
     playerClass: MAGE,
+    room: { flags: roomFlags() },
   })
 }
 

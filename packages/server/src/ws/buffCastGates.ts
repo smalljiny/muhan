@@ -1,7 +1,7 @@
 import type { RoomNode } from 'shared'
 import type { Caster } from '../magic/caster.js'
 import { BUFF_GATE_ORDER, BUFF_MANA_MESSAGE, type BuffCastRule } from '../magic/buffSpells.js'
-import { passesKnowledgeGate, passesManaGate } from '../magic/gate.js'
+import { passesBuffStep } from '../magic/castSteps.js'
 import type { CastGateRejection, CastTargetSelector } from './castGates.js'
 import {
   resolveNamedPlayer,
@@ -34,16 +34,6 @@ export type BuffGateResult = { readonly ok: true } | CastGateRejection
 
 type BuffGateStep = (typeof BUFF_GATE_ORDER)[number]
 
-/** 한 단계를 통과하는지 판정한다(순수). */
-function passesStep(caster: Caster, rule: BuffCastRule, step: BuffGateStep): boolean {
-  switch (step) {
-    case 'mana':
-      return passesManaGate(caster.mpCurrent, rule.manaCost)
-    case 'knowledge':
-      return passesKnowledgeGate(caster, rule.spellNo)
-  }
-}
-
 /** 단계별 거부 문구 — 마나는 14종 공통, 습득은 행 문구. */
 function gateMessage(rule: BuffCastRule, step: BuffGateStep): string {
   return step === 'mana' ? BUFF_MANA_MESSAGE : rule.messages.knowledge
@@ -52,7 +42,7 @@ function gateMessage(rule: BuffCastRule, step: BuffGateStep): string {
 /** 버프 게이트 ⑧ — `BUFF_GATE_ORDER` 순서로 판정하고 첫 실패 문구를 돌려준다(순수 — MP 불변). */
 export function checkBuffGates(caster: Caster, rule: BuffCastRule): BuffGateResult {
   for (const step of BUFF_GATE_ORDER) {
-    if (!passesStep(caster, rule, step)) {
+    if (!passesBuffStep(caster, rule, step)) {
       return { ok: false, message: gateMessage(rule, step), passedWait: false }
     }
   }

@@ -1,7 +1,8 @@
 import type { Caster } from '../magic/caster.js'
 import type { ItemDelivery } from '../magic/castContext.js'
+import { passesSupportStep } from '../magic/castSteps.js'
 import type { SupportSpell } from '../magic/supportSpells.js'
-import { passesSupportStep, supportMessage } from './castGates.js'
+import { supportMessage } from './castGates.js'
 import { ITEM_PRE_GATE_PASS, rejectItemPreGate, type ItemPreGateResult } from './itemPreGates.js'
 
 /**
