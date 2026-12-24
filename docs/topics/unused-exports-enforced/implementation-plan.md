@@ -103,7 +103,7 @@ P-T 밖의 단언이 깨지거나, 이 계획에 없는 제품 코드를 고쳐�
   - [x] T2.1 — Drop or delete the unused exports in the rest of the server
 - **Completion Criteria**:
   - [x] P-V 다섯 명령이 모두 exit 0
-  - [ ] `unused packages/server/`가 0을 출력한다
+  - [x] `unused packages/server/`가 0을 출력한다
   - [x] 지운 선언의 목록이 `removed.md`에 더해져 있다
   - [x] 서버의 테스트 수와 단언이 Story 1 뒤와 같다. develop을 받았으면 받은 만큼만 다르다
   - [x] P-F·P-L·P-T 통과
@@ -113,19 +113,20 @@ P-T 밖의 단언이 깨지거나, 이 계획에 없는 제품 코드를 고쳐�
   Refs #177
   ```
 
-### [ ] Story 3: 클라이언트와 공유 패키지의 쓰지 않는 export를 없앤다
+### [x] Story 3: 클라이언트와 공유 패키지의 쓰지 않는 export를 없앤다
 
 - **Type**: refactor
 - **Goal**: 저장소에 쓰지 않는 파일과 export가 없다(G1).
 - **Tasks**:
-  - [ ] T3.1 — Drop or delete the unused exports in the client and shared packages
+  - [x] T3.1 — Drop or delete the unused exports in the client and shared packages
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `unused`가 0을 출력한다
-  - [ ] 지운 선언의 목록이 `removed.md`에 더해져 있다
-  - [ ] `packages/shared`의 공개 모음 파일에서 빠진 이름이 있으면 까닭과 함께 `removed.md`에 적는다. 와이어의 스키마와 프로토콜 번호는 그대로다
-  - [ ] 두 패키지의 테스트 수와 단언이 받은 develop과 같다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `unused`가 0을 출력한다
+  - [x] 지운 선언의 목록이 `removed.md`에 더해져 있다
+  - [x] `packages/shared`의 공개 모음 파일에서 빠진 이름이 있으면 까닭과 함께 `removed.md`에 적는다. 와이어의 스키마와 프로토콜 번호는 그대로다
+  - [x] 두 패키지의 테스트 수와 단언이 받은 develop과 같다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 68d5a3b5d0f009e8c5f38522b3bdac26e991cee3
 - **Commit**: `refactor: 클라이언트와 공유 패키지의 쓰지 않는 export를 없앤다`
   ```
   Refs #177
