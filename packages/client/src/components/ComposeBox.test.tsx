@@ -269,28 +269,31 @@ describe('ComposeBox 끝내는 줄', () => {
     },
   )
 
-  describe.each(['insertFromPaste', 'insertFromDrop'])('치지 않은 줄바꿈: %s', (inputType) => {
-    it.each([
-      ['편지의 `.`', MAIL, '.'],
-      ['게시글의 `.`', BOARD, '.'],
-      ['게시글의 `!!`', BOARD, '!!'],
-    ])('%s 뒤에 들어오면 글로 남고, 새 줄에 `.`을 치면 끝난다', async (_name, draft, mark) => {
-      const { user, onSend, onCancel } = renderBox(draft)
-      if (draft.kind === 'board') writeTitle('공지')
-      write(`안녕\n${mark}`)
-      fireEvent.input(body(), { target: { value: `안녕\n${mark}\n` }, inputType })
+  describe.each(['insertFromPaste', 'insertFromPasteAsQuotation', 'insertFromDrop'])(
+    '치지 않은 줄바꿈: %s',
+    (inputType) => {
+      it.each([
+        ['편지의 `.`', MAIL, '.'],
+        ['게시글의 `.`', BOARD, '.'],
+        ['게시글의 `!!`', BOARD, '!!'],
+      ])('%s 뒤에 들어오면 글로 남고, 새 줄에 `.`을 치면 끝난다', async (_name, draft, mark) => {
+        const { user, onSend, onCancel } = renderBox(draft)
+        if (draft.kind === 'board') writeTitle('공지')
+        write(`안녕\n${mark}`)
+        fireEvent.input(body(), { target: { value: `안녕\n${mark}\n` }, inputType })
 
-      expect(onSend).not.toHaveBeenCalled()
-      expect(onCancel).not.toHaveBeenCalled()
-      expect(body()).toHaveValue(`안녕\n${mark}\n`)
+        expect(onSend).not.toHaveBeenCalled()
+        expect(onCancel).not.toHaveBeenCalled()
+        expect(body()).toHaveValue(`안녕\n${mark}\n`)
 
-      await user.type(body(), '.{Enter}')
+        await user.type(body(), '.{Enter}')
 
-      expect(onSend).toHaveBeenCalledTimes(1)
-      expect(onSend.mock.calls[0]?.[0].lines).toEqual(['안녕', mark])
-      expect(onCancel).not.toHaveBeenCalled()
-    })
-  })
+        expect(onSend).toHaveBeenCalledTimes(1)
+        expect(onSend.mock.calls[0]?.[0].lines).toEqual(['안녕', mark])
+        expect(onCancel).not.toHaveBeenCalled()
+      })
+    },
+  )
 
   // 빈 inputType은 까닭을 알리지 않는 브라우저다.
   it.each(['', 'insertLineBreak', 'insertFromComposition'])(

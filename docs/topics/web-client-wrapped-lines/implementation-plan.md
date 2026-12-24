@@ -85,25 +85,26 @@ pnpm --filter client exec playwright test logTables composeBox chatLine suggesti
   Refs #459
   ```
 
-### [ ] Story 2: 줄이 바뀐 로그 문장을 모두 들인다
+### [x] Story 2: 줄이 바뀐 로그 문장을 모두 들인다
 
 - **Type**: tdd
 - **Goal**: 어느 말 줄도 이어진 줄이 새 줄처럼 보이지 않고(G1), 여러 줄 문장은 그대로다(G2).
 - **Tasks**:
-  - [ ] T2.1 — Write failing browser tests for the other spoken lines
-  - [ ] T2.2 — Move the indent to the shared sentence style
-  - [ ] T2.3 — Keep multiline sentences without the indent
+  - [x] T2.1 — Write failing browser tests for the other spoken lines
+  - [x] T2.2 — Move the indent to the shared sentence style
+  - [x] T2.3 — Keep multiline sentences without the indent
     - `white-space` 값이 아니라 `GameLogRow`의 클래스로 나눈다. `CommandRow`도 공백을 보존하지만 들여쓰기를 받는다.
-  - [ ] T2.4 — Drop the style of the chat line component
+  - [x] T2.4 — Drop the style of the chat line component
 - **Completion Criteria**:
-  - [ ] P-V 여섯 명령이 모두 exit 0
-  - [ ] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 폭 390px에서 `chat:said`, `chat:told`, `chat:tellSent`, `chat:yellEchoed`, `group:said`, `family:said`, `marriage:said`마다 둘째 줄이 첫 줄보다 `2em` 안쪽이고 로그의 폭을 넘지 않는다는 단언이 있다
-  - [ ] 여러 줄 문장 하나에서 모든 줄이 같은 자리에서 시작한다는 단언이 있다
-  - [ ] 줄이 바뀐 내 명령 줄도 둘째 줄이 `2em` 안쪽이라는 단언이 있다
-  - [ ] 파일 `ChatSaidLine.module.css`가 없다
-  - [ ] 문장의 글자(`textContent`)를 보는 기존 단언을 바꾸지 않는다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 여섯 명령이 모두 exit 0
+  - [x] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 폭 390px에서 `chat:said`, `chat:told`, `chat:tellSent`, `chat:yellEchoed`, `group:said`, `family:said`, `marriage:said`마다 둘째 줄이 첫 줄보다 `2em` 안쪽이고 로그의 폭을 넘지 않는다는 단언이 있다
+  - [x] 여러 줄 문장 하나에서 모든 줄이 같은 자리에서 시작한다는 단언이 있다
+  - [x] 줄이 바뀐 내 명령 줄도 둘째 줄이 `2em` 안쪽이라는 단언이 있다
+  - [x] 파일 `ChatSaidLine.module.css`가 없다
+  - [x] 문장의 글자(`textContent`)를 보는 기존 단언을 바꾸지 않는다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: edd813a4bf82fc2b7dac6ff16eda1d84c2a8259c
 - **Commit**: `fix(client): 줄이 바뀐 로그 문장을 모두 안으로 들인다`
   ```
   Refs #459
