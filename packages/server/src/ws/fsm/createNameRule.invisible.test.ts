@@ -4,7 +4,8 @@ import { CREATE_PROMPT_IDS, decideCreateInput } from './sessionFsm.js'
 
 /**
  * 보이지 않는 문자가 든 생성 이름(name-invisible-char-hardening 스펙 §3.10) — 캐릭터 생성과
- * chat:said.speakerName이 같은 판정을 내는지 본다. 기존 금지 문자는 createNameRule.cross.test.ts가 맡는다.
+ * chat:said.speakerName이 같은 판정을 내는지 본다. 기존 금지 문자는 createNameRule.cross.test.ts가,
+ * 두 판정이 갈리는 안쪽 공백은 createNameRule.space.test.ts가 맡는다.
  */
 function createKind(name: string): string {
   return decideCreateInput(
@@ -34,8 +35,8 @@ describe('보이지 않는 문자가 든 캐릭터 이름', () => {
     expect(speakerNameAccepted(name)).toBe(false)
   })
 
-  it('안쪽 전각 공백(U+3000)은 생성과 화자 이름 모두 통과한다', () => {
-    expect(createKind('가\u3000나')).toBe('advance')
-    expect(speakerNameAccepted('가\u3000나')).toBe(true)
+  it('보이는 글자만 든 이름은 생성과 화자 이름 모두 통과한다', () => {
+    expect(createKind('가나')).toBe('advance')
+    expect(speakerNameAccepted('가나')).toBe(true)
   })
 })
