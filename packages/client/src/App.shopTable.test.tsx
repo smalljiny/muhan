@@ -190,10 +190,10 @@ describe('App 고른 상품 풀기', () => {
     ['한 글자를 지우면', (user) => user.keyboard('{Backspace}'), '단검'],
     ['모두 지우면', (user) => user.clear(input()), ''],
     ['Esc로 비우면', (user) => user.keyboard('{Escape}'), ''],
-    ['위쪽 방향키로 이전 명령을 부르면', (user) => user.keyboard('{ArrowUp}'), '봐'],
+    ['위쪽 방향키로 이전 명령을 부르면', (user) => user.keyboard('{ArrowUp}'), '단검 봐'],
   ])('%s 풀리고 추천이 보통의 규칙으로 돌아간다', async (_name, leave, left) => {
     const { user } = renderAtShop()
-    await user.type(input(), '봐{Enter}')
+    await user.type(input(), '단검 봐{Enter}')
     await user.click(row('단검'))
     expect(pressedRows()).toEqual(['단검 30냥'])
 

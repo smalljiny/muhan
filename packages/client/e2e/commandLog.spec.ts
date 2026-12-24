@@ -52,12 +52,13 @@ test('이전 명령: 위쪽 방향키로 돌아오고 커서는 글 끝에 있�
 }) => {
   await enterAsSeedCharacter(page)
   const input = page.getByLabel('명령')
-  const sent = `이전명령-${Date.now()} 말`
+  const draft = '이전명령-'
+  const sent = `${draft}${Date.now()} 말`
   await input.fill(sent)
   await input.press('Enter')
   await expect(input).toHaveValue('')
 
-  await input.fill('쓰던 글')
+  await input.fill(draft)
   await input.press('ArrowUp')
   await expect(input).toHaveValue(sent)
   // 더 이전 명령이 없어도 커서는 글 앞으로 가지 않는다.
@@ -68,9 +69,15 @@ test('이전 명령: 위쪽 방향키로 돌아오고 커서는 글 끝에 있�
   await input.press('Escape')
   await expect(input).toHaveValue('')
 
-  await input.fill('쓰던 글')
+  await input.fill(draft)
   await input.press('ArrowUp')
   await expect(input).toHaveValue(sent)
   await input.press('ArrowDown')
-  await expect(input).toHaveValue('쓰던 글')
+  await expect(input).toHaveValue(draft)
+
+  // 그 글로 시작하는 명령이 없으면 글도 커서도 그대로다.
+  await input.fill('쓰던 글')
+  await input.press('ArrowUp')
+  await input.pressSequentially('!')
+  await expect(input).toHaveValue('쓰던 글!')
 })

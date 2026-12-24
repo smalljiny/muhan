@@ -1,7 +1,7 @@
 // 명령 입력 폼. submit 시 주입된 onSubmit 콜백에 원문을 넘기고 입력을 클리어한다. 해석(아이템 명령·로컬 거부·
 // debug:echo)은 호출자(App)가 한다(#264). 빈 문자열은 UI에서 막는다(콜백 미호출) — allowEmpty일 때만 연다.
-// 위아래 방향키로 이전 명령을 부르고 Esc로 비운다. Enter는 폼 제출에 맡긴다 — 직접 처리하면 한글 조합을 끝내는
-// Enter에서 두 번 보낸다.
+// 위아래 방향키로 치던 글로 시작하는 이전 명령을 부르고 Esc로 비운다. Enter는 폼 제출에 맡긴다 — 직접 처리하면
+// 한글 조합을 끝내는 Enter에서 두 번 보낸다.
 import { useLayoutEffect, useRef, type FormEvent, type KeyboardEvent } from 'react'
 
 import { recallNewer, recallOlder, typedLine, type InputLine } from '../commandLine/commandHistory'
@@ -78,10 +78,9 @@ export function CommandInput(props: CommandInputProps) {
     if (isReservedKey(event)) return
     const next = lineAfterKey(event.key, line, history)
     if (next === line) {
-      // 가장 오래된 명령에서 위쪽을 또 누르면 브라우저가 커서를 글 앞으로 옮긴다. 불러온 글에서는 막는다.
-      if (event.key === 'ArrowUp' && history !== undefined && line.recalled !== null) {
-        event.preventDefault()
-      }
+      // 부를 명령이 더 없을 때 위쪽을 누르면 브라우저가 커서를 글 앞으로 옮긴다. 기억한 명령이 있으면 막는다.
+      const hasHistory = history !== undefined && history.length > 0
+      if (event.key === 'ArrowUp' && hasHistory && text.trim() !== '') event.preventDefault()
       return
     }
     event.preventDefault()
