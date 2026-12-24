@@ -22,8 +22,10 @@ import type { BoardStore, StoredBoardPost } from './boardStore.js'
  * - 읽기(board.c:350-386): 없는 번호 → 삭제 글(비-DM) → 관찰자 통지 → 조회수 갱신(읽는 이 ≠ 올린이) →
  *   글. 머리의 `readnum`은 증가 **전** 값이다.
  * - 글삭제(board.c:433-452): 없는 번호 → 권한(올린이 또는 DM) → 원자 토글. 관찰자 통지 없음.
- * - 조회와 원자 갱신 사이에 글이 사라지면 갱신의 null을 "범위에 벗어나는 게시물입니다."로 답한다
- *   (계획 "스펙과 다르게 판단한 점" 2).
+ * - 읽기의 갱신은 비-DM이면 삭제 글을 빼고 센다. 조회와 갱신 사이에 글이 지워지면 조회수를 바꾸지 않고
+ *   "삭제된 게시물입니다."로 답한다. 비-DM의 null은 글이 사라진 경우와 가르지 않는다(다시 읽지 않는다).
+ * - DM의 읽기와 글삭제는 조회와 원자 갱신 사이에 글이 사라졌을 때만 null을 받고 "범위에 벗어나는
+ *   게시물입니다."로 답한다.
  * - 올린이 비교는 이름이 아니라 캐릭터 `_id`다(D6).
  *
  * ## 송출 정규화(#338·#356)
@@ -55,6 +57,7 @@ export interface BoardPostDraft {
 type BoardArticleEvent = Extract<ServerEvent, { type: 'board:article' }>
 
 const OUT_OF_RANGE: BoardServiceResult = { ok: false, message: BOARD_TEXT.outOfRange }
+const DELETED_POST: BoardServiceResult = { ok: false, message: BOARD_TEXT.deletedPost }
 
 /**
  * 이름 송출 정규화 — 코드 포인트마다 이름 금지 문자를 거르고 UTF-16 길이 40까지 남긴다.
@@ -140,14 +143,13 @@ export async function readBoardPost(
 ): Promise<BoardServiceResult> {
   const found = await store.findPost(board, number)
   if (found === null) return OUT_OF_RANGE
-  if (found.readnum < 0 && !actor.isDm) return { ok: false, message: BOARD_TEXT.deletedPost }
+  if (found.readnum < 0 && !actor.isDm) return DELETED_POST
   notifyRead()
   if (found.authorId === actor.id) return { ok: true, event: toArticle(found) }
-  // 조회와 갱신 사이에 지워졌거나(다른 캐릭터의 레인) 사라졌으면 앞 판정 문구로 답한다.
+  // 조회와 갱신 사이에 다른 캐릭터의 레인이 글을 지웠으면 비-DM은 null을 받고 조회수는 그대로다.
   // 통지는 이미 나갔다 — 경합 경로라 받아들인다.
-  const before = await store.readAndCount(board, number)
-  if (before === null) return OUT_OF_RANGE
-  if (before.readnum < 0 && !actor.isDm) return { ok: false, message: BOARD_TEXT.deletedPost }
+  const before = await store.readAndCount(board, number, { includeDeleted: actor.isDm })
+  if (before === null) return actor.isDm ? OUT_OF_RANGE : DELETED_POST
   return { ok: true, event: toArticle(before) }
 }
 

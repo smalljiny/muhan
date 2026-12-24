@@ -74,6 +74,11 @@ export interface VoteStore {
   writeBallot(characterId: string, revision: number, choices: string): Promise<void>
 }
 
+function toAgenda(raw: unknown): VoteAgenda {
+  const { revision, open, questions } = agendaDocSchema.parse(raw)
+  return { revision, open, questions }
+}
+
 function toBallot(raw: unknown): VoteBallot {
   const { revision, choices, castAt } = ballotDocSchema.parse(raw)
   return { revision, choices, castAt }
@@ -115,9 +120,7 @@ export class VoteRepository implements VoteStore {
   /** 현재 안건. 없으면 null. 캐시하지 않아 운영 변경이 다음 조회에 바로 보인다. */
   async readAgenda(): Promise<VoteAgenda | null> {
     const raw = await this.agendas.findOne({ _id: AGENDA_ID }, readLimit(this.readTimeoutMs))
-    if (raw === null) return null
-    const { revision, open, questions } = agendaDocSchema.parse(raw)
-    return { revision, open, questions }
+    return raw === null ? null : toAgenda(raw)
   }
 
   /** 그 캐릭터의 투표. 지난 revision 투표일 수 있으므로 호출자가 revision을 비교한다(D10). */
@@ -172,13 +175,17 @@ export class VoteRepository implements VoteStore {
     return { revision: doc.revision, removedBallots: orphans + deletedCount }
   }
 
-  /** 진행·마감을 바꾼다. 투표는 그대로 둔다(D11). 안건이 없으면 false. */
-  async setAgendaOpen(open: boolean): Promise<boolean> {
-    const { matchedCount } = await this.agendas.updateOne(
+  /**
+   * 진행·마감을 바꾸고 바뀐 안건을 돌려준다. 투표는 그대로 둔다(D11). 안건이 없으면 아무것도 쓰지 않고
+   * null. 저장된 안건이 경계 스키마를 어기면 값은 바뀐 채 throw한다(`boardRepository.readAndCount`와 같다).
+   */
+  async setAgendaOpen(open: boolean): Promise<VoteAgenda | null> {
+    const raw = await this.agendas.findOneAndUpdate(
       { _id: AGENDA_ID },
       { $set: { open: agendaDocSchema.shape.open.parse(open), updatedAt: this.now() } },
+      { returnDocument: 'after' },
     )
-    return matchedCount > 0
+    return raw === null ? null : toAgenda(raw)
   }
 
   /**

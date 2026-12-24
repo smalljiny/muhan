@@ -154,21 +154,23 @@ describe('VoteRepository (integration)', () => {
   })
 
   describe('setAgendaOpen', () => {
-    it('안건이 없으면 false이고 문서를 만들지 않는다', async () => {
-      expect(await repo.setAgendaOpen(true)).toBe(false)
+    it('안건이 없으면 null이고 문서를 만들지 않는다', async () => {
+      expect(await repo.setAgendaOpen(true)).toBeNull()
       expect(await agendas().countDocuments()).toBe(0)
     })
 
-    it('마감·재개가 진행 여부만 바꾸고 투표를 남긴다(D11)', async () => {
+    it('마감·재개가 진행 여부만 바꾸고 바뀐 안건을 돌려주며 투표를 남긴다(D11)', async () => {
+      const closed = { revision: 1, open: false, questions: ['첫째'] }
+      const opened = { ...closed, open: true }
       await repo.replaceAgenda(['첫째'])
       await repo.writeBallot('char-a', 1, 'A')
 
-      expect(await repo.setAgendaOpen(false)).toBe(true)
-      expect(await repo.readAgenda()).toEqual({ revision: 1, open: false, questions: ['첫째'] })
-      // 이미 마감된 안건을 다시 마감해도 안건이 있으므로 true다.
-      expect(await repo.setAgendaOpen(false)).toBe(true)
-      expect(await repo.setAgendaOpen(true)).toBe(true)
-      expect(await repo.readAgenda()).toEqual({ revision: 1, open: true, questions: ['첫째'] })
+      expect(await repo.setAgendaOpen(false)).toEqual(closed)
+      expect(await repo.readAgenda()).toEqual(closed)
+      // 이미 마감된 안건을 다시 마감해도 그 안건을 돌려준다.
+      expect(await repo.setAgendaOpen(false)).toEqual(closed)
+      expect(await repo.setAgendaOpen(true)).toEqual(opened)
+      expect(await repo.readAgenda()).toEqual(opened)
       expect(await repo.countBallots()).toBe(1)
     })
 
@@ -179,6 +181,14 @@ describe('VoteRepository (integration)', () => {
       await new VoteRepository(db, () => later).setAgendaOpen(false)
 
       expect(await agendas().findOne()).toEqual({ ...AGENDA_DOC, open: false, updatedAt: later })
+    })
+
+    it('저장된 안건이 스키마를 어기면 값은 바뀐 채 throw한다', async () => {
+      await agendas().insertOne({ ...AGENDA_DOC, extra: 1 })
+
+      await expect(repo.setAgendaOpen(false)).rejects.toThrow()
+
+      expect(await agendas().findOne()).toEqual({ ...AGENDA_DOC, extra: 1, open: false })
     })
   })
 

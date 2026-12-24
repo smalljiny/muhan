@@ -1,10 +1,13 @@
 import { describe, it, expect } from 'vitest'
+import type { VoteAgenda } from '../repo/voteRepository.js'
 import { runVoteAgendaCli } from './voteAgendaCli.js'
 
 const ENV = { MONGODB_URI: 'mongodb://ops:s3cret@db.example', MONGODB_DB_NAME: 'muhan' }
 const TARGET = 'muhan (db.example:27017)'
 const TARGET_LINE = `대상 DB: ${TARGET}`
 const USAGE_TITLE = '사용법: ops:vote <하위 명령> [인자]'
+
+const AGENDA: VoteAgenda = { revision: 1, open: true, questions: ['하나'] }
 
 const FILES: Readonly<Record<string, string>> = {
   'issue.txt': '1\n하나\n',
@@ -22,7 +25,11 @@ interface Failures {
 }
 
 /** 바깥과 닿는 단계를 부른 순서대로 적으며 명령을 한 번 돌린다. */
-async function run(argv: readonly string[], failures: Failures = {}) {
+async function run(
+  argv: readonly string[],
+  failures: Failures = {},
+  agenda: VoteAgenda | null = AGENDA,
+) {
   const steps: string[] = []
   const out: string[] = []
   const err: string[] = []
@@ -32,12 +39,12 @@ async function run(argv: readonly string[], failures: Failures = {}) {
     return failure === undefined ? Promise.resolve(value) : Promise.reject(failure)
   }
   const { command } = failures
-  const agenda = { revision: 1, open: true, questions: ['하나'] }
   const repo = {
     init: () => step('init', undefined, failures.init),
     readAgenda: () => step('readAgenda', agenda, command),
     replaceAgenda: () => step('replaceAgenda', { revision: 2, removedBallots: 0 }, command),
-    setAgendaOpen: () => step('setAgendaOpen', true, command),
+    setAgendaOpen: (open: boolean) =>
+      step('setAgendaOpen', agenda === null ? null : { ...agenda, open }, command),
     removeAgenda: () => step('removeAgenda', { removed: true, removedBallots: 0 }, command),
     listBallots: () => step('listBallots', [], command),
     countBallots: () => step('countBallots', 0, command),
@@ -154,8 +161,8 @@ describe('runVoteAgendaCli의 순서', () => {
   it.each<{ argv: string[]; calls: string[]; code: number }>([
     { argv: ['set', 'issue.txt'], calls: ['countBallots'], code: 1 },
     { argv: ['show'], calls: ['readAgenda'], code: 0 },
-    { argv: ['close'], calls: ['setAgendaOpen', 'readAgenda'], code: 0 },
-    { argv: ['open'], calls: ['setAgendaOpen', 'readAgenda'], code: 0 },
+    { argv: ['close'], calls: ['setAgendaOpen'], code: 0 },
+    { argv: ['open'], calls: ['setAgendaOpen'], code: 0 },
     { argv: ['tally'], calls: ['readAgenda', 'listBallots'], code: 0 },
     { argv: ['remove'], calls: ['readAgenda', 'countBallots'], code: 1 },
     { argv: ['remove', '--yes'], calls: ['removeAgenda'], code: 0 },
@@ -170,6 +177,15 @@ describe('runVoteAgendaCli의 순서', () => {
     ])
     expect(result.err).toEqual([TARGET_LINE])
     expect(result.code).toBe(code)
+  })
+
+  it.each(['close', 'open'])('%s는 안건이 없으면 읽지 않고 안건 없음과 1이다', async (command) => {
+    expect(await run([command], {}, null)).toEqual({
+      code: 1,
+      out: ['안건 없음'],
+      err: [TARGET_LINE],
+      steps: ['env', 'connect', 'setAgendaOpen', 'close'],
+    })
   })
 
   it('연결하지 못하면 접속 문자열을 가린 한 줄을 찍고 2다', async () => {

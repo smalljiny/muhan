@@ -212,31 +212,42 @@ describe('BoardRepository (integration)', () => {
   })
 
   describe('readAndCount', () => {
-    it('갱신 전 문서를 돌려주고 readnum ≥ 0이면 +1 한다', async () => {
-      await seed(2, 4)
-      const before = await repo.readAndCount(100, 2)
-      expect(before?.readnum).toBe(4)
-      expect((await repo.findPost(100, 2))?.readnum).toBe(5)
-    })
+    it.each([false, true])(
+      '갱신 전 문서를 돌려주고 readnum ≥ 0이면 +1 한다(includeDeleted: %s)',
+      async (includeDeleted) => {
+        await seed(2, 4)
+        const before = await repo.readAndCount(100, 2, { includeDeleted })
+        expect(before?.readnum).toBe(4)
+        expect((await repo.findPost(100, 2))?.readnum).toBe(5)
+      },
+    )
 
-    it('readnum < 0이면 −1 한다', async () => {
+    it('지운 글을 포함해 세면 readnum < 0에서 −1 한다', async () => {
       await seed(2, -3)
-      const before = await repo.readAndCount(100, 2)
+      const before = await repo.readAndCount(100, 2, { includeDeleted: true })
       expect(before?.readnum).toBe(-3)
       expect((await repo.findPost(100, 2))?.readnum).toBe(-4)
     })
 
+    it('지운 글을 빼고 세면 null이고 readnum이 그대로다', async () => {
+      await seed(2, -3)
+      expect(await repo.readAndCount(100, 2, { includeDeleted: false })).toBeNull()
+      expect((await repo.findPost(100, 2))?.readnum).toBe(-3)
+    })
+
     it('동시 10개 읽기는 정확히 +10이다', async () => {
       await seed(2, 0)
-      const results = await Promise.all(Array.from({ length: 10 }, () => repo.readAndCount(100, 2)))
+      const results = await Promise.all(
+        Array.from({ length: 10 }, () => repo.readAndCount(100, 2, { includeDeleted: false })),
+      )
       expect(results.map((post) => post?.readnum).sort((a, b) => (a ?? 0) - (b ?? 0))).toEqual([
         0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
       ])
       expect((await repo.findPost(100, 2))?.readnum).toBe(10)
     })
 
-    it('없는 번호는 null이다', async () => {
-      expect(await repo.readAndCount(100, 9)).toBeNull()
+    it.each([false, true])('없는 번호는 null이다(includeDeleted: %s)', async (includeDeleted) => {
+      expect(await repo.readAndCount(100, 9, { includeDeleted })).toBeNull()
     })
   })
 
@@ -267,7 +278,7 @@ describe('BoardRepository (integration)', () => {
       await seed(2, 0)
       const n = number as number
       await expect(repo.findPost(100, n)).rejects.toThrow()
-      await expect(repo.readAndCount(100, n)).rejects.toThrow()
+      await expect(repo.readAndCount(100, n, { includeDeleted: true })).rejects.toThrow()
       await expect(repo.toggleDeleted(100, n)).rejects.toThrow()
       expect((await repo.findPost(100, 2))?.readnum).toBe(0)
     })
@@ -278,9 +289,22 @@ describe('BoardRepository (integration)', () => {
       await expect(repo.allocateNumber(b)).rejects.toThrow()
       await expect(repo.listPosts(b, { includeDeleted: true, limit: 10 })).rejects.toThrow()
       await expect(repo.findPost(b, 2)).rejects.toThrow()
-      await expect(repo.readAndCount(b, 2)).rejects.toThrow()
+      await expect(repo.readAndCount(b, 2, { includeDeleted: true })).rejects.toThrow()
       await expect(repo.toggleDeleted(b, 2)).rejects.toThrow()
       expect(await db.collection('boardCounters').countDocuments()).toBe(0)
+      expect((await repo.findPost(100, 2))?.readnum).toBe(0)
+    })
+
+    it.each([
+      undefined,
+      {},
+      { includeDeleted: 'false' },
+      { includeDeleted: { $ne: 0 } },
+    ] as unknown[])('readAndCount 옵션 %j는 갱신 전에 throw한다', async (options) => {
+      await seed(2, 0)
+      await expect(
+        repo.readAndCount(100, 2, options as { includeDeleted: boolean }),
+      ).rejects.toThrow()
       expect((await repo.findPost(100, 2))?.readnum).toBe(0)
     })
 

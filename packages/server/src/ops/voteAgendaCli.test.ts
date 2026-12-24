@@ -356,6 +356,19 @@ describe('runVoteAgendaCli (integration)', () => {
       ])
     })
 
+    it.each([
+      { command: 'close', before: true, line: '안건 revision 1: 마감' },
+      { command: 'open', before: false, line: '안건 revision 1: 진행' },
+    ])('안건을 읽지 못해도 $command는 값을 바꾸고 0이다', async ({ command, before, line }) => {
+      await repo.replaceAgenda(['하나'])
+      await repo.setAgendaOpen(before)
+
+      const result = await run([command], failingRepo(new Error('연결 끊김')))
+
+      expect(result).toEqual({ code: 0, out: [line], err: [] })
+      expect((await repo.readAgenda())?.open).toBe(!before)
+    })
+
     it.each<{ method: 'replaceAgenda' | 'removeAgenda'; argv: string[] }>([
       { method: 'replaceAgenda', argv: ['set', 'issue.txt', '--yes'] },
       { method: 'removeAgenda', argv: ['remove', '--yes'] },

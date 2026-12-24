@@ -110,7 +110,7 @@ const WRITES: readonly (readonly [...Call, unknown])[] = [
   ['board.insertPost', ({ board }) => board.insertPost(post(5)), undefined],
   [
     'board.readAndCount',
-    ({ board }) => board.readAndCount(BOARD, 2),
+    ({ board }) => board.readAndCount(BOARD, 2, { includeDeleted: false }),
     expect.objectContaining({ number: 2, readnum: 0 }),
   ],
   [
@@ -119,7 +119,11 @@ const WRITES: readonly (readonly [...Call, unknown])[] = [
     expect.objectContaining({ number: 3, readnum: -1 }),
   ],
   ['vote.writeBallot', ({ vote }) => vote.writeBallot('char-b', 1, 'B'), undefined],
-  ['vote.setAgendaOpen', ({ vote }) => vote.setAgendaOpen(false), true],
+  [
+    'vote.setAgendaOpen',
+    ({ vote }) => vote.setAgendaOpen(false),
+    { revision: 1, open: false, questions: ['첫째'] },
+  ],
   ['house.assignResident', ({ house }) => house.assignResident('char-b', 6, NOW), undefined],
   ['house.releaseResident', ({ house }) => house.releaseResident('char-a'), true],
   ['house.saveInvites(넣기)', ({ house }) => house.saveInvites(6, ['손님'], NOW), undefined],
