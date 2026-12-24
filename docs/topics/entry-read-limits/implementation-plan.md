@@ -60,27 +60,28 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
 
 ## Story List
 
-### [ ] Story 1: 다섯 저장소의 조회를 30초에 끊는다
+### [x] Story 1: 다섯 저장소의 조회를 30초에 끊는다
 
 - **Type**: tdd
 - **Goal**: 스펙 §3.1의 조회가 제한 안에 끝나거나 오류를 낸다(G1, G2).
 - **Tasks**:
-  - [ ] T1.1 — Write failing timeout tests for the reads listed in the spec
+  - [x] T1.1 — Write failing timeout tests for the reads listed in the spec
     - 있는 시간 제한 테스트의 방식을 따르고 mongod를 한 번만 띄운다.
-  - [ ] T1.2 — Apply the read limit to every read listed in the spec
+  - [x] T1.2 — Apply the read limit to every read listed in the spec
     - 스펙 §3.1의 표를 따른다. 생성자의 마지막 선택 인자로 값을 받는다.
-  - [ ] T1.3 — Set the batch size on the owned object read
+  - [x] T1.3 — Set the batch size on the owned object read
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다. 구현 전에도 통과하는 사례는 회귀 확인용이라고 구분해 적는다
-  - [ ] 스펙 §3.1 표의 조회마다 제한 뒤 시간 초과로 끝난다는 단언과, 끝난 뒤 빌린 연결이 0이라는 단언이 있다
-  - [ ] `isNameTaken`의 조회 둘이 제한 하나를 함께 쓴다는 단언이 있다. 두 조회의 합이 제한을 넘으면 끊긴다
-  - [ ] `insert`의 앞 조회가 끊기면 문서가 만들어지지 않는다는 단언이 있다
-  - [ ] `findByOwner`(물건)가 101건이 넘는 결과를 `getMore`가 막힌 채로 순서대로 다 읽는다는 단언이 있다
-  - [ ] `characterRepository.timeout.test.ts`에서 `findById`, `findByAccount`, `isNameTaken`이 제한 없는 목록에서 제한 있는 목록으로 옮겨졌다. `insert`는 앞 조회가 신호를 하나 만들므로 제한 없는 목록에서 빠진다. `listNameOverlaps`, `insertIfAbsent`, `updateById`, `softDelete`, `deleteById`는 남는다
-  - [ ] 다섯 저장소의 쓰기가 제한보다 오래 걸려도 반영된다는 단언이 있다. `CharacterRepository.insert`는 앞 조회가 끝난 뒤 삽입만 늦춰서 본다
-  - [ ] 다섯 저장소 모두 제한 값을 넘기지 않으면 30초라는 단언이 있다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다. 구현 전에도 통과하는 사례는 회귀 확인용이라고 구분해 적는다
+  - [x] 스펙 §3.1 표의 조회마다 제한 뒤 시간 초과로 끝난다는 단언과, 끝난 뒤 빌린 연결이 0이라는 단언이 있다
+  - [x] `isNameTaken`의 조회 둘이 제한 하나를 함께 쓴다는 단언이 있다. 두 조회의 합이 제한을 넘으면 끊긴다
+  - [x] `insert`의 앞 조회가 끊기면 문서가 만들어지지 않는다는 단언이 있다
+  - [x] `findByOwner`(물건)가 101건이 넘는 결과를 `getMore`가 막힌 채로 순서대로 다 읽는다는 단언이 있다
+  - [x] `characterRepository.timeout.test.ts`에서 `findById`, `findByAccount`, `isNameTaken`이 제한 없는 목록에서 제한 있는 목록으로 옮겨졌다. `insert`는 앞 조회가 신호를 하나 만들므로 제한 없는 목록에서 빠진다. `listNameOverlaps`, `insertIfAbsent`, `updateById`, `softDelete`, `deleteById`는 남는다
+  - [x] 다섯 저장소의 쓰기가 제한보다 오래 걸려도 반영된다는 단언이 있다. `CharacterRepository.insert`는 앞 조회가 끝난 뒤 삽입만 늦춰서 본다
+  - [x] 다섯 저장소 모두 제한 값을 넘기지 않으면 30초라는 단언이 있다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 5a45f6ddc2aea55349a57aebd5d44c985608fdf6
 - **Commit**: `fix(server): 접속·생성·은행의 조회를 30초에 끊는다`
   ```
   Refs #411
