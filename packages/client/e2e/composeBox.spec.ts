@@ -34,6 +34,12 @@ const ENTRY: readonly ServerEvent[] = [
   inventorySnapshotEvent('entry', [makeItemView()]),
 ]
 
+/** 끊겼다 돌아온 뒤. `재접속됨` 줄이 계속 남는다. */
+const RESUMED: readonly ServerEvent[] = [
+  { type: 'session:resumed', characterId: 'c1' },
+  ...ENTRY.slice(1),
+]
+
 /** 세 줄짜리 오류. */
 const LONG_REJECTED: ServerEvent = {
   type: 'error',
@@ -45,8 +51,12 @@ const LONG_REJECTED: ServerEvent = {
 const HANDSHAKE = ['system:ready', 'alias:list']
 
 /** 게임 소켓에 붙어 방까지 들여보내는 가짜 서버. frames에는 들어온 뒤에 받은 것만 담는다. */
-async function enter(page: Page, viewport: { width: number; height: number }) {
-  const server = await serveGame(page, ENTRY, ({ type }) => !HANDSHAKE.includes(type))
+async function enter(
+  page: Page,
+  viewport: { width: number; height: number },
+  events: readonly ServerEvent[] = ENTRY,
+) {
+  const server = await serveGame(page, events, ({ type }) => !HANDSHAKE.includes(type))
   await page.setViewportSize(viewport)
   await page.goto('/')
   await expect(input(page)).toBeVisible()
@@ -153,42 +163,64 @@ function hiddenLastLine(banner: Locator): Promise<number> {
   })
 }
 
-test('키보드가 올라온 휴대폰: 세 줄짜리 오류가 떠도 글 칸이 보이고 배너를 읽고 닫는다', async ({
-  page,
-}) => {
-  const { send } = await enter(page, PHONE_KEYBOARD)
-  send(BOARD)
-  await title(page).fill('가'.repeat(20))
-  await body(page).pressSequentially(lines(40).join('\n'))
+for (const [name, events] of [
+  ['들어온 뒤', ENTRY],
+  ['재접속한 뒤', RESUMED],
+] as const) {
+  test(`키보드가 올라온 휴대폰, ${name}: 세 줄짜리 오류가 떠도 글 칸이 보이고 배너를 읽고 닫는다`, async ({
+    page,
+  }) => {
+    const { send } = await enter(page, PHONE_KEYBOARD, events)
+    send(BOARD)
+    await title(page).fill('가'.repeat(20))
+    await body(page).pressSequentially(lines(40).join('\n'))
 
-  send(LONG_REJECTED)
-  const banner = page.getByRole('alert')
-  await expect(banner).toBeInViewport({ ratio: 1 })
-  await expectReachable(page)
-  expect(await visibleBodyHeight(page)).toBeGreaterThan(LINE_HEIGHT)
+    send(LONG_REJECTED)
+    const banner = page.getByRole('alert')
+    await expect(banner).toBeInViewport({ ratio: 1 })
+    await expectReachable(page)
+    expect(await visibleBodyHeight(page)).toBeGreaterThan(LINE_HEIGHT)
 
-  const dismiss = banner.getByRole('button', { name: '닫기' })
-  const overflow = await banner.evaluate((it) => it.scrollHeight - it.clientHeight)
-  expect(overflow).toBeGreaterThan(0)
-  await expect(dismiss).toBeInViewport({ ratio: 1 })
+    const dismiss = banner.getByRole('button', { name: '닫기' })
+    const overflow = await banner.evaluate((it) => it.scrollHeight - it.clientHeight)
+    expect(overflow).toBeGreaterThan(0)
+    await expect(dismiss).toBeInViewport({ ratio: 1 })
 
-  // 이웃의 여백에 걸친 배너가 연결 상태와 체력을 가리지 않는다.
-  const shown = await rectOf(banner)
-  const status = await rectOf(page.getByRole('status', { name: '연결 상태' }))
-  const vitals = page.getByRole('group', { name: '체력과 도력' })
-  expect(status.y + status.height).toBeLessThanOrEqual(shown.y)
-  expect((await rectOf(vitals.getByText('체력'))).y).toBeGreaterThanOrEqual(shown.y + shown.height)
+    // 이웃의 여백에 걸친 배너가 연결 상태와 체력을 가리지 않는다.
+    const shown = await rectOf(banner)
+    const status = await rectOf(page.getByRole('status', { name: '연결 상태' }))
+    const vitals = page.getByRole('group', { name: '체력과 도력' })
+    expect(status.y + status.height).toBeLessThanOrEqual(shown.y)
+    expect((await rectOf(vitals.getByText('체력'))).y).toBeGreaterThanOrEqual(
+      shown.y + shown.height,
+    )
 
-  // scrollTo는 스크롤을 막은 칸도 움직이므로 휠로 내린다.
-  await banner.hover()
-  await page.mouse.wheel(0, overflow)
-  await expect.poll(() => banner.evaluate((it) => it.scrollTop)).toBe(overflow)
-  // 내용의 높이가 소수라 끝까지 내리면 1px 안에서 어긋난다.
-  expect(await hiddenLastLine(banner)).toBeLessThanOrEqual(0.5)
-  await expect(dismiss).toBeInViewport({ ratio: 0.98 })
+    // scrollTo는 스크롤을 막은 칸도 움직이므로 휠로 내린다.
+    await banner.hover()
+    await page.mouse.wheel(0, overflow)
+    await expect.poll(() => banner.evaluate((it) => it.scrollTop)).toBe(overflow)
+    // 내용의 높이가 소수라 끝까지 내리면 1px 안에서 어긋난다.
+    expect(await hiddenLastLine(banner)).toBeLessThanOrEqual(0.5)
+    await expect(dismiss).toBeInViewport({ ratio: 0.98 })
 
-  await dismiss.click()
-  await expect(banner).toBeHidden()
+    await dismiss.click()
+    await expect(banner).toBeHidden()
+  })
+}
+
+test('재접속 안내는 낮은 화면에서만 숨는다', async ({ page }) => {
+  await enter(page, PHONE, RESUMED)
+  const notice = page.getByText('재접속됨', { exact: true })
+  await expect(notice).toBeVisible()
+
+  await page.setViewportSize(PHONE_KEYBOARD)
+  await expect(notice).toBeHidden()
+
+  await page.setViewportSize(PHONE)
+  await expect(notice).toBeVisible()
+
+  await page.setViewportSize({ width: 1366, height: 600 })
+  await expect(notice).toBeVisible()
 })
 
 test('키보드가 올라온 휴대폰: 연결되기 전에 뜬 배너는 `재연결`을 가리지 않는다', async ({
