@@ -91,7 +91,7 @@ upDmg: z
 | `packages/server/src/ws/handlers/upDmg.ts` | `createUpDmgHandler` — `combat:upDmg` 핸들러 |
 | `packages/server/src/ws/upDmgExpiry.ts` | `createUpDmgExpiry` — 플레이어 한 명의 정리 전 만료값을 정리하는 **만료 정리 루틴**. 결과 `'none'`·`'expired'`·`'failed'`. 잠력격발과 직업 자기 강화 기술 다섯 개(`selfBuffs`)를 함께 정리한다(아래 "만료 루틴"). 대상 수집·정리·이벤트 매핑의 순수 함수는 `ws/timedSkillExpiry.ts` |
 | `packages/server/src/ws/upDmgExpiryWiring.ts` | `createUpDmgExpiryHandler` — 1Hz 슬롯 처리기. 틱당 `now`를 1회 읽고 라이브 플레이어를 순회해 루틴을 부른다 |
-| `packages/server/src/world/upDmgExpiryBinding.ts` | `createUpDmgExpiryBinding` — 전용 지연 바인딩 슬롯(`name: 'upDmgExpiry'`, 1Hz). 바인딩 전 no-op, `bind`는 1회만 허용(2회째는 throw), `slot` 참조는 바인딩 전후로 같다 |
+| `packages/server/src/world/upDmgExpiryBinding.ts` | `createUpDmgExpiryBinding` — 전용 지연 바인딩 슬롯(`name: 'upDmgExpiry'`, 1Hz). 바인딩 전 no-op, `bind`는 1회만 허용(2회째는 throw), `slot` 참조는 바인딩 전후로 같다. 이 계약은 `world/lateBinding.ts`의 `createTickSlotBinding`이 구현한다 |
 | `packages/server/src/ws/upDmgWiring.ts` | `assembleUpDmg` — 루틴을 1회 만들어 슬롯 처리기와 명령 deps에 같은 참조로 싣는다 |
 | `packages/server/src/ws/commitRefreshedCharacter.ts` | 결과 문서 확정 헬퍼. 잠력격발 성공과 연마가 공유한다 |
 | `packages/server/src/world/registerWorldSlots.ts` | 월드 슬롯 등록 순서를 고정한다 |
