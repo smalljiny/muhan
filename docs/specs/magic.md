@@ -26,6 +26,7 @@
 | | `castContext.ts` | `CastContext` — `ResolveContext` + 판별 유니온 `DeliveryFields`(전달 경로 `delivery`와 거기서 파생한 `gated`, `delivery === 'cast'`일 때만 `true`). `castContextOf(base, delivery)`가 파생 규칙의 단일 지점이다. |
 | | `dispatch.ts` | `SpellDispatch<H>` — 주문번호 → 핸들러 O(1) 디스패처. 비-offensive는 `NOT_IMPLEMENTED` 마커. |
 | | `gate.ts` | 시전 게이트 — `evaluateGate`(순수)·`applyCastGate`(마나 소비). |
+| | `castSteps.ts` | 지원·디버프·버프 주문의 한 단계 판정 `passesSupportStep`·`passesDebuffStep`·`passesBuffStep`(순수). 플레이어 게이트 ⑧, 아이템 사전 게이트, 몬스터 대화 주문(`talk/monsterCast.ts`)이 함께 쓴다. 단계 순회와 거부 문구는 호출부가 맡는다. |
 | | `spellFail.ts` | 클래스별 `spell_fail` chance 테이블·굴림 + `rollsSpellFail` 전사계 집합 predicate. |
 | | `mprofic.ts` | realm 원시 누적경험치 → 0-110 숙련 백분율(read-only). |
 | | `offensiveSpell.ts` | 공격 주문 20종 데미지 effect — bns·방상성·마법저항·death 실행. |
@@ -287,7 +288,7 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
 
 - **표 읽는 법**: `gateOrder`에 없는 단계는 판정하지 않는다. 원기회복·해독·저주해소·축지법은 클래스 단계가 없고, 도력반은 마나·습득 단계가 없다. `allowedClasses`는 미지정(제한 없음)과 빈 배열(INVINCIBLE↑ 우회로만 통과)을 구분한다. spell_fail 적용 클래스가 "모든 클래스"여도 `spellFail`의 chance 표 밖 클래스(INVINCIBLE↑)는 굴림 없이 성공한다.
 - **대상 없음 문구의 예외(P8)**: 각 항목은 마나·클래스·습득 문구를 싣고, 대상 없음 문구(`noTarget`)는 `targeting`이 `single`·`restore`인 행에만 있다. 전회복(`room`)은 대상 인자를 읽지 않는 오라클 room_vigor(magic8.c:15-74)처럼 대상 인자를 무시하므로 대상 없음 분기가 없고 `noTarget` 키도 없다. 도력반은 자기 시전 불가 문구(`selfForbidden`)를 추가로 싣는다.
-- **게이트 ⑧**(`checkSupportGates`): `gateOrder` 순서로 첫 실패 문구를 돌려준다(순수, MP 불변). 클래스 단계의 INVINCIBLE↑ 우회는 `gate.ts`의 `passesClassGate`와 같은 규칙이다.
+- **게이트 ⑧**(`checkSupportGates`): `gateOrder` 순서로 `passesSupportStep`을 불러 첫 실패 문구를 돌려준다(순수, MP 불변). 클래스 단계의 INVINCIBLE↑ 우회는 `gate.ts`의 `passesClassGate`와 같은 규칙이다.
 - **대상 해석**(`resolveSupportTarget`, 부작용 없음, 게이트 ⑧ 뒤): 거부는 레지스트리·문서를 건드리지 않고 `error{rule_rejected}`로 끝난다.
   - 사람 지목은 이름(`target`)이든 id(`characterId`)든 같은 단계를 탄다. `resolveNamedPlayer`는 첫 단계(후보 characterId 찾기)만 selector에 따라 이름 리졸버와 id 리졸버 중 하나를 고르고, 이후 자기 판정 → 라이브 → 이름 해석 단계는 같은 코드를 탄다. 방을 떠난 사람의 id는 후보로 찾히지 않아 대상 없음으로 거부한다. 몬스터 id(`instanceId`)는 `room`을 뺀 모든 종류에서 대상 없음이다(자기 시전으로 바뀌지 않는다).
   - `single`: 대상이 없으면 자기 시전. 이름 또는 id를 주면 같은 방 플레이어 리졸버로 찾고, 찾은 id가 시전자면 자기 시전, 다른 플레이어면 타인 시전이다. 못 찾으면(몬스터 이름·몬스터 id 포함) 주문별 대상 없음 문구로 거부한다.
@@ -357,7 +358,7 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
 | 백치술 SDREXP | 0 | 습득→클래스 | DM↑ | 없음 | 사람 → 몬스터 | 검사 없음 | 없음 | `drainExp` |
 
 - **표 읽는 법**: `gateOrder`에 없는 단계는 판정하지 않는다(백치술은 마나 단계가 없어 마나 0이어도 통과한다). 클래스 하한(`minClass`)은 "그 값 이상이면 통과"이고, 지원 주문의 "허용 클래스 나열 + INVINCIBLE↑ 우회"와 의미가 달라 별도 필드다. 표 단위 테스트가 행마다 리터럴로 대조한다.
-- **게이트 ⑧**(`checkDebuffGates`): `gateOrder` 순서로 첫 실패 문구를 돌려준다(순수, MP 불변). 공격 경로의 ⑦ class 0 거부는 거치지 않는다.
+- **게이트 ⑧**(`checkDebuffGates`): `gateOrder` 순서로 `passesDebuffStep`을 불러 첫 실패 문구를 돌려준다(순수, MP 불변). 공격 경로의 ⑦ class 0 거부는 거치지 않는다.
 - **대상 해석**(`resolveDebuffTarget`, 부작용 없음): 와이어 지목(`target`·`instanceId`·`characterId`)을 `castTargetSelectorOf`가 접은 selector로 판정한다. 모든 거부는 `error{rule_rejected}`이고 마나·rng·대기시간·몬스터를 바꾸지 않는다.
 
   | selector | 몬스터 먼저(혼동·실명·공포·봉합구) | 사람 먼저(이혼대법·백치술) |
@@ -431,7 +432,7 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
 | 지방호 SSSHLD | 12 | 굴림 | `selfOrPlayer` | — | `earthShield` | 그런 주문 | 이 |
 
 - **표 읽는 법**: 습득 문구 열의 "그 주술"·"그런 주술"·"그런 주문"은 "당신은 아직 ~을 터득하지 못했습니다." 앞의 말이다. 대상 없음 열의 "은"·"이"는 "그런 사람{은|이} 존재하지 않습니다."의 조사다. 마나 부족 문구는 14종 모두 "당신의 도력이 부족합니다."다. 전투 중 거부 문구는 "지금 싸우고 있잖아요..!!."(은둔법)다. 표 단위 테스트가 행마다 리터럴로 대조하고, `effect`·`spellNo`가 `buffEffects.ts`의 등록 14종과 1:1인지 확인한다.
-- **게이트 ⑧**(`checkBuffGates`): 14종 모두 마나 → 습득 순서(`BUFF_GATE_ORDER`)로 첫 실패 문구를 돌려준다(순수, MP 불변). 클래스 게이트는 없다. 오라클 14종이 클래스를 보지 않고, ⑦ class 0 거부는 공격 경로에만 있다(magic1.c:90-94). 이슈가 적은 `requiredClasses`는 원본 근거가 없어 쓰지 않는다.
+- **게이트 ⑧**(`checkBuffGates`): 14종 모두 마나 → 습득 순서(`BUFF_GATE_ORDER`)로 `passesBuffStep`을 불러 첫 실패 문구를 돌려준다(순수, MP 불변). 클래스 게이트는 없다. 오라클 14종이 클래스를 보지 않고, ⑦ class 0 거부는 공격 경로에만 있다(magic1.c:90-94). 이슈가 적은 `requiredClasses`는 원본 근거가 없어 쓰지 않는다.
 - **대상 해석**(`resolveBuffTarget`, 부작용 없음): 지원 경로와 같은 플레이어 지목 규칙을 `ws/playerTargetGates.ts`로 옮겨 공유한다. 모든 거부는 `error{rule_rejected}`이고 마나·rng·대기시간·버프를 바꾸지 않는다.
 
   | selector | `selfOrPlayer`(13종) | `selfOnly`(발광) |
@@ -610,3 +611,6 @@ combat `createCombatTick`의 `castSpell?` 의존에 `crtSpell`을 주입한다. 
 | 대화 축지법은 `afterResponse`에서 이동한다(#405 D14) | 대화 응답 줄이 새 방 화면보다 먼저여야 한다 |
 | 축지법은 출발 방 몬스터의 적 목록과 추종 관계를 지우지 않는다(#405 D15) | 원본에 정리 코드가 없다. 도망과 같다 |
 | 대화 시전 계획의 `unported` 갈래를 남긴다(#405 D16) | 자원에 없는 카탈로그 주문이 데이터로 들어올 때의 방어선이다 |
+| 단계 판정의 위치(#407): `magic/castSteps.ts`에 둔다 | 규칙 표와 기본 판정이 이미 `magic/`에 있고, `ws/`와 `talk/`가 모두 import할 수 있다 |
+| 단계 판정을 합치는 범위(#407): 한 단계의 판정까지만 합친다 | 플레이어는 첫 실패의 문구가, 몬스터는 통과 여부만 필요하다. 순회까지 합치면 쓰지 않는 결과를 만든다 |
+| 공격 주문의 마나·습득 단계(#407): 공용 단계 판정에 넣지 않는다 | 이미 기본 판정을 함께 쓰고 표에 `gateOrder`가 없다 |
