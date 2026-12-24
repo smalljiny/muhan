@@ -72,6 +72,7 @@ module.exports = {
     // 생성물만 제외한다. node_modules는 exclude하지 않고 doNotFollow로 직접 의존만 남긴다.
     // 패턴을 워크스페이스 패키지 바로 아래로 고정한다 — 진입점이 dist/ 아래인 npm 패키지
     // (예: vitest)까지 제외되면 그 엣지가 그래프에서 사라져 not-to-dev-dep가 보지 못한다.
+    // 같은 까닭으로 빌드한 트리에서는 워크스페이스 dist를 가리키는 import가 잡히지 않는다. CI는 빌드 전에 돌려 잡는다.
     exclude: {
       path: '^packages/[^/]+/(dist|coverage|\\.turbo|test-results|playwright-report)/',
     },

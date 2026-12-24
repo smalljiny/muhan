@@ -1,4 +1,5 @@
 // composer와 갈래 파일이 함께 쓰는 타입만 둔다(갈래가 composer.ts를 import해 생기는 순환을 막는다).
+// 이 파일을 import하는 갈래의 상태는 여기에, 그렇지 않은 갈래(mail·board·vote)의 상태는 제 파일에 둔다.
 import type { ClientCommand, FamilyJoinEntry, ForgeVariant } from 'shared/protocol'
 import type { BoardComposerState } from './composerBoard.js'
 import type { MailComposerState } from './composerMail.js'
