@@ -224,7 +224,7 @@ action  = { kind: 'attack' } | { kind: 'given', itemName }
 
 ### 서버 흐름과 송신 순서
 
-`planTalkCast`(`talk/monsterCast.ts`, 순수)가 주문 조회 → 미이식 → 적대 거부 → 대상 → 게이트 순으로 정하고, `executeTalkCast`(`ws/handlers/talkCast.ts`)가 갈래를 실행한 뒤 도력을 비교한다.
+`planTalkCast`(`talk/monsterCast.ts`, 순수)가 주문 조회 → 미이식 → 적대 거부 → 대상 → 게이트 순으로 정하고, `executeTalkCast`(`ws/handlers/talkCast.ts`)가 갈래를 실행한 뒤 도력을 비교한다. 지원·디버프·버프의 게이트는 플레이어 시전과 같은 단계 판정(`magic/castSteps.ts`)을 플레이어와 같은 순서로 부른다. 디버프의 대련장 단계는 대화가 일어난 방의 플래그를 읽는다. 지금 대화로 쓰는 디버프 셋에는 이 단계가 없다.
 
 | 갈래 | 코어 | 대상 반영 |
 |---|---|---|
@@ -236,7 +236,7 @@ action  = { kind: 'attack' } | { kind: 'given', itemName }
 | 공격 7종 | `castOffensiveAt` | `writeBackVitals`, 사망이면 `notifyPlayerDeath` |
 
 1. 지원 주문의 `character:stats`는 실행 중에 본인에게 먼저 간다.
-2. 관찰자 `talk:observed`. 행위자의 투명은 은신 해제 뒤·주문 전 플래그로 판정한다. 은둔법에 걸려도 관찰자는 그 대화를 보고, 전부터 투명했으면 감지하는 관찰자만 본다.
+2. 관찰자 `talk:observed`. 행위자의 투명은 은신 해제 뒤·주문 전 플래그로 판정한다. 사회 행동·주기·주문의 판정에 쓰는 값과 같다. 은둔법에 걸려도 관찰자는 그 대화를 보고, 전부터 투명했으면 감지하는 관찰자만 본다.
 3. 은둔법이 새로 걸렸으면 못 보는 관찰자에게 `concealed`를 방송한다.
 4. 본인 `talk:replied`. 공격 생존과 공포는 `character:stats`가 뒤따른다.
 5. 공격으로 죽었으면 `talk:replied{died:true}`를 보낸 뒤 사망을 처리한다. 전 서버 `chat:notice`(대련장 제외, 처치자는 몬스터 이름, 본인도 받는다) → 부활 이동 → `inventory:snapshot` → 사망 방 `world:room` → `character:stats` 순이다.

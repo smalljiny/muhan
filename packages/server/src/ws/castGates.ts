@@ -17,12 +17,8 @@ import { RNOMAG } from '../world/roomFlags.js'
 import { eucKrByteLength } from '../world/eucKrByteLength.js'
 import type { Caster } from '../magic/caster.js'
 import type { SpellDelivery } from '../magic/castContext.js'
-import {
-  evaluateGate,
-  passesClassGate,
-  passesKnowledgeGate,
-  passesManaGate,
-} from '../magic/gate.js'
+import { passesSupportStep } from '../magic/castSteps.js'
+import { evaluateGate } from '../magic/gate.js'
 import type { SupportSpell } from '../magic/supportSpells.js'
 import type { DebuffCastRule } from '../magic/debuffSpells.js'
 import type { BuffCastRule } from '../magic/buffSpells.js'
@@ -426,7 +422,6 @@ export function resolveCastTarget(
 export type SupportGateResult = { readonly ok: true } | CastGateRejection
 
 type SupportMessageKey = keyof SupportSpell['messages']
-type SupportGateStep = SupportSpell['gateOrder'][number]
 
 /**
  * 표에서 주문별 문구를 꺼낸다. 비어 있으면 표 조립 오류이므로 통과·빈 문구로 흘리지 않고 던진다.
@@ -446,25 +441,6 @@ export function supportMessage(spell: SupportSpell, key: SupportMessageKey): str
  * (const 별칭은 모듈 평가 시점에 바인딩을 읽어 `gate.js`를 부분 mock하는 테스트를 깨뜨린다).
  */
 export { passesClassGate as passesSupportClassGate } from '../magic/gate.js'
-
-/**
- * 한 단계를 통과하는지 판정한다(순수). CAST 게이트 ⑧과 아이템 사전 게이트(`supportItemPreGates.ts`)가 같은 술어를
- * 쓴다.
- */
-export function passesSupportStep(
-  caster: Caster,
-  spell: SupportSpell,
-  step: SupportGateStep,
-): boolean {
-  switch (step) {
-    case 'mana':
-      return passesManaGate(caster.mpCurrent, spell.manaCost)
-    case 'class':
-      return passesClassGate(caster.class, spell.allowedClasses)
-    case 'knowledge':
-      return passesKnowledgeGate(caster, spell.spellNo)
-  }
-}
 
 /**
  * 지원 주문 게이트 ⑧ — `spell.gateOrder` 순서로 마나·클래스·습득을 판정하고 첫 실패 문구를 돌려준다(순수 —

@@ -3,12 +3,14 @@ import {
   SPELL_NO,
   type CreatureInstance,
   type OspellEntry,
+  type RoomNode,
   type SpellEntry,
 } from 'shared'
 import { BUFF_GATE_ORDER, type BuffCastRule } from '../magic/buffSpells.js'
+import { passesBuffStep, passesDebuffStep, passesSupportStep } from '../magic/castSteps.js'
 import type { Caster } from '../magic/caster.js'
 import type { DebuffCastRule } from '../magic/debuffSpells.js'
-import { passesClassGate, passesKnowledgeGate, passesManaGate } from '../magic/gate.js'
+import { passesKnowledgeGate, passesManaGate } from '../magic/gate.js'
 import { spellFamilyOf } from '../magic/spellFamily.js'
 import type { SupportSpell } from '../magic/supportSpells.js'
 import { eucKrByteLength } from '../world/eucKrByteLength.js'
@@ -116,6 +118,8 @@ export interface TalkCastInput {
   readonly playerName: string
   readonly playerFlags: string
   readonly playerClass: number
+  /** 시전이 일어나는 방 — 디버프의 대련장 단계만 읽는다. */
+  readonly room: Pick<RoomNode, 'flags'>
 }
 
 /** 주문 이름 완전 일치 조회 — 원본 `strcmp`(command8.c:940). 접두 일치는 받지 않는다. */
@@ -154,53 +158,12 @@ function findsTarget(input: TalkCastInput, branch: TalkCastBranch): boolean {
   return eucKrByteLength(playerName) >= minNameBytes(branch)
 }
 
-function passesSupportGates(caster: Caster, spell: SupportSpell): boolean {
-  return spell.gateOrder.every((step) => {
-    switch (step) {
-      case 'mana':
-        return passesManaGate(caster.mpCurrent, spell.manaCost)
-      case 'class':
-        return passesClassGate(caster.class, spell.allowedClasses)
-      case 'knowledge':
-        return passesKnowledgeGate(caster, spell.spellNo)
-    }
-  })
-}
-
-function passesMinClass(caster: Caster, { spellNo, minClass }: DebuffCastRule): boolean {
-  if (minClass === undefined) throw new Error(`대화 주문 ${spellNo}: class 단계에 minClass가 없다`)
-  return caster.class >= minClass
-}
-
-function passesDebuffGates(caster: Caster, rule: DebuffCastRule): boolean {
-  return rule.gateOrder.every((step) => {
-    switch (step) {
-      case 'mana':
-        return passesManaGate(caster.mpCurrent, rule.manaCost)
-      case 'class':
-        return passesMinClass(caster, rule)
-      case 'knowledge':
-        return passesKnowledgeGate(caster, rule.spellNo)
-      case 'arena':
-        // 혼동·실명·공포 행에는 없는 단계다. 방을 받지 않으므로 조용히 통과시키지 않는다.
-        throw new Error(`대화 주문 ${rule.spellNo}: 대련장 게이트를 판정할 수 없다`)
-    }
-  })
-}
-
-function passesBuffGates(caster: Caster, rule: BuffCastRule): boolean {
-  return BUFF_GATE_ORDER.every((step) => {
-    switch (step) {
-      case 'mana':
-        return passesManaGate(caster.mpCurrent, rule.manaCost)
-      case 'knowledge':
-        return passesKnowledgeGate(caster, rule.spellNo)
-    }
-  })
-}
-
 /** 갈래별 시전 게이트. 공격의 마법사 전용 검사는 MP 차감 뒤라 코어 몫이다. */
-function passesGates(caster: Caster, branch: TalkCastBranch): boolean {
+function passesGates(
+  caster: Caster,
+  branch: TalkCastBranch,
+  room: Pick<RoomNode, 'flags'>,
+): boolean {
   switch (branch.kind) {
     case 'offensive':
       return (
@@ -208,12 +171,14 @@ function passesGates(caster: Caster, branch: TalkCastBranch): boolean {
         passesKnowledgeGate(caster, branch.spellNo)
       )
     case 'support':
-      return passesSupportGates(caster, branch.spell)
+      return branch.spell.gateOrder.every((step) => passesSupportStep(caster, branch.spell, step))
     case 'debuff':
-      return passesDebuffGates(caster, branch.rule)
+      return branch.rule.gateOrder.every((step) =>
+        passesDebuffStep(caster, branch.rule, room, step),
+      )
     case 'buff':
     case 'light':
-      return passesBuffGates(caster, branch.rule)
+      return BUFF_GATE_ORDER.every((step) => passesBuffStep(caster, branch.rule, step))
   }
 }
 
@@ -224,7 +189,7 @@ function passesGates(caster: Caster, branch: TalkCastBranch): boolean {
  *    :950-955) → 4. 대상 → 5. 시전 게이트 → 6. 실행(:960-961).
  */
 export function planTalkCast(input: TalkCastInput): TalkCastPlan {
-  const { creature, caster, playerId } = input
+  const { creature, caster, playerId, room } = input
   const spell = findSpell(input.spellName)
   if (spell === undefined) return { kind: 'none' }
   const { spellNo, koreanName: spellName } = spell
@@ -233,7 +198,7 @@ export function planTalkCast(input: TalkCastInput): TalkCastPlan {
   const branch = branchOf(spellNo)
   if (branch.kind !== 'offensive' && creature.enemies.includes(playerId)) return { kind: 'refused' }
   if (!findsTarget(input, branch)) return { kind: 'blocked', spellNo, reason: 'target' }
-  if (!passesGates(caster, branch)) return { kind: 'blocked', spellNo, reason: 'gate' }
+  if (!passesGates(caster, branch, room)) return { kind: 'blocked', spellNo, reason: 'gate' }
   return { kind: 'execute', spellNo, spellName, branch }
 }
 
