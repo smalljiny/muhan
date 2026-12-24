@@ -96,7 +96,18 @@
 
 ### 읽기와 삭제 경합
 
-`findPost`로 조회한 뒤 서비스(`readBoardPost`·`deleteBoardPost`)가 글 존재·삭제·권한을 갱신 **전**에 판정한다. 읽기는 판정을 통과한 뒤 `readAndCount`가 돌려준 갱신 전 문서로 삭제 여부를 **다시** 본다 — 판정과 갱신 사이에 다른 캐릭터(다른 레인)가 글을 지웠으면 비-DM에게 "삭제된 게시물입니다.", 사라졌으면 "범위에 벗어나는 게시물입니다."로 답한다. 글삭제의 `toggleDeleted`가 null이어도 같은 범위 문구다.
+`findPost`로 조회한 뒤 서비스(`readBoardPost`·`deleteBoardPost`)가 글 존재·삭제·권한을 갱신 **전**에 판정한다. 판정과 갱신 사이에 다른 캐릭터(다른 레인)가 글을 지울 수 있으므로, 읽기는 지운 글도 셀지를 `readAndCount`에 반드시 넘긴다(`includeDeleted`, DM만 true). 비-DM이면 `readnum`이 0 이상이라는 조건이 갱신 필터에 들어가, 거부된 읽기는 조회수를 바꾸지 않는다.
+
+| 읽는 이 | 갱신할 때의 글 | 답 | 조회수 |
+|---|---|---|---|
+| 비-DM | 지워지지 않음 | 글 | +1 |
+| 비-DM | 지워졌거나 문서가 없음 | "삭제된 게시물입니다." | 그대로 |
+| DM | 있음(지운 글 포함) | 글 | 지운 글이면 −1, 아니면 +1 |
+| DM | 문서가 없음 | "범위에 벗어나는 게시물입니다." | — |
+
+- 비-DM에게는 지워진 글과 사라진 문서를 가르지 않는다. 서버에는 글 문서를 지우는 코드가 없어 운영자가 DB에서 직접 지운 때만 사라지고, 둘을 가르려고 한 번 더 읽지 않는다.
+- 올린이가 제 글을 읽으면 `readAndCount`를 부르지 않는다.
+- 글삭제의 `toggleDeleted`가 null이면 범위 문구다.
 
 ### `봐` 분기
 
@@ -115,7 +126,7 @@
 | `boardCounters` | `{_id: <board>, seq: int}` | `_id` | `findOneAndUpdate({_id}, {$inc:{seq:1}}, {upsert, returnDocument:'after'})` |
 
 - **번호 = `seq + 1`.** `$inc` upsert의 첫 결과는 1이므로 `seq`를 "발급한 개수"로 두고 번호를 `seq + 1`로 써서 첫 번호 2를 내면서 단일 원자 연산을 유지한다. 삽입 실패로 번호가 비면 그대로 둔다. `BOARD_NUMBER_MAX`를 넘은 번호는 `insertPost`의 경계 스키마가 거부한다.
-- **`readnum`** 한 필드가 조회수와 삭제 표시를 겸한다(원본 그대로). 음수 = 삭제됨. 조회수 갱신은 `readnum < 0`이면 −1, 아니면 +1(`returnDocument: 'before'`). 삭제 토글은 `readnum == 0`이면 −1, 아니면 **부호 반전**(`board.c:445-446`, `returnDocument: 'after'`)이라 0 → −1 → 1이다. 결과 부호로 `restored`를 정한다.
+- **`readnum`** 한 필드가 조회수와 삭제 표시를 겸한다(원본 그대로). 음수 = 삭제됨. 조회수 갱신은 `readnum < 0`이면 −1, 아니면 +1(`returnDocument: 'before'`)이고, 비-DM의 읽기는 `readnum ≥ 0`인 글만 맞춘다. 삭제 토글은 `readnum == 0`이면 −1, 아니면 **부호 반전**(`board.c:445-446`, `returnDocument: 'after'`)이라 0 → −1 → 1이다. 결과 부호로 `restored`를 정한다.
 - `lineCount`는 실제 줄 수다(원본 +1 결함은 옮기지 않는다). 문서 스키마가 `lineCount == lines.length`와 `_id == '<board>:<number>'`를 확인한다.
 - `SaveEngine`·`DirtyTracker`·`markCharacterDirty`를 거치지 않는다(즉시 단일 문서 쓰기 — [`save-policy.md`](save-policy.md)). Character 문서는 바뀌지 않고 `schema/character.ts`도 그대로다.
 - 모든 쓰기는 경계 Zod 스키마(서버 전용 `boardPostDocSchema`, `boardRepository.ts` 안)로 검증한 뒤 한다(`mailRepository` 관례). 스키마는 strict이고 제목은 1~40바이트, 줄은 255바이트 이하, 줄 수 100 이하, `authorName`은 1~40자다.
@@ -274,7 +285,9 @@ composer 공통 계약(시작 이벤트 표, 활성 중 별칭·대기열 우회
 | OQ5 클라이언트 입력 경계: 금지 문자를 지운 뒤 빈 제목은 보내지 않고, `게시판 <번호> 글삭제`의 999999 초과·1 미만 번호는 로컬 거부 | 스키마 거부(`bad_payload`)를 정상 입력에서 피한다. 음수·0도 와이어 `number ≥ 1`이 거부하므로 같은 문구로 맞춘다 |
 | OQ6 `봐` 비동기 연결: `InfoHandlerDeps`에 `board?: BoardHandlerDeps` 하나를 더한다 | `boardStore?`·`sendToCharacter` 두 필드 대신 게시판 deps 묶음을 그대로 넣어 명령 경로와 `봐` 경로가 같은 레인 인스턴스를 쓴다. `infoCommand.ts`는 바뀌지 않는다 |
 | 저장소 계약 파일: `board/boardStore.ts`에 `BoardStore` 인터페이스를 둔다 | 3a가 `MailStore`를 두어 묶음 파일이 타입만 가져가게 한 관례다. 부팅은 `BoardRepository`를 그대로 싣는다(이름 조회가 없어 합성 함수가 필요 없다) |
-| 저장소 메서드 `findPost`: 조회 → 판정 → 원자 갱신 순서 | 읽기의 "삭제된 게시물"·글삭제의 권한 판정을 갱신 전에 해야 한다. 사이에 글이 사라지면 원자 갱신의 null을 범위 문구로 답한다 |
+| 저장소 메서드 `findPost`: 조회 → 판정 → 원자 갱신 순서 | 읽기의 "삭제된 게시물"·글삭제의 권한 판정을 갱신 전에 해야 한다. 원본의 판정 순서와 통지, 올린이의 예외도 갱신 전의 글을 본다 |
+| 읽기의 지운 글 조건은 조회수 갱신의 필터에 넣는다 | 판정과 쓰기 사이에 틈이 없어, 거부된 읽기가 조회수를 바꾸지 않는다 |
+| 읽기의 조회수 갱신에 트랜잭션을 쓰지 않는다 | 문서 하나를 바꾸는 요청 하나면 된다 |
 | 직렬 레인: 은행 레인을 재사용하고 `board:compose`는 레인을 타지 않는다. 포화 문구는 포트 문구 `BOARD_TEXT.busy` | `써`·`.` 직후의 `게시판`이 등록 전 목록을 보지 않게 한다. 쓰기 시작은 저장소가 필요 없다 |
 | `봐` 분기 연결 지점: `ws/handlers/board.ts`의 `startBoardListing` | 목록 경로는 레인·송신기를 쓰는 ws 계층 일이다. 순수 판정은 `boardGates`·`boardService`에, `infoLook.ts`는 호출만 한다 |
 | 송출 정규화를 올린이·관찰자 이름까지 대칭으로 한다(#338·#356) | 저장 스키마는 이름도 길이만 본다. 송출 때 이름 금지 문자를 지우고 40자로 자른다. 지운 뒤 비면 관찰자 통지를 생략한다 |

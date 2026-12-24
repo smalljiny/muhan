@@ -30,6 +30,9 @@ const listOptionsSchema = z.strictObject({
   limit: z.int().min(1).max(BOARD_LIST_LIMIT),
 })
 
+/** readAndCount 옵션. 부르는 쪽이 지운 글도 셀지를 반드시 정한다. */
+const readOptionsSchema = z.strictObject({ includeDeleted: z.boolean() })
+
 /**
  * 게시물 문서 경계 스키마(서버 전용).
  *
@@ -66,6 +69,9 @@ export type BoardPostInsert = Omit<BoardPostDoc, '_id' | 'schemaVersion' | 'line
 
 /** listPosts 조회 옵션. */
 export type BoardListOptions = z.infer<typeof listOptionsSchema>
+
+/** readAndCount 옵션. */
+export type BoardReadOptions = z.infer<typeof readOptionsSchema>
 
 interface BoardCounterDoc {
   _id: number
@@ -196,15 +202,21 @@ export class BoardRepository {
   }
 
   /**
-   * 조회수를 원자 갱신하고 갱신 **전** 문서를 돌려준다. 없으면 null. 저장 문서가 경계 스키마를
-   * 어기면 갱신은 반영된 채 throw한다(toggleDeleted도 같다, mailRepository 관례).
+   * 조회수를 원자 갱신하고 갱신 **전** 문서를 돌려준다. includeDeleted가 false면 readnum < 0인 글을
+   * 갱신 필터에서 뺀다. 맞는 글이 없으면 아무것도 쓰지 않고 null. 저장 문서가 경계 스키마를 어기면
+   * 갱신은 반영된 채 throw한다(toggleDeleted도 같다, mailRepository 관례).
    */
-  async readAndCount(board: number, number: number): Promise<BoardPost | null> {
-    const doc = await this.posts.findOneAndUpdate(
-      this.postFilter(board, number),
-      READ_COUNT_PIPELINE,
-      { returnDocument: 'before' },
-    )
+  async readAndCount(
+    board: number,
+    number: number,
+    options: BoardReadOptions,
+  ): Promise<BoardPost | null> {
+    const post = this.postFilter(board, number)
+    const { includeDeleted } = readOptionsSchema.parse(options)
+    const filter: Filter<BoardPostDoc> = includeDeleted ? post : { ...post, readnum: { $gte: 0 } }
+    const doc = await this.posts.findOneAndUpdate(filter, READ_COUNT_PIPELINE, {
+      returnDocument: 'before',
+    })
     return doc === null ? null : toPost(doc)
   }
 

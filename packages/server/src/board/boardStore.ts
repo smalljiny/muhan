@@ -1,4 +1,9 @@
-import type { BoardListOptions, BoardPost, BoardPostInsert } from '../repo/boardRepository.js'
+import type {
+  BoardListOptions,
+  BoardPost,
+  BoardPostInsert,
+  BoardReadOptions,
+} from '../repo/boardRepository.js'
 
 /**
  * 게시판 저장소 계약(room-bulletin-boards 계획 "스펙과 다르게 판단한 점" 1·2).
@@ -17,6 +22,9 @@ export type StoredBoardPost = BoardPost
 /** 목록 조회 옵션. */
 export type BoardListQuery = BoardListOptions
 
+/** 조회수 갱신 옵션. */
+export type BoardReadQuery = BoardReadOptions
+
 /** 게시판 흐름이 쓰는 저장소 계약. 모든 메서드는 저장소 오류를 그대로 throw한다. */
 export interface BoardStore {
   /** 게시판의 다음 글 번호(첫 번호 2)를 원자 발급한다. */
@@ -25,8 +33,15 @@ export interface BoardStore {
   /** number 내림차순 목록. includeDeleted가 false면 삭제(readnum < 0) 글을 뺀다. */
   listPosts(board: number, query: BoardListQuery): Promise<StoredBoardPost[]>
   findPost(board: number, number: number): Promise<StoredBoardPost | null>
-  /** 조회수를 원자 갱신하고 갱신 전 글을 돌려준다. 없으면 null. */
-  readAndCount(board: number, number: number): Promise<StoredBoardPost | null>
+  /**
+   * 조회수를 원자 갱신하고 갱신 전 글을 돌려준다. includeDeleted가 false면 삭제(readnum < 0) 글을 세지
+   * 않는다. 맞는 글이 없으면 아무것도 바꾸지 않고 null.
+   */
+  readAndCount(
+    board: number,
+    number: number,
+    query: BoardReadQuery,
+  ): Promise<StoredBoardPost | null>
   /** 삭제·복구를 원자 토글하고 갱신 뒤 글을 돌려준다. 없으면 null. */
   toggleDeleted(board: number, number: number): Promise<StoredBoardPost | null>
 }
