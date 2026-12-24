@@ -99,19 +99,20 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
   Refs #404
   ```
 
-### [ ] Story 3: 소켓 앱 도우미의 선택 입력을 이름으로 받는다
+### [x] Story 3: 소켓 앱 도우미의 선택 입력을 이름으로 받는다
 
 - **Type**: refactor
 - **Goal**: 스펙 §3.3의 모양으로 받는다(G3).
 - **Tasks**:
-  - [ ] T3.1 — Take the optional inputs of the socket app helper by name
-  - [ ] T3.2 — Update every caller of the socket app helper
+  - [x] T3.1 — Take the optional inputs of the socket app helper by name
+  - [x] T3.2 — Update every caller of the socket app helper
 - **Completion Criteria**:
-  - [ ] P-V의 명령이 모두 exit 0이고 테스트 이름의 목록이 같다
-  - [ ] `buildMongoSocketApp`의 매개변수가 다섯이고, 부르는 곳에 자리를 채우는 `undefined` 인자가 없다. 부르는 파일마다 고치기 전에 준 입력과 고친 뒤의 입력을 견준 표가 로컬 폴더에 있다
-  - [ ] `wallNowMs`와 `bindPlayTime` 중 하나만 주면 `pnpm type-check`가 실패하는 것을 잠시 바꿔 확인하고 되돌린 기록이 로컬 폴더에 있다
-  - [ ] 주지 않은 필드는 묶음에 키가 없음을 확인한 기록이 로컬 폴더에 있다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V의 명령이 모두 exit 0이고 테스트 이름의 목록이 같다
+  - [x] `buildMongoSocketApp`의 매개변수가 다섯이고, 부르는 곳에 자리를 채우는 `undefined` 인자가 없다. 부르는 파일마다 고치기 전에 준 입력과 고친 뒤의 입력을 견준 표가 로컬 폴더에 있다
+  - [x] `wallNowMs`와 `bindPlayTime` 중 하나만 주면 `pnpm type-check`가 실패하는 것을 잠시 바꿔 확인하고 되돌린 기록이 로컬 폴더에 있다
+  - [x] 주지 않은 필드는 묶음에 키가 없음을 확인한 기록이 로컬 폴더에 있다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 508620221e41f9e1de768c1dd1ba9545247d9a5d
 - **Commit**: `test(server): 소켓 앱 도우미의 선택 입력을 이름으로 받는다`
   ```
   Refs #404

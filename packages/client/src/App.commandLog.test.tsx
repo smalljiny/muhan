@@ -5,11 +5,11 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { App } from './App'
 import { driveToEntered, emit, makeFakeSocket, sentFramesOfType } from './test/appHarness.testutil'
-import { openExtraInputs } from './test/extraInputs.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
+import { HEAL, spellsEvent } from './test/spellFixtures.testutil'
 import type { SocketLike } from './transport/wsClient'
 
-// 로그에 남는 내 명령(web-client-command-log 스펙 §3.2) — 입력줄은 친 그대로 받을 때 한 번, 버튼과 폼은 보낸 뒤에
+// 로그에 남는 내 명령(web-client-command-log 스펙 §3.2) — 입력줄은 친 그대로 받을 때 한 번, 버튼은 보낸 뒤에
 // 남는다. 조작마다의 글은 useGameActions.test.ts가 본다.
 
 function renderEntered(entries: AliasEntry[] = []) {
@@ -137,7 +137,7 @@ describe('App 입력줄의 명령 줄', () => {
   })
 })
 
-describe('App 버튼과 폼의 명령 줄', () => {
+describe('App 버튼의 명령 줄', () => {
   it('방의 공격 버튼은 다시 칠 수 있는 명령을 남긴다', async () => {
     const { user, send, socket } = renderEntered()
     emit(
@@ -162,15 +162,16 @@ describe('App 버튼과 폼의 명령 줄', () => {
   })
 
   it('보내지 못한 주문은 남기지 않고 다시 보내면 한 줄 남긴다', async () => {
-    const { user, send } = renderEntered()
-    openExtraInputs()
+    const { user, send, socket } = renderEntered()
+    emit(socket, spellsEvent(HEAL))
+    await user.type(input(), '회복')
+    const onSelf = screen.getByRole('button', { name: '나에게 주문' })
     failNextSend(send)
 
-    await user.type(screen.getByLabelText('주문명'), '회복{Enter}')
-    expect(screen.getByText('보내지 못했습니다.')).toBeInTheDocument()
+    await user.click(onSelf)
     expect(commandTexts()).toEqual([])
 
-    await user.type(screen.getByLabelText('주문명'), '{Enter}')
+    await user.click(onSelf)
     expect(commandTexts()).toEqual(['회복 주문'])
   })
 })

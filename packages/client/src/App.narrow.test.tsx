@@ -310,20 +310,15 @@ describe('App 화면 폭이 바뀔 때', () => {
     const user = userEvent.setup()
     renderFull()
     openExtraInputs()
-    const drafts = { 명령: '북쪽에 누가', 주문명: '회복' }
-    for (const [name, text] of Object.entries(drafts)) {
-      await user.type(screen.getByRole('textbox', { name }), text)
-    }
+    await user.type(screen.getByRole('textbox', { name: '명령' }), '북쪽에 누가')
     await user.click(screen.getByRole('button', { name: '대화' }))
     const log = screen.getByRole('log', { name: '기록' })
 
     for (const width of [DESKTOP, PHONE]) {
       viewport.resize(width)
 
-      for (const [name, text] of Object.entries(drafts)) {
-        expect(screen.getByRole('textbox', { name })).toHaveValue(text)
-      }
-      expect(screen.getByRole('textbox', { name: '주문명' })).toBeVisible()
+      expect(screen.getByRole('textbox', { name: '명령' })).toHaveValue('북쪽에 누가')
+      expect(screen.getByRole('group', { name: '채널 표시' })).toBeVisible()
       expect(screen.getByRole('button', { name: '대화' })).toHaveAttribute('aria-pressed', 'true')
       expect(screen.getByRole('log', { name: '기록' })).toBe(log)
     }

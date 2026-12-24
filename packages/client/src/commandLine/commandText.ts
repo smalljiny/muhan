@@ -1,4 +1,4 @@
-// 버튼과 폼으로 한 일을 다시 칠 수 있는 명령 글로 적는다(web-client-command-log 스펙 §3.3). 버튼과 폼은 이 글을
+// 버튼으로 한 일을 다시 칠 수 있는 명령 글로 적는다(web-client-command-log 스펙 §3.3). 버튼은 이 글을
 // 로그에만 쓰고 프레임은 id로 지목한다. 추천 버튼은 이 글을 그대로 보낸다(web-client-suggestions 스펙 §3.1).
 //   품목 표에서 고른 상품의 `사`와 받은 편지의 답장도 그렇다(web-client-log-tables 스펙 §3.3, web-client-letter-table
 //   스펙 §3.2).
@@ -6,7 +6,7 @@
 //   차례로 센다(matchTarget).
 // - 그렇게 부를 수 있는지는 만든 글을 입력줄 해석기로 풀어 본다. 규칙을 여기 따로 두면 해석기와 어긋난다.
 // - 첫 단어에 `;`가 있으면 부를 수 없다. 줄임말은 본문에 이름을 넣은 뒤 `;`로 명령을 나눈다(expandAlias).
-// - 주문 이름은 확인하지 않는다. 폼에 친 그대로 적는다.
+// - 주문 이름은 확인하지 않는다. 받은 그대로 적는다.
 // - 이름 목록은 부르는 쪽이 서버가 그 동사로 찾는 종류와 순서대로 넘긴다.
 
 import type { ClientCommand, ItemUseVerb } from 'shared/protocol'

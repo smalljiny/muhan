@@ -1,30 +1,27 @@
-// 로그 아래의 입력 영역 — 추천 버튼, 명령 입력란, 접어 둔 추가 입력.
+// 로그 아래의 입력 영역 — 추천 버튼, 명령 입력란, 접어 둔 추가 입력. 추천 줄의 `주문`을 누르면 그 위에 서랍이 열린다.
 // 좁은 화면에서는 맨 위에 출구 줄, 맨 아래에 패널을 여는 버튼이 더 온다.
 // 로그의 품목 표에서 상품을 고르면 그 부름말을 채우고 `사`만 추천한다. 채운 줄에서 벗어나면 고른 것을 푼다.
 // 설정 표의 도망수치를 누르면 이름 버튼처럼 그 이름을 채운다.
 // 편지나 게시글을 쓰는 동안에는 입력란 자리에 글쓰기 칸이 온다. 치던 줄은 여기서 들고 있어 칸을 닫으면 돌아온다.
 // 칸이 닫히면 돌아온 입력줄에 초점을 둔다. 쓰는 동안 좁은 화면에서는 칸이 남은 높이에 맞춰 줄어든다.
-// 추가 입력에는 주문 폼과 채널 표시가 있다. 접혀 있어도 마운트돼 있어 쓰던 글이 남는다.
+// 추가 입력에는 채널 표시가 있다.
 // 결과는 로그에, 거부는 오류 배너에 보인다. 방이 없어도 명령은 보낼 수 있어 그대로 그린다.
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { typedLine, type InputLine } from '../commandLine/commandHistory'
 import { productSuggestions, suggestionsFor, type Suggestions } from '../commandLine/suggestions'
 import type { InventoryState } from '../transport/inventoryState'
+import type { KnownSpells } from '../transport/knownSpellsState'
 import type { GameActions } from '../useGameActions'
 import type { RoomState } from '../transport/roomState'
-import { CastForm } from './CastForm'
 import { ChannelFilter } from './ChannelFilter'
 import { CommandInput, type CommandInputProps } from './CommandInput'
 import { ComposeBox, type ComposeBoxProps } from './ComposeBox'
 import styles from './InputArea.module.css'
 import type { PickedProduct } from './logTable'
-import { SuggestionBar } from './SuggestionBar'
+import { SpellDrawer } from './SpellDrawer'
+import { SuggestionBar, type SpellToggle } from './SuggestionBar'
 import type { ChannelFilterState } from './useChannelFilter'
-
-// 방이 없을 때 CastForm에 넘길 빈 목록 — 렌더마다 새 배열을 만들지 않게 모듈 상수로 둔다.
-const NO_CREATURES: RoomState['creatures'] = []
-const NO_OCCUPANTS: RoomState['occupants'] = []
 
 const NO_SUGGESTIONS: Suggestions = { items: [], hint: null }
 
@@ -47,6 +44,10 @@ export interface InputAreaProps {
   room: RoomState | null
   inventory: InventoryState | null
   selfCharacterId: string | null
+  /** 배운 주문. 서랍에 보이고, 이름을 치면 걸 수 있는 대상을 추천한다. 모르면 null이다. */
+  knownSpells: KnownSpells | null
+  /** 지금 도력. 서랍에서 모자란 주문을 막는다. 모르면 null이다. */
+  mana: number | null
   actions: GameActions
   commandLine: CommandLineProps
   channelFilter: ChannelFilterState
@@ -68,7 +69,7 @@ export interface InputAreaProps {
 
 /**
  * 입력줄의 글과 채우기. 이름 버튼이나 표의 줄이 줄을 채우고, 그 밖에 줄을 바꾸는 길은 모두 changeLine을 지나 고른
- * 상품을 푼다. filled는 채운 뒤 고치지 않은 줄인지다.
+ * 상품을 푼다. filled는 채운 뒤 고치지 않은 줄인지다. fill은 초점을 옮기지 않는다.
  */
 function useInputLine(fillRequest: FillRequest | null, onUnpick: () => void) {
   const [line, setLine] = useState(() => typedLine(''))
@@ -82,13 +83,15 @@ function useInputLine(fillRequest: FillRequest | null, onUnpick: () => void) {
     const filled = typedLine(next)
     setLine(filled)
     setFilledLine(filled)
-    focusInput()
   }
 
   // 고른 표시와 채운 줄이 한 번에 그려지게, 효과가 아니라 렌더 중에 맞춘다.
   if (fillRequest !== lastFillRequest) {
     setLastFillRequest(fillRequest)
-    if (fillRequest !== null) putFilled(`${fillRequest.callWord} `)
+    if (fillRequest !== null) {
+      putFilled(`${fillRequest.callWord} `)
+      focusInput()
+    }
   }
 
   function changeLine(next: InputLine): void {
@@ -127,9 +130,107 @@ function useFocusAfterCompose(open: boolean, narrow: boolean, focusInput: () => 
   }
 }
 
+/**
+ * 주문 서랍의 여닫음. shownSpells는 열린 서랍에 보일 주문이고 닫혀 있으면 null이다. 글을 쓰거나 대화하는 동안에는 버튼과
+ * 서랍을 감추지만 여닫은 상태는 들고 있어, 끝나면 그대로 돌아온다.
+ */
+function useSpellDrawer(knownSpells: KnownSpells | null, composing: boolean) {
+  const [open, setOpen] = useState(false)
+  const shownSpells = open && !composing ? knownSpells : null
+  const spellToggle: SpellToggle | null = composing
+    ? null
+    : {
+        open: shownSpells !== null,
+        disabled: knownSpells === null,
+        onPress: () => setOpen((was) => !was),
+      }
+  return { shownSpells, spellToggle }
+}
+
+type SuggestionSource = Parameters<typeof suggestionsFor>[0]
+
+/** 지금 입력줄에 맞는 추천. 글쓰기나 대화 중이면 없고, 고른 상품이 있으면 그것을 사는 글만 있다. */
+function useSuggestions(
+  composing: boolean,
+  picked: PickedProduct | null,
+  { text, room, inventory, selfCharacterId, knownSpells }: SuggestionSource,
+): Suggestions {
+  return useMemo(() => {
+    if (composing) return NO_SUGGESTIONS
+    if (picked !== null) return productSuggestions(picked)
+    return suggestionsFor({ text, room, inventory, selfCharacterId, knownSpells })
+  }, [composing, picked, text, room, inventory, selfCharacterId, knownSpells])
+}
+
+interface LinePressOptions {
+  narrow: boolean
+  focusInput: () => void
+  changeLine: (next: InputLine) => void
+  fill: (next: string) => void
+  onSubmit: (command: string) => void
+}
+
+/** 추천 줄과 서랍을 눌렀을 때 입력줄과 초점에 하는 일. */
+function linePresses({ narrow, focusInput, changeLine, fill, onSubmit }: LinePressOptions) {
+  function focusAfterPress(byPointer: boolean): void {
+    // 손가락으로 눌렀을 때 초점을 옮기면 화면 키보드가 올라온다.
+    if (!byPointer || !narrow) focusInput()
+  }
+
+  return {
+    fillFromBar: (next: string): void => {
+      fill(next)
+      focusInput()
+    },
+    fillFromDrawer: (next: string, byPointer: boolean): void => {
+      fill(next)
+      focusAfterPress(byPointer)
+    },
+    run: (command: string, byPointer: boolean): void => {
+      onSubmit(command)
+      changeLine(typedLine(''))
+      focusAfterPress(byPointer)
+    },
+  }
+}
+
+function areaClassName(writing: boolean, withDrawer: boolean): string {
+  return [styles.area, writing && styles.writing, withDrawer && styles.withDrawer]
+    .filter(Boolean)
+    .join(' ')
+}
+
+/** held와 disabled는 글쓰기 칸도 받으므로 여기서는 빠뜨릴 수 없게 한다. */
+type LineEntryProps = Omit<CommandInputProps, 'held' | 'disabled'> & {
+  compose: CommandLineProps['compose']
+  held: boolean
+  disabled: boolean
+  onPointerClose: () => void
+}
+
+/** 입력란 자리. 편지나 게시글을 쓰는 동안에는 글쓰기 칸이 온다. */
+function LineEntry({ compose = null, onPointerClose, ...commandInput }: LineEntryProps) {
+  if (compose === null) return <CommandInput {...commandInput} />
+  return (
+    // 쓰기 허락마다 칸을 새로 만들어 쓰던 글을 버린다.
+    <ComposeBox
+      key={compose.draft.key}
+      {...compose}
+      onPointerClose={onPointerClose}
+      disabled={commandInput.disabled}
+    />
+  )
+}
+
 export function InputArea({
   commandLine: { composing = false, compose = null, ...commandLine },
+  room,
   inventory,
+  selfCharacterId,
+  knownSpells,
+  mana,
+  actions,
+  channelFilter,
   picked,
   onUnpick,
   fillRequest,
@@ -138,64 +239,52 @@ export function InputArea({
   narrow,
   exitRow,
   panelButtons,
-  ...extra
 }: InputAreaProps) {
-  const { actions, room, selfCharacterId } = extra
   const { line, filled, focusRequest, focusInput, changeLine, fill } = useInputLine(
     fillRequest,
     onUnpick,
   )
   const boxOpen = compose !== null
   const markPointerClose = useFocusAfterCompose(boxOpen, narrow, focusInput)
+  const { shownSpells, spellToggle } = useSpellDrawer(knownSpells, composing)
   const { text } = line
-  const suggestions = useMemo(() => {
-    if (composing) return NO_SUGGESTIONS
-    if (picked !== null) return productSuggestions(picked)
-    return suggestionsFor({ text, room, inventory, selfCharacterId })
-  }, [composing, picked, text, room, inventory, selfCharacterId])
-
-  function run(command: string, byPointer: boolean): void {
-    commandLine.onSubmit(command)
-    changeLine(typedLine(''))
-    // 손가락으로 눌렀을 때 초점을 옮기면 화면 키보드가 올라온다.
-    if (!byPointer || !narrow) focusInput()
-  }
+  const source = { text, room, inventory, selfCharacterId, knownSpells }
+  const suggestions = useSuggestions(composing, picked, source)
+  const { onSubmit } = commandLine
+  const presses = linePresses({ narrow, focusInput, changeLine, fill, onSubmit })
 
   return (
-    <div className={boxOpen ? `${styles.area} ${styles.writing}` : styles.area} onFocus={onFocus}>
+    <div className={areaClassName(boxOpen, shownSpells !== null)} onFocus={onFocus}>
+      {shownSpells !== null && (
+        <SpellDrawer spells={shownSpells} mana={mana} text={text} onFill={presses.fillFromDrawer} />
+      )}
       <div className={styles.content}>
         {exitRow}
         <SuggestionBar
           suggestions={suggestions}
           idle={!composing && text.trim() === ''}
-          onFill={fill}
-          onRun={run}
+          spellToggle={spellToggle}
+          onFill={presses.fillFromBar}
+          onRun={presses.run}
+          onCast={actions.cast}
           onFlee={actions.flee}
           onHide={actions.hide}
           onTrain={actions.train}
           onUpDmg={actions.upDmg}
           disabled={disabled}
         />
-        {compose !== null ? (
-          // 쓰기 허락마다 칸을 새로 만들어 쓰던 글을 버린다.
-          <ComposeBox
-            key={compose.draft.key}
-            {...compose}
-            onPointerClose={markPointerClose}
-            disabled={disabled}
-          />
-        ) : (
-          <CommandInput
-            {...commandLine}
-            line={line}
-            onLineChange={changeLine}
-            // 채운 글은 공백으로 끝나 그대로 보내면 말하기가 된다. 동작을 고르기 전에는 보내지 않는다.
-            held={!composing && filled}
-            focusRequest={focusRequest}
-            disabled={disabled}
-          />
-        )}
-        <ExtraInputs {...extra} disabled={disabled} inert={boxOpen} />
+        <LineEntry
+          {...commandLine}
+          compose={compose}
+          onPointerClose={markPointerClose}
+          line={line}
+          onLineChange={changeLine}
+          // 채운 글은 공백으로 끝나 그대로 보내면 말하기가 된다. 동작을 고르기 전에는 보내지 않는다.
+          held={!composing && filled}
+          focusRequest={focusRequest}
+          disabled={disabled}
+        />
+        <ExtraInputs channelFilter={channelFilter} inert={boxOpen} />
         {panelButtons}
       </div>
     </div>
@@ -203,27 +292,16 @@ export function InputArea({
 }
 
 function ExtraInputs({
-  room,
-  selfCharacterId,
-  actions,
   channelFilter,
-  disabled,
   inert,
-}: Pick<InputAreaProps, 'room' | 'selfCharacterId' | 'actions' | 'channelFilter' | 'disabled'> & {
+}: {
+  channelFilter: ChannelFilterState
   inert: boolean
 }) {
   return (
     <details className={styles.details} inert={inert}>
       <summary className={styles.summary}>추가 입력</summary>
       <div className={styles.extra}>
-        {/* 방이 없으면 대상은 `자신`뿐이다. 본인 제외는 CastForm이 맡는다. */}
-        <CastForm
-          creatures={room?.creatures ?? NO_CREATURES}
-          occupants={room?.occupants ?? NO_OCCUPANTS}
-          selfCharacterId={selfCharacterId}
-          onCast={actions.cast}
-          disabled={disabled}
-        />
         <ChannelFilter hidden={channelFilter.hidden} onToggle={channelFilter.toggle} />
       </div>
     </details>

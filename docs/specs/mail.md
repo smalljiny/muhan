@@ -95,7 +95,7 @@
 
 ### 받는 사람 찾기
 
-`CharacterRepository.findActiveByName(name)`이 `{_id, name}`을 돌려준다. 원본은 입력을 소문자화한 뒤 첫 글자를 `up()`으로 올리고 그 이름의 플레이어 파일이 있는지 봤다(`post.c:49-56`). 포트는 생성 때 대소문자를 고치지 않으므로(`createNameSchema`는 금지 문자·`trim`·길이만 본다) 후보 셋을 만든다.
+`CharacterRepository.findActiveByName(name)`이 `{_id, name}`을 돌려준다. 원본은 입력을 소문자화한 뒤 첫 글자를 `up()`으로 올리고 그 이름의 플레이어 파일이 있는지 봤다(`post.c:49-56`). 포트는 생성 때 대소문자를 고치지 않으므로(`createNameSchema`는 금지 문자·`trim`·안쪽 공백·길이만 본다) 후보 셋을 만든다.
 
 1. 후보 순서: ASCII 소문자화한 이름의 첫 ASCII 글자 대문자화, 입력 원문, ASCII 소문자화. 중복은 합치고 앞이 우선한다.
 2. `{name: {$in: 후보}, status: {$ne: 'deleted'}}`로 기존 `{name:1}` unique 인덱스에서 정확 일치로 찾는다. `status` 필드가 없는 구버전 문서도 찾는다. 여러 개면 우선순위가 높은 후보를 고른다. 이 조회는 대소문자 무시 콜레이션 인덱스를 쓰지 않는다(이름 유일성 제약이 생기기 전에 만든 `Kim`·`kim`이 함께 있을 수 있어 모호하다).

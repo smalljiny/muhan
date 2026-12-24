@@ -153,7 +153,7 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 
 입장할 때는 배운 주문이 없어도 빈 목록을 보낸다(`ws/fsm/liveWorldEntry.ts`의 `emitEntryView`). 거절된 연마와 전수에서는 보내지 않고, 가르친 사람과 지켜본 사람도 받지 않는다. 서버에서 배운 주문을 바꾸는 명령은 연마와 전수뿐이다.
 
-**클라이언트** — 이벤트를 받아도 로그에 줄을 쓰지 않고(`describeEvent`가 `null`), 표시 중인 일시 오류를 지우지 않는다. 받은 목록을 상태로 저장하거나 화면에 그리는 일은 아직 없다. 주문 서랍을 만들 때 한다.
+**클라이언트** — 이벤트를 받아도 로그에 줄을 쓰지 않고(`describeEvent`가 `null`), 표시 중인 일시 오류를 지우지 않는다. 받은 목록은 스냅샷의 `knownSpells`에 두고 주문 서랍과 주문 추천이 쓴다. 규칙은 [`transport-shell.md`](transport-shell.md#추천)에 있다.
 
 ### G3 — realm 숙련 성장
 
@@ -277,7 +277,7 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 
 - **오라클**: `docs/notes/game-analysis-20260625/a6-magic.md`(§5 realm 성장·§6 버프 타이머·§7 디버프·§8 학습전수·§9 마나·§11 구현 버그) · `legacy/muhan/src/magic1.c`(study/teach·addrealm)·`magic2~8.c`(개별 effect)
 - **의존 스펙**: [magic.md](magic.md)(#84 Caster·dispatch·gate·offensiveSpell·crtSpell — 이 계층이 확장) · [progression.md](progression.md)(#81 exp 파이프·마나 재생·dirtyTracker) · [combat.md](combat.md)(#83 `statusEffects` `until` 관례·DoT) · [persistence.md](persistence.md)(characterSchema 영속·backfill)
-- **후속**: self-heal 마나 연결(D7, 담당 이슈 미등록) · 몬스터 시전자 realm write(담당 이슈 미등록) · 클라이언트 주문 목록 상태(`character:spells` 소비, 주문 서랍과 함께). 라이브 라우팅 중 `study`(#120)·`teach`(#119)·`cast`(#122·#228)는 연결이 끝났다.
+- **후속**: self-heal 마나 연결(D7, 담당 이슈 미등록) · 몬스터 시전자 realm write(담당 이슈 미등록). 라이브 라우팅 중 `study`(#120)·`teach`(#119)·`cast`(#122·#228)는 연결이 끝났다.
 - **이슈**: #85(본 토픽) · 상위 #84(magic-core) · 에픽 #36(E6 규칙 엔진)
 
 ## Decisions

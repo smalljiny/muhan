@@ -91,7 +91,7 @@ export function App({ socketFactory }: AppProps = {}) {
   const { phase, lastError } = snapshot.session
   const entered = phase === 'entered' || phase === 'resumed'
   // 입력란 제출과, 글을 그대로 보내는 추천, 표, `설정`의 버튼만 명령 대기열을 거친다 — 줄임말이면 조각을 첫 조각 즉시·이후 100ms 간격으로 넘기고(D12),
-  // 연결 ready·진입 단계를 벗어나거나 composer가 열리면 남은 줄을 버린다. 그 밖의 버튼과 폼은 거치지 않는다.
+  // 연결 ready·진입 단계를 벗어나거나 composer가 열리면 남은 줄을 버린다. 그 밖의 버튼은 거치지 않는다.
   const submitCommandLine = useCommandQueue({
     aliases: snapshot.aliases,
     active: snapshot.status === 'ready' && entered && !composer.active,

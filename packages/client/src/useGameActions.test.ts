@@ -6,7 +6,7 @@ import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import { connectedHarness, sentFrames } from './test/wsHarness.testutil'
 import { useGameActions, type GameActions } from './useGameActions'
 
-// 버튼과 폼의 조작이 남기는 명령 줄(web-client-command-log 스펙 §3.2·§3.3). 프레임은 id로 보내고 글은 로그에만 쓴다.
+// 버튼 조작이 남기는 명령 줄(web-client-command-log 스펙 §3.2·§3.3). 프레임은 id로 보내고 글은 로그에만 쓴다.
 
 const ROOM = makeRoom({
   exits: ['북', '낡은 다리'],

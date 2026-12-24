@@ -83,6 +83,7 @@ function sourcesOf({ creatures, people, carried, items, exits }: World) {
     }),
     inventory: carried.map((it, i) => makeItemView({ id: `o${String(i)}`, name: it })),
     selfCharacterId: SELF,
+    knownSpells: null,
   } satisfies Omit<SuggestionInput, 'text'>
 }
 
@@ -226,9 +227,9 @@ describe('suggestionsFor properties', () => {
         const { items } = suggestionsFor({ text: `${target.callWord} `, ...sources })
         const candidates = list.map((candidate) => ({ name: candidate }))
         for (const verb of callable) {
-          const calls = items
-            .filter((item) => item.kind === 'run' && item.label === verb)
-            .map(({ text }) => targetOf(text))
+          const calls = items.flatMap((item) =>
+            item.kind === 'run' && item.label === verb ? [targetOf(item.text)] : [],
+          )
           // 같은 부름말의 다른 종류가 합쳐지면 같은 동작이 번호만 다르게 둘일 수 있다.
           if (calls.length > 1) seen.merged++
           expect(calls.map((call) => call.target)).toStrictEqual(calls.map(() => own.split(' ')[0]))

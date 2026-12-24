@@ -1,14 +1,18 @@
 // 입력줄의 글에 이어서 칠 말을 정한다(web-client-suggestions 스펙 §3.1). 표의 줄을 위에서부터 보아 처음 맞는 것을
-// 쓴다.
+// 쓴다. 배운 주문의 줄은 web-client-spell-drawer 스펙 §3.2의 표다.
 
 import type { InventoryState } from '../transport/inventoryState.js'
+import type { KnownSpells } from '../transport/knownSpellsState.js'
 import type { RoomState } from '../transport/roomState.js'
+import type { CastTarget } from '../transport/wsClient.js'
 import { callableExitText, setWimpyCommandText, type ProductCall } from './commandText.js'
 import { interpretCommandLine } from './interpretCommandLine.js'
 import { ORACLE_VERB_TABLE } from './oracleVerbTable.js'
 import {
+  spellTargets,
   suggestionTargets,
   visibleRoom,
+  type SpellTarget,
   type SuggestionTarget,
   type TargetAction,
 } from './suggestionTargets.js'
@@ -18,6 +22,8 @@ export interface SuggestionInput {
   readonly room: RoomState | null
   readonly inventory: InventoryState | null
   readonly selfCharacterId: string | null
+  /** 배운 주문. 모르면 null이다. */
+  readonly knownSpells: KnownSpells | null
 }
 
 export type Suggestion =
@@ -25,6 +31,13 @@ export type Suggestion =
   | { readonly kind: 'fill'; readonly label: string; readonly text: string }
   /** 이 글을 친 것과 같다. chat은 말과 잡담이다. */
   | { readonly kind: 'run'; readonly label: string; readonly text: string; readonly chat: boolean }
+  /** 이 대상에게 주문을 건다. 이름의 앞부분이 같은 다른 대상에게 걸리지 않게 id로 지목한다. */
+  | {
+      readonly kind: 'cast'
+      readonly label: string
+      readonly spell: string
+      readonly target: CastTarget
+    }
 
 export interface Suggestions {
   readonly items: readonly Suggestion[]
@@ -37,14 +50,18 @@ const MATCHED_NAME_LIMIT = 5
 const TELL_HINT = '할 말을 이어 쓰면 이야기로 보냅니다'
 const SPEECH_HINT = '이 문장을 어디에 말할까요?'
 
+const NO_CAST_TARGET_HINT = '걸 수 있는 상대가 없습니다'
+
 const NOTHING: Suggestions = { items: [], hint: null }
 
 function run(label: string, text: string): Suggestion {
   return { kind: 'run', label, text, chat: false }
 }
 
+type Pickable = SuggestionTarget | SpellTarget
+
 /** 이름 버튼. 이름과 부름말이 모두 같은 것은 하나로 센다. */
-function nameButtons(targets: readonly SuggestionTarget[], limit: number): readonly Suggestion[] {
+function nameButtons(targets: readonly Pickable[], limit: number): readonly Suggestion[] {
   return targets
     .filter(
       ({ label, callWord }, index) =>
@@ -76,26 +93,36 @@ function forSpeech(text: string): Suggestions {
 }
 
 interface Picked {
-  readonly targets: readonly SuggestionTarget[]
+  readonly targets: readonly Pickable[]
   /** 부름말 뒤의 글. */
   readonly rest: string
+}
+
+/** 글의 앞에 온 부름말. 글이 부름말과 같거나 부름말 뒤에 공백이 오는 것 가운데 가장 긴 것이고, 없으면 null이다. */
+export function longestCalled(words: readonly string[], text: string): string | null {
+  return words
+    .filter((word) => `${text} `.startsWith(`${word} `))
+    .reduce<string | null>(
+      (best, word) => (best === null || word.length > best.length ? word : best),
+      null,
+    )
 }
 
 /**
  * 글이 고른 대상. 이름 버튼이 채운 부름말은 늘 그 대상을 골라야 하므로 부름말과 같은지를 먼저 보고, `늙은 해적`이
  * `늙은`과 나머지로 갈리지 않게 이름과 같은지를 그다음에 본다.
  */
-function pickTargets(targets: readonly SuggestionTarget[], text: string): Picked | null {
+function pickTargets(targets: readonly Pickable[], text: string): Picked | null {
   const calledBy = (word: string) => targets.filter(({ callWord }) => callWord === word)
   const called = calledBy(text)
   if (called.length > 0) return { targets: called, rest: '' }
   const named = targets.filter(({ label }) => label === text)
   if (named.length > 0) return { targets: named, rest: '' }
-  const longest = targets
-    .map(({ callWord }) => callWord)
-    .filter((callWord) => text.startsWith(`${callWord} `))
-    .reduce((best, callWord) => (callWord.length > best.length ? callWord : best), '')
-  if (longest === '') return null
+  const longest = longestCalled(
+    targets.map(({ callWord }) => callWord),
+    text,
+  )
+  if (longest === null) return null
   return { targets: calledBy(longest), rest: text.slice(longest.length).trim() }
 }
 
@@ -133,25 +160,44 @@ function canTell(name: string): boolean {
   )
 }
 
+/** 고른 주문을 나머지로 시작하는 대상에게 거는 버튼과 그 안내. 보일 것이 없으면 null이다. */
+function forSpell(spell: SpellTarget, rest: string): Suggestions | null {
+  const items = spell.actions
+    .filter(({ label }) => label.startsWith(rest))
+    .map((action): Suggestion => ({ kind: 'cast', ...action }))
+  if (items.length > 0) return { items, hint: `도력 ${String(spell.manaCost)}` }
+  return rest === '' ? { items, hint: NO_CAST_TARGET_HINT } : null
+}
+
 /**
- * 맞는 동작. 사람에게 동작이 아닌 글을 이어 썼으면 이야기(할 수 있는 사람이면), 말, 잡담도 둔다. 이름인지 문장의
- * 첫 단어인지는 쓴 사람만 안다. 보일 것이 없으면 null이다.
+ * 맞는 동작. 고른 주문의 버튼은 다른 동작 뒤에 두고, 그때 안내는 주문의 것이다. 사람에게 동작이 아닌 글을 이어
+ * 썼으면 이야기(할 수 있는 사람이면), 말, 잡담도 둔다. 이름인지 문장의 첫 단어인지는 쓴 사람만 안다. 보일 것이
+ * 없으면 null이다.
  */
-function forPicked({ targets, rest }: Picked, typed: string): Suggestions | null {
+function forPicked({ targets: picked, rest }: Picked, typed: string): Suggestions | null {
+  const targets = picked.filter((target) => target.kind !== 'spell')
+  const spell = picked.find((target) => target.kind === 'spell')
+  const casts = spell === undefined ? null : forSpell(spell, rest)
   const merged = targets.flatMap((target) => matchingActions(target, rest))
-  const actions = merged
-    .filter(({ text }, index) => merged.findIndex((other) => other.text === text) === index)
-    .map(({ label, text }) => run(label, text))
+  const actions = [
+    ...merged
+      .filter(({ text }, index) => merged.findIndex((other) => other.text === text) === index)
+      .map(({ label, text }) => run(label, text)),
+    ...(casts?.items ?? []),
+  ]
   const people = targets.filter(({ kind }) => kind === 'person')
   const receiver = people.find(({ callWord }) => canTell(callWord))?.callWord
   const isSentence =
     people.length > 0 && rest !== '' && !actions.some(({ label }) => label === rest)
   if (!isSentence) {
+    if (casts !== null) return { items: actions, hint: casts.hint }
     if (actions.length === 0) return null
     return { items: actions, hint: receiver !== undefined && rest === '' ? TELL_HINT : null }
   }
   const speech = forSpeech(typed)
-  if (receiver === undefined) return { ...speech, items: [...actions, ...speech.items] }
+  if (receiver === undefined) {
+    return { items: [...actions, ...speech.items], hint: casts?.hint ?? speech.hint }
+  }
   return {
     items: [
       ...actions,
@@ -159,13 +205,13 @@ function forPicked({ targets, rest }: Picked, typed: string): Suggestions | null
       run(`${receiver}에게 이야기`, `${receiver} ${rest} 이야기`),
       ...speech.items,
     ],
-    hint: null,
+    hint: casts?.hint ?? null,
   }
 }
 
 /** 부를 수 있는 출구와, 이 글로 시작하는 이름. 어느 것도 맞지 않으면 null이다. */
 function forNames(
-  targets: readonly SuggestionTarget[],
+  targets: readonly Pickable[],
   exits: readonly string[],
   text: string,
 ): Suggestions | null {
@@ -186,8 +232,9 @@ export function productSuggestions({ buyText }: Pick<ProductCall, 'buyText'>): S
 export function suggestionsFor({ text, ...sources }: SuggestionInput): Suggestions {
   const typed = text.trim()
   if (typed.startsWith('!')) return NOTHING
-  const targets = suggestionTargets(sources)
-  if (typed === '') return forBlank(targets)
+  const others = suggestionTargets(sources)
+  if (typed === '') return forBlank(others)
+  const targets = [...others, ...spellTargets(sources)]
   const picked = pickTargets(targets, typed)
   if (picked !== null) return forPicked(picked, typed) ?? forSpeech(typed)
   const names = forNames(targets, visibleRoom(sources.room)?.exits ?? [], typed)

@@ -57,7 +57,7 @@ describe('App 도망수치 줄', () => {
     expect(input()).toHaveValue('도망수치 ')
     expect(input()).toHaveFocus()
     expect(input().selectionStart).toBe('도망수치 '.length)
-    expect(suggestionLabels()).toEqual(['도망', '50 설정', '100 설정', '150 설정', '해제'])
+    expect(suggestionLabels()).toEqual(['도망', '주문', '50 설정', '100 설정', '150 설정', '해제'])
     expect(frames()).toEqual([])
     expect(commandTexts()).toEqual([])
 
@@ -102,7 +102,7 @@ describe('App 도망수치 줄', () => {
 
     await user.click(dagger())
     expect(input()).toHaveValue('단검 ')
-    expect(suggestionLabels()).toEqual(['도망', '사'])
+    expect(suggestionLabels()).toEqual(['도망', '주문', '사'])
   })
 
   it('로그를 바닥으로 내리지 않는다', () => {

@@ -179,7 +179,8 @@ for (const { event, lines } of SPOKEN) {
 
 test('좁은 화면: 줄이 바뀐 내 명령도 이어진 줄이 들어가 있다', async ({ page }) => {
   await openGame(page)
-  await commandInput(page).fill(spoof(13))
+  // 13개면 첫 줄을 2px만 넘쳐, 글꼴의 폭이 조금만 달라도 줄이 바뀌지 않는다.
+  await commandInput(page).fill(spoof(14))
   await commandInput(page).press('Enter')
   const sentence = gameLog(page).locator('[data-command] code')
   await waitForSentence(sentence)

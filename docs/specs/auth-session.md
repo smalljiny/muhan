@@ -71,7 +71,7 @@
 
 **prompt 규약**: `SELECT_CHARACTER_PROMPT_ID = 'session:select-character'`, create 서브상태별 고정 `CREATE_PROMPT_IDS`(`name`/`class`/`race`/`confirm`). step만 저장하고 promptId는 step에서 파생한다(derivable-state 중복 저장 금지). `CREATE_SENTINEL = 'create'`(선택 화면에서 신규 생성 신호), `CREATE_CONFIRM_VALUE = 'yes'`(확인 승인값).
 
-**입력 검증**: 이름은 `z.string().refine(이름 금지 문자 없음).trim().min(1).max(40)`(원작 creature name 80바이트 EUC-KR ≈ 40 한글자 기준 방어적 상한)이다. 이름 금지 문자(`containsForbiddenNameChars` — 제어·양방향 서식·줄·문단 구분자, ZWNJ·ZWJ·변이 선택자를 포함한 보이지 않는 문자, 점자 빈칸, 행간 주석·물체 자리처럼 거의 보이지 않는 문자, 짝 없는 서로게이트)가 든 이름은 정규화하지 않고 trim **전에** 거부한다(#296·#304·#392, [`protocol-events.md`](protocol-events.md) 이름 금지 문자 규칙). class·race는 `z.coerce.number().int()`, 확인 단계에서 누적 dto를 최종 재검증한다.
+**입력 검증**: 이름은 `z.string().refine(이름 금지 문자 없음).trim().refine(공백 없음).min(1).max(40)`(원작 creature name 80바이트 EUC-KR ≈ 40 한글자 기준 방어적 상한)이다. 이름 금지 문자(`containsForbiddenNameChars` — 제어·양방향 서식·줄·문단 구분자, ZWNJ·ZWJ·변이 선택자를 포함한 보이지 않는 문자, 점자 빈칸, 행간 주석·물체 자리처럼 거의 보이지 않는 문자, 짝 없는 서로게이트)가 든 이름은 정규화하지 않고 trim **전에** 거부한다(#296·#304·#392, [`protocol-events.md`](protocol-events.md) 이름 금지 문자 규칙). 앞뒤 공백은 지우고 받지만, 지운 뒤에도 공백(정규식 `\s` — 일반 공백, 전각 공백 `U+3000`, `U+00A0` 등)이 남은 이름은 `session_state`로 거부하고 이름 단계에 머문다(#459). 확인 단계도 같은 스키마로 다시 본다. 이 규칙은 새 이름에만 걸리므로 이미 있는 이름에는 공백이 남아 있을 수 있다. 그 캐릭터는 그대로 접속하고 말한다. class·race는 `z.coerce.number().int()`, 확인 단계에서 누적 dto를 최종 재검증한다.
 
 ### 연결 진행 데드라인 (`packages/server/src/ws/deadline.ts`)
 
@@ -151,3 +151,7 @@ E3-1 `wsTestClient.testutil.ts`(실서버 포트 0 + 실 `ws` + `injectWS`)를 �
 | 오류 로그의 요청은 Fastify의 기본 직렬화로 적는다 | 들어온 요청의 로그와 같은 모양이라 함께 찾기 쉽고, 쿠키와 인증 헤더를 적지 않는다 |
 | 오류 로그의 주소에서 물음표 뒤를 거르지 않는다 | 들어온 요청의 로그가 이미 같은 주소를 남긴다. 지금 서버에는 비밀 값을 주소로 받는 길이 없다 |
 | 응답 훅이 다시 던지는 경우는 막지 않고 제약사항에 적어 둔다 | 지금 서버에는 응답 훅이 없다 |
+| 새 이름의 안쪽 공백은 이름을 만들 때 막는다 (#459) | 공백은 화면에서 이름 뒤의 표기를 밀어내고, 명령 줄은 인자를 공백으로 나눈다. 화면마다 공백을 접으면 빠뜨리는 자리가 생긴다. 원작도 만들 때 막는다 |
+| 일반 공백도 함께 막는다 (#459) | 원작이 받지 않고, 명령 줄에서 인자가 나뉜다 |
+| 안쪽 공백을 지우고 받지 않는다 (#459) | 고른 이름을 몰래 바꾸지 않는다 |
+| 와이어의 이름 금지 집합에는 공백을 넣지 않는다 (#459) | 공백이 든 이미 있는 이름을 실은 이벤트가 버려진다 |

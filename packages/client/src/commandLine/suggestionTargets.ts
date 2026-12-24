@@ -1,8 +1,10 @@
 // 추천할 대상과 그 부름말(web-client-suggestions 스펙 §3.1 「대상」). 동작의 글은 고른 대상을 부를 수 있을 때만
-// 둔다.
+// 둔다. 배운 주문은 글이 아니라 id로 걸므로 따로 만든다(web-client-spell-drawer 스펙 §3.2).
 
 import type { InventoryState } from '../transport/inventoryState.js'
+import type { KnownSpells } from '../transport/knownSpellsState.js'
 import type { RoomState } from '../transport/roomState.js'
+import type { CastTarget } from '../transport/wsClient.js'
 import {
   callableTargetText,
   callWordOf,
@@ -28,6 +30,29 @@ export interface SuggestionTarget {
   readonly callWord: string
   /** 비어 있지 않다. */
   readonly actions: readonly TargetAction[]
+}
+
+interface CastAction {
+  readonly label: string
+  readonly spell: string
+  readonly target: CastTarget
+}
+
+/** 배운 주문. 이름이 곧 부름말이다. */
+export interface SpellTarget {
+  readonly kind: 'spell'
+  readonly label: string
+  readonly callWord: string
+  readonly manaCost: number
+  /** 걸 수 있는 대상마다 하나. 지금 걸 대상이 없으면 비어 있다. */
+  readonly actions: readonly CastAction[]
+}
+
+interface SpellTargetSources {
+  readonly room: RoomState | null
+  readonly selfCharacterId: string | null
+  /** 모르면 null이다. */
+  readonly knownSpells: KnownSpells | null
 }
 
 export interface SuggestionTargetSources {
@@ -67,11 +92,17 @@ function actionsFor(
   })
 }
 
+/** 몬스터의 이름. 같은 이름은 둘째부터 번호를 붙인다. */
+function creatureLabel(names: readonly string[], index: number): string {
+  const name = names[index] ?? ''
+  return numbered(name, names.slice(0, index + 1).filter((other) => other === name).length)
+}
+
 function creatureTargets(creatures: RoomState['creatures']): readonly SuggestionTarget[] {
   const names = namesOf(creatures)
   return names.map((name, index) => ({
     kind: 'creature',
-    label: numbered(name, names.slice(0, index + 1).filter((other) => other === name).length),
+    label: creatureLabel(names, index),
     callWord: callWordOf(names, index) ?? name,
     actions: actionsFor(['공격', '봐'], names, index),
   }))
@@ -143,4 +174,71 @@ export function suggestionTargets({
     ...objectTargets('roomItem', visible?.items ?? [], () => ['봐', '주워']),
     WIMPY_TARGET,
   ].filter(({ actions }) => actions.length > 0)
+}
+
+interface CastReceiver {
+  readonly name: string
+  readonly target: CastTarget
+}
+
+const SELF_NAME = '나'
+
+/** 화면에서 자신의 버튼과 같아 보이는 이름인지. 자모를 풀어 쓴 글자를 모으고 앞뒤 공백을 뗀다. */
+function looksLikeSelf(name: string): boolean {
+  return name.normalize('NFC').trim() === SELF_NAME
+}
+
+/** 주문을 걸 수 있는 모두 — 몬스터, 자신, 본인을 뺀 사람의 순서다. */
+function castReceivers({
+  room,
+  selfCharacterId,
+}: Omit<SpellTargetSources, 'knownSpells'>): readonly CastReceiver[] {
+  const { creatures = [], occupants = [] } = visibleRoom(room) ?? {}
+  const names = namesOf(creatures)
+  return [
+    ...creatures.map(({ instanceId }, index): CastReceiver => ({
+      name: creatureLabel(names, index),
+      target: { kind: 'creature', instanceId },
+    })),
+    { name: SELF_NAME, target: { kind: 'self' } },
+    ...occupants
+      .filter(({ characterId }) => characterId !== selfCharacterId)
+      .map(({ characterId, name }): CastReceiver => ({
+        name,
+        target: { kind: 'player', characterId },
+      })),
+  ]
+}
+
+/**
+ * 주문 버튼에 적는 대상의 이름. 남이 지은 이름으로 다른 대상처럼 보이지 않게 사람이라고 적는다. 몬스터에게도 걸 수
+ * 있는 주문이면 이름을 견주지 않고 늘 적고, 아니면 자신처럼 보이는 이름에만 적는다.
+ */
+function receiverLabel(
+  { name, target }: CastReceiver,
+  targets: KnownSpells[number]['targets'],
+): string {
+  const isMarked = target.kind === 'player' && (targets.includes('creature') || looksLikeSelf(name))
+  return isMarked ? `${name}(사람)` : name
+}
+
+/** 배운 주문과, 주문마다 걸 수 있는 대상. 받은 차례 그대로다. */
+export function spellTargets({
+  knownSpells,
+  ...sources
+}: SpellTargetSources): readonly SpellTarget[] {
+  const receivers = castReceivers(sources)
+  return (knownSpells ?? []).map(({ name: spell, manaCost, targets }) => ({
+    kind: 'spell',
+    label: spell,
+    callWord: spell,
+    manaCost,
+    actions: receivers
+      .filter(({ target }) => targets.includes(target.kind))
+      .map((receiver) => ({
+        label: `${receiverLabel(receiver, targets)}에게 주문`,
+        spell,
+        target: receiver.target,
+      })),
+  }))
 }
