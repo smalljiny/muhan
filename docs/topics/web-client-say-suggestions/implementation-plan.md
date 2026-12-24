@@ -60,24 +60,25 @@ P-T 밖의 단언이 깨지거나, 이 계획에 없는 제품 코드를 고쳐�
 
 ## Story List
 
-### [ ] Story 1: 쓴 문장을 보낼 곳을 늘 보인다
+### [x] Story 1: 쓴 문장을 보낼 곳을 늘 보인다
 
 - **Type**: tdd
 - **Goal**: 사람 이름이나 출구 이름과 겹치는 문장에도 `말`과 `잡담`이 있고(G1, G3), `이야기`를 받을 사람이 보인다(G2).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for each row of the suggestion table
+  - [x] T1.1 — Write failing tests for each row of the suggestion table
     - 스펙 §3.1의 표.
-  - [ ] T1.2 — Offer say and chat next to tell and name the receiver
-  - [ ] T1.3 — Fall back to say and chat for an exit that cannot be called
+  - [x] T1.2 — Offer say and chat next to tell and name the receiver
+  - [x] T1.3 — Fall back to say and chat for an exit that cannot be called
 - **Completion Criteria**:
-  - [ ] P-V 여섯 명령이 모두 exit 0
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] `<사람> <글>`에서 `이야기`, `말`, `잡담`의 차례와, `말`과 `잡담`이 이름을 포함한 글 전체를 보낸다는 단언이 있다
-  - [ ] `타이 손`이 나가고 `타이`가 있는 방에서 안내가 `이야기는 타이에게만 보냅니다`라는 단언이 있다
-  - [ ] `<사람> <동작>`에는 그 동작만 보인다는 단언이 있다
-  - [ ] 부를 수 없는 출구와 같은 글에 `말`과 `잡담`이 있고, 맞는 이름이 있으면 이름 버튼만 있다는 단언이 있다
-  - [ ] 바꾼 기존 단언은 까닭과 함께 로컬 폴더의 `changed-assertions.md`에 적는다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 여섯 명령이 모두 exit 0
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] `<사람> <글>`에서 `이야기`, `말`, `잡담`의 차례와, `말`과 `잡담`이 이름을 포함한 글 전체를 보낸다는 단언이 있다
+  - [x] `타이 손`이 나가고 `타이`가 있는 방에서 안내가 `이야기는 타이에게만 보냅니다`라는 단언이 있다
+  - [x] `<사람> <동작>`에는 그 동작만 보인다는 단언이 있다
+  - [x] 부를 수 없는 출구와 같은 글에 `말`과 `잡담`이 있고, 맞는 이름이 있으면 이름 버튼만 있다는 단언이 있다
+  - [x] 바꾼 기존 단언은 까닭과 함께 로컬 폴더의 `changed-assertions.md`에 적는다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 16ce02f331deac2d1f640aa6a219afb4a69cb294
 - **Commit**: `fix(client): 사람과 출구의 이름으로 시작하는 문장에도 말할 버튼을 둔다`
   ```
   Refs #459

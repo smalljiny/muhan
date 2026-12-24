@@ -206,6 +206,38 @@ describe('useGameActions', () => {
     expect(texts()).toEqual(['작은 공격'])
   })
 
+  // 서버(isSlotted)는 슬롯이 없거나 범위 밖인 장비를 번호에 세지 않는다.
+  describe.each([
+    ['슬롯이 없는', null],
+    ['슬롯이 범위보다 작은', -1],
+    ['슬롯이 범위보다 큰', 20],
+  ])('%s 장비', (_name, slot) => {
+    const broken = makeItemView({ id: 'w0', name: '붉은 고리', equipped: true, slot })
+    const setupBroken = () => {
+      const result = setup()
+      result.socket.emit(inventorySnapshotEvent('list', [broken, ...INVENTORY]))
+      return result
+    }
+
+    it('앞에 있어도 벗어의 번호가 밀리지 않는다', () => {
+      const { actions, texts } = setupBroken()
+
+      actions.removeItem('w6')
+      actions.removeItem('w19')
+
+      expect(texts()).toEqual(['붉은 벗어', '붉은 2 벗어'])
+    })
+
+    it('벗으면 보내기만 한다', () => {
+      const { socket, actions, texts } = setupBroken()
+
+      expect(actions.removeItem('w0')).toBe(true)
+
+      expect(sentFrames(socket)).toEqual([{ type: 'item:remove', objectId: 'w0' }])
+      expect(texts()).toEqual([])
+    })
+  })
+
   it('client가 같으면 같은 객체다', () => {
     const { client, hook } = setup()
     const first = hook.result.current
