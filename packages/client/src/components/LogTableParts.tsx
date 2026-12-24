@@ -18,6 +18,8 @@ export interface TableButtonProps {
 
 interface TableButtonShellProps extends Omit<TableButtonProps, 'onRun'> {
   className: string | undefined
+  /** 보이는 글만으로 모자랄 때의 접근 이름. */
+  label?: string
   /** 눌린 상태로 알릴 값. 고르는 버튼이 아니면 없다. */
   pressed?: boolean
   /** 듣는 표에서만 부른다. */
@@ -29,6 +31,7 @@ interface TableButtonShellProps extends Omit<TableButtonProps, 'onRun'> {
 /** 표의 버튼. 듣지 않는 표에서는 초점을 잃지 않게 disabled 대신 aria-disabled로 알린다. */
 export function TableButton({
   className,
+  label,
   here,
   latest,
   disabled,
@@ -42,6 +45,7 @@ export function TableButton({
       type="button"
       className={className}
       tabIndex={latest ? undefined : -1}
+      aria-label={label}
       aria-pressed={pressed}
       aria-disabled={here ? undefined : true}
       disabled={disabled}
@@ -56,6 +60,7 @@ export function TableButton({
 interface CommandButtonProps extends TableButtonProps {
   command: string
   className: string | undefined
+  label?: string
   children: ReactNode
 }
 
@@ -69,28 +74,38 @@ export function CommandButton({ command, onRun, ...button }: CommandButtonProps)
   return <TableButton {...button} onPress={press} onKeyDown={preventHeldEnter} />
 }
 
-interface TableFrameProps {
-  type: LogTableEvent['type']
+interface TableSectionProps {
   title: string
   /** 머리의 덧붙이는 말. */
   note: ReactNode
   children: ReactNode
 }
 
-/** 표의 테두리와 머리. */
-export function TableFrame({ type, title, note, children }: TableFrameProps) {
+/** 표의 테두리와 머리. 제목이 구역의 이름이다. */
+export function TableSection({ title, note, children }: TableSectionProps) {
   const titleId = useId()
   return (
+    <section className={styles.table} aria-labelledby={titleId}>
+      <div className={styles.head}>
+        <h3 id={titleId} className={styles.title}>
+          {title}
+        </h3>{' '}
+        {note}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+interface TableFrameProps extends TableSectionProps {
+  type: LogTableEvent['type']
+}
+
+/** 표 하나로 된 로그 항목. */
+export function TableFrame({ type, ...section }: TableFrameProps) {
+  return (
     <li data-event-type={type}>
-      <section className={styles.table} aria-labelledby={titleId}>
-        <div className={styles.head}>
-          <h3 id={titleId} className={styles.title}>
-            {title}
-          </h3>{' '}
-          {note}
-        </div>
-        {children}
-      </section>
+      <TableSection {...section} />
     </li>
   )
 }

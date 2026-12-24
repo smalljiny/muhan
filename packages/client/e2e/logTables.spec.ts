@@ -304,3 +304,48 @@ test('폭이 바뀌면 설정 버튼의 초점이 새 자리의 버튼으로 간
   await expect(buttonIn('header')).toBeFocused()
   await expect(buttonIn('main')).toHaveCount(0)
 })
+
+/** 긴 이름과 띄어쓰기 없는 긴 본문의 편지 뒤에 짧은 편지가 온다. */
+const LETTERS: ServerEvent = {
+  type: 'mail:letters',
+  letters: [
+    { sender: LONG_NAME, sentAt: POSTED_AT, lines: ['다'.repeat(39), 'W'.repeat(79)] },
+    { sender: 'W'.repeat(40), sentAt: POSTED_AT, lines: ['W'.repeat(79)] },
+    { sender: '나래', sentAt: POSTED_AT, lines: ['안녕', '', '  들여쓰기'] },
+  ],
+}
+
+test('좁은 화면: 받은 편지가 넘치지 않고, `답장 쓰기`를 누르면 글쓰기 칸이 열린다', async ({
+  page,
+}) => {
+  const { frames, send } = await serveTables(page)
+  await page.setViewportSize(PHONE)
+  await page.goto('/')
+  await expect(tables(page)).toHaveCount(3)
+  send(LETTERS)
+  const letters = gameLog(page).getByRole('region', { name: /에게서 온 편지$/ })
+  await expect(letters).toHaveCount(3)
+  await page.evaluate(() => document.fonts.ready)
+
+  expect(await overflowOf(gameLog(page))).toEqual([0])
+  expect(await overflowOf(letters)).toEqual([0, 0, 0])
+  for (const escaped of await escapeOf(letters)) expect(escaped).toBeLessThanOrEqual(0)
+  expect(await overflowOf(page.locator('html'))).toEqual([0])
+  const heights = await letters
+    .getByRole('button')
+    .evaluateAll((all) => all.map((it) => it.getBoundingClientRect().height))
+  expect(heights).toHaveLength(3)
+  expect(Math.min(...heights)).toBeGreaterThanOrEqual(MIN_TOUCH_HEIGHT)
+
+  const letter = letters.last()
+  await expect(letter).toContainText('2026년 12월 24일 9시 5분')
+  // 빈 줄과 들여쓰기가 화면에도 남는지는 innerText가 안다.
+  expect(await letter.locator('p').innerText()).toBe('안녕\n\n  들여쓰기')
+
+  await letter.getByRole('button', { name: '나래에게 답장 쓰기' }).click()
+  await expect.poll(() => frames).toContainEqual({ type: 'mail:compose', recipient: '나래' })
+  send({ type: 'mail:composing', recipient: '나래' })
+
+  await expect(page.getByText('나래에게 편지를 쓰는 중')).toBeVisible()
+  await expect(page.getByRole('textbox', { name: '내용' })).toBeVisible()
+})

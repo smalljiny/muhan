@@ -1,6 +1,7 @@
 // 버튼과 폼으로 한 일을 다시 칠 수 있는 명령 글로 적는다(web-client-command-log 스펙 §3.3). 버튼과 폼은 이 글을
 // 로그에만 쓰고 프레임은 id로 지목한다. 추천 버튼은 이 글을 그대로 보낸다(web-client-suggestions 스펙 §3.1).
-//   품목 표에서 고른 상품의 `사`도 그렇다(web-client-log-tables 스펙 §3.3).
+//   품목 표에서 고른 상품의 `사`와 받은 편지의 답장도 그렇다(web-client-log-tables 스펙 §3.3, web-client-letter-table
+//   스펙 §3.2).
 // - 대상은 이름의 첫 단어와 번호로 적는다. 입력줄은 공백에서 인자를 나누고 서버는 이름의 앞부분이 맞는 대상을
 //   차례로 센다(matchTarget).
 // - 그렇게 부를 수 있는지는 만든 글을 입력줄 해석기로 풀어 본다. 규칙을 여기 따로 두면 해석기와 어긋난다.
@@ -175,6 +176,18 @@ export function castCommandText(
 ): string | null {
   if (target === undefined) return `${spell} 주문`
   return textOrWholeName('주문', target.names, target.index, spell)
+}
+
+/**
+ * 편지를 보낸 사람에게 답장하는 글. 풀었을 때 받는 사람이 그 사람이 아니면 null이다. 해석기가 영문을 소문자로 바꾸고
+ * 서버가 되돌려 찾으므로 대소문자의 차이는 같은 이름으로 본다.
+ */
+export function replyCommandText(sender: string): string | null {
+  if (sender.includes(';')) return null
+  const text = `${sender} 편지보내기`
+  const result = interpretCommandLine(text)
+  if (result.kind !== 'command' || result.command.type !== 'mail:compose') return null
+  return result.command.recipient?.toLowerCase() === sender.toLowerCase() ? text : null
 }
 
 /** 도망수치를 값으로 설정하는 글. */
