@@ -21,6 +21,7 @@
 }
 
 .tab {
+  position: relative;
   min-height: 40px;
   padding: 0 14px;
   border: 0;
@@ -32,6 +33,16 @@
 .tab[aria-pressed='true'] {
   border-bottom-color: var(--color-action);
   color: var(--color-text-heading);
+}
+
+/* 안 본 이야기의 점. 탭의 오른쪽 여백 안에 겹쳐 두어 탭의 크기를 바꾸지 않는다.
+   고대비 모드는 바탕색을 지우므로 테두리로 그린다. */
+.unseen {
+  position: absolute;
+  top: calc(50% - 13px);
+  right: 5px;
+  border: 3px solid var(--color-action);
+  border-radius: 50%;
 }
 
 /* 좁으면 버튼 안에서 두 줄이 된다. 두 줄이어도 탭보다 높지 않게 글자와 줄 간격을 줄인다.
