@@ -75,7 +75,7 @@
   word-break: keep-all;
 }
 
-/* 여러 줄 문장은 들이지 않는다. 첫 줄만 앞으로 나와 목록의 정렬이 깨진다. */
+/* 여러 줄 문장은 들이지 않는다. 들이면 첫 줄만 앞으로 나와 목록의 정렬이 깨진다. */
 .text.multiline {
   padding-left: 0;
   text-indent: 0;

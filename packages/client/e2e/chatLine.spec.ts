@@ -6,7 +6,7 @@ import { makeRoom, roomEvent } from '../src/test/roomFixtures.testutil'
 import { makeStats, statsEvent } from '../src/test/statsFixtures.testutil'
 import { serveGame } from './fakeGameServer'
 
-// 대화 줄의 모양 e2e — 줄이 어디서 바뀌고 어디서 시작하는지는 jsdom이 모른다. logTables.spec.ts처럼 게임 소켓을 가짜
+// 로그 문장의 모양 e2e — 줄이 어디서 바뀌고 어디서 시작하는지는 jsdom이 모른다. logTables.spec.ts처럼 게임 소켓을 가짜
 // 서버로 바꿔 compose 스택과 dev 로그인이 없어도 된다.
 
 const PHONE = { width: 390, height: 844 }
@@ -24,26 +24,30 @@ function said(text: string): ServerEvent {
   }
 }
 
-/** 게임에 들어가 event를 받은 휴대폰 화면을 연다. */
-async function openGame(page: Page, event?: ServerEvent): Promise<void> {
+/** 게임에 들어가 events를 받은 휴대폰 화면을 연다. */
+async function openGame(page: Page, ...events: readonly ServerEvent[]): Promise<void> {
   await serveGame(page, [
     { type: 'session:entered', characterId: 'c1' },
     roomEvent(makeRoom()),
     statsEvent(makeStats()),
     inventorySnapshotEvent('entry', []),
-    ...(event === undefined ? [] : [event]),
+    ...events,
   ])
   await page.setViewportSize(PHONE)
   await page.goto('/')
-  await expect(commandInput(page)).toBeVisible()
-  await page.evaluate(() => document.fonts.ready)
+}
+
+/** 문장이 보이고 그 글꼴까지 내려받기를 기다린다. 글꼴은 쓰는 글자가 그려질 때 내려받기 시작한다. */
+async function waitForSentence(sentence: Locator): Promise<void> {
+  await expect(sentence).toBeVisible()
+  await sentence.page().evaluate(() => document.fonts.ready)
 }
 
 /** event를 받은 화면을 열고, 그 줄의 문장을 돌려준다. */
 async function openSentence(page: Page, event: ServerEvent): Promise<Locator> {
   await openGame(page, event)
   const sentence = gameLog(page).locator(`[data-event-type="${event.type}"] code`)
-  await expect(sentence).toBeVisible()
+  await waitForSentence(sentence)
   return sentence
 }
 
@@ -178,7 +182,7 @@ test('좁은 화면: 줄이 바뀐 내 명령도 이어진 줄이 들어가 있�
   await commandInput(page).fill(spoof(13))
   await commandInput(page).press('Enter')
   const sentence = gameLog(page).locator('[data-command] code')
-  await expect(sentence).toBeVisible()
+  await waitForSentence(sentence)
 
   await expectSecondLineIndented(page, sentence, ['안녕', '나래:안녕'])
 })
