@@ -50,11 +50,12 @@ function editDistance(from: readonly string[], to: readonly string[]): number {
   return lastRow[to.length] ?? 0
 }
 
-/** 첫 낱말이 명령표의 동사와 똑같으면 줄의 끝으로 옮긴 글. */
+/** 첫 낱말이 명령표의 동사이면 줄의 끝으로 옮긴 글. 명령을 풀 때처럼 동사의 대소문자는 가리지 않는다. */
 function reordered(line: string): readonly string[] {
   const [, first = '', rest = ''] = /^ *([^ ]+) +(.+)$/s.exec(line) ?? []
-  const isVerb = ORACLE_VERB_TABLE.some(({ verb }) => verb === first)
-  return isVerb ? [`${rest} ${first}`] : []
+  const typedVerb = first.toLowerCase()
+  const isVerb = ORACLE_VERB_TABLE.some(({ verb }) => verb === typedVerb)
+  return isVerb ? [`${rest} ${typedVerb}`] : []
 }
 
 /** 마지막 낱말을 비슷한 동사로 바꾼 글. 가까운 것이 먼저이고 같으면 명령표의 순서다. */
