@@ -40,8 +40,6 @@ export const BOARD_TEXT = {
   invalidBoard: '잘못된 게시판입니다.',
   // board.c:126
   noPosts: '등록된 게시물이 없습니다.',
-  // board.c:141 — 구분선(`-` 75개, :142-143)과 행 서식(:156-159)은 클라이언트가 그린다
-  listHeader: ' 번호 올린이       날짜  줄수 조회 제목',
   // board.c:249
   titlePrompt: '제목: ',
   // board.c:258 (board.c:281 같은 문구)

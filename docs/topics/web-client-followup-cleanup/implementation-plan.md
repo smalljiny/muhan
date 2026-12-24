@@ -69,26 +69,27 @@ pnpm --filter client exec playwright test logTables composeBox chatLine suggesti
 
 ## Story List
 
-### [ ] Story 1: 보내지 않은 주문과 닫은 안내를 바로잡는다
+### [x] Story 1: 보내지 않은 주문과 닫은 안내를 바로잡는다
 
 - **Type**: tdd
 - **Goal**: 스펙 §3.1, §3.2, §3.4를 넣는다(G1, G2, G3).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for a blocked cast and for dismissed first steps
-  - [ ] T1.2 — Forget a cast that the input area blocked
-  - [ ] T1.3 — Skip the first steps position while the steps are hidden
-  - [ ] T1.4 — Add tests for the reopened suggestion bar and for StrictMode
+  - [x] T1.1 — Write failing tests for a blocked cast and for dismissed first steps
+  - [x] T1.2 — Forget a cast that the input area blocked
+  - [x] T1.3 — Skip the first steps position while the steps are hidden
+  - [x] T1.4 — Add tests for the reopened suggestion bar and for StrictMode
 - **Completion Criteria**:
-  - [ ] P-V 여섯 명령과 가짜 서버 브라우저 테스트가 모두 exit 0
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 고쳐 쓴 글의 연타로 막힌 주문의 대상이 자리를 옮기면 막 온 대상으로 막히고, 실제로 건 대상은 지금처럼 예외라는 단언이 있다
-  - [ ] 막은 누름도 누른 시각으로 세어 연타가 이어진다는 단언이 있다
-  - [ ] 안내를 닫았으면 첫 방이 와도 로그를 한 번 더 그리지 않는다는 단언이 있다
-  - [ ] 글쓰기 칸을 닫아 다시 나온 주문 버튼은 700ms 안의 첫 누름을 보내지 않고 그 뒤의 누름은 보낸다는 `App` 단언이 있다
-  - [ ] StrictMode에서 안내가 처음 본 방의 바로 뒤에 하나만 있고 다른 방이 와도 그대로라는 단언이 있다
-  - [ ] T1.4의 두 시험은 지키는 코드를 잠시 바꿔 실패하는 것을 확인한 기록이 로컬 폴더에 있다
-  - [ ] 기존 테스트의 단언을 고치지 않고 통과한다. `onCast`의 반환값을 주려고 가짜 함수를 고치는 것은 된다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 여섯 명령과 가짜 서버 브라우저 테스트가 모두 exit 0
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 고쳐 쓴 글의 연타로 막힌 주문의 대상이 자리를 옮기면 막 온 대상으로 막히고, 실제로 건 대상은 지금처럼 예외라는 단언이 있다
+  - [x] 막은 누름도 누른 시각으로 세어 연타가 이어진다는 단언이 있다
+  - [x] 안내를 닫았으면 첫 방이 와도 로그를 한 번 더 그리지 않는다는 단언이 있다
+  - [x] 글쓰기 칸을 닫아 다시 나온 주문 버튼은 700ms 안의 첫 누름을 보내지 않고 그 뒤의 누름은 보낸다는 `App` 단언이 있다
+  - [x] StrictMode에서 안내가 처음 본 방의 바로 뒤에 하나만 있고 다른 방이 와도 그대로라는 단언이 있다
+  - [x] T1.4의 두 시험은 지키는 코드를 잠시 바꿔 실패하는 것을 확인한 기록이 로컬 폴더에 있다
+  - [x] 기존 테스트의 단언을 고치지 않고 통과한다. `onCast`의 반환값을 주려고 가짜 함수를 고치는 것은 된다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: b7db9069be4b2f2006a6a0d02a4626b9b69f266c
 - **Commit**: `fix(client): 보내지 않은 주문의 대상을 마지막으로 건 대상으로 보지 않는다`
   ```
   안내를 닫은 뒤에는 로그에서 안내의 자리도 찾지 않는다.
