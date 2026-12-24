@@ -18,6 +18,7 @@ import { RoomPanel, type RoomPanelProps } from './RoomPanel'
 import { SelfPanel } from './SelfPanel'
 import { SidePanel } from './SidePanel'
 import type { ChannelFilterState } from './useChannelFilter'
+import type { FirstStepsState } from './useFirstSteps'
 import { useNarrowViewport } from './useNarrowViewport'
 import type { OptionsButtonProps } from './useOptionsButton'
 import { usePanelSheet, type PanelSheet } from './usePanelSheet'
@@ -28,6 +29,7 @@ export interface GameScreenProps {
   actions: GameActions
   commandLine: CommandLineProps
   channelFilter: ChannelFilterState
+  firstSteps?: FirstStepsState
   logRef?: Ref<GameLogHandle>
   /** 좁은 화면에서만 준다. */
   optionsButton?: OptionsButtonProps | null
@@ -49,6 +51,7 @@ export function GameScreen({
   actions,
   commandLine,
   channelFilter,
+  firstSteps,
   logRef,
   optionsButton = null,
 }: GameScreenProps) {
@@ -109,6 +112,7 @@ export function GameScreen({
           onFill={fillFromTable}
           disabled={disabled}
           composing={commandLine.composing}
+          firstSteps={firstSteps}
         />
         <InputArea
           room={room}

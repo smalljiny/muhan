@@ -1,0 +1,37 @@
+/* 처음 들어온 사람의 안내. 상자와 머리, 버튼의 줄은 로그 안의 표(LogTableView.module.css)의 것이다. */
+
+/* 칠 글의 칸은 제 글만큼, 하는 일이 나머지를 쓴다. */
+.steps {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 16px;
+  margin: 0;
+}
+
+/* 줄마다 목록의 칸을 이어받아, 글자 길이가 달라도 칸이 맞는다. */
+.step {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  padding: 6px 14px;
+}
+
+.step + .step {
+  border-top: 1px solid var(--color-rule);
+}
+
+.commands,
+.effect {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+.commands {
+  color: var(--color-text-heading);
+}
+
+.effect {
+  margin: 0;
+  color: var(--color-text-notice);
+}

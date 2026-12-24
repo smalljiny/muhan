@@ -151,6 +151,14 @@ export class GameLogScroller extends Component<GameLogScrollerProps> {
     this.listRef.current?.focus({ preventScroll: true })
   }
 
+  /** 맨 위로 올린다. 바닥을 떠났는지는 이어지는 scroll 이벤트나 커밋에서 판정한다. */
+  scrollToTop(): void {
+    const el = this.listRef.current
+    if (el === null) return
+    el.scrollTop = 0
+    this.scrollTop = 0
+  }
+
   /** 지금 위치와 상관없이 바닥으로 내린다. 바닥으로 가는 길은 모두 이곳을 지나 떠난 기준도 여기서 지운다. */
   scrollToBottom(): void {
     const el = this.listRef.current
