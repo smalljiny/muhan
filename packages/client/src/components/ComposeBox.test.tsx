@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Draft } from '../commandLine/composeDraft'
 import type { OpenDraft } from '../commandLine/useComposer'
@@ -496,5 +496,91 @@ describe('ComposeBox 스크린 리더', () => {
     write('안녕')
     expect(status).toBeEmptyDOMElement()
     expect(screen.getByText(MAIL_GUIDE)).toBeVisible()
+  })
+})
+
+// 빠듯한 화면은 CSS가 칸을 격자로 바꾼다. jsdom에는 그 CSS가 없어 직접 격자로 둔다.
+describe('ComposeBox 가려진 글 칸', () => {
+  const scrollIntoView = vi.fn()
+  const areas: Element[] = []
+
+  beforeEach(() => {
+    Object.defineProperty(Element.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: scrollIntoView,
+    })
+  })
+
+  afterEach(() => {
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    scrollIntoView.mockClear()
+    vi.unstubAllGlobals()
+    for (const area of areas.splice(0)) area.remove()
+  })
+
+  const asGrid = () => {
+    screen.getByRole('region').style.display = 'grid'
+  }
+
+  it('빠듯한 화면에서는 글 칸이 초점을 받거나 쓰는 동안 까닭이 뜨면 드러낸다', () => {
+    renderBox(BOARD)
+    asGrid()
+    body().focus()
+    expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' })
+
+    write('안녕')
+    expect(scrollIntoView).toHaveBeenCalledTimes(2)
+    expect(scrollIntoView.mock.contexts).toEqual([body(), body()])
+
+    write('안녕히')
+    expect(scrollIntoView).toHaveBeenCalledTimes(2)
+  })
+
+  it('제목을 쓰는 동안 뜬 까닭은 화면을 글 칸으로 옮기지 않는다', () => {
+    renderBox(BOARD)
+    asGrid()
+    title().focus()
+    writeTitle('공지')
+    expect(screen.getByText(EMPTY)).toBeInTheDocument()
+    expect(scrollIntoView).not.toHaveBeenCalled()
+  })
+
+  it('쓰는 동안 영역의 크기가 바뀌면 드러내고, 초점이 없거나 칸이 닫히면 그대로 둔다', () => {
+    const disconnect = vi.fn()
+    const observed: Element[] = []
+    let resize = () => {}
+    class FakeResizeObserver {
+      constructor(callback: () => void) {
+        resize = callback
+      }
+      observe = (element: Element) => observed.push(element)
+      disconnect = disconnect
+    }
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+    const area = document.createElement('div')
+    area.style.overflowY = 'auto'
+    areas.push(area)
+    document.body.append(area)
+    const props = { onSend: vi.fn(), onCancel: vi.fn(), onPointerClose: vi.fn(), disabled: false }
+    const { unmount } = render(<ComposeBox draft={BOARD} {...props} />, { container: area })
+    asGrid()
+    expect(observed).toEqual([area])
+
+    resize()
+    expect(scrollIntoView).not.toHaveBeenCalled()
+    body().focus()
+    scrollIntoView.mockClear()
+    resize()
+    expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' })
+
+    unmount()
+    expect(disconnect).toHaveBeenCalledOnce()
+  })
+
+  it('그 밖의 화면에서는 스크롤하지 않는다', () => {
+    renderBox(BOARD)
+    body().focus()
+    write('안녕')
+    expect(scrollIntoView).not.toHaveBeenCalled()
   })
 })

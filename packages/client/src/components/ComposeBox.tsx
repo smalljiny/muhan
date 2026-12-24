@@ -6,7 +6,15 @@
 //   알리지 않는 휴대폰 키보드 때문이다. 붙여 넣거나 되돌린 줄바꿈으로는 끝내지 않는다.
 //   폼을 쓰지 않아 제목 칸의 Enter도 보내지 않는다.
 // - 열리면 처음 쓸 칸에 초점을 둔다. 닫힌 뒤의 초점은 InputArea가 맡는다.
-import { useId, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type RefObject,
+} from 'react'
 
 import {
   DRAFT_LIMITS,
@@ -73,6 +81,46 @@ function headingOf(draft: OpenDraft): string {
   return draft.kind === 'mail' ? `${draft.recipient}에게 편지를 쓰는 중` : '게시물을 쓰는 중'
 }
 
+/**
+ * 영역이 스크롤해도 글 칸이 버튼 뒤에 걸치지 않게 한다. 브라우저는 초점을 받은 칸이 아니라 커서만 보이게 스크롤한다.
+ * 까닭이 칸의 제목 자리에 뜨는 빠듯한 화면에서만 한다. 그 화면은 CSS가 정하고 칸을 격자로 바꾼다.
+ */
+function revealBody(body: HTMLTextAreaElement): void {
+  const box = body.parentElement
+  if (box === null || getComputedStyle(box).display !== 'grid') return
+  body.scrollIntoView({ block: 'nearest' })
+}
+
+/** 칸을 담고 세로로 스크롤하는 영역. 넓은 화면에는 없어, 거기서 연 칸은 창을 좁혀도 크기를 지켜보지 않는다. */
+function scrollAreaOf(body: Element): Element | null {
+  for (let it = body.parentElement; it !== null; it = it.parentElement) {
+    if (getComputedStyle(it).overflowY === 'auto') return it
+  }
+  return null
+}
+
+/**
+ * 쓰는 동안 자리가 바뀌어도 다음 글자를 칠 때까지 글 칸이 버튼 뒤에 가려 있지 않게 한다. 까닭이 두 줄이 되거나, 까닭이
+ * 사라져 두 줄 제목이 돌아오면 글 칸이 내려가고, 화면 키보드가 올라오거나 오류 배너가 뜨면 영역이 줄어든다.
+ */
+function useBodyShown(bodyRef: RefObject<HTMLTextAreaElement | null>, reason: string | null): void {
+  useLayoutEffect(() => {
+    const body = bodyRef.current
+    if (body !== null && body === document.activeElement) revealBody(body)
+  }, [bodyRef, reason])
+
+  useLayoutEffect(() => {
+    const body = bodyRef.current
+    const area = body === null ? null : scrollAreaOf(body)
+    if (body === null || area === null || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => {
+      if (body === document.activeElement) revealBody(body)
+    })
+    observer.observe(area)
+    return () => observer.disconnect()
+  }, [bodyRef])
+}
+
 export function ComposeBox({
   draft: open,
   onSend,
@@ -91,6 +139,8 @@ export function ComposeBox({
   const over = draft.lines.length > maxLines
   const reason = started ? problem : null
   const blocked = disabled || problem !== null
+
+  useBodyShown(bodyRef, reason)
 
   function changeText(next: string, change: Event): void {
     const ending = isUntypedChange(change) ? null : finishByNewline(kind, text, next)
@@ -155,13 +205,17 @@ export function ComposeBox({
         autoFocus={kind === 'mail'}
         spellCheck={false}
         value={text}
+        onFocus={(event) => revealBody(event.currentTarget)}
         onKeyDown={handleBodyKeyDown}
         onChange={(event) => changeText(event.target.value, event.nativeEvent)}
       />
       <div className={styles.footer}>
         <div className={styles.notes}>
           {/* 자리는 남겨 까닭이 짧아도 버튼이 움직이지 않는다. */}
-          <p className={styles.note} style={reason === null ? undefined : HIDDEN}>
+          <p
+            className={`${styles.note} ${styles.guide}`}
+            style={reason === null ? undefined : HIDDEN}
+          >
             {WORDS[kind].guide}
           </p>
           {/* 까닭이 생기기 전부터 있어야 스크린 리더가 바뀐 것을 읽는다. */}
@@ -169,17 +223,19 @@ export function ComposeBox({
             {reason}
           </p>
         </div>
-        <button type="button" className={styles.cancel} onClick={closeWith(onCancel)}>
-          그만두기
-        </button>
-        <button
-          type="button"
-          className={styles.send}
-          disabled={blocked}
-          onClick={closeWith(() => onSend(draft))}
-        >
-          {WORDS[kind].send}
-        </button>
+        <div className={styles.actions}>
+          <button type="button" className={styles.cancel} onClick={closeWith(onCancel)}>
+            그만두기
+          </button>
+          <button
+            type="button"
+            className={styles.send}
+            disabled={blocked}
+            onClick={closeWith(() => onSend(draft))}
+          >
+            {WORDS[kind].send}
+          </button>
+        </div>
       </div>
     </section>
   )

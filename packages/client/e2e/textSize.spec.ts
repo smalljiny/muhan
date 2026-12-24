@@ -5,6 +5,7 @@ import { makeItemView, inventorySnapshotEvent } from '../src/test/inventoryFixtu
 import { makeRoom, roomEvent } from '../src/test/roomFixtures.testutil'
 import { makeSpell, spellsEvent } from '../src/test/spellFixtures.testutil'
 import { makeStats, statsEvent } from '../src/test/statsFixtures.testutil'
+import { brokenText } from './brokenText'
 import { serveGame } from './fakeGameServer'
 
 // 글자 크기 e2e — 가장 큰 글자에서 글자가 잘리거나 넘치거나 겹치는지는 jsdom이 모른다. 게임 소켓을 가짜 서버로 바꿔
@@ -102,88 +103,6 @@ async function enter(
   await expect(button(page, '도망')).toBeEnabled()
   await page.evaluate(() => document.fonts.ready)
   return { send }
-}
-
-/**
- * root 안에서 글자가 제 칸이나 화면 밖으로 나가거나, 다른 글자와 겹치거나, 칸이 가로로 넘친 곳. 스크롤 칸은 세로로
- * 넘치는 것만 정상이다. 옆으로 스크롤하는 추천 줄과 출구 줄, 말줄임하는 방 이름은 가로로 넘쳐도 정상이다.
- */
-async function brokenText(root: Locator): Promise<string[]> {
-  await root.page().evaluate(() => document.fonts.ready)
-  return root.evaluate((rootElement) => {
-    const SLACK = 1
-    const problems = new Set<string>()
-    const pieces: { node: Node; text: string; l: number; t: number; r: number; b: number }[] = []
-    const isShown = (el: Element) =>
-      el.checkVisibility({ visibilityProperty: true }) && el.closest('.visually-hidden') === null
-    const goesSideways = (el: Element, { overflowX, textOverflow }: CSSStyleDeclaration) =>
-      textOverflow === 'ellipsis' ||
-      (overflowX === 'auto' && el.matches('[aria-label="이어 쓸 말"], [aria-label="출구"]'))
-
-    /** 글자 하나를 조상의 칸과 견주고, 스크롤 칸에 가리지 않은 부분을 모은다. */
-    const check = (node: Node, text: string, rect: DOMRect) => {
-      let { left: l, top: t, right: r, bottom: b } = rect
-      let [checksX, checksY] = [true, true]
-      for (let el = node.parentElement; el !== null; el = el.parentElement) {
-        const style = getComputedStyle(el)
-        if (style.display === 'inline') continue
-        const box = el.getBoundingClientRect()
-        checksX &&= !goesSideways(el, style)
-        checksY &&= style.overflowY !== 'auto'
-        const outX = rect.left < box.left - SLACK || rect.right > box.right + SLACK
-        const outY = rect.top < box.top - SLACK || rect.bottom > box.bottom + SLACK
-        if (checksX && outX) problems.add(`가로로 나감: ${text}`)
-        if (checksY && outY) problems.add(`세로로 나감: ${text}`)
-        if (style.overflowX !== 'visible') {
-          ;[l, t] = [Math.max(l, box.left), Math.max(t, box.top)]
-          ;[r, b] = [Math.min(r, box.right), Math.min(b, box.bottom)]
-        }
-        if (style.position === 'fixed') break
-      }
-      if (r <= l || b <= t) return
-      const last = pieces.at(-1)
-      if (last?.node === node && last.t === t && last.b === b) last.r = r
-      else pieces.push({ node, text, l, t, r, b })
-    }
-
-    const walker = document.createTreeWalker(rootElement, NodeFilter.SHOW_TEXT)
-    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-      const data = node.textContent ?? ''
-      if (node.parentElement === null || !isShown(node.parentElement)) continue
-      for (let index = 0; index < data.length; index += 1) {
-        if (data.charAt(index).trim() === '') continue
-        const range = document.createRange()
-        range.setStart(node, index)
-        range.setEnd(node, index + 1)
-        check(node, data.trim().slice(0, 20), range.getBoundingClientRect())
-      }
-    }
-    pieces.forEach((a, index) => {
-      for (const other of pieces.slice(index + 1)) {
-        const width = Math.min(a.r, other.r) - Math.max(a.l, other.l)
-        const height = Math.min(a.b, other.b) - Math.max(a.t, other.t)
-        if (a.node === other.node || width <= SLACK || height <= SLACK) continue
-        problems.add(`겹침: ${a.text} / ${other.text}`)
-      }
-    })
-
-    for (const el of [document.documentElement, ...rootElement.querySelectorAll('*')]) {
-      if (!isShown(el)) continue
-      const style = getComputedStyle(el)
-      if (el.matches('input:not([type]), textarea')) {
-        const { paddingTop, paddingBottom, lineHeight } = style
-        const room = el.clientHeight - parseFloat(paddingTop) - parseFloat(paddingBottom)
-        if (room < parseFloat(lineHeight) - SLACK) problems.add(`한 줄보다 낮음: ${el.tagName}`)
-      } else if (
-        el.scrollWidth > el.clientWidth &&
-        (el === document.documentElement || style.overflowX !== 'visible') &&
-        !goesSideways(el, style)
-      ) {
-        problems.add(`칸이 가로로 넘침: ${el.tagName} ${el.className}`)
-      }
-    }
-    return [...problems]
-  })
 }
 
 /** 글자가 놓인 양 끝과 줄 수. */
@@ -382,6 +301,20 @@ for (const [name, viewport] of VIEWPORTS) {
       await expect(last).toBeInViewport({ ratio: 1 })
       await expect(newLines(page)).toHaveCount(0)
     })
+  })
+}
+
+// 더한 크기에서는 그 크기에서 달라지는 것만 본다.
+for (const [name, viewport, size] of [
+  ['390px, 크게', PHONE, 'large'],
+  ['360px, 더 크게', { width: 360, height: 640 }, 'larger'],
+  ['320×450, 더 크게', { width: 320, height: 450 }, 'larger'],
+  ['390×450, 더 크게', { width: 390, height: 450 }, 'larger'],
+] as const) {
+  test(`${name}: 머리글과 로그의 글자가 잘리지 않는다`, async ({ page }) => {
+    await enter(page, viewport, LOG, size)
+    await expect(gameLog(page).getByRole('region')).toHaveCount(5)
+    expect(await brokenText(page.locator('body'))).toEqual([])
   })
 }
 

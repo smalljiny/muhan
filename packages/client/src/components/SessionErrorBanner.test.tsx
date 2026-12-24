@@ -62,6 +62,20 @@ describe('SessionErrorBanner', () => {
     expect(screen.getByText(/접근 거부됨/)).toBeInTheDocument()
   })
 
+  it('keeps the guidance and the message in separate paragraphs with a space between them', () => {
+    render(
+      <SessionErrorBanner
+        error={{ code: 'forbidden', message: '접근 거부됨' }}
+        onDismiss={vi.fn()}
+      />,
+    )
+    const guidance = screen.getByText('권한이 없습니다.')
+    const message = screen.getByText('접근 거부됨')
+    expect([guidance.tagName, message.tagName]).toEqual(['P', 'P'])
+    expect(message).not.toBe(guidance)
+    expect(screen.getByRole('alert')).toHaveTextContent(/^권한이 없습니다\. 접근 거부됨/)
+  })
+
   it('renders a close button of type="button" inside the alert', () => {
     render(
       <SessionErrorBanner error={{ code: 'forbidden', message: 'nope' }} onDismiss={vi.fn()} />,
