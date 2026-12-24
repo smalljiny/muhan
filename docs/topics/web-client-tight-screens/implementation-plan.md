@@ -70,20 +70,21 @@ pnpm --filter client exec playwright test logTables composeBox chatLine suggesti
 
 ## Story List
 
-### [ ] Story 1: 글자 검사를 떼어 내고 보는 화면을 넓힌다
+### [x] Story 1: 글자 검사를 떼어 내고 보는 화면을 넓힌다
 
 - **Type**: refactor
 - **Goal**: 스펙 §3.3의 앞 세 항목을 넣는다(G3).
 - **Tasks**:
-  - [ ] T1.1 — Move the broken text check into its own file and split it
-  - [ ] T1.2 — Run the check on the large size and the narrow and short screens
+  - [x] T1.1 — Move the broken text check into its own file and split it
+  - [x] T1.2 — Run the check on the large size and the narrow and short screens
 - **Completion Criteria**:
-  - [ ] P-V 여섯 명령과 가짜 서버 브라우저 테스트가 모두 exit 0
-  - [ ] `brokenText`가 새 파일에 있고 함수마다 50줄 이하이며, 찾는 문제의 종류(가로로 나감, 세로로 나감, 겹침, 칸이 넘침, 한 줄보다 낮음)가 그대로다
-  - [ ] 종류마다 CSS를 잠시 깨뜨리면 검사가 잡는 것을 확인한 기록이 로컬 폴더에 있다
-  - [ ] `크게`, 폭 360px, 320×450, 390×450에서 머리글과 로그를 본다. 고쳐야 통과하는 배너와 글쓰기 칸의 사례는 Story 2와 3에서 넣는다
-  - [ ] 새 사례가 가짜 서버 브라우저 테스트의 시간을 30초 넘게 늘리지 않는다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 여섯 명령과 가짜 서버 브라우저 테스트가 모두 exit 0
+  - [x] `brokenText`가 새 파일에 있고 함수마다 50줄 이하이며, 찾는 문제의 종류(가로로 나감, 세로로 나감, 겹침, 칸이 넘침, 한 줄보다 낮음)가 그대로다
+  - [x] 종류마다 CSS를 잠시 깨뜨리면 검사가 잡는 것을 확인한 기록이 로컬 폴더에 있다
+  - [x] `크게`, 폭 360px, 320×450, 390×450에서 머리글과 로그를 본다. 고쳐야 통과하는 배너와 글쓰기 칸의 사례는 Story 2와 3에서 넣는다
+  - [x] 새 사례가 가짜 서버 브라우저 테스트의 시간을 30초 넘게 늘리지 않는다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 1f34086a73ab471c97c5796ee33c415f17a7fafb
 - **Commit**: `test(client): 글자가 잘리는지 보는 검사를 떼어 내고 좁은 화면까지 본다`
   ```
   Refs #459

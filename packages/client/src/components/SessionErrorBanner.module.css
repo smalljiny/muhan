@@ -3,7 +3,7 @@
   display: flex;
   flex: none;
   align-items: safe center;
-  gap: 4px 16px;
+  gap: 16px;
   max-height: 30dvh;
   padding: 6px 16px;
   overflow-y: auto;
@@ -11,19 +11,26 @@
   background: var(--color-surface);
 }
 
-/* 좁고 글자가 커서 자리가 모자라면 안내가 줄을 바꿔 문구와 `닫기`에 자리를 남긴다. */
-.guidance {
+.text {
+  flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+/* 나란히 두면 좁은 화면에서 문구가 몇 글자 폭으로 줄어, 한 글처럼 이어 흘린다. */
+.guidance,
+.message {
+  display: inline;
+}
+
+.guidance {
   color: var(--color-danger);
 }
 
 .message {
-  flex: 1;
-  min-width: 2em;
   color: var(--color-text-heading);
-  overflow-wrap: anywhere;
   white-space: pre-line;
-  word-break: keep-all;
 }
 
 .banner > button {

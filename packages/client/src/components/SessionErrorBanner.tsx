@@ -26,8 +26,10 @@ export function SessionErrorBanner({ error, onDismiss }: SessionErrorBannerProps
   const guidance = CODE_GUIDANCE[error.code] ?? FALLBACK_GUIDANCE
   return (
     <div role="alert" className={styles.banner}>
-      <p className={styles.guidance}>{guidance}</p>
-      <p className={styles.message}>{error.message}</p>
+      <div className={styles.text}>
+        <p className={styles.guidance}>{guidance}</p>{' '}
+        <p className={styles.message}>{error.message}</p>
+      </div>
       <button type="button" onClick={onDismiss}>
         닫기
       </button>
