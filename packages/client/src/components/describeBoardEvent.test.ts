@@ -149,7 +149,7 @@ describe('describeBoardEvent', () => {
 
     it('lists rows in the given (newest first) order', () => {
       const { rows } = boardListingTable(listing([entry({ number: 3 }), entry({ number: 2 })]))
-      expect(rows.map(({ number }) => number)).toEqual([3, 2])
+      expect(rows.map(({ command }) => command)).toEqual(['3 읽어', '2 읽어'])
     })
   })
 

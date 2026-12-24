@@ -40,7 +40,6 @@ export interface PickedProduct extends ProductCall {
 }
 
 export interface BoardListingRow {
-  readonly number: number
   readonly name: string
   readonly meta: string
   /** 빈 글일 수 있다. */
@@ -106,7 +105,6 @@ export function shopTable(event: ShopListEvent, gold: number | null): ShopTable 
 function boardListingRow(entry: BoardEntry): BoardListingRow {
   const { month, day } = seoulDate(entry.postedAt)
   return {
-    number: entry.number,
     name: numberedTitle(entry),
     meta: joinMeta(
       `${twoDigits(month)}/${twoDigits(day)}`,

@@ -109,7 +109,6 @@ describe('boardListingTable', () => {
       note: '글 2개',
       rows: [
         {
-          number: 12,
           name: '12  공지',
           meta: '12/24 · 5줄 · 조회 3',
           author: '철수',
@@ -117,7 +116,6 @@ describe('boardListingTable', () => {
           command: '12 읽어',
         },
         {
-          number: 11,
           name: '11  인사',
           meta: '12/24 · 5줄 · 조회 3',
           author: '철수',

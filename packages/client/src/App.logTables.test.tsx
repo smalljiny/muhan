@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from './App'
+import { boardArticleTable, boardListingTable, shopTable } from './components/logTable'
 import { driveToEntered, emit, makeFakeSocket } from './test/appHarness.testutil'
 import { makeStats, statsEvent } from './test/statsFixtures.testutil'
 import { stubViewport } from './test/viewport.testutil'
@@ -10,6 +11,9 @@ import type { SocketLike } from './transport/wsClient'
 
 // 로그 안의 표에서 누르기(web-client-log-tables 스펙 §3.3) — 글 목록과 글의 버튼이 같은 글을 친 것과 같은지,
 // 언제 못 쓰는지 본다. 표의 구조와 다시 그리기는 GameLog.table.test.tsx가 본다.
+
+// 표의 내용은 그릴 때마다 한 번 만든다. 부른 횟수로 다시 그렸는지 본다.
+vi.mock('./components/logTable', { spy: true })
 
 const entry = (number: number, title: string) => ({
   number,
@@ -164,5 +168,21 @@ describe('App 품목 표', () => {
 
     emit(socket, statsEvent(makeStats({ gold: 50 })))
     expect(shop()).toHaveTextContent('가진 돈 50냥')
+  })
+})
+
+describe('App 표 다시 그리기', () => {
+  it('입력줄에 글자를 쳐도 이미 그린 표를 다시 그리지 않는다', async () => {
+    const { user, socket } = renderAtBoard()
+    emit(socket, SHOP)
+    const draws = () =>
+      [shopTable, boardListingTable, boardArticleTable].map((it) => vi.mocked(it).mock.calls.length)
+    const before = draws()
+    expect(Math.min(...before)).toBeGreaterThan(0)
+
+    await user.type(input(), '단검')
+
+    expect(input()).toHaveValue('단검')
+    expect(draws()).toEqual(before)
   })
 })
