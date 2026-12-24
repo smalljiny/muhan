@@ -3,7 +3,7 @@ import type { ServerEvent } from 'shared/protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { emit } from './test/appHarness.testutil'
-import { disconnect, input, renderWith, suggestionLabels } from './test/optionsTable.testutil'
+import { disconnect, input, renderWith, SHOP, suggestionLabels } from './test/optionsTable.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import { BOLT, HEAL, makeSpell, spellsEvent } from './test/spellFixtures.testutil'
 import { makeStats, statsEvent } from './test/statsFixtures.testutil'
@@ -155,6 +155,21 @@ describe('App 서랍에서 고르기', () => {
     expect(input()).toHaveValue('삭풍 ')
     expect(input()).toHaveFocus()
     expect(pressed()).toEqual(['삭풍 3'])
+  })
+
+  it('상품을 고른 채 주문을 고르면 상품이 풀리고 주문의 대상이 보인다', async () => {
+    const { user, socket } = await renderOpen()
+    emit(socket, SHOP)
+    const product = screen.getByRole('button', { name: '단검 30냥' })
+    await user.click(product)
+    expect(product).toHaveAttribute('aria-pressed', 'true')
+    expect(suggestionLabels()).toEqual(['도망', '주문', '사'])
+
+    await user.click(spell('삭풍'))
+
+    expect(product).toHaveAttribute('aria-pressed', 'false')
+    expect(input()).toHaveValue('삭풍 ')
+    expect(suggestionLabels()).toEqual(['도망', '주문', '해적에게 주문'])
   })
 
   it('끊긴 동안 대상은 못 쓰고 주문은 고를 수 있다', async () => {

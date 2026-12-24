@@ -90,20 +90,21 @@ pnpm --filter client exec playwright test logTables composeBox chatLine suggesti
   Refs #459
   ```
 
-### [ ] Story 2: 사람에게 거는 주문의 버튼을 늘 구분한다
+### [x] Story 2: 사람에게 거는 주문의 버튼을 늘 구분한다
 
 - **Type**: tdd
 - **Goal**: 스펙 §3.2대로 이름을 적는다(G2).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for the person mark
-  - [ ] T2.2 — Mark every person when the spell can also hit a creature
+  - [x] T2.1 — Write failing tests for the person mark
+  - [x] T2.2 — Mark every person when the spell can also hit a creature
 - **Completion Criteria**:
-  - [ ] P-V 여섯 명령이 모두 exit 0
-  - [ ] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 몬스터가 없는 방, `고블린`이 한 마리일 때의 `고블린 2`, 이름이 겹치지 않는 사람에게 `(사람)`이 붙는다는 단언이 있다
-  - [ ] 몬스터에게 걸 수 없는 주문에서는 이름이 `나`로 보이는 사람에게만 붙는다는 단언이 있다
-  - [ ] 이름의 앞부분을 이어 쓰면 몬스터와 사람이 함께 남는다는 단언이 있다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 여섯 명령이 모두 exit 0
+  - [x] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 몬스터가 없는 방, `고블린`이 한 마리일 때의 `고블린 2`, 이름이 겹치지 않는 사람에게 `(사람)`이 붙는다는 단언이 있다
+  - [x] 몬스터에게 걸 수 없는 주문에서는 이름이 `나`로 보이는 사람에게만 붙는다는 단언이 있다
+  - [x] 이름의 앞부분을 이어 쓰면 몬스터와 사람이 함께 남는다는 단언이 있다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 5f2d2e70f7f4093d0e847a913fe19340ebfde9c3
 - **Commit**: `fix(client): 사람에게 거는 주문의 버튼을 늘 구분한다`
   ```
   Refs #459
