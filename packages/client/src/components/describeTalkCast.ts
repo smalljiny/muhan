@@ -7,8 +7,8 @@
 import { withJosa } from 'shared/naming'
 import { TALK_TEXT, type TalkActorAction, type TalkSeenAction } from 'shared/protocol'
 import { describeBuffObserved, describeBuffReceived } from './buffMessages'
-import { DEBUFF_OBSERVED_TEXT, describeSupportEffect } from './describeEvent'
 import { DEBUFF_RECEIVED_TEXT } from './describePvpMagicEvent'
+import { DEBUFF_OBSERVED_TEXT, describeSupportEffect } from './spellEffectText'
 import { teleportResistedReceivedText } from './teleportMessages'
 
 type ActorCastAction = Extract<TalkActorAction, { kind: 'cast' | 'castRefused' | 'castApology' }>

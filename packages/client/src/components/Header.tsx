@@ -1,7 +1,8 @@
 // 모든 단계가 함께 쓰는 머리글. 로고, 지금 있는 방의 이름, 연결 상태, `설정` 버튼을 보인다. 좁은 화면에서는
 // 방 이름과 `설정` 버튼을 뺀다.
 import logoUrl from '../assets/logo.svg'
-import type { ConnectionStatus as ConnectionStatusValue, RoomState } from '../transport/wsClient'
+import type { ConnectionStatus as ConnectionStatusValue } from '../transport/wsClient'
+import type { RoomState } from '../transport/roomState'
 import { ConnectionStatus } from './ConnectionStatus'
 import styles from './Header.module.css'
 import { UNNAMED_ROOM } from './roomFallbackText'

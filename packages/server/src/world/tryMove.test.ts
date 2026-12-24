@@ -9,10 +9,10 @@ import {
   noopApplyFall,
   tryMove,
   relocateOccupant,
-  type MoveActor,
   type TryMoveActor,
   type TryMoveDeps,
 } from './tryMove.js'
+import type { MoveActor } from './moveTypes.js'
 import { flagsHex, makeCreature } from './roomFixtures.testutil.js'
 import { MPGUAR, PBLIND, PHIDDN } from './hexFlags.js'
 import { XMALES, XNAKED, XPGUAR } from './moveGates.js'

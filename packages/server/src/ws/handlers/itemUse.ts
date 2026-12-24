@@ -49,7 +49,7 @@ import { createZapHandler } from './itemUseZap.js'
  * 무장·착용·쥐기 핸들러는 아이템 명령 묶음(`ItemCommandDeps` — `newObjectId`·`markObjectDirtyRelocating` 등)을
  * 받는데, 그 묶음이 `ItemUseDeps`에 없다. 그래서 라우터가 `deps.item`으로 만든(등록한 것과 같은) 핸들러를 `equip`으로
  * 넘겨받는다. 마셔·읽어·zap은 같은 `deps`로 만든다. itemUse* 파일은 라우터 모듈을 참조하지 않는다는 규칙(플랜 구현
- * 공통 규칙)도 지킨다 — 착용 계열 모듈의 라우터 import는 type-only라 런타임 순환은 아니다.
+ * 공통 규칙)도 지킨다.
  */
 
 /** 원본 거부 문구 — print 인자에서 앞뒤 `\n`만 뺀 원문(command9.c 줄 번호). */

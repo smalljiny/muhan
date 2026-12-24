@@ -11,35 +11,12 @@ import {
   stripForbiddenChatChars,
   type ForgeVariant,
 } from 'shared/protocol'
-import type { ComposerBranch, ComposerEffect, ComposerStep } from './composer.js'
-
-interface ForgeComposerBase {
-  readonly kind: 'forge'
-  readonly variant: ForgeVariant
-  readonly classBarred: boolean
-}
-
-export type ForgeComposerState =
-  | (ForgeComposerBase & { readonly stage: 'kind' })
-  | (ForgeComposerBase & { readonly stage: 'material'; readonly weaponKind: number })
-  | (ForgeComposerBase & {
-      readonly stage: 'temper'
-      readonly weaponKind: number
-      readonly material: number
-    })
-  | (ForgeComposerBase & {
-      readonly stage: 'name'
-      readonly weaponKind: number
-      readonly material: number
-      readonly temper: number
-    })
-  | (ForgeComposerBase & {
-      readonly stage: 'confirm'
-      readonly weaponKind: number
-      readonly material: number
-      readonly temper: number
-      readonly name: string
-    })
+import type {
+  ComposerBranch,
+  ComposerEffect,
+  ComposerStep,
+  ForgeComposerState,
+} from './composerState.js'
 
 /** 대장간 갈래 시작 상태 — 종류 단계. */
 export function startForgeComposer(

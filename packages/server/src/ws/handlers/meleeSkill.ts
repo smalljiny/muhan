@@ -1,5 +1,5 @@
 import type { ClientCommand, CreatureInstance, ServerEvent } from 'shared'
-import type { CommandHandler } from '../router.js'
+import type { CommandHandler } from '../commandHandler.js'
 import type { ActorContext } from '../actorContext.js'
 import { F_ISSET, MMALES, MUNKIL, PBLIND } from '../../world/hexFlags.js'
 import { composeCharacterFlags } from '../../character/flags.js'

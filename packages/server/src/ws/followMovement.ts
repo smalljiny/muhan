@@ -2,7 +2,7 @@ import type { ClientCommand, ServerEvent } from 'shared'
 import { buildActorContext, type ActorContext } from './actorContext.js'
 import type { GroupHandlerDeps } from './groupDeps.js'
 import { isolateCall, safeLogError } from './isolate.js'
-import type { CommandHandler } from './router.js'
+import type { CommandHandler } from './commandHandler.js'
 
 /**
  * 따르는 사람 이동(follow-group-commands 스펙 §3.6, D3~D6) — `world:move`·`world:go` 핸들러를 감싸, 대장이 방을

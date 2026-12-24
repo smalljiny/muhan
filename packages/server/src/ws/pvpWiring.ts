@@ -11,7 +11,7 @@ type PvpAttackSource = Pick<PvpAttackDeps, 'liveRegistry' | 'sendToCharacter' | 
 
 /**
  * 기본 이동 묶음(`MoveBaseDeps`) 쪽 원재료 — 부활 방 해석·이름·flags 리졸버·presence 방송 seam.
- * 이동 핸들러 타입을 import하면 공격 의존과 순환하므로 사망 통지 의존 타입에서 구조로 파생한다.
+ * 이동 핸들러 타입을 import하지 않고 사망 통지 의존 타입에서 구조로 파생한다.
  */
 type PvpRevival = PvpAttackDeps['revival']
 interface PvpMoveSource {

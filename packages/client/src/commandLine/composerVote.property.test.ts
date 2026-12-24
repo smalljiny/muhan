@@ -7,7 +7,8 @@ import fc from 'fast-check'
 import { VOTE_QUESTION_MAX, clientCommandSchema } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'
 import { expectAllSeen, resolveSeed } from '../test/property.testutil.js'
-import { feedLine, startComposer, type ComposerEffect, type ComposerState } from './composer.js'
+import { feedLine, startComposer } from './composer.js'
+import type { ComposerEffect, ComposerState } from './composerState.js'
 
 const RANDOM_RUNS = 500
 

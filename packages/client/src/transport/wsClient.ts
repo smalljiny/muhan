@@ -41,6 +41,7 @@ import {
   type OptionsState,
 } from './optionsState.js'
 import { applyPresence } from './presence.js'
+import type { RoomState } from './roomState.js'
 
 /** 스냅샷 events와 commands가 저마다 유지하는 최근 건수 상한. */
 export const EVENT_LOG_LIMIT = 200
@@ -107,12 +108,6 @@ export interface SessionState {
   /** 본인 캐릭터 id — session:entered·resumed로 확정된다. 진입 전에는 null. */
   characterId: string | null
 }
-
-/**
- * 방 서브상태 — world:room 페이로드(`ServerEventPayload`)에서 전송 메타 refresh를 뺀 형태다. 서버의 `RoomView`와 같은
- * shared 계약 파생이라 와이어 계약이 바뀌면 양쪽이 함께 타입 에러로 드러난다.
- */
-export type RoomState = Omit<ServerEventPayload<'world:room'>, 'refresh'>
 
 /**
  * 스탯 서브상태 — character:stats 페이로드(`ServerEventPayload`)를 그대로 쓰는 계약 파생 타입이다.

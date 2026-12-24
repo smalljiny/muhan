@@ -9,7 +9,7 @@ import { characterStatsEvent } from '../characterStatsEvent.js'
 import { nameOf, type GiveHandlerDeps } from '../giveDeps.js'
 import { isolateCall, safeLogError } from '../isolate.js'
 import { broadcastToObservers } from '../observerBroadcast.js'
-import type { CommandHandler } from '../router.js'
+import type { CommandHandler } from '../commandHandler.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { resolveLiveScope, type HandlerResult } from './itemHandlerCommon.js'
 

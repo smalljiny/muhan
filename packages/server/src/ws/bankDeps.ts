@@ -40,8 +40,7 @@ export interface BankWiringInputs {
 
 /**
  * 은행이 쓰는 아이템 명령 seam. 아이템 명령 묶음(`ItemCommandDeps`)과 같은 인스턴스를 받지만 그 타입을
- * import하지 않고 필드만 구조적으로 받는다 — `itemCommandDeps.ts`는 라우터에 닿으므로 import하면 순환이
- * 생긴다(`shopDeps.ts` 선례).
+ * import하지 않고 필드만 구조적으로 받는다(`shopDeps.ts` 선례).
  */
 export interface BankItemDeps {
   readonly markCharacterDirty: MarkCharacterDirty

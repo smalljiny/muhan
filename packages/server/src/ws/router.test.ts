@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { ServerEvent } from 'shared'
-import { dispatch, createCommandRegistry, type HandlerRegistry } from './router.js'
+import { dispatch, createCommandRegistry } from './router.js'
+import type { HandlerRegistry } from './commandHandler.js'
 import { echoHandler } from './handlers/echo.js'
 import type { ActorContext } from './actorContext.js'
 import type { ChannelPort } from './channelPort.js'

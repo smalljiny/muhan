@@ -4,7 +4,7 @@ import { resolveHelpDoc } from '../../help/helpLookup.js'
 import type { InfoHandlerDeps } from '../infoDeps.js'
 import { safeLogError } from '../isolate.js'
 import { makeErrorEvent } from '../serverEvent.js'
-import type { InfoCommand } from './infoCommand.js'
+import type { InfoCommand } from './infoCommandTypes.js'
 import { ruleRejected } from './itemUseCommon.js'
 
 /**

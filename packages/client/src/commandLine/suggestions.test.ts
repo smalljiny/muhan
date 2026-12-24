@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { makeItemView } from '../test/inventoryFixtures.testutil.js'
 import { makeEmptyRoom } from '../test/roomFixtures.testutil.js'
 import type { InventoryState } from '../transport/inventoryState.js'
-import type { RoomState } from '../transport/wsClient.js'
+import type { RoomState } from '../transport/roomState.js'
 import { suggestionsFor, type Suggestion, type Suggestions } from './suggestions.js'
 
 interface World {

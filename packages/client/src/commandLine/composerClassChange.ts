@@ -4,11 +4,12 @@
 // - 그 밖의 줄(빈 줄·앞 공백 포함)은 마침표 없는 원문으로 취소를 알린다.
 // - 어느 쪽이든 idle로 끝난다. 확인 질문은 로그에만 나오므로 hint는 비었다.
 import { CLASS_CHANGE_TEXT } from 'shared/protocol'
-import type { ComposerBranch, ComposerEffect, ComposerStep } from './composer.js'
-
-export interface ClassChangeComposerState {
-  readonly kind: 'classChange'
-}
+import type {
+  ClassChangeComposerState,
+  ComposerBranch,
+  ComposerEffect,
+  ComposerStep,
+} from './composerState.js'
 
 /** 직업전환 갈래 시작 상태 — 확인 줄 하나를 기다린다. */
 export function startClassChangeComposer(): ClassChangeComposerState {

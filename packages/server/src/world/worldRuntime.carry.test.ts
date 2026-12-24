@@ -8,7 +8,7 @@ import { makeItem } from './roomFixtures.testutil.js'
 import { createScriptedMrand } from './scriptedMrand.testutil.js'
 import { buildSpawnTemplateIndex, type SpawnTemplate } from './spawn.js'
 import type { SpawnRng } from './randomSpawn.js'
-import type { MoveActor } from './tryMove.js'
+import type { MoveActor } from './moveTypes.js'
 import { createWorldRuntime } from './worldRuntime.js'
 
 /**

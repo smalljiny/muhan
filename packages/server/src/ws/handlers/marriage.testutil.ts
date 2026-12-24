@@ -18,7 +18,8 @@ import { createLiveCharacterRegistry } from '../../world/liveCharacterRegistry.j
 import { makeRoom, roomFlags } from '../../world/roomFixtures.testutil.js'
 import { RMARRI } from '../../world/roomFlags.js'
 import type { MarriageHandlerDeps } from '../marriageDeps.js'
-import { normalizeHandlerEvents, type CommandHandler } from '../router.js'
+import { normalizeHandlerEvents } from '../router.js'
+import type { CommandHandler } from '../commandHandler.js'
 import { ruleRejected } from '../socialChatDeps.testutil.js'
 import { createWorldAnnouncer } from '../worldNotice.js'
 

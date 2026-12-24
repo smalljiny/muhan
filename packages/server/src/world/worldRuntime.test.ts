@@ -17,8 +17,8 @@ import {
   noopApplyFall,
   noopReleaseStealth,
   type TryMoveDeps,
-  type MoveActor,
 } from './tryMove.js'
+import type { MoveActor } from './moveTypes.js'
 
 // ── 픽스처 ────────────────────────────────────────────────────────────────────
 

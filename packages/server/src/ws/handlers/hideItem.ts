@@ -6,7 +6,7 @@ import {
   type RoomNode,
   type ServerEvent,
 } from 'shared'
-import type { CommandHandler } from '../router.js'
+import type { CommandHandler } from '../commandHandler.js'
 import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
 import type { StealthRng } from '../../world/worldRng.js'
 import { hideItemSucceeds, hideWaitInterval } from '../../world/stealth.js'

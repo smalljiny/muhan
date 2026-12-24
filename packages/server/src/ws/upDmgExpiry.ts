@@ -1,6 +1,6 @@
 import type { Character, ServerEvent } from 'shared'
 import { applyVitals } from '../combat/applyVitals.js'
-import type { EntryLogger } from '../world/liveCharacterEntry.js'
+import type { EntryLogger } from '../world/entryLogger.js'
 import type { LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import { characterStatsEvent } from './characterStatsEvent.js'

@@ -4,7 +4,7 @@ import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import type { RelocateDeps } from '../../world/tryMove.js'
 import type { MarkObjectDirty } from '../../save/markObjectDirty.js'
-import type { EntryLogger } from '../../world/liveCharacterEntry.js'
+import type { EntryLogger } from '../../world/entryLogger.js'
 import type {
   RoomCreatureByIdResolver,
   RoomCreatureResolver,

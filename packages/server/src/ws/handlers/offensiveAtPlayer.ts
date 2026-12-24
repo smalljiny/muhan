@@ -16,7 +16,7 @@ import { TARGET_STATE_MISSING_MESSAGE, writeBackVitals } from './attackCommon.js
 import { buildMagicCastEvent, type CastExecution } from './castEvents.js'
 import type { CastUnveilResult } from './castUnveil.js'
 import type { CastHandlerDeps } from './combatHandlerDeps.js'
-import type { OffensiveExecutionResult, OffensiveSpellRef } from './executeOffensiveSpell.js'
+import type { OffensiveExecutionResult, OffensiveSpellRef } from './offensiveSpellTypes.js'
 
 /**
  * 공격 주문의 사람 대상 실행(pvp-spell-debuff-opening 스펙 §3.2·§3.6, D11) — `executeOffensiveSpell`이 시전자
