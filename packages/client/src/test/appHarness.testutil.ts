@@ -7,10 +7,15 @@ import { PROTOCOL_VERSION } from 'shared'
 import { beforeEach, vi, type Mock } from 'vitest'
 
 import { saveFirstStepsDismissed } from '../components/firstStepsStorage'
+import { FIRST_TIME_TIPS_SEEN } from '../components/firstTimeTipsStorage'
 import type { SocketLike } from '../transport/wsClient'
 
-// 처음 들어온 사람의 안내가 로그의 줄 수와 버튼을 바꾸지 않게, 이 파일을 쓰는 테스트는 안내를 닫은 상태로 시작한다.
-beforeEach(() => saveFirstStepsDismissed(localStorage))
+// 안내가 로그의 줄 수와 버튼을 바꾸지 않게, 이 파일을 쓰는 테스트는 처음 들어온 사람의 안내를 닫고 처음 생긴 일의 안내를
+// 모두 본 상태로 시작한다.
+beforeEach(() => {
+  saveFirstStepsDismissed(localStorage)
+  localStorage.setItem(FIRST_TIME_TIPS_SEEN.name, FIRST_TIME_TIPS_SEEN.value)
+})
 
 export function makeFakeSocket(): SocketLike {
   return {

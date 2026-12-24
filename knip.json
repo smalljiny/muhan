@@ -14,7 +14,12 @@
       "project": ["src/**/*.{ts,tsx}", "e2e/**/*.ts"]
     },
     "packages/shared": {
-      "entry": ["src/index.ts", "src/protocol/index.ts", "src/naming/index.ts"],
+      "entry": [
+        "src/index.ts",
+        "src/protocol/index.ts",
+        "src/naming/index.ts",
+        "src/progression/index.ts"
+      ],
       "project": ["src/**/*.ts"]
     },
     "packages/port": {

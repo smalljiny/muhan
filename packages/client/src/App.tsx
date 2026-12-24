@@ -18,9 +18,10 @@ import type { UnknownCommand } from './components/InputArea'
 import { SessionErrorBanner } from './components/SessionErrorBanner'
 import { useChannelFilter } from './components/useChannelFilter'
 import { useFirstSteps } from './components/useFirstSteps'
+import { useFirstTimeTips } from './components/useFirstTimeTips'
 import { useOptionsButton } from './components/useOptionsButton'
 import { useTextSize } from './components/useTextSize'
-import { WsClient, type SocketFactory } from './transport/wsClient'
+import { WsClient, type SocketFactory, type TipKind } from './transport/wsClient'
 import { useGameActions } from './useGameActions'
 
 // 게임 소켓 URL을 현재 페이지 origin에서 파생한다(하드코딩 host 금지). same-origin이라야 dev 로그인이
@@ -128,6 +129,9 @@ export function App({ socketFactory }: AppProps = {}) {
   const channelFilter = useChannelFilter()
   // 처음 들어온 사람의 안내를 닫았는지도 같은 까닭으로 여기에 둔다.
   const firstSteps = useFirstSteps()
+  // 처음 생긴 일의 안내도 같은 까닭으로 여기에 둔다. 재접속해도 이미 판정한 이벤트를 다시 보지 않는다.
+  const logTip = useCallback((kind: TipKind, text: string) => client.logTip(kind, text), [client])
+  useFirstTimeTips({ events: snapshot.events, hidden: channelFilter.hidden, log: logTip })
   // 글자 크기도 같은 까닭으로 여기에 둔다. 접속 화면의 글자도 같은 크기다.
   const textSize = useTextSize()
 

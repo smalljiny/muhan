@@ -36,6 +36,7 @@ function shapes(
     if (item.kind === 'line') return `${item.seq}:줄`
     if (item.kind === 'command') return `${item.seq}:> ${item.text}`
     if (item.kind === 'notice') return `${item.seq}:알림 ${item.text}`
+    if (item.kind === 'tip') return `${item.seq}:안내 ${item.text}`
     if (item.kind === 'table') return `${item.seq}:표`
     return `${item.seq}:${item.current ? '지금 띠' : '지난 띠'}`
   })
