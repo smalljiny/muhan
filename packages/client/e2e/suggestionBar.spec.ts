@@ -55,7 +55,8 @@ for (const rest of ['안녕하세요', '따']) {
 test('좁은 화면: 밀어 둔 줄이 처음으로 돌아가 손가락 밑에 온 대상에게는 바로 걸리지 않는다', async ({
   page,
 }) => {
-  const creatures = ['늑대', '호랑이', '멧돼지', '구렁이', '두꺼비', '독수리'].map(
+  // 첫 이름의 길이는 처음으로 돌아간 줄에서 손가락이 첫 버튼의 안쪽에 오게 정했다.
+  const creatures = ['회색늑대', '호랑이', '멧돼지', '구렁이', '두꺼비', '독수리'].map(
     (name, index) => ({ instanceId: `m${index + 1}`, name, level: 3 }),
   )
   const roomOf = (count: number) =>
@@ -76,6 +77,7 @@ test('좁은 화면: 밀어 둔 줄이 처음으로 돌아가 손가락 밑에 �
   await page.getByRole('textbox', { name: '명령' }).fill('삭풍')
   const bar = page.getByRole('group', { name: '이어 쓸 말' })
   const last = bar.getByRole('button', { name: '독수리에게 주문' })
+  await page.evaluate(() => document.fonts.ready)
   await last.scrollIntoViewIfNeeded()
   expect(await bar.evaluate((it) => it.scrollLeft)).toBeGreaterThan(0)
   const box = await last.boundingBox()
