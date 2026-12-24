@@ -34,8 +34,11 @@ export interface SuggestionBarProps {
   onFill: (text: string, at: number) => void
   /** 이 글을 친 것처럼 보낸다. byPointer는 키보드가 아니라 마우스나 손가락으로 눌렀는지다. */
   onRun: (text: string, byPointer: boolean, at: number) => void
-  /** 이 대상에게 주문을 건다. 입력줄과 초점은 그대로 둔다. */
-  onCast: (spell: string, target: CastTarget, at: number) => void
+  /**
+   * 이 대상에게 주문을 건다. 입력줄과 초점은 그대로 둔다. 연타로 보고 걸지 않았으면 false이고, 그 대상은 마지막으로 건
+   * 대상이 되지 않는다. 끊긴 소켓으로 보내지 못한 것은 사람이 고른 것이므로 true다.
+   */
+  onCast: (spell: string, target: CastTarget, at: number) => boolean
   onFlee: () => void
   onHide: () => void
   onTrain: () => void
@@ -161,15 +164,18 @@ function useCastTapGuard(drawnLine: DrawnLine) {
   }
 
   /** 누른 주문 버튼이 주문을 걸어도 되는지. */
-  const admit = (key: string, { rapid, arrived }: CastPress): boolean => {
+  const admits = (key: string, { rapid, arrived }: CastPress): boolean => {
     const moved = lastSent.current !== null && lastSent.current !== key && lineChanged.current
-    if (arrived || (rapid && moved)) return false
-    lastSent.current = key
-    lineChanged.current = false
-    return true
+    return !arrived && !(rapid && moved)
   }
 
-  return { admit, notePress }
+  /** 실제로 건 뒤에만 부른다. 걸지 않은 대상이 막 온 대상의 예외를 받지 않게 한다. */
+  const noteSent = (key: string): void => {
+    lastSent.current = key
+    lineChanged.current = false
+  }
+
+  return { admits, notePress, noteSent }
 }
 
 type PressHandlers = Pick<SuggestionBarProps, 'onFill' | 'onRun' | 'onCast'>
@@ -189,9 +195,8 @@ function useSuggestionPress(drawnLine: DrawnLine, { onFill, onRun, onCast }: Pre
     else if (suggestion.kind === 'cast') {
       // 화면이 밀려 늦게 처리되어도 누른 간격이 그대로이게 이벤트의 시각을 쓴다.
       const pressed = guard.notePress(key, event.timeStamp)
-      if (lastPressed.current === key && guard.admit(key, pressed)) {
-        onCast(suggestion.spell, suggestion.target, event.timeStamp)
-      }
+      if (lastPressed.current !== key || !guard.admits(key, pressed)) return
+      if (onCast(suggestion.spell, suggestion.target, event.timeStamp)) guard.noteSent(key)
     } else if (!repeated) onRun(suggestion.text, isPointerClick(event), event.timeStamp)
   }
 
