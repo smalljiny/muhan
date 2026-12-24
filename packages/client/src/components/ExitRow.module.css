@@ -3,6 +3,11 @@
   position: absolute;
 }
 
+/* 글쓰기 칸이 열려 막힌 동안 흐리다. */
+.root[inert] {
+  opacity: 0.6;
+}
+
 .row {
   display: flex;
   gap: var(--space-button-gap);
@@ -31,5 +36,12 @@
 @media (max-width: 1080px) and (max-height: 600px) {
   .root {
     flex: 1 1 0;
+  }
+}
+
+/* 낮은 화면에서는 막힌 출구가 글쓰기 칸에 자리를 내준다. */
+@media (max-width: 1080px) and (max-height: 700px) {
+  .root[inert] {
+    display: none;
   }
 }

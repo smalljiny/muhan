@@ -8,11 +8,13 @@ export interface PanelButtonsProps extends Pick<
   'openerProps' | 'dismiss'
 > {
   optionsButton: OptionsButtonProps | null
+  /** 글쓰기 칸이 열려 누르거나 초점이 갈 수 없는지. */
+  inert: boolean
 }
 
-export function PanelButtons({ openerProps, dismiss, optionsButton }: PanelButtonsProps) {
+export function PanelButtons({ openerProps, dismiss, optionsButton, inert }: PanelButtonsProps) {
   return (
-    <div className={styles.buttons}>
+    <div className={styles.buttons} inert={inert}>
       <button type="button" className={styles.button} {...openerProps('room')}>
         방
       </button>

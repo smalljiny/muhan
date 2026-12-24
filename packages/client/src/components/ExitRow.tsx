@@ -13,13 +13,15 @@ export interface ExitRowProps {
   disabled: boolean
   /** 방 패널이 같은 출구 버튼을 보이는 동안 자리만 남기고 감춘다. */
   covered: boolean
+  /** 글쓰기 칸이 열려 누르거나 초점이 갈 수 없는지. */
+  inert: boolean
   onFocus?: () => void
   onBlur?: (event: FocusEvent) => void
 }
 
 const COVERED = { visibility: 'hidden' } as const
 
-export function ExitRow({ room, onMove, disabled, covered, onFocus, onBlur }: ExitRowProps) {
+export function ExitRow({ room, onMove, disabled, covered, inert, onFocus, onBlur }: ExitRowProps) {
   const keeper = useFocusKeeper()
   // 가려진 방에서는 출구를 알리지 않는다.
   const exits = room === null || room.obscured !== undefined ? [] : room.exits
@@ -31,6 +33,7 @@ export function ExitRow({ room, onMove, disabled, covered, onFocus, onBlur }: Ex
       role="group"
       aria-label="이동"
       className={styles.root}
+      inert={inert}
       onFocus={(event) => {
         keeper.onFocus(event)
         onFocus?.()

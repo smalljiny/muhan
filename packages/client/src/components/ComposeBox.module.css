@@ -63,6 +63,7 @@
 
 .body {
   width: 100%;
+  max-height: 40dvh;
   padding: 10px 14px;
   caret-color: var(--color-action);
   line-height: var(--line-height-prose);
@@ -75,9 +76,16 @@
   gap: var(--space-button-gap);
 }
 
-.guide {
+/* 안내와 까닭을 같은 자리에 겹친다. */
+.notes {
+  display: grid;
   flex: 1;
+  align-items: center;
   min-width: 0;
+}
+
+.note {
+  grid-area: 1 / 1;
   color: var(--color-text-muted);
   font-size: var(--font-size-small);
   word-break: keep-all;
@@ -97,4 +105,47 @@
   background: var(--color-action);
   color: var(--color-bg);
   font-weight: 700;
+}
+
+/* 낮은 노트북 화면에서도 로그가 몇 줄은 남게 한다. */
+@media (max-height: 800px) {
+  .body {
+    max-height: 30dvh;
+  }
+}
+
+/* 글 칸이 남은 높이에 맞춰 줄고 안에서 스크롤한다. 한 줄까지 줄어도 모자라면 영역이 스크롤하고 버튼은 아래에 남는다. */
+@media (max-width: 1080px) {
+  .compose {
+    min-height: 0;
+  }
+
+  .compose > * {
+    flex: none;
+  }
+
+  .compose > .body {
+    flex: 0 1 24dvh;
+    min-height: var(--size-button-height-mobile);
+    max-height: none;
+    padding-block: 6px;
+    resize: none;
+  }
+
+  /* 버튼 줄이 위에 겹칠 때 바깥선만 삐져나오지 않게 안쪽에 그린다. */
+  .body:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .footer {
+    position: sticky;
+    bottom: 0;
+    background: var(--color-surface);
+  }
+}
+
+@media (max-width: 1080px) and (max-height: 600px) {
+  .compose {
+    gap: 4px;
+  }
 }

@@ -88,33 +88,34 @@ P-T 밖의 단언이 깨지거나, 이 계획에 없는 제품 코드를 고쳐�
   Refs #459
   ```
 
-### [ ] Story 2: 편지와 게시글을 글쓰기 칸에서 쓴다
+### [x] Story 2: 편지와 게시글을 글쓰기 칸에서 쓴다
 
 - **Type**: tdd
 - **Goal**: 쓰기 허락이 오면 칸이 열려 보내거나 그만둘 수 있고(G1, G2, G4), 다른 갈래는 그대로다(G6).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for the compose box and its effects
-  - [ ] T2.2 — Hold a draft instead of collected lines for mail and board
+  - [x] T2.1 — Write failing tests for the compose box and its effects
+  - [x] T2.2 — Hold a draft instead of collected lines for mail and board
     - 스펙 §3.1. 훅은 커서 뒤의 이벤트만 본다(#356).
-  - [ ] T2.3 — Render the compose box in place of the command input
+  - [x] T2.3 — Render the compose box in place of the command input
     - 스펙 §3.3, §3.4. 색과 크기는 `styles/tokens.css`의 토큰만 쓴다.
-  - [ ] T2.4 — Cancel the draft and leave a notice line in the log
+  - [x] T2.4 — Cancel the draft and leave a notice line in the log
     - 스펙 §3.5.
-  - [ ] T2.5 — Drop the old writing guides from the log and the banner
+  - [x] T2.5 — Drop the old writing guides from the log and the banner
     - 스펙 §3.7.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 편지와 게시글을 버튼과 `.` 줄로 보낸 프레임이 `mail:send`, `board:post`와 정확히 같고 한 번만 간다는 앱 테스트가 있다
-  - [ ] 줄 수 표시와 보낸 줄 수가 같고, 상한을 넘으면 색이 바뀌고 글이 남는다는 단언이 있다
-  - [ ] 보낼 수 없는 글은 버튼과 `.` 줄 모두 보내지 않고 까닭이 보이며, 아직 쓰지 않은 칸에는 까닭이 없다는 단언이 있다
-  - [ ] `그만두기`와 게시글의 `!!`이 프레임 없이 칸을 닫고 로그에 한 줄을 남기며, 그 줄이 전체 탭에만 있다는 단언이 있다
-  - [ ] 새 쓰기 허락, 재접속, 캐릭터 변경에서 글을 버린다는 단언이 있다
-  - [ ] 글쓰기 중에 별칭과 명령 대기열을 거치지 않고 로그의 표와 `설정` 버튼을 못 쓴다는 기존 단언이 통과한다
-  - [ ] 대장간, 직업전환, 투표, 패거리의 기존 테스트가 단언을 바꾸지 않고 통과한다
-  - [ ] 편지와 게시글의 옛 안내 줄, `제목: ` 줄, 안내 배너가 나오지 않는다는 단언이 있다
-  - [ ] composer 훅이 이미 본 이벤트를 다시 읽지 않는다는 단언이 있다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 편지와 게시글을 버튼과 `.` 줄로 보낸 프레임이 `mail:send`, `board:post`와 정확히 같고 한 번만 간다는 앱 테스트가 있다
+  - [x] 줄 수 표시와 보낸 줄 수가 같고, 상한을 넘으면 색이 바뀌고 글이 남는다는 단언이 있다
+  - [x] 보낼 수 없는 글은 버튼과 `.` 줄 모두 보내지 않고 까닭이 보이며, 아직 쓰지 않은 칸에는 까닭이 없다는 단언이 있다
+  - [x] `그만두기`와 게시글의 `!!`이 프레임 없이 칸을 닫고 로그에 한 줄을 남기며, 그 줄이 전체 탭에만 있다는 단언이 있다
+  - [x] 새 쓰기 허락, 재접속, 캐릭터 변경에서 글을 버린다는 단언이 있다
+  - [x] 글쓰기 중에 별칭과 명령 대기열을 거치지 않고 로그의 표와 `설정` 버튼을 못 쓴다는 기존 단언이 통과한다
+  - [x] 대장간, 직업전환, 투표, 패거리의 기존 테스트가 단언을 바꾸지 않고 통과한다
+  - [x] 편지와 게시글의 옛 안내 줄, `제목: ` 줄, 안내 배너가 나오지 않는다는 단언이 있다
+  - [x] composer 훅이 이미 본 이벤트를 다시 읽지 않는다는 단언이 있다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: f41f1b281b516d144ce039855421e6bfd3d595e4
 - **Commit**: `feat(client): 편지와 게시글을 여러 줄 칸에서 쓴다`
   ```
   Refs #459

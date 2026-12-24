@@ -23,7 +23,15 @@ function renderBox(draft: OpenDraft, disabled = false) {
   const user = userEvent.setup()
   const onSend = vi.fn<(draft: Draft) => void>()
   const onCancel = vi.fn<() => void>()
-  render(<ComposeBox draft={draft} onSend={onSend} onCancel={onCancel} disabled={disabled} />)
+  render(
+    <ComposeBox
+      draft={draft}
+      onSend={onSend}
+      onCancel={onCancel}
+      onPointerClose={() => undefined}
+      disabled={disabled}
+    />,
+  )
   return { user, onSend, onCancel }
 }
 
@@ -102,11 +110,12 @@ describe('ComposeBox 줄 수', () => {
     expect(body()).toHaveValue(long)
     expect(button('보내기')).toBeDisabled()
     expect(screen.getByText('40줄까지 쓸 수 있습니다.')).toBeInTheDocument()
-    expect(screen.queryByText(MAIL_GUIDE)).not.toBeInTheDocument()
+    // 자리는 남겨 까닭이 짧아도 버튼이 움직이지 않는다.
+    expect(screen.getByText(MAIL_GUIDE)).not.toBeVisible()
 
     write(lines(40).join('\n'))
     expect(count()).not.toHaveClass('over')
-    expect(screen.getByText(MAIL_GUIDE)).toBeInTheDocument()
+    expect(screen.getByText(MAIL_GUIDE)).toBeVisible()
   })
 })
 
@@ -282,5 +291,81 @@ describe('ComposeBox 그만두기와 미연결', () => {
 
     expect(onSend).not.toHaveBeenCalled()
     expect(body()).toHaveValue('안녕\n.')
+  })
+})
+
+describe('ComposeBox 초점', () => {
+  it('편지는 내용에서 시작한다', () => {
+    renderBox(MAIL)
+    expect(body()).toHaveFocus()
+  })
+
+  it('게시글은 제목에서 시작하고 제목의 Enter는 줄바꿈 없이 내용으로 간다', async () => {
+    const { user } = renderBox(BOARD)
+    expect(title()).toHaveFocus()
+    expect(title()).toHaveAttribute('enterkeyhint', 'next')
+
+    await user.keyboard('공지{Enter}')
+    expect(body()).toHaveFocus()
+    expect(body()).toHaveValue('')
+
+    await user.keyboard('안녕')
+    expect(body()).toHaveValue('안녕')
+  })
+
+  it.each([
+    ['isComposing', { isComposing: true }],
+    ['keyCode 229', { keyCode: 229 }],
+  ])('한글 조합을 끝내는 Enter는 제목에 남는다: %s', (_name, init) => {
+    renderBox(BOARD)
+    // 막지 않은 이벤트에서 fireEvent는 참을 돌려준다.
+    expect(fireEvent.keyDown(title(), { key: 'Enter', ...init })).toBe(true)
+    expect(title()).toHaveFocus()
+
+    expect(fireEvent.keyDown(title(), { key: 'Enter' })).toBe(false)
+    expect(body()).toHaveFocus()
+  })
+
+  it('누르고 있는 Enter는 제목을 건너뛰지도, 빈 내용에 줄을 넣지도 않는다', () => {
+    renderBox(BOARD)
+    const held = { key: 'Enter', repeat: true }
+
+    expect(fireEvent.keyDown(title(), held)).toBe(false)
+    expect(title()).toHaveFocus()
+
+    fireEvent.keyDown(title(), { key: 'Enter' })
+    expect(body()).toHaveFocus()
+    expect(fireEvent.keyDown(body(), held)).toBe(false)
+
+    write('안녕')
+    expect(fireEvent.keyDown(body(), held)).toBe(true)
+  })
+})
+
+describe('ComposeBox 스크린 리더', () => {
+  it.each([
+    ['나래에게 편지를 쓰는 중', MAIL],
+    ['게시물을 쓰는 중', BOARD],
+  ])('칸은 제목 `%s`로 이름을 갖는 영역이다', (name, draft) => {
+    renderBox(draft)
+    expect(screen.getByRole('region', { name })).toContainElement(body())
+  })
+
+  it('까닭만 라이브 영역이 읽고 줄 수와 안내는 읽지 않는다', () => {
+    renderBox(MAIL)
+    // 라이브 영역은 까닭이 생기기 전부터 있어야 읽힌다.
+    const status = screen.getByRole('status')
+    expect(status).toBeEmptyDOMElement()
+    for (const quiet of [count(), screen.getByText(MAIL_GUIDE)]) {
+      expect(quiet.closest('[role="status"], [role="alert"], [aria-live]')).toBeNull()
+    }
+
+    write(lines(41).join('\n'))
+    expect(screen.getByRole('status')).toBe(status)
+    expect(status).toHaveTextContent(/^40줄까지 쓸 수 있습니다\.$/)
+
+    write('안녕')
+    expect(status).toBeEmptyDOMElement()
+    expect(screen.getByText(MAIL_GUIDE)).toBeVisible()
   })
 })
