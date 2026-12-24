@@ -7,6 +7,7 @@ import {
   MAIL_MAX_LINES,
   legacyBytesSchema,
 } from 'shared'
+import { readLimit, READ_TIMEOUT_MS } from './readLimit.js'
 
 const COLLECTION_NAME = 'mails'
 
@@ -77,6 +78,7 @@ export class MailRepository {
   constructor(
     private readonly db: Db,
     private readonly newId: () => string = () => new ObjectId().toHexString(),
+    private readonly readTimeoutMs: number = READ_TIMEOUT_MS,
   ) {}
 
   private get collection(): Collection<MailLetterDoc> {
@@ -105,7 +107,7 @@ export class MailRepository {
   /** 받는 사람의 편지를 보낸 시각·`_id` 오름차순으로 최대 MAILBOX_READ_LIMIT통 돌려준다. */
   async listForRecipient(recipientId: string): Promise<MailLetter[]> {
     const docs = await this.collection
-      .find(this.filterFor(recipientId))
+      .find(this.filterFor(recipientId), readLimit(this.readTimeoutMs))
       .sort({ sentAt: 1, _id: 1 })
       .limit(MAILBOX_READ_LIMIT)
       .toArray()
@@ -125,6 +127,7 @@ export class MailRepository {
   async hasLetters(recipientId: string): Promise<boolean> {
     const doc = await this.collection.findOne(this.filterFor(recipientId), {
       projection: { _id: 1 },
+      ...readLimit(this.readTimeoutMs),
     })
     return doc !== null
   }
@@ -137,21 +140,28 @@ export class MailRepository {
     const doc = await this.collection.findOne(this.filterFor(recipientId), {
       sort: { sentAt: -1, _id: -1 },
       projection: { sentAt: 1 },
+      ...readLimit(this.readTimeoutMs),
     })
     return doc === null ? null : latestSentAtSchema.parse(doc.sentAt).getTime()
   }
 
   /** 받는 사람의 편지 수. */
   async countForRecipient(recipientId: string): Promise<number> {
-    return this.collection.countDocuments(this.filterFor(recipientId))
+    return this.collection.countDocuments(
+      this.filterFor(recipientId),
+      readLimit(this.readTimeoutMs),
+    )
   }
 
   /** 한 보낸이가 그 받는 사람 앞에 보낸 편지 수. */
   async countFromSender(recipientId: string, senderId: string): Promise<number> {
-    return this.collection.countDocuments({
-      ...this.filterFor(recipientId),
-      senderId: characterIdSchema.parse(senderId),
-    })
+    return this.collection.countDocuments(
+      {
+        ...this.filterFor(recipientId),
+        senderId: characterIdSchema.parse(senderId),
+      },
+      readLimit(this.readTimeoutMs),
+    )
   }
 
   /** 받는 사람의 편지를 모두 지운다. 0통이어도 성공한다. */

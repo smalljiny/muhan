@@ -10,6 +10,7 @@ import {
   CHARACTER_NAME_MAX,
   legacyBytesSchema,
 } from 'shared'
+import { readLimit, READ_TIMEOUT_MS } from './readLimit.js'
 
 const POSTS_COLLECTION = 'boardPosts'
 const COUNTERS_COLLECTION = 'boardCounters'
@@ -119,7 +120,10 @@ const TOGGLE_DELETED_PIPELINE = [
  * 필터 인자 `board`·`number`는 DB 호출 전에 정수·범위를 검증해 operator 객체가 필터로 가지 않는다.
  */
 export class BoardRepository {
-  constructor(private readonly db: Db) {}
+  constructor(
+    private readonly db: Db,
+    private readonly readTimeoutMs: number = READ_TIMEOUT_MS,
+  ) {}
 
   private get posts(): Collection<BoardPostDoc> {
     return this.db.collection<BoardPostDoc>(POSTS_COLLECTION)
@@ -174,13 +178,20 @@ export class BoardRepository {
     const filter: Filter<BoardPostDoc> = includeDeleted
       ? { board: validBoard }
       : { board: validBoard, readnum: { $gte: 0 } }
-    const docs = await this.posts.find(filter).sort({ number: -1 }).limit(limit).toArray()
+    const docs = await this.posts
+      .find(filter, readLimit(this.readTimeoutMs))
+      .sort({ number: -1 })
+      .limit(limit)
+      .toArray()
     return docs.map(toPost)
   }
 
   /** 글 하나를 찾는다. 없으면 null. */
   async findPost(board: number, number: number): Promise<BoardPost | null> {
-    const doc = await this.posts.findOne(this.postFilter(board, number))
+    const doc = await this.posts.findOne(
+      this.postFilter(board, number),
+      readLimit(this.readTimeoutMs),
+    )
     return doc === null ? null : toPost(doc)
   }
 
