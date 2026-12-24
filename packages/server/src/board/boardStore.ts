@@ -20,10 +20,10 @@ export type BoardPostInput = BoardPostInsert
 export type StoredBoardPost = BoardPost
 
 /** 목록 조회 옵션. */
-export type BoardListQuery = BoardListOptions
+type BoardListQuery = BoardListOptions
 
 /** 조회수 갱신 옵션. */
-export type BoardReadQuery = BoardReadOptions
+type BoardReadQuery = BoardReadOptions
 
 /** 게시판 흐름이 쓰는 저장소 계약. 모든 메서드는 저장소 오류를 그대로 throw한다. */
 export interface BoardStore {
