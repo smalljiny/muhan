@@ -126,7 +126,11 @@ describe('gameLogItems 탭과 채널', () => {
   })
 
   it('방이 아닌 모든 타입은 전체 탭에서 한 줄이나 표 하나다', () => {
-    const tables: readonly ServerEvent['type'][] = ['shop:list', 'board:article']
+    const tables: readonly ServerEvent['type'][] = [
+      'shop:list',
+      'board:article',
+      'character:options',
+    ]
     const others = SERVER_EVENT_TYPES.filter((type) => type !== 'world:room')
     const all = logged(others.map((type) => S[type]))
     expect(shapes(all)).toEqual(

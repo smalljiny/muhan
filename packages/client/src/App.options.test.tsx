@@ -66,28 +66,6 @@ describe('App 도망수치 설정 폼', () => {
     })
   })
 
-  it('logs character:options with its alignment spaces preserved', () => {
-    const { socket } = renderInRoom()
-
-    emit(socket, {
-      type: 'character:options',
-      wimpy: 30,
-      familyRecall: false,
-      tells: true,
-      broadcast: true,
-      cheer: true,
-    })
-
-    const log = screen.getByRole('log', { name: '기록' })
-    const code = Array.from(log.querySelectorAll('code')).find((el) =>
-      el.textContent?.startsWith('현재 설정 상태:'),
-    )
-    expect(code?.textContent).toBe(
-      '현재 설정 상태:\n  이야기듣기:  설정 \n  잡담듣기  :  설정 \n  환호듣기  :  설정 \n  도망수치  : 30    \n  패거리귀환: 미설정',
-    )
-    expect(code).toHaveStyle({ whiteSpace: 'pre-wrap' })
-  })
-
   it('keeps 안녕히 가십시요! in the log after session:farewell and the socket close', () => {
     const { socket } = renderInRoom()
 

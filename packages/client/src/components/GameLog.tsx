@@ -20,7 +20,8 @@
 // - 첫 마운트는 거리와 상관없이 바닥으로 내린다. 탭을 바꾸면 스크롤 칸을 새로 마운트해 바닥에서 시작하고,
 //   바뀐 줄 전부가 새로 온 줄로 읽히지 않게 한다.
 // - 표에서 명령을 보내는 버튼을 누르면 거리와 상관없이 먼저 바닥으로 내린다. 이어서 붙는 명령 줄과 결과는 위 규칙으로
-//   따라간다. 입력줄만 채우는 품목의 줄과 듣지 않는 다른 방의 표는 이어 붙는 것이 없어 내리지 않는다.
+//   따라간다. 입력줄만 채우는 줄과 듣지 않는 표는 이어 붙는 것이 없어 내리지 않는다.
+//   설정을 켜고 끄는 줄도 먼저 내리지 않는다. 바뀐 값이 누른 자리에 보인다. 바닥 근처였으면 붙는 줄을 위 규칙대로 따라간다.
 import {
   Component,
   createRef,
@@ -32,6 +33,7 @@ import {
 } from 'react'
 import type { ReactNode, RefObject } from 'react'
 
+import type { OptionsState } from '../transport/optionsState'
 import type { LoggedCommand, LoggedEvent } from '../transport/wsClient'
 import { CommandRow } from './CommandRow'
 import styles from './GameLog.module.css'
@@ -55,7 +57,7 @@ const TABS: readonly { readonly id: LogTab; readonly label: string }[] = [
 const NO_COMMANDS: readonly LoggedCommand[] = []
 const NO_HIDDEN_CHANNELS: ReadonlySet<ChatStreamChannel> = new Set()
 
-const IGNORE_PICK = () => undefined
+const IGNORE = () => undefined
 
 // 렌더마다 새 객체를 만들지 않게 모듈 상수로 둔다.
 const NO_SCROLL_ANCHORING = { overflowAnchor: 'none' } as const
@@ -69,13 +71,17 @@ export interface GameLogProps {
   selfCharacterId?: string | null
   /** 지금 가진 돈. 능력치를 아직 받지 않았으면 null이다. */
   gold?: number | null
-  /** 표의 버튼이 고른 글을 친 것처럼 보낸다. 다른 방에서 받은 표의 버튼은 부르지 않는다. */
+  /** 표의 버튼이 고른 글을 친 것처럼 보낸다. 듣지 않는 표의 버튼은 부르지 않는다. */
   onRun?: (text: string) => void
   /** 품목 표에서 고른 상품. */
   picked?: PickedProduct | null
   /** 지금 방에서 받은 품목 표에서 상품을 골랐다. 표를 메모하므로 참조가 바뀌지 않아야 한다. */
   onPick?: (product: PickedProduct) => void
-  /** 미연결 시 송신 차단. 고르기만 하는 품목의 줄은 막지 않는다. */
+  /** 지금의 설정. 모르면 null이고, 설정 표가 듣지 않는다. */
+  options?: OptionsState | null
+  /** 설정 표의 도망수치를 눌러 입력줄에 부름말을 채운다. 표를 메모하므로 참조가 바뀌지 않아야 한다. */
+  onFill?: (callWord: string) => void
+  /** 미연결 시 송신 차단. 입력줄만 채우는 줄은 막지 않는다. */
   disabled?: boolean
   /** 글을 쓰는 중이면 표의 버튼을 모두 막는다. 이때 입력줄의 글은 명령이 아니라 쓰던 글의 한 줄이 된다. */
   composing?: boolean
@@ -202,26 +208,42 @@ function logRow(
     case 'table':
       return <LogTableView key={item.seq} item={item} {...tableContext} />
     case 'line':
-      return <GameLogRow key={item.seq} event={item.event} selfCharacterId={selfCharacterId} />
+      return (
+        <GameLogRow
+          key={item.seq}
+          event={item.event}
+          selfCharacterId={selfCharacterId}
+          text={item.text}
+        />
+      )
   }
 }
 
-/** 로그를 바닥으로 내린 뒤 고른 글을 보내는 콜백. 표를 메모하므로 참조를 유지하고, 렌더마다 새로 올 수 있는 onRun은 ref로 읽는다. */
-function useRunFromTable(
+interface TableRunners {
+  /** 로그를 바닥으로 내린 뒤 보낸다. */
+  readonly runFromTable: (text: string) => void
+  /** 로그를 그대로 두고 보낸다. */
+  readonly runInPlace: (text: string) => void
+}
+
+/** 표에서 고른 글을 보내는 콜백. 표를 메모하므로 참조를 유지하고, 렌더마다 새로 올 수 있는 onRun은 ref로 읽는다. */
+function useTableRunners(
   scrollerRef: RefObject<GameLogScroller | null>,
   onRun: GameLogProps['onRun'],
-): (text: string) => void {
+): TableRunners {
   const onRunRef = useRef(onRun)
   useLayoutEffect(() => {
     onRunRef.current = onRun
   }, [onRun])
-  return useCallback(
+  const runInPlace = useCallback((text: string) => onRunRef.current?.(text), [])
+  const runFromTable = useCallback(
     (text: string) => {
       scrollerRef.current?.scrollToBottom()
-      onRunRef.current?.(text)
+      runInPlace(text)
     },
-    [scrollerRef],
+    [scrollerRef, runInPlace],
   )
+  return { runFromTable, runInPlace }
 }
 
 export function GameLog({
@@ -232,13 +254,15 @@ export function GameLog({
   gold = null,
   onRun,
   picked = null,
-  onPick = IGNORE_PICK,
+  onPick = IGNORE,
+  options = null,
+  onFill = IGNORE,
   disabled = false,
   composing = false,
 }: GameLogProps) {
   const [tab, setTab] = useState<LogTab>('all')
   const scrollerRef = useRef<GameLogScroller>(null)
-  const runFromTable = useRunFromTable(scrollerRef, onRun)
+  const { runFromTable, runInPlace } = useTableRunners(scrollerRef, onRun)
   const tableContext: LogTableViewContext = {
     gold,
     onRun: runFromTable,
@@ -246,6 +270,9 @@ export function GameLog({
     composing,
     picked,
     onPick,
+    options,
+    onRunInPlace: runInPlace,
+    onFill,
   }
   const items = useMemo(
     () => gameLogItems(events, { tab, hidden, selfCharacterId }, commands),

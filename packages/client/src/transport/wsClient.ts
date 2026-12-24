@@ -13,6 +13,7 @@
 // sticky 오류(unauthorized·forbidden)는 새 transient 오류로 덮어쓰지 않고 dismissError()로만 지운다.
 // holdNotice로 건 알림은 transient처럼 새 오류로 바뀌지만 성공 이벤트로는 남고, session:entered·resumed나
 // clearHeldNotice()·dismissError()로 지운다.
+// 본인 설정(options)과 설정 목록을 로그에 그리는 방법은 이벤트를 기록할 때 함께 정한다(optionsState.ts).
 // 줄임말 표(aliases)는 진입·재개 때 비운 뒤 alias:list{sync}로 다시 받고, alias:table마다 통째로 교체된다.
 // 명령 기록(commands)은 logCommand가 적은 글이다. 보내지 않고 로그에만 남기며, 이벤트와 같은 번호를 이어 써 순서를 잇는다.
 // 로그 상한: events와 commands는 seq를 매긴 최근 EVENT_LOG_LIMIT건씩, errors는 최근 TRANSPORT_ERROR_LIMIT건만 유지한다.
@@ -33,6 +34,12 @@ import { aliasesFromTable } from './aliasState.js'
 import { appendBounded } from './appendBounded.js'
 import { clearsLastErrorOn, isStickyError, type LastError } from './errorLifetime.js'
 import { insertAt, removeById, replaceById, type InventoryState } from './inventoryState.js'
+import {
+  nextOptions,
+  optionsDisplayOf,
+  type OptionsDisplay,
+  type OptionsState,
+} from './optionsState.js'
 import { applyPresence } from './presence.js'
 
 /** 스냅샷 events와 commands가 저마다 유지하는 최근 건수 상한. */
@@ -65,6 +72,8 @@ export interface LoggedEvent {
    * 받은 방이 처음이거나 다른 이벤트면 없다.
    */
   readonly previousRoom?: Pick<RoomState, 'roomId' | 'obscured'>
+  /** character:options를 그리는 방법. 앞의 이벤트가 상한으로 빠져도 이미 그린 것이 바뀌지 않게 받을 때 정한다. */
+  readonly optionsDisplay?: OptionsDisplay
 }
 
 /** 로그에 남긴 내 명령. seq는 LoggedEvent와 같은 번호를 이어 써서 번호 순서가 곧 로그의 순서다. */
@@ -191,6 +200,11 @@ export interface WsClientSnapshot {
    */
   inventory: InventoryState | null
   /**
+   * 본인의 지금 설정. 모르면 null이다. character:options가 통째로 바꾸고, character:optionCleared는 아는 값만 고친다.
+   * 다른 캐릭터일 수 있는 session:entered에서 비우고 session:resumed에서는 둔다.
+   */
+  options: OptionsState | null
+  /**
    * 본인 줄임말 표(등록 순서). 처음에는 []이고, session:entered·resumed 때 []로 비운 뒤 alias:list{sync}를 보내며,
    * alias:table(sync·list·set·deleted) 수신마다 entries의 새 배열로 통째로 교체된다. 다른 캐릭터 표가 남지 않는다.
    */
@@ -236,6 +250,7 @@ export class WsClient {
     room: null,
     stats: null,
     inventory: null,
+    options: null,
     aliases: [],
   }
 
@@ -647,19 +662,30 @@ export class WsClient {
     this.notify()
   }
 
-  private recordEvent(event: ServerEvent): void {
-    const { room, events, commands } = this.snapshot
+  /** 받기 직전의 상태로만 알 수 있는 것을 이벤트에 붙인다. */
+  private loggedEvent(event: ServerEvent): LoggedEvent {
+    const { room, events, options } = this.snapshot
     const seq = this.nextSeq++
-    const logged: LoggedEvent =
-      event.type === 'world:room' && room !== null
-        ? { seq, event, previousRoom: { roomId: room.roomId, obscured: room.obscured } }
-        : { seq, event }
+    if (event.type === 'world:room' && room !== null) {
+      return { seq, event, previousRoom: { roomId: room.roomId, obscured: room.obscured } }
+    }
+    if (event.type === 'character:options') {
+      return { seq, event, optionsDisplay: optionsDisplayOf(events.at(-1)?.event, options, event) }
+    }
+    return { seq, event }
+  }
+
+  /** 이벤트를 로그에 적는다. 설정은 로그의 한 줄과 표의 값이 어긋난 채 그려지지 않게 같은 스냅샷에서 바꾼다. */
+  private recordEvent(event: ServerEvent): void {
+    const { events, commands, options } = this.snapshot
+    const logged = this.loggedEvent(event)
     const nextEvents = appendBounded(events, logged, EVENT_LOG_LIMIT)
     const dropped = events.length === EVENT_LOG_LIMIT
     this.snapshot = {
       ...this.snapshot,
       events: nextEvents,
-      commands: dropped ? commandsFrom(commands, nextEvents[0]?.seq ?? seq) : commands,
+      commands: dropped ? commandsFrom(commands, nextEvents[0]?.seq ?? logged.seq) : commands,
+      options: nextOptions(options, event),
     }
     this.notify()
   }

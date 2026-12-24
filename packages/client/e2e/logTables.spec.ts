@@ -57,6 +57,16 @@ const ENTRY: readonly ServerEvent[] = [
   ...TABLES,
 ]
 
+/** 세 표를 받은 뒤에 따로 보내는 설정 목록. 켜진 값과 꺼진 값, 수가 함께 있다. */
+const OPTIONS: ServerEvent = {
+  type: 'character:options',
+  tells: true,
+  broadcast: false,
+  cheer: true,
+  wimpy: 1_234_567_890,
+  familyRecall: false,
+}
+
 interface FakeServer {
   /** 클라이언트가 보낸 프레임. */
   readonly frames: readonly unknown[]
@@ -187,4 +197,61 @@ test('고른 줄과 다른 방의 표는 글자색이 바뀐다', async ({ page 
     'color',
     await tokenColor(page, '--color-button-disabled-text'),
   )
+})
+
+const optionsTable = (page: Page) => gameLog(page).getByRole('region', { name: '현재 설정 상태' })
+
+test('좁은 화면: 설정의 줄이 손가락으로 누를 만큼 높고 가로로 넘치지 않는다', async ({ page }) => {
+  const { send } = await serveTables(page)
+  await page.setViewportSize(PHONE)
+  await page.goto('/')
+  await expect(tables(page)).toHaveCount(3)
+  send(OPTIONS)
+  const rows = optionsTable(page).getByRole('button')
+  await expect(rows).toHaveCount(5)
+
+  const heights = await rows.evaluateAll((all) =>
+    all.map((it) => it.getBoundingClientRect().height),
+  )
+
+  expect(Math.min(...heights)).toBeGreaterThanOrEqual(MIN_TOUCH_HEIGHT)
+  expect(await overflowOf(optionsTable(page))).toEqual([0])
+  for (const escaped of await escapeOf(optionsTable(page))) expect(escaped).toBeLessThanOrEqual(0)
+})
+
+test('설정의 값은 켜짐과 꺼짐의 색이 다르고, 못 쓰거나 듣지 않으면 줄이 모두 흐리다', async ({
+  page,
+}) => {
+  const { send } = await serveTables(page)
+  await page.goto('/')
+  await expect(tables(page)).toHaveCount(3)
+  send(OPTIONS)
+  const row = (name: string) =>
+    optionsTable(page).getByRole('button', { name: new RegExp(`^${name} `) })
+  const cells = (name: string) => row(name).locator('span')
+  const positive = await tokenColor(page, '--color-positive')
+  const muted = await tokenColor(page, '--color-text-muted')
+  const disabled = await tokenColor(page, '--color-button-disabled-text')
+  const names = ['이야기듣기', '잡담듣기', '환호듣기', '도망수치', '패거리귀환']
+  const expectFaded = async () => {
+    for (const name of names) {
+      for (const cell of await cells(name).all()) await expect(cell).toHaveCSS('color', disabled)
+    }
+  }
+
+  for (const name of ['이야기듣기', '환호듣기', '도망수치']) {
+    await expect(cells(name).last()).toHaveCSS('color', positive)
+  }
+  for (const name of ['잡담듣기', '패거리귀환']) {
+    await expect(cells(name).last()).toHaveCSS('color', muted)
+  }
+
+  send({ type: 'board:composing' })
+  await expect(row('도망수치')).toBeDisabled()
+  await expectFaded()
+
+  send({ type: 'session:entered', characterId: 'c2' })
+  await expect(row('도망수치')).toHaveAttribute('aria-disabled', 'true')
+  await expect(row('도망수치')).not.toHaveAttribute('disabled')
+  await expectFaded()
 })

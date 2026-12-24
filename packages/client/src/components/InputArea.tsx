@@ -1,6 +1,7 @@
 // 로그 아래의 입력 영역 — 추천 버튼, 명령 입력란, 접어 둔 추가 입력.
 // 좁은 화면에서는 맨 위에 출구 줄, 맨 아래에 패널을 여는 버튼이 더 온다.
 // 로그의 품목 표에서 상품을 고르면 그 부름말을 채우고 `사`만 추천한다. 채운 줄에서 벗어나면 고른 것을 푼다.
+// 설정 표의 도망수치를 누르면 이름 버튼처럼 그 이름을 채운다.
 // 추가 입력에는 주문·설정 폼과 채널 표시가 있다. 접혀 있어도 마운트돼 있어 쓰던 글이 남는다.
 // 결과는 로그에, 거부는 오류 배너에 보인다. 방이 없어도 명령은 보낼 수 있어 그대로 그린다.
 import { useMemo, useState, type ReactNode } from 'react'
@@ -33,6 +34,11 @@ export interface CommandLineProps extends Omit<
   composing?: boolean
 }
 
+/** 표에서 입력줄에 부름말을 채우라는 요청. 누를 때마다 새 객체라 같은 줄을 다시 누른 것도 가린다. */
+export interface FillRequest {
+  readonly callWord: string
+}
+
 export interface InputAreaProps {
   room: RoomState | null
   inventory: InventoryState | null
@@ -40,10 +46,12 @@ export interface InputAreaProps {
   actions: GameActions
   commandLine: CommandLineProps
   channelFilter: ChannelFilterState
-  /** 품목 표에서 고른 상품. 새 객체가 올 때마다 입력줄을 그 부름말로 채운다. */
+  /** 품목 표에서 고른 상품. 있으면 그 상품을 사는 글만 추천한다. */
   picked: PickedProduct | null
   /** 입력줄이 고른 상품에서 벗어났다. */
   onUnpick: () => void
+  /** 표에서 채우라고 한 말. 새 객체가 올 때마다 입력줄을 채운다. 고른 상품은 요청하는 쪽이 맞춘다. */
+  fillRequest: FillRequest | null
   /** 미연결 시 송신 차단. 로컬 표시 설정인 채널 표시는 막지 않는다. */
   disabled: boolean
   /** 영역 안의 무엇이든 초점을 받으면 부른다. */
@@ -55,15 +63,15 @@ export interface InputAreaProps {
 }
 
 /**
- * 입력줄의 글과 채우기. 이름 버튼이나 고른 상품이 줄을 채우고, 그 밖에 줄을 바꾸는 길은 모두 changeLine을 지나 고른
+ * 입력줄의 글과 채우기. 이름 버튼이나 표의 줄이 줄을 채우고, 그 밖에 줄을 바꾸는 길은 모두 changeLine을 지나 고른
  * 상품을 푼다. filled는 채운 뒤 고치지 않은 줄인지다.
  */
-function useInputLine(picked: PickedProduct | null, onUnpick: () => void) {
+function useInputLine(fillRequest: FillRequest | null, onUnpick: () => void) {
   const [line, setLine] = useState(() => typedLine(''))
-  // 이름 버튼이나 품목의 줄이 채운 줄. 고치면 line이 새 객체가 되어 달라진다.
+  // 이름 버튼이나 표의 줄이 채운 줄. 고치면 line이 새 객체가 되어 달라진다.
   const [filledLine, setFilledLine] = useState<InputLine | null>(null)
   const [focusRequest, setFocusRequest] = useState(0)
-  const [lastPicked, setLastPicked] = useState<PickedProduct | null>(null)
+  const [lastFillRequest, setLastFillRequest] = useState<FillRequest | null>(null)
   const focusInput = () => setFocusRequest((count) => count + 1)
 
   function putFilled(next: string): void {
@@ -74,9 +82,9 @@ function useInputLine(picked: PickedProduct | null, onUnpick: () => void) {
   }
 
   // 고른 표시와 채운 줄이 한 번에 그려지게, 효과가 아니라 렌더 중에 맞춘다.
-  if (picked !== lastPicked) {
-    setLastPicked(picked)
-    if (picked !== null) putFilled(`${picked.callWord} `)
+  if (fillRequest !== lastFillRequest) {
+    setLastFillRequest(fillRequest)
+    if (fillRequest !== null) putFilled(`${fillRequest.callWord} `)
   }
 
   function changeLine(next: InputLine): void {
@@ -97,6 +105,7 @@ export function InputArea({
   inventory,
   picked,
   onUnpick,
+  fillRequest,
   disabled,
   onFocus,
   narrow,
@@ -106,7 +115,7 @@ export function InputArea({
 }: InputAreaProps) {
   const { actions, room, selfCharacterId } = extra
   const { line, filled, focusRequest, focusInput, changeLine, fill } = useInputLine(
-    picked,
+    fillRequest,
     onUnpick,
   )
   const { text } = line

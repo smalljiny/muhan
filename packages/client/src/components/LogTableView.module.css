@@ -52,6 +52,11 @@
   grid-template-columns: minmax(0, 1fr) auto fit-content(30%);
 }
 
+/* 이름과 값의 칸은 제 글만큼, 설명이 나머지를 쓴다. */
+.options {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
 /* 줄마다 목록의 칸을 이어받아, 글자 길이가 달라도 칸이 맞는다. */
 .item,
 .row {
@@ -98,6 +103,28 @@
 .price {
   color: var(--color-action);
   text-align: right;
+}
+
+/* 설정의 설명과 값. */
+.description {
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+  text-align: right;
+  word-break: keep-all;
+}
+
+.value {
+  text-align: right;
+}
+
+.on {
+  color: var(--color-positive);
+}
+
+.off {
+  color: var(--color-text-muted);
 }
 
 /* 살 수 없는 상품과 지운 글. */
@@ -173,8 +200,15 @@
   }
 
   .meta,
-  .price {
+  .price,
+  .value {
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+
+  /* 설명과 값은 이름 아래 한 줄의 양 끝에 둔다. */
+  .description {
+    flex: 1;
+    text-align: left;
   }
 }

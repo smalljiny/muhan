@@ -136,7 +136,8 @@
 // character:stats(스탯 스냅샷)는 로그 줄을 쓰지 않는다 — null을 돌려준다. 값은 스탯 패널이 보여 준다
 // (inventory:snapshot{entry} 선례).
 // 채팅 발화·채널 결과 문구는 describeChatEvent.ts가 맡는다.
-// 계정 명령 결과·설정 목록 문구(설정 목록·설정/해제 결과·작별·저장 완료)는 describeAccountEvent.ts가 맡는다.
+// character:options(설정 목록)도 null이다. 표와 바뀐 것만 적은 줄은 gameLogRows.ts와 logTable.ts가 만든다.
+// 계정 명령 결과 문구(설정/해제 결과·작별·저장 완료)는 describeAccountEvent.ts가 맡는다.
 import { withJosa } from 'shared/naming'
 import {
   type DebuffEffectKind,
@@ -251,7 +252,7 @@ export function describeEvent(
     if (event.obscured !== undefined) return obscuredRoomLines(event.obscured).join('\n')
     return `${event.name} (#${event.roomId})`
   }
-  if (event.type === 'character:stats') {
+  if (event.type === 'character:stats' || event.type === 'character:options') {
     return null
   }
   const systemText = describeSystemEvent(event)
