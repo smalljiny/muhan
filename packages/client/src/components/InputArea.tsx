@@ -2,7 +2,7 @@
 // 좁은 화면에서는 맨 위에 출구 줄, 맨 아래에 패널을 여는 버튼이 더 온다.
 // 로그의 품목 표에서 상품을 고르면 그 부름말을 채우고 `사`만 추천한다. 채운 줄에서 벗어나면 고른 것을 푼다.
 // 설정 표의 도망수치를 누르면 이름 버튼처럼 그 이름을 채운다.
-// 추가 입력에는 주문·설정 폼과 채널 표시가 있다. 접혀 있어도 마운트돼 있어 쓰던 글이 남는다.
+// 추가 입력에는 주문 폼과 채널 표시가 있다. 접혀 있어도 마운트돼 있어 쓰던 글이 남는다.
 // 결과는 로그에, 거부는 오류 배너에 보인다. 방이 없어도 명령은 보낼 수 있어 그대로 그린다.
 import { useMemo, useState, type ReactNode } from 'react'
 
@@ -16,7 +16,6 @@ import { ChannelFilter } from './ChannelFilter'
 import { CommandInput, type CommandInputProps } from './CommandInput'
 import styles from './InputArea.module.css'
 import type { PickedProduct } from './logTable'
-import { OptionsForm } from './OptionsForm'
 import { SuggestionBar } from './SuggestionBar'
 import type { ChannelFilterState } from './useChannelFilter'
 
@@ -182,7 +181,6 @@ function ExtraInputs({
           onCast={actions.cast}
           disabled={disabled}
         />
-        <OptionsForm onSet={actions.setWimpy} onClear={actions.clearWimpy} disabled={disabled} />
         <ChannelFilter hidden={channelFilter.hidden} onToggle={channelFilter.toggle} />
       </div>
     </details>

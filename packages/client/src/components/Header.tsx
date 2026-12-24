@@ -1,16 +1,20 @@
-// 모든 단계가 함께 쓰는 머리글. 로고, 지금 있는 방의 이름, 연결 상태를 보인다. 좁은 화면에서는 방 이름을 뺀다.
+// 모든 단계가 함께 쓰는 머리글. 로고, 지금 있는 방의 이름, 연결 상태, `설정` 버튼을 보인다. 좁은 화면에서는
+// 방 이름과 `설정` 버튼을 뺀다.
 import logoUrl from '../assets/logo.svg'
 import type { ConnectionStatus as ConnectionStatusValue, RoomState } from '../transport/wsClient'
 import { ConnectionStatus } from './ConnectionStatus'
 import styles from './Header.module.css'
 import { UNNAMED_ROOM } from './roomFallbackText'
 import { useNarrowViewport } from './useNarrowViewport'
+import type { OptionsButtonProps } from './useOptionsButton'
 
 export interface HeaderProps {
   /** 지금 있는 방. 진입 전이거나 아직 받지 못했으면 null이다. */
   room: RoomState | null
   status: ConnectionStatusValue
   onReconnect: () => void
+  /** 진입한 뒤 넓은 화면에서만 준다. */
+  optionsButton?: OptionsButtonProps | null
 }
 
 /** 방이 없거나 가려져 있으면 이름을 보이지 않는다. */
@@ -19,7 +23,7 @@ function visibleRoomName(room: RoomState | null): string | null {
   return room.name === '' ? UNNAMED_ROOM : room.name
 }
 
-export function Header({ room, status, onReconnect }: HeaderProps) {
+export function Header({ room, status, onReconnect, optionsButton = null }: HeaderProps) {
   const narrow = useNarrowViewport()
   const roomName = narrow ? null : visibleRoomName(room)
   return (
@@ -29,6 +33,11 @@ export function Header({ room, status, onReconnect }: HeaderProps) {
       </h1>
       {roomName !== null && <span className={styles.roomName}>{roomName}</span>}
       <ConnectionStatus status={status} onReconnect={onReconnect} />
+      {optionsButton !== null && (
+        <button type="button" {...optionsButton}>
+          설정
+        </button>
+      )}
     </header>
   )
 }

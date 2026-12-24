@@ -9,8 +9,9 @@ import { makeStats, statsEvent } from '../src/test/statsFixtures.testutil'
 // 상점과 게시판이 있는 방까지 걸어가지 않도록 게임 소켓을 가짜 서버로 바꾼다. 그래서 다른 스펙과 달리 compose 스택과
 // dev 로그인이 없어도 된다.
 
-/** 휴대폰과, 두 패널이 함께 보이는 가장 좁은 쪽의 넓은 배치. */
+/** 휴대폰과 넓은 화면, 그리고 두 패널이 함께 보이는 가장 좁은 쪽의 넓은 배치. */
 const PHONE = { width: 390, height: 844 }
+const DESKTOP = { width: 1440, height: 900 }
 const NARROW_DESKTOP = { width: 1100, height: 800 }
 const MIN_TOUCH_HEIGHT = 44
 
@@ -254,4 +255,52 @@ test('설정의 값은 켜짐과 꺼짐의 색이 다르고, 못 쓰거나 듣�
   await expect(row('도망수치')).toHaveAttribute('aria-disabled', 'true')
   await expect(row('도망수치')).not.toHaveAttribute('disabled')
   await expectFaded()
+})
+
+const optionsButton = (scope: Page | Locator) =>
+  scope.getByRole('button', { name: '설정', exact: true })
+
+for (const [name, viewport, area] of [
+  ['넓은 화면', DESKTOP, 'header'],
+  ['좁은 화면', PHONE, 'main'],
+] as const) {
+  test(`${name}: 설정 버튼을 누르면 로그의 바닥에 설정 표가 보인다`, async ({ page }) => {
+    const { frames, send } = await serveTables(page)
+    await page.setViewportSize(viewport)
+    await page.goto('/')
+    await expect(tables(page)).toHaveCount(3)
+    const button = optionsButton(page)
+    await expect(button).toHaveCount(1)
+    await expect(optionsButton(page.locator(area))).toBeVisible()
+    await page.getByRole('button', { name: '전투', exact: true }).click()
+
+    await button.click()
+    await expect.poll(() => frames).toContainEqual({ type: 'character:setOption' })
+    send(OPTIONS)
+
+    await expect(optionsTable(page).getByRole('button').last()).toBeInViewport({ ratio: 1 })
+    expect(await overflowOf(page.locator('html'))).toEqual([0])
+    const box = await button.boundingBox()
+    if (box === null) throw new Error('설정 버튼이 보이지 않는다')
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width)
+    if (viewport === PHONE) expect(box.height).toBeGreaterThanOrEqual(MIN_TOUCH_HEIGHT)
+  })
+}
+
+// 브라우저는 폭이 바뀐 것을 구독마다 따로 알려, 두 자리의 버튼이 다른 때에 바뀔 수 있다.
+test('폭이 바뀌면 설정 버튼의 초점이 새 자리의 버튼으로 간다', async ({ page }) => {
+  await serveTables(page)
+  await page.setViewportSize(DESKTOP)
+  await page.goto('/')
+  await expect(tables(page)).toHaveCount(3)
+  const buttonIn = (area: string) => optionsButton(page.locator(area))
+  await buttonIn('header').focus()
+
+  await page.setViewportSize(PHONE)
+  await expect(buttonIn('main')).toBeFocused()
+  await expect(buttonIn('header')).toHaveCount(0)
+
+  await page.setViewportSize(DESKTOP)
+  await expect(buttonIn('header')).toBeFocused()
+  await expect(buttonIn('main')).toHaveCount(0)
 })

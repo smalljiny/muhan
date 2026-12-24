@@ -22,16 +22,18 @@
 // - 표에서 명령을 보내는 버튼을 누르면 거리와 상관없이 먼저 바닥으로 내린다. 이어서 붙는 명령 줄과 결과는 위 규칙으로
 //   따라간다. 입력줄만 채우는 줄과 듣지 않는 표는 이어 붙는 것이 없어 내리지 않는다.
 //   설정을 켜고 끄는 줄도 먼저 내리지 않는다. 바뀐 값이 누른 자리에 보인다. 바닥 근처였으면 붙는 줄을 위 규칙대로 따라간다.
+// - 밖에서는 showLatest로 `전체` 탭의 바닥을 보인다. 표는 전체 탭에만 있어 `설정` 버튼이 쓴다.
 import {
   Component,
   createRef,
   useCallback,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react'
-import type { ReactNode, RefObject } from 'react'
+import type { ReactNode, Ref, RefObject } from 'react'
 
 import type { OptionsState } from '../transport/optionsState'
 import type { LoggedCommand, LoggedEvent } from '../transport/wsClient'
@@ -62,7 +64,14 @@ const IGNORE = () => undefined
 // 렌더마다 새 객체를 만들지 않게 모듈 상수로 둔다.
 const NO_SCROLL_ANCHORING = { overflowAnchor: 'none' } as const
 
+/** 로그 밖의 조작이 로그에 시키는 일. */
+export interface GameLogHandle {
+  /** `전체` 탭으로 바꾸고 바닥으로 내린다. */
+  readonly showLatest: () => void
+}
+
 export interface GameLogProps {
+  ref?: Ref<GameLogHandle>
   events: readonly LoggedEvent[]
   /** 로그에 남긴 내 명령. */
   commands?: readonly LoggedCommand[]
@@ -247,6 +256,7 @@ function useTableRunners(
 }
 
 export function GameLog({
+  ref,
   events,
   commands = NO_COMMANDS,
   hidden = NO_HIDDEN_CHANNELS,
@@ -262,6 +272,17 @@ export function GameLog({
 }: GameLogProps) {
   const [tab, setTab] = useState<LogTab>('all')
   const scrollerRef = useRef<GameLogScroller>(null)
+  useImperativeHandle(
+    ref,
+    () => ({
+      showLatest: () => {
+        // 탭이 바뀌면 스크롤 칸이 새로 마운트돼 바닥에서 시작한다. 내리는 것은 이미 `전체`일 때의 몫이다.
+        setTab('all')
+        scrollerRef.current?.scrollToBottom()
+      },
+    }),
+    [],
+  )
   const { runFromTable, runInPlace } = useTableRunners(scrollerRef, onRun)
   const tableContext: LogTableViewContext = {
     gold,

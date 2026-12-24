@@ -3,12 +3,12 @@
 // - 좁은 화면: 한 단이고 두 패널은 버튼으로 아래에서 연다. 요약, 출구 줄, 여는 버튼은 이때만 그린다.
 // 품목 표에서 고른 상품과 설정 표가 입력줄에 채울 말은 로그와 입력 영역이 함께 쓰므로 여기서 든다.
 // 폭이 바뀌어도 로그와 입력 영역은 같은 자리에 남아, 쓰던 글과 고른 탭이 사라지지 않는다.
-import { useCallback, useState } from 'react'
+import { useCallback, useState, type Ref } from 'react'
 
 import type { GameActions } from '../useGameActions'
 import type { RoomState, WsClientSnapshot } from '../transport/wsClient'
 import { ExitRow } from './ExitRow'
-import { GameLog } from './GameLog'
+import { GameLog, type GameLogHandle } from './GameLog'
 import styles from './GameScreen.module.css'
 import type { PickedProduct } from './logTable'
 import { InputArea, type CommandLineProps, type FillRequest } from './InputArea'
@@ -18,6 +18,7 @@ import { SelfPanel } from './SelfPanel'
 import { SidePanel } from './SidePanel'
 import type { ChannelFilterState } from './useChannelFilter'
 import { useNarrowViewport } from './useNarrowViewport'
+import type { OptionsButtonProps } from './useOptionsButton'
 import { usePanelSheet, type PanelSheet } from './usePanelSheet'
 import { VitalsSummary } from './VitalsSummary'
 
@@ -26,6 +27,9 @@ export interface GameScreenProps {
   actions: GameActions
   commandLine: CommandLineProps
   channelFilter: ChannelFilterState
+  logRef?: Ref<GameLogHandle>
+  /** 좁은 화면에서만 준다. */
+  optionsButton?: OptionsButtonProps | null
 }
 
 /** 품목 표에서 고른 상품. 다른 방의 상점에서는 같은 부름말이 다른 물건을 부를 수 있어, 방이 바뀌면 푼다. */
@@ -39,7 +43,14 @@ function usePickedProduct(roomId: number | null) {
   return [picked, setPicked] as const
 }
 
-export function GameScreen({ snapshot, actions, commandLine, channelFilter }: GameScreenProps) {
+export function GameScreen({
+  snapshot,
+  actions,
+  commandLine,
+  channelFilter,
+  logRef,
+  optionsButton = null,
+}: GameScreenProps) {
   const { room, stats, inventory, options, events, commands, session } = snapshot
   const selfCharacterId = session.characterId
   const narrow = useNarrowViewport()
@@ -79,6 +90,7 @@ export function GameScreen({ snapshot, actions, commandLine, channelFilter }: Ga
         {session.phase === 'resumed' && <p className={styles.resumed}>재접속됨</p>}
         {narrow && <VitalsSummary stats={stats} />}
         <GameLog
+          ref={logRef}
           events={events}
           commands={commands}
           hidden={channelFilter.hidden}
@@ -115,7 +127,15 @@ export function GameScreen({ snapshot, actions, commandLine, channelFilter }: Ga
               />
             )
           }
-          panelButtons={narrow && <PanelButtons openerProps={openerProps} />}
+          panelButtons={
+            narrow && (
+              <PanelButtons
+                openerProps={openerProps}
+                dismiss={dismiss}
+                optionsButton={optionsButton}
+              />
+            )
+          }
         />
       </main>
       <RoomSide

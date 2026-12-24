@@ -61,7 +61,7 @@ describe('interpretAccountCommand', () => {
   })
 
   it.each<[string, string]>([
-    // 도망수치 값이 int32 밖이거나 안전 정수 밖(토크나이저 ±Infinity)이면 폼과 같은 문구로 거부한다(OQ4).
+    // 도망수치 값이 int32 밖이거나 안전 정수 밖(토크나이저 ±Infinity)이면 `정수를 입력하세요.`로 거부한다(OQ4).
     ['도망수치 2147483648 설정', ENTER_INTEGER],
     ['도망수치 -2147483649 설정', ENTER_INTEGER],
     ['도망수치 99999999999999999999 설정', ENTER_INTEGER],

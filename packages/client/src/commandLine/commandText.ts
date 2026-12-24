@@ -45,6 +45,7 @@ export const PLAIN_COMMAND_TEXT = {
   flee: '도망',
   hide: '숨어',
   upDmg: '잠력격발',
+  options: '설정',
   clearWimpy: '도망수치 해제',
 } as const
 
@@ -176,7 +177,6 @@ export function castCommandText(
   return textOrWholeName('주문', target.names, target.index, spell)
 }
 
-/** 도망수치 설정 — 값이 없으면 값 없이 적는다. */
-export function setWimpyCommandText(value?: number): string {
-  return value === undefined ? '도망수치 설정' : `도망수치 ${String(value)} 설정`
+export function setWimpyCommandText(value: number): string {
+  return `도망수치 ${String(value)} 설정`
 }

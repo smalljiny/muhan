@@ -61,35 +61,36 @@ P-T 밖의 단언이 깨지거나, 이 계획에 없는 제품 코드를 고쳐�
 
 ## Story List
 
-### [ ] Story 1: 설정을 표로 그리고 누르면 바꾼다
+### [x] Story 1: 설정을 표로 그리고 누르면 바꾼다
 
 - **Type**: tdd
 - **Goal**: `설정`의 결과가 지금 값을 보이는 표이고(G1), 줄을 누르면 바뀌며(G2), 바뀐 것은 한 줄로 남는다(G3).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for the option state and the display rules
-  - [ ] T1.2 — Keep the current options and record the display kind on receipt
+  - [x] T1.1 — Write failing tests for the option state and the display rules
+  - [x] T1.2 — Keep the current options and record the display kind on receipt
     - 스펙 §3.1의 표와 §3.2의 순서를 따른다. 정한 것은 로그의 이벤트에 적는다.
-  - [ ] T1.3 — Render the options table with live values
+  - [x] T1.3 — Render the options table with live values
     - 스펙 §3.3. 지금 값이 null이면 받을 때의 값을 보이고 줄은 듣지 않는다.
-  - [ ] T1.4 — Drop character:options from the multiline event types
-  - [ ] T1.5 — Run toggles in place and fill the flee threshold name
+  - [x] T1.4 — Drop character:options from the multiline event types
+  - [x] T1.5 — Run toggles in place and fill the flee threshold name
     - 켜고 끄는 줄은 로그를 내리지 않는다. 도망수치는 이름 버튼과 같은 길로 채운다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다. 구현 전에도 통과하는 사례는 회귀 확인용이라고 구분해 적는다
-  - [ ] 스펙 §3.1 표의 행마다, 그리고 §3.2의 네 갈래마다 단언이 있다. `optionSet` 바로 뒤의 목록, 앞의 값을 모를 때, 여럿이 바뀐 때의 순서가 들어 있다
-  - [ ] 로그의 상한으로 앞의 이벤트가 빠져도 한 줄이 표로 바뀌지 않는다는 단언이 있다
-  - [ ] 표의 줄마다 누르면 보내는 명령(패거리귀환은 켜짐과 꺼짐 둘)과 `>` 줄, 누른 뒤 표의 값과 로그의 한 줄을 보는 앱 테스트가 있다
-  - [ ] `해제`로 목록 없이 바뀐 값이 이미 그린 모든 설정 표에 보인다는 단언이 있다
-  - [ ] 켜고 끄는 줄은 로그의 스크롤을 내리지 않고, 이어서 누른 클릭과 되풀이되는 Enter를 보내지 않는다는 단언이 있다
-  - [ ] 도망수치 줄은 프레임을 보내지 않고 입력줄에 채우며, 다시 누르면 다시 채운다는 단언이 있다. 추천에 `50 설정`과 `해제`가 나온다
-  - [ ] 다른 방으로 옮겨도 설정 표가 듣고, Tab이 가장 최근 설정 표에만 가며, 다른 종류의 표의 규칙은 그대로라는 단언이 있다
-  - [ ] 다른 캐릭터로 들어온 뒤 앞의 표가 받을 때의 값을 보이고 듣지 않는다는 단언이 있다
-  - [ ] 미연결과 글쓰기 중에 못 쓰는 줄이 스펙과 같다는 단언이 있다
-  - [ ] 값의 자리에 `aria-live="off"`가 있고, 설정 값이 바뀔 때 품목, 글 목록, 글의 표를 다시 그리지 않는다는 단언이 있다
-  - [ ] `MULTILINE_EVENT_TYPES`에 `character:options`가 없고, 바뀐 한 줄과 표가 이 목록 없이 그려진다
-  - [ ] `e2e/logTables.spec.ts`에 좁은 화면에서 설정 줄의 높이가 44px 이상이고 켜진 값과 꺼진 값의 글자색이 토큰과 같다는 단언이 있고 로컬에서 통과한다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다. 구현 전에도 통과하는 사례는 회귀 확인용이라고 구분해 적는다
+  - [x] 스펙 §3.1 표의 행마다, 그리고 §3.2의 네 갈래마다 단언이 있다. `optionSet` 바로 뒤의 목록, 앞의 값을 모를 때, 여럿이 바뀐 때의 순서가 들어 있다
+  - [x] 로그의 상한으로 앞의 이벤트가 빠져도 한 줄이 표로 바뀌지 않는다는 단언이 있다
+  - [x] 표의 줄마다 누르면 보내는 명령(패거리귀환은 켜짐과 꺼짐 둘)과 `>` 줄, 누른 뒤 표의 값과 로그의 한 줄을 보는 앱 테스트가 있다
+  - [x] `해제`로 목록 없이 바뀐 값이 이미 그린 모든 설정 표에 보인다는 단언이 있다
+  - [x] 켜고 끄는 줄은 로그의 스크롤을 내리지 않고, 이어서 누른 클릭과 되풀이되는 Enter를 보내지 않는다는 단언이 있다
+  - [x] 도망수치 줄은 프레임을 보내지 않고 입력줄에 채우며, 다시 누르면 다시 채운다는 단언이 있다. 추천에 `50 설정`과 `해제`가 나온다
+  - [x] 다른 방으로 옮겨도 설정 표가 듣고, Tab이 가장 최근 설정 표에만 가며, 다른 종류의 표의 규칙은 그대로라는 단언이 있다
+  - [x] 다른 캐릭터로 들어온 뒤 앞의 표가 받을 때의 값을 보이고 듣지 않는다는 단언이 있다
+  - [x] 미연결과 글쓰기 중에 못 쓰는 줄이 스펙과 같다는 단언이 있다
+  - [x] 값의 자리에 `aria-live="off"`가 있고, 설정 값이 바뀔 때 품목, 글 목록, 글의 표를 다시 그리지 않는다는 단언이 있다
+  - [x] `MULTILINE_EVENT_TYPES`에 `character:options`가 없고, 바뀐 한 줄과 표가 이 목록 없이 그려진다
+  - [x] `e2e/logTables.spec.ts`에 좁은 화면에서 설정 줄의 높이가 44px 이상이고 켜진 값과 꺼진 값의 글자색이 토큰과 같다는 단언이 있고 로컬에서 통과한다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 141e2251e4c6a803b3298433f87489cb242bc755
 - **Commit**: `feat(client): 설정을 로그 안의 표로 보이고 눌러서 바꾼다`
   ```
   Refs #459

@@ -3,6 +3,7 @@ import { useId, type KeyboardEvent, type MouseEvent, type ReactNode } from 'reac
 
 import type { LogTableEvent } from './logTable'
 import styles from './LogTableView.module.css'
+import { isRepeatedClick, preventHeldEnter } from './pressOnce'
 
 export interface TableButtonProps {
   /** 지금 방에서 받은 표인지. 아니면 버튼이 듣지 않는다. 설정 표는 방 대신 지금 값을 아는지를 넘긴다. */
@@ -60,16 +61,12 @@ interface CommandButtonProps extends TableButtonProps {
 
 /** 명령을 보내는 버튼. */
 export function CommandButton({ command, onRun, ...button }: CommandButtonProps) {
-  // 이어서 누른 click(2 이상)은 보내지 않는다. 앞 누름으로 로그가 내려간 뒤 그 자리로 온 버튼에 떨어지거나, 켠 설정을
+  // 이어서 누른 click은 보내지 않는다. 앞 누름으로 로그가 내려간 뒤 그 자리로 온 버튼에 떨어지거나, 켠 설정을
   // 도로 끌 수 있다.
   function press(event: MouseEvent): void {
-    if (event.detail <= 1) onRun(command)
+    if (!isRepeatedClick(event)) onRun(command)
   }
-  // 누른 뒤에도 초점이 남으므로, Enter를 누르고 있으면 브라우저가 click을 거듭 낸다.
-  function holdRepeat(event: KeyboardEvent): void {
-    if (event.repeat && event.key === 'Enter') event.preventDefault()
-  }
-  return <TableButton {...button} onPress={press} onKeyDown={holdRepeat} />
+  return <TableButton {...button} onPress={press} onKeyDown={preventHeldEnter} />
 }
 
 interface TableFrameProps {

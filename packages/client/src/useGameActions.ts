@@ -11,7 +11,6 @@ import {
   exitCommandText,
   ITEM_USE_VERBS,
   PLAIN_COMMAND_TEXT,
-  setWimpyCommandText,
   targetCommandText,
   type TargetVerb,
 } from './commandLine/commandText'
@@ -116,10 +115,6 @@ function createGameActions(client: WsClient) {
     flee: () => sendLogged(PLAIN_COMMAND_TEXT.flee, () => client.flee()),
     hide: () => sendLogged(PLAIN_COMMAND_TEXT.hide, () => client.hide()),
     upDmg: () => sendLogged(PLAIN_COMMAND_TEXT.upDmg, () => client.upDmg()),
-    // 폼이 다루는 설정은 도망수치뿐이다.
-    setWimpy: (value?: number) =>
-      sendLogged(setWimpyCommandText(value), () => client.setOption('wimpy', value)),
-    clearWimpy: () => sendLogged(PLAIN_COMMAND_TEXT.clearWimpy, () => client.clearOption('wimpy')),
     cast: (spell: string, target: CastTarget) =>
       sendLogged(castText(client, spell, target), () => client.cast(spell, target)),
   }
