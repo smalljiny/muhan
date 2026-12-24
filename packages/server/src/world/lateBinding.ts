@@ -2,7 +2,7 @@ import type { WorldTickSlot } from './worldClock.js'
 
 /**
  * 지연 바인딩 슬롯의 공통 부분 — 월드 런타임을 먼저 만들고, 나중에 조립된 처리기를 꽂는다(#404).
- * `*Binding.ts` 여섯이 이 파일 위에 서고, 각 파일에는 그 슬롯만의 내용을 적는다.
+ * 각 `*Binding.ts`가 이 파일 위에 서고, 그 슬롯만의 내용을 적는다.
  *
  * ## 왜 지연 바인딩인가
  * 월드 시계와 `createWorldRuntime`은 boot 시점에 만들어진다. 전투와 전송을 아는 처리기는 전송 함수가

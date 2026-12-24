@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { createLateBinding, createTickSlotBinding } from './lateBinding.js'
 
 /**
- * lateBinding — 월드 런타임의 지연 바인딩 슬롯 여섯이 함께 쓰는 계약을 고정한다.
+ * lateBinding — 월드 런타임의 지연 바인딩 슬롯들이 함께 쓰는 계약을 고정한다.
  * 슬롯마다의 이름과 연결은 각 `*Binding.test.ts`가 본다.
  */
 
