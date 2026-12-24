@@ -24,3 +24,29 @@
   white-space: pre-line;
   word-break: keep-all;
 }
+
+/* 화면 키보드가 올라오거나 눕힌 휴대폰이다. `닫기` 높이까지 낮추고, `닫기`는 스크롤해도 남긴다. */
+@media (max-width: 1080px) and (max-height: 600px) {
+  .banner {
+    max-height: calc(var(--size-button-height-mobile) + 1px);
+    padding-block: 0;
+  }
+
+  .banner > button {
+    position: sticky;
+    top: 0;
+  }
+
+  /* 배너가 넘친 것을 자르므로 초점선을 안쪽에 그린다. */
+  .banner > button:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+/* 글쓰기 칸이 열린 동안에는 머리글의 남는 자리와 체력 줄의 위 여백(8px)에 걸쳐 글 칸의 자리를 남긴다.
+   끊기면 칸이 닫히므로 `재연결` 버튼과는 겹치지 않는다. 더 낮으면 체력 줄이 없어 로그의 탭을 가린다. */
+@media (max-width: 1080px) and (min-height: 281px) and (max-height: 600px) {
+  .banner:has(+ * textarea) {
+    margin-block: -12px -8px;
+  }
+}

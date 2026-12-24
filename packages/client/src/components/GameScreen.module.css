@@ -30,3 +30,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* 재접속 안내는 다시 끊길 때까지 남는다. 화면 키보드가 올라온 높이에서는 글 칸에 자리를 내준다. */
+@media (max-width: 1080px) and (max-height: 600px) {
+  .resumed {
+    display: none;
+  }
+}

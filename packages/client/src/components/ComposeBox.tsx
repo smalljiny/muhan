@@ -1,6 +1,7 @@
 // 편지와 게시글을 쓰는 여러 줄 칸(web-client-compose-box 스펙 §3.3·§3.4). 명령 입력란의 자리에 온다.
 // - 쓰는 글은 여기서 든다. 부르는 쪽이 key를 바꾸면 버린다.
-// - 보이는 줄 수, 보낼 수 있는지의 판정, 보내는 줄은 모두 draftLines의 한 결과다.
+// - 보이는 줄 수, 보낼 수 있는지의 판정, 보내는 줄은 모두 draftOf가 만든 한 초안이다.
+//   끝내는 `.` 줄은 초안에서만 빠지고, 보내지 못하면 칸에 그대로 남는다.
 // - `.`과 `!!`로 끝내는 것은 키가 아니라 글의 변화로 가린다(finishByNewline). 한글 조합을 끝내는 Enter와 Enter 키를
 //   알리지 않는 휴대폰 키보드 때문이다. 붙여 넣거나 되돌린 줄바꿈으로는 끝내지 않는다.
 //   폼을 쓰지 않아 제목 칸의 Enter도 보내지 않는다.
@@ -12,6 +13,7 @@ import {
   draftLines,
   draftProblem,
   finishByNewline,
+  withoutEndMark,
   type Draft,
   type DraftKind,
 } from '../commandLine/composeDraft'
@@ -36,19 +38,18 @@ const WORDS: Readonly<Record<DraftKind, { readonly send: string; readonly guide:
 
 const HIDDEN = { visibility: 'hidden' } as const
 
-/** 칸에 쓴 것과, 보낼 수 없어 되돌린 `.`의 까닭. */
+/** 칸에 쓴 것. */
 interface Written {
   readonly title: string
   readonly text: string
   /** 한 번이라도 썼는지. 지워서 비어도 참이다. */
   readonly started: boolean
-  readonly refusal: string | null
 }
 
-const UNWRITTEN: Written = { title: '', text: '', started: false, refusal: null }
+const UNWRITTEN: Written = { title: '', text: '', started: false }
 
 function draftOf(kind: DraftKind, title: string, text: string): Draft {
-  const lines = draftLines(kind, text)
+  const lines = draftLines(kind, withoutEndMark(text))
   return kind === 'mail' ? { kind, lines } : { kind, title, lines }
 }
 
@@ -83,26 +84,19 @@ export function ComposeBox({
   const headingId = useId()
   const titleId = useId()
   const bodyRef = useRef<HTMLTextAreaElement>(null)
-  const [{ title, text, started, refusal }, setWritten] = useState(UNWRITTEN)
+  const [{ title, text, started }, setWritten] = useState(UNWRITTEN)
   const draft = draftOf(kind, title, text)
-  const problem = refusal ?? draftProblem(draft)
+  const problem = draftProblem(draft)
   const { maxLines } = DRAFT_LIMITS[kind]
   const over = draft.lines.length > maxLines
   const reason = started ? problem : null
-
-  function finish(finalText: string): void {
-    if (disabled) return
-    const finalDraft = draftOf(kind, title, finalText)
-    const finalProblem = draftProblem(finalDraft)
-    if (finalProblem === null) onSend(finalDraft)
-    else setWritten({ title, text, started: true, refusal: finalProblem })
-  }
+  const blocked = disabled || problem !== null
 
   function changeText(next: string, change: Event): void {
     const ending = isUntypedChange(change) ? null : finishByNewline(kind, text, next)
-    if (ending === null) setWritten({ title, text: next, started: true, refusal: null })
-    else if (ending.kind === 'cancel') onCancel()
-    else finish(ending.text)
+    if (ending === null) setWritten({ title, text: next, started: true })
+    else if (ending === 'cancel') onCancel()
+    else if (!blocked) onSend(draft)
   }
 
   function handleTitleKeyDown(event: KeyboardEvent): void {
@@ -148,9 +142,7 @@ export function ComposeBox({
             autoFocus
             enterKeyHint="next"
             onKeyDown={handleTitleKeyDown}
-            onChange={(event) =>
-              setWritten({ title: event.target.value, text, started: true, refusal: null })
-            }
+            onChange={(event) => setWritten({ title: event.target.value, text, started: true })}
           />
         </div>
       )}
@@ -183,7 +175,7 @@ export function ComposeBox({
         <button
           type="button"
           className={styles.send}
-          disabled={disabled || problem !== null}
+          disabled={blocked}
           onClick={closeWith(() => onSend(draft))}
         >
           {WORDS[kind].send}
