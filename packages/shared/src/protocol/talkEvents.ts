@@ -1,6 +1,5 @@
 import { z } from 'zod'
-import { TALK_RESPONSE_MAX } from '../talk/talkCorpus.js'
-import { SPELL_NAME_MAX } from '../talk/talkCorpus.js'
+import { SPELL_NAME_MAX, TALK_RESPONSE_MAX } from '../talk/talkCorpus.js'
 import { buffEffectKindSchema, debuffEffectKindSchema, supportEffectSchema } from './magicEvents.js'
 import { occupantRefShape } from './occupantRef.js'
 import { socialActionSchema } from './socialActions.js'

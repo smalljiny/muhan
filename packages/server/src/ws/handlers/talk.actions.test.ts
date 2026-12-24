@@ -8,7 +8,7 @@ import {
   makeObjectTemplate,
   makeTemplateIndex,
 } from '../../items/objectFixtures.testutil.js'
-import { MDINVI, MNOCIR, MTALKS, OPERM2, OTEMPP } from '../../world/hexFlags.js'
+import { MDINVI, MNOCIR, MTALKS, OPERM2, OTEMPP, PDINVI } from '../../world/hexFlags.js'
 import { flagsHex, NO_FLAGS } from '../../world/roomFixtures.testutil.js'
 import { toInventoryItemView } from '../inventoryView.js'
 import { ACTOR_ID, NOW, OBSERVER_ID } from './itemHandler.testutil.js'
@@ -71,7 +71,7 @@ describe('createTalkHandler — 사회 행동(A2, command8.c:910-927)', () => {
     { name: 'PINVIS 플레이어 + MDINVI 없는 몬스터', character: INVISIBLE },
     { name: '운영진 PDMINV', character: { class: CARETAKER, dmInvisible: true } },
   ])('못 봄 — $name이면 대상 없이 행동 이름이 부사다 // creature.c:40-46', ({ character }) => {
-    const h = runTalk({ character }, ask('사랑'))
+    const h = runTalk({ character, actorFlags: { [OBSERVER_ID]: flagsHex(PDINVI) } }, ask('사랑'))
 
     expect(h.events).toEqual([
       replied(said('사랑'), {
@@ -118,18 +118,19 @@ describe('createTalkHandler — 사회 행동(A2, command8.c:910-927)', () => {
 })
 
 describe('createTalkHandler — 행동 없는 응답', () => {
-  it.each([
-    { name: 'G2 action null // command8.c:975-976', keyword: '안녕' },
-  ])('$name — 응답 줄만이고 몬스터가 그대로다', ({ keyword }) => {
-    const creature = mob({ mpcur: 20, mpmax: 20 })
-    const before = structuredClone(creature)
-    const h = runTalk({ creatures: [creature] }, ask(keyword))
+  it.each([{ name: 'G2 action null // command8.c:975-976', keyword: '안녕' }])(
+    '$name — 응답 줄만이고 몬스터가 그대로다',
+    ({ keyword }) => {
+      const creature = mob({ mpcur: 20, mpmax: 20 })
+      const before = structuredClone(creature)
+      const h = runTalk({ creatures: [creature] }, ask(keyword))
 
-    expect(h.events).toEqual([replied(said(keyword))])
-    expect(heardBy(h, OBSERVER_ID)).toEqual([observed(keyword, said(keyword))])
-    expect(creature).toEqual(before)
-    expect(h.calls).toEqual([])
-  })
+      expect(h.events).toEqual([replied(said(keyword))])
+      expect(heardBy(h, OBSERVER_ID)).toEqual([observed(keyword, said(keyword))])
+      expect(creature).toEqual(before)
+      expect(h.calls).toEqual([])
+    },
+  )
 })
 
 /** 열쇠(무게 1)를 받으면 무게 한도를 `over`만큼 넘는 소지품. */

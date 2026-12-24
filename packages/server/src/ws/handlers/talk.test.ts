@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { SPELL_NO, TALK_TEXT, type Character, type ClientCommand } from 'shared'
-import { MDINVI, MINVIS, MTALKS, MTLKAG, PDINVI, PINVIS } from '../../world/hexFlags.js'
+import { MDINVI, MINVIS, MTALKS, MTLKAG, PDINVI } from '../../world/hexFlags.js'
 import { flagsHex, NO_FLAGS } from '../../world/roomFixtures.testutil.js'
 import type { BroadcastVisibility } from '../presenceBroadcaster.js'
 import { createStealthRelease } from '../stealthRelease.js'
@@ -268,7 +268,8 @@ describe('createTalkHandler — 관찰자(D17)', () => {
     const h = runTalk(
       {
         creatures: [mob({ flags: flagsHex(MTALKS, MDINVI) })],
-        actorFlags: { [ACTOR_ID]: flagsHex(PINVIS), [SEER_ID]: flagsHex(PDINVI) },
+        character: { buffs: { [String(SPELL_NO.SINVIS)]: { until: NOW + 100 } } },
+        actorFlags: { [SEER_ID]: flagsHex(PDINVI) },
       },
       ask('덤벼'),
     )

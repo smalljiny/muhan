@@ -60,22 +60,23 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
 
 ## Story List
 
-### [ ] Story 1: 시전 단계 판정을 하나로 합친다
+### [x] Story 1: 시전 단계 판정을 하나로 합친다
 
 - **Type**: refactor
 - **Goal**: 플레이어와 몬스터가 같은 단계 판정을 쓴다(G1). 결과는 그대로다(G4).
 - **Tasks**:
-  - [ ] T1.1 — Move the support, debuff, and buff step checks into the magic layer
-  - [ ] T1.2 — Point the player gates and item gates at the shared checks
-  - [ ] T1.3 — Replace the copied monster gate switches with the shared checks
+  - [x] T1.1 — Move the support, debuff, and buff step checks into the magic layer
+  - [x] T1.2 — Point the player gates and item gates at the shared checks
+  - [x] T1.3 — Replace the copied monster gate switches with the shared checks
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `grep -nE "case '(mana|class|knowledge|arena)'" packages/server/src/talk/monsterCast.ts packages/server/src/ws/castGates.ts packages/server/src/ws/debuffCastGates.ts packages/server/src/ws/buffCastGates.ts`가 0줄이다(exit 1)
-  - [ ] 새 모듈이 `ws/`와 `talk/`를 import하지 않는다(`pnpm deps:check` exit 0과 import 줄 확인)
-  - [ ] `ws/castGates.ts`와 `ws/debuffCastGates.ts`가 옮긴 두 함수를 다시 내보내지 않는다
-  - [ ] 새 모듈의 단위 테스트가 단계마다 통과와 거부의 경계(마나가 같을 때, 무적의 우회, 클래스 하한, 대련장, `minClass` 없음)를 단언한다
-  - [ ] 기존 게이트, 아이템 사전 게이트, `monsterCast` 테스트의 단언이 P-T의 예외 말고는 그대로 통과한다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `grep -nE "case '(mana|class|knowledge|arena)'" packages/server/src/talk/monsterCast.ts packages/server/src/ws/castGates.ts packages/server/src/ws/debuffCastGates.ts packages/server/src/ws/buffCastGates.ts`가 0줄이다(exit 1)
+  - [x] 새 모듈이 `ws/`와 `talk/`를 import하지 않는다(`pnpm deps:check` exit 0과 import 줄 확인)
+  - [x] `ws/castGates.ts`와 `ws/debuffCastGates.ts`가 옮긴 두 함수를 다시 내보내지 않는다
+  - [x] 새 모듈의 단위 테스트가 단계마다 통과와 거부의 경계(마나가 같을 때, 무적의 우회, 클래스 하한, 대련장, `minClass` 없음)를 단언한다
+  - [x] 기존 게이트, 아이템 사전 게이트, `monsterCast` 테스트의 단언이 P-T의 예외 말고는 그대로 통과한다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 45c600f31f2d51b39c01a2844ec3a5d38f1bc543
 - **Commit**: `refactor(server): 플레이어와 몬스터의 시전 단계 판정을 합친다`
   ```
   Refs #407
