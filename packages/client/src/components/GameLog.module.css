@@ -67,9 +67,18 @@
   line-height: calc(var(--font-size-body) * var(--line-height-body));
 }
 
+/* 넓은 공백으로 줄을 바꿔 다른 사람의 대화처럼 꾸민 글이 새 줄로 보이지 않게, 이어진 줄을 안으로 들인다. */
 .text {
+  padding-left: 2em;
   overflow-wrap: anywhere;
+  text-indent: -2em;
   word-break: keep-all;
+}
+
+/* 여러 줄 문장은 들이지 않는다. 첫 줄만 앞으로 나와 목록의 정렬이 깨진다. */
+.text.multiline {
+  padding-left: 0;
+  text-indent: 0;
 }
 
 .strong {

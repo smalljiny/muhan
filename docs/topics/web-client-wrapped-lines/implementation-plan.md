@@ -67,18 +67,19 @@ pnpm --filter client exec playwright test logTables composeBox chatLine suggesti
 
 ## Story List
 
-### [ ] Story 1: 브라우저 테스트의 가짜 서버를 한 파일에 둔다
+### [x] Story 1: 브라우저 테스트의 가짜 서버를 한 파일에 둔다
 
 - **Type**: refactor
 - **Goal**: 네 스펙 파일이 같은 가짜 게임 서버를 쓴다(G4).
 - **Tasks**:
-  - [ ] T1.1 — Add the shared fake game server helper
-  - [ ] T1.2 — Use the helper in the four spec files
+  - [x] T1.1 — Add the shared fake game server helper
+  - [x] T1.2 — Use the helper in the four spec files
 - **Completion Criteria**:
-  - [ ] P-V 여섯 명령이 모두 exit 0
-  - [ ] `git grep -l "routeWebSocket(" -- packages/client/e2e`가 `fakeGameServer.ts` 한 줄이다
-  - [ ] 네 스펙 파일의 테스트 수와 단언이 그대로이고 모두 통과한다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 여섯 명령이 모두 exit 0
+  - [x] `git grep -l "routeWebSocket(" -- packages/client/e2e`가 `fakeGameServer.ts` 한 줄이다
+  - [x] 네 스펙 파일의 테스트 수와 단언이 그대로이고 모두 통과한다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: a9e95c32b4951cd667335d3701d949eae891b595
 - **Commit**: `test(client): 브라우저 테스트의 가짜 게임 서버를 한 파일에 둔다`
   ```
   Refs #459

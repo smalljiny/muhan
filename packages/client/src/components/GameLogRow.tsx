@@ -25,7 +25,7 @@ export interface GameLogRowProps {
 
 // 렌더마다 새 객체를 만들지 않게 모듈 상수로 둔다.
 const PRESERVE_WHITESPACE = { whiteSpace: 'pre-wrap' } as const
-// 개행·정렬 공백을 보존하는 줄의 이벤트 타입. 다른 줄은 공백을 접는다.
+// 개행·정렬 공백을 보존하는 줄의 이벤트 타입. 다른 줄은 공백을 접고, 줄이 바뀌면 이어진 줄을 들인다.
 const MULTILINE_EVENT_TYPES: ReadonlySet<ServerEvent['type']> = new Set([
   'alias:table',
   'merchant:list',
@@ -78,6 +78,8 @@ export const GameLogRow = memo(function GameLogRow({
   const category = logCategoryOf(event, selfCharacterId)
   const tier = hpBarTierOf(event)
   const rowClass = `${styles.row} ${styles[category.tone]}`
+  const multiline = MULTILINE_EVENT_TYPES.has(event.type)
+  const textClass = multiline ? `${styles.text} ${styles.multiline}` : styles.text
   return (
     <li
       className={tier === undefined ? rowClass : `${rowClass} hp-bar-${tier}`}
@@ -89,8 +91,8 @@ export const GameLogRow = memo(function GameLogRow({
     >
       <span className={styles.label}>{category.label}</span>{' '}
       <code
-        className={isEmphasized(event, category) ? `${styles.text} ${styles.strong}` : styles.text}
-        style={MULTILINE_EVENT_TYPES.has(event.type) ? PRESERVE_WHITESPACE : undefined}
+        className={isEmphasized(event, category) ? `${textClass} ${styles.strong}` : textClass}
+        style={multiline ? PRESERVE_WHITESPACE : undefined}
       >
         {event.type === 'chat:said' ? <ChatSaidLine event={event} /> : text}
       </code>
