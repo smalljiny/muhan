@@ -114,25 +114,26 @@ pnpm --filter client exec playwright test logTables composeBox chatLine suggesti
   Refs #459
   ```
 
-### [ ] Story 3: 빠듯한 화면에서 글 칸이 보인다
+### [x] Story 3: 빠듯한 화면에서 글 칸이 보인다
 
 - **Type**: tdd
 - **Goal**: 스펙 §3.2를 넣는다(G2).
 - **Tasks**:
-  - [ ] T3.1 — Write failing browser tests for the visible line of the body
-  - [ ] T3.2 — Hide the guide and show the reason in place of the heading
-  - [ ] T3.3 — Run the broken text check on the compose box on the added screens
+  - [x] T3.1 — Write failing browser tests for the visible line of the body
+  - [x] T3.2 — Hide the guide and show the reason in place of the heading
+  - [x] T3.3 — Run the broken text check on the compose box on the added screens
 - **Completion Criteria**:
-  - [ ] P-V 여섯 명령과 `tightScreens.spec.ts`를 넣은 가짜 서버 브라우저 테스트가 모두 exit 0
-  - [ ] T3.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 320×450, 360×450, 390×450의 세 글자 크기에서 편지와 게시글의 글 한 줄이 `도망`과 아래 버튼에 가리지 않는다는 단언이 있다. 까닭이 떠 있을 때도 본다
-  - [ ] `크게`, 폭 360px, 320×450, 390×450에서 편지와 게시글의 글쓰기 칸에 `brokenText`를 돌려 문제가 없다는 단언이 있다. 까닭이 떠 있을 때도 본다
-  - [ ] 빠듯한 화면에서 까닭이 생기거나 사라져도 두 버튼의 자리가 같고, 까닭이 보이는 동안 제목이 보이지 않으며 높이를 차지하지 않는다는 단언이 있다
-  - [ ] 칸의 접근성 이름, 스크린 리더에 남긴 마침표 안내, 한 번만 있는 까닭의 글을 단언한다
-  - [ ] 390×450의 `보통`과 눕힌 휴대폰에서 마침표 안내가 버튼 옆에 보인다는 단언이 있다. 눕힌 휴대폰은 바뀌지 않았는지만 보고 배치를 고치지 않는다
-  - [ ] 로그의 최소 높이와 버튼의 44px을 줄이지 않았다
-  - [ ] 기존 테스트의 단언을 고치지 않고 통과한다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 여섯 명령과 `tightScreens.spec.ts`를 넣은 가짜 서버 브라우저 테스트가 모두 exit 0
+  - [x] T3.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 320×450, 360×450, 390×450의 세 글자 크기에서 편지와 게시글의 글 한 줄이 `도망`과 아래 버튼에 가리지 않는다는 단언이 있다. 까닭이 떠 있을 때도 본다
+  - [x] `크게`, 폭 360px, 320×450, 390×450에서 편지와 게시글의 글쓰기 칸에 `brokenText`를 돌려 문제가 없다는 단언이 있다. 까닭이 떠 있을 때도 본다
+  - [x] 빠듯한 화면에서 까닭이 생기거나 사라져도 두 버튼의 자리가 같고, 까닭이 보이는 동안 제목이 보이지 않으며 높이를 차지하지 않는다는 단언이 있다
+  - [x] 칸의 접근성 이름, 스크린 리더에 남긴 마침표 안내, 한 번만 있는 까닭의 글을 단언한다
+  - [x] 390×450의 `보통`과 눕힌 휴대폰에서 마침표 안내가 버튼 옆에 보인다는 단언이 있다. 눕힌 휴대폰은 바뀌지 않았는지만 보고 배치를 고치지 않는다
+  - [x] 로그의 최소 높이와 버튼의 44px을 줄이지 않았다
+  - [x] 기존 테스트의 단언을 고치지 않고 통과한다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: e157592cefd96966c87de4a07ad02b9d24580014
 - **Commit**: `fix(client): 좁고 낮은 화면에서 쓰고 있는 글이 보이게 한다`
   ```
   Refs #459
