@@ -46,6 +46,9 @@ jobs:
       - name: Check dependency rules
         run: pnpm deps:check
 
+      - name: Check unused files, exports and dependencies
+        run: pnpm knip
+
       - name: Build, type-check, lint, test
         run: pnpm turbo run build type-check lint test
 

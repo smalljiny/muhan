@@ -25,7 +25,7 @@ export const SEER_ID = 'char-3'
 export const ACTOR = { accountId: 'acc-1', characterId: ACTOR_ID }
 
 /** 저장 마킹 호출 기록 — `[종류, id]`. */
-export type MarkRecord = readonly [
+type MarkRecord = readonly [
   'character' | 'characterRelocating' | 'objectDirty' | 'objectDirtyRelocating' | 'objectDeleted',
   string,
 ]

@@ -7,9 +7,9 @@ import type { ServerEvent } from 'shared/protocol'
 export type Obscured = NonNullable<Extract<ServerEvent, { type: 'world:room' }>['obscured']>
 
 /** room.c:542 — 실명일 때만 찍는 첫 줄. */
-export const BLIND_ROOM_TEXT = '당신은 눈이 멀어 아무것도 볼 수 없습니다.'
+const BLIND_ROOM_TEXT = '당신은 눈이 멀어 아무것도 볼 수 없습니다.'
 /** room.c:544 — 가려지면 늘 찍는 줄(실명이면 둘째 줄). */
-export const DARK_ROOM_TEXT = '너무 어두워서 볼 수가 없습니다.'
+const DARK_ROOM_TEXT = '너무 어두워서 볼 수가 없습니다.'
 
 const BLIND_LINES: readonly string[] = [BLIND_ROOM_TEXT, DARK_ROOM_TEXT]
 const DARK_LINES: readonly string[] = [DARK_ROOM_TEXT]

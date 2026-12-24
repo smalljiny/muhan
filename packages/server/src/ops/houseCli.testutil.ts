@@ -11,7 +11,7 @@ import { runHouseCli } from './houseCli.js'
 export const CLI_NOW = new Date(Date.UTC(2026, 11, 24, 1, 2, 3))
 
 /** 5번은 방이 둘, 7번은 하나다. */
-export const HOUSE_ROOMS: readonly HouseRoom[] = [
+const HOUSE_ROOMS: readonly HouseRoom[] = [
   { houseId: 5, roomId: 3401, name: '침실' },
   { houseId: 7, roomId: 3387, name: '다락방' },
   { houseId: 5, roomId: 3402, name: '작은 아파트의 거실' },

@@ -53,7 +53,7 @@ import { createZapHandler } from './itemUseZap.js'
  */
 
 /** 원본 거부 문구 — print 인자에서 앞뒤 `\n`만 뺀 원문(command9.c 줄 번호). */
-export const USE_MESSAGES = {
+const USE_MESSAGES = {
   /** :494·:507 — 인자 없음과 소지품에 없음이 같은 문구다. */
   noArgument: '무엇을 사용하시려구요?',
   /** :549 */

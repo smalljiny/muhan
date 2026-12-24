@@ -100,11 +100,11 @@ export type ReadyGateRejectCode = (typeof READY_GATE_REJECT_CODES)[number]
 export type HoldGateRejectCode = (typeof HOLD_GATE_REJECT_CODES)[number]
 
 /** wearGate 소각 코드 — shots(③ 1001 초과)·ac(④ check_ac 151 초과). */
-export type WearBurnCode = 'shots' | 'ac'
+type WearBurnCode = 'shots' | 'ac'
 /** readyGate 소각 코드 — dice(⑧)·shots(⑨)·shatter(⑩ ONSHAT+OALCRT). */
-export type ReadyBurnCode = 'dice' | 'shots' | 'shatter'
+type ReadyBurnCode = 'dice' | 'shots' | 'shatter'
 /** 튕김 코드 — 세 게이트 모두 성향(OGOODO·OEVILO) 하나뿐이다. */
-export type BounceCode = 'alignment'
+type BounceCode = 'alignment'
 
 /** 점유물 이름이 문구에 들어가는 거부 코드 — 점유 슬롯 인덱스를 함께 싣는다. */
 export type OccupiedRejectCode = 'occupied' | 'occupied-head'
@@ -113,7 +113,7 @@ export type OccupiedRejectCode = 'occupied' | 'occupied-head'
  * 거부 결과 — 코드마다 분배한다. 점유 코드는 `slot`(점유 슬롯, 0-based)을 싣고 나머지는 코드만 싣는다.
  * 점유물 이름은 게이트 입력(`occupiedSlots`)에 없으므로 호출부가 `slot`으로 소지품에서 찾는다.
  */
-export type GateRejection<C extends string> = C extends OccupiedRejectCode
+type GateRejection<C extends string> = C extends OccupiedRejectCode
   ? { readonly kind: 'rejected'; readonly code: C; readonly slot: number }
   : { readonly kind: 'rejected'; readonly code: C }
 
@@ -124,7 +124,7 @@ export type GateRejection<C extends string> = C extends OccupiedRejectCode
  * - burned: 밸런스 소각(파괴). 소각 코드가 없는 게이트(holdGate, B = never)는 이 멤버가 없다
  * - bounced: 성향 반발로 몸에서 튕김(reject와 별개)
  */
-export type GateOutcome<R extends string, B extends string> =
+type GateOutcome<R extends string, B extends string> =
   | { readonly kind: 'equipped'; readonly object: ObjectInstance }
   | GateRejection<R>
   | ([B] extends [never] ? never : { readonly kind: 'burned'; readonly code: B })

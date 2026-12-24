@@ -21,23 +21,23 @@ import type { WorldMrand } from '../world/worldRng.js'
  */
 
 /** 구입에 쓸 수 없는 경험치 바닥 — 이를 넘는 몫만 쓴다. */
-export const STAT_UPGRADE_EXP_FLOOR = 100_000_000
+const STAT_UPGRADE_EXP_FLOOR = 100_000_000
 /** 체력·도력 구입 한 단위의 경험치·금화. */
-export const STAT_UPGRADE_UNIT = 1_000_000
+const STAT_UPGRADE_UNIT = 1_000_000
 /** 체력·도력 구입을 막는 유효 최대치. */
-export const STAT_UPGRADE_VITAL_CAP = 2000
+const STAT_UPGRADE_VITAL_CAP = 2000
 /** 이 레벨부터는 최대치 상한을 보지 않는다. 포트 초인은 레벨 127 고정이라 늘 상한을 본다. */
-export const STAT_UPGRADE_VITAL_CAP_LEVEL = 128
+const STAT_UPGRADE_VITAL_CAP_LEVEL = 128
 /** 유효 능력치가 이보다 크면 더 올릴 수 없다. */
-export const STAT_UPGRADE_STAT_CAP = 44
+const STAT_UPGRADE_STAT_CAP = 44
 /** 능력치 1의 경험치 비용. */
-export const STAT_UPGRADE_STAT_EXP_COST = 2_000_000
+const STAT_UPGRADE_STAT_EXP_COST = 2_000_000
 /** 능력치 1의 금화 비용. */
-export const STAT_UPGRADE_STAT_GOLD_COST = 1_000_000
+const STAT_UPGRADE_STAT_GOLD_COST = 1_000_000
 /** 능력치 구입에 딸려 오르는 최대 체력(`mrand(0,1)`이 1일 때). */
-export const STAT_UPGRADE_STAT_HP = 4
+const STAT_UPGRADE_STAT_HP = 4
 /** 능력치 구입에 딸려 오르는 최대 도력(`mrand(0,1)`이 0일 때). */
-export const STAT_UPGRADE_STAT_MP = 3
+const STAT_UPGRADE_STAT_MP = 3
 
 type StatTarget = keyof typeof StatIndex
 

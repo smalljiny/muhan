@@ -22,7 +22,7 @@ import { createSelfBuffHandler } from './selfBuff.js'
 
 export const NOW = 5000
 export const ACTOR = 'char-sb'
-export const OBSERVER = 'char-obs'
+const OBSERVER = 'char-obs'
 export const RANGER = 7
 export const FIGHTER = 4
 export const ASSASSIN = 1

@@ -53,7 +53,7 @@ import { applySpecialPotion } from './itemUseSpecialPotion.js'
  */
 
 /** 원본 거부 문구 — print 인자에서 앞뒤 `\n`만 뺀 원문(magic1.c 줄 번호). */
-export const DRINK_MESSAGES = {
+const DRINK_MESSAGES = {
   /** :511 */
   noArgument: '무엇을 먹습니까?',
   /** :532 */

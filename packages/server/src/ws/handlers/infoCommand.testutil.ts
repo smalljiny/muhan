@@ -34,8 +34,6 @@ export const NOW = 100
 export const DEFAULT_HOUR = 13
 export const DEFAULT_WALL_MS = 1766188800000
 
-export type { InfoCommand }
-
 /** `type`·`id`를 뺀 명령 본문 — 하네스가 `type:'info:query'`, `id:'q1'`을 채운다. */
 export type InfoQuery = InfoCommand extends infer C
   ? C extends unknown

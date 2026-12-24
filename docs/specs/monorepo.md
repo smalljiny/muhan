@@ -24,7 +24,7 @@ muhan/
 ├── vitest.config.ts        # projects + 루트 커버리지 임계
 ├── .dependency-cruiser.cjs # 패키지 경계·순환·개발 의존성 검사(위반이면 실패, pnpm deps:check)
 ├── tsconfig.depcruise.json # dependency-cruiser 전용 paths(shared → TS 소스)
-├── knip.json               # 미사용 코드·의존성 검사(경고 모드, pnpm knip)
+├── knip.json               # 미사용 코드·의존성 검사(하나라도 있으면 실패, pnpm knip)
 ├── .gitignore              # graphify·.venv·node_modules·dist·.turbo·coverage
 ├── .github/workflows/ci.yml
 ├── scripts/
@@ -152,7 +152,7 @@ prettier는 포맷 전용으로 분리(`.prettierrc.json` + `.prettierignore`).
 
 ### 의존성 분석
 
-`deps:check`는 위반이 하나라도 있으면 실패하고 CI가 돌린다. `knip`은 경고 모드라 위반이 있어도 종료 코드가 0이고 CI에 들어가지 않는다.
+`deps:check`와 `knip`은 위반이 하나라도 있으면 실패하고 CI가 돌린다.
 
 - **`pnpm deps:check`** — dependency-cruiser(`.dependency-cruiser.cjs`)로 `packages`를 검사한다. 예외 목록이나 기준선 파일은 없다. 위반은 고친다. 규칙은 일곱이고 모두 `error`다.
 
@@ -171,13 +171,25 @@ prettier는 포맷 전용으로 분리(`.prettierrc.json` + `.prettierignore`).
   - `exclude`는 `^packages/[^/]+/(dist|coverage|\.turbo|test-results|playwright-report)/`로 패키지 생성물만 뺀다. `(^|/)dist/` 꼴은 진입점이 `dist/` 아래인 npm 패키지(vitest 등)까지 지워 `not-to-dev-dep` 엣지가 사라진다. `node_modules`는 `exclude`하지 않고 `doNotFollow`로 직접 의존까지만 따라간다.
   - 캐시를 두지 않는다. `package.json`이나 `dist`가 바뀌어도 앞의 결과를 내서 위반을 놓친다.
   - 순환이 생기면 함께 쓰는 타입을 아래쪽 모듈로 옮기고, 쓰는 곳이 그 모듈을 직접 import한다. 옛 자리에서 다시 내보내지 않는다.
-- **`pnpm knip`** — knip(`knip.json`)으로 미사용 파일·export·의존성을 찾는다. `--no-exit-code`. 워크스페이스별 진입점: server `src/index.ts`, client `src/main.tsx`, shared 공개 배럴 세 개(`exports`와 일치), port CommonJS 모듈 세 개와 수동 실행 KS 표 생성기 `ksx1001Table.js`, `node --test` 테스트 세 개, 루트는 `project`를 `scripts/`로 좁혀 `legacy/`·`data/`를 제외한다. 루트 `prettier`는 편집 훅과 `prettier --check`가 쓰지만 분석 범위 밖이라 `ignoreDependencies`로 둔다.
+- **`pnpm knip`** — knip(`knip.json`)으로 쓰지 않는 파일, export(값과 타입), 의존성을 찾는다. 이름마다 두는 예외나 기준선 파일은 없다. 빌드한 트리와 하지 않은 트리에서 결과가 같다.
+  - 찾은 것은 고친다. 자기 파일 안에서만 쓰는 이름은 `export`를 떼고, 아무도 쓰지 않는 이름과 모음 파일의 줄은 지운다. 원본의 규칙을 적은 이름은 제품 코드의 다른 곳에 같은 규칙이 있는지 보고 지운다. 없으면 빠뜨린 이식일 수 있다.
+  - `@public`과 `@knipignore`, `ignoreExportsUsedInFile`로 검사를 피하지 않는다. `@public`을 단 이름은 결과에 나오지 않고, 이를 막는 자동 검사는 없다.
+  - `--treat-config-hints-as-errors`로 `knip.json`의 필요 없는 항목도 실패로 센다. 진입점은 knip이 스스로 찾지 못하는 것만 적는다. client `src/main.tsx`, shared 공개 배럴 세 개(`exports`와 일치), port CommonJS 모듈 세 개와 수동 실행 KS 표 생성기 `ksx1001Table.js`다. 서버의 `src/index.ts`와 `ops:*`의 `*Main.ts`는 `package.json`의 스크립트에서, `scripts/verify-turbo-hash.mjs`는 CI 워크플로우에서, 테스트는 각 러너의 설정에서 찾는다. 새 운영 명령은 `package.json`에 스크립트를 더해야 쓰인 파일로 센다.
+  - 루트는 `project`를 `scripts/`로 좁혀 `legacy/`·`data/`를 제외한다. 루트 `prettier`는 편집 훅과 `prettier --check`가 쓰지만 분석 범위 밖이라 `ignoreDependencies`로 둔다.
+  - 같은 값을 두 이름으로 내보내는 것을 찾는 `duplicates`는 끈다.
 
-알려진 맹점: 빌드한 트리에서는 워크스페이스의 `dist`를 가리키는 import(경로로 직접 쓰거나, `shared` 외 워크스페이스를 패키지 이름으로 쓴 경우)가 `exclude`에 걸려 검사에서 빠진다. CI는 `dist`가 없는 빌드 전에 돌려 `not-to-unresolvable`로 잡는다.
+`knip`의 알려진 맹점은 다음과 같다.
+
+- 진입점 파일의 쓰지 않는 export는 세지 않는다. shared 공개 배럴과 port의 진입점 모듈이 그렇다. `includeEntryExports`를 켜야 보인다.
+- 쓰이는 export의 서명에 나온 타입은 쓰인 것으로 센다.
+- 테스트만 쓰는 이름도 쓰인 것으로 센다. port의 `convertHelp.js`와 `convertTalk.js`는 손으로 돌리는 변환기이고, 자기 테스트가 가져가서 쓰인 파일로 잡힌다.
+- `prettier`(루트의 예외가 워크스페이스에도 적용된다)와 다른 의존성의 선택적 peer(`vitest`의 `jsdom` 등)는 쓰지 않아도 잡지 못한다.
+
+`deps:check`의 알려진 맹점: 빌드한 트리에서는 워크스페이스의 `dist`를 가리키는 import(경로로 직접 쓰거나, `shared` 외 워크스페이스를 패키지 이름으로 쓴 경우)가 `exclude`에 걸려 검사에서 빠진다. CI는 `dist`가 없는 빌드 전에 돌려 `not-to-unresolvable`로 잡는다.
 
 ### CI
 
-`.github/workflows/ci.yml` 단일 워크플로우. `push`(develop·main)·`pull_request` 트리거, `permissions: contents: read`(최소 권한). 스텝: checkout → `pnpm/action-setup@v4`(버전은 `packageManager` 핀 단일 출처) → `setup-node@v4`(node 24, `cache: pnpm`) → `pnpm install --frozen-lockfile` → `node scripts/verify-turbo-hash.mjs` → `pnpm deps:check` → `pnpm turbo run build type-check lint test`. Turborepo 로컬 캐시로 미변경 태스크를 스킵한다.
+`.github/workflows/ci.yml` 단일 워크플로우. `push`(develop·main)·`pull_request` 트리거, `permissions: contents: read`(최소 권한). 스텝: checkout → `pnpm/action-setup@v4`(버전은 `packageManager` 핀 단일 출처) → `setup-node@v4`(node 24, `cache: pnpm`) → `pnpm install --frozen-lockfile` → `node scripts/verify-turbo-hash.mjs` → `pnpm deps:check` → `pnpm knip` → `pnpm turbo run build type-check lint test`. Turborepo 로컬 캐시로 미변경 태스크를 스킵한다.
 
 해시 계약 검증은 전체 검증보다 **먼저** 돌고 blocking이다(`continue-on-error` 미사용). 근거 두 가지 — 스크립트가 추적 파일을 변조했다 복원하므로 복원 실패 시 오염된 트리에서 build가 도는 것을 막아야 하고, 계약이 깨진 런에 전체 빌드 시간을 쓸 이유가 없다. 현재 job은 런 간 turbo 캐시를 유지하지 않아 콜드로 시작하므로 "계약 파손 → 잘못된 cache hit → 태스크 미실행" 경로는 CI에 아직 없다 — 이 게이트가 닫는 것은 **로컬 검증의 신뢰성**이다. CI에 캐시를 들이면 그 근거가 추가된다.
 
@@ -196,7 +208,6 @@ prettier는 포맷 전용으로 분리(`.prettierrc.json` + `.prettierignore`).
 - `TURBO_FORCE=1` 강제 실행·replay 경로 검출은 쓰지 않는다. 해시가 정확하면 cache hit은 정당한 통과이고, 다른 worktree 경로의 replay는 정상 동작이라 상시 경고가 오경보가 된다.
 - `inputs` 세밀화로 캐시 적중률을 높이는 것은 다루지 않는다 — 해시 정확성 주제이지 성능 주제가 아니다.
 - 루트 `scripts/`는 `turbo run lint`·`type-check`의 대상이 아니다. 루트 `pnpm lint`가 `eslint scripts`로 lint만 덧붙이며(타입 검사 없음), CI에서는 돌지 않는다. CI에서의 실질 보호는 `verify-turbo-hash.mjs`를 매 런 실제로 실행한다는 사실이다(이슈 #135).
-- `knip`은 경고 모드다. 미사용 export 정리와 error 승격은 #177이 추적한다.
 
 ## Decisions
 
@@ -204,5 +215,7 @@ prettier는 포맷 전용으로 분리(`.prettierrc.json` + `.prettierignore`).
 |---|---|
 | 타입만의 순환: 막는다 | 허용하면 값 import 하나가 더해질 때 실행 순환이 된다. 옮길 타입이 적다 |
 | 옮긴 타입 다시 내보내기: 두지 않는다 | 옛 자리를 남기면 같은 순환이 돌아온다 |
-| `knip`: 경고 모드로 둔다 | 미사용 export의 정리는 고치는 파일도 판단도 다르다 |
+| 쓰지 않는 타입 export: 값과 똑같이 다룬다 | 예외를 두면 다시 쌓인다. 필요할 때 `export`를 붙이는 것은 한 단어다 |
+| 자기 파일에서 쓰는 이름을 봐주는 `knip` 선택지: 켜지 않는다 | 켜면 쌓이던 것의 절반이 넘게 검사에서 빠진다 |
+| `knip` 기준선 파일: 두지 않는다 | `deps:check`와 같다. 위반은 고친다 |
 | 로컬 훅: 두지 않는다 | CI가 막고, 몇 초면 손으로 돌릴 수 있다 |

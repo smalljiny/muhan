@@ -52,7 +52,7 @@ type DebuffGateStep = DebuffCastRule['gateOrder'][number]
  * 표에서 단계 문구를 꺼낸다. 비어 있으면 표 조립 오류이므로 빈 문구로 흘리지 않고 던진다(`supportMessage` 선례).
  * CAST 게이트 ⑧과 아이템 사전 게이트(`checkDebuffItemPreGates`)가 같은 문구를 쓴다.
  */
-export function debuffGateMessage(rule: DebuffCastRule, step: DebuffGateStep): string {
+function debuffGateMessage(rule: DebuffCastRule, step: DebuffGateStep): string {
   const message = rule.messages[step]
   if (message === undefined) {
     throw new Error(`DEBUFF_CAST_RULES ${rule.spellNo}: messages.${step}가 없다`)

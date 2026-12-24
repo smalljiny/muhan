@@ -19,8 +19,8 @@ import { inventoryItemViewSchema } from './inventoryItemView.js'
 
 // 착용 슬롯 번호의 범위(오라클 1..MAXWEAR, 서버 items/taxonomy.ts MAXWEAR = 20). wearflag는 착용 게이트를 통과한
 // 유효 슬롯에서만 싣는다.
-export const WEARFLAG_MIN = 1
-export const WEARFLAG_MAX = 20
+const WEARFLAG_MIN = 1
+const WEARFLAG_MAX = 20
 export const wearflagSchema = z.int().min(WEARFLAG_MIN).max(WEARFLAG_MAX).nullable()
 
 // wearflag는 단일 착용(action wear, 이름 하나)일 때만 값을 싣는다 — item:equipped와 item:observed가 이 규칙

@@ -12,7 +12,7 @@ import { readLimit, READ_TIMEOUT_MS } from './readLimit.js'
 const COLLECTION_NAME = 'mails'
 
 /** 편지 문서의 현재 schemaVersion. insertLetter가 새 문서에 싣는다. */
-export const MAIL_LETTER_SCHEMA_VERSION = 1
+const MAIL_LETTER_SCHEMA_VERSION = 1
 
 /**
  * 저장용 편지 줄 — 원본 바이트 폭 79 이하인 문자열(빈 줄 허용).

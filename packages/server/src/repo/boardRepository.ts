@@ -16,7 +16,7 @@ const POSTS_COLLECTION = 'boardPosts'
 const COUNTERS_COLLECTION = 'boardCounters'
 
 /** 게시물 문서의 현재 schemaVersion. insertPost가 새 문서에 싣는다. */
-export const BOARD_POST_SCHEMA_VERSION = 1
+const BOARD_POST_SCHEMA_VERSION = 1
 
 /** 필터에 들어갈 게시판 번호 — `BOARD_TYPES`(`board.c:33-57`) 안의 정수만 통과한다. */
 const boardTypeSchema = z.int().refine((board) => BOARD_TYPES.has(board), '게시판 번호가 아니다')

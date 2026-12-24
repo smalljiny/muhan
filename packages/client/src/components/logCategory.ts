@@ -12,7 +12,7 @@ import { CHAT_STREAM_CHANNELS, streamChannelOf, type ChatStreamChannel } from '.
 export type LogTab = 'all' | 'combat' | 'chat'
 
 /** 줄의 색 묶음. */
-export type LogTone =
+type LogTone =
   | 'kill'
   | 'hurt'
   | 'heal'

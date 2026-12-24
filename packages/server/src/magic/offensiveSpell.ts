@@ -55,8 +55,8 @@ import { realmGrowthAmount } from './realmGrowth.js'
  */
 
 // ── 방 상성 플래그 비트(room.flags number[], hasFlag) — world/roomFlags.ts 기준 ─
-// 중복 정의 제거: realm 4종은 world/roomFlags.ts가 담당한다. 여기서는 import 후 배럴 호환을
-// 위해 그대로 재노출한다(magic/index.ts가 이 심볼들을 re-export).
+// 중복 정의 제거: realm 4종은 world/roomFlags.ts가 담당한다. 여기서는 import해 쓰고, 테스트가 이
+// 모듈에서 가져오므로 그대로 재노출한다.
 export { REARTH, RWINDR, RFIRER, RWATER } from '../world/roomFlags.js'
 import { REARTH, RWINDR, RFIRER, RWATER } from '../world/roomFlags.js'
 

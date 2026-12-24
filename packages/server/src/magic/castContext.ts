@@ -4,7 +4,7 @@ import type { Caster } from './caster.js'
 
 /**
  * 전달 경로 — 원작 `how`(CAST·SCROLL·POTION·WAND). 단일 출처는 shared `protocol/delivery.ts`이고 여기서는 그대로
- * 다시 내보낸다(`DebuffEffectKind` 선례). `cast`만 시전자 자격 게이트·마나 차감을 거치고, 아이템 경로
+ * 다시 내보낸다. `cast`만 시전자 자격 게이트·마나 차감을 거치고, 아이템 경로
  * 3종(ITEM_DELIVERIES·ItemDelivery)은 둘 다 건너뛴다(G1·D2).
  */
 export { ITEM_DELIVERIES } from 'shared'

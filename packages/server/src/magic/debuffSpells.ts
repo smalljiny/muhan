@@ -25,17 +25,11 @@ import { allItems, type ItemNoticeByDelivery } from './itemNotice.js'
 type DebuffGateStep = 'mana' | 'knowledge' | 'class' | 'arena'
 
 /**
- * 효과 종류 — 프로토콜(shared `debuffEffectKindSchema`)이 단일 출처다. 서버 소비처가 이 모듈에서 가져올 수
- * 있게 re-export한다.
- */
-export type { DebuffEffectKind }
-
-/**
  * 아이템 사전 게이트 한 단계(D11·D13 확장) — 아이템 경로에서 무작위 없이 판정하는 거부. 순서가 곧 판정 순서다.
  * - `class`·`arena`: CAST 게이트 ⑧과 같은 술어·같은 행 `messages` 문구(원본 조건에 how가 없다).
  * - `scrollReject`: 두루마리면 행에 적힌 문구로 거부한다(백치술, magic7.c:447-450).
  */
-export type DebuffItemPreGate =
+type DebuffItemPreGate =
   { readonly kind: 'scrollReject'; readonly message: string } | 'class' | 'arena'
 
 /**
@@ -56,7 +50,7 @@ export function debuffNoticeAnnouncesToRoom(notice: DebuffNotice): boolean {
  * 타인 칸을 읽는다. 원본 자기 대상 분기는 물약이면 물약 문구만, 두루마리·막대는 시전 문구+방이다(magic3.c:721,
  * magic8.c:229·350·488·708, magic7.c:462).
  */
-export type DebuffItemNotice = ItemNoticeByDelivery<DebuffNotice>
+type DebuffItemNotice = ItemNoticeByDelivery<DebuffNotice>
 
 /**
  * 혼동·실명·공포·봉합구·이혼대법 통지 — `how == CAST || SCROLL || WAND`다(magic3.c:793, magic8.c:274·406·539·758).

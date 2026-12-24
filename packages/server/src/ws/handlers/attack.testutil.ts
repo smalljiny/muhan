@@ -78,7 +78,7 @@ export function makeFragileCreature(overrides: Partial<CreatureInstance> = {}): 
 }
 
 /** 레지스트리와 독립된 정적 이름 리졸버(T5.1) — 공격자·조력자 이름만 안다. */
-export const STATIC_NAMES: ReadonlyMap<string, string> = new Map([
+const STATIC_NAMES: ReadonlyMap<string, string> = new Map([
   ['char-1', '공격자'],
   ['char-2', '조력자'],
 ])

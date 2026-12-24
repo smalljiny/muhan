@@ -49,7 +49,7 @@ export interface InvisibilityReleaseDeps {
 }
 
 /** 해제 결과 — 해제 뒤 라이브 엔트리(미등록이면 undefined)와 활성 투명을 풀었는지. */
-export interface InvisibilityReleaseResult {
+interface InvisibilityReleaseResult {
   readonly live: LiveCharacter | undefined
   /** 활성 투명을 풀었으면 true — 핸들러는 이때만 응답 첫 자리에 `world:unveiled`를 싣는다. */
   readonly unveiled: boolean

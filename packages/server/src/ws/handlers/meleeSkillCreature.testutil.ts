@@ -35,7 +35,7 @@ import { executeCreatureMeleeSkill, type PreparedCreatureMeleeSkill } from './me
  * `vi.mocked(composeCharacterFlags).mockClear()`를 부르므로 각 테스트 파일이 `character/flags.js`를 spy로 감싼다.
  */
 
-export { BARBARIAN, CARETAKER, FIGHTER, NOW, THIEF }
+export { CARETAKER, FIGHTER, NOW, THIEF }
 
 export const ACTOR = actor.characterId
 export const OBSERVER = 'char-2'
@@ -43,7 +43,7 @@ export const SINVIS_KEY = String(SPELL_NO.SINVIS)
 
 /** 등록 전 대기 값 — 거부 갈래가 "등록 전 값 그대로"임을 가리기 위해 0이 아닌 과거 시각을 쓴다. */
 export const PRIOR_ATTACK_AT = NOW - 50
-export const PRIOR_KICK_AT = NOW - 40
+const PRIOR_KICK_AT = NOW - 40
 
 export const CARRY: CombatStateCarry = {
   hpCurrent: 42,

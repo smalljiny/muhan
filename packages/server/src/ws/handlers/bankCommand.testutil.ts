@@ -40,7 +40,7 @@ import { createBankHandler } from './bankCommand.js'
 export const CHAR_ID = 'char-1'
 export const ACCOUNT_ID = '650000000000000000000ba1'
 export const NEW_ACCOUNT_ID = '650000000000000000000ba2'
-export const NOW = 500
+const NOW = 500
 
 export const actor: ActorContext = { accountId: 'acc-1', characterId: CHAR_ID }
 

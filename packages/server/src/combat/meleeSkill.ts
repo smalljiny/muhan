@@ -27,7 +27,7 @@ export const MELEE_SKILLS = ['backstab', 'circle', 'bash', 'kick'] as const
 export type MeleeSkill = (typeof MELEE_SKILLS)[number]
 
 /** 기술별 허용 클래스(command7.c:352, command8.c:361·508·1174). `class >= INVINCIBLE`은 별도로 모두 허용. */
-export const MELEE_SKILL_CLASSES: Readonly<Record<MeleeSkill, readonly number[]>> = {
+const MELEE_SKILL_CLASSES: Readonly<Record<MeleeSkill, readonly number[]>> = {
   backstab: [THIEF, ASSASSIN],
   circle: [FIGHTER, BARBARIAN],
   bash: [FIGHTER, BARBARIAN],

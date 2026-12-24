@@ -71,7 +71,7 @@ import { createInstanceIdAllocator } from '../world/spawn.js'
  */
 
 // ── 결정적 시드 ────────────────────────────────────────────────────────────────
-export const ACCOUNT = 'revert-account'
+const ACCOUNT = 'revert-account'
 export const CHAR = 'revert-char'
 /** backpressure 케이스에서 큐를 점유할 filler 키 2개(캐릭터 문서로 둔다 — 어댑터를 추가하지 않는다). */
 export const FILLER_A = 'revert-filler-a'
@@ -85,19 +85,19 @@ export const ROOM_DEST = 2
 export const EXIT_EAST = '동'
 
 /** 캐릭터 class — MAGE(5). 훈련방 flags·세션 시드가 모두 이 상수에서 파생된다. */
-export const CHAR_CLASS = 5
+const CHAR_CLASS = 5
 /** 캐릭터 레벨 — 시드 비법서 `ndice`(20)와 같게 잡아 study 레벨 게이트 경계(등호)를 통과시킨다. */
 export const CHAR_LEVEL = 20
 
 /** 시드 비법서 objnum — 기준 `objects.json`의 `혼동비서`(선정 근거는 형제 스위트 헤더 참조). */
-export const BOOK_OBJNUM = 142
+const BOOK_OBJNUM = 142
 /** 시드 비법서가 담은 주문번호(`magicpower - 1`) — 카탈로그 12번. */
 export const BOOK_SPELL_NO = 12
 /** 시드 비법서 인스턴스 `_id` — objects 툼스톤 마킹·삭제 단언의 기준값이다. */
 export const BOOK_INSTANCE_ID = 'revert-book-1'
 
 /** 기준 템플릿 인덱스 — 파일당 1회 로드한다(읽기 전용, 206KB JSON). */
-export const OBJECT_TEMPLATES = loadObjectTemplates()
+const OBJECT_TEMPLATES = loadObjectTemplates()
 export const BOOK_TEMPLATE: ObjectTemplate | undefined = OBJECT_TEMPLATES.get(BOOK_OBJNUM)
 
 /** 세이브 키 — flush 종결 판정(`peekPending === undefined`)의 대상이다. */
@@ -306,7 +306,7 @@ export function createFakeRepos(controls: Controls): {
 // ── 하네스 ────────────────────────────────────────────────────────────────────
 
 /** `peekPending` 호출 관측 1건 — 호출 시점의 반환값과 라이브 등록 여부를 함께 붙든다. */
-export interface PeekObservation {
+interface PeekObservation {
   readonly collection: string
   readonly id: string
   readonly value: unknown
@@ -453,7 +453,7 @@ export function buildHarness(options: { capacity?: number } = {}): Harness {
 // ── 결정적 진행 헬퍼 ───────────────────────────────────────────────────────────
 
 /** 매크로태스크 1회 양보 — 백그라운드 워커·마이크로태스크 pump를 진행시킨다. */
-export const barrier = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
+const barrier = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
 
 /**
  * 조건이 성립할 때까지 배리어를 돈다. 고정 대기(sleep N ms)를 쓰지 않으므로 느린 CI에서 조용히

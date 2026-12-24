@@ -4,7 +4,7 @@ import { createCombatRegistry } from '../combat/combatRegistry.js'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import type { SocialChatDeps } from './chatChannelDeps.js'
-import { createChatSessionStore, noConnection } from './chatSessionState.js'
+import { createChatSessionStore, noConnection, type ChatSessionStore } from './chatSessionState.js'
 import { createConnectionContext, type ConnectionContext } from './connection.js'
 
 /*
@@ -64,7 +64,8 @@ export function socialChatHarness(opts: SocialChatHarnessOptions) {
     return connection
   }
   /** 캐릭터의 연결 상태. */
-  const stateOf = (id: string) => deps.chatSessions.get(connectionOf(id))
+  const stateOf = (id: string): ReturnType<ChatSessionStore['get']> =>
+    deps.chatSessions.get(connectionOf(id))
   /** 같은 캐릭터가 새 연결로 다시 들어온 것처럼 연결 객체를 바꾼다. */
   const reconnect = (id: string) => {
     connections.set(id, createConnectionContext())

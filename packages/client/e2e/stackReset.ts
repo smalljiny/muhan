@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url'
 // `docker volume prune`으로 정리한다.
 
 /** 저장소 루트 compose 파일 — 이 파일(packages/client/e2e) 기준 세 단계 위. */
-export const COMPOSE_FILE = fileURLToPath(new URL('../../../docker-compose.yml', import.meta.url))
+const COMPOSE_FILE = fileURLToPath(new URL('../../../docker-compose.yml', import.meta.url))
 /** Vite 프록시를 거치지 않고 서버에 직접 묻는다(Vite는 webServer가 따로 띄운다). */
 const SERVER_READY_URL = 'http://localhost:3000/dev/login'
 /** 두 대기 예산의 합(compose + 폴링)은 attack.spec.ts의 beforeAll 상한보다 작아야 마감 오류 문구가 보인다. */

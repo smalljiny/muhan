@@ -64,7 +64,7 @@ import { sendDeathNotice } from './worldNotice.js'
  */
 
 /** 통지기 logger seam — presence 방송기와 같은 `EntryLogger['error']`(라이브 월드 묶음 logger와 호환). */
-export type CombatRoundNotifierLogger = Pick<EntryLogger, 'error'>
+type CombatRoundNotifierLogger = Pick<EntryLogger, 'error'>
 
 export interface CombatRoundNotifierDeps extends RoomViewSources {
   /** 라이브 캐릭터 단일 출처 — 되쓰기·스탯 변환·이동 알림마다 다시 읽는다. `list`가 없으면 사망 공지 생략(OQ4). */

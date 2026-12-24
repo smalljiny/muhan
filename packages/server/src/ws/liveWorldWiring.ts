@@ -616,11 +616,7 @@ export function createLiveWorldWiring(
 
 // 방 채널 포트 조립(chat:said 평탄화)·소켓 전송 결합 지점은 roomChannelPortAssembly.ts로 분리했다. 기존 import
 // 경로(plugin·테스트)를 깨지 않도록 여기서 다시 내보낸다.
-export {
-  assembleRoomChannelPort,
-  createSendToCharacter,
-  type RoomChannelPortDeps,
-} from './roomChannelPortAssembly.js'
+export { assembleRoomChannelPort, createSendToCharacter } from './roomChannelPortAssembly.js'
 
 // 부트 원재료 계약(LiveWorldWiringBundle·LiveWorldLogger)은 liveWorldWiringBundle.ts로 분리했다(타입 전용 —
 // tickHandlerWiring과의 순환 방지). 기존 import 경로(app·index·plugin·테스트)를 깨지 않도록 여기서 다시 내보낸다.

@@ -55,7 +55,7 @@ interface SupportSpellMessages {
  * - `potionReject`: 물약이면 행에 적힌 문구로 거부한다(전회복, magic8.c:26-29).
  * - `knowledge`·`class`·`mana`: CAST 게이트와 같은 술어·같은 행 `messages` 문구로 판정한다(마나는 차감하지 않는다).
  */
-export type SupportItemPreGate =
+type SupportItemPreGate =
   { readonly kind: 'potionReject'; readonly message: string } | 'knowledge' | 'class' | 'mana'
 
 /**
@@ -73,13 +73,13 @@ export function supportNoticeAnnouncesToRoom(notice: SupportNotice): boolean {
 }
 
 /** 아이템 경로 통지 규칙 한 칸 — `byPoison`은 시전 전 중독이면 `itemAfflicted`, 아니면 `item`이다. */
-export type SupportItemNoticeRule = Exclude<SupportNotice, 'itemAfflicted'> | 'byPoison'
+type SupportItemNoticeRule = Exclude<SupportNotice, 'itemAfflicted'> | 'byPoison'
 
 /**
  * 아이템 경로 통지 규칙(T4.4) — 공용 표(`itemNotice.ts`). `other`는 타인·방 대상이다. 타인 대상 물약은 물약
  * 명령에 대상 필드가 없어 도달하지 않으므로 `other.potion`은 `cast`로 채워 둔다.
  */
-export type SupportItemNotice = ItemNoticeTable<SupportItemNoticeRule>
+type SupportItemNotice = ItemNoticeTable<SupportItemNoticeRule>
 
 /** 지원 주문 한 행. */
 export interface SupportSpell {

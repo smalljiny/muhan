@@ -31,7 +31,7 @@ function targetFields(parsed: ParsedCommandLine): TargetFields {
 }
 
 /** 감정표현 동사 하나를 정규 동사·토크나이저 결과·동사 앞 원문으로 해석한다. 던지지 않는다. */
-export function interpretSocialAction(
+function interpretSocialAction(
   verb: SocialActionVerb,
   parsed: ParsedCommandLine,
   head: string,

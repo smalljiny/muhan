@@ -51,7 +51,7 @@ export interface ActedInput {
 }
 
 /** 가림 판정 예외 로그. ws `SafeLogError`와 같은 모양을 구조적으로 받는다(던지지 않는 로거). */
-export type ActedLogError = (fields: Record<string, unknown>, msg: string) => void
+type ActedLogError = (fields: Record<string, unknown>, msg: string) => void
 
 /** 수신자 flags 조회 — 투명 행위자·대상이 있을 때만 수신자 flags를 읽는다. */
 export interface ActedMaskDeps {

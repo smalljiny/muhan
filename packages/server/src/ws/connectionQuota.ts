@@ -18,7 +18,7 @@ export interface ConnectionQuotaLimits {
  * reserve 결과. 성공(`ok: true`) 또는 거부(`ok: false` + HTTP 상태 코드).
  * 503=전역 정원 초과(서버 전체 포화), 429=계정별 정원 초과(해당 계정 과다 접속).
  */
-export type ReserveResult = { ok: true } | { ok: false; code: 503 | 429 }
+type ReserveResult = { ok: true } | { ok: false; code: 503 | 429 }
 
 /** 정원 핸들. `reserve`는 동기 점유 시도, `release`는 idempotent 반납이다. */
 export interface ConnectionQuota {

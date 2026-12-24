@@ -58,7 +58,7 @@ export const BANK_MESSAGES = {
 } as const
 
 /** 금화 명령 action. */
-export type BankGoldAction = 'balance' | 'deposit' | 'withdraw'
+type BankGoldAction = 'balance' | 'deposit' | 'withdraw'
 
 /** 판정 입력. 잔액은 금액 필드를 보지 않는다. */
 export interface BankGoldGateInput {

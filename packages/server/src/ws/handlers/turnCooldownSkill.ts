@@ -62,7 +62,7 @@ import {
  * 다른 type → undefined(라우터는 `skill:turnCooldown`에만 연결한다).
  */
 
-export type TurnCooldownSkillCommand = Extract<ClientCommand, { type: 'skill:turnCooldown' }>
+type TurnCooldownSkillCommand = Extract<ClientCommand, { type: 'skill:turnCooldown' }>
 
 /** 사전 단계를 통과한 준비값 — 대상 몬스터를 더한다. */
 interface PreparedTurnCooldownSkill extends PreparedSkill<TurnCooldownSkillCommand> {

@@ -16,7 +16,7 @@ export type PhraseLines = {
   readonly defaultModifier: string
 }
 
-export type TargetedPhraseLines = PhraseLines & {
+type TargetedPhraseLines = PhraseLines & {
   readonly target: string
   readonly josa?: 'object' | 'with'
 }

@@ -45,7 +45,7 @@ import { createWieldHandler } from './wield.js'
 export { actor }
 
 /** 마킹 기록 — `[종류, id]`. */
-export type ItemUseMark = readonly [
+type ItemUseMark = readonly [
   'character' | 'characterRelocating' | 'objectDirty' | 'objectDeleted',
   string,
 ]

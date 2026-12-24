@@ -93,7 +93,7 @@ export interface OffensiveSpellGatePass {
 }
 
 /** 지원 주문 통과 — 해석된 주문번호와 지원 주문 표 행. */
-export interface SupportSpellGatePass {
+interface SupportSpellGatePass {
   readonly ok: true
   readonly kind: 'support'
   readonly spellNo: number
@@ -101,7 +101,7 @@ export interface SupportSpellGatePass {
 }
 
 /** 디버프 주문 통과 — 해석된 주문번호와 디버프 시전 규칙 표 행. */
-export interface DebuffSpellGatePass {
+interface DebuffSpellGatePass {
   readonly ok: true
   readonly kind: 'debuff'
   readonly spellNo: number
@@ -109,7 +109,7 @@ export interface DebuffSpellGatePass {
 }
 
 /** 버프 주문 통과 — 해석된 주문번호와 버프 시전 규칙 표 행(#229). */
-export interface BuffSpellGatePass {
+interface BuffSpellGatePass {
   readonly ok: true
   readonly kind: 'buff'
   readonly spellNo: number

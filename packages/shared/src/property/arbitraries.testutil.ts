@@ -40,13 +40,13 @@ const statKeyValues: readonly StatKey[] = [
 ]
 
 /** `StatKey` 유니온 arbitrary. StatModifier.stat 필드 도메인과 일치. */
-export const statKeyArb: Arbitrary<StatKey> = fc.constantFrom(...statKeyValues)
+const statKeyArb: Arbitrary<StatKey> = fc.constantFrom(...statKeyValues)
 
 /**
  * `StatModifier` 한 건 arbitrary. delta는 음수를 포함하는 넓은 범위 `[-100, 100]`로 잡아
  * 가산·감산·상쇄가 모두 표본에 나오게 한다. source·stat은 임의 유효값.
  */
-export const statModifierArb: Arbitrary<StatModifier> = fc.record({
+const statModifierArb: Arbitrary<StatModifier> = fc.record({
   source: fc.string(),
   stat: statKeyArb,
   delta: intInRangeArb(-100, 100),

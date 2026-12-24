@@ -16,7 +16,7 @@ export const COMMAND_MAX = 7
 const CUTOFF_ITEM_COUNT = 5
 
 /** 말하기 줄의 동사 — 원본 parse가 말하기 줄에 붙이는 동사(say 항목으로 풀린다). */
-export const SPEECH_VERB = '말'
+const SPEECH_VERB = '말'
 const SPEECH_ENDINGS: ReadonlySet<string> = new Set([' ', '.', '!', '?'])
 const NUMERIC_PIECE = /^-?[0-9]*$/
 

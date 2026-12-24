@@ -82,10 +82,15 @@ interface PermissionPort {
 
 ### dispatch threading (`packages/server/src/ws/router.ts`)
 
-`CommandHandler`·`dispatch`가 actor·permission을 threading한다(전체 시그니처·레이어 순서는 [`transport-protocol.md`](transport-protocol.md) §라우터 참조).
+`CommandHandler`(`ws/commandHandler.ts`)와 `dispatch`가 actor·permission을 threading한다(전체 시그니처·레이어 순서는 [`transport-protocol.md`](transport-protocol.md) §라우터 참조).
 
 ```ts
-type CommandHandler = (command: ClientCommand, actor: ActorContext) => ServerEvent | undefined
+// ws/commandHandler.ts
+type CommandHandler = (
+  command: ClientCommand,
+  actor: ActorContext,
+) => ServerEvent | readonly ServerEvent[] | undefined
+// ws/router.ts
 function dispatch(registry, parsed, actor: ActorContext, permission: PermissionPort): DispatchResult
 ```
 
