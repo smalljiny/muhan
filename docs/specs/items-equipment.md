@@ -528,7 +528,7 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 | KEY | 같은 인자로 문 풀기(`runUnlock`)에 위임 — 첫 인자가 출구, 둘째 인자가 열쇠(as-shipped, [door-commands.md](door-commands.md) §`사용 <열쇠>` 위임) |
 | 그 밖 | "그것을 어떻게 사용하시려구요?"로 거부(은신은 풀린다) |
 
-위임받은 명령은 1단계부터 다시 탄다. 바닥 OUSEFL 아이템·SP_WAR·특수 두루마리(`SP_MAPSC`)는 범위 밖이다. 게시판 읽기는 [`bulletin-boards.md`](bulletin-boards.md)가 맡는다.
+위임받은 명령은 1단계부터 다시 탄다. 읽어·zap은 공격 주문으로 사람을 처치하면 응답을 이미 보내고 `undefined`를 돌려주므로 `사용`도 그대로 돌려준다. 무장·착용(`모두` 포함)·쥐기·마셔가 `undefined`를 돌려주면 결함이다. 명령 type과 캐릭터 id만 오류 로그로 남기고 `error{internal}` "물건 사용을 처리할 수 없습니다"(포트 문구, 상관 키 반향)로 답한다. 바닥 OUSEFL 아이템·SP_WAR·특수 두루마리(`SP_MAPSC`)는 범위 밖이다. 게시판 읽기는 [`bulletin-boards.md`](bulletin-boards.md)가 맡는다.
 
 ### 텍스트 입력 (`packages/client/src/commandLine/`, #264)
 
