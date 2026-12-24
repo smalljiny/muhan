@@ -61,31 +61,32 @@ P-T 밖의 단언이 깨지거나, 이 계획에 없는 제품 코드를 고쳐�
 
 ## Story List
 
-### [ ] Story 1: 받은 편지를 표로 그리고 답장 버튼을 둔다
+### [x] Story 1: 받은 편지를 표로 그리고 답장 버튼을 둔다
 
 - **Type**: tdd
 - **Goal**: 편지마다 나뉘어 보이고(G1), 버튼 하나로 답장을 시작한다(G2).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for the letter table content and the reply command
+  - [x] T1.1 — Write failing tests for the letter table content and the reply command
     - 스펙 §3.1의 표와 §3.2의 버튼 조건을 행으로 둔다.
-  - [ ] T1.2 — Split the table frame so one log item can hold several sections
+  - [x] T1.2 — Split the table frame so one log item can hold several sections
     - 다른 표의 마크업은 바꾸지 않는다.
-  - [ ] T1.3 — Draw the letters event as tables with a reply button
-  - [ ] T1.4 — Remove the old letter text and its leftovers
+  - [x] T1.3 — Draw the letters event as tables with a reply button
+  - [x] T1.4 — Remove the old letter text and its leftovers
     - `describeMailEvent.ts`의 편지 글과 쓰는 곳이 없어진 함수, 여러 줄 이벤트 목록의 항목.
-  - [ ] T1.5 — Add a browser test for reading a letter and replying
+  - [x] T1.5 — Add a browser test for reading a letter and replying
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 편지 세 통이 받은 순서대로 구역 셋으로 그려지고, 저마다 제목, 시각, 본문, 버튼이 있다는 단언이 있다
-  - [ ] 본문의 빈 줄과 들여쓰기가 남고, 이름과 본문의 태그 모양 글자가 글자로만 보인다는 단언이 있다
-  - [ ] 버튼을 누르면 `mail:compose`가 그 편지의 보낸 사람으로 한 번 나가고 로그에 명령이 남는다는 단언이 있다
-  - [ ] 해석기로 풀어 보낸 사람이 나오지 않는 이름에는 버튼이 없고, 대소문자만 다른 이름에는 있다는 단언이 있다
-  - [ ] 다른 방, 글쓰기 중, 미연결, 앞선 편지 묶음에서 버튼의 상태가 스펙 §3.2와 같다는 단언이 있다
-  - [ ] `git grep -n "님에게서의 편지" -- packages/client/src`가 0줄이다(exit 1)
-  - [ ] 다른 표의 기존 단언은 바뀌지 않는다. 바꾼 단언은 까닭과 함께 `changed-assertions.md`에 적는다
-  - [ ] 브라우저 테스트가 편지를 읽고 답장 칸이 열리는 것까지 본다. 폭 390px에서 표가 화면을 넘지 않는다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 편지 세 통이 받은 순서대로 구역 셋으로 그려지고, 저마다 제목, 시각, 본문, 버튼이 있다는 단언이 있다
+  - [x] 본문의 빈 줄과 들여쓰기가 남고, 이름과 본문의 태그 모양 글자가 글자로만 보인다는 단언이 있다
+  - [x] 버튼을 누르면 `mail:compose`가 그 편지의 보낸 사람으로 한 번 나가고 로그에 명령이 남는다는 단언이 있다
+  - [x] 해석기로 풀어 보낸 사람이 나오지 않는 이름에는 버튼이 없고, 대소문자만 다른 이름에는 있다는 단언이 있다
+  - [x] 다른 방, 글쓰기 중, 미연결, 앞선 편지 묶음에서 버튼의 상태가 스펙 §3.2와 같다는 단언이 있다
+  - [x] `git grep -n "님에게서의 편지" -- packages/client/src`가 0줄이다(exit 1)
+  - [x] 다른 표의 기존 단언은 바뀌지 않는다. 바꾼 단언은 까닭과 함께 `changed-assertions.md`에 적는다
+  - [x] 브라우저 테스트가 편지를 읽고 답장 칸이 열리는 것까지 본다. 폭 390px에서 표가 화면을 넘지 않는다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: a9dfde8d1edd63fb38846a57abe261dd08ed33b9
 - **Commit**: `feat(client): 받은 편지를 표로 보이고 답장 버튼을 둔다`
   ```
   Refs #459

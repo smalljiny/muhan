@@ -2,7 +2,8 @@
 // - 쓰는 글은 여기서 든다. 부르는 쪽이 key를 바꾸면 버린다.
 // - 보이는 줄 수, 보낼 수 있는지의 판정, 보내는 줄은 모두 draftLines의 한 결과다.
 // - `.`과 `!!`로 끝내는 것은 키가 아니라 글의 변화로 가린다(finishByNewline). 한글 조합을 끝내는 Enter와 Enter 키를
-//   알리지 않는 휴대폰 키보드 때문이다. 폼을 쓰지 않아 제목 칸의 Enter도 보내지 않는다.
+//   알리지 않는 휴대폰 키보드 때문이다. 붙여 넣거나 되돌린 줄바꿈으로는 끝내지 않는다.
+//   폼을 쓰지 않아 제목 칸의 Enter도 보내지 않는다.
 // - 열리면 처음 쓸 칸에 초점을 둔다. 닫힌 뒤의 초점은 InputArea가 맡는다.
 import { useId, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 
@@ -51,9 +52,18 @@ function draftOf(kind: DraftKind, title: string, text: string): Draft {
   return kind === 'mail' ? { kind, lines } : { kind, title, lines }
 }
 
-/** 실행 취소나 다시 실행으로 바뀐 글인지. 되살아난 줄바꿈은 친 Enter가 아니다. */
-function isHistoryChange(change: Event): boolean {
-  return change instanceof InputEvent && change.inputType.startsWith('history')
+/**
+ * 붙여 넣기, 끌어다 놓기, 실행 취소, 다시 실행으로 바뀐 글인지. 이때 들어온 줄바꿈은 친 Enter가 아니다.
+ * `insertFrom`으로 묶지 않는다. insertFromComposition은 친 글이다.
+ */
+function isUntypedChange(change: Event): boolean {
+  if (!(change instanceof InputEvent)) return false
+  const { inputType } = change
+  return (
+    inputType === 'insertFromPaste' ||
+    inputType === 'insertFromDrop' ||
+    inputType.startsWith('history')
+  )
 }
 
 function headingOf(draft: OpenDraft): string {
@@ -87,7 +97,7 @@ export function ComposeBox({
   }
 
   function changeText(next: string, change: Event): void {
-    const ending = isHistoryChange(change) ? null : finishByNewline(kind, text, next)
+    const ending = isUntypedChange(change) ? null : finishByNewline(kind, text, next)
     if (ending === null) setWritten({ title, text: next, started: true, refusal: null })
     else if (ending.kind === 'cancel') onCancel()
     else finish(ending.text)
