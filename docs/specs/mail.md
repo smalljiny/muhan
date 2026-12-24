@@ -200,7 +200,7 @@ SOV — 동사는 마지막 단어다. 로컬 거부는 없고 판정은 모두 
 - **초안**(편지, 게시글): 쓰는 글은 글쓰기 칸이 들고, 상태는 종류와 편지의 받는 사람만 갖는다. 칸의 규칙은 [`transport-shell.md`](transport-shell.md#글쓰기-칸)에 있다.
 - **한 줄씩 받는 갈래**(대장간, 직업전환, 투표, 패거리): 입력란이 한 줄씩 받아 갈래 처리기에 넣는다.
 
-**구조**: `composer.ts`(순수 상태기계, React·소켓·타이머 없음)는 시작 이벤트 표와 갈래 처리기 표를 둔다. 종류별 로직은 저마다의 파일에 두고, 그 파일은 `composer.ts`의 값을 가져오지 않는다.
+**구조**: `composer.ts`(순수 상태기계, React·소켓·타이머 없음)는 시작 이벤트 표와 갈래 처리기 표를 둔다. 종류별 로직은 저마다의 파일에 두고, 그 파일은 `composer.ts`를 import하지 않는다. 함께 쓰는 타입(`ComposerState`·`ComposerBranch`·`ComposerStep`·`ComposerEffect`)과 그 타입을 쓰는 갈래(대장간, 직업전환, 패거리)의 상태는 `composerState.ts`에, 편지·게시글·투표의 상태는 제 파일에 둔다.
 
 | 공개 지점 | 계약 |
 |---|---|
@@ -232,7 +232,7 @@ SOV — 동사는 마지막 단어다. 로컬 거부는 없고 판정은 모두 
 - `App.tsx`는 `composer.draft`가 있으면 글쓰기 칸을 열고, 한 줄씩 받는 갈래면 입력란 `onSubmit`을 `composer.submitLine`으로 고른다. `composer.active`인 동안 `useCommandQueue`의 `active`는 false다. `CommandInput`은 선택 props `placeholder`·`allowEmpty`·`hint`를 받아 갈래가 도는 동안에만 빈 제출을 연다.
 - **OQ6 대기열 규칙**: composer는 시작 이벤트가 화면에 반영된 때부터 입력을 받는다. 그 전에 친 줄은 명령 대기열로 가서 명령으로 해석된다. composer가 시작되면 `useCommandQueue`의 `active`가 false가 되어 대기 중인 사용자 줄·줄임말 조각과 타이머를 버리고, composer가 끝나 `active`가 다시 true가 되어도 되살리지 않는다(대기열 API를 넓히지 않고 기존 입력으로 비우기를 얻는다).
 
-**새 갈래를 더할 자리**: `ComposerState` 합집합에 상태, `COMPOSER_START_TABLE`과 `COMPOSER_BRANCHES`에 행 하나씩을 더하고 처리기는 새 파일에 둔다. 게시글은 [`bulletin-boards.md`](bulletin-boards.md), 대장간은 [`smithy-forge.md`](smithy-forge.md), 직업전환은 [`growth-personal-commands.md`](growth-personal-commands.md), 투표는 [`vote-ballot.md`](vote-ballot.md), 패거리는 [`family-guild.md`](family-guild.md)가 기준이다.
+**새 갈래를 더할 자리**: `composerState.ts`의 `ComposerState` 합집합에 상태, `composer.ts`의 `COMPOSER_START_TABLE`과 `COMPOSER_BRANCHES`에 행 하나씩을 더하고 처리기는 새 파일에 둔다. 게시글은 [`bulletin-boards.md`](bulletin-boards.md), 대장간은 [`smithy-forge.md`](smithy-forge.md), 직업전환은 [`growth-personal-commands.md`](growth-personal-commands.md), 투표는 [`vote-ballot.md`](vote-ballot.md), 패거리는 [`family-guild.md`](family-guild.md)가 기준이다.
 
 ## 제약사항
 

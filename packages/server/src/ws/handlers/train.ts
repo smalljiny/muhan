@@ -1,5 +1,5 @@
 import { effectiveStatsAt, type ClientCommand, type RoomNode, type ServerEvent } from 'shared'
-import type { CommandHandler } from '../router.js'
+import type { CommandHandler } from '../commandHandler.js'
 import type { ActorContext } from '../actorContext.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { applyVitals } from '../../combat/applyVitals.js'

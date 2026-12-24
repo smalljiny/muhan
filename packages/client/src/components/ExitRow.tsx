@@ -1,7 +1,7 @@
 // 좁은 화면의 출구 버튼 줄. 갈 수 있는 출구만 받은 순서로 놓고, 넘치면 옆으로 스크롤한다.
 import type { FocusEvent } from 'react'
 
-import type { RoomState } from '../transport/wsClient'
+import type { RoomState } from '../transport/roomState'
 import { exitKeys } from './exitLayout'
 import styles from './ExitRow.module.css'
 import { useFocusKeeper } from './useFocusKeeper'

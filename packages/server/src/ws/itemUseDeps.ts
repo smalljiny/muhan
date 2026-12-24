@@ -10,8 +10,7 @@ import type { ReadCooldowns } from './readCooldowns.js'
  * 주문 실행기 seam(`CastHandlerDeps` — 라이브·전투 레지스트리·방 해석·시계·이름·flags 리졸버·방 송신기·은신/투명
  * 해제·logger)에 소비 마킹 두 개(아이템 명령 묶음과 같은 인스턴스)와 특수 물약 초인의 돌(pdice 5)의 방 이동 seam을
  * 더한다. 두루마리 읽기 대기 저장소(`readCooldowns`)도 싣는다. 아이템 명령 묶음 타입(`ItemCommandDeps`)은 줍기
- * 핸들러 모듈을 거쳐 라우터에 닿으므로 import하지 않고 필요한 필드만 구조적으로 받는다(라우터 → 마셔 핸들러 → 이
- * 모듈 순환 방지).
+ * 핸들러의 타입을 가져오므로 import하지 않고 필요한 필드만 구조적으로 받는다.
  */
 export type ItemUseDeps = CastHandlerDeps & {
   /** 충전 감소 문서 마킹 — 아이템 명령 묶음의 `markObjectDirty`와 같은 인스턴스(#3). */

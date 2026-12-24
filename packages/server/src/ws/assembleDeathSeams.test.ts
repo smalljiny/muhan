@@ -19,7 +19,7 @@ import type { PlayerCombatState } from '../combat/playerState.js'
 import { assemblePlayerCombatState } from '../combat/assemblePlayerCombatState.js'
 import { composeCharacterFlags } from '../character/flags.js'
 import { createCombatRegistry } from '../combat/combatRegistry.js'
-import type { MoveActor } from '../world/tryMove.js'
+import type { MoveActor } from '../world/moveTypes.js'
 import { INDEFINITE_UNTIL } from '../combat/statusEffects.js'
 import { F_ISSET, F_SET, MTRADE, PBLIND, PDISEA, PPOISN } from '../world/hexFlags.js'
 

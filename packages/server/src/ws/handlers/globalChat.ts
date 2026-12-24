@@ -1,5 +1,5 @@
 import { normalizeChatText, type ClientCommand, type ServerEvent } from 'shared'
-import type { CommandHandler } from '../router.js'
+import type { CommandHandler } from '../commandHandler.js'
 import type { ActorContext } from '../actorContext.js'
 import type { SocialChatDeps } from '../chatChannelDeps.js'
 import { broadcastGlobalChat } from '../globalChatBroadcast.js'

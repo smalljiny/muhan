@@ -2,7 +2,8 @@ import type { Character, ObjectInstance, RoomNode } from 'shared'
 import { characterPatchSchema } from '../repo/characterSchemas.js'
 import type { LiveCharacter, LiveCharacterRegistry } from './liveCharacterRegistry.js'
 import type { PresenceJoinContext, PresenceLeaveContext } from './presence.js'
-import type { MoveActor } from './tryMove.js'
+import type { MoveActor } from './moveTypes.js'
+import type { EntryLogger } from './entryLogger.js'
 import { hasFlag } from './door.js'
 import { overlayPendingObjects } from './overlayPendingObjects.js'
 import { RONMAR } from './roomFlags.js'
@@ -25,7 +26,7 @@ import { RONMAR } from './roomFlags.js'
  * ## 인벤토리 로드 — 세션 진입에서 1회
  * hydrate가 `characterRepo.hydrateInventory`를 함께 호출해 소유 아이템 인스턴스를 라이브 엔트리에
  * 싣는다. 진입에서 한 번 다 읽어 두는 이유는 **명령 핸들러의 동기 계약을 지키기 위해서**다
- * (`ws/router.ts`의 `CommandHandler`는 `ServerEvent | undefined`를 동기 반환한다). 핸들러가 인벤을
+ * (`ws/commandHandler.ts`의 `CommandHandler`는 `ServerEvent | undefined`를 동기 반환한다). 핸들러가 인벤을
  * 그때그때 DB에서 읽으면 async가 되고, 상태 변형과 dirty 표시 사이에 정지점이 생겨 중간 상태가
  * 다른 명령에 노출된다.
  *
@@ -116,13 +117,6 @@ import { RONMAR } from './roomFlags.js'
  * 안전 폴백 단일 홈으로만 쓴다.
  */
 export const DEFAULT_START_ROOM = 1
-
-/** 최소 logger seam — save/logger.ts·worldClock.ts 관례 미러(console 금지). */
-export interface EntryLogger {
-  warn(context: Record<string, unknown>, message: string): void
-  /** pending 스냅샷 검증 실패처럼 **폴백으로 삼키는 이상**을 흔적으로 남긴다(무로그 삼킴 금지). */
-  error(context: Record<string, unknown>, message: string): void
-}
 
 export interface LiveCharacterEntryDeps {
   /**

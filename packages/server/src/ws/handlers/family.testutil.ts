@@ -11,7 +11,7 @@ import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import { createLiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
 import { assembleFamilyDeps, type FamilyHandlerDeps } from '../familyDeps.js'
 import { registerFamilyHandlers } from '../familyRegistration.js'
-import type { HandlerRegistry } from '../router.js'
+import type { HandlerRegistry } from '../commandHandler.js'
 import { connectionOf, NOW, SELF, type Person, type Sent } from './follow.testutil.js'
 import { settle } from './mail.testutil.js'
 

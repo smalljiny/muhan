@@ -23,9 +23,9 @@ import { castUnveil } from './castUnveil.js'
 import {
   executeOffensiveSpell,
   type OffensiveExecutionInput,
-  type OffensiveSpellRef,
   type OffensiveTarget,
 } from './executeOffensiveSpell.js'
+import type { OffensiveSpellRef } from './offensiveSpellTypes.js'
 
 /**
  * executeOffensiveSpell — ws 공격 시전 경로의 "게이트 뒤 실행부"(등록 → 실행 → 관찰자 통지 → 반영 → 응답)를

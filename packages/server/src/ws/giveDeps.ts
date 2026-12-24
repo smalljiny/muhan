@@ -1,6 +1,6 @@
 import type { RoomNode } from 'shared'
 import type { MarkObjectDirty } from '../save/markObjectDirty.js'
-import type { EntryLogger } from '../world/liveCharacterEntry.js'
+import type { EntryLogger } from '../world/entryLogger.js'
 import type { LiveCharacter, LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import type { RoomViewSources } from '../world/roomView.js'
@@ -10,7 +10,7 @@ import type { ReleaseStealth } from './stealthRelease.js'
 
 /**
  * 줘가 쓰는 아이템 명령 seam — 아이템 명령 묶음(`ItemCommandDeps`)과 같은 인스턴스를 받지만 그 타입을 import하지
- * 않고 필드만 구조적으로 받는다(`bankDeps.ts`·`shopDeps.ts` 선례 — `itemCommandDeps.ts`는 라우터에 닿는다).
+ * 않고 필드만 구조적으로 받는다(`bankDeps.ts`·`shopDeps.ts` 선례).
  *
  * - 방 뷰 입력(`RoomViewSources`: 이름·flags·시야 특성·게임 시각)은 관찰자 전송(`broadcastToObservers`)이 쓴다.
  * - `markObjectDirty`는 물건 owner 교체 문서 한 건의 마킹이다(D7).

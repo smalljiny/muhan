@@ -11,7 +11,8 @@ import {
 } from 'shared'
 import type { InfoHandlerDeps } from '../infoDeps.js'
 import type { CastSetupOptions } from './cast.testutil.js'
-import { createInfoHandler, type InfoCommand } from './infoCommand.js'
+import { createInfoHandler } from './infoCommand.js'
+import type { InfoCommand } from './infoCommandTypes.js'
 import { actor, eventsOf, setupItemUse, type ItemUseHarness } from './itemUse.testutil.js'
 import { makeRoomViewSources } from '../../world/roomFixtures.testutil.js'
 

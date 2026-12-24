@@ -1,5 +1,5 @@
 import type { UpDmgExpiryHandler } from '../world/upDmgExpiryBinding.js'
-import type { EntryLogger } from '../world/liveCharacterEntry.js'
+import type { EntryLogger } from '../world/entryLogger.js'
 import type { LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import { safeLogError } from './isolate.js'
 import type { UpDmgExpire } from './upDmgExpiry.js'

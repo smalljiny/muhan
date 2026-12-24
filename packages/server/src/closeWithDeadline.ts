@@ -1,6 +1,6 @@
 import type { Duplex } from 'node:stream'
 import type { FastifyInstance } from 'fastify'
-import type { EntryLogger } from './world/liveCharacterEntry.js'
+import type { EntryLogger } from './world/entryLogger.js'
 import { isolateCall, safeLogError } from './ws/isolate.js'
 
 /**

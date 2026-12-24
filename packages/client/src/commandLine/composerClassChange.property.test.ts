@@ -4,7 +4,8 @@
 import fc from 'fast-check'
 import { clientCommandSchema } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'
-import { feedLine, startComposer, type ComposerState } from './composer.js'
+import { feedLine, startComposer } from './composer.js'
+import type { ComposerState } from './composerState.js'
 
 // 판정 경계(앞 공백, 빈 줄, 예 접두)를 섞은 임의 줄.
 const confirmLine = fc.oneof(

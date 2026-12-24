@@ -10,13 +10,7 @@ import {
   stripForbiddenChatChars,
   truncateLegacyBytes,
 } from 'shared/protocol'
-import type { ComposerBranch, ComposerStep } from './composer.js'
-
-export interface FamilyNewsComposerState {
-  readonly kind: 'family'
-  readonly step: 'news'
-  readonly lines: readonly string[]
-}
+import type { ComposerBranch, ComposerStep, FamilyNewsComposerState } from './composerState.js'
 
 /** 공지 쓰기 시작 상태 — 모은 줄이 없다. */
 export function startFamilyNewsComposer(): FamilyNewsComposerState {

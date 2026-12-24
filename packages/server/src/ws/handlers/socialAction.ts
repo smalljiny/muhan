@@ -1,5 +1,5 @@
 import { SOCIAL_ACTION_GROUP, normalizeChatText, type ClientCommand, type RoomNode } from 'shared'
-import type { CommandHandler } from '../router.js'
+import type { CommandHandler } from '../commandHandler.js'
 import type { CastHandlerDeps } from './combatHandlerDeps.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { safeLogError } from '../isolate.js'

@@ -9,8 +9,8 @@ export type ResolveRoomById = (roomId: number) => RoomNode | undefined
 
 /**
  * 상점이 쓰는 아이템 명령 seam — 영속 마킹과 새 문서 id. 아이템 명령 묶음(`ItemCommandDeps`)과 같은 인스턴스를
- * 받지만 그 타입을 import하지 않고 필드만 구조적으로 받는다 — `itemCommandDeps.ts`는 줍기 핸들러를 거쳐 라우터에
- * 닿으므로, import하면 라우터 → 상점 핸들러 → 이 모듈 → 라우터 순환이 생긴다(`itemUseDeps.ts` 선례).
+ * 받지만 그 타입을 import하지 않고 필드만 구조적으로 받는다 — `itemCommandDeps.ts`는 줍기 핸들러의 타입을
+ * 가져오므로, import하면 상점이 줍기 핸들러에 묶인다(`itemUseDeps.ts` 선례).
  */
 export interface ShopItemDeps {
   readonly markCharacterDirty: MarkCharacterDirty

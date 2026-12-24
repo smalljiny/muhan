@@ -1,6 +1,6 @@
 import type { RoomNode } from 'shared'
 import type { MarkObjectDeleted } from '../save/markObjectDeleted.js'
-import type { EntryLogger } from '../world/liveCharacterEntry.js'
+import type { EntryLogger } from '../world/entryLogger.js'
 import type { LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import type { ResolveActorFlags } from '../world/occupantVisibility.js'
@@ -12,7 +12,7 @@ import type { ReleaseStealth } from './stealthRelease.js'
 
 /**
  * 태워가 쓰는 아이템 명령 seam — 아이템 명령 묶음(`ItemCommandDeps`)과 같은 인스턴스를 받지만 그 타입을 import하지
- * 않고 필드만 구조적으로 받는다(`giveDeps.ts` 선례 — `itemCommandDeps.ts`는 라우터에 닿는다).
+ * 않고 필드만 구조적으로 받는다(`giveDeps.ts` 선례).
  *
  * - `markCharacterDirty`는 보상 받은 캐릭터(더하는 쪽) 일반 seam, `markObjectDeleted`는 태운 물건 툼스톤(지우는
  *   쪽) 꼬리 이동 seam이다(스펙 D6).

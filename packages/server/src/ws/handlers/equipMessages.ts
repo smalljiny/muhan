@@ -5,8 +5,7 @@ import type {
   RemoveRejectCode,
   WearRejectCode,
 } from '../../items/equip.js'
-// 타입 전용 import라 런타임 순환이 생기지 않는다(equipment.ts가 이 표를 값으로 가져간다).
-import type { EquipmentRejectCode } from './equipment.js'
+import type { EquipmentRejectCode } from './equipmentRejectCode.js'
 
 /**
  * 착용 계열 명령(입어·벗어·무장·쥐어·장비)의 거부 코드 → 오라클 원문 문구 표(스펙 D7·§3.3).

@@ -1,5 +1,5 @@
 import type { BankLane } from '../bank/bankLane.js'
-import type { EntryLogger } from '../world/liveCharacterEntry.js'
+import type { EntryLogger } from '../world/entryLogger.js'
 import type { GameCommandDeps } from './router.js'
 
 /**

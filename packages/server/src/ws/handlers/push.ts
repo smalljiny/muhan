@@ -1,5 +1,5 @@
 import type { ClientCommand, ObjectInstance, RoomNode, ServerEvent } from 'shared'
-import type { CommandHandler } from '../router.js'
+import type { CommandHandler } from '../commandHandler.js'
 import type { ActorContext } from '../actorContext.js'
 import type { PushHandlerDeps } from '../movementCommandDeps.js'
 import { composeCharacterFlags } from '../../character/flags.js'

@@ -22,7 +22,8 @@
 import { useState, type FormEvent } from 'react'
 import { COMMAND_TARGET_MAX } from 'shared/protocol'
 
-import type { CastTarget, RoomState } from '../transport/wsClient'
+import type { CastTarget } from '../transport/wsClient'
+import type { RoomState } from '../transport/roomState'
 import styles from './forms.module.css'
 
 export interface CastFormProps {

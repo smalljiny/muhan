@@ -1,6 +1,6 @@
 import type { Character, ClientCommand, RoomNode } from 'shared'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
-import type { CommandHandler } from '../router.js'
+import type { CommandHandler } from '../commandHandler.js'
 import type { ActorContext } from '../actorContext.js'
 import { resolveDropGold, type DropGoldOutcome } from '../../items/drop.js'
 import { makeMoneyItem } from '../../items/moneyItem.js'

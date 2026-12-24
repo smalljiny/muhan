@@ -1,5 +1,5 @@
 import type { MagicObservedEvent, RoomNode, ServerEvent } from 'shared'
-import type { EntryLogger } from '../world/liveCharacterEntry.js'
+import type { EntryLogger } from '../world/entryLogger.js'
 import type { ResolveCharacterName } from '../world/roomTargetResolvers.js'
 import { createRoomViewProjector, type RoomViewSources } from '../world/roomView.js'
 import { F_ISSET, PINVIS } from '../world/hexFlags.js'

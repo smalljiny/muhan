@@ -1,6 +1,6 @@
 import type { Character, RoomNode, ServerEvent } from 'shared'
 import { projectRoomView, type RoomViewSources } from '../world/roomView.js'
-import type { MoveActor } from '../world/tryMove.js'
+import type { MoveActor } from '../world/moveTypes.js'
 import type { SafeLogError } from './isolate.js'
 import type { PresenceBroadcaster } from './presenceBroadcaster.js'
 

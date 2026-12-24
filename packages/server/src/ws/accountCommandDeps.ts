@@ -15,7 +15,7 @@ import type { MoveBaseDeps } from './handlers/move.js'
  * - `now`: 명령당 1회 읽는 단조 틱.
  *
  * 마킹·종결 함수는 싣지 않는다 — 핸들러는 상태를 바꾸지 않고, 종결은 `gameFrame.ts`가 `session:farewell`을 보고
- * `resolveDisconnect(binding, 'quit')`로 한다(D2). 라우터 모듈을 런타임 import하지 않는다(`import type`뿐).
+ * `resolveDisconnect(binding, 'quit')`로 한다(D2). 라우터 모듈을 import하지 않는다(순환 방지).
  */
 export interface QuitHandlerDeps {
   readonly liveRegistry: Pick<LiveCharacterRegistry, 'get'>

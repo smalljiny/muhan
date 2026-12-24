@@ -19,7 +19,7 @@ import {
 } from './invasion.js'
 import type { CarryRoller, CreatureRng } from './creatureFactory.js'
 import type { WorldTickSlot } from './worldClock.js'
-import type { MoveActor } from './tryMove.js'
+import type { MoveActor } from './moveTypes.js'
 import type { OnRoomChanged } from './roomChangedBinding.js'
 import { checkRoomExits } from './checkExits.js'
 

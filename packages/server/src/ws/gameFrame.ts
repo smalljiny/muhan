@@ -1,9 +1,10 @@
 import type { FastifyBaseLogger } from 'fastify'
-import type { RawData, WebSocket } from 'ws'
+import type { WebSocket } from '@fastify/websocket'
 import type { ServerEvent } from 'shared'
 import type { ConnectionContext } from './connection.js'
 import { handleHandshakeFrame } from './handshake.js'
 import type { Deadline } from './deadline.js'
+import type { RawData } from './rawData.js'
 import { dispatch, type createCommandRegistry } from './router.js'
 import { buildActorContext } from './actorContext.js'
 import {

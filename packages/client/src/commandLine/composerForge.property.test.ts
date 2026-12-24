@@ -8,7 +8,8 @@ import {
   stripForbiddenChatChars,
 } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'
-import { feedLine, startComposer, type ComposerEffect, type ComposerState } from './composer.js'
+import { feedLine, startComposer } from './composer.js'
+import type { ComposerEffect, ComposerState } from './composerState.js'
 
 // 메뉴 번호처럼 보이는 줄 — 첫 글자 판정 경계(`2번`, ` 2`)를 섞는다.
 const choiceLine = fc.oneof(
