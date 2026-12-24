@@ -15,6 +15,32 @@
   padding: 0;
   overflow-x: auto;
   list-style: none;
+  /* 초점이 옮겨 간 버튼이 흐린 자리 밖에 오게 한다. */
+  scroll-padding-inline: 24px;
+}
+
+/* 버튼이 가려진 쪽 끝을 흐린다. data-fade는 useOverflowFade가 단다. */
+.row[data-fade='start'] {
+  mask-image: linear-gradient(to right, transparent, #000 24px);
+}
+
+.row[data-fade='end'] {
+  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+}
+
+.row[data-fade='both'] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 24px,
+    #000 calc(100% - 24px),
+    transparent
+  );
+}
+
+/* 버튼을 모두 못 쓰면 초점이 칸으로 온다. 마스크는 칸 바깥에 그리는 초점 테두리를 자른다. */
+.row[data-fade]:focus-visible {
+  mask-image: none;
 }
 
 .row li {

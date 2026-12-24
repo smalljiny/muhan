@@ -1,10 +1,11 @@
 // 좁은 화면의 출구 버튼 줄. 갈 수 있는 출구만 받은 순서로 놓고, 넘치면 옆으로 스크롤한다.
-import type { FocusEvent } from 'react'
+import { useRef, type FocusEvent } from 'react'
 
 import type { RoomState } from '../transport/roomState'
 import { exitKeys } from './exitLayout'
 import styles from './ExitRow.module.css'
 import { useFocusKeeper } from './useFocusKeeper'
+import { useOverflowFade } from './useOverflowFade'
 
 export interface ExitRowProps {
   room: RoomState | null
@@ -26,6 +27,8 @@ export function ExitRow({ room, onMove, disabled, covered, inert, onFocus, onBlu
   // 가려진 방에서는 출구를 알리지 않는다.
   const exits = room === null || room.obscured !== undefined ? [] : room.exits
   const keys = exitKeys(exits)
+  const rowRef = useRef<HTMLUListElement>(null)
+  useOverflowFade(rowRef, JSON.stringify(exits))
   return (
     // 출구가 없는 방으로 옮겨도 초점을 둘 곳이 있게 틀은 늘 남긴다.
     <div
@@ -45,6 +48,7 @@ export function ExitRow({ room, onMove, disabled, covered, inert, onFocus, onBlu
     >
       {exits.length > 0 && (
         <ul
+          ref={rowRef}
           role="list"
           aria-label="출구"
           className={styles.row}
