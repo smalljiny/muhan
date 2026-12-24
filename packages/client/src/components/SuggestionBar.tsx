@@ -10,6 +10,7 @@ import type { Suggestion, Suggestions } from '../commandLine/suggestions'
 import type { CastTarget } from '../transport/wsClient'
 import { isPointerClick, isRepeatedClick, preventHeldEnter } from './pressOnce'
 import styles from './SuggestionBar.module.css'
+import { useOverflowFade } from './useOverflowFade'
 
 /** 이보다 짧은 간격으로 누르면 연타로 본다. 바뀐 이름을 읽고 누르는 데는 이보다 오래 걸린다. */
 const RAPID_PRESS_MS = 700
@@ -170,6 +171,8 @@ export function SuggestionBar({
   useLayoutEffect(() => {
     if (barRef.current !== null) barRef.current.scrollLeft = 0
   }, [content])
+  // 스크롤을 되돌린 뒤의 자리로 판정하게 위의 effect 다음에 부른다.
+  useOverflowFade(barRef, JSON.stringify([content, spellToggle !== null]))
 
   const fixed = (label: string, onPress: () => void) => (
     <button

@@ -15,6 +15,27 @@
   padding: 0;
   overflow-x: auto;
   list-style: none;
+  /* 초점이 옮겨 간 버튼이 흐린 자리 밖에 오게 한다. */
+  scroll-padding-inline: 24px;
+}
+
+/* 버튼이 가려진 쪽 끝을 흐린다. data-fade는 useOverflowFade가 단다. */
+.row[data-fade='start'] {
+  mask-image: linear-gradient(to right, transparent, #000 24px);
+}
+
+.row[data-fade='end'] {
+  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+}
+
+.row[data-fade='both'] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 24px,
+    #000 calc(100% - 24px),
+    transparent
+  );
 }
 
 .row li {
