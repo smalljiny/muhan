@@ -64,23 +64,24 @@ pnpm --filter client exec playwright test logTables composeBox chatLine suggesti
 
 ## Story List
 
-### [ ] Story 1: 마지막 마침표 줄을 보낼 글에서 뺀다
+### [x] Story 1: 마지막 마침표 줄을 보낼 글에서 뺀다
 
 - **Type**: tdd
 - **Goal**: 스펙 §3.1을 넣는다(G1, G2).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for a draft that ends with a lone dot line
-  - [ ] T1.2 — Leave the closing dot line out of the draft
-  - [ ] T1.3 — Judge and send the same draft from Enter and from the buttons
+  - [x] T1.1 — Write failing tests for a draft that ends with a lone dot line
+  - [x] T1.2 — Leave the closing dot line out of the draft
+  - [x] T1.3 — Judge and send the same draft from Enter and from the buttons
 - **Completion Criteria**:
-  - [ ] P-V 여섯 명령과 가짜 서버 브라우저 테스트가 모두 exit 0
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 제목 없이 `.`과 Enter로 거절된 게시글에 제목을 쓰고 버튼으로 올리면 `.`이 나가지 않는다는 단언이 있다
-  - [ ] 미연결일 때 `.`과 Enter를 친 편지를 연결된 뒤 버튼으로 보내면 `.`이 나가지 않는다는 단언이 있다
-  - [ ] 상한까지 쓴 글에 `.` 줄을 더해도 줄 수가 늘지 않고 보낼 수 있다는 단언이 있다
-  - [ ] `.`뿐인 글, 마지막 두 줄이 모두 `.`인 글(하나만 빠짐), `..`, 공백이 붙은 `.`, 뒤에 줄바꿈이 있는 `.`, 게시글의 `!!`를 버튼으로 보낼 때의 단언이 있다
-  - [ ] 붙여 넣은 줄바꿈으로 보내지 않는다는 기존 단언이 그대로다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 여섯 명령과 가짜 서버 브라우저 테스트가 모두 exit 0
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 제목 없이 `.`과 Enter로 거절된 게시글에 제목을 쓰고 버튼으로 올리면 `.`이 나가지 않는다는 단언이 있다
+  - [x] 미연결일 때 `.`과 Enter를 친 편지를 연결된 뒤 버튼으로 보내면 `.`이 나가지 않는다는 단언이 있다
+  - [x] 상한까지 쓴 글에 `.` 줄을 더해도 줄 수가 늘지 않고 보낼 수 있다는 단언이 있다
+  - [x] `.`뿐인 글, 마지막 두 줄이 모두 `.`인 글(하나만 빠짐), `..`, 공백이 붙은 `.`, 뒤에 줄바꿈이 있는 `.`, 게시글의 `!!`를 버튼으로 보낼 때의 단언이 있다
+  - [x] 붙여 넣은 줄바꿈으로 보내지 않는다는 기존 단언이 그대로다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 8c6f462bc59178bc7aae00b8aaf27a22761676a9
 - **Commit**: `fix(client): 끝내는 마침표 줄을 본문으로 보내지 않는다`
   ```
   Refs #459

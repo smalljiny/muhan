@@ -34,6 +34,13 @@ const ENTRY: readonly ServerEvent[] = [
   inventorySnapshotEvent('entry', [makeItemView()]),
 ]
 
+/** 세 줄짜리 오류. */
+const LONG_REJECTED: ServerEvent = {
+  type: 'error',
+  code: 'rule_rejected',
+  message: '못 올렸습니다.\n글이 많습니다.\n다시 올리세요.',
+}
+
 /** 들어올 때 클라이언트가 스스로 보내는 프레임. */
 const HANDSHAKE = ['system:ready', 'alias:list']
 
@@ -82,6 +89,16 @@ async function expectReachable(page: Page): Promise<void> {
   expect(await overflowOf(box(page))).toBeLessThanOrEqual(0)
 }
 
+/** 글 칸이 `도망`과 버튼 사이에 보이는 높이. */
+async function visibleBodyHeight(page: Page): Promise<number> {
+  const text = await rectOf(body(page))
+  const below = await rectOf(box(page).getByRole('button', { name: '올리기' }))
+  // 눕힌 휴대폰에서는 `도망`이 칸의 왼쪽에 있어 가리지 않는다.
+  const fleeBox = await rectOf(flee(page))
+  const top = fleeBox.x + fleeBox.width <= text.x ? text.y : fleeBox.y + fleeBox.height
+  return Math.min(text.y + text.height, below.y) - Math.max(text.y, top)
+}
+
 for (const [name, viewport] of [
   ['키보드가 올라온 휴대폰', PHONE_KEYBOARD],
   ['휴대폰', PHONE],
@@ -119,16 +136,72 @@ for (const [name, viewport] of [
     await body(page).press('End')
     await body(page).pressSequentially(' 끝')
     await expectReachable(page)
-    const text = await rectOf(body(page))
-    const below = await rectOf(box(page).getByRole('button', { name: '올리기' }))
-    // 눕힌 휴대폰에서는 `도망`이 칸의 왼쪽에 있어 가리지 않는다.
-    const fleeBox = await rectOf(flee(page))
-    const top = fleeBox.x + fleeBox.width <= text.x ? text.y : fleeBox.y + fleeBox.height
-    expect(Math.min(text.y + text.height, below.y) - Math.max(text.y, top)).toBeGreaterThanOrEqual(
-      LINE_HEIGHT,
-    )
+    expect(await visibleBodyHeight(page)).toBeGreaterThanOrEqual(LINE_HEIGHT)
   })
 }
+
+/** 스크롤한 배너에서 문구의 마지막 줄이 위나 아래로 잘린 높이. */
+function hiddenLastLine(banner: Locator): Promise<number> {
+  return banner.evaluate((it) => {
+    const range = document.createRange()
+    const message = it.querySelector('p:last-of-type')
+    if (message !== null) range.selectNodeContents(message)
+    const last = [...range.getClientRects()].at(-1)
+    if (last === undefined) throw new Error('배너의 문구가 없다')
+    const top = it.getBoundingClientRect().top + it.clientTop
+    return Math.max(top - last.top, last.bottom - (top + it.clientHeight))
+  })
+}
+
+test('키보드가 올라온 휴대폰: 세 줄짜리 오류가 떠도 글 칸이 보이고 배너를 읽고 닫는다', async ({
+  page,
+}) => {
+  const { send } = await enter(page, PHONE_KEYBOARD)
+  send(BOARD)
+  await title(page).fill('가'.repeat(20))
+  await body(page).pressSequentially(lines(40).join('\n'))
+
+  send(LONG_REJECTED)
+  const banner = page.getByRole('alert')
+  await expect(banner).toBeInViewport({ ratio: 1 })
+  await expectReachable(page)
+  expect(await visibleBodyHeight(page)).toBeGreaterThan(LINE_HEIGHT)
+
+  const dismiss = banner.getByRole('button', { name: '닫기' })
+  const overflow = await banner.evaluate((it) => it.scrollHeight - it.clientHeight)
+  expect(overflow).toBeGreaterThan(0)
+  await expect(dismiss).toBeInViewport({ ratio: 1 })
+
+  // 이웃의 여백에 걸친 배너가 연결 상태와 체력을 가리지 않는다.
+  const shown = await rectOf(banner)
+  const status = await rectOf(page.getByRole('status', { name: '연결 상태' }))
+  const vitals = page.getByRole('group', { name: '체력과 도력' })
+  expect(status.y + status.height).toBeLessThanOrEqual(shown.y)
+  expect((await rectOf(vitals.getByText('체력'))).y).toBeGreaterThanOrEqual(shown.y + shown.height)
+
+  // scrollTo는 스크롤을 막은 칸도 움직이므로 휠로 내린다.
+  await banner.hover()
+  await page.mouse.wheel(0, overflow)
+  await expect.poll(() => banner.evaluate((it) => it.scrollTop)).toBe(overflow)
+  // 내용의 높이가 소수라 끝까지 내리면 1px 안에서 어긋난다.
+  expect(await hiddenLastLine(banner)).toBeLessThanOrEqual(0.5)
+  await expect(dismiss).toBeInViewport({ ratio: 0.98 })
+
+  await dismiss.click()
+  await expect(banner).toBeHidden()
+})
+
+test('키보드가 올라온 휴대폰: 연결되기 전에 뜬 배너는 `재연결`을 가리지 않는다', async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE_KEYBOARD)
+  await serveGame(page, [LONG_REJECTED])
+  await page.goto('/')
+
+  const banner = await rectOf(page.getByRole('alert'))
+  const reconnect = await rectOf(page.getByRole('button', { name: '재연결' }))
+  expect(reconnect.y + reconnect.height).toBeLessThanOrEqual(banner.y)
+})
 
 test('편지는 내용에서 시작해 실제 Enter와 `.`으로 한 번 보내고 치던 글로 돌아온다', async ({
   page,
