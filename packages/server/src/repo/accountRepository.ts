@@ -1,5 +1,6 @@
 import type { Collection, Db, Filter } from 'mongodb'
 import { accountSchema, type Account } from 'shared'
+import { READ_TIMEOUT_MS, readLimit } from './readLimit.js'
 import { DocumentNotFoundError } from './types.js'
 
 const COLLECTION_NAME = 'accounts'
@@ -29,7 +30,10 @@ export type AccountUpsertInput = {
  */
 export class AccountRepository {
   // 생성자 주입: Db만 외부에서 주입받는다(서비스 로케이터·전역 싱글턴 미사용).
-  constructor(private readonly db: Db) {}
+  constructor(
+    private readonly db: Db,
+    private readonly readTimeoutMs: number = READ_TIMEOUT_MS,
+  ) {}
 
   private get collection(): Collection<Account> {
     return this.db.collection<Account>(COLLECTION_NAME)
@@ -68,7 +72,10 @@ export class AccountRepository {
   }
 
   async findById(id: string): Promise<Account | null> {
-    const doc = await this.collection.findOne({ _id: id } as Filter<Account>)
+    const doc = await this.collection.findOne(
+      { _id: id } as Filter<Account>,
+      readLimit(this.readTimeoutMs),
+    )
     if (doc === null) return null
     return accountSchema.parse(doc)
   }

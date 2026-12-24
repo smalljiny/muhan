@@ -1,5 +1,6 @@
 import type { Collection, Db, Filter } from 'mongodb'
 import { bankAccountSchema, type BankAccount, type ObjectInstance } from 'shared'
+import { READ_TIMEOUT_MS, readLimit } from './readLimit.js'
 import { DocumentNotFoundError, type IRepository } from './types.js'
 import type { ObjectRepository } from './objectRepository.js'
 
@@ -48,6 +49,7 @@ export class BankRepository implements IRepository<BankAccount> {
   constructor(
     private readonly db: Db,
     private readonly objects: ObjectRepository,
+    private readonly readTimeoutMs: number = READ_TIMEOUT_MS,
   ) {}
 
   private get collection(): Collection<BankAccount> {
@@ -62,14 +64,17 @@ export class BankRepository implements IRepository<BankAccount> {
   }
 
   async findById(id: string): Promise<BankAccount | null> {
-    const doc = await this.collection.findOne({ _id: id } as Filter<BankAccount>)
+    const doc = await this.collection.findOne(
+      { _id: id } as Filter<BankAccount>,
+      readLimit(this.readTimeoutMs),
+    )
     if (doc === null) return null
     return bankAccountSchema.parse(doc)
   }
 
   /** 캐릭터 id로 계좌를 찾는다(owner unique 인덱스). 없으면 null. */
   async findByOwner(owner: string): Promise<BankAccount | null> {
-    const doc = await this.collection.findOne({ owner })
+    const doc = await this.collection.findOne({ owner }, readLimit(this.readTimeoutMs))
     if (doc === null) return null
     return bankAccountSchema.parse(doc)
   }
