@@ -15,6 +15,9 @@
 // - 개수는 저장하지 않고 지금 보이는 항목에서 센다. 상한으로 빠지거나 채널 표시로 숨긴 줄은 빠지고, 다시 켜면 돌아온다.
 // - 기준은 보이는 마지막 줄이 아니라 숨긴 줄까지 넣은 마지막 기록이다. 떠나기 전에 온 숨긴 줄이 채널을 켰을 때 새 글로
 //   세이지 않는다.
+//
+// 안 본 이야기 — `전투` 탭을 보거나, 올려 읽거나, 문서가 가려진 동안 나에게 온 이야기는 `대화` 탭의 점과 문서 제목으로
+// 알린다. 규칙은 unseenTells와 useUnseenTells가 정한다.
 import { useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode, Ref, RefObject } from 'react'
 
@@ -27,17 +30,13 @@ import { GameLogScroller } from './GameLogScroller'
 import { gameLogItems, lastVisibleSeq, newItemCount, type GameLogItem } from './gameLogRows'
 import type { LogTab } from './logCategory'
 import type { PickedProduct } from './logTable'
+import { LogTabs } from './LogTabs'
 import { LogTableView, type LogTableViewContext } from './LogTableView'
 import { NewLinesButton } from './NewLinesButton'
 import { NoticeRow } from './NoticeRow'
 import { RoomBand } from './RoomBand'
 import type { ChatStreamChannel } from './streamChannel'
-
-const TABS: readonly { readonly id: LogTab; readonly label: string }[] = [
-  { id: 'all', label: '전체' },
-  { id: 'combat', label: '전투' },
-  { id: 'chat', label: '대화' },
-]
+import { useUnseenTells } from './useUnseenTells'
 
 const NO_COMMANDS: readonly LoggedCommand[] = []
 const NO_HIDDEN_CHANNELS: ReadonlySet<ChatStreamChannel> = new Set()
@@ -152,6 +151,13 @@ export function GameLog({
   const [tab, setTab] = useState<LogTab>('all')
   /** 바닥을 떠난 때의 마지막 기록 번호. 바닥을 따라가는 중이면 null이다. */
   const [leftAt, setLeftAt] = useState<number | null>(null)
+  /** 스크롤 칸이 마지막으로 알린 leftAt. 커밋 안에서 알린 값은 상태에 아직 없어 따로 적는다. */
+  const leftAtRef = useRef<number | null>(null)
+  const changeLeftAt = useCallback((next: number | null) => {
+    leftAtRef.current = next
+    setLeftAt(next)
+  }, [])
+  const unseenTells = useUnseenTells({ events, tab, hidden, leftAtRef })
   const scrollerRef = useRef<GameLogScroller>(null)
   useImperativeHandle(
     ref,
@@ -190,19 +196,7 @@ export function GameLog({
   return (
     <div className={styles.root}>
       <div className={styles.bar}>
-        <div className={styles.tabs} role="group" aria-label="보기">
-          {TABS.map(({ id, label }) => (
-            <button
-              key={id}
-              type="button"
-              className={styles.tab}
-              aria-pressed={id === tab}
-              onClick={() => setTab(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <LogTabs tab={tab} unseenTells={unseenTells} onSelect={setTab} />
         {newCount > 0 && (
           <NewLinesButton count={newCount} onPress={scrollToLatest} onGone={focusLog} />
         )}
@@ -213,7 +207,7 @@ export function GameLog({
         lastSeq={lastSeq}
         recordSeq={lastRecordSeq(events, commands)}
         hidden={hidden}
-        onLeftAtChange={setLeftAt}
+        onLeftAtChange={changeLeftAt}
       >
         {items.map((item) => logRow(item, selfCharacterId, tableContext))}
       </GameLogScroller>
