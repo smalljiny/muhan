@@ -5,6 +5,7 @@
 // 말하기(say 항목)는 말하기 줄이면 trim한 원문, 아니면 동사 앞 원문을 방 말하기로 보낸다(command1.c:516-520·command2.c:650-659).
 // 자유 텍스트 채팅 동사는 토크나이저 결과 대신 동사 앞 원문을 채팅 해석에 넘긴다(chat-channels-and-tell §3.11).
 // 핵심 동사(이동·공격·주문·연마·수련·도망·숨어·잠력격발·소지품)는 버튼과 같은 와이어 명령으로 보낸다(command-line-core-verbs).
+// 인자 있는 숨어·숨겨는 버튼이 없는 방 바닥 물건 숨기기(world:hideItem)다(hide-room-object 스펙 §3.5).
 
 import { CHAT_TEXT_MAX } from 'shared/protocol'
 import { interpretAccountCommand } from './interpretAccountCommand.js'

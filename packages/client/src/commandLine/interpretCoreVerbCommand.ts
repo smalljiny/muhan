@@ -5,14 +5,17 @@
 // - 공격·연마: 첫 인자(str[1]·val[1])만 이름 지목으로 싣고 둘째 이후 인자는 버린다(D4·D6).
 // - 주문: 첫 인자 = 주문 이름(32자로 자르고 서수 val[1]은 버린다), 둘째 인자 = 대상(str[2]·val[2]), 셋째 이후
 //   버림. 대상이 없으면 대상 필드 없이 보낸다 — 주문 폼 자기 대상과 같은 프레임이다(D5, magic1.c:894).
+// - 숨어·숨겨: 인자가 없으면(원본 num == 1, command5.c:765) 자기 은신 world:hide이고, 있으면 첫 인자(str[1]·
+//   val[1])만 이름 지목으로 싣는 방 바닥 물건 숨기기 world:hideItem이다(:799-832, hide-room-object 스펙 §3.5).
 //
 // 로컬 거부는 둘뿐이다(D9) — 와이어가 받지 못하는 형태만 원문으로 끝낸다.
 // - 필수 인자 없음(원본 `cmnd->num < 2`) — 공격 대상·주문 이름·연마 대상.
 // - 서수가 와이어 범위 1~99 밖 — 원본 find_crt·find_obj가 대상을 찾지 못해 내는 지목 실패 문구로 대신한다.
 //   주문 대상 문구는 클라이언트가 주문 종류를 모르므로 공격 주문 문구를 쓴다(interpretItemUseCommand 선례).
 // 대상·주문 이름 해석, 실명·벙어리·대기·클래스·전투 여부는 전부 서버가 판정한다. 알려진 차이: 원본은 공격에서
-// class 0(command5.c:50)·대기(:54)를, 주문에서 실명·벙어리(magic1.c:37-48)·주문 이름 판정(:49-70)을 인자·대상
-// 판정보다 먼저 보므로, 그 상태의 사용자에게 원본은 다른 문구를 낸다.
+// class 0(command5.c:50)·대기(:54)를, 물건 숨기기에서 대기(:756)를, 주문에서 실명·벙어리(magic1.c:37-48)·주문 이름
+// 판정(:49-70)을 인자·대상 판정보다 먼저 보므로, 그 상태의 사용자에게 원본은 다른 문구를 낸다.
+// 물건 숨기기의 서수 거부는 보내지 않으므로 원본과 달리 숨기 대기(:761-763)를 쓰지 않는다.
 // 서수 0도 원본은 거부하지 않고 첫 대상으로 찾기도 하지만(연마 magic1.c:282-293) 와이어 범위 밖이라 거부한다.
 //
 // 지목 방식(D10): 입력란은 이름+서수(target·ordinal)로, 버튼은 개체 id(instanceId·characterId)로 지목한다. 같은
@@ -20,8 +23,7 @@
 //
 // 인자 없는 동사(G3, D7): 수련(command7.c:529)·도망(command7.c:19)·잠력격발(command9.c:202)·소지품
 // (command2.c:1193)은 원본 함수가 cmnd 인자를 읽지 않으므로 인자를 버리고 버튼과 같은 명령을 보낸다.
-// 로컬 거부는 없다. 숨어·숨겨(D8)는 인자가 없을 때만(원본 num == 1, command5.c:765) world:hide이고, 인자가
-// 있으면 원본의 방 바닥 물건 숨기기(:799-832)인데 이식되지 않아 passthrough로 둔다.
+// 로컬 거부는 없다.
 // 직업전환(command7.c:1111)도 cmnd 인자를 읽지 않아 progress:classChangeOpen을 보낸다(확인은 composer).
 
 import { toArgNameForm, truncateTarget } from './argForms.js'
@@ -46,6 +48,8 @@ export const CORE_VERB_LOCAL_REJECT = {
   studyMissingTarget: '무엇을 연마하실려고요?',
   // magic1.c:296
   studyNotCarried: '그런 것을 소지하고 있지 않습니다.',
+  // command5.c:803
+  hideItemNotFound: '그런것은 여기 없어요.',
 } as const
 
 /** 공격: `<대상>[ 서수] 공격` → combat:attack. */
@@ -77,6 +81,15 @@ function interpretStudy(parsed: ParsedCommandLine): CommandLineInterpretation {
   return command({ type: 'progress:study', ...target })
 }
 
+/** 숨어·숨겨: 인자가 없으면 world:hide, `<물건>[ 서수] 숨겨`면 world:hideItem. */
+function interpretHide(parsed: ParsedCommandLine): CommandLineInterpretation {
+  const [first] = parsed.args
+  if (first === undefined) return command({ type: 'world:hide' })
+  const target = toArgNameForm(first)
+  if (target === null) return reject(CORE_VERB_LOCAL_REJECT.hideItemNotFound)
+  return command({ type: 'world:hideItem', ...target })
+}
+
 /** 핵심 동사 인자를 와이어 명령 또는 원문 거부 문구로 푼다. 던지지 않는다. */
 export function interpretCoreVerbCommand(
   handler: CoreVerbHandler,
@@ -96,7 +109,7 @@ export function interpretCoreVerbCommand(
     case 'flee':
       return command({ type: 'combat:flee' })
     case 'hide':
-      return parsed.args.length === 0 ? command({ type: 'world:hide' }) : { kind: 'passthrough' }
+      return interpretHide(parsed)
     case 'up_dmg':
       return command({ type: 'combat:upDmg' })
     case 'inventory':

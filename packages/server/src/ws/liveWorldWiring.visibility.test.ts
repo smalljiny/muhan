@@ -199,6 +199,21 @@ describe('createLiveWorldWiring — presence 방송기 연결', () => {
     expect(wiring.hideDeps.now).toBe(h.bundle.now)
   })
 
+  it('hideItemDeps는 줍기와 같은 방 뷰 입력·방 송신기를, 숨어와 같은 대기·굴림을 싣는다', () => {
+    const { h } = makePresenceWorld()
+
+    const wiring = createLiveWorldWiring(h.bundle, { sendToCharacter: vi.fn() })
+
+    expect(wiring.hideItemDeps.cooldowns).toBe(wiring.hideDeps.cooldowns)
+    expect(wiring.hideItemDeps.stealthRng).toBe(wiring.hideDeps.stealthRng)
+    expect(wiring.hideItemDeps.liveRegistry).toBe(h.liveRegistry)
+    expect(wiring.hideItemDeps.resolveCharacterName).toBe(wiring.getDeps.resolveCharacterName)
+    expect(wiring.hideItemDeps.resolveActorFlags).toBe(wiring.getDeps.resolveActorFlags)
+    expect(wiring.hideItemDeps.resolveSightTraits).toBe(wiring.getDeps.resolveSightTraits)
+    expect(wiring.hideItemDeps.currentHour).toBe(wiring.getDeps.currentHour)
+    expect(wiring.hideItemDeps.sendToRoom).toBe(wiring.getDeps.sendToRoom)
+  })
+
   it('숨어 성공은 같은 presence 방송기·전송 함수로 관찰자에게 hideObserved와 concealed를 보낸다(#247)', () => {
     const { h } = makePresenceWorld()
     const sendToCharacter: SendSpy = vi.fn()

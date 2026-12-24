@@ -11,7 +11,6 @@ const TOO_LONG = { kind: 'reject', message: '명령이 너무 깁니다.' }
 const PASSTHROUGH_LINES: readonly (readonly [string, (length: number) => string])[] = [
   ['`!` 줄', (length) => '!'.padEnd(length, '가')],
   ['핸들러 없는 동사', (length) => 'x'.repeat(length)],
-  ['핸들러가 passthrough를 돌려주는 줄', (length) => ' 숨겨'.padStart(length, '가')],
   // App은 trim하지 않은 원문을 보내므로 공백도 길이에 든다.
   ['뒤 공백으로 길어진 줄', (length) => '!'.padEnd(length, ' ')],
 ]

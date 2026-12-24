@@ -1,8 +1,8 @@
 // 입력란 경유 인자 있는 핵심 동사 해석(command-line-core-verbs G2·D4·D5·D6·D9). 마지막 단어가 동사(SOV)이고,
 // 공격·주문·배워/연마는 passthrough가 아니라 와이어 명령 또는 원문 로컬 거부로 풀린다. 로컬 거부는 필수 인자
 // 없음·서수 1~99 밖뿐이고, 대상·주문 이름 해석은 서버가 한다. 표 행마다 원본 판정 위치를 적는다.
-// 인자 없는 동사(수련·도망·숨어/숨겨·잠력격발·소지품)도 다룬다. 인자를 버리고 로컬 거부가 없으며, 숨어/숨겨만
-// 인자가 있으면 passthrough다.
+// 인자 없는 동사(수련·도망·잠력격발·소지품)도 다룬다. 인자를 버리고 로컬 거부가 없다. 숨어/숨겨는 인자가 없으면
+// 자기 은신, 있으면 방 바닥 물건 숨기기(hide-room-object 스펙 §3.5)다.
 import type { ClientCommand } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'
 
@@ -21,6 +21,7 @@ type Row = ReturnType<typeof commandOf> | ReturnType<typeof rejectOf>
 
 const NAME_32 = '가'.repeat(32)
 const NAME_33 = '가'.repeat(33)
+const EMOJI_16 = '😀'.repeat(16)
 const HUGE = '100000000000000000000'
 
 describe('공격(attack) 입력란 해석', () => {
@@ -168,14 +169,30 @@ describe('숨어·숨겨(hide) 입력란 해석', () => {
     expect(resolveVerb(verb)).toBe('hide')
   })
 
-  // 원본은 num == 1일 때만 자기 은신이고, 인자가 있으면 방 바닥 물건 숨기기라 미이식 — passthrough 유지(D8).
-  it.each<[string, Row | { kind: 'passthrough' }]>([
+  // 원본은 num == 1일 때만 자기 은신이고, 인자가 있으면 방 바닥 물건 숨기기다.
+  it.each<[string, Row]>([
     ['숨어', commandOf({ type: 'world:hide' })], // command5.c:765
     ['숨겨', commandOf({ type: 'world:hide' })], // command5.c:765
     ['숨', commandOf({ type: 'world:hide' })], // command5.c:765
     ['3 숨어', commandOf({ type: 'world:hide' })], // command5.c:765 (동사 값만 있음 — 인자 0개)
-    ['사과 숨겨', { kind: 'passthrough' }], // command5.c:799-832 (물건 숨기기 미이식)
-    ['사과 2 숨어', { kind: 'passthrough' }], // command5.c:799-800 (물건 숨기기 미이식)
+    ['사과 숨겨', commandOf({ type: 'world:hideItem', target: '사과' })], // command5.c:799-800
+    ['사과 숨어', commandOf({ type: 'world:hideItem', target: '사과' })], // command5.c:799-800
+    ['사과 숨', commandOf({ type: 'world:hideItem', target: '사과' })], // command5.c:799-800
+    ['사과 1 숨겨', commandOf({ type: 'world:hideItem', target: '사과' })], // command5.c:800
+    ['사과 2 숨겨', commandOf({ type: 'world:hideItem', target: '사과', ordinal: 2 })], // command5.c:800
+    ['사과 99 숨어', commandOf({ type: 'world:hideItem', target: '사과', ordinal: 99 })], // command5.c:800
+    ['3 사과 숨겨', commandOf({ type: 'world:hideItem', target: '사과' })], // command5.c:800 (동사 값 버림)
+    ['3 사과 2 숨겨', commandOf({ type: 'world:hideItem', target: '사과', ordinal: 2 })], // command5.c:800 (동사 값 버림)
+    ['사과 배 숨겨', commandOf({ type: 'world:hideItem', target: '사과' })], // command5.c:800 (str[1]만)
+    ['사과 2 배 0 숨겨', commandOf({ type: 'world:hideItem', target: '사과', ordinal: 2 })], // command5.c:800 (둘째 서수도 버림)
+    ['모두 숨겨', commandOf({ type: 'world:hideItem', target: '모두' })], // command5.c:799-800 (전체 지목 없음)
+    [`${NAME_32} 숨겨`, commandOf({ type: 'world:hideItem', target: NAME_32 })], // command5.c:800
+    [`${NAME_33} 숨겨`, commandOf({ type: 'world:hideItem', target: NAME_32 })], // command5.c:800 (32자 절단)
+    [`가${EMOJI_16} 숨겨`, commandOf({ type: 'world:hideItem', target: `가${'😀'.repeat(15)}` })], // command5.c:800 (서로게이트 쌍은 쪼개지 않음)
+    ['사과 0 숨겨', rejectOf('그런것은 여기 없어요.')], // command5.c:803
+    ['사과 100 숨겨', rejectOf('그런것은 여기 없어요.')], // command5.c:803
+    ['사과 -1 숨겨', rejectOf('그런것은 여기 없어요.')], // command5.c:803
+    [`사과 ${HUGE} 숨겨`, rejectOf('그런것은 여기 없어요.')], // command5.c:803
   ])('%j', (line, expected) => {
     expect(interpretCommandLine(line)).toStrictEqual(expected)
   })

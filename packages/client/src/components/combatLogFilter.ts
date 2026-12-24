@@ -83,6 +83,9 @@ const COMBAT_LOG_TYPES: Readonly<Record<Exclude<ServerEvent['type'], TalkEventTy
   'world:presence': false,
   'world:hid': false,
   'world:hideObserved': false,
+  // 물건 숨기기 본인 결과·관찰자 통지 — 자기 은신과 같은 비전투 줄이다(world:hid 선례, #206).
+  'world:itemHid': false,
+  'world:itemHideObserved': false,
   // 검색·추적 본인 결과·관찰자 통지 — 비전투 탐색이라 전투 탭에 넣지 않는다(world:hid 선례, #344).
   'world:searched': false,
   'world:searchObserved': false,

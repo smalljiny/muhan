@@ -167,6 +167,8 @@ const EXPECTED: Readonly<Record<Exclude<EventType, 'chat:said'>, StreamChannel>>
   'world:presence': 'game',
   'world:hid': 'game',
   'world:hideObserved': 'game',
+  'world:itemHid': 'game',
+  'world:itemHideObserved': 'game',
   'world:searched': 'game',
   'world:searchObserved': 'game',
   'world:tracked': 'game',

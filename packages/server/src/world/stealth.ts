@@ -1,7 +1,8 @@
 import type { StealthRng } from './worldRng.js'
 
 /**
- * 은신 순수 판정 — 숨어(hide) 성공률·대기 간격과 이동 은신 유지 굴림을 부수효과 없는 함수로 이식한다.
+ * 은신 순수 판정 — 숨어(hide)의 자기 은신·물건 숨기기 성공률과 대기 간격, 이동 은신 유지 굴림을 부수효과 없는
+ * 함수로 이식한다.
  *
  * 오라클:
  *   - `command5.c:753-763` hide() 대기(LT_HIDES) — THIEF·ASSASSIN·RANGER 5초, 그 밖 15초.
@@ -10,6 +11,11 @@ import type { StealthRng } from './worldRng.js'
  *       RANGER: `5 + 10*L4 + 3*B` (상한 없음)
  *       그 밖: `MIN(90, 5 + 2*L4 + 3*B)`
  *     `mrand(1,100) <= chance`이면 성공.
+ *   - `command5.c:811-825` hide() 물건 갈래 성공률 — 대기는 자기 은신과 함께 쓴다.
+ *       THIEF·ASSASSIN: `MIN(90, 10 + 5*L4 + 5*B)`
+ *       RANGER: `5 + 9*L4 + 3*B` (상한 없음)
+ *       그 밖(CARETAKER 이상 포함): `MIN(90, 5 + 3*L4 + 3*B)`
+ *     실명 상한이 없다. `mrand(1,100) <= chance`이면 성공.
  *   - `command2.c:467-492` move() 은신 분기 — 대상은 `(ASSASSIN || THIEF || class > INVINCIBLE) && PHIDDN`.
  *     chance = `MIN(85, 5 + 6*L4 + 3*B)`, `mrand(1,100) > chance`이면 은신을 잃는다(이동은 계속).
  *     대상이 아닌 숨은 이동자(INVINCIBLE 9·RANGER 포함)는 굴림 없이 은신을 잃는다.
@@ -41,7 +47,7 @@ export const HIDE_DURATION_SEC = 300
 const FAST_HIDE_WAIT_SEC = 5
 /** hide 대기 간격(초) — 그 밖 클래스. */
 const SLOW_HIDE_WAIT_SEC = 15
-/** hide 성공률 상한(RANGER 제외). */
+/** hide 성공률 상한(RANGER 제외) — 자기 은신과 물건 숨기기가 같다. */
 const HIDE_CHANCE_CAP = 90
 /** move 은신 유지 성공률 상한. */
 const MOVE_STEALTH_CHANCE_CAP = 85
@@ -55,6 +61,9 @@ export interface HideInput {
   readonly dexBonus: number
   readonly blind: boolean
 }
+
+/** 물건 숨기기 성공률 입력 — 원본이 이 갈래에서 실명을 보지 않아 `blind`가 없다. */
+export type HideItemInput = Omit<HideInput, 'blind'>
 
 /** move 은신 유지 성공률 입력. 클래스 무관(자격 판정은 `isStealthMover`). */
 export type MoveStealthChanceInput = Omit<HideInput, 'class'>
@@ -99,6 +108,22 @@ export function hideChance(input: HideInput): number {
 /** 굴림 `n`(1~100)으로 hide 성공 여부를 판정한다 — `n <= chance`면 성공. */
 export function hideSucceeds(input: HideInput, n: number): boolean {
   return n <= hideChance(input)
+}
+
+/** 물건 숨기기 성공률(command5.c:811-819). 자기 은신과 달리 CARETAKER 이상도 그 밖의 식이다. */
+export function hideItemChance(input: HideItemInput): number {
+  const l4 = levelQuarter(input.level)
+  const b = input.dexBonus
+  const cls = input.class
+  if (cls === STEALTH_CLASS.THIEF || cls === STEALTH_CLASS.ASSASSIN)
+    return Math.min(HIDE_CHANCE_CAP, 10 + 5 * l4 + 5 * b)
+  if (cls === STEALTH_CLASS.RANGER) return 5 + 9 * l4 + 3 * b
+  return Math.min(HIDE_CHANCE_CAP, 5 + 3 * l4 + 3 * b)
+}
+
+/** 굴림 `n`(1~100)으로 물건 숨기기 성공 여부를 판정한다 — `n <= chance`면 성공. */
+export function hideItemSucceeds(input: HideItemInput, n: number): boolean {
+  return n <= hideItemChance(input)
 }
 
 /** hide 대기 간격(초) — THIEF·ASSASSIN·RANGER 5, 그 밖 15(command5.c:761-763). */

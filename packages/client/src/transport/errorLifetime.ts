@@ -136,6 +136,8 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   // 본인 숨어 결과 — 요청 소켓에만 돌아가는 본인 조작 결과다. 실패도 명령이 은신 굴림까지 간 결과라
   // 해제한다(magic:cast 선례, #247).
   'world:hid': true,
+  // 본인 물건 숨기기 결과 — 실패도 명령이 굴림까지 간 결과라 해제한다(world:hid 선례, #206).
+  'world:itemHid': true,
   // 본인 검색·추적 결과 — 굴림 실패·흔적 없음도 명령이 굴림까지 간 결과라 해제한다(world:hid 선례, #344).
   'world:searched': true,
   'world:tracked': true,
@@ -204,6 +206,8 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'info:observed': false,
   // 다른 플레이어의 숨어 통지라 본인 조작 결과가 아니다(item:observed 선례, #247).
   'world:hideObserved': false,
+  // 다른 플레이어의 물건 숨기기 통지라 본인 조작 결과가 아니다(world:hideObserved 선례, #206).
+  'world:itemHideObserved': false,
   // 다른 플레이어의 검색·추적 통지라 본인 조작 결과가 아니다(world:hideObserved 선례, #344).
   'world:searchObserved': false,
   'world:trackObserved': false,

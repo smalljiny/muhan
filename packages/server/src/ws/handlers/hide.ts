@@ -108,7 +108,8 @@ function notifyObservers(
  *      레지스트리에서 다시 합성한다.
  *
  * D4: 대기는 비영속(`ws/hideCooldowns.ts`)이고 은신 만료는 영속 `hidden.until`이 맡는다.
- * D2: 물건 숨기기(`숨겨 <물건>`, `command5.c:798-834`)는 옮기지 않는다 — 명령은 인자가 없다.
+ * 물건 숨기기(`숨겨 <물건>`, `command5.c:798-834`)는 `world:hideItem`(hideItem.ts)이 맡고 대기를 함께 쓴다 — 이 명령은
+ * 인자가 없다.
  *
  * 반환:
  *   - 시도 → `[world:hid{succeeded}]`(상태 이벤트라 correlationId 없음).
