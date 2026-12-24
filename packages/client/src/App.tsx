@@ -67,9 +67,11 @@ export function App({ socketFactory }: AppProps = {}) {
   // 재접속하면 입력줄이 다시 만들어지므로 이전 명령은 여기에 둔다.
   const { entries: history, remember } = useCommandHistory()
   // 입력줄에서 받은 명령을 친 그대로 로그에 남기고 기억한다. 해석하지 못하거나 거부할 줄도 남기고 빈 줄은 남기지 않는다.
+  // 새 줄을 받았으면 대기열이 찼다는 배너는 할 일을 다 했으므로 지운다.
   const acceptCommandLine = useCallback(
     (text: string) => {
       if (text.trim() === '') return
+      client.clearHeldNotice()
       client.logCommand(text)
       remember(text)
     },
@@ -90,7 +92,7 @@ export function App({ socketFactory }: AppProps = {}) {
     aliases: snapshot.aliases,
     active: snapshot.status === 'ready' && entered && !composer.active,
     onAccept: acceptCommandLine,
-    onFull: () => client.rejectLocally(COMMAND_QUEUE_FULL_TEXT),
+    onFull: () => client.holdNotice(COMMAND_QUEUE_FULL_TEXT),
     run: runCommandLine,
   })
   const actions = useGameActions(client)
