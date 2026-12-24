@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page, type WebSocketRoute } from '@playwright/test'
 import { PROTOCOL_VERSION, type ServerEvent } from 'shared/protocol'
 
 import { makeItemView, inventorySnapshotEvent } from '../src/test/inventoryFixtures.testutil'
@@ -57,15 +57,23 @@ const ENTRY: readonly ServerEvent[] = [
   ...TABLES,
 ]
 
-/** 게임 소켓에 붙어 진입과 세 표를 보내는 가짜 서버. 클라이언트가 보낸 프레임을 모아 돌려준다. */
-async function serveTables(page: Page): Promise<readonly unknown[]> {
+interface FakeServer {
+  /** 클라이언트가 보낸 프레임. */
+  readonly frames: readonly unknown[]
+  readonly send: (event: ServerEvent) => void
+}
+
+/** 게임 소켓에 붙어 진입과 세 표를 보내는 가짜 서버. */
+async function serveTables(page: Page): Promise<FakeServer> {
   const frames: unknown[] = []
+  const sockets: WebSocketRoute[] = []
   await page.routeWebSocket('**/game', (socket) => {
+    sockets.push(socket)
     socket.onMessage((data) => frames.push(JSON.parse(String(data))))
     const hello: ServerEvent = { type: 'system:hello', protocolVersion: PROTOCOL_VERSION }
     for (const event of [hello, ...ENTRY]) socket.send(JSON.stringify(event))
   })
-  return frames
+  return { frames, send: (event) => sockets.at(-1)?.send(JSON.stringify(event)) }
 }
 
 const gameLog = (page: Page) => page.getByRole('log', { name: '기록' })
@@ -122,7 +130,7 @@ test('좁은 화면: 줄과 할 일 버튼이 손가락으로 누를 만큼 높�
 })
 
 test('좁은 화면: 품목의 줄을 누르고 `사`를 누르면 그 상품을 산다', async ({ page }) => {
-  const frames = await serveTables(page)
+  const { frames } = await serveTables(page)
   await page.setViewportSize(PHONE)
   await page.goto('/')
   const input = page.getByRole('textbox', { name: '명령' })
@@ -142,4 +150,41 @@ test('좁은 화면: 품목의 줄을 누르고 `사`를 누르면 그 상품을
   await expect
     .poll(() => frames)
     .toContainEqual({ type: 'item:shop', action: 'buy', target: '긴', ordinal: 2 })
+})
+
+/** 디자인 토큰의 값을 계산된 색과 같은 모양으로 읽는다. */
+function tokenColor(page: Page, token: string): Promise<string> {
+  return page.evaluate((name) => {
+    const probe = document.body.appendChild(document.createElement('i'))
+    probe.style.color = `var(${name})`
+    const { color } = getComputedStyle(probe)
+    probe.remove()
+    return color
+  }, token)
+}
+
+// 글자색은 규칙의 강도와 순서로만 정해져 단위 테스트가 볼 수 없다.
+test('고른 줄과 다른 방의 표는 글자색이 바뀐다', async ({ page }) => {
+  const { send } = await serveTables(page)
+  await page.goto('/')
+  const spear = gameLog(page).getByRole('button', { name: /^긴 창 / })
+  const expectColor = async (row: Locator, token: string) => {
+    const color = await tokenColor(page, token)
+    for (const cell of await row.locator('span').all()) await expect(cell).toHaveCSS('color', color)
+  }
+
+  await expectColor(spear, '--color-text-muted')
+  await spear.click()
+  await expect(spear).toHaveAttribute('aria-pressed', 'true')
+  await expectColor(spear, '--color-text-notice')
+
+  send(roomEvent(makeRoom({ roomId: 2 })))
+  await expect(spear).toHaveAttribute('aria-disabled', 'true')
+  for (const name of [/^단검 /, /^긴 창 /, /^12\s/, /^11\s+인사/]) {
+    await expectColor(gameLog(page).getByRole('button', { name }), '--color-button-disabled-text')
+  }
+  await expect(gameLog(page).getByRole('button', { name: '써', exact: true })).toHaveCSS(
+    'color',
+    await tokenColor(page, '--color-button-disabled-text'),
+  )
 })
