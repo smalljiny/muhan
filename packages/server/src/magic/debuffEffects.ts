@@ -99,7 +99,7 @@ export type DebuffEffectContext = Pick<CastContext, 'rng' | 'delivery'> & {
 }
 
 /** 디버프 effect 요청 — offensiveSpell 미러(caster=dur/loss 입력·target=Combatant creature·ctx=굴림 seam). */
-export interface DebuffEffectRequest {
+interface DebuffEffectRequest {
   readonly caster: Caster
   readonly target: Combatant
   readonly ctx: DebuffEffectContext

@@ -29,10 +29,8 @@ import { allItems, type ItemNoticeTable } from './itemNotice.js'
  * 필드를 하나로 두어 대상 해석이 주문과 무관하게 `rule.messages.notFound`만 읽게 한다.
  *
  * `BuffEffectKind`(효과 종류 — 클라이언트가 문구를 고르는 키, 주문과 1:1)는 프로토콜 `buffEffectKindSchema`가
- * 단일 출처다. 이 모듈은 shared 타입을 가져와 다시 내보낸다(`DebuffEffectKind` 선례).
+ * 단일 출처다. 이 모듈은 shared 타입을 가져와 쓴다.
  */
-
-export type { BuffEffectKind }
 
 /**
  * 버프 통지 키(T5.3) — 클라이언트 문구 선택 키이자 실행기의 방·대상 통지 여부다(와이어 형태는 프로토콜 Story가 정한다).
@@ -51,7 +49,7 @@ export function buffNoticeAnnouncesToRoom(notice: BuffNotice): boolean {
  * 아이템 경로 통지 규칙(T5.3) — 공용 표(`itemNotice.ts`). 타인 대상 물약은 원본이 "자신에게만" 거부하지만 물약
  * 명령에 대상 필드가 없어 도달하지 않는다 — 군의 기본값으로 채워 둔다.
  */
-export type BuffItemNotice = ItemNoticeTable<BuffNotice>
+type BuffItemNotice = ItemNoticeTable<BuffNotice>
 
 /** 버프 주문 한 행. */
 export interface BuffCastRule {

@@ -111,7 +111,7 @@ export function turnCooldownChance(
 export type TurnCooldownOutcome = 'resisted' | 'applied' | 'damaged' | 'destroyed' | 'backlash'
 
 /** 피해 보고 — `amount`는 대상 hp 차감량, `ledger`는 원장(차감 전 `min(hpcur, amount)`). */
-export interface TurnCooldownDamage {
+interface TurnCooldownDamage {
   readonly amount: number
   readonly ledger: number
 }

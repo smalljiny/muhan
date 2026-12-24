@@ -29,7 +29,7 @@ export const FORGE_TEMPLATE_BASE = 900
 export const NEWFORGE_ROOM_ID = 611
 
 /** 재료 한 칸 — 덮어쓸 주사위, 값, 더할 플래그 비트. 없는 주사위는 템플릿 값을 둔다. */
-export interface ForgeMaterial {
+interface ForgeMaterial {
   readonly ndice?: number
   readonly sdice: number
   readonly pdice?: number
@@ -38,7 +38,7 @@ export interface ForgeMaterial {
 }
 
 /** 담금질 한 칸 — 사용회수(`shotsmax = shotscur`)와 값. */
-export interface ForgeTemper {
+interface ForgeTemper {
   readonly shots: number
   readonly cost: number
 }

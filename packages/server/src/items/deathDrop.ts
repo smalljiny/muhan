@@ -10,7 +10,7 @@ import { F_ISSET, F_SET, OCURSE, OPERM2, OTEMPP } from '../world/hexFlags.js'
  *
  * 순수 함수 묶음이다 — 입력 소지품·문서를 변형하지 않고 새 배열·객체만 만든다.
  * 오라클 `check_war`(`creature.c:472`)는 패거리 전쟁 미이식이라 항상 참으로 본다(스펙 D4).
- * 소비처는 이 모듈 경로로 직접 import한다(배럴 `items/index.ts` 재노출 없음).
+ * 소비처는 이 모듈 경로로 직접 import한다.
  */
 
 /** 사망 원인 — 몬스터 처치는 `'creature'`, 자기 사망(DoT)·PvP는 `'player'`(스펙 D2). */

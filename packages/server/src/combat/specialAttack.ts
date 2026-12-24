@@ -55,7 +55,7 @@ export interface SpecialAttackContext {
 }
 
 /** 브레스 4타입 식별자 — MBRWP1/MBRWP2 2비트 조합의 결과. */
-export type BreathType = 'spit' | 'gas' | 'cold' | 'fire'
+type BreathType = 'spit' | 'gas' | 'cold' | 'fire'
 
 /**
  * 특수공격 결과 marker — defender를 변형하지 않는 effect 서술이다. 상태 부여는 라운드 통지기가,

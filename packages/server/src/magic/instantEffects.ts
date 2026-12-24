@@ -65,7 +65,7 @@ export type HealOutcome =
  *   - 'heal': HealOutcome(회복량·완치·마나회복).
  *   - 'seam': #106/#86 보류 즉발의 의도 라벨(teleport/recall/…/remove_curse).
  */
-export type InstantOutcome =
+type InstantOutcome =
   | { readonly kind: 'heal'; readonly heal: HealOutcome }
   | { readonly kind: 'seam'; readonly effect: SeamEffect }
 
@@ -74,7 +74,7 @@ export type InstantOutcome =
  * string이 아닌 리터럴로 좁힌다. 값은 각 오라클 함수명(teleport/recall/summon/enchant/object_send/track/
  * locate_player/remove_curse)을 그대로 쓴다.
  */
-export type SeamEffect =
+type SeamEffect =
   | 'teleport'
   | 'recall'
   | 'summon'

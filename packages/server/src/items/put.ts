@@ -45,7 +45,7 @@ export interface PutInput {
 }
 
 /** 성공 결과가 싣는 위치·컨테이너·물건(입력 원소 참조). */
-export interface PutPlacement {
+interface PutPlacement {
   readonly target: ContainerTarget
   readonly object: ObjectInstance
 }

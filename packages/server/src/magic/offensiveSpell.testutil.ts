@@ -124,7 +124,7 @@ export function makeRoom(flags: number[] = [0, 0, 0, 0, 0, 0, 0, 0]): RoomNode {
   }
 }
 
-export type DeathCall = readonly [unknown, RoomNode, number]
+type DeathCall = readonly [unknown, RoomNode, number]
 export interface CtxHarness {
   readonly ctx: CastContext
   readonly ledger: DamageLedger

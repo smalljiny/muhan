@@ -40,14 +40,14 @@ export { isWearAllAcSkip, planWearAll, type WearAllInput } from './equipAll.js'
 
 /** 입어 명령 수준 거부 코드 — 이름 지목 실패(입력 보간)·id 지목 실패(D17). */
 export const WEAR_COMMAND_REJECT_CODES = ['not-found-name', 'not-found-id'] as const
-export type WearCommandRejectCode = (typeof WEAR_COMMAND_REJECT_CODES)[number]
+type WearCommandRejectCode = (typeof WEAR_COMMAND_REJECT_CODES)[number]
 
 /**
  * `모두` 착용 거부 코드 — 입을 것이 없음(command3.c:475). 단일 착용 판정(`resolveWear`)은 이 코드를 내지 않으므로
  * 지목 실패 코드와 따로 둔다.
  */
-export const WEAR_ALL_REJECT_CODES = ['nothing-to-wear'] as const
-export type WearAllRejectCode = (typeof WEAR_ALL_REJECT_CODES)[number]
+const WEAR_ALL_REJECT_CODES = ['nothing-to-wear'] as const
+type WearAllRejectCode = (typeof WEAR_ALL_REJECT_CODES)[number]
 
 /** 입어 거부 코드 전부 — 게이트 코드 ∪ 명령 수준 코드 ∪ `모두` 코드. 문구 표와 그 테스트가 이 배열을 본다. */
 export const WEAR_REJECT_CODES = [
@@ -211,7 +211,7 @@ export function planRemoveAll(inventory: readonly ObjectInstance[]): readonly Ob
 
 /** 무장 명령 수준 거부 코드 — 지목 실패(command3.c:714-717). 이름·id 지목이 같은 문구라 코드도 하나다(D17). */
 export const READY_COMMAND_REJECT_CODES = ['not-found'] as const
-export type ReadyCommandRejectCode = (typeof READY_COMMAND_REJECT_CODES)[number]
+type ReadyCommandRejectCode = (typeof READY_COMMAND_REJECT_CODES)[number]
 
 /** 무장 거부 코드 전부 — 게이트 코드 ∪ 명령 수준 코드. 문구 표와 그 테스트가 이 배열을 본다. */
 export const READY_REJECT_CODES = [
@@ -273,7 +273,7 @@ export function resolveReady(input: ReadyInput): ReadyResolution {
 
 /** 쥐기 명령 수준 거부 코드 — 지목 실패(command3.c:882-885). 이름·id 지목이 같은 문구라 코드도 하나다(D17). */
 export const HOLD_COMMAND_REJECT_CODES = ['not-found'] as const
-export type HoldCommandRejectCode = (typeof HOLD_COMMAND_REJECT_CODES)[number]
+type HoldCommandRejectCode = (typeof HOLD_COMMAND_REJECT_CODES)[number]
 
 /** 쥐기 거부 코드 전부 — 게이트 코드 ∪ 명령 수준 코드. 문구 표와 그 테스트가 이 배열을 본다. */
 export const HOLD_REJECT_CODES = [...HOLD_GATE_REJECT_CODES, ...HOLD_COMMAND_REJECT_CODES] as const

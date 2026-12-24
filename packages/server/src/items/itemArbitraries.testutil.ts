@@ -44,7 +44,7 @@ const propertiesArb: Arbitrary<ObjectProperties> = fc.record({
 })
 
 /** 내장 내용물(재귀). depth 0이면 빈 contains. */
-export function containedArb(depth: number): Arbitrary<ContainedObject> {
+function containedArb(depth: number): Arbitrary<ContainedObject> {
   const children: Arbitrary<ContainedObject[]> =
     depth <= 0 ? fc.constant([]) : fc.array(containedArb(depth - 1), { maxLength: 3 })
   return fc.tuple(propertiesArb, children).map(([props, contains]) => ({ ...props, contains }))

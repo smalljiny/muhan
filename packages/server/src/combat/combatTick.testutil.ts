@@ -96,7 +96,7 @@ export function makeRoom(
   }
 }
 
-export type DeathCall = readonly [unknown, RoomNode, number]
+type DeathCall = readonly [unknown, RoomNode, number]
 
 export interface DepsHarness {
   readonly deps: CombatTickDeps

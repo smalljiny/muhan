@@ -59,7 +59,7 @@ export const GIVE_TEXT = {
 } as const
 
 /** 받는 사람 소지 상태 입력 — 라이브 엔트리와 받는 사람의 P-flag hex 스냅샷(`composeCharacterFlags`). */
-export interface GiveRecipientCarrier {
+interface GiveRecipientCarrier {
   readonly live: LiveCharacter
   readonly flags: string
 }

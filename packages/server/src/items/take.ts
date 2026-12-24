@@ -40,7 +40,7 @@ import { MONEY } from './taxonomy.js'
  */
 
 /** 꺼낼 물건 지목 — 이름(+서수, 생략 시 1). 내용물은 클라가 볼 수 없어 id 지목이 없다(§3.2). */
-export interface TakeObjectSelector {
+interface TakeObjectSelector {
   readonly query: string
   readonly ordinal?: number
 }

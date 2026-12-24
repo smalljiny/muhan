@@ -28,7 +28,7 @@ import {
 import { spellFail } from './spellFail.js'
 
 /** tier5 도술사 차단 결과 — 대상·자기대상 시전 결과가 함께 쓴다. */
-export interface CastMageOnly {
+interface CastMageOnly {
   readonly kind: 'mage-only'
 }
 

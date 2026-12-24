@@ -32,12 +32,12 @@ export const SELF_BUFF_FLAG: Readonly<Record<SelfBuffSkill, number>> = {
 }
 
 /** flags에 비트가 선 기술을 `SELF_BUFF_SKILLS` 순서로 돌려준다. */
-export function selfBuffSkillsFromFlags(flags: string): SelfBuffSkill[] {
+function selfBuffSkillsFromFlags(flags: string): SelfBuffSkill[] {
   return SELF_BUFF_SKILLS.filter((skill) => F_ISSET(flags, SELF_BUFF_FLAG[skill]))
 }
 
 /** flags의 활성 기술 능력치 가산 모디파이어(shared `selfBuffStatModifiers`에 위임). */
-export function selfBuffStatModifiersFromFlags(flags: string): readonly StatModifier[] {
+function selfBuffStatModifiersFromFlags(flags: string): readonly StatModifier[] {
   return statModifiersOf(selfBuffSkillsFromFlags(flags))
 }
 
