@@ -6,8 +6,9 @@ import {
   type BankLane,
   type BankLaneTask,
 } from '../../bank/bankLane.js'
+import { makeErrorEvent } from '../serverEvent.js'
 import { ruleRejected } from './itemUseCommon.js'
-import { submitOrReject } from './laneSteps.js'
+import { settleToSelf, submitOrReject } from './laneSteps.js'
 
 const CHAR_ID = 'char-1'
 const BUSY: ServerEvent = ruleRejected('바쁩니다.', 'cmd-1')
@@ -104,5 +105,111 @@ describe('submitOrReject', () => {
     release()
     await lane.whenIdle()
     expect(task).not.toHaveBeenCalled()
+  })
+})
+
+describe('settleToSelf', () => {
+  const RESULT: ServerEvent = ruleRejected('결과', 'cmd-1')
+  const FAILURE: ServerEvent = makeErrorEvent('internal', '처리할 수 없습니다', 'cmd-1')
+  const FAILURE_LOG = '저장소 단계가 오류로 끝났다'
+
+  function setup() {
+    const deps = {
+      logger: { error: vi.fn<(fields: Record<string, unknown>, msg: string) => void>() },
+      sendToCharacter: vi.fn<(characterId: string, event: ServerEvent) => void>(),
+    }
+    const failureEvent = vi.fn(() => FAILURE)
+    const turn = {
+      characterId: CHAR_ID,
+      type: 'memo:write' as const,
+      failureLog: FAILURE_LOG,
+      failureEvent,
+    }
+    return { deps, turn, failureEvent }
+  }
+
+  it('run의 이벤트를 본인에게 한 번 보내고 로그는 없다', async () => {
+    const { deps, turn, failureEvent } = setup()
+
+    await settleToSelf(deps, turn, () => Promise.resolve(RESULT))
+
+    expect(deps.sendToCharacter.mock.calls).toEqual([[CHAR_ID, RESULT]])
+    expect(deps.logger.error).not.toHaveBeenCalled()
+    expect(failureEvent).not.toHaveBeenCalled()
+  })
+
+  it('run이 undefined를 주면 보내지도 기록하지도 않는다', async () => {
+    const { deps, turn } = setup()
+
+    await settleToSelf(deps, turn, () => Promise.resolve(undefined))
+
+    expect(deps.sendToCharacter).not.toHaveBeenCalled()
+    expect(deps.logger.error).not.toHaveBeenCalled()
+  })
+
+  const cause = new Error('저장소 오류')
+  const failingRuns: readonly [string, () => Promise<ServerEvent | undefined>][] = [
+    [
+      '동기로 던지면',
+      () => {
+        throw cause
+      },
+    ],
+    ['거부하면', () => Promise.reject(cause)],
+  ]
+
+  it.each(failingRuns)(
+    'run이 %s err·characterId·type만 한 번 기록하고 오류 이벤트를 한 번 보낸다',
+    async (_name, run) => {
+      const { deps, turn } = setup()
+
+      await settleToSelf(deps, turn, run)
+
+      expect(deps.logger.error).toHaveBeenCalledTimes(1)
+      const [fields, message] = deps.logger.error.mock.calls[0] ?? []
+      expect(message).toBe(FAILURE_LOG)
+      expect(fields).toStrictEqual({ err: cause, characterId: CHAR_ID, type: 'memo:write' })
+      expect(fields?.['err']).toBe(cause)
+      expect(deps.sendToCharacter.mock.calls).toEqual([[CHAR_ID, FAILURE]])
+    },
+  )
+
+  it('로거가 던져도 오류 이벤트가 나간다', async () => {
+    const { deps, turn } = setup()
+    deps.logger.error.mockImplementation(() => {
+      throw new Error('로거 오류')
+    })
+
+    await settleToSelf(deps, turn, () => Promise.reject(cause))
+
+    expect(deps.logger.error).toHaveBeenCalledTimes(1)
+    expect(deps.sendToCharacter.mock.calls).toEqual([[CHAR_ID, FAILURE]])
+  })
+
+  it('결과 보내기가 던지면 같은 오류로 거부하고, 기록하거나 다시 보내지 않는다', async () => {
+    const { deps, turn } = setup()
+    const sendFailure = new Error('송신 오류')
+    deps.sendToCharacter.mockImplementation(() => {
+      throw sendFailure
+    })
+
+    await expect(settleToSelf(deps, turn, () => Promise.resolve(RESULT))).rejects.toBe(sendFailure)
+
+    expect(deps.logger.error).not.toHaveBeenCalled()
+    expect(deps.sendToCharacter.mock.calls).toEqual([[CHAR_ID, RESULT]])
+  })
+
+  it('오류 이벤트 보내기가 던지면 같은 오류로 거부하고, 송신 오류는 기록하거나 다시 보내지 않는다', async () => {
+    const { deps, turn } = setup()
+    const sendFailure = new Error('송신 오류')
+    deps.sendToCharacter.mockImplementation(() => {
+      throw sendFailure
+    })
+
+    await expect(settleToSelf(deps, turn, () => Promise.reject(cause))).rejects.toBe(sendFailure)
+
+    // 남은 한 건은 저장소 오류의 기록이다.
+    expect(deps.logger.error.mock.calls.map(([fields]) => fields['err'])).toEqual([cause])
+    expect(deps.sendToCharacter.mock.calls).toEqual([[CHAR_ID, FAILURE]])
   })
 })

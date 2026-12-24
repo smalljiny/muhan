@@ -23,7 +23,7 @@ import { actorObservedFor } from '../observerBroadcast.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import type { HandlerResult } from './itemHandlerCommon.js'
 import { ruleRejected } from './itemUseCommon.js'
-import { submitOrReject } from './laneSteps.js'
+import { settleToSelf, submitOrReject } from './laneSteps.js'
 
 /**
  * 게시판 명령 핸들러 — `board:list`·`board:compose`·`board:post`·`board:read`·`board:delete`
@@ -212,17 +212,19 @@ async function settlePrepared(
     deps.sendToCharacter(characterId, prepared.event)
     return
   }
-  let result: BoardServiceResult
-  try {
-    result = await prepared.run()
-  } catch (err) {
-    const fields = { err, characterId, type }
-    safeLogError(deps.logger)(fields, '게시판 명령의 저장소 단계가 오류로 끝났다')
-    deps.sendToCharacter(characterId, internalError(commandId))
-    return
-  }
-  const event = result.ok ? result.event : ruleRejected(result.message, commandId)
-  deps.sendToCharacter(characterId, event)
+  await settleToSelf(
+    deps,
+    {
+      characterId,
+      type,
+      failureLog: '게시판 명령의 저장소 단계가 오류로 끝났다',
+      failureEvent: () => internalError(commandId),
+    },
+    async () => {
+      const result = await prepared.run()
+      return result.ok ? result.event : ruleRejected(result.message, commandId)
+    },
+  )
 }
 
 /** 목록 동기 단계(라이브 확인 포함) — `봐`가 찾은 물건 참조 그대로 통지 → type 검사. */

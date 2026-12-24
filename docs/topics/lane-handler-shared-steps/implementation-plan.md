@@ -61,25 +61,26 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
 
 ## Story List
 
-### [ ] Story 1: 레인에 넣는 단계를 모은다
+### [x] Story 1: 레인에 넣는 단계를 모은다
 
 - **Type**: tdd
 - **Goal**: 스펙 §3.1의 `submitOrReject`를 만들어 아홉 핸들러가 쓰게 하고(G1, G2), §3.3의 문구를 고친다(G3).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for submitting to a lane or rejecting when it is full
-  - [ ] T1.2 — Add the shared submit step
-  - [ ] T1.3 — Use the shared submit step in the nine handlers
-  - [ ] T1.4 — Correct the two texts about binding and health pulse wiring
+  - [x] T1.1 — Write failing tests for submitting to a lane or rejecting when it is full
+  - [x] T1.2 — Add the shared submit step
+  - [x] T1.3 — Use the shared submit step in the nine handlers
+  - [x] T1.4 — Correct the two texts about binding and health pulse wiring
 - **Completion Criteria**:
-  - [ ] P-V 여섯 명령이 모두 exit 0
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 빈 레인에서 `undefined`를 돌려주고 작업이 도는 것, 가득 찼을 때만 `busy`를 한 번 불러 그 이벤트를 돌려주는 것, 다른 오류를 그대로 던지는 것, 캐릭터 id가 아닌 키의 단언이 `laneSteps.test.ts`에 있다
-  - [ ] `grep -rl 'instanceof BankLaneFullError' packages/server/src/ws --include='*.ts' --exclude='*.test.ts'`의 출력이 `laneSteps.ts`와 `familyCommand.ts` 둘이다(exit 0). `familyCommand.ts`에는 패거리 레인의 처리 하나만 남는다
-  - [ ] 아홉 핸들러가 가득 찼을 때 답하는 이벤트와, 넣었을 때 돌려주는 값(`undefined` 또는 빈 배열)이 고치기 전과 같다는 대조표가 로컬 폴더에 있다
-  - [ ] `liveWorldWiringBundle.ts`의 diff는 주석뿐이고, 한 번만 바인딩하는 계약의 위치가 `world/lateBinding.ts`다
-  - [ ] `docs/specs/combat.md`의 health-pulse 라이브 연결이 `ws/tickHandlerWiring.ts`와 `world/registerWorldSlots.ts`를 적는다
-  - [ ] `git diff --name-only "$MB" -- 'packages/server/src/*.test.ts' 'packages/server/src/*.testutil.ts'`의 출력이 `laneSteps.test.ts` 하나다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 여섯 명령이 모두 exit 0
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 빈 레인에서 `undefined`를 돌려주고 작업이 도는 것, 가득 찼을 때만 `busy`를 한 번 불러 그 이벤트를 돌려주는 것, 다른 오류를 그대로 던지는 것, 캐릭터 id가 아닌 키의 단언이 `laneSteps.test.ts`에 있다
+  - [x] `grep -rl 'instanceof BankLaneFullError' packages/server/src/ws --include='*.ts' --exclude='*.test.ts'`의 출력이 `laneSteps.ts`와 `familyCommand.ts` 둘이다(exit 0). `familyCommand.ts`에는 패거리 레인의 처리 하나만 남는다
+  - [x] 아홉 핸들러가 가득 찼을 때 답하는 이벤트와, 넣었을 때 돌려주는 값(`undefined` 또는 빈 배열)이 고치기 전과 같다는 대조표가 로컬 폴더에 있다
+  - [x] `liveWorldWiringBundle.ts`의 diff는 주석뿐이고, 한 번만 바인딩하는 계약의 위치가 `world/lateBinding.ts`다
+  - [x] `docs/specs/combat.md`의 health-pulse 라이브 연결이 `ws/tickHandlerWiring.ts`와 `world/registerWorldSlots.ts`를 적는다
+  - [x] `git diff --name-only "$MB" -- 'packages/server/src/*.test.ts' 'packages/server/src/*.testutil.ts'`의 출력이 `laneSteps.test.ts` 하나다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 68bd0136702461a1f1c76c68a5866dca71a56d71
 - **Commit**: `refactor(server): 레인에 넣고 바쁘면 거절하는 단계를 모은다`
   ```
   지연 바인딩의 계약과 health-pulse 조립의 위치를 적은 문구를 함께 바로잡는다
