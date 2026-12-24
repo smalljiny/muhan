@@ -5,12 +5,19 @@
   min-height: 0;
 }
 
+.bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-button-gap);
+  padding: 0 12px;
+  border-bottom: 1px solid var(--color-divider);
+}
+
 .tabs {
   display: flex;
   flex: none;
   gap: 4px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--color-divider);
 }
 
 .tab {
@@ -25,6 +32,17 @@
 .tab[aria-pressed='true'] {
   border-bottom-color: var(--color-action);
   color: var(--color-text-heading);
+}
+
+/* 좁으면 버튼 안에서 두 줄이 된다. 두 줄이어도 탭보다 높지 않게 글자와 줄 간격을 줄인다.
+   좌우 여백은 폭 320px에서 `새 글 99개 ·`가 한 줄에 드는 값이다. 넓히면 세 줄이 되어 탭 줄이 높아진다. */
+.newLines {
+  min-width: 0;
+  margin-left: auto;
+  padding: 0 6px;
+  font-size: var(--font-size-small);
+  line-height: 1.2;
+  word-break: keep-all;
 }
 
 .log {

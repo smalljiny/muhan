@@ -195,6 +195,12 @@ export function gameLogItems(
   return tab === 'all' ? withCommands(items, commands) : items
 }
 
+/** 화면에 그리는 항목인지. 문장이 없는 줄만 그리지 않는다. */
+function isDrawn(item: GameLogItem, selfCharacterId: string | null): boolean {
+  if (item.kind !== 'line' || item.text !== undefined) return true
+  return describeEvent(item.event, selfCharacterId) !== null
+}
+
 /** 화면에 그리는 마지막 항목의 번호. 없으면 null이다. 문장은 뒤에서부터 처음 보이는 항목까지만 만든다. */
 export function lastVisibleSeq(
   items: readonly GameLogItem[],
@@ -202,9 +208,18 @@ export function lastVisibleSeq(
 ): number | null {
   for (let index = items.length - 1; index >= 0; index -= 1) {
     const item = items[index]
-    if (item === undefined) continue
-    if (item.kind !== 'line' || item.text !== undefined) return item.seq
-    if (describeEvent(item.event, selfCharacterId) !== null) return item.seq
+    if (item !== undefined && isDrawn(item, selfCharacterId)) return item.seq
   }
   return null
+}
+
+/** 번호가 afterSeq보다 큰 항목 가운데 화면에 그리는 것의 수. 내 명령 줄은 세지 않는다. */
+export function newItemCount(
+  items: readonly GameLogItem[],
+  afterSeq: number,
+  selfCharacterId: string | null,
+): number {
+  return items.filter(
+    (item) => item.seq > afterSeq && item.kind !== 'command' && isDrawn(item, selfCharacterId),
+  ).length
 }
