@@ -129,6 +129,8 @@ const WRITES: readonly (readonly [...Call, unknown])[] = [
 describe('우편·메모·게시판·투표·집 저장소의 읽기 제한 (integration)', () => {
   let harness: MongoTestDb
   let db: Db
+  /** 준비와 확인에 쓴다. 연결을 새로 맺는 시간이 짧은 제한에 들지 않는다. */
+  let repos: Repos
   let limited: Repos
   let replies: ReturnType<typeof createBlockedReplies>
 
@@ -136,13 +138,9 @@ describe('우편·메모·게시판·투표·집 저장소의 읽기 제한 (int
     harness = await createMongoTestDb('muhan_mailbox_timeout_test', { enableTestCommands: true })
     replies = createBlockedReplies(harness)
     db = harness.db
+    repos = createRepos(db)
     limited = createRepos(db, LIMIT_MS)
-    await Promise.all([
-      limited.mail.init(),
-      limited.memo.init(),
-      limited.board.init(),
-      limited.vote.init(),
-    ])
+    await Promise.all([repos.mail.init(), repos.memo.init(), repos.board.init(), repos.vote.init()])
   }, 60_000)
 
   afterAll(async () => {
@@ -151,15 +149,15 @@ describe('우편·메모·게시판·투표·집 저장소의 읽기 제한 (int
 
   beforeEach(async () => {
     await Promise.all(COLLECTIONS.map((name) => db.collection(name).deleteMany({})))
-    await limited.vote.replaceAgenda(['첫째'])
+    await repos.vote.replaceAgenda(['첫째'])
     await Promise.all([
-      limited.mail.insertLetter(letter(TO)),
+      repos.mail.insertLetter(letter(TO)),
       new MemoRepository(db, () => 'memo-1').insertMemo(memoInput(TO)),
-      limited.board.insertPost(post(2)),
-      limited.board.insertPost(post(3)),
-      limited.vote.writeBallot('char-a', 1, 'A'),
-      limited.house.assignResident('char-a', 5, NOW),
-      limited.house.saveInvites(5, ['손님'], NOW),
+      repos.board.insertPost(post(2)),
+      repos.board.insertPost(post(3)),
+      repos.vote.writeBallot('char-a', 1, 'A'),
+      repos.house.assignResident('char-a', 5, NOW),
+      repos.house.saveInvites(5, ['손님'], NOW),
     ])
   })
 
@@ -204,7 +202,7 @@ describe('우편·메모·게시판·투표·집 저장소의 읽기 제한 (int
       await replies.waitForCheckedOut(0)
 
       await replies.unblockReplies()
-      expect(await limited.vote.readAgenda()).toEqual({
+      expect(await repos.vote.readAgenda()).toEqual({
         revision: 1,
         open: true,
         questions: ['첫째'],
@@ -221,8 +219,8 @@ describe('우편·메모·게시판·투표·집 저장소의 읽기 제한 (int
       await replies.waitForCheckedOut(0)
 
       await replies.unblockReplies()
-      expect((await limited.vote.readAgenda())?.revision).toBe(1)
-      expect(await limited.vote.countBallots()).toBe(1)
+      expect((await repos.vote.readAgenda())?.revision).toBe(1)
+      expect(await repos.vote.countBallots()).toBe(1)
     })
   })
 
@@ -271,7 +269,7 @@ describe('우편·메모·게시판·투표·집 저장소의 읽기 제한 (int
         WRITES.map(([write, , value]) => ({ write, error: undefined, value, waited: true })),
       )
 
-      const { mail, memo, board, vote, house } = limited
+      const { mail, memo, board, vote, house } = repos
       expect(await mail.countForRecipient('char-new')).toBe(1)
       expect(await mail.countForRecipient(TO)).toBe(0)
       expect(await memo.countForRecipient('char-new')).toBe(1)
@@ -305,8 +303,8 @@ describe('우편·메모·게시판·투표·집 저장소의 읽기 제한 (int
       expect(error).toBeUndefined()
       expect(value).toEqual({ revision: 1, removedBallots: 1 })
       expect(elapsedMs).toBeGreaterThanOrEqual(3 * (WRITE_BLOCK_MS - CLOCK_SLACK_MS))
-      expect((await limited.vote.readAgenda())?.questions).toEqual(['둘째'])
-      expect(await limited.vote.countBallots()).toBe(0)
+      expect((await repos.vote.readAgenda())?.questions).toEqual(['둘째'])
+      expect(await repos.vote.countBallots()).toBe(0)
     })
 
     it('removeAgenda는 쓰기 명령 셋이 늦어도 끊기지 않고 반영된다', async () => {
@@ -317,8 +315,8 @@ describe('우편·메모·게시판·투표·집 저장소의 읽기 제한 (int
       expect(error).toBeUndefined()
       expect(value).toEqual({ removed: true, removedBallots: 1 })
       expect(elapsedMs).toBeGreaterThanOrEqual(3 * (WRITE_BLOCK_MS - CLOCK_SLACK_MS))
-      expect(await limited.vote.readAgenda()).toBeNull()
-      expect(await limited.vote.countBallots()).toBe(0)
+      expect(await repos.vote.readAgenda()).toBeNull()
+      expect(await repos.vote.countBallots()).toBe(0)
     })
 
     it.each(WRITES)('%s는 신호를 만들지 않는다', async (_name, write) => {
