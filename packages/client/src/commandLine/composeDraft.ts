@@ -1,5 +1,4 @@
 // 글쓰기 칸의 글 규칙(web-client-compose-box 스펙 §3.2~§3.4). 상태도 화면도 모르는 순수 함수다.
-// 줄 수 표시와 송신이 모두 draftLines의 결과를 써서 보인 줄 수와 보낸 줄 수가 같다.
 import {
   BOARD_LINE_MAX_BYTES,
   BOARD_MAX_LINES,
@@ -13,14 +12,10 @@ import {
 
 export type DraftKind = 'mail' | 'board'
 
-/** 보낼 글. lines는 draftLines의 결과이고, title은 제목 칸의 글 그대로다. */
+/** 보낼 글. lines는 끝내는 `.` 줄을 뺀 draftLines의 결과이고, title은 제목 칸의 글 그대로다. */
 export type Draft =
   | { readonly kind: 'mail'; readonly lines: readonly string[] }
   | { readonly kind: 'board'; readonly title: string; readonly lines: readonly string[] }
-
-/** 줄바꿈으로 끝낸 결과. send의 text는 마침표 줄을 뺀 글이다. */
-export type DraftFinish =
-  { readonly kind: 'send'; readonly text: string } | { readonly kind: 'cancel' }
 
 interface DraftLimits {
   readonly lineMaxBytes: number
@@ -62,6 +57,11 @@ function wrapLine(line: string, maxBytes: number): string[] {
     used += width
   }
   return [...wrapped, current]
+}
+
+/** 마지막 줄이 정확히 `.` 하나면 끝내는 표시로 보고 그 줄만 한 번 뺀다. */
+export function withoutEndMark(text: string): string {
+  return text.replace(/(?:^|\r\n|\r|\n)\.$/, '')
 }
 
 /** 칸의 글을 와이어의 줄로 바꾼다. 긴 줄은 자르지 않고 다음 줄로 나누며, 끝의 빈 줄만 뺀다. */
@@ -109,12 +109,9 @@ export function finishByNewline(
   kind: DraftKind,
   before: string,
   after: string,
-): DraftFinish | null {
+): 'send' | 'cancel' | null {
   if (after !== `${before}\n`) return null
-  const lastLineStart = before.lastIndexOf('\n') + 1
-  const lastLine = before.slice(lastLineStart)
-  if (lastLine === '.') {
-    return { kind: 'send', text: before.slice(0, Math.max(0, lastLineStart - 1)) }
-  }
-  return kind === 'board' && lastLine === '!!' ? { kind: 'cancel' } : null
+  if (withoutEndMark(before) !== before) return 'send'
+  const lastLine = before.slice(before.lastIndexOf('\n') + 1)
+  return kind === 'board' && lastLine === '!!' ? 'cancel' : null
 }
