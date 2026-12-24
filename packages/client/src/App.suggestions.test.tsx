@@ -167,7 +167,7 @@ describe('App 동작 버튼', () => {
     ['도망수치 70', '70 설정', '도망수치 70 설정'],
     [' 다들 안녕하세요 ', '말', '다들 안녕하세요 말'],
     ['다들 안녕하세요', '잡담', '다들 안녕하세요 잡담'],
-    ['타이 어디 가요', '이야기', '타이 어디 가요 이야기'],
+    ['타이 어디 가요', '타이에게 이야기', '타이 어디 가요 이야기'],
   ])('%j에서 %s: %s을(를) 친 것과 프레임과 명령 줄이 같다', async (written, label, text) => {
     const typed = await traceOf((user) => user.type(input(), `${text}{Enter}`))
     expect(typed.frames).toHaveLength(1)
@@ -202,7 +202,7 @@ describe('App 동작 버튼', () => {
     await user.click(button('타이'))
     await user.keyboard('안녕')
 
-    await user.click(button('이야기'))
+    await user.click(button('타이에게 이야기'))
 
     expect(frames()).toEqual([{ type: 'chat:tell', target: '타이', text: '안녕' }])
   })
@@ -210,8 +210,7 @@ describe('App 동작 버튼', () => {
   it('이름으로 시작하는 문장도 말을 누르면 이름까지 방에 말한다', async () => {
     const { user, frames } = renderInRoom()
     write('타이 안녕')
-    expect(labels()).toEqual(['도망', '이야기', '말', '잡담'])
-    expect(bar()).toHaveTextContent('이야기는 타이에게만 보냅니다')
+    expect(labels()).toEqual(['도망', '타이에게 이야기', '말', '잡담'])
 
     await user.click(button('말'))
 

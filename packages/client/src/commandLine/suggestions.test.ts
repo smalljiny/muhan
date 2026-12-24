@@ -63,12 +63,9 @@ function speech(text: string): Suggestions {
   }
 }
 
-/** 고른 대상의 버튼 뒤에 말과 잡담을 둔다. 안내는 이야기를 받는 사람을 알린다. */
-function withSpeech(text: string, receiver: string, ...items: readonly Suggestion[]): Suggestions {
-  return {
-    items: [...items, ...speech(text).items],
-    hint: `이야기는 ${receiver}에게만 보냅니다`,
-  }
+/** 고른 대상의 버튼 뒤에 말과 잡담을 둔다. 받는 사람은 이야기 버튼의 이름이 알리므로 안내가 없다. */
+function withSpeech(text: string, ...items: readonly Suggestion[]): Suggestions {
+  return plain(...items, ...speech(text).items)
 }
 
 const LOOK = run('봐', '봐')
@@ -215,17 +212,17 @@ describe('사람을 고름', () => {
   it('말을 이어 쓰면 이야기, 말, 잡담이고 말과 잡담은 이름까지 보낸다', () => {
     expect(suggest(' 타이 어디 계세요 ', world)).toStrictEqual({
       items: [
-        run('이야기', '타이 어디 계세요 이야기'),
+        run('타이에게 이야기', '타이 어디 계세요 이야기'),
         { kind: 'run', label: '말', text: '타이 어디 계세요 말', chat: true },
         { kind: 'run', label: '잡담', text: '타이 어디 계세요 잡담', chat: true },
       ],
-      hint: '이야기는 타이에게만 보냅니다',
+      hint: null,
     })
   })
 
-  it('쓰던 상대가 나가 다른 사람이 골라지면 안내에 그 사람의 이름이 보인다', () => {
+  it('쓰던 상대가 나가 다른 사람이 골라지면 이야기 버튼에 그 사람의 이름이 보인다', () => {
     expect(suggest('타이 손 비밀', world)).toStrictEqual(
-      withSpeech('타이 손 비밀', '타이', run('이야기', '타이 손 비밀 이야기')),
+      withSpeech('타이 손 비밀', run('타이에게 이야기', '타이 손 비밀 이야기')),
     )
   })
 
@@ -244,7 +241,7 @@ describe('사람을 고름', () => {
 
   it('나머지가 동작의 앞부분이면 동작 뒤에 이야기, 말, 잡담을 더한다', () => {
     expect(suggest('타이 따', world)).toStrictEqual(
-      withSpeech('타이 따', '타이', run('따라', '타이 따라'), run('이야기', '타이 따 이야기')),
+      withSpeech('타이 따', run('따라', '타이 따라'), run('타이에게 이야기', '타이 따 이야기')),
     )
   })
 
@@ -258,7 +255,7 @@ describe('사람을 고름', () => {
   it('이름이 같은 몬스터가 있어도 문장이면 이야기, 말, 잡담이다', () => {
     const both = { creatures: ['타이'], people: ['타이'] }
     expect(suggest('타이 안녕', both)).toStrictEqual(
-      withSpeech('타이 안녕', '타이', run('이야기', '타이 안녕 이야기')),
+      withSpeech('타이 안녕', run('타이에게 이야기', '타이 안녕 이야기')),
     )
     expect(suggest('타이 공격', both)).toStrictEqual(plain(run('공격', '타이 공격')))
   })

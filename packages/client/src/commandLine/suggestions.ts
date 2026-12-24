@@ -153,9 +153,13 @@ function forPicked({ targets, rest }: Picked, typed: string): Suggestions | null
   const speech = forSpeech(typed)
   if (receiver === undefined) return { ...speech, items: [...actions, ...speech.items] }
   return {
-    items: [...actions, run('이야기', `${receiver} ${rest} 이야기`), ...speech.items],
-    // 쓰던 상대가 나가 다른 사람이 골라졌으면 여기서 드러난다.
-    hint: `이야기는 ${receiver}에게만 보냅니다`,
+    items: [
+      ...actions,
+      // 쓰던 상대가 나가 다른 사람이 골라졌으면 이름에서 드러난다. 안내는 좁은 화면에서 잘려 이름을 거기 두지 않는다.
+      run(`${receiver}에게 이야기`, `${receiver} ${rest} 이야기`),
+      ...speech.items,
+    ],
+    hint: null,
   }
 }
 

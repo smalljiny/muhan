@@ -84,22 +84,23 @@ P-T 밖의 단언이 깨지거나, 이 계획에 없는 제품 코드를 고쳐�
   Refs #459
   ```
 
-### [ ] Story 2: 로그 줄의 번호와 이어진 줄을 바로잡는다
+### [x] Story 2: 로그 줄의 번호와 이어진 줄을 바로잡는다
 
 - **Type**: tdd
 - **Goal**: `벗어`의 번호가 서버와 같고(G4), 줄이 바뀐 대화가 이어진 줄로 보인다(G5).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for the worn item number and the wrapped line
-  - [ ] T2.2 — Leave worn items without a slot out of the count
-  - [ ] T2.3 — Indent the wrapped lines of a chat message
+  - [x] T2.1 — Write failing tests for the worn item number and the wrapped line
+  - [x] T2.2 — Leave worn items without a slot out of the count
+  - [x] T2.3 — Indent the wrapped lines of a chat message
 - **Completion Criteria**:
-  - [ ] P-V 여섯 명령이 모두 exit 0
-  - [ ] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 슬롯이 없는 장비가 앞에 있어도 번호가 밀리지 않고, 그 장비를 벗으면 명령은 나가고 로그 줄은 없다는 단언이 있다
-  - [ ] 브라우저 테스트가 넓은 공백이 든 긴 본문에서 둘째 줄의 시작이 첫 줄보다 `2em` 안쪽임을 폭 390px에서 본다
-  - [ ] 같은 테스트가 대화 줄이 로그의 폭을 넘지 않음을 본다
-  - [ ] 대화 줄의 글자(`textContent`)가 그대로라는 기존 단언을 바꾸지 않는다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 여섯 명령이 모두 exit 0
+  - [x] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 슬롯이 없는 장비가 앞에 있어도 번호가 밀리지 않고, 그 장비를 벗으면 명령은 나가고 로그 줄은 없다는 단언이 있다
+  - [x] 브라우저 테스트가 넓은 공백이 든 긴 본문에서 둘째 줄의 시작이 첫 줄보다 `2em` 안쪽임을 폭 390px에서 본다
+  - [x] 같은 테스트가 대화 줄이 로그의 폭을 넘지 않음을 본다
+  - [x] 대화 줄의 글자(`textContent`)가 그대로라는 기존 단언을 바꾸지 않는다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: eb1d8dac9a6a02dccb99367913550b1dfb462e8e
 - **Commit**: `fix(client): 벗어의 번호와 줄이 바뀐 대화의 모양을 바로잡는다`
   ```
   Refs #459

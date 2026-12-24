@@ -160,15 +160,18 @@ describe('suggestionsFor properties', () => {
     fc.assert(
       fc.property(typed, ([it, text]) => {
         const { items, hint } = suggestionsFor({ text, ...sourcesOf(it) })
+        let told = false
         for (const item of items) {
           if (item.kind !== 'run') continue
           const result = interpretCommandLine(item.text)
           expect(result.kind).toBe('command')
           // 이야기는 방에 있는 사람의 온전한 이름으로만 간다.
-          if (item.label !== '이야기') continue
+          if (!item.label.endsWith('에게 이야기')) continue
           const { target } = targetOf(item.text)
           expect(it.people).toContain(target)
-          expect(hint).toBe(`이야기는 ${target}에게만 보냅니다`)
+          expect(item.label).toBe(`${target}에게 이야기`)
+          expect(hint).toBeNull()
+          told = true
           expect(items.slice(-2).map(({ label }) => label)).toStrictEqual(['말', '잡담'])
         }
         const trimmed = text.trim()
@@ -184,7 +187,7 @@ describe('suggestionsFor properties', () => {
         else if (items.length === 0 && ORACLE_VERB_TABLE.some(({ verb }) => verb === trimmed)) {
           seen.verb++
         }
-        if (has('이야기')) seen.tell++
+        if (told) seen.tell++
       }),
       { numRuns: 3000, seed },
     )
