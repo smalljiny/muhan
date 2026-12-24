@@ -23,6 +23,9 @@ const ON_B = '늑대에게 주문'
 const ON_C = '곰에게 주문'
 
 const button = (name: string) => screen.getByRole('button', { name })
+const bar = () => screen.getByRole('group', { name: '이어 쓸 말' })
+/** 줄을 옆으로 민다. */
+const scrollBar = (scrollLeft: number) => fireEvent.scroll(bar(), { target: { scrollLeft } })
 
 function renderLine(...items: readonly Suggestion[]) {
   const onCast = vi.fn<SuggestionBarProps['onCast']>()
@@ -55,6 +58,11 @@ function renderLine(...items: readonly Suggestion[]) {
     retypeAt: (ms: number, text: string, ...next: readonly Suggestion[]) => {
       vi.setSystemTime(ms)
       update({ text, suggestions: { items: next, hint: null } })
+    },
+    /** 이 시각에 글과 버튼은 그대로 두고 안내만 바꾼다. */
+    hintAt: (ms: number, hint: string) => {
+      vi.setSystemTime(ms)
+      update({ suggestions: { items: props.suggestions.items, hint } })
     },
     setDisabled: (disabled: boolean) => update({ disabled }),
     /** 주문이 나간 대상. */
@@ -223,6 +231,77 @@ describe('SuggestionBar의 막 온 대상', () => {
   })
 })
 
+describe('SuggestionBar에서 화면의 자리만 바뀐 대상', () => {
+  it('앞의 대상이 바뀌면 차례가 그대로인 뒤의 대상도 699ms까지 막는다', () => {
+    const { showAt, sent } = renderLine(A, B)
+    showAt(5000, C, B)
+
+    tapAt(5699, ON_B)
+    expect(sent()).toEqual([])
+
+    tapAt(5699 + 700, ON_B)
+    expect(sent()).toEqual(targetsOf(B))
+  })
+
+  it.each<[string, () => void]>([
+    ['스크롤 이벤트가 온 뒤', () => scrollBar(120)],
+    // 이벤트는 다음 프레임에 온다.
+    ['스크롤 이벤트가 오기 전', () => void (bar().scrollLeft = 120)],
+    // 줄이 짧아져 넘치지 않게 되면 브라우저가 effect보다 먼저 0으로 맞춘다.
+    [
+      '브라우저가 먼저 되돌린 뒤',
+      () => {
+        scrollBar(120)
+        bar().scrollLeft = 0
+      },
+    ],
+  ])('%s: 밀어 둔 줄이 처음으로 돌아가면 차례가 그대로인 대상도 막는다', (_name, scroll) => {
+    const { showAt, sent } = renderLine(A, B, C)
+    scroll()
+    showAt(5000, A, B)
+
+    tapAt(5699, ON_A)
+    tapAt(5699, ON_B)
+
+    expect(sent()).toEqual([])
+  })
+
+  it('안내만 바뀌어 처음으로 돌아가도 막는다', () => {
+    const { hintAt, sent } = renderLine(A, B)
+    scrollBar(120)
+    hintAt(5000, '도력 3')
+
+    tapAt(5699, ON_A)
+
+    expect(sent()).toEqual([])
+  })
+
+  it('처음으로 돌아간 줄은 다시 밀지 않았으면 다음에 바뀔 때 앞의 대상을 바로 건다', () => {
+    const { showAt, sent } = renderLine(A, B, C)
+    scrollBar(120)
+    showAt(5000, A, B)
+    showAt(9000, A, C)
+
+    tapAt(9001, ON_A)
+
+    expect(sent()).toEqual(targetsOf(A))
+  })
+
+  it.each<[string, number, readonly Suggestion[]]>([
+    ['앞의 대상이 바뀌어도', 0, [C, B]],
+    ['처음으로 돌아가도', 120, [A, B, C]],
+  ])('마지막으로 건 대상은 %s 바로 건다', (_name, scrollLeft, after) => {
+    const { showAt, sent } = renderLine(A, B)
+    tapAt(1000, ON_B)
+    scrollBar(scrollLeft)
+    showAt(5000, ...after)
+
+    tapAt(5001, ON_B)
+
+    expect(sent()).toEqual(targetsOf(B, B))
+  })
+})
+
 describe('SuggestionBar의 바로 걸리는 대상', () => {
   it('처음 그린 줄은 바로 건다', () => {
     const { sent } = renderLine(A, B)
@@ -232,8 +311,9 @@ describe('SuggestionBar의 바로 걸리는 대상', () => {
     expect(sent()).toEqual(targetsOf(B))
   })
 
-  it('글을 바꿔 새로 나온 버튼은 바로 건다', () => {
+  it.each([0, 120])('글을 바꿔 새로 나온 버튼은 %ipx 밀어 둔 줄이어도 바로 건다', (scrollLeft) => {
     const { retypeAt, sent } = renderLine(A)
+    scrollBar(scrollLeft)
     retypeAt(5000, '삭풍 늑', B)
 
     tapAt(5001, ON_B)

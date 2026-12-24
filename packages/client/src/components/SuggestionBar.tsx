@@ -63,14 +63,25 @@ function keyOf(suggestion: Suggestion): string {
   )
 }
 
+/** 버튼 줄에 지금 그린 것. */
+interface DrawnLine {
+  items: readonly Suggestion[]
+  text: string
+  /** 그린 것을 모두 적은 글. 바뀌면 줄의 스크롤이 처음으로 돌아간다. */
+  content: string
+  barRef: RefObject<HTMLElement | null>
+  /** 마지막 스크롤 이벤트가 알린 거리. */
+  scrolled: RefObject<number>
+}
+
 /**
- * 글은 그대로인데 어느 자리에 막 온 버튼인지 가린다. 두드리던 자리는 화면의 자리이므로 주문만이 아니라 추천 전체의
- * 차례로 견준다. 빈자리나 못 쓰는 버튼의 누름은 줄이 받지 못하므로 누름이 아니라 온 때로 잰다.
- * 마지막으로 건 버튼(`lastSent`)은 줄에 남아 자리만 옮겼으면 막 온 것이 아니다. 떠났다가 돌아왔으면 막 온 것이다.
+ * 글은 그대로인데 화면의 자리에 막 온 버튼을 가린다. 앞의 버튼이 바뀌면 폭이 달라져 뒤의 버튼이 모두 밀리고, 밀어 둔
+ * 줄이 처음으로 돌아가면 모든 버튼이 옮겨진다. 빈자리나 못 쓰는 버튼의 누름은 줄이 받지 못하므로 누름이 아니라 온
+ * 때로 잰다. 마지막으로 건 버튼(`lastSent`)은 줄에 남아 자리만 옮겼으면 막 온 것이 아니다. 떠났다가 돌아왔으면 막 온
+ * 것이다.
  */
 function useArrivals(
-  items: readonly Suggestion[],
-  text: string,
+  { items, text, content, barRef, scrolled }: DrawnLine,
   lastSent: RefObject<string | null>,
 ) {
   const drawn = useRef<{ text: string; keys: readonly string[] } | null>(null)
@@ -88,14 +99,18 @@ function useArrivals(
     }
     const now = performance.now()
     const known = arrivedAt.current
+    // 스크롤 이벤트는 다음 프레임에 오고, 줄이 짧아지면 브라우저가 지금 값을 먼저 줄인다. 그래서 둘 다 본다.
+    const rewound = Math.max(scrolled.current, barRef.current?.scrollLeft ?? 0) > 0
+    const firstChanged = keys.findIndex((key, index) => before.keys[index] !== key)
     arrivedAt.current = new Map(
       keys.flatMap((key, index) => {
-        const shifted = key === lastSent.current && before.keys.includes(key)
-        const since = before.keys[index] === key || shifted ? known.get(key) : now
+        const moved = rewound || (firstChanged !== -1 && index >= firstChanged)
+        const exempt = key === lastSent.current && before.keys.includes(key)
+        const since = moved && !exempt ? now : known.get(key)
         return since === undefined ? [] : [[key, since] as const]
       }),
     )
-  }, [line, text, lastSent])
+  }, [line, text, content, barRef, scrolled, lastSent])
 
   /** 막 온 버튼을 눌렀는지. 그러면 온 때를 누른 때로 미뤄, 쉬지 않고 두드리는 동안에는 계속 막 온 것으로 둔다. */
   const pressArrival = (key: string, at: number): boolean => {
@@ -120,11 +135,12 @@ interface CastPress {
  * 읽지 않은 이름의 대상에게 주문이 걸리는 것을 막는다. 막 온 버튼의 누름과, 연타하는 중에 대상이 떠나 그 자리로 온
  * 다른 대상의 누름이다. 휴대폰의 연속 탭은 탭마다 detail이 1이라 이어 누른 click으로 가릴 수 없다.
  */
-function useCastTapGuard(items: readonly Suggestion[], text: string) {
+function useCastTapGuard(drawnLine: DrawnLine) {
+  const { items, text } = drawnLine
   const lastSent = useRef<string | null>(null)
   const lastPressedAt = useRef(-Infinity)
   const lineChanged = useRef(false)
-  const pressArrival = useArrivals(items, text, lastSent)
+  const pressArrival = useArrivals(drawnLine, lastSent)
 
   // 이름표는 견주지 않는다. 앞의 몬스터가 떠나 번호만 바뀔 수 있다.
   const line = JSON.stringify(items.filter(({ kind }) => kind === 'cast').map(keyOf))
@@ -159,13 +175,9 @@ function useCastTapGuard(items: readonly Suggestion[], text: string) {
 type PressHandlers = Pick<SuggestionBarProps, 'onFill' | 'onRun' | 'onCast'>
 
 /** 추천을 누른 것을 종류에 맞는 콜백으로 넘긴다. */
-function useSuggestionPress(
-  items: readonly Suggestion[],
-  text: string,
-  { onFill, onRun, onCast }: PressHandlers,
-) {
+function useSuggestionPress(drawnLine: DrawnLine, { onFill, onRun, onCast }: PressHandlers) {
   const lastPressed = useRef<string | null>(null)
-  const guard = useCastTapGuard(items, text)
+  const guard = useCastTapGuard(drawnLine)
 
   const press = (suggestion: Suggestion, event: MouseEvent): void => {
     // 이어서 누른 click은 이름을 두 번 누를 때 그 자리로 온 동작에 떨어질 수 있어 보내지 않는다. 주문은 거듭
@@ -219,11 +231,17 @@ export function SuggestionBar({
   ...handlers
 }: SuggestionBarProps) {
   const barRef = useRef<HTMLDivElement>(null)
-  const { press, castKeyDown } = useSuggestionPress(items, text, handlers)
+  const scrolled = useRef(0)
   // 방 정보가 올 때마다 새 객체가 오므로 내용으로 견준다.
   const content = JSON.stringify([idle, items, hint])
+  // 되돌리기 전의 스크롤을 보게 아래의 effect보다 먼저 부른다.
+  const { press, castKeyDown } = useSuggestionPress(
+    { items, text, content, barRef, scrolled },
+    handlers,
+  )
   useLayoutEffect(() => {
     if (barRef.current !== null) barRef.current.scrollLeft = 0
+    scrolled.current = 0
   }, [content])
   // 스크롤을 되돌린 뒤의 자리로 판정하게 위의 effect 다음에 부른다.
   useOverflowFade(barRef, JSON.stringify([content, spellToggle !== null]))
@@ -241,7 +259,15 @@ export function SuggestionBar({
   )
 
   return (
-    <div ref={barRef} role="group" aria-label="이어 쓸 말" className={styles.bar}>
+    <div
+      ref={barRef}
+      role="group"
+      aria-label="이어 쓸 말"
+      className={styles.bar}
+      onScroll={({ currentTarget }) => {
+        scrolled.current = currentTarget.scrollLeft
+      }}
+    >
       {fixed('도망', onFlee)}
       {spellToggle !== null && <SpellToggleButton {...spellToggle} />}
       {items.map((suggestion) => (
