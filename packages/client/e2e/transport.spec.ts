@@ -43,13 +43,13 @@ test('전송 왕복: 인증 접속(G1)·버전 협상(G2)·debug:echo 왕복(G3)
     })
   })
 
-  await test.step('G3: debug:echo 송신 → 해석하지 못한 명령 줄이 로그에 표시됨', async () => {
+  await test.step('G3: debug:echo 송신 → 모르는 명령의 답이 로그에 표시됨', async () => {
     // ready 도달 이후에만 sendEcho가 프레임을 보낸다(미ready 시 not-connected로 드롭). 위 step이
     // ready를 대기 완료했으므로 안전하다.
     const echoText = 'hello-e2e'
     await page.getByLabel('명령').fill(echoText)
     await page.getByRole('button', { name: '보내기' }).click()
-    await expect(log).toContainText(`해석하지 못한 명령: ${echoText}`, {
+    await expect(log).toContainText(`"${echoText}": 이런 명령어는 없네요.`, {
       timeout: HANDSHAKE_TIMEOUT,
     })
   })

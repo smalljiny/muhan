@@ -161,7 +161,7 @@
 
 ## 남는 passthrough 동사
 
-이 토픽 뒤에도 `HANDLERS`에 없는 handler(`global.c` 활성 항목 기준). 채팅·감정표현·줄임말은 별도 진입 갈래라 제외했다. 입력하면 지금처럼 원문 `debug:echo`로 넘어간다.
+이 토픽 뒤에도 `HANDLERS`에 없는 handler(`global.c` 활성 항목 기준). 채팅·감정표현·줄임말은 별도 진입 갈래라 제외했다. 입력하면 원문 `debug:echo`로 넘어가고 로그에 `해석하지 못한 명령: <원문>`이 남는다. 명령표에 없는 동사도 `debug:echo`로 넘어가지만, 원본의 문구 `"<동사>": 이런 명령어는 없네요.`로 답하고 고쳐 쓴 글을 추천한다([`transport-shell.md`](transport-shell.md) §추천의 모르는 명령).
 
 | 배정 | handler (동사) |
 |---|---|
