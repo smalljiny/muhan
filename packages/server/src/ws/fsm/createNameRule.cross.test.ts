@@ -6,6 +6,9 @@ import { CREATE_PROMPT_IDS, decideCreateInput, type CreateProgress } from './ses
  * 생성 이름 규칙 교차 검증 — 캐릭터 생성(createNameSchema)과 chat:said.speakerName이 같은 이름에
  * 같은 판정을 내는지 강제한다. 생성에서 통과한 이름이 채팅 화자 이름 계약에서 거부되거나 그 반대면
  * 저장된 캐릭터가 말할 때 아웃바운드 계약을 깬다. 모든 입력은 앞뒤 일반 공백이 없다(trim 차이 배제).
+ *
+ * 예외는 안쪽 공백 하나다 — 생성은 거부하고 화자 이름 계약은 이미 있는 이름을 위해 받는다. 만들 수 있는 이름은
+ * 모두 화자 이름으로 쓸 수 있다는 관계는 그대로다. 이 예외는 createNameRule.space.test.ts가 맡으므로 표에 넣지 않는다.
  */
 
 // 본문 금지 집합 전부 + `\p{Cc}` 대표 + 이름에서만 금지되는 ZWNJ·ZWJ.
@@ -58,7 +61,6 @@ const FORBIDDEN_CHARS: readonly (readonly [string, string])[] = [
 
 const CASES: readonly (readonly [string, string])[] = [
   ['정상 한글 이름', '가람'],
-  ['정상 한글 이름(가운데 공백)', '가 람'],
   ...FORBIDDEN_CHARS.flatMap(([label, ch]): (readonly [string, string])[] => [
     [`${label} 앞`, `${ch}가람`],
     [`${label} 가운데`, `가${ch}람`],
@@ -91,7 +93,7 @@ function speakerNameAccepted(name: string): boolean {
   }).success
 }
 
-describe('생성 이름·chat:said.speakerName 판정 일치', () => {
+describe('생성 이름·chat:said.speakerName 판정 일치(안쪽 공백 제외)', () => {
   it('입력 표는 정상·거부 판정을 모두 포함한다', () => {
     const verdicts = CASES.map(([, name]) => createAdvances(name))
     expect(verdicts).toContain(true)

@@ -28,7 +28,7 @@
 | 필드 | 타입 | 비고 |
 |------|------|------|
 | `_id` | `string().min(1)` | 합성 ID |
-| `name` | `string().min(1).max(CHARACTER_NAME_MAX)` | unique 인덱스 대상. 새 캐릭터는 영문 대소문자만 달라도 겹친 것으로 본다(저장 전용 `nameKey`, 아래 「캐릭터 이름의 유일성」). 상한 40(`CHARACTER_NAME_MAX`)의 정의는 `protocol/payloads.ts` 하나이고 `schema/character.ts`가 다시 내보낸다. 생성 이름 검증(`createNameSchema`)과 와이어 `chat:said.speakerName`도 이 값을 쓰며 `chatEvents.test.ts`가 같은 정의인지 본다(#237·#394). 상한을 넘는 기존 문서는 읽기에서 거부된다. 이름 금지 문자 refine(`containsForbiddenNameChars`)은 영속 스키마에 걸지 않는다(#296 — 저장 데이터 점검 전에 읽기 거부를 늘리지 않음). 새 이름은 생성 경로(`createNameSchema`)가 막는다. 운영 배포 전에 기존 캐릭터 이름을 이름 금지 문자 규칙으로 다시 점검해야 한다(후속 후보) |
+| `name` | `string().min(1).max(CHARACTER_NAME_MAX)` | unique 인덱스 대상. 새 캐릭터는 영문 대소문자만 달라도 겹친 것으로 본다(저장 전용 `nameKey`, 아래 「캐릭터 이름의 유일성」). 상한 40(`CHARACTER_NAME_MAX`)의 정의는 `protocol/payloads.ts` 하나이고 `schema/character.ts`가 다시 내보낸다. 생성 이름 검증(`createNameSchema`)과 와이어 `chat:said.speakerName`도 이 값을 쓰며 `chatEvents.test.ts`가 같은 정의인지 본다(#237·#394). 상한을 넘는 기존 문서는 읽기에서 거부된다. 이름 금지 문자 refine(`containsForbiddenNameChars`)은 영속 스키마에 걸지 않는다(#296 — 저장 데이터 점검 전에 읽기 거부를 늘리지 않음). 새 이름은 생성 경로(`createNameSchema`)가 막는다. 안쪽 공백도 생성 경로만 거부하므로 저장된 이름에는 공백이 있을 수 있다(#459). 운영 배포 전에 기존 캐릭터 이름을 이름 금지 문자 규칙으로 다시 점검해야 한다(후속 후보) |
 | `class` | `int()` | |
 | `race` | `int()` | |
 | `stats` | `tuple([int, int, int, int, int])` | 능력치 5종 고정 튜플(오라클 순서 유지) |
