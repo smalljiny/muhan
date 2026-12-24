@@ -1,5 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
+import { FIRST_STEPS_DISMISSED } from './src/components/firstStepsStorage'
+
 // 호스트 Playwright e2e 설정(Story 7, G4 기준 검증) — compose 스택(server+mongo)을 SUT로 삼아
 // 전송 왕복(G1 인증 접속·G2 버전 협상·G3 debug:echo 왕복)을 실브라우저로 end-to-end 검증한다.
 //
@@ -34,6 +36,16 @@ export default defineConfig({
   globalTimeout: process.env.CI ? CI_GLOBAL_TIMEOUT_MS : 0,
   use: {
     baseURL: 'http://localhost:5173',
+    // 처음 들어온 사람의 안내가 로그의 줄과 스크롤을 바꾸지 않게 닫은 상태로 시작한다. 안내는 firstSteps.spec.ts만 본다.
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: 'http://localhost:5173',
+          localStorage: [FIRST_STEPS_DISMISSED],
+        },
+      ],
+    },
     // CI는 실패한 시도마다(첫 시도·재시도 각각) trace를 남겨 각 시도를 진단할 수 있게 한다.
     // 로컬은 재시도가 없어(retries 0) 기존 값을 유지한다.
     trace: process.env.CI ? 'retain-on-failure' : 'on-first-retry',
