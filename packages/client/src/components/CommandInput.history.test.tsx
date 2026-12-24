@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { StatefulCommandInput } from '../test/StatefulCommandInput.testutil'
 
-// 입력줄의 방향키와 Esc(web-client-command-log 스펙 §3.4).
+// 입력줄의 방향키와 Esc(web-client-command-log 스펙 §3.4, web-client-history-prefix 스펙 §3.2).
 
 const HISTORY = ['북', '사과 버려']
 
@@ -26,30 +26,63 @@ function press(key: string, init: KeyboardEventInit = {}): boolean {
 
 describe('방향키', () => {
   it('위쪽은 하나 이전, 아래쪽은 하나 다음이고 끝에서는 쓰던 글이 돌아온다', async () => {
-    const { user } = renderInput()
-    await user.type(input(), '쓰던 글')
+    const { user } = renderInput(['사과 봐', '북', '사과 버려', '남'])
+    await user.type(input(), '사과')
 
     await user.keyboard('{ArrowUp}')
     expect(input()).toHaveValue('사과 버려')
     await user.keyboard('{ArrowUp}')
-    expect(input()).toHaveValue('북')
+    expect(input()).toHaveValue('사과 봐')
     await user.keyboard('{ArrowDown}')
     expect(input()).toHaveValue('사과 버려')
     await user.keyboard('{ArrowDown}')
-    expect(input()).toHaveValue('쓰던 글')
+    expect(input()).toHaveValue('사과')
   })
 
-  it('더 갈 곳이 없으면 글을 그대로 두고, 불러온 글에서만 커서가 옮겨지지 않게 키를 막는다', async () => {
+  it('더 갈 곳이 없으면 글을 그대로 두고, 위쪽만 커서가 옮겨지지 않게 막는다', async () => {
     const { user } = renderInput()
-    await user.type(input(), '쓰던 글')
+    await user.type(input(), '사과')
 
     expect(press('ArrowDown')).toBe(false)
-    expect(input()).toHaveValue('쓰던 글')
+    expect(input()).toHaveValue('사과')
 
     expect(press('ArrowUp')).toBe(true)
     expect(press('ArrowUp')).toBe(true)
     expect(press('ArrowUp')).toBe(true)
+    expect(input()).toHaveValue('사과 버려')
+  })
+
+  it('맞는 명령이 없으면 글과 커서를 그대로 두고 위쪽을 막는다', async () => {
+    const { user } = renderInput()
+    await user.type(input(), '쓰던 글')
+    input().setSelectionRange(1, 1)
+
+    expect(press('ArrowUp')).toBe(true)
+
+    expect(input()).toHaveValue('쓰던 글')
+    expect([input().selectionStart, input().selectionEnd]).toEqual([1, 1])
+  })
+
+  it('공백뿐인 줄에서는 모든 명령을 부르고 쓰던 공백으로 돌아온다', async () => {
+    const { user } = renderInput()
+    await user.type(input(), '  ')
+
+    await user.keyboard('{ArrowUp}')
+    expect(input()).toHaveValue('사과 버려')
+    await user.keyboard('{ArrowUp}')
     expect(input()).toHaveValue('북')
+    await user.keyboard('{ArrowDown}{ArrowDown}')
+    expect(input()).toHaveValue('  ')
+  })
+
+  it('끝에 공백이 있는 글은 공백까지 맞는 명령만 부른다', async () => {
+    const { user } = renderInput(['늑대 봐', '늑대공격'])
+    await user.type(input(), '늑대 ')
+
+    await user.keyboard('{ArrowUp}')
+    expect(input()).toHaveValue('늑대 봐')
+    await user.keyboard('{ArrowDown}')
+    expect(input()).toHaveValue('늑대 ')
   })
 
   it('기억한 명령이 없으면 위쪽을 막지 않는다', async () => {
@@ -64,7 +97,7 @@ describe('방향키', () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn()
     render(<StatefulCommandInput onSubmit={onSubmit} history={HISTORY} disabled />)
-    await user.type(input(), '쓰던 글')
+    await user.type(input(), '사과')
 
     await user.keyboard('{ArrowUp}{Enter}')
     // 보내기 버튼이 비활성이면 Enter가 폼을 제출하지 않으므로 submit도 직접 일으킨다.
@@ -75,7 +108,7 @@ describe('방향키', () => {
     expect(input()).toHaveValue('사과 버려')
 
     await user.keyboard('{ArrowDown}')
-    expect(input()).toHaveValue('쓰던 글')
+    expect(input()).toHaveValue('사과')
   })
 
   it('브라우저의 자동 완성 목록이 방향키를 가로채지 않게 끈다', () => {
@@ -84,7 +117,7 @@ describe('방향키', () => {
   })
 
   it('불러온 글을 고치면 자리가 처음으로 돌아가고 고친 글이 쓰던 글이 된다', async () => {
-    const { user } = renderInput()
+    const { user } = renderInput(['북', '북동 봐'])
     await user.click(input())
     await user.keyboard('{ArrowUp}{ArrowUp}동')
     expect(input()).toHaveValue('북동')
@@ -92,7 +125,7 @@ describe('방향키', () => {
     await user.keyboard('{ArrowDown}')
     expect(input()).toHaveValue('북동')
     await user.keyboard('{ArrowUp}')
-    expect(input()).toHaveValue('사과 버려')
+    expect(input()).toHaveValue('북동 봐')
     await user.keyboard('{ArrowDown}')
     expect(input()).toHaveValue('북동')
   })
@@ -111,17 +144,17 @@ describe('방향키', () => {
 
   it('커서를 글 끝에 둔다', async () => {
     const { user } = renderInput()
-    await user.type(input(), '쓰던 글')
+    await user.type(input(), '사과')
     input().setSelectionRange(0, 0)
 
     await user.keyboard('{ArrowUp}')
     expect(input().selectionStart).toBe('사과 버려'.length)
     expect(input().selectionEnd).toBe('사과 버려'.length)
     await user.keyboard('{ArrowDown}')
-    expect(input().selectionStart).toBe('쓰던 글'.length)
+    expect(input().selectionStart).toBe('사과'.length)
   })
 
-  it('쓰던 글과 같은 명령을 불러와도 커서를 글 끝에 둔다', async () => {
+  it('쓰던 글과 같은 명령뿐이면 커서를 옮기지 않는다', async () => {
     const { user } = renderInput()
     await user.type(input(), '사과 버려')
     input().setSelectionRange(0, 0)
@@ -129,7 +162,19 @@ describe('방향키', () => {
     expect(press('ArrowUp')).toBe(true)
 
     expect(input()).toHaveValue('사과 버려')
-    expect(input().selectionStart).toBe('사과 버려'.length)
+    expect(input().selectionStart).toBe(0)
+  })
+
+  it('보이던 글과 같은 명령을 불러와도 커서를 글 끝에 둔다', async () => {
+    const { user } = renderInput(['북', '북'])
+    await user.click(input())
+    await user.keyboard('{ArrowUp}')
+    input().setSelectionRange(0, 0)
+
+    await user.keyboard('{ArrowUp}')
+
+    expect(input()).toHaveValue('북')
+    expect(input().selectionStart).toBe(1)
   })
 
   it('글 가운데를 고치면 커서를 옮기지 않는다', async () => {
@@ -145,7 +190,7 @@ describe('방향키', () => {
 
   it('이전 명령을 받지 않으면 이미 불러온 글도 그대로 둔다', async () => {
     const { user, rerender } = renderInput()
-    await user.type(input(), '쓰던 글')
+    await user.type(input(), '사과')
     await user.keyboard('{ArrowUp}')
 
     // 불러온 사이에 글쓰기가 시작되면 App이 history를 넘기지 않는다.
@@ -201,9 +246,8 @@ describe('처리하지 않는 키', () => {
     ['Meta', { metaKey: true }],
   ]
 
-  it.each(IGNORED)('%s: 방향키와 Esc가 글을 바꾸지 않고 막히지도 않는다', async (_name, init) => {
-    const { user } = renderInput()
-    await user.type(input(), '쓰던 글')
+  it.each(IGNORED)('%s: 방향키와 Esc가 글을 바꾸지 않고 막히지도 않는다', (_name, init) => {
+    renderInput()
     // 위아래 어느 쪽으로도 갈 곳이 있는 자리에서 본다.
     press('ArrowUp')
     expect(input()).toHaveValue('사과 버려')
