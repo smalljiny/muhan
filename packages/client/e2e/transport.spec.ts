@@ -49,7 +49,7 @@ test('전송 왕복: 인증 접속(G1)·버전 협상(G2)·debug:echo 왕복(G3)
     const echoText = 'hello-e2e'
     await page.getByLabel('명령').fill(echoText)
     await page.getByRole('button', { name: '보내기' }).click()
-    await expect(log).toContainText(`해석하지 못한 명령: ${echoText}`, {
+    await expect(log).toContainText(`"${echoText}": 이런 명령어는 없네요.`, {
       timeout: HANDSHAKE_TIMEOUT,
     })
   })
