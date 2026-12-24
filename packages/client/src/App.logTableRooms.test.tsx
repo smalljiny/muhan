@@ -117,6 +117,15 @@ describe('App 다른 방의 표 누르기', () => {
     expect(within(gameLog()).queryAllByRole('button', { pressed: true })).toEqual([])
     expect(screen.queryByRole('button', { name: '사' })).toBeNull()
 
+    act(() => button(DAGGER).focus())
+    for (const key of ['{Enter}', ' ']) {
+      await user.keyboard(key)
+      expect(input()).toHaveValue('쓰던 글')
+      expect(button(DAGGER)).toHaveFocus()
+      expect(within(gameLog()).queryAllByRole('button', { pressed: true })).toEqual([])
+      expect(screen.queryByRole('button', { name: '사' })).toBeNull()
+    }
+
     enter(HERE)
     await user.click(button(DAGGER))
     expect(input()).toHaveValue('단검 ')

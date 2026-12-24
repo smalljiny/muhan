@@ -1,6 +1,9 @@
+/* 투표 문항과 대장간의 질문에는 연속 공백이 있다. */
 .hint {
   margin-bottom: 6px;
   color: var(--color-action);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .box {

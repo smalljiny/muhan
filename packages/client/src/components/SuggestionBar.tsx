@@ -23,6 +23,8 @@ export interface SpellToggle {
 
 export interface SuggestionBarProps {
   suggestions: Suggestions
+  /** 입력줄의 글. 바뀌면 앞서 보낸 주문을 잊는다. */
+  text: string
   /** 입력줄이 비어 있는지. 이때만 `숨어`, `수련`, `잠력격발`을 보인다. */
   idle: boolean
   /** 주문 서랍을 여닫는 버튼. null이면 그리지 않는다. */
@@ -64,7 +66,7 @@ function keyOf(suggestion: Suggestion): string {
  * 연타하는 중에 대상이 떠나 그 자리로 온 다른 대상에게 주문이 걸리는 것을 막는다. 휴대폰의 연속 탭은 탭마다
  * detail이 1이라 이어 누른 click으로 가릴 수 없다.
  */
-function useCastTapGuard(items: readonly Suggestion[]) {
+function useCastTapGuard(items: readonly Suggestion[], text: string) {
   const lastSent = useRef<string | null>(null)
   const lastPressedAt = useRef(-Infinity)
   const lineChanged = useRef(false)
@@ -74,6 +76,11 @@ function useCastTapGuard(items: readonly Suggestion[]) {
   useLayoutEffect(() => {
     lineChanged.current = true
   }, [line])
+
+  // 글은 사람만 바꾸므로 그 뒤의 누름은 연타가 아니다.
+  useLayoutEffect(() => {
+    lastSent.current = null
+  }, [text])
 
   /** 막은 누름도 세어, 쉬지 않고 두드리는 동안에는 새 대상에게 넘어가지 않게 한다. 연타인지를 돌려준다. */
   const notePress = (at: number): boolean => {
@@ -99,10 +106,11 @@ type PressHandlers = Pick<SuggestionBarProps, 'onFill' | 'onRun' | 'onCast'>
 /** 추천을 누른 것을 종류에 맞는 콜백으로 넘긴다. */
 function useSuggestionPress(
   items: readonly Suggestion[],
+  text: string,
   { onFill, onRun, onCast }: PressHandlers,
 ) {
   const lastPressed = useRef<string | null>(null)
-  const guard = useCastTapGuard(items)
+  const guard = useCastTapGuard(items, text)
 
   const press = (suggestion: Suggestion, event: MouseEvent): void => {
     // 이어서 누른 click은 이름을 두 번 누를 때 그 자리로 온 동작에 떨어질 수 있어 보내지 않는다. 주문은 거듭
@@ -145,6 +153,7 @@ function SpellToggleButton({ open, disabled, onPress }: SpellToggle) {
 
 export function SuggestionBar({
   suggestions: { items, hint },
+  text,
   idle,
   spellToggle,
   onFlee,
@@ -155,7 +164,7 @@ export function SuggestionBar({
   ...handlers
 }: SuggestionBarProps) {
   const barRef = useRef<HTMLDivElement>(null)
-  const { press, castKeyDown } = useSuggestionPress(items, handlers)
+  const { press, castKeyDown } = useSuggestionPress(items, text, handlers)
   // 방 정보가 올 때마다 새 객체가 오므로 내용으로 견준다.
   const content = JSON.stringify([idle, items, hint])
   useLayoutEffect(() => {

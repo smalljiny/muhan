@@ -262,6 +262,7 @@ export function InputArea({
         {exitRow}
         <SuggestionBar
           suggestions={suggestions}
+          text={text}
           idle={!composing && text.trim() === ''}
           spellToggle={spellToggle}
           onFill={presses.fillFromBar}

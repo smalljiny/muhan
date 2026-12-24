@@ -23,6 +23,7 @@ const suggestions = (...items: readonly Suggestion[]): Suggestions => ({ items, 
 function makeProps(overrides: Partial<SuggestionBarProps> = {}): SuggestionBarProps {
   return {
     suggestions: suggestions(LOOK, INVENTORY, PIRATE),
+    text: '',
     idle: true,
     spellToggle: null,
     onFill: vi.fn(),
@@ -281,6 +282,12 @@ describe('SuggestionBar의 연타 중에 바뀐 대상', () => {
     spell: '삭풍',
     target: { kind: 'player', characterId: 'c1' },
   }
+  const FLAME_ON_B: Suggestion = {
+    kind: 'cast',
+    label: '늑대에게 주문',
+    spell: '화염',
+    target: { kind: 'creature', instanceId: 'm2' },
+  }
   const ON_A = '해적에게 주문'
   const ON_B = '늑대에게 주문'
   const ON_PERSON = '용사에게 주문'
@@ -294,10 +301,18 @@ describe('SuggestionBar의 연타 중에 바뀐 대상', () => {
   })
 
   function renderLine(...items: readonly Suggestion[]) {
-    const { props, update } = renderBar({ idle: false, suggestions: suggestions(...items) })
+    let text = '삭풍 '
+    const { props, update } = renderBar({ idle: false, text, suggestions: suggestions(...items) })
+    const show = (...next: readonly Suggestion[]) =>
+      update({ text, suggestions: suggestions(...next) })
     return {
-      /** 줄을 이 버튼들로 바꾼다. */
-      show: (...next: readonly Suggestion[]) => update({ suggestions: suggestions(...next) }),
+      /** 글은 그대로 두고 줄을 이 버튼들로 바꾼다. */
+      show,
+      /** 글과 줄을 한 번에 바꾼다. */
+      retype: (typed: string, ...next: readonly Suggestion[]) => {
+        text = typed
+        show(...next)
+      },
       /** 주문이 나간 대상. */
       sent: () => vi.mocked(props.onCast).mock.calls.map(([, target]) => target),
     }
@@ -457,6 +472,50 @@ describe('SuggestionBar의 연타 중에 바뀐 대상', () => {
 
     tapAt(800, ON_A)
     expect(sent()).toHaveLength(2)
+  })
+
+  it('글과 줄이 한 번에 바뀌면 곧바로 건다', () => {
+    const { retype, sent } = renderLine(A)
+    tapAt(0, ON_A)
+    retype('화염 ', FLAME_ON_B)
+
+    tapAt(100, ON_B)
+
+    expect(sent()).toEqual([targetOf(A), targetOf(FLAME_ON_B)])
+  })
+
+  it('주문은 그대로 두고 글만 바꿔도 곧바로 건다', () => {
+    const { retype, sent } = renderLine(A)
+    tapAt(0, ON_A)
+    retype('삭풍 늑', B)
+
+    tapAt(100, ON_B)
+
+    expect(sent()).toEqual([targetOf(A), targetOf(B)])
+  })
+
+  it('글을 바꿔 하나를 보낸 뒤 글은 그대로이고 줄만 다시 바뀌면 다시 막는다', () => {
+    const { show, retype, sent } = renderLine(A)
+    tapAt(0, ON_A)
+    retype('화염 ', FLAME_ON_B, PERSON)
+    tapAt(100, ON_B)
+    expect(sent()).toEqual([targetOf(A), targetOf(FLAME_ON_B)])
+    show(PERSON)
+
+    tapAt(200, ON_PERSON)
+
+    expect(sent()).toHaveLength(2)
+  })
+
+  // 지금의 추천은 한 글에 한 주문의 버튼만 보여 App에서는 만들 수 없다.
+  it('글이 그대로면 함께 있던 다른 주문의 버튼이 그 자리로 와도 막는다', () => {
+    const { show, sent } = renderLine(A, FLAME_ON_B)
+    tapAt(0, ON_A)
+    show(FLAME_ON_B)
+
+    tapAt(100, ON_B)
+
+    expect(sent()).toEqual([targetOf(A)])
   })
 
   it('이름을 두 번 눌러 온 줄에서는 아직 보낸 주문이 없으므로 곧바로 건다', () => {

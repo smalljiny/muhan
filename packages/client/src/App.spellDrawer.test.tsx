@@ -30,6 +30,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -156,6 +157,32 @@ describe('App 서랍에서 고르기', () => {
     expect(input()).toHaveFocus()
     expect(pressed()).toEqual(['삭풍 3'])
   })
+
+  it.each([
+    ['같은', '해적에게 주문', 'm1'],
+    ['다른', '늑대에게 주문', 'm2'],
+  ])(
+    '주문을 건 직후 다른 주문을 골라 %s 대상을 눌러도 나간다',
+    async (_name, label, instanceId) => {
+      // 시계를 멈춰 모두 700ms 안에 누른다. 휴대폰의 탭은 탭마다 detail이 1이다.
+      vi.useFakeTimers({ toFake: ['Date'] })
+      const tap = (name: string) => fireEvent.click(target(name), { detail: 1 })
+      const { user, socket, frames } = await renderOpen()
+      emit(socket, mana(50))
+      const wolf = { instanceId: 'm2', name: '늑대', level: 3 }
+      emit(socket, roomEvent({ ...ROOM, creatures: [...ROOM.creatures, wolf] }))
+      await user.click(spell('삭풍'))
+      tap('해적에게 주문')
+
+      await user.click(spell('삭풍진'))
+      tap(label)
+
+      expect(frames()).toEqual([
+        { type: 'progress:cast', spell: '삭풍', instanceId: 'm1' },
+        { type: 'progress:cast', spell: '삭풍진', instanceId },
+      ])
+    },
+  )
 
   it('상품을 고른 채 주문을 고르면 상품이 풀리고 주문의 대상이 보인다', async () => {
     const { user, socket } = await renderOpen()
