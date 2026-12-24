@@ -193,7 +193,7 @@ export interface WsClientSnapshot {
   inventory: InventoryState | null
   /**
    * 본인의 지금 설정. 모르면 null이다. character:options가 통째로 바꾸고, character:optionCleared는 아는 값만 고친다.
-   * 다른 캐릭터일 수 있는 session:entered에서 비우고 session:resumed에서는 둔다.
+   * session:entered에서 비운다. session:resumed에서는 직전과 같은 캐릭터일 때만 두고, 다른 캐릭터면 비운다.
    */
   options: OptionsState | null
   /**

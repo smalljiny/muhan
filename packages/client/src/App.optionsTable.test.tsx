@@ -84,8 +84,10 @@ describe('App 설정 표', () => {
     const { socket } = renderWith(OPTIONS, { ...OPTIONS, tells: false })
     expect(tables()).toHaveLength(1)
 
-    // 앞의 표까지만 빠지고 바뀐 줄은 남는다.
-    for (let i = 0; i < EVENT_LOG_LIMIT - 1; i++) emit(socket, { type: 'mail:waiting' })
+    // 앞의 표까지만 빠지고 바뀐 줄은 남는다. 하나마다 다시 그리면 느린 CI에서 시간을 넘기므로 묶어서 한 번 그린다.
+    act(() => {
+      for (let i = 0; i < EVENT_LOG_LIMIT - 1; i++) emit(socket, { type: 'mail:waiting' })
+    })
 
     expect(tables()).toEqual([])
     expect(lineTexts()).toHaveLength(EVENT_LOG_LIMIT)
