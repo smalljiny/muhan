@@ -1,6 +1,6 @@
 # 은행 물품 보관
 
-> 은행 방(RBANK)의 명령 다섯 개 — 금화 명령(`잔액`·`입금`·`출금`)과, 아이템을 캐릭터↔은행 계좌 사이에서 `object.owner` 교체로 옮기는 물품 명령(`보관물`·`받아`). 오라클 `bank.c`(`bank`·`deposit`·`withdraw`·`bank_inv`·`input_bank`·`drop_all_bank`·`output_bank`·`get_all_bank`) 이식. 금화 트랜잭션과 조정기의 저장 계약은 [`save-policy.md`](save-policy.md) §은행/금화 트랜잭션, 와이어는 [`transport-protocol.md`](transport-protocol.md)(`item:bank`·`bank:list`·`bank:result`·`bank:observed`).
+> 은행 방(RBANK)의 명령 다섯 개 — 금화 명령(`잔액`·`입금`·`출금`)과, 아이템을 캐릭터↔은행 계좌 사이에서 `object.owner` 교체로 옮기는 물품 명령(`보관물`·`받아`). 오라클 `bank.c`(`bank`·`deposit`·`withdraw`·`bank_inv`·`input_bank`·`drop_all_bank`·`output_bank`·`get_all_bank`) 이식. 금화 트랜잭션과 조정기의 저장 계약은 [`save-policy.md`](save-policy.md) §은행/금화 트랜잭션, 와이어는 [`protocol-commands.md`](protocol-commands.md)(`item:bank`)·[`protocol-events.md`](protocol-events.md)(`bank:list`·`bank:result`·`bank:observed`).
 
 ## 개요
 
@@ -173,7 +173,7 @@ slot 검사가 OCONTN 검사보다 먼저다. 가득 찬 은행에 보따리를 
 
 - **오라클**: `legacy/muhan/src/bank.c` · `docs/notes/game-analysis-20260625/a8-items-economy.md`(§9 은행)
 - **영속**: [save-policy.md](save-policy.md)(write-behind·`peekPendingObjects`·은행 조정기) · [persistence.md](persistence.md)(`object.owner` 단일 소유·bankAccount 스키마)
-- **와이어**: [transport-protocol.md](transport-protocol.md)
+- **와이어**: [protocol-commands.md](protocol-commands.md)·[protocol-events.md](protocol-events.md)
 - **형제 시스템**: [economy.md](economy.md)(금화·소지 한도) · [shop-commands.md](shop-commands.md)(판정 표·영속 순서 선례) · [items-equipment.md](items-equipment.md)
 
 ## Decisions

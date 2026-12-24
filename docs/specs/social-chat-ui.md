@@ -1,6 +1,6 @@
 # 소셜·채팅 UI (E13)
 
-> 에픽 #62 "E13: 웹 클라이언트 UI — 소셜·채팅"의 기준 문서다. 웹 클라이언트가 채팅·소셜 이벤트를 어떻게 보이고 다루는지를 정한다. 서버 동작과 와이어는 [`social-chat.md`](social-chat.md)·[`freechat-permission-seam.md`](freechat-permission-seam.md)·[`transport-protocol.md`](transport-protocol.md)가 담당한다.
+> 에픽 #62 "E13: 웹 클라이언트 UI — 소셜·채팅"의 기준 문서다. 웹 클라이언트가 채팅·소셜 이벤트를 어떻게 보이고 다루는지를 정한다. 서버 동작과 와이어는 [`social-chat.md`](social-chat.md)·[`freechat-permission-seam.md`](freechat-permission-seam.md)·[`protocol-commands.md`](protocol-commands.md)·[`protocol-events.md`](protocol-events.md)가 담당한다.
 
 ## 개요
 

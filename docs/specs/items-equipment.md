@@ -188,7 +188,7 @@ v2 인스턴스는 자기기술이라 결합이 템플릿 인덱스를 조회하
 - **id 지목 경로** — `GetInput.selector`는 이름(`{kind:'name', query, ordinal?}`)과 개체 id(`{kind:'instance', instanceId}`) 중 하나다. 판정 순서는 ① 돌 → ② 경비 → ③ 실명 → ④ 대상 해석이고, 4행의 대상 해석만 갈린다(이름은 `resolveRoomItem`, id는 `resolveRoomItemById`의 완전 일치). 5행 이후 판정은 두 경로가 같다. 1~3행이 대상 해석 앞이므로 경비·실명 상태에서는 방에 없는 id도 `guarded`·`blind`로 거부된다. id 경로의 돌 판정은 사용자가 친 서수가 없어 서수 1 기준이다. 스키마가 막는 지목 조합이 핸들러에 오면 라우터와 같은 문구의 `bad_payload`로 끊는다.
 - 관찰자 flags는 핸들러가 `composeCharacterFlags`로 1회 합성해 돌·대상 해석·실명 판정에 같은 스냅샷을 쓴다.
 
-**금화 성공 경로(#196)** — (1) `pickupMoney`로 `gold`를 가산하고(D14), (2) `room.items`에서 그 인스턴스를 참조 동일성으로 제거하고, (3) 새 `character`로 라이브 레지스트리에 재등록하고, (4) `markCharacterDirty`를 1회 부른다. 가산을 먼저 해서 던지더라도 방 아이템이 사라지지 않게 한다. 이어서 같은 방 다른 점유자에게 `item:observed` → `world:room`(단 줍는 사람이 투명(PINVIS)이면 은둔감지(PDINVI)가 없는 점유자에게 `item:observed`는 보내지 않고 `world:room`만 보낸다, #259), 본인에게 `item:gotGold` → `character:stats` → `world:room`을 보낸다(계약은 [transport-protocol.md](transport-protocol.md)). 금화 드롭이 이제 템플릿 0의 속성을 싣지만 줍기 판정·가산·이벤트는 그대로다. 임무 금화면 [`quests.md`](quests.md) §확정 단계를 따르고 `character:stats` 앞에 `quest:completed`가 온다.
+**금화 성공 경로(#196)** — (1) `pickupMoney`로 `gold`를 가산하고(D14), (2) `room.items`에서 그 인스턴스를 참조 동일성으로 제거하고, (3) 새 `character`로 라이브 레지스트리에 재등록하고, (4) `markCharacterDirty`를 1회 부른다. 가산을 먼저 해서 던지더라도 방 아이템이 사라지지 않게 한다. 이어서 같은 방 다른 점유자에게 `item:observed` → `world:room`(단 줍는 사람이 투명(PINVIS)이면 은둔감지(PDINVI)가 없는 점유자에게 `item:observed`는 보내지 않고 `world:room`만 보낸다, #259), 본인에게 `item:gotGold` → `character:stats` → `world:room`을 보낸다(계약은 [protocol-events.md](protocol-events.md)). 금화 드롭이 이제 템플릿 0의 속성을 싣지만 줍기 판정·가산·이벤트는 그대로다. 임무 금화면 [`quests.md`](quests.md) §확정 단계를 따르고 `character:stats` 앞에 `quest:completed`가 온다.
 
 **일반 아이템 성공 경로(#222)** — 실패할 수 있는 준비를 모두 끝낸 뒤에만 상태를 바꾼다.
 1. 새 `_id`(Mongo ObjectId 16진 문자열)를 만들고 `toOwnedObject`로 소유 문서(v2)를 만든 뒤 `objectSchema`로 검증한다. 최상위 게이트를 통과해도 내용물이 저장 스키마 밖(`type > 14` 등)이면 변환이 실패한다 — 이때는 로그를 남기고 `error{internal}`로 끝내며 방·인벤·마킹·전송은 그대로다.
@@ -198,7 +198,7 @@ v2 인스턴스는 자기기술이라 결합이 템플릿 인덱스를 조회하
 **소유 문서 변환과 인벤 순서(`toOwnedObject`·`insertByInventoryOrder`)** — 변환은 오라클 `get` 성공 처리 순서대로 최상위 플래그를 바꾼다: (1) OTEMPP면 OPERM2·OTEMPP 해제, (2) OPERMT면 OPERM2 설정·OPERMT 해제(`get_perm_obj`의 플래그 부분), (3) OHIDDN 해제. 결과 문서는 `owner = {type:'character', id}`, `slot: null`, `equipped: false`, `objnum` 없음, `schemaVersion: 2`이고 속성은 필드를 하나씩 골라 복사한다(`instanceId` 같은 런타임 필드가 새지 않는다). `contains`는 재귀 변환하되 **내용물의 플래그는 바꾸지 않는다**(오라클은 최상위에만 적용). 라이브 인벤과 진입 정렬은 모두 `compareInventoryOrder`(이름 `compareEucKr` → `adjustment` → `_id` UTF-8 바이트)이고, 줍기는 끝에 붙이지 않고 그 순서 위치에 삽입한다. 그래서 오라클 `add_obj_crt` 이름 정렬과 같은 서수가 되고 재접속 전후로 순서·서수가 같다(남는 차이는 [name-matching.md](name-matching.md) §서수 기준 순서). "획득 순서"는 보장하지 않는다.
 
 **결정**
-- **D1 줍기 범위** — 금화(#196)와 일반 아이템(#222, 단건)을 수령하고 `모두` 줍기는 #224가 더한다. 이전의 objnum 연결 필요성은 자기기술 인스턴스(§자기기술 아이템 인스턴스)로 해소됐고, 저장 경로는 objects 통합 라우트([save-policy.md](save-policy.md)), 인벤 이벤트는 `inventory:*`([transport-protocol.md](transport-protocol.md))가 담당한다.
+- **D1 줍기 범위** — 금화(#196)와 일반 아이템(#222, 단건)을 수령하고 `모두` 줍기는 #224가 더한다. 이전의 objnum 연결 필요성은 자기기술 인스턴스(§자기기술 아이템 인스턴스)로 해소됐고, 저장 경로는 objects 통합 라우트([save-policy.md](save-policy.md)), 인벤 이벤트는 `inventory:*`([protocol-events.md](protocol-events.md))가 담당한다.
 - **D2 type 출처** — 변환기가 원본 `type`을 방 아이템(중첩 `contains`·내장 몬스터 소지품 포함)에 실어 `ItemInstance.type`으로 복사한다(필수 필드). 이름이나 id 접미사(`:gold`)로 추정하지 않는다.
 - **D14 금화 가산** — 성공 경로의 가산은 기존 `pickupMoney`를 재사용해 금화 규칙을 한 곳에 둔다. `pickupMoney`는 음수·비정수만 막고 합산 범위를 검사하지 않으며 위반 시 던지므로, 6a행 `overflow` 게이트(D12)가 상태 변경 전에 먼저 거른다.
 
@@ -233,7 +233,7 @@ v2 인스턴스는 자기기술이라 결합이 템플릿 인덱스를 조회하
 - **#224 관찰 통지의 OINVIS 아이템 이름 (parity)** — `item:observed.itemNames`는 OINVIS 아이템 이름도 그대로 싣는다(관찰자의 PDINVI를 보지 않는다). 오라클 방 문구는 `%1i`가 `obj_str`(`misc.c:193`)을 거치는데 `obj_str`은 OINVIS를 가리지 않는다. 행위자 투명(PINVIS)에 따른 관찰 생략(#259)은 이와 별개다.
 - **#224 단일 꺼내기의 내용물 자격 (parity)** — 단일 꺼내기는 내용물의 OSCENE·ONOTAK·OHIDDN·`questnum`을 보지 않고 OINVIS 가시성(PDINVI)만 본다. 오라클 `get` 2인자 분기(818-893)도 `find_obj`(`object.c:134-147`, OINVIS만 거른다)로 찾은 뒤 무게·개수만 보고 꺼낸다. 단일 줍기의 `not-takeable`·임무 `quest-done`([`quests.md`](quests.md) D2)과 `모두` 꺼내기의 대상 제외(1067-1069)는 꺼내기 단일 경로에 없다.
 
-**소지품 조회·이벤트** — `inventory:list`는 PBLIND면 "당신은 눈이 멀어서 아무것도 볼 수가 없습니다!"로 거부하고, 아니면 `inventory:snapshot{reason:'list'}`로 답한다. 스냅샷은 착용품을 포함한 라이브 인벤 전체의 `{id, name, equipped, slot}` 투영이다. 진입 스냅샷(`reason:'entry'`)은 실명과 무관하게 이름을 그대로 싣고 로그에는 쓰지 않는다(#222 D12). 클라이언트 `describeEvent`는 `reason:'list'`에서 **착용품을 먼저 거른 뒤** 이웃한 같은 이름을 "이름 N개"로 묶어 쉼표로 나열한다(`소지품: A, B 2개.`, 비었으면 `소지품: 없음.`). 계약은 [transport-protocol.md](transport-protocol.md)다.
+**소지품 조회·이벤트** — `inventory:list`는 PBLIND면 "당신은 눈이 멀어서 아무것도 볼 수가 없습니다!"로 거부하고, 아니면 `inventory:snapshot{reason:'list'}`로 답한다. 스냅샷은 착용품을 포함한 라이브 인벤 전체의 `{id, name, equipped, slot}` 투영이다. 진입 스냅샷(`reason:'entry'`)은 실명과 무관하게 이름을 그대로 싣고 로그에는 쓰지 않는다(#222 D12). 클라이언트 `describeEvent`는 `reason:'list'`에서 **착용품을 먼저 거른 뒤** 이웃한 같은 이름을 "이름 N개"로 묶어 쉼표로 나열한다(`소지품: A, B 2개.`, 비었으면 `소지품: 없음.`). 계약은 [protocol-events.md](protocol-events.md)다.
 
 ### 버리기·`냥` 버리기·넣기·꺼내기·`모두` (`items/drop.ts`·`put.ts`·`take.ts`·`all.ts`·`allContainer.ts`, `ws/handlers/`, #224)
 
@@ -332,7 +332,7 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 - **D6 바닥 instanceId** — 소유 문서에서 나온 바닥 아이템은 `drop:<_id>`, 그 내용물은 `drop:<_id>:<경로>`(경로는 `0`, `0.1`)다. 바닥 컨테이너에 넣은 아이템도 같은 규칙(넣기 전 `_id`)을 쓴다. `냥` 버리기의 금화는 `drop:<newObjectId()>`다. 와이어 상한 64자 안이고 `_id`가 유일해 충돌하지 않으며, 다시 줍으면 새 `_id`를 받으므로 같은 아이템이 버리기·줍기를 반복해도 충돌하지 않는다.
 - **D7 꺼내기 플래그 전이** — 단일 꺼내기는 OPERMT→OPERM2만(OTEMPP·OHIDDN 유지, 872-893 `get_perm_obj`)이고, `모두` 꺼내기는 OTEMPP면 OPERM2·OTEMPP를 해제한 뒤 OPERMT→OPERM2다(1088-1093, OHIDDN 유지). 원본 두 경로의 차이를 그대로 따른다. 바닥 줍기는 OHIDDN도 해제한다(§줍기).
 
-**이벤트 순서 (소켓별 순서 계약)** — 본인은 핸들러 반환 배열로 받고, 관찰자는 `sendToRoom`(본인 제외)으로 받는다. 제거 델타 `inventory:removed`는 결과 이벤트보다 먼저다. 계약은 [transport-protocol.md](transport-protocol.md)다.
+**이벤트 순서 (소켓별 순서 계약)** — 본인은 핸들러 반환 배열로 받고, 관찰자는 `sendToRoom`(본인 제외)으로 받는다. 제거 델타 `inventory:removed`는 결과 이벤트보다 먼저다. 계약은 [protocol-events.md](protocol-events.md)다.
 
 | 명령 | 본인 | 관찰자 |
 |------|------|--------|
@@ -376,7 +376,7 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 
 ### 착용·벗기·무장·쥐기·장비 명령 (`items/equip.ts`·`equipAll.ts`, `ws/handlers/`, #201)
 
-`item:wear`·`item:remove`·`item:wield`·`item:hold`·`equipment:list`가 소지품 아이템을 입고 벗고 무장하고 쥐고 착용 장비를 조회한다. 오라클 함수 다섯(`wear`·`remove_obj`·`ready`·`hold`·`equipment`, `global.c:265-271`)과 일대일인 와이어 명령이다. 판정은 `items/`의 순수 함수(`resolveWear`·`resolveRemove`·`planRemoveAll`·`resolveReady`·`resolveHold`·`planWearAll`)가 하고 상태를 바꾸지 않는다. 핸들러(`wear.ts`·`remove.ts`·`wield.ts`·`hold.ts`·`equipment.ts`)가 결과를 보고 상태 변경·마킹·전송을 하며, 착용 상태 변경·소각·튕김·관찰 통지 조각은 `ws/handlers/equipCommon.ts`, 거부 문구 표는 `ws/handlers/equipMessages.ts`, 방 바닥 이동은 `ws/handlers/carriedToFloor.ts`가 담는다. 다섯 핸들러는 아이템 명령 deps 묶음(`ItemCommandDeps`) 하나를 쓰고, 장비 조회만 라이브 레지스트리와 시계를 받는다. 이벤트 계약은 [transport-protocol.md](transport-protocol.md)다.
+`item:wear`·`item:remove`·`item:wield`·`item:hold`·`equipment:list`가 소지품 아이템을 입고 벗고 무장하고 쥐고 착용 장비를 조회한다. 오라클 함수 다섯(`wear`·`remove_obj`·`ready`·`hold`·`equipment`, `global.c:265-271`)과 일대일인 와이어 명령이다. 판정은 `items/`의 순수 함수(`resolveWear`·`resolveRemove`·`planRemoveAll`·`resolveReady`·`resolveHold`·`planWearAll`)가 하고 상태를 바꾸지 않는다. 핸들러(`wear.ts`·`remove.ts`·`wield.ts`·`hold.ts`·`equipment.ts`)가 결과를 보고 상태 변경·마킹·전송을 하며, 착용 상태 변경·소각·튕김·관찰 통지 조각은 `ws/handlers/equipCommon.ts`, 거부 문구 표는 `ws/handlers/equipMessages.ts`, 방 바닥 이동은 `ws/handlers/carriedToFloor.ts`가 담는다. 다섯 핸들러는 아이템 명령 deps 묶음(`ItemCommandDeps`) 하나를 쓰고, 장비 조회만 라이브 레지스트리와 시계를 받는다. 이벤트 계약은 [protocol-events.md](protocol-events.md)다.
 
 **공통 규칙**
 - **은신 해제** — 입어·벗어·무장·쥐어는 지목 형태 검증 뒤 판정 전에 `releaseStealth`로 은신을 풀고(`command3.c:38·504·707·875`, 거부돼도 풀린다) 반환 엔트리로만 이어서 처리한다. `모두` 분기도 빈 결과여도 푼다. 지목 필드가 어긋나 `bad_payload`로 끊기면 풀지 않는다. 장비 조회는 풀지 않는다. 인자가 없는 입력은 명령 입력란이 서버에 보내지 않고 로컬로 거부한다.
@@ -592,7 +592,7 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 - **RSUVIV 방**: 사망한 방이 RSUVIV면 빈 계획이다. 장비는 그대로이고 낙하 문구와 방 뷰 통지는 그래도 나간다.
 - **바닥 투입**: 바닥 아이템의 instanceId는 `drop:<_id>`이고 사망한 방 `room.items`에 `plan.toFloor` 순서대로 하나씩 이름 순서 자리에 들어간다(`insertFloorItem`). 부활 전투상태는 `assemblePlayerCombatState`로 다시 조립해 armor·thaco·무기를 낙하 뒤 장비로 파생한다.
 - **영속**: 소지품에 남는 문서는 `markObjectDirty`, 바닥으로 간 문서는 `markObjectDeleted`다. 순서와 조건은 [save-policy.md](save-policy.md). 바닥은 비영속이라 서버를 재시작하면 떨어뜨린 장비는 사라진다.
-- **통지**: 본인 `inventory:snapshot{reason:'death'}`와 사망한 방 점유자(사망자 제외)의 `world:room`이다([transport-protocol.md](transport-protocol.md), [combat.md](combat.md)).
+- **통지**: 본인 `inventory:snapshot{reason:'death'}`와 사망한 방 점유자(사망자 제외)의 `world:room`이다([protocol-events.md](protocol-events.md), [combat.md](combat.md)).
 - **실패 시 폴백**: 준비 단계(`prepareDeathDrops`)가 던지면 로그 1건을 남기고 장비 처리 없이 부활한다(부활·풀회복이 장비 처리보다 우선). 전투상태 재조립(`assembleRevivedCombat`)이 던지면 로그 1건을 남기고 `{ ...dead, ...carry, flags }` 스프레드로 폴백한다 — armor·thaco·무기 파생과 숙련 환산값(`bareHandProficiency` 포함)·영역(`realm`)은 사망 전 값이 남지만 부활 방·풀회복은 지킨다.
 - **오라클과 다른 점**: `check_war`(패거리 전쟁 AT_WAR)는 항상 참으로 보고 문주 사망 방송은 없다. 사망 전체 방송은 통지 지점이 `chat:notice`로 보낸다([social-chat.md](social-chat.md), [combat.md](combat.md)). DoT 사망의 MP 회복 차이, 레벨 강등은 이 토픽 밖이다. 숙련 손실은 [combat.md](combat.md) §무기 숙련의 하향이 다룬다(대련장 조건이 장비와 같다).
 

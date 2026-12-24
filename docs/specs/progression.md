@@ -67,7 +67,7 @@ backfill 시딩은 level과 일치: `level<=1 ? 0 : neededExp(level-1)`(그 레�
 
 **권한 정책은 기본 allow다.** `permissionPort`에 명령별 정책을 두지 않는다 — 수련 게이트는 `train()`의 3게이트가 단독 담당하므로 권한 레이어에 중복 게이트를 두면 두 레이어가 분기하고 거부 코드도 `rule_rejected`/`forbidden`으로 갈린다. 클래스·레벨·방 플래그 기반 실 RBAC는 E5 실 어댑터 담당이다.
 
-핸들러는 동기 `CommandHandler` 계약을 유지한다 — train은 DB 조회가 불필요하다(라이브 레지스트리·방 그래프만 사용). 와이어 계약은 [`transport-protocol.md`](transport-protocol.md)가 기준이다.
+핸들러는 동기 `CommandHandler` 계약을 유지한다 — train은 DB 조회가 불필요하다(라이브 레지스트리·방 그래프만 사용). 와이어 계약은 [`protocol-commands.md`](protocol-commands.md)·[`protocol-events.md`](protocol-events.md)가 기준이다.
 
 ### 능력치 성장 vs 최대치 재계산 (분리)
 

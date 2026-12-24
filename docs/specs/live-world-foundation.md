@@ -49,13 +49,13 @@ interface LiveCharacter {
 
 ### 프로토콜 인터페이스
 
-이 계층이 도입한 variant 3종은 [`transport-protocol.md`](transport-protocol.md)가 기준이며(`PROTOCOL_VERSION` 현재값도 그쪽이 단일 출처다 — 이 계층은 1 → 2 bump를 담당했다) 요약은 다음과 같다.
+이 계층이 도입한 variant 3종은 [`protocol-commands.md`](protocol-commands.md)(`world:move`)와 [`protocol-events.md`](protocol-events.md)(`world:room`·`chat:said`)가 기준이며(`PROTOCOL_VERSION` 현재값은 [`transport-protocol.md`](transport-protocol.md)가 단일 출처다 — 이 계층은 1 → 2 bump를 담당했다) 요약은 다음과 같다.
 
 | 방향 | variant | 형태 |
 |---|---|---|
 | client → server | `world:move` | `{ direction: string(1~32), id?: string }` |
 | server → client | `world:room` | `{ roomId, exits, name, longDesc, occupants[], items[], creatures[] }` (E11에서 7필드로 확장) |
-| server → client | `chat:said` | `{ channel, speakerCharacterId, text, target? }` (이 시점의 형태다. 현행 계약은 [transport-protocol.md](transport-protocol.md), #259) |
+| server → client | `chat:said` | `{ channel, speakerCharacterId, text, target? }` (이 시점의 형태다. 현행 계약은 [protocol-events.md](protocol-events.md), #259) |
 
 `world:move.direction`은 방 그래프 출구 **이름**과 정확 일치할 문자열이다. 방향 별칭·단축키(numpad·자모·대각선) 해석은 **클라이언트 책임**이며, 서버는 해석된 최종 문자열만 받아 `resolveExit` mode를 `directional`로 고정한다 — flee/sneak/named mode를 와이어에 노출하지 않는다. 예외로 `world:go`(가·들어가)는 named 이동을 쓰는 별도 명령이다([`movement-rooms.md`](movement-rooms.md) §가·들어가). 상한 32는 입력 위생이다(방 그래프의 어떤 출구 이름도 이 안에 든다).
 
@@ -134,7 +134,7 @@ FSM(`sessionFsm.ts`)은 레지스트리·월드 그래프를 직접 만지지 �
 1. `hydrate`를 기다린다. 그사이 소켓이 닫혔으면 등록 없이 현재 단계에 머문다.
 2. `isFresh`가 거짓이면 등록도 종결도 하지 않고 1로 돌아간다. 5번 읽어도 낡았으면 던지고, 셸의 방어 `catch`가 `error{internal}`을 보낸다.
 3. `enterCommand`가 `captureRelease`로 `enterWorld`(세션 등록/재연결 rebind)를 부른다. 옛 세션이 종결됐으면 잡힌 엔트리를, 아니면 hydrate 결과를 `place`에 넘긴다.
-4. `session:entered`/`session:resumed` → `world:room` → `inventory:snapshot{reason:'entry'}` → `character:stats` 순으로 보낸다(계약은 [`transport-protocol.md`](transport-protocol.md)).
+4. `session:entered`/`session:resumed` → `world:room` → `inventory:snapshot{reason:'entry'}` → `character:stats` 순으로 보낸다(계약은 [`protocol-events.md`](protocol-events.md)).
 
 2의 확인부터 3의 `place`까지는 **한 동기 구간**이다. 사이에 `await`를 넣으면 그 틈에 다른 세션이 끼어들어 확인이 무효가 된다. 등록과 배치의 순서도 함수 하나가 담당해야 한다. 순서가 어긋나면 옛 세션 종결(등록이 트리거)이 새 배치를 지운다.
 
