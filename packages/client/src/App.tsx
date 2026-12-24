@@ -1,8 +1,9 @@
 // 전송 셸 최상위 — WsClient를 유일하게 인스턴스화하고, 스냅샷을 useSyncExternalStore로 구독해
 // 경량 컴포넌트에 데이터/콜백을 주입한다. socketFactory는 테스트 주입용 seam(미주입 시 실제 WebSocket).
-import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import styles from './App.module.css'
+import { unknownVerbOf } from './commandLine/commandCorrections'
 import { COMMAND_QUEUE_FULL_TEXT } from './commandLine/commandQueue'
 import { PLAIN_COMMAND_TEXT } from './commandLine/commandText'
 import { interpretCommandLine } from './commandLine/interpretCommandLine'
@@ -13,6 +14,7 @@ import { EntryScreen } from './components/EntryScreen'
 import type { GameLogHandle } from './components/GameLog'
 import { GameScreen } from './components/GameScreen'
 import { Header } from './components/Header'
+import type { UnknownCommand } from './components/InputArea'
 import { SessionErrorBanner } from './components/SessionErrorBanner'
 import { useChannelFilter } from './components/useChannelFilter'
 import { useOptionsButton } from './components/useOptionsButton'
@@ -49,10 +51,13 @@ export function App({ socketFactory }: AppProps = {}) {
     return () => client.disconnect()
   }, [client])
 
+  // 마지막으로 보낸 줄(줄임말이면 조각)이 모르는 명령이면 그 줄. 추천 버튼이 이것으로 고쳐 쓴 글을 보인다.
+  const [unknownCommand, setUnknownCommand] = useState<UnknownCommand | null>(null)
   // 명령 입력란 한 줄 — 아이템 명령이면 구조화 명령, 로컬 거부면 오류 배너, 그 밖은 원문 debug:echo(#264 G4).
   const runCommandLine = useCallback(
     (text: string) => {
       const result = interpretCommandLine(text)
+      setUnknownCommand(unknownVerbOf(text) === null ? null : { text })
       switch (result.kind) {
         case 'command':
           client.send(result.command)
@@ -73,6 +78,8 @@ export function App({ socketFactory }: AppProps = {}) {
   // 새 줄을 받았으면 대기열이 찼다는 배너는 할 일을 다 했으므로 지운다.
   const acceptCommandLine = useCallback(
     (text: string) => {
+      // 조각이 없는 줄임말은 보내는 줄이 없으므로 여기서도 지운다.
+      setUnknownCommand(null)
       if (text.trim() === '') return
       client.clearHeldNotice()
       client.logCommand(text)
@@ -90,11 +97,14 @@ export function App({ socketFactory }: AppProps = {}) {
   })
   const { phase, lastError } = snapshot.session
   const entered = phase === 'entered' || phase === 'resumed'
+  const queueActive = snapshot.status === 'ready' && entered && !composer.active
+  // 연결이 끊기거나 대화, 글쓰기가 열리면 지운다. 끝난 뒤에도 되살아나지 않는다.
+  if (!queueActive && unknownCommand !== null) setUnknownCommand(null)
   // 입력란 제출과, 글을 그대로 보내는 추천, 표, `설정`의 버튼만 명령 대기열을 거친다 — 줄임말이면 조각을 첫 조각 즉시·이후 100ms 간격으로 넘기고(D12),
   // 연결 ready·진입 단계를 벗어나거나 composer가 열리면 남은 줄을 버린다. 그 밖의 버튼은 거치지 않는다.
   const submitCommandLine = useCommandQueue({
     aliases: snapshot.aliases,
-    active: snapshot.status === 'ready' && entered && !composer.active,
+    active: queueActive,
     onAccept: acceptCommandLine,
     onFull: () => client.holdNotice(COMMAND_QUEUE_FULL_TEXT),
     run: runCommandLine,
@@ -141,6 +151,7 @@ export function App({ socketFactory }: AppProps = {}) {
               onCancel: composer.cancelDraft,
             },
             history: composer.active ? undefined : history,
+            unknownCommand,
           }}
           channelFilter={channelFilter}
           logRef={logRef}

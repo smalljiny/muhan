@@ -57,8 +57,20 @@ describe('describeSystemEvent error·debug:echo:result', () => {
     )
   })
 
-  it('debug:echo:result는 해석하지 못한 명령을 알린다', () => {
-    expectText({ type: 'debug:echo:result', text: '춤춰 봐' }, '해석하지 못한 명령: 춤춰 봐')
+  it.each([
+    ['공겨', '"공겨": 이런 명령어는 없네요.'],
+    ['공격 늑대', '"늑대": 이런 명령어는 없네요.'],
+    ['Hello', '"hello": 이런 명령어는 없네요.'],
+  ])('명령표에 없는 동사의 %s에는 원본의 문구로 답한다', (text, expected) => {
+    expectText({ type: 'debug:echo:result', text }, expected)
+  })
+
+  it.each([
+    ['아직 옮기지 않은 명령', '늑대 선전포고'],
+    ['!로 시작하는 줄', '!공겨'],
+    ['명령으로 풀리는 줄', '춤춰 봐'],
+  ])('%s은 해석하지 못한 명령으로 알린다', (_name, text) => {
+    expectText({ type: 'debug:echo:result', text }, `해석하지 못한 명령: ${text}`)
   })
 })
 
