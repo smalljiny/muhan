@@ -17,7 +17,7 @@
 - `src/transport/optionsState.ts` — 지금의 설정(`nextOptions`)과 설정 목록을 그리는 방법(`optionsDisplayOf`)을 정하는 순수 함수(§로그 안의 표).
 - `src/transport/knownSpellsState.ts` — 배운 주문의 목록(`nextKnownSpells`)을 정하는 순수 함수. 스냅샷의 `knownSpells`는 모르면 `null`이고, `character:spells`가 통째로 바꾸며, `session:entered`와 다른 캐릭터의 `session:resumed`에서 `null`로 비운다. 설정과 같은 규칙이다(§추천의 주문).
 - `src/transport/appendBounded.ts` — 끝에 항목을 덧붙이고 최근 `limit`건만 남긴 새 배열을 돌려주는 순수 헬퍼(입력 불변, `limit`이 1 이상 정수가 아니면 `RangeError`). `events`·`commands`·`errors` 기록과 이전 명령 목록이 함께 쓴다.
-- `src/App.tsx` — 전송 셸 최상위. `WsClient`를 마운트 동안 단일 인스턴스로 유지하고 스냅샷을 구독해 하위 컴포넌트에 데이터·콜백을 주입한다. 모든 단계에서 `Header`와 `SessionErrorBanner`를 위에 두고, 진입 뒤(entered·resumed)에는 `GameScreen`을, 그 전에는 `EntryScreen`을 렌더한다. 명령 입력란의 한 줄을 composer나 명령 대기열로 넘기고, 편지와 게시글을 쓰는 동안 글쓰기 칸을 열고(§글쓰기 칸), 대기열이 받은 줄을 로그와 이전 명령에 적고(§명령 줄과 이전 명령), 채널 표시 상태(`useChannelFilter`)를 가진다(재접속 때 사라지는 `GameScreen`에 두면 저장소를 못 쓰는 브라우저에서 설정이 없어진다). 게임 소켓 URL을 `window.location`에서 파생한다(하드코딩 host 없음 — same-origin이라야 쿠키가 upgrade에 첨부된다).
+- `src/App.tsx` — 전송 셸 최상위. `WsClient`를 마운트 동안 단일 인스턴스로 유지하고 스냅샷을 구독해 하위 컴포넌트에 데이터·콜백을 주입한다. 모든 단계에서 `Header`와 `SessionErrorBanner`를 위에 두고, 진입 뒤(entered·resumed)에는 `GameScreen`을, 그 전에는 `EntryScreen`을 렌더한다. 명령 입력란의 한 줄을 composer나 명령 대기열로 넘기고, 편지와 게시글을 쓰는 동안 글쓰기 칸을 열고(§글쓰기 칸), 대기열이 받은 줄을 로그와 이전 명령에 적고(§명령 줄과 이전 명령), 채널 표시 상태(`useChannelFilter`)와 처음 들어온 사람의 안내를 닫았는지(`useFirstSteps`)를 가진다(재접속 때 사라지는 `GameScreen`에 두면 저장소를 못 쓰는 브라우저에서 설정이 없어진다). 게임 소켓 URL을 `window.location`에서 파생한다(하드코딩 host 없음 — same-origin이라야 쿠키가 upgrade에 첨부된다).
 - `src/useGameActions.ts` — 화면의 조작을 `WsClient` 송신으로 잇는 콜백 묶음. `client`가 같으면 같은 객체다. 보내기에 성공하면 같은 뜻의 명령을 로그에 남긴다.
 - `src/commandLine/commandText.ts` — 버튼이 로그에 남길 명령 글을 만드는 순수 함수(§명령 줄과 이전 명령). 추천과 품목 표도 같은 함수로 글을 만든다.
 - `src/commandLine/suggestions.ts`·`suggestionTargets.ts` — 입력줄의 글, 방, 소지품, 배운 주문으로 추천과 안내를 정하는 순수 함수와, 추천할 대상의 목록(§추천). React와 `WsClient`를 모른다.
@@ -61,6 +61,9 @@
 - `src/components/streamChannel.ts` — 이벤트를 채팅 채널 9개와 `game`으로 나누는 `streamChannelOf`, 본인 발화 판정 `isSelfAuthored`, 끈 채널을 거르는 `filterEventStream` 순수 함수([`social-chat-ui.md`](social-chat-ui.md) §채널 스트림 필터).
 - `src/components/channelFilterStorage.ts` — 끈 채널 목록을 `localStorage` 값으로 읽고 쓰는 `loadHiddenChannels`·`saveHiddenChannels`. 모든 실패를 삼키고 읽기 실패는 모두 켬으로 돌려준다.
 - `src/components/useChannelFilter.ts` — 끈 채널 집합과 `toggle`을 주는 상태 훅. 마운트할 때 한 번 읽고 토글마다 저장한다.
+- `src/components/browserStorage.ts` — 화면 설정을 기억하는 훅들이 함께 쓰는 `localStorage`. 접근이 막혔거나 없으면 `null`을 주고, 훅은 저장 없이 동작한다.
+- `src/components/FirstSteps.tsx` — 처음 들어온 사람에게 기본 명령을 보이는 안내(§처음 들어온 사람의 안내). 상자와 머리, 버튼의 줄은 로그 안의 표의 것을 쓴다.
+- `src/components/firstStepsStorage.ts`·`useFirstSteps.ts` — 안내를 닫았다는 것을 저장하고 읽는 함수와, 그 상태와 `dismiss`를 주는 훅.
 - `src/components/ChannelFilter.tsx` — `채널 표시` 체크박스 묶음(`<fieldset>`) 순수 컴포넌트. 체크가 보임이며 연결 상태와 무관하게 조작된다.
 - `src/components/CommandInput.tsx` — 명령 입력 폼. 글은 `InputArea`가 `line`과 `onLineChange`로 준다. `focusRequest`가 바뀌면 입력란에 초점을 준다. 입력란 위의 `hint`는 연속 공백을 그대로 보이고, 넘치면 줄을 바꾼다. submit 시 주입된 `onSubmit` 콜백에 원문을 넘긴다. 방향키로 `history`에서 치던 글로 시작하는 이전 명령을 부르고 Esc로 비운다(§명령 줄과 이전 명령). `App`이 `interpretCommandLine`으로 해석해 아이템 명령·채팅·말하기(`chat:*`) 명령(`WsClient.send`)·로컬 거부(`WsClient.rejectLocally`, 오류 배너)·`debug:echo`(원문 `sendEcho`)로 나눈다([`items-equipment.md`](items-equipment.md) §텍스트 입력, #264). `disabled`가 참이면 제출 버튼을 비활성화하고 submit 핸들러도 송신하지 않는다(입력란은 유지). `GameScreen`은 전송 `status`가 `ready`가 아닐 때 `disabled`를 넘긴다([`session-entry.md`](session-entry.md)).
 - `src/components/SuggestionBar.tsx` — 입력줄 위의 버튼 줄(`role="group"`, 이름 `이어 쓸 말`). 맨 앞의 `도망`, 서랍을 여닫는 `주문` 버튼, 추천, 안내, 입력줄이 비었을 때의 `숨어`·`수련`·`잠력격발`을 그리고 누른 것을 콜백으로 알린다(§추천). 연타 중에 바뀐 대상의 주문 버튼에 떨어진 누름은 알리지 않는다. `disabled`면 보내는 버튼만 비활성화한다.
@@ -69,7 +72,7 @@
 - `src/components/ConnectionStatus.tsx` — 연결 상태 문구(`role="status"`, 이름 `연결 상태`)와 수동 재연결 버튼(`onReconnect` 콜백). 문구는 `끊김`·`연결 중`·`연결됨`이고 원래 `status` 값은 `data-status`에 있다. 버튼은 `ready`가 아닐 때만 보인다.
 - `vite.config.ts` — React 플러그인, dev 프록시(`/game`·`/dev/login`), `shared`/`shared/protocol` 소스 alias.
 - `vitest.config.ts` — jsdom + React Testing Library 유닛 하네스, 동일 `shared` 소스 alias, 커버리지 80%+ 게이트.
-- `playwright.config.ts` — 호스트 Playwright e2e 설정. `webServer`는 호스트 Vite(5173)만 실행한다.
+- `playwright.config.ts` — 호스트 Playwright e2e 설정. `webServer`는 호스트 Vite(5173)만 실행한다. 모든 스펙은 처음 들어온 사람의 안내를 닫은 상태(`storageState`)로 시작한다. 단위 테스트에서는 `src/test/appHarness.testutil.ts`가 같은 일을 한다.
 - `e2e/transport.spec.ts` — compose 스택을 SUT로 삼는 실브라우저 왕복 검증.
 - `e2e/attack.spec.ts` — 몬스터 공격 왕복 검증. 1번 방에서 출구 버튼(`밑`·`나가는길`·`북`·`동`·`동`·`동`)으로 64번 방까지 걸어가 `생쥐` 행의 `공격`을 누르고, 클릭 뒤 로그에 처음 생긴 `combat:attacked` 행의 `data-target-instance-id`가 그 행의 `data-instance-id`와 같은지 단언한다. 클릭 전에는 그런 행이 0건이어야 한다. 진입 직후 `스탯` 영역에 `체력`이 보이는지와, `소지품` 영역에 시드 캐릭터의 빈 상태 문구(`걸치고 있는 것이 없습니다.`·`없음.`)가 보이는지도 단언한다.
 - `e2e/commandLog.spec.ts` — 친 명령의 줄이 결과 줄보다 앞에 오는지, 소지품 버튼이 명령 줄을 남기는지, 방향키와 Esc가 이전 명령을 다루는지 본다.
@@ -81,6 +84,7 @@
 - `e2e/suggestionBar.spec.ts` — 390px 폭에서 다섯 글자 이름의 `<이름>에게 이야기` 버튼이 스크롤하지 않아도 다 보이는지 본다. 방에 다른 사람이 있어야 하므로 가짜 서버를 쓴다.
 - `e2e/overflowFade.spec.ts` — 390px 폭에서 추천 줄과 출구 줄의 넘친 쪽에만 마스크가 있고 끝까지 밀면 사라지는지, 줄의 자리와 높이가 넘치기 전과 같은지, Tab으로 옮겨 간 버튼이 흐린 자리 밖에 있는지, 처음 자리에서 `도망`이 흐려지지 않는지, 끊긴 동안 줄이 받은 초점의 테두리가 잘리지 않는지 본다. 가짜 서버를 쓴다.
 - `e2e/newLines.spec.ts` — 폭 1440px, 390px, 320px에서 새 글 버튼이 탭과 겹치거나 넘치지 않고 생기기 전후로 탭 줄과 로그의 자리와 높이가 같은지, 올려 읽는 중에 줄이 와도 자리가 그대로인지, 누르거나 스스로 내리면 새 줄을 다시 따라가는지, 키보드로 누르면 초점이 로그로 가는지 본다. 가짜 서버를 쓴다.
+- `e2e/firstSteps.spec.ts` — 처음 온 브라우저로 되돌려, 안내를 닫으면 새로 고친 뒤에도 나오지 않는지, 바닥을 따라가다 닫으면 바닥에 남고 올려 읽다가 닫으면 로그의 첫 줄이 맨 위에 오는지, 320px 폭에서 넘치거나 입력줄을 가리지 않는지 본다. 가짜 서버를 쓴다.
 - `e2e/unseenTells.spec.ts` — 폭 320px, 390px, 1440px에서 안 본 이야기의 점이 생기기 전후로 탭과 탭 줄의 자리와 크기가 같은지, 320px에서 점과 `99+` 새 글 버튼이 함께 있어도 넘치지 않는지, 고대비 모드에서도 점이 보이는지, 문서 제목에 수가 붙고 되돌아오는지 본다. 가짜 서버를 쓴다.
 - `e2e/fakeGameServer.ts` — compose 스택 없이 도는 스펙들이 함께 쓰는 가짜 게임 서버. `serveGame(page, events, keep)`이 `page.routeWebSocket`으로 게임 소켓에 붙어 `system:hello`와 받은 이벤트를 차례로 보낸다. 클라이언트가 보낸 프레임 가운데 `keep`이 고른 것을 모으고, 이벤트를 더 보내는 `send`를 돌려준다.
 - `e2e/stackReset.ts` — `attack.spec.ts`와 `suggestions.spec.ts`가 `beforeAll`에서 부르는 출발 상태 초기화. compose 스택을 재생성하고 서버가 응답할 때까지 기다린다(§G4).
@@ -405,6 +409,27 @@ Vite 프록시(`vite.config.ts`)는 CSWSH를 브라우저 실제 Origin으로 �
 - 답장은 보낸 사람의 이름으로만 찾는다. 중간에 대문자가 든 이름은 서버가 찾지 못해 거부 문구가 보인다. 이름 규칙이 생기기 전에 저장되어 대소문자만 다른 이름이 둘이거나, 서버가 금지 문자를 지우거나 `누군가`로 바꿔 보낸 이름이면 같은 이름의 다른 캐릭터에게 쓰게 될 수 있다. 받는 사람은 글쓰기 칸의 머리에 보인다.
 - 같은 캐릭터로 재개하면 설정을 다시 받지 않는다. 끊긴 사이에 바뀐 값은 `설정`을 다시 치거나 줄을 눌러 결과를 받을 때까지 옛 값으로 보이고, 이때 켜고 끄는 줄을 누르면 보이는 것과 반대로 바뀔 수 있다.
 
+### 처음 들어온 사람의 안내
+
+안내를 닫은 적이 없는 브라우저로 들어오면 `전체` 탭의 첫 항목으로 기본 명령 다섯 줄을 보인다. 모양의 기준은 [`DESIGN.md`](../../DESIGN.md)의 "처음 들어온 사람의 안내"다.
+
+| 칠 글 | 하는 일 |
+|---|---|
+| `봐` | 지금 있는 곳을 둘러봅니다 |
+| `동` `서` `남` `북` | 그쪽으로 갑니다 |
+| `늑대 공격` | 대상을 먼저 쓰고 할 일을 뒤에 씁니다 |
+| `안녕하세요 말` | 같은 방에 있는 사람에게 말합니다 |
+| `도움말` | 명령을 모두 봅니다 |
+
+- 칠 글은 버튼이 아니다. 테스트가 `interpretCommandLine`으로 모두 아는 명령인지 본다.
+- 기록이 아니므로 `gameLogItems`의 항목에 넣지 않는다. 그래서 로그의 상한으로 빠지지 않고, 새 글의 수, 안 본 이야기, 자동 스크롤의 판정에 끼지 않는다. 글이 쌓이면 함께 위로 밀려 올라간다. 다른 탭에는 없다.
+- `다시 보지 않기`를 누르면 바로 사라지고 초점은 로그의 스크롤 칸으로 간다. 바닥을 따라가던 중이면 바닥에 남고, 올려 읽던 중이면 로그의 첫 줄이 맨 위에 온다. 미연결이거나 글을 쓰는 중에도 닫을 수 있다.
+- 닫은 것은 `localStorage`의 `muhan:firstSteps:dismissed:v1`에 `true`로 저장한다. 다른 값은 닫지 않은 것으로 본다. 저장소를 못 쓰면 새로 고칠 때까지만 닫혀 있다.
+
+알려진 한계:
+
+- 버튼에 초점을 둔 채 로그 중간까지 내려가 Enter를 누르면, 안내가 보이지 않아도 닫히고 로그의 맨 위로 간다.
+
 ### 설정 버튼
 
 `설정` 버튼은 설정의 표를 연다. 게임 화면에만 있고 한 번에 하나만 그린다. 넓은 화면은 머리글의 연결 상태 옆, 좁은 화면은 `나 · 소지품` 옆이다.
@@ -647,3 +672,8 @@ e2e job 전체는 1분 39초~1분 52초, 같은 런의 `verify` job은 2분 3초
 | 넘친 쪽의 판정: CSS의 스크롤 연동 애니메이션이 아니라 스크립트로 한다(#459) | 지원하지 않는 브라우저가 있다 |
 | 넘친 버튼 줄과 스크린 리더: 따로 알리지 않는다(#459) | 가려진 버튼도 읽히고 초점이 간다 |
 | 좁은 화면의 출구 줄: 추천 줄과 함께 흐리게 한다(#459) | 같은 모양의 줄이고 같은 문제가 있다 |
+| 안내를 보일 사람: 캐릭터의 레벨이 아니라 이 브라우저에서 닫았는지로 정한다(#518) | 서버와 와이어를 바꾸지 않는다. 하던 사람에게는 한 번 보이고 닫으면 끝난다 |
+| 안내의 자리: 덮는 창이 아니라 로그의 첫 항목(#518) | 행동을 막지 않고, 화면의 줄을 늘 차지하지 않는다 |
+| 안내의 명령: 누르는 버튼으로 만들지 않는다(#518) | 대부분 추천 줄에 버튼이 있다. 여기서는 치는 법을 보인다 |
+| 안내를 저절로 닫기: 하지 않는다(#518) | 아직 읽지 않은 사람에게서 사라질 수 있다. 밀려 올라가므로 두어도 방해가 적다 |
+| 안내를 다시 열기: 두지 않는다(#518) | 같은 내용을 `도움말`과 추천 줄이 알려 준다 |
