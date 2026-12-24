@@ -29,9 +29,9 @@ import type { TeachHandlerDeps } from '../teachDeps.js'
  * ① 시전자 은신 해제(`F_CLR(PHIDDN)`, magic1.c:236 — 모든 게이트 뒤에만, D8) ② 대상 엔트리를 새 spells로 교체
  * (자기 전수면 ①의 해제 결과 엔트리에 실어 한 번만 — 옛 엔트리로 되쓰면 hidden이 되살아난다) ③ 대상만
  * write-behind 마킹(D6) ④ 대상 `progress:learned`(magic1.c:238 — 시전자가 대상에게 투명하면 원본 `%M`처럼
- * 이름을 가린다: `teacherName: null`)와 새 주문 목록
- * `character:spells`(따로 격리해 하나가 실패해도 다른 하나를 보낸다) ⑤ 관찰자 `progress:teachObserved`(:244,
- * 시전자·대상 제외, 투명 당사자를 못 보는 관찰자는 건너뜀) ⑥ 시전자 `progress:taught`(:241) 반환.
+ * 이름을 가린다: `teacherName: null`)와 새 주문 목록 `character:spells`(따로 격리해 하나가 실패해도 다른
+ * 하나를 보낸다) ⑤ 관찰자 `progress:teachObserved`(:244, 시전자·대상 제외, 투명 당사자를 못 보는 관찰자는
+ * 건너뜀) ⑥ 시전자 `progress:taught`(:241) 반환.
  *
  * ## 플래그는 명령당 1회 합성한다
  * `composeCharacterFlags(live.character, now)`를 게이트와 리졸버 관찰자 flags에 같이 쓴다(`study.ts` 선례).
@@ -157,6 +157,26 @@ function nameOf(deps: TeachHandlerDeps, id: string, live: LiveCharacter): string
   return name === undefined || name === '' ? live.character.name : name
 }
 
+/** 배운 사람에게 통지와 새 주문 목록을 보낸다 — 따로 격리해 하나가 실패해도 다른 하나를 보낸다. */
+function sendToLearner(
+  deps: TeachHandlerDeps,
+  plan: TeachPlan,
+  learned: ServerEvent,
+  knownSpells: ServerEvent,
+): void {
+  const logError = safeLogError(deps.logger)
+  const fields = { casterId: plan.casterId, targetId: plan.targetId }
+  isolateCall(logError, { ...fields, step: 'learned' }, '전수 대상 통지 전송 실패 — 건너뛴다', () =>
+    deps.sendToCharacter(plan.targetId, learned),
+  )
+  isolateCall(
+    logError,
+    { ...fields, step: 'spells' },
+    '전수 대상 주문 목록 전송 실패 — 건너뛴다',
+    () => deps.sendToCharacter(plan.targetId, knownSpells),
+  )
+}
+
 /** 성공 처리 ④~⑥ — 대상·관찰자 통지와 시전자 응답. */
 function notifyTeach(
   deps: TeachHandlerDeps,
@@ -183,22 +203,7 @@ function notifyTeach(
     spells: [...spells],
   }
   const knownSpells = characterSpellsEvent(spells)
-  if (!self) {
-    const logError = safeLogError(deps.logger)
-    const fields = { casterId: plan.casterId, targetId: plan.targetId }
-    isolateCall(
-      logError,
-      { ...fields, step: 'learned' },
-      '전수 대상 통지 전송 실패 — 건너뛴다',
-      () => deps.sendToCharacter(plan.targetId, learned),
-    )
-    isolateCall(
-      logError,
-      { ...fields, step: 'spells' },
-      '전수 대상 주문 목록 전송 실패 — 건너뛴다',
-      () => deps.sendToCharacter(plan.targetId, knownSpells),
-    )
-  }
+  if (!self) sendToLearner(deps, plan, learned, knownSpells)
   broadcastToObservers(deps, plan.room, plan.casterId, {
     observed: (name) => ({
       type: 'progress:teachObserved',
