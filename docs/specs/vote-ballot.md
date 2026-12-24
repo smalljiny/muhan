@@ -18,7 +18,7 @@
 | `repo/voteRepository.ts` | server | 안건·투표 저장소 `VoteRepository`, 게임 서버가 쓰는 면 `VoteStore` |
 | `vote/voteRules.ts` | server | 순수 판정 `judgeVoteGate`·`judgeAgenda`·`judgeCast` |
 | `vote/voteService.ts` | server | 흐름 `openVote`·`castVote` — 결과를 돌려주기만 하고 송신은 핸들러가 한다 |
-| `ws/handlers/vote.ts`·`ws/voteDeps.ts` | server | 핸들러, deps·전용 레인 조립 `assembleVoteDeps` |
+| `ws/handlers/vote.ts`·`ws/voteDeps.ts` | server | 핸들러(공통 단계는 `ws/handlers/laneSteps.ts`), deps·전용 레인 조립 `assembleVoteDeps` |
 | `vote/agendaText.ts` | server | 안건 파일 해석 `parseAgendaText` |
 | `ops/voteAgendaCli.ts`·`ops/voteAgendaMain.ts`·`ops/opsEnv.ts` | server | 운영 명령 본체, 진입점, 운영용 env |
 | `ops/opsConnection.ts` | server | `ops:*` 공용 env 읽기 `readOpsEnv`, 연결 절차 `runConnected` |

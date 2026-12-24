@@ -179,30 +179,35 @@ export interface LiveWorldWiringBundle {
    */
   readonly bindCombatTick?: (handler: OnCombatTick) => void
   /**
-   * 플레이어 health-pulse 지연 바인딩 슬롯의 `bind`(선택). 팩토리가 조립한 처리기를 1회 꽂는다 — 슬롯 생성·
-   * 등록·2회 바인딩 금지 계약은 `world/healthPulseBinding.ts` 헤더. 없으면 처리기를 꽂지 않는다(재생·DoT 없음).
+   * 플레이어 health-pulse 지연 바인딩 슬롯의 `bind`(선택). 팩토리가 조립한 처리기를 1회 꽂는다 — 2회 바인딩
+   * 금지 계약은 `world/lateBinding.ts`, 슬롯 생성·등록은 `world/healthPulseBinding.ts` 헤더. 없으면 처리기를
+   * 꽂지 않는다(재생·DoT 없음).
    */
   readonly bindHealthPulse?: (handler: HealthPulseHandler) => void
   /**
    * 잠력격발 만료 지연 바인딩 슬롯의 `bind`(선택, #249). 팩토리가 공유 만료 정리 루틴으로 조립한 슬롯 처리기를
-   * 1회 꽂는다 — 슬롯 생성·등록 순서(creatureTick 앞, D19)·2회 바인딩 금지 계약은 `world/upDmgExpiryBinding.ts`
-   * 헤더와 `index.ts`. 없으면 처리기를 꽂지 않는다(만료 정리·통지 없음, 투영은 `now` 기준이라 비활성은 그대로).
+   * 1회 꽂는다 — 2회 바인딩 금지 계약은 `world/lateBinding.ts`, 슬롯 생성·등록 순서(creatureTick 앞, D19)는
+   * `world/upDmgExpiryBinding.ts` 헤더와 `world/registerWorldSlots.ts`. 없으면 처리기를 꽂지 않는다(만료 정리·통지 없음,
+   * 투영은 `now` 기준이라 비활성은 그대로).
    */
   readonly bindUpDmgExpiry?: (handler: UpDmgExpiryHandler) => void
   /**
    * 비사망 소멸 지연 바인딩 슬롯의 `bind`(선택). 팩토리가 공유 원장 라우터로 조립한 원장 폐기 핸들러를 1회
-   * 꽂는다 — 슬롯 생성·2회 바인딩 금지 계약은 `world/creatureRemovedBinding.ts` 헤더. 없으면 핸들러를 꽂지
-   * 않는다(배회로 사라진 몬스터의 원장이 남는다).
+   * 꽂는다 — 2회 바인딩 금지 계약은 `world/lateBinding.ts`, 슬롯 생성은 `world/creatureRemovedBinding.ts` 헤더.
+   * 없으면 핸들러를 꽂지 않는다(배회로 사라진 몬스터의 원장이 남는다).
    */
   readonly bindCreatureRemoved?: (handler: OnCreatureRemoved) => void
   /**
    * 방 표시 변화 지연 바인딩 슬롯의 `bind`(선택). 팩토리가 공유 방 송신기·이름 리졸버로 조립한 `world:room`
-   * 재전송 핸들러(`ws/roomChangedNotifier.ts`)를 1회 꽂는다 — 슬롯 생성·2회 바인딩 금지 계약은
-   * `world/roomChangedBinding.ts` 헤더. 없으면 핸들러를 꽂지 않는다(wander-out·random 스폰 뒤 같은 방
-   * 플레이어 화면이 다음 이동 전까지 갱신되지 않는다).
+   * 재전송 핸들러(`ws/roomChangedNotifier.ts`)를 1회 꽂는다 — 2회 바인딩 금지 계약은
+   * `world/lateBinding.ts`, 슬롯 생성은 `world/roomChangedBinding.ts` 헤더. 없으면 핸들러를 꽂지 않는다
+   * (wander-out·random 스폰 뒤 같은 방 플레이어 화면이 다음 이동 전까지 갱신되지 않는다).
    */
   readonly bindRoomChanged?: (handler: OnRoomChanged) => void
-  /** 누적 접속 시간 지연 바인딩 슬롯의 `bind`(선택) — 계약은 `world/playTimeBinding.ts`. 없으면 누적·정산이 없다. */
+  /**
+   * 누적 접속 시간 지연 바인딩 슬롯의 `bind`(선택) — 2회 바인딩 금지 계약은 `world/lateBinding.ts`, 슬롯은
+   * `world/playTimeBinding.ts` 헤더. 없으면 누적·정산이 없다.
+   */
   readonly bindPlayTime?: (handler: PlayTimeHandler) => void
   /** 누적 접속 시간 벽시계(epoch ms, 테스트 seam). 기본은 `systemWallClockMs`다. */
   readonly wallNowMs?: () => number

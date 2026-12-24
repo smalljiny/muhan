@@ -1,5 +1,5 @@
 import { MAIL_TEXT, type ClientCommand, type ServerEvent } from 'shared'
-import { BankLaneFullError, type BankLaneTask } from '../../bank/bankLane.js'
+import type { BankLaneTask } from '../../bank/bankLane.js'
 import { checkMailSendSync, checkPostOffice, type MailGateResult } from '../../mail/mailGates.js'
 import {
   composeMail,
@@ -9,11 +9,11 @@ import {
   type MailServiceResult,
 } from '../../mail/mailService.js'
 import type { ActorContext } from '../actorContext.js'
-import { safeLogError } from '../isolate.js'
 import type { MailHandlerDeps } from '../mailDeps.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import type { HandlerResult } from './itemHandlerCommon.js'
 import { ruleRejected } from './itemUseCommon.js'
+import { settleToSelf, submitOrReject } from './laneSteps.js'
 
 /**
  * 우편 명령 핸들러 — `mail:compose`·`mail:send`·`mail:read`·`mail:delete`(post-office-mail 계획 Story 5,
@@ -101,26 +101,24 @@ function prepare(deps: MailHandlerDeps, command: MailCommand, characterId: strin
 }
 
 /** 저장소 단계를 돌려 결과를 본인에게 보낸다. 오류는 본문 없이 기록하고 `error{internal}`로 답한다. */
-async function settleRun(
+function settleRun(
   deps: MailHandlerDeps,
   command: MailCommand,
   characterId: string,
   run: () => Promise<MailServiceResult>,
 ): Promise<void> {
-  let result: MailServiceResult
-  try {
-    result = await run()
-  } catch (err) {
-    safeLogError(deps.logger)(
-      { err, characterId, type: command.type },
-      '우편 명령의 저장소 단계가 오류로 끝났다',
-    )
-    deps.sendToCharacter(characterId, internalError(command))
-    return
-  }
-  deps.sendToCharacter(
-    characterId,
-    result.ok ? result.event : ruleRejected(result.message, command.id),
+  return settleToSelf(
+    deps,
+    {
+      characterId,
+      type: command.type,
+      failureLog: '우편 명령의 저장소 단계가 오류로 끝났다',
+      failureEvent: () => internalError(command),
+    },
+    async () => {
+      const result = await run()
+      return result.ok ? result.event : ruleRejected(result.message, command.id)
+    },
   )
 }
 
@@ -131,13 +129,9 @@ function submit(
   characterId: string,
   task: BankLaneTask,
 ): HandlerResult | undefined {
-  try {
-    deps.lane.submit(characterId, task)
-    return undefined
-  } catch (err) {
-    if (err instanceof BankLaneFullError) return ruleRejected(MAIL_TEXT.busy, command.id)
-    throw err
-  }
+  return submitOrReject(deps.lane, characterId, task, () =>
+    ruleRejected(MAIL_TEXT.busy, command.id),
+  )
 }
 
 /** 대기열에서 차례가 온 명령 — 라이브가 없으면 아무것도 하지 않고, 있으면 그때 상태로 다시 판정한다. */

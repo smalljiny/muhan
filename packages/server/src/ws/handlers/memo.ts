@@ -1,12 +1,11 @@
 import { MEMO_TEXT, type ClientCommand, type ServerEvent } from 'shared'
-import { BankLaneFullError } from '../../bank/bankLane.js'
-import { writeMemo, type MemoWriteResult } from '../../memo/memoService.js'
+import { writeMemo } from '../../memo/memoService.js'
 import type { ActorContext } from '../actorContext.js'
-import { safeLogError } from '../isolate.js'
 import type { MemoHandlerDeps } from '../memoDeps.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import type { HandlerResult } from './itemHandlerCommon.js'
 import { ruleRejected } from './itemUseCommon.js'
+import { settleToSelf, submitOrReject } from './laneSteps.js'
 
 /**
  * 메모 명령 핸들러 — `memo:write`(offline-memo-notes 스펙 §3.3, D18).
@@ -37,20 +36,20 @@ async function runMemo(
   const live = deps.liveRegistry.get(characterId)
   if (live === undefined) return
   const sender = { id: characterId, name: live.character.name }
-  let result: MemoWriteResult
-  try {
-    result = await writeMemo(deps.store, sender, command, deps.nowDate(), deps.perRecipient)
-  } catch (err) {
-    safeLogError(deps.logger)(
-      { err, characterId, type: command.type },
-      '메모 명령의 저장소 단계가 오류로 끝났다',
-    )
-    deps.sendToCharacter(characterId, internalError(command))
-    return
-  }
-  deps.sendToCharacter(
-    characterId,
-    result.kind === 'written' ? { type: 'memo:written' } : ruleRejected(result.message, command.id),
+  await settleToSelf(
+    deps,
+    {
+      characterId,
+      type: command.type,
+      failureLog: '메모 명령의 저장소 단계가 오류로 끝났다',
+      failureEvent: () => internalError(command),
+    },
+    async () => {
+      const result = await writeMemo(deps.store, sender, command, deps.nowDate(), deps.perRecipient)
+      return result.kind === 'written'
+        ? { type: 'memo:written' }
+        : ruleRejected(result.message, command.id)
+    },
   )
 }
 
@@ -63,12 +62,11 @@ export function createMemoHandler(
     if (command.type !== 'memo:write') return undefined
     const { characterId } = actor
     if (deps.liveRegistry.get(characterId) === undefined) return internalError(command)
-    try {
-      deps.lane.submit(characterId, () => runMemo(deps, command, characterId))
-      return undefined
-    } catch (err) {
-      if (err instanceof BankLaneFullError) return ruleRejected(MEMO_TEXT.busy, command.id)
-      throw err
-    }
+    return submitOrReject(
+      deps.lane,
+      characterId,
+      () => runMemo(deps, command, characterId),
+      () => ruleRejected(MEMO_TEXT.busy, command.id),
+    )
   }
 }
