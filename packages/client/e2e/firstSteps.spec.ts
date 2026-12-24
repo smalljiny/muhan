@@ -161,19 +161,22 @@ test('올려 읽다가 위쪽이 보이는 안내를 닫으면 움직이지 않�
   expect(await gameLog(page).evaluate((el) => el.scrollTop)).toBe(30)
 })
 
-test('폭 320px: 가로로 넘치지 않고 입력줄을 가리지 않는다', async ({ page }) => {
-  await enter(page, NARROW_PHONE, 80)
-  await scrollTo(page, 0)
-  await expect(steps(page)).toBeVisible()
-
-  const overflows = await steps(page).evaluate((box) =>
+/** 화면, 로그, 안내 가운데 가로로 넘친 것. */
+const sidewaysOverflows = (page: Page) =>
+  steps(page).evaluate((box) =>
     [document.documentElement, box.closest('[role="log"]'), box, ...box.querySelectorAll('*')]
       .filter((el) => el !== null)
       // 줄 안의 글(code)은 clientWidth가 0이라 상자가 있는 것만 잰다.
       .filter((el) => el.clientWidth > 0 && el.scrollWidth > el.clientWidth)
       .map((el) => el.tagName),
   )
-  expect(overflows).toEqual([])
+
+test('폭 320px: 가로로 넘치지 않고 입력줄을 가리지 않는다', async ({ page }) => {
+  await enter(page, NARROW_PHONE, 80)
+  await scrollTo(page, 0)
+  await expect(steps(page)).toBeVisible()
+
+  expect(await sidewaysOverflows(page)).toEqual([])
 
   const input = page.getByLabel('명령', { exact: true })
   await expect(input).toBeInViewport({ ratio: 1 })
@@ -186,4 +189,29 @@ test('폭 320px: 가로로 넘치지 않고 입력줄을 가리지 않는다', a
   await dismissButton(page).scrollIntoViewIfNeeded()
   const button = await dismissButton(page).boundingBox()
   expect(button?.height).toBeGreaterThanOrEqual(MIN_TOUCH_HEIGHT)
+})
+
+test('폭 320px의 `더 크게`: 가로로 넘치지 않고 닫는 버튼이 잘리지 않는다', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('muhan:textSize:v1', 'larger'))
+  await enter(page, NARROW_PHONE, 0)
+  await expect(dismissButton(page)).toHaveCSS('font-size', '20px')
+
+  expect(await sidewaysOverflows(page)).toEqual([])
+
+  await dismissButton(page).scrollIntoViewIfNeeded()
+  await expect(dismissButton(page)).toBeInViewport({ ratio: 1 })
+  const button = await dismissButton(page).boundingBox()
+  const box = await steps(page).boundingBox()
+  const title = await steps(page).getByRole('heading').boundingBox()
+  if (button === null || box === null || title === null) throw new Error('안내가 보이지 않는다')
+  expect(button.height).toBeGreaterThanOrEqual(MIN_TOUCH_HEIGHT)
+  // 버튼은 상자의 안에 있고 제목을 가리지 않는다.
+  expect(button.x).toBeGreaterThanOrEqual(box.x)
+  expect(button.x + button.width).toBeLessThanOrEqual(box.x + box.width)
+  expect(button.y).toBeGreaterThanOrEqual(box.y)
+  const besideTitle = button.x >= title.x + title.width
+  expect(besideTitle || button.y >= title.y + title.height).toBe(true)
+
+  await dismissButton(page).click()
+  await expect(steps(page)).toHaveCount(0)
 })
