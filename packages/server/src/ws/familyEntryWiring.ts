@@ -3,6 +3,7 @@ import { reconcileActor } from './handlers/familyActor.js'
 import { sendEntryNews } from './handlers/familyNews.js'
 import { safeLogError } from './isolate.js'
 import type { LiveWorldWiring } from './liveWorldWiring.js'
+import { createPlacementTokens, type PlacementTokens } from './placementTokens.js'
 
 /**
  * 접속 소속 정리 연결(family-guild-membership 스펙 §3.4, D15) — 원본 `init_ply`(`player.c:69-82`)가 접속 때
@@ -18,16 +19,51 @@ import type { LiveWorldWiring } from './liveWorldWiring.js'
  *   메모·편지 알림과의 순서는 보장하지 않는다.
  * - 실패는 기록만 하고 배치 흐름으로 새지 않는다. 표시가 남아 패거리말은 계속 막히고, 다음 패거리 명령이나
  *   접속, 60초마다 도는 주기 점검(`familySweep.ts`)이 다시 정리한다.
+ * - 새 배치마다 새 토큰을 표(`placementTokens.ts`)에 적고, 정리와 공지가 어떻게든 끝나면 제 토큰일 때만 지운다.
+ *   표에는 일이 진행 중인 배치만 남는다. 편지 알림과는 끝나는 때가 달라 표를 나눠 쓰지 않는다.
  * - `familyStore`가 없으면 같은 참조를 돌려준다. `place` 밖 필드는 같은 참조로 둔다.
  */
-export function withFamilyEntry(wiring: LiveWorldWiring): LiveWorldWiring {
+export function withFamilyEntry(
+  wiring: LiveWorldWiring,
+  placements: PlacementTokens = createPlacementTokens(),
+): LiveWorldWiring {
   const { familyStore: store, castDeps, liveWorldBinding: binding } = wiring
   if (store === undefined) return wiring
   const { liveRegistry, markCharacterDirty, sendToCharacter, logger } = castDeps
   const innerEntry = binding.entry
-  // 라이브 엔트리는 상태가 바뀔 때마다 새 객체라, 같은 배치인지는 참조 대신 캐릭터별 세대로 판정한다.
-  // 미확인 표시의 토큰은 정리가 성공하면 지워져, 그 뒤 공지를 보낼 때까지 배치를 가릴 세대를 대신하지 못한다.
-  const generations = new Map<string, number>()
+
+  /**
+   * 새 배치의 소속을 정리하고 패거리원이면 공지까지 보낸 뒤 제 토큰을 지운다. 실패를 모두 기록만 하므로 reject하지
+   * 않아 기다리지 않아도 된다.
+   *
+   * 라이브 엔트리는 상태가 바뀔 때마다 새 객체라, 같은 배치인지는 참조 대신 토큰으로 판정한다. 미확인 표시의
+   * 토큰은 정리가 성공하면 지워져, 그 뒤 공지를 보낼 때까지 배치를 가리는 일을 대신하지 못한다.
+   */
+  const runEntry = async (characterId: string, token: symbol): Promise<void> => {
+    const isCurrent = (): boolean => placements.isCurrent(characterId, token)
+    const logFailure = (message: string) => (err: unknown) =>
+      safeLogError(logger)({ err, characterId }, message)
+    try {
+      const actor = await reconcileActor(
+        { store, liveRegistry, markCharacterDirty },
+        characterId,
+        isCurrent,
+      )
+      if (actor?.standing.status !== 'member') return
+      const { id } = actor.standing.family
+      // 공지 실패는 여기서 삼켜 정리 실패로 다시 기록되지 않는다.
+      await sendEntryNews(
+        { store, liveRegistry, sendToCharacter },
+        characterId,
+        id,
+        isCurrent,
+      ).catch(logFailure('접속 패거리 공지 실패'))
+    } catch (err) {
+      logFailure('접속 소속 정리 실패')(err)
+    } finally {
+      placements.finish(characterId, token)
+    }
+  }
 
   const place = (live: LiveCharacter): LiveCharacter => {
     const characterId = live.character._id
@@ -35,26 +71,7 @@ export function withFamilyEntry(wiring: LiveWorldWiring): LiveWorldWiring {
     // 배치가 등록한 뒤에 던져도 막힌 채로 남도록 먼저 표시한다.
     if (isNew) store.tracker.markUnverified(characterId)
     const placed = innerEntry.place(live)
-    if (isNew) {
-      const generation = (generations.get(characterId) ?? 0) + 1
-      generations.set(characterId, generation)
-      const isCurrent = (): boolean => generations.get(characterId) === generation
-      const logFailure = (message: string) => (err: unknown) =>
-        safeLogError(logger)({ err, characterId }, message)
-      reconcileActor({ store, liveRegistry, markCharacterDirty }, characterId, isCurrent)
-        .then((actor) => {
-          if (actor?.standing.status !== 'member') return undefined
-          const { id } = actor.standing.family
-          // 공지 실패는 여기서 삼켜 정리 실패로 다시 기록되지 않는다.
-          return sendEntryNews(
-            { store, liveRegistry, sendToCharacter },
-            characterId,
-            id,
-            isCurrent,
-          ).catch(logFailure('접속 패거리 공지 실패'))
-        })
-        .catch(logFailure('접속 소속 정리 실패'))
-    }
+    if (isNew) void runEntry(characterId, placements.begin(characterId))
     return placed
   }
 
