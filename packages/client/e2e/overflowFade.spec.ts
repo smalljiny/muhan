@@ -147,6 +147,26 @@ for (const [name, rowIn] of ROWS) {
   })
 }
 
+test('출구 줄: 글자 크기만 바꿔도 넘친 쪽을 다시 정한다', async ({ page }) => {
+  const game = await openGame(page)
+  // `보통`에서는 다 들고 `더 크게`에서는 넘치는 출구다.
+  game.send(roomEvent({ ...plainRoom, exits: ['동', '서', '남', '북', '휴게실', '대장간'] }))
+  const row = exitRow(page)
+  await expect(row.getByRole('button')).toHaveCount(6)
+  await page.getByText('추가 입력').click()
+  const choose = (label: string) => page.getByRole('radio', { name: label, exact: true }).check()
+  expect(await hiddenWidth(row)).toBe(0)
+  await expect(row).not.toHaveAttribute('data-fade')
+
+  await choose('더 크게')
+  await expect.poll(() => hiddenWidth(row)).toBeGreaterThan(1)
+  await expect(row).toHaveAttribute('data-fade', 'end')
+
+  await choose('보통')
+  await expect.poll(() => hiddenWidth(row)).toBe(0)
+  await expect(row).not.toHaveAttribute('data-fade')
+})
+
 test('추천 줄: 넘쳐도 처음 자리에서는 `도망`이 흐려지지 않는다', async ({ page }) => {
   const game = await openGame(page)
   game.send(roomEvent(crowdedRoom))

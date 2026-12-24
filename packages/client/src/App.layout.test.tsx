@@ -74,7 +74,7 @@ describe('App 게임 화면의 배치', () => {
     expect(self.getByRole('region', { name: '소지품' })).toBeInTheDocument()
   })
 
-  it('추가 입력은 처음에 접혀 있고 열면 채널 표시만 나온다', async () => {
+  it('추가 입력은 처음에 접혀 있고 열면 채널 표시와 글자 크기만 나온다', async () => {
     const user = userEvent.setup()
     renderFull()
 
@@ -89,6 +89,7 @@ describe('App 게임 화면의 배치', () => {
       expect(extra.queryAllByRole(role)).toEqual([])
     }
     expect(extra.getByRole('group', { name: '채널 표시' })).toBeVisible()
+    expect(extra.getByRole('group', { name: '글자 크기' })).toBeVisible()
   })
 
   it('조작이 모두 남아 있다', () => {

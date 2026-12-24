@@ -1,5 +1,7 @@
+/* 글쓰기 칸이 열리면 남은 폭에 갇힌다. 글자가 커서 모자라면 줄을 나눈다. */
 .buttons {
   display: flex;
+  flex-wrap: wrap;
   flex: 1 0 auto;
   gap: 8px;
 }
