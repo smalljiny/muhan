@@ -99,6 +99,7 @@ describe('describeEvent 전체 표본', () => {
       'board:article',
       'board:composing',
       'character:options',
+      'character:spells',
       'character:stats',
       'inventory:added',
       'inventory:removed',

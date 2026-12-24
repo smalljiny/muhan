@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ServerEvent } from 'shared'
 
+import { SERVER_EVENT_SAMPLES } from '../test/serverEventSamples.testutil'
 import { makeStats, statsEvent } from '../test/statsFixtures.testutil'
 import { describeEvent } from './describeEvent'
 
@@ -135,5 +136,14 @@ describe('describeEvent progress:trained', () => {
 describe('describeEvent character:stats', () => {
   it('로그 줄을 쓰지 않도록 null을 돌려준다', () => {
     expect(describeEvent(statsEvent(makeStats()))).toBeNull()
+  })
+})
+
+describe('describeEvent character:spells', () => {
+  it.each<[string, ServerEvent]>([
+    ['주문이 있는 목록', SERVER_EVENT_SAMPLES['character:spells']],
+    ['빈 목록', { type: 'character:spells', spells: [] }],
+  ])('로그 줄을 쓰지 않도록 null을 돌려준다: %s', (_label, event) => {
+    expect(describeEvent(event)).toBeNull()
   })
 })
