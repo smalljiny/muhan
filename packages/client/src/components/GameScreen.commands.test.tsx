@@ -6,6 +6,7 @@ import { useGameActions } from '../useGameActions'
 import type { WsClient } from '../transport/wsClient'
 import { GameScreen } from './GameScreen'
 import { useChannelFilter } from './useChannelFilter'
+import { useTextSize } from './useTextSize'
 
 function Screen({ client }: { client: WsClient }) {
   return (
@@ -14,6 +15,7 @@ function Screen({ client }: { client: WsClient }) {
       actions={useGameActions(client)}
       commandLine={{ onSubmit: () => true }}
       channelFilter={useChannelFilter()}
+      textSize={useTextSize()}
     />
   )
 }
