@@ -1,6 +1,0 @@
-/* 넓은 공백으로 줄을 바꿔 다른 사람의 대화처럼 꾸민 글이 새 줄로 보이지 않게, 이어진 줄을 안으로 들인다. */
-.line {
-  display: block;
-  padding-left: 2em;
-  text-indent: -2em;
-}

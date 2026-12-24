@@ -1,9 +1,10 @@
-import { expect, test, type Locator, type Page, type WebSocketRoute } from '@playwright/test'
-import { PROTOCOL_VERSION, type ServerEvent } from 'shared/protocol'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import type { ServerEvent } from 'shared/protocol'
 
 import { makeItemView, inventorySnapshotEvent } from '../src/test/inventoryFixtures.testutil'
 import { makeRoom, roomEvent } from '../src/test/roomFixtures.testutil'
 import { makeStats, statsEvent } from '../src/test/statsFixtures.testutil'
+import { serveGame } from './fakeGameServer'
 
 // 로그 안의 표의 배치 e2e — jsdom에는 레이아웃이 없어 단위 테스트가 볼 수 없는 것(긴 글이 넘치는지, 줄의 높이)을 본다.
 // 상점과 게시판이 있는 방까지 걸어가지 않도록 게임 소켓을 가짜 서버로 바꾼다. 그래서 다른 스펙과 달리 compose 스택과
@@ -68,24 +69,8 @@ const OPTIONS: ServerEvent = {
   familyRecall: false,
 }
 
-interface FakeServer {
-  /** 클라이언트가 보낸 프레임. */
-  readonly frames: readonly unknown[]
-  readonly send: (event: ServerEvent) => void
-}
-
-/** 게임 소켓에 붙어 진입과 세 표를 보내는 가짜 서버. */
-async function serveTables(page: Page): Promise<FakeServer> {
-  const frames: unknown[] = []
-  const sockets: WebSocketRoute[] = []
-  await page.routeWebSocket('**/game', (socket) => {
-    sockets.push(socket)
-    socket.onMessage((data) => frames.push(JSON.parse(String(data))))
-    const hello: ServerEvent = { type: 'system:hello', protocolVersion: PROTOCOL_VERSION }
-    for (const event of [hello, ...ENTRY]) socket.send(JSON.stringify(event))
-  })
-  return { frames, send: (event) => sockets.at(-1)?.send(JSON.stringify(event)) }
-}
+/** 진입과 세 표를 보내는 가짜 서버. */
+const serveTables = (page: Page) => serveGame(page, ENTRY)
 
 const gameLog = (page: Page) => page.getByRole('log', { name: '기록' })
 const tables = (page: Page) => gameLog(page).getByRole('region')

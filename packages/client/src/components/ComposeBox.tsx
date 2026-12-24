@@ -61,6 +61,7 @@ function isUntypedChange(change: Event): boolean {
   const { inputType } = change
   return (
     inputType === 'insertFromPaste' ||
+    inputType === 'insertFromPasteAsQuotation' ||
     inputType === 'insertFromDrop' ||
     inputType.startsWith('history')
   )
