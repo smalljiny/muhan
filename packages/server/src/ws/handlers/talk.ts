@@ -22,8 +22,7 @@ import { executeTalkCast } from './talkCast.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { resolveRoomCreature } from '../../world/roomTargetResolvers.js'
 import type { ActorContext } from '../actorContext.js'
-import { isolateCall, safeLogError } from '../isolate.js'
-import { pushThenRun } from '../isolate.js'
+import { isolateCall, pushThenRun, safeLogError } from '../isolate.js'
 import { actorObservedForFlags } from '../observerBroadcast.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import type { TalkHandlerDeps } from '../talkDeps.js'
@@ -73,10 +72,11 @@ interface TalkScene {
   readonly live: LiveCharacter
   readonly room: RoomNode
   readonly creature: CreatureInstance
-  /** 은신 해제 뒤의 행위자 flags. */
+  /**
+   * 은신 해제 뒤의 행위자 flags. 관찰자 통지의 투명 판정에도 쓴다 — 주문이 걸리기 전에 합성한 값이라
+   * 은둔법이 걸리는 그 대화는 관찰자가 본다.
+   */
   readonly flags: string
-  /** 관찰자 통지가 행위자 투명을 판정할 flags — 은둔법이 걸리기 전 값이라야 관찰자가 대화를 본다. */
-  readonly observedFlags: string
   readonly now: number
 }
 
@@ -230,12 +230,7 @@ function notifyObservers(
       reply,
       ...(seen === undefined ? {} : { action: seen }),
     }
-    const event = actorObservedForFlags(
-      deps.resolveActorFlags,
-      observed,
-      actorId,
-      scene.observedFlags,
-    )
+    const event = actorObservedForFlags(deps.resolveActorFlags, observed, actorId, scene.flags)
     deps.sendToRoom(room, event, new Set([actorId]))
   })
 }
@@ -259,8 +254,7 @@ function talk(
 
   const live = deps.releaseStealth(actorId) ?? scope.live
   const sceneFlags = live === scope.live ? flags : composeCharacterFlags(live.character, now)
-  const observedFlags = deps.resolveActorFlags(actorId)
-  const scene = { actorId, live, room, creature, flags: sceneFlags, observedFlags, now }
+  const scene = { actorId, live, room, creature, flags: sceneFlags, now }
   const keyword = command.keyword ?? null
   const entries = findTalkEntries(deps.corpus, creature)
   const outcome = judgeTalk({ creature, keyword, entries })

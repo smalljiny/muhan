@@ -4,7 +4,7 @@ import { ospellOf, SPELL_CATALOG } from 'shared'
 import { DM } from '../combat/constants.js'
 import type { Caster } from '../magic/caster.js'
 import { MDINVI, PDMINV, PINVIS } from '../world/hexFlags.js'
-import { flagsHex } from '../world/roomFixtures.testutil.js'
+import { flagsHex, roomFlags } from '../world/roomFixtures.testutil.js'
 import { APOLOGY_EXEMPT, planTalkCast, shouldApologize } from './monsterCast.js'
 
 /** 대화 주문 행동 계획의 불변식(monster-talk-cast §3.5·D3·D7) — 임의 이름·적 목록·flags·직업·MP. */
@@ -40,7 +40,7 @@ function run(scenario: Scenario) {
   }
   const creature = { flags: creatureFlags, enemies }
   const player = { playerId: PLAYER_ID, playerName, playerFlags, playerClass }
-  const input = { spellName, creature, caster, ...player }
+  const input = { spellName, creature, caster, ...player, room: { flags: roomFlags() } }
   return { input, plan: planTalkCast(input) }
 }
 

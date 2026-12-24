@@ -7,8 +7,7 @@ import { sendDeathInventory, sendDeathRoomView } from './deathDropNotice.js'
 import type { SafeLogError } from './isolate.js'
 import { sendRevivalNotice, type RevivalNoticeDeps } from './revivalNotice.js'
 import type { SendToRoom } from './roomBroadcast.js'
-import { sendDeathNotice } from './worldNotice.js'
-import type { DeathNoticeKiller } from './worldNotice.js'
+import { sendDeathNotice, type DeathNoticeKiller } from './worldNotice.js'
 
 /**
  * 플레이어 사망 통지 헬퍼 — 사망 seam(처치자는 호출자의 클로저가 정한다)을 부르고 사망 공지(D14) → 부활 이동 알림 → death 스냅샷 →

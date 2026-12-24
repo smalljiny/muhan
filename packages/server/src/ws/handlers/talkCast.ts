@@ -366,7 +366,7 @@ export function executeTalkCast(
   scene: TalkCastScene,
   spellName: string,
 ): TalkCastOutcome {
-  const { actorId, live, creature, flags } = scene
+  const { actorId, live, creature, room, flags } = scene
   const caster = toCaster(creature)
   const mpBefore = creature.mpcur
   const plan = planTalkCast({
@@ -377,6 +377,7 @@ export function executeTalkCast(
     playerName: live.character.name,
     playerFlags: flags,
     playerClass: live.character.class,
+    room,
   })
   if (plan.kind === 'none' || plan.kind === 'unported') return NO_OUTPUT
   if (plan.kind === 'refused') return { actor: { kind: 'castRefused' }, trailing: [] }

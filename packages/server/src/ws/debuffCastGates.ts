@@ -1,12 +1,10 @@
 import type { CreatureInstance, RoomNode } from 'shared'
 import type { ItemDelivery } from '../magic/castContext.js'
+import { passesDebuffStep } from '../magic/castSteps.js'
 import type { Caster } from '../magic/caster.js'
 import type { DebuffCastRule } from '../magic/debuffSpells.js'
-import { passesKnowledgeGate, passesManaGate } from '../magic/gate.js'
-import { hasFlag } from '../world/door.js'
 import { eucKrByteLength } from '../world/eucKrByteLength.js'
 import { F_ISSET, MMALES, MUNKIL } from '../world/hexFlags.js'
-import { RSUVIV } from '../world/moveGates.js'
 import {
   SPELL_NOT_WIRED_MESSAGE,
   type CastGateRejection,
@@ -60,36 +58,6 @@ export function debuffGateMessage(rule: DebuffCastRule, step: DebuffGateStep): s
     throw new Error(`DEBUFF_CAST_RULES ${rule.spellNo}: messages.${step}가 없다`)
   }
   return message
-}
-
-/** 클래스 하한 — `class >= minClass`면 통과(`class < SUB_DM`·`class < DM` 거부의 이식). */
-function passesMinClass(caster: Caster, rule: DebuffCastRule): boolean {
-  if (rule.minClass === undefined) {
-    throw new Error(`DEBUFF_CAST_RULES ${rule.spellNo}: class 단계에 minClass가 없다`)
-  }
-  return caster.class >= rule.minClass
-}
-
-/**
- * 한 단계를 통과하는지 판정한다(순수). CAST 게이트 ⑧과 아이템 사전 게이트가 같은 술어를 쓴다(`passesSupportStep`
- * 선례).
- */
-export function passesDebuffStep(
-  caster: Caster,
-  rule: DebuffCastRule,
-  room: Pick<RoomNode, 'flags'>,
-  step: DebuffGateStep,
-): boolean {
-  switch (step) {
-    case 'mana':
-      return passesManaGate(caster.mpCurrent, rule.manaCost)
-    case 'knowledge':
-      return passesKnowledgeGate(caster, rule.spellNo)
-    case 'class':
-      return passesMinClass(caster, rule)
-    case 'arena':
-      return !hasFlag(room.flags, RSUVIV)
-  }
 }
 
 /**
