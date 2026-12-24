@@ -142,9 +142,12 @@ function useTableRunners(
 /**
  * 안내를 끼울 자리. 처음 본 방의 띠나 가려진 방의 문구 바로 뒤이고, 방이 없거나 그 항목이 상한으로 빠졌으면 맨 앞이다.
  * 처음 그릴 때 이미 여러 방이 있으면(재접속) 바닥에 가장 가까운 방으로 정한다. 한번 정한 방은 바꾸지 않는다.
+ * 안내를 보이지 않으면 찾지 않아, 첫 방이 와도 자리 때문에 한 번 더 그리지 않는다. 방은 `전체` 탭에만 있어 다른
+ * 탭에서는 찾을 것도 없다.
  */
-function useFirstStepsIndex(items: readonly GameLogItem[]): number {
+function useFirstStepsIndex(items: readonly GameLogItem[], shown: boolean): number {
   const [roomSeq, setRoomSeq] = useState<number | null>(null)
+  if (!shown) return 0
   if (roomSeq === null) {
     const room = items.filter((item) => 'event' in item && item.event.type === 'world:room').at(-1)
     if (room !== undefined) setRoomSeq(room.seq)
@@ -223,9 +226,9 @@ export function GameLog({
     () => gameLogItems(events, { tab, hidden, selfCharacterId }, commands),
     [events, commands, tab, hidden, selfCharacterId],
   )
-  const firstStepsIndex = useFirstStepsIndex(items)
-  const rows = items.map((item) => logRow(item, selfCharacterId, tableContext))
   const showsFirstSteps = tab === 'all' && firstSteps?.dismissed === false
+  const firstStepsIndex = useFirstStepsIndex(items, showsFirstSteps)
+  const rows = items.map((item) => logRow(item, selfCharacterId, tableContext))
   const lastSeq = useMemo(() => lastVisibleSeq(items, selfCharacterId), [items, selfCharacterId])
   const newCount = useMemo(
     () => (leftAt === null ? 0 : newItemCount(items, leftAt, selfCharacterId)),

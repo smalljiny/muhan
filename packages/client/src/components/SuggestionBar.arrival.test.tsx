@@ -28,7 +28,7 @@ const bar = () => screen.getByRole('group', { name: '이어 쓸 말' })
 const scrollBar = (scrollLeft: number) => fireEvent.scroll(bar(), { target: { scrollLeft } })
 
 function renderLine(...items: readonly Suggestion[]) {
-  const onCast = vi.fn<SuggestionBarProps['onCast']>()
+  const onCast = vi.fn<SuggestionBarProps['onCast']>(() => true)
   let props: SuggestionBarProps = {
     suggestions: { items, hint: null },
     text: '삭풍 ',
@@ -65,8 +65,13 @@ function renderLine(...items: readonly Suggestion[]) {
       update({ suggestions: { items: props.suggestions.items, hint } })
     },
     setDisabled: (disabled: boolean) => update({ disabled }),
+    /** 다음 주문 하나를 부르는 쪽이 연타로 보고 보내지 않는다. */
+    refuseNext: () => onCast.mockReturnValueOnce(false),
     /** 주문이 나간 대상. */
-    sent: () => onCast.mock.calls.map(([, target]) => target),
+    sent: () =>
+      onCast.mock.calls
+        .filter((_call, index) => onCast.mock.results[index]?.value === true)
+        .map(([, target]) => target),
   }
 }
 
@@ -299,6 +304,49 @@ describe('SuggestionBar에서 화면의 자리만 바뀐 대상', () => {
     tapAt(5001, ON_B)
 
     expect(sent()).toEqual(targetsOf(B, B))
+  })
+})
+
+describe('SuggestionBar에서 부르는 쪽이 보내지 않은 주문', () => {
+  it('그 대상이 자리를 옮기면 막 온 대상으로 막는다', () => {
+    const { refuseNext, showAt, sent } = renderLine(A, B)
+    refuseNext()
+    tapAt(5000, ON_B)
+    showAt(5100, B)
+
+    // 앞의 누름에서 700ms가 지나 연타로는 막히지 않는다.
+    tapAt(5750, ON_B)
+    expect(sent()).toEqual([])
+
+    tapAt(5750 + 700, ON_B)
+    expect(sent()).toEqual(targetsOf(B))
+  })
+
+  it('앞서 실제로 건 대상은 자리를 옮겨도 여전히 바로 건다', () => {
+    const { refuseNext, showAt, sent } = renderLine(A, B)
+    tapAt(1000, ON_B)
+    refuseNext()
+    tapAt(5000, ON_A)
+    showAt(5800, LOOK, A, B)
+
+    tapAt(5801, ON_B)
+
+    expect(sent()).toEqual(targetsOf(B, B))
+  })
+
+  it('누른 시각으로는 세어, 이어서 두드리는 동안 다른 대상에게 넘어가지 않는다', () => {
+    const { refuseNext, showAt, sent } = renderLine(A, B)
+    tapAt(5000, ON_B)
+    // A는 자리를 지켜 막 온 대상이 아니다.
+    showAt(5050, A)
+    refuseNext()
+    tapAt(5750, ON_A)
+
+    tapAt(6449, ON_A)
+    expect(sent()).toEqual(targetsOf(B))
+
+    tapAt(6449 + 700, ON_A)
+    expect(sent()).toEqual(targetsOf(B, A))
   })
 })
 

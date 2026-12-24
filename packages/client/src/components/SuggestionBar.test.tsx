@@ -28,7 +28,7 @@ function makeProps(overrides: Partial<SuggestionBarProps> = {}): SuggestionBarPr
     spellToggle: null,
     onFill: vi.fn(),
     onRun: vi.fn(),
-    onCast: vi.fn(),
+    onCast: vi.fn(() => true),
     onFlee: vi.fn(),
     onHide: vi.fn(),
     onTrain: vi.fn(),

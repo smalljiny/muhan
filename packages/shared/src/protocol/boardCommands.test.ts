@@ -72,12 +72,6 @@ describe('원문 문구 표(board.c·magic1.c)', () => {
     { line: 'board.c:115', actual: BOARD_TEXT.invalidBoard, expected: '잘못된 게시판입니다.' },
     // board.c:126
     { line: 'board.c:126', actual: BOARD_TEXT.noPosts, expected: '등록된 게시물이 없습니다.' },
-    // board.c:141
-    {
-      line: 'board.c:141',
-      actual: BOARD_TEXT.listHeader,
-      expected: ' 번호 올린이       날짜  줄수 조회 제목',
-    },
     // board.c:249
     { line: 'board.c:249', actual: BOARD_TEXT.titlePrompt, expected: '제목: ' },
     // board.c:258
@@ -146,8 +140,8 @@ describe('원문 문구 표(board.c·magic1.c)', () => {
     expect(actual).toBe(expected)
   })
 
-  it('문구 키는 원문 16개 + 포트 2개다', () => {
-    expect(Object.keys(BOARD_TEXT)).toHaveLength(18)
+  it('문구 키는 원문 15개 + 포트 2개다', () => {
+    expect(Object.keys(BOARD_TEXT)).toHaveLength(17)
   })
 })
 

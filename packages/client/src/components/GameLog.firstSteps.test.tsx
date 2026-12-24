@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import { StrictMode } from 'react'
 import type { ServerEvent } from 'shared/protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -117,6 +118,35 @@ describe('GameLog 안내의 자리', () => {
     fireEvent.click(screen.getByRole('button', { name: '전투' }))
     fireEvent.click(screen.getByRole('button', { name: '전체' }))
     expect(place()).toBe(1)
+  })
+
+  it('다른 탭에 있는 동안 여러 방이 왔으면 `전체`로 돌아올 때 가장 최근 방의 뒤에 놓인다', () => {
+    const firstSteps = shown()
+    const { rerender } = render(<GameLog events={[]} firstSteps={firstSteps} />)
+    fireEvent.click(screen.getByRole('button', { name: '대화' }))
+    const events = [at(0, PLAZA), at(1, ALLEY), at(2, WAITING)]
+    rerender(<GameLog events={events} firstSteps={firstSteps} />)
+
+    fireEvent.click(screen.getByRole('button', { name: '전체' }))
+
+    expect(place()).toBe(2)
+  })
+
+  it('StrictMode에서도 처음 본 방의 바로 뒤에 하나만 있고, 다른 방이 와도 그대로다', () => {
+    const firstSteps = shown()
+    const allSteps = () => screen.getAllByRole('region', { name: '처음 오셨나요?' })
+    const events = [at(0, WAITING), at(1, PLAZA)]
+    const { rerender } = render(<GameLog events={events.slice(0, 1)} firstSteps={firstSteps} />, {
+      wrapper: StrictMode,
+    })
+
+    rerender(<GameLog events={events} firstSteps={firstSteps} />)
+    expect(allSteps()).toHaveLength(1)
+    expect(place()).toBe(2)
+
+    rerender(<GameLog events={[...events, at(2, ALLEY)]} firstSteps={firstSteps} />)
+    expect(allSteps()).toHaveLength(1)
+    expect(place()).toBe(2)
   })
 
   it('처음 온 방이 상한으로 빠지면 다른 방이 있어도 첫 항목이다', () => {

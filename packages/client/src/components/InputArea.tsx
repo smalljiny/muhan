@@ -322,8 +322,10 @@ export function InputArea({
   const runFromBar = (command: string, byPointer: boolean, at: number): void => {
     if (!isRapidTap(at)) presses.run(command, byPointer)
   }
-  const castFromBar = (spell: string, target: CastTarget, at: number): void => {
-    if (!isRapidTap(at)) actions.cast(spell, target)
+  const castFromBar = (spell: string, target: CastTarget, at: number): boolean => {
+    if (isRapidTap(at)) return false
+    actions.cast(spell, target)
+    return true
   }
   // `도망`처럼 늘 있는 버튼은 명령 대기열을 거치지 않아 여기서 물린다.
   const dismissing = (send: () => void) => () => {
