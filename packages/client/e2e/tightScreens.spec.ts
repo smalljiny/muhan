@@ -4,6 +4,7 @@ import type { ServerEvent } from 'shared/protocol'
 import { makeItemView, inventorySnapshotEvent } from '../src/test/inventoryFixtures.testutil'
 import { makeRoom, roomEvent } from '../src/test/roomFixtures.testutil'
 import { makeStats, statsEvent } from '../src/test/statsFixtures.testutil'
+import { linesOf, measureBanner } from './bannerLines'
 import { brokenText } from './brokenText'
 import { serveGame } from './fakeGameServer'
 
@@ -83,57 +84,6 @@ async function showError(page: Page, viewport: Viewport, error: ServerEvent, siz
   const banner = page.getByRole('alert')
   await expect(banner).toBeVisible()
   return { banner, dismiss: banner.getByRole('button', { name: '닫기' }) }
-}
-
-/** 배너의 안쪽 양 끝, `닫기`의 양 끝, `닫기`를 뺀 글자들. 글자는 문서 순서다. */
-function measureBanner(banner: Locator) {
-  return banner.evaluate((it) => {
-    const style = getComputedStyle(it)
-    const button = it.querySelector('button')
-    if (button === null) throw new Error('`닫기`가 없다')
-    const letters: { char: string; left: number; right: number; top: number; bottom: number }[] = []
-    const walker = document.createTreeWalker(it, NodeFilter.SHOW_TEXT)
-    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-      if (button.contains(node)) continue
-      for (const [index, char] of [...(node.textContent ?? '')].entries()) {
-        const range = document.createRange()
-        range.setStart(node, index)
-        range.setEnd(node, index + 1)
-        const { left, right, top, bottom } = range.getBoundingClientRect()
-        letters.push({ char, left, right, top, bottom })
-      }
-    }
-    const edge = it.getBoundingClientRect().left + it.clientLeft
-    const { left, right } = button.getBoundingClientRect()
-    return {
-      left: edge + parseFloat(style.paddingLeft),
-      right: edge + it.clientWidth - parseFloat(style.paddingRight),
-      gap: parseFloat(style.columnGap),
-      space: parseFloat(style.fontSize) / 2,
-      dismiss: { left, right },
-      letters,
-    }
-  })
-}
-
-type Letter = Awaited<ReturnType<typeof measureBanner>>['letters'][number]
-
-/** 글자를 화면의 줄로 묶는다. wordRight는 줄의 첫 낱말이 끝나는 곳이다. */
-function linesOf(letters: readonly Letter[]) {
-  const lines: { text: string; top: number; left: number; right: number; wordRight: number }[] = []
-  for (const { char, top, left, right } of letters) {
-    const line = lines.at(-1)
-    if (char.trim() === '') {
-      if (line !== undefined) line.text += ' '
-    } else if (line === undefined || Math.abs(line.top - top) >= 1) {
-      lines.push({ text: char, top, left, right, wordRight: right })
-    } else {
-      line.text += char
-      line.right = right
-      if (!line.text.includes(' ')) line.wordRight = right
-    }
-  }
-  return lines.map((line) => ({ ...line, text: line.text.trim() }))
 }
 
 for (const width of [320, 360, 390]) {
@@ -319,6 +269,21 @@ for (const width of COMPOSE_WIDTHS) {
     })
   }
 }
+
+test('320×450, 더 크게: 배너가 뜬 채 까닭이 사라져 두 줄 제목이 돌아와도 쓰는 줄이 보인다', async ({
+  page,
+}) => {
+  const { send } = await enter(page, { width: 320, height: 450 }, 'larger')
+  send(LONG_MAIL)
+  await expect(composeOf(page).body).toBeFocused()
+  send(LONG_GUIDANCE)
+  await expect(page.getByRole('alert')).toBeVisible()
+  await page.keyboard.type('안')
+  await page.keyboard.press('Backspace')
+  await expectLineShown(page, NO_TEXT)
+  await page.keyboard.type('안')
+  await expectLineShown(page, '')
+})
 
 for (const [name, viewport, size] of [
   ['320×450, 보통', { width: 320, height: 450 }, 'normal'],

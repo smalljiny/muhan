@@ -91,7 +91,7 @@ function revealBody(body: HTMLTextAreaElement): void {
   body.scrollIntoView({ block: 'nearest' })
 }
 
-/** 칸을 담고 세로로 스크롤하는 영역. 넓은 화면에는 없다. */
+/** 칸을 담고 세로로 스크롤하는 영역. 넓은 화면에는 없어, 거기서 연 칸은 창을 좁혀도 크기를 지켜보지 않는다. */
 function scrollAreaOf(body: Element): Element | null {
   for (let it = body.parentElement; it !== null; it = it.parentElement) {
     if (getComputedStyle(it).overflowY === 'auto') return it
@@ -100,13 +100,13 @@ function scrollAreaOf(body: Element): Element | null {
 }
 
 /**
- * 쓰는 동안 자리가 바뀌어도 다음 글자를 칠 때까지 글 칸이 버튼 뒤에 가려 있지 않게 한다. 까닭이 두 줄이 되면 글 칸이
- * 내려가고, 화면 키보드가 올라오거나 오류 배너가 뜨면 영역이 줄어든다.
+ * 쓰는 동안 자리가 바뀌어도 다음 글자를 칠 때까지 글 칸이 버튼 뒤에 가려 있지 않게 한다. 까닭이 두 줄이 되거나, 까닭이
+ * 사라져 두 줄 제목이 돌아오면 글 칸이 내려가고, 화면 키보드가 올라오거나 오류 배너가 뜨면 영역이 줄어든다.
  */
 function useBodyShown(bodyRef: RefObject<HTMLTextAreaElement | null>, reason: string | null): void {
   useLayoutEffect(() => {
     const body = bodyRef.current
-    if (reason !== null && body !== null && body === document.activeElement) revealBody(body)
+    if (body !== null && body === document.activeElement) revealBody(body)
   }, [bodyRef, reason])
 
   useLayoutEffect(() => {

@@ -502,6 +502,7 @@ describe('ComposeBox 스크린 리더', () => {
 // 빠듯한 화면은 CSS가 칸을 격자로 바꾼다. jsdom에는 그 CSS가 없어 직접 격자로 둔다.
 describe('ComposeBox 가려진 글 칸', () => {
   const scrollIntoView = vi.fn()
+  const areas: Element[] = []
 
   beforeEach(() => {
     Object.defineProperty(Element.prototype, 'scrollIntoView', {
@@ -513,6 +514,8 @@ describe('ComposeBox 가려진 글 칸', () => {
   afterEach(() => {
     Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
     scrollIntoView.mockClear()
+    vi.unstubAllGlobals()
+    for (const area of areas.splice(0)) area.remove()
   })
 
   const asGrid = () => {
@@ -556,6 +559,7 @@ describe('ComposeBox 가려진 글 칸', () => {
     vi.stubGlobal('ResizeObserver', FakeResizeObserver)
     const area = document.createElement('div')
     area.style.overflowY = 'auto'
+    areas.push(area)
     document.body.append(area)
     const props = { onSend: vi.fn(), onCancel: vi.fn(), onPointerClose: vi.fn(), disabled: false }
     const { unmount } = render(<ComposeBox draft={BOARD} {...props} />, { container: area })
@@ -571,8 +575,6 @@ describe('ComposeBox 가려진 글 칸', () => {
 
     unmount()
     expect(disconnect).toHaveBeenCalledOnce()
-    area.remove()
-    vi.unstubAllGlobals()
   })
 
   it('그 밖의 화면에서는 스크롤하지 않는다', () => {
