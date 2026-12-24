@@ -320,23 +320,27 @@ describe('App 버튼 줄의 구성', () => {
     emit(socket, { type: 'mail:composing', recipient: '철수' })
     expect(labels()).toEqual(['도망'])
 
-    write('다들 안녕')
+    const body = screen.getByRole('textbox', { name: '내용' })
+    await user.type(body, '다들 안녕')
     expect(labels()).toEqual(['도망'])
     expect(bar()).toHaveTextContent(/^도망$/)
 
-    write('')
-    await user.type(input(), '.{Enter}')
+    await user.type(body, '{Enter}.{Enter}')
     expect(labels()).toContain('봐')
   })
 
-  it('채운 뒤 글쓰기가 열리면 그 줄도 편지 줄로 보낸다', async () => {
+  it('채운 뒤 글쓰기가 열리면 채운 줄은 남아 있다가 칸을 닫으면 돌아오고, 그대로는 보내지 않는다', async () => {
     const { user, socket, frames } = renderInRoom()
     await user.click(button('타이'))
     emit(socket, { type: 'mail:composing', recipient: '철수' })
 
-    await user.keyboard('{Enter}')
+    expect(screen.getByRole('textbox', { name: '내용' })).toHaveValue('')
+    await user.click(screen.getByRole('button', { name: '그만두기' }))
 
-    expect(input()).toHaveValue('')
+    expect(input()).toHaveValue('타이 ')
+    expect(labels()).toContain('봐')
+    await user.type(input(), '{Enter}')
+    expect(input()).toHaveValue('타이 ')
     expect(frames()).toEqual([])
   })
 

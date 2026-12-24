@@ -8,14 +8,14 @@ import { describeMailEvent } from './describeMailEvent'
 // 편지 머리의 날짜는 ctime 형식(`Www Mmm dd hh:mm:ss yyyy`)을 Asia/Seoul로 쓴다. 원본은 ctime 끝
 // 줄바꿈을 지운다(post.c:104 `datestr[strlen(datestr)-1] = 0`).
 
-type Row = { line: string; event: ServerEvent; expected: string }
+type Row = { line: string; event: ServerEvent; expected: string | null }
 
 const ORIGINAL_ROWS: readonly Row[] = [
+  // post.c:60의 쓰기 안내는 글쓰기 칸이 대신한다.
   {
     line: 'post.c:60',
     event: { type: 'mail:composing', recipient: '철수' },
-    expected:
-      '편지 내용을 입력하십시요. 문장처음에 [.]을 치시면 편지쓰기를 종료합니다.\n각 행은 80자를 넘길 수 없습니다.',
+    expected: null,
   },
   { line: 'post.c:93', event: { type: 'mail:sent' }, expected: '편지를 보냈습니다.' },
   { line: 'post.c:189', event: { type: 'mail:deleted' }, expected: '편지가 삭제되었습니다.' },

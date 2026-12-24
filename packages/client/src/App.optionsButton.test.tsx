@@ -178,7 +178,7 @@ describe.each(WIDTHS)('App 설정 버튼 누르기: %s', (_name, width) => {
     fireEvent.click(optionsButton())
     expect(frames()).toEqual([])
 
-    await user.type(input(), '{Enter}')
+    await user.click(screen.getByRole('button', { name: '그만두기' }))
     expect(optionsButton()).toBeEnabled()
   })
 })

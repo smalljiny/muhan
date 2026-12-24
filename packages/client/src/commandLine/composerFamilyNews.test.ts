@@ -118,7 +118,7 @@ describe('composer 공지 쓰기 — 다른 단계와 섞이지 않음', () => {
     },
     {
       event: { type: 'mail:composing', recipient: '영희' },
-      expected: { kind: 'mail', recipient: '영희', lines: [] },
+      expected: { kind: 'mail', recipient: '영희' },
     },
   ])('$event.type 시작 이벤트가 쓰던 공지를 덮는다 %#', ({ event, expected }) => {
     expect(startComposer(collect(['쓰던 줄']), event)).toEqual(expected)

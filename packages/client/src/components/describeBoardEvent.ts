@@ -2,7 +2,7 @@
 // describeEvent는 위임만 한다. 원문은 legacy/muhan/src/board.c이고 문구는 shared `BOARD_TEXT`가 단일 출처다.
 // - board:listing — 0행이면 "등록된 게시물이 없습니다."(:124-129). 글이 있으면 줄 대신 표로 그리므로(logTable.ts) null이다.
 // - board:article — 늘 표로 그리므로 null이다.
-// - board:composing — 제목 프롬프트(:249). 입력란 자리표시도 같은 문구를 보인다.
+// - board:composing — 제목 프롬프트(:249)는 글쓰기 칸의 제목 칸이 대신하므로 줄을 남기지 않는다(null).
 // - board:posted(:309)·board:deleted(:448·451)·board:observed(:106·219·365) — 원문 한 줄. 관찰 문구의 `%M이`는
 //   클라이언트 관례대로 "<이름>님이"다.
 import { BOARD_TEXT, type ServerEvent } from 'shared/protocol'
@@ -16,15 +16,14 @@ const OBSERVED_TEXT: Readonly<Record<BoardObservedAction, string>> = {
   read: '게시판의 글을 읽습니다.',
 }
 
-/** 게시판 이벤트면 표시 문구를, 표로 그리는 이벤트면 null을, 그 밖이면 undefined를 돌려준다. */
+/** 게시판 이벤트면 표시 문구를, 줄을 남기지 않거나 표로 그리는 이벤트면 null을, 그 밖이면 undefined를 돌려준다. */
 export function describeBoardEvent(event: ServerEvent): string | null | undefined {
   switch (event.type) {
     case 'board:listing':
       return event.entries.length === 0 ? BOARD_TEXT.noPosts : null
     case 'board:article':
-      return null
     case 'board:composing':
-      return BOARD_TEXT.titlePrompt
+      return null
     case 'board:posted':
       return BOARD_TEXT.posted
     case 'board:deleted':

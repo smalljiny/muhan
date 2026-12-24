@@ -16,22 +16,26 @@
 - `src/transport/inventoryState.ts` — 인벤 상태 전이 순수 함수 `insertAt(inventory, item, index)`(clamp)·`removeById(inventory, id)`(일치 없으면 같은 참조)·`replaceById(inventory, item)`(같은 id 자리에서 교체, 일치 없거나 이미 같은 객체면 같은 참조)와 `InventoryState` 타입. `shared/protocol` 타입만 import한다(`wsClient.ts` 순환 회피).
 - `src/transport/optionsState.ts` — 지금의 설정(`nextOptions`)과 설정 목록을 그리는 방법(`optionsDisplayOf`)을 정하는 순수 함수(§로그 안의 표).
 - `src/transport/appendBounded.ts` — 끝에 항목을 덧붙이고 최근 `limit`건만 남긴 새 배열을 돌려주는 순수 헬퍼(입력 불변, `limit`이 1 이상 정수가 아니면 `RangeError`). `events`·`commands`·`errors` 기록과 이전 명령 목록이 함께 쓴다.
-- `src/App.tsx` — 전송 셸 최상위. `WsClient`를 마운트 동안 단일 인스턴스로 유지하고 스냅샷을 구독해 하위 컴포넌트에 데이터·콜백을 주입한다. 모든 단계에서 `Header`와 `SessionErrorBanner`를 위에 두고, 진입 뒤(entered·resumed)에는 `GameScreen`을, 그 전에는 `EntryScreen`을 렌더한다. 명령 입력란의 한 줄을 composer나 명령 대기열로 넘기고, 대기열이 받은 줄을 로그와 이전 명령에 적고(§명령 줄과 이전 명령), 채널 표시 상태(`useChannelFilter`)를 가진다(재접속 때 사라지는 `GameScreen`에 두면 저장소를 못 쓰는 브라우저에서 설정이 없어진다). 게임 소켓 URL을 `window.location`에서 파생한다(하드코딩 host 없음 — same-origin이라야 쿠키가 upgrade에 첨부된다).
+- `src/App.tsx` — 전송 셸 최상위. `WsClient`를 마운트 동안 단일 인스턴스로 유지하고 스냅샷을 구독해 하위 컴포넌트에 데이터·콜백을 주입한다. 모든 단계에서 `Header`와 `SessionErrorBanner`를 위에 두고, 진입 뒤(entered·resumed)에는 `GameScreen`을, 그 전에는 `EntryScreen`을 렌더한다. 명령 입력란의 한 줄을 composer나 명령 대기열로 넘기고, 편지와 게시글을 쓰는 동안 글쓰기 칸을 열고(§글쓰기 칸), 대기열이 받은 줄을 로그와 이전 명령에 적고(§명령 줄과 이전 명령), 채널 표시 상태(`useChannelFilter`)를 가진다(재접속 때 사라지는 `GameScreen`에 두면 저장소를 못 쓰는 브라우저에서 설정이 없어진다). 게임 소켓 URL을 `window.location`에서 파생한다(하드코딩 host 없음 — same-origin이라야 쿠키가 upgrade에 첨부된다).
 - `src/useGameActions.ts` — 화면의 조작을 `WsClient` 송신으로 잇는 콜백 묶음. `client`가 같으면 같은 객체다. 보내기에 성공하면 같은 뜻의 명령을 로그에 남긴다.
 - `src/commandLine/commandText.ts` — 버튼과 폼이 로그에 남길 명령 글을 만드는 순수 함수(§명령 줄과 이전 명령). 추천과 품목 표도 같은 함수로 글을 만든다.
 - `src/commandLine/suggestions.ts`·`suggestionTargets.ts` — 입력줄의 글, 방, 소지품으로 추천과 안내를 정하는 순수 함수와, 추천할 대상의 목록(§추천). React와 `WsClient`를 모른다.
 - `src/commandLine/commandHistory.ts`·`useCommandHistory.ts` — 이전 명령의 순수 상태와, 최근 100개의 목록을 `App`에 두는 훅.
+- `src/commandLine/composeDraft.ts` — 글쓰기 칸의 글을 와이어의 줄로 나누고, 보낼 수 없는 까닭과 끝내는 줄을 가리는 순수 함수(§글쓰기 칸).
+- `src/commandLine/composer.ts`·`composerMail.ts`·`composerBoard.ts`·`useComposer.ts` — 글쓰기와 대화의 순수 상태기계와 훅([`mail.md`](mail.md) §composer 계약).
 - `src/components/GameScreen.tsx` — 진입한 뒤의 화면. 왼쪽 `SelfPanel`(스탯·소지품·착용 장비), 가운데 `GameLog`와 `InputArea`, 오른쪽 방 칸(`RoomPanel`)의 세 칸이다. `SelfPanel`은 방 유무와 무관하게 렌더한다(진입 스냅샷은 방과 별개로 온다). 전송 `status`가 `ready`가 아니면 조작에 `disabled`를 넘긴다. 폭이 1080px 이하이면(`useNarrowViewport.ts`) 한 단이 되어 `VitalsSummary`·`ExitRow`·`PanelButtons`를 더 그리고, 양옆 패널은 `usePanelSheet.ts`와 `SidePanel.tsx`가 아래에서 하나씩 연다. 폭이 바뀌어도 로그와 입력 영역은 다시 마운트되지 않는다. 품목 표에서 고른 상품과 설정 표가 채울 말은 로그와 입력 영역이 함께 쓰므로 여기서 든다(§로그 안의 표). 배치의 기준은 [`DESIGN.md`](../../DESIGN.md)의 "화면별 배치와 모바일"이다.
-- `src/components/InputArea.tsx` — 로그 아래의 입력 영역. 추천 버튼(`SuggestionBar`), 명령 입력란(`CommandInput`), 접어 둔 `추가 입력`(`<details>`) 순서다. 입력줄의 글을 들고 있어 추천을 정하고 채운다. `추가 입력`에는 `CastForm`·`ChannelFilter`가 있고, 접혀 있어도 마운트돼 있어 쓰던 글이 남는다. 좁은 화면에서는 맨 위에 출구 줄, 맨 아래에 패널을 여는 버튼과 `설정` 버튼이 더 온다.
+- `src/components/InputArea.tsx` — 로그 아래의 입력 영역. 추천 버튼(`SuggestionBar`), 명령 입력란(`CommandInput`), 접어 둔 `추가 입력`(`<details>`) 순서다. 입력줄의 글을 들고 있어 추천을 정하고 채운다. 편지나 게시글을 쓰는 동안에는 `CommandInput` 자리에 `ComposeBox`가 온다. `추가 입력`에는 `CastForm`·`ChannelFilter`가 있고, 접혀 있어도 마운트돼 있어 쓰던 글이 남는다. 좁은 화면에서는 맨 위에 출구 줄, 맨 아래에 패널을 여는 버튼과 `설정` 버튼이 더 온다.
+- `src/components/ComposeBox.tsx` — 편지와 게시글을 쓰는 여러 줄 칸(§글쓰기 칸). 쓰는 글을 들고 있다.
 - `src/components/Header.tsx` — 로고(`<h1>`, 대체 문구 `무한대전`), 지금 있는 방의 이름, `ConnectionStatus`, `설정` 버튼. 방이 없거나 가려졌으면 이름을 보이지 않는다. 좁은 화면에서는 방 이름과 `설정` 버튼을 뺀다.
 - `src/components/useOptionsButton.ts` — `설정` 버튼을 머리글과 패널 버튼 옆 가운데 어느 쪽에 그릴지 정하고, 폭이 바뀌면 초점을 새 자리의 버튼으로 옮긴다(§설정 버튼).
 - `src/components/EntryScreen.tsx` — 진입 전 단계(연결 중·선택·생성)의 화면([`session-entry.md`](session-entry.md)).
 - `src/main.tsx` — React 마운트 엔트리(`#root`).
 - `src/components/GameLog.tsx` — 받은 이벤트와 내 명령을 순서대로 쌓는 하나뿐인 로그와 보기 탭(`role="group"`, 이름 `보기`, 단추 `전체`·`전투`·`대화`). 스크롤 칸이 `role="log"`(이름 `기록`)이고 키보드로 스크롤할 수 있게 초점을 받는다. 줄의 목록은 그 안의 `<ol>`이다. 바닥에서 40px 이내이면 새 항목을 따라 내려간다 — 바닥 거리는 클래스 컴포넌트 `GameLogScroller`의 `getSnapshotBeforeUpdate`로 커밋의 DOM 변경 직전에 재고, 스크롤은 화면에 그리는 마지막 항목의 `seq`(`lastVisibleSeq`)나 채널 표시가 바뀐 커밋에서만 한다(앞 항목 제거만 있거나 문장이 없는 이벤트만 온 커밋은 스크롤하지 않는다). 표에서 명령을 보내는 버튼을 누르면 거리와 상관없이 바로 바닥으로 내린다. 설정을 켜고 끄는 줄은 내리지 않는다. 밖에서는 `showLatest`로 `전체` 탭의 바닥을 보인다. 칸이나 내용의 크기가 달라지면 `ResizeObserver`로 바뀌기 전 거리를 견주어 바닥을 지킨다. 탭을 바꾸면 스크롤 칸을 새로 마운트해 바닥에서 시작한다. 브라우저 스크롤 앵커링이 판정과 실제 위치를 어긋나게 하지 않도록 `overflow-anchor: none`을 둔다.
-- `src/components/gameLogRows.ts` — 이벤트와 명령을 로그 항목(줄, 방 띠, 표, 명령 줄)으로 바꾸는 순수 함수 `gameLogItems(events, { tab, hidden, selfCharacterId }, commands)`. 명령 줄은 번호 순서로 끼우고 `전체` 탭에만 둔다. 채널 표시는 명령 줄을 거르지 않는다. 채널 표시(`filterEventStream`)로 먼저 거르고 고른 탭으로 다시 거른다. 방 띠의 규칙은 [`world-view.md`](world-view.md) §로그의 방 띠, 채널 표시의 규칙은 [`social-chat-ui.md`](social-chat-ui.md)가 기준이다.
+- `src/components/gameLogRows.ts` — 이벤트와 명령을 로그 항목(줄, 방 띠, 표, 명령 줄)으로 바꾸는 순수 함수 `gameLogItems(events, { tab, hidden, selfCharacterId }, commands)`. 명령 줄과 클라이언트의 알림 줄은 번호 순서로 끼우고 `전체` 탭에만 둔다. 채널 표시는 두 줄을 거르지 않는다. 채널 표시(`filterEventStream`)로 먼저 거르고 고른 탭으로 다시 거른다. 방 띠의 규칙은 [`world-view.md`](world-view.md) §로그의 방 띠, 채널 표시의 규칙은 [`social-chat-ui.md`](social-chat-ui.md)가 기준이다.
 - `src/components/logTable.ts`·`LogTableView.tsx`·`OptionsLogTable.tsx`·`LogTableParts.tsx` — 품목, 글 목록, 글, 설정의 표(§로그 안의 표). 첫째는 표에 적을 글을 정하는 순수 함수이고, 둘째와 셋째는 그것을 그리고 누른 것을 알린다. 넷째는 함께 쓰는 틀과 버튼이다.
 - `src/components/GameLogRow.tsx` — 로그 한 줄. `<li data-event-type>` 안에 분류 이름 `<span>`과 문장 `<code>`를 둔다. 이벤트 타입은 화면에 쓰지 않고 `data-event-type`에만 있다. `describeEvent`가 `null`을 돌려준 이벤트(상태 동기화 전용이거나 표로 그리는 것)는 줄을 그리지 않는다. `seq`를 키로 쓰는 `React.memo` 줄이라 새 이벤트가 덧붙어도 이미 그린 줄의 문장을 다시 계산하지 않는다. `MULTILINE_EVENT_TYPES`의 줄은 `white-space: pre-wrap`으로 줄바꿈과 정렬 공백을 보존한다. `combat:attacked` 줄에만 `data-target-instance-id`를 단다. `chat:said` 줄의 문장은 `ChatSaidLine`이 화자 이름 `<bdi><strong data-testid="chat-speaker">`과 `: 본문` 텍스트 노드로 나눠 그린다(채널은 분류 이름이 전한다) — 본문 속 `[말] 나래:` 같은 머리말 흉내가 화자 요소로 보이지 않고, `<bdi>`가 이름 속 양방향 문자의 영향을 격리한다(#237). 조각 규칙은 `chatSaidParts.ts` 하나를 `describeChatSaid`와 함께 쓰므로 문장의 textContent는 `describeEvent` 문자열과 같다.
 - `src/components/CommandRow.tsx` — 로그의 명령 줄. `<li data-command>` 안의 분류 이름 자리에 `>`(장식, `aria-hidden`)와 화면에 보이지 않는 글 `명령`을, 문장 자리에 글을 공백을 접지 않고 그린다. `React.memo` 줄이다.
+- `src/components/NoticeRow.tsx` — 서버를 거치지 않고 클라이언트가 로그에 더한 `알림` 줄(`WsClient.logNotice`). 글쓰기를 그만둘 때 남긴다.
 - `src/components/RoomBand.tsx` — 로그의 방 띠. 방 이름과 출구를 띠로, 설명을 그 아래에 그린다. 지금 있는 방의 띠에 `aria-current="location"`을 단다.
 - `src/components/logCategory.ts` — 줄의 분류를 정하는 순수 함수 `logCategoryOf(event, selfCharacterId)`. 분류는 이름(`처치`·`피격`·`회복`·`주문`·`공격`, 채팅 채널의 라벨, `물건`·`이동`·`알림`), 보이는 탭, 색 묶음(`tone`)이다. 채팅은 `streamChannelOf`, 전투는 `isCombatLogEvent`가 가리고, 전투 줄은 처치 → 피격 → 회복 → 주문 → 공격 순서로 처음 맞는 이름을 쓴다. 나를 노린 선공과 나를 향한 공격은 빗나가도 피격이다. 몬스터 대화(`talk:replied`·`talk:observed`)는 `action`으로 이름을 정한다([`monster-talk.md`](monster-talk.md) §와이어). 나머지 타입의 묶음 표 `LOG_GROUP`은 이벤트 타입 전체를 키로 요구해 타입이 늘면 컴파일되지 않는다. 분류마다 쓰는 색은 [`DESIGN.md`](../../DESIGN.md)의 "로그 한 줄"이 기준이다.
 - `src/components/describeEvent.ts` — 행 표시 문자열을 만드는 순수 함수. `world:room`은 `<방 이름> (#<roomId>)` 한 줄로 요약하고(로그는 보이는 방을 방 띠로 그리므로 이 문자열을 쓰지 않는다. 가려진 방(`obscured`)은 이름과 번호 대신 `obscuredRoomText.ts`의 어둠·실명 문구로, `dark`면 한 줄, `blind`면 두 줄이고 로그가 줄로 그린다), `combat:round`는 `<몬스터> · 받은 결과[ · 경험치 <N> 흡수당함] · 반격 결과[ · 처치][ · 사망]` 한 줄로(흡수 조각은 `expDrained`가 `null`이 아니면 0이어도 붙는다), `combat:drainObserved`는 `<몬스터>이/가 <표적>의 경험치를 갉아먹습니다!` 한 줄로(두 흡수 문구는 `describeExpDrain.ts`가 만든다), `combat:observed`는 `<공격자> → <대상> · 피해 N[ 치명]|빗나감[ · 무기 떨굼][ · 처치]` 한 줄로 요약하며(방 상태는 고치지 않는다), `item:gotGold`는 `당신은 <이름>을/를 줍습니다. 당신은 이제 <gold>냥을 갖고 있습니다.`, `item:observed`는 `<행위자>이/가 <이름>을/를 줍습니다.` 한 줄로 요약하고(조사는 아래 [이름 뒤 조사](#이름-뒤-조사)를 따른다. 방 목록은 이어지는 `world:room`이 교체한다), `item:got`은 `당신은 <이름>을/를 줍습니다.`로 요약한다. `chat:said`는 채널과 관계없이 `<speakerName>: <text>` 한 줄로 요약한다(채널은 분류 이름이 전한다. 본인 발화도 같은 형태다. 단 `speakerName`이 `null`이면 — 투명한 화자를 은둔감지(PDINVI) 없이 듣는 수신자의 say·yell·pose — 화자 자리만 `누군가`로 바꿔 `누군가: <text>`로 그린다, #259). `inventory:snapshot`은 `reason:'list'`일 때만 `소지품: A, B 2개.` 한 줄로 표시한다 — 착용하지 않은 아이템만 남긴 뒤 이웃한 같은 이름을 공용 모듈 `groupAdjacentNames.ts`의 `formatNameList`로 `이름 N개`(N≥2)로 묶어 쉼표로 나열하고, 없으면 `소지품: 없음.`이다(adjustment는 받지 않으므로 이름이 같으면 묶인다). `reason:'entry'`는 `null`(로그 행 없음, 진입 상태 동기화 전용)이다. 착용 계열 이벤트(`item:equipped`·`item:unequipped`·`item:burned`·`item:bounced`·착용 계열 `item:observed`)와 `inventory:snapshot{reason:'equipment'}`는 `describeEquipEvent.ts`에 위임하고(착용 계열 `item:observed`는 `describeItemEvent`가 `describeEquipObserved`로 넘긴다), `inventory:updated`는 `null`(로그 줄 없음, 상태 갱신 전용)이다. `combat:attacked`는 `당신 → <대상> · 피해 N[ 치명]|빗나감[ · 무기 떨굼][ · 실수][ · 처치]` 한 줄로 요약한다(결과·무기 떨굼 문구는 `combat:observed`와 같은 함수를 쓰고, top-level `fumble`이면 `실수`). `progress:trained`는 `[수련] 레벨 <level>[ (+<levelsGained>)][ · 무적|초인]` 한 줄로 요약한다(`levelsGained`가 0이면 괄호 생략, `prestige`가 `invincible`이면 `무적`, `caretaker`면 `초인`). `character:stats`는 `null`(로그 줄 없음, 값은 `StatsPanel`이 보인다)이다. 시스템·세션·입퇴장 이벤트는 `describeSystemEvent.ts`에 위임한다 — `world:presence`는 `announce`일 때만 입퇴장 문장, `error`는 서버의 `message`, `debug:echo:result`는 `해석하지 못한 명령: <text>`이고, `system:hello`·`system:reload`·`session:*` 진입 이벤트·`inventory:added`는 `null`이다. 반환 타입은 `string | null`이고 모든 이벤트 타입에 문구나 `null`이 있다. 원시 JSON은 서버가 보내지 않는 조합(발광 버프를 남에게 거는 것 등)에만 남아 있다.
@@ -58,6 +62,7 @@
 - `e2e/layout.spec.ts` — 넓은 화면과 좁은 화면의 배치 검증. 가로 넘침, 명령 입력란의 위치, 외부 요청 0건, 패널을 열고 닫을 때의 초점을 본다.
 - `e2e/suggestions.spec.ts` — 방의 대상 이름을 눌러 `봐`까지 이어 가면 명령 줄과 결과 줄이 보이는지, 390px 폭에서 버튼 줄이 한 줄인지 본다. 1번 방에서 `밑`으로 가면 있는 1001번 방의 `계석치무`를 쓴다.
 - `e2e/logTables.spec.ts` — 띄어쓰기 없는 긴 글이 있어도 표가 가로로 넘치지 않는지, 좁은 화면에서 버튼이 44px 이상인지, 품목의 줄과 `사`로 사는 프레임이 나가는지 본다. 게임 소켓을 `page.routeWebSocket`으로 가짜 서버에 이어, 다른 스펙과 달리 compose 스택과 dev 로그인이 필요 없다.
+- `e2e/composeBox.spec.ts` — 화면 크기마다 글쓰기 칸의 버튼이 화면 안에 남는지, 실제 Enter와 `.`으로 한 번만 보내는지, 막은 곳에 초점이 가지 않는지, 좁은 화면의 열린 패널이 닫히는지 본다. `logTables.spec.ts`처럼 가짜 서버를 쓴다.
 - `e2e/stackReset.ts` — `attack.spec.ts`와 `suggestions.spec.ts`가 `beforeAll`에서 부르는 출발 상태 초기화. compose 스택을 재생성하고 서버가 응답할 때까지 기다린다(§G4).
 
 ### 서버 dev 연결 (`packages/server/src/auth`, `config/env.ts`, `app.ts`, `index.ts`)
@@ -121,7 +126,8 @@ Vite 프록시(`vite.config.ts`)는 CSWSH를 브라우저 실제 Origin으로 �
 - 입력줄에서 친 것은 로컬에서 거부하거나 해석하지 못해도 남긴다. 줄임말 조각이 도는 동안 친 줄은 차례를 기다리다 글쓰기 시작이나 연결 끊김으로 버려져도 남는다.
 - 친 글을 가리지 않는다. 서버로 보내지 않는 `암호`에 붙여 친 글도 로그와 이전 명령에 보인다. 저장소에는 쓰지 않으므로 새로 고치면 사라진다.
 - 로그와 이전 명령은 이벤트 기록처럼 재접속으로 비우지 않는다. 같은 탭에서 다른 캐릭터로 들어가도 남는다.
-- 줄임말이 펼친 조각, 글쓰기 절차(composer: 편지, 게시글, 대장간, 직업 변경, 투표, 패거리)로 가는 줄, 미연결이라 받지 않은 줄, 빈 줄(공백뿐인 줄 포함), 클라이언트가 스스로 보내는 명령(`alias:list` 등)은 남기지 않는다.
+- 편지나 게시글을 그만두면 명령 줄이 아니라 `알림` 줄을 남긴다. 번호와 상한은 명령 줄과 같고, 이전 명령에는 넣지 않는다.
+- 줄임말이 펼친 조각, 글쓰기 칸의 글, 이어서 묻는 대화(composer: 대장간, 직업 변경, 투표, 패거리)로 가는 줄, 미연결이라 받지 않은 줄, 빈 줄(공백뿐인 줄 포함), 클라이언트가 스스로 보내는 명령(`alias:list` 등)은 남기지 않는다.
 
 **버튼의 글** — 패널의 버튼과 폼은 id로 보내고, 이 글은 로그에만 쓴다. 추천과 표의 버튼, `설정` 버튼은 글을 그대로 보내므로 이 표와 상관없이 입력줄의 규칙을 따른다(§추천, §로그 안의 표, §설정 버튼).
 
@@ -150,7 +156,7 @@ Vite 프록시(`vite.config.ts`)는 CSWSH를 브라우저 실제 Origin으로 �
 - 위쪽 방향키는 하나 이전, 아래쪽은 하나 다음이고, 가장 최근 명령에서 아래쪽을 누르면 쓰던 글이 돌아온다. 불러온 글을 고치거나 보내거나 비우면 자리는 처음으로 돌아간다. 커서는 글 끝에 두고, 가장 오래된 명령에서 위쪽을 더 눌러도 옮기지 않는다.
 - Esc는 입력을 비운다. 비어 있으면 이벤트를 막지 않는다.
 - 조합 중(`isComposing` 또는 `keyCode` 229)이거나 보조 키와 함께 누른 키는 처리하지 않는다. Enter는 브라우저의 폼 제출에 맡긴다.
-- 글쓰기 중에는 방향키로 이전 명령을 부르지 않고, Esc는 지금 줄만 비운다.
+- 한 줄씩 받는 대화 중에는 방향키로 이전 명령을 부르지 않고, Esc는 지금 줄만 비운다. 글쓰기 칸에는 두 단축키가 없다.
 - 브라우저의 제안 목록이 방향키를 가로채지 않게 입력란의 자동 완성을 끈다.
 
 ### 추천
@@ -289,8 +295,7 @@ Vite 프록시(`vite.config.ts`)는 CSWSH를 브라우저 실제 Origin으로 �
 - 지금 방의 표인지는 누를 때 본다. 방을 옮기는 줄임말의 나머지가 대기열에 남아 있거나 이동의 결과가 오기 전에 누르면, 보낸 글이 옮긴 방에서 풀린다. `써`면 그 방의 게시판에 쓰게 된다.
 - 로그는 최근 200건만 남긴다. 앞선 글 목록이 빠지면 이미 그린 글의 다음 글 버튼도 사라진다.
 - 표를 많이 쌓으면 무겁다. 로그 200건이 모두 100줄짜리 글 목록이면 줄이 2만 개다. 글자를 칠 때는 다시 그리지 않지만, 탭을 바꾸거나 글쓰기를 시작하고 끝낼 때와 연결이 끊길 때는 모두 다시 그린다. 브라우저에서 걸리는 시간은 재지 않았다.
-- `써`를 눌러도 초점이 입력란으로 가지 않는다. 글을 쓰려면 입력란으로 옮겨야 한다.
-- 상품을 고른 채 글쓰기를 시작하면 채운 부름말이 입력줄에 남고, Enter를 누르면 글의 한 줄로 들어간다. 이름 버튼과 같다.
+- 상품을 고른 채 한 줄씩 받는 대화를 시작하면 채운 부름말이 입력줄에 남고, Enter를 누르면 대화의 답으로 들어간다. 이름 버튼과 같다. 편지와 게시글은 칸이 따로라 섞이지 않고, 칸을 닫으면 채운 글이 돌아온다.
 - 같은 캐릭터로 재개하면 설정을 다시 받지 않는다. 끊긴 사이에 바뀐 값은 `설정`을 다시 치거나 줄을 눌러 결과를 받을 때까지 옛 값으로 보이고, 이때 켜고 끄는 줄을 누르면 보이는 것과 반대로 바뀔 수 있다.
 
 ### 설정 버튼
@@ -301,6 +306,46 @@ Vite 프록시(`vite.config.ts`)는 CSWSH를 브라우저 실제 Origin으로 �
 - 좁은 화면에서 열려 있는 패널을 닫는다. 누른 버튼에 초점을 주지 않는 브라우저가 있어 초점과 상관없이 닫는다.
 - 미연결이거나 글쓰기 중이면 못 쓴다. 이어서 누른 클릭과 되풀이되는 Enter는 보내지 않는다.
 - 초점이 있는 채로 폭이 바뀌면 새 자리의 버튼으로 초점을 옮긴다. 못 쓰게 된 뒤에는 옮기지 않는다.
+
+### 글쓰기 칸
+
+편지와 게시글은 명령 입력란의 자리에 열리는 여러 줄 칸에서 쓴다. 모양의 기준은 [`DESIGN.md`](../../DESIGN.md)의 "글쓰기 칸"이고, 여닫는 상태는 [`mail.md`](mail.md) §composer 계약이 맡는다. 대장간, 직업전환, 투표, 패거리는 입력란에서 한 줄씩 받고 아래의 규칙이 걸리지 않는다.
+
+**글을 줄로 나누기** — `draftLines`가 아래 순서로 나눈다. 보이는 줄 수, 보낼 수 있는지의 판정, 보내는 줄이 모두 이 결과다.
+
+1. 줄바꿈으로 나누고 줄마다 본문 금지 문자를 지운다. 탭도 지워진다.
+2. 바이트 상한(편지 79, 게시글 255)을 넘는 줄은 글자 경계에서 다음 줄로 나눈다. 낱말의 경계는 따지지 않는다. 이모지처럼 묶인 글자는 가르지 않고, 묶음 하나가 상한보다 길 때만 코드 포인트로 가른다.
+3. 끝의 빈 줄은 뺀다. 처음과 가운데의 빈 줄, 줄 앞뒤의 공백은 남긴다.
+
+**보내기** — 아래의 때에는 보내는 버튼을 못 쓴다. 글을 쓰기 시작한 뒤면 까닭을 안내 자리에 보이고, 여럿이면 위의 것을 보인다. 상한을 넘은 글을 막거나 지우지는 않는다.
+
+| 때 | 까닭 |
+|---|---|
+| 줄 수가 상한을 넘음 | `40줄까지 쓸 수 있습니다.` / `100줄까지 쓸 수 있습니다.` |
+| 제목이 40바이트를 넘음 | `제목은 한글로 20자까지 쓸 수 있습니다.` |
+| 제목이 빔(금지 문자와 공백뿐인 것 포함) | `제목을 써야 합니다.` |
+| 글이 빔 | `내용을 써야 합니다.` |
+
+- 미연결이면 버튼으로도 `.`으로도 보내지 않는다.
+- 글의 마지막 줄이 `.` 하나일 때 그 끝에 줄바꿈 하나가 더해지면 그 줄을 뺀 글을 보낸다. 보낼 수 없는 글이면 `.`을 남기고 까닭을 보인다. 글을 고치면 다시 판정한다.
+- 게시글은 마지막 줄이 `!!` 하나일 때 같은 방법으로 그만둔다. 편지의 `!!`는 본문이다.
+- 끝내는 것은 키가 아니라 글의 변화로 가린다. 한글 조합을 끝내는 Enter로는 보내지 않고, Enter 키를 알리지 않는 휴대폰 키보드에서도 된다. 붙여 넣은 글과, 실행 취소나 다시 실행으로 되살아난 줄바꿈은 끝내지 않는다.
+
+**그만두기** — `그만두기`를 누르면 다시 묻지 않고 글을 버리며, 로그에 `편지 쓰기를 그만두었습니다.`나 `게시물 작성을 취소합니다.`를 `알림` 줄로 남긴다. Esc로는 그만두지 않는다.
+
+**쓰는 동안의 화면**
+
+- 옆 패널, `추가 입력`, 좁은 화면의 출구 줄과 패널을 여는 버튼은 `inert`다. 좁은 화면의 열린 패널은 닫는다. 펼쳐 둔 `추가 입력`의 폼은 감추고 값은 남긴다. 로그와 탭, 연결 상태, 오류 배너, `도망`은 그대로 쓴다.
+- 칸이 열리면 편지는 글 칸에, 게시글은 제목 칸에 초점을 둔다. 제목 칸에서 Enter를 누르면 글 칸으로 간다.
+- 입력줄에 치던 글은 칸을 닫으면 돌아온다. 닫히면 입력줄에 초점을 두되, 좁은 화면에서 손가락으로 버튼을 눌러 닫았으면 옮기지 않는다.
+- 칸을 닫은 Enter를 누르고 있거나 이어서 클릭해도 돌아온 입력줄의 글은 나가지 않는다.
+- 칸은 제목으로 이름을 갖는 `<section>`이다. 줄 수는 바뀔 때마다 읽지 않고, 보낼 수 없는 까닭은 `role="status"`로 읽는다.
+
+알려진 한계:
+
+- 보낸 뒤 서버가 거부했거나 쓰는 중에 연결이 끊기면 글을 되살리지 않는다(#62).
+- 보낼 수 없어 남은 `.` 줄은 본문이다. 글을 고친 뒤 버튼으로 보내면 `.`도 함께 간다.
+- 폭 390px, 높이 450px쯤의 화면에서 세 줄짜리 오류 배너가 뜨면 이어 쓰거나 배너를 닫을 때까지 글 칸이 거의 가려진다.
 
 ### 이름 뒤 조사
 
@@ -417,7 +462,11 @@ e2e job 전체는 1분 39초~1분 52초, 같은 런의 `verify` job은 2분 3초
 | `도망`: 글을 쓰는 중에도 늘 맨 앞에 둔다(#459) | 교전 중인지를 클라이언트가 알 수 없다. 급할 때 누르는 버튼은 사라지거나 움직이지 않아야 한다 |
 | `숨어`, `수련`, `잠력격발`: 입력줄이 비었을 때의 끝에 남긴다(#459) | 빼면 있던 버튼을 잃는다. 교전 표시가 생기는 4단계에 다시 정한다 |
 | 버튼 줄: 줄을 바꾸지 않고 옆으로 스크롤한다(#459) | 글자마다 높이가 바뀌면 로그가 흔들리고 좁은 화면에서 로그가 줄어든다 |
-| 표의 범위: 편지는 표로 그리지 않는다(#459) | 글쓰기 칸과 함께 정하는 편이 낫다 |
+| 표의 범위: 편지는 표로 그리지 않는다(#459) | 받은 편지를 읽는 일이라 쓰기와 따로 병합할 수 있다 |
+| 긴 줄: 자르지 않고 나눈다(#459) | 원작은 한 줄씩 쳐서 넘친 것을 바로 알았다. 칸에서는 화면이 줄을 접어 보여, 자르면 잃은 것을 모른다 |
+| `.`과 `!!`: 그 글자만 있는 줄로 좁힌다(#459) | 원작은 첫 글자만 본다. 칸에서는 `...`로 시작하는 문장이 본문일 수 있다 |
+| 상한을 넘은 글: 막지 않고 알린다(#459) | 넘은 만큼 지우며 줄일 수 있다 |
+| 패거리 공지: 한 줄 입력을 그대로 둔다(#459) | `DESIGN.md`가 정한 칸은 편지와 게시글이다 |
 | 설정을 바꿀 때: 표를 새로 그리지 않고 바뀐 것만 한 줄로 남긴다(#459) | 누를 때마다 표가 쌓이면 로그가 밀리고 누른 버튼이 멀어진다 |
 | 설정 표의 값: 받을 때의 값으로 굳히지 않고 지금 값을 보인다(#459) | 옛 값을 보고 누르면 뒤집는 명령이라 바라는 것과 반대가 된다 |
 | 설정 목록을 그리는 방법: 그릴 때 로그를 훑지 않고 받을 때 정한다(#459) | 앞의 이벤트가 상한으로 빠지면 줄이 표로 바뀐다. 방 띠도 같은 까닭으로 앞의 방을 적어 둔다 |

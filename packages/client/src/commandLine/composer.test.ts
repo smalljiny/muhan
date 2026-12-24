@@ -1,328 +1,172 @@
-// composer 순수 상태기계 갈래 표 테스트(post-office-mail 계획 Story 8 T8.1, 스펙 §3.6·D6·D7, OQ4·OQ5).
-// 기대 문자열은 리터럴로 적는다 — 구현 상수(MAIL_TEXT)를 import해 기대값을 만들지 않는다.
+// composer 순수 상태기계 표 테스트(post-office-mail 계획 Story 8 T8.1, web-client-compose-box 스펙 §3.1·§3.5).
+// 편지는 줄을 모으지 않고 받는 사람만 들고 있다가 칸의 글을 한 번에 보낸다.
+// 기대 문자열은 리터럴로 적는다 — 구현 상수를 import해 기대값을 만들지 않는다.
 import fc from 'fast-check'
-import { clientCommandSchema, legacyByteWidth, type ServerEvent } from 'shared/protocol'
+import { clientCommandSchema, type ServerEvent } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'
+import { draftLines, draftProblem, type Draft } from './composeDraft.js'
 import {
   COMPOSER_BRANCHES,
   COMPOSER_START_TABLE,
+  cancelDraft,
   composerHint,
   composerPrompt,
   feedLine,
   resetComposer,
+  sendDraft,
   startComposer,
-  type ComposerEffect,
   type ComposerState,
 } from './composer.js'
 
-type Input =
-  { kind: 'event'; event: ServerEvent } | { kind: 'line'; line: string } | { kind: 'reset' }
+const IDLE: ComposerState = { kind: 'idle' }
 
-interface Row {
+function mail(recipient: string): ComposerState {
+  return { kind: 'mail', recipient }
+}
+
+function mailDraft(...lines: string[]): Draft {
+  return { kind: 'mail', lines }
+}
+
+const EVENT_ROWS: readonly {
   name: string
   from: ComposerState
-  input: Input
+  event: ServerEvent
   to: ComposerState
-  effects: readonly ComposerEffect[]
-  prompt: string
-}
-
-const IDLE: ComposerState = { kind: 'idle' }
-const TOO_LONG = '편지가 너무 깁니다. 줄 처음에 [.]을 치면 보냅니다.'
-
-function mail(recipient: string, lines: readonly string[]): ComposerState {
-  return { kind: 'mail', recipient, lines }
-}
-function line(text: string): Input {
-  return { kind: 'line', line: text }
-}
-function event(e: ServerEvent): Input {
-  return { kind: 'event', event: e }
-}
-function send(recipient: string, lines: readonly string[]): ComposerEffect {
-  return { kind: 'send', command: { type: 'mail:send', recipient, lines: [...lines] } }
-}
-
-const HANGUL_39 = '가'.repeat(39)
-const LINES_39 = Array.from({ length: 39 }, (_, i) => `줄${i}`)
-const LINES_40 = [...LINES_39, '줄39']
-
-const ROWS: Row[] = [
+}[] = [
   {
-    name: 'idle + mail:composing → 우편 갈래 시작',
+    name: 'idle + mail:composing → 편지 초안',
     from: IDLE,
-    input: event({ type: 'mail:composing', recipient: '철수' }),
-    to: mail('철수', []),
-    effects: [],
-    prompt: '-: ',
+    event: { type: 'mail:composing', recipient: '철수' },
+    to: mail('철수'),
   },
-  {
-    name: 'idle + mail:sent → idle 그대로',
-    from: IDLE,
-    input: event({ type: 'mail:sent' }),
-    to: IDLE,
-    effects: [],
-    prompt: '',
-  },
-  {
-    name: 'idle + mail:deleted → idle 그대로',
-    from: IDLE,
-    input: event({ type: 'mail:deleted' }),
-    to: IDLE,
-    effects: [],
-    prompt: '',
-  },
-  {
-    name: 'idle + 줄 → 받지 않음',
-    from: IDLE,
-    input: line('안녕'),
-    to: IDLE,
-    effects: [],
-    prompt: '',
-  },
-  {
-    name: 'mail + . → 송신 후 idle (post.c:91-95)',
-    from: mail('철수', ['안녕']),
-    input: line('.'),
-    to: IDLE,
-    effects: [send('철수', ['안녕'])],
-    prompt: '',
-  },
-  {
-    name: 'mail + .나머지 → 나머지 버리고 송신 (post.c:91-95)',
-    from: mail('철수', ['안녕']),
-    input: line('.나머지'),
-    to: IDLE,
-    effects: [send('철수', ['안녕'])],
-    prompt: '',
-  },
-  {
-    name: '줄 0개 + . → 빈 줄 목록 송신',
-    from: mail('철수', []),
-    input: line('.'),
-    to: IDLE,
-    effects: [send('철수', [])],
-    prompt: '',
-  },
-  {
-    name: 'mail + 안녕 → 줄 추가',
-    from: mail('철수', []),
-    input: line('안녕'),
-    to: mail('철수', ['안녕']),
-    effects: [],
-    prompt: ': ',
-  },
-  {
-    name: "mail + '' → 빈 줄 추가",
-    from: mail('철수', ['안녕']),
-    input: line(''),
-    to: mail('철수', ['안녕', '']),
-    effects: [],
-    prompt: ': ',
-  },
-  {
-    name: 'mail + 들여쓰기 → 앞뒤 공백 보존',
-    from: mail('철수', []),
-    input: line('  들여쓰기  '),
-    to: mail('철수', ['  들여쓰기  ']),
-    effects: [],
-    prompt: ': ',
-  },
-  {
-    name: "mail + ' .' → 첫 글자만 보므로 줄 추가",
-    from: mail('철수', []),
-    input: line(' .'),
-    to: mail('철수', [' .']),
-    effects: [],
-    prompt: ': ',
-  },
-  {
-    name: '정규화 — 제어문자 BEL 제거',
-    from: mail('철수', []),
-    input: line('a\u0007b'),
-    to: mail('철수', ['ab']),
-    effects: [],
-    prompt: ': ',
-  },
-  {
-    name: '정규화 — ZWSP 제거 뒤 빈 줄',
-    from: mail('철수', []),
-    input: line('\u200B'),
-    to: mail('철수', ['']),
-    effects: [],
-    prompt: ': ',
-  },
-  {
-    name: '정규화 — ZWJ 보존',
-    from: mail('철수', []),
-    input: line('a\u200Db'),
-    to: mail('철수', ['a\u200Db']),
-    effects: [],
-    prompt: ': ',
-  },
-  {
-    name: '정규화 — ASCII 80자 → 79자',
-    from: mail('철수', []),
-    input: line('x'.repeat(80)),
-    to: mail('철수', ['x'.repeat(79)]),
-    effects: [],
-    prompt: ': ',
-  },
-  {
-    name: '정규화 — 한글 40자 → 39자',
-    from: mail('철수', []),
-    input: line('가'.repeat(40)),
-    to: mail('철수', [HANGUL_39]),
-    effects: [],
-    prompt: ': ',
-  },
-  {
-    name: '정규화 — a + 한글 39자(79바이트) 그대로',
-    from: mail('철수', []),
-    input: line(`a${HANGUL_39}`),
-    to: mail('철수', [`a${HANGUL_39}`]),
-    effects: [],
-    prompt: ': ',
-  },
-  {
-    name: '상한 — 39줄 + 줄 → 40줄',
-    from: mail('철수', LINES_39),
-    input: line('줄39'),
-    to: mail('철수', LINES_40),
-    effects: [],
-    prompt: ': ',
-  },
-  {
-    name: '상한 — 40줄 + 줄 → 그대로, 너무 깁니다 안내',
-    from: mail('철수', LINES_40),
-    input: line('넘침'),
-    to: mail('철수', LINES_40),
-    effects: [{ kind: 'notice', message: TOO_LONG }],
-    prompt: ': ',
-  },
-  {
-    name: '상한 — 40줄 + . → 40줄 송신',
-    from: mail('철수', LINES_40),
-    input: line('.'),
-    to: IDLE,
-    effects: [send('철수', LINES_40)],
-    prompt: '',
-  },
+  { name: 'idle + mail:sent → 그대로', from: IDLE, event: { type: 'mail:sent' }, to: IDLE },
+  { name: 'idle + mail:deleted → 그대로', from: IDLE, event: { type: 'mail:deleted' }, to: IDLE },
   {
     name: 'mail + mail:composing → 새 시작이 덮는다',
-    from: mail('철수', ['안녕']),
-    input: event({ type: 'mail:composing', recipient: '영희' }),
-    to: mail('영희', []),
-    effects: [],
-    prompt: '-: ',
+    from: mail('철수'),
+    event: { type: 'mail:composing', recipient: '영희' },
+    to: mail('영희'),
   },
   {
     name: 'mail + mail:sent → 시작 이벤트가 아니면 그대로',
-    from: mail('철수', ['안녕']),
-    input: event({ type: 'mail:sent' }),
-    to: mail('철수', ['안녕']),
-    effects: [],
-    prompt: ': ',
-  },
-  {
-    name: 'mail + resetComposer → idle(모은 줄 버림)',
-    from: mail('철수', ['안녕', '둘째']),
-    input: { kind: 'reset' },
-    to: IDLE,
-    effects: [],
-    prompt: '',
-  },
-  {
-    name: 'idle + resetComposer → idle',
-    from: IDLE,
-    input: { kind: 'reset' },
-    to: IDLE,
-    effects: [],
-    prompt: '',
-  },
-  {
-    name: '취소 줄 없음(OQ5) — mail + !! → 줄 추가',
-    from: mail('철수', ['안녕']),
-    input: line('!!'),
-    to: mail('철수', ['안녕', '!!']),
-    effects: [],
-    prompt: ': ',
+    from: mail('철수'),
+    event: { type: 'mail:sent' },
+    to: mail('철수'),
   },
 ]
 
-function apply(from: ComposerState, input: Input) {
-  switch (input.kind) {
-    case 'event':
-      return { state: startComposer(from, input.event), effects: [], consumed: undefined }
-    case 'line':
-      return feedLine(from, input.line)
-    case 'reset':
-      return { state: resetComposer(), effects: [], consumed: undefined }
-  }
-}
+describe('composer 시작 이벤트', () => {
+  it.each(EVENT_ROWS)('$name', ({ from, event, to }) => {
+    const state = startComposer(from, event)
+    expect(state).toEqual(to)
+    if (!(event.type in COMPOSER_START_TABLE)) expect(state).toBe(from)
+  })
 
-describe('composer 갈래 표', () => {
-  it('표 행은 20개 이상이고 키 집합이 고정이다', () => {
-    expect(ROWS.length).toBeGreaterThanOrEqual(20)
-    for (const row of ROWS) {
-      expect(Object.keys(row).sort()).toEqual(['effects', 'from', 'input', 'name', 'prompt', 'to'])
+  it('resetComposer는 idle로 돌아간다', () => {
+    expect(resetComposer()).toEqual(IDLE)
+  })
+})
+
+describe('composer 편지 초안', () => {
+  it.each(['안녕', '.', '!!', ''])('한 줄 입력은 받지 않는다: %j', (line) => {
+    const state = mail('철수')
+    const step = feedLine(state, line)
+    expect(step).toEqual({ state, effects: [], consumed: false })
+    expect(step.state).toBe(state)
+  })
+
+  it('idle도 줄을 받지 않는다', () => {
+    expect(feedLine(IDLE, '안녕')).toEqual({ state: IDLE, effects: [], consumed: false })
+  })
+
+  it('자리표시와 힌트가 없다', () => {
+    for (const state of [IDLE, mail('철수')]) {
+      expect(composerPrompt(state)).toBe('')
+      expect(composerHint(state)).toBe('')
     }
   })
 
-  it.each(ROWS)('$name', ({ from, input, to, effects, prompt }) => {
-    const step = apply(from, input)
-    expect(step.state).toEqual(to)
-    expect(step.effects).toEqual(effects)
-    expect(composerPrompt(step.state)).toBe(prompt)
-    if (input.kind === 'line') expect(step.consumed).toBe(from.kind !== 'idle')
-    if (input.kind === 'event' && !(input.event.type in COMPOSER_START_TABLE)) {
-      expect(step.state).toBe(from)
+  it('보내면 받는 사람과 줄을 mail:send 하나로 내고 idle이 된다', () => {
+    expect(sendDraft(mail('철수'), mailDraft('안녕', '', '  둘째 '))).toEqual({
+      state: IDLE,
+      effects: [
+        {
+          kind: 'send',
+          command: { type: 'mail:send', recipient: '철수', lines: ['안녕', '', '  둘째 '] },
+        },
+      ],
+      consumed: true,
+    })
+  })
+
+  it.each<[string, Draft]>([
+    ['빈 글', mailDraft()],
+    ['40줄을 넘은 글', mailDraft(...Array.from({ length: 41 }, () => '줄'))],
+    ['종류가 다른 글', { kind: 'board', title: '공지', lines: ['안녕'] }],
+  ])('%s은 보내지 않고 초안을 둔다', (_name, draft) => {
+    const state = mail('철수')
+    const step = sendDraft(state, draft)
+    expect(step.state).toBe(state)
+    expect(step.effects).toEqual([])
+  })
+
+  it('그만두면 보내지 않고 로그에 남길 말만 내며 idle이 된다', () => {
+    expect(cancelDraft(mail('철수'))).toEqual({
+      state: IDLE,
+      effects: [{ kind: 'log', message: '편지 쓰기를 그만두었습니다.' }],
+      consumed: true,
+    })
+  })
+
+  it.each<[string, ComposerState]>([
+    ['idle', IDLE],
+    ['한 줄씩 받는 갈래', startComposer(IDLE, { type: 'family:composing', step: 'leave' })],
+  ])('%s에서는 보내기와 그만두기가 아무 일도 하지 않는다', (_name, state) => {
+    for (const step of [sendDraft(state, mailDraft('안녕')), cancelDraft(state)]) {
+      expect(step.state).toBe(state)
+      expect(step.effects).toEqual([])
     }
   })
 })
 
 describe('composer 표 구조', () => {
-  it('시작 표와 갈래 표의 키 집합을 고정한다(3b가 행을 더할 때 함께 고친다)', () => {
-    expect(Object.keys(COMPOSER_START_TABLE).sort()).toEqual(['board:composing', 'family:composing', 'forge:composing', 'mail:composing', 'progress:classChangeComposing', 'vote:composing'])
-    expect(Object.keys(COMPOSER_BRANCHES).sort()).toEqual(['board', 'classChange', 'family', 'forge', 'mail', 'vote'])
+  it('시작 표의 키와, 한 줄씩 받는 갈래의 키를 고정한다', () => {
+    expect(Object.keys(COMPOSER_START_TABLE).sort()).toEqual([
+      'board:composing',
+      'family:composing',
+      'forge:composing',
+      'mail:composing',
+      'progress:classChangeComposing',
+      'vote:composing',
+    ])
+    expect(Object.keys(COMPOSER_BRANCHES).sort()).toEqual([
+      'classChange',
+      'family',
+      'forge',
+      'vote',
+    ])
   })
 })
 
-describe('composerHint', () => {
-  it('idle은 빈 힌트', () => {
-    expect(composerHint(IDLE)).toBe('')
-  })
-  it('우편 갈래는 받는 사람과 줄 수를 보인다', () => {
-    expect(composerHint(mail('철수', []))).toBe('철수에게 편지를 쓰는 중 (0/40줄)')
-    expect(composerHint(mail('영희', LINES_40))).toBe('영희에게 편지를 쓰는 중 (40/40줄)')
-  })
-})
-
-describe('composer 속성', () => {
-  const lineArb = fc.oneof(
-    fc.string({ maxLength: 120 }),
-    fc.string({ unit: 'grapheme', maxLength: 60 }),
-    fc.constantFrom('', ' ', '가'.repeat(50), '\u0007\u200B\u200D', '!!', ' .'),
-  )
-
-  it('임의 줄을 넣고 .로 끝내면 송신 명령이 스키마를 통과하고 상한을 지킨다', () => {
+describe('composer 편지 속성', () => {
+  it('임의의 글은 보낼 수 없거나, 스키마를 통과하는 명령 하나가 된다', () => {
+    const lineArb = fc.oneof(
+      fc.string({ unit: 'grapheme', maxLength: 90 }),
+      fc.constantFrom('', ' ', '가'.repeat(50), '\u0007\u200B\u200D', '!!', '.'),
+    )
     fc.assert(
-      fc.property(fc.array(lineArb, { maxLength: 60 }), (inputs) => {
-        let state = startComposer(resetComposer(), { type: 'mail:composing', recipient: '철수' })
-        for (const text of inputs) {
-          // 이 속성은 '.'으로 시작하는 줄을 본문으로 넣지 않는다 — 확정 줄은 마지막에만 친다.
-          if (text.startsWith('.')) continue
-          state = feedLine(state, text).state
+      fc.property(fc.array(lineArb, { maxLength: 45 }), (texts) => {
+        const draft: Draft = { kind: 'mail', lines: draftLines('mail', texts.join('\n')) }
+        const { effects } = sendDraft(mail('철수'), draft)
+        if (draftProblem(draft) !== null) {
+          expect(effects).toEqual([])
+          return
         }
-        const step = feedLine(state, '.')
-        expect(step.state).toEqual(IDLE)
-        expect(step.effects).toHaveLength(1)
-        const effect = step.effects[0]
+        expect(effects).toHaveLength(1)
+        const effect = effects[0]
         if (effect?.kind !== 'send') throw new Error('send effect expected')
         expect(clientCommandSchema.safeParse(effect.command).success).toBe(true)
-        if (effect.command.type !== 'mail:send') throw new Error('mail:send expected')
-        expect(effect.command.lines.length).toBeLessThanOrEqual(40)
-        for (const l of effect.command.lines) expect(legacyByteWidth(l)).toBeLessThanOrEqual(79)
       }),
     )
   })

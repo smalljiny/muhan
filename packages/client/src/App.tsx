@@ -80,12 +80,13 @@ export function App({ socketFactory }: AppProps = {}) {
     },
     [client, remember],
   )
-  // 편지 쓰기 composer(post-office-mail OQ6) — 쓰기 허락 이벤트로 열리고, 연결·단계·캐릭터가 바뀌면 버린다.
+  // 글쓰기와 대화의 composer(post-office-mail OQ6) — 쓰기 허락 이벤트로 열리고, 연결·단계·캐릭터가 바뀌면 버린다.
   const composer = useComposer({
     events: snapshot.events,
     resetKey: `${snapshot.status}|${snapshot.session.phase}|${snapshot.session.characterId ?? ''}`,
     send: (command) => client.send(command),
     notice: (message) => client.rejectLocally(message),
+    log: (message) => client.logNotice(message),
   })
   const { phase, lastError } = snapshot.session
   const entered = phase === 'entered' || phase === 'resumed'
@@ -134,6 +135,11 @@ export function App({ socketFactory }: AppProps = {}) {
             allowEmpty: composer.active,
             composing: composer.active,
             hint: composer.hint,
+            compose: composer.draft && {
+              draft: composer.draft,
+              onSend: composer.sendDraft,
+              onCancel: composer.cancelDraft,
+            },
             history: composer.active ? undefined : history,
           }}
           channelFilter={channelFilter}

@@ -10,7 +10,7 @@
 // - 표마다 지금 방에서 받은 것인지 적는다. 다른 방의 표는 듣지 않는다(docs/specs/transport-shell.md 「로그 안의 표」).
 //   띠처럼 거르지 않은 이벤트로 정하고, 가려진 방도 번호로 견준다.
 //   설정은 방에 붙어 있지 않아 늘 듣고, 가장 최근 표도 방과 상관없이 정한다.
-// - 명령 줄은 번호 순서로 끼우고 전체 탭에만 둔다. 채널 표시는 명령 줄을 거르지 않는다.
+// - 명령 줄과 클라이언트의 알림 줄은 번호 순서로 끼우고 전체 탭에만 둔다. 채널 표시는 이 줄들을 거르지 않는다.
 // - 자동 스크롤은 화면에 그리는 마지막 항목의 번호(lastVisibleSeq)를 따른다.
 import type { ServerEvent } from 'shared/protocol'
 
@@ -32,6 +32,8 @@ export type GameLogItem =
       readonly text?: string
     }
   | { readonly kind: 'command'; readonly seq: number; readonly text: string }
+  /** 클라이언트가 더한 알림. */
+  | { readonly kind: 'notice'; readonly seq: number; readonly text: string }
   | {
       readonly kind: 'band'
       readonly seq: number
@@ -140,12 +142,14 @@ function latestTableSeqs(events: readonly LoggedEvent[]): ReadonlySet<number> {
   return new Set(seqs.values())
 }
 
-/** 명령을 번호 순서로 끼운다. 이벤트와 명령의 번호는 겹치지 않는다. */
+/** 명령과 클라이언트의 알림을 번호 순서로 끼운다. 이벤트와 명령의 번호는 겹치지 않는다. */
 function withCommands(
   items: readonly GameLogItem[],
   commands: readonly LoggedCommand[],
 ): readonly GameLogItem[] {
-  const rows = commands.map(({ seq, text }): GameLogItem => ({ kind: 'command', seq, text }))
+  const rows = commands.map(({ seq, text, notice }): GameLogItem =>
+    notice ? { kind: 'notice', seq, text } : { kind: 'command', seq, text },
+  )
   return [...items, ...rows].sort((a, b) => a.seq - b.seq)
 }
 

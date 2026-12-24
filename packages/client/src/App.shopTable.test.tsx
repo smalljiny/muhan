@@ -237,7 +237,7 @@ describe('App 고른 상품 풀기', () => {
 })
 
 describe('App 품목의 줄을 못 쓰는 때', () => {
-  it('글을 쓰는 동안에는 줄을 못 쓰고 `도망`만 보이며, 줄을 보내면 고른 것이 풀린다', async () => {
+  it('글을 쓰는 동안에는 줄을 못 쓰고 `도망`만 보이며, 칸을 닫으면 고른 것과 채운 줄이 돌아온다', async () => {
     const { user, socket } = renderAtShop()
     await user.click(row('단검'))
 
@@ -246,9 +246,10 @@ describe('App 품목의 줄을 못 쓰는 때', () => {
     for (const name of ['단검', '긴 칼', '긴 창']) expect(row(name)).toBeDisabled()
     expect(labels()).toEqual(['도망'])
 
-    await user.click(input())
-    await user.keyboard('{Enter}')
-    expect(pressedRows()).toEqual([])
+    await user.click(screen.getByRole('button', { name: '그만두기' }))
+    expect(pressedRows()).toEqual(['단검 30냥'])
+    expect(input()).toHaveValue('단검 ')
+    expect(labels()).toEqual(['도망', '사'])
   })
 
   it('연결이 끊기면 줄은 쓸 수 있고 `사`는 못 쓴다', async () => {

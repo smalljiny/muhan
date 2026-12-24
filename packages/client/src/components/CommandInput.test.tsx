@@ -48,6 +48,33 @@ describe('CommandInput', () => {
     expect(onSubmit).not.toHaveBeenCalled()
   })
 
+  it('focusRequest는 처음 값에서는 초점을 옮기지 않고 바뀔 때만 옮긴다', () => {
+    const { rerender } = render(<StatefulCommandInput onSubmit={vi.fn()} focusRequest={3} />)
+    expect(screen.getByRole('textbox')).not.toHaveFocus()
+
+    rerender(<StatefulCommandInput onSubmit={vi.fn()} focusRequest={4} />)
+    expect(screen.getByRole('textbox')).toHaveFocus()
+  })
+
+  // 글쓰기 칸을 닫은 click이나 Enter가 그 자리에 돌아온 입력란에 이어져도 치던 글을 보내지 않는다.
+  it('이어서 누른 click과 누르고 있는 Enter는 보내지 않는다', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn()
+    render(<StatefulCommandInput onSubmit={onSubmit} />)
+    await user.type(screen.getByRole('textbox'), '사과 버려')
+    const send = screen.getByRole('button', { name: '보내기' })
+
+    fireEvent.click(send, { detail: 2 })
+    expect(onSubmit).not.toHaveBeenCalled()
+    expect(fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter', repeat: true })).toBe(
+      false,
+    )
+    expect(fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' })).toBe(true)
+
+    fireEvent.click(send, { detail: 1 })
+    expect(onSubmit).toHaveBeenCalledExactlyOnceWith('사과 버려')
+  })
+
   describe('when disabled', () => {
     it('disables the submit button', () => {
       render(<StatefulCommandInput onSubmit={vi.fn()} disabled />)

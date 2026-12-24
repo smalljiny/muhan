@@ -20,6 +20,16 @@
   cursor: pointer;
 }
 
+/* 글쓰기 칸이 열려 막힌 동안 흐리다. */
+.details[inert] {
+  opacity: 0.6;
+}
+
+/* 펼쳐 둔 추가 입력은 막혀 접을 수 없으므로, 글쓰기 칸이 열린 동안 폼을 감춰 로그의 자리를 남긴다. */
+.details[inert] > .extra {
+  display: none;
+}
+
 /* 펼쳐도 로그가 남게 높이를 묶고 안에서 스크롤한다. 안쪽 여백은 초점선이 잘리지 않게 한다. */
 .extra {
   display: flex;
@@ -66,5 +76,61 @@
 
   .content {
     gap: 6px;
+  }
+}
+
+/* 글쓰기 칸이 열린 동안에는 글 칸만 줄어들어 나머지가 화면에 남는다. 그래도 모자라면 영역이 스크롤한다. */
+@media (max-width: 1080px) {
+  .writing {
+    display: flex;
+    flex-direction: column;
+    scroll-padding-block: calc(var(--size-button-height-mobile) + 12px);
+  }
+
+  .writing .content {
+    display: grid;
+    flex: 0 1 auto;
+    grid-template-columns: auto minmax(0, 1fr);
+    width: 100%;
+    min-height: 0;
+  }
+
+  .writing .content > * {
+    grid-column: 1 / -1;
+  }
+
+  /* 추천 줄은 옆으로 스크롤하는 칸이라 높이를 적지 않으면 0까지 줄어든다. 스크롤해도 `도망`은 위에 남긴다. */
+  .writing .content > :has(+ section) {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    min-height: var(--size-button-height-mobile);
+    background: var(--color-surface);
+  }
+
+  .writing .details {
+    grid-column: 1;
+  }
+
+  .writing .details + * {
+    grid-column: 2;
+  }
+}
+
+@media (max-width: 1080px) and (max-height: 700px) {
+  .writing .details {
+    display: none;
+  }
+}
+
+/* 눕힌 휴대폰에서는 `도망`을 칸의 왼쪽에 둔다. */
+@media (min-width: 600px) and (max-width: 1080px) and (max-height: 600px) {
+  .writing .content > :has(+ section) {
+    grid-column: 1;
+    align-self: start;
+  }
+
+  .writing .content > section {
+    grid-column: 2;
   }
 }

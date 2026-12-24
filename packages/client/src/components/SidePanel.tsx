@@ -16,7 +16,7 @@ export interface SidePanelProps {
 }
 
 export function SidePanel({ sheet, role, label, side, children }: SidePanelProps) {
-  const { id, narrow, open, onClose } = sheet
+  const { id, narrow, open, inert, onClose } = sheet
   const { ref, onFocus, onBlur } = useFocusKeeper()
 
   useLayoutEffect(() => {
@@ -40,6 +40,7 @@ export function SidePanel({ sheet, role, label, side, children }: SidePanelProps
       role={role}
       aria-label={label}
       hidden={narrow && !open}
+      inert={inert}
       className={`${styles.panel} ${styles[side]}`}
       onFocus={onFocus}
       onBlur={onBlur}

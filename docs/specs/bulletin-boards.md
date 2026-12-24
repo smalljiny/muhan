@@ -1,6 +1,6 @@
 # 방 게시판
 
-> 방 바닥의 게시판 물건 — `게시판`(목록)·`써`·`<번호> 읽어`·`게시판 <번호> 글삭제`(삭제·복구)와 `봐`의 게시판 분기, 제목·본문 줄을 모으는 composer 게시판 갈래. 에픽 #37 "E7: 소셜·채널"의 세 번째 토픽을 둘로 나눈 뒤쪽(3b)이다. 오라클 `board.c`(`look_board`·`list_board`·`writeboard`·`write_board`·`read_board`·`del_board`)·`magic1.c:364-373`(`readscroll`의 게시판 분기)·`command2.c:88-115`(`look`의 게시판 분기) 이식. 와이어(`board:*`)는 아래 [§와이어](#와이어)다. 우편과 composer 공통 계약은 [`mail.md`](mail.md)다.
+> 방 바닥의 게시판 물건 — `게시판`(목록)·`써`·`<번호> 읽어`·`게시판 <번호> 글삭제`(삭제·복구)와 `봐`의 게시판 분기, 제목과 본문을 쓰는 글쓰기 칸. 에픽 #37 "E7: 소셜·채널"의 세 번째 토픽을 둘로 나눈 뒤쪽(3b)이다. 오라클 `board.c`(`look_board`·`list_board`·`writeboard`·`write_board`·`read_board`·`del_board`)·`magic1.c:364-373`(`readscroll`의 게시판 분기)·`command2.c:88-115`(`look`의 게시판 분기) 이식. 와이어(`board:*`)는 아래 [§와이어](#와이어)다. 우편과 composer 공통 계약은 [`mail.md`](mail.md)다.
 
 ## 개요
 
@@ -13,7 +13,7 @@
 - 패거리 공지(`패거리공지`, 접속 때 패거리 공지) — [`family-guild.md`](family-guild.md)가 맡는다.
 - 패거리 방 진입 제한(RONFML 등) — 토픽 4. 게시판 코드는 원본에도 권한을 보지 않는다. type 101~116 게시판도 방에 들어간 누구나 읽고 쓴다.
 - 글 수정·검색·쪽 넘기기, 오래된 글 보관 정책, 게시판당 글 수 상한.
-- 편집기 UI(여러 줄 텍스트 영역·미리보기·초안 보존, #62).
+- 보내지 못한 초안의 보존(#62).
 - 원본 게시판 데이터 변환 — 저장소에 데이터가 없다(`legacy/muhan`에 `board/*`·`board_index` 없음). 새 컬렉션은 빈 상태로 시작한다.
 
 ## 구조
@@ -31,7 +31,7 @@
 | server ws | `packages/server/src/ws/liveWorldWiringBundle.ts`·`packages/server/src/ws/liveWorldWiring.ts`·`packages/server/src/ws/commandRegistryDeps.ts`·`packages/server/src/ws/router.ts` | `boardStore` 패스스루와 명령 등록 |
 | server boot | `packages/server/src/index.ts` | `BoardRepository` 생성·`init()`·묶음 필드 |
 | client | `packages/client/src/commandLine/interpretBoardCommand.ts`·`packages/client/src/commandLine/interpretItemUseCommand.ts`·`packages/client/src/commandLine/interpretCommandLine.ts` | 입력란 해석, `<번호> 읽어` 분기, 동사 표 3행 |
-| client | `packages/client/src/commandLine/composer.ts`·`packages/client/src/commandLine/composerBoard.ts` | composer 시작 표 행·갈래 표 행, 게시판 갈래 처리기 |
+| client | `packages/client/src/commandLine/composer.ts`·`packages/client/src/commandLine/composerBoard.ts` | composer 시작 표 행, 게시글의 시작 상태와 보낼 명령. 글쓰기 칸은 [`transport-shell.md`](transport-shell.md#글쓰기-칸) |
 | client | `packages/client/src/components/describeBoardEvent.ts`·`packages/client/src/components/describeEvent.ts` | 빈 목록·결과·관찰자 문구(위임) |
 | client | `packages/client/src/components/logTable.ts`·`packages/client/src/components/LogTableView.tsx`·`packages/client/src/components/seoulDate.ts` | 목록과 글의 표, 서울 시각 |
 | client | `packages/client/src/transport/errorLifetime.ts`·`packages/client/src/components/combatLogFilter.ts` | 일시 오류 해제 표·전투 탭 분류표의 board 행 |
@@ -51,7 +51,7 @@
 | `board:compose` | 1 | `board.c:187-193` | 일치 물건 없음 | "이곳에는 게시판이 없습니다." | 동기 게이트 |
 | | 2 | `board.c:218` | — | `board:observed{write}` | 동기 |
 | | 3 | `board.c:222-230` | `type`이 표 밖 | "잘못된 게시판입니다." | 동기 게이트 |
-| | 4 | `board.c:248-252` | — | `board:composing` — 클라이언트가 "제목: " 프롬프트를 그린다 | 동기 응답 |
+| | 4 | `board.c:248-252` | — | `board:composing` — 클라이언트가 글쓰기 칸을 연다 | 동기 응답 |
 | `board:post` | 1 | `board.c:187-230` | 방에 게시판 없음·`type` 표 밖(시작과 같은 게이트) | 시작과 같은 문구. 글은 저장하지 않는다 | 동기 게이트 |
 | | 2 | `board.c:284-309` | — | 번호 발급·삽입 뒤 `board:posted` — "게시물이 등록되었습니다." | 레인 |
 | `board:read` | 1 | `magic1.c:364-372` | 일치 물건 없음 | "무엇을 읽습니까?" | 동기 게이트 |
@@ -155,7 +155,7 @@
 | 이벤트 | 필드 | 클라이언트 문구 |
 |---|---|---|
 | `board:listing` | `entries: {number, author, postedAt(epoch ms), lineCount, readnum, title}[]`(0~100행, 최신순) | 로그 안의 표. 0행이면 "등록된 게시물이 없습니다." |
-| `board:composing` | — | "제목: " 프롬프트, composer 게시판 갈래 시작 |
+| `board:composing` | — | 글쓰기 칸을 연다. 로그에는 줄을 남기지 않는다 |
 | `board:posted` | — | "게시물이 등록되었습니다." |
 | `board:article` | 행 필드 + `lines`(0~100줄) | 로그 안의 표 |
 | `board:deleted` | `restored: boolean` | "게시물이 삭제되었습니다." / "삭제된 게시물을 복구하였습니다." |
@@ -195,31 +195,28 @@ SOV — 동사는 마지막 단어다. 동사 표는 이미 `게시판`·`써`·
 - **글**: 제목은 번호와 글의 제목이고, 덧붙이는 말은 올린이, 올린 때, 줄 수, 조회다. 본문은 줄바꿈과 공백을 지키고 긴 줄은 접는다. 조회는 증가 **전** 값이다. 아래에 다음 글의 `<번호> 읽어`와 `게시판`을 둔다.
 - 삭제된 글(음수 `readnum`, DM에게만 보임)은 조회 대신 `삭제됨`으로 적는다.
 - 날짜는 모두 `Asia/Seoul`로 그리고 연도는 네 자리다(저장은 UTC `Date`).
-- **관찰자 문구 3종**은 `describeBoardEvent.ts`의 `OBSERVED_TEXT`에 있다(원문 `%M이`는 클라이언트 관례대로 "<이름>님이"). 게시판 갈래의 상태 힌트("게시물 제목을 쓰는 중"·"게시물을 쓰는 중 (<n>/100줄)")는 원문이 없는 포트 문구다.
+- **관찰자 문구 3종**은 `describeBoardEvent.ts`의 `OBSERVED_TEXT`에 있다(원문 `%M이`는 클라이언트 관례대로 "<이름>님이").
 - 원본 쪽 넘기기 안내("다음 게시물을 계속 보시려면…")·"게시물을 그만 봅니다."는 목록을 한 번에 최대 100행 보내므로 옮기지 않는다.
 
-### composer 게시판 갈래
+### 게시글 쓰기
 
-composer 공통 계약(시작 이벤트 표, 갈래 표, 활성 중 별칭·대기열 우회, 끊김 초기화, 대기열 규칙)은 [`mail.md`](mail.md)가 소유하고 그대로 쓴다. 이 토픽은 `COMPOSER_START_TABLE`에 `'board:composing'` 행 하나, `COMPOSER_BRANCHES`에 `board` 갈래 하나(처리기 `composerBoard.ts`의 `boardComposerBranch`)를 더했다. 우편 갈래·`wsClient.ts`·`useComposer.ts`·`App.tsx`는 바뀌지 않는다.
+composer 공통 계약(시작 이벤트 표, 활성 중 별칭·대기열 우회, 끊김 초기화, 대기열 규칙)은 [`mail.md`](mail.md) §composer 계약이, 글쓰기 칸의 규칙은 [`transport-shell.md`](transport-shell.md#글쓰기-칸)이 기준이다. 게시글은 편지와 같은 초안 상태이고 제목 칸이 더 있다.
 
-**게시판 갈래 상태 전이**(`composerBoard.ts`, 원본 `write_board`):
+**상태 전이**(`composerBoard.ts`, 원본 `write_board`):
 
-| 상태 | 들어온 줄 | 동작 |
+| 상태 | 일어난 일 | 동작 |
 |---|---|---|
-| idle | `board:composing` 수신 | `board{stage: 'title'}`. 자리표시 "제목: " |
-| `title` | 금지 문자 제거 뒤 빈 문자열(빈 줄 포함) | notice "게시물 작성을 취소합니다.", idle |
-| `title` | 그 밖 | 금지 문자 제거·40바이트 절단한 제목으로 `board{stage: 'body', title, lines: []}`, 작성 안내 두 줄(notice 하나, `\n`으로 이음). 자리표시 `"  1: "` |
-| `body` | `!!`로 시작 | notice "게시물 작성을 취소합니다.", idle(모은 줄 버림) |
-| `body` | `.`로 시작 | `board:post{title, lines}` 송신 effect, 곧바로 idle(줄의 나머지는 버림, 줄이 없어도 보냄) |
-| `body` | 그 밖 | 금지 문자 제거 후 255바이트로 잘라 추가(앞뒤 공백·빈 줄 보존), 자리표시 `"%3d: "`. 100줄이 차면 더 받지 않고 notice "게시물이 너무 깁니다. 줄 처음에 [.]을 치면 등록합니다." |
+| idle | `board:composing` 수신 | `board`. 글쓰기 칸이 열리고 초점은 제목에 있다 |
+| `board` | 올리기 | `board:post{title, lines}` 송신 effect, 곧바로 idle |
+| `board` | 그만두기 버튼, 또는 `!!`만 있는 마지막 줄에서 Enter | log effect "게시물 작성을 취소합니다.", idle(쓰던 글 버림) |
 | 어느 상태든 | 새 시작 이벤트·연결 끊김·세션 단계·캐릭터 변경 | 공통 규칙(mail.md)대로 덮거나 idle |
 
-- 힌트는 제목 단계 "게시물 제목을 쓰는 중", 본문 단계 "게시물을 쓰는 중 (<n>/100줄)"이다.
-- **알려진 한계**: 작성 안내 두 줄은 `\n`으로 이은 notice 하나로 `client.rejectLocally`(오류 배너)에 나가는데, `SessionErrorBanner`가 `pre-wrap`이 아니라 한 줄로 접히고 "오류가 발생했습니다." 제목이 붙는다. 3a 우편 안내와 같은 경로이고 `App.tsx`는 동결이라 후속 과제다(#62 편집기 UI와 함께 정한다).
+- 제목과 본문은 금지 문자를 지우고 보내며 앞뒤 공백은 남긴다. 255바이트를 넘는 줄은 다음 줄로 나눈다. 40바이트를 넘는 제목, 빈 제목, 빈 글, 100줄을 넘는 글은 보내지 않고 까닭을 보인다.
+- 원본의 작성 안내 두 줄(`BOARD_TEXT.composeGuide`·`composeCancelGuide`)은 칸의 규칙과 맞지 않아 내지 않는다.
 
 ## 제약사항
 
-- **확정 거부 때 초안은 없다**(OQ2·3a OQ4). 쓰는 동안 이동하거나 게시판이 사라져 확정이 거부되면 모은 줄을 버린다. composer는 `.` 송신과 동시에 idle이 되고 거부는 오류 배너로만 보인다. 초안 보존은 #62와 함께 정한다.
+- **확정 거부 때 초안은 없다**(OQ2·3a OQ4). 쓰는 동안 이동하거나 게시판이 사라져 확정이 거부되면 쓴 글을 버린다. composer는 보내는 것과 동시에 idle이 되고 거부는 오류 배너로만 보인다. 초안 보존은 #62와 함께 정한다.
 - **게시판당 글 수 상한은 없다**(OQ1). 목록은 최신 100행까지이고 더 오래된 글은 `<번호> 읽어`로만 읽는다. 쪽 넘기기는 #62 몫이다.
 - 번호 발급과 삽입은 두 번의 호출이다. 삽입이 실패하면 그 번호는 빈다 — 빈 번호는 "범위에 벗어나는 게시물입니다."로 답한다.
 - 글 본문·제목은 로그에 싣지 않는다. 저장소 오류 로그에는 행위자 id와 명령 type만 남는다.
@@ -235,7 +232,8 @@ composer 공통 계약(시작 이벤트 표, 갈래 표, 활성 중 별칭·대�
 - **투명 행위자 통지 생략**: 원본은 투명한 행위자를 "누군가"로 알린다. 포트는 감지 못하는 관찰자에게는 통지를 보내지 않는다(#259 D1).
 - **파일 실패 문구 미이식**: "인덱스화일을 읽을수 없습니다."·"화일을 생성할 수 없습니다."는 파일이 없어 옮기지 않는다.
 - **상한 추가**: 원본에는 글 줄 수·줄 길이 상한이 없었다. 포트는 100줄·255바이트를 둔다.
-- **금지 문자와 절단**: 원본은 줄을 그대로 저장했다. 포트는 클라이언트가 금지 문자를 지우고 255바이트로 자른 뒤 보내며, 서버는 스키마로 검증하고 송출 때 한 번 더 정규화한다.
+- **금지 문자와 절단**: 원본은 줄을 그대로 저장했다. 포트는 클라이언트가 금지 문자를 지우고 255바이트를 넘는 줄을 다음 줄로 나눠 보내며, 서버는 스키마로 검증하고 송출 때 한 번 더 정규화한다.
+- **끝내는 줄과 빈 제목**: 원본은 `.`이나 `!!`로 시작하는 줄이면 끝내고, 제목이 비면 취소한다. 포트는 그 글자만 있는 마지막 줄에서만 끝내고, 제목이나 글이 비면 보내지 않고 까닭을 보인다.
 - **직렬 레인**: 원본은 명령을 하나씩 처리했다. 포트는 비동기 저장소 때문에 캐릭터별 레인으로 같은 순서를 보장하고, 가득 차면 거부한다.
 - **읽기 경합**: 읽기 통지가 조회수 갱신 앞에 나가 경합 시 통지만 나가고 거부될 수 있다(위 관찰자 통지).
 - **삭제 글 복구 권한**: 글삭제는 원본처럼 부호만 뒤집는 토글이고 삭제 주체를 기록하지 않는다. 그래서 올린이는 DM이 지운 자기 글도 같은 명령으로 복구할 수 있다. 운영 조치를 지키는 장치(삭제 주체 기록·DM 삭제 복구 제한)는 후속 과제다.
@@ -254,7 +252,7 @@ composer 공통 계약(시작 이벤트 표, 갈래 표, 활성 중 별칭·대�
 
 | Decision | Rationale |
 |---|---|
-| D1 범위: 게시판 4경로(목록·쓰기·읽기·글삭제)·`봐` 분기·composer 게시판 갈래. 패거리 공지·패거리 방 진입 제한은 토픽 4 | 우편·게시판이 각각 혼자 배포된다. composer·저장소 주입 경로는 저장 계층이 단순한 3a가 먼저 만들고 이 토픽은 제목 단계와 취소 줄만 더한다. 패거리 공지는 패거리 번호·두목 판정 없이는 권한을 지어내야 한다 |
+| D1 범위: 게시판 4경로(목록·쓰기·읽기·글삭제)·`봐` 분기·게시글 쓰기. 패거리 공지·패거리 방 진입 제한은 토픽 4 | 우편·게시판이 각각 혼자 배포된다. composer·저장소 주입 경로는 저장 계층이 단순한 3a가 먼저 만들고 이 토픽은 제목 단계와 취소 줄만 더한다. 패거리 공지는 패거리 번호·두목 판정 없이는 권한을 지어내야 한다 |
 | D2 저장 단위: 글 하나 = `boardPosts` 문서 하나, 키는 물건 `type`. `readnum` 부호 규칙을 원본 그대로 한 필드에 둔다 | 같은 type이면 어느 방이든 같은 게시판인 원본 모델(`board_dir`)을 지킨다. `deleted` 플래그로 나누면 복구·DM 조회 값이 원본과 달라지고 상태 조합이 늘어난다. 셸 인젝션을 문서 삽입으로 없애 전역 불변식 6을 지킨다 |
 | D3 번호 발급: `boardCounters` 원자 `$inc`, 번호 = `seq + 1`, 첫 번호 2 | 원본 레코드 수 + 1은 동시 쓰기에서 경쟁한다. #1은 원본에서도 읽을 수 없어 처음부터 발급하지 않는다. `$inc` upsert의 첫 결과가 1이라 `seq + 1`로 단일 원자 연산을 유지한다 |
 | D4 게시판 판별: 목록·쓰기·읽기는 키워드 `"게시판"` 첫 일치, 글삭제·`봐`만 `special == 4`, type 표 밖은 "잘못된 게시판입니다." | 원본 판별을 방 3339 비대칭까지 그대로 옮긴다. 세 번째 이름 규칙을 만들지 않는다(name-matching 비통합 원칙) |
@@ -262,8 +260,8 @@ composer 공통 계약(시작 이벤트 표, 갈래 표, 활성 중 별칭·대�
 | D6 권한: 글삭제·복구는 올린이(캐릭터 `_id`) 또는 DM. 비-DM의 번호 1은 사용법 거부. 삭제 글 목록·읽기는 DM만 | 원본 `class < DM` 판정(SUB_DM 제외)과 올린이 이름 비교다. 이름은 재사용되지 않아 `_id` 비교가 같은 결과를 더 단단히 낸다 |
 | D7 관찰자 통지: 목록·쓰기 시작·읽기에서 행위자를 뺀 방 점유자에게 `board:observed`, 투명 행위자는 감지 못하는 관찰자에게 보내지 않는다. 글삭제는 통지 없음 | 원본 `broadcast_rom` 위치 그대로다. 투명 처리는 포트 관례(#259 D1)다 |
 | D8 `봐` 분기: `infoLook`이 찾은 물건이 `special == 4`면 그 물건의 type으로 목록·통지를 보낸다(`info:result` 대신 `board:listing`) | `command2.c:111` 그대로다. L-D3의 "게시판은 #37"을 닫는다 |
-| D9 composer 게시판 갈래: 시작 이벤트 표·갈래 표에 행을 더한다. 빈 제목·`!!`는 로컬 취소, `.`는 `board:post` 송신 | 원본 `write_board` 1·2 단계 그대로다. composer를 따로 만들면 입력란 모드가 둘이 되어 대기열 앞 자리를 두고 겨룬다 |
-| D10 상한·정규화: 제목 40바이트, 글 100줄, 줄 255바이트, 목록 100행. 제목·줄은 금지 문자를 제거하고 바이트 폭으로 자른다. 빈 줄 허용. 서버는 검증만 한다 | 원본은 제목 `title[40]`만 있다. 글 최대치와 목록 100행은 아웃바운드 상한 안에 든다. `normalizeChatText`는 들여쓰기를 지우므로 쓰지 않는다 |
+| D9 게시글 쓰기: composer의 시작 이벤트 표에 행을 더한다. `!!`는 로컬 취소, `.`은 `board:post` 송신 | 끝내는 글자가 원본 `write_board`와 같다. composer를 따로 만들면 입력란 모드가 둘이 되어 대기열 앞 자리를 두고 겨룬다 |
+| D10 상한·정규화: 제목 40바이트, 글 100줄, 줄 255바이트, 목록 100행. 제목·줄은 금지 문자를 제거한다. 긴 줄은 바이트 폭에서 나누고, 긴 제목은 보내지 않는다. 빈 줄 허용. 서버는 검증만 한다 | 원본은 제목 `title[40]`만 있다. 글 최대치와 목록 100행은 아웃바운드 상한 안에 든다. `normalizeChatText`는 들여쓰기를 지우므로 쓰지 않는다 |
 | D11 저장소 주입: 묶음 선택 필드 `boardStore?`를 `LiveWorldWiring`으로 그대로 넘긴다. `plugin.ts`·`sessionFsm.ts`는 바꾸지 않는다 | 3a D8·`objectTemplates` 선례다. `registerWebsocket` 인자를 늘리면 `plugin.ts`가 750줄 상한을 넘는다. 필드가 없으면 명령이 등록되지 않아 되돌림이 단순하다 |
 | D12 시각: 저장은 UTC `Date`, 표시는 클라이언트가 `Asia/Seoul`, 연도는 네 자리 | 원본은 서버 현지 시각이다. 고정 시간대는 테스트를 결정적으로 만든다. `"19%d년"`은 값 결함이다 |
 | D13 원본 값 결함: 줄수 +1, 19xx년, PNOBRD 덮어쓰기, 핸들 누수는 옮기지 않는다. 문구는 원문 그대로다 | 문구는 콘텐츠지만 이 넷은 화면 값·사용자 설정·자원을 망가뜨리는 결함이다. `readnum` 부호 규칙은 의도된 토글 인코딩이라 지킨다 |
@@ -273,11 +271,10 @@ composer 공통 계약(시작 이벤트 표, 갈래 표, 활성 중 별칭·대�
 | OQ2 확정 실패 때 초안: 버린다(3a OQ4와 같다) | 서버가 무상태 확정이라 거부 응답과 초안을 잇는 상관 상태가 composer에 생긴다. #62와 함께 정한다 |
 | OQ3 `봐` 응답 형태: `board:listing`으로 답한다 | `info:result`를 읽는 클라이언트 지점은 로그 문구·상태 색·오류 해제 분류뿐이고 버튼 줄·패널은 읽지 않는다. `board:listing`도 오류 해제 분류가 true라 동작이 같다 |
 | OQ4 `postedAt` 타입: epoch ms 정수 | 3a `mail:letters.sentAt` 선례다 |
-| OQ5 클라이언트 입력 경계: 제목 단계에서 금지 문자 제거 뒤 빈 문자열은 빈 줄과 같이 로컬 취소, `게시판 <번호> 글삭제`의 999999 초과·1 미만 번호는 로컬 거부 | 스키마 거부(`bad_payload`)를 정상 입력에서 피한다. 음수·0도 와이어 `number ≥ 1`이 거부하므로 같은 문구로 맞춘다 |
+| OQ5 클라이언트 입력 경계: 금지 문자를 지운 뒤 빈 제목은 보내지 않고, `게시판 <번호> 글삭제`의 999999 초과·1 미만 번호는 로컬 거부 | 스키마 거부(`bad_payload`)를 정상 입력에서 피한다. 음수·0도 와이어 `number ≥ 1`이 거부하므로 같은 문구로 맞춘다 |
 | OQ6 `봐` 비동기 연결: `InfoHandlerDeps`에 `board?: BoardHandlerDeps` 하나를 더한다 | `boardStore?`·`sendToCharacter` 두 필드 대신 게시판 deps 묶음을 그대로 넣어 명령 경로와 `봐` 경로가 같은 레인 인스턴스를 쓴다. `infoCommand.ts`는 바뀌지 않는다 |
 | 저장소 계약 파일: `board/boardStore.ts`에 `BoardStore` 인터페이스를 둔다 | 3a가 `MailStore`를 두어 묶음 파일이 타입만 가져가게 한 관례다. 부팅은 `BoardRepository`를 그대로 싣는다(이름 조회가 없어 합성 함수가 필요 없다) |
 | 저장소 메서드 `findPost`: 조회 → 판정 → 원자 갱신 순서 | 읽기의 "삭제된 게시물"·글삭제의 권한 판정을 갱신 전에 해야 한다. 사이에 글이 사라지면 원자 갱신의 null을 범위 문구로 답한다 |
 | 직렬 레인: 은행 레인을 재사용하고 `board:compose`는 레인을 타지 않는다. 포화 문구는 포트 문구 `BOARD_TEXT.busy` | `써`·`.` 직후의 `게시판`이 등록 전 목록을 보지 않게 한다. 쓰기 시작은 저장소가 필요 없다 |
 | `봐` 분기 연결 지점: `ws/handlers/board.ts`의 `startBoardListing` | 목록 경로는 레인·송신기를 쓰는 ws 계층 일이다. 순수 판정은 `boardGates`·`boardService`에, `infoLook.ts`는 호출만 한다 |
 | 송출 정규화를 올린이·관찰자 이름까지 대칭으로 한다(#338·#356) | 저장 스키마는 이름도 길이만 본다. 송출 때 이름 금지 문자를 지우고 40자로 자른다. 지운 뒤 비면 관찰자 통지를 생략한다 |
-| 작성 안내 두 줄은 notice 하나로 낸다 | composer notice는 마지막 하나만 보이는 오류 배너로 표시되어 두 문장을 `\n`으로 이은 하나로 보낸다. `useComposer.ts`·`App.tsx`는 바꾸지 않는다 |

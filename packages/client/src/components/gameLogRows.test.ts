@@ -35,6 +35,7 @@ function shapes(
   return gameLogItems(events, view(overrides), commands).map((item) => {
     if (item.kind === 'line') return `${item.seq}:줄`
     if (item.kind === 'command') return `${item.seq}:> ${item.text}`
+    if (item.kind === 'notice') return `${item.seq}:알림 ${item.text}`
     if (item.kind === 'table') return `${item.seq}:표`
     return `${item.seq}:${item.current ? '지금 띠' : '지난 띠'}`
   })
@@ -167,6 +168,20 @@ describe('gameLogItems 명령 줄', () => {
     expect(shapes(events, {}, commands)).toEqual(['0:줄', '1:> 동', '2:줄'])
     expect(shapes(events, { tab: 'combat' }, commands)).toEqual(['0:줄'])
     expect(shapes(events, { tab: 'chat' }, commands)).toEqual(['2:줄'])
+  })
+
+  it('클라이언트의 알림은 명령과 다른 항목이고, 번호 순서로 전체 탭에만 있으며 마지막 항목으로 센다', () => {
+    const events = [at(0, S['combat:attacked']), at(2, S['chat:told'])]
+    const commands: LoggedCommand[] = [command(1), { seq: 3, text: '그만둠', notice: true }]
+    const all = gameLogItems(events, view(), commands)
+    expect(all.map(({ kind }) => kind)).toEqual(['line', 'command', 'line', 'notice'])
+    expect(all.at(-1)).toEqual({ kind: 'notice', seq: 3, text: '그만둠' })
+    expect(lastVisibleSeq(all, 'c1')).toBe(3)
+    for (const tab of ['combat', 'chat'] as const) {
+      expect(gameLogItems(events, view({ tab }), commands).map(({ kind }) => kind)).toEqual([
+        'line',
+      ])
+    }
   })
 
   it('채널 표시를 꺼도 남는다', () => {
