@@ -1,9 +1,12 @@
 import { describe, it, expect, vi } from 'vitest'
 import {
+  emptySpellStore,
   isKnown,
   resolveHpMax,
   resolveMpMax,
   serverEventSchema,
+  setKnown,
+  SPELL_NO,
   type Character,
   type ClientCommand,
   type ObjectInstance,
@@ -144,8 +147,8 @@ function makeSuccessDeps() {
 }
 
 /**
- * 핸들러 반환을 항상 배열로 정규화한다 — 성공 경로는 2개(`[progress:studied, character:stats]`),
- * 거부 경로는 1개다.
+ * 핸들러 반환을 항상 배열로 정규화한다 — 성공 경로는 3개(`[progress:studied, character:spells,
+ * character:stats]`), 거부 경로는 1개다.
  *
  * 프로덕션 `dispatch`가 쓰는 것과 **같은** 정규화 함수를 쓴다(train.test.ts 선례). 배열 판별을 손으로
  * 다시 적으면 라우터가 규칙을 바꿔도 이 테스트가 계속 통과한다.
@@ -156,12 +159,12 @@ function run(deps: StudyHandlerDeps, command: ClientCommand): readonly ServerEve
 
 describe('createStudyHandler', () => {
   describe('성공 경로', () => {
-    it('progress:studied·character:stats 2개를 순서대로 내고 spells 비트를 세팅한다', () => {
+    it('progress:studied·character:spells·character:stats 3개를 순서대로 내고 spells 비트를 세팅한다', () => {
       const { deps } = makeSuccessDeps()
 
       const events = run(deps, { type: 'progress:study', target: '비법' })
 
-      expect(events).toHaveLength(2)
+      expect(events).toHaveLength(3)
       expect(events[0]).toMatchObject({
         type: 'progress:studied',
         spellNo: BOOK_SPELL_NO,
@@ -171,7 +174,25 @@ describe('createStudyHandler', () => {
       const studied = events[0]
       const spells = studied?.type === 'progress:studied' ? studied.spells : []
       expect(isKnown(spells, BOOK_SPELL_NO)).toBe(true)
-      expect(events[1]).toMatchObject({ type: 'character:stats' })
+      expect(events[1]).toMatchObject({
+        type: 'character:spells',
+        spells: [expect.objectContaining({ name: '회복' })],
+      })
+      expect(events[2]).toMatchObject({ type: 'character:stats' })
+    })
+
+    it('character:spells는 전에 배운 주문과 방금 배운 주문을 함께 싣는다', () => {
+      const { deps } = makeDeps({
+        character: makeChar({ spells: setKnown(emptySpellStore(), SPELL_NO.SBLESS) }),
+        inventory: [makeInstance()],
+      })
+
+      const events = run(deps, { type: 'progress:study', target: '비법서' })
+
+      const names = events.flatMap((event) =>
+        event.type === 'character:spells' ? event.spells.map(({ name }) => name) : [],
+      )
+      expect(names).toEqual(['회복', '성현진'])
     })
 
     it('발생한 이벤트가 전부 와이어 계약(serverEventSchema)을 통과한다', () => {
@@ -179,7 +200,7 @@ describe('createStudyHandler', () => {
 
       const events = run(deps, { type: 'progress:study', target: '비법서' })
 
-      expect(events).toHaveLength(2) // 빈 배열을 순회하며 통과하는 공허한 단언 방지.
+      expect(events).toHaveLength(3) // 빈 배열을 순회하며 통과하는 공허한 단언 방지.
       for (const event of events) {
         expect(serverEventSchema.safeParse(event).success).toBe(true)
       }
@@ -204,7 +225,7 @@ describe('createStudyHandler', () => {
 
       const after = registry.get('char-1')?.character
       expect(after).toBeDefined()
-      expect(events[1]).toMatchObject({
+      expect(events[2]).toMatchObject({
         type: 'character:stats',
         hpCurrent: after?.hpCurrent,
         mpCurrent: after?.mpCurrent,
@@ -221,7 +242,7 @@ describe('createStudyHandler', () => {
 
       // 최대치는 문서에 없고 class·level에서 파생한다(compute-on-read) — 핸들러가 산술을 재구현하면
       // 이 단언이 깨진다.
-      expect(events[1]).toMatchObject({
+      expect(events[2]).toMatchObject({
         type: 'character:stats',
         hpMax: resolveHpMax(character),
         mpMax: resolveMpMax(character),
@@ -391,11 +412,11 @@ describe('createStudyHandler', () => {
     )
 
     /**
-     * 거부는 error 이벤트 **1개**다 — 상태가 바뀌지 않았으므로 스탯 스냅샷을 덧붙이지 않는다.
+     * 거부는 error 이벤트 **1개**다 — 상태가 바뀌지 않았으므로 주문 목록과 스탯 스냅샷을 덧붙이지 않는다.
      * 성공 경로만 배열을 낸다는 계약을 여기서 고정한다.
      */
     it.each(cases)(
-      '$name 거부는 이벤트 1개만 낸다 (character:stats 없음)',
+      '$name 거부는 이벤트 1개만 낸다 (character:spells·character:stats 없음)',
       ({ character, book, target }) => {
         const { deps } = makeDeps({
           character,
@@ -635,13 +656,14 @@ describe('createCommandRegistry — progress:study 조건부 등록', () => {
     )
 
     expect(result.outcome).toBe('handled')
-    // dispatch가 핸들러의 배열 반환을 그대로 정규화해 내보낸다(스탯 통지가 소켓까지 나간다).
-    expect(result.events).toHaveLength(2)
+    // dispatch가 핸들러의 배열 반환을 그대로 정규화해 내보낸다(주문 목록과 스탯 통지가 소켓까지 나간다).
+    expect(result.events).toHaveLength(3)
     expect(result.events[0]).toMatchObject({
       type: 'progress:studied',
       spellNo: BOOK_SPELL_NO,
       consumedObjectId: 'book-1',
     })
-    expect(result.events[1]).toMatchObject({ type: 'character:stats' })
+    expect(result.events[1]).toMatchObject({ type: 'character:spells' })
+    expect(result.events[2]).toMatchObject({ type: 'character:stats' })
   })
 })

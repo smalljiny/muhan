@@ -260,6 +260,34 @@ describe('createTeachHandler — 타인 전수 성공', () => {
     ])
   })
 
+  it('대상은 progress:learned 바로 뒤에 방금 배운 주문이 든 character:spells를 받는다', () => {
+    const h = makeTeachHarness()
+
+    run(h, teachCommand())
+
+    const received = h.sendToCharacter.mock.calls
+      .filter(([id]) => id === TARGET_ID)
+      .map(([, event]) => event)
+    expect(received).toEqual([
+      expect.objectContaining({ type: 'progress:learned' }),
+      {
+        type: 'character:spells',
+        spells: [expect.objectContaining({ name: TEACH_SPELL_NAME })],
+      },
+    ])
+  })
+
+  it('시전자와 관찰자는 character:spells를 받지 않는다', () => {
+    const h = makeTeachHarness()
+
+    const events = run(h, teachCommand())
+
+    expect(events.map((event) => event.type)).toEqual(['progress:taught'])
+    const others = sentOfType(h, 'character:spells').filter(([id]) => id !== TARGET_ID)
+    expect(others).toEqual([])
+    expect(sentOfType(h, 'progress:teachObserved').map(([id]) => id)).toEqual([OBSERVER_ID])
+  })
+
   it('관찰자 송신은 시전자·대상을 exclude한다', () => {
     const h = makeTeachHarness()
 
@@ -290,7 +318,7 @@ describe('createTeachHandler — 타인 전수 성공', () => {
     const sent = h.sendToCharacter.mock.calls.map(([, event]) => event)
 
     const all = [...events, ...sent]
-    expect(all).toHaveLength(3)
+    expect(all).toHaveLength(4)
     for (const event of all) {
       expect(serverEventSchema.safeParse(event).success).toBe(true)
     }
@@ -306,22 +334,30 @@ describe('createTeachHandler — 타인 전수 성공', () => {
 })
 
 describe('createTeachHandler — 자기 전수(D4)', () => {
-  it('반환값이 [progress:learned, progress:taught]이고 레지스트리 교체·마킹이 각 1회다', () => {
+  it('반환값이 [progress:learned, character:spells, progress:taught]이고 레지스트리 교체·마킹이 각 1회다', () => {
     const h = makeTeachHarness()
 
     const events = run(h, teachCommand({ target: CASTER_NAME }))
 
-    expect(events.map((event) => event.type)).toEqual(['progress:learned', 'progress:taught'])
+    expect(events.map((event) => event.type)).toEqual([
+      'progress:learned',
+      'character:spells',
+      'progress:taught',
+    ])
     expect(events[0]).toMatchObject({
       teacherName: CASTER_NAME,
       spellNo: TEACH_SPELL_NO,
       spellName: TEACH_SPELL_NAME,
     })
-    expect(events[1]).toMatchObject({ targetName: CASTER_NAME })
+    expect(events[1]).toMatchObject({
+      spells: [expect.objectContaining({ name: TEACH_SPELL_NAME })],
+    })
+    expect(events[2]).toMatchObject({ targetName: CASTER_NAME })
     expect(h.register).toHaveBeenCalledTimes(1)
     expect(h.markCharacterDirty).toHaveBeenCalledTimes(1)
     expect(h.markCharacterDirty).toHaveBeenCalledWith(CASTER_ID, expect.anything())
     expect(sentOfType(h, 'progress:learned')).toEqual([])
+    expect(sentOfType(h, 'character:spells')).toEqual([])
     expect(h.sendToCharacter).not.toHaveBeenCalledWith(CASTER_ID, expect.anything())
   })
 
@@ -438,6 +474,30 @@ describe('createTeachHandler — 실패 격리', () => {
     expect(sentOfType(h, 'progress:teachObserved').length).toBeGreaterThan(0)
     expect(h.logger.error).toHaveBeenCalledTimes(1)
   })
+
+  it.each([
+    { failing: 'progress:learned', remaining: 'character:spells' },
+    { failing: 'character:spells', remaining: 'progress:learned' },
+  ] as const)(
+    '$failing 전송이 던져도 $remaining은 가고 전수가 남는다',
+    ({ failing, remaining }) => {
+      const h = makeTeachHarness()
+      const delivered: ServerEvent['type'][] = []
+      h.sendToCharacter.mockImplementation((id, event) => {
+        if (event.type === failing) throw new Error('socket closed')
+        if (id === TARGET_ID) delivered.push(event.type)
+      })
+
+      const events = run(h, teachCommand())
+
+      expect(delivered).toEqual([remaining])
+      expect(events.map((event) => event.type)).toEqual(['progress:taught'])
+      expect(sentOfType(h, 'progress:teachObserved').map(([id]) => id)).toEqual([OBSERVER_ID])
+      expect(isKnown(h.registry.get(TARGET_ID)?.character.spells ?? [], TEACH_SPELL_NO)).toBe(true)
+      expect(h.markCharacterDirty).toHaveBeenCalledTimes(1)
+      expect(h.logger.error).toHaveBeenCalledTimes(1)
+    },
+  )
 
   it('현재 방을 찾지 못하면 error{internal} 1개이고 부수 효과가 없다', () => {
     const h = makeTeachHarness({ resolveRoom: () => undefined })

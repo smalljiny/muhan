@@ -7,6 +7,7 @@ import type { MarkObjectDeleted } from '../../save/markObjectDeleted.js'
 import { resolveCarriedObject } from '../../items/carriedTargetResolver.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { study, type StudyFailure } from '../../magic/learning.js'
+import { characterSpellsEvent } from '../characterSpellsEvent.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import type { ReleaseStealth } from '../stealthRelease.js'
@@ -119,9 +120,9 @@ const REJECT_MESSAGES: Record<StudyFailure | 'not-found', string> = {
  * 좁다는 우연이지 계약이 아니다. 확정 문서를 넘기는 쪽이 `progress:train`·`combat:attack`과 같은 규칙이다.
  *
  * 반환:
- *   - 성공 → `[progress:studied, character:stats]`(둘 다 상태 이벤트라 correlationId 없음 — progress:trained 선례).
+ *   - 성공 → `[progress:studied, character:spells, character:stats]`(모두 상태 이벤트라 correlationId 없음 — progress:trained 선례).
  *   - 게임 규칙 거부·대상 미해석 → `error{rule_rejected, message}` **1개**(id 있으면 correlationId 반향).
- *     상태가 안 바뀌었으므로 스탯 스냅샷을 붙이지 않는다.
+ *     상태가 안 바뀌었으므로 주문 목록과 스탯 스냅샷을 붙이지 않는다.
  *   - 라이브 미등록 actor → `error{internal}`(연결 격리 — 게임 규칙 거부와 구분).
  */
 export function createStudyHandler(deps: StudyHandlerDeps): CommandHandler {
@@ -212,6 +213,8 @@ export function createStudyHandler(deps: StudyHandlerDeps): CommandHandler {
         spells: character.spells,
         consumedObjectId: found.instance._id,
       },
+      // 배운 주문이 바뀐 알림 바로 뒤, 스탯 앞이다(known-spells-event 스펙 §3.3).
+      characterSpellsEvent(character.spells),
       // 이 명령이 확정한 문서에서 변환한다(위 헤더 참조) — 라이브 엔트리에 실은 것과 같은 객체다.
       characterStatsEvent(character, now),
     ]

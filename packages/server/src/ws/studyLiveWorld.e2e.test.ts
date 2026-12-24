@@ -620,7 +620,7 @@ describe('학습 end-to-end (실 소켓 · 기준 템플릿 인덱스)', () => {
     expect(h.characterRepo.findById).toHaveBeenCalledTimes(2)
 
     // ── 5) 확인 — 두 번째 비법서를 연마해 그 결과 프레임의 spells로 첫 세션 학습분을 읽는다. ──
-    // `progress:studied.spells`가 주문 지식을 싣는 **유일한** 서버 이벤트라 관측 경로가 이것뿐이다
+    // `progress:studied.spells`가 주문 지식의 비트를 그대로 실으므로 이 프레임으로 관측한다
     // (라이브 레지스트리를 직접 읽으면 소켓을 관통하지 않은 관측이 된다).
     second.send(JSON.stringify({ type: 'progress:study', target: BOOK2_TEMPLATE?.name ?? '' }))
     const studied2 = await s2.reader.next()

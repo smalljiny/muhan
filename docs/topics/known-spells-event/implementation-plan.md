@@ -83,24 +83,25 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
   Refs #507
   ```
 
-### [ ] Story 2: 입장할 때 배운 주문의 목록을 보낸다
+### [x] Story 2: 입장할 때 배운 주문의 목록을 보낸다
 
 - **Type**: tdd
 - **Goal**: 표에서 목록을 만들고(G3, G4) 입장할 때 보낸다(G1).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for the list built from the spell tables
-  - [ ] T2.2 — Build the event from the known spells of a character
-  - [ ] T2.3 — Write a failing test for the entry view order
-  - [ ] T2.4 — Send the list before the stats in the entry view
+  - [x] T2.1 — Write failing tests for the list built from the spell tables
+  - [x] T2.2 — Build the event from the known spells of a character
+  - [x] T2.3 — Write a failing test for the entry view order
+  - [x] T2.4 — Send the list before the stats in the entry view
 - **Completion Criteria**:
-  - [ ] P-V 여섯 명령이 모두 exit 0
-  - [ ] T2.1과 T2.3의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 주문을 모두 배운 캐릭터의 목록이 50개이고 빙의, 귀환, 소환, 추적, 천리안, 전송이 없다는 단언이 있다
-  - [ ] 스펙 §3.2 표의 일곱 줄마다 `group`과 `targets`를 적은 단언이 있다
-  - [ ] 목록의 모든 주문에서 `manaCost`가 `spellFamilyOf`가 준 행의 값과 같고, 새 파일에 도력의 숫자를 적지 않는다
-  - [ ] 배운 주문이 없으면 빈 목록이라는 단언이 있다
-  - [ ] 입장과 이어서 들어오기에서 차례가 스펙 §3.3의 표와 같다는 단언이 있다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 여섯 명령이 모두 exit 0
+  - [x] T2.1과 T2.3의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 주문을 모두 배운 캐릭터의 목록이 50개이고 빙의, 귀환, 소환, 추적, 천리안, 전송이 없다는 단언이 있다
+  - [x] 스펙 §3.2 표의 일곱 줄마다 `group`과 `targets`를 적은 단언이 있다
+  - [x] 목록의 모든 주문에서 `manaCost`가 `spellFamilyOf`가 준 행의 값과 같고, 새 파일에 도력의 숫자를 적지 않는다
+  - [x] 배운 주문이 없으면 빈 목록이라는 단언이 있다
+  - [x] 입장과 이어서 들어오기에서 차례가 스펙 §3.3의 표와 같다는 단언이 있다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 7611d72427c5a5f192e3ab78c785e7f723bed353
 - **Commit**: `feat(server): 입장할 때 배운 주문의 목록을 보낸다`
   ```
   Refs #507
