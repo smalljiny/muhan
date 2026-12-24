@@ -9,7 +9,13 @@ import {
   mailLineSchema,
 } from 'shared/protocol'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { draftLines, draftProblem, draftTitle, finishByNewline } from './composeDraft.js'
+import {
+  draftLines,
+  draftProblem,
+  draftTitle,
+  finishByNewline,
+  withoutEndMark,
+} from './composeDraft.js'
 
 // 코드 포인트 7개(폭 14)가 한 글자로 묶이는 가족 이모지.
 const FAMILY = '👨\u200D👩\u200D👧\u200D👦'
@@ -95,6 +101,32 @@ describe('draftLines', () => {
   })
 })
 
+describe('withoutEndMark', () => {
+  it.each([
+    ['글 뒤의 .', '가\n\n나\n.', '가\n\n나'],
+    ['빈 줄 뒤의 .', '가\n\n.', '가\n'],
+    ['.뿐인 글', '.', ''],
+    ['마지막 두 줄이 .이면 하나만', '가\n.\n.', '가\n.'],
+    ['\\r\\n 뒤의 .', '가\r\n.', '가'],
+    ['\\r 뒤의 .', '가\r.', '가'],
+  ])('마지막 줄을 뺀다: %s', (_name, text, expected) => {
+    expect(withoutEndMark(text)).toBe(expected)
+  })
+
+  it.each([
+    ['빈 글', ''],
+    ['..', '가\n..'],
+    ['앞에 공백이 붙은 .', '가\n .'],
+    ['뒤에 공백이 붙은 .', '가\n. '],
+    ['뒤에 줄바꿈이 있는 .', '가\n.\n'],
+    ['뒤에 글이 있는 .', '가\n.\n나'],
+    ['.으로 끝나는 줄', '가.'],
+    ['!!', '가\n!!'],
+  ])('본문은 그대로 둔다: %s', (_name, text) => {
+    expect(withoutEndMark(text)).toBe(text)
+  })
+})
+
 describe('draftTitle', () => {
   it('금지 문자만 지우고 앞뒤 공백은 남긴다', () => {
     expect(draftTitle(' 제\u200B목\n ')).toBe(' 제목 ')
@@ -158,19 +190,16 @@ describe('finishByNewline', () => {
   it.each(['mail', 'board'] as const)(
     '%s: 마지막 줄이 . 하나이고 줄바꿈이 붙으면 보낸다',
     (kind) => {
-      expect(finishByNewline(kind, '가\n\n나\n.', '가\n\n나\n.\n')).toEqual({
-        kind: 'send',
-        text: '가\n\n나',
-      })
+      expect(finishByNewline(kind, '가\n\n나\n.', '가\n\n나\n.\n')).toBe('send')
     },
   )
 
   it('글이 . 하나뿐이어도 마지막 줄이다', () => {
-    expect(finishByNewline('mail', '.', '.\n')).toEqual({ kind: 'send', text: '' })
+    expect(finishByNewline('mail', '.', '.\n')).toBe('send')
   })
 
   it('게시글은 !! 하나로 그만두고 편지의 !!은 본문이다', () => {
-    expect(finishByNewline('board', '가\n!!', '가\n!!\n')).toEqual({ kind: 'cancel' })
+    expect(finishByNewline('board', '가\n!!', '가\n!!\n')).toBe('cancel')
     expect(finishByNewline('mail', '가\n!!', '가\n!!\n')).toBeNull()
   })
 

@@ -8,6 +8,7 @@ import { broadcastWorldNotice } from '../worldNotice.js'
 import { mirrorId, reconcileActor, type ReconciledActor } from './familyActor.js'
 import type { HandlerResult } from './itemHandlerCommon.js'
 import { ruleRejected } from './itemUseCommon.js'
+import { settleToSelf, submitOrReject } from './laneSteps.js'
 
 /** 패거리 명령 핸들러의 공용 앞단 — 레인 실행과 응답 송신(family-guild-membership 스펙 §3.5). */
 
@@ -98,17 +99,16 @@ async function runFamilyFlow(
   flow: FamilyFlow,
 ): Promise<void> {
   if (deps.liveRegistry.get(characterId) === undefined) return
-  let event: ServerEvent | undefined
-  try {
-    event = await flow()
-  } catch (err) {
-    safeLogError(deps.logger)(
-      { err, characterId, type: command.type },
-      '패거리 명령의 저장소 단계가 오류로 끝났다',
-    )
-    event = internalError(command)
-  }
-  if (event !== undefined) deps.sendToCharacter(characterId, event)
+  await settleToSelf(
+    deps,
+    {
+      characterId,
+      type: command.type,
+      failureLog: '패거리 명령의 저장소 단계가 오류로 끝났다',
+      failureEvent: () => internalError(command),
+    },
+    flow,
+  )
 }
 
 /**
@@ -188,13 +188,13 @@ export function submitFamily(
   flow: FamilyFlow,
 ): HandlerResult {
   if (deps.liveRegistry.get(characterId) === undefined) return internalError(command)
-  try {
-    deps.personLane.submit(characterId, () => runPersonTurn(deps, command, characterId, flow))
-    return []
-  } catch (err) {
-    if (err instanceof BankLaneFullError) return ruleRejected(FAMILY_TEXT.busy, command.id)
-    throw err
-  }
+  const rejected = submitOrReject(
+    deps.personLane,
+    characterId,
+    () => runPersonTurn(deps, command, characterId, flow),
+    () => ruleRejected(FAMILY_TEXT.busy, command.id),
+  )
+  return rejected ?? []
 }
 
 /** `submitFamily`에 행위자 소속 정리(§3.4)를 앞세운다. 정리하는 사이 나갔으면 흐름을 돌리지 않는다. */

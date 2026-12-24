@@ -23,7 +23,7 @@
 | `finger/fingerStore.ts` | server | 조회 저장소 묶음 `FingerStore`·`createFingerStore(characters, mails)` |
 | `finger/fingerRules.ts` | server | 순수 판정 `judgeFingerOnline`·`judgeFingerOffline`·`resolveLastSeenAt` |
 | `finger/fingerService.ts` | server | 조회 흐름 `lookupFinger` — 결과를 돌려주기만 하고 송신은 핸들러가 한다 |
-| `ws/handlers/finger.ts`·`ws/fingerDeps.ts` | server | 핸들러, deps·전용 레인 조립 `assembleFingerDeps` |
+| `ws/handlers/finger.ts`·`ws/fingerDeps.ts` | server | 핸들러(공통 단계는 `ws/handlers/laneSteps.ts`), deps·전용 레인 조립 `assembleFingerDeps` |
 | `commandLine/interpretFingerCommand.ts` | client | 입력란 해석 |
 | `components/describeFingerEvent.ts`·`components/legacyPad.ts` | client | 결과 줄 조립, 오른쪽 맞춤 `padLegacyStart` |
 

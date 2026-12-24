@@ -32,6 +32,7 @@
 | server util | `util/keyedSerial.ts` | `createKeyedSerial` — 같은 키의 작업을 부른 순서대로 하나씩 돌리고 결과를 돌려준다. 메모와 함께 쓴다 |
 | server ws | `ws/handlers/mail.ts`·`ws/mailDeps.ts` | 핸들러, 우편 전용 직렬 레인과 받는 사람별 차례 조립 |
 | server ws | `ws/loggedLane.ts` | `createLoggedLane` — 작업의 오류를 로그로 남기는 직렬 레인. 은행 레인을 감싸며, 직렬 레인을 두는 모든 기능의 조립이 쓴다 |
+| server ws | `ws/handlers/laneSteps.ts` | 레인에 넣기 `submitOrReject`와 저장소 단계 마치기 `settleToSelf`. 직렬 레인을 쓰는 핸들러들이 함께 쓴다([`bank-items.md`](bank-items.md) §레인 핸들러의 공통 단계) |
 | server ws | `ws/mailNoticeWiring.ts`·`ws/liveWorldEntryWiring.ts` | 접속 편지 알림(`withMailNotice`)과 그 연결 |
 | server ws | `ws/placementTokens.ts` | `createPlacementTokens` — 캐릭터마다 지금 진행 중인 새 배치의 토큰을 하나씩 드는 표. 메모 전달과 편지 알림이 같은 배치인지 가릴 때 쓴다. 패거리의 접속 정리와 접속 공지도 이 코드를 쓰지만 표는 따로 만든다([`family-guild.md`](family-guild.md)) |
 | server ws | `ws/liveWorldWiringBundle.ts`·`ws/liveWorldWiring.ts`·`ws/commandRegistryDeps.ts`·`ws/router.ts` | `mailStore` 패스스루와 명령 등록 |
@@ -260,7 +261,7 @@ SOV — 동사는 마지막 단어다. 로컬 거부는 없고 판정은 모두 
 - **직렬 레인**: 원본은 명령을 하나씩 처리했다. 포트는 비동기 저장소 때문에 캐릭터별 레인으로 같은 순서를 보장하고, 가득 차면 거부한다.
 - **받은 편지의 모양**: 원본은 여러 통을 파일 내용 그대로 이어 보였다. 포트는 편지마다 표로 나누고 답장 버튼을 둔다.
 - **그만두기**: 원본은 편지 쓰기를 그만둘 수 없다. 포트는 칸의 `그만두기`로 보내지 않고 끝낼 수 있다.
-- **끝내는 줄**: 원본은 `.`으로 시작하는 줄이면 나머지를 버리고 끝낸다. 포트는 `.`만 있는 마지막 줄에서만 끝내고, `...`로 시작하는 줄은 본문이다.
+- **끝내는 줄**: 원본은 `.`으로 시작하는 줄이면 나머지를 버리고 끝낸다. 포트는 `.`만 있는 마지막 줄에서만 끝내고, `...`로 시작하는 줄은 본문이다. 버튼으로 보내도 마지막 `.` 줄은 나가지 않는다([`transport-shell.md`](transport-shell.md#글쓰기-칸)).
 - **빈 편지**: 원본은 줄 없이 `.`을 치면 저장하지 않고 끝낸다. 포트는 보내지 않고 까닭을 보인다.
 - **알림 시점**: 원본과 같다. 알림은 다음 접속의 `init_ply`뿐이다.
 

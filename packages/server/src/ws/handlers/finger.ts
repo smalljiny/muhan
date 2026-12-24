@@ -1,12 +1,11 @@
 import { FINGER_TEXT, type ClientCommand, type ServerEvent } from 'shared'
-import { BankLaneFullError } from '../../bank/bankLane.js'
-import { lookupFinger, type FingerLookupResult } from '../../finger/fingerService.js'
+import { lookupFinger } from '../../finger/fingerService.js'
 import type { ActorContext } from '../actorContext.js'
 import type { FingerHandlerDeps } from '../fingerDeps.js'
-import { safeLogError } from '../isolate.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import type { HandlerResult } from './itemHandlerCommon.js'
 import { ruleRejected } from './itemUseCommon.js'
+import { settleToSelf, submitOrReject } from './laneSteps.js'
 
 /**
  * 사용자정보 명령 핸들러 — `finger:lookup`(user-finger-lookup 스펙 §3.5).
@@ -29,26 +28,24 @@ function internalError(command: FingerCommand): ServerEvent {
  * 레인 차례 — 조회 결과나 거부를 본인에게 보낸다. 차례가 왔을 때 관찰자 라이브가 없으면(세션 종료) 보내지
  * 않는다. 조회 중에 나간 관찰자는 송신기가 건너뛴다.
  */
-async function runFinger(
+function runFinger(
   deps: FingerHandlerDeps,
   command: FingerCommand,
   characterId: string,
 ): Promise<void> {
-  let result: FingerLookupResult | undefined
-  try {
-    result = await lookupFinger(deps, characterId, command.name)
-  } catch (err) {
-    safeLogError(deps.logger)(
-      { err, characterId, type: command.type },
-      '사용자정보 명령의 저장소 단계가 오류로 끝났다',
-    )
-    deps.sendToCharacter(characterId, internalError(command))
-    return
-  }
-  if (result === undefined) return
-  deps.sendToCharacter(
-    characterId,
-    result.kind === 'found' ? result.event : ruleRejected(result.message, command.id),
+  return settleToSelf(
+    deps,
+    {
+      characterId,
+      type: command.type,
+      failureLog: '사용자정보 명령의 저장소 단계가 오류로 끝났다',
+      failureEvent: () => internalError(command),
+    },
+    async () => {
+      const result = await lookupFinger(deps, characterId, command.name)
+      if (result === undefined) return undefined
+      return result.kind === 'found' ? result.event : ruleRejected(result.message, command.id)
+    },
   )
 }
 
@@ -62,12 +59,11 @@ export function createFingerHandler(
     const { characterId } = actor
     if (deps.liveRegistry.get(characterId) === undefined) return internalError(command)
     if (command.name === '') return ruleRejected(FINGER_TEXT.needName, command.id)
-    try {
-      deps.lane.submit(characterId, () => runFinger(deps, command, characterId))
-      return undefined
-    } catch (err) {
-      if (err instanceof BankLaneFullError) return ruleRejected(FINGER_TEXT.busy, command.id)
-      throw err
-    }
+    return submitOrReject(
+      deps.lane,
+      characterId,
+      () => runFinger(deps, command, characterId),
+      () => ruleRejected(FINGER_TEXT.busy, command.id),
+    )
   }
 }
