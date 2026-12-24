@@ -5,7 +5,12 @@ import { SERVER_EVENT_SAMPLES } from '../test/serverEventSamples.testutil'
 import type { LoggedEvent } from '../transport/wsClient'
 import { gameLogItems, lastVisibleSeq, type GameLogItem, type GameLogView } from './gameLogRows'
 import type { LogTab } from './logCategory'
-import type { BoardArticleEvent, BoardListingEvent, ShopListEvent } from './logTable'
+import type {
+  BoardArticleEvent,
+  BoardListingEvent,
+  MailLettersEvent,
+  ShopListEvent,
+} from './logTable'
 import { CHAT_STREAM_CHANNELS, type ChatStreamChannel } from './streamChannel'
 
 // 로그 항목 가운데 표(web-client-log-tables 스펙 §3.1). 표의 내용은 logTable.test.ts가 본다.
@@ -14,6 +19,10 @@ const NOTICE = SERVER_EVENT_SAMPLES['mail:waiting']
 const STATS = SERVER_EVENT_SAMPLES['character:stats']
 
 const SHOP: ShopListEvent = { type: 'shop:list', items: [{ name: '단검', price: 30 }] }
+const LETTERS: MailLettersEvent = {
+  type: 'mail:letters',
+  letters: [{ sender: '나래', sentAt: 0, lines: ['안녕'] }],
+}
 const EMPTY_SHOP: ShopListEvent = { type: 'shop:list', items: [] }
 const EMPTY_LISTING: BoardListingEvent = { type: 'board:listing', entries: [] }
 
@@ -56,6 +65,7 @@ describe('gameLogItems 표', () => {
     ['품목', SHOP],
     ['글 목록', listing(12)],
     ['글', article(12)],
+    ['편지', LETTERS],
   ])('%s은(는) 받은 이벤트를 그대로 지닌 표다', (_name, event) => {
     expect(itemsOf([event])).toEqual([
       { kind: 'table', seq: 0, event, nextNumber: null, here: true, latest: true },
@@ -111,6 +121,10 @@ describe('gameLogItems 가장 최근 표', () => {
 })
 
 describe('lastVisibleSeq 표', () => {
+  it('편지도 보이는 항목이다', () => {
+    expect(lastVisibleSeq(itemsOf([NOTICE, LETTERS, STATS]), 'c1')).toBe(1)
+  })
+
   it('표는 보이는 항목이다', () => {
     expect(lastVisibleSeq(itemsOf([NOTICE, SHOP, STATS]), 'c1')).toBe(1)
     expect(lastVisibleSeq(itemsOf([NOTICE, listing(12), STATS]), 'c1')).toBe(1)

@@ -130,6 +130,7 @@ describe('gameLogItems 탭과 채널', () => {
     const tables: readonly ServerEvent['type'][] = [
       'shop:list',
       'board:article',
+      'mail:letters',
       'character:options',
     ]
     const others = SERVER_EVENT_TYPES.filter((type) => type !== 'world:room')

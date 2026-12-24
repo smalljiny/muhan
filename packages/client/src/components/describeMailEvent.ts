@@ -2,11 +2,10 @@
 // 위임만 한다. 원문은 legacy/muhan/src/post.c·player.c이고 문구는 shared `MAIL_TEXT`가 단일 출처다.
 // - mail:composing — 쓰기 안내(post.c:60)는 글쓰기 칸이 대신하므로 줄을 남기지 않는다(null).
 // - mail:sent(post.c:93)·mail:deleted(post.c:189)·mail:waiting(player.c:253) — 원문 한 줄.
-// - mail:letters — 원본 우편 파일 내용(view_file, post.c:155-161). 편지마다 `\n---\n<보낸이> (<ctime>)님에게서의
-//   편지:\n\n` 머리(post.c:97-108) 뒤에 본문 줄이 이어진다. 로그 한 행의 앞 줄바꿈을 버리므로 통 사이에는 빈 줄
-//   하나가 남는다(계획 결정 12). 원본은 ctime 끝 줄바꿈을 지운다(post.c:104).
-// - 날짜는 ctime 형식 `Www Mmm dd hh:mm:ss yyyy`(dd는 공백 채움 2칸)를 Asia/Seoul로 조립한다.
-import { MAIL_TEXT, type MailLetterView, type ServerEvent } from 'shared/protocol'
+// - mail:letters — 표로 그리므로 줄을 남기지 않는다(null).
+// - formatCtime은 사용자정보와 쪽지의 날짜가 쓴다. ctime 형식 `Www Mmm dd hh:mm:ss yyyy`(dd는 공백 채움 2칸)를
+//   Asia/Seoul로 조립한다.
+import { MAIL_TEXT, type ServerEvent } from 'shared/protocol'
 
 const SEOUL_CTIME_FORMAT = new Intl.DateTimeFormat('en-US', {
   timeZone: 'Asia/Seoul',
@@ -30,16 +29,11 @@ export function formatCtime(epochMs: number): string {
   return `${get('weekday')} ${get('month')} ${day} ${time} ${get('year')}`
 }
 
-/** 편지 한 통 — 구분선·머리·빈 줄 뒤 본문. */
-function describeLetter(letter: MailLetterView): string {
-  const header = `${letter.sender} (${formatCtime(letter.sentAt)})님에게서의 편지:`
-  return ['---', header, '', ...letter.lines].join('\n')
-}
-
 /** 우편 이벤트면 표시 문구를, 줄을 남기지 않는 이벤트면 null을, 그 밖이면 undefined를 돌려준다. */
 export function describeMailEvent(event: ServerEvent): string | null | undefined {
   switch (event.type) {
     case 'mail:composing':
+    case 'mail:letters':
       return null
     case 'mail:sent':
       return MAIL_TEXT.sent
@@ -47,8 +41,6 @@ export function describeMailEvent(event: ServerEvent): string | null | undefined
       return MAIL_TEXT.deleted
     case 'mail:waiting':
       return MAIL_TEXT.waiting
-    case 'mail:letters':
-      return event.letters.map(describeLetter).join('\n\n')
     default:
       return undefined
   }
