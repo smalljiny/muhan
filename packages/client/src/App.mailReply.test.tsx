@@ -59,6 +59,20 @@ describe('App 답장 쓰기', () => {
     expect(screen.getByText('나래에게 편지를 쓰는 중')).toBeInTheDocument()
   })
 
+  it('Enter로 누르면 열린 칸이 초점을 받고, 그만두면 입력줄로 간다', async () => {
+    const { user, socket, frames } = renderInOffice(LETTERS)
+    act(() => reply('나래').focus())
+
+    await user.keyboard('{Enter}')
+    expect(frames()).toEqual([COMPOSE])
+    emit(socket, { type: 'mail:composing', recipient: '나래' })
+    expect(screen.getByRole('textbox', { name: '내용' })).toHaveFocus()
+
+    act(() => screen.getByRole('button', { name: '그만두기' }).focus())
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('textbox', { name: '명령' })).toHaveFocus()
+  })
+
   it('서버가 거부하면 배너에 보이고 칸은 열리지 않는다', async () => {
     const { user, socket } = renderInOffice(LETTERS)
     await user.click(reply('나래'))
