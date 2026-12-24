@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { ServerEvent } from 'shared/protocol'
 
 import { makeRoom, roomEvent } from '../src/test/roomFixtures.testutil'
@@ -12,8 +12,17 @@ import { serveGame } from './fakeGameServer'
 test.use({ storageState: { cookies: [], origins: [] } })
 
 const DESKTOP = { width: 1440, height: 900 }
+const PHONE = { width: 390, height: 844 }
+/** 브라우저의 주소줄까지 보이는 휴대폰. */
+const SHORT_PHONE = { width: 390, height: 664 }
+const SMALL_PHONE = { width: 320, height: 568 }
 const NARROW_PHONE = { width: 320, height: 640 }
 const MIN_TOUCH_HEIGHT = 44
+
+/** 110자쯤의 흔한 방 설명. */
+const DESCRIPTION =
+  '무한대전의 한가운데에 있는 넓은 광장이다. 사방으로 길이 뻗어 있고, 광장 가운데에는 오래된 나무 한 그루가 서 있다. ' +
+  '나무 아래에는 길을 떠나려는 사람들이 모여 이야기를 나누고, 북쪽으로는 성으로 가는 큰길이 보인다.'
 
 const said = (text: string): ServerEvent => ({
   type: 'chat:said',
@@ -32,13 +41,18 @@ const line = (page: Page, text: string) => gameLog(page).getByText(text)
 async function enter(page: Page, viewport: { width: number; height: number }, count: number) {
   const { send } = await serveGame(page, [
     { type: 'session:entered', characterId: 'c1' },
-    roomEvent(makeRoom()),
+    roomEvent(makeRoom({ longDesc: DESCRIPTION })),
     statsEvent(makeStats({ gold: 50 })),
     ...Array.from({ length: count }, (_, index) => said(`지난 말 ${index}번`)),
   ])
   await page.setViewportSize(viewport)
   await page.goto('/')
-  await expect(line(page, `지난 말 ${count - 1}번`)).toBeInViewport({ ratio: 1 })
+  // 안내는 방이 오기 전에도 보인다. 방과 능력치까지 그린 뒤에 잰다.
+  await expect(line(page, DESCRIPTION)).toBeVisible()
+  await expect(page.getByText('20/30').filter({ visible: true }).first()).toBeVisible()
+  if (count > 0) {
+    await expect(line(page, `지난 말 ${count - 1}번`)).toBeInViewport({ ratio: 1 })
+  }
   await page.evaluate(() => document.fonts.ready)
   return { send }
 }
@@ -56,13 +70,40 @@ async function scrollTo(page: Page, top: number): Promise<void> {
 const distanceToBottom = (page: Page) =>
   gameLog(page).evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight)
 
-/** 스크롤 칸의 위쪽 끝에서 안내의 위쪽 끝까지. 음수면 안내의 위가 가려졌다. */
-async function stepsOffset(page: Page): Promise<number> {
+/** 스크롤 칸의 위쪽 끝에서 target의 위쪽 끝까지. 음수면 위가 가려졌다. */
+async function offsetInLog(page: Page, target: Locator): Promise<number> {
+  const log = await gameLog(page).boundingBox()
+  const box = await target.boundingBox()
+  if (log === null || box === null) throw new Error('로그나 대상이 보이지 않는다')
+  return box.y - log.y
+}
+
+/** 안내의 위와 아래가 스크롤 칸의 안쪽으로 얼마나 들어와 있는지. 음수면 그만큼 가려졌다. */
+async function insets(page: Page) {
   const log = await gameLog(page).boundingBox()
   const box = await steps(page).boundingBox()
   if (log === null || box === null) throw new Error('로그나 안내가 보이지 않는다')
-  return box.y - log.y
+  return { top: box.y - log.y, bottom: log.y + log.height - box.y - box.height }
 }
+
+for (const viewport of [SHORT_PHONE, PHONE, DESKTOP]) {
+  test(`${viewport.width}×${viewport.height}: 막 들어온 화면에서 안내가 다 보인다`, async ({
+    page,
+  }) => {
+    await enter(page, viewport, 0)
+
+    const { top, bottom } = await insets(page)
+    expect(top).toBeGreaterThanOrEqual(0)
+    expect(bottom).toBeGreaterThanOrEqual(0)
+  })
+}
+
+test('320×568: 로그가 낮아도 막 들어온 화면에 안내의 아래쪽 끝이 보인다', async ({ page }) => {
+  await enter(page, SMALL_PHONE, 0)
+
+  await expect(steps(page).getByText('명령을 모두 봅니다')).toBeInViewport({ ratio: 1 })
+  expect((await insets(page)).bottom).toBeGreaterThanOrEqual(0)
+})
 
 test('닫으면 사라지고 새로 고친 뒤에도 나오지 않는다', async ({ page }) => {
   await enter(page, DESKTOP, 3)
@@ -93,17 +134,31 @@ test('바닥을 따라가다 닫으면 바닥에 남고 계속 따라간다', as
   await expect(line(page, '따라온 말')).toBeInViewport({ ratio: 1 })
 })
 
-test('올려 읽다가 일부만 보이는 안내를 닫으면 로그의 첫 줄이 맨 위에 온다', async ({ page }) => {
+test('올려 읽다가 위쪽이 가려진 안내를 닫으면 있던 자리가 맨 위에 온다', async ({ page }) => {
   await enter(page, DESKTOP, 80)
-  await scrollTo(page, 100)
-  expect(await stepsOffset(page)).toBeLessThan(0)
-  await expect(dismissButton(page)).toBeInViewport({ ratio: 1 })
+  await scrollTo(page, 0)
+  await scrollTo(page, (await offsetInLog(page, steps(page))) + 20)
+  expect(await offsetInLog(page, steps(page))).toBeCloseTo(-20, 0)
+  await expect(dismissButton(page)).toBeInViewport()
 
   await dismissButton(page).click()
 
   await expect(steps(page)).toHaveCount(0)
-  await expect(gameLog(page).getByRole('listitem').first()).toBeInViewport({ ratio: 1 })
-  expect(await gameLog(page).evaluate((el) => el.scrollTop)).toBe(0)
+  // 안내의 바로 뒤에 있던 첫 줄이 그 자리로 온다.
+  const next = gameLog(page).getByRole('listitem').nth(1)
+  await expect(next).toContainText('지난 말 0번')
+  expect(Math.abs(await offsetInLog(page, next))).toBeLessThanOrEqual(1)
+})
+
+test('올려 읽다가 위쪽이 보이는 안내를 닫으면 움직이지 않는다', async ({ page }) => {
+  await enter(page, DESKTOP, 80)
+  await scrollTo(page, 30)
+  expect(await offsetInLog(page, steps(page))).toBeGreaterThan(0)
+
+  await dismissButton(page).click()
+
+  await expect(steps(page)).toHaveCount(0)
+  expect(await gameLog(page).evaluate((el) => el.scrollTop)).toBe(30)
 })
 
 test('폭 320px: 가로로 넘치지 않고 입력줄을 가리지 않는다', async ({ page }) => {

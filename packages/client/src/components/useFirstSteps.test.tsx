@@ -1,4 +1,4 @@
-// useFirstSteps — 안내를 닫은 상태의 복원과 저장(web-client-first-steps 스펙 §3.3).
+// useFirstSteps — 안내를 닫은 상태의 복원과 저장(docs/specs/transport-shell.md 「처음 들어온 사람의 안내」).
 import { act, renderHook } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'

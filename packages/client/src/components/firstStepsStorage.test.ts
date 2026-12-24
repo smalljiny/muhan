@@ -1,4 +1,4 @@
-// 안내를 닫았는지의 저장 테스트(web-client-first-steps 스펙 §3.3).
+// 안내를 닫았는지의 저장 테스트(docs/specs/transport-shell.md 「처음 들어온 사람의 안내」).
 import { describe, expect, it, vi } from 'vitest'
 
 import { loadFirstStepsDismissed, saveFirstStepsDismissed } from './firstStepsStorage'

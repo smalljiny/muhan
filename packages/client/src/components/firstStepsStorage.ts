@@ -1,4 +1,4 @@
-// 처음 들어온 사람의 안내를 닫았는지의 브라우저 저장(web-client-first-steps 스펙 §3.3).
+// 처음 들어온 사람의 안내를 닫았는지의 브라우저 저장(docs/specs/transport-shell.md 「처음 들어온 사람의 안내」).
 // - 닫았다는 것만 저장한다. 모르는 값은 닫지 않은 것으로 본다.
 // - 저장은 편의 기능이라 읽기·쓰기 실패를 모두 조용히 삼킨다.
 import type { BrowserStorage } from './browserStorage'

@@ -1,4 +1,9 @@
-/* 처음 들어온 사람의 안내. 상자와 머리, 버튼의 줄은 로그 안의 표(LogTableView.module.css)의 것이다. */
+/* 처음 들어온 사람의 안내. 상자와 머리는 로그 안의 표(LogTableView.module.css)의 것이다. */
+
+/* 머리의 오른쪽 끝에 둔다. 머리의 위아래 여백 안으로 넓혀, 버튼이 높은 좁은 화면에서도 머리가 덜 높아지게 한다. */
+.dismiss {
+  margin: -5px 0 -5px auto;
+}
 
 /* 칠 글의 칸은 제 글만큼, 하는 일이 나머지를 쓴다. */
 .steps {
@@ -34,4 +39,11 @@
 .effect {
   margin: 0;
   color: var(--color-text-notice);
+}
+
+/* 로그가 낮은 휴대폰에서도 막 들어온 화면에 안내가 다 들어가게 줄인다. */
+@media (max-width: 1080px) {
+  .step {
+    padding-block: 2px;
+  }
 }

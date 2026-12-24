@@ -6,7 +6,7 @@ import { App } from './App'
 import { driveToEntered, driveToResumed, emit, makeFakeSocket } from './test/appHarness.testutil'
 import { EVENT_LOG_LIMIT, type SocketLike } from './transport/wsClient'
 
-// 처음 들어온 사람의 안내(web-client-first-steps 스펙 §2) — 처음 보이고, 닫으면 다시 나오지 않는지 본다.
+// 처음 들어온 사람의 안내(docs/specs/transport-shell.md 「처음 들어온 사람의 안내」) — 처음 보이고, 닫으면 다시 나오지 않는지 본다.
 
 // 공용 하네스는 닫은 상태로 시작한다. 여기서는 처음 온 브라우저로 되돌린다.
 beforeEach(() => localStorage.clear())

@@ -6,7 +6,7 @@ import { unknownVerbOf } from '../commandLine/commandCorrections'
 import { interpretCommandLine } from '../commandLine/interpretCommandLine'
 import { FirstSteps } from './FirstSteps'
 
-// 처음 들어온 사람의 안내(web-client-first-steps 스펙 §3.1). 자리는 GameLog.firstSteps.test.tsx가 본다.
+// 처음 들어온 사람의 안내(docs/specs/transport-shell.md 「처음 들어온 사람의 안내」). 자리는 GameLog.firstSteps.test.tsx가 본다.
 
 function renderSteps() {
   const onDismiss = vi.fn()

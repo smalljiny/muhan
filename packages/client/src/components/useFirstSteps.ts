@@ -1,4 +1,4 @@
-// 처음 들어온 사람의 안내를 닫은 상태 훅 — 저장소에서 복원하고, 닫으면 저장한다(web-client-first-steps 스펙 §3.3).
+// 처음 들어온 사람의 안내를 닫은 상태 훅 — 저장소에서 복원하고, 닫으면 저장한다(docs/specs/transport-shell.md 「처음 들어온 사람의 안내」).
 import { useCallback, useState } from 'react'
 
 import { browserStorage, type BrowserStorage } from './browserStorage'
