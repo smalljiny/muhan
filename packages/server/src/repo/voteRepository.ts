@@ -1,6 +1,7 @@
 import type { Collection, Db } from 'mongodb'
 import { z } from 'zod'
 import { VOTE_QUESTION_MAX, VOTE_QUESTION_TEXT_MAX } from 'shared'
+import { readLimit, READ_TIMEOUT_MS, SINGLE_BATCH_SIZE } from './readLimit.js'
 
 const AGENDA_COLLECTION = 'voteAgendas'
 const BALLOT_COLLECTION = 'voteBallots'
@@ -91,6 +92,7 @@ export class VoteRepository implements VoteStore {
   constructor(
     private readonly db: Db,
     private readonly now: () => Date = () => new Date(),
+    private readonly readTimeoutMs: number = READ_TIMEOUT_MS,
   ) {}
 
   private get agendas(): Collection<AgendaDoc> {
@@ -112,7 +114,7 @@ export class VoteRepository implements VoteStore {
 
   /** 현재 안건. 없으면 null. 캐시하지 않아 운영 변경이 다음 조회에 바로 보인다. */
   async readAgenda(): Promise<VoteAgenda | null> {
-    const raw = await this.agendas.findOne({ _id: AGENDA_ID })
+    const raw = await this.agendas.findOne({ _id: AGENDA_ID }, readLimit(this.readTimeoutMs))
     if (raw === null) return null
     const { revision, open, questions } = agendaDocSchema.parse(raw)
     return { revision, open, questions }
@@ -120,7 +122,10 @@ export class VoteRepository implements VoteStore {
 
   /** 그 캐릭터의 투표. 지난 revision 투표일 수 있으므로 호출자가 revision을 비교한다(D10). */
   async readBallot(characterId: string): Promise<VoteBallot | null> {
-    const raw = await this.ballots.findOne({ _id: characterIdSchema.parse(characterId) })
+    const raw = await this.ballots.findOne(
+      { _id: characterIdSchema.parse(characterId) },
+      readLimit(this.readTimeoutMs),
+    )
     return raw === null ? null : toBallot(raw)
   }
 
@@ -190,7 +195,10 @@ export class VoteRepository implements VoteStore {
 
   /** 지운 안건의 가장 큰 revision. 지운 적이 없으면 0. */
   private async readLastRevision(): Promise<number> {
-    const raw = await this.lastRevisions.findOne({ _id: LAST_REVISION_ID })
+    const raw = await this.lastRevisions.findOne(
+      { _id: LAST_REVISION_ID },
+      readLimit(this.readTimeoutMs),
+    )
     return raw === null ? 0 : lastRevisionDocSchema.parse(raw).revision
   }
 
@@ -199,7 +207,10 @@ export class VoteRepository implements VoteStore {
    * 복구 방법이므로 `revision` 한 필드만 보고, 안건이 없거나 그 값이 틀리면 아무것도 쓰지 않는다.
    */
   private async keepRevision(): Promise<void> {
-    const raw = await this.agendas.findOne({ _id: AGENDA_ID }, { projection: { revision: 1 } })
+    const raw = await this.agendas.findOne(
+      { _id: AGENDA_ID },
+      { projection: { revision: 1 }, ...readLimit(this.readTimeoutMs) },
+    )
     const revision = revisionSchema.safeParse(raw?.revision)
     if (!revision.success) return
     await this.lastRevisions.updateOne(
@@ -211,12 +222,17 @@ export class VoteRepository implements VoteStore {
 
   /** 그 revision의 투표 전부(집계용). */
   async listBallots(revision: number): Promise<readonly VoteBallot[]> {
-    const docs = await this.ballots.find({ revision: revisionSchema.parse(revision) }).toArray()
+    const docs = await this.ballots
+      .find(
+        { revision: revisionSchema.parse(revision) },
+        { ...readLimit(this.readTimeoutMs), batchSize: SINGLE_BATCH_SIZE },
+      )
+      .toArray()
     return docs.map(toBallot)
   }
 
   /** revision을 가리지 않은 투표 수 — 교체·삭제 미리 보기용. */
   async countBallots(): Promise<number> {
-    return this.ballots.countDocuments({})
+    return this.ballots.countDocuments({}, readLimit(this.readTimeoutMs))
   }
 }

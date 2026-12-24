@@ -127,7 +127,7 @@
 
 ## 와이어
 
-`PROTOCOL_VERSION`은 54다. 이 토픽은 기준 develop 값 52에서 53으로 올렸으나, develop이 turn-cooldown-skills로 53을 먼저 가져가 develop을 병합한 뒤 develop(53) + 1 = 54로 다시 매겼다. 병합 직전 develop이 앞서 있으면 develop을 병합한 뒤 develop + 1로 다시 매기며, 고칠 곳은 `version.ts`(이력 항목 보존)·`version.test.ts`·`index.test.ts`·`transport-protocol.md`·이 문서·스키마 테스트 단언이다(D14).
+와이어 버전의 지금 값과 올리는 방법은 [`transport-protocol.md`](transport-protocol.md)가 정한다. 게시판 명령과 이벤트를 더하며 올린 기록은 [`protocol-history.md`](protocol-history.md)의 `53 → 54`에 있다.
 
 **상한**(`protocol/boardCommands.ts`):
 

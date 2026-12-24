@@ -19,7 +19,8 @@ import { createPlacementTokens, type PlacementTokens } from './placementTokens.j
  *   메모 단계가 실패해도 편지 알림은 돈다. 메모를 기다리는 사이 배치가 끝났으면 편지를 조회하지 않는다.
  *   `memoStore`가 없으면 편지 조회를 `place` 안에서 바로 시작한다.
  * - 새 배치마다 새 토큰을 표(`placementTokens.ts`)에 적고, 메모 전달(지우는 요청 포함)과 편지 조회가 어떻게든
- *   끝나면 제 토큰일 때만 지운다. 표에는 일이 진행 중인 배치만 남는다. 응답이 없는 조회의 항목은 남는다.
+ *   끝나면 제 토큰일 때만 지운다. 표에는 일이 진행 중인 배치만 남는다. 조회는 30초에
+ *   끊기지만 메모 지우기에는 제한이 없어, 응답이 없으면 그 항목은 남는다.
  * - `mailStore`와 `memoStore`가 모두 없으면 같은 참조를 돌려준다. `entry`의 `place` 밖 필드와 묶음의 다른 필드는 같은 참조로 둔다.
  */
 export function withMailNotice(

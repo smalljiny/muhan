@@ -1,6 +1,7 @@
 import type { Collection, Db } from 'mongodb'
 import { z } from 'zod'
 import { CHARACTER_NAME_MAX, HOUSE_INVITES_MAX } from 'shared'
+import { readLimit, READ_TIMEOUT_MS, SINGLE_BATCH_SIZE } from './readLimit.js'
 
 const RESIDENT_COLLECTION = 'houseResidents'
 const INVITE_COLLECTION = 'houseInvites'
@@ -65,7 +66,10 @@ function toInvites(raw: unknown): HouseInvites {
  * 읽은 문서와 쓰는 값은 모두 경계 스키마로 검증하고, 검증 실패는 throw다.
  */
 export class HouseRepository {
-  constructor(private readonly db: Db) {}
+  constructor(
+    private readonly db: Db,
+    private readonly readTimeoutMs: number = READ_TIMEOUT_MS,
+  ) {}
 
   private get residents(): Collection<ResidentDoc> {
     return this.db.collection<ResidentDoc>(RESIDENT_COLLECTION)
@@ -77,7 +81,10 @@ export class HouseRepository {
 
   /** 모든 거주자를 번호 순서로, 같은 번호는 받은 순서로 읽는다. */
   async listResidents(): Promise<readonly HouseResident[]> {
-    const docs = await this.residents.find().sort({ houseId: 1, since: 1, _id: 1 }).toArray()
+    const docs = await this.residents
+      .find({}, { ...readLimit(this.readTimeoutMs), batchSize: SINGLE_BATCH_SIZE })
+      .sort({ houseId: 1, since: 1, _id: 1 })
+      .toArray()
     return docs.map(toResident)
   }
 
@@ -97,7 +104,10 @@ export class HouseRepository {
 
   /** 모든 명단을 번호 순서로 읽는다. */
   async listInvites(): Promise<readonly HouseInvites[]> {
-    const docs = await this.invites.find().sort({ _id: 1 }).toArray()
+    const docs = await this.invites
+      .find({}, { ...readLimit(this.readTimeoutMs), batchSize: SINGLE_BATCH_SIZE })
+      .sort({ _id: 1 })
+      .toArray()
     return docs.map(toInvites)
   }
 
