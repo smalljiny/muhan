@@ -4,7 +4,7 @@
 //   거부는 오류 배너에 보인다. `숨어`, `수련`, `잠력격발`의 자격과 대기도 서버가 가린다.
 // - 주문 서랍을 여닫는 `주문`은 그 바로 뒤에 있다. 서랍은 부르는 쪽이 그린다.
 // - 글자를 칠 때마다 바뀌므로 라이브 영역으로 알리지 않는다.
-import { useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react'
+import { useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
 
 import type { Suggestion, Suggestions } from '../commandLine/suggestions'
 import type { CastTarget } from '../transport/wsClient'
@@ -24,7 +24,7 @@ export interface SpellToggle {
 
 export interface SuggestionBarProps {
   suggestions: Suggestions
-  /** 입력줄의 글. 바뀌면 앞서 보낸 주문을 잊는다. */
+  /** 입력줄의 글. 바뀌면 앞서 보낸 주문을 잊고, 새로 나온 주문 버튼도 막 온 것으로 보지 않는다. */
   text: string
   /** 입력줄이 비어 있는지. 이때만 `숨어`, `수련`, `잠력격발`을 보인다. */
   idle: boolean
@@ -64,13 +64,67 @@ function keyOf(suggestion: Suggestion): string {
 }
 
 /**
- * 연타하는 중에 대상이 떠나 그 자리로 온 다른 대상에게 주문이 걸리는 것을 막는다. 휴대폰의 연속 탭은 탭마다
- * detail이 1이라 이어 누른 click으로 가릴 수 없다.
+ * 글은 그대로인데 어느 자리에 막 온 버튼인지 가린다. 두드리던 자리는 화면의 자리이므로 주문만이 아니라 추천 전체의
+ * 차례로 견준다. 빈자리나 못 쓰는 버튼의 누름은 줄이 받지 못하므로 누름이 아니라 온 때로 잰다.
+ * 마지막으로 건 버튼(`lastSent`)은 줄에 남아 자리만 옮겼으면 막 온 것이 아니다. 떠났다가 돌아왔으면 막 온 것이다.
+ */
+function useArrivals(
+  items: readonly Suggestion[],
+  text: string,
+  lastSent: RefObject<string | null>,
+) {
+  const drawn = useRef<{ text: string; keys: readonly string[] } | null>(null)
+  const arrivedAt = useRef<ReadonlyMap<string, number>>(new Map())
+
+  // 방 정보가 올 때마다 새 객체가 오므로 내용으로 견준다. JSON에는 줄바꿈이 그대로 들어가지 않는다.
+  const line = items.map(keyOf).join('\n')
+  useLayoutEffect(() => {
+    const before = drawn.current
+    const keys = line.split('\n')
+    drawn.current = { text, keys }
+    if (before === null || before.text !== text) {
+      arrivedAt.current = new Map()
+      return
+    }
+    const now = performance.now()
+    const known = arrivedAt.current
+    arrivedAt.current = new Map(
+      keys.flatMap((key, index) => {
+        const shifted = key === lastSent.current && before.keys.includes(key)
+        const since = before.keys[index] === key || shifted ? known.get(key) : now
+        return since === undefined ? [] : [[key, since] as const]
+      }),
+    )
+  }, [line, text, lastSent])
+
+  /** 막 온 버튼을 눌렀는지. 그러면 온 때를 누른 때로 미뤄, 쉬지 않고 두드리는 동안에는 계속 막 온 것으로 둔다. */
+  const pressArrival = (key: string, at: number): boolean => {
+    const since = arrivedAt.current.get(key)
+    if (since === undefined || at - since >= RAPID_PRESS_MS) return false
+    // 그리기 전에 일어난 누름이 온 때를 앞당기지 않게 한다.
+    arrivedAt.current = new Map(arrivedAt.current).set(key, Math.max(since, at))
+    return true
+  }
+
+  return pressArrival
+}
+
+interface CastPress {
+  /** 앞의 누름에서 얼마 지나지 않았다. */
+  rapid: boolean
+  /** 막 온 버튼을 눌렀다. */
+  arrived: boolean
+}
+
+/**
+ * 읽지 않은 이름의 대상에게 주문이 걸리는 것을 막는다. 막 온 버튼의 누름과, 연타하는 중에 대상이 떠나 그 자리로 온
+ * 다른 대상의 누름이다. 휴대폰의 연속 탭은 탭마다 detail이 1이라 이어 누른 click으로 가릴 수 없다.
  */
 function useCastTapGuard(items: readonly Suggestion[], text: string) {
   const lastSent = useRef<string | null>(null)
   const lastPressedAt = useRef(-Infinity)
   const lineChanged = useRef(false)
+  const pressArrival = useArrivals(items, text, lastSent)
 
   // 이름표는 견주지 않는다. 앞의 몬스터가 떠나 번호만 바뀔 수 있다.
   const line = JSON.stringify(items.filter(({ kind }) => kind === 'cast').map(keyOf))
@@ -83,17 +137,17 @@ function useCastTapGuard(items: readonly Suggestion[], text: string) {
     lastSent.current = null
   }, [text])
 
-  /** 막은 누름도 세어, 쉬지 않고 두드리는 동안에는 새 대상에게 넘어가지 않게 한다. 연타인지를 돌려준다. */
-  const notePress = (at: number): boolean => {
+  /** 막은 누름도 세어, 쉬지 않고 두드리는 동안에는 새 대상에게 넘어가지 않게 한다. */
+  const notePress = (key: string, at: number): CastPress => {
     const rapid = at - lastPressedAt.current < RAPID_PRESS_MS
     lastPressedAt.current = at
-    return rapid
+    return { rapid, arrived: pressArrival(key, at) }
   }
 
-  /** 누른 주문 버튼이 주문을 걸어도 되는지. `rapid`는 이 누름을 센 `notePress`의 답이다. */
-  const admit = (key: string, rapid: boolean): boolean => {
+  /** 누른 주문 버튼이 주문을 걸어도 되는지. */
+  const admit = (key: string, { rapid, arrived }: CastPress): boolean => {
     const moved = lastSent.current !== null && lastSent.current !== key && lineChanged.current
-    if (rapid && moved) return false
+    if (arrived || (rapid && moved)) return false
     lastSent.current = key
     lineChanged.current = false
     return true
@@ -122,17 +176,17 @@ function useSuggestionPress(
     if (suggestion.kind === 'fill') onFill(suggestion.text)
     else if (suggestion.kind === 'cast') {
       // 화면이 밀려 늦게 처리되어도 누른 간격이 그대로이게 이벤트의 시각을 쓴다.
-      const rapid = guard.notePress(event.timeStamp)
-      if (lastPressed.current === key && guard.admit(key, rapid)) {
+      const pressed = guard.notePress(key, event.timeStamp)
+      if (lastPressed.current === key && guard.admit(key, pressed)) {
         onCast(suggestion.spell, suggestion.target)
       }
     } else if (!repeated) onRun(suggestion.text, isPointerClick(event))
   }
 
   /** 주문은 누른 뒤에도 남는 버튼이라 Enter를 누르고 있으면 거듭 걸린다. */
-  const castKeyDown = (event: KeyboardEvent): void => {
+  const castKeyDown = (suggestion: Suggestion, event: KeyboardEvent): void => {
     preventHeldEnter(event)
-    if (event.isDefaultPrevented()) guard.notePress(event.timeStamp)
+    if (event.isDefaultPrevented()) guard.notePress(keyOf(suggestion), event.timeStamp)
   }
 
   return { press, castKeyDown }
@@ -198,7 +252,9 @@ export function SuggestionBar({
           disabled={disabled && suggestion.kind !== 'fill'}
           // 주문은 입력줄에 둔 초점을 버튼이 가져가지 않게 한다.
           onMouseDown={suggestion.kind === 'cast' ? (event) => event.preventDefault() : undefined}
-          onKeyDown={suggestion.kind === 'cast' ? castKeyDown : undefined}
+          onKeyDown={
+            suggestion.kind === 'cast' ? (event) => castKeyDown(suggestion, event) : undefined
+          }
           onClick={(event) => press(suggestion, event)}
         >
           {suggestion.label}

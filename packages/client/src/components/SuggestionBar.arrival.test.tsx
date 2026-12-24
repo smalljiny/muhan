@@ -1,0 +1,319 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { StrictMode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { Suggestion } from '../commandLine/suggestions'
+import { SuggestionBar, type SuggestionBarProps } from './SuggestionBar'
+
+const castAt = (name: string, instanceId: string): Suggestion => ({
+  kind: 'cast',
+  label: `${name}에게 주문`,
+  spell: '삭풍',
+  target: { kind: 'creature', instanceId },
+})
+
+const LOOK: Suggestion = { kind: 'run', label: '봐', text: '봐', chat: false }
+const NAME: Suggestion = { kind: 'fill', label: '늙은 해적', text: '늙은 ' }
+const A = castAt('해적', 'm1')
+const B = castAt('늑대', 'm2')
+const C = castAt('곰', 'm3')
+const ON_A = '해적에게 주문'
+const ON_B = '늑대에게 주문'
+const ON_C = '곰에게 주문'
+
+const button = (name: string) => screen.getByRole('button', { name })
+
+function renderLine(...items: readonly Suggestion[]) {
+  const onCast = vi.fn<SuggestionBarProps['onCast']>()
+  let props: SuggestionBarProps = {
+    suggestions: { items, hint: null },
+    text: '삭풍 ',
+    idle: false,
+    spellToggle: null,
+    onFill: vi.fn(),
+    onRun: vi.fn(),
+    onCast,
+    onFlee: vi.fn(),
+    onHide: vi.fn(),
+    onTrain: vi.fn(),
+    onUpDmg: vi.fn(),
+  }
+  // 개발 모드에서는 effect가 두 번 돈다. 처음 그린 줄이 막 온 것이 되지 않는지도 함께 본다.
+  const { rerender } = render(<SuggestionBar {...props} />, { wrapper: StrictMode })
+  const update = (next: Partial<SuggestionBarProps>) => {
+    props = { ...props, ...next }
+    rerender(<SuggestionBar {...props} />)
+  }
+  return {
+    /** 이 시각에 글은 그대로 두고 줄을 이 버튼들로 바꾼다. */
+    showAt: (ms: number, ...next: readonly Suggestion[]) => {
+      vi.setSystemTime(ms)
+      update({ suggestions: { items: next, hint: null } })
+    },
+    /** 이 시각에 글과 줄을 한 번에 바꾼다. */
+    retypeAt: (ms: number, text: string, ...next: readonly Suggestion[]) => {
+      vi.setSystemTime(ms)
+      update({ text, suggestions: { items: next, hint: null } })
+    },
+    setDisabled: (disabled: boolean) => update({ disabled }),
+    /** 주문이 나간 대상. */
+    sent: () => onCast.mock.calls.map(([, target]) => target),
+  }
+}
+
+/** 이 시각에 버튼을 누른다. 휴대폰의 연속 탭은 탭마다 detail이 1이다. */
+const tapAt = (ms: number, name: string, detail = 1) => {
+  vi.setSystemTime(ms)
+  fireEvent.click(button(name), { detail })
+}
+
+const enterAt = async (ms: number, name: string) => {
+  vi.setSystemTime(ms)
+  button(name).focus()
+  await userEvent.keyboard('{Enter}')
+}
+
+const targetsOf = (...items: readonly Suggestion[]) =>
+  items.map((item) => (item.kind === 'cast' ? item.target : null))
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: 0 })
+  // jsdom의 event.timeStamp는 Date.now()다. 브라우저처럼 두 시각이 같은 시계를 따르게 한다.
+  vi.spyOn(performance, 'now').mockImplementation(() => Date.now())
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.useRealTimers()
+})
+
+describe('SuggestionBar의 막 온 대상', () => {
+  const ARRIVALS: readonly [string, readonly Suggestion[], readonly Suggestion[]][] = [
+    ['빈자리에 새로 온', [], [B]],
+    ['첫 누름 전에 바뀐', [A], [B]],
+    ['앞의 대상이 떠나 당겨진', [A, B], [B]],
+    ['앞에 다른 추천이 끼어 밀린', [B], [LOOK, B]],
+    ['다른 추천이 있던 자리에 온', [LOOK], [B]],
+  ]
+
+  it.each(ARRIVALS)('%s 대상에게는 온 때부터 699ms까지 걸지 않는다', (_name, before, after) => {
+    const { showAt, sent } = renderLine(...before)
+    showAt(5000, ...after)
+
+    tapAt(5699, ON_B)
+
+    expect(sent()).toEqual([])
+  })
+
+  it.each(ARRIVALS)('%s 대상에게도 700ms 뒤에는 건다', (_name, before, after) => {
+    const { showAt, sent } = renderLine(...before)
+    showAt(5000, ...after)
+
+    tapAt(5700, ON_B)
+
+    expect(sent()).toEqual(targetsOf(B))
+  })
+
+  it('키보드로 누른 것도 699ms까지 막고, 700ms를 쉬면 건다', async () => {
+    const { showAt, sent } = renderLine(A)
+    showAt(5000, B)
+
+    await enterAt(5699, ON_B)
+    expect(sent()).toEqual([])
+
+    await enterAt(5699 + 700, ON_B)
+    expect(sent()).toEqual(targetsOf(B))
+  })
+
+  it('쉬지 않고 두드리면 계속 막고, 700ms를 쉬고 누르면 건다', () => {
+    const { showAt, sent } = renderLine()
+    showAt(5000, B)
+
+    for (const ms of [5100, 5600, 6100, 6799]) tapAt(ms, ON_B)
+    expect(sent()).toEqual([])
+
+    tapAt(6799 + 700, ON_B)
+    expect(sent()).toEqual(targetsOf(B))
+  })
+
+  it('Enter 유지로 막은 것도 누름으로 세어 온 때를 미룬다', () => {
+    const { showAt, sent } = renderLine()
+    showAt(5000, B)
+    vi.setSystemTime(5600)
+    fireEvent.keyDown(button(ON_B), { key: 'Enter', repeat: true })
+
+    tapAt(6299, ON_B)
+
+    expect(sent()).toEqual([])
+  })
+
+  it('이어 누른 click으로 막은 것도 누름으로 세어 온 때를 미룬다', () => {
+    const { showAt, sent } = renderLine(NAME)
+    tapAt(4900, '늙은 해적')
+    showAt(5000, B)
+    tapAt(5600, ON_B, 2)
+
+    tapAt(6299, ON_B)
+
+    expect(sent()).toEqual([])
+  })
+
+  it('그리기 전에 일어난 누름도 막고, 온 때를 앞당기지 않는다', () => {
+    const { showAt, sent } = renderLine(A)
+    showAt(5000, B)
+
+    tapAt(4900, ON_B)
+    tapAt(5699, ON_B)
+
+    expect(sent()).toEqual([])
+  })
+
+  it('다른 대상에게 막 걸었어도 막 온 대상에게는 걸지 않는다', () => {
+    const { showAt, sent } = renderLine(A)
+    showAt(5000, A, B)
+    tapAt(5100, ON_A)
+
+    tapAt(5200, ON_B)
+
+    expect(sent()).toEqual(targetsOf(A))
+  })
+
+  it('마지막으로 건 대상도 떠났다가 돌아오면 막 온 것이다', () => {
+    const { showAt, sent } = renderLine(A)
+    tapAt(1000, ON_A)
+    showAt(5000, B)
+    showAt(9000, A)
+
+    tapAt(9050, ON_A)
+    expect(sent()).toEqual(targetsOf(A))
+
+    tapAt(9750, ON_A)
+    expect(sent()).toEqual(targetsOf(A, A))
+  })
+
+  // 막 온 것이 아니어도 앞서 건 뒤의 연타는 막는다.
+  it('건 대상이 떠난 직후의 연타는 자리를 지킨 다른 대상에게도 걸지 않는다', () => {
+    const { showAt, sent } = renderLine(A, B)
+    tapAt(5000, ON_B)
+    showAt(5050, A)
+
+    tapAt(5100, ON_A)
+
+    expect(sent()).toEqual(targetsOf(B))
+  })
+
+  it('못 쓰는 동안 온 대상은 다시 쓸 수 있게 된 때가 아니라 온 때로 가른다', () => {
+    const { showAt, setDisabled, sent } = renderLine(A)
+    setDisabled(true)
+    showAt(5000, B)
+    vi.setSystemTime(5690)
+    setDisabled(false)
+
+    tapAt(5699, ON_B)
+    expect(sent()).toEqual([])
+
+    setDisabled(true)
+    showAt(8000, C)
+    vi.setSystemTime(8690)
+    setDisabled(false)
+
+    tapAt(8700, ON_C)
+    expect(sent()).toEqual(targetsOf(C))
+  })
+})
+
+describe('SuggestionBar의 바로 걸리는 대상', () => {
+  it('처음 그린 줄은 바로 건다', () => {
+    const { sent } = renderLine(A, B)
+
+    tapAt(0, ON_B)
+
+    expect(sent()).toEqual(targetsOf(B))
+  })
+
+  it('글을 바꿔 새로 나온 버튼은 바로 건다', () => {
+    const { retypeAt, sent } = renderLine(A)
+    retypeAt(5000, '삭풍 늑', B)
+
+    tapAt(5001, ON_B)
+
+    expect(sent()).toEqual(targetsOf(B))
+  })
+
+  it('막 온 대상도 글을 바꾸면 바로 건다', () => {
+    const { showAt, retypeAt, sent } = renderLine(A)
+    showAt(5000, B)
+    retypeAt(5100, '삭풍 늑', B)
+
+    tapAt(5101, ON_B)
+
+    expect(sent()).toEqual(targetsOf(B))
+  })
+
+  it('다른 대상이 드나들어도 자리를 지킨 대상은 바로 건다', () => {
+    const { showAt, sent } = renderLine(A, B)
+    showAt(5000, A, C)
+
+    tapAt(5001, ON_A)
+
+    expect(sent()).toEqual(targetsOf(A))
+  })
+
+  it('방 정보가 거듭 와도 자리를 지킨 대상의 온 때는 그대로다', () => {
+    const { showAt, sent } = renderLine()
+    showAt(5000, B)
+    showAt(5400, castAt('늑대', 'm2'))
+    showAt(5600, castAt('늑대', 'm2'), C)
+
+    tapAt(5700, ON_B)
+
+    expect(sent()).toEqual(targetsOf(B))
+  })
+
+  it('이름의 번호만 바뀐 대상은 바로 건다', () => {
+    const { showAt, sent } = renderLine(castAt('늑대 2', 'm2'))
+    showAt(5000, B)
+
+    tapAt(5001, ON_B)
+
+    expect(sent()).toEqual(targetsOf(B))
+  })
+
+  it.each<[string, readonly Suggestion[]]>([
+    ['당겨져도', [B]],
+    ['밀려도', [LOOK, A, B]],
+  ])('마지막으로 건 대상은 자리가 %s 바로 건다', (_name, after) => {
+    const { showAt, sent } = renderLine(A, B)
+    tapAt(1000, ON_B)
+    showAt(5000, ...after)
+
+    tapAt(5001, ON_B)
+
+    expect(sent()).toEqual(targetsOf(B, B))
+  })
+
+  it('자리를 옮긴 대상에게 건 뒤 다른 대상에게 걸었다가 돌아와도 바로 건다', () => {
+    const { showAt, sent } = renderLine(A, B, C)
+    tapAt(1000, ON_B)
+    showAt(5000, B, C)
+    tapAt(5100, ON_B)
+    tapAt(5750, ON_C)
+
+    tapAt(5790, ON_B)
+
+    expect(sent()).toEqual(targetsOf(B, B, C, B))
+  })
+
+  it('온 지 700ms가 지난 대상은 막힌 누름이 있어도 다시 막 온 것이 되지 않는다', () => {
+    const { showAt, sent } = renderLine(NAME)
+    showAt(5000, NAME, B)
+    tapAt(6000, '늙은 해적')
+    tapAt(6100, ON_B, 2)
+    expect(sent()).toEqual([])
+
+    tapAt(6200, ON_B)
+
+    expect(sent()).toEqual(targetsOf(B))
+  })
+})
