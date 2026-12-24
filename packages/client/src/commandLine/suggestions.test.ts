@@ -5,7 +5,12 @@ import { makeItemView } from '../test/inventoryFixtures.testutil.js'
 import { makeEmptyRoom } from '../test/roomFixtures.testutil.js'
 import type { InventoryState } from '../transport/inventoryState.js'
 import type { RoomState } from '../transport/roomState.js'
-import { suggestionsFor, type Suggestion, type Suggestions } from './suggestions.js'
+import {
+  suggestionsFor,
+  unknownCommandSuggestions,
+  type Suggestion,
+  type Suggestions,
+} from './suggestions.js'
 
 interface World {
   readonly creatures?: readonly string[]
@@ -71,10 +76,11 @@ function withSpeech(text: string, ...items: readonly Suggestion[]): Suggestions 
 
 const LOOK = run('봐', '봐')
 const INVENTORY = run('소지품', '소지품')
+const HELP = run('도움말', '도움말')
 const TELL_HINT = '할 말을 이어 쓰면 이야기로 보냅니다'
 
 describe('빈 입력줄', () => {
-  it.each(['', '   '])('%j: 봐, 소지품, 방의 대상 셋까지 보인다', (text) => {
+  it.each(['', '   '])('%j: 봐, 소지품, 도움말, 방의 대상 셋까지 보인다', (text) => {
     const world = {
       creatures: ['늙은 해적'],
       people: ['타이'],
@@ -85,6 +91,7 @@ describe('빈 입력줄', () => {
       plain(
         LOOK,
         INVENTORY,
+        HELP,
         fill('늙은 해적', '늙은'),
         fill('타이', '타이'),
         fill('낡은 상자', '낡은'),
@@ -93,12 +100,37 @@ describe('빈 입력줄', () => {
   })
 
   it('소지품과 도망수치는 넣지 않는다', () => {
-    expect(suggest('', { carried: ['단검'] })).toStrictEqual(plain(LOOK, INVENTORY))
+    expect(suggest('', { carried: ['단검'] })).toStrictEqual(plain(LOOK, INVENTORY, HELP))
   })
 
-  it('방과 소지품을 아직 받지 않아도 봐와 소지품이 있다', () => {
+  it('방과 소지품을 아직 받지 않아도 봐, 소지품, 도움말이 있다', () => {
     const input = { text: '', room: null, inventory: null, selfCharacterId: null }
-    expect(suggestionsFor({ ...input, knownSpells: null })).toStrictEqual(plain(LOOK, INVENTORY))
+    expect(suggestionsFor({ ...input, knownSpells: null })).toStrictEqual(
+      plain(LOOK, INVENTORY, HELP),
+    )
+  })
+})
+
+describe('모르는 명령', () => {
+  const corrected = (text: string): Suggestion => ({ kind: 'fill', label: text, text })
+
+  it('고쳐 쓴 글을 공백 없이 그대로 채우는 버튼과 도움말을 보인다', () => {
+    expect(unknownCommandSuggestions('공격 늑대')).toStrictEqual({
+      items: [corrected('늑대 공격'), HELP],
+      hint: '이 명령인가요?',
+    })
+  })
+
+  it('고쳐 쓴 글이 여럿이면 모두 도움말 앞에 둔다', () => {
+    expect(unknownCommandSuggestions('공격 소지푸').items).toStrictEqual([
+      corrected('소지푸 공격'),
+      corrected('공격 소지품'),
+      HELP,
+    ])
+  })
+
+  it('고쳐 쓴 글이 없으면 안내 없이 도움말만 보인다', () => {
+    expect(unknownCommandSuggestions('아무말대잔치')).toStrictEqual(plain(HELP))
   })
 })
 
@@ -411,7 +443,7 @@ describe('볼 수 없는 방', () => {
 
   it.each(['dark', 'blind'] as const)('%s: 출구와 방의 대상을 보지 않는다', (obscured) => {
     const hidden = { ...world, obscured }
-    expect(suggest('', hidden)).toStrictEqual(plain(LOOK, INVENTORY))
+    expect(suggest('', hidden)).toStrictEqual(plain(LOOK, INVENTORY, HELP))
     expect(suggest('승강기', hidden)).toStrictEqual(speech('승강기'))
     expect(suggest('승냥이', hidden)).toStrictEqual(speech('승냥이'))
     expect(suggest('단검', hidden).items).toHaveLength(2)
