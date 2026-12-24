@@ -11,6 +11,8 @@
 // lastError 수명: transient 오류는 해제 집합 이벤트(errorLifetime.ts의 CLEARS_TRANSIENT_ERROR, refresh 표지가 붙은
 // world:room 제외) 처리 뒤 지우고,
 // sticky 오류(unauthorized·forbidden)는 새 transient 오류로 덮어쓰지 않고 dismissError()로만 지운다.
+// holdNotice로 건 알림은 transient처럼 새 오류로 바뀌지만 성공 이벤트로는 남고, session:entered·resumed나
+// clearHeldNotice()·dismissError()로 지운다.
 // 줄임말 표(aliases)는 진입·재개 때 비운 뒤 alias:list{sync}로 다시 받고, alias:table마다 통째로 교체된다.
 // 명령 기록(commands)은 logCommand가 적은 글이다. 보내지 않고 로그에만 남기며, 이벤트와 같은 번호를 이어 써 순서를 잇는다.
 // 로그 상한: events와 commands는 seq를 매긴 최근 EVENT_LOG_LIMIT건씩, errors는 최근 TRANSPORT_ERROR_LIMIT건만 유지한다.
@@ -22,7 +24,6 @@ import {
   PROTOCOL_VERSION,
   type CharacterSummary,
   type ClientCommand,
-  type ErrorCode,
   type PromptKind,
   type PromptOption,
   type ServerEvent,
@@ -30,7 +31,7 @@ import {
 } from 'shared/protocol'
 import { aliasesFromTable } from './aliasState.js'
 import { appendBounded } from './appendBounded.js'
-import { clearsTransientErrorOn, isStickyError } from './errorLifetime.js'
+import { clearsLastErrorOn, isStickyError, type LastError } from './errorLifetime.js'
 import { insertAt, removeById, replaceById, type InventoryState } from './inventoryState.js'
 import { applyPresence } from './presence.js'
 
@@ -92,11 +93,12 @@ export interface SessionState {
   characterList: readonly CharacterSummary[]
   activePrompt: ActivePrompt | null
   /**
-   * 마지막 서버 error 이벤트. transient 코드는 해제 집합 이벤트(본인 조작 성공·진입 대화의 새 단계)가
+   * 마지막 서버 error 이벤트나 로컬 거부·알림. transient 코드는 해제 집합 이벤트(본인 조작 성공·진입 대화의 새 단계)가
    * 오면 null로 돌아가고, sticky 코드(unauthorized·forbidden)는 dismissError() 전까지 남는다.
    * sticky가 걸려 있는 동안 새 transient 오류는 무시되고, 새 sticky 오류는 교체된다.
+   * heldOnSuccess 표시가 붙은 로컬 알림(holdNotice)은 transient 코드지만 성공 이벤트로 지워지지 않는다.
    */
-  lastError: { code: ErrorCode; message: string } | null
+  lastError: LastError | null
   /** 본인 캐릭터 id — session:entered·resumed로 확정된다. 진입 전에는 null. */
   characterId: string | null
 }
@@ -327,7 +329,7 @@ export class WsClient {
     return true
   }
 
-  /** debug:echo ClientCommand를 조립해 송신한다. 빈 text는 freeText min(1) 위반으로 차단된다. */
+  /** debug:echo ClientCommand를 조립해 송신한다. 스키마가 받는 text는 1~512자라 빈 글과 더 긴 글은 차단된다. */
   sendEcho(text: string): boolean {
     const command: ClientCommand = { type: 'debug:echo', text }
     return this.send(command)
@@ -339,6 +341,20 @@ export class WsClient {
    */
   rejectLocally(message: string): void {
     this.applyError({ code: 'rule_rejected', message })
+  }
+
+  /**
+   * 앞선 명령이 성공해도 지우지 않을 로컬 알림을 배너에 보인다. 걸려 있는 sticky 오류는 덮지 않고, 새 오류가
+   * 오면 바뀐다. clearHeldNotice·dismissError나 세션에 새로 들어간 이벤트(session:entered·resumed)로 지워진다.
+   */
+  holdNotice(message: string): void {
+    this.applyError({ code: 'rule_rejected', message, heldOnSuccess: true })
+  }
+
+  /** holdNotice로 건 알림만 지운다. 다른 오류가 걸려 있거나 null이면 그대로 두고 통지하지 않는다. */
+  clearHeldNotice(): void {
+    if (this.snapshot.session.lastError?.heldOnSuccess !== true) return
+    this.setSession({ lastError: null })
   }
 
   /** 내가 한 명령을 로그에 남긴다. 보내지 않고 글을 고치지도 않는다. 무엇을 언제 남길지는 호출자가 정한다. */
@@ -510,7 +526,7 @@ export class WsClient {
         break
       case 'world:room': {
         // 스냅샷이지 델타가 아니다 — 판별자만 떼고 방 전체를 통째로 교체한다. refresh 표지는 오류 해제
-        // 판정(clearsTransientErrorOn)에만 쓰는 전송 메타라 방 상태에 저장하지 않는다.
+        // 판정(clearsLastErrorOn)에만 쓰는 전송 메타라 방 상태에 저장하지 않는다.
         const { type: _type, refresh: _refresh, ...room } = event
         this.setRoom(room)
         break
@@ -572,20 +588,20 @@ export class WsClient {
       default:
         break
     }
-    if (clearsTransientErrorOn(event)) this.clearTransientError()
+    this.clearErrorOn(event)
   }
 
-  /** 새 서버 오류를 저장한다 — sticky가 걸려 있으면 transient 오류로 덮어쓰지 않는다. */
-  private applyError(next: { code: ErrorCode; message: string }): void {
+  /** 새 오류(서버 오류·로컬 거부·알림)를 저장한다 — sticky가 걸려 있으면 transient 오류로 덮어쓰지 않는다. */
+  private applyError(next: LastError): void {
     const current = this.snapshot.session.lastError
     if (current !== null && isStickyError(current.code) && !isStickyError(next.code)) return
     this.setSession({ lastError: next })
   }
 
-  /** transient lastError만 지운다. null이거나 sticky이면 setSession을 호출하지 않아 참조를 보존한다. */
-  private clearTransientError(): void {
+  /** 이 이벤트로 지울 lastError면 지운다. null이거나 남길 오류면 setSession을 호출하지 않아 참조를 보존한다. */
+  private clearErrorOn(event: ServerEvent): void {
     const current = this.snapshot.session.lastError
-    if (current === null || isStickyError(current.code)) return
+    if (current === null || !clearsLastErrorOn(current, event)) return
     this.setSession({ lastError: null })
   }
 
