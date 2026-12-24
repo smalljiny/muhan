@@ -4,6 +4,7 @@ import { MongoError, type Db } from 'mongodb'
 import { MAX_BANK_GOLD, type Character } from 'shared'
 import { intInRangeArb } from 'shared/property/arbitraries.testutil'
 import { expectAllSeen } from '../property/expectAllSeen.testutil.js'
+import { resolvePropertySeed } from '../property/resolvePropertySeed.testutil.js'
 import { createMongoTestDb, type MongoTestDb } from '../repo/mongoTestDb.testutil.js'
 import type { SaveEngine } from '../save/saveEngine.js'
 import { FakeClock } from '../util/clock.testutil.js'
@@ -39,7 +40,6 @@ import {
   startBankCoordinatorEngine,
   type BankCoordinatorRepos,
 } from './bankGoldCoordinator.testutil.js'
-import { resolvePropertySeed } from '../property/resolvePropertySeed.testutil.js'
 
 /**
  * BankGoldCoordinator 금화 보존 property — 실제 MongoDB 단일노드 replica set·실제 저장소·SaveEngine·

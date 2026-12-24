@@ -6,6 +6,7 @@ import { intInRangeArb } from 'shared/property/arbitraries.testutil'
 import { makeObjectInstance } from '../items/objectFixtures.testutil.js'
 import { MONEY } from '../items/taxonomy.js'
 import { expectAllSeen } from '../property/expectAllSeen.testutil.js'
+import { resolvePropertySeed } from '../property/resolvePropertySeed.testutil.js'
 import { createMongoTestDb, type MongoTestDb } from '../repo/mongoTestDb.testutil.js'
 import { createMarkObjectDeleted } from '../save/markObjectDeleted.js'
 import { createMarkObjectDirty } from '../save/markObjectDirty.js'
@@ -32,7 +33,6 @@ import {
   startBankCoordinatorEngine,
   type BankCoordinatorRepos,
 } from './bankGoldCoordinator.testutil.js'
-import { resolvePropertySeed } from '../property/resolvePropertySeed.testutil.js'
 import { BANK_SLOT_LIMIT, loadBankVault } from './bankVault.js'
 
 /**
