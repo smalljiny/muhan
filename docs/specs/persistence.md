@@ -188,10 +188,12 @@
 - **`HouseRepository`**(`houseRepository.ts`) — 집 번호를 받은 캐릭터 = `houseResidents` 문서 하나(`_id`가 캐릭터 id), 초대 명단 = 번호마다 `houseInvites` 문서 하나(`_id`가 집 번호 1~127)다. 거주자는 운영 CLI만, 명단은 서버만 쓴다. 추가 인덱스가 없어 `init()`이 없다. 쓰기는 SaveEngine 밖에서 즉시 await하고 경계 스키마로 검증한다. 계약은 [`private-house.md`](private-house.md)가 소유한다.
 - **`WorldRepository`**(`worldRepository.ts`) — `IRepository<T>`를 **구현하지 않는다**. roomState에는 `_id`가 없고 `roomId`(숫자)가 자연키라 문자열 `_id` 계약과 맞지 않기 때문이다. 저장 문서 타입은 `RoomStateDoc = RoomState & { _id: number }`다. 메서드는 세 개다: `findByRoomId(roomId)`, `upsert(state)`(`updateOne({_id: roomId}, {$set}, {upsert:true})`), `deleteByRoomId(roomId)`(0건 매칭 시 `DocumentNotFoundError`). `WorldRepository`에는 자체 `init()`이 없다(자연키라 unique 인덱스가 필요 없음). 그래서 `index.ts` 부팅 연결에도 포함되지 않는다.
 - **읽기의 시간 제한** — 아래 읽기는 저마다 30초(`repo/readLimit.ts`의 `READ_TIMEOUT_MS`) 안에 결과를 주거나 오류로 끝나고 연결을 돌려준다. 호출자에게는 다른 저장소 오류와 같다. 운영 명령도 같은 제한을 받는다. 생성자의 마지막 선택 인자로 값을 바꿀 수 있다. 드라이버에 신호를 넘기는 방법과 묶음 크기를 늘리는 까닭은 [`family-guild.md`](family-guild.md) 「읽기 제한」에 있다.
-  - 제한이 있는 읽기: `MailRepository`, `MemoRepository`, `BoardRepository`, `VoteRepository`, `FamilyRepository`, `HouseRepository`의 읽기 전부와 `CharacterRepository`의 `findActiveByName`, `findFingerProfileByName`, `findActiveRosterEntries`. 투표 안건의 교체와 삭제가 안에서 먼저 하는 읽기도 들어간다. 그 읽기가 끊기면 아무것도 쓰지 않은 채 끝난다.
-  - 제한이 없는 읽기: `CharacterRepository`의 `findById`, `findByAccount`, `isNameTaken`, `listNameOverlaps`와 `AccountRepository`, `ObjectRepository`, `BankRepository`, `WorldRepository`의 읽기.
+  - 제한이 있는 읽기: `MailRepository`, `MemoRepository`, `BoardRepository`, `VoteRepository`, `FamilyRepository`, `HouseRepository`, `AccountRepository`, `ObjectRepository`, `BankRepository`, `WorldRepository`의 읽기 전부와 `CharacterRepository`의 읽기 가운데 `listNameOverlaps`를 뺀 전부. 투표 안건의 교체와 삭제가 안에서 먼저 하는 읽기도 들어간다. 그 읽기가 끊기면 아무것도 쓰지 않은 채 끝난다. 캐릭터를 넣는 `insert`가 삽입 앞에 하는 이름 조회도 같다. 계좌를 만드는 `ensureForOwner`가 중복 키 뒤에 하는 재조회에도 제한이 있다.
+  - `isNameTaken`은 조회를 두 번 하며, 호출 하나에 제한 하나를 만들어 둘이 함께 쓴다.
+  - 제한이 없는 읽기: 운영자가 손으로 돌리는 전체 훑기 `listNameOverlaps`와 은행 금화 트랜잭션 안의 조회.
+  - 접속, 캐릭터 생성과 삭제의 조회가 끊겼을 때 보이는 것은 [`account-character.md`](account-character.md) 「조회가 끊겼을 때」에, 은행은 [`bank-items.md`](bank-items.md) 「제약사항」에 있다.
   - 모든 쓰기에는 제한이 없다. 읽으면서 바꾸는 호출(게시판의 `allocateNumber`, `readAndCount`, `toggleDeleted`)도 쓰기다. 제한이 없는 호출은 응답이 오지 않으면 끝없이 기다리며 연결을 잡는다.
-  - 101건을 넘을 수 있는 목록(`listBallots`, `listResidents`, `listInvites`, `findActiveRosterEntries`, 패거리의 소속 행 조회 둘)은 묶음 크기를 10,000건(`SINGLE_BATCH_SIZE`)으로 늘려 한 번의 응답으로 읽는다. 나머지 목록은 많아야 100건이라 드라이버의 첫 묶음(101건)에 다 들어온다.
+  - 101건을 넘을 수 있는 목록(`listBallots`, `listResidents`, `listInvites`, `findActiveRosterEntries`, `findByAccount`, 아이템의 `findByOwner`, 패거리의 소속 행 조회 둘)은 묶음 크기를 10,000건(`SINGLE_BATCH_SIZE`)으로 늘려 한 번의 응답으로 읽는다. 나머지 목록은 많아야 100건이라 드라이버의 첫 묶음(101건)에 다 들어온다.
   - **한계**: 결과가 10,000건을 넘으면 다음 묶음을 받는 요청에는 제한이 없다.
 
 인덱스 수명주기는 각 repository가 자기 컬렉션의 `init()`으로 관리한다(`createIndex`는 멱등).
@@ -305,11 +307,12 @@ objmon 템플릿 카탈로그(`objects.json`/`creatures.json`) 로딩과 몬스�
 | 오류 코드: 기존 `rule_rejected`를 쓴다 | 형식과 단계는 맞고 규칙이 막은 경우다. 새 코드는 프로토콜 번호를 올리고 클라이언트 표를 고치게 한다 |
 | 이름 존재 노출: 삭제된 이름을 구분하지 않고 같은 문구로 알린다 | 이름 중복 안내에는 존재 여부가 드러날 수밖에 없고, 사용자정보 명령이 이미 이름으로 조회한다. 소켓은 인증과 유량 제한을 지난다 |
 
-읽기의 시간 제한(#411)에서 정한 것이다. 패거리와 캐릭터 조회의 결정은 [`family-guild.md`](family-guild.md)에 있다.
+읽기의 시간 제한(#411)에서 정한 것이다. 패거리의 읽기와 캐릭터의 이름·명부 조회에 관한 결정은 [`family-guild.md`](family-guild.md)에 있다.
 
 | Decision | Rationale |
 |---|---|
 | 우편, 메모, 게시판, 투표, 집의 제한 값: 30초 | 패거리와 캐릭터 조회가 이미 쓰는 값이다. 달리할 근거가 없다 |
 | 쓰기: 제한을 걸지 않는다 | 끊긴 쓰기는 반영됐는지 알 수 없다. 편지가 두 번 가거나 조회수가 두 번 오를 수 있다 |
-| 접속, 계정, 캐릭터 생성의 조회: 제한을 걸지 않는다 | 실패했을 때의 화면과 재시도를 함께 정해야 한다 |
-| 은행과 물건의 조회: 제한을 걸지 않는다 | 읽기가 접속과 계좌 만들기의 쓰기에 섞여 있어 접속의 조회와 함께 정한다 |
+| 접속, 캐릭터 생성, 계정, 은행, 아이템, 방 상태 조회의 제한 값: 다른 조회와 같은 30초 | 접속 진행 제한이 소켓을 먼저 닫아도 멈춘 조회는 그 뒤 30초 안에 끝난다 |
+| 접속 실패의 화면: 새로 만들지 않는다 | 오류 띠와 다시 연결 단추가 이미 있다 |
+| 끊긴 접속 조회의 자동 재시도: 하지 않는다 | 답하지 않는 DB에 조회를 더 보내지 않는다. 다시 고르거나 연결하는 것으로 충분하다 |
