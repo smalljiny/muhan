@@ -258,6 +258,17 @@ describe('ComposeBox 끝내는 줄', () => {
     expect(body()).toHaveValue('안녕\n.\n')
   })
 
+  it.each(['historyUndo', 'historyRedo'])(
+    '되돌리기로 되살아난 줄바꿈은 보내지 않는다: %s',
+    (inputType) => {
+      const { onSend } = renderBox(MAIL)
+      write('안녕\n.')
+      fireEvent.input(body(), { target: { value: '안녕\n.\n' }, inputType })
+      expect(onSend).not.toHaveBeenCalled()
+      expect(body()).toHaveValue('안녕\n.\n')
+    },
+  )
+
   it('제목 칸의 Enter는 보내지 않는다', async () => {
     const { user, onSend } = renderBox(BOARD)
     write('안녕')

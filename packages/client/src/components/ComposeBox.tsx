@@ -51,6 +51,11 @@ function draftOf(kind: DraftKind, title: string, text: string): Draft {
   return kind === 'mail' ? { kind, lines } : { kind, title, lines }
 }
 
+/** 실행 취소나 다시 실행으로 바뀐 글인지. 되살아난 줄바꿈은 친 Enter가 아니다. */
+function isHistoryChange(change: Event): boolean {
+  return change instanceof InputEvent && change.inputType.startsWith('history')
+}
+
 function headingOf(draft: OpenDraft): string {
   return draft.kind === 'mail' ? `${draft.recipient}에게 편지를 쓰는 중` : '게시물을 쓰는 중'
 }
@@ -81,8 +86,8 @@ export function ComposeBox({
     else setWritten({ title, text, started: true, refusal: finalProblem })
   }
 
-  function changeText(next: string): void {
-    const ending = finishByNewline(kind, text, next)
+  function changeText(next: string, change: Event): void {
+    const ending = isHistoryChange(change) ? null : finishByNewline(kind, text, next)
     if (ending === null) setWritten({ title, text: next, started: true, refusal: null })
     else if (ending.kind === 'cancel') onCancel()
     else finish(ending.text)
@@ -147,7 +152,7 @@ export function ComposeBox({
         spellCheck={false}
         value={text}
         onKeyDown={handleBodyKeyDown}
-        onChange={(event) => changeText(event.target.value)}
+        onChange={(event) => changeText(event.target.value, event.nativeEvent)}
       />
       <div className={styles.footer}>
         <div className={styles.notes}>
