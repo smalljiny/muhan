@@ -228,7 +228,7 @@ memo:delivered { memos: { sender, sentAt, text }[] }    // 1~40건, 남긴 순. 
 
 저장소 오류는 로그와 `error{internal, '메모를 처리할 수 없습니다'}`다. 로그에 본문과 받는 사람을 싣지 않는다.
 
-**전달** — `withMailNotice`가 새 배치(link-dead 재연결 제외)마다 "메모 전달 → 편지 알림"을 한 사슬로 돌린다. 배치 판정과 세대는 [`mail.md`](mail.md) §편지 알림과 같다.
+**전달** — `withMailNotice`가 새 배치(link-dead 재연결 제외)마다 "메모 전달 → 편지 알림"을 한 사슬로 돌린다. 배치를 토큰으로 판정하고 사슬이 끝나면 토큰을 지우는 방식은 [`mail.md`](mail.md) §편지 알림과 같다. 메모 전달은 4의 지우는 요청까지 끝나야 끝난 것이다.
 
 1. `listForRecipient`로 남긴 순 최대 40건을 읽는다. 0건이면 끝이다.
 2. 같은 배치가 아니거나 레지스트리에 없으면 보내지도 지우지도 않는다.
@@ -317,6 +317,7 @@ memo:delivered { memos: { sender, sentAt, text }[] }    // 1~40건, 남긴 순. 
 | `packages/server/src/memo/memoService.test.ts`·`.senderName.test.ts`·`.property.test.ts`·`memoStore.test.ts` | 판정 순서, 상한 19/20건, 보낸이별 상한 4/5건, 두 상한의 순서와 거부면 삽입 0회(property), 동시에 남겨도 두 상한을 넘지 않음(property), 송출 정규화, 보낸이 이름 정리 |
 | `packages/server/src/ws/memoDeps.test.ts`·`handlers/memo.test.ts`·`router.memo.test.ts` | 조립, 레인 포화·저장소 오류·라이브 없음, 잇단 두 명령의 보낸이별 상한, 묶음이 있을 때만 등록 |
 | `packages/server/src/ws/memoNoticeWiring.test.ts`·`mailNoticeWiring.test.ts` | 보낸 뒤 삭제, 끊긴 소켓이나 버려진 송신이면 남김, 끝난 배치의 편지 조회 생략, 메모 → 편지 순서, 실패 격리 |
+| `packages/server/src/ws/placementTokens.test.ts`·`mailNoticeWiring.tokens.test.ts` | 배치마다 다른 토큰, 메모 전달과 편지 조회가 어떻게 끝나도 토큰이 남지 않음, 나갔다 다시 들어와도 알림 한 번 |
 | `packages/server/src/ws/memoLiveWorld.integration.test.ts` | 실소켓·실 Mongo: 남기기 → 접속 전달 → 삭제 → 재접속 때 없음, 접속 중 대상, 거부. 소켓 없이 실 Mongo: 서른 명이 한꺼번에 남겨도 20건 |
 | `packages/client/src/commandLine/interpretMemoCommand.test.ts`·`.property.test.ts` | 로컬 거부, 원문 본문 읽기, 정규화·절단 |
 | `packages/client/src/components/describeMemoEvent.test.ts`·`GameLog.memo.test.tsx` | 머리줄·본문줄 원문, 서울 시각, 줄바꿈 보존 |
