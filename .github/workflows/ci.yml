@@ -42,6 +42,10 @@ jobs:
       - name: Verify turbo hash contract
         run: node scripts/verify-turbo-hash.mjs
 
+      # dist가 있으면 dist를 가리키는 import가 검사에서 빠지므로 빌드 전에 돌린다.
+      - name: Check dependency rules
+        run: pnpm deps:check
+
       - name: Build, type-check, lint, test
         run: pnpm turbo run build type-check lint test
 

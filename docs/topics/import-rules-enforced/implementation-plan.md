@@ -110,19 +110,20 @@ P-T 밖의 단언이 깨지거나, 이 계획에 없는 제품 코드를 고쳐�
   Refs #177
   ```
 
-### [ ] Story 3: 글쓰기 갈래의 순환을 푼다
+### [x] Story 3: 글쓰기 갈래의 순환을 푼다
 
 - **Type**: refactor
 - **Goal**: 저장소에 순환이 없다(G1).
 - **Tasks**:
-  - [ ] T3.1 — Merge develop after the compose box topic lands
+  - [x] T3.1 — Merge develop after the compose box topic lands
     - `web-client-compose-box` 토픽이 같은 파일을 고친다. `origin/develop`에 그 병합이 없으면 오케스트레이터에 알리고 멈춘다. 병합되면 P-B대로 받는다.
-  - [ ] T3.2 — Move the types shared by the composer branches to their own file
+  - [x] T3.2 — Move the types shared by the composer branches to their own file
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `cycles`가 0을 출력한다
-  - [ ] 클라이언트의 테스트 수가 받은 develop과 같고, 테스트 파일의 바뀐 줄은 import뿐이다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `cycles`가 0을 출력한다
+  - [x] 클라이언트의 테스트 수가 받은 develop과 같고, 테스트 파일의 바뀐 줄은 import뿐이다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 79690053a224f97639a05f161675f36c318eb6d4
 - **Commit**: `refactor(client): 글쓰기 갈래가 함께 쓰는 타입을 떼어 순환을 없앤다`
   ```
   Refs #177
