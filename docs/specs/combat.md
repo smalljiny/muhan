@@ -289,7 +289,7 @@ interval은 음수로 클램프하지 않는다. 도래 판정이 `now > lastAt 
 
 #### health-pulse 라이브 연결
 
-- **1Hz 슬롯**: `world/healthPulseBinding.ts`가 지연 바인딩 슬롯을 만들고, `ws/liveWorldWiring.ts`의
+- **1Hz 슬롯**: `world/healthPulseBinding.ts`가 지연 바인딩 슬롯(계약은 `world/lateBinding.ts`)을 만들고, `ws/liveWorldWiring.ts`의
   `assembleAndBindHealthPulse`가 처리기를 조립해 `bind`하며 `index.ts` boot가 슬롯을 월드 clock에 등록한다.
 - **플레이어별 스케줄**: `ws/healthPulseWiring.ts`가 `Map<characterId, {lastAt, interval}>`을 소유한다(영속하지
   않음). 처음 보는 플레이어는 `INITIAL_HEAL_INTERVAL_SEC=5`로 시작하고, `now > lastAt + interval`일 때만 처리한다.

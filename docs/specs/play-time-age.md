@@ -15,7 +15,7 @@
 | `progression/playTime.ts` | shared | 상수 `AGE_BASE_YEARS`(18)·`SECONDS_PER_AGE_YEAR`(86,400)·`PLAYED_SECONDS_MAX`·`VOTING_AGE`(21), 순수 함수 `ageFromPlayedSeconds`·`addPlayedSeconds`. 배럴 노출 |
 | `schema/character.ts` | shared | 선택 필드 `playedSeconds` |
 | `ws/playTimeWiring.ts` | server | 누적 원장 `createPlayTimeLedger` — `tick`(누적)·`settle`(정산) |
-| `world/playTimeBinding.ts` | server | 1Hz 지연 바인딩 슬롯 `playTime` |
+| `world/playTimeBinding.ts` | server | 1Hz 지연 바인딩 슬롯 `playTime`. 계약은 `world/lateBinding.ts`에 있다 |
 | `ws/liveSessionLifecycleAdapter.ts` | server | 세션 종료에서 `settlePlayTime` 호출 |
 | `ws/handlers/itemUseSpecialPotion.ts` | server | 특수 물약 pdice 1·3 |
 

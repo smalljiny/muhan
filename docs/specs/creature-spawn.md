@@ -24,9 +24,10 @@ E4 월드 상태 엔진의 세 번째 토픽이다. E4-1a(`runtime-foundation.md
 | `activeSet.ts` | 점유 이벤트 기반 활성/비활성(`activate`/`deactivate`), 활성 방 조회(`activeRooms`) |
 | `nextAction.ts` | `cadenceSec(dexterity)`(민첩<20→3초, 그 외 2초), `scheduleNextAction`, `isDue` |
 | `creatureTick.ts` | `WorldTickSlot`(1s). 도래한 몬스터에 autonomic을 실행하고 `onCombatTick` seam을 호출. wander-out으로 몬스터를 방에서 뺀 직후 `onCreatureRemoved` 훅(기본 no-op)을 부른다. 방을 다 돈 뒤 wander-out·scavenge로 방 표시가 바뀌었으면 `onRoomChanged`를 방당 1회 부른다. 몬스터마다 `isActive`를 확인해 tick 도중 비활성화된 방을 동결 |
-| `combatTickBinding.ts` | 전투 tick 지연 바인딩 슬롯(`createCombatTickBinding`). `onCombatTick` 디스패치(바인딩 전 no-op)와 1회만 허용하는 `bind(handler)` |
-| `creatureRemovedBinding.ts` | 비사망 소멸 지연 바인딩 슬롯(`createCreatureRemovedBinding`). `onCreatureRemoved` 디스패치(바인딩 전 no-op)와 1회만 허용하는 `bind(handler)`. 계약은 `combatTickBinding.ts`와 같다 |
-| `roomChangedBinding.ts` | 방 표시 변화 지연 바인딩 슬롯(`createRoomChangedBinding`). creatureTick(wander-out·scavenge)과 randomSpawn(배회 진입)이 방이 바뀐 방마다 tick당 1회 `onRoomChanged(room)`을 부른다. 계약은 `creatureRemovedBinding.ts`와 같다 |
+| `lateBinding.ts` | 지연 바인딩 슬롯의 공통 부분. `createLateBinding(label)`은 `dispatch`(바인딩 전 no-op, 뒤에는 처리기에 인자를 그대로 넘김, 처리기의 예외는 잡지 않음)와 1회만 허용하는 `bind(handler)`를 만든다. `createTickSlotBinding(name, label)`은 그 위에 1초 주기 `WorldTickSlot`을 만든다. 바인딩의 상태와 계약은 이 파일에만 있고, 아래 세 파일과 `healthPulseBinding.ts`([`combat.md`](combat.md))·`upDmgExpiryBinding.ts`([`up-damage.md`](up-damage.md))·`playTimeBinding.ts`([`play-time-age.md`](play-time-age.md))가 쓴다 |
+| `combatTickBinding.ts` | 전투 tick 지연 바인딩 슬롯(`createCombatTickBinding`). `onCombatTick`과 `bind(handler)`를 낸다. 계약은 `lateBinding.ts`에 있다 |
+| `creatureRemovedBinding.ts` | 비사망 소멸 지연 바인딩 슬롯(`createCreatureRemovedBinding`). `onCreatureRemoved`와 `bind(handler)`를 낸다. 계약은 `lateBinding.ts`에 있다 |
+| `roomChangedBinding.ts` | 방 표시 변화 지연 바인딩 슬롯(`createRoomChangedBinding`). creatureTick(wander-out·scavenge)과 randomSpawn(배회 진입)이 방이 바뀐 방마다 tick당 1회 `onRoomChanged(room)`을 부른다. 계약은 `lateBinding.ts`에 있다 |
 | `autonomic.ts` | `runAutonomic` 순수 함수. 만료, 재생, scavenge, wander-out(A9 §3.1~3.5), `AutonomicRng` seam |
 | `itemInstance.ts` | `toItemInstance(raw, idPrefix, path)` — raw 아이템 → `ItemInstance` 재귀 변환. 방 바닥 아이템과 내장 몬스터 소지품이 공유한다(팩토리와 `worldGraph.ts`의 순환 import를 피하려고 분리) |
 | `spawn.ts` | perm 리스폰(`respawnPermCreatures`, 소지품은 `'fixed'`로 굴림), `InstanceIdAllocator`(방별 monotonic idx), 스폰 템플릿 인덱스 로드(`carry`·`description`·`talk`를 복사해 싣는다) |
@@ -169,7 +170,7 @@ perm은 스케줄러를 쓰지 않고 입장 시점에 lazy하게 재계산한�
 
 `worldRuntime.ts`가 슬롯을 조립하고 훅을 연결한다. `index.ts`는 `now: () => worldClock.currentTick()`과 함께 `createWorldRngs(defaultCombatRng)`로 만든 `spawnRng`·`creatureRng`·`autonomicRng`를 주입하고, 반환된 `slots`를 register한다. 같은 `creatureRng` 인스턴스를 live-world 묶음의 `creatureRng`로도 실어 MSUMMO 소환 금화에 쓴다(오라클 summon_crt도 perm·random과 같은 게이트로 금화를 랜덤화한다). 소지품 굴림기도 `createCarryRoller(objectTemplates, defaultCombatRng)`로 **1회** 만들어 `createWorldRuntime({ carryRoller })`(perm·random)와 live-world 묶음의 `carryRoller`(사망 seam의 소환)에 같은 인스턴스를 싣는다. 침공에는 넘기지 않는다. `onRoomEntered`/`onRoomLeft` 훅은 세션 진입/퇴장과 `tryMove` 경로가 공유해 같은 활성 집합을 갱신한다. `alloc`과 `templates`는 사망 seam 조립에서 재사용하도록 노출한다.
 
-`onCombatTick`은 지연 바인딩 슬롯(`combatTickBinding.ts`)을 거친다. 실 전투 핸들러는 세션·전송 계층이 갖춰지는 조립 단계에서야 만들 수 있고, 월드 런타임은 그보다 먼저 만들어지기 때문이다. `index.ts`가 슬롯을 프로세스당 **1회** 만들어 `slot.onCombatTick`을 `createWorldRuntime({ onCombatTick })`에 넘기고, `slot.bind`를 `bindCombatTick`으로 live-world wiring 묶음에 싣는다. wiring이 전투 핸들러를 만들어 `bindCombatTick`으로 꽂는다([`live-world-foundation.md`](live-world-foundation.md)). 슬롯의 `onCombatTick`은 바인딩 전후로 같은 함수 참조이며, creatureTick이 생성 시점에 그 참조를 캡처한다. 바인딩 전(boot부터 wiring 조립까지)에는 플레이어 세션이 없어 전투 대상이 없으므로 no-op 디스패치로 잃는 라운드가 없다. 두 번째 `bind`는 조립 오류로 throw한다. world 레이어는 전투 레이어를 import하지 않고 `creatureTick.ts`의 `OnCombatTick` 타입만 쓴다.
+`onCombatTick`은 지연 바인딩 슬롯(`combatTickBinding.ts`, 공통 계약은 `lateBinding.ts`)을 거친다. 실 전투 핸들러는 세션·전송 계층이 갖춰지는 조립 단계에서야 만들 수 있고, 월드 런타임은 그보다 먼저 만들어지기 때문이다. `index.ts`가 슬롯을 프로세스당 **1회** 만들어 `slot.onCombatTick`을 `createWorldRuntime({ onCombatTick })`에 넘기고, `slot.bind`를 `bindCombatTick`으로 live-world wiring 묶음에 싣는다. wiring이 전투 핸들러를 만들어 `bindCombatTick`으로 꽂는다([`live-world-foundation.md`](live-world-foundation.md)). 슬롯의 `onCombatTick`은 바인딩 전후로 같은 함수 참조이며, creatureTick이 생성 시점에 그 참조를 캡처한다. 바인딩 전(boot부터 wiring 조립까지)에는 플레이어 세션이 없어 전투 대상이 없으므로 no-op 디스패치로 잃는 라운드가 없다. 두 번째 `bind`는 조립 오류로 throw한다. world 레이어는 전투 레이어를 import하지 않고 `creatureTick.ts`의 `OnCombatTick` 타입만 쓴다.
 
 ## 제약사항
 
@@ -204,3 +205,5 @@ perm은 스케줄러를 쓰지 않고 입장 시점에 lazy하게 재계산한�
 | 결과 표현: 원인별 분류 필드(`nameMismatches`·`duplicateFileIds`·`duplicateBundleIds`)로 보고한다 | 기존 분류처럼 원인별로 나눠 보고하고 실패 메시지에 원인 방을 싣는다. 예외를 던지면 다른 분류를 함께 볼 수 없다 |
 | 번들 중복 시 개수: `bundleCount`는 합치기 전 배열 길이다 | 합친 개수는 중복을 가려 개수 대조가 거짓으로 통과할 수 있다 |
 | 중복 방의 내용 비교: 번들은 마지막 항목과 비교한다 | 중복이 있으면 `duplicate*` 분류가 이미 실패시킨다. 비교 규칙을 따로 정할 필요가 없다 |
+| 지연 바인딩 여섯 파일(#404): 공통 부분만 `lateBinding.ts`로 모으고 파일은 없애지 않는다 | 이름이 있는 진입점과 슬롯마다의 설명이 남고, 부르는 쪽을 고치지 않는다 |
+| 틱 슬롯의 주기(#404): `createTickSlotBinding`은 1초로 고정하고 인자로 받지 않는다 | 다른 주기를 쓰는 슬롯이 없다 |
