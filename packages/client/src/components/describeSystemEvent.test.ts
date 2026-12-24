@@ -90,17 +90,20 @@ describe('describeEvent 전체 표본', () => {
   })
 
   // 품목(shop:list), 글(board:article), 설정 목록(character:options)은 줄 대신 표로 그린다. 설정의 바뀐 줄은 gameLogRows가 만든다.
+  // 편지와 게시글의 쓰기 허락(mail:composing, board:composing)은 글쓰기 칸이 안내를 대신한다.
   it('줄을 쓰지 않는 표본은 아래 타입뿐이다', () => {
     const silent = SERVER_EVENT_TYPES.filter(
       (type) => describeEvent(SERVER_EVENT_SAMPLES[type], 'c1') === null,
     )
     expect([...silent].sort()).toEqual([
       'board:article',
+      'board:composing',
       'character:options',
       'character:stats',
       'inventory:added',
       'inventory:removed',
       'inventory:updated',
+      'mail:composing',
       'session:characterList',
       'session:entered',
       'session:prompt',

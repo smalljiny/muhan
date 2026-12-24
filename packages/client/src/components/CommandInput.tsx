@@ -6,6 +6,7 @@ import { useLayoutEffect, useRef, type FormEvent, type KeyboardEvent } from 'rea
 
 import { recallNewer, recallOlder, typedLine, type InputLine } from '../commandLine/commandHistory'
 import styles from './CommandInput.module.css'
+import { isRepeatedClick, preventHeldEnter } from './pressOnce'
 
 export interface CommandInputProps {
   /** 입력줄의 글과 불러온 명령의 자리. 입력란 밖에서도 읽고 바꾸므로 부르는 쪽이 든다. */
@@ -18,7 +19,7 @@ export interface CommandInputProps {
   disabled?: boolean
   /** 참이면 제출해도 보내지 않고 글을 둔다. 버튼은 막지 않는다. */
   held?: boolean
-  /** 편지 쓰기 중 자리표시("-: "·": "), 빈 줄 제출 허용, 입력란 위 한 줄 상태 힌트(post-office-mail 결정 6). */
+  /** 한 줄씩 받는 대화(대장간 등) 중 자리표시, 빈 줄 제출 허용, 입력란 위 한 줄 상태 힌트. */
   placeholder?: string
   allowEmpty?: boolean
   hint?: string
@@ -51,6 +52,7 @@ export function CommandInput(props: CommandInputProps) {
   const { text } = line
   const inputRef = useRef<HTMLInputElement>(null)
   const caretToEnd = useRef(false)
+  const lastFocusRequest = useRef(focusRequest)
 
   // 부른 글이 입력란에 들어간 뒤에 커서를 옮긴다. 글을 고칠 때는 커서를 건드리지 않는다.
   useLayoutEffect(() => {
@@ -60,13 +62,19 @@ export function CommandInput(props: CommandInputProps) {
   }, [line])
 
   useLayoutEffect(() => {
+    // 글쓰기 칸을 닫으면 입력란이 다시 만들어진다. 그때 예전 요청으로 초점을 가져가지 않는다.
+    if (focusRequest === lastFocusRequest.current) return
+    lastFocusRequest.current = focusRequest
     const input = inputRef.current
-    if (focusRequest === 0 || input === null) return
+    if (input === null) return
     input.focus()
     input.setSelectionRange(input.value.length, input.value.length)
   }, [focusRequest])
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
+    // 글쓰기 칸을 닫은 Enter를 계속 누르고 있거나 이어서 click하면, 돌아온 입력란의 치던 글이 나갈 수 있어 막는다.
+    // 빈 줄도 받는 대화에서는 지금처럼 거듭 보낸다.
+    if (!allowEmpty) preventHeldEnter(event)
     if (isReservedKey(event)) return
     const next = lineAfterKey(event.key, line, history)
     if (next === line) {
@@ -109,7 +117,14 @@ export function CommandInput(props: CommandInputProps) {
           onChange={(event) => onLineChange(typedLine(event.target.value))}
           onKeyDown={handleKeyDown}
         />
-        <button type="submit" className={styles.send} disabled={disabled}>
+        <button
+          type="submit"
+          className={styles.send}
+          disabled={disabled}
+          onClick={(event) => {
+            if (!allowEmpty && isRepeatedClick(event)) event.preventDefault()
+          }}
+        >
           보내기
         </button>
       </div>

@@ -1,6 +1,6 @@
 // 우편 이벤트의 로그 한 행 문구를 만드는 순수 함수(post-office-mail 스펙 §3.6, 계획 Story 7). describeEvent는
 // 위임만 한다. 원문은 legacy/muhan/src/post.c·player.c이고 문구는 shared `MAIL_TEXT`가 단일 출처다.
-// - mail:composing — 쓰기 안내 두 줄(post.c:60, 한 print 문). 끝의 `-: ` 자리표시는 입력란이 대신한다.
+// - mail:composing — 쓰기 안내(post.c:60)는 글쓰기 칸이 대신하므로 줄을 남기지 않는다(null).
 // - mail:sent(post.c:93)·mail:deleted(post.c:189)·mail:waiting(player.c:253) — 원문 한 줄.
 // - mail:letters — 원본 우편 파일 내용(view_file, post.c:155-161). 편지마다 `\n---\n<보낸이> (<ctime>)님에게서의
 //   편지:\n\n` 머리(post.c:97-108) 뒤에 본문 줄이 이어진다. 로그 한 행의 앞 줄바꿈을 버리므로 통 사이에는 빈 줄
@@ -36,11 +36,11 @@ function describeLetter(letter: MailLetterView): string {
   return ['---', header, '', ...letter.lines].join('\n')
 }
 
-/** 우편 이벤트면 표시 문구를, 아니면 undefined를 돌려준다. */
-export function describeMailEvent(event: ServerEvent): string | undefined {
+/** 우편 이벤트면 표시 문구를, 줄을 남기지 않는 이벤트면 null을, 그 밖이면 undefined를 돌려준다. */
+export function describeMailEvent(event: ServerEvent): string | null | undefined {
   switch (event.type) {
     case 'mail:composing':
-      return `${MAIL_TEXT.composePrompt}\n${MAIL_TEXT.composeLineLimit}`
+      return null
     case 'mail:sent':
       return MAIL_TEXT.sent
     case 'mail:deleted':

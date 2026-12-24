@@ -1,0 +1,100 @@
+.compose {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.heading {
+  min-width: 0;
+  color: var(--color-action);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.count {
+  flex: none;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.over {
+  color: var(--color-danger);
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+/* 제목 칸은 상자의 테두리 안에 있어 초점도 상자에 그린다. */
+.titleRow:has(.title:focus-visible) {
+  outline: 2px solid var(--color-action);
+}
+
+.title:focus-visible {
+  outline: none;
+}
+
+.titleLabel {
+  flex: none;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  height: var(--size-button-height-mobile);
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.body {
+  width: 100%;
+  padding: 10px 14px;
+  caret-color: var(--color-action);
+  line-height: var(--line-height-prose);
+  resize: vertical;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-button-gap);
+}
+
+.guide {
+  flex: 1;
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  word-break: keep-all;
+}
+
+.cancel,
+.send {
+  flex: none;
+}
+
+.cancel {
+  color: var(--color-text);
+}
+
+.send {
+  border-color: var(--color-action);
+  background: var(--color-action);
+  color: var(--color-bg);
+  font-weight: 700;
+}

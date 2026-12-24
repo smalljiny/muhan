@@ -138,7 +138,7 @@ describe('App 표의 버튼', () => {
     }
     expect(frames()).toEqual([])
 
-    await user.type(input(), '{Enter}')
+    await user.click(screen.getByRole('button', { name: '그만두기' }))
     for (const each of logButtons()) expect(each).toBeEnabled()
   })
 

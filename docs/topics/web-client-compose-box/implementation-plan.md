@@ -62,26 +62,27 @@ P-T 밖의 단언이 깨지거나, 이 계획에 없는 제품 코드를 고쳐�
 
 ## Story List
 
-### [ ] Story 1: 칸의 글을 줄로 바꾸고 보낼 수 있는지 정한다
+### [x] Story 1: 칸의 글을 줄로 바꾸고 보낼 수 있는지 정한다
 
 - **Type**: tdd
 - **Goal**: 긴 줄을 잃지 않고 나누고(G3), 보낼 수 없는 까닭을 정한다(G2).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for splitting text and judging drafts
-  - [ ] T1.2 — Split the text into wire lines without losing characters
+  - [x] T1.1 — Write failing tests for splitting text and judging drafts
+  - [x] T1.2 — Split the text into wire lines without losing characters
     - 스펙 §3.2. 묶인 글자는 `Intl.Segmenter`로 가른다.
-  - [ ] T1.3 — Judge why a draft cannot be sent
+  - [x] T1.3 — Judge why a draft cannot be sent
     - 스펙 §3.3의 표와 순서.
-  - [ ] T1.4 — Detect the finishing and cancelling lines from a text change
+  - [x] T1.4 — Detect the finishing and cancelling lines from a text change
     - 스펙 §3.4. 바뀌기 전과 뒤의 글을 받는다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] property 테스트가 있다. 나온 모든 줄이 `mailLineSchema`나 `boardLineSchema`를 통과하고, 이어 붙인 줄은 금지 문자와 줄바꿈과 끝의 빈 줄을 뺀 원문과 같다
-  - [ ] 상한과 같은 줄, 한 바이트 넘는 줄, 상한의 경계에 걸린 한글과 묶인 이모지, 상한보다 긴 묶음 하나의 단언이 있다
-  - [ ] 스펙 §3.3 표의 까닭마다, 그리고 둘이 겹칠 때 위의 것이 나온다는 단언이 있다
-  - [ ] 마지막 줄 끝에 줄바꿈 하나가 더해진 때만 끝낸다는 단언이 있다. 붙여 넣은 글, 가운데 줄의 `.`, `...`로 시작하는 줄, 편지의 `!!`은 끝내지 않는다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] property 테스트가 있다. 나온 모든 줄이 `mailLineSchema`나 `boardLineSchema`를 통과하고, 이어 붙인 줄은 금지 문자와 줄바꿈과 끝의 빈 줄을 뺀 원문과 같다
+  - [x] 상한과 같은 줄, 한 바이트 넘는 줄, 상한의 경계에 걸린 한글과 묶인 이모지, 상한보다 긴 묶음 하나의 단언이 있다
+  - [x] 스펙 §3.3 표의 까닭마다, 그리고 둘이 겹칠 때 위의 것이 나온다는 단언이 있다
+  - [x] 마지막 줄 끝에 줄바꿈 하나가 더해진 때만 끝낸다는 단언이 있다. 붙여 넣은 글, 가운데 줄의 `.`, `...`로 시작하는 줄, 편지의 `!!`은 끝내지 않는다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: c89dd65a24bd73d024bca44a8c5765788778902a
 - **Commit**: `feat(client): 여러 줄 글을 잘리지 않게 줄로 나누는 규칙을 더한다`
   ```
   Refs #459

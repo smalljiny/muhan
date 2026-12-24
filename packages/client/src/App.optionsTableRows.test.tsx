@@ -186,9 +186,9 @@ describe('App 설정 표를 못 쓰는 때', () => {
       fireEvent.click(each)
     }
     expect(frames()).toEqual([])
-    expect(input()).toHaveValue('')
 
-    await user.type(input(), '{Enter}')
+    await user.click(screen.getByRole('button', { name: '그만두기' }))
+    expect(input()).toHaveValue('')
     for (const each of rowsOf(0)) expect(each).toBeEnabled()
   })
 })

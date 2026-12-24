@@ -1,0 +1,286 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+
+import type { Draft } from '../commandLine/composeDraft'
+import type { OpenDraft } from '../commandLine/useComposer'
+import { ComposeBox } from './ComposeBox'
+
+// 글쓰기 칸(web-client-compose-box 스펙 §3.3·§3.4) — 모양과, 글이 바뀔 때 보내고 그만두는 규칙을 본다.
+// 줄로 나누는 규칙과 까닭의 순서는 composeDraft.test.ts가, 프레임은 앱 테스트가 본다.
+
+vi.mock('./ComposeBox.module.css', () => ({
+  default: new Proxy({}, { get: (_target, name) => String(name) }),
+}))
+
+const MAIL: OpenDraft = { kind: 'mail', recipient: '나래', key: 1 }
+const BOARD: OpenDraft = { kind: 'board', key: 2 }
+const MAIL_GUIDE = '새 줄에 마침표(.)만 쓰고 Enter를 눌러도 보냅니다.'
+const BOARD_GUIDE = '새 줄에 마침표(.)만 쓰고 Enter를 눌러도 올립니다.'
+const EMPTY = '내용을 써야 합니다.'
+
+function renderBox(draft: OpenDraft, disabled = false) {
+  const user = userEvent.setup()
+  const onSend = vi.fn<(draft: Draft) => void>()
+  const onCancel = vi.fn<() => void>()
+  render(<ComposeBox draft={draft} onSend={onSend} onCancel={onCancel} disabled={disabled} />)
+  return { user, onSend, onCancel }
+}
+
+const body = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: '내용' })
+const title = () => screen.getByRole<HTMLInputElement>('textbox', { name: '제목' })
+const button = (name: string) => screen.getByRole('button', { name })
+const write = (text: string) => fireEvent.change(body(), { target: { value: text } })
+const writeTitle = (text: string) => fireEvent.change(title(), { target: { value: text } })
+const count = () => screen.getByText(/^\d+ \/ \d+줄$/)
+const lines = (length: number) => Array.from({ length }, (_, i) => `줄${i}`)
+
+describe('ComposeBox 모양', () => {
+  it('편지는 받는 사람, 줄 수, 안내와 두 버튼을 보이고 제목 칸이 없다', () => {
+    renderBox(MAIL)
+
+    expect(screen.getByText('나래에게 편지를 쓰는 중')).toBeInTheDocument()
+    expect(count()).toHaveTextContent('0 / 40줄')
+    expect(screen.getByText(MAIL_GUIDE)).toBeInTheDocument()
+    expect(body()).toHaveAttribute('placeholder', '내용을 쓰세요')
+    expect(body()).toHaveAttribute('spellcheck', 'false')
+    expect(screen.queryByRole('textbox', { name: '제목' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button').map((it) => it.textContent)).toEqual([
+      '그만두기',
+      '보내기',
+    ])
+    for (const it of screen.getAllByRole('button')) expect(it).toHaveAttribute('type', 'button')
+  })
+
+  it('게시글은 제목 칸이 글 칸 앞에 있고 보내는 버튼은 `올리기`다', () => {
+    renderBox(BOARD)
+
+    expect(screen.getByText('게시물을 쓰는 중')).toBeInTheDocument()
+    expect(count()).toHaveTextContent('0 / 100줄')
+    expect(screen.getByText(BOARD_GUIDE)).toBeInTheDocument()
+    expect(title()).toHaveAttribute('autocomplete', 'off')
+    expect(title()).not.toHaveAttribute('maxlength')
+    expect(screen.getAllByRole('textbox')).toEqual([title(), body()])
+    expect(screen.getAllByRole('button').map((it) => it.textContent)).toEqual([
+      '그만두기',
+      '올리기',
+    ])
+  })
+})
+
+describe('ComposeBox 줄 수', () => {
+  it.each([
+    ['편지', MAIL, '가'.repeat(40), '보내기'],
+    ['게시글', BOARD, '가'.repeat(128), '올리기'],
+  ])('%s의 긴 줄은 나뉜 만큼 세고, 센 줄을 그대로 보낸다', async (_name, draft, long, send) => {
+    const { user, onSend } = renderBox(draft)
+    if (draft.kind === 'board') writeTitle('공지')
+    write(`${long}\n\n끝\n`)
+    expect(count()).toHaveTextContent(/^4 \//)
+
+    await user.click(button(send))
+
+    expect(onSend).toHaveBeenCalledTimes(1)
+    const sent = onSend.mock.calls[0]?.[0].lines ?? []
+    expect(sent).toHaveLength(4)
+    expect(sent.slice(0, 2).join('')).toBe(long)
+    expect(sent.slice(2)).toEqual(['', '끝'])
+  })
+
+  it('상한까지는 보낼 수 있고, 넘으면 색이 바뀌고 글이 남으며 까닭이 보인다', () => {
+    renderBox(MAIL)
+    write(lines(40).join('\n'))
+    expect(count()).toHaveTextContent('40 / 40줄')
+    expect(count()).not.toHaveClass('over')
+    expect(button('보내기')).toBeEnabled()
+
+    const long = lines(41).join('\n')
+    write(long)
+
+    expect(count()).toHaveTextContent('41 / 40줄')
+    expect(count()).toHaveClass('over')
+    expect(body()).toHaveValue(long)
+    expect(button('보내기')).toBeDisabled()
+    expect(screen.getByText('40줄까지 쓸 수 있습니다.')).toBeInTheDocument()
+    expect(screen.queryByText(MAIL_GUIDE)).not.toBeInTheDocument()
+
+    write(lines(40).join('\n'))
+    expect(count()).not.toHaveClass('over')
+    expect(screen.getByText(MAIL_GUIDE)).toBeInTheDocument()
+  })
+})
+
+describe('ComposeBox 보낼 수 없는 까닭', () => {
+  it.each([
+    ['편지', MAIL, '보내기', MAIL_GUIDE],
+    ['게시글', BOARD, '올리기', BOARD_GUIDE],
+  ])('아직 쓰지 않은 %s에는 까닭 없이 버튼만 못 쓴다', (_name, draft, send, guide) => {
+    renderBox(draft)
+
+    expect(button(send)).toBeDisabled()
+    expect(button('그만두기')).toBeEnabled()
+    expect(screen.getByText(guide)).toBeInTheDocument()
+    expect(screen.queryByText(/써야 합니다/)).not.toBeInTheDocument()
+  })
+
+  it('썼다 지우면 까닭이 보인다', () => {
+    renderBox(MAIL)
+    write('안녕')
+    write('')
+    expect(screen.getByText(EMPTY)).toBeInTheDocument()
+  })
+
+  it('게시글은 제목부터 알린다', () => {
+    renderBox(BOARD)
+    write('안녕')
+    expect(screen.getByText('제목을 써야 합니다.')).toBeInTheDocument()
+
+    writeTitle('가'.repeat(21))
+    expect(title()).toHaveValue('가'.repeat(21))
+    expect(screen.getByText('제목은 한글로 20자까지 쓸 수 있습니다.')).toBeInTheDocument()
+    expect(button('올리기')).toBeDisabled()
+
+    writeTitle('공지')
+    expect(screen.getByText(BOARD_GUIDE)).toBeInTheDocument()
+    expect(button('올리기')).toBeEnabled()
+  })
+
+  it('제목만 써도 글이 비었다고 알린다', () => {
+    renderBox(BOARD)
+    writeTitle('공지')
+    expect(screen.getByText(EMPTY)).toBeInTheDocument()
+  })
+})
+
+describe('ComposeBox 끝내는 줄', () => {
+  it('마지막 줄에 `.`만 쓰고 Enter를 누르면 그 줄을 뺀 글을 보낸다', async () => {
+    const { user, onSend } = renderBox(MAIL)
+
+    await user.type(body(), '안녕{Enter}{Enter}둘째{Enter}.{Enter}')
+
+    expect(onSend.mock.calls).toEqual([[{ kind: 'mail', lines: ['안녕', '', '둘째'] }]])
+  })
+
+  it('마침표를 뺀 글이 상한과 같으면 보낸다', () => {
+    const { onSend } = renderBox(MAIL)
+    const text = `${lines(40).join('\n')}\n.`
+    write(text)
+    write(`${text}\n`)
+    expect(onSend.mock.calls).toEqual([[{ kind: 'mail', lines: lines(40) }]])
+  })
+
+  it('게시글은 제목과 함께 보낸다', async () => {
+    const { user, onSend } = renderBox(BOARD)
+
+    await user.type(title(), '공지')
+    await user.type(body(), '안녕{Enter}.{Enter}')
+
+    expect(onSend.mock.calls).toEqual([[{ kind: 'board', title: '공지', lines: ['안녕'] }]])
+  })
+
+  it('보낼 수 없으면 `.`까지 남기고, 다음에 고칠 때까지 까닭을 보인다', async () => {
+    const { user, onSend } = renderBox(MAIL)
+
+    await user.type(body(), '.')
+    // 보이는 글에는 `.` 한 줄이 있어 문제가 없다.
+    expect(screen.getByText(MAIL_GUIDE)).toBeInTheDocument()
+    await user.type(body(), '{Enter}')
+
+    expect(onSend).not.toHaveBeenCalled()
+    expect(body()).toHaveValue('.')
+    expect(screen.getByText(EMPTY)).toBeInTheDocument()
+    expect(button('보내기')).toBeDisabled()
+
+    await user.type(body(), '{Enter}')
+    expect(body()).toHaveValue('.')
+    expect(screen.getByText(EMPTY)).toBeInTheDocument()
+
+    await user.type(body(), '.')
+    expect(screen.queryByText(EMPTY)).not.toBeInTheDocument()
+    expect(screen.getByText(MAIL_GUIDE)).toBeInTheDocument()
+    expect(button('보내기')).toBeEnabled()
+  })
+
+  it('제목을 고쳐도 거부한 까닭을 거둔다', () => {
+    renderBox(BOARD)
+    writeTitle('공지')
+    write('.')
+    write('.\n')
+    expect(screen.getByText(EMPTY)).toBeInTheDocument()
+
+    writeTitle('공지2')
+    expect(screen.getByText(BOARD_GUIDE)).toBeInTheDocument()
+  })
+
+  it('게시글은 `!!`로 그만둔다', () => {
+    const board = renderBox(BOARD)
+    write('안녕\n!!')
+    write('안녕\n!!\n')
+    expect(board.onCancel).toHaveBeenCalledTimes(1)
+    expect(board.onSend).not.toHaveBeenCalled()
+  })
+
+  it('편지의 `!!`은 본문이다', () => {
+    const { onCancel, onSend } = renderBox(MAIL)
+    write('!!')
+    write('!!\n')
+    expect(onCancel).not.toHaveBeenCalled()
+    expect(onSend).not.toHaveBeenCalled()
+    expect(body()).toHaveValue('!!\n')
+  })
+
+  it('한글 조합을 끝내는 것처럼 줄바꿈이 더해지지 않은 변화는 보내지 않는다', () => {
+    const { onSend } = renderBox(MAIL)
+    write('안녕\n')
+    fireEvent.compositionStart(body())
+    write('안녕\n.')
+    fireEvent.keyDown(body(), { key: 'Enter', isComposing: true, keyCode: 229 })
+    fireEvent.compositionEnd(body(), { data: '.' })
+    write('안녕\n.')
+
+    expect(onSend).not.toHaveBeenCalled()
+    expect(body()).toHaveValue('안녕\n.')
+  })
+
+  it('붙여 넣은 글은 보내지 않는다', () => {
+    const { onSend } = renderBox(MAIL)
+    write('안녕\n.\n')
+    expect(onSend).not.toHaveBeenCalled()
+    expect(body()).toHaveValue('안녕\n.\n')
+  })
+
+  it('제목 칸의 Enter는 보내지 않는다', async () => {
+    const { user, onSend } = renderBox(BOARD)
+    write('안녕')
+    await user.type(title(), '공지{Enter}')
+    expect(onSend).not.toHaveBeenCalled()
+    expect(title()).toHaveValue('공지')
+  })
+})
+
+describe('ComposeBox 그만두기와 미연결', () => {
+  it('그만두기는 쓰지 않았어도 누를 수 있고 보내지 않는다', async () => {
+    const { user, onSend, onCancel } = renderBox(MAIL)
+    await user.click(button('그만두기'))
+    expect(onCancel).toHaveBeenCalledTimes(1)
+    expect(onSend).not.toHaveBeenCalled()
+  })
+
+  it('Esc로는 그만두지 않는다', async () => {
+    const { user, onCancel } = renderBox(MAIL)
+    await user.type(body(), '안녕{Escape}')
+    expect(onCancel).not.toHaveBeenCalled()
+    expect(body()).toHaveValue('안녕')
+  })
+
+  it('연결이 없으면 버튼도 `.`도 보내지 않는다', () => {
+    const { onSend } = renderBox(MAIL, true)
+    write('안녕\n.')
+    expect(button('보내기')).toBeDisabled()
+
+    write('안녕\n.\n')
+
+    expect(onSend).not.toHaveBeenCalled()
+    expect(body()).toHaveValue('안녕\n.')
+  })
+})

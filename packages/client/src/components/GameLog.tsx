@@ -44,6 +44,7 @@ import { gameLogItems, lastVisibleSeq, type GameLogItem } from './gameLogRows'
 import type { LogTab } from './logCategory'
 import type { PickedProduct } from './logTable'
 import { LogTableView, type LogTableViewContext } from './LogTableView'
+import { NoticeRow } from './NoticeRow'
 import { RoomBand } from './RoomBand'
 import type { ChatStreamChannel } from './streamChannel'
 
@@ -73,7 +74,7 @@ export interface GameLogHandle {
 export interface GameLogProps {
   ref?: Ref<GameLogHandle>
   events: readonly LoggedEvent[]
-  /** 로그에 남긴 내 명령. */
+  /** 로그에 남긴 내 명령과 클라이언트의 알림. */
   commands?: readonly LoggedCommand[]
   /** 채널 표시에서 끈 채널. */
   hidden?: ReadonlySet<ChatStreamChannel>
@@ -92,7 +93,7 @@ export interface GameLogProps {
   onFill?: (callWord: string) => void
   /** 미연결 시 송신 차단. 입력줄만 채우는 줄은 막지 않는다. */
   disabled?: boolean
-  /** 글을 쓰는 중이면 표의 버튼을 모두 막는다. 이때 입력줄의 글은 명령이 아니라 쓰던 글의 한 줄이 된다. */
+  /** 글을 쓰는 중이면 표의 버튼을 모두 막는다. 이때 표의 버튼이 보낼 글은 명령으로 가지 않는다. */
   composing?: boolean
 }
 
@@ -214,6 +215,8 @@ function logRow(
       return <RoomBand key={item.seq} event={item.event} current={item.current} />
     case 'command':
       return <CommandRow key={item.seq} text={item.text} />
+    case 'notice':
+      return <NoticeRow key={item.seq} text={item.text} />
     case 'table':
       return <LogTableView key={item.seq} item={item} {...tableContext} />
     case 'line':

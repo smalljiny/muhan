@@ -2,6 +2,7 @@
 // 좁은 화면에서는 맨 위에 출구 줄, 맨 아래에 패널을 여는 버튼이 더 온다.
 // 로그의 품목 표에서 상품을 고르면 그 부름말을 채우고 `사`만 추천한다. 채운 줄에서 벗어나면 고른 것을 푼다.
 // 설정 표의 도망수치를 누르면 이름 버튼처럼 그 이름을 채운다.
+// 편지나 게시글을 쓰는 동안에는 입력란 자리에 글쓰기 칸이 온다. 치던 줄은 여기서 들고 있어 칸을 닫으면 돌아온다.
 // 추가 입력에는 주문 폼과 채널 표시가 있다. 접혀 있어도 마운트돼 있어 쓰던 글이 남는다.
 // 결과는 로그에, 거부는 오류 배너에 보인다. 방이 없어도 명령은 보낼 수 있어 그대로 그린다.
 import { useMemo, useState, type ReactNode } from 'react'
@@ -14,6 +15,7 @@ import type { RoomState } from '../transport/wsClient'
 import { CastForm } from './CastForm'
 import { ChannelFilter } from './ChannelFilter'
 import { CommandInput, type CommandInputProps } from './CommandInput'
+import { ComposeBox, type ComposeBoxProps } from './ComposeBox'
 import styles from './InputArea.module.css'
 import type { PickedProduct } from './logTable'
 import { SuggestionBar } from './SuggestionBar'
@@ -29,8 +31,10 @@ export interface CommandLineProps extends Omit<
   CommandInputProps,
   'disabled' | 'held' | 'line' | 'onLineChange' | 'focusRequest'
 > {
-  /** 편지나 게시글을 쓰는 중인지. 이때 입력줄의 글은 명령이 아니라 추천하지 않는다. */
+  /** 글쓰기나 대화 중인지. 이때 입력줄의 글은 명령이 아니라 추천하지 않는다. */
   composing?: boolean
+  /** 편지나 게시글을 쓰는 중이면 입력란 자리에 여는 글쓰기 칸. */
+  compose?: Omit<ComposeBoxProps, 'disabled'> | null
 }
 
 /** 표에서 입력줄에 부름말을 채우라는 요청. 누를 때마다 새 객체라 같은 줄을 다시 누른 것도 가린다. */
@@ -100,7 +104,7 @@ function useInputLine(fillRequest: FillRequest | null, onUnpick: () => void) {
 }
 
 export function InputArea({
-  commandLine: { composing = false, ...commandLine },
+  commandLine: { composing = false, compose = null, ...commandLine },
   inventory,
   picked,
   onUnpick,
@@ -146,15 +150,20 @@ export function InputArea({
           onUpDmg={actions.upDmg}
           disabled={disabled}
         />
-        <CommandInput
-          {...commandLine}
-          line={line}
-          onLineChange={changeLine}
-          // 채운 글은 공백으로 끝나 그대로 보내면 말하기가 된다. 동작을 고르기 전에는 보내지 않는다.
-          held={!composing && filled}
-          focusRequest={focusRequest}
-          disabled={disabled}
-        />
+        {compose !== null ? (
+          // 쓰기 허락마다 칸을 새로 만들어 쓰던 글을 버린다.
+          <ComposeBox key={compose.draft.key} {...compose} disabled={disabled} />
+        ) : (
+          <CommandInput
+            {...commandLine}
+            line={line}
+            onLineChange={changeLine}
+            // 채운 글은 공백으로 끝나 그대로 보내면 말하기가 된다. 동작을 고르기 전에는 보내지 않는다.
+            held={!composing && filled}
+            focusRequest={focusRequest}
+            disabled={disabled}
+          />
+        )}
         <ExtraInputs {...extra} disabled={disabled} />
         {panelButtons}
       </div>

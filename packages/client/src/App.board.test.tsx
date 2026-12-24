@@ -1,4 +1,4 @@
-import { act, configure, getConfig, render, screen } from '@testing-library/react'
+import { act, configure, fireEvent, getConfig, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { AliasEntry } from 'shared/protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -8,8 +8,8 @@ import { App } from './App'
 import { driveToEntered, emit, makeFakeSocket } from './test/appHarness.testutil'
 import type { SocketLike } from './transport/wsClient'
 
-// App 게시판 글쓰기 배선(room-bulletin-boards 계획 Story 9 T9.2, 스펙 §3.6) — 쓰기 허락 뒤 입력란 줄은 명령 해석·
-// 줄임말 펼치기·명령 대기열을 거치지 않고 composer 게시판 갈래로 모이며, `.`에서 board:post 하나로 나간다.
+// App 게시판 글쓰기 배선(room-bulletin-boards 계획 Story 9 T9.2, web-client-compose-box 스펙 §3) — 쓰기 허락이 오면
+// 입력줄 자리에 제목과 글 칸이 열리고, 쓴 글은 명령 해석·줄임말 펼치기·명령 대기열을 거치지 않고 board:post 하나로 나간다.
 
 const COMPOSING = { type: 'board:composing' }
 // board.c:258·281
@@ -31,6 +31,11 @@ function sentFrames(send: Mock<(data: string) => void>): unknown[] {
 }
 
 const input = () => screen.getByLabelText('명령')
+const title = () => screen.getByRole('textbox', { name: '제목' })
+const body = () => screen.getByRole('textbox', { name: '내용' })
+const closed = () => screen.queryByRole('textbox', { name: '내용' }) === null
+const button = (name: string) => screen.getByRole('button', { name })
+const log = () => screen.getByRole('log', { name: '기록' })
 
 const advance = (ms: number) =>
   act(() => {
@@ -51,7 +56,7 @@ afterEach(() => {
 })
 
 describe('App 게시판 글쓰기', () => {
-  it('쓰기 허락 뒤 제목·줄을 모아 `.`에서 board:post 하나로 보내고 명령 해석으로 돌아온다', async () => {
+  it('쓰기 허락 뒤 칸에 쓴 제목과 글을 `.`에서 board:post 하나로 보내고 명령 해석으로 돌아온다', async () => {
     const { user, send, socket } = renderEntered()
 
     await user.type(input(), '써{Enter}')
@@ -59,29 +64,19 @@ describe('App 게시판 글쓰기', () => {
     send.mockClear()
 
     emit(socket, COMPOSING)
-    expect(input()).toHaveAttribute('placeholder', '제목: ')
-    expect(screen.getByText('게시물 제목을 쓰는 중')).toBeInTheDocument()
+    expect(screen.queryByLabelText('명령')).not.toBeInTheDocument()
+    expect(screen.getByText('게시물을 쓰는 중')).toBeInTheDocument()
 
-    await user.type(input(), '공지{Enter}')
-    expect(input()).toHaveAttribute('placeholder', '  1: ')
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      '게시물을 작성합니다. 끝내시려면 행의 처음에 [.]을 입력하십시요.',
-    )
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      '중간에 취소하시려면 행의 처음에 [!!]를 입력하십시요.',
-    )
-
-    await user.type(input(), '안녕{Enter}')
-    await user.type(input(), '사과 버려{Enter}')
-    expect(input()).toHaveAttribute('placeholder', '  3: ')
+    await user.type(title(), '공지')
+    await user.type(body(), '안녕{Enter}사과 버려')
     expect(send).not.toHaveBeenCalled()
-    expect(screen.getByText('게시물을 쓰는 중 (2/100줄)')).toBeInTheDocument()
+    expect(screen.getByText('2 / 100줄')).toBeInTheDocument()
 
-    await user.type(input(), '.{Enter}')
+    await user.type(body(), '{Enter}.{Enter}')
     expect(sentFrames(send)).toEqual([
       { type: 'board:post', title: '공지', lines: ['안녕', '사과 버려'] },
     ])
-    expect(input()).not.toHaveAttribute('placeholder', '  3: ')
+    expect(closed()).toBe(true)
     send.mockClear()
 
     await user.type(input(), '사과 버려{Enter}')
@@ -92,39 +87,105 @@ describe('App 게시판 글쓰기', () => {
     const { user, send, socket } = renderEntered([{ name: 'ㅁ', body: '사과 버려;배 버려' }])
     emit(socket, COMPOSING)
 
-    await user.type(input(), '공지{Enter}')
-    await user.type(input(), 'ㅁ{Enter}')
+    await user.type(title(), '공지')
+    await user.type(body(), 'ㅁ{Enter}')
     advance(1000)
     expect(send).not.toHaveBeenCalled()
 
-    await user.type(input(), '.{Enter}')
+    await user.type(body(), '.{Enter}')
     expect(sentFrames(send)).toEqual([{ type: 'board:post', title: '공지', lines: ['ㅁ'] }])
   })
 
-  it('본문 중 `!!`로 시작하는 줄은 작성을 취소하고 아무것도 보내지 않는다', async () => {
+  it('`올리기`로 보낸 프레임은 보인 줄 수와 같고 이어서 눌러도 한 번만 간다', async () => {
+    const { user, send, socket } = renderEntered()
+    emit(socket, COMPOSING)
+    await user.type(title(), ' 공지 ')
+    fireEvent.change(body(), { target: { value: `${'가'.repeat(200)}\n\n끝\n` } })
+    expect(screen.getByText('4 / 100줄')).toBeInTheDocument()
+
+    const post = button('올리기')
+    await user.click(post)
+    fireEvent.click(post)
+
+    expect(sentFrames(send)).toEqual([
+      {
+        type: 'board:post',
+        title: ' 공지 ',
+        lines: ['가'.repeat(127), '가'.repeat(73), '', '끝'],
+      },
+    ])
+    expect(closed()).toBe(true)
+  })
+
+  it('본문 마지막 줄의 `!!`은 보내지 않고 칸을 닫으며 전체 탭에만 알림 한 줄을 남긴다', async () => {
     const { user, send, socket } = renderEntered()
     emit(socket, COMPOSING)
 
-    await user.type(input(), '공지{Enter}')
-    await user.type(input(), '안녕{Enter}')
-    await user.type(input(), '!!{Enter}')
+    await user.type(title(), '공지')
+    await user.type(body(), '안녕{Enter}!!{Enter}')
 
     expect(send).not.toHaveBeenCalled()
-    expect(screen.getByRole('alert')).toHaveTextContent(CANCELLED)
-    expect(screen.queryByText(/게시물을 쓰는 중/)).not.toBeInTheDocument()
+    expect(closed()).toBe(true)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getAllByText(CANCELLED)).toHaveLength(1)
+    expect(screen.getByText(CANCELLED).closest('li')).toHaveTextContent(`알림 ${CANCELLED}`)
+    for (const tab of ['전투', '대화']) {
+      await user.click(button(tab))
+      expect(screen.queryByText(CANCELLED)).not.toBeInTheDocument()
+    }
 
     await user.type(input(), '사과 버려{Enter}')
     expect(sentFrames(send)).toEqual([{ type: 'item:drop', target: '사과' }])
   })
 
-  it('빈 제목은 작성을 취소한다', async () => {
+  it('`그만두기`도 `!!`과 같다', async () => {
     const { user, send, socket } = renderEntered()
     emit(socket, COMPOSING)
 
-    await user.type(input(), '{Enter}')
+    await user.click(button('그만두기'))
 
     expect(send).not.toHaveBeenCalled()
-    expect(screen.getByRole('alert')).toHaveTextContent(CANCELLED)
-    expect(input()).not.toHaveAttribute('placeholder', '제목: ')
+    expect(closed()).toBe(true)
+    expect(screen.getAllByText(CANCELLED)).toHaveLength(1)
+  })
+
+  it('제목이 비면 버튼도 `.`도 보내지 않고 까닭을 보인다', async () => {
+    const { user, send, socket } = renderEntered()
+    emit(socket, COMPOSING)
+    expect(screen.queryByText('제목을 써야 합니다.')).not.toBeInTheDocument()
+
+    await user.type(body(), '안녕{Enter}.{Enter}')
+
+    expect(send).not.toHaveBeenCalled()
+    expect(body()).toHaveValue('안녕\n.')
+    expect(screen.getByText('제목을 써야 합니다.')).toBeInTheDocument()
+    expect(button('올리기')).toBeDisabled()
+    fireEvent.click(button('올리기'))
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('쓰는 중 새 쓰기 허락이 오면 제목과 글을 버린다', async () => {
+    const { user, socket } = renderEntered()
+    emit(socket, COMPOSING)
+    await user.type(title(), '공지')
+    await user.type(body(), '안녕')
+
+    emit(socket, COMPOSING)
+
+    expect(title()).toHaveValue('')
+    expect(body()).toHaveValue('')
+  })
+
+  it('쓰기 허락은 `제목: ` 줄도 안내 배너도 남기지 않는다', async () => {
+    const { user, socket } = renderEntered()
+    const before = log().querySelectorAll('li').length
+
+    emit(socket, COMPOSING)
+    await user.type(title(), '공지{Enter}')
+
+    expect(log().querySelectorAll('li')).toHaveLength(before)
+    expect(log()).not.toHaveTextContent('제목:')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByText(/끝내시려면 행의 처음에/)).not.toBeInTheDocument()
   })
 })

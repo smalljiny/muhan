@@ -203,7 +203,7 @@ describe('App 채널 표시 필터', () => {
 
     emit(socket, { type: 'mail:composing', recipient: '철수' })
 
-    expect(screen.getByLabelText('명령')).toHaveAttribute('placeholder', '-: ')
-    expect(screen.getByText('철수에게 편지를 쓰는 중 (0/40줄)')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: '내용' })).toHaveValue('')
+    expect(screen.getByText('철수에게 편지를 쓰는 중')).toBeInTheDocument()
   })
 })
