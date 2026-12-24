@@ -324,7 +324,7 @@ memo:delivered { memos: { sender, sentAt, text }[] }    // 1~40건, 남긴 순. 
 
 ## 직업전환
 
-수련장(RTRAIN) 방에서 그 방의 직업으로 바꾸고 경험치 100,000을 빼며, 줄어든 경험치에 맞게 레벨을 내린다(원본 `change_class` `command7.c:1111-1148`, 확정 `chg_class_main` `:1149-1174`, 예/아니오 대화 `change_class_ok` `:1175-1196`). 바뀌는 필드(`class`·`experience`·`level`·`stats`·`hpCurrent`·`mpCurrent`·`upDmg`)는 모두 캐릭터 스키마에 있어 저장 스키마를 바꾸지 않는다. 원본의 줄 입력 확인(PREADI)은 우편·게시판·대장간과 같은 composer 갈래가 맡고, 서버는 대화 상태 없이 확정 명령 때 게이트를 다시 본다.
+수련장(RTRAIN) 방에서 그 방의 직업으로 바꾸고 경험치 100,000을 빼며, 줄어든 경험치에 맞게 레벨을 내린다(원본 `change_class` `command7.c:1111-1148`, 확정 `chg_class_main` `:1149-1174`, 예/아니오 대화 `change_class_ok` `:1175-1196`). 바뀌는 필드(`class`·`experience`·`level`·`stats`·`hpCurrent`·`mpCurrent`·`upDmg`)는 모두 캐릭터 스키마에 있어 저장 스키마를 바꾸지 않는다. 원본의 줄 입력 확인(PREADI)은 대장간과 같은 composer 갈래가 맡고, 서버는 대화 상태 없이 확정 명령 때 게이트를 다시 본다.
 
 ### 구성 요소
 

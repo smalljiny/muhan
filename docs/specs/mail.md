@@ -1,6 +1,6 @@
 # 우체국 우편
 
-> 우체국 방(RPOSTO)의 명령 세 개 — `편지보내기`·`편지받기`·`편지삭제` — 와 접속 때의 편지 알림, 여러 줄 본문을 모으는 입력란 상태기계(composer). 에픽 #37 "E7: 소셜·채널"의 세 번째 토픽을 둘로 나눈 앞쪽(3a)이다. 오라클 `post.c`(`postsend`·`postedit`·`postread`·`postdelete`)와 `player.c:251-253`(`init_ply` 편지 알림) 이식. 와이어(`mail:*`)는 아래 [§와이어](#와이어)다.
+> 우체국 방(RPOSTO)의 명령 세 개 — `편지보내기`·`편지받기`·`편지삭제` — 와 접속 때의 편지 알림, 글쓰기와 대화를 서버 이벤트로 여는 클라이언트 상태기계(composer). 에픽 #37 "E7: 소셜·채널"의 세 번째 토픽을 둘로 나눈 앞쪽(3a)이다. 오라클 `post.c`(`postsend`·`postedit`·`postread`·`postdelete`)와 `player.c:251-253`(`init_ply` 편지 알림) 이식. 와이어(`mail:*`)는 아래 [§와이어](#와이어)다.
 
 ## 개요
 
@@ -12,7 +12,7 @@
 - 패거리 공지(`패거리공지`, 접속 때 패거리 공지) — [`family-guild.md`](family-guild.md)가 맡는다.
 - 사용자정보(`pfinger`)의 편지 줄 — `MailStore`가 아니라 `FingerStore`가 `MailRepository.latestSentAt`을 쓴다([`user-finger.md`](user-finger.md)).
 - DM 메모장(`*메모`)·DM 우편 열람(`dm_view`) — DM·빌더 명령 트랙.
-- 접속 중인 받는 사람에게 실시간 알림, 편지 개별 삭제·읽음 표시·답장, 캐릭터 삭제 때 우편함 정리, 편집기 UI(여러 줄 텍스트 영역·미리보기·초안 보존, #62).
+- 접속 중인 받는 사람에게 실시간 알림, 편지 개별 삭제·읽음 표시·답장, 캐릭터 삭제 때 우편함 정리, 보내지 못한 초안의 보존(#62).
 - 원본 우편 데이터 변환 — 저장소에 데이터가 없다(`legacy/muhan/post/`에는 `DM_pad`와 `README`뿐). 새 컬렉션은 빈 상태로 시작한다.
 
 ## 구조
@@ -37,8 +37,9 @@
 | server ws | `ws/liveWorldWiringBundle.ts`·`ws/liveWorldWiring.ts`·`ws/commandRegistryDeps.ts`·`ws/router.ts` | `mailStore` 패스스루와 명령 등록 |
 | server world | `world/roomFlags.ts` | `RPOSTO = 10` |
 | client | `commandLine/interpretMailCommand.ts` | 입력란 해석 |
-| client | `commandLine/composer.ts`·`composerMail.ts`·`useComposer.ts` | composer 상태기계·우편 갈래·React 훅 |
-| client | `components/describeMailEvent.ts`·`CommandInput.tsx`·`App.tsx` | 문구, 입력란 자리표시·힌트, 대기열 앞 연결 |
+| client | `commandLine/composer.ts`·`composerMail.ts`·`useComposer.ts` | composer 상태기계, 편지의 시작 상태와 보낼 명령, React 훅 |
+| client | `commandLine/composeDraft.ts`·`components/ComposeBox.tsx` | 칸의 글을 줄로 나누는 규칙, 글쓰기 칸([`transport-shell.md`](transport-shell.md#글쓰기-칸)) |
+| client | `components/describeMailEvent.ts`·`CommandInput.tsx`·`App.tsx` | 문구, 한 줄씩 받는 대화의 자리표시·힌트, 대기열 앞 연결 |
 
 ## 동작
 
@@ -53,8 +54,8 @@
 | | 3 | `post.c:54` | 이름으로 삭제되지 않은 캐릭터가 없음 | "그런 사용자는 없습니다." | 레인 |
 | `mail:compose` | 4 | 포트 | 받는 사람 우편함이 20통 이상 | "그 사람의 우편함이 가득 찼습니다." | 레인 |
 | | 5 | 포트 | 그 우편함에 자기가 보낸 편지가 5통 이상 | "그 사람에게는 편지를 다섯 통까지만 보내 둘 수 있습니다." | 레인 |
-| | 6 | `post.c:60` | — | `mail:composing{recipient: 저장 이름}`. 클라이언트가 쓰기 안내 두 줄을 그린다 | 레인 |
-| `mail:send` | 4 | — | `lines`가 비어 있음 | 저장하지 않고 `mail:sent`(`.`만 친 경우 `post.c:91-95`) | 레인 |
+| | 6 | `post.c:60` | — | `mail:composing{recipient: 저장 이름}`. 클라이언트가 글쓰기 칸을 연다 | 레인 |
+| `mail:send` | 4 | — | `lines`가 비어 있음 | 저장하지 않고 `mail:sent`(원본에서 `.`만 친 경우 `post.c:91-95`. 클라이언트는 빈 글을 보내지 않는다) | 레인 |
 | | 5 | 포트 | 받는 사람 우편함이 20통 이상 | "그 사람의 우편함이 가득 찼습니다." | 레인 |
 | | 6 | 포트 | 그 우편함에 자기가 보낸 편지가 5통 이상 | "그 사람에게는 편지를 다섯 통까지만 보내 둘 수 있습니다." | 레인 |
 | | 7 | `post.c:93` | — | 편지 삽입 뒤 `mail:sent` — "편지를 보냈습니다." | 레인 |
@@ -65,7 +66,7 @@
 | | 2 | `post.c:189` | — | 우편함을 지운 뒤 항상 `mail:deleted` — "편지가 삭제되었습니다."(편지가 없어도 같다) | 레인 |
 | 접속 알림 | — | `player.c:253` | 접속 때 우편함이 비어 있지 않음 | `mail:waiting` — "*** 우체국에 편지가 와있습니다." | 비동기 |
 
-- 쓰기 안내는 `post.c:60` 한 print 문의 두 줄이다 — "편지 내용을 입력하십시요. 문장처음에 [.]을 치시면 편지쓰기를 종료합니다." / "각 행은 80자를 넘길 수 없습니다." 원문의 "종료합니다" 뒤 바이트 `0xE4`는 짝이 없는 EUC-KR 선행 바이트(원본 화면의 깨진 글자)라 옮기지 않고 "종료합니다."로 둔다.
+- 쓰기 안내는 `post.c:60` 한 print 문의 두 줄이다 — "편지 내용을 입력하십시요. 문장처음에 [.]을 치시면 편지쓰기를 종료합니다." / "각 행은 80자를 넘길 수 없습니다." 원문의 "종료합니다" 뒤 바이트 `0xE4`는 짝이 없는 EUC-KR 선행 바이트(원본 화면의 깨진 글자)라 옮기지 않고 "종료합니다."로 둔다. 문구 표에만 있고 화면에는 내지 않는다(§문구).
 - 포트 문구 넷은 원문이 없다: "그 사람의 우편함이 가득 찼습니다."·"그 사람에게는 편지를 다섯 통까지만 보내 둘 수 있습니다."·"편지가 너무 깁니다. 줄 처음에 [.]을 치면 보냅니다."(클라이언트 로컬 안내)·"우편 일을 보고 있습니다. 잠시 후 다시 하세요."(레인 포화). 문구 전부가 `MAIL_TEXT`에 있고, 원문 항목에는 원본 줄 번호를, 포트 항목에는 포트 문구임을 주석으로 적는다.
 - 확정(`mail:send`)은 시작(`mail:compose`)과 같은 게이트와 상한을 다시 탄다. 원시 클라이언트가 시작을 건너뛰어도 게이트가 서고, 시작 뒤 받는 사람이 지워졌거나 우편함이 찼으면 확정에서 거부된다. 서버는 줄 편집 상태를 갖지 않는다.
 - 상한 둘(받는 사람당 20통 → 보낸이별 5통)의 판정은 `mailService`의 함수 하나이고 시작과 확정이 함께 쓴다. 시작의 판정은 다 쓴 편지를 버리지 않도록 미리 알리는 것이고, 저장을 막는 것은 확정의 판정이다. 없는 이름이거나 확정에 줄이 없으면 건수를 세지 않는다.
@@ -158,7 +159,7 @@
 
 | 이벤트 | 필드 | 클라이언트 문구 |
 |---|---|---|
-| `mail:composing` | `recipient`(서버가 찾은 저장 이름) | 쓰기 안내 두 줄, composer 시작 |
+| `mail:composing` | `recipient`(서버가 찾은 저장 이름) | 글쓰기 칸을 연다. 로그에는 줄을 남기지 않는다 |
 | `mail:sent` | — | "편지를 보냈습니다." |
 | `mail:letters` | `letters: {sender, sentAt(epoch ms), lines}[]`(1~40통) | 통마다 `---` / "<보낸이> (<ctime>)님에게서의 편지:" / 빈 줄 / 본문 |
 | `mail:deleted` | — | "편지가 삭제되었습니다." |
@@ -188,44 +189,50 @@ SOV — 동사는 마지막 단어다. 로컬 거부는 없고 판정은 모두 
 
 ### 문구 (`describeMailEvent`)
 
-원문 그대로 앞뒤 줄바꿈만 버린다. 편지 머리 날짜는 `ctime` 형식 `Www Mmm dd hh:mm:ss yyyy`(일은 공백 채움 2칸)를 `Asia/Seoul`로 조립한다(저장은 UTC `Date`). 통 사이는 빈 줄 하나로 잇는다(원본 파일의 머리 앞 `\n`). 쓰기 안내와 편지 본문의 빈 줄·들여쓰기는 `GameLogRow`의 `MULTILINE_EVENT_TYPES`(`mail:composing`·`mail:letters`)가 `pre-wrap`으로 보존한다.
+원문 그대로 앞뒤 줄바꿈만 버린다. 편지 머리 날짜는 `ctime` 형식 `Www Mmm dd hh:mm:ss yyyy`(일은 공백 채움 2칸)를 `Asia/Seoul`로 조립한다(저장은 UTC `Date`). 통 사이는 빈 줄 하나로 잇는다(원본 파일의 머리 앞 `\n`). 편지 본문의 빈 줄·들여쓰기는 `GameLogRow`의 `MULTILINE_EVENT_TYPES`(`mail:letters`)가 `pre-wrap`으로 보존한다. 쓰기 허락(`mail:composing`)은 줄을 남기지 않는다. 원본의 쓰기 안내 두 줄(`MAIL_TEXT.composePrompt`·`composeLineLimit`)은 칸의 규칙과 맞지 않아 내지 않고, 칸이 안내를 대신한다.
 
 ### composer 계약
 
-여러 줄 본문은 입력란이 서버 허락 이벤트(`mail:composing`) 뒤의 줄을 모아 확정 명령 하나로 보낸다. 원본 줄 편집 모드(PREADI)는 `command()`를 타지 않으므로, 활성 중 입력란 줄은 별칭 확장·명령 대기열·`interpretCommandLine`을 거치지 않는다. 줄마다 서버 왕복을 두지 않으므로 서버는 편집 상태를 갖지 않고, 접속이 끊겨도 반쪽 편지가 남지 않는다.
+여러 줄 글이나 이어지는 대화는 서버의 시작 이벤트가 열고, 클라이언트가 확정 명령 하나로 보낸다. 원본 줄 편집 모드(PREADI)는 `command()`를 타지 않으므로, 활성 중 넣은 줄은 별칭 확장·명령 대기열·`interpretCommandLine`을 거치지 않는다. 줄마다 서버 왕복을 두지 않으므로 서버는 편집 상태를 갖지 않고, 접속이 끊겨도 반쪽 편지가 남지 않는다.
 
-**구조**: `composer.ts`(순수 상태기계, React·소켓·타이머 없음, 200줄 미만)는 시작 이벤트 표와 갈래 처리기 표를 둔다. 갈래별 로직은 갈래 파일에 둔다.
+상태는 두 가지다.
+
+- **초안**(편지, 게시글): 쓰는 글은 글쓰기 칸이 들고, 상태는 종류와 편지의 받는 사람만 갖는다. 칸의 규칙은 [`transport-shell.md`](transport-shell.md#글쓰기-칸)에 있다.
+- **한 줄씩 받는 갈래**(대장간, 직업전환, 투표, 패거리): 입력란이 한 줄씩 받아 갈래 처리기에 넣는다.
+
+**구조**: `composer.ts`(순수 상태기계, React·소켓·타이머 없음)는 시작 이벤트 표와 갈래 처리기 표를 둔다. 종류별 로직은 저마다의 파일에 두고, 그 파일은 `composer.ts`의 값을 가져오지 않는다.
 
 | 공개 지점 | 계약 |
 |---|---|
-| `ComposerState` | `{kind:'idle'}` ∪ 갈래별 상태. 지금은 `MailComposerState{kind:'mail', recipient, lines}` |
-| `COMPOSER_START_TABLE` | 시작 이벤트 type → 시작 상태 함수. 키가 곧 `ComposerStartType`이다. 지금은 `'mail:composing'` 한 행 |
-| `COMPOSER_BRANCHES` | 갈래 kind → `ComposerBranch`. 지금은 `mail` 한 갈래(`composerMail.ts`의 `mailComposerBranch`) |
+| `ComposerState` | `{kind:'idle'}` ∪ 초안 상태(`MailComposerState{kind:'mail', recipient}`, `BoardComposerState{kind:'board'}`) ∪ 갈래별 상태 |
+| `COMPOSER_START_TABLE` | 시작 이벤트 type → 시작 상태 함수. 여섯 종류가 모두 있다 |
+| `COMPOSER_BRANCHES` | 한 줄씩 받는 갈래 kind → `ComposerBranch`. `forge`·`classChange`·`vote`·`family`이고 초안은 없다 |
 | `ComposerBranch<S>` | `onLine(state, line): ComposerStep`, `prompt(state): string`(입력란 자리표시), `hint(state): string`(상태 힌트) |
-| `ComposerStep` | `{state, effects, consumed}`. `consumed`가 false면 composer가 줄을 받지 않았다(idle) |
-| `ComposerEffect` | `{kind:'send', command}` 또는 `{kind:'notice', message}`. 훅이 차례로 실행한다 |
-| `startComposer`·`feedLine`·`composerPrompt`·`composerHint`·`resetComposer` | 순수 함수. 시작 이벤트가 아니면 `startComposer`는 같은 참조를 돌려준다 |
+| `ComposerStep` | `{state, effects, consumed}`. `consumed`가 false면 composer가 받지 않았고 상태도 그대로다 |
+| `ComposerEffect` | `{kind:'send', command}`, `{kind:'notice', message}`(배너), `{kind:'log', message}`(로그의 알림 줄). 훅이 차례로 실행한다 |
+| `startComposer`·`feedLine`·`composerPrompt`·`composerHint`·`resetComposer` | 순수 함수. 시작 이벤트가 아니면 `startComposer`는 같은 참조를 돌려준다. 초안은 `feedLine`을 받지 않고 자리표시와 힌트가 비어 있다 |
+| `sendDraft`·`cancelDraft`·`isDraftState` | 초안을 보내거나 버리는 순수 함수와 초안인지의 판별. 보낼 수 없는 글, 종류가 다른 글, 열리지 않은 초안은 받지 않는다 |
 
-**우편 갈래 상태 전이**(`composerMail.ts`, 원본 `postedit`):
+**편지의 상태 전이**(`composerMail.ts`):
 
-| 상태 | 들어온 줄 | 동작 |
+| 상태 | 일어난 일 | 동작 |
 |---|---|---|
-| idle | `mail:composing` 수신 | `mail{recipient, lines: []}`. 자리표시는 첫 줄 전 "-: ", 그 뒤 ": ". 힌트는 "<받는 사람>에게 편지를 쓰는 중 (<n>/40줄)" |
-| `mail` | `.`로 시작 | `mail:send{recipient, lines}` 송신 effect, 곧바로 idle(줄의 나머지는 버림, 줄이 없어도 보냄) |
-| `mail` | 그 밖 | 본문 금지 문자 제거 후 79바이트로 잘라 추가(앞뒤 공백·빈 줄 보존). 40줄이면 더 받지 않고 notice "편지가 너무 깁니다. 줄 처음에 [.]을 치면 보냅니다." |
-| 어느 상태든 | 새 시작 이벤트 | 진행 중인 갈래를 덮는다(모은 줄 버림) |
-| 어느 상태든 | 연결 끊김·세션 단계·캐릭터 변경 | idle(모은 줄 버림) |
+| idle | `mail:composing` 수신 | `mail{recipient}`. 글쓰기 칸이 열린다 |
+| `mail` | 보내기 | `mail:send{recipient, lines}` 송신 effect, 곧바로 idle |
+| `mail` | 그만두기 | log effect "편지 쓰기를 그만두었습니다.", idle |
+| 어느 상태든 | 새 시작 이벤트 | 진행 중인 것을 덮는다(쓰던 글 버림) |
+| 어느 상태든 | 연결 끊김·세션 단계·캐릭터 변경 | idle(쓰던 글 버림) |
 
 **훅(`useComposer`)과 연결**:
 
-- 시작 이벤트는 layout effect에서 처리한다. 쓰기 허락이 담긴 화면 갱신 안에서 composer가 활성이 되고 `useCommandQueue`의 `active`가 false가 된다. passive effect로 처리하면 활성으로 바꾸는 렌더가 뒤로 밀린 사이 줄임말의 100ms 타이머가 먼저 돌아 남은 조각이 명령으로 실행될 수 있다. 게시판·대장간 등 같은 훅을 쓰는 갈래에 모두 적용된다.
-- 시작 이벤트는 `WsClient` 스냅샷의 로그(`LoggedEvent.seq`)에서 읽는다. 커서는 첫 렌더의 최대 seq에서 시작하므로 마운트 전에 이미 로그에 있던 시작 이벤트는 재생하지 않는다. `wsClient.ts`는 바꾸지 않으므로 3b가 시작 이벤트를 더해도 `wsClient.ts`를 건드리지 않는다.
+- 시작 이벤트는 layout effect에서 처리한다. 쓰기 허락이 담긴 화면 갱신 안에서 composer가 활성이 되고 `useCommandQueue`의 `active`가 false가 된다. passive effect로 처리하면 활성으로 바꾸는 렌더가 뒤로 밀린 사이 줄임말의 100ms 타이머가 먼저 돌아 남은 조각이 명령으로 실행될 수 있다. 같은 훅을 쓰는 모든 종류에 적용된다.
+- 시작 이벤트는 `WsClient` 스냅샷의 로그(`LoggedEvent.seq`)에서 읽는다. 커서는 첫 렌더의 최대 seq에서 시작하므로 마운트 전에 이미 로그에 있던 시작 이벤트는 재생하지 않는다. 로그는 seq가 늘어나는 순서라 끝에서 커서까지만 거슬러 읽고, 이미 본 이벤트는 다시 읽지 않는다(#356).
 - `resetKey`(연결 상태·세션 단계·캐릭터)가 바뀌면 idle로 돌아가고, 그 렌더에서는 커서를 로그 끝으로 옮겨 같은 렌더에 묶여 온 이벤트를 넣지 않는다 — 끊기기 전에 온 쓰기 허락이 새 세션의 composer를 열지 않는다. 초기화 뒤에 새 seq로 온 시작 이벤트는 다시 연다. 상태의 단일 출처는 ref라 렌더 사이에 줄이 연달아 들어와도 직전 결과 위에 쌓인다.
-- `App.tsx`는 `composer.active`일 때 입력란 `onSubmit`을 `composer.submitLine`으로 고르고 `useCommandQueue`의 `active`에 `&& !composer.active`를 붙인다. `CommandInput`은 선택 props `placeholder`·`allowEmpty`·`hint`를 받는다 — 편지 빈 줄을 받으려고 composer 활성 중에만 빈 제출을 연다. 모은 줄은 로그에 그대로 보이지 않고 자리표시와 줄 수 힌트만 보인다(미리보기·수정은 #62).
-- **OQ6 대기열 규칙**: composer는 `mail:composing`이 화면에 반영된 때부터 줄을 모은다. 그 전에 친 줄은 명령 대기열로 가서 명령으로 해석된다. composer가 시작되면 `useCommandQueue`의 `active`가 false가 되어 대기 중인 사용자 줄·줄임말 조각과 타이머를 버리고, composer가 끝나 `active`가 다시 true가 되어도 되살리지 않는다(대기열 API를 넓히지 않고 기존 입력으로 비우기를 얻는다). 3b는 이 규칙을 그대로 쓴다.
+- 초안이 열려 있으면 `draft`가 있고, 그 `key`는 초안을 연 이벤트의 seq다. 쓰는 중에 새 쓰기 허락이 오면 `key`가 달라져 칸을 새로 만들고 쓰던 글을 버린다.
+- `App.tsx`는 `composer.draft`가 있으면 글쓰기 칸을 열고, 한 줄씩 받는 갈래면 입력란 `onSubmit`을 `composer.submitLine`으로 고른다. `composer.active`인 동안 `useCommandQueue`의 `active`는 false다. `CommandInput`은 선택 props `placeholder`·`allowEmpty`·`hint`를 받아 갈래가 도는 동안에만 빈 제출을 연다.
+- **OQ6 대기열 규칙**: composer는 시작 이벤트가 화면에 반영된 때부터 입력을 받는다. 그 전에 친 줄은 명령 대기열로 가서 명령으로 해석된다. composer가 시작되면 `useCommandQueue`의 `active`가 false가 되어 대기 중인 사용자 줄·줄임말 조각과 타이머를 버리고, composer가 끝나 `active`가 다시 true가 되어도 되살리지 않는다(대기열 API를 넓히지 않고 기존 입력으로 비우기를 얻는다).
 
-**3b가 더할 자리**: `ComposerState` 합집합에 `BoardComposerState`, `COMPOSER_START_TABLE`에 `'board:composing'` 행, `COMPOSER_BRANCHES`에 `board` 갈래 하나(처리기는 새 `composerBoard.ts`)를 더한다. 제목 단계와 `!!` 취소 줄은 그 갈래의 상태 전이이고 우편 갈래는 고치지 않는다. 합집합 인덱싱이 좁혀지지 않으면 `branchOf`에서 `as ComposerBranch<ActiveComposerState>`로 우회한다. 갈래가 둘이 되어도 `composer.ts`가 400줄 미만이 되게 처리기는 갈래 파일에 둔다. 구현은 [`bulletin-boards.md`](bulletin-boards.md)에 있다.
-- **대장간 갈래**(#345): `COMPOSER_START_TABLE`에 `'forge:composing'` 행, `COMPOSER_BRANCHES`에 `forge` 갈래(처리기는 `composerForge.ts`)를 `board` 행 뒤에 더한다. 메뉴 번호·이름 단계를 hint·notice로 묻고 확인 줄에서 `forge:make` 하나를 보낸다. 기준은 [`smithy-forge.md`](smithy-forge.md)다.
+**새 갈래를 더할 자리**: `ComposerState` 합집합에 상태, `COMPOSER_START_TABLE`과 `COMPOSER_BRANCHES`에 행 하나씩을 더하고 처리기는 새 파일에 둔다. 게시글은 [`bulletin-boards.md`](bulletin-boards.md), 대장간은 [`smithy-forge.md`](smithy-forge.md), 직업전환은 [`growth-personal-commands.md`](growth-personal-commands.md), 투표는 [`vote-ballot.md`](vote-ballot.md), 패거리는 [`family-guild.md`](family-guild.md)가 기준이다.
 
 ## 제약사항
 
@@ -236,8 +243,8 @@ SOV — 동사는 마지막 단어다. 로컬 거부는 없고 판정은 모두 
 - 인바운드 유량 상한(초당 10, [`ws-rate-limit.md`](ws-rate-limit.md))이 한 보낸이의 반복을 다시 묶는다.
 - **여러 캐릭터**: 보낸이별 상한은 캐릭터 단위다. 한 사람이 캐릭터를 네 개 이상 쓰면 남의 우편함을 채울 수 있다.
 - **지움을 짐작할 수 있다**: 상한까지 보낸 사람은 거부가 풀리는 것으로 받는 사람이 편지를 지웠음을 알 수 있다.
-- **확정 거부 때 초안은 없다**(OQ4). 상한은 시작할 때 미리 알리지만, 쓰는 동안 다른 사람이 우편함을 채우거나 쓰는 사람이 우체국을 벗어나 확정이 거부되면 모은 줄을 버린다. composer는 `.` 송신과 동시에 idle이 되고 거부는 오류 배너로만 보인다. 초안 보존은 #62와 함께 정한다. 3b도 같은 답을 쓴다.
-- **우편 쓰기 취소는 없다**(OQ5). 원본 `postedit`는 `.`만 본다(`post.c:91-95`). `!!`는 일반 줄로 모인다. 줄 없이 `.`을 치면 저장하지 않으므로 사실상 취소다. `!!` 취소는 원본 게시판 규칙이라 3b 갈래에만 둔다.
+- **확정 거부 때 초안은 없다**(OQ4). 상한은 시작할 때 미리 알리지만, 쓰는 동안 다른 사람이 우편함을 채우거나 쓰는 사람이 우체국을 벗어나 확정이 거부되면 쓴 글을 버린다. composer는 보내는 것과 동시에 idle이 되고 거부는 오류 배너로만 보인다. 초안 보존은 #62와 함께 정한다. 게시글도 같다.
+- **편지에는 그만두는 입력이 없다**(OQ5). 원본 `postedit`는 `.`만 본다(`post.c:91-95`). `!!`는 본문이다. 그만두려면 칸의 `그만두기`를 누른다. `!!`로 그만두는 것은 원본 게시판의 규칙이라 게시글에만 있다.
 - **실시간 알림은 보내지 않는다**(OQ3). 접속 때 알림만 있다.
 - 편지 본문은 로그에 싣지 않는다. 저장소 오류 로그에는 행위자 id와 명령 type만 남는다.
 - 보낸이 이름은 편지 문서에 복사해 저장한다. 보낸 캐릭터가 지워져도 편지는 읽힌다.
@@ -248,10 +255,13 @@ SOV — 동사는 마지막 단어다. 로컬 거부는 없고 판정은 모두 
 - **상한 추가**: 원본에는 편지 수·파일 크기·줄 수 상한이 없었다. 포트는 우편함 20통·보낸이별 5통·읽기 40통·편지 40줄·줄 79바이트를 둔다. 우편함이나 보낸이별 상한에 닿으면 쓰기 시작과 보내기가 포트 문구로 거부된다. 받는 사람별 차례가 생기기 전에 40통을 넘긴 우편함이 있으면 `편지받기`는 앞 40통만 보여 주지만 `편지삭제`는 보이지 않은 편지까지 모두 지운다(원본도 파일 전체를 지웠다). 이제 그런 우편함은 새로 생기지 않는다.
 - **깨진 바이트 제거**: 쓰기 안내의 `0xE4`는 옮기지 않는다.
 - **이름 경로 제거**: 원본은 파일 경로에 플레이어 이름이 그대로 들어갔다. 포트는 `_id` 참조 문서라 이름이 경로·명령 문자열에 닿지 않는다.
-- **금지 문자와 절단**: 원본은 줄을 `strncpy(79)`로 자르기만 했다. 포트는 클라이언트가 금지 문자를 지우고 79바이트로 자른 뒤 보내며, 서버는 스키마로 검증하고 송출 때 한 번 더 정규화한다.
+- **금지 문자와 절단**: 원본은 줄을 `strncpy(79)`로 자르기만 했다. 포트는 클라이언트가 금지 문자를 지우고 79바이트를 넘는 줄을 다음 줄로 나눠 보내며, 서버는 스키마로 검증하고 송출 때 한 번 더 정규화한다.
 - **첫 글자 밖 대문자 이름**: 원본은 소문자화 뒤 첫 글자만 올려 `KIM` 같은 이름 파일을 찾지 못했는데, 포트도 입력란이 ASCII를 소문자화하므로 첫 글자 밖에 대문자가 있는 이름은 찾지 못한다. 원문·소문자 후보를 더해 소문자나 입력 원문 그대로 저장된 이름은 찾는다.
 - **직렬 레인**: 원본은 명령을 하나씩 처리했다. 포트는 비동기 저장소 때문에 캐릭터별 레인으로 같은 순서를 보장하고, 가득 차면 거부한다.
-- **취소 수단 없음·알림 시점**: 원본과 같다. 쓰기 취소가 없고 알림은 다음 접속의 `init_ply`뿐이다.
+- **그만두기**: 원본은 편지 쓰기를 그만둘 수 없다. 포트는 칸의 `그만두기`로 보내지 않고 끝낼 수 있다.
+- **끝내는 줄**: 원본은 `.`으로 시작하는 줄이면 나머지를 버리고 끝낸다. 포트는 `.`만 있는 마지막 줄에서만 끝내고, `...`로 시작하는 줄은 본문이다.
+- **빈 편지**: 원본은 줄 없이 `.`을 치면 저장하지 않고 끝낸다. 포트는 보내지 않고 까닭을 보인다.
+- **알림 시점**: 원본과 같다. 알림은 다음 접속의 `init_ply`뿐이다.
 
 ## 관련 문서
 
@@ -267,11 +277,11 @@ SOV — 동사는 마지막 단어다. 로컬 거부는 없고 판정은 모두 
 |---|---|
 | D1 범위: 우편 3명령·편지 알림·composer 우편 갈래. 게시판은 3b, 패거리 공지는 토픽 4, 사용자정보 편지 줄·DM 메모장·DM 우편 열람은 범위 밖 | 목표 여덟 중 우편·게시판이 각각 혼자 배포된다. 3a가 저장 계층이 단순해 composer·주입 경로를 처음 만들기에 리뷰 비용이 낮다. 패거리 공지는 패거리 번호·두목 판정 없이는 권한을 지어내야 하고, `pfinger`는 포트에 없다 |
 | D2 저장 단위: 편지 한 통 = `mails` 문서 하나, 받는 사람 `_id` 참조, `insertOne` 즉시 await | 동시 쓰기 섞임·반쪽 편지를 원자 삽입으로 없앤다. 받는 사람이 접속하지 않아도 라이브 그래프와 무관하게 쌓여야 하므로 write-behind로 둘 수 없다. 이름이 경로에 닿지 않아 전역 불변식 6을 지킨다 |
-| D3 상한: 우편함 20통(보내기 판정), 읽기 40통, 편지 40줄, 줄 79바이트. 줄은 클라이언트가 자르고 서버는 스키마로 거부한다 | 원본에는 상한이 없어 디스크를 무한히 채울 수 있었다. 79바이트는 원본 `strncpy(79)` 그대로다. 읽기 최대치가 아웃바운드 상한 안에 든다 |
+| D3 상한: 우편함 20통(보내기 판정), 읽기 40통, 편지 40줄, 줄 79바이트. 긴 줄은 클라이언트가 나누고 서버는 스키마로 거부한다 | 원본에는 상한이 없어 디스크를 무한히 채울 수 있었다. 79바이트는 원본 `strncpy(79)` 그대로다. 읽기 최대치가 아웃바운드 상한 안에 든다 |
 | D4 시작·확정 두 단계: `mail:compose`가 게이트를 먼저 보고 `mail:send`가 같은 게이트를 다시 탄다 | 원본은 본문을 쓰기 전에 우체국·받는 사람을 판정한다 — 다 쓴 뒤 "그런 사용자는 없습니다."를 받으면 안 된다. 서버는 줄 편집 상태가 없고 확정 게이트가 권한을 지킨다. 3b의 게시판이 같은 형태를 따른다 |
 | D5 편지 알림: 새 배치에서 `hasLetters`가 참이면 본인에게 `mail:waiting`, rebind·실시간 알림은 없다 | 원본 `init_ply` 그대로다. 새 배치 판정은 입장 공지와 같은 기준이다 |
-| D6 여러 줄 입력: composer가 허락 이벤트 뒤의 줄을 모아 확정 명령 하나로 보낸다. 활성 중 줄은 별칭·대기열·해석을 거치지 않는다. 시작 이벤트 → 갈래 표로 두어 3b가 행만 더한다 | 서버가 편집 상태를 갖지 않고 끊김 때 반쪽 글이 생기지 않는다. 입력란 자리표시만 바꾸는 최소 UI로 #62와 경계를 긋는다 |
-| D7 모은 줄 정규화: 줄마다 금지 문자를 지우고(앞뒤 공백 보존) 79바이트로 자른다. 빈 줄 허용. 서버는 와이어에서 검증하고 저장 스키마는 구조·길이만 본다 | `normalizeChatText`는 들여쓰기를 지운다. 화자 위조 방지 금지 집합은 와이어에 그대로 적용하되, 저장 문서 로드가 금지 집합 확장에 깨지지 않게 송출 단계에서 정규화한다(#338) |
+| D6 여러 줄 입력: 허락 이벤트가 composer를 열고 확정 명령 하나로 보낸다. 활성 중 넣은 줄은 별칭·대기열·해석을 거치지 않는다. 시작 이벤트 → 상태 표로 두어 새 종류는 행만 더한다 | 서버가 편집 상태를 갖지 않고 끊김 때 반쪽 글이 생기지 않는다 |
+| D7 줄 정규화: 줄마다 금지 문자를 지우고(앞뒤 공백 보존) 79바이트에서 다음 줄로 나눈다. 빈 줄 허용. 서버는 와이어에서 검증하고 저장 스키마는 구조·길이만 본다 | `normalizeChatText`는 들여쓰기를 지운다. 화자 위조 방지 금지 집합은 와이어에 그대로 적용하되, 저장 문서 로드가 금지 집합 확장에 깨지지 않게 송출 단계에서 정규화한다(#338) |
 | D8 저장소 주입: `LiveWorldWiringBundle.mailStore?`를 `LiveWorldWiring`으로 그대로 넘기고, 알림은 `withEntryWirings`가 `withMailNotice`로 감싼다. `plugin.ts`·`sessionFsm.ts`는 바꾸지 않는다 | `objectTemplates` 패스스루 선례다. `registerWebsocket` 인자를 늘리면 `plugin.ts`가 750줄 상한을 넘는다. 필드가 없으면 명령이 등록되지 않아 테스트 조립과 되돌림이 단순하다 |
 | D9 시각: 저장은 UTC `Date`, 편지 머리 `ctime`은 클라이언트가 `Asia/Seoul`로 그린다 | 원본은 서버 현지 시각(한국)이다. 고정 시간대는 테스트를 결정적으로 만든다 |
 | D10 원본 값 결함: 깨진 바이트는 옮기지 않고, 동시 쓰기 섞임·반쪽 편지는 D2로 없앤다. 문구는 원문 그대로다 | 문구는 콘텐츠지만 깨진 바이트와 파일 이어 쓰기 결함은 화면 값·데이터를 망가뜨린다 |
@@ -286,11 +296,11 @@ SOV — 동사는 마지막 단어다. 로컬 거부는 없고 판정은 모두 
 | 읽기 한도 40통은 그대로 둔다 | 전에 넘친 편지가 남아 있을 수 있다 |
 | OQ3 실시간 알림: 보내지 않는다 | 원본에 없다. 받는 사람 세션 조회·송신 경로를 보내기 흐름에 더하는 원본 밖 기능이라 후속 이슈로 둔다 |
 | OQ4 확정 실패 때 초안: 버린다 | 서버가 무상태 확정이라 거부 응답과 초안을 잇는 상관 상태가 composer에 생기면 3b 갈래까지 지고 가야 한다. #62와 함께 정한다 |
-| OQ5 우편 쓰기 취소: 두지 않는다 | 원본 `postedit`는 `.`만 본다. `!!`는 게시판(`write_board`) 규칙이라 3b 갈래에만 둔다 |
-| OQ6 줄 모으기와 대기열 경쟁: 허락 이벤트가 화면에 반영된 때부터 모으고 그 전 줄은 명령으로 해석한다. composer 시작 때 대기열 `active`를 내려 대기 조각을 버린다 | command-aliases의 `useCommandQueue`가 `active` false에서 대기 줄·타이머를 비우고 되살리지 않는다. 대기열 API를 넓히지 않는다 |
+| OQ5 편지를 그만두는 입력: 두지 않는다. `그만두기` 버튼만 둔다 | 원본 `postedit`는 `.`만 본다. `!!`는 게시판(`write_board`) 규칙이라 게시글에만 둔다 |
+| OQ6 글쓰기와 대기열 경쟁: 허락 이벤트가 화면에 반영된 때부터 받고 그 전 줄은 명령으로 해석한다. composer 시작 때 대기열 `active`를 내려 대기 조각을 버린다 | command-aliases의 `useCommandQueue`가 `active` false에서 대기 줄·타이머를 비우고 되살리지 않는다. 대기열 API를 넓히지 않는다 |
 | OQ7 이름 조회 주입 경로: `MailStore`에 `findActiveByName`을 함께 둔다. `LiveWorldWiring`에 `characterRepo`를 노출하지 않는다 | 진입 seam(`characterRepo`)을 넓히면 진입 계약과 모든 테스트 조립이 영향을 받는다. 우편 묶음 안에 두면 `mailStore`가 없는 조립에서 등록·미등록이 한 필드로 갈린다 |
 | 보낸이별 상한: 받는 사람마다 5통, 받는 사람당 20통을 먼저 본다 | 한 사람이 20통을 채우면 받는 사람이 지울 때까지 아무도 보내지 못했다. 메모와 같은 값이라 규칙이 하나이고, 채우는 데 네 명이 필요하다. 한 통에 40줄까지 쓸 수 있어 긴 용건도 담긴다. 순서는 이미 나오던 거부를 바꾸지 않는다 |
-| 시작 때도 두 상한을 본다 | 확정이 거부되면 모은 줄을 버린다(OQ4). 편지는 지울 때까지 남아 상한에 닿는 일이 메모보다 잦으므로 다 쓴 뒤 거부되면 손해가 크다 |
+| 시작 때도 두 상한을 본다 | 확정이 거부되면 쓴 글을 버린다(OQ4). 편지는 지울 때까지 남아 상한에 닿는 일이 메모보다 잦으므로 다 쓴 뒤 거부되면 손해가 크다 |
 | 보낸이 이름은 송출 때 이름 금지 문자를 지우고, 남는 글자가 없으면 "누군가"로 바꾼다 | 금지 문자 규칙보다 먼저 저장된 이름이 있을 수 있다. 와이어 스키마가 한 글자 이상을 요구하므로 이름 하나 때문에 편지 목록 전체가 버려지지 않게 한다. 저장 스키마는 좁히지 않는다(#338) |
 | 폭 스키마와 레인 조립은 우편·메모·게시판뿐 아니라 같은 모양을 쓰는 패거리 공지, 칭호·묘사, 다른 레인도 함께 쓴다(#386) | 같은 코드가 여러 벌이면 다음 기능이 어느 쪽을 베낄지 정해지지 않는다 |
 | 폭 스키마는 금지 문자 검사를 선택 인자로 두지 않고 함수 둘로 나눈다. 배럴은 `legacyBytesSchema`만 내보낸다(#386) | 저장 쪽에서 실수로 켜면 저장된 글을 못 읽는다. 이름이 다르면 리뷰에서 보인다 |
