@@ -2,7 +2,7 @@
 
 > 서버가 클라이언트로 보내는 이벤트의 기준 문서다. 이벤트 목록(`events.ts`)과 소켓별 응답 순서, 오류 코드를 담는다. 프로토콜 계약의 규칙, 전송 연결, 처리 순서는 [`transport-protocol.md`](transport-protocol.md), 클라이언트가 보내는 명령은 [`protocol-commands.md`](protocol-commands.md)가 기준이다.
 
-스키마 파일은 `packages/shared/src/protocol/`에 있다. `chat:acted`·`chat:notice`, `forge:*`, 주기·소각·명명·기억의 결과 이벤트는 [`protocol-commands.md`](protocol-commands.md)의 명령 항목에 함께 적혀 있다. 그 밖에 여기에 없는 이벤트는 영역별 기준 문서가 다룬다. "전투 탭 대상"의 뜻은 [`transport-protocol.md`](transport-protocol.md) §프로토콜 계약에 있다.
+스키마 파일은 `packages/shared/src/protocol/`에 있다. `chat:acted`·`chat:notice`, `forge:*`, 주기·소각·명명·기억의 결과 이벤트는 [`protocol-commands.md`](protocol-commands.md)의 명령 항목에 함께 적혀 있다. §이벤트 목록에 없는 이벤트는 §다른 기준 문서가 다루는 이벤트의 표에서 기준 문서를 찾는다. "전투 탭 대상"의 뜻은 [`transport-protocol.md`](transport-protocol.md) §프로토콜 계약에 있다.
 
 ## 이벤트 목록
 
@@ -379,6 +379,30 @@
   - 상태 이벤트라 `correlationId`를 싣지 않는다.
   - 최대치(`hpMax`·`mpMax`)는 저장하지 않고 `resolveHpMax`·`resolveMpMax`로 파생한다(`progression/maxResolvers.ts`의 compute-on-read 계약 유지). numeric 하한은 `characterSchema`를 그대로 따른다.
   - `progress:trained`·`progress:studied`의 기존 필드는 그대로 둔다. 두 이벤트는 "무엇이 일어났는지"를 서술하는 도메인 이벤트이고, 이 이벤트는 현재 스탯 스냅샷이라 역할이 다르다.
+
+## 다른 기준 문서가 다루는 이벤트
+
+`board:*`처럼 적은 이름은 그 접두사로 시작하는 이벤트 전부를 뜻한다.
+
+| 이름 | 기준 문서 |
+|---|---|
+| `board:*` | [`bulletin-boards.md`](bulletin-boards.md) |
+| `chat:acted`·`chat:notice` | [`social-chat.md`](social-chat.md) |
+| `family:*` | [`family-guild.md`](family-guild.md) |
+| `finger:*` | [`user-finger.md`](user-finger.md) |
+| `forge:*` | [`smithy-forge.md`](smithy-forge.md) |
+| `group:*` | [`follow-group.md`](follow-group.md) |
+| `house:*` | [`private-house.md`](private-house.md) |
+| `item:given`·`item:received`·`item:giveObserved` | [`item-give.md`](item-give.md) |
+| `item:incinerated`·`item:incinerateObserved` | [`item-burn-appraise.md`](item-burn-appraise.md) |
+| `item:renamed`·`item:renameObserved`·`item:remembered`·`item:rememberObserved` | [`growth-personal-commands.md`](growth-personal-commands.md) |
+| `item:traded`·`item:tradeObserved` | [`item-trade.md`](item-trade.md) |
+| `mail:*` | [`mail.md`](mail.md) |
+| `marriage:*` | [`marriage.md`](marriage.md) |
+| `memo:*`·`progress:statUpgraded` | [`growth-personal-commands.md`](growth-personal-commands.md) |
+| `session:resumed` | [`session-lifecycle.md`](session-lifecycle.md) |
+| `talk:*` | [`monster-talk.md`](monster-talk.md) |
+| `vote:*` | [`vote-ballot.md`](vote-ballot.md) |
 
 ## 오류 코드
 

@@ -2,7 +2,7 @@
 
 > 클라이언트가 서버로 보내는 명령의 기준 문서다. 명령 인자의 조각(`payloads.ts`), 세션 이벤트의 조각(`session.ts`), 명령 목록(`commands.ts`)을 담는다. 프로토콜 계약의 규칙, 전송 연결, 처리 순서는 [`transport-protocol.md`](transport-protocol.md), 서버가 보내는 이벤트는 [`protocol-events.md`](protocol-events.md)가 기준이다.
 
-스키마 파일은 `packages/shared/src/protocol/`에 있다. 여기에 없는 명령은 영역별 기준 문서가 다룬다. 명령의 결과 이벤트를 명령 항목에 함께 적은 곳도 있다(`chat:acted`·`chat:notice`, `forge:*`, 주기·소각·명명·기억).
+스키마 파일은 `packages/shared/src/protocol/`에 있다. §명령 목록에 없는 명령은 맨 아래 §다른 기준 문서가 다루는 명령의 표에서 기준 문서를 찾는다. 명령의 결과 이벤트를 명령 항목에 함께 적은 곳도 있다(`chat:acted`·`chat:notice`, `forge:*`, 주기·소각·명명·기억).
 
 ## 명령 인자의 조각
 
@@ -161,3 +161,21 @@
   - **`ordinal`은 `target`이 있을 때만 허용한다**(`refine`, 위반은 `ordinal` 경로의 `bad_payload`).
   - 사전 게이트 ①~⑧·대상 거부는 `error{rule_rejected}`이고 `id`를 `correlationId`로 반향한다. 성공 통지(`magic:cast`)는 상태 이벤트라 상관 키를 싣지 않는다. 라이브 상태·방을 해석하지 못하면 `error{internal}`이다.
   - 기준은 [`magic.md`](magic.md) §플레이어 시전이다.
+
+## 다른 기준 문서가 다루는 명령
+
+`board:*`처럼 적은 이름은 그 접두사로 시작하는 명령 전부를 뜻한다.
+
+| 이름 | 기준 문서 |
+|---|---|
+| `board:*` | [`bulletin-boards.md`](bulletin-boards.md) |
+| `family:*` | [`family-guild.md`](family-guild.md) |
+| `finger:*` | [`user-finger.md`](user-finger.md) |
+| `group:*` | [`follow-group.md`](follow-group.md) |
+| `house:*` | [`private-house.md`](private-house.md) |
+| `item:trade` | [`item-trade.md`](item-trade.md) |
+| `mail:*` | [`mail.md`](mail.md) |
+| `marriage:*` | [`marriage.md`](marriage.md) |
+| `memo:*`·`progress:statUpgrade` | [`growth-personal-commands.md`](growth-personal-commands.md) |
+| `talk:*` | [`monster-talk.md`](monster-talk.md) |
+| `vote:*` | [`vote-ballot.md`](vote-ballot.md) |

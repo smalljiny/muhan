@@ -56,29 +56,30 @@ git diff --name-only HEAD -- . ':(exclude)docs/specs' ':(exclude)docs/topics'
 
 ## Story List
 
-### [ ] Story 1: 틀린 문장과 링크
+### [x] Story 1: 틀린 문장과 링크
 
 - **Type**: config
 - **Goal**: 관행 문장, 이력의 한 항목, 방향 표현, 링크가 사실과 맞는다(G1, G2, G3, 스펙 §3.1).
 - **Tasks**:
-  - [ ] T1.1 — Classify why each version bump happened
+  - [x] T1.1 — Classify why each version bump happened
     - `protocol-history.md`의 모든 항목을 갈래로 나눠 로컬 폴더의 `bump-reasons.md`에 적는다. 갈래마다 항목 번호를 적는다.
-  - [ ] T1.2 — Rewrite the sentence on when the version goes up
+  - [x] T1.2 — Rewrite the sentence on when the version goes up
     - `transport-protocol.md`에 스펙 §3.1의 기준과 예를 적는다.
-  - [ ] T1.3 — Correct the 15 to 16 entry
+  - [x] T1.3 — Correct the 15 to 16 entry
     - `speakerName`과 `target`을 어느 쪽이 거부하는지 그 번호의 스키마 변경(git 이력)으로 확인하고 적는다.
-  - [ ] T1.4 — Fix the direction words and the two links
+  - [x] T1.4 — Fix the direction words and the two links
     - `docs/specs` 전체에서 나누기 전의 문서를 가리키는 같은 종류의 링크를 찾아 함께 고친다. 명령이나 이벤트 목록의 내용을 뜻하는 링크만 고치고, 계약의 규칙을 뜻하는 링크는 둔다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `bump-reasons.md`에 이력의 모든 항목이 있고, 관행 문장의 예마다 이력의 항목 번호가 있다
-  - [ ] 관행 문장에 필드 추가, 변형 신설, 열거 값 추가, null 허용, 금지 문자 집합 변경, 명령 삭제가 모두 있다
-  - [ ] 15 → 16 항목이 거부하는 쪽을 스키마와 맞게 적고, 확인한 커밋이 로컬 기록에 있다
-  - [ ] `character:stats` 항목이 위쪽의 두 절을 `위`로 가리킨다
-  - [ ] `items-equipment.md`의 이벤트 순서 계약 링크가 `protocol-events.md`로, `command-line-verbs.md`의 와이어 명령 링크가 `protocol-commands.md`로 간다
-  - [ ] 고친 링크마다 대상 파일과 제목이 실제로 있다는 확인 출력이 로컬 폴더에 있다
-  - [ ] 함께 고친 다른 링크와 두기로 한 링크의 목록이 로컬 기록에 있다
-  - [ ] P-F·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `bump-reasons.md`에 이력의 모든 항목이 있고, 관행 문장의 예마다 이력의 항목 번호가 있다
+  - [x] 관행 문장에 필드 추가, 변형 신설, 열거 값 추가, null 허용, 금지 문자 집합 변경, 명령 삭제가 모두 있다
+  - [x] 15 → 16 항목이 거부하는 쪽을 스키마와 맞게 적고, 확인한 커밋이 로컬 기록에 있다
+  - [x] `character:stats` 항목이 위쪽의 두 절을 `위`로 가리킨다
+  - [x] `items-equipment.md`의 이벤트 순서 계약 링크가 `protocol-events.md`로, `command-line-verbs.md`의 와이어 명령 링크가 `protocol-commands.md`로 간다
+  - [x] 고친 링크마다 대상 파일과 제목이 실제로 있다는 확인 출력이 로컬 폴더에 있다
+  - [x] 함께 고친 다른 링크와 두기로 한 링크의 목록이 로컬 기록에 있다
+  - [x] P-F·P-T 통과
+- **Done**: c96df968cca2cded59b4b604b2c52f059fd946e2
 - **Commit**: `docs(specs): 프로토콜 번호의 관행과 이력의 틀린 곳을 바로잡는다`
   ```
   Refs #468
