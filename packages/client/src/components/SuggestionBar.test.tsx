@@ -442,6 +442,23 @@ describe('SuggestionBar의 연타 중에 바뀐 대상', () => {
     expect(sent()).toEqual([targetOf(A)])
   })
 
+  it('대상이 같아도 주문이 바뀐 것은 줄이 바뀐 것이다', () => {
+    const { show, sent } = renderLine(A)
+    tapAt(0, ON_A)
+    show({
+      kind: 'cast',
+      label: ON_A,
+      spell: '화염',
+      target: { kind: 'creature', instanceId: 'm1' },
+    })
+
+    tapAt(100, ON_A)
+    expect(sent()).toHaveLength(1)
+
+    tapAt(800, ON_A)
+    expect(sent()).toHaveLength(2)
+  })
+
   it('이름을 두 번 눌러 온 줄에서는 아직 보낸 주문이 없으므로 곧바로 건다', () => {
     const { show, sent } = renderLine(PIRATE)
     tapAt(0, '늙은 해적')
