@@ -89,21 +89,22 @@ P-T 밖의 단언이 깨지거나, 이 계획에 없는 제품 코드를 고쳐�
   Refs #177
   ```
 
-### [ ] Story 2: 클라이언트의 작은 순환과 개발 의존성 import를 없앤다
+### [x] Story 2: 클라이언트의 작은 순환과 개발 의존성 import를 없앤다
 
 - **Type**: refactor
 - **Goal**: 두 묶음의 순환이 없고(G1), 서버의 제품 코드가 개발 의존성을 가져오지 않는다(G2).
 - **Tasks**:
-  - [ ] T2.1 — Break the talk description cycle that runs at load time
-  - [ ] T2.2 — Break the presence and socket client cycle
-  - [ ] T2.3 — Replace the websocket type imports in the server
+  - [x] T2.1 — Break the talk description cycle that runs at load time
+  - [x] T2.2 — Break the presence and socket client cycle
+  - [x] T2.3 — Replace the websocket type imports in the server
     - 스펙 §3.2의 첫 항목.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `cycles packages/client/src/components`와 `cycles packages/client/src/transport`가 0을 출력한다
-  - [ ] `pnpm -s deps:check | grep 'not-to-dev-dep: packages/server'`가 0줄이다(exit 1)
-  - [ ] 두 패키지의 테스트 수가 바꾸기 전과 같고, 테스트 파일의 바뀐 줄은 import뿐이다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `cycles packages/client/src/components`와 `cycles packages/client/src/transport`가 0을 출력한다
+  - [x] `pnpm -s deps:check | grep 'not-to-dev-dep: packages/server'`가 0줄이다(exit 1)
+  - [x] 두 패키지의 테스트 수가 바꾸기 전과 같고, 테스트 파일의 바뀐 줄은 import뿐이다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 5a33313aa9beb29660ed3d7db58d16312e458a91
 - **Commit**: `refactor: 클라이언트의 순환과 서버의 개발 의존성 타입을 없앤다`
   ```
   Refs #177
