@@ -159,13 +159,17 @@ describe('suggestionsFor properties', () => {
     }
     fc.assert(
       fc.property(typed, ([it, text]) => {
-        const { items } = suggestionsFor({ text, ...sourcesOf(it) })
+        const { items, hint } = suggestionsFor({ text, ...sourcesOf(it) })
         for (const item of items) {
           if (item.kind !== 'run') continue
           const result = interpretCommandLine(item.text)
           expect(result.kind).toBe('command')
           // 이야기는 방에 있는 사람의 온전한 이름으로만 간다.
-          if (item.label === '이야기') expect(it.people).toContain(targetOf(item.text).target)
+          if (item.label !== '이야기') continue
+          const { target } = targetOf(item.text)
+          expect(it.people).toContain(target)
+          expect(hint).toBe(`이야기는 ${target}에게만 보냅니다`)
+          expect(items.slice(-2).map(({ label }) => label)).toStrictEqual(['말', '잡담'])
         }
         const trimmed = text.trim()
         const labels = items.flatMap(({ kind, label }) => (kind === 'run' ? [label] : []))

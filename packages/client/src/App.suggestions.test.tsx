@@ -207,6 +207,17 @@ describe('App 동작 버튼', () => {
     expect(frames()).toEqual([{ type: 'chat:tell', target: '타이', text: '안녕' }])
   })
 
+  it('이름으로 시작하는 문장도 말을 누르면 이름까지 방에 말한다', async () => {
+    const { user, frames } = renderInRoom()
+    write('타이 안녕')
+    expect(labels()).toEqual(['도망', '이야기', '말', '잡담'])
+    expect(bar()).toHaveTextContent('이야기는 타이에게만 보냅니다')
+
+    await user.click(button('말'))
+
+    expect(frames()).toEqual([{ type: 'chat:message', channel: 'say', text: '타이 안녕' }])
+  })
+
   it('상한을 넘어 거부된 말도 입력줄을 비우고 위쪽 방향키로 돌아온다', async () => {
     const { user, frames } = renderInRoom()
     const long = '가'.repeat(600)

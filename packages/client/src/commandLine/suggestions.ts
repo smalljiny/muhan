@@ -133,32 +133,41 @@ function canTell(name: string): boolean {
   )
 }
 
-/** 맞는 동작과, 이야기할 수 있는 사람이면 이야기. 보일 것이 없으면 null이다. */
-function forPicked({ targets, rest }: Picked): Suggestions | null {
+/**
+ * 맞는 동작. 사람에게 동작이 아닌 글을 이어 썼으면 이야기(할 수 있는 사람이면), 말, 잡담도 둔다. 이름인지 문장의
+ * 첫 단어인지는 쓴 사람만 안다. 보일 것이 없으면 null이다.
+ */
+function forPicked({ targets, rest }: Picked, typed: string): Suggestions | null {
   const merged = targets.flatMap((target) => matchingActions(target, rest))
-  const actions = merged.filter(
-    ({ text }, index) => merged.findIndex((other) => other.text === text) === index,
-  )
-  const person = targets.find(({ kind, callWord }) => kind === 'person' && canTell(callWord))
-  const tells =
-    person !== undefined && rest !== '' && !actions.some(({ label }) => label === rest)
-      ? [run('이야기', `${person.callWord} ${rest} 이야기`)]
-      : []
-  const items = [...actions.map(({ label, text }) => run(label, text)), ...tells]
-  if (items.length === 0) return null
-  return { items, hint: person !== undefined && rest === '' ? TELL_HINT : null }
+  const actions = merged
+    .filter(({ text }, index) => merged.findIndex((other) => other.text === text) === index)
+    .map(({ label, text }) => run(label, text))
+  const people = targets.filter(({ kind }) => kind === 'person')
+  const receiver = people.find(({ callWord }) => canTell(callWord))?.callWord
+  const isSentence =
+    people.length > 0 && rest !== '' && !actions.some(({ label }) => label === rest)
+  if (!isSentence) {
+    if (actions.length === 0) return null
+    return { items: actions, hint: receiver !== undefined && rest === '' ? TELL_HINT : null }
+  }
+  const speech = forSpeech(typed)
+  if (receiver === undefined) return { ...speech, items: [...actions, ...speech.items] }
+  return {
+    items: [...actions, run('이야기', `${receiver} ${rest} 이야기`), ...speech.items],
+    // 쓰던 상대가 나가 다른 사람이 골라졌으면 여기서 드러난다.
+    hint: `이야기는 ${receiver}에게만 보냅니다`,
+  }
 }
 
-/** 출구와, 이 글로 시작하는 이름. 어느 것도 맞지 않으면 null이다. */
+/** 부를 수 있는 출구와, 이 글로 시작하는 이름. 어느 것도 맞지 않으면 null이다. */
 function forNames(
   targets: readonly SuggestionTarget[],
   exits: readonly string[],
   text: string,
 ): Suggestions | null {
-  const exitIndex = exits.indexOf(text)
+  const go = callableExitText(exits, exits.indexOf(text))
   const matched = targets.filter(({ label }) => label.startsWith(text))
-  if (exitIndex === -1 && matched.length === 0) return null
-  const go = callableExitText(exits, exitIndex)
+  if (go === null && matched.length === 0) return null
   return {
     items: [...(go === null ? [] : [run('가', go)]), ...nameButtons(matched, MATCHED_NAME_LIMIT)],
     hint: null,
@@ -176,7 +185,7 @@ export function suggestionsFor({ text, ...sources }: SuggestionInput): Suggestio
   const targets = suggestionTargets(sources)
   if (typed === '') return forBlank(targets)
   const picked = pickTargets(targets, typed)
-  if (picked !== null) return forPicked(picked) ?? forSpeech(typed)
+  if (picked !== null) return forPicked(picked, typed) ?? forSpeech(typed)
   const names = forNames(targets, visibleRoom(sources.room)?.exits ?? [], typed)
   if (names !== null) return names
   // 한 단어의 동사는 그대로 보내면 되는 명령이다. 여러 단어면 동사로 끝나는 문장일 수 있다.
