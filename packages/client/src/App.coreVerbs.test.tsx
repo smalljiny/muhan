@@ -152,3 +152,22 @@ describe('App 명령 입력란 인자 없는 동사', () => {
     expect(clicked).toEqual(typed)
   })
 })
+
+describe('App 명령 입력란 물건 숨기기', () => {
+  it('`사과 숨겨`는 world:hideItem 프레임 하나를 보낸다', async () => {
+    const { user, send } = renderWithAliases([])
+
+    await user.type(screen.getByLabelText('명령'), '사과 숨겨{Enter}')
+
+    expect(sentFrames(send)).toEqual([{ type: 'world:hideItem', target: '사과' }])
+  })
+
+  it('`사과 100 숨겨`는 프레임 없이 오류 배너에 원본 문구를 보인다', async () => {
+    const { user, send } = renderWithAliases([])
+
+    await user.type(screen.getByLabelText('명령'), '사과 100 숨겨{Enter}')
+
+    expect(send).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent('그런것은 여기 없어요.')
+  })
+})
