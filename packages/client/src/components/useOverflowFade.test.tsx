@@ -209,6 +209,23 @@ describe('판정하는 때', () => {
     expect(bar).toHaveAttribute('data-fade', 'end')
   })
 
+  it('칸의 폭은 그대로인 채 안의 버튼만 넓어지거나 좁아질 때', () => {
+    layout.scrollWidth = 100
+    const { bar } = renderBar()
+    const last = screen.getByRole('button', { name: '봐' })
+    const resizeButton = (scrollWidth: number) => {
+      layout.scrollWidth = scrollWidth
+      act(() => watchersOf(last).forEach((it) => it.notify()))
+    }
+    expect(bar).not.toHaveAttribute('data-fade')
+
+    resizeButton(130)
+    expect(bar).toHaveAttribute('data-fade', 'end')
+
+    resizeButton(100)
+    expect(bar).not.toHaveAttribute('data-fade')
+  })
+
   it('글꼴을 다 읽은 때', async () => {
     const finishFonts = stubLoadingFonts()
     layout.scrollWidth = 100

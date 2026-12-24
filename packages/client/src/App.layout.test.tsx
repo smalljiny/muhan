@@ -89,6 +89,7 @@ describe('App 게임 화면의 배치', () => {
       expect(extra.queryAllByRole(role)).toEqual([])
     }
     expect(extra.getByRole('group', { name: '채널 표시' })).toBeVisible()
+    expect(extra.getByRole('group', { name: '글자 크기' })).toBeVisible()
   })
 
   it('조작이 모두 남아 있다', () => {

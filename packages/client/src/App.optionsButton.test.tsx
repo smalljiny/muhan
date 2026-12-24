@@ -261,5 +261,6 @@ describe('App 추가 입력', () => {
     expect(channels).toHaveLength(11)
     await user.click(channels[0]!)
     expect(channels[0]).not.toBeChecked()
+    expect(extra.getByRole('group', { name: '글자 크기' })).toBeVisible()
   })
 })
