@@ -50,7 +50,7 @@
 
 ### 와이어 계약 요약
 
-계약 전문은 [`transport-protocol.md`](transport-protocol.md)가 기준이다.
+계약 전문은 [`protocol-commands.md`](protocol-commands.md)·[`protocol-events.md`](protocol-events.md)가 기준이다.
 
 ```
 info:query { action: 'compare', target: string(max 32), ordinal?: int(1..99), id?: string }
@@ -416,7 +416,7 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 
 ## 관련 문서
 
-- [`transport-protocol.md`](transport-protocol.md) — `info:query`·`info:result`·`info:observed` 계약
+- [`protocol-commands.md`](protocol-commands.md)(`info:query`)·[`protocol-events.md`](protocol-events.md)(`info:result`·`info:observed`) — 와이어 계약
 - [`help-welcome.md`](help-welcome.md) — 도움말·환영(`info:query` action `help`·`welcome`) 판정·자원·와이어
 - [`world-view.md`](world-view.md) — `RoomView`·몬스터 목록 표시 규칙
 - [`door-commands.md`](door-commands.md) — 빈 인자·로컬 거부 선례

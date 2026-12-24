@@ -256,7 +256,15 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 - **TLS는 TLS-ready pass-through만** — `buildApp`이 `https` 서버 옵션을 Fastify로 그대로 넘겨 `wss`를 지원한다. dev는 평문 loopback `ws`를 쓴다. 프로덕션 TLS 종단 지점(Fastify https vs 리버스 프록시)과 하트비트 인터벌 확정값(프록시 idle timeout 75% 규칙)은 배포/인프라 토픽에서 다시 조정한다.
 - **`protocolVersion` bump 정책 미확정** — 형식은 단조 증가 정수로 확정했다. 변경 이력은 [`protocol-history.md`](protocol-history.md)에 있다.
 
-  *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
+  *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "클라이언트와 서버 가운데 한쪽만 새 버전일 때 어느 쪽이든 상대의 프레임을 거부하게 되면 올린다"이다. [이력](protocol-history.md)에서 확인한 갈래는 다음과 같고, 괄호 안은 그 예가 되는 이력 항목이다.
+  - 필드 추가: 스키마가 `strictObject`라 선택 필드도 구버전이 모르는 키로 거부한다(9 → 10, 28 → 29). 필수 필드는 신버전도 그 필드가 없는 프레임을 거부한다(17 → 18).
+  - 변형(variant) 신설: 새 `type`(6 → 7)이나, 기존 메시지 안의 새 `action`·`outcome`(38 → 39, 22 → 23)
+  - 열거 값 추가(29 → 30)와 삭제(48 → 49의 `chat:said.channel`)
+  - 값의 범위를 `null`까지 넓힘(24 → 25)
+  - 필수 필드를 선택으로 바꿈(15 → 16의 `target`)
+  - 필드를 다른 필드로 바꿈(25 → 26의 `item:observed`)
+  - 문자열 검사의 변경: 금지 문자 집합(36 → 37, 81 → 82)이나 길이 상한(35 → 36). 검사를 풀어 넓힌 쪽도 구버전이 거부한다(67 → 68의 `alias:table`).
+  - 명령 삭제(48 → 49의 `chat:emote`)
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.
   - 전서버 방송(잡담·환호)과 외침 1홉 인접 전파는 #37이 붙였다([`protocol-commands.md`](protocol-commands.md)의 `chat:global`, [`protocol-events.md`](protocol-events.md)의 `chat:yellEchoed`). 구독 필터는 수신 거부 필드로 대신한다.
   - 동사-후치 자유 텍스트 파서: 자유 모드 UI 토픽(구조화 명령은 클라가 이미 분리해 보냄)

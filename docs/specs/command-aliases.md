@@ -237,7 +237,8 @@ SOV 예시: `줄` → 목록, `공 $1 때려 줄` → 이름 `공`·본문 `$1 �
 
 ## 관련 문서
 
-- [`transport-protocol.md`](transport-protocol.md) — 와이어 계약·`PROTOCOL_VERSION`
+- [`transport-protocol.md`](transport-protocol.md) — `PROTOCOL_VERSION`
+- [`protocol-commands.md`](protocol-commands.md)·[`protocol-events.md`](protocol-events.md) — `alias:*` 와이어 계약
 - [`protocol-history.md`](protocol-history.md) — 재번호 이력
 - [`ws-rate-limit.md`](ws-rate-limit.md) — 인바운드 유량 상한과 조각 간격
 - [`save-policy.md`](save-policy.md)·[`persistence.md`](persistence.md) — write-behind·스냅샷 복사 계약

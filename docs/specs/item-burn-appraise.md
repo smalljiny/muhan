@@ -105,7 +105,7 @@
 
 ## 와이어
 
-전문은 [`transport-protocol.md`](transport-protocol.md)가 기준이다. 이 토픽이 `PROTOCOL_VERSION`을 57 → 58로 올렸다(병합 직전 develop 값 + 1, 앞서면 다시 매긴다 — D14).
+전문은 [`protocol-commands.md`](protocol-commands.md)·[`protocol-events.md`](protocol-events.md)가 기준이다. 이 토픽이 `PROTOCOL_VERSION`을 57 → 58로 올렸다(병합 직전 develop 값 + 1, 앞서면 다시 매긴다 — D14).
 
 ```
 item:incinerate { target: string(1..32), ordinal?: int(1..99), id?: string }   // strict, 이름 지목만

@@ -358,7 +358,7 @@ PFEARS(`ff` 공식 굴림)를 보는 else-if 체인으로 도주 여부를 boole
 
 ### 도망 명령 (#198)
 
-플레이어가 보내는 `combat:flee{id?}`는 오라클 command7.c `flee()`를 옮긴 것이다. 실행 단계(출구 선택부터 재배치·반영까지)는 실행 코어 `runFlee`(`ws/handlers/flee.ts`)가 맡고, 명령 핸들러와 자동 도주가 같은 `runFlee`를 부른다(아래 §자동 도주). 출구 선택·도착 판정·핸들러 순서·응답 순서는 [movement-rooms.md](movement-rooms.md) §도망 경로가 기준이고, 와이어 계약은 [transport-protocol.md](transport-protocol.md)다. 이 절은 전투 쪽 규칙만 적는다.
+플레이어가 보내는 `combat:flee{id?}`는 오라클 command7.c `flee()`를 옮긴 것이다. 실행 단계(출구 선택부터 재배치·반영까지)는 실행 코어 `runFlee`(`ws/handlers/flee.ts`)가 맡고, 명령 핸들러와 자동 도주가 같은 `runFlee`를 부른다(아래 §자동 도주). 출구 선택·도착 판정·핸들러 순서·응답 순서는 [movement-rooms.md](movement-rooms.md) §도망 경로가 기준이고, 와이어 계약은 [protocol-commands.md](protocol-commands.md)·[protocol-events.md](protocol-events.md)다. 이 절은 전투 쪽 규칙만 적는다.
 
 - **전투 중 판정**: 오라클 `ply_is_attacking`대로 출발 방 몬스터의 `enemies`에 도망자 `characterId`가 하나라도 있으면 전투 중이다(`world/moveGates.ts` `isFightingInRoom`). 플레이어가 공격하지 않았어도 선공 몬스터의 적이 되면 전투 중이다. 이동의 전투 게이트와 같은 술어다. 비전투 도망은 `error{rule_rejected, "누구에게서 도망가시려구요?"}`다.
 - **굴림**: 후보 출구마다 `rng(1,100) < 65 + bonusOf(dex)*5`이며 `rng`는 공격과 같은 `CombatRng` 인스턴스다. 첫 성공 출구가 도망 출구다.
@@ -484,7 +484,7 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
 (`defaultCombatRng`), 시계(`bundle.now`)다. 원장이 갈리면 반격 피해가 오프너 처치 보상에서 빠지고, 레지스트리가
 갈리면 반격으로 깎인 hp가 공격 핸들러와 세션 종료에 보이지 않는다. 시전 seam은 `crtSpell`이고, 라운드 보고는
 라운드 통지기(`ws/combatRoundNotifier.ts`)가 받아 수신자별로 `combat:round`·`character:stats` 등을 보낸다
-(수신자 투영은 `ws/combatRoundProjection.ts`, 와이어 계약은 [transport-protocol.md](transport-protocol.md)).
+(수신자 투영은 `ws/combatRoundProjection.ts`, 와이어 계약은 [protocol-events.md](protocol-events.md)).
 통지기·공격 핸들러·presence 방송기는 `createLiveWorldWiring`이 한 번 만든 **같은 `sendToRoom` 인스턴스**를 쓴다.
 선공 seam `onAggro`에는 선공 통지기(`ws/aggroNotifier.ts`의 `createAggroNotifier`)를 꽂는다. 통지기는 라운드
 통지기와 같은 `sendToRoom`·`resolveCharacterName`을 받아 방 점유자 전원(표적 포함)에게 `combat:aggro`를 보낸다.
@@ -640,7 +640,7 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
 
 - **사망 seam 지연 실행**: `initiateAttack`의 사람 대상 분기는 `resolveAttack` 직후 `fireDeath`를 부르고 반환한다. 핸들러는 그 자리에 `{dead, room, now}`를 기록만 하는 클로저를 넘기고, 7의 통지 뒤에 실제 `firePvpDeath`를 부른다. 피해자·관찰자가 `died`를 퇴장·부활 알림보다 먼저 받게 하려는 것이며, `combat/`의 `fireDeath` 계약(주문과 공유)은 바꾸지 않는다.
 - **관찰자 범위**: 공격자·피해자를 뺀 방 점유자다(`broadcastToObservers`의 `alsoExclude`·`subjectIds`). 공격자나 피해자를 보지 못하는(투명, PDINVI 없음) 관찰자는 건너뛴다. 빗맞음도 보낸다. `killed`는 항상 false이고 사망한 방 `world:room`은 사망 통지 헬퍼가 보낸다. 피해자 이벤트의 `attacker`는 피해자에게 투명한 공격자면 null이다(실제로는 공격 시작에 투명이 이미 풀린다).
-- **수신자별 순서**(와이어 형태는 [transport-protocol.md](transport-protocol.md)):
+- **수신자별 순서**(와이어 형태는 [protocol-events.md](protocol-events.md)):
 
   | 수신자 | 생존 | 사망 |
   |---|---|---|

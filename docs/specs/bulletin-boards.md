@@ -1,6 +1,6 @@
 # 방 게시판
 
-> 방 바닥의 게시판 물건 — `게시판`(목록)·`써`·`<번호> 읽어`·`게시판 <번호> 글삭제`(삭제·복구)와 `봐`의 게시판 분기, 제목·본문 줄을 모으는 composer 게시판 갈래. 에픽 #37 "E7: 소셜·채널"의 세 번째 토픽을 둘로 나눈 뒤쪽(3b)이다. 오라클 `board.c`(`look_board`·`list_board`·`writeboard`·`write_board`·`read_board`·`del_board`)·`magic1.c:364-373`(`readscroll`의 게시판 분기)·`command2.c:88-115`(`look`의 게시판 분기) 이식. 와이어는 [`transport-protocol.md`](transport-protocol.md)(`board:*`). 우편과 composer 공통 계약은 [`mail.md`](mail.md)다.
+> 방 바닥의 게시판 물건 — `게시판`(목록)·`써`·`<번호> 읽어`·`게시판 <번호> 글삭제`(삭제·복구)와 `봐`의 게시판 분기, 제목·본문 줄을 모으는 composer 게시판 갈래. 에픽 #37 "E7: 소셜·채널"의 세 번째 토픽을 둘로 나눈 뒤쪽(3b)이다. 오라클 `board.c`(`look_board`·`list_board`·`writeboard`·`write_board`·`read_board`·`del_board`)·`magic1.c:364-373`(`readscroll`의 게시판 분기)·`command2.c:88-115`(`look`의 게시판 분기) 이식. 와이어(`board:*`)는 아래 [§와이어](#와이어)다. 우편과 composer 공통 계약은 [`mail.md`](mail.md)다.
 
 ## 개요
 

@@ -1,6 +1,6 @@
 # 우체국 우편
 
-> 우체국 방(RPOSTO)의 명령 세 개 — `편지보내기`·`편지받기`·`편지삭제` — 와 접속 때의 편지 알림, 여러 줄 본문을 모으는 입력란 상태기계(composer). 에픽 #37 "E7: 소셜·채널"의 세 번째 토픽을 둘로 나눈 앞쪽(3a)이다. 오라클 `post.c`(`postsend`·`postedit`·`postread`·`postdelete`)와 `player.c:251-253`(`init_ply` 편지 알림) 이식. 와이어는 [`transport-protocol.md`](transport-protocol.md)(`mail:*`).
+> 우체국 방(RPOSTO)의 명령 세 개 — `편지보내기`·`편지받기`·`편지삭제` — 와 접속 때의 편지 알림, 여러 줄 본문을 모으는 입력란 상태기계(composer). 에픽 #37 "E7: 소셜·채널"의 세 번째 토픽을 둘로 나눈 앞쪽(3a)이다. 오라클 `post.c`(`postsend`·`postedit`·`postread`·`postdelete`)와 `player.c:251-253`(`init_ply` 편지 알림) 이식. 와이어(`mail:*`)는 아래 [§와이어](#와이어)다.
 
 ## 개요
 

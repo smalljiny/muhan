@@ -1,6 +1,6 @@
 # 소셜 채팅 — 감정표현과 전 서버 공지 (E7 토픽 2)
 
-> 에픽 #37 "E7: 소셜·채널"의 두 번째 토픽이 만든 기준 문서다. 원본 `action` 명령(감정표현 동사 40개)과 포트에 이미 있는 기능이 원본에서 내는 전 서버 공지(입장·퇴장·사망·레벨 상승·초인 승급)를 다룬다. 와이어는 `chat:action`(명령), `chat:acted`·`chat:notice`(이벤트)다. 현재 프로토콜 번호는 [`transport-protocol.md`](transport-protocol.md)에만 적는다. 첫 토픽(방·전역 채팅과 이야기)은 [`freechat-permission-seam.md`](freechat-permission-seam.md)와 [`transport-protocol.md`](transport-protocol.md)가 담당한다.
+> 에픽 #37 "E7: 소셜·채널"의 두 번째 토픽이 만든 기준 문서다. 원본 `action` 명령(감정표현 동사 40개)과 포트에 이미 있는 기능이 원본에서 내는 전 서버 공지(입장·퇴장·사망·레벨 상승·초인 승급)를 다룬다. 와이어는 `chat:action`(명령), `chat:acted`·`chat:notice`(이벤트)다. 현재 프로토콜 번호는 [`transport-protocol.md`](transport-protocol.md)에만 적는다. 첫 토픽(방·전역 채팅과 이야기)은 [`freechat-permission-seam.md`](freechat-permission-seam.md), [`protocol-commands.md`](protocol-commands.md)·[`protocol-events.md`](protocol-events.md)가 담당한다.
 
 ## 개요
 

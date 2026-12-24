@@ -157,7 +157,7 @@ export function getDirectionHints(room: RoomNode): DirectionHints
   - 출발 방 비활성화: 도망자가 출발 방의 유일한 점유자였으면 `relocateOccupant`의 `onRoomLeft`가 방을 비활성화하고, creatureTick은 그 방의 남은 몬스터를 `isActive` 검사에서 멈춘다. 오라클도 도망 뒤 재순회에서 플레이어 없는 방의 몬스터를 `del_active`한다(`update.c:254-257`).
   - 도착 방 몬스터의 같은 틱 행동: 도착 방이 이미 활성이고 `activeRooms()` 스냅샷에서 뒤 순번이면 같은 틱에 그 방 몬스터가 도망자에게 행동할 수 있다. 새로 활성화된 도착 방은 스냅샷 밖이라 다음 틱부터 돈다. 오라클은 도망 뒤 `cp = first_active`로 목록을 처음부터 다시 돌아 새 활성 방 몬스터도 같은 패스에 행동할 수 있다. 이 차이는 바꾸지 않는다(아래 §제약사항).
 
-출발 방 몬스터의 `enemies`는 지우지 않는다(오라클 그대로). 같은 방으로 돌아오면 다시 전투 중이 된다. 프로토콜 계약은 [`transport-protocol.md`](transport-protocol.md), 경험치 손실 계산은 [`combat.md`](combat.md) §도망 명령이 기준이다.
+출발 방 몬스터의 `enemies`는 지우지 않는다(오라클 그대로). 같은 방으로 돌아오면 다시 전투 중이 된다. 프로토콜 계약은 [`protocol-commands.md`](protocol-commands.md)·[`protocol-events.md`](protocol-events.md), 경험치 손실 계산은 [`combat.md`](combat.md) §도망 명령이 기준이다.
 
 ### 게이트 검사 (`moveGates.ts`)
 
@@ -211,7 +211,7 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 | 부상 뒤 목적지 측 거부 | `[world:fell{hurt}, character:stats, (world:stealthFailed), error]` |
 | 사망 | `world:fell{died}`를 `sendToCharacter`로 먼저 push → `notifyPlayerDeath`(사망 seam → 부활 알림 → death 스냅샷 → 사망한 방 `world:room` → stats, health-pulse와 공유) → 반환 없음 |
 
-`character:stats`는 `applyFall`이 되쓴 뒤 재조회한 문서로 만든다. 사망의 출발 방은 이동 전 방이다(tryMove가 멈춰 재배치하지 않았다). 반환 이벤트는 핸들러가 끝난 뒤에야 송신되어 핸들러 안에서 push한 사망 통지보다 늦으므로, 사망은 `world:fell{died}`를 반환하지 않고 먼저 push한다. 의존은 `ws/moveWiring.ts` `createMoveDeps(base, attackDeps)`가 조립한다 — 레지스트리·사망 seam·송신기·logger·굴림은 `attackDeps`의 같은 인스턴스이고, `liveWorldWiring`은 `MoveBaseDeps` 타입만 쓴다. 프로토콜 계약은 [`transport-protocol.md`](transport-protocol.md) `world:fell`·`world:fellObserved`다.
+`character:stats`는 `applyFall`이 되쓴 뒤 재조회한 문서로 만든다. 사망의 출발 방은 이동 전 방이다(tryMove가 멈춰 재배치하지 않았다). 반환 이벤트는 핸들러가 끝난 뒤에야 송신되어 핸들러 안에서 push한 사망 통지보다 늦으므로, 사망은 `world:fell{died}`를 반환하지 않고 먼저 push한다. 의존은 `ws/moveWiring.ts` `createMoveDeps(base, attackDeps)`가 조립한다 — 레지스트리·사망 seam·송신기·logger·굴림은 `attackDeps`의 같은 인스턴스이고, `liveWorldWiring`은 `MoveBaseDeps` 타입만 쓴다. 프로토콜 계약은 [`protocol-events.md`](protocol-events.md) `world:fell`·`world:fellObserved`다.
 
 #### 은신 유지 단계 (게이트 14, `command2.c:467-492`)
 
