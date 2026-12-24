@@ -87,26 +87,27 @@ pnpm --filter client exec playwright test logTables composeBox chatLine suggesti
   Refs #507
   ```
 
-### [ ] Story 2: 주문 이름에 걸 수 있는 대상을 추천한다
+### [x] Story 2: 주문 이름에 걸 수 있는 대상을 추천한다
 
 - **Type**: tdd
 - **Goal**: 스펙 §3.2의 표대로 추천하고, 누르면 버튼에 적힌 대상에게 건다(G3, G4).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for the spell suggestions
-  - [ ] T2.2 — Suggest the allowed targets of a known spell
-  - [ ] T2.3 — Write failing tests for pressing a cast suggestion
-  - [ ] T2.4 — Cast by target id and keep the input line
+  - [x] T2.1 — Write failing tests for the spell suggestions
+  - [x] T2.2 — Suggest the allowed targets of a known spell
+  - [x] T2.3 — Write failing tests for pressing a cast suggestion
+  - [x] T2.4 — Cast by target id and keep the input line
 - **Completion Criteria**:
-  - [ ] P-V 여섯 명령이 모두 exit 0
-  - [ ] T2.1과 T2.3의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 스펙 §3.2 표의 다섯 줄마다 단언이 있다
-  - [ ] `targets`가 자신만, 사람만, 몬스터와 사람, 자신과 사람인 주문마다 버튼의 차례를 적은 단언이 있다
-  - [ ] 이름이 `해적`인 몬스터와 `해적왕`인 사람이 함께 있을 때 각 버튼의 프레임이 그 대상의 id를 싣는다는 단언이 있다
-  - [ ] 누른 뒤 입력줄의 글과 초점이 그대로이고, 다시 누르면 같은 프레임이 한 번 더 나간다는 단언이 있다
-  - [ ] 로그에 다시 칠 수 있는 글이 남는다는 단언이 있다
-  - [ ] 배운 주문이 없거나 모를 때 추천이 지금과 같다는 단언이 있다
-  - [ ] 주문과 이름이 같은 사람이 있으면 두 동작이 함께 나오고 안내는 주문의 것이라는 단언이 있다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 여섯 명령이 모두 exit 0
+  - [x] T2.1과 T2.3의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 스펙 §3.2 표의 다섯 줄마다 단언이 있다
+  - [x] `targets`가 자신만, 사람만, 몬스터와 사람, 자신과 사람인 주문마다 버튼의 차례를 적은 단언이 있다
+  - [x] 이름이 `해적`인 몬스터와 `해적왕`인 사람이 함께 있을 때 각 버튼의 프레임이 그 대상의 id를 싣는다는 단언이 있다
+  - [x] 누른 뒤 입력줄의 글과 초점이 그대로이고, 다시 누르면 같은 프레임이 한 번 더 나간다는 단언이 있다
+  - [x] 로그에 다시 칠 수 있는 글이 남는다는 단언이 있다
+  - [x] 배운 주문이 없거나 모를 때 추천이 지금과 같다는 단언이 있다
+  - [x] 주문과 이름이 같은 사람이 있으면 두 동작이 함께 나오고 안내는 주문의 것이라는 단언이 있다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: b1299f7c1e6c35a2f43e035395e3a3ad72a4b1cb
 - **Commit**: `feat(client): 주문 이름에 걸 수 있는 대상을 추천한다`
   ```
   Refs #507

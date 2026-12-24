@@ -60,6 +60,7 @@ describe('App 주문의 대상 버튼', () => {
     expect(input()).toHaveValue('파동 ')
     expect(suggestionLabels()).toEqual([
       '도망',
+      '주문',
       '해적에게 주문',
       '해적 2에게 주문',
       '해적왕에게 주문',

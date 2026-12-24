@@ -76,7 +76,7 @@ describe('App 이름 버튼', () => {
     expect([input().selectionStart, input().selectionEnd]).toEqual([5, 5])
     expect(frames()).toEqual([])
     expect(commandTexts()).toEqual([])
-    expect(labels()).toEqual(['도망', '공격', '봐'])
+    expect(labels()).toEqual(['도망', '주문', '공격', '봐'])
   })
 
   it('같은 이름을 다시 눌러도 초점과 커서를 끝에 둔다', async () => {
@@ -112,7 +112,7 @@ describe('App 이름 버튼', () => {
     expect(frames()).toEqual([])
     expect(commandTexts()).toEqual([])
     expect(input()).toHaveValue('늙은 ')
-    expect(labels()).toEqual(['도망', '공격', '봐'])
+    expect(labels()).toEqual(['도망', '주문', '공격', '봐'])
   })
 
   it('이전 명령을 불렀다가 채운 글로 돌아와도 보내지 않는다', async () => {
@@ -210,7 +210,7 @@ describe('App 동작 버튼', () => {
   it('이름으로 시작하는 문장도 말을 누르면 이름까지 방에 말한다', async () => {
     const { user, frames } = renderInRoom()
     write('타이 안녕')
-    expect(labels()).toEqual(['도망', '타이에게 이야기', '말', '잡담'])
+    expect(labels()).toEqual(['도망', '주문', '타이에게 이야기', '말', '잡담'])
 
     await user.click(button('말'))
 
@@ -298,12 +298,12 @@ describe('App 버튼 줄의 구성', () => {
   it('숨어, 수련, 잠력격발은 입력줄이 비었을 때만 추천 뒤에 있다', () => {
     renderInRoom()
     expect(labels()).toEqual([
-      ...['도망', '봐', '소지품', '늙은 해적', '늙은 해적 2', '타이'],
+      ...['도망', '주문', '봐', '소지품', '늙은 해적', '늙은 해적 2', '타이'],
       ...['숨어', '수련', '잠력격발'],
     ])
 
     write('타이')
-    expect(labels()).toEqual(['도망', '봐', '따라'])
+    expect(labels()).toEqual(['도망', '주문', '봐', '따라'])
     expect(bar()).toHaveTextContent('할 말을 이어 쓰면 이야기로 보냅니다')
 
     write('  ')

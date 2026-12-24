@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { App } from './App'
 import { driveToEntered, driveToSelecting, emit, makeFakeSocket } from './test/appHarness.testutil'
-import { openExtraInputs } from './test/extraInputs.testutil'
+import { castFormButton, openExtraInputs } from './test/extraInputs.testutil'
 import { inventorySnapshotEvent, makeItemView } from './test/inventoryFixtures.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import { makeStats, statsEvent } from './test/statsFixtures.testutil'
@@ -107,7 +107,7 @@ describe('App 게임 화면의 배치', () => {
       '벗어',
     ])
     expect(buttonNames(screen.getByRole('group', { name: '이어 쓸 말' }))).toEqual([
-      ...['도망', '봐', '소지품'],
+      ...['도망', '주문', '봐', '소지품'],
       ...['들쥐', '단검'],
       ...['숨어', '수련', '잠력격발'],
     ])
@@ -121,8 +121,8 @@ describe('App 게임 화면의 배치', () => {
       expect(screen.getByRole('textbox', { name })).toBeEnabled()
     }
     expect(screen.getByRole('combobox', { name: '대상' })).toBeEnabled()
-    for (const name of ['보내기', '주문']) {
-      expect(screen.getByRole('button', { name })).toBeEnabled()
+    for (const button of [screen.getByRole('button', { name: '보내기' }), castFormButton()]) {
+      expect(button).toBeEnabled()
     }
     expect(screen.getAllByRole('checkbox')).toHaveLength(11)
   })

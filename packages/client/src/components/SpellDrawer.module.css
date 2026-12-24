@@ -1,0 +1,54 @@
+/* 로그가 남게 높이를 묶고 안에서 스크롤한다. */
+.drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: var(--size-log-max-width);
+  min-height: var(--size-button-height);
+  max-height: 32dvh;
+  margin: 0 auto;
+  overflow-y: auto;
+}
+
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-button-gap);
+}
+
+.label {
+  flex: 1 0 100%;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.spell {
+  color: var(--color-text-heading);
+}
+
+/* 스크롤 칸이 바깥선을 자르지 않게 안쪽에 그린다. */
+.spell:focus-visible {
+  outline-offset: -2px;
+}
+
+.spell[aria-pressed='true'] {
+  border-color: var(--color-button-on-border);
+  background: var(--color-active);
+  color: var(--color-button-on-text);
+}
+
+.cost {
+  font-size: var(--font-size-small);
+}
+
+.note {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+@media (max-width: 1080px) {
+  .drawer {
+    max-height: min(32dvh, 210px);
+  }
+}

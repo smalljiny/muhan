@@ -11,7 +11,7 @@ import {
   emit,
   makeFakeSocket,
 } from './test/appHarness.testutil'
-import { openExtraInputs } from './test/extraInputs.testutil'
+import { castFormButton as castButton, openExtraInputs } from './test/extraInputs.testutil'
 import { makeEmptyRoom, makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import type { SocketLike } from './transport/wsClient'
 
@@ -641,7 +641,6 @@ describe('App', () => {
 
     const spellInput = () => screen.getByRole('textbox', { name: '주문명' })
     const targetSelect = () => screen.getByRole('combobox', { name: '대상' })
-    const castButton = () => screen.getByRole('button', { name: '주문' })
 
     it('sends progress:cast with only the spell for the default self target and logs magic:cast', async () => {
       const { user, send, socket } = renderInCastRoom()

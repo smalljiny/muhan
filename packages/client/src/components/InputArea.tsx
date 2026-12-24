@@ -1,4 +1,4 @@
-// 로그 아래의 입력 영역 — 추천 버튼, 명령 입력란, 접어 둔 추가 입력.
+// 로그 아래의 입력 영역 — 추천 버튼, 명령 입력란, 접어 둔 추가 입력. 추천 줄의 `주문`을 누르면 그 위에 서랍이 열린다.
 // 좁은 화면에서는 맨 위에 출구 줄, 맨 아래에 패널을 여는 버튼이 더 온다.
 // 로그의 품목 표에서 상품을 고르면 그 부름말을 채우고 `사`만 추천한다. 채운 줄에서 벗어나면 고른 것을 푼다.
 // 설정 표의 도망수치를 누르면 이름 버튼처럼 그 이름을 채운다.
@@ -20,7 +20,8 @@ import { CommandInput, type CommandInputProps } from './CommandInput'
 import { ComposeBox, type ComposeBoxProps } from './ComposeBox'
 import styles from './InputArea.module.css'
 import type { PickedProduct } from './logTable'
-import { SuggestionBar } from './SuggestionBar'
+import { SpellDrawer } from './SpellDrawer'
+import { SuggestionBar, type SpellToggle } from './SuggestionBar'
 import type { ChannelFilterState } from './useChannelFilter'
 
 // 방이 없을 때 CastForm에 넘길 빈 목록 — 렌더마다 새 배열을 만들지 않게 모듈 상수로 둔다.
@@ -37,8 +38,6 @@ export interface CommandLineProps extends Omit<
   composing?: boolean
   /** 편지나 게시글을 쓰는 중이면 입력란 자리에 여는 글쓰기 칸. */
   compose?: Omit<ComposeBoxProps, 'disabled' | 'onPointerClose'> | null
-  /** 배운 주문. 이름을 치면 걸 수 있는 대상을 추천한다. 모르면 null이다. */
-  knownSpells?: KnownSpells | null
 }
 
 /** 표에서 입력줄에 부름말을 채우라는 요청. 누를 때마다 새 객체라 같은 줄을 다시 누른 것도 가린다. */
@@ -50,6 +49,10 @@ export interface InputAreaProps {
   room: RoomState | null
   inventory: InventoryState | null
   selfCharacterId: string | null
+  /** 배운 주문. 서랍에 보이고, 이름을 치면 걸 수 있는 대상을 추천한다. 모르면 null이다. */
+  knownSpells: KnownSpells | null
+  /** 지금 도력. 서랍에서 모자란 주문을 막는다. 모르면 null이다. */
+  mana: number | null
   actions: GameActions
   commandLine: CommandLineProps
   channelFilter: ChannelFilterState
@@ -71,7 +74,7 @@ export interface InputAreaProps {
 
 /**
  * 입력줄의 글과 채우기. 이름 버튼이나 표의 줄이 줄을 채우고, 그 밖에 줄을 바꾸는 길은 모두 changeLine을 지나 고른
- * 상품을 푼다. filled는 채운 뒤 고치지 않은 줄인지다.
+ * 상품을 푼다. filled는 채운 뒤 고치지 않은 줄인지다. fill은 초점을 옮기지 않는다.
  */
 function useInputLine(fillRequest: FillRequest | null, onUnpick: () => void) {
   const [line, setLine] = useState(() => typedLine(''))
@@ -85,13 +88,15 @@ function useInputLine(fillRequest: FillRequest | null, onUnpick: () => void) {
     const filled = typedLine(next)
     setLine(filled)
     setFilledLine(filled)
-    focusInput()
   }
 
   // 고른 표시와 채운 줄이 한 번에 그려지게, 효과가 아니라 렌더 중에 맞춘다.
   if (fillRequest !== lastFillRequest) {
     setLastFillRequest(fillRequest)
-    if (fillRequest !== null) putFilled(`${fillRequest.callWord} `)
+    if (fillRequest !== null) {
+      putFilled(`${fillRequest.callWord} `)
+      focusInput()
+    }
   }
 
   function changeLine(next: InputLine): void {
@@ -130,9 +135,28 @@ function useFocusAfterCompose(open: boolean, narrow: boolean, focusInput: () => 
   }
 }
 
+/**
+ * 주문 서랍의 여닫음. shownSpells는 열린 서랍에 보일 주문이고 닫혀 있으면 null이다. 글을 쓰거나 대화하는 동안에는 버튼과
+ * 서랍을 감추지만 여닫은 상태는 들고 있어, 끝나면 그대로 돌아온다.
+ */
+function useSpellDrawer(knownSpells: KnownSpells | null, composing: boolean) {
+  const [open, setOpen] = useState(false)
+  const shownSpells = open && !composing ? knownSpells : null
+  const spellToggle: SpellToggle | null = composing
+    ? null
+    : {
+        open: shownSpells !== null,
+        disabled: knownSpells === null,
+        onPress: () => setOpen((was) => !was),
+      }
+  return { shownSpells, spellToggle }
+}
+
 export function InputArea({
-  commandLine: { composing = false, compose = null, knownSpells = null, ...commandLine },
+  commandLine: { composing = false, compose = null, ...commandLine },
   inventory,
+  knownSpells,
+  mana,
   picked,
   onUnpick,
   fillRequest,
@@ -150,6 +174,7 @@ export function InputArea({
   )
   const boxOpen = compose !== null
   const markPointerClose = useFocusAfterCompose(boxOpen, narrow, focusInput)
+  const { shownSpells, spellToggle } = useSpellDrawer(knownSpells, composing)
   const { text } = line
   const suggestions = useMemo(() => {
     if (composing) return NO_SUGGESTIONS
@@ -157,21 +182,48 @@ export function InputArea({
     return suggestionsFor({ text, room, inventory, selfCharacterId, knownSpells })
   }, [composing, picked, text, room, inventory, selfCharacterId, knownSpells])
 
-  function run(command: string, byPointer: boolean): void {
-    commandLine.onSubmit(command)
-    changeLine(typedLine(''))
+  function focusAfterPress(byPointer: boolean): void {
     // 손가락으로 눌렀을 때 초점을 옮기면 화면 키보드가 올라온다.
     if (!byPointer || !narrow) focusInput()
   }
 
+  function run(command: string, byPointer: boolean): void {
+    commandLine.onSubmit(command)
+    changeLine(typedLine(''))
+    focusAfterPress(byPointer)
+  }
+
+  const areaClass = [
+    styles.area,
+    boxOpen && styles.writing,
+    shownSpells !== null && styles.withDrawer,
+  ]
+    .filter(Boolean)
+    .join(' ')
+
   return (
-    <div className={boxOpen ? `${styles.area} ${styles.writing}` : styles.area} onFocus={onFocus}>
+    <div className={areaClass} onFocus={onFocus}>
+      {shownSpells !== null && (
+        <SpellDrawer
+          spells={shownSpells}
+          mana={mana}
+          text={text}
+          onFill={(next, byPointer) => {
+            fill(next)
+            focusAfterPress(byPointer)
+          }}
+        />
+      )}
       <div className={styles.content}>
         {exitRow}
         <SuggestionBar
           suggestions={suggestions}
           idle={!composing && text.trim() === ''}
-          onFill={fill}
+          spellToggle={spellToggle}
+          onFill={(next) => {
+            fill(next)
+            focusInput()
+          }}
           onRun={run}
           onCast={actions.cast}
           onFlee={actions.flee}

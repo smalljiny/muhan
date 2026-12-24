@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { Suggestion, Suggestions } from '../commandLine/suggestions'
-import { SuggestionBar, type SuggestionBarProps } from './SuggestionBar'
+import { SuggestionBar, type SpellToggle, type SuggestionBarProps } from './SuggestionBar'
 import styles from './SuggestionBar.module.css'
 
 const LOOK: Suggestion = { kind: 'run', label: '봐', text: '봐', chat: false }
@@ -24,6 +24,7 @@ function makeProps(overrides: Partial<SuggestionBarProps> = {}): SuggestionBarPr
   return {
     suggestions: suggestions(LOOK, INVENTORY, PIRATE),
     idle: true,
+    spellToggle: null,
     onFill: vi.fn(),
     onRun: vi.fn(),
     onCast: vi.fn(),
@@ -259,6 +260,56 @@ describe('SuggestionBar의 주문 버튼', () => {
     renderCasts(castAt('해적', 'm1'))
 
     expect(button('해적에게 주문')).toHaveClass(styles.cast!)
+  })
+})
+
+describe('SuggestionBar의 서랍을 여닫는 버튼', () => {
+  const makeToggle = (patch: Partial<SpellToggle> = {}): SpellToggle => ({
+    open: false,
+    disabled: false,
+    onPress: vi.fn(),
+    ...patch,
+  })
+
+  it('도망 바로 뒤에 있고, 여닫음을 알린다', () => {
+    const { update } = renderBar({ spellToggle: makeToggle() })
+    expect(labels().slice(0, 3)).toEqual(['도망', '주문', '봐'])
+    expect(button('주문')).toHaveAttribute('aria-expanded', 'false')
+
+    update({ spellToggle: makeToggle({ open: true }) })
+
+    expect(button('주문')).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('누르면 인자 없이 알리고, 끊긴 동안에도 쓸 수 있다', async () => {
+    const spellToggle = makeToggle()
+    const { props } = renderBar({ spellToggle, disabled: true })
+
+    await userEvent.click(button('주문'))
+
+    expect(spellToggle.onPress).toHaveBeenCalledTimes(1)
+    expect(spellToggle.onPress).toHaveBeenCalledWith()
+    expect(calledNames(props)).toEqual([])
+  })
+
+  it('못 쓰는 버튼이면 눌러도 알리지 않는다', async () => {
+    const spellToggle = makeToggle({ disabled: true })
+    renderBar({ spellToggle })
+    expect(button('주문')).toBeDisabled()
+
+    await userEvent.click(button('주문'))
+
+    expect(spellToggle.onPress).not.toHaveBeenCalled()
+  })
+
+  it('여닫아도 옮긴 스크롤을 둔다', () => {
+    const { update } = renderBar({ spellToggle: makeToggle() })
+    fireEvent.scroll(bar(), { target: { scrollLeft: 120 } })
+
+    update({ spellToggle: makeToggle({ open: true }) })
+
+    expect(button('주문')).toHaveAttribute('aria-expanded', 'true')
+    expect(bar().scrollLeft).toBe(120)
   })
 })
 

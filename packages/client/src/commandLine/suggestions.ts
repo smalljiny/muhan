@@ -98,6 +98,16 @@ interface Picked {
   readonly rest: string
 }
 
+/** 글의 앞에 온 부름말. 글이 부름말과 같거나 부름말 뒤에 공백이 오는 것 가운데 가장 긴 것이고, 없으면 null이다. */
+export function longestCalled(words: readonly string[], text: string): string | null {
+  return words
+    .filter((word) => `${text} `.startsWith(`${word} `))
+    .reduce<string | null>(
+      (best, word) => (best === null || word.length > best.length ? word : best),
+      null,
+    )
+}
+
 /**
  * 글이 고른 대상. 이름 버튼이 채운 부름말은 늘 그 대상을 골라야 하므로 부름말과 같은지를 먼저 보고, `늙은 해적`이
  * `늙은`과 나머지로 갈리지 않게 이름과 같은지를 그다음에 본다.
@@ -108,11 +118,11 @@ function pickTargets(targets: readonly Pickable[], text: string): Picked | null 
   if (called.length > 0) return { targets: called, rest: '' }
   const named = targets.filter(({ label }) => label === text)
   if (named.length > 0) return { targets: named, rest: '' }
-  const longest = targets
-    .map(({ callWord }) => callWord)
-    .filter((callWord) => text.startsWith(`${callWord} `))
-    .reduce((best, callWord) => (callWord.length > best.length ? callWord : best), '')
-  if (longest === '') return null
+  const longest = longestCalled(
+    targets.map(({ callWord }) => callWord),
+    text,
+  )
+  if (longest === null) return null
   return { targets: calledBy(longest), rest: text.slice(longest.length).trim() }
 }
 
