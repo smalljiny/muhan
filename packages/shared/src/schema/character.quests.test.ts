@@ -1,32 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { characterSchema, type Character } from './index.js'
+import { characterSchema } from './index.js'
+import { validCharacter } from './character.testutil.js'
 
 /**
  * 캐릭터 문서 `completedQuests` 선택 필드(quest-completion-rewards 스펙 §3.2·D1).
  * 완료한 임무 번호 목록이다. 키 부재 = 완료한 임무 없음, backfill·schemaVersion 변경 없음.
  */
-function validCharacter(): Character {
-  return {
-    _id: 'char-1',
-    accountId: 'acc-1',
-    name: '타이',
-    class: 3,
-    race: 1,
-    stats: [10, 12, 14, 8, 16],
-    gold: 500,
-    currentRoom: 1,
-    hpCurrent: 54,
-    mpCurrent: 50,
-    level: 1,
-    experience: 0,
-    spells: new Array<number>(16).fill(0),
-    realm: [0, 0, 0, 0],
-    schemaVersion: 8,
-    status: 'active',
-    alignment: 1,
-    dailyUses: { fullHeal: { cur: 10, lastReset: 0 } },
-  }
-}
 
 function parseQuests(completedQuests: unknown) {
   return characterSchema.safeParse({ ...validCharacter(), completedQuests })
