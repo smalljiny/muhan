@@ -1,7 +1,7 @@
 import type { Locator } from '@playwright/test'
 
 // 글자가 잘리거나 넘치거나 겹치는 곳을 찾는다. 페이지 안에서는 재기만 하고 견주는 일은 Node에서 한다.
-// evaluate 콜백은 바깥 함수를 부를 수 없어 `isShown`이 두 곳에 있다.
+// 두 번에 나누어 재므로 화면이 멈춘 뒤에 부른다. evaluate 콜백은 바깥 함수를 부를 수 없어 `isShown`이 두 곳에 있다.
 
 const SLACK = 1
 /** 옆으로 스크롤하는 추천 줄과 출구 줄. */
@@ -44,8 +44,10 @@ function measureLetters(root: Locator) {
       known.set(el, frames.length - 1)
       return frames.length - 1
     }
+    const isClipped = (el: Element | null): boolean =>
+      el !== null && (getComputedStyle(el).clipPath === 'inset(50%)' || isClipped(el.parentElement))
     const isShown = (el: Element) =>
-      el.checkVisibility({ visibilityProperty: true }) && el.closest('.visually-hidden') === null
+      el.checkVisibility({ visibilityProperty: true }) && !isClipped(el)
 
     const letters: Letter[] = []
     const walker = document.createTreeWalker(rootElement, NodeFilter.SHOW_TEXT)
@@ -72,8 +74,10 @@ function measureLetters(root: Locator) {
 /** 문서와 root 안의 보이는 요소가 차지한 크기. */
 function measureBoxes(root: Locator): Promise<Box[]> {
   return root.evaluate((rootElement, sideRows) => {
+    const isClipped = (el: Element | null): boolean =>
+      el !== null && (getComputedStyle(el).clipPath === 'inset(50%)' || isClipped(el.parentElement))
     const isShown = (el: Element) =>
-      el.checkVisibility({ visibilityProperty: true }) && el.closest('.visually-hidden') === null
+      el.checkVisibility({ visibilityProperty: true }) && !isClipped(el)
     return [document.documentElement, ...rootElement.querySelectorAll('*')]
       .filter(isShown)
       .map((el) => {
@@ -105,7 +109,8 @@ function clipLetter(letter: Letter, frames: readonly Frame[], problems: Set<stri
   let { l, t, r, b } = letter
   let [checksX, checksY] = [true, true]
   for (let box = frames[letter.frame]; box !== undefined; box = frames[box.parent]) {
-    if (box.display === 'inline') continue
+    // display: contents인 요소는 칸이 없다.
+    if (box.display === 'inline' || box.display === 'contents') continue
     checksX &&= !goesSideways(box)
     checksY &&= box.overflowY !== 'auto'
     const outX = letter.l < box.l - SLACK || letter.r > box.r + SLACK
@@ -121,7 +126,7 @@ function clipLetter(letter: Letter, frames: readonly Frame[], problems: Set<stri
   return { l, t, r, b }
 }
 
-/** 보이는 글자를 모은다. 같은 노드의 같은 줄은 한 조각이다. */
+/** 보이는 글자를 모으고, 칸 밖으로 나간 곳을 problems에 적는다. 같은 노드의 같은 줄은 한 조각이다. */
 function visiblePieces(
   letters: readonly Letter[],
   frames: readonly Frame[],
