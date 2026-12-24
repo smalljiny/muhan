@@ -11,8 +11,8 @@ import { serveGame } from './fakeGameServer'
 // 화면에 남는지)을 본다. 주문을 많이 배운 캐릭터가 있어야 하므로 게임 소켓을 가짜 서버로 바꾼다.
 
 const MIN_TOUCH_HEIGHT = 44
-/** 로그의 본문 한 줄. 16px × 1.6이다. */
-const LOG_LINE_HEIGHT = 25.6
+/** 로그의 본문 한 줄. 16px × 1.6 = 25.6px이고, 재는 높이가 정수로 반올림되므로 내림한다. */
+const LOG_LINE_HEIGHT = 25
 const GROUPS = ['attack', 'heal', 'aid'] as const
 const FIRST = '주문이름1'
 const LAST = '주문이름50'

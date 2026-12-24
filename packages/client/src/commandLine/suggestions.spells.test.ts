@@ -293,3 +293,27 @@ describe('배운 주문이 없거나 모름', () => {
     }
   })
 })
+
+describe('자신이나 몬스터와 이름이 같은 사람', () => {
+  const WAVE = makeSpell({ name: '파동', targets: ['creature', 'self', 'player'] })
+
+  it('버튼에 사람이라고 적어 자신이나 몬스터의 버튼과 가른다', () => {
+    const world = { spells: [WAVE], creatures: ['고블린'], people: ['나', '고블린', '해적왕'] }
+
+    expect(suggest('파동', world).items).toEqual([
+      cast('고블린', '파동', creature(0)),
+      cast('나', '파동', SELF),
+      cast('나(사람)', '파동', player('나')),
+      cast('고블린(사람)', '파동', player('고블린')),
+      cast('해적왕', '파동', player('해적왕')),
+    ])
+  })
+
+  it('자신에게 걸 수 없는 주문에서도 이름이 나인 사람은 자신처럼 보이지 않는다', () => {
+    const gift = makeSpell({ name: '전도', targets: ['player'] })
+
+    expect(suggest('전도', { spells: [gift], people: ['나'] }).items).toEqual([
+      cast('나(사람)', '전도', player('나')),
+    ])
+  })
+})

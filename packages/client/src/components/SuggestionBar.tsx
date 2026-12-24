@@ -8,7 +8,7 @@ import { useLayoutEffect, useRef, type MouseEvent } from 'react'
 
 import type { Suggestion, Suggestions } from '../commandLine/suggestions'
 import type { CastTarget } from '../transport/wsClient'
-import { isPointerClick, isRepeatedClick } from './pressOnce'
+import { isPointerClick, isRepeatedClick, preventHeldEnter } from './pressOnce'
 import styles from './SuggestionBar.module.css'
 
 export interface SpellToggle {
@@ -133,6 +133,8 @@ export function SuggestionBar({
           disabled={disabled && suggestion.kind !== 'fill'}
           // 주문은 입력줄에 둔 초점을 버튼이 가져가지 않게 한다.
           onMouseDown={suggestion.kind === 'cast' ? (event) => event.preventDefault() : undefined}
+          // 누른 뒤에도 남는 버튼이라 Enter를 누르고 있으면 거듭 걸린다.
+          onKeyDown={suggestion.kind === 'cast' ? preventHeldEnter : undefined}
           onClick={(event) => press(suggestion, event)}
         >
           {suggestion.label}

@@ -160,3 +160,16 @@ describe('SpellDrawer의 고른 주문', () => {
     expect(props.onFill).toHaveBeenCalledWith('삭풍 ', false)
   })
 })
+
+describe('SpellDrawer를 이어 누르기', () => {
+  it('더블클릭의 둘째 click은 고른 주문을 도로 비우지 않는다', () => {
+    const { props, update } = renderDrawer()
+    fireEvent.click(spell('삭풍'), { detail: 1 })
+    update({ text: '삭풍 ' })
+
+    fireEvent.click(spell('삭풍'), { detail: 2 })
+
+    expect(props.onFill).toHaveBeenCalledTimes(1)
+    expect(props.onFill).toHaveBeenCalledWith('삭풍 ', true)
+  })
+})

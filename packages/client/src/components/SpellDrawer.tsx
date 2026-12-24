@@ -5,7 +5,7 @@ import { useId } from 'react'
 
 import { longestCalled } from '../commandLine/suggestions'
 import type { KnownSpells } from '../transport/knownSpellsState'
-import { isPointerClick } from './pressOnce'
+import { isPointerClick, isRepeatedClick } from './pressOnce'
 import styles from './SpellDrawer.module.css'
 
 type KnownSpell = KnownSpells[number]
@@ -26,7 +26,10 @@ const GROUPS = [
   { group: 'aid', label: '보조' },
 ] as const satisfies readonly { group: KnownSpell['group']; label: string }[]
 
-/** 입력줄이 고른 주문의 이름. 추천이 대상을 고르는 것과 같은 규칙이다. */
+/**
+ * 입력줄이 고른 주문의 이름. 주문 이름만 놓고 글의 앞에 온 가장 긴 것을 고른다. 글 전체가 이름인 다른 대상(`천리안 막대`)이
+ * 있으면 추천은 그쪽을 따른다.
+ */
 function pickedSpell(spells: KnownSpells, text: string): string | null {
   return longestCalled(
     spells.map(({ name }) => name),
@@ -59,7 +62,10 @@ function SpellGroup({ label, spells, mana, picked, onFill }: SpellGroupProps) {
             aria-pressed={pressed}
             // 고른 뒤에 도력이 모자라게 되어도 비울 수 있어야 한다.
             disabled={!pressed && mana !== null && mana < manaCost}
-            onClick={(event) => onFill(pressed ? '' : `${name} `, isPointerClick(event))}
+            // 더블클릭의 둘째 click이 방금 고른 주문을 도로 비우지 않게 한다.
+            onClick={(event) => {
+              if (!isRepeatedClick(event)) onFill(pressed ? '' : `${name} `, isPointerClick(event))
+            }}
           >
             {name} <span className={styles.cost}>{manaCost}</span>
           </button>

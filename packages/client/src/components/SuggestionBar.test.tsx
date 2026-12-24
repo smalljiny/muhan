@@ -206,6 +206,15 @@ describe('SuggestionBar의 주문 버튼', () => {
     expect(props.onCast).toHaveBeenCalledTimes(3)
   })
 
+  it('Enter를 누르고 있어 거듭 나는 click은 막는다', () => {
+    renderCasts(castAt('해적', 'm1'))
+    const held = { key: 'Enter', repeat: true }
+
+    // 기본 동작을 막으면 fireEvent가 false를 돌려준다.
+    expect(fireEvent.keyDown(button('해적에게 주문'), held)).toBe(false)
+    expect(fireEvent.keyDown(button('해적에게 주문'), { key: 'Enter' })).toBe(true)
+  })
+
   it('이름을 두 번 누를 때 그 자리로 온 주문은 걸지 않는다', () => {
     const { props, update } = renderBar({ idle: false, suggestions: suggestions(PIRATE) })
     fireEvent.click(button('늙은 해적'), { detail: 1 })

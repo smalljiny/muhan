@@ -181,23 +181,30 @@ interface CastReceiver {
   readonly target: CastTarget
 }
 
-/** 주문을 걸 수 있는 모두 — 몬스터, 자신, 본인을 뺀 사람의 순서다. */
+const SELF_NAME = '나'
+
+/**
+ * 주문을 걸 수 있는 모두 — 몬스터, 자신, 본인을 뺀 사람의 순서다. 이름이 자신이나 몬스터의 버튼과 같은 사람은
+ * 사람이라고 적어, 남이 지은 이름으로 다른 대상처럼 보이지 않게 한다.
+ */
 function castReceivers({
   room,
   selfCharacterId,
 }: Omit<SpellTargetSources, 'knownSpells'>): readonly CastReceiver[] {
   const { creatures = [], occupants = [] } = visibleRoom(room) ?? {}
   const names = namesOf(creatures)
+  const monsters = creatures.map(({ instanceId }, index): CastReceiver => ({
+    name: creatureLabel(names, index),
+    target: { kind: 'creature', instanceId },
+  }))
+  const taken = new Set([SELF_NAME, ...monsters.map(({ name }) => name)])
   return [
-    ...creatures.map(({ instanceId }, index): CastReceiver => ({
-      name: creatureLabel(names, index),
-      target: { kind: 'creature', instanceId },
-    })),
-    { name: '나', target: { kind: 'self' } },
+    ...monsters,
+    { name: SELF_NAME, target: { kind: 'self' } },
     ...occupants
       .filter(({ characterId }) => characterId !== selfCharacterId)
       .map(({ characterId, name }): CastReceiver => ({
-        name,
+        name: taken.has(name) ? `${name}(사람)` : name,
         target: { kind: 'player', characterId },
       })),
   ]
