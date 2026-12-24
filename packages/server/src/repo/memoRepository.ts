@@ -1,6 +1,7 @@
 import { ObjectId, type Collection, type Db, type Filter } from 'mongodb'
 import { z } from 'zod'
 import { CHARACTER_NAME_MAX, MEMO_LINE_MAX_BYTES, MEMO_READ_LIMIT, legacyBytesSchema } from 'shared'
+import { readLimit, READ_TIMEOUT_MS } from './readLimit.js'
 
 const COLLECTION_NAME = 'memos'
 
@@ -51,6 +52,7 @@ export class MemoRepository {
   constructor(
     private readonly db: Db,
     private readonly newId: () => string = () => new ObjectId().toHexString(),
+    private readonly readTimeoutMs: number = READ_TIMEOUT_MS,
   ) {}
 
   private get collection(): Collection<MemoDoc> {
@@ -78,21 +80,27 @@ export class MemoRepository {
 
   /** 받는 사람의 메모 수. */
   async countForRecipient(recipientId: string): Promise<number> {
-    return this.collection.countDocuments(this.filterFor(recipientId))
+    return this.collection.countDocuments(
+      this.filterFor(recipientId),
+      readLimit(this.readTimeoutMs),
+    )
   }
 
   /** 한 보낸이가 그 받는 사람 앞에 남긴 메모 수. */
   async countFromSender(recipientId: string, senderId: string): Promise<number> {
-    return this.collection.countDocuments({
-      ...this.filterFor(recipientId),
-      senderId: characterIdSchema.parse(senderId),
-    })
+    return this.collection.countDocuments(
+      {
+        ...this.filterFor(recipientId),
+        senderId: characterIdSchema.parse(senderId),
+      },
+      readLimit(this.readTimeoutMs),
+    )
   }
 
   /** 받는 사람의 메모를 남긴 시각·`_id` 오름차순으로 최대 MEMO_READ_LIMIT건 돌려준다. */
   async listForRecipient(recipientId: string): Promise<Memo[]> {
     const docs = await this.collection
-      .find(this.filterFor(recipientId))
+      .find(this.filterFor(recipientId), readLimit(this.readTimeoutMs))
       .sort({ sentAt: 1, _id: 1 })
       .limit(MEMO_READ_LIMIT)
       .toArray()
