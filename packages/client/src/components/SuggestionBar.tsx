@@ -4,12 +4,15 @@
 //   거부는 오류 배너에 보인다. `숨어`, `수련`, `잠력격발`의 자격과 대기도 서버가 가린다.
 // - 주문 서랍을 여닫는 `주문`은 그 바로 뒤에 있다. 서랍은 부르는 쪽이 그린다.
 // - 글자를 칠 때마다 바뀌므로 라이브 영역으로 알리지 않는다.
-import { useLayoutEffect, useRef, type MouseEvent } from 'react'
+import { useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react'
 
 import type { Suggestion, Suggestions } from '../commandLine/suggestions'
 import type { CastTarget } from '../transport/wsClient'
 import { isPointerClick, isRepeatedClick, preventHeldEnter } from './pressOnce'
 import styles from './SuggestionBar.module.css'
+
+/** 이보다 짧은 간격으로 누르면 연타로 본다. 바뀐 이름을 읽고 누르는 데는 이보다 오래 걸린다. */
+const RAPID_PRESS_MS = 700
 
 export interface SpellToggle {
   open: boolean
@@ -57,13 +60,51 @@ function keyOf(suggestion: Suggestion): string {
   )
 }
 
+/**
+ * 연타하는 중에 대상이 떠나 그 자리로 온 다른 대상에게 주문이 걸리는 것을 막는다. 휴대폰의 연속 탭은 탭마다
+ * detail이 1이라 이어 누른 click으로 가릴 수 없다.
+ */
+function useCastTapGuard(items: readonly Suggestion[]) {
+  const lastSent = useRef<string | null>(null)
+  const lastPressedAt = useRef(-Infinity)
+  const lineChanged = useRef(false)
+
+  // 이름표는 견주지 않는다. 앞의 몬스터가 떠나 번호만 바뀔 수 있다.
+  const line = JSON.stringify(items.filter(({ kind }) => kind === 'cast').map(keyOf))
+  useLayoutEffect(() => {
+    lineChanged.current = true
+  }, [line])
+
+  /** 막은 누름도 세어, 쉬지 않고 두드리는 동안에는 새 대상에게 넘어가지 않게 한다. 연타인지를 돌려준다. */
+  const notePress = (at: number): boolean => {
+    const rapid = at - lastPressedAt.current < RAPID_PRESS_MS
+    lastPressedAt.current = at
+    return rapid
+  }
+
+  /** 누른 주문 버튼이 주문을 걸어도 되는지. `rapid`는 이 누름을 센 `notePress`의 답이다. */
+  const admit = (key: string, rapid: boolean): boolean => {
+    const moved = lastSent.current !== null && lastSent.current !== key && lineChanged.current
+    if (rapid && moved) return false
+    lastSent.current = key
+    lineChanged.current = false
+    return true
+  }
+
+  return { admit, notePress }
+}
+
 type PressHandlers = Pick<SuggestionBarProps, 'onFill' | 'onRun' | 'onCast'>
 
 /** 추천을 누른 것을 종류에 맞는 콜백으로 넘긴다. */
-function useSuggestionPress({ onFill, onRun, onCast }: PressHandlers) {
+function useSuggestionPress(
+  items: readonly Suggestion[],
+  { onFill, onRun, onCast }: PressHandlers,
+) {
   const lastPressed = useRef<string | null>(null)
+  const guard = useCastTapGuard(items)
 
-  return (suggestion: Suggestion, event: MouseEvent): void => {
+  const press = (suggestion: Suggestion, event: MouseEvent): void => {
     // 이어서 누른 click은 이름을 두 번 누를 때 그 자리로 온 동작에 떨어질 수 있어 보내지 않는다. 주문은 거듭
     // 걸므로 같은 버튼을 이어 누른 것은 보낸다.
     const key = keyOf(suggestion)
@@ -71,9 +112,21 @@ function useSuggestionPress({ onFill, onRun, onCast }: PressHandlers) {
     if (!repeated) lastPressed.current = key
     if (suggestion.kind === 'fill') onFill(suggestion.text)
     else if (suggestion.kind === 'cast') {
-      if (lastPressed.current === key) onCast(suggestion.spell, suggestion.target)
+      // 화면이 밀려 늦게 처리되어도 누른 간격이 그대로이게 이벤트의 시각을 쓴다.
+      const rapid = guard.notePress(event.timeStamp)
+      if (lastPressed.current === key && guard.admit(key, rapid)) {
+        onCast(suggestion.spell, suggestion.target)
+      }
     } else if (!repeated) onRun(suggestion.text, isPointerClick(event))
   }
+
+  /** 주문은 누른 뒤에도 남는 버튼이라 Enter를 누르고 있으면 거듭 걸린다. */
+  const castKeyDown = (event: KeyboardEvent): void => {
+    preventHeldEnter(event)
+    if (event.isDefaultPrevented()) guard.notePress(event.timeStamp)
+  }
+
+  return { press, castKeyDown }
 }
 
 function SpellToggleButton({ open, disabled, onPress }: SpellToggle) {
@@ -102,7 +155,7 @@ export function SuggestionBar({
   ...handlers
 }: SuggestionBarProps) {
   const barRef = useRef<HTMLDivElement>(null)
-  const press = useSuggestionPress(handlers)
+  const { press, castKeyDown } = useSuggestionPress(items, handlers)
   // 방 정보가 올 때마다 새 객체가 오므로 내용으로 견준다.
   const content = JSON.stringify([idle, items, hint])
   useLayoutEffect(() => {
@@ -133,8 +186,7 @@ export function SuggestionBar({
           disabled={disabled && suggestion.kind !== 'fill'}
           // 주문은 입력줄에 둔 초점을 버튼이 가져가지 않게 한다.
           onMouseDown={suggestion.kind === 'cast' ? (event) => event.preventDefault() : undefined}
-          // 누른 뒤에도 남는 버튼이라 Enter를 누르고 있으면 거듭 걸린다.
-          onKeyDown={suggestion.kind === 'cast' ? preventHeldEnter : undefined}
+          onKeyDown={suggestion.kind === 'cast' ? castKeyDown : undefined}
           onClick={(event) => press(suggestion, event)}
         >
           {suggestion.label}

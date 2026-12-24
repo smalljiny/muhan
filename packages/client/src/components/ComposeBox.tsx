@@ -53,7 +53,7 @@ function draftOf(kind: DraftKind, title: string, text: string): Draft {
 }
 
 /**
- * 붙여 넣기, 끌어다 놓기, 실행 취소, 다시 실행으로 바뀐 글인지. 이때 들어온 줄바꿈은 친 Enter가 아니다.
+ * 붙여 넣기, 끌어다 놓기, 되붙이기(yank), 실행 취소, 다시 실행으로 바뀐 글인지. 이때 들어온 줄바꿈은 친 Enter가 아니다.
  * `insertFrom`으로 묶지 않는다. insertFromComposition은 친 글이다.
  */
 function isUntypedChange(change: Event): boolean {
@@ -63,6 +63,7 @@ function isUntypedChange(change: Event): boolean {
     inputType === 'insertFromPaste' ||
     inputType === 'insertFromPasteAsQuotation' ||
     inputType === 'insertFromDrop' ||
+    inputType === 'insertFromYank' ||
     inputType.startsWith('history')
   )
 }

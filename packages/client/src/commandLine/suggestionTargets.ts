@@ -183,37 +183,43 @@ interface CastReceiver {
 
 const SELF_NAME = '나'
 
-/** 화면에서 같아 보이는 이름을 같게 만든다 — 자모를 풀어 쓴 글자를 모으고 공백을 한 칸으로 줄인다. */
-function looksLike(name: string): string {
-  return name.normalize('NFC').replace(/\s+/gu, ' ').trim()
+/** 화면에서 자신의 버튼과 같아 보이는 이름인지. 자모를 풀어 쓴 글자를 모으고 앞뒤 공백을 뗀다. */
+function looksLikeSelf(name: string): boolean {
+  return name.normalize('NFC').trim() === SELF_NAME
 }
 
-/**
- * 주문을 걸 수 있는 모두 — 몬스터, 자신, 본인을 뺀 사람의 순서다. 이름이 자신이나 몬스터의 버튼과 같아 보이는
- * 사람은 사람이라고 적어, 남이 지은 이름으로 다른 대상처럼 보이지 않게 한다. 지금 방에 있는 몬스터만 견주고,
- * 생김새만 닮은 다른 글자는 가리지 못한다.
- */
+/** 주문을 걸 수 있는 모두 — 몬스터, 자신, 본인을 뺀 사람의 순서다. */
 function castReceivers({
   room,
   selfCharacterId,
 }: Omit<SpellTargetSources, 'knownSpells'>): readonly CastReceiver[] {
   const { creatures = [], occupants = [] } = visibleRoom(room) ?? {}
   const names = namesOf(creatures)
-  const monsters = creatures.map(({ instanceId }, index): CastReceiver => ({
-    name: creatureLabel(names, index),
-    target: { kind: 'creature', instanceId },
-  }))
-  const taken = new Set([SELF_NAME, ...monsters.map(({ name }) => looksLike(name))])
   return [
-    ...monsters,
+    ...creatures.map(({ instanceId }, index): CastReceiver => ({
+      name: creatureLabel(names, index),
+      target: { kind: 'creature', instanceId },
+    })),
     { name: SELF_NAME, target: { kind: 'self' } },
     ...occupants
       .filter(({ characterId }) => characterId !== selfCharacterId)
       .map(({ characterId, name }): CastReceiver => ({
-        name: taken.has(looksLike(name)) ? `${name}(사람)` : name,
+        name,
         target: { kind: 'player', characterId },
       })),
   ]
+}
+
+/**
+ * 주문 버튼에 적는 대상의 이름. 남이 지은 이름으로 다른 대상처럼 보이지 않게 사람이라고 적는다. 몬스터에게도 걸 수
+ * 있는 주문이면 이름을 견주지 않고 늘 적고, 아니면 자신처럼 보이는 이름에만 적는다.
+ */
+function receiverLabel(
+  { name, target }: CastReceiver,
+  targets: KnownSpells[number]['targets'],
+): string {
+  const isMarked = target.kind === 'player' && (targets.includes('creature') || looksLikeSelf(name))
+  return isMarked ? `${name}(사람)` : name
 }
 
 /** 배운 주문과, 주문마다 걸 수 있는 대상. 받은 차례 그대로다. */
@@ -229,6 +235,10 @@ export function spellTargets({
     manaCost,
     actions: receivers
       .filter(({ target }) => targets.includes(target.kind))
-      .map(({ name, target }) => ({ label: `${name}에게 주문`, spell, target })),
+      .map((receiver) => ({
+        label: `${receiverLabel(receiver, targets)}에게 주문`,
+        spell,
+        target: receiver.target,
+      })),
   }))
 }

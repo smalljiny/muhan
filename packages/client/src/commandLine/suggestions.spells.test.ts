@@ -114,8 +114,8 @@ describe('§3.2 3줄: 주문 이름', () => {
       [
         cast('해적', '회복', creature(0)),
         cast('거미', '회복', creature(1)),
-        cast('타이', '회복', player('타이')),
-        cast('철수', '회복', player('철수')),
+        cast('타이(사람)', '회복', player('타이')),
+        cast('철수(사람)', '회복', player('철수')),
       ],
     ],
     [
@@ -134,8 +134,8 @@ describe('§3.2 3줄: 주문 이름', () => {
         cast('해적', '회복', creature(0)),
         cast('거미', '회복', creature(1)),
         cast('나', '회복', SELF),
-        cast('타이', '회복', player('타이')),
-        cast('철수', '회복', player('철수')),
+        cast('타이(사람)', '회복', player('타이')),
+        cast('철수(사람)', '회복', player('철수')),
       ],
     ],
   ])('대상이 %s인 주문은 몬스터, 자신, 사람의 차례다', (_name, targets, items) => {
@@ -179,8 +179,8 @@ describe('§3.2 4줄: 주문 이름 뒤에 글', () => {
   it.each([
     ['회복 해', ['해적에게 주문', '해적 2에게 주문']],
     ['회복 해적 2', ['해적 2에게 주문']],
-    ['회복  나', ['나에게 주문', '나비에게 주문']],
-    ['회복 나비에게 주문', ['나비에게 주문']],
+    ['회복  나', ['나에게 주문', '나비(사람)에게 주문']],
+    ['회복 나비(사람)에게 주문', ['나비(사람)에게 주문']],
   ])('%j: 그 글로 시작하는 버튼만 보이고 안내는 같다', (text, labels) => {
     const suggested = suggest(text, world)
     expect(labelsOf(suggested)).toEqual(labels)
@@ -294,39 +294,74 @@ describe('배운 주문이 없거나 모름', () => {
   })
 })
 
-describe('자신이나 몬스터와 이름이 같은 사람', () => {
+describe('몬스터에게도 걸 수 있는 주문의 사람', () => {
   const WAVE = makeSpell({ name: '파동', targets: ['creature', 'self', 'player'] })
 
-  it('버튼에 사람이라고 적어 자신이나 몬스터의 버튼과 가른다', () => {
+  it('이름이 무엇이든 버튼에 사람이라고 적는다', () => {
     const world = { spells: [WAVE], creatures: ['고블린'], people: ['나', '고블린', '해적왕'] }
 
-    expect(suggest('파동', world).items).toEqual([
+    expect(suggest('파동', world).items).toStrictEqual([
       cast('고블린', '파동', creature(0)),
       cast('나', '파동', SELF),
       cast('나(사람)', '파동', player('나')),
       cast('고블린(사람)', '파동', player('고블린')),
-      cast('해적왕', '파동', player('해적왕')),
+      cast('해적왕(사람)', '파동', player('해적왕')),
     ])
   })
 
-  it('자모를 풀어 쓰거나 공백을 달리 쓴 이름도 같은 이름으로 본다', () => {
-    const decomposed = '나'.normalize('NFD')
-    const spaced = '고블린 \u00a0 2'
-    const world = { spells: [WAVE], creatures: ['고블린', '고블린'], people: [decomposed, spaced] }
+  it('몬스터가 없는 방에서도 적는다', () => {
+    expect(suggest('파동', { spells: [WAVE], people: ['고블린'] }).items).toStrictEqual([
+      cast('나', '파동', SELF),
+      cast('고블린(사람)', '파동', player('고블린')),
+    ])
+  })
 
-    expect(suggest('파동', world).items.map(({ label }) => label)).toEqual([
-      '고블린에게 주문',
-      '고블린 2에게 주문',
-      '나에게 주문',
-      `${decomposed}(사람)에게 주문`,
-      `${spaced}(사람)에게 주문`,
+  it('고블린이 한 마리일 때 이름이 고블린 2인 사람에게도 적는다', () => {
+    const world = { spells: [WAVE], creatures: ['고블린'], people: ['고블린 2'] }
+
+    expect(suggest('파동', world).items).toStrictEqual([
+      cast('고블린', '파동', creature(0)),
+      cast('나', '파동', SELF),
+      cast('고블린 2(사람)', '파동', player('고블린 2')),
+    ])
+  })
+
+  it('이름의 앞부분을 이어 쓰면 몬스터와 사람이 함께 남는다', () => {
+    const world = { spells: [WAVE], creatures: ['고블린', '해적'], people: ['고블린', '타이'] }
+
+    expect(suggest('파동 고블린', world).items).toStrictEqual([
+      cast('고블린', '파동', creature(0)),
+      cast('고블린(사람)', '파동', player('고블린')),
+    ])
+  })
+})
+
+describe('몬스터에게 걸 수 없는 주문의 사람', () => {
+  it('이름이 나인 사람에게만 적고 몬스터의 이름과는 견주지 않는다', () => {
+    const world = { creatures: ['고블린'], people: ['나', '고블린', '해적왕'] }
+
+    expect(suggest('회복', world).items).toStrictEqual([
+      cast('나', '회복', SELF),
+      cast('나(사람)', '회복', player('나')),
+      cast('고블린', '회복', player('고블린')),
+      cast('해적왕', '회복', player('해적왕')),
+    ])
+  })
+
+  it.each([
+    ['자모를 풀어 쓴', '나'.normalize('NFD')],
+    ['공백을 두른', '\u00a0나 '],
+  ])('%s 나도 나로 본다', (_name, name) => {
+    expect(suggest('회복', { people: [name] }).items).toStrictEqual([
+      cast('나', '회복', SELF),
+      cast(`${name}(사람)`, '회복', player(name)),
     ])
   })
 
   it('자신에게 걸 수 없는 주문에서도 이름이 나인 사람은 자신처럼 보이지 않는다', () => {
     const gift = makeSpell({ name: '전도', targets: ['player'] })
 
-    expect(suggest('전도', { spells: [gift], people: ['나'] }).items).toEqual([
+    expect(suggest('전도', { spells: [gift], people: ['나'] }).items).toStrictEqual([
       cast('나(사람)', '전도', player('나')),
     ])
   })
