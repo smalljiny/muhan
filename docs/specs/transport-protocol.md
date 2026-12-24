@@ -67,6 +67,8 @@
   - null 가드는 반드시 필요하다. 없으면 `key in null`이 message 핸들러 안에서 throw한다. `key`는 호출부의 리터럴이라 동적 키를 주입할 수 있는 지점이 아니다.
 - **`heartbeat.ts`** — 연결별 하트비트 매니저. 아래 §동작을 참조한다.
 - **`router.ts`** — `Map<type, handler>` 레지스트리와 `dispatch` 순수 함수. 아래 §동작을 참조한다. E3-4가 actor·permission threading과 chat 엔트리를 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)).
+- **`commandHandler.ts`** — `CommandHandler`·`HandlerRegistry` 타입. 핸들러와 `router.ts`가 함께 import해, 핸들러가 라우터를 거꾸로 참조하지 않는다.
+- **`rawData.ts`** — 게임 소켓이 받는 프레임 타입 `RawData`. 제품 코드가 개발 의존성 `ws`를 import하지 않게 여기에 둔다. `WebSocket` 타입은 `@fastify/websocket`에서 가져온다.
 - **`handlers/echo.ts`** — 무인증 `echoHandler`. **`handlers/chat.ts`** — 자유채팅 `createChatHandler(channelPort, resolveSpeakerName)`(E3-4). 전달 전에 `resolveSpeakerName(actor.characterId)`로 화자 이름을 해석해 컨텍스트의 `speakerName`에 싣고, 미해석(`undefined`·빈 문자열)이면 발화를 전달하지 않는다. 이어서 본문을 `normalizeChatText`로 한 줄로 정규화하고([`protocol-events.md`](protocol-events.md)의 `chat:said` 본문 정규화 규칙), 결과가 비면 역시 전달하지 않는다(#237). 방 채널 `target`도 같은 함수로 정규화하고, 비면 `target` 키만 뺀다(#296, `chat:emote`는 v49에서 삭제했다). 방 채널 포트 조립(`ws/roomChannelPortAssembly.ts`)이 `speakerName`을 `chat:said`로 복사한다. 명령 디스패치 seam(`actorContext.ts`·`channelPort.ts`·`permissionPort.ts`와 no-op/permissive 어댑터)은 [`freechat-permission-seam.md`](freechat-permission-seam.md)를 기준으로 한다.
 
 `FastifyInstance`에 `wsConnections: Map<WebSocket, ConnectionContext>`를 module augmentation으로 선언하고 `app.decorate`로 노출한다. 진단, 하트비트 스윕, 테스트 관찰이 모두 이것을 단일 출처로 쓴다.

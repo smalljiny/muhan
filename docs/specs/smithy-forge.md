@@ -15,7 +15,7 @@
 | 생성 경로 — `applyBuy`의 `BuySource` `'forge'` | `packages/server/src/ws/handlers/shopTrade.ts` |
 | 등록 | `router.ts`의 `forge?` 묶음(있을 때만 두 타입 등록), `commandRegistryDeps.ts`의 조립 1줄 |
 | 입력란 해석 `interpretForgeCommand(variant)` | `packages/client/src/commandLine/interpretForgeCommand.ts` |
-| composer 갈래 `ForgeComposerState`·`startForgeComposer`·`forgeComposerBranch` | `packages/client/src/commandLine/composerForge.ts`(표 등록은 `composer.ts`) |
+| composer 갈래 `startForgeComposer`·`forgeComposerBranch` | `packages/client/src/commandLine/composerForge.ts`(상태 `ForgeComposerState`는 `composerState.ts`, 표 등록은 `composer.ts`) |
 | 표시 문구 `describeForgeEvent` | `packages/client/src/components/describeForgeEvent.ts` |
 
 ## 원본 판정 표
