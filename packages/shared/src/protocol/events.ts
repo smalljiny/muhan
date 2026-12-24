@@ -65,6 +65,7 @@ import * as forgeEvents from './forgeEvents.js'
 import * as renameRememberEvents from './renameRememberEvents.js'
 import * as memoEvents from './memoEvents.js'
 import * as statUpgradeEvents from './statUpgradeEvents.js'
+import * as spellListEvents from './spellListEvents.js'
 import * as fingerEvents from './fingerEvents.js'
 import * as voteEvents from './voteEvents.js'
 import {
@@ -311,6 +312,8 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   magicBuffReceivedEventSchema,
   magicBuffObservedEventSchema,
   characterStatsEventSchema,
+  // 배운 주문 목록(known-spells-event §3.1) — 뜻은 spellListEvents.ts 머리말.
+  spellListEvents.characterSpellsEventSchema,
   ...mailEvents.MAIL_EVENT_SCHEMAS, // 우편(post-office-mail G2)
   // 추종 결과·그룹 목록·그룹말·통지(follow-group-commands §3.4) — 규칙은 groupEvents.ts 머리말이 담당한다.
   groupEvents.groupFollowedEventSchema,

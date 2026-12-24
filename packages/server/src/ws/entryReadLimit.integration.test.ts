@@ -211,11 +211,12 @@ const listOf = (...characterIds: readonly string[]) => ({
   characters: characterIds.map((characterId) => ({ characterId })),
 })
 
-/** 진입 프레임 넷. */
+/** 진입 프레임 다섯. */
 const entryOf = (itemIds: readonly string[], gold: number) => [
   { type: 'session:entered' },
   { type: 'world:room' },
   { type: 'inventory:snapshot', items: itemIds.map((id) => ({ id })) },
+  { type: 'character:spells', spells: [] },
   { type: 'character:stats', gold },
 ]
 

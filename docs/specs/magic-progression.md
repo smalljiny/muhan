@@ -76,7 +76,7 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 1. 행위자의 라이브 엔트리를 레지스트리에서 꺼낸다. 대상 범위는 행위자의 소지품으로 한정된다. 아이템 id를 와이어로 받지 않으므로 다른 캐릭터의 아이템에 접근할 경로가 없다.
 2. `resolveCarriedObject`로 `target`·`ordinal`을 인벤토리 범위에서 해석한다([`items-equipment.md`](items-equipment.md)). 관찰자 flags는 `composeCharacterFlags(character, now)`로 합성해 넘긴다.
 3. 해석된 쌍의 템플릿을 `study()`에 넘겨 게이트를 평가한다. 실패 갈래는 `Record<Failure, string>`으로 한국어 거부 메시지에 매핑해 `error{rule_rejected}`로 답한다.
-4. 성공하면 라이브 엔트리를 `{ ...live, character }`로 바꾼다. 그다음 `markCharacterDirty` → `markObjectDeleted` 순서로 두 write를 마킹하고(순서 계약은 [`save-policy.md`](save-policy.md)), `progress:studied`를 본인에게 1회 보낸다.
+4. 성공하면 라이브 엔트리를 `{ ...live, character }`로 바꾼다. 그다음 `markCharacterDirty` → `markObjectDeleted` 순서로 두 write를 마킹하고(순서 계약은 [`save-policy.md`](save-policy.md)), `progress:studied`를 본인에게 1회 보낸다. 응답은 `progress:studied` → `character:spells` → `character:stats` 순서다(아래 §배운 주문 목록).
 
 성향 게이트가 라이브 경로에서도 동작하므로, 처치로 성향이 쌓여 임계값을 넘은 캐릭터는 해당 비법서를 연마하지 못한다(비법서 처리 차이는 위 알려진 차이).
 
@@ -117,12 +117,43 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 1. 시전자 은신(PHIDDN) 해제 — 모든 게이트 뒤에만 한다(`magic1.c:236`).
 2. 대상 라이브 엔트리를 새 `spells`로 교체한다. 자기 전수면 1의 해제 결과 엔트리에 실어 한 번만 교체한다(옛 엔트리로 되쓰면 은신이 되살아난다).
 3. 대상만 write-behind 마킹(`markCharacterDirty`)한다. 시전자 문서는 spells가 바뀌지 않는다.
-4. 통지 — 대상 `progress:learned`(`sendToCharacter`, 실패는 `isolateCall`로 격리), 관찰자 `progress:teachObserved`(`broadcastToObservers`, 시전자·대상 제외, 투명한 당사자를 못 보는 관찰자는 건너뜀), 시전자 `progress:taught`(핸들러 반환값). 수신자마다 소켓이 달라 각자 보는 순서는 원본과 같다.
+4. 통지 — 대상 `progress:learned`와 새 주문 목록 `character:spells`(`sendToCharacter`. 두 전송을 따로 `isolateCall`로 격리해 하나가 실패해도 다른 하나를 보내고, 전수는 되돌리지 않는다), 관찰자 `progress:teachObserved`(`broadcastToObservers`, 시전자·대상 제외, 투명한 당사자를 못 보는 관찰자는 건너뜀), 시전자 `progress:taught`(핸들러 반환값). 수신자마다 소켓이 달라 각자 보는 순서는 원본과 같다.
 5. `progress:learned.teacherName`은 시전자가 대상에게 투명(`isInvisibleTo`)하면 `null`이다. 원본 `%M`이 대상의 PDINVI 여부로 "누군가"로 가리는 규칙이고, 클라는 주어를 `누군가가`로 쓴다(#229 D20 선례).
 
-**자기 전수** — 원본 `find_crt`는 시전자 자신을 건너뛰지 않으므로 자기 이름으로 자신에게 전수할 수 있다. 이때 `progress:learned`는 송신하지 않고 반환값 `[progress:learned, progress:taught]`로 돌려주며, 관찰자 제외는 시전자 하나다. `isInvisibleTo`가 본인을 늘 보이게 판정하므로 투명해도 자기 이름이 실린다.
+**자기 전수** — 원본 `find_crt`는 시전자 자신을 건너뛰지 않으므로 자기 이름으로 자신에게 전수할 수 있다. 이때 `progress:learned`와 `character:spells`는 송신하지 않고 반환값 `[progress:learned, character:spells, progress:taught]`로 돌려주며, 관찰자 제외는 시전자 하나다. `isInvisibleTo`가 본인을 늘 보이게 판정하므로 투명해도 자기 이름이 실린다.
 
 **클라이언트** — `interpretTeachCommand.ts`가 `<대상>[ 서수] <주문명> 가르쳐`를 `progress:teach`로 보낸다. 인자 둘 미만이면 `누구에게 비법을 전수시키실겁니까?`, 대상 서수가 와이어 범위 밖이면 `그런 사람은 존재하지 않습니다.`로 로컬 거부한다. 결과 세 이벤트의 원문 문구는 `describeTeachEvent.ts`가 만든다(줄바꿈은 공백 하나로 잇고, 대상 문구의 `그 그` 중복은 원문대로 둔다). 클라는 `progress:learned.spells`를 읽지 않는다(주문 목록 상태가 없다).
+
+### 배운 주문 목록 `character:spells` (#507)
+
+서버는 캐릭터가 배운 주문 가운데 지금 걸 수 있는 종류를 이름, 묶음, 드는 도력, 걸 수 있는 대상과 함께 본인에게 보낸다. 클라이언트가 주문의 규칙을 따로 갖지 않게 하려는 것이다. 와이어 계약은 [`protocol-events.md`](protocol-events.md)에 있다.
+
+**목록 만들기** — `ws/characterSpellsEvent.ts`의 `characterSpellsEvent(spells)`는 입력을 바꾸지 않는 순수 함수다. 주문 번호 순서로 배운 주문을 돌며 시전을 판정하는 표(`spellFamilyOf`)에서 행을 찾고, 행이 없는 주문은 뺀다. 주문 56종 가운데 50종이 표에 있고, 빙의, 귀환, 소환, 추적, 천리안, 전송은 효과가 없어 빠진다. 도력은 표의 행에서만 읽는다(공격 주문은 `mp`, 나머지는 `manaCost`). 직업, 남은 도력, 하루 횟수, 대련장처럼 때에 따라 바뀌는 조건으로는 거르지 않는다. 그런 거절은 시전할 때 서버가 판정하고 까닭을 알린다.
+
+| 갈래 | `group` | `targets` |
+|---|---|---|
+| 공격 | `attack` | `creature`, `player` |
+| 디버프 | `attack` | `creature`, `player` |
+| 지원, 대상 하나(`single`) | `heal`. 축지법(`effect.kind`가 `teleport`)은 `aid` | `self`, `player` |
+| 지원, 방 전체(`room`) | `heal` | `self` |
+| 지원, 도력반(`restore`) | `heal` | `player` |
+| 버프, 자신이나 사람(`selfOrPlayer`) | `aid` | `self`, `player` |
+| 버프, 자신만(`selfOnly`) | `aid` | `self` |
+
+`targets`는 서랍에서 고를 수 있는 대상의 종류이고 시전 판정 그 자체는 아니다. 공격 주문은 자신에게도 걸리지만 다치기만 하므로 `self`를 싣지 않고, 도력반은 운영자 등급만 자신에게 걸 수 있어 `self`를 싣지 않는다. 글로 친 명령은 전과 같이 판정한다.
+
+**보내는 때** — 배운 주문이 바뀐 것을 알리는 이벤트 바로 뒤, `character:stats`보다 앞이다. 받는 사람은 늘 본인 하나다.
+
+| 때 | 차례 |
+|---|---|
+| 입장(이어서 들어오기 포함) | `world:room`, `inventory:snapshot`, `character:spells`, `character:stats` |
+| 연마의 응답 | `progress:studied`, `character:spells`, `character:stats` |
+| 남에게 전수 | 배운 사람에게 `progress:learned`, `character:spells`. 가르친 사람의 응답은 `progress:taught` 그대로다 |
+| 자신에게 전수 | 응답이 `progress:learned`, `character:spells`, `progress:taught` |
+
+입장할 때는 배운 주문이 없어도 빈 목록을 보낸다(`ws/fsm/liveWorldEntry.ts`의 `emitEntryView`). 거절된 연마와 전수에서는 보내지 않고, 가르친 사람과 지켜본 사람도 받지 않는다. 서버에서 배운 주문을 바꾸는 명령은 연마와 전수뿐이다.
+
+**클라이언트** — 이벤트를 받아도 로그에 줄을 쓰지 않고(`describeEvent`가 `null`), 표시 중인 일시 오류를 지우지 않는다. 받은 목록을 상태로 저장하거나 화면에 그리는 일은 아직 없다. 주문 서랍을 만들 때 한다.
 
 ### G3 — realm 숙련 성장
 
@@ -246,7 +277,7 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 
 - **오라클**: `docs/notes/game-analysis-20260625/a6-magic.md`(§5 realm 성장·§6 버프 타이머·§7 디버프·§8 학습전수·§9 마나·§11 구현 버그) · `legacy/muhan/src/magic1.c`(study/teach·addrealm)·`magic2~8.c`(개별 effect)
 - **의존 스펙**: [magic.md](magic.md)(#84 Caster·dispatch·gate·offensiveSpell·crtSpell — 이 계층이 확장) · [progression.md](progression.md)(#81 exp 파이프·마나 재생·dirtyTracker) · [combat.md](combat.md)(#83 `statusEffects` `until` 관례·DoT) · [persistence.md](persistence.md)(characterSchema 영속·backfill)
-- **후속**: self-heal 마나 연결(D7, 담당 이슈 미등록) · 몬스터 시전자 realm write(담당 이슈 미등록) · 클라이언트 주문 목록 상태(`progress:studied.spells`·`progress:learned.spells` 소비). 라이브 라우팅 중 `study`(#120)·`teach`(#119)·`cast`(#122·#228)는 연결이 끝났다.
+- **후속**: self-heal 마나 연결(D7, 담당 이슈 미등록) · 몬스터 시전자 realm write(담당 이슈 미등록) · 클라이언트 주문 목록 상태(`character:spells` 소비, 주문 서랍과 함께). 라이브 라우팅 중 `study`(#120)·`teach`(#119)·`cast`(#122·#228)는 연결이 끝났다.
 - **이슈**: #85(본 토픽) · 상위 #84(magic-core) · 에픽 #36(E6 규칙 엔진)
 
 ## Decisions
@@ -259,6 +290,14 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 | 자기 전수: 허용(원본 그대로) | 원본 `find_crt`는 시전자 자신을 건너뛰지 않는다(`creature.c:29-60`). 이미 아는 주문이라 비트 변화는 없지만 문구는 출력된다 |
 | 전수 거부 응답: `error{rule_rejected, message}` 1개, 상태 불변 | `progress:study`·`progress:train` 선례다. 원본도 거부 시 상태를 바꾸지 않는다 |
 | 전수 영속: 대상 캐릭터만 write-behind 마킹(`markCharacterDirty`) | spells는 캐릭터 문서 필드다. gold·인벤을 바꾸지 않아 다문서 순서 문제와 무관하다 |
-| 대상 상태 통지: `progress:learned`에 전수 후 `spells` 전체를 싣는다 | `progress:studied`가 `spells`를 싣는 선례와 같다. 클라이언트 주문 목록 상태가 생기면 별도 조회 없이 이 필드로 갱신할 수 있다. 현재 클라이언트는 이 필드를 소비하지 않는다 |
+| 대상 상태 통지: `progress:learned`에 전수 후 `spells` 전체를 싣는다 | `progress:studied`가 `spells`를 싣는 선례와 같다. 현재 클라이언트는 이 필드를 소비하지 않는다. 서랍에 쓸 목록은 바로 뒤에 오는 `character:spells`가 싣는다 |
 | 전수 은신 해제: 성공 시에만 시전자 은신 해제 | 원본 `F_CLR(PHIDDN)`은 모든 게이트 뒤(`magic1.c:236`)에만 있다 |
 | 전수 인자 부족: 클라이언트 로컬 거부 | 원본 `cmnd->num < 3` 검사는 서버 판정 전 입력 형태 검사다. 와이어 스키마가 `target`·`spell`을 필수로 두므로 서버는 형태 오류를 스키마 거부로 받는다 |
+| 배운 주문 목록의 이벤트: `character:stats`에 넣지 않고 `character:spells`를 따로 둔다 | 스탯은 싸울 때마다 보낸다. 거의 바뀌지 않는 목록을 함께 실으면 낭비다 |
+| 배운 주문 목록의 내용: 비트마스크를 해석하게 하지 않고 이름, 도력, 대상을 싣는다 | 규칙이 서버의 표 하나에만 있어야 값이 갈리지 않는다 |
+| 배운 주문 목록의 효과 없는 주문: 뺀다 | 걸면 늘 거절된다. 배운 주문 전체는 정보 화면에 그대로 나온다 |
+| 배운 주문 목록의 공격 주문: `targets`에 자신을 넣지 않는다 | 걸 수는 있지만 자신이 다친다. 서랍에서 잘못 누르지 않게 한다. 글로 치면 전과 같다 |
+| 배운 주문 목록의 도력반: `targets`에 자신을 넣지 않는다 | 운영자 등급만 자신에게 걸 수 있다 |
+| 배운 주문 목록의 직업, 도력, 하루 횟수, 대련장: 목록에서 거르지 않는다 | 때와 상황에 따라 바뀐다. 시전할 때 서버가 판정하고 까닭을 알린다 |
+| 배운 주문 목록의 디버프 묶음: `attack` | 상대를 해치는 주문이고 대상도 공격 주문과 같다 |
+| 배운 주문 목록의 입장 차례: `character:stats`를 입장 뷰의 마지막 이벤트로 둔다 | 전부터의 규약이고, 마지막 이벤트를 기다리는 테스트가 많다 |

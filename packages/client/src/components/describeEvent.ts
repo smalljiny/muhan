@@ -135,7 +135,7 @@
 // - 성공 `<actor>이/가 자신의 혈도를 짚으며 힘을 끌어들입니다.` / 실패 `<actor>이/가 잠력격발을 시도합니다.`
 // combat:upDmgExpired(잠력격발 만료)는 오라클 만료 문구 `당신의 기가 빠져나갑니다.`를 쓴다.
 // character:stats(스탯 스냅샷)는 로그 줄을 쓰지 않는다 — null을 돌려준다. 값은 스탯 패널이 보여 준다
-// (inventory:snapshot{entry} 선례).
+// (inventory:snapshot{entry} 선례). character:spells(배운 주문 목록)도 상태 동기화라 null이다.
 // 채팅 발화·채널 결과 문구는 describeChatEvent.ts가 맡는다.
 // character:options(설정 목록)도 null이다. 표와 바뀐 것만 적은 줄은 gameLogRows.ts와 logTable.ts가 만든다.
 // 계정 명령 결과 문구(설정/해제 결과·작별·저장 완료)는 describeAccountEvent.ts가 맡는다.
@@ -256,7 +256,11 @@ export function describeEvent(
     if (event.obscured !== undefined) return obscuredRoomLines(event.obscured).join('\n')
     return `${event.name} (#${event.roomId})`
   }
-  if (event.type === 'character:stats' || event.type === 'character:options') {
+  if (
+    event.type === 'character:stats' ||
+    event.type === 'character:spells' ||
+    event.type === 'character:options'
+  ) {
     return null
   }
   const systemText = describeSystemEvent(event)

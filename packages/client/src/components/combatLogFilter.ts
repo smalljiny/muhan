@@ -190,6 +190,8 @@ const COMBAT_LOG_TYPES: Readonly<Record<Exclude<ServerEvent['type'], TalkEventTy
   'item:giveObserved': false,
   // 스탯 스냅샷은 스탯 패널이 그린다(로그 줄 없음).
   'character:stats': false,
+  // 배운 주문 목록은 상태 동기화다(로그 줄 없음).
+  'character:spells': false,
   // 본인 설정 목록·해제 결과 — 비전투 본인 조작 결과라 전투 탭에 넣지 않는다(world:hid 선례, #198).
   'character:options': false,
   'alias:table': false,

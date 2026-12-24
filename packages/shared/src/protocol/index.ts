@@ -309,6 +309,7 @@ export {
   type StatUpgradeCommand,
 } from './statUpgradeCommands.js'
 export { statUpgradedEventSchema, type StatUpgradedEvent } from './statUpgradeEvents.js'
+export { characterSpellsEventSchema, type CharacterSpellsEvent } from './spellListEvents.js'
 export {
   FINGER_TEXT,
   fingerLookupCommandSchema,

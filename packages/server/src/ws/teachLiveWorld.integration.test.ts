@@ -113,6 +113,13 @@ describe('주문 전수 — 프로덕션 조립 경로(라이브 세션 셋)', (
       spellName,
       spells: h.live(B).spells,
     })
+    // 배운 사람만 새 주문 목록을 받는다.
+    expect(h.eventsFor(B).map((e) => e.type)).toEqual(['progress:learned', 'character:spells'])
+    expect(only(h.eventsFor(B), 'character:spells').spells.map(({ name }) => name)).toEqual([
+      spellName,
+    ])
+    expect(sentOfType(h, A, 'character:spells')).toEqual([])
+    expect(sentOfType(h, C, 'character:spells')).toEqual([])
     expect(only(h.eventsFor(C), 'progress:teachObserved')).toEqual({
       type: 'progress:teachObserved',
       teacherName: A_NAME,

@@ -155,6 +155,10 @@ export const WORLD_EVENT_SAMPLES = {
   },
   'progress:statUpgraded': { type: 'progress:statUpgraded' },
   'character:stats': statsEvent(makeStats()),
+  'character:spells': {
+    type: 'character:spells',
+    spells: [{ name: '회복', group: 'heal', manaCost: 2, targets: ['self', 'player'] }],
+  },
   'character:options': {
     type: 'character:options',
     wimpy: 30,

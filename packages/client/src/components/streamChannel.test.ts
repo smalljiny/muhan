@@ -43,6 +43,7 @@ const EXPECTED: Readonly<Record<Exclude<EventType, 'chat:said'>, StreamChannel>>
   'board:deleted': 'game',
   'board:observed': 'game',
   'character:stats': 'game',
+  'character:spells': 'game',
   'character:options': 'game',
   'character:optionCleared': 'game',
   'character:optionSet': 'game',

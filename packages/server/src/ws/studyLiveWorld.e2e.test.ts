@@ -346,7 +346,7 @@ function buildHarness(inventory: readonly ObjectInstance[] = defaultInventory())
 
 /**
  * 소켓을 connect→hello→ready→characterList→prompt→selectCharacter→entered→world:room→inventory:snapshot
- * →character:stats까지 왕복시킨다(형제 스위트 `enterWorld` 미러 — 배치가 발생시키는 여분 `world:room`·진입 인벤
+ * →character:spells→character:stats까지 왕복시킨다(형제 스위트 `enterWorld` 미러 — 배치가 발생시키는 여분 `world:room`·진입 인벤
  * 스냅샷 `inventory:snapshot{reason:'entry'}`·진입 스탯 스냅샷 `character:stats` 프레임을 명시 소비하고,
  * 두 스냅샷은 `inventory`·`stats`로 돌려준다).
  */
@@ -370,6 +370,7 @@ async function enterWorld(
   const entered = await reader.next() // session:entered
   const room = await reader.next() // world:room(배치 통지)
   const inventory = await reader.next() // inventory:snapshot{reason:'entry'}(진입 인벤 동기화)
+  await reader.next() // character:spells(배운 주문 목록)
   const stats = await reader.next() // character:stats(진입 스탯 스냅샷)
   return { reader, entered, room, inventory, stats }
 }
@@ -619,7 +620,7 @@ describe('학습 end-to-end (실 소켓 · 기준 템플릿 인덱스)', () => {
     expect(h.characterRepo.findById).toHaveBeenCalledTimes(2)
 
     // ── 5) 확인 — 두 번째 비법서를 연마해 그 결과 프레임의 spells로 첫 세션 학습분을 읽는다. ──
-    // `progress:studied.spells`가 주문 지식을 싣는 **유일한** 서버 이벤트라 관측 경로가 이것뿐이다
+    // `progress:studied.spells`가 주문 지식의 비트를 그대로 실으므로 이 프레임으로 관측한다
     // (라이브 레지스트리를 직접 읽으면 소켓을 관통하지 않은 관측이 된다).
     second.send(JSON.stringify({ type: 'progress:study', target: BOOK2_TEMPLATE?.name ?? '' }))
     const studied2 = await s2.reader.next()

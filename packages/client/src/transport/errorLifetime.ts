@@ -188,6 +188,8 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'chat:notice': false,
   // 재생 틱 등 조작과 무관한 경로에서도 오는 상태 동기화다. 공격 성공은 함께 오는 combat:attacked가 해제를 맡는다.
   'character:stats': false,
+  // 입장할 때와 남에게 전수받을 때도 오는 상태 동기화다. 연마 성공은 함께 오는 progress:studied가 해제를 맡는다.
+  'character:spells': false,
   // 몬스터 tick이 일으키는 라운드 결과 통지다. 자신의 조작에 대한 응답이 아니다.
   'combat:round': false,
   // 다른 플레이어의 공격 통지라 본인 조작 결과가 아니다(D9). 처치 뒤 함께 오는 world:room은 해제한다.

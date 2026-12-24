@@ -150,5 +150,8 @@
  *
  * 86 — hide-room-object: 물건 숨기기 명령 world:hideItem과 이벤트 world:itemHid·world:itemHideObserved. 판별 union
  * variant 셋 추가로 구버전이 거부한다. 병합 직전 develop 값(85) + 1이며, 앞서면 develop + 1로 다시 매긴다.
+ *
+ * 87 — known-spells-event: 배운 주문 목록 이벤트 character:spells. 판별 union variant 추가로 구버전이 거부한다. 병합
+ * 직전 develop 값(86) + 1이며, 앞서면 develop + 1로 다시 매긴다.
  */
-export const PROTOCOL_VERSION = 86
+export const PROTOCOL_VERSION = 87

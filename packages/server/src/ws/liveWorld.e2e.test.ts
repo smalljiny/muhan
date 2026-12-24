@@ -276,13 +276,14 @@ function buildHarness(): LiveWorldHarness {
 
 /**
  * 소켓을 connect→hello→ready→characterList→prompt→selectCharacter→entered→world:room→inventory:snapshot
- * →character:stats까지 왕복시킨다.
+ * →character:spells→character:stats까지 왕복시킨다.
  *
- * 라이브 월드 주입 시 배치가 entered 직후 world:room·진입 인벤 스냅샷(`reason:'entry'`)·진입 스탯 스냅샷
- * (`character:stats`)을 발생시키므로(constraint #5, #222 §3.5), 그 여분 프레임을 명시적으로 소비해 이후
- * chat/echo 단언이 어긋나지 않게 한다. 진입 프레임(session:entered 또는 session:resumed)과 뒤이은
- * world:room·inventory:snapshot·character:stats를 함께 돌려줘 호출자가 재접속(resumed) 여부와 진입 순서를
- * 단언하게 한다(헬퍼의 소비 순서가 곧 프레임 순서다).
+ * 라이브 월드 주입 시 배치가 entered 직후 world:room·진입 인벤 스냅샷(`reason:'entry'`)·배운 주문 목록
+ * (`character:spells`)·진입 스탯 스냅샷(`character:stats`)을 발생시키므로(constraint #5, #222 §3.5), 그 여분
+ * 프레임을 명시적으로 소비해 이후 chat/echo 단언이 어긋나지 않게 한다. 진입 프레임(session:entered 또는
+ * session:resumed)과 뒤이은 world:room·inventory:snapshot·character:stats를 함께 돌려줘 호출자가
+ * 재접속(resumed) 여부와 진입 순서를 단언하게 한다(헬퍼의 소비 순서가 곧 프레임 순서이고, 읽고 버리는
+ * character:spells는 돌려주지 않는다).
  */
 async function enterWorld(
   client: WebSocket,
@@ -304,6 +305,7 @@ async function enterWorld(
   const entered = await reader.next() // session:entered | session:resumed
   const room = await reader.next() // world:room(배치 통지)
   const inventory = await reader.next() // inventory:snapshot{reason:'entry'}(진입 인벤 동기화)
+  await reader.next() // character:spells(배운 주문 목록)
   const stats = await reader.next() // character:stats(진입 스탯 스냅샷)
   return { reader, entered, room, inventory, stats }
 }
@@ -380,7 +382,7 @@ describe('라이브 월드 end-to-end (실 소켓 2세션)', () => {
     expect(a.entered).toMatchObject({ type: 'session:entered', characterId: CHAR_A })
     expect(a.room).toMatchObject({ type: 'world:room', roomId: ROOM_START })
     expect(a.inventory).toEqual({ type: 'inventory:snapshot', reason: 'entry', items: [] })
-    // 진입 뷰의 마지막 프레임은 문서 값을 실은 스탯 스냅샷이다(room → inventory → stats 순서는 헬퍼 소비 순서).
+    // 진입 뷰의 마지막 프레임은 문서 값을 실은 스탯 스냅샷이다(room → inventory → spells → stats 순서는 헬퍼 소비 순서).
     expect(a.stats).toMatchObject({
       type: 'character:stats',
       hpCurrent: 42,

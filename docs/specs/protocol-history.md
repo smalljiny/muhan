@@ -4,6 +4,7 @@
 
 새 번호를 맨 위에 더한다. `85 → 86`은 프로토콜 v85를 v86으로 올린 변경이다.
 
+- 86 → 87: #507 배운 주문 목록 이벤트 `character:spells` 신설이다(`protocol/spellListEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(86) + 1이며 상세는 [`magic-progression.md`](magic-progression.md)가 소유한다.
 - 85 → 86: #206 방 바닥 물건 숨기기의 명령 `world:hideItem`과 이벤트 `world:itemHid`·`world:itemHideObserved` 신설이다(`protocol/hideItemCommands.ts`·`protocol/hideItemEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(85) + 1이며 상세는 [`movement-rooms.md`](movement-rooms.md)가 소유한다.
 - 84 → 85: #478 `info:result{action:'info'}`의 필수 `playedSeconds`와 `info:result{action:'whois'}`의 필수 `age`다(`protocol/infoSheetEvents.ts`·`protocol/infoEvents.ts`). strict 스키마에 필수 키가 생기면 구버전과 서로 읽지 못해 올렸고, 번호는 병합 직전 develop(84) + 1이며 상세는 [`info-commands.md`](info-commands.md)가 소유한다.
 - 83 → 84: #37 개인 집의 명령 `house:invite`와 이벤트 `house:inviteList`·`house:inviteChanged` 신설이다(`protocol/houseCommands.ts`·`protocol/houseEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(83) + 1이며 상세는 [`private-house.md`](private-house.md)가 소유한다.
