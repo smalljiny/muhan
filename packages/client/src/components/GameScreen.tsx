@@ -1,12 +1,16 @@
 // 진입한 뒤의 게임 화면. 페이지는 스크롤하지 않고 로그와 양옆 패널이 각자 스크롤한다.
 // - 넓은 화면: 나, 로그와 입력 영역, 방의 세 칸.
 // - 좁은 화면: 한 단이고 두 패널은 버튼으로 아래에서 연다. 요약, 출구 줄, 여는 버튼은 이때만 그린다.
+// 품목 표에서 고른 상품은 로그와 입력 영역이 함께 쓰므로 여기서 든다.
 // 폭이 바뀌어도 로그와 입력 영역은 같은 자리에 남아, 쓰던 글과 고른 탭이 사라지지 않는다.
+import { useState } from 'react'
+
 import type { GameActions } from '../useGameActions'
 import type { RoomState, WsClientSnapshot } from '../transport/wsClient'
 import { ExitRow } from './ExitRow'
 import { GameLog } from './GameLog'
 import styles from './GameScreen.module.css'
+import type { PickedProduct } from './logTable'
 import { InputArea, type CommandLineProps } from './InputArea'
 import { PanelButtons } from './PanelButtons'
 import { RoomPanel, type RoomPanelProps } from './RoomPanel'
@@ -24,10 +28,22 @@ export interface GameScreenProps {
   channelFilter: ChannelFilterState
 }
 
+/** 품목 표에서 고른 상품. 다른 방의 상점에서는 같은 부름말이 다른 물건을 부를 수 있어, 방이 바뀌면 푼다. */
+function usePickedProduct(roomId: number | null) {
+  const [picked, setPicked] = useState<PickedProduct | null>(null)
+  const [lastRoomId, setLastRoomId] = useState(roomId)
+  if (roomId !== lastRoomId) {
+    setLastRoomId(roomId)
+    setPicked(null)
+  }
+  return [picked, setPicked] as const
+}
+
 export function GameScreen({ snapshot, actions, commandLine, channelFilter }: GameScreenProps) {
   const { room, stats, inventory, events, commands, session } = snapshot
   const selfCharacterId = session.characterId
   const narrow = useNarrowViewport()
+  const [picked, setPicked] = usePickedProduct(room?.roomId ?? null)
   const { openPanel, dismiss, sheet, openerProps, counterpartProps } = usePanelSheet(narrow)
   // 닫힌 소켓과 hello 전 새 소켓 구간의 송신을 막는다.
   const disabled = snapshot.status !== 'ready'
@@ -51,6 +67,12 @@ export function GameScreen({ snapshot, actions, commandLine, channelFilter }: Ga
           commands={commands}
           hidden={channelFilter.hidden}
           selfCharacterId={selfCharacterId}
+          gold={stats?.gold ?? null}
+          onRun={commandLine.onSubmit}
+          picked={picked}
+          onPick={setPicked}
+          disabled={disabled}
+          composing={commandLine.composing}
         />
         <InputArea
           room={room}
@@ -59,6 +81,8 @@ export function GameScreen({ snapshot, actions, commandLine, channelFilter }: Ga
           actions={actions}
           commandLine={commandLine}
           channelFilter={channelFilter}
+          picked={picked}
+          onUnpick={() => setPicked(null)}
           disabled={disabled}
           // 연 패널이 이 영역을 덮으므로, 초점이 들어오면 패널을 닫아 가려진 채로 두지 않는다.
           onFocus={dismiss}

@@ -1,0 +1,176 @@
+// 로그에 표로 그리는 이벤트(품목·글 목록·글)의 내용을 만드는 순수 함수(web-client-log-tables 스펙 §3.2).
+// 표의 모양과 누르기는 그리는 쪽이 맡고, 여기서는 글과 칠 명령만 정한다.
+// - 수는 세 자리마다 쉼표를 넣는다. 글 번호는 `<번호> 읽어`로 치는 글이라 넣지 않는다.
+// - 빈 목록도 줄 없는 표로 만든다. 그때 한 줄 문구를 쓰는 일은 부르는 쪽이 가른다.
+import type { ServerEvent } from 'shared/protocol'
+
+import type { ProductCall } from '../commandLine/commandText'
+import type { LoggedEvent } from '../transport/wsClient'
+
+import { seoulDate } from './seoulDate'
+
+export type ShopListEvent = Extract<ServerEvent, { type: 'shop:list' }>
+export type BoardListingEvent = Extract<ServerEvent, { type: 'board:listing' }>
+export type BoardArticleEvent = Extract<ServerEvent, { type: 'board:article' }>
+/** 로그에 표로 그리는 이벤트. */
+export type LogTableEvent = ShopListEvent | BoardListingEvent | BoardArticleEvent
+
+type BoardEntry = BoardListingEvent['entries'][number]
+
+export interface ShopTableRow {
+  readonly name: string
+  readonly price: string
+  /** 가진 돈으로 살 수 있는지. 가진 돈을 모르면 참이다. */
+  readonly affordable: boolean
+}
+
+export interface ShopTable {
+  readonly title: string
+  /** 가진 돈. 능력치를 아직 받지 않았으면 null이다. */
+  readonly note: string | null
+  /** 받은 순서 그대로다. 이름이 같은 상품이 여럿일 수 있다. */
+  readonly rows: readonly ShopTableRow[]
+}
+
+/** 품목 표에서 고른 상품. 누를 때마다 새 객체라 같은 줄을 다시 누른 것도 가린다. */
+export interface PickedProduct extends ProductCall {
+  /** 고른 표의 번호와, 그 표의 몇째 줄인지. */
+  readonly seq: number
+  readonly index: number
+}
+
+export interface BoardListingRow {
+  readonly name: string
+  readonly meta: string
+  /** 빈 글일 수 있다. */
+  readonly author: string
+  readonly deleted: boolean
+  /** 줄을 누르면 보낼 명령. */
+  readonly command: string
+}
+
+export interface BoardListingTable {
+  readonly title: string
+  readonly note: string
+  readonly rows: readonly BoardListingRow[]
+  /** 할 일 버튼의 글이자 보낼 명령. */
+  readonly actions: readonly string[]
+}
+
+export interface BoardArticleTable {
+  readonly title: string
+  readonly note: string
+  readonly lines: readonly string[]
+  /** 할 일 버튼의 글이자 보낼 명령. */
+  readonly actions: readonly string[]
+}
+
+/** 천 단위 쉼표. 브라우저 언어와 무관하게 같은 모양으로 쓴다. */
+const NUMBER = new Intl.NumberFormat('ko-KR')
+
+const twoDigits = (value: number): string => String(value).padStart(2, '0')
+
+/** 빈 값은 구분 기호까지 뺀다. */
+const joinMeta = (...parts: readonly string[]): string =>
+  parts.filter((part) => part !== '').join(' · ')
+
+const readCommand = (number: number): string => `${number} 읽어`
+
+/** 조회가 음수면 지운 글이다(운영자에게만 온다). */
+const isDeleted = (entry: Pick<BoardEntry, 'readnum'>): boolean => entry.readnum < 0
+
+const readCountText = (entry: Pick<BoardEntry, 'readnum'>): string =>
+  isDeleted(entry) ? '삭제됨' : `조회 ${NUMBER.format(entry.readnum)}`
+
+const lineCountText = (entry: Pick<BoardEntry, 'lineCount'>): string =>
+  `${NUMBER.format(entry.lineCount)}줄`
+
+/** 번호와 제목. 제목이 비면 번호만 쓴다. */
+const numberedTitle = ({ number, title }: Pick<BoardEntry, 'number' | 'title'>): string =>
+  title === '' ? String(number) : `${number}  ${title}`
+
+/** 품목 표. gold는 지금 가진 돈이고, 능력치를 아직 받지 않았으면 null이다. */
+export function shopTable(event: ShopListEvent, gold: number | null): ShopTable {
+  return {
+    title: '상품들',
+    note: gold === null ? null : `가진 돈 ${NUMBER.format(gold)}냥`,
+    rows: event.items.map(({ name, price }) => ({
+      name,
+      price: `${NUMBER.format(price)}냥`,
+      affordable: gold === null || price <= gold,
+    })),
+  }
+}
+
+function boardListingRow(entry: BoardEntry): BoardListingRow {
+  const { month, day } = seoulDate(entry.postedAt)
+  return {
+    name: numberedTitle(entry),
+    meta: joinMeta(
+      `${twoDigits(month)}/${twoDigits(day)}`,
+      lineCountText(entry),
+      readCountText(entry),
+    ),
+    author: entry.author,
+    deleted: isDeleted(entry),
+    command: readCommand(entry.number),
+  }
+}
+
+/** 글 목록 표. */
+export function boardListingTable(event: BoardListingEvent): BoardListingTable {
+  return {
+    title: '게시판',
+    note: `글 ${NUMBER.format(event.entries.length)}개`,
+    rows: event.entries.map(boardListingRow),
+    actions: ['써'],
+  }
+}
+
+/** 글 표. nextNumber는 `nextArticleNumber`가 찾은 다음 글의 번호다. */
+export function boardArticleTable(
+  event: BoardArticleEvent,
+  nextNumber: number | null,
+): BoardArticleTable {
+  const { year, month, day, hour, minute } = seoulDate(event.postedAt)
+  return {
+    title: numberedTitle(event),
+    note: joinMeta(
+      event.author,
+      `${year}년 ${month}월 ${day}일 ${hour}시 ${minute}분`,
+      lineCountText(event),
+      readCountText(event),
+    ),
+    lines: event.lines,
+    actions: [...(nextNumber === null ? [] : [readCommand(nextNumber)]), '게시판'],
+  }
+}
+
+/** seq보다 앞서 받은 글 목록 중 가장 최근 것. */
+function latestListingBefore(
+  events: readonly LoggedEvent[],
+  seq: number,
+): BoardListingEvent | undefined {
+  for (let i = events.length - 1; i >= 0; i--) {
+    const logged = events[i]
+    if (logged !== undefined && logged.seq < seq && logged.event.type === 'board:listing') {
+      return logged.event
+    }
+  }
+  return undefined
+}
+
+/**
+ * 다음 글의 번호. 이 글(articleSeq)보다 앞서 받은 가장 최근 목록에서 이 글 아래의 지우지 않은 첫 글이다.
+ * 그 목록에 이 글이 없으면 더 앞선 목록을 보지 않고 null이다.
+ */
+export function nextArticleNumber(
+  events: readonly LoggedEvent[],
+  articleSeq: number,
+  number: number,
+): number | null {
+  const entries = latestListingBefore(events, articleSeq)?.entries ?? []
+  const index = entries.findIndex((entry) => entry.number === number)
+  if (index === -1) return null
+  return entries.slice(index + 1).find((entry) => !isDeleted(entry))?.number ?? null
+}

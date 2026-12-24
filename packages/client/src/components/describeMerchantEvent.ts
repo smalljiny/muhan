@@ -8,7 +8,7 @@
 // merchant:list(c10 selection): 머리 `{M}의 물건들:` 뒤에 행 `{n}) {이름}    {가격}냥` 또는 매진 칸
 // `{n}) 매진.`을 줄바꿈으로 잇는다. n은 매진 칸을 포함한 슬롯 순서(1부터)다. 이름 칸은 원문 `%-22s`대로
 // EUC-KR 바이트 폭 22를 채우고 넘치면 자르지 않는다. 원문 끝의 빈 줄(`print(fd,"\n")`)은 로그 행 구분이 대신한다.
-// 개행·정렬 공백은 GameLog가 이 행에 pre-wrap으로 보존한다(shop:list 선례).
+// 개행·정렬 공백은 GameLog가 이 행에 pre-wrap으로 보존한다(character:options 선례).
 // merchant:result(c10 purchase): `당신은 {m}에게 {amt}냥을 줍니다.` + `{M}이/가 "고맙습니다. 여기 {I}이/가
 // 있습니다."라고 말합니다.`
 // merchant:observed: `{M}이/가 {m}에게 {I}을/를 구입할 돈 {amt}냥을 줍니다.`(M=행위자, m=몬스터)

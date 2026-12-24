@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -6,7 +6,7 @@ import { App } from './App'
 import { driveToEntered, emit, makeFakeSocket, sentFramesOfType } from './test/appHarness.testutil'
 import type { SocketLike } from './transport/wsClient'
 
-// 명령 입력란 상점 명령 → item:shop 프레임 → 품목·결과·관찰 로그 문구 흐름(shop-commands 스펙 §3.6·T9.3).
+// 명령 입력란 상점 명령 → item:shop 프레임 → 품목 표와 결과·관찰 로그 문구 흐름(shop-commands 스펙 §3.6·T9.3).
 // App.door.test.tsx 선례를 따른다. 문구 표 전체는 describeShopEvent.test.ts가 단정한다.
 
 function renderEntered() {
@@ -35,7 +35,7 @@ function logRowCode(text: string): HTMLElement {
 const ACTOR = { characterId: 'c2', name: '무한도사' }
 
 describe('App 상점 명령', () => {
-  it('품목 입력은 item:shop{list}를 보내고, 받은 품목을 머리와 행으로 줄을 나눠 보인다', async () => {
+  it('품목 입력은 item:shop{list}를 보내고, 받은 품목을 표로 보인다', async () => {
     const { user, send, socket } = renderEntered()
 
     await user.type(commandInput(), '품목{Enter}')
@@ -43,8 +43,9 @@ describe('App 상점 명령', () => {
 
     emit(socket, { type: 'shop:list', items: [{ name: '단검', price: 30 }] })
 
-    const text = `상품들:\n   단검${' '.repeat(26)}   가격: 30`
-    expect(logRowCode(text)).toHaveStyle({ whiteSpace: 'pre-wrap' })
+    const table = screen.getByRole('region', { name: '상품들' })
+    const rows = within(table).getAllByRole('listitem')
+    expect(rows.map((row) => row.textContent)).toEqual(['단검 30냥'])
   })
 
   it('사 입력은 item:shop{buy}를 보내고, 결과를 받으면 원문 문구가 보인다', async () => {

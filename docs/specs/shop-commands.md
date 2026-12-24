@@ -36,8 +36,8 @@
 | `ws/handlers/shopObservers.ts` | server | `notifyShopObservers` — 같은 방 관찰 통지 |
 | `protocol/shopEvents.ts` | shared | `shop:list`·`shop:result`·`shop:observed` 스키마 |
 | `commandLine/interpretShopCommand.ts` | client | 입력란 문장 → `item:shop` 또는 로컬 거부 |
-| `components/describeShopEvent.ts` | client | 품목·결과·관찰 이벤트의 로그 문구 |
-| `components/GameLogRow.tsx` | client | `shop:list` 행의 줄바꿈·정렬 공백 보존 |
+| `components/describeShopEvent.ts` | client | 빈 품목·결과·관찰 이벤트의 로그 문구 |
+| `components/logTable.ts`·`components/LogTableView.tsx` | client | 품목 표의 글과 그리기 |
 
 `liveWorldWiring.ts`에는 `resolveRoomById` 전달만 더하고 조립은 `shopDeps.ts`에 둔다. `ShopHandlerDeps`는 아이템 deps의 구조적 부분집합이라 라우터를 import하지 않는다.
 
@@ -137,7 +137,7 @@
 
 원문을 따르되, 이름 뒤 조사는 원문이 고정 조사로 쓴 자리까지 [이름의 받침으로 고른다](transport-shell.md#이름-뒤-조사). 원문 안쪽 `\n` 조각은 공백 하나로 잇는다.
 
-- 품목: 머리 `상품들:` 뒤에 행 `   <이름>   가격: <price>`를 줄바꿈으로 잇는다. 이름 칸은 원문 `%-30s`대로 EUC-KR 바이트 폭(ASCII 밖 글자는 2칸) 30칸을 채우고, 넘치면 자르지 않는다. `GameLogRow`가 `shop:list` 행에 `white-space: pre-wrap`을 걸어 줄바꿈과 정렬 공백을 보존한다(`character:options`와 같은 목록).
+- 품목: 상품이 있으면 로그 안의 표로 그린다. 제목은 `상품들`, 덧붙이는 말은 `가진 돈 <n>냥`이고, 줄마다 이름과 `<price>냥`을 둔다. 값이 가진 돈보다 큰 상품은 흐리다. 줄을 누르면 부름말이 입력줄에 들어가고 `사`를 눌러 산다. 규칙과 한계는 [`transport-shell.md`](transport-shell.md#로그-안의-표)에 있다. 상품이 없으면 원문의 머리 `상품들:` 한 줄이다.
 - 사: "당신은 {I}을/를 샀습니다"(원문에 마침표가 없다)
 - 팔아: "제가 {I}을/를 사죠." + (lucky면 "오늘은 기분이 좋으니 두배로 드리죠.") + "전당포주인이 당신에게 {n}냥을 줍니다."
 - 가치·가격: "상점주인이 \"{I}이라면/라면 {n}냥  정도는 드릴 수  있어요.\"라고 말합니다."(두 칸 공백은 원문) / "상점주인이 \"{I}을/를 수리하는데 {n}냥이 듭니다.\"라고 말합니다."

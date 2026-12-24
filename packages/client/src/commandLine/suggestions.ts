@@ -3,7 +3,7 @@
 
 import type { InventoryState } from '../transport/inventoryState.js'
 import type { RoomState } from '../transport/wsClient.js'
-import { callableExitText, setWimpyCommandText } from './commandText.js'
+import { callableExitText, setWimpyCommandText, type ProductCall } from './commandText.js'
 import { interpretCommandLine } from './interpretCommandLine.js'
 import { ORACLE_VERB_TABLE } from './oracleVerbTable.js'
 import {
@@ -163,6 +163,11 @@ function forNames(
     items: [...(go === null ? [] : [run('가', go)]), ...nameButtons(matched, MATCHED_NAME_LIMIT)],
     hint: null,
   }
+}
+
+/** 품목 표에서 고른 상품의 추천. 상점의 상품임이 분명하므로 이름이 같은 다른 대상의 동작은 보이지 않는다. */
+export function productSuggestions({ buyText }: Pick<ProductCall, 'buyText'>): Suggestions {
+  return { items: [run('사', buyText)], hint: null }
 }
 
 export function suggestionsFor({ text, ...sources }: SuggestionInput): Suggestions {

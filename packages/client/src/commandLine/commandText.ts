@@ -1,5 +1,6 @@
 // 버튼과 폼으로 한 일을 다시 칠 수 있는 명령 글로 적는다(web-client-command-log 스펙 §3.3). 버튼과 폼은 이 글을
 // 로그에만 쓰고 프레임은 id로 지목한다. 추천 버튼은 이 글을 그대로 보낸다(web-client-suggestions 스펙 §3.1).
+//   품목 표에서 고른 상품의 `사`도 그렇다(web-client-log-tables 스펙 §3.3).
 // - 대상은 이름의 첫 단어와 번호로 적는다. 입력줄은 공백에서 인자를 나누고 서버는 이름의 앞부분이 맞는 대상을
 //   차례로 센다(matchTarget).
 // - 그렇게 부를 수 있는지는 만든 글을 입력줄 해석기로 풀어 본다. 규칙을 여기 따로 두면 해석기와 어긋난다.
@@ -23,6 +24,7 @@ const COMMAND_TYPES = {
   따라: 'group:follow',
   가: 'world:go',
   주문: 'progress:cast',
+  사: 'item:shop',
 } as const satisfies Readonly<Record<string, ClientCommand['type']>>
 
 export type CallableVerb = keyof typeof COMMAND_TYPES
@@ -56,6 +58,8 @@ export function callsTarget(
   if (result.kind !== 'command' || result.command.type !== COMMAND_TYPES[verb]) return false
   // info:query는 상태, 비교 같은 다른 동사도 쓴다.
   if (result.command.type === 'info:query' && result.command.action !== 'look') return false
+  // item:shop은 품목, 팔아 같은 다른 동사도 쓴다.
+  if (result.command.type === 'item:shop' && result.command.action !== 'buy') return false
   const fields: Readonly<Record<string, unknown>> = result.command
   const [name, number] =
     verb === '가' ? [fields.exit, fields.exitOrdinal] : [fields.target, fields.ordinal]
@@ -103,6 +107,20 @@ export function callableTargetText(
   const { word, ordinal } = called
   const text = lineOf(verb, numbered(word, ordinal), spell)
   return callsTarget(text, verb, word, ordinal) ? text : null
+}
+
+/** 품목의 상품을 부르는 말과 사는 글. */
+export interface ProductCall {
+  readonly callWord: string
+  /** `<부름말> 사`. */
+  readonly buyText: string
+}
+
+/** 품목에서 고른 상품을 부르고 사는 글. 그 글로 살 수 없는 이름이거나 목록에 없는 자리면 null이다. */
+export function productCall(names: readonly string[], index: number): ProductCall | null {
+  const callWord = callWordOf(names, index)
+  const buyText = callableTargetText('사', names, index)
+  return callWord === null || buyText === null ? null : { callWord, buyText }
 }
 
 /** 부를 수 있으면 그 글, 아니면 이름 전체를 그대로 적은 글. 목록에 없는 자리면 null이다. */

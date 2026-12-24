@@ -1,0 +1,161 @@
+/* 로그 안의 표. 넓은 화면에서는 줄마다 이름, 보조, 값의 칸이 세로로 맞고, 좁은 화면에서는 이름 아래로 접힌다. */
+.table {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 16px;
+  padding: 7px 14px;
+  background: var(--color-button);
+}
+
+/* 번호와 제목 사이의 공백 두 칸을 지킨다. */
+.title,
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  word-break: keep-all;
+}
+
+.title {
+  font-weight: 700;
+}
+
+.note {
+  min-width: 0;
+  margin-left: auto;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+.rows {
+  display: grid;
+  column-gap: 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.shop {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.listing {
+  /* 긴 올린이가 제목의 칸을 차지하지 않게 한다. */
+  grid-template-columns: minmax(0, 1fr) auto fit-content(30%);
+}
+
+/* 줄마다 목록의 칸을 이어받아, 글자 길이가 달라도 칸이 맞는다. */
+.item,
+.row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.item + .item {
+  border-top: 1px solid var(--color-rule);
+}
+
+/* 줄 전체가 버튼이라 버튼의 기본 모양을 지운다. 못 쓰는 상태의 모양은 base.css가 더 강해 남는다. */
+.row {
+  align-content: center;
+  align-items: baseline;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  min-height: var(--size-table-row-height);
+  padding: 6px 14px;
+}
+
+/* 입력줄에 부름말을 채운 상품. */
+.row[aria-pressed='true']:enabled {
+  background: var(--color-selected);
+}
+
+.name {
+  color: var(--color-text-heading);
+}
+
+.meta {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.author {
+  min-width: 0;
+  color: var(--color-chat-text);
+  overflow-wrap: anywhere;
+}
+
+.price {
+  color: var(--color-action);
+  text-align: right;
+}
+
+/* 살 수 없는 상품과 지운 글. */
+.faded > * {
+  color: var(--color-text-muted);
+}
+
+.row:disabled > * {
+  color: inherit;
+}
+
+.body {
+  padding: 10px 14px;
+  line-height: var(--line-height-prose);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  word-break: keep-all;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-button-gap);
+  padding: 8px 14px;
+  border-top: 1px solid var(--color-rule);
+}
+
+.action {
+  color: var(--color-action);
+}
+
+/* 표와 스크롤 칸의 가장자리가 바깥선을 자르지 않게 안쪽에 그린다. */
+.row:focus-visible,
+.action:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (max-width: 1080px) {
+  .rows,
+  .item {
+    display: block;
+  }
+
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 16px;
+    width: 100%;
+    min-height: var(--size-button-height-mobile);
+  }
+
+  .name {
+    flex: 1 0 100%;
+  }
+
+  .meta,
+  .price {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}

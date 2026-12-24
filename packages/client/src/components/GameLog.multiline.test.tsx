@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { ServerEvent } from 'shared'
 
+import { SERVER_EVENT_SAMPLES } from '../test/serverEventSamples.testutil'
 import type { LoggedEvent } from '../transport/wsClient'
 import { GameLog } from './GameLog'
 
@@ -151,10 +152,10 @@ describe('GameLog info:result rows', () => {
     expect(code.textContent).toBe('== 이름 없는 곳 ==\n\n[ 출구 : 없음  ]\n노동자')
   })
 
-  it('keeps shop:list pre-wrap and leaves other rows without a health tier class, style, or white-space', () => {
+  it('keeps merchant:list pre-wrap and leaves other rows without a health tier class, style, or white-space', () => {
     const events: ServerEvent[] = [
       statusEvent,
-      { type: 'shop:list', items: [{ name: '단검', price: 30 }] },
+      SERVER_EVENT_SAMPLES['merchant:list'],
       { type: 'debug:echo:result', text: '퐁' },
     ]
     render(<GameLog events={logged(events)} />)

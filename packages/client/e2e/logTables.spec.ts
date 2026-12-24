@@ -1,0 +1,145 @@
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { PROTOCOL_VERSION, type ServerEvent } from 'shared/protocol'
+
+import { makeItemView, inventorySnapshotEvent } from '../src/test/inventoryFixtures.testutil'
+import { makeRoom, roomEvent } from '../src/test/roomFixtures.testutil'
+import { makeStats, statsEvent } from '../src/test/statsFixtures.testutil'
+
+// 로그 안의 표의 배치 e2e — jsdom에는 레이아웃이 없어 단위 테스트가 볼 수 없는 것(긴 글이 넘치는지, 줄의 높이)을 본다.
+// 상점과 게시판이 있는 방까지 걸어가지 않도록 게임 소켓을 가짜 서버로 바꾼다. 그래서 다른 스펙과 달리 compose 스택과
+// dev 로그인이 없어도 된다.
+
+/** 휴대폰과, 두 패널이 함께 보이는 가장 좁은 쪽의 넓은 배치. */
+const PHONE = { width: 390, height: 844 }
+const NARROW_DESKTOP = { width: 1100, height: 800 }
+const MIN_TOUCH_HEIGHT = 44
+
+// 와이어가 받는 가장 긴 글이다. 올린이는 40자, 제목은 40바이트, 본문 한 줄은 255바이트고 한글은 한 자가 2바이트다.
+const LONG_NAME = '가'.repeat(40)
+const LONG_TITLE = '나'.repeat(20)
+const POSTED_AT = Date.UTC(2026, 11, 24, 0, 5)
+
+const longEntry = {
+  number: 12,
+  author: LONG_NAME,
+  postedAt: POSTED_AT,
+  lineCount: 100,
+  readnum: 12480,
+  title: LONG_TITLE,
+}
+
+const TABLES: readonly ServerEvent[] = [
+  {
+    type: 'shop:list',
+    items: [
+      { name: '단검', price: 30 },
+      { name: '긴 칼', price: 40 },
+      { name: '긴 창', price: 1_234_567_890 },
+      { name: `${LONG_NAME}${LONG_NAME}`, price: 1_234_567_890 },
+    ],
+  },
+  {
+    type: 'board:listing',
+    entries: [
+      longEntry,
+      { ...longEntry, number: 11, author: '철수', title: '인사', readnum: -1 },
+      { ...longEntry, number: 10, author: 'W'.repeat(40), title: 'W'.repeat(40) },
+    ],
+  },
+  { type: 'board:article', ...longEntry, lines: ['다'.repeat(127), 'W'.repeat(255), '짧은 줄'] },
+]
+
+const ENTRY: readonly ServerEvent[] = [
+  { type: 'session:entered', characterId: 'c1' },
+  roomEvent(makeRoom()),
+  statsEvent(makeStats({ gold: 50 })),
+  inventorySnapshotEvent('entry', [makeItemView()]),
+  ...TABLES,
+]
+
+/** 게임 소켓에 붙어 진입과 세 표를 보내는 가짜 서버. 클라이언트가 보낸 프레임을 모아 돌려준다. */
+async function serveTables(page: Page): Promise<readonly unknown[]> {
+  const frames: unknown[] = []
+  await page.routeWebSocket('**/game', (socket) => {
+    socket.onMessage((data) => frames.push(JSON.parse(String(data))))
+    const hello: ServerEvent = { type: 'system:hello', protocolVersion: PROTOCOL_VERSION }
+    for (const event of [hello, ...ENTRY]) socket.send(JSON.stringify(event))
+  })
+  return frames
+}
+
+const gameLog = (page: Page) => page.getByRole('log', { name: '기록' })
+const tables = (page: Page) => gameLog(page).getByRole('region')
+
+/** 요소마다 안의 내용이 제 폭을 넘은 만큼. */
+function overflowOf(elements: Locator): Promise<number[]> {
+  return elements.evaluateAll((all) => all.map((it) => it.scrollWidth - it.clientWidth))
+}
+
+/** 표 안의 요소가 표의 오른쪽 끝을 넘은 만큼. 넘친 것을 잘라 내는 요소가 있어도 잡는다. */
+function escapeOf(elements: Locator): Promise<number[]> {
+  return elements.evaluateAll((all) =>
+    all.map((table) => {
+      const { right } = table.getBoundingClientRect()
+      return Math.max(
+        ...[...table.querySelectorAll('*')].map((it) => it.getBoundingClientRect().right - right),
+      )
+    }),
+  )
+}
+
+for (const [name, viewport] of [
+  ['좁은 화면', PHONE],
+  ['넓은 배치의 좁은 쪽', NARROW_DESKTOP],
+] as const) {
+  test(`${name}: 띄어쓰기 없는 긴 글이 있어도 표가 가로로 넘치지 않는다`, async ({ page }) => {
+    await serveTables(page)
+    await page.setViewportSize(viewport)
+    await page.goto('/')
+    await expect(tables(page)).toHaveCount(3)
+    await page.evaluate(() => document.fonts.ready)
+
+    expect(await overflowOf(gameLog(page))).toEqual([0])
+    expect(await overflowOf(tables(page))).toEqual([0, 0, 0])
+    for (const escaped of await escapeOf(tables(page))) expect(escaped).toBeLessThanOrEqual(0)
+    expect(await overflowOf(page.locator('html'))).toEqual([0])
+  })
+}
+
+test('좁은 화면: 줄과 할 일 버튼이 손가락으로 누를 만큼 높다', async ({ page }) => {
+  await serveTables(page)
+  await page.setViewportSize(PHONE)
+  await page.goto('/')
+  await expect(tables(page)).toHaveCount(3)
+
+  const heights = await tables(page)
+    .getByRole('button')
+    .evaluateAll((all) => all.map((it) => it.getBoundingClientRect().height))
+
+  // 상품 4줄, 글 3줄과 `써`, 다음 글과 `게시판`이다. 지운 11번은 건너뛰어 다음 글은 10번이다.
+  expect(heights).toHaveLength(10)
+  expect(Math.min(...heights)).toBeGreaterThanOrEqual(MIN_TOUCH_HEIGHT)
+})
+
+test('좁은 화면: 품목의 줄을 누르고 `사`를 누르면 그 상품을 산다', async ({ page }) => {
+  const frames = await serveTables(page)
+  await page.setViewportSize(PHONE)
+  await page.goto('/')
+  const input = page.getByRole('textbox', { name: '명령' })
+  const row = gameLog(page).getByRole('button', { name: /^긴 창 / })
+
+  await row.click()
+  await expect(input).toHaveValue('긴 2 ')
+  await expect(input).toBeFocused()
+  await expect(row).toHaveAttribute('aria-pressed', 'true')
+
+  await page
+    .getByRole('group', { name: '이어 쓸 말' })
+    .getByRole('button', { name: '사', exact: true })
+    .click()
+
+  await expect(input).toHaveValue('')
+  await expect
+    .poll(() => frames)
+    .toContainEqual({ type: 'item:shop', action: 'buy', target: '긴', ordinal: 2 })
+})

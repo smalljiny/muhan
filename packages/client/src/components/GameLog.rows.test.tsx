@@ -242,8 +242,11 @@ describe('GameLog rendering', () => {
 })
 
 describe('GameLog 분류 이름과 문장', () => {
-  // 방은 띠라서 분류 이름이 없다.
-  const LINE_TYPES = SERVER_EVENT_TYPES.filter((type) => type !== 'world:room')
+  // 방은 띠, 품목과 글은 표라서 분류 이름이 없다.
+  const TABLE_TYPES = ['shop:list', 'board:article'] as const
+  const LINE_TYPES = SERVER_EVENT_TYPES.filter(
+    (type) => type !== 'world:room' && !TABLE_TYPES.some((table) => table === type),
+  )
 
   it.each<[string, ServerEvent, string]>([
     ['처치', { ...ATTACKED, died: true }, 'kill'],
@@ -285,6 +288,15 @@ describe('GameLog 분류 이름과 문장', () => {
       expect(item.firstElementChild?.textContent).not.toBe('')
       expect(item).not.toHaveTextContent(type === 'error' ? /\berror\b/ : type)
     }
+  })
+
+  it.each(TABLE_TYPES)('%s 표본은 표이고 JSON이나 타입 이름을 보이지 않는다', (type) => {
+    render(<GameLog events={logged([SERVER_EVENT_SAMPLES[type]])} selfCharacterId="c1" />)
+
+    const table = within(gameLog()).getByRole('region')
+    expect(table.closest('li')).toHaveAttribute('data-event-type', type)
+    expect(table.textContent).not.toMatch(/[{}]/)
+    expect(gameLog()).not.toHaveTextContent(type)
   })
 })
 

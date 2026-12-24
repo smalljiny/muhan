@@ -35,6 +35,7 @@ function shapes(
   return gameLogItems(events, view(overrides), commands).map((item) => {
     if (item.kind === 'line') return `${item.seq}:줄`
     if (item.kind === 'command') return `${item.seq}:> ${item.text}`
+    if (item.kind === 'table') return `${item.seq}:표`
     return `${item.seq}:${item.current ? '지금 띠' : '지난 띠'}`
   })
 }
@@ -124,10 +125,13 @@ describe('gameLogItems 탭과 채널', () => {
     expect(shapes(dark, { tab: 'chat' })).toEqual([])
   })
 
-  it('방이 아닌 모든 타입은 전체 탭에서 한 줄이다', () => {
+  it('방이 아닌 모든 타입은 전체 탭에서 한 줄이나 표 하나다', () => {
+    const tables: readonly ServerEvent['type'][] = ['shop:list', 'board:article']
     const others = SERVER_EVENT_TYPES.filter((type) => type !== 'world:room')
     const all = logged(others.map((type) => S[type]))
-    expect(shapes(all)).toEqual(all.map(({ seq }) => `${seq}:줄`))
+    expect(shapes(all)).toEqual(
+      all.map(({ seq, event }) => `${seq}:${tables.includes(event.type) ? '표' : '줄'}`),
+    )
   })
 })
 

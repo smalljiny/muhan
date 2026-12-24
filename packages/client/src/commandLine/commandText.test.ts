@@ -10,6 +10,7 @@ import {
   castCommandText,
   exitCommandText,
   PLAIN_COMMAND_TEXT,
+  productCall,
   setWimpyCommandText,
   targetCommandText,
   type TargetVerb,
@@ -119,6 +120,16 @@ describe('callableTargetText: 봐와 따라', () => {
 })
 
 describe('callsTarget', () => {
+  it('사는 같은 item:shop이라도 뜻이 다른 팔아를 인정하지 않는다', () => {
+    expect(commandOf('단검 팔아')).toStrictEqual({
+      type: 'item:shop',
+      action: 'sell',
+      target: '단검',
+    })
+    expect(callsTarget('단검 사', '사', '단검', 1)).toBe(true)
+    expect(callsTarget('단검 팔아', '사', '단검', 1)).toBe(false)
+  })
+
   it('봐는 같은 info:query라도 뜻이 다른 상태를 인정하지 않는다', () => {
     expect(commandOf('거미 상태')).toStrictEqual({
       type: 'info:query',
@@ -127,6 +138,42 @@ describe('callsTarget', () => {
     })
     expect(callsTarget('거미 봐', '봐', '거미', 1)).toBe(true)
     expect(callsTarget('거미 상태', '봐', '거미', 1)).toBe(false)
+  })
+})
+
+// 품목 표의 줄(web-client-log-tables 스펙 §3.3).
+describe('productCall', () => {
+  const names = ['단검', '단검집', '긴 칼', '긴 창']
+
+  it.each<[number, string, string, ClientCommand]>([
+    [0, '단검', '단검 사', { type: 'item:shop', action: 'buy', target: '단검' }],
+    // 앞의 `단검`과 겹치지 않게 제 이름으로 부른다.
+    [1, '단검집', '단검집 사', { type: 'item:shop', action: 'buy', target: '단검집' }],
+    [2, '긴', '긴 사', { type: 'item:shop', action: 'buy', target: '긴' }],
+    [3, '긴 2', '긴 2 사', { type: 'item:shop', action: 'buy', target: '긴', ordinal: 2 }],
+  ])('%i번째 상품은 %s', (index, callWord, buyText, command) => {
+    expect(productCall(names, index)).toStrictEqual({ callWord, buyText })
+    expect(commandOf(buyText)).toStrictEqual(command)
+  })
+
+  it('이름이 같은 상품과, 이름이 더 긴 앞의 상품을 센다', () => {
+    expect(productCall(['단검집', '단검', '단검'], 1)?.buyText).toBe('단검 2 사')
+    expect(productCall(['단검집', '단검', '단검'], 2)?.buyText).toBe('단검 3 사')
+  })
+
+  it.each(['30 백금 조각들', '!표식', 'Old 검', `${'가'.repeat(33)} 검`, ' ', ''])(
+    '부를 수 없는 이름 %j은(는) null이다',
+    (name) => {
+      expect(productCall([name], 0)).toBeNull()
+    },
+  )
+
+  it('번호 99까지 부르고, 목록에 없는 자리는 null이다', () => {
+    const daggers = Array.from({ length: 100 }, () => '단검')
+    expect(productCall(daggers, 98)?.buyText).toBe('단검 99 사')
+    expect(productCall(daggers, 99)).toBeNull()
+    expect(productCall(names, -1)).toBeNull()
+    expect(productCall(names, 4)).toBeNull()
   })
 })
 

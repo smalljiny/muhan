@@ -3,16 +3,17 @@ import type { ServerEvent } from 'shared'
 
 import { describeEvent } from './describeEvent'
 import { describeShopEvent } from './describeShopEvent'
+import { shopTable, type ShopListEvent } from './logTable'
 
 // 상점 품목·결과·관찰 이벤트의 로그 문구 표(shop-commands 스펙 §3.6·플랜 P2·T9.3). 원문 줄 번호는
 // legacy/muhan/src/command7.c(c7)·command8.c(c8)다. 원문의 안쪽 `\n` 조각은 공백 하나로 잇고(oracleText 공통
-// 규칙), 이름 뒤 조사는 받침으로 고른다. 품목만 머리와 행을 줄바꿈으로 나눈다(character:options 선례).
+// 규칙), 이름 뒤 조사는 받침으로 고른다. 상품이 있는 품목은 문구 대신 표(logTable)로 그린다.
 
 const ACTOR = { characterId: 'c2', name: '무한도사' }
 
 describe('describeShopEvent 품목(shop:list)', () => {
-  it('c7:153·156 머리 `상품들:` 뒤에 행마다 `   <이름 30칸>   가격: <값>`을 줄바꿈으로 잇는다', () => {
-    const event: ServerEvent = {
+  it('c7:153·156 상품이 있으면 문구 없이 표의 제목과 이름·값 줄로 싣는다', () => {
+    const event: ShopListEvent = {
       type: 'shop:list',
       items: [
         { name: 'long sword', price: 120 },
@@ -20,21 +21,21 @@ describe('describeShopEvent 품목(shop:list)', () => {
       ],
     }
 
-    expect(describeShopEvent(event)).toBe(
-      [
-        '상품들:',
-        `   ${'long sword'.padEnd(30)}   가격: 120`,
-        // 원문 %-30s는 EUC-KR 바이트로 채운다 — 한글 한 자가 2칸이라 `단검`은 4칸을 차지한다.
-        `   단검${' '.repeat(26)}   가격: 30`,
-      ].join('\n'),
-    )
+    expect(describeShopEvent(event)).toBeNull()
+    const { title, rows } = shopTable(event, null)
+    expect(title).toBe('상품들')
+    expect(rows.map(({ name, price }) => [name, price])).toEqual([
+      ['long sword', '120냥'],
+      ['단검', '30냥'],
+    ])
   })
 
-  it('30칸을 넘는 이름은 자르지 않고 그대로 싣는다(원문 %-30s)', () => {
+  it('원문의 30칸을 넘는 이름도 자르지 않고 그대로 싣는다(원문 %-30s)', () => {
     const name = '가'.repeat(16)
-    const event: ServerEvent = { type: 'shop:list', items: [{ name, price: 1 }] }
+    const event: ShopListEvent = { type: 'shop:list', items: [{ name, price: 1 }] }
 
-    expect(describeShopEvent(event)).toBe(`상품들:\n   ${name}   가격: 1`)
+    expect(describeShopEvent(event)).toBeNull()
+    expect(shopTable(event, null).rows[0]?.name).toBe(name)
   })
 
   it('재고가 비면 머리 한 줄만 보인다', () => {
@@ -167,6 +168,7 @@ describe('describeEvent 상점 위임', () => {
     { type: 'shop:result', action: 'buy', item: '단검', amount: 30 },
     { type: 'shop:observed', action: 'buy', actor: ACTOR, item: '단검' },
     { type: 'shop:list', items: [] },
+    { type: 'shop:list', items: [{ name: '단검', price: 30 }] },
   ])('$type은 describeShopEvent 문구로 그린다', (event) => {
     expect(describeEvent(event)).toBe(describeShopEvent(event))
   })
