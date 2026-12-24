@@ -67,23 +67,24 @@ pnpm --filter client exec playwright test logTables composeBox chatLine suggesti
 
 ## Story List
 
-### [ ] Story 1: 연타 중에 바뀐 대상에게 주문을 보내지 않는다
+### [x] Story 1: 연타 중에 바뀐 대상에게 주문을 보내지 않는다
 
 - **Type**: tdd
 - **Goal**: 스펙 §3.1의 규칙대로 거른다(G1).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for presses right after the targets change
-  - [ ] T1.2 — Drop a cast press that lands on a newly moved target
+  - [x] T1.1 — Write failing tests for presses right after the targets change
+  - [x] T1.2 — Drop a cast press that lands on a newly moved target
 - **Completion Criteria**:
-  - [ ] P-V 여섯 명령이 모두 exit 0
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 가짜 시계로 다음마다 단언이 있다: 누르던 몬스터가 떠난 직후 그 자리로 온 사람을 `detail` 1로 누름(안 나감), 막힌 채 700ms보다 짧은 간격으로 계속 두드려 줄이 바뀐 지 700ms가 지남(안 나감), 700ms를 쉬고 누름(나감), 700ms의 경계 양쪽
-  - [ ] 앞의 다른 몬스터가 떠나 줄이 당겨져도 누르던 대상을 다시 누르면 나간다는 단언이 있다
-  - [ ] 줄이 바뀌지 않았으면 다른 대상을 곧바로 눌러도 나간다는 단언, 줄이 바뀐 뒤 누르던 대상에게 보내고 나면 다른 대상도 곧바로 나간다는 단언과, 연타 중이 아니면 줄이 바뀐 직후의 첫 누름도 나간다는 단언이 있다
-  - [ ] 키보드로 누른 때에도 같은 규칙이 든다는 단언이 있다
-  - [ ] 이어 누른 클릭(`detail` 2 이상)과 Enter 유지로 막은 누름도 마지막 누름의 시각을 새로 고친다는 단언이 있다
-  - [ ] 이름표만 바뀐 것은 줄이 바뀐 것으로 세지 않는다는 단언이 있다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 여섯 명령이 모두 exit 0
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 가짜 시계로 다음마다 단언이 있다: 누르던 몬스터가 떠난 직후 그 자리로 온 사람을 `detail` 1로 누름(안 나감), 막힌 채 700ms보다 짧은 간격으로 계속 두드려 줄이 바뀐 지 700ms가 지남(안 나감), 700ms를 쉬고 누름(나감), 700ms의 경계 양쪽
+  - [x] 앞의 다른 몬스터가 떠나 줄이 당겨져도 누르던 대상을 다시 누르면 나간다는 단언이 있다
+  - [x] 줄이 바뀌지 않았으면 다른 대상을 곧바로 눌러도 나간다는 단언, 줄이 바뀐 뒤 누르던 대상에게 보내고 나면 다른 대상도 곧바로 나간다는 단언과, 연타 중이 아니면 줄이 바뀐 직후의 첫 누름도 나간다는 단언이 있다
+  - [x] 키보드로 누른 때에도 같은 규칙이 든다는 단언이 있다
+  - [x] 이어 누른 클릭(`detail` 2 이상)과 Enter 유지로 막은 누름도 마지막 누름의 시각을 새로 고친다는 단언이 있다
+  - [x] 이름표만 바뀐 것은 줄이 바뀐 것으로 세지 않는다는 단언이 있다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: f5e4448b2082022b958f883fa5338dedf9bfd7ec
 - **Commit**: `fix(client): 연타 중에 바뀐 대상에게 주문을 보내지 않는다`
   ```
   Refs #459
