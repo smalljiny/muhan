@@ -28,6 +28,10 @@ export default defineConfig({
         replacement: fileURLToPath(new URL('../shared/src/naming/index.ts', import.meta.url)),
       },
       {
+        find: /^shared\/progression$/,
+        replacement: fileURLToPath(new URL('../shared/src/progression/index.ts', import.meta.url)),
+      },
+      {
         find: /^shared$/,
         replacement: fileURLToPath(new URL('../shared/src/index.ts', import.meta.url)),
       },

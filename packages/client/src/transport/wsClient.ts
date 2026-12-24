@@ -16,7 +16,7 @@
 // 본인 설정(options)과 설정 목록을 로그에 그리는 방법은 이벤트를 기록할 때 함께 정한다(optionsState.ts).
 // 배운 주문(knownSpells)도 이벤트를 기록할 때 함께 바꾼다(knownSpellsState.ts).
 // 줄임말 표(aliases)는 진입·재개 때 비운 뒤 alias:list{sync}로 다시 받고, alias:table마다 통째로 교체된다.
-// 명령 기록(commands)은 logCommand가 적은 내 명령과 logNotice가 적은 클라이언트의 알림이다. 보내지 않고 로그에만 남기며, 이벤트와 같은 번호를 이어 써 순서를 잇는다.
+// 명령 기록(commands)은 logCommand가 적은 내 명령, logNotice가 적은 클라이언트의 알림, logTip이 적은 처음 생긴 일의 안내다. 보내지 않고 로그에만 남기며, 이벤트와 같은 번호를 이어 써 순서를 잇는다.
 // 로그 상한: events와 commands는 seq를 매긴 최근 EVENT_LOG_LIMIT건씩, errors는 최근 TRANSPORT_ERROR_LIMIT건만 유지한다.
 
 import {
@@ -71,14 +71,19 @@ export interface LoggedEvent {
   readonly optionsDisplay?: OptionsDisplay
 }
 
+/** 처음 생긴 일의 안내의 종류. 글과 함께 보일 탭은 components/firstTimeTips.ts가 정한다. */
+export type TipKind = 'fight' | 'tell' | 'mail' | 'item' | 'train'
+
 /**
- * 로그에 남긴 내 명령이나 클라이언트의 알림. seq는 LoggedEvent와 같은 번호를 이어 써서 번호 순서가 곧 로그의 순서다.
+ * 로그에 남긴 내 명령, 클라이언트의 알림이나 안내. seq는 LoggedEvent와 같은 번호를 이어 써서 번호 순서가 곧 로그의 순서다.
  */
 export interface LoggedCommand {
   readonly seq: number
   readonly text: string
   /** 친 명령이 아니라 클라이언트가 더한 알림이면 참이다. */
   readonly notice?: true
+  /** 처음 생긴 일의 안내면 그 종류다. */
+  readonly tip?: TipKind
 }
 
 /** 연결 라이프사이클 상태. ready = echo 가능(session:entered/resumed 도달). */
@@ -165,7 +170,7 @@ export interface WsClientSnapshot {
    */
   events: readonly LoggedEvent[]
   /**
-   * logCommand와 logNotice로 적은 최근 EVENT_LOG_LIMIT건(적은 순서). events가 상한에 차서 앞이 빠지면 남은 첫 이벤트보다
+   * logCommand, logNotice, logTip으로 적은 최근 EVENT_LOG_LIMIT건(적은 순서). events가 상한에 차서 앞이 빠지면 남은 첫 이벤트보다
    * 앞선 명령도 빠진다. 결과 없는 명령이 로그 앞에 몰리지 않게 한다. events처럼 재연결로 비우지 않는다.
    */
   commands: readonly LoggedCommand[]
@@ -379,6 +384,11 @@ export class WsClient {
   /** 서버를 거치지 않고 끝난 일을 로그에 알림으로 남긴다. 명령과 같은 순서와 상한을 따른다. */
   logNotice(text: string): void {
     this.appendCommand({ seq: this.nextSeq++, text, notice: true })
+  }
+
+  /** 처음 생긴 일의 안내를 로그에 남긴다. 명령과 같은 순서와 상한을 따른다. */
+  logTip(kind: TipKind, text: string): void {
+    this.appendCommand({ seq: this.nextSeq++, text, tip: kind })
   }
 
   private appendCommand(logged: LoggedCommand): void {
