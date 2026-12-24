@@ -296,6 +296,39 @@ describe('버튼에 초점이 갈 때', () => {
     expect(scrollIntoView.mock.contexts).toEqual([look])
   })
 
+  it('넘치지 않은 줄의 버튼은 밀지 않는다', () => {
+    layout.scrollWidth = 100
+
+    focusLook(true)
+
+    expect(scrollIntoView).not.toHaveBeenCalled()
+  })
+
+  it('넘치던 줄이 넓어졌으면 표시를 고치기 전이어도 밀지 않는다', () => {
+    const { bar } = renderBar()
+    const look = screen.getByRole('button', { name: '봐' })
+    vi.spyOn(look, 'matches').mockReturnValue(true)
+    layout.clientWidth = 300
+    expect(bar).toHaveAttribute('data-fade', 'end')
+
+    act(() => look.focus())
+
+    expect(scrollIntoView).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['넘친', 300],
+    ['넘치지 않은', 100],
+  ])('%s 줄 자체에 초점이 가면 밀지 않는다', (_name, scrollWidth) => {
+    layout.scrollWidth = scrollWidth
+    const { bar } = renderBar()
+    vi.spyOn(bar, 'matches').mockReturnValue(true)
+
+    fireEvent.focusIn(bar)
+
+    expect(scrollIntoView).not.toHaveBeenCalled()
+  })
+
   it('마우스나 손가락으로 눌렀으면 누르는 버튼을 움직이지 않는다', () => {
     focusLook(false)
 

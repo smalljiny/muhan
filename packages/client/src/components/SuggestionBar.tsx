@@ -30,12 +30,12 @@ export interface SuggestionBarProps {
   idle: boolean
   /** 주문 서랍을 여닫는 버튼. null이면 그리지 않는다. */
   spellToggle: SpellToggle | null
-  /** 입력줄을 이 글로 바꾼다. */
-  onFill: (text: string) => void
+  /** 입력줄을 이 글로 바꾼다. at은 처리한 때가 아니라 누른 때(이벤트의 timeStamp)이고, 아래의 둘도 같다. */
+  onFill: (text: string, at: number) => void
   /** 이 글을 친 것처럼 보낸다. byPointer는 키보드가 아니라 마우스나 손가락으로 눌렀는지다. */
-  onRun: (text: string, byPointer: boolean) => void
+  onRun: (text: string, byPointer: boolean, at: number) => void
   /** 이 대상에게 주문을 건다. 입력줄과 초점은 그대로 둔다. */
-  onCast: (spell: string, target: CastTarget) => void
+  onCast: (spell: string, target: CastTarget, at: number) => void
   onFlee: () => void
   onHide: () => void
   onTrain: () => void
@@ -173,14 +173,14 @@ function useSuggestionPress(
     const key = keyOf(suggestion)
     const repeated = isRepeatedClick(event)
     if (!repeated) lastPressed.current = key
-    if (suggestion.kind === 'fill') onFill(suggestion.text)
+    if (suggestion.kind === 'fill') onFill(suggestion.text, event.timeStamp)
     else if (suggestion.kind === 'cast') {
       // 화면이 밀려 늦게 처리되어도 누른 간격이 그대로이게 이벤트의 시각을 쓴다.
       const pressed = guard.notePress(key, event.timeStamp)
       if (lastPressed.current === key && guard.admit(key, pressed)) {
-        onCast(suggestion.spell, suggestion.target)
+        onCast(suggestion.spell, suggestion.target, event.timeStamp)
       }
-    } else if (!repeated) onRun(suggestion.text, isPointerClick(event))
+    } else if (!repeated) onRun(suggestion.text, isPointerClick(event), event.timeStamp)
   }
 
   /** 주문은 누른 뒤에도 남는 버튼이라 Enter를 누르고 있으면 거듭 걸린다. */

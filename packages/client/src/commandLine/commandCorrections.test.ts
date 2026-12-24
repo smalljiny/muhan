@@ -40,6 +40,9 @@ describe('commandCorrections 순서', () => {
     ['  공격  큰 늑대', '큰 늑대 공격'],
     ['공격 늑대 5', '늑대 5 공격'],
     ['미소 늑대', '늑대 미소'],
+    ['ZAP 늑대', '늑대 zap'],
+    ['Zap 늑대', '늑대 zap'],
+    ['공격 Rat', 'Rat 공격'],
   ])('%s → %s', (line, expected) => {
     expect(commandCorrections(line)).toEqual([expected])
   })
