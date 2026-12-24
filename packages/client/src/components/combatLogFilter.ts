@@ -6,14 +6,18 @@
 //   combat:pvpObserved·magic:cast·magic:received·magic:observed·magic:debuffObserved·magic:buffReceived·
 //   magic:buffObserved·magic:pvpReceived·magic:pvpObserved·magic:debuffReceived·world:unveiled)이다.
 //   대기 공유 기술 skill:turnCooldownResult·skill:turnCooldownObserved도 대상이다(turn-cooldown-skills).
+//   몬스터 대화 talk:replied·talk:observed는 타입이 아니라 action으로 정한다 — 공격이나 걸린 주문이면 대상이다.
 //   나머지는 전투 탭에 보이지 않는다.
-// - 분류표를 Record<ServerEvent['type'], boolean>으로 선언해, shared 프로토콜에 이벤트 타입이 추가되면
+// - 분류표를 이벤트 타입과 대화 행동 종류의 Record로 선언해, shared 프로토콜에 타입이나 행동이 추가되면
 //   분류하지 않은 키가 컴파일 오류로 드러나게 한다(errorLifetime.ts 선례).
 // - shared/protocol의 타입만 import한다 — wsClient.ts를 import하지 않아 클라 모듈 사이에 새 순환을 만들지
 //   않는다.
-import type { ServerEvent } from 'shared/protocol'
+import type { ServerEvent, TalkActorAction, TalkSeenAction } from 'shared/protocol'
 
-const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
+/** 타입만으로 정할 수 없어 분류표에서 빼고 action을 보는 이벤트. */
+type TalkEventType = 'talk:replied' | 'talk:observed'
+
+const COMBAT_LOG_TYPES: Readonly<Record<Exclude<ServerEvent['type'], TalkEventType>, boolean>> = {
   // 본인 공격 결과.
   'combat:attacked': true,
   // 몬스터 tick 라운드 결과.
@@ -155,9 +159,6 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   // 교환(item-trade-command) — 본인 결과·관찰자 통지 모두 비전투 아이템 조작이다.
   'item:traded': false,
   'item:tradeObserved': false,
-  // 대화(monster-keyword-talk) — 본인 결과·관찰자 통지 모두 비전투 대화 문구다.
-  'talk:replied': false,
-  'talk:observed': false,
   // 대장간(smithy-forge-commands) — 허락·결과·관찰 모두 비전투 물건 제작 문구다.
   'forge:composing': false,
   'forge:made': false,
@@ -231,7 +232,21 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'board:observed': false,
 }
 
+// 대화 끝에 한 행동. 거절과 사과는 걸린 주문이 없어 전투가 아니다.
+const COMBAT_TALK_ACTIONS: Readonly<Record<(TalkActorAction | TalkSeenAction)['kind'], boolean>> = {
+  attack: true,
+  cast: true,
+  castRefused: false,
+  castApology: false,
+  social: false,
+  given: false,
+  giveRefused: false,
+}
+
 /** 이 이벤트가 로그의 전투 탭에 그릴 대상인지 판정한다. */
 export function isCombatLogEvent(event: ServerEvent): boolean {
+  if (event.type === 'talk:replied' || event.type === 'talk:observed') {
+    return event.action !== undefined && COMBAT_TALK_ACTIONS[event.action.kind]
+  }
   return COMBAT_LOG_TYPES[event.type]
 }

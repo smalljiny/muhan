@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { serverEventSchema, type ServerEvent } from 'shared/protocol'
+import {
+  serverEventSchema,
+  type ServerEvent,
+  type TalkActorAction,
+  type TalkSeenAction,
+} from 'shared/protocol'
 
 import { SERVER_EVENT_SAMPLES } from '../test/serverEventSamples.testutil'
 import { isCombatLogEvent } from './combatLogFilter'
@@ -119,7 +124,7 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'item:incinerateObserved': false,
   'item:traded': false,
   'item:tradeObserved': false,
-  // 대화(monster-keyword-talk) — 본인 결과·관찰자 통지 모두 비전투 대화 문구다.
+  // 대화(monster-keyword-talk) — 표본에는 action이 없다. action이 있는 대화는 아래에서 따로 본다.
   'talk:replied': false,
   'talk:observed': false,
   // 대장간(smithy-forge-commands) — 허락·결과·관찰 모두 비전투 물건 제작 문구다.
@@ -184,6 +189,16 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'board:observed': false,
 }
 
+const replied = (action: TalkActorAction): ServerEvent => ({
+  ...SERVER_EVENT_SAMPLES['talk:replied'],
+  action,
+})
+const observed = (action: TalkSeenAction): ServerEvent => ({
+  ...SERVER_EVENT_SAMPLES['talk:observed'],
+  action,
+})
+const SPELL = { kind: 'cast', spellName: '주문' } as const
+
 const ALL_TYPES = Object.keys(EXPECTED) as EventType[]
 
 describe('isCombatLogEvent', () => {
@@ -199,5 +214,29 @@ describe('isCombatLogEvent', () => {
 
   it.each(ALL_TYPES.filter((type) => !EXPECTED[type]))('returns false for %s', (type) => {
     expect(isCombatLogEvent(SERVER_EVENT_SAMPLES[type])).toBe(false)
+  })
+
+  it.each<[string, ServerEvent]>([
+    ['본인 공격', replied({ kind: 'attack' })],
+    ['본인 주문', replied({ ...SPELL, result: { kind: 'light' } })],
+    ['관찰 공격', observed({ kind: 'attack' })],
+    ['관찰 주문', observed({ ...SPELL, result: { kind: 'light' } })],
+  ])('전투 줄이다: 대화의 %s', (_name, event) => {
+    expect(serverEventSchema.safeParse(event).success).toBe(true)
+    expect(isCombatLogEvent(event)).toBe(true)
+  })
+
+  it.each<[string, ServerEvent]>([
+    ['본인 주문 거절', replied({ kind: 'castRefused' })],
+    ['본인 주문 사과', replied({ kind: 'castApology' })],
+    ['본인 감정표현', replied({ kind: 'social', verb: '미소', perspective: 'target' })],
+    ['본인 주기', replied({ kind: 'given', itemName: '단검' })],
+    ['본인 주기 거부', replied({ kind: 'giveRefused', reason: 'full' })],
+    ['본인 무응답', { ...SERVER_EVENT_SAMPLES['talk:replied'], reply: { kind: 'silent' } }],
+    ['관찰 감정표현', observed({ kind: 'social', verb: '미소', targeted: true })],
+    ['관찰 주기', observed({ kind: 'given', itemName: '단검' })],
+  ])('전투 줄이 아니다: 대화의 %s', (_name, event) => {
+    expect(serverEventSchema.safeParse(event).success).toBe(true)
+    expect(isCombatLogEvent(event)).toBe(false)
   })
 })

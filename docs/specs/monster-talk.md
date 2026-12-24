@@ -153,7 +153,17 @@ action  = { kind: 'attack' } | { kind: 'given', itemName }
 - 스키마는 모두 strict다. 결과는 상태 이벤트라 correlationId를 싣지 않고, 거부 `error`만 `id`를 되돌린다.
 - `keyword`는 플레이어가 쓴 글이 방에 보이는 값이라 채팅 본문과 같은 금지 문자를 막는다. `creatureName`·`text`는 원본 데이터라 막지 않는다.
 - MTALKS가 없는 몬스터에게 키워드를 물으면 기본 대화이므로 관찰자의 `keyword`는 null이다.
-- `talk:replied`는 transient 오류를 해제하고 `talk:observed`는 해제하지 않는다. 둘 다 전투 탭 대상이 아니며 스트림 채널은 기본값 `game`이다.
+- `talk:replied`는 transient 오류를 해제하고 `talk:observed`는 해제하지 않는다. 스트림 채널은 둘 다 기본값 `game`이다.
+- 로그 분류는 `action`으로 정한다. 줄은 나누지 않고 대답과 행동을 담은 한 줄 전체가 아래 분류를 쓴다. `알림`은 전체 탭에만, 나머지는 전투 탭에도 보인다.
+
+| `action` | 본인(`talk:replied`) | 다른 사람(`talk:observed`) |
+|---|---|---|
+| `attack` | 피격 | 공격 |
+| `cast` 공격 주문 | 피격(죽어도 피격) | 주문, 죽었으면 처치 |
+| `cast` 디버프 | 피격 | 주문 |
+| `cast` 지원 중 `heal`·`fullHeal`·`restore` | 회복 | 주문(관찰 이벤트에는 효과가 없다) |
+| `cast` 나머지 지원·버프·발광 | 주문 | 주문 |
+| `castRefused`·`castApology`·`social`·`given`·`giveRefused`·없음 | 알림 | 알림 |
 
 `TALK_TEXT`는 서버 거부 문구와 클라이언트 표시 문구의 단일 출처다.
 
@@ -273,7 +283,7 @@ action  = { kind: 'attack' } | { kind: 'given', itemName }
 | 공격·혼동·공포 때 몬스터 투명 | 투명이 풀리고 방에 알린다 | 풀지 않는다(D28) |
 | 발광 | 몬스터의 17번 비트(MMAGIC)가 켜진다 | 몬스터 플래그를 바꾸지 않는다(D29) |
 | 주문별 묘사 줄 | 있음 | 없음([`magic.md`](magic.md)와 같다) |
-| 전투 탭 | 해당 없음(포트 전용) | 대화 주문의 피해·디버프 줄은 `talk:replied`라 비전투로 분류된다. 전투 탭에는 보이지 않는다 |
+| 전투 탭 | 해당 없음(포트 전용) | 대화 끝의 공격과 걸린 주문은 대답까지 담은 한 줄로 전투 탭에도 보인다. 거절·사과와 나머지 행동은 전체 탭에만 보인다(§와이어의 분류표) |
 | 임무 아이템 주기 | 완수면 거부, 아니면 임무 완수·경험치·숙련 | 같다. 완수면 `questItem`으로 거부하고 상태를 바꾸지 않는다. 숙련은 마법 영역과 무기를 함께 올리고, 완료 통지가 "줍니다" 뒤에 온다([`quests.md`](quests.md)) |
 | 적재 시점 | 몬스터마다 처음 물을 때 | 서버 조립 때 1회(D6) |
 | 유령·빈 키 항목 | 목록에 있음 | 없음. 도달할 수 없어 결과가 같다(D5) |
@@ -323,6 +333,9 @@ action  = { kind: 'attack' } | { kind: 'given', itemName }
 | D31 주문 범위(monster-talk-cast D2, #405): 대화 자원이 쓰는 31종을 모두 실행한다 | 자원에 없는 주문은 시험할 실데이터가 없다 |
 | D32 행위자 플래그(monster-talk-cast D14): 은신 해제가 새 엔트리를 돌려주면 다시 합성한다 | 해제 뒤에도 PHIDDN이 남은 플래그로 사회 행동과 주문의 가시성을 판정하지 않는다 |
 | D34 축지법 이동 시점(#405): 이동을 `afterResponse`에서 한다 | 응답 줄이 방 화면보다 먼저여야 한다. 사망 처리와 같은 자리라 대화 핸들러를 고치지 않는다 |
+| D35 로그 줄(#407): 대답과 행동을 한 줄로 두고 전투 탭에도 그대로 보인다 | 대답이 싸움의 까닭이라 함께 보이는 편이 읽기 쉽다 |
+| D36 이로운 대화 주문(#407): 전투 탭에 보인다 | 다른 사람이 걸어 준 지원과 버프도 전투 탭에 보인다 |
+| D37 주문 거절과 사과(#407): 알림으로 둔다 | 일어난 일이 없다. 다른 주문 거부도 전투 줄이 아니다 |
 | D33 입력란 거부 문구(monster-talk-cast D15): property 테스트의 허용 집합은 모든 해석기의 거부 문구를 담고, 원문 대조 가드가 누락을 잡는다 | 임의 입력이 드물게 뽑는 실패에 기대지 않는다 |
 
 ## 테스트
@@ -333,4 +346,4 @@ action  = { kind: 'attack' } | { kind: 'given', itemName }
 - 주문 행동: `talk/monsterCast.test.ts`·`monsterCast.gates.test.ts`·`monsterCast.property.test.ts`(계획·사과), `ws/handlers/talkCast.support.test.ts`·`.buffDebuff.test.ts`·`.offensive.test.ts`·`.property.test.ts`(반영·지연 사망), `ws/handlers/talk.cast.test.ts`·`talk.stealthFlags.test.ts`(송신 순서·관찰자 투명), `talk/talkCast.realData.test.ts`(54건 분류), `ws/talkCast.integration.test.ts`(실소켓), `ws/playerDeathNotice.creatureKiller.test.ts`
 - 핸들러: `ws/handlers/talk.test.ts`·`talk.actions.test.ts`·`talk.property.test.ts`(소지품 보존, 적대 중복 없음)
 - 조립·통합: `ws/talkDeps.test.ts`, `ws/router.talk.test.ts`, `ws/talkLiveWorld.integration.test.ts`(실소켓·실 Mongo, 저장·재접속)
-- 와이어·클라이언트: `protocol/talkCommands.test.ts`·`talkEvents.test.ts`·`talkEvents.cast.test.ts`·`talkWire.test.ts`, `interpretTalkCommand.test.ts`·`.property.test.ts`, `describeTalkEvent.test.ts`·`describeTalkCast.test.ts`, `legacyText.test.ts`
+- 와이어·클라이언트: `protocol/talkCommands.test.ts`·`talkEvents.test.ts`·`talkEvents.cast.test.ts`·`talkWire.test.ts`, `interpretTalkCommand.test.ts`·`.property.test.ts`, `describeTalkEvent.test.ts`·`describeTalkCast.test.ts`, `combatLogFilter.test.ts`·`logCategory.test.ts`(행동별 로그 분류), `legacyText.test.ts`

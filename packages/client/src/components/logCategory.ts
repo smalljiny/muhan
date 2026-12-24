@@ -1,9 +1,9 @@
 // 로그 한 줄의 분류(이름·탭·색)를 정하는 순수 함수.
 // - 채팅은 streamChannelOf, 전투는 isCombatLogEvent가 판정한다. LOG_GROUP의 'chat'·'combat'은 그 판정과
-//   같아야 하는 표지이고, 판정에는 쓰지 않는다.
+//   같아야 하는 표지이고, 판정에는 쓰지 않는다. 몬스터 대화(talk:*)만 action에 따라 표지와 달리 전투가 된다.
 // - 전투 줄은 처치 → 피격 → 회복 → 주문 → 공격 순서로 처음 맞는 이름을 쓴다.
 // - 색(tone)은 분류로만 정한다. 문장 내용은 보지 않는다.
-import type { ServerEvent, SupportEffect } from 'shared/protocol'
+import type { ServerEvent, SupportEffect, TalkActorAction, TalkSeenAction } from 'shared/protocol'
 
 import { isCombatLogEvent } from './combatLogFilter'
 import { CHAT_STREAM_CHANNELS, streamChannelOf, type ChatStreamChannel } from './streamChannel'
@@ -176,6 +176,7 @@ export const LOG_GROUP: Readonly<Record<ServerEvent['type'], LogGroup>> = {
   'session:resumed': 'notice',
   'system:hello': 'notice',
   'system:reload': 'notice',
+  // 대화 두 종은 행동이 전투가 아닐 때만 이 값을 쓴다. 전투인지는 isCombatLogEvent가 action으로 정한다.
   'talk:observed': 'notice',
   'talk:replied': 'notice',
   'vote:composing': 'notice',
@@ -241,7 +242,7 @@ function combatCategoryOf(event: ServerEvent, selfCharacterId: string | null): L
   if (isKill(event)) return KILL
   if (isHurt(event, selfCharacterId)) return HURT
   if (isHeal(event)) return HEAL
-  return event.type.startsWith('magic:') ? MAGIC : ATTACK
+  return isSpell(event) ? MAGIC : ATTACK
 }
 
 // 내가 죽은 것(youDied, 내가 대상인 *Received의 died)은 처치가 아니라 피격이다.
@@ -263,6 +264,8 @@ function isKill(event: ServerEvent): boolean {
       return event.outcome === 'hit' && event.killed
     case 'magic:observed':
       return event.killed === true
+    case 'talk:observed':
+      return event.action?.kind === 'cast' && isKillingResult(event.action.result)
     default:
       return false
   }
@@ -280,7 +283,52 @@ function isHurt(event: ServerEvent, selfCharacterId: string | null): boolean {
     case 'magic:pvpReceived':
     case 'magic:debuffReceived':
       return true
+    case 'talk:replied':
+      return event.action !== undefined && isTalkHurt(event.action)
     default:
+      return false
+  }
+}
+
+type CastResult<A extends TalkActorAction | TalkSeenAction> = Extract<A, { kind: 'cast' }>['result']
+
+// 아래 판정은 default 없는 switch라, 대화 행동이나 주문 결과의 종류가 늘면 컴파일 오류가 난다.
+function isTalkHurt(action: TalkActorAction): boolean {
+  switch (action.kind) {
+    case 'attack':
+      return true
+    case 'cast':
+      return isHurtingResult(action.result)
+    case 'castRefused':
+    case 'castApology':
+    case 'social':
+    case 'given':
+    case 'giveRefused':
+      return false
+  }
+}
+
+// 공격 주문에 내가 죽어도 피격이다.
+function isHurtingResult(result: CastResult<TalkActorAction>): boolean {
+  switch (result.kind) {
+    case 'offensive':
+    case 'debuff':
+      return true
+    case 'support':
+    case 'buff':
+    case 'light':
+      return false
+  }
+}
+
+function isKillingResult(result: CastResult<TalkSeenAction>): boolean {
+  switch (result.kind) {
+    case 'offensive':
+      return result.died
+    case 'debuff':
+    case 'support':
+    case 'buff':
+    case 'light':
       return false
   }
 }
@@ -290,9 +338,23 @@ const HEALING_EFFECTS: ReadonlySet<SupportEffect['kind']> = new Set(['heal', 'fu
 // 체력을 되돌리는 지원 주문을 내가 걸거나 받은 것. 관찰 이벤트에는 효과가 없어 주문으로 남는다.
 function isHeal(event: ServerEvent): boolean {
   if (event.type === 'magic:received') return HEALING_EFFECTS.has(event.effect.kind)
+  if (event.type === 'talk:replied') {
+    return (
+      event.action?.kind === 'cast' &&
+      event.action.result.kind === 'support' &&
+      HEALING_EFFECTS.has(event.action.result.effect.kind)
+    )
+  }
   return (
     event.type === 'magic:cast' &&
     event.outcome === 'restored' &&
     HEALING_EFFECTS.has(event.effect.kind)
   )
+}
+
+function isSpell(event: ServerEvent): boolean {
+  if (event.type === 'talk:replied' || event.type === 'talk:observed') {
+    return event.action?.kind === 'cast'
+  }
+  return event.type.startsWith('magic:')
 }

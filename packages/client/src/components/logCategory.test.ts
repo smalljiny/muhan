@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { serverEventSchema, type ServerEvent } from 'shared/protocol'
+import {
+  serverEventSchema,
+  type ServerEvent,
+  type TalkActorAction,
+  type TalkSeenAction,
+} from 'shared/protocol'
 
 import { SERVER_EVENT_SAMPLES, SERVER_EVENT_TYPES } from '../test/serverEventSamples.testutil'
 import { isCombatLogEvent } from './combatLogFilter'
@@ -187,6 +192,77 @@ describe('logCategoryOf 공격', () => {
 
   it('내 id를 모르면 선공은 공격이다', () => {
     expect(labelOf({ ...S['combat:aggro'], target: ME }, null)).toBe('공격')
+  })
+})
+
+// 몬스터 대화의 행동(talk-combat-log 스펙 §3.1). 이벤트 타입이 아니라 action이 분류를 정한다.
+describe('logCategoryOf 대화의 행동', () => {
+  type RepliedResult = Extract<TalkActorAction, { kind: 'cast' }>['result']
+  type ObservedResult = Extract<TalkSeenAction, { kind: 'cast' }>['result']
+
+  const replied = (action: TalkActorAction): ServerEvent => ({ ...S['talk:replied'], action })
+  const observed = (action: TalkSeenAction): ServerEvent => ({ ...S['talk:observed'], action })
+  const repliedCast = (result: RepliedResult): ServerEvent =>
+    replied({ kind: 'cast', spellName: '주문', result })
+  const observedCast = (result: ObservedResult): ServerEvent =>
+    observed({ kind: 'cast', spellName: '주문', result })
+  const support = (effect: EventOf<'magic:received'>['effect']): ServerEvent =>
+    repliedCast({ kind: 'support', effect })
+
+  const KILL = { label: '처치', tab: 'combat', tone: 'kill' }
+  const HURT = { label: '피격', tab: 'combat', tone: 'hurt' }
+  const HEAL = { label: '회복', tab: 'combat', tone: 'heal' }
+  const MAGIC = { label: '주문', tab: 'combat', tone: 'magic' }
+  const ATTACK = { label: '공격', tab: 'combat', tone: 'attack' }
+  const NOTICE = { label: '알림', tab: 'all', tone: 'notice' }
+
+  const DEAD_SELF = repliedCast({ kind: 'offensive', damage: 9, died: true })
+  const DEAD_OTHER = observedCast({ kind: 'offensive', died: true })
+
+  it.each<[string, ServerEvent, typeof KILL]>([
+    ['공격', replied({ kind: 'attack' }), HURT],
+    ['공격 주문', repliedCast({ kind: 'offensive', damage: 9, died: false }), HURT],
+    ['공격 주문에 죽음', DEAD_SELF, HURT],
+    ['디버프', repliedCast({ kind: 'debuff', effect: 'fear' }), HURT],
+    ['heal', support({ kind: 'heal', amount: 10 }), HEAL],
+    ['fullHeal', support({ kind: 'fullHeal' }), HEAL],
+    ['restore', support({ kind: 'restore', amount: 5, manaRestored: true }), HEAL],
+    ['해독', support({ kind: 'cure', status: 'poison' }), MAGIC],
+    ['저주 해제', support({ kind: 'uncurse' }), MAGIC],
+    ['순간이동', support({ kind: 'teleport', resisted: false }), MAGIC],
+    ['버프', repliedCast({ kind: 'buff', effect: 'bless' }), MAGIC],
+    ['발광', repliedCast({ kind: 'light' }), MAGIC],
+    ['주문 거절', replied({ kind: 'castRefused' }), NOTICE],
+    ['주문 사과', replied({ kind: 'castApology' }), NOTICE],
+    ['감정표현', replied({ kind: 'social', verb: '미소', perspective: 'target' }), NOTICE],
+    ['주기', replied({ kind: 'given', itemName: '단검' }), NOTICE],
+    ['주기 거부', replied({ kind: 'giveRefused', reason: 'full' }), NOTICE],
+    ['행동 없음', S['talk:replied'], NOTICE],
+    ['무응답', { ...S['talk:replied'], reply: { kind: 'silent' } }, NOTICE],
+  ])('본인: %s', (_name, event, expected) => {
+    expect(serverEventSchema.safeParse(event).success).toBe(true)
+    expect(logCategoryOf(event, SELF)).toEqual(expected)
+  })
+
+  it.each<[string, ServerEvent, typeof KILL]>([
+    ['공격', observed({ kind: 'attack' }), ATTACK],
+    ['공격 주문', observedCast({ kind: 'offensive', died: false }), MAGIC],
+    ['공격 주문에 죽음', DEAD_OTHER, KILL],
+    ['디버프', observedCast({ kind: 'debuff', effect: 'fear' }), MAGIC],
+    ['지원', observedCast({ kind: 'support' }), MAGIC],
+    ['버프', observedCast({ kind: 'buff', effect: 'bless' }), MAGIC],
+    ['발광', observedCast({ kind: 'light' }), MAGIC],
+    ['감정표현', observed({ kind: 'social', verb: '미소', targeted: true }), NOTICE],
+    ['주기', observed({ kind: 'given', itemName: '단검' }), NOTICE],
+    ['행동 없음', S['talk:observed'], NOTICE],
+  ])('다른 사람: %s', (_name, event, expected) => {
+    expect(serverEventSchema.safeParse(event).success).toBe(true)
+    expect(logCategoryOf(event, SELF)).toEqual(expected)
+  })
+
+  it('공격 주문에 죽은 줄은 다른 사람에게만 굵다', () => {
+    expect(isEmphasized(DEAD_OTHER, logCategoryOf(DEAD_OTHER, SELF))).toBe(true)
+    expect(isEmphasized(DEAD_SELF, logCategoryOf(DEAD_SELF, SELF))).toBe(false)
   })
 })
 
