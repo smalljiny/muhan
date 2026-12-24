@@ -278,7 +278,7 @@ MPURIT(36) 몬스터가 파는 물건을 `선택`으로 보고 `구입`으로 �
 
 - [`economy.md`](economy.md) — shopService·priceConfig·carry 순수 규칙
 - [`door-commands.md`](door-commands.md) — 명령 하나 + action 분기, 판정 표, 관찰 통지 선례
-- [`protocol-commands.md`](protocol-commands.md)(`item:shop`·`item:merchant`)·[`protocol-events.md`](protocol-events.md) — `shop:list`·`shop:result`·`shop:observed`, `merchant:list`·`merchant:result`·`merchant:observed`
+- [`protocol-commands.md`](protocol-commands.md)(`item:shop`·`item:merchant`)·[`protocol-events.md`](protocol-events.md)(`shop:list`·`shop:result`·`shop:observed`·`merchant:list`·`merchant:result`·`merchant:observed`)
 - [`creature-spawn.md`](creature-spawn.md) — 몬스터 판매 목록 `carry`의 출처(템플릿·방 몬스터)
 - [`items-equipment.md`](items-equipment.md) · [`name-matching.md`](name-matching.md) · [`save-policy.md`](save-policy.md)
 - 오라클: `legacy/muhan/src/command7.c:139-338`, `command8.c:202-298`, `files1.c:90`(count_inv), `global.c:311-319`, `command10.c:484-650`(몬스터 상점 `purchase`·`selection`), `global.c:358-359`

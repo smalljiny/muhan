@@ -2,7 +2,7 @@
 
 > 서버가 클라이언트로 보내는 이벤트의 기준 문서다. 이벤트 목록(`events.ts`)과 소켓별 응답 순서, 오류 코드를 담는다. 프로토콜 계약의 규칙, 전송 연결, 처리 순서는 [`transport-protocol.md`](transport-protocol.md), 클라이언트가 보내는 명령은 [`protocol-commands.md`](protocol-commands.md)가 기준이다.
 
-스키마 파일은 `packages/shared/src/protocol/`에 있다. `chat:acted`·`chat:notice`, `forge:*`, 주기·소각·명명·기억의 결과 이벤트는 [`protocol-commands.md`](protocol-commands.md)의 명령 항목에 함께 적혀 있다. §이벤트 목록에 없는 이벤트는 §다른 기준 문서가 다루는 이벤트의 표에서 기준 문서를 찾는다. "전투 탭 대상"의 뜻은 [`transport-protocol.md`](transport-protocol.md) §프로토콜 계약에 있다.
+스키마 파일은 `packages/shared/src/protocol/`에 있다. `chat:acted`·`chat:notice`, `forge:*`, 주기·소각·명명·기억의 결과 이벤트는 [`protocol-commands.md`](protocol-commands.md)의 명령 항목에 함께 적혀 있다. [§이벤트 목록](#이벤트-목록)에 없는 이벤트는 [§다른 기준 문서가 다루는 이벤트](#다른-기준-문서가-다루는-이벤트)의 표에서 기준 문서를 찾는다. "전투 탭 대상"의 뜻은 [`transport-protocol.md`](transport-protocol.md) §프로토콜 계약에 있다.
 
 ## 이벤트 목록
 

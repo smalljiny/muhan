@@ -2,7 +2,7 @@
 
 > 클라이언트가 서버로 보내는 명령의 기준 문서다. 명령 인자의 조각(`payloads.ts`), 세션 이벤트의 조각(`session.ts`), 명령 목록(`commands.ts`)을 담는다. 프로토콜 계약의 규칙, 전송 연결, 처리 순서는 [`transport-protocol.md`](transport-protocol.md), 서버가 보내는 이벤트는 [`protocol-events.md`](protocol-events.md)가 기준이다.
 
-스키마 파일은 `packages/shared/src/protocol/`에 있다. §명령 목록에 없는 명령은 맨 아래 §다른 기준 문서가 다루는 명령의 표에서 기준 문서를 찾는다. 명령의 결과 이벤트를 명령 항목에 함께 적은 곳도 있다(`chat:acted`·`chat:notice`, `forge:*`, 주기·소각·명명·기억).
+스키마 파일은 `packages/shared/src/protocol/`에 있다. [§명령 목록](#명령-목록)에 없는 명령은 맨 아래 [§다른 기준 문서가 다루는 명령](#다른-기준-문서가-다루는-명령)의 표에서 기준 문서를 찾는다. 명령의 결과 이벤트를 명령 항목에 함께 적은 곳도 있다(`chat:acted`·`chat:notice`, `forge:*`, 주기·소각·명명·기억).
 
 ## 명령 인자의 조각
 
