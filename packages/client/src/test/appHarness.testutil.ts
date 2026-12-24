@@ -4,9 +4,13 @@
 // 상태 변경을 React act로 감싸 렌더까지 흘려보낸다.
 import { act, screen, within } from '@testing-library/react'
 import { PROTOCOL_VERSION } from 'shared'
-import { vi, type Mock } from 'vitest'
+import { beforeEach, vi, type Mock } from 'vitest'
 
+import { saveFirstStepsDismissed } from '../components/firstStepsStorage'
 import type { SocketLike } from '../transport/wsClient'
+
+// 처음 들어온 사람의 안내가 로그의 줄 수와 버튼을 바꾸지 않게, 이 파일을 쓰는 테스트는 안내를 닫은 상태로 시작한다.
+beforeEach(() => saveFirstStepsDismissed(localStorage))
 
 export function makeFakeSocket(): SocketLike {
   return {

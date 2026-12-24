@@ -16,6 +16,10 @@
 // - 기준은 보이는 마지막 줄이 아니라 숨긴 줄까지 넣은 마지막 기록이다. 떠나기 전에 온 숨긴 줄이 채널을 켰을 때 새 글로
 //   세이지 않는다.
 //
+// 처음 들어온 사람의 안내 — 닫기 전까지 `전체` 탭에서 처음 본 방의 바로 뒤에 둔다. 로그는 바닥부터 보여, 첫 항목이면
+// 휴대폰에서 들어오자마자 화면 밖에 있다. 기록이 아니므로 items에 넣지 않는다. 그래서 상한으로 빠지지 않고, 새 글의 수와
+// 자동 스크롤의 판정에 끼지 않는다.
+//
 // 안 본 이야기 — `전투` 탭을 보거나, 올려 읽거나, 문서가 가려진 동안 나에게 온 이야기는 `대화` 탭의 점과 문서 제목으로
 // 알린다. 규칙은 unseenTells와 useUnseenTells가 정한다.
 import { useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -24,6 +28,7 @@ import type { ReactNode, Ref, RefObject } from 'react'
 import type { OptionsState } from '../transport/optionsState'
 import type { LoggedCommand, LoggedEvent } from '../transport/wsClient'
 import { CommandRow } from './CommandRow'
+import { FirstSteps } from './FirstSteps'
 import styles from './GameLog.module.css'
 import { GameLogRow } from './GameLogRow'
 import { GameLogScroller } from './GameLogScroller'
@@ -36,6 +41,7 @@ import { NewLinesButton } from './NewLinesButton'
 import { NoticeRow } from './NoticeRow'
 import { RoomBand } from './RoomBand'
 import type { ChatStreamChannel } from './streamChannel'
+import type { FirstStepsState } from './useFirstSteps'
 import { useUnseenTells } from './useUnseenTells'
 
 const NO_COMMANDS: readonly LoggedCommand[] = []
@@ -73,6 +79,8 @@ export interface GameLogProps {
   disabled?: boolean
   /** 글을 쓰는 중이면 표의 버튼을 모두 막는다. 이때 표의 버튼이 보낼 글은 명령으로 가지 않는다. */
   composing?: boolean
+  /** 처음 들어온 사람의 안내를 닫았는지와 닫는 함수. 없으면 안내를 보이지 않는다. */
+  firstSteps?: FirstStepsState
 }
 
 function logRow(
@@ -128,6 +136,19 @@ function useTableRunners(
   return { runFromTable, runInPlace }
 }
 
+/**
+ * 안내를 끼울 자리. 처음 본 방의 띠나 가려진 방의 문구 바로 뒤이고, 방이 없거나 그 항목이 상한으로 빠졌으면 맨 앞이다.
+ * 처음 그릴 때 이미 여러 방이 있으면(재접속) 바닥에 가장 가까운 방으로 정한다. 한번 정한 방은 바꾸지 않는다.
+ */
+function useFirstStepsIndex(items: readonly GameLogItem[]): number {
+  const [roomSeq, setRoomSeq] = useState<number | null>(null)
+  if (roomSeq === null) {
+    const room = items.filter((item) => 'event' in item && item.event.type === 'world:room').at(-1)
+    if (room !== undefined) setRoomSeq(room.seq)
+  }
+  return items.findIndex((item) => item.seq === roomSeq) + 1
+}
+
 /** 숨긴 줄까지 넣은 마지막 기록의 번호. 없으면 -1이다. */
 function lastRecordSeq(events: readonly LoggedEvent[], commands: readonly LoggedCommand[]): number {
   return Math.max(events.at(-1)?.seq ?? -1, commands.at(-1)?.seq ?? -1)
@@ -147,6 +168,7 @@ export function GameLog({
   onFill = IGNORE,
   disabled = false,
   composing = false,
+  firstSteps,
 }: GameLogProps) {
   const [tab, setTab] = useState<LogTab>('all')
   /** 바닥을 떠난 때의 마지막 기록 번호. 바닥을 따라가는 중이면 null이다. */
@@ -173,6 +195,16 @@ export function GameLog({
   const { runFromTable, runInPlace } = useTableRunners(scrollerRef, onRun)
   const scrollToLatest = useCallback(() => scrollerRef.current?.scrollToBottom(), [])
   const focusLog = useCallback(() => scrollerRef.current?.focus(), [])
+  const firstStepsRef = useRef<HTMLLIElement>(null)
+  // 올려 읽던 중에 안내의 위쪽이 가려져 있으면 먼저 그 자리를 칸의 맨 위로 맞춘다. 그대로 두면 안내가 빠진 만큼 뒤의 줄이
+  // 위로 가려진다. 바닥을 따라가던 중이면 내용이 줄 때 브라우저가 바닥에 맞춘다. 누른 버튼이 사라지므로 초점은 스크롤 칸으로 옮긴다.
+  const dismissFirstSteps = () => {
+    if (leftAtRef.current !== null && firstStepsRef.current !== null) {
+      scrollerRef.current?.revealTopOf(firstStepsRef.current)
+    }
+    focusLog()
+    firstSteps?.dismiss()
+  }
   const tableContext: LogTableViewContext = {
     gold,
     onRun: runFromTable,
@@ -188,6 +220,9 @@ export function GameLog({
     () => gameLogItems(events, { tab, hidden, selfCharacterId }, commands),
     [events, commands, tab, hidden, selfCharacterId],
   )
+  const firstStepsIndex = useFirstStepsIndex(items)
+  const rows = items.map((item) => logRow(item, selfCharacterId, tableContext))
+  const showsFirstSteps = tab === 'all' && firstSteps?.dismissed === false
   const lastSeq = useMemo(() => lastVisibleSeq(items, selfCharacterId), [items, selfCharacterId])
   const newCount = useMemo(
     () => (leftAt === null ? 0 : newItemCount(items, leftAt, selfCharacterId)),
@@ -209,7 +244,14 @@ export function GameLog({
         hidden={hidden}
         onLeftAtChange={changeLeftAt}
       >
-        {items.map((item) => logRow(item, selfCharacterId, tableContext))}
+        {/* 한 배열에 두어, 안내가 맨 앞에서 방의 뒤로 옮겨 가도 줄을 다시 만들지 않는다. */}
+        {showsFirstSteps
+          ? [
+              ...rows.slice(0, firstStepsIndex),
+              <FirstSteps key="first-steps" ref={firstStepsRef} onDismiss={dismissFirstSteps} />,
+              ...rows.slice(firstStepsIndex),
+            ]
+          : rows}
       </GameLogScroller>
     </div>
   )
