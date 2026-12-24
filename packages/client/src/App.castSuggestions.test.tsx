@@ -39,6 +39,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -83,13 +84,34 @@ describe('App 주문의 대상 버튼', () => {
     expect(frames()).toEqual([cast(spell, target)])
   })
 
+  it('연타하던 몬스터가 떠난 자리로 온 사람에게는 걸지 않는다', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const { user, socket, frames } = renderInRoom()
+    write('파동 해')
+    await user.click(button('해적에게 주문'))
+    const frame = cast('파동', { instanceId: 'm1' })
+
+    emit(socket, roomEvent({ ...ROOM, creatures: [] }))
+    // 주문 버튼 가운데 맨 앞이다.
+    expect(suggestionLabels()).toEqual(['도망', '주문', '해적왕에게 주문'])
+    await user.click(button('해적왕에게 주문'))
+    expect(frames()).toEqual([frame])
+
+    vi.setSystemTime(Date.now() + 700)
+    await user.click(button('해적왕에게 주문'))
+    expect(frames()).toEqual([frame, cast('파동', { characterId: 'c2' })])
+  })
+
   it('로그에 다시 칠 수 있는 글을 남긴다', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
     const { user } = renderInRoom()
     write('파동 해')
     await user.click(button('해적에게 주문'))
     await user.click(button('해적 2에게 주문'))
     await user.click(button('해적왕에게 주문'))
     write('회복')
+    // 주문을 바꾸면 줄도 바뀌므로 연타로 보지 않을 만큼 쉰다.
+    vi.setSystemTime(Date.now() + 700)
     await user.click(button('나에게 주문'))
 
     expect(commandTexts()).toEqual([
