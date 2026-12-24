@@ -24,6 +24,7 @@
 | 정리와 거울 갱신 `reconcileActor`, 레인 실행과 송신 `submitFamily` | 같은 폴더의 `familyActor.ts`·`familyCommand.ts` |
 | 의존 조립 `assembleFamilyDeps`, 등록 `registerFamilyHandlers` | `packages/server/src/ws/familyDeps.ts`·`familyRegistration.ts` |
 | 접속 정리와 접속 공지 `withFamilyEntry` | `packages/server/src/ws/familyEntryWiring.ts` |
+| 접속 표시의 표 `createPlacementTokens`(편지 알림과 코드만 함께 쓴다) | `packages/server/src/ws/placementTokens.ts` |
 | 운영 CLI 본체, 인자 검증, 진입점 | `packages/server/src/ops/familyCli.ts`·`familyArgs.ts`·`familyMain.ts` |
 | 운영 명령 공용 처리(종료 코드, 거부, 하위 명령 고르기, 미리 보기, 캐릭터 찾기) | `packages/server/src/ops/opsCommand.ts` |
 | 입력란 해석 `interpretFamilyCommand`·`interpretFamilySay`·`FAMILY_LOCAL_REJECT` | `packages/client/src/commandLine/interpretFamilyCommand.ts` |
@@ -187,7 +188,8 @@ familyNews    { _id: int(1..15) 패거리 번호, lines: string[], updatedAt: Da
 - 5번 읽어도 판이 계속 바뀌면 거울을 그대로 두고 오류로 끝낸다. 읽는 동안 나갔거나 다시 접속했으면 적용하지 않는다.
 - **해체된 행을 지우기 직전**에 이 정리가 아직 유효한지 다시 본다. 포기한 점검, 서버 종료로 멈춘 점검, 같은 사람이 다시 접속해 밀려난 접속 정리는 행을 지우지 않고 끝난다. 늦게 돌아온 정리가 그 사이 같은 번호로 새로 만든 패거리의 행을 지우지 않게 하기 위해서다. 다시 접속한 사람의 해체된 행은 새 접속의 정리가 지운다. 나가기만 한 사람의 해체된 행은 그대로 지운다.
 - **미확인 표시**: 새 접속은 배치하기 전에 미확인으로 표시하고, 그 배치에 대한 정리가 성공하면 어느 경로의 정리든 지운다. 이전 배치의 늦은 정리는 새 배치의 표시를 지우지 않는다. 정리가 실패하면 표시가 남아 패거리말이 막히고, 다음 점검이나 본인의 패거리 명령이 다시 시도한다. 소속 행을 되돌리다 오류가 나도 표시한다. 거울이 꺼진 채 행만 남은 사람을 점검이 찾게 하기 위해서다.
-- 소속 판과 미확인 표시는 서버 메모리에만 있다. 운영 CLI의 쓰기는 판을 올리지 않으므로 주기 점검이 따라잡는다.
+- **접속 표시**: 접속 정리와 접속 공지가 같은 접속인지 가리는 토큰이다. 새 접속을 배치한 뒤 새 토큰을 만들어 캐릭터의 항목에 적고(앞 접속의 토큰은 덮는다), 정리가 끝나고 공지를 보낼 접속이면 공지까지 끝났을 때 항목이 제 토큰일 때만 지운다. 정리의 성공과 실패, 패거리원이 아님, 정리 중에 나감, 공지의 성공과 실패가 모두 끝난 것이다. 그래서 표에는 일이 진행 중인 접속만 남는다. 토큰은 다시 쓰이지 않으므로, 앞 접속의 늦은 정리는 새 접속의 항목이 지워진 뒤에 끝나도 거울을 바꾸거나 공지를 보내지 않는다. 배치가 던지면 항목을 만들지 않고 미확인 표시만 남는다.
+- 소속 판과 미확인 표시, 접속 표시는 서버 메모리에만 있다. 운영 CLI의 쓰기는 판을 올리지 않으므로 주기 점검이 따라잡는다.
 - 패거리귀환(`familyRecall`)은 원본처럼 건드리지 않는다.
 
 ### 주기 점검
@@ -242,7 +244,7 @@ familyNews    { _id: int(1..15) 패거리 번호, lines: string[], updatedAt: Da
 - **저장**: 바뀐 캐릭터를 dirty로 마킹한다. 허가는 두 사람을 모두 등록한 뒤 금화를 받는 쪽을 먼저, 두목을 뒤에 마킹한다([`save-policy.md`](save-policy.md)).
 - **패거리말은 동기다.** 레인과 DB를 쓰지 않아 대화가 두목의 허가·추방을 밀어내지 않는다. 접속 중인 사람의 추방·탈퇴는 거울을 바로 끄므로 그 뒤의 말은 가지 않는다. 새로 접속한 사람은 소속 정리가 성공할 때까지 하지도 듣지도 못한다. 한 명의 송신이 실패해도 다음 사람에게 보낸다.
 - **공지 쓰기**는 시작했을 때의 판정을 믿지 않고 확정 때 N1을 다시 본다. 쓰는 사이 추방됐으면 거부한다. 저장소 오류 로그에 공지 본문을 싣지 않는다.
-- **접속 공지**: 새 접속의 소속 정리 결과가 패거리원이고 공지가 있으면 `family:newsShown`을 한 번 보낸다. 재연결에는 보내지 않는다. 보내기 직전에 같은 접속인지, 접속 중인지, 거울 번호가 읽은 번호와 같은지 확인해 읽는 사이 떠난 사람에게 옛 공지가 가지 않는다. 배치는 기다리지 않으므로 메모·편지 알림과의 순서는 보장하지 않는다. 실패는 `접속 패거리 공지 실패`로 기록만 한다. 접속 정리가 실패하면 나중에 점검이나 명령이 소속을 확인해도 접속 공지는 보내지 않는다.
+- **접속 공지**: 새 접속의 소속 정리 결과가 패거리원이고 공지가 있으면 `family:newsShown`을 한 번 보낸다. 재연결에는 보내지 않는다. 보내기 직전에 같은 접속인지(접속 표시), 접속 중인지, 거울 번호가 읽은 번호와 같은지 확인해 읽는 사이 떠난 사람에게 옛 공지가 가지 않는다. 배치는 기다리지 않으므로 메모·편지 알림과의 순서는 보장하지 않는다. 실패는 `접속 패거리 공지 실패`로 기록만 한다. 접속 정리가 실패하면 나중에 점검이나 명령이 소속을 확인해도 접속 공지는 보내지 않는다.
 - `familyStore`가 없으면 명령을 등록하지 않고 접속 정리도 붙이지 않는다.
 
 ## 와이어
@@ -418,7 +420,7 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 | C6 | 채널 수 11 → 12 | 게임 채널을 포함한 수만 12, 체크박스 수는 11 | 두 수가 다른 것을 센다 |
 | C7 | 고칠 문서 목록에 없음 | `freechat-permission-seam.md`와 `character-flags.md` 한 줄도 고친다 | 앞은 패거리말을 남은 후속으로, 뒤는 모든 패거리 명령이 거울을 정리한다고 적고 있었다 |
 | C8 | 적지 않음 | `familyCommand.ts`의 `internalError`를 export한다 | 패거리말의 라이브 없음 응답이 같은 문구를 쓴다 |
-| C9 | 접속 공지는 세대와 라이브만 확인 | 거울 번호가 읽은 번호와 같은지도 확인 | 읽는 사이 추방·탈퇴한 사람에게 옛 공지가 가지 않는다 |
+| C9 | 접속 공지는 같은 접속인지와 라이브만 확인 | 거울 번호가 읽은 번호와 같은지도 확인 | 읽는 사이 추방·탈퇴한 사람에게 옛 공지가 가지 않는다 |
 | C10 | 빈 문서 upsert | 중복 키 오류는 삼키고 덧붙이기로 넘어간다 | 동시에 처음 쓰면 상대가 이미 빈 문서를 만든 상태다 |
 | — | 소속 정리를 그대로 쓴다 | `reconcileActor`가 낡은 읽기를 가려 다시 읽는다(지금은 소속 판을 비교한다) | 정리와 추방·되돌리기가 겹치면 추방된 사람이 패거리말과 공지를 계속 받거나 패거리원의 거울이 꺼진 채 남았다 |
 
@@ -467,6 +469,9 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 | 접속 정리 실패: 패거리말을 막은 채 둔다 | 확인하지 못한 사람에게 대화를 보내지 않는다. 60초 안에 점검이 다시 시도한다 |
 | 소지금 상한 거부: 새 문구를 하나 둔다 | 기존 자금 부족 문구는 두목 이야기라 사실과 다르다 |
 | 접속 정리 위치: 편지 알림과 같은 배치 래퍼 | 새 접속 판정 기준이 같다 |
+| 접속 표시의 표: 편지 알림과 함께 쓰지 않고 따로 둔다 (#356) | 끝나는 때가 달라 함께 쓰면 먼저 끝난 쪽이 다른 쪽의 항목을 지운다 |
+| 접속 표시와 미확인 표시: 합치지 않는다 (#356) | 미확인 표시는 정리가 성공하면 지워지고 실패하면 남아야 한다. 접속 표시는 어느 쪽이든 끝나면 지워야 한다 |
+| 응답하지 않는 조회의 접속 표시: 읽기 제한 시간까지 남겨 둔다 (#356) | 패거리의 읽기에는 30초 제한이 있다(#411). 제한이 없는 쓰기가 멈추면 그 접속의 항목만 남는다 |
 | 공지 필드: 미리 두지 않는다 | 선택 필드는 나중에 더해도 기존 문서를 깨지 않는다. 뒤에 별도 컬렉션 `familyNews`로 정했다(아래 공지 저장) |
 | 운영 CLI: 투표 안건 CLI와 같은 env·출력·미리 보기 규칙을 쓴다 | 공용 출력은 `ops/opsOutput.ts`, 공용 명령 처리는 `ops/opsCommand.ts`에 두어 두 CLI가 엮이지 않는다 |
 | 누구 목록: `familyId`를 두고 `familyName`을 더한다 | 번호를 지우면 다른 소비처가 함께 바뀐다 |
@@ -496,7 +501,7 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 - 저장된 이름과 보내는 이름: `family/familyName.test.ts`, `repo/familyRepository.storedName.test.ts`, `ws/handlers/familyStoredName.test.ts`(이름을 싣는 이벤트 전부)·`familyJoin.storedName.test.ts`(보이는 이름으로 신청)
 - 저장소·캐시: `repo/familyRepository.test.ts`·`familyRepository.writes.test.ts`·`familyRepository.news.test.ts`·`familyRepository.timeout.test.ts`(실 Mongo의 응답을 막아 읽기 제한 확인), `family/familyStore.test.ts`·`familyStore.roster.test.ts`(명부 일괄 읽기)·`familyDirectory.test.ts`, `repo/characterRepository.roster.test.ts`
 - 핸들러: `ws/handlers/familyInfo.test.ts`·`familyJoin.test.ts`·`familyJoin.approve.test.ts`·`familyJoin.race.test.ts`(허가·탈퇴 경쟁)·`familyCommand.lanes.test.ts`(두 레인)·`familyLeave.test.ts`·`familyLeave.expel.test.ts`·`family.caseTwins.test.ts`(대소문자만 다른 이름)·`familyTalk.test.ts`·`familyNews.test.ts`
-- 조립·접속: `ws/familyDeps.test.ts`·`familyEntryWiring.test.ts`·`familyEntryWiring.news.test.ts`·`router.family.test.ts`
+- 조립·접속: `ws/familyDeps.test.ts`·`familyEntryWiring.test.ts`·`familyEntryWiring.news.test.ts`·`familyEntryWiring.tokens.test.ts`(접속 표시가 남지 않음)·`router.family.test.ts`
 - 실 Mongo 경쟁과 실소켓: `ws/familyLane.integration.test.ts`·`familyLiveWorld.integration.test.ts`·`familyExpelLiveWorld.integration.test.ts`·`familyTalkNewsLiveWorld.integration.test.ts`
 - 운영 CLI: `ops/familyCli.test.ts`·`familyCli.create.test.ts`·`familyCli.reuse.test.ts`(5분 대기)·`familyCli.order.test.ts`(확인 순서·인덱스·연결 닫기)·`familyCli.names.test.ts`(이름을 찍는 모든 자리)·`opsNames.test.ts`(숨은 문자)·`opsOutput.test.ts`
 - 와이어: `protocol/familyText.test.ts`·`familyCommands.test.ts`·`familyEvents.test.ts`·`familyWire.test.ts`·`familyTalkNews.test.ts`·`chatNotice.family.test.ts`

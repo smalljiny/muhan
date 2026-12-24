@@ -33,7 +33,7 @@
 | server ws | `ws/handlers/mail.ts`·`ws/mailDeps.ts` | 핸들러, 우편 전용 직렬 레인과 받는 사람별 차례 조립 |
 | server ws | `ws/loggedLane.ts` | `createLoggedLane` — 작업의 오류를 로그로 남기는 직렬 레인. 은행 레인을 감싸며, 직렬 레인을 두는 모든 기능의 조립이 쓴다 |
 | server ws | `ws/mailNoticeWiring.ts`·`ws/liveWorldEntryWiring.ts` | 접속 편지 알림(`withMailNotice`)과 그 연결 |
-| server ws | `ws/placementTokens.ts` | `createPlacementTokens` — 캐릭터마다 지금 진행 중인 새 배치의 토큰을 하나씩 드는 표. 메모 전달과 편지 알림이 같은 배치인지 가릴 때 쓴다 |
+| server ws | `ws/placementTokens.ts` | `createPlacementTokens` — 캐릭터마다 지금 진행 중인 새 배치의 토큰을 하나씩 드는 표. 메모 전달과 편지 알림이 같은 배치인지 가릴 때 쓴다. 패거리의 접속 정리와 접속 공지도 이 코드를 쓰지만 표는 따로 만든다([`family-guild.md`](family-guild.md)) |
 | server ws | `ws/liveWorldWiringBundle.ts`·`ws/liveWorldWiring.ts`·`ws/commandRegistryDeps.ts`·`ws/router.ts` | `mailStore` 패스스루와 명령 등록 |
 | server world | `world/roomFlags.ts` | `RPOSTO = 10` |
 | client | `commandLine/interpretMailCommand.ts` | 입력란 해석 |
