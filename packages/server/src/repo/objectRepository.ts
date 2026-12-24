@@ -2,6 +2,7 @@ import type { Collection, Db, Filter } from 'mongodb'
 import { objectSchemaV1, objectSchemaV2, type ObjectInstance, type ObjectOwner } from 'shared'
 import type { ObjectTemplateIndex } from '../items/objectTemplate.js'
 import { promoteV1 } from './objectPromotion.js'
+import { READ_TIMEOUT_MS, SINGLE_BATCH_SIZE, readLimit } from './readLimit.js'
 import { DocumentNotFoundError, type IRepository } from './types.js'
 
 const COLLECTION_NAME = 'objects'
@@ -56,6 +57,7 @@ export class ObjectRepository implements IRepository<ObjectInstance> {
     private readonly db: Db,
     private readonly templates: ObjectTemplateIndex,
     private readonly logger: ObjectRepositoryLogger,
+    private readonly readTimeoutMs: number = READ_TIMEOUT_MS,
   ) {}
 
   private get collection(): Collection<StoredObjectDocument> {
@@ -101,7 +103,7 @@ export class ObjectRepository implements IRepository<ObjectInstance> {
 
   /** id로 조회한다. v1 문서는 승격해 돌려주고, 승격할 템플릿이 없으면 경고 후 `null`. */
   async findById(id: string): Promise<ObjectInstance | null> {
-    const doc = await this.collection.findOne({ _id: id })
+    const doc = await this.collection.findOne({ _id: id }, readLimit(this.readTimeoutMs))
     if (doc === null) return null
     // 조회 경계 검증·승격 — 손상 문서를 즉시 드러낸다.
     return this.readStored(doc) ?? null
@@ -121,7 +123,10 @@ export class ObjectRepository implements IRepository<ObjectInstance> {
       'owner.type': owner.type,
       'owner.id': owner.id,
     } as Filter<StoredObjectDocument>
-    const docs = await this.collection.find(filter).sort({ _id: 1 }).toArray()
+    const docs = await this.collection
+      .find(filter, { batchSize: SINGLE_BATCH_SIZE, ...readLimit(this.readTimeoutMs) })
+      .sort({ _id: 1 })
+      .toArray()
     return docs.flatMap((doc) => {
       const read = this.readStored(doc)
       return read === undefined ? [] : [read]
