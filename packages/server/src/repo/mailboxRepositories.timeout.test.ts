@@ -110,7 +110,7 @@ const WRITES: readonly (readonly [...Call, unknown])[] = [
   ['board.insertPost', ({ board }) => board.insertPost(post(5)), undefined],
   [
     'board.readAndCount',
-    ({ board }) => board.readAndCount(BOARD, 2),
+    ({ board }) => board.readAndCount(BOARD, 2, { includeDeleted: false }),
     expect.objectContaining({ number: 2, readnum: 0 }),
   ],
   [

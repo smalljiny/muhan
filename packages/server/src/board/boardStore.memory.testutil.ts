@@ -28,7 +28,7 @@ function memoryImpl(initial: readonly StoredBoardPost[]) {
     if (found === null) return null
     const next = { ...found, readnum: readnum(found.readnum) }
     posts = posts.map((p) => (p === found ? next : p))
-    return { before: found, after: next }
+    return next
   }
   const impl: BoardStore = {
     allocateNumber: (board) => {
@@ -48,10 +48,16 @@ function memoryImpl(initial: readonly StoredBoardPost[]) {
       return Promise.resolve(shown.sort((a, b) => b.number - a.number).slice(0, query.limit))
     },
     findPost: (board, number) => Promise.resolve(find(board, number)),
-    readAndCount: (board, number) =>
-      Promise.resolve(update(board, number, (n) => n + 1)?.before ?? null),
+    readAndCount: (board, number, query) => {
+      const found = find(board, number)
+      if (found === null || (!query.includeDeleted && found.readnum < 0)) {
+        return Promise.resolve(null)
+      }
+      update(board, number, (n) => (n < 0 ? n - 1 : n + 1))
+      return Promise.resolve(found)
+    },
     toggleDeleted: (board, number) =>
-      Promise.resolve(update(board, number, (n) => (n === 0 ? -1 : -n))?.after ?? null),
+      Promise.resolve(update(board, number, (n) => (n === 0 ? -1 : -n))),
   }
   return { impl, postsOf: (board: number) => posts.filter((p) => p.board === board) }
 }

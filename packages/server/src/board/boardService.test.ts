@@ -70,11 +70,13 @@ function fakeStore(seed: StoredBoardPost[] = []): FakeStore {
       record('findPost', [board, number])
       return Promise.resolve(posts.get(key(board, number)) ?? null)
     },
-    readAndCount: (board, number) => {
-      record('readAndCount', [board, number])
+    readAndCount: (board, number, query) => {
+      record('readAndCount', [board, number, query])
       const before = posts.get(key(board, number)) ?? null
-      if (before !== null)
-        update(board, number, before.readnum < 0 ? before.readnum - 1 : before.readnum + 1)
+      if (before === null || (!query.includeDeleted && before.readnum < 0)) {
+        return Promise.resolve(null)
+      }
+      update(board, number, before.readnum < 0 ? before.readnum - 1 : before.readnum + 1)
       return Promise.resolve(before)
     },
     toggleDeleted: (board, number) => {
@@ -83,6 +85,17 @@ function fakeStore(seed: StoredBoardPost[] = []): FakeStore {
       if (post === undefined) return Promise.resolve(null)
       return Promise.resolve(update(board, number, post.readnum === 0 ? -1 : -post.readnum))
     },
+  }
+}
+
+/** 첫 `findPost`가 답한 직후 저장소의 상태를 바꾼다 — 조회와 갱신 사이에 끼어든 다른 캐릭터의 명령. */
+function changeAfterFind(store: FakeStore, change: () => unknown): void {
+  const realFind = store.findPost.bind(store)
+  store.findPost = async (board, number) => {
+    const found = await realFind(board, number)
+    store.findPost = realFind
+    await change()
+    return found
   }
 }
 
@@ -270,9 +283,9 @@ describe('readBoardPost — 판정 순서', () => {
     const store = fakeStore([post(2)])
     const order: string[] = []
     const realRead = store.readAndCount.bind(store)
-    store.readAndCount = (board, number) => {
+    store.readAndCount = (board, number, query) => {
       order.push('readAndCount')
-      return realRead(board, number)
+      return realRead(board, number, query)
     }
     await readBoardPost(store, 100, 2, READER, () => order.push('notify'))
     expect(order).toEqual(['notify', 'readAndCount'])
@@ -287,24 +300,34 @@ describe('readBoardPost — 판정 순서', () => {
     })
   })
 
-  it('조회와 갱신 사이에 지워지면 비-DM에게 삭제된 게시물이다', async () => {
+  it('조회와 갱신 사이에 지워지면 비-DM에게 삭제된 게시물이고 조회수는 그대로다', async () => {
     // board.c:359-363 같은 문구 — 다른 캐릭터의 글삭제가 끼어든 경합
-    const store = fakeStore([post(2)])
-    store.readAndCount = () => Promise.resolve({ ...post(2), readnum: -1 })
+    const store = fakeStore([post(2, { readnum: 5 })])
+    changeAfterFind(store, () => store.toggleDeleted(100, 2))
     expect(await readBoardPost(store, 100, 2, READER, () => {})).toEqual({
       ok: false,
       message: DELETED_POST,
     })
+    expect(store.posts.get('100:2')?.readnum).toBe(-5)
   })
 
-  it('조회와 갱신 사이에 글이 사라지면 범위 밖이다', async () => {
-    // board.c:352 같은 문구 — 계획 "스펙과 다르게 판단한 점" 2
+  it('조회와 갱신 사이에 지워져도 DM은 글을 읽고 조회수는 음수 쪽으로 준다', async () => {
+    const store = fakeStore([post(2, { readnum: 5 })])
+    changeAfterFind(store, () => store.toggleDeleted(100, 2))
+    const result = await readBoardPost(store, 100, 2, DM_ACTOR, () => {})
+    expect(result.ok && result.event.type === 'board:article' && result.event.readnum).toBe(-5)
+    expect(store.posts.get('100:2')?.readnum).toBe(-6)
+  })
+
+  it.each([
+    ['DM에게 범위 밖', DM_ACTOR, OUT_OF_RANGE],
+    // 지워진 것과 가르려고 다시 읽지 않는다.
+    ['비-DM에게 삭제된 게시물', READER, DELETED_POST],
+  ])('조회와 갱신 사이에 글이 사라지면 %s이다', async (_label, actor, message) => {
     const store = fakeStore([post(2)])
-    store.readAndCount = () => Promise.resolve(null)
-    expect(await readBoardPost(store, 100, 2, READER, () => {})).toEqual({
-      ok: false,
-      message: OUT_OF_RANGE,
-    })
+    changeAfterFind(store, () => store.posts.delete('100:2'))
+    expect(await readBoardPost(store, 100, 2, actor, () => {})).toEqual({ ok: false, message })
+    expect(store.posts.has('100:2')).toBe(false)
   })
 })
 
