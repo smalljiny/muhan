@@ -12,7 +12,7 @@
 |---|---|
 | PUPDMG(59) 비트 소유권·`projectBuffFlags`·전투 플래그 재조립 | [character-flags](character-flags.md) |
 | 다중공격·맨손 피해 주사위 | [combat](combat.md) |
-| `combat:upDmg` 명령·이벤트 3종·`PROTOCOL_VERSION` | [transport-protocol](transport-protocol.md) |
+| `combat:upDmg` 명령·이벤트 3종·`PROTOCOL_VERSION` | [protocol-commands](protocol-commands.md)(명령) · [protocol-events](protocol-events.md)(이벤트) · [transport-protocol](transport-protocol.md)(번호) |
 | 연마 guard·`downLevel` 해제 | [progression](progression.md) |
 | 유효 최대치 래퍼(`resolveEffectiveHpMax`·`resolveEffectiveMpMax`)와 소비처 | [stats-core](stats-core.md) |
 | 오프라인 타이머 보정·저장 정책 | [persistence](persistence.md), [save-policy](save-policy.md), [live-world-foundation](live-world-foundation.md) |
@@ -142,7 +142,7 @@ upDmg: z
 - 문서: `upDmg = { until: null, readyAt: now+240 }` → `register` → `markCharacterDirty`. 스탯과 PUPDMG가 바뀌지 않아 재조립하지 않고 기준 문서는 `live.character`다.
 - 반환: `[combat:upDmgResult{false}]`. `character:stats`를 붙이지 않는다.
 
-성공·실패 모두 같은 방 다른 플레이어에게 `combat:upDmgObserved`를 보낸다(`isolateCall`로 격리 — 실패해도 본인 응답은 나간다. 이름이 해석되지 않으면 생략). 단 행위자가 투명(PINVIS)이면 은둔감지(PDINVI)가 없는 관찰자에게는 보내지 않는다(#259, 계약은 [transport-protocol.md](transport-protocol.md)).
+성공·실패 모두 같은 방 다른 플레이어에게 `combat:upDmgObserved`를 보낸다(`isolateCall`로 격리 — 실패해도 본인 응답은 나간다. 이름이 해석되지 않으면 생략). 단 행위자가 투명(PINVIS)이면 은둔감지(PDINVI)가 없는 관찰자에게는 보내지 않는다(#259, 계약은 [protocol-events.md](protocol-events.md)).
 
 은신(PHIDDN)은 풀지 않는다(원본 `up_dmg`에 `F_CLR(PHIDDN)`이 없다). 그래서 숨은 플레이어가 쓰면 은신은 유지되지만 관찰자 이벤트에 이름이 실려 알려진다(원본 `broadcast_rom`과 같다).
 

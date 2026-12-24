@@ -181,7 +181,7 @@
 - [magic.md](magic.md)·[magic-progression.md](magic-progression.md) — 주문·연마
 - [combat.md](combat.md)·[up-damage.md](up-damage.md) — 공격·도망·잠력격발
 - [info-commands.md](info-commands.md) — `info:query` action 확장 선례(#349)
-- [transport-protocol.md](transport-protocol.md) — 와이어 명령
+- [protocol-commands.md](protocol-commands.md) — 와이어 명령
 - 원본: `legacy/muhan/src/global.c:203-557`, `command1.c:469·516-520`, `command2.c:284-360·639-685·1193`, `command5.c:36-87·741-835`, `command7.c:19·529`, `command9.c:202`, `magic1.c:23-115·259-342·880-1040`
 
 ## Decisions

@@ -38,7 +38,7 @@
 
 ### 와이어 계약
 
-명령 하나(`world:door`)와 이벤트 둘을 둔다. 정의는 [`transport-protocol.md`](transport-protocol.md)가 기준이다.
+명령 하나(`world:door`)와 이벤트 둘을 둔다. 정의는 [`protocol-commands.md`](protocol-commands.md)·[`protocol-events.md`](protocol-events.md)가 기준이다.
 
 ```ts
 // 명령
@@ -158,6 +158,6 @@
 ## 관련 문서
 
 - [`movement-rooms.md`](movement-rooms.md) — 문 상태머신, 출구 자동 재잠금, 이동 게이트
-- [`transport-protocol.md`](transport-protocol.md) — `world:door`·`world:doorResult`·`world:doorObserved`
+- [`protocol-commands.md`](protocol-commands.md)(`world:door`)·[`protocol-events.md`](protocol-events.md)(`world:doorResult`·`world:doorObserved`)
 - [`items-equipment.md`](items-equipment.md) — `use_output` 속성, `사용` 명령, 텍스트 입력
 - 오라클: `legacy/muhan/src/command6.c:365-713`, `room.c:20-50`·`:469`·`:736`, `command9.c:516-545`

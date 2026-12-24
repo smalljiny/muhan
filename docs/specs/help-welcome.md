@@ -184,7 +184,8 @@ info:result { action: 'welcome', lines: string[≤200] (각 ≤200자) }
 
 - [`info-commands.md`](info-commands.md) — `info:query` action 확장 규칙, 정보 명령 표시·거부 관례
 - [`command-line-verbs.md`](command-line-verbs.md) — 동사 해석 `resolveVerbEntry`, 남는 passthrough 동사
-- [`transport-protocol.md`](transport-protocol.md) — `PROTOCOL_VERSION`과 와이어 계약 목록
+- [`transport-protocol.md`](transport-protocol.md) — `PROTOCOL_VERSION`
+- [`protocol-commands.md`](protocol-commands.md)·[`protocol-events.md`](protocol-events.md) — `info:query`·`info:result` 계약
 - [`item-burn-appraise.md`](item-burn-appraise.md) — 정보 action을 별도 기준 문서가 소유하는 선례
 - [`magic.md`](magic.md) — `SPELL_CATALOG`
 - [`user-finger.md`](user-finger.md) — #347 `사용자정보`
