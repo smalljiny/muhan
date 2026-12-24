@@ -211,7 +211,9 @@ describe('CharacterRepository 조회 제한 (integration)', () => {
 
     const { value, elapsedMs } = await measure(() => standard.findByAccount(accountId))
 
+    // 정렬하지 않는 조회라 순서는 보지 않는다.
     expect(value).toHaveLength(many.length)
+    expect(value).toEqual(expect.arrayContaining(many))
     expect(elapsedMs).toBeLessThan(BLOCK_MS)
   })
 
