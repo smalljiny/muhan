@@ -5,6 +5,9 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],
+    // CI는 패키지 셋의 테스트를 커버리지와 함께 동시에 돌려 로컬보다 20배 넘게 느릴 때가 있다. 기본값(5초)이면
+    // 로컬에서 0.2초인 테스트도 넘는다.
+    testTimeout: 20_000,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov'],
