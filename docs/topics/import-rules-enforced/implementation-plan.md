@@ -67,22 +67,23 @@ P-T 밖의 단언이 깨지거나, 이 계획에 없는 제품 코드를 고쳐�
 
 ## Story List
 
-### [ ] Story 1: 서버의 순환 의존을 푼다
+### [x] Story 1: 서버의 순환 의존을 푼다
 
 - **Type**: refactor
 - **Goal**: 서버에 순환이 없다(G1).
 - **Tasks**:
-  - [ ] T1.1 — Move the command handler types out of the router
+  - [x] T1.1 — Move the command handler types out of the router
     - 스펙 §3.1의 첫 행. `ws/commandHandler.ts`는 핸들러와 조립 파일을 import하지 않는다.
-  - [ ] T1.2 — Break the cycles left between handlers and their dependency files
-  - [ ] T1.3 — Break the five small server cycles
+  - [x] T1.2 — Break the cycles left between handlers and their dependency files
+  - [x] T1.3 — Break the five small server cycles
     - 스펙 §3.1의 둘째와 셋째 행.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `cycles packages/server`가 0을 출력한다
-  - [ ] `git diff "$MB" -- packages/server/src`에서 바뀐 줄이 import, 옮긴 타입과 그 주석뿐이다. 그 밖의 줄이 있으면 까닭을 보고와 PR 본문에 적는다
-  - [ ] 서버의 테스트 수가 바꾸기 전과 같고, 테스트 파일의 바뀐 줄은 import뿐이다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `cycles packages/server`가 0을 출력한다
+  - [x] `git diff "$MB" -- packages/server/src`에서 바뀐 줄이 import, 옮긴 타입과 그 주석뿐이다. 그 밖의 줄이 있으면 까닭을 보고와 PR 본문에 적는다
+  - [x] 서버의 테스트 수가 바꾸기 전과 같고, 테스트 파일의 바뀐 줄은 import뿐이다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 9d9cf781a40acc2c3c4f6c46bc2da7c28f4c49cb
 - **Commit**: `refactor(server): 함께 쓰는 타입을 떼어 서버의 순환을 없앤다`
   ```
   Refs #177

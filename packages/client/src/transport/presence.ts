@@ -6,7 +6,7 @@
 
 import { compareEucKr } from 'shared/naming'
 import type { ServerEvent } from 'shared/protocol'
-import type { RoomState } from './wsClient.js'
+import type { RoomState } from './roomState.js'
 
 /** 방 입·퇴장 통지 이벤트. */
 export type PresenceEvent = Extract<ServerEvent, { type: 'world:presence' }>

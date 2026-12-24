@@ -67,6 +67,7 @@
 // - fullHeal: `체력이 모두 회복되었습니다.`
 // - cure: poison `독이 해독되었습니다.` / disease `병이 치료되었습니다.` / blind `눈이 다시 보입니다.`
 // - teleport·uncurse: 원문 대상 문구의 효과 부분. 축지법 저항이면 앞부분 없이 teleportMessages.ts의 저항 문구만 쓴다.
+// 효과 문장 E와 디버프 관찰자 문구의 표는 spellEffectText.ts에 있다(대화한 몬스터의 주문 문구도 함께 쓴다).
 // magic:received(타인이 나에게 건 지원 주문)는 `<actor>이/가 당신에게 <spell> 주문을 걸었습니다. <E>`로 쓴다.
 // actor가 null(시전자가 투명, #229 D20)이면 주어를 `누군가가`로 쓴다.
 // magic:observed(같은 방 다른 플레이어의 시전 관찰)는 target.kind로 가른다.
@@ -140,11 +141,9 @@
 // 계정 명령 결과 문구(설정/해제 결과·작별·저장 완료)는 describeAccountEvent.ts가 맡는다.
 import { withJosa } from 'shared/naming'
 import {
-  type DebuffEffectKind,
   isWellFormedMagicObserved,
   type MagicObservedEvent,
   type ServerEvent,
-  type SupportEffect,
   type SupportTarget,
   type UnveilCause,
 } from 'shared/protocol'
@@ -152,7 +151,6 @@ import {
   describeAttackOutcome,
   describeHitReceived,
   describeWeaponDropped,
-  joinNonNull,
   joinSegments,
 } from './combatSegments'
 import { describeBuffCast, describeBuffObserved, describeBuffReceived } from './buffMessages'
@@ -197,6 +195,12 @@ import { describeTeachEvent } from './describeTeachEvent'
 import { formatNameList } from './groupAdjacentNames'
 import { describeItemDeliveryCast, describeItemUseEvent } from './itemUseMessages'
 import { obscuredRoomLines } from './obscuredRoomText'
+import {
+  DEBUFF_OBSERVED_TEXT,
+  type DebuffWording,
+  describeSupportEffect,
+  joinSentences,
+} from './spellEffectText'
 import { teleportResistedCastText, teleportResistedReceivedText } from './teleportMessages'
 
 type CombatRoundEvent = Extract<ServerEvent, { type: 'combat:round' }>
@@ -558,13 +562,6 @@ function describeMagicCast(event: MagicCastEvent): string | null {
   }
 }
 
-// 디버프 효과 하나의 적용·반탄 문구. resisted가 null이면 그 주문에는 반탄 원문이 없다(스키마 refine이 막아
-// 와이어로는 오지 않는다). 효과별 Record라 효과 종류가 늘면 키 누락이 컴파일 오류로 드러난다.
-type DebuffWording<Text> = Record<
-  DebuffEffectKind,
-  { readonly applied: Text; readonly resisted: Text | null }
->
-
 // 본인 문구(magic:cast debuffed) — 대상 이름만 받는다.
 const DEBUFF_CAST_TEXT: DebuffWording<(target: string) => string> = {
   befuddle: {
@@ -623,60 +620,6 @@ const DEBUFF_CAST_TEXT: DebuffWording<(target: string) => string> = {
   },
 }
 
-// 관찰자 문구(magic:debuffObserved) — 첫 %M은 시전자, 둘째 %M은 대상 이름이다.
-export const DEBUFF_OBSERVED_TEXT: DebuffWording<(actor: string, target: string) => string> = {
-  befuddle: {
-    applied: (actor, target) =>
-      joinSentences([
-        `${withJosa(actor, '이/가')} 흑기를 땅에 꼿으며 혼동술의 일종인 흑안법을 ${target}에게 걸었습니다.`,
-        '주술을 걸자 갑자기 흑기에서 검은기류가 피어올라 그의 정신을 혼수상태에 빠뜨립니다.',
-      ]),
-    resisted: null,
-  },
-  blind: {
-    applied: (actor, target) =>
-      joinSentences([
-        `${withJosa(actor, '이/가')} 손가락을 ${target}의 눈을 향하고서 실명 주문를 외웠습니다.`,
-        '검은안개같은 기운이 손가락에서 나와 그의 눈을 찌르자 괴성을 지릅니다. 악~~ 내눈..',
-      ]),
-    resisted: null,
-  },
-  fear: {
-    applied: (actor, target) =>
-      joinSentences([
-        `${withJosa(actor, '이/가')} ${target}에게 지옥구술을 던졌습니다.`,
-        '구슬이 펑하고 터지자 갑자기 그가 괴성을 지릅니다. 악~~~ 저리가~~',
-        '그는 공포에 떨지만 당신의 눈에는 아무것도 보이지 않습니다.',
-      ]),
-    resisted: null,
-  },
-  silence: {
-    applied: (actor, target) =>
-      joinSentences([
-        `${withJosa(actor, '이/가')} 잽싸게 쫓아가 ${target}의 목을 치면서 봉합구 주문을 외웁니다.`,
-        '그는 입을 벌려 말을 하려 하지만 목소리가 들이지 않습니다.',
-      ]),
-    resisted: null,
-  },
-  charm: {
-    applied: (actor, target) =>
-      joinSentences([
-        `${withJosa(actor, '이/가')} ${target}에게 거울을 비추며 이혼대법을 겁니다.`,
-        '거울을 보고나자 당신을 보면서 괜히 히죽히죽 거립니다. 저 자식이 미쳤나?',
-      ]),
-    resisted: (actor, target) =>
-      `${withJosa(actor, '이/가')} 이혼대법을 ${target}에게 걸려고 합니다.`,
-  },
-  drainExp: {
-    applied: (actor, target) =>
-      joinSentences([
-        `${withJosa(actor, '이/가')} ${target}에게 백치술의 주문을 외웁니다.`,
-        '그는 갑자기 멍청해진듯 주위를 두리번 거립니다.',
-      ]),
-    resisted: null,
-  },
-}
-
 function describeDebuffed(event: Extract<MagicCastEvent, { outcome: 'debuffed' }>): string {
   const entry = DEBUFF_CAST_TEXT[event.effect]
   const text = event.resisted ? entry.resisted : entry.applied
@@ -714,38 +657,6 @@ function describeSupportTarget(target: SupportTarget): string {
     case 'room':
       return '방 안의 모두에게'
   }
-}
-
-// 지원 주문 효과 문장 — kind별로 빠짐없이 분기한다(새 kind가 생기면 반환 누락이 컴파일 오류로 드러난다).
-export function describeSupportEffect(effect: SupportEffect): string {
-  switch (effect.kind) {
-    case 'heal':
-      return hpRestoredText(effect.amount)
-    case 'fullHeal':
-      return '체력이 모두 회복되었습니다.'
-    case 'restore':
-      return joinSentences([
-        hpRestoredText(effect.amount),
-        effect.manaRestored ? '도력이 모두 회복되었습니다.' : null,
-      ])
-    case 'cure':
-      return CURE_TEXT[effect.status]
-    case 'teleport':
-      return '몸이 안개에 휩싸이며 어디론가로 이동됩니다.' // magic4.c:354
-    case 'uncurse':
-      return '몸에서 저주가 물러가는 것이 느껴집니다.' // magic6.c:290
-  }
-}
-
-function hpRestoredText(amount: number): string {
-  return `체력이 ${amount}만큼 회복되었습니다.`
-}
-
-// 해제 효과 문장 — Record라 상태 값이 늘면 키 누락이 컴파일 오류로 드러난다.
-const CURE_TEXT: Record<Extract<SupportEffect, { kind: 'cure' }>['status'], string> = {
-  poison: '독이 해독되었습니다.',
-  disease: '병이 치료되었습니다.',
-  blind: '눈이 다시 보입니다.',
 }
 
 function describeMagicObserved(event: MagicObservedEvent): string {
@@ -787,9 +698,4 @@ function describeInventorySnapshot(event: InventorySnapshotEvent): string | null
   const carriedNames = event.items.filter((item) => !item.equipped).map((item) => item.name)
   if (carriedNames.length === 0) return '소지품: 없음.'
   return `소지품: ${formatNameList(carriedNames)}.`
-}
-
-// 여러 문장을 공백 하나로 이어 한 줄로 만든다.
-function joinSentences(sentences: readonly (string | null)[]): string {
-  return joinNonNull(sentences, ' ')
 }

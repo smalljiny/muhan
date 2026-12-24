@@ -6,7 +6,8 @@
 import { useCallback, useState, type Ref } from 'react'
 
 import type { GameActions } from '../useGameActions'
-import type { RoomState, WsClientSnapshot } from '../transport/wsClient'
+import type { WsClientSnapshot } from '../transport/wsClient'
+import type { RoomState } from '../transport/roomState'
 import { ExitRow } from './ExitRow'
 import { GameLog, type GameLogHandle } from './GameLog'
 import styles from './GameScreen.module.css'

@@ -1,5 +1,5 @@
 // 본인 인벤 상태 전이 — 순수 함수 모듈. 전송 계층 클래스를 import하지 않고 shared 계약 타입만 쓴다
-// (presence 모듈과의 기존 순환을 늘리지 않기 위함, combatLogFilter.ts 관례).
+// (클라이언트 모듈 사이에 순환을 만들지 않기 위함, combatLogFilter.ts 관례).
 // 모든 전이는 새 배열을 돌려주고 입력 배열을 변형하지 않는다. 기존 원소 참조는 그대로 옮긴다.
 
 import type { InventoryItemView } from 'shared/protocol'

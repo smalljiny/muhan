@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { makeRoom } from '../test/roomFixtures.testutil'
-import type { RoomState } from '../transport/wsClient'
+import type { RoomState } from '../transport/roomState'
 import { Header } from './Header'
 
 function renderHeader(room: RoomState | null) {
