@@ -127,11 +127,10 @@ describe('메모 — 남기기·접속 전달 (실 소켓 · 실 Mongo)', () => 
       [makeRoom({ roomId: ROOM, name: '광장' })],
       ACCOUNTS,
       { warn: vi.fn(), error: vi.fn() },
-      undefined,
-      { store: createMailStore(repos.mails, repos.characters) },
-      undefined,
-      undefined,
-      { store: createMemoStore(memos, repos.characters) },
+      {
+        mailStore: createMailStore(repos.mails, repos.characters),
+        memoStore: createMemoStore(memos, repos.characters),
+      },
     )
     apps.push(h)
     url = await listen(h)

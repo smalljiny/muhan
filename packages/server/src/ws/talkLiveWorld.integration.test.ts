@@ -196,10 +196,7 @@ describe('대화 명령 → 본인·관찰자 이벤트·write-behind (실 소�
       [talkRoom()],
       ACCOUNTS,
       { warn: vi.fn(), error: vi.fn() },
-      undefined,
-      undefined,
-      undefined,
-      TEMPLATES,
+      { objectTemplates: TEMPLATES },
     )
     apps.push(h)
     return { h, url: await listen(h) }

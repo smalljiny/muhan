@@ -81,18 +81,19 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
   Refs #404
   ```
 
-### [ ] Story 2: 씨앗을 정하는 도우미를 은행 밖으로 옮긴다
+### [x] Story 2: 씨앗을 정하는 도우미를 은행 밖으로 옮긴다
 
 - **Type**: refactor
 - **Goal**: 스펙 §3.2대로 옮긴다(G2).
 - **Tasks**:
-  - [ ] T2.1 — Move the property seed helper and its test
-  - [ ] T2.2 — Import the helper from its new place in every caller
+  - [x] T2.1 — Move the property seed helper and its test
+  - [x] T2.2 — Import the helper from its new place in every caller
 - **Completion Criteria**:
-  - [ ] P-V의 명령이 모두 exit 0이고 테스트 이름의 목록이 같다
-  - [ ] `git grep -nE "bankGoldCoordinator\.testutil" -- packages/server/src ':!packages/server/src/bank' ':!packages/server/src/ws/bankLiveWorld.integration.test.ts'`가 exit 1(출력 없음)이다. 구현 중 고침: `ws/bankLiveWorld.integration.test.ts`는 `makeBankGoldCoordinator`를 쓰는 은행 통합 테스트라 G2의 대상이 아니어서 뺀다
-  - [ ] `git grep -n "resolvePropertySeed" -- packages/server/src/bank/bankGoldCoordinator.testutil.ts`가 exit 1(출력 없음)이다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V의 명령이 모두 exit 0이고 테스트 이름의 목록이 같다
+  - [x] `git grep -nE "bankGoldCoordinator\.testutil" -- packages/server/src ':!packages/server/src/bank' ':!packages/server/src/ws/bankLiveWorld.integration.test.ts'`가 exit 1(출력 없음)이다. 구현 중 고침: `ws/bankLiveWorld.integration.test.ts`는 `makeBankGoldCoordinator`를 쓰는 은행 통합 테스트라 G2의 대상이 아니어서 뺀다
+  - [x] `git grep -n "resolvePropertySeed" -- packages/server/src/bank/bankGoldCoordinator.testutil.ts`가 exit 1(출력 없음)이다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 2bf96b67716705920fdc144d2ade75943798cd49
 - **Commit**: `test(server): 씨앗을 정하는 도우미를 은행 밖으로 옮긴다`
   ```
   Refs #404

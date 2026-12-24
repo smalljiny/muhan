@@ -84,12 +84,6 @@ describe('누적 접속 시간 — 접속·종료·재접속 (실 소켓 · 실 
       [makeRoom({ roomId: ROOM })],
       [ACCOUNT],
       { warn: vi.fn(), error: vi.fn() },
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
       { wallNowMs: () => clock.ms, bindPlayTime },
     )
     apps.push(h)

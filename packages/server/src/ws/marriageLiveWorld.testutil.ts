@@ -226,8 +226,7 @@ export function useMarriageLiveWorld(dbName: string) {
         [hall],
         accounts,
         { warn: vi.fn(), error: vi.fn() },
-        undefined,
-        { store: createMailStore(repos.mails, repos.characters) },
+        { mailStore: createMailStore(repos.mails, repos.characters) },
       )
       apps.push(h)
       return new MarriageWorld(h, await listen(h))

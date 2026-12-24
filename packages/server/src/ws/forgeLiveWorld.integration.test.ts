@@ -148,16 +148,7 @@ describe('제련·무기만들기 → 본인·관찰자 이벤트·write-behind 
       makeRoom({ roomId: PLAIN_ROOM, name: '광장' }),
     ]
     const logger = { warn: vi.fn(), error: vi.fn() }
-    const h = buildMongoSocketApp(
-      repos,
-      rooms,
-      ACCOUNTS,
-      logger,
-      undefined,
-      undefined,
-      undefined,
-      TEMPLATES,
-    )
+    const h = buildMongoSocketApp(repos, rooms, ACCOUNTS, logger, { objectTemplates: TEMPLATES })
     apps.push(h)
     return { h, url: await listen(h) }
   }

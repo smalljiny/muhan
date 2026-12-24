@@ -129,8 +129,7 @@ describe('우편 — 오프라인 받는 사람 흐름 (실 소켓 · 실 Mongo)
       ROOMS,
       ACCOUNTS,
       { warn: vi.fn(), error: vi.fn() },
-      undefined,
-      withMail ? { store: createMailStore(repos.mails, repos.characters) } : undefined,
+      withMail ? { mailStore: createMailStore(repos.mails, repos.characters) } : {},
     )
     apps.push(h)
     return { h, url: await listen(h) }

@@ -119,8 +119,7 @@ describe('종료와 우편 레인 (실 소켓 · 실 Mongo)', () => {
         },
       ],
       { warn: vi.fn(), error: vi.fn() },
-      undefined,
-      { store: createMailStore(repos.mails, repos.characters) },
+      { mailStore: createMailStore(repos.mails, repos.characters) },
     )
     apps.push(h)
     const client = connect(await listen(h), COOKIE)
