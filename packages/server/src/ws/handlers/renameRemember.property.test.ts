@@ -91,13 +91,19 @@ function expectRenamed(before: ObjectInstance, after: ObjectInstance, name: stri
 }
 
 /** 기억 — `value`·`description`·`keys[1]` 밖은 그대로다. */
-function expectRemembered(before: ObjectInstance, after: ObjectInstance, roomId: number): void {
+function expectRemembered(
+  before: ObjectInstance,
+  after: ObjectInstance,
+  room: { readonly roomId: number; readonly roomName: string },
+): void {
   const { value: _v0, description: _d0, keys: k0, ...rest0 } = before
-  const { value: v1, keys: k1, description: _d1, ...rest1 } = after
-  void [_v0, _d0, _d1]
+  const { value: v1, keys: k1, description: d1, ...rest1 } = after
+  void [_v0, _d0]
   expect(rest1).toEqual(rest0)
-  expect(v1).toBe(roomId)
+  expect(v1).toBe(room.roomId)
+  expect(d1).toBe(`${room.roomName}의 광경이 어른거립니다.`)
   expect(k1[0]).toBe(k0[0] ?? '')
+  expect(k1[1]).toBe(room.roomName)
   expect(k1.slice(2)).toEqual(k0.slice(2))
 }
 
@@ -150,7 +156,7 @@ describe('createRenameRememberHandler — 변경 범위 property', () => {
         expect(now._id).toBe(was._id)
         expect(h.markObjectDirty.mock.calls).toEqual([[now]])
         if (command.type === 'item:rename') expectRenamed(was, now, command.name)
-        else expectRemembered(was, now, s.roomId)
+        else expectRemembered(was, now, s)
       }),
       { numRuns: 300 },
     )

@@ -166,7 +166,7 @@ describe('rememberRoom', () => {
     expect(stone.description).toBe(`${roomName}의 광경이 어른거립니다.`)
   })
 
-  it('57바이트 한글 섞인 이름도 그대로 둔다', () => {
+  it('한글 19자 이름(UTF-8 57바이트, EUC-KR 38바이트)도 그대로 둔다', () => {
     const roomName = '가'.repeat(19)
     expect(new TextEncoder().encode(roomName).length).toBe(57)
     expect(rememberRoom(blankStone, { roomId: 2, name: roomName }).keys[1]).toBe(roomName)

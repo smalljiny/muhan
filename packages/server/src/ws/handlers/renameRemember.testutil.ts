@@ -29,7 +29,7 @@ export const SWORD_ID = '650000000000000000000a01'
 export const SWORD2_ID = '650000000000000000000a02'
 export const PLAIN_ID = '650000000000000000000a03'
 export const STONE_ID = '650000000000000000000b01'
-export const MEMORY_ID = '650000000000000000000b02'
+const MEMORY_ID = '650000000000000000000b02'
 
 /** 행위자 표시 이름(`setupItemHandler`의 이름 리졸버 값). */
 export const ACTOR_NAME = '무한도사'
