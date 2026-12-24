@@ -139,7 +139,6 @@ describe('새 글 버튼이 보이는 때', () => {
     [100, labelOf('99+')],
   ])('%i개면 `%s`', (count, expected) => {
     renderBehind(count)
-
     expect(label()).toBe(expected)
   })
 
@@ -167,14 +166,17 @@ describe('새 글 버튼이 보이는 때', () => {
     expect(label()).toBe(labelOf('1개'))
   })
 
-  it('상한으로 빠진 줄은 개수에서 빠진다', () => {
+  it('상한으로 빠진 줄은 개수에서 빠지고, 빠져서 바닥에 닿으면 버튼도 사라진다', () => {
     const { rerender } = renderBehind(60)
     expect(label()).toBe(labelOf('60개'))
 
     // 처음 줄이 모두, 새 글도 앞의 10개가 빠졌다. 남은 내용은 아직 넘친다.
     rerender(<GameLog events={lines(50, INITIAL + 10)} />)
-
     expect(label()).toBe(labelOf('50개'))
+
+    const stats = lines(1, INITIAL + 60, SERVER_EVENT_SAMPLES['character:stats'])
+    rerender(<GameLog events={[...lines(20, INITIAL + 40), ...stats]} />)
+    expectFollowing()
   })
 })
 
@@ -239,9 +241,7 @@ describe('새 글 버튼이 사라지는 때', () => {
 
   it.each([0, 40])('바닥에서 %ipx까지 스스로 내리면 사라진다', (distance) => {
     renderBehind()
-
     scrollUp(distance)
-
     expect(label()).toBeNull()
   })
 

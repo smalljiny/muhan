@@ -227,8 +227,7 @@
     min-height: 110px;
   }
 
-  .tab,
-  .newLines {
+  .tab {
     min-height: var(--size-button-height-mobile);
   }
 
