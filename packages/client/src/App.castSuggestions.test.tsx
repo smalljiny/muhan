@@ -148,6 +148,107 @@ describe('App 주문의 대상 버튼', () => {
 
       expect(frames()).toEqual([cast('파동', { characterId: 'c2' })])
     })
+
+    /** 주문을 치던 글을 둔 채 편지를 쓰기 시작했다가 그만둔다. 돌려주는 값은 버튼이 다시 나온 때다. */
+    const reopenAfterMail = async () => {
+      const world = renderInRoom()
+      write('파동 해')
+      vi.setSystemTime(Date.now() + 5000)
+      emit(world.socket, { type: 'mail:composing', recipient: '철수' })
+      expect(suggestionLabels()).toEqual(['도망'])
+      vi.setSystemTime(Date.now() + 5000)
+      await world.user.click(screen.getByRole('button', { name: '그만두기' }))
+      expect(input()).toHaveValue('파동 해')
+      return { ...world, reopenedAt: Date.now() }
+    }
+
+    it('글쓰기 칸을 닫아 다시 나온 버튼은 699ms까지 막고, 그 뒤로 700ms를 쉬면 건다', async () => {
+      const { user, frames, reopenedAt } = await reopenAfterMail()
+
+      vi.setSystemTime(reopenedAt + 699)
+      await user.click(button('해적에게 주문'))
+      expect(frames()).toEqual([])
+
+      // 막은 누름이 온 때를 미룬다.
+      vi.setSystemTime(reopenedAt + 699 + 700)
+      await user.click(button('해적에게 주문'))
+      expect(frames()).toEqual([cast('파동', { instanceId: 'm1' })])
+    })
+
+    it('글쓰기 칸을 닫고 700ms 뒤의 첫 누름은 건다', async () => {
+      const { user, frames, reopenedAt } = await reopenAfterMail()
+
+      vi.setSystemTime(reopenedAt + 700)
+      await user.click(button('해적에게 주문'))
+
+      expect(frames()).toEqual([cast('파동', { instanceId: 'm1' })])
+    })
+  })
+
+  describe('고쳐 쓴 글을 채운 뒤', () => {
+    const PIRATE = { instanceId: 'm1', name: '해적', level: 3 }
+    const WOLF = { instanceId: 'm2', name: '늑대', level: 3 }
+    const ON_WOLF = cast('귀환', { instanceId: 'm2' })
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'], now: 0 })
+      vi.spyOn(performance, 'now').mockImplementation(() => Date.now())
+    })
+
+    afterEach(() => {
+      vi.mocked(performance.now).mockRestore()
+    })
+
+    /** 휴대폰의 연속 탭은 탭마다 detail이 1이다. */
+    const tapAt = (ms: number, name: string) => {
+      vi.setSystemTime(ms)
+      fireEvent.click(button(name), { detail: 1 })
+    }
+
+    /** 10초에 고쳐 쓴 주문 이름을 채운다. sent는 그 뒤에 나간 프레임이다. */
+    const renderCorrected = () => {
+      const room = { ...ROOM, creatures: [PIRATE, WOLF], occupants: [] }
+      const { socket, frames } = renderWith(
+        roomEvent(room),
+        spellsEvent(makeSpell({ name: '귀환', targets: ['creature'] })),
+      )
+      write('귀한')
+      fireEvent.submit(input())
+      const before = frames().length
+      tapAt(10_000, '귀환')
+      return {
+        sent: () => frames().slice(before),
+        /** 앞의 해적이 떠나 늑대가 당겨진다. */
+        pirateLeavesAt: (ms: number) => {
+          vi.setSystemTime(ms)
+          emit(socket, roomEvent({ ...room, creatures: [WOLF] }))
+        },
+      }
+    }
+
+    it('연타로 막혀 걸지 않은 대상은 자리를 옮기면 막 온 대상으로 막는다', () => {
+      const { sent, pirateLeavesAt } = renderCorrected()
+      tapAt(10_200, '늑대에게 주문')
+      pirateLeavesAt(10_300)
+
+      // 앞의 누름에서 700ms가 지나 연타로는 막히지 않는다.
+      tapAt(10_900, '늑대에게 주문')
+      expect(sent()).toEqual([])
+
+      tapAt(11_600, '늑대에게 주문')
+      expect(sent()).toEqual([ON_WOLF])
+    })
+
+    it('실제로 건 대상은 자리를 옮겨도 바로 건다', () => {
+      const { sent, pirateLeavesAt } = renderCorrected()
+      tapAt(10_700, '늑대에게 주문')
+      expect(sent()).toEqual([ON_WOLF])
+      pirateLeavesAt(10_800)
+
+      tapAt(10_801, '늑대에게 주문')
+
+      expect(sent()).toEqual([ON_WOLF, ON_WOLF])
+    })
   })
 
   it('로그에 다시 칠 수 있는 글을 남긴다', async () => {
