@@ -78,7 +78,7 @@ export class CharacterRepository implements IRepository<Character> {
   constructor(
     private readonly db: Db,
     private readonly objects: ObjectRepository,
-    /** 이름과 명부 조회 셋에만 건다. 접속, 계정, 생성의 조회는 실패했을 때의 처리를 정하지 않아 걸지 않는다. */
+    /** 조회에만 건다. 운영자가 돌리는 전체 훑기 `listNameOverlaps`와 쓰기에는 걸지 않는다. */
     private readonly readTimeoutMs: number = READ_TIMEOUT_MS,
   ) {}
 
@@ -134,7 +134,10 @@ export class CharacterRepository implements IRepository<Character> {
   }
 
   async findById(id: string): Promise<Character | null> {
-    const doc = await this.collection.findOne({ _id: id } as Filter<Character>)
+    const doc = await this.collection.findOne(
+      { _id: id } as Filter<Character>,
+      readLimit(this.readTimeoutMs),
+    )
     if (doc === null) return null
     return this.parseCharacterDoc(doc)
   }
@@ -146,7 +149,10 @@ export class CharacterRepository implements IRepository<Character> {
    */
   async findByAccount(accountId: string): Promise<Character[]> {
     const docs = await this.collection
-      .find({ accountId, status: { $ne: 'deleted' } } as Filter<Character>)
+      .find(
+        { accountId, status: { $ne: 'deleted' } } as Filter<Character>,
+        { batchSize: SINGLE_BATCH_SIZE, ...readLimit(this.readTimeoutMs) },
+      )
       .toArray()
     return docs.map((doc) => this.parseCharacterDoc(doc))
   }
@@ -211,25 +217,27 @@ export class CharacterRepository implements IRepository<Character> {
 
   /**
    * 접은 이름이 같은 캐릭터가 있는지(삭제된 캐릭터 포함). 미리 알리는 용도이고 최종 판정은 insert가 한다.
+   * 조회 둘이 제한 하나를 함께 쓴다.
    */
   async isNameTaken(name: string): Promise<boolean> {
+    const limit = readLimit(this.readTimeoutMs)
     const keyed = await this.collection.findOne(
       { nameKey: foldAscii(name) },
-      { projection: { _id: 1 } },
+      { projection: { _id: 1 }, ...limit },
     )
-    return keyed !== null || (await this.hasLegacyName(name))
+    return keyed !== null || (await this.hasLegacyName(name, limit))
   }
 
   /**
    * nameKey 없는 기존 문서 중 접은 이름이 같은 것이 있는지. 콜레이션은 전각 문자처럼 ASCII 밖의 차이도
    * 접으므로 후보를 foldAscii로 다시 비교한다.
    */
-  private async hasLegacyName(name: string): Promise<boolean> {
+  private async hasLegacyName(name: string, limit: ReturnType<typeof readLimit>): Promise<boolean> {
     const wanted = foldAscii(name)
     const candidates = await this.collection
       .find(
         { name, nameKey: { $exists: false } },
-        { projection: { name: 1 }, collation: NAME_CI_COLLATION },
+        { projection: { name: 1 }, collation: NAME_CI_COLLATION, ...limit },
       )
       .toArray()
     return candidates.some((candidate) => foldAscii(candidate.name) === wanted)
@@ -263,7 +271,7 @@ export class CharacterRepository implements IRepository<Character> {
    */
   async insert(doc: Character): Promise<void> {
     const validated = characterSchema.parse(doc)
-    if (await this.hasLegacyName(validated.name)) {
+    if (await this.hasLegacyName(validated.name, readLimit(this.readTimeoutMs))) {
       throw new DuplicateCharacterNameError(validated.name)
     }
     try {
