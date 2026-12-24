@@ -7,13 +7,6 @@ import { InMemorySessionAuthAdapter } from '../auth/inMemorySessionAuthAdapter.j
 import { CharacterRepository } from '../repo/characterRepository.js'
 import { BankRepository } from '../repo/bankRepository.js'
 import { MailRepository } from '../repo/mailRepository.js'
-import type { MailStore } from '../mail/mailStore.js'
-import type { BoardStore } from '../board/boardStore.js'
-import type { MemoStore } from '../memo/memoStore.js'
-import type { FingerStore } from '../finger/fingerStore.js'
-import type { VoteStore } from '../repo/voteRepository.js'
-import type { FamilyStore } from '../family/familyStore.js'
-import type { PlayTimeHandler } from '../world/playTimeBinding.js'
 import { WorldRepository } from '../repo/worldRepository.js'
 import { ObjectRepository, type ObjectRepositoryLogger } from '../repo/objectRepository.js'
 import type { ObjectTemplateIndex } from '../items/objectTemplate.js'
@@ -96,20 +89,43 @@ export interface MongoSocketApp {
   /** SaveEngine 주기 flush 시계 — `tick()`이 flush 한 번을 발사한다(기본은 돌지 않는다). */
   readonly clock: FakeClock
   readonly bundle: LiveWorldWiringBundle
-  /** 은행 입력 — `bank` 선택 인자를 줬을 때만 있다. */
+  /** 은행 입력 — `bank` 선택 입력을 줬을 때만 있다. */
   readonly bankWiringInputs?: BankWiringInputs
 }
 
-/** 은행 명령을 켜는 선택 인자 — 트랜잭션 서비스만 받고 나머지 입력은 이 앱의 저장소·SaveEngine에서 만든다. */
-export interface MongoSocketBankOptions {
+/** 은행 명령을 켜는 선택 입력 — 트랜잭션 서비스만 받고 나머지 입력은 이 앱의 저장소·SaveEngine에서 만든다. */
+interface MongoSocketBankOptions {
   readonly transactions: BankWiringInputs['transactions']
 }
+
+/** 누적 접속 시간 seam(가짜 벽시계와 처리기 포획) — 둘은 함께 주거나 함께 뺀다. */
+type MongoSocketPlayTimeOptions =
+  | Required<Pick<LiveWorldWiringBundle, 'wallNowMs' | 'bindPlayTime'>>
+  | { readonly wallNowMs?: never; readonly bindPlayTime?: never }
+
+/** `buildMongoSocketApp`의 선택 입력 — `bank` 말고는 배선 묶음의 필드 이름 그대로다. */
+type MongoSocketAppOptions = Pick<
+  LiveWorldWiringBundle,
+  | 'mailStore'
+  | 'boardStore'
+  // 템플릿 인덱스(대장간 900~904 등).
+  | 'objectTemplates'
+  | 'memoStore'
+  | 'fingerStore'
+  | 'voteStore'
+  | 'familyStore'
+  | 'houseDirectory'
+  | 'houseInviteStore'
+> &
+  MongoSocketPlayTimeOptions & { readonly bank?: MongoSocketBankOptions }
 
 /**
  * 실 저장소 위에 앱을 1벌 조립한다. 묶음 필드는 `index.ts`의 `liveWorldDeps` 조립을 미러한다 — 저장 seam
  * (`markDirty`·`markDirtyRelocating`·`peekPending`·`peekPendingObjects`)은 모두 이 앱의 SaveEngine으로
  * 위임하고, 사망 seam 원재료(`spawnTemplates`·`alloc`)와 방 훅은 `worldRuntime`의 인스턴스를 그대로 싣는다.
  * 월드 시계 슬롯은 등록하지 않는다(틱이 돌지 않는다).
+ *
+ * `options`의 `bank`를 뺀 필드는 받은 그대로 묶음에 싣는다 — 주지 않은 필드는 묶음에 키가 없다.
  *
  * `bank`를 주면 `index.ts`의 `bankWiringInputs` 조립을 미러해 은행 명령(`item:bank`)을 켠다 — 계좌 저장소는
  * `repos.bank`, fence·보류 조회·원시 마킹은 이 앱의 SaveEngine 위임, 계좌 `_id`는 ObjectId 16진 문자열이다.
@@ -119,22 +135,9 @@ export function buildMongoSocketApp(
   rooms: readonly RoomNode[],
   accounts: readonly HarnessAccount[],
   logger: LiveWorldLogger,
-  bank?: MongoSocketBankOptions,
-  mail?: { readonly store: MailStore },
-  board?: { readonly store: BoardStore },
-  // 템플릿 인덱스(대장간 900~904 등) — 주면 묶음 `objectTemplates`로 싣는다.
-  objectTemplates?: ObjectTemplateIndex,
-  memo?: { readonly store: MemoStore },
-  finger?: { readonly store: FingerStore },
-  // 누적 접속 시간 seam — 가짜 벽시계와 처리기 포획.
-  playTime?: {
-    readonly wallNowMs: () => number
-    readonly bindPlayTime: (handler: PlayTimeHandler) => void
-  },
-  vote?: { readonly store: VoteStore },
-  family?: { readonly store: FamilyStore },
-  house?: Pick<LiveWorldWiringBundle, 'houseDirectory' | 'houseInviteStore'>,
+  options: MongoSocketAppOptions = {},
 ): MongoSocketApp {
+  const { bank, ...wiring } = options
   const worldGraph = new Map<number, RoomNode>(rooms.map((room) => [room.roomId, room]))
   const clock = new FakeClock()
   const saveEngine = new SaveEngine(
@@ -167,15 +170,7 @@ export function buildMongoSocketApp(
     onRoomEntered: worldRuntime.onRoomEntered,
     onRoomLeft: worldRuntime.onRoomLeft,
     logger,
-    ...(mail === undefined ? {} : { mailStore: mail.store }),
-    ...(board === undefined ? {} : { boardStore: board.store }),
-    ...(objectTemplates === undefined ? {} : { objectTemplates }),
-    ...(memo === undefined ? {} : { memoStore: memo.store }),
-    ...(finger === undefined ? {} : { fingerStore: finger.store }),
-    ...playTime,
-    ...(vote === undefined ? {} : { voteStore: vote.store }),
-    ...(family === undefined ? {} : { familyStore: family.store }),
-    ...house,
+    ...wiring,
   }
 
   const sessionAuth = new InMemorySessionAuthAdapter({

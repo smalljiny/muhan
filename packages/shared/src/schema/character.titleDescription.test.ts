@@ -1,33 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { characterSchema, type Character } from './index.js'
+import { characterSchema } from './index.js'
+import { validCharacter } from './character.testutil.js'
 
 /**
  * 캐릭터 문서 `title`·`description` 선택 필드(title-description-commands 스펙 §3.2·D2·D3).
  * 원본은 칭호를 `alias/<이름>` 파일의 칭호 구획에, 묘사를 `creature.description[80]`에 두었다.
  * 키 부재·`''` = 없음, backfill·schemaVersion 변경 없음. 저장 스키마는 길이만 본다.
  */
-function validCharacter(): Character {
-  return {
-    _id: 'char-1',
-    accountId: 'acc-1',
-    name: '타이',
-    class: 3,
-    race: 1,
-    stats: [10, 12, 14, 8, 16],
-    gold: 500,
-    currentRoom: 1,
-    hpCurrent: 54,
-    mpCurrent: 50,
-    level: 1,
-    experience: 0,
-    spells: new Array<number>(16).fill(0),
-    realm: [0, 0, 0, 0],
-    schemaVersion: 8,
-    status: 'active',
-    alignment: 1,
-    dailyUses: { fullHeal: { cur: 10, lastReset: 0 } },
-  }
-}
 
 const parse = (fields: Record<string, unknown>) =>
   characterSchema.safeParse({ ...validCharacter(), ...fields })

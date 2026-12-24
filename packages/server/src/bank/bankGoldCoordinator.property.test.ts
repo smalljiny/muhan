@@ -4,6 +4,7 @@ import { MongoError, type Db } from 'mongodb'
 import { MAX_BANK_GOLD, type Character } from 'shared'
 import { intInRangeArb } from 'shared/property/arbitraries.testutil'
 import { expectAllSeen } from '../property/expectAllSeen.testutil.js'
+import { resolvePropertySeed } from '../property/resolvePropertySeed.testutil.js'
 import { createMongoTestDb, type MongoTestDb } from '../repo/mongoTestDb.testutil.js'
 import type { SaveEngine } from '../save/saveEngine.js'
 import { FakeClock } from '../util/clock.testutil.js'
@@ -35,7 +36,6 @@ import {
   makeBankGoldCoordinator,
   rawMarkDirty,
   readBankCoordinatorDb,
-  resolvePropertySeed,
   seedBankCoordinatorDocs,
   startBankCoordinatorEngine,
   type BankCoordinatorRepos,

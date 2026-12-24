@@ -97,7 +97,7 @@ function buildLimitedApp(): MongoSocketApp {
 
   const room = makeRoom({ roomId: START_ROOM, name: '은행', flags: roomFlags(RBANK) })
   const transactions = new BankTransactionService(client, db)
-  const base = buildMongoSocketApp(limited, [room], [], logger, { transactions })
+  const base = buildMongoSocketApp(limited, [room], [], logger, { bank: { transactions } })
   const verifier = (cookie: string) => Promise.resolve(cookie === COOKIE ? { uid: ACCOUNT } : null)
   const accounts = new AccountRepository(db, LIMIT_MS)
   const sessionAuth = new FirebaseSessionAuthAdapter(verifier, accounts, characters)

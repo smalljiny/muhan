@@ -119,9 +119,7 @@ describe('게시판 — 쓰기·읽기·글삭제 흐름 (실 소켓 · 실 Mong
       rooms(),
       ACCOUNTS,
       { warn: vi.fn(), error: vi.fn() },
-      undefined,
-      undefined,
-      withBoard ? { store: boards } : undefined,
+      withBoard ? { boardStore: boards } : {},
     )
     apps.push(h)
     return listen(h)

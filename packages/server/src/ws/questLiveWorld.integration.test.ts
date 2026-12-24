@@ -210,10 +210,7 @@ describe('임무 완료 → 저장 → 재접속 (실 소켓 · 실 Mongo)', () 
       [questRoom()],
       ACCOUNTS,
       { warn: vi.fn(), error: vi.fn() },
-      undefined,
-      undefined,
-      undefined,
-      TEMPLATES,
+      { objectTemplates: TEMPLATES },
     )
     apps.push(h)
     const client = connect(await listen(h), PLAYER.cookie)

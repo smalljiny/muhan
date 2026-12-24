@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import fc from 'fast-check'
-import { resolvePropertySeed } from '../bank/bankGoldCoordinator.testutil.js'
 import { createCombatRegistry } from '../combat/combatRegistry.js'
+import { resolvePropertySeed } from '../property/resolvePropertySeed.testutil.js'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import { PLAY_TIME_ACCRUAL_INTERVAL_SEC, createPlayTimeLedger } from './playTimeWiring.js'

@@ -90,12 +90,10 @@ describe('사용자정보 — 접속·비접속 조회 (실 소켓 · 실 Mongo)
       [makeRoom({ roomId: ROOM, name: '우체국', flags: roomFlags(RPOSTO) })],
       ACCOUNTS,
       { warn: vi.fn(), error: vi.fn() },
-      undefined,
-      { store: createMailStore(repos.mails, repos.characters) },
-      undefined,
-      undefined,
-      undefined,
-      withFinger ? { store: createFingerStore(repos.characters, repos.mails) } : undefined,
+      {
+        mailStore: createMailStore(repos.mails, repos.characters),
+        ...(withFinger ? { fingerStore: createFingerStore(repos.characters, repos.mails) } : {}),
+      },
     )
     apps.push(h)
     const url = await listen(h)

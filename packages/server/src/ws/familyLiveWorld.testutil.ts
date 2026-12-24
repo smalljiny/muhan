@@ -108,15 +108,7 @@ export function useFamilyLiveWorld(
         character: { characterId: id, name, class: 4, race: 1, level: 1 },
       })),
       { warn: vi.fn(), error: vi.fn() },
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      { store },
+      { familyStore: store },
     )
     apps.push(h)
     const url = await listen(h)

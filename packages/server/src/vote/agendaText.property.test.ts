@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import fc from 'fast-check'
 import { VOTE_QUESTION_MAX, VOTE_QUESTION_TEXT_MAX } from 'shared'
-import { resolvePropertySeed } from '../bank/bankGoldCoordinator.testutil.js'
+import { resolvePropertySeed } from '../property/resolvePropertySeed.testutil.js'
 import { expectAllSeen } from '../property/expectAllSeen.testutil.js'
 import { parseAgendaText } from './agendaText.js'
 

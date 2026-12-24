@@ -121,15 +121,6 @@ describe('집 번호와 초대 (실 소켓 · 실 Mongo)', () => {
         character: { characterId: id, name, class: 4, race: 1, level: 7 },
       })),
       { warn: vi.fn(), error: vi.fn() },
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
       { houseDirectory: directory, houseInviteStore: houses },
     )
     apps.push(h)

@@ -98,14 +98,7 @@ describe('투표 — 열기·확정 (실 소켓 · 실 Mongo)', () => {
       ],
       ACCOUNTS,
       { warn: vi.fn(), error: vi.fn() },
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      withVote ? { store: votes } : undefined,
+      withVote ? { voteStore: votes } : {},
     )
     apps.push(h)
     const url = await listen(h)

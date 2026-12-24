@@ -187,7 +187,7 @@ describe('은행 금화 명령 → 트랜잭션·write-behind (실 소켓 · 실
       ROOMS,
       ACCOUNTS,
       { warn: vi.fn(), error: vi.fn() },
-      { transactions: service },
+      { bank: { transactions: service } },
     )
     apps.push(h)
     const url = await listen(h)
