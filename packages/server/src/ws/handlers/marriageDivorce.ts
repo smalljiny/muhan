@@ -1,5 +1,5 @@
 import { MARRIAGE_TEXT, type ClientCommand, type ServerEvent } from 'shared'
-import { BankLaneFullError, type BankLaneTask } from '../../bank/bankLane.js'
+import type { BankLaneTask } from '../../bank/bankLane.js'
 import { isMarried, judgeDivorce, type DivorceInput } from '../../marriage/marriageRules.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { ActorContext } from '../actorContext.js'
@@ -9,6 +9,7 @@ import type { CommandHandler } from '../commandHandler.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { broadcastWorldNotice, type ChatNoticeEvent } from '../worldNotice.js'
 import { resolveLiveScope, type HandlerResult } from './itemHandlerCommon.js'
+import { submitOrReject } from './laneSteps.js'
 import { commitSpouse } from './marriageCommit.js'
 import { notifyMarriage } from './marriageNotify.js'
 import { findLiveSpouse } from './marriageSpouse.js'
@@ -223,15 +224,9 @@ function submit(
   characterId: string,
   task: BankLaneTask,
 ): HandlerResult | undefined {
-  try {
-    deps.lookupLane.submit(characterId, task)
-    return undefined
-  } catch (err) {
-    if (err instanceof BankLaneFullError) {
-      return makeErrorEvent('rule_rejected', DIVORCE_BUSY, command.id)
-    }
-    throw err
-  }
+  return submitOrReject(deps.lookupLane, characterId, task, () =>
+    makeErrorEvent('rule_rejected', DIVORCE_BUSY, command.id),
+  )
 }
 
 export function createDivorceHandler(deps: MarriageHandlerDeps): CommandHandler {

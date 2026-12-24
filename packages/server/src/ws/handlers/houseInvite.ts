@@ -1,5 +1,4 @@
 import { HOUSE_TEXT, type ClientCommand, type ServerEvent } from 'shared'
-import { BankLaneFullError } from '../../bank/bankLane.js'
 import { NO_HOUSE_ID } from '../../house/houseDirectory.js'
 import { judgeInvite, type InviteDecision } from '../../house/houseRules.js'
 import { toSenderName } from '../../mail/senderName.js'
@@ -10,6 +9,7 @@ import type { HouseHandlerDeps } from '../houseDeps.js'
 import { safeLogError } from '../isolate.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { ruleRejected } from './itemUseCommon.js'
+import { submitOrReject } from './laneSteps.js'
 
 /**
  * 초대 핸들러 — `house:invite`(private-house-invite 스펙 §3.4).
@@ -53,13 +53,12 @@ function submitChange(
   characterId: string,
 ): ServerEvent | undefined {
   const houseId = deps.directory.houseIdOf(characterId)
-  try {
-    deps.lane.submit(String(houseId), () => runChange(deps, command, characterId, houseId))
-    return undefined
-  } catch (err) {
-    if (err instanceof BankLaneFullError) return ruleRejected(HOUSE_TEXT.busy, command.id)
-    throw err
-  }
+  return submitOrReject(
+    deps.lane,
+    String(houseId),
+    () => runChange(deps, command, characterId, houseId),
+    () => ruleRejected(HOUSE_TEXT.busy, command.id),
+  )
 }
 
 /** `laneHouseId` 레인의 차례. 이 레인은 그 번호의 명단만 고친다. */

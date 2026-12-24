@@ -1,12 +1,11 @@
 import { VOTE_TEXT, type ClientCommand, type ServerEvent } from 'shared'
-import { BankLaneFullError } from '../../bank/bankLane.js'
 import { castVote, openVote, voteGateMessage, type VoteOutcome } from '../../vote/voteService.js'
 import type { ActorContext } from '../actorContext.js'
-import { safeLogError } from '../isolate.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import type { VoteHandlerDeps } from '../voteDeps.js'
 import type { HandlerResult } from './itemHandlerCommon.js'
 import { ruleRejected } from './itemUseCommon.js'
+import { settleToSelf, submitOrReject } from './laneSteps.js'
 
 /**
  * 투표 명령 핸들러 — `vote:open`·`vote:cast`(vote-booth-ballot 스펙 §3.5).
@@ -29,27 +28,25 @@ function internalError(command: VoteCommand): ServerEvent {
 }
 
 /** 레인 차례 — 흐름의 결과나 거부를 본인에게 보낸다. 흐름이 `undefined`면 보내지 않는다. */
-async function runVote(
+function runVote(
   deps: VoteHandlerDeps,
   command: VoteCommand,
   characterId: string,
   flow: VoteFlow,
 ): Promise<void> {
-  let outcome: VoteOutcome | undefined
-  try {
-    outcome = await flow()
-  } catch (err) {
-    safeLogError(deps.logger)(
-      { err, characterId, type: command.type },
-      '투표 명령의 저장소 단계가 오류로 끝났다',
-    )
-    deps.sendToCharacter(characterId, internalError(command))
-    return
-  }
-  if (outcome === undefined) return
-  deps.sendToCharacter(
-    characterId,
-    outcome.kind === 'done' ? outcome.event : ruleRejected(outcome.message, command.id),
+  return settleToSelf(
+    deps,
+    {
+      characterId,
+      type: command.type,
+      failureLog: '투표 명령의 저장소 단계가 오류로 끝났다',
+      failureEvent: () => internalError(command),
+    },
+    async () => {
+      const outcome = await flow()
+      if (outcome === undefined) return undefined
+      return outcome.kind === 'done' ? outcome.event : ruleRejected(outcome.message, command.id)
+    },
   )
 }
 
@@ -64,13 +61,12 @@ function submitVote(
   if (live === undefined) return internalError(command)
   const refusal = voteGateMessage(deps, live.character)
   if (refusal !== undefined) return ruleRejected(refusal, command.id)
-  try {
-    deps.lane.submit(characterId, () => runVote(deps, command, characterId, flow))
-    return undefined
-  } catch (err) {
-    if (err instanceof BankLaneFullError) return ruleRejected(VOTE_TEXT.busy, command.id)
-    throw err
-  }
+  return submitOrReject(
+    deps.lane,
+    characterId,
+    () => runVote(deps, command, characterId, flow),
+    () => ruleRejected(VOTE_TEXT.busy, command.id),
+  )
 }
 
 /** 투표 열기 핸들러 팩토리. */
