@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { act, cleanup, createEvent, fireEvent, screen, within } from '@testing-library/react'
 import type { AliasEntry } from 'shared/protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -149,6 +149,47 @@ describe('App 모르는 명령을 보낸 뒤', () => {
     fireEvent.click(button('나에게 주문'), { detail: 1 })
 
     expect(frames()).toEqual([echo('귀한')])
+  })
+
+  describe.each([
+    ['동작', '공격 늑대', '늑대 공격', '공격'],
+    ['주문', '귀한', '귀환', '나에게 주문'],
+  ])('화면이 밀려 늦게 처리된 누름: %s', (_name, line, fixed, next) => {
+    /** 지금 누르고 delay 뒤에 처리한다. jsdom의 timeStamp는 이벤트를 만든 때다. */
+    const tapHandledAfter = (name: string, delay: number) => {
+      const target = button(name)
+      const click = createEvent.click(target, { detail: 1 })
+      vi.advanceTimersByTime(delay)
+      fireEvent(target, click)
+    }
+
+    const renderCorrected = () => {
+      vi.useFakeTimers()
+      const { socket, frames } = renderInRoom()
+      emit(socket, spellsEvent(makeSpell({ name: '귀환', targets: ['self'] })))
+      submit(line)
+      return frames
+    }
+
+    it('채운 뒤 200ms에 누른 것은 1000ms에 처리되어도 나가지 않는다', () => {
+      const frames = renderCorrected()
+
+      tapHandledAfter(fixed, 0)
+      vi.advanceTimersByTime(200)
+      tapHandledAfter(next, 800)
+
+      expect(frames()).toEqual([echo(line)])
+    })
+
+    it('채운 누름이 늦게 처리되었어도 700ms를 쉬고 누른 것은 나간다', () => {
+      const frames = renderCorrected()
+
+      tapHandledAfter(fixed, 600)
+      vi.advanceTimersByTime(100)
+      tapHandledAfter(next, 0)
+
+      expect(frames()).toHaveLength(2)
+    })
   })
 
   it('채운 글을 보낸 뒤에는 바로 누른 추천도 나간다', () => {
