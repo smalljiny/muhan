@@ -22,6 +22,7 @@ import type { FirstStepsState } from './useFirstSteps'
 import { useNarrowViewport } from './useNarrowViewport'
 import type { OptionsButtonProps } from './useOptionsButton'
 import { usePanelSheet, type PanelSheet } from './usePanelSheet'
+import type { TextSizeState } from './useTextSize'
 import { VitalsSummary } from './VitalsSummary'
 
 export interface GameScreenProps {
@@ -30,6 +31,7 @@ export interface GameScreenProps {
   commandLine: CommandLineProps
   channelFilter: ChannelFilterState
   firstSteps?: FirstStepsState
+  textSize: TextSizeState
   logRef?: Ref<GameLogHandle>
   /** 좁은 화면에서만 준다. */
   optionsButton?: OptionsButtonProps | null
@@ -52,6 +54,7 @@ export function GameScreen({
   commandLine,
   channelFilter,
   firstSteps,
+  textSize,
   logRef,
   optionsButton = null,
 }: GameScreenProps) {
@@ -123,6 +126,7 @@ export function GameScreen({
           actions={actions}
           commandLine={commandLine}
           channelFilter={channelFilter}
+          textSize={textSize}
           picked={picked}
           onUnpick={() => setPicked(null)}
           fillRequest={fillRequest}

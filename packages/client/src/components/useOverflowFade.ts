@@ -26,7 +26,7 @@ function revealFocused({ target }: FocusEvent): void {
 
 /**
  * content는 줄에 그리는 것을 나타내는 글이다. 바뀌면 다시 판정하고, 줄이 생기거나 사라진 것도 이것으로 안다.
- * 칸의 폭이 그대로면 ResizeObserver는 내용이 바뀐 것을 모른다.
+ * ResizeObserver는 칸과 지금 있는 버튼의 크기만 보아, 버튼이 늘거나 빠진 것을 모른다.
  */
 export function useOverflowFade(boxRef: RefObject<HTMLElement | null>, content: string): void {
   useLayoutEffect(() => {
@@ -41,6 +41,8 @@ export function useOverflowFade(boxRef: RefObject<HTMLElement | null>, content: 
     box.addEventListener('focusin', revealFocused)
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(mark)
     observer?.observe(box)
+    // 글자 크기만 바뀌면 칸은 그대로이고 안의 버튼만 넓어지거나 좁아진다.
+    for (const child of box.children) observer?.observe(child)
     // jsdom에는 document.fonts가 없다.
     const fonts = document.fonts as FontFaceSet | undefined
     void fonts?.ready.then(mark)

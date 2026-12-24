@@ -70,16 +70,22 @@
   resize: vertical;
 }
 
+/* 글자가 커서 안내의 자리가 일곱 글자도 안 되면 안내가 한 줄을 다 쓰고, 두 버튼이 함께 다음 줄로 내려간다. */
 .footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-button-gap);
 }
 
 /* 안내와 까닭을 같은 자리에 겹친다. */
 .notes {
+  /* 두 버튼(일곱 글자)과 그 여백, 안내 일곱 글자가 드는 폭. 줄이 이보다 좁으면 안내의 폭이 100%가 된다. */
+  --notes-beside-buttons: calc(var(--font-size-body) * 7 + var(--font-size-small) * 7 + 64px);
+
   display: grid;
-  flex: 1;
+  flex: 1 1 clamp(0px, calc((var(--notes-beside-buttons) - 100%) * 999), 100%);
   align-items: center;
   min-width: 0;
 }
@@ -126,7 +132,11 @@
 
   .compose > .body {
     flex: 0 1 24dvh;
-    min-height: var(--size-button-height-mobile);
+    /* 한 줄에 여백과 테두리(14px)를 더한 높이. */
+    min-height: max(
+      var(--size-button-height-mobile),
+      calc(var(--font-size-input) * var(--line-height-prose) + 14px)
+    );
     max-height: none;
     padding-block: 6px;
     resize: none;

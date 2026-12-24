@@ -19,6 +19,7 @@ import { SessionErrorBanner } from './components/SessionErrorBanner'
 import { useChannelFilter } from './components/useChannelFilter'
 import { useFirstSteps } from './components/useFirstSteps'
 import { useOptionsButton } from './components/useOptionsButton'
+import { useTextSize } from './components/useTextSize'
 import { WsClient, type SocketFactory } from './transport/wsClient'
 import { useGameActions } from './useGameActions'
 
@@ -127,6 +128,8 @@ export function App({ socketFactory }: AppProps = {}) {
   const channelFilter = useChannelFilter()
   // 처음 들어온 사람의 안내를 닫았는지도 같은 까닭으로 여기에 둔다.
   const firstSteps = useFirstSteps()
+  // 글자 크기도 같은 까닭으로 여기에 둔다. 접속 화면의 글자도 같은 크기다.
+  const textSize = useTextSize()
 
   return (
     <div className={styles.app}>
@@ -158,6 +161,7 @@ export function App({ socketFactory }: AppProps = {}) {
           }}
           channelFilter={channelFilter}
           firstSteps={firstSteps}
+          textSize={textSize}
           logRef={logRef}
           optionsButton={optionsButton.narrow}
         />

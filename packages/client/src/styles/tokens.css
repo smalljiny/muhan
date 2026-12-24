@@ -68,3 +68,21 @@
   --size-button-height-mobile: 44px;
   --size-table-row-height: 42px;
 }
+
+/* 고른 글자 크기 `크게`. 속성은 useTextSize가 달고 보통이면 없다. 글자 변수만 덮어쓴다. */
+:root[data-text-size='large'] {
+  --font-size-name: 22px;
+  --font-size-title: 20px;
+  --font-size-input: 19px;
+  --font-size-body: 18px;
+  --font-size-small: 16px;
+}
+
+/* `더 크게` */
+:root[data-text-size='larger'] {
+  --font-size-name: 24px;
+  --font-size-title: 22px;
+  --font-size-input: 21px;
+  --font-size-body: 20px;
+  --font-size-small: 18px;
+}
