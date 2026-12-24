@@ -55,7 +55,6 @@
 | | `applySupportEffect.ts` | 지원 효과 하나를 대상 플레이어에게 반영(#228) — 전투상태·문서 기준 HP·MP, 상태 해제, 플래그 재합성, 마킹·`character:stats`. |
 | | `applyBuffEffect.ts` | 버프 효과 하나를 대상 플레이어에게 반영(#229) — `buffs`만 옮겨 쓰고 전투상태를 다시 조립한다. `character:stats`는 보내지 않는다. |
 | | `invisibilityRelease.ts` | 투명 해제 헬퍼 `createInvisibilityRelease`(#229) — `buffs[SINVIS]`를 지우고 활성 투명이었으면 방에 `world:unveiled`·`revealed`를 보낸다. 응답 선두 이벤트 조립(`unveiledLead`·`withLead`)도 여기 있다. |
-| | `index.ts` | server magic 공개 배럴(카탈로그는 shared 소유라 재노출 안 함). |
 | `packages/shared/src/oracle/` | `generators/*Fixture.ts` + `fixtures/*.json` | 골든 fixture 4종 — `mprofic`·`offensive_spell`·`ospell`(격자)·`spell_fail`. |
 
 ## 카탈로그 스키마

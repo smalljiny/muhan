@@ -43,7 +43,6 @@
 | `enchant.ts` | `randEnchant(rng)` 확률 순수 함수(rng 주입)와 적용 함수 `applyRandEnchant(props, rng)` |
 | `carryRoll.ts` | `createCarryRoller(templates, mrand)` — 몬스터 템플릿 `carry[10]`로 소지품을 굴려 새 `ItemInstance`를 만드는 굴림기(ORENCH 인챈트·값 변동 포함). 절차는 [creature-spawn.md](creature-spawn.md) §소지품 굴림 |
 | `itemSpell.ts` | `classifyItemSpell(magicpower)` — 아이템에 담긴 주문을 계열(공격·회복·버프·디버프)·`unported`·`none`으로 분류하는 순수 함수와 미이식 주문 집합 `UNPORTED_ITEM_SPELLS` |
-| `index.ts` | 공개 배럴 |
 
 ### 자기기술 아이템 인스턴스 (#222)
 
@@ -582,7 +581,7 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 
 ### 플레이어 사망 장비 처리 (#226)
 
-오라클 `creature.c` `die()` PLAYER 분기의 장비 단계(`creature.c:471-497`)를 사망 seam(`ws/assembleDeathSeams.ts` `firePlayerDeath`)이 처리한다. 규칙 본체는 `items/deathDrop.ts`의 순수 함수다(입력 불변, `items/index.ts` 배럴에는 재노출하지 않는다). `planDeathEquipmentDrop(inventory, cause, survivalRoom)`이 계획을, `toDeathFloorItems`가 바닥 아이템을, `applyDeathDropToInventory`가 부활 소지품을 만든다.
+오라클 `creature.c` `die()` PLAYER 분기의 장비 단계(`creature.c:471-497`)를 사망 seam(`ws/assembleDeathSeams.ts` `firePlayerDeath`)이 처리한다. 규칙 본체는 `items/deathDrop.ts`의 순수 함수다(입력 불변). `planDeathEquipmentDrop(inventory, cause, survivalRoom)`이 계획을, `toDeathFloorItems`가 바닥 아이템을, `applyDeathDropToInventory`가 부활 소지품을 만든다.
 
 - **사망 원인**: 죽인 몬스터(`killer`)가 있으면 `'creature'`, 없으면(DoT 사망) `'player'`다. 근접 공격으로 사람에게 죽는 PvP 사망은 별도 seam `firePvpDeath`가 원인 `'player'`를 명시한다 — 무기만 바닥 temp_perm이고 나머지 착용품은 모두 바닥으로 가며, RSUVIV 방이면 장비를 유지한다([combat.md](combat.md) §PvP 사망).
 - **대상 자격**: 착용 중(`equipped`이고 `0 <= slot < MAXWEAR`)이며 `questnum === 0`(음수도 퀘스트로 보고 남긴다)이고 ONEWEV·OCURSE가 없는 아이템이다. 슬롯이 무효인 착용품은 오라클 `ready[]`에 자리가 없어 처리하지 않는다.

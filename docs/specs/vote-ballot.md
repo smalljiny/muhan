@@ -193,7 +193,7 @@
 
 ### 운영 명령을 더할 때
 
-`packages/server/src/ops/`에 로직 `<이름>Cli.ts`와 연결만 하는 진입점 `<이름>Main.ts`를 두고, `package.json`에 `ops:<도메인>`을 더한다. env는 `opsEnv.ts`를, 종료 코드, `--yes`, 하위 명령 고르기, 거부는 `opsCommand.ts`를 쓴다. 캐릭터 이름 인자는 `parseCharacterName`으로 받아 접속 문자열을 거부한다. 본체는 DB 없이 알 수 있는 입력 오류를 모두 거부한 뒤 `opsConnection.ts`의 `readOpsEnv`, `runConnected` 순서로 부르고, 진입점은 env 읽기·연결·출력을 주입만 한다. `runConnected`는 던진 것을 모두 DB 오류(2)로 알리므로, 연결한 뒤의 거부는 `runConnected` 밖으로 던지지 말고 종료 코드로 돌려준다. `Rejection`을 던졌으면 넘기는 함수 안에서 잡아 `reportRejection`으로 바꾼다. 진입점은 커버리지에서 빼고 `knip.json`의 `src/ops/*Main.ts`가 entry로 잡는다.
+`packages/server/src/ops/`에 로직 `<이름>Cli.ts`와 연결만 하는 진입점 `<이름>Main.ts`를 두고, `package.json`에 `ops:<도메인>`을 더한다. env는 `opsEnv.ts`를, 종료 코드, `--yes`, 하위 명령 고르기, 거부는 `opsCommand.ts`를 쓴다. 캐릭터 이름 인자는 `parseCharacterName`으로 받아 접속 문자열을 거부한다. 본체는 DB 없이 알 수 있는 입력 오류를 모두 거부한 뒤 `opsConnection.ts`의 `readOpsEnv`, `runConnected` 순서로 부르고, 진입점은 env 읽기·연결·출력을 주입만 한다. `runConnected`는 던진 것을 모두 DB 오류(2)로 알리므로, 연결한 뒤의 거부는 `runConnected` 밖으로 던지지 말고 종료 코드로 돌려준다. `Rejection`을 던졌으면 넘기는 함수 안에서 잡아 `reportRejection`으로 바꾼다. 진입점은 커버리지에서 빼고, `knip`은 `package.json`의 `ops:*` 스크립트에서 진입점으로 잡는다.
 
 ## 원본과의 알려진 차이
 
