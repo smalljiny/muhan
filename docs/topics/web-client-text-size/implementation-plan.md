@@ -68,21 +68,22 @@ pnpm --filter client exec playwright test logTables composeBox chatLine suggesti
 
 ## Story List
 
-### [ ] Story 1: 글자 크기를 세 단계에서 고르고 기억한다
+### [x] Story 1: 글자 크기를 세 단계에서 고르고 기억한다
 
 - **Type**: tdd
 - **Goal**: 스펙 §3.1과 §3.2를 넣는다(G1, G2).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for storing and restoring the text size
-  - [ ] T1.2 — Apply the chosen text size to the document and remember it
-  - [ ] T1.3 — Add the text size radio group to the extra inputs
+  - [x] T1.1 — Write failing tests for storing and restoring the text size
+  - [x] T1.2 — Apply the chosen text size to the document and remember it
+  - [x] T1.3 — Add the text size radio group to the extra inputs
 - **Completion Criteria**:
-  - [ ] P-V 여섯 명령과 가짜 서버 브라우저 테스트가 모두 exit 0. `textSize.spec.ts`는 Story 2에서 더한다
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 저장한 값의 복원, 깨진 값과 모르는 값, 읽기와 쓰기가 던지는 저장소, 저장소가 없는 브라우저를 단언한다
-  - [ ] 고르면 `data-text-size`가 바로 바뀌고 `보통`이면 속성이 없으며, 재접속한 뒤에도 남는다는 단언이 있다
-  - [ ] 첫 화면을 그리기 전에 속성이 달리고, 미연결이어도 고를 수 있다는 단언이 있다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 여섯 명령과 가짜 서버 브라우저 테스트가 모두 exit 0. `textSize.spec.ts`는 Story 2에서 더한다
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 저장한 값의 복원, 깨진 값과 모르는 값, 읽기와 쓰기가 던지는 저장소, 저장소가 없는 브라우저를 단언한다
+  - [x] 고르면 `data-text-size`가 바로 바뀌고 `보통`이면 속성이 없으며, 재접속한 뒤에도 남는다는 단언이 있다
+  - [x] 첫 화면을 그리기 전에 속성이 달리고, 미연결이어도 고를 수 있다는 단언이 있다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 320fdaa5c0aa6f967c5aae4ff26b50f0fb35a8b3
 - **Commit**: `feat(client): 글자 크기를 세 단계에서 고르고 기억한다`
   ```
   Refs #459

@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLayoutEffect } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -12,6 +12,7 @@ import {
   makeFakeSocket,
 } from './test/appHarness.testutil'
 import { openExtraInputs } from './test/extraInputs.testutil'
+import { disconnect } from './test/optionsTable.testutil'
 import type { SocketLike } from './transport/wsClient'
 
 // App 글자 크기 연결 테스트(web-client-text-size 스펙 §3.2) — 고른 크기가 <html>에 바로 달리고, 접속 화면과
@@ -47,10 +48,6 @@ function renderEntered() {
   driveToEntered(app.latest())
   openExtraInputs()
   return app
-}
-
-function disconnect(socket: SocketLike): void {
-  act(() => socket.onclose?.(new CloseEvent('close')))
 }
 
 // 전역 셋업의 localStorage.clear()보다 먼저 돌아, 바꿔 둔 localStorage를 되돌린다.

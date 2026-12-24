@@ -11,18 +11,23 @@
   background: var(--color-surface);
 }
 
+/* 좁고 글자가 커서 자리가 모자라면 안내가 줄을 바꿔 문구와 `닫기`에 자리를 남긴다. */
 .guidance {
-  flex: none;
+  min-width: 0;
   color: var(--color-danger);
 }
 
 .message {
   flex: 1;
-  min-width: 0;
+  min-width: 2em;
   color: var(--color-text-heading);
   overflow-wrap: anywhere;
   white-space: pre-line;
   word-break: keep-all;
+}
+
+.banner > button {
+  flex: none;
 }
 
 /* 화면 키보드가 올라오거나 눕힌 휴대폰이다. `닫기` 높이까지 낮추고, `닫기`는 스크롤해도 남긴다. */

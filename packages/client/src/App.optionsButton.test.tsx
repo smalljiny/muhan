@@ -249,7 +249,7 @@ describe('App 화면 폭이 바뀔 때의 설정 버튼', () => {
 })
 
 describe('App 추가 입력', () => {
-  it('도망수치 폼이 없고 채널 표시만 남는다', async () => {
+  it('도망수치 폼이 없고 채널 표시와 글자 크기만 남는다', async () => {
     const { user } = renderWith()
     openExtraInputs()
 
