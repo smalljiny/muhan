@@ -1,5 +1,4 @@
 import { VOTE_TEXT, type ClientCommand, type ServerEvent } from 'shared'
-import { BankLaneFullError } from '../../bank/bankLane.js'
 import { castVote, openVote, voteGateMessage, type VoteOutcome } from '../../vote/voteService.js'
 import type { ActorContext } from '../actorContext.js'
 import { safeLogError } from '../isolate.js'
@@ -7,6 +6,7 @@ import { makeErrorEvent } from '../serverEvent.js'
 import type { VoteHandlerDeps } from '../voteDeps.js'
 import type { HandlerResult } from './itemHandlerCommon.js'
 import { ruleRejected } from './itemUseCommon.js'
+import { submitOrReject } from './laneSteps.js'
 
 /**
  * 투표 명령 핸들러 — `vote:open`·`vote:cast`(vote-booth-ballot 스펙 §3.5).
@@ -64,13 +64,12 @@ function submitVote(
   if (live === undefined) return internalError(command)
   const refusal = voteGateMessage(deps, live.character)
   if (refusal !== undefined) return ruleRejected(refusal, command.id)
-  try {
-    deps.lane.submit(characterId, () => runVote(deps, command, characterId, flow))
-    return undefined
-  } catch (err) {
-    if (err instanceof BankLaneFullError) return ruleRejected(VOTE_TEXT.busy, command.id)
-    throw err
-  }
+  return submitOrReject(
+    deps.lane,
+    characterId,
+    () => runVote(deps, command, characterId, flow),
+    () => ruleRejected(VOTE_TEXT.busy, command.id),
+  )
 }
 
 /** 투표 열기 핸들러 팩토리. */

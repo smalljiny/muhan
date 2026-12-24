@@ -1,5 +1,5 @@
 import { BOARD_TEXT, type ClientCommand, type RoomNode, type ServerEvent } from 'shared'
-import { BankLaneFullError, type BankLaneTask } from '../../bank/bankLane.js'
+import type { BankLaneTask } from '../../bank/bankLane.js'
 import {
   checkBoardType,
   checkDeleteUsage,
@@ -23,6 +23,7 @@ import { actorObservedFor } from '../observerBroadcast.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import type { HandlerResult } from './itemHandlerCommon.js'
 import { ruleRejected } from './itemUseCommon.js'
+import { submitOrReject } from './laneSteps.js'
 
 /**
  * 게시판 명령 핸들러 — `board:list`·`board:compose`·`board:post`·`board:read`·`board:delete`
@@ -180,13 +181,9 @@ function submit(
   characterId: string,
   task: BankLaneTask,
 ): HandlerResult | undefined {
-  try {
-    deps.lane.submit(characterId, task)
-    return undefined
-  } catch (err) {
-    if (err instanceof BankLaneFullError) return ruleRejected(BOARD_TEXT.busy, commandId)
-    throw err
-  }
+  return submitOrReject(deps.lane, characterId, task, () =>
+    ruleRejected(BOARD_TEXT.busy, commandId),
+  )
 }
 
 /** 대기열에서 차례가 온 명령 — 라이브가 없으면 아무것도 하지 않고, 있으면 그때 상태로 다시 판정한다. */

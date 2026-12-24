@@ -1,5 +1,5 @@
 import { MAIL_TEXT, type ClientCommand, type ServerEvent } from 'shared'
-import { BankLaneFullError, type BankLaneTask } from '../../bank/bankLane.js'
+import type { BankLaneTask } from '../../bank/bankLane.js'
 import { checkMailSendSync, checkPostOffice, type MailGateResult } from '../../mail/mailGates.js'
 import {
   composeMail,
@@ -14,6 +14,7 @@ import type { MailHandlerDeps } from '../mailDeps.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import type { HandlerResult } from './itemHandlerCommon.js'
 import { ruleRejected } from './itemUseCommon.js'
+import { submitOrReject } from './laneSteps.js'
 
 /**
  * 우편 명령 핸들러 — `mail:compose`·`mail:send`·`mail:read`·`mail:delete`(post-office-mail 계획 Story 5,
@@ -131,13 +132,9 @@ function submit(
   characterId: string,
   task: BankLaneTask,
 ): HandlerResult | undefined {
-  try {
-    deps.lane.submit(characterId, task)
-    return undefined
-  } catch (err) {
-    if (err instanceof BankLaneFullError) return ruleRejected(MAIL_TEXT.busy, command.id)
-    throw err
-  }
+  return submitOrReject(deps.lane, characterId, task, () =>
+    ruleRejected(MAIL_TEXT.busy, command.id),
+  )
 }
 
 /** 대기열에서 차례가 온 명령 — 라이브가 없으면 아무것도 하지 않고, 있으면 그때 상태로 다시 판정한다. */

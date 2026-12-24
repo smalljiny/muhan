@@ -1,5 +1,4 @@
 import { MEMO_TEXT, type ClientCommand, type ServerEvent } from 'shared'
-import { BankLaneFullError } from '../../bank/bankLane.js'
 import { writeMemo, type MemoWriteResult } from '../../memo/memoService.js'
 import type { ActorContext } from '../actorContext.js'
 import { safeLogError } from '../isolate.js'
@@ -7,6 +6,7 @@ import type { MemoHandlerDeps } from '../memoDeps.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import type { HandlerResult } from './itemHandlerCommon.js'
 import { ruleRejected } from './itemUseCommon.js'
+import { submitOrReject } from './laneSteps.js'
 
 /**
  * 메모 명령 핸들러 — `memo:write`(offline-memo-notes 스펙 §3.3, D18).
@@ -63,12 +63,11 @@ export function createMemoHandler(
     if (command.type !== 'memo:write') return undefined
     const { characterId } = actor
     if (deps.liveRegistry.get(characterId) === undefined) return internalError(command)
-    try {
-      deps.lane.submit(characterId, () => runMemo(deps, command, characterId))
-      return undefined
-    } catch (err) {
-      if (err instanceof BankLaneFullError) return ruleRejected(MEMO_TEXT.busy, command.id)
-      throw err
-    }
+    return submitOrReject(
+      deps.lane,
+      characterId,
+      () => runMemo(deps, command, characterId),
+      () => ruleRejected(MEMO_TEXT.busy, command.id),
+    )
   }
 }

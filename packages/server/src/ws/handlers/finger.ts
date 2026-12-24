@@ -1,5 +1,4 @@
 import { FINGER_TEXT, type ClientCommand, type ServerEvent } from 'shared'
-import { BankLaneFullError } from '../../bank/bankLane.js'
 import { lookupFinger, type FingerLookupResult } from '../../finger/fingerService.js'
 import type { ActorContext } from '../actorContext.js'
 import type { FingerHandlerDeps } from '../fingerDeps.js'
@@ -7,6 +6,7 @@ import { safeLogError } from '../isolate.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import type { HandlerResult } from './itemHandlerCommon.js'
 import { ruleRejected } from './itemUseCommon.js'
+import { submitOrReject } from './laneSteps.js'
 
 /**
  * 사용자정보 명령 핸들러 — `finger:lookup`(user-finger-lookup 스펙 §3.5).
@@ -62,12 +62,11 @@ export function createFingerHandler(
     const { characterId } = actor
     if (deps.liveRegistry.get(characterId) === undefined) return internalError(command)
     if (command.name === '') return ruleRejected(FINGER_TEXT.needName, command.id)
-    try {
-      deps.lane.submit(characterId, () => runFinger(deps, command, characterId))
-      return undefined
-    } catch (err) {
-      if (err instanceof BankLaneFullError) return ruleRejected(FINGER_TEXT.busy, command.id)
-      throw err
-    }
+    return submitOrReject(
+      deps.lane,
+      characterId,
+      () => runFinger(deps, command, characterId),
+      () => ruleRejected(FINGER_TEXT.busy, command.id),
+    )
   }
 }

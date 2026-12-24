@@ -1,5 +1,5 @@
 import type { ClientCommand } from 'shared'
-import { BankLaneFullError, type BankLaneTask } from '../../bank/bankLane.js'
+import type { BankLaneTask } from '../../bank/bankLane.js'
 import type { ActorContext } from '../actorContext.js'
 import type { BankHandlerDeps } from '../bankDeps.js'
 import { BANK_MESSAGES } from '../bankGates.js'
@@ -9,6 +9,7 @@ import { BANK_INTERNAL_MESSAGE, prepareBankGold, type BankPrepared } from './ban
 import { prepareBankVault } from './bankVaultFlow.js'
 import type { HandlerResult } from './itemHandlerCommon.js'
 import { ruleRejected } from './itemUseCommon.js'
+import { submitOrReject } from './laneSteps.js'
 
 /**
  * item:bank 핸들러 — 은행 명령을 캐릭터별 직렬 레인에 잇는다(bank-command-wiring 스펙 §3.3, D3·D4·D5).
@@ -19,7 +20,7 @@ import { ruleRejected } from './itemUseCommon.js'
  * - 레인이 바쁘면 **동기 단계째로** 대기열에 넣는다. 차례가 오면 그때 상태로 다시 판정하고, 거부도
  *   `sendToCharacter`로 보낸다(오라클은 명령을 하나씩 처리한다). 차례가 왔을 때 라이브가 없으면(세션 종료)
  *   아무것도 하지 않는다.
- * - 대기열이 차면 포트 문구를 동기로 돌려준다(`BankLaneFullError`, D5).
+ * - 대기열이 차면 포트 문구를 동기로 돌려준다(`submitOrReject`, D5).
  *
  * 금화 action(잔액·입금·출금)은 `bankGold.ts`, 보관물 action(list·store·retrieve)은 `bankVaultFlow.ts`가 동기
  * 단계와 비동기 작업을 만든다. 은신을 풀지 않는다(D17).
@@ -50,13 +51,9 @@ function submit(
   characterId: string,
   task: BankLaneTask,
 ): HandlerResult | undefined {
-  try {
-    deps.lane.submit(characterId, task)
-    return undefined
-  } catch (err) {
-    if (err instanceof BankLaneFullError) return ruleRejected(BANK_MESSAGES.laneFull, command.id)
-    throw err
-  }
+  return submitOrReject(deps.lane, characterId, task, () =>
+    ruleRejected(BANK_MESSAGES.laneFull, command.id),
+  )
 }
 
 /**
