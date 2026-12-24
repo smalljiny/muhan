@@ -13,7 +13,7 @@ import {
   suggestionLabels as labels,
 } from './test/optionsTable.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
-import { HEAL, spellsEvent } from './test/spellFixtures.testutil'
+import { HEAL, makeSpell, spellsEvent } from './test/spellFixtures.testutil'
 import { stubViewport } from './test/viewport.testutil'
 
 // 모르는 명령 뒤의 버튼(web-client-unknown-command 스펙 §3.3) — 언제 나오고 언제 보통의 추천으로 돌아가는지 본다.
@@ -136,6 +136,32 @@ describe('App 모르는 명령을 보낸 뒤', () => {
     tap(next)
 
     expect(frames()).toHaveLength(2)
+  })
+
+  it('고쳐 쓴 글이 배운 주문이어도 이어서 두드려 걸리지 않는다', () => {
+    vi.useFakeTimers()
+    const { socket, frames } = renderInRoom()
+    emit(socket, spellsEvent(makeSpell({ name: '귀환', targets: ['self'] })))
+    submit('귀한')
+
+    fireEvent.click(button('귀환'), { detail: 1 })
+    vi.advanceTimersByTime(200)
+    fireEvent.click(button('나에게 주문'), { detail: 1 })
+
+    expect(frames()).toEqual([echo('귀한')])
+  })
+
+  it('채운 글을 보낸 뒤에는 바로 누른 추천도 나간다', () => {
+    vi.useFakeTimers()
+    const { frames } = renderInRoom()
+    submit('쥐 공겨')
+    fireEvent.click(button('쥐 공격'), { detail: 1 })
+    fireEvent.submit(input())
+    expect(frames()).toHaveLength(2)
+
+    fireEvent.click(button('봐'), { detail: 1 })
+
+    expect(frames()).toHaveLength(3)
   })
 
   it('공백으로 끝나는 채운 글은 여전히 보내지 않는다', async () => {

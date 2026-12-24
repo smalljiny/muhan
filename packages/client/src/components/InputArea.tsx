@@ -20,6 +20,7 @@ import type { InventoryState } from '../transport/inventoryState'
 import type { KnownSpells } from '../transport/knownSpellsState'
 import type { GameActions } from '../useGameActions'
 import type { RoomState } from '../transport/roomState'
+import type { CastTarget } from '../transport/wsClient'
 import { ChannelFilter } from './ChannelFilter'
 import { CommandInput, type CommandInputProps } from './CommandInput'
 import { ComposeBox, type ComposeBoxProps } from './ComposeBox'
@@ -195,7 +196,7 @@ function useSuggestions(
 }
 
 /**
- * 고쳐 쓴 글을 두드리는 동안 그 자리에 온 동작이나 말하기가 나가는 것을 막는다. 휴대폰의 연속 탭은 탭마다 detail이
+ * 고쳐 쓴 글을 두드리는 동안 그 자리에 온 동작, 말하기, 주문이 나가는 것을 막는다. 휴대폰의 연속 탭은 탭마다 detail이
  * 1이라 버튼 줄이 이어 누른 click으로 가리지 못한다. 이름 버튼 뒤에는 동작을 이어 누르므로 막지 않는다.
  */
 function useCorrectionTapGuard() {
@@ -206,7 +207,7 @@ function useCorrectionTapGuard() {
   return {
     noteTap,
     /** 연타면 참. 막은 누름도 세어, 쉬지 않고 두드리는 동안에는 나가지 않게 한다. */
-    blocksRun: (): boolean => {
+    blocksPress: (): boolean => {
       if (performance.now() - lastTapAt.current >= RAPID_PRESS_MS) return false
       noteTap()
       return true
@@ -311,8 +312,13 @@ export function InputArea({
     if (unknown !== null) tapGuard.noteTap()
     presses.fillFromBar(next)
   }
+  // 채운 글을 보냈거나 고쳤으면 두드리던 자리가 아니므로 막지 않는다.
+  const isRapidTap = (): boolean => filled && tapGuard.blocksPress()
   const runFromBar = (command: string, byPointer: boolean): void => {
-    if (!tapGuard.blocksRun()) presses.run(command, byPointer)
+    if (!isRapidTap()) presses.run(command, byPointer)
+  }
+  const castFromBar = (spell: string, target: CastTarget): void => {
+    if (!isRapidTap()) actions.cast(spell, target)
   }
   // `도망`처럼 늘 있는 버튼은 명령 대기열을 거치지 않아 여기서 물린다.
   const dismissing = (send: () => void) => () => {
@@ -334,7 +340,7 @@ export function InputArea({
           spellToggle={spellToggle}
           onFill={fillFromBar}
           onRun={runFromBar}
-          onCast={actions.cast}
+          onCast={castFromBar}
           onFlee={dismissing(actions.flee)}
           onHide={dismissing(actions.hide)}
           onTrain={dismissing(actions.train)}
