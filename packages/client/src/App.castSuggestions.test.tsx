@@ -102,6 +102,54 @@ describe('App 주문의 대상 버튼', () => {
     expect(frames()).toEqual([frame, cast('파동', { characterId: 'c2' })])
   })
 
+  describe('막 온 대상', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      // jsdom의 event.timeStamp는 Date.now()다. 브라우저처럼 두 시각이 같은 시계를 따르게 한다.
+      vi.spyOn(performance, 'now').mockImplementation(() => Date.now())
+    })
+
+    afterEach(() => {
+      vi.mocked(performance.now).mockRestore()
+    })
+
+    it('첫 누름 직전에 방이 바뀌면 그 자리로 온 사람에게는 700ms 뒤에야 건다', async () => {
+      const { user, socket, frames } = renderInRoom()
+      write('파동 해')
+      emit(socket, roomEvent({ ...ROOM, creatures: [] }))
+
+      await user.click(button('해적왕(사람)에게 주문'))
+      expect(frames()).toEqual([])
+
+      vi.setSystemTime(Date.now() + 700)
+      await user.click(button('해적왕(사람)에게 주문'))
+      expect(frames()).toEqual([cast('파동', { characterId: 'c2' })])
+    })
+
+    it('배운 주문의 목록이 늦게 와 나온 버튼도 700ms 뒤에야 건다', async () => {
+      const { user, socket, frames } = renderWith(roomEvent(ROOM))
+      write('파동 해적왕')
+      emit(socket, spellsEvent(WAVE))
+
+      await user.click(button('해적왕(사람)에게 주문'))
+      expect(frames()).toEqual([])
+
+      vi.setSystemTime(Date.now() + 700)
+      await user.click(button('해적왕(사람)에게 주문'))
+      expect(frames()).toEqual([cast('파동', { characterId: 'c2' })])
+    })
+
+    it('글을 바꿔 나온 대상에게는 바로 건다', async () => {
+      const { user, frames } = renderInRoom()
+      write('파동 용')
+      write('파동 해적왕')
+
+      await user.click(button('해적왕(사람)에게 주문'))
+
+      expect(frames()).toEqual([cast('파동', { characterId: 'c2' })])
+    })
+  })
+
   it('로그에 다시 칠 수 있는 글을 남긴다', async () => {
     // 시계를 멈춰 모두 700ms 안에 누른다. 주문을 바꾼 직후의 누름도 나간다.
     vi.useFakeTimers({ toFake: ['Date'] })

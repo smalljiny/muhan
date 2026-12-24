@@ -140,7 +140,7 @@ describe('SuggestionBar의 버튼', () => {
     await userEvent.click(button('늙은 해적'))
 
     expect(calledNames(props)).toEqual(['onFill'])
-    expect(props.onFill).toHaveBeenCalledWith('늙은 ')
+    expect(props.onFill).toHaveBeenCalledWith('늙은 ', expect.any(Number))
   })
 
   it('소지품은 친 것과 같은 글을 넘긴다', async () => {
@@ -150,7 +150,7 @@ describe('SuggestionBar의 버튼', () => {
 
     expect(calledNames(props)).toEqual(['onRun'])
     expect(props.onRun).toHaveBeenCalledTimes(1)
-    expect(props.onRun).toHaveBeenCalledWith('소지품', true)
+    expect(props.onRun).toHaveBeenCalledWith('소지품', true, expect.any(Number))
   })
 
   it('키보드로 누른 것을 포인터와 가른다', async () => {
@@ -159,7 +159,7 @@ describe('SuggestionBar의 버튼', () => {
 
     await userEvent.keyboard('{Enter}')
 
-    expect(props.onRun).toHaveBeenCalledWith('봐', false)
+    expect(props.onRun).toHaveBeenCalledWith('봐', false, expect.any(Number))
   })
 
   it('감싼 폼을 제출하지 않게 모두 type="button"이다', () => {
@@ -196,7 +196,11 @@ describe('SuggestionBar의 주문 버튼', () => {
 
     expect(calledNames(props)).toEqual(['onCast'])
     expect(props.onCast).toHaveBeenCalledTimes(1)
-    expect(props.onCast).toHaveBeenCalledWith('삭풍', { kind: 'creature', instanceId: 'm2' })
+    expect(props.onCast).toHaveBeenCalledWith(
+      '삭풍',
+      { kind: 'creature', instanceId: 'm2' },
+      expect.any(Number),
+    )
   })
 
   it('같은 버튼을 빠르게 이어 누르면 누른 만큼 건다', () => {
@@ -294,9 +298,12 @@ describe('SuggestionBar의 연타 중에 바뀐 대상', () => {
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'], now: 0 })
+    // jsdom의 event.timeStamp는 Date.now()다. 브라우저처럼 두 시각이 같은 시계를 따르게 한다.
+    vi.spyOn(performance, 'now').mockImplementation(() => Date.now())
   })
 
   afterEach(() => {
+    vi.mocked(performance.now).mockRestore()
     vi.useRealTimers()
   })
 
@@ -381,7 +388,7 @@ describe('SuggestionBar의 연타 중에 바뀐 대상', () => {
     expect(sent()).toEqual([targetOf(A), targetOf(B)])
   })
 
-  it('줄이 바뀐 뒤 누르던 대상에게 보내고 나면 다른 대상도 곧바로 건다', () => {
+  it('줄이 바뀐 뒤 누르던 대상에게 보내고 나도 막 온 대상에게는 걸지 않는다', () => {
     const { show, sent } = renderLine(A, B)
     tapAt(0, ON_A)
     show(A, PERSON, B)
@@ -389,19 +396,20 @@ describe('SuggestionBar의 연타 중에 바뀐 대상', () => {
 
     tapAt(200, ON_PERSON)
 
-    expect(sent()).toEqual([targetOf(A), targetOf(A), targetOf(PERSON)])
+    expect(sent()).toEqual([targetOf(A), targetOf(A)])
   })
 
-  it('연타 중이 아니면 줄이 바뀐 직후의 첫 누름도 건다', () => {
+  it('연타 중이 아니어도 줄이 바뀐 직후의 첫 누름은 걸지 않는다', () => {
     const { show, sent } = renderLine(A, B)
     show(B)
     tapAt(0, ON_B)
+    expect(sent()).toEqual([])
     vi.setSystemTime(5000)
     show(A)
 
     tapAt(5001, ON_A)
 
-    expect(sent()).toEqual([targetOf(B), targetOf(A)])
+    expect(sent()).toEqual([])
   })
 
   it('키보드로 누른 것도 막는다', async () => {
@@ -519,9 +527,9 @@ describe('SuggestionBar의 연타 중에 바뀐 대상', () => {
   })
 
   it('이름을 두 번 눌러 온 줄에서는 아직 보낸 주문이 없으므로 곧바로 건다', () => {
-    const { show, sent } = renderLine(PIRATE)
+    const { retype, sent } = renderLine(PIRATE)
     tapAt(0, '늙은 해적')
-    show(A)
+    retype('삭풍 늙은 ', A)
     tapAt(100, ON_A, 2)
     expect(sent()).toEqual([])
 
@@ -600,7 +608,7 @@ describe('SuggestionBar의 미연결', () => {
 
     await userEvent.click(button('늙은 해적'))
 
-    expect(props.onFill).toHaveBeenCalledWith('늙은 ')
+    expect(props.onFill).toHaveBeenCalledWith('늙은 ', expect.any(Number))
   })
 })
 

@@ -201,18 +201,19 @@ function useSuggestions(
 /**
  * 고쳐 쓴 글을 두드리는 동안 그 자리에 온 동작, 말하기, 주문이 나가는 것을 막는다. 휴대폰의 연속 탭은 탭마다 detail이
  * 1이라 버튼 줄이 이어 누른 click으로 가리지 못한다. 이름 버튼 뒤에는 동작을 이어 누르므로 막지 않는다.
+ * at은 이벤트의 시각이다. 화면이 밀려 늦게 처리되어도 누른 간격이 그대로다.
  */
 function useCorrectionTapGuard() {
   const lastTapAt = useRef(-Infinity)
-  const noteTap = (): void => {
-    lastTapAt.current = performance.now()
+  const noteTap = (at: number): void => {
+    lastTapAt.current = at
   }
   return {
     noteTap,
     /** 연타면 참. 막은 누름도 세어, 쉬지 않고 두드리는 동안에는 나가지 않게 한다. */
-    blocksPress: (): boolean => {
-      if (performance.now() - lastTapAt.current >= RAPID_PRESS_MS) return false
-      noteTap()
+    blocksPress: (at: number): boolean => {
+      if (at - lastTapAt.current >= RAPID_PRESS_MS) return false
+      noteTap(at)
       return true
     },
   }
@@ -311,18 +312,18 @@ export function InputArea({
   const { onSubmit } = commandLine
   const presses = linePresses({ narrow, focusInput, changeLine, fill, onSubmit })
   const tapGuard = useCorrectionTapGuard()
-  const fillFromBar = (next: string): void => {
+  const fillFromBar = (next: string, at: number): void => {
     // 이때 줄에 있는 채우는 버튼은 고쳐 쓴 글뿐이다.
-    if (unknown !== null) tapGuard.noteTap()
+    if (unknown !== null) tapGuard.noteTap(at)
     presses.fillFromBar(next)
   }
   // 채운 글을 보냈거나 고쳤으면 두드리던 자리가 아니므로 막지 않는다.
-  const isRapidTap = (): boolean => filled && tapGuard.blocksPress()
-  const runFromBar = (command: string, byPointer: boolean): void => {
-    if (!isRapidTap()) presses.run(command, byPointer)
+  const isRapidTap = (at: number): boolean => filled && tapGuard.blocksPress(at)
+  const runFromBar = (command: string, byPointer: boolean, at: number): void => {
+    if (!isRapidTap(at)) presses.run(command, byPointer)
   }
-  const castFromBar = (spell: string, target: CastTarget): void => {
-    if (!isRapidTap()) actions.cast(spell, target)
+  const castFromBar = (spell: string, target: CastTarget, at: number): void => {
+    if (!isRapidTap(at)) actions.cast(spell, target)
   }
   // `도망`처럼 늘 있는 버튼은 명령 대기열을 거치지 않아 여기서 물린다.
   const dismissing = (send: () => void) => () => {
