@@ -1,4 +1,4 @@
-// 버튼·폼 조작을 다시 칠 수 있는 글로 적는 표(web-client-command-log 스펙 §3.3). 줄마다 글과, 그 글을 입력줄
+// 버튼 조작을 다시 칠 수 있는 글로 적는 표(web-client-command-log 스펙 §3.3). 줄마다 글과, 그 글을 입력줄
 // 해석기로 푼 명령을 함께 본다. 기대값은 리터럴로 적는다.
 import { MAIL_RECIPIENT_MAX, type ClientCommand } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'

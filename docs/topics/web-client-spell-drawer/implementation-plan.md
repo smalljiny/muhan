@@ -113,28 +113,29 @@ pnpm --filter client exec playwright test logTables composeBox chatLine suggesti
   Refs #507
   ```
 
-### [ ] Story 3: 배운 주문을 고르는 서랍을 만든다
+### [x] Story 3: 배운 주문을 고르는 서랍을 만든다
 
 - **Type**: tdd
 - **Goal**: 스펙 §3.3의 서랍이 있다(G1, G2, G5).
 - **Tasks**:
-  - [ ] T3.1 — Write failing component tests for the spell drawer
-  - [ ] T3.2 — Build the spell drawer
-  - [ ] T3.3 — Write failing tests for the drawer in the input area
-  - [ ] T3.4 — Open the drawer from the suggestion bar
-  - [ ] T3.5 — Write browser tests for the drawer on a phone and a desktop
+  - [x] T3.1 — Write failing component tests for the spell drawer
+  - [x] T3.2 — Build the spell drawer
+  - [x] T3.3 — Write failing tests for the drawer in the input area
+  - [x] T3.4 — Open the drawer from the suggestion bar
+  - [x] T3.5 — Write browser tests for the drawer on a phone and a desktop
 - **Completion Criteria**:
-  - [ ] P-V 여섯 명령이 모두 exit 0
-  - [ ] T3.1과 T3.3의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 묶음의 차례, 빈 묶음, 배운 주문이 없음, 목록을 모름, 드는 도력마다 단언이 있다
-  - [ ] 도력이 드는 도력과 같으면 누를 수 있고 하나 모자라면 누를 수 없다는 단언, 도력이 바뀌면 따라 바뀐다는 단언, 고른 주문은 모자라도 누를 수 있다는 단언이 있다
-  - [ ] 고르기, 다시 눌러 비우기, 이름을 쳐서 고르기의 `aria-pressed`와 입력줄의 글을 보는 단언이 있다
-  - [ ] 이름의 앞부분이 같은 두 주문에서 고른 것만 눌린 것으로 보인다는 단언이 있다
-  - [ ] 글쓰기 칸이 열리면 버튼과 서랍이 없고 `도망`만 남으며, 닫으면 앞의 상태로 돌아온다는 단언이 있다
-  - [ ] 좁은 화면에서 손가락으로 고르면 입력줄에 초점이 없고, 키보드로 고르거나 넓은 화면이면 있다는 단언이 있다
-  - [ ] 주문 50개를 배운 캐릭터로 390×844, 390×450, 1280×800에서 서랍의 높이가 스펙의 상한을 넘지 않고, 안에서 끝까지 스크롤되고, 로그와 `도망`이 화면에 남는다는 브라우저 단언이 있다
-  - [ ] 색은 `DESIGN.md`의 토큰만 쓴다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 여섯 명령이 모두 exit 0
+  - [x] T3.1과 T3.3의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 묶음의 차례, 빈 묶음, 배운 주문이 없음, 목록을 모름, 드는 도력마다 단언이 있다
+  - [x] 도력이 드는 도력과 같으면 누를 수 있고 하나 모자라면 누를 수 없다는 단언, 도력이 바뀌면 따라 바뀐다는 단언, 고른 주문은 모자라도 누를 수 있다는 단언이 있다
+  - [x] 고르기, 다시 눌러 비우기, 이름을 쳐서 고르기의 `aria-pressed`와 입력줄의 글을 보는 단언이 있다
+  - [x] 이름의 앞부분이 같은 두 주문에서 고른 것만 눌린 것으로 보인다는 단언이 있다
+  - [x] 글쓰기 칸이 열리면 버튼과 서랍이 없고 `도망`만 남으며, 닫으면 앞의 상태로 돌아온다는 단언이 있다
+  - [x] 좁은 화면에서 손가락으로 고르면 입력줄에 초점이 없고, 키보드로 고르거나 넓은 화면이면 있다는 단언이 있다
+  - [x] 주문 50개를 배운 캐릭터로 390×844, 390×450, 1280×800에서 서랍의 높이가 스펙의 상한을 넘지 않고, 안에서 끝까지 스크롤되고, 로그와 `도망`이 화면에 남는다는 브라우저 단언이 있다
+  - [x] 색은 `DESIGN.md`의 토큰만 쓴다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 3e0ed5186399d5d225cc51591c114862c330d318
 - **Commit**: `feat(client): 배운 주문을 고르는 서랍을 만든다`
   ```
   Refs #507

@@ -110,6 +110,17 @@ describe('App 주문의 대상 버튼', () => {
     expect(button('해적에게 주문')).toBeEnabled()
   })
 
+  it('서버가 거절하면 까닭을 배너에 보인다', async () => {
+    const { user, socket, frames } = renderInRoom()
+    write('삭풍')
+    await user.click(button('해적에게 주문'))
+    expect(frames()).toEqual([cast('삭풍', { instanceId: 'm1' })])
+
+    emit(socket, { type: 'error', code: 'rule_rejected', message: '그런 주문은 모릅니다.' })
+
+    expect(screen.getByRole('alert')).toHaveTextContent('그런 주문은 모릅니다.')
+  })
+
   it('끊긴 동안에는 못 쓴다', () => {
     const { socket } = renderInRoom()
     write('삭풍')

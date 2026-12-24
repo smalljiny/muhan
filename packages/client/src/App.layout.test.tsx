@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { App } from './App'
 import { driveToEntered, driveToSelecting, emit, makeFakeSocket } from './test/appHarness.testutil'
-import { castFormButton, openExtraInputs } from './test/extraInputs.testutil'
+import { openExtraInputs } from './test/extraInputs.testutil'
 import { inventorySnapshotEvent, makeItemView } from './test/inventoryFixtures.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import { makeStats, statsEvent } from './test/statsFixtures.testutil'
@@ -50,7 +50,6 @@ describe('App 게임 화면의 배치', () => {
       screen.getByRole('log', { name: '기록' }),
       screen.getByRole('group', { name: '이어 쓸 말' }),
       screen.getByRole('textbox', { name: '명령' }),
-      screen.getByRole('textbox', { name: '주문명' }),
       screen.getByRole('group', { name: '채널 표시' }),
       screen.getByRole('region', { name: '방' }),
     ]
@@ -75,20 +74,20 @@ describe('App 게임 화면의 배치', () => {
     expect(self.getByRole('region', { name: '소지품' })).toBeInTheDocument()
   })
 
-  it('추가 입력은 처음에 접혀 있고 열면 주문 폼과 채널 표시가 나온다', async () => {
+  it('추가 입력은 처음에 접혀 있고 열면 채널 표시만 나온다', async () => {
     const user = userEvent.setup()
     renderFull()
 
     // jsdom은 접힌 details를 접근성 트리에서 빼지 않아 보이는지로 견준다.
-    expect(screen.getByLabelText('주문명')).not.toBeVisible()
     expect(screen.getByRole('group', { name: '채널 표시' })).not.toBeVisible()
     expect(screen.getByRole('textbox', { name: '명령' })).toBeVisible()
 
     await user.click(screen.getByText('추가 입력'))
 
     const extra = within(screen.getByText('추가 입력').closest('details')!)
-    expect(extra.getByRole('textbox')).toBe(extra.getByRole('textbox', { name: '주문명' }))
-    expect(extra.getByRole('textbox')).toBeVisible()
+    for (const role of ['textbox', 'combobox', 'button'] as const) {
+      expect(extra.queryAllByRole(role)).toEqual([])
+    }
     expect(extra.getByRole('group', { name: '채널 표시' })).toBeVisible()
   })
 
@@ -117,13 +116,8 @@ describe('App 게임 화면의 배치', () => {
       '대화',
     ])
     expect(buttonNames(screen.getByRole('banner'))).toEqual(['설정'])
-    for (const name of ['명령', '주문명']) {
-      expect(screen.getByRole('textbox', { name })).toBeEnabled()
-    }
-    expect(screen.getByRole('combobox', { name: '대상' })).toBeEnabled()
-    for (const button of [screen.getByRole('button', { name: '보내기' }), castFormButton()]) {
-      expect(button).toBeEnabled()
-    }
+    expect(screen.getByRole('textbox', { name: '명령' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: '보내기' })).toBeEnabled()
     expect(screen.getAllByRole('checkbox')).toHaveLength(11)
   })
 
