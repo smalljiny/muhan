@@ -47,14 +47,6 @@ export {
   decideDeleteTargetInput,
   decideDeleteConfirmInput,
   decideCreateInput,
-  /** @public 기존 import 경로 유지용 재내보내기 */
-  type CharacterSelectDecision,
-  /** @public 기존 import 경로 유지용 재내보내기 */
-  type DeleteTargetDecision,
-  /** @public 기존 import 경로 유지용 재내보내기 */
-  type DeleteConfirmDecision,
-  /** @public 기존 import 경로 유지용 재내보내기 */
-  type CreateDecision,
 } from './sessionDeciders.js'
 
 /**
