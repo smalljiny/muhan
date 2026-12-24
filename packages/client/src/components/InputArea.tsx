@@ -11,6 +11,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'reac
 import { typedLine, type InputLine } from '../commandLine/commandHistory'
 import { productSuggestions, suggestionsFor, type Suggestions } from '../commandLine/suggestions'
 import type { InventoryState } from '../transport/inventoryState'
+import type { KnownSpells } from '../transport/knownSpellsState'
 import type { GameActions } from '../useGameActions'
 import type { RoomState } from '../transport/roomState'
 import { CastForm } from './CastForm'
@@ -36,6 +37,8 @@ export interface CommandLineProps extends Omit<
   composing?: boolean
   /** 편지나 게시글을 쓰는 중이면 입력란 자리에 여는 글쓰기 칸. */
   compose?: Omit<ComposeBoxProps, 'disabled' | 'onPointerClose'> | null
+  /** 배운 주문. 이름을 치면 걸 수 있는 대상을 추천한다. 모르면 null이다. */
+  knownSpells?: KnownSpells | null
 }
 
 /** 표에서 입력줄에 부름말을 채우라는 요청. 누를 때마다 새 객체라 같은 줄을 다시 누른 것도 가린다. */
@@ -128,7 +131,7 @@ function useFocusAfterCompose(open: boolean, narrow: boolean, focusInput: () => 
 }
 
 export function InputArea({
-  commandLine: { composing = false, compose = null, ...commandLine },
+  commandLine: { composing = false, compose = null, knownSpells = null, ...commandLine },
   inventory,
   picked,
   onUnpick,
@@ -151,8 +154,8 @@ export function InputArea({
   const suggestions = useMemo(() => {
     if (composing) return NO_SUGGESTIONS
     if (picked !== null) return productSuggestions(picked)
-    return suggestionsFor({ text, room, inventory, selfCharacterId })
-  }, [composing, picked, text, room, inventory, selfCharacterId])
+    return suggestionsFor({ text, room, inventory, selfCharacterId, knownSpells })
+  }, [composing, picked, text, room, inventory, selfCharacterId, knownSpells])
 
   function run(command: string, byPointer: boolean): void {
     commandLine.onSubmit(command)
@@ -170,6 +173,7 @@ export function InputArea({
           idle={!composing && text.trim() === ''}
           onFill={fill}
           onRun={run}
+          onCast={actions.cast}
           onFlee={actions.flee}
           onHide={actions.hide}
           onTrain={actions.train}

@@ -6,6 +6,8 @@
 import { useLayoutEffect, useRef, type MouseEvent } from 'react'
 
 import type { Suggestion, Suggestions } from '../commandLine/suggestions'
+import type { CastTarget } from '../transport/wsClient'
+import { isRepeatedClick } from './pressOnce'
 import styles from './SuggestionBar.module.css'
 
 export interface SuggestionBarProps {
@@ -16,6 +18,8 @@ export interface SuggestionBarProps {
   onFill: (text: string) => void
   /** 이 글을 친 것처럼 보낸다. byPointer는 키보드가 아니라 마우스나 손가락으로 눌렀는지다. */
   onRun: (text: string, byPointer: boolean) => void
+  /** 이 대상에게 주문을 건다. 입력줄과 초점은 그대로 둔다. */
+  onCast: (spell: string, target: CastTarget) => void
   onFlee: () => void
   onHide: () => void
   onTrain: () => void
@@ -26,7 +30,21 @@ export interface SuggestionBarProps {
 
 function toneOf(suggestion: Suggestion): string | undefined {
   if (suggestion.kind === 'fill') return styles.name
+  if (suggestion.kind === 'cast') return styles.cast
   return suggestion.chat ? styles.chat : styles.action
+}
+
+/**
+ * 버튼을 가르는 값. 이름이 같고 글이 다르거나, 채울 글이 같고 이름이 다른 버튼이 함께 올 수 있다. 주문은 대상으로
+ * 가려, 앞의 몬스터가 떠나 번호가 바뀌어도 같은 버튼이고 그 자리로 온 다른 대상과는 다른 버튼이다.
+ */
+function keyOf(suggestion: Suggestion): string {
+  const { kind } = suggestion
+  return JSON.stringify(
+    kind === 'cast'
+      ? [kind, suggestion.spell, suggestion.target]
+      : [kind, suggestion.text, suggestion.label],
+  )
 }
 
 export function SuggestionBar({
@@ -34,6 +52,7 @@ export function SuggestionBar({
   idle,
   onFill,
   onRun,
+  onCast,
   onFlee,
   onHide,
   onTrain,
@@ -41,6 +60,7 @@ export function SuggestionBar({
   disabled,
 }: SuggestionBarProps) {
   const barRef = useRef<HTMLDivElement>(null)
+  const lastPressed = useRef<string | null>(null)
   // 방 정보가 올 때마다 새 객체가 오므로 내용으로 견준다.
   const content = JSON.stringify([idle, items, hint])
   useLayoutEffect(() => {
@@ -48,10 +68,15 @@ export function SuggestionBar({
   }, [content])
 
   function press(suggestion: Suggestion, event: MouseEvent): void {
-    if (suggestion.kind === 'fill') onFill(suggestion.text)
     // 키보드로 누른 click은 detail이 0이다. 이어서 누른 click(2 이상)은 이름을 두 번 누를 때 그 자리로 온 동작에
-    // 떨어질 수 있어 보내지 않는다.
-    else if (event.detail <= 1) onRun(suggestion.text, event.detail !== 0)
+    // 떨어질 수 있어 보내지 않는다. 주문은 거듭 걸므로 같은 버튼을 이어 누른 것은 보낸다.
+    const key = keyOf(suggestion)
+    const repeated = isRepeatedClick(event)
+    if (!repeated) lastPressed.current = key
+    if (suggestion.kind === 'fill') onFill(suggestion.text)
+    else if (suggestion.kind === 'cast') {
+      if (lastPressed.current === key) onCast(suggestion.spell, suggestion.target)
+    } else if (!repeated) onRun(suggestion.text, event.detail !== 0)
   }
 
   const fixed = (label: string, onPress: () => void) => (
@@ -71,11 +96,12 @@ export function SuggestionBar({
       {fixed('도망', onFlee)}
       {items.map((suggestion) => (
         <button
-          // 이름이 같고 글이 다르거나, 채울 글이 같고 이름이 다른 버튼이 함께 올 수 있다.
-          key={JSON.stringify([suggestion.kind, suggestion.text, suggestion.label])}
+          key={keyOf(suggestion)}
           type="button"
           className={`${styles.button} ${toneOf(suggestion)}`}
-          disabled={disabled && suggestion.kind === 'run'}
+          disabled={disabled && suggestion.kind !== 'fill'}
+          // 주문은 입력줄에 둔 초점을 버튼이 가져가지 않게 한다.
+          onMouseDown={suggestion.kind === 'cast' ? (event) => event.preventDefault() : undefined}
           onClick={(event) => press(suggestion, event)}
         >
           {suggestion.label}

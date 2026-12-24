@@ -141,6 +141,7 @@ export function App({ socketFactory }: AppProps = {}) {
               onCancel: composer.cancelDraft,
             },
             history: composer.active ? undefined : history,
+            knownSpells: snapshot.knownSpells,
           }}
           channelFilter={channelFilter}
           logRef={logRef}

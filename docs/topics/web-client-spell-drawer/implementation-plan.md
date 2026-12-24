@@ -69,18 +69,19 @@ pnpm --filter client exec playwright test logTables composeBox chatLine suggesti
 
 ## Story List
 
-### [ ] Story 1: 배운 주문의 목록을 상태로 둔다
+### [x] Story 1: 배운 주문의 목록을 상태로 둔다
 
 - **Type**: tdd
 - **Goal**: 스펙 §3.1의 상태가 있다.
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for the known spells state
-  - [ ] T1.2 — Keep the known spells in the client snapshot
+  - [x] T1.1 — Write failing tests for the known spells state
+  - [x] T1.2 — Keep the known spells in the client snapshot
 - **Completion Criteria**:
-  - [ ] P-V 여섯 명령이 모두 exit 0
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 받기 전, 받은 뒤, 새 목록으로 바뀜, `session:entered`, 같은 캐릭터의 `session:resumed`, 다른 캐릭터의 `session:resumed`마다 단언이 있다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 여섯 명령이 모두 exit 0
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 받기 전, 받은 뒤, 새 목록으로 바뀜, `session:entered`, 같은 캐릭터의 `session:resumed`, 다른 캐릭터의 `session:resumed`마다 단언이 있다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 9ea5b232de242c055e4dc4c29210683375a4f46b
 - **Commit**: `feat(client): 배운 주문의 목록을 상태로 둔다`
   ```
   Refs #507

@@ -37,6 +37,7 @@ function suggest(text: string, world: World = {}): Suggestions {
     room: roomOf(world),
     inventory: inventoryOf(world),
     selfCharacterId: 'c-나',
+    knownSpells: null,
   })
 }
 
@@ -97,7 +98,7 @@ describe('빈 입력줄', () => {
 
   it('방과 소지품을 아직 받지 않아도 봐와 소지품이 있다', () => {
     const input = { text: '', room: null, inventory: null, selfCharacterId: null }
-    expect(suggestionsFor(input)).toStrictEqual(plain(LOOK, INVENTORY))
+    expect(suggestionsFor({ ...input, knownSpells: null })).toStrictEqual(plain(LOOK, INVENTORY))
   })
 })
 
@@ -418,6 +419,6 @@ describe('볼 수 없는 방', () => {
 
   it('방이 없으면 출구를 보지 않는다', () => {
     const input = { text: '승강기', room: null, inventory: null, selfCharacterId: null }
-    expect(suggestionsFor(input)).toStrictEqual(speech('승강기'))
+    expect(suggestionsFor({ ...input, knownSpells: null })).toStrictEqual(speech('승강기'))
   })
 })

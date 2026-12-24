@@ -28,6 +28,10 @@
   color: var(--color-chat);
 }
 
+.cast {
+  color: var(--color-button-on-text);
+}
+
 .hint {
   align-self: center;
   color: var(--color-text-muted);
