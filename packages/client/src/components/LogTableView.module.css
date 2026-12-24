@@ -53,8 +53,9 @@
 }
 
 .listing {
-  /* 긴 올린이가 제목의 칸을 차지하지 않게 한다. */
-  grid-template-columns: minmax(0, 1fr) auto fit-content(30%);
+  /* 긴 올린이가 제목의 칸을 차지하지 않게 한다. 글자가 커져도 왼쪽 여백(14px)을 뺀 제목의 칸은 세 글자를
+     지킨다. */
+  grid-template-columns: minmax(calc(3em + 14px), 1fr) auto fit-content(30%);
 }
 
 /* 이름과 값의 칸은 제 글만큼, 설명이 나머지를 쓴다. */

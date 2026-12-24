@@ -18,6 +18,7 @@ import type { UnknownCommand } from './components/InputArea'
 import { SessionErrorBanner } from './components/SessionErrorBanner'
 import { useChannelFilter } from './components/useChannelFilter'
 import { useOptionsButton } from './components/useOptionsButton'
+import { useTextSize } from './components/useTextSize'
 import { WsClient, type SocketFactory } from './transport/wsClient'
 import { useGameActions } from './useGameActions'
 
@@ -124,6 +125,8 @@ export function App({ socketFactory }: AppProps = {}) {
   // 로그에서 끈 채팅 채널 — 서버와 무관한 이 브라우저의 표시 설정이다. 저장소를 못 쓰는 브라우저에서도 재접속 뒤까지
   // 남도록, 재접속 때 사라지는 게임 화면이 아니라 여기에 둔다. composer는 거르지 않은 이벤트를 받는다.
   const channelFilter = useChannelFilter()
+  // 글자 크기도 같은 까닭으로 여기에 둔다. 접속 화면의 글자도 같은 크기다.
+  const textSize = useTextSize()
 
   return (
     <div className={styles.app}>
@@ -154,6 +157,7 @@ export function App({ socketFactory }: AppProps = {}) {
             unknownCommand,
           }}
           channelFilter={channelFilter}
+          textSize={textSize}
           logRef={logRef}
           optionsButton={optionsButton.narrow}
         />

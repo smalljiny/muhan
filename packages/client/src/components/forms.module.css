@@ -1,5 +1,12 @@
-/* 추가 입력의 채널 표시. */
-.channels label {
+/* 추가 입력의 채널 표시와 글자 크기. */
+.sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75em;
+}
+
+.channels label,
+.sizes label {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -12,7 +19,8 @@
 }
 
 @media (max-width: 1080px) {
-  .channels label {
+  .channels label,
+  .sizes label {
     min-width: 44px;
     min-height: var(--size-button-height-mobile);
   }
