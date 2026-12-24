@@ -379,7 +379,7 @@ describe('clientCommandSchema (client→server 봉투)', () => {
       }
     })
 
-    it('대상 인자(target)를 거부한다 (D2 — 물건 숨기기 미이식)', () => {
+    it('대상 인자(target)를 거부한다 (물건 숨기기는 world:hideItem)', () => {
       expect(clientCommandSchema.safeParse({ type: 'world:hide', target: '검' }).success).toBe(
         false,
       )
