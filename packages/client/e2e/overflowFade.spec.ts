@@ -176,3 +176,29 @@ test('출구 줄: 끝에 걸친 버튼을 마우스로 눌러도 줄이 움직�
 
   expect(await row.evaluate((it) => it.scrollLeft)).toBe(0)
 })
+
+test('출구 줄: 버튼을 못 쓰는 동안 줄이 받은 초점의 테두리를 흐림이 자르지 않는다', async ({
+  page,
+}) => {
+  const game = await openGame(page)
+  game.send(roomEvent(crowdedRoom))
+  const row = exitRow(page)
+  await expect(row).toHaveAttribute('data-fade', 'end')
+  await expect.poll(() => maskOf(row)).not.toBe('none')
+
+  // 다음에 보내는 때 연결이 끊기게 한다.
+  await page.evaluate(() => {
+    WebSocket.prototype.send = function () {
+      this.close()
+    }
+  })
+  await row.getByRole('button').first().press('Enter')
+  await expect(row.getByRole('button', { disabled: false })).toHaveCount(0)
+  // 안에 초점을 받을 것이 없으면 브라우저가 스크롤 칸을 탭 순서에 넣는다.
+  await page.keyboard.press('Tab')
+  await expect(row).toBeFocused()
+
+  await expect(row).toHaveAttribute('data-fade', 'end')
+  expect(await maskOf(row)).toBe('none')
+  expect(await row.evaluate((it) => getComputedStyle(it).outlineStyle)).toBe('solid')
+})
