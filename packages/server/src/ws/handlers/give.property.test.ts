@@ -34,11 +34,28 @@ const channelPort: ChannelPort = { deliver: () => {} }
 const permission: PermissionPort = { check: () => true }
 const CREATURE_ID = 'cr-1'
 
+/**
+ * 줄 수 있는 물건 — 임의 물건은 거의 모두 임무 번호나 막는 플래그가 있고 이름으로 찾을 수도 없어, 그대로 두면
+ * 물건을 건네는 갈래를 밟지 않는다. 내용물도 같은 값으로 바꾼다.
+ */
+const PLAIN = { questnum: 0, flags: '0000000000000000', weight: 1 } as const
+const giveableDocArb = fc
+  .tuple(ownedDocArb, fc.constantFrom('사과', '작은 사과', '검'))
+  .map(([doc, name]) => ({
+    ...doc,
+    ...PLAIN,
+    name,
+    contains: doc.contains.map((inner) => ({ ...inner, ...PLAIN, contains: [] })),
+  }))
+
 /** `_id`가 겹치지 않는 두 인벤 — 앞 몫은 주는 사람, 뒤 몫은 받는 사람 소유다. */
 const inventoriesArb = fc
   .tuple(
-    fc.uniqueArray(ownedDocArb, { selector: (doc) => doc._id, maxLength: 8 }),
-    fc.nat({ max: 8 }),
+    fc.uniqueArray(fc.oneof(ownedDocArb, { weight: 3, arbitrary: giveableDocArb }), {
+      selector: (doc) => doc._id,
+      maxLength: 8,
+    }),
+    fc.integer({ min: 1, max: 8 }),
   )
   .map(([docs, cut]) => ({
     giver: docs
@@ -49,14 +66,22 @@ const inventoriesArb = fc
       .map((doc): ObjectInstance => ({ ...doc, owner: { type: 'character', id: RECIPIENT_ID } })),
   }))
 
-/** 받는 쪽 이름 — 받는 사람·본인·몬스터·없는 이름과 그 접두. */
+/**
+ * 받는 쪽 이름 — 받는 사람·본인·몬스터·없는 이름과 그 접두. 고르게 뽑으면 성공하는 시나리오가 2%쯤이라 표본에
+ * 하나도 없을 수 있으므로, 받는 사람을 자주 뽑는다.
+ */
 const recipientArb: Arbitrary<string> = fc.oneof(
+  { weight: 3, arbitrary: fc.constant(RECIPIENT_NAME) },
   fc.constantFrom(RECIPIENT_NAME, GIVER_NAME, CREATURE_NAME, '구경꾼', '없는이'),
   fc.constantFrom(RECIPIENT_NAME, GIVER_NAME, CREATURE_NAME).map((name) => name.slice(0, 1)),
   fc.string({ minLength: 1, maxLength: 6 }),
 )
 
-const ordinalArb = fc.option(fc.integer({ min: 1, max: 3 }), { nil: undefined })
+/** 서수 — 둘째부터는 대개 대상이 없어 거부되므로 없는 쪽을 자주 뽑는다. */
+const ordinalArb = fc.oneof(
+  { weight: 3, arbitrary: fc.constant(undefined) },
+  fc.integer({ min: 1, max: 3 }),
+)
 
 const goldArb = fc.oneof(
   fc.integer({ min: 0, max: 1_000_000 }),
@@ -77,7 +102,7 @@ function giveCommandArb(names: readonly string[]): Arbitrary<ClientCommand | und
     named.length === 0
       ? fc.string({ minLength: 1, maxLength: 6 })
       : fc.oneof(
-          fc.constantFrom(...named),
+          { weight: 4, arbitrary: fc.constantFrom(...named) },
           fc.constantFrom(...named).map((name) => name.slice(0, 1)),
           fc.string({ minLength: 1, maxLength: 6 }),
         )
@@ -155,7 +180,7 @@ const idsOf = (inventory: readonly ObjectInstance[] | undefined): string[] =>
 
 describe('줘 핸들러 보존 property', () => {
   it('성공이면 물건 _id 합집합·금화 합이 같고 옮긴 물건만 소유자가 바뀐다, 거부면 두 엔트리가 그대로다', () => {
-    let successes = 0
+    const successes = { 'item:give': 0, 'item:giveGold': 0 }
     let rejections = 0
     fc.assert(
       fc.property(scenarioArb, (scenario) => {
@@ -171,7 +196,8 @@ describe('줘 핸들러 보존 property', () => {
           expect(recipient).toBe(before.recipient)
           return
         }
-        successes += 1
+        const { type } = scenario.command
+        if (type === 'item:give' || type === 'item:giveGold') successes[type] += 1
         expect([...idsOf(giver?.inventory), ...idsOf(recipient?.inventory)].sort()).toEqual(
           [...idsOf(before.giver?.inventory), ...idsOf(before.recipient?.inventory)].sort(),
         )
@@ -200,8 +226,9 @@ describe('줘 핸들러 보존 property', () => {
       }),
       { numRuns: 300 },
     )
-    // 생성기가 두 갈래를 모두 밟는지 — 한쪽만 돌면 property가 공허하다.
-    expect(successes).toBeGreaterThan(0)
+    // 생성기가 물건·금화의 성공과 거부를 모두 밟는지 — 한쪽만 돌면 property가 공허하다.
+    expect(successes['item:give']).toBeGreaterThan(0)
+    expect(successes['item:giveGold']).toBeGreaterThan(0)
     expect(rejections).toBeGreaterThan(0)
   })
 

@@ -5,7 +5,7 @@ import type { ServerEvent } from 'shared'
 import type { LoggedEvent } from '../transport/wsClient'
 import { GameLog } from './GameLog'
 
-// 줄임말 목록 행은 설정 목록 행처럼 개행·정렬 공백을 보존하고, 조용한 동기화 표는 그리지 않는다(D15).
+// 줄임말 목록 행은 보관함 목록 행처럼 개행·정렬 공백을 보존하고, 조용한 동기화 표는 그리지 않는다(D15).
 
 function logged(events: readonly ServerEvent[]): LoggedEvent[] {
   return events.map((event, seq) => ({ seq, event }))
@@ -17,14 +17,7 @@ function codeOf(item: HTMLElement): HTMLElement {
   return code as HTMLElement
 }
 
-const OPTIONS: ServerEvent = {
-  type: 'character:options',
-  wimpy: 30,
-  familyRecall: true,
-  tells: true,
-  broadcast: true,
-  cheer: true,
-}
+const VAULT: ServerEvent = { type: 'bank:list', hasAccount: true, items: ['칼'] }
 
 const LIST: ServerEvent = {
   type: 'alias:table',
@@ -37,14 +30,14 @@ const LIST: ServerEvent = {
 }
 
 describe('GameLog alias rows', () => {
-  it('renders the alias list row with the same whitespace style as the options row', () => {
-    render(<GameLog events={logged([OPTIONS, LIST])} />)
+  it('renders the alias list row with the same whitespace style as the vault list row', () => {
+    render(<GameLog events={logged([VAULT, LIST])} />)
 
     const items = screen.getAllByRole('listitem')
-    const optionsCode = codeOf(items[0] as HTMLElement)
+    const vaultCode = codeOf(items[0] as HTMLElement)
     const listCode = codeOf(items[1] as HTMLElement)
     expect(listCode).toHaveStyle({ whiteSpace: 'pre-wrap' })
-    expect(listCode.getAttribute('style')).toBe(optionsCode.getAttribute('style'))
+    expect(listCode.getAttribute('style')).toBe(vaultCode.getAttribute('style'))
     expect(listCode.textContent?.split('\n')).toEqual([
       '줄임말:',
       '  ㄱ            : 북',

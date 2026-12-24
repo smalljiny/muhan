@@ -5,8 +5,11 @@
 // - 앞의 world:room이 버퍼 상한으로 빠졌으면 받을 때 적어 둔 앞의 방(previousRoom)으로 판정한다.
 // - 띠는 거르지 않은 이벤트로 정한다. 탭이나 채널 표시가 띠를 바꾸지 않는다.
 // - 비어 있지 않은 품목과 글 목록, 그리고 글은 표다. 이벤트마다 다시 도는 함수라 표의 내용은 그리는 쪽이 만든다.
+// - 설정 목록은 받을 때 적어 둔 방법(optionsDisplay)대로 표나 바뀐 것만 적은 한 줄이 되거나 항목을 만들지 않는다.
+//   적어 둔 것이 없으면 표다.
 // - 표마다 지금 방에서 받은 것인지 적는다. 다른 방의 표는 듣지 않는다(docs/specs/transport-shell.md 「로그 안의 표」).
 //   띠처럼 거르지 않은 이벤트로 정하고, 가려진 방도 번호로 견준다.
+//   설정은 방에 붙어 있지 않아 늘 듣고, 가장 최근 표도 방과 상관없이 정한다.
 // - 명령 줄은 번호 순서로 끼우고 전체 탭에만 둔다. 채널 표시는 명령 줄을 거르지 않는다.
 // - 자동 스크롤은 화면에 그리는 마지막 항목의 번호(lastVisibleSeq)를 따른다.
 import type { ServerEvent } from 'shared/protocol'
@@ -14,14 +17,20 @@ import type { ServerEvent } from 'shared/protocol'
 import type { LoggedCommand, LoggedEvent } from '../transport/wsClient'
 import { describeEvent } from './describeEvent'
 import { logCategoryOf, type LogTab } from './logCategory'
-import { nextArticleNumber, type LogTableEvent } from './logTable'
+import { nextArticleNumber, optionsChangeText, type LogTableEvent } from './logTable'
 import { filterEventStream, type ChatStreamChannel } from './streamChannel'
 
 export type RoomEvent = Extract<ServerEvent, { type: 'world:room' }>
 
 /** 로그 항목. 문장이 없는 줄(describeEvent가 null)도 들어 있고 GameLogRow가 그리지 않는다. 띠의 current는 지금 있는 방의 마지막 띠인지다. */
 export type GameLogItem =
-  | { readonly kind: 'line'; readonly seq: number; readonly event: ServerEvent }
+  | {
+      readonly kind: 'line'
+      readonly seq: number
+      readonly event: ServerEvent
+      /** 받을 때의 상태에 달려 이벤트만으로는 알 수 없는 문장. 없으면 describeEvent의 문장을 쓴다. */
+      readonly text?: string
+    }
   | { readonly kind: 'command'; readonly seq: number; readonly text: string }
   | {
       readonly kind: 'band'
@@ -38,9 +47,9 @@ export interface LogTableItem {
   readonly event: LogTableEvent
   /** 글에서 이어 읽을 다음 글의 번호. 글이 아니거나 다음 글이 없으면 null이다. */
   readonly nextNumber: number | null
-  /** 지금 있는 방에서 받은 것인지. 방 번호를 넘기면 방을 옮길 때마다 모든 표를 다시 그린다. */
+  /** 지금 있는 방에서 받은 것인지. 설정 표는 늘 참이다. 방 번호를 넘기면 방을 옮길 때마다 모든 표를 다시 그린다. */
   readonly here: boolean
-  /** 지금 있는 방에서 받은 같은 종류의 보이는 표 가운데 가장 최근 것인지. */
+  /** 지금 있는 방에서 받은 같은 종류의 보이는 표 가운데 가장 최근 것인지. 설정 표는 방을 가리지 않는다. */
   readonly latest: boolean
 }
 
@@ -82,16 +91,19 @@ function roomBandsOf(rooms: readonly LoggedRoom[]): RoomBands {
   }
 }
 
-function isTableEvent(event: ServerEvent): event is LogTableEvent {
+/** 표로 그릴 이벤트. 표가 아니면 null이다. */
+function tableEventOf({ event, optionsDisplay }: LoggedEvent): LogTableEvent | null {
   switch (event.type) {
     case 'shop:list':
-      return event.items.length > 0
+      return event.items.length > 0 ? event : null
     case 'board:listing':
-      return event.entries.length > 0
+      return event.entries.length > 0 ? event : null
     case 'board:article':
-      return true
+      return event
+    case 'character:options':
+      return optionsDisplay === undefined || optionsDisplay.kind === 'table' ? event : null
     default:
-      return false
+      return null
   }
 }
 
@@ -120,7 +132,10 @@ function eventRoomsOf(events: readonly LoggedEvent[], rooms: readonly LoggedRoom
 /** 표의 종류마다 가장 최근 것의 seq. */
 function latestTableSeqs(events: readonly LoggedEvent[]): ReadonlySet<number> {
   const seqs = new Map(
-    events.flatMap(({ seq, event }) => (isTableEvent(event) ? [[event.type, seq] as const] : [])),
+    events.flatMap((logged) => {
+      const event = tableEventOf(logged)
+      return event === null ? [] : [[event.type, logged.seq] as const]
+    }),
   )
   return new Set(seqs.values())
 }
@@ -132,6 +147,13 @@ function withCommands(
 ): readonly GameLogItem[] {
   const rows = commands.map(({ seq, text }): GameLogItem => ({ kind: 'command', seq, text }))
   return [...items, ...rows].sort((a, b) => a.seq - b.seq)
+}
+
+/** 표도 방도 아닌 이벤트의 줄. 숨긴 설정 목록은 없다. */
+function lineItems({ seq, event, optionsDisplay }: LoggedEvent): readonly GameLogItem[] {
+  if (event.type !== 'character:options') return [{ kind: 'line', seq, event }]
+  if (optionsDisplay?.kind !== 'changed') return []
+  return [{ kind: 'line', seq, event, text: optionsChangeText(event, optionsDisplay.keys) }]
 }
 
 /** 고른 탭과 채널 표시에 맞는 항목을 기록한 순서대로 돌려준다. */
@@ -146,20 +168,21 @@ export function gameLogItems(
     ({ event }) => tab === 'all' || logCategoryOf(event, selfCharacterId).tab === tab,
   )
   const { roomIds, currentRoomId } = eventRoomsOf(events, rooms)
-  const isHere = (seq: number) => roomIds.get(seq) === currentRoomId
-  const latestTables = latestTableSeqs(visible.filter(({ seq }) => isHere(seq)))
-  const items = visible.flatMap(({ seq, event }): GameLogItem[] => {
-    if (isTableEvent(event)) {
+  const isHere = ({ seq, event }: LoggedEvent) =>
+    event.type === 'character:options' || roomIds.get(seq) === currentRoomId
+  const latestTables = latestTableSeqs(visible.filter(isHere))
+  const items = visible.flatMap((logged): readonly GameLogItem[] => {
+    const { seq, event } = logged
+    const table = tableEventOf(logged)
+    if (table !== null) {
       const nextNumber =
-        event.type === 'board:article'
-          ? nextArticleNumber(events, seq, event.number, roomIds)
+        table.type === 'board:article'
+          ? nextArticleNumber(events, seq, table.number, roomIds)
           : null
       const latest = latestTables.has(seq)
-      return [{ kind: 'table', seq, event, nextNumber, here: isHere(seq), latest }]
+      return [{ kind: 'table', seq, event: table, nextNumber, here: isHere(logged), latest }]
     }
-    if (event.type !== 'world:room' || event.obscured !== undefined) {
-      return [{ kind: 'line', seq, event }]
-    }
+    if (event.type !== 'world:room' || event.obscured !== undefined) return lineItems(logged)
     return bands.seqs.has(seq)
       ? [{ kind: 'band', seq, event, current: seq === bands.currentSeq }]
       : []
@@ -175,7 +198,8 @@ export function lastVisibleSeq(
   for (let index = items.length - 1; index >= 0; index -= 1) {
     const item = items[index]
     if (item === undefined) continue
-    if (item.kind !== 'line' || describeEvent(item.event, selfCharacterId) !== null) return item.seq
+    if (item.kind !== 'line' || item.text !== undefined) return item.seq
+    if (describeEvent(item.event, selfCharacterId) !== null) return item.seq
   }
   return null
 }

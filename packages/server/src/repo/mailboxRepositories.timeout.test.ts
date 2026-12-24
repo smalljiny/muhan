@@ -185,6 +185,7 @@ describe('우편·메모·게시판·투표·집 저장소의 읽기 제한 (int
     })
 
     it('replaceAgenda는 둘째 읽기(지운 안건의 revision)만 막혀도 끊기고 안건을 바꾸지 않는다', async () => {
+      await replies.warmPool(1)
       const timeout = vi.spyOn(AbortSignal, 'timeout')
       // 첫 find(현재 안건)는 그냥 보내고 그 뒤의 find만 막는다.
       await harness.client.db('admin').command({
@@ -210,6 +211,7 @@ describe('우편·메모·게시판·투표·집 저장소의 읽기 제한 (int
     })
 
     it('removeAgenda는 revision을 읽다가 끊기고 안건과 투표를 지우지 않는다', async () => {
+      await replies.warmPool(1)
       await replies.blockReplies(['find'], READ_BLOCK_MS)
 
       const { error, elapsedMs } = await measure(() => limited.vote.removeAgenda())

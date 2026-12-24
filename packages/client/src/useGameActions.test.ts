@@ -123,25 +123,6 @@ const CASES: Readonly<Record<keyof GameActions, readonly Case[]>> = {
   flee: [{ press: (a) => a.flee(), frame: { type: 'combat:flee' }, text: '도망' }],
   hide: [{ press: (a) => a.hide(), frame: { type: 'world:hide' }, text: '숨어' }],
   upDmg: [{ press: (a) => a.upDmg(), frame: { type: 'combat:upDmg' }, text: '잠력격발' }],
-  setWimpy: [
-    {
-      press: (a) => a.setWimpy(20),
-      frame: { type: 'character:setOption', option: 'wimpy', value: 20 },
-      text: '도망수치 20 설정',
-    },
-    {
-      press: (a) => a.setWimpy(),
-      frame: { type: 'character:setOption', option: 'wimpy' },
-      text: '도망수치 설정',
-    },
-  ],
-  clearWimpy: [
-    {
-      press: (a) => a.clearWimpy(),
-      frame: { type: 'character:clearOption', option: 'wimpy' },
-      text: '도망수치 해제',
-    },
-  ],
   cast: [
     {
       press: (a) => a.cast('화염', { kind: 'self' }),
