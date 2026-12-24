@@ -130,7 +130,7 @@ describe('GameLog 표의 구조', () => {
 })
 
 describe('GameLog 품목 표', () => {
-  it('줄마다 이름과 값을 그리고, 줄은 아직 버튼이 아니다', () => {
+  it('줄마다 이름과 값을 그리고, 줄 전체가 버튼이다', () => {
     render(<GameLog events={logged([SHOP])} gold={300} />)
 
     const region = table('상품들')
@@ -138,7 +138,8 @@ describe('GameLog 품목 표', () => {
       ['단검', '300냥'],
       ['보검', '12,480냥'],
     ])
-    expect(within(region).queryByRole('button')).toBeNull()
+    const buttons = rowsOf(region).map((row) => within(row).getByRole('button'))
+    expect(buttons.map((button) => button.textContent)).toEqual(['단검 300냥', '보검 12,480냥'])
   })
 
   it('가진 돈을 알림에서 뺀 자리에 적고, 받지 않았으면 비운다', () => {

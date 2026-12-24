@@ -1,11 +1,14 @@
 // 로그 안의 표 — 품목, 글 목록, 글(web-client-log-tables 스펙 §3.2~§3.4). 표의 글은 logTable이 정하고, 여기서는
 // 그리고 누른 것을 알린다.
-// - 표마다 따로 메모하고 바뀌는 값은 쓰는 표에만 넘긴다. 가진 돈은 때마다 바뀌므로 품목 표만 받는다.
+// - 표마다 따로 메모하고 바뀌는 값은 쓰는 표에만 넘긴다. 가진 돈은 때마다 바뀌므로 품목 표만 받고, 고른 상품은 그
+//   상품이 있는 표만 받는다.
+// - 글 목록과 글의 버튼은 명령을 보내고, 품목의 줄은 고른 상품을 알리기만 한다. 그래서 품목의 줄은 미연결이어도 쓴다.
 // - 버튼은 가장 최근 표의 것만 Tab으로 간다. 앞선 표가 쌓여도 입력줄까지 가는 길이 길어지지 않게 하고, 누를 수는
 //   있게 둔다.
 // - 이름, 제목, 올린이, 본문은 남이 쓴 글이라 저마다 다른 요소에 React 텍스트 노드로만 그린다.
-import { memo, useId, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { memo, useId, useMemo, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 
+import { productCall } from '../commandLine/commandText'
 import type { LogTableItem } from './gameLogRows'
 import {
   boardArticleTable,
@@ -14,7 +17,9 @@ import {
   type BoardArticleEvent,
   type BoardListingEvent,
   type LogTableEvent,
+  type PickedProduct,
   type ShopListEvent,
+  type ShopTableRow,
 } from './logTable'
 import styles from './LogTableView.module.css'
 
@@ -23,12 +28,18 @@ interface TableButtonProps {
   latest: boolean
   /** 고른 글을 친 것처럼 보낸다. 메모가 유지되게 참조가 바뀌지 않아야 한다. */
   onRun: (text: string) => void
+  /** 미연결이거나 글을 쓰는 중인지. */
   disabled: boolean
 }
 
 /** 모든 표에 공통으로 넘기는 값. */
 export interface LogTableViewContext extends Omit<TableButtonProps, 'latest'> {
   gold: number | null
+  /** 글을 쓰는 중인지. 품목의 줄은 이때만 못 쓴다. */
+  composing: boolean
+  picked: PickedProduct | null
+  /** 품목의 줄을 누른 것을 알린다. 메모가 유지되게 참조가 바뀌지 않아야 한다. */
+  onPick: (product: PickedProduct) => void
 }
 
 interface CommandButtonProps extends TableButtonProps {
@@ -106,13 +117,57 @@ function TableFrame({ type, title, note, children }: TableFrameProps) {
 
 const rowClass = (faded: boolean) => (faded ? `${styles.row} ${styles.faded}` : styles.row)
 
-interface ShopLogTableProps {
-  event: ShopListEvent
-  gold: number | null
+interface ProductRowProps {
+  row: ShopTableRow
+  latest: boolean
+  picked: boolean
+  /** 부를 수 없는 상품이면 null이다. */
+  onPick: (() => void) | null
+  disabled: boolean
 }
 
-const ShopLogTable = memo(function ShopLogTable({ event, gold }: ShopLogTableProps) {
+function ProductRow({ row, latest, picked, onPick, disabled }: ProductRowProps) {
+  return (
+    <button
+      type="button"
+      className={rowClass(!row.affordable)}
+      tabIndex={latest ? undefined : -1}
+      // 부를 수 없는 상품은 고를 수 없으므로 눌림도 알리지 않는다.
+      aria-pressed={onPick === null ? undefined : picked}
+      disabled={disabled || onPick === null}
+      onClick={onPick ?? undefined}
+    >
+      <span className={styles.name}>{row.name}</span>{' '}
+      <span className={styles.price}>{row.price}</span>
+    </button>
+  )
+}
+
+interface ShopLogTableProps {
+  seq: number
+  event: ShopListEvent
+  gold: number | null
+  latest: boolean
+  /** 이 표에서 고른 줄. */
+  pickedIndex: number | null
+  onPick: (product: PickedProduct) => void
+  disabled: boolean
+}
+
+const ShopLogTable = memo(function ShopLogTable({
+  seq,
+  event,
+  gold,
+  latest,
+  pickedIndex,
+  onPick,
+  disabled,
+}: ShopLogTableProps) {
   const { title, note, rows } = shopTable(event, gold)
+  const calls = useMemo(() => {
+    const names = event.items.map(({ name }) => name)
+    return names.map((_name, index) => productCall(names, index))
+  }, [event])
   return (
     <TableFrame
       type={event.type}
@@ -125,15 +180,21 @@ const ShopLogTable = memo(function ShopLogTable({ event, gold }: ShopLogTablePro
       }
     >
       <ul role="list" className={`${styles.rows} ${styles.shop}`}>
-        {rows.map(({ name, price, affordable }, index) => (
-          // 이름과 값이 같은 상품이 여럿일 수 있고 받은 목록은 바뀌지 않는다.
-          <li key={index} className={styles.item}>
-            <div className={rowClass(!affordable)}>
-              <span className={styles.name}>{name}</span>{' '}
-              <span className={styles.price}>{price}</span>
-            </div>
-          </li>
-        ))}
+        {rows.map((row, index) => {
+          const call = calls[index] ?? null
+          return (
+            // 이름과 값이 같은 상품이 여럿일 수 있고 받은 목록은 바뀌지 않는다.
+            <li key={index} className={styles.item}>
+              <ProductRow
+                row={row}
+                latest={latest}
+                picked={index === pickedIndex}
+                onPick={call && (() => onPick({ seq, index, ...call }))}
+                disabled={disabled}
+              />
+            </li>
+          )
+        })}
       </ul>
     </TableFrame>
   )
@@ -190,12 +251,30 @@ export interface LogTableViewProps extends LogTableViewContext {
 }
 
 /** 표 항목 하나. 항목은 이벤트마다 새 객체라 메모하지 않고, 표마다 필요한 값만 풀어 넘긴다. */
-export function LogTableView({ item, gold, onRun, disabled }: LogTableViewProps) {
-  const { event, latest, nextNumber } = item
+export function LogTableView({
+  item,
+  gold,
+  composing,
+  picked,
+  onPick,
+  onRun,
+  disabled,
+}: LogTableViewProps) {
+  const { seq, event, latest, nextNumber } = item
   const button = { latest, onRun, disabled }
   switch (event.type) {
     case 'shop:list':
-      return <ShopLogTable event={event} gold={gold} />
+      return (
+        <ShopLogTable
+          seq={seq}
+          event={event}
+          gold={gold}
+          latest={latest}
+          pickedIndex={picked?.seq === seq ? picked.index : null}
+          onPick={onPick}
+          disabled={composing}
+        />
+      )
     case 'board:listing':
       return <BoardListingLogTable event={event} {...button} />
     case 'board:article':

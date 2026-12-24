@@ -64,7 +64,7 @@
   border-top: 1px solid var(--color-rule);
 }
 
-/* 줄 전체가 버튼일 수 있어 버튼의 기본 모양을 지운다. 못 쓰는 상태의 모양은 base.css가 더 강해 남는다. */
+/* 줄 전체가 버튼이라 버튼의 기본 모양을 지운다. 못 쓰는 상태의 모양은 base.css가 더 강해 남는다. */
 .row {
   align-content: center;
   align-items: baseline;
@@ -73,6 +73,11 @@
   text-align: left;
   min-height: var(--size-table-row-height);
   padding: 6px 14px;
+}
+
+/* 입력줄에 부름말을 채운 상품. */
+.row[aria-pressed='true']:enabled {
+  background: var(--color-selected);
 }
 
 .name {

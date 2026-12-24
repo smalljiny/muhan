@@ -1,11 +1,12 @@
 // 로그 아래의 입력 영역 — 추천 버튼, 명령 입력란, 접어 둔 추가 입력.
 // 좁은 화면에서는 맨 위에 출구 줄, 맨 아래에 패널을 여는 버튼이 더 온다.
+// 로그의 품목 표에서 상품을 고르면 그 부름말을 채우고 `사`만 추천한다. 채운 줄에서 벗어나면 고른 것을 푼다.
 // 추가 입력에는 주문·설정 폼과 채널 표시가 있다. 접혀 있어도 마운트돼 있어 쓰던 글이 남는다.
 // 결과는 로그에, 거부는 오류 배너에 보인다. 방이 없어도 명령은 보낼 수 있어 그대로 그린다.
 import { useMemo, useState, type ReactNode } from 'react'
 
 import { typedLine, type InputLine } from '../commandLine/commandHistory'
-import { suggestionsFor, type Suggestions } from '../commandLine/suggestions'
+import { productSuggestions, suggestionsFor, type Suggestions } from '../commandLine/suggestions'
 import type { InventoryState } from '../transport/inventoryState'
 import type { GameActions } from '../useGameActions'
 import type { RoomState } from '../transport/wsClient'
@@ -13,6 +14,7 @@ import { CastForm } from './CastForm'
 import { ChannelFilter } from './ChannelFilter'
 import { CommandInput, type CommandInputProps } from './CommandInput'
 import styles from './InputArea.module.css'
+import type { PickedProduct } from './logTable'
 import { OptionsForm } from './OptionsForm'
 import { SuggestionBar } from './SuggestionBar'
 import type { ChannelFilterState } from './useChannelFilter'
@@ -38,6 +40,10 @@ export interface InputAreaProps {
   actions: GameActions
   commandLine: CommandLineProps
   channelFilter: ChannelFilterState
+  /** 품목 표에서 고른 상품. 새 객체가 올 때마다 입력줄을 그 부름말로 채운다. */
+  picked: PickedProduct | null
+  /** 입력줄이 고른 상품에서 벗어났다. */
+  onUnpick: () => void
   /** 미연결 시 송신 차단. 로컬 표시 설정인 채널 표시는 막지 않는다. */
   disabled: boolean
   /** 영역 안의 무엇이든 초점을 받으면 부른다. */
@@ -48,9 +54,49 @@ export interface InputAreaProps {
   panelButtons: ReactNode
 }
 
+/**
+ * 입력줄의 글과 채우기. 이름 버튼이나 고른 상품이 줄을 채우고, 그 밖에 줄을 바꾸는 길은 모두 changeLine을 지나 고른
+ * 상품을 푼다. filled는 채운 뒤 고치지 않은 줄인지다.
+ */
+function useInputLine(picked: PickedProduct | null, onUnpick: () => void) {
+  const [line, setLine] = useState(() => typedLine(''))
+  // 이름 버튼이나 품목의 줄이 채운 줄. 고치면 line이 새 객체가 되어 달라진다.
+  const [filledLine, setFilledLine] = useState<InputLine | null>(null)
+  const [focusRequest, setFocusRequest] = useState(0)
+  const [lastPicked, setLastPicked] = useState<PickedProduct | null>(null)
+  const focusInput = () => setFocusRequest((count) => count + 1)
+
+  function putFilled(next: string): void {
+    const filled = typedLine(next)
+    setLine(filled)
+    setFilledLine(filled)
+    focusInput()
+  }
+
+  // 고른 표시와 채운 줄이 한 번에 그려지게, 효과가 아니라 렌더 중에 맞춘다.
+  if (picked !== lastPicked) {
+    setLastPicked(picked)
+    if (picked !== null) putFilled(`${picked.callWord} `)
+  }
+
+  function changeLine(next: InputLine): void {
+    setLine(next)
+    onUnpick()
+  }
+
+  function fill(next: string): void {
+    putFilled(next)
+    onUnpick()
+  }
+
+  return { line, filled: line === filledLine, focusRequest, focusInput, changeLine, fill }
+}
+
 export function InputArea({
   commandLine: { composing = false, ...commandLine },
   inventory,
+  picked,
+  onUnpick,
   disabled,
   onFocus,
   narrow,
@@ -59,27 +105,20 @@ export function InputArea({
   ...extra
 }: InputAreaProps) {
   const { actions, room, selfCharacterId } = extra
-  const [line, setLine] = useState(() => typedLine(''))
-  // 이름 버튼이 채운 줄. 고치면 line이 새 객체가 되어 달라진다.
-  const [filledLine, setFilledLine] = useState<InputLine | null>(null)
-  const [focusRequest, setFocusRequest] = useState(0)
-  const { text } = line
-  const suggestions = useMemo(
-    () => (composing ? NO_SUGGESTIONS : suggestionsFor({ text, room, inventory, selfCharacterId })),
-    [composing, text, room, inventory, selfCharacterId],
+  const { line, filled, focusRequest, focusInput, changeLine, fill } = useInputLine(
+    picked,
+    onUnpick,
   )
-  const focusInput = () => setFocusRequest((count) => count + 1)
-
-  function fill(next: string): void {
-    const filled = typedLine(next)
-    setLine(filled)
-    setFilledLine(filled)
-    focusInput()
-  }
+  const { text } = line
+  const suggestions = useMemo(() => {
+    if (composing) return NO_SUGGESTIONS
+    if (picked !== null) return productSuggestions(picked)
+    return suggestionsFor({ text, room, inventory, selfCharacterId })
+  }, [composing, picked, text, room, inventory, selfCharacterId])
 
   function run(command: string, byPointer: boolean): void {
     commandLine.onSubmit(command)
-    setLine(typedLine(''))
+    changeLine(typedLine(''))
     // 손가락으로 눌렀을 때 초점을 옮기면 화면 키보드가 올라온다.
     if (!byPointer || !narrow) focusInput()
   }
@@ -102,9 +141,9 @@ export function InputArea({
         <CommandInput
           {...commandLine}
           line={line}
-          onLineChange={setLine}
+          onLineChange={changeLine}
           // 채운 글은 공백으로 끝나 그대로 보내면 말하기가 된다. 동작을 고르기 전에는 보내지 않는다.
-          held={!composing && line === filledLine}
+          held={!composing && filled}
           focusRequest={focusRequest}
           disabled={disabled}
         />

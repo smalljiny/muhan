@@ -4,6 +4,7 @@
 // - 빈 목록도 줄 없는 표로 만든다. 그때 한 줄 문구를 쓰는 일은 부르는 쪽이 가른다.
 import type { ServerEvent } from 'shared/protocol'
 
+import type { ProductCall } from '../commandLine/commandText'
 import type { LoggedEvent } from '../transport/wsClient'
 
 import { seoulDate } from './seoulDate'
@@ -29,6 +30,13 @@ export interface ShopTable {
   readonly note: string | null
   /** 받은 순서 그대로다. 이름이 같은 상품이 여럿일 수 있다. */
   readonly rows: readonly ShopTableRow[]
+}
+
+/** 품목 표에서 고른 상품. 누를 때마다 새 객체라 같은 줄을 다시 누른 것도 가린다. */
+export interface PickedProduct extends ProductCall {
+  /** 고른 표의 번호와, 그 표의 몇째 줄인지. */
+  readonly seq: number
+  readonly index: number
 }
 
 export interface BoardListingRow {

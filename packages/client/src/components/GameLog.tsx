@@ -19,7 +19,8 @@
 //   짧아지면 브라우저가 scrollTop을 끌어내리므로, 위치는 마지막 scroll 이벤트 때 적어 둔 값을 쓴다.
 // - 첫 마운트는 거리와 상관없이 바닥으로 내린다. 탭을 바꾸면 스크롤 칸을 새로 마운트해 바닥에서 시작하고,
 //   바뀐 줄 전부가 새로 온 줄로 읽히지 않게 한다.
-// - 표의 버튼을 누르면 거리와 상관없이 먼저 바닥으로 내린다. 이어서 붙는 명령 줄과 결과는 위 규칙으로 따라간다.
+// - 표에서 명령을 보내는 버튼을 누르면 거리와 상관없이 먼저 바닥으로 내린다. 이어서 붙는 명령 줄과 결과는 위 규칙으로
+//   따라간다. 입력줄만 채우는 품목의 줄은 이어 붙는 것이 없어 내리지 않는다.
 import {
   Component,
   createRef,
@@ -37,6 +38,7 @@ import styles from './GameLog.module.css'
 import { GameLogRow } from './GameLogRow'
 import { gameLogItems, lastVisibleSeq, type GameLogItem } from './gameLogRows'
 import type { LogTab } from './logCategory'
+import type { PickedProduct } from './logTable'
 import { LogTableView, type LogTableViewContext } from './LogTableView'
 import { RoomBand } from './RoomBand'
 import type { ChatStreamChannel } from './streamChannel'
@@ -53,6 +55,8 @@ const TABS: readonly { readonly id: LogTab; readonly label: string }[] = [
 const NO_COMMANDS: readonly LoggedCommand[] = []
 const NO_HIDDEN_CHANNELS: ReadonlySet<ChatStreamChannel> = new Set()
 
+const IGNORE_PICK = () => undefined
+
 // 렌더마다 새 객체를 만들지 않게 모듈 상수로 둔다.
 const NO_SCROLL_ANCHORING = { overflowAnchor: 'none' } as const
 
@@ -67,8 +71,14 @@ export interface GameLogProps {
   gold?: number | null
   /** 표의 버튼이 고른 글을 친 것처럼 보낸다. */
   onRun?: (text: string) => void
-  /** 미연결이거나 글을 쓰는 중이면 표의 버튼을 막는다. */
+  /** 품목 표에서 고른 상품. */
+  picked?: PickedProduct | null
+  /** 품목 표에서 상품을 골랐다. 표를 메모하므로 참조가 바뀌지 않아야 한다. */
+  onPick?: (product: PickedProduct) => void
+  /** 미연결 시 송신 차단. 고르기만 하는 품목의 줄은 막지 않는다. */
   disabled?: boolean
+  /** 글을 쓰는 중이면 표의 버튼을 모두 막는다. 이때 입력줄의 글은 명령이 아니라 쓰던 글의 한 줄이 된다. */
+  composing?: boolean
 }
 
 interface GameLogScrollerProps {
@@ -221,12 +231,22 @@ export function GameLog({
   selfCharacterId = null,
   gold = null,
   onRun,
+  picked = null,
+  onPick = IGNORE_PICK,
   disabled = false,
+  composing = false,
 }: GameLogProps) {
   const [tab, setTab] = useState<LogTab>('all')
   const scrollerRef = useRef<GameLogScroller>(null)
   const runFromTable = useRunFromTable(scrollerRef, onRun)
-  const tableContext: LogTableViewContext = { gold, onRun: runFromTable, disabled }
+  const tableContext: LogTableViewContext = {
+    gold,
+    onRun: runFromTable,
+    disabled: disabled || composing,
+    composing,
+    picked,
+    onPick,
+  }
   const items = useMemo(
     () => gameLogItems(events, { tab, hidden, selfCharacterId }, commands),
     [events, commands, tab, hidden, selfCharacterId],
