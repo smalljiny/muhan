@@ -1,4 +1,4 @@
-import type { RoomNode } from 'shared'
+import type { Character, RoomNode } from 'shared'
 import { composeCharacterFlags } from '../character/flags.js'
 import { isPlayerCharmRefused } from '../combat/charmList.js'
 import type { CombatRegistry } from '../combat/combatRegistry.js'
@@ -34,16 +34,15 @@ export interface SpellPvpGateDeps {
   readonly combatRegistry: Pick<CombatRegistry, 'get'>
 }
 
-/** 게이트 입력 — 시전자 합성 flags·레벨·가문, 시전자 전투상태(매혹 만료 시각), 방, 피해자 id, 시각. */
+/** 게이트 입력 — 시전자 합성 flags·문서(레벨·가문), 시전자 전투상태(매혹 만료 시각), 방, 피해자 id, 시각. */
 export interface SpellPvpGateInput {
   /**
    * 시전자 P-flag 합성 스냅샷. PCHAOS·PFAMIL만 읽으므로 투명 해제 전후 어느 값이든 된다(CAST는 해제 뒤 값,
    * 아이템 경로는 해제 전 판정 장면 값).
    */
   readonly casterFlags: string
-  readonly casterLevel: number
-  /** 시전자 가문 id(`character.family?.id ?? 0`) — `checkWar` 입력. */
-  readonly casterFamilyId: number
+  /** 시전자 문서 — 레벨과 가문 id(`family?.id ?? 0`, `checkWar` 입력)는 게이트가 꺼낸다. */
+  readonly caster: Pick<Character, 'level' | 'family'>
   /** 시전자 전투상태 — 매혹 거부가 `characterId`·`charmedUntil`만 읽는다. */
   readonly casterState: Pick<PlayerCombatState, 'characterId' | 'charmedUntil'>
   readonly room: Pick<RoomNode, 'flags'>
@@ -68,7 +67,7 @@ export function checkSpellPlayerTarget(
   deps: SpellPvpGateDeps,
   input: SpellPvpGateInput,
 ): SpellPvpGateResult {
-  const { victimId, now } = input
+  const { caster, victimId, now } = input
   // 라이브·전투상태는 진입 래퍼가 짝으로 등록한다 — 하나라도 없으면 불변식 위반이다(근접 (7')과 같은 판정).
   const victim = deps.liveRegistry.get(victimId)
   const victimState = deps.combatRegistry.get(victimId)
@@ -78,13 +77,13 @@ export function checkSpellPlayerTarget(
 
   const gate = checkPvpGate(
     {
-      attacker: { flags: input.casterFlags, level: input.casterLevel },
+      attacker: { flags: input.casterFlags, level: caster.level },
       defender: {
         flags: composeCharacterFlags(victim.character, now),
         level: victim.character.level,
       },
       room: input.room,
-      checkWarResult: checkWar(input.casterFamilyId, victim.character.family?.id ?? 0),
+      checkWarResult: checkWar(caster.family?.id ?? 0, victim.character.family?.id ?? 0),
     },
     SPELL_PVP_RULES,
   )

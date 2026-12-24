@@ -84,11 +84,18 @@ async function boot(): Promise<void> {
   const memos = new MemoRepository(conn.db)
   const votes = new VoteRepository(conn.db)
   const families = new FamilyRepository(conn.db)
-  await Promise.all([objects.init(), characters.init(), accounts.init(), bank.init(), mails.init()])
-  await boards.init()
-  await memos.init()
-  await votes.init()
-  await families.init()
+  // 저마다 자기 컬렉션의 인덱스만 만들어 차례가 없다. 하나라도 실패하면 부팅을 멈춘다.
+  await Promise.all([
+    objects.init(),
+    characters.init(),
+    accounts.init(),
+    bank.init(),
+    mails.init(),
+    boards.init(),
+    memos.init(),
+    votes.init(),
+    families.init(),
+  ])
   const familyStore = createFamilyStore(families, characters)
   // 사유지 게이트가 동기로 읽는 표. 첫 읽기가 실패하면 throw해 부팅을 멈춘다. 그 뒤의 실패는 앞의 표를 두고
   // 로그만 남긴다(app.log는 호출 시점에 읽는다 — 주기 읽기는 60초 뒤에야 시작한다).

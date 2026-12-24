@@ -16,12 +16,15 @@ import {
   THRUST,
   WIELD,
 } from '../../items/taxonomy.js'
+import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import { hasFlag, XCLOSD, XCLOSS, XLOCKD, XLOCKS } from '../../world/door.js'
-import { exitFlags, makeExit } from '../../world/roomFixtures.testutil.js'
+import { exitFlags, makeExit, makeRoom } from '../../world/roomFixtures.testutil.js'
 import { knownSpells } from '../castFixtures.testutil.js'
 import { toInventoryItemView } from '../inventoryView.js'
-import { makeToughCreature, NOW } from './attack.testutil.js'
+import { makeToughCreature, NOW, receivedBy } from './attack.testutil.js'
 import { observer } from './castHandler.testutil.js'
+import { createUseHandler, type ItemCommandHandler } from './itemUse.js'
+import { createDrinkHandler } from './itemUseDrink.js'
 import {
   actor,
   drinker,
@@ -48,6 +51,12 @@ import {
 vi.mock('../../character/flags.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../character/flags.js')>()
   return { ...actual, composeCharacterFlags: vi.fn(actual.composeCharacterFlags) }
+})
+
+// 마셔 핸들러는 `createUseHandler`가 안에서 만든다. 기본은 실제 구현이고, 빈 응답 테스트만 한 번 바꿔 끼운다.
+vi.mock('./itemUseDrink.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./itemUseDrink.js')>()
+  return { ...actual, createDrinkHandler: vi.fn(actual.createDrinkHandler) }
 })
 
 const HIDDEN_UNTIL = 10_000
@@ -527,5 +536,84 @@ describe('item:use — 은신 해제(:516)와 소비', () => {
 
     expect(events.at(-1)).toMatchObject({ type: 'inventory:removed' })
     expect(liveOf(h).inventory).toEqual([first])
+  })
+})
+
+describe('item:use — 위임 대상의 빈 응답', () => {
+  const EMPTY_RESPONSE_ERROR = {
+    type: 'error',
+    code: 'internal',
+    message: '물건 사용을 처리할 수 없습니다',
+    correlationId: 'u1',
+  }
+
+  /** 무장·착용·쥐기·마셔가 모두 빈 응답을 돌려주는 사용 핸들러. */
+  function useWithEmptyDelegates(h: ItemUseHarness): ItemCommandHandler {
+    const empty: ItemCommandHandler = () => undefined
+    // 하네스를 만든 뒤에 한 번만 바꾼다. 바로 아래 호출이 소비하므로 다른 테스트로 새지 않는다.
+    vi.mocked(createDrinkHandler).mockReturnValueOnce(empty)
+    return createUseHandler(h.itemDeps, { wield: empty, wear: empty, hold: empty })
+  }
+
+  const cases = [
+    ['무장', 'item:wield', useCommand({ objectId: 'weapon-1' })],
+    ['착용', 'item:wear', useCommand({ objectId: 'armor-1' })],
+    ['모두', 'item:wear', useCommand({ all: true })],
+    ['쥐기', 'item:hold', useCommand({ objectId: 'torch-1' })],
+    ['마셔', 'item:drink', useCommand({ objectId: 'pot-1' })],
+  ] as const
+  const inventory = [weapon(SHARP), armor(), torch(), makePotion()]
+
+  it.each(cases)(
+    '%s: error{internal}로 답하고 명령 type(%s)과 캐릭터 id만 한 번 로그한다',
+    (_label, type, command) => {
+      const h = setupItemUse({ inventory })
+
+      const result = useWithEmptyDelegates(h)(command, actor)
+
+      expect(result).toEqual(EMPTY_RESPONSE_ERROR)
+      // 호출 전체 일치 — 두 번 남기거나 이름·메일 주소가 섞이면 깨진다.
+      expect(h.logger.error.mock.calls).toEqual([
+        [{ characterId: actor.characterId, type }, expect.any(String)],
+      ])
+    },
+  )
+
+  it.each(cases)('%s: 로거가 던져도 error{internal}이 나간다', (_label, _type, command) => {
+    const h = setupItemUse({ inventory })
+    h.logger.error.mockImplementation(() => {
+      throw new Error('로거 고장')
+    })
+
+    expect(useWithEmptyDelegates(h)(command, actor)).toEqual(EMPTY_RESPONSE_ERROR)
+    expect(h.logger.error).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['읽어', 'scr-1'],
+    ['zap', 'wand-1'],
+  ])('%s로 사람을 처치하면 빈 응답이 정상이라 오류도 로그도 없다', (_label, objectId) => {
+    const victim = makeCharacter({
+      _id: 'char-2',
+      name: '피해자',
+      accountId: 'acc-2',
+      chaos: true,
+      hpCurrent: 1,
+    })
+    const h = setupItemUse({
+      character: { chaos: true },
+      inventory: [makeScroll(), makeWand()],
+      others: [victim],
+      othersInCombat: true,
+      reviveRoom: makeRoom({ roomId: 1008, name: '부활의 방' }),
+    })
+
+    const result = h.use(useCommand({ objectId, castTarget: '피해자' }), actor)
+
+    expect(result).toBeUndefined()
+    const toCaster = receivedBy(h.sendToCharacter, actor.characterId)
+    expect(toCaster[0]).toMatchObject({ type: 'magic:cast', killed: true })
+    expect(toCaster.filter((event) => event.type === 'error')).toEqual([])
+    expect(h.logger.error).not.toHaveBeenCalled()
   })
 })

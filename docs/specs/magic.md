@@ -231,7 +231,7 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
 
 **반영 순서**: 라이브 엔트리 재조회(사망 seam이 엔트리를 교체했을 수 있다) → `applyVitals`(HP·MP) → (`hit`) `applyRealmGrowth`([magic-progression.md](magic-progression.md) §G3, D13) → (`hit`·`self`) `nextCastAt` 갱신 → `liveRegistry.register` → `refreshCombatState` → `markCharacterDirty` 1회. 와이어 형태·응답 순서는 [protocol-events.md](protocol-events.md)를 따른다.
 
-**공격 주문의 사람 대상 (pvp-spell-debuff-opening)**: CAST와 아이템 경로(읽어·zap·사용)의 공격 주문은 다른 사람을 해석하면 원본 `offensive_spell`의 사람 분기(magic1.c:1020-1132·:1257-1263)를 같은 순서로 따른다. 게이트는 `ws/spellPvpGate.ts`의 `checkSpellPlayerTarget`이 읽기만 하며 판정하고(재조립·등록은 실행 단계의 몫, D6), 실행은 `ws/handlers/offensiveAtPlayer.ts`가 맡는다.
+**공격 주문의 사람 대상 (pvp-spell-debuff-opening)**: CAST와 아이템 경로(읽어·zap·사용)의 공격 주문은 다른 사람을 해석하면 원본 `offensive_spell`의 사람 분기(magic1.c:1020-1132·:1257-1263)를 같은 순서로 따른다. 게이트는 `ws/spellPvpGate.ts`의 `checkSpellPlayerTarget`이 읽기만 하며 판정하고(재조립·등록은 실행 단계의 몫, D6), 실행은 `ws/handlers/offensiveAtPlayer.ts`가 맡는다. 두 경로는 시전자 문서를 `caster`로 넘기고, 레벨과 패거리 번호는 게이트가 꺼낸다. 시전자 flags와 전투상태는 경로마다 시점이 달라 부르는 쪽이 넘긴다.
 
 | 순서 | 동작 | 거부 응답 |
 |---|---|---|
@@ -239,7 +239,7 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
 | 2 | 피해자 라이브·등록 전투상태 조회 | 하나라도 없으면 `error{internal}`(부작용 없음) |
 | 3 | `checkPvpGate(…, SPELL_PVP_RULES)` — 안전지대(RNOKIL) → 저레벨 보호(`(시전자 lv+3)/4 < 4 ∧ (대상 lv+3)/4 > 5`) → 선악·패거리 | "이 방에선 전투가 금지되있습니다." / "!! 좋아요.. 죽을려면 무슨짓을 못하겠어요. !!" / "미안하지만 당신은 선합니다." / "미안하지만 그사람은 선합니다." |
 | 4 | 매혹 거부 — 시전자가 매혹 중(`charmedUntil >= now`)이고 피해자 `charmedPlayers`에 시전자가 있음. 피해자 목록은 지우지 않는다(원본 magic1.c:1080-1084에 `del` 갈래가 없다) | "You just can't bring yourself to do that."(원문 영어, D15) |
-| 5 | 실행 — 피해자 전투상태 재조립(PRMAGI·레벨 최신화) → `castOffensiveAt`(마나 차감 → spell_fail → 피해 → 마법저항) | spell_fail은 기존 `magic:cast{failed}` |
+| 5 | 실행 — 피해자 전투상태 재조립(`ws/handlers/spellVictim.ts`의 `prepareSpellVictim`, PRMAGI·레벨 최신화) → `castOffensiveAt`(마나 차감 → spell_fail → 피해 → 마법저항) | spell_fail은 기존 `magic:cast{failed}` |
 | 6 | 통지·반영 — 피해자 `magic:pvpReceived` → `character:stats`, 관찰자 `magic:pvpObserved`. 생존이면 피해자 되쓰기, 처치면 #248의 `firePvpDeath`·`notifyPlayerDeath` 재사용 | 송신은 격리 |
 
 - **규칙표**: 근접과 달리 `level < 128` 조건이 없어 레벨과 무관하게 선악을 검사하고, 저레벨 보호가 있으며, 쿨다운 증분이 없다(+3 없음, [combat.md](combat.md) §근접 공격의 사람 대상). 게이트 거부 4종은 원본 `return(0)`·값 없는 `return;`이라 마나·쿨다운·아이템이 모두 그대로다(D3).
@@ -247,7 +247,7 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
 - **마법저항**: 피해자 PRMAGI(보마진 버프가 합성)면 `piety + effectiveIntelligence`로 감산한다(위 §데미지 적용 순서 2). 원장·영역 성장·적대 등록은 없다(원본 :1127-1132는 `type != PLAYER`일 때만).
 - **쿨다운**: 피해가 적용된 `hit`에만 기존 `stampSpellCooldown`이 걸린다.
 - **처치**: 시전자 응답(`magic:cast hit`, `killed: true`)을 먼저 push한 뒤 사망 통지를 실행한다(`afterResponse` — 반환 이벤트는 핸들러 종료 뒤 송신되기 때문, D11). 처치자 보상은 없다. 시전자 재조회가 실패해도 피해자 사망 처리는 실행한다. 사망은 매혹·실명을 지우지 않는다([combat.md](combat.md) §PvP 사망).
-- **아이템 경로**: 게이트(3~4)는 `resolveOffensiveTarget`에서 대상 해석 직후·사전 게이트 앞에 부른다. 거부면 대기 기록·은신 해제·튕김·명령 단계 spell_fail·소비 같은 부수효과가 모두 없다(D7). 실행·통지·사망은 CAST와 같은 `offensiveAtPlayer`이고, 처치면 소비 이벤트까지 push한 뒤 사망 통지를 실행한다. 사용 명령이 위임하던 internal 폴백은 없앴다.
+- **아이템 경로**: 게이트(3~4)는 `resolveOffensiveTarget`에서 대상 해석 직후·사전 게이트 앞에 부른다. 거부면 대기 기록·은신 해제·튕김·명령 단계 spell_fail·소비 같은 부수효과가 모두 없다(D7). 실행·통지·사망은 CAST와 같은 `offensiveAtPlayer`이고, 처치면 소비 이벤트까지 push한 뒤 사망 통지를 실행한다. 이때 핸들러는 `undefined`를 돌려주고 사용 명령도 그대로 돌려준다([items-equipment.md](items-equipment.md) §소비 아이템 사용 명령).
 
 **투명 해제(#229)**: 은둔법이 거는 투명(PINVIS, `buffs[SINVIS]`에서 파생)은 오라클이 푸는 지점에서만 푼다. 해제는 `ws/invisibilityRelease.ts`의 `releaseInvisibility(characterId, cause)` 하나가 하고, 지점마다 `cause`가 달라 방·본인 문구를 클라이언트가 고른다.
 
@@ -393,7 +393,7 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
 - **관찰자 통지**: 적용 전부와 이혼대법 반탄에 `magic:debuffObserved`를 `broadcastToObservers`로 보낸다(처치가 없어 `killed: false`). spell_fail과 공포 면역은 오라클도 시전자에게만 출력하므로 보내지 않는다. 와이어 형태는 [protocol-events.md](protocol-events.md)를 따른다.
 - **핸들러 순서**(`createCastDebuff`): ① 전투상태 순수 조립 → `checkDebuffGates` → (혼동·실명·공포·봉합구) 투명 해제 → 주문명 조회 → ② `resolveDebuffTarget`(거부는 부작용 없이 `error{rule_rejected}`, id 반향) → ③ `combatRegistry.register` → `castDebuff` → ④ `applied`면 `applyDebuffToCreature` → `rule.enmity`면 `registerEnemy` → ⑤ 관찰자 통지 → ⑥ 라이브 엔트리 재조회 → `applyVitals`(MP) → (`applied`) 등록 상태에서 다시 읽어 `nextCastAt = now + spellCooldownSeconds(class)` → `liveRegistry.register` → `refreshCombatState` → `markCharacterDirty` 1회 → ⑦ `[magic:cast(debuffed 또는 failed), character:stats]` 반환. 영역 성장(`applyRealmGrowth`)과 `world:room`은 없다. 디버프는 `offensive_spell`의 `addrealm`을 거치지 않고 처치가 없다.
 - **시계**: `now`는 cast 핸들러가 명령당 1회 읽은 절대 틱(`deps.now()`)이다. autonomic이 `befuddledUntil`·`charmedUntil`을 비교하는 월드 틱과 같은 출처라 타이머가 같은 단위로 만료된다.
-- **사람 대상 효과**(`ws/handlers/debuffAtPlayer.ts`, `magic/debuffPlayerEffects.ts`의 `applyDebuffToPlayer`): 원본 여섯 함수 어디에도 안전지대·선악·패거리 판정이 없어 **동의 게이트 없이** 건다(D5, 선한 사람·안전지대에도 적용). 기존 제한(실명·봉합구 SUB_DM↑, 백치술 DM↑, 이혼대법 대련장 거부)은 그대로다. 시전자 등록 뒤 피해자 전투상태를 재조립해 PRMAGI·레벨을 최신 문서에서 읽고, 등록 상태가 없으면 효과 전에 `error{internal}`이다. 몬스터와 같은 `failRoll` 순서(위 표)를 쓴다.
+- **사람 대상 효과**(`ws/handlers/debuffAtPlayer.ts`, `magic/debuffPlayerEffects.ts`의 `applyDebuffToPlayer`): 원본 여섯 함수 어디에도 안전지대·선악·패거리 판정이 없어 **동의 게이트 없이** 건다(D5, 선한 사람·안전지대에도 적용). 기존 제한(실명·봉합구 SUB_DM↑, 백치술 DM↑, 이혼대법 대련장 거부)은 그대로다. 시전자 등록 뒤 공격 주문과 같은 `prepareSpellVictim`으로 피해자 전투상태를 재조립해 PRMAGI·레벨을 최신 문서에서 읽고, 라이브 엔트리나 등록 상태가 없으면 효과 전에 `error{internal}`이다. 몬스터와 같은 `failRoll` 순서(위 표)를 쓴다.
 
   | 효과 | dur·값 | PRMAGI(사람) | 반영 |
   |------|--------|-------------|------|
@@ -613,3 +613,6 @@ combat `createCombatTick`의 `castSpell?` 의존에 `crtSpell`을 주입한다. 
 | 단계 판정의 위치(#407): `magic/castSteps.ts`에 둔다 | 규칙 표와 기본 판정이 이미 `magic/`에 있고, `ws/`와 `talk/`가 모두 import할 수 있다 |
 | 단계 판정을 합치는 범위(#407): 한 단계의 판정까지만 합친다 | 플레이어는 첫 실패의 문구가, 몬스터는 통과 여부만 필요하다. 순회까지 합치면 쓰지 않는 결과를 만든다 |
 | 공격 주문의 마나·습득 단계(#407): 공용 단계 판정에 넣지 않는다 | 이미 기본 판정을 함께 쓰고 표에 `gateOrder`가 없다 |
+| 사람 대상 주문의 공용 단계: 게이트 입력과 피해자 준비만 한 곳에 둔다 | 통지와 되쓰기는 원본부터 차례가 달라, 합치면 갈래를 나누는 인자만 는다 |
+| `사용`이 읽어·zap에서 받은 `undefined`는 로그 없이 그대로 돌려준다 | 처치 응답을 이미 보낸 정상 결과다 |
+| `사용`이 그 밖의 명령에서 `undefined`를 받으면 `error{internal}`로 답한다 | 빈 응답이면 기다리던 명령이 끝나지 않은 것처럼 보인다 |
