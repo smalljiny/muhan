@@ -18,7 +18,6 @@ import {
   rowsOf,
   tableAt,
   tables,
-  TOGGLES,
   type User,
   valueCell,
   valuesOf,
@@ -215,7 +214,12 @@ describe('App 설정 표 누르기', () => {
     expect(commandTexts()).toEqual(['이야기듣기 설정'])
   })
 
-  it.each(TOGGLES)('%s: 위를 보던 중에 눌러도 로그를 내리지 않는다', (name) => {
+  it.each([
+    ['이야기듣기', [{ ...OPTIONS, tells: false }]],
+    ['잡담듣기', [{ ...OPTIONS, broadcast: false }]],
+    ['환호듣기', [{ ...OPTIONS, cheer: false }]],
+    ['패거리귀환', [RECALL_SET, { ...OPTIONS, familyRecall: true }]],
+  ] as const)('%s: 위를 보던 중에 눌러도 로그를 내리지 않는다', (name, reply) => {
     const { socket, frames } = renderWith(OPTIONS)
     const log = gameLog()
     installScrollModel(log)
@@ -226,7 +230,7 @@ describe('App 설정 표 누르기', () => {
     expect(commandTexts()).toHaveLength(1)
     expect(log.scrollTop).toBe(20)
 
-    emit(socket, { ...OPTIONS, tells: false })
+    for (const event of reply) emit(socket, event)
     expect(lineTexts()).toHaveLength(1)
     expect(log.scrollTop).toBe(20)
   })

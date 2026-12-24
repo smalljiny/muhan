@@ -63,7 +63,7 @@ describe('WsClient 지금 설정', () => {
 
   it('캐릭터로 들어가면 null이고, 연결이 끊겨 재개하면 남는다', () => {
     const { client, receive, options } = openClient()
-    receive(listed())
+    receive({ type: 'session:entered', characterId: 'c1' }, listed())
     const before = options()
 
     client.reconnect()
@@ -72,6 +72,16 @@ describe('WsClient 지금 설정', () => {
     expect(before).not.toBeNull()
 
     receive({ type: 'session:entered', characterId: 'c2' })
+    expect(options()).toBeNull()
+  })
+
+  it('다시 이은 뒤 끊겨 있던 다른 캐릭터로 재개하면 null이다', () => {
+    const { client, receive, options } = openClient()
+    receive({ type: 'session:entered', characterId: 'c1' }, listed())
+
+    client.reconnect()
+    receive({ type: 'session:resumed', characterId: 'c2' })
+
     expect(options()).toBeNull()
   })
 

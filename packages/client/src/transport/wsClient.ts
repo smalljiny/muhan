@@ -652,7 +652,7 @@ export class WsClient {
 
   /** 이벤트를 로그에 적는다. 설정은 로그의 한 줄과 표의 값이 어긋난 채 그려지지 않게 같은 스냅샷에서 바꾼다. */
   private recordEvent(event: ServerEvent): void {
-    const { events, commands, options } = this.snapshot
+    const { events, commands, options, session } = this.snapshot
     const logged = this.loggedEvent(event)
     const nextEvents = appendBounded(events, logged, EVENT_LOG_LIMIT)
     const dropped = events.length === EVENT_LOG_LIMIT
@@ -660,7 +660,7 @@ export class WsClient {
       ...this.snapshot,
       events: nextEvents,
       commands: dropped ? commandsFrom(commands, nextEvents[0]?.seq ?? logged.seq) : commands,
-      options: nextOptions(options, event),
+      options: nextOptions(options, event, session.characterId),
     }
     this.notify()
   }

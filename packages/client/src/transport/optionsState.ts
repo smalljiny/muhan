@@ -40,8 +40,15 @@ function changedKeys(previous: OptionsState, next: OptionsState): readonly Optio
   return OPTION_STATE_KEYS.filter((key) => previous[key] !== next[key])
 }
 
-/** 이벤트를 받은 뒤의 지금 설정. 해제는 값을 아는 때만 고치고, 다른 캐릭터일 수 있는 session:entered는 null로 비운다. */
-export function nextOptions(options: OptionsState | null, event: ServerEvent): OptionsState | null {
+/**
+ * 이벤트를 받은 뒤의 지금 설정. 해제는 값을 아는 때만 고친다. session:entered와, 직전 캐릭터(characterId)가 아닌
+ * 캐릭터의 session:resumed는 남의 값을 남기지 않게 null로 비운다.
+ */
+export function nextOptions(
+  options: OptionsState | null,
+  event: ServerEvent,
+  characterId: string | null = null,
+): OptionsState | null {
   switch (event.type) {
     case 'character:options': {
       const { type: _type, ...next } = event
@@ -54,6 +61,8 @@ export function nextOptions(options: OptionsState | null, event: ServerEvent): O
     }
     case 'session:entered':
       return null
+    case 'session:resumed':
+      return event.characterId === characterId ? options : null
     default:
       return options
   }

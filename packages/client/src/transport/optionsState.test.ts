@@ -65,9 +65,11 @@ describe('nextOptions', () => {
     },
   )
 
-  it('캐릭터로 들어가면 모르고, 재개하면 그대로다', () => {
-    expect(nextOptions(OPTIONS, { type: 'session:entered', characterId: 'c2' })).toBeNull()
-    expect(nextOptions(OPTIONS, { type: 'session:resumed', characterId: 'c1' })).toBe(OPTIONS)
+  it('캐릭터로 들어가면 모르고, 재개하면 같은 캐릭터일 때만 그대로다', () => {
+    const resumed: ServerEvent = { type: 'session:resumed', characterId: 'c1' }
+    expect(nextOptions(OPTIONS, { type: 'session:entered', characterId: 'c1' }, 'c1')).toBeNull()
+    expect(nextOptions(OPTIONS, resumed, 'c1')).toBe(OPTIONS)
+    expect(nextOptions(OPTIONS, resumed, 'c2')).toBeNull()
   })
 
   it('다른 이벤트로는 바꾸지 않는다', () => {

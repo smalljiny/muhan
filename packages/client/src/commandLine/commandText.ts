@@ -177,6 +177,7 @@ export function castCommandText(
   return textOrWholeName('주문', target.names, target.index, spell)
 }
 
+/** 도망수치를 값으로 설정하는 글. */
 export function setWimpyCommandText(value: number): string {
   return `도망수치 ${String(value)} 설정`
 }
