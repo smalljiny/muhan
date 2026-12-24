@@ -8,6 +8,7 @@ import { serveGame } from './fakeGameServer'
 
 // 글쓰기 칸 e2e — jsdom에는 레이아웃과 inert의 동작이 없어 단위 테스트가 볼 수 없는 것(버튼이 화면 안에 있는지, 막은
 // 곳에 초점이 가는지)과 실제 Enter 키를 본다. 우체국과 게시판까지 걸어가지 않도록 게임 소켓을 가짜 서버로 바꾼다.
+// 같은 까닭으로 입력란 힌트의 공백과 줄바꿈도 여기서 잰다.
 
 const DESKTOP = { width: 1440, height: 900 }
 const PHONE = { width: 390, height: 844 }
@@ -59,6 +60,17 @@ async function rectOf(locator: Locator) {
   return rect
 }
 
+/** 요소와 그 조상이 가로로 넘친 폭. 넘친 것은 화면이 아니라 입력 영역 안에 갇히므로 조상까지 모두 잰다. */
+function overflowOf(locator: Locator): Promise<number> {
+  return locator.evaluate((element) => {
+    const widths: number[] = []
+    for (let it: Element | null = element; it !== null; it = it.parentElement) {
+      widths.push(it.scrollWidth - it.clientWidth)
+    }
+    return Math.max(...widths)
+  })
+}
+
 /** 두 버튼과 `도망`이 스크롤하지 않아도 모두 보이고, 버튼이 누를 만큼 높고, 가로로 넘치지 않는다. */
 async function expectReachable(page: Page): Promise<void> {
   const buttons = box(page).getByRole('button')
@@ -67,15 +79,7 @@ async function expectReachable(page: Page): Promise<void> {
     await expect(button).toBeInViewport({ ratio: 1 })
     expect((await rectOf(button)).height).toBeGreaterThanOrEqual(MIN_TOUCH_HEIGHT)
   }
-  // 넘친 것은 화면이 아니라 입력 영역 안에 갇히므로, 칸과 그 조상을 모두 잰다.
-  const overflow = await box(page).evaluate((element) => {
-    const widths: number[] = []
-    for (let it: Element | null = element; it !== null; it = it.parentElement) {
-      widths.push(it.scrollWidth - it.clientWidth)
-    }
-    return Math.max(...widths)
-  })
-  expect(overflow).toBeLessThanOrEqual(0)
+  expect(await overflowOf(box(page))).toBeLessThanOrEqual(0)
 }
 
 for (const [name, viewport] of [
@@ -237,3 +241,46 @@ test('까닭이 보여도 두 버튼이 움직이지 않는다', async ({ page }
   await expect(box(page).getByRole('status')).toHaveText('내용을 써야 합니다.')
   expect(await rectOf(cancel)).toEqual(before)
 })
+
+/** 투표를 열고 두 번째 문항까지 간다. 첫 문항은 로그에도 나오므로 힌트에만 보이는 두 번째로 잰다. */
+async function openBallot(page: Page, first: string, second: string) {
+  const { send } = await enter(page, PHONE)
+  send({ type: 'vote:composing', revision: 1, questions: [first, second], alreadyVoted: false })
+  const hint = page.locator('form p')
+  await expect(hint).toHaveText(first)
+  const before = await textSizeOf(hint)
+  await input(page).fill('A')
+  await input(page).press('Enter')
+  await expect.poll(() => hint.textContent()).toBe(second)
+  return { hint, before, after: await textSizeOf(hint) }
+}
+
+/** 글 자체의 크기. 힌트는 줄 전체를 차지하는 블록이라 상자의 폭은 글과 상관없이 같다. */
+function textSizeOf(locator: Locator) {
+  return locator.evaluate((element) => {
+    const range = document.createRange()
+    range.selectNodeContents(element)
+    const { width, height } = range.getBoundingClientRect()
+    return { width, height }
+  })
+}
+
+test('힌트는 연속 공백을 접지 않는다', async ({ page }) => {
+  const { before, after } = await openBallot(page, '가 나', '가     나')
+
+  expect(after.width).toBeGreaterThan(before.width)
+  expect(after.height).toBe(before.height)
+})
+
+for (const [name, question] of [
+  ['공백이 섞인 긴 문장', '찬성하면  가를,   반대하면 나를 고릅니다. '.repeat(8)],
+  // 한글은 글자 사이에서 줄이 바뀌므로 라틴 문자로 잇는다.
+  ['띄어쓰기 없이 이어진 긴 글자', 'W'.repeat(200)],
+] as const) {
+  test(`휴대폰: ${name} 힌트는 옆으로 넘치지 않고 줄을 바꾼다`, async ({ page }) => {
+    const { hint, before, after } = await openBallot(page, '가', question)
+
+    expect(await overflowOf(hint)).toBeLessThanOrEqual(0)
+    expect(after.height).toBeGreaterThanOrEqual(before.height * 2)
+  })
+}

@@ -66,22 +66,23 @@ pnpm --filter client exec playwright test logTables composeBox chatLine suggesti
 
 ## Story List
 
-### [ ] Story 1: 주문을 바꾼 직후의 누름을 받는다
+### [x] Story 1: 주문을 바꾼 직후의 누름을 받는다
 
 - **Type**: tdd
 - **Goal**: 스펙 §3.1대로 입력줄의 글이 바뀌면 연타의 기억을 비운다(G1).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for casting right after switching the spell
-  - [ ] T1.2 — Forget the last sent cast when the input text changes
+  - [x] T1.1 — Write failing tests for casting right after switching the spell
+  - [x] T1.2 — Forget the last sent cast when the input text changes
 - **Completion Criteria**:
-  - [ ] P-V 여섯 명령과 가짜 서버 브라우저 테스트가 모두 exit 0
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 주문을 건 직후 서랍에서 다른 주문을 골라 같은 대상과 다른 대상을 눌렀을 때 모두 나간다는 단언이 있다
-  - [ ] 글이 그대로인데 대상이 떠나 줄이 바뀐 때에는 여전히 막힌다는 단언이 있다
-  - [ ] 글을 바꿔 하나를 보낸 뒤 줄이 다시 바뀌면 다시 막힌다는 단언이 있다
-  - [ ] 한 글에 여러 주문의 버튼이 함께 있을 때 방이 바뀌어 다른 주문의 버튼이 온 경우에는 막힌다는 단언이 있다
-  - [ ] PR #510이 더한 단언 가운데 주문을 바꾼 직후를 막는다는 것만 새 규칙에 맞게 바뀌고 나머지는 그대로다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 여섯 명령과 가짜 서버 브라우저 테스트가 모두 exit 0
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 주문을 건 직후 서랍에서 다른 주문을 골라 같은 대상과 다른 대상을 눌렀을 때 모두 나간다는 단언이 있다
+  - [x] 글이 그대로인데 대상이 떠나 줄이 바뀐 때에는 여전히 막힌다는 단언이 있다
+  - [x] 글을 바꿔 하나를 보낸 뒤 줄이 다시 바뀌면 다시 막힌다는 단언이 있다
+  - [x] 한 글에 여러 주문의 버튼이 함께 있을 때 방이 바뀌어 다른 주문의 버튼이 온 경우에는 막힌다는 단언이 있다
+  - [x] PR #510이 더한 단언 가운데 주문을 바꾼 직후를 막는다는 것만 새 규칙에 맞게 바뀌고 나머지는 그대로다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 942850c005d9d7d1e5f725fffde4bac52540df9a
 - **Commit**: `fix(client): 주문을 바꾼 직후의 누름을 버리지 않는다`
   ```
   Refs #459
