@@ -105,7 +105,21 @@
   color: var(--color-text-muted);
 }
 
-.row:disabled > * {
+/* 다른 방에서 받은 표의 버튼. 못 쓰는 버튼과 달리 초점이 남도록 disabled가 아니다. */
+.row[aria-disabled='true'],
+.action[aria-disabled='true'] {
+  color: var(--color-button-disabled-text);
+  cursor: default;
+}
+
+/* base.css의 밝아지는 효과보다 강해야 한다. */
+.row[aria-disabled='true']:hover,
+.action[aria-disabled='true']:hover {
+  filter: none;
+}
+
+.row:disabled > *,
+.row[aria-disabled='true'] > * {
   color: inherit;
 }
 

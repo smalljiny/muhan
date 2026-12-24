@@ -211,13 +211,16 @@ describe('boardArticleTable', () => {
 })
 
 describe('nextArticleNumber', () => {
+  // 모두 같은 방에서 받은 것으로 본다. 방이 다른 경우는 gameLogRows.tableRooms.test.ts가 본다.
+  const nextIn = (events: readonly LoggedEvent[], seq: number, number: number) =>
+    nextArticleNumber(events, seq, number, new Map())
   const logged = (seq: number, event: ServerEvent): LoggedEvent => ({ seq, event })
   const numbered = (...numbers: number[]): BoardListingEvent =>
     listing(...numbers.map((number) => entry({ number })))
 
   it('finds the row right below the article', () => {
     const events = [logged(1, numbered(13, 12, 9)), logged(2, article())]
-    expect(nextArticleNumber(events, 2, 12)).toBe(9)
+    expect(nextIn(events, 2, 12)).toBe(9)
   })
 
   it('skips deleted posts', () => {
@@ -233,7 +236,7 @@ describe('nextArticleNumber', () => {
       ),
       logged(2, article()),
     ]
-    expect(nextArticleNumber(events, 2, 12)).toBe(9)
+    expect(nextIn(events, 2, 12)).toBe(9)
   })
 
   it('returns null when every post below is deleted', () => {
@@ -241,12 +244,12 @@ describe('nextArticleNumber', () => {
       logged(1, listing(entry(), entry({ number: 11, readnum: -1 }))),
       logged(2, article()),
     ]
-    expect(nextArticleNumber(events, 2, 12)).toBeNull()
+    expect(nextIn(events, 2, 12)).toBeNull()
   })
 
   it('finds the next one even when the article itself is deleted', () => {
     const events = [logged(1, listing(entry({ readnum: -1 }), entry({ number: 11 })))]
-    expect(nextArticleNumber(events, 2, 12)).toBe(11)
+    expect(nextIn(events, 2, 12)).toBe(11)
   })
 
   it('uses the latest listing received before the article', () => {
@@ -257,22 +260,22 @@ describe('nextArticleNumber', () => {
       logged(4, article()),
       logged(5, numbered(12, 8)),
     ]
-    expect(nextArticleNumber(events, 4, 12)).toBe(10)
+    expect(nextIn(events, 4, 12)).toBe(10)
   })
 
   it('does not fall back to an older listing when the latest one lacks the article', () => {
     const events = [logged(1, numbered(12, 11)), logged(2, numbered(30, 29)), logged(3, article())]
-    expect(nextArticleNumber(events, 3, 12)).toBeNull()
+    expect(nextIn(events, 3, 12)).toBeNull()
   })
 
   it('returns null without an earlier listing', () => {
-    expect(nextArticleNumber([], 1, 12)).toBeNull()
+    expect(nextIn([], 1, 12)).toBeNull()
     const events = [logged(1, article()), logged(2, numbered(12, 11))]
-    expect(nextArticleNumber(events, 1, 12)).toBeNull()
+    expect(nextIn(events, 1, 12)).toBeNull()
   })
 
   it('returns null for the bottom article', () => {
     const events = [logged(1, numbered(13, 12)), logged(2, article())]
-    expect(nextArticleNumber(events, 2, 12)).toBeNull()
+    expect(nextIn(events, 2, 12)).toBeNull()
   })
 })

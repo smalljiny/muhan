@@ -58,7 +58,7 @@ describe('gameLogItems 표', () => {
     ['글', article(12)],
   ])('%s은(는) 받은 이벤트를 그대로 지닌 표다', (_name, event) => {
     expect(itemsOf([event])).toEqual([
-      { kind: 'table', seq: 0, event, nextNumber: null, latest: true },
+      { kind: 'table', seq: 0, event, nextNumber: null, here: true, latest: true },
     ])
   })
 

@@ -150,11 +150,11 @@ export function boardArticleTable(
 function latestListingBefore(
   events: readonly LoggedEvent[],
   seq: number,
-): BoardListingEvent | undefined {
+): { readonly seq: number; readonly entries: BoardListingEvent['entries'] } | undefined {
   for (let i = events.length - 1; i >= 0; i--) {
     const logged = events[i]
     if (logged !== undefined && logged.seq < seq && logged.event.type === 'board:listing') {
-      return logged.event
+      return { seq: logged.seq, entries: logged.event.entries }
     }
   }
   return undefined
@@ -162,14 +162,18 @@ function latestListingBefore(
 
 /**
  * 다음 글의 번호. 이 글(articleSeq)보다 앞서 받은 가장 최근 목록에서 이 글 아래의 지우지 않은 첫 글이다.
- * 그 목록에 이 글이 없으면 더 앞선 목록을 보지 않고 null이다.
+ * 그 목록에 이 글이 없거나 그 목록을 이 글과 다른 방에서 받았으면 더 앞선 목록을 보지 않고 null이다. 다른 방의
+ * 목록은 다른 게시판의 것이다. roomIds는 이벤트의 seq마다 받은 방의 번호다.
  */
 export function nextArticleNumber(
   events: readonly LoggedEvent[],
   articleSeq: number,
   number: number,
+  roomIds: ReadonlyMap<number, number | undefined>,
 ): number | null {
-  const entries = latestListingBefore(events, articleSeq)?.entries ?? []
+  const listing = latestListingBefore(events, articleSeq)
+  if (listing === undefined || roomIds.get(listing.seq) !== roomIds.get(articleSeq)) return null
+  const { entries } = listing
   const index = entries.findIndex((entry) => entry.number === number)
   if (index === -1) return null
   return entries.slice(index + 1).find((entry) => !isDeleted(entry))?.number ?? null
