@@ -29,10 +29,10 @@ import {
   clearBankCoordinatorCollections,
   initBankCoordinatorRepos,
   rawMarkDirty,
-  resolvePropertySeed,
   startBankCoordinatorEngine,
   type BankCoordinatorRepos,
 } from './bankGoldCoordinator.testutil.js'
+import { resolvePropertySeed } from '../property/resolvePropertySeed.testutil.js'
 import { BANK_SLOT_LIMIT, loadBankVault } from './bankVault.js'
 
 /**

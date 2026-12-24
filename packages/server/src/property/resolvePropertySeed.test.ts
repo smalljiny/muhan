@@ -1,11 +1,11 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
-import { resolvePropertySeed } from './bankGoldCoordinator.testutil.js'
+import { resolvePropertySeed } from './resolvePropertySeed.testutil.js'
 
 const INT32_MIN = -(2 ** 31)
 const INT32_MAX_EXCLUSIVE = 2 ** 31
 
 /**
- * 은행 property 테스트용 seed 해석 헬퍼의 계약 검증 — 두 property 테스트가 FC_SEED 재현을
+ * property 테스트용 seed 해석 헬퍼의 계약 검증 — property 테스트가 FC_SEED 재현을
  * 이 함수에 의존하므로 정수 문자열 판정과 무작위 seed 범위를 단위로 고정한다.
  */
 describe('resolvePropertySeed', () => {

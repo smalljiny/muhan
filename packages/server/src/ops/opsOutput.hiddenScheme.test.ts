@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { resolvePropertySeed } from '../bank/bankGoldCoordinator.testutil.js'
+import { resolvePropertySeed } from '../property/resolvePropertySeed.testutil.js'
 import { expectAllSeen } from '../property/expectAllSeen.testutil.js'
 import { containsConnectionScheme, escapeHiddenChars, maskedMessage } from './opsOutput.js'
 

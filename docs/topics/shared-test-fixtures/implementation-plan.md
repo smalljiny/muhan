@@ -61,20 +61,21 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
 
 ## Story List
 
-### [ ] Story 1: 캐릭터 스키마 테스트의 바탕 문서를 모은다
+### [x] Story 1: 캐릭터 스키마 테스트의 바탕 문서를 모은다
 
 - **Type**: refactor
 - **Goal**: 스펙 §3.1대로 바탕 문서가 한 곳에 있다(G1).
 - **Tasks**:
-  - [ ] T1.1 — Record the test names and the base documents before the change
-  - [ ] T1.2 — Add the shared valid character helper
-  - [ ] T1.3 — Use the helper in the nine character schema tests
+  - [x] T1.1 — Record the test names and the base documents before the change
+  - [x] T1.2 — Add the shared valid character helper
+  - [x] T1.3 — Use the helper in the nine character schema tests
 - **Completion Criteria**:
-  - [ ] P-V의 명령이 모두 exit 0이고 테스트 이름의 목록이 같다
-  - [ ] `git grep -n "function validCharacter" -- packages/shared`가 `character.testutil.ts`의 한 줄만 낸다(exit 0)
-  - [ ] 아홉 파일이 쓰는 바탕 문서의 `class`와 `schemaVersion`이 고치기 전과 같음을 견준 표가 로컬 폴더에 있다
-  - [ ] `pnpm --filter shared build` 뒤 `find packages/shared/dist -name '*testutil*'`의 출력이 0줄이다(exit 0)
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V의 명령이 모두 exit 0이고 테스트 이름의 목록이 같다
+  - [x] `git grep -n "function validCharacter" -- packages/shared`가 `character.testutil.ts`의 한 줄만 낸다(exit 0)
+  - [x] 아홉 파일이 쓰는 바탕 문서의 `class`와 `schemaVersion`이 고치기 전과 같음을 견준 표가 로컬 폴더에 있다
+  - [x] `pnpm --filter shared build` 뒤 `find packages/shared/dist -name '*testutil*'`의 출력이 0줄이다(exit 0)
+  - [x] P-F·P-L·P-T 통과
+- **Done**: f30389cf863bce8db0f490fcd7f6311316033f19
 - **Commit**: `test(shared): 캐릭터 스키마 테스트의 바탕 문서를 모은다`
   ```
   Refs #404
@@ -89,7 +90,7 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
   - [ ] T2.2 — Import the helper from its new place in every caller
 - **Completion Criteria**:
   - [ ] P-V의 명령이 모두 exit 0이고 테스트 이름의 목록이 같다
-  - [ ] `git grep -nE "bankGoldCoordinator\.testutil" -- packages/server/src ':!packages/server/src/bank'`가 exit 1(출력 없음)이다
+  - [ ] `git grep -nE "bankGoldCoordinator\.testutil" -- packages/server/src ':!packages/server/src/bank' ':!packages/server/src/ws/bankLiveWorld.integration.test.ts'`가 exit 1(출력 없음)이다. 구현 중 고침: `ws/bankLiveWorld.integration.test.ts`는 `makeBankGoldCoordinator`를 쓰는 은행 통합 테스트라 G2의 대상이 아니어서 뺀다
   - [ ] `git grep -n "resolvePropertySeed" -- packages/server/src/bank/bankGoldCoordinator.testutil.ts`가 exit 1(출력 없음)이다
   - [ ] P-F·P-L·P-T 통과
 - **Commit**: `test(server): 씨앗을 정하는 도우미를 은행 밖으로 옮긴다`

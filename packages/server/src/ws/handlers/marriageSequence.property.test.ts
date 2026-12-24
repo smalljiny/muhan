@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { MARRIAGE_TEXT, type Character, type ClientCommand } from 'shared'
-import { resolvePropertySeed } from '../../bank/bankGoldCoordinator.testutil.js'
+import { resolvePropertySeed } from '../../property/resolvePropertySeed.testutil.js'
 import { FEMALE, MALE } from '../../items/flags.js'
 import { expectAllSeen } from '../../property/expectAllSeen.testutil.js'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'

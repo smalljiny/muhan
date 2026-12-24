@@ -35,11 +35,11 @@ import {
   makeBankGoldCoordinator,
   rawMarkDirty,
   readBankCoordinatorDb,
-  resolvePropertySeed,
   seedBankCoordinatorDocs,
   startBankCoordinatorEngine,
   type BankCoordinatorRepos,
 } from './bankGoldCoordinator.testutil.js'
+import { resolvePropertySeed } from '../property/resolvePropertySeed.testutil.js'
 
 /**
  * BankGoldCoordinator 금화 보존 property — 실제 MongoDB 단일노드 replica set·실제 저장소·SaveEngine·
