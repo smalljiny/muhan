@@ -95,18 +95,19 @@ P-T 밖의 단언이 깨지거나, 이 계획에 없는 제품 코드를 고쳐�
   Refs #177
   ```
 
-### [ ] Story 2: 서버 나머지의 쓰지 않는 export를 없앤다
+### [x] Story 2: 서버 나머지의 쓰지 않는 export를 없앤다
 
 - **Type**: refactor
 - **Goal**: 서버에 쓰지 않는 파일과 export가 없다(G1).
 - **Tasks**:
-  - [ ] T2.1 — Drop or delete the unused exports in the rest of the server
+  - [x] T2.1 — Drop or delete the unused exports in the rest of the server
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
+  - [x] P-V 다섯 명령이 모두 exit 0
   - [ ] `unused packages/server/`가 0을 출력한다
-  - [ ] 지운 선언의 목록이 `removed.md`에 더해져 있다
-  - [ ] 서버의 테스트 수와 단언이 Story 1 뒤와 같다. develop을 받았으면 받은 만큼만 다르다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] 지운 선언의 목록이 `removed.md`에 더해져 있다
+  - [x] 서버의 테스트 수와 단언이 Story 1 뒤와 같다. develop을 받았으면 받은 만큼만 다르다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 2b5eb3986025007f98fe77b2f535504bb0ce872d
 - **Commit**: `refactor(server): 서버의 쓰지 않는 export를 없앤다`
   ```
   Refs #177

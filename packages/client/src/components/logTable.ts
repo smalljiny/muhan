@@ -47,7 +47,7 @@ export interface PickedProduct extends ProductCall {
   readonly index: number
 }
 
-export interface BoardListingRow {
+interface BoardListingRow {
   readonly name: string
   readonly meta: string
   /** 빈 글일 수 있다. */
@@ -83,7 +83,7 @@ export interface LetterTable {
 }
 
 /** 설정의 줄을 누르면 할 일. run은 친 것처럼 보내고, fill은 입력줄에 부름말을 채운다. */
-export type OptionAction =
+type OptionAction =
   | { readonly kind: 'run'; readonly command: string }
   | { readonly kind: 'fill'; readonly callWord: string }
 

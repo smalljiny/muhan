@@ -49,12 +49,12 @@ export function toArgNameForm(arg: ParsedArg): NameForm | null {
 const ALL_PREFIX = '모든'
 
 /** 전체 지목 형태 — target은 `모든X`의 X다. */
-export type AllForm = { all: true; target?: string }
+type AllForm = { all: true; target?: string }
 /** 물건 지목 형태 — 이름 지목 또는 전체 지목. */
 export type ItemForm = NameForm | AllForm
 
 /** `모두`·`모든[X]` 판정. `모든`·`모든모두`는 필터 없는 전체다(오라클 926·1057, EQUAL 빈 접두). */
-export function toAllForm(word: string): AllForm | null {
+function toAllForm(word: string): AllForm | null {
   if (word === ALL_WORD) return { all: true }
   if (!word.startsWith(ALL_PREFIX)) return null
   const filter = word.slice(ALL_PREFIX.length)

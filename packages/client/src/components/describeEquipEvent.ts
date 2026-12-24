@@ -96,7 +96,7 @@ const EQUIP_ACTIONS: ReadonlySet<ItemObservedEvent['action']> = new Set<EquipAct
 ])
 
 /** item:observed action이 착용 계열(v27)인지 — describeItemEvent가 위임 여부를 가른다. */
-export function isEquipAction(action: ItemObservedEvent['action']): action is EquipAction {
+function isEquipAction(action: ItemObservedEvent['action']): action is EquipAction {
   return EQUIP_ACTIONS.has(action)
 }
 

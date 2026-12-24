@@ -85,7 +85,7 @@ interface BashDamageInput {
 }
 
 export type MeleeSkillInput = ChanceInput | BackstabDamageInput | BashDamageInput
-export interface BashDamageOutput {
+interface BashDamageOutput {
   readonly damage: number
   readonly ledgerAmount: number
 }

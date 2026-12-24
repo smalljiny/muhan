@@ -1,9 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import type { GoldenFixture } from '../types.js'
-import { makeManualFixture, writeFixtureFile } from './fixtureIo.js'
-
-// 재생성 명령이 `import { buildFixture, writeFixtureFile }`로 소비하므로 writer를 re-export한다.
-export { writeFixtureFile }
+import { makeManualFixture } from './fixtureIo.js'
 
 /**
  * 이름 정렬 골든 fixture 생성기 — 원본 `strcmp`(EUC-KR 원 바이트 사전순)의 독립 참조(스펙 §8).
@@ -33,7 +30,8 @@ export { writeFixtureFile }
  * cd packages/shared
  * cat > src/oracle/generators/__regen.test.ts <<'EOF'
  * import { it } from 'vitest'
- * import { buildFixture, writeFixtureFile } from './nameOrderFixture.js'
+ * import { writeFixtureFile } from './fixtureIo.js'
+ * import { buildFixture } from './nameOrderFixture.js'
  * it('regen', () => {
  *   writeFixtureFile('./src/oracle/fixtures/name_order.json',
  *     buildFixture(() => new Date('2026-12-20T00:00:00.000Z')))

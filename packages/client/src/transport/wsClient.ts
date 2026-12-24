@@ -83,11 +83,11 @@ export interface LoggedCommand {
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'negotiating' | 'ready'
 
 /** 세션 진입 단계 — status(전송 라이프사이클)와 독립적으로 갱신되는 파생 필드. */
-export type SessionPhase =
+type SessionPhase =
   'connecting' | 'negotiating' | 'selecting' | 'creating' | 'entered' | 'resumed'
 
 /** 진행 중 prompt 요약 — 캐릭터 선택·생성 필드 입력 대화의 활성 질문. */
-export interface ActivePrompt {
+interface ActivePrompt {
   promptId: string
   kind: PromptKind
   options?: readonly PromptOption[]

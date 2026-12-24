@@ -95,7 +95,3 @@ export const infoSheetResultSchema = z.strictObject({
   // 고른 칭호 원문. 고르지 않았으면 키가 없다. 그리기는 displayTitle이 한다.
   title: playerTitleTextSchema.optional(),
 })
-
-export type ActiveEffect = z.infer<typeof activeEffectSchema>
-export type HealthResult = z.infer<typeof healthResultSchema>
-export type InfoSheetResult = z.infer<typeof infoSheetResultSchema>
