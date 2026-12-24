@@ -105,7 +105,7 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 
 - fan-out은 `ws/worldNotice.ts`의 `broadcastWorldNotice`다. `liveRegistry.list()`를 돌며 `noBroadcast` 필터(`refuseNoBroadcast`)와 `exclude`를 적용하고 수신자마다 `isolateCall`로 예외를 격리한다. 던지지 않는다.
 - 입장·퇴장·이혼은 잡담듣기 거부(`noBroadcast`)를 따르고(원본 `broadcast`의 PNOBRD), 사망·레벨·초인·향상·결혼·패거리 가입·탈퇴는 거르지 않는다(원본 `broadcast_all`).
-- **입장 공지가 입장자 본인에게 가지 않는 이유**: FSM은 `place`를 `session:entered` emit보다 앞에서 부른다. 본인에게 보내면 본인 소켓의 첫 프레임이 `chat:notice`가 되어 진입 이벤트 순서(`session:* → world:room → inventory:snapshot → character:stats`) 계약이 깨진다.
+- **입장 공지가 입장자 본인에게 가지 않는 이유**: FSM은 `place`를 `session:entered` emit보다 앞에서 부른다. 본인에게 보내면 본인 소켓의 첫 프레임이 `chat:notice`가 되어 진입 이벤트 순서(`session:* → world:room → inventory:snapshot → character:spells → character:stats`) 계약이 깨진다.
 - **수련 공지는 본인을 응답 배열 끝에 붙인다**: 응답은 `progress:trained → character:stats → chat:notice`다. 핸들러 안에서 `sendToCharacter`로 본인에게 직접 보내면 반환 응답보다 먼저 도착해 순서가 뒤집힌다. `announce(notice, actorId)`는 수련자 본인을 뺀 접속자에게 보낸다.
 - **rebind 무공지**: link-dead 유예 안 재연결은 엔트리가 남아 있어 새 배치가 아니고 월드를 떠난 적도 없다. 입장·퇴장 공지가 모두 없다.
 - **같은 캐릭터 새 로그인(evict)**: 형제 세션 종결(퇴장 공지) 뒤 새 `place`(입장 공지) 순서로 퇴장 → 입장이 나간다.

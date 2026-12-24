@@ -21,7 +21,7 @@ walking-skeleton 완결 조건은 **입장 → 저장된 방 배치 → 이동 �
 | `server/src/ws/liveEntryWiring.ts` | ws | 진입 코어 단일 인스턴스 조립(`assembleLiveEntry(bundle, parts)`). 원시 `(collection, id)` seam인 `peekPending`·`whenUnfenced`를 `characters`로 좁히는 단일 지점이다. 진입 코어의 `place`/`release`에 전투상태 등록·정리를 덧씌우는 `wrapLiveEntryWithCombat(entryCore, parts)`도 여기 있다. |
 | `server/src/ws/handlers/move.ts` | ws | `world:move` → 레지스트리 조회 → `tryMove` → `currentRoom` 갱신 + `markDirty`. |
 | `server/src/ws/liveWorldBinding.ts` | ws | FSM이 소비하는 `SessionLiveWorld`(hydrate/isFresh/captureRelease/place/roomSummary/now) 조립. |
-| `server/src/ws/fsm/liveWorldEntry.ts` | ws | `SessionLiveWorld` 계약(FSM 소유)과 진입 뷰(`world:room`·`inventory:snapshot{entry}`) 발생 `emitEntryView`. |
+| `server/src/ws/fsm/liveWorldEntry.ts` | ws | `SessionLiveWorld` 계약(FSM 소유)과 진입 뷰(`world:room`·`inventory:snapshot{entry}`·`character:spells`·`character:stats`) 발생 `emitEntryView`. |
 | `server/src/ws/liveSessionLifecycleAdapter.ts` | ws | 세션 종결 시 정산·재등록 → `markDirty` → `release` 순으로 정리하는 실 `SessionLifecyclePort`. |
 | `server/src/ws/liveWorldWiring.ts` | ws | 부트 의존 묶음을 진입·이동·수명·방 채널 seam으로 파생하는 조립 팩토리. 조립 순서와 지연 바인딩을 관리하고 명령별 의존성 조립은 하위 모듈에 맡긴다. |
 | `server/src/ws/liveWorldWiringBundle.ts` | ws | 부트 원재료 계약(`LiveWorldWiringBundle`·`LiveWorldLogger`) 타입 전용 모듈. `ws/` 모듈을 import하지 않는다. `liveWorldWiring.ts`가 다시 내보내고, `tickHandlerWiring.ts`는 팩토리를 거치지 않고 이 모듈을 직접 참조해 순환을 피한다. |
@@ -134,7 +134,7 @@ FSM(`sessionFsm.ts`)은 레지스트리·월드 그래프를 직접 만지지 �
 1. `hydrate`를 기다린다. 그사이 소켓이 닫혔으면 등록 없이 현재 단계에 머문다.
 2. `isFresh`가 거짓이면 등록도 종결도 하지 않고 1로 돌아간다. 5번 읽어도 낡았으면 던지고, 셸의 방어 `catch`가 `error{internal}`을 보낸다.
 3. `enterCommand`가 `captureRelease`로 `enterWorld`(세션 등록/재연결 rebind)를 부른다. 옛 세션이 종결됐으면 잡힌 엔트리를, 아니면 hydrate 결과를 `place`에 넘긴다.
-4. `session:entered`/`session:resumed` → `world:room` → `inventory:snapshot{reason:'entry'}` → `character:stats` 순으로 보낸다(계약은 [`protocol-events.md`](protocol-events.md)).
+4. `session:entered`/`session:resumed` → `world:room` → `inventory:snapshot{reason:'entry'}` → `character:spells` → `character:stats` 순으로 보낸다(계약은 [`protocol-events.md`](protocol-events.md)).
 
 2의 확인부터 3의 `place`까지는 **한 동기 구간**이다. 사이에 `await`를 넣으면 그 틈에 다른 세션이 끼어들어 확인이 무효가 된다. 등록과 배치의 순서도 함수 하나가 담당해야 한다. 순서가 어긋나면 옛 세션 종결(등록이 트리거)이 새 배치를 지운다.
 
@@ -147,7 +147,7 @@ FSM(`sessionFsm.ts`)은 레지스트리·월드 그래프를 직접 만지지 �
 
 종결 포트가 `release` 전에 던지면 잡힌 것이 없고 라이브 엔트리가 남으므로 `place`가 그 엔트리를 쓴다.
 
-진입 뷰(`world:room`·`inventory:snapshot`·`character:stats`)는 hydrate 결과가 아니라 `place`가 돌려준 유효 엔트리에서 투영한다(`ws/fsm/liveWorldEntry.ts`의 `emitEntryView`). `place`가 멱등으로 끝난 재연결에서도 보낸다 — 재연결 클라도 command 상태에 진입해 자기 위치가 필요하기 때문이다.
+진입 뷰(`world:room`·`inventory:snapshot`·`character:spells`·`character:stats`)는 hydrate 결과가 아니라 `place`가 돌려준 유효 엔트리에서 투영한다(`ws/fsm/liveWorldEntry.ts`의 `emitEntryView`). `place`가 멱등으로 끝난 재연결에서도 보낸다 — 재연결 클라도 command 상태에 진입해 자기 위치가 필요하기 때문이다.
 
 라이브 월드 의존이 미주입이면 진입 seam 전체를 건너뛴다(기존 동작 보존).
 
