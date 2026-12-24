@@ -309,6 +309,20 @@ describe('자신이나 몬스터와 이름이 같은 사람', () => {
     ])
   })
 
+  it('자모를 풀어 쓰거나 공백을 달리 쓴 이름도 같은 이름으로 본다', () => {
+    const decomposed = '나'.normalize('NFD')
+    const spaced = '고블린 \u00a0 2'
+    const world = { spells: [WAVE], creatures: ['고블린', '고블린'], people: [decomposed, spaced] }
+
+    expect(suggest('파동', world).items.map(({ label }) => label)).toEqual([
+      '고블린에게 주문',
+      '고블린 2에게 주문',
+      '나에게 주문',
+      `${decomposed}(사람)에게 주문`,
+      `${spaced}(사람)에게 주문`,
+    ])
+  })
+
   it('자신에게 걸 수 없는 주문에서도 이름이 나인 사람은 자신처럼 보이지 않는다', () => {
     const gift = makeSpell({ name: '전도', targets: ['player'] })
 

@@ -183,9 +183,15 @@ interface CastReceiver {
 
 const SELF_NAME = '나'
 
+/** 화면에서 같아 보이는 이름을 같게 만든다 — 자모를 풀어 쓴 글자를 모으고 공백을 한 칸으로 줄인다. */
+function looksLike(name: string): string {
+  return name.normalize('NFC').replace(/\s+/gu, ' ').trim()
+}
+
 /**
- * 주문을 걸 수 있는 모두 — 몬스터, 자신, 본인을 뺀 사람의 순서다. 이름이 자신이나 몬스터의 버튼과 같은 사람은
- * 사람이라고 적어, 남이 지은 이름으로 다른 대상처럼 보이지 않게 한다.
+ * 주문을 걸 수 있는 모두 — 몬스터, 자신, 본인을 뺀 사람의 순서다. 이름이 자신이나 몬스터의 버튼과 같아 보이는
+ * 사람은 사람이라고 적어, 남이 지은 이름으로 다른 대상처럼 보이지 않게 한다. 지금 방에 있는 몬스터만 견주고,
+ * 생김새만 닮은 다른 글자는 가리지 못한다.
  */
 function castReceivers({
   room,
@@ -197,14 +203,14 @@ function castReceivers({
     name: creatureLabel(names, index),
     target: { kind: 'creature', instanceId },
   }))
-  const taken = new Set([SELF_NAME, ...monsters.map(({ name }) => name)])
+  const taken = new Set([SELF_NAME, ...monsters.map(({ name }) => looksLike(name))])
   return [
     ...monsters,
     { name: SELF_NAME, target: { kind: 'self' } },
     ...occupants
       .filter(({ characterId }) => characterId !== selfCharacterId)
       .map(({ characterId, name }): CastReceiver => ({
-        name: taken.has(name) ? `${name}(사람)` : name,
+        name: taken.has(looksLike(name)) ? `${name}(사람)` : name,
         target: { kind: 'player', characterId },
       })),
   ]
