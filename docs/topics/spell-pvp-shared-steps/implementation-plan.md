@@ -62,21 +62,22 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
 
 ## Story List
 
-### [ ] Story 1: 사람 대상 주문의 겹친 단계를 합친다
+### [x] Story 1: 사람 대상 주문의 겹친 단계를 합친다
 
 - **Type**: refactor
 - **Goal**: 게이트 입력과 피해자 준비를 저마다 한 곳에만 둔다(G1, G2). 동작은 바뀌지 않는다.
 - **Tasks**:
-  - [ ] T1.1 — Let the gate read level and family from the caster document
-  - [ ] T1.2 — Add the shared victim step with its unit tests
-  - [ ] T1.3 — Use the shared victim step in both executors
+  - [x] T1.1 — Let the gate read level and family from the caster document
+  - [x] T1.2 — Add the shared victim step with its unit tests
+  - [x] T1.3 — Use the shared victim step in both executors
 - **Completion Criteria**:
-  - [ ] P-V 여섯 명령이 모두 exit 0
-  - [ ] `git grep -nE "casterLevel|casterFamilyId" -- packages/server/src/ws/spellPvpGate.ts packages/server/src/ws/handlers/castOffensive.ts packages/server/src/ws/handlers/itemUseCommon.ts`가 0줄이다(exit 1)
-  - [ ] `git grep -nE "refreshCombatState\(deps, (live|victim), " -- packages/server/src/ws/handlers/offensiveAtPlayer.ts packages/server/src/ws/handlers/debuffAtPlayer.ts`가 0줄이다(exit 1)
-  - [ ] `spellVictim.test.ts`가 둘 다 있음, 라이브 엔트리 없음, 전투상태 없음을 저마다 단언한다
-  - [ ] 두 실행기와 두 시전 경로의 기존 단언을 바꾸지 않는다. 게이트 테스트는 입력의 모양만 바꾼다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 여섯 명령이 모두 exit 0
+  - [x] `git grep -nE "casterLevel|casterFamilyId" -- packages/server/src/ws/spellPvpGate.ts packages/server/src/ws/handlers/castOffensive.ts packages/server/src/ws/handlers/itemUseCommon.ts`가 0줄이다(exit 1)
+  - [x] `git grep -nE "refreshCombatState\(deps, (live|victim), " -- packages/server/src/ws/handlers/offensiveAtPlayer.ts packages/server/src/ws/handlers/debuffAtPlayer.ts`가 0줄이다(exit 1)
+  - [x] `spellVictim.test.ts`가 둘 다 있음, 라이브 엔트리 없음, 전투상태 없음을 저마다 단언한다
+  - [x] 두 실행기와 두 시전 경로의 기존 단언을 바꾸지 않는다. 게이트 테스트는 입력의 모양만 바꾼다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 500140923c828eca11e97eb33872858c2538f492
 - **Commit**: `refactor(server): 사람 대상 주문의 게이트 입력과 피해자 준비를 한 곳에 둔다`
   ```
   Refs #319

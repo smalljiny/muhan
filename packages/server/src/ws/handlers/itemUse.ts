@@ -4,7 +4,9 @@ import type { DropSelector } from '../../items/drop.js'
 import { resolveUnwornObject, resolveUnwornObjectById } from '../../items/carriedTargetResolver.js'
 import { ARMOR, isWeapon, KEY, LIGHTSOURCE, POTION, SCROLL, WAND } from '../../items/taxonomy.js'
 import type { ActorContext } from '../actorContext.js'
+import { safeLogError } from '../isolate.js'
 import type { ItemUseDeps } from '../itemUseDeps.js'
+import { makeErrorEvent } from '../serverEvent.js'
 import { runUnlock, type DoorUnlockRequest } from './doorCommand.js'
 import { resolveLiveScope, toDropSelector, type HandlerResult } from './itemHandlerCommon.js'
 import { ruleRejected } from './itemUseCommon.js'
@@ -26,7 +28,7 @@ import { createZapHandler } from './itemUseZap.js'
  * ## 위임
  * 위임받은 명령은 1단계부터 다시 탄다(원본도 `drink(ply_ptr, cmnd)` 등을 그대로 부른다). 그래서 위임 대상의 사전
  * 게이트 거부(예: 목탁 비불제자)는 아이템을 소비하지 않는다. 위임 대상 결과 이벤트를 그대로 돌려준다.
- * 읽어·zap이 공격 주문으로 사람을 처치하면 결과를 이미 push하고 `undefined`를 돌려주는데, 그것도 그대로 돌려준다(D11).
+ * 위임 대상이 `undefined`를 돌려줄 때의 규칙은 `EMPTY_RESPONSE_ALLOWED`에 있다.
  *
  * 원본은 위임 대상이 이름(`cmnd->str[1]`)을 다시 해석한다. 마셔·읽어·zap은 소지품 → 착용 슬롯 순으로 찾으므로
  * 이름을 그대로 넘기면 서수·가시성 차이로 이 핸들러가 찾은 것과 다른 인스턴스(같은 이름의 착용품 등)를 집을 수
@@ -59,6 +61,9 @@ const USE_MESSAGES = {
   /** :549 */
   unusable: '그것을 어떻게 사용하시려구요?',
 } as const
+
+/** 위임 대상이 응답을 잃었을 때의 internal 문구 — 원본에 없는 포트 문구다. */
+const USE_INTERNAL_MESSAGE = '물건 사용을 처리할 수 없습니다'
 
 /**
  * 위임 대상 핸들러 — 라우터 `CommandHandler`와 구조적으로 같다. itemUse* 파일의 라우터 미참조 규칙 때문에 로컬로 둔다.
@@ -114,7 +119,7 @@ function useItem(
 
   // :497-498 — `모두`는 착용 `모두`다. 은신 해제는 착용 핸들러가 한다(command3.c:38).
   if (command.all === true) {
-    return delegateTo(delegates, { type: 'item:wear', all: true, id: correlationId }, actor)
+    return delegateTo(deps, delegates, { type: 'item:wear', all: true, id: correlationId }, actor)
   }
 
   // :493-494 → :500-507 — 지목 없음과 소지품에 없음은 같은 문구다.
@@ -134,7 +139,7 @@ function useItem(
 
   const delegated = delegatedCommand(command, object)
   if (delegated === undefined) return ruleRejected(USE_MESSAGES.unusable, correlationId)
-  return delegateTo(delegates, delegated, actor)
+  return delegateTo(deps, delegates, delegated, actor)
 }
 
 /** 소지품(미착용)만 탐색한다 — 원본 `find_obj(ply_ptr->first_obj)`(:500-501). id 지목은 가시성 게이트가 없다. */
@@ -203,14 +208,34 @@ function unlockRequestOf(command: UseCommand, object: ObjectInstance): DoorUnloc
 }
 
 /**
- * 위임 실행 — 명령 type으로 위임 대상을 고른다. 위임 표가 명령 type을 키로 고르므로 "처리하지 않음"은 구조적으로
- * 도달하지 않는다. 위임 대상이 `undefined`를 돌려주면 처치 응답을 이미 push한 것이다(읽어·zap 공격 주문 사람 대상
- * 처치, pvp-spell-debuff-opening D11) — 그대로 돌려준다(오류로 바꾸면 처치 결과 뒤에 가짜 internal이 간다).
+ * 위임 대상의 `undefined`가 정상 결과인가 — 읽어·zap은 공격 주문으로 사람을 처치하면 응답을 이미 push하고
+ * `undefined`를 돌려준다(pvp-spell-debuff-opening D11 — 오류로 바꾸면 처치 결과 뒤에 가짜 internal이 간다). 나머지는
+ * 늘 응답을 돌려주므로 `undefined`가 결함이다.
+ */
+const EMPTY_RESPONSE_ALLOWED: Readonly<Record<DelegatedClientCommand['type'], boolean>> = {
+  'item:wield': false,
+  'item:wear': false,
+  'item:hold': false,
+  'item:drink': false,
+  'item:read': true,
+  'item:zap': true,
+}
+
+/**
+ * 위임 실행 — 명령 type으로 위임 대상을 고르고 결과를 그대로 돌려준다. 허용되지 않은 `undefined`면 로그를 남기고
+ * `error{internal}`로 답한다. 로그가 실패해도 응답은 나간다.
  */
 function delegateTo(
+  deps: ItemUseDeps,
   delegates: UseDelegates,
   command: DelegatedClientCommand,
   actor: ActorContext,
 ): HandlerResult | undefined {
-  return delegates[command.type](command, actor)
+  const result = delegates[command.type](command, actor)
+  if (result !== undefined || EMPTY_RESPONSE_ALLOWED[command.type]) return result
+  safeLogError(deps.logger)(
+    { characterId: actor.characterId, type: command.type },
+    '사용 명령의 위임 대상이 응답을 돌려주지 않았다',
+  )
+  return makeErrorEvent('internal', USE_INTERNAL_MESSAGE, command.id)
 }
