@@ -25,9 +25,23 @@
 | `ws/bankGates.ts` | 원문 `BANK_MESSAGES`와 명령별 동기·적용 단계 판정 표(첫 실패 반환, 상점 `checkShopGates` 형태) |
 | `ws/bankDeps.ts` | `BankWiringInputs` → `BankHandlerDeps` 조립(`assembleBankDeps`). 조정기 프로덕션 인스턴스도 여기서 만든다 |
 | `ws/handlers/bankCommand.ts` | `item:bank` 핸들러. 동기 단계 → 레인 제출 → 정착 시점 `sendToCharacter` |
+| `ws/handlers/laneSteps.ts` | 직렬 레인을 쓰는 핸들러들의 공통 단계 `submitOrReject`·`settleToSelf`(아래 "레인 핸들러의 공통 단계") |
 | `ws/handlers/bankVaultFlow.ts` | 물품 명령의 비동기 단계(계좌 확보·보관 집합 읽기)와 적용 단계 연결 |
 | `ws/handlers/bankVaultTrade.ts` | 적용 단계: 라이브 재해석, 인벤 변경, 마킹, 이벤트. 인벤 삽입(`insertByInventoryOrder` 계열) 호출이 은행 쪽에서는 이 파일에만 있다 |
 | `ws/handlers/bankObservers.ts` | 명령한 방에 보내는 관찰 통지(`bank:observed`) |
+
+### 레인 핸들러의 공통 단계 (`ws/handlers/laneSteps.ts`)
+
+은행 레인을 재사용하는 모든 명령 핸들러가 함께 쓴다. 게이트, 판정, 문구, 라이브가 없을 때의 처리는 각 핸들러가 정한다.
+
+- **`submitOrReject(lane, laneKey, task, busy)`**: 레인에 넣고 `undefined`를 돌려준다. 대기열이 차서 `BankLaneFullError`가 났을 때만 `busy()`를 불러 그 이벤트를 돌려준다. 다른 오류는 조립 오류라 그대로 던진다. `laneKey`는 캐릭터 id가 아닐 수 있다(집 번호). 은행·우편·게시판·투표·사용자정보·메모·집 초대·이혼·패거리(사람 레인)가 쓴다.
+- **`settleToSelf(deps, turn, run)`**: 레인 차례에 저장소 단계 `run`을 돌려 나온 이벤트를 본인에게 보낸다. `undefined`면 보내지 않는다. `run`이 오류로 끝나면 `{ err, characterId, type }`만 error 로그로 남기고 `turn`이 만든 `error{internal}`을 보낸다. 로거가 던져도 답은 나간다. 보내기의 오류는 저장소 오류로 다루지 않고 레인으로 나간다. 우편·게시판·투표·사용자정보·메모·패거리가 쓴다.
+
+다음은 공통 단계를 쓰지 않고 자기 파일에서 처리한다.
+
+- 은행의 비동기 오류 표(`bankGold.ts`의 `BANK_ERROR_REPLIES`)와 대기한 은행 명령의 판정 오류
+- 차례가 온 뒤 패거리 레인이 찼을 때의 답(`familyCommand.ts`의 `runPersonTurn`)
+- 집 초대의 저장 단계와 이혼의 조회 단계
 
 ### 보관 집합 읽기 (`loadBankVault`)
 
@@ -201,3 +215,6 @@ slot 검사가 OCONTN 검사보다 먼저다. 가득 찬 은행에 보따리를 
 | 통지 방: 명령한 방. 그 사이 자리를 떠난 명령도 적용한다 | 원본은 명령과 통지가 같은 순간, 같은 방이다. 동기 판정을 이미 통과한 명령을 취소하면 답 없는 명령이 생긴다 |
 | 단일 받아 무게: 개수 > 150만 본다 | `read_obj`가 `parent_rom`을 0으로 두어 오라클 무게 조건이 늘 거짓이다(`files1.c:386`, `bank.c:240-241`). `모두` 받아는 무게를 본다 |
 | 은신: 은행 명령은 은신을 풀지 않는다 | 오라클 `bank.c`에 PHIDDN 해제가 없다(상점과 다름) |
+| 레인 핸들러의 공통화 범위: 핸들러 틀 전체가 아니라 넣기와 마치기 두 단계만 모은다 | 판정 순서, 라이브가 없을 때의 처리, 결과의 모양이 기능마다 달라 틀로 묶으면 선택지가 늘고 읽기 어렵다 |
+| `submitOrReject`의 `busy`: 이벤트가 아니라 만드는 함수를 받는다 | 문구를 고르는 일이 가득 찼을 때만 일어난다 |
+| 레인 이름: 다른 기능이 함께 써도 `BankLane`·`BankLaneFullError`로 둔다 | 고칠 파일이 크게 늘고 동작과 상관없다 |

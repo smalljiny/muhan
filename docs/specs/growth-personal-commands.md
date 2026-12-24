@@ -178,7 +178,7 @@ item:renameObserved { actor } · item:rememberObserved { actor }        // 같�
 | 저장소 묶음 `MemoStore`(메모 저장소 + `findActiveByName`) | `packages/server/src/memo/memoStore.ts` |
 | 남기기 규칙 `writeMemo`, 송출 정규화 `toMemoView` | `packages/server/src/memo/memoService.ts` |
 | 명령 deps·메모 전용 레인·받는 사람별 차례 | `packages/server/src/ws/memoDeps.ts` |
-| 핸들러 | `packages/server/src/ws/handlers/memo.ts` |
+| 핸들러 | `packages/server/src/ws/handlers/memo.ts`(레인의 공통 단계는 같은 폴더의 `laneSteps.ts`) |
 | 접속 전달 `deliverMemos` | `packages/server/src/ws/memoNoticeWiring.ts`(호출은 `mailNoticeWiring.ts`의 `withMailNotice`) |
 | 송신 여부 반환 `createSendToCharacter` | `packages/server/src/ws/roomChannelPortAssembly.ts` |
 | 입력란 | `packages/client/src/commandLine/interpretMemoCommand.ts` |
