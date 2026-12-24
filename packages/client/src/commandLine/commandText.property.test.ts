@@ -43,6 +43,7 @@ const word = fc.oneof(
       '!작',
       'A작',
       '작#은',
+      '작;은',
       '-2',
     ),
   },
@@ -54,10 +55,10 @@ const pick = fc
 
 /**
  * 첫 단어를 명령으로 부를 수 없는 까닭. 해석기는 숫자를 번호로, `#`을 공백으로 읽고 대문자를 소문자로 바꾼다.
- * 목록이 짧아 번호 상한은 여기 없다.
+ * 줄임말은 `;`에서 명령을 나눈다. 목록이 짧아 번호 상한은 여기 없다.
  */
 function hasReason(verb: CallableVerb, first: string): boolean {
-  if (/^-?\d+$/.test(first) || /[A-Z#]/.test(first)) return true
+  if (/^-?\d+$/.test(first) || /[A-Z#;]/.test(first)) return true
   // 주문은 주문 이름이 줄 앞에 온다.
   if (first.startsWith('!')) return verb !== '주문'
   if (first === '모두') return ['주워', '버려', '벗어', '사용'].includes(verb)

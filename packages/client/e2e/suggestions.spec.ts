@@ -91,7 +91,9 @@ test('좁은 화면: 추천이 바뀌거나 넘쳐도 버튼 줄의 높이는 �
 
       const [barBox, buttonBox] = [await bar.boundingBox(), await flee.boundingBox()]
       expect(buttonBox?.height).toBeGreaterThanOrEqual(44)
-      expect(barBox?.height).toBe(buttonBox?.height)
+      // 브라우저나 글꼴에 따라 소수점이 어긋나 1px까지 허용한다. 상자가 없으면 NaN이라 실패한다.
+      const gap = Math.abs((barBox?.height ?? NaN) - (buttonBox?.height ?? NaN))
+      expect(gap).toBeLessThanOrEqual(1)
       if (overflows) {
         expect(await bar.evaluate((it) => it.scrollWidth - it.clientWidth)).toBeGreaterThan(0)
       }

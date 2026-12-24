@@ -3,8 +3,10 @@
 // - 표마다 따로 메모하고 바뀌는 값은 쓰는 표에만 넘긴다. 가진 돈은 때마다 바뀌므로 품목 표만 받고, 고른 상품은 그
 //   상품이 있는 표만 받는다.
 // - 글 목록과 글의 버튼은 명령을 보내고, 품목의 줄은 고른 상품을 알리기만 한다. 그래서 품목의 줄은 미연결이어도 쓴다.
-// - 버튼은 가장 최근 표의 것만 Tab으로 간다. 앞선 표가 쌓여도 입력줄까지 가는 길이 길어지지 않게 하고, 누를 수는
-//   있게 둔다.
+// - 다른 방에서 받은 표의 버튼은 듣지 않는다. 지금 방의 다른 상점이나 게시판에 작용하기 때문이다. 초점을 둔 채 방을
+//   옮겨도 초점을 잃지 않게 disabled 대신 aria-disabled로 알린다(docs/specs/transport-shell.md 「로그 안의 표」).
+// - 버튼은 지금 방에서 받은 가장 최근 표의 것만 Tab으로 간다. 앞선 표가 쌓여도 입력줄까지 가는 길이 길어지지 않게
+//   하고, 지금 방의 앞선 표는 누를 수 있게 둔다.
 // - 이름, 제목, 올린이, 본문은 남이 쓴 글이라 저마다 다른 요소에 React 텍스트 노드로만 그린다.
 import { memo, useId, useMemo, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 
@@ -24,7 +26,9 @@ import {
 import styles from './LogTableView.module.css'
 
 interface TableButtonProps {
-  /** 가장 최근 표인지. */
+  /** 지금 방에서 받은 표인지. 아니면 버튼이 듣지 않는다. */
+  here: boolean
+  /** 지금 방에서 받은 가장 최근 표인지. */
   latest: boolean
   /** 고른 글을 친 것처럼 보낸다. 메모가 유지되게 참조가 바뀌지 않아야 한다. */
   onRun: (text: string) => void
@@ -33,7 +37,7 @@ interface TableButtonProps {
 }
 
 /** 모든 표에 공통으로 넘기는 값. */
-export interface LogTableViewContext extends Omit<TableButtonProps, 'latest'> {
+export interface LogTableViewContext extends Omit<TableButtonProps, 'here' | 'latest'> {
   gold: number | null
   /** 글을 쓰는 중인지. 품목의 줄은 이때만 못 쓴다. */
   composing: boolean
@@ -51,6 +55,7 @@ interface CommandButtonProps extends TableButtonProps {
 function CommandButton({
   command,
   className,
+  here,
   latest,
   onRun,
   disabled,
@@ -58,7 +63,7 @@ function CommandButton({
 }: CommandButtonProps) {
   // 이어서 누른 click(2 이상)은 앞 누름으로 로그가 내려간 뒤 그 자리로 온 버튼에 떨어질 수 있어 보내지 않는다.
   function press(event: MouseEvent): void {
-    if (event.detail <= 1) onRun(command)
+    if (here && event.detail <= 1) onRun(command)
   }
   // 누른 뒤에도 초점이 남으므로, Enter를 누르고 있으면 브라우저가 click을 거듭 낸다.
   function holdRepeat(event: KeyboardEvent): void {
@@ -69,6 +74,7 @@ function CommandButton({
       type="button"
       className={className}
       tabIndex={latest ? undefined : -1}
+      aria-disabled={here ? undefined : true}
       disabled={disabled}
       onClick={press}
       onKeyDown={holdRepeat}
@@ -119,6 +125,7 @@ const rowClass = (faded: boolean) => (faded ? `${styles.row} ${styles.faded}` : 
 
 interface ProductRowProps {
   row: ShopTableRow
+  here: boolean
   latest: boolean
   picked: boolean
   /** 부를 수 없는 상품이면 null이다. */
@@ -126,7 +133,7 @@ interface ProductRowProps {
   disabled: boolean
 }
 
-function ProductRow({ row, latest, picked, onPick, disabled }: ProductRowProps) {
+function ProductRow({ row, here, latest, picked, onPick, disabled }: ProductRowProps) {
   return (
     <button
       type="button"
@@ -134,8 +141,9 @@ function ProductRow({ row, latest, picked, onPick, disabled }: ProductRowProps) 
       tabIndex={latest ? undefined : -1}
       // 부를 수 없는 상품은 고를 수 없으므로 눌림도 알리지 않는다.
       aria-pressed={onPick === null ? undefined : picked}
+      aria-disabled={here ? undefined : true}
       disabled={disabled || onPick === null}
-      onClick={onPick ?? undefined}
+      onClick={here && onPick !== null ? onPick : undefined}
     >
       <span className={styles.name}>{row.name}</span>{' '}
       <span className={styles.price}>{row.price}</span>
@@ -147,6 +155,7 @@ interface ShopLogTableProps {
   seq: number
   event: ShopListEvent
   gold: number | null
+  here: boolean
   latest: boolean
   /** 이 표에서 고른 줄. */
   pickedIndex: number | null
@@ -158,6 +167,7 @@ const ShopLogTable = memo(function ShopLogTable({
   seq,
   event,
   gold,
+  here,
   latest,
   pickedIndex,
   onPick,
@@ -187,6 +197,7 @@ const ShopLogTable = memo(function ShopLogTable({
             <li key={index} className={styles.item}>
               <ProductRow
                 row={row}
+                here={here}
                 latest={latest}
                 picked={index === pickedIndex}
                 onPick={call && (() => onPick({ seq, index, ...call }))}
@@ -260,8 +271,8 @@ export function LogTableView({
   onRun,
   disabled,
 }: LogTableViewProps) {
-  const { seq, event, latest, nextNumber } = item
-  const button = { latest, onRun, disabled }
+  const { seq, event, here, latest, nextNumber } = item
+  const button = { here, latest, onRun, disabled }
   switch (event.type) {
     case 'shop:list':
       return (
@@ -269,6 +280,7 @@ export function LogTableView({
           seq={seq}
           event={event}
           gold={gold}
+          here={here}
           latest={latest}
           pickedIndex={picked?.seq === seq ? picked.index : null}
           onPick={onPick}

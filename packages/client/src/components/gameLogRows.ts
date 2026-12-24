@@ -5,6 +5,8 @@
 // - 앞의 world:room이 버퍼 상한으로 빠졌으면 받을 때 적어 둔 앞의 방(previousRoom)으로 판정한다.
 // - 띠는 거르지 않은 이벤트로 정한다. 탭이나 채널 표시가 띠를 바꾸지 않는다.
 // - 비어 있지 않은 품목과 글 목록, 그리고 글은 표다. 이벤트마다 다시 도는 함수라 표의 내용은 그리는 쪽이 만든다.
+// - 표마다 지금 방에서 받은 것인지 적는다. 다른 방의 표는 듣지 않는다(docs/specs/transport-shell.md 「로그 안의 표」).
+//   띠처럼 거르지 않은 이벤트로 정하고, 가려진 방도 번호로 견준다.
 // - 명령 줄은 번호 순서로 끼우고 전체 탭에만 둔다. 채널 표시는 명령 줄을 거르지 않는다.
 // - 자동 스크롤은 화면에 그리는 마지막 항목의 번호(lastVisibleSeq)를 따른다.
 import type { ServerEvent } from 'shared/protocol'
@@ -36,7 +38,9 @@ export interface LogTableItem {
   readonly event: LogTableEvent
   /** 글에서 이어 읽을 다음 글의 번호. 글이 아니거나 다음 글이 없으면 null이다. */
   readonly nextNumber: number | null
-  /** 보이는 같은 종류의 표 가운데 가장 최근 것인지. */
+  /** 지금 있는 방에서 받은 것인지. 방 번호를 넘기면 방을 옮길 때마다 모든 표를 다시 그린다. */
+  readonly here: boolean
+  /** 지금 있는 방에서 받은 같은 종류의 보이는 표 가운데 가장 최근 것인지. */
   readonly latest: boolean
 }
 
@@ -55,10 +59,15 @@ interface RoomBands {
   readonly currentSeq: number | undefined
 }
 
-function roomBandsOf(events: readonly LoggedEvent[]): RoomBands {
-  const rooms = events.flatMap(({ seq, event, previousRoom }) =>
+type LoggedRoom = Pick<LoggedEvent, 'seq' | 'previousRoom'> & { readonly event: RoomEvent }
+
+function loggedRoomsOf(events: readonly LoggedEvent[]): readonly LoggedRoom[] {
+  return events.flatMap(({ seq, event, previousRoom }) =>
     event.type === 'world:room' ? [{ seq, event, previousRoom }] : [],
   )
+}
+
+function roomBandsOf(rooms: readonly LoggedRoom[]): RoomBands {
   const bands = rooms.filter(({ event, previousRoom }, index) => {
     if (event.obscured !== undefined) return false
     const previous = rooms[index - 1]?.event ?? previousRoom
@@ -86,7 +95,29 @@ function isTableEvent(event: ServerEvent): event is LogTableEvent {
   }
 }
 
-/** 거르고 남은 이벤트에서 표의 종류마다 가장 최근 것의 seq. */
+interface EventRooms {
+  /** 이벤트의 seq마다 받은 방의 번호. */
+  readonly roomIds: ReadonlyMap<number, number | undefined>
+  readonly currentRoomId: number | undefined
+}
+
+/**
+ * 이벤트마다 받은 방을 정한다. 마지막 방 이벤트의 방이 지금 방이다.
+ * 앞의 방 이벤트가 상한으로 빠졌으면 그 뒤 첫 방 이벤트가 적어 둔 앞의 방, 그것도 없으면 지금 방이다.
+ * 방 이벤트가 하나도 없으면 방이 바뀐 적이 없으므로 모두 undefined로 같다.
+ */
+function eventRoomsOf(events: readonly LoggedEvent[], rooms: readonly LoggedRoom[]): EventRooms {
+  const roomIds = new Map<number, number | undefined>()
+  const currentRoomId = rooms.at(-1)?.event.roomId
+  let roomId = rooms[0]?.previousRoom?.roomId ?? currentRoomId
+  for (const { seq, event } of events) {
+    if (event.type === 'world:room') roomId = event.roomId
+    roomIds.set(seq, roomId)
+  }
+  return { roomIds, currentRoomId }
+}
+
+/** 표의 종류마다 가장 최근 것의 seq. */
 function latestTableSeqs(events: readonly LoggedEvent[]): ReadonlySet<number> {
   const seqs = new Map(
     events.flatMap(({ seq, event }) => (isTableEvent(event) ? [[event.type, seq] as const] : [])),
@@ -109,16 +140,22 @@ export function gameLogItems(
   { tab, hidden, selfCharacterId }: GameLogView,
   commands: readonly LoggedCommand[] = [],
 ): readonly GameLogItem[] {
-  const bands = roomBandsOf(events)
+  const rooms = loggedRoomsOf(events)
+  const bands = roomBandsOf(rooms)
   const visible = filterEventStream(events, hidden, selfCharacterId).filter(
     ({ event }) => tab === 'all' || logCategoryOf(event, selfCharacterId).tab === tab,
   )
-  const latestTables = latestTableSeqs(visible)
+  const { roomIds, currentRoomId } = eventRoomsOf(events, rooms)
+  const isHere = (seq: number) => roomIds.get(seq) === currentRoomId
+  const latestTables = latestTableSeqs(visible.filter(({ seq }) => isHere(seq)))
   const items = visible.flatMap(({ seq, event }): GameLogItem[] => {
     if (isTableEvent(event)) {
       const nextNumber =
-        event.type === 'board:article' ? nextArticleNumber(events, seq, event.number) : null
-      return [{ kind: 'table', seq, event, nextNumber, latest: latestTables.has(seq) }]
+        event.type === 'board:article'
+          ? nextArticleNumber(events, seq, event.number, roomIds)
+          : null
+      const latest = latestTables.has(seq)
+      return [{ kind: 'table', seq, event, nextNumber, here: isHere(seq), latest }]
     }
     if (event.type !== 'world:room' || event.obscured !== undefined) {
       return [{ kind: 'line', seq, event }]

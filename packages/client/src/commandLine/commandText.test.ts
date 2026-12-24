@@ -119,6 +119,47 @@ describe('callableTargetText: 봐와 따라', () => {
   })
 })
 
+// 줄임말은 본문에 이름을 넣은 뒤 `;`로 명령을 나눈다(expandAlias).
+describe('이름의 ;', () => {
+  const SPLIT_NAMES = ['불;검 조각', ';검', '검;'] as const
+  const ALL_VERBS = [...VERBS, '봐', '따라', '가', '사'] as const
+
+  describe.each(SPLIT_NAMES)('첫 단어에 있는 %j', (name) => {
+    it.each(ALL_VERBS)('%s의 대상으로 부를 수 없다', (verb) => {
+      expect(callableTargetText(verb, [name], 0)).toBeNull()
+    })
+
+    it('주문의 대상, 출구, 상품으로 부를 수 없다', () => {
+      expect({
+        cast: callableTargetText('주문', [name], 0, '회복'),
+        exit: callableExitText([name], 0),
+        product: productCall([name], 0),
+      }).toStrictEqual({ cast: null, exit: null, product: null })
+    })
+  })
+
+  describe('둘째 단어에만 있으면 첫 단어로 부른다', () => {
+    const names = ['검 불;꽃']
+
+    it.each(ALL_VERBS)('%s', (verb) => {
+      expect(callableTargetText(verb, names, 0)).toBe(`검 ${verb}`)
+    })
+
+    it('주문의 대상, 출구, 상품', () => {
+      expect(callableTargetText('주문', names, 0, '회복')).toBe('회복 검 주문')
+      expect(callableExitText(names, 0)).toBe('검 가')
+      expect(productCall(names, 0)).toStrictEqual({ callWord: '검', buyText: '검 사' })
+    })
+  })
+
+  it('로그에는 이름 전체를 적는다', () => {
+    const names = ['불;검 조각']
+    expect(targetCommandText('공격', names, 0)).toBe('불;검 조각 공격')
+    expect(exitCommandText(names, 0)).toBe('불;검 조각 가')
+    expect(castCommandText('회복', { names, index: 0 })).toBe('회복 불;검 조각 주문')
+  })
+})
+
 describe('callsTarget', () => {
   it('사는 같은 item:shop이라도 뜻이 다른 팔아를 인정하지 않는다', () => {
     expect(commandOf('단검 팔아')).toStrictEqual({
