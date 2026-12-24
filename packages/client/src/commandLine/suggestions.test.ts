@@ -63,6 +63,11 @@ function speech(text: string): Suggestions {
   }
 }
 
+/** 고른 대상의 버튼 뒤에 말과 잡담을 둔다. 받는 사람은 이야기 버튼의 이름이 알리므로 안내가 없다. */
+function withSpeech(text: string, ...items: readonly Suggestion[]): Suggestions {
+  return plain(...items, ...speech(text).items)
+}
+
 const LOOK = run('봐', '봐')
 const INVENTORY = run('소지품', '소지품')
 const TELL_HINT = '할 말을 이어 쓰면 이야기로 보냅니다'
@@ -175,7 +180,7 @@ describe('이름에 ;가 있음', () => {
     const name = '불;검 조각'
     const world = { creatures: [name], carried: [name], items: [name] }
     expect(suggest(name, world)).toStrictEqual(speech(name))
-    expect(suggest(name, { exits: [name] })).toStrictEqual(plain())
+    expect(suggest(name, { exits: [name] })).toStrictEqual(speech(name))
   })
 
   it('사람 이름에 있으면 동작도 이야기도 없다', () => {
@@ -204,9 +209,20 @@ describe('사람을 고름', () => {
     })
   })
 
-  it('말을 이어 쓰면 이야기를 보인다', () => {
-    expect(suggest(' 타이 어디 계세요 ', world)).toStrictEqual(
-      plain(run('이야기', '타이 어디 계세요 이야기')),
+  it('말을 이어 쓰면 이야기, 말, 잡담이고 말과 잡담은 이름까지 보낸다', () => {
+    expect(suggest(' 타이 어디 계세요 ', world)).toStrictEqual({
+      items: [
+        run('타이에게 이야기', '타이 어디 계세요 이야기'),
+        { kind: 'run', label: '말', text: '타이 어디 계세요 말', chat: true },
+        { kind: 'run', label: '잡담', text: '타이 어디 계세요 잡담', chat: true },
+      ],
+      hint: null,
+    })
+  })
+
+  it('쓰던 상대가 나가 다른 사람이 골라지면 이야기 버튼에 그 사람의 이름이 보인다', () => {
+    expect(suggest('타이 손 비밀', world)).toStrictEqual(
+      withSpeech('타이 손 비밀', run('타이에게 이야기', '타이 손 비밀 이야기')),
     )
   })
 
@@ -217,16 +233,31 @@ describe('사람을 고름', () => {
       plain(run('봐', '타이 봐'), run('따라', '타이 따라')),
     )
     expect(suggest('타이 손 비밀', world)).toStrictEqual(speech('타이 손 비밀'))
+    expect(suggest('타이 손 따', world)).toStrictEqual({
+      items: [run('따라', '타이 따라'), ...speech('타이 손 따').items],
+      hint: '이 문장을 어디에 말할까요?',
+    })
   })
 
-  it('나머지가 동작의 앞부분이면 동작 뒤에 이야기를 더한다', () => {
+  it('나머지가 동작의 앞부분이면 동작 뒤에 이야기, 말, 잡담을 더한다', () => {
     expect(suggest('타이 따', world)).toStrictEqual(
-      plain(run('따라', '타이 따라'), run('이야기', '타이 따 이야기')),
+      withSpeech('타이 따', run('따라', '타이 따라'), run('타이에게 이야기', '타이 따 이야기')),
     )
   })
 
-  it('나머지가 동작과 같으면 이야기를 더하지 않는다', () => {
+  it('나머지가 동작과 같으면 그 동작만 보인다', () => {
     expect(suggest('타이 따라', world)).toStrictEqual(plain(run('따라', '타이 따라')))
+    expect(suggest('타이 손 따라', { people: ['타이 손'] })).toStrictEqual(
+      plain(run('따라', '타이 따라')),
+    )
+  })
+
+  it('이름이 같은 몬스터가 있어도 문장이면 이야기, 말, 잡담이다', () => {
+    const both = { creatures: ['타이'], people: ['타이'] }
+    expect(suggest('타이 안녕', both)).toStrictEqual(
+      withSpeech('타이 안녕', run('타이에게 이야기', '타이 안녕 이야기')),
+    )
+    expect(suggest('타이 공격', both)).toStrictEqual(plain(run('공격', '타이 공격')))
   })
 })
 
@@ -297,9 +328,19 @@ describe('출구와 이름의 앞부분', () => {
     expect(suggest('낡은 다리', world)).toStrictEqual(plain(run('가', '낡은 2 가')))
   })
 
-  it('부를 수 없는 출구에는 가가 없다', () => {
-    expect(suggest('30 계단', { exits: ['30 계단'] })).toStrictEqual(plain())
-    expect(suggest('A', { exits: ['A'], items: ['Ax', '검'] })).toStrictEqual(plain())
+  it('부를 수 없는 출구이고 맞는 이름이 없으면 말, 잡담이다', () => {
+    expect(suggest('30 계단', { exits: ['30 계단'] })).toStrictEqual(speech('30 계단'))
+    expect(suggest('A', { exits: ['A'], items: ['Ax', '검'] })).toStrictEqual(speech('A'))
+  })
+
+  // `8`은 방향으로 가는 동사라 그대로 보내면 된다.
+  it('부를 수 없는 출구의 이름이 한 단어 동사와 같으면 동사로 본다', () => {
+    expect(suggest('8', { exits: ['8'] })).toStrictEqual(plain())
+  })
+
+  it('부를 수 없는 출구라도 맞는 이름이 있으면 이름 버튼만 보인다', () => {
+    const world = { exits: ['30'], creatures: ['30년 묵은 쥐'] }
+    expect(suggest('30', world)).toStrictEqual(plain(fill('30년 묵은 쥐', '30년')))
   })
 
   it('출구 이름의 앞부분만으로는 가를 보이지 않는다', () => {

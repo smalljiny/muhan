@@ -14,6 +14,7 @@ import {
   targetCommandText,
   type TargetVerb,
 } from './commandLine/commandText'
+import { orderEquipped } from './components/wearSlots'
 import type { CastTarget, WsClient } from './transport/wsClient'
 
 // 소지품 패널의 종류별 사용 버튼. 막대는 원본 `사용` 명령(item:use)으로 보내 서버가 zap에 넘긴다
@@ -47,10 +48,13 @@ function pickCarried(client: WsClient, objectId: string): Picked {
   return pick(carried, ({ id }) => id === objectId)
 }
 
-/** 착용한 장비. 서버가 벗을 것을 슬롯 번호 순서로 찾으므로 받은 순서가 아니라 그 순서로 센다. */
+/**
+ * 착용한 장비. 서버가 벗을 것을 슬롯 번호 순서로 찾으므로 받은 순서가 아니라 그 순서로 센다.
+ * 서버가 세지 않는, 슬롯이 없거나 범위 밖인 장비는 orderEquipped가 뺀다.
+ */
 function pickWorn(client: WsClient, objectId: string): Picked {
-  const worn = (client.getSnapshot().inventory ?? [])
-    .filter(({ equipped }) => equipped)
+  const worn = orderEquipped(client.getSnapshot().inventory ?? [])
+    .map(({ item }) => item)
     .sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0))
   return pick(worn, ({ id }) => id === objectId)
 }
