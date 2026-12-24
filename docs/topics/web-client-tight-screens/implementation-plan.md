@@ -90,24 +90,25 @@ pnpm --filter client exec playwright test logTables composeBox chatLine suggesti
   Refs #459
   ```
 
-### [ ] Story 2: 오류 배너의 안내와 문구를 이어 흘린다
+### [x] Story 2: 오류 배너의 안내와 문구를 이어 흘린다
 
 - **Type**: tdd
 - **Goal**: 스펙 §3.1을 넣는다(G1).
 - **Tasks**:
-  - [ ] T2.1 — Write failing browser tests for the banner width
-  - [ ] T2.2 — Let the guidance and the message share one column
-  - [ ] T2.3 — Test scrolling the short banner with the keyboard
-  - [ ] T2.4 — Run the broken text check on the banner on the added screens
+  - [x] T2.1 — Write failing browser tests for the banner width
+  - [x] T2.2 — Let the guidance and the message share one column
+  - [x] T2.3 — Test scrolling the short banner with the keyboard
+  - [x] T2.4 — Run the broken text check on the banner on the added screens
 - **Completion Criteria**:
-  - [ ] P-V 여섯 명령과 `tightScreens.spec.ts`를 넣은 가짜 서버 브라우저 테스트가 모두 exit 0
-  - [ ] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 폭 320px, 360px, 390px의 세 글자 크기에서 `session_state`의 안내와 22자 문구가 배너에서 `닫기`를 뺀 폭을 함께 쓴다는 단언이 있다
-  - [ ] 문구 안의 줄바꿈이 남고, 넓은 화면의 짧은 오류는 한 줄이라는 단언이 있다
-  - [ ] `크게`, 폭 360px, 320×450, 390×450에서 오류 배너에 `brokenText`를 돌려 문제가 없다는 단언이 있다
-  - [ ] `닫기`에 초점을 두고 아래 화살표로 끝까지 읽은 뒤 Enter로 닫는다는 단언이 있다
-  - [ ] 기존 테스트의 단언을 고치지 않고 통과한다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 여섯 명령과 `tightScreens.spec.ts`를 넣은 가짜 서버 브라우저 테스트가 모두 exit 0
+  - [x] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 폭 320px, 360px, 390px의 세 글자 크기에서 `session_state`의 안내와 22자 문구가 배너에서 `닫기`를 뺀 폭을 함께 쓴다는 단언이 있다
+  - [x] 문구 안의 줄바꿈이 남고, 넓은 화면의 짧은 오류는 한 줄이라는 단언이 있다
+  - [x] `크게`, 폭 360px, 320×450, 390×450에서 오류 배너에 `brokenText`를 돌려 문제가 없다는 단언이 있다
+  - [x] `닫기`에 초점을 두고 아래 화살표로 끝까지 읽은 뒤 Enter로 닫는다는 단언이 있다
+  - [x] 기존 테스트의 단언을 고치지 않고 통과한다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 7fb22fdfc4b8cddef11d29662ace7978130a986f
 - **Commit**: `fix(client): 좁은 화면에서도 오류 문구가 넓게 보이게 한다`
   ```
   Refs #459
