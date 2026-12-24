@@ -55,7 +55,7 @@
 |---|---|---|
 | `--color-text-heading` | 제목, 입력한 글, 이름 | 17.1 : 1 |
 | `--color-text` | 본문 | 12.3 : 1 |
-| `--color-text-notice` | 이동과 알림 문장 | 9.0 : 1 |
+| `--color-text-notice` | 이동과 알림 문장, 고른 줄의 돈이 모자란 상품 | 9.0 : 1 |
 | `--color-text-muted` | 보조 설명, 지난 명령 | 6.4 : 1 |
 | `--color-action` | 누르면 실행되는 동작, 돈, 처치, 초점 | 12.5 : 1 |
 | `--color-chat` | 말과 잡담의 분류 이름 | 10.9 : 1 |
@@ -73,7 +73,7 @@
 |---|---|
 | `--color-button-on-text` | 켜진 버튼과 주문 대상 버튼의 글자 |
 | `--color-button-on-border` | 켜진 버튼의 테두리 |
-| `--color-button-disabled-text` | 못 쓰는 버튼의 글자 |
+| `--color-button-disabled-text` | 못 쓰는 버튼과 다른 방에서 받은 표의 버튼의 글자 |
 | `--color-exit-border` | 갈 수 있는 출구의 테두리 |
 | `--color-exit-band-text` | 지금 있는 방의 띠에 적는 출구 |
 | `--color-exit-none-text` | 없는 방위의 글자. 읽을 필요가 없는 칸이라 대비를 일부러 낮췄다 |
@@ -176,8 +176,9 @@
 - 테두리는 `--color-border`, 바탕은 `--color-surface`다. 머리는 `--color-button` 바탕에 제목을 굵게 쓰고, 오른쪽에 덧붙이는 말(`가진 돈 12,480냥`, `글 4개`)을 14px로 적는다.
 - 한 줄은 이름, 보조 설명(14px), 값으로 나누고 높이는 `--size-table-row-height` 이상이다. 줄 사이에는 `--color-rule` 선을 긋는다.
 - 줄 전체가 버튼이다. 품목 줄은 부름말을 입력줄에 채운다. 설정 줄은 바로 켜고 끄며, 도망수치만 이름을 채운다. 게시판 줄은 그 글을 아래에 이어서 연다.
-- 부름말을 입력줄에 채운 품목 줄은 바탕이 `--color-selected`다. 돈이 모자란 상품은 `--color-text-muted`로 흐리게 두고 숨기지 않는다. 살 수 있는 값은 `--color-action`, 켜진 설정은 `--color-positive`다.
+- 부름말을 입력줄에 채운 품목 줄은 바탕이 `--color-selected`다. 돈이 모자란 상품은 `--color-text-muted`로 흐리게 두고 숨기지 않는다. 고른 줄에서는 대비가 4.5:1에 못 미치므로 `--color-text-notice`를 쓴다. 살 수 있는 값은 `--color-action`, 켜진 설정은 `--color-positive`다.
 - 글과 편지는 머리 아래에 본문을 쓰고, 그 아래에 이어서 할 일(`답장 쓰기`, `11 읽어`, `게시판`)을 버튼으로 둔다.
+- 다른 방에서 받은 표는 듣지 않는다. 줄과 할 일 버튼의 글자를 모두 `--color-button-disabled-text`로 흐리게 두고, 마우스를 올려도 밝아지지 않는다. 제목, 덧붙이는 말, 글의 본문은 그대로다. 숨기지 않는다.
 
 ### 버튼 상태
 
