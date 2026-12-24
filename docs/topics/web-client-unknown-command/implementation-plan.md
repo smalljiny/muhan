@@ -66,23 +66,24 @@ pnpm --filter client exec playwright test logTables composeBox chatLine suggesti
 
 ## Story List
 
-### [ ] Story 1: 모르는 명령에 원본의 문구로 답하고 고쳐 쓴 글을 정한다
+### [x] Story 1: 모르는 명령에 원본의 문구로 답하고 고쳐 쓴 글을 정한다
 
 - **Type**: tdd
 - **Goal**: 스펙 §3.1과 §3.2를 넣는다(G1, G2의 바탕).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for the reply text of an unknown command
-  - [ ] T1.2 — Reply with the original text when the verb is not in the verb table
-  - [ ] T1.3 — Write failing tests for command corrections
-  - [ ] T1.4 — Build corrections from word order and similar verbs
+  - [x] T1.1 — Write failing tests for the reply text of an unknown command
+  - [x] T1.2 — Reply with the original text when the verb is not in the verb table
+  - [x] T1.3 — Write failing tests for command corrections
+  - [x] T1.4 — Build corrections from word order and similar verbs
 - **Completion Criteria**:
-  - [ ] P-V 여섯 명령과 가짜 서버 브라우저 테스트가 모두 exit 0. 아직 쓰는 곳이 없는 이름 때문에 `knip`이 실패하면 Story 1과 Story 2를 한 커밋으로 묶지 말고 멈춰 보고한다
-  - [ ] T1.1과 T1.3의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 명령표에 없는 동사에는 원본의 문구, 옮기지 않은 명령과 `!`로 시작하는 줄에는 지금 문구라는 단언이 있다
-  - [ ] `공격 쥐`가 `쥐 공격`이 되고, 자모 하나가 틀린 동사가 바른 동사로 바뀌며 앞의 낱말이 그대로라는 단언이 있다
-  - [ ] 자모 여섯까지는 거리 1, 더 길면 2까지라는 경계의 단언이 있다
-  - [ ] 셋이 넘지 않고, 해석하지 못하는 글, 방 말하기, 원래 줄과 같은 글, 겹치는 글, 공백으로 끝나는 글이 나오지 않고, 글자 후보에 감정표현이 없다는 것을 임의의 줄로 확인하는 단언이 있다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 여섯 명령과 가짜 서버 브라우저 테스트가 모두 exit 0. 아직 쓰는 곳이 없는 이름 때문에 `knip`이 실패하면 Story 1과 Story 2를 한 커밋으로 묶지 말고 멈춰 보고한다
+  - [x] T1.1과 T1.3의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 명령표에 없는 동사에는 원본의 문구, 옮기지 않은 명령과 `!`로 시작하는 줄에는 지금 문구라는 단언이 있다
+  - [x] `공격 쥐`가 `쥐 공격`이 되고, 자모 하나가 틀린 동사가 바른 동사로 바뀌며 앞의 낱말이 그대로라는 단언이 있다
+  - [x] 자모 여섯까지는 거리 1, 더 길면 2까지라는 경계의 단언이 있다
+  - [x] 셋이 넘지 않고, 해석하지 못하는 글, 방 말하기, 원래 줄과 같은 글, 겹치는 글, 공백으로 끝나는 글이 나오지 않고, 글자 후보에 감정표현이 없다는 것을 임의의 줄로 확인하는 단언이 있다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 4a34e3b95145d12fbb70a5571117f08cc466ac85
 - **Commit**: `feat(client): 모르는 명령에 원본의 문구로 답하고 고쳐 쓸 글을 찾는다`
   ```
   Refs #518

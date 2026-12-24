@@ -70,7 +70,7 @@ const labelsOf = ({ items }: Suggestions) => items.map(({ label }) => label)
 describe('§3.2 1줄: 입력줄이 비어 있음', () => {
   it('주문의 이름은 넣지 않는다', () => {
     expect(suggest('', { creatures: ['해적'] })).toStrictEqual({
-      items: [run('봐', '봐'), run('소지품', '소지품'), fill('해적')],
+      items: [run('봐', '봐'), run('소지품', '소지품'), run('도움말', '도움말'), fill('해적')],
       hint: null,
     })
   })
@@ -280,7 +280,13 @@ describe('배운 주문이 없거나 모름', () => {
   ])('%s: 추천이 지금과 같다', (_name, spells) => {
     const world = { spells, creatures: ['해적'], people: ['타이'], carried: ['단검'] }
     expect(suggest('', world)).toStrictEqual({
-      items: [run('봐', '봐'), run('소지품', '소지품'), fill('해적'), fill('타이')],
+      items: [
+        run('봐', '봐'),
+        run('소지품', '소지품'),
+        run('도움말', '도움말'),
+        fill('해적'),
+        fill('타이'),
+      ],
       hint: null,
     })
     expect(suggest('해', world)).toStrictEqual({ items: [fill('해적')], hint: null })

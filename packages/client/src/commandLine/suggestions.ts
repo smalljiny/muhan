@@ -1,10 +1,12 @@
 // 입력줄의 글에 이어서 칠 말을 정한다(web-client-suggestions 스펙 §3.1). 표의 줄을 위에서부터 보아 처음 맞는 것을
 // 쓴다. 배운 주문의 줄은 web-client-spell-drawer 스펙 §3.2의 표다.
+// 모르는 명령을 보낸 뒤에는 표 대신 고쳐 쓴 글과 `도움말`을 보인다(web-client-unknown-command 스펙 §3.3).
 
 import type { InventoryState } from '../transport/inventoryState.js'
 import type { KnownSpells } from '../transport/knownSpellsState.js'
 import type { RoomState } from '../transport/roomState.js'
 import type { CastTarget } from '../transport/wsClient.js'
+import { commandCorrections } from './commandCorrections.js'
 import { callableExitText, setWimpyCommandText, type ProductCall } from './commandText.js'
 import { interpretCommandLine } from './interpretCommandLine.js'
 import { ORACLE_VERB_TABLE } from './oracleVerbTable.js'
@@ -27,7 +29,10 @@ export interface SuggestionInput {
 }
 
 export type Suggestion =
-  /** 입력줄을 이 글로 바꾼다. 이어 쓸 수 있게 공백으로 끝난다. */
+  /**
+   * 입력줄을 이 글로 바꾼다. 이름 버튼의 글은 이어 쓸 수 있게 공백으로 끝나고, 고쳐 쓴 글은 그대로 보낼 수 있게
+   * 공백으로 끝나지 않는다.
+   */
   | { readonly kind: 'fill'; readonly label: string; readonly text: string }
   /** 이 글을 친 것과 같다. chat은 말과 잡담이다. */
   | { readonly kind: 'run'; readonly label: string; readonly text: string; readonly chat: boolean }
@@ -49,6 +54,7 @@ const BLANK_NAME_LIMIT = 3
 const MATCHED_NAME_LIMIT = 5
 const TELL_HINT = '할 말을 이어 쓰면 이야기로 보냅니다'
 const SPEECH_HINT = '이 문장을 어디에 말할까요?'
+const CORRECTION_HINT = '이 명령인가요?'
 
 const NO_CAST_TARGET_HINT = '걸 수 있는 상대가 없습니다'
 
@@ -57,6 +63,8 @@ const NOTHING: Suggestions = { items: [], hint: null }
 function run(label: string, text: string): Suggestion {
   return { kind: 'run', label, text, chat: false }
 }
+
+const HELP = run('도움말', '도움말')
 
 type Pickable = SuggestionTarget | SpellTarget
 
@@ -75,7 +83,12 @@ function nameButtons(targets: readonly Pickable[], limit: number): readonly Sugg
 function forBlank(targets: readonly SuggestionTarget[]): Suggestions {
   const inRoom = targets.filter(({ kind }) => kind !== 'carried' && kind !== 'wimpy')
   return {
-    items: [run('봐', '봐'), run('소지품', '소지품'), ...nameButtons(inRoom, BLANK_NAME_LIMIT)],
+    items: [
+      run('봐', '봐'),
+      run('소지품', '소지품'),
+      HELP,
+      ...nameButtons(inRoom, BLANK_NAME_LIMIT),
+    ],
     hint: null,
   }
 }
@@ -227,6 +240,15 @@ function forNames(
 /** 품목 표에서 고른 상품의 추천. 상점의 상품임이 분명하므로 이름이 같은 다른 대상의 동작은 보이지 않는다. */
 export function productSuggestions({ buyText }: Pick<ProductCall, 'buyText'>): Suggestions {
   return { items: [run('사', buyText)], hint: null }
+}
+
+/** 모르는 명령을 보낸 뒤의 추천. 고쳐 쓴 글은 엉뚱한 일을 할 수 있어 채우기만 한다. */
+export function unknownCommandSuggestions(line: string): Suggestions {
+  const corrections = commandCorrections(line)
+  return {
+    items: [...corrections.map((text): Suggestion => ({ kind: 'fill', label: text, text })), HELP],
+    hint: corrections.length > 0 ? CORRECTION_HINT : null,
+  }
 }
 
 export function suggestionsFor({ text, ...sources }: SuggestionInput): Suggestions {
