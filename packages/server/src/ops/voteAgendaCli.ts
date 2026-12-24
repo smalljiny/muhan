@@ -167,12 +167,12 @@ async function showAgenda({ repo, out }: CommandContext): Promise<number> {
 }
 
 async function setOpen(open: boolean, { repo, out }: CommandContext): Promise<number> {
-  const agenda = (await repo.setAgendaOpen(open)) ? await repo.readAgenda() : null
+  const agenda = await repo.setAgendaOpen(open)
   if (agenda === null) {
     out(NO_AGENDA)
     return EXIT_REJECTED
   }
-  out(`안건 revision ${String(agenda.revision)}: ${open ? '진행' : '마감'}`)
+  out(`안건 revision ${String(agenda.revision)}: ${agenda.open ? '진행' : '마감'}`)
   return EXIT_OK
 }
 

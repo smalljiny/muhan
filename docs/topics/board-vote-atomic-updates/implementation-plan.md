@@ -62,23 +62,24 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
 
 ## Story List
 
-### [ ] Story 1: 거부된 읽기가 조회수를 바꾸지 않는다
+### [x] Story 1: 거부된 읽기가 조회수를 바꾸지 않는다
 
 - **Type**: tdd
 - **Goal**: 지운 글을 읽지 못한 사람은 그 글의 조회수를 바꾸지 않는다(G1).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for a post deleted between the lookup and the count
+  - [x] T1.1 — Write failing tests for a post deleted between the lookup and the count
     - 저장소는 실제 Mongo로, 서비스는 메모리 저장소로 본다.
-  - [ ] T1.2 — Put the deleted condition into the count update
+  - [x] T1.2 — Put the deleted condition into the count update
     - 스펙 §3.1의 표를 따른다. 인자는 반드시 넘기게 한다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 저장소: 지운 글을 빼고 세면 `null`을 받고 `readnum`이 그대로이며, 포함해 세면 1 작아진다는 단언이 있다
-  - [ ] 서비스: 스펙 §3.1 표의 네 행마다 답과 조회수의 단언이 있다
-  - [ ] 올린이가 제 글을 읽을 때 세지 않는 것과 통지가 먼저 나가는 것의 기존 단언이 그대로 통과한다
-  - [ ] 바꾼 기존 단언은 까닭과 함께 로컬 폴더의 `changed-assertions.md`에 적는다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 저장소: 지운 글을 빼고 세면 `null`을 받고 `readnum`이 그대로이며, 포함해 세면 1 작아진다는 단언이 있다
+  - [x] 서비스: 스펙 §3.1 표의 네 행마다 답과 조회수의 단언이 있다
+  - [x] 올린이가 제 글을 읽을 때 세지 않는 것과 통지가 먼저 나가는 것의 기존 단언이 그대로 통과한다
+  - [x] 바꾼 기존 단언은 까닭과 함께 로컬 폴더의 `changed-assertions.md`에 적는다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: b1706b0aeaf65d93784b3db8114e163dbf85f93a
 - **Commit**: `fix(server): 지운 글을 읽지 못하면 조회수를 바꾸지 않는다`
   ```
   Refs #361
