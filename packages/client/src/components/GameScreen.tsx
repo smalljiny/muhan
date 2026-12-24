@@ -71,7 +71,12 @@ export function GameScreen({
     },
     [setPicked],
   )
-  const { openPanel, dismiss, sheet, openerProps, counterpartProps } = usePanelSheet(narrow)
+  // 글쓰기 칸이 열린 동안에는 칸, 로그, `도망`만 쓴다. 한 줄로 받는 대화는 막지 않는다.
+  const boxOpen = commandLine.compose != null
+  const { openPanel, dismiss, sheet, openerProps, counterpartProps } = usePanelSheet(
+    narrow,
+    boxOpen,
+  )
   // 닫힌 소켓과 hello 전 새 소켓 구간의 송신을 막는다.
   const disabled = snapshot.status !== 'ready'
   const roomProps = { room, onMove: actions.move, disabled }
@@ -124,6 +129,7 @@ export function GameScreen({
                 {...roomProps}
                 {...counterpartProps('room')}
                 covered={openPanel === 'room'}
+                inert={boxOpen}
               />
             )
           }
@@ -133,6 +139,7 @@ export function GameScreen({
                 openerProps={openerProps}
                 dismiss={dismiss}
                 optionsButton={optionsButton}
+                inert={boxOpen}
               />
             )
           }

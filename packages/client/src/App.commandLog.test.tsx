@@ -97,9 +97,12 @@ describe('App 입력줄의 명령 줄', () => {
     const { user, send, socket } = renderEntered()
     emit(socket, composing)
 
-    await user.type(input(), '사과 버려{Enter}')
-    await user.type(input(), '둘째 줄{Enter}')
-    await user.type(input(), '.{Enter}')
+    const title = screen.queryByRole('textbox', { name: '제목' })
+    if (title !== null) await user.type(title, '공지')
+    await user.type(
+      screen.getByRole('textbox', { name: '내용' }),
+      '사과 버려{Enter}둘째 줄{Enter}.{Enter}',
+    )
     expect(sentFramesOfType(send, sent)).toHaveLength(1)
     expect(commandTexts()).toEqual([])
 

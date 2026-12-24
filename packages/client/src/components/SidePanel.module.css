@@ -13,6 +13,11 @@
   display: none;
 }
 
+/* 글쓰기 칸이 열려 막힌 동안 흐리다. */
+.panel[inert] {
+  opacity: 0.6;
+}
+
 /* 화면 가장자리가 바깥선을 자르지 않게 안쪽에 그린다. */
 .panel:focus-visible {
   outline-offset: -2px;

@@ -8,3 +8,15 @@
   flex: 1 0 auto;
   color: var(--color-text);
 }
+
+/* 글쓰기 칸이 열려 막힌 동안 흐리다. */
+.buttons[inert] {
+  opacity: 0.6;
+}
+
+/* 낮은 화면에서는 글쓰기 칸에 자리를 내준다. */
+@media (max-width: 1080px) and (max-height: 700px) {
+  .buttons[inert] {
+    display: none;
+  }
+}

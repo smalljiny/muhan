@@ -51,8 +51,8 @@ const ORIGINAL_ROWS: readonly Row[] = [
     event: listing([entry()]),
     expected: null,
   },
-  // board.c:249
-  { line: 'board.c:249', event: { type: 'board:composing' }, expected: '제목: ' },
+  // board.c:249의 제목 프롬프트는 글쓰기 칸의 제목 칸이 대신한다.
+  { line: 'board.c:249', event: { type: 'board:composing' }, expected: null },
   // board.c:309
   { line: 'board.c:309', event: { type: 'board:posted' }, expected: '게시물이 등록되었습니다.' },
   // board.c:448

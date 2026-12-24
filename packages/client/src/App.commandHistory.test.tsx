@@ -36,6 +36,7 @@ function renderEntered(entries: AliasEntry[] = []) {
 }
 
 const input = () => screen.getByLabelText('명령')
+const body = () => screen.getByRole('textbox', { name: '내용' })
 
 describe('App 이전 명령', () => {
   it('친 그대로 돌아오고, 거부한 명령도 부를 수 있다', async () => {
@@ -71,24 +72,22 @@ describe('App 이전 명령', () => {
     expect(input()).toHaveValue('북')
   })
 
-  it('글쓰기 중에는 부르지 않고 Esc는 지금 줄만 비우며, 쓴 줄은 기억하지 않는다', async () => {
+  it('글쓰기 중에는 부르지 않고 Esc는 글을 지우지 않으며, 쓴 줄은 기억하지 않는다', async () => {
     const { user, send, latest } = renderEntered()
     await user.type(input(), '북{Enter}')
     emit(latest(), { type: 'mail:composing', recipient: '철수' })
 
-    await user.type(input(), '첫 줄{Enter}')
-    await user.keyboard('{ArrowUp}')
-    expect(input()).toHaveValue('')
-    await user.type(input(), '지울 줄{ArrowUp}')
-    expect(input()).toHaveValue('지울 줄')
+    await user.type(body(), '첫 줄{ArrowUp}')
+    expect(body()).toHaveValue('첫 줄')
     await user.keyboard('{Escape}')
-    expect(input()).toHaveValue('')
+    expect(body()).toHaveValue('첫 줄')
     expect(screen.getByText(/편지를 쓰는 중/)).toBeInTheDocument()
 
-    await user.type(input(), '.{Enter}')
+    await user.type(body(), '{Enter}.{Enter}')
     expect(sentFramesOfType(send, 'mail:send')).toEqual([
       expect.objectContaining({ lines: ['첫 줄'] }),
     ])
+    await user.click(input())
     await user.keyboard('{ArrowUp}')
     expect(input()).toHaveValue('북')
   })

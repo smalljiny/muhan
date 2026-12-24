@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { LoggedEvent } from '../transport/wsClient'
 import { GameLog } from './GameLog'
 
-// 쓰기 안내 두 줄과 편지 본문의 빈 줄·들여쓰기를 pre-wrap으로 보존한다(post-office-mail 계획 7).
+// 쓰기 허락은 줄을 남기지 않고(web-client-compose-box 스펙 §3.7), 편지 본문의 빈 줄·들여쓰기를 pre-wrap으로 보존한다(post-office-mail 계획 7).
 
 function logged(events: readonly ServerEvent[]): LoggedEvent[] {
   return events.map((event, seq) => ({ seq, event }))
@@ -18,12 +18,17 @@ function codeOf(item: HTMLElement): HTMLElement {
 }
 
 describe('GameLog mail rows', () => {
-  it('preserves the two compose prompt lines', () => {
-    render(<GameLog events={logged([{ type: 'mail:composing', recipient: '철수' }])} />)
+  it('writes no row for the compose grants', () => {
+    render(
+      <GameLog
+        events={logged([
+          { type: 'mail:composing', recipient: '철수' },
+          { type: 'board:composing' },
+        ])}
+      />,
+    )
 
-    const code = codeOf(screen.getAllByRole('listitem')[0] as HTMLElement)
-    expect(code).toHaveStyle({ whiteSpace: 'pre-wrap' })
-    expect(code.textContent?.split('\n')).toHaveLength(2)
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0)
   })
 
   it('preserves blank lines and leading spaces of letters', () => {

@@ -97,11 +97,12 @@ describe('App 명령 입력란 말하기', () => {
     send.mockClear()
     emit(socket, { type: 'mail:composing', recipient: '철수' })
 
-    await user.type(input(), '안녕.{Enter}')
+    const body = screen.getByRole('textbox', { name: '내용' })
+    await user.type(body, '안녕.{Enter}')
     expect(send).not.toHaveBeenCalled()
-    expect(screen.getByText('철수에게 편지를 쓰는 중 (1/40줄)')).toBeInTheDocument()
+    expect(screen.getByText('1 / 40줄')).toBeInTheDocument()
 
-    await user.type(input(), '.{Enter}')
+    await user.type(body, '.{Enter}')
     expect(sentFrames(send)).toEqual([{ type: 'mail:send', recipient: '철수', lines: ['안녕.'] }])
   })
 
