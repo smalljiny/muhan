@@ -102,7 +102,7 @@
 - `{ type: 'world:hide', id?: string }` — 숨어(#247). 인자가 없다(`progress:train` 선례). 물건 숨기기는 아래 `world:hideItem`이 맡는다. `id`는 상관 키(선택)다.
   - 대기 간격·성공률·실명 상한은 전부 서버가 판정한다. 대기 중이면 `error{rule_rejected, "N초동안 기다리세요."}`(1초면 `1초만 기다리세요.`)로 거부하고 `id`를 `correlationId`로 반향한다. 라이브 상태·방을 해석하지 못하면 `error{internal}`이며 대기를 소모하지 않는다.
   - 시도가 성공이든 실패든 대기를 소모하고 `world:hid` 1개로 답한다. 기준은 [`character-flags.md`](character-flags.md) §은신 라이브 작성자와 해제 지점이다.
-- `{ type: 'world:hideItem', target?, ordinal?, instanceId?, id? }` — 방 바닥 물건 숨기기(#206, v86, `hideItemCommands.ts`). `target`(1~32자)과 `instanceId`(1~64자) 중 하나만 싣고 `ordinal`(1~99)은 `target`과만 쓴다(strict, 줍기의 지목 필드와 같다).
+- `{ type: 'world:hideItem', target?, ordinal?, instanceId?, id? }` — 방 바닥 물건 숨기기(#206, `hideItemCommands.ts`). `target`(1~32자)과 `instanceId`(1~64자) 중 하나만 싣고 `ordinal`(1~99)은 `target`과만 쓴다(strict, 줍기의 지목 필드와 같다).
   - 대기 중·못 찾음·숨길 수 없음은 `error{rule_rejected, 원문}`, 라이브 상태·방 미해석은 `error{internal}`이고 `id`를 `correlationId`로 반향한다. 굴림까지 가면 `world:itemHid`로 답하고, 물건의 표시가 바뀌었으면 `world:room`이 뒤따른다.
   - 기준은 [`movement-rooms.md`](movement-rooms.md) §물건 숨기기다.
 - `{ type: 'world:search', id?: string }` · `{ type: 'world:track', id?: string }` — 검색·찾아·추적(#344, v59). 인자가 없다(strict). 대기 거부와 추적의 직업(포졸·INVINCIBLE 이상)·실명 거부는 `error{rule_rejected, 원문}`이고 `id`를 `correlationId`로 반향한다. 굴림까지 가면 본인 `world:searched`·`world:tracked` 1개로 답한다. 기준은 [`thief-search-skills.md`](thief-search-skills.md)다.
