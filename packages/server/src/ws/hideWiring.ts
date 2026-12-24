@@ -1,6 +1,6 @@
 import type { RoomNode } from 'shared'
 import type { CombatRegistry } from '../combat/combatRegistry.js'
-import type { EntryLogger } from '../world/liveCharacterEntry.js'
+import type { EntryLogger } from '../world/entryLogger.js'
 import type { LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import type { RoomViewSources } from '../world/roomView.js'

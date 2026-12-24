@@ -1,5 +1,5 @@
 import type { RoomNode, ServerEvent } from 'shared'
-import type { EntryLogger } from '../world/liveCharacterEntry.js'
+import type { EntryLogger } from '../world/entryLogger.js'
 import {
   isPresenceAnnounced,
   isPresenceListed,
@@ -8,7 +8,8 @@ import {
   type PresenceLeaveContext,
   type PresenceVisibilityChange,
 } from '../world/presence.js'
-import type { MoveActor, TryMoveDeps } from '../world/tryMove.js'
+import type { TryMoveDeps } from '../world/tryMove.js'
+import type { MoveActor } from '../world/moveTypes.js'
 import { safeLogError } from './isolate.js'
 import type { RecipientEventBuilder, SendToRoom } from './roomBroadcast.js'
 

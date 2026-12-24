@@ -42,8 +42,7 @@
 import type { ExitEdge, RoomNode } from 'shared'
 import { F_ISSET, PDMINV, PHIDDN } from './hexFlags.js'
 import { detectsInvisible, isHiddenFrom, isInvisibleTo } from './occupantVisibility.js'
-// type-only import라 tryMove.ts와의 순환은 컴파일 시 지워진다.
-import type { MoveActor, MoveMode } from './tryMove.js'
+import type { MoveActor, MoveMode } from './moveTypes.js'
 
 /** 점유 변화 종류 — `world:presence` 이벤트의 `change`와 같은 값. */
 export type PresenceChange =

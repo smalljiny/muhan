@@ -8,7 +8,7 @@ import { buildSpawnTemplateIndex, createInstanceIdAllocator } from '../world/spa
 import { createCreatureLedgers } from '../combat/creatureLedgers.js'
 import { createCombatRegistry } from '../combat/combatRegistry.js'
 import type { PlayerCombatState } from '../combat/playerState.js'
-import type { MoveActor } from '../world/tryMove.js'
+import type { MoveActor } from '../world/moveTypes.js'
 import { F_ISSET, F_SET, PPOISN } from '../world/hexFlags.js'
 import { NO_FLAGS } from '../world/roomFixtures.testutil.js'
 

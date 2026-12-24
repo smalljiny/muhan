@@ -6,10 +6,10 @@ import type { CombatTimerMemory, CombatTimers } from '../combat/combatTimerMemor
 import type { HouseDirectory } from '../house/houseDirectory.js'
 import {
   createLiveCharacterEntry,
-  type EntryLogger,
   type LiveCharacterEntry,
   type LiveCharacterEntryDeps,
 } from '../world/liveCharacterEntry.js'
+import type { EntryLogger } from '../world/entryLogger.js'
 import type { LiveCharacter } from '../world/liveCharacterRegistry.js'
 import { CHARACTERS_COLLECTION } from '../world/markCharacterDirty.js'
 import { reportInventoryIntegrity } from './inventoryIntegrityLog.js'

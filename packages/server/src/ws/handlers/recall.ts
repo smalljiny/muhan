@@ -1,5 +1,5 @@
 import type { Character, ClientCommand, ServerEvent } from 'shared'
-import type { CommandHandler } from '../router.js'
+import type { CommandHandler } from '../commandHandler.js'
 import type { ActorContext } from '../actorContext.js'
 import type { RecallHandlerDeps } from '../movementCommandDeps.js'
 import { judgeRecall, recallDestination } from '../../world/recall.js'

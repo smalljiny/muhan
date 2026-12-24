@@ -9,7 +9,7 @@ import {
   type RemoveRejectCode,
   type WearRejectCode,
 } from '../../items/equip.js'
-import { EQUIPMENT_REJECT_CODES, type EquipmentRejectCode } from './equipment.js'
+import { EQUIPMENT_REJECT_CODES, type EquipmentRejectCode } from './equipmentRejectCode.js'
 import {
   EQUIPMENT_REJECT_MESSAGES,
   HOLD_REJECT_MESSAGES,

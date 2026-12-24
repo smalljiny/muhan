@@ -1,9 +1,9 @@
 import type { Character, RoomNode, ServerEvent } from 'shared'
 import { hasFlag } from '../world/door.js'
 import type { LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
+import type { EntryLogger } from '../world/entryLogger.js'
 import { RSUVIV } from '../world/moveGates.js'
 import { isInvisibleTo, type ResolveActorFlags } from '../world/occupantVisibility.js'
-import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
 import { isolateCall, safeLogError, type SafeLogError } from './isolate.js'
 
 /** 전 서버 공지 이벤트 — `chat:notice` 한 variant, 종류는 `notice.kind`로 가른다(스펙 §3.2·D10). */
@@ -87,7 +87,10 @@ export type WorldAnnouncer = (event: ChatNoticeEvent, excludeCharacterId: string
  * 묶음 필드 확정 시점에 묶이지 않게 한다. 잡담듣기 거부 필터는 걸지 않는다(원본 `broadcast_all`).
  */
 export function createWorldAnnouncer(
-  source: Pick<CastHandlerDeps, 'liveRegistry' | 'sendToCharacter' | 'logger'>,
+  source: Pick<WorldNoticeDeps, 'sendToCharacter'> & {
+    readonly liveRegistry: Pick<LiveCharacterRegistry, 'get' | 'register' | 'list'>
+    readonly logger: Pick<EntryLogger, 'error'>
+  },
 ): WorldAnnouncer {
   return (event, excludeCharacterId) => {
     const logError = safeLogError(source.logger)

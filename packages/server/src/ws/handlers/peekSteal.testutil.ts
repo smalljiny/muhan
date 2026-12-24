@@ -27,7 +27,7 @@ import { createHideCooldowns } from '../hideCooldowns.js'
 import { createInvisibilityRelease, type ReleaseInvisibility } from '../invisibilityRelease.js'
 import type { PeekStealHandlerDeps } from '../peekStealDeps.js'
 import { createRoomBroadcast, type SendToRoom } from '../roomBroadcast.js'
-import type { CommandHandler } from '../router.js'
+import type { CommandHandler } from '../commandHandler.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { createStealthRelease, type ReleaseStealth } from '../stealthRelease.js'
 

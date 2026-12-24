@@ -286,7 +286,7 @@ function talk(
   return undefined
 }
 
-/** `talk:ask` 핸들러 — 라우터 `CommandHandler`와 같은 모양이다. 라우터를 import하면 순환이라 여기서 적는다. */
+/** `talk:ask` 핸들러 — `CommandHandler`와 같은 모양이다. */
 type TalkHandler = (command: ClientCommand, actor: ActorContext) => HandlerResult | undefined
 
 /** `talk:ask` 핸들러 팩토리. */

@@ -17,11 +17,8 @@ import { checkSpellPlayerTarget } from '../spellPvpGate.js'
 import { stampSpellCooldown } from '../stampSpellCooldown.js'
 import { castUnveil, type CastUnveilResult } from './castUnveil.js'
 import type { CastHandlerDeps } from './combatHandlerDeps.js'
-import {
-  executeOffensiveSpell,
-  type OffensiveExecutionResult,
-  type OffensiveTarget,
-} from './executeOffensiveSpell.js'
+import { executeOffensiveSpell, type OffensiveTarget } from './executeOffensiveSpell.js'
+import type { OffensiveExecutionResult } from './offensiveSpellTypes.js'
 
 /** 공격 주문 경로 입력 — cast 핸들러가 게이트 ①~⑥·은신 해제를 마친 뒤의 스냅샷. */
 export interface OffensiveCastInput {

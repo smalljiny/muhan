@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { ServerEvent } from 'shared'
 import { withFollowers } from './followMovement.js'
 import { arrivedEvent, AWAY, connectionOf, HERE, setupFollow } from './handlers/follow.testutil.js'
-import type { CommandHandler } from './router.js'
+import type { CommandHandler } from './commandHandler.js'
 import { makeErrorEvent } from './serverEvent.js'
 
 /**

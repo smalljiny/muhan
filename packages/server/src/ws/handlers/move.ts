@@ -1,5 +1,5 @@
 import { StatIndex, effectiveStatsAt, type ClientCommand, type ServerEvent } from 'shared'
-import type { CommandHandler } from '../router.js'
+import type { CommandHandler } from '../commandHandler.js'
 import type { ActorContext } from '../actorContext.js'
 import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
 import {
@@ -13,7 +13,7 @@ import {
 import type { CombatRegistry } from '../../combat/combatRegistry.js'
 import type { PlayerCombatState } from '../../combat/playerState.js'
 import { fallResistance, isClimbRollRequired, type ClimbOutcome } from '../../world/climb.js'
-import type { EntryLogger } from '../../world/liveCharacterEntry.js'
+import type { EntryLogger } from '../../world/entryLogger.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { notifyPlayerDeath, type PlayerDeathNoticeDeps } from '../playerDeathNotice.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'

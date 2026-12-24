@@ -19,8 +19,8 @@ import {
   type FallActor,
   type FallOutcome,
 } from './climb.js'
-// type-only import라 presence.ts와의 순환은 컴파일 시 지워진다.
 import type { PresenceJoinContext, PresenceLeaveContext } from './presence.js'
+import type { MoveActor, MoveMode } from './moveTypes.js'
 
 /**
  * 통합 이동 경로 — 원본 A4 §8의 4중 복제 이동 코드를 단일 `tryMove`로 통합한다.
@@ -51,16 +51,6 @@ import type { PresenceJoinContext, PresenceLeaveContext } from './presence.js'
 // ── actor·mode·결과 타입 ──────────────────────────────────────────────────────
 
 /**
- * 이동 actor의 최소 shape. 실 `ActorContext`를 import하지 않는다 — currentRoomId는 후속
- * 방 배치 에픽에서 얻으므로(지금은 seam) 로컬 최소 타입으로 둔다. ActorContext가 구조적으로
- * 이 타입에 할당 가능해지면(characterId+currentRoomId 보유) world/를 ws/에 결합하지 않고 붙는다.
- */
-export type MoveActor = {
-  readonly characterId: string
-  readonly currentRoomId: number
-}
-
-/**
  * tryMove의 이동자 — 방송·훅 seam이 받는 `MoveActor`에 게이트가 읽는 level·class·flags·gender·carriedWeight·
  * familyId·houseId·isInvitedTo를 더한다. gender는 라이브 문서 값, carriedWeight는 `carryState(...).weightCarried`(오라클 `weight_ply`),
  * familyId는 `family?.id ?? 0`(패거리 전용 게이트), houseId·isInvitedTo는 집 번호와 초대 명단(결혼 게이트)이다.
@@ -87,14 +77,6 @@ export type TryMoveActor = MoveActor &
     readonly hpCurrent: number
     readonly fallResistance: () => number
   }
-
-/**
- * 이동 mode — 출구 **선택 방식**만 결정한다(게이트 검사 본체는 공유). spec §3.4:
- *   - directional/named/sneak: 이름/방향 문자열(selector)로 출구를 선형 탐색.
- *   - flee: 출구 선택·도착 판정은 `world/flee.ts`가 맡는다. `tryMove`는 받지 않고,
- *     presence 문맥과 `relocateOccupant` ctx만 이 값을 쓴다.
- */
-export type MoveMode = 'directional' | 'named' | 'flee' | 'sneak'
 
 /** `tryMove`가 받는 mode — 이름/방향 탐색 mode만. flee는 `relocateOccupant`로 직접 재배치한다. */
 export type TryMoveMode = Exclude<MoveMode, 'flee'>

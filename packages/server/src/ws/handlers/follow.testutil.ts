@@ -20,7 +20,7 @@ import {
 import type { GroupHandlerDeps } from '../groupDeps.js'
 import { createConnectionContext, type ConnectionContext } from '../connection.js'
 import { createRoomBroadcast } from '../roomBroadcast.js'
-import type { CommandHandler } from '../router.js'
+import type { CommandHandler } from '../commandHandler.js'
 import { normalizeHandlerEvents } from '../router.js'
 import { ruleRejected } from '../socialChatDeps.testutil.js'
 

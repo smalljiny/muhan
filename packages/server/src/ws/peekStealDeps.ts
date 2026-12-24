@@ -5,7 +5,7 @@ import { createHideCooldowns, type HideCooldowns } from './hideCooldowns.js'
 
 /**
  * 엿봐·훔쳐가 쓰는 아이템 명령 seam — 아이템 명령 묶음과 같은 인스턴스를 받지만 그 타입을 import하지 않고 필드만
- * 구조적으로 받는다(`giveDeps.ts` 선례 — `itemCommandDeps.ts`는 라우터에 닿는다).
+ * 구조적으로 받는다(`giveDeps.ts` 선례).
  *
  * - `markObjectDirty`: 훔친 물건 문서 한 건의 마킹(PS8).
  * - `newObjectId`: 몬스터 소지품을 새 소유 문서로 바꿀 때의 `_id` 생성기(줍기 선례).

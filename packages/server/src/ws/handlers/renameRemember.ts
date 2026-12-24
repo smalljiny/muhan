@@ -20,7 +20,7 @@ import { toInventoryItemView } from '../inventoryView.js'
 import { isolateCall, safeLogError } from '../isolate.js'
 import { actorObservedFor } from '../observerBroadcast.js'
 import type { RenameRememberHandlerDeps } from '../renameRememberDeps.js'
-import type { CommandHandler } from '../router.js'
+import type { CommandHandler } from '../commandHandler.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { isStorableObject, resolveLiveScope, type HandlerResult } from './itemHandlerCommon.js'
 

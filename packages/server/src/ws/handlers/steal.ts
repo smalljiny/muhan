@@ -23,7 +23,7 @@ import {
   targetStatsOf,
   type RoomTarget,
 } from './peekStealTarget.js'
-import type { CommandHandler } from '../router.js'
+import type { CommandHandler } from '../commandHandler.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { resolveLiveScope, type HandlerResult } from './itemHandlerCommon.js'
 import {

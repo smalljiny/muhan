@@ -15,7 +15,7 @@ import { characterStatsEvent } from '../characterStatsEvent.js'
 import type { IncinerateHandlerDeps } from '../incinerateDeps.js'
 import { isolateCall, safeLogError } from '../isolate.js'
 import { actorObservedFor } from '../observerBroadcast.js'
-import type { CommandHandler } from '../router.js'
+import type { CommandHandler } from '../commandHandler.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { resolveLiveScope, withoutObject, type HandlerResult } from './itemHandlerCommon.js'
 

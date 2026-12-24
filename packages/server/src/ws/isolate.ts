@@ -1,4 +1,4 @@
-import type { EntryLogger } from '../world/liveCharacterEntry.js'
+import type { EntryLogger } from '../world/entryLogger.js'
 
 /**
  * 예외 격리 헬퍼 — 던지면 안 되는 경로(presence 방송·라운드 통지·tick 래퍼·사망 seam 등)가 공유한다.

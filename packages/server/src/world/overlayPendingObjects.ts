@@ -1,5 +1,5 @@
 import type { ObjectInstance } from 'shared'
-import type { EntryLogger } from './liveCharacterEntry.js'
+import type { EntryLogger } from './entryLogger.js'
 import { overlayPendingHoldings } from './overlayPendingHoldings.js'
 
 /**
