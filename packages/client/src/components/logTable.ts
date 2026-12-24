@@ -1,10 +1,10 @@
-// 로그에 표로 그리는 이벤트(품목·글 목록·글·설정)의 내용을 만드는 순수 함수.
+// 로그에 표로 그리는 이벤트(품목·글 목록·글·편지·설정)의 내용을 만드는 순수 함수.
 // 표의 모양과 누르기는 그리는 쪽이 맡고, 여기서는 글과 칠 명령만 정한다.
 // - 수는 세 자리마다 쉼표를 넣는다. 글 번호와 도망수치는 명령에 치는 글이라 넣지 않는다.
 // - 빈 목록도 줄 없는 표로 만든다. 그때 한 줄 문구를 쓰는 일은 부르는 쪽이 가른다.
 import type { ServerEvent } from 'shared/protocol'
 
-import type { ProductCall } from '../commandLine/commandText'
+import { replyCommandText, type ProductCall } from '../commandLine/commandText'
 import {
   OPTION_STATE_KEYS,
   type OptionsState,
@@ -18,9 +18,10 @@ export type ShopListEvent = Extract<ServerEvent, { type: 'shop:list' }>
 export type BoardListingEvent = Extract<ServerEvent, { type: 'board:listing' }>
 export type BoardArticleEvent = Extract<ServerEvent, { type: 'board:article' }>
 export type CharacterOptionsEvent = Extract<ServerEvent, { type: 'character:options' }>
+export type MailLettersEvent = Extract<ServerEvent, { type: 'mail:letters' }>
 /** 로그에 표로 그리는 이벤트. */
 export type LogTableEvent =
-  ShopListEvent | BoardListingEvent | BoardArticleEvent | CharacterOptionsEvent
+  ShopListEvent | BoardListingEvent | BoardArticleEvent | MailLettersEvent | CharacterOptionsEvent
 
 type BoardEntry = BoardListingEvent['entries'][number]
 
@@ -72,6 +73,15 @@ export interface BoardArticleTable {
   readonly actions: readonly string[]
 }
 
+/** 받은 편지 한 통. */
+export interface LetterTable {
+  readonly title: string
+  readonly note: string
+  readonly lines: readonly string[]
+  /** 답장 버튼이 보낼 명령과 접근 이름. 그 명령으로 보낸 사람을 부를 수 없으면 null이다. */
+  readonly reply: { readonly command: string; readonly label: string } | null
+}
+
 /** 설정의 줄을 누르면 할 일. run은 친 것처럼 보내고, fill은 입력줄에 부름말을 채운다. */
 export type OptionAction =
   | { readonly kind: 'run'; readonly command: string }
@@ -105,6 +115,12 @@ const OPTION_TEXT: Readonly<
 const NUMBER = new Intl.NumberFormat('ko-KR')
 
 const twoDigits = (value: number): string => String(value).padStart(2, '0')
+
+/** 오래 남는 글이라 해까지 적는다. */
+function dateTimeText(epochMs: number): string {
+  const { year, month, day, hour, minute } = seoulDate(epochMs)
+  return `${year}년 ${month}월 ${day}일 ${hour}시 ${minute}분`
+}
 
 /** 빈 값은 구분 기호까지 뺀다. */
 const joinMeta = (...parts: readonly string[]): string =>
@@ -168,17 +184,31 @@ export function boardArticleTable(
   event: BoardArticleEvent,
   nextNumber: number | null,
 ): BoardArticleTable {
-  const { year, month, day, hour, minute } = seoulDate(event.postedAt)
   return {
     title: numberedTitle(event),
     note: joinMeta(
       event.author,
-      `${year}년 ${month}월 ${day}일 ${hour}시 ${minute}분`,
+      dateTimeText(event.postedAt),
       lineCountText(event),
       readCountText(event),
     ),
     lines: event.lines,
     actions: [...(nextNumber === null ? [] : [readCommand(nextNumber)]), '게시판'],
+  }
+}
+
+/** 편지 한 통의 표. */
+export function letterTable({
+  sender,
+  sentAt,
+  lines,
+}: MailLettersEvent['letters'][number]): LetterTable {
+  const command = replyCommandText(sender)
+  return {
+    title: `${sender}에게서 온 편지`,
+    note: dateTimeText(sentAt),
+    lines,
+    reply: command === null ? null : { command, label: `${sender}에게 답장 쓰기` },
   }
 }
 

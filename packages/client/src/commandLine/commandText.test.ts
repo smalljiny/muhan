@@ -1,6 +1,6 @@
 // 버튼·폼 조작을 다시 칠 수 있는 글로 적는 표(web-client-command-log 스펙 §3.3). 줄마다 글과, 그 글을 입력줄
 // 해석기로 푼 명령을 함께 본다. 기대값은 리터럴로 적는다.
-import type { ClientCommand } from 'shared/protocol'
+import { MAIL_RECIPIENT_MAX, type ClientCommand } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -11,6 +11,7 @@ import {
   exitCommandText,
   PLAIN_COMMAND_TEXT,
   productCall,
+  replyCommandText,
   setWimpyCommandText,
   targetCommandText,
   type TargetVerb,
@@ -277,6 +278,35 @@ describe('castCommandText', () => {
       '회복 30 백금 조각들 주문',
     )
     expect(castCommandText('회복', { names: ['거미'], index: -1 })).toBeNull()
+  })
+})
+
+describe('replyCommandText', () => {
+  it.each<[string, string]>([
+    ['나래', '나래'],
+    ['Narae', 'narae'],
+    ['나래2', '나래2'],
+    ['가'.repeat(MAIL_RECIPIENT_MAX), '가'.repeat(MAIL_RECIPIENT_MAX)],
+  ])('%s에게 쓰는 글은 받는 사람이 %s(으)로 풀린다', (sender, recipient) => {
+    const text = replyCommandText(sender)
+    expect(text).toBe(`${sender} 편지보내기`)
+    expect(commandOf(text)).toStrictEqual({ type: 'mail:compose', recipient })
+  })
+
+  it.each([
+    ['두 단어', '검은 나래'],
+    ['공백으로 시작', ' 나래'],
+    ['번호', '30'],
+    ['음수 번호', '-2'],
+    ['`!`로 시작', '!나래'],
+    ['`#`이 든', '나래#둘'],
+    // 줄임말이 이름을 본문에 넣은 뒤 나눌 수 있다.
+    ['`;`이 든', '가;나래'],
+    ['상한보다 긴', '가'.repeat(MAIL_RECIPIENT_MAX + 1)],
+    ['금지 문자가 든', '나\u200b래'],
+    ['빈', ''],
+  ])('%s 이름이면 null이다', (_name, sender) => {
+    expect(replyCommandText(sender)).toBeNull()
   })
 })
 

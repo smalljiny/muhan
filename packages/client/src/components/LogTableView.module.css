@@ -4,6 +4,11 @@
   background: var(--color-surface);
 }
 
+/* 한 항목에 이어 놓은 편지. 로그의 항목 사이와 같은 간격이다. */
+.table + .table {
+  margin-top: 4px;
+}
+
 .head {
   display: flex;
   flex-wrap: wrap;
