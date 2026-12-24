@@ -16,6 +16,8 @@ import {
   HIDE_DURATION_SEC,
   STEALTH_CLASS,
   hideChance,
+  hideItemChance,
+  hideItemSucceeds,
   hideSucceeds,
   hideWaitInterval,
   isStealthMover,
@@ -25,7 +27,7 @@ import {
 } from './stealth.js'
 
 /**
- * 은신 순수 판정 테스트 — hide 성공률(command5.c:765-796)·대기 간격(:753-763)·move 은신 분기
+ * 은신 순수 판정 테스트 — hide 성공률(command5.c:765-796)·물건 숨기기 성공률(:811-819)·대기 간격(:753-763)·move 은신 분기
  * (command2.c:467-492).
  *
  * 계층 규약: stealth.ts는 combat/을 import하지 않고 클래스 상수를 로컬 사본으로 둔다. 이 테스트만
@@ -113,6 +115,38 @@ describe('hideSucceeds', () => {
     const input = { class: THIEF, level: 5, dexBonus: 2, blind: false }
     expect(hideSucceeds(input, 23)).toBe(true)
     expect(hideSucceeds(input, 24)).toBe(false)
+  })
+})
+
+describe('hideItemChance — 물건 숨기기 성공률(command5.c:811-819)', () => {
+  it.each([THIEF, ASSASSIN])('class %i L5 B2 → 10+5*2+5*2 = 30, 고레벨은 90 상한', (cls) => {
+    expect(hideItemChance({ class: cls, level: 5, dexBonus: 2 })).toBe(30)
+    expect(hideItemChance({ class: cls, level: 160, dexBonus: 7 })).toBe(90)
+  })
+
+  it('RANGER는 상한이 없다 — L5 B2 → 5+9*2+6 = 29, L100 B7 → 5+9*25+21 = 251', () => {
+    expect(hideItemChance({ class: RANGER, level: 5, dexBonus: 2 })).toBe(29)
+    expect(hideItemChance({ class: RANGER, level: 100, dexBonus: 7 })).toBe(251)
+  })
+
+  it.each([0, FIGHTER, MAGE, INVINCIBLE, CARETAKER, SUB_DM, DM])(
+    'class %i는 그 밖 식이다(초인 이상도 도둑 식이 아니다) — L5 B2 → 17, 고레벨은 90 상한',
+    (cls) => {
+      expect(hideItemChance({ class: cls, level: 5, dexBonus: 2 })).toBe(17)
+      expect(hideItemChance({ class: cls, level: 160, dexBonus: 7 })).toBe(90)
+    },
+  )
+
+  it('음수 bonus는 하한 없이 음수 확률이 되고 n = 1도 실패한다', () => {
+    const input = { class: THIEF, level: 1, dexBonus: -4 }
+    expect(hideItemChance(input)).toBe(-5)
+    expect(hideItemSucceeds(input, 1)).toBe(false)
+  })
+
+  it('n == chance면 성공, n == chance+1이면 실패', () => {
+    const input = { class: THIEF, level: 5, dexBonus: 2 }
+    expect(hideItemSucceeds(input, 30)).toBe(true)
+    expect(hideItemSucceeds(input, 31)).toBe(false)
   })
 })
 
@@ -209,6 +243,18 @@ describe('골든 fixture approve', () => {
         n: number
       }
       return hideSucceeds(c, c.n)
+    }
+    expect(() => approve(fixture, sut)).not.toThrow()
+  })
+
+  it('hide_item_chance.json — hideItemSucceeds가 전 케이스를 통과한다', () => {
+    // anti-tautology: expected는 hideItemChanceFixture.ts의 독립 옮겨 적기, SUT는 stealth.ts 구현.
+    const fixture = loadFixture('hide_item_chance.json')
+    expect(fixture.oracle.method).toBe('manual')
+    expect(fixture.cases.length).toBeGreaterThan(0)
+    const sut = (input: unknown): unknown => {
+      const c = input as { class: number; level: number; dexBonus: number; n: number }
+      return hideItemSucceeds(c, c.n)
     }
     expect(() => approve(fixture, sut)).not.toThrow()
   })

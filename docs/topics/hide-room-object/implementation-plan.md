@@ -62,22 +62,23 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
 
 ## Story List
 
-### [ ] Story 1: 물건 숨기기의 와이어와 로그 문구
+### [x] Story 1: 물건 숨기기의 와이어와 로그 문구
 
 - **Type**: tdd
 - **Goal**: 새 명령과 두 이벤트가 검증되고(스펙 §3.1), 두 이벤트가 원본 문구의 한 줄로 보인다(§3.4, G3의 표시).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for the command, the two events, and their log lines
-  - [ ] T1.2 — Add the schemas in a new file and raise the protocol version
-  - [ ] T1.3 — Describe and classify the two events in the client log
+  - [x] T1.1 — Write failing tests for the command, the two events, and their log lines
+  - [x] T1.2 — Add the schemas in a new file and raise the protocol version
+  - [x] T1.3 — Describe and classify the two events in the client log
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 명령이 이름과 id 중 하나만 받고, 둘 다 있거나 없으면 거부하며, 상한이 줍기 명령과 같다는 단언이 있다
-  - [ ] `PROTOCOL_VERSION`이 `origin/develop` 값 + 1이고 이력 주석이 있다
-  - [ ] 본인과 관찰자의 성공, 실패 네 문구와 받침에 따른 조사를 단언한다
-  - [ ] 두 이벤트가 전투 줄이 아니고, 분류가 `world:hid`, `world:hideObserved`와 같으며, 관찰 통지가 오류 배너를 지우지 않는다는 단언이 있다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 명령이 이름과 id 중 하나만 받고, 둘 다 있거나 없으면 거부하며, 상한이 줍기 명령과 같다는 단언이 있다
+  - [x] `PROTOCOL_VERSION`이 `origin/develop` 값 + 1이고 이력 주석이 있다
+  - [x] 본인과 관찰자의 성공, 실패 네 문구와 받침에 따른 조사를 단언한다
+  - [x] 두 이벤트가 전투 줄이 아니고, 분류가 `world:hid`, `world:hideObserved`와 같으며, 관찰 통지가 오류 배너를 지우지 않는다는 단언이 있다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 12ce73ab3982000e9321203084a760cb64983132
 - **Commit**: `feat(shared): 물건 숨기기의 와이어와 로그 문구를 더한다`
   ```
   Refs #206

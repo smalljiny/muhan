@@ -7,7 +7,7 @@ import { assemblePlayerCombatState } from '../combat/assemblePlayerCombatState.j
 import { composeCharacterFlags } from '../character/flags.js'
 import { F_ISSET, PINVIS } from '../world/hexFlags.js'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
-import { makeRoom } from '../world/roomFixtures.testutil.js'
+import { makeRoom, makeRoomViewSources } from '../world/roomFixtures.testutil.js'
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import type { BroadcastVisibility } from './presenceBroadcaster.js'
 import type { SendToRoom } from './roomBroadcast.js'
@@ -36,6 +36,7 @@ function makeParts(character: Character) {
     ),
   )
   const parts: HideWiringParts = {
+    ...makeRoomViewSources(),
     liveRegistry,
     combatRegistry,
     markCharacterDirty: vi.fn<MarkCharacterDirty>(),
@@ -68,6 +69,24 @@ describe('createHideWiring', () => {
     expect(hide.hideDeps.resolveActorFlags).toBe(parts.resolveActorFlags)
     expect(hide.hideDeps.presence).toBe(parts.presence)
     expect(hide.hideDeps.logger).toBe(parts.logger)
+  })
+
+  it('hideItemDeps는 hideDeps와 같은 대기 저장소·굴림 seam과 부품의 기존 인스턴스를 싣는다', () => {
+    const { parts } = makeParts(makeCharacter({ _id: ACTOR, currentRoom: 5 }))
+
+    const hide = createHideWiring(parts)
+
+    expect(hide.hideItemDeps.cooldowns).toBe(hide.hideDeps.cooldowns)
+    expect(hide.hideItemDeps.stealthRng).toBe(hide.hideDeps.stealthRng)
+    expect(hide.hideItemDeps.liveRegistry).toBe(parts.liveRegistry)
+    expect(hide.hideItemDeps.now).toBe(parts.now)
+    expect(hide.hideItemDeps.resolveRoom).toBe(parts.resolveRoom)
+    expect(hide.hideItemDeps.resolveCharacterName).toBe(parts.resolveCharacterName)
+    expect(hide.hideItemDeps.resolveActorFlags).toBe(parts.resolveActorFlags)
+    expect(hide.hideItemDeps.resolveSightTraits).toBe(parts.resolveSightTraits)
+    expect(hide.hideItemDeps.currentHour).toBe(parts.currentHour)
+    expect(hide.hideItemDeps.sendToRoom).toBe(parts.sendToRoom)
+    expect(hide.hideItemDeps.logger).toBe(parts.logger)
   })
 
   it('stealthRng는 부품의 mrand(1, 100)를 호출마다 1회 부른다', () => {
