@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test'
-import { PROTOCOL_VERSION, type ServerEvent } from 'shared/protocol'
+import type { ServerEvent } from 'shared/protocol'
 
 import { inventorySnapshotEvent } from '../src/test/inventoryFixtures.testutil'
 import { makeRoom, roomEvent } from '../src/test/roomFixtures.testutil'
 import { makeStats, statsEvent } from '../src/test/statsFixtures.testutil'
+import { serveGame } from './fakeGameServer'
 
 // 이야기 버튼의 자리 e2e — 좁은 화면에서 누르기 전에 받는 사람이 보이는지는 jsdom이 모른다. 방에 다른 사람이 있어야
 // 하므로 logTables.spec.ts처럼 게임 소켓을 가짜 서버로 바꾼다. compose 스택과 dev 로그인이 없어도 된다.
@@ -12,7 +13,6 @@ const PHONE = { width: 390, height: 844 }
 const NAME = '제갈공명이'
 
 const ENTRY: readonly ServerEvent[] = [
-  { type: 'system:hello', protocolVersion: PROTOCOL_VERSION },
   { type: 'session:entered', characterId: 'c1' },
   roomEvent(
     makeRoom({
@@ -31,9 +31,7 @@ for (const rest of ['안녕하세요', '따']) {
   test(`좁은 화면: \`${rest}\`를 이어 쓰면 받는 사람을 적은 이야기 버튼이 스크롤하지 않아도 다 보인다`, async ({
     page,
   }) => {
-    await page.routeWebSocket('**/game', (socket) => {
-      for (const event of ENTRY) socket.send(JSON.stringify(event))
-    })
+    await serveGame(page, ENTRY)
     await page.setViewportSize(PHONE)
     await page.goto('/')
     await page.getByRole('textbox', { name: '명령' }).fill(`${NAME} ${rest}`)

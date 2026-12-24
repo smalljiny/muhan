@@ -1,9 +1,10 @@
-import { expect, test, type Locator, type Page, type WebSocketRoute } from '@playwright/test'
-import { PROTOCOL_VERSION, type ServerEvent } from 'shared/protocol'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import type { ServerEvent } from 'shared/protocol'
 
 import { makeItemView, inventorySnapshotEvent } from '../src/test/inventoryFixtures.testutil'
 import { makeRoom, roomEvent } from '../src/test/roomFixtures.testutil'
 import { makeStats, statsEvent } from '../src/test/statsFixtures.testutil'
+import { serveGame } from './fakeGameServer'
 
 // 글쓰기 칸 e2e — jsdom에는 레이아웃과 inert의 동작이 없어 단위 테스트가 볼 수 없는 것(버튼이 화면 안에 있는지, 막은
 // 곳에 초점이 가는지)과 실제 Enter 키를 본다. 우체국과 게시판까지 걸어가지 않도록 게임 소켓을 가짜 서버로 바꾼다.
@@ -26,7 +27,6 @@ const REJECTED: ServerEvent = {
 }
 
 const ENTRY: readonly ServerEvent[] = [
-  { type: 'system:hello', protocolVersion: PROTOCOL_VERSION },
   { type: 'session:entered', characterId: 'c1' },
   roomEvent(makeRoom({ exits: ['동', '북', '휴게실'] })),
   statsEvent(makeStats({ gold: 50 })),
@@ -38,23 +38,12 @@ const HANDSHAKE = ['system:ready', 'alias:list']
 
 /** 게임 소켓에 붙어 방까지 들여보내는 가짜 서버. frames에는 들어온 뒤에 받은 것만 담는다. */
 async function enter(page: Page, viewport: { width: number; height: number }) {
-  const frames: unknown[] = []
-  // StrictMode가 소켓을 두 번 만들어, 마지막 것이 쓰이는 소켓이다.
-  const sockets: WebSocketRoute[] = []
-  await page.routeWebSocket('**/game', (socket) => {
-    sockets.push(socket)
-    socket.onMessage((data) => {
-      const frame = JSON.parse(String(data)) as { type: string }
-      if (!HANDSHAKE.includes(frame.type)) frames.push(frame)
-    })
-    for (const event of ENTRY) socket.send(JSON.stringify(event))
-  })
-  const send = (event: ServerEvent) => sockets.at(-1)?.send(JSON.stringify(event))
+  const server = await serveGame(page, ENTRY, ({ type }) => !HANDSHAKE.includes(type))
   await page.setViewportSize(viewport)
   await page.goto('/')
   await expect(input(page)).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
-  return { frames, send }
+  return server
 }
 
 const input = (page: Page) => page.getByRole('textbox', { name: '명령' })

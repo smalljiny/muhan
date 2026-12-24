@@ -1,9 +1,10 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { PROTOCOL_VERSION, type ServerEvent } from 'shared/protocol'
+import type { ServerEvent } from 'shared/protocol'
 
 import { inventorySnapshotEvent } from '../src/test/inventoryFixtures.testutil'
 import { makeRoom, roomEvent } from '../src/test/roomFixtures.testutil'
 import { makeStats, statsEvent } from '../src/test/statsFixtures.testutil'
+import { serveGame } from './fakeGameServer'
 
 // 대화 줄의 모양 e2e — 줄이 어디서 바뀌고 어디서 시작하는지는 jsdom이 모른다. logTables.spec.ts처럼 게임 소켓을 가짜
 // 서버로 바꿔 compose 스택과 dev 로그인이 없어도 된다.
@@ -25,17 +26,13 @@ function said(text: string): ServerEvent {
 
 /** 게임에 들어가 대화 한 줄을 받은 화면을 열고, 그 줄의 문장을 돌려준다. */
 async function openChatLine(page: Page, text: string): Promise<Locator> {
-  const events: readonly ServerEvent[] = [
-    { type: 'system:hello', protocolVersion: PROTOCOL_VERSION },
+  await serveGame(page, [
     { type: 'session:entered', characterId: 'c1' },
     roomEvent(makeRoom()),
     statsEvent(makeStats()),
     inventorySnapshotEvent('entry', []),
     said(text),
-  ]
-  await page.routeWebSocket('**/game', (socket) => {
-    for (const event of events) socket.send(JSON.stringify(event))
-  })
+  ])
   await page.setViewportSize(PHONE)
   await page.goto('/')
   const sentence = gameLog(page).locator('[data-event-type="chat:said"] code')
