@@ -105,6 +105,11 @@
   color: var(--color-text-muted);
 }
 
+/* 고른 줄의 바탕에서는 위의 색이 4.5:1에 못 미친다. 못 쓰는 줄의 글자색이 이기게 :where로 강도를 높이지 않는다. */
+.faded:where([aria-pressed='true']:enabled) > * {
+  color: var(--color-text-notice);
+}
+
 /* 다른 방에서 받은 표의 버튼. 못 쓰는 버튼과 달리 초점이 남도록 disabled가 아니다. */
 .row[aria-disabled='true'],
 .action[aria-disabled='true'] {

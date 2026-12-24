@@ -169,6 +169,31 @@ describe('대상을 고름', () => {
   })
 })
 
+// 줄임말이 `;`에서 명령을 나눈다.
+describe('이름에 ;가 있음', () => {
+  it('첫 단어에 있으면 대상의 동작도 출구의 가도 없다', () => {
+    const name = '불;검 조각'
+    const world = { creatures: [name], carried: [name], items: [name] }
+    expect(suggest(name, world)).toStrictEqual(speech(name))
+    expect(suggest(name, { exits: [name] })).toStrictEqual(plain())
+  })
+
+  it('사람 이름에 있으면 동작도 이야기도 없다', () => {
+    const world = { people: ['타;이'] }
+    for (const text of ['타;이', '타;이 안녕']) {
+      expect(suggest(text, world)).toStrictEqual(speech(text))
+    }
+  })
+
+  it('둘째 단어에만 있으면 동작과 가를 보인다', () => {
+    const name = '검 불;꽃'
+    expect(suggest(name, { creatures: [name] })).toStrictEqual(
+      plain(run('공격', '검 공격'), run('봐', '검 봐')),
+    )
+    expect(suggest(name, { exits: [name] })).toStrictEqual(plain(run('가', '검 가')))
+  })
+})
+
 describe('사람을 고름', () => {
   const world = { people: ['타이'] }
 

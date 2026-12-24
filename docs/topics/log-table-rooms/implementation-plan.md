@@ -60,30 +60,31 @@ P-T 밖의 단언이 깨지거나, 이 계획에 없는 제품 코드를 고쳐�
 
 ## Story List
 
-### [ ] Story 1: 다른 방에서 받은 표는 듣지 않는다
+### [x] Story 1: 다른 방에서 받은 표는 듣지 않는다
 
 - **Type**: tdd
 - **Goal**: 다른 방의 표는 보내거나 채우지 않고 돌아오면 다시 들으며(G1), 다음 글은 같은 방의 목록에서만 찾는다(G2).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for the room of each table
+  - [x] T1.1 — Write failing tests for the room of each table
     - 스펙 §3.1의 세 규칙, 되돌아온 방, 가려진 방, 탭과 채널 표시를 순수 함수로 본다.
-  - [ ] T1.2 — Write failing tests for pressing tables from another room
+  - [x] T1.2 — Write failing tests for pressing tables from another room
     - 화면에서 방을 옮기고 줄, `써`, 다음 글 버튼을 누른다.
-  - [ ] T1.3 — Derive the room and stop buttons of other rooms
+  - [x] T1.3 — Derive the room and stop buttons of other rooms
     - 스펙 §3.2의 표대로 `aria-disabled`를 쓴다. 이미 있는 `disabled`의 규칙은 바꾸지 않는다.
-  - [ ] T1.4 — Look up the next article only in a listing of the same room
+  - [x] T1.4 — Look up the next article only in a listing of the same room
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T1.1과 T1.2의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다. 구현 전에도 통과하는 사례는 회귀 확인용이라고 구분해 적는다
-  - [ ] 방을 정하는 세 규칙과 가려진 방마다 단언이 있고, 같은 이벤트에서 탭이나 채널 표시를 바꿔도 결과가 같다는 단언이 있다
-  - [ ] 다른 방에서 품목의 줄, 글 목록의 줄, `써`, `게시판`, 다음 글 버튼을 눌러도 프레임이 나가지 않고 입력줄이 바뀌지 않는다는 단언이 있다
-  - [ ] 버튼에 초점을 둔 채 방이 바뀌어도 초점이 그 버튼에 남고, 다른 방의 표에는 Tab으로 가지 않는다는 단언이 있다
-  - [ ] 받은 방으로 돌아오면 같은 버튼이 다시 보낸다는 단언이 있다
-  - [ ] 다른 방에서 같은 종류의 표를 받고 돌아오면, 이 방에서 받은 가장 최근 표에만 Tab으로 간다는 단언이 있다
-  - [ ] 다른 방의 목록만 있는 글에는 다음 글 버튼이 없다는 단언이 있다
-  - [ ] 미연결과 글쓰기 중에는 전과 같이 `disabled`이고, 다른 방의 표는 `disabled`가 아니라 `aria-disabled`라는 단언이 있다
-  - [ ] 입력줄에 글자를 칠 때 표를 다시 그리지 않는다는 기존 단언이 그대로 통과한다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T1.1과 T1.2의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다. 구현 전에도 통과하는 사례는 회귀 확인용이라고 구분해 적는다
+  - [x] 방을 정하는 세 규칙과 가려진 방마다 단언이 있고, 같은 이벤트에서 탭이나 채널 표시를 바꿔도 결과가 같다는 단언이 있다
+  - [x] 다른 방에서 품목의 줄, 글 목록의 줄, `써`, `게시판`, 다음 글 버튼을 눌러도 프레임이 나가지 않고 입력줄이 바뀌지 않는다는 단언이 있다
+  - [x] 버튼에 초점을 둔 채 방이 바뀌어도 초점이 그 버튼에 남고, 다른 방의 표에는 Tab으로 가지 않는다는 단언이 있다
+  - [x] 받은 방으로 돌아오면 같은 버튼이 다시 보낸다는 단언이 있다
+  - [x] 다른 방에서 같은 종류의 표를 받고 돌아오면, 이 방에서 받은 가장 최근 표에만 Tab으로 간다는 단언이 있다
+  - [x] 다른 방의 목록만 있는 글에는 다음 글 버튼이 없다는 단언이 있다
+  - [x] 미연결과 글쓰기 중에는 전과 같이 `disabled`이고, 다른 방의 표는 `disabled`가 아니라 `aria-disabled`라는 단언이 있다
+  - [x] 입력줄에 글자를 칠 때 표를 다시 그리지 않는다는 기존 단언이 그대로 통과한다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 07ba62fd7a810795a506910592321088cb191501
 - **Commit**: `fix(client): 다른 방에서 받은 표의 버튼이 지금 방에 작용하지 않게 한다`
   ```
   Refs #459
