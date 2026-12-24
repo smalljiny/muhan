@@ -74,21 +74,22 @@ P-T 밖의 단언이 깨지거나, 이 계획에 없는 제품 코드를 고쳐�
 
 ## Story List
 
-### [ ] Story 1: 마법, 전투, 물건의 쓰지 않는 export를 없앤다
+### [x] Story 1: 마법, 전투, 물건의 쓰지 않는 export를 없앤다
 
 - **Type**: refactor
 - **Goal**: 세 폴더에 쓰지 않는 파일과 export가 없다(G1).
 - **Tasks**:
-  - [ ] T1.1 — Remove the barrel files that nothing imports
+  - [x] T1.1 — Remove the barrel files that nothing imports
     - `items/index.ts`, 그리고 `magic/index.ts`와 그 테스트.
-  - [ ] T1.2 — Drop the unused lines of the combat barrel
-  - [ ] T1.3 — Drop or delete the unused exports left in the three folders
+  - [x] T1.2 — Drop the unused lines of the combat barrel
+  - [x] T1.3 — Drop or delete the unused exports left in the three folders
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `unused packages/server/src/magic/`, `unused packages/server/src/combat/`, `unused packages/server/src/items/`가 모두 0을 출력한다
-  - [ ] 지운 선언의 목록(이름, 파일, 지워도 되는 까닭)이 로컬 폴더의 `removed.md`에 있다. `export`만 뗀 것은 수만 적는다
-  - [ ] 줄어든 테스트는 `magic/index.test.ts`의 것뿐이고, 남은 테스트의 단언은 그대로다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `unused packages/server/src/magic/`, `unused packages/server/src/combat/`, `unused packages/server/src/items/`가 모두 0을 출력한다
+  - [x] 지운 선언의 목록(이름, 파일, 지워도 되는 까닭)이 로컬 폴더의 `removed.md`에 있다. `export`만 뗀 것은 수만 적는다
+  - [x] 줄어든 테스트는 `magic/index.test.ts`의 것뿐이고, 남은 테스트의 단언은 그대로다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 743a32e2e7271bf4f31385de1bcf3034034ec3d1
 - **Commit**: `refactor(server): 마법·전투·물건의 쓰지 않는 export를 없앤다`
   ```
   Refs #177

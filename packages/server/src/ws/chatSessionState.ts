@@ -14,7 +14,7 @@ import type { SessionRegistry } from './sessionRegistry.js'
  */
 
 /** 연결 하나의 채팅 상태. */
-export interface ChatSessionState {
+interface ChatSessionState {
   /** 듣기거부 목록(표시 이름). */
   readonly ignored: readonly string[]
   /** 마지막으로 이 연결에 이야기한 사람의 이름(원본 `talksend`) — 대답 대상. */

@@ -27,7 +27,7 @@ export const OBSERVER_ID = 'observer'
 export const SEER_ID = 'seer'
 export const BANK_ID = '650000000000000000000ba1'
 export const OBJECTS = 'objects'
-export const NOW = 700
+const NOW = 700
 
 export function vaultOf(items: readonly ObjectInstance[], created = false): BankVault {
   return { bankAccountId: BANK_ID, created, items }

@@ -56,7 +56,7 @@ import { castWithCommandSpellFail, type ItemConsumption } from './itemUseExecute
  */
 
 /** 원본 거부 문구 — print 인자에서 앞뒤 `\n`만 뺀 원문(magic1.c 줄 번호). */
-export const ZAP_MESSAGES = {
+const ZAP_MESSAGES = {
   /** :684 */
   noArgument: '무엇을 사용합니까?',
   /** :689 */

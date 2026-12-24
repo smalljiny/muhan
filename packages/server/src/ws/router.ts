@@ -120,7 +120,7 @@ import type { ResolveActorFlags } from '../world/occupantVisibility.js'
 import { noReleaseStealth, type ReleaseStealth } from './stealthRelease.js'
 
 /** 채팅 명령 deps — 전달 전에 화자 characterId를 발화 시점의 표시 이름으로 해석한다. */
-export interface ChatCommandDeps {
+interface ChatCommandDeps {
   readonly resolveSpeakerName: ResolveCharacterName
   /** 은신 해제 헬퍼(#247) — say·yell·소셜 전달 전에 화자 은신을 푼다. 미주입이면 `noReleaseStealth`. */
   readonly releaseStealth?: ReleaseStealth

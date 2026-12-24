@@ -116,7 +116,7 @@ type StatusEffectName = keyof StatusEffects
 type DailyUses = Character['dailyUses']
 
 /** 라이브 스냅샷 형태 — `status`를 제외한 전체 Character 문서(파일 상단 "`status`는 싣지 않는다" 참조). */
-export type CharacterSnapshot = Omit<Character, 'status'>
+type CharacterSnapshot = Omit<Character, 'status'>
 
 /** buffs 컨테이너 + 각 엔트리 객체를 복사한다. 값이 undefined인 키는 스냅샷에 만들지 않는다. */
 function copyBuffs(buffs: Buffs): Buffs {

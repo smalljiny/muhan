@@ -13,7 +13,7 @@ import { HELP_LINES_MAX, HELP_LINE_LENGTH_MAX } from 'shared/protocol'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 /** 모듈 위치 기준 저장소 루트의 도움말 자원. src·tsx·dist 실행 모두 같은 깊이라 같은 경로다. */
-export const DEFAULT_HELP_PATH = resolve(HERE, '../../../../data/help/help.json')
+const DEFAULT_HELP_PATH = resolve(HERE, '../../../../data/help/help.json')
 
 const helpLines = z.array(z.string().max(HELP_LINE_LENGTH_MAX)).max(HELP_LINES_MAX)
 const docKey = z.string().regex(/^[0-9]+$/)

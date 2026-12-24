@@ -235,7 +235,7 @@ import { isolateCall, safeLogError, type SafeLogError } from './isolate.js'
  */
 
 /** 조립 오류를 기록하는 최소 logger seam(console 금지 — save/logger·EntryLogger 관례 미러). */
-export interface DeathSeamLogger {
+interface DeathSeamLogger {
   error(context: Record<string, unknown>, message: string): void
 }
 
@@ -265,7 +265,7 @@ export interface DeathSeamDeps {
  * 플레이어 사망 seam 의존성. 점유 이동 훅은 `TryMoveDeps`에서 그대로 가져와 시그니처가 어긋나지 않게 한다
  * (프로덕션 묶음의 훅을 그대로 넘길 수 있다).
  */
-export interface PlayerDeathDeps extends Pick<TryMoveDeps, 'onRoomEntered' | 'onRoomLeft'> {
+interface PlayerDeathDeps extends Pick<TryMoveDeps, 'onRoomEntered' | 'onRoomLeft'> {
   /** 방 번호 → 라이브 방 노드. 부활 방 조회에 쓴다. */
   readonly resolveRoom: (roomId: number) => RoomNode | undefined
   /**

@@ -9,7 +9,7 @@
  */
 
 /** 배치 하나를 가리키는 값. 같은 캐릭터라도 배치마다 다르다. */
-export type PlacementToken = symbol
+type PlacementToken = symbol
 
 export interface FamilyTracker {
   /** 지금 소속 판. 쓴 적이 없으면 0이다. */

@@ -57,7 +57,7 @@ export function seedUpDmgCharacter(overrides: Partial<Character> = {}): Characte
 }
 
 /** `enter`의 시각 지정 — 배치 틱을 생략하면 hydrate 틱과 같다. */
-export interface UpDmgEnterTicks {
+interface UpDmgEnterTicks {
   readonly hydrateTick: number
   readonly placeTick?: number
 }

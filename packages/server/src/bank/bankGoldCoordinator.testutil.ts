@@ -49,12 +49,12 @@ export function resolvePropertySeed(
 }
 
 /** 즉시 resolve하는 backoff sleep(비결정적 타이밍 제거). */
-export const immediate = (): Promise<void> => Promise.resolve()
+const immediate = (): Promise<void> => Promise.resolve()
 
 /** 백그라운드 워커가 진행하도록 남은 microtask/macrotask를 비운다. */
 export const barrier = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
 
-export function makeBank(overrides: Partial<BankAccount> = {}): BankAccount {
+function makeBank(overrides: Partial<BankAccount> = {}): BankAccount {
   return {
     _id: BANK_ID,
     owner: CHAR_ID,

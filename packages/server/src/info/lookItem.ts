@@ -24,7 +24,7 @@ import {
 } from '../world/hexFlags.js'
 
 /** 내용물 한 개 — 이름과 가시성 판정용 flags만 쓴다. */
-export type LookItemContent = Pick<ObjectProperties, 'name' | 'flags'>
+type LookItemContent = Pick<ObjectProperties, 'name' | 'flags'>
 
 /**
  * 봐 아이템 판정 입력 — 소지품(`ObjectInstance`)·착용품·바닥(`ItemInstance`) 공통 형태에서
@@ -35,8 +35,8 @@ export type LookItemInput = Pick<
   'description' | 'type' | 'flags' | 'shotscur' | 'shotsmax'
 > & { readonly contains: readonly LookItemContent[] }
 
-export type LookWeaponClass = 'sharp' | 'thrust' | 'blunt' | 'pole' | 'missile'
-export type LookItemCondition = 'broken' | 'worn'
+type LookWeaponClass = 'sharp' | 'thrust' | 'blunt' | 'pole' | 'missile'
+type LookItemCondition = 'broken' | 'worn'
 
 /**
  * 봐 아이템 판정 결과. 문구는 클라이언트가 그린다.

@@ -84,7 +84,7 @@ export function buffNoticeOf(
 }
 
 /** 실행할 버프 주문 — 표 행과 표시 이름. */
-export interface BuffSpellRef {
+interface BuffSpellRef {
   readonly rule: BuffCastRule
   readonly spellName: string
 }

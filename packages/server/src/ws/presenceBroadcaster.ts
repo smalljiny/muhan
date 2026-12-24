@@ -46,7 +46,7 @@ import type { RecipientEventBuilder, SendToRoom } from './roomBroadcast.js'
  */
 
 /** 방송기 logger seam — 진입 코어의 `EntryLogger` 관례를 그대로 쓴다(라이브 월드 묶음 logger와 호환). */
-export type PresenceBroadcasterLogger = Pick<EntryLogger, 'error'>
+type PresenceBroadcasterLogger = Pick<EntryLogger, 'error'>
 
 export interface PresenceBroadcasterDeps {
   /** 이동자 표시 이름 조회. 미해석이면 undefined. */

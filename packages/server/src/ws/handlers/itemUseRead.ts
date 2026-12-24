@@ -45,7 +45,7 @@ import { castWithCommandSpellFail, type ItemConsumption } from './itemUseExecute
  */
 
 /** 원본 거부 문구 — print 인자에서 앞뒤 `\n`만 뺀 원문(magic1.c 줄 번호). */
-export const READ_MESSAGES = {
+const READ_MESSAGES = {
   /** :375 */
   noArgument: '무엇을 읽습니까?',
   /** :380 */
@@ -61,7 +61,7 @@ export const READ_MESSAGES = {
 } as const
 
 /** :417 — `%i`는 아이템 이름이다. */
-export function tooHardMessage(itemName: string): string {
+function tooHardMessage(itemName: string): string {
   return `당신의 능력으로는 ${itemName}의 내용을 파악하지 못해 연마할 수 없습니다.`
 }
 

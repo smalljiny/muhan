@@ -5,7 +5,7 @@ import type {
 } from './handlers/combatHandlerDeps.js'
 
 /** 프로덕션 벽시계 — 현재 시각의 epoch 초(내림). 일일 판정 전용이다(#232 D8). */
-export const systemWallClockSec = (): number => Math.floor(Date.now() / 1000)
+const systemWallClockSec = (): number => Math.floor(Date.now() / 1000)
 
 /**
  * progress:cast 의존을 조립한다(스펙 §3.3 조립·불변식 #3).

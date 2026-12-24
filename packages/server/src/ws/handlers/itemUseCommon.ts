@@ -68,7 +68,7 @@ import type { OffensiveTarget } from './executeOffensiveSpell.js'
  */
 
 /** 거부 결과 — 원본 문구와 오류 코드(카탈로그 누락만 internal). */
-export interface ItemUseRejection {
+interface ItemUseRejection {
   readonly ok: false
   readonly code: 'rule_rejected' | 'internal'
   readonly message: string

@@ -218,7 +218,7 @@ export function stealPlayerGate(input: StealPlayerGateInput): string | undefined
 }
 
 /** 확률식이 보는 물건 한 단계. `questnum`은 `> 0`만 임무다. */
-export interface StealItemLeaf {
+interface StealItemLeaf {
   readonly questnum: number
   readonly flags: string
 }

@@ -17,7 +17,7 @@ import type { ConnectionContext } from './connection.js'
  */
 
 /** 바인딩의 연결 상태 — live(소켓 정상) 또는 link-dead(grace 재연결 대기). */
-export type LinkState = 'live' | 'link-dead'
+type LinkState = 'live' | 'link-dead'
 
 /**
  * 종결 사유 — `register`의 evict-old가 쓰는 `evictedByNewLogin`(같은 캐릭터 재로그인)과, Story 4/5가 채우는

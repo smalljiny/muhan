@@ -62,7 +62,7 @@ import { executeDebuffAtPlayer } from './debuffAtPlayer.js'
  */
 
 /** 실행할 디버프 주문 — 표 행과 표시 이름. */
-export interface DebuffSpellRef {
+interface DebuffSpellRef {
   readonly rule: DebuffCastRule
   readonly spellName: string
 }

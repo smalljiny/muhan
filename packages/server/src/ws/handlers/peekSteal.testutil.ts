@@ -42,15 +42,15 @@ import { createStealthRelease, type ReleaseStealth } from '../stealthRelease.js'
  */
 
 export const NOW = 1000
-export const UNTIL = NOW + 100
+const UNTIL = NOW + 100
 export const ACTOR_ID = 'char-1'
 export const VICTIM_ID = 'char-2'
 export const OBSERVER_ID = 'char-3'
 export const SEER_ID = 'char-4'
 export const ACTOR_NAME = '무한도둑'
 export const VICTIM_NAME = '철수'
-export const OBSERVER_NAME = '구경꾼'
-export const SEER_NAME = '감지자'
+const OBSERVER_NAME = '구경꾼'
+const SEER_NAME = '감지자'
 export const CREATURE_ID = 'crt-1'
 export const CREATURE_NAME = '주정뱅이'
 export const ACTOR_CONTEXT = { accountId: 'acct-1', characterId: ACTOR_ID }
@@ -74,7 +74,7 @@ export function makeDrunk(overrides: Partial<CreatureInstance> = {}): CreatureIn
 
 /** 캐릭터 상태 조각 — 은신(PHIDDN)·투명(PINVIS)·투명 감지(PDINVI)·실명(PBLIND)·냉기 저항(PRCOLD)·수생(PBRWAT). */
 export const hidden: Partial<Character> = { hidden: { until: UNTIL } }
-export const buff = (spellNo: number): Partial<Character> => ({
+const buff = (spellNo: number): Partial<Character> => ({
   buffs: { [String(spellNo)]: { until: UNTIL } },
 })
 export const invisible = buff(SPELL_NO.SINVIS)
@@ -106,7 +106,7 @@ export interface PeekStealSetupOptions {
 }
 
 /** 스크립트 굴림 — 남은 스크립트가 없으면 `fallback`. */
-export function scriptedRng(rolls: readonly number[], fallback = 1): Mock<CombatRng> {
+function scriptedRng(rolls: readonly number[], fallback = 1): Mock<CombatRng> {
   const queue = [...rolls]
   return vi.fn<CombatRng>(() => queue.shift() ?? fallback)
 }
@@ -238,8 +238,6 @@ export function setupPeekSteal(options: PeekStealSetupOptions = {}) {
     liveOf,
   }
 }
-
-export type PeekStealHarness = ReturnType<typeof setupPeekSteal>
 
 /**
  * 핸들러를 한 번 부르고 결과를 배열로 돌려준다. 모든 이벤트가 `serverEventSchema`를 통과하는지 단언한다.

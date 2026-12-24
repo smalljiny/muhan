@@ -9,7 +9,7 @@ export type CompareItem = Pick<
 >
 
 /** INVINCIBLE 이상 관찰자에게 보이는 직업별 무장 레벨(command12.c:63-66). */
-export type ComparePerClass = {
+type ComparePerClass = {
   readonly fighter: number
   readonly assassinThief: number
   readonly paladinRanger: number
