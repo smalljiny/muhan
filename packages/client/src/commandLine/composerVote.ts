@@ -4,7 +4,7 @@
 // - 문항마다 줄의 첫 글자만 본다(대소문자 무관). 선택 글자가 아니면 재질문 없이 중단한다.
 // - 마지막 문항 뒤 모은 선택을 `vote:cast` 하나로 보낸다.
 // - 1번 문항은 로그에도 나오고, 2번부터는 hint로만 보인다(D20).
-// composer.ts를 import하지 않는다(순환 의존) — 결과 모양은 composer.ts의 갈래 표가 `ComposerBranch`로 검사한다.
+// composer.ts와 composerState.ts를 import하지 않는다(순환 의존) — 결과 모양은 composer.ts의 갈래 표가 `ComposerBranch`로 검사한다.
 import {
   VOTE_CHOICES,
   VOTE_TEXT,

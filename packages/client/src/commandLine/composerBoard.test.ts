@@ -11,8 +11,8 @@ import {
   feedLine,
   sendDraft,
   startComposer,
-  type ComposerState,
 } from './composer.js'
+import type { ComposerState } from './composerState.js'
 
 const IDLE: ComposerState = { kind: 'idle' }
 const BOARD: ComposerState = { kind: 'board' }

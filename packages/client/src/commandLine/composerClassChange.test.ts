@@ -3,14 +3,8 @@
 // (CLASS_CHANGE_TEXT)를 import해 기대값을 만들지 않는다. 모든 경로는 composer.ts 진입점을 거친다.
 import { clientCommandSchema, type ServerEvent } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'
-import {
-  composerHint,
-  composerPrompt,
-  feedLine,
-  resetComposer,
-  startComposer,
-  type ComposerState,
-} from './composer.js'
+import { composerHint, composerPrompt, feedLine, resetComposer, startComposer } from './composer.js'
+import type { ComposerState } from './composerState.js'
 
 // command7.c:1193-1194 — 마침표 없는 원문(D18).
 const CANCELLED = '직업전환이 되지 않았습니다'
