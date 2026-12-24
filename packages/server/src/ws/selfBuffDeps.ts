@@ -1,6 +1,6 @@
 import type { RoomNode } from 'shared'
 import type { UpDmgRng } from '../combat/upDmg.js'
-import type { EntryLogger } from '../world/liveCharacterEntry.js'
+import type { EntryLogger } from '../world/entryLogger.js'
 import type { LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import type { ResolveActorFlags } from '../world/occupantVisibility.js'

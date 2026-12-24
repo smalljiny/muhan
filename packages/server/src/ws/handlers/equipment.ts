@@ -1,5 +1,5 @@
 import type { ClientCommand, ObjectInstance } from 'shared'
-import type { CommandHandler } from '../router.js'
+import type { CommandHandler } from '../commandHandler.js'
 import type { ActorContext } from '../actorContext.js'
 import type { ItemCommandDeps } from '../itemCommandDeps.js'
 import { composeCharacterFlags } from '../../character/flags.js'
@@ -9,10 +9,7 @@ import { toInventoryItemViews } from '../inventoryView.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import type { HandlerResult } from './itemHandlerCommon.js'
 import { EQUIPMENT_REJECT_MESSAGES } from './equipMessages.js'
-
-/** 장비 조회 거부 코드 — 오라클 판정 순서(착용 없음 → 실명) 그대로 둔다. */
-export const EQUIPMENT_REJECT_CODES = ['nothing-worn', 'blind'] as const
-export type EquipmentRejectCode = (typeof EQUIPMENT_REJECT_CODES)[number]
+import type { EquipmentRejectCode } from './equipmentRejectCode.js'
 
 /**
  * 장비 조회 게이트 — 오라클 `equipment`(command3.c:606-631) 순서다. 착용 칸이 하나도 없으면 실명보다 먼저 거부한다.

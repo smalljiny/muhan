@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import fastifyWebsocket from '@fastify/websocket'
-import type { WebSocket } from 'ws'
+import type { WebSocket } from '@fastify/websocket'
 import { cleanupConnection, type ConnectionContext } from './connection.js'
 import { createSafeSend } from './safeSend.js'
 import { gameAuthPreValidation } from './gameAuthPreValidation.js'

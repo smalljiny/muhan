@@ -23,10 +23,8 @@ import {
   resetComposer,
   sendDraft as sendDraftOf,
   startComposer,
-  type ComposerState,
-  type ComposerStep,
-  type DraftComposerState,
 } from './composer'
+import type { ComposerState, ComposerStep, DraftComposerState } from './composerState'
 
 export interface ComposerHookOptions {
   readonly events: readonly LoggedEvent[]

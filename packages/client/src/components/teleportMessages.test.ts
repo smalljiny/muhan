@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { ServerEvent, SupportEffect } from 'shared/protocol'
 
-import { describeEvent, describeSupportEffect } from './describeEvent'
+import { describeEvent } from './describeEvent'
+import { describeSupportEffect } from './spellEffectText'
 import { describeTalkCastToYou } from './describeTalkCast'
 
 // 축지법·저주해소 문구 표(recall-and-uncurse-spells 스펙 §3.6). 완성 문장을 그대로 적어 조립 실수를 잡는다.

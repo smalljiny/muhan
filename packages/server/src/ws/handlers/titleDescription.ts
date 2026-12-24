@@ -4,7 +4,7 @@ import {
   type ClientCommand,
   type ServerEvent,
 } from 'shared'
-import type { CommandHandler } from '../router.js'
+import type { CommandHandler } from '../commandHandler.js'
 import type { ActorContext } from '../actorContext.js'
 import type { OptionsHandlerDeps } from './options.js'
 import {

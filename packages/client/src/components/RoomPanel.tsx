@@ -13,7 +13,7 @@
 // 보내며 occupants에 본인을 포함시킨다(스펙 §4).
 import type { ReactNode } from 'react'
 
-import type { RoomState } from '../transport/wsClient'
+import type { RoomState } from '../transport/roomState'
 import { ExitGrid } from './ExitGrid'
 import { obscuredRoomLines } from './obscuredRoomText'
 import panel from './panel.module.css'

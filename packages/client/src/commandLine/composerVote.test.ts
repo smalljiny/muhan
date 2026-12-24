@@ -3,15 +3,9 @@
 // import해 기대값을 만들지 않는다.
 import { clientCommandSchema } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'
-import {
-  composerHint,
-  composerPrompt,
-  feedLine,
-  startComposer,
-  type ComposerEffect,
-  type ComposerState,
-  type VoteComposerState,
-} from './composer.js'
+import { composerHint, composerPrompt, feedLine, startComposer } from './composer.js'
+import type { ComposerEffect, ComposerState } from './composerState.js'
+import type { VoteComposerState } from './composerVote.js'
 
 // command11.c:291
 const CHANGE_PROMPT = '당신의 선택을 바꾸시겠습니까? (y/n): '

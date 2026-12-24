@@ -16,7 +16,7 @@ import {
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { ActorContext } from '../actorContext.js'
 import type { MarriageHandlerDeps } from '../marriageDeps.js'
-import type { CommandHandler } from '../router.js'
+import type { CommandHandler } from '../commandHandler.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import type { ChatNoticeEvent } from '../worldNotice.js'
 import { subjectFrom } from './groupSubject.js'

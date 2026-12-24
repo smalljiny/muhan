@@ -15,6 +15,7 @@ import { ruleRejected } from './itemUseCommon.js'
 import { runHealth, runInfoSheet } from './infoSheetCommand.js'
 import { runWho, runWhois } from './infoWhoCommand.js'
 import { runHelp, runWelcome } from './infoHelp.js'
+import type { InfoCommand } from './infoCommandTypes.js'
 
 /**
  * info:query 핸들러 — 정보 명령 비교(compare, command12.c:20)·상태(status, command8.c:1339)·시간(time,
@@ -42,8 +43,6 @@ import { runHelp, runWelcome } from './infoHelp.js'
  * 라우터 모듈을 import하지 않는다(순환 방지) — 반환은 `HandlerResult`이고 시그니처는 라우터 `CommandHandler`와
  * 구조적으로 맞는다.
  */
-
-export type InfoCommand = Extract<ClientCommand, { type: 'info:query' }>
 
 type CompareCommand = Extract<InfoCommand, { action: 'compare' }>
 type StatusCommand = Extract<InfoCommand, { action: 'status' }>

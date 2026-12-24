@@ -11,10 +11,10 @@ import {
   noopOnRoomEntered,
   noopOnRoomLeft,
   tryMove,
-  type MoveActor,
   type TryMoveActor,
   type TryMoveDeps,
 } from './tryMove.js'
+import type { MoveActor } from './moveTypes.js'
 
 /**
  * tryMove 등반 낙상 단계 — 원본 command2.c:443-465. 출발 측 게이트(1b~12) 뒤·은신 유지 단계(14) 앞에서

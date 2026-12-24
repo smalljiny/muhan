@@ -7,7 +7,7 @@ import { MUNDED } from '../../world/hexFlags.js'
 import type { CombatStateCarry } from '../../combat/assemblePlayerCombatState.js'
 import { ASSASSIN, CLERIC, MAGE, RANGER } from '../../combat/constants.js'
 import type { TurnCooldownSkill } from '../../combat/turnCooldownSkill.js'
-import type { CommandHandler } from '../router.js'
+import type { CommandHandler } from '../commandHandler.js'
 import { makeToughCreature, run, setup, type AttackHarness } from './attack.testutil.js'
 import type { AttackHandlerDeps } from './combatHandlerDeps.js'
 import {

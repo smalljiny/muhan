@@ -1,6 +1,7 @@
 import { describe, it, expectTypeOf } from 'vitest'
 import type { ServerEvent } from 'shared'
-import type { RoomState, StatsState, WsClientSnapshot } from './wsClient.js'
+import type { RoomState } from './roomState.js'
+import type { StatsState, WsClientSnapshot } from './wsClient.js'
 
 describe('RoomState 타입', () => {
   it('world:room 페이로드에서 type·refresh를 뺀 것과 같다', () => {

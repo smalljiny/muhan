@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { COMMAND_TARGET_MAX } from 'shared/protocol'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { CastTarget, RoomState } from '../transport/wsClient'
+import type { CastTarget } from '../transport/wsClient'
+import type { RoomState } from '../transport/roomState'
 import { CastForm } from './CastForm'
 
 const FAILURE_TEXT = '보내지 못했습니다.'

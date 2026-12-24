@@ -1,5 +1,5 @@
 import type { ClientCommand, ServerEvent } from 'shared'
-import type { CommandHandler } from '../router.js'
+import type { CommandHandler } from '../commandHandler.js'
 import type { ActorContext } from '../actorContext.js'
 import type { SaveHandlerDeps } from '../accountCommandDeps.js'
 import { applyVitals } from '../../combat/applyVitals.js'

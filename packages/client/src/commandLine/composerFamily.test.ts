@@ -2,15 +2,8 @@
 // exit_family(:662-727)의 PREADI 줄 대화다. 기대 문자열은 구현이 쓰는 FAMILY_TEXT 대신 리터럴로 적는다.
 import type { FamilyJoinEntry } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'
-import {
-  composerHint,
-  composerPrompt,
-  feedLine,
-  startComposer,
-  type ComposerEffect,
-  type ComposerState,
-  type FamilyComposerState,
-} from './composer.js'
+import { composerHint, composerPrompt, feedLine, startComposer } from './composer.js'
+import type { ComposerEffect, ComposerState, FamilyComposerState } from './composerState.js'
 
 const IDLE: ComposerState = { kind: 'idle' }
 const FAMILIES: FamilyJoinEntry[] = [

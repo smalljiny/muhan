@@ -6,7 +6,8 @@
 // - 초안(mail·board): 쓰는 글은 글쓰기 칸이 들고, 상태는 종류와 받는 사람만 갖는다. sendDraft나 cancelDraft로
 //   끝내고 한 줄 입력(feedLine)은 받지 않는다.
 // - 한 줄씩 받는 갈래(forge·classChange·vote·family): `COMPOSER_BRANCHES`의 처리기가 입력란 줄을 받는다.
-//   새 갈래는 `COMPOSER_START_TABLE`과 `COMPOSER_BRANCHES`에 행 하나씩을 더하고 처리기는 저마다의 파일에 둔다.
+//   새 갈래는 `ComposerState`(composerState.ts)에 상태를, `COMPOSER_START_TABLE`과 `COMPOSER_BRANCHES`에 행
+//   하나씩을 더하고 처리기는 저마다의 파일에 둔다.
 // 공통 규칙:
 // - 새 시작 이벤트는 진행 중인 상태를 덮는다(쓰던 것은 버린다).
 // - 확정 명령을 보내는 순간 idle이 된다. 서버 거부 때 초안은 되살리지 않는다(OQ4).
@@ -14,62 +15,19 @@
 
 import type { ClientCommand, ServerEvent } from 'shared/protocol'
 import { draftProblem, draftTitle, type Draft } from './composeDraft.js'
-import {
-  MAIL_CANCELLED,
-  mailSendCommand,
-  startMailComposer,
-  type MailComposerState,
-} from './composerMail.js'
-import {
-  BOARD_CANCELLED,
-  boardPostCommand,
-  startBoardComposer,
-  type BoardComposerState,
-} from './composerBoard.js'
-import {
-  forgeComposerBranch,
-  startForgeComposer,
-  type ForgeComposerState,
-} from './composerForge.js'
-import {
-  classChangeComposerBranch,
-  startClassChangeComposer,
-  type ClassChangeComposerState,
-} from './composerClassChange.js'
-import { startVoteComposer, voteComposerBranch, type VoteComposerState } from './composerVote.js'
-import { familyComposerBranch, startFamilyComposer, type FamilyComposerState } from './composerFamily.js'
-
-export type { MailComposerState } from './composerMail.js'
-export type { BoardComposerState } from './composerBoard.js'
-export type { ForgeComposerState } from './composerForge.js'
-export type { ClassChangeComposerState } from './composerClassChange.js'
-export type { VoteComposerState } from './composerVote.js'
-export type { FamilyComposerState } from './composerFamily.js'
-
-export type ComposerState = { readonly kind: 'idle' } | MailComposerState | BoardComposerState | ForgeComposerState | ClassChangeComposerState | VoteComposerState | FamilyComposerState
-
-/** 글쓰기 칸을 여는 상태. */
-export type DraftComposerState = MailComposerState | BoardComposerState
-
-/** notice는 배너로 보일 말이고, log는 로그에 남길 말이다. */
-export type ComposerEffect =
-  | { readonly kind: 'send'; readonly command: ClientCommand }
-  | { readonly kind: 'notice'; readonly message: string }
-  | { readonly kind: 'log'; readonly message: string }
-
-/** 줄이나 초안을 넣은 결과. `consumed`가 false면 composer가 받지 않았고 상태도 그대로다. */
-export interface ComposerStep {
-  readonly state: ComposerState
-  readonly effects: readonly ComposerEffect[]
-  readonly consumed: boolean
-}
-
-/** 갈래 처리기 — 줄 처리, 입력란 자리표시, 상태 힌트. */
-export interface ComposerBranch<S> {
-  onLine(state: S, line: string): ComposerStep
-  prompt(state: S): string
-  hint(state: S): string
-}
+import { MAIL_CANCELLED, mailSendCommand, startMailComposer } from './composerMail.js'
+import { BOARD_CANCELLED, boardPostCommand, startBoardComposer } from './composerBoard.js'
+import { forgeComposerBranch, startForgeComposer } from './composerForge.js'
+import { classChangeComposerBranch, startClassChangeComposer } from './composerClassChange.js'
+import { startVoteComposer, voteComposerBranch } from './composerVote.js'
+import { familyComposerBranch, startFamilyComposer } from './composerFamily.js'
+import type {
+  ComposerBranch,
+  ComposerEffect,
+  ComposerState,
+  ComposerStep,
+  DraftComposerState,
+} from './composerState.js'
 
 type LineComposerState = Exclude<ComposerState, { kind: 'idle' } | DraftComposerState>
 type ComposerStartType = 'mail:composing' | 'board:composing' | 'forge:composing' | 'progress:classChangeComposing' | 'vote:composing' | 'family:composing'

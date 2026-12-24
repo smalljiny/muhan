@@ -3,14 +3,8 @@
 // 리터럴로 적는다 — 구현 상수(FORGE_TEXT)를 import해 기대값을 만들지 않는다.
 import type { ServerEvent } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'
-import {
-  composerHint,
-  composerPrompt,
-  feedLine,
-  startComposer,
-  type ComposerEffect,
-  type ComposerState,
-} from './composer.js'
+import { composerHint, composerPrompt, feedLine, startComposer } from './composer.js'
+import type { ComposerEffect, ComposerState } from './composerState.js'
 
 type Variant = 'forge' | 'newforge'
 

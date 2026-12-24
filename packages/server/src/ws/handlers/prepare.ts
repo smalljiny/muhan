@@ -1,5 +1,5 @@
 import type { ClientCommand, ServerEvent } from 'shared'
-import type { CommandHandler } from '../router.js'
+import type { CommandHandler } from '../commandHandler.js'
 import type { ActorContext } from '../actorContext.js'
 import type { PrepareHandlerDeps } from '../movementCommandDeps.js'
 import { judgePrepare, nextTrapPrepare, PREPARE_MESSAGES } from '../../world/trapPrepare.js'

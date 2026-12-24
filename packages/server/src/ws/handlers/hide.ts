@@ -6,11 +6,11 @@ import {
   type RoomNode,
   type ServerEvent,
 } from 'shared'
-import type { CommandHandler } from '../router.js'
+import type { CommandHandler } from '../commandHandler.js'
 import type { ActorContext } from '../actorContext.js'
 import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
-import type { EntryLogger } from '../../world/liveCharacterEntry.js'
+import type { EntryLogger } from '../../world/entryLogger.js'
 import type { ResolveCharacterName } from '../../world/roomTargetResolvers.js'
 import type { StealthRng } from '../../world/worldRng.js'
 import { HIDE_DURATION_SEC, hideSucceeds, hideWaitInterval } from '../../world/stealth.js'

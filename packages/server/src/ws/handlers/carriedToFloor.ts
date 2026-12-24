@@ -13,7 +13,7 @@ import {
 
 /**
  * 바닥 이동이 읽는 seam — 라이브 엔트리 교체·툼스톤 마킹·관찰자 전송. 아이템 명령 묶음(`ItemCommandDeps`)과 아이템
- * 사용 묶음(`ItemUseDeps`)이 모두 만족한다. 묶음 모듈을 import하지 않아 라우터를 거치는 순환을 만들지 않는다.
+ * 사용 묶음(`ItemUseDeps`)이 모두 만족한다. 묶음 모듈은 import하지 않는다.
  */
 export type CarriedToFloorDeps = ItemObserverDeps & {
   readonly liveRegistry: Pick<LiveCharacterRegistry, 'register'>

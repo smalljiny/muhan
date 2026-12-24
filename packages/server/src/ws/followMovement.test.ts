@@ -9,7 +9,7 @@ import {
   setupFollow,
   type FollowSetupOptions,
 } from './handlers/follow.testutil.js'
-import type { CommandHandler } from './router.js'
+import type { CommandHandler } from './commandHandler.js'
 import { makeErrorEvent } from './serverEvent.js'
 
 /**

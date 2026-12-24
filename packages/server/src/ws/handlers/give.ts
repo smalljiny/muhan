@@ -10,7 +10,7 @@ import { nameOf, type GiveHandlerDeps } from '../giveDeps.js'
 import { toInventoryItemView } from '../inventoryView.js'
 import { isolateCall, safeLogError } from '../isolate.js'
 import { broadcastToObservers } from '../observerBroadcast.js'
-import type { CommandHandler } from '../router.js'
+import type { CommandHandler } from '../commandHandler.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import {
   isStorableObject,

@@ -1,6 +1,6 @@
 import type { ClientCommand, RoomNode } from 'shared'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
-import type { CommandHandler } from '../router.js'
+import type { CommandHandler } from '../commandHandler.js'
 import type { ActorContext } from '../actorContext.js'
 import { resolveHold, type HoldResolution } from '../../items/equip.js'
 import type { ItemCommandDeps } from '../itemCommandDeps.js'

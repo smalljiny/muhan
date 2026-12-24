@@ -2,7 +2,7 @@
 // 둔다.
 
 import type { InventoryState } from '../transport/inventoryState.js'
-import type { RoomState } from '../transport/wsClient.js'
+import type { RoomState } from '../transport/roomState.js'
 import {
   callableTargetText,
   callWordOf,

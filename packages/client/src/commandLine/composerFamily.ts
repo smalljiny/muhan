@@ -4,24 +4,15 @@
 // - 확인 줄은 `예`와 완전히 같을 때만 확정 명령을 보낸다(원본 strcmp). 그 밖(빈 줄·앞뒤 공백 포함)은 취소다.
 // - 목록은 시작 때의 스냅샷이다. 확정 명령을 받은 서버가 모든 판정을 다시 한다.
 import { FAMILY_TEXT, type FamilyJoinEntry, type ServerEvent } from 'shared/protocol'
-import type { ComposerBranch, ComposerEffect, ComposerStep } from './composer.js'
-import {
-  familyNewsStep,
-  startFamilyNewsComposer,
-  type FamilyNewsComposerState,
-} from './composerFamilyNews.js'
+import { familyNewsStep, startFamilyNewsComposer } from './composerFamilyNews.js'
+import type {
+  ComposerBranch,
+  ComposerEffect,
+  ComposerStep,
+  FamilyComposerState,
+} from './composerState.js'
 
 type FamilyComposingEvent = Extract<ServerEvent, { type: 'family:composing' }>
-
-export type FamilyComposerState =
-  | {
-      readonly kind: 'family'
-      readonly step: 'joinName'
-      readonly families: readonly FamilyJoinEntry[]
-    }
-  | { readonly kind: 'family'; readonly step: 'joinConfirm'; readonly name: string }
-  | { readonly kind: 'family'; readonly step: 'leaveConfirm' }
-  | FamilyNewsComposerState
 
 const YES = '예'
 

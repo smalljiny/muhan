@@ -1,6 +1,6 @@
 import type { ObjectInstance } from 'shared'
 import { diagnoseInventory, type InventoryIntegrityReport } from '../items/inventoryIntegrity.js'
-import type { EntryLogger } from '../world/liveCharacterEntry.js'
+import type { EntryLogger } from '../world/entryLogger.js'
 import { isolateCall, safeLogError } from './isolate.js'
 
 /**

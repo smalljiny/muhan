@@ -2,7 +2,7 @@
 // 쓴다.
 
 import type { InventoryState } from '../transport/inventoryState.js'
-import type { RoomState } from '../transport/wsClient.js'
+import type { RoomState } from '../transport/roomState.js'
 import { callableExitText, setWimpyCommandText, type ProductCall } from './commandText.js'
 import { interpretCommandLine } from './interpretCommandLine.js'
 import { ORACLE_VERB_TABLE } from './oracleVerbTable.js'

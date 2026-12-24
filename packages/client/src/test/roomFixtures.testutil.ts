@@ -1,5 +1,5 @@
 import type { ServerEvent } from 'shared'
-import type { RoomState } from '../transport/wsClient.js'
+import type { RoomState } from '../transport/roomState.js'
 
 /**
  * 클라이언트 `world:room` 테스트 픽스처 — 방 스냅샷과 그 와이어 이벤트 형태를 한 곳에서 만든다.

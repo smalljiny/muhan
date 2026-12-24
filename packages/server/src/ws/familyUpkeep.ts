@@ -1,4 +1,4 @@
-import type { EntryLogger } from '../world/liveCharacterEntry.js'
+import type { EntryLogger } from '../world/entryLogger.js'
 import { createFamilySweep, type FamilySweepDeps } from './familySweep.js'
 
 /**

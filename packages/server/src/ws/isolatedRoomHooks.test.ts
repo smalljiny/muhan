@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { MoveActor } from '../world/tryMove.js'
+import type { MoveActor } from '../world/moveTypes.js'
 import { makeRoom } from '../world/roomFixtures.testutil.js'
 import { isolateRoomHooks, type RoomHooks } from './isolatedRoomHooks.js'
 
