@@ -103,6 +103,7 @@ describe('App 주문의 대상 버튼', () => {
   })
 
   it('로그에 다시 칠 수 있는 글을 남긴다', async () => {
+    // 시계를 멈춰 모두 700ms 안에 누른다. 주문을 바꾼 직후의 누름도 나간다.
     vi.useFakeTimers({ toFake: ['Date'] })
     const { user } = renderInRoom()
     write('파동 해')
@@ -110,8 +111,6 @@ describe('App 주문의 대상 버튼', () => {
     await user.click(button('해적 2에게 주문'))
     await user.click(button('해적왕(사람)에게 주문'))
     write('회복')
-    // 주문을 바꾸면 줄도 바뀌므로 연타로 보지 않을 만큼 쉰다.
-    vi.setSystemTime(Date.now() + 700)
     await user.click(button('나에게 주문'))
 
     expect(commandTexts()).toEqual([
