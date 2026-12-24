@@ -51,6 +51,18 @@ const HIT = {
   killed: false,
 } as const
 
+describe('물건 숨기기의 분류', () => {
+  it.each([
+    ['world:itemHid', 'world:hid'],
+    ['world:itemHideObserved', 'world:hideObserved'],
+  ] as const)('%s의 분류가 %s와 같고 전투 줄이 아니다', (type, selfHideType) => {
+    expect(LOG_GROUP[type]).toBe(LOG_GROUP[selfHideType])
+    expect(logCategoryOf(S[type], SELF)).toEqual(logCategoryOf(S[selfHideType], SELF))
+    expect(isEmphasized(S[type], logCategoryOf(S[type], SELF))).toBe(false)
+    expect(isCombatLogEvent(S[type])).toBe(false)
+  })
+})
+
 describe('LOG_GROUP', () => {
   it.each(SERVER_EVENT_TYPES)('%s의 표지가 채팅·전투 판정과 맞는다', (type) => {
     const event = S[type]

@@ -83,6 +83,7 @@ const REFINED_SAMPLES: readonly CommandSample[] = [
   { type: 'world:push', target: '바위', ordinal: 2 },
   { type: 'world:go', exit: '동굴', exitOrdinal: 2 },
   { type: 'group:lose', target: '친구', ordinal: 2 },
+  { type: 'world:hideItem', target: '사과', ordinal: 2 },
 ]
 
 /** 실패 출력에 보일 갈래 이름 — 같은 type의 갈래는 나머지 리터럴 필드(action)로 가른다. */

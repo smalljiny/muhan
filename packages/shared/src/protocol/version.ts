@@ -147,5 +147,8 @@
  *
  * 85 — play-time-display: info:result{action:'info'}의 필수 playedSeconds와 info:result{action:'whois'}의 필수 age. strict
  * 새 키로 구버전이 거부한다. 병합 직전 develop 값(84) + 1이며, 앞서면 develop + 1로 다시 매긴다.
+ *
+ * 86 — hide-room-object: 물건 숨기기 명령 world:hideItem과 이벤트 world:itemHid·world:itemHideObserved. 판별 union
+ * variant 셋 추가로 구버전이 거부한다. 병합 직전 develop 값(85) + 1이며, 앞서면 develop + 1로 다시 매긴다.
  */
-export const PROTOCOL_VERSION = 85
+export const PROTOCOL_VERSION = 86

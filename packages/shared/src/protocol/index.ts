@@ -39,6 +39,13 @@ export {
 } from './commands.js'
 export { doorResultEventSchema, doorObservedEventSchema } from './doorEvents.js'
 export { fellEventSchema, fellObservedEventSchema } from './fallEvents.js'
+export { worldHideItemCommandSchema, type WorldHideItemCommand } from './hideItemCommands.js'
+export {
+  worldItemHidEventSchema,
+  worldItemHideObservedEventSchema,
+  type WorldItemHidEvent,
+  type WorldItemHideObservedEvent,
+} from './hideItemEvents.js'
 export {
   worldSearchCommandSchema,
   worldTrackCommandSchema,

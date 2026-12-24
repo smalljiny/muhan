@@ -17,6 +17,7 @@ import { turnCooldownSkillCommandSchema } from './skillCommands.js'
 import { itemGiveCommandSchema, itemGiveGoldCommandSchema } from './giveCommands.js'
 import * as aliasCommands from './aliasCommands.js'
 import { worldPeekCommandSchema, worldStealCommandSchema } from './peekStealCommands.js'
+import { worldHideItemCommandSchema } from './hideItemCommands.js'
 import * as mailCommands from './mailCommands.js'
 import * as groupCommands from './groupCommands.js'
 import * as familyCommands from './familyCommands.js'
@@ -350,13 +351,15 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     direction: z.string().min(1).max(32),
     id: correlationIdFieldSchema,
   }),
-  // 숨어 명령 — 인자가 없다(D2 — 원본의 물건 숨기기 분기는 미이식, 자기 은신만). 대기 간격·성공률·실명 상한
+  // 숨어 명령 — 인자가 없는 자기 은신이다(원본의 물건 갈래는 아래 world:hideItem). 대기 간격·성공률·실명 상한
   // 판정은 전부 서버(world/stealth)가 담당한다. id는 상관 키(선택) — 결과는 상관 키 없는 상태 이벤트
   // world:hid로 오고, 거부(대기 중 등) 시에만 error 이벤트가 이 id를 correlationId로 반향한다.
   z.strictObject({
     type: z.literal('world:hide'),
     id: correlationIdFieldSchema,
   }),
+  // 물건 숨기기 명령(#206) — 지목 규칙·응답 경계는 hideItemCommands.ts 머리말이 담당한다.
+  worldHideItemCommandSchema,
   // 검색·추적 명령(#344) — 인자 없음·응답 규칙은 searchTrackCommands.ts 머리말이 담당한다.
   worldSearchCommandSchema,
   worldTrackCommandSchema,

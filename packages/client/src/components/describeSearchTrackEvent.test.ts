@@ -137,6 +137,55 @@ describe('describeSearchTrackEvent 추적(world:tracked·world:trackObserved)', 
   })
 })
 
+describe('describeSearchTrackEvent 물건 숨기기(world:itemHid·world:itemHideObserved)', () => {
+  const hideObserved = (name: string, itemName: string, succeeded: boolean): ServerEvent => ({
+    type: 'world:itemHideObserved',
+    actor: { characterId: 'c-1', name },
+    itemName,
+    succeeded,
+  })
+  const cases: readonly Case[] = [
+    [
+      '본인 실패',
+      { type: 'world:itemHid', succeeded: false },
+      // command5.c:821
+      '당신은 그것을 숨겨보려고 합니다.',
+    ],
+    [
+      '본인 성공',
+      { type: 'world:itemHid', succeeded: true },
+      // command5.c:821 · command5.c:827
+      '당신은 그것을 숨겨보려고 합니다. 당신은 성공적으로 숨겼습니다.',
+    ],
+    [
+      '관찰자 실패 — 둘 다 받침 없음',
+      hideObserved('철수', '사과', false),
+      // command5.c:822
+      '철수가 사과를 숨겨보려고 합니다.',
+    ],
+    [
+      '관찰자 실패 — 둘 다 받침 있음',
+      hideObserved('가람', '단검', false),
+      '가람이 단검을 숨겨보려고 합니다.',
+    ],
+    [
+      '관찰자 성공 — 이름만 받침 있음',
+      hideObserved('가람', '사과', true),
+      // command5.c:822 · command5.c:828
+      '가람이 사과를 숨겨보려고 합니다. 가람이 사과를 어딘가 숨깁니다.',
+    ],
+    [
+      '관찰자 성공 — 물건만 받침 있음',
+      hideObserved('철수', '단검', true),
+      '철수가 단검을 숨겨보려고 합니다. 철수가 단검을 어딘가 숨깁니다.',
+    ],
+  ]
+  it.each(cases)('%s', (_label, event, expected) => {
+    expect(describeSearchTrackEvent(event)).toBe(expected)
+    expect(describeEvent(event)).toBe(expected)
+  })
+})
+
 describe('describeSearchTrackEvent 범위 밖', () => {
   it('검색·추적 이벤트가 아니면 undefined다', () => {
     expect(describeSearchTrackEvent({ type: 'world:hid', succeeded: true })).toBeUndefined()

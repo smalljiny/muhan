@@ -187,6 +187,8 @@ export const LOG_GROUP: Readonly<Record<ServerEvent['type'], LogGroup>> = {
   'world:fellObserved': 'notice',
   'world:hid': 'notice',
   'world:hideObserved': 'notice',
+  'world:itemHid': 'notice',
+  'world:itemHideObserved': 'notice',
   'world:peekNoticed': 'notice',
   'world:peekObserved': 'notice',
   'world:peeked': 'notice',
