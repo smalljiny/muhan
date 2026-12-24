@@ -51,6 +51,10 @@ export function GameScreen({ snapshot, actions, commandLine, channelFilter }: Ga
           commands={commands}
           hidden={channelFilter.hidden}
           selfCharacterId={selfCharacterId}
+          gold={stats?.gold ?? null}
+          onRun={commandLine.onSubmit}
+          // 글을 쓰는 동안 보낸 글은 명령이 아니라 쓰던 글의 한 줄이 된다.
+          disabled={disabled || commandLine.composing === true}
         />
         <InputArea
           room={room}

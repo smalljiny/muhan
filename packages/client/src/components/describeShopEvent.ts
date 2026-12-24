@@ -1,4 +1,4 @@
-// 상점 명령(품목·사·팔아·가치·수리) 품목·결과·관찰 이벤트의 로그 한 행 문구를 만드는 순수 함수(shop-commands
+// 상점 명령(품목·사·팔아·가치·수리) 결과·관찰 이벤트와 빈 품목의 로그 한 행 문구를 만드는 순수 함수(shop-commands
 // 스펙 §3.6·플랜 P2). describeEvent.ts가 800줄 상한에 가까워 describeDoorEvent 선례대로 이 모듈로 뺐다.
 // describeEvent는 위임만 한다. 원문 줄 번호는 legacy/muhan/src/command7.c(c7)·command8.c(c8)다. 판정 거부는 이
 // 이벤트가 아니라 error{rule_rejected, 원문}로 온다.
@@ -8,9 +8,7 @@
 // 가치 문구의 `이라면`(c7:321)도 `을/를`·`이라면/라면`에서 고른다.
 // 팔아 관찰은 lucky 플래그를 싣지 않으므로 lucky 판매 관찰(c7:275)의 두 칸 공백 대신 일반 판매(c7:281) 문구 하나로 그린다.
 //
-// shop:list(c7:153·156): 머리 `상품들:` 뒤에 행 `   <이름>   가격: <price>`를 줄바꿈으로 잇는다. 이름 칸은 원문
-// `%-30s`대로 30칸을 채우는데, 원문은 EUC-KR 바이트로 세므로 ASCII 밖 글자를 2칸으로 센다. 넘치면 자르지 않는다.
-// 개행·정렬 공백은 GameLog가 이 행에 pre-wrap으로 보존한다(character:options 선례).
+// shop:list(c7:153): 상품이 없으면 머리 `상품들:` 한 줄이다. 상품이 있으면 줄 대신 표로 그리므로(logTable.ts) null이다.
 // shop:result:
 // - buy `당신은 <I>을/를 샀습니다`(c7:218, 원문에 마침표가 없다)
 // - sell `제가 <I>을/를 사죠.` + (lucky면 `오늘은 기분이 좋으니 두배로 드리죠.`) + `전당포주인이 당신에게 <n>냥을
@@ -22,22 +20,10 @@
 import { withJosa } from 'shared/naming'
 import type { ServerEvent } from 'shared/protocol'
 
-import { padLegacy } from './legacyPad'
 import { oracle } from './oracleText'
 
-type ShopListEvent = Extract<ServerEvent, { type: 'shop:list' }>
 type ShopResultEvent = Extract<ServerEvent, { type: 'shop:result' }>
 type ShopObservedEvent = Extract<ServerEvent, { type: 'shop:observed' }>
-
-// 원문 `%-30s` 이름 칸 폭(EUC-KR 바이트).
-const LIST_NAME_WIDTH = 30
-
-function describeShopList(event: ShopListEvent): string {
-  const rows = event.items.map(
-    (item) => `   ${padLegacy(item.name, LIST_NAME_WIDTH)}   가격: ${item.price}`,
-  )
-  return ['상품들:', ...rows].join('\n')
-}
 
 function describeRepairResult(event: ShopResultEvent): string {
   const handover = `당신은 수리점 주인에게 수리비 ${event.amount}냥을 건네주었습니다.`
@@ -93,9 +79,9 @@ function describeShopObserved(event: ShopObservedEvent): string {
   }
 }
 
-/** 상점 이벤트 한 행의 표시 문자열. undefined면 상점 이벤트가 아니다(호출자가 다른 규칙으로 그린다). */
-export function describeShopEvent(event: ServerEvent): string | undefined {
-  if (event.type === 'shop:list') return describeShopList(event)
+/** 상점 이벤트 한 행의 표시 문자열. null이면 표로 그리는 품목이고, undefined면 상점 이벤트가 아니다(호출자가 다른 규칙으로 그린다). */
+export function describeShopEvent(event: ServerEvent): string | null | undefined {
+  if (event.type === 'shop:list') return event.items.length === 0 ? '상품들:' : null
   if (event.type === 'shop:result') return describeShopResult(event)
   if (event.type === 'shop:observed') return describeShopObserved(event)
   return undefined

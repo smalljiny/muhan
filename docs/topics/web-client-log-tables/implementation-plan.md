@@ -62,25 +62,26 @@ P-T 밖의 단언이 깨지거나, 이 계획에 없는 제품 코드를 고쳐�
 
 ## Story List
 
-### [ ] Story 1: 표의 내용을 정한다
+### [x] Story 1: 표의 내용을 정한다
 
 - **Type**: tdd
 - **Goal**: 세 이벤트에서 표의 머리, 줄, 본문, 할 일을 만든다(G1, G3, 스펙 §3.2).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for the contents of the three tables
+  - [x] T1.1 — Write failing tests for the contents of the three tables
     - 스펙 §3.2의 표와 목록을 줄마다 본다.
-  - [ ] T1.2 — Add pure functions that build the table contents
+  - [x] T1.2 — Add pure functions that build the table contents
     - `packages/client/src/components/logTable.ts`에 둔다. React를 모른다. 날짜는 게시판 문구가 쓰는 서울 시각 함수를 함께 쓴다.
-  - [ ] T1.3 — Add the lookup for the next article
+  - [x] T1.3 — Add the lookup for the next article
     - 이 글보다 앞서 받은 목록 중 가장 최근 것에서 찾는다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 표마다 제목, 덧붙이는 말, 줄의 이름·보조·값, 할 일의 글을 보는 단언이 있다
-  - [ ] 쉼표가 든 값, 서울 시각의 날짜, 목록과 글 머리에서 지운 글의 `삭제됨`, 빈 올린이(구분 기호도 빠짐)와 빈 제목의 단언이 있다
-  - [ ] 값이 가진 돈보다 큰 상품, 같은 상품, 능력치를 받지 않은 때를 가르는 단언이 있다
-  - [ ] 다음 글을 찾는 경우와, 목록이 없음·목록에 없는 글·맨 아래 글·지운 글을 건너뜀의 단언이 있다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 표마다 제목, 덧붙이는 말, 줄의 이름·보조·값, 할 일의 글을 보는 단언이 있다
+  - [x] 쉼표가 든 값, 서울 시각의 날짜, 목록과 글 머리에서 지운 글의 `삭제됨`, 빈 올린이(구분 기호도 빠짐)와 빈 제목의 단언이 있다
+  - [x] 값이 가진 돈보다 큰 상품, 같은 상품, 능력치를 받지 않은 때를 가르는 단언이 있다
+  - [x] 다음 글을 찾는 경우와, 목록이 없음·목록에 없는 글·맨 아래 글·지운 글을 건너뜀의 단언이 있다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 760a623164dc95640c74601176e058aa453bd270
 - **Commit**: `feat(client): 품목과 게시판 표의 내용을 정한다`
   ```
   Refs #459

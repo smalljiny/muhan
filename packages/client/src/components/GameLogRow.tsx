@@ -27,7 +27,6 @@ const PRESERVE_WHITESPACE = { whiteSpace: 'pre-wrap' } as const
 const MULTILINE_EVENT_TYPES: ReadonlySet<ServerEvent['type']> = new Set([
   'character:options',
   'alias:table',
-  'shop:list',
   'merchant:list',
   'info:result',
   'bank:result',
@@ -35,8 +34,6 @@ const MULTILINE_EVENT_TYPES: ReadonlySet<ServerEvent['type']> = new Set([
   'mail:composing',
   'mail:letters',
   'memo:delivered',
-  'board:listing',
-  'board:article',
   // 가려진 방(obscured)의 실명·어둠 두 줄(describeEvent).
   'world:room',
   'finger:result',

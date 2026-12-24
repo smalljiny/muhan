@@ -1,5 +1,5 @@
 // 원본 printf `%-Ns` 이름 칸 채우기 — 원본은 EUC-KR 바이트로 폭을 세므로 ASCII 밖 글자를 2칸으로 센다.
-// 방 상점 품목(describeShopEvent)·몬스터 상점 선택 목록(describeMerchantEvent)이 함께 쓴다.
+// 몬스터 상점 선택 목록(describeMerchantEvent)처럼 원작의 칸을 지키는 문구가 함께 쓴다.
 // 폭 계산과 `.N` 자르기는 shared `legacyByteWidth`·`truncateLegacyBytes`가 맡는다.
 import { legacyByteWidth } from 'shared/protocol'
 

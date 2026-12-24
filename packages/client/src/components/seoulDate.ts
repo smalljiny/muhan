@@ -1,4 +1,4 @@
-// epoch ms를 서울 시각으로 나누는 순수 함수. 게시판 문구(describeBoardEvent)와 로그 표(logTable)가 함께 쓴다.
+// epoch ms를 서울 시각으로 나누는 순수 함수. 로그 표(logTable)가 쓴다.
 const SEOUL_DATE_FORMAT = new Intl.DateTimeFormat('en-US', {
   timeZone: 'Asia/Seoul',
   year: 'numeric',

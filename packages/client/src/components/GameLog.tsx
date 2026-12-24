@@ -19,8 +19,17 @@
 //   짧아지면 브라우저가 scrollTop을 끌어내리므로, 위치는 마지막 scroll 이벤트 때 적어 둔 값을 쓴다.
 // - 첫 마운트는 거리와 상관없이 바닥으로 내린다. 탭을 바꾸면 스크롤 칸을 새로 마운트해 바닥에서 시작하고,
 //   바뀐 줄 전부가 새로 온 줄로 읽히지 않게 한다.
-import { Component, createRef, useMemo, useState } from 'react'
-import type { ReactNode } from 'react'
+// - 표의 버튼을 누르면 거리와 상관없이 먼저 바닥으로 내린다. 이어서 붙는 명령 줄과 결과는 위 규칙으로 따라간다.
+import {
+  Component,
+  createRef,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import type { ReactNode, RefObject } from 'react'
 
 import type { LoggedCommand, LoggedEvent } from '../transport/wsClient'
 import { CommandRow } from './CommandRow'
@@ -28,6 +37,7 @@ import styles from './GameLog.module.css'
 import { GameLogRow } from './GameLogRow'
 import { gameLogItems, lastVisibleSeq, type GameLogItem } from './gameLogRows'
 import type { LogTab } from './logCategory'
+import { LogTableView, type LogTableViewContext } from './LogTableView'
 import { RoomBand } from './RoomBand'
 import type { ChatStreamChannel } from './streamChannel'
 
@@ -53,6 +63,12 @@ export interface GameLogProps {
   /** 채널 표시에서 끈 채널. */
   hidden?: ReadonlySet<ChatStreamChannel>
   selfCharacterId?: string | null
+  /** 지금 가진 돈. 능력치를 아직 받지 않았으면 null이다. */
+  gold?: number | null
+  /** 표의 버튼이 고른 글을 친 것처럼 보낸다. */
+  onRun?: (text: string) => void
+  /** 미연결이거나 글을 쓰는 중이면 표의 버튼을 막는다. */
+  disabled?: boolean
 }
 
 interface GameLogScrollerProps {
@@ -136,7 +152,8 @@ class GameLogScroller extends Component<GameLogScrollerProps> {
     this.scrollTop = this.listRef.current?.scrollTop ?? 0
   }
 
-  private scrollToBottom(): void {
+  /** 지금 위치와 상관없이 바닥으로 내린다. */
+  scrollToBottom(): void {
     const el = this.listRef.current
     if (el === null) return
     el.scrollTop = el.scrollHeight
@@ -162,15 +179,39 @@ class GameLogScroller extends Component<GameLogScrollerProps> {
   }
 }
 
-function logRow(item: GameLogItem, selfCharacterId: string | null): ReactNode {
+function logRow(
+  item: GameLogItem,
+  selfCharacterId: string | null,
+  tableContext: LogTableViewContext,
+): ReactNode {
   switch (item.kind) {
     case 'band':
       return <RoomBand key={item.seq} event={item.event} current={item.current} />
     case 'command':
       return <CommandRow key={item.seq} text={item.text} />
+    case 'table':
+      return <LogTableView key={item.seq} item={item} {...tableContext} />
     case 'line':
       return <GameLogRow key={item.seq} event={item.event} selfCharacterId={selfCharacterId} />
   }
+}
+
+/** 로그를 바닥으로 내린 뒤 고른 글을 보내는 콜백. 표를 메모하므로 참조를 유지하고, 렌더마다 새로 올 수 있는 onRun은 ref로 읽는다. */
+function useRunFromTable(
+  scrollerRef: RefObject<GameLogScroller | null>,
+  onRun: GameLogProps['onRun'],
+): (text: string) => void {
+  const onRunRef = useRef(onRun)
+  useLayoutEffect(() => {
+    onRunRef.current = onRun
+  }, [onRun])
+  return useCallback(
+    (text: string) => {
+      scrollerRef.current?.scrollToBottom()
+      onRunRef.current?.(text)
+    },
+    [scrollerRef],
+  )
 }
 
 export function GameLog({
@@ -178,8 +219,14 @@ export function GameLog({
   commands = NO_COMMANDS,
   hidden = NO_HIDDEN_CHANNELS,
   selfCharacterId = null,
+  gold = null,
+  onRun,
+  disabled = false,
 }: GameLogProps) {
   const [tab, setTab] = useState<LogTab>('all')
+  const scrollerRef = useRef<GameLogScroller>(null)
+  const runFromTable = useRunFromTable(scrollerRef, onRun)
+  const tableContext: LogTableViewContext = { gold, onRun: runFromTable, disabled }
   const items = useMemo(
     () => gameLogItems(events, { tab, hidden, selfCharacterId }, commands),
     [events, commands, tab, hidden, selfCharacterId],
@@ -200,8 +247,8 @@ export function GameLog({
           </button>
         ))}
       </div>
-      <GameLogScroller key={tab} lastSeq={lastSeq} hidden={hidden}>
-        {items.map((item) => logRow(item, selfCharacterId))}
+      <GameLogScroller key={tab} ref={scrollerRef} lastSeq={lastSeq} hidden={hidden}>
+        {items.map((item) => logRow(item, selfCharacterId, tableContext))}
       </GameLogScroller>
     </div>
   )

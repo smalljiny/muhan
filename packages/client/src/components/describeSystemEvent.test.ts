@@ -89,11 +89,13 @@ describe('describeEvent 전체 표본', () => {
     if (text !== null) expect(text).not.toMatch(/^\{/)
   })
 
+  // 품목(shop:list)과 글(board:article)은 줄 대신 표로 그린다.
   it('줄을 쓰지 않는 표본은 아래 타입뿐이다', () => {
     const silent = SERVER_EVENT_TYPES.filter(
       (type) => describeEvent(SERVER_EVENT_SAMPLES[type], 'c1') === null,
     )
     expect([...silent].sort()).toEqual([
+      'board:article',
       'character:stats',
       'inventory:added',
       'inventory:removed',
@@ -102,6 +104,7 @@ describe('describeEvent 전체 표본', () => {
       'session:entered',
       'session:prompt',
       'session:resumed',
+      'shop:list',
       'system:hello',
       'system:reload',
     ])
