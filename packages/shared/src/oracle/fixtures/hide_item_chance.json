@@ -1,0 +1,721 @@
+{
+  "fn": "hide_item_chance",
+  "oracle": {
+    "method": "manual",
+    "source": "command5.c:811-819",
+    "generatedAt": "2026-12-24T00:00:00.000Z",
+    "seed": null
+  },
+  "cases": [
+    {
+      "input": {
+        "class": 8,
+        "level": 5,
+        "dexBonus": 2,
+        "n": 30
+      },
+      "expected": true,
+      "note": "class 8 식: chance=30, n=30"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 5,
+        "dexBonus": 2,
+        "n": 31
+      },
+      "expected": false,
+      "note": "class 8 식: chance=30, n=31"
+    },
+    {
+      "input": {
+        "class": 1,
+        "level": 5,
+        "dexBonus": 2,
+        "n": 30
+      },
+      "expected": true,
+      "note": "class 1 식: chance=30, n=30"
+    },
+    {
+      "input": {
+        "class": 1,
+        "level": 5,
+        "dexBonus": 2,
+        "n": 31
+      },
+      "expected": false,
+      "note": "class 1 식: chance=30, n=31"
+    },
+    {
+      "input": {
+        "class": 7,
+        "level": 5,
+        "dexBonus": 2,
+        "n": 29
+      },
+      "expected": true,
+      "note": "class 7 식: chance=29, n=29"
+    },
+    {
+      "input": {
+        "class": 7,
+        "level": 5,
+        "dexBonus": 2,
+        "n": 30
+      },
+      "expected": false,
+      "note": "class 7 식: chance=29, n=30"
+    },
+    {
+      "input": {
+        "class": 4,
+        "level": 5,
+        "dexBonus": 2,
+        "n": 17
+      },
+      "expected": true,
+      "note": "class 4 식: chance=17, n=17"
+    },
+    {
+      "input": {
+        "class": 4,
+        "level": 5,
+        "dexBonus": 2,
+        "n": 18
+      },
+      "expected": false,
+      "note": "class 4 식: chance=17, n=18"
+    },
+    {
+      "input": {
+        "class": 5,
+        "level": 5,
+        "dexBonus": 2,
+        "n": 17
+      },
+      "expected": true,
+      "note": "class 5 식: chance=17, n=17"
+    },
+    {
+      "input": {
+        "class": 5,
+        "level": 5,
+        "dexBonus": 2,
+        "n": 18
+      },
+      "expected": false,
+      "note": "class 5 식: chance=17, n=18"
+    },
+    {
+      "input": {
+        "class": 9,
+        "level": 5,
+        "dexBonus": 2,
+        "n": 17
+      },
+      "expected": true,
+      "note": "class 9 식: chance=17, n=17"
+    },
+    {
+      "input": {
+        "class": 9,
+        "level": 5,
+        "dexBonus": 2,
+        "n": 18
+      },
+      "expected": false,
+      "note": "class 9 식: chance=17, n=18"
+    },
+    {
+      "input": {
+        "class": 10,
+        "level": 5,
+        "dexBonus": 2,
+        "n": 17
+      },
+      "expected": true,
+      "note": "class 10 식: chance=17, n=17"
+    },
+    {
+      "input": {
+        "class": 10,
+        "level": 5,
+        "dexBonus": 2,
+        "n": 18
+      },
+      "expected": false,
+      "note": "class 10 식: chance=17, n=18"
+    },
+    {
+      "input": {
+        "class": 11,
+        "level": 5,
+        "dexBonus": 2,
+        "n": 17
+      },
+      "expected": true,
+      "note": "class 11 식: chance=17, n=17"
+    },
+    {
+      "input": {
+        "class": 11,
+        "level": 5,
+        "dexBonus": 2,
+        "n": 18
+      },
+      "expected": false,
+      "note": "class 11 식: chance=17, n=18"
+    },
+    {
+      "input": {
+        "class": 12,
+        "level": 5,
+        "dexBonus": 2,
+        "n": 17
+      },
+      "expected": true,
+      "note": "class 12 식: chance=17, n=17"
+    },
+    {
+      "input": {
+        "class": 12,
+        "level": 5,
+        "dexBonus": 2,
+        "n": 18
+      },
+      "expected": false,
+      "note": "class 12 식: chance=17, n=18"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 4,
+        "dexBonus": 0,
+        "n": 15
+      },
+      "expected": true,
+      "note": "class 8 L4 몫 경계: chance=15, n=15"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 4,
+        "dexBonus": 0,
+        "n": 16
+      },
+      "expected": false,
+      "note": "class 8 L4 몫 경계: chance=15, n=16"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 5,
+        "dexBonus": 0,
+        "n": 20
+      },
+      "expected": true,
+      "note": "class 8 L5 몫 경계: chance=20, n=20"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 5,
+        "dexBonus": 0,
+        "n": 21
+      },
+      "expected": false,
+      "note": "class 8 L5 몫 경계: chance=20, n=21"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 8,
+        "dexBonus": 0,
+        "n": 20
+      },
+      "expected": true,
+      "note": "class 8 L8 몫 경계: chance=20, n=20"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 8,
+        "dexBonus": 0,
+        "n": 21
+      },
+      "expected": false,
+      "note": "class 8 L8 몫 경계: chance=20, n=21"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 9,
+        "dexBonus": 0,
+        "n": 25
+      },
+      "expected": true,
+      "note": "class 8 L9 몫 경계: chance=25, n=25"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 9,
+        "dexBonus": 0,
+        "n": 26
+      },
+      "expected": false,
+      "note": "class 8 L9 몫 경계: chance=25, n=26"
+    },
+    {
+      "input": {
+        "class": 7,
+        "level": 4,
+        "dexBonus": 0,
+        "n": 14
+      },
+      "expected": true,
+      "note": "class 7 L4 몫 경계: chance=14, n=14"
+    },
+    {
+      "input": {
+        "class": 7,
+        "level": 4,
+        "dexBonus": 0,
+        "n": 15
+      },
+      "expected": false,
+      "note": "class 7 L4 몫 경계: chance=14, n=15"
+    },
+    {
+      "input": {
+        "class": 7,
+        "level": 5,
+        "dexBonus": 0,
+        "n": 23
+      },
+      "expected": true,
+      "note": "class 7 L5 몫 경계: chance=23, n=23"
+    },
+    {
+      "input": {
+        "class": 7,
+        "level": 5,
+        "dexBonus": 0,
+        "n": 24
+      },
+      "expected": false,
+      "note": "class 7 L5 몫 경계: chance=23, n=24"
+    },
+    {
+      "input": {
+        "class": 7,
+        "level": 8,
+        "dexBonus": 0,
+        "n": 23
+      },
+      "expected": true,
+      "note": "class 7 L8 몫 경계: chance=23, n=23"
+    },
+    {
+      "input": {
+        "class": 7,
+        "level": 8,
+        "dexBonus": 0,
+        "n": 24
+      },
+      "expected": false,
+      "note": "class 7 L8 몫 경계: chance=23, n=24"
+    },
+    {
+      "input": {
+        "class": 7,
+        "level": 9,
+        "dexBonus": 0,
+        "n": 32
+      },
+      "expected": true,
+      "note": "class 7 L9 몫 경계: chance=32, n=32"
+    },
+    {
+      "input": {
+        "class": 7,
+        "level": 9,
+        "dexBonus": 0,
+        "n": 33
+      },
+      "expected": false,
+      "note": "class 7 L9 몫 경계: chance=32, n=33"
+    },
+    {
+      "input": {
+        "class": 4,
+        "level": 4,
+        "dexBonus": 0,
+        "n": 8
+      },
+      "expected": true,
+      "note": "class 4 L4 몫 경계: chance=8, n=8"
+    },
+    {
+      "input": {
+        "class": 4,
+        "level": 4,
+        "dexBonus": 0,
+        "n": 9
+      },
+      "expected": false,
+      "note": "class 4 L4 몫 경계: chance=8, n=9"
+    },
+    {
+      "input": {
+        "class": 4,
+        "level": 5,
+        "dexBonus": 0,
+        "n": 11
+      },
+      "expected": true,
+      "note": "class 4 L5 몫 경계: chance=11, n=11"
+    },
+    {
+      "input": {
+        "class": 4,
+        "level": 5,
+        "dexBonus": 0,
+        "n": 12
+      },
+      "expected": false,
+      "note": "class 4 L5 몫 경계: chance=11, n=12"
+    },
+    {
+      "input": {
+        "class": 4,
+        "level": 8,
+        "dexBonus": 0,
+        "n": 11
+      },
+      "expected": true,
+      "note": "class 4 L8 몫 경계: chance=11, n=11"
+    },
+    {
+      "input": {
+        "class": 4,
+        "level": 8,
+        "dexBonus": 0,
+        "n": 12
+      },
+      "expected": false,
+      "note": "class 4 L8 몫 경계: chance=11, n=12"
+    },
+    {
+      "input": {
+        "class": 4,
+        "level": 9,
+        "dexBonus": 0,
+        "n": 14
+      },
+      "expected": true,
+      "note": "class 4 L9 몫 경계: chance=14, n=14"
+    },
+    {
+      "input": {
+        "class": 4,
+        "level": 9,
+        "dexBonus": 0,
+        "n": 15
+      },
+      "expected": false,
+      "note": "class 4 L9 몫 경계: chance=14, n=15"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 160,
+        "dexBonus": 7,
+        "n": 90
+      },
+      "expected": true,
+      "note": "class 8 상한 90: chance=90, n=90"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 160,
+        "dexBonus": 7,
+        "n": 91
+      },
+      "expected": false,
+      "note": "class 8 상한 90: chance=90, n=91"
+    },
+    {
+      "input": {
+        "class": 1,
+        "level": 160,
+        "dexBonus": 7,
+        "n": 90
+      },
+      "expected": true,
+      "note": "class 1 상한 90: chance=90, n=90"
+    },
+    {
+      "input": {
+        "class": 1,
+        "level": 160,
+        "dexBonus": 7,
+        "n": 91
+      },
+      "expected": false,
+      "note": "class 1 상한 90: chance=90, n=91"
+    },
+    {
+      "input": {
+        "class": 4,
+        "level": 160,
+        "dexBonus": 7,
+        "n": 90
+      },
+      "expected": true,
+      "note": "class 4 상한 90: chance=90, n=90"
+    },
+    {
+      "input": {
+        "class": 4,
+        "level": 160,
+        "dexBonus": 7,
+        "n": 91
+      },
+      "expected": false,
+      "note": "class 4 상한 90: chance=90, n=91"
+    },
+    {
+      "input": {
+        "class": 9,
+        "level": 160,
+        "dexBonus": 7,
+        "n": 90
+      },
+      "expected": true,
+      "note": "class 9 상한 90: chance=90, n=90"
+    },
+    {
+      "input": {
+        "class": 9,
+        "level": 160,
+        "dexBonus": 7,
+        "n": 91
+      },
+      "expected": false,
+      "note": "class 9 상한 90: chance=90, n=91"
+    },
+    {
+      "input": {
+        "class": 10,
+        "level": 160,
+        "dexBonus": 7,
+        "n": 90
+      },
+      "expected": true,
+      "note": "class 10 상한 90: chance=90, n=90"
+    },
+    {
+      "input": {
+        "class": 10,
+        "level": 160,
+        "dexBonus": 7,
+        "n": 91
+      },
+      "expected": false,
+      "note": "class 10 상한 90: chance=90, n=91"
+    },
+    {
+      "input": {
+        "class": 11,
+        "level": 160,
+        "dexBonus": 7,
+        "n": 90
+      },
+      "expected": true,
+      "note": "class 11 상한 90: chance=90, n=90"
+    },
+    {
+      "input": {
+        "class": 11,
+        "level": 160,
+        "dexBonus": 7,
+        "n": 91
+      },
+      "expected": false,
+      "note": "class 11 상한 90: chance=90, n=91"
+    },
+    {
+      "input": {
+        "class": 12,
+        "level": 160,
+        "dexBonus": 7,
+        "n": 90
+      },
+      "expected": true,
+      "note": "class 12 상한 90: chance=90, n=90"
+    },
+    {
+      "input": {
+        "class": 12,
+        "level": 160,
+        "dexBonus": 7,
+        "n": 91
+      },
+      "expected": false,
+      "note": "class 12 상한 90: chance=90, n=91"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 57,
+        "dexBonus": 0,
+        "n": 85
+      },
+      "expected": true,
+      "note": "도둑 상한 바로 아래: chance=85, n=85"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 57,
+        "dexBonus": 0,
+        "n": 86
+      },
+      "expected": false,
+      "note": "도둑 상한 바로 아래: chance=85, n=86"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 65,
+        "dexBonus": 0,
+        "n": 90
+      },
+      "expected": true,
+      "note": "도둑 95가 상한 90으로: chance=90, n=90"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 65,
+        "dexBonus": 0,
+        "n": 91
+      },
+      "expected": false,
+      "note": "도둑 95가 상한 90으로: chance=90, n=91"
+    },
+    {
+      "input": {
+        "class": 4,
+        "level": 109,
+        "dexBonus": 0,
+        "n": 89
+      },
+      "expected": true,
+      "note": "그 밖 상한 바로 아래: chance=89, n=89"
+    },
+    {
+      "input": {
+        "class": 4,
+        "level": 109,
+        "dexBonus": 0,
+        "n": 90
+      },
+      "expected": false,
+      "note": "그 밖 상한 바로 아래: chance=89, n=90"
+    },
+    {
+      "input": {
+        "class": 4,
+        "level": 113,
+        "dexBonus": 0,
+        "n": 90
+      },
+      "expected": true,
+      "note": "그 밖 92가 상한 90으로: chance=90, n=90"
+    },
+    {
+      "input": {
+        "class": 4,
+        "level": 113,
+        "dexBonus": 0,
+        "n": 91
+      },
+      "expected": false,
+      "note": "그 밖 92가 상한 90으로: chance=90, n=91"
+    },
+    {
+      "input": {
+        "class": 7,
+        "level": 37,
+        "dexBonus": 0,
+        "n": 95
+      },
+      "expected": true,
+      "note": "포졸은 90을 넘는다: chance=95, n=95"
+    },
+    {
+      "input": {
+        "class": 7,
+        "level": 37,
+        "dexBonus": 0,
+        "n": 96
+      },
+      "expected": false,
+      "note": "포졸은 90을 넘는다: chance=95, n=96"
+    },
+    {
+      "input": {
+        "class": 7,
+        "level": 100,
+        "dexBonus": 7,
+        "n": 100
+      },
+      "expected": true,
+      "note": "포졸 무상한: chance=251, n=100"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 1,
+        "dexBonus": -4,
+        "n": 1
+      },
+      "expected": false,
+      "note": "도둑 음수 확률: chance=-5, n=1"
+    },
+    {
+      "input": {
+        "class": 4,
+        "level": 1,
+        "dexBonus": -4,
+        "n": 1
+      },
+      "expected": false,
+      "note": "그 밖 음수 확률: chance=-4, n=1"
+    },
+    {
+      "input": {
+        "class": 7,
+        "level": 1,
+        "dexBonus": -4,
+        "n": 2
+      },
+      "expected": true,
+      "note": "포졸 음수 보너스: chance=2, n=2"
+    },
+    {
+      "input": {
+        "class": 7,
+        "level": 1,
+        "dexBonus": -4,
+        "n": 3
+      },
+      "expected": false,
+      "note": "포졸 음수 보너스: chance=2, n=3"
+    }
+  ]
+}

@@ -40,6 +40,7 @@ import * as talkEvents from './talkEvents.js'
 import { itemConsumedEventSchema } from './itemUseEvents.js'
 import { doorObservedEventSchema, doorResultEventSchema } from './doorEvents.js'
 import { fellEventSchema, fellObservedEventSchema } from './fallEvents.js'
+import * as hideItemEvents from './hideItemEvents.js'
 import * as searchTrackEvents from './searchTrackEvents.js'
 import * as peekStealEvents from './peekStealEvents.js'
 import {
@@ -181,6 +182,9 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   itemObservedEventSchema,
   worldHidEventSchema,
   worldHideObservedEventSchema,
+  // 물건 숨기기 본인 결과·관찰자 통지(#206) — 수신 범위·투명 행위자 생략 규칙은 hideItemEvents.ts 머리말이 담당한다.
+  hideItemEvents.worldItemHidEventSchema,
+  hideItemEvents.worldItemHideObservedEventSchema,
   // 검색·추적 본인 결과·관찰자 통지(#344) — 수신 범위·투명 행위자 생략 규칙은 searchTrackEvents.ts 머리말이 담당한다.
   searchTrackEvents.worldSearchedEventSchema,
   searchTrackEvents.worldSearchObservedEventSchema,

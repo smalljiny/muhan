@@ -25,6 +25,13 @@ export const WORLD_EVENT_SAMPLES = {
     actor: { characterId: 'c2', name: '개발전사' },
     succeeded: false,
   },
+  'world:itemHid': { type: 'world:itemHid', succeeded: true },
+  'world:itemHideObserved': {
+    type: 'world:itemHideObserved',
+    actor: { characterId: 'c2', name: '개발전사' },
+    itemName: '사과',
+    succeeded: true,
+  },
   'world:searched': { type: 'world:searched', finds: [{ kind: 'exit', name: '비밀문' }] },
   'world:searchObserved': {
     type: 'world:searchObserved',

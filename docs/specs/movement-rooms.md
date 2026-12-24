@@ -25,7 +25,8 @@ E4-1a 런타임 뼈대(1Hz `WorldClock`·타이머 주입 확장 지점(seam)·g
 | `createMoveDeps` | `packages/server/src/ws/moveWiring.ts` | `world:move` 의존 조립 — 기본 이동 묶음에 낙상 의존(`fall`·`climbRng`·`applyFall`)을 더한다 |
 | `runFlee`·`createFleeHandler` | `packages/server/src/ws/handlers/flee.ts` | 도망 실행 코어(명령과 자동 도주가 공유)와 `combat:flee` 핸들러(조립은 `ws/fleeWiring.ts`) |
 | `evaluateDepartureGates`·`evaluateDestinationGates` + 게이트 predicate | `packages/server/src/world/moveGates.ts` | A4 §1 게이트 검사(출발 측 1b~12, 목적지 측 15~20. 등반 13·은신 14는 배열 밖 `tryMove` 단계). 몸 조건 공용 술어 `isNakedBlocked`·`isFemaleOnlyBlocked`·`isMaleOnlyBlocked`·`isFlightBlocked`를 이동 게이트와 도망 후보 필터가 공유한다 |
-| `resolveMoveStealth`·`hideChance` 등 | `packages/server/src/world/stealth.ts` | 숨어 성공률·대기 간격과 이동 은신 유지 굴림(순수) |
+| `resolveMoveStealth`·`hideChance`·`hideItemChance` 등 | `packages/server/src/world/stealth.ts` | 숨어·물건 숨기기 성공률, 대기 간격과 이동 은신 유지 굴림(순수) |
+| `createHideItemHandler` | `packages/server/src/ws/handlers/hideItem.ts` | 방 바닥 물건 숨기기 핸들러(조립은 `ws/hideWiring.ts`) |
 | door 전이 함수·`keyMatch`·플래그 헬퍼 | `packages/server/src/world/door.ts` | open/close/lock/unlock/picklock 상태머신 + 열쇠 매칭 + 따기 클래스·확률 |
 | `findExit` | `packages/server/src/world/findExit.ts` | 문 명령·`go`의 출구 이름 접두·서수 해석(오라클 `find_ext`) |
 | `evaluateGoDepartureGates`·`evaluateGoDestinationGates`·`createGoMoveProfile`·`GO_TEXT` | `packages/server/src/world/goGates.ts` | `go` 게이트(원 게이트 함수가 판정하고 거부 문구만 `go` 원문) + `go` 이동 프로필 |
@@ -340,6 +341,31 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 
 거부는 모두 `error{rule_rejected, 원문}`이고 성공 이벤트가 없다. 문서를 바꾸지 않고 은신·투명 해제와 관찰자 통지가 없다. **SP_COMBO 격리** — SP_COMBO 물건(`objects.json` 30종)은 템플릿에만 있고 `rooms.json` 바닥·`creatures.json` carry에 인스턴스가 0개라 5단계는 도달하지 않는다. `world/spCombo.realData.test.ts`가 이 사실을 고정하고, 인스턴스가 생기면 테스트가 깨지고 로그로 드러난다. 조합 자물쇠는 상주 아이템(`perm_obj`) 적재나 DM 생성으로 인스턴스가 생길 때 이식한다.
 
+### 물건 숨기기 (`world:hideItem`)
+
+`world:hideItem`(`<물건>[ 서수] 숨겨`·`숨어`)은 원본 `hide`의 물건 갈래(`command5.c:753-763`·`:798-834`)를 옮긴다(#206). 인자 없는 자기 은신 `world:hide`는 [`character-flags.md`](character-flags.md)가 기준이다. `createHideItemHandler`(`ws/handlers/hideItem.ts`) 순서:
+
+1. 라이브 캐릭터·방 해석(없으면 `error{internal}`). 여기서 끝나면 대기를 쓰지 않는다.
+2. 숨기 대기가 남았으면 `N초동안 기다리세요.`(1초면 `1초만 기다리세요.`).
+3. 대기를 쓴다(도둑·자객·포졸 5초, 그 밖 15초). 뒤에서 거부되거나 실패해도 돌려주지 않는다.
+4. 방 바닥에서 물건을 찾는다. `OINVIS`는 PDINVI가 있을 때만, 이미 숨긴 물건은 늘 찾는다. 없으면 `그런것은 여기 없어요.`
+5. `ONOTAK`이면 `당신은 그것을 숨길 수 없습니다.` 장면물(`OSCENE`)은 막지 않는다.
+6. `mrand(1,100) <= 확률`이면 `OHIDDN`을 켜고 아니면 끈다. 이미 숨긴 물건에 실패하면 드러난다.
+
+| 직업 | 확률 (`L = floor((level+3)/4)`, `B` = 유효 민첩 보너스) |
+|---|---|
+| 도둑·자객 | `min(90, 10 + 5L + 5B)` |
+| 포졸(`RANGER`) | `5 + 9L + 3B`(상한 없음) |
+| 그 밖(초인 이상 포함) | `min(90, 5 + 3L + 3B)` |
+
+확률은 `world/stealth.ts`의 순수 함수(`hideItemChance`·`hideItemSucceeds`)다. 실명 상한이 없고 침묵·전투를 보지 않으며 자신의 은신을 풀지 않는다. 대기 저장소와 굴림은 `hideWiring.ts`가 자기 은신과 같은 인스턴스를 넘긴다.
+
+- **표시**: 바뀌는 것은 방에 있는 그 물건의 `flags` 하나다. 순서·`instanceId`·내용물·원형 자료는 그대로다. 저장하지 않으므로 서버를 다시 시작하면 사라진다.
+- **관찰자**: `world:itemHideObserved` 다음에, `OHIDDN`이 실제로 바뀐 때만 각자 기준의 `world:room`을 보낸다. 투명한 행위자를 감지하지 못하는 관찰자는 통지에서 빠지고 방 목록은 받는다. 통지와 방 목록은 따로 격리해 하나가 실패해도 본인 응답은 간다.
+- **본인**: `world:itemHid`, (바뀌었으면) `world:room` 순서다. 숨긴 사람의 목록에서도 물건이 빠진다.
+- **찾기와 풀기**: 숨긴 물건은 검색이 찾아내고([`thief-search-skills.md`](thief-search-skills.md)), 이름을 알면 주울 수 있으며 주우면 풀린다([`items-equipment.md`](items-equipment.md)).
+- **드러나는 정보**: 통지는 원본처럼 투명한 물건의 이름도 싣는다. `instanceId` 지목은 줍기처럼 숨긴 물건도 받는다.
+
 ### 문 상태머신 (`door.ts`)
 
 문은 별도 엔티티가 아니라 출구 플래그 조합이다. 상태 2비트(`XCLOSD=3`·`XLOCKD=2`)와 능력 3비트(`XCLOSS=5`·`XLOCKS=4`·`XUNPCK=6`)로 상태머신을 이룬다. `hasFlag`/`setFlag`/`clearFlag`가 원본 `F_ISSET`(`flags[f/8] & (1<<(f%8))`)를 이식한다.
@@ -508,3 +534,8 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 | 가·들어가 핸들러·deps: `createGoHandler(deps: MoveHandlerDeps)`를 라우터의 `move` 블록에 등록하고, `move.ts`의 이동자 조립·응답 조립·낙상 사망 통지를 공유한다 | 필요한 seam이 모두 이동 deps에 있어 의존 조립·웹소켓 등록을 바꾸지 않는다. 응답 순서를 한 곳에서 유지한다 |
 | 가·들어가 입력란: 첫 인자만 `exit`·`exitOrdinal`로 싣고 서수 범위 밖만 "그런 출구는 없습니다."로 로컬 거부한다. 둘째 이후 인자·동사 값은 버리고 방향어 정규화를 하지 않는다 | 원본은 `str[1]`·`val[1]`만 읽는다. 로컬 거부는 와이어가 받지 못하는 형태만 다룬다 |
 | `PROTOCOL_VERSION`: 55로 올린다(= 병합 기준 develop 값 + 1, 방 게시판 54 병합 뒤 재번호) | `world:go` variant를 모르는 구버전을 핸드셰이크에서 막는다. 나중에 병합되는 쪽이 develop 값 + 1로 다시 매기고 `version.ts`·`version.test.ts`·`index.test.ts`·`transport-protocol.md`·이 문서를 고친다 |
+| 물건 숨기기 명령: `world:hide`를 넓히지 않고 `world:hideItem`을 둔다 | 두 갈래는 확률, 결과, 대상이 다르다. 인자 없는 명령의 스키마를 그대로 둘 수 있다 |
+| 물건 숨기기 대기: 자기 은신과 같은 저장소를 쓰고, 물건을 못 찾아도 쓴다 | 원본이 같은 `LT_HIDES`를 물건을 찾기 전에 쓴다. 나누면 번갈아 써서 대기를 피한다 |
+| 물건 숨기기 실패: 이미 숨긴 물건이면 드러낸다 | 원본이 실패에서 표시를 끈다 |
+| 물건 숨기기 장면물: 막지 않는다 | 원본이 보지 않는다. 장면물은 목록에 원래 없어 보이는 것이 달라지지 않는다 |
+| 물건 숨기기 방 목록: 표시가 바뀐 때만 보낸다 | 같은 목록을 다시 보낼 까닭이 없다 |

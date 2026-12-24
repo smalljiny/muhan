@@ -3,10 +3,10 @@ import type { CombatRegistry } from '../combat/combatRegistry.js'
 import type { EntryLogger } from '../world/liveCharacterEntry.js'
 import type { LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
-import type { ResolveCharacterName } from '../world/roomTargetResolvers.js'
-import type { ResolveActorFlags } from '../world/occupantVisibility.js'
+import type { RoomViewSources } from '../world/roomView.js'
 import { createStealthRng, type StealthRng, type WorldMrand } from '../world/worldRng.js'
 import type { HideHandlerDeps } from './handlers/hide.js'
+import type { HideItemHandlerDeps } from './handlers/hideItem.js'
 import { createHideCooldowns, type HideCooldowns } from './hideCooldowns.js'
 import { createInvisibilityRelease, type ReleaseInvisibility } from './invisibilityRelease.js'
 import type { PresenceBroadcaster } from './presenceBroadcaster.js'
@@ -18,19 +18,23 @@ import { createStealthRelease, type ReleaseStealth } from './stealthRelease.js'
  * (castWiring·fleeWiring 선례).
  *
  * 새로 **1회씩** 만드는 것은 넷이다.
- * - `hideCooldowns`(LT_HIDES 대기, 비영속 D4) — 메모리에만 두고 세션 종결을 넘겨 이어진다(서버 재시작이면
- *   사라진다).
- * - `stealthRng` — 부품의 `mrand`(wiring은 공격과 같은 `defaultCombatRng`)로 만들어 숨어·이동 은신 유지가 공유한다.
+ * - `hideCooldowns`(LT_HIDES 대기, 비영속 D4) — 자기 은신과 물건 숨기기가 함께 쓴다. 메모리에만 두고 세션 종결을
+ *   넘겨 이어진다(서버 재시작이면 사라진다).
+ * - `stealthRng` — 부품의 `mrand`(wiring은 공격과 같은 `defaultCombatRng`)로 만들어 숨어·물건 숨기기·이동
+ *   은신 유지가 공유한다.
  * - `releaseStealth` — 해제 지점 명령(이동·대화·줍기·학습·공격·시전·도망)이 같은 참조를 쓴다.
  * - `releaseInvisibility`(#229) — 투명 해제 지점(공격 주문·디버프 4종·근접 공격)이 같은 참조를 쓴다. 은신 해제
  *   헬퍼와 같은 부품에 전투 레지스트리만 더한다(활성 해제 뒤 전투상태 재조립).
  *
- * 나머지(레지스트리·전투 레지스트리·마킹·시계·by-character 방 리졸버·이름 리졸버·방 송신기·flags 리졸버·presence 방송기·logger)는 wiring이
+ * 나머지(레지스트리·전투 레지스트리·마킹·시계·by-character 방 리졸버·방 뷰 입력·방 송신기·presence 방송기·logger)는 wiring이
  * 다른 명령 deps에 준 인스턴스를 부품으로 받아 그대로 싣는다.
  */
 
-/** 숨어 조립 부품 — 전부 `createLiveWorldWiring`이 이미 1회씩 만든 인스턴스다. */
-export interface HideWiringParts {
+/**
+ * 숨어 조립 부품 — 전부 `createLiveWorldWiring`이 이미 1회씩 만든 인스턴스다. 방 뷰 입력(`RoomViewSources`)의
+ * 이름·flags 리졸버는 숨어·물건 숨기기의 관찰자 통지가, 전부는 물건 숨기기의 방 목록이 쓴다.
+ */
+export interface HideWiringParts extends RoomViewSources {
   readonly liveRegistry: Pick<LiveCharacterRegistry, 'get' | 'register' | 'list'>
   /** 라이브 전투상태 레지스트리 — 투명 해제 뒤 전투상태 재조립(flags 스냅샷의 PINVIS 제거). */
   readonly combatRegistry: Pick<CombatRegistry, 'get' | 'register'>
@@ -39,10 +43,7 @@ export interface HideWiringParts {
   readonly now: () => number
   /** by-character 방 리졸버. */
   readonly resolveRoom: (characterId: string) => RoomNode | undefined
-  readonly resolveCharacterName: ResolveCharacterName
   readonly sendToRoom: SendToRoom
-  /** 공용 캐릭터 flags 리졸버 — 숨어 관찰자 통지의 관찰자 투명 감지 판정. */
-  readonly resolveActorFlags: ResolveActorFlags
   readonly presence: Pick<PresenceBroadcaster, 'broadcastVisibility'>
   /** 은신 굴림의 `mrand` — 공격과 같은 굴림 seam. */
   readonly mrand: WorldMrand
@@ -58,6 +59,8 @@ export interface HideWiring {
   /** ★ 반환 `live`를 이후 단계에서 써야 한다. undefined면 `release(id, cause).live ?? live`로 폴백한다. */
   readonly releaseInvisibility: ReleaseInvisibility
   readonly hideDeps: HideHandlerDeps
+  /** 물건 숨기기 의존 — 대기 저장소·굴림이 `hideDeps`와 같은 참조다. */
+  readonly hideItemDeps: HideItemHandlerDeps
 }
 
 export function createHideWiring(parts: HideWiringParts): HideWiring {
@@ -91,5 +94,18 @@ export function createHideWiring(parts: HideWiringParts): HideWiring {
     presence: parts.presence,
     logger: parts.logger,
   }
-  return { hideCooldowns, stealthRng, releaseStealth, releaseInvisibility, hideDeps }
+  const hideItemDeps: HideItemHandlerDeps = {
+    liveRegistry: parts.liveRegistry,
+    resolveRoom: parts.resolveRoom,
+    now: parts.now,
+    stealthRng,
+    cooldowns: hideCooldowns,
+    resolveCharacterName: parts.resolveCharacterName,
+    resolveActorFlags: parts.resolveActorFlags,
+    resolveSightTraits: parts.resolveSightTraits,
+    currentHour: parts.currentHour,
+    sendToRoom: parts.sendToRoom,
+    logger: parts.logger,
+  }
+  return { hideCooldowns, stealthRng, releaseStealth, releaseInvisibility, hideDeps, hideItemDeps }
 }

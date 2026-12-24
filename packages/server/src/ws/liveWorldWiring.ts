@@ -39,6 +39,7 @@ import { assembleUpDmg } from './upDmgWiring.js'
 import type { AttackHandlerDeps, CastHandlerDeps } from './handlers/combatHandlerDeps.js'
 import type { FleeHandlerDeps } from './handlers/flee.js'
 import type { HideHandlerDeps } from './handlers/hide.js'
+import type { HideItemHandlerDeps } from './handlers/hideItem.js'
 import { createReadCooldowns, type ReadCooldowns } from './readCooldowns.js'
 import { createPickCooldowns, type PickCooldowns } from './pickCooldowns.js'
 import type { OptionsHandlerDeps } from './handlers/options.js'
@@ -140,6 +141,8 @@ export interface LiveWorldWiring {
    * by-character 방 리졸버·이름 리졸버·방 송신기·presence 방송기·시계·logger)는 기존 인스턴스다(#3).
    */
   readonly hideDeps: HideHandlerDeps
+  /** world:hideItem 연결용 물건 숨기기 의존 — 대기 저장소·굴림 seam이 `hideDeps`와 같은 인스턴스다. */
+  readonly hideItemDeps: HideItemHandlerDeps
   /**
    * 두루마리 읽기 대기 저장소(LT_READS, #205 D8) — 1회 만들어 아이템 사용 묶음에 싣는다(#3). 메모리에만 두고
    * 세션 종결을 넘겨 이어진다(서버 재시작이면 사라진다).
@@ -580,6 +583,7 @@ export function createLiveWorldWiring(
     castDeps,
     fleeDeps,
     hideDeps: hide.hideDeps,
+    hideItemDeps: hide.hideItemDeps,
     readCooldowns,
     pickCooldowns,
     resolveRoomById,

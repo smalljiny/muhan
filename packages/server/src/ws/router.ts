@@ -40,6 +40,7 @@ import type { GiveHandlerDeps } from './giveDeps.js'
 import { createInventoryHandler, type InventoryHandlerDeps } from './handlers/inventory.js'
 import { createFleeHandler, type FleeHandlerDeps } from './handlers/flee.js'
 import { createHideHandler, type HideHandlerDeps } from './handlers/hide.js'
+import { createHideItemHandler, type HideItemHandlerDeps } from './handlers/hideItem.js'
 import { createSearchHandler } from './handlers/search.js'
 import { createTrackHandler } from './handlers/track.js'
 import type { SearchTrackHandlerDeps } from './searchTrackDeps.js'
@@ -190,6 +191,8 @@ export interface GameCommandDeps {
   readonly inventory?: InventoryHandlerDeps
   readonly flee?: FleeHandlerDeps
   readonly hide?: HideHandlerDeps
+  /** 물건 숨기기(world:hideItem) — 대기와 굴림을 `hide`와 함께 쓴다. */
+  readonly hideItem?: HideItemHandlerDeps
   /** 탐색 기술 묶음(#344) — 검색·찾아(world:search)·추적(world:track) 두 명령이 쓴다. */
   readonly searchTrack?: SearchTrackHandlerDeps
   /** 도둑 기술 묶음(#344) — 엿봐(world:peek)·훔쳐(world:steal) 두 명령이 쓴다. */
@@ -371,6 +374,9 @@ export function createCommandRegistry(
   }
   if (deps?.hide !== undefined) {
     registry.set('world:hide', createHideHandler(deps.hide))
+  }
+  if (deps?.hideItem !== undefined) {
+    registry.set('world:hideItem', createHideItemHandler(deps.hideItem))
   }
   if (deps?.searchTrack !== undefined) {
     registry.set('world:search', createSearchHandler(deps.searchTrack))

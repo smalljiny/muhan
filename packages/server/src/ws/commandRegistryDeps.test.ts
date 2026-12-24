@@ -42,6 +42,7 @@ const wiring = {
   inventoryDeps: { tag: 'inventory' },
   fleeDeps: { tag: 'flee' },
   hideDeps: { tag: 'hide' },
+  hideItemDeps: { tag: 'hideItem' },
   upDmgDeps: { tag: 'upDmg' },
   optionsDeps: { tag: 'options' },
   releaseStealth: () => undefined,
@@ -86,6 +87,7 @@ describe('buildGameCommandDeps', () => {
     expect(deps?.inventory).toBe(wiring.inventoryDeps)
     expect(deps?.flee).toBe(wiring.fleeDeps)
     expect(deps?.hide).toBe(wiring.hideDeps)
+    expect(deps?.hideItem).toBe(wiring.hideItemDeps)
     expect(deps?.upDmg).toBe(wiring.upDmgDeps)
     expect(deps?.options).toBe(wiring.optionsDeps)
   })
