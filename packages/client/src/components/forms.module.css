@@ -21,11 +21,6 @@
   min-width: 0;
 }
 
-.short {
-  width: 120px;
-  min-height: var(--size-button-height);
-}
-
 .error,
 .guide {
   flex: 1 0 100%;

@@ -51,7 +51,6 @@ describe('App 게임 화면의 배치', () => {
       screen.getByRole('group', { name: '이어 쓸 말' }),
       screen.getByRole('textbox', { name: '명령' }),
       screen.getByRole('textbox', { name: '주문명' }),
-      screen.getByRole('group', { name: '도망수치 설정' }),
       screen.getByRole('group', { name: '채널 표시' }),
       screen.getByRole('region', { name: '방' }),
     ]
@@ -76,7 +75,7 @@ describe('App 게임 화면의 배치', () => {
     expect(self.getByRole('region', { name: '소지품' })).toBeInTheDocument()
   })
 
-  it('추가 입력은 처음에 접혀 있고 열면 폼과 채널 표시가 나온다', async () => {
+  it('추가 입력은 처음에 접혀 있고 열면 주문 폼과 채널 표시가 나온다', async () => {
     const user = userEvent.setup()
     renderFull()
 
@@ -88,12 +87,8 @@ describe('App 게임 화면의 배치', () => {
     await user.click(screen.getByText('추가 입력'))
 
     const extra = within(screen.getByText('추가 입력').closest('details')!)
-    expect(extra.getAllByRole('textbox')).toEqual([
-      extra.getByRole('textbox', { name: '주문명' }),
-      extra.getByRole('textbox', { name: '도망수치' }),
-    ])
-    for (const field of extra.getAllByRole('textbox')) expect(field).toBeVisible()
-    expect(extra.getByRole('group', { name: '도망수치 설정' })).toBeVisible()
+    expect(extra.getByRole('textbox')).toBe(extra.getByRole('textbox', { name: '주문명' }))
+    expect(extra.getByRole('textbox')).toBeVisible()
     expect(extra.getByRole('group', { name: '채널 표시' })).toBeVisible()
   })
 
@@ -121,11 +116,8 @@ describe('App 게임 화면의 배치', () => {
       '전투',
       '대화',
     ])
-    expect(buttonNames(screen.getByRole('group', { name: '도망수치 설정' }))).toEqual([
-      '설정',
-      '해제',
-    ])
-    for (const name of ['명령', '주문명', '도망수치']) {
+    expect(buttonNames(screen.getByRole('banner'))).toEqual(['설정'])
+    for (const name of ['명령', '주문명']) {
       expect(screen.getByRole('textbox', { name })).toBeEnabled()
     }
     expect(screen.getByRole('combobox', { name: '대상' })).toBeEnabled()

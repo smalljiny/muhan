@@ -63,6 +63,7 @@ describe('App 좁은 화면의 배치', () => {
       screen.getByText('추가 입력'),
       opener('방'),
       opener('나 · 소지품'),
+      screen.getByRole('button', { name: '설정' }),
     ]
     for (const [index, element] of ordered.slice(1).entries()) {
       const previous = ordered[index]
@@ -309,7 +310,7 @@ describe('App 화면 폭이 바뀔 때', () => {
     const user = userEvent.setup()
     renderFull()
     openExtraInputs()
-    const drafts = { 명령: '북쪽에 누가', 주문명: '회복', 도망수치: '50' }
+    const drafts = { 명령: '북쪽에 누가', 주문명: '회복' }
     for (const [name, text] of Object.entries(drafts)) {
       await user.type(screen.getByRole('textbox', { name }), text)
     }

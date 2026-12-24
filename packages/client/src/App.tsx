@@ -4,15 +4,18 @@ import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 
 import styles from './App.module.css'
 import { COMMAND_QUEUE_FULL_TEXT } from './commandLine/commandQueue'
+import { PLAIN_COMMAND_TEXT } from './commandLine/commandText'
 import { interpretCommandLine } from './commandLine/interpretCommandLine'
 import { useCommandHistory } from './commandLine/useCommandHistory'
 import { useCommandQueue } from './commandLine/useCommandQueue'
 import { useComposer } from './commandLine/useComposer'
 import { EntryScreen } from './components/EntryScreen'
+import type { GameLogHandle } from './components/GameLog'
 import { GameScreen } from './components/GameScreen'
 import { Header } from './components/Header'
 import { SessionErrorBanner } from './components/SessionErrorBanner'
 import { useChannelFilter } from './components/useChannelFilter'
+import { useOptionsButton } from './components/useOptionsButton'
 import { WsClient, type SocketFactory } from './transport/wsClient'
 import { useGameActions } from './useGameActions'
 
@@ -86,7 +89,7 @@ export function App({ socketFactory }: AppProps = {}) {
   })
   const { phase, lastError } = snapshot.session
   const entered = phase === 'entered' || phase === 'resumed'
-  // 입력란 제출과, 글을 그대로 보내는 추천과 표의 버튼만 명령 대기열을 거친다 — 줄임말이면 조각을 첫 조각 즉시·이후 100ms 간격으로 넘기고(D12),
+  // 입력란 제출과, 글을 그대로 보내는 추천, 표, `설정`의 버튼만 명령 대기열을 거친다 — 줄임말이면 조각을 첫 조각 즉시·이후 100ms 간격으로 넘기고(D12),
   // 연결 ready·진입 단계를 벗어나거나 composer가 열리면 남은 줄을 버린다. 그 밖의 버튼과 폼은 거치지 않는다.
   const submitCommandLine = useCommandQueue({
     aliases: snapshot.aliases,
@@ -94,6 +97,15 @@ export function App({ socketFactory }: AppProps = {}) {
     onAccept: acceptCommandLine,
     onFull: () => client.holdNotice(COMMAND_QUEUE_FULL_TEXT),
     run: runCommandLine,
+  })
+  // 설정 표는 로그의 전체 탭에만 있으므로 그 탭의 바닥을 보이고, `설정`을 친 것처럼 보낸다.
+  const logRef = useRef<GameLogHandle>(null)
+  const optionsButton = useOptionsButton({
+    disabled: snapshot.status !== 'ready' || composer.active,
+    onClick: () => {
+      logRef.current?.showLatest()
+      submitCommandLine(PLAIN_COMMAND_TEXT.options)
+    },
   })
   const actions = useGameActions(client)
   const reconnect = useCallback(() => client.reconnect(), [client])
@@ -108,6 +120,7 @@ export function App({ socketFactory }: AppProps = {}) {
         room={entered ? snapshot.room : null}
         status={snapshot.status}
         onReconnect={reconnect}
+        optionsButton={entered ? optionsButton.wide : null}
       />
       <SessionErrorBanner error={lastError} onDismiss={dismissError} />
       {entered ? (
@@ -124,6 +137,8 @@ export function App({ socketFactory }: AppProps = {}) {
             history: composer.active ? undefined : history,
           }}
           channelFilter={channelFilter}
+          logRef={logRef}
+          optionsButton={optionsButton.narrow}
         />
       ) : (
         <EntryScreen

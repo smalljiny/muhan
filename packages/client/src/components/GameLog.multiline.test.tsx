@@ -11,45 +11,38 @@ function logged(events: readonly ServerEvent[]): LoggedEvent[] {
   return events.map((event, seq) => ({ seq, event }))
 }
 
-// 설정 목록 행만 공백·개행을 접지 않는다(D13). 다른 행의 표시는 바뀌지 않는다.
+// 설정의 바뀐 것만 적은 줄은 한 줄이라 공백과 개행을 보존하지 않는다. 표는 줄이 아니다.
 describe('GameLog option rows', () => {
-  const events: ServerEvent[] = [
-    {
-      type: 'character:options',
-      wimpy: 30,
-      familyRecall: true,
-      tells: true,
-      broadcast: true,
-      cheer: true,
-    },
-    { type: 'character:optionCleared', option: 'wimpy' },
-    { type: 'debug:echo:result', text: '퐁' },
-  ]
-
-  function codeOf(item: HTMLElement): HTMLElement {
-    const code = item.querySelector('code')
-    expect(code).not.toBeNull()
-    return code as HTMLElement
+  const OPTIONS: ServerEvent = {
+    type: 'character:options',
+    wimpy: 30,
+    familyRecall: true,
+    tells: true,
+    broadcast: true,
+    cheer: true,
   }
 
-  it('applies pre-wrap to the character:options row and keeps its newline and alignment spaces', () => {
-    render(<GameLog events={logged(events)} />)
+  it('leaves white-space unset on the changed options row and the cleared row', () => {
+    const events: LoggedEvent[] = [
+      { seq: 0, event: OPTIONS, optionsDisplay: { kind: 'changed', keys: ['wimpy'] } },
+      { seq: 1, event: { type: 'character:optionCleared', option: 'wimpy' } },
+    ]
+    render(<GameLog events={events} />)
 
-    const code = codeOf(screen.getAllByRole('listitem')[0] as HTMLElement)
-    expect(code).toHaveStyle({ whiteSpace: 'pre-wrap' })
-    expect(code.textContent).toBe(
-      '현재 설정 상태:\n  이야기듣기:  설정 \n  잡담듣기  :  설정 \n  환호듣기  :  설정 \n  도망수치  : 30    \n  패거리귀환:  설정 ',
-    )
+    const codes = screen.getAllByRole('listitem').map((item) => item.querySelector('code'))
+    expect(codes.map((code) => code?.textContent)).toEqual([
+      '도망수치: 30',
+      '도망수치 설정이 해제되었습니다.',
+    ])
+    for (const code of codes) expect(code?.style.whiteSpace).toBe('')
   })
 
-  it('leaves white-space unset on the other rows in the same log', () => {
-    render(<GameLog events={logged(events)} />)
+  it('draws the options table without a text row', () => {
+    render(<GameLog events={logged([OPTIONS])} />)
 
-    const items = screen.getAllByRole('listitem')
-    expect(codeOf(items[1] as HTMLElement).textContent).toBe('도망수치 설정이 해제되었습니다.')
-    for (const item of items.slice(1)) {
-      expect(codeOf(item).style.whiteSpace).toBe('')
-    }
+    const table = screen.getByRole('region', { name: '현재 설정 상태' })
+    expect(table.querySelector('code')).toBeNull()
+    expect(screen.getByRole('log').querySelector('code')).toBeNull()
   })
 })
 

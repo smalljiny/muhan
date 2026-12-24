@@ -1,10 +1,15 @@
-// 로그에 표로 그리는 이벤트(품목·글 목록·글)의 내용을 만드는 순수 함수(web-client-log-tables 스펙 §3.2).
+// 로그에 표로 그리는 이벤트(품목·글 목록·글·설정)의 내용을 만드는 순수 함수.
 // 표의 모양과 누르기는 그리는 쪽이 맡고, 여기서는 글과 칠 명령만 정한다.
-// - 수는 세 자리마다 쉼표를 넣는다. 글 번호는 `<번호> 읽어`로 치는 글이라 넣지 않는다.
+// - 수는 세 자리마다 쉼표를 넣는다. 글 번호와 도망수치는 명령에 치는 글이라 넣지 않는다.
 // - 빈 목록도 줄 없는 표로 만든다. 그때 한 줄 문구를 쓰는 일은 부르는 쪽이 가른다.
 import type { ServerEvent } from 'shared/protocol'
 
 import type { ProductCall } from '../commandLine/commandText'
+import {
+  OPTION_STATE_KEYS,
+  type OptionsState,
+  type OptionStateKey,
+} from '../transport/optionsState'
 import type { LoggedEvent } from '../transport/wsClient'
 
 import { seoulDate } from './seoulDate'
@@ -12,8 +17,10 @@ import { seoulDate } from './seoulDate'
 export type ShopListEvent = Extract<ServerEvent, { type: 'shop:list' }>
 export type BoardListingEvent = Extract<ServerEvent, { type: 'board:listing' }>
 export type BoardArticleEvent = Extract<ServerEvent, { type: 'board:article' }>
+export type CharacterOptionsEvent = Extract<ServerEvent, { type: 'character:options' }>
 /** 로그에 표로 그리는 이벤트. */
-export type LogTableEvent = ShopListEvent | BoardListingEvent | BoardArticleEvent
+export type LogTableEvent =
+  ShopListEvent | BoardListingEvent | BoardArticleEvent | CharacterOptionsEvent
 
 type BoardEntry = BoardListingEvent['entries'][number]
 
@@ -63,6 +70,35 @@ export interface BoardArticleTable {
   readonly lines: readonly string[]
   /** 할 일 버튼의 글이자 보낼 명령. */
   readonly actions: readonly string[]
+}
+
+/** 설정의 줄을 누르면 할 일. run은 친 것처럼 보내고, fill은 입력줄에 부름말을 채운다. */
+export type OptionAction =
+  | { readonly kind: 'run'; readonly command: string }
+  | { readonly kind: 'fill'; readonly callWord: string }
+
+export interface OptionsTableRow {
+  readonly name: string
+  readonly description: string
+  readonly value: string
+  readonly on: boolean
+  readonly action: OptionAction
+}
+
+export interface OptionsTable {
+  readonly title: string
+  readonly note: string
+  readonly rows: readonly OptionsTableRow[]
+}
+
+const OPTION_TEXT: Readonly<
+  Record<OptionStateKey, { readonly name: string; readonly description: string }>
+> = {
+  tells: { name: '이야기듣기', description: '다른 사람의 이야기를 받습니다' },
+  broadcast: { name: '잡담듣기', description: '모두에게 하는 말을 봅니다' },
+  cheer: { name: '환호듣기', description: '환호를 봅니다' },
+  wimpy: { name: '도망수치', description: '체력이 이보다 낮아지면 도망칩니다' },
+  familyRecall: { name: '패거리귀환', description: '귀환할 때 패거리 존으로 갑니다' },
 }
 
 /** 천 단위 쉼표. 브라우저 언어와 무관하게 같은 모양으로 쓴다. */
@@ -144,6 +180,45 @@ export function boardArticleTable(
     lines: event.lines,
     actions: [...(nextNumber === null ? [] : [readCommand(nextNumber)]), '게시판'],
   }
+}
+
+/** 꺼진 도망수치는 null이다. */
+const isOn = (value: OptionsState[OptionStateKey]): boolean => value !== null && value !== false
+
+function optionValueText(value: OptionsState[OptionStateKey]): string {
+  if (typeof value === 'number') return String(value)
+  return isOn(value) ? '설정' : '미설정'
+}
+
+/** 도망수치는 값을 골라야 해 이름만 채운다. 수신 셋은 `설정`이 켜고 끄기를 번갈아 하고, 패거리귀환만 끄는 명령이 따로 있다. */
+function optionAction(key: OptionStateKey, on: boolean): OptionAction {
+  const { name } = OPTION_TEXT[key]
+  if (key === 'wimpy') return { kind: 'fill', callWord: name }
+  return { kind: 'run', command: `${name} ${key === 'familyRecall' && on ? '해제' : '설정'}` }
+}
+
+/** 설정 표. */
+export function optionsTable(options: OptionsState): OptionsTable {
+  return {
+    title: '현재 설정 상태',
+    note: '눌러서 바꿉니다',
+    rows: OPTION_STATE_KEYS.map((key) => {
+      const on = isOn(options[key])
+      return {
+        ...OPTION_TEXT[key],
+        value: optionValueText(options[key]),
+        on,
+        action: optionAction(key, on),
+      }
+    }),
+  }
+}
+
+/** 바뀐 설정만 적은 한 줄. */
+export function optionsChangeText(options: OptionsState, keys: readonly OptionStateKey[]): string {
+  return joinMeta(
+    ...keys.map((key) => `${OPTION_TEXT[key].name}: ${optionValueText(options[key])}`),
+  )
 }
 
 /** seq보다 앞서 받은 글 목록 중 가장 최근 것. */

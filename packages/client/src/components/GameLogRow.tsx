@@ -1,4 +1,4 @@
-// 로그 한 줄 — 분류 이름과 문장. 문장은 describeEvent를 따르고, null이면 줄을 그리지 않는다.
+// 로그 한 줄 — 분류 이름과 문장. 문장은 받은 text나 describeEvent를 따르고, 없으면 줄을 그리지 않는다.
 // - 줄은 메모한다. 새 이벤트가 덧붙어도 이미 그린 줄의 문장을 다시 계산하지 않는다.
 // - 색은 분류(tone)의 클래스로 정한다. 체력 막대 줄(info:result status)만 예외로, 서버가 준 단계의 체력 색을
 //   <li>의 인라인 글자색으로 건다. 원본(creature.c:910-940)은 막대 안만 칠하지만 문장 전체에 건다.
@@ -19,13 +19,14 @@ import { isEmphasized, logCategoryOf } from './logCategory'
 export interface GameLogRowProps {
   event: ServerEvent
   selfCharacterId: string | null
+  /** 이벤트만으로는 알 수 없는 문장. 있으면 describeEvent의 문장 대신 쓴다. */
+  text?: string
 }
 
 // 렌더마다 새 객체를 만들지 않게 모듈 상수로 둔다.
 const PRESERVE_WHITESPACE = { whiteSpace: 'pre-wrap' } as const
 // 개행·정렬 공백을 보존하는 줄의 이벤트 타입. 다른 줄은 공백을 접는다.
 const MULTILINE_EVENT_TYPES: ReadonlySet<ServerEvent['type']> = new Set([
-  'character:options',
   'alias:table',
   'merchant:list',
   'info:result',
@@ -69,8 +70,12 @@ function hpBarTierOf(event: ServerEvent): HpBarTier | undefined {
   return event.type === 'info:result' && event.action === 'status' ? event.tier : undefined
 }
 
-export const GameLogRow = memo(function GameLogRow({ event, selfCharacterId }: GameLogRowProps) {
-  const text = describeEvent(event, selfCharacterId)
+export const GameLogRow = memo(function GameLogRow({
+  event,
+  selfCharacterId,
+  text: givenText,
+}: GameLogRowProps) {
+  const text = givenText ?? describeEvent(event, selfCharacterId)
   if (text === null) return null
   const category = logCategoryOf(event, selfCharacterId)
   const tier = hpBarTierOf(event)
