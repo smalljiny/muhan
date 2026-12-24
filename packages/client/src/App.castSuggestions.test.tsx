@@ -1,0 +1,182 @@
+import { act, fireEvent, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { emit } from './test/appHarness.testutil'
+import {
+  commandTexts,
+  disconnect,
+  input,
+  renderWith,
+  suggestionLabels,
+} from './test/optionsTable.testutil'
+import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
+import { BOLT, HEAL, makeSpell, spellsEvent } from './test/spellFixtures.testutil'
+import { makeStats, statsEvent } from './test/statsFixtures.testutil'
+import { stubViewport } from './test/viewport.testutil'
+
+// 주문 이름의 대상 버튼(web-client-spell-drawer 스펙 §3.2) — 누르면 버튼에 적힌 대상에게 걸고 입력줄을 그대로 두는지
+// 본다. 어떤 추천이 나오는지는 suggestions.spells.test.ts가 본다.
+
+const PHONE = 390
+const DESKTOP = 1440
+
+/** 이름의 앞부분이 같은 몬스터와 사람이 함께 있다. */
+const ROOM = makeRoom({
+  creatures: [
+    { instanceId: 'm1', name: '해적', level: 3 },
+    { instanceId: 'm2', name: '해적', level: 3 },
+  ],
+  occupants: [
+    { characterId: 'c1', name: '용사' },
+    { characterId: 'c2', name: '해적왕' },
+  ],
+  items: [],
+})
+const WAVE = makeSpell({ name: '파동', targets: ['creature', 'player'] })
+
+beforeEach(() => {
+  stubViewport(DESKTOP)
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+const renderInRoom = () => renderWith(roomEvent(ROOM), spellsEvent(BOLT, HEAL, WAVE))
+
+const bar = () => screen.getByRole('group', { name: '이어 쓸 말' })
+const button = (name: string) => within(bar()).getByRole('button', { name })
+const write = (text: string) => fireEvent.change(input(), { target: { value: text } })
+
+const cast = (spell: string, target: object = {}) => ({ type: 'progress:cast', spell, ...target })
+
+describe('App 주문의 대상 버튼', () => {
+  it('이름을 치다 주문 버튼을 누르면 이름을 채우고 대상과 도력을 보인다', async () => {
+    const { user, frames } = renderInRoom()
+    await user.type(input(), '파')
+
+    await user.click(button('파동'))
+
+    expect(input()).toHaveValue('파동 ')
+    expect(suggestionLabels()).toEqual([
+      '도망',
+      '주문',
+      '해적에게 주문',
+      '해적 2에게 주문',
+      '해적왕에게 주문',
+    ])
+    expect(bar()).toHaveTextContent(/도력 2$/)
+    expect(frames()).toEqual([])
+  })
+
+  it.each([
+    ['파동', '해적에게 주문', { instanceId: 'm1' }],
+    ['파동', '해적 2에게 주문', { instanceId: 'm2' }],
+    ['파동', '해적왕에게 주문', { characterId: 'c2' }],
+    ['회복', '나에게 주문', {}],
+  ])('%s의 %s은(는) 그 대상의 id를 싣는다', async (spell, label, target) => {
+    const { user, frames } = renderInRoom()
+    write(spell)
+
+    await user.click(button(label))
+
+    expect(frames()).toEqual([cast(spell, target)])
+  })
+
+  it('로그에 다시 칠 수 있는 글을 남긴다', async () => {
+    const { user } = renderInRoom()
+    write('파동 해')
+    await user.click(button('해적에게 주문'))
+    await user.click(button('해적 2에게 주문'))
+    await user.click(button('해적왕에게 주문'))
+    write('회복')
+    await user.click(button('나에게 주문'))
+
+    expect(commandTexts()).toEqual([
+      '파동 해적 주문',
+      '파동 해적 2 주문',
+      '파동 해적왕 주문',
+      '회복 주문',
+    ])
+  })
+
+  // 서버가 거절한다. 여기서는 막지 않는다.
+  it('도력이 모자라도 막지 않는다', () => {
+    const { socket } = renderInRoom()
+    emit(socket, statsEvent(makeStats({ mpCurrent: 0 })))
+
+    write('삭풍')
+
+    expect(button('해적에게 주문')).toBeEnabled()
+  })
+
+  it('서버가 거절하면 까닭을 배너에 보인다', async () => {
+    const { user, socket, frames } = renderInRoom()
+    write('삭풍')
+    await user.click(button('해적에게 주문'))
+    expect(frames()).toEqual([cast('삭풍', { instanceId: 'm1' })])
+
+    emit(socket, { type: 'error', code: 'rule_rejected', message: '그런 주문은 모릅니다.' })
+
+    expect(screen.getByRole('alert')).toHaveTextContent('그런 주문은 모릅니다.')
+  })
+
+  it('끊긴 동안에는 못 쓴다', () => {
+    const { socket } = renderInRoom()
+    write('삭풍')
+
+    disconnect(socket)
+
+    expect(button('해적에게 주문')).toBeDisabled()
+  })
+})
+
+describe('App 주문을 건 뒤의 입력줄', () => {
+  it.each([DESKTOP, PHONE])(
+    '폭 %i: 글과 초점이 그대로이고, 다시 누르면 같은 프레임이 한 번 더 나간다',
+    async (width) => {
+      stubViewport(width)
+      const { user, frames } = renderInRoom()
+      await user.type(input(), '삭풍 해')
+      act(() => input().setSelectionRange(2, 2))
+
+      await user.click(button('해적에게 주문'))
+
+      expect(input()).toHaveValue('삭풍 해')
+      expect(input()).toHaveFocus()
+      expect(input().selectionStart).toBe(2)
+      const frame = cast('삭풍', { instanceId: 'm1' })
+      expect(frames()).toEqual([frame])
+
+      await user.click(button('해적에게 주문'))
+
+      expect(input()).toHaveValue('삭풍 해')
+      expect(input()).toHaveFocus()
+      expect(frames()).toEqual([frame, frame])
+    },
+  )
+
+  it.each([DESKTOP, PHONE])('폭 %i: 입력줄에 초점이 없었으면 옮기지 않는다', async (width) => {
+    stubViewport(width)
+    const { user, frames } = renderInRoom()
+    write('삭풍')
+    expect(input()).not.toHaveFocus()
+
+    await user.click(button('해적에게 주문'))
+
+    expect(frames()).toHaveLength(1)
+    expect(input()).not.toHaveFocus()
+  })
+
+  it('키보드로 누르면 초점이 버튼에 남아 Enter로 거듭 건다', async () => {
+    const { user, frames } = renderInRoom()
+    write('삭풍')
+    act(() => button('해적에게 주문').focus())
+
+    await user.keyboard('{Enter}{Enter}')
+
+    expect(frames()).toHaveLength(2)
+    expect(button('해적에게 주문')).toHaveFocus()
+    expect(input()).toHaveValue('삭풍')
+  })
+})

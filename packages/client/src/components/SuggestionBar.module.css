@@ -28,11 +28,32 @@
   color: var(--color-chat);
 }
 
+.cast {
+  color: var(--color-button-on-text);
+}
+
+.toggle {
+  border-color: var(--color-button-on-border);
+  color: var(--color-button-on-text);
+}
+
+.toggle[aria-expanded='true'] {
+  background: var(--color-active);
+}
+
 .hint {
   align-self: center;
   color: var(--color-text-muted);
   font-size: var(--font-size-small);
   white-space: nowrap;
+}
+
+/* 좁은 화면에서도 받는 사람을 적은 이야기 버튼이 스크롤하지 않고 보이게 폭을 아낀다. 한 글자 버튼은 누를 폭을 지킨다. */
+@media (max-width: 1080px) {
+  .button {
+    min-width: 44px;
+    padding-inline: 8px;
+  }
 }
 
 @media (max-width: 1080px) and (max-height: 600px) {

@@ -13,6 +13,18 @@
   margin: 0 auto;
 }
 
+/* 영역이 좁은 화면에서 줄어들 때 서랍만 줄어, 로그와 `도망`이 화면에 남는다. */
+.withDrawer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.withDrawer > .content {
+  flex: none;
+  width: 100%;
+}
+
 .summary {
   width: fit-content;
   color: var(--color-text-muted);
@@ -25,7 +37,7 @@
   opacity: 0.6;
 }
 
-/* 펼쳐 둔 추가 입력은 막혀 접을 수 없으므로, 글쓰기 칸이 열린 동안 폼을 감춰 로그의 자리를 남긴다. */
+/* 펼쳐 둔 추가 입력은 막혀 접을 수 없으므로, 글쓰기 칸이 열린 동안 안의 것을 감춰 로그의 자리를 남긴다. */
 .details[inert] > .extra {
   display: none;
 }
@@ -72,6 +84,10 @@
 @media (max-width: 1080px) and (max-height: 600px) {
   .area {
     padding-block: 6px;
+  }
+
+  .withDrawer {
+    gap: 6px;
   }
 
   .content {

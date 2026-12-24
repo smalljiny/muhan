@@ -77,7 +77,7 @@ async function traceOf(run: (user: User) => Promise<void>) {
 }
 
 describe('App 품목에서 고르기', () => {
-  it('줄을 누르면 프레임 없이 부름말을 채우고 `도망`과 `사`만 보인다', async () => {
+  it('줄을 누르면 프레임 없이 부름말을 채우고 `도망`, `주문`과 `사`만 보인다', async () => {
     const { user, frames } = renderAtShop()
 
     await user.click(row('긴 창'))
@@ -85,8 +85,8 @@ describe('App 품목에서 고르기', () => {
     expect(input()).toHaveValue('긴 2 ')
     expect(input()).toHaveFocus()
     expect([input().selectionStart, input().selectionEnd]).toEqual([4, 4])
-    expect(labels()).toEqual(['도망', '사'])
-    expect(bar().textContent).toBe('도망사')
+    expect(labels()).toEqual(['도망', '주문', '사'])
+    expect(bar().textContent).toBe('도망주문사')
     expect(pressedRows()).toEqual(['긴 창 80냥'])
     expect(frames()).toEqual([])
     expect(commandTexts()).toEqual([])
@@ -111,7 +111,7 @@ describe('App 품목에서 고르기', () => {
 
     await user.click(row('단검'))
 
-    expect(labels()).toEqual(['도망', '사'])
+    expect(labels()).toEqual(['도망', '주문', '사'])
   })
 
   it('고른 줄을 다시 눌러도 초점과 커서를 글 끝에 둔다', async () => {
@@ -169,7 +169,7 @@ describe('App 고른 상품 사기', () => {
     expect(frames()).toEqual([])
     expect(commandTexts()).toEqual([])
     expect(input()).toHaveValue('단검 ')
-    expect(labels()).toEqual(['도망', '사'])
+    expect(labels()).toEqual(['도망', '주문', '사'])
     expect(pressedRows()).toEqual(['단검 30냥'])
   })
 
@@ -215,7 +215,7 @@ describe('App 고른 상품 풀기', () => {
 
     emit(socket, roomEvent(makeRoom({ occupants: [] })))
     expect(pressedRows()).toEqual(['긴 창 80냥'])
-    expect(labels()).toEqual(['도망', '사'])
+    expect(labels()).toEqual(['도망', '주문', '사'])
 
     // 다른 상점에서는 같은 부름말이 다른 물건을 부를 수 있다.
     emit(socket, roomEvent(makeRoom({ roomId: 2 })))
@@ -232,7 +232,7 @@ describe('App 고른 상품 풀기', () => {
     await user.click(row('단검'))
 
     expect(input()).toHaveValue('단검 ')
-    expect(labels()).toEqual(['도망', '사'])
+    expect(labels()).toEqual(['도망', '주문', '사'])
   })
 })
 
@@ -249,7 +249,7 @@ describe('App 품목의 줄을 못 쓰는 때', () => {
     await user.click(screen.getByRole('button', { name: '그만두기' }))
     expect(pressedRows()).toEqual(['단검 30냥'])
     expect(input()).toHaveValue('단검 ')
-    expect(labels()).toEqual(['도망', '사'])
+    expect(labels()).toEqual(['도망', '주문', '사'])
   })
 
   it('연결이 끊기면 줄은 쓸 수 있고 `사`는 못 쓴다', async () => {

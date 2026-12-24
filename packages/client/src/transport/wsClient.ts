@@ -14,6 +14,7 @@
 // holdNotice로 건 알림은 transient처럼 새 오류로 바뀌지만 성공 이벤트로는 남고, session:entered·resumed나
 // clearHeldNotice()·dismissError()로 지운다.
 // 본인 설정(options)과 설정 목록을 로그에 그리는 방법은 이벤트를 기록할 때 함께 정한다(optionsState.ts).
+// 배운 주문(knownSpells)도 이벤트를 기록할 때 함께 바꾼다(knownSpellsState.ts).
 // 줄임말 표(aliases)는 진입·재개 때 비운 뒤 alias:list{sync}로 다시 받고, alias:table마다 통째로 교체된다.
 // 명령 기록(commands)은 logCommand가 적은 내 명령과 logNotice가 적은 클라이언트의 알림이다. 보내지 않고 로그에만 남기며, 이벤트와 같은 번호를 이어 써 순서를 잇는다.
 // 로그 상한: events와 commands는 seq를 매긴 최근 EVENT_LOG_LIMIT건씩, errors는 최근 TRANSPORT_ERROR_LIMIT건만 유지한다.
@@ -34,6 +35,7 @@ import { aliasesFromTable } from './aliasState.js'
 import { appendBounded } from './appendBounded.js'
 import { clearsLastErrorOn, isStickyError, type LastError } from './errorLifetime.js'
 import { insertAt, removeById, replaceById, type InventoryState } from './inventoryState.js'
+import { nextKnownSpells, type KnownSpells } from './knownSpellsState.js'
 import {
   nextOptions,
   optionsDisplayOf,
@@ -196,6 +198,11 @@ export interface WsClientSnapshot {
    */
   options: OptionsState | null
   /**
+   * 본인이 배운 주문. 모르면 null이고, 배운 주문이 없으면 []이다. character:spells가 통째로 바꾼다.
+   * session:entered·resumed에서 비우는 규칙은 options와 같다.
+   */
+  knownSpells: KnownSpells | null
+  /**
    * 본인 줄임말 표(등록 순서). 처음에는 []이고, session:entered·resumed 때 []로 비운 뒤 alias:list{sync}를 보내며,
    * alias:table(sync·list·set·deleted) 수신마다 entries의 새 배열로 통째로 교체된다. 다른 캐릭터 표가 남지 않는다.
    */
@@ -242,6 +249,7 @@ export class WsClient {
     stats: null,
     inventory: null,
     options: null,
+    knownSpells: null,
     aliases: [],
   }
 
@@ -657,9 +665,9 @@ export class WsClient {
     return { seq, event }
   }
 
-  /** 이벤트를 로그에 적는다. 설정은 로그의 한 줄과 표의 값이 어긋난 채 그려지지 않게 같은 스냅샷에서 바꾼다. */
+  /** 이벤트를 로그에 적는다. 설정과 배운 주문은 로그와 어긋난 채 그려지지 않게 같은 스냅샷에서 바꾼다. */
   private recordEvent(event: ServerEvent): void {
-    const { events, commands, options, session } = this.snapshot
+    const { events, commands, options, knownSpells, session } = this.snapshot
     const logged = this.loggedEvent(event)
     const nextEvents = appendBounded(events, logged, EVENT_LOG_LIMIT)
     const dropped = events.length === EVENT_LOG_LIMIT
@@ -668,6 +676,7 @@ export class WsClient {
       events: nextEvents,
       commands: dropped ? commandsFrom(commands, nextEvents[0]?.seq ?? logged.seq) : commands,
       options: nextOptions(options, event, session.characterId),
+      knownSpells: nextKnownSpells(knownSpells, event, session.characterId),
     }
     this.notify()
   }

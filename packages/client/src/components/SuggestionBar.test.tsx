@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { Suggestion, Suggestions } from '../commandLine/suggestions'
-import { SuggestionBar, type SuggestionBarProps } from './SuggestionBar'
+import { SuggestionBar, type SpellToggle, type SuggestionBarProps } from './SuggestionBar'
 import styles from './SuggestionBar.module.css'
 
 const LOOK: Suggestion = { kind: 'run', label: '봐', text: '봐', chat: false }
@@ -11,14 +11,23 @@ const INVENTORY: Suggestion = { kind: 'run', label: '소지품', text: '소지�
 const PIRATE: Suggestion = { kind: 'fill', label: '늙은 해적', text: '늙은 ' }
 const SAY: Suggestion = { kind: 'run', label: '말', text: '안녕 말', chat: true }
 
+const castAt = (name: string, instanceId: string): Suggestion => ({
+  kind: 'cast',
+  label: `${name}에게 주문`,
+  spell: '삭풍',
+  target: { kind: 'creature', instanceId },
+})
+
 const suggestions = (...items: readonly Suggestion[]): Suggestions => ({ items, hint: null })
 
 function makeProps(overrides: Partial<SuggestionBarProps> = {}): SuggestionBarProps {
   return {
     suggestions: suggestions(LOOK, INVENTORY, PIRATE),
     idle: true,
+    spellToggle: null,
     onFill: vi.fn(),
     onRun: vi.fn(),
+    onCast: vi.fn(),
     onFlee: vi.fn(),
     onHide: vi.fn(),
     onTrain: vi.fn(),
@@ -172,6 +181,144 @@ describe('SuggestionBar의 버튼', () => {
     renderBar()
 
     expect(button('잠력격발')).toBeEnabled()
+  })
+})
+
+describe('SuggestionBar의 주문 버튼', () => {
+  const renderCasts = (...items: readonly Suggestion[]) =>
+    renderBar({ idle: false, suggestions: { items, hint: '도력 3' } })
+
+  it('주문의 이름과 대상을 넘긴다', async () => {
+    const { props } = renderCasts(castAt('해적', 'm1'), castAt('해적 2', 'm2'))
+
+    await userEvent.click(button('해적 2에게 주문'))
+
+    expect(calledNames(props)).toEqual(['onCast'])
+    expect(props.onCast).toHaveBeenCalledTimes(1)
+    expect(props.onCast).toHaveBeenCalledWith('삭풍', { kind: 'creature', instanceId: 'm2' })
+  })
+
+  it('같은 버튼을 빠르게 이어 누르면 누른 만큼 건다', () => {
+    const { props } = renderCasts(castAt('해적', 'm1'))
+
+    for (const detail of [1, 2, 3]) fireEvent.click(button('해적에게 주문'), { detail })
+
+    expect(props.onCast).toHaveBeenCalledTimes(3)
+  })
+
+  it('Enter를 누르고 있어 거듭 나는 click은 막는다', () => {
+    renderCasts(castAt('해적', 'm1'))
+    const held = { key: 'Enter', repeat: true }
+
+    // 기본 동작을 막으면 fireEvent가 false를 돌려준다.
+    expect(fireEvent.keyDown(button('해적에게 주문'), held)).toBe(false)
+    expect(fireEvent.keyDown(button('해적에게 주문'), { key: 'Enter' })).toBe(true)
+  })
+
+  it('이름을 두 번 누를 때 그 자리로 온 주문은 걸지 않는다', () => {
+    const { props, update } = renderBar({ idle: false, suggestions: suggestions(PIRATE) })
+    fireEvent.click(button('늙은 해적'), { detail: 1 })
+    update({ suggestions: suggestions(castAt('해적', 'm1')) })
+
+    for (const detail of [2, 3]) fireEvent.click(button('해적에게 주문'), { detail })
+
+    expect(props.onCast).not.toHaveBeenCalled()
+  })
+
+  it('주문을 건 뒤 이름을 두 번 누를 때 그 자리로 온 같은 주문은 다시 걸지 않는다', () => {
+    const { props, update } = renderCasts(castAt('해적', 'm1'))
+    fireEvent.click(button('해적에게 주문'), { detail: 1 })
+    update({ suggestions: suggestions(PIRATE) })
+    fireEvent.click(button('늙은 해적'), { detail: 1 })
+    update({ suggestions: suggestions(castAt('해적', 'm1')) })
+
+    fireEvent.click(button('해적에게 주문'), { detail: 2 })
+
+    expect(props.onCast).toHaveBeenCalledTimes(1)
+  })
+
+  it('이어 누르는 사이에 그 자리로 온 다른 대상에게는 걸지 않는다', () => {
+    const { props, update } = renderCasts(castAt('해적', 'm1'), castAt('해적 2', 'm2'))
+    fireEvent.click(button('해적에게 주문'), { detail: 1 })
+    update({ suggestions: suggestions(castAt('해적', 'm2')) })
+
+    fireEvent.click(button('해적에게 주문'), { detail: 2 })
+
+    expect(props.onCast).toHaveBeenCalledTimes(1)
+  })
+
+  it('앞의 몬스터가 떠나 번호가 바뀌어도 같은 대상의 버튼은 초점을 잃지 않는다', () => {
+    const { update } = renderCasts(castAt('해적', 'm1'), castAt('해적 2', 'm2'))
+    button('해적 2에게 주문').focus()
+
+    update({ suggestions: suggestions(castAt('해적', 'm2')) })
+
+    expect(button('해적에게 주문')).toHaveFocus()
+  })
+
+  it('끊긴 동안에는 못 쓴다', async () => {
+    const { props } = renderBar({ disabled: true, suggestions: suggestions(castAt('해적', 'm1')) })
+    expect(button('해적에게 주문')).toBeDisabled()
+
+    await userEvent.click(button('해적에게 주문'))
+
+    expect(calledNames(props)).toEqual([])
+  })
+
+  it('글자는 주문 대상의 색이다', () => {
+    renderCasts(castAt('해적', 'm1'))
+
+    expect(button('해적에게 주문')).toHaveClass(styles.cast!)
+  })
+})
+
+describe('SuggestionBar의 서랍을 여닫는 버튼', () => {
+  const makeToggle = (patch: Partial<SpellToggle> = {}): SpellToggle => ({
+    open: false,
+    disabled: false,
+    onPress: vi.fn(),
+    ...patch,
+  })
+
+  it('도망 바로 뒤에 있고, 여닫음을 알린다', () => {
+    const { update } = renderBar({ spellToggle: makeToggle() })
+    expect(labels().slice(0, 3)).toEqual(['도망', '주문', '봐'])
+    expect(button('주문')).toHaveAttribute('aria-expanded', 'false')
+
+    update({ spellToggle: makeToggle({ open: true }) })
+
+    expect(button('주문')).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('누르면 인자 없이 알리고, 끊긴 동안에도 쓸 수 있다', async () => {
+    const spellToggle = makeToggle()
+    const { props } = renderBar({ spellToggle, disabled: true })
+
+    await userEvent.click(button('주문'))
+
+    expect(spellToggle.onPress).toHaveBeenCalledTimes(1)
+    expect(spellToggle.onPress).toHaveBeenCalledWith()
+    expect(calledNames(props)).toEqual([])
+  })
+
+  it('못 쓰는 버튼이면 눌러도 알리지 않는다', async () => {
+    const spellToggle = makeToggle({ disabled: true })
+    renderBar({ spellToggle })
+    expect(button('주문')).toBeDisabled()
+
+    await userEvent.click(button('주문'))
+
+    expect(spellToggle.onPress).not.toHaveBeenCalled()
+  })
+
+  it('여닫아도 옮긴 스크롤을 둔다', () => {
+    const { update } = renderBar({ spellToggle: makeToggle() })
+    fireEvent.scroll(bar(), { target: { scrollLeft: 120 } })
+
+    update({ spellToggle: makeToggle({ open: true }) })
+
+    expect(button('주문')).toHaveAttribute('aria-expanded', 'true')
+    expect(bar().scrollLeft).toBe(120)
   })
 })
 

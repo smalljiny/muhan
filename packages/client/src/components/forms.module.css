@@ -1,40 +1,4 @@
-/* 추가 입력 안의 한 줄짜리 폼. */
-.form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-button-gap) 10px;
-}
-
-.form label {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-small);
-}
-
-.lead {
-  min-width: 60px;
-}
-
-.field {
-  min-height: var(--size-button-height);
-  flex: 1 1 120px;
-  min-width: 0;
-}
-
-.error,
-.guide {
-  flex: 1 0 100%;
-  font-size: var(--font-size-small);
-}
-
-.error {
-  color: var(--color-danger);
-}
-
-.guide {
-  color: var(--color-action);
-}
-
+/* 추가 입력의 채널 표시. */
 .channels label {
   display: flex;
   align-items: center;

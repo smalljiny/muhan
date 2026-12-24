@@ -248,13 +248,14 @@ describe('App 화면 폭이 바뀔 때의 설정 버튼', () => {
 })
 
 describe('App 추가 입력', () => {
-  it('도망수치 폼이 없고 주문 폼과 채널 표시는 남는다', async () => {
+  it('도망수치 폼이 없고 채널 표시만 남는다', async () => {
     const { user } = renderWith()
     openExtraInputs()
 
     const extra = within(screen.getByText('추가 입력').closest('details')!)
-    expect(extra.getAllByRole('textbox')).toEqual([extra.getByRole('textbox', { name: '주문명' })])
-    expect(extra.getAllByRole('button').map((it) => it.textContent)).toEqual(['주문'])
+    for (const role of ['textbox', 'combobox', 'button'] as const) {
+      expect(extra.queryAllByRole(role)).toEqual([])
+    }
     const channels = extra.getAllByRole('checkbox')
     expect(channels).toHaveLength(11)
     await user.click(channels[0]!)
