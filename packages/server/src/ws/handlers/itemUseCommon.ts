@@ -444,11 +444,9 @@ function resolveOffensiveTarget(
   const target = resolveCastTarget(deps, scene.room, scene.casterId, scene.flags, scene.selector)
   if (target.kind === 'rejected') return reject(target.message)
   if (target.kind === 'player') {
-    const character = scene.live.character
     const verdict = checkSpellPlayerTarget(deps, {
       casterFlags: scene.flags,
-      casterLevel: character.level,
-      casterFamilyId: character.family?.id ?? 0,
+      caster: scene.live.character,
       casterState: state,
       room: scene.room,
       victimId: target.characterId,

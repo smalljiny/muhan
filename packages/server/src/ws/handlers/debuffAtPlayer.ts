@@ -17,12 +17,11 @@ import { characterStatsEvent } from '../characterStatsEvent.js'
 import { isolateCall, safeLogError, type SafeLogError } from '../isolate.js'
 import { actorRefFor, broadcastToObservers, type ActorRef } from '../observerBroadcast.js'
 import { refreshCombatState } from '../refreshCombatState.js'
-import { makeErrorEvent } from '../serverEvent.js'
 import { liveMissingError, writeBackCaster } from '../writeBackCaster.js'
-import { TARGET_STATE_MISSING_MESSAGE } from './attackCommon.js'
 import { buildDebuffCastEvent, buildDebuffObservedEvent } from './castEvents.js'
 import type { CastUnveilResult } from './castUnveil.js'
 import type { CastHandlerDeps } from './combatHandlerDeps.js'
+import { prepareSpellVictim, spellVictimMissing } from './spellVictim.js'
 
 /**
  * 디버프 6종의 사람 대상 실행(pvp-spell-debuff-opening 스펙 §3.3, D5·D10·D12) — `executeDebuffSpell`이 시전자
@@ -30,7 +29,7 @@ import type { CastHandlerDeps } from './combatHandlerDeps.js'
  * 실행한다. 공격 주문 사람 대상(`offensiveAtPlayer.ts`)의 구조를 따른다.
  *
  * 순서:
- *   1. 피해자 전투상태 재조립(`refreshCombatState`) — PRMAGI·레벨을 최신 문서에서 읽는다. 등록 상태가 없으면
+ *   1. 피해자 전투상태 재조립(`prepareSpellVictim`) — PRMAGI·레벨을 최신 문서에서 읽는다. 라이브 엔트리나 등록 상태가 없으면
  *      `[...해제 선두, error{internal}]`(효과 실행 전).
  *   2. 실행 코어 `castDebuff` — 몬스터와 같은 failRoll 순서. 백치술 상한은 피해자 문서의 경험치다(magic7.c:507).
  *   3. (applied) `applyDebuffToPlayer` 반영 지시를 적용한다.
@@ -102,8 +101,7 @@ export function executeDebuffAtPlayer(
   // 1. 피해자 재조립 — 해석이 점유자를 확인했으므로 undefined는 불변식 위반이다.
   const prepared = prepareScene(deps, input, target, unveil)
   if (prepared === undefined) {
-    const error = makeErrorEvent('internal', TARGET_STATE_MISSING_MESSAGE, correlationId)
-    return { succeeded: false, events: [...unveil.lead, error] }
+    return { succeeded: false, events: spellVictimMissing(unveil.lead, correlationId) }
   }
   const { scene, victim, victimState } = prepared
   const { state } = unveil
@@ -157,17 +155,17 @@ function prepareScene(
     }
   | undefined {
   const victimId = target.characterId
-  const live = deps.liveRegistry.get(victimId)
-  const victimState = live === undefined ? undefined : refreshCombatState(deps, live, input.now)
-  if (live === undefined || victimState === undefined) return undefined
+  const prepared = prepareSpellVictim(deps, victimId, input.now)
+  if (prepared === undefined) return undefined
+  const { victim, victimState } = prepared
   const scene: PlayerDebuffScene = {
     input,
     state: unveil.state,
     casterRef: { characterId: input.casterId, name: unveil.live.character.name },
-    victimRef: { characterId: victimId, name: live.character.name },
+    victimRef: { characterId: victimId, name: victim.character.name },
     logError: safeLogError(deps.logger),
   }
-  return { scene, victim: live.character, victimState }
+  return { scene, victim: victim.character, victimState }
 }
 
 /**

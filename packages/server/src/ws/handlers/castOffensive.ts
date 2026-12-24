@@ -140,11 +140,9 @@ function refusePlayerTarget(
   target: OffensiveTarget,
 ): ServerEvent | undefined {
   if (target.kind !== 'player') return undefined
-  const character = unveil.live.character
   const verdict = checkSpellPlayerTarget(deps, {
     casterFlags: unveil.flags,
-    casterLevel: character.level,
-    casterFamilyId: character.family?.id ?? 0,
+    caster: unveil.live.character,
     casterState: unveil.state,
     room: input.room,
     victimId: target.characterId,

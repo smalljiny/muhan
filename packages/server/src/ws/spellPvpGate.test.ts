@@ -55,8 +55,7 @@ function world(
 function input(over: Partial<SpellPvpGateInput> = {}): SpellPvpGateInput {
   return {
     casterFlags: PCHAOS_FLAGS,
-    casterLevel: 20,
-    casterFamilyId: 0,
+    caster: { level: 20 },
     casterState: { characterId: CASTER_ID, charmedUntil: 0 },
     room: makeRoom(),
     victimId: VICTIM_ID,
@@ -95,7 +94,7 @@ describe('checkSpellPlayerTarget — 주문 규칙표 거부 4종(magic1.c:1049-
   it('저레벨 보호 — 시전자 12·대상 21이면 거부한다', () => {
     const result = checkSpellPlayerTarget(
       world(victimDoc({ level: 21 })),
-      input({ casterLevel: 12 }),
+      input({ caster: { level: 12 } }),
     )
     expect(result).toEqual(rejected('!! 좋아요.. 죽을려면 무슨짓을 못하겠어요. !!'))
   })
@@ -192,7 +191,7 @@ describe('checkSpellPlayerTarget — 통과는 읽기만 한다(D6)', () => {
     const famFlags = composeCharacterFlags(makeCharacter({ chaos: false, family: { id: 1 } }), NOW)
     const result = checkSpellPlayerTarget(
       world(victimDoc({ family: { id: 2 } })),
-      input({ casterFlags: famFlags, casterFamilyId: 1 }),
+      input({ casterFlags: famFlags, caster: { level: 20, family: { id: 1 } } }),
     )
     expect(result).toEqual(rejected('미안하지만 당신은 선합니다.'))
   })

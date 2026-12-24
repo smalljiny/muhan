@@ -9,14 +9,13 @@ import { characterStatsEvent } from '../characterStatsEvent.js'
 import { isolateCall, safeLogError, type SafeLogError } from '../isolate.js'
 import { actorRefFor, broadcastToObservers, type ActorRef } from '../observerBroadcast.js'
 import { notifyPlayerDeath } from '../playerDeathNotice.js'
-import { refreshCombatState } from '../refreshCombatState.js'
-import { makeErrorEvent } from '../serverEvent.js'
 import { liveMissingError, writeBackCaster } from '../writeBackCaster.js'
-import { TARGET_STATE_MISSING_MESSAGE, writeBackVitals } from './attackCommon.js'
+import { writeBackVitals } from './attackCommon.js'
 import { buildMagicCastEvent, type CastExecution } from './castEvents.js'
 import type { CastUnveilResult } from './castUnveil.js'
 import type { CastHandlerDeps } from './combatHandlerDeps.js'
 import type { OffensiveExecutionResult, OffensiveSpellRef } from './offensiveSpellTypes.js'
+import { prepareSpellVictim, spellVictimMissing } from './spellVictim.js'
 
 /**
  * 공격 주문의 사람 대상 실행(pvp-spell-debuff-opening 스펙 §3.2·§3.6, D11) — `executeOffensiveSpell`이 시전자
@@ -24,8 +23,8 @@ import type { OffensiveExecutionResult, OffensiveSpellRef } from './offensiveSpe
  * 실행(`attackPlayer.ts`)의 구조를 따른다.
  *
  * 순서:
- *   1. 피해자 전투상태 재조립(`refreshCombatState`) — PRMAGI(보마진)·레벨을 최신 문서에서 다시 파생하고 hp·mp·
- *      대기시간은 이어받는다. 등록 상태가 없으면 `[...해제 선두, error{internal}]`.
+ *   1. 피해자 전투상태 재조립(`prepareSpellVictim`) — PRMAGI(보마진)·레벨을 최신 문서에서 다시 파생하고 hp·mp·
+ *      대기시간은 이어받는다. 라이브 엔트리나 등록 상태가 없으면 `[...해제 선두, error{internal}]`.
  *   2. 실행 코어 `castOffensiveAt`(마나 차감 → spell_fail → 피해·PRMAGI, magic1.c:1086-1121). 몬스터 원장 라우터를
  *      건드리지 않게 일회용 원장을 넘기고(원본도 사람 대상은 원장·적대·성장이 없다 :1127-1132), 사망 seam 자리에는
  *      `{dead, room, now}`를 기록만 하는 클로저를 넘긴다(#248 P5·D11).
@@ -96,12 +95,11 @@ export function executeOffensiveAtPlayer(
   const { casterId, now, correlationId } = input
   const victimId = target.characterId
   // 1. 피해자 재조립 — 게이트가 등록 상태를 확인했으므로 undefined는 불변식 위반이다.
-  const victim = deps.liveRegistry.get(victimId)
-  const victimState = victim === undefined ? undefined : refreshCombatState(deps, victim, now)
-  if (victim === undefined || victimState === undefined) {
-    const error = makeErrorEvent('internal', TARGET_STATE_MISSING_MESSAGE, correlationId)
-    return { succeeded: false, events: [...unveil.lead, error] }
+  const prepared = prepareSpellVictim(deps, victimId, now)
+  if (prepared === undefined) {
+    return { succeeded: false, events: spellVictimMissing(unveil.lead, correlationId) }
   }
+  const { victim, victimState } = prepared
 
   const scene: PlayerCastScene = {
     input,
