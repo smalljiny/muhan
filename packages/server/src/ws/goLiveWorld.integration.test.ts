@@ -141,7 +141,7 @@ interface Entered {
   reader: MessageReader
 }
 
-/** injectWS로 접속해 캐릭터를 고르고 진입 프레임 넷(entered·room·inventory·stats)까지 소비한다. */
+/** injectWS로 접속해 캐릭터를 고르고 진입 프레임 다섯(entered·room·inventory·spells·stats)까지 소비한다. */
 async function enter(app: FastifyInstance, cookie: string, characterId: string): Promise<Entered> {
   const ws = await injectAuthedWS(app, { cookie })
   const reader = createMessageReader(ws)
@@ -153,6 +153,7 @@ async function enter(app: FastifyInstance, cookie: string, characterId: string):
   await reader.next() // session:entered
   await reader.next() // world:room
   await reader.next() // inventory:snapshot{reason:'entry'}
+  await reader.next() // character:spells
   await reader.next() // character:stats
   return { ws, reader }
 }

@@ -346,7 +346,7 @@ function buildHarness(inventory: readonly ObjectInstance[] = defaultInventory())
 
 /**
  * 소켓을 connect→hello→ready→characterList→prompt→selectCharacter→entered→world:room→inventory:snapshot
- * →character:stats까지 왕복시킨다(형제 스위트 `enterWorld` 미러 — 배치가 발생시키는 여분 `world:room`·진입 인벤
+ * →character:spells→character:stats까지 왕복시킨다(형제 스위트 `enterWorld` 미러 — 배치가 발생시키는 여분 `world:room`·진입 인벤
  * 스냅샷 `inventory:snapshot{reason:'entry'}`·진입 스탯 스냅샷 `character:stats` 프레임을 명시 소비하고,
  * 두 스냅샷은 `inventory`·`stats`로 돌려준다).
  */
@@ -370,6 +370,7 @@ async function enterWorld(
   const entered = await reader.next() // session:entered
   const room = await reader.next() // world:room(배치 통지)
   const inventory = await reader.next() // inventory:snapshot{reason:'entry'}(진입 인벤 동기화)
+  await reader.next() // character:spells(배운 주문 목록)
   const stats = await reader.next() // character:stats(진입 스탯 스냅샷)
   return { reader, entered, room, inventory, stats }
 }

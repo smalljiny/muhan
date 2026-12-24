@@ -61,22 +61,23 @@ P-T 밖의 단언이 깨지거나, 계획에 없는 제품 코드의 동작을 �
 
 ## Story List
 
-### [ ] Story 1: 배운 주문 목록 이벤트를 와이어에 더한다
+### [x] Story 1: 배운 주문 목록 이벤트를 와이어에 더한다
 
 - **Type**: tdd
 - **Goal**: 스펙 §3.1의 이벤트를 양쪽이 알고, 클라이언트가 받아도 화면이 바뀌지 않는다(§3.4).
 - **Tasks**:
-  - [ ] T1.1 — Write failing schema tests for the known spells event
-  - [ ] T1.2 — Add the event schema and raise the protocol version
-  - [ ] T1.3 — Write failing client tests for the silent event
-  - [ ] T1.4 — Register the event in the client event tables
+  - [x] T1.1 — Write failing schema tests for the known spells event
+  - [x] T1.2 — Add the event schema and raise the protocol version
+  - [x] T1.3 — Write failing client tests for the silent event
+  - [x] T1.4 — Register the event in the client event tables
 - **Completion Criteria**:
-  - [ ] P-V 여섯 명령이 모두 exit 0
-  - [ ] T1.1과 T1.3의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 빈 목록과 56개는 통과하고 57개, 빈 이름, 음수 도력, 빈 `targets`, 겹친 `targets`, 모르는 `group`, 모르는 키, `correlationId`는 거부한다는 단언이 있다
-  - [ ] `PROTOCOL_VERSION`이 develop 값 + 1이고 `version.ts`의 설명에 까닭이 있다
-  - [ ] 클라이언트가 이벤트를 받아도 로그에 줄이 생기지 않고 표시 중인 오류가 남는다는 단언이 있다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 여섯 명령이 모두 exit 0
+  - [x] T1.1과 T1.3의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 빈 목록과 56개는 통과하고 57개, 빈 이름, 음수 도력, 빈 `targets`, 겹친 `targets`, 모르는 `group`, 모르는 키, `correlationId`는 거부한다는 단언이 있다
+  - [x] `PROTOCOL_VERSION`이 develop 값 + 1이고 `version.ts`의 설명에 까닭이 있다
+  - [x] 클라이언트가 이벤트를 받아도 로그에 줄이 생기지 않고 표시 중인 오류가 남는다는 단언이 있다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: afb35c327a31c4d121b9fc5795f846060765c71c
 - **Commit**: `feat(shared): 배운 주문 목록 이벤트를 더한다`
   ```
   Refs #507

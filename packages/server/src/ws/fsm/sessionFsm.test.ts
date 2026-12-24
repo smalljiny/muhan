@@ -1528,7 +1528,7 @@ function makeRoomView(
 }
 
 describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', () => {
-  it('배치(entry): enterWorld→place→session:entered→world:room→inventory:snapshot→character:stats 순서로 발생시키고 place는 1회, world:room은 exit 이름을 싣는다', async () => {
+  it('배치(entry): enterWorld→place→session:entered→world:room→inventory:snapshot→character:spells→character:stats 순서로 발생시키고 place는 1회, world:room은 exit 이름을 싣는다', async () => {
     const R = 501
     const live: LiveCharacter = {
       character: makeLiveCharacter(SEED_CHARACTER_ID, R),
@@ -1572,13 +1572,14 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
     expect(hydrate).toHaveBeenCalledWith(SEED_CHARACTER_ID)
     expect(place).toHaveBeenCalledTimes(1)
     // 순서 불변식: register(enterWorld) → place → session:entered → world:room → inventory:snapshot
-    // → character:stats(진입 뷰의 마지막 프레임).
+    // → character:spells → character:stats(진입 뷰의 마지막 프레임).
     expect(order).toEqual([
       'enterWorld',
       'place',
       'emit:session:entered',
       'emit:world:room',
       'emit:inventory:snapshot',
+      'emit:character:spells',
       'emit:character:stats',
     ])
     // 진입 스냅샷은 정확히 1회, 착용품 포함 라이브 인벤 전체를 순서대로 싣는다(#222 §3.5).
@@ -1755,6 +1756,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
         reason: 'entry',
         items: [{ id: 'obj-r', name: '방패', equipped: true, slot: 5 }],
       },
+      { type: 'character:spells', spells: [] },
       characterStatsEvent(resumedEntry.character, ENTRY_NOW),
     ])
   })
@@ -1945,6 +1947,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       { type: 'session:entered', characterId: 'char-1' },
       { type: 'world:room', ...makeRoomView(R, ['북']) },
       { type: 'inventory:snapshot', reason: 'entry', items: [] },
+      { type: 'character:spells', spells: [] },
       characterStatsEvent(created.character, ENTRY_NOW),
     ])
   })

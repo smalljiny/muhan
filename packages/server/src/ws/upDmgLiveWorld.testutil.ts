@@ -78,7 +78,7 @@ export interface UpDmgLiveWorldHarness {
   }
   /** 전송 기록(`sendToCharacter`) — 수신자·이벤트 순서 그대로. */
   readonly sent: ReadonlyArray<{ readonly to: string; readonly event: ServerEvent }>
-  /** 진입 뷰가 낸 이벤트(`world:room` → `inventory:snapshot` → `character:stats`). */
+  /** 진입 뷰가 낸 이벤트(`world:room` → `inventory:snapshot` → `character:spells` → `character:stats`). */
   readonly entryEvents: readonly ServerEvent[]
   now(): number
   setNow(tick: number): void
