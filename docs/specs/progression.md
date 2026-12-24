@@ -20,6 +20,7 @@
 |------|------|------|
 | `shared/progression/tables.ts` | shared | `needed_exp[128]`·`level_cycle[13][10]` 오라클에서 옮겨 적은 테이블 |
 | `shared/progression/expCurve.ts` | shared | `neededExp(level)`(테이블+L127 초과 선형)·`expToLevel(exp)`(역함수) |
+| `shared/progression/index.ts` | shared | 브라우저용 하위 경로(`shared/progression`). `neededExp`만 내보내고 Node 전용 모듈을 끌어오지 않는다 |
 | `shared/progression/maxResolvers.ts` | shared | `resolveHpMax`/`resolveMpMax`(compute-on-read)·`clampVital` |
 | `shared/progression/levelUp.ts` | shared | `upLevel(char)`/`downLevel(char)` 순수 변이(능력치 성장·최대치 재동기화) |
 | `shared/progression/prestige.ts` | shared | `classifyPrestige`·`invinciblePrestige`·`caretakerPrestige` |
