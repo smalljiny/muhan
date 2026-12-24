@@ -207,6 +207,24 @@ describe('WsClient 명령 기록', () => {
     expect(commandsOf(h)[0]?.text).toBe('알림 0')
   })
 
+  it('처음 생긴 일의 안내는 종류를 달아 명령과 같은 순서와 상한으로 적고 보내지 않는다', () => {
+    const h = connectedHarness()
+    const sent = [...h.last().sent]
+    emitNotices(h, 1)
+    h.client.logTip('mail', '편지 안내')
+    h.client.logCommand('동')
+    expect(commandsOf(h)).toEqual([
+      { seq: 1, text: '편지 안내', tip: 'mail' },
+      { seq: 2, text: '동' },
+    ])
+    expect(h.last().sent).toEqual(sent)
+    expect(h.client.getSnapshot().session.lastError).toBeNull()
+
+    for (let i = 0; i < EVENT_LOG_LIMIT; i++) h.client.logTip('item', `안내 ${i}`)
+    expect(commandsOf(h)).toHaveLength(EVENT_LOG_LIMIT)
+    expect(commandsOf(h)[0]?.text).toBe('안내 0')
+  })
+
   it('재연결 뒤에도 남고 번호를 이어 간다', () => {
     const h = connectedHarness()
     h.client.logCommand('동')

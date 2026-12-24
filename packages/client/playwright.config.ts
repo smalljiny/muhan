@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
 import { FIRST_STEPS_DISMISSED } from './src/components/firstStepsStorage'
+import { FIRST_TIME_TIPS_SEEN } from './src/components/firstTimeTipsStorage'
 
 // 호스트 Playwright e2e 설정(Story 7, G4 기준 검증) — compose 스택(server+mongo)을 SUT로 삼아
 // 전송 왕복(G1 인증 접속·G2 버전 협상·G3 debug:echo 왕복)을 실브라우저로 end-to-end 검증한다.
@@ -36,13 +37,14 @@ export default defineConfig({
   globalTimeout: process.env.CI ? CI_GLOBAL_TIMEOUT_MS : 0,
   use: {
     baseURL: 'http://localhost:5173',
-    // 처음 들어온 사람의 안내가 로그의 줄과 스크롤을 바꾸지 않게 닫은 상태로 시작한다. 안내는 firstSteps.spec.ts만 본다.
+    // 안내가 로그의 줄과 스크롤을 바꾸지 않게, 처음 들어온 사람의 안내를 닫고 처음 생긴 일의 안내를 모두 본 상태로 시작한다.
+    // 안내는 firstSteps.spec.ts와 firstTimeTips.spec.ts만 본다.
     storageState: {
       cookies: [],
       origins: [
         {
           origin: 'http://localhost:5173',
-          localStorage: [FIRST_STEPS_DISMISSED],
+          localStorage: [FIRST_STEPS_DISMISSED, FIRST_TIME_TIPS_SEEN],
         },
       ],
     },

@@ -41,6 +41,7 @@ import { NewLinesButton } from './NewLinesButton'
 import { NoticeRow } from './NoticeRow'
 import { RoomBand } from './RoomBand'
 import type { ChatStreamChannel } from './streamChannel'
+import { TipRow } from './TipRow'
 import type { FirstStepsState } from './useFirstSteps'
 import { useUnseenTells } from './useUnseenTells'
 
@@ -58,7 +59,7 @@ export interface GameLogHandle {
 export interface GameLogProps {
   ref?: Ref<GameLogHandle>
   events: readonly LoggedEvent[]
-  /** 로그에 남긴 내 명령과 클라이언트의 알림. */
+  /** 로그에 남긴 내 명령, 클라이언트의 알림과 안내. */
   commands?: readonly LoggedCommand[]
   /** 채널 표시에서 끈 채널. */
   hidden?: ReadonlySet<ChatStreamChannel>
@@ -95,6 +96,8 @@ function logRow(
       return <CommandRow key={item.seq} text={item.text} />
     case 'notice':
       return <NoticeRow key={item.seq} text={item.text} />
+    case 'tip':
+      return <TipRow key={item.seq} text={item.text} />
     case 'table':
       return <LogTableView key={item.seq} item={item} {...tableContext} />
     case 'line':

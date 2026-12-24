@@ -171,6 +171,12 @@
   color: var(--color-text-notice);
 }
 
+/* 처음 생긴 일의 안내. 게임의 글은 이 분류 색을 쓰지 않는다. */
+.tip {
+  --label-color: var(--color-text-heading);
+  color: var(--color-text-notice);
+}
+
 /* 숨긴 글(visually-hidden)이 로그의 스크롤 칸을 벗어나 페이지를 늘리지 않게 줄을 기준으로 놓는다. */
 .command {
   --label-color: var(--color-action);

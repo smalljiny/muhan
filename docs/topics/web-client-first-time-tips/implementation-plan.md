@@ -72,20 +72,21 @@ pnpm --filter client exec playwright test logTables composeBox chatLine suggesti
 
 ## Story List
 
-### [ ] Story 1: 브라우저에서 경험치 표를 쓴다
+### [x] Story 1: 브라우저에서 경험치 표를 쓴다
 
 - **Type**: tdd
 - **Goal**: 스펙 §3.1의 `shared/progression` 하위 경로를 만든다(D7).
 - **Tasks**:
-  - [ ] T1.1 — Write a failing test for the shared progression entry point
-  - [ ] T1.2 — Export neededExp through the shared progression subpath
+  - [x] T1.1 — Write a failing test for the shared progression entry point
+  - [x] T1.2 — Export neededExp through the shared progression subpath
 - **Completion Criteria**:
-  - [ ] P-V 여섯 명령과 가짜 서버 브라우저 테스트가 모두 exit 0
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 새 경로가 내보내는 것이 `neededExp` 하나이고 기본 경로의 것과 같은 함수라는 단언이 있다
-  - [ ] 새 경로에서 이어지는 모듈에 `node:`로 시작하는 import가 없다
-  - [ ] 기본 경로의 내보내기가 그대로다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 여섯 명령과 가짜 서버 브라우저 테스트가 모두 exit 0
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 새 경로가 내보내는 것이 `neededExp` 하나이고 기본 경로의 것과 같은 함수라는 단언이 있다
+  - [x] 새 경로에서 이어지는 모듈에 `node:`로 시작하는 import가 없다
+  - [x] 기본 경로의 내보내기가 그대로다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 3dd4669ee602319111a656fcbba4aabda62892e4
 - **Commit**: `feat(shared): 경험치 표를 브라우저에서 쓰는 경로로 내보낸다`
   ```
   Refs #518
