@@ -32,7 +32,8 @@
 | server boot | `packages/server/src/index.ts` | `BoardRepository` 생성·`init()`·묶음 필드 |
 | client | `packages/client/src/commandLine/interpretBoardCommand.ts`·`packages/client/src/commandLine/interpretItemUseCommand.ts`·`packages/client/src/commandLine/interpretCommandLine.ts` | 입력란 해석, `<번호> 읽어` 분기, 동사 표 3행 |
 | client | `packages/client/src/commandLine/composer.ts`·`packages/client/src/commandLine/composerBoard.ts` | composer 시작 표 행·갈래 표 행, 게시판 갈래 처리기 |
-| client | `packages/client/src/components/describeBoardEvent.ts`·`packages/client/src/components/describeEvent.ts`·`packages/client/src/components/GameLogRow.tsx` | 문구(위임), 목록·글의 정렬 공백 보존 |
+| client | `packages/client/src/components/describeBoardEvent.ts`·`packages/client/src/components/describeEvent.ts` | 빈 목록·결과·관찰자 문구(위임) |
+| client | `packages/client/src/components/logTable.ts`·`packages/client/src/components/LogTableView.tsx`·`packages/client/src/components/seoulDate.ts` | 목록과 글의 표, 서울 시각 |
 | client | `packages/client/src/transport/errorLifetime.ts`·`packages/client/src/components/combatLogFilter.ts` | 일시 오류 해제 표·전투 탭 분류표의 board 행 |
 
 ## 동작
@@ -153,10 +154,10 @@
 
 | 이벤트 | 필드 | 클라이언트 문구 |
 |---|---|---|
-| `board:listing` | `entries: {number, author, postedAt(epoch ms), lineCount, readnum, title}[]`(0~100행, 최신순) | 머리·구분선·행 서식. 0행이면 "등록된 게시물이 없습니다." |
+| `board:listing` | `entries: {number, author, postedAt(epoch ms), lineCount, readnum, title}[]`(0~100행, 최신순) | 로그 안의 표. 0행이면 "등록된 게시물이 없습니다." |
 | `board:composing` | — | "제목: " 프롬프트, composer 게시판 갈래 시작 |
 | `board:posted` | — | "게시물이 등록되었습니다." |
-| `board:article` | 행 필드 + `lines`(0~100줄) | 머리 두 줄 + 구분선 + 본문 |
+| `board:article` | 행 필드 + `lines`(0~100줄) | 로그 안의 표 |
 | `board:deleted` | `restored: boolean` | "게시물이 삭제되었습니다." / "삭제된 게시물을 복구하였습니다." |
 | `board:observed` | `actor`(1~40자), `action: 'list' \| 'write' \| 'read'` | "<이름>님이 게시판을 봅니다." / "…게시판에 글을 씁니다." / "…게시판의 글을 읽습니다." |
 
@@ -186,15 +187,15 @@ SOV — 동사는 마지막 단어다. 동사 표는 이미 `게시판`·`써`·
 
 번호는 첫 인자의 서수다. 정수가 아니거나(Infinity 포함) 범위 밖이면 송신하지 않는다.
 
-### 문구 (`describeBoardEvent`)
+### 표시 (`logTable`, `describeBoardEvent`)
 
-원문 그대로 앞뒤 줄바꿈만 버린다. 올린이 `%-12s`·제목 `%-40s`는 `padLegacy`(`components/legacyPad.ts`)로 원본 바이트 폭(한글 2)을 채우고 넘쳐도 자르지 않는다.
+목록과 글은 로그 안의 표로 그리고, 나머지는 원문 그대로 앞뒤 줄바꿈만 버린 한 줄이다. 표의 누르기, 다음 글, 한계는 [`transport-shell.md`](transport-shell.md#로그-안의-표)에 있다.
 
-- **목록**: 머리 " 번호 올린이       날짜  줄수 조회 제목" + `-` 75개 + 행마다 `" %4d %-12s %02d/%02d %4d %4d %-40s"`(번호·올린이·월/일·줄수·조회·제목). 삭제된 행(DM에게만 보임)의 조회 칸은 음수 `readnum`을 그대로 찍는다.
-- **글**: "번호: %d  올린이: %s  제목: %s" / "올린날: YYYY년 M월 D일 H시 M분  총줄수: %d  읽은횟수: %d" / `-` 63개 / 본문. 읽은횟수는 증가 **전** 값이다.
+- **목록**: 제목 `게시판`, 덧붙이는 말 `글 <n>개`. 줄마다 번호와 제목, `<월>/<일> · <줄수>줄 · 조회 <n>`, 올린이를 둔다. 줄을 누르면 `<번호> 읽어`, 아래의 버튼을 누르면 `써`를 친 것과 같다. 글이 없으면 `등록된 게시물이 없습니다.` 한 줄이다.
+- **글**: 제목은 번호와 글의 제목이고, 덧붙이는 말은 올린이, 올린 때, 줄 수, 조회다. 본문은 줄바꿈과 공백을 지키고 긴 줄은 접는다. 조회는 증가 **전** 값이다. 아래에 다음 글의 `<번호> 읽어`와 `게시판`을 둔다.
+- 삭제된 글(음수 `readnum`, DM에게만 보임)은 조회 대신 `삭제됨`으로 적는다.
 - 날짜는 모두 `Asia/Seoul`로 그리고 연도는 네 자리다(저장은 UTC `Date`).
 - **관찰자 문구 3종**은 `describeBoardEvent.ts`의 `OBSERVED_TEXT`에 있다(원문 `%M이`는 클라이언트 관례대로 "<이름>님이"). 게시판 갈래의 상태 힌트("게시물 제목을 쓰는 중"·"게시물을 쓰는 중 (<n>/100줄)")는 원문이 없는 포트 문구다.
-- `GameLogRow`의 `MULTILINE_EVENT_TYPES`(`board:listing`·`board:article`)가 정렬 공백·줄바꿈을 `pre-wrap`으로 보존한다.
 - 원본 쪽 넘기기 안내("다음 게시물을 계속 보시려면…")·"게시물을 그만 봅니다."는 목록을 한 번에 최대 100행 보내므로 옮기지 않는다.
 
 ### composer 게시판 갈래

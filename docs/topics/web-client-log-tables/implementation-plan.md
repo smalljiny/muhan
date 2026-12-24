@@ -121,36 +121,37 @@ P-T 밖의 단언이 깨지거나, 이 계획에 없는 제품 코드를 고쳐�
   Refs #459
   ```
 
-### [ ] Story 3: 품목에서 골라 산다
+### [x] Story 3: 품목에서 골라 산다
 
 - **Type**: tdd
 - **Goal**: 품목의 줄을 누르면 부름말이 채워지고 `사`로 산다(G2, 스펙 §3.3, §3.4).
 - **Tasks**:
-  - [ ] T3.1 — Write failing tests for picking and buying a product
+  - [x] T3.1 — Write failing tests for picking and buying a product
     - 부름말은 순수 함수 테스트로, 고르고 사는 흐름은 `App` 수준으로 본다.
-  - [ ] T3.2 — Teach the command text module the buy verb
+  - [x] T3.2 — Teach the command text module the buy verb
     - `commandText.ts`의 동사 표에 `사`를 더하고, `item:shop`은 `action`이 `buy`인지까지 확인한다.
-  - [ ] T3.3 — Fill the input line from a product row
+  - [x] T3.3 — Fill the input line from a product row
     - 고른 상품을 `GameScreen`이 들고 로그와 입력 영역에 넘긴다. 채운 줄에서 벗어나면 푼다.
-  - [ ] T3.4 — Suggest only buying while a product is picked
-  - [ ] T3.5 — Show the current gold without announcing it
-  - [ ] T3.6 — Add an end-to-end test for narrow tables
+  - [x] T3.4 — Suggest only buying while a product is picked
+  - [x] T3.5 — Show the current gold without announcing it
+  - [x] T3.6 — Add an end-to-end test for narrow tables
     - `packages/client/e2e`에 새 파일을 둔다. 서버를 거치지 않고 표를 띄울 길이 없으면 실제 상점이나 게시판이 있는 방까지 걸어가지 말고, 이 Task를 빼고 까닭을 보고한다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] T3.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 첫 단어가 같은 상품이 여럿일 때 줄마다 제 번호로 산다는 단언이 있다
-  - [ ] 부를 수 없는 이름의 줄은 누르지 못한다는 단언이 있다
-  - [ ] 줄을 누르면 프레임 없이 입력줄이 채워지고, 초점이 입력란에 있으며, `도망`과 `사`만 보인다는 단언이 있다
-  - [ ] `사`를 누르면 `<부름말> 사`를 친 것과 같은 프레임과 명령 줄이 나오고 입력줄이 빈다는 단언이 있다
-  - [ ] 채운 그대로 Enter를 눌러도 프레임이 없다는 단언이 있다
-  - [ ] 고른 줄만 `aria-pressed`가 참이고, 입력줄을 고치거나 비우면 풀리며 추천이 보통의 규칙으로 돌아간다는 단언이 있다
-  - [ ] 같은 이름의 소지품이 있어도 고른 상품에는 `사`만 보인다는 단언이 있다
-  - [ ] 쓰는 중에는 줄을 못 쓰고, 미연결이면 줄은 쓸 수 있고 `사`는 못 쓴다는 단언이 있다
-  - [ ] 가진 돈이 바뀌면 흐림과 머리의 말이 바뀌고, 그 말이 라이브 영역의 알림에서 빠져 있다는 단언이 있다
-  - [ ] 가진 돈이 바뀔 때 글 목록과 글의 표를 다시 그리지 않는다는 단언이 있다
-  - [ ] 좁은 폭에서 표가 가로로 넘치지 않는다는 e2e 단언이 있거나, 두지 못한 까닭이 보고에 있다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] T3.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 첫 단어가 같은 상품이 여럿일 때 줄마다 제 번호로 산다는 단언이 있다
+  - [x] 부를 수 없는 이름의 줄은 누르지 못한다는 단언이 있다
+  - [x] 줄을 누르면 프레임 없이 입력줄이 채워지고, 초점이 입력란에 있으며, `도망`과 `사`만 보인다는 단언이 있다
+  - [x] `사`를 누르면 `<부름말> 사`를 친 것과 같은 프레임과 명령 줄이 나오고 입력줄이 빈다는 단언이 있다
+  - [x] 채운 그대로 Enter를 눌러도 프레임이 없다는 단언이 있다
+  - [x] 고른 줄만 `aria-pressed`가 참이고, 입력줄을 고치거나 비우면 풀리며 추천이 보통의 규칙으로 돌아간다는 단언이 있다
+  - [x] 같은 이름의 소지품이 있어도 고른 상품에는 `사`만 보인다는 단언이 있다
+  - [x] 쓰는 중에는 줄을 못 쓰고, 미연결이면 줄은 쓸 수 있고 `사`는 못 쓴다는 단언이 있다
+  - [x] 가진 돈이 바뀌면 흐림과 머리의 말이 바뀌고, 그 말이 라이브 영역의 알림에서 빠져 있다는 단언이 있다
+  - [x] 가진 돈이 바뀔 때 글 목록과 글의 표를 다시 그리지 않는다는 단언이 있다
+  - [x] 좁은 폭에서 표가 가로로 넘치지 않는다는 e2e 단언이 있거나, 두지 못한 까닭이 보고에 있다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 2d034eba7b25f0dc868e1e6d50320333fc63b3e0
 - **Commit**: `feat(client): 품목 표에서 상품을 골라 산다`
   ```
   Refs #459
