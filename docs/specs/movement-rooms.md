@@ -422,7 +422,7 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 
 **광원·실명**은 구현됐다(#129). 관찰자가 `PBLIND`이거나 빛 없는 어두운 방(`RDARKR`, 밤의 `RDARKN`)이면 투영기가 내용 전체를 비운 가려진 뷰(`obscured`)를 낸다. 은신·투명 필터보다 먼저 판정하고, 가려지면 점유자의 은신·투명 판정과 이름 해석을 하지 않는다. 판정 순서·빛의 출처·가려진 뷰 모양은 [world-view.md](world-view.md) §광원·실명 게이트가 기준이다.
 
-아직 구현하지 않은 것은 **DM 투명(`PDMINV`)**뿐이다. 오라클은 `PDMINV` 플레이어도 방 표시에서 뺀다. `PDMINV`는 `dmInvisible` 필드에서 파생되나 그 필드를 켜는 명령이 없다. DM 투명 명령을 여는 토픽(#206 트랙)이 writer와 방 목록·presence·지목·누구의 PDMINV 판정을 함께 넣는다.
+아직 구현하지 않은 것은 **DM 투명(`PDMINV`)**뿐이다. 오라클은 `PDMINV` 플레이어도 방 표시에서 뺀다. `PDMINV`는 `dmInvisible` 필드에서 파생되나 그 필드를 켜는 명령이 없다. DM 투명 명령을 여는 토픽(#533 트랙)이 writer와 방 목록·presence·지목·누구의 PDMINV 판정을 함께 넣는다.
 
 `world:room`은 방 단위 fan-out 캐시가 아니라 수신자별 페이로드다. 방 단위 전송은 `createRoomViewProjector`로 투영한다([world-view.md](world-view.md)).
 
@@ -457,12 +457,12 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 - **`go` 원본 차이** — 서수 0은 받지 않는다(와이어가 1..99, 원본은 첫 출구로 간다). 출구 이름은 20바이트 절단 대신 32자 상한이다. dangling은 1b에서 먼저 거부한다. 등반 낙상 본인 문구는 `world:fell`의 것이라 원본 `go`의 끝 마침표가 없다. 추격·함정·`PDMINV` 방송 생략은 옮기지 않았다. 따르는 사람의 동행은 [`follow-group.md`](follow-group.md)의 이동 래퍼가 맡는다. 추적 흔적은 방향 이동과 같은 `moveThroughExit`가 기록한다([`thief-search-skills.md`](thief-search-skills.md) §흔적 기록).
 - **정원 게이트 근사** — 전 점유자 카운트로 판정한다(가시 플레이어 필터 `PINVIS`는 E5 입력). 투명 플레이어가 있으면 원본보다 빨리 만원 판정될 수 있다.
 - **문 명령은 별도 계층** — 열어·닫아·풀어·잠궈·따 명령은 [`door-commands.md`](door-commands.md)가 다룬다(#272). 이 계층은 전이 함수와 출구 해석만 제공한다.
-- **이동 통지는 `world:presence`로 연결됨, 전달 여부만 수신자별이다** — `broadcastLeave`/`broadcastJoin`은 프로덕션에서 presence 방송기에 연결돼 `world:presence`를 보낸다. `announce` 판정은 이동자 플래그만 보고 수신자를 보지 않는다. 이벤트를 그 수신자에게 보낼지는 은신·투명 판정(위 §방 표시 가시성 필터)으로 수신자마다 정한다. DM 투명(`PDMINV`) 수신자별 가시성은 DM 투명 명령 트랙(#206) 몫이다. 방 채팅 전파는 여전히 채널 포트가 담당한다.
+- **이동 통지는 `world:presence`로 연결됨, 전달 여부만 수신자별이다** — `broadcastLeave`/`broadcastJoin`은 프로덕션에서 presence 방송기에 연결돼 `world:presence`를 보낸다. `announce` 판정은 이동자 플래그만 보고 수신자를 보지 않는다. 이벤트를 그 수신자에게 보낼지는 은신·투명 판정(위 §방 표시 가시성 필터)으로 수신자마다 정한다. DM 투명(`PDMINV`) 수신자별 가시성은 DM 투명 명령 트랙(#533) 몫이다. 방 채팅 전파는 여전히 채널 포트가 담당한다.
 - **비밀·투명 출구 이름이 `moved-out` 방향으로 노출된다(as-shipped)** — `world:room`의 `exits`는 `XSECRT`·`XINVIS`·`XNOSEE` 출구를 숨기지만, `tryMove`는 `XSECRT`·`XINVIS` 출구도 통행시키고 그 출구로 나간 이동자의 `moved-out` 통지는 `direction`에 출구 이름(`ExitEdge.name`)을 그대로 싣는다. 원본 `command2.c` `move()`의 `"%M이 %s쪽으로 갔습니다."`도 같은 이름을 출력하므로 원본 동작을 유지한다. 가리는 것은 원본 변경이라 하지 않는다(#129에서 검토 후 as-shipped 유지로 확정).
 - **라이브 상태만 — write-back 없음** — 방 점유자·문 상태는 인메모리 라이브 상태다. 문 상태는 저장하지 않으며 재부팅 시 데이터 초기 상태(`ltime=0`·`interval=0`)로 복귀한다. 그래서 재설정 능력이 없는 닫힌 출구(방 15 '로손' 하나)는 한 번 열면 재부팅 전까지 열린 채다(오라클은 방 캐시 축출로 디스크에 남는다, divergence).
 - **던진 방 훅이 맡은 일은 빠질 수 있다** — 훅이 중간에 던지면 그 방의 활성화·리스폰·출구 재설정 가운데 뒤의 것을 하지 않는다. 나갈 때 던지면 빈 방이 활성으로 남을 수 있다. 되돌리거나 다시 부르지 않으며 다음 입·퇴장이 훅을 다시 부른다. 사망 부활도 같다.
 - **좌표 없음** — 서버가 기준으로 삼는 것은 그래프+방향 힌트뿐이다. automap 좌표 합성·렌더는 클라 파생(E11에서도 미구현 — 현재 방만 렌더한다).
-- **방 표시 가시성 필터는 시야(실명·어둠·빛)와 `PHIDDN`·`PINVIS`(+`PDINVI` 예외)까지 관찰자 의존** — `PDMINV`는 구현하지 않는다(DM 투명 명령 트랙 #206). 위 §방 표시 가시성 필터를 따른다.
+- **방 표시 가시성 필터는 시야(실명·어둠·빛)와 `PHIDDN`·`PINVIS`(+`PDINVI` 예외)까지 관찰자 의존** — `PDMINV`는 구현하지 않는다(DM 투명 명령 트랙 #533). 위 §방 표시 가시성 필터를 따른다.
 - **dangling 1b와 은신 단계 순서(known-divergence)** — 원본은 dangling 출구를 은신 분기 뒤(`command2.c:499-503`)에서 실패시킨다. 포트는 출발 측 게이트 1b에서 거부하므로 굴림이 없고 은신이 유지된다.
 - **flag 52 latent bug 미재현** — A4 §8이 경고한 `F_ISSET(ext, 52)` 경계 밖 접근(비트 52는 4바이트 출구 flags 범위 밖 → ltime 침범)은 어떤 게이트·flee 로직도 읽지 않는다. 그 뒤의 `mrand(1,5) < 2` 굴림도 없다.
 - **dangling 1b 순서(known-divergence)** — 포트 게이트 순서는 dangling(1b)이 맨 앞이라, dangling 출구에서 전투·경비 조건이 겹쳐도 dangling 문구가 먼저 나온다. 오라클은 전투·경비를 먼저 본다.
