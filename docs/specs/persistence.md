@@ -192,7 +192,7 @@
   - `isNameTaken`은 조회를 두 번 하며, 호출 하나에 제한 하나를 만들어 둘이 함께 쓴다.
   - 제한이 없는 읽기: 운영자가 손으로 돌리는 전체 훑기 `listNameOverlaps`와 은행 금화 트랜잭션 안의 조회.
   - 접속, 캐릭터 생성과 삭제의 조회가 끊겼을 때 보이는 것은 [`account-character.md`](account-character.md) 「조회가 끊겼을 때」에, 은행은 [`bank-items.md`](bank-items.md) 「제약사항」에 있다.
-  - 모든 쓰기에는 제한이 없다. 읽으면서 바꾸는 호출(게시판의 `allocateNumber`, `readAndCount`, `toggleDeleted`와 투표의 `setAgendaOpen`)도 쓰기다. 제한이 없는 호출은 응답이 오지 않으면 끝없이 기다리며 연결을 잡는다.
+  - 모든 쓰기에는 제한이 없다. 읽으면서 바꾸는 호출(게시판의 `allocateNumber`, `readAndCount`, `deletePost`와 투표의 `setAgendaOpen`)도 쓰기다. 제한이 없는 호출은 응답이 오지 않으면 끝없이 기다리며 연결을 잡는다.
   - 101건을 넘을 수 있는 목록(`listBallots`, `listResidents`, `listInvites`, `findActiveRosterEntries`, `findByAccount`, 아이템의 `findByOwner`, 패거리의 소속 행 조회 둘)은 묶음 크기를 10,000건(`SINGLE_BATCH_SIZE`)으로 늘려 한 번의 응답으로 읽는다. 나머지 목록은 많아야 100건이라 드라이버의 첫 묶음(101건)에 다 들어온다.
   - **한계**: 결과가 10,000건을 넘으면 다음 묶음을 받는 요청에는 제한이 없다.
 
