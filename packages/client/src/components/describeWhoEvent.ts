@@ -6,14 +6,21 @@
 // - 누구 상세(wide, c5:422-487): 머리줄 `%-13s     레벨  %-4s %-8s %-6s %-32s`, 구분선 `-`×70, 행
 //   `%-13s%s ` + `[%s%02d ] ` + `%-4.4s ` + `%-8s ` + 패거리 + 칭호. 패거리는 이름 앞 4바이트를
 //   `[%-4.4s] `로, 이름이 없으면 `[중립] `으로 그린다(family-guild-membership 스펙 D18).
-// - 꼬리말(c5:486-487): 행 뒤 빈 줄 하나와 `총 %d명의 …` 또는 혼자 문구.
+// - 꼬리말(c5:486-487): 행 뒤 빈 줄 하나와 `총 %d명의 …` 또는 혼자 문구. 전쟁 중이면
+//   다음 줄에 두 패거리를 보인다(c5:489-491).
 // - 사용자검색(c5:527-536): 머리줄·구분선 `-`×76·행 한 줄. 칭호와 종족 사이에 나이(`%-4d`)를 두고 네 자리를
 //   넘어도 자르지 않는다(play-time-display 스펙 §3.3).
 //
-// 열 폭은 EUC-KR 바이트(legacyPad)로 세고, `%-4.4s` 자르기는 truncateLegacyBytes가 맡는다. 원본 ANSI 색, 전쟁 중
-// 패거리 줄(c5:489-491)은 재현하지 않는다. 줄 배열을 `\n`으로 이어 한 행으로 만들고(계획 P7), 원본의 줄 끝
-// 공백(`]  `·`%-32s` 채움)은 지우지 않는다.
-import { classLabel, displayTitle, raceLabel, truncateLegacyBytes } from 'shared/protocol'
+// 열 폭은 EUC-KR 바이트(legacyPad)로 세고, `%-4.4s` 자르기는 truncateLegacyBytes가 맡는다. 원본 ANSI 색은
+// 재현하지 않는다. 줄 배열을 `\n`으로 이어 한 행으로 만들고(계획 P7), 원본의 줄 끝 공백(`]  `·`%-32s` 채움)은
+// 지우지 않는다.
+import {
+  classLabel,
+  displayTitle,
+  FAMILY_TEXT,
+  raceLabel,
+  truncateLegacyBytes,
+} from 'shared/protocol'
 import type { ServerEvent } from 'shared/protocol'
 
 import { padLegacy } from './legacyPad'
@@ -91,9 +98,9 @@ function footer(total: number): string {
     : `총 ${total}명의 사용자가 무한대전을 이용하고 있습니다.`
 }
 
-/** 누구 결과 한 행 — 머리줄·구분선·행·빈 줄·꼬리말. */
+/** 누구 결과 한 행 — 머리줄·구분선·행·빈 줄·꼬리말, 전쟁 중이면 전쟁 줄. */
 export function describeWho(event: WhoResult): string {
-  const { players } = event
+  const { players, war } = event
   const head =
     event.layout === 'compact'
       ? [
@@ -106,7 +113,8 @@ export function describeWho(event: WhoResult): string {
           '-'.repeat(WIDE_RULE_WIDTH),
         ]
   const rows = event.layout === 'compact' ? compactRows(players) : players.map(wideRow)
-  return [...head, ...rows, '', footer(players.length)].join('\n')
+  const warLine = war === undefined ? [] : [FAMILY_TEXT.whoWar(war.first, war.second)]
+  return [...head, ...rows, '', footer(players.length), ...warLine].join('\n')
 }
 
 /** 사용자검색 결과 한 행 — 머리줄·구분선·행. */

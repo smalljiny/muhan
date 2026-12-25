@@ -15,13 +15,14 @@ import { CHAT_TEXT_MAX, correlationIdFieldSchema } from './payloads.js'
  * - `family:leaveOpen`·`family:leave` — 탈퇴 대화 시작과 확인한 탈퇴.
  * - `family:who` — target이 없으면 접속 중인 내 패거리원, 있으면 그 사람의 소속.
  * - `family:members`·`family:list` — 내 패거리 명부와 전체 패거리 목록.
+ * - `family:war` — 두목의 선전포고. 상태에 따라 선포, 취소, 수락을 겸한다(family-war 스펙 §3.2).
  *
  * 자격·대상 판정은 서버가 맡는다. id는 상관 키이고 거부 error만 correlationId로 반향한다.
  */
 
 const correlationShape = { id: correlationIdFieldSchema }
 
-// 빈 문자열을 받는다 — 두목 판정(A1·X1)이 대상 없음(A2·X2)보다 먼저라 서버가 순서대로 판정한다.
+// 빈 문자열을 받는다 — 허가·추방·선전포고 모두 두목 판정이 대상 없음보다 먼저라 서버가 순서대로 판정한다.
 const bossTargetSchema = z.string().max(CHARACTER_NAME_MAX)
 
 export const familyJoinOpenCommandSchema = z.strictObject({
@@ -97,6 +98,13 @@ export const familyNewsWriteCommandSchema = z.strictObject({
   ...correlationShape,
 })
 
+// 대상은 패거리 이름이지만 형식을 보지 않는다 — 두목 판정(W1)이 없는 이름(W3)보다 먼저다(special1.c:192-213).
+export const familyWarCommandSchema = z.strictObject({
+  type: z.literal('family:war'),
+  target: bossTargetSchema,
+  ...correlationShape,
+})
+
 /** clientCommandSchema가 펼쳐 등록하는 패거리 명령 묶음. */
 export const FAMILY_COMMAND_SCHEMAS = [
   familyJoinOpenCommandSchema,
@@ -111,4 +119,5 @@ export const FAMILY_COMMAND_SCHEMAS = [
   familySayCommandSchema,
   familyNewsCommandSchema,
   familyNewsWriteCommandSchema,
+  familyWarCommandSchema,
 ] as const

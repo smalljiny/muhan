@@ -84,6 +84,17 @@ function describeNotice(notice: Notice): string {
       return MARRIAGE_TEXT.marriedNotice(notice.first, notice.second)
     case 'divorced':
       return MARRIAGE_TEXT.divorcedNotice(notice.first, notice.second)
+    case 'warDeclared':
+      return FAMILY_TEXT.warDeclaredNotice(notice.family, notice.target)
+    case 'warCancelled':
+      return FAMILY_TEXT.warCancelledNotice(notice.family)
+    case 'warAccepted':
+      return FAMILY_TEXT.warAcceptedNotice(notice.family)
+    case 'warLost':
+      return [
+        FAMILY_TEXT.warBossDiedNotice(notice.family),
+        FAMILY_TEXT.warLostNotice(notice.family),
+      ].join('\n')
   }
 }
 

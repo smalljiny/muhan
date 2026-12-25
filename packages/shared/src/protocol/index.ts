@@ -481,6 +481,7 @@ export {
   familySayCommandSchema,
   familyNewsCommandSchema,
   familyNewsWriteCommandSchema,
+  familyWarCommandSchema,
 } from './familyCommands.js'
 export { FAMILY_EVENT_SCHEMAS } from './familyEvents.js'
 export { familyComposingEventSchema, familyResultEventSchema } from './familyEvents.js'

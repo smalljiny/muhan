@@ -424,7 +424,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 
 ### 제약사항 (전투 기술)
 
-- **비목표**: 토픽 3의 동사(혈도봉쇄·독살포·방혼술·흡성대법), 무기 마모(D11), 차기 체력 막대, 사람 대상 혼동 효과, 피해자 자동 반격·지속 PvP 라운드(근접 공격과 같다), 버튼 줄의 버튼, `instanceId` 지목, DM 투명(PDMINV)·패거리 전쟁 선포(`checkWar`는 근접 공격처럼 항상 통과).
+- **비목표**: 토픽 3의 동사(혈도봉쇄·독살포·방혼술·흡성대법), 무기 마모(D11), 차기 체력 막대, 사람 대상 혼동 효과, 피해자 자동 반격·지속 PvP 라운드(근접 공격과 같다), 버튼 줄의 버튼, `instanceId` 지목, DM 투명(PDMINV).
 - **동결**: `attack.ts`·`attackPlayer.ts`·`initiateAttack.ts`·`resolveAttack.ts`·`pvp.ts`·`combatTick.ts`·`combatRoundNotifier.ts`·`playerDeathNotice.ts`·`plugin.ts`·`assembleDeathSeams.ts`·`liveWorldWiring.ts`·`sessionFsm.ts`는 바꾸지 않는다. 근접 공격 와이어(`combat:attacked`·`combat:pvp*`)와 문구도 그대로다.
 - **상태 비저장**: `nextKickAt`은 저장하지 않는다. 다시 로그인하면 이어지고 재부팅하면 0이다. 원본과 달리 나가 있는 동안에도 줄어든다.
 

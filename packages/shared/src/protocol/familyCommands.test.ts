@@ -12,6 +12,7 @@ import {
   familyNewsCommandSchema,
   familyNewsWriteCommandSchema,
   familySayCommandSchema,
+  familyWarCommandSchema,
   familyWhoCommandSchema,
 } from './familyCommands.js'
 import { CHARACTER_NAME_MAX } from './payloads.js'
@@ -31,9 +32,10 @@ const CASES = [
   [familySayCommandSchema, { type: 'family:say', text: '안녕' }],
   [familyNewsCommandSchema, { type: 'family:news', action: 'read' }],
   [familyNewsWriteCommandSchema, { type: 'family:newsWrite', lines: ['모여라'] }],
+  [familyWarCommandSchema, { type: 'family:war', target: '낭인' }],
 ] as const
 
-it('묶음은 열둘 스키마를 빠짐없이 순서대로 싣는다', () => {
+it('묶음은 열셋 스키마를 빠짐없이 순서대로 싣는다', () => {
   expect(FAMILY_COMMAND_SCHEMAS).toEqual(CASES.map(([schema]) => schema))
 })
 

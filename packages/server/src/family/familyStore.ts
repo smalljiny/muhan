@@ -3,6 +3,7 @@ import type { CharacterRepository } from '../repo/characterRepository.js'
 import type { Family, FamilyRepository } from '../repo/familyRepository.js'
 import { createFamilyDirectory, type FamilyDirectory } from './familyDirectory.js'
 import { createFamilyTracker, type FamilyTracker } from './familyTracker.js'
+import { createFamilyWar, type FamilyWar } from './familyWar.js'
 
 /**
  * 패거리 저장소 계약(family-guild-membership 스펙 §3.1).
@@ -71,6 +72,7 @@ export interface FamilyStore extends FamilyStoreFamilies {
   ): Promise<readonly { readonly _id: string; readonly name: string }[]>
   readonly directory: FamilyDirectory
   readonly tracker: FamilyTracker
+  readonly war: FamilyWar
 }
 
 /** 부팅 조립 — 주기 갱신은 걸지 않는다. 시작과 멈춤은 `ws/familyUpkeep.ts`의 `startFamilyUpkeep`이 맡는다. */
@@ -114,6 +116,7 @@ export function createFamilyStore(
   return {
     directory,
     tracker,
+    war: createFamilyWar(directory, tracker),
     listFamilies: async () => {
       const listed = await families.listFamilies()
       directory.replace(listed)

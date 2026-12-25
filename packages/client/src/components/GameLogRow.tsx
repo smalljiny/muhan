@@ -53,6 +53,12 @@ const MULTILINE_EVENT_TYPES: ReadonlySet<ServerEvent['type']> = new Set([
   'character:title',
   'character:described',
 ])
+// 전 서버 공지는 한 줄이라 공백을 접는다. 패전 공지만 두 줄이다(describeSocialEvent).
+function isMultiline(event: ServerEvent): boolean {
+  if (event.type === 'chat:notice') return event.notice.kind === 'warLost'
+  return MULTILINE_EVENT_TYPES.has(event.type)
+}
+
 // 단계별 인라인 style도 렌더마다 새로 만들지 않게 미리 만든다.
 const HP_BAR_TIER_STYLE: Readonly<Record<HpBarTier, { readonly color: string }>> = {
   cyan: { color: HEALTH_TIER_COLOR.cyan },
@@ -77,7 +83,7 @@ export const GameLogRow = memo(function GameLogRow({
   const category = logCategoryOf(event, selfCharacterId)
   const tier = hpBarTierOf(event)
   const rowClass = `${styles.row} ${styles[category.tone]}`
-  const multiline = MULTILINE_EVENT_TYPES.has(event.type)
+  const multiline = isMultiline(event)
   const textClass = multiline ? `${styles.text} ${styles.multiline}` : styles.text
   return (
     <li

@@ -8,6 +8,9 @@
 // 패거리말·패거리공지(family-talk-news 스펙 §3.6·D8) — 원본은 command11.c:729-771과 post.c:287-347이다.
 // - 소속 판정(W1·N1)이 먼저라 빈 말과 잘못된 옵션도 보낸다. 로컬 거부는 본문 상한 초과뿐이다.
 // - 패거리말은 원문 본문이 필요해 해석 진입점이 동사 앞 원문을 넘긴다.
+//
+// 선전포고(family-war 스펙 §3.2) — 원본은 special1.c:178-256이다.
+// - 두목 판정(W1)이 대상 없음(W2)보다 먼저라 빈 대상도 보낸다. 로컬 거부는 이름 상한 초과뿐이다.
 
 import { FAMILY_TEXT, familyApproveCommandSchema, familySayCommandSchema } from 'shared/protocol'
 
@@ -25,6 +28,7 @@ const FAMILY_HANDLERS = [
   'family_member',
   'list_family',
   'family_news',
+  'call_war',
 ] as const
 export type FamilyHandler = (typeof FAMILY_HANDLERS)[number]
 
@@ -38,6 +42,7 @@ export const FAMILY_LOCAL_REJECT = {
   approve: FAMILY_TEXT.targetNotOnline,
   expel: FAMILY_TEXT.expelNoSuchUser,
   who: FAMILY_TEXT.targetNotOnline,
+  war: FAMILY_TEXT.warNoSuchFamily,
 } as const
 
 // 상한 판정용 필드 스키마 — 이름 상한의 단일 출처는 shared 와이어 스키마다.
@@ -65,6 +70,13 @@ function interpretNews({ args }: ParsedCommandLine): CommandLineInterpretation {
   if (first.word.startsWith('a')) return command({ type: 'family:news', action: 'write' })
   if (first.word.startsWith('d')) return command({ type: 'family:news', action: 'delete' })
   return command({ type: 'family:news', action: 'invalid' })
+}
+
+/** 선전포고 — 인자가 정확히 하나일 때만 그 패거리를 싣고, 아니면 빈 대상을 보낸다(special1.c:196). */
+function interpretWar({ args }: ParsedCommandLine): CommandLineInterpretation {
+  const target = args.length === 1 ? (args[0]?.word ?? '') : ''
+  if (isTooLong(target)) return reject(FAMILY_LOCAL_REJECT.war)
+  return command({ type: 'family:war', target })
 }
 
 /** 패거리말 — head는 동사 앞 원문(앞뒤 공백 제거)이다. 상한을 넘으면 자르지 않고 거부한다. */
@@ -98,5 +110,7 @@ export function interpretFamilyCommand(
       return command({ type: 'family:list' })
     case 'family_news':
       return interpretNews(parsed)
+    case 'call_war':
+      return interpretWar(parsed)
   }
 }

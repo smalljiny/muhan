@@ -141,6 +141,7 @@ export function buildGameCommandDeps(
       undefined, // 벽시계는 기본값
       board,
       wiring.familyStore?.directory,
+      wiring.familyStore?.war,
     ),
     inventory: wiring.inventoryDeps,
     flee: wiring.fleeDeps,

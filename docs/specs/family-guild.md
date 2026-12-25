@@ -1,6 +1,6 @@
-# 패거리 — 가입·허가·탈퇴·추방·조회, 패거리말·공지와 운영 명령 (family-guild)
+# 패거리 — 가입·허가·탈퇴·추방·조회, 패거리말·공지, 선전포고와 운영 명령 (family-guild)
 
-입력란 `패거리가입`·`가입허가`·`패거리탈퇴`·`패거리추방`·`패거리누구`·`패거리원`·`모든패거리`를 원본(`legacy/muhan/src/command11.c:494-867`, `command12.c:151-335`)의 판정 순서와 문구대로 처리하는 기준 문서(#37 토픽 4). `패거리말`·`]`(`command11.c:729-771`)과 `패거리공지`(`post.c:287-393`), 접속 때 보이는 패거리 공지(`player.c:234-241`)도 다룬다. 패거리를 만들고 두목을 정하는 운영 명령 `ops:family`, 접속 때 하는 소속 정리(`player.c:69-82`), 누구 목록의 패거리 이름(`command5.c:470-478`)도 다룬다.
+입력란 `패거리가입`·`가입허가`·`패거리탈퇴`·`패거리추방`·`패거리누구`·`패거리원`·`모든패거리`를 원본(`legacy/muhan/src/command11.c:494-867`, `command12.c:151-335`)의 판정 순서와 문구대로 처리하는 기준 문서(#37 토픽 4). `패거리말`·`]`(`command11.c:729-771`)과 `패거리공지`(`post.c:287-393`), 접속 때 보이는 패거리 공지(`player.c:234-241`), `선전포고`(`special1.c:178-256`)와 패거리 전쟁도 다룬다. 패거리를 만들고 두목을 정하는 운영 명령 `ops:family`, 접속 때 하는 소속 정리(`player.c:69-82`), 누구 목록의 패거리 이름(`command5.c:470-478`)도 다룬다.
 
 ## 개요
 
@@ -9,18 +9,20 @@
 | 원문 문구 `FAMILY_TEXT`, 상수, 이름 스키마 `familyNameSchema`(쓰기·와이어)·`storedFamilyNameSchema`(읽기) | `packages/shared/src/protocol/familyText.ts` |
 | 와이어 명령 묶음 `FAMILY_COMMAND_SCHEMAS` | `packages/shared/src/protocol/familyCommands.ts` |
 | 와이어 이벤트 묶음 `FAMILY_EVENT_SCHEMAS` | `packages/shared/src/protocol/familyEvents.ts` |
-| 전 서버 공지 kind `familyJoined`·`familyLeft` | `packages/shared/src/protocol/chatEvents.ts` |
+| 전 서버 공지 kind `familyJoined`·`familyLeft`·`warDeclared`·`warCancelled`·`warAccepted`·`warLost` | `packages/shared/src/protocol/chatEvents.ts` |
 | 컬렉션 `families`·`familyMembers`·`familyNews`의 저장소 `FamilyRepository` | `packages/server/src/repo/familyRepository.ts` |
-| 저장소 계약 `FamilyStore`(패거리 저장소 + 캐릭터 조회 + 표 캐시 + 소속 추적기) | `packages/server/src/family/familyStore.ts` |
+| 저장소 계약 `FamilyStore`(패거리 저장소 + 캐릭터 조회 + 표 캐시 + 소속 추적기 + 전쟁 상태) | `packages/server/src/family/familyStore.ts` |
 | 표 캐시 `FamilyDirectory` | `packages/server/src/family/familyDirectory.ts` |
 | 소속 추적기 `FamilyTracker`(소속 판, 미확인 표시) | `packages/server/src/family/familyTracker.ts` |
+| 전쟁 상태 `FamilyWar`, 선전포고 판정 `findWarTarget`·`judgeWar` | `packages/server/src/family/familyWar.ts`·`familyWarRules.ts` |
+| 전쟁 중의 죽음 `isWarDeath`, 패전 `settleWarDefeat` | `packages/server/src/ws/familyWarDeath.ts` |
 | 소속 주기 점검 `createFamilySweep` | `packages/server/src/ws/familySweep.ts` |
 | 표 캐시와 점검의 부팅 조립 `startFamilyUpkeep` | `packages/server/src/ws/familyUpkeep.ts` |
 | 순수 판정 `judge*`, 금액 계산 `settleSubsidy`·`settleLeaveFee` | `packages/server/src/family/familyRules.ts` |
 | 보내는 이름 `toShownFamilyName`·`toShownBossName` | `packages/server/src/family/familyName.ts` |
 | 패거리말·공지 판정 `judgeFamilySay`·`judgeNews`·`judgeNewsWrite`, 송출 정규화 `toNewsView` | `packages/server/src/family/familyTalkNewsRules.ts` |
 | 소속 정리 판정 `reconcileFamily`·`familyStanding` | `packages/server/src/family/familyReconcile.ts` |
-| 핸들러 | `packages/server/src/ws/handlers/familyJoin.ts`·`familyLeave.ts`·`familyInfo.ts`·`familyTalk.ts`·`familyNews.ts` |
+| 핸들러 | `packages/server/src/ws/handlers/familyJoin.ts`·`familyLeave.ts`·`familyInfo.ts`·`familyTalk.ts`·`familyNews.ts`·`familyWar.ts` |
 | 정리와 거울 갱신 `reconcileActor`, 레인 실행과 송신 `submitFamily` | 같은 폴더의 `familyActor.ts`·`familyCommand.ts` |
 | 의존 조립 `assembleFamilyDeps`, 등록 `registerFamilyHandlers` | `packages/server/src/ws/familyDeps.ts`·`familyRegistration.ts` |
 | 접속 정리와 접속 공지 `withFamilyEntry` | `packages/server/src/ws/familyEntryWiring.ts` |
@@ -133,6 +135,26 @@ J3, W4·W5, M2, F1의 목록은 클라이언트가 로그 안의 표로 그린�
 
 패거리원이면 누구나 쓰고, 지우기만 두목이 한다. 쓴 사람과 시각은 남지 않는다.
 
+### 선전포고 — `call_war`(special1.c:178-256)
+
+명령 하나가 상태에 따라 선포, 취소, 수락을 겸한다. 위에서부터 처음 맞는 줄을 따른다. 번호는 위 표들의 W와 별개다.
+
+| # | 판정 | 결과 |
+|---|---|---|
+| W1 | 두목이 아님 | 당신은 선전 포고할 권리가 없습니다. |
+| W2 | 대상이 빔 | 어느 패거리와 전쟁을 하시려고요? |
+| W3 | 그런 이름의 패거리가 없음 | 그런 패거리는 없습니다. |
+| W4 | 그 패거리의 두목이 접속해 있지 않음. 투명한지는 보지 않는다 | 상대편의 두목인 `<두목>`님이 이용중이 아닙니다. 해체한 패거리면 두목이 `*해체*`다 |
+| W5 | 자기 패거리 | 자기 자신들과 싸우시려고요? |
+| W6 | 이미 전쟁 중 | 벌써 전쟁중입니다. |
+| W7 | 선포도 전쟁도 없음 | 선포. 공지 `### <내 패거리> 패거리가 <상대>에게 선전포고를 합니다.` |
+| W8 | 내가 건 선포가 있음(대상이 누구든) | 취소. 공지 `### <내 패거리> 패거리에서 선전포고를 취소합니다.` |
+| W9 | 받은 선포가 있고 대상이 건 패거리 | 전쟁이 시작된다. 공지 `### <내 패거리> 패거리에서 선전포고를 받아들였습니다.` |
+| W10 | 받은 선포가 있고 대상이 다른 패거리 | 다른 패거리에서 전쟁을 신청해두고 있습니다. |
+| W11 | 다른 두 패거리 사이의 선포가 있음 | 다른 패거리에서 먼저 전쟁을 준비중입니다. |
+
+선포는 접속한 모두가 받는다(`broadcast_all`). 취소와 수락은 잡담듣기를 끈 사람이 받지 않는다(`broadcast`).
+
 ## 저장
 
 ```text
@@ -162,7 +184,7 @@ familyNews    { _id: int(1..15) 패거리 번호, lines: string[], updatedAt: Da
 - 읽기마다 새 `AbortSignal.timeout`을 드라이버에 넘긴다. 드라이버의 `timeoutMS`는 폐기된 옵션이라 걸어도 끊기지 않는다.
 - 드라이버는 이 신호를 커서의 첫 명령에만 넘기고 다음 묶음을 받는 `getMore`에는 넘기지 않는다. 그래서 소속 행을 여럿 읽는 `listMembershipsOf`와 `findMembershipsIn`은 묶음 크기를 10,000건(`SINGLE_BATCH_SIZE`)으로 늘려 한 번의 응답으로 끝낸다. `listFamilies`는 많아야 15건이라 기본 묶음(101건)으로 충분하다. 결과가 10,000건을 넘으면 다음 묶음에는 제한이 없다. 목록을 읽는 메서드를 더할 때도 한 묶음으로 끝나는지 본다.
 
-**표 캐시** `FamilyDirectory`는 누구 목록이 이름을 동기로 읽는 데와 주기 점검이 해체된 번호를 고르는 데 쓴다. 부팅 때와 60초마다, 그리고 패거리 명령이나 소속 정리가 `families`를 읽을 때 갱신한다. 표가 낡았어도 점검은 DB를 다시 읽어 판단한다. 명령의 판정은 캐시를 쓰지 않고 매번 DB를 읽는다. 갱신 간격(`REFRESH_INTERVAL_MS`)은 읽기 제한보다 길어 주기 갱신끼리 겹치지 않는다. 테스트가 이 관계를 지킨다.
+**표 캐시** `FamilyDirectory`는 누구 목록이 이름을 동기로 읽는 데와 주기 점검이 해체된 번호를 고르는 데, 전쟁 상태가 두 패거리의 문서와 두목을 동기로 확인하는 데 쓴다. 부팅 때와 60초마다, 그리고 패거리 명령이나 소속 정리가 `families`를 읽을 때 갱신한다. 표가 낡았어도 점검은 DB를 다시 읽어 판단한다. 명령의 판정은 캐시를 쓰지 않고 매번 DB를 읽는다. 전쟁 상태만 캐시로 본다. 갱신 간격(`REFRESH_INTERVAL_MS`)은 읽기 제한보다 길어 주기 갱신끼리 겹치지 않는다. 테스트가 이 관계를 지킨다.
 
 **명부 읽기** — `패거리원` 조회와 추방의 이름 찾기는 인원과 무관하게 소속 행을 한 번, 캐릭터를 많아야 한 번 읽는다. 캐릭터는 `CharacterRepository.findActiveRosterEntries`가 `_id`·`name`·`class`만 일괄로 읽고, 저장소 묶음이 소속 행의 순서(가입 순서)로 맞춘다. 삭제됐거나 없는 캐릭터는 뺀다. 검증하는 것도 이 세 필드뿐이라, 다른 필드가 손상된 문서는 명부와 추방을 막지 않는다. 이름이나 직업이 손상된 패거리원이 있으면 둘 다 실패한다.
 
@@ -209,6 +231,17 @@ familyNews    { _id: int(1..15) 패거리 번호, lines: string[], updatedAt: Da
 - 포기한 점검은 응답이 뒤늦게 와도 거울, 미확인 표시, 소속 행을 바꾸지 않고 새 점검을 막지도 않는다. 읽기가 뒤늦게 실패하면 그 오류는 기록한다. 포기한 뒤에 이어지는 읽기는 많아야 둘(소속 행, 패거리 문서)이고 저마다 30초 안에 끝난다.
 - 이미 보낸 DB 쓰기는 되돌리거나 취소하지 않는다. 행 삭제를 보낸 뒤에 포기됐으면 그 삭제는 반영될 수 있다.
 
+## 전쟁
+
+서버에 전쟁은 하나뿐이다. 상태는 없음, 선포(건 패거리, 받은 패거리), 전쟁(받아들인 패거리, 건 패거리) 가운데 하나이고 `FamilyStore`의 `war`가 메모리에만 갖는다. 서버를 다시 켜면 사라진다.
+
+- **읽을 때의 확인**: 상태를 읽을 때마다 표 캐시에서 두 패거리의 문서를 본다. 한쪽이라도 없거나 해체됐거나 `createdAt`이 다르면 상태를 없음으로 되돌린다. 이렇게 끝난 전쟁은 공지하지 않는다.
+- **공격**: 전쟁 중인 두 패거리원 사이의 근접 공격, 근접 기술, 공격 주문(물건으로 쓰는 것 포함)은 선악 검사를 건너뛴다. 안전지대와 레벨 보호는 그대로다([`combat.md`](combat.md)).
+- **미확인**: 때리는 사람과 맞는 사람 가운데 한쪽이라도 소속이 미확인이면 전쟁 상대로 보지 않는다(`atWarFor`). 접속하지 않은 동안 추방된 사람이 옛 패거리원으로 보여 공격받거나 공격하지 않게 한다.
+- **죽음**: 전쟁 상대에게 죽으면 숙련과 장비를 잃지 않는다. 두 사람의 패거리는 그때의 거울에서 읽고, 미확인인지는 보지 않는다. 잘못 떨어뜨린 장비는 돌려줄 수 없어 지키는 쪽을 고른다. 몬스터, 독, 낙상으로 죽거나 제삼 패거리원에게 죽으면 평소와 같다.
+- **패전**: 전쟁 중인 패거리의 두목이 죽으면 원인과 장소에 관계없이 전쟁이 끝난다. 죽음 공지 바로 뒤에 `### [<패거리>] 패거리의 문주가 죽었습니다.`와 `### [<패거리>] 패거리는 전쟁에서 패했습니다.` 두 줄이 모두에게 간다. 선포만 있는 동안에는 두목이 죽어도 그대로다. 장비와 숙련의 판정이 먼저라, 두목이 전쟁 상대에게 죽은 그 죽음에도 손실이 없다.
+- **누구 목록**: 전쟁 중이면 사람 수 다음 줄에 `<받아들인 패거리> 패거리와 <건 패거리> 패거리가 전쟁중입니다.`가 나온다([`info-commands.md`](info-commands.md)).
+
 ## 서버 흐름
 
 `family:say`를 뺀 모든 명령은 직렬 레인(진행 1, 대기 4)에서 돈다. 레인은 두 단계다.
@@ -238,10 +271,12 @@ familyNews    { _id: int(1..15) 패거리 번호, lines: string[], updatedAt: Da
 | `family:news{action}` | 정리 → N1 → `write`면 `family:composing{step:'news'}` / `delete`면 N3 → 지우기 → `newsDeleted` / `invalid`면 N5 / `read`면 `family:newsShown` 또는 N7 |
 | `family:newsWrite{lines}` | 정리 → N1 → 줄이 없으면 저장하지 않고 `newsWritten` → 덧붙이기 → 상한을 넘으면 `newsFull` 거부, 아니면 `newsWritten` |
 
+| `family:war{target}` | 정리 → 패거리 표 읽기 → 행위자를 다시 조회 → W1~W11 → 상태 변경 → 공지. 표를 읽은 뒤로는 한 동기 구간이다. 사람 레인만 거친다 |
+
 - **다시 판정과 되돌리기**: 허가와 탈퇴는 소속 행을 먼저 쓴 뒤 한 동기 구간에서 접속 상태와 소지금을 다시 본다. 어긋나면 행을 원래 시각으로 되돌리고 거부한다. 능력치 이벤트는 상태를 바꾸기 전에 만들고, 만들지 못하면 행을 되돌리고 오류로 끝낸다. 등록을 시작한 뒤에는 되돌리지 않는다. 되돌리지 못하면 원래 행을 오류 로그에 남긴다.
 - **허가의 다시 읽기**: 행을 올린 뒤 소속 판이 바뀌지 않을 때까지 최대 5번 읽는다. 패거리가 없거나 해체됐으면 올린 행을 지우고, 대상이 그 사이 탈퇴했으면 행을 더 건드리지 않고, A4 문구로 거부한다. 이때 금화는 옮기지 않는다. 읽기가 실패하거나 판이 계속 바뀌면 신청으로 되돌리고 오류로 끝낸다. 금액은 다시 읽은 패거리 문서의 가입보조금으로 정한다. 다시 읽은 뒤에 해체가 시작되면 허가가 먼저 끝난 것으로 보고, 거울은 점검이 끈다.
 - **알림 순서**: 허가는 두목 → 전 서버 → 대상, 추방은 두목 → 대상이다. 금화가 바뀐 사람에게는 `character:stats`를 덧붙인다.
-- **공지**: 가입·탈퇴는 `chat:notice{familyJoined | familyLeft}`로 본인과 잡담듣기 거부자를 포함한 전원에게 간다(원본 `broadcast_all`).
+- **공지**: 가입·탈퇴는 `chat:notice{familyJoined | familyLeft}`로 본인과 잡담듣기 거부자를 포함한 전원에게 간다(원본 `broadcast_all`). 전쟁의 공지 넷은 위 「선전포고」와 「전쟁」을 따르고, 취소와 수락을 친 본인은 잡담듣기를 꺼도 받는다.
 - **저장**: 바뀐 캐릭터를 dirty로 마킹한다. 허가는 두 사람을 모두 등록한 뒤 금화를 받는 쪽을 먼저, 두목을 뒤에 마킹한다([`save-policy.md`](save-policy.md)).
 - **패거리말은 동기다.** 레인과 DB를 쓰지 않아 대화가 두목의 허가·추방을 밀어내지 않는다. 접속 중인 사람의 추방·탈퇴는 거울을 바로 끄므로 그 뒤의 말은 가지 않는다. 새로 접속한 사람은 소속 정리가 성공할 때까지 하지도 듣지도 못한다. 한 명의 송신이 실패해도 다음 사람에게 보낸다.
 - **공지 쓰기**는 시작했을 때의 판정을 믿지 않고 확정 때 N1을 다시 본다. 쓰는 사이 추방됐으면 거부한다. 저장소 오류 로그에 공지 본문을 싣지 않는다.
@@ -265,6 +300,7 @@ family:list       { id? }
 family:say        { text: string(0..CHAT_TEXT_MAX), id? }                // 빈 문자열 허용 — W1·W2가 W3보다 먼저다
 family:news       { action: 'read' | 'write' | 'delete' | 'invalid', id? }  // invalid 허용 — N1이 N5보다 먼저다
 family:newsWrite  { lines: newsLine[0..40], id? }
+family:war        { target: string(0..40), id? }     // 빈 문자열 허용 — W1이 W2보다 먼저다
 
 family:composing  { step: 'join', families: { name, boss: string | null, bossOnline }[] } | { step: 'leave' }
                     | { step: 'news' }
@@ -280,14 +316,15 @@ family:listing    { view: { kind: 'online', family, status, people: { name, appl
 family:said       { speakerCharacterId, speakerName, text: string(1..CHAT_TEXT_MAX) }
 family:newsShown  { lines: newsLine[1..100] }
 chat:notice       familyJoined { name, family } · familyLeft { name, family }
-info:result who   players[].familyName: string | null
+                    · warDeclared { family, target } · warCancelled { family } · warAccepted { family } · warLost { family }
+info:result who   players[].familyName: string | null, war?: { first, second }   // 전쟁이 없으면 키가 없다
 ```
 
 `boss`가 `null`이면 해체한 패거리다. `status`는 `'member' | 'applicant'`다. 결과·통지는 상태 이벤트라 `correlationId`를 싣지 않고 거부만 요청 `id`를 돌려준다. `newsLine`은 빈 줄을 허용하고 79바이트 이하이며 본문 금지 문자가 없다. `family:composing`·`family:result`·`family:listing`·`family:newsShown`은 앞선 일시 오류를 지우고 `family:notice`·`family:said`는 지우지 않는다. `family:said`는 스트림 채널 `family`(라벨 `패거리말`)이고 나머지는 모두 `game`이다([`social-chat-ui.md`](social-chat-ui.md)). 여섯 이벤트 모두 로그의 전투 탭에 보이지 않는다.
 
 ## 입력란과 대화 단계
 
-동사별 명령은 [`command-line-verbs.md`](command-line-verbs.md) §동사별 매핑에 있다. 인자 없는 `가입허가`·`패거리추방`도 서버로 보내 원본 판정 순서를 지킨다. 빈 `패거리말`과 잘못된 `패거리공지` 옵션도 소속 판정이 먼저라 서버로 보낸다. 로컬 거부는 둘뿐이다. 이름 상한 40자를 넘는 대상은 `가입허가`·`패거리누구`가 A3 문구, `패거리추방`이 X4 문구를 쓰고, `CHAT_TEXT_MAX`를 넘는 말은 "너무 깁니다."를 쓴다.
+동사별 명령은 [`command-line-verbs.md`](command-line-verbs.md) §동사별 매핑에 있다. 인자 없는 `가입허가`·`패거리추방`·`선전포고`도 서버로 보내 원본 판정 순서를 지킨다. `선전포고`는 인자가 둘 이상이어도 빈 대상을 보낸다. 빈 `패거리말`과 잘못된 `패거리공지` 옵션도 소속 판정이 먼저라 서버로 보낸다. 로컬 거부는 둘뿐이다. 이름 상한 40자를 넘는 대상은 `가입허가`·`패거리누구`가 A3 문구, `패거리추방`이 X4 문구, `선전포고`가 `그런 패거리는 없습니다.`를 쓰고, `CHAT_TEXT_MAX`를 넘는 말은 "너무 깁니다."를 쓴다.
 
 composer `family` 갈래는 `family:composing`을 받아 시작한다.
 
@@ -345,7 +382,7 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 | 소속 저장 | 캐릭터 플래그와 명부 파일 | 소속 문서가 기준이고 캐릭터 `family`는 거울 |
 | 접속하지 않은 사람의 추방 | 플레이어 파일을 읽고 고쳐 저장 | 소속 행만 지운다. 거울은 다음 접속 때 꺼진다 |
 | 해체·두목 교체 반영 | 재부팅이나 재접속 | 해체는 60초 주기의 점검, 다음 패거리 명령, 접속 가운데 먼저 오는 때. 새 두목의 거울은 다음 패거리 명령이나 접속 |
-| 접속 정리 시점 | 접속 처리 안 | 배치 뒤 비동기. 끝날 때까지 패거리말은 막고, 이동·PvP·누구 목록은 옛 거울로 판정할 수 있다. 정리가 저장소 오류로 실패하면 60초 주기의 점검이 다시 한다 |
+| 접속 정리 시점 | 접속 처리 안 | 배치 뒤 비동기. 끝날 때까지 패거리말과 전쟁 중의 공격 허용은 막고, 이동·누구 목록과 그 밖의 PvP 판정은 옛 거울로 할 수 있다. 정리가 저장소 오류로 실패하면 60초 주기의 점검이 다시 한다 |
 | 신청할 이름 | 완전히 같은 이름만 | 없으면 금지 문자를 지운 이름이 같은 첫 패거리까지 찾는다 |
 | 신청 중 두목 이탈 | null 역참조로 서버가 죽는다 | J5로 거부한다 |
 | 가입·탈퇴 대화의 판정 위치 | 서버가 단계마다 | 이름 단계는 클라이언트가 목록으로 먼저, 서버가 확정 때 다시. 탈퇴 확인에 `예`가 아닌 답은 늘 L5다 |
@@ -361,6 +398,10 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 | 공지 저장 시점 | 줄마다 파일에 바로 붙는다 | `.`을 칠 때 한 번에 붙인다. 그 전에 끊기면 쓰던 줄이 사라진다 |
 | 공지 줄 수 | 상한 없음 | 한 번에 40줄, 모두 100줄. 넘치면 `패거리 공지가 가득 찼습니다. 두목이 지워야 더 쓸 수 있습니다.`로 거부한다 |
 | 긴 공지 | 19줄마다 멈춘다 | 한 번에 보인다 |
+| 전쟁이 끝나는 길 | 두목의 죽음과 재부팅 | 해체해도 끝난다. 원본의 해체는 재부팅을 거쳤다 |
+| 선전포고의 취소와 수락 | 친 본인도 잡담듣기를 끄면 아무 답을 받지 못한다 | 친 본인은 늘 공지를 받는다 |
+| 가입 신청자의 전쟁 | 신청 중에도 번호가 있어 전쟁 상대에게 죽으면 장비를 지킨다 | 패거리원만 전쟁의 당사자다 |
+| 선전포고의 대상 이름 | 완전히 같은 이름만 | 없으면 금지 문자를 지우고 영문 대소문자를 무시해 같은 첫 패거리(번호 순). 입력란이 영문을 소문자로 바꾼다 |
 | 해체한 패거리의 공지 | 파일이 남아 번호를 다시 쓴 패거리가 물려받는다 | 해체할 때 지운다 |
 
 ## 알려진 한계
@@ -369,7 +410,11 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 - 해체된 행의 삭제를 이미 보냈는데 연결을 기다리거나 DB가 늦어 5분 넘게 반영되지 않은 사이 번호를 다시 쓰면, 그 사람이 새 패거리에 만든 행이 지워질 수 있다. 읽기는 30초에 끊기므로 늦은 읽기만으로는 생기지 않는다.
 - 패거리 문서 읽기가 늦게 돌아오면 표 캐시에 옛 문서를 넣을 수 있다. 읽기 제한 때문에 늦어도 30초 안이고, 점검을 포기하기 직전이나 직후에 시작한 읽기도 같다. 누구 목록의 이름이 다음 표 갱신까지(60초 이내) 옛 이름으로 보일 수 있다. 정리는 DB를 다시 읽으므로 거울은 틀어지지 않는다.
 - 패거리 쓰기에는 시간 제한이 없다. 응답이 오지 않으면 그동안 연결을 하나씩 잡는다. 해체된 행의 삭제가 끝없이 응답하지 않으면 포기한 점검마다 하나씩 남는다. 포기가 되풀이해 기록되면 DB를 확인한다.
-- 접속 직후 소속 정리가 끝날 때까지 이동·PvP·귀환·누구 목록은 저장된 거울을 본다. 패거리말만 막는다.
+- 접속 직후 소속 정리가 끝날 때까지 이동·PvP·귀환·누구 목록은 저장된 거울을 본다. 패거리말과 전쟁 중의 공격 허용만 막는다. 그래서 정당한 패거리원도 그동안은 전쟁 상대를 선악 검사 없이 치지 못한다.
+- 선포한 두목이 거두지 않고 떠나면 서버를 다시 켜거나 두 패거리 가운데 하나가 해체될 때까지 다른 패거리가 선포하지 못한다. 시간이 지나도 끝나지 않고, 운영자가 끝내는 명령도 없다. 원본과 같다.
+- 선포와 취소를 되풀이하는 데 제한이 없다. 접속마다 걸리는 명령 수 제한까지 모두에게 공지를 보낼 수 있다. 침묵당한 두목도 쓸 수 있다. 원본과 같다.
+- 운영자가 두목을 바꾸거나 패거리를 해체하면 전쟁은 표 캐시를 따라 많아야 60초 늦게 안다. 그 사이 옛 두목이 죽으면 전쟁이 끝난다.
+- 새 패거리를 만들기 전에 시작한 느린 표 갱신이 그 패거리의 선포 뒤에 끝나면, 표에 그 패거리가 잠깐 없어 전쟁 상태가 공지 없이 사라질 수 있다. 읽기 하나(30초 이내)에 만들기부터 선포까지 들어와야 생긴다.
 - 한 사람은 패거리 레인에서 한 자리만 차지하지만, 같은 패거리의 다섯 명이 함께 명령을 연달아 보내면 두목의 허가·추방이 레인이 찼다는 거부를 받을 수 있다.
 - 추방의 행 삭제가 DB에서 끝났으나 서버가 응답을 받기 전에 정리가 끝나면 거울이 잠깐 켜질 수 있다. 추방 흐름이 응답을 받는 즉시 끈다. 응답이 오류면 다음 패거리 명령이나 점검이 끈다.
 - 탈퇴 중 소속 행을 지운 뒤 서버가 죽거나(정상 종료라도 그 명령이 5초 안에 끝나지 않으면 같다), 삭제가 반영됐는데 응답이 오류거나, 되돌리기가 실패하면 탈퇴비를 내지 않고 나간다. 허가도 신청 행을 올린 뒤 같은 일이 생기면 가입보조금 없이 패거리원이 된다.
@@ -385,7 +430,7 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 
 ## 범위 밖
 
-- 선전포고와 전쟁 효과(PvP 선악 검사 생략, 장비 낙하 면제, 두목 사망 패전) — 후속 `family-war`. `checkWar`는 지금 늘 전쟁이 없다고 답한다([`combat.md`](combat.md)).
+- 선포를 시간으로 끝내기, 휴전, 항복, 둘 이상의 전쟁, 전쟁의 기록과 보상, 운영자가 전쟁을 끝내는 명령, 전쟁 상대의 화면 표시와 버튼.
 - 초대(`invite`)와 개인 집. 초대는 패거리도 결혼도 보지 않고 집 번호만 본다. [`private-house.md`](private-house.md)가 다룬다.
 - 공지의 작성자·시각 표시, 한 줄 고치기, 새 공지 실시간 알림, 운영 CLI의 공지 보기·지우기, 패거리말 기록과 접속하지 않은 사람에게 전달.
 - 접속 때의 서버 소식(`log/news`)과 원본 공지 파일 변환. 저장소에 `family_news_*` 파일이 없다.
@@ -444,7 +489,7 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 | 캐릭터 스키마: 바꾸지 않는다. 신청은 소속 행의 `status`, 두목은 계산값이다 | 신청과 두목을 읽는 곳은 패거리 명령뿐이다 |
 | 소속의 기준: `familyMembers`이고 캐릭터 `family`는 접속 중인 캐릭터에만 고치는 거울이다 | 다른 프로세스가 캐릭터 문서를 쓰면 서버의 `$set` flush가 되돌린다([`save-policy.md`](save-policy.md)). 소속 행은 캐시하지 않아 경쟁이 없다 |
 | 두목 판정: 이름 완전 일치로 매번 계산하고 패거리원이어야 한다 | 원본과 같다. 이름은 재사용되지 않는다 |
-| 표 캐시: 누구 목록 이름과 주기 점검의 해체 확인에만 쓰고 60초마다 갱신한다 | 운영 CLI는 다른 프로세스라 알릴 길이 없다. 원본은 재부팅해야 반영됐다 |
+| 표 캐시: 누구 목록 이름, 주기 점검의 해체 확인, 전쟁 상태의 확인에만 쓰고 60초마다 갱신한다 | 운영 CLI는 다른 프로세스라 알릴 길이 없다. 원본은 재부팅해야 반영됐다 |
 | 번호: 1~15, 0은 무소속 | 귀환 방과 게시판이 번호에 묶여 있다 |
 | 해체: 문서를 남기고 소속 행을 지운다 | 원본 목록이 해체한 패거리도 보이고 센다 |
 | 금액: 보조금과 탈퇴비는 원본 그대로이고 게임 안 상한이 없다. CLI의 0~10000은 입력 실수 방지다 | 원본 표의 값 × 10,000과 × 20,000이다 |
@@ -495,6 +540,12 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 | 소속 경합 안내: 명령에 이름 대신 자리 이름을 적는다 (#404) | 숨은 문자, 역슬래시, 셸이 읽는 문자를 한 번에 피한다. 이름에 맞춰 따옴표를 붙이면 셸마다 규칙이 다르다 |
 | 이름 자리의 접속 문자열: 가려서 되비추지 않고 거부한다 (#404) | 이름일 수 없는 값이고 연결할 까닭이 없다 |
 | 이름을 싣는 이벤트의 스키마: 느슨하게 하지 않는다 (#304) | 클라이언트가 보이지 않는 문자를 그대로 그리지 않게 하는 경계다 |
+| 전쟁의 저장: 메모리에만 둔다 | 원본도 전역 변수다. 서버를 다시 켜면 전쟁이 끝나는 것이 원본의 동작이다 |
+| 전쟁이 끝나는 길: 두목의 죽음, 해체, 서버 재시작 | 원본의 해체는 재부팅을 거쳐 전쟁도 함께 사라졌다. 포트는 서버를 끄지 않고 해체하므로 따로 끝낸다 |
+| 선전포고의 취소와 수락: 친 본인은 잡담듣기를 꺼도 공지를 받는다 | 원본은 아무 답도 없어 명령이 먹었는지 알 수 없다 |
+| 전쟁의 당사자: 패거리원만이다. 가입 신청자는 아니다 | 거울에는 신청이 없다. 원본도 공격 판정은 가입한 사람만 본다 |
+| 패전의 두목 판정: 표 캐시로 본다 | 죽음 처리는 동기다. 운영자가 두목을 바꾸면 많아야 60초 늦게 따른다 |
+| 누구 목록의 `war`: 선택 키다 | 전쟁이 없는 것이 보통이다 |
 
 ## 테스트
 
@@ -505,6 +556,7 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 - 핸들러: `ws/handlers/familyInfo.test.ts`·`familyJoin.test.ts`·`familyJoin.approve.test.ts`·`familyJoin.race.test.ts`(허가·탈퇴 경쟁)·`familyCommand.lanes.test.ts`(두 레인)·`familyLeave.test.ts`·`familyLeave.expel.test.ts`·`family.caseTwins.test.ts`(대소문자만 다른 이름)·`familyTalk.test.ts`·`familyNews.test.ts`
 - 조립·접속: `ws/familyDeps.test.ts`·`familyEntryWiring.test.ts`·`familyEntryWiring.news.test.ts`·`familyEntryWiring.tokens.test.ts`(접속 표시가 남지 않음)·`router.family.test.ts`
 - 실 Mongo 경쟁과 실소켓: `ws/familyLane.integration.test.ts`·`familyLiveWorld.integration.test.ts`·`familyExpelLiveWorld.integration.test.ts`·`familyTalkNewsLiveWorld.integration.test.ts`
+- 전쟁: `family/familyWar.test.ts`·`familyWarRules.test.ts`, `ws/handlers/familyWar.test.ts`·`familyWar.property.test.ts`(원본 참조 모형과 대조), `ws/familyWarAttack.test.ts`(네 가지 공격과 미확인)·`familyWarDeath.test.ts`(장비, 숙련, 패전)·`familyWarLiveWorld.integration.test.ts`(실소켓), `ws/handlers/infoCommand.whoWar.test.ts`
 - 운영 CLI: `ops/familyCli.test.ts`·`familyCli.create.test.ts`·`familyCli.reuse.test.ts`(5분 대기)·`familyCli.order.test.ts`(확인 순서·인덱스·연결 닫기)·`familyCli.names.test.ts`(이름을 찍는 모든 자리)·`opsNames.test.ts`(숨은 문자)·`opsOutput.test.ts`
-- 와이어: `protocol/familyText.test.ts`·`familyCommands.test.ts`·`familyEvents.test.ts`·`familyWire.test.ts`·`familyTalkNews.test.ts`·`chatNotice.family.test.ts`
-- 클라이언트: `interpretFamilyCommand.test.ts`·`.property.test.ts`, `interpretFamilyTalkNews.test.ts`·`.property.test.ts`, `composerFamily.test.ts`·`composerFamilyNews.test.ts`, `describeFamilyEvent.test.ts`·`describeFamilyEvent.news.test.ts`, `streamChannel.family.test.ts`, `describeSocialEvent.family.test.ts`, `describeWhoEvent.family.test.ts`, `peopleTable.test.ts`, `GameLog.family.test.tsx`, `e2e/family.spec.ts`, `e2e/peopleTables.spec.ts`
+- 와이어: `protocol/familyText.test.ts`·`familyCommands.test.ts`·`familyEvents.test.ts`·`familyWire.test.ts`·`familyTalkNews.test.ts`·`chatNotice.family.test.ts`·`familyWar.test.ts`
+- 클라이언트: `interpretFamilyCommand.test.ts`·`.property.test.ts`, `interpretFamilyTalkNews.test.ts`·`.property.test.ts`, `interpretFamilyWar.test.ts`, `describeSocialEvent.war.test.ts`·`describeWhoEvent.war.test.ts`·`GameLog.war.test.tsx`, `composerFamily.test.ts`·`composerFamilyNews.test.ts`, `describeFamilyEvent.test.ts`·`describeFamilyEvent.news.test.ts`, `streamChannel.family.test.ts`, `describeSocialEvent.family.test.ts`, `describeWhoEvent.family.test.ts`, `peopleTable.test.ts`, `GameLog.family.test.tsx`, `e2e/family.spec.ts`, `e2e/peopleTables.spec.ts`

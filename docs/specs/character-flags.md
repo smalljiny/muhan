@@ -110,7 +110,7 @@ raw `flags` hex 필드를 두지 않는 규약대로, 성격 플래그도 플래
 | 소비처 | 읽는 비트 | 동작 |
 |---|---|---|
 | `combat/aggro.ts` `selectAggroTarget` | PHIDDN(1)·PDMINV(10) | 은신·DM투명 대상을 선공 후보에서 제외한다(같은 함수가 읽는 PINVIS는 `projectBuffFlags` 소유) |
-| `combat/pvp.ts` `checkPvpGate` | PCHAOS(28)·PFAMIL(55) | 근접 공격과 공격 주문의 사람 대상 경로가 부른다(주문은 `SPELL_PVP_RULES` 규칙표, `level < 128` 조건 없음 — [combat.md](combat.md)). 공격자 PCHAOS·대상 PCHAOS는 선악 동의이고(`level < 128 ∧ ¬RSUVIV`일 때 한쪽이라도 PCHAOS가 아니면 거부), 양쪽 PFAMIL은 `checkWar` 결과가 선악 검사 적용 여부를 정한다. `check_war`는 전쟁 미이식이라 항상 true(`checkWar(a, b, atWar = 0)`)이고 `InitiateContext.checkWarResult` 기본값도 true다. 패거리 번호는 `family?.id ?? 0`이다([combat.md](combat.md) §개시 게이트) |
+| `combat/pvp.ts` `checkPvpGate` | PCHAOS(28)·PFAMIL(55) | 근접 공격과 공격 주문의 사람 대상 경로가 부른다(주문은 `SPELL_PVP_RULES` 규칙표, `level < 128` 조건 없음 — [combat.md](combat.md)). 공격자 PCHAOS·대상 PCHAOS는 선악 동의이고(`level < 128 ∧ ¬RSUVIV`일 때 한쪽이라도 PCHAOS가 아니면 거부), 양쪽 PFAMIL은 `checkWar` 결과가 선악 검사 적용 여부를 정한다. `checkWar(a, b, atWar = 0)`는 두 패거리가 서로 전쟁 중일 때만 false이고 `InitiateContext.checkWarResult` 기본값은 true다. 패거리 번호는 `family?.id ?? 0`이다([combat.md](combat.md) §개시 게이트) |
 | `world/presence.ts` | PHIDDN·PDMINV | `announce` 억제 판정과 숨은 주체 등장·종료 이벤트 미전송 판정 |
 | `world/roomView.ts` | PHIDDN | 방 점유자 목록에서 숨은 사람을 뺀다(본인 목록은 유지) |
 | `world/moveGates.ts` `familyGate` | PFAMIL(55) | 패거리 방(`RFAMIL`) 이동 게이트(18)의 입력. PFAMIL이 없으면 막는다(class 면제 없음). 가입 여부만 보며 `world/tryMove.ts`가 합성 flags를 그대로 넘긴다 |

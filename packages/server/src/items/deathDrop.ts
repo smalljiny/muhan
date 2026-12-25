@@ -9,7 +9,7 @@ import { F_ISSET, F_SET, OCURSE, OPERM2, OTEMPP } from '../world/hexFlags.js'
  * 플레이어 사망 장비 낙하 규칙 — 오라클 `die()` PLAYER 분기의 장비 단계(`creature.c:471-497`, 스펙 §3.1).
  *
  * 순수 함수 묶음이다 — 입력 소지품·문서를 변형하지 않고 새 배열·객체만 만든다.
- * 오라클 `check_war`(`creature.c:472`)는 패거리 전쟁 미이식이라 항상 참으로 본다(스펙 D4).
+ * 오라클 `check_war`(`creature.c:472`)의 판정은 호출자가 대련장과 함께 `survivalRoom`에 담아 넘긴다.
  * 소비처는 이 모듈 경로로 직접 import한다.
  */
 
@@ -46,7 +46,7 @@ function wornBySlot(inventory: readonly OwnedObject[]): (OwnedObject & { slot: n
 /**
  * @param inventory 사망자 소지품(입력 불변).
  * @param cause 사망 원인(스펙 D2).
- * @param survivalRoom 사망한 방이 RSUVIV면 참 — 장비 그대로(`creature.c:471`).
+ * @param survivalRoom 사망한 방이 RSUVIV거나 전쟁 상대에게 죽었으면 참 — 장비 그대로(`creature.c:471-472`).
  */
 export function planDeathEquipmentDrop(
   inventory: readonly OwnedObject[],

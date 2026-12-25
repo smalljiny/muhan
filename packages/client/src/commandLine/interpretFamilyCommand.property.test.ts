@@ -1,4 +1,4 @@
-// 패거리 입력란 해석 property(family-guild-membership 스펙 §3.11) — 동사가 일곱 중 하나인 줄은 무엇이 와도
+// 패거리 입력란 해석 property(family-guild-membership 스펙 §3.11) — 동사가 여덟 중 하나인 줄은 무엇이 와도
 // passthrough가 아니고, 로컬 거부 문구이거나 clientCommandSchema를 통과하는 그 동사의 명령이다.
 import fc from 'fast-check'
 import { clientCommandSchema } from 'shared/protocol'
@@ -18,6 +18,7 @@ const VERB_COMMAND_TYPES: Readonly<Record<string, string>> = {
   패거리누구: 'family:who',
   패거리원: 'family:members',
   모든패거리: 'family:list',
+  선전포고: 'family:war',
 }
 
 const word = fc.oneof(
@@ -57,7 +58,7 @@ describe('interpretFamilyCommand property', () => {
       }),
       { numRuns: NUM_RUNS },
     )
-    // 생성기가 명령 일곱 종류와 거부 문구를 모두 지나는지 확인한다.
+    // 생성기가 명령 여덟 종류와 거부 문구를 모두 지나는지 확인한다.
     expect(seen).toEqual(new Set([...Object.values(VERB_COMMAND_TYPES), ...REJECT_MESSAGES]))
   })
 })

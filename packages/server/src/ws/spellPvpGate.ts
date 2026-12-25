@@ -4,6 +4,7 @@ import { isPlayerCharmRefused } from '../combat/charmList.js'
 import type { CombatRegistry } from '../combat/combatRegistry.js'
 import type { PlayerCombatState } from '../combat/playerState.js'
 import { SPELL_PVP_RULES, checkPvpGate, checkWar } from '../combat/pvp.js'
+import type { FamilyWar } from '../family/familyWar.js'
 import type { LiveCharacter, LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import { TARGET_STATE_MISSING_MESSAGE } from './handlers/attackCommon.js'
 
@@ -15,7 +16,7 @@ import { TARGET_STATE_MISSING_MESSAGE } from './handlers/attackCommon.js'
  *   → 선악·패거리(:1058-1077) → 매혹 거부(:1080-1084)
  *
  * 앞의 세 단계는 `checkPvpGate(…, SPELL_PVP_RULES)`가 맡는다. 피해자 PCHAOS·PFAMIL은 피해자 문서(`chaos`·`family`)에서
- * `composeCharacterFlags(피해자, now)`로 합성한다. 패거리 전쟁은 `checkWar(시전자 가문, 피해자 가문)`이다.
+ * `composeCharacterFlags(피해자, now)`로 합성한다. 패거리 전쟁은 `checkWar(시전자 가문, 피해자 가문, 지금 전쟁)`이다.
  *
  * ## 읽기만 한다(D6)
  * 재조립·등록은 실행 단계(`handlers/offensiveAtPlayer.ts`)가 한다. 아이템 경로가 부수효과 앞에서 같은 판정을
@@ -28,10 +29,12 @@ import { TARGET_STATE_MISSING_MESSAGE } from './handlers/attackCommon.js'
 /** 공격 주문 매혹 거부 문구 — 원문 영어 그대로(magic1.c:1082, D15). */
 export const SPELL_CHARM_REFUSAL_MESSAGE = "You just can't bring yourself to do that."
 
-/** 게이트 의존 — 피해자 라이브 엔트리·등록 전투상태 조회만. */
+/** 게이트 의존 — 피해자 라이브 엔트리·등록 전투상태와 지금 전쟁의 조회만. */
 export interface SpellPvpGateDeps {
   readonly liveRegistry: Pick<LiveCharacterRegistry, 'get'>
   readonly combatRegistry: Pick<CombatRegistry, 'get'>
+  /** 지금 전쟁. 없으면 전쟁이 없다. */
+  readonly familyWar?: Pick<FamilyWar, 'atWarFor'>
 }
 
 /** 게이트 입력 — 시전자 합성 flags·문서(레벨·가문), 시전자 전투상태(매혹 만료 시각), 방, 피해자 id, 시각. */
@@ -83,7 +86,11 @@ export function checkSpellPlayerTarget(
         level: victim.character.level,
       },
       room: input.room,
-      checkWarResult: checkWar(caster.family?.id ?? 0, victim.character.family?.id ?? 0),
+      checkWarResult: checkWar(
+        caster.family?.id ?? 0,
+        victim.character.family?.id ?? 0,
+        deps.familyWar?.atWarFor(input.casterState.characterId, victimId),
+      ),
     },
     SPELL_PVP_RULES,
   )

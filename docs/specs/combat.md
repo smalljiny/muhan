@@ -54,7 +54,7 @@ server에 두고, 순수 공식 하위 모듈로 나눠 테스트하기 쉽게 �
 | `combatTimerMemory.ts` | 끝난 세션의 남은 대기·매혹 만료 시각을 캐릭터별로 기억하는 인메모리 저장소(remember/take/size, #426). |
 | `combatant.ts` | `Combatant` discriminated-union 어댑터. 플레이어(`PlayerCombatState`)와 몬스터(`CreatureInstance`)를 같은 전투 operand로 다룬다. `toCombatant` 오버로드. |
 | `attackStats.ts` | 명중 임계값, 피해 분기, PALADIN 성향 보정(순수). 플레이어는 stats-core 파생값을 소비하고, 몬스터는 템플릿을 읽는다. |
-| `pvp.ts` | 개시 자격 게이트(순수). `checkTargetImmunityPre`(MUNKIL), `checkTargetImmunityPost`(MMGONL/MENONL), `checkPvpGate`(PvP 3중), `checkWar(a, b, atWar = 0)`(원본 `check_war`, command12.c:430-449). |
+| `pvp.ts` | 개시 자격 게이트(순수). `checkTargetImmunityPre`(MUNKIL), `checkTargetImmunityPost`(MMGONL/MENONL), `checkPvpGate`(PvP 3중), `checkWar(a, b, atWar = 0)`(원본 `check_war`, command12.c:430-449). 지금 전쟁은 `family/familyWar.ts`가 준다. |
 | `enmity.ts` | 적대 등록(`registerEnemy`)과 병렬 데미지 원장(`createDamageLedger`/`accumulateDamage`). |
 | `resolveAttack.ts` | 단일 파이프 `resolveAttack(attacker, defender, ctx)`. 명중→피해→특수공격 훅→크리/불발→적용 순서, 다중공격 루프, 내구도를 처리한다. **fire-free**다(died만 반환하고 death seam 실행은 호출자가 담당). |
 | `specialAttack.ts` | 몬스터 특수공격 6종(브레스, 에너지드레인, 독, 질병, 실명, 장비용해)의 확률 게이트와 효과를 순수 함수로 이식한 `resolveSpecialAttack`. |
@@ -632,7 +632,7 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
 | 2' | **플레이어 매혹 거부**(D13, command5.c:121-128) — 공격자가 매혹 중(`charmedUntil >= now`)이고 피해자 `charmedPlayers`에 공격자가 있으면 끊는다. 쿨다운 검사 뒤·은신 해제 앞이라 은신·쿨다운이 불변이고 피해자·관찰자에게 아무것도 보내지 않는다. 거부되지 않으면(PvP 게이트 거부여도) 피해자 `charmedPlayers`에서 공격자를 지운다(`del_charm_crt`) | `error{rule_rejected, '당신은 {피해자}을/를 너무 좋아해서 그럴수 없습니다.'}` (`%S%j`는 [이름의 받침으로 고른다](transport-shell.md#이름-뒤-조사)) |
 | 3 | 은신·투명 해제, 공격자 전투상태 재조립·등록, 기본 쿨다운 소모 — 몬스터 경로와 같은 헬퍼 | — |
 | 4 | 피해자 재조립 `refreshCombatState` — flags(PCHAOS·PFAMIL·PINVIS)·armor를 현재 문서로 다시 파생하고 hp·mp·쿨다운은 이어받는다 | 결과 없으면 `error{internal}`(쿨다운은 이미 소모) |
-| 5 | `checkPvpGate`(RNOKIL·선악·패거리, `checkWarResult`는 항상 true) | `error{rule_rejected, 게이트 문구}`. 해제·기본 쿨다운은 이미 일어났고 +3은 없다. 피해자·관찰자에게는 아무것도 보내지 않는다 |
+| 5 | `checkPvpGate`(RNOKIL·선악·패거리, 서로 전쟁 중인 두 패거리원이면 `checkWarResult`가 false) | `error{rule_rejected, 게이트 문구}`. 해제·기본 쿨다운은 이미 일어났고 +3은 없다. 피해자·관찰자에게는 아무것도 보내지 않는다 |
 | 6 | 타격 — 기존 `resolveAttack`(다중공격·명중·피해·치명타·떨굼)을 그대로 쓴다. 원장은 일회용 `createDamageLedger()`라 몬스터 원장 라우터에 피해자 항목이 생기지 않고, 숙련·원장 적립·적대 등록은 없다 | — |
 | 7 | 통지 — 피해자 `combat:pvpReceived` → 관찰자 `combat:pvpObserved` | 각각 격리 |
 | 8 | 생존이면 피해자 hp·mp를 최신 라이브 문서에 되써 등록·`markCharacterDirty`·`character:stats`. 사망이면 PvP 사망 | — |
@@ -652,19 +652,19 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
 - **사망 갈래 격리(D18)**: 공격자 재조회 실패(`error{internal}`을 push)나 송신·되쓰기 예외와 무관하게 피해자 `notifyPlayerDeath`를 항상 실행한다. 피해자 hp는 이미 1 미만이라 seam을 건너뛰면 사망 처리 없이 방에 남는다. 공격자 쪽 단계는 각각 격리해 던져도 로그 1건만 남긴다.
 - **처치자 보상 없음**: 원본 `die()` PLAYER 분기는 처치자에게 경험치·성향을 주지 않는다. 처치자의 `LT_PLYKL`은 읽는 곳이 없어 옮기지 않는다.
 - **공격 주문·디버프의 사람 대상**: 공격 주문(안전지대·저레벨 보호·선악·매혹 거부)과 디버프 6종(안전지대만 거부)의 사람 대상은 열렸고 [magic.md](magic.md) §공격 주문의 사람 대상·§디버프 주문 경로를 따른다. 공격 주문 사람 처치도 이 절의 `firePvpDeath`·`notifyPlayerDeath`를 재사용한다.
-- **범위 밖**: DM 투명(PDMINV) 해제, 패거리 전쟁 선포는 이식하지 않았다. 직업 전투 기술(기습·교란·맹공·차기)의 사람 대상 PvP는 별도 명령으로 이식했다([class-skills.md](class-skills.md) "직업 전투 기술"). 사망 전체 방송은 이식했다(`chat:notice`, 대련장 RSUVIV 제외, 사망자·잡담듣기 거부자도 받는다 — [social-chat.md](social-chat.md)). 피해자 자동 반격·지속 PvP 라운드도 없다(원본도 플레이어는 명령마다 1회 공격한다).
+- **범위 밖**: DM 투명(PDMINV) 해제는 이식하지 않았다. 직업 전투 기술(기습·교란·맹공·차기)의 사람 대상 PvP는 별도 명령으로 이식했다([class-skills.md](class-skills.md) "직업 전투 기술"). 사망 전체 방송은 이식했다(`chat:notice`, 대련장 RSUVIV 제외, 사망자·잡담듣기 거부자도 받는다 — [social-chat.md](social-chat.md)). 피해자 자동 반격·지속 PvP 라운드도 없다(원본도 플레이어는 명령마다 1회 공격한다).
 
 ### PvP 사망
 
 사람에게 죽은 플레이어는 별도 seam `DeathSeams.firePvpDeath(dead, room, now, killerId)`가 처리한다(`ws/assembleDeathSeams.ts`). 기존 `firePlayerDeath`의 `killer?: CreatureInstance`를 넓히지 않는다 — 그러면 `killer === undefined ? 'player' : 'creature'` 판정이 플레이어 처치자를 조용히 몬스터 원인으로 읽는다. `firePlayerDeath`의 준비·확정 단계를 PvP 모드 인자로 공유하고 세 가지만 다르다.
 
-1. **부활 문서**: 라이브 문서에 `applyVitals`로 전투상태 hp·mp를 먼저 얹고(mp 하한이 세션 권위 값을 보게) `applyPlayerDeath(…, { reviveRoom, killedBy: 'player' })`를 적용한다. `killedBy: 'player'`면 경험치 손실·하한 클램프를 건너뛰고(경험치 무손실), 숙련은 대련장이 아니면 몬스터 사망과 같은 식으로 줄이며(아래 "무기 숙련"의 하향), hp는 유효 최대치로 풀회복하며, `mpCurrent = max(현재 mp, trunc(유효 최대 mp / 10))`이다(creature.c:461-462). 독·질병 해제와 부활 방은 같다.
-2. **장비 낙하 원인은 `'player'`**: 무기는 바닥 temp_perm, 나머지 착용품은 모두 바닥이다. RSUVIV 방이면 장비를 유지한다. `check_war`는 항상 참이다([items-equipment.md](items-equipment.md) §플레이어 사망 장비 처리).
+1. **부활 문서**: 라이브 문서에 `applyVitals`로 전투상태 hp·mp를 먼저 얹고(mp 하한이 세션 권위 값을 보게) `applyPlayerDeath(…, { reviveRoom, killedBy: 'player' })`를 적용한다. `killedBy: 'player'`면 경험치 손실·하한 클램프를 건너뛰고(경험치 무손실), 숙련은 대련장이 아니고 처치자가 전쟁 상대도 아니면 몬스터 사망과 같은 식으로 줄이며(아래 "무기 숙련"의 하향), hp는 유효 최대치로 풀회복하며, `mpCurrent = max(현재 mp, trunc(유효 최대 mp / 10))`이다(creature.c:461-462). 독·질병 해제와 부활 방은 같다.
+2. **장비 낙하 원인은 `'player'`**: 무기는 바닥 temp_perm, 나머지 착용품은 모두 바닥이다. RSUVIV 방이거나 처치자가 전쟁 상대면 장비를 유지한다([items-equipment.md](items-equipment.md) §플레이어 사망 장비 처리).
 3. **`forgetEnemy`를 부르지 않는다**: 처치자가 몬스터가 아니다. 원본 RSUVIV 갈래의 `del_enm_crt(피해자, 처치자 플레이어)`는 플레이어에게 적 목록이 없어 무동작이다. `killerId`는 로그 context에만 싣는다.
 
 이 seam은 근접 처치와 공격 주문 처치(`ws/handlers/offensiveAtPlayer.ts`)가 같이 쓴다. 사망은 매혹·실명을 지우지 않는다 — 원본 `die()`가 PCHARM·PBLIND를 지우지 않으므로(creature.c:371-526) 포트도 `charmedPlayers`·`charmedUntil`을 carry로 부활 너머로 잇고 실명은 개안술로만 푼다.
 
-seam은 아무것도 보내지 않는다. 통지는 `notifyPlayerDeath`가 사망 seam → 부활 이동 알림 → `inventory:snapshot{death}` → 사망한 방 `world:room`(사망자 제외, 공격자 포함) → 피해자 `character:stats` 순서로 격리해 보낸다.
+seam은 아무것도 보내지 않는다. 통지는 `notifyPlayerDeath`가 사망 seam → 부활 이동 알림 → `inventory:snapshot{death}` → 사망한 방 `world:room`(사망자 제외, 공격자 포함) → 피해자 `character:stats` 순서로 격리해 보낸다. 죽은 사람이 전쟁 중인 패거리의 두목이면 죽음 공지 바로 뒤에 전쟁을 끝내고 패전을 알린다(`ws/familyWarDeath.ts`, 전투 라운드 통지기도 같다).
 
 ### 개시 게이트(`initiateAttack` / pvp)
 
@@ -699,7 +699,8 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
 - **`checkWarResult`의 의미**: 원본 `check_war(공격자 패거리, 대상 패거리)` 값이다 — 1(전쟁 쌍이 아님·전쟁 없음)이면 선악
   검사 적용, 0(서로 전쟁 중인 두 패거리)이면 생략. `checkWar(a, b, atWar = 0)`는 command12.c:430-449를 옮긴 순수
   함수로, 어느 번호가 0이거나 `atWar === 0`이면 true, `atWar`(원본 `AT_WAR` 인코딩 `family1 * 16 + family2`)가 두 패거리
-  쌍이면 false다. 포트에는 패거리 전쟁 선포가 없어 핸들러는 `atWar` 없이 불러 결과는 항상 true다. 패거리 번호는
+  쌍이면 false다. 근접 공격, 근접 기술, 공격 주문의 판정은 그 순간의 전쟁을 `FamilyWar.atWarFor(공격자, 대상)`로 읽어
+  넘긴다. 한쪽이라도 소속을 아직 확인하지 못했으면 0이다([family-guild.md](family-guild.md) §전쟁). 패거리 번호는
   `family?.id ?? 0`이다. `InitiateContext.checkWarResult` 기본값도 true라 미지정 호출이 패거리원끼리 동의 없이 싸우는
   일을 만들지 않는다.
 - **death ripple**(#91): `resolveAttack`이 fire-free이므로, `outcome.died===true`면 `initiateAttack`이
@@ -966,7 +967,7 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
 
 - **나누는 방식**: 남은 양이 9보다 크고 직전 회차에 바닥난 칸이 9개 미만인 동안, 도·검·봉·창·궁·땅·바람·불·물 순서로 `trunc(남은 양/(9−n))`을 뺀다. `n`은 칸 번호 0~8이다. 음수가 된 칸은 0으로 두고 모자란 만큼 남은 양에 돌려놓는다. 끝나면 가장 큰 무기 칸(같으면 앞 칸)을 1024 이상으로 올린다. 이 하한은 줄일 양이 0이어도 적용된다.
 - **그대로인 문서**: 아홉 칸이 바뀌지 않으면 같은 참조를 돌려주므로 `weaponProficiency`가 새로 생기지 않는다. 잃은 경험치가 0인 도망·백치술·흡수는 아무것도 바꾸지 않는다.
-- **사망**: 몬스터·상태이상·사람 가운데 무엇에 죽어도 줄어든다. 사람에게 죽으면 경험치는 그대로이고 숙련만 줄어든다. 레벨 하한으로 되끌어올린 경험치를 기준으로 센다. 죽은 방이 대련장(RSUVIV)이면 `survivalRoom`으로 숙련 손실만 건너뛴다. 같은 라운드에 오른 숙련은 먼저 라이브 문서에 확정되므로 오른 값에서 줄어든다. 전투상태는 부활 문서로 다시 조립된다.
+- **사망**: 몬스터·상태이상·사람 가운데 무엇에 죽어도 줄어든다. 사람에게 죽으면 경험치는 그대로이고 숙련만 줄어든다. 레벨 하한으로 되끌어올린 경험치를 기준으로 센다. 죽은 방이 대련장(RSUVIV)이면 `survivalRoom`으로 숙련 손실만 건너뛴다. 전쟁 상대에게 죽어도 같다([family-guild.md](family-guild.md) §전쟁). 같은 라운드에 오른 숙련은 먼저 라이브 문서에 확정되므로 오른 값에서 줄어든다. 전투상태는 부활 문서로 다시 조립된다.
 - **도망**: 통과와 되돌아옴, 명령과 자동 도주가 같다. 줄일 양은 재조회한 문서에서 실제로 뺀 경험치다. 전투상태를 다시 조립하지 않으므로, 숙련이 바뀌었으면 `combat/proficiencySync.ts`의 `syncProficiency`가 등록된 같은 객체에 든 무기 환산값·`bareHandProficiency`·`realm`을 대입한다. THAC0는 다음 재조립 때 바뀐다(원본도 `lower_prof` 뒤에 `compute_thaco`를 부르지 않는다).
 - **백치술**: 맞은 사람만 줄어든다. 되쓰기가 전투상태를 다시 조립한다. 몬스터 대상은 숙련을 읽는 곳이 없어 줄이지 않는다.
 - **경험치 흡수**: 실제로 뺀 경험치만큼 줄어든다(update.c:434). 도망처럼 전투상태를 다시 조립하지 않고 `syncProficiency`로 맞춘다. 순서는 위 "경험치 흡수의 적용"에 있다.
@@ -1026,7 +1027,7 @@ PvP 게이트 개방(#248, `pvp-gate-opening`)의 결정이다.
 | Decision | Rationale |
 |----------|-----------|
 | D1 범위: 근접 공격(combat:attack)의 사람 대상만 연다. 공격 주문·디버프·백스탭·후려치기 계열은 거부 유지(공격 주문·디버프는 이후 pvp-spell-debuff-opening이 열었다 — 위 PvP 규칙표) | 이슈 작업 3항목이 근접 경로다. 공격 주문 PvP 게이트는 원본이 다르다(magic1.c:1048-1079 — level 조건 없음, 저레벨→고레벨 차단 `(lv+3)/4<4 ∧ >5`, 문구 "이 방에선 전투가 금지되있습니다."·"미안하지만 당신은 선합니다.") — 묶으면 PR이 두 배가 된다 |
-| D2 check_war 값: checkWar(a, b, atWar = 0) 순수 이식, 호출은 결과 true. InitiateContext 기본값도 true | 포트에 전쟁 선포가 없어 원본 값이 항상 1이다. 기본값 `false`는 "서로 전쟁 중"이라 패거리원끼리 동의 없이 공격된다. 함수로 두면 전쟁 이식 때 `atWar`만 주입하면 된다 |
+| D2 check_war 값: checkWar(a, b, atWar = 0) 순수 이식, 지금 전쟁은 호출자가 넘긴다. InitiateContext 기본값은 true | 기본값 `false`는 "서로 전쟁 중"이라 패거리원끼리 동의 없이 공격된다 |
 | D3 자기·짧은 질의: 사람 해석 뒤 victimId === attackerId 또는 질의 EUC-KR 바이트 < 2면 not-found, 은신·쿨다운 불변 | 원본 `attack`(command5.c:79)이 `attack_crt` 진입 전에 끊는다. name-matching.md가 이 조건을 attack 소비처 몫으로 남겨 두었다 |
 | D4 해제·쿨다운 위치: 은신·투명 해제와 기본 쿨다운 소모는 PvP 게이트 앞, +3은 통과 뒤 | 원본 :130-145 → :175-201 순서. 기존 known divergence(사람 지목 시 은신 유지)를 없앤다 |
 | D5 DM 대상 피해: 사람 대상만 class >= DM → n = 0 뒤 max(1, n) | 원본 :264-266. 몬스터에 적용하면 실데이터 1종의 PvE 결과가 바뀌어 범위 밖이다 |
@@ -1046,7 +1047,7 @@ PvP 게이트 개방(#248, `pvp-gate-opening`)의 결정이다.
 | P2 eucKrByteLength 위치: world/eucKrByteLength.ts 별도 파일 | 병렬 토픽이 `roomTargetResolvers.ts`를 고치므로 같은 디렉토리의 별도 파일로 두어 충돌을 피한다 |
 | P5 PvP 타격의 원장: createDamageLedger()로 만든 일회용 원장을 넘긴다 | `resolveAttack`은 플레이어 대상 원장을 누적하지 않는다. `deps.ledgers.for(victimId)`를 쓰면 몬스터 원장 라우터에 피해자 id로 빈 항목이 남는다 |
 | P6 firePvpDeath 구현: firePlayerDeathImpl의 준비·확정 함수에 PvP 모드 인자를 더한다. 바닥 투입 줄은 건드리지 않는다 | 병렬 토픽이 같은 바닥 투입 줄을 바꾸므로 그 줄을 고치지 않아야 병합 충돌이 작다 |
-| P7 checkWar의 atWar 인코딩: 원본 AT_WAR 정수(family1 * 16 + family2, 0이면 전쟁 없음) | command12.c:436-437이 `AT_WAR/16`·`AT_WAR%16`으로 두 패거리를 꺼낸다. 같은 인코딩이면 전쟁 이식 때 값만 주입하면 된다 |
+| P7 checkWar의 atWar 인코딩: 원본 AT_WAR 정수(family1 * 16 + family2, 0이면 전쟁 없음) | command12.c:436-437이 `AT_WAR/16`·`AT_WAR%16`으로 두 패거리를 꺼낸다. 패거리 번호가 15까지라 넘치지 않는다 |
 
 성향 스칼라 범위(#123, `alignment-scalar-range`)의 결정이다.
 
@@ -1083,7 +1084,7 @@ PvP 게이트 개방(#248, `pvp-gate-opening`)의 결정이다.
 
 | Decision | Rationale |
 |----------|-----------|
-| D1 전쟁 조건: `check_war`를 늘 참으로 본다 | 포트에 패거리 전쟁이 없다. 원본도 전쟁이 없으면 참이고, 사망 장비 낙하와 같은 처리다 |
+| D1 전쟁 조건: 전쟁 상대에게 죽으면 대련장처럼 숙련을 줄이지 않는다 | 원본이 숙련과 장비에 같은 `check_war` 조건을 둔다(creature.c:405-517) |
 | D2 대련장: RSUVIV 방의 사망에서는 숙련을 줄이지 않는다. 경험치 손실은 유지한다 | 원본이 숙련 블록에만 이 조건을 둔다 |
 | D3 경험치 손실이 0인 도망·백치술·흡수: 아무것도 하지 않는다 | 원본은 이때도 가장 큰 무기 칸을 1024로 올리지만, 경험치가 0인 캐릭터에서만 생긴다. 도망은 되돌아왔고 손실이 없으면 저장하지 않는 규칙을 지킨다 |
 | D4 레벨 유지와의 관계: 하한으로 되끌어올린 경험치를 기준으로 센다 | 원본도 경험치를 조정한 뒤 숙련을 센다. 레벨 강등은 옮기지 않았다 |

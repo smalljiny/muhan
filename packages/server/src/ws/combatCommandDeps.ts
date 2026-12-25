@@ -25,7 +25,12 @@ export function assembleStealth(parts: SharedParts): HideWiring {
 
 interface CombatParts extends Pick<
   AttackHandlerDeps,
-  'resolveRoomPlayer' | 'resolveRoomPlayerById' | 'ledgers' | 'openerAwards' | 'sendToCharacter'
+  | 'resolveRoomPlayer'
+  | 'resolveRoomPlayerById'
+  | 'ledgers'
+  | 'openerAwards'
+  | 'sendToCharacter'
+  | 'familyWar'
 > {
   readonly deathSeams: DeathSeams
   readonly moveDeps: MoveBaseDeps
@@ -56,6 +61,7 @@ export function assembleCombatCommands(shared: SharedParts, parts: CombatParts):
     ledgers,
     openerAwards,
     sendToCharacter,
+    familyWar,
   } = parts
   const base: Omit<AttackHandlerDeps, 'pvp'> = {
     ...deathSeams,
@@ -80,6 +86,7 @@ export function assembleCombatCommands(shared: SharedParts, parts: CombatParts):
     ledgers,
     openerAwards,
     sendToCharacter,
+    familyWar,
     releaseStealth: hide.releaseStealth,
     releaseInvisibility: hide.releaseInvisibility,
     growWeaponProficiency: createWeaponGrowth(shared),

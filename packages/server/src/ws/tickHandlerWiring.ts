@@ -139,6 +139,7 @@ export function assembleAndBindHealthPulse(
     sendToRoom: parts.sendToRoom,
     firePlayerDeath: parts.deathSeams.firePlayerDeath,
     revival: parts.revival,
+    familyWar: bundle.familyStore?.war,
     logger: bundle.logger,
   })
   bundle.bindHealthPulse?.(handler)

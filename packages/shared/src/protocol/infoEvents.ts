@@ -185,6 +185,8 @@ const whoResultSchema = z.strictObject({
   action: z.literal('who'),
   layout: z.enum(['wide', 'compact']),
   players: z.array(whoPlayerSchema),
+  // 전쟁 중인 두 패거리(command5.c:489-491). first가 선전포고를 받아들인 쪽이고, 전쟁이 없으면 키가 없다.
+  war: z.strictObject({ first: familyNameSchema, second: familyNameSchema }).optional(),
 })
 
 // 사용자검색 결과 — 한 명의 저장 이름·성별·레벨·직업·종족·나이. 나이는 서버가 누적 접속 시간으로 구하고,

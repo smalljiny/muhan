@@ -211,4 +211,34 @@ export const FAMILY_TEXT = {
   newsFull: '패거리 공지가 가득 찼습니다. 두목이 지워야 더 쓸 수 있습니다.',
   // 원문 아님(포트 문구, D6) — 한 번에 쓰는 줄 수 상한
   newsTooLong: '공지가 너무 깁니다. 줄 처음에 [.]을 치면 남깁니다.',
+
+  // 선전포고와 전쟁(family-war 스펙 §3.2~§3.4)
+  // special1.c:193 (선전포고 W1)
+  warNotBoss: '당신은 선전 포고할 권리가 없습니다.',
+  // special1.c:197 (W2)
+  warNoTarget: '어느 패거리와 전쟁을 하시려고요?',
+  // special1.c:213 (W3)
+  warNoSuchFamily: '그런 패거리는 없습니다.',
+  // special1.c:205 (W4)
+  warBossOffline: (n: string) => `상대편의 두목인 ${n}님이 이용중이 아닙니다.`,
+  // special1.c:217 (W5)
+  warSelf: '자기 자신들과 싸우시려고요?',
+  // special1.c:253 (W6)
+  warOngoing: '벌써 전쟁중입니다.',
+  // special1.c:223 (W7, 전체) — `t`는 상대 패거리다
+  warDeclaredNotice: (f: string, t: string) => `### ${f} 패거리가 ${t}에게 선전포고를 합니다.`,
+  // special1.c:230 (W8, 전체)
+  warCancelledNotice: (f: string) => `### ${f} 패거리에서 선전포고를 취소합니다.`,
+  // special1.c:240 (W9, 전체)
+  warAcceptedNotice: (f: string) => `### ${f} 패거리에서 선전포고를 받아들였습니다.`,
+  // special1.c:236 (W10)
+  warOtherApplied: '다른 패거리에서 전쟁을 신청해두고 있습니다.',
+  // special1.c:247 (W11)
+  warOthersPreparing: '다른 패거리에서 먼저 전쟁을 준비중입니다.',
+  // creature.c:511 (패전 첫 줄)
+  warBossDiedNotice: (f: string) => `### [${f}] 패거리의 문주가 죽었습니다.`,
+  // creature.c:513 (패전 둘째 줄)
+  warLostNotice: (f: string) => `### [${f}] 패거리는 전쟁에서 패했습니다.`,
+  // command5.c:490 (WH) — `first`는 선전포고를 받아들인 패거리다
+  whoWar: (first: string, second: string) => `${first} 패거리와 ${second} 패거리가 전쟁중입니다.`,
 } as const

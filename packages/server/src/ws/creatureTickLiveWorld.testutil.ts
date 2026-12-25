@@ -174,6 +174,8 @@ export interface HarnessOptions {
    * 진입(hydrate → place)이 이 착용품으로 전투상태를 조립한다. 미지정 캐릭터는 빈 소지품이다.
    */
   readonly inventories?: Readonly<Record<string, readonly ObjectInstance[]>>
+  /** 패거리 저장소. 미지정 시 묶음에 없다(전쟁 없음). */
+  readonly familyStore?: LiveWorldWiringBundle['familyStore']
   readonly seeds: readonly Character[]
 }
 
@@ -307,6 +309,7 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
     bindUpDmgExpiry: (handler) => upDmgExpiryBinding.bind(handler),
     bindCreatureRemoved: (handler) => creatureRemovedBinding.bind(handler),
     bindRoomChanged: (handler) => roomChangedBinding.bind(handler),
+    familyStore: options.familyStore,
     logger,
   }
   const wiring = createLiveWorldWiring(bundle, { sendToCharacter: send })

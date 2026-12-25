@@ -217,5 +217,14 @@ export const chatNoticeEventSchema = z.strictObject({
       first: characterNameSchema('chat:notice.first'),
       second: characterNameSchema('chat:notice.second'),
     }),
+    // 선포·취소·수락과 패전(family-war 스펙 §3.4) — special1.c:223·:230·:240, creature.c:511-513
+    z.strictObject({
+      kind: z.literal('warDeclared'),
+      family: familyNameSchema,
+      target: familyNameSchema,
+    }),
+    z.strictObject({ kind: z.literal('warCancelled'), family: familyNameSchema }),
+    z.strictObject({ kind: z.literal('warAccepted'), family: familyNameSchema }),
+    z.strictObject({ kind: z.literal('warLost'), family: familyNameSchema }),
   ]),
 })

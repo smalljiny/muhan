@@ -74,7 +74,7 @@ info:result { action: 'look', kind: 'room',     view: RoomView }
 info:result { action: 'look', kind: 'item',     name, description, goodGlow, evilGlow, contents|null, weaponClass|null, condition|null }
 info:result { action: 'look', kind: 'creature', subject, name, mirror, male, description, glow|null, wound|null, angry, fighting|null, consider|null, equipment[], spouse? }
 info:observed { actor: string, mirror: bool, target: string|null }   // mirror면 target null, 아니면 null = 투명 대상(누군가)
-info:result { action: 'who',     layout: 'wide'|'compact', players: [{ name, marked: boolean, level: int≥1, class: int, race: int, familyId: int≥1|null, familyName: string|null }] }
+info:result { action: 'who',     layout: 'wide'|'compact', players: [{ name, marked: boolean, level: int≥1, class: int, race: int, familyId: int≥1|null, familyName: string|null }], war?: { first: string, second: string } }   // 전쟁이 없으면 war 키가 없다
 info:result { action: 'whois',   name, gender: 'male'|'female', level: int≥1, class: int, race: int, age: int≥18 }
 info:result { action: 'health', name, level, class, markers{hidden,poisoned,charmed,silenced,diseased}, hpCurrent, hpMax, mpCurrent, mpMax, defense, expLabel: 'goal'|'advance', expValue, gold, description }
 info:result { action: 'info', name, level, class, race, chaos, alignmentBand, stats[5], hp·mp, experience, expRemaining, gold, defense, weight, itemCount, weaponProficiency[5], realmProficiency[4], spells: string[≤56], effects[≤14], questProgress: int(0..128), playedSeconds: int(0..2147483647) }
@@ -306,9 +306,10 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 - **상세**(`wide`, c5:422-487): 머리줄 `%-13s     레벨  %-4s %-8s %-6s %-32s`(사용자·직업·종족·패거리·칭호), 구분선 `-`×70, 행 `{이름 %-13s}{(*)|공백3} [{레벨} ] {직업 %-4.4s} {종족 %-8s} {패거리} {칭호}`. 레벨은 100 미만이면 앞에 공백 하나와 `%02d`(`[ 05 ]`), 이상이면 `[100 ]`. 패거리는 `familyName` 앞 4바이트를 `[%-4.4s]`로 그리고, null이면 `[중립]`이다(W5).
 - **압축**(`compact`, c5:390-414): 머리줄 `%-14s    [레벨 직업]  %-14s    [레벨 직업]`(두 자리 모두 `사용자`), 구분선 `-`×60, 칸 `{이름 %-14s}{(*)|공백3} [{레벨}  {직업 %-4.4s}]  `을 두 칸마다 한 줄로 묶는다. 홀수면 마지막 줄에 한 칸만 둔다.
 - **꼬리말**(c5:486-487): 행 뒤 빈 줄 하나와, 보이는 수가 1이 아니면 `총 {n}명의 사용자가 무한대전을 이용하고 있습니다.`, 1이면 `당신 혼자서 외로이 무한대전을 이용하고 있습니다.`. 빈 목록은 머리줄·구분선·빈 줄·꼬리말이다.
+- **전쟁 줄**(c5:489-491): 패거리 전쟁 중이면 꼬리말 다음 줄에 `<first> 패거리와 <second> 패거리가 전쟁중입니다.`를 그린다. `first`가 선전포고를 받아들인 패거리다. 압축과 상세가 같다([`family-guild.md`](family-guild.md) §전쟁).
 - **사용자검색**(c5:527-536): 머리줄 `%-18s  %-4s [레벨] %-4s %-20s  %-4s  %-10s`(사용자·성별·직업·칭호·나이·종족), 구분선 `-`×76, 행 `{이름 %-18s}  {' 남'|' 여' %-4s} [ {레벨 %02d} ] {직업 %-4.4s} {칭호 %-20s}  {나이 %-4d}  {종족 %-10s}`. 네 자리를 넘는 나이는 원본처럼 자르지 않는다(W4).
 
-원본 ANSI 색, 전쟁 중 패거리 줄(c5:489-491), 마지막 명령 열은 재현하지 않는다. 사용자 지정 칭호(`ply_titles`)는 선택 키 `title`로 싣고 상세 목록만 35바이트에서 자른다([`growth-personal-commands.md`](growth-personal-commands.md) §칭호·묘사).
+원본 ANSI 색, 마지막 명령 열은 재현하지 않는다. 사용자 지정 칭호(`ply_titles`)는 선택 키 `title`로 싣고 상세 목록만 35바이트에서 자른다([`growth-personal-commands.md`](growth-personal-commands.md) §칭호·묘사).
 
 ### 문구 — 건강·정보 (`describeStatusSheet`)
 
