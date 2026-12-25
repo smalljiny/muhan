@@ -1,7 +1,9 @@
 // 받은 이벤트와 내 명령을 순서대로 쌓는 로그와 보기 탭. props 주입 방식 — WsClient를 직접 참조하지 않는다.
 // - 기록은 WsClient가 저마다 최근 EVENT_LOG_LIMIT건으로 상한을 둔 LoggedEvent와 LoggedCommand 배열이다. 두 배열을
 //   합치는 순서, 무엇을 줄로, 무엇을 방 띠로 그릴지와 탭·채널 표시로 거르는 규칙은 gameLogItems가 정한다.
-// - 키는 WsClient가 이벤트와 명령에 이어서 매긴 seq다. 상한으로 앞 항목이 빠져도 남은 줄의 키가 유지된다.
+// - 이벤트의 상한에 밀려난 사람의 말(olderChat)은 `대화` 탭에만 이어 그린다.
+// - 키는 WsClient가 이벤트와 명령에 이어서 매긴 seq다. 상한으로 앞 항목이 빠져도 남은 줄의 키가 유지되고,
+//   olderChat으로 옮겨 간 줄도 `대화` 탭에서는 같은 줄이다.
 // - 스크롤 칸이 role="log"(암묵 polite)이고 접근성 이름은 '기록'이다. 키보드로 스크롤할 수 있게 초점을 받는다.
 //   줄의 목록 구조를 지키려고 <ol>은 그 안에 따로 둔다.
 //
@@ -12,7 +14,7 @@
 // - 밖에서는 showLatest로 `전체` 탭의 바닥을 보인다. 표는 전체 탭에만 있어 `설정` 버튼이 쓴다.
 //
 // 새 글 버튼 — 스크롤 칸이 바닥을 떠났다고 알리면 그때의 마지막 기록 번호를 적어 두고, 그 뒤에 온 보이는 항목을 센다.
-// - 개수는 저장하지 않고 지금 보이는 항목에서 센다. 상한으로 빠지거나 채널 표시로 숨긴 줄은 빠지고, 다시 켜면 돌아온다.
+// - 개수는 저장하지 않고 지금 보이는 항목에서 센다. 화면에서 빠지거나 채널 표시로 숨긴 줄은 빠지고, 다시 켜면 돌아온다.
 // - 기준은 보이는 마지막 줄이 아니라 숨긴 줄까지 넣은 마지막 기록이다. 떠나기 전에 온 숨긴 줄이 채널을 켰을 때 새 글로
 //   세이지 않는다.
 //
@@ -46,6 +48,7 @@ import type { FirstStepsState } from './useFirstSteps'
 import { useUnseenTells } from './useUnseenTells'
 
 const NO_COMMANDS: readonly LoggedCommand[] = []
+const NO_OLDER_CHAT: readonly LoggedEvent[] = []
 const NO_HIDDEN_CHANNELS: ReadonlySet<ChatStreamChannel> = new Set()
 
 const IGNORE = () => undefined
@@ -59,6 +62,8 @@ export interface GameLogHandle {
 export interface GameLogProps {
   ref?: Ref<GameLogHandle>
   events: readonly LoggedEvent[]
+  /** events의 상한에 밀려난 사람의 말. */
+  olderChat?: readonly LoggedEvent[]
   /** 로그에 남긴 내 명령, 클라이언트의 알림과 안내. */
   commands?: readonly LoggedCommand[]
   /** 채널 표시에서 끈 채널. */
@@ -163,6 +168,7 @@ function lastRecordSeq(events: readonly LoggedEvent[], commands: readonly Logged
 export function GameLog({
   ref,
   events,
+  olderChat = NO_OLDER_CHAT,
   commands = NO_COMMANDS,
   hidden = NO_HIDDEN_CHANNELS,
   selfCharacterId = null,
@@ -185,7 +191,7 @@ export function GameLog({
     leftAtRef.current = next
     setLeftAt(next)
   }, [])
-  const unseenTells = useUnseenTells({ events, tab, hidden, leftAtRef })
+  const unseenTells = useUnseenTells({ events, olderChat, tab, hidden, leftAtRef })
   const scrollerRef = useRef<GameLogScroller>(null)
   useImperativeHandle(
     ref,
@@ -223,8 +229,8 @@ export function GameLog({
     onFill,
   }
   const items = useMemo(
-    () => gameLogItems(events, { tab, hidden, selfCharacterId }, commands),
-    [events, commands, tab, hidden, selfCharacterId],
+    () => gameLogItems(events, { tab, hidden, selfCharacterId }, commands, olderChat),
+    [events, olderChat, commands, tab, hidden, selfCharacterId],
   )
   const showsFirstSteps = tab === 'all' && firstSteps?.dismissed === false
   const firstStepsIndex = useFirstStepsIndex(items, showsFirstSteps)

@@ -12,6 +12,8 @@
 //   설정은 방에 붙어 있지 않아 늘 듣고, 가장 최근 표도 방과 상관없이 정한다.
 // - 명령 줄, 클라이언트의 알림 줄, 처음 생긴 일의 안내 줄은 번호 순서로 끼우고 전체 탭에 둔다. 안내는 종류마다 정한 탭에도
 //   둔다. 채널 표시는 이 줄들을 거르지 않는다.
+// - 상한에 밀려난 대화(olderChat)는 `대화` 탭에서만 앞에 잇고, 채널 표시로 똑같이 거른다. 번호가 모두 events보다 작다.
+//   방 띠와 표는 events만으로 정한다.
 // - 자동 스크롤은 화면에 그리는 마지막 항목의 번호(lastVisibleSeq)를 따른다.
 import type { ServerEvent } from 'shared/protocol'
 
@@ -171,11 +173,12 @@ function lineItems({ seq, event, optionsDisplay }: LoggedEvent): readonly GameLo
   return [{ kind: 'line', seq, event, text: optionsChangeText(event, optionsDisplay.keys) }]
 }
 
-/** 고른 탭과 채널 표시에 맞는 항목을 기록한 순서대로 돌려준다. */
+/** 고른 탭과 채널 표시에 맞는 항목을 기록한 순서대로 돌려준다. olderChat은 `대화` 탭에만 쓴다. */
 export function gameLogItems(
   events: readonly LoggedEvent[],
   { tab, hidden, selfCharacterId }: GameLogView,
   commands: readonly LoggedCommand[] = [],
+  olderChat: readonly LoggedEvent[] = [],
 ): readonly GameLogItem[] {
   const rooms = loggedRoomsOf(events)
   const bands = roomBandsOf(rooms)
@@ -202,7 +205,8 @@ export function gameLogItems(
       ? [{ kind: 'band', seq, event, current: seq === bands.currentSeq }]
       : []
   })
-  return withCommands(items, commands, tab)
+  const older = tab === 'chat' ? filterEventStream(olderChat, hidden, selfCharacterId) : []
+  return withCommands([...older.flatMap(lineItems), ...items], commands, tab)
 }
 
 /** 화면에 그리는 항목인지. 문장이 없는 줄만 그리지 않는다. */

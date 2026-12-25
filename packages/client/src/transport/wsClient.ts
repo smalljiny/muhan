@@ -18,6 +18,7 @@
 // 줄임말 표(aliases)는 진입·재개 때 비운 뒤 alias:list{sync}로 다시 받고, alias:table마다 통째로 교체된다.
 // 명령 기록(commands)은 logCommand가 적은 내 명령, logNotice가 적은 클라이언트의 알림, logTip이 적은 처음 생긴 일의 안내다. 보내지 않고 로그에만 남기며, 이벤트와 같은 번호를 이어 써 순서를 잇는다.
 // 로그 상한: events와 commands는 seq를 매긴 최근 EVENT_LOG_LIMIT건씩, errors는 최근 TRANSPORT_ERROR_LIMIT건만 유지한다.
+// events에서 밀려난 사람의 말은 olderChat에 최근 OLDER_CHAT_LIMIT건까지 따로 둔다(olderChat.ts).
 
 import {
   clientCommandSchema,
@@ -36,6 +37,7 @@ import { appendBounded } from './appendBounded.js'
 import { clearsLastErrorOn, isStickyError, type LastError } from './errorLifetime.js'
 import { insertAt, removeById, replaceById, type InventoryState } from './inventoryState.js'
 import { nextKnownSpells, type KnownSpells } from './knownSpellsState.js'
+import { nextOlderChat } from './olderChat.js'
 import {
   nextOptions,
   optionsDisplayOf,
@@ -156,7 +158,7 @@ export type WsError =
 /**
  * 불변 스냅샷 — 변경이 있을 때만 새 객체로 재할당해 참조 안정성을 보장한다.
  *
- * 층 경계: **최상위**는 전송 라이프사이클(`status`·`events`·`errors`), 내 명령 기록(`commands`), 서버가 확정해 준
+ * 층 경계: **최상위**는 전송 라이프사이클(`status`·`events`·`olderChat`·`errors`), 내 명령 기록(`commands`), 서버가 확정해 준
  * 월드 스냅샷(`room`)이고, **`session`**은 command 상태 도달까지의 진입 대화 서브상태다(`phase`·
  * `characterList`·`activePrompt`·`lastError`·`characterId` — 전부 핸드셰이크 산출물).
  * 후속 월드 상태(스탯·인벤·채팅)는 `session`이 아니라 최상위에 놓거나 최상위 `world` 그룹으로
@@ -169,6 +171,11 @@ export interface WsClientSnapshot {
    * connect·disconnect·reconnect로 초기화되지 않는다(로그도 비우지 않는다).
    */
   events: readonly LoggedEvent[]
+  /**
+   * events의 상한에 밀려난 사람의 말 최근 OLDER_CHAT_LIMIT건(적은 순서). 번호와 참조는 events에 있을 때와 같고,
+   * 번호가 모두 events의 첫 번호보다 작다. events처럼 재연결이나 다른 캐릭터의 입장으로 비우지 않는다.
+   */
+  olderChat: readonly LoggedEvent[]
   /**
    * logCommand, logNotice, logTip으로 적은 최근 EVENT_LOG_LIMIT건(적은 순서). events가 상한에 차서 앞이 빠지면 남은 첫 이벤트보다
    * 앞선 명령도 빠진다. 결과 없는 명령이 로그 앞에 몰리지 않게 한다. events처럼 재연결로 비우지 않는다.
@@ -241,6 +248,7 @@ export class WsClient {
   private snapshot: WsClientSnapshot = {
     status: 'disconnected',
     events: [],
+    olderChat: [],
     commands: [],
     errors: [],
     session: {
@@ -677,14 +685,16 @@ export class WsClient {
 
   /** 이벤트를 로그에 적는다. 설정과 배운 주문은 로그와 어긋난 채 그려지지 않게 같은 스냅샷에서 바꾼다. */
   private recordEvent(event: ServerEvent): void {
-    const { events, commands, options, knownSpells, session } = this.snapshot
+    const { events, olderChat, commands, options, knownSpells, session } = this.snapshot
     const logged = this.loggedEvent(event)
     const nextEvents = appendBounded(events, logged, EVENT_LOG_LIMIT)
-    const dropped = events.length === EVENT_LOG_LIMIT
+    const dropped = events.length === EVENT_LOG_LIMIT ? events[0] : undefined
     this.snapshot = {
       ...this.snapshot,
       events: nextEvents,
-      commands: dropped ? commandsFrom(commands, nextEvents[0]?.seq ?? logged.seq) : commands,
+      olderChat: nextOlderChat(olderChat, dropped),
+      commands:
+        dropped === undefined ? commands : commandsFrom(commands, nextEvents[0]?.seq ?? logged.seq),
       options: nextOptions(options, event, session.characterId),
       knownSpells: nextKnownSpells(knownSpells, event, session.characterId),
     }

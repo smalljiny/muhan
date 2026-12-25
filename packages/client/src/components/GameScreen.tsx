@@ -58,7 +58,8 @@ export function GameScreen({
   logRef,
   optionsButton = null,
 }: GameScreenProps) {
-  const { room, stats, inventory, options, knownSpells, events, commands, session } = snapshot
+  const { room, stats, inventory, options, knownSpells, events, olderChat, commands, session } =
+    snapshot
   const selfCharacterId = session.characterId
   const narrow = useNarrowViewport()
   const [picked, setPicked] = usePickedProduct(room?.roomId ?? null)
@@ -104,6 +105,7 @@ export function GameScreen({
         <GameLog
           ref={logRef}
           events={events}
+          olderChat={olderChat}
           commands={commands}
           hidden={channelFilter.hidden}
           selfCharacterId={selfCharacterId}

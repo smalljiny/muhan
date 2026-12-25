@@ -145,7 +145,7 @@ describe('안 본 이야기로 세는 때', () => {
     expectUnseen(0)
   })
 
-  it('상한으로 빠진 이야기는 수에서 빠진다', () => {
+  it('밀려난 대화에도 없는 이야기는 수에서 빠진다', () => {
     const log = renderLog([])
     openTab('전투')
     log.arrive(TOLD, TOLD, SAID)

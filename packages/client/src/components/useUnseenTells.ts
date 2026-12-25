@@ -14,6 +14,8 @@ import { nextUnseenTells, titlePrefix } from './unseenTells'
 
 interface UnseenTellsInput {
   readonly events: readonly LoggedEvent[]
+  /** events의 상한에 밀려난 대화. */
+  readonly olderChat: readonly LoggedEvent[]
   readonly tab: LogTab
   /** 채널 표시에서 끈 채널. */
   readonly hidden: ReadonlySet<ChatStreamChannel>
@@ -49,7 +51,13 @@ function useTitlePrefix(prefix: string): void {
 }
 
 /** 탭에 나타낼 안 본 이야기의 수. 이야기 채널을 껐으면 0이고, 세는 것은 이어 간다. */
-export function useUnseenTells({ events, tab, hidden, leftAtRef }: UnseenTellsInput): number {
+export function useUnseenTells({
+  events,
+  olderChat,
+  tab,
+  hidden,
+  leftAtRef,
+}: UnseenTellsInput): number {
   const visible = useSyncExternalStore(subscribeVisibility, isDocumentVisible)
   const tellHidden = hidden.has('tell')
   const [unseen, setUnseen] = useState(NONE)
@@ -60,7 +68,7 @@ export function useUnseenTells({ events, tab, hidden, leftAtRef }: UnseenTellsIn
     const judgedSeq = judgedSeqRef.current
     const shown = tab === 'all' || tab === 'chat'
     const watching = visible && shown && leftAtRef.current === null && !tellHidden
-    const seqs = nextUnseenTells(unseen.seqs, events, judgedSeq, { watching, tab })
+    const seqs = nextUnseenTells(unseen.seqs, events, judgedSeq, { watching, tab }, olderChat)
     const hiddenAfter = visible ? null : (unseen.hiddenAfter ?? judgedSeq)
     judgedSeqRef.current = events.at(-1)?.seq ?? judgedSeq
     if (seqs !== unseen.seqs || hiddenAfter !== unseen.hiddenAfter) {
