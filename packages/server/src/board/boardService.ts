@@ -1,6 +1,7 @@
 import {
   BOARD_LINE_MAX_BYTES,
   BOARD_LIST_LIMIT,
+  BOARD_NUMBER_MAX,
   BOARD_TEXT,
   BOARD_TITLE_MAX_BYTES,
   CHARACTER_NAME_MAX,
@@ -19,6 +20,8 @@ import type { BoardStore, StoredBoardPost } from './boardStore.js'
  * 게시판 물건 해석·type 검사·글삭제 사용법은 동기 게이트(boardGates)가 핸들러에서 먼저 본다. 이 모듈은
  * 게이트를 통과한 게시판 키(`type`)를 받아 저장소가 필요한 판정을 원본 순서대로 한다.
  *
+ * - 확정(board.c:284-310): 번호 발급 → 번호 상한 → 저장. 발급한 번호가 상한을 넘으면 저장하지 않고 까닭을
+ *   답한다. 카운터는 되돌리지 않는다. 그 뒤의 번호도 모두 상한을 넘어 답이 같다(#361).
  * - 읽기(board.c:350-386): 없는 번호 → 삭제 글(비-DM) → 관찰자 통지 → 조회수 갱신(읽는 이 ≠ 올린이) →
  *   글. 머리의 `readnum`은 증가 **전** 값이다.
  * - 글삭제(board.c:433-452): 없는 번호 → 권한(올린이 또는 DM) → 이미 지운 글 → 원자 갱신. 관찰자 통지 없음.
@@ -61,6 +64,7 @@ type BoardArticleEvent = Extract<ServerEvent, { type: 'board:article' }>
 
 const OUT_OF_RANGE: BoardServiceResult = { ok: false, message: BOARD_TEXT.outOfRange }
 const DELETED_POST: BoardServiceResult = { ok: false, message: BOARD_TEXT.deletedPost }
+const BOARD_FULL: BoardServiceResult = { ok: false, message: BOARD_TEXT.boardFull }
 
 /**
  * 이름 송출 정규화 — 코드 포인트마다 이름 금지 문자를 거르고 UTF-16 길이 40까지 남긴다.
@@ -115,7 +119,7 @@ export async function listBoard(
   return { ok: true, event: { type: 'board:listing', entries: posts.map(toListingEntry) } }
 }
 
-/** 확정 — 번호 발급 → 저장(readnum 0은 저장소가 채운다) → 등록(board.c:284-310). 줄 0개도 저장한다. */
+/** 확정 — 번호 발급 → 번호 상한 → 저장(readnum 0은 저장소가 채운다) → 등록(board.c:284-310). 줄 0개도 저장한다. */
 export async function postBoard(
   store: BoardStore,
   board: number,
@@ -124,6 +128,7 @@ export async function postBoard(
   now: Date,
 ): Promise<BoardServiceResult> {
   const number = await store.allocateNumber(board)
+  if (number > BOARD_NUMBER_MAX) return BOARD_FULL
   await store.insertPost({
     board,
     number,

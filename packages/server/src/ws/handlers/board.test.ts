@@ -132,6 +132,18 @@ describe('board:post', () => {
     ])
     expect(h.sentTo(OTHER_ID)).toEqual([])
   })
+
+  it('번호를 다 쓴 게시판은 명령의 id를 실어 까닭을 답하고 저장하지 않는다(#361)', async () => {
+    const h = setupBoard()
+    h.store.allocateNumber.mockResolvedValueOnce(1000000)
+
+    expect(h.run(post('제목', ['줄'], 'b7'))).toBeUndefined()
+    await settle()
+
+    expect(h.sentTo()).toEqual([ruleError('이 게시판에는 더 이상 글을 쓸 수 없습니다.', 'b7')])
+    expect(h.store.insertPost).not.toHaveBeenCalled()
+    expect(h.logger.error).not.toHaveBeenCalled()
+  })
 })
 
 describe('board:read', () => {

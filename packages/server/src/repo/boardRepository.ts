@@ -151,8 +151,9 @@ export class BoardRepository {
   /**
    * 게시판의 다음 글 번호를 원자적으로 발급한다. 카운터 `seq`는 발급한 개수이고 번호는
    * `seq + 1`이라 첫 번호가 2다(원본 첫 글 번호, D3 — 계획 "스펙과 다르게 판단한 점" 3).
-   * 발급 뒤 삽입이 실패하면 그 번호는 비고, `BOARD_NUMBER_MAX`를 넘은 번호는 `insertPost`가
-   * 경계 스키마로 거부한다(게시판당 글 999998개 한계).
+   * 발급 뒤 삽입이 실패하면 그 번호는 빈다. `BOARD_NUMBER_MAX`를 넘은 번호도 그대로 돌려준다.
+   * `postBoard`가 저장하지 않고 까닭을 답하며, `insertPost`의 경계 스키마가 마지막으로 거부한다
+   * (게시판당 글 999998개 한계).
    */
   async allocateNumber(board: number): Promise<number> {
     const counter = await this.counters.findOneAndUpdate(

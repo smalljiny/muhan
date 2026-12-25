@@ -128,14 +128,20 @@ describe('원문 문구 표(board.c·magic1.c)', () => {
       actual: BOARD_TEXT.busy,
       expected: '게시판 일을 보고 있습니다. 잠시 후 다시 하세요.',
     },
+    // 포트 문구 — 글 번호를 다 쓴 게시판(#361)
+    {
+      line: 'port:boardFull',
+      actual: BOARD_TEXT.boardFull,
+      expected: '이 게시판에는 더 이상 글을 쓸 수 없습니다.',
+    },
   ]
 
   it.each(rows)('$line → $expected', ({ actual, expected }) => {
     expect(actual).toBe(expected)
   })
 
-  it('문구 키는 원문 14개 + 포트 2개다', () => {
-    expect(Object.keys(BOARD_TEXT)).toHaveLength(16)
+  it('문구 키는 원문 14개 + 포트 3개다', () => {
+    expect(Object.keys(BOARD_TEXT)).toHaveLength(17)
   })
 })
 

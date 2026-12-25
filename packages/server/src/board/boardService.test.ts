@@ -21,6 +21,7 @@ import {
 const OUT_OF_RANGE = '범위에 벗어나는 게시물입니다.'
 const DELETED_POST = '삭제된 게시물입니다.'
 const NO_PERMISSION = '당신에게는 삭제할 권한이 없습니다.'
+const BOARD_FULL = '이 게시판에는 더 이상 글을 쓸 수 없습니다.'
 
 interface FakeStore extends BoardStore {
   readonly calls: { method: string; args: unknown[] }[]
@@ -204,6 +205,33 @@ describe('postBoard', () => {
     })
     expect(store.count('insertPost')).toBe(1)
     expect(store.posts.get('100:2')?.lineCount).toBe(0)
+  })
+
+  it('마지막 번호 999999는 저장한다', async () => {
+    const store = fakeStore()
+    store.allocateNumber = () => Promise.resolve(999999)
+    expect(await postBoard(store, 100, AUTHOR, { title: 't', lines: [] }, NOW)).toEqual({
+      ok: true,
+      event: { type: 'board:posted' },
+    })
+    expect([...store.posts.keys()]).toEqual(['100:999999'])
+  })
+
+  it('번호가 999999를 넘으면 저장하지 않고 까닭을 답한다 — 그 뒤의 번호도 같다(#361)', async () => {
+    const store = fakeStore()
+    const allocateNumber = vi
+      .fn<BoardStore['allocateNumber']>()
+      .mockResolvedValueOnce(1000000)
+      .mockResolvedValueOnce(1000001)
+    store.allocateNumber = allocateNumber
+    const draft = { title: 't', lines: ['가'] }
+    const full = { ok: false, message: BOARD_FULL }
+
+    expect(await postBoard(store, 100, AUTHOR, draft, NOW)).toEqual(full)
+    expect(await postBoard(store, 100, AUTHOR, draft, NOW)).toEqual(full)
+    expect(allocateNumber).toHaveBeenCalledTimes(2)
+    expect(store.count('insertPost')).toBe(0)
+    expect(store.posts.size).toBe(0)
   })
 
   it('저장소 오류는 그대로 전파한다', async () => {

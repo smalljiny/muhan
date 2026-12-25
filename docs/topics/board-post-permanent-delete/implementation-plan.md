@@ -59,27 +59,28 @@ P-T 밖의 단언이 깨지거나, 이 계획에 없는 제품 코드를 고쳐�
 
 ## Story List
 
-### [ ] Story 1: 지운 글을 글삭제로 되살리지 못하게 한다
+### [x] Story 1: 지운 글을 글삭제로 되살리지 못하게 한다
 
 - **Type**: tdd
 - **Goal**: 스펙 §3.1과 §3.2를 넣는다(G1).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for deleting a post that is already deleted
-  - [ ] T1.2 — Replace the toggle with a delete that only matches live posts
-  - [ ] T1.3 — Drop the restored field and text and raise the protocol version
+  - [x] T1.1 — Write failing tests for deleting a post that is already deleted
+  - [x] T1.2 — Replace the toggle with a delete that only matches live posts
+  - [x] T1.3 — Drop the restored field and text and raise the protocol version
 - **Completion Criteria**:
-  - [ ] P-V 여섯 명령이 모두 exit 0
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 서비스: 올린이와 운영자가 각각 지운 글을 올린이와 운영자가 다시 지우면 모두 "삭제된 게시물입니다."이고 저장된 값이 그대로라는 단언이 있다
-  - [ ] 서비스: 권한이 없는 사람은 지운 글에도 권한 문구를 받는다는 단언이 있다
-  - [ ] 서비스: 조회와 갱신 사이에 다른 사람이 지웠으면 같은 문구로 답하고 값이 그대로라는 단언이 있다
-  - [ ] 저장소: 조회수 0은 −1, 5는 −5가 되고, 이미 지운 글과 없는 글은 바꾸지 않고 `null`이라는 단언이 있다
-  - [ ] 저장소: 같은 글을 동시에 두 번 지우면 하나만 성공하고 글이 지워진 채라는 단언이 있다
-  - [ ] 운영자가 지운 글을 목록과 읽기에서 보는 기존 단언이 그대로 통과한다
-  - [ ] `board:deleted`에 `restored`가 있으면 스키마가 거부하고, `BOARD_TEXT.restored`를 쓰는 곳이 없다
-  - [ ] `PROTOCOL_VERSION`이 develop의 값 + 1이고 `version.ts`의 이력 주석에 까닭이 있다
-  - [ ] 바꾼 기존 단언은 까닭과 함께 로컬 폴더의 `changed-assertions.md`에 적는다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 여섯 명령이 모두 exit 0
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 서비스: 올린이와 운영자가 각각 지운 글을 올린이와 운영자가 다시 지우면 모두 "삭제된 게시물입니다."이고 저장된 값이 그대로라는 단언이 있다
+  - [x] 서비스: 권한이 없는 사람은 지운 글에도 권한 문구를 받는다는 단언이 있다
+  - [x] 서비스: 조회와 갱신 사이에 다른 사람이 지웠으면 같은 문구로 답하고 값이 그대로라는 단언이 있다
+  - [x] 저장소: 조회수 0은 −1, 5는 −5가 되고, 이미 지운 글과 없는 글은 바꾸지 않고 `null`이라는 단언이 있다
+  - [x] 저장소: 같은 글을 동시에 두 번 지우면 하나만 성공하고 글이 지워진 채라는 단언이 있다
+  - [x] 운영자가 지운 글을 목록과 읽기에서 보는 기존 단언이 그대로 통과한다
+  - [x] `board:deleted`에 `restored`가 있으면 스키마가 거부하고, `BOARD_TEXT.restored`를 쓰는 곳이 없다
+  - [x] `PROTOCOL_VERSION`이 develop의 값 + 1이고 `version.ts`의 이력 주석에 까닭이 있다
+  - [x] 바꾼 기존 단언은 까닭과 함께 로컬 폴더의 `changed-assertions.md`에 적는다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 1e3a08f75f05a5973397744b5b7ae2007c6c09a8
 - **Commit**: `feat(server): 지운 게시글을 되살리지 못하게 한다`
   ```
   올린이가 운영자가 지운 글을 되살릴 수 있던 것을 막는다.
