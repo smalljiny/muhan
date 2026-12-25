@@ -4,12 +4,14 @@ export function errorCodeOf(error: unknown): string | undefined {
   return typeof error.code === 'string' ? error.code : undefined
 }
 
-/** 쿠키나 ID 토큰이 만료·취소됐거나 그 사용자가 중지·삭제됐음을 뜻하는 코드. */
+/** 쿠키나 ID 토큰이 무효·만료·취소됐거나 그 사용자가 중지·삭제됐음을 뜻하는 코드. */
 const REJECTED_CODES: ReadonlySet<string> = new Set([
   'auth/session-cookie-expired',
   'auth/session-cookie-revoked',
   'auth/id-token-expired',
   'auth/id-token-revoked',
+  // 쿠키를 만들 때 서버가 ID 토큰을 거부한 것. 검증은 이 코드를 던지지 않는다.
+  'auth/invalid-id-token',
   'auth/user-disabled',
   'auth/user-not-found',
 ])
@@ -45,4 +47,14 @@ export function hasReadablePayload(token: string): boolean {
   } catch {
     return false
   }
+}
+
+/**
+ * 코드와 문구만 남긴 새 오류를 만든다. SDK 오류에는 요청 본문(ID 토큰, 쿠키)과 응답 본문(이메일)이 달려
+ * 있어, 그대로 던지면 HTTP 오류 처리기가 로그에 남긴다.
+ */
+export function withoutRequestData(error: unknown): Error {
+  const code = errorCodeOf(error)
+  const cleaned = new Error(error instanceof Error ? error.message : 'Firebase 호출에 실패했다')
+  return code === undefined ? cleaned : Object.assign(cleaned, { code })
 }

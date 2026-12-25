@@ -1,3 +1,5 @@
+import { SESSION_COOKIE_NAME } from '../auth/sessionCookie.js'
+
 /**
  * Cookie 헤더 손수 파싱 — `@fastify/cookie` 의존 없이 단일 `Cookie` 헤더 문자열을 key→value 맵으로
  * 분해한다. WS upgrade preValidation 게이트가 `__session` 쿠키 하나만 필요로 하므로 최소 파서로 충분하다.
@@ -32,5 +34,5 @@ export function parseCookieHeader(header: string | undefined): Record<string, st
  */
 export function extractSessionCookie(header: string | undefined): string | undefined {
   const cookies = parseCookieHeader(header)
-  return Object.hasOwn(cookies, '__session') ? cookies.__session : undefined
+  return Object.hasOwn(cookies, SESSION_COOKIE_NAME) ? cookies[SESSION_COOKIE_NAME] : undefined
 }

@@ -41,8 +41,7 @@ describe('dev 로그인 라우트 게이팅', () => {
     const res = await app.inject({ method: 'GET', url: '/dev/login' })
 
     const setCookie = firstSetCookie(res.headers['set-cookie'])
-    expect(setCookie).toMatch(/;\s*Path=\//i)
-    expect(setCookie).not.toMatch(/;\s*Secure/i)
+    expect(setCookie).toBe('__session=dev-seed-cookie; Path=/; HttpOnly')
 
     await app.close()
   })

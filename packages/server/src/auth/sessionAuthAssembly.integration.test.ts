@@ -15,6 +15,7 @@ import { buildDevSeedCharacterDoc } from './devSeedCharacter.js'
 import { DEV_SEED_CHARACTER } from './devSeedSessionAuth.js'
 import { FirebaseSessionAuthAdapter } from './firebaseSessionAuthAdapter.js'
 import type { SessionCookieVerifier } from './sessionCookieVerifier.js'
+import type { SessionIssuer } from './sessionIssuer.js'
 import { EnvSchema } from '../config/env.js'
 import { AccountRepository } from '../repo/accountRepository.js'
 import { CharacterRepository } from '../repo/characterRepository.js'
@@ -52,6 +53,12 @@ function fakeCreateVerifier() {
   return vi.fn((_projectId: string) => verifier)
 }
 
+/** fake SessionIssuer 팩토리 — 개발용 경로가 부르지 않음을 관측한다. */
+const createIssuer = vi.fn((_projectId: string): SessionIssuer => ({
+  verifyIdToken: () => Promise.resolve(null),
+  createSessionCookie: () => Promise.resolve(null),
+}))
+
 /** 실 로그인 경로의 필수 설정. */
 const REAL_LOGIN_ENV = {
   DEV_LOGIN_ENABLED: 'false',
@@ -85,6 +92,7 @@ describe('assembleSessionAuth (integration)', () => {
   beforeEach(async () => {
     await raw.deleteMany({})
     checkAccessToken.mockClear()
+    createIssuer.mockClear()
     insertSpy = vi.spyOn(characters, 'insertIfAbsent')
   })
 
@@ -100,6 +108,7 @@ describe('assembleSessionAuth (integration)', () => {
       accounts,
       characters,
       createVerifier,
+      createIssuer,
       checkAccessToken,
     })
 
@@ -111,6 +120,8 @@ describe('assembleSessionAuth (integration)', () => {
     expect(config.FIREBASE_AUTH_DOMAIN).toBeUndefined()
     expect(checkAccessToken).not.toHaveBeenCalled()
     expect(createVerifier).not.toHaveBeenCalled()
+    expect(createIssuer).not.toHaveBeenCalled()
+    expect(result.sessionRoutes).toEqual({ kind: 'dev' })
     const stored = await raw.findOne({ _id: SEED_ID })
     expect(stored?.accountId).toBe(SEED_ACCOUNT)
     const listed = await result.sessionAuth.listCharacters(SEED_ACCOUNT)
@@ -120,6 +131,7 @@ describe('assembleSessionAuth (integration)', () => {
       accounts,
       characters,
       createVerifier,
+      createIssuer,
       checkAccessToken,
     })
     expect(again.devSeedResult).toBe('kept')
@@ -133,6 +145,7 @@ describe('assembleSessionAuth (integration)', () => {
       accounts,
       characters,
       createVerifier,
+      createIssuer,
       checkAccessToken,
     })
 
@@ -155,7 +168,13 @@ describe('assembleSessionAuth (integration)', () => {
       const config = parseConfig({ ...REAL_LOGIN_ENV, ...env })
 
       await expect(
-        assembleSessionAuth(config, { accounts, characters, createVerifier, checkAccessToken }),
+        assembleSessionAuth(config, {
+          accounts,
+          characters,
+          createVerifier,
+          createIssuer,
+          checkAccessToken,
+        }),
       ).rejects.toThrow('FIREBASE_PROJECT_ID가 필요하다')
       expect(createVerifier).not.toHaveBeenCalled()
       expect(insertSpy).not.toHaveBeenCalled()
@@ -176,6 +195,7 @@ describe('assembleSessionAuth (integration)', () => {
           accounts,
           characters,
           createVerifier: fakeCreateVerifier(),
+          createIssuer,
           checkAccessToken,
         }),
       ).rejects.toThrow('DEV_LOGIN_ENABLED requires NODE_ENV=development or test')
@@ -192,6 +212,7 @@ describe('assembleSessionAuth (integration)', () => {
         accounts,
         characters,
         createVerifier: fakeCreateVerifier(),
+        createIssuer,
         checkAccessToken,
       }),
     ).rejects.toThrow('dev 시드 인증 조립 실패')
@@ -209,6 +230,7 @@ describe('assembleSessionAuth (integration)', () => {
         accounts,
         characters,
         createVerifier: fakeCreateVerifier(),
+        createIssuer,
         checkAccessToken,
       }),
     ).rejects.toThrow('dev 시드 캐릭터 정합 실패')

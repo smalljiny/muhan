@@ -1,7 +1,7 @@
 /**
  * 부팅 세션 인증 조립 — DEV_LOGIN_ENABLED 플래그로 dev 시드 경로와 Firebase 경로를 분기한다.
- * firebase-admin 결합을 부팅 엔트리로 국한하기 위해 verifier 팩토리(`deps.createVerifier`)와 접근 토큰 확인
- * (`deps.checkAccessToken`)을 주입받는다.
+ * firebase-admin 결합을 부팅 엔트리로 국한하기 위해 verifier·issuer 팩토리(`deps.createVerifier`,
+ * `deps.createIssuer`)와 접근 토큰 확인(`deps.checkAccessToken`)을 주입받는다.
  */
 import type { Env } from '../config/env.js'
 import type { AccountRepository } from '../repo/accountRepository.js'
@@ -12,6 +12,8 @@ import { errorCodeOf } from './firebaseAuthError.js'
 import { FirebaseSessionAuthAdapter } from './firebaseSessionAuthAdapter.js'
 import type { SessionAuthPort } from './sessionAuthPort.js'
 import type { SessionCookieVerifier } from './sessionCookieVerifier.js'
+import type { SessionIssuer } from './sessionIssuer.js'
+import type { SessionLogin } from './sessionRoutes.js'
 
 type SessionAuthAssemblyConfig = Pick<
   Env,
@@ -29,12 +31,15 @@ type SessionAuthAssemblyDeps = {
   accounts: AccountRepository
   characters: CharacterRepository
   createVerifier: (projectId: string) => SessionCookieVerifier
+  createIssuer: (projectId: string) => SessionIssuer
   /** 기본 자격증명으로 접근 토큰을 받아 본다. 받지 못하면 reject한다. 실 로그인 경로만 부른다. */
   checkAccessToken: () => Promise<void>
 }
 
 type SessionAuthAssembly = {
   sessionAuth: SessionAuthPort
+  /** `/auth/session` 라우트의 로그인 방법과 의존. */
+  sessionRoutes: SessionLogin
   devLoginSeedCookie?: string
   devSeedResult?: 'inserted' | 'kept'
 }
@@ -61,17 +66,17 @@ async function assertAccessToken(checkAccessToken: () => Promise<void>): Promise
 }
 
 /**
- * 실 FirebaseSessionAuthAdapter를 조립한다(DEV_LOGIN off 경로). 설정이나 자격증명이 맞지 않으면
+ * 실 FirebaseSessionAuthAdapter와 세션 라우트의 의존을 조립한다(DEV_LOGIN off 경로). 설정이나 자격증명이 맞지 않으면
  * throw해 fail-fast한다 — 로그인도 검증도 할 수 없는 서버가 프로덕션에 배포되는 것을 막는다.
  * 어댑터는 주입된 verifier seam에만 의존한다.
  */
 async function buildFirebaseSessionAuth(
   config: SessionAuthAssemblyConfig,
   deps: SessionAuthAssemblyDeps,
-): Promise<FirebaseSessionAuthAdapter> {
+): Promise<SessionAuthAssembly> {
   const projectId = requireSetting(config.FIREBASE_PROJECT_ID, 'FIREBASE_PROJECT_ID가')
-  requireSetting(config.FIREBASE_WEB_API_KEY, 'FIREBASE_WEB_API_KEY가')
-  requireSetting(config.FIREBASE_AUTH_DOMAIN, 'FIREBASE_AUTH_DOMAIN이')
+  const apiKey = requireSetting(config.FIREBASE_WEB_API_KEY, 'FIREBASE_WEB_API_KEY가')
+  const authDomain = requireSetting(config.FIREBASE_AUTH_DOMAIN, 'FIREBASE_AUTH_DOMAIN이')
   if (config.FIREBASE_AUTH_EMULATOR_HOST) {
     throw new Error(
       'FIREBASE_AUTH_EMULATOR_HOST를 지워야 한다 (실 로그인 경로에서 서명 없는 토큰을 받아들이게 된다)',
@@ -79,7 +84,16 @@ async function buildFirebaseSessionAuth(
   }
   await assertAccessToken(deps.checkAccessToken)
   const verifier = deps.createVerifier(projectId)
-  return new FirebaseSessionAuthAdapter(verifier, deps.accounts, deps.characters)
+  return {
+    sessionAuth: new FirebaseSessionAuthAdapter(verifier, deps.accounts, deps.characters),
+    sessionRoutes: {
+      kind: 'google',
+      webConfig: { apiKey, authDomain, projectId },
+      issuer: deps.createIssuer(projectId),
+      accounts: deps.accounts,
+      now: () => Date.now(),
+    },
+  }
 }
 
 /**
@@ -96,12 +110,17 @@ export async function assembleSessionAuth(
   deps: SessionAuthAssemblyDeps,
 ): Promise<SessionAuthAssembly> {
   if (!config.DEV_LOGIN_ENABLED) {
-    return { sessionAuth: await buildFirebaseSessionAuth(config, deps) }
+    return buildFirebaseSessionAuth(config, deps)
   }
   if (config.NODE_ENV !== 'development' && config.NODE_ENV !== 'test') {
     throw new Error('DEV_LOGIN_ENABLED requires NODE_ENV=development or test')
   }
   const sessionAuth = createDevSeedAuthAdapterFromEnv(config)
   const devSeedResult = await seedDevCharacter(deps.characters, config.DEV_SEED_ACCOUNT_ID)
-  return { sessionAuth, devLoginSeedCookie: config.DEV_SEED_COOKIE, devSeedResult }
+  return {
+    sessionAuth,
+    sessionRoutes: { kind: 'dev' },
+    devLoginSeedCookie: config.DEV_SEED_COOKIE,
+    devSeedResult,
+  }
 }

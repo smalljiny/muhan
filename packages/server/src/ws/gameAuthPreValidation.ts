@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest } from 'fastify'
+import { isAllowedOrigin } from '../auth/allowedOrigin.js'
 import type { SessionAuthPort } from '../auth/sessionAuthPort.js'
-import { getConfig } from '../config/env.js'
 import type { ConnectionQuota } from './connectionQuota.js'
 import { extractSessionCookie } from './cookies.js'
 
@@ -38,11 +38,8 @@ export function gameAuthPreValidation(
   quota: ConnectionQuota,
 ): (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> {
   return async (req, reply) => {
-    const config = getConfig()
-
     // (1) Origin 게이트 — fail-closed.
-    const origin = req.headers.origin
-    if (origin === undefined || !config.WS_ALLOWED_ORIGINS.includes(origin)) {
+    if (!isAllowedOrigin(req.headers.origin)) {
       return reply.code(403).send({ error: 'forbidden_origin' })
     }
 

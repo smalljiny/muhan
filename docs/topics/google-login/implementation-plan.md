@@ -62,27 +62,28 @@ P-T 밖의 단언이 깨지거나, P-F의 파일을 고쳐야 하거나, P-L을 
 
 ## Story List
 
-### [ ] Story 1: 취소된 세션과 정지된 계정을 거부하고 부팅에서 설정을 본다
+### [x] Story 1: 취소된 세션과 정지된 계정을 거부하고 부팅에서 설정을 본다
 
 - **Type**: tdd
 - **Goal**: 스펙 §3.2의 검증과 §3.3의 부팅 점검을 넣는다(G4, G5).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for error sorting, banned accounts, and boot checks
-  - [ ] T1.2 — Check revocation and sort verification failures into null or throw
+  - [x] T1.1 — Write failing tests for error sorting, banned accounts, and boot checks
+  - [x] T1.2 — Check revocation and sort verification failures into null or throw
     - 오류 코드를 나누는 함수는 firebase-admin을 부르지 않는 새 파일에 두어 단위 테스트한다. `firebaseVerifier.ts`는 커버리지에서 빠지므로 연결만 남긴다.
-  - [ ] T1.3 — Reject banned accounts on every validation
+  - [x] T1.3 — Reject banned accounts on every validation
     - 업서트의 중복 방지 캐시와 떼어 놓는다.
-  - [ ] T1.4 — Initialize with default credentials and fail fast on bad settings
+  - [x] T1.4 — Initialize with default credentials and fail fast on bad settings
     - `FIREBASE_WEB_API_KEY`와 `FIREBASE_AUTH_DOMAIN`을 환경 스키마에 선택 값으로 더하고, 실 로그인 조립에서 필수로 본다. 접근 토큰 확인은 주입받은 함수로 부른다.
 - **Completion Criteria**:
-  - [ ] P-V 명령이 모두 exit 0
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 무효, 만료, 취소, 중지, 삭제의 오류 코드마다 `null`이고, 네트워크 오류와 코드 없는 오류는 던진다는 단언이 있다
-  - [ ] 검증이 던지면 `/game` 업그레이드가 401이 아니라 500이고, 다음 접속은 성공한다는 단언이 있다
-  - [ ] 한 번 들어왔던 계정을 `banned`로 바꾸면 같은 어댑터의 다음 검증이 `null`이라는 단언이 있다
-  - [ ] 실 로그인 경로에서 설정 셋이 하나씩 빠질 때, 접근 토큰을 받지 못할 때, 에뮬레이터 변수가 있을 때 조립이 실패한다는 단언이 있다
-  - [ ] 개발용 경로는 새 설정과 자격증명 없이 조립되고 접근 토큰 확인을 부르지 않는다는 단언이 있다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 명령이 모두 exit 0
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 무효, 만료, 취소, 중지, 삭제의 오류 코드마다 `null`이고, 네트워크 오류와 코드 없는 오류는 던진다는 단언이 있다
+  - [x] 검증이 던지면 `/game` 업그레이드가 401이 아니라 500이고, 다음 접속은 성공한다는 단언이 있다
+  - [x] 한 번 들어왔던 계정을 `banned`로 바꾸면 같은 어댑터의 다음 검증이 `null`이라는 단언이 있다
+  - [x] 실 로그인 경로에서 설정 셋이 하나씩 빠질 때, 접근 토큰을 받지 못할 때, 에뮬레이터 변수가 있을 때 조립이 실패한다는 단언이 있다
+  - [x] 개발용 경로는 새 설정과 자격증명 없이 조립되고 접근 토큰 확인을 부르지 않는다는 단언이 있다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 2e8c289504702e0f6e755afd35c233e0478e2689
 - **Commit**: `feat(server): 취소된 세션과 정지된 계정의 접속을 거부한다`
   ```
   Refs #208, #89

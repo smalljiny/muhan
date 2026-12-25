@@ -2,7 +2,7 @@ import { Agent } from 'node:https'
 import { deleteApp, initializeApp, type App } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { isRejectedCredentialError } from './firebaseAuthError.js'
+import { isRejectedCredentialError, withoutRequestData } from './firebaseAuthError.js'
 
 /** firebase-admin 오류처럼 문자열 code를 가진 Error. */
 function sdkError(code: string, message = '문구'): Error {
@@ -15,6 +15,7 @@ describe('isRejectedCredentialError', () => {
     ['취소된 쿠키', 'auth/session-cookie-revoked'],
     ['만료된 ID 토큰', 'auth/id-token-expired'],
     ['취소된 ID 토큰', 'auth/id-token-revoked'],
+    ['쿠키를 만들 때 서버가 거부한 ID 토큰', 'auth/invalid-id-token'],
     ['중지된 사용자', 'auth/user-disabled'],
     ['삭제된 사용자', 'auth/user-not-found'],
   ])('%s(%s)는 거부된 자격이다', (_label, code) => {
@@ -52,6 +53,31 @@ describe('isRejectedCredentialError', () => {
     ['undefined', undefined],
   ])('%s는 거부된 자격이 아니다', (_label, error) => {
     expect(isRejectedCredentialError(error)).toBe(false)
+  })
+})
+
+describe('withoutRequestData', () => {
+  it('코드와 문구만 남기고 요청과 응답을 버린다', () => {
+    const original = Object.assign(sdkError('auth/internal-error', '장애 문구'), {
+      cause: { response: { config: { data: 'secret' } } },
+      httpResponse: { data: 'secret' },
+    })
+    const cleaned = withoutRequestData(original)
+
+    expect(cleaned).toBeInstanceOf(Error)
+    expect(cleaned.message).toBe('장애 문구')
+    expect(Object.entries(cleaned)).toEqual([['code', 'auth/internal-error']])
+    expect(cleaned.cause).toBeUndefined()
+  })
+
+  it('코드가 없으면 문구만 남긴다', () => {
+    const cleaned = withoutRequestData(new SyntaxError('문구'))
+    expect(cleaned.message).toBe('문구')
+    expect(Object.entries(cleaned)).toEqual([])
+  })
+
+  it('Error가 아닌 값은 내용을 옮기지 않는다', () => {
+    expect(withoutRequestData('secret').message).not.toContain('secret')
   })
 })
 
@@ -137,6 +163,12 @@ describe('isRejectedCredentialError — 실제 firebase-admin 오류', () => {
   it.each(kinds)('$kind: 다른 프로젝트의 값은 거부된 자격이다', async ({ issuer, verify }) => {
     const error = await thrownBy(verify(fakeJwt(issuer, { aud: 'other-project' })))
     expect(error).toMatchObject({ code: 'auth/argument-error' })
+    expect(isRejectedCredentialError(error)).toBe(true)
+  })
+
+  it('쿠키를 만들 때 SDK가 거부한 ID 토큰은 거부된 자격이다', async () => {
+    const error = await thrownBy(getAuth(app).createSessionCookie('', { expiresIn: 3_600_000 }))
+    expect(error).toMatchObject({ code: 'auth/invalid-id-token' })
     expect(isRejectedCredentialError(error)).toBe(true)
   })
 })

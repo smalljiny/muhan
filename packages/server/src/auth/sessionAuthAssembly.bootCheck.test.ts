@@ -8,9 +8,15 @@ import { ObjectRepository } from '../repo/objectRepository.js'
 import { FirebaseSessionAuthAdapter } from './firebaseSessionAuthAdapter.js'
 import { assembleSessionAuth } from './sessionAuthAssembly.js'
 import type { SessionCookieVerifier } from './sessionCookieVerifier.js'
+import type { SessionIssuer } from './sessionIssuer.js'
 
 // 실 로그인 경로의 부팅 점검. 조립은 DB를 읽지 않으므로 빈 Db로 충분하다.
 const db = {} as Db
+
+const issuer: SessionIssuer = {
+  verifyIdToken: () => Promise.resolve(null),
+  createSessionCookie: () => Promise.resolve(null),
+}
 
 const REAL_ENV = {
   MONGODB_URI: 'mongodb://localhost:27017',
@@ -28,6 +34,7 @@ function makeDeps() {
     accounts: new AccountRepository(db),
     characters: new CharacterRepository(db, objects),
     createVerifier: vi.fn((_projectId: string) => verifier),
+    createIssuer: vi.fn((_projectId: string) => issuer),
     checkAccessToken: vi.fn(() => Promise.resolve()),
   }
 }
@@ -58,6 +65,26 @@ describe('assembleSessionAuth — 실 로그인 부팅 점검', () => {
     expect(deps.checkAccessToken.mock.invocationCallOrder[0]).toBeLessThan(
       deps.createVerifier.mock.invocationCallOrder[0] ?? 0,
     )
+  })
+
+  it('세션 라우트에 웹 설정, issuer, 계정 저장소, 현재 시각을 넘긴다', async () => {
+    const deps = makeDeps()
+
+    const { sessionRoutes } = await assembleSessionAuth(EnvSchema.parse(REAL_ENV), deps)
+
+    expect(sessionRoutes).toMatchObject({
+      kind: 'google',
+      webConfig: {
+        apiKey: 'test-web-key',
+        authDomain: 'test-project.example.com',
+        projectId: 'test-project',
+      },
+    })
+    if (sessionRoutes.kind !== 'google') throw new Error('실 로그인이어야 한다')
+    expect(sessionRoutes.issuer).toBe(issuer)
+    expect(sessionRoutes.accounts).toBe(deps.accounts)
+    expect(Math.abs(sessionRoutes.now() - Date.now())).toBeLessThan(5_000)
+    expect(deps.createIssuer).toHaveBeenCalledWith('test-project')
   })
 
   const missingCases = (
