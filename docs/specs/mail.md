@@ -29,7 +29,7 @@
 | server domain | `mail/mailGates.ts` | 순수 동기 게이트(우체국·받는 사람 인자) |
 | server domain | `mail/mailService.ts` | 저장소가 필요한 단계(받는 사람 존재·상한 둘·저장·읽기·지우기) |
 | server domain | `mail/senderName.ts` | `toSenderName` — 저장된 보낸이 이름의 송출 정리. 메모와 함께 쓴다([`growth-personal-commands.md`](growth-personal-commands.md) §메모) |
-| server util | `util/keyedSerial.ts` | `createKeyedSerial` — 같은 키의 작업을 부른 순서대로 하나씩 돌리고 결과를 돌려준다. 메모와 함께 쓴다 |
+| server util | `util/keyedSerial.ts` | `createKeyedSerial` — 같은 키의 작업을 부른 순서대로 하나씩 돌리고 결과를 돌려준다. 메모, 캐릭터 생성([`account-character.md`](account-character.md) 「캐릭터 수 상한」)과 함께 쓴다 |
 | server ws | `ws/handlers/mail.ts`·`ws/mailDeps.ts` | 핸들러, 우편 전용 직렬 레인과 받는 사람별 차례 조립 |
 | server ws | `ws/loggedLane.ts` | `createLoggedLane` — 작업의 오류를 로그로 남기는 직렬 레인. 은행 레인을 감싸며, 직렬 레인을 두는 모든 기능의 조립이 쓴다 |
 | server ws | `ws/handlers/laneSteps.ts` | 레인에 넣기 `submitOrReject`와 저장소 단계 마치기 `settleToSelf`. 직렬 레인을 쓰는 핸들러들이 함께 쓴다([`bank-items.md`](bank-items.md) §레인 핸들러의 공통 단계) |
@@ -242,7 +242,7 @@ SOV — 동사는 마지막 단어다. 로컬 거부는 없고 판정은 모두 
 - **응답이 오지 않는 알림 조회**: 접속 때의 메모 조회와 편지 조회는 30초에 끊긴다. 오류를 기록하고 그 배치의 토큰을 지운다. 전하지 못한 메모는 지우지 않았으므로 다음 접속에 다시 전한다. 전한 메모를 지우는 요청에는 제한이 없어, DB가 답하지 않으면 토큰이 표에 남는다. 캐릭터마다 많아야 하나이고, 같은 캐릭터가 다시 들어오면 덮인다.
 - **전에 넘친 우편함은 정리하지 않는다**. 20통을 넘은 우편함은 받는 사람이 지울 때까지 새 편지를 받지 않는다. 읽기 한도를 40통으로 두는 까닭이 이 편지들이다.
 - 인바운드 유량 상한(초당 10, [`ws-rate-limit.md`](ws-rate-limit.md))이 한 보낸이의 반복을 다시 묶는다.
-- **여러 캐릭터**: 보낸이별 상한은 캐릭터 단위다. 한 사람이 캐릭터를 네 개 이상 쓰면 남의 우편함을 채울 수 있다.
+- **여러 캐릭터**: 보낸이별 상한은 캐릭터 단위다. 한 사람이 캐릭터를 네 개 이상 쓰면 남의 우편함을 채울 수 있다. 한 계정이 캐릭터를 다섯까지 가지므로 계정 하나로도 된다.
 - **지움을 짐작할 수 있다**: 상한까지 보낸 사람은 거부가 풀리는 것으로 받는 사람이 편지를 지웠음을 알 수 있다.
 - **확정 거부 때 초안은 없다**(OQ4). 상한은 시작할 때 미리 알리지만, 쓰는 동안 다른 사람이 우편함을 채우거나 쓰는 사람이 우체국을 벗어나 확정이 거부되면 쓴 글을 버린다. composer는 보내는 것과 동시에 idle이 되고 거부는 오류 배너로만 보인다. 초안 보존은 #62와 함께 정한다. 게시글도 같다.
 - **편지에는 그만두는 입력이 없다**(OQ5). 원본 `postedit`는 `.`만 본다(`post.c:91-95`). `!!`는 본문이다. 그만두려면 칸의 `그만두기`를 누른다. `!!`로 그만두는 것은 원본 게시판의 규칙이라 게시글에만 있다.

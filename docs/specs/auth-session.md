@@ -46,7 +46,7 @@
 | `validateSessionCookie(cookie)` | `AccountIdentity \| null` — 유효 쿠키면 신원, 아니면 null |
 | `listCharacters(accountId)` | `CharacterSummary[]` — 계정 캐릭터 요약(얕은 복사본) |
 | `isCharacterNameTaken(name)` | `boolean` — 영문 대소문자를 접어 같은 이름이 이미 있는지. 미리 알리는 용도이고 최종 판정은 `createCharacter`가 한다 |
-| `createCharacter(accountId, dto)` | `CharacterSummary` — 생성 후 요약 반환. 이미 있는 이름이면 `CharacterNameTakenError` throw([`account-character.md`](account-character.md) 「쓸 수 없는 이름」) |
+| `createCharacter(accountId, dto)` | `CharacterSummary` — 생성 후 요약 반환. 계정의 살아 있는 캐릭터가 다섯 이상이면 `CharacterLimitError`, 이미 있는 이름이면 `CharacterNameTakenError` throw. 상한을 먼저 본다([`account-character.md`](account-character.md) 「캐릭터 수 상한」·「쓸 수 없는 이름」) |
 | `assertOwnership(accountId, characterId)` | `void` — 미소유 시 `OwnershipError` throw |
 
 `OwnershipError`는 not-found와 not-owned를 **하나의 결과로 collapse**한다(존재 비공개 — 열거 오라클 차단). 상세 메시지(accountId/characterId 포함)는 내부 전용이며 클라이언트로 나가지 않는다.
@@ -67,7 +67,7 @@
 - **2층 StateHandler** (`sessionFsm.ts`) — `onEnter`(prompt 발생)·`handleInput`(포트 호출 후 다음 상태 반환)·선택 `onExit`. 이벤트는 주입 `emit` 콜백으로만 내보낸다(소켓 직접 접근 금지).
 - **3층 연결** (`sessionFsm.ts`) — `enterState`(ctx.state 대입 + onEnter 실행, 유일한 상태 변이 지점)·`applyTransition`·`enterInitialState`·`handleSessionFrame`. 셸(`gameFrame.ts`)이 `emit = (e) => safeSend(socket, e)`를 주입해 호출한다.
 
-`SessionContext`는 `account`(게이트 확정 신원)·`sessionAuth`·`emit`·`rearmDeadline`·`clearDeadline`을 담는다(데드라인 콜백은 required — 주입 누락 시 컴파일에서 걸려 silent DoS 방지). create 대화 서브상태(`createProgress`)는 소켓 수명 동안 유지되는 `FsmContext`에 둔다.
+`SessionContext`는 `account`(게이트 확정 신원)·`sessionAuth`·`emit`·`rearmDeadline`·`clearDeadline`을 담는다(데드라인 콜백은 required — 주입 누락 시 컴파일에서 걸려 silent DoS 방지). create 대화 서브상태(`createProgress`)와 선택 화면에 들어간 뒤 보낼 오류(`pendingSelectError`)는 소켓 수명 동안 유지되는 `FsmContext`에 둔다.
 
 **prompt 규약**: `SELECT_CHARACTER_PROMPT_ID = 'session:select-character'`, create 서브상태별 고정 `CREATE_PROMPT_IDS`(`name`/`class`/`race`/`confirm`). step만 저장하고 promptId는 step에서 파생한다(derivable-state 중복 저장 금지). `CREATE_SENTINEL = 'create'`(선택 화면에서 신규 생성 신호), `CREATE_CONFIRM_VALUE = 'yes'`(확인 승인값).
 
@@ -98,8 +98,8 @@ E3-1 컨텍스트에 `account: AccountIdentity | null`(게이트 확정 신원)�
 
 E3-1 버전 협상(`system:ready`) 완료(`accept`) 시 셸이 `enterInitialState`를 호출해 `characterSelect`로 진입시킨다 — 같은 message-handler 턴에 `session:characterList` + 선택 prompt를 동기로 발생시킨다. 이후 pass 프레임은 셸이 세션 상태로 갈라 위임한다: `command` 상태면 E3-1 라우터(`dispatch`), 그 이전(characterSelect·create)이면 `handleSessionFrame`(FSM).
 
-- **characterSelect** — `session:selectCharacter{characterId}`를 받으면 `assertOwnership`으로 소유권을 검증(통과 시 `session:entered` 발생 + `command` 전이, `OwnershipError`면 `unauthorized` error + 상태 유지). 선택 prompt에 `CREATE_SENTINEL`로 답하면 `create`로 전이한다.
-- **create** — 이름→클래스→종족→확인 다단 대화. 각 단계에서 `session:reply{promptId, value}`의 `promptId`가 현재 step의 고정 promptId와 일치해야 하고(미일치·stale reply 거부), `value`를 Zod로 검증·누적한다. 확인 통과 시 `createCharacter`로 생성하고 `session:entered` 발생 후 `command` 전이. 무효 값·미일치는 `session_state` error + 현재 단계 유지(재응답 가능).
+- **characterSelect** — `session:selectCharacter{characterId}`를 받으면 `assertOwnership`으로 소유권을 검증(통과 시 `session:entered` 발생 + `command` 전이, `OwnershipError`면 `unauthorized` error + 상태 유지). 선택 prompt에 `CREATE_SENTINEL`로 답하면 `create`로 전이한다. 캐릭터 자리가 없으면 `rule_rejected` error + 상태 유지다.
+- **create** — 이름→클래스→종족→확인 다단 대화. 각 단계에서 `session:reply{promptId, value}`의 `promptId`가 현재 step의 고정 promptId와 일치해야 하고(미일치·stale reply 거부), `value`를 Zod로 검증·누적한다. 확인 통과 시 `createCharacter`로 생성하고 `session:entered` 발생 후 `command` 전이. 이때 캐릭터 자리가 없으면 `characterSelect`로 돌아가 목록과 선택 prompt 뒤에 `rule_rejected` error를 보낸다. 무효 값·미일치는 `session_state` error + 현재 단계 유지(재응답 가능).
 - **command** — E3-1 라우터로 위임하는 종단 상태(FSM 스텁 핸들러는 완전성용).
 
 `ctx.state` 변이는 `enterState` 단일 지점에서만 일어난다. create 이탈 시 `onExit`이 `createProgress`를 정리한다(create 밖에선 null 불변식).
