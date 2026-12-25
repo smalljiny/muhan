@@ -60,25 +60,26 @@ P-T 밖의 단언이 깨지거나, 이 계획에 없는 제품 코드를 고쳐�
 
 ## Story List
 
-### [ ] Story 1: 상한에 밀려난 사람의 말을 따로 둔다
+### [x] Story 1: 상한에 밀려난 사람의 말을 따로 둔다
 
 - **Type**: tdd
 - **Goal**: 스펙 §3.1을 넣는다(G1의 저장).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for chat lines pushed out of the event log
-  - [ ] T1.2 — Keep the latest chat lines that leave the event log
-  - [ ] T1.3 — Check the chat test against the stream channel table
+  - [x] T1.1 — Write failing tests for chat lines pushed out of the event log
+  - [x] T1.2 — Keep the latest chat lines that leave the event log
+  - [x] T1.3 — Check the chat test against the stream channel table
 - **Completion Criteria**:
-  - [ ] P-V 여섯 명령이 모두 exit 0
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 사람의 말이 `events`에서 빠지면 번호와 참조가 같은 채 `olderChat`에 들어가고, 그 전에는 비어 있다는 단언이 있다
-  - [ ] 101번째가 들어가면 가장 오래된 것이 빠져 100건이라는 단언이 있다
-  - [ ] 공지와 게임 이벤트가 빠질 때는 `olderChat`의 참조가 그대로라는 단언이 있다
-  - [ ] 재접속과 다른 캐릭터의 입장 뒤에도 남는다는 단언이 있다
-  - [ ] 모든 이벤트 타입과 `chat:said`의 모든 채널에서 사람의 말의 판정이 `streamChannelOf`가 `game`도 `notice`도 아닌 것과 같다는 단언이 있다
-  - [ ] `events`와 `commands`의 상한과 순서를 보는 기존 단언이 그대로 통과한다
-  - [ ] `src/transport`의 제품 코드가 `src/components`를 가져다 쓰지 않는다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 여섯 명령이 모두 exit 0
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 사람의 말이 `events`에서 빠지면 번호와 참조가 같은 채 `olderChat`에 들어가고, 그 전에는 비어 있다는 단언이 있다
+  - [x] 101번째가 들어가면 가장 오래된 것이 빠져 100건이라는 단언이 있다
+  - [x] 공지와 게임 이벤트가 빠질 때는 `olderChat`의 참조가 그대로라는 단언이 있다
+  - [x] 재접속과 다른 캐릭터의 입장 뒤에도 남는다는 단언이 있다
+  - [x] 모든 이벤트 타입과 `chat:said`의 모든 채널에서 사람의 말의 판정이 `streamChannelOf`가 `game`도 `notice`도 아닌 것과 같다는 단언이 있다
+  - [x] `events`와 `commands`의 상한과 순서를 보는 기존 단언이 그대로 통과한다
+  - [x] `src/transport`의 제품 코드가 `src/components`를 가져다 쓰지 않는다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: ec14d45dd806fdc50f75e04c63d61b539c492989
 - **Commit**: `feat(client): 로그의 상한에 밀려난 대화를 따로 둔다`
   ```
   Refs #62

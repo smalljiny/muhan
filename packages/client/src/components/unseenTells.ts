@@ -2,7 +2,8 @@
 // - 이야기는 나에게 온 것(chat:told)뿐이다. 내가 보낸 이야기와 다른 채널은 세지 않는다.
 // - 보는 중이었는지는 이야기가 로그에 들어온 때에 한 번만 정한다. 부르는 쪽이 판정한 마지막 기록 번호를 적어 둔다.
 // - `대화` 탭에서 보면 모두 본 것이 된다. `전체` 탭에서는 다른 줄에 밀려 화면 밖에 있을 수 있어 지우지 않는다.
-// - 상한으로 로그에서 빠진 이야기는 눌러도 볼 것이 없어 뺀다.
+// - 상한으로 로그에서 빠진 이야기는 밀려난 대화(olderChat)로 옮겨 `대화` 탭에 남으므로 지킨다. 거기서도 빠지면 눌러도 볼
+//   것이 없어 뺀다.
 import type { LoggedEvent } from '../transport/wsClient'
 import type { LogTab } from './logCategory'
 
@@ -23,15 +24,19 @@ function tellsAfter(events: readonly LoggedEvent[], judgedSeq: number): readonly
   return events.slice(from).flatMap(({ seq, event }) => (event.type === 'chat:told' ? [seq] : []))
 }
 
-/** 다음 안 본 이야기의 번호들. 바뀐 것이 없으면 unseen을 그대로 돌려준다. */
+/**
+ * 다음 안 본 이야기의 번호들. 바뀐 것이 없으면 unseen을 그대로 돌려준다.
+ * 로그에서 빠진 이야기는 모두 olderChat의 끝에 붙으므로, 남은 첫 기록의 번호만 보면 빠진 것을 안다.
+ */
 export function nextUnseenTells(
   unseen: readonly number[],
   events: readonly LoggedEvent[],
   judgedSeq: number,
   { watching, tab }: TellWatch,
+  olderChat: readonly LoggedEvent[] = [],
 ): readonly number[] {
   if (watching && tab === 'chat') return unseen.length === 0 ? unseen : []
-  const firstSeq = events[0]?.seq ?? Infinity
+  const firstSeq = (olderChat[0] ?? events[0])?.seq ?? Infinity
   const kept = unseen.filter((seq) => seq >= firstSeq)
   const added = watching ? [] : tellsAfter(events, judgedSeq)
   return kept.length === unseen.length && added.length === 0 ? unseen : [...kept, ...added]

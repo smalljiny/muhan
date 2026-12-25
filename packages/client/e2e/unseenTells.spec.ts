@@ -22,6 +22,17 @@ const said = (text: string): ServerEvent => ({
   text,
 })
 const told = (text: string): ServerEvent => ({ type: 'chat:told', speakerName: '나래', text })
+const attacked = (damage: number): ServerEvent => ({
+  type: 'combat:attacked',
+  targetInstanceId: 'm1',
+  targetName: '생쥐',
+  hit: true,
+  damage,
+  critical: false,
+  fumble: false,
+  died: false,
+  attacks: [],
+})
 const ENTRY: readonly ServerEvent[] = [
   { type: 'session:entered', characterId: 'c1' },
   roomEvent(makeRoom()),
@@ -148,6 +159,32 @@ test('폭 320px: 점과 `99+` 새 글 버튼이 함께 있어도 넘치거나 �
     document.documentElement.scrollWidth - document.documentElement.clientWidth,
   ])
   expect(overflow).toEqual([0, 0, 0])
+})
+
+test('이야기를 받은 뒤 전투가 200건 넘게 와도 점이 남고, `대화` 탭에서 그 이야기를 읽는다', async ({
+  page,
+}) => {
+  const { send } = await enter(page, PHONE)
+  await tabs(page).getByRole('button', { name: '전투' }).click()
+  send(told('어디야?'))
+  await expect(chatTab(page)).toHaveAccessibleName('대화, 안 본 이야기 1개')
+
+  // 피해를 줄마다 다르게 해 마지막 줄까지 왔는지 가린다.
+  for (let damage = 1; damage <= 210; damage += 1) send(attacked(damage))
+  await expect(gameLog(page).getByText('피해 210', { exact: false })).toBeInViewport({ ratio: 1 })
+  await expect(chatTab(page)).toHaveAccessibleName('대화, 안 본 이야기 1개')
+  await expect(dot(page)).toBeVisible()
+
+  // 200건의 로그에서는 빠졌다.
+  await tabs(page).getByRole('button', { name: '전체' }).click()
+  await expect(gameLog(page).getByText('피해 210', { exact: false })).toBeInViewport({ ratio: 1 })
+  await expect(gameLog(page).getByText('어디야?')).toHaveCount(0)
+  await expect(dot(page)).toBeVisible()
+
+  await chatTab(page).click()
+  await expect(gameLog(page).getByText('어디야?')).toBeInViewport({ ratio: 1 })
+  await expect(gameLog(page).getByText('지난 말 0번', { exact: false })).toHaveCount(1)
+  await expect(dot(page)).toHaveCount(0)
 })
 
 test('고대비 모드에서도 점이 보인다', async ({ page }) => {

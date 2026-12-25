@@ -56,6 +56,20 @@ describe('nextUnseenTells', () => {
     expect(nextUnseenTells([3, 4, 5], events, 7, WATCHING_ALL)).toEqual([5])
   })
 
+  it('로그에서 빠졌어도 밀려난 대화에 있으면 지키고, 거기서도 빠지면 뺀다', () => {
+    const events = logged([SAID, TOLD], 9)
+    const unseen = [3, 5]
+    expect(nextUnseenTells(unseen, events, 10, AWAY, logged([TOLD, SAID, TOLD], 3))).toBe(unseen)
+    expect(nextUnseenTells(unseen, events, 10, AWAY, logged([SAID, TOLD], 4))).toEqual([5])
+    expect(nextUnseenTells(unseen, events, 10, AWAY, logged([SAID], 6))).toEqual([])
+  })
+
+  it('밀려난 대화가 있어도 새로 온 이야기는 로그에서만 더한다', () => {
+    const olderChat = logged([TOLD, TOLD], 3)
+    expect(nextUnseenTells([3], logged([SAID, TOLD], 9), 9, AWAY, olderChat)).toEqual([3, 10])
+    expect(nextUnseenTells([3], logged([TOLD], 9), 8, WATCHING_CHAT, olderChat)).toEqual([])
+  })
+
   it('기록이 비면 안 본 이야기도 없다', () => {
     expect(nextUnseenTells([3], [], 3, AWAY)).toEqual([])
   })
