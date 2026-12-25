@@ -18,6 +18,8 @@ import {
 /** 이름 금지 문자 — 제어 문자(ESC)와 폭 없는 결합 문자(ZWJ). */
 const ESC = '\u001b'
 const ZWJ = '\u200d'
+/** 겹쳐 쌓을 수 있는 결합 문자. */
+const ACUTE = '\u0301'
 
 /** 입력이 그대로이고, 바뀐 필드 밖의 값이 참조까지 같은지 본다. */
 function expectOnlyFieldChanged(
@@ -115,6 +117,7 @@ describe('emittedTitle · titleField', () => {
     ['색 표지가 든 칭호는 그대로', '{빨무한}검객', '{빨무한}검객'],
     ['앞뒤 공백은 그대로', ' 검객 ', ' 검객 '],
     ['금지 문자는 지운다', `검${ESC}객${ZWJ}`, '검객'],
+    ['이어진 결합 문자는 셋까지만 남긴다', `검${ACUTE.repeat(5)}객`, `검${ACUTE.repeat(3)}객`],
   ])('%s', (_name, title, expected) => {
     const char = makeCharacter({ title })
     expect(emittedTitle(char)).toBe(expected)
@@ -131,6 +134,7 @@ describe('emittedDescription', () => {
     ['빈 문자열', '', ''],
     ['끝 공백은 그대로', '웃으며 ', '웃으며 '],
     ['금지 문자는 지운다', `웃${ESC}으${ZWJ}며 `, '웃으며 '],
+    ['이어진 결합 문자는 셋까지만 남긴다', `웃${ACUTE.repeat(5)}음 `, `웃${ACUTE.repeat(3)}음 `],
   ])('%s', (_name, description, expected) => {
     expect(emittedDescription(makeCharacter({ description }))).toBe(expected)
   })

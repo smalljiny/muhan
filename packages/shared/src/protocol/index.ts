@@ -328,7 +328,7 @@ export {
 } from './voteCommands.js'
 export { voteComposingEventSchema, voteRecordedEventSchema } from './voteEvents.js'
 export type { VoteComposingEvent, VoteRecordedEvent } from './voteEvents.js'
-export { stripForbiddenNameChars } from './chatText.js'
+export { stripForbiddenNameChars, cleanGivenNameText } from './chatText.js'
 export { appraiseTraitSchema, appraiseResultSchema } from './appraiseEvents.js'
 export type { AppraiseTrait, AppraiseResult } from './appraiseEvents.js'
 export {

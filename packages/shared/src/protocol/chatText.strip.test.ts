@@ -3,7 +3,7 @@ import fc from 'fast-check'
 import { containsForbiddenChatChars, stripForbiddenChatChars } from '../index.js'
 
 /**
- * 금지 문자만 지우는 헬퍼(post-office-mail D7). `normalizeChatText`와 달리 앞뒤 공백과
+ * 금지 문자와 넘친 결합 문자만 지우는 헬퍼(post-office-mail D7). `normalizeChatText`와 달리 앞뒤 공백과
  * 제어문자 자리를 접지 않으므로 우편 줄의 들여쓰기가 남는다.
  */
 
@@ -37,10 +37,14 @@ describe('stripForbiddenChatChars', () => {
     )
   })
 
-  it('금지 문자가 없는 문자열은 그대로다', () => {
+  it('금지 문자도 이어진 결합 문자 넷도 없는 문자열은 그대로다', () => {
+    // 넷째 결합 문자부터는 지운다(chatText.marks.test.ts). 사이에 끼운 보이지 않는 문자는 세지 않고 건너뛴다.
+    const fourMarks = /\p{M}(?:\p{Default_Ignorable_Code_Point}*\p{M}){3}/u
     fc.assert(
       fc.property(
-        fc.string({ unit: 'binary' }).filter((s) => !containsForbiddenChatChars(s)),
+        fc
+          .string({ unit: 'binary' })
+          .filter((s) => !containsForbiddenChatChars(s) && !fourMarks.test(s)),
         (s) => {
           expect(stripForbiddenChatChars(s)).toBe(s)
         },

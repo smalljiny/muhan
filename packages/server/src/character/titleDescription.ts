@@ -1,4 +1,4 @@
-import { stripForbiddenNameChars, type Character } from 'shared'
+import { cleanGivenNameText, type Character } from 'shared'
 
 /**
  * 칭호·묘사 순수 규칙 — 원본 `set_title`·`clear_title`(alias.c:322-370)과
@@ -30,17 +30,17 @@ export function setDescription(char: Character, body: string): Character {
 }
 
 /**
- * 이벤트에 실을 칭호. 저장 스키마는 금지 문자를 막지 않으므로 여기서 한 번 더 지운다.
- * 칭호가 없거나 지운 뒤 공백만 남으면 `undefined`다.
+ * 이벤트에 실을 칭호. 저장 스키마는 금지 문자를 막지 않으므로 여기서 한 번 더 지우고, 이어진
+ * 결합 문자를 셋까지만 남긴다. 칭호가 없거나 지운 뒤 공백만 남으면 `undefined`다.
  */
 export function emittedTitle(char: Character): string | undefined {
-  const title = stripForbiddenNameChars(char.title ?? '')
+  const title = cleanGivenNameText(char.title ?? '')
   return title.trim() === '' ? undefined : title
 }
 
-/** 이벤트에 실을 묘사. 금지 문자만 지우고 공백은 그대로 둔다. 없으면 `''`다. */
+/** 이벤트에 실을 묘사. 금지 문자와 넘친 결합 문자만 지우고 공백은 그대로 둔다. 없으면 `''`다. */
 export function emittedDescription(char: Character): string {
-  return stripForbiddenNameChars(char.description ?? '')
+  return cleanGivenNameText(char.description ?? '')
 }
 
 /** 결과 이벤트에 펼쳐 넣을 칭호 필드. 칭호가 없으면 키 자체를 만들지 않는다. */
