@@ -162,6 +162,7 @@ export function App({ socketFactory }: AppProps = {}) {
             },
             history: composer.active ? undefined : history,
             unknownCommand,
+            aliases: snapshot.aliases,
           }}
           channelFilter={channelFilter}
           firstSteps={firstSteps}

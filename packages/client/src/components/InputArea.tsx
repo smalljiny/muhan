@@ -8,8 +8,10 @@
 // 추가 입력에는 채널 표시와 글자 크기가 있다.
 // 결과는 로그에, 거부는 오류 배너에 보인다. 방이 없어도 명령은 보낼 수 있어 그대로 그린다.
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { AliasEntry } from 'shared/protocol'
 
 import { typedLine, type InputLine } from '../commandLine/commandHistory'
+import { isRoomSay } from '../commandLine/roomSay'
 import {
   productSuggestions,
   suggestionsFor,
@@ -39,7 +41,7 @@ const RAPID_PRESS_MS = 700
 
 export interface CommandLineProps extends Omit<
   CommandInputProps,
-  'disabled' | 'held' | 'line' | 'onLineChange' | 'focusRequest'
+  'disabled' | 'held' | 'saying' | 'line' | 'onLineChange' | 'focusRequest'
 > {
   /** 글쓰기나 대화 중인지. 이때 입력줄의 글은 명령이 아니라 추천하지 않는다. */
   composing?: boolean
@@ -47,6 +49,8 @@ export interface CommandLineProps extends Omit<
   compose?: Omit<ComposeBoxProps, 'disabled' | 'onPointerClose'> | null
   /** 방금 보낸 줄이 모르는 명령이면 그 줄. */
   unknownCommand?: UnknownCommand | null
+  /** 줄임말 표. 줄임말이 가로채는 줄은 말하기로 나가지 않는다. */
+  aliases?: readonly AliasEntry[]
 }
 
 /** 표에서 입력줄에 부름말을 채우라는 요청. 누를 때마다 새 객체라 같은 줄을 다시 누른 것도 가린다. */
@@ -257,10 +261,11 @@ function areaClassName(writing: boolean, withDrawer: boolean): string {
     .join(' ')
 }
 
-/** held와 disabled는 글쓰기 칸도 받으므로 여기서는 빠뜨릴 수 없게 한다. */
-type LineEntryProps = Omit<CommandInputProps, 'held' | 'disabled'> & {
+/** 이 값들은 CommandInput에서 생략할 수 있으므로 여기서는 빠뜨릴 수 없게 한다. */
+type LineEntryProps = Omit<CommandInputProps, 'held' | 'saying' | 'disabled'> & {
   compose: CommandLineProps['compose']
   held: boolean
+  saying: boolean
   disabled: boolean
   onPointerClose: () => void
 }
@@ -280,7 +285,13 @@ function LineEntry({ compose = null, onPointerClose, ...commandInput }: LineEntr
 }
 
 export function InputArea({
-  commandLine: { composing = false, compose = null, unknownCommand = null, ...commandLine },
+  commandLine: {
+    composing = false,
+    compose = null,
+    unknownCommand = null,
+    aliases = [],
+    ...commandLine
+  },
   room,
   inventory,
   selfCharacterId,
@@ -306,6 +317,9 @@ export function InputArea({
   const markPointerClose = useFocusAfterCompose(boxOpen, narrow, focusInput)
   const { shownSpells, spellToggle } = useSpellDrawer(knownSpells, composing)
   const { text } = line
+  // 채운 이름은 공백으로 끝나 그대로 보내면 말하기가 된다. 동작을 고르기 전에는 보내지 않는다.
+  const held = !composing && filled && text.endsWith(' ')
+  const saying = !composing && !held && isRoomSay(text, aliases)
   const source = { text, room, inventory, selfCharacterId, knownSpells }
   const { shown: unknown, dismiss } = useShownUnknown(unknownCommand, text)
   const suggestions = useSuggestions(composing, picked, unknown, source)
@@ -360,8 +374,8 @@ export function InputArea({
           onPointerClose={markPointerClose}
           line={line}
           onLineChange={changeLine}
-          // 채운 이름은 공백으로 끝나 그대로 보내면 말하기가 된다. 동작을 고르기 전에는 보내지 않는다.
-          held={!composing && filled && text.endsWith(' ')}
+          held={held}
+          saying={saying}
           focusRequest={focusRequest}
           disabled={disabled}
         />

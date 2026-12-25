@@ -30,7 +30,7 @@ test('명령 줄: 친 명령은 결과보다 앞에, 버튼으로 한 일은 다
   await test.step('말을 친다 → 친 줄, 결과 줄 순서로 보인다', async () => {
     const text = `명령줄-${Date.now()}`
     await page.getByLabel('명령').fill(`${text} 말`)
-    await page.getByRole('button', { name: '보내기' }).click()
+    await page.getByRole('button', { name: '말하기' }).click()
 
     const rows = log.getByRole('listitem').filter({ hasText: text })
     await expect(rows).toHaveCount(2, { timeout: HANDSHAKE_TIMEOUT })

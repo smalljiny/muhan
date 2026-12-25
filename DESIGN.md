@@ -207,6 +207,7 @@
 | 켜짐 | 바탕 `--color-active`, 글자 `--color-button-on-text`, 테두리 `--color-button-on-border` | 서랍이 열려 있을 때 쓴다. `주문` 버튼은 닫혀 있어도 글자와 테두리가 같고 바탕만 `--color-button`이다 |
 | 못 씀 | 바탕 `--color-item`, 글자 `--color-button-disabled-text`, 테두리 `--color-divider` | 흐리게 두고 숨기지 않는다 |
 | 보내기 | 바탕 `--color-action`, 글자 `--color-bg`, 굵게 | 한 화면에 하나만 두고, 게시글에서는 이름을 `올리기`로 바꾼다 |
+| 말하기 | 바탕 `--color-chat`, 글자 `--color-bg`, 굵게 | 입력줄의 글이 방 말하기로 나갈 때 `보내기` 대신 쓴다. 자리와 크기는 같다 |
 | 그만두기 | 바탕 `--color-button`, 글자 `--color-text`, 테두리 `--color-border` | 보내기 왼쪽에 둔다. 쓰던 글을 버리고 입력줄로 돌아간다 |
 
 ### 추천 버튼
