@@ -1143,9 +1143,9 @@
         <div class="debt-gate">▸ <a href="https://github.com/smalljiny/muhan/milestone/6">운영 (v1.0.0 전)</a> — #208 실 로그인과 함께 · 12-16 CP3에서 이동 · A13 RBAC 명령 연결과 함께</div>
       </div>
       <div class="debt-card">
-        <div class="debt-top"><span class="sev">정리</span><span class="debt-title">PR #211 후속 — 세션 종결 방 순회 비용 · objectSchema 검증</span>
+        <div class="debt-top"><span class="sev">정리</span><span class="debt-title">PR #211 후속 — objectSchema 검증</span>
           <a class="debt-num" href="https://github.com/smalljiny/muhan/issues/213">#213</a></div>
-        <div class="debt-body">세션 종결 때마다 원장·적 목록을 회수하려고 월드의 모든 방(약 2341개)을 순회하는 비용과, <code>objectSchema.slot</code>처럼 범위를 검사하지 않는 필드의 검증 강화를 다룹니다. 동작 결함이 아니라 #197·#147·#143 리뷰에서 넘긴 정리 항목입니다.</div>
+        <div class="debt-body"><code>objectSchema.slot</code>처럼 범위를 검사하지 않는 필드의 검증 강화를 다룹니다. 세션 종결 때 월드의 모든 방(약 2341개)을 순회하는 비용은 재 보니 중앙값 0.12ms라 고치지 않습니다. 동작 결함이 아니라 #197·#147·#143 리뷰에서 넘긴 정리 항목입니다.</div>
         <div class="debt-gate">▸ 게이트 없음 · 유지보수</div>
       </div>
     </div>
@@ -1157,7 +1157,7 @@
       <h2>다음 한 수</h2>
       <span class="sec-tag">recommended order</span>
     </div>
-    <p class="sec-note">순서는 얼마나 많은 의존성을 풀어 주는지와 되돌리는 비용을 기준으로 정했습니다(근거: <code>docs/research/issue-review-20261201.md</code> §6, 12-05 이슈 점검). 12-24 기준 하위 이슈 #342~#350의 명령이 모두 연결됐고 규칙 충실도 항목(#123·#129·#137)도 닫혔습니다. 남은 CP3는 소셜의 선전포고, 소셜·채팅 UI, DM 투명이고, 크리티컬 패스는 선전포고 하나를 남긴 소셜 #37입니다.</p>
+    <p class="sec-note">순서는 얼마나 많은 의존성을 풀어 주는지와 되돌리는 비용을 기준으로 정했습니다(근거: <code>docs/research/issue-review-20261201.md</code> §6, 12-05 이슈 점검). 12-25 기준 하위 이슈 #342~#350의 명령이 모두 연결됐고 규칙 충실도 항목(#123·#129·#137)도 닫혔습니다. 남은 CP3는 소셜의 선전포고와 소셜·채팅 UI의 마무리이고, 크리티컬 패스는 선전포고 하나를 남긴 소셜 #37입니다.</p>
     <div class="next">
       <div class="next-card">
         <div class="next-n">01</div>
