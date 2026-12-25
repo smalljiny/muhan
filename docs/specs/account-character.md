@@ -54,6 +54,7 @@ accounts 컬렉션(`_id`=firebase uid) 저장소. 생성자 주입(`Db`), insert
 E2-1 저장소에 계정 조회·soft-delete를 더한다:
 
 - `findByAccount(accountId)` — `find({ accountId, status: { $ne: 'deleted' } })`. graveyard 캐릭터를 목록에서 배제한다(재로그인 차단 불변식). name unique 인덱스는 보존.
+- `countByAccount(accountId)` — 같은 조건으로 문서를 받지 않고 개수만 센다. 캐릭터 수 상한이 쓴다(아래 「캐릭터 수 상한」).
 - 이름 유일성 — 새 캐릭터는 영문 대소문자만 다른 이름과도 겹칠 수 없다. 저장 필드 `nameKey`, 인덱스, `insert`·`isNameTaken`·`listNameOverlaps`의 규칙과 되돌리기 절차는 [`persistence.md`](persistence.md) 「캐릭터 이름의 유일성」이 기준이다.
 - `init() += createIndex({ accountId: 1 })`(non-unique — 한 계정이 여러 캐릭터 소유). 기존 name unique 인덱스 생성은 보존.
 - `softDelete(id)` — `updateById(id, { status: 'deleted', deletedAt })`. 물리 `deleteById` 미사용. `findById`는 여전히 문서를 돌려줘 감사·복원 여지를 남긴다(하드 삭제와 구별). matchedCount===0이면 `DocumentNotFoundError`.
@@ -74,6 +75,7 @@ E3-2의 `ConnectionState` 핸들러 맵에 `delete` 상태를 더하고, create 
 - `CREATE_PROMPT_IDS` 8단계: `name → gender → class → stats → weapon → alignment → race → confirm`. step만 저장하고 promptId는 step에서 파생(derivable-state 중복 저장 금지).
 - `DELETE_SENTINEL='delete'`(선택 화면 삭제 진입 신호), `DELETE_CONFIRM_VALUE='찐짜로'`(삭제 확정값 — 원작 command5.c suicide "찐짜로? (찐짜로/뻥으로)" strcmp 충실 이식), `DELETE_CONFIRM_PROMPT_ID`(확인 입력 prompt).
 - `createProgress`(create 대화)·`deleteProgress`(삭제 대상 characterId)는 소켓 수명 `FsmContext` 서브상태에 둔다(각 상태 밖에선 null 불변식, onExit이 정리).
+- `pendingSelectError`(선택 필드)도 `FsmContext`에 둔다. 선택 화면에 들어간 뒤 보낼 오류이며, `characterSelect.onEnter`가 목록을 조회하기 전에 꺼내 비우고 목록과 선택 물음 뒤에 보낸다. 조회가 실패해도 남아서 다음에 나가지 않는다.
 
 ### env·부팅 연결 (`packages/server/src/config/env.ts`, `index.ts`)
 
@@ -88,7 +90,7 @@ E3-2의 `ConnectionState` 핸들러 맵에 `delete` 상태를 더하고, create 
 
 ### 캐릭터 생성 인터뷰 (8단계)
 
-`characterSelect`에서 `CREATE_SENTINEL`로 답하면 `create`로 전이해 8단계 createField 대화를 돈다: 이름→성별(1남/2여)→직업→능력치→주력무기(1~5 도/검/봉/창/궁)→선악 선택(PvP 동의, 1선/2악)→종족→확정. 각 단계는 `session:reply`의 `promptId`가 현재 step promptId와 일치해야 하고(stale reply 거부) 값을 서버에서 Zod 검증한다.
+`characterSelect`에서 `CREATE_SENTINEL`로 답하면, 캐릭터 자리가 있을 때(아래 「캐릭터 수 상한」) `create`로 전이해 8단계 createField 대화를 돈다: 이름→성별(1남/2여)→직업→능력치→주력무기(1~5 도/검/봉/창/궁)→선악 선택(PvP 동의, 1선/2악)→종족→확정. 각 단계는 `session:reply`의 `promptId`가 현재 step promptId와 일치해야 하고(stale reply 거부) 값을 서버에서 Zod 검증한다.
 
 - **54pt 포인트바이** — 단일 구조화 문자열(공백 구분 5정수, 순서 str·dex·con·int·piety = characterSchema.stats 튜플 순서)을 한 프롬프트로 받는다(5개 서브 프롬프트 아님). 검증: 5값·각 3~18·합 ≤54. 위반 시 현재 단계 유지(재응답). decimal-only 토큰만 허용(`1e1`·`0x10`·`+5` 스머글링 차단).
 - **종족 보정·확정** — confirm에서 point-buy 검증 **후** 종족 보정을 더한다(`applyRaceModifiers`). **no-clamp** — 보정 후 3~18 재검사 없이 저장한다(as-shipped 동작이며 원작 구현 결함일 수 있다. clamp는 #80의 read-time bonus가 맡는다). 세이브: 종족 보정 stats·gold=500·초기 방·accountId·gender·weapon·chaos(악 선택이면 true)·alignment 0. 파생 HP/MP·up_level은 #80로 defer.
@@ -107,6 +109,25 @@ E3-2의 `ConnectionState` 핸들러 맵에 `delete` 상태를 더하고, create 
 - ASCII `A-Z`만 접는다. 입력란의 소문자 변환과 이름 조회가 같은 범위다. 이름은 입력한 대소문자로 저장한다.
 - 삭제된 이름을 따로 구분하지 않고 같은 문구로 알린다.
 - `InMemorySessionAuthAdapter`도 모든 계정의 이름을 접어 비교한다. 다만 삭제하면 목록에서 사라지므로 그 이름은 다시 쓸 수 있다.
+
+#### 캐릭터 수 상한
+
+한 계정이 가질 수 있는 살아 있는 캐릭터는 다섯이다(`sessionAuthPort.ts`의 `MAX_CHARACTERS_PER_ACCOUNT`, 포트 정책). 환경 변수로 바꾸지 않는다. `status`가 `deleted`가 아닌 캐릭터만 세므로 하나를 지우면 하나를 만들 수 있다. 개발용 시드 캐릭터는 상한을 보지 않고 넣지만, 셀 때는 그 계정의 캐릭터로 센다.
+
+거부하는 시점은 둘이고 문구는 `캐릭터는 다섯까지 만들 수 있습니다. 새로 만들려면 먼저 캐릭터를 삭제하십시요.`로 같다(포트 문구).
+
+| 시점 | 처리 |
+|---|---|
+| 선택 화면에서 새 캐릭터 생성을 고름 | `listCharacters`로 센다. 다섯 이상이면 `error{rule_rejected}`만 보내고 선택 화면에 머문다. 진행 데드라인은 다시 걸지 않는다 |
+| 확정 | `createCharacter`가 `CharacterLimitError`를 던지면 선택 화면으로 돌아가 `session:characterList`, `session:prompt`, `error{rule_rejected}` 순서로 보낸다. 오류가 뒤에 오는 까닭은 이름이 겹쳤을 때와 같다 |
+
+- 최종 판정은 확정이 한다. 선택 화면의 확인은 8단계를 시작하기 전에 알리려는 것이고, 그 뒤에 같은 계정의 다른 연결이 자리를 채울 수 있다.
+- 상한을 이름보다 먼저 판정한다. 자리가 없고 이름도 이미 있으면 상한으로 거부한다.
+- **동시 생성**: 어댑터가 개수를 세고 넣기까지를 계정 id별로 한 번에 하나씩 처리한다(`util/keyedSerial.ts`). 같은 계정의 여러 연결이 함께 만들어도 다섯을 넘지 않는다. 앞의 생성이 실패해도 다음 생성은 진행하고, 다른 계정의 생성은 서로 기다리지 않는다.
+- 이미 다섯을 넘게 가진 계정은 모든 캐릭터를 그대로 고르고 플레이하고 지울 수 있다. 다섯보다 적어지기 전에는 새로 만들지 못한다.
+- 선택 물음의 새 캐릭터 생성 버튼은 자리가 없어도 보인다. 누르면 까닭을 알 수 있다.
+- 기다리는 사이 소켓이 닫히면 두 시점 모두 아무것도 보내지 않고 상태도 바꾸지 않는다.
+- `InMemorySessionAuthAdapter`도 같은 상한과 같은 에러를 쓴다.
 
 ### 겹친 이름 점검 — `ops:names`
 
@@ -141,13 +162,15 @@ DB가 답하지 않으면 조회는 저마다 30초에 끊긴다([`persistence.m
 |---|---|
 | 캐릭터 목록 | 목록이 오지 않는다. 접속 진행 제한이 지나면 서버가 연결을 닫고, 사용자는 다시 연결한다 |
 | 선택한 캐릭터의 소유 확인, 캐릭터, 소지품 | 월드에 등록하지 않고 선택 단계에 남는다. 다시 고를 수 있다. 빈 소지품으로 들어가지 않는다 |
-| 이름 확인, 생성 때 삽입 앞의 조회 | 그 단계에 남는다. 캐릭터는 만들어지지 않는다 |
-| 생성에서 삽입이 끝난 뒤의 진입 조회 | 캐릭터는 만들어졌지만 확정 단계에 남는다. 다시 확정하면 이미 있는 이름이라 이름 단계로 돌아간다. 다시 접속하면 그 캐릭터를 고를 수 있다 |
+| 새 캐릭터 생성을 고를 때의 목록 | 선택 단계에 남는다. 다시 고를 수 있다 |
+| 이름 확인, 생성 때 삽입 앞의 조회(개수, 이름) | 그 단계에 남는다. 캐릭터는 만들어지지 않는다 |
+| 생성에서 삽입이 끝난 뒤의 진입 조회 | 캐릭터는 만들어졌지만 확정 단계에 남는다. 다시 확정하면 이미 있는 이름이라 이름 단계로 돌아간다. 그 캐릭터가 다섯째였으면 상한이 먼저 걸려 선택 화면으로 돌아가고, 목록에 그 캐릭터가 있다. 다시 접속해도 그 캐릭터를 고를 수 있다 |
+| 확정이 상한으로 거부된 뒤의 목록 | 서버는 선택 단계인데 화면에는 확정 물음이 남는다. 다시 답하면 `session_state`로 거부되고 상한 문구는 나가지 않는다. 다시 접속하면 풀린다 |
 | 삭제 화면의 목록 | 새 안내 없이 대상 선택 단계에 있다. 이때 캐릭터를 고르면 월드에 들어가지 않고 삭제 확인을 묻는다. 「찐짜로」를 입력하기 전에는 삭제하지 않는다 |
 | 삭제의 소유 확인 | 삭제하지 않는다 |
 | 삭제를 마친 뒤의 목록 | 삭제는 그대로 남는다 |
 
-쓰기에는 제한이 없다. 첫 인증의 계정 `upsert`는 DB가 답하지 않으면 계속 기다린다.
+쓰기에는 제한이 없다. 첫 인증의 계정 `upsert`는 DB가 답하지 않으면 계속 기다린다. 캐릭터 삽입도 같아서, 끝나지 않는 삽입이 있으면 같은 계정의 다음 생성은 다시 접속해도 기다린다. 그 삽입이 끝나거나 서버를 다시 시작해야 풀린다. 다른 계정에는 영향이 없다.
 
 ### async 마이그레이션·프레임 직렬화
 
@@ -163,6 +186,8 @@ emit 순서(예: characterSelect 진입 시 `session:characterList`가 select pr
 
 ## 제약사항
 
+- **캐릭터 수 상한은 단일 프로세스를 전제로 정확하다** — 생성의 차례가 어댑터 안에만 있다. 배포할 때 옛 서버와 새 서버가 잠시 함께 돌면 그동안은 다섯을 넘을 수 있다. 서버를 둘 이상 돌리게 되면 저장 계층에서 막아야 한다. 삽입이 오류로 끝났는데 DB에는 뒤늦게 반영되면, 그 사이 개수를 센 다음 생성 때문에 다섯을 넘을 수도 있다.
+- **만들고 지우기는 제한하지 않는다** — 하루에 만드는 수에 상한이 없고 삭제한 캐릭터의 이름은 풀리지 않는다. 만들고 지우기를 되풀이하면 이름을 계속 차지할 수 있고, 지운 문서도 DB에 쌓인다.
 - **세션 revocation·`banned` 강제는 하드닝 defer([#89](https://github.com/smalljiny/muhan/issues/89))** — `firebaseVerifier`는 `checkRevoked` 없이 서명·만료만 검증하므로 revoke된 세션이 자연 만료(최대 ~2주)까지 인증을 통과한다. `account.status='banned'`도 연결 게이트가 강제하지 않는다(setStatus 저장 경로는 존재). 둘 다 현재 트리거 불가한 잠복 갭이며, `checkRevoked=true`가 요구하는 서비스 계정 credential 프로비저닝과 함께 반영한다. banned 강제는 `validateSessionCookie` 본체에 두어야 하며 dedup 캐시 경로에 얹으면 재검증에서 건너뛴다.
 - **게임 비밀번호 없음** — 인증은 Firebase 세션쿠키가 담당(ADR D6). account/character 스키마·repository·로그·프로토콜 어디에도 게임 비밀번호를 저장·노출하지 않는다. 게임 안 `암호` 입력도 와이어 명령이 없고, 클라이언트가 송신 없이 `암호가 변경되지 않았습니다. 암호는 로그인 계정에서 바꾸십시요.`로 로컬 거부한다(원본 c11:124-135 "암호가 변경되지 않았습니다."로 시작하는 안내, account-environment-commands D11·OQ3). 클라이언트 상수는 `ACCOUNT_LOCAL_REJECT.passwdGuide`·`suicideGuide`다.
 - **파생 스탯·HP/MP 계산은 #80 stats-core** — 생성은 base 스탯(종족 보정 포함)만 채우고, up_level·HP/MP 파생과 read-time clamp는 병렬 토픽이 담당한다. 요약 `level`은 dev 기본값 1.
@@ -170,3 +195,15 @@ emit 순서(예: characterSelect 진입 시 `session:characterList`가 select pr
 - **class/race 범위 코드 테이블 검증은 E6** — 생성 인터뷰는 gender·weapon·alignment·point-buy를 서버 검증하나 class는 `port/templates.js` 코드 테이블 대조 전까지 자유값이다.
 - **Mongo 런타임 마이그레이션 없음** — 영속 프로덕션 character 문서가 없고(legacy 타이/테스토스는 디스크 포맷 픽스처이지 Mongo 문서 아님) `accountId` required 전환은 스키마 개정만으로 충분하다.
 - **저레벨 자동 퍼지 cron 없음** — 원작 세션 계층에 자동 퍼지 코드가 없다(DM 수동), YAGNI.
+
+## Decisions
+
+| Decision | Rationale |
+|---|---|
+| 상한: 살아 있는 캐릭터 다섯 | 운영 정책이다 |
+| 지운 캐릭터: 세지 않는다 | 세면 다섯을 지운 계정이 다시는 만들지 못한다 |
+| 하루에 만드는 수: 제한하지 않는다 | 정책으로 정하지 않았다 |
+| 동시 생성: 어댑터 안에서 계정별로 차례를 지킨다 | 서버가 프로세스 하나다. 트랜잭션은 복제 세트를 요구하고, 계정 문서에 수를 적으면 이미 있는 데이터를 옮겨야 한다 |
+| 판정 순서: 상한이 이름보다 먼저 | 이름을 바꿔 다시 답해도 만들 수 없다 |
+| 확정에서 상한으로 거부된 뒤: 선택 화면으로 돌아간다 | 생성 대화에는 되돌아가는 길이 없어, 머물면 다시 접속해야 한다 |
+| 생성 버튼: 자리가 없어도 보인다 | 버튼만 사라지면 까닭을 알 수 없다 |

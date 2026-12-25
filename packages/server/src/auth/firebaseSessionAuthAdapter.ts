@@ -14,7 +14,13 @@ import type {
   CreateCharacterInput,
   SessionAuthPort,
 } from './sessionAuthPort.js'
-import { CharacterNameTakenError, OwnershipError } from './sessionAuthPort.js'
+import {
+  CharacterLimitError,
+  CharacterNameTakenError,
+  MAX_CHARACTERS_PER_ACCOUNT,
+  OwnershipError,
+} from './sessionAuthPort.js'
+import { createKeyedSerial } from '../util/keyedSerial.js'
 import { START_ROOM, STARTING_GOLD } from './characterStartDefaults.js'
 import { applyRaceModifiers } from './raceModifiers.js'
 import type { SessionCookieVerifier } from './sessionCookieVerifier.js'
@@ -40,6 +46,9 @@ const STARTING_LEVEL = 1
 export class FirebaseSessionAuthAdapter implements SessionAuthPort {
   // 최초 validate에서 upsert를 이미 수행한 accountId 집합(중복 write 방지용 dedup 캐시).
   private readonly upsertedAccounts = new Set<string>()
+
+  // 계정별 생성의 차례. 서버가 프로세스 하나라 어댑터 안의 순서로 충분하다.
+  private readonly creations = createKeyedSerial()
 
   constructor(
     private readonly verifier: SessionCookieVerifier,
@@ -119,7 +128,12 @@ export class FirebaseSessionAuthAdapter implements SessionAuthPort {
       chaos: dto.alignment === 2,
     }
     try {
-      await this.characters.insert(doc)
+      // 수를 세고 넣기까지가 한 구간이다. 그 사이에 같은 계정의 다른 생성이 끼면 상한을 넘는다.
+      await this.creations.run(accountId, async () => {
+        const count = await this.characters.countByAccount(accountId)
+        if (count >= MAX_CHARACTERS_PER_ACCOUNT) throw new CharacterLimitError(accountId)
+        await this.characters.insert(doc)
+      })
     } catch (error) {
       if (error instanceof DuplicateCharacterNameError) throw new CharacterNameTakenError(dto.name)
       throw error

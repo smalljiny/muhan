@@ -4,7 +4,12 @@ import type {
   CreateCharacterInput,
   SessionAuthPort,
 } from './sessionAuthPort.js'
-import { CharacterNameTakenError, OwnershipError } from './sessionAuthPort.js'
+import {
+  CharacterLimitError,
+  CharacterNameTakenError,
+  MAX_CHARACTERS_PER_ACCOUNT,
+  OwnershipError,
+} from './sessionAuthPort.js'
 import { foldAscii } from '../util/foldAscii.js'
 
 /**
@@ -76,6 +81,11 @@ export class InMemorySessionAuthAdapter implements SessionAuthPort {
   }
 
   createCharacter(accountId: string, dto: CreateCharacterInput): Promise<CharacterSummary> {
+    // 판정과 저장이 동기라 차례를 지킬 필요가 없다.
+    const existing = this.charactersByAccount.get(accountId) ?? []
+    if (existing.length >= MAX_CHARACTERS_PER_ACCOUNT) {
+      return Promise.reject(new CharacterLimitError(accountId))
+    }
     if (this.hasName(dto.name)) return Promise.reject(new CharacterNameTakenError(dto.name))
     // 인메모리 어댑터는 CharacterSummary만 저장하고 스탯·gender·weapon·alignment를 영속하지 않는다
     // (요약엔 이 필드가 없다). 전체 DTO를 받되 요약에 필요한 name·class·race만 변환한다 — 종족 보정 수학은
@@ -87,7 +97,6 @@ export class InMemorySessionAuthAdapter implements SessionAuthPort {
       race: dto.race,
       level: 1,
     }
-    const existing = this.charactersByAccount.get(accountId) ?? []
     // summary는 이 함수에서만 만든 미별칭 로컬이라 저장본으로 그대로 넘긴다. 저장본과 반환본이
     // 다른 참조이기만 하면 저장소 오염이 막히므로 복사는 반환 경로에만 둔다.
     this.charactersByAccount.set(accountId, [...existing, summary])

@@ -18,6 +18,12 @@ import type { CharacterSummary } from 'shared'
  */
 
 /**
+ * 한 계정이 가질 수 있는 살아 있는 캐릭터 수. 지운 캐릭터는 세지 않는다.
+ * 값을 바꾸면 `ws/fsm/sessionFsm.ts`의 `characterLimitError` 문구도 함께 고친다.
+ */
+export const MAX_CHARACTERS_PER_ACCOUNT = 5
+
+/**
  * 검증된 세션 쿠키가 식별하는 계정 신원. 필요한 최소 필드(accountId)만 담는다.
  * E5에서 실 firebase 클레임(이메일·표시명 등)이 필요해지면 이 타입을 확장한다.
  */
@@ -64,6 +70,8 @@ export interface SessionAuthPort {
    * 입력 검증(이름 비어있지 않음·클래스/종족 정수)은 호출자 계약이다 — 어댑터는 유효 DTO를
    * 가정한다. Story 5의 create 상태 핸들러가 Zod로 검증한 뒤 호출한다. 클래스/종족 코드의
    * 범위·유효성 제약은 코드 테이블이 확정되는 E5로 보류한다(E3엔 테이블이 없어 강제하지 않는다).
+   * 계정의 살아 있는 캐릭터가 MAX_CHARACTERS_PER_ACCOUNT 이상이면 CharacterLimitError로 reject한다.
+   * 이름보다 먼저 판정하고, 같은 계정이 동시에 여러 번 불러도 상한을 넘지 않는다.
    * 이미 있는 이름이면 CharacterNameTakenError로 reject한다.
    */
   createCharacter(accountId: string, dto: CreateCharacterInput): Promise<CharacterSummary>
@@ -101,5 +109,13 @@ export class CharacterNameTakenError extends Error {
   constructor(name: string) {
     super(`이미 있는 캐릭터 이름입니다: ${name}`)
     this.name = 'CharacterNameTakenError'
+  }
+}
+
+/** 계정에 캐릭터 자리가 없을 때 createCharacter가 던지는 계약 에러. */
+export class CharacterLimitError extends Error {
+  constructor(accountId: string) {
+    super(`캐릭터 수가 상한에 이르렀습니다: account=${accountId} max=${MAX_CHARACTERS_PER_ACCOUNT}`)
+    this.name = 'CharacterLimitError'
   }
 }

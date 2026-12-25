@@ -56,7 +56,7 @@ session.emit({
 
 ### 생성 다단 대화
 
-select prompt의 '새 캐릭터 생성' 버튼을 누르면 `option.value`(=`CREATE_SENTINEL`)가 `session:reply`로 되돌아가 서버가 `create` 서브 FSM으로 전이한다. 서버가 `createField` prompt(name→gender→class→stats→weapon→alignment→race→confirm)를 순차 push하면 클라 phase가 `creating`으로 바뀌고 `SessionPrompt`가 제네릭 텍스트 입력으로 각 단계를 왕복한다. 검증 실패 시 서버는 현재 단계를 유지하고 `session_state` error를 보내므로, 클라는 같은 prompt에 재응답할 수 있다(`SessionErrorBanner`가 "다시 입력해 주세요" 안내). confirm 단계에서 `yes`를 입력해 완주하면 서버가 `session:entered`를 발생시킨다. create 진행 필드는 서버가 기준인 값(`createProgress`)이며 클라가 상태를 왕복 보관하지 않는다.
+select prompt의 '새 캐릭터 생성' 버튼을 누르면 `option.value`(=`CREATE_SENTINEL`)가 `session:reply`로 되돌아가 서버가 `create` 서브 FSM으로 전이한다. 캐릭터 자리가 없으면 전이하지 않고 `rule_rejected` error만 보내며, 클라는 선택 화면에 남아 가진 캐릭터를 고를 수 있다([`account-character.md`](account-character.md) 「캐릭터 수 상한」). 서버가 `createField` prompt(name→gender→class→stats→weapon→alignment→race→confirm)를 순차 push하면 클라 phase가 `creating`으로 바뀌고 `SessionPrompt`가 제네릭 텍스트 입력으로 각 단계를 왕복한다. 검증 실패 시 서버는 현재 단계를 유지하고 `session_state` error를 보내므로, 클라는 같은 prompt에 재응답할 수 있다(`SessionErrorBanner`가 "다시 입력해 주세요" 안내). confirm 단계에서 `yes`를 입력해 완주하면 서버가 `session:entered`를 발생시킨다. 그 사이 캐릭터 자리가 찼으면 서버가 목록과 선택 prompt를 다시 보내 선택 화면으로 돌아가고, 이어서 오류를 보낸다. create 진행 필드는 서버가 기준인 값(`createProgress`)이며 클라가 상태를 왕복 보관하지 않는다.
 
 ### 진입·재개 전이
 
