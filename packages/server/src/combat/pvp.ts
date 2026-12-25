@@ -49,7 +49,7 @@ export interface PvpGateInput {
   /**
    * 패거리 전쟁 판정 결과(주입 seam). 원작 `check_war(...)`(command12.c:430-449, `checkWar`)의 반환값이다 —
    * 양측 PFAMIL일 때만 의미가 있으며, true(1: 전쟁 쌍이 아님·전쟁 없음)면 선악 검사를 적용하고,
-   * false(0: 서로 전쟁 중인 두 패거리)면 선악 검사를 생략한다. 포트에는 전쟁 선포가 없어 원본 값은 항상 true다.
+   * false(0: 서로 전쟁 중인 두 패거리)면 선악 검사를 생략한다. 호출자가 `checkWar`에 지금 전쟁을 넘겨 얻는다.
    * 이름을 `atWar`가 아닌 `checkWarResult`로 두어, 미래에 연결하는 사람이 의미를 조용히 뒤집지 못하게 한다.
    */
   readonly checkWarResult: boolean
@@ -95,8 +95,7 @@ export function checkTargetImmunityPost(input: TargetImmunityInput): CombatGateR
  *   - atWar(원본 전역 `AT_WAR`)가 0(전쟁 없음)이면 true.
  *   - atWar = 패거리1 * 16 + 패거리2로 인코딩된 두 패거리가 (a, b) 또는 (b, a)면 false(서로 전쟁 중).
  *   - 그 밖은 true.
- * 포트에는 전쟁 선포(special1.c)가 없어 호출자는 atWar 없이 부르고 결과는 항상 true다. 전쟁을 이식하면
- * atWar만 주입하면 된다.
+ * atWar는 전쟁 상태(`family/familyWar.ts`)의 `atWar()`가 만든다. 상태가 없는 조립은 넘기지 않아 결과가 항상 true다.
  */
 export function checkWar(firstNum: number, secondNum: number, atWar = 0): boolean {
   const warFamily1 = Math.trunc(atWar / 16)

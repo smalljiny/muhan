@@ -10,8 +10,8 @@ import { lowerProficiencyOnDeath } from './proficiencyLoss.js'
  *
  * 오라클 creature.c:371-466 PLAYER 사망 분기(PvE·자살) 담당 부분:
  *   1. exp 손실 — level<20: 5%(exp/20), level≥20: exp/15(10만 캡). 이후 max(0, exp).
- *   2. 숙련 손실 — 숙련 합이 손실·하한을 적용한 경험치 + 1024를 넘는 만큼 줄인다(:415-454). 원인과 관계없고
- *      대련장(RSUVIV)에서만 건너뛴다. `check_war`는 패거리 전쟁이 없어 늘 참으로 본다.
+ *   2. 숙련 손실 — 숙련 합이 손실·하한을 적용한 경험치 + 1024를 넘는 만큼 줄인다(:415-454). 대련장(RSUVIV)에서
+ *      죽었거나 전쟁 중인 상대 패거리원에게 죽었으면(`check_war`) 건너뛴다. 판정은 호출자가 한다.
  *   3. 부활·회복 — 몬스터 피살은 hp/mp 풀회복, 독/질병 해제(실명은 유지, creature.c:468-469), reviveRoom 이동.
  *
  * ## PvP 갈래 — `killedBy: 'player'` (creature.c:378·461-462)
@@ -47,7 +47,7 @@ export interface PlayerDeathOptions {
   readonly reviveRoom?: number
   /** 처치자 종류. `'player'`면 PvP 갈래(경험치 무손실·mp 하한 회복)를 쓴다. 미지정이면 PvE·자살 경로다. */
   readonly killedBy?: 'player'
-  /** 사망한 방이 대련장(RSUVIV)이면 참 — 숙련 손실만 건너뛴다. 경험치 손실은 그대로다. */
+  /** 대련장(RSUVIV)에서 죽었거나 전쟁 상대에게 죽었으면 참 — 숙련 손실만 건너뛴다. 경험치 손실은 그대로다. */
   readonly survivalRoom?: boolean
 }
 

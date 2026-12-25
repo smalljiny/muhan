@@ -52,7 +52,7 @@ import type { MeleeSkillCommand, PreparedSkill } from './skillExecCommon.js'
  *
  * ## 사람 대상 단계(D7·D8·OQ2)
  * - `pvp`: `checkPvpGate(…, SKILL_PVP_RULES[skill])` — 피해자 flags는 `composeCharacterFlags(victim.character, now)`
- *   (등록 상태 flags가 옛 값이어도 문서 기준, OQ8), 패거리는 `checkWar`(전쟁 미이식이라 늘 1). 이어 플레이어 매혹:
+ *   (등록 상태 flags가 옛 값이어도 문서 기준, OQ8), 패거리는 `checkWar`(지금 전쟁을 넘긴다). 이어 플레이어 매혹:
  *   기습은 공격자 방향 `isPlayerCharmRefused`(command7.c:412), 교란·맹공·차기는 피해자 방향
  *   `isVictimCharmRefused`(command8.c:407·560·1225). 매혹 목록을 지우지 않는다.
  * - `charm2`(기습): 공격자 매혹 중 ∧ 공격자 `charmedPlayers`에 피해자(command7.c:424 `is_charm_crt(crt, ply)`).
@@ -137,7 +137,11 @@ function checkPlayerGates(ctx: StepContext): string | undefined {
         level: victim.character.level,
       },
       room,
-      checkWarResult: checkWar(live.character.family?.id ?? 0, victim.character.family?.id ?? 0),
+      checkWarResult: checkWar(
+        live.character.family?.id ?? 0,
+        victim.character.family?.id ?? 0,
+        ctx.deps.familyWar?.atWar(),
+      ),
     },
     SKILL_PVP_RULES[command.skill],
   )

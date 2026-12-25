@@ -18,6 +18,7 @@ import {
 import type { FirePlayerDeath } from '../combat/playerDeathSeam.js'
 import type { PlayerCombatState } from '../combat/playerState.js'
 import { syncProficiency } from '../combat/proficiencySync.js'
+import type { FamilyWar } from '../family/familyWar.js'
 import {
   applyDeathDropToInventory,
   planDeathEquipmentDrop,
@@ -40,6 +41,7 @@ import { onCreatureDeath, type CreatureDeathDeps } from '../world/creatureDeath.
 import type { LiveCharacter, LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import { insertFloorItem } from '../world/nameOrder.js'
+import { isWarDeath } from './familyWarDeath.js'
 import { isolateCall, safeLogError, type SafeLogError } from './isolate.js'
 
 /**
@@ -164,13 +166,13 @@ import { isolateCall, safeLogError, type SafeLogError } from './isolate.js'
  *   0'. 라이브 문서에 `applyPlayerDeath`(경험치 손실·숙련 손실·부활 방·hp/mp 풀회복·독/질병 해제)를 적용한 부활
  *      문서와, 풀회복 값을 실은 **새** 전투상태 객체를 만든다. 인자 `dead`는 바꾸지 않는다 — 이번 라운드
  *      보고서의 시전 피해 산출(D5)과 반격 자격 판정이 옛 값을 계속 봐야 한다.
- *      사망한 방이 RSUVIV면 `survivalRoom`을 넘겨 숙련 손실만 건너뛴다(PvP 갈래도 같다).
+ *      사망한 방이 RSUVIV거나 전쟁 상대에게 죽었으면(`isWarDeath`) `survivalRoom`을 넘겨 숙련 손실만 건너뛴다(PvP 갈래도 같다).
  *      새 전투상태의 `flags`는 부활 문서로 `composeCharacterFlags`를 다시 합성한다(D15). `dead.flags`를
  *      그대로 복사하면 해제한 독·질병의 PPOISN·PDISEA 비트가 남아, 전투상태 flags를 읽는
  *      소비처(명중 판정 등)가 부활한 플레이어를 여전히 독·질병 상태로 본다. 실명(PBLIND)은 부활 문서에
  *      남아 있으므로 그대로 선다.
  *   0''. 장비 낙하 준비 — 라이브 소지품·사망 원인(`killer` 있음 → `'creature'`, 없음 → `'player'`, 스펙 D2)·
- *      사망한 방의 RSUVIV로 `planDeathEquipmentDrop`을 계산하고, 부활 소지품(바닥 문서 제거, 내린 문서는 같은
+ *      같은 `survivalRoom`으로 `planDeathEquipmentDrop`을 계산하고, 부활 소지품(바닥 문서 제거, 내린 문서는 같은
  *      자리에서 `equipped:false`·`slot:null`)과 바닥 아이템(`drop:<_id>`, 무기만 temp_perm)을 만든다.
  *      계획·변환이 던지면 `prepareDeathDrops` 로그 1건을 남기고 장비 처리 없이 부활을 계속한다(스펙 D5,
  *      I4 우선). 낙하할 것이 없으면 라이브 소지품 참조를 그대로 쓴다.
@@ -228,7 +230,7 @@ import { isolateCall, safeLogError, type SafeLogError } from './isolate.js'
  *      세션 권위 값을 보게) `applyPlayerDeath(…, { reviveRoom, killedBy: 'player', survivalRoom })`를 적용한다. 경험치
  *      무손실, 숙련 손실은 몬스터 사망과 같은 식, hp 풀, mp `max(현재, trunc(유효 최대/10))`(creature.c:378·461-462).
  *   2. 장비 낙하 원인 `'player'` — `killer`를 넘기지 않으므로 기존 판정이 그대로 `'player'`를 고른다(무기만
- *      temp_perm, 나머지 바닥, RSUVIV면 유지).
+ *      temp_perm, 나머지 바닥, RSUVIV거나 전쟁 상대면 유지).
  *   3. `forgetEnemy`를 부르지 않는다 — 처치자가 몬스터가 아니다. 같은 방 몬스터의 적 목록·원장은 남는다.
  * `killerId`는 격리·선행 조건 로그 context에만 싣는다. 처치자 보상은 없고(원본 die() PLAYER 분기), 이 seam도
  * 아무것도 보내지 않는다(seam 헤더 D10).
@@ -259,6 +261,8 @@ export interface DeathSeamDeps {
   ) => void
   /** 플레이어 사망 처리 의존성(스펙 §3.5). 전송 함수는 의도적으로 없다(seam 헤더 D10). */
   readonly playerDeathDeps: PlayerDeathDeps
+  /** 지금 전쟁 — 전쟁 상대에게 죽은 사람은 숙련과 장비를 잃지 않는다. */
+  readonly familyWar?: Pick<FamilyWar, 'atWar'>
 }
 
 /**
@@ -691,7 +695,8 @@ function preparePlayerRevival(
     return undefined
   }
 
-  const survivalRoom = hasFlag(room.flags, RSUVIV)
+  const survivalRoom =
+    hasFlag(room.flags, RSUVIV) || isWarDeath(deps, live.character, pvp?.killerId)
   // PvP 사망은 전투상태 hp·mp를 먼저 얹어 mp 하한이 세션 권위 값을 보게 한다(파일 상단 "firePvpDeath" 절).
   const character =
     pvp === undefined
@@ -701,7 +706,7 @@ function preparePlayerRevival(
           killedBy: 'player',
           survivalRoom,
         })
-  const drop = prepareDeathDrop(logError, site, live.inventory, room, killer)
+  const drop = prepareDeathDrop(logError, site, live.inventory, survivalRoom, killer)
   const revived: LiveCharacter = { ...live, character, inventory: drop.inventory }
   // 재조립 — 낙하 뒤 장비로 armor·thaco를 다시 파생한다. carry의 hp·mp는 부활 문서 풀회복 값(I4),
   //   쿨다운은 dead에서 이어받는다(스펙 D10). flags는 부활 문서로 다시 합성한다(seam D15).
@@ -737,8 +742,8 @@ function assembleRevivedCombat(
 
 /**
  * 준비 (0'') — 낙하 계획을 계산해 부활 소지품·바닥 아이템을 만든다. 원인은 `killer` 유무(스펙 D2),
- * RSUVIV는 사망한 방 플래그다. 계획·변환이 던지면 `prepareDeathDrops` 로그 1건을 남기고 빈 값으로
- * 돌려준다 — 장비 처리 없이 부활을 계속한다(스펙 D5, I4 우선).
+ * `survivalRoom`은 대련장이거나 전쟁 상대에게 죽었으면 참이다. 계획·변환이 던지면 `prepareDeathDrops` 로그
+ * 1건을 남기고 빈 값으로 돌려준다 — 장비 처리 없이 부활을 계속한다(스펙 D5, I4 우선).
  *
  * 낙하할 것이 없으면 라이브 소지품 참조를 그대로 쓴다(교체 등록이 소지품을 바꾸지 않는다).
  */
@@ -746,7 +751,7 @@ function prepareDeathDrop(
   logError: SafeLogError,
   site: PlayerStepSite,
   inventory: readonly OwnedObject[],
-  room: RoomNode,
+  survivalRoom: boolean,
   killer: CreatureInstance | undefined,
 ): PreparedDeathDrop {
   const none: PreparedDeathDrop = { inventory, floorItems: [], dropped: [], unequipped: [] }
@@ -755,7 +760,7 @@ function prepareDeathDrop(
     const plan = planDeathEquipmentDrop(
       inventory,
       killer === undefined ? 'player' : 'creature',
-      hasFlag(room.flags, RSUVIV),
+      survivalRoom,
     )
     if (plan.toFloor.length === 0 && plan.unequip.length === 0) return
     const nextInventory = applyDeathDropToInventory(inventory, plan)

@@ -30,7 +30,7 @@ import type { AttackHandlerDeps } from './combatHandlerDeps.js'
  * 순서:
  *   (9')  피해자 전투상태 재조립(`refreshCombatState`) — 물약으로 바꾼 PCHAOS·벗은 장비 armor를 공격 직전 문서로
  *         다시 파생하고 hp·mp·쿨다운은 이어받는다(D6). 재조립 결과가 없으면 internal(쿨다운은 이미 소모).
- *   (10)  `initiateAttack` — 안전지대·선악·패거리 게이트(`checkWar`는 전쟁 미이식이라 항상 1) → 다중공격 타격.
+ *   (10)  `initiateAttack` — 안전지대·선악·패거리 게이트(`checkWar`에 지금 전쟁을 넘긴다) → 다중공격 타격.
  *         몬스터 원장 라우터를 건드리지 않게 일회용 원장을 넘긴다(P5). 사망 seam 자리에는 `{dead, room, now}`를
  *         기록만 하는 클로저를 넘기고, 아래 통지 뒤 실제 PvP 사망 seam을 부른다(D11).
  *   (10') 피해자 `combat:pvpReceived` → 관찰자 `combat:pvpObserved`(공격자·피해자 제외, 피해자를 못 보는 관찰자
@@ -154,7 +154,11 @@ function strikeVictim(
       death = { dead, room: deathRoom, now: deathNow }
     },
     ledger: createDamageLedger(),
-    checkWarResult: checkWar(attack.attacker.familyId, victim.character.family?.id ?? 0),
+    checkWarResult: checkWar(
+      attack.attacker.familyId,
+      victim.character.family?.id ?? 0,
+      deps.familyWar?.atWar(),
+    ),
   })
   return { result, death }
 }

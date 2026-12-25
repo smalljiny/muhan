@@ -94,27 +94,28 @@ P-T 밖의 단언이 깨지거나, P-F의 파일을 고쳐야 하거나, P-L을 
   Refs #37
   ```
 
-### [ ] Story 2: 전쟁 상태와 선전포고 명령
+### [x] Story 2: 전쟁 상태와 선전포고 명령
 
 - **Type**: tdd
 - **Goal**: 스펙 §3.1과 §3.2의 상태와 명령을 넣고, 누구 목록에 전쟁 중인 두 패거리를 싣는다(G1, G5).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for the war state and the W1 to W11 decisions
-  - [ ] T2.2 — Add the in-memory war state to the family store
-  - [ ] T2.3 — Add the decision function and the command handler
+  - [x] T2.1 — Write failing tests for the war state and the W1 to W11 decisions
+  - [x] T2.2 — Add the in-memory war state to the family store
+  - [x] T2.3 — Add the decision function and the command handler
     - 판정은 순수 함수로 두고, DB 읽기 뒤 두목의 접속 확인부터 상태 변경까지 `await`가 없게 한다.
-  - [ ] T2.4 — Put the war into the who result
+  - [x] T2.4 — Put the war into the who result
 - **Completion Criteria**:
-  - [ ] P-V 여섯 명령이 모두 exit 0
-  - [ ] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 스펙 §3.2 표의 W1~W11마다 단언이 있고, 앞 조건과 뒤 조건이 함께 맞을 때 앞의 결과가 나온다는 단언이 있다
-  - [ ] property 테스트: 임의의 선전포고 순서에서 상태와 결과가 원본의 `call_war`를 옮긴 참조 모형과 같다
-  - [ ] 한쪽 패거리가 해체되거나 같은 번호로 다시 만들어지면(`createdAt`이 다름) 선포와 전쟁이 모두 없음이 된다는 단언이 있다
-  - [ ] 영문 대문자가 든 패거리를 소문자로 대도 찾고, 정확히 같은 이름이 먼저라는 단언이 있다
-  - [ ] 선포는 잡담듣기를 끈 사람도 받고, 취소와 수락은 받지 않되 친 본인은 한 번 받는다는 단언이 있다
-  - [ ] DB를 읽는 사이 행위자가 나가면 상태도 공지도 바뀌지 않는다는 단언이 있다
-  - [ ] 누구 결과가 전쟁 중에만 `war`를 싣고, 받아들인 패거리가 `first`라는 단언이 있다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 여섯 명령이 모두 exit 0
+  - [x] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 스펙 §3.2 표의 W1~W11마다 단언이 있고, 앞 조건과 뒤 조건이 함께 맞을 때 앞의 결과가 나온다는 단언이 있다
+  - [x] property 테스트: 임의의 선전포고 순서에서 상태와 결과가 원본의 `call_war`를 옮긴 참조 모형과 같다
+  - [x] 한쪽 패거리가 해체되거나 같은 번호로 다시 만들어지면(`createdAt`이 다름) 선포와 전쟁이 모두 없음이 된다는 단언이 있다
+  - [x] 영문 대문자가 든 패거리를 소문자로 대도 찾고, 정확히 같은 이름이 먼저라는 단언이 있다
+  - [x] 선포는 잡담듣기를 끈 사람도 받고, 취소와 수락은 받지 않되 친 본인은 한 번 받는다는 단언이 있다
+  - [x] DB를 읽는 사이 행위자가 나가면 상태도 공지도 바뀌지 않는다는 단언이 있다
+  - [x] 누구 결과가 전쟁 중에만 `war`를 싣고, 받아들인 패거리가 `first`라는 단언이 있다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 86d0c24fdd7737bcfff3e80653f32631da57f954
 - **Commit**: `feat(server): 두목이 선전포고를 걸고 거두고 받아들인다`
   ```
   Refs #37

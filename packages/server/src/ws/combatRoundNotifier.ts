@@ -2,6 +2,7 @@ import type { RoomNode, ServerEvent } from 'shared'
 import { applyVitals } from '../combat/applyVitals.js'
 import type { CombatRegistry } from '../combat/combatRegistry.js'
 import type { CombatRoundReport } from '../combat/index.js'
+import type { FamilyWar } from '../family/familyWar.js'
 import type { KillQuestResult } from '../quest/killQuest.js'
 import type { EntryLogger } from '../world/entryLogger.js'
 import type { LiveCharacter, LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
@@ -10,6 +11,7 @@ import { createRoomViewProjector, type RoomViewSources } from '../world/roomView
 import { characterStatsEvent } from './characterStatsEvent.js'
 import { computeRoundAudience, projectCombatRound } from './combatRoundProjection.js'
 import { sendDeathInventory, sendDeathRoomView } from './deathDropNotice.js'
+import { settleWarDefeat } from './familyWarDeath.js'
 import { killQuestEventsFor } from './killQuestEvents.js'
 import { sendRevivalNotice } from './revivalNotice.js'
 import { safeLogError, type SafeLogError } from './isolate.js'
@@ -38,7 +40,7 @@ import { sendDeathNotice } from './worldNotice.js'
  *      수신자마다 그 관찰자 기준으로 숨은 점유자를 뺀 뷰다(#247).
  *      수신자는 `sendToRoom` 호출 시점의 점유자 스냅샷이다 — 라운드 비참여 점유자도 받는다(#186).
  *   5. 사망자마다: 대련장(RSUVIV)이 아니면 라이브 접속자 전원에게 사망 공지(처치자 = 보고서 몬스터, D14) →
- *      출발 방(`report.room`) ≠ 부활 방(라이브 문서 `currentRoom`)이면 출발 방 `exited` →
+ *      전쟁 중인 두목이면 대련장에서도 종전과 패전 공지(`ws/familyWarDeath.ts`) → 출발 방(`report.room`) ≠ 부활 방(라이브 문서 `currentRoom`)이면 출발 방 `exited` →
  *      부활 방 `entered` presence → 본인에게 부활 방 `world:room`. 같은 방이면 본인 `world:room`만.
  *      이어서 본인에게 최신 라이브 소지품으로 `inventory:snapshot{reason:'death'}` → 사망한 방(출발 방) 점유자 중
  *      사망자를 뺀 전원에게 그 방의 관찰자별 `world:room`(#226 — 장비 낙하 바닥 변화, `ws/deathDropNotice.ts`).
@@ -87,6 +89,8 @@ export interface CombatRoundNotifierDeps extends RoomViewSources {
   readonly takeKillQuests: () => readonly KillQuestResult[]
   /** 0단계 특수공격 상태 부여(`createStatusGrant`). 표적 단위로 격리해 호출한다. */
   readonly grantStatuses: (report: CombatRoundReport) => void
+  /** 패거리 전쟁 상태 — 두목이 죽으면 전쟁을 끝낸다. 없으면 전쟁이 없다. */
+  readonly familyWar?: Pick<FamilyWar, 'current' | 'change'>
   /**
    * 현재 절대 틱 — combatTick과 같은 묶음 시계. 라운드 1건당 1회 읽어 3단계 `character:stats`의 유효 최대치
    * (활성 잠력격발 +100) 판정 시점으로 쓴다.
@@ -221,6 +225,12 @@ function deathNoticeStep(ctx: RoundContext, characterId: string, report: CombatR
   )
 }
 
+/** (5 앞) 전쟁 중인 두목이 죽었으면 전쟁을 끝내고 알린다. */
+function warDefeatStep(ctx: RoundContext, characterId: string): void {
+  const live = readLive(ctx, characterId, 'war-defeat')
+  if (live !== undefined) settleWarDefeat({ ...ctx.deps, logError: ctx.logError }, live.character)
+}
+
 /** (5') 사망자 본인 death 스냅샷 — 다시 읽은 최신 라이브 소지품. 엔트리가 없으면 dedupe 로그만 남긴다. */
 function deathInventoryStep(ctx: RoundContext, characterId: string): void {
   const live = readLive(ctx, characterId, 'death-inventory')
@@ -255,6 +265,7 @@ function notifyRound(ctx: RoundContext, report: CombatRoundReport): void {
   if (report.monsterDied) sendRoomViews(ctx, report.room)
   for (const id of report.playerDeaths) {
     isolate(ctx, id, 'death-notice', () => deathNoticeStep(ctx, id, report))
+    isolate(ctx, id, 'war-defeat', () => warDefeatStep(ctx, id))
     isolate(ctx, id, 'revival', () => revivalStep(ctx, id, report.room))
     isolate(ctx, id, 'death-inventory', () => deathInventoryStep(ctx, id))
     isolate(ctx, id, 'death-room-view', () => sendDeathRoomView(deps, report.room, id))

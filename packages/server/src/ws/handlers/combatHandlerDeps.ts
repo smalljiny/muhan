@@ -14,6 +14,7 @@ import type {
 import type { CombatRegistry } from '../../combat/combatRegistry.js'
 import type { CreatureLedgers } from '../../combat/creatureLedgers.js'
 import type { CombatRng } from '../../combat/dice.js'
+import type { FamilyWar } from '../../family/familyWar.js'
 import type { DeathSeams } from '../assembleDeathSeams.js'
 import type { TickAwardCollector } from '../tickAwardCollector.js'
 import type { SendToRoom } from '../roomBroadcast.js'
@@ -93,6 +94,8 @@ export interface AttackHandlerDeps extends DeathSeams, RoomViewSources {
    * 핸들러가 `firePvpDeath`를 처치자 id 클로저로 감싸 넘긴다. 시전·아이템 핸들러도 공격 주문 PvP 처치에서 쓴다.
    */
   readonly pvp: PvpAttackDeps
+  /** 패거리 전쟁 상태 — 사람을 치는 판정이 지금 전쟁을 읽는다. 패거리 명령과 같은 인스턴스다(#3). 없으면 전쟁이 없다. */
+  readonly familyWar?: FamilyWar
   /** 몬스터를 무기로 맞힌 타격의 숙련 성장 확정(`ws/weaponGrowth.ts`). 오프너 문맥에 그대로 싣는다. */
   readonly growWeaponProficiency?: GrowWeaponProficiency
 }

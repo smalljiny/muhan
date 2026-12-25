@@ -470,6 +470,8 @@ export function createLiveWorldWiring(
       awardCollector.record(ids, quest)
       openerAwardCollector.record(ids, quest)
     },
+    // 공격 판정, 두목이 죽은 뒤의 종전, 패거리 명령이 모두 이 전쟁 상태 하나를 읽는다(#3).
+    familyWar: bundle.familyStore?.war,
     creatureDeathDeps: {
       templates: bundle.spawnTemplates,
       alloc: bundle.alloc,
@@ -499,6 +501,7 @@ export function createLiveWorldWiring(
     ledgers,
     openerAwards: openerAwardCollector,
     sendToCharacter,
+    familyWar: bundle.familyStore?.war,
     // 주문의 이동·물건 저장 표시 — 이동 묶음·아이템 묶음과 같은 참조다(#3).
     spellWorld: {
       relocate: tryMoveDeps,
@@ -533,6 +536,7 @@ export function createLiveWorldWiring(
       presence,
       awardedPlayerIds: () => awardCollector.current(),
       takeKillQuests: () => awardCollector.takeQuests(),
+      familyWar: bundle.familyStore?.war,
       // 특수공격 상태 부여 — 같은 라이브·전투 레지스트리·시계·영속 마킹 인스턴스를 싣는다(#3).
       grantStatuses: createStatusGrant({
         liveRegistry: bundle.liveRegistry,
