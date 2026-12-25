@@ -36,6 +36,7 @@
 | `list_family` (모든패거리) — 아홉 동사 밖, #37 | `global.c:449` | `command11.c:847-867` | 무시 | `family:list`(기준은 [`family-guild.md`](family-guild.md)) |
 | `family_talk` (패거리말·]) — 아홉 동사 밖, #37 | `global.c:447-448` | `command11.c:729-771` | 동사 앞 원문 | `family:say{text}`. 빈 본문도 보내 서버가 원본 순서(소속 → 침묵 → 빈 본문)로 거부하고, 상한 초과만 로컬 거부한다(기준은 [`family-guild.md`](family-guild.md)) |
 | `family_news` (패거리공지) — 아홉 동사 밖, #37 | `global.c:441` | `post.c:287-347` | 0 / 1 / 2+ | 인자가 정확히 하나면 첫 글자 `a`는 `family:news{action:'write'}`, `d`는 `delete`, 그 밖은 `invalid`. 나머지는 `read`. 이어지는 공지 줄은 composer `family` 갈래가 모아 `family:newsWrite{lines}`를 보낸다(기준은 [`family-guild.md`](family-guild.md)) |
+| `call_war` (선전포고) — 아홉 동사 밖, #37 | `global.c:353` | `special1.c:178-256` | 0 / 1 / 2+ | `family:war{target}`. 인자가 정확히 하나일 때만 그 낱말을 싣고 그 밖은 빈 대상을 보낸다. 이름 상한 초과만 "그런 패거리는 없습니다."로 로컬 거부한다(기준은 [`family-guild.md`](family-guild.md)) |
 | `marriage` (결혼) — 아홉 동사 밖, #37 | `global.c:433` | `command11.c:1112-1228` | 0 / 1+ (첫 인자만, 서수 무시) | `marriage:marry{target}`. 인자 없음도 빈 대상으로 보내 서버가 원본 순서(결혼식장 → 나이 → 신청 취소 → 기혼 → 인자 없음)로 판정하고, 이름 상한 초과만 "그런 사람을 찾을 수가 없군요."로 로컬 거부한다(기준은 [`marriage.md`](marriage.md)) |
 | `divorce` (이혼) — 아홉 동사 밖, #37 | `global.c:435` | `command11.c:1279-1339` | 무시 | `marriage:divorce`(기준은 [`marriage.md`](marriage.md)) |
 | `m_send` (사랑말) — 아홉 동사 밖, #37 | `global.c:434` | `command11.c:1235-1274` | 동사 앞 원문 | `marriage:say{text}`. 빈 본문도 보내 서버가 원본 순서(미혼 → 배우자 부재 → 빈 본문)로 거부하고, 상한 초과만 로컬 거부한다(기준은 [`marriage.md`](marriage.md)) |
@@ -165,7 +166,6 @@
 
 | 배정 | handler (동사) |
 |---|---|
-| #37 E7 — family-marriage-follow | `call_war`(선전포고) |
 | DM·빌더 명령 트랙 | `*`로 시작하는 `dm_*` 계열 전부, `notepad`, `list_act`, `list_enm`, `list_charm` |
 
 목록은 동사를 옮길 때마다 줄어든다. 진행 대조는 #206에서 한다.

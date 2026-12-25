@@ -583,17 +583,17 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 
 오라클 `creature.c` `die()` PLAYER 분기의 장비 단계(`creature.c:471-497`)를 사망 seam(`ws/assembleDeathSeams.ts` `firePlayerDeath`)이 처리한다. 규칙 본체는 `items/deathDrop.ts`의 순수 함수다(입력 불변). `planDeathEquipmentDrop(inventory, cause, survivalRoom)`이 계획을, `toDeathFloorItems`가 바닥 아이템을, `applyDeathDropToInventory`가 부활 소지품을 만든다.
 
-- **사망 원인**: 죽인 몬스터(`killer`)가 있으면 `'creature'`, 없으면(DoT 사망) `'player'`다. 근접 공격으로 사람에게 죽는 PvP 사망은 별도 seam `firePvpDeath`가 원인 `'player'`를 명시한다 — 무기만 바닥 temp_perm이고 나머지 착용품은 모두 바닥으로 가며, RSUVIV 방이면 장비를 유지한다([combat.md](combat.md) §PvP 사망).
+- **사망 원인**: 죽인 몬스터(`killer`)가 있으면 `'creature'`, 없으면(DoT 사망) `'player'`다. 근접 공격으로 사람에게 죽는 PvP 사망은 별도 seam `firePvpDeath`가 원인 `'player'`를 명시한다 — 무기만 바닥 temp_perm이고 나머지 착용품은 모두 바닥으로 가며, RSUVIV 방이거나 처치자가 전쟁 상대면 장비를 유지한다([combat.md](combat.md) §PvP 사망).
 - **대상 자격**: 착용 중(`equipped`이고 `0 <= slot < MAXWEAR`)이며 `questnum === 0`(음수도 퀘스트로 보고 남긴다)이고 ONEWEV·OCURSE가 없는 아이템이다. 슬롯이 무효인 착용품은 오라클 `ready[]`에 자리가 없어 처리하지 않는다.
 - **규칙 (a) 무기 칸**: WIELD 슬롯(19)의 대상이 OPERM2(비트 9)도 아니면 원인과 무관하게 **바닥**으로 가며, `toFloor` 맨 앞에 놓이고 temp_perm 대상이다. 오라클의 `F_ISSET(obj, CONTAINER)`는 타입 상수 9를 플래그 번호로 읽어 실제로는 OPERM2를 검사하므로 비트 9로 이식했다.
 - **규칙 (b) 나머지 착용품**: (a)에서 처리한 것을 뺀 대상을 슬롯 0..19 오름차순(같은 슬롯이 둘 이상이면 소지품 순서)으로 돌며, `'creature'`면 **소지품으로 내리고**(같은 자리에서 `equipped:false`·`slot:null`) `'player'`면 **바닥**으로 보낸다(temp_perm 없음). 같은 슬롯 번호 문서가 둘 이상인 손상 데이터도 같은 순서로 모두 처리한다.
 - **temp_perm**: (a) 무기만 대상이다. 바닥 아이템의 최상위와 `contains` 전체에 OPERM2·OTEMPP를 켠다(오라클 `temp_perm`, `creature.c:533-546`).
-- **RSUVIV 방**: 사망한 방이 RSUVIV면 빈 계획이다. 장비는 그대로이고 낙하 문구와 방 뷰 통지는 그래도 나간다.
+- **RSUVIV 방**: 사망한 방이 RSUVIV면 빈 계획이다. 장비는 그대로이고 낙하 문구와 방 뷰 통지는 그래도 나간다. 전쟁 상대에게 죽었을 때도 같다([family-guild.md](family-guild.md) §전쟁).
 - **바닥 투입**: 바닥 아이템의 instanceId는 `drop:<_id>`이고 사망한 방 `room.items`에 `plan.toFloor` 순서대로 하나씩 이름 순서 자리에 들어간다(`insertFloorItem`). 부활 전투상태는 `assemblePlayerCombatState`로 다시 조립해 armor·thaco·무기를 낙하 뒤 장비로 파생한다.
 - **영속**: 소지품에 남는 문서는 `markObjectDirty`, 바닥으로 간 문서는 `markObjectDeleted`다. 순서와 조건은 [save-policy.md](save-policy.md). 바닥은 비영속이라 서버를 재시작하면 떨어뜨린 장비는 사라진다.
 - **통지**: 본인 `inventory:snapshot{reason:'death'}`와 사망한 방 점유자(사망자 제외)의 `world:room`이다([protocol-events.md](protocol-events.md), [combat.md](combat.md)).
 - **실패 시 폴백**: 준비 단계(`prepareDeathDrops`)가 던지면 로그 1건을 남기고 장비 처리 없이 부활한다(부활·풀회복이 장비 처리보다 우선). 전투상태 재조립(`assembleRevivedCombat`)이 던지면 로그 1건을 남기고 `{ ...dead, ...carry, flags }` 스프레드로 폴백한다 — armor·thaco·무기 파생과 숙련 환산값(`bareHandProficiency` 포함)·영역(`realm`)은 사망 전 값이 남지만 부활 방·풀회복은 지킨다.
-- **오라클과 다른 점**: `check_war`(패거리 전쟁 AT_WAR)는 항상 참으로 보고 문주 사망 방송은 없다. 사망 전체 방송은 통지 지점이 `chat:notice`로 보낸다([social-chat.md](social-chat.md), [combat.md](combat.md)). DoT 사망의 MP 회복 차이, 레벨 강등은 이 토픽 밖이다. 숙련 손실은 [combat.md](combat.md) §무기 숙련의 하향이 다룬다(대련장 조건이 장비와 같다).
+- **오라클과 다른 점**: 사망 전체 방송은 통지 지점이 `chat:notice`로 보낸다([social-chat.md](social-chat.md), [combat.md](combat.md)). 문주 사망 방송은 그 바로 뒤다([family-guild.md](family-guild.md) §전쟁). DoT 사망의 MP 회복 차이, 레벨 강등은 이 토픽 밖이다. 숙련 손실은 [combat.md](combat.md) §무기 숙련의 하향이 다룬다(대련장 조건이 장비와 같다).
 
 ## 제약사항
 
