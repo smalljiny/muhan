@@ -4,7 +4,7 @@ import type { BoardStore, StoredBoardPost } from './boardStore.js'
 /**
  * 메모리 `BoardStore`(test-only) — 게시판 핸들러 테스트가 쓴다(room-bulletin-boards 계획 T5.1).
  *
- * 번호는 `seq + 1`(첫 번호 2), 조회수는 갱신 전, 토글은 갱신 뒤 문서를 돌려준다. 메서드마다 `vi.fn`이고
+ * 번호는 `seq + 1`(첫 번호 2), 조회수는 갱신 전, 삭제는 갱신 뒤 문서를 돌려준다. 메서드마다 `vi.fn`이고
  * `hold(method)`로 다음 호출부터 정착을 붙잡고(돌려받은 함수를 부르면 놓는다), `failFrom(method)`로 reject시킨다.
  */
 
@@ -56,8 +56,11 @@ function memoryImpl(initial: readonly StoredBoardPost[]) {
       update(board, number, (n) => (n < 0 ? n - 1 : n + 1))
       return Promise.resolve(found)
     },
-    toggleDeleted: (board, number) =>
-      Promise.resolve(update(board, number, (n) => (n === 0 ? -1 : -n))),
+    deletePost: (board, number) => {
+      const found = find(board, number)
+      if (found === null || found.readnum < 0) return Promise.resolve(null)
+      return Promise.resolve(update(board, number, (n) => (n === 0 ? -1 : -n)))
+    },
   }
   return { impl, postsOf: (board: number) => posts.filter((p) => p.board === board) }
 }

@@ -121,13 +121,12 @@ describe('board:article', () => {
 describe('board:deleted', () => {
   const parses = (event: unknown) => boardDeletedEventSchema.safeParse(event).success
 
-  it.each([[true], [false]])('restored %s를 통과시킨다', (restored) => {
-    expect(parses({ type: 'board:deleted', restored })).toBe(true)
+  it('type만 있으면 통과시킨다', () => {
+    expect(parses({ type: 'board:deleted' })).toBe(true)
   })
 
-  it('restored 누락·문자열을 거부한다', () => {
-    expect(parses({ type: 'board:deleted' })).toBe(false)
-    expect(parses({ type: 'board:deleted', restored: 'yes' })).toBe(false)
+  it.each([[true], [false]])('restored %s가 있으면 거부한다', (restored) => {
+    expect(parses({ type: 'board:deleted', restored })).toBe(false)
   })
 })
 
@@ -175,7 +174,7 @@ describe('상태 이벤트는 correlationId를 거부한다', () => {
     ['board:composing', boardComposingEventSchema, { type: 'board:composing' }],
     ['board:posted', boardPostedEventSchema, { type: 'board:posted' }],
     ['board:article', boardArticleEventSchema, article()],
-    ['board:deleted', boardDeletedEventSchema, { type: 'board:deleted', restored: false }],
+    ['board:deleted', boardDeletedEventSchema, { type: 'board:deleted' }],
     [
       'board:observed',
       boardObservedEventSchema,

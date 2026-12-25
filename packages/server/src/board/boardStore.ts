@@ -42,6 +42,6 @@ export interface BoardStore {
     number: number,
     query: BoardReadQuery,
   ): Promise<StoredBoardPost | null>
-  /** 삭제·복구를 원자 토글하고 갱신 뒤 글을 돌려준다. 없으면 null. */
-  toggleDeleted(board: number, number: number): Promise<StoredBoardPost | null>
+  /** 지우지 않은 글을 원자적으로 지우고 갱신 뒤 글을 돌려준다. 이미 지웠거나 없으면 바꾸지 않고 null. */
+  deletePost(board: number, number: number): Promise<StoredBoardPost | null>
 }

@@ -15,7 +15,7 @@ import {
  *
  * - `board:listing` — 목록(0~100행, 최신순). 0행이면 "등록된 게시물이 없습니다."
  * - `board:composing` — 쓰기 허락. composer 게시판 갈래(제목 단계)를 시작시킨다.
- * - `board:posted`·`board:deleted` — 등록·삭제/복구.
+ * - `board:posted`·`board:deleted` — 등록·삭제.
  * - `board:article` — 글 하나(머리 세 줄 + 본문). `readnum`은 증가 전 값이다.
  * - `board:observed` — 방 관찰자 통지(목록·쓰기 시작·읽기, `board.c:106·219·365`).
  *
@@ -58,10 +58,7 @@ export const boardArticleEventSchema = z.strictObject({
   lines: boardLinesSchema,
 })
 
-export const boardDeletedEventSchema = z.strictObject({
-  type: z.literal('board:deleted'),
-  restored: z.boolean(),
-})
+export const boardDeletedEventSchema = z.strictObject({ type: z.literal('board:deleted') })
 
 export const boardObservedEventSchema = z.strictObject({
   type: z.literal('board:observed'),

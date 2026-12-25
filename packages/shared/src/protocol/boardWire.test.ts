@@ -54,8 +54,7 @@ describe('serverEventSchema — 게시판 이벤트', () => {
     { type: 'board:composing' },
     { type: 'board:posted' },
     { type: 'board:article', ...ENTRY, lines: ['안녕', ''] },
-    { type: 'board:deleted', restored: false },
-    { type: 'board:deleted', restored: true },
+    { type: 'board:deleted' },
     { type: 'board:observed', actor: '영희', action: 'list' },
     { type: 'board:observed', actor: '영희', action: 'write' },
     { type: 'board:observed', actor: '영희', action: 'read' },
@@ -67,6 +66,10 @@ describe('serverEventSchema — 게시판 이벤트', () => {
 
   it('행동이 delete인 board:observed를 거부한다', () => {
     expect(parsesEvent({ type: 'board:observed', actor: '영희', action: 'delete' })).toBe(false)
+  })
+
+  it.each([true, false])('restored %s가 붙은 board:deleted를 거부한다', (restored) => {
+    expect(parsesEvent({ type: 'board:deleted', restored })).toBe(false)
   })
 
   it('correlationId가 붙은 board:posted를 거부한다', () => {

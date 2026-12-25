@@ -3,7 +3,7 @@
 // - board:listing — 0행이면 "등록된 게시물이 없습니다."(:124-129). 글이 있으면 줄 대신 표로 그리므로(logTable.ts) null이다.
 // - board:article — 늘 표로 그리므로 null이다.
 // - board:composing — 제목 프롬프트(:249)는 글쓰기 칸의 제목 칸이 대신하므로 줄을 남기지 않는다(null).
-// - board:posted(:309)·board:deleted(:448·451)·board:observed(:106·219·365) — 원문 한 줄. 관찰 문구의 `%M이`는
+// - board:posted(:309)·board:deleted(:448)·board:observed(:106·219·365) — 원문 한 줄. 관찰 문구의 `%M이`는
 //   클라이언트 관례대로 "<이름>님이"다.
 import { BOARD_TEXT, type ServerEvent } from 'shared/protocol'
 
@@ -27,7 +27,7 @@ export function describeBoardEvent(event: ServerEvent): string | null | undefine
     case 'board:posted':
       return BOARD_TEXT.posted
     case 'board:deleted':
-      return event.restored ? BOARD_TEXT.restored : BOARD_TEXT.deleted
+      return BOARD_TEXT.deleted
     case 'board:observed':
       return `${event.actor}님이 ${OBSERVED_TEXT[event.action]}`
     default:

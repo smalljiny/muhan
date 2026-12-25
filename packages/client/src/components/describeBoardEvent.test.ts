@@ -58,14 +58,8 @@ const ORIGINAL_ROWS: readonly Row[] = [
   // board.c:448
   {
     line: 'board.c:448',
-    event: { type: 'board:deleted', restored: false },
+    event: { type: 'board:deleted' },
     expected: '게시물이 삭제되었습니다.',
-  },
-  // board.c:451
-  {
-    line: 'board.c:451',
-    event: { type: 'board:deleted', restored: true },
-    expected: '삭제된 게시물을 복구하였습니다.',
   },
   // board.c:106
   {

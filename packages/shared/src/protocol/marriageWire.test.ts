@@ -123,7 +123,7 @@ describe('serverEventSchema — 우편·게시판 구성원 보존', () => {
     { type: 'board:composing' },
     { type: 'board:posted' },
     { type: 'board:article', ...BOARD_ENTRY, lines: ['안녕'] },
-    { type: 'board:deleted', restored: false },
+    { type: 'board:deleted' },
     { type: 'board:observed', actor: '가람', action: 'read' },
   ])('$type이 유니온에 남아 있다', (event) => {
     expect(parsesEvent(event)).toBe(true)

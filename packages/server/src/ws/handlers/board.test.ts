@@ -132,6 +132,18 @@ describe('board:post', () => {
     ])
     expect(h.sentTo(OTHER_ID)).toEqual([])
   })
+
+  it('번호를 다 쓴 게시판은 명령의 id를 실어 까닭을 답하고 저장하지 않는다(#361)', async () => {
+    const h = setupBoard()
+    h.store.allocateNumber.mockResolvedValueOnce(1000000)
+
+    expect(h.run(post('제목', ['줄'], 'b7'))).toBeUndefined()
+    await settle()
+
+    expect(h.sentTo()).toEqual([ruleError('이 게시판에는 더 이상 글을 쓸 수 없습니다.', 'b7')])
+    expect(h.store.insertPost).not.toHaveBeenCalled()
+    expect(h.logger.error).not.toHaveBeenCalled()
+  })
 })
 
 describe('board:read', () => {
@@ -209,10 +221,10 @@ describe('board:delete', () => {
     h.run(del(2))
     await settle()
     expect(h.sentTo()).toEqual([ruleError('당신에게는 삭제할 권한이 없습니다.')])
-    expect(h.store.toggleDeleted).not.toHaveBeenCalled()
+    expect(h.store.deletePost).not.toHaveBeenCalled()
   })
 
-  it('자기 글은 삭제되고 다시 치면 복구된다, 관찰자 통지 없음', async () => {
+  it('자기 글은 삭제되고 다시 치면 deletedPost, 관찰자 통지 없음', async () => {
     const h = setupBoard({ posts: [storedPost({ authorId: OTHER_ID })] })
 
     h.run(del(2), otherActor)
@@ -221,9 +233,10 @@ describe('board:delete', () => {
     await settle()
 
     expect(h.sentTo(OTHER_ID)).toEqual([
-      { type: 'board:deleted', restored: false },
-      { type: 'board:deleted', restored: true },
+      { type: 'board:deleted' },
+      ruleError('삭제된 게시물입니다.', 'b2'),
     ])
+    expect(h.postsOf(100)[0]?.readnum).toBe(-1)
     expect(h.sentTo(CHAR_ID)).toEqual([])
   })
 })

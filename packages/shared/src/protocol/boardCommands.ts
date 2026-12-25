@@ -10,7 +10,7 @@ import { correlationIdFieldSchema } from './payloads.js'
  * - `board:compose` — 쓰기 시작(`writeboard`). 서버가 게시판을 판정한 뒤 composer를 연다.
  * - `board:post` — 쓰기 확정. 제목과 모은 줄 전체를 한 번에 싣는다(시작과 같은 게이트를 다시 탄다, D5).
  * - `board:read` — `<번호> 읽어`(번호 ≥ 2, #1은 원본에서도 읽기 경로가 없다).
- * - `board:delete` — `게시판 <번호> 글삭제`(같은 명령이 복구도 한다).
+ * - `board:delete` — `게시판 <번호> 글삭제`(지운 글은 되살리지 않는다).
  *
  * 판정 분담: 스키마는 형식(제목·줄 바이트 폭, 줄 수, 금지 문자, 번호 범위)만 본다. 게시판 해석·
  * type 표·권한·번호 존재는 서버가, 금지 문자 제거와 40·255바이트 절단은 클라이언트가 맡는다(D10).
@@ -24,7 +24,7 @@ export const BOARD_LINE_MAX_BYTES = 255
 export const BOARD_MAX_LINES = 100
 /** 목록 한 번에 보내는 최신 글 수(D10). 원본은 20행씩 쪽을 넘긴다. */
 export const BOARD_LIST_LIMIT = 100
-/** 글 번호 상한 — 와이어 범위 검사용(번호 발급은 서버 원자 카운터, D3). */
+/** 글 번호 상한 — 와이어·저장 범위 검사와 등록 상한에 쓴다(번호 발급은 서버 원자 카운터, D3). */
 export const BOARD_NUMBER_MAX = 999999
 
 /** 게시판 물건 `type` 집합(`board.c:33-57` `board_dir`) — 100 info, 101~115 family1~15, 116 family, 120 user. */
@@ -62,12 +62,12 @@ export const BOARD_TEXT = {
   noPermission: '당신에게는 삭제할 권한이 없습니다.',
   // board.c:448
   deleted: '게시물이 삭제되었습니다.',
-  // board.c:451
-  restored: '삭제된 게시물을 복구하였습니다.',
   // 포트 문구 — 글 줄 수 상한(D10)
   tooLong: '게시물이 너무 깁니다. 줄 처음에 [.]을 치면 등록합니다.',
   // 포트 문구 — 캐릭터별 직렬 레인 가득 참
   busy: '게시판 일을 보고 있습니다. 잠시 후 다시 하세요.',
+  // 포트 문구 — 글 번호를 다 쓴 게시판(#361)
+  boardFull: '이 게시판에는 더 이상 글을 쓸 수 없습니다.',
 } as const
 
 /** 표시용 제목 — 0~40바이트. 송출 정규화로 비어도 통과한다(이벤트 쪽). */

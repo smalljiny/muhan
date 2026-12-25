@@ -108,6 +108,6 @@ export const SOCIAL_EVENT_SAMPLES = {
     title: '제목',
     lines: ['안녕'],
   },
-  'board:deleted': { type: 'board:deleted', restored: false },
+  'board:deleted': { type: 'board:deleted' },
   'board:observed': { type: 'board:observed', actor: '철수', action: 'read' },
 } satisfies Partial<ServerEventSampleMap>
