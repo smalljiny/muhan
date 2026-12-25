@@ -5,7 +5,8 @@ import { CREATE_PROMPT_IDS, decideCreateInput } from './sessionFsm.js'
 /**
  * 보이지 않는 문자가 든 생성 이름(name-invisible-char-hardening 스펙 §3.10) — 캐릭터 생성과
  * chat:said.speakerName이 같은 판정을 내는지 본다. 기존 금지 문자는 createNameRule.cross.test.ts가,
- * 두 판정이 갈리는 안쪽 공백은 createNameRule.space.test.ts가 맡는다.
+ * 두 판정이 갈리는 안쪽 공백은 createNameRule.space.test.ts가, 이어진 결합 문자는 sessionFsm.stackedMarks.test.ts가
+ * 맡는다.
  */
 function createKind(name: string): string {
   return decideCreateInput(

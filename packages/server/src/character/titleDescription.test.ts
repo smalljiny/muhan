@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import type { Character } from 'shared'
+import fc from 'fast-check'
+import { renderPlayerTitle, type Character } from 'shared'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import {
   clearTitle,
@@ -122,6 +123,34 @@ describe('emittedTitle · titleField', () => {
     const char = makeCharacter({ title })
     expect(emittedTitle(char)).toBe(expected)
     expect(titleField(char)).toEqual({ title: expected })
+  })
+})
+
+describe('emittedTitle — 화면이 지우는 색 표지 사이의 결합 문자', () => {
+  const three = ACUTE.repeat(3)
+
+  it.each([
+    ['닫는 괄호를 끼워도 셋까지다', `검${`${three}}`.repeat(3)}객`, `검${three}}}}객`],
+    ['색 표지를 끼워도 셋까지다', `검${`${three}{빨`.repeat(2)}객`, `검${three}{빨{빨객`],
+    [
+      '표지 사이에 하나씩 끼워도 셋까지다',
+      `검${`${ACUTE}}`.repeat(5)}`,
+      `검${`${ACUTE}}`.repeat(3)}}}`,
+    ],
+    ['화면에 남는 여는 괄호는 구간을 끊는다', `검${three}{${three}`, `검${three}{${three}`],
+  ])('%s', (_name, title, expected) => {
+    expect(emittedTitle(makeCharacter({ title }))).toBe(expected)
+  })
+
+  it('그린 칭호에는 결합 문자가 넷 이상 이어지지 않는다', () => {
+    const piece = fc.constantFrom(ACUTE, ACUTE, ACUTE, '}', '{', '빨', '{빨', '검', ' ')
+    fc.assert(
+      fc.property(fc.array(piece, { maxLength: 30, size: 'max' }), (pieces) => {
+        const title = emittedTitle(makeCharacter({ title: pieces.join('') })) ?? ''
+        expect(renderPlayerTitle(title, false)).not.toMatch(/\p{M}{4}/u)
+      }),
+      { numRuns: 1000 },
+    )
   })
 })
 

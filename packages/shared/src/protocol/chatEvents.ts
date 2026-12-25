@@ -29,8 +29,9 @@ function chatTextSchema(field: string) {
     })
 }
 
-// 캐릭터 표시 이름 — 금지 문자와 길이는 생성 이름(createNameSchema)과 같은 규칙이고, 공백은 더 느슨하다. 생성은 이름
-// 안쪽의 공백을 거부하지만, 그 검사가 생기기 전에 만든 이름에는 공백이 남아 있을 수 있어 여기서는 받는다.
+// 캐릭터 표시 이름 — 금지 문자와 길이는 생성 이름(createNameSchema)과 같은 규칙이고, 공백과 결합 문자는 더 느슨하다.
+// 생성은 이름 안쪽의 공백과 넷 이상 이어진 결합 문자를 거부하지만, 그 검사가 생기기 전에 만든 이름에는 남아 있을 수
+// 있어 여기서는 받는다.
 function characterNameSchema(field: string) {
   return z
     .string()

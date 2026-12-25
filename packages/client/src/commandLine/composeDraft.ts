@@ -74,7 +74,7 @@ export function draftLines(kind: DraftKind, text: string): string[] {
   return lines.slice(0, lastFilled + 1)
 }
 
-/** 보낼 제목. 금지 문자만 지우고 앞뒤 공백은 남긴다. */
+/** 보낼 제목. 금지 문자와 넘친 결합 문자만 지우고 앞뒤 공백은 남긴다. */
 export function draftTitle(title: string): string {
   return stripForbiddenChatChars(title)
 }

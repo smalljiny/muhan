@@ -58,8 +58,8 @@ const FORBIDDEN_NAME_RE = new RegExp(`[${INVISIBLE_CLASS}${FORBIDDEN_CHAT_CLASS}
 // 공백과 보이지 않는 문자만 남은 본문 — 보이는 글자가 없으므로 빈 본문으로 본다.
 const BLANK_BODY_RE = new RegExp(`^[\\s${INVISIBLE_CLASS}]*$`, 'u')
 
-// 이어진 결합 문자 가운데 남기는 수.
-const MAX_STACKED_MARKS = 3
+/** 이어진 결합 문자 가운데 남기는 수. */
+export const MAX_STACKED_MARKS = 3
 const MARK_RE = /\p{M}/gu
 // 결합 문자와 Default_Ignorable 문자가 잇달아 있는 구간 — ZWJ나 태그를 사이에 끼워 수를 다시 시작하지 못한다.
 const MARK_RUN_RE = new RegExp(`[\\p{M}${DEFAULT_IGNORABLE_CLASS}${JOINER_CLASS}]+`, 'gu')
@@ -119,10 +119,11 @@ export function stripForbiddenNameChars(text: string): string {
 }
 
 /**
- * 사람이 지어 붙인 글(칭호·설명·물건 이름)에서 이름 금지 집합의 문자를 지우고 이어진 결합 문자를 셋까지만 남긴다.
+ * 사람이 지어 붙인 글(칭호·묘사·물건 이름)에서 이름 금지 집합의 문자를 지우고 이어진 결합 문자를 셋까지만 남긴다.
  *
  * 사람이나 패거리를 가리키거나 견주는 이름에는 쓰지 않는다 — 줄어든 이름이 다른 사람의 이름과 같아져 답장과
- * 조회가 그 사람에게 간다. 그런 이름에는 `stripForbiddenNameChars`를 쓴다.
+ * 조회가 그 사람에게 간다. 그런 이름에는 `stripForbiddenNameChars`를 쓴다. 새 캐릭터 이름은 결과가 입력과 같은지
+ * 판정하는 데만 쓰고 바꾸지 않는다.
  */
 export function cleanGivenNameText(text: string): string {
   return limitStackedMarks(stripForbiddenNameChars(text))
