@@ -21,7 +21,7 @@
 |---|---|---|
 | shared | `protocol/mailCommands.ts`·`protocol/mailEvents.ts` | 상한 상수, 원문 문구 표 `MAIL_TEXT`, 줄·받는 사람 스키마, 명령 4종, 이벤트 5종 |
 | shared | `protocol/legacyText.ts` | 원본 바이트 폭 스키마. 와이어의 줄은 본문 금지 문자까지 보는 `legacyChatTextSchema`, 저장하는 줄은 폭만 보는 `legacyBytesSchema`를 쓴다. 게시판·메모·패거리 공지도 같고, 칭호·묘사는 `legacyBytesSchema`를 쓴다 |
-| shared | `protocol/chatText.ts` | `stripForbiddenChatChars`(본문)·`stripForbiddenNameChars`(이름) — 앞뒤 공백을 보존하고 금지 문자만 지운다 |
+| shared | `protocol/chatText.ts` | `stripForbiddenChatChars`(본문)·`stripForbiddenNameChars`(이름) — 앞뒤 공백을 보존하고 금지 문자를 지운다. 본문은 이어진 결합 문자도 셋까지만 남긴다. 이름은 줄이지 않는다(#304, [`protocol-events.md`](protocol-events.md) 이어진 결합 문자) |
 | server repo | `repo/mailRepository.ts` | 편지 문서 경계 스키마, `init`·`insertLetter`·`listForRecipient`·`hasLetters`·`countForRecipient`·`countFromSender`·`deleteAllForRecipient` |
 | server repo | `repo/mailRepository.ts` | `latestSentAt` — 받는 사람 앞 가장 최근 편지의 보낸 시각. 우편 명령이 아니라 사용자정보가 쓴다([`user-finger.md`](user-finger.md)) |
 | server repo | `repo/characterRepository.ts` | `findActiveByName` |

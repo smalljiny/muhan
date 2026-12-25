@@ -72,7 +72,7 @@
 ## 와이어
 
 - 명령 `forge:open{variant: 'forge'|'newforge', id?}` — 대화 시작. 진입 게이트만 본다.
-- 명령 `forge:make{variant, kind: 1..5, material: 1..3, temper: 1..5, name, id?}` — 확정. 선택지는 원본 메뉴 번호(1부터)다. `name`은 스키마가 `forgeNameProblem(name) === null`이고 금지 문자(`chatText.ts`)가 없을 때만 받는다 — composer가 금지 문자를 지운 뒤 판정하므로 이 거부(`bad_payload`)는 조작된 프레임에서만 난다.
+- 명령 `forge:make{variant, kind: 1..5, material: 1..3, temper: 1..5, name, id?}` — 확정. 선택지는 원본 메뉴 번호(1부터)다. `name`은 스키마가 `forgeNameProblem(name) === null`이고 금지 문자(`chatText.ts`)가 없을 때만 받는다 — composer가 금지 문자를 지운 뒤 판정하므로 이 거부(`bad_payload`)는 조작된 프레임에서만 난다. 이어진 결합 문자는 스키마가 막지 않고, 서버가 저장하기 전에 `stripForbiddenChatChars`로 셋까지만 남긴다(#304).
 - 이벤트 `forge:composing{variant, classBarred}` — 본인. composer `forge` 갈래를 연다. `classBarred`는 제련이고 직업이 불제자·무사·도술사일 때 true, 무기만들기는 늘 false다.
 - 이벤트 `forge:made` — 본인 제작 결과. `forge:observed{actor}` — 같은 방 관찰자(본인 제외). `actor`는 `occupantRefShape`다.
 - 세 이벤트는 상태 이벤트라 `correlationId`가 없다. 거부는 `error{rule_rejected, 원문, correlationId: id}`다. `forge:composing`·`forge:made`는 transient 오류를 해제하고 `forge:observed`는 해제하지 않는다. 셋 다 전투 탭 대상이 아니다.

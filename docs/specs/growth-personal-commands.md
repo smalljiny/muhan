@@ -10,7 +10,7 @@
 |---|---|
 | 명령 스키마 `itemRenameCommandSchema`·`itemRememberCommandSchema`, 이름 폭 `ITEM_RENAME_MAX_BYTES`(79), 원문 문구 표 `RENAME_REMEMBER_TEXT` | `packages/shared/src/protocol/renameRememberCommands.ts` |
 | 이벤트 스키마 `item:renamed`·`item:renameObserved`·`item:remembered`·`item:rememberObserved` | `packages/shared/src/protocol/renameRememberEvents.ts` |
-| 이름 금지 문자 지우기 `stripForbiddenNameChars` | `packages/shared/src/protocol/chatText.ts` |
+| 이름 금지 문자 지우기 `stripForbiddenNameChars`(입력란), 이어진 결합 문자까지 줄이기 `cleanGivenNameText`(서버, 판정과 저장 전) | `packages/shared/src/protocol/chatText.ts` |
 | 순수 판정·새김 `OCNAME`·`ONAMED`·`STONE_BLANK_VALUE`(1001)·`PLAZA_ROOM_ID`(1001), `judgeRename`·`renameObject`·`judgeRemember`·`rememberRoom` | `packages/server/src/items/renameRemember.ts` |
 | deps 조립 `assembleRenameRememberDeps(itemDeps)` — 아이템 명령 seam 참조 그대로 | `packages/server/src/ws/renameRememberDeps.ts` |
 | 핸들러 `createRenameRememberHandler` — 두 타입을 한 팩토리가 가른다 | `packages/server/src/ws/handlers/renameRemember.ts` |
@@ -589,7 +589,7 @@ deps는 설정 명령의 `OptionsHandlerDeps`(`liveRegistry`·`markCharacterDirt
 | `clearTitle` | 칭호가 없으면 거부(확정 없음). 있으면 `''` 대입 → register → 마킹 1회 → `change:'cleared'` | alias.c:359-368 |
 | `setDescription` | `''`는 지우기, 그 밖은 몸통 + `' '` → register → 마킹 1회 → `character:described`. 값이 같아도 확정한다 | command12.c:480-496 |
 
-**송출 정규화** — 저장값에는 금지 문자가 있을 수 있으므로 이벤트를 만들 때 `emittedTitle`·`emittedDescription`이 한 번 더 지운다. 지운 뒤 공백뿐인 칭호는 없는 것으로 본다. 정보 결과는 `titleField`로 펼쳐 칭호가 없으면 `title` 키를 만들지 않는다. 몬스터 묘사는 바뀌지 않는다.
+**송출 정규화** — 저장값에는 금지 문자가 있을 수 있으므로 이벤트를 만들 때 `emittedTitle`·`emittedDescription`이 한 번 더 지우고, 이어진 결합 문자를 셋까지만 남긴다(#304). 칭호는 화면이 색 표지와 `}`를 지우고 그리므로 이들을 건너뛰며 센다. 지운 뒤 공백뿐인 칭호는 없는 것으로 본다. 정보 결과는 `titleField`로 펼쳐 칭호가 없으면 `title` 키를 만들지 않는다. 몬스터 묘사는 바뀌지 않는다.
 
 ### 입력란과 표시
 
