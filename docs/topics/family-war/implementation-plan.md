@@ -68,26 +68,27 @@ P-T 밖의 단언이 깨지거나, P-F의 파일을 고쳐야 하거나, P-L을 
 
 ## Story List
 
-### [ ] Story 1: 선전포고의 와이어와 표시
+### [x] Story 1: 선전포고의 와이어와 표시
 
 - **Type**: tdd
 - **Goal**: 스펙 §3.4의 명령, 공지 넷, 누구 목록의 `war`와 그 문구를 더한다.
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for the war command, notices, and who field
+  - [x] T1.1 — Write failing tests for the war command, notices, and who field
     - 문구는 스펙 §3.2, §3.3, §3.4의 글과 글자 그대로 견준다.
-  - [ ] T1.2 — Add the war command, notices, who field, and texts
+  - [x] T1.2 — Add the war command, notices, who field, and texts
     - 서버의 `usesFamilyLane`은 명령 전수 분기라 `family:war`를 레인을 쓰지 않는 쪽에 더해야 컴파일된다.
-  - [ ] T1.3 — Show the four notices and the war line in the who list
-  - [ ] T1.4 — Raise the protocol version by one
+  - [x] T1.3 — Show the four notices and the war line in the who list
+  - [x] T1.4 — Raise the protocol version by one
 - **Completion Criteria**:
-  - [ ] P-V 여섯 명령이 모두 exit 0
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] `family:war`가 빈 대상과 상한 길이의 대상을 받고 상한을 하나 넘거나 여분 키가 있으면 거부한다는 단언이 있다
-  - [ ] 공지 넷과 `war`가 금지 문자가 든 패거리 이름을 거부한다는 단언이 있다
-  - [ ] 공지 넷의 화면 글이 스펙의 문구와 같고, 패전 공지가 두 줄이라는 단언이 있다
-  - [ ] 누구 목록의 압축과 상세에서 `war`가 있으면 사람 수 다음 줄에 문구가 나오고 없으면 지금과 같다는 단언이 있다
-  - [ ] `PROTOCOL_VERSION`이 `PV`이고 `version.ts`에 이 토픽의 설명이 있다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 여섯 명령이 모두 exit 0
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] `family:war`가 빈 대상과 상한 길이의 대상을 받고 상한을 하나 넘거나 여분 키가 있으면 거부한다는 단언이 있다
+  - [x] 공지 넷과 `war`가 금지 문자가 든 패거리 이름을 거부한다는 단언이 있다
+  - [x] 공지 넷의 화면 글이 스펙의 문구와 같고, 패전 공지가 두 줄이라는 단언이 있다
+  - [x] 누구 목록의 압축과 상세에서 `war`가 있으면 사람 수 다음 줄에 문구가 나오고 없으면 지금과 같다는 단언이 있다
+  - [x] `PROTOCOL_VERSION`이 `PV`이고 `version.ts`에 이 토픽의 설명이 있다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 41cbdbb2c9e08a91baae9bc22934026e92419bbf
 - **Commit**: `feat(shared): 선전포고 명령과 전쟁 공지의 와이어를 더한다`
   ```
   Refs #37

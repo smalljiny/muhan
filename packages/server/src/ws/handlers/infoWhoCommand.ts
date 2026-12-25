@@ -32,7 +32,18 @@ import { titleField } from '../../character/titleDescription.js'
 
 type WhoCommand = Extract<ClientCommand, { type: 'info:query'; action: 'who' }>
 type WhoisCommand = Extract<ClientCommand, { type: 'info:query'; action: 'whois' }>
-type WhoPlayer = Extract<ServerEvent, { type: 'info:result'; action: 'who' }>['players'][number]
+type WhoResult = Extract<ServerEvent, { type: 'info:result'; action: 'who' }>
+type WhoPlayer = WhoResult['players'][number]
+
+/** 전쟁 중인 두 패거리(command5.c:489-491). 전쟁이 아니면 키를 싣지 않는다. */
+function warField({ familyWar }: InfoHandlerDeps): Pick<WhoResult, 'war'> {
+  const status = familyWar?.current()
+  if (status?.kind !== 'war') return {}
+  const { accepter, challenger } = status
+  return {
+    war: { first: toShownFamilyName(accepter.name), second: toShownFamilyName(challenger.name) },
+  }
+}
 
 /** 누구 — 실명 → 배치 판정 → 가시성 거르기(원본 who, command5.c:367). */
 export function runWho(
@@ -64,7 +75,7 @@ export function runWho(
       ...titleField(character),
     })
   }
-  return { type: 'info:result', action: 'who', layout, players }
+  return { type: 'info:result', action: 'who', layout, players, ...warField(deps) }
 }
 
 /** 사용자검색 — 빈 인자 → 이름 찾기 → 가시성 → 한 명 상세(원본 whois, command5.c:503). */

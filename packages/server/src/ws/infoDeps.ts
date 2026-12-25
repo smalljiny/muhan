@@ -1,5 +1,6 @@
 import type { RoomNode } from 'shared'
 import type { FamilyDirectory } from '../family/familyDirectory.js'
+import type { FamilyWar } from '../family/familyWar.js'
 import type { BoardHandlerDeps } from './boardDeps.js'
 import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
 
@@ -44,6 +45,8 @@ export type InfoHandlerDeps = Pick<
   readonly board?: BoardHandlerDeps
   /** 누구 목록의 패거리 이름을 찾는 표 캐시(family-guild-membership 스펙 §3.3). 없으면 이름이 모두 null이다. */
   readonly familyDirectory?: Pick<FamilyDirectory, 'get'>
+  /** 누구 목록 끝에 싣는 전쟁 상태(family-war 스펙 §3.4). 없으면 전쟁이 없다. */
+  readonly familyWar?: Pick<FamilyWar, 'current'>
 }
 
 /** 프로덕션 벽시계 — 실제 시간 epoch ms. */
@@ -59,6 +62,7 @@ export function assembleInfoDeps(
   wallClockMs: () => number = systemWallClockMs,
   board?: BoardHandlerDeps,
   familyDirectory?: Pick<FamilyDirectory, 'get'>,
+  familyWar?: Pick<FamilyWar, 'current'>,
 ): InfoHandlerDeps {
   return {
     liveRegistry: castDeps.liveRegistry,
@@ -77,5 +81,6 @@ export function assembleInfoDeps(
     wallClockMs,
     ...(board === undefined ? {} : { board }),
     ...(familyDirectory === undefined ? {} : { familyDirectory }),
+    ...(familyWar === undefined ? {} : { familyWar }),
   }
 }

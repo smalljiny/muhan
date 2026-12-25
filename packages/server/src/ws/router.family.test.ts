@@ -34,6 +34,7 @@ const COMMANDS: readonly ClientCommand[] = [
   { type: 'family:say', text: '안녕' },
   { type: 'family:news', action: 'read' },
   { type: 'family:newsWrite', lines: ['공지'] },
+  { type: 'family:war', target: '사악' },
 ]
 
 describe('createCommandRegistry — family:*', () => {

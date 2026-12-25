@@ -37,7 +37,7 @@ export function sendIsolated(
   )
 }
 
-/** 가입·탈퇴를 전 서버에 알린다(원본 `broadcast_all`). 본인과 잡담듣기 거부자도 받는다. */
+/** 가입·탈퇴와 선전포고를 전 서버에 알린다(원본 `broadcast_all`). 본인과 잡담듣기 거부자도 받는다. */
 export function announceFamily(
   { liveRegistry, sendToCharacter, logger }: FamilyHandlerDeps,
   notice: Extract<ServerEvent, { type: 'chat:notice' }>['notice'],
