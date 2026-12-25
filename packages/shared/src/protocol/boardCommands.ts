@@ -24,7 +24,7 @@ export const BOARD_LINE_MAX_BYTES = 255
 export const BOARD_MAX_LINES = 100
 /** 목록 한 번에 보내는 최신 글 수(D10). 원본은 20행씩 쪽을 넘긴다. */
 export const BOARD_LIST_LIMIT = 100
-/** 글 번호 상한 — 와이어 범위 검사용(번호 발급은 서버 원자 카운터, D3). */
+/** 글 번호 상한 — 와이어·저장 범위 검사와 등록 상한에 쓴다(번호 발급은 서버 원자 카운터, D3). */
 export const BOARD_NUMBER_MAX = 999999
 
 /** 게시판 물건 `type` 집합(`board.c:33-57` `board_dir`) — 100 info, 101~115 family1~15, 116 family, 120 user. */
