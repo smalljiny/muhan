@@ -11,7 +11,7 @@ import { allItems } from '../../magic/itemNotice.js'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import { F_ISSET, PBLIND } from '../../world/hexFlags.js'
 import { RNOKIL } from '../../world/moveGates.js'
-import { roomFlags } from '../../world/roomFixtures.testutil.js'
+import { makeCreature, roomFlags } from '../../world/roomFixtures.testutil.js'
 import { castCommand, knownSpells, nameOf } from '../castFixtures.testutil.js'
 import { SPELL_NOT_WIRED_MESSAGE } from '../castGates.js'
 import { NOW, actor, receivedBy, run } from './attack.testutil.js'
@@ -29,7 +29,7 @@ beforeEach(() => {
 })
 
 /**
- * 디버프 6종 CAST의 사람 대상(pvp-spell-debuff-opening 스펙 §3.3, D5·D9·D10·D12).
+ * 디버프 6종 CAST의 사람 대상(pvp-spell-debuff-opening 스펙 §3.3, D9·D10·D12)과 안전지대 거부(debuff-safe-zone-gate).
  *
  * 시전자·피해자·관찰자가 같은 방에 있고 피해자 전투상태도 등록한다(`othersInCombat`). 시전자는 지능 10(bonus 0).
  * 굴림 전제(스크립트가 소진되면 min):
@@ -334,20 +334,124 @@ describe('사람 대상 디버프 — 피해자 반영', () => {
   })
 })
 
-describe('사람 대상 디버프 — 동의 게이트 없음(D5)', () => {
-  it.each([FEAR, BEFUDDLE, CHARM])(
-    '$label: RNOKIL 방·선한 피해자·선한 시전자에게도 걸린다',
-    (s) => {
-      const h = pvpSetup(s, {
-        victim: { chaos: false },
-        options: { roomFlags: roomFlags(RNOKIL) },
+/** 등록된 시전자 — 거부가 도력·시전 대기를 건드리지 않음을 같은 객체와 값으로 본다. */
+const REGISTERED_CASTER = {
+  hpCurrent: 42,
+  mpCurrent: CASTER_MP,
+  nextAttackAt: 0,
+  nextCastAt: 0,
+  charmList: [],
+  charmedPlayers: [],
+  charmedUntil: 0,
+}
+const GOBLIN_ID = 'crt-1'
+const GOBLIN_NAME = '고블린'
+
+describe('사람 대상 디버프 — 안전지대(RNOKIL) 거부(debuff-safe-zone-gate 스펙 §3)', () => {
+  const NO_KILL_MESSAGE = '이 방에선 전투가 금지되있습니다.'
+  const NOT_WIRED = '아직 쓸 수 없는 주문입니다.'
+  const NOT_FOUND: ReadonlyMap<Scenario, string> = new Map([
+    [BEFUDDLE, '그런 사람이 존재하지 않습니다.'],
+    [BLIND, '그런 사람이 존재하지 않습니다.'],
+    [FEAR, '그런 사람이 존재 하지 않습니다.'],
+    [SILENCE, '그런 사람이 존재하지 않습니다.'],
+    [CHARM, '그런 사람이 존재하지 않습니다.'],
+    [DRAIN, '그런 사람이 존재하지 않습니다 .'],
+  ])
+  type TargetFields = Parameters<typeof castCommand>[1]
+
+  /** 거부 응답 하나와 시전자·피해자 불변, 굴림·통지·마킹 0건을 함께 단언한다. */
+  function expectRejected(s: Scenario, target: TargetFields, message: string | undefined): void {
+    const rng = vi.fn((min: number) => min)
+    const h = pvpSetup(s, {
+      options: { roomFlags: roomFlags(RNOKIL), carry: REGISTERED_CASTER, rng },
+    })
+    const casterDoc = h.liveRegistry.get(CASTER)?.character
+    const casterState = structuredClone(h.combatRegistry.get(CASTER))
+    const victimBefore = victimDoc(h)
+    const victimState = h.combatRegistry.get(VICTIM)
+    const victimStateBefore = structuredClone(victimState)
+
+    const events = run(h.handler, castCommand(nameOf(s.spellNo), { ...target, id: 'q1' }))
+
+    expect(events).toEqual([{ type: 'error', code: 'rule_rejected', message, correlationId: 'q1' }])
+    expect(casterState?.nextCastAt).toBe(0)
+    expect(h.combatRegistry.get(CASTER)).toEqual(casterState)
+    expect(h.liveRegistry.get(CASTER)?.character).toBe(casterDoc)
+    expect(casterDoc?.mpCurrent).toBe(CASTER_MP)
+    expect(victimDoc(h)).toBe(victimBefore)
+    // 전투상태는 제자리에서 바뀌므로(혼동 대기·매혹 시각) 참조와 값을 모두 본다.
+    expect(h.combatRegistry.get(VICTIM)).toBe(victimState)
+    expect(victimState).toEqual(victimStateBefore)
+    expect(rng).not.toHaveBeenCalled()
+    expect(h.markCharacterDirty).not.toHaveBeenCalled()
+    expect(receivedBy(h.sendToCharacter, VICTIM)).toEqual([])
+    expect(receivedBy(h.sendToCharacter, OBSERVER)).toEqual([])
+  }
+
+  it.each(ALL)('$label: 이름으로 다른 사람을 지목하면 도력·대기·피해자 그대로 거부한다', (s) => {
+    expectRejected(s, { target: VICTIM_NAME }, NO_KILL_MESSAGE)
+  })
+
+  it.each(ALL)('$label: id로 다른 사람을 지목하면 도력·대기·피해자 그대로 거부한다', (s) => {
+    expectRejected(s, { characterId: VICTIM }, NO_KILL_MESSAGE)
+  })
+
+  it.each(ALL)('$label: 대상을 찾지 못하면(이름·id) 없음 문구가 먼저다', (s) => {
+    expectRejected(s, { target: '없는이' }, NOT_FOUND.get(s))
+    expectRejected(s, { characterId: 'char-none' }, NOT_FOUND.get(s))
+  })
+
+  it.each(ALL)('$label: 자기 자신이면(이름·id) 기존 문구가 먼저다', (s) => {
+    const message = s === CHARM || s === DRAIN ? NOT_WIRED : NOT_FOUND.get(s)
+    expectRejected(s, { target: CASTER_NAME }, message)
+    expectRejected(s, { characterId: CASTER }, message)
+  })
+
+  for (const [how, target] of [
+    ['이름', { target: GOBLIN_NAME }],
+    ['id', { instanceId: GOBLIN_ID }],
+  ] as const) {
+    it.each(ALL)(`$label: 몬스터는 ${how} 지목이어도 그대로 걸린다`, (s) => {
+      const creatures = [makeCreature(GOBLIN_ID, GOBLIN_NAME, { level: 3, experience: 1000 })]
+      const h = pvpSetup(s, { options: { roomFlags: roomFlags(RNOKIL), creatures } })
+
+      const events = run(h.handler, castCommand(nameOf(s.spellNo), target))
+
+      expect(events[0]).toMatchObject({
+        type: 'magic:cast',
+        outcome: 'debuffed',
+        effect: s.effect,
+        targetName: GOBLIN_NAME,
+        resisted: false,
       })
+    })
+  }
+})
+
+describe('사람 대상 디버프 — 안전지대 밖에서는 레벨·선악을 보지 않는다', () => {
+  for (const [who, victim] of [
+    ['레벨 1 피해자', { level: 1, chaos: true }],
+    ['선한 피해자', { chaos: false }],
+  ] as const) {
+    it.each(ALL)(`$label: ${who}에게 걸린다(선한 시전자)`, (s) => {
+      const h = pvpSetup({ ...s, caster: { ...s.caster, chaos: false } }, { victim })
 
       const events = run(h.handler, castAt(s))
 
-      expect(events[0]).toMatchObject({ type: 'magic:cast', outcome: 'debuffed', resisted: false })
-    },
-  )
+      expect(events[0]).toMatchObject({
+        type: 'magic:cast',
+        outcome: 'debuffed',
+        effect: s.effect,
+        targetName: VICTIM_NAME,
+        resisted: false,
+      })
+      expect(receivedBy(h.sendToCharacter, VICTIM)[0]).toMatchObject({
+        type: 'magic:debuffReceived',
+        effect: s.effect,
+      })
+    })
+  }
 })
 
 describe('사람 대상 디버프 — 이혼대법 반탄(magic8.c:748-756)', () => {

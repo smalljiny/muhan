@@ -52,7 +52,8 @@ export interface DebuffCastInput {
  *
  * 1. 전투상태 순수 조립(등록 상태 carry) → `checkDebuffGates`(⑧, 주문별 순서) → 투명 해제(혼동·실명·공포·
  *    봉합구만, `rule.revealsInvisible` — #229 스펙 §3.8. 활성 해제면 응답 맨 앞에 `world:unveiled`) → 주문명 조회.
- * 2. `resolveDebuffTarget`(행의 `lookup` 순서). 1·2단계 거부는 레지스트리·MP·몬스터·대기시간을 건드리지 않고
+ * 2. `resolveDebuffTarget`(행의 `lookup` 순서). 다른 사람 대상의 안전지대(RNOKIL) 거부도 여기서 한다.
+ *    1·2단계 거부는 레지스트리·MP·몬스터·대기시간을 건드리지 않고
  *    (예외: ⑧ 뒤 대상 거부 전에 이미 일어난 투명 해제)
  *    굴림도 하지 않는다 — `error{rule_rejected}`(id 반향). 대상 해석이 실행보다 앞선다(#228 D10 승계).
  * 3~7. **게이트 뒤 실행부**: `executeDebuffSpell`(delivery `'cast'`, 해제 결과 `released`)이 등록 → `castDebuff`

@@ -25,8 +25,9 @@ import { prepareSpellVictim, spellVictimMissing } from './spellVictim.js'
 
 /**
  * 디버프 6종의 사람 대상 실행(pvp-spell-debuff-opening 스펙 §3.3, D5·D10·D12) — `executeDebuffSpell`이 시전자
- * 전투상태를 등록한 직후 위임한다. 원본 여섯 함수에는 동의 게이트(안전지대·선악·패거리)가 없어(D5) 게이트 없이
- * 실행한다. 공격 주문 사람 대상(`offensiveAtPlayer.ts`)의 구조를 따른다.
+ * 전투상태를 등록한 직후 위임한다. 안전지대(RNOKIL)는 대상 해석(`resolveDebuffTarget`)이 이미 거부했으므로 여기서
+ * 다시 보지 않는다. 레벨·선악·패거리는 원본대로 보지 않는다(D5). 공격 주문 사람 대상(`offensiveAtPlayer.ts`)의
+ * 구조를 따른다.
  *
  * 순서:
  *   1. 피해자 전투상태 재조립(`prepareSpellVictim`) — PRMAGI·레벨을 최신 문서에서 읽는다. 라이브 엔트리나 등록 상태가 없으면

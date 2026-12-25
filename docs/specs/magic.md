@@ -367,7 +367,7 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
   | `creature`(`instanceId`) | id 몬스터 리졸버만. 미해석이면 없음 문구, 있으면 MUNKIL 검사 | id 몬스터 리졸버만. 미해석이면 없음 문구 |
   | `player`(`characterId`) | 미해석·자기면 없음 문구, 다른 사람이면 `player`(길이 검사 없음) | 다른 사람이면 `player`, 자기면 "아직 쓸 수 없는 주문입니다.", 미해석이면 없음 문구 |
 
-  - 사람 대상 디버프에는 PvP 거부 문구가 없다. 이전의 사람 일괄 거부 상수는 지웠다(D16). 공격 주문 경로의 사람 갈래(`playerTarget`)는 미해석·자기·2바이트 미만이면 주문별 원문(`messages.notFound`), 다른 사람이면 `player`를 돌려준다.
+  - **안전지대(#319)**: 두 갈래 모두 다른 사람이 대상으로 정해지면 `player`를 돌려주기 직전에 방의 RNOKIL을 본다(`otherPlayerTarget`). 켜져 있으면 공격 주문과 같은 문구 "이 방에선 전투가 금지되있습니다."(`SPELL_PVP_RULES`)로 거부한다. 위 표의 없음·자기 지목 문구가 먼저이고, 몬스터 대상은 이 판정을 하지 않는다. CAST와 읽어·zap·사용이 모두 이 함수로 대상을 정하므로 함께 막힌다. 레벨·선악·패거리는 보지 않는다. 이전의 사람 일괄 거부 상수는 지웠다(D16). 공격 주문 경로의 사람 갈래(`playerTarget`)는 미해석·자기·2바이트 미만이면 주문별 원문(`messages.notFound`), 다른 사람이면 `player`를 돌려준다.
   - **strlen 경계(D8)**: 몬스터 먼저 4종의 이름 질의 사람 탐색은 `eucKrByteLength < 3`이면 없음이다(magic3.c:751, magic8.c:256·377·515 `strlen(cmnd->str[2]) < 3`). 한글 한 글자(2바이트)는 거부된다. 사람 먼저 2종(이혼대법·백치술)과 모든 id 지목(`characterId`)은 길이 검사가 없다(magic8.c:727-740, magic7.c:491-504). 몬스터 리졸버의 가시성 게이트(PDINVI·MINVIS)는 기존 그대로다.
   - MUNKIL 문구는 몬스터 MMALES 비트(`hexFlags.ts`, mtype.h:423)로 대명사 "그"·"그녀"를 고른다(`그를 해칠수 없습니다`·`그에게 주술을 걸 수 없습니다`).
 - **실행**(`castDebuff(caster, rule, target, rng)`, 순수 — 유일한 부작용은 시전자 `mpCurrent` write-through): 마나를 차감하고 `failRoll`별 순서로 spell_fail과 효과 핸들러(`debuffEffects.ts`, pure-report)를 부른다. 결과는 `failed`·`resisted`·`applied` 중 하나다.
@@ -393,7 +393,7 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
 - **관찰자 통지**: 적용 전부와 이혼대법 반탄에 `magic:debuffObserved`를 `broadcastToObservers`로 보낸다(처치가 없어 `killed: false`). spell_fail과 공포 면역은 오라클도 시전자에게만 출력하므로 보내지 않는다. 와이어 형태는 [protocol-events.md](protocol-events.md)를 따른다.
 - **핸들러 순서**(`createCastDebuff`): ① 전투상태 순수 조립 → `checkDebuffGates` → (혼동·실명·공포·봉합구) 투명 해제 → 주문명 조회 → ② `resolveDebuffTarget`(거부는 부작용 없이 `error{rule_rejected}`, id 반향) → ③ `combatRegistry.register` → `castDebuff` → ④ `applied`면 `applyDebuffToCreature` → `rule.enmity`면 `registerEnemy` → ⑤ 관찰자 통지 → ⑥ 라이브 엔트리 재조회 → `applyVitals`(MP) → (`applied`) 등록 상태에서 다시 읽어 `nextCastAt = now + spellCooldownSeconds(class)` → `liveRegistry.register` → `refreshCombatState` → `markCharacterDirty` 1회 → ⑦ `[magic:cast(debuffed 또는 failed), character:stats]` 반환. 영역 성장(`applyRealmGrowth`)과 `world:room`은 없다. 디버프는 `offensive_spell`의 `addrealm`을 거치지 않고 처치가 없다.
 - **시계**: `now`는 cast 핸들러가 명령당 1회 읽은 절대 틱(`deps.now()`)이다. autonomic이 `befuddledUntil`·`charmedUntil`을 비교하는 월드 틱과 같은 출처라 타이머가 같은 단위로 만료된다.
-- **사람 대상 효과**(`ws/handlers/debuffAtPlayer.ts`, `magic/debuffPlayerEffects.ts`의 `applyDebuffToPlayer`): 원본 여섯 함수 어디에도 안전지대·선악·패거리 판정이 없어 **동의 게이트 없이** 건다(D5, 선한 사람·안전지대에도 적용). 기존 제한(실명·봉합구 SUB_DM↑, 백치술 DM↑, 이혼대법 대련장 거부)은 그대로다. 시전자 등록 뒤 공격 주문과 같은 `prepareSpellVictim`으로 피해자 전투상태를 재조립해 PRMAGI·레벨을 최신 문서에서 읽고, 라이브 엔트리나 등록 상태가 없으면 효과 전에 `error{internal}`이다. 몬스터와 같은 `failRoll` 순서(위 표)를 쓴다.
+- **사람 대상 효과**(`ws/handlers/debuffAtPlayer.ts`, `magic/debuffPlayerEffects.ts`의 `applyDebuffToPlayer`): 안전지대(RNOKIL) 방이면 위 대상 해석이 이미 거부해 여기에 오지 않는다(#319). 레벨·선악·패거리는 원본 여섯 함수에 판정이 없어 보지 않는다(D5, 레벨이 낮거나 선한 사람에게도 걸린다). 기존 제한(실명·봉합구 SUB_DM↑, 백치술 DM↑, 이혼대법 대련장 거부)은 그대로다. 시전자 등록 뒤 공격 주문과 같은 `prepareSpellVictim`으로 피해자 전투상태를 재조립해 PRMAGI·레벨을 최신 문서에서 읽고, 라이브 엔트리나 등록 상태가 없으면 효과 전에 `error{internal}`이다. 몬스터와 같은 `failRoll` 순서(위 표)를 쓴다.
 
   | 효과 | dur·값 | PRMAGI(사람) | 반영 |
   |------|--------|-------------|------|
@@ -530,6 +530,7 @@ combat `createCombatTick`의 `castSpell?` 의존에 `crtSpell`을 주입한다. 
 - **디버프 주문: 대상 해석이 먼저(#230, #228 D10 승계)**: 오라클 혼동·실명·공포·봉합구는 모두 대상 탐색 전에 spell_fail을 굴린다(magic3.c:699-703, magic8.c:215-219·337-339·475-477). 실명·공포·봉합구는 마나도 탐색 전에 잃고(magic8.c:215-223·328-330·466-468), 혼동은 spell_fail 실패 때만 탐색 전에 잃는다. 공포는 dur까지 탐색 전에 굴린다(magic8.c:328-336). 이혼대법·백치술은 탐색 전에 dur·loss를 굴린다(magic8.c:688-690, magic7.c:483-484). 포트는 부작용 없는 대상 해석을 먼저 하므로 대상 거부는 마나·rng를 쓰지 않고, 이혼대법 dur·백치술 loss도 대상 해석 뒤에 굴린다. 대상이 정해진 뒤의 굴림 순서는 오라클과 같다.
 - **디버프 주문: 백치술 몬스터 탐색 버그 수정(#230 D5, loud divergence)**: 오라클 백치술은 몬스터 탐색에서 `find_crt(…, cmnd->str[2], cmnd->str[2])`로 서수 인자 자리에 문자열 포인터를 넘긴다(magic7.c:497-498). `find_crt`는 `match == val`일 때만 찾으므로 as-shipped 백치술은 몬스터를 찾지 못하고 항상 "그런 사람이 존재하지 않습니다 ."를 낸다. 포트는 형제 함수 다섯 곳(`cmnd->val[2]`)처럼 서수를 넘겨 몬스터를 찾는다. DM 전용 주문이라 일반 플레이어에게 영향이 없다.
 - **디버프 주문: 자기 시전 미연결(#230 D3)**: 오라클은 대상 없이 시전하면 6종 모두 자기에게 건다(`cmnd->num == 2`). 포트는 자기 시전을 다루지 않아 "아직 쓸 수 없는 주문입니다."로 거부한다. 이 거부는 대상 해석 단계라 은신은 풀리고 마나·대기시간은 불변이다. 이혼대법·백치술에서 자기 이름·id 지목도 같은 문구로 거부한다(오라클은 자기 검사 없이 자신에게 건다, pvp-spell-debuff-opening D9).
+- **디버프 주문: 안전지대의 사람 대상 거부(#319)**: 오라클 여섯 함수에는 안전지대 판정이 없어 근접 공격과 공격 주문이 막히는 방에서도 디버프는 걸린다. 포트는 운영 정책(2026-12-25)에 따라 RNOKIL 방에서 다른 사람에게 거는 여섯 종을 CAST와 아이템 모두 거부한다. 운영자도 예외가 아니다. 거부하면 도력·대기시간·아이템·대상이 그대로이고 대상과 관찰자에게 알리지 않는다. CAST는 대상 해석 전에 은신을 풀고 혼동·실명·공포·봉합구는 투명도 풀므로 거부돼도 풀린 채다(다른 대상 거부와 같다). 아이템 경로는 대상 해석이 사전 게이트보다 먼저라 직업·대련장·백치술 두루마리 거부보다 안전지대 문구가 먼저 나온다. 몬스터가 거는 대화 주문은 그대로다.
 - **디버프 주문: PINVIS 해제(#230 → #229)**: 오라클 혼동·실명·공포·봉합구는 탐색 전에 시전자 투명을 풀고, 이 경로도 ⑧ 통과 직후 대상 해석 전에 푼다(위 §투명 해제). 이혼대법·백치술은 오라클도 풀지 않는다. 은신(PHIDDN)은 ⑥을 통과한 모든 시전에서 대기시간 통과 뒤 푼다.
 - **디버프 주문: 매혹 목록(#257, #230 OQ3 해소)**: 오라클 이혼대법은 시전자의 매혹 목록에 몬스터를 넣고(`add_charm_crt`), 그 몬스터는 시전자를 표적으로 할 때 시전·근접을 모두 하지 않는다. 포트는 `PlayerCombatState.charmList`로 이식한다. 목록은 세션 단위이고 저장하지 않으며(재조립 이월 `toCarry`로 유지, 사망 부활에도 이어짐), 몬스터 이름을 키로 쓴다. 이혼대법 적용 시(CAST·SCROLL·WAND) 추가하고, 몬스터가 처치되면 처치자 목록에서 그 이름 하나를 지운다. 정리는 사망 seam을 넓히지 않고 처치자를 쥔 세 처치 지점(반격·오프너·공격 주문)에서 `forgetCharmOnKill`로 한다([combat](combat.md) §MMAGIC 분기). MCHARM 만료 때는 지우지 않는다(오라클과 같다). 플레이어 대상 매혹(PCHARM)은 별도 필드(`charmedPlayers`·`charmedUntil`)로 이식했다(위 §사람 대상 효과). DM 매혹 목록 조회(`*charm`)는 범위 밖이다.
 - **디버프 주문: 대명사(#230 D7)**: 공격 경로는 "그것"으로 고정하지만(위 D12), 디버프 MUNKIL 문구는 몬스터 `flags`의 MMALES 비트로 "그"/"그녀"를 고른다. 인스턴스 `flags`가 디스크 hex를 그대로 싣고, "그것를"로는 문장이 깨지기 때문이다.
@@ -580,7 +581,11 @@ combat `createCombatTick`의 `castSpell?` 의존에 `crtSpell`을 주입한다. 
 | 근사 제거: MCHARM blanket no-cast 삭제 | 원본은 매혹한 사람이 아닌 표적에게는 MCHARM이어도 시전한다 |
 | 정리 범위: 처치자 목록에서만 삭제하고 만료 때는 삭제하지 않음 | 원본은 `die()`에서 처치자 목록만 지우고, MCHARM 만료(`update.c:277`)는 플래그만 지운다. 억제는 MCHARM을 함께 요구하므로 남은 이름은 MCHARM이 없으면 효과가 없다 |
 | 플레이어 매혹: 시전자 `charmedPlayers`(characterId) + 피해자 `charmedUntil`, 저장하지 않음(pvp-spell-debuff-opening D12) | 원본 목록은 접속 단위라 재접속하면 사라지고 목록 없이는 거부가 일어나지 않는다. 이름 키로 몬스터 `charmList`와 섞으면 동명 몬스터·사람이 충돌하므로 분리한다. 소비는 근접(`command5.c:121-128`)·공격 주문(`magic1.c:1080-1084`) 거부다. 사망이 매혹을 지우지 않는다(`creature.c:371-526`) — `toCarry`가 부활 너머로 잇는다 |
-| 디버프 사람 대상: 동의 게이트 없음(D5) | 원본 여섯 함수에 안전지대·선악·패거리 판정이 없다. 운영상 막아야 하면 포트 신규 규칙으로 별도 결정이 필요하다 |
+| 디버프 사람 대상의 안전지대: 막는다(#319 D1) | 2026-12-25 운영 정책이고 원본과 다르다. 전투가 금지된 방에서는 해로운 주문도 걸 수 없어야 한다 |
+| 디버프 사람 대상의 레벨: 낮은 사람에게도 허용한다(#319 D2) | 2026-12-25 운영 정책이고 원본과 같다 |
+| 디버프 사람 대상의 선악·패거리: 보지 않는다(#319 D3) | 정책으로 정한 것이 안전지대뿐이고 원본 여섯 함수에도 판정이 없다 |
+| 디버프 안전지대 판정의 자리: 대상 해석 안(#319 D4) | 부르는 곳마다 두면 새 경로가 빠뜨릴 수 있다. 부작용이 일어나기 전이기도 하다 |
+| 운영자의 디버프 시전: 안전지대에서 똑같이 막는다(#319 D5) | 공격 주문의 안전지대 판정에도 예외가 없다 |
 | 이혼대법 사람 반탄은 레벨만 본다 | 원본 MNOCHA 비트는 사람에게 SUICD로 겹치므로 포트가 뺐다 |
 | 사람 spell_fail은 마나를 차감한다(쿨다운 없음) | 원본 `offensive_spell` 순서(magic1.c:1086-1091)대로 게이트 뒤에서 마나를 차감한다 |
 | 사람 일괄 거부 상수 삭제(D16) | 사람 대상이 모두 열려 소비처가 없다 |

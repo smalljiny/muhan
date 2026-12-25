@@ -1,10 +1,13 @@
 import type { CreatureInstance, RoomNode } from 'shared'
+import { SPELL_PVP_RULES } from '../combat/pvp.js'
 import type { ItemDelivery } from '../magic/castContext.js'
 import { passesDebuffStep } from '../magic/castSteps.js'
 import type { Caster } from '../magic/caster.js'
 import type { DebuffCastRule } from '../magic/debuffSpells.js'
+import { hasFlag } from '../world/door.js'
 import { eucKrByteLength } from '../world/eucKrByteLength.js'
 import { F_ISSET, MMALES, MUNKIL } from '../world/hexFlags.js'
+import { RNOKIL } from '../world/moveGates.js'
 import {
   SPELL_NOT_WIRED_MESSAGE,
   type CastGateRejection,
@@ -25,7 +28,8 @@ import { ITEM_PRE_GATE_PASS, rejectItemPreGate, type ItemPreGateResult } from '.
  *   - D2: 공격 경로의 `playerTarget`(castGates.ts)은 없음 문구를 "그런 것은 여기에 존재하지 않습니다."로 고정한다.
  *     공격 경로 문구를 바꾸지 않으려고 판정 구조(미해석·자기 → 없음, 다른 사람 → `player`)만 재사용해 디버프용
  *     갈래를 이 모듈에 따로 둔다. 없음 문구는 주문별 원문(`rule.messages.notFound`)이다.
- *     사람 대상에는 동의 게이트(안전지대·선악·패거리)가 없다(pvp-spell-debuff-opening D5 — 원본 여섯 함수에 없다).
+ *     다른 사람이 대상이면 방의 안전지대(RNOKIL)만 본다. 원본 여섯 함수에는 이 판정이 없다 — 원본과 다른 점이다
+ *     (운영 정책 2026-12-25, #319). 레벨·선악·패거리는 원본대로 보지 않는다. 문구는 공격 주문의 안전지대 원문이다.
  *   - D3: 대상 없음(`none`)은 오라클의 자기 시전 분기(`cmnd->num == 2`)다. 포트는 자기 대상 디버프를 다루지 않으므로
  *     게이트 ⑥ 미연결 문구로 거부한다.
  *   - D5 (loud divergence): 원본 백치술은 몬스터 탐색에서 `find_crt(…, cmnd->str[2], cmnd->str[2])`로 서수 인자
@@ -136,10 +140,20 @@ function creatureTarget(rule: DebuffCastRule, creature: CreatureInstance): Debuf
 }
 
 /**
+ * 다른 사람으로 정해진 대상 — 안전지대(RNOKIL) 방이면 거부하고, 아니면 `player`다(모듈 머리 D2). 없음·자기 지목
+ * 판정을 마친 뒤에만 부른다.
+ */
+function otherPlayerTarget(room: Pick<RoomNode, 'flags'>, characterId: string): DebuffTargetResult {
+  if (hasFlag(room.flags, RNOKIL)) return rejectTarget(SPELL_PVP_RULES.messages.noKill)
+  return { kind: 'player', characterId }
+}
+
+/**
  * 몬스터 먼저(혼동·실명·공포·봉합구)의 사람 후보 판정 — 미해석·자기·이름 질의 3바이트 미만은 없음, 다른 사람은
- * `player`다(magic3.c:750-751, magic8.c:256·377·515). 길이 검사는 이름 질의(`query`)가 있을 때만 한다.
+ * `otherPlayerTarget`이다(magic3.c:750-751, magic8.c:256·377·515). 길이 검사는 이름 질의(`query`)가 있을 때만 한다.
  */
 function creatureFirstPlayer(
+  room: RoomNode,
   rule: DebuffCastRule,
   playerId: string | undefined,
   casterId: string,
@@ -147,13 +161,16 @@ function creatureFirstPlayer(
 ): DebuffTargetResult {
   const tooShort = query !== undefined && eucKrByteLength(query) < 3
   if (playerId === undefined || playerId === casterId || tooShort) return notFound(rule)
-  return { kind: 'player', characterId: playerId }
+  return otherPlayerTarget(room, playerId)
 }
 
-/** 사람 먼저(이혼대법·백치술)의 해석된 사람 판정 — 자기면 미연결 문구(D9), 다른 사람은 `player`(길이 검사 없음). */
-function playerFirstPlayer(playerId: string, casterId: string): DebuffTargetResult {
+/**
+ * 사람 먼저(이혼대법·백치술)의 해석된 사람 판정 — 자기면 미연결 문구(D9), 다른 사람은 `otherPlayerTarget`(길이 검사
+ * 없음).
+ */
+function playerFirstPlayer(room: RoomNode, playerId: string, casterId: string): DebuffTargetResult {
   if (playerId === casterId) return rejectTarget(SPELL_NOT_WIRED_MESSAGE)
-  return { kind: 'player', characterId: playerId }
+  return otherPlayerTarget(room, playerId)
 }
 
 /** 몬스터 먼저 — 몬스터 리졸버 → (없으면) 사람 리졸버. */
@@ -172,6 +189,7 @@ function resolveCreatureFirst(
     }
     case 'player':
       return creatureFirstPlayer(
+        room,
         rule,
         deps.resolveRoomPlayerById(room, selector.characterId, { characterId: casterId, flags }),
         casterId,
@@ -180,6 +198,7 @@ function resolveCreatureFirst(
       const creature = deps.resolveRoomCreature(room, selector.query, flags, selector.ordinal)
       if (creature !== undefined) return creatureTarget(rule, creature)
       return creatureFirstPlayer(
+        room,
         rule,
         deps.resolveRoomPlayer(
           room,
@@ -194,7 +213,7 @@ function resolveCreatureFirst(
   }
 }
 
-/** 사람 먼저 — 사람 리졸버(해석되면 다른 사람은 `player`, 자기는 미연결 문구) → (없으면) 몬스터 리졸버. */
+/** 사람 먼저 — 사람 리졸버(해석되면 다른 사람은 `otherPlayerTarget`, 자기는 미연결 문구) → (없으면) 몬스터 리졸버. */
 function resolvePlayerFirst(
   deps: CastTargetDeps,
   room: RoomNode,
@@ -213,12 +232,12 @@ function resolvePlayerFirst(
         characterId: casterId,
         flags,
       })
-      return playerId === undefined ? notFound(rule) : playerFirstPlayer(playerId, casterId)
+      return playerId === undefined ? notFound(rule) : playerFirstPlayer(room, playerId, casterId)
     }
     case 'name': {
       const viewer = { characterId: casterId, flags }
       const playerId = deps.resolveRoomPlayer(room, selector.query, viewer, selector.ordinal)
-      if (playerId !== undefined) return playerFirstPlayer(playerId, casterId)
+      if (playerId !== undefined) return playerFirstPlayer(room, playerId, casterId)
       // D5 — 원본 백치술은 여기서 서수 자리에 문자열을 넘겨 몬스터를 못 찾는다. 포트는 서수를 그대로 넘긴다.
       const creature = deps.resolveRoomCreature(room, selector.query, flags, selector.ordinal)
       return creature === undefined ? notFound(rule) : creatureTarget(rule, creature)
@@ -235,6 +254,8 @@ function resolvePlayerFirst(
  *     사람이면 `player`. MUNKIL 검사.
  *   - `playerFirst`: `name`은 사람 → 몬스터, `player`는 미해석이면 없음. 해석된 사람이 자기면 미연결 문구(D9),
  *     다른 사람이면 `player`. MUNKIL을 보지 않는다.
+ *   - 두 갈래 모두 다른 사람이 대상이면 안전지대(RNOKIL) 방에서 `player` 대신 거부한다. 없음·자기 지목 문구가
+ *     먼저이고, 몬스터 대상은 안전지대를 보지 않는다.
  */
 export function resolveDebuffTarget(
   deps: CastTargetDeps,
