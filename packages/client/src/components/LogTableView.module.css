@@ -63,6 +63,11 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
 }
 
+/* 읽기만 하는 표. 이름 뒤의 칸의 수(--cells)는 표마다 다르다. */
+.people {
+  grid-template-columns: minmax(calc(3em + 14px), 1fr) repeat(var(--cells), fit-content(40%));
+}
+
 /* 줄마다 목록의 칸을 이어받아, 글자 길이가 달라도 칸이 맞는다. */
 .item,
 .row {
@@ -75,10 +80,14 @@
   border-top: 1px solid var(--color-rule);
 }
 
-/* 줄 전체가 버튼이라 버튼의 기본 모양을 지운다. 못 쓰는 상태의 모양은 base.css가 더 강해 남는다. */
-.row {
+.row,
+.person {
   align-content: center;
   align-items: baseline;
+}
+
+/* 줄 전체가 버튼이라 버튼의 기본 모양을 지운다. 못 쓰는 상태의 모양은 base.css가 더 강해 남는다. */
+.row {
   border: 0;
   background: transparent;
   text-align: left;
@@ -89,6 +98,12 @@
 /* 입력줄에 부름말을 채운 상품. */
 .row[aria-pressed='true']:enabled {
   background: var(--color-selected);
+}
+
+/* 누르지 않는 줄이라 버튼인 줄보다 낮다. */
+.person {
+  min-height: 34px;
+  padding: 4px 14px;
 }
 
 .name {
@@ -111,7 +126,8 @@
   text-align: right;
 }
 
-/* 설정의 설명과 값. */
+/* 설정의 설명과 값, 읽기만 하는 표에서 이름 뒤의 칸. */
+.cell,
 .description {
   min-width: 0;
   color: var(--color-text-muted);
@@ -193,16 +209,25 @@
     display: block;
   }
 
-  .row {
+  .row,
+  .person {
     display: flex;
     flex-wrap: wrap;
     column-gap: 16px;
+  }
+
+  .row {
     width: 100%;
     min-height: var(--size-button-height-mobile);
   }
 
   .name {
     flex: 1 0 100%;
+  }
+
+  /* 빈 칸이 다음 칸을 들여 쓰지 않게 한다. */
+  .cell:empty {
+    display: none;
   }
 
   .meta,
@@ -215,6 +240,10 @@
   /* 설명과 값은 이름 아래 한 줄의 양 끝에 둔다. */
   .description {
     flex: 1;
+  }
+
+  .cell,
+  .description {
     text-align: left;
   }
 }

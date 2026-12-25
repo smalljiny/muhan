@@ -3,8 +3,14 @@ import { describe, expect, it } from 'vitest'
 
 import { SERVER_EVENT_SAMPLES } from '../test/serverEventSamples.testutil'
 import type { LoggedEvent } from '../transport/wsClient'
-import { gameLogItems, lastVisibleSeq, type GameLogItem, type GameLogView } from './gameLogRows'
-import type { LogTab } from './logCategory'
+import {
+  gameLogItems,
+  lastVisibleSeq,
+  newItemCount,
+  type GameLogItem,
+  type GameLogView,
+} from './gameLogRows'
+import { logCategoryOf, type LogTab } from './logCategory'
 import type {
   BoardArticleEvent,
   BoardListingEvent,
@@ -23,6 +29,7 @@ const LETTERS: MailLettersEvent = {
   type: 'mail:letters',
   letters: [{ sender: '나래', sentAt: 0, lines: ['안녕'] }],
 }
+const GROUP = SERVER_EVENT_SAMPLES['group:members']
 const EMPTY_SHOP: ShopListEvent = { type: 'shop:list', items: [] }
 const EMPTY_LISTING: BoardListingEvent = { type: 'board:listing', entries: [] }
 
@@ -66,6 +73,7 @@ describe('gameLogItems 표', () => {
     ['글 목록', listing(12)],
     ['글', article(12)],
     ['편지', LETTERS],
+    ['그룹원 목록', GROUP],
   ])('%s은(는) 받은 이벤트를 그대로 지닌 표다', (_name, event) => {
     expect(itemsOf([event])).toEqual([
       { kind: 'table', seq: 0, event, nextNumber: null, here: true, latest: true },
@@ -90,6 +98,22 @@ describe('gameLogItems 표', () => {
   it('채널 표시를 모두 꺼도 남는다', () => {
     const hidden = new Set(CHAT_STREAM_CHANNELS.map(({ id }) => id))
     expect(tablesOf(itemsOf([SHOP, listing(12), article(12)], { hidden }))).toHaveLength(3)
+  })
+})
+
+// 그룹원 목록은 줄이던 때와 같은 자리에 보인다.
+describe('그룹원 표의 분류와 새 글', () => {
+  it('알림이고 전체 탭에만 있다', () => {
+    expect(logCategoryOf(GROUP, 'c1')).toEqual({ label: '알림', tab: 'all', tone: 'notice' })
+    expect(itemsOf([GROUP], { tab: 'all' })).toHaveLength(1)
+    expect(itemsOf([GROUP], { tab: 'combat' })).toEqual([])
+    expect(itemsOf([GROUP], { tab: 'chat' })).toEqual([])
+  })
+
+  it('표 하나를 새 글 하나로 센다', () => {
+    const items = itemsOf([NOTICE, GROUP])
+    expect(newItemCount(items, 0, 'c1')).toBe(1)
+    expect(lastVisibleSeq(items, 'c1')).toBe(1)
   })
 })
 

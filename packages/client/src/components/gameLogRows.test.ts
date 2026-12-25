@@ -133,6 +133,7 @@ describe('gameLogItems 탭과 채널', () => {
       'board:article',
       'mail:letters',
       'character:options',
+      'group:members',
     ]
     const others = SERVER_EVENT_TYPES.filter((type) => type !== 'world:room')
     const all = logged(others.map((type) => S[type]))

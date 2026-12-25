@@ -1,5 +1,6 @@
 // 로그 안의 표 — 품목, 글 목록, 글(web-client-log-tables 스펙 §3.2~§3.4). 표의 글은 logTable이 정하고, 여기서는
-// 그리고 누른 것을 알린다. 설정 표는 OptionsLogTable이, 편지는 MailLogTable이 그린다.
+// 그리고 누른 것을 알린다. 설정 표는 OptionsLogTable이, 편지는 MailLogTable이,
+// 그룹원은 PeopleLogTable이 그린다.
 // - 표마다 따로 메모하고 바뀌는 값은 쓰는 표에만 넘긴다. 가진 돈은 때마다 바뀌므로 품목 표만 받고, 고른 상품은 그
 //   상품이 있는 표만 받는다. 지금의 설정은 설정 표만 받는다.
 // - 글 목록과 글, 편지의 버튼은 명령을 보내고, 품목의 줄은 고른 상품을 알리기만 한다. 그래서 품목의 줄은 미연결이어도 쓴다.
@@ -9,6 +10,7 @@
 // - 버튼은 지금 방에서 받은 가장 최근 표의 것만 Tab으로 간다. 앞선 표가 쌓여도 입력줄까지 가는 길이 길어지지 않게
 //   하고, 지금 방의 앞선 표는 누를 수 있게 둔다.
 // - 설정 표에는 방 규칙이 없다. 다른 방에서 받았어도 듣고, 방과 상관없이 가장 최근 표에만 Tab으로 간다.
+// - 그룹원 표에는 누를 것이 없어 이벤트만 넘긴다.
 // - 이름, 제목, 올린이, 본문은 남이 쓴 글이라 저마다 다른 요소에 React 텍스트 노드로만 그린다.
 import { memo, useMemo } from 'react'
 
@@ -29,6 +31,7 @@ import { CommandButton, TableButton, TableFrame, type TableButtonProps } from '.
 import styles from './LogTableView.module.css'
 import { MailLogTable } from './MailLogTable'
 import { OptionsLogTable } from './OptionsLogTable'
+import { PeopleLogTable } from './PeopleLogTable'
 
 /** 모든 표에 공통으로 넘기는 값. */
 export interface LogTableViewContext extends Omit<TableButtonProps, 'here' | 'latest'> {
@@ -232,6 +235,8 @@ export function LogTableView({
       return <BoardArticleLogTable event={event} nextNumber={nextNumber} {...button} />
     case 'mail:letters':
       return <MailLogTable event={event} {...button} />
+    case 'group:members':
+      return <PeopleLogTable event={event} />
     case 'character:options':
       return (
         <OptionsLogTable
