@@ -17,7 +17,10 @@ import type { CharacterSummary } from 'shared'
  * 'close'는 이 큐로 못 막으므로, FSM이 포트 await 재개 후 ctx.closed 가드로 죽은 연결의 월드 등록을 건너뛴다.
  */
 
-/** 한 계정이 가질 수 있는 살아 있는 캐릭터 수. 지운 캐릭터는 세지 않는다. */
+/**
+ * 한 계정이 가질 수 있는 살아 있는 캐릭터 수. 지운 캐릭터는 세지 않는다.
+ * 값을 바꾸면 `ws/fsm/sessionFsm.ts`의 `characterLimitError` 문구도 함께 고친다.
+ */
 export const MAX_CHARACTERS_PER_ACCOUNT = 5
 
 /**

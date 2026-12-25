@@ -191,6 +191,8 @@ describe('생성 확정이 상한으로 거부될 때', () => {
     expect(t.events).toEqual([characterList(owned(5)), SELECT_PROMPT, LIMIT_ERROR])
     expect(t.ctx.state).toBe(ConnectionState.characterSelect)
     expect(t.ctx.createProgress).toBeNull()
+    // 확정 직전에 남은 짧은 데드라인으로 선택 화면이 끊기지 않게 다시 건다.
+    expect(t.rearmDeadline).toHaveBeenCalledOnce()
     expect(t.enterWorld).not.toHaveBeenCalled()
   })
 
