@@ -30,6 +30,7 @@ type Call = readonly [string, (repo: CharacterRepository) => Promise<unknown>, u
 const LOOKUPS: readonly Call[] = [
   ['findById', (repo) => repo.findById('char-a'), SEED],
   ['findByAccount', (repo) => repo.findByAccount(SEED.accountId), [SEED]],
+  ['countByAccount', (repo) => repo.countByAccount(SEED.accountId), 1],
   // 키 없는 문서만 맞으므로 `hasLegacyName`까지 가야 참이다.
   ['isNameTaken', (repo) => repo.isNameTaken('kim'), true],
   ['findActiveByName', (repo) => repo.findActiveByName('나래'), { _id: 'char-a', name: '나래' }],
@@ -102,9 +103,10 @@ describe('CharacterRepository 조회 제한 (integration)', () => {
     await replies.unblockReplies()
   })
 
-  it('응답이 오지 않으면 조회 여섯이 저마다 제한 시간 뒤 오류로 끝나고 연결을 돌려준다', async () => {
+  it('응답이 오지 않으면 조회 일곱이 저마다 제한 시간 뒤 오류로 끝나고 연결을 돌려준다', async () => {
     await replies.warmPool(LOOKUPS.length)
-    await replies.blockReplies(['find'], BLOCK_MS)
+    // `countDocuments`는 서버에 `aggregate`로 나간다.
+    await replies.blockReplies(['find', 'aggregate'], BLOCK_MS)
     expect(replies.checkedOut).toBe(0)
 
     const outcomes = await Promise.all(LOOKUPS.map(([, look]) => measure(() => look(limited))))

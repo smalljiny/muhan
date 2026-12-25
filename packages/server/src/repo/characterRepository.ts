@@ -157,6 +157,14 @@ export class CharacterRepository implements IRepository<Character> {
     return docs.map((doc) => this.parseCharacterDoc(doc))
   }
 
+  /** 계정의 살아 있는 캐릭터 수. findByAccount가 돌려주는 것과 같은 조건으로 세며, 문서는 받아 오지 않는다. */
+  async countByAccount(accountId: string): Promise<number> {
+    return this.collection.countDocuments(
+      { accountId, status: { $ne: 'deleted' } },
+      readLimit(this.readTimeoutMs),
+    )
+  }
+
   /**
    * 우편·메모 받는 사람 찾기 — 삭제되지 않은 캐릭터를 이름 정확 일치로 찾아 `{ _id, name }`만 돌려준다.
    * 원본은 이름을 소문자화한 뒤 첫 글자를 `up(str[1][0])`으로 올리고 그 이름 파일이 있는지 봤다

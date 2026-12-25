@@ -231,6 +231,16 @@ describe('CharacterRepository (integration)', () => {
     expect(result).toEqual([])
   })
 
+  it('countByAccount는 그 계정의 삭제되지 않은 캐릭터만 센다', async () => {
+    await repo.insert(makeCharacter({ _id: 'c1', name: '가', accountId: 'acc-1' }))
+    await repo.insert(makeCharacter({ _id: 'c2', name: '나', accountId: 'acc-1' }))
+    await repo.insert(makeCharacter({ _id: 'c3', name: '다', accountId: 'acc-2' }))
+    await repo.softDelete('c2')
+
+    expect(await repo.countByAccount('acc-1')).toBe(1)
+    expect(await repo.countByAccount('acc-empty')).toBe(0)
+  })
+
   it('init()은 name unique 인덱스와 accountId 인덱스를 모두 보장한다', async () => {
     const indexes = await db.collection('characters').indexes()
     const keys = indexes.map((idx) => JSON.stringify(idx.key))
