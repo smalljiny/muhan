@@ -6,7 +6,7 @@ import { SPELL_PVP_RULES } from '../../combat/pvp.js'
 import { OGOODO } from '../../items/flags.js'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import { F_SET } from '../../world/hexFlags.js'
-import { RNOKIL } from '../../world/moveGates.js'
+import { RNOKIL, RSUVIV } from '../../world/moveGates.js'
 import { NO_FLAGS, makeRoom, roomFlags } from '../../world/roomFixtures.testutil.js'
 import { nameOf } from '../castFixtures.testutil.js'
 import { NOW, receivedBy } from './attack.testutil.js'
@@ -38,7 +38,8 @@ beforeEach(() => {
 })
 
 /**
- * 두루마리·막대·사용 공격 주문의 사람 대상(pvp-spell-debuff-opening 스펙 §3.2·§3.6, D7·D11).
+ * 두루마리·막대·사용 공격 주문의 사람 대상(pvp-spell-debuff-opening 스펙 §3.2·§3.6, D7·D11)과 디버프의 안전지대
+ * 거부(debuff-safe-zone-gate).
  *
  * 시전자·피해자·관찰자가 같은 방에 있고 피해자 전투상태도 등록한다. 시전자는 주문을 모르는 FIGHTER다(아이템
  * 경로는 습득·직업·마나 게이트가 없다). 기본 rng는 최소 굴림 — 명령 단계 spell_fail 통과, 상처 피해 최소.
@@ -119,14 +120,27 @@ const hasScroll = (h: ItemUseHarness) => liveOf(h).inventory.some((doc) => doc._
 
 describe('읽어·zap 사람 대상 게이트 거부 — 부수효과 전(D7)', () => {
   type Run = (h: ItemUseHarness) => { events: readonly ServerEvent[]; correlationId: string }
-  const viaRead: Run = (h) => ({
-    events: eventsOf(h.read(readAtVictim(), actor)),
-    correlationId: 'r1',
-  })
-  const viaZap: Run = (h) => ({
-    events: eventsOf(h.zap(zapAtVictim(), actor)),
-    correlationId: 'z1',
-  })
+  type CastFields = { readonly castTarget: string } | { readonly characterId: string }
+  const readAt = (target: CastFields): Run => {
+    const command = readCommand({ objectId: 'scr-1', ...target })
+    return (h) => ({ events: eventsOf(h.read(command, actor)), correlationId: 'r1' })
+  }
+  const zapAt = (target: CastFields): Run => {
+    const command = zapCommand({ objectId: 'wand-1', ...target })
+    return (h) => ({ events: eventsOf(h.zap(command, actor)), correlationId: 'z1' })
+  }
+  const viaRead = readAt({ castTarget: VICTIM_NAME })
+  const viaZap = zapAt({ castTarget: VICTIM_NAME })
+  /** 등록된 시전자 전투상태. */
+  const REGISTERED_CASTER = {
+    hpCurrent: 42,
+    mpCurrent: 5,
+    nextAttackAt: 0,
+    nextCastAt: 0,
+    charmList: [],
+    charmedPlayers: [],
+    charmedUntil: 0,
+  }
 
   /** 거부 응답과 아이템·대기·은신·피해자 불변, 성향 튕김 없음을 함께 단언한다. */
   function expectRejected(h: ItemUseHarness, runner: Run, message: string): void {
@@ -171,15 +185,7 @@ describe('읽어·zap 사람 대상 게이트 거부 — 부수효과 전(D7)', 
     it(`${label}: 매혹 거부 — 영어 원문(D15), 피해자 매혹 목록 불변`, () => {
       const h = pvpItemSetup({
         options: {
-          carry: {
-            hpCurrent: 42,
-            mpCurrent: 5,
-            nextAttackAt: 0,
-            nextCastAt: 0,
-            charmList: [],
-            charmedPlayers: [],
-            charmedUntil: NOW + 10,
-          },
+          carry: { ...REGISTERED_CASTER, charmedUntil: NOW + 10 },
         },
       })
       const victimState = h.combatRegistry.get(VICTIM)
@@ -200,6 +206,60 @@ describe('읽어·zap 사람 대상 게이트 거부 — 부수효과 전(D7)', 
       expectRejected(h, runner, '미안하지만 그사람은 선합니다.')
     })
   }
+
+  describe('디버프 — 안전지대(RNOKIL)', () => {
+    const NO_KILL_MESSAGE = '이 방에선 전투가 금지되있습니다.'
+    const DEBUFFS = [
+      ['혼동', SPELL_NO.SBEFUD],
+      ['실명', SPELL_NO.SBLIND],
+      ['공포', SPELL_NO.SFEARS],
+      ['봉합구', SPELL_NO.SSILNC],
+      ['이혼대법', SPELL_NO.SCHARM],
+      ['백치술', SPELL_NO.SDREXP],
+    ] as const
+
+    /** 디버프 두루마리·막대를 지닌 등록된 시전자 — 성향 튕김에 걸리는 물건이라 튕김보다 앞선 거부임도 본다. */
+    function expectNoKill(spellNo: number, runner: Run, ...extraRoomBits: number[]): void {
+      const debuffItem = { magicpower: spellNo + 1, flags: F_SET(NO_FLAGS, OGOODO) }
+      const h = pvpItemSetup({
+        caster: { alignment: -200 },
+        options: {
+          roomFlags: roomFlags(RNOKIL, ...extraRoomBits),
+          inventory: [makeScroll(debuffItem), makeWand(debuffItem)],
+          carry: REGISTERED_CASTER,
+        },
+      })
+      const victimBefore = h.liveRegistry.get(VICTIM)?.character
+      const victimState = structuredClone(h.combatRegistry.get(VICTIM))
+
+      expectRejected(h, runner, NO_KILL_MESSAGE)
+
+      expect(chargeOf(h)).toBe(2)
+      expect(hasScroll(h)).toBe(true)
+      expect(h.liveRegistry.get(VICTIM)?.character).toBe(victimBefore)
+      // 전투상태는 제자리에서 바뀌므로 참조(`expectRejected`)에 더해 값도 본다.
+      expect(h.combatRegistry.get(VICTIM)).toEqual(victimState)
+    }
+
+    for (const [how, target] of [
+      ['이름', { castTarget: VICTIM_NAME }],
+      ['id', { characterId: VICTIM }],
+    ] as const) {
+      // 시전자는 FIGHTER다 — 실명·봉합구의 직업 거부와 백치술 두루마리 거부보다 안전지대 문구가 먼저다.
+      it.each(DEBUFFS)(`읽어 %s 두루마리: ${how} 지목을 거부한다`, (_, spellNo) => {
+        expectNoKill(spellNo, readAt(target))
+      })
+
+      it.each(DEBUFFS)(`zap %s 막대: ${how} 지목을 거부한다`, (_, spellNo) => {
+        expectNoKill(spellNo, zapAt(target))
+      })
+    }
+
+    it('이혼대법: 대련장을 겸한 방이어도 안전지대 문구가 먼저다', () => {
+      expectNoKill(SPELL_NO.SCHARM, viaRead, RSUVIV)
+      expectNoKill(SPELL_NO.SCHARM, viaZap, RSUVIV)
+    })
+  })
 
   it('피해자 전투상태가 없으면 error{internal}이고 두루마리를 소비하지 않는다', () => {
     const h = pvpItemSetup()
