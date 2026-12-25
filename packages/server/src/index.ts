@@ -8,7 +8,12 @@ import { runShutdownSequence } from './shutdownSequence.js'
 import { getConfig } from './config/env.js'
 import { DEV_SEED_CHARACTER } from './auth/devSeedSessionAuth.js'
 import { assembleSessionAuth } from './auth/sessionAuthAssembly.js'
-import { createFirebaseVerifier } from './auth/firebaseVerifier.js'
+import { registerSessionRoutes } from './auth/sessionRoutes.js'
+import {
+  checkFirebaseAccessToken,
+  createFirebaseIssuer,
+  createFirebaseVerifier,
+} from './auth/firebaseVerifier.js'
 import { connectMongo } from './db/connection.js'
 import { pingDb } from './db/health.js'
 import { ObjectRepository } from './repo/objectRepository.js'
@@ -269,10 +274,12 @@ async function boot(): Promise<void> {
 
   // ping을 /health의 진실 원천으로 주입한다. 세션 인증 분기와 dev 시드 보장은 assembleSessionAuth가 맡는다.
   // 시드는 buildApp·listen 전에 끝나므로 /health가 ok이면 시드도 끝났다. 실패는 boot().catch로 fail-fast한다.
-  const { devSeedResult, ...sessionAuthDeps } = await assembleSessionAuth(config, {
+  const { devSeedResult, sessionRoutes, ...sessionAuthDeps } = await assembleSessionAuth(config, {
     accounts,
     characters,
     createVerifier: createFirebaseVerifier,
+    createIssuer: createFirebaseIssuer,
+    checkAccessToken: checkFirebaseAccessToken,
   })
   const app = buildApp({
     pingDb: () => pingDb(conn.db),
@@ -280,6 +287,7 @@ async function boot(): Promise<void> {
     liveWorldDeps,
     bankWiringInputs,
   })
+  registerSessionRoutes(app, { ...sessionRoutes, sessionAuth: sessionAuthDeps.sessionAuth })
   const upgradeSockets = trackUpgradeSockets(app)
   if (devSeedResult !== undefined) {
     app.log.info(`dev seed character ${DEV_SEED_CHARACTER.characterId}: ${devSeedResult}`)

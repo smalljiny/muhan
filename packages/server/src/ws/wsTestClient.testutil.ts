@@ -194,7 +194,8 @@ export interface AuthHeaderOptions {
 function buildAuthHeaders(opts?: AuthHeaderOptions): Record<string, string> {
   const headers: Record<string, string> = {}
   const cookie = opts?.cookie === undefined ? SEED_VALID_COOKIE : opts.cookie
-  if (cookie !== null) headers.cookie = `__session=${cookie}`
+  // 어댑터마다 받는 이름이 달라 둘 다 싣는다.
+  if (cookie !== null) headers.cookie = `__session=${cookie}; __Host-session=${cookie}`
   const origin = opts?.origin === undefined ? DEFAULT_TEST_ORIGIN : opts.origin
   if (origin !== null) headers.origin = origin
   return headers

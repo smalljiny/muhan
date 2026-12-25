@@ -20,8 +20,8 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'lcov'],
       include: ['src/**/*.ts'],
-      // firebaseVerifier.ts는 실 firebase 자격증명이 필요해 단위 테스트가 비실용적이라 index.ts처럼
-      // 연결 코드로 취급해 제외한다(seam은 통합 테스트가 FAKE verifier로 관통 검증).
+      // firebaseVerifier.ts는 firebase-admin을 부르기만 하는 연결 코드라 index.ts처럼 제외한다
+      // (seam은 통합 테스트가 FAKE verifier로 관통 검증).
       exclude: [
         'src/index.ts',
         'src/ops/voteAgendaMain.ts',

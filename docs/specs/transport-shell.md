@@ -18,7 +18,7 @@
 - `src/transport/knownSpellsState.ts` — 배운 주문의 목록(`nextKnownSpells`)을 정하는 순수 함수. 스냅샷의 `knownSpells`는 모르면 `null`이고, `character:spells`가 통째로 바꾸며, `session:entered`와 다른 캐릭터의 `session:resumed`에서 `null`로 비운다. 설정과 같은 규칙이다(§추천의 주문).
 - `src/transport/appendBounded.ts` — 끝에 항목을 덧붙이고 최근 `limit`건만 남긴 새 배열을 돌려주는 순수 헬퍼(입력 불변, `limit`이 1 이상 정수가 아니면 `RangeError`). `events`·`olderChat`·`commands`·`errors` 기록과 이전 명령 목록이 함께 쓴다.
 - `src/transport/olderChat.ts` — `events`에서 밀려난 항목이 사람의 말인지 가려 `olderChat`에 붙이는 순수 함수. 사람의 말은 채팅 채널 가운데 공지를 뺀 열 가지다. `transport`는 `components`를 가져다 쓰지 않으므로 판정을 따로 두고, 테스트가 모든 이벤트 타입과 `chat:said`의 모든 채널에서 `streamChannel.ts`와 같은지 본다.
-- `src/App.tsx` — 전송 셸 최상위. `WsClient`를 마운트 동안 단일 인스턴스로 유지하고 스냅샷을 구독해 하위 컴포넌트에 데이터·콜백을 주입한다. 모든 단계에서 `Header`와 `SessionErrorBanner`를 위에 두고, 진입 뒤(entered·resumed)에는 `GameScreen`을, 그 전에는 `EntryScreen`을 렌더한다. 명령 입력란의 한 줄을 composer나 명령 대기열로 넘기고, 편지와 게시글을 쓰는 동안 글쓰기 칸을 열고(§글쓰기 칸), 대기열이 받은 줄을 로그와 이전 명령에 적고(§명령 줄과 이전 명령), 채널 표시, 글자 크기, 이야기 소리의 상태(`useChannelFilter`, `useTextSize`, `useTellSound`), 처음 들어온 사람의 안내를 닫았는지(`useFirstSteps`), 처음 생긴 일의 안내를 어디까지 보였는지(`useFirstTimeTips`)를 가진다(재접속 때 사라지는 `GameScreen`에 두면 저장소를 못 쓰는 브라우저에서 설정이 없어진다). 게임 소켓 URL을 `window.location`에서 파생한다(하드코딩 host 없음 — same-origin이라야 쿠키가 upgrade에 첨부된다).
+- `src/App.tsx` — 로그인한 뒤의 전송 셸. `SessionGate`가 로그인한 때에만 붙인다. `WsClient`를 마운트 동안 단일 인스턴스로 유지하고 스냅샷을 구독해 하위 컴포넌트에 데이터·콜백을 주입한다. 모든 단계에서 `Header`와 `SessionErrorBanner`를 위에 두고, 진입 뒤(entered·resumed)에는 `GameScreen`을, 그 전에는 `EntryScreen`을 렌더한다. 명령 입력란의 한 줄을 composer나 명령 대기열로 넘기고, 편지와 게시글을 쓰는 동안 글쓰기 칸을 열고(§글쓰기 칸), 대기열이 받은 줄을 로그와 이전 명령에 적고(§명령 줄과 이전 명령), 채널 표시, 글자 크기, 이야기 소리의 상태(`useChannelFilter`, `useTextSize`, `useTellSound`), 처음 들어온 사람의 안내를 닫았는지(`useFirstSteps`), 처음 생긴 일의 안내를 어디까지 보였는지(`useFirstTimeTips`)를 가진다(재접속 때 사라지는 `GameScreen`에 두면 저장소를 못 쓰는 브라우저에서 설정이 없어진다). 게임 소켓 URL을 `window.location`에서 파생한다(하드코딩 host 없음 — same-origin이라야 쿠키가 upgrade에 첨부된다).
 - `src/useGameActions.ts` — 화면의 조작을 `WsClient` 송신으로 잇는 콜백 묶음. `client`가 같으면 같은 객체다. 보내기에 성공하면 같은 뜻의 명령을 로그에 남긴다.
 - `src/commandLine/commandText.ts` — 버튼이 로그에 남길 명령 글을 만드는 순수 함수(§명령 줄과 이전 명령). 추천과 품목 표도 같은 함수로 글을 만든다.
 - `src/commandLine/suggestions.ts`·`suggestionTargets.ts` — 입력줄의 글, 방, 소지품, 배운 주문으로 추천과 안내를 정하는 순수 함수와, 추천할 대상의 목록(§추천). React와 `WsClient`를 모른다.
@@ -28,12 +28,17 @@
 - `src/commandLine/composeDraft.ts` — 글쓰기 칸의 글을 와이어의 줄로 나누고, 보낼 수 없는 까닭과 끝내는 줄을 가리는 순수 함수(§글쓰기 칸).
 - `src/commandLine/composer.ts`·`composerMail.ts`·`composerBoard.ts`·`useComposer.ts` — 글쓰기와 대화의 순수 상태기계와 훅([`mail.md`](mail.md) §composer 계약).
 - `src/components/GameScreen.tsx` — 진입한 뒤의 화면. 왼쪽 `SelfPanel`(스탯·소지품·착용 장비), 가운데 `GameLog`와 `InputArea`, 오른쪽 방 칸(`RoomPanel`)의 세 칸이다. `SelfPanel`은 방 유무와 무관하게 렌더한다(진입 스냅샷은 방과 별개로 온다). 전송 `status`가 `ready`가 아니면 조작에 `disabled`를 넘긴다. 폭이 1080px 이하이면(`useNarrowViewport.ts`) 한 단이 되어 `VitalsSummary`·`ExitRow`·`PanelButtons`를 더 그리고, 양옆 패널은 `usePanelSheet.ts`와 `SidePanel.tsx`가 아래에서 하나씩 연다. 폭이 바뀌어도 로그와 입력 영역은 다시 마운트되지 않는다. 품목 표에서 고른 상품과 설정 표가 채울 말은 로그와 입력 영역이 함께 쓰므로 여기서 든다(§로그 안의 표). 배치의 기준은 [`DESIGN.md`](../../DESIGN.md)의 "화면별 배치와 모바일"이다.
-- `src/components/InputArea.tsx` — 로그 아래의 입력 영역. 연 주문 서랍(`SpellDrawer`), 추천 버튼(`SuggestionBar`), 명령 입력란(`CommandInput`), 접어 둔 `추가 입력`(`<details>`) 순서다. 서랍의 여닫음을 들고 있고 저장하지 않는다. 입력줄의 글을 들고 있어 추천을 정하고 채운다. `App`이 준 줄임말 표로 그 글이 방 말하기로 나가는지도 가려 `CommandInput`에 `saying`으로 넘긴다. 편지나 게시글을 쓰는 동안에는 `CommandInput` 자리에 `ComposeBox`가 온다. `추가 입력`에는 `ChannelFilter`, `TextSizePicker`, `TellSoundCheckbox`가 있다. 좁은 화면에서는 서랍과 추천 버튼 사이에 출구 줄, 맨 아래에 패널을 여는 버튼과 `설정` 버튼이 더 온다.
+- `src/components/InputArea.tsx` — 로그 아래의 입력 영역. 연 주문 서랍(`SpellDrawer`), 추천 버튼(`SuggestionBar`), 명령 입력란(`CommandInput`), 접어 둔 `추가 입력`(`<details>`) 순서다. 서랍의 여닫음을 들고 있고 저장하지 않는다. 입력줄의 글을 들고 있어 추천을 정하고 채운다. `App`이 준 줄임말 표로 그 글이 방 말하기로 나가는지도 가려 `CommandInput`에 `saying`으로 넘긴다. 편지나 게시글을 쓰는 동안에는 `CommandInput` 자리에 `ComposeBox`가 온다. `추가 입력`에는 `ChannelFilter`, `TextSizePicker`, `TellSoundCheckbox`가 있다. 좁은 화면에서는 서랍과 추천 버튼 사이에 출구 줄, 맨 아래에 패널을 여는 버튼과 `설정`, `로그아웃` 버튼이 더 온다.
 - `src/components/ComposeBox.tsx` — 편지와 게시글을 쓰는 여러 줄 칸(§글쓰기 칸). 쓰는 글을 들고 있다.
-- `src/components/Header.tsx` — 로고(`<h1>`, 대체 문구 `무한대전`), 지금 있는 방의 이름, `ConnectionStatus`, `설정` 버튼. 방이 없거나 가려졌으면 이름을 보이지 않는다. 좁은 화면에서는 방 이름과 `설정` 버튼을 뺀다.
+- `src/components/Header.tsx` — 로고(`<h1>`, 대체 문구 `무한대전`), 지금 있는 방의 이름, `ConnectionStatus`, `설정` 버튼, `로그아웃` 버튼. 방이 없거나 가려졌으면 이름을 보이지 않는다. 좁은 화면에서는 방 이름과 `설정` 버튼을 뺀다.
 - `src/components/useOptionsButton.ts` — `설정` 버튼을 머리글과 패널 버튼 옆 가운데 어느 쪽에 그릴지 정하고, 폭이 바뀌면 초점을 새 자리의 버튼으로 옮긴다(§설정 버튼).
 - `src/components/EntryScreen.tsx` — 진입 전 단계(연결 중·선택·생성)의 화면([`session-entry.md`](session-entry.md)).
-- `src/main.tsx` — React 마운트 엔트리(`#root`).
+- `src/main.tsx` — React 마운트 엔트리(`#root`). `SessionGate`를 그린다.
+- `src/session/SessionGate.tsx` — 최상위 구성 요소. 로그인했는지를 먼저 묻고 로그인 화면이나 `App`을 그린다(§로그인 화면).
+- `src/session/GoogleLogin.tsx` — `구글로 로그인` 버튼과 실패의 문구.
+- `src/session/googleSdk.ts`·`loadGoogleSdk.ts` — Firebase 웹 SDK를 감싼 모듈과, 그 모듈을 동적으로 불러오는 함수. `firebase`를 import하는 파일은 `googleSdk.ts` 하나다.
+- `src/session/sessionRequests.ts` — `/auth/session`과 `/dev/login`을 부르는 함수.
+- `src/session/useLogout.ts`·`src/components/LogoutFailedBanner.tsx` — `로그아웃` 버튼의 상태와 실패를 알리는 배너.
 - `src/components/GameLog.tsx` — 받은 이벤트와 내 명령을 순서대로 쌓는 하나뿐인 로그와 보기 탭(`LogTabs.tsx`. `role="group"`, 이름 `보기`, 단추 `전체`·`전투`·`대화`). 스크롤 칸이 `role="log"`(이름 `기록`)이고 키보드로 스크롤할 수 있게 초점을 받는다. 줄의 목록은 그 안의 `<ol>`이다. 스크롤 칸은 클래스 컴포넌트 `GameLogScroller.tsx`다. 바닥에서 40px 이내이면 새 항목을 따라 내려간다 — 바닥 거리는 `getSnapshotBeforeUpdate`로 커밋의 DOM 변경 직전에 재고, 스크롤은 화면에 그리는 마지막 항목의 `seq`(`lastVisibleSeq`)나 채널 표시가 바뀐 커밋에서만 한다(앞 항목 제거만 있거나 문장이 없는 이벤트만 온 커밋은 스크롤하지 않는다). 표에서 명령을 보내는 버튼을 누르면 거리와 상관없이 바로 바닥으로 내린다. 설정을 켜고 끄는 줄은 내리지 않는다. 밖에서는 `showLatest`로 `전체` 탭의 바닥을 보인다. 칸이나 내용의 크기가 달라지면 `ResizeObserver`로 바뀌기 전 거리를 견주어 바닥을 지킨다. 탭을 바꾸면 스크롤 칸을 새로 마운트해 바닥에서 시작한다. 브라우저 스크롤 앵커링이 판정과 실제 위치를 어긋나게 하지 않도록 `overflow-anchor: none`을 둔다.
 - `src/components/NewLinesButton.tsx` — 로그를 올려 읽는 동안 온 새 글의 수를 알리고 맨 아래로 가는 버튼 `새 글 n개 · 맨 아래로`(100개부터 `새 글 99+ · 맨 아래로`). 보기 탭과 같은 줄의 오른쪽 끝에 있고 탭 묶음, 스크롤 칸, 라이브 영역의 밖이다. 0개면 그리지 않는다. 글쓰기 칸이 열렸거나 연결이 끊겨도 쓸 수 있다.
   - 기준은 바닥을 떠난 때의 마지막 기록 번호다. 숨긴 줄과 명령까지 넣은 번호라, 떠나기 전에 온 숨긴 줄은 채널을 다시 켜도 새 글이 아니다. `GameLogScroller`가 스크롤, 칸의 크기 변화, 커밋 뒤에 자동 스크롤과 같은 40px로 판정하고 바뀔 때만 `GameLog`에 알린다. `scroll` 이벤트보다 먼저 커밋된 줄도 센다.
@@ -83,7 +88,7 @@
 - `src/components/useOverflowFade.ts` — 추천 줄과 좁은 화면의 출구 줄(`ExitRow`)에서 가려진 버튼이 있는 쪽을 스크롤 칸의 `data-fade`(`start`, `end`, `both`)로 다는 훅(§추천의 버튼 줄의 동작). 흐리게 그리는 것은 두 줄의 CSS가 한다.
 - `src/components/SpellDrawer.tsx` — 배운 주문을 고르는 서랍(`role="group"`, 이름 `주문 고르기`). 주문을 `공격`, `회복`, `보조`로 묶어 이름과 쓰는 도력을 버튼으로 그리고, 누른 주문을 콜백으로 알린다(§추천의 주문). 상태를 갖지 않는다.
 - `src/components/ConnectionStatus.tsx` — 연결 상태 문구(`role="status"`, 이름 `연결 상태`)와 수동 재연결 버튼(`onReconnect` 콜백). 문구는 `끊김`·`연결 중`·`연결됨`이고 원래 `status` 값은 `data-status`에 있다. 버튼은 `ready`가 아닐 때만 보인다.
-- `vite.config.ts` — React 플러그인, dev 프록시(`/game`·`/dev/login`), `shared`/`shared/protocol` 소스 alias.
+- `vite.config.ts` — React 플러그인, dev 프록시(`/game`·`/dev/login`·`/auth/session`), `shared`/`shared/protocol` 소스 alias.
 - `vitest.config.ts` — jsdom + React Testing Library 유닛 하네스, 동일 `shared` 소스 alias, 커버리지 80%+ 게이트.
 - `playwright.config.ts` — 호스트 Playwright e2e 설정. `webServer`는 호스트 Vite(5173)만 실행한다. 모든 스펙은 처음 들어온 사람의 안내를 닫고 처음 생긴 일의 안내를 모두 본 상태(`storageState`)로 시작한다. 단위 테스트에서는 `src/test/appHarness.testutil.ts`가 같은 일을 한다.
 - `e2e/transport.spec.ts` — compose 스택을 SUT로 삼는 실브라우저 왕복 검증.
@@ -106,7 +111,9 @@
 - `e2e/unseenTells.spec.ts` — 폭 320px, 390px, 1440px에서 안 본 이야기의 점이 생기기 전후로 탭과 탭 줄의 자리와 크기가 같은지, 320px에서 점과 `99+` 새 글 버튼이 함께 있어도 넘치지 않는지, 고대비 모드에서도 점이 보이는지, 문서 제목에 수가 붙고 되돌아오는지 본다. `전투` 탭에서 이야기를 받은 뒤 전투가 200건 넘게 와도 점이 남고 `대화` 탭에서 그 이야기를 읽을 수 있는지도 본다. 가짜 서버를 쓴다.
 - `e2e/tellSound.spec.ts` — 이야기 소리를 켜고 `전투` 탭에서 이야기를 받으면 음이 시작되는지, 끄면 시작되지 않는지, 폭 320px의 `더 크게`에서 체크박스가 가로로 넘치지 않는지 본다. 가짜 서버를 쓴다.
 - `e2e/sayLabel.spec.ts` — 폭 320px, 390px, 1440px의 `더 크게`에서 보내는 버튼이 `말하기`로 바뀌기 전후로 입력란과 버튼의 자리와 크기가 같은지, 버튼의 색이 맞는지, 끊긴 동안에는 말하기 줄이어도 똑같이 흐린지 본다. 가짜 서버를 쓴다.
-- `e2e/fakeGameServer.ts` — compose 스택 없이 도는 스펙들이 함께 쓰는 가짜 게임 서버. `serveGame(page, events, keep)`이 `page.routeWebSocket`으로 게임 소켓에 붙어 `system:hello`와 받은 이벤트를 차례로 보낸다. 클라이언트가 보낸 프레임 가운데 `keep`이 고른 것을 모으고, 이벤트를 더 보내는 `send`를 돌려준다.
+- `e2e/fakeGameServer.ts` — compose 스택 없이 도는 스펙들이 함께 쓰는 가짜 게임 서버. `serveGame(page, events, keep)`이 `page.routeWebSocket`으로 게임 소켓에 붙어 `system:hello`와 받은 이벤트를 차례로 보낸다. 클라이언트가 보낸 프레임 가운데 `keep`이 고른 것을 모으고, 이벤트를 더 보내는 `send`를 돌려준다. `GET /auth/session`에는 로그인한 것으로 답한다.
+- `e2e/sessionGate.spec.ts` — 로그인 화면, 로그아웃, 다시 로그인했을 때 앞 사람의 로그가 없는지와 좁은 화면의 배치를 개발용 로그인으로 본다. 가짜 서버를 쓴다.
+- `e2e/googleLogin.spec.ts` — 구글 로그인 화면과 SDK를 불러오지 못한 때를 본다. 실제 구글에는 접속하지 않는다.
 - `e2e/stackReset.ts` — `attack.spec.ts`와 `suggestions.spec.ts`가 `beforeAll`에서 부르는 출발 상태 초기화. compose 스택을 재생성하고 서버가 응답할 때까지 기다린다(§G4).
 
 ### 서버 dev 연결 (`packages/server/src/auth`, `config/env.ts`, `app.ts`, `index.ts`)
@@ -117,8 +124,8 @@
 - `app.ts` — `buildApp(deps)`가 `deps.devLoginSeedCookie`가 주어질 때만 `registerDevLoginRoute`를 호출한다(미주입 시 라우트 없음).
 - `devSeedCharacter.ts` — `buildDevSeedCharacterDoc(accountId)`(순수 함수)는 `DEV_SEED_CHARACTER`에 대응하는 영속 `Character` 문서를 만든다. 식별·요약 필드는 `DEV_SEED_CHARACTER`, vitals·spell store·`schemaVersion`은 생성 경로와 같은 `seedVitals`·`seedSpellStore`·`CURRENT_CHARACTER_SCHEMA_VERSION`(`repo/characterBackfill.ts`), 시작 방·소지금은 `characterStartDefaults.ts`에서 가져온다. `experience`·`status`·`stats`·`alignment`만 시드 고정값이며, 성향은 원본 생성 값 `0`이다. `seedDevCharacter(repo, accountId)`는 이 문서를 `insertIfAbsent`로 없을 때만 넣고(`'inserted'`), 이미 있으면 정합만 확인한다(`'kept'`).
 - `characterStartDefaults.ts` — 신규 캐릭터 시작 기본값 `START_ROOM`(1)·`STARTING_GOLD`(500). 생성 경로(`firebaseSessionAuthAdapter.ts`)와 dev 시드가 함께 쓴다.
-- `sessionAuthAssembly.ts` — `assembleSessionAuth(config, { accounts, characters, createVerifier })`가 세션 인증 분기를 맡는다. `DEV_LOGIN_ENABLED`가 false면 Firebase 어댑터를 조립하고(빈 `FIREBASE_PROJECT_ID` fail-fast), true면 dev 시드 어댑터를 조립한 뒤 시드 캐릭터를 보장해 `{ sessionAuth, devLoginSeedCookie, devSeedResult }`를 돌려준다. firebase-admin을 import하지 않도록 verifier 팩토리를 `createVerifier`로 주입받는다.
-- `index.ts` — 부팅이 `buildApp` 앞에서 `assembleSessionAuth`를 `await`하고, 돌려받은 `sessionAuth`·`devLoginSeedCookie`를 `buildApp`에 주입한다. `buildApp` 직후 `devSeedResult`가 있으면 `dev seed character dev-char-1: inserted|kept` info 로그를 남긴다.
+- `sessionAuthAssembly.ts` — `assembleSessionAuth(config, { accounts, characters, createVerifier, createIssuer, checkAccessToken })`가 세션 인증 분기를 맡는다. `DEV_LOGIN_ENABLED`가 false면 설정과 자격증명을 확인하고 Firebase 어댑터를 조립하며([`auth-session.md`](auth-session.md) 「로그인과 로그아웃」), true면 dev 시드 어댑터를 조립한 뒤 시드 캐릭터를 보장한다. `{ sessionAuth, sessionRoutes, devLoginSeedCookie, devSeedResult }`를 돌려준다. firebase-admin을 import하지 않도록 필요한 함수를 주입받는다.
+- `index.ts` — 부팅이 `buildApp` 앞에서 `assembleSessionAuth`를 `await`하고, 돌려받은 `sessionAuth`·`devLoginSeedCookie`를 `buildApp`에 주입하고, `sessionRoutes`로 `registerSessionRoutes`를 부른다. `buildApp` 직후 `devSeedResult`가 있으면 `dev seed character dev-char-1: inserted|kept` info 로그를 남긴다.
 
 `WS_ALLOWED_ORIGINS`([`auth-session.md`](auth-session.md) E3-2 담당 필드)는 E9-1이 새로 정의하지 않지만, compose·Vite 설정이 이 값을 dev origin(`http://localhost:5173`)으로 채운다.
 
@@ -143,6 +150,33 @@ dev 로그인은 **이중 fail-closed 게이트**로 보호한다.
 시드 인증은 프로덕션 격리를 존중한다. `devSeedSessionAuth.ts`는 하드코딩 유효 쿠키 상수를 담은 `seedSessionAuth.testutil.ts`(빌드에서 제외되는 test-only 모듈)를 import하지 않는다. 대신 런타임 env(`DEV_SEED_COOKIE`/`DEV_SEED_ACCOUNT_ID`)에서만 시드 값을 읽어 어댑터를 조립하므로, 이 모듈이 `dist`에 나가도 유효 쿠키 문자열은 컴파일 산출물에 실리지 않는다. 값이 비어 있으면(cookie·accountId 중 하나라도 빈 문자열) 조립을 fail-fast로 거부한다 — 플래그가 켜졌는데 시드 값이 없으면 무의미한 빈 쿠키가 배포되는 오설정을 조기에 막는다. `DEV_LOGIN_ENABLED`가 false이거나 없으면 `buildApp`은 라우트를 마운트하지 않고 기존 빈 `InMemorySessionAuthAdapter`(유효 쿠키 0개) 경로를 그대로 유지한다.
 
 Vite 프록시(`vite.config.ts`)는 CSWSH를 브라우저 실제 Origin으로 방어한다 — `changeOrigin:false`(`rewriteWsOrigin` 미사용)로 프록시가 브라우저 Origin을 조작하지 않고 서버에 그대로 전달하고, `server.port: 5173` + `strictPort: true`로 포트를 고정한다. 포트가 드리프트하면(예: 5174로 밀림) 서버 `WS_ALLOWED_ORIGINS` allowlist와 불일치해 403이 나므로, `strictPort`가 이 대조를 결정적으로 만든다.
+
+### 로그인 화면
+
+`SessionGate`가 `GET /auth/session`을 먼저 묻고 답에 따라 화면을 정한다. 로고 아래에 한 단으로 놓고, 저장된 글자 크기를 따른다.
+
+| 상태 | 화면 |
+|---|---|
+| 묻는 중 | `연결 중…` |
+| 묻지 못함(네트워크, 500). `/dev/login`이 실패한 때도 같다 | `서버에 연결하지 못했습니다.`와 `다시 시도` 버튼 |
+| 로그인 안 함, `google` | `구글로 로그인` 버튼 |
+| 로그인 안 함, `dev` | `개발용으로 들어가기` 버튼. `/dev/login`을 부른 뒤 다시 묻는다 |
+| 로그인함 | `App` |
+
+- Firebase SDK는 `google` 로그인 화면에서만 동적으로 불러오고, 다 불러온 뒤에 버튼을 켠다. 누른 뒤에 불러오면 브라우저가 팝업을 막을 수 있다. 불러오지 못하면 버튼이 `다시 시도`로 바뀐다.
+- 로그인은 `signInWithPopup`이고 늘 구글 계정을 고르게 한다. Firebase 쪽 로그인 상태는 메모리에만 두고, 어떻게 끝나든 로그아웃한다.
+- 사용자가 팝업을 닫으면 아무 말도 하지 않는다. 그 밖의 실패는 `role="alert"`로 알린다.
+
+| 까닭 | 문구 |
+|---|---|
+| 팝업이 막힘 | `브라우저가 로그인 창을 막았습니다. 팝업을 허용하고 다시 눌러 주세요.` |
+| `account_banned` | `이용이 정지된 계정입니다.` |
+| `too_many_requests` | `잠시 뒤에 다시 시도해 주세요.` |
+| 그 밖. 쿠키를 받고도 로그인돼 있지 않은 때도 같다 | `로그인하지 못했습니다. 다시 시도해 주세요.` |
+
+`로그아웃` 버튼은 캐릭터 선택과 생성 화면, 넓은 게임 화면에서는 머리글에 있고, 좁은 게임 화면에서는 `설정` 버튼 옆에 있다. 누르면 쿠키를 지우고 로그인 화면으로 간다. `App`이 떨어지면서 소켓이 닫히고 로그, 밀려난 대화, 명령 기록이 함께 사라진다. 브라우저에 저장한 표시 설정은 남는다. 요청이 실패하면 로그인한 채로 두고 `로그아웃하지 못했습니다. 다시 시도해 주세요.`를 알린다.
+
+소켓이 한 번도 열리지 못하고 닫히면(`WsClient.subscribeUnopened`) 세션을 다시 묻는다. 로그인이 끝났으면 로그인 화면으로 가고, 로그인돼 있거나 묻지 못했으면 `끊김`과 `재연결`을 그대로 보인다. 브라우저는 업그레이드가 401로 끝난 까닭을 스크립트에 알리지 않는다.
 
 ### G2 — 버전 협상
 
@@ -684,7 +718,9 @@ e2e job 전체는 1분 39초~1분 52초, 같은 런의 `verify` job은 2분 3초
 
 ## 제약사항
 
-- **dev/test 전용** — `DEV_LOGIN_ENABLED`·시드 인증·`Dockerfile.dev`·compose 스택은 모두 dev/test 하네스다. 프로덕션 배포용 이미지 최적화·멀티스테이지 Dockerfile은 범위 밖이며, 프로덕션 Firebase 인증은 다루지 않는다(dev seed만).
+- **dev/test 전용** — `DEV_LOGIN_ENABLED`·시드 인증·`Dockerfile.dev`·compose 스택은 모두 dev/test 하네스다. 프로덕션 배포용 이미지 최적화·멀티스테이지 Dockerfile은 범위 밖이며, 프로덕션 Firebase 인증의 서버 쪽은 [`auth-session.md`](auth-session.md)가 담당한다.
+- **첫 클릭의 팝업이 막힐 수 있다** — 데스크톱에서는 SDK가 첫 클릭 때 `authDomain`의 iframe을 불러오므로 망이 느리면 브라우저가 팝업을 막을 수 있다. 다시 누르면 열릴 것으로 보지만 실제 구글에서는 확인하지 않았다.
+- **배포로 SDK 파일이 없어지면 새로 고쳐야 한다** — 열어 둔 로그인 화면이 옛 파일을 찾으면 `다시 시도`로 풀리지 않는다.
 - **수동 재연결만** — `WsClient.reconnect()`는 사용자가 트리거하는 명시 호출뿐이다. 자동 재연결·백오프·`session:resumed`를 통한 상태 복원 흐름은 이 토픽에 없다.
 - **캐릭터 선택과 게임 화면의 동작은 다루지 않는다** — [`session-entry.md`](session-entry.md)·[`world-view.md`](world-view.md)·[`social-chat-ui.md`](social-chat-ui.md)가 담당한다. E9-1이 두었던 자동 `selectCharacter` 스텁은 E10이 사용자 조작 기반 선택으로 대체했다.
 - **e2e CI는 실행만** — e2e는 CI `e2e` job이 push·PR마다 실행한다. 브라우저·Docker 레이어 캐시와 브랜치 보호 필수 체크 지정은 범위 밖이다.

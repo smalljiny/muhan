@@ -27,6 +27,9 @@ legacy/muhan_1.3_ubuntu_ed.tar.gz
 .DS_Store
 *.log
 
+# Firebase 서비스 계정 키 — 저장소 밖에 두지만, 받은 이름 그대로 옮겨 놓았을 때를 막는다
+*firebase-adminsdk*.json
+
 # 환경설정 (모든 .env 변형 — 시크릿 커밋 방지)
 .env
 .env.*

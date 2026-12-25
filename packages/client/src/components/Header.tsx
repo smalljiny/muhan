@@ -1,5 +1,5 @@
-// 모든 단계가 함께 쓰는 머리글. 로고, 지금 있는 방의 이름, 연결 상태, `설정` 버튼을 보인다. 좁은 화면에서는
-// 방 이름과 `설정` 버튼을 뺀다.
+// 모든 단계가 함께 쓰는 머리글. 로고, 지금 있는 방의 이름, 연결 상태, `설정`과 `로그아웃` 버튼을 보인다. 좁은
+// 화면에서는 방 이름과 `설정` 버튼을 빼고, 진입한 뒤에는 `로그아웃` 버튼도 뺀다.
 import logoUrl from '../assets/logo.svg'
 import type { ConnectionStatus as ConnectionStatusValue } from '../transport/wsClient'
 import type { RoomState } from '../transport/roomState'
@@ -16,6 +16,8 @@ export interface HeaderProps {
   onReconnect: () => void
   /** 진입한 뒤 넓은 화면에서만 준다. */
   optionsButton?: OptionsButtonProps | null
+  /** 진입하기 전과, 진입한 뒤 넓은 화면에서만 준다. */
+  logoutButton?: OptionsButtonProps | null
 }
 
 /** 방이 없거나 가려져 있으면 이름을 보이지 않는다. */
@@ -24,7 +26,13 @@ function visibleRoomName(room: RoomState | null): string | null {
   return room.name === '' ? UNNAMED_ROOM : room.name
 }
 
-export function Header({ room, status, onReconnect, optionsButton = null }: HeaderProps) {
+export function Header({
+  room,
+  status,
+  onReconnect,
+  optionsButton = null,
+  logoutButton = null,
+}: HeaderProps) {
   const narrow = useNarrowViewport()
   const roomName = narrow ? null : visibleRoomName(room)
   return (
@@ -37,6 +45,11 @@ export function Header({ room, status, onReconnect, optionsButton = null }: Head
       {optionsButton !== null && (
         <button type="button" {...optionsButton}>
           설정
+        </button>
+      )}
+      {logoutButton !== null && (
+        <button type="button" {...logoutButton}>
+          로그아웃
         </button>
       )}
     </header>

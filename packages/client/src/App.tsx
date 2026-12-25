@@ -14,6 +14,7 @@ import { EntryScreen } from './components/EntryScreen'
 import type { GameLogHandle } from './components/GameLog'
 import { GameScreen } from './components/GameScreen'
 import { Header } from './components/Header'
+import { LogoutFailedBanner } from './components/LogoutFailedBanner'
 import type { UnknownCommand } from './components/InputArea'
 import { SessionErrorBanner } from './components/SessionErrorBanner'
 import { useChannelFilter } from './components/useChannelFilter'
@@ -22,11 +23,12 @@ import { useFirstTimeTips } from './components/useFirstTimeTips'
 import { useOptionsButton } from './components/useOptionsButton'
 import { useTellSound } from './components/useTellSound'
 import { useTextSize } from './components/useTextSize'
+import { useLogout } from './session/useLogout'
 import { WsClient, type SocketFactory, type TipKind } from './transport/wsClient'
 import { useGameActions } from './useGameActions'
 
-// 게임 소켓 URL을 현재 페이지 origin에서 파생한다(하드코딩 host 금지). same-origin이라야 dev 로그인이
-// 심은 `__session` 쿠키가 upgrade에 첨부된다 — dev는 Vite(5173)가 `/game`을 API 서버로 프록시하고,
+// 게임 소켓 URL을 현재 페이지 origin에서 파생한다(하드코딩 host 금지). same-origin이라야 로그인이
+// 심은 세션 쿠키가 upgrade에 첨부된다 — dev는 Vite(5173)가 `/game`을 API 서버로 프록시하고,
 // prod는 서빙 호스트가 직접 처리한다. WS URL의 origin이 쿠키 첨부 기준이므로 별도 host를 두면 401난다.
 function gameSocketUrl(): string {
   const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws'
@@ -35,9 +37,13 @@ function gameSocketUrl(): string {
 
 export interface AppProps {
   socketFactory?: SocketFactory
+  /** 로그아웃한다. 했으면 참으로 끝나고 부르는 쪽이 App을 떼어 낸다. 주지 않으면 `로그아웃` 버튼이 없다. */
+  onLogout?: () => Promise<boolean>
+  /** 소켓이 열린 적 없이 닫혔다. 로그인이 끝나 거부된 것일 수 있다. */
+  onSocketUnopened?: () => void
 }
 
-export function App({ socketFactory }: AppProps = {}) {
+export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}) {
   // 단일 WsClient 인스턴스를 마운트 동안 유지한다(렌더마다 재생성 금지).
   const clientRef = useRef<WsClient | null>(null)
   if (clientRef.current === null) {
@@ -48,6 +54,11 @@ export function App({ socketFactory }: AppProps = {}) {
   const subscribe = useCallback((listener: () => void) => client.subscribe(listener), [client])
   const getSnapshot = useCallback(() => client.getSnapshot(), [client])
   const snapshot = useSyncExternalStore(subscribe, getSnapshot)
+
+  useEffect(() => {
+    if (onSocketUnopened === undefined) return
+    return client.subscribeUnopened(onSocketUnopened)
+  }, [client, onSocketUnopened])
 
   // 마운트 시 1회 연결, 언마운트 시 정리. StrictMode 이중 마운트에도 idempotent하다.
   useEffect(() => {
@@ -122,6 +133,10 @@ export function App({ socketFactory }: AppProps = {}) {
       submitCommandLine(PLAIN_COMMAND_TEXT.options)
     },
   })
+  const logout = useLogout(onLogout)
+  // 연결이 끊겨 있어도 나갈 수 있어야 하므로 늘 눌린다.
+  const placedLogout = useOptionsButton({ disabled: false, onClick: () => void logout.logOut() })
+  const logoutButton = onLogout === undefined ? { wide: null, narrow: null } : placedLogout
   const actions = useGameActions(client)
   const reconnect = useCallback(() => client.reconnect(), [client])
   const dismissError = useCallback(() => client.dismissError(), [client])
@@ -145,7 +160,10 @@ export function App({ socketFactory }: AppProps = {}) {
         status={snapshot.status}
         onReconnect={reconnect}
         optionsButton={entered ? optionsButton.wide : null}
+        // 진입하기 전에는 패널 버튼이 없어 좁은 화면에서도 머리글에 둔다.
+        logoutButton={entered ? logoutButton.wide : (logoutButton.wide ?? logoutButton.narrow)}
       />
+      {logout.failed && <LogoutFailedBanner onDismiss={logout.dismiss} />}
       <SessionErrorBanner error={lastError} onDismiss={dismissError} />
       {entered ? (
         <GameScreen
@@ -173,6 +191,7 @@ export function App({ socketFactory }: AppProps = {}) {
           tellSound={tellSound}
           logRef={logRef}
           optionsButton={optionsButton.narrow}
+          logoutButton={logoutButton.narrow}
         />
       ) : (
         <EntryScreen

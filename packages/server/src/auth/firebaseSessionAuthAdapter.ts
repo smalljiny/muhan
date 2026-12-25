@@ -23,6 +23,7 @@ import {
 import { createKeyedSerial } from '../util/keyedSerial.js'
 import { START_ROOM, STARTING_GOLD } from './characterStartDefaults.js'
 import { applyRaceModifiers } from './raceModifiers.js'
+import { SESSION_COOKIE_NAMES } from './sessionCookie.js'
 import type { SessionCookieVerifier } from './sessionCookieVerifier.js'
 
 /**
@@ -44,6 +45,8 @@ const STARTING_LEVEL = 1
  * 요약의 level은 문서 값을 그대로 변환한다(생성 시 seedVitals와 함께 1레벨로 시딩).
  */
 export class FirebaseSessionAuthAdapter implements SessionAuthPort {
+  readonly cookieName = SESSION_COOKIE_NAMES.google
+
   // 최초 validate에서 upsert를 이미 수행한 accountId 집합(중복 write 방지용 dedup 캐시).
   private readonly upsertedAccounts = new Set<string>()
 
@@ -57,29 +60,22 @@ export class FirebaseSessionAuthAdapter implements SessionAuthPort {
   ) {}
 
   async validateSessionCookie(cookie: string): Promise<AccountIdentity | null> {
-    // verify 실패는 두 형태(null resolve 또는 throw)로 온다 — firebase-admin은 만료·위조 시
-    // throw한다. 둘 다 인증 실패로 동일 취급하고 throw를 삼켜 호출부로 누출하지 않는다.
-    let verified: { uid: string } | null
-    try {
-      verified = await this.verifier(cookie)
-    } catch {
-      return null
-    }
+    // null만 인증 실패다. verifier의 throw는 장애이므로 삼키지 않고 호출부로 전파한다.
+    const verified = await this.verifier(cookie)
     if (verified === null) return null
 
     const accountId = verified.uid
     await this.ensureAccountUpserted(accountId)
-    // account.status='banned' 강제는 여기 없다 — ban을 세팅하는 admin 명령이 A13으로 보류됐고,
-    // 즉시 세션 차단은 쿠키 revocation(checkRevoked) 결정과 얽힌다. A13에서 ban 명령을 붙일 때
-    // 이 지점에 접속 시 banned 거부를 추가한다(accountRepository.setStatus 주석 참조).
+    // 정지는 매 검증마다 읽는다. 위 upsert는 캐시로 건너뛰므로 그 결과로 판정하면 안 된다.
+    const account = await this.accounts.findById(accountId)
+    if (account?.status === 'banned') return null
     return { accountId }
   }
 
   // verify RESULT는 캐싱하지 않는다 — verify는 연결/업그레이드당 1회 실행이지 프레임당 실행이
   // 아니므로 결과 캐시가 불필요하다. dedup은 오직 멱등 upsert WRITE의 반복만 막는다(Open Q #1/#3).
-  // A13 주의: banned-status 강제를 붙일 때 이 dedup 경로에 status 검사를 얹지 말 것 — 캐시 hit면
-  // upsert가 skip돼 재검증에서 status 검사도 함께 건너뛴다. 강제는 validateSessionCookie 본체(매 검증
-  // 실행)에 두고, dedup은 insert-write 회피 용도로만 한정한다.
+  // status 검사를 이 dedup 경로에 얹지 말 것 — 캐시 hit면 upsert가 skip돼 검사도 함께 건너뛴다.
+  // 검사는 validateSessionCookie 본체(매 검증 실행)에 있다.
   private async ensureAccountUpserted(accountId: string): Promise<void> {
     if (this.upsertedAccounts.has(accountId)) return
     await this.accounts.upsert({ _id: accountId })

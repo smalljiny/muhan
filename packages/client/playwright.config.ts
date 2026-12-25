@@ -7,7 +7,7 @@ import { FIRST_TIME_TIPS_SEEN } from './src/components/firstTimeTipsStorage'
 // 전송 왕복(G1 인증 접속·G2 버전 협상·G3 debug:echo 왕복)을 실브라우저로 end-to-end 검증한다.
 //
 // 부팅 분담(OQ2): compose(server:3000 + mongo)는 caller가 e2e 실행 전 외부에서 미리 부팅한다.
-// webServer는 호스트 Vite(5173)만 실행한다 — Vite(Story 5)가 /game·/dev/login을 서버 3000으로
+// webServer는 호스트 Vite(5173)만 실행한다 — Vite(Story 5)가 /game·/dev/login·/auth/session을 서버 3000으로
 // 프록시하므로 브라우저는 same-origin(localhost:5173)으로만 통신한다. Vite는 strictPort로 5173에
 // 고정돼 있어 Origin 게이트(WS_ALLOWED_ORIGINS=http://localhost:5173)와 정확히 대조된다.
 //

@@ -4,7 +4,7 @@
 
 ## 개요
 
-[`transport-shell.md`](transport-shell.md)(E9-1)가 WS 접속·`__session` 인증·hello→ready 버전 협상·`debug:echo` 왕복을 확립했고, [`auth-session.md`](auth-session.md)(E3-2)가 3층 세션 FSM(`characterSelect → create → command`)을, [`session-lifecycle.md`](session-lifecycle.md)(E3-3)이 재연결 재바인드(`session:resumed`)를 확립했다. 이 계층은 그 서버 FSM을 **재구현하지 않고** `shared/protocol` 계약 위에서 사용자 조작 기반 UI로 소비한다.
+[`transport-shell.md`](transport-shell.md)(E9-1)가 WS 접속·세션 쿠키 인증·hello→ready 버전 협상·`debug:echo` 왕복을 확립했고, [`auth-session.md`](auth-session.md)(E3-2)가 3층 세션 FSM(`characterSelect → create → command`)을, [`session-lifecycle.md`](session-lifecycle.md)(E3-3)이 재연결 재바인드(`session:resumed`)를 확립했다. 이 계층은 그 서버 FSM을 **재구현하지 않고** `shared/protocol` 계약 위에서 사용자 조작 기반 UI로 소비한다.
 
 진입 흐름은 서버 세션 FSM이 push하는 이벤트에 클라가 응답하는 왕복이다: 접속 시 `session:characterList` + select `session:prompt`가 도착하면 클라가 캐릭터 카드와 생성 진입 버튼을 렌더하고, 사용자가 카드를 선택(`session:selectCharacter`)하거나 생성 진입 옵션에 응답(`session:reply`)한다. 생성은 `createField` 다단 대화(name→gender→class→stats→weapon→alignment→race→confirm)를 제네릭 입력으로 왕복하며, 서버가 `session:entered`(신규 진입)/`session:resumed`(재개)를 발생시키면 클라가 게임 화면(`GameScreen`)으로 전이한다. `error` 이벤트는 code별로 배너에 표면화한다.
 
@@ -46,7 +46,7 @@ session.emit({
 - `CharacterList.tsx` — `CharacterList`/`CharacterCard`. 캐릭터 카드를 name·`Lv.{level}` 주표시, class·race 원시 정수 코드로 렌더하고 카드마다 '선택' 버튼(`onSelect(characterId)`)을 둔다. 목록이 비면 "캐릭터가 없습니다"를 표시한다. 순수 컴포넌트로 `WsClient`를 참조하지 않고 prop 주입만으로 동작한다.
 - `SessionPrompt.tsx` — 제네릭 prompt 렌더. `options`가 있으면 각 `option.value`를 가공 없이 콜백에 넘기는 라벨 버튼을, 없으면 텍스트 입력 폼을 렌더한다. `STEP_GUIDANCE`(`create:name`/`create:class`/`create:race`/`create:alignment`/`create:confirm` → 안내 문구, 미매핑 promptId는 `FALLBACK_GUIDANCE`)로 각 단계 화면 안내를 표시하며, confirm 단계는 요구 확인값 `yes`를 안내 텍스트에 명시한다. 빈 입력은 제출하지 않는다.
 - `SessionErrorBanner.tsx` — `error`가 `null`이면 아무것도 렌더하지 않고, 아니면 `CODE_GUIDANCE`(`unauthorized`/`forbidden`/`session_state` → 사용자 안내, 미매핑 code는 `FALLBACK_GUIDANCE`)와 서버 원본 `message`를 `role="alert"`로 함께 표시한다. 필수 prop `onDismiss`를 받아 `role="alert"` 안의 `닫기` 버튼(`type="button"`)에 연결한다.
-- `App.tsx` — `snapshot.session.phase`로 화면을 분기한다. `entered`/`resumed`는 `GameScreen`을 렌더하며 `resumed`일 때 "재접속됨" 문구를 함께 표시한다(폭 1080px 이하이고 높이 600px 이하인 화면에서는 숨긴다). 그 전 단계는 `EntryScreen.tsx`가 맡아, `selecting`은 `CharacterList` + select `SessionPrompt`, `creating`은 `createField` `SessionPrompt`, 그 밖은 `연결 중…`을 렌더한다. `SessionErrorBanner`는 phase와 무관하게 머리글(`Header`) 아래에 항상 둔다. prompt 응답 클로저는 렌더 시점 `activePrompt.promptId`를 캡처해 `replyPrompt`로 전달한다. 배너의 `onDismiss`에는 `client.dismissError()`를 연결한다. `snapshot.status !== 'ready'`이면 `GameScreen`이 방 패널·나 패널·입력 영역의 조작에 `disabled`를 넘긴다(입력란은 비활성화하지 않는다). 선택·생성 단계의 `CharacterList`·`SessionPrompt`에는 적용하지 않는다.
+- `App.tsx` — 로그인한 뒤에만 붙는다([`transport-shell.md`](transport-shell.md) 「로그인 화면」). `snapshot.session.phase`로 화면을 분기한다. `entered`/`resumed`는 `GameScreen`을 렌더하며 `resumed`일 때 "재접속됨" 문구를 함께 표시한다(폭 1080px 이하이고 높이 600px 이하인 화면에서는 숨긴다). 그 전 단계는 `EntryScreen.tsx`가 맡아, `selecting`은 `CharacterList` + select `SessionPrompt`, `creating`은 `createField` `SessionPrompt`, 그 밖은 `연결 중…`을 렌더한다. `SessionErrorBanner`는 phase와 무관하게 머리글(`Header`) 아래에 항상 둔다. prompt 응답 클로저는 렌더 시점 `activePrompt.promptId`를 캡처해 `replyPrompt`로 전달한다. 배너의 `onDismiss`에는 `client.dismissError()`를 연결한다. `snapshot.status !== 'ready'`이면 `GameScreen`이 방 패널·나 패널·입력 영역의 조작에 `disabled`를 넘긴다(입력란은 비활성화하지 않는다). 선택·생성 단계의 `CharacterList`·`SessionPrompt`에는 적용하지 않는다.
 
 ## 동작
 
