@@ -190,7 +190,7 @@ describe('App 채널 표시 필터', () => {
 
     renderWithStream()
 
-    for (const box of screen.getAllByRole('checkbox')) expect(box).toBeChecked()
+    for (const box of within(channelGroup()).getAllByRole('checkbox')) expect(box).toBeChecked()
     for (const text of STREAM_TEXTS) expect(gameLog()).toHaveTextContent(text)
   })
 

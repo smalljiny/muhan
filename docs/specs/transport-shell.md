@@ -18,7 +18,7 @@
 - `src/transport/knownSpellsState.ts` — 배운 주문의 목록(`nextKnownSpells`)을 정하는 순수 함수. 스냅샷의 `knownSpells`는 모르면 `null`이고, `character:spells`가 통째로 바꾸며, `session:entered`와 다른 캐릭터의 `session:resumed`에서 `null`로 비운다. 설정과 같은 규칙이다(§추천의 주문).
 - `src/transport/appendBounded.ts` — 끝에 항목을 덧붙이고 최근 `limit`건만 남긴 새 배열을 돌려주는 순수 헬퍼(입력 불변, `limit`이 1 이상 정수가 아니면 `RangeError`). `events`·`olderChat`·`commands`·`errors` 기록과 이전 명령 목록이 함께 쓴다.
 - `src/transport/olderChat.ts` — `events`에서 밀려난 항목이 사람의 말인지 가려 `olderChat`에 붙이는 순수 함수. 사람의 말은 채팅 채널 가운데 공지를 뺀 열 가지다. `transport`는 `components`를 가져다 쓰지 않으므로 판정을 따로 두고, 테스트가 모든 이벤트 타입과 `chat:said`의 모든 채널에서 `streamChannel.ts`와 같은지 본다.
-- `src/App.tsx` — 전송 셸 최상위. `WsClient`를 마운트 동안 단일 인스턴스로 유지하고 스냅샷을 구독해 하위 컴포넌트에 데이터·콜백을 주입한다. 모든 단계에서 `Header`와 `SessionErrorBanner`를 위에 두고, 진입 뒤(entered·resumed)에는 `GameScreen`을, 그 전에는 `EntryScreen`을 렌더한다. 명령 입력란의 한 줄을 composer나 명령 대기열로 넘기고, 편지와 게시글을 쓰는 동안 글쓰기 칸을 열고(§글쓰기 칸), 대기열이 받은 줄을 로그와 이전 명령에 적고(§명령 줄과 이전 명령), 채널 표시와 글자 크기의 상태(`useChannelFilter`, `useTextSize`), 처음 들어온 사람의 안내를 닫았는지(`useFirstSteps`), 처음 생긴 일의 안내를 어디까지 보였는지(`useFirstTimeTips`)를 가진다(재접속 때 사라지는 `GameScreen`에 두면 저장소를 못 쓰는 브라우저에서 설정이 없어진다). 게임 소켓 URL을 `window.location`에서 파생한다(하드코딩 host 없음 — same-origin이라야 쿠키가 upgrade에 첨부된다).
+- `src/App.tsx` — 전송 셸 최상위. `WsClient`를 마운트 동안 단일 인스턴스로 유지하고 스냅샷을 구독해 하위 컴포넌트에 데이터·콜백을 주입한다. 모든 단계에서 `Header`와 `SessionErrorBanner`를 위에 두고, 진입 뒤(entered·resumed)에는 `GameScreen`을, 그 전에는 `EntryScreen`을 렌더한다. 명령 입력란의 한 줄을 composer나 명령 대기열로 넘기고, 편지와 게시글을 쓰는 동안 글쓰기 칸을 열고(§글쓰기 칸), 대기열이 받은 줄을 로그와 이전 명령에 적고(§명령 줄과 이전 명령), 채널 표시, 글자 크기, 이야기 소리의 상태(`useChannelFilter`, `useTextSize`, `useTellSound`), 처음 들어온 사람의 안내를 닫았는지(`useFirstSteps`), 처음 생긴 일의 안내를 어디까지 보였는지(`useFirstTimeTips`)를 가진다(재접속 때 사라지는 `GameScreen`에 두면 저장소를 못 쓰는 브라우저에서 설정이 없어진다). 게임 소켓 URL을 `window.location`에서 파생한다(하드코딩 host 없음 — same-origin이라야 쿠키가 upgrade에 첨부된다).
 - `src/useGameActions.ts` — 화면의 조작을 `WsClient` 송신으로 잇는 콜백 묶음. `client`가 같으면 같은 객체다. 보내기에 성공하면 같은 뜻의 명령을 로그에 남긴다.
 - `src/commandLine/commandText.ts` — 버튼이 로그에 남길 명령 글을 만드는 순수 함수(§명령 줄과 이전 명령). 추천과 품목 표도 같은 함수로 글을 만든다.
 - `src/commandLine/suggestions.ts`·`suggestionTargets.ts` — 입력줄의 글, 방, 소지품, 배운 주문으로 추천과 안내를 정하는 순수 함수와, 추천할 대상의 목록(§추천). React와 `WsClient`를 모른다.
@@ -28,7 +28,7 @@
 - `src/commandLine/composeDraft.ts` — 글쓰기 칸의 글을 와이어의 줄로 나누고, 보낼 수 없는 까닭과 끝내는 줄을 가리는 순수 함수(§글쓰기 칸).
 - `src/commandLine/composer.ts`·`composerMail.ts`·`composerBoard.ts`·`useComposer.ts` — 글쓰기와 대화의 순수 상태기계와 훅([`mail.md`](mail.md) §composer 계약).
 - `src/components/GameScreen.tsx` — 진입한 뒤의 화면. 왼쪽 `SelfPanel`(스탯·소지품·착용 장비), 가운데 `GameLog`와 `InputArea`, 오른쪽 방 칸(`RoomPanel`)의 세 칸이다. `SelfPanel`은 방 유무와 무관하게 렌더한다(진입 스냅샷은 방과 별개로 온다). 전송 `status`가 `ready`가 아니면 조작에 `disabled`를 넘긴다. 폭이 1080px 이하이면(`useNarrowViewport.ts`) 한 단이 되어 `VitalsSummary`·`ExitRow`·`PanelButtons`를 더 그리고, 양옆 패널은 `usePanelSheet.ts`와 `SidePanel.tsx`가 아래에서 하나씩 연다. 폭이 바뀌어도 로그와 입력 영역은 다시 마운트되지 않는다. 품목 표에서 고른 상품과 설정 표가 채울 말은 로그와 입력 영역이 함께 쓰므로 여기서 든다(§로그 안의 표). 배치의 기준은 [`DESIGN.md`](../../DESIGN.md)의 "화면별 배치와 모바일"이다.
-- `src/components/InputArea.tsx` — 로그 아래의 입력 영역. 연 주문 서랍(`SpellDrawer`), 추천 버튼(`SuggestionBar`), 명령 입력란(`CommandInput`), 접어 둔 `추가 입력`(`<details>`) 순서다. 서랍의 여닫음을 들고 있고 저장하지 않는다. 입력줄의 글을 들고 있어 추천을 정하고 채운다. `App`이 준 줄임말 표로 그 글이 방 말하기로 나가는지도 가려 `CommandInput`에 `saying`으로 넘긴다. 편지나 게시글을 쓰는 동안에는 `CommandInput` 자리에 `ComposeBox`가 온다. `추가 입력`에는 `ChannelFilter`와 `TextSizePicker`가 있다. 좁은 화면에서는 서랍과 추천 버튼 사이에 출구 줄, 맨 아래에 패널을 여는 버튼과 `설정` 버튼이 더 온다.
+- `src/components/InputArea.tsx` — 로그 아래의 입력 영역. 연 주문 서랍(`SpellDrawer`), 추천 버튼(`SuggestionBar`), 명령 입력란(`CommandInput`), 접어 둔 `추가 입력`(`<details>`) 순서다. 서랍의 여닫음을 들고 있고 저장하지 않는다. 입력줄의 글을 들고 있어 추천을 정하고 채운다. `App`이 준 줄임말 표로 그 글이 방 말하기로 나가는지도 가려 `CommandInput`에 `saying`으로 넘긴다. 편지나 게시글을 쓰는 동안에는 `CommandInput` 자리에 `ComposeBox`가 온다. `추가 입력`에는 `ChannelFilter`, `TextSizePicker`, `TellSoundCheckbox`가 있다. 좁은 화면에서는 서랍과 추천 버튼 사이에 출구 줄, 맨 아래에 패널을 여는 버튼과 `설정` 버튼이 더 온다.
 - `src/components/ComposeBox.tsx` — 편지와 게시글을 쓰는 여러 줄 칸(§글쓰기 칸). 쓰는 글을 들고 있다.
 - `src/components/Header.tsx` — 로고(`<h1>`, 대체 문구 `무한대전`), 지금 있는 방의 이름, `ConnectionStatus`, `설정` 버튼. 방이 없거나 가려졌으면 이름을 보이지 않는다. 좁은 화면에서는 방 이름과 `설정` 버튼을 뺀다.
 - `src/components/useOptionsButton.ts` — `설정` 버튼을 머리글과 패널 버튼 옆 가운데 어느 쪽에 그릴지 정하고, 폭이 바뀌면 초점을 새 자리의 버튼으로 옮긴다(§설정 버튼).
@@ -46,6 +46,7 @@
   - 보는 중이고 탭이 `대화`이면 모두 본 것이 된다. `전체` 탭으로 돌아온 것으로는 지우지 않는다. 로그의 상한에 밀려나도 `olderChat`에 있으면 `대화` 탭에서 읽을 수 있으므로 남기고, 거기서도 빠지면 뺀다. 로그가 새로 마운트되면 처음부터 세고, 그때 이미 있던 이야기는 세지 않는다.
   - 이야기 채널을 끈 동안에는 탭과 제목에 나타내지 않고 계속 센다. 다시 켜면 나타나고, `대화` 탭의 바닥에서 켜면 바로 본 것이 된다.
   - 문서가 가려진 뒤에 온 안 본 이야기의 수를 문서 제목 앞에 `(2) `처럼 붙인다. 100개부터는 `(99+) `다. 문서가 다시 보이거나 로그가 사라지면 원래 제목으로 되돌린다. 탭의 점은 위의 규칙대로 남는다.
+  - 안 본 이야기가 새로 더해지면 `onUnseenTell`을 한 번 부른다. 한 커밋에 여럿이 더해져도 한 번이다. 이야기 채널을 끈 동안에는 부르지 않고, 다시 켜도 지나간 이야기로 부르지 않는다. `GameScreen`이 이것을 이야기 소리에 잇는다(§이야기 소리).
 - `src/components/gameLogRows.ts` — 이벤트와 명령을 로그 항목(줄, 방 띠, 표, 명령 줄)으로 바꾸는 순수 함수 `gameLogItems(events, { tab, hidden, selfCharacterId }, commands, olderChat)`. 상한에 밀려난 대화 `olderChat`은 `대화` 탭에서만 앞에 잇고, 채널 표시와 본인이 보낸 줄의 규칙을 똑같이 건다. 줄이 `olderChat`으로 옮겨 가도 번호가 같아 다시 만들지 않는다. 방 띠와 표는 `events`만으로 정한다. 명령 줄, 클라이언트의 알림 줄, 처음 생긴 일의 안내 줄은 번호 순서로 끼우고 `전체` 탭에 둔다. 안내 줄은 종류마다 정한 탭에도 둔다. 채널 표시는 이 줄들을 거르지 않는다. 채널 표시(`filterEventStream`)로 먼저 거르고 고른 탭으로 다시 거른다. 방 띠의 규칙은 [`world-view.md`](world-view.md) §로그의 방 띠, 채널 표시의 규칙은 [`social-chat-ui.md`](social-chat-ui.md)가 기준이다.
 - `src/components/logTable.ts`·`LogTableView.tsx`·`OptionsLogTable.tsx`·`MailLogTable.tsx`·`LogTableParts.tsx` — 품목, 글 목록, 글, 설정, 편지의 표(§로그 안의 표). 첫째는 표에 적을 글을 정하는 순수 함수이고, 다음 셋은 그것을 그리고 누른 것을 알린다. 마지막은 함께 쓰는 틀과 버튼이다.
 - `src/components/GameLogRow.tsx` — 로그 한 줄. `<li data-event-type>` 안에 분류 이름 `<span>`과 문장 `<code>`를 둔다. 이벤트 타입은 화면에 쓰지 않고 `data-event-type`에만 있다. `describeEvent`가 `null`을 돌려준 이벤트(상태 동기화 전용이거나 표로 그리는 것)는 줄을 그리지 않는다. `seq`를 키로 쓰는 `React.memo` 줄이라 새 이벤트가 덧붙어도 이미 그린 줄의 문장을 다시 계산하지 않는다. `MULTILINE_EVENT_TYPES`의 줄은 `white-space: pre-wrap`으로 줄바꿈과 정렬 공백을 보존한다. `combat:attacked` 줄에만 `data-target-instance-id`를 단다. `chat:said` 줄의 문장은 `ChatSaidLine`이 화자 이름 `<bdi><strong data-testid="chat-speaker">`과 `: 본문` 텍스트 노드로 나눠 그린다(채널은 분류 이름이 전한다) — 본문 속 `[말] 나래:` 같은 머리말 흉내가 화자 요소로 보이지 않고, `<bdi>`가 이름 속 양방향 문자의 영향을 격리한다(#237). 조각 규칙은 `chatSaidParts.ts` 하나를 `describeChatSaid`와 함께 쓰므로 문장의 textContent는 `describeEvent` 문자열과 같다. 문장은 종류와 상관없이 줄이 바뀌면 둘째 줄부터 `2em` 안으로 들인다(`GameLog.module.css`의 `.text`, #459). 넓은 공백으로 줄을 넘긴 글이 다른 사람의 말처럼 보이지 않게 하는 것이고, 글자는 바꾸지 않는다. `CommandRow`, `NoticeRow`, `TipRow`의 문장도 같다. `MULTILINE_EVENT_TYPES`의 줄만 `.multiline`으로 들여쓰기를 없앤다.
@@ -64,7 +65,7 @@
 - `src/components/streamChannel.ts` — 이벤트를 채팅 채널 9개와 `game`으로 나누는 `streamChannelOf`, 본인 발화 판정 `isSelfAuthored`, 끈 채널을 거르는 `filterEventStream` 순수 함수([`social-chat-ui.md`](social-chat-ui.md) §채널 스트림 필터).
 - `src/components/channelFilterStorage.ts` — 끈 채널 목록을 `localStorage` 값으로 읽고 쓰는 `loadHiddenChannels`·`saveHiddenChannels`. 모든 실패를 삼키고 읽기 실패는 모두 켬으로 돌려준다.
 - `src/components/useChannelFilter.ts` — 끈 채널 집합과 `toggle`을 주는 상태 훅. 마운트할 때 한 번 읽고 토글마다 저장한다.
-- `src/components/browserStorage.ts` — 채널 표시, 글자 크기, 처음 들어온 사람의 안내, 처음 생긴 일의 안내가 함께 쓰는 `localStorage`. 접근이 막혔거나 없으면 `null`을 주고, 훅은 저장 없이 동작한다.
+- `src/components/browserStorage.ts` — 채널 표시, 글자 크기, 이야기 소리, 처음 들어온 사람의 안내, 처음 생긴 일의 안내가 함께 쓰는 `localStorage`. 접근이 막혔거나 없으면 `null`을 주고, 훅은 저장 없이 동작한다.
 - `src/components/FirstSteps.tsx` — 처음 들어온 사람에게 기본 명령을 보이는 안내(§처음 들어온 사람의 안내). 상자와 머리는 로그 안의 표의 것을 쓴다.
 - `src/components/firstStepsStorage.ts`·`useFirstSteps.ts` — 안내를 닫았다는 것을 저장하고 읽는 함수와, 그 상태와 `dismiss`를 주는 훅.
 - `src/components/firstTimeTips.ts` — 처음 생긴 일의 안내의 글과 함께 보일 탭(`TIPS`), 새로 온 이벤트에서 처음 생긴 일의 종류를 고르는 순수 함수 `newTipKinds`(§처음 생긴 일의 안내).
@@ -73,6 +74,9 @@
 - `src/components/textSizeStorage.ts` — 글자 크기의 종류(`TEXT_SIZES`)와, 고른 크기를 `localStorage` 값으로 읽고 쓰는 `loadTextSize`·`saveTextSize`(§글자 크기).
 - `src/components/useTextSize.ts` — 고른 크기와 `choose`를 주는 상태 훅. 크기를 `<html>`의 `data-text-size`에 단다.
 - `src/components/TextSizePicker.tsx` — `글자 크기` 라디오 묶음(`<fieldset>`) 순수 컴포넌트. 연결 상태와 무관하게 조작된다.
+- `src/components/tellSound.ts` — 이야기가 온 것을 알리는 짧은 두 음을 Web Audio로 만들고 내는 `createTellSound`(§이야기 소리). 5초 제한과 브라우저가 소리를 막았을 때의 처리를 맡는다.
+- `src/components/tellSoundStorage.ts`·`useTellSound.ts` — 이야기 소리를 켰는지 저장하고 읽는 함수와, 그 상태와 `choose`, `notify`를 주는 훅.
+- `src/components/TellSoundCheckbox.tsx` — `이야기가 오면 소리 내기` 체크박스 순수 컴포넌트. 연결 상태와 무관하게 조작된다.
 - `src/components/CommandInput.tsx` — 명령 입력 폼. 글은 `InputArea`가 `line`과 `onLineChange`로 준다. `focusRequest`가 바뀌면 입력란에 초점을 준다. 입력란 위의 `hint`는 연속 공백을 그대로 보이고, 넘치면 줄을 바꾼다. submit 시 주입된 `onSubmit` 콜백에 원문을 넘긴다. 방향키로 `history`에서 치던 글로 시작하는 이전 명령을 부르고 Esc로 비운다(§명령 줄과 이전 명령). `App`이 `interpretCommandLine`으로 해석해 아이템 명령·채팅·말하기(`chat:*`) 명령(`WsClient.send`)·로컬 거부(`WsClient.rejectLocally`, 오류 배너)·`debug:echo`(원문 `sendEcho`)로 나눈다([`items-equipment.md`](items-equipment.md) §텍스트 입력, #264). `saying`이 참이면 제출 버튼이 `보내기` 대신 `말하기`가 된다(§말하기로 나가는 줄). `disabled`가 참이면 제출 버튼을 비활성화하고 submit 핸들러도 송신하지 않는다(입력란은 유지). `GameScreen`은 전송 `status`가 `ready`가 아닐 때 `disabled`를 넘긴다([`session-entry.md`](session-entry.md)).
 - `src/components/SuggestionBar.tsx` — 입력줄 위의 버튼 줄(`role="group"`, 이름 `이어 쓸 말`). 맨 앞의 `도망`, 서랍을 여닫는 `주문` 버튼, 추천, 안내, 입력줄이 비었을 때의 `숨어`·`수련`·`잠력격발`을 그리고 누른 것을 콜백으로 알린다(§추천). 화면의 자리에 막 온 대상과 연타 중에 바뀐 대상의 주문 버튼에 떨어진 누름은 알리지 않는다. 콜백에는 누른 이벤트의 시각을 함께 넘긴다. `disabled`면 보내는 버튼만 비활성화한다.
 - `src/components/useOverflowFade.ts` — 추천 줄과 좁은 화면의 출구 줄(`ExitRow`)에서 가려진 버튼이 있는 쪽을 스크롤 칸의 `data-fade`(`start`, `end`, `both`)로 다는 훅(§추천의 버튼 줄의 동작). 흐리게 그리는 것은 두 줄의 CSS가 한다.
@@ -99,6 +103,7 @@
 - `e2e/firstSteps.spec.ts` — 처음 온 브라우저로 되돌려, 안내를 닫으면 새로 고친 뒤에도 나오지 않는지, 막 들어온 화면에서 안내가 다 보이는지(390×664, 390×844, 1440×900. 로그가 낮은 320×568은 아래쪽 끝만), 바닥을 따라가다 닫으면 바닥에 남는지, 올려 읽다가 닫으면 가려진 안내의 자리가 맨 위에 오거나 움직이지 않는지, 320px 폭에서 넘치거나 입력줄을 가리지 않는지, 320px 폭의 `더 크게`에서 넘치거나 닫는 버튼이 잘리지 않는지 본다. 가짜 서버를 쓴다.
 - `e2e/firstTimeTips.spec.ts` — 처음 생긴 일의 안내를 본 적이 없는 브라우저로 되돌려, 폭 320px의 `더 크게`에서 다섯 안내가 가로로 넘치지 않는지, 새로 고친 뒤 다시 나오지 않는지, 분류 이름과 문장의 색을 본다. 가짜 게임 서버를 쓴다.
 - `e2e/unseenTells.spec.ts` — 폭 320px, 390px, 1440px에서 안 본 이야기의 점이 생기기 전후로 탭과 탭 줄의 자리와 크기가 같은지, 320px에서 점과 `99+` 새 글 버튼이 함께 있어도 넘치지 않는지, 고대비 모드에서도 점이 보이는지, 문서 제목에 수가 붙고 되돌아오는지 본다. `전투` 탭에서 이야기를 받은 뒤 전투가 200건 넘게 와도 점이 남고 `대화` 탭에서 그 이야기를 읽을 수 있는지도 본다. 가짜 서버를 쓴다.
+- `e2e/tellSound.spec.ts` — 이야기 소리를 켜고 `전투` 탭에서 이야기를 받으면 음이 시작되는지, 끄면 시작되지 않는지, 폭 320px의 `더 크게`에서 체크박스가 가로로 넘치지 않는지 본다. 가짜 서버를 쓴다.
 - `e2e/sayLabel.spec.ts` — 폭 320px, 390px, 1440px의 `더 크게`에서 보내는 버튼이 `말하기`로 바뀌기 전후로 입력란과 버튼의 자리와 크기가 같은지, 버튼의 색이 맞는지, 끊긴 동안에는 말하기 줄이어도 똑같이 흐린지 본다. 가짜 서버를 쓴다.
 - `e2e/fakeGameServer.ts` — compose 스택 없이 도는 스펙들이 함께 쓰는 가짜 게임 서버. `serveGame(page, events, keep)`이 `page.routeWebSocket`으로 게임 소켓에 붙어 `system:hello`와 받은 이벤트를 차례로 보낸다. 클라이언트가 보낸 프레임 가운데 `keep`이 고른 것을 모으고, 이벤트를 더 보내는 `send`를 돌려준다.
 - `e2e/stackReset.ts` — `attack.spec.ts`와 `suggestions.spec.ts`가 `beforeAll`에서 부르는 출발 상태 초기화. compose 스택을 재생성하고 서버가 응답할 때까지 기다린다(§G4).
@@ -514,6 +519,18 @@ Vite 프록시(`vite.config.ts`)는 CSWSH를 브라우저 실제 Origin으로 �
 - 글자가 들어가지 않는 곳만 배치가 바뀐다. 새 글 버튼은 탭 아래로, 글쓰기 칸의 두 버튼은 안내 아래로 내려가고(빠듯한 화면에서는 안내를 감춘다. §글쓰기 칸), 패널을 여는 버튼은 줄을 나눈다. 글 목록의 제목 칸은 세 글자를 지킨다.
 - 오류 배너의 안내와 문구는 서로 다른 `<p>`지만 한 글처럼 이어 흐르고, `닫기`를 뺀 폭을 함께 쓴다. 낱말 가운데서는 줄을 바꾸지 않고, 문구 안의 줄바꿈은 그대로 보인다. 넓은 화면의 짧은 오류는 한 줄이다.
 
+### 이야기 소리
+
+`추가 입력`의 `이야기가 오면 소리 내기`를 켜면, 안 보는 사이에 나에게 온 이야기에 짧은 소리가 난다. 기본은 끔이다. 이 브라우저의 설정이라 서버로 보내지 않는다.
+
+- 안 본 이야기에 새로 더해질 때 난다. 보는 중에 온 이야기, 내가 보낸 이야기, 다른 채널의 말, 이야기 채널을 끈 동안 온 이야기, 로그가 마운트될 때 이미 있던 이야기에는 나지 않는다.
+- 마지막으로 낸 때부터 5초 안에 온 이야기에는 나지 않는다. 미뤄 두었다가 내지도 않는다.
+- 소리는 두 음이고 모두 0.3초다. 가장 큰 음량은 0.15다.
+- 켜면 어떤 소리인지 바로 한 번 들려준다. 이 소리는 5초 제한과 무관하다. 브라우저가 1초 안에 소리를 풀어 주지 않거나 그사이에 끄면 버린다.
+- 브라우저는 사람이 조작하기 전에는 소리를 막는다. 켜져 있는 동안 누름과 키마다 막혀 있는지 보고 풀어 달라고 한다. 막혀 있던 동안 온 이야기의 소리는 풀린 뒤에도 나지 않는다.
+- `AudioContext`는 켜진 상태에서 처음 필요할 때 하나만 만들어 계속 쓴다. 끈 뒤에도 닫지 않는다. API가 없거나 만들고 내는 중에 오류가 나면 조용히 넘어간다.
+- `localStorage`의 `muhan:tellSound:v1`에 `on`이나 `off`를 저장한다. 저장소를 못 쓰거나 모르는 값이면 끔으로 시작한다. 저장하지 못한 값은 새로 고칠 때까지만 남는다. 연결이 끊겨도 바꿀 수 있다.
+
 ### 글쓰기 칸
 
 편지와 게시글은 명령 입력란의 자리에 열리는 여러 줄 칸에서 쓴다. 모양의 기준은 [`DESIGN.md`](../../DESIGN.md)의 "글쓰기 칸"이고, 여닫는 상태는 [`mail.md`](mail.md) §composer 계약이 맡는다. 대장간, 직업전환, 투표, 패거리는 입력란에서 한 줄씩 받고 아래의 규칙이 걸리지 않는다.
@@ -758,7 +775,12 @@ e2e job 전체는 1분 39초~1분 52초, 같은 런의 `verify` job은 2분 3초
 | 안 본 것의 표시 대상: 나에게 온 이야기만 센다(#516) | [`social-chat-ui.md`](social-chat-ui.md)는 채널마다 나눈 버퍼와 숨긴 줄 개수를 두지 않는다. 모든 채널을 세면 늘 켜져 있어 알림이 되지 않는다 |
 | 안 본 이야기의 탭 표시: 수가 아니라 점을 둔다(#516) | 수를 적으면 탭이 넓어져 폭 320px에서 새 글 버튼의 자리가 없다. 수는 접근성 이름에 있다 |
 | 보는 중과 창의 초점: 초점은 보지 않는다(#516) | 창 두 개를 나란히 두고 게임을 보는 사람에게 점이 계속 켜진다 |
-| 안 본 이야기의 소리와 브라우저 알림: 두지 않는다(#516) | 허락을 받아야 하고 원하지 않는 사람이 많다. 필요하면 따로 정한다 |
+| 안 본 이야기의 알림 수단: 소리만 두고 브라우저 알림은 두지 않는다(#62) | 브라우저 알림은 따로 허락을 받아야 하고, 안드로이드는 서비스 워커가, 아이폰은 홈 화면에 추가한 앱이 필요하다 |
+| 이야기 소리의 기본: 끔(#62) | 원본에 없는 소리다. 원하는 사람만 켠다 |
+| 이야기 소리의 대상: 안 보는 사이에 나에게 온 이야기만(#62) | 점, 제목, 소리의 기준이 하나다. 잡담까지 울리면 알림이 되지 않는다 |
+| 잇따른 이야기의 소리: 5초에 한 번(#62) | 여러 번 이야기해 소리로 괴롭히는 것을 막는다 |
+| 이야기 소리의 출처: 코드로 만든다(#62) | 파일의 저작권과 내려받는 시간이 없다 |
+| 이야기 소리의 저장: 이 브라우저(#62) | 채널 표시와 글자 크기와 같다. 소리는 기기마다 다르게 두는 것이 맞다 |
 | 밀려난 대화의 자리: `events`에 섞지 않고 `olderChat`에 따로 둔다(#62) | 섞으면 번호가 크게 건너뛴 줄이 `전체` 탭의 맨 위에 남고, 방 띠와 표의 방 판정이 틀어진다 |
 | 밀려난 대화가 보이는 탭: `대화`만(#62) | `전체` 탭은 일이 일어난 순서를 보이는 곳이다. 대화만 남으면 앞뒤가 끊긴다 |
 | 밀려난 대화의 상한: 한 묶음으로 100건(#62) | `대화` 탭이 이벤트 300줄까지라 `전체` 탭과 비슷한 크기다 |

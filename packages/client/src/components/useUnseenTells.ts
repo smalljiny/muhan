@@ -1,9 +1,11 @@
-// 안 본 이야기를 세고 문서 제목에 적는다. 무엇을 세는지는 unseenTells가 정한다.
+// 안 본 이야기를 세고 문서 제목에 적고, 새로 더해질 때 부르는 쪽에 알린다. 무엇을 세는지는 unseenTells가 정한다.
 // - 판정은 커밋마다 layout effect에서 한다. 스크롤 칸은 그보다 먼저, 같은 커밋 안에서 바닥을 떠났는지를 알린다.
 //   그 값은 렌더한 상태에 아직 없으므로 ref로 읽는다. 의존성을 두면 ref의 변화를 놓치므로 두지 않는다.
 //   새로 온 기록만 보고, 안 본 것이 바뀔 때만 상태를 바꾸므로 로그를 다시 그리는 일은 드물다.
 // - 마운트할 때 로그에 있던 이야기는 세지 않는다.
 // - 제목에는 이번에 문서가 가려진 뒤에 온 것만 적는다.
+// - 알림은 한 커밋에 여럿이 더해져도 한 번이다. 이야기 채널을 끈 동안에는 세기만 하고 알리지 않으며, 다시 켜도 이미
+//   판정한 이야기라 알리지 않는다.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { RefObject } from 'react'
 
@@ -21,6 +23,8 @@ interface UnseenTellsInput {
   readonly hidden: ReadonlySet<ChatStreamChannel>
   /** 스크롤 칸이 마지막으로 알린 leftAt. 바뀌면 부르는 쪽이 다시 그려야 다시 판정한다. */
   readonly leftAtRef: RefObject<number | null>
+  /** 안 본 이야기가 새로 더해졌다. */
+  readonly onUnseenTell?: () => void
 }
 
 interface UnseenTells {
@@ -57,6 +61,7 @@ export function useUnseenTells({
   tab,
   hidden,
   leftAtRef,
+  onUnseenTell,
 }: UnseenTellsInput): number {
   const visible = useSyncExternalStore(subscribeVisibility, isDocumentVisible)
   const tellHidden = hidden.has('tell')
@@ -74,6 +79,8 @@ export function useUnseenTells({
     if (seqs !== unseen.seqs || hiddenAfter !== unseen.hiddenAfter) {
       setUnseen({ seqs, hiddenAfter })
     }
+    // 새로 더해진 것은 끝에 차례로 붙고, 그 앞의 것은 모두 judgedSeq까지다.
+    if (!tellHidden && (seqs.at(-1) ?? -1) > judgedSeq) onUnseenTell?.()
   })
 
   const { seqs, hiddenAfter } = unseen

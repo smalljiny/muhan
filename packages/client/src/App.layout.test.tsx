@@ -74,7 +74,7 @@ describe('App 게임 화면의 배치', () => {
     expect(self.getByRole('region', { name: '소지품' })).toBeInTheDocument()
   })
 
-  it('추가 입력은 처음에 접혀 있고 열면 채널 표시와 글자 크기만 나온다', async () => {
+  it('추가 입력은 처음에 접혀 있고 열면 채널 표시, 글자 크기, 이야기 소리만 나온다', async () => {
     const user = userEvent.setup()
     renderFull()
 
@@ -90,6 +90,7 @@ describe('App 게임 화면의 배치', () => {
     }
     expect(extra.getByRole('group', { name: '채널 표시' })).toBeVisible()
     expect(extra.getByRole('group', { name: '글자 크기' })).toBeVisible()
+    expect(extra.getByRole('checkbox', { name: '이야기가 오면 소리 내기' })).toBeVisible()
   })
 
   it('조작이 모두 남아 있다', () => {
@@ -119,7 +120,7 @@ describe('App 게임 화면의 배치', () => {
     expect(buttonNames(screen.getByRole('banner'))).toEqual(['설정'])
     expect(screen.getByRole('textbox', { name: '명령' })).toBeEnabled()
     expect(screen.getByRole('button', { name: '보내기' })).toBeEnabled()
-    expect(screen.getAllByRole('checkbox')).toHaveLength(11)
+    expect(screen.getAllByRole('checkbox')).toHaveLength(12)
   })
 
   it('끊기면 재연결이, 오류가 오면 닫기가 보인다', () => {
