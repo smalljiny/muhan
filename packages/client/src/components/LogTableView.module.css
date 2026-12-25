@@ -185,6 +185,14 @@
   word-break: keep-all;
 }
 
+/* 읽기만 하는 표의 목록 아래에 이어지는 글. */
+.footer {
+  padding: 8px 14px;
+  border-top: 1px solid var(--color-rule);
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

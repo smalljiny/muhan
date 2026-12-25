@@ -1,8 +1,9 @@
-// 로그에 표로 그리는 이벤트(품목·글 목록·글·편지·설정·그룹원)의 내용을 만드는 순수 함수. 그룹원의 내용은 peopleTable이 만든다.
+// 로그에 표로 그리는 이벤트(품목·글 목록·글·편지·설정·그룹원·패거리)의 내용을 만드는 순수 함수. 그룹원과 패거리의
+// 내용은 peopleTable이 만든다.
 // 표의 모양과 누르기는 그리는 쪽이 맡고, 여기서는 글과 칠 명령만 정한다.
 // - 수는 세 자리마다 쉼표를 넣는다. 글 번호와 도망수치는 명령에 치는 글이라 넣지 않는다.
 // - 빈 목록도 줄 없는 표로 만든다. 그때 한 줄 문구를 쓰는 일은 부르는 쪽이 가른다.
-import type { ServerEvent } from 'shared/protocol'
+import type { FamilyListingView, ServerEvent } from 'shared/protocol'
 
 import { replyCommandText, type ProductCall } from '../commandLine/commandText'
 import {
@@ -20,6 +21,14 @@ export type BoardArticleEvent = Extract<ServerEvent, { type: 'board:article' }>
 export type CharacterOptionsEvent = Extract<ServerEvent, { type: 'character:options' }>
 export type MailLettersEvent = Extract<ServerEvent, { type: 'mail:letters' }>
 export type GroupMembersEvent = Extract<ServerEvent, { type: 'group:members' }>
+export type FamilyListingEvent = Extract<ServerEvent, { type: 'family:listing' }>
+/** 표로 그리는 패거리 목록. 한 사람의 소속(whois)은 글이다. */
+export interface FamilyTableListingEvent extends FamilyListingEvent {
+  readonly view: Exclude<FamilyListingView, { kind: 'whois' }>
+}
+export type FamilyJoinEvent = Extract<ServerEvent, { type: 'family:composing'; step: 'join' }>
+/** 읽기만 하는 표로 그리는 이벤트. */
+export type PeopleTableEvent = GroupMembersEvent | FamilyTableListingEvent | FamilyJoinEvent
 /** 로그에 표로 그리는 이벤트. */
 export type LogTableEvent =
   | ShopListEvent
@@ -27,7 +36,7 @@ export type LogTableEvent =
   | BoardArticleEvent
   | MailLettersEvent
   | CharacterOptionsEvent
-  | GroupMembersEvent
+  | PeopleTableEvent
 
 type BoardEntry = BoardListingEvent['entries'][number]
 

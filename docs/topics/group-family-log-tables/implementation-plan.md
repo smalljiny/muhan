@@ -61,25 +61,26 @@ P-T 밖의 단언이 깨지거나, 이 계획에 없는 제품 코드를 고쳐�
 
 ## Story List
 
-### [ ] Story 1: 그룹원 목록을 표로 보인다
+### [x] Story 1: 그룹원 목록을 표로 보인다
 
 - **Type**: tdd
 - **Goal**: 스펙 §3.1의 `group:members`와 §3.2의 모양을 넣는다(G1).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for the group member table
-  - [ ] T1.2 — Add a read-only table to the log tables
-  - [ ] T1.3 — Draw the group member list with it
-  - [ ] T1.4 — Remove the padded text that is no longer used
+  - [x] T1.1 — Write failing tests for the group member table
+  - [x] T1.2 — Add a read-only table to the log tables
+  - [x] T1.3 — Draw the group member list with it
+  - [x] T1.4 — Remove the padded text that is no longer used
 - **Completion Criteria**:
-  - [ ] P-V 여섯 명령이 모두 exit 0
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 대장이 첫 줄이고 `대장`이 붙으며, 나머지는 받은 순서이고, 머리의 수가 대장을 포함한다는 단언이 있다
-  - [ ] 네 자리 이상의 체력에 쉼표가 들어간다는 단언이 있다
-  - [ ] 투명인 사람은 `이름(*)님`, 가려진 사람은 `누군가`로 나온다는 단언이 있다
-  - [ ] 표 안에 버튼이 없고, 방을 옮긴 뒤에도 흐려지지 않는다는 단언이 있다
-  - [ ] 분류와 보이는 탭이 전과 같고 표 하나를 새 글 하나로 센다는 단언이 있다
-  - [ ] T1.4로 지운 문구와 도우미를 가리키는 코드가 `packages`에 없다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 여섯 명령이 모두 exit 0
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 대장이 첫 줄이고 `대장`이 붙으며, 나머지는 받은 순서이고, 머리의 수가 대장을 포함한다는 단언이 있다
+  - [x] 네 자리 이상의 체력에 쉼표가 들어간다는 단언이 있다
+  - [x] 투명인 사람은 `이름(*)님`, 가려진 사람은 `누군가`로 나온다는 단언이 있다
+  - [x] 표 안에 버튼이 없고, 방을 옮긴 뒤에도 흐려지지 않는다는 단언이 있다
+  - [x] 분류와 보이는 탭이 전과 같고 표 하나를 새 글 하나로 센다는 단언이 있다
+  - [x] T1.4로 지운 문구와 도우미를 가리키는 코드가 `packages`에 없다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 64327f961f29758b736cfb4bb63524fcc7f59305
 - **Commit**: `feat(client): 그룹원 목록을 로그의 표로 보인다`
   ```
   Refs #62

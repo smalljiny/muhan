@@ -159,10 +159,6 @@ export const FAMILY_TEXT = {
   whoApplicantHeader: (f: string) => `당신은 [${f}] 패거리에 가입을 신청중입니다.`,
   // command11.c:823 (W4) — 뒤에 빈 줄이 온다
   whoMemberHeader: (f: string) => `당신은 [${f}] 패거리에 소속되어 있습니다.`,
-  // command11.c:831 (W5) — 이름 `%-14s` 앞
-  whoMemberPrefix: '   ',
-  // command11.c:835 (W5) — 이름 `%-14s` 앞
-  whoApplicantPrefix: '(-)',
   // command11.c:843 (W5)
   whoTotal: (count: number) => `총 ${count}명의 패거리원들이 이용중입니다.`,
 
