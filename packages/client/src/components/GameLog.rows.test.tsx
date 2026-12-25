@@ -242,8 +242,14 @@ describe('GameLog rendering', () => {
 })
 
 describe('GameLog 분류 이름과 문장', () => {
-  // 방은 띠, 품목과 글, 편지는 표라서 분류 이름이 없다.
-  const TABLE_TYPES = ['shop:list', 'board:article', 'mail:letters', 'character:options'] as const
+  // 방은 띠, 품목과 글, 편지, 그룹원 목록은 표라서 분류 이름이 없다.
+  const TABLE_TYPES = [
+    'shop:list',
+    'board:article',
+    'mail:letters',
+    'character:options',
+    'group:members',
+  ] as const
   const LINE_TYPES = SERVER_EVENT_TYPES.filter(
     (type) => type !== 'world:room' && !TABLE_TYPES.some((table) => table === type),
   )

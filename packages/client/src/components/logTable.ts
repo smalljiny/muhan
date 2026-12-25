@@ -1,8 +1,9 @@
-// 로그에 표로 그리는 이벤트(품목·글 목록·글·편지·설정)의 내용을 만드는 순수 함수.
+// 로그에 표로 그리는 이벤트(품목·글 목록·글·편지·설정·그룹원·패거리)의 내용을 만드는 순수 함수. 그룹원과 패거리의
+// 내용은 peopleTable이 만든다.
 // 표의 모양과 누르기는 그리는 쪽이 맡고, 여기서는 글과 칠 명령만 정한다.
 // - 수는 세 자리마다 쉼표를 넣는다. 글 번호와 도망수치는 명령에 치는 글이라 넣지 않는다.
 // - 빈 목록도 줄 없는 표로 만든다. 그때 한 줄 문구를 쓰는 일은 부르는 쪽이 가른다.
-import type { ServerEvent } from 'shared/protocol'
+import type { FamilyListingView, ServerEvent } from 'shared/protocol'
 
 import { replyCommandText, type ProductCall } from '../commandLine/commandText'
 import {
@@ -19,9 +20,23 @@ export type BoardListingEvent = Extract<ServerEvent, { type: 'board:listing' }>
 export type BoardArticleEvent = Extract<ServerEvent, { type: 'board:article' }>
 export type CharacterOptionsEvent = Extract<ServerEvent, { type: 'character:options' }>
 export type MailLettersEvent = Extract<ServerEvent, { type: 'mail:letters' }>
+export type GroupMembersEvent = Extract<ServerEvent, { type: 'group:members' }>
+export type FamilyListingEvent = Extract<ServerEvent, { type: 'family:listing' }>
+/** 표로 그리는 패거리 목록. 한 사람의 소속(whois)은 글이다. */
+export interface FamilyTableListingEvent extends FamilyListingEvent {
+  readonly view: Exclude<FamilyListingView, { kind: 'whois' }>
+}
+export type FamilyJoinEvent = Extract<ServerEvent, { type: 'family:composing'; step: 'join' }>
+/** 읽기만 하는 표로 그리는 이벤트. */
+export type PeopleTableEvent = GroupMembersEvent | FamilyTableListingEvent | FamilyJoinEvent
 /** 로그에 표로 그리는 이벤트. */
 export type LogTableEvent =
-  ShopListEvent | BoardListingEvent | BoardArticleEvent | MailLettersEvent | CharacterOptionsEvent
+  | ShopListEvent
+  | BoardListingEvent
+  | BoardArticleEvent
+  | MailLettersEvent
+  | CharacterOptionsEvent
+  | PeopleTableEvent
 
 type BoardEntry = BoardListingEvent['entries'][number]
 
@@ -114,6 +129,9 @@ const OPTION_TEXT: Readonly<
 /** 천 단위 쉼표. 브라우저 언어와 무관하게 같은 모양으로 쓴다. */
 const NUMBER = new Intl.NumberFormat('ko-KR')
 
+/** 세 자리마다 쉼표를 넣은 수. */
+export const numberText = (value: number): string => NUMBER.format(value)
+
 const twoDigits = (value: number): string => String(value).padStart(2, '0')
 
 /** 오래 남는 글이라 해까지 적는다. */
@@ -132,10 +150,10 @@ const readCommand = (number: number): string => `${number} 읽어`
 const isDeleted = (entry: Pick<BoardEntry, 'readnum'>): boolean => entry.readnum < 0
 
 const readCountText = (entry: Pick<BoardEntry, 'readnum'>): string =>
-  isDeleted(entry) ? '삭제됨' : `조회 ${NUMBER.format(entry.readnum)}`
+  isDeleted(entry) ? '삭제됨' : `조회 ${numberText(entry.readnum)}`
 
 const lineCountText = (entry: Pick<BoardEntry, 'lineCount'>): string =>
-  `${NUMBER.format(entry.lineCount)}줄`
+  `${numberText(entry.lineCount)}줄`
 
 /** 번호와 제목. 제목이 비면 번호만 쓴다. */
 const numberedTitle = ({ number, title }: Pick<BoardEntry, 'number' | 'title'>): string =>
@@ -145,10 +163,10 @@ const numberedTitle = ({ number, title }: Pick<BoardEntry, 'number' | 'title'>):
 export function shopTable(event: ShopListEvent, gold: number | null): ShopTable {
   return {
     title: '상품들',
-    note: gold === null ? null : `가진 돈 ${NUMBER.format(gold)}냥`,
+    note: gold === null ? null : `가진 돈 ${numberText(gold)}냥`,
     rows: event.items.map(({ name, price }) => ({
       name,
-      price: `${NUMBER.format(price)}냥`,
+      price: `${numberText(price)}냥`,
       affordable: gold === null || price <= gold,
     })),
   }
@@ -173,7 +191,7 @@ function boardListingRow(entry: BoardEntry): BoardListingRow {
 export function boardListingTable(event: BoardListingEvent): BoardListingTable {
   return {
     title: '게시판',
-    note: `글 ${NUMBER.format(event.entries.length)}개`,
+    note: `글 ${numberText(event.entries.length)}개`,
     rows: event.entries.map(boardListingRow),
     actions: ['써'],
   }

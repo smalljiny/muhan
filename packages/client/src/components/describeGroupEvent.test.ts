@@ -1,16 +1,12 @@
-import {
-  GROUP_TEXT,
-  type GroupNotice,
-  type ServerEvent,
-  type GroupMemberView,
-} from 'shared/protocol'
+import { GROUP_TEXT, type GroupNotice, type ServerEvent } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'
 
+import { SERVER_EVENT_SAMPLES } from '../test/serverEventSamples.testutil'
 import { describeEvent } from './describeEvent'
 import { describeGroupEvent } from './describeGroupEvent'
 
 // 추종·그룹 이벤트 문구(follow-group-commands 스펙 §3.9). 이름을 `%M`으로 찍는 문구에는 `이름님`·`누군가`를,
-// `%s`로 찍는 문구에는 이름만 넣는다. 목록 줄은 command4.c:846-855의 형식을 리터럴로 대조한다.
+// `%s`로 찍는 문구에는 이름만 넣는다. 그룹원 목록의 글은 peopleTable.test.ts가 본다.
 
 type Row = [label: string, event: ServerEvent, expected: string]
 
@@ -89,14 +85,6 @@ const NOTICE_ROWS: readonly [notice: GroupNotice, expected: string][] = [
   [{ kind: 'refusing', name: '철수', leader: true }, GROUP_TEXT.refusingLeader('철수')],
 ]
 
-const LEADER = { name: '철수', invisible: false, hp: 100, mp: 50 }
-
-/** 대장 LEADER 아래 그룹원 한 명을 둔 목록의 그룹원 줄. */
-function memberLine(member: GroupMemberView) {
-  const event: ServerEvent = { type: 'group:members', leader: LEADER, members: [member] }
-  return describeGroupEvent(event)?.split('\n')[2]
-}
-
 describe('describeGroupEvent', () => {
   it.each(ROWS)('%s', (_label, event, expected) => {
     expect(describeGroupEvent(event)).toBe(expected)
@@ -106,45 +94,8 @@ describe('describeGroupEvent', () => {
     expect(describeGroupEvent({ type: 'group:notice', notice })).toBe(expected)
   })
 
-  it('그룹 목록은 머리 줄·대장 줄·그룹원 줄을 받은 순서대로 잇는다', () => {
-    const event: ServerEvent = {
-      type: 'group:members',
-      leader: LEADER,
-      members: [
-        { name: '영희', invisible: true, hp: 7, mp: 0 },
-        { name: 'Bob', invisible: false, hp: 1234, mp: 999 },
-      ],
-    }
-    expect(describeGroupEvent(event)).toBe(
-      [
-        '그룹원:',
-        '          철수님  체력: 100 도력:  50 (대장)',
-        '       영희(*)님  체력:   7 도력:   0',
-        '           Bob님  체력:1234 도력: 999',
-      ].join('\n'),
-    )
-  })
-
-  it.each([
-    ['가려진 그룹원', { ...LEADER, name: null }, '          누군가  체력: 100 도력:  50'],
-    [
-      '가려졌으면 투명 표시도 없다',
-      { ...LEADER, name: null, invisible: true },
-      '          누군가  체력: 100 도력:  50',
-    ],
-    ['딱 14바이트', { ...LEADER, name: '가나다라마바' }, '  가나다라마바님  체력: 100 도력:  50'],
-    [
-      '14바이트를 넘어도 자르지 않는다',
-      { ...LEADER, name: '가나다라마바사' },
-      '  가나다라마바사님  체력: 100 도력:  50',
-    ],
-    [
-      '네 자리를 넘는 수도 자르지 않는다',
-      { ...LEADER, hp: 12345, mp: 23456 },
-      '          철수님  체력:12345 도력:23456',
-    ],
-  ])('목록 줄: %s', (_label, member, expected) => {
-    expect(memberLine(member)).toBe(expected)
+  it('그룹원 목록은 표로 그리므로 줄이 없다', () => {
+    expect(describeGroupEvent(SERVER_EVENT_SAMPLES['group:members'])).toBeNull()
   })
 
   it('다른 이벤트는 undefined다', () => {

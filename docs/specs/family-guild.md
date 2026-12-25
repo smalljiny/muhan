@@ -30,6 +30,7 @@
 | 입력란 해석 `interpretFamilyCommand`·`interpretFamilySay`·`FAMILY_LOCAL_REJECT` | `packages/client/src/commandLine/interpretFamilyCommand.ts` |
 | 대화 단계 `familyComposerBranch`, 공지 쓰기 단계 `familyNewsStep` | `packages/client/src/commandLine/composerFamily.ts`·`composerFamilyNews.ts` |
 | 표시 문구 `describeFamilyEvent` | `packages/client/src/components/describeFamilyEvent.ts` |
+| 목록의 표 `peopleTable`·`PeopleLogTable` | `packages/client/src/components/peopleTable.ts`·`PeopleLogTable.tsx` |
 
 운영자가 `ops:family`로 패거리를 만들고 두목을 정한다. 플레이어는 가입을 신청하고, 두목이 접속해 있는 신청자를 허가하면 패거리원이 된다. 게임 안에는 패거리를 만들거나 두목을 바꾸는 명령이 없다(원본도 같다).
 
@@ -43,7 +44,7 @@
 |---|---|---|---|
 | J1 | :505-509 | 이미 패거리원 | 당신은 이미 패거리에 가입이 되어있습니다. |
 | J2 | :511-515 | 이미 신청자 | 당신은 이미 가입신청을 해두고 있습니다. |
-| J3 | :536-544 | 목록과 질문 | `다음과 같은 패거리가 있습니다.`와 이름·두목 표(각 `%-20s`), `당신은 어떤 패거리에 가입을 원하십니까? ` / `패거리의 이름을 입력해 주십시요.  ` |
+| J3 | :536-544 | 목록과 질문 | 이름·두목 표, `당신은 어떤 패거리에 가입을 원하십니까? ` / `패거리의 이름을 입력해 주십시요.  ` |
 | J4 | :546-551 | 해체한 패거리 | 해체된 패거리입니다. |
 | J5 | :552-557 | 두목이 접속해 있지 않음(가시성은 보지 않는다) | 패거리의 두목인 `<두목>`님이 현재 이용중이 아닙니다. |
 | J6 | :559-561 | 확인 질문 | `<패거리>`에 가입을 하시겠습니까? (예/아니오) |
@@ -95,12 +96,12 @@
 | W1 | 본인이 실명(맨 먼저) | 당신은 눈이 멀어 있습니다! |
 | W2 | 인자가 정확히 하나면 그 사람 | 보이지 않으면 `현재 이용중이 아닙니다.`, 소속이 없으면 `<이름>님은 어떤 패거리에도 소속되어 있지 않습니다.`, 신청 중이면 `<이름>님은 [<패거리>] 패거리에 가입을 신청중입니다.`, 패거리원이면 `<이름>님은 [<패거리>] 패거리에 속해있습니다.` |
 | W3 | 본인 소속·신청 없음 | 당신은 어떤 패거리에도 소속되어 있지 않습니다. |
-| W4·W5 | 같은 패거리의 접속자 | 머리줄, 세 명마다 줄바꿈한 이름(`%-14s`, 신청자는 앞에 `(-)`), `총 <n>명의 패거리원들이 이용중입니다.` 투명한 사람도 나오고 연결이 끊긴 사람은 뺀다 |
+| W4·W5 | 같은 패거리의 접속자 | 머리줄이 제목인 표. 줄은 이름과, 신청자면 `신청중`이다. 투명한 사람도 나오고 연결이 끊긴 사람은 뺀다 |
 | M1 | 패거리원이 아님(신청자 포함) | 당신은 패거리에 가입되어 있지 않습니다. |
-| M2 | 명부 전체 | 가입 순서, 접속하지 않은 사람 포함. `[<직업 앞 4바이트>]  <이름 %-15s>`, 세 명마다 줄바꿈, `총 <n>명의 사람들이 가입되어 있습니다.` |
-| F1 | 모든패거리 — 자격을 보지 않는다 | 이름·두목 표(각 `%-14s`). 해체한 패거리는 두목 칸이 `*해체*`이고 개수에도 들어간다 |
+| M2 | 명부 전체 | 머리줄이 제목인 표. 줄은 이름과 직업이다. 가입 순서, 접속하지 않은 사람 포함 |
+| F1 | 모든패거리 — 자격을 보지 않는다 | 이름·두목 표. 해체한 패거리는 두목 칸이 `*해체*`이고 개수에도 들어간다 |
 
-폭은 모두 EUC-KR 바이트로 잰다. 한글이 자르는 자리에 걸리면 그 글자를 통째로 빼고 공백으로 채운다.
+J3, W4·W5, M2, F1의 목록은 클라이언트가 로그 안의 표로 그린다. 원본처럼 공백으로 칸을 맞추지 않고 직업도 네 바이트로 자르지 않는다. 표의 제목과 칸은 [`transport-shell.md`](transport-shell.md#로그-안의-표)에 있다. 목록이 비면 표 대신 원문의 머리와 합계를 글로 보이고, 가입이면 합계 대신 질문 두 줄이 온다. 이때 열 머리의 폭은 EUC-KR 바이트로 잰다.
 
 ### 패거리말 — `family_talk`(command11.c:729-771)
 
@@ -340,6 +341,7 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 
 | 차이 | 원본 | 포트 |
 |---|---|---|
+| 목록의 모양 | 공백으로 칸을 맞춘 글. 직업은 네 바이트까지 | 로그 안의 표. 직업을 자르지 않는다 |
 | 소속 저장 | 캐릭터 플래그와 명부 파일 | 소속 문서가 기준이고 캐릭터 `family`는 거울 |
 | 접속하지 않은 사람의 추방 | 플레이어 파일을 읽고 고쳐 저장 | 소속 행만 지운다. 거울은 다음 접속 때 꺼진다 |
 | 해체·두목 교체 반영 | 재부팅이나 재접속 | 해체는 60초 주기의 점검, 다음 패거리 명령, 접속 가운데 먼저 오는 때. 새 두목의 거울은 다음 패거리 명령이나 접속 |
@@ -505,4 +507,4 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 - 실 Mongo 경쟁과 실소켓: `ws/familyLane.integration.test.ts`·`familyLiveWorld.integration.test.ts`·`familyExpelLiveWorld.integration.test.ts`·`familyTalkNewsLiveWorld.integration.test.ts`
 - 운영 CLI: `ops/familyCli.test.ts`·`familyCli.create.test.ts`·`familyCli.reuse.test.ts`(5분 대기)·`familyCli.order.test.ts`(확인 순서·인덱스·연결 닫기)·`familyCli.names.test.ts`(이름을 찍는 모든 자리)·`opsNames.test.ts`(숨은 문자)·`opsOutput.test.ts`
 - 와이어: `protocol/familyText.test.ts`·`familyCommands.test.ts`·`familyEvents.test.ts`·`familyWire.test.ts`·`familyTalkNews.test.ts`·`chatNotice.family.test.ts`
-- 클라이언트: `interpretFamilyCommand.test.ts`·`.property.test.ts`, `interpretFamilyTalkNews.test.ts`·`.property.test.ts`, `composerFamily.test.ts`·`composerFamilyNews.test.ts`, `describeFamilyEvent.test.ts`·`describeFamilyEvent.news.test.ts`, `streamChannel.family.test.ts`, `describeSocialEvent.family.test.ts`, `describeWhoEvent.family.test.ts`, `GameLog.family.test.tsx`, `e2e/family.spec.ts`
+- 클라이언트: `interpretFamilyCommand.test.ts`·`.property.test.ts`, `interpretFamilyTalkNews.test.ts`·`.property.test.ts`, `composerFamily.test.ts`·`composerFamilyNews.test.ts`, `describeFamilyEvent.test.ts`·`describeFamilyEvent.news.test.ts`, `streamChannel.family.test.ts`, `describeSocialEvent.family.test.ts`, `describeWhoEvent.family.test.ts`, `peopleTable.test.ts`, `GameLog.family.test.tsx`, `e2e/family.spec.ts`, `e2e/peopleTables.spec.ts`

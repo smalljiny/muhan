@@ -24,8 +24,6 @@ const FIXED: readonly [source: string, key: string, actual: string, expected: st
     '그 사람은 당신을 따라다니고 있지 않습니다.',
   ],
   ['command4.c:841', 'groupNone', GROUP_TEXT.groupNone, '당신은 그룹에 속해 있지 않습니다.'],
-  ['command4.c:846', 'groupHeader', GROUP_TEXT.groupHeader, '그룹원:'],
-  ['command4.c:847', 'groupLeaderTag', GROUP_TEXT.groupLeaderTag, '(대장)'],
   ['command10.c:267', 'gtalkNone', GROUP_TEXT.gtalkNone, '당신은 그룹에 속해있지 않습니다.'],
   ['command10.c:274', 'gtalkEmpty', GROUP_TEXT.gtalkEmpty, '그룹원들에게 무슨말을 하시려구요?'],
   ['command10.c:278', 'gtalkSilenced', GROUP_TEXT.gtalkSilenced, '입이 막혀 말이 나오질 않습니다.'],

@@ -44,10 +44,6 @@ export const GROUP_TEXT = {
   expelled: (m: string) => `${withJosa(m, '이/가')} 당신이 못따라 오도록 하였습니다.`,
   // command4.c:841 (:862 같은 문구)
   groupNone: '당신은 그룹에 속해 있지 않습니다.',
-  // command4.c:846
-  groupHeader: '그룹원:',
-  // command4.c:847
-  groupLeaderTag: '(대장)',
   // command10.c:267 (:299 같은 문구)
   gtalkNone: '당신은 그룹에 속해있지 않습니다.',
   // command10.c:274

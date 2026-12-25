@@ -60,8 +60,8 @@
 | # | 줄 | 판정·동작 | 문구 |
 |---|---|---|---|
 | R1 | :833-843 | 그룹 없음 | `groupNone` |
-| R2 | :846-849 | 머리 줄과 대장 줄 | `groupHeader`, `groupLeaderTag` |
-| R3 | :851-858 | DM 투명(PDMINV)이 아닌 그룹원마다 한 줄 | — |
+| R2 | :846-849 | 머리 줄과 대장 줄 | (표, §표시) |
+| R3 | :851-858 | DM 투명(PDMINV)이 아닌 그룹원마다 한 줄 | (표, §표시) |
 | R4 | :860-863 | 보일 그룹원이 없음 | `groupNone` |
 
 방이 달라도 모두 나온다. 투명한 사람은 관찰자의 감지와 무관하게 `이름(*)님`으로 보인다.
@@ -193,7 +193,6 @@ group:notice   { notice: { kind, … } }                           // 본인 명
 | `expelledFollower(m)` | 당신은 ${m}이/가 당신을 못따라 오도록 하였습니다. | :799 |
 | `expelled(m)` | ${m}이/가 당신이 못따라 오도록 하였습니다. | :801 |
 | `groupNone` | 당신은 그룹에 속해 있지 않습니다. | :841·:862 |
-| `groupHeader`·`groupLeaderTag` | 그룹원: · (대장) | :846·:847 |
 | `gtalkNone` | 당신은 그룹에 속해있지 않습니다. | command10.c:267·:299 |
 | `gtalkEmpty` | 그룹원들에게 무슨말을 하시려구요? | :274 |
 | `gtalkSilenced` | 입이 막혀 말이 나오질 않습니다. | :278 |
@@ -223,13 +222,14 @@ group:notice   { notice: { kind, … } }                           // 본인 명
 ## 표시
 
 - `group:followed`에서 대장을 바꾸면 `stoppedFollowing`과 `nowFollowing`을 줄을 나눠 그린다.
-- `group:members`는 머리 줄, 대장 줄, 그룹원 줄 순서다. 한 줄은 `"  "` + 14바이트(EUC-KR) 오른쪽 맞춤 이름 + `"  체력:"` + 4칸 + `" 도력:"` + 4칸이고 대장 줄에 `(대장)`이 붙는다. 14바이트를 넘는 이름은 자르지 않는다.
-- 두 이벤트는 `GameLogRow.tsx`의 `MULTILINE_EVENT_TYPES`에 있어 줄바꿈과 맞춤 공백을 보존한다.
+  `GameLogRow.tsx`의 `MULTILINE_EVENT_TYPES`에 있어 줄바꿈을 보존한다.
+- `group:members`는 문구 없이 로그 안의 표로 그린다. 제목은 `그룹`, 덧붙이는 말은 대장을 포함한 `N명`이고, 줄마다 이름, 대장이면 `대장`, `체력 N`, `도력 N`을 둔다. 대장이 첫 줄이다. 대장이 늘 있어 빈 목록이 없다. 규칙은 [`transport-shell.md`](transport-shell.md#로그-안의-표)에 있다.
 
 ## 원본과의 알려진 차이
 
 | 차이 | 원본 | 포트 |
 |---|---|---|
+| 그룹원 목록의 모양 | `그룹원:` 머리와 공백으로 칸을 맞춘 줄 | 로그 안의 표 |
 | 그룹말 듣기 거부 | 중괄호가 빠져 거부한 사람도 받고, 화자는 거부 문구도 받는다 | 거부한 사람은 받지 않고 화자만 거부 문구를 받는다(D9) |
 | PDMINV 그룹원뿐인 그룹의 그룹말 | 전달한 뒤 거부 문구 | 전달하지 않고 거부한다(D9) |
 | 화자 자기 가림 | 투명하고 감지가 없으면 자기 말이 `누군가`로 보인다 | 본인은 가리지 않는다 |
@@ -290,4 +290,4 @@ group:notice   { notice: { kind, … } }                           // 본인 명
 - 조립·종료: `ws/groupDeps.test.ts`·`router.group.test.ts`·`followGroupWiring.test.ts`
 - 귀환: `world/recall.group.test.ts`·`ws/recall.group.test.ts`
 - 실소켓 통합: `ws/followGroupLiveWorld.integration.test.ts`, `ws/followMovementLiveWorld.integration.test.ts`(사슬·순환·레벨 거부·끊김과 재접속)
-- 와이어·클라이언트: `protocol/groupCommands.test.ts`·`groupEvents.test.ts`·`groupWire.test.ts`·`groupText.test.ts`, `interpretGroupCommand.test.ts`·`.property.test.ts`, `describeGroupEvent.test.ts`, `streamChannel.group.test.ts`, `GameLog.group.test.tsx`
+- 와이어·클라이언트: `protocol/groupCommands.test.ts`·`groupEvents.test.ts`·`groupWire.test.ts`·`groupText.test.ts`, `interpretGroupCommand.test.ts`·`.property.test.ts`, `describeGroupEvent.test.ts`, `peopleTable.test.ts`, `streamChannel.group.test.ts`, `GameLog.group.test.tsx`, `e2e/peopleTables.spec.ts`
