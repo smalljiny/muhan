@@ -157,5 +157,9 @@
  * 88 — board-post-permanent-delete: 이벤트 board:deleted에서 필수 키 restored를 뺀다(지운 글을 되살리지 않는다). 구버전은
  * 키가 없어서, 새 버전은 strict라 모르는 키여서 서로의 프레임을 거부한다. 병합 직전 develop 값(87) + 1이며, 앞서면
  * develop + 1로 다시 매긴다.
+ *
+ * 89 — family-war: 명령 family:war, chat:notice의 kind warDeclared·warCancelled·warAccepted·warLost, info:result
+ * {action:'who'}의 선택 키 war. 판별 union variant와 strict 새 키 추가로 구버전이 거부한다. 병합 직전 develop 값(88) +
+ * 1이며, 앞서면 develop + 1로 다시 매긴다.
  */
-export const PROTOCOL_VERSION = 88
+export const PROTOCOL_VERSION = 89

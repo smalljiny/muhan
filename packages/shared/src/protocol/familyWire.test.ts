@@ -26,6 +26,7 @@ const COMMANDS = [
   { type: 'family:say', text: '' },
   { type: 'family:news', action: 'read' },
   { type: 'family:newsWrite', lines: ['모여라'] },
+  { type: 'family:war', target: '' },
 ]
 
 const EVENTS = [

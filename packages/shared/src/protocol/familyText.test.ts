@@ -75,6 +75,13 @@ const FIXED: readonly [source: string, key: TextKey, expected: string][] = [
   ['// post.c:343', 'newsNone', '패거리의 공지사항이 없습니다.'],
   ['// post.c:364', 'newsWritten', '공지를 남겼습니다.'],
   ['// post.c:371', 'newsHeader', '                      === 패거리 공지 ==='],
+  ['// special1.c:193', 'warNotBoss', '당신은 선전 포고할 권리가 없습니다.'],
+  ['// special1.c:197', 'warNoTarget', '어느 패거리와 전쟁을 하시려고요?'],
+  ['// special1.c:213', 'warNoSuchFamily', '그런 패거리는 없습니다.'],
+  ['// special1.c:217', 'warSelf', '자기 자신들과 싸우시려고요?'],
+  ['// special1.c:253', 'warOngoing', '벌써 전쟁중입니다.'],
+  ['// special1.c:236', 'warOtherApplied', '다른 패거리에서 전쟁을 신청해두고 있습니다.'],
+  ['// special1.c:247', 'warOthersPreparing', '다른 패거리에서 먼저 전쟁을 준비중입니다.'],
   ['포트 문구(D7)', 'approveTargetGoldFull', '그 사람은 더 이상 돈을 받을 수 없습니다.'],
   ['포트 문구(D6)', 'newsFull', '패거리 공지가 가득 찼습니다. 두목이 지워야 더 쓸 수 있습니다.'],
   ['포트 문구(D6)', 'newsTooLong', '공지가 너무 깁니다. 줄 처음에 [.]을 치면 남깁니다.'],
@@ -190,6 +197,48 @@ const FORMATTED: readonly [source: string, key: TextKey, actual: string, expecte
     '총 3 개의 패거리가 활동중에 있습니다.',
   ],
   ['// command11.c:764', 'said', FAMILY_TEXT.said('가람', '안녕'), '가람>>> 안녕'],
+  [
+    '// special1.c:205',
+    'warBossOffline',
+    FAMILY_TEXT.warBossOffline('가람'),
+    '상대편의 두목인 가람님이 이용중이 아닙니다.',
+  ],
+  [
+    '// special1.c:223',
+    'warDeclaredNotice',
+    FAMILY_TEXT.warDeclaredNotice('사악파', '낭인'),
+    '### 사악파 패거리가 낭인에게 선전포고를 합니다.',
+  ],
+  [
+    '// special1.c:230',
+    'warCancelledNotice',
+    FAMILY_TEXT.warCancelledNotice('사악파'),
+    '### 사악파 패거리에서 선전포고를 취소합니다.',
+  ],
+  [
+    '// special1.c:240',
+    'warAcceptedNotice',
+    FAMILY_TEXT.warAcceptedNotice('사악파'),
+    '### 사악파 패거리에서 선전포고를 받아들였습니다.',
+  ],
+  [
+    '// creature.c:511',
+    'warBossDiedNotice',
+    FAMILY_TEXT.warBossDiedNotice('사악파'),
+    '### [사악파] 패거리의 문주가 죽었습니다.',
+  ],
+  [
+    '// creature.c:513',
+    'warLostNotice',
+    FAMILY_TEXT.warLostNotice('사악파'),
+    '### [사악파] 패거리는 전쟁에서 패했습니다.',
+  ],
+  [
+    '// command5.c:490',
+    'whoWar',
+    FAMILY_TEXT.whoWar('사악파', '낭인'),
+    '사악파 패거리와 낭인 패거리가 전쟁중입니다.',
+  ],
 ]
 
 describe('FAMILY_TEXT', () => {

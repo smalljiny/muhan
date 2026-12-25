@@ -131,6 +131,7 @@ function usesFamilyLane(command: FamilyCommand): boolean {
     case 'family:members':
     case 'family:list':
     case 'family:say':
+    case 'family:war':
       return false
   }
 }
