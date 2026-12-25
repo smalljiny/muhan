@@ -22,11 +22,12 @@
 - `src/commandLine/commandText.ts` — 버튼이 로그에 남길 명령 글을 만드는 순수 함수(§명령 줄과 이전 명령). 추천과 품목 표도 같은 함수로 글을 만든다.
 - `src/commandLine/suggestions.ts`·`suggestionTargets.ts` — 입력줄의 글, 방, 소지품, 배운 주문으로 추천과 안내를 정하는 순수 함수와, 추천할 대상의 목록(§추천). React와 `WsClient`를 모른다.
 - `src/commandLine/commandCorrections.ts` — 모르는 명령의 판정(`unknownVerbOf`)과, 모르는 명령을 고쳐 쓴 글(`commandCorrections`)을 정하는 순수 함수(§추천의 모르는 명령). 로그의 문구와 추천 버튼이 같은 판정을 쓴다.
+- `src/commandLine/roomSay.ts` — 입력줄의 글을 지금 보내면 방 말하기가 되는지 가리는 순수 함수 `isRoomSay`(§말하기로 나가는 줄).
 - `src/commandLine/commandHistory.ts`·`useCommandHistory.ts` — 이전 명령의 순수 상태와, 최근 100개의 목록을 `App`에 두는 훅.
 - `src/commandLine/composeDraft.ts` — 글쓰기 칸의 글을 와이어의 줄로 나누고, 보낼 수 없는 까닭과 끝내는 줄을 가리는 순수 함수(§글쓰기 칸).
 - `src/commandLine/composer.ts`·`composerMail.ts`·`composerBoard.ts`·`useComposer.ts` — 글쓰기와 대화의 순수 상태기계와 훅([`mail.md`](mail.md) §composer 계약).
 - `src/components/GameScreen.tsx` — 진입한 뒤의 화면. 왼쪽 `SelfPanel`(스탯·소지품·착용 장비), 가운데 `GameLog`와 `InputArea`, 오른쪽 방 칸(`RoomPanel`)의 세 칸이다. `SelfPanel`은 방 유무와 무관하게 렌더한다(진입 스냅샷은 방과 별개로 온다). 전송 `status`가 `ready`가 아니면 조작에 `disabled`를 넘긴다. 폭이 1080px 이하이면(`useNarrowViewport.ts`) 한 단이 되어 `VitalsSummary`·`ExitRow`·`PanelButtons`를 더 그리고, 양옆 패널은 `usePanelSheet.ts`와 `SidePanel.tsx`가 아래에서 하나씩 연다. 폭이 바뀌어도 로그와 입력 영역은 다시 마운트되지 않는다. 품목 표에서 고른 상품과 설정 표가 채울 말은 로그와 입력 영역이 함께 쓰므로 여기서 든다(§로그 안의 표). 배치의 기준은 [`DESIGN.md`](../../DESIGN.md)의 "화면별 배치와 모바일"이다.
-- `src/components/InputArea.tsx` — 로그 아래의 입력 영역. 연 주문 서랍(`SpellDrawer`), 추천 버튼(`SuggestionBar`), 명령 입력란(`CommandInput`), 접어 둔 `추가 입력`(`<details>`) 순서다. 서랍의 여닫음을 들고 있고 저장하지 않는다. 입력줄의 글을 들고 있어 추천을 정하고 채운다. 편지나 게시글을 쓰는 동안에는 `CommandInput` 자리에 `ComposeBox`가 온다. `추가 입력`에는 `ChannelFilter`와 `TextSizePicker`가 있다. 좁은 화면에서는 서랍과 추천 버튼 사이에 출구 줄, 맨 아래에 패널을 여는 버튼과 `설정` 버튼이 더 온다.
+- `src/components/InputArea.tsx` — 로그 아래의 입력 영역. 연 주문 서랍(`SpellDrawer`), 추천 버튼(`SuggestionBar`), 명령 입력란(`CommandInput`), 접어 둔 `추가 입력`(`<details>`) 순서다. 서랍의 여닫음을 들고 있고 저장하지 않는다. 입력줄의 글을 들고 있어 추천을 정하고 채운다. `App`이 준 줄임말 표로 그 글이 방 말하기로 나가는지도 가려 `CommandInput`에 `saying`으로 넘긴다. 편지나 게시글을 쓰는 동안에는 `CommandInput` 자리에 `ComposeBox`가 온다. `추가 입력`에는 `ChannelFilter`와 `TextSizePicker`가 있다. 좁은 화면에서는 서랍과 추천 버튼 사이에 출구 줄, 맨 아래에 패널을 여는 버튼과 `설정` 버튼이 더 온다.
 - `src/components/ComposeBox.tsx` — 편지와 게시글을 쓰는 여러 줄 칸(§글쓰기 칸). 쓰는 글을 들고 있다.
 - `src/components/Header.tsx` — 로고(`<h1>`, 대체 문구 `무한대전`), 지금 있는 방의 이름, `ConnectionStatus`, `설정` 버튼. 방이 없거나 가려졌으면 이름을 보이지 않는다. 좁은 화면에서는 방 이름과 `설정` 버튼을 뺀다.
 - `src/components/useOptionsButton.ts` — `설정` 버튼을 머리글과 패널 버튼 옆 가운데 어느 쪽에 그릴지 정하고, 폭이 바뀌면 초점을 새 자리의 버튼으로 옮긴다(§설정 버튼).
@@ -71,7 +72,7 @@
 - `src/components/textSizeStorage.ts` — 글자 크기의 종류(`TEXT_SIZES`)와, 고른 크기를 `localStorage` 값으로 읽고 쓰는 `loadTextSize`·`saveTextSize`(§글자 크기).
 - `src/components/useTextSize.ts` — 고른 크기와 `choose`를 주는 상태 훅. 크기를 `<html>`의 `data-text-size`에 단다.
 - `src/components/TextSizePicker.tsx` — `글자 크기` 라디오 묶음(`<fieldset>`) 순수 컴포넌트. 연결 상태와 무관하게 조작된다.
-- `src/components/CommandInput.tsx` — 명령 입력 폼. 글은 `InputArea`가 `line`과 `onLineChange`로 준다. `focusRequest`가 바뀌면 입력란에 초점을 준다. 입력란 위의 `hint`는 연속 공백을 그대로 보이고, 넘치면 줄을 바꾼다. submit 시 주입된 `onSubmit` 콜백에 원문을 넘긴다. 방향키로 `history`에서 치던 글로 시작하는 이전 명령을 부르고 Esc로 비운다(§명령 줄과 이전 명령). `App`이 `interpretCommandLine`으로 해석해 아이템 명령·채팅·말하기(`chat:*`) 명령(`WsClient.send`)·로컬 거부(`WsClient.rejectLocally`, 오류 배너)·`debug:echo`(원문 `sendEcho`)로 나눈다([`items-equipment.md`](items-equipment.md) §텍스트 입력, #264). `disabled`가 참이면 제출 버튼을 비활성화하고 submit 핸들러도 송신하지 않는다(입력란은 유지). `GameScreen`은 전송 `status`가 `ready`가 아닐 때 `disabled`를 넘긴다([`session-entry.md`](session-entry.md)).
+- `src/components/CommandInput.tsx` — 명령 입력 폼. 글은 `InputArea`가 `line`과 `onLineChange`로 준다. `focusRequest`가 바뀌면 입력란에 초점을 준다. 입력란 위의 `hint`는 연속 공백을 그대로 보이고, 넘치면 줄을 바꾼다. submit 시 주입된 `onSubmit` 콜백에 원문을 넘긴다. 방향키로 `history`에서 치던 글로 시작하는 이전 명령을 부르고 Esc로 비운다(§명령 줄과 이전 명령). `App`이 `interpretCommandLine`으로 해석해 아이템 명령·채팅·말하기(`chat:*`) 명령(`WsClient.send`)·로컬 거부(`WsClient.rejectLocally`, 오류 배너)·`debug:echo`(원문 `sendEcho`)로 나눈다([`items-equipment.md`](items-equipment.md) §텍스트 입력, #264). `saying`이 참이면 제출 버튼이 `보내기` 대신 `말하기`가 된다(§말하기로 나가는 줄). `disabled`가 참이면 제출 버튼을 비활성화하고 submit 핸들러도 송신하지 않는다(입력란은 유지). `GameScreen`은 전송 `status`가 `ready`가 아닐 때 `disabled`를 넘긴다([`session-entry.md`](session-entry.md)).
 - `src/components/SuggestionBar.tsx` — 입력줄 위의 버튼 줄(`role="group"`, 이름 `이어 쓸 말`). 맨 앞의 `도망`, 서랍을 여닫는 `주문` 버튼, 추천, 안내, 입력줄이 비었을 때의 `숨어`·`수련`·`잠력격발`을 그리고 누른 것을 콜백으로 알린다(§추천). 화면의 자리에 막 온 대상과 연타 중에 바뀐 대상의 주문 버튼에 떨어진 누름은 알리지 않는다. 콜백에는 누른 이벤트의 시각을 함께 넘긴다. `disabled`면 보내는 버튼만 비활성화한다.
 - `src/components/useOverflowFade.ts` — 추천 줄과 좁은 화면의 출구 줄(`ExitRow`)에서 가려진 버튼이 있는 쪽을 스크롤 칸의 `data-fade`(`start`, `end`, `both`)로 다는 훅(§추천의 버튼 줄의 동작). 흐리게 그리는 것은 두 줄의 CSS가 한다.
 - `src/components/SpellDrawer.tsx` — 배운 주문을 고르는 서랍(`role="group"`, 이름 `주문 고르기`). 주문을 `공격`, `회복`, `보조`로 묶어 이름과 쓰는 도력을 버튼으로 그리고, 누른 주문을 콜백으로 알린다(§추천의 주문). 상태를 갖지 않는다.
@@ -97,6 +98,7 @@
 - `e2e/firstSteps.spec.ts` — 처음 온 브라우저로 되돌려, 안내를 닫으면 새로 고친 뒤에도 나오지 않는지, 막 들어온 화면에서 안내가 다 보이는지(390×664, 390×844, 1440×900. 로그가 낮은 320×568은 아래쪽 끝만), 바닥을 따라가다 닫으면 바닥에 남는지, 올려 읽다가 닫으면 가려진 안내의 자리가 맨 위에 오거나 움직이지 않는지, 320px 폭에서 넘치거나 입력줄을 가리지 않는지, 320px 폭의 `더 크게`에서 넘치거나 닫는 버튼이 잘리지 않는지 본다. 가짜 서버를 쓴다.
 - `e2e/firstTimeTips.spec.ts` — 처음 생긴 일의 안내를 본 적이 없는 브라우저로 되돌려, 폭 320px의 `더 크게`에서 다섯 안내가 가로로 넘치지 않는지, 새로 고친 뒤 다시 나오지 않는지, 분류 이름과 문장의 색을 본다. 가짜 게임 서버를 쓴다.
 - `e2e/unseenTells.spec.ts` — 폭 320px, 390px, 1440px에서 안 본 이야기의 점이 생기기 전후로 탭과 탭 줄의 자리와 크기가 같은지, 320px에서 점과 `99+` 새 글 버튼이 함께 있어도 넘치지 않는지, 고대비 모드에서도 점이 보이는지, 문서 제목에 수가 붙고 되돌아오는지 본다. 가짜 서버를 쓴다.
+- `e2e/sayLabel.spec.ts` — 폭 320px, 390px, 1440px의 `더 크게`에서 보내는 버튼이 `말하기`로 바뀌기 전후로 입력란과 버튼의 자리와 크기가 같은지, 버튼의 색이 맞는지, 끊긴 동안에는 말하기 줄이어도 똑같이 흐린지 본다. 가짜 서버를 쓴다.
 - `e2e/fakeGameServer.ts` — compose 스택 없이 도는 스펙들이 함께 쓰는 가짜 게임 서버. `serveGame(page, events, keep)`이 `page.routeWebSocket`으로 게임 소켓에 붙어 `system:hello`와 받은 이벤트를 차례로 보낸다. 클라이언트가 보낸 프레임 가운데 `keep`이 고른 것을 모으고, 이벤트를 더 보내는 `send`를 돌려준다.
 - `e2e/stackReset.ts` — `attack.spec.ts`와 `suggestions.spec.ts`가 `beforeAll`에서 부르는 출발 상태 초기화. compose 스택을 재생성하고 서버가 응답할 때까지 기다린다(§G4).
 
@@ -197,6 +199,15 @@ Vite 프록시(`vite.config.ts`)는 CSWSH를 브라우저 실제 Origin으로 �
 - 조합 중(`isComposing` 또는 `keyCode` 229)이거나 보조 키와 함께 누른 키는 처리하지 않는다. Enter는 브라우저의 폼 제출에 맡긴다.
 - 한 줄씩 받는 대화 중에는 방향키로 이전 명령을 부르지 않고, Esc는 지금 줄만 비운다. 글쓰기 칸에는 두 단축키가 없다.
 - 브라우저의 제안 목록이 방향키를 가로채지 않게 입력란의 자동 완성을 끈다.
+
+### 말하기로 나가는 줄
+
+끝 글자가 공백이나 문장 부호인 줄은 명령이 아니라 방 말하기다([`command-line-verbs.md`](command-line-verbs.md) §말하기). 끝의 공백은 눈에 보이지 않으므로, 입력줄의 글을 지금 보내면 방 말하기가 될 때 보내는 버튼의 이름이 `보내기`에서 `말하기`로, 색도 함께 바뀐다. 모양의 기준은 [`DESIGN.md`](../../DESIGN.md)의 "버튼 상태"다.
+
+- 보낼 때와 같은 함수로 가린다. `expandAlias`가 펼치지 않고, `interpretCommandLine`의 결과가 `say` 채널의 `chat:message`인 줄이다. `북 `, `안녕.`, `안녕 말`이 그렇다. 공백뿐인 줄과 상한을 넘은 줄은 거부되므로 `보내기`다.
+- 줄임말이 펼치는 줄, 한 줄씩 답하는 대화 중의 줄, 이름을 채운 뒤 고치지 않아 보내지 않는 줄도 `보내기`다. 글쓰기 칸의 버튼은 바뀌지 않는다.
+- 이름과 색만 바뀐다. 누르거나 Enter를 친 결과, 버튼의 자리와 크기, 초점은 그대로다. 연결이 끊긴 동안에는 다른 버튼처럼 흐리다.
+- 라이브 영역으로 알리지 않는다. 버튼의 이름이 접근성 이름이다.
 
 ### 추천
 
@@ -672,6 +683,11 @@ e2e job 전체는 1분 39초~1분 52초, 같은 런의 `verify` job은 2분 3초
 | 내 명령 줄: 다른 문장처럼 들인다(#459) | 공통 모양에서 빼는 예외를 만들 까닭이 없다 |
 | 이름 버튼: 전체 이름 대신 부름말을 채운다(#459) | 명령은 공백에서 인자를 나눈다. `늙은 해적 공격`은 첫 번째 `늙은`을 공격해 고른 대상과 다를 수 있다 |
 | 채운 글: 고치지 않고 제출하면 보내지 않는다(#459) | 채운 글은 공백으로 끝나 원작의 규칙으로 말하기가 된다. 이름을 누르고 Enter를 치면 그 이름을 방에 말하게 된다. 끝의 공백을 직접 친 줄은 그대로 말한다 |
+| 말하기로 나가는 줄을 알리는 자리: 보내는 버튼(#62) | 누르는 자리에서 결과를 알린다. 추천 줄의 안내는 좁은 화면에서 잘리고, 줄을 더하면 배치가 흔들린다 |
+| 말하기로 나가는 줄을 다루는 법: 끝 공백을 떼거나, 막거나, 되묻지 않는다(#62) | 끝 공백으로 말하는 것은 원본의 동작이다. 말하기는 가장 자주 쓰는 일이라 한 번 더 묻는 것이 방해가 된다 |
+| `말하기`로 바꾸는 대상: 말하기가 되는 모든 줄(#62) | 실수로 붙은 공백과 일부러 붙인 공백을 가릴 수 없다. 규칙이 하나면 새로 온 사람이 문장 부호의 뜻도 배운다 |
+| 버튼의 이름: `말하기`(#62) | `보내기`와 글자 수가 같아 버튼의 폭이 같다 |
+| 줄임말이 펼치는 줄: `보내기`로 둔다(#62) | 펼친 조각마다 결과가 달라 한마디로 적을 수 없다 |
 | 막 온 대상의 판정: 누름을 세지 않고 버튼이 온 때로 정한다(#459) | 빈자리나 못 쓰는 버튼의 누름은 줄이 받지 못한다. 온 때는 늘 안다 |
 | 줄이 바뀐 직후의 첫 누름: 화면의 자리가 바뀐 버튼이면 막는다(#459) | 자리가 바뀐 버튼만 700ms 막으므로 드물고, 읽지 않은 사람에게 걸려 싸움이 되는 피해가 더 크다 |
 | 막 온 대상의 표시: 버튼을 흐리게 하지 않는다(#459) | 대상이 자주 드나드는 방에서 줄이 깜박인다 |
