@@ -9,7 +9,11 @@ import { DEV, GOOGLE, stubSessionServer, type SessionServer } from '../test/sess
 import { EVENT_LOG_LIMIT, type SocketLike } from '../transport/wsClient'
 import { SessionGate } from './SessionGate'
 
-// 로그인 여부를 먼저 묻는 게이트(google-login 스펙 §3.4).
+// 로그인 여부를 먼저 묻는 게이트(google-login 스펙 §3.4). 구글로 로그인하는 동작은 GoogleLogin.test.tsx에 있다.
+
+vi.mock('./loadGoogleSdk', () => ({
+  loadGoogleSdk: () => Promise.resolve({ signIn: vi.fn(), signOut: vi.fn() }),
+}))
 
 const ASK = 'GET /auth/session'
 const LOGOUT = 'DELETE /auth/session'

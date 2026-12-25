@@ -118,29 +118,30 @@ P-T 밖의 단언이 깨지거나, P-F의 파일을 고쳐야 하거나, P-L을 
   Refs #208
   ```
 
-### [ ] Story 3: 세션을 묻고 게임을 붙이며 로그아웃한다
+### [x] Story 3: 세션을 묻고 게임을 붙이며 로그아웃한다
 
 - **Type**: tdd
 - **Goal**: 스펙 §3.4의 게이트, 개발용 로그인 버튼, 로그아웃을 넣는다(G1의 새로고침, G2, G5).
 - **Tasks**:
-  - [ ] T3.1 — Write failing tests for the session gate and logout
-  - [ ] T3.2 — Add the session gate above the app and the dev login button
+  - [x] T3.1 — Write failing tests for the session gate and logout
+  - [x] T3.2 — Add the session gate above the app and the dev login button
     - `main.tsx`는 게이트를 붙인다. `/auth/session`은 `/dev/login`처럼 Vite 프록시에 더한다. 화면은 `DESIGN.md`와 `tokens.css`를 따른다.
-  - [ ] T3.3 — Add the logout button to the header and the narrow button row
-  - [ ] T3.4 — Ask for the session again when the socket never opened
-  - [ ] T3.5 — Answer the session request in the fake game server
+  - [x] T3.3 — Add the logout button to the header and the narrow button row
+  - [x] T3.4 — Ask for the session again when the socket never opened
+  - [x] T3.5 — Answer the session request in the fake game server
 - **Completion Criteria**:
-  - [ ] P-V 명령과 브라우저 테스트가 모두 exit 0
-  - [ ] T3.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 스펙 §3.4 상태 표의 다섯 행마다(구글 행은 버튼이 있는지까지) 단언이 있고, 로그인하기 전에는 소켓을 만들지 않는다는 단언이 있다
-  - [ ] `/auth/session`의 응답이 스키마에 맞지 않으면 묻지 못한 것으로 본다는 단언이 있다
-  - [ ] 로그아웃하면 소켓이 닫히고, 다시 로그인했을 때 앞의 로그, 밀려난 대화, 명령 기록이 없다는 단언이 있다
-  - [ ] 로그아웃 요청이 실패하면 게임이 그대로이고 스펙의 문구가 나온다는 단언이 있다
-  - [ ] 소켓이 열린 적 없이 닫힐 때만 세션을 다시 묻고, 열렸다가 끊기면 묻지 않는다는 단언이 있다
-  - [ ] 다시 물은 결과가 로그인 안 함이면 로그인 화면으로, 로그인함이거나 실패면 `끊김`에 머문다는 단언이 있다
-  - [ ] StrictMode의 이중 마운트에서도 화면이 멈추지 않는다는 단언이 있다
-  - [ ] 새 브라우저 테스트가 가짜 게임 서버와 가짜 `/auth/session` 위에서 개발용 로그인 → 입장 → 새로고침 → 로그아웃 → 로그인 화면을 잇고, 너비 360px에서 `로그아웃`이 가로로 넘치지 않고 눌린다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 명령과 브라우저 테스트가 모두 exit 0
+  - [x] T3.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 스펙 §3.4 상태 표의 다섯 행마다(구글 행은 버튼이 있는지까지) 단언이 있고, 로그인하기 전에는 소켓을 만들지 않는다는 단언이 있다
+  - [x] `/auth/session`의 응답이 스키마에 맞지 않으면 묻지 못한 것으로 본다는 단언이 있다
+  - [x] 로그아웃하면 소켓이 닫히고, 다시 로그인했을 때 앞의 로그, 밀려난 대화, 명령 기록이 없다는 단언이 있다
+  - [x] 로그아웃 요청이 실패하면 게임이 그대로이고 스펙의 문구가 나온다는 단언이 있다
+  - [x] 소켓이 열린 적 없이 닫힐 때만 세션을 다시 묻고, 열렸다가 끊기면 묻지 않는다는 단언이 있다
+  - [x] 다시 물은 결과가 로그인 안 함이면 로그인 화면으로, 로그인함이거나 실패면 `끊김`에 머문다는 단언이 있다
+  - [x] StrictMode의 이중 마운트에서도 화면이 멈추지 않는다는 단언이 있다
+  - [x] 새 브라우저 테스트가 가짜 게임 서버와 가짜 `/auth/session` 위에서 개발용 로그인 → 입장 → 새로고침 → 로그아웃 → 로그인 화면을 잇고, 너비 360px에서 `로그아웃`이 가로로 넘치지 않고 눌린다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 9159bb37ac2d3a3c3fe65830b1fb0f873ab12460
 - **Commit**: `feat(client): 로그인 여부를 먼저 묻고 로그아웃할 수 있게 한다`
   ```
   Refs #208

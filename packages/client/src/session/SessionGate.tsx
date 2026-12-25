@@ -7,6 +7,7 @@ import { App } from '../App'
 import logoUrl from '../assets/logo.svg'
 import { useTextSize } from '../components/useTextSize'
 import type { SocketFactory } from '../transport/wsClient'
+import { GoogleLogin } from './GoogleLogin'
 import styles from './SessionGate.module.css'
 import { askSession, requestDevLogin, requestLogout } from './sessionRequests'
 
@@ -19,7 +20,12 @@ type GateState =
   | { readonly kind: 'asking' }
   /** 묻지 못했다. */
   | { readonly kind: 'failed' }
-  | { readonly kind: 'answered'; readonly session: AuthSessionResponse }
+  | {
+      readonly kind: 'answered'
+      readonly session: AuthSessionResponse
+      /** 방금 구글로 로그인했는데도 로그인돼 있지 않다. 브라우저가 쿠키를 받지 않은 때다. */
+      readonly loginLost: boolean
+    }
 
 const ASKING: GateState = { kind: 'asking' }
 const FAILED: GateState = { kind: 'failed' }
@@ -36,12 +42,13 @@ function useSession() {
   const latest = useRef(0)
 
   const ask = useCallback(
-    async (request = askSession) => {
+    async (request = askSession, justLoggedIn = false) => {
       const turn = ++latest.current
       show(ASKING)
       const session = await request()
       if (turn !== latest.current) return
-      show(session === null ? FAILED : { kind: 'answered', session })
+      if (session === null) show(FAILED)
+      else show({ kind: 'answered', session, loginLost: justLoggedIn && !session.authenticated })
     },
     [show],
   )
@@ -51,7 +58,7 @@ function useSession() {
     const turn = ++latest.current
     const session = await askSession()
     if (turn !== latest.current || session === null || session.authenticated) return
-    show({ kind: 'answered', session })
+    show({ kind: 'answered', session, loginLost: false })
   }, [show])
 
   const logOut = useCallback(async () => {
@@ -64,7 +71,7 @@ function useSession() {
     }
     // 로그아웃하기 전에 물은 답이 늦게 와서 게임을 되살리지 않게 한다.
     latest.current += 1
-    show({ kind: 'answered', session: { ...shown.current.session, authenticated: false } })
+    show({ ...shown.current, session: { ...shown.current.session, authenticated: false } })
     return true
   }, [ask, show])
 
@@ -115,10 +122,11 @@ export function SessionGate({ socketFactory }: SessionGateProps) {
   return (
     <EntranceScreen>
       {state.session.login.kind === 'google' ? (
-        // 누르는 동작은 아직 없다.
-        <button type="button" disabled>
-          구글로 로그인
-        </button>
+        <GoogleLogin
+          config={state.session.login}
+          loginLost={state.loginLost}
+          onLoggedIn={() => void ask(askSession, true)}
+        />
       ) : (
         <button type="button" onClick={() => void ask(devLogin)}>
           개발용으로 들어가기

@@ -111,6 +111,31 @@ pnpm --filter server build && pnpm --filter server start   # tsc → node dist/i
 
 부팅 시퀀스는 `getConfig()` → `connectMongo` → repository 인덱스 `init()` → `loadWorldGraph`(방 2341 인메모리) → Fastify 리슨 순의 fail-fast 체인이다. `/health`는 DB ping 기반 상태를 반환한다.
 
+**구글 로그인 설정** — `DEV_LOGIN_ENABLED`가 `true`가 아니면 서버는 구글 로그인을 쓴다. 아래 값이 모자라거나 키 파일이 맞지 않으면 까닭을 적고 뜨지 않는다. 개발용 로그인에는 필요 없다.
+
+[Firebase 콘솔](https://console.firebase.google.com)에서 할 일:
+
+1. Authentication의 로그인 방법에서 Google을 켠다.
+2. 프로젝트 설정의 일반에서 웹 앱을 등록한다. 여기서 나온 `projectId`, `apiKey`, `authDomain`을 아래에 쓴다.
+3. 프로젝트 설정의 서비스 계정에서 새 비공개 키를 만들어 받는다. 키 파일은 저장소 밖에 둔다. 비밀이므로 커밋하지 않는다.
+4. Authentication 설정의 승인된 도메인에 접속할 도메인을 더한다. 로컬에서 확인하려면 `localhost`가 있어야 한다.
+
+| 환경 변수 | 값의 꼴 | 설명 |
+|---|---|---|
+| `FIREBASE_PROJECT_ID` | `<프로젝트 ID>` | 웹 앱의 `projectId` |
+| `FIREBASE_WEB_API_KEY` | `<웹 API 키>` | 웹 앱의 `apiKey`. 브라우저에 공개되는 값이다 |
+| `FIREBASE_AUTH_DOMAIN` | `<프로젝트 ID>.firebaseapp.com` | 웹 앱의 `authDomain`. 브라우저에 공개되는 값이다 |
+| `GOOGLE_APPLICATION_CREDENTIALS` | `/<저장소 밖의 폴더>/<키 파일>.json` | 서비스 계정 키 파일의 절대 경로 |
+
+자동 테스트는 실제 구글에 접속하지 않으므로, 설정한 뒤 사람이 한 번 확인한다. 브라우저는 Chrome이나 Firefox를 쓴다. Safari는 `http://localhost`에서 로그인 쿠키를 받지 않는다.
+
+1. `WS_ALLOWED_ORIGINS`에 `http://localhost:5173`을 넣고 `DEV_LOGIN_ENABLED`는 지운다. `pnpm --filter server dev`와 `pnpm --filter client dev`를 띄운다. compose의 서버는 개발용 로그인이라 쓰지 않는다.
+2. `http://localhost:5173`에서 `구글로 로그인`을 누르고 계정을 고른다. 캐릭터 선택 화면이 나온다.
+3. 새로 고친다. 로그인이 남아 있다.
+4. `로그아웃`을 누른다. 로그인 화면이 나오고, 새로 고쳐도 그대로다.
+5. 같은 탭에서 다른 구글 계정으로 로그인한다. 앞 계정의 캐릭터와 로그가 보이지 않는다.
+6. 콘솔의 Authentication에서 그 사용자를 사용 중지하고 새로 고친다. 로그인 화면이 나온다. 확인한 뒤 다시 켠다.
+
 **디스크 포맷 변환기** (`packages/port`, 무빌드 · Node 직접 실행):
 
 ```bash
@@ -124,7 +149,7 @@ node packages/port/templates.js obj legacy/muhan/objmon/o05
 node packages/port/convertWorld.js legacy/muhan data/world
 ```
 
-**전송 왕복 e2e** (`packages/client/e2e`, Playwright 실브라우저) — compose 스택(server+mongo)을 SUT로 삼아 인증 접속(G1)·버전 협상(G2)·`debug:echo` 왕복(G3)을 end-to-end 검증한다. compose는 e2e 실행 전 외부에서 미리 부팅하고(server:3000+mongo), Playwright는 호스트 Vite(5173)만 실행한다 — Vite가 `/game`·`/dev/login`을 서버로 프록시해 브라우저가 same-origin으로만 통신한다. compose는 서버 listen을 기다리지 않으므로 2단계는 `/health`가 `ok`일 때까지 대기한 뒤 e2e를 실행한다.
+**전송 왕복 e2e** (`packages/client/e2e`, Playwright 실브라우저) — compose 스택(server+mongo)을 SUT로 삼아 인증 접속(G1)·버전 협상(G2)·`debug:echo` 왕복(G3)을 end-to-end 검증한다. compose는 e2e 실행 전 외부에서 미리 부팅하고(server:3000+mongo), Playwright는 호스트 Vite(5173)만 실행한다 — Vite가 `/game`·`/dev/login`·`/auth/session`을 서버로 프록시해 브라우저가 same-origin으로만 통신한다. compose는 서버 listen을 기다리지 않으므로 2단계는 `/health`가 `ok`일 때까지 대기한 뒤 e2e를 실행한다.
 
 ```bash
 # 최초 1회: chromium 브라우저 설치

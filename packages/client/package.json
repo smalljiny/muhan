@@ -12,6 +12,7 @@
     "e2e": "playwright test"
   },
   "dependencies": {
+    "firebase": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "shared": "workspace:*"
