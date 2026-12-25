@@ -31,7 +31,7 @@ const OTHER_ACCOUNT = 'other-account-9'
 const SEED_ID = DEV_SEED_CHARACTER.characterId
 
 /** EnvSchema 필수 항목(MONGODB_URI·WS_ALLOWED_ORIGINS)을 채운 뒤 실제 env 파싱을 거쳐 config를 만든다. */
-function parseConfig(overrides: Record<string, string>) {
+function parseConfig(overrides: Record<string, string | undefined>) {
   return EnvSchema.parse({
     MONGODB_URI: 'mongodb://localhost:27017',
     WS_ALLOWED_ORIGINS: 'http://localhost:5173',
@@ -52,12 +52,22 @@ function fakeCreateVerifier() {
   return vi.fn((_projectId: string) => verifier)
 }
 
+/** 실 로그인 경로의 필수 설정. */
+const REAL_LOGIN_ENV = {
+  DEV_LOGIN_ENABLED: 'false',
+  FIREBASE_PROJECT_ID: 'test-project',
+  FIREBASE_WEB_API_KEY: 'test-web-key',
+  FIREBASE_AUTH_DOMAIN: 'test-project.example.com',
+}
+
 describe('assembleSessionAuth (integration)', () => {
   let harness: MongoTestDb
   let raw: Collection<RawCharacterDoc>
   let characters: CharacterRepository
   let accounts: AccountRepository
   let insertSpy: MockInstance<CharacterRepository['insertIfAbsent']>
+  // 접근 토큰 확인 — 개발용 경로가 부르지 않음을 관측한다.
+  const checkAccessToken = vi.fn(() => Promise.resolve())
 
   beforeAll(async () => {
     harness = await createMongoTestDb('muhan_session_auth_assembly_test')
@@ -74,6 +84,7 @@ describe('assembleSessionAuth (integration)', () => {
 
   beforeEach(async () => {
     await raw.deleteMany({})
+    checkAccessToken.mockClear()
     insertSpy = vi.spyOn(characters, 'insertIfAbsent')
   })
 
@@ -85,26 +96,45 @@ describe('assembleSessionAuth (integration)', () => {
     const createVerifier = fakeCreateVerifier()
     const config = parseConfig(DEV_ENV)
 
-    const result = await assembleSessionAuth(config, { accounts, characters, createVerifier })
+    const result = await assembleSessionAuth(config, {
+      accounts,
+      characters,
+      createVerifier,
+      checkAccessToken,
+    })
 
     expect(insertSpy).toHaveBeenCalledTimes(1)
     expect(result.devSeedResult).toBe('inserted')
     expect(result.devLoginSeedCookie).toBe(SEED_COOKIE)
+    // 개발용 경로는 새 Firebase 설정과 자격증명 없이 조립된다.
+    expect(config.FIREBASE_WEB_API_KEY).toBeUndefined()
+    expect(config.FIREBASE_AUTH_DOMAIN).toBeUndefined()
+    expect(checkAccessToken).not.toHaveBeenCalled()
     expect(createVerifier).not.toHaveBeenCalled()
     const stored = await raw.findOne({ _id: SEED_ID })
     expect(stored?.accountId).toBe(SEED_ACCOUNT)
     const listed = await result.sessionAuth.listCharacters(SEED_ACCOUNT)
     expect(listed.map((c) => c.characterId)).toContain(SEED_ID)
 
-    const again = await assembleSessionAuth(config, { accounts, characters, createVerifier })
+    const again = await assembleSessionAuth(config, {
+      accounts,
+      characters,
+      createVerifier,
+      checkAccessToken,
+    })
     expect(again.devSeedResult).toBe('kept')
   })
 
   it('플래그 off면 Firebase 어댑터를 조립하고 시드 쓰기는 0회다', async () => {
     const createVerifier = fakeCreateVerifier()
-    const config = parseConfig({ DEV_LOGIN_ENABLED: 'false', FIREBASE_PROJECT_ID: 'test-project' })
+    const config = parseConfig(REAL_LOGIN_ENV)
 
-    const result = await assembleSessionAuth(config, { accounts, characters, createVerifier })
+    const result = await assembleSessionAuth(config, {
+      accounts,
+      characters,
+      createVerifier,
+      checkAccessToken,
+    })
 
     expect(result.sessionAuth).toBeInstanceOf(FirebaseSessionAuthAdapter)
     expect(createVerifier).toHaveBeenCalledTimes(1)
@@ -116,16 +146,16 @@ describe('assembleSessionAuth (integration)', () => {
   })
 
   it.each([
-    ['미설정', {}],
+    ['미설정', { FIREBASE_PROJECT_ID: undefined }],
     ['빈 문자열', { FIREBASE_PROJECT_ID: '' }],
   ])(
     '플래그 off이고 FIREBASE_PROJECT_ID가 %s이면 기존 메시지로 reject한다',
     async (_label, env) => {
       const createVerifier = fakeCreateVerifier()
-      const config = parseConfig({ DEV_LOGIN_ENABLED: 'false', ...env })
+      const config = parseConfig({ ...REAL_LOGIN_ENV, ...env })
 
       await expect(
-        assembleSessionAuth(config, { accounts, characters, createVerifier }),
+        assembleSessionAuth(config, { accounts, characters, createVerifier, checkAccessToken }),
       ).rejects.toThrow('FIREBASE_PROJECT_ID가 필요하다')
       expect(createVerifier).not.toHaveBeenCalled()
       expect(insertSpy).not.toHaveBeenCalled()
@@ -146,6 +176,7 @@ describe('assembleSessionAuth (integration)', () => {
           accounts,
           characters,
           createVerifier: fakeCreateVerifier(),
+          checkAccessToken,
         }),
       ).rejects.toThrow('DEV_LOGIN_ENABLED requires NODE_ENV=development or test')
       expect(insertSpy).not.toHaveBeenCalled()
@@ -161,6 +192,7 @@ describe('assembleSessionAuth (integration)', () => {
         accounts,
         characters,
         createVerifier: fakeCreateVerifier(),
+        checkAccessToken,
       }),
     ).rejects.toThrow('dev 시드 인증 조립 실패')
     expect(insertSpy).not.toHaveBeenCalled()
@@ -177,6 +209,7 @@ describe('assembleSessionAuth (integration)', () => {
         accounts,
         characters,
         createVerifier: fakeCreateVerifier(),
+        checkAccessToken,
       }),
     ).rejects.toThrow('dev 시드 캐릭터 정합 실패')
     expect(await raw.findOne({ _id: SEED_ID })).toEqual(before)

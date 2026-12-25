@@ -1,12 +1,14 @@
 /**
  * 부팅 세션 인증 조립 — DEV_LOGIN_ENABLED 플래그로 dev 시드 경로와 Firebase 경로를 분기한다.
- * firebase-admin 결합을 부팅 엔트리로 국한하기 위해 verifier 팩토리를 `deps.createVerifier`로 주입받는다.
+ * firebase-admin 결합을 부팅 엔트리로 국한하기 위해 verifier 팩토리(`deps.createVerifier`)와 접근 토큰 확인
+ * (`deps.checkAccessToken`)을 주입받는다.
  */
 import type { Env } from '../config/env.js'
 import type { AccountRepository } from '../repo/accountRepository.js'
 import type { CharacterRepository } from '../repo/characterRepository.js'
 import { createDevSeedAuthAdapterFromEnv } from './devSeedSessionAuth.js'
 import { seedDevCharacter } from './devSeedCharacter.js'
+import { errorCodeOf } from './firebaseAuthError.js'
 import { FirebaseSessionAuthAdapter } from './firebaseSessionAuthAdapter.js'
 import type { SessionAuthPort } from './sessionAuthPort.js'
 import type { SessionCookieVerifier } from './sessionCookieVerifier.js'
@@ -18,12 +20,17 @@ type SessionAuthAssemblyConfig = Pick<
   | 'DEV_SEED_COOKIE'
   | 'DEV_SEED_ACCOUNT_ID'
   | 'FIREBASE_PROJECT_ID'
+  | 'FIREBASE_WEB_API_KEY'
+  | 'FIREBASE_AUTH_DOMAIN'
+  | 'FIREBASE_AUTH_EMULATOR_HOST'
 >
 
 type SessionAuthAssemblyDeps = {
   accounts: AccountRepository
   characters: CharacterRepository
   createVerifier: (projectId: string) => SessionCookieVerifier
+  /** 기본 자격증명으로 접근 토큰을 받아 본다. 받지 못하면 reject한다. 실 로그인 경로만 부른다. */
+  checkAccessToken: () => Promise<void>
 }
 
 type SessionAuthAssembly = {
@@ -32,21 +39,45 @@ type SessionAuthAssembly = {
   devSeedResult?: 'inserted' | 'kept'
 }
 
-/**
- * 실 FirebaseSessionAuthAdapter를 조립한다(DEV_LOGIN off 경로). FIREBASE_PROJECT_ID가 없으면
- * throw해 fail-fast한다 — 검증 불능 어댑터(모든 쿠키를 무효 처리)가 프로덕션에 배포되는 것을 막는다.
- * 어댑터는 주입된 verifier seam에만 의존한다.
- */
-function buildFirebaseSessionAuth(
-  config: SessionAuthAssemblyConfig,
-  deps: SessionAuthAssemblyDeps,
-): FirebaseSessionAuthAdapter {
-  const projectId = config.FIREBASE_PROJECT_ID
-  if (projectId === undefined || projectId.length === 0) {
+/** 실 로그인 경로의 필수 설정을 돌려준다. 없거나 비면 throw한다. subject는 조사를 붙인 변수 이름이다. */
+function requireSetting(value: string | undefined, subject: string): string {
+  if (value === undefined || value.length === 0) {
+    throw new Error(`${subject} 필요하다 (DEV_LOGIN_ENABLED=false 프로덕션 세션 인증 경로)`)
+  }
+  return value
+}
+
+/** 접근 토큰을 받지 못하면 까닭을 적어 throw한다. 원 오류의 문구에는 키 파일 내용이 섞일 수 있어 옮기지 않는다. */
+async function assertAccessToken(checkAccessToken: () => Promise<void>): Promise<void> {
+  try {
+    await checkAccessToken()
+  } catch (error) {
+    const code = errorCodeOf(error)
     throw new Error(
-      'FIREBASE_PROJECT_ID가 필요하다 (DEV_LOGIN_ENABLED=false 프로덕션 세션 인증 경로)',
+      `Firebase 접근 토큰을 받지 못했다${code === undefined ? '' : ` (${code})`}. GOOGLE_APPLICATION_CREDENTIALS가 서비스 계정 키 파일을 가리키는지 확인한다`,
+      { cause: error },
     )
   }
+}
+
+/**
+ * 실 FirebaseSessionAuthAdapter를 조립한다(DEV_LOGIN off 경로). 설정이나 자격증명이 맞지 않으면
+ * throw해 fail-fast한다 — 로그인도 검증도 할 수 없는 서버가 프로덕션에 배포되는 것을 막는다.
+ * 어댑터는 주입된 verifier seam에만 의존한다.
+ */
+async function buildFirebaseSessionAuth(
+  config: SessionAuthAssemblyConfig,
+  deps: SessionAuthAssemblyDeps,
+): Promise<FirebaseSessionAuthAdapter> {
+  const projectId = requireSetting(config.FIREBASE_PROJECT_ID, 'FIREBASE_PROJECT_ID가')
+  requireSetting(config.FIREBASE_WEB_API_KEY, 'FIREBASE_WEB_API_KEY가')
+  requireSetting(config.FIREBASE_AUTH_DOMAIN, 'FIREBASE_AUTH_DOMAIN이')
+  if (config.FIREBASE_AUTH_EMULATOR_HOST) {
+    throw new Error(
+      'FIREBASE_AUTH_EMULATOR_HOST를 지워야 한다 (실 로그인 경로에서 서명 없는 토큰을 받아들이게 된다)',
+    )
+  }
+  await assertAccessToken(deps.checkAccessToken)
   const verifier = deps.createVerifier(projectId)
   return new FirebaseSessionAuthAdapter(verifier, deps.accounts, deps.characters)
 }
@@ -65,7 +96,7 @@ export async function assembleSessionAuth(
   deps: SessionAuthAssemblyDeps,
 ): Promise<SessionAuthAssembly> {
   if (!config.DEV_LOGIN_ENABLED) {
-    return { sessionAuth: buildFirebaseSessionAuth(config, deps) }
+    return { sessionAuth: await buildFirebaseSessionAuth(config, deps) }
   }
   if (config.NODE_ENV !== 'development' && config.NODE_ENV !== 'test') {
     throw new Error('DEV_LOGIN_ENABLED requires NODE_ENV=development or test')

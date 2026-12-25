@@ -8,7 +8,7 @@ import { runShutdownSequence } from './shutdownSequence.js'
 import { getConfig } from './config/env.js'
 import { DEV_SEED_CHARACTER } from './auth/devSeedSessionAuth.js'
 import { assembleSessionAuth } from './auth/sessionAuthAssembly.js'
-import { createFirebaseVerifier } from './auth/firebaseVerifier.js'
+import { checkFirebaseAccessToken, createFirebaseVerifier } from './auth/firebaseVerifier.js'
 import { connectMongo } from './db/connection.js'
 import { pingDb } from './db/health.js'
 import { ObjectRepository } from './repo/objectRepository.js'
@@ -273,6 +273,7 @@ async function boot(): Promise<void> {
     accounts,
     characters,
     createVerifier: createFirebaseVerifier,
+    checkAccessToken: checkFirebaseAccessToken,
   })
   const app = buildApp({
     pingDb: () => pingDb(conn.db),

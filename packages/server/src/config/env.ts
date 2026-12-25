@@ -63,6 +63,11 @@ export const EnvSchema = z.object({
   // dev 부팅(DEV_LOGIN on)은 이 값을 요구하지 않으므로 optional로 둔다. 실 어댑터 조립 시점(index.ts)에서
   // 값이 없는 경우를 fail-fast로 방어한다 — optional 스키마가 프로덕션 경로의 fail-fast를 대체하지 않는다.
   FIREBASE_PROJECT_ID: z.string().optional(),
+  // 브라우저에 공개되는 Firebase 웹 설정(비밀이 아니다). 위와 같이 실 로그인 조립에서만 필수로 본다.
+  FIREBASE_WEB_API_KEY: z.string().optional(),
+  FIREBASE_AUTH_DOMAIN: z.string().optional(),
+  // 값이 있으면 firebase-admin이 서명 없는 토큰을 받아들인다. 실 로그인 조립이 거부하려고 읽는다.
+  FIREBASE_AUTH_EMULATOR_HOST: z.string().optional(),
   // 시드 세션 쿠키·계정 식별자. 플래그 off일 때도 파싱이 실패하지 않도록 빈 문자열 default를 둔다.
   // 플래그 on인데 값이 비면 devSeedSessionAuth 조립 단계에서 fail-fast로 방어한다(빈 유효 쿠키 배포 방지).
   DEV_SEED_COOKIE: z.string().default(''),
