@@ -62,25 +62,26 @@ P-T 밖의 단언이 깨지거나, 이 계획에 없는 제품 코드를 고쳐�
 
 ## Story List
 
-### [ ] Story 1: 계정이 가진 캐릭터가 다섯이면 새로 만들지 않는다
+### [x] Story 1: 계정이 가진 캐릭터가 다섯이면 새로 만들지 않는다
 
 - **Type**: tdd
 - **Goal**: 스펙 §3.1, §3.2, §3.4를 넣는다(G1).
 - **Tasks**:
-  - [ ] T1.1 — Write failing contract tests for the character limit on both adapters
-  - [ ] T1.2 — Add the limit constant and the contract error to the port
-  - [ ] T1.3 — Count the live characters of an account in the repository
-  - [ ] T1.4 — Check the limit and insert in one turn per account
+  - [x] T1.1 — Write failing contract tests for the character limit on both adapters
+  - [x] T1.2 — Add the limit constant and the contract error to the port
+  - [x] T1.3 — Count the live characters of an account in the repository
+  - [x] T1.4 — Check the limit and insert in one turn per account
 - **Completion Criteria**:
-  - [ ] P-V 여섯 명령이 모두 exit 0
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 두 어댑터 모두 다섯째는 만들고 여섯째는 `CharacterLimitError`로 거부하며, 하나를 지우면 다시 만든다는 단언이 있다
-  - [ ] 실제 MongoDB를 쓰는 테스트에서 넷을 가진 계정이 동시에 여러 번 만들어도 하나만 성공하고 문서가 다섯이라는 단언이 있다. 차례를 지키는 코드를 잠시 빼면 실패하는 것을 확인한 기록이 로컬 폴더에 있다
-  - [ ] 앞의 생성이 실패해도 다음 생성이 진행되고, 다른 계정의 생성은 기다리지 않는다는 단언이 있다
-  - [ ] 자리가 없고 이름도 이미 있으면 상한의 에러가 난다는 단언이 있다
-  - [ ] 여섯을 이미 가진 계정이 목록을 모두 받고 고르고 지울 수 있으며, 넷이 될 때까지 만들지 못한다는 단언이 있다
-  - [ ] 개수 조회에 다른 조회와 같은 시간 제한이 걸린다는 단언이 있다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 여섯 명령이 모두 exit 0
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 두 어댑터 모두 다섯째는 만들고 여섯째는 `CharacterLimitError`로 거부하며, 하나를 지우면 다시 만든다는 단언이 있다
+  - [x] 실제 MongoDB를 쓰는 테스트에서 넷을 가진 계정이 동시에 여러 번 만들어도 하나만 성공하고 문서가 다섯이라는 단언이 있다. 차례를 지키는 코드를 잠시 빼면 실패하는 것을 확인한 기록이 로컬 폴더에 있다
+  - [x] 앞의 생성이 실패해도 다음 생성이 진행되고, 다른 계정의 생성은 기다리지 않는다는 단언이 있다
+  - [x] 자리가 없고 이름도 이미 있으면 상한의 에러가 난다는 단언이 있다
+  - [x] 여섯을 이미 가진 계정이 목록을 모두 받고 고르고 지울 수 있으며, 넷이 될 때까지 만들지 못한다는 단언이 있다
+  - [x] 개수 조회에 다른 조회와 같은 시간 제한이 걸린다는 단언이 있다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 658ee1135aa8328ca4142d9e19e8af3c9cb15b24
 - **Commit**: `feat(server): 한 계정의 캐릭터를 다섯으로 제한한다`
   ```
   같은 계정의 여러 연결이 함께 만들어도 넘지 않게 계정별로 차례를 지킨다.

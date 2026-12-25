@@ -1,5 +1,10 @@
 import type { CharacterSummary, ServerEvent } from 'shared'
-import { CharacterNameTakenError, OwnershipError } from '../../auth/sessionAuthPort.js'
+import {
+  CharacterLimitError,
+  CharacterNameTakenError,
+  MAX_CHARACTERS_PER_ACCOUNT,
+  OwnershipError,
+} from '../../auth/sessionAuthPort.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { emitEntryView, type SessionLiveWorld } from './liveWorldEntry.js'
 import {
@@ -79,6 +84,15 @@ function nameTakenError(): ServerEvent {
     type: 'error',
     code: 'rule_rejected',
     message: '이미 있는 이름입니다. 영문 대소문자만 다른 이름도 쓸 수 없습니다.',
+  }
+}
+
+/** 캐릭터 자리가 없다는 error 이벤트를 만든다. */
+function characterLimitError(): ServerEvent {
+  return {
+    type: 'error',
+    code: 'rule_rejected',
+    message: '캐릭터는 다섯까지 만들 수 있습니다. 새로 만들려면 먼저 캐릭터를 삭제하십시요.',
   }
 }
 
@@ -182,16 +196,30 @@ export function advanceCreate(
   return Promise.resolve()
 }
 
+/** 생성 대화를 시작해도 되는지. 자리가 없으면 알리고, 세는 사이 닫혔으면 조용히 false다. */
+async function canStartCreate(session: SessionContext): Promise<boolean> {
+  const characters = await session.sessionAuth.listCharacters(session.account.accountId)
+  if (session.isClosed()) return false
+  const full = characters.length >= MAX_CHARACTERS_PER_ACCOUNT
+  if (full) session.emit(characterLimitError())
+  return !full
+}
+
 /**
  * 2층 characterSelect StateHandler.
  *
- * onEnter: 계정 캐릭터 목록을 조회해 characterList + 선택 prompt를 발생시킨다.
+ * onEnter: 계정 캐릭터 목록을 조회해 characterList + 선택 prompt를 발생시키고, 미뤄 둔 오류가 있으면 그 뒤에
+ * 보낸다(클라이언트는 session:prompt를 받으면 일시 오류를 지운다).
  * handleInput: decider로 프레임을 해석하고, select면 소유권을 포트로 검증해 통과 시 entered 발생 +
- * command 전이, create면 create로 전이(전이가 create.onEnter를 실행해 첫 prompt 발생), OwnershipError면
- * unauthorized error + 상태 유지, reject면 session_state error + 유지. 무상태 핸들러라 ctx를 읽지 않는다.
+ * command 전이, create면 자리를 확인해 create로 전이(전이가 create.onEnter를 실행해 첫 prompt 발생)하거나
+ * rule_rejected error + 유지, OwnershipError면 unauthorized error + 상태 유지, reject면 session_state error + 유지.
+ * ctx는 onEnter가 `pendingSelectError`를 꺼낼 때만 쓴다.
  */
 const characterSelectHandler: StateHandler = {
-  async onEnter(_ctx, session) {
+  async onEnter(ctx, session) {
+    // 조회가 실패해도 남지 않게 기다리기 전에 비운다.
+    const pendingError = ctx.pendingSelectError
+    ctx.pendingSelectError = undefined
     const characters = await session.sessionAuth.listCharacters(session.account.accountId)
     session.emit({ type: 'session:characterList', characters })
     session.emit({
@@ -204,11 +232,15 @@ const characterSelectHandler: StateHandler = {
         { value: DELETE_SENTINEL, label: '캐릭터 삭제' },
       ],
     })
+    if (pendingError !== undefined) session.emit(pendingError)
   },
   async handleInput(_ctx, session, frame) {
     const decision = decideCharacterSelectInput(frame)
     if (decision.kind === 'reject') {
       session.emit(sessionStateError('현재 세션 단계에서 허용되지 않는 명령이다'))
+      return ConnectionState.characterSelect
+    }
+    if (decision.kind === 'create' && !(await canStartCreate(session))) {
       return ConnectionState.characterSelect
     }
     if (decision.kind === 'create' || decision.kind === 'delete') {
@@ -254,13 +286,21 @@ async function returnToNameStep(ctx: FsmContext, session: SessionContext): Promi
   return ConnectionState.create
 }
 
+/** 확정에서 자리가 없다고 거부되면 선택 화면으로 돌아간다. 오류는 characterSelect.onEnter가 보낸다. */
+function returnToSelect(ctx: FsmContext, session: SessionContext): ConnectionState {
+  if (session.isClosed()) return ConnectionState.create
+  ctx.pendingSelectError = characterLimitError()
+  return ConnectionState.characterSelect
+}
+
 /**
  * 2층 create StateHandler — 캐릭터 생성 다단 대화.
  *
  * onEnter: createProgress를 name 단계로 초기화(advanceCreate 경유)하고 첫 prompt(create:name)를 발생시킨다.
  * handleInput: reducer로 프레임을 해석해 — advance면 advanceCreate로 서브스텝을 전진(BLOCKER 1)하고 다음
  * prompt를 발생시킨 뒤 create를 유지, complete면 검증된 dto로 캐릭터를 생성(BLOCKER 2)·entered 발생 후
- * command로 전이, reject면 session_state error를 발생시키고 현재 단계를 유지한다.
+ * command로 전이, reject면 session_state error를 발생시키고 현재 단계를 유지한다. 확정에서 자리가 없으면
+ * characterSelect로 돌아간다.
  * onExit: create를 이탈할 때 createProgress를 정리한다(create 밖에선 null 불변식).
  */
 const createHandler: StateHandler = {
@@ -296,6 +336,7 @@ const createHandler: StateHandler = {
       summary = await session.sessionAuth.createCharacter(session.account.accountId, decision.dto)
     } catch (error) {
       if (error instanceof CharacterNameTakenError) return returnToNameStep(ctx, session)
+      if (error instanceof CharacterLimitError) return returnToSelect(ctx, session)
       throw error
     }
     // createCharacter await 도중을 포함해 소켓이 닫혔으면 create에 머문다. 캐릭터는 이미 생성됐으므로 재접속 후

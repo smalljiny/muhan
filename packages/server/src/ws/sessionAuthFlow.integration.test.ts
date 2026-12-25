@@ -21,6 +21,7 @@ import {
   waitFor,
   DEFAULT_TEST_ORIGIN,
 } from './wsTestClient.testutil.js'
+import { CREATE_SENTINEL, SELECT_CHARACTER_PROMPT_ID } from './fsm/sessionFsm.js'
 import { makeTemplateIndex } from '../items/objectFixtures.testutil.js'
 import { composeCharacterFlags } from '../character/flags.js'
 import { checkPvpGate } from '../combat/pvp.js'
@@ -197,6 +198,37 @@ describe('account-character seam 통합 (select/enter/resume)', () => {
     const next = await reader.next()
     // echo:result가 아니라 error 거부가 온다(characterSelect 상태 유지 증거 — command 라우터 미도달).
     expect(next).toMatchObject({ type: 'error' })
+  })
+
+  it('다섯을 가진 계정이 생성을 고르면 rule_rejected만 받고, 이어서 가진 캐릭터로 들어간다', async () => {
+    for (let i = 2; i <= 5; i += 1) {
+      await characters.insert(makeCharacter({ _id: `char-A${i}`, name: `무한전사${i}` }))
+    }
+    const app = await buildAdapterApp()
+    const ws = await authedClient(app)
+
+    const reader = createMessageReader(ws)
+    await reader.next() // system:hello
+    ws.send(JSON.stringify({ type: 'system:ready', protocolVersion: PROTOCOL_VERSION }))
+    await reader.next() // session:characterList
+    await reader.next() // session:prompt(selectCharacter)
+
+    ws.send(
+      JSON.stringify({
+        type: 'session:reply',
+        promptId: SELECT_CHARACTER_PROMPT_ID,
+        value: CREATE_SENTINEL,
+      }),
+    )
+    expect(await reader.next()).toMatchObject({
+      type: 'error',
+      code: 'rule_rejected',
+      message: '캐릭터는 다섯까지 만들 수 있습니다. 새로 만들려면 먼저 캐릭터를 삭제하십시요.',
+    })
+
+    // 바로 다음 프레임이 entered다 — 거부 뒤에 목록이나 물음이 끼지 않았다.
+    ws.send(JSON.stringify({ type: 'session:selectCharacter', characterId: 'char-A5' }))
+    expect(await reader.next()).toMatchObject({ type: 'session:entered', characterId: 'char-A5' })
   })
 
   it('link-dead 재접속 → 같은 캐릭터 select → session:resumed (재연결 seam 관통)', async () => {

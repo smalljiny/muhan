@@ -149,7 +149,7 @@ export interface SessionContext {
 
 /**
  * applyTransition·enterInitialState·서브스텝 진행이 변이하는 최소 컨텍스트. ConnectionContext가 구조적으로
- * 충족한다. `state`는 FSM 현재 상태, `createProgress`는 create 대화 서브상태(create 밖에선 null)다.
+ * 충족한다. `state`는 FSM 현재 상태, `createProgress`는 create 대화 서브상태(create 밖에선 null)다. 소켓 수명 동안 산다.
  */
 export interface FsmContext {
   state: ConnectionState
@@ -157,6 +157,8 @@ export interface FsmContext {
   // delete(자살) 서브플로우의 대상 슬롯 — 대상 선택(1단계) 후 확인(2단계) 전까지만 채워진다.
   // delete 밖에선 null(delete.onExit가 정리) — createProgress와 동일한 "서브상태는 자기 상태 밖에서 null" 불변식.
   deleteProgress: DeleteProgress | null
+  // 다음 선택 화면에서 목록과 물음 뒤에 보낼 오류. characterSelect.onEnter가 들어오자마자 꺼내 비운다.
+  pendingSelectError?: ServerEvent | undefined
 }
 
 /** delete 서브플로우 진행 — 선택된 삭제 대상 캐릭터 id. `ctx.deleteProgress`에 산다(delete 밖에선 null). */
@@ -170,7 +172,7 @@ export interface DeleteProgress {
  * `onEnter`는 상태 진입 시(applyTransition·enterInitialState) 1회 실행돼 초기 이벤트를 발생시킨다.
  * `handleInput`은 그 상태에서 받은 프레임을 처리하고 다음 상태를 반환한다(같은 상태 반환=유지).
  * `onExit`은 상태 이탈 시 실행된다(create가 createProgress를 정리한다). 모든 콜백은 `FsmContext`를 받아
- * 대화 상태에 접근한다 — 무상태 핸들러(characterSelect·command)는 ctx를 읽지 않는다.
+ * 대화 상태에 접근한다 — characterSelect는 onEnter에서 `pendingSelectError`만 읽고, command는 ctx를 읽지 않는다.
  */
 export interface StateHandler {
   onEnter?(ctx: FsmContext, session: SessionContext): Promise<void>
