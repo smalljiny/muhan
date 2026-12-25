@@ -4,7 +4,8 @@
 //   그린다. 그 전까지는 방 설명이 화면에 없었다.
 // - 앞의 world:room이 버퍼 상한으로 빠졌으면 받을 때 적어 둔 앞의 방(previousRoom)으로 판정한다.
 // - 띠는 거르지 않은 이벤트로 정한다. 탭이나 채널 표시가 띠를 바꾸지 않는다.
-// - 비어 있지 않은 품목과 글 목록, 그리고 글과 편지는 표다. 이벤트마다 다시 도는 함수라 표의 내용은 그리는 쪽이 만든다.
+// - 비어 있지 않은 품목과 글 목록, 패거리 목록, 그리고 글과 편지, 대장이 늘 있는 그룹원 목록은 표다. 이벤트마다
+//   다시 도는 함수라 표의 내용은 그리는 쪽이 만든다.
 // - 설정 목록은 받을 때 적어 둔 방법(optionsDisplay)대로 표나 바뀐 것만 적은 한 줄이 되거나 항목을 만들지 않는다.
 //   적어 둔 것이 없으면 표다.
 // - 표마다 지금 방에서 받은 것인지 적는다. 다른 방의 표는 듣지 않는다(docs/specs/transport-shell.md 「로그 안의 표」).
@@ -21,7 +22,13 @@ import type { LoggedCommand, LoggedEvent } from '../transport/wsClient'
 import { describeEvent } from './describeEvent'
 import { TIPS } from './firstTimeTips'
 import { logCategoryOf, type LogTab } from './logCategory'
-import { nextArticleNumber, optionsChangeText, type LogTableEvent } from './logTable'
+import {
+  nextArticleNumber,
+  optionsChangeText,
+  type FamilyListingEvent,
+  type FamilyTableListingEvent,
+  type LogTableEvent,
+} from './logTable'
 import { filterEventStream, type ChatStreamChannel } from './streamChannel'
 
 export type RoomEvent = Extract<ServerEvent, { type: 'world:room' }>
@@ -99,7 +106,22 @@ function roomBandsOf(rooms: readonly LoggedRoom[]): RoomBands {
   }
 }
 
-/** 표로 그릴 이벤트. 표가 아니면 null이다. */
+/** 줄이 있어 표로 그릴 패거리 목록인지. */
+function isTableListing(event: FamilyListingEvent): event is FamilyTableListingEvent {
+  const { view } = event
+  switch (view.kind) {
+    case 'online':
+      return view.people.length > 0
+    case 'roster':
+      return view.members.length > 0
+    case 'all':
+      return view.families.length > 0
+    case 'whois':
+      return false
+  }
+}
+
+/** 표로 그릴 이벤트. 표가 아니면 null이다. 받은 이벤트를 그대로 돌려줘야 표의 메모가 유지된다. */
 function tableEventOf({ event, optionsDisplay }: LoggedEvent): LogTableEvent | null {
   switch (event.type) {
     case 'shop:list':
@@ -108,7 +130,12 @@ function tableEventOf({ event, optionsDisplay }: LoggedEvent): LogTableEvent | n
       return event.entries.length > 0 ? event : null
     case 'board:article':
     case 'mail:letters':
+    case 'group:members':
       return event
+    case 'family:listing':
+      return isTableListing(event) ? event : null
+    case 'family:composing':
+      return event.step === 'join' && event.families.length > 0 ? event : null
     case 'character:options':
       return optionsDisplay === undefined || optionsDisplay.kind === 'table' ? event : null
     default:

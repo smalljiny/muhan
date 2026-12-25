@@ -59,8 +59,6 @@ const FIXED: readonly [source: string, key: TextKey, expected: string][] = [
   ['// command12.c:222', 'expelled', '당신은 패거리에서 추방되었습니다.'],
   ['// command11.c:789', 'whoBlind', '당신은 눈이 멀어 있습니다!'],
   ['// command11.c:815', 'whoNone', '당신은 어떤 패거리에도 소속되어 있지 않습니다.'],
-  ['// command11.c:831', 'whoMemberPrefix', '   '],
-  ['// command11.c:835', 'whoApplicantPrefix', '(-)'],
   ['// command12.c:312', 'rosterNotMember', '당신은 패거리에 가입되어 있지 않습니다.'],
   ['// command11.c:859', 'listBossColumn', '두목이름'],
   ['// command11.c:860', 'listDivider', '-'.repeat(44)],
