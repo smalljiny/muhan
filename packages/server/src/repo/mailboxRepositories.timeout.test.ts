@@ -114,8 +114,8 @@ const WRITES: readonly (readonly [...Call, unknown])[] = [
     expect.objectContaining({ number: 2, readnum: 0 }),
   ],
   [
-    'board.toggleDeleted',
-    ({ board }) => board.toggleDeleted(BOARD, 3),
+    'board.deletePost',
+    ({ board }) => board.deletePost(BOARD, 3),
     expect.objectContaining({ number: 3, readnum: -1 }),
   ],
   ['vote.writeBallot', ({ vote }) => vote.writeBallot('char-b', 1, 'B'), undefined],

@@ -251,22 +251,34 @@ describe('BoardRepository (integration)', () => {
     })
   })
 
-  describe('toggleDeleted', () => {
-    it('0 → −1 → 1, 갱신 뒤 문서를 돌려준다', async () => {
-      await seed(2, 0)
-      expect((await repo.toggleDeleted(100, 2))?.readnum).toBe(-1)
-      expect((await repo.toggleDeleted(100, 2))?.readnum).toBe(1)
-      expect((await repo.findPost(100, 2))?.readnum).toBe(1)
+  describe('deletePost', () => {
+    it.each([
+      [0, -1],
+      [5, -5],
+    ])('조회수 %i → %i, 갱신 뒤 문서를 돌려준다', async (readnum, deleted) => {
+      await seed(2, readnum)
+      expect((await repo.deletePost(100, 2))?.readnum).toBe(deleted)
+      expect((await repo.findPost(100, 2))?.readnum).toBe(deleted)
     })
 
-    it('5 → −5 → 5', async () => {
+    it.each([-1, -5])('이미 지운 글(%i)은 null이고 값이 그대로다', async (readnum) => {
+      await seed(2, readnum)
+      expect(await repo.deletePost(100, 2)).toBeNull()
+      expect((await repo.findPost(100, 2))?.readnum).toBe(readnum)
+    })
+
+    it('없는 번호는 null이고 다른 글을 바꾸거나 새로 만들지 않는다', async () => {
       await seed(2, 5)
-      expect((await repo.toggleDeleted(100, 2))?.readnum).toBe(-5)
-      expect((await repo.toggleDeleted(100, 2))?.readnum).toBe(5)
+      expect(await repo.deletePost(100, 9)).toBeNull()
+      expect((await repo.findPost(100, 2))?.readnum).toBe(5)
+      expect(await db.collection('boardPosts').countDocuments()).toBe(1)
     })
 
-    it('없는 번호는 null이다', async () => {
-      expect(await repo.toggleDeleted(100, 9)).toBeNull()
+    it('같은 글을 동시에 두 번 지우면 하나만 성공하고 글은 지워진 채다', async () => {
+      await seed(2, 5)
+      const results = await Promise.all([repo.deletePost(100, 2), repo.deletePost(100, 2)])
+      expect(results.filter((post) => post !== null).map((post) => post.readnum)).toEqual([-5])
+      expect((await repo.findPost(100, 2))?.readnum).toBe(-5)
     })
   })
 
@@ -279,7 +291,7 @@ describe('BoardRepository (integration)', () => {
       const n = number as number
       await expect(repo.findPost(100, n)).rejects.toThrow()
       await expect(repo.readAndCount(100, n, { includeDeleted: true })).rejects.toThrow()
-      await expect(repo.toggleDeleted(100, n)).rejects.toThrow()
+      await expect(repo.deletePost(100, n)).rejects.toThrow()
       expect((await repo.findPost(100, 2))?.readnum).toBe(0)
     })
 
@@ -290,7 +302,7 @@ describe('BoardRepository (integration)', () => {
       await expect(repo.listPosts(b, { includeDeleted: true, limit: 10 })).rejects.toThrow()
       await expect(repo.findPost(b, 2)).rejects.toThrow()
       await expect(repo.readAndCount(b, 2, { includeDeleted: true })).rejects.toThrow()
-      await expect(repo.toggleDeleted(b, 2)).rejects.toThrow()
+      await expect(repo.deletePost(b, 2)).rejects.toThrow()
       expect(await db.collection('boardCounters').countDocuments()).toBe(0)
       expect((await repo.findPost(100, 2))?.readnum).toBe(0)
     })

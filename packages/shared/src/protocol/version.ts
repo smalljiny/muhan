@@ -153,5 +153,9 @@
  *
  * 87 — known-spells-event: 배운 주문 목록 이벤트 character:spells. 판별 union variant 추가로 구버전이 거부한다. 병합
  * 직전 develop 값(86) + 1이며, 앞서면 develop + 1로 다시 매긴다.
+ *
+ * 88 — board-post-permanent-delete: 이벤트 board:deleted에서 필수 키 restored를 뺀다(지운 글을 되살리지 않는다). 구버전은
+ * 키가 없어서, 새 버전은 strict라 모르는 키여서 서로의 프레임을 거부한다. 병합 직전 develop 값(87) + 1이며, 앞서면
+ * develop + 1로 다시 매긴다.
  */
-export const PROTOCOL_VERSION = 87
+export const PROTOCOL_VERSION = 88

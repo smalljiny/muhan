@@ -116,12 +116,6 @@ describe('원문 문구 표(board.c·magic1.c)', () => {
     },
     // board.c:448
     { line: 'board.c:448', actual: BOARD_TEXT.deleted, expected: '게시물이 삭제되었습니다.' },
-    // board.c:451
-    {
-      line: 'board.c:451',
-      actual: BOARD_TEXT.restored,
-      expected: '삭제된 게시물을 복구하였습니다.',
-    },
     // 포트 문구 — 글 줄 수 상한(D10)
     {
       line: 'port:tooLong',
@@ -140,8 +134,8 @@ describe('원문 문구 표(board.c·magic1.c)', () => {
     expect(actual).toBe(expected)
   })
 
-  it('문구 키는 원문 15개 + 포트 2개다', () => {
-    expect(Object.keys(BOARD_TEXT)).toHaveLength(17)
+  it('문구 키는 원문 14개 + 포트 2개다', () => {
+    expect(Object.keys(BOARD_TEXT)).toHaveLength(16)
   })
 })
 

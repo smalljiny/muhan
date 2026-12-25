@@ -148,7 +148,7 @@ describe('게시판 — 쓰기·읽기·글삭제 흐름 (실 소켓 · 실 Mong
     return mongo.db.collection('boardPosts').findOne({ _id: `100:${number}` } as never)
   }
 
-  it('쓰기 → 읽기 → 글삭제·복구가 실 Mongo에 곧바로 반영되고 관찰자에게 알린다', async () => {
+  it('쓰기 → 읽기 → 글삭제가 실 Mongo에 곧바로 반영되고 관찰자에게 알린다', async () => {
     await seed(A, A_NAME, 4, BOARD_ROOM)
     await seed(B, B_NAME, 4, BOARD_ROOM)
     await seed(D, D_NAME, 12, FAR_ROOM)
@@ -203,20 +203,26 @@ describe('게시판 — 쓰기·읽기·글삭제 흐름 (실 소켓 · 실 Mong
       correlationId: 'd1',
     })
     send(a, { type: 'board:delete', number: 2, id: 'd2' })
-    expect(await nextOfType(a.reader, 'board:deleted')).toEqual({
-      type: 'board:deleted',
-      restored: false,
-    })
+    expect(await nextOfType(a.reader, 'board:deleted')).toEqual({ type: 'board:deleted' })
 
-    // 비-DM 목록에서는 빠지고, DM 목록에는 음수 조회수(board.c:445 `readnum = -readnum`)로 남는다. DM이 복구한다.
+    // 비-DM 목록에서는 빠지고, DM 목록에는 음수 조회수(board.c:445 `readnum = -readnum`)로 남는다.
     expect(await listOf(b, 'l1')).toEqual([])
     expect(await listOf(d, 'l2')).toMatchObject([{ number: 2, readnum: -1 }])
-    send(d, { type: 'board:delete', number: 2, id: 'd3' })
-    expect(await nextOfType(d.reader, 'board:deleted')).toEqual({
-      type: 'board:deleted',
-      restored: true,
-    })
-    expect(await listOf(b, 'l3')).toMatchObject([{ number: 2, readnum: 1 }])
+
+    // 지운 글을 다시 지워도 되살아나지 않는다 — DM도 글쓴이도 같은 거부를 받는다.
+    for (const [session, id] of [
+      [d, 'd3'],
+      [a, 'd4'],
+    ] as const) {
+      send(session, { type: 'board:delete', number: 2, id })
+      expect(await nextOfType(session.reader, 'error')).toMatchObject({
+        code: 'rule_rejected',
+        message: '삭제된 게시물입니다.',
+        correlationId: id,
+      })
+    }
+    expect(await storedPost(2)).toMatchObject({ readnum: -1 })
+    expect(await listOf(b, 'l3')).toEqual([])
   })
 
   it('게시판 봐는 info:result 대신 그 게시판 목록을 보내고 같은 방 관찰자에게 알린다', async () => {

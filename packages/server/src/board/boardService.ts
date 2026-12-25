@@ -21,11 +21,14 @@ import type { BoardStore, StoredBoardPost } from './boardStore.js'
  *
  * - 읽기(board.c:350-386): 없는 번호 → 삭제 글(비-DM) → 관찰자 통지 → 조회수 갱신(읽는 이 ≠ 올린이) →
  *   글. 머리의 `readnum`은 증가 **전** 값이다.
- * - 글삭제(board.c:433-452): 없는 번호 → 권한(올린이 또는 DM) → 원자 토글. 관찰자 통지 없음.
+ * - 글삭제(board.c:433-452): 없는 번호 → 권한(올린이 또는 DM) → 이미 지운 글 → 원자 갱신. 관찰자 통지 없음.
+ *   원본은 지운 글을 다시 지우면 되살리지만 포트는 올린이도 DM도 되살리지 못하게 한다(#361).
  * - 읽기의 갱신은 비-DM이면 삭제 글을 빼고 센다. 조회와 갱신 사이에 글이 지워지면 조회수를 바꾸지 않고
  *   "삭제된 게시물입니다."로 답한다. 비-DM의 null은 글이 사라진 경우와 가르지 않는다(다시 읽지 않는다).
- * - DM의 읽기와 글삭제는 조회와 원자 갱신 사이에 글이 사라졌을 때만 null을 받고 "범위에 벗어나는
- *   게시물입니다."로 답한다.
+ * - DM의 읽기는 조회와 원자 갱신 사이에 글이 사라졌을 때만 null을 받고 "범위에 벗어나는 게시물입니다."로
+ *   답한다.
+ * - 글삭제의 갱신은 지우지 않은 글만 찾는다. 조회와 갱신 사이에 글이 지워지거나 사라지면 null을 받고
+ *   "삭제된 게시물입니다."로 답한다. 둘을 가르지 않는다.
  * - 올린이 비교는 이름이 아니라 캐릭터 `_id`다(D6).
  *
  * ## 송출 정규화(#338·#356)
@@ -153,7 +156,7 @@ export async function readBoardPost(
   return { ok: true, event: toArticle(before) }
 }
 
-/** 글삭제 — 범위 → 권한 → 원자 토글(board.c:433-452). 같은 명령이 복구도 한다. */
+/** 글삭제 — 범위 → 권한 → 이미 지운 글 → 원자 갱신(board.c:433-452). 지운 글은 되살리지 않는다(#361). */
 export async function deleteBoardPost(
   store: BoardStore,
   board: number,
@@ -165,7 +168,9 @@ export async function deleteBoardPost(
   if (found.authorId !== actor.id && !actor.isDm) {
     return { ok: false, message: BOARD_TEXT.noPermission }
   }
-  const toggled = await store.toggleDeleted(board, number)
-  if (toggled === null) return OUT_OF_RANGE
-  return { ok: true, event: { type: 'board:deleted', restored: toggled.readnum >= 0 } }
+  if (found.readnum < 0) return DELETED_POST
+  // 조회와 갱신 사이에 다른 캐릭터의 레인이 글을 지웠으면 null을 받고 저장된 값은 그대로다.
+  const deleted = await store.deletePost(board, number)
+  if (deleted === null) return DELETED_POST
+  return { ok: true, event: { type: 'board:deleted' } }
 }

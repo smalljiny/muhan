@@ -79,10 +79,10 @@ function fakeStore(seed: StoredBoardPost[] = []): FakeStore {
       update(board, number, before.readnum < 0 ? before.readnum - 1 : before.readnum + 1)
       return Promise.resolve(before)
     },
-    toggleDeleted: (board, number) => {
-      record('toggleDeleted', [board, number])
+    deletePost: (board, number) => {
+      record('deletePost', [board, number])
       const post = posts.get(key(board, number))
-      if (post === undefined) return Promise.resolve(null)
+      if (post === undefined || post.readnum < 0) return Promise.resolve(null)
       return Promise.resolve(update(board, number, post.readnum === 0 ? -1 : -post.readnum))
     },
   }
@@ -303,7 +303,7 @@ describe('readBoardPost — 판정 순서', () => {
   it('조회와 갱신 사이에 지워지면 비-DM에게 삭제된 게시물이고 조회수는 그대로다', async () => {
     // board.c:359-363 같은 문구 — 다른 캐릭터의 글삭제가 끼어든 경합
     const store = fakeStore([post(2, { readnum: 5 })])
-    changeAfterFind(store, () => store.toggleDeleted(100, 2))
+    changeAfterFind(store, () => store.deletePost(100, 2))
     expect(await readBoardPost(store, 100, 2, READER, () => {})).toEqual({
       ok: false,
       message: DELETED_POST,
@@ -313,7 +313,7 @@ describe('readBoardPost — 판정 순서', () => {
 
   it('조회와 갱신 사이에 지워져도 DM은 글을 읽고 조회수는 음수 쪽으로 준다', async () => {
     const store = fakeStore([post(2, { readnum: 5 })])
-    changeAfterFind(store, () => store.toggleDeleted(100, 2))
+    changeAfterFind(store, () => store.deletePost(100, 2))
     const result = await readBoardPost(store, 100, 2, DM_ACTOR, () => {})
     expect(result.ok && result.event.type === 'board:article' && result.event.readnum).toBe(-5)
     expect(store.posts.get('100:2')?.readnum).toBe(-6)
@@ -339,7 +339,7 @@ describe('deleteBoardPost — 판정 순서', () => {
       ok: false,
       message: OUT_OF_RANGE,
     })
-    expect(store.count('toggleDeleted')).toBe(0)
+    expect(store.count('deletePost')).toBe(0)
   })
 
   it('남의 글은 비-DM에게 권한 없음이다', async () => {
@@ -349,35 +349,80 @@ describe('deleteBoardPost — 판정 순서', () => {
       ok: false,
       message: NO_PERMISSION,
     })
-    expect(store.count('toggleDeleted')).toBe(0)
+    expect(store.count('deletePost')).toBe(0)
   })
 
-  it('DM은 남의 글을 지운다 — 0 → −1이면 삭제', async () => {
+  it.each([
+    [0, -1],
+    [5, -5],
+  ])('DM은 남의 글을 지운다 — %i → %i', async (readnum, deleted) => {
     // board.c:445-449
-    const store = fakeStore([post(2)])
+    const store = fakeStore([post(2, { readnum })])
     expect(await deleteBoardPost(store, 100, 2, DM_ACTOR)).toEqual({
       ok: true,
-      event: { type: 'board:deleted', restored: false },
+      event: { type: 'board:deleted' },
     })
-    expect(store.posts.get('100:2')?.readnum).toBe(-1)
+    expect(store.posts.get('100:2')?.readnum).toBe(deleted)
   })
 
-  it('올린이가 삭제 글을 다시 지우면 복구다 — −5 → 5', async () => {
-    // board.c:450-452
+  it.each([
+    ['올린이', '올린이', AUTHOR, AUTHOR],
+    ['올린이', '운영자', AUTHOR, DM_ACTOR],
+    ['운영자', '올린이', DM_ACTOR, AUTHOR],
+    ['운영자', '운영자', DM_ACTOR, DM_ACTOR],
+  ])(
+    '%s가 지운 글을 %s가 다시 지우면 삭제된 게시물이고 값은 그대로다',
+    async (_first, _second, first, second) => {
+      // 원본(board.c:450-452)은 되살린다 — 포트는 막는다
+      const store = fakeStore([post(2, { readnum: 5 })])
+      expect((await deleteBoardPost(store, 100, 2, first)).ok).toBe(true)
+      expect(store.posts.get('100:2')?.readnum).toBe(-5)
+
+      expect(await deleteBoardPost(store, 100, 2, second)).toEqual({
+        ok: false,
+        message: DELETED_POST,
+      })
+      expect(store.posts.get('100:2')?.readnum).toBe(-5)
+      expect(store.count('deletePost')).toBe(1)
+    },
+  )
+
+  it('권한이 없으면 지운 글에도 권한 없음이고 값은 그대로다', async () => {
     const store = fakeStore([post(2, { readnum: -5 })])
-    expect(await deleteBoardPost(store, 100, 2, AUTHOR)).toEqual({
-      ok: true,
-      event: { type: 'board:deleted', restored: true },
+    expect(await deleteBoardPost(store, 100, 2, READER)).toEqual({
+      ok: false,
+      message: NO_PERMISSION,
     })
+    expect(store.posts.get('100:2')?.readnum).toBe(-5)
+    expect(store.count('deletePost')).toBe(0)
   })
 
-  it('조회와 토글 사이에 글이 사라지면 범위 밖이다', async () => {
+  it.each([
+    ['올린이', AUTHOR],
+    ['운영자', DM_ACTOR],
+  ])(
+    '조회와 갱신 사이에 다른 사람이 지우면 %s에게 삭제된 게시물이고 값은 그대로다',
+    async (_label, actor) => {
+      const store = fakeStore([post(2, { readnum: 5 })])
+      changeAfterFind(store, () => store.deletePost(100, 2))
+      expect(await deleteBoardPost(store, 100, 2, actor)).toEqual({
+        ok: false,
+        message: DELETED_POST,
+      })
+      expect(store.count('deletePost')).toBe(2)
+      expect(store.posts.get('100:2')?.readnum).toBe(-5)
+    },
+  )
+
+  it('조회와 갱신 사이에 글이 사라져도 삭제된 게시물이다', async () => {
+    // 지워진 것과 가르려고 다시 읽지 않는다.
     const store = fakeStore([post(2)])
-    store.toggleDeleted = () => Promise.resolve(null)
+    changeAfterFind(store, () => store.posts.delete('100:2'))
     expect(await deleteBoardPost(store, 100, 2, AUTHOR)).toEqual({
       ok: false,
-      message: OUT_OF_RANGE,
+      message: DELETED_POST,
     })
+    expect(store.posts.has('100:2')).toBe(false)
   })
 })
 

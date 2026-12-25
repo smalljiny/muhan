@@ -105,8 +105,8 @@ const READ_COUNT_PIPELINE = [
   },
 ]
 
-/** 삭제·복구 토글 파이프라인 — 0이면 −1, 아니면 부호를 뒤집는다. */
-const TOGGLE_DELETED_PIPELINE = [
+/** 삭제 파이프라인 — 0이면 −1, 아니면 부호를 뒤집는다. 필터가 지우지 않은 글(readnum ≥ 0)만 고른다. */
+const DELETE_PIPELINE = [
   {
     $set: {
       readnum: { $cond: [{ $eq: ['$readnum', 0] }, -1, { $multiply: ['$readnum', -1] }] },
@@ -119,7 +119,7 @@ const TOGGLE_DELETED_PIPELINE = [
  *
  * 원본은 게시판 색인 파일에 레코드를 이어 쓰고 글 수 + 1로 번호를 매겼으며, 삭제·정리에
  * 셸 `mv -f` 호출을 썼다(`board.c`). 포트는 `boardCounters` 원자 증가로 번호를 발급하고,
- * 조회수·삭제 토글을 파이프라인 `findOneAndUpdate` 한 번으로 한다. 이름이 파일 경로나 셸 명령에
+ * 조회수 갱신과 삭제를 파이프라인 `findOneAndUpdate` 한 번으로 한다. 이름이 파일 경로나 셸 명령에
  * 닿지 않는다(전역 불변식 6).
  *
  * 쓰기는 SaveEngine 밖에서 즉시 하고, 넣기 전에 경계 스키마로 검증한다(`mailRepository` 관례).
@@ -204,7 +204,7 @@ export class BoardRepository {
   /**
    * 조회수를 원자 갱신하고 갱신 **전** 문서를 돌려준다. includeDeleted가 false면 readnum < 0인 글을
    * 갱신 필터에서 뺀다. 맞는 글이 없으면 아무것도 쓰지 않고 null. 저장 문서가 경계 스키마를 어기면
-   * 갱신은 반영된 채 throw한다(toggleDeleted도 같다, mailRepository 관례).
+   * 갱신은 반영된 채 throw한다(deletePost도 같다, mailRepository 관례).
    */
   async readAndCount(
     board: number,
@@ -220,13 +220,18 @@ export class BoardRepository {
     return doc === null ? null : toPost(doc)
   }
 
-  /** 삭제·복구를 원자 토글하고 갱신 **뒤** 문서를 돌려준다(부호로 복구 여부를 판정). 없으면 null. */
-  async toggleDeleted(board: number, number: number): Promise<BoardPost | null> {
-    const doc = await this.posts.findOneAndUpdate(
-      this.postFilter(board, number),
-      TOGGLE_DELETED_PIPELINE,
-      { returnDocument: 'after' },
-    )
+  /**
+   * 지우지 않은 글을 한 번의 원자 갱신으로 지우고 갱신 **뒤** 문서를 돌려준다. 이미 지운 글(readnum < 0)과
+   * 없는 글은 아무것도 쓰지 않고 null.
+   */
+  async deletePost(board: number, number: number): Promise<BoardPost | null> {
+    const filter: Filter<BoardPostDoc> = {
+      ...this.postFilter(board, number),
+      readnum: { $gte: 0 },
+    }
+    const doc = await this.posts.findOneAndUpdate(filter, DELETE_PIPELINE, {
+      returnDocument: 'after',
+    })
     return doc === null ? null : toPost(doc)
   }
 }
