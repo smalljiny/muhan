@@ -89,29 +89,30 @@ P-T 밖의 단언이 깨지거나, P-F의 파일을 고쳐야 하거나, P-L을 
   Refs #208, #89
   ```
 
-### [ ] Story 2: 세션 쿠키를 발급하고 지우는 라우트
+### [x] Story 2: 세션 쿠키를 발급하고 지우는 라우트
 
 - **Type**: tdd
 - **Goal**: 스펙 §3.1의 세 라우트를 넣는다(G2, G3, G4).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for the three session routes
-  - [ ] T2.2 — Add the request and response schemas to shared
-  - [ ] T2.3 — Share the origin check with the game socket gate
-  - [ ] T2.4 — Add the session issuer seam and its Firebase implementation
-  - [ ] T2.5 — Add the three routes with the per-account issue limit
+  - [x] T2.1 — Write failing tests for the three session routes
+  - [x] T2.2 — Add the request and response schemas to shared
+  - [x] T2.3 — Share the origin check with the game socket gate
+  - [x] T2.4 — Add the session issuer seam and its Firebase implementation
+  - [x] T2.5 — Add the three routes with the per-account issue limit
     - 제한은 주입한 시계로 세는 순수 모듈로 둔다. 1분이 지난 계정의 기록은 지워 기억이 끝없이 늘지 않게 한다.
 - **Completion Criteria**:
-  - [ ] P-V 명령이 모두 exit 0
-  - [ ] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 스펙 §3.1 표의 L1~L8마다 앞의 조건을 모두 통과한 입력으로 상태 코드와 본문을 보는 단언이 있다
-  - [ ] ID 토큰 검증이 취소까지 보고, 취소, 중지, 삭제는 401 `invalid_token`, 그 밖의 오류는 500이라는 단언이 있다
-  - [ ] 발급한 쿠키의 속성 여섯이 스펙과 같고, 그 쿠키로 `/game` 업그레이드가 통과한다는 단언이 있다
-  - [ ] `DELETE`가 쿠키가 없을 때와 무효일 때도 204이고, 개발용과 실 로그인의 삭제 쿠키 속성이 스펙과 같다는 단언이 있다
-  - [ ] `GET`이 쿠키가 없거나 무효면 `authenticated: false`, 유효하면 `true`를 주고, 검증이 던지면 500이라는 단언이 있다
-  - [ ] 개발용 서버에서 `POST`가 404이고 `GET`의 `login`이 `{ kind: 'dev' }`라는 단언이 있다
-  - [ ] 세 라우트의 응답에 `Cache-Control: no-store`가 있고, 로그에 ID 토큰과 쿠키 값이 없다는 단언이 있다
-  - [ ] 발급 제한이 11번째를 막고 1분 뒤 풀리며, 다른 계정에 영향이 없고, 지난 기록을 지운다는 단언이 있다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 명령이 모두 exit 0
+  - [x] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 스펙 §3.1 표의 L1~L8마다 앞의 조건을 모두 통과한 입력으로 상태 코드와 본문을 보는 단언이 있다
+  - [x] ID 토큰 검증이 취소까지 보고, 취소, 중지, 삭제는 401 `invalid_token`, 그 밖의 오류는 500이라는 단언이 있다
+  - [x] 발급한 쿠키의 속성 여섯이 스펙과 같고, 그 쿠키로 `/game` 업그레이드가 통과한다는 단언이 있다
+  - [x] `DELETE`가 쿠키가 없을 때와 무효일 때도 204이고, 개발용과 실 로그인의 삭제 쿠키 속성이 스펙과 같다는 단언이 있다
+  - [x] `GET`이 쿠키가 없거나 무효면 `authenticated: false`, 유효하면 `true`를 주고, 검증이 던지면 500이라는 단언이 있다
+  - [x] 개발용 서버에서 `POST`가 404이고 `GET`의 `login`이 `{ kind: 'dev' }`라는 단언이 있다
+  - [x] 세 라우트의 응답에 `Cache-Control: no-store`가 있고, 로그에 ID 토큰과 쿠키 값이 없다는 단언이 있다
+  - [x] 발급 제한이 11번째를 막고 1분 뒤 풀리며, 다른 계정에 영향이 없고, 지난 기록을 지운다는 단언이 있다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 588f5fd23710a3daadee90374e2ec7f2ac61461b
 - **Commit**: `feat(server): 구글 로그인의 세션 쿠키를 발급하고 지운다`
   ```
   Refs #208

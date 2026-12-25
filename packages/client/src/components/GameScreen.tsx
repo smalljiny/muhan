@@ -37,6 +37,8 @@ export interface GameScreenProps {
   logRef?: Ref<GameLogHandle>
   /** 좁은 화면에서만 준다. */
   optionsButton?: OptionsButtonProps | null
+  /** 좁은 화면에서만 준다. */
+  logoutButton?: OptionsButtonProps | null
 }
 
 /** 품목 표에서 고른 상품. 다른 방의 상점에서는 같은 부름말이 다른 물건을 부를 수 있어, 방이 바뀌면 푼다. */
@@ -60,6 +62,7 @@ export function GameScreen({
   tellSound,
   logRef,
   optionsButton = null,
+  logoutButton = null,
 }: GameScreenProps) {
   const { room, stats, inventory, options, knownSpells, events, olderChat, commands, session } =
     snapshot
@@ -157,6 +160,7 @@ export function GameScreen({
                 openerProps={openerProps}
                 dismiss={dismiss}
                 optionsButton={optionsButton}
+                logoutButton={logoutButton}
                 inert={boxOpen}
               />
             )

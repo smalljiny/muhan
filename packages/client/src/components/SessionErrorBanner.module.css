@@ -61,4 +61,9 @@
   .banner:has(+ * textarea) {
     margin-block: -12px -8px;
   }
+
+  /* 위에 다른 배너가 있으면 그것을 덮지 않는다. */
+  .banner + .banner:has(+ * textarea) {
+    margin-block-start: 0;
+  }
 }

@@ -243,6 +243,7 @@ export class WsClient {
   private readonly socketFactory: SocketFactory
   private socket: SocketLike | null = null
   private listeners: readonly (() => void)[] = []
+  private unopenedListeners: readonly (() => void)[] = []
   /** 다음에 기록할 이벤트나 명령에 매길 seq — 인스턴스 수명 동안 단조 증가한다. */
   private nextSeq = 0
   private snapshot: WsClientSnapshot = {
@@ -287,14 +288,31 @@ export class WsClient {
     }
   }
 
+  /**
+   * 소켓이 한 번도 열리지 못하고 닫힌 것의 구독. 해지 함수를 돌려준다. 소켓마다 판단하므로 재연결한 소켓이 열리지
+   * 못한 때도 알린다. 열렸다가 끊긴 것과 disconnect·reconnect로 스스로 닫은 것은 알리지 않는다.
+   * 서버가 업그레이드를 거부했는지, 닿지 못했는지는 브라우저가 알려 주지 않는다.
+   */
+  subscribeUnopened(listener: () => void): () => void {
+    this.unopenedListeners = [...this.unopenedListeners, listener]
+    return () => {
+      this.unopenedListeners = this.unopenedListeners.filter((l) => l !== listener)
+    }
+  }
+
   connect(): void {
     this.setStatus('connecting')
     const socket = this.socketFactory(this.url)
     this.socket = socket
-    socket.onopen = () => this.setStatus('connected')
+    let opened = false
+    socket.onopen = () => {
+      opened = true
+      this.setStatus('connected')
+    }
     socket.onclose = () => {
       this.socket = null
       this.setStatus('disconnected')
+      if (!opened) for (const listener of this.unopenedListeners) listener()
     }
     socket.onerror = () => this.pushError({ kind: 'socket', message: 'socket error' })
     socket.onmessage = (ev) => this.handleMessage(ev)
