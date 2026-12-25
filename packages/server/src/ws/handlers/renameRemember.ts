@@ -1,5 +1,6 @@
 import {
   RENAME_REMEMBER_TEXT as TEXT,
+  cleanGivenNameText,
   type ClientCommand,
   type ObjectInstance,
   type RoomNode,
@@ -32,7 +33,8 @@ import { isStorableObject, resolveLiveScope, type HandlerResult } from './itemHa
  * ## 처리 순서(두 명령 공통 틀)
  * 0. narrow → `now` 1회 → `resolveLiveScope`(라이브·방 없으면 `error{internal}`).
  * 1. `resolveUnwornTarget` 없음 → "그런 물건은 없어요."(:1055-1063·:1120-1125)
- * 2~3. 명명: OCNAME 없음 거부(:1073-1077) → 빈 이름이면 응답 없음(:1086-1089, D6).
+ * 2~3. 명명: OCNAME 없음 거부(:1073-1077) → 빈 이름이면 응답 없음(:1086-1089, D6). 이름은 이어진 결합 문자를
+ *      셋까지만 남긴 값으로 판정하고 새긴다(stacked-marks-limit 스펙 §3.2).
  *      기억: 광장 거부(:1127-1130) → 빈 돌이 아니면 거부(:1132-1135).
  * 4. 바뀐 새 문서(`renameObject`·`rememberRoom`) → `isStorableObject` 실패면 로그 + `error{internal}`, 상태 불변.
  * 5. 한 동기 블록: `register`(제자리 교체 `replaceById`) → `markObjectDirty`(바뀐 문서) 1회(§3.5).
@@ -154,11 +156,12 @@ function runRename(
   const located = locate(deps, command, actorId)
   if (!located.ok) return located.error
   const { target } = located
-  const judged = judgeRename(target.object, command.name)
+  const name = cleanGivenNameText(command.name)
+  const judged = judgeRename(target.object, name)
   if (judged === 'not-nameable') return ruleRejected(TEXT.notRenamable, command)
   if (judged === 'silent') return undefined
   const change: Change = {
-    updated: renameObject(target.object, command.name),
+    updated: renameObject(target.object, name),
     observedType: 'item:renameObserved',
     selfType: 'item:renamed',
   }

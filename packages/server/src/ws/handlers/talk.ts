@@ -1,4 +1,5 @@
 import {
+  stripForbiddenChatChars,
   TALK_TEXT,
   type ClientCommand,
   type CreatureInstance,
@@ -41,7 +42,8 @@ import {
  * 0. narrow → `resolveLiveScope`(라이브·방 없으면 `error{internal}`) → 행위자 flags 합성(은신을 풀면 다시 합성).
  * 1. `resolveRoomCreature` 없음 → `notHere`(:816-822). 사람은 찾지 않는다. 은신도 풀지 않는다.
  * 2. `releaseStealth`(:824) — 이후 단계는 해제된 엔트리를 쓴다.
- * 3. `judgeTalk`(:826-868).
+ * 3. `judgeTalk`(:826-868). 키워드는 이어진 결합 문자를 셋까지만 남긴 값으로 답을 찾고, 7의 관찰자에게도 같은
+ *    값을 보낸다. 와이어를 통과한 키워드는 정리해도 비지 않는다.
  * 4. 기본 대화·으쓱의 `hostile`이면 적으로 등록한다(:840-841·:866-867).
  * 5. 키워드가 일치하면 응답 뒤 행동을 한다(:883-1010). 주문 행동은 실행기(`talkCast.ts`)가 원본 case 3 순서로 실행한다.
  * 6. 주기 성공이면 새 소유 문서를 검증한 뒤 한 동기 블록에서 소지품에 넣고 한 번 저장 표시한다(D12).
@@ -255,7 +257,7 @@ function talk(
   const live = deps.releaseStealth(actorId) ?? scope.live
   const sceneFlags = live === scope.live ? flags : composeCharacterFlags(live.character, now)
   const scene = { actorId, live, room, creature, flags: sceneFlags, now }
-  const keyword = command.keyword ?? null
+  const keyword = command.keyword === undefined ? null : stripForbiddenChatChars(command.keyword)
   const entries = findTalkEntries(deps.corpus, creature)
   const outcome = judgeTalk({ creature, keyword, entries })
 

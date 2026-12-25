@@ -151,7 +151,7 @@ action  = { kind: 'attack' } | { kind: 'given', itemName }
 ```
 
 - 스키마는 모두 strict다. 결과는 상태 이벤트라 correlationId를 싣지 않고, 거부 `error`만 `id`를 되돌린다.
-- `keyword`는 플레이어가 쓴 글이 방에 보이는 값이라 채팅 본문과 같은 금지 문자를 막는다. `creatureName`·`text`는 원본 데이터라 막지 않는다.
+- `keyword`는 플레이어가 쓴 글이 방에 보이는 값이라 채팅 본문과 같은 금지 문자를 막는다. 서버는 이어진 결합 문자를 셋까지만 남긴 키워드로 판정하고 방에 보낸다(#304). `creatureName`·`text`는 원본 데이터라 막지 않는다.
 - MTALKS가 없는 몬스터에게 키워드를 물으면 기본 대화이므로 관찰자의 `keyword`는 null이다.
 - `talk:replied`는 transient 오류를 해제하고 `talk:observed`는 해제하지 않는다. 스트림 채널은 둘 다 기본값 `game`이다.
 - 로그 분류는 `action`으로 정한다. 줄은 나누지 않고 대답과 행동을 담은 한 줄 전체가 아래 분류를 쓴다. `알림`은 전체 탭에만, 나머지는 전투 탭에도 보인다.

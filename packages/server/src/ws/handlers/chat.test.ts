@@ -105,6 +105,21 @@ describe('createChatHandler', () => {
       })
     })
 
+    it('이어 붙인 결합 문자는 셋까지만 남겨 deliver한다', () => {
+      const { port, deliver } = spyPort()
+      const handler = createChatHandler(port, resolveName)
+
+      handler({ type: 'chat:message', channel: 'say', text: `a${'\u0301'.repeat(40)}b` }, actor)
+
+      expect(deliver).toHaveBeenCalledTimes(1)
+      expect(deliver).toHaveBeenCalledWith({
+        speaker: actor,
+        speakerName: '가람',
+        channel: 'say',
+        text: 'a\u0301\u0301\u0301b',
+      })
+    })
+
     it('정규화 뒤 빈 본문이면 deliver하지 않고 은신도 풀지 않은 채 빈 본문 원문으로 거부한다', () => {
       const { port, deliver } = spyPort()
       const release = vi.fn<ReleaseStealth>(() => undefined)

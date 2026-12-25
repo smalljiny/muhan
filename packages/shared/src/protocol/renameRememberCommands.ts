@@ -12,8 +12,8 @@ import { correlationIdFieldSchema, targetOrdinalPayloadSchema } from './payloads
  * - 판정 거부는 원문 `error{rule_rejected}` 1건이고 id를 correlationId로 반향한다. 결과는 상관 키 없는
  *   상태 이벤트(renameRememberEvents.ts)다.
  * - 서수·이름은 입력란이 원문 줄을 원본(:1043-1083)대로 다시 읽어 정한다(D4). 서버는 와이어 값만 판정한다.
- * - 바뀌는 필드는 소유 물건 문서에 이미 있어 저장 스키마를 바꾸지 않는다(D2). 이름 문자 규칙은 이
- *   와이어 단계에서만 막는다(D5).
+ * - 바뀌는 필드는 소유 물건 문서에 이미 있어 저장 스키마를 바꾸지 않는다(D2). 이름 금지 문자는
+ *   이 와이어 단계에서만 막고(D5), 넘친 결합 문자는 서버가 저장하기 전에 지운다.
  */
 
 /** 이름 최대 폭 — 원본 `strncpy(name, …, 80)` + `name[79]=0`의 EUC-KR 바이트(D7). */

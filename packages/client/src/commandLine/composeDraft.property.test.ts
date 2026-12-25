@@ -1,5 +1,5 @@
 // 글쓰기 칸의 줄 나누기 property(web-client-compose-box 스펙 §3.2) — 나온 줄은 모두 와이어 스키마를 통과하고,
-// 이어 붙이면 금지 문자와 줄바꿈과 끝의 빈 줄을 뺀 원문과 같다.
+// 이어 붙이면 원문의 줄마다 금지 문자와 넘친 결합 문자를 지워 이은 것과 같다.
 import fc from 'fast-check'
 import {
   boardLineSchema,
@@ -41,8 +41,9 @@ describe('draftLines property', () => {
     fc.assert(
       fc.property(draftText, (text) => {
         const lines = draftLines(kind, text)
-        // 줄바꿈도 본문 금지 문자(제어문자)라 함께 지워진다.
-        expect(lines.join('')).toBe(stripForbiddenChatChars(text))
+        // 이어진 결합 문자는 줄마다 따로 센다 — 글 전체를 한 번에 지우면 줄바꿈 양쪽의 결합 문자가 이어진다.
+        const cleaned = text.split(/\r\n|\r|\n/).map((line) => stripForbiddenChatChars(line))
+        expect(lines.join('')).toBe(cleaned.join(''))
         expect(lines.at(-1)).not.toBe('')
       }),
     )

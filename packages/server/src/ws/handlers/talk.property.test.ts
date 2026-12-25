@@ -1,13 +1,22 @@
 import { describe, it, expect } from 'vitest'
 import fc, { type Arbitrary } from 'fast-check'
-import type { ObjectInstance, TalkAction } from 'shared'
+import { clientCommandSchema, type ObjectInstance, type TalkAction } from 'shared'
 import { ownedDocArb } from '../../items/itemArbitraries.testutil.js'
 import { makeObjectTemplate, makeTemplateIndex } from '../../items/objectFixtures.testutil.js'
 import type { ObjectTemplateIndex } from '../../items/objectTemplate.js'
 import { MTALKS, MTLKAG } from '../../world/hexFlags.js'
 import { flagsHex } from '../../world/roomFixtures.testutil.js'
-import { ACTOR_ID } from './itemHandler.testutil.js'
-import { ask, entry, mob, MOB_FILE, NEW_OBJECT_ID, setupTalk } from './talk.testutil.js'
+import { ACTOR_ID, OBSERVER_ID } from './itemHandler.testutil.js'
+import {
+  ask,
+  entry,
+  heardBy,
+  mob,
+  MOB_FILE,
+  NEW_OBJECT_ID,
+  runTalk,
+  setupTalk,
+} from './talk.testutil.js'
 
 /**
  * 대화 핸들러 property(스펙 §3.11).
@@ -15,6 +24,7 @@ import { ask, entry, mob, MOB_FILE, NEW_OBJECT_ID, setupTalk } from './talk.test
  * - 주기 보존: 거부면 소지품 참조가 그대로고 register·저장 표시가 0회다. 성공이면 이전 소지품에 1건만 더해지고
  *   register → 아이템 저장 표시 1회뿐이라 캐릭터 저장 표시가 없다.
  * - 적대: 몇 번을 대화해도 적 목록에 행위자는 최대 한 번이다.
+ * - 키워드: 와이어를 통과한 키워드는 정리한 뒤에도 비지 않아 방 사람에게 물어본 말로 보인다.
  */
 
 const inventoryArb: Arbitrary<ObjectInstance[]> = fc.uniqueArray(
@@ -139,6 +149,33 @@ describe('createTalkHandler — 적대 property', () => {
           )
         },
       ),
+    )
+  })
+})
+
+describe('대화 키워드 property', () => {
+  const pieceArb = fc.oneof(
+    { weight: 4, arbitrary: fc.constantFrom('\u0301', '\u0E48', '\uFE0F', '\u{1D165}') },
+    { weight: 2, arbitrary: fc.constantFrom('\u200D', '\u200C', '\u{E0067}', '\uD834', '\uDD65') },
+    { weight: 1, arbitrary: fc.constantFrom('a', '가', ' ', '😀') },
+    { weight: 1, arbitrary: fc.string({ unit: 'binary', minLength: 1, maxLength: 1 }) },
+  )
+  const keywordArb = fc
+    .array(pieceArb, { minLength: 1, maxLength: 32, size: 'max' })
+    .map((pieces) => pieces.join(''))
+    .filter((keyword) => clientCommandSchema.safeParse(ask(keyword)).success)
+
+  it('와이어를 통과한 키워드는 정리한 뒤에도 비지 않는다', () => {
+    fc.assert(
+      fc.property(keywordArb, (keyword) => {
+        const h = runTalk({}, ask(keyword))
+
+        // heardBy가 이벤트 스키마도 확인한다.
+        const [event] = heardBy(h, OBSERVER_ID)
+        expect(event).toMatchObject({ type: 'talk:observed', reply: { kind: 'shrug' } })
+        if (event?.type !== 'talk:observed') throw new Error('관찰 이벤트가 없다')
+        expect(event.keyword).toBeTruthy()
+      }),
     )
   })
 })

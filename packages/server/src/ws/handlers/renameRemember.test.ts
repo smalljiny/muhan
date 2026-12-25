@@ -179,6 +179,18 @@ describe('item:rename — 성공(command8.c:1093-1100)', () => {
 
     expect(h.inventory()[0]?.name).toBe(' 용 검 ')
   })
+
+  it.each([
+    ['셋은 그대로', 3],
+    ['넷째부터 지운다', 4],
+    ['여럿이어도 셋만 남긴다', 38],
+  ])('이어진 결합 문자 — %s', (_label, marks) => {
+    const h = run({ ...RENAME, name: `용${'\u0301'.repeat(marks)}검` })
+
+    const name = `용${'\u0301'.repeat(3)}검`
+    expect(h.inventory()[0]?.name).toBe(name)
+    expect(h.markObjectDirty.mock.calls[0]?.[0].name).toBe(name)
+  })
 })
 
 describe('item:rename — 관찰자 규칙(D14)', () => {

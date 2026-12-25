@@ -44,7 +44,7 @@ export interface RememberedRoom {
 
 /**
  * 명명 판정 — OCNAME 검사(command8.c:1073-1077)가 빈 이름 검사(command8.c:1086-1089)보다 먼저다.
- * 이름은 와이어가 검증한 값을 그대로 받는다(다듬지 않는다).
+ * 이름은 핸들러가 넘친 결합 문자를 지운 값을 받는다. 여기서는 다듬지 않는다.
  */
 export function judgeRename(object: { readonly flags: string }, name: string): RenameJudgement {
   if (!F_ISSET(object.flags, OCNAME)) return 'not-nameable'

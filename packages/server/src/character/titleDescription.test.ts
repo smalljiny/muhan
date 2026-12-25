@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import type { Character } from 'shared'
+import fc from 'fast-check'
+import { renderPlayerTitle, type Character } from 'shared'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import {
   clearTitle,
@@ -18,6 +19,8 @@ import {
 /** 이름 금지 문자 — 제어 문자(ESC)와 폭 없는 결합 문자(ZWJ). */
 const ESC = '\u001b'
 const ZWJ = '\u200d'
+/** 겹쳐 쌓을 수 있는 결합 문자. */
+const ACUTE = '\u0301'
 
 /** 입력이 그대로이고, 바뀐 필드 밖의 값이 참조까지 같은지 본다. */
 function expectOnlyFieldChanged(
@@ -115,10 +118,39 @@ describe('emittedTitle · titleField', () => {
     ['색 표지가 든 칭호는 그대로', '{빨무한}검객', '{빨무한}검객'],
     ['앞뒤 공백은 그대로', ' 검객 ', ' 검객 '],
     ['금지 문자는 지운다', `검${ESC}객${ZWJ}`, '검객'],
+    ['이어진 결합 문자는 셋까지만 남긴다', `검${ACUTE.repeat(5)}객`, `검${ACUTE.repeat(3)}객`],
   ])('%s', (_name, title, expected) => {
     const char = makeCharacter({ title })
     expect(emittedTitle(char)).toBe(expected)
     expect(titleField(char)).toEqual({ title: expected })
+  })
+})
+
+describe('emittedTitle — 화면이 지우는 색 표지 사이의 결합 문자', () => {
+  const three = ACUTE.repeat(3)
+
+  it.each([
+    ['닫는 괄호를 끼워도 셋까지다', `검${`${three}}`.repeat(3)}객`, `검${three}}}}객`],
+    ['색 표지를 끼워도 셋까지다', `검${`${three}{빨`.repeat(2)}객`, `검${three}{빨{빨객`],
+    [
+      '표지 사이에 하나씩 끼워도 셋까지다',
+      `검${`${ACUTE}}`.repeat(5)}`,
+      `검${`${ACUTE}}`.repeat(3)}}}`,
+    ],
+    ['화면에 남는 여는 괄호는 구간을 끊는다', `검${three}{${three}`, `검${three}{${three}`],
+  ])('%s', (_name, title, expected) => {
+    expect(emittedTitle(makeCharacter({ title }))).toBe(expected)
+  })
+
+  it('그린 칭호에는 결합 문자가 넷 이상 이어지지 않는다', () => {
+    const piece = fc.constantFrom(ACUTE, ACUTE, ACUTE, '}', '{', '빨', '{빨', '검', ' ')
+    fc.assert(
+      fc.property(fc.array(piece, { maxLength: 30, size: 'max' }), (pieces) => {
+        const title = emittedTitle(makeCharacter({ title: pieces.join('') })) ?? ''
+        expect(renderPlayerTitle(title, false)).not.toMatch(/\p{M}{4}/u)
+      }),
+      { numRuns: 1000 },
+    )
   })
 })
 
@@ -131,6 +163,7 @@ describe('emittedDescription', () => {
     ['빈 문자열', '', ''],
     ['끝 공백은 그대로', '웃으며 ', '웃으며 '],
     ['금지 문자는 지운다', `웃${ESC}으${ZWJ}며 `, '웃으며 '],
+    ['이어진 결합 문자는 셋까지만 남긴다', `웃${ACUTE.repeat(5)}음 `, `웃${ACUTE.repeat(3)}음 `],
   ])('%s', (_name, description, expected) => {
     expect(emittedDescription(makeCharacter({ description }))).toBe(expected)
   })

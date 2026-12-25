@@ -19,8 +19,8 @@ import {
 
 // 코드 포인트 7개(폭 14)가 한 글자로 묶이는 가족 이모지.
 const FAMILY = '👨\u200D👩\u200D👧\u200D👦'
-// 결합 문자 50개가 붙은 한 글자 — 폭 101로 편지 상한보다 길다.
-const LONG_CLUSTER = 'e' + '\u0301'.repeat(50)
+// 연결자로 이은 이모지 25개가 한 묶음 — 폭 98로 편지 상한(79)보다 길고 게시글 상한(255) 안이다.
+const LONG_CLUSTER = Array.from({ length: 25 }, () => '👩').join('\u200D')
 
 describe('draftLines', () => {
   it('줄바꿈으로 나누고 \\r\\n과 \\r도 줄바꿈으로 본다', () => {

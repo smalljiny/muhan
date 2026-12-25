@@ -286,3 +286,26 @@ describe('forge:make — 성공', () => {
     expectNoSideEffects(h)
   })
 })
+
+describe('forge:make — 이름의 이어진 결합 문자', () => {
+  it.each([
+    ['제련', 'forge'],
+    ['무기만들기', 'newforge'],
+  ] as const)('%s: 셋은 두고 넷째부터 지운 이름을 저장한다', (_label, variant) => {
+    const stored = `용${'\u0301'.repeat(3)}검`
+    for (const marks of [3, 4, 8]) {
+      const h = setup()
+      runForge(h.deps, makeCommand({ variant, name: `용${'\u0301'.repeat(marks)}검` }))
+
+      expect(actorEntry(h).inventory.map(({ name }) => name)).toEqual([stored])
+    }
+  })
+
+  it('색 표시와 이모지의 연결자는 지우지 않는다', () => {
+    const name = '{빨👩\u200D🚀}'
+    const h = setup()
+    runForge(h.deps, makeCommand({ name }))
+
+    expect(actorEntry(h).inventory[0]?.name).toBe(name)
+  })
+})
