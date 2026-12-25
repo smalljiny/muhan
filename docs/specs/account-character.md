@@ -62,9 +62,9 @@ E2-1 저장소에 계정 조회·soft-delete를 더한다:
 
 ### 실 어댑터 + verifier seam (`packages/server/src/auth/`)
 
-- `sessionCookieVerifier.ts` — `SessionCookieVerifier = (cookie: string) => Promise<{ uid: string } | null>` 주입 seam 타입. 어댑터는 이 함수만 주입받고 firebase-admin을 import하지 않는다.
+- `sessionCookieVerifier.ts` — `SessionCookieVerifier = (cookie: string) => Promise<{ uid: string } | null>` 주입 seam 타입. `null`은 인증 실패(무효, 만료, 취소, 중지되거나 지워진 사용자)이고 장애는 throw다. 어댑터는 이 함수만 주입받고 firebase-admin을 import하지 않는다.
 - `firebaseSessionAuthAdapter.ts` — `SessionAuthPort` 실 구현. 생성자 주입(verifier, accountRepository, characterRepository, 전역 싱글턴 미조회). 매핑 규약: `CharacterSummary.characterId = Character._id`, 요약 `level`은 파생 미존재라 dev 기본값 1(#80과 일치시키기 전).
-- `firebaseVerifier.ts` — `createFirebaseVerifier(projectId)` 팩토리가 firebase-admin `getAuth().verifySessionCookie`를 `SessionCookieVerifier` 형태로 감싼다. `getApps().length` 가드로 `initializeApp({ projectId })` 1회 초기화. **firebase-admin import는 이 파일과 index.ts로만 국한**(어댑터는 firebase-agnostic). 실 creds가 필요해 단위 테스트가 비실용적이라 커버리지에서 제외(index.ts와 동일 연결 코드 취급, seam은 통합 테스트가 FAKE verifier로 관통 검증).
+- `firebaseVerifier.ts` — `createFirebaseVerifier(projectId)`가 `verifySessionCookie(cookie, true)`를 `SessionCookieVerifier`로, `createFirebaseIssuer(projectId)`가 `verifyIdToken(idToken, true)`와 `createSessionCookie`를 발급 seam `SessionIssuer`(`sessionIssuer.ts`)로 감싼다. 두 검증 모두 취소까지 본다. `getApps().length` 가드로 애플리케이션 기본 자격증명을 써서 1회 초기화한다. 오류를 거부와 장애로 가르는 판단은 `firebaseAuthError.ts`에 있다. **firebase-admin import는 이 파일과 index.ts로만 국한**(어댑터는 firebase-agnostic). 연결 코드라 커버리지에서 제외하고, `firebaseVerifier.test.ts`가 SDK를 바꿔 넣어 넘기는 인자와 오류의 구분을 본다.
 - `assertRole.ts` — `assertRole(account, requiredRole)` 순수 함수. `ROLE_RANK` 맵(player=0<builder<dm<admin)으로 `rank(account.role) >= rank(requiredRole)`면 void, 미달이면 `RoleError`. 위계 비교(정확 일치 아님 — dm은 builder 게이트 통과). 비-enum role 누출 시 `undefined >= n`이 false라 fail-closed.
 - `raceModifiers.ts` — 종족 스탯 보정 순수 함수(a7 §7 테이블). **server E5 코드에 둔다**(shared/stats 아님 — #80 병렬 토픽 파일 충돌 회피). stats 순서 [str,dex,con,int,piety], 보정 후 새 튜플 반환(불변성).
 
@@ -79,14 +79,14 @@ E3-2의 `ConnectionState` 핸들러 맵에 `delete` 상태를 더하고, create 
 
 ### env·부팅 연결 (`packages/server/src/config/env.ts`, `index.ts`)
 
-- `FIREBASE_PROJECT_ID: z.string().optional()` — 실 세션쿠키 검증 어댑터(`DEV_LOGIN_ENABLED=false` 경로) 조립에만 쓰인다. dev 부팅은 요구하지 않아 optional이나, 실 어댑터 조립 시점에 없으면 fail-fast로 방어.
+- `FIREBASE_PROJECT_ID: z.string().optional()` — 실 세션쿠키 검증 어댑터(`DEV_LOGIN_ENABLED=false` 경로) 조립에만 쓰인다. dev 부팅은 요구하지 않아 optional이나, 실 어댑터 조립 시점에 없으면 fail-fast로 방어. `FIREBASE_WEB_API_KEY`와 `FIREBASE_AUTH_DOMAIN`도 같다([`auth-session.md`](auth-session.md) 「로그인과 로그아웃」).
 - `index.ts` — `DEV_LOGIN_ENABLED` off면 accountRepository·characterRepository + concrete verifier로 `FirebaseSessionAuthAdapter`를 조립해 주입하고, on이면 dev 시드 인메모리 어댑터를 연결한다(기존 dev 경로 보존). 부팅 init 배치에 `accountRepository.init()`을 추가(기존 objects·characters·bank init 보존).
 
 ## 동작
 
 ### 신원 확립·account 승급
 
-브라우저 upgrade의 `__session` 쿠키가 인증 게이트([`auth-session.md`](auth-session.md))를 지나 `validateSessionCookie(cookie)`에 도달한다. 어댑터는 주입 verifier로 uid를 얻고(verifier가 throw하거나 null이면 인증 실패=null로 collapse — throw를 삼켜 누출 방지), 성공 시 accountId=uid로 account를 upsert 승급한다(없으면 role='player' 생성). upsert는 in-process `upsertedAccounts` Set(dedup 캐시)로 미본 accountId만 호출한다 — 멱등 write를 hot path(upgrade)에서 매번 반복하지 않는다(add는 upsert resolve **후**라 실패 시 재시도가 오염되지 않는다). verify 결과 자체는 캐싱하지 않는다(verify는 연결당 1회이지 프레임당 아님).
+브라우저 upgrade의 세션 쿠키가 인증 게이트([`auth-session.md`](auth-session.md))를 지나 `validateSessionCookie(cookie)`에 도달한다. 어댑터는 주입 verifier로 uid를 얻고(null이면 인증 실패다. throw는 장애이므로 삼키지 않고 그대로 던져 500이 된다), 성공 시 accountId=uid로 account를 upsert 승급한다(없으면 role='player' 생성). upsert는 in-process `upsertedAccounts` Set(dedup 캐시)로 미본 accountId만 호출한다 — 멱등 write를 hot path(upgrade)에서 매번 반복하지 않는다(add는 upsert resolve **후**라 실패 시 재시도가 오염되지 않는다). verify 결과 자체는 캐싱하지 않는다(verify는 연결당 1회이지 프레임당 아님). 업서트 뒤에는 매번 계정 문서를 읽어 `status`가 `banned`면 null을 돌려준다. 이 검사는 dedup 캐시와 떨어져 있어 캐시에 있는 계정도 건너뛰지 않는다.
 
 ### 캐릭터 생성 인터뷰 (8단계)
 
@@ -188,7 +188,7 @@ emit 순서(예: characterSelect 진입 시 `session:characterList`가 select pr
 
 - **캐릭터 수 상한은 단일 프로세스를 전제로 정확하다** — 생성의 차례가 어댑터 안에만 있다. 배포할 때 옛 서버와 새 서버가 잠시 함께 돌면 그동안은 다섯을 넘을 수 있다. 서버를 둘 이상 돌리게 되면 저장 계층에서 막아야 한다. 삽입이 오류로 끝났는데 DB에는 뒤늦게 반영되면, 그 사이 개수를 센 다음 생성 때문에 다섯을 넘을 수도 있다.
 - **만들고 지우기는 제한하지 않는다** — 하루에 만드는 수에 상한이 없고 삭제한 캐릭터의 이름은 풀리지 않는다. 만들고 지우기를 되풀이하면 이름을 계속 차지할 수 있고, 지운 문서도 DB에 쌓인다.
-- **세션 revocation·`banned` 강제는 하드닝 defer([#89](https://github.com/smalljiny/muhan/issues/89))** — `firebaseVerifier`는 `checkRevoked` 없이 서명·만료만 검증하므로 revoke된 세션이 자연 만료(최대 ~2주)까지 인증을 통과한다. `account.status='banned'`도 연결 게이트가 강제하지 않는다(setStatus 저장 경로는 존재). 둘 다 현재 트리거 불가한 잠복 갭이며, `checkRevoked=true`가 요구하는 서비스 계정 credential 프로비저닝과 함께 반영한다. banned 강제는 `validateSessionCookie` 본체에 두어야 하며 dedup 캐시 경로에 얹으면 재검증에서 건너뛴다.
+- **취소와 정지는 새 접속에서만 막는다** — 이미 들어와 있는 연결은 끊지 않는다. 계정을 정지하는 게임 안 명령은 없고(#533) `setStatus` 저장 경로만 있다.
 - **게임 비밀번호 없음** — 인증은 Firebase 세션쿠키가 담당(ADR D6). account/character 스키마·repository·로그·프로토콜 어디에도 게임 비밀번호를 저장·노출하지 않는다. 게임 안 `암호` 입력도 와이어 명령이 없고, 클라이언트가 송신 없이 `암호가 변경되지 않았습니다. 암호는 로그인 계정에서 바꾸십시요.`로 로컬 거부한다(원본 c11:124-135 "암호가 변경되지 않았습니다."로 시작하는 안내, account-environment-commands D11·OQ3). 클라이언트 상수는 `ACCOUNT_LOCAL_REJECT.passwdGuide`·`suicideGuide`다.
 - **파생 스탯·HP/MP 계산은 #80 stats-core** — 생성은 base 스탯(종족 보정 포함)만 채우고, up_level·HP/MP 파생과 read-time clamp는 병렬 토픽이 담당한다. 요약 `level`은 dev 기본값 1.
 - **DM/빌더 권한 명령은 A13** — E5는 `role` 필드 + `assertRole` seam만 제공하고 실제 권한 게이트 명령(*delete 등)·모더레이션 도구는 별도 에픽이다.

@@ -114,7 +114,7 @@ command(클라→서버)와 event(서버→클라) 계약을 명시적으로 분
 
 > **인증 방식 보정 (E3, 2026-07-06, 이슈 #32).** 위 "argon2id 해시 + 상수시간 비교(평문 교체)"는 **Firebase Auth(Google OAuth) 위임으로 대체**한다. account = Firebase uid이며 서버는 비밀번호 해시를 보관하지 않는다. 인증 흐름은 다음과 같다.
 > 1. 브라우저가 Firebase에 로그인한다.
-> 2. HTTP 엔드포인트(`/session/login`)가 `createSessionCookie`로 HttpOnly·Secure·SameSite 세션 쿠키를 발급한다.
+> 2. HTTP 엔드포인트(`POST /auth/session`)가 `createSessionCookie`로 HttpOnly·Secure·SameSite 세션 쿠키를 발급한다.
 > 3. WS 핸드셰이크의 `@fastify/websocket` **preValidation 훅**에서 `verifySessionCookie`와 Origin allowlist(CSWSH 방어)로 검증한다.
 >
 > **세션 FSM·RBAC·감사 로그·soft-delete 결정은 그대로다.** 인증 크리덴셜을 저장하고 검증하는 메커니즘만 바뀐다. 원작의 "이름=크리덴셜, 평문 비번"(A12)은 여전히 버릴 대상이다. 이 보정은 그 대체 설계를 argon2id 자체 해싱에서 Firebase 위임으로 바꾼 것이다. 세부와 근거는 이슈 #32의 인증 확장 지점(seam) 코멘트에, 영향 범위는 E5(#35)에 있다. P2 구현 방식 정책(§5)과 D6 요약표의 argon2id 표기도 이 보정에 맞춰 갱신했다.
