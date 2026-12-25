@@ -140,7 +140,7 @@ function checkPlayerGates(ctx: StepContext): string | undefined {
       checkWarResult: checkWar(
         live.character.family?.id ?? 0,
         victim.character.family?.id ?? 0,
-        ctx.deps.familyWar?.atWar(),
+        ctx.deps.familyWar?.atWarFor(actor.characterId, player.victimId),
       ),
     },
     SKILL_PVP_RULES[command.skill],

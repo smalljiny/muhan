@@ -118,6 +118,14 @@ describe.each(KINDS)('전쟁 중의 $label', (kind) => {
     expect(await strike(kind, id, {}, false)).toBe(kind.good)
   })
 
+  // 접속하지 않은 동안 추방된 사람은 소속을 확인하기 전까지 옛 패거리원으로 보인다.
+  it.each(['mate', 'foe'] as const)(
+    '%s의 소속을 아직 확인하지 못했으면 치지 못한다',
+    async (unverified) => {
+      expect(await strike(kind, 'foe', { unverified }, false)).toBe(kind.good)
+    },
+  )
+
   it('안전지대에서는 전쟁 중에도 치지 못한다', async () => {
     const arenaFlags = roomFlags(RNOKIL)
     expect(await strike(kind, 'foe', { arenaFlags }, false)).toBe(kind.noKill)
@@ -135,6 +143,17 @@ describe('전쟁 중의 레벨 보호', () => {
 })
 
 describe('전쟁 상태를 읽는 때', () => {
+  it('소속을 확인하면 바로 칠 수 있다', async () => {
+    const h = await enterWarWorld(harness, { unverified: 'foe' })
+    const token = h.store.tracker.unverifiedTokenOf('foe')
+    if (token === undefined) throw new Error('미확인 표시가 없다')
+    h.store.tracker.clearUnverified('foe', token)
+    const before = h.state('foe').hpCurrent
+    h.run('mate', attack('foe'), COUNTER_HIT)
+
+    expect(h.state('foe').hpCurrent).toBeLessThan(before)
+  })
+
   it('같은 조립에서 전쟁이 끝나면 바로 거부한다', async () => {
     const h = await enterWarWorld(harness)
     h.run('mate', attack('foe'), COUNTER_HIT)

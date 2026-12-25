@@ -48,6 +48,8 @@ export interface WarWorldOptions extends Partial<Omit<HarnessOptions, 'seeds' | 
   readonly status?: WarStatus
   /** 사람마다 덮어쓸 문서 필드. */
   readonly docs?: Partial<Record<PersonId, Partial<Character>>>
+  /** 접속 뒤 소속을 아직 확인하지 못한 사람. */
+  readonly unverified?: PersonId
 }
 
 export interface WarWorld extends LiveWorldHarness {
@@ -78,7 +80,7 @@ const doc = (id: PersonId, over: Partial<Character> = {}): Character =>
 /** 모두를 들이고 상태를 정한 뒤 송신 기록을 비운다. */
 export async function enterWarWorld(
   harness: (options: HarnessOptions) => LiveWorldHarness,
-  { status = AT_WAR, docs = {}, ...options }: WarWorldOptions = {},
+  { status = AT_WAR, docs = {}, unverified, ...options }: WarWorldOptions = {},
 ): Promise<WarWorld> {
   const { store } = createFakeFamilyStore({ families: [OWN, ENEMY, THIRD] })
   await store.listFamilies()
@@ -90,6 +92,7 @@ export async function enterWarWorld(
   for (const id of EVERYONE) await h.enter(id)
   // 조립이 끝난 뒤에 바꾼다 — 판정이 조립 때의 값을 쓰면 여기서 드러난다.
   store.war.change(status)
+  if (unverified !== undefined) store.tracker.markUnverified(unverified)
   h.clearSent()
 
   const registry = createCommandRegistry(

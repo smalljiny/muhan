@@ -34,7 +34,7 @@ export interface SpellPvpGateDeps {
   readonly liveRegistry: Pick<LiveCharacterRegistry, 'get'>
   readonly combatRegistry: Pick<CombatRegistry, 'get'>
   /** 지금 전쟁. 없으면 전쟁이 없다. */
-  readonly familyWar?: Pick<FamilyWar, 'atWar'>
+  readonly familyWar?: Pick<FamilyWar, 'atWarFor'>
 }
 
 /** 게이트 입력 — 시전자 합성 flags·문서(레벨·가문), 시전자 전투상태(매혹 만료 시각), 방, 피해자 id, 시각. */
@@ -89,7 +89,7 @@ export function checkSpellPlayerTarget(
       checkWarResult: checkWar(
         caster.family?.id ?? 0,
         victim.character.family?.id ?? 0,
-        deps.familyWar?.atWar(),
+        deps.familyWar?.atWarFor(input.casterState.characterId, victimId),
       ),
     },
     SPELL_PVP_RULES,

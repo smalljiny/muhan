@@ -1,5 +1,6 @@
 import type { Family } from '../repo/familyRepository.js'
 import type { FamilyDirectory } from './familyDirectory.js'
+import type { FamilyTracker } from './familyTracker.js'
 
 /**
  * 패거리 전쟁의 상태(family-war 스펙 §3.1) — 서버에 하나뿐이고 메모리에만 둔다. 원본의 전역 변수 `AT_WAR`,
@@ -21,9 +22,17 @@ export interface FamilyWar {
   change(next: WarStatus): void
   /** PvP 판정(`checkWar`)에 주는 원본의 `AT_WAR` — 받아들인 번호 * 16 + 건 번호. 전쟁이 아니면 0이다. */
   atWar(): number
+  /**
+   * 공격을 허용할지 볼 때의 `atWar`. 소속을 아직 확인하지 못한 사람이 끼면 0이다 — 접속하지 않은 동안 추방된
+   * 사람은 접속 정리가 끝날 때까지 옛 패거리원으로 보인다.
+   */
+  atWarFor(attackerId: string, victimId: string): number
 }
 
-export function createFamilyWar(directory: Pick<FamilyDirectory, 'get'>): FamilyWar {
+export function createFamilyWar(
+  directory: Pick<FamilyDirectory, 'get'>,
+  tracker: Pick<FamilyTracker, 'isUnverified'>,
+): FamilyWar {
   let held: WarStatus = NO_WAR
 
   /** 기억한 패거리의 지금 문서. 이제 그 패거리가 아니면 `undefined`다. */
@@ -46,14 +55,18 @@ export function createFamilyWar(directory: Pick<FamilyDirectory, 'get'>): Family
     return held
   }
 
+  const atWar = (): number => {
+    const status = current()
+    return status.kind === 'war' ? status.accepter.id * 16 + status.challenger.id : 0
+  }
+
   return {
     current,
     change: (next) => {
       held = next
     },
-    atWar: () => {
-      const status = current()
-      return status.kind === 'war' ? status.accepter.id * 16 + status.challenger.id : 0
-    },
+    atWar,
+    atWarFor: (attackerId, victimId) =>
+      tracker.isUnverified(attackerId) || tracker.isUnverified(victimId) ? 0 : atWar(),
   }
 }

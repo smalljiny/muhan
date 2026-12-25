@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Family } from '../repo/familyRepository.js'
 import { createFakeFamilyStore, makeFamily } from './fakeFamilyStore.testutil.js'
 import { createFamilyDirectory } from './familyDirectory.js'
+import { createFamilyTracker } from './familyTracker.js'
 import { createFamilyWar, type WarStatus } from './familyWar.js'
 
 /** 전쟁 상태(family-war 스펙 §3.1) — 읽을 때마다 표 캐시로 두 패거리가 그대로인지 본다. */
@@ -16,14 +17,14 @@ const AT_WAR: WarStatus = { kind: 'war', accepter: SECOND, challenger: FIRST }
 function setup(status: WarStatus) {
   const directory = createFamilyDirectory(vi.fn())
   directory.replace([FIRST, SECOND])
-  const war = createFamilyWar(directory)
+  const war = createFamilyWar(directory, createFamilyTracker())
   war.change(status)
   return { directory, war }
 }
 
 describe('createFamilyWar', () => {
   it('처음에는 전쟁이 없다', () => {
-    const war = createFamilyWar(createFamilyDirectory(vi.fn()))
+    const war = createFamilyWar(createFamilyDirectory(vi.fn()), createFamilyTracker())
 
     expect(war.current()).toEqual(NONE)
     expect(war.atWar()).toBe(0)

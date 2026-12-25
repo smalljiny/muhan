@@ -157,7 +157,7 @@ function strikeVictim(
     checkWarResult: checkWar(
       attack.attacker.familyId,
       victim.character.family?.id ?? 0,
-      deps.familyWar?.atWar(),
+      deps.familyWar?.atWarFor(attack.actor.characterId, victim.character._id),
     ),
   })
   return { result, death }

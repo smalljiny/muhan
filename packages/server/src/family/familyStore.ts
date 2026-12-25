@@ -116,7 +116,7 @@ export function createFamilyStore(
   return {
     directory,
     tracker,
-    war: createFamilyWar(directory),
+    war: createFamilyWar(directory, tracker),
     listFamilies: async () => {
       const listed = await families.listFamilies()
       directory.replace(listed)
