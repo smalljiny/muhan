@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { Character, RoomNode, ServerEvent } from 'shared'
-import { promptKindSchema } from 'shared'
+import { CHARACTER_NAME_MAX, promptKindSchema } from 'shared'
 import {
   createSeededAuthAdapter,
   SEED_ACCOUNT_ID,
@@ -243,6 +243,7 @@ describe('characterSelect StateHandler.handleInput (2층)', () => {
       sessionAuth: {
         validateSessionCookie: () => Promise.resolve(null),
         listCharacters: () => Promise.resolve([]),
+        isCharacterNameTaken: () => Promise.reject(boom),
         createCharacter: () => Promise.reject(boom),
         assertOwnership: () => Promise.reject(boom),
         deleteCharacter: () => Promise.reject(boom),
@@ -801,9 +802,69 @@ describe('decideCreateInput (1층 순수 create reducer — 8단계 인터뷰)',
     expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
   })
 
+  it('CHARACTER_NAME_MAX(40)자 이름은 advance하고 41자는 reject한다 (생성 이름 상한)', () => {
+    const progress: CreateProgress = { step: 'name', collected: {} }
+    const atMax = '가'.repeat(CHARACTER_NAME_MAX)
+    expect(CHARACTER_NAME_MAX).toBe(40)
+    expect(decideCreateInput(progress, reply(CREATE_PROMPT_IDS.name, atMax))).toEqual({
+      kind: 'advance',
+      nextStep: 'gender',
+      collected: { name: atMax },
+    })
+    expect(
+      decideCreateInput(
+        progress,
+        reply(CREATE_PROMPT_IDS.name, '가'.repeat(CHARACTER_NAME_MAX + 1)),
+      ),
+    ).toEqual({ kind: 'reject', code: 'session_state' })
+  })
+
+  it('앞뒤 공백을 포함한 40자 이름은 trim 뒤 상한 안이라 advance한다', () => {
+    const progress: CreateProgress = { step: 'name', collected: {} }
+    const atMax = '가'.repeat(CHARACTER_NAME_MAX)
+    expect(decideCreateInput(progress, reply(CREATE_PROMPT_IDS.name, `  ${atMax}  `))).toEqual({
+      kind: 'advance',
+      nextStep: 'gender',
+      collected: { name: atMax },
+    })
+  })
+
   it('공백만 있는 이름은 reject한다 (trim 후 빈 이름 검증)', () => {
     const progress: CreateProgress = { step: 'name', collected: {} }
     const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.name, '   '))
+    expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
+  })
+
+  it.each([
+    ['가운데 줄바꿈', '가\n람'],
+    ['RLO(U+202E)', '가\u202E람'],
+    ['ZWSP(U+200B)', '가\u200B람'],
+    ['ZWNJ(U+200C)', '가\u200C람'],
+    ['ZWJ(U+200D)', '가\u200D람'],
+    ['NUL(U+0000)', '가\u0000람'],
+  ])('금지 문자(%s)가 든 이름은 reject한다', (_label, name) => {
+    const progress: CreateProgress = { step: 'name', collected: {} }
+    const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.name, name))
+    expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
+  })
+
+  it.each([
+    ['앞 BOM(U+FEFF)', '\uFEFF가람'],
+    ['뒤 BOM(U+FEFF)', '가람\uFEFF'],
+    ['뒤 줄바꿈', '가람\n'],
+    ['앞 줄 구분자(U+2028)', '\u2028가람'],
+  ])('trim이 지우는 금지 문자(%s)도 trim 전에 reject한다', (_label, name) => {
+    const progress: CreateProgress = { step: 'name', collected: {} }
+    const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.name, name))
+    expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
+  })
+
+  it.each([
+    ['채움 문자 1개', '\u3164'],
+    ['채움 문자 2개', '\u3164\u3164'],
+  ])('한글 채움 문자만 있는 이름(%s)은 reject한다', (_label, name) => {
+    const progress: CreateProgress = { step: 'name', collected: {} }
+    const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.name, name))
     expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
   })
 
@@ -834,6 +895,28 @@ describe('decideCreateInput (1층 순수 create reducer — 8단계 인터뷰)',
       collected: { name: '아무개', gender: 1, class: 2, stats: [10, 10, 10, 10, 10], weapon: 3 },
     }
     const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.alignment, '0'))
+    expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
+  })
+
+  // 응답 계약 회귀(D5) — 선악 선택 응답 도메인은 1|2 그대로다. 1·2는 race로, 그 밖은 거부(단계 유지).
+  it.each(['1', '2'])(
+    'alignment 단계 %s는 race 단계로 advance한다 (응답 도메인 1|2 불변)',
+    (value) => {
+      const progress: CreateProgress = {
+        step: 'alignment',
+        collected: { name: '아무개', gender: 1, class: 2, stats: [10, 10, 10, 10, 10], weapon: 3 },
+      }
+      const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.alignment, value))
+      expect(decision).toMatchObject({ kind: 'advance', nextStep: 'race' })
+    },
+  )
+
+  it.each(['0', '3'])('alignment 단계 %s는 reject한다 (응답 도메인 1|2 불변)', (value) => {
+    const progress: CreateProgress = {
+      step: 'alignment',
+      collected: { name: '아무개', gender: 1, class: 2, stats: [10, 10, 10, 10, 10], weapon: 3 },
+    }
+    const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.alignment, value))
     expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
   })
 
@@ -1366,6 +1449,15 @@ describe('delete 와이어 계약 보존 (T8.5 — 신규 메시지 타입 없�
 
 // ── Story 4: 월드 진입 seam(liveWorld) — hydrate→enterWorld→place→world:room ──────
 
+/** 진입 코어 없이 만든 liveWorld의 기본 답 — 낡지 않았고, 종결된 엔트리가 없다. */
+const FRESH_READ: Pick<SessionLiveWorld, 'isFresh' | 'captureRelease'> = {
+  isFresh: () => true,
+  captureRelease: (_characterId, run) => ({ result: run(), released: undefined }),
+}
+
+/** 진입 뷰 시계(`SessionLiveWorld.now`) — `character:stats` 유효 최대치 판정 시점. */
+const ENTRY_NOW = 5000
+
 /** liveWorld 테스트용 Character 문서(currentRoom 지정). liveCharacterEntry.test.ts 픽스처 미러. */
 function makeLiveCharacter(id: string, currentRoom: number): Character {
   return {
@@ -1436,7 +1528,7 @@ function makeRoomView(
 }
 
 describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', () => {
-  it('배치(entry): enterWorld→place→session:entered→world:room→inventory:snapshot→character:stats 순서로 발생시키고 place는 1회, world:room은 exit 이름을 싣는다', async () => {
+  it('배치(entry): enterWorld→place→session:entered→world:room→inventory:snapshot→character:spells→character:stats 순서로 발생시키고 place는 1회, world:room은 exit 이름을 싣는다', async () => {
     const R = 501
     const live: LiveCharacter = {
       character: makeLiveCharacter(SEED_CHARACTER_ID, R),
@@ -1468,7 +1560,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       clearDeadline: vi.fn(),
       enterWorld,
       isClosed: () => false,
-      liveWorld: { hydrate, place, roomSummary },
+      liveWorld: { hydrate, place, roomSummary, now: () => ENTRY_NOW, ...FRESH_READ },
     }
 
     const next = await stateHandlers[ConnectionState.characterSelect].handleInput(makeCtx(), session, {
@@ -1480,13 +1572,14 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
     expect(hydrate).toHaveBeenCalledWith(SEED_CHARACTER_ID)
     expect(place).toHaveBeenCalledTimes(1)
     // 순서 불변식: register(enterWorld) → place → session:entered → world:room → inventory:snapshot
-    // → character:stats(진입 뷰의 마지막 프레임).
+    // → character:spells → character:stats(진입 뷰의 마지막 프레임).
     expect(order).toEqual([
       'enterWorld',
       'place',
       'emit:session:entered',
       'emit:world:room',
       'emit:inventory:snapshot',
+      'emit:character:spells',
       'emit:character:stats',
     ])
     // 진입 스냅샷은 정확히 1회, 착용품 포함 라이브 인벤 전체를 순서대로 싣는다(#222 §3.5).
@@ -1526,6 +1619,10 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       broadcastLeave: noopBroadcastLeave,
       peekPendingCharacter: () => undefined,
       peekPendingObjects: () => [],
+      whenUnfenced: () => Promise.resolve(),
+      // 무보정 — 오프라인 타이머 보정은 이 테스트의 관심사가 아니다.
+      now: () => 0,
+      shiftTimers: (c) => c,
       logger: { warn: vi.fn(), error: vi.fn() },
     })
 
@@ -1552,8 +1649,11 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       enterWorld,
       isClosed: () => false,
       liveWorld: {
+        now: () => ENTRY_NOW,
         hydrate: (id) => entry.hydrate(id),
         place: (l) => entry.place(l),
+        isFresh: (l) => entry.isFresh(l),
+        captureRelease: (id, run) => entry.captureRelease(id, run),
         roomSummary: (roomId) => {
           const r = rooms.get(roomId)
           return r === undefined ? undefined : makeRoomView(r.roomId, r.exits.map((e) => e.name))
@@ -1597,6 +1697,10 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       broadcastLeave: noopBroadcastLeave,
       peekPendingCharacter: () => undefined,
       peekPendingObjects: () => [],
+      whenUnfenced: () => Promise.resolve(),
+      // 무보정 — 오프라인 타이머 보정은 이 테스트의 관심사가 아니다.
+      now: () => 0,
+      shiftTimers: (c) => c,
       logger: { warn: vi.fn(), error: vi.fn() },
     })
 
@@ -1616,8 +1720,11 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       enterWorld,
       isClosed: () => false,
       liveWorld: {
+        now: () => ENTRY_NOW,
         hydrate: (id) => entry.hydrate(id),
         place: (l) => entry.place(l),
+        isFresh: (l) => entry.isFresh(l),
+        captureRelease: (id, run) => entry.captureRelease(id, run),
         roomSummary: (roomId) => {
           const r = rooms.get(roomId)
           return r === undefined ? undefined : makeRoomView(r.roomId, r.exits.map((e) => e.name))
@@ -1649,7 +1756,8 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
         reason: 'entry',
         items: [{ id: 'obj-r', name: '방패', equipped: true, slot: 5 }],
       },
-      characterStatsEvent(resumedEntry.character),
+      { type: 'character:spells', spells: [] },
+      characterStatsEvent(resumedEntry.character, ENTRY_NOW),
     ])
   })
 
@@ -1674,6 +1782,10 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       broadcastLeave: noopBroadcastLeave,
       peekPendingCharacter: () => undefined,
       peekPendingObjects: () => [],
+      whenUnfenced: () => Promise.resolve(),
+      // 무보정 — 오프라인 타이머 보정은 이 테스트의 관심사가 아니다.
+      now: () => 0,
+      shiftTimers: (c) => c,
       logger: { warn: vi.fn(), error: vi.fn() },
     })
     // 앞선 세션이 배치한 뒤 줍기로 인벤이 갱신된 기준 엔트리.
@@ -1692,8 +1804,11 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       enterWorld: vi.fn((): 'entered' | 'resumed' => 'entered'),
       isClosed: () => false,
       liveWorld: {
+        now: () => ENTRY_NOW,
         hydrate: vi.fn(() => Promise.resolve(staleCopy)),
         place: (l) => entry.place(l),
+        isFresh: (l) => entry.isFresh(l),
+        captureRelease: (id, run) => entry.captureRelease(id, run),
         roomSummary: (roomId) => makeRoomView(roomId, ['남']),
       },
     }
@@ -1731,8 +1846,10 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       enterWorld: vi.fn((): 'entered' | 'resumed' => 'entered'),
       isClosed: () => false,
       liveWorld: {
+        now: () => ENTRY_NOW,
         hydrate: vi.fn(() => Promise.resolve(live)),
         place: vi.fn((l: LiveCharacter) => l),
+        ...FRESH_READ,
         roomSummary: (roomId) => makeRoomView(roomId, []),
       },
     }
@@ -1750,7 +1867,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       },
     ])
     // 스탯 스냅샷도 실명과 무관하게 진입 뷰의 마지막 프레임으로 나간다.
-    expect(events.at(-1)).toEqual(characterStatsEvent(live.character))
+    expect(events.at(-1)).toEqual(characterStatsEvent(live.character, ENTRY_NOW))
   })
 
   it('close-race: hydrate await 뒤 isClosed면 enterWorld·place 없이 bail한다(hydrate는 부수효과 없음)', async () => {
@@ -1771,7 +1888,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       clearDeadline: vi.fn(),
       enterWorld,
       isClosed: () => true, // hydrate await 도중 소켓이 닫혔다.
-      liveWorld: { hydrate, place, roomSummary: vi.fn() },
+      liveWorld: { hydrate, place, roomSummary: vi.fn(), now: () => ENTRY_NOW, ...FRESH_READ },
     }
 
     const next = await stateHandlers[ConnectionState.characterSelect].handleInput(makeCtx(), session, {
@@ -1802,7 +1919,13 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       clearDeadline: vi.fn(),
       enterWorld: vi.fn((): 'entered' | 'resumed' => 'entered'),
       isClosed: () => false,
-      liveWorld: { hydrate, place, roomSummary: (roomId) => makeRoomView(roomId, ['북']) },
+      liveWorld: {
+        hydrate,
+        place,
+        ...FRESH_READ,
+        roomSummary: (roomId) => makeRoomView(roomId, ['북']),
+        now: () => ENTRY_NOW,
+      },
     }
     const ctx: FsmContext = {
       state: ConnectionState.create,
@@ -1824,7 +1947,8 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       { type: 'session:entered', characterId: 'char-1' },
       { type: 'world:room', ...makeRoomView(R, ['북']) },
       { type: 'inventory:snapshot', reason: 'entry', items: [] },
-      characterStatsEvent(created.character),
+      { type: 'character:spells', spells: [] },
+      characterStatsEvent(created.character, ENTRY_NOW),
     ])
   })
 

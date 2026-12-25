@@ -48,6 +48,7 @@ export function makeObjectInstance(overrides: Partial<ObjectInstance> = {}): Obj
     special: 0,
     questnum: 0,
     flags: NO_FLAGS,
+    use_output: '',
     contains: [],
     schemaVersion: 2,
     ...overrides,
@@ -66,6 +67,7 @@ export function makeObjectTemplate(overrides: Partial<ObjectTemplate> = {}): Obj
     weight: 10,
     adjustment: 0,
     shotsmax: 0,
+    shotscur: 0,
     ndice: 0,
     sdice: 0,
     pdice: 0,
@@ -76,6 +78,7 @@ export function makeObjectTemplate(overrides: Partial<ObjectTemplate> = {}): Obj
     special: 0,
     questnum: 0,
     flags: NO_FLAGS,
+    use_output: '',
     ...overrides,
   }
 }

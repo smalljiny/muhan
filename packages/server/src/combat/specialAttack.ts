@@ -30,8 +30,9 @@ import {
  *   - breath와 energy-drain은 상호배제(XOR)다 — 브레스가 발동하면 else 분기에 진입하지 않아 MENEDR을
  *     굴리지 않는다.
  *   - status는 boolean 마커만 반환한다(Story 3 grant 헬퍼는 Character/statusEffects 타입이라 여기 적용
- *     대상이 아니다). MDISIT 장비용해·lower_prof는 굴림만 하고 효과는 이식하지 않았다 — MDISIT 장비
- *     용해는 #205 담당이고, lower_prof(숙련 하향, combat.md:572)는 담당 이슈 미등록이다.
+ *     대상이 아니다). MDISIT 장비용해는 굴림만 하고 효과는 이식하지 않았다(#205 담당).
+ *   - 경험치 흡수(MENEDR)도 여기서는 굴린 양만 돌려준다. 경험치 차감과 숙련 하향은 combatTick이 부르는
+ *     `drainExperience` seam(`ws/experienceDrain.ts`)이 라이브 문서에 적용한다.
  */
 
 /** 특수공격 시전자 — 레벨스케일 주사위 q·특수공격 M-flag 읽기에 필요한 최소 필드(CreatureInstance 부분집합). */
@@ -41,7 +42,10 @@ export type SpecialAttacker = Pick<CreatureInstance, 'level' | 'flags'>
 export interface SpecialAttackDefender {
   /** 저항 P-flag 읽기용 hex flags(PRCOLD/PRFIRE). */
   readonly flags: string
-  /** 에너지드레인 흡수 상한 — 흡수량은 이 값을 넘지 못한다(update.c). */
+  /**
+   * 에너지드레인 흡수 상한 — 흡수량은 이 값을 넘지 못한다(update.c). 실제 전투는 아주 큰 수를 넘기고, 가진
+   * 경험치로 자르는 일은 `drainExperience` seam이 한다.
+   */
   readonly experience: number
 }
 
@@ -51,11 +55,11 @@ export interface SpecialAttackContext {
 }
 
 /** 브레스 4타입 식별자 — MBRWP1/MBRWP2 2비트 조합의 결과. */
-export type BreathType = 'spit' | 'gas' | 'cold' | 'fire'
+type BreathType = 'spit' | 'gas' | 'cold' | 'fire'
 
 /**
- * 특수공격 결과 marker — defender를 변형하지 않는 effect 서술이다. 라이브 적용(status 부여·exp 차감·
- * 장비용해)은 Story 9가 이 마커를 읽어 수행한다.
+ * 특수공격 결과 marker — defender를 변형하지 않는 effect 서술이다. 상태 부여는 라운드 통지기가,
+ * 경험치 차감은 `drainExperience` seam이 하고, 장비용해는 아직 적용하지 않는다.
  */
 export interface SpecialAttackResult {
   /** 브레스 발동 시 데미지, 미발동이면 null. */

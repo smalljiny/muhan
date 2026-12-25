@@ -38,13 +38,14 @@
 | **E6** 게임 규칙 엔진 — 파생 스탯(stats-core)·전투(근접 + 특수공격·DoT·사망 분배·전투 AI)·진행 루프(progression)·아이템/장비(items) | ✅ 완료 |
 | **E6b** 마법 — 카탈로그·CAST 시전·공격 effect 20종·몬스터 시전(magic, #84) | ✅ 완료 |
 | **E6b** 마법 지속·성장 — spell store·학습/전수·realm 성장·버프/디버프 타이머·비-offensive effect 36종(magic-progression, #85) | ✅ 완료 |
-| **E6d** 경제·은행 — 금화 경제·상점·전당포·수리·소지 한도·은행 물품 보관(economy·bank-items, #86·#87) | ✅ 완료 (은행 명령 연결은 #43 해소 후) |
-| **라이브 명령 연결** — 명령 디스패처·연마(train, #106)·이름 매처(#118)·아이템 라이브화·study(#120)·공격(attack, #121) | 🔄 진행 중 — 남음: teach #119 · cast #122 · 몬스터 전투/마법 tick #99 |
-| **웹 클라이언트** — 전송 셸(E9)·세션 진입(E10)·월드 뷰(E11, #60) | ✅ 완료 — 남음: 캐릭터·전투 패널(E12 #61) · 소셜 UI(E13 #62) |
-| **테스트 인프라** — 골든 fixture 하네스·property 테스트·전송 왕복 e2e(깨끗한 DB 시드 #138) | ✅ 완료 — e2e CI 편입(#149) 포함 |
-| **E7** 소셜·채널 확장 | ⏳ 예정 |
+| **E6d** 경제·은행 — 금화 경제·상점·전당포·수리·소지 한도·은행 물품 보관과 은행 명령(#86·#87·#275) | ✅ 완료 |
+| **명령 연결** — 원본의 플레이어 명령(이동·전투·주문·물건·상점·도둑·대장간·정보·개인 설정, #206) | ✅ 완료 — 관리 명령은 남음(#533) |
+| **E7** 소셜·채널 — 채널·이야기·우편·게시판·추종과 그룹·패거리와 전쟁·결혼·개인 집(#37) | ✅ 완료 |
+| **웹 클라이언트** — 세션 진입·월드 뷰·상태와 물건 패널·명령 입력란·통합 로그·소셜 화면(E9~E13) | ✅ 완료 — 실제 휴대폰과 스크린 리더 확인이 남음(#459·#517·#518) |
+| **테스트 인프라** — 골든 fixture 하네스·property 테스트·전송 왕복 e2e와 CI | ✅ 완료 |
+| **운영** — 실 로그인(#208)·배포(#209)·세션 강제 종료(#89) | ⏳ 예정 |
 
-첫 릴리스 지점인 **CP1 "걸어볼 수 있는 무한"**의 게이트 #116(방 입·퇴장 통지)과 #138(깨끗한 DB에서 e2e 통과)이 모두 닫혀 CP1의 코드 게이트가 끝났다. 2026-11-27 첫 릴리스 [`v0.1.0`](https://github.com/smalljiny/muhan/releases/tag/v0.1.0)을 내고 `develop`을 `main`에 병합해 CP1을 완료했다(버전 정책은 [`docs/release.md`](docs/release.md)). 다음 체크포인트는 **CP2 "싸울 수 있는 무한"**이며, 남은 작업은 전투 결과 방 전파(#186), 명령 연결(teach #119 · cast #122 · 몬스터 전투/마법 tick #99)과 캐릭터·전투 패널(E12 #61)이다. 체크포인트별 세부와 이슈 의존 관계는 [`docs/roadmap/roadmap.html`](docs/roadmap/roadmap.html)을 참조한다.
+체크포인트를 통과할 때마다 릴리스를 낸다(버전 정책은 [`docs/release.md`](docs/release.md)). **CP1 "걸어볼 수 있는 무한"**은 `v0.1.0`(2026-11-27), **CP2 "싸울 수 있는 무한"**은 `v0.2.0`(2026-12-09), **CP3 "as-shipped 무한"**은 [`v0.3.0`](https://github.com/smalljiny/muhan/releases/tag/v0.3.0)(2026-12-25)이다. 로그인은 아직 개발용뿐이라 릴리스는 개발자 로컬에서 실행하는 것을 전제로 한다. 체크포인트별 세부와 이슈 의존 관계는 [`docs/roadmap/roadmap.html`](docs/roadmap/roadmap.html)을 참조한다.
 
 ---
 
@@ -75,6 +76,7 @@ muhan/
 ├── legacy/muhan/ # 원본 C 소스·월드·세이브 (읽기 전용 오라클, EUC-KR)
 └── docs/
     ├── specs/    # 기준 스펙 30종 (아키텍처·영속화·전송/세션·월드/게임규칙·아이템/마법·경제·클라이언트·테스트 인프라)
+    ├── design/   # 웹 클라이언트 디자인 구현 전 확정안 (지금 기준은 루트 DESIGN.md)
     ├── notes/    # 게임 분석 노트 A1–A13
     ├── research/ # 아키텍처·스캐폴딩 리서치 보고서
     └── glossary.md # 문서·주석의 한국어 용어 기준
@@ -119,7 +121,7 @@ node packages/port/parseRoom.js legacy/muhan/rooms/r00/r00001 --json
 node packages/port/templates.js obj legacy/muhan/objmon/o05
 
 # 전체 월드 → JSON 재변환 (멱등, data/world/ 덮어씀)
-node packages/port/convertWorld.js legacy/muhan data/world --pretty
+node packages/port/convertWorld.js legacy/muhan data/world
 ```
 
 **전송 왕복 e2e** (`packages/client/e2e`, Playwright 실브라우저) — compose 스택(server+mongo)을 SUT로 삼아 인증 접속(G1)·버전 협상(G2)·`debug:echo` 왕복(G3)을 end-to-end 검증한다. compose는 e2e 실행 전 외부에서 미리 부팅하고(server:3000+mongo), Playwright는 호스트 Vite(5173)만 실행한다 — Vite가 `/game`·`/dev/login`을 서버로 프록시해 브라우저가 same-origin으로만 통신한다. compose는 서버 listen을 기다리지 않으므로 2단계는 `/health`가 `ok`일 때까지 대기한 뒤 e2e를 실행한다.
@@ -169,6 +171,7 @@ docker compose down
 - **GitHub 이슈** = 백로그 (에픽 → 토픽, 1 토픽 = 1 항목)
 - **PR** = 완료 항목의 뷰 (해당 이슈를 close)
 - **`docs/specs/`** = 기준 스펙 (프로젝트 최종 상태와 항상 일치)
+- [`DESIGN.md`](DESIGN.md) = 웹 클라이언트 디자인 기준 (색·글자·배치·동작)
 
 용어 위계: **에픽**(서브시스템 단위 작업 묶음) → **토픽**(spec 1개·PR 1개 단위) → **Story**(단일 커밋 단위). 
 
@@ -196,7 +199,10 @@ docker compose down
 
 | 문서 | 내용 |
 |------|------|
-| [`transport-protocol.md`](docs/specs/transport-protocol.md) | WS 게임 소켓 연결·Zod 프로토콜 계약·버전 협상·하트비트·라우터 (E3-1) |
+| [`transport-protocol.md`](docs/specs/transport-protocol.md) | WS 게임 소켓 연결·Zod 프로토콜 계약의 규칙·버전 협상·하트비트·라우터 (E3-1) |
+| [`protocol-commands.md`](docs/specs/protocol-commands.md) | 클라이언트 명령 목록과 명령 인자·세션 이벤트의 조각 |
+| [`protocol-events.md`](docs/specs/protocol-events.md) | 서버 이벤트 목록과 소켓별 응답 순서, 오류 코드 |
+| [`protocol-history.md`](docs/specs/protocol-history.md) | `PROTOCOL_VERSION`을 올린 기록 |
 | [`auth-session.md`](docs/specs/auth-session.md) | 인증 게이트·세션 FSM(select→create→command)·SessionAuthPort DIP seam (E3-2) |
 | [`session-lifecycle.md`](docs/specs/session-lifecycle.md) | 세션 레지스트리·link-dead grace 재연결·idle timeout·disconnect 일괄 정리 seam (E3-3) |
 | [`freechat-permission-seam.md`](docs/specs/freechat-permission-seam.md) | actor-context threading·ChannelPort·PermissionPort seam+skeleton (E3-4) |

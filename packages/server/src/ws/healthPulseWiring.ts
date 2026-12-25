@@ -6,14 +6,15 @@ import type { CombatRng } from '../combat/dice.js'
 import { resolveHealthPulse } from '../combat/healthPulse.js'
 import type { PlayerCombatState } from '../combat/playerState.js'
 import type { HealthPulseHandler } from '../world/healthPulseBinding.js'
-import type { EntryLogger } from '../world/liveCharacterEntry.js'
+import type { EntryLogger } from '../world/entryLogger.js'
 import type { LiveCharacter, LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import type { DeathSeams } from './assembleDeathSeams.js'
 import { characterStatsEvent } from './characterStatsEvent.js'
 import { safeLogError, type SafeLogError } from './isolate.js'
 import { refreshCombatState } from './refreshCombatState.js'
-import { sendRevivalNotice, type RevivalNoticeDeps } from './revivalNotice.js'
+import { notifyPlayerDeath, type PlayerDeathNoticeDeps } from './playerDeathNotice.js'
+import type { SendToRoom } from './roomBroadcast.js'
 
 /**
  * 플레이어별 health-pulse 라이브 처리기(스펙 §3.3, D1) — 1Hz 월드 tick 슬롯(`world/healthPulseBinding.ts`)에
@@ -26,8 +27,9 @@ import { sendRevivalNotice, type RevivalNoticeDeps } from './revivalNotice.js'
  *
  * ## 단계(§3.3)
  *   1. 스케줄 `Map<characterId, {lastAt, interval}>`은 이 처리기 인스턴스가 소유한다(영속하지 않음, D9).
- *      처음 보는 플레이어는 `{lastAt: now, interval: INITIAL_HEAL_INTERVAL_SEC}`, 레지스트리에서 빠진
- *      플레이어의 엔트리는 같은 순회에서 지운다(재접속하면 처음부터).
+ *      처음 보는 플레이어는 `{lastAt: now, interval: INITIAL_HEAL_INTERVAL_SEC}`로 시작한다. 레지스트리에서
+ *      빠져도 엔트리를 남겨 다시 들어오면 이어 쓴다. 나가 있는 동안에는 처리하지 않고, 그사이 시각이
+ *      지났으면 들어온 뒤 첫 tick에 한 번만 처리한다. 서버를 다시 시작하면 처음부터다.
  *   2. `now > lastAt + interval`인 플레이어만 처리한다. 전투상태 또는 방이 없으면 로그를 남기고 건너뛴다.
  *   3. 입력 = 라이브 문서에 `applyVitals`로 전투상태 hp·mp를 얹은 문서(세션 중 hp 기준은 전투상태, D8),
  *      flags = `composeCharacterFlags(입력, now)`. 전투상태 hp가 음수면 `applyVitals`가 0으로 클램프한 값에서
@@ -37,12 +39,15 @@ import { sendRevivalNotice, type RevivalNoticeDeps } from './revivalNotice.js'
  *      이후 단계는 레지스트리에서 **다시 읽은** 전투상태를 쓴다. 그 전투상태의 hp·mp를 결과값으로
  *      in-place 갱신하고(carve-out), 쿨다운이 있으면 `nextAttackAt = now + cooldown`으로 덮어쓴다(D14).
  *      RPPOIS 상주 중에는 resolver가 같은 statusEffects 참조를 돌려주므로 재조립은 부여 pulse 1회뿐이다.
- *   5. 사망이면 사망 seam → 부활 이동 알림(출발 방 = pulse 시점 방) → 부활 문서 `character:stats`. 6단계 생략.
- *      알림과 stats는 각각 격리한다(알림이 실패해도 stats는 나간다).
+ *   5. 사망이면 사망 seam → 사망 공지 → 전쟁 중인 두목이면 종전과 패전 공지 → 부활 이동 알림(출발 방 = pulse 시점
+ *      방) → 본인 `inventory:snapshot{reason:'death'}`
+ *      → 사망한 방(pulse 시점 방) 점유자 중 사망자를 뺀 전원에게 그 방의 관찰자별 `world:room`(#226,
+ *      `ws/deathDropNotice.ts`, 출발 방 = 부활 방이어도 보낸다) → 부활 문서 `character:stats`.
+ *      6단계 생략. 각 단계는 각각 격리한다(앞 전송이 실패해도 뒤 전송은 나간다).
  *      - 순서가 라운드 통지기(stats → 이동 알림)와 반대인 것은 스펙 §3.3 5단계 순서를 따른 것이다. 통지기는
  *        `combat:round` 다음에 바로 stats를 묶어 보내야 하지만, pulse에는 앞선 라운드 이벤트가 없다.
  *      - 사망 seam이 조립 오류로 조기 반환하면(부활 방·라이브 엔트리 없음, seam이 로그) 레지스트리의 현재
- *        문서를 그대로 알리고 보낸다.
+ *        문서를 그대로 알리고 보낸다. death 스냅샷도 현재 라이브 소지품으로 보낸다(사망 1건 = 스냅샷 1건).
  *   6. 생존이면 최신 라이브 문서에 `applyVitals`로 되써 등록·마킹하고, hp·mp가 바뀌었을 때만 stats(D10).
  *   7. 예외는 플레이어 단위로 격리해 `{err, characterId}`를 남기고 다음 플레이어로 넘어간다.
  *
@@ -67,6 +72,8 @@ import { sendRevivalNotice, type RevivalNoticeDeps } from './revivalNotice.js'
  * 엄격 비교라 같은 초면 미통과, player.c:587), `update_users` 20초 정기 호출(update.c:49-50), 종료
  * 경로(command5.c:1093, player.c:325)에서 일어나 포트의 1Hz 평가와 다르다. 상수와 동작은 그대로 둔다.
  * 초기값·평가 주기 정합은 담당 이슈 미등록이다.
+ *
+ * 서버를 시작한 뒤 처음 보는 캐릭터에게만 쓰인다. 다시 들어온 캐릭터는 남은 스케줄을 잇는다.
  */
 export const INITIAL_HEAL_INTERVAL_SEC = 5
 
@@ -79,13 +86,17 @@ export interface HealthPulseWiringDeps {
   readonly rng: CombatRng
   readonly markCharacterDirty: MarkCharacterDirty
   readonly sendToCharacter: (characterId: string, event: ServerEvent) => void
+  /** 방 송신기 — 라이브 월드의 presence 방송기·라운드 통지기와 **같은 인스턴스**(사망한 방 world:room). */
+  readonly sendToRoom: SendToRoom
   /** DoT 사망 seam — 전투 경로와 같은 인스턴스(`assembleDeathSeams`). */
   readonly firePlayerDeath: DeathSeams['firePlayerDeath']
   /**
    * 부활 이동 알림 전용 의존. 방 해석·전송은 최상위 `resolveRoomById`·`sendToCharacter`를, `logError`는 이
    * 처리기의 안전 로거를 합성해 쓴다.
    */
-  readonly revival: Pick<RevivalNoticeDeps, 'resolveCharacterName' | 'presence'>
+  readonly revival: PlayerDeathNoticeDeps['revival']
+  /** 패거리 전쟁 상태 — 두목이 죽으면 사망 통지가 전쟁을 끝낸다. */
+  readonly familyWar?: PlayerDeathNoticeDeps['familyWar']
   readonly logger: EntryLogger
 }
 
@@ -103,12 +114,13 @@ interface PulseContext {
   readonly now: number
 }
 
-/** (1) 이탈 플레이어 스케줄 삭제 + 신규 초기화. 도래한 플레이어 id를 반환한다(2단계 판정). */
+/**
+ * (1) 처음 보는 플레이어의 스케줄을 만들고, 도래한 플레이어 id를 반환한다(2단계 판정).
+ *
+ * 나간 플레이어의 스케줄은 시각이 지났어도 지우지 않는다 — 지우면 나갔다 들어와 첫 간격을 새로 벌 수 있다.
+ */
 function dueCharacterIds(ctx: PulseContext): string[] {
   const liveIds = new Set(ctx.deps.liveRegistry.list().map((live) => live.character._id))
-  for (const id of ctx.schedules.keys()) {
-    if (!liveIds.has(id)) ctx.schedules.delete(id)
-  }
   const due: string[] = []
   for (const id of liveIds) {
     const schedule = ctx.schedules.get(id)
@@ -136,39 +148,6 @@ function settleStatusChange(
   ctx.deps.liveRegistry.register(updated)
   refreshCombatState(ctx.deps, updated, ctx.now)
   return ctx.deps.combatRegistry.get(live.character._id)
-}
-
-/** 사망 경로 단계 격리 — 부활 알림 실패가 stats 전송을 막지 않는다. */
-function isolate(ctx: PulseContext, id: string, step: string, work: () => void): void {
-  try {
-    work()
-  } catch (err) {
-    ctx.logError({ err, characterId: id, step }, `health-pulse 통지 실패(${step})`)
-  }
-}
-
-/** (5) 사망 seam → 부활 이동 알림 → 부활 문서 stats. 마킹은 seam이 한다(헤더 "영속 마킹은 경로당 1회"). */
-function handleDeath(
-  ctx: PulseContext,
-  id: string,
-  state: PlayerCombatState,
-  room: RoomNode,
-): void {
-  const { deps } = ctx
-  deps.firePlayerDeath(state, room, ctx.now)
-  const revived = deps.liveRegistry.get(id)
-  if (revived === undefined) {
-    ctx.logError({ characterId: id }, 'health-pulse: 사망 처리 뒤 라이브 엔트리 없음')
-    return
-  }
-  const revivalDeps = {
-    ...deps.revival,
-    resolveRoomById: deps.resolveRoomById,
-    sendToCharacter: deps.sendToCharacter,
-    logError: ctx.logError,
-  }
-  isolate(ctx, id, 'revival', () => sendRevivalNotice(revivalDeps, id, revived.character, room))
-  isolate(ctx, id, 'stats', () => deps.sendToCharacter(id, characterStatsEvent(revived.character)))
 }
 
 /**
@@ -202,7 +181,7 @@ function writeBackSurvivor(
     deps.markCharacterDirty(id, character)
   }
   if (character.hpCurrent !== before.hpCurrent || character.mpCurrent !== before.mpCurrent) {
-    deps.sendToCharacter(id, characterStatsEvent(character))
+    deps.sendToCharacter(id, characterStatsEvent(character, ctx.now))
   }
 }
 
@@ -246,8 +225,12 @@ function pulsePlayer(ctx: PulseContext, id: string): void {
   if (result.attackCooldownSec !== null) state.nextAttackAt = now + result.attackCooldownSec
   ctx.schedules.set(id, { lastAt: now, interval: result.intervalSec })
 
-  if (result.died) handleDeath(ctx, id, state, room)
-  else writeBackSurvivor(ctx, id, state, input, live.character)
+  if (result.died) {
+    // (5) 사망 처리 — 순서·격리는 notifyPlayerDeath 참조.
+    notifyPlayerDeath(deps, { characterId: id, state, room, now }, ctx.logError, 'health-pulse')
+  } else {
+    writeBackSurvivor(ctx, id, state, input, live.character)
+  }
 }
 
 /** health-pulse 처리기를 만든다. 반환 함수는 `HealthPulseBinding.bind`에 꽂으며 던지지 않는다. */

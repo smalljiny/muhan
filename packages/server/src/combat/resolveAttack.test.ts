@@ -41,23 +41,16 @@ function flagsWith(...bits: readonly number[]): string {
 function makePlayer(overrides: Partial<PlayerCombatState> = {}): PlayerCombatState {
   return {
     characterId: 'char-1',
-    hpCurrent: 50,
-    mpCurrent: 0,
-    level: 10,
-    class: 4,
-    effectiveStrength: 10,
-    effectiveIntelligence: 10,
-    piety: 0,
-    armor: 0,
-    thaco: 10,
-    dexterity: 12,
+    hpCurrent: 50, mpCurrent: 0, level: 10, class: 4,
+    effectiveStrength: 10, effectiveIntelligence: 10,
+    piety: 0, armor: 0, thaco: 10, dexterity: 12,
     spells: new Array<number>(16).fill(0),
     realm: [0, 0, 0, 0],
     flags: '',
     alignment: 1,
     weapon: { ndice: 1, sdice: 6, pdice: 0, adjustment: 0, proficiency: 0 },
-    nextAttackAt: 0,
-    nextCastAt: 0,
+    nextAttackAt: 0, nextCastAt: 0, charmedUntil: 0,
+    charmList: [], charmedPlayers: [],
     ...overrides,
   }
 }
@@ -68,18 +61,9 @@ function makeCreature(overrides: Partial<CreatureInstance> = {}): CreatureInstan
     templateId: null,
     name: '고블린',
     level: 3,
-    hpmax: 30,
-    hpcur: 30,
-    mpmax: 0,
-    mpcur: 0,
-    dexterity: 12,
-    gold: 0,
-    special: 0,
-    armor: 0,
-    thaco: 10,
-    ndice: 1,
-    sdice: 6,
-    pdice: 0,
+    hpmax: 30, hpcur: 30, mpmax: 0, mpcur: 0,
+    dexterity: 12, gold: 0, special: 0, armor: 0, thaco: 10,
+    ndice: 1, sdice: 6, pdice: 0,
     realm: [0, 0, 0, 0],
     spells: '0'.repeat(32),
     class: 0,
@@ -95,17 +79,11 @@ function makeCreature(overrides: Partial<CreatureInstance> = {}): CreatureInstan
 function makeRoom(over: Partial<RoomNode> = {}): RoomNode {
   return {
     roomId: 50,
-    name: '방',
-    shortDesc: '',
-    longDesc: '',
-    exits: [],
-    items: [],
+    name: '방', shortDesc: '', longDesc: '',
+    exits: [], items: [],
     flags: [0, 0, 0, 0, 0, 0, 0, 0],
     occupants: new Set<string>(),
-    creatures: [],
-    permMon: [],
-    random: [],
-    traffic: 0,
+    creatures: [], permMon: [], random: [], traffic: 0,
     ...over,
   }
 }
@@ -720,5 +698,79 @@ describe('noDamageOutcome — 피해 없는 판정 결과(D8)', () => {
     }
     expect(noDamageOutcome(true)).toEqual({ hit: true, ...empty })
     expect(noDamageOutcome(false)).toEqual({ hit: false, ...empty })
+  })
+})
+
+describe('resolveAttack — DM 피해자 base 피해 0(사람 대상, command5.c:264-266)', () => {
+  it('플레이어 대상 class 12: base 피해가 0이 된 뒤 max(1,n)로 1', () => {
+    const attacker = makePlayer()
+    const victim = makePlayer({ characterId: 'char-dm', class: 12, hpCurrent: 50 })
+    // seq: hit=20, mdice=5(무시됨), crit=50(p=0), fumble=50, dura=2
+    const { ctx } = makeCtx([20, 5, 50, 50, 2])
+
+    const out = resolveAttack(toCombatant(attacker), toCombatant(victim), ctx)
+
+    expect(out.damage).toBe(1)
+    expect(victim.hpCurrent).toBe(49)
+  })
+
+  it('플레이어 대상 class 12 + 크리티컬: 1 × 배수', () => {
+    // proficiency=20, class=4 → p=1. base는 0→1, crit=1(<=1), mult=4 → 4
+    const attacker = makePlayer({
+      weapon: { ndice: 1, sdice: 6, pdice: 0, adjustment: 0, proficiency: 20 },
+    })
+    const victim = makePlayer({ characterId: 'char-dm', class: 12, hpCurrent: 50 })
+    const { ctx } = makeCtx([20, 4, 1, 4, 1])
+
+    const out = resolveAttack(toCombatant(attacker), toCombatant(victim), ctx)
+
+    expect(out.critical).toBe(true)
+    expect(out.damage).toBe(4)
+    expect(victim.hpCurrent).toBe(46)
+  })
+
+  it('플레이어 대상 class 12 + PALADIN 성향>250: max(1,n)=1 뒤에 mrand(1,3) 보정', () => {
+    const attacker = makePlayer({ class: 6, alignment: 300 })
+    const victim = makePlayer({ characterId: 'char-dm', class: 12, hpCurrent: 50 })
+    // seq: hit=20, mdice=4 → 0 → max(1)=1, align roll=2 → 3, crit=50, fumble=50, dura=1
+    const { ctx } = makeCtx([20, 4, 2, 50, 50, 1])
+
+    const out = resolveAttack(toCombatant(attacker), toCombatant(victim), ctx)
+
+    expect(out.damage).toBe(3)
+    expect(victim.hpCurrent).toBe(47)
+  })
+
+  it('플레이어 대상 class 11: 기존 피해와 같다', () => {
+    const attacker = makePlayer()
+    const victim = makePlayer({ characterId: 'char-sub', class: 11, hpCurrent: 50 })
+    const { ctx } = makeCtx([20, 5, 50, 50, 2])
+
+    const out = resolveAttack(toCombatant(attacker), toCombatant(victim), ctx)
+
+    expect(out.damage).toBe(5)
+    expect(victim.hpCurrent).toBe(45)
+  })
+
+  it('몬스터 대상 class 12: 기존 피해와 같다(몬스터는 범위 밖)', () => {
+    const attacker = makePlayer()
+    const creature = makeCreature({ class: 12, hpcur: 30 })
+    const { ctx, ledger } = makeCtx([20, 5, 50, 50, 2])
+
+    const out = resolveAttack(toCombatant(attacker), toCombatant(creature), ctx)
+
+    expect(out.damage).toBe(5)
+    expect(creature.hpcur).toBe(25)
+    expect(ledger.get('char-1')).toBe(5)
+  })
+
+  it('플레이어 대상 타격 뒤 원장이 비어 있다(PvP 원장 미누적)', () => {
+    const attacker = makePlayer()
+    const victim = makePlayer({ characterId: 'char-dm', class: 12, hpCurrent: 50 })
+    const { ctx, ledger } = makeCtx([20, 5, 50, 50, 2])
+
+    resolveAttack(toCombatant(attacker), toCombatant(victim), ctx)
+
+    expect(ledger.size).toBe(0)
   })
 })

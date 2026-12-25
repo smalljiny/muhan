@@ -1,10 +1,19 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { ServerEvent } from 'shared'
-import { dispatch, createCommandRegistry, type HandlerRegistry } from './router.js'
+import { dispatch, createCommandRegistry } from './router.js'
+import type { HandlerRegistry } from './commandHandler.js'
 import { echoHandler } from './handlers/echo.js'
 import type { ActorContext } from './actorContext.js'
 import type { ChannelPort } from './channelPort.js'
 import type { PermissionPort } from './permissionPort.js'
+import type { HideHandlerDeps } from './handlers/hide.js'
+import type { UpDmgHandlerDeps } from './handlers/upDmg.js'
+import type { OptionsHandlerDeps } from './handlers/options.js'
+import type { ItemUseDeps } from './itemUseDeps.js'
+import type { ItemCommandDeps } from './itemCommandDeps.js'
+import { createHideCooldowns } from './hideCooldowns.js'
+import { makeRoom } from '../world/roomFixtures.testutil.js'
+import { F_SET, PSILNC } from '../world/hexFlags.js'
 
 // dispatch/echoHandler 시그니처에 추가된 actor 인자용 fixture. 이 스펙에서 actor는 inert(무영향)이며,
 // 레이어 순서·correlationId 반향·Map 안전성·echo 왕복 단언은 actor 값과 무관하게 성립한다.
@@ -352,7 +361,7 @@ describe('dispatch', () => {
 
   describe('chat variant 통합 (레지스트리 엔트리 ↔ 스키마 variant 일치)', () => {
     // 등록 type에 스키마 variant가 없으면 safeParse가 매칭 실패해 영구 bad_payload로 떨어진다.
-    // 이 스펙은 chat:message·chat:emote가 스키마·레지스트리 양쪽에 함께 반영됐음을 dispatch 경로로 고정한다.
+    // 이 스펙은 chat:message가 스키마·레지스트리 양쪽에 함께 반영됐음을 dispatch 경로로 고정한다.
     // 화자 이름 리졸버를 주입해야 발화가 전달된다(미주입 조립은 이름 출처가 없어 전달하지 않는다).
     const chatDeps = { chat: { resolveSpeakerName: () => '가람' } }
 
@@ -377,7 +386,7 @@ describe('dispatch', () => {
       })
     })
 
-    it('chat:emote가 handled로 디스패치되고 channel=emote로 핸드오프된다', () => {
+    it('삭제된 chat:emote는 레지스트리에 없어 unknown_type으로 거부되고 전달하지 않는다', () => {
       const deliver = vi.fn()
       const registry = createCommandRegistry({ deliver }, chatDeps)
       const result = dispatch(
@@ -386,14 +395,9 @@ describe('dispatch', () => {
         testActor,
         testPermission,
       )
-      expect(result.outcome).toBe('handled')
-      expect(result.events).toEqual([])
-      expect(deliver).toHaveBeenCalledWith({
-        speaker: testActor,
-        speakerName: '가람',
-        channel: 'emote',
-        text: '웃음',
-      })
+      expect(result.outcome).toBe('rejected')
+      expect(result.events[0]).toMatchObject({ type: 'error', code: 'unknown_type' })
+      expect(deliver).not.toHaveBeenCalled()
     })
 
     it('chat deps가 없으면 chat:message는 handled지만 이름 출처가 없어 전달하지 않는다', () => {
@@ -407,6 +411,302 @@ describe('dispatch', () => {
       )
       expect(result).toEqual({ outcome: 'handled', events: [] })
       expect(deliver).not.toHaveBeenCalled()
+    })
+
+    it('chat deps의 releaseStealth를 채팅 핸들러에 연결해 say 전달 전에 발화자 은신을 푼다(#247)', () => {
+      const deliver = vi.fn()
+      const releaseStealth = vi.fn(() => undefined)
+      const registry = createCommandRegistry(
+        { deliver },
+        { chat: { resolveSpeakerName: () => '가람', releaseStealth } },
+      )
+      dispatch(
+        registry,
+        { type: 'chat:message', channel: 'say', text: 'x' },
+        testActor,
+        testPermission,
+      )
+      expect(releaseStealth).toHaveBeenCalledTimes(1)
+      expect(releaseStealth).toHaveBeenCalledWith('char-1')
+      expect(deliver).toHaveBeenCalledTimes(1)
+    })
+    it('chat deps 없이 만든 레지스트리는 PSILNC 판정 없이 chat:message{say}를 handled로 끝낸다(이벤트 0개)', () => {
+      const deliver = vi.fn()
+      const registry = createCommandRegistry({ deliver })
+      const result = dispatch(
+        registry,
+        { type: 'chat:message', channel: 'say', text: '안녕', id: 'c1' },
+        testActor,
+        testPermission,
+      )
+      expect(result).toEqual({ outcome: 'handled', events: [] })
+      expect(deliver).not.toHaveBeenCalled()
+    })
+
+    it('chat deps의 resolveActorFlags를 채팅 핸들러에 연결해 PSILNC면 침묵 원문으로 거부한다', () => {
+      const deliver = vi.fn()
+      const resolveActorFlags = vi.fn(() => F_SET('0000000000000000', PSILNC))
+      const registry = createCommandRegistry(
+        { deliver },
+        { chat: { resolveSpeakerName: () => '가람', resolveActorFlags } },
+      )
+      const result = dispatch(
+        registry,
+        { type: 'chat:message', channel: 'say', text: '안녕', id: 'c1' },
+        testActor,
+        testPermission,
+      )
+      expect(resolveActorFlags).toHaveBeenCalledWith('char-1')
+      expect(result).toEqual({
+        outcome: 'handled',
+        events: [
+          {
+            type: 'error',
+            code: 'rule_rejected',
+            message: '말을 해 보았지만 이 방 밖의 사람들은 들리지 않는듯 하군요.',
+            correlationId: 'c1',
+          },
+        ],
+      })
+      expect(deliver).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('world:hide 조건부 등록 (#247)', () => {
+    it('hide deps가 없으면 world:hide는 미등록이라 rejected{unknown_type}이다', () => {
+      const result = dispatch(
+        createCommandRegistry(testChannelPort),
+        { type: 'world:hide' },
+        testActor,
+        testPermission,
+      )
+      expect(result.outcome).toBe('rejected')
+      expect(result.events).toEqual([expect.objectContaining({ code: 'unknown_type' })])
+    })
+
+    it('hide deps가 있으면 world:hide를 숨어 핸들러로 디스패치한다', () => {
+      const live = {
+        character: { _id: 'char-1', class: 8, level: 5, stats: [10, 17, 10, 10, 10] },
+        inventory: [],
+      }
+      const register = vi.fn()
+      const hide = {
+        liveRegistry: { get: () => live, register },
+        resolveRoom: () => makeRoom({ roomId: 5, occupants: new Set(['char-1']) }),
+        now: () => 1000,
+        markCharacterDirty: vi.fn(),
+        stealthRng: () => 1,
+        cooldowns: createHideCooldowns(),
+        resolveCharacterName: () => '가람',
+        sendToRoom: vi.fn(),
+        presence: { broadcastVisibility: vi.fn() },
+        logger: { error: vi.fn() },
+      } as unknown as HideHandlerDeps
+      const result = dispatch(
+        createCommandRegistry(testChannelPort, { hide }),
+        { type: 'world:hide' },
+        testActor,
+        testPermission,
+      )
+      expect(result).toEqual({
+        outcome: 'handled',
+        events: [{ type: 'world:hid', succeeded: true }],
+      })
+      expect(register).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('아이템 사용 명령 미등록 (#205 v28)', () => {
+    // 스키마(shared)만 먼저 들어오고 핸들러는 명령 Story가 연결한다 — 그 전까지 유효한 명령도 allowlist에서
+    // rejected{unknown_type}로 막혀야 한다(서버가 깨지지 않고 기존 응답을 돌려준다).
+    it.each([
+      { type: 'item:drink', objectId: 'obj-1', id: 'c1' },
+      { type: 'item:read', target: '두루마리', castTarget: '고블린', id: 'c1' },
+      { type: 'item:zap', objectId: 'obj-1', instanceId: '1:c0', id: 'c1' },
+      { type: 'item:use', all: true, id: 'c1' },
+    ])('$type는 미등록이라 rejected{unknown_type}이다', (command) => {
+      const result = dispatch(
+        createCommandRegistry(testChannelPort),
+        command,
+        testActor,
+        testPermission,
+      )
+      expect(result.outcome).toBe('rejected')
+      expect(result.events).toEqual([expect.objectContaining({ code: 'unknown_type' })])
+    })
+  })
+
+  describe('전역·개인 채팅 명령 미등록 (chat-channels-and-tell)', () => {
+    // 와이어만 먼저 들어오고 핸들러는 전역 채널·이야기 Story가 등록한다 — 그 전까지는 allowlist에서 막힌다.
+    it.each([
+      { type: 'chat:global', channel: 'broadcast', text: '안녕', id: 'c1' },
+      { type: 'chat:tell', target: '철수', text: '안녕', id: 'c1' },
+      { type: 'chat:reply', text: '고마워', id: 'c1' },
+      { type: 'chat:ignore', id: 'c1' },
+    ])('$type는 미등록이라 rejected{unknown_type}이다', (command) => {
+      const result = dispatch(
+        createCommandRegistry(testChannelPort),
+        command,
+        testActor,
+        testPermission,
+      )
+      expect(result.outcome).toBe('rejected')
+      expect(result.events).toEqual([expect.objectContaining({ code: 'unknown_type' })])
+    })
+  })
+
+  describe('아이템 사용 명령 조건부 등록 (#205)', () => {
+    it.each([
+      { type: 'item:drink', objectId: 'obj-1', id: 'c1' },
+      { type: 'item:read', objectId: 'obj-1', id: 'c1' },
+      { type: 'item:zap', objectId: 'obj-1', id: 'c1' },
+    ])('itemUse deps가 있으면 $type를 해당 핸들러로 디스패치한다', (command) => {
+      // 라이브 엔트리가 없으면 핸들러가 error{internal}로 끝낸다 — 등록 여부만 본다.
+      const itemUse = { liveRegistry: { get: () => undefined } } as unknown as ItemUseDeps
+      const result = dispatch(
+        createCommandRegistry(testChannelPort, { itemUse }),
+        command,
+        testActor,
+        testPermission,
+      )
+      expect(result.outcome).toBe('handled')
+      expect(result.events).toEqual([
+        expect.objectContaining({ type: 'error', code: 'internal', correlationId: 'c1' }),
+      ])
+    })
+  })
+
+  describe('사용 명령 조건부 등록 (#205)', () => {
+    // 사용은 착용 계열(deps.item)과 마셔·읽어·zap(deps.itemUse)에 위임하므로 두 묶음이 모두 있어야 등록한다.
+    const itemUse = { liveRegistry: { get: () => undefined } } as unknown as ItemUseDeps
+    const item = { liveRegistry: { get: () => undefined } } as unknown as ItemCommandDeps
+    const command = { type: 'item:use', objectId: 'obj-1', id: 'c1' }
+
+    it('item·itemUse deps가 모두 있으면 item:use를 사용 핸들러로 디스패치한다', () => {
+      // 라이브 엔트리가 없으면 핸들러가 error{internal}로 끝낸다 — 등록 여부만 본다.
+      const result = dispatch(
+        createCommandRegistry(testChannelPort, { item, itemUse }),
+        command,
+        testActor,
+        testPermission,
+      )
+      expect(result.outcome).toBe('handled')
+      expect(result.events).toEqual([
+        expect.objectContaining({ type: 'error', code: 'internal', correlationId: 'c1' }),
+      ])
+    })
+
+    it.each([
+      ['itemUse만', { itemUse }],
+      ['item만', { item }],
+    ])('%s 있으면 item:use는 미등록이라 rejected{unknown_type}이다', (_label, deps) => {
+      const result = dispatch(
+        createCommandRegistry(testChannelPort, deps),
+        command,
+        testActor,
+        testPermission,
+      )
+      expect(result.outcome).toBe('rejected')
+      expect(result.events).toEqual([expect.objectContaining({ code: 'unknown_type' })])
+    })
+  })
+
+  describe('combat:upDmg 조건부 등록 (#249)', () => {
+    it('upDmg deps가 없으면 combat:upDmg는 미등록이라 rejected{unknown_type}이다', () => {
+      const result = dispatch(
+        createCommandRegistry(testChannelPort),
+        { type: 'combat:upDmg' },
+        testActor,
+        testPermission,
+      )
+      expect(result.outcome).toBe('rejected')
+      expect(result.events).toEqual([expect.objectContaining({ code: 'unknown_type' })])
+    })
+
+    it('upDmg deps가 있으면 combat:upDmg를 잠력격발 핸들러로 디스패치한다', () => {
+      const live = {
+        character: { _id: 'char-1', class: 4, level: 5, stats: [10, 17, 10, 10, 10] },
+        inventory: [],
+      }
+      const upDmg = {
+        liveRegistry: { get: () => live, register: vi.fn() },
+        combatRegistry: { get: () => undefined, register: vi.fn() },
+        resolveRoom: () => makeRoom({ roomId: 5, occupants: new Set(['char-1']) }),
+        now: () => 1000,
+        markCharacterDirty: vi.fn(),
+        upDmgRng: () => 1,
+        upDmgExpiry: () => 'none',
+        resolveCharacterName: () => '가람',
+        resolveActorFlags: () => '',
+        sendToRoom: vi.fn(),
+        logger: { error: vi.fn() },
+      } as unknown as UpDmgHandlerDeps
+      const result = dispatch(
+        createCommandRegistry(testChannelPort, { upDmg }),
+        { type: 'combat:upDmg', id: 'req-1' },
+        testActor,
+        testPermission,
+      )
+      // class 4는 무적 미만 — 핸들러의 클래스 거부가 나오면 등록·디스패치가 된 것이다.
+      expect(result).toEqual({
+        outcome: 'handled',
+        events: [
+          {
+            type: 'error',
+            code: 'rule_rejected',
+            message: '무적만 사용할 수 있는 기술입니다.',
+            correlationId: 'req-1',
+          },
+        ],
+      })
+    })
+  })
+
+  describe('character:setOption·character:clearOption 조건부 등록 (#198)', () => {
+    it.each([
+      [{ type: 'character:setOption', option: 'wimpy' }],
+      [{ type: 'character:clearOption', option: 'wimpy' }],
+    ])('options deps가 없으면 %o는 미등록이라 rejected{unknown_type}이다', (command) => {
+      const result = dispatch(
+        createCommandRegistry(testChannelPort),
+        command,
+        testActor,
+        testPermission,
+      )
+      expect(result.outcome).toBe('rejected')
+      expect(result.events).toEqual([expect.objectContaining({ code: 'unknown_type' })])
+    })
+
+    it.each([
+      [
+        { type: 'character:setOption', option: 'wimpy', value: 30 },
+        {
+          type: 'character:options',
+          wimpy: 30,
+          familyRecall: false,
+          tells: true,
+          broadcast: true,
+          cheer: true,
+        },
+      ],
+      [
+        { type: 'character:clearOption', option: 'wimpy' },
+        { type: 'character:optionCleared', option: 'wimpy' },
+      ],
+    ])('options deps가 있으면 %o를 설정·해제 핸들러로 디스패치한다', (command, expected) => {
+      const live = { character: { _id: 'char-1', wimpy: null }, inventory: [] }
+      const options = {
+        liveRegistry: { get: () => live, register: vi.fn() },
+        markCharacterDirty: vi.fn(),
+      } as unknown as OptionsHandlerDeps
+      const result = dispatch(
+        createCommandRegistry(testChannelPort, { options }),
+        command,
+        testActor,
+        testPermission,
+      )
+      expect(result).toEqual({ outcome: 'handled', events: [expected] })
+      expect(options.markCharacterDirty).toHaveBeenCalledTimes(1)
     })
   })
 

@@ -39,8 +39,11 @@ export const objectSchemaV1 = z.strictObject({
 })
 
 /**
- * 오라클 `struct object`의 게임 속성 전부(use_output 제외) — `ObjectProperties`와 같은 형태.
+ * 오라클 `struct object`의 게임 속성 전부 — `ObjectProperties`와 같은 형태(출력 기준).
  * `flags`는 변환기 출력과 같은 8바이트 소문자 hex 문자열이다.
+ *
+ * `use_output`은 기본값이 빈 문자열이다. 이 필드가 생기기 전에 저장된 개발 DB 문서는 필드가
+ * 없으므로 읽을 때 빈 문자열로 채운다(마이그레이션 없음, door-commands 스펙 §3.5).
  */
 export const objectPropertiesSchema = z.strictObject({
   name: z.string(),
@@ -62,6 +65,7 @@ export const objectPropertiesSchema = z.strictObject({
   special: z.int(),
   questnum: z.int(),
   flags: z.string().regex(/^[0-9a-f]{16}$/),
+  use_output: z.string().default(''),
 })
 
 /** 소유 문서 안에 내장되는 내용물 — 별도 문서가 아니며 소유 필드가 없다. */

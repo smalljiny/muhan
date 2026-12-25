@@ -101,6 +101,20 @@ describe('WsClient game command methods', () => {
     expect(sentFrames(h.last())).toEqual([{ type: 'item:get', instanceId: '64:i1' }])
   })
 
+  it('dropItem sends item:drop with the objectId', () => {
+    const h = openHarness()
+    expect(h.client.dropItem('obj-1')).toBe(true)
+    expect(sentFrames(h.last())).toEqual([{ type: 'item:drop', objectId: 'obj-1' }])
+  })
+
+  it('returns false from dropItem when the socket is not connected', () => {
+    const h = openHarness()
+    h.last().readyState = SOCKET_CLOSED
+    expect(h.client.dropItem('obj-1')).toBe(false)
+    expect(lastErrorKind(h)).toBe('not-connected')
+    expect(h.last().sent).toEqual([])
+  })
+
   it('cast with a self target sends progress:cast without any target field', () => {
     const h = openHarness()
     expect(h.client.cast('회복', { kind: 'self' })).toBe(true)
@@ -136,23 +150,22 @@ describe('WsClient game command methods', () => {
     expect(sentFrames(h.last())).toEqual([{ type: 'progress:train' }])
   })
 
-  it('listInventory sends inventory:list', () => {
+  it('flee sends combat:flee', () => {
     const h = openHarness()
-    expect(h.client.listInventory()).toBe(true)
-    expect(sentFrames(h.last())).toEqual([{ type: 'inventory:list' }])
+    expect(h.client.flee()).toBe(true)
+    expect(sentFrames(h.last())).toEqual([{ type: 'combat:flee' }])
   })
 
-  it('say sends chat:message on the say channel', () => {
+  it('hide sends world:hide with no arguments', () => {
     const h = openHarness()
-    expect(h.client.say('안녕')).toBe(true)
-    expect(sentFrames(h.last())).toEqual([{ type: 'chat:message', channel: 'say', text: '안녕' }])
+    expect(h.client.hide()).toBe(true)
+    expect(sentFrames(h.last())).toEqual([{ type: 'world:hide' }])
   })
 
-  it('blocks an empty say at send validation', () => {
+  it('upDmg sends combat:upDmg with no arguments', () => {
     const h = openHarness()
-    expect(h.client.say('')).toBe(false)
-    expect(lastErrorKind(h)).toBe('send-validation')
-    expect(h.last().sent).toEqual([])
+    expect(h.client.upDmg()).toBe(true)
+    expect(sentFrames(h.last())).toEqual([{ type: 'combat:upDmg' }])
   })
 
   it('returns false from a command method when the socket is CLOSING', () => {
@@ -167,7 +180,7 @@ describe('WsClient game command methods', () => {
     const h = openHarness()
     const before = Object.keys(h.client.getSnapshot()).sort()
     h.client.attack('64:c0')
-    h.client.say('안녕')
+    h.client.flee()
     expect(Object.keys(h.client.getSnapshot()).sort()).toEqual(before)
   })
 })

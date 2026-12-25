@@ -1,5 +1,5 @@
 // 본인 인벤 상태 전이 — 순수 함수 모듈. 전송 계층 클래스를 import하지 않고 shared 계약 타입만 쓴다
-// (presence 모듈과의 기존 순환을 늘리지 않기 위함, combatLogFilter.ts 관례).
+// (클라이언트 모듈 사이에 순환을 만들지 않기 위함, combatLogFilter.ts 관례).
 // 모든 전이는 새 배열을 돌려주고 입력 배열을 변형하지 않는다. 기존 원소 참조는 그대로 옮긴다.
 
 import type { InventoryItemView } from 'shared/protocol'
@@ -31,4 +31,14 @@ export function removeById(inventory: InventoryState, id: string): InventoryStat
   const at = inventory.findIndex((item) => item.id === id)
   if (at === -1) return inventory
   return [...inventory.slice(0, at), ...inventory.slice(at + 1)]
+}
+
+/**
+ * `item.id`와 같은 id의 항목을 같은 위치에서 `item`으로 바꾼 새 배열을 돌려준다(inventory:updated, 착용 상태 델타).
+ * 일치 항목이 없거나 그 자리에 이미 같은 객체가 있으면 **같은 참조**를 돌려준다(removeById와 같은 "변화 없음" 계약).
+ */
+export function replaceById(inventory: InventoryState, item: InventoryItemView): InventoryState {
+  const at = inventory.findIndex((current) => current.id === item.id)
+  if (at === -1 || inventory[at] === item) return inventory
+  return [...inventory.slice(0, at), item, ...inventory.slice(at + 1)]
 }

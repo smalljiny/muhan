@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { resolveHpMax, resolveMpMax, clampVital } from './maxResolvers.js'
+import {
+  resolveHpMax,
+  resolveMpMax,
+  resolveEffectiveHpMax,
+  resolveEffectiveMpMax,
+  clampVital,
+} from './maxResolvers.js'
 import { computeHpMax, computeMpMax } from '../stats/derived.js'
 import type { EffectiveStatContext } from '../stats/context.js'
 
@@ -86,5 +92,41 @@ describe('clampVital', () => {
 
   it('경계: current===max면 그대로 반환한다', () => {
     expect(clampVital(800, 800)).toBe(800)
+  })
+})
+
+describe('resolveEffectiveHpMax / resolveEffectiveMpMax', () => {
+  const base = { class: 4, level: 50 }
+
+  it('잠력격발 활성(now <= until)이면 기본 최대치 +100을 반환한다', () => {
+    const char = { ...base, upDmg: { until: 1120, readyAt: 2200 } }
+    for (const now of [1000, 1120]) {
+      expect(resolveEffectiveHpMax(char, now)).toBe(resolveHpMax(base) + 100)
+      expect(resolveEffectiveMpMax(char, now)).toBe(resolveMpMax(base) + 100)
+    }
+  })
+
+  it('만료(now = until + 1)면 기본 최대치를 반환한다', () => {
+    const char = { ...base, upDmg: { until: 1120, readyAt: 2200 } }
+    expect(resolveEffectiveHpMax(char, 1121)).toBe(resolveHpMax(base))
+    expect(resolveEffectiveMpMax(char, 1121)).toBe(resolveMpMax(base))
+  })
+
+  it('비활성(until: null)·null·키 부재면 기본 최대치를 반환한다', () => {
+    const chars = [
+      { ...base, upDmg: { until: null, readyAt: 2200 } },
+      { ...base, upDmg: null },
+      base,
+    ]
+    for (const char of chars) {
+      expect(resolveEffectiveHpMax(char, 1000)).toBe(resolveHpMax(base))
+      expect(resolveEffectiveMpMax(char, 1000)).toBe(resolveMpMax(base))
+    }
+  })
+
+  it('초인(800/600) 활성이면 900/700을 반환한다', () => {
+    const char = { class: 10, level: 50, upDmg: { until: 1120, readyAt: 2200 } }
+    expect(resolveEffectiveHpMax(char, 1000)).toBe(900)
+    expect(resolveEffectiveMpMax(char, 1000)).toBe(700)
   })
 })

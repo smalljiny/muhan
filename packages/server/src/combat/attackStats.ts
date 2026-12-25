@@ -1,7 +1,7 @@
-import { bonusOf, class_stats } from 'shared'
+import { bonusOf, class_stats, UP_DMG_DICE_BONUS } from 'shared'
 import type { CombatRng, DiceSpec } from './dice.js'
 import { mdice } from './dice.js'
-import { F_ISSET, PFEARS, PBLIND, MBEFUD } from '../world/hexFlags.js'
+import { F_ISSET, PFEARS, PBLIND, MBEFUD, PUPDMG } from '../world/hexFlags.js'
 import { BARBARIAN, CLERIC, MAGE, INVINCIBLE } from './constants.js'
 import type { Combatant, PlayerCombatant, CreatureCombatant } from './combatant.js'
 
@@ -36,11 +36,14 @@ export function hitThreshold(attacker: Combatant, defender: Combatant): number {
  * 플레이어 base 피해 — command5.c:237-262. base 분기 → MAGE/CLERIC override 2단계(평탄화 금지).
  * MAX(1,·)·PALADIN·크리티컬은 여기서 제외(Story 8 시퀀싱). 오라클의 self 주사위는 클래스 성장
  * 주사위(class_stats[class])다(플레이어도 creature 구조체 — mdice(ply_ptr)가 자기 ndice/sdice/pdice를 읽음).
+ * PUPDMG(잠력격발 활성)면 그 self 주사위의 pdice에 UP_DMG_DICE_BONUS(5)를 더한다 — 오라클은 시전 때
+ * `ply_ptr->pdice += 5`로 self 주사위를 직접 바꾸므로(command9.c:236) 맨손 분기에만 반영되고 무기 분기는
+ * 변하지 않는다. 이 포트는 pdice를 영속 필드로 두지 않고 PUPDMG에서 투영한다(#249).
  */
 export function playerBaseDamage(attacker: PlayerCombatant, rng: CombatRng): number {
   const { state } = attacker
   const strBonus = bonusOf(state.effectiveStrength)
-  const selfDice: DiceSpec = class_stats[state.class] ?? class_stats[0]!
+  const selfDice = playerSelfDice(state)
 
   // 1단계 — base 분기(무기 착용 / 바바리안·초인 초과 / 그 외).
   let n: number
@@ -58,6 +61,13 @@ export function playerBaseDamage(attacker: PlayerCombatant, rng: CombatRng): num
   }
 
   return n
+}
+
+/** 플레이어 자기 주사위 — class_stats[class](범위 밖은 [0]), PUPDMG면 pdice +5. 맹공 맨손·차기도 쓴다. */
+export function playerSelfDice(state: Pick<PlayerCombatant['state'], 'class' | 'flags'>): DiceSpec {
+  const classDice: DiceSpec = class_stats[state.class] ?? class_stats[0]!
+  if (!F_ISSET(state.flags, PUPDMG)) return classDice
+  return { ...classDice, pdice: classDice.pdice + UP_DMG_DICE_BONUS }
 }
 
 /**
@@ -81,11 +91,6 @@ export function monsterDamage(
  * PALADIN 성향 보정 — command5.c:266-278. MAX(1,n) 이후·크리티컬 이전에 적용하는 순수 헬퍼.
  * Story 8 파이프가 시퀀싱한다(Story 5는 base만 반환하고 이 헬퍼를 노출만).
  *   alignment<0 → trunc(n/2)(악행 페널티), alignment>250 → n + mrand(1,3)(선행 보너스), 그 외 → n.
- *
- * known divergence — 현 `alignment` 값 범위는 [0,2](생성 인터뷰 1|2 + backfill sentinel 0)라 두 분기가
- * 모두 거짓이고 PALADIN 성향 보정은 실 데이터에서 동작하지 않는다(항상 n 반환). 오라클 임계값을 보존해
- * E6 성향 시스템(-1000..+1000, #123)에서 코드 변경 없이 동작하게 둔다 — `magic/learning.ts`의
- * study 성향 게이트 주석과 같은 성격이다.
  */
 export function applyPaladinAlignment(n: number, alignment: number, rng: CombatRng): number {
   if (alignment < 0) return Math.trunc(n / 2)

@@ -1,6 +1,6 @@
 /**
  * 세이브 정책 엔진의 조립 컴포넌트 — DirtyTracker·AsyncWriteQueue·SaveScheduler를 하나의
- * 응집 객체로 묶고, 즉시 저장(saveNow)과 graceful shutdown seam을 노출한다.
+ * 응집 객체로 묶고, 즉시 저장(saveNow)·키 fence(openFence)·graceful shutdown seam을 노출한다.
  *
  * 조립 구조:
  *   DirtyTracker(변경 레지스트리) ─checkout─▶ SaveScheduler(주기 flush) ─enqueue─▶ AsyncWriteQueue
@@ -42,7 +42,9 @@
  *   ⚠ 봉쇄는 (A)(B) **두 상태에 한해** 성립한다. checkout됐지만 backpressure로 enqueue가 아직
  *   수락되지 않은 세 번째 상태는 어느 evict도 보지 못한다(AsyncWriteQueue.evict 주석 참조).
  *   saveNow는 현재 프로덕션 호출자가 0건이라 발현 경로가 없고, 첫 호출자가 붙는 토픽에서
- *   구조적으로 닫아야 한다.
+ *   구조적으로 닫아야 한다. fence 키는 이 상태를 floor로 닫는다 — openFence가 그 시점
+ *   checkedOutSeq를 큐 floor로 세워 수락 대기 옛 엔트리를 superseded로 끝낸다(keyFence.ts·
+ *   AsyncWriteQueue.setFloor). saveNow 일반 경로의 같은 틈은 이 토픽 범위 밖이다.
  *   evict-before-write 순서를 택한 이유: write를 await하는 동안 도착한 더 새로운
  *   markDirty(K, snap_newer)는 evict 이후라 tracker에 그대로 남아 다음 flush로 영속화된다.
  *   write-후-evict 순서였다면 post-await evict가 그 snap_newer를 지워 유실시킨다(logic bug).
@@ -51,7 +53,10 @@
  *   대응하도록 둔다.
  *
  * shutdown 순서:
+ *   (0) shuttingDown 표시 — 이후 openFence는 SaveEngineShuttingDownError로 동기 throw한다.
  *   (1) scheduler.stop() — 이후 주기 tick이 flush를 트리거하지 않는다.
+ *   (1.5) 열린 fence가 모두 해제될 때까지 기다린다 — 보류된 registry 엔트리와 조정기의 재마킹이
+ *       다음 단계 flush에 실린다. 해제하지 않는 fence 보유자가 있으면 shutdown도 끝나지 않는다.
  *   (2) scheduler.flush() 직접 호출 — re-entrancy flushing 플래그를 우회하는 계약(SaveScheduler
  *       doc)에 의도적으로 의존해, 진행 중이던 tick flush와 무관하게 잔여 dirty를 즉시 큐로 넘긴다.
  *   (3) queue.drain() — 수락 대기·pending·in-flight write 완료를 대기해 종료 전 유실을 봉쇄한다.
@@ -62,7 +67,7 @@
  * Non-goal:
  *   메커니즘만 전달한다 — 게임플레이 호출처(레벨업·거래·로그아웃에서의 markDirty/saveNow)는
  *   여기에 추가하지 않는다. SaveEngine seam(markDirty·markDirtyRelocating·peekPending·
- *   peekPendingObjects·saveNow·start·shutdown)만 노출한다.
+ *   peekPendingObjects·saveNow·openFence·whenUnfenced·start·shutdown)만 노출한다.
  */
 
 import {
@@ -76,7 +81,7 @@ import type { CharacterRepository } from '../repo/characterRepository.js'
 import type { BankRepository } from '../repo/bankRepository.js'
 import type { WorldRepository } from '../repo/worldRepository.js'
 import type { ObjectRepository } from '../repo/objectRepository.js'
-import { DirtyTracker, type DirtyEntry } from './dirtyTracker.js'
+import { DirtyTracker, dirtyKey, type DirtyEntry } from './dirtyTracker.js'
 import {
   AsyncWriteQueue,
   type AsyncWriteQueueOptions,
@@ -84,6 +89,12 @@ import {
   type WriteOutcome,
 } from './asyncWriteQueue.js'
 import { SaveScheduler, type SchedulerClock } from './saveScheduler.js'
+import {
+  KeyFence,
+  SaveEngineShuttingDownError,
+  type FenceHandle,
+  type FenceKey,
+} from './keyFence.js'
 import { OBJECTS_COLLECTION } from './markObjectDeleted.js'
 import type { SaveLogger } from './logger.js'
 
@@ -135,6 +146,9 @@ export class SaveEngine {
   private readonly scheduler: SaveScheduler
   private readonly dispatch: DispatchMap
   private readonly logger: SaveLogger
+  private readonly fence = new KeyFence()
+  /** shutdown 시작 여부 — 이후 openFence는 동기 throw한다. */
+  private shuttingDown = false
 
   constructor(
     characterRepo: CharacterRepository,
@@ -184,7 +198,15 @@ export class SaveEngine {
         this.settle(entry, outcome)
       },
     })
-    this.scheduler = new SaveScheduler(this.tracker, this.queue, {
+    // checkout 소스 어댑터 — fence 키를 건너뛰어 registry에 보류한다(스케줄러 코드는 그대로).
+    const tracker = this.tracker
+    const checkoutSource = {
+      checkout: () => tracker.checkout((key) => this.fence.isFenced(key)),
+      get size() {
+        return tracker.size
+      },
+    }
+    this.scheduler = new SaveScheduler(checkoutSource, this.queue, {
       intervalMs: options.intervalMs,
       clock: options.clock,
       logger,
@@ -242,8 +264,9 @@ export class SaveEngine {
    *
    * 반환은 **검증 전 원시 스냅샷**(`unknown`)이며 tracker가 보관한 라이브 참조다 — mutate하지 마라.
    * 여기서 검증·throw하지 않는 이유: 원시 markDirty로 손상 스냅샷 한 건이 objects 키에 들어오면 이
-   * 조회 전체가 던져 그 캐릭터의 재진입(hydrate)이 막힌다. 검증은 `peekPending`과 같이 소비 지점
-   * (`overlayPendingObjects`)이 자기 스키마로 하고, 실패 건만 error 로그 후 건너뛴다.
+   * 조회 전체가 던져 그 캐릭터의 재진입(hydrate)이 막힌다. 검증은 `peekPending`과 같이 소비 지점이
+   * 한다. 접속과 은행이 함께 쓰는 `overlayPendingHoldings`가 자기 스키마로 검증해 실패 건만 건너뛰고,
+   * 부른 쪽이 그 건을 error 로그로 남긴다.
    */
   peekPendingObjects(): ReadonlyArray<unknown> {
     return this.tracker.peekCollection(OBJECTS_COLLECTION).map((entry) => entry.snapshot)
@@ -272,6 +295,36 @@ export class SaveEngine {
     }
   }
 
+  /**
+   * 키들에 fence를 연다(스펙 §3.2). `async`가 아니다 — 검증 실패는 **동기 throw**하고(부분 등록 없음),
+   * 성공하면 키가 이미 등록된 상태로 비동기 구간의 Promise를 돌려준다. 그 Promise는 reject하지 않는다.
+   *
+   * 동기 구간: shutdown 뒤(`SaveEngineShuttingDownError`)·빈 id·중복 키·이미 열린 키
+   * (`FenceAlreadyOpenError`) 검증 → 전 키 등록 → 키별 floor(그 시점 checkedOutSeq, 큐 활동 > 0일
+   * 때만) → 키별 queue.evict 호출(pending 취소는 여기서 동기로 일어난다). floor를 evict보다 먼저
+   * 세워야 한다 — evict가 활동을 0으로 만들면 floor가 생기지 않는다.
+   * 비동기 구간: in-flight write 완료 대기 → tracker inProgress 제거(registry 보류분은 남긴다).
+   */
+  openFence(keys: readonly FenceKey[]): Promise<FenceHandle> {
+    if (this.shuttingDown) throw new SaveEngineShuttingDownError()
+    for (const key of keys) assertSaveId(key.id)
+    this.fence.assertOpenable(keys)
+    const handle = this.fence.register(keys)
+    for (const { collection, id } of keys) {
+      this.queue.setFloor(collection, id, this.tracker.checkedOutSeq(collection, id))
+    }
+    const evictions = keys.map(({ collection, id }) => this.queue.evict(collection, id))
+    return Promise.all(evictions).then(() => {
+      for (const { collection, id } of keys) this.tracker.evictInProgress(collection, id)
+      return handle
+    })
+  }
+
+  /** 키의 fence가 해제될 때 resolve한다. 열려 있지 않으면 즉시 resolve한다. */
+  whenUnfenced(collection: string, id: string): Promise<void> {
+    return this.fence.whenUnfenced({ collection, id })
+  }
+
   /** 주기 flush 스케줄러를 시작한다. */
   start(): void {
     this.scheduler.start()
@@ -279,13 +332,17 @@ export class SaveEngine {
 
   /**
    * 주기 버퍼를 우회해 즉시 repo write하고 await한다(fire-and-forget 금지 — 반환 시점에 문서가
-   * 실제 갱신돼 있다). write 직전에 pending을 evict해 이후 주기 flush의 stale 덮어쓰기를 봉쇄한다
-   * (파일 상단 "saveNow evict 근거" 참조). write 실패는 rethrow한다(fail-loud).
+   * 실제 갱신돼 있다). 그 키에 fence가 열려 있으면 해제를 먼저 기다린다. write 직전에 pending을
+   * evict해 이후 주기 flush의 stale 덮어쓰기를 봉쇄한다(파일 상단 "saveNow evict 근거" 참조).
+   * write 실패는 rethrow한다(fail-loud).
    *
    * reason은 관측용 파라미터다 — 알 수 없는 collection·실패 로깅 컨텍스트로만 최소 사용한다.
    */
   async saveNow(collection: string, id: string, snapshot: unknown, reason: string): Promise<void> {
     assertSaveId(id)
+    // fence가 없으면 await하지 않는다 — 기존 경로의 마이크로태스크 순서를 바꾸지 않기 위해서다.
+    // 깨어난 뒤 재개까지의 틈에 같은 키 fence가 다시 열릴 수 있으므로 while로 재확인한다.
+    while (this.fence.isFenced(dirtyKey(collection, id))) await this.whenUnfenced(collection, id)
     // hasOwn 가드 — collection이 '__proto__' 등 prototype 키일 때 Object.prototype 멤버가 어댑터로
     // 오인돼 undefined 가드를 우회하는 것을 막는다(security.md 동적 키 접근).
     const adapter = Object.hasOwn(this.dispatch, collection) ? this.dispatch[collection] : undefined
@@ -309,11 +366,15 @@ export class SaveEngine {
   }
 
   /**
-   * graceful 종료 — scheduler 정지 → 잔여 dirty 강제 flush → queue drain 순으로 진행해 종료 전
-   * pending write 유실을 막는다(파일 상단 "shutdown 순서" 참조).
+   * graceful 종료 — scheduler 정지 → fence 해제 대기 → 잔여 dirty 강제 flush → queue drain 순으로
+   * 진행해 종료 전 pending write 유실을 막는다(파일 상단 "shutdown 순서" 참조).
    */
   async shutdown(): Promise<void> {
+    this.shuttingDown = true
     this.scheduler.stop()
+    // 열린 fence의 해제를 기다린 뒤 flush한다 — 보류 엔트리와 조정기 재마킹이 최종 flush에 실린다.
+    // fence가 없으면 await하지 않아 기존 flush 시점(동기 진입)을 유지한다.
+    if (this.fence.openCount > 0) await this.fence.whenAllReleased()
     // 직접 flush()는 flushing 플래그를 우회한다(SaveScheduler 계약) — 진행 중 tick flush와
     // 무관하게 잔여 dirty를 즉시 큐로 넘긴다.
     await this.scheduler.flush()

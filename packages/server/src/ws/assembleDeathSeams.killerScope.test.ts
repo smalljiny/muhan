@@ -59,6 +59,9 @@ function makeDeadPlayer(): PlayerCombatState {
     weapon: null,
     nextAttackAt: 0,
     nextCastAt: 0,
+    charmList: [],
+    charmedPlayers: [],
+    charmedUntil: 0,
   }
 }
 
@@ -85,6 +88,8 @@ function arrange() {
       combatRegistry,
       onRoomEntered: vi.fn(),
       onRoomLeft: vi.fn(),
+      markObjectDirty: vi.fn(),
+      markObjectDeleted: vi.fn(),
     },
   })
 

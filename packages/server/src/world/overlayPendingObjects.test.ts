@@ -6,7 +6,8 @@ import { overlayPendingObjects } from './overlayPendingObjects.js'
 /**
  * overlayPendingObjects — 저장소 인벤 위에 objects 라우트의 미영속 스냅샷(문서·툼스톤)을 겹친다(D15).
  *
- * 규칙: 툼스톤 id 제외 · 이 캐릭터 소유 문서 추가·교체 · 다른 owner 문서 제외 · `compareIdBytes` 오름차순.
+ * 규칙: 툼스톤 id 제외 · 이 캐릭터 소유 문서 추가·교체 · 다른 owner 문서 제외 · `compareInventoryOrder`
+ * (이름, adjustment, `_id`) 오름차순.
  * 검증 실패 스냅샷은 error 1건 뒤 그 건만 건너뛴다(진입을 막지 않는다).
  */
 const CHAR = 'char-1'
@@ -72,14 +73,24 @@ describe('overlayPendingObjects', () => {
     expect(result.map((o) => o._id)).toEqual(['b'])
   })
 
-  it('결과를 _id의 UTF-8 바이트 오름차순으로 정렬한다(JS 기본 비교와 다른 보충 평면 포함)', () => {
-    // '\u{10000}'(F0..)은 UTF-16 코드 단위(D800)로는 '｡'(EF BD A1)보다 앞이지만 바이트로는 뒤다.
-    const stored = [mine('b'), mine('｡')]
-    const pending = [mine('\u{10000}'), mine('a')]
+  it('결과를 이름 순서로 정렬한다 — 저장소의 _id 순서와 다르다', () => {
+    // 저장소는 _id 오름차순(a < b < c)으로 오지만 이름 순서는 가방 < 검 < 책이다.
+    const stored = [mine('a', { name: '책' }), mine('c', { name: '가방' })]
+    const pending = [mine('b', { name: '검' })]
 
     const result = overlayPendingObjects(stored, pending, CHAR, makeLogger())
 
-    expect(result.map((o) => o._id)).toEqual(['a', 'b', '｡', '\u{10000}'])
+    expect(result.map((o) => o._id)).toEqual(['c', 'b', 'a'])
+  })
+
+  it('동명이면 adjustment 오름차순, (이름, adjustment)가 같으면 _id 바이트 순이다', () => {
+    // '\u{10000}'(F0..)은 UTF-16 코드 단위(D800)로는 '｡'(EF BD A1)보다 앞이지만 바이트로는 뒤다.
+    const stored = [mine('a', { name: '검', adjustment: 2 }), mine('\u{10000}', { name: '검' })]
+    const pending = [mine('｡', { name: '검' }), mine('z', { name: '검', adjustment: 1 })]
+
+    const result = overlayPendingObjects(stored, pending, CHAR, makeLogger())
+
+    expect(result.map((o) => o._id)).toEqual(['｡', '\u{10000}', 'z', 'a'])
   })
 
   it('문서도 툼스톤도 아닌 스냅샷은 error 1건 뒤 그 건만 건너뛴다(던지지 않는다)', () => {

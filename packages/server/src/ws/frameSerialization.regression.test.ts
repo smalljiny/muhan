@@ -3,7 +3,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify'
 import { PROTOCOL_VERSION, type CharacterSummary } from 'shared'
 import { resetConfigForTests } from '../config/env.js'
 import type { SessionAuthPort } from '../auth/sessionAuthPort.js'
-import { gameAuthPreValidation } from './plugin.js'
+import { gameAuthPreValidation } from './gameAuthPreValidation.js'
 import { createConnectionQuota } from './connectionQuota.js'
 import {
   SEED_VALID_COOKIE,
@@ -63,6 +63,7 @@ describe('Story 4 회귀: 프레임 직렬화 + async-gap liveness', () => {
       validateSessionCookie: (cookie) =>
         Promise.resolve(cookie === SEED_VALID_COOKIE ? { accountId: 'acc-1' } : null),
       listCharacters: () => listGate,
+      isCharacterNameTaken: () => Promise.resolve(false),
       createCharacter: () => Promise.reject(new Error('이 테스트에서 미사용')),
       assertOwnership: () => Promise.resolve(),
       deleteCharacter: () => Promise.resolve(),
@@ -124,6 +125,7 @@ describe('Story 4 회귀: 프레임 직렬화 + async-gap liveness', () => {
         Promise.resolve([
           { characterId: SEED_CHARACTER_ID, name: '무한전사', class: 1, race: 1, level: 5 },
         ]),
+      isCharacterNameTaken: () => Promise.resolve(false),
       createCharacter: () => Promise.reject(new Error('이 테스트에서 미사용')),
       assertOwnership: () => Promise.reject(new Error('어댑터 내부 오류(비-Ownership)')),
       deleteCharacter: () => Promise.resolve(),
@@ -173,6 +175,7 @@ describe('Story 4 회귀: 프레임 직렬화 + async-gap liveness', () => {
       validateSessionCookie: (cookie) =>
         Promise.resolve(cookie === SEED_VALID_COOKIE ? { accountId: 'acc-1' } : null),
       listCharacters: () => listGate,
+      isCharacterNameTaken: () => Promise.resolve(false),
       createCharacter: () => Promise.reject(new Error('이 테스트에서 미사용')),
       assertOwnership: () => Promise.resolve(),
       deleteCharacter: () => Promise.resolve(),
@@ -228,6 +231,7 @@ describe('Story 4 회귀: 프레임 직렬화 + async-gap liveness', () => {
         Promise.resolve([
           { characterId: SEED_CHARACTER_ID, name: '무한전사', class: 1, race: 1, level: 5 },
         ]),
+      isCharacterNameTaken: () => Promise.resolve(false),
       createCharacter: () => Promise.reject(new Error('이 테스트에서 미사용')),
       assertOwnership: () => ownershipGate,
       deleteCharacter: () => Promise.resolve(),

@@ -1,11 +1,12 @@
 import { WebSocket } from 'ws'
 import type { FastifyInstance } from 'fastify'
-import type { Db } from 'mongodb'
+import { ObjectId, type Db } from 'mongodb'
 import { PROTOCOL_VERSION, type CharacterSummary, type RoomNode, type ServerEvent } from 'shared'
 import { buildApp } from '../app.js'
 import { InMemorySessionAuthAdapter } from '../auth/inMemorySessionAuthAdapter.js'
 import { CharacterRepository } from '../repo/characterRepository.js'
 import { BankRepository } from '../repo/bankRepository.js'
+import { MailRepository } from '../repo/mailRepository.js'
 import { WorldRepository } from '../repo/worldRepository.js'
 import { ObjectRepository, type ObjectRepositoryLogger } from '../repo/objectRepository.js'
 import type { ObjectTemplateIndex } from '../items/objectTemplate.js'
@@ -18,6 +19,7 @@ import {
 } from '../world/liveCharacterRegistry.js'
 import { createWorldRuntime } from '../world/worldRuntime.js'
 import type { LiveWorldWiringBundle, LiveWorldLogger } from './liveWorldWiring.js'
+import type { BankWiringInputs } from './bankDeps.js'
 import {
   createMessageReader,
   newAuthedClient,
@@ -53,6 +55,7 @@ export interface MongoRepos {
   readonly objects: ObjectRepository
   readonly bank: BankRepository
   readonly world: WorldRepository
+  readonly mails: MailRepository
 }
 
 /** 실 저장소 4종을 만들고 인덱스를 보장한다(`index.ts` 부팅 순서 미러 — 템플릿 → objects → 나머지). */
@@ -65,8 +68,9 @@ export async function createMongoRepos(
   const characters = new CharacterRepository(db, objects)
   const bank = new BankRepository(db, objects)
   const world = new WorldRepository(db)
-  await Promise.all([objects.init(), characters.init(), bank.init()])
-  return { db, characters, objects, bank, world }
+  const mails = new MailRepository(db)
+  await Promise.all([objects.init(), characters.init(), bank.init(), mails.init()])
+  return { db, characters, objects, bank, world, mails }
 }
 
 /** 하네스 인증 시드 1건 — 쿠키 하나가 계정 하나·캐릭터 하나에 대응한다. */
@@ -82,29 +86,67 @@ export interface MongoSocketApp {
   readonly worldGraph: Map<number, RoomNode>
   readonly liveRegistry: LiveCharacterRegistry
   readonly saveEngine: SaveEngine
+  /** SaveEngine 주기 flush 시계 — `tick()`이 flush 한 번을 발사한다(기본은 돌지 않는다). */
+  readonly clock: FakeClock
   readonly bundle: LiveWorldWiringBundle
+  /** 은행 입력 — `bank` 선택 입력을 줬을 때만 있다. */
+  readonly bankWiringInputs?: BankWiringInputs
 }
+
+/** 은행 명령을 켜는 선택 입력 — 트랜잭션 서비스만 받고 나머지 입력은 이 앱의 저장소·SaveEngine에서 만든다. */
+interface MongoSocketBankOptions {
+  readonly transactions: BankWiringInputs['transactions']
+}
+
+/** 누적 접속 시간 seam(가짜 벽시계와 처리기 포획) — 둘은 함께 주거나 함께 뺀다. */
+type MongoSocketPlayTimeOptions =
+  | Required<Pick<LiveWorldWiringBundle, 'wallNowMs' | 'bindPlayTime'>>
+  | { readonly wallNowMs?: never; readonly bindPlayTime?: never }
+
+/** `buildMongoSocketApp`의 선택 입력 — `bank` 말고는 배선 묶음의 필드 이름 그대로다. */
+type MongoSocketAppOptions = Pick<
+  LiveWorldWiringBundle,
+  | 'mailStore'
+  | 'boardStore'
+  // 템플릿 인덱스(대장간 900~904 등).
+  | 'objectTemplates'
+  | 'memoStore'
+  | 'fingerStore'
+  | 'voteStore'
+  | 'familyStore'
+  | 'houseDirectory'
+  | 'houseInviteStore'
+> &
+  MongoSocketPlayTimeOptions & { readonly bank?: MongoSocketBankOptions }
 
 /**
  * 실 저장소 위에 앱을 1벌 조립한다. 묶음 필드는 `index.ts`의 `liveWorldDeps` 조립을 미러한다 — 저장 seam
  * (`markDirty`·`markDirtyRelocating`·`peekPending`·`peekPendingObjects`)은 모두 이 앱의 SaveEngine으로
  * 위임하고, 사망 seam 원재료(`spawnTemplates`·`alloc`)와 방 훅은 `worldRuntime`의 인스턴스를 그대로 싣는다.
  * 월드 시계 슬롯은 등록하지 않는다(틱이 돌지 않는다).
+ *
+ * `options`의 `bank`를 뺀 필드는 받은 그대로 묶음에 싣는다 — 주지 않은 필드는 묶음에 키가 없다.
+ *
+ * `bank`를 주면 `index.ts`의 `bankWiringInputs` 조립을 미러해 은행 명령(`item:bank`)을 켠다 — 계좌 저장소는
+ * `repos.bank`, fence·보류 조회·원시 마킹은 이 앱의 SaveEngine 위임, 계좌 `_id`는 ObjectId 16진 문자열이다.
  */
 export function buildMongoSocketApp(
   repos: MongoRepos,
   rooms: readonly RoomNode[],
   accounts: readonly HarnessAccount[],
   logger: LiveWorldLogger,
+  options: MongoSocketAppOptions = {},
 ): MongoSocketApp {
+  const { bank, ...wiring } = options
   const worldGraph = new Map<number, RoomNode>(rooms.map((room) => [room.roomId, room]))
+  const clock = new FakeClock()
   const saveEngine = new SaveEngine(
     repos.characters,
     repos.bank,
     repos.world,
     repos.objects,
     NOOP_LOGGER,
-    { clock: new FakeClock(), queueOptions: { sleep: () => Promise.resolve() } },
+    { clock, queueOptions: { sleep: () => Promise.resolve() } },
   )
   saveEngine.start()
 
@@ -122,11 +164,13 @@ export function buildMongoSocketApp(
       saveEngine.markDirtyRelocating(collection, id, snapshot),
     peekPending: (collection, id) => saveEngine.peekPending(collection, id),
     peekPendingObjects: () => saveEngine.peekPendingObjects(),
+    whenUnfenced: () => Promise.resolve(),
     currentHour: () => 12,
     now,
     onRoomEntered: worldRuntime.onRoomEntered,
     onRoomLeft: worldRuntime.onRoomLeft,
     logger,
+    ...wiring,
   }
 
   const sessionAuth = new InMemorySessionAuthAdapter({
@@ -134,8 +178,34 @@ export function buildMongoSocketApp(
     characters: Object.fromEntries(accounts.map((a) => [a.accountId, [a.character]])),
   })
 
-  const app = buildApp({ sessionAuth, liveWorldDeps: bundle })
-  return { app, worldGraph, liveRegistry, saveEngine, bundle }
+  const bankWiringInputs: BankWiringInputs | undefined =
+    bank === undefined
+      ? undefined
+      : {
+          transactions: bank.transactions,
+          bankAccounts: repos.bank,
+          openFence: (keys) => saveEngine.openFence(keys),
+          peekPending: (collection, id) => saveEngine.peekPending(collection, id),
+          markDirty: (collection, id, snapshot) => saveEngine.markDirty(collection, id, snapshot),
+          newBankAccountId: () => new ObjectId().toHexString(),
+          findObjectsByOwner: (owner) => repos.objects.findByOwner(owner),
+          peekPendingObjects: () => saveEngine.peekPendingObjects(),
+        }
+
+  const app = buildApp({
+    sessionAuth,
+    liveWorldDeps: bundle,
+    ...(bankWiringInputs === undefined ? {} : { bankWiringInputs }),
+  })
+  return {
+    app,
+    worldGraph,
+    liveRegistry,
+    saveEngine,
+    clock,
+    bundle,
+    ...(bankWiringInputs === undefined ? {} : { bankWiringInputs }),
+  }
 }
 
 /** 앱을 실 TCP로 띄운다(포트 0). */
@@ -148,7 +218,7 @@ export function connect(url: string, cookie: string): WebSocket {
   return newAuthedClient(url, { cookie })
 }
 
-/** 진입 프레임 4종과 이후 프레임 리더. */
+/** `character:spells`를 뺀 진입 프레임 4종과 이후 프레임 리더. */
 export interface EnteredSession {
   readonly reader: MessageReader
   readonly entered: ServerEvent
@@ -159,7 +229,8 @@ export interface EnteredSession {
 
 /**
  * 진입 헬퍼 — connect→hello→ready→characterList→prompt→selectCharacter 뒤 진입 프레임
- * `session:entered|resumed → world:room → inventory:snapshot{reason:'entry'} → character:stats`를 읽어 돌려준다.
+ * `session:entered|resumed → world:room → inventory:snapshot{reason:'entry'} → character:spells → character:stats`를
+ * 읽고, `character:spells`를 뺀 넷을 돌려준다.
  * 리더는 소켓 생성 직후(첫 프레임 전) 만들어야 하므로 이 헬퍼를 소켓 생성 직후 부른다.
  */
 export async function enterWorld(client: WebSocket, characterId: string): Promise<EnteredSession> {
@@ -173,6 +244,7 @@ export async function enterWorld(client: WebSocket, characterId: string): Promis
   const entered = await reader.next()
   const room = await reader.next()
   const inventory = await reader.next()
+  await reader.next() // character:spells
   const stats = await reader.next()
   return { reader, entered, room, inventory, stats }
 }

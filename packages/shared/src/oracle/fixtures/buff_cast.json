@@ -1,0 +1,958 @@
+{
+  "fn": "buff_cast",
+  "oracle": {
+    "method": "manual",
+    "source": "magic2.c:284-326·336-452, magic3.c:20-145·407-538, magic4.c:20-133·142-253, magic5.c:480-568·578-668·679-769, magic6.c:20-111·120-207, magic7.c:18-110·121-212·223-313",
+    "generatedAt": "2026-12-10T00:00:00.000Z",
+    "seed": null
+  },
+  "cases": [
+    {
+      "input": {
+        "spell": "light",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          1
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 25,
+        "rngConsumed": 1,
+        "dur": 900
+      },
+      "note": "FIGHTER L8 int0 성공: spell_fail 1≤20, 마나 차감 — A6 §11 divergence: as-shipped 600"
+    },
+    {
+      "input": {
+        "spell": "protection",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          1
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 20,
+        "rngConsumed": 1,
+        "dur": 1200
+      },
+      "note": "FIGHTER L8 int0 성공: spell_fail 1≤20, 마나 차감"
+    },
+    {
+      "input": {
+        "spell": "bless",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          1
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 20,
+        "rngConsumed": 1,
+        "dur": 1200
+      },
+      "note": "FIGHTER L8 int0 성공: spell_fail 1≤20, 마나 차감"
+    },
+    {
+      "input": {
+        "spell": "invisibility",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          1
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 15,
+        "rngConsumed": 1,
+        "dur": 1200
+      },
+      "note": "FIGHTER L8 int0 성공: spell_fail 1≤20, 마나 차감"
+    },
+    {
+      "input": {
+        "spell": "detectInvisible",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          1
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 20,
+        "rngConsumed": 1,
+        "dur": 1200
+      },
+      "note": "FIGHTER L8 int0 성공: spell_fail 1≤20, 마나 차감"
+    },
+    {
+      "input": {
+        "spell": "detectMagic",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          1
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 20,
+        "rngConsumed": 1,
+        "dur": 1200
+      },
+      "note": "FIGHTER L8 int0 성공: spell_fail 1≤20, 마나 차감"
+    },
+    {
+      "input": {
+        "spell": "levitate",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          1
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 20,
+        "rngConsumed": 1,
+        "dur": 2400
+      },
+      "note": "FIGHTER L8 int0 성공: spell_fail 1≤20, 마나 차감"
+    },
+    {
+      "input": {
+        "spell": "resistFire",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          1
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 18,
+        "rngConsumed": 1,
+        "dur": 1200
+      },
+      "note": "FIGHTER L8 int0 성공: spell_fail 1≤20, 마나 차감"
+    },
+    {
+      "input": {
+        "spell": "fly",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          1
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 15,
+        "rngConsumed": 1,
+        "dur": 1200
+      },
+      "note": "FIGHTER L8 int0 성공: spell_fail 1≤20, 마나 차감"
+    },
+    {
+      "input": {
+        "spell": "resistMagic",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          1
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 18,
+        "rngConsumed": 1,
+        "dur": 1200
+      },
+      "note": "FIGHTER L8 int0 성공: spell_fail 1≤20, 마나 차감"
+    },
+    {
+      "input": {
+        "spell": "knowAlignment",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": []
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 24,
+        "rngConsumed": 0,
+        "dur": 1200
+      },
+      "note": "FIGHTER L8 int0 성공: spell_fail 호출 없음(굴림 0), 마나 차감"
+    },
+    {
+      "input": {
+        "spell": "resistCold",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          1
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 18,
+        "rngConsumed": 1,
+        "dur": 1200
+      },
+      "note": "FIGHTER L8 int0 성공: spell_fail 1≤20, 마나 차감"
+    },
+    {
+      "input": {
+        "spell": "breatheWater",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          1
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 18,
+        "rngConsumed": 1,
+        "dur": 1200
+      },
+      "note": "FIGHTER L8 int0 성공: spell_fail 1≤20, 마나 차감"
+    },
+    {
+      "input": {
+        "spell": "earthShield",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          1
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 18,
+        "rngConsumed": 1,
+        "dur": 1200
+      },
+      "note": "FIGHTER L8 int0 성공: spell_fail 1≤20, 마나 차감"
+    },
+    {
+      "input": {
+        "spell": "light",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          100
+        ]
+      },
+      "expected": {
+        "kind": "failed",
+        "mpAfter": 25,
+        "rngConsumed": 1
+      },
+      "note": "FIGHTER 실패: 100>20, 실패 분기에서 마나 차감(대상 탐색 전)"
+    },
+    {
+      "input": {
+        "spell": "protection",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          100
+        ]
+      },
+      "expected": {
+        "kind": "failed",
+        "mpAfter": 20,
+        "rngConsumed": 1
+      },
+      "note": "FIGHTER 실패: 100>20, 실패 분기에서 마나 차감(대상 탐색 전)"
+    },
+    {
+      "input": {
+        "spell": "bless",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          100
+        ]
+      },
+      "expected": {
+        "kind": "failed",
+        "mpAfter": 20,
+        "rngConsumed": 1
+      },
+      "note": "FIGHTER 실패: 100>20, 실패 분기에서 마나 차감(대상 탐색 전)"
+    },
+    {
+      "input": {
+        "spell": "invisibility",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          100
+        ]
+      },
+      "expected": {
+        "kind": "failed",
+        "mpAfter": 15,
+        "rngConsumed": 1
+      },
+      "note": "FIGHTER 실패: 100>20, 실패 분기에서 마나 차감(대상 탐색 전)"
+    },
+    {
+      "input": {
+        "spell": "detectInvisible",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          100
+        ]
+      },
+      "expected": {
+        "kind": "failed",
+        "mpAfter": 20,
+        "rngConsumed": 1
+      },
+      "note": "FIGHTER 실패: 100>20, 실패 분기에서 마나 차감(대상 탐색 전)"
+    },
+    {
+      "input": {
+        "spell": "detectMagic",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          100
+        ]
+      },
+      "expected": {
+        "kind": "failed",
+        "mpAfter": 20,
+        "rngConsumed": 1
+      },
+      "note": "FIGHTER 실패: 100>20, 실패 분기에서 마나 차감(대상 탐색 전)"
+    },
+    {
+      "input": {
+        "spell": "levitate",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          100
+        ]
+      },
+      "expected": {
+        "kind": "failed",
+        "mpAfter": 20,
+        "rngConsumed": 1
+      },
+      "note": "FIGHTER 실패: 100>20, 실패 분기에서 마나 차감(대상 탐색 전)"
+    },
+    {
+      "input": {
+        "spell": "resistFire",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          100
+        ]
+      },
+      "expected": {
+        "kind": "failed",
+        "mpAfter": 18,
+        "rngConsumed": 1
+      },
+      "note": "FIGHTER 실패: 100>20, 실패 분기에서 마나 차감(대상 탐색 전)"
+    },
+    {
+      "input": {
+        "spell": "fly",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          100
+        ]
+      },
+      "expected": {
+        "kind": "failed",
+        "mpAfter": 15,
+        "rngConsumed": 1
+      },
+      "note": "FIGHTER 실패: 100>20, 실패 분기에서 마나 차감(대상 탐색 전)"
+    },
+    {
+      "input": {
+        "spell": "resistMagic",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          100
+        ]
+      },
+      "expected": {
+        "kind": "failed",
+        "mpAfter": 18,
+        "rngConsumed": 1
+      },
+      "note": "FIGHTER 실패: 100>20, 실패 분기에서 마나 차감(대상 탐색 전)"
+    },
+    {
+      "input": {
+        "spell": "resistCold",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          100
+        ]
+      },
+      "expected": {
+        "kind": "failed",
+        "mpAfter": 18,
+        "rngConsumed": 1
+      },
+      "note": "FIGHTER 실패: 100>20, 실패 분기에서 마나 차감(대상 탐색 전)"
+    },
+    {
+      "input": {
+        "spell": "breatheWater",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          100
+        ]
+      },
+      "expected": {
+        "kind": "failed",
+        "mpAfter": 18,
+        "rngConsumed": 1
+      },
+      "note": "FIGHTER 실패: 100>20, 실패 분기에서 마나 차감(대상 탐색 전)"
+    },
+    {
+      "input": {
+        "spell": "earthShield",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          100
+        ]
+      },
+      "expected": {
+        "kind": "failed",
+        "mpAfter": 18,
+        "rngConsumed": 1
+      },
+      "note": "FIGHTER 실패: 100>20, 실패 분기에서 마나 차감(대상 탐색 전)"
+    },
+    {
+      "input": {
+        "spell": "protection",
+        "caster": {
+          "class": 3,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          1
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 20,
+        "rngConsumed": 1,
+        "dur": 1320
+      },
+      "note": "CLERIC 보너스 +60*L4: 1200+120"
+    },
+    {
+      "input": {
+        "spell": "bless",
+        "caster": {
+          "class": 6,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          1
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 20,
+        "rngConsumed": 1,
+        "dur": 1320
+      },
+      "note": "PALADIN 보너스 +60*L4: 1200+120"
+    },
+    {
+      "input": {
+        "spell": "invisibility",
+        "caster": {
+          "class": 5,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          1
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 15,
+        "rngConsumed": 1,
+        "dur": 1320
+      },
+      "note": "MAGE 보너스 +60*L4: 1200+120"
+    },
+    {
+      "input": {
+        "spell": "detectInvisible",
+        "caster": {
+          "class": 5,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          1
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 20,
+        "rngConsumed": 1,
+        "dur": 1320
+      },
+      "note": "MAGE 보너스 +60*L4: 1200+120"
+    },
+    {
+      "input": {
+        "spell": "detectMagic",
+        "caster": {
+          "class": 5,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          1
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 20,
+        "rngConsumed": 1,
+        "dur": 1320
+      },
+      "note": "MAGE 보너스 +60*L4: 1200+120"
+    },
+    {
+      "input": {
+        "spell": "resistFire",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": -2,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          1
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 18,
+        "rngConsumed": 1,
+        "dur": 300
+      },
+      "note": "B=-2 표준 하한: MAX(300, 1200-1200)=300(chance 10)"
+    },
+    {
+      "input": {
+        "spell": "invisibility",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": -2,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          1
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 15,
+        "rngConsumed": 1,
+        "dur": 300
+      },
+      "note": "B=-2 복원 하한: MAX(300, 0)=300(chance 10) — A6 §11 divergence: as-shipped 0"
+    },
+    {
+      "input": {
+        "spell": "levitate",
+        "caster": {
+          "class": 5,
+          "level": 8,
+          "intBonus": -4,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": [
+          1
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 20,
+        "rngConsumed": 1,
+        "dur": 300
+      },
+      "note": "B=-4 복원 하한: MAX(300, 0)=300(MAGE chance 65) — A6 §11 divergence: as-shipped 0"
+    },
+    {
+      "input": {
+        "spell": "fly",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": true,
+        "inCombat": false,
+        "rolls": [
+          1
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 15,
+        "rngConsumed": 1,
+        "dur": 1800
+      },
+      "note": "RPMEXT +600: 1800"
+    },
+    {
+      "input": {
+        "spell": "resistFire",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": true,
+        "inCombat": false,
+        "rolls": [
+          1
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 18,
+        "rngConsumed": 1,
+        "dur": 2000
+      },
+      "note": "RPMEXT +800: 2000"
+    },
+    {
+      "input": {
+        "spell": "light",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": true,
+        "inCombat": false,
+        "rolls": [
+          1
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 25,
+        "rngConsumed": 1,
+        "dur": 1500
+      },
+      "note": "RPMEXT 복원 +600: 900+600 — A6 §11 divergence: as-shipped 600"
+    },
+    {
+      "input": {
+        "spell": "invisibility",
+        "caster": {
+          "class": 5,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": true,
+        "rolls": [
+          1
+        ]
+      },
+      "expected": {
+        "kind": "rejected",
+        "mpAfter": 30,
+        "rngConsumed": 1
+      },
+      "note": "MAGE 전투 중: spell_fail 1≤85 통과 뒤 거부, 마나 불변"
+    },
+    {
+      "input": {
+        "spell": "invisibility",
+        "caster": {
+          "class": 5,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": true,
+        "rolls": [
+          100
+        ]
+      },
+      "expected": {
+        "kind": "failed",
+        "mpAfter": 15,
+        "rngConsumed": 1
+      },
+      "note": "MAGE 전투 중 spell_fail 실패(100>85): failed, 마나 15 차감"
+    },
+    {
+      "input": {
+        "spell": "protection",
+        "caster": {
+          "class": 4,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": true,
+        "rolls": [
+          1
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 20,
+        "rngConsumed": 1,
+        "dur": 1200
+      },
+      "note": "수호진 전투 중: 적대 검사 없음 → applied"
+    },
+    {
+      "input": {
+        "spell": "protection",
+        "caster": {
+          "class": 12,
+          "level": 8,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "rpmext": false,
+        "inCombat": false,
+        "rolls": []
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 20,
+        "rngConsumed": 0,
+        "dur": 1200
+      },
+      "note": "DM 시전자: chance 표 밖이라 spell_fail 무굴림(D6)"
+    }
+  ]
+}

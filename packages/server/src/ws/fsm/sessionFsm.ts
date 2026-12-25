@@ -1,455 +1,105 @@
-import { z } from 'zod'
-import { clientCommandSchema, type ServerEvent } from 'shared'
-import type {
-  AccountIdentity,
-  CreateCharacterInput,
-  SessionAuthPort,
+import type { CharacterSummary, ServerEvent } from 'shared'
+import {
+  CharacterLimitError,
+  CharacterNameTakenError,
+  MAX_CHARACTERS_PER_ACCOUNT,
+  OwnershipError,
 } from '../../auth/sessionAuthPort.js'
-import { OwnershipError } from '../../auth/sessionAuthPort.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { emitEntryView, type SessionLiveWorld } from './liveWorldEntry.js'
+import {
+  ConnectionState,
+  CREATE_PROMPT_IDS,
+  CREATE_SENTINEL,
+  DELETE_CONFIRM_PROMPT_ID,
+  DELETE_SELECT_PROMPT_ID,
+  DELETE_SENTINEL,
+  SELECT_CHARACTER_PROMPT_ID,
+  type CreateCollected,
+  type CreateStep,
+  type FsmContext,
+  type SessionContext,
+  type StateHandler,
+} from './sessionModel.js'
+import {
+  decideCharacterSelectInput,
+  decideCreateInput,
+  decideDeleteConfirmInput,
+  decideDeleteTargetInput,
+} from './sessionDeciders.js'
 
 export type { SessionLiveWorld } from './liveWorldEntry.js'
+export {
+  ConnectionState,
+  SELECT_CHARACTER_PROMPT_ID,
+  CREATE_SENTINEL,
+  DELETE_SENTINEL,
+  DELETE_SELECT_PROMPT_ID,
+  DELETE_CONFIRM_PROMPT_ID,
+  DELETE_CONFIRM_VALUE,
+  CREATE_CONFIRM_VALUE,
+  CREATE_PROMPT_IDS,
+  type CreateStep,
+  type CreateCollected,
+  type CreateProgress,
+  type SessionContext,
+  type FsmContext,
+  type DeleteProgress,
+  type StateHandler,
+} from './sessionModel.js'
+export {
+  decideCharacterSelectInput,
+  decideDeleteTargetInput,
+  decideDeleteConfirmInput,
+  decideCreateInput,
+} from './sessionDeciders.js'
 
 /**
  * 세션 FSM — 원작 `io->fn` 함수 포인터 상태머신을 대체하는 연결 상태 머신.
  *
- * 3층 아키텍처로 functional-core/imperative-shell를 확장한다:
- *  1층 순수 decider(`decideCharacterSelectInput`·`decideCreateInput`): (상태 기준) 프레임→결정.
+ * 3층 아키텍처로 functional-core/imperative-shell를 확장한다. 상태 모델(`ConnectionState`·상수·context 타입)은
+ * `sessionModel.ts`, 1층은 `sessionDeciders.ts`에 있고 이 파일은 2층·3층과 재내보내기를 담는다:
+ *  1층 순수 decider(`decideCharacterSelectInput`·`decideCreateInput`, `sessionDeciders.ts`): (상태 기준) 프레임→결정.
  *      포트·emit·소켓 없음. plain-data 입력→결정으로 단위 테스트한다.
  *  2층 StateHandler(`stateHandlers`의 onEnter/handleInput): 포트를 호출하고 이벤트를 주입 `emit`으로만
  *      내보낸다(소켓 직접 접근 금지). 시드 어댑터 + 배열 수집 emit으로 소켓 없이 검증한다. create 핸들러는
  *      대화 상태(`ctx.createProgress`)를 읽고 써야 하므로 `FsmContext`도 인자로 받는다.
  *  3층 연결(`applyTransition`·`enterInitialState`·`handleSessionFrame`): ctx.state를 단일 지점에서
- *      변이하고 enter/exit 콜백을 실행한다. plugin의 message 핸들러(셸)가 emit=safeSend를 주입해 호출한다.
+ *      변이하고 enter/exit 콜백을 실행한다. `gameFrame.ts`의 프레임 처리(셸)가 emit=safeSend를 주입해 호출한다.
  */
-
-/**
- * 연결 상태 — 원작 `io->fn`이 가리키던 상태별 처리기를 enum으로 대체한다.
- *
- * characterSelect: 핸드셰이크 완료 직후 진입점. 캐릭터 목록·선택 prompt를 제시하고 선택을 받는다.
- * create: 캐릭터 생성 다단 대화(이름→성별→직업→능력치→주력무기→성향→종족→확인 서브상태). 서브상태는 `ctx.createProgress`에 산다.
- * command: 월드 진입 후 명령 라우팅 상태. 이 상태의 프레임은 셸이 라우터(dispatch)로 위임한다.
- */
-export enum ConnectionState {
-  characterSelect = 'characterSelect',
-  create = 'create',
-  delete = 'delete',
-  command = 'command',
-}
-
-/** characterSelect 단계의 결정적 promptId. */
-export const SELECT_CHARACTER_PROMPT_ID = 'session:select-character'
-
-/**
- * characterSelect의 select prompt에 대한 "새 캐릭터 생성" 신호값. 클라가 select prompt에
- * `session:reply{promptId: SELECT_CHARACTER_PROMPT_ID, value: CREATE_SENTINEL}`로 답하면 create로 전이한다.
- */
-export const CREATE_SENTINEL = 'create'
-
-/**
- * characterSelect의 select prompt에 대한 "캐릭터 삭제"(자살/suicide) 신호값. 클라가 select prompt에
- * `session:reply{promptId: SELECT_CHARACTER_PROMPT_ID, value: DELETE_SENTINEL}`로 답하면 delete로 전이한다.
- * CREATE_SENTINEL과 구별되는 별도 매직값이라 생성/삭제 진입이 섞이지 않는다.
- */
-export const DELETE_SENTINEL = 'delete'
-
-/**
- * delete 서브플로우 1단계 promptId — 삭제 대상 선택 prompt(kind selectCharacter)의 식별자.
- * 아웃바운드 prompt에만 실리고 인바운드 session:selectCharacter 프레임은 promptId를 싣지 않는다
- * (그 프레임 타입에 promptId 필드가 없다) — 1단계/2단계 판별은 promptId가 아니라 deleteProgress===null로 한다.
- */
-export const DELETE_SELECT_PROMPT_ID = 'session:delete-select'
-
-/** delete 서브플로우 2단계 promptId — 「찐짜로」 확인 입력 prompt(kind createField)의 식별자. */
-export const DELETE_CONFIRM_PROMPT_ID = 'session:delete-confirm'
-
-/**
- * 삭제 확정 승인 값 — 원작 command5.c suicide의 재확인 문구 "찐짜로? (찐짜로/뻥으로)"에서
- * 정확히 「찐짜로」만 삭제를 확정한다(원작 strcmp 충실 이식). trim 없이 raw 정확 일치라 「찐짜로 」
- * (뒤 공백)·「찐짜」 같은 근사값은 취소로 처리된다. 그 외 값(「뻥으로」 포함)은 재시도가 아니라 취소다.
- */
-export const DELETE_CONFIRM_VALUE = '찐짜로'
-
-/** confirm 단계의 승인 값. 클라가 confirm prompt에 이 값으로 답해야 캐릭터 생성이 확정된다. */
-export const CREATE_CONFIRM_VALUE = 'yes'
-
-/**
- * create 서브상태별 고정 promptId 규약 — create_ply 8단계 선형 흐름
- * (이름→성별→직업→능력치→주력무기→성향→종족→확인)이라 counter 없이 step→promptId 고정 맵으로 충분하다.
- * `ctx.createProgress.step`을 저장하고 여기서 기대 promptId를 파생한다(step만 저장, promptId는 파생 —
- * derivable-state 중복 저장 금지). reply.promptId가 현재 step의 promptId와 불일치하면(미일치·지나간 step의
- * stale reply) 거부한다. 원작 create_ply의 암호 단계는 Firebase가 담당하므로 제외하고, 이름은 원작 로그인
- * 단계에서 인터뷰 앞으로 옮겼다(재설계).
- */
-export const CREATE_PROMPT_IDS = {
-  name: 'create:name',
-  gender: 'create:gender',
-  class: 'create:class',
-  stats: 'create:stats',
-  weapon: 'create:weapon',
-  alignment: 'create:alignment',
-  race: 'create:race',
-  confirm: 'create:confirm',
-} as const
-
-/** create 대화의 서브상태 단계. CREATE_PROMPT_IDS 키와 1:1 대응한다. */
-export type CreateStep = keyof typeof CREATE_PROMPT_IDS
-
-/** create 진행 중 누적되는 필드(서버가 기준 — 클라 reply로 왕복시키지 않는다). */
-export interface CreateCollected {
-  name?: string
-  gender?: number
-  class?: number
-  // 포인트바이 raw 배분 [힘,민첩,맷집,지식,신앙심] — 종족 보정 전 값(어댑터가 finalize 시 보정 적용).
-  stats?: [number, number, number, number, number]
-  weapon?: number
-  alignment?: number
-  race?: number
-}
-
-/** create 서브상태 — 현재 단계와 지금까지 누적한 필드. `ctx.createProgress`에 산다(create 밖에선 null). */
-export interface CreateProgress {
-  step: CreateStep
-  collected: CreateCollected
-}
-
-/**
- * StateHandler가 포트 호출·이벤트 발생에 쓰는 세션 컨텍스트.
- *
- * `account`는 게이트가 확정한 계정 신원(핸들러 최상단에서 셸이 1회 narrow해 non-null 보장).
- * `sessionAuth`는 캐릭터 목록·생성·소유권 포트. `emit`은 주입된 이벤트 수집 콜백 — 핸들러는 소켓을 직접
- * 만지지 않고 이 콜백으로만 이벤트를 내보낸다. 셸은 `emit = (e) => safeSend(socket, e)`로, 테스트는
- * 배열 push로 연결한다. 대화 상태(createProgress)는 여기 두지 않는다 — 셸이 매 프레임 재조립하므로
- * 소켓 수명 동안 유지되는 `FsmContext`에 둔다.
- */
-export interface SessionContext {
-  readonly account: AccountIdentity
-  readonly sessionAuth: SessionAuthPort
-  readonly emit: (event: ServerEvent) => void
-  // 진행 데드라인 seam(Story 6) — emit을 미러한 주입 부수효과 콜백. required(optional 금지)라 주입 누락 시
-  // 컴파일에서 걸린다(silent DoS 방지: 주입을 빠뜨리면 데드라인이 설정되지 않아 미진행 연결이 영구 잔존).
-  // 셸은 createDeadline 핸들의 rearm/clear로, 테스트는 vi.fn() 스파이로 연결한다. 상태 전이·create 서브상태
-  // 전진마다 rearmDeadline이, command(in-world) 도달 시 clearDeadline이 호출된다.
-  readonly rearmDeadline: () => void
-  readonly clearDeadline: () => void
-  // 월드 진입 등록 seam(Story 5, emit·rearmDeadline 미러). enterCommand가 이 콜백으로 세션 레지스트리에
-  // 등록/재연결하고 그 outcome으로 발생시킬 이벤트를 고른다. 셸은 createSessionLifecycle.enterWorld를 이 ctx에
-  // 바인딩해 주입하고, 테스트는 vi.fn()으로 연결한다. required(optional 금지)라 주입 누락 시 컴파일에서 걸린다
-  // (연결을 빠뜨리면 월드 진입이 레지스트리에 등록되지 않아 재연결·evict가 무력화된다).
-  readonly enterWorld: (characterId: string) => 'entered' | 'resumed'
-  // 연결 close 여부 조회 seam(Story 4 async 마이그레이션). 포트 호출이 async가 되며 handleInput이 포트 await로
-  // 멈춘 사이 소켓이 닫힐 수 있다 — 재개 후 command 진입(enterWorld 등록 + command 상태 대입) 전에 이 콜백으로
-  // 죽은 연결을 감지해 부수효과 없이 bail한다(좀비 registry 바인딩·형제 세션 evict·유령 idle 타이머 방지). 셸은
-  // `() => ctx.closed`로, 테스트는 제어 가능한 함수로 연결한다. required(optional 금지)라 주입 누락 시 컴파일에서 걸린다.
-  readonly isClosed: () => boolean
-  /**
-   * 라이브 월드 진입 seam(Story 4) — 캐릭터를 로드해 저장된 방에 배치하고 방 요약을 파생한다.
-   *
-   * **atomic single optional**(all-or-nothing): 세 콜백을 하나의 옵셔널 객체로 묶는다. 개별 옵셔널 3개면
-   * 일부만 주입된 half-wired 상태(예: place는 있고 roomSummary는 없음)가 표현 가능해지지만, 이 코드베이스는
-   * seam을 required-with-noop이나 번들로 묶어 miswiring을 구조적으로 잡는다 — 하나의 옵셔널 객체는
-   * 전부-or-전무라 그 어긋남이 불가능하다. 미주입(undefined)은 T4.5의 정상 상태다: 라이브 월드 의존이
-   * 연결되지 않은 환경(핸드셰이크 전 어댑터·기존 테스트)에서는 hydrate/place/world:room을 통째로 건너뛰어
-   * 기존 동작을 그대로 보존한다. 셸(buildSession)이 주입된 liveCharacterEntry+월드 그래프로 연결하고,
-   * 테스트는 스파이 객체로 연결한다.
-   *
-   * 책임 분리(D-G):
-   *  - `hydrate`는 **부수효과 없는 비동기 로드**(D-G 2)다. 레지스트리 등록·occupants 변경을 하지 않고
-   *    `LiveCharacter`만 조립해 돌려준다 — 그래서 hydrate 뒤 isClosed 가드에서 bail해도 롤백할 상태가 없다.
-   *  - `place`는 동기·멱등(D-G 1)이다. 재연결(resumed)·재-배치는 이미 점유 중이면 no-op이라, 옛 세션 종결이
-   *    새 배치를 지우는 레이스에서 register→place 순서로 place가 이긴다(enterCommand가 순서를 담당).
-   *  - `roomSummary`는 world:room emit용 방 요약을 `live.character.currentRoom`과 **독립적으로**(place 실행
-   *    여부와 무관하게) 월드 그래프에서 파생한다 — resumed에서 place가 no-op이어도 위치 통지가 나가야 한다(D-C).
-   *    미해석 방이면 undefined를 돌려 world:room을 생략한다.
-   */
-  readonly liveWorld?: SessionLiveWorld
-}
-
-/**
- * applyTransition·enterInitialState·서브스텝 진행이 변이하는 최소 컨텍스트. ConnectionContext가 구조적으로
- * 충족한다. `state`는 FSM 현재 상태, `createProgress`는 create 대화 서브상태(create 밖에선 null)다.
- */
-export interface FsmContext {
-  state: ConnectionState
-  createProgress: CreateProgress | null
-  // delete(자살) 서브플로우의 대상 슬롯 — 대상 선택(1단계) 후 확인(2단계) 전까지만 채워진다.
-  // delete 밖에선 null(delete.onExit가 정리) — createProgress와 동일한 "서브상태는 자기 상태 밖에서 null" 불변식.
-  deleteProgress: DeleteProgress | null
-}
-
-/** delete 서브플로우 진행 — 선택된 삭제 대상 캐릭터 id. `ctx.deleteProgress`에 산다(delete 밖에선 null). */
-export interface DeleteProgress {
-  targetId: string
-}
-
-/**
- * 상태별 처리기 — 전이 부수효과를 enter/exit 콜백에 담는다(디스패치 루프 인라인 금지).
- *
- * `onEnter`는 상태 진입 시(applyTransition·enterInitialState) 1회 실행돼 초기 이벤트를 발생시킨다.
- * `handleInput`은 그 상태에서 받은 프레임을 처리하고 다음 상태를 반환한다(같은 상태 반환=유지).
- * `onExit`은 상태 이탈 시 실행된다(create가 createProgress를 정리한다). 모든 콜백은 `FsmContext`를 받아
- * 대화 상태에 접근한다 — 무상태 핸들러(characterSelect·command)는 ctx를 읽지 않는다.
- */
-export interface StateHandler {
-  onEnter?(ctx: FsmContext, session: SessionContext): Promise<void>
-  handleInput(ctx: FsmContext, session: SessionContext, frame: unknown): Promise<ConnectionState>
-  onExit?(ctx: FsmContext, session: SessionContext): Promise<void>
-}
-
-/**
- * characterSelect 프레임 해석 결정 — 1층 순수 decider의 출력.
- *
- * `select.nextState`는 프레임이 *요청한* 전이 목적지(command)다. 실제 전이는 2층 handleInput이
- * `assertOwnership` 포트 게이트를 통과해야 확정되며, 소유 불일치면 command 대신 현 상태를 유지한다
- * (요청 전이 ≠ 확정 전이 — 포트 게이트 대상). `create`는 select prompt에 CREATE_SENTINEL로 답한 신호로,
- * create 상태 진입을 요청한다. decider 자체는 순수하다(포트·emit 없음).
- */
-export type CharacterSelectDecision =
-  | { readonly kind: 'select'; readonly characterId: string; readonly nextState: ConnectionState.command }
-  | { readonly kind: 'create'; readonly nextState: ConnectionState.create }
-  | { readonly kind: 'delete'; readonly nextState: ConnectionState.delete }
-  | { readonly kind: 'reject'; readonly code: 'session_state' }
-
-/**
- * 1층 순수 decider — characterSelect 상태에서 프레임을 해석한다(포트·emit·소켓 없음).
- *
- * router의 strict 파싱을 미러한다: `clientCommandSchema.safeParse` + 세션 variant narrow로만 판별하고
- * 필드를 hand-parse하지 않는다(우회 표면 재도입 금지). session:selectCharacter로 좁혀지면 select,
- * SELECT_CHARACTER_PROMPT_ID에 CREATE_SENTINEL로 답한 session:reply면 create, 그 외(미지 type·payload
- * 위반·다른 상태의 명령·비객체·다른 promptId·다른 value의 reply)는 모두 session_state reject다.
- */
-export function decideCharacterSelectInput(frame: unknown): CharacterSelectDecision {
-  const parsed = clientCommandSchema.safeParse(frame)
-  if (parsed.success) {
-    if (parsed.data.type === 'session:selectCharacter') {
-      return { kind: 'select', characterId: parsed.data.characterId, nextState: ConnectionState.command }
-    }
-    if (
-      parsed.data.type === 'session:reply' &&
-      parsed.data.promptId === SELECT_CHARACTER_PROMPT_ID &&
-      parsed.data.value === CREATE_SENTINEL
-    ) {
-      return { kind: 'create', nextState: ConnectionState.create }
-    }
-    if (
-      parsed.data.type === 'session:reply' &&
-      parsed.data.promptId === SELECT_CHARACTER_PROMPT_ID &&
-      parsed.data.value === DELETE_SENTINEL
-    ) {
-      return { kind: 'delete', nextState: ConnectionState.delete }
-    }
-  }
-  return { kind: 'reject', code: 'session_state' }
-}
-
-/**
- * delete 프레임 해석 결정 — 1층 순수 decider의 출력(대상 선택/확인 두 갈래).
- *
- * `target`은 삭제 대상 선택(1단계) 결정, `confirm`은 「찐짜로」 정확 일치(2단계) 결정,
- * `cancel`은 확인 prompt에 정확 일치 실패 값(「뻥으로」·근사값)으로 답한 취소 결정(재시도 아님),
- * `reject`는 상관 실패(비-selectCharacter·미일치 promptId·비-reply)로 현재 단계 유지 결정이다.
- */
-export type DeleteTargetDecision =
-  | { readonly kind: 'target'; readonly characterId: string }
-  | { readonly kind: 'reject'; readonly code: 'session_state' }
-
-export type DeleteConfirmDecision =
-  | { readonly kind: 'confirm' }
-  | { readonly kind: 'cancel' }
-  | { readonly kind: 'reject'; readonly code: 'session_state' }
-
-/**
- * 1층 순수 decider — delete 1단계(대상 선택). session:selectCharacter만 target으로 받고 그 외는 reject한다
- * (포트·emit 없음). 인바운드 selectCharacter 프레임은 promptId를 싣지 않으므로 여기서 promptId를 대조하지 않는다.
- */
-export function decideDeleteTargetInput(frame: unknown): DeleteTargetDecision {
-  const parsed = clientCommandSchema.safeParse(frame)
-  if (parsed.success && parsed.data.type === 'session:selectCharacter') {
-    return { kind: 'target', characterId: parsed.data.characterId }
-  }
-  return { kind: 'reject', code: 'session_state' }
-}
-
-/**
- * 1층 순수 decider — delete 2단계(확인). DELETE_CONFIRM_PROMPT_ID에 대한 session:reply만 대상으로,
- * value가 정확히 「찐짜로」(trim 없는 raw 일치)면 confirm, 그 외 값이면 cancel(재시도 아님)이다.
- * 미일치 promptId·비-reply는 상관 실패로 reject한다(현재 단계 유지). 정확 일치만 삭제를 확정하려면
- * value 비교에 trim·정규화를 넣지 않는다 — 「찐짜로 」는 confirm이 아니라 cancel이어야 한다.
- */
-export function decideDeleteConfirmInput(frame: unknown): DeleteConfirmDecision {
-  const parsed = clientCommandSchema.safeParse(frame)
-  if (!parsed.success || parsed.data.type !== 'session:reply') {
-    return { kind: 'reject', code: 'session_state' }
-  }
-  if (parsed.data.promptId !== DELETE_CONFIRM_PROMPT_ID) {
-    return { kind: 'reject', code: 'session_state' }
-  }
-  // 정확 일치 게이트(원작 strcmp 충실 이식) — trim·소문자화 없이 raw 비교.
-  if (parsed.data.value === DELETE_CONFIRM_VALUE) {
-    return { kind: 'confirm' }
-  }
-  return { kind: 'cancel' }
-}
-
-/**
- * create 프레임 해석 결정 — 1층 순수 create reducer의 출력.
- *
- * `advance`는 현재 단계 값을 검증·누적하고 `nextStep`으로 전진하라는 결정(다음 prompt는 핸들러가
- * `nextStep`에서 파생해 발생시킨다 — promptId를 step에서 파생하는 규약과 동일, 결정에 중복 저장하지 않는다).
- * `complete`는 확인 통과 후 검증된 dto로 캐릭터를 생성하라는 결정. `reject`는 상관 실패(promptId 미일치·
- * 미해결)·값 검증 실패로, 핸들러가 현재 단계를 유지한 채 session_state error만 발생시킨다.
- */
-export type CreateDecision =
-  | { readonly kind: 'reject'; readonly code: 'session_state' }
-  | {
-      readonly kind: 'advance'
-      readonly nextStep: CreateStep
-      readonly collected: CreateCollected
-    }
-  | { readonly kind: 'complete'; readonly dto: CreateCharacterInput }
-
-/**
- * 이름 검증 — 앞뒤 공백을 제거한 뒤 비어있지 않아야 하고(공백만 있는 이름 거부), 상한을 둔다.
- * 상한 40은 원작 creature name 필드(80바이트 EUC-KR, 한글 2바이트 ≈ 40자)를 기준으로 한 방어적
- * 캡이다 — 무한 길이 이름이 E5 영속 계층까지 미절단으로 도달하는 것을 막는다(프레임 64KB 캡의
- * 세분화). 확정 영속 스키마가 서면 그 값과 일치시킨다.
- */
-const createNameSchema = z.string().trim().min(1).max(40)
-
-/** class 등 검증·변환 — reply.value(string)를 정수로 강제 변환한다(비정수·비수치 거부). */
-const createIntSchema = z.coerce.number().int()
-
-/** 성별 검증 — 1=남/2=여만 허용. */
-const createGenderSchema = createIntSchema.refine((n) => n === 1 || n === 2)
-
-/** 주력 무기 검증 — 1~5(도/검/봉/창/궁)만 허용. */
-const createWeaponSchema = createIntSchema.refine((n) => n >= 1 && n <= 5)
-
-/** 성향 검증 — 1=선/2=악만 허용(단일 스칼라, -1000..+1000 성향 시스템은 E6로 보류). */
-const createAlignmentSchema = createIntSchema.refine((n) => n === 1 || n === 2)
-
-/** 종족 검증 — 1~8(오라클 RACE 상수 8종)만 허용. */
-const createRaceSchema = createIntSchema.refine((n) => n >= 1 && n <= 8)
-
-/** 포인트바이 스탯 한 원소의 상·하한. */
-const STAT_MIN = 3
-const STAT_MAX = 18
-/** 포인트바이 총점 상한(합 ≤ 54). */
-const POINT_BUY_TOTAL = 54
-
-/**
- * 54점 포인트바이 검증 — reply.value(공백 구분 정수 5개 "## ## ## ## ##")를 파싱한다.
- * 순서 [힘,민첩,맷집,지식,신앙심](= characterSchema.stats 튜플 순서). 검증: 정확히 5개 정수, 각 3~18,
- * 합 ≤54. 위반 시 reject(reducer가 stats 단계 유지 → 재응답 가능). 종족 보정은 이 검증 *후* 어댑터가 적용한다.
- */
-const pointBuyStatsSchema = z
-  .string()
-  .transform((raw) => raw.trim().split(/\s+/))
-  .refine((parts) => parts.length === 5, { message: '능력치는 정확히 5개여야 한다' })
-  // 순수 10진수 토큰만 허용한다 — Number()는 "1e1"(10)·"0x10"(16)·"+5"를 조용히 받아들이므로,
-  // 지수·16진·부호 표기가 능력치로 새는 것을 파싱 전에 차단한다(3~18 범위라 비악용이나 입력 계약을 엄격화).
-  .refine((parts) => parts.every((p) => /^\d+$/.test(p)), { message: '능력치는 10진수 정수여야 한다' })
-  .transform((parts) => parts.map((p) => Number(p)))
-  .refine((nums) => nums.every((n) => Number.isInteger(n)), { message: '능력치는 정수여야 한다' })
-  .refine((nums) => nums.every((n) => n >= STAT_MIN && n <= STAT_MAX), {
-    message: '각 능력치는 3~18이어야 한다',
-  })
-  .refine((nums) => nums.reduce((a, b) => a + b, 0) <= POINT_BUY_TOTAL, {
-    message: '능력치 총합은 54를 넘을 수 없다',
-  })
-  .transform(
-    (nums) => [nums[0], nums[1], nums[2], nums[3], nums[4]] as [number, number, number, number, number],
-  )
-
-/** 최종 dto 검증 — createCharacter 호출 전 누적 필드가 완성됐는지 확인한다(BLOCKER 2). */
-/* 각 단계별 범위 검증은 개별 step 스키마가 이미 강제하므로 여기선 presence·타입(정수·5튜플)만 확인한다. */
-const createDtoSchema = z.object({
-  name: createNameSchema,
-  gender: z.int(),
-  class: z.int(),
-  stats: z.tuple([z.int(), z.int(), z.int(), z.int(), z.int()]),
-  weapon: z.int(),
-  alignment: z.int(),
-  race: z.int(),
-})
 
 /** create 서브상태 prompt 이벤트를 만든다(step → 고정 promptId·createField kind). */
 function createFieldPrompt(step: CreateStep): ServerEvent {
   return { type: 'session:prompt', promptId: CREATE_PROMPT_IDS[step], kind: 'createField' }
 }
 
-/**
- * 1층 순수 create reducer — 현재 progress를 기준으로 프레임을 해석한다(포트·emit·소켓 없음, ctx 미변이).
- *
- * Lock C: `clientCommandSchema.safeParse` + `session:reply` narrow로만 판별한다(hand-parse 금지).
- * Q3 상관: reply.promptId가 현재 step의 고정 promptId와 불일치하면 reject(미일치·stale reply 거부).
- * BLOCKER 2: 각 단계 값을 Zod로 검증·변환하고, confirm에서 누적 dto를 최종 검증한다. 무효 값은 reject로
- * 돌려 핸들러가 현재 단계를 유지하게 한다(클라가 같은 prompt에 재응답 가능).
- */
-export function decideCreateInput(progress: CreateProgress, frame: unknown): CreateDecision {
-  const parsed = clientCommandSchema.safeParse(frame)
-  if (!parsed.success || parsed.data.type !== 'session:reply') {
-    return { kind: 'reject', code: 'session_state' }
-  }
-  const replyFrame = parsed.data
-  if (replyFrame.promptId !== CREATE_PROMPT_IDS[progress.step]) {
-    return { kind: 'reject', code: 'session_state' }
-  }
-
-  switch (progress.step) {
-    case 'name': {
-      const result = createNameSchema.safeParse(replyFrame.value)
-      if (!result.success) return { kind: 'reject', code: 'session_state' }
-      return { kind: 'advance', nextStep: 'gender', collected: { ...progress.collected, name: result.data } }
-    }
-    case 'gender': {
-      const result = createGenderSchema.safeParse(replyFrame.value)
-      if (!result.success) return { kind: 'reject', code: 'session_state' }
-      return { kind: 'advance', nextStep: 'class', collected: { ...progress.collected, gender: result.data } }
-    }
-    case 'class': {
-      // 클래스 코드 테이블이 확정되기 전(E5)이라 종족처럼 임의 정수만 강제한다(범위 미제약).
-      const result = createIntSchema.safeParse(replyFrame.value)
-      if (!result.success) return { kind: 'reject', code: 'session_state' }
-      return { kind: 'advance', nextStep: 'stats', collected: { ...progress.collected, class: result.data } }
-    }
-    case 'stats': {
-      const result = pointBuyStatsSchema.safeParse(replyFrame.value)
-      if (!result.success) return { kind: 'reject', code: 'session_state' }
-      return { kind: 'advance', nextStep: 'weapon', collected: { ...progress.collected, stats: result.data } }
-    }
-    case 'weapon': {
-      const result = createWeaponSchema.safeParse(replyFrame.value)
-      if (!result.success) return { kind: 'reject', code: 'session_state' }
-      return {
-        kind: 'advance',
-        nextStep: 'alignment',
-        collected: { ...progress.collected, weapon: result.data },
-      }
-    }
-    case 'alignment': {
-      const result = createAlignmentSchema.safeParse(replyFrame.value)
-      if (!result.success) return { kind: 'reject', code: 'session_state' }
-      return { kind: 'advance', nextStep: 'race', collected: { ...progress.collected, alignment: result.data } }
-    }
-    case 'race': {
-      const result = createRaceSchema.safeParse(replyFrame.value)
-      if (!result.success) return { kind: 'reject', code: 'session_state' }
-      return { kind: 'advance', nextStep: 'confirm', collected: { ...progress.collected, race: result.data } }
-    }
-    case 'confirm': {
-      if (replyFrame.value !== CREATE_CONFIRM_VALUE) return { kind: 'reject', code: 'session_state' }
-      const dto = createDtoSchema.safeParse(progress.collected)
-      if (!dto.success) return { kind: 'reject', code: 'session_state' }
-      return { kind: 'complete', dto: dto.data }
-    }
-  }
-}
-
 /** session_state error 이벤트를 만든다(현재 상태에서 허용되지 않는 프레임). */
 function sessionStateError(message: string): ServerEvent {
   return { type: 'error', code: 'session_state', message }
+}
+
+/** 이미 있는 이름이라는 error 이벤트를 만든다. */
+function nameTakenError(): ServerEvent {
+  return {
+    type: 'error',
+    code: 'rule_rejected',
+    message: '이미 있는 이름입니다. 영문 대소문자만 다른 이름도 쓸 수 없습니다.',
+  }
+}
+
+/** 캐릭터 자리가 없다는 error 이벤트를 만든다. */
+function characterLimitError(): ServerEvent {
+  return {
+    type: 'error',
+    code: 'rule_rejected',
+    message: '캐릭터는 다섯까지 만들 수 있습니다. 새로 만들려면 먼저 캐릭터를 삭제하십시요.',
+  }
+}
+
+/** 배치할 라이브 엔트리와 그것을 읽은 seam — 함께 있어야만 배치가 성립한다. */
+interface LoadedEntry {
+  readonly liveWorld: SessionLiveWorld
+  readonly live: LiveCharacter
 }
 
 /**
@@ -465,32 +115,62 @@ function sessionStateError(message: string): ServerEvent {
  * 'entered'(신규 등록)면 session:entered를 발생시킨다. create 완주 경로도 이 함수를 공유하며 신규
  * 캐릭터는 link-dead일 수 없어 항상 'entered'다.
  *
- * 라이브 배치(Story 4): `live`가 주어지면(호출부에서 hydrate로 로드) `enterWorld` **직후** place한다 —
+ * 라이브 배치(Story 4): `loaded`가 주어지면(`hydrateAndEnter`가 로드) `enterWorld` **직후** place한다 —
  * register→place 순서를 이 함수가 담당해, caller가 순서를 어겨 옛 세션 종결(register가 트리거)이 새 배치를
- * 지우는 레이스를 만들 수 없게 한다(D-G 3). place는 멱등이라 resumed·재-배치에서 no-op이다(D-G 1). 진입 뷰
- * (world:room·inventory:snapshot·character:stats)는 hydrate 결과가 아니라 place가 돌려준 **유효 엔트리**에서
- * 투영한다 — 겹친 hydrate에서 place가 no-op이면 레지스트리 엔트리가 진실이다(`emitEntryView`). entered·resumed
- * **양쪽 모두** 진입 뷰를 발생시킨다 — 재연결 클라도 command 상태에 진입해 자기 위치·인벤·스탯이 필요하기 때문이다(D-C, 완료
- * 기준은 진입 시점만 요구하나 resumed도 의도적으로 포함). 소켓 프레임 순서는
- * `session:* → world:room → inventory:snapshot → character:stats`이다(#222 §3.5).
+ * 지우는 레이스를 만들 수 없게 한다(D-G 3). 등록이 옛 세션을 종결했으면 hydrate 결과가 아니라 그 세션이 정산한
+ * 마지막 엔트리(`released`)를 배치한다(#421) — 저장 표시한 문서와 같은 진행이라 다시 읽지 않는다. place는 멱등이라
+ * resumed·재-배치에서 no-op이다(D-G 1). 진입 뷰(world:room·inventory:snapshot·character:spells·character:stats)는
+ * place가 돌려준 **유효 엔트리**에서 투영한다 — 등록된 엔트리가 있으면 그것이 진실이다(`emitEntryView`).
+ * entered·resumed **양쪽 모두** 진입 뷰를 발생시킨다 — 재연결 클라도 command 상태에 진입해 자기 위치·인벤·배운
+ * 주문·스탯이 필요하기 때문이다(D-C, 완료 기준은 진입 시점만 요구하나 resumed도 의도적으로 포함). 소켓 프레임 순서는
+ * `session:* → world:room → inventory:snapshot → character:spells → character:stats`이다(#222 §3.5, 주문
+ * 목록은 known-spells-event 스펙 §3.3).
  */
 function enterCommand(
   session: SessionContext,
   characterId: string,
-  live?: LiveCharacter,
+  loaded?: LoadedEntry,
 ): ConnectionState {
-  const outcome = session.enterWorld(characterId)
-  // live는 session.liveWorld가 주입됐을 때만 채워진다(caller 상관). 두 조건을 명시 검사해 `?.`의
-  // fails-quiet(주입 어긋나면 배치를 조용히 건너뜀) 대신 명시 분기를 쓴다.
-  const liveWorld = live !== undefined ? session.liveWorld : undefined
-  const placed = live !== undefined && liveWorld !== undefined ? liveWorld.place(live) : undefined
+  const register = (): 'entered' | 'resumed' => session.enterWorld(characterId)
+  const { result: outcome, released } =
+    loaded === undefined
+      ? { result: register(), released: undefined }
+      : loaded.liveWorld.captureRelease(characterId, register)
+  const placed = loaded?.liveWorld.place(released ?? loaded.live)
   session.emit(
     outcome === 'resumed'
       ? { type: 'session:resumed', characterId }
       : { type: 'session:entered', characterId },
   )
-  if (liveWorld !== undefined && placed !== undefined) emitEntryView(liveWorld, placed, session.emit)
+  if (loaded !== undefined && placed !== undefined) emitEntryView(loaded.liveWorld, placed, session.emit)
   return ConnectionState.command
+}
+
+/** 한 번의 진입에서 읽기 상한 — 정상이면 한 번 더 읽어 끝난다. 무한 반복을 막는 안전장치다. */
+const MAX_HYDRATE_ATTEMPTS = 5
+
+/**
+ * 라이브 캐릭터를 읽고 월드에 들어간다 — 캐릭터 선택과 생성 완료가 공유한다. 소유가 확정된 **뒤**에만 부른다.
+ *
+ * hydrate는 부수효과가 없어(D-G 2) 읽은 결과를 그냥 버려도 된다. 읽는 사이 소켓이 닫혔으면 등록 없이 `stay`(현재
+ * 상태)를 돌려준다 — 좀비 바인딩·형제 세션 evict를 막고 applyTransition도 no-op이 된다. 읽는 사이 같은 캐릭터의
+ * 세션이 끝났으면 그 변경을 모르는 결과이므로 다시 읽는다(#421). 상한까지 낡았으면 던지고, 셸의 방어 catch가
+ * error{internal}을 보낸다. 낡음 확인부터 place까지 await를 두지 않는다 — 두면 그 틈에 다른 세션이 끼어든다.
+ * liveWorld 미주입이면 등록만 한다(T4.5).
+ */
+async function hydrateAndEnter(
+  session: SessionContext,
+  characterId: string,
+  stay: ConnectionState,
+): Promise<ConnectionState> {
+  const { liveWorld } = session
+  if (liveWorld === undefined) return session.isClosed() ? stay : enterCommand(session, characterId)
+  for (let attempt = 0; attempt < MAX_HYDRATE_ATTEMPTS; attempt += 1) {
+    const live = await liveWorld.hydrate(characterId)
+    if (session.isClosed()) return stay
+    if (liveWorld.isFresh(live)) return enterCommand(session, characterId, { liveWorld, live })
+  }
+  throw new Error(`월드 진입: ${MAX_HYDRATE_ATTEMPTS}번 읽는 동안 계속 세션 종결이 끼어들었다: ${characterId}`)
 }
 
 /**
@@ -516,16 +196,30 @@ export function advanceCreate(
   return Promise.resolve()
 }
 
+/** 생성 대화를 시작해도 되는지. 자리가 없으면 알리고, 세는 사이 닫혔으면 조용히 false다. */
+async function canStartCreate(session: SessionContext): Promise<boolean> {
+  const characters = await session.sessionAuth.listCharacters(session.account.accountId)
+  if (session.isClosed()) return false
+  const full = characters.length >= MAX_CHARACTERS_PER_ACCOUNT
+  if (full) session.emit(characterLimitError())
+  return !full
+}
+
 /**
  * 2층 characterSelect StateHandler.
  *
- * onEnter: 계정 캐릭터 목록을 조회해 characterList + 선택 prompt를 발생시킨다.
+ * onEnter: 계정 캐릭터 목록을 조회해 characterList + 선택 prompt를 발생시키고, 미뤄 둔 오류가 있으면 그 뒤에
+ * 보낸다(클라이언트는 session:prompt를 받으면 일시 오류를 지운다).
  * handleInput: decider로 프레임을 해석하고, select면 소유권을 포트로 검증해 통과 시 entered 발생 +
- * command 전이, create면 create로 전이(전이가 create.onEnter를 실행해 첫 prompt 발생), OwnershipError면
- * unauthorized error + 상태 유지, reject면 session_state error + 유지. 무상태 핸들러라 ctx를 읽지 않는다.
+ * command 전이, create면 자리를 확인해 create로 전이(전이가 create.onEnter를 실행해 첫 prompt 발생)하거나
+ * rule_rejected error + 유지, OwnershipError면 unauthorized error + 상태 유지, reject면 session_state error + 유지.
+ * ctx는 onEnter가 `pendingSelectError`를 꺼낼 때만 쓴다.
  */
 const characterSelectHandler: StateHandler = {
-  async onEnter(_ctx, session) {
+  async onEnter(ctx, session) {
+    // 조회가 실패해도 남지 않게 기다리기 전에 비운다.
+    const pendingError = ctx.pendingSelectError
+    ctx.pendingSelectError = undefined
     const characters = await session.sessionAuth.listCharacters(session.account.accountId)
     session.emit({ type: 'session:characterList', characters })
     session.emit({
@@ -538,11 +232,15 @@ const characterSelectHandler: StateHandler = {
         { value: DELETE_SENTINEL, label: '캐릭터 삭제' },
       ],
     })
+    if (pendingError !== undefined) session.emit(pendingError)
   },
   async handleInput(_ctx, session, frame) {
     const decision = decideCharacterSelectInput(frame)
     if (decision.kind === 'reject') {
       session.emit(sessionStateError('현재 세션 단계에서 허용되지 않는 명령이다'))
+      return ConnectionState.characterSelect
+    }
+    if (decision.kind === 'create' && !(await canStartCreate(session))) {
       return ConnectionState.characterSelect
     }
     if (decision.kind === 'create' || decision.kind === 'delete') {
@@ -563,17 +261,36 @@ const characterSelectHandler: StateHandler = {
       throw error
     }
 
-    // 라이브 캐릭터를 로드한다(hydrate) — assertOwnership을 통과해 소유가 증명된 **뒤**에만 로드하고
-    // (소유 미증명 캐릭터 로드 금지), isClosed 가드 **전**에 둔다. hydrate는 부수효과가 없어(D-G 2) 아래
-    // 가드에서 bail해도 롤백할 상태가 없다 — 로드했으나 미배치인 채 버려질 뿐이다. liveWorld 미주입이면 skip(T4.5).
-    const live = session.liveWorld ? await session.liveWorld.hydrate(decision.characterId) : undefined
-
-    // close-race 가드: 포트 await 도중 소켓이 닫혔으면 월드 등록·command 상태 대입 없이 현재 상태로 bail한다
-    // (좀비 바인딩·형제 세션 evict 방지). 현재 상태 반환이라 applyTransition이 no-op이 돼 상태 대입도 일어나지 않는다.
-    // hydrate가 부수효과 없어(D-G 2) 배치 없이 로드만 된 엔트리는 여기서 그냥 버려진다(정리 불필요).
-    if (session.isClosed()) return ConnectionState.characterSelect
-    return enterCommand(session, decision.characterId, live)
+    // assertOwnership을 통과해 소유가 증명된 **뒤**에만 로드한다(소유 미증명 캐릭터 로드 금지).
+    return hydrateAndEnter(session, decision.characterId, ConnectionState.characterSelect)
   },
+}
+
+/** 이름 단계를 넘어가도 되는지. 쓸 수 없는 이름이면 알리고, 기다리는 사이 닫혔으면 조용히 false다. */
+async function canLeaveNameStep(session: SessionContext, name: string): Promise<boolean> {
+  const taken = await session.sessionAuth.isCharacterNameTaken(name)
+  if (session.isClosed()) return false
+  if (taken) session.emit(nameTakenError())
+  return !taken
+}
+
+/**
+ * 확정하는 순간 다른 연결이 이름을 먼저 만들었을 때 이름 단계로 되돌린다. 클라이언트는 session:prompt를
+ * 받으면 일시 오류를 지우므로 prompt를 먼저 보낸다.
+ */
+async function returnToNameStep(ctx: FsmContext, session: SessionContext): Promise<ConnectionState> {
+  if (session.isClosed()) return ConnectionState.create
+  await advanceCreate(ctx, session, 'name', {})
+  session.emit(createFieldPrompt('name'))
+  session.emit(nameTakenError())
+  return ConnectionState.create
+}
+
+/** 확정에서 자리가 없다고 거부되면 선택 화면으로 돌아간다. 오류는 characterSelect.onEnter가 보낸다. */
+function returnToSelect(ctx: FsmContext, session: SessionContext): ConnectionState {
+  if (session.isClosed()) return ConnectionState.create
+  ctx.pendingSelectError = characterLimitError()
+  return ConnectionState.characterSelect
 }
 
 /**
@@ -582,7 +299,8 @@ const characterSelectHandler: StateHandler = {
  * onEnter: createProgress를 name 단계로 초기화(advanceCreate 경유)하고 첫 prompt(create:name)를 발생시킨다.
  * handleInput: reducer로 프레임을 해석해 — advance면 advanceCreate로 서브스텝을 전진(BLOCKER 1)하고 다음
  * prompt를 발생시킨 뒤 create를 유지, complete면 검증된 dto로 캐릭터를 생성(BLOCKER 2)·entered 발생 후
- * command로 전이, reject면 session_state error를 발생시키고 현재 단계를 유지한다.
+ * command로 전이, reject면 session_state error를 발생시키고 현재 단계를 유지한다. 확정에서 자리가 없으면
+ * characterSelect로 돌아간다.
  * onExit: create를 이탈할 때 createProgress를 정리한다(create 밖에선 null 불변식).
  */
 const createHandler: StateHandler = {
@@ -604,20 +322,26 @@ const createHandler: StateHandler = {
       return ConnectionState.create
     }
     if (decision.kind === 'advance') {
+      const { name } = decision.collected
+      if (progress.step === 'name' && name !== undefined && !(await canLeaveNameStep(session, name))) {
+        return ConnectionState.create
+      }
       await advanceCreate(ctx, session, decision.nextStep, decision.collected)
       session.emit(createFieldPrompt(decision.nextStep))
       return ConnectionState.create
     }
 
-    const summary = await session.sessionAuth.createCharacter(session.account.accountId, decision.dto)
-    // 생성 성공 후 라이브 캐릭터를 로드한다(hydrate) — createCharacter 완료(소유 확정) 뒤, isClosed 가드 전.
-    // characterSelect 경로와 동일한 순서·근거(부수효과 없는 로드, D-G 2). liveWorld 미주입이면 skip(T4.5).
-    const live = session.liveWorld ? await session.liveWorld.hydrate(summary.characterId) : undefined
-    // close-race 가드: createCharacter await 도중 소켓이 닫혔으면 command 진입 없이 bail한다(캐릭터는 이미
-    // 생성됐으나 죽은 연결을 등록하지 않는다 — 재접속 후 그 캐릭터를 선택하면 정상 진입한다). 현재 상태(create)
-    // 반환이라 applyTransition no-op으로 상태 대입도 건너뛴다.
-    if (session.isClosed()) return ConnectionState.create
-    return enterCommand(session, summary.characterId, live)
+    let summary: CharacterSummary
+    try {
+      summary = await session.sessionAuth.createCharacter(session.account.accountId, decision.dto)
+    } catch (error) {
+      if (error instanceof CharacterNameTakenError) return returnToNameStep(ctx, session)
+      if (error instanceof CharacterLimitError) return returnToSelect(ctx, session)
+      throw error
+    }
+    // createCharacter await 도중을 포함해 소켓이 닫혔으면 create에 머문다. 캐릭터는 이미 생성됐으므로 재접속 후
+    // 선택하면 정상 진입한다.
+    return hydrateAndEnter(session, summary.characterId, ConnectionState.create)
   },
   onExit(ctx) {
     ctx.createProgress = null
@@ -785,7 +509,7 @@ export async function enterInitialState(ctx: FsmContext, session: SessionContext
 /**
  * 3층 결합 — 현재 상태 처리기로 프레임을 처리하고 그 결과 상태로 전이한다.
  *
- * 셸(plugin)이 command 이전 상태의 pass 프레임에 대해 호출한다. handleInput이 이벤트를 emit하고 다음
+ * 셸(`gameFrame.ts`)이 command 이전 상태의 pass 프레임에 대해 호출한다. handleInput이 이벤트를 emit하고 다음
  * 상태를 반환하면 applyTransition이 전이를 확정한다.
  */
 export async function handleSessionFrame(

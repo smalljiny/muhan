@@ -42,7 +42,7 @@ describe('resolveHealthPulse — 분기 A(비-harm·비-ill)', () => {
     const room = roomWith()
 
     expect(resolveHealthPulse(char, room, ctx())).toEqual({
-      character: regenVitals(char, room),
+      character: regenVitals(char, room, NOW),
       died: false,
       intervalSec: 5,
       attackCooldownSec: null,
@@ -54,7 +54,7 @@ describe('resolveHealthPulse — 분기 A(비-harm·비-ill)', () => {
     const room = roomWith()
     const result = resolveHealthPulse(char, room, ctx())
 
-    expect(result.character).toEqual(regenVitals(char, room))
+    expect(result.character).toEqual(regenVitals(char, room, NOW))
     expect(result.character.hpCurrent).toBeGreaterThanOrEqual(1)
   })
 
@@ -65,6 +65,21 @@ describe('resolveHealthPulse — 분기 A(비-harm·비-ill)', () => {
     expect(result.intervalSec).toBe(1)
     expect(result.character.hpCurrent).toBe(resolveHpMax(char))
     expect(result.character.mpCurrent).toBe(resolveMpMax(char))
+  })
+})
+
+describe('resolveHealthPulse — 잠력격발 유효 최대치(#249)', () => {
+  it('분기 A 재생은 ctx.now 기준 활성 잠력격발이면 기본 최대치 +100까지 클램프한다', () => {
+    const base = makeChar()
+    const active = makeChar({
+      hpCurrent: resolveHpMax(base),
+      mpCurrent: resolveMpMax(base),
+      upDmg: { until: NOW, readyAt: NOW + 1080 },
+    })
+    const result = resolveHealthPulse(active, roomWith(RHEALR), ctx())
+
+    expect(result.character.hpCurrent).toBe(resolveHpMax(base) + 100)
+    expect(result.character.mpCurrent).toBe(resolveMpMax(base) + 100)
   })
 })
 

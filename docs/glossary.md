@@ -30,11 +30,100 @@
 |---|---|---|---|
 | 플레이어가 아닌 생물 | 몬스터 | `creature`. 코드 타입(`CreatureInstance` 등)을 가리킬 때만 '크리처' | 몹, 괴물 (원작 명령어 `*괴물` 인용은 예외) |
 | 줍고 착용하는 물체 | 아이템 | `object`(원본 구조체, DB 컬렉션, 코드 이름) | 오브젝트, 물건 |
+| 임무 번호(`questnum`)가 붙어 처음 얻을 때 완료를 기록하는 아이템 | 임무 아이템(코드 주석에서는 임무 물건도 쓴다) | `questnum` | 퀘스트 아이템 |
+| 완료하면 경험치와 숙련을 한 번 주는 번호 1~128 | 임무 | `quest`, `completedQuests` | 퀘스트 |
 | 게임 속 인물, 저장 데이터 | 캐릭터 | `character` | — |
 | 캐릭터를 조종하는 쪽, 전투에서 몬스터와 대비되는 쪽 | 플레이어 | `player` | 유저 |
 | 로그인 단위 | 계정 | `account` | — |
 | 웹 UI를 쓰는 사람 | 사용자 | — | — |
+| 무적 클래스 (class 9) | 무적 | `INVINCIBLE` | — |
+| 초인 클래스 (class 10) | 초인 | `CARETAKER` | — |
+| 무적 이상이 쓰는 시간제 강화 기술(원본 명령어 `잠력격발`) | 잠력격발 | `upDmg`, `up_dmg`, 비트 `PUPDMG` | 초인. 초인은 클래스 이름이고 잠력격발은 기술 이름이다. 잠력격발을 "초인"으로 부르지 않는다 |
+| 클래스별로 쓰는 시간제 자기 강화 기술 다섯 개(원본 명령어 `활보법`·`신원법`·`기공집결`·`살기충전`·`참선`) | 활보법·신원법·기공집결·살기충전·참선(묶어 부를 때 직업 자기 강화 기술) | 영속 필드 `selfBuffs`, 기술 키 `haste`·`pray`·`power`·`accurate`·`meditate`, 비트 `PHASTE`·`PPRAYD`·`PPOWER`·`PSLAYE`·`PMEDIT`, 와이어 `skill:selfBuff` | 버프(주문 효과 `buffs`와 섞어 쓰지 않는다. 이 다섯은 `buffs`가 아니라 `selfBuffs`에 담는다) |
+| 대상을 지목해 몬스터·사람에게 쓰는 클래스별 전투 기술 네 개(원본 명령어 `기습`·`교란`·`맹공`·`차기`) | 기습·교란·맹공·차기(묶어 부를 때 직업 전투 기술) | 기술 키 `backstab`·`circle`·`bash`·`kick`, 대기 슬롯 `nextAttackAt`·`nextKickAt`, 와이어 `skill:melee` | 근접 공격(일반 `공격`)·자기 강화 기술. 교란·맹공의 혼동은 주문 혼동과 같은 필드를 쓴다 |
+| 몬스터 한 마리를 지목해 쓰고 대기 슬롯 LT_TURNS 하나를 함께 쓰는 클래스별 기술 네 개(원본 명령어 `혈도봉쇄`·`독살포`·`방혼술`·`흡성대법`) | 대기 공유 기술(혈도봉쇄·독살포·방혼술·흡성대법) | 기술 키 `magic_stop`·`poison_mon`·`turn`·`absorb`, 대기 슬롯 `nextTurnAt`, 와이어 `skill:turnCooldown` | 직업 전투 기술(사람 대상·`nextAttackAt`/`nextKickAt`)·주문. 한 기술을 쓰면 네 기술 모두 기다린다 |
+| 영속 능력치(base)에 활성 자기 강화 기술의 가산을 더해 읽는 시점에 파생한 능력치 | 유효 능력치 | `effectiveStatsAt`, `effectiveStat`, `effectiveStrength` | 현재 능력치, 최종 능력치. 영속 `stats`는 base이고 유효 능력치를 저장하지 않는다 |
+| 초인이 1억 초과 경험치와 금화로 최대 체력·최대 도력·능력치 하나를 영구히 올리는 일(원본 명령어 `향상`) | 향상 | `statUpgrade`, `buy_states`, 와이어 `progress:statUpgrade`, 가산분 필드 `hpMaxBonus`·`mpMaxBonus` | 수련(레벨을 올리는 일), 자기 강화 기술(시간제) |
+| 이 체력 이하로 몬스터에게 맞으면 자동으로 도망하게 하는 임계값(원본 설정 키 `도망수치`, PWIMPY 임계값) | 도망수치 | `wimpy.threshold`, 비트 `PWIMPY`, 오라클 `WIMPYVALUE` (wimpy threshold) | — |
+| 몬스터 근접에 맞은 뒤 도망수치·공포(PFEARS) 판정으로 명령 없이 일어나는 도망 | 자동 도주 | `autoFlee`, `AutoFleeSeam`, `createAutoFlee` (auto-flee) | — |
+| 편지를 보내고 받는 방(원본 `RPOSTO`, 기준 월드 방 1040) | 우체국 | `RPOSTO`(방 플래그 10), `mail:*` 명령의 게이트 | 우편소, 포스트 오피스 |
+| 받는 사람의 우편함에 쌓이는 글 한 통(원본 명령어 `편지보내기`·`편지받기`·`편지삭제`) | 편지 | `mails` 컬렉션의 문서 하나, `MailRepository`, 와이어 `mail:*` | 메일, 메시지 |
+| 다른 캐릭터에게 한 줄로 남겨 받는 사람의 다음 접속 때 한 번 보이고 지워지는 글(원본 명령어 `메모`) | 메모 | `memos` 컬렉션의 문서 하나, `MemoRepository`, 와이어 `memo:*` | 쪽지, 편지(우체국에서 보내고 지울 때까지 남는 글) |
+| 방 바닥에 놓여 모두가 글을 읽고 쓰는 물건(원본 `SP_BOARD`·`type` 100~120, 명령어 `게시판`·`써`·`글삭제`) | 게시판 | `boardPosts` 컬렉션의 글 문서, `BoardRepository`, 와이어 `board:*` | 게시글판, 방명록 |
+| 같은 방 교역 몬스터에게 아이템 하나를 내고 정해진 짝 아이템을 받는 일(원본 명령어 `교환`) | 교환. 상대는 교역 몬스터 | `trade`, 비트 `MTRADE`, 와이어 `item:trade` | 거래, 물물교환(뜻을 풀이할 때는 예외) |
+| 다른 플레이어가 따라다니는 사람(원본 명령어 `따라`의 대상). 그룹은 대장 한 명과 따르는 사람들이다 | 대장 | `following`(원본 구조체), `leaderOf`, `leaderId` | 리더, 그룹장 |
+| 대장이 방을 옮기면 같은 명령으로 함께 움직이는 플레이어 | 따르는 사람 | `first_fol`(원본 구조체), `followersOf` | 추종자, 팔로워(관계나 기능을 부를 때는 '추종'을 쓴다) |
+| 그룹 사람끼리만 듣는 말(원본 명령어 `그룹말`·`무리말`·`=`) | 그룹말 | `gtalk`, 와이어 `group:say`·`group:said` | 그룹 채팅, 파티 채팅 |
+| 패거리에 정식으로 속한 플레이어. 가입 허가를 기다리는 사람은 신청자라고 부른다 | 패거리원 | `familyMembers` 문서의 `status: 'member'`, 비트 `PFAMIL`, 와이어 `family:members` | 길드원, 문파원 |
+| 가입을 허가하고 패거리원을 추방하는 패거리의 우두머리 | 두목 | `families` 문서의 `bossName`과 이름이 같은 캐릭터, 비트 `PFMBOS`, `isBoss` | 길드장, 보스(보스 몬스터와 섞인다) |
+| 두목이 가입을 허가할 때 새 패거리원에게 자기 돈으로 주는 냥. 원본 출력 문구의 '가입축하금'은 문구를 인용할 때만 쓴다 | 가입보조금 | `subsidyUnits` × 10000, `settleSubsidy` | 가입비, 지원금 |
+| 패거리에서 스스로 나갈 때 없어지는 냥. 가입보조금의 두 배다 | 탈퇴비 | `settleLeaveFee`, `FAMILY_LEAVE_FEE_MULTIPLIER` | 위약금, 벌금 |
+| 같은 패거리의 접속 중인 패거리원 모두가 듣는 말(원본 명령어 `패거리말`·`]`) | 패거리말 | `family_talk`, 와이어 `family:say`·`family:said` | 길드 채팅, 문파 채팅 |
+| 패거리원끼리 읽고 덧붙이는 글. 두목만 지운다(원본 명령어 `패거리공지`) | 패거리 공지 | `familyNews` 컬렉션의 문서, `family_news`, 와이어 `family:news`·`family:newsWrite`·`family:newsShown` | 길드 공지. 전 서버에 알리는 공지(`chat:notice`)와 다르다 |
+| 성별이 다른 두 플레이어가 결혼식장에서 서로 신청해 부부가 되는 일과 이를 끝내는 일(원본 명령어 `결혼`·`이혼`) | 결혼, 이혼. 먼저 신청하는 쪽의 행동은 청혼 | `marriage`·`divorce`, 비트 `PMARRI`, 와이어 `marriage:marry`·`marriage:divorce` | 혼인. 이혼대법(`charm`)은 이혼과 관계없는 주문이다 |
+| 결혼한 상대 플레이어 | 배우자 | `spouseName`, 봐 결과의 `spouse` | 짝, 파트너 |
+| 배우자에게만 가는 말(원본 명령어 `사랑말`) | 사랑말 | `m_send`, 와이어 `marriage:say`·`marriage:said` | 부부 채팅 |
+| 결혼을 신청하고 받아들일 수 있는 방(원본 `RMARRI`, 기준 월드 방 3299) | 결혼식장 | `RMARRI`(방 플래그 41) | 예식장. 집 번호가 맞거나 초대받은 사람만 들어가는 사유지(`RONMAR`)와는 다르다 |
+| 집 번호가 맞거나 초대받은 사람만 들어가는 방(원본 `RONMAR`) | 사유지 | `RONMAR`(방 플래그 40), `marriageGate` | 결혼방 |
+| 운영자가 캐릭터에게 주는, 사유지 방의 `special`과 견주는 번호(원본 `daily[DL_MARRI].max`) | 집 번호. 받은 사람은 집주인 | `houseId`, `houseResidents` 컬렉션, `ops:house` | 결혼 번호 |
+| 집 번호마다 하나씩 있는, 들어와도 되는 사람의 이름 목록(원본 명령어 `초대`, 파일 `invite_<번호>`) | 초대 명단. 명단에 든 사람은 손님 | `houseInvites` 컬렉션, `invite`, 와이어 `house:invite`·`house:inviteList`·`house:inviteChanged` | 화이트리스트 |
+| 같은 방 몬스터에게 말을 걸거나 키워드를 물어 응답과 행동을 받는 일(원본 명령어 `대화`) | 대화. 물어보는 말은 키워드 | `talk`, 비트 `MTALKS`·`MTLKAG`, 와이어 `talk:*` | 토크, 문답 |
 | 이동할 때 순서대로 거치는 거부 검사 목록 | 게이트 검사 | `evaluateMoveGates`, `MOVE_GATE_ORDER` | 건틀릿 |
+
+## 디버프 주문의 이름
+
+플레이어가 몬스터에게 거는 디버프 주문 6종과 그 결과 말이다. 문장에서는 한글 주문 이름을 쓰고, 영어 이름과 코드 이름은 코드·경로를 가리킬 때만 쓴다.
+
+| 문장에서 쓰는 말 | 영어 이름 | 코드에서만 쓰는 말 |
+|---|---|---|
+| 혼동 | befuddle | `SBEFUD`(주문), `MBEFUD`(몬스터 flag) |
+| 실명 | blind | `SBLIND`, `MBLIND` |
+| 이혼대법 | charm | `SCHARM`, `MCHARM` |
+| 백치술 | drain_exp | `SDREXP`, `drainExp`(효과 종류) |
+| 공포 | fear | `SFEARS`, `MFEARS` |
+| 봉합구 | silence | `SSILNC`, `MSILNC` |
+| 반탄 (이혼대법이 상대의 기에 튕겨 나감) | resisted | `resisted`(결과 종류). 공포의 MPERMT 면역도 같은 `resisted`로 다루지만 문장에서는 "면역"이라 쓴다 |
+
+## 버프 주문의 이름
+
+플레이어가 자기 자신이나 같은 방 플레이어에게 거는 버프 주문 14종이다. 문장에서는 한글 주문 이름을 쓰고, 영어 이름과 코드 이름은 코드·경로를 가리킬 때만 쓴다. 효과 종류(`effect`)는 와이어와 클라이언트 문구 선택의 키다.
+
+| 문장에서 쓰는 말 | 영어 이름 | 코드에서만 쓰는 말 |
+|---|---|---|
+| 발광 | light | `SLIGHT`(주문), `PLIGHT`(P-flag), `light`(효과 종류) |
+| 수호진 | protection | `SPROTE`, `PPROTE`, `protection` |
+| 성현진 | bless | `SBLESS`, `PBLESS`, `bless` |
+| 은둔법 | invisibility | `SINVIS`, `PINVIS`, `invisibility` |
+| 은둔감지술 | detect_invisible | `SDINVI`, `PDINVI`, `detectInvisible` |
+| 주문감지술 | detect_magic | `SDMAGI`, `PDMAGI`, `detectMagic` |
+| 부양술 | levitate | `SLEVIT`, `PLEVIT`, `levitate` |
+| 방열진 | resist_fire | `SRFIRE`, `PRFIRE`, `resistFire` |
+| 비상술 | fly | `SFLYSP`, `PFLYSP`, `fly` |
+| 보마진 | resist_magic | `SRMAGI`, `PRMAGI`, `resistMagic` |
+| 선악감지 | know_alignment | `SKNOWA`, `PKNOWA`, `knowAlignment` |
+| 방한진 | resist_cold | `SRCOLD`, `PRCOLD`, `resistCold` |
+| 수생술 | breathe_water | `SBRWAT`, `PBRWAT`, `breatheWater` |
+| 지방호 | earth_shield | `SSSHLD`, `PSSHLD`, `earthShield` |
+
+### 투명과 은신
+
+두 상태는 이름이 비슷하지만 거는 방법, 보이는 범위, 판정 함수가 다르다. 한 대상을 두 이름으로 섞어 부르지 않는다.
+
+| 문장에서 쓰는 말 | 뜻 | 코드에서만 쓰는 말 |
+|---|---|---|
+| 투명 | 은둔법이 거는 시간제 상태. 은둔감지술(`PDINVI`)을 가진 사람 외에는 방 목록·지목·관찰자 통지에서 보이지 않는다. 공격 주문·혼동·실명·공포·봉합구·근접 공격을 하면 풀린다 | `PINVIS`, `buffs`의 `SINVIS`, `isInvisibleTo`, 해제 이벤트 `world:unveiled` |
+| 은신 | 숨어 명령이 켜는 상태. 방 목록에서만 빠지고 이름으로는 지목된다. 대기시간이 지난 시전·공격·도망·이동 실패로 풀린다 | `PHIDDN`, `hidden`, `isHiddenFrom`(은신 또는 투명), `world:hid`, `world:presence`의 `concealed`·`revealed` |
+| 은둔감지 | 투명한 사람과 투명 몬스터·아이템·출구를 보는 상태. 은둔감지술이 건다 | `PDINVI`, `SDINVI`, `detectsInvisible` |
+
+## 소셜·채팅 용어
+
+| 용어 | 뜻 | 코드에서만 쓰는 말 |
+|---|---|---|
+| 감정표현 | 웃어·절·악수 같은 정해진 동사 40개로 방 사람에게 감정을 보이는 명령. 행위자·대상·관찰자가 각자 다른 문장을 본다. 대상은 서버가 방에서 찾고, 사용자가 쓴 부사는 문장에 끼워 넣는다. 원본 명령 `action`이고 "표현"과 다르다 | `action`, 와이어 `chat:action`(명령)·`chat:acted`(결과) |
+| 표현 | 자유 문장을 방 전체에 알리는 채팅 명령(원본 `emote`). 정해진 동사가 없고 말·외침과 같은 방 채널을 탄다. "감정표현"과 섞어 쓰지 않는다 | `pose`, `chat:message{channel:'pose'}` |
+| 줄임말 | 명령 묶음에 붙인 짧은 이름. 입력란에 그 이름을 동사로 치면 본문의 `$*`(동사 앞 전체)·`$1`~`$16`(그 번째 단어)을 바꾼 뒤 `;`로 나눈 조각을 차례로 실행한다. 동사 `줄임말`·`줄`로 정의·목록·삭제한다. 원본 `ply_aliases`·`alias_cmd` | `alias`, 와이어 `alias:list`·`alias:define`·`alias:delete`·`alias:table`, 조각 `segment` |
+| 전 서버 공지 | 입장·퇴장·사망·레벨 상승·초인 승급을 접속자 전체에게 알리는 `### …` 줄. 잡담(`broadcast`)과 달리 사용자가 보내지 않고 서버가 보낸다. 입장·퇴장은 잡담듣기 거부자를 빼고 나머지는 거르지 않는다 | `chat:notice`, kind `arrived`·`departed`·`died`·`levelUp`·`prestige` |
+| 채널 표시 필터 | 로그에 보일 채팅 채널을 고르는 웹 클라이언트 설정. 화면 이름은 `채널 표시`다. 받은 줄을 숨길 뿐이라 다시 켜면 돌아오고 브라우저에 저장된다. 듣기 거부(서버 수신 거부, 받지 않음)와 다르다 | `streamChannel`, `useChannelFilter`, `ChannelFilter` |
 
 ## 서버 상태 용어
 

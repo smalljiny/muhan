@@ -1,0 +1,196 @@
+// 버튼으로 한 일을 다시 칠 수 있는 명령 글로 적는다(web-client-command-log 스펙 §3.3). 버튼은 이 글을
+// 로그에만 쓰고 프레임은 id로 지목한다. 추천 버튼은 이 글을 그대로 보낸다(web-client-suggestions 스펙 §3.1).
+//   품목 표에서 고른 상품의 `사`와 받은 편지의 답장도 그렇다(web-client-log-tables 스펙 §3.3, web-client-letter-table
+//   스펙 §3.2).
+// - 대상은 이름의 첫 단어와 번호로 적는다. 입력줄은 공백에서 인자를 나누고 서버는 이름의 앞부분이 맞는 대상을
+//   차례로 센다(matchTarget).
+// - 그렇게 부를 수 있는지는 만든 글을 입력줄 해석기로 풀어 본다. 규칙을 여기 따로 두면 해석기와 어긋난다.
+// - 첫 단어에 `;`가 있으면 부를 수 없다. 줄임말은 본문에 이름을 넣은 뒤 `;`로 명령을 나눈다(expandAlias).
+// - 주문 이름은 확인하지 않는다. 받은 그대로 적는다.
+// - 이름 목록은 부르는 쪽이 서버가 그 동사로 찾는 종류와 순서대로 넘긴다.
+
+import type { ClientCommand, ItemUseVerb } from 'shared/protocol'
+
+import { interpretCommandLine } from './interpretCommandLine.js'
+
+/** 대상을 받는 동사와, 그 글이 풀려야 하는 명령. */
+const COMMAND_TYPES = {
+  공격: 'combat:attack',
+  주워: 'item:get',
+  버려: 'item:drop',
+  벗어: 'item:remove',
+  마셔: 'item:drink',
+  읽어: 'item:read',
+  사용: 'item:use',
+  봐: 'info:query',
+  따라: 'group:follow',
+  가: 'world:go',
+  주문: 'progress:cast',
+  사: 'item:shop',
+} as const satisfies Readonly<Record<string, ClientCommand['type']>>
+
+export type CallableVerb = keyof typeof COMMAND_TYPES
+/** `<대상> <동사>`로 적는 동사. 출구와 주문은 글의 모양이 달라 따로 만든다. */
+export type TargetVerb = Exclude<CallableVerb, '가' | '주문'>
+
+/** 소지품의 종류마다 쓰는 동사. */
+export const ITEM_USE_VERBS: Readonly<Record<ItemUseVerb, TargetVerb>> = {
+  drink: '마셔',
+  read: '읽어',
+  zap: '사용',
+}
+
+/** 대상도 값도 없는 조작의 글. */
+export const PLAIN_COMMAND_TEXT = {
+  train: '수련',
+  flee: '도망',
+  hide: '숨어',
+  upDmg: '잠력격발',
+  options: '설정',
+  clearWimpy: '도망수치 해제',
+} as const
+
+/** 글을 풀면 그 동사의 명령이 같은 이름과 번호로 나오는지. */
+export function callsTarget(
+  text: string,
+  verb: CallableVerb,
+  word: string,
+  ordinal: number,
+): boolean {
+  const result = interpretCommandLine(text)
+  if (result.kind !== 'command' || result.command.type !== COMMAND_TYPES[verb]) return false
+  // info:query는 상태, 비교 같은 다른 동사도 쓴다.
+  if (result.command.type === 'info:query' && result.command.action !== 'look') return false
+  // item:shop은 품목, 팔아 같은 다른 동사도 쓴다.
+  if (result.command.type === 'item:shop' && result.command.action !== 'buy') return false
+  const fields: Readonly<Record<string, unknown>> = result.command
+  const [name, number] =
+    verb === '가' ? [fields.exit, fields.exitOrdinal] : [fields.target, fields.ordinal]
+  // 해석기는 번호 1을 싣지 않는다.
+  return name === word && (number ?? 1) === ordinal
+}
+
+function lineOf(verb: CallableVerb, target: string, spell: string | undefined): string {
+  return spell === undefined ? `${target} ${verb}` : `${spell} ${target} ${verb}`
+}
+
+/** 번호 1은 적지 않는다. */
+export function numbered(text: string, ordinal: number): string {
+  return ordinal === 1 ? text : `${text} ${String(ordinal)}`
+}
+
+/** 이름의 첫 단어와, 그 단어로 시작하는 이름을 센 번호. 목록에 없는 자리거나 첫 단어가 비면 null이다. */
+function calledBy(
+  names: readonly string[],
+  index: number,
+): { readonly word: string; readonly ordinal: number } | null {
+  const word = names[index]?.split(' ')[0]
+  if (word === undefined || word === '') return null
+  return {
+    word,
+    ordinal: names.slice(0, index + 1).filter((name) => name.startsWith(word)).length,
+  }
+}
+
+/** 대상을 부르는 첫 단어와 번호(`해적 2`). 목록에 없는 자리거나 첫 단어가 비면 null이다. */
+export function callWordOf(names: readonly string[], index: number): string | null {
+  const called = calledBy(names, index)
+  return called === null ? null : numbered(called.word, called.ordinal)
+}
+
+/** 첫 단어와 번호로 적은 글. 그 글로 대상을 부를 수 없거나 목록에 없는 자리면 null이다. */
+export function callableTargetText(
+  verb: CallableVerb,
+  names: readonly string[],
+  index: number,
+  spell?: string,
+): string | null {
+  const called = calledBy(names, index)
+  if (called === null || called.word.includes(';')) return null
+  const { word, ordinal } = called
+  const text = lineOf(verb, numbered(word, ordinal), spell)
+  return callsTarget(text, verb, word, ordinal) ? text : null
+}
+
+/** 품목의 상품을 부르는 말과 사는 글. */
+export interface ProductCall {
+  readonly callWord: string
+  /** `<부름말> 사`. */
+  readonly buyText: string
+}
+
+/** 품목에서 고른 상품을 부르고 사는 글. 그 글로 살 수 없는 이름이거나 목록에 없는 자리면 null이다. */
+export function productCall(names: readonly string[], index: number): ProductCall | null {
+  const callWord = callWordOf(names, index)
+  const buyText = callableTargetText('사', names, index)
+  return callWord === null || buyText === null ? null : { callWord, buyText }
+}
+
+/** 부를 수 있으면 그 글, 아니면 이름 전체를 그대로 적은 글. 목록에 없는 자리면 null이다. */
+function textOrWholeName(
+  verb: CallableVerb,
+  names: readonly string[],
+  index: number,
+  spell?: string,
+): string | null {
+  const name = names[index]
+  if (name === undefined) return null
+  return callableTargetText(verb, names, index, spell) ?? lineOf(verb, name, spell)
+}
+
+/** `<대상> <동사>`. `names[index]`가 고른 대상이고, 목록에 없는 자리(-1 등)면 null이다. */
+export function targetCommandText(
+  verb: TargetVerb,
+  names: readonly string[],
+  index: number,
+): string | null {
+  return textOrWholeName(verb, names, index)
+}
+
+/** 출구 — 이름만 쳐도 그 방향으로 가면 이름 그대로, 아니면 `<대상> 가`. 부를 수 없거나 목록에 없는 자리면 null이다. */
+export function callableExitText(names: readonly string[], index: number): string | null {
+  const name = names[index]
+  if (name === undefined) return null
+  const result = interpretCommandLine(name)
+  const isDirection =
+    result.kind === 'command' &&
+    result.command.type === 'world:move' &&
+    result.command.direction === name
+  return isDirection ? name : callableTargetText('가', names, index)
+}
+
+/** 출구 — 부를 수 없으면 이름 전체로 적는다. 목록에 없는 자리면 null이다. */
+export function exitCommandText(names: readonly string[], index: number): string | null {
+  return callableExitText(names, index) ?? textOrWholeName('가', names, index)
+}
+
+/** 주문 — 자신에게 쓰면 대상을 넘기지 않는다. 대상이 목록에 없는 자리면 null이다. */
+export function castCommandText(spell: string): string
+export function castCommandText(
+  spell: string,
+  target: { readonly names: readonly string[]; readonly index: number },
+): string | null
+export function castCommandText(
+  spell: string,
+  target?: { readonly names: readonly string[]; readonly index: number },
+): string | null {
+  if (target === undefined) return `${spell} 주문`
+  return textOrWholeName('주문', target.names, target.index, spell)
+}
+
+/**
+ * 편지를 보낸 사람에게 답장하는 글. 풀었을 때 받는 사람이 그 사람이 아니면 null이다. 해석기가 영문을 소문자로 바꾸고
+ * 서버가 되돌려 찾으므로 대소문자의 차이는 같은 이름으로 본다.
+ */
+export function replyCommandText(sender: string): string | null {
+  if (sender.includes(';')) return null
+  const text = `${sender} 편지보내기`
+  const result = interpretCommandLine(text)
+  if (result.kind !== 'command' || result.command.type !== 'mail:compose') return null
+  return result.command.recipient?.toLowerCase() === sender.toLowerCase() ? text : null
+}
+
+/** 도망수치를 값으로 설정하는 글. */
+export function setWimpyCommandText(value: number): string {
+  return `도망수치 ${String(value)} 설정`
+}

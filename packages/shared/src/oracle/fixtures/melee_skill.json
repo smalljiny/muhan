@@ -1,0 +1,834 @@
+{
+  "fn": "melee_skill",
+  "oracle": {
+    "method": "manual",
+    "source": "command7.c:481-488·command8.c:430-436·608-614·636-660·1273-1280",
+    "generatedAt": "2026-12-21T00:00:00.000Z",
+    "seed": null
+  },
+  "cases": [
+    {
+      "input": {
+        "op": "circle_chance",
+        "attacker": {
+          "level": 5,
+          "dexterity": 14,
+          "effectiveStrength": 17,
+          "class": 4,
+          "blind": false
+        },
+        "target": {
+          "kind": "monster",
+          "level": 5,
+          "dexterity": 10,
+          "munded": false,
+          "nocir": false
+        }
+      },
+      "expected": 52,
+      "note": "circle base"
+    },
+    {
+      "input": {
+        "op": "circle_chance",
+        "attacker": {
+          "level": 40,
+          "dexterity": 20,
+          "effectiveStrength": 20,
+          "class": 4,
+          "blind": false
+        },
+        "target": {
+          "kind": "monster",
+          "level": 1,
+          "dexterity": 10,
+          "munded": false,
+          "nocir": false
+        }
+      },
+      "expected": 80,
+      "note": "circle cap"
+    },
+    {
+      "input": {
+        "op": "circle_chance",
+        "attacker": {
+          "level": 5,
+          "dexterity": 14,
+          "effectiveStrength": 17,
+          "class": 4,
+          "blind": false
+        },
+        "target": {
+          "kind": "monster",
+          "level": 5,
+          "dexterity": 10,
+          "munded": true,
+          "nocir": false
+        }
+      },
+      "expected": 43,
+      "note": "circle munded monster"
+    },
+    {
+      "input": {
+        "op": "circle_chance",
+        "attacker": {
+          "level": 5,
+          "dexterity": 14,
+          "effectiveStrength": 17,
+          "class": 4,
+          "blind": false
+        },
+        "target": {
+          "kind": "player",
+          "level": 5,
+          "dexterity": 10,
+          "munded": true,
+          "nocir": false
+        }
+      },
+      "expected": 52,
+      "note": "circle munded player"
+    },
+    {
+      "input": {
+        "op": "circle_chance",
+        "attacker": {
+          "level": 40,
+          "dexterity": 20,
+          "effectiveStrength": 20,
+          "class": 4,
+          "blind": false
+        },
+        "target": {
+          "kind": "monster",
+          "level": 1,
+          "dexterity": 10,
+          "munded": true,
+          "nocir": false
+        }
+      },
+      "expected": 80,
+      "note": "circle munded cap"
+    },
+    {
+      "input": {
+        "op": "circle_chance",
+        "attacker": {
+          "level": 1,
+          "dexterity": 3,
+          "effectiveStrength": 3,
+          "class": 4,
+          "blind": false
+        },
+        "target": {
+          "kind": "monster",
+          "level": 40,
+          "dexterity": 24,
+          "munded": false,
+          "nocir": false
+        }
+      },
+      "expected": -54,
+      "note": "circle negative"
+    },
+    {
+      "input": {
+        "op": "circle_chance",
+        "attacker": {
+          "level": 5,
+          "dexterity": 14,
+          "effectiveStrength": 17,
+          "class": 4,
+          "blind": false
+        },
+        "target": {
+          "kind": "monster",
+          "level": 5,
+          "dexterity": 10,
+          "munded": false,
+          "nocir": true
+        }
+      },
+      "expected": 1,
+      "note": "circle nocir monster"
+    },
+    {
+      "input": {
+        "op": "circle_chance",
+        "attacker": {
+          "level": 5,
+          "dexterity": 14,
+          "effectiveStrength": 17,
+          "class": 4,
+          "blind": false
+        },
+        "target": {
+          "kind": "player",
+          "level": 5,
+          "dexterity": 10,
+          "munded": false,
+          "nocir": true
+        }
+      },
+      "expected": 1,
+      "note": "circle nocir player"
+    },
+    {
+      "input": {
+        "op": "circle_chance",
+        "attacker": {
+          "level": 5,
+          "dexterity": 14,
+          "effectiveStrength": 17,
+          "class": 4,
+          "blind": true
+        },
+        "target": {
+          "kind": "monster",
+          "level": 5,
+          "dexterity": 10,
+          "munded": false,
+          "nocir": false
+        }
+      },
+      "expected": 1,
+      "note": "circle blind"
+    },
+    {
+      "input": {
+        "op": "bash_chance",
+        "attacker": {
+          "level": 5,
+          "dexterity": 14,
+          "effectiveStrength": 17,
+          "class": 4,
+          "blind": false
+        },
+        "target": {
+          "kind": "monster",
+          "level": 5,
+          "dexterity": 10,
+          "munded": false,
+          "nocir": false
+        }
+      },
+      "expected": 58,
+      "note": "bash fighter"
+    },
+    {
+      "input": {
+        "op": "bash_chance",
+        "attacker": {
+          "level": 5,
+          "dexterity": 14,
+          "effectiveStrength": 17,
+          "class": 2,
+          "blind": false
+        },
+        "target": {
+          "kind": "monster",
+          "level": 5,
+          "dexterity": 10,
+          "munded": false,
+          "nocir": false
+        }
+      },
+      "expected": 63,
+      "note": "bash barbarian"
+    },
+    {
+      "input": {
+        "op": "bash_chance",
+        "attacker": {
+          "level": 5,
+          "dexterity": 14,
+          "effectiveStrength": 17,
+          "class": 10,
+          "blind": false
+        },
+        "target": {
+          "kind": "monster",
+          "level": 5,
+          "dexterity": 10,
+          "munded": false,
+          "nocir": false
+        }
+      },
+      "expected": 58,
+      "note": "bash transcend"
+    },
+    {
+      "input": {
+        "op": "bash_chance",
+        "attacker": {
+          "level": 40,
+          "dexterity": 20,
+          "effectiveStrength": 20,
+          "class": 2,
+          "blind": false
+        },
+        "target": {
+          "kind": "monster",
+          "level": 1,
+          "dexterity": 10,
+          "munded": false,
+          "nocir": false
+        }
+      },
+      "expected": 85,
+      "note": "bash cap"
+    },
+    {
+      "input": {
+        "op": "bash_chance",
+        "attacker": {
+          "level": 1,
+          "dexterity": 3,
+          "effectiveStrength": 3,
+          "class": 4,
+          "blind": false
+        },
+        "target": {
+          "kind": "monster",
+          "level": 40,
+          "dexterity": 24,
+          "munded": false,
+          "nocir": false
+        }
+      },
+      "expected": -63,
+      "note": "bash negative"
+    },
+    {
+      "input": {
+        "op": "bash_chance",
+        "attacker": {
+          "level": 5,
+          "dexterity": 14,
+          "effectiveStrength": 17,
+          "class": 4,
+          "blind": true
+        },
+        "target": {
+          "kind": "monster",
+          "level": 5,
+          "dexterity": 10,
+          "munded": false,
+          "nocir": false
+        }
+      },
+      "expected": 20,
+      "note": "bash blind"
+    },
+    {
+      "input": {
+        "op": "bash_chance",
+        "attacker": {
+          "level": 1,
+          "dexterity": 3,
+          "effectiveStrength": 3,
+          "class": 4,
+          "blind": true
+        },
+        "target": {
+          "kind": "monster",
+          "level": 40,
+          "dexterity": 24,
+          "munded": false,
+          "nocir": false
+        }
+      },
+      "expected": -63,
+      "note": "bash blind negative"
+    },
+    {
+      "input": {
+        "op": "kick_chance",
+        "attacker": {
+          "level": 5,
+          "dexterity": 14,
+          "effectiveStrength": 17,
+          "class": 2,
+          "blind": false
+        },
+        "target": {
+          "kind": "monster",
+          "level": 5,
+          "dexterity": 10,
+          "munded": false,
+          "nocir": false
+        }
+      },
+      "expected": 63,
+      "note": "kick barbarian"
+    },
+    {
+      "input": {
+        "op": "kick_chance",
+        "attacker": {
+          "level": 5,
+          "dexterity": 14,
+          "effectiveStrength": 17,
+          "class": 10,
+          "blind": false
+        },
+        "target": {
+          "kind": "monster",
+          "level": 5,
+          "dexterity": 10,
+          "munded": false,
+          "nocir": false
+        }
+      },
+      "expected": 63,
+      "note": "kick transcend"
+    },
+    {
+      "input": {
+        "op": "kick_chance",
+        "attacker": {
+          "level": 5,
+          "dexterity": 14,
+          "effectiveStrength": 17,
+          "class": 9,
+          "blind": false
+        },
+        "target": {
+          "kind": "monster",
+          "level": 5,
+          "dexterity": 10,
+          "munded": false,
+          "nocir": false
+        }
+      },
+      "expected": 58,
+      "note": "kick invincible"
+    },
+    {
+      "input": {
+        "op": "kick_chance",
+        "attacker": {
+          "level": 40,
+          "dexterity": 20,
+          "effectiveStrength": 20,
+          "class": 10,
+          "blind": false
+        },
+        "target": {
+          "kind": "monster",
+          "level": 1,
+          "dexterity": 10,
+          "munded": false,
+          "nocir": false
+        }
+      },
+      "expected": 85,
+      "note": "kick cap"
+    },
+    {
+      "input": {
+        "op": "kick_chance",
+        "attacker": {
+          "level": 1,
+          "dexterity": 3,
+          "effectiveStrength": 3,
+          "class": 2,
+          "blind": false
+        },
+        "target": {
+          "kind": "monster",
+          "level": 40,
+          "dexterity": 24,
+          "munded": false,
+          "nocir": false
+        }
+      },
+      "expected": -58,
+      "note": "kick negative"
+    },
+    {
+      "input": {
+        "op": "kick_chance",
+        "attacker": {
+          "level": 5,
+          "dexterity": 14,
+          "effectiveStrength": 17,
+          "class": 2,
+          "blind": true
+        },
+        "target": {
+          "kind": "monster",
+          "level": 5,
+          "dexterity": 10,
+          "munded": false,
+          "nocir": false
+        }
+      },
+      "expected": 20,
+      "note": "kick blind"
+    },
+    {
+      "input": {
+        "op": "backstab_damage",
+        "dice": {
+          "ndice": 2,
+          "sdice": 4,
+          "pdice": 1
+        },
+        "attackerClass": 8,
+        "rolls": [
+          3,
+          4,
+          20
+        ]
+      },
+      "expected": 16,
+      "note": "backstab thief r20"
+    },
+    {
+      "input": {
+        "op": "backstab_damage",
+        "dice": {
+          "ndice": 2,
+          "sdice": 4,
+          "pdice": 1
+        },
+        "attackerClass": 8,
+        "rolls": [
+          3,
+          4,
+          29
+        ]
+      },
+      "expected": 16,
+      "note": "backstab thief r29"
+    },
+    {
+      "input": {
+        "op": "backstab_damage",
+        "dice": {
+          "ndice": 2,
+          "sdice": 4,
+          "pdice": 1
+        },
+        "attackerClass": 8,
+        "rolls": [
+          3,
+          4,
+          30
+        ]
+      },
+      "expected": 24,
+      "note": "backstab thief r30"
+    },
+    {
+      "input": {
+        "op": "backstab_damage",
+        "dice": {
+          "ndice": 2,
+          "sdice": 4,
+          "pdice": 1
+        },
+        "attackerClass": 8,
+        "rolls": [
+          3,
+          4,
+          35
+        ]
+      },
+      "expected": 24,
+      "note": "backstab thief r35"
+    },
+    {
+      "input": {
+        "op": "backstab_damage",
+        "dice": {
+          "ndice": 2,
+          "sdice": 4,
+          "pdice": 1
+        },
+        "attackerClass": 1,
+        "rolls": [
+          3,
+          4
+        ]
+      },
+      "expected": 40,
+      "note": "backstab assassin"
+    },
+    {
+      "input": {
+        "op": "backstab_damage",
+        "dice": {
+          "ndice": 2,
+          "sdice": 4,
+          "pdice": 1
+        },
+        "attackerClass": 9,
+        "rolls": [
+          3,
+          4
+        ]
+      },
+      "expected": 40,
+      "note": "backstab invincible"
+    },
+    {
+      "input": {
+        "op": "backstab_damage",
+        "dice": {
+          "ndice": 2,
+          "sdice": 4,
+          "pdice": 1
+        },
+        "attackerClass": 12,
+        "rolls": [
+          3,
+          4
+        ]
+      },
+      "expected": 40,
+      "note": "backstab class 12"
+    },
+    {
+      "input": {
+        "op": "bash_damage",
+        "weapon": {
+          "ndice": 2,
+          "sdice": 4,
+          "pdice": 1
+        },
+        "selfDice": {
+          "ndice": 1,
+          "sdice": 6,
+          "pdice": 2
+        },
+        "attackerClass": 9,
+        "targetHp": 100,
+        "rolls": [
+          3,
+          4
+        ]
+      },
+      "expected": {
+        "damage": 12,
+        "ledgerAmount": 12
+      },
+      "note": "bash weapon even"
+    },
+    {
+      "input": {
+        "op": "bash_damage",
+        "weapon": {
+          "ndice": 1,
+          "sdice": 5,
+          "pdice": 0
+        },
+        "selfDice": {
+          "ndice": 1,
+          "sdice": 6,
+          "pdice": 2
+        },
+        "attackerClass": 10,
+        "targetHp": 100,
+        "rolls": [
+          5
+        ]
+      },
+      "expected": {
+        "damage": 7,
+        "ledgerAmount": 7
+      },
+      "note": "bash weapon odd"
+    },
+    {
+      "input": {
+        "op": "bash_damage",
+        "weapon": null,
+        "selfDice": {
+          "ndice": 1,
+          "sdice": 6,
+          "pdice": 2
+        },
+        "attackerClass": 9,
+        "targetHp": 100,
+        "rolls": [
+          4
+        ]
+      },
+      "expected": {
+        "damage": 18,
+        "ledgerAmount": 18
+      },
+      "note": "bash barehand"
+    },
+    {
+      "input": {
+        "op": "bash_damage",
+        "weapon": {
+          "ndice": 1,
+          "sdice": 5,
+          "pdice": 0
+        },
+        "selfDice": {
+          "ndice": 1,
+          "sdice": 6,
+          "pdice": 2
+        },
+        "attackerClass": 2,
+        "targetHp": 100,
+        "rolls": [
+          5,
+          51
+        ]
+      },
+      "expected": {
+        "damage": 10,
+        "ledgerAmount": 10
+      },
+      "note": "bash barbarian 51"
+    },
+    {
+      "input": {
+        "op": "bash_damage",
+        "weapon": {
+          "ndice": 1,
+          "sdice": 5,
+          "pdice": 0
+        },
+        "selfDice": {
+          "ndice": 1,
+          "sdice": 6,
+          "pdice": 2
+        },
+        "attackerClass": 2,
+        "targetHp": 100,
+        "rolls": [
+          5,
+          50
+        ]
+      },
+      "expected": {
+        "damage": 7,
+        "ledgerAmount": 7
+      },
+      "note": "bash barbarian 50"
+    },
+    {
+      "input": {
+        "op": "bash_damage",
+        "weapon": {
+          "ndice": 1,
+          "sdice": 5,
+          "pdice": 0
+        },
+        "selfDice": {
+          "ndice": 1,
+          "sdice": 6,
+          "pdice": 2
+        },
+        "attackerClass": 2,
+        "targetHp": 5,
+        "rolls": [
+          5,
+          51
+        ]
+      },
+      "expected": {
+        "damage": 10,
+        "ledgerAmount": 5
+      },
+      "note": "bash barbarian ledger hp"
+    },
+    {
+      "input": {
+        "op": "bash_damage",
+        "weapon": null,
+        "selfDice": {
+          "ndice": 1,
+          "sdice": 6,
+          "pdice": 2
+        },
+        "attackerClass": 4,
+        "targetHp": 100,
+        "rolls": [
+          4,
+          51
+        ]
+      },
+      "expected": {
+        "damage": 54,
+        "ledgerAmount": 54
+      },
+      "note": "bash fighter 51"
+    },
+    {
+      "input": {
+        "op": "bash_damage",
+        "weapon": null,
+        "selfDice": {
+          "ndice": 1,
+          "sdice": 6,
+          "pdice": 2
+        },
+        "attackerClass": 4,
+        "targetHp": 100,
+        "rolls": [
+          4,
+          50
+        ]
+      },
+      "expected": {
+        "damage": 25,
+        "ledgerAmount": 18
+      },
+      "note": "bash fighter 50 floor"
+    },
+    {
+      "input": {
+        "op": "bash_damage",
+        "weapon": null,
+        "selfDice": {
+          "ndice": 1,
+          "sdice": 6,
+          "pdice": 2
+        },
+        "attackerClass": 4,
+        "targetHp": 30,
+        "rolls": [
+          4,
+          51
+        ]
+      },
+      "expected": {
+        "damage": 54,
+        "ledgerAmount": 30
+      },
+      "note": "bash fighter 51 ledger hp"
+    },
+    {
+      "input": {
+        "op": "bash_damage",
+        "weapon": null,
+        "selfDice": {
+          "ndice": 1,
+          "sdice": 6,
+          "pdice": 2
+        },
+        "attackerClass": 4,
+        "targetHp": 7,
+        "rolls": [
+          4,
+          50
+        ]
+      },
+      "expected": {
+        "damage": 18,
+        "ledgerAmount": 7
+      },
+      "note": "bash fighter low hp"
+    }
+  ]
+}

@@ -11,6 +11,8 @@ import { FirebaseSessionAuthAdapter } from './firebaseSessionAuthAdapter.js'
 import type { SessionCookieVerifier } from './sessionCookieVerifier.js'
 import { OwnershipError } from './sessionAuthPort.js'
 import { makeTemplateIndex } from '../items/objectFixtures.testutil.js'
+import { composeCharacterFlags } from '../character/flags.js'
+import { F_ISSET, PCHAOS } from '../world/hexFlags.js'
 
 /** 테스트용 유효 Character 팩토리 — characterRepository 픽스처와 동일 shape. */
 function makeCharacter(overrides: Partial<Character> = {}): Character {
@@ -234,11 +236,11 @@ describe('FirebaseSessionAuthAdapter (integration)', () => {
       expect(persisted?.level).toBe(1)
       expect(persisted?.hpCurrent).toBe(seedVitals(2, 1).hpCurrent)
       expect(persisted?.mpCurrent).toBe(seedVitals(2, 1).mpCurrent)
-      // 1레벨 신규는 experience 0으로 시딩하고 최신 스키마 버전(7)으로 스탬프한다.
+      // 1레벨 신규는 experience 0으로 시딩하고 최신 스키마 버전(8)으로 스탬프한다.
       // 생성 경로가 CURRENT_CHARACTER_SCHEMA_VERSION을 공유하므로 load 경로 backfill 목표 버전과
       // 항상 일치한다(버전 드리프트 차단).
       expect(persisted?.experience).toBe(0)
-      expect(persisted?.schemaVersion).toBe(7)
+      expect(persisted?.schemaVersion).toBe(8)
       // 신규 문서는 backfillCharacterV5와 동일 시드값(빈 spells·[0,0,0,0] realm)을 갖는다(버전 드리프트 차단).
       expect(persisted?.spells).toEqual(new Array<number>(16).fill(0))
       expect(persisted?.realm).toEqual([0, 0, 0, 0])
@@ -252,10 +254,13 @@ describe('FirebaseSessionAuthAdapter (integration)', () => {
         .collection<{ _id: string } & Record<string, unknown>>('characters')
         .findOne({ _id: summary.characterId })
       expect(raw?.dailyUses).toEqual(seedDailyUses(1))
-      expect(characterSchema.safeParse(raw).success).toBe(true)
+      // nameKey는 저장 전용이라 공유 스키마에 없다.
+      const { nameKey, ...character }: Record<string, unknown> = raw ?? {}
+      expect(nameKey).toBe('새캐릭')
+      expect(characterSchema.safeParse(character).success).toBe(true)
     })
 
-    it('gender·weapon(선택)과 alignment(v6 필수)를 영속한다', async () => {
+    it('gender·weapon(선택)을 영속하고 성향 스칼라는 0에서 출발한다', async () => {
       const summary = await adapter.createCharacter(
         'uid-1',
         makeDto({ gender: 2, weapon: 5, alignment: 2 }),
@@ -263,8 +268,32 @@ describe('FirebaseSessionAuthAdapter (integration)', () => {
       const persisted = await characters.findById(summary.characterId)
       expect(persisted?.gender).toBe(2)
       expect(persisted?.weapon).toBe(5)
-      expect(persisted?.alignment).toBe(2)
+      // 생성 선택은 PCHAOS 동의이고 성향 스칼라가 아니다 — 원본 init_ply처럼 0에서 출발한다(command1.c:217).
+      expect(persisted?.alignment).toBe(0)
     })
+
+    // 생성 선악 선택(1=선/2=악)은 PCHAOS 동의 선택이다(command1.c:302-316, 악 F_SET·선 F_CLR).
+    it.each([
+      { choice: 2, chaos: true, pchaos: true },
+      { choice: 1, chaos: false, pchaos: false },
+    ])(
+      '선악 선택 $choice → 저장 문서 alignment 0·chaos $chaos, PCHAOS 비트 $pchaos',
+      async ({ choice, chaos, pchaos }) => {
+        const summary = await adapter.createCharacter('uid-1', makeDto({ alignment: choice }))
+
+        // load 경로가 아니라 실제 insert된 raw 문서를 본다 — 선(1)도 chaos 키를 false로 명시해야 한다.
+        const raw = await db
+          .collection<{ _id: string } & Record<string, unknown>>('characters')
+          .findOne({ _id: summary.characterId })
+        expect(raw?.alignment).toBe(0)
+        expect(raw).toHaveProperty('chaos', chaos)
+
+        const persisted = await characters.findById(summary.characterId)
+        expect(persisted).not.toBeNull()
+        if (persisted === null) return
+        expect(F_ISSET(composeCharacterFlags(persisted, 0), PCHAOS)).toBe(pchaos)
+      },
+    )
 
     it('종족 보정을 포인트바이 스탯에 더하되 3~18을 벗어나도 재클램프하지 않는다 (no-clamp 양방향 증거)', async () => {
       // 포인트바이 [18,3,3,18,3](합 45 ≤54, 각 3~18) + HALFGIANT(7) [+2,0,0,-1,-1]

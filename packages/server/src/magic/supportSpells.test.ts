@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { OSPELL_GRID, SPELL_NO } from 'shared'
 import { ASSASSIN, BARBARIAN, CLERIC, FIGHTER, PALADIN } from '../combat/constants.js'
-import { SUPPORT_SPELLS, type SupportSpell } from './supportSpells.js'
+import { SUPPORT_SPELLS, supportNoticeAnnouncesToRoom, type SupportSpell } from './supportSpells.js'
 
 /**
- * SUPPORT_SPELLS 표 — 회복·치유 8종을 오라클 원문 값에 고정한다(스펙 §3.2, 계획 P7·P8).
+ * SUPPORT_SPELLS 표 — 회복·치유 8종과 저주해소·축지법을 오라클 원문 값에 고정한다(스펙 §3.2, 계획 P7·P8).
  * 문구는 오라클 print 인자에서 앞뒤 `\n`만 뺀 것이다(D6 — 마침표 누락·오타 보존).
  */
 
@@ -17,7 +17,12 @@ const ALL_SPELL_NOS = [
   SPELL_NO.SCUREP,
   SPELL_NO.SRMDIS,
   SPELL_NO.SRMBLD,
+  SPELL_NO.SREMOV,
+  SPELL_NO.STELEP,
 ]
+
+/** 아이템 경로 통지 — 세 경로 모두 시전 문구. */
+const ALL_CAST = { scroll: 'cast', potion: 'cast', wand: 'cast' }
 
 function spellOf(spellNo: number): SupportSpell {
   const spell = SUPPORT_SPELLS.get(spellNo)
@@ -26,7 +31,7 @@ function spellOf(spellNo: number): SupportSpell {
 }
 
 describe('SUPPORT_SPELLS 키 집합', () => {
-  it('회복·치유 8종과 정확히 같다', () => {
+  it('회복·치유 8종과 저주해소·축지법, 모두 10종과 정확히 같다', () => {
     expect(new Set(SUPPORT_SPELLS.keys())).toEqual(new Set(ALL_SPELL_NOS))
   })
 
@@ -48,6 +53,10 @@ describe('SUPPORT_SPELLS 행별 오라클 값', () => {
       gateOrder: ['mana', 'class', 'knowledge'],
       allowedClasses: [CLERIC, PALADIN],
       failClasses: [],
+      potionFailExempt: true,
+      itemFailClasses: [BARBARIAN, FIGHTER],
+      itemPreGates: [],
+      itemNotice: { self: { scroll: 'cast', potion: 'item', wand: 'item' }, other: ALL_CAST },
       targeting: 'single',
       effect: { kind: 'heal' },
       messages: {
@@ -68,6 +77,9 @@ describe('SUPPORT_SPELLS 행별 오라클 값', () => {
       manaCost: 4,
       gateOrder: ['mana', 'knowledge'],
       failClasses: [BARBARIAN, FIGHTER, ASSASSIN],
+      potionFailExempt: true,
+      itemPreGates: [],
+      itemNotice: { self: { scroll: 'cast', potion: 'item', wand: 'item' }, other: ALL_CAST },
       targeting: 'single',
       effect: { kind: 'heal' },
       messages: {
@@ -89,6 +101,9 @@ describe('SUPPORT_SPELLS 행별 오라클 값', () => {
       gateOrder: ['mana', 'class', 'knowledge'],
       allowedClasses: [CLERIC, PALADIN],
       failClasses: [],
+      potionFailExempt: false,
+      itemPreGates: [],
+      itemNotice: { self: { scroll: 'cast', potion: 'item', wand: 'item' }, other: ALL_CAST },
       targeting: 'single',
       effect: { kind: 'fullHeal' },
       dailyLimit: 'fullHeal',
@@ -111,6 +126,9 @@ describe('SUPPORT_SPELLS 행별 오라클 값', () => {
       manaCost: 6,
       gateOrder: ['mana', 'knowledge'],
       failClasses: 'all',
+      potionFailExempt: true,
+      itemPreGates: [],
+      itemNotice: { self: { scroll: 'cast', potion: 'byPoison', wand: 'cast' }, other: ALL_CAST },
       targeting: 'single',
       effect: { kind: 'cure', status: 'poison' },
       messages: {
@@ -131,6 +149,9 @@ describe('SUPPORT_SPELLS 행별 오라클 값', () => {
       gateOrder: ['mana', 'class', 'knowledge'],
       allowedClasses: [CLERIC],
       failClasses: 'all',
+      potionFailExempt: false,
+      itemPreGates: [],
+      itemNotice: { self: { scroll: 'cast', potion: 'item', wand: 'cast' }, other: ALL_CAST },
       targeting: 'single',
       effect: { kind: 'cure', status: 'disease' },
       messages: {
@@ -152,6 +173,9 @@ describe('SUPPORT_SPELLS 행별 오라클 값', () => {
       gateOrder: ['mana', 'class', 'knowledge'],
       allowedClasses: [CLERIC, PALADIN],
       failClasses: 'all',
+      potionFailExempt: false,
+      itemPreGates: [],
+      itemNotice: { self: { scroll: 'cast', potion: 'item', wand: 'cast' }, other: ALL_CAST },
       targeting: 'single',
       effect: { kind: 'cure', status: 'blind' },
       messages: {
@@ -173,6 +197,14 @@ describe('SUPPORT_SPELLS 행별 오라클 값', () => {
       gateOrder: ['knowledge', 'class', 'mana'],
       allowedClasses: [CLERIC],
       failClasses: 'all',
+      potionFailExempt: false,
+      itemPreGates: [
+        { kind: 'potionReject', message: '주문이 실패했습니다.' },
+        'knowledge',
+        'class',
+        'mana',
+      ],
+      itemNotice: { self: ALL_CAST, other: ALL_CAST },
       targeting: 'room',
       effect: { kind: 'heal' },
       messages: {
@@ -193,12 +225,62 @@ describe('SUPPORT_SPELLS 행별 오라클 값', () => {
       gateOrder: ['class'],
       allowedClasses: [],
       failClasses: [],
+      potionFailExempt: false,
+      itemPreGates: [],
+      itemNotice: {
+        self: { scroll: 'silent', potion: 'item', wand: 'cast' },
+        other: { scroll: 'silent', potion: 'cast', wand: 'cast' },
+      },
       targeting: 'restore',
       effect: { kind: 'restore' },
       messages: {
         class: '당신은 그 주술을 사용할 능력이 없습니다.',
         noTarget: '그런 사람은 존재하지 않습니다.',
         selfForbidden: '자신에게 외울수 없습니다.',
+      },
+    })
+  })
+
+  // 저주해소 remove_curse — magic6.c:216-308.
+  // 마나 18(:228-231) → S_ISSET(:233-236), 클래스 검사 없음. spell_fail 모든 클래스·모든 경로(:237-241).
+  // 대상 없음 :280. 자기 대상은 CAST·SCROLL·WAND 시전 문구(:250), POTION 아이템 문구(:257).
+  it('저주해소 SREMOV', () => {
+    expect(spellOf(SPELL_NO.SREMOV)).toEqual({
+      spellNo: SPELL_NO.SREMOV,
+      manaCost: 18,
+      gateOrder: ['mana', 'knowledge'],
+      failClasses: 'all',
+      potionFailExempt: false,
+      itemPreGates: [],
+      itemNotice: { self: { scroll: 'cast', potion: 'item', wand: 'cast' }, other: ALL_CAST },
+      targeting: 'single',
+      effect: { kind: 'uncurse' },
+      messages: {
+        mana: '당신의 도력이 부족합니다.',
+        knowledge: '당신은 아직 그런 주문을 터득하지 못했습니다.',
+        noTarget: '그런 사람이 존재하지 않습니다.',
+      },
+    })
+  })
+
+  // 축지법 teleport — magic4.c:262-386.
+  // 마나 20(:278-281) → S_ISSET(:283-286), 클래스 검사 없음. spell_fail 모든 클래스·모든 경로(:287-291).
+  // 대상 없음 :336-339. 방 통지가 경로를 보지 않아(:300) 자기 대상도 모든 경로가 시전 문구다(D9).
+  it('축지법 STELEP', () => {
+    expect(spellOf(SPELL_NO.STELEP)).toEqual({
+      spellNo: SPELL_NO.STELEP,
+      manaCost: 20,
+      gateOrder: ['mana', 'knowledge'],
+      failClasses: 'all',
+      potionFailExempt: false,
+      itemPreGates: [],
+      itemNotice: { self: ALL_CAST, other: ALL_CAST },
+      targeting: 'single',
+      effect: { kind: 'teleport' },
+      messages: {
+        mana: '당신의 도력이 부족합니다.',
+        knowledge: '당신은 아직 그런 주술을 터득하지 못했습니다.',
+        noTarget: '그런 사람이 존재하지 않습니다.',
       },
     })
   })
@@ -242,9 +324,9 @@ describe('SUPPORT_SPELLS 표 불변식', () => {
     }
   })
 
-  it('noTarget은 single·restore 7행에만 있고 room 행(전회복)에는 키가 없다', () => {
+  it('noTarget은 single·restore 9행에만 있고 room 행(전회복)에는 키가 없다', () => {
     const withTarget = [...SUPPORT_SPELLS.values()].filter((s) => s.targeting !== 'room')
-    expect(withTarget).toHaveLength(7)
+    expect(withTarget).toHaveLength(9)
     for (const spell of withTarget) {
       expect(spell.messages.noTarget?.length ?? 0).toBeGreaterThan(0)
     }
@@ -278,5 +360,43 @@ describe('SUPPORT_SPELLS 표 불변식', () => {
     for (const spell of SUPPORT_SPELLS.values()) {
       expect(spell.manaCost === 0).toBe(!spell.gateOrder.includes('mana'))
     }
+  })
+
+  // 아이템 경로 필드(D10·D11·D13 확장) — 원본 how 분기.
+  // 물약 spell_fail 면제: vigor magic2.c:51, curepoison :202, mend :493 (`how != POTION`). rm_disease magic7.c:559·
+  // rm_blind magic8.c:107·room_vigor magic8.c:45는 how 조건 없이 굴린다.
+  it('물약 spell_fail 면제(potionFailExempt)는 회복·해독·원기회복 3종만 true다', () => {
+    const exempt = [...SUPPORT_SPELLS.values()]
+      .filter((spell) => spell.potionFailExempt)
+      .map((spell) => spell.spellNo)
+      .sort((a, b) => a - b)
+    expect(exempt).toEqual(
+      [SPELL_NO.SVIGOR, SPELL_NO.SCUREP, SPELL_NO.SMENDW].sort((a, b) => a - b),
+    )
+  })
+
+  // vigor magic2.c:50-58 — CAST는 클래스 게이트가 먼저 막지만 아이템 경로는 BARBARIAN·FIGHTER가 굴린다.
+  it('itemFailClasses는 회복에만 있다', () => {
+    for (const [no, spell] of SUPPORT_SPELLS) {
+      expect('itemFailClasses' in spell).toBe(no === SPELL_NO.SVIGOR)
+    }
+  })
+
+  // 아이템 사전 게이트는 전회복만 있다 — 나머지의 직업·습득·마나 게이트는 모두 `how == CAST` 조건부다.
+  it('itemPreGates는 전회복에만 비어 있지 않다', () => {
+    for (const [no, spell] of SUPPORT_SPELLS) {
+      expect(spell.itemPreGates.length > 0).toBe(no === SPELL_NO.SRVIGO)
+    }
+  })
+})
+
+describe('supportNoticeAnnouncesToRoom — 방·대상 통지 여부(T4.4)', () => {
+  it.each([
+    ['cast', true],
+    ['item', false],
+    ['itemAfflicted', false],
+    ['silent', false],
+  ] as const)('%s → %s', (notice, expected) => {
+    expect(supportNoticeAnnouncesToRoom(notice)).toBe(expected)
   })
 })

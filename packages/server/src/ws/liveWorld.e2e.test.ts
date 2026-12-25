@@ -35,6 +35,7 @@ import {
   DEFAULT_TEST_ORIGIN,
   type MessageReader,
 } from './wsTestClient.testutil.js'
+import { skipWorldNotices } from './worldNotice.testutil.js'
 
 // Story 8 — 라이브 월드 end-to-end 통합. Story 1~7이 세운 프로덕션 seam(진입·배치·이동·방 채널·세션 수명·
 // 종료 정리·저장 엔진)을 실 TCP 소켓 2개로 관통시켜, 입장→배치→이동→occupants 갱신→방 채팅 전파→종료 저장의
@@ -249,6 +250,7 @@ function buildHarness(): LiveWorldHarness {
       saveEngine.markDirtyRelocating(collection, id, snapshot),
     peekPending: (collection, id) => saveEngine.peekPending(collection, id),
     peekPendingObjects: () => saveEngine.peekPendingObjects(),
+    whenUnfenced: () => Promise.resolve(),
     currentHour: () => 12, // pass-move 시간 게이트 통과(밤 게이트 회피)
     // P-flag 합성 시점 seam(#120 study 경로). 테스트는 고정 틱을 쓴다 — 만료 판정이 시간에 흔들리지 않게.
     now: () => 0,
@@ -274,13 +276,14 @@ function buildHarness(): LiveWorldHarness {
 
 /**
  * 소켓을 connect→hello→ready→characterList→prompt→selectCharacter→entered→world:room→inventory:snapshot
- * →character:stats까지 왕복시킨다.
+ * →character:spells→character:stats까지 왕복시킨다.
  *
- * 라이브 월드 주입 시 배치가 entered 직후 world:room·진입 인벤 스냅샷(`reason:'entry'`)·진입 스탯 스냅샷
- * (`character:stats`)을 발생시키므로(constraint #5, #222 §3.5), 그 여분 프레임을 명시적으로 소비해 이후
- * chat/echo 단언이 어긋나지 않게 한다. 진입 프레임(session:entered 또는 session:resumed)과 뒤이은
- * world:room·inventory:snapshot·character:stats를 함께 돌려줘 호출자가 재접속(resumed) 여부와 진입 순서를
- * 단언하게 한다(헬퍼의 소비 순서가 곧 프레임 순서다).
+ * 라이브 월드 주입 시 배치가 entered 직후 world:room·진입 인벤 스냅샷(`reason:'entry'`)·배운 주문 목록
+ * (`character:spells`)·진입 스탯 스냅샷(`character:stats`)을 발생시키므로(constraint #5, #222 §3.5), 그 여분
+ * 프레임을 명시적으로 소비해 이후 chat/echo 단언이 어긋나지 않게 한다. 진입 프레임(session:entered 또는
+ * session:resumed)과 뒤이은 world:room·inventory:snapshot·character:stats를 함께 돌려줘 호출자가
+ * 재접속(resumed) 여부와 진입 순서를 단언하게 한다(헬퍼의 소비 순서가 곧 프레임 순서이고, 읽고 버리는
+ * character:spells는 돌려주지 않는다).
  */
 async function enterWorld(
   client: WebSocket,
@@ -292,7 +295,7 @@ async function enterWorld(
   inventory: ServerEvent
   stats: ServerEvent
 }> {
-  const reader = createMessageReader(client)
+  const reader = skipWorldNotices(createMessageReader(client))
   await waitForOpen(client)
   await reader.next() // system:hello
   client.send(JSON.stringify({ type: 'system:ready', protocolVersion: PROTOCOL_VERSION }))
@@ -302,6 +305,7 @@ async function enterWorld(
   const entered = await reader.next() // session:entered | session:resumed
   const room = await reader.next() // world:room(배치 통지)
   const inventory = await reader.next() // inventory:snapshot{reason:'entry'}(진입 인벤 동기화)
+  await reader.next() // character:spells(배운 주문 목록)
   const stats = await reader.next() // character:stats(진입 스탯 스냅샷)
   return { reader, entered, room, inventory, stats }
 }
@@ -378,7 +382,7 @@ describe('라이브 월드 end-to-end (실 소켓 2세션)', () => {
     expect(a.entered).toMatchObject({ type: 'session:entered', characterId: CHAR_A })
     expect(a.room).toMatchObject({ type: 'world:room', roomId: ROOM_START })
     expect(a.inventory).toEqual({ type: 'inventory:snapshot', reason: 'entry', items: [] })
-    // 진입 뷰의 마지막 프레임은 문서 값을 실은 스탯 스냅샷이다(room → inventory → stats 순서는 헬퍼 소비 순서).
+    // 진입 뷰의 마지막 프레임은 문서 값을 실은 스탯 스냅샷이다(room → inventory → spells → stats 순서는 헬퍼 소비 순서).
     expect(a.stats).toMatchObject({
       type: 'character:stats',
       hpCurrent: 42,
@@ -621,9 +625,10 @@ describe('라이브 월드 end-to-end (실 소켓 2세션)', () => {
       Promise.resolve(id === CHAR_A ? owned : []),
     )
     const url = await startTracked(h.app)
+    // 진입 정렬은 이름순이다(단검 < 장검).
     const expectedItems = [
-      { id: 'obj-a1', name: '장검', equipped: true, slot: 3 },
       { id: 'obj-a2', name: '단검', equipped: false, slot: null },
+      { id: 'obj-a1', name: '장검', equipped: true, slot: 3 },
     ]
 
     const clientA = trackedClient(url, COOKIE_A)
@@ -691,6 +696,26 @@ describe('라이브 월드 end-to-end (실 소켓 2세션)', () => {
       reason: 'list',
       items: [addedItem],
     })
+
+    // 소지품 패널 `버려` 버튼이 보내는 형태(objectId 지목)로 주운 단검을 바닥에 도로 버린다(#224 G7 D11).
+    if (addedItem === undefined) throw new Error('inventory:added가 아니다')
+    clientA.send(JSON.stringify({ type: 'item:drop', objectId: addedItem.id, id: 'd1' }))
+
+    expect(await a.reader.next()).toEqual({ type: 'inventory:removed', ids: [addedItem.id] })
+    expect(await a.reader.next()).toEqual({
+      type: 'item:dropped',
+      items: ['단검'],
+      sacrificed: false,
+      all: false,
+    })
+    const afterDrop = await a.reader.next()
+    expect(afterDrop).toMatchObject({ type: 'world:room', roomId: ROOM_START })
+    // 버린 아이템이 바닥 instanceId `drop:<id>`로 방 뷰에 다시 보인다(D6).
+    const dropped =
+      afterDrop.type === 'world:room'
+        ? afterDrop.items.find((item) => item.instanceId === `drop:${addedItem.id}`)
+        : undefined
+    expect(dropped?.name).toBe('단검')
   })
 
   it('같은 방 다른 플레이어가 이미 주워진 아이템을 다시 주우려 하면 not-found 문구로 거부된다(#222 G8 d)', async () => {
@@ -709,7 +734,10 @@ describe('라이브 월드 end-to-end (실 소켓 2세션)', () => {
     // A가 먼저 줍는다 — B는 관찰자로 item:observed를 받는다(재줍기 시점에 줍기가 끝났음을 보장).
     clientA.send(JSON.stringify({ type: 'item:get', target: '단검', id: 'ga' }))
     expect(await nextOfType(a.reader, 'item:got')).toEqual({ type: 'item:got', itemName: '단검' })
-    expect(await nextOfType(b.reader, 'item:observed')).toMatchObject({ itemName: '단검' })
+    expect(await nextOfType(b.reader, 'item:observed')).toMatchObject({
+      action: 'get',
+      itemNames: ['단검'],
+    })
 
     clientB.send(JSON.stringify({ type: 'item:get', target: '단검', id: 'gb' }))
     expect(await nextOfType(b.reader, 'error')).toEqual({

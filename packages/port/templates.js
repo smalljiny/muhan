@@ -6,6 +6,8 @@
  * 문자열은 NUL까지 raw 바이트 hex로 출력 → 인코딩 독립 비교.
  */
 
+const { cleanLegacyText } = require('./legacyText.js');
+
 const SZ = { object: 352, creature: 1184 };
 
 // object 필드 오프셋 (32비트 ABI)
@@ -27,7 +29,7 @@ const CRT = {
 };
 
 const dec = new TextDecoder('euc-kr');
-function cstr(b, s, max) { let e = s; const lim = s + max; while (e < lim && b[e] !== 0) e++; return dec.decode(b.subarray(s, e)); }
+function cstr(b, s, max) { let e = s; const lim = s + max; while (e < lim && b[e] !== 0) e++; return cleanLegacyText(dec.decode(b.subarray(s, e))); }
 function hexToNul(b, s, max) { let e = s; const lim = s + max; while (e < lim && b[e] !== 0) e++; return b.subarray(s, e).toString('hex'); }
 function hexFixed(b, s, n) { return b.subarray(s, s + n).toString('hex'); }
 
@@ -35,7 +37,8 @@ function hexFixed(b, s, n) { return b.subarray(s, s + n).toString('hex'); }
  * `char key[3][20]` 별칭 슬롯 추출. start는 key 배열의 **절대** 오프셋(base + OBJ/CRT.key).
  * 위생 규칙: 각 슬롯을 trim하고, 빈 슬롯은 배열에서 제외한다. 보관값은 trim된 문자열이다
  * (선행 공백이 남으면 접두 매칭이 깨진다). cstr이 NUL 종단·20B 필드 경계를 이미 처리한다.
- * 정규화·치환은 하지 않는다 — EUC-KR 디코드 실패로 생긴 U+FFFD도 그대로 보존한다(D3).
+ * cstr이 백스페이스를 풀고 제어 문자를 지운 뒤의 글을 trim한다. 그 밖의 정규화·치환은 하지 않는다 —
+ * EUC-KR 디코드 실패로 생긴 U+FFFD도 그대로 보존한다(D3).
  */
 function readKeys(b, start) {
   const keys = [];
@@ -59,6 +62,10 @@ function readObject(b, base = 0) {
     magicpower: b.readInt8(o('magicpower')), magicrealm: b.readInt8(o('magicrealm')),
     special: b.readInt16LE(o('special')), questnum: b.readInt8(o('questnum')),
     flags: hexFixed(b, o('flags'), 8),
+    // 열쇠 해제 문구 `char use_output[80]`@220. trim하지 않는다 — 오라클 unlock은 `use_output[0]`이
+    // 참이면 문구를 보이므로 공백 한 칸(숨겨진 열쇠)도 비어 있지 않은 문구다. flags 뒤에 둬
+    // objects.json 재생성 diff를 필드 추가로 한정한다.
+    use_output: cstr(b, o('use_output'), 80),
   };
 }
 
@@ -79,7 +86,20 @@ function readCreature(b, base = 0) {
     ndice: b.readInt16LE(c('ndice')), sdice: b.readInt16LE(c('sdice')), pdice: b.readInt16LE(c('pdice')),
     special: b.readInt16LE(c('special')), rom_num: b.readInt16LE(c('rom_num')),
     flags: hexFixed(b, c('flags'), 8), spells: hexFixed(b, c('spells'), 16),
+    // 처치 임무 번호. 물건처럼 0(임무 없음)도 싣는다. 기존 키 뒤에 둬 재생성 diff를 필드 추가로 한정한다.
+    questnum: b.readInt8(c('questnum')),
   };
+}
+
+/*
+ * `short carry[10]`@438 소지 슬롯 읽기. 원소는 아이템 템플릿 번호, 0은 빈칸이다.
+ * 몬스터 템플릿(creatures.json)과 방 파일 몬스터(parseRoom.js) 모두 싣는다. readCreature 결과와
+ * 키 순서를 따로 정하려고 readCreature 밖에 둔다. 매 호출 새 배열을 돌려준다.
+ */
+function readCarry(b, base = 0) {
+  const carry = [];
+  for (let i = 0; i < 10; i++) carry.push(b.readInt16LE(base + CRT.carry + i * 2));
+  return carry;
 }
 
 // oracle.c와 글자 단위로 동일한 정규 라인
@@ -111,7 +131,7 @@ function lineCrt(b, base, i) {
     `flagshex=${hexFixed(b, c('flags'), 8)} spellshex=${hexFixed(b, c('spells'), 16)}`;
 }
 
-module.exports = { readObject, readCreature, readKeys, SZ, OBJ, CRT };
+module.exports = { readObject, readCreature, readCarry, readKeys, SZ, OBJ, CRT };
 
 // CLI: node templates.js obj|crt <file> [count]  → 정규 라인 출력
 if (require.main === module) {

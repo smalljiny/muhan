@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { Character, CharacterSummary } from 'shared'
 import type { AccountRepository } from '../repo/accountRepository.js'
 import type { CharacterRepository } from '../repo/characterRepository.js'
+import { DuplicateCharacterNameError } from '../repo/types.js'
 import {
   seedVitals,
   seedSpellStore,
@@ -13,7 +14,13 @@ import type {
   CreateCharacterInput,
   SessionAuthPort,
 } from './sessionAuthPort.js'
-import { OwnershipError } from './sessionAuthPort.js'
+import {
+  CharacterLimitError,
+  CharacterNameTakenError,
+  MAX_CHARACTERS_PER_ACCOUNT,
+  OwnershipError,
+} from './sessionAuthPort.js'
+import { createKeyedSerial } from '../util/keyedSerial.js'
 import { START_ROOM, STARTING_GOLD } from './characterStartDefaults.js'
 import { applyRaceModifiers } from './raceModifiers.js'
 import type { SessionCookieVerifier } from './sessionCookieVerifier.js'
@@ -39,6 +46,9 @@ const STARTING_LEVEL = 1
 export class FirebaseSessionAuthAdapter implements SessionAuthPort {
   // 최초 validate에서 upsert를 이미 수행한 accountId 집합(중복 write 방지용 dedup 캐시).
   private readonly upsertedAccounts = new Set<string>()
+
+  // 계정별 생성의 차례. 서버가 프로세스 하나라 어댑터 안의 순서로 충분하다.
+  private readonly creations = createKeyedSerial()
 
   constructor(
     private readonly verifier: SessionCookieVerifier,
@@ -82,6 +92,10 @@ export class FirebaseSessionAuthAdapter implements SessionAuthPort {
     return docs.map((doc) => this.toSummary(doc))
   }
 
+  isCharacterNameTaken(name: string): Promise<boolean> {
+    return this.characters.isNameTaken(name)
+  }
+
   async createCharacter(accountId: string, dto: CreateCharacterInput): Promise<CharacterSummary> {
     // 종족 보정을 포인트바이 raw 스탯에 적용한 값을 저장한다(종족 수학은 server E5 코드 담당, 재클램프 없음).
     const doc: Character = {
@@ -105,14 +119,25 @@ export class FirebaseSessionAuthAdapter implements SessionAuthPort {
       schemaVersion: CHARACTER_SCHEMA_VERSION,
       accountId,
       status: 'active',
-      // gender·weapon은 생성 인터뷰가 고른 선택 스칼라. alignment는 v6에서 required로 올라갔다
-      // (alignment가 없는 문서의 sentinel 0 시딩은 backfillCharacterV6 담당) — 여기서 `?? undefined` 같은
-      // 선택 필드 관용을 도입하면 insert 경로의 characterSchema.parse가 throw한다.
+      // gender·weapon은 생성 인터뷰가 고른 선택 스칼라. 선악 생성 선택은 PCHAOS 동의(command1.c:302-316,
+      // 악 F_SET·선 F_CLR)이고 성향 스칼라는 원본처럼 0에서 출발한다(command1.c:217). 선(1)도 chaos 키를
+      // false로 명시한다. 신규 문서 생성이라 기존 Character가 없어 setChaos 대신 문서 리터럴에 싣는다.
       gender: dto.gender,
       weapon: dto.weapon,
-      alignment: dto.alignment,
+      alignment: 0,
+      chaos: dto.alignment === 2,
     }
-    await this.characters.insert(doc)
+    try {
+      // 수를 세고 넣기까지가 한 구간이다. 그 사이에 같은 계정의 다른 생성이 끼면 상한을 넘는다.
+      await this.creations.run(accountId, async () => {
+        const count = await this.characters.countByAccount(accountId)
+        if (count >= MAX_CHARACTERS_PER_ACCOUNT) throw new CharacterLimitError(accountId)
+        await this.characters.insert(doc)
+      })
+    } catch (error) {
+      if (error instanceof DuplicateCharacterNameError) throw new CharacterNameTakenError(dto.name)
+      throw error
+    }
     return this.toSummary(doc)
   }
 

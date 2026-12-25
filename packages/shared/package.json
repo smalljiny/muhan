@@ -13,6 +13,14 @@
     "./protocol": {
       "types": "./dist/protocol/index.d.ts",
       "default": "./dist/protocol/index.js"
+    },
+    "./naming": {
+      "types": "./dist/naming/index.d.ts",
+      "default": "./dist/naming/index.js"
+    },
+    "./progression": {
+      "types": "./dist/progression/index.d.ts",
+      "default": "./dist/progression/index.js"
     }
   },
   "scripts": {

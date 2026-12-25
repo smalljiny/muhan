@@ -3,11 +3,13 @@
  * convertWorld.js — 전체 월드(rooms + objmon 템플릿)를 JSON으로 변환.
  *   node convertWorld.js <muhanRoot> <outDir> [--pretty]
  * 산출: <outDir>/rooms/r#####.json, <outDir>/objects.json, <outDir>/creatures.json
+ * creatures.json 템플릿 엔트리는 마지막 키로 소지 슬롯 carry(short 10칸, 빈칸 0 포함)를 싣는다.
+ * 방 파일 몬스터도 carry를 싣는다(readCreature 필드 뒤·inventory 앞, 몬스터 상점 판매 목록).
  */
 const fs = require('fs');
 const path = require('path');
 const { parseRoom } = require('./parseRoom.js');
-const { readObject, readCreature, SZ } = require('./templates.js');
+const { readObject, readCreature, readCarry, SZ } = require('./templates.js');
 
 function convert(root, outDir, pretty) {
   const ind = pretty ? 2 : 0;
@@ -54,7 +56,7 @@ function convert(root, outDir, pretty) {
     const n = Math.floor(buf.length / (m[1] === 'o' ? SZ.object : SZ.creature));
     for (let i = 0; i < n; i++) {
       if (m[1] === 'o') { const o = readObject(buf, i * SZ.object); if (o.name) objs.push({ id: base + i, ...o }); }
-      else { const c = readCreature(buf, i * SZ.creature); if (c.name) crts.push({ id: base + i, ...c }); }
+      else { const c = readCreature(buf, i * SZ.creature); if (c.name) crts.push({ id: base + i, ...c, carry: readCarry(buf, i * SZ.creature) }); }
     }
   }
   const objJson = JSON.stringify(objs, null, ind);

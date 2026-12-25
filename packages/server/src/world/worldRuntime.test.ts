@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
-import type { PermMonSlot, RoomNode } from 'shared'
+import type { ExitEdge, PermMonSlot, RoomNode } from 'shared'
+import { hasFlag, openexit, setFlag, XCLOSD, XCLOSS } from './door.js'
+import { DEFAULT_EXIT_INTERVAL_SEC } from './worldGraph.js'
 import { createWorldRuntime } from './worldRuntime.js'
 import { buildSpawnTemplateIndex, type SpawnTemplate } from './spawn.js'
 import type { InvasionEvent } from './invasion.js'
@@ -8,7 +10,15 @@ import { FakeClock } from '../util/clock.testutil.js'
 import { F_ISSET, MPERMT, MSCAVE } from './hexFlags.js'
 import { alwaysFireRng } from './autonomic.js'
 import { flagsHex, makeCreature, makeItem } from './roomFixtures.testutil.js'
-import { tryMove, noopOnRoomEntered, noopOnRoomLeft, type TryMoveDeps, type MoveActor } from './tryMove.js'
+import {
+  tryMove,
+  noopOnRoomEntered,
+  noopOnRoomLeft,
+  noopApplyFall,
+  noopReleaseStealth,
+  type TryMoveDeps,
+} from './tryMove.js'
+import type { MoveActor } from './moveTypes.js'
 
 // ── 픽스처 ────────────────────────────────────────────────────────────────────
 
@@ -30,7 +40,9 @@ function makeRoom(over: Partial<RoomNode> = {}): RoomNode {
   }
 }
 
-function template(over: Partial<SpawnTemplate & { id: number }> = {}): SpawnTemplate & { id: number } {
+function template(
+  over: Partial<SpawnTemplate & { id: number }> = {},
+): SpawnTemplate & { id: number } {
   return {
     id: 123,
     name: '고정몹',
@@ -75,8 +87,22 @@ const minInvasionRng = (min: number): number => min
 describe('createWorldRuntime — 슬롯 빌드', () => {
   it('creatureTick·randomSpawn·이벤트당 invasion 슬롯을 빌드한다', () => {
     const events: InvasionEvent[] = [
-      { id: 'e1', periodSec: 4000, roomRange: { min: 8000, max: 8300 }, mobRange: { min: 732, max: 755 }, count: 3, broadcast: '침공1' },
-      { id: 'e2', periodSec: 5000, roomRange: { min: 3601, max: 3630 }, mobRange: { min: 265, max: 299 }, count: 2, broadcast: '침공2' },
+      {
+        id: 'e1',
+        periodSec: 4000,
+        roomRange: { min: 8000, max: 8300 },
+        mobRange: { min: 732, max: 755 },
+        count: 3,
+        broadcast: '침공1',
+      },
+      {
+        id: 'e2',
+        periodSec: 5000,
+        roomRange: { min: 3601, max: 3630 },
+        mobRange: { min: 265, max: 299 },
+        count: 2,
+        broadcast: '침공2',
+      },
     ]
     const runtime = createWorldRuntime(graphOf(makeRoom()), {
       now: () => 0,
@@ -95,7 +121,14 @@ describe('createWorldRuntime — 슬롯 빌드', () => {
 
   it('invasionRng 미주입(E4-2 기본)이면 invasion 슬롯을 register 대상에서 제외한다', () => {
     const events: InvasionEvent[] = [
-      { id: 'e1', periodSec: 4000, roomRange: { min: 8000, max: 8300 }, mobRange: { min: 732, max: 755 }, count: 3, broadcast: '침공1' },
+      {
+        id: 'e1',
+        periodSec: 4000,
+        roomRange: { min: 8000, max: 8300 },
+        mobRange: { min: 732, max: 755 },
+        count: 3,
+        broadcast: '침공1',
+      },
     ]
     const runtime = createWorldRuntime(graphOf(makeRoom()), {
       now: () => 0,
@@ -109,7 +142,10 @@ describe('createWorldRuntime — 슬롯 빌드', () => {
 
   it('templates·events 미주입 시 data/world에서 로드하고, invasionRng 주입 시 invasion 슬롯이 붙는다', () => {
     // 실 creatures.json·events.json을 로드하는 fallback 경로. invasionRng 주입 시 이벤트 수만큼 invasion.
-    const runtime = createWorldRuntime(graphOf(makeRoom()), { now: () => 0, invasionRng: minInvasionRng })
+    const runtime = createWorldRuntime(graphOf(makeRoom()), {
+      now: () => 0,
+      invasionRng: minInvasionRng,
+    })
     const names = runtime.slots.map((s) => s.name)
     expect(names[0]).toBe('creatureTick')
     expect(names[1]).toBe('randomSpawn')
@@ -134,7 +170,14 @@ describe('createWorldRuntime — 슬롯 빌드', () => {
     const room = makeRoom({ roomId: 8000 })
     const broadcast = vi.fn()
     const events: InvasionEvent[] = [
-      { id: 'e1', periodSec: 1, roomRange: { min: 8000, max: 8000 }, mobRange: { min: 123, max: 123 }, count: 1, broadcast: '침공!' },
+      {
+        id: 'e1',
+        periodSec: 1,
+        roomRange: { min: 8000, max: 8000 },
+        mobRange: { min: 123, max: 123 },
+        count: 1,
+        broadcast: '침공!',
+      },
     ]
     const runtime = createWorldRuntime(graphOf(room), {
       now: () => 0,
@@ -212,6 +255,71 @@ describe('createWorldRuntime — onRoomEntered 훅', () => {
   })
 })
 
+// ── onRoomEntered 출구 재설정 (check_exits, room.c:20-50·:469) ─────────────────
+
+function closableExit(ltime: number): ExitEdge {
+  const flags = [0, 0, 0, 0]
+  setFlag(flags, XCLOSS)
+  return { name: '문', targetRoomId: 1, flags, key: 0, ltime, interval: DEFAULT_EXIT_INTERVAL_SEC }
+}
+
+describe('createWorldRuntime — onRoomEntered 출구 재설정', () => {
+  it('입장하면 그 방의 만료된 출구가 다시 닫힌다', () => {
+    const exit = closableExit(0)
+    openexit(exit, 10) // 10초에 열림 → ltime 10
+    const room = makeRoom({ occupants: new Set(['p1']), exits: [exit] })
+    const runtime = createWorldRuntime(graphOf(room), {
+      now: () => 11,
+      templates: templates(),
+      events: noEvents,
+    })
+    runtime.onRoomEntered(room, { characterId: 'p1', currentRoomId: 50 })
+    expect(hasFlag(exit.flags, XCLOSD)).toBe(true)
+  })
+
+  it('열린 직후 같은 초에 입장하면 문은 열린 채다', () => {
+    const exit = closableExit(0)
+    openexit(exit, 10)
+    const room = makeRoom({ occupants: new Set(['p1']), exits: [exit] })
+    const runtime = createWorldRuntime(graphOf(room), {
+      now: () => 10, // ltime(10) + interval(0) < 10 거짓 → 미만료(OQ2)
+      templates: templates(),
+      events: noEvents,
+    })
+    runtime.onRoomEntered(room, { characterId: 'p1', currentRoomId: 50 })
+    expect(hasFlag(exit.flags, XCLOSD)).toBe(false)
+  })
+
+  it('다른 방의 출구는 입장으로 바뀌지 않는다', () => {
+    const otherExit = closableExit(0)
+    openexit(otherExit, 10)
+    const entered = makeRoom({ roomId: 50, occupants: new Set(['p1']), exits: [closableExit(0)] })
+    const other = makeRoom({ roomId: 60, exits: [otherExit] })
+    const runtime = createWorldRuntime(graphOf(entered, other), {
+      now: () => 100,
+      templates: templates(),
+      events: noEvents,
+    })
+    runtime.onRoomEntered(entered, { characterId: 'p1', currentRoomId: 50 })
+    expect(hasFlag(otherExit.flags, XCLOSD)).toBe(false)
+    expect(hasFlag(entered.exits[0]?.flags ?? [], XCLOSD)).toBe(true)
+  })
+
+  it('빈 방 입장 훅에서도 출구를 평가한다(활성화 no-op과 무관)', () => {
+    // 오라클 add_ply_rom은 점유와 무관하게 check_exits를 부른다. 훅은 점유자 추가 뒤에 불리므로
+    // 실경로에서 빈 방이 오지는 않지만, 재설정이 활성화 성공에 묶이지 않음을 고정한다.
+    const exit = closableExit(0)
+    const room = makeRoom({ exits: [exit] })
+    const runtime = createWorldRuntime(graphOf(room), {
+      now: () => 5,
+      templates: templates(),
+      events: noEvents,
+    })
+    runtime.onRoomEntered(room, { characterId: 'p1', currentRoomId: 50 })
+    expect(hasFlag(exit.flags, XCLOSD)).toBe(true)
+  })
+})
+
 // ── onRoomLeft 대칭 seam via tryMove (T6.3) ────────────────────────────────────
 
 describe('createWorldRuntime — onRoomLeft를 tryMove leave 경로로 실행', () => {
@@ -219,7 +327,9 @@ describe('createWorldRuntime — onRoomLeft를 tryMove leave 경로로 실행', 
     const roomA = makeRoom({
       roomId: 100,
       occupants: new Set(['me']),
-      exits: [{ name: '동', targetRoomId: 200, flags: [0, 0, 0, 0], key: 0, ltime: 0, interval: 60 }],
+      exits: [
+        { name: '동', targetRoomId: 200, flags: [0, 0, 0, 0], key: 0, ltime: 0, interval: 60 },
+      ],
     })
     const roomB = makeRoom({ roomId: 200 })
     const graph = graphOf(roomA, roomB)
@@ -241,19 +351,38 @@ describe('createWorldRuntime — onRoomLeft를 tryMove leave 경로로 실행', 
       broadcastJoin: () => undefined,
       onRoomEntered: runtime.onRoomEntered,
       onRoomLeft: runtime.onRoomLeft,
-      rng: (exits) => exits[0],
+      stealthRng: () => 1,
+      releaseStealth: noopReleaseStealth,
+      climbRng: () => 100,
+      applyFall: noopApplyFall,
     }
-    const result = tryMove(deps, { characterId: 'me', currentRoomId: 100 }, '동', 'directional')
+    // 게이트가 읽는 level·class·flags·gender·carriedWeight는 중립 값(level 10·FIGHTER·플래그 없음·dex 10·남성·소지 무게 0)이다.
+    const mover = {
+      characterId: 'me',
+      currentRoomId: 100,
+      level: 10,
+      class: 4,
+      flags: '0'.repeat(16),
+      dexterity: 10,
+      gender: 1,
+      carriedWeight: 0,
+      familyId: 0,
+      houseId: 0,
+      isInvitedTo: () => false,
+      hpCurrent: 50,
+      fallResistance: () => 0,
+    }
+    const result = tryMove(deps, mover, '동', 'directional')
     expect(result.ok).toBe(true)
     expect(runtime.activeSet.isActive(100)).toBe(false) // 빈 A 비활성화
     expect(runtime.activeSet.isActive(200)).toBe(true) // B 활성화
   })
 })
 
-// ── boot 통합: gameTime·checkExits와 공존 + now 도메인 커플링 (T6.1·회귀) ─────────
+// ── boot 통합: gameTime과 공존 + now 도메인 커플링 (T6.1·회귀) ─────────
 
 describe('createWorldRuntime — boot 통합(기존 슬롯 회귀 + creatureTick 실행)', () => {
-  it('runtime 슬롯이 gameTime·checkExits와 한 클록에 공존하고 creatureTick이 활성 방을 처리한다', async () => {
+  it('runtime 슬롯이 gameTime과 한 클록에 공존하고 creatureTick이 활성 방을 처리한다', async () => {
     const { createGameTime } = await import('./gameTime.js')
     const room = makeRoom({ roomId: 70, occupants: new Set(['p1']) })
     // 도래(nextActionAt 미설정) 몬스터 1마리 — creatureTick이 처리하면 nextActionAt이 세팅된다.
@@ -422,7 +551,14 @@ describe('createWorldRuntime — 확률 seam 배선', () => {
     // 오라클 update_monster/_two(update.c:755·784)는 load_crt 후 바로 add_crt_rom — 금화를 랜덤화하지 않는다.
     const room = makeRoom({ roomId: 8000 })
     const events: InvasionEvent[] = [
-      { id: 'e1', periodSec: 1, roomRange: { min: 8000, max: 8000 }, mobRange: { min: 123, max: 123 }, count: 1, broadcast: '침공!' },
+      {
+        id: 'e1',
+        periodSec: 1,
+        roomRange: { min: 8000, max: 8000 },
+        mobRange: { min: 123, max: 123 },
+        count: 1,
+        broadcast: '침공!',
+      },
     ]
     const runtime = createWorldRuntime(graphOf(room), {
       now: () => 0,

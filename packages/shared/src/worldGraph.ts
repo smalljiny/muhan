@@ -10,11 +10,13 @@
  *     타이머·enemies·inventory), `ExitEdge.flags`+`ExitEdge.ltime`(문 개폐/재잠금 상태 머신 — 오라클 a4 §111
  *     `check_exits`가 ltime+interval로 재잠금), `RoomNode.permMon[].ltime`(perm 리스폰 타이머 —
  *     exit ltime과 동형, 입장 lazy 리스폰·사망 시 now로 세팅. Story 4·5).
+ *     `CreatureInstance.gold`(줘 금화 가산 — 같은 객체 in-place, 비영속, 처치 드롭으로 돌아온다. #343 D10).
  *   - immutable: 정적 필드 전부(전투 스탯 + `CreatureInstance`의 마법 읽기 필드
  *     realm·spells·class·intelligence·piety는 콘텐츠 불변 — 성장·학습 write 경로 없음, #85 보류) +
  *     `RoomNode.flags`(64비트 raw 방 flags는 콘텐츠로 불변) +
  *     `RoomNode.random`/`RoomNode.traffic`(스폰 정의 콘텐츠, 불변).
  *   방 flags와 exit flags를 혼동하지 않는다 — 전자는 불변, 후자는 문 상태로 가변이다.
+ *   `RoomNode.track`(방 흔적)은 라이브 가변·비영속이다 — 이동·가·도망이 출발 방에 나간 출구 이름을 쓴다.
  */
 
 /**
@@ -73,6 +75,12 @@ export type ObjectProperties = {
   special: number
   questnum: number
   flags: string
+  /**
+   * 사용 문구(원본 `use_output[80]`, 오프셋 220). 열쇠는 풀기 성공 때 이 문구를 보이고, 비어 있으면
+   * "## 찰칵 ##"을 보인다. 공백 한 칸(`" "`)도 오라클 `use_output[0]` 판정처럼 비어 있지 않은 문구다
+   * (변환기가 trim하지 않는다).
+   */
+  use_output: string
 }
 
 /**
@@ -94,7 +102,8 @@ export type ItemInstance = { instanceId: string } & ObjectProperties & { contain
  *
  * 라이브 가변 필드(hpcur·mpcur·`nextActionAt`·`lastRegenAt`·enemies)는 tick/전투가 in-place
  * 변경한다(occupants 선례, immutability 규칙 승인 예외). `flags`는 creatures.json과 동일한
- * hex string 표현을 유지한다(콘텐츠, 불변). `enemies`는 적 characterId/instanceId seam으로
+ * hex string 표현을 유지한다(콘텐츠, 불변). 예외로 플레이어 디버프 시전(#230 `applyDebuffToCreature`)과
+ * autonomic 만료 처리는 `F_SET`·`F_CLR`이 만든 새 문자열을 다시 대입한다. `enemies`는 적 characterId/instanceId seam으로
  * 부팅 시 빈 배열이며 E6 전투가 채운다.
  */
 export type CreatureInstance = {
@@ -150,7 +159,8 @@ export type CreatureInstance = {
    * blast-radius 회피). 소스 JSON은 항상 두 키를 보유하므로 인스턴스 생성이 실값을 채운다(experience/alignment는
    * 부호 있는 정수 가능 — alignment는 선/악 축이라 음수 유효).
    *
-   *   - `experience`: 몬스터 처치 시 분배할 경험치(기준 값, read-only).
+   *   - `experience`: 몬스터 처치 시 분배할 경험치. 인스턴스 생성 시 기준 값을 옮기고, 플레이어 백치술
+   *     시전이 깎는다(server `applyDebuffToCreature`, #230).
    *   - `alignment`: 성향 값(선/악 축). 처치 시 플레이어 alignment 변동 판정 입력.
    */
   experience?: number
@@ -170,12 +180,46 @@ export type CreatureInstance = {
    * 접두로 검사하므로 `keys` 미보유 후보도 `name` 단독으로 매칭된다.
    */
   keys?: string[]
+  /**
+   * 판매 목록(콘텐츠, 불변) — 원본 `short carry[10]`(port `templates.js` CRT 오프셋 438). 원소는 아이템
+   * 템플릿 번호(objnum)이고 0은 빈칸이다. 몬스터 상점(MPURIT) 선택·구입이 판매 항목으로 읽는다.
+   * 템플릿 스폰과 방에 박힌 몬스터 모두 인스턴스 생성 시점에 소스 값을 새 배열로 옮긴다(소스에 없으면 `[]`).
+   * 템플릿 스폰의 소지품 굴림(`inventory`)과는 별개로, 굴림 뒤에도 값은 그대로다.
+   *
+   * **선택 필드**로 둔다(required 금지) — `CreatureInstance` 인라인 리터럴을 다수 테스트 픽스처가
+   * 흩어서 구성하므로 required면 전 리터럴 컴파일이 깨진다(`keys`·`experience` 선례, monster-shop-purchase P1).
+   * 라이브 값은 팩토리가 항상 채우므로 소비자는 `creature.carry ?? []`로 읽는다.
+   */
+  carry?: readonly number[]
+  /**
+   * 묘사(콘텐츠, 불변) — 원본 `char description[80]`. `봐 <몬스터>`(command2.c:34-273 `look`)가
+   * 몬스터를 볼 때 그대로 보여 준다. 템플릿 스폰(creatures.json)과 방에 박힌 몬스터(rooms.json
+   * `monsters[]`) 모두 인스턴스 생성 시점에 소스 값을 옮긴다 — embedded 몬스터는 `templateId=null`이라
+   * 재조회가 불가능하기 때문이다(소스에 없으면 `''`).
+   *
+   * **선택 필드**로 둔다(required 금지) — `CreatureInstance` 인라인 리터럴을 다수 테스트 픽스처가
+   * 흩어서 구성하므로 required면 전 리터럴 컴파일이 깨진다(`keys`·`carry` 선례, info-look-target D5).
+   * 라이브 값은 팩토리가 항상 채우므로 소비자는 `creature.description ?? ''`로 읽는다.
+   */
+  description?: string
+  /**
+   * 기본 대화 문구(콘텐츠, 불변) — 원본 `char talk[80]`(mstruct.h:167). `대화 <몬스터>`(command8.c:826-841)가 보여 준다.
+   * 생성 시점에 소스 값을 옮긴다(소스에 없으면 `''`). `description`과 같은 이유로 **선택 필드**이며(D15),
+   * 소비자는 `creature.talk ?? ''`로 읽는다.
+   */
+  talk?: string
+  /**
+   * 처치 임무 번호(콘텐츠, 불변) — 원본 `char questnum`(mstruct.h:200). 0은 임무 없음이다.
+   * 생성 시점에 소스 값을 옮긴다(소스에 없으면 0). `talk`과 같은 이유로 **선택 필드**이며,
+   * 소비자는 `creature.questnum ?? 0`으로 읽는다.
+   */
+  questnum?: number
   flags: string
   enemies: string[]
   /**
-   * 몬스터가 보유한 아이템(라이브 가변). 부팅 시 빈 배열이며 scavenge(A9 §3.3)가 바닥 아이템을
-   * 여기로 옮긴다. Story 5 사망 시 바닥 드롭의 출처가 된다. embedded 몬스터의 초기 인벤토리
-   * 인스턴스 생성은 별도(아이템 에픽) 담당이라 여기선 scavenge 회수분만 담는다.
+   * 몬스터가 보유한 아이템(라이브 가변). 사망 시 바닥 드롭의 출처가 된다.
+   * 방에 박힌 몬스터는 방 파일에 저장된 소지품으로, 템플릿 스폰(perm·random·소환)은 `carry` 굴림
+   * 결과로 시작한다(침공은 빈손). 그 뒤 scavenge(A9 §3.3)가 바닥 아이템을 여기로 옮겨 더한다.
    */
   inventory: ItemInstance[]
   /** 다음 autonomic/전투 행동 도래 실초 시각. Story 3 next-action 큐가 세팅. */
@@ -238,6 +282,28 @@ export type RoomNode = {
   permMon: PermMonSlot[]
   random: number[]
   traffic: number
+  /**
+   * 방 레벨 하한 — 원본 `room.lolevel`(port `parseRoom.js` 오프셋 96, int8). 0은 제한 없음. 이동 게이트(15)와
+   * 도망 도착 판정이 읽는다. 로더는 항상 채운다 — 선택 필드인 것은 리터럴 픽스처 호환을 위해서다. 불변 콘텐츠다.
+   */
+  lolevel?: number
+  /** 방 레벨 상한 — 원본 `room.hilevel`(오프셋 97, int8). 0은 제한 없음. 그 외는 `lolevel`과 같다. */
+  hilevel?: number
+  /**
+   * 방 special 번호 — 원본 `room.special`. 패거리 전용(RONFML)·결혼(RONMAR) 이동 게이트가 패거리 번호·집 번호와
+   * 대조한다. 로더는 항상 채우지만 리터럴 픽스처 호환을 위해 선택 필드이며, 소비자는 `?? 0`으로 읽는다. 불변 콘텐츠다.
+   */
+  special?: number
+  /**
+   * 방 함정 번호 — 원본 `room.trap`(rooms.json `trap`). 0은 함정 없음. 경계 상태가 도착 때 풀리는지(0·1~7) 판정에 쓴다.
+   * 로더는 항상 채운다 — 선택 필드인 것은 리터럴 픽스처 호환을 위해서다(`lolevel` 선례). 불변 콘텐츠다.
+   */
+  trap?: number
+  /**
+   * 방 흔적 — 원본 `room.track`(rooms.json `track`). 이동·가·도망이 출발 방에 나간 출구 이름을 덮어쓴다(RPTRAK 방 제외).
+   * 라이브 가변·비영속. 로더는 항상 채우고, 선택 필드인 것은 리터럴 픽스처 호환 때문이다. 소비자는 `room.track ?? ''`로 읽는다.
+   */
+  track?: string
 }
 
 /**

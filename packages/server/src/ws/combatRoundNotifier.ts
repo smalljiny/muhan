@@ -2,17 +2,23 @@ import type { RoomNode, ServerEvent } from 'shared'
 import { applyVitals } from '../combat/applyVitals.js'
 import type { CombatRegistry } from '../combat/combatRegistry.js'
 import type { CombatRoundReport } from '../combat/index.js'
-import type { EntryLogger } from '../world/liveCharacterEntry.js'
+import type { FamilyWar } from '../family/familyWar.js'
+import type { KillQuestResult } from '../quest/killQuest.js'
+import type { EntryLogger } from '../world/entryLogger.js'
 import type { LiveCharacter, LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
-import type { ResolveCharacterName } from '../world/roomTargetResolvers.js'
-import { projectRoomView } from '../world/roomView.js'
+import { createRoomViewProjector, type RoomViewSources } from '../world/roomView.js'
 import { characterStatsEvent } from './characterStatsEvent.js'
 import { computeRoundAudience, projectCombatRound } from './combatRoundProjection.js'
+import { sendDeathInventory, sendDeathRoomView } from './deathDropNotice.js'
+import { settleWarDefeat } from './familyWarDeath.js'
+import { killQuestEventsFor } from './killQuestEvents.js'
 import { sendRevivalNotice } from './revivalNotice.js'
 import { safeLogError, type SafeLogError } from './isolate.js'
+import { broadcastToObservers } from './observerBroadcast.js'
 import type { PresenceBroadcaster } from './presenceBroadcaster.js'
 import type { SendToRoom } from './roomBroadcast.js'
+import { sendDeathNotice } from './worldNotice.js'
 
 /**
  * 라운드 통지기 (스펙 §3.4) — combatTick의 `onRoundResolved` 보고서 하나를 받아 되쓰기와 전송을 한다.
@@ -25,12 +31,22 @@ import type { SendToRoom } from './roomBroadcast.js'
  *      스펙 §3.4 순서. 두 단계 모두 최신 엔트리를 재조회하므로 서로 덮어쓰지 않는다. 앞에 두면 되쓰기의
  *      마킹이 상태를 포함한 최종 스냅샷이 된다.
  *   1. 생존한 상태 변경자 되쓰기(전송 없음)
+ *   1'. 경험치 흡수가 발동했으면 싸운 방에서 표적을 뺀 점유자에게 `combat:drainObserved`(원본이 피해보다 먼저 알린다)
  *   2. 라운드 수신자 각자에게 수신자별 투영 `combat:round`
- *   3. 상태 변경자 ∪ 경험치 수령자에게 `character:stats` 1건씩(최신 라이브 문서에서 변환)
+ *   3. 상태 변경자 ∪ 흡수로 경험치를 잃은 표적 ∪ 경험치 수령자에게 `character:stats` 1건씩(최신 라이브 문서에서 변환).
+ *      처치 임무를 받은 사람에게는 그 바로 뒤에 임무 이벤트를 보낸다. 수집기 범위가 몬스터마다 열려 처치마다 한
+ *      번이고, 꺼내면 비워지는 것은 추가 방어다. 스탯과 따로 격리해, 스탯 전송이 던져도 보낸다.
  *   4. 몬스터가 죽었으면 그 방 점유자 전원에게 그 방의 `world:room`(사망 seam이 이미 몬스터를 뺐다).
+ *      수신자마다 그 관찰자 기준으로 숨은 점유자를 뺀 뷰다(#247).
  *      수신자는 `sendToRoom` 호출 시점의 점유자 스냅샷이다 — 라운드 비참여 점유자도 받는다(#186).
- *   5. 사망자마다: 출발 방(`report.room`) ≠ 부활 방(라이브 문서 `currentRoom`)이면 출발 방 `exited` →
+ *   5. 사망자마다: 대련장(RSUVIV)이 아니면 라이브 접속자 전원에게 사망 공지(처치자 = 보고서 몬스터, D14) →
+ *      전쟁 중인 두목이면 대련장에서도 종전과 패전 공지(`ws/familyWarDeath.ts`) → 출발 방(`report.room`) ≠ 부활 방(라이브 문서 `currentRoom`)이면 출발 방 `exited` →
  *      부활 방 `entered` presence → 본인에게 부활 방 `world:room`. 같은 방이면 본인 `world:room`만.
+ *      이어서 본인에게 최신 라이브 소지품으로 `inventory:snapshot{reason:'death'}` → 사망한 방(출발 방) 점유자 중
+ *      사망자를 뺀 전원에게 그 방의 관찰자별 `world:room`(#226 — 장비 낙하 바닥 변화, `ws/deathDropNotice.ts`).
+ *      출발 방 = 부활 방이어도 다른 점유자는 받는다(`docs/specs/combat.md` 라운드 통지기 5단계). 세 전송(이동 알림·스냅샷·방 뷰)은 각각 격리한다.
+ *      사망자 라이브 엔트리가 없으면 이동 알림·스냅샷만 건너뛰고 방 뷰는 보낸다(방 노드만으로 투영한다).
+ *      몬스터도 같은 라운드에 죽으면 4단계와 같은 방 뷰가 두 번 갈 수 있다 — 스냅샷 이벤트라 무해하다.
  * 집합 계산은 `combatRoundProjection`의 순수 함수가, presence 이벤트 생성·점유자 순회는 기존
  * presence 방송기가 맡는다(OQ1 — `exited`는 와이어에서 항상 `announce:false`).
  *
@@ -50,11 +66,12 @@ import type { SendToRoom } from './roomBroadcast.js'
  */
 
 /** 통지기 logger seam — presence 방송기와 같은 `EntryLogger['error']`(라이브 월드 묶음 logger와 호환). */
-export type CombatRoundNotifierLogger = Pick<EntryLogger, 'error'>
+type CombatRoundNotifierLogger = Pick<EntryLogger, 'error'>
 
-export interface CombatRoundNotifierDeps {
-  /** 라이브 캐릭터 단일 출처 — 되쓰기 직전·스탯 변환·이동 알림마다 최신 문서를 다시 읽는다. */
-  readonly liveRegistry: Pick<LiveCharacterRegistry, 'get' | 'register'>
+export interface CombatRoundNotifierDeps extends RoomViewSources {
+  /** 라이브 캐릭터 단일 출처 — 되쓰기·스탯 변환·이동 알림마다 다시 읽는다. `list`가 없으면 사망 공지 생략(OQ4). */
+  readonly liveRegistry: Pick<LiveCharacterRegistry, 'get' | 'register'> &
+    Partial<Pick<LiveCharacterRegistry, 'list'>>
   /** 라이브 전투상태 — 라운드 끝 hp·mp(상태 변경자 판정·되쓰기 값)의 출처. */
   readonly combatRegistry: Pick<CombatRegistry, 'get'>
   readonly markCharacterDirty: MarkCharacterDirty
@@ -62,16 +79,23 @@ export interface CombatRoundNotifierDeps {
   readonly sendToCharacter: (characterId: string, event: ServerEvent) => void
   /** 방 번호 → 라이브 방 노드(부활 방 해석). */
   readonly resolveRoomById: (roomId: number) => RoomNode | undefined
-  /** 방 뷰 점유자 이름 — 공격 핸들러와 **같은 인스턴스**(liveWorldWiring 불변식 #3). */
-  readonly resolveCharacterName: ResolveCharacterName
   /** 방 송신기 — presence 방송기에 준 것과 **같은 인스턴스**(4단계 방 뷰를 방 점유자 전원에게 보낸다). */
   readonly sendToRoom: SendToRoom
   /** 기존 presence 방송기(진입 코어·이동 seam과 같은 인스턴스). */
   readonly presence: PresenceBroadcaster
   /** 이번 tick 호출의 경험치 수령자(tick 범위 수집기의 `current`). */
   readonly awardedPlayerIds: () => ReadonlySet<string>
+  /** 아직 알리지 않은 처치 임무 결과를 꺼내고 비운다(tick 범위 수집기의 `takeQuests`). */
+  readonly takeKillQuests: () => readonly KillQuestResult[]
   /** 0단계 특수공격 상태 부여(`createStatusGrant`). 표적 단위로 격리해 호출한다. */
   readonly grantStatuses: (report: CombatRoundReport) => void
+  /** 패거리 전쟁 상태 — 두목이 죽으면 전쟁을 끝낸다. 없으면 전쟁이 없다. */
+  readonly familyWar?: Pick<FamilyWar, 'current' | 'change'>
+  /**
+   * 현재 절대 틱 — combatTick과 같은 묶음 시계. 라운드 1건당 1회 읽어 3단계 `character:stats`의 유효 최대치
+   * (활성 잠력격발 +100) 판정 시점으로 쓴다.
+   */
+  readonly now: () => number
   readonly logger: CombatRoundNotifierLogger
 }
 
@@ -81,6 +105,8 @@ interface RoundContext {
   readonly logError: SafeLogError
   /** 이번 라운드에서 "라이브 엔트리 없음"을 이미 남긴 id — 같은 원인을 단계마다 반복해 남기지 않는다. */
   readonly missingLogged: Set<string>
+  /** 라운드 처리 시점 틱(`deps.now()` 1회) — 수신자마다 같은 시점으로 스탯을 변환한다. */
+  readonly now: number
 }
 
 /** 수신자 단위 격리 — 한 사람의 실패가 나머지 수신자·단계를 끊지 않는다. */
@@ -117,34 +143,47 @@ function writeBack(ctx: RoundContext, characterId: string): void {
   deps.markCharacterDirty(characterId, character)
 }
 
+/**
+ * (1') 방의 다른 사람에게 흡수 사실만 알린다. 표적이 행위자 자리에 들어가 본인 제외·이름 해석·투명 필터·예외
+ * 격리를 관찰자 전송이 그대로 맡는다.
+ */
+function sendDrainObserved(ctx: RoundContext, report: CombatRoundReport): void {
+  const { instanceId, name: creatureName } = report.creature
+  broadcastToObservers(ctx.deps, report.room, report.targetId, {
+    observed: (targetName) =>
+      creatureName === ''
+        ? undefined
+        : {
+            type: 'combat:drainObserved',
+            creature: { instanceId, name: creatureName },
+            target: { characterId: report.targetId, name: targetName },
+          },
+    killed: false,
+    logFields: { creatureInstanceId: instanceId, characterId: report.targetId },
+  })
+}
+
 /** (3) 되쓰기 뒤 최신 문서에서 변환한다 — 사망자는 부활 후 값이 나간다. */
 function sendStats(ctx: RoundContext, characterId: string): void {
   const live = readLive(ctx, characterId, 'stats')
   if (live !== undefined) {
-    ctx.deps.sendToCharacter(characterId, characterStatsEvent(live.character))
+    ctx.deps.sendToCharacter(characterId, characterStatsEvent(live.character, ctx.now))
   }
-}
-
-function roomEvent(ctx: RoundContext, room: RoomNode): ServerEvent {
-  return { type: 'world:room', ...projectRoomView(room, ctx.deps.resolveCharacterName) }
 }
 
 /**
- * (4) 몬스터가 죽었으면 그 방 뷰를 방 점유자 전원에게 보낸다(exclude 없음). 뷰 생성 실패는 이 단계만
- * 건너뛴다 — 5단계 사망자 이동 알림이 반드시 실행돼야 한다. 수신자별 전송 실패 격리는 방 송신기가 맡는다.
+ * (4) 몬스터가 죽었으면 그 방 뷰를 방 점유자 전원에게 보낸다(exclude 없음). 뷰는 수신자별 빌더로 투영한다
+ * (#247). 수신자별 뷰 생성·전송 실패는 방 송신기가 그 수신자만 건너뛰며 남기고 던지지 않는다 — 5단계 사망자
+ * 이동 알림이 반드시 실행된다.
  */
 function sendRoomViews(ctx: RoundContext, room: RoomNode): void {
-  let view: ServerEvent
-  try {
-    view = roomEvent(ctx, room)
-  } catch (err) {
-    ctx.logError(
-      { err, roomId: room.roomId, step: 'room' },
-      '라운드 방 뷰 생성 실패 — 4단계를 건너뛴다',
-    )
-    return
-  }
-  ctx.deps.sendToRoom(room, view)
+  // 관찰자 `observerId` 기준 방 뷰 — 숨은(PHIDDN)·관찰자가 감지하지 못하는 투명(PINVIS) 점유자는 관찰자 본인이 아니면 빠진다. 투영기는 전송 1회에
+  // 하나라 점유자 은신 판정·이름을 관찰자끼리 재사용한다.
+  const project = createRoomViewProjector(room, ctx.deps)
+  ctx.deps.sendToRoom(room, (observerId): ServerEvent => ({
+    type: 'world:room',
+    ...project(observerId),
+  }))
 }
 
 /**
@@ -159,6 +198,9 @@ function revivalStep(ctx: RoundContext, characterId: string, from: RoomNode): vo
     {
       resolveRoomById: deps.resolveRoomById,
       resolveCharacterName: deps.resolveCharacterName,
+      resolveActorFlags: deps.resolveActorFlags,
+      resolveSightTraits: deps.resolveSightTraits,
+      currentHour: deps.currentHour,
       presence: deps.presence,
       sendToCharacter: deps.sendToCharacter,
       logError: ctx.logError,
@@ -167,6 +209,33 @@ function revivalStep(ctx: RoundContext, characterId: string, from: RoomNode): vo
     live.character,
     from,
   )
+}
+
+/** (5 앞) 사망 공지 — 사망자 이름은 다시 읽은 라이브 문서에서, 처치자는 보고서 몬스터다. */
+function deathNoticeStep(ctx: RoundContext, characterId: string, report: CombatRoundReport): void {
+  const live = readLive(ctx, characterId, 'death-notice')
+  if (live === undefined) return
+  sendDeathNotice(
+    { ...ctx.deps, logError: ctx.logError },
+    {
+      deadName: live.character.name,
+      room: report.room,
+      killer: { kind: 'creature', name: report.creature.name },
+    },
+  )
+}
+
+/** (5 앞) 전쟁 중인 두목이 죽었으면 전쟁을 끝내고 알린다. */
+function warDefeatStep(ctx: RoundContext, characterId: string): void {
+  const live = readLive(ctx, characterId, 'war-defeat')
+  if (live !== undefined) settleWarDefeat({ ...ctx.deps, logError: ctx.logError }, live.character)
+}
+
+/** (5') 사망자 본인 death 스냅샷 — 다시 읽은 최신 라이브 소지품. 엔트리가 없으면 dedupe 로그만 남긴다. */
+function deathInventoryStep(ctx: RoundContext, characterId: string): void {
+  const live = readLive(ctx, characterId, 'death-inventory')
+  if (live === undefined) return
+  sendDeathInventory(ctx.deps, characterId, live)
 }
 
 /** §3.4 0~5단계를 순서대로 실행한다. 단계 안에서는 수신자 단위로 격리한다. */
@@ -181,15 +250,25 @@ function notifyRound(ctx: RoundContext, report: CombatRoundReport): void {
   for (const id of audience.survivorsToWriteBack) {
     isolate(ctx, id, 'write-back', () => writeBack(ctx, id))
   }
+  if (report.expDrained !== null) sendDrainObserved(ctx, report)
   for (const id of audience.roundRecipients) {
     isolate(ctx, id, 'round', () => deps.sendToCharacter(id, projectCombatRound(report, id)))
   }
+  // 임무 결과를 받은 사람은 경험치 수령자이기도 해서 늘 스탯 수신자에 든다.
+  const quests = deps.takeKillQuests()
   for (const id of audience.statsRecipients) {
     isolate(ctx, id, 'stats', () => sendStats(ctx, id))
+    for (const event of killQuestEventsFor(quests, id)) {
+      isolate(ctx, id, 'quest', () => deps.sendToCharacter(id, event))
+    }
   }
   if (report.monsterDied) sendRoomViews(ctx, report.room)
   for (const id of report.playerDeaths) {
+    isolate(ctx, id, 'death-notice', () => deathNoticeStep(ctx, id, report))
+    isolate(ctx, id, 'war-defeat', () => warDefeatStep(ctx, id))
     isolate(ctx, id, 'revival', () => revivalStep(ctx, id, report.room))
+    isolate(ctx, id, 'death-inventory', () => deathInventoryStep(ctx, id))
+    isolate(ctx, id, 'death-room-view', () => sendDeathRoomView(deps, report.room, id))
   }
 }
 
@@ -200,7 +279,7 @@ export function createCombatRoundNotifier(
   const logError = safeLogError(deps.logger)
   return (report) => {
     try {
-      notifyRound({ deps, logError, missingLogged: new Set() }, report)
+      notifyRound({ deps, logError, missingLogged: new Set(), now: deps.now() }, report)
     } catch (err) {
       // 최후 방어선 — 집합 계산·수집분 조회 등 수신자 단위 격리 밖에서 난 예외.
       logError(

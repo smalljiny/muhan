@@ -1,0 +1,64 @@
+/* 긴 문구가 와도 게임 화면을 밀어내지 않게 높이를 묶는다. */
+.banner {
+  display: flex;
+  flex: none;
+  align-items: safe center;
+  gap: 16px;
+  max-height: 30dvh;
+  padding: 6px 16px;
+  overflow-y: auto;
+  border-bottom: 1px solid var(--color-danger);
+  background: var(--color-surface);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+/* 나란히 두면 좁은 화면에서 문구가 몇 글자 폭으로 줄어, 한 글처럼 이어 흘린다. */
+.guidance,
+.message {
+  display: inline;
+}
+
+.guidance {
+  color: var(--color-danger);
+}
+
+.message {
+  color: var(--color-text-heading);
+  white-space: pre-line;
+}
+
+.banner > button {
+  flex: none;
+}
+
+/* 화면 키보드가 올라오거나 눕힌 휴대폰이다. `닫기` 높이까지 낮추고, `닫기`는 스크롤해도 남긴다. */
+@media (max-width: 1080px) and (max-height: 600px) {
+  .banner {
+    max-height: calc(var(--size-button-height-mobile) + 1px);
+    padding-block: 0;
+  }
+
+  .banner > button {
+    position: sticky;
+    top: 0;
+  }
+
+  /* 배너가 넘친 것을 자르므로 초점선을 안쪽에 그린다. */
+  .banner > button:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+/* 글쓰기 칸이 열린 동안에는 머리글의 남는 자리와 체력 줄의 위 여백(8px)에 걸쳐 글 칸의 자리를 남긴다.
+   끊기면 칸이 닫히므로 `재연결` 버튼과는 겹치지 않는다. 더 낮으면 체력 줄이 없어 로그의 탭을 가린다. */
+@media (max-width: 1080px) and (min-height: 281px) and (max-height: 600px) {
+  .banner:has(+ * textarea) {
+    margin-block: -12px -8px;
+  }
+}

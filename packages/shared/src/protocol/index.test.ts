@@ -14,6 +14,39 @@ import {
   COMMAND_ID_MAX,
   CHAT_TEXT_MAX,
   COMMAND_TARGET_MAX,
+  pvpAttackedEventSchema,
+  pvpReceivedEventSchema,
+  pvpObservedEventSchema,
+  magicPvpReceivedEventSchema,
+  magicPvpObservedEventSchema,
+  magicDebuffReceivedEventSchema,
+  wireAttackSchema,
+  setOptionCommandSchema,
+  clearOptionCommandSchema,
+  characterOptionsEventSchema,
+  characterOptionClearedEventSchema,
+  quitCommandSchema,
+  saveCommandSchema,
+  sessionFarewellEventSchema,
+  characterSavedEventSchema,
+  characterOptionSetEventSchema,
+  chatMessageCommandSchema,
+  chatActionCommandSchema,
+  chatActedEventSchema,
+  chatSaidEventSchema,
+  chatGlobalCommandSchema,
+  chatTellCommandSchema,
+  chatReplyCommandSchema,
+  chatIgnoreCommandSchema,
+  chatYellEchoedEventSchema,
+  chatTellSentEventSchema,
+  chatToldEventSchema,
+  chatIgnoreListEventSchema,
+  chatIgnoreChangedEventSchema,
+  selfBuffCommandSchema,
+  selfBuffResultEventSchema,
+  selfBuffObservedEventSchema,
+  selfBuffExpiredEventSchema,
 } from '../index.js'
 
 describe('shared 루트 배럴 re-export', () => {
@@ -21,6 +54,32 @@ describe('shared 루트 배럴 re-export', () => {
     expect(clientCommandSchema).toBeDefined()
     expect(serverEventSchema).toBeDefined()
     expect(errorCodeSchema).toBeDefined()
+    expect(setOptionCommandSchema).toBeDefined()
+    expect(clearOptionCommandSchema).toBeDefined()
+    expect(characterOptionsEventSchema).toBeDefined()
+    expect(characterOptionClearedEventSchema).toBeDefined()
+    expect(quitCommandSchema).toBeDefined()
+    expect(saveCommandSchema).toBeDefined()
+    expect(sessionFarewellEventSchema).toBeDefined()
+    expect(characterSavedEventSchema).toBeDefined()
+    expect(characterOptionSetEventSchema).toBeDefined()
+    expect(chatMessageCommandSchema).toBeDefined()
+    expect(chatActionCommandSchema).toBeDefined()
+    expect(chatActedEventSchema).toBeDefined()
+    expect(chatSaidEventSchema).toBeDefined()
+    expect(chatGlobalCommandSchema).toBeDefined()
+    expect(chatTellCommandSchema).toBeDefined()
+    expect(chatReplyCommandSchema).toBeDefined()
+    expect(chatIgnoreCommandSchema).toBeDefined()
+    expect(chatYellEchoedEventSchema).toBeDefined()
+    expect(chatTellSentEventSchema).toBeDefined()
+    expect(chatToldEventSchema).toBeDefined()
+    expect(chatIgnoreListEventSchema).toBeDefined()
+    expect(chatIgnoreChangedEventSchema).toBeDefined()
+    expect(selfBuffCommandSchema).toBeDefined()
+    expect(selfBuffResultEventSchema).toBeDefined()
+    expect(selfBuffObservedEventSchema).toBeDefined()
+    expect(selfBuffExpiredEventSchema).toBeDefined()
     expect(freeTextPayloadSchema).toBeDefined()
     expect(noArgsPayloadSchema).toBeDefined()
     expect(targetOrdinalPayloadSchema).toBeDefined()
@@ -28,7 +87,14 @@ describe('shared 루트 배럴 re-export', () => {
     expect(characterSummarySchema).toBeDefined()
     expect(promptKindSchema).toBeDefined()
     expect(promptOptionSchema).toBeDefined()
-    expect(PROTOCOL_VERSION).toBe(18)
+    expect(pvpAttackedEventSchema).toBeDefined()
+    expect(pvpReceivedEventSchema).toBeDefined()
+    expect(pvpObservedEventSchema).toBeDefined()
+    expect(magicPvpReceivedEventSchema).toBeDefined()
+    expect(magicPvpObservedEventSchema).toBeDefined()
+    expect(magicDebuffReceivedEventSchema).toBeDefined()
+    expect(wireAttackSchema).toBeDefined()
+    expect(PROTOCOL_VERSION).toBe(89)
     expect(COMMAND_ID_MAX).toBe(64)
     expect(CHAT_TEXT_MAX).toBe(512)
     expect(COMMAND_TARGET_MAX).toBe(32)

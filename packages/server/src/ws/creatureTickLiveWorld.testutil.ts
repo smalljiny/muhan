@@ -4,6 +4,7 @@ import {
   serverEventSchema,
   type Character,
   type CreatureInstance,
+  type ObjectInstance,
   type RoomNode,
   type ServerEvent,
 } from 'shared'
@@ -15,6 +16,7 @@ import { createCombatTickBinding } from '../world/combatTickBinding.js'
 import { createCreatureRemovedBinding } from '../world/creatureRemovedBinding.js'
 import { createHealthPulseBinding } from '../world/healthPulseBinding.js'
 import { createRoomChangedBinding } from '../world/roomChangedBinding.js'
+import { createUpDmgExpiryBinding } from '../world/upDmgExpiryBinding.js'
 import { combatRngScript } from './scriptedCombatRng.testutil.js'
 import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import { createWorldRuntime, type WorldRuntime } from '../world/worldRuntime.js'
@@ -26,6 +28,7 @@ import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { makeCreature, makeRoom } from '../world/roomFixtures.testutil.js'
 import { F_SET } from '../world/hexFlags.js'
 import { DEFAULT_REVIVE_ROOM } from '../progression/death.js'
+import type { RoomHooks } from './isolatedRoomHooks.js'
 import {
   createLiveWorldWiring,
   type LiveWorldWiring,
@@ -42,7 +45,9 @@ import {
  * `bind`는 묶음 `bindCreatureRemoved`에 싣는다. 방 표시 변화 슬롯도 boot처럼 `createRoomChangedBinding()`을 1회
  * 만들어 `onRoomChanged`는 worldRuntime(creatureTick·randomSpawn)에, `bind`는 묶음 `bindRoomChanged`에 싣는다.
  * health-pulse도 boot처럼 `createHealthPulseBinding()`을 1회 만들어 묶음 `bindHealthPulse`에 `bind`를 싣고,
- * 그 슬롯(`slot.run`)을 `runHealthPulse()`로 노출한다.
+ * 그 슬롯(`slot.run`)을 `runHealthPulse()`로 노출한다. 잠력격발 만료 슬롯도 boot처럼
+ * `createUpDmgExpiryBinding()`을 1회 만들어 묶음 `bindUpDmgExpiry`에 `bind`를 싣고 `runUpDmgExpiry()`로 노출한다 —
+ * boot 순서(만료 → creatureTick, #249 D19)는 테스트가 두 메서드를 그 순서로 부르는 것으로 재현한다.
  * autonomic 확률 seam도 boot처럼 worldRuntime `autonomicRng`로 주입한다 — `HarnessOptions.autonomicRng`(미지정 시
  * creatureTick 기본 `neverFireRng`, scavenge·wander-out 없음)를 그대로 넘긴다.
  * 묶음의 `onRoomEntered`/`onRoomLeft`·`spawnTemplates`·`alloc`도 boot처럼 worldRuntime 산출물을 싣는다 —
@@ -145,6 +150,8 @@ export interface HarnessOptions {
   readonly reviveCreatures?: readonly CreatureInstance[]
   /** 전투 방 traffic(wander-out 확률 %, 기본 0 — 배회 소멸 없음). */
   readonly arenaTraffic?: number
+  /** 전투 방 flags(`RoomNode.flags`, 기본 makeRoom 빈 8바이트 — 예: `roomFlags(RSUVIV)`로 대련장). */
+  readonly arenaFlags?: readonly number[]
   /** worldRuntime `autonomicRng`(scavenge·wander-out 굴림 seam). 미지정 시 creatureTick 기본 `neverFireRng`. */
   readonly autonomicRng?: AutonomicRng
   /** 전투 방 random 배회 후보(`random[10]`, 기본 빈 배열 — random 스폰 없음). */
@@ -158,6 +165,17 @@ export interface HarnessOptions {
    * 실제 호출자 경유로 재현한다. `revive` 노드는 그대로 돌려주지만 어떤 리졸버도 찾지 못한다.
    */
   readonly omitReviveRoom?: boolean
+  /** 월드 그래프에 더 넣을 방(기본 없음). */
+  readonly extraRooms?: readonly RoomNode[]
+  /** 묶음에 싣는 방 훅을 바꿔 끼운다 — 실 훅을 받아 대신 실을 훅을 돌려준다(기본은 실 훅 그대로). */
+  readonly wrapRoomHooks?: (hooks: RoomHooks) => RoomHooks
+  /**
+   * 진입 소지품(캐릭터 id → 소유 문서). `characterRepo.hydrateInventory`가 그 배열의 복사본을 돌려주므로
+   * 진입(hydrate → place)이 이 착용품으로 전투상태를 조립한다. 미지정 캐릭터는 빈 소지품이다.
+   */
+  readonly inventories?: Readonly<Record<string, readonly ObjectInstance[]>>
+  /** 패거리 저장소. 미지정 시 묶음에 없다(전쟁 없음). */
+  readonly familyStore?: LiveWorldWiringBundle['familyStore']
   readonly seeds: readonly Character[]
 }
 
@@ -174,6 +192,10 @@ export interface LiveWorldHarness {
   readonly markDirty: ReturnType<
     typeof vi.fn<(collection: string, id: string, snapshot: unknown) => void>
   >
+  /** 저장 spy — 묶음 `markDirtyRelocating`(objects 툼스톤·내용물이 빠지는 컨테이너 문서). */
+  readonly markDirtyRelocating: ReturnType<
+    typeof vi.fn<(collection: string, id: string, snapshot: unknown) => void>
+  >
   /** 묶음 logger spy — 몬스터 단위 격리 로그를 단언한다. */
   readonly logger: {
     readonly warn: ReturnType<typeof vi.fn>
@@ -187,6 +209,8 @@ export interface LiveWorldHarness {
   runCreatureTick(): void
   /** health-pulse 슬롯을 현재 시각으로 1회 실행한다. */
   runHealthPulse(): void
+  /** 잠력격발 만료 슬롯을 현재 시각으로 1회 실행한다. boot에서는 크리처 tick보다 먼저 돈다(D19). */
+  runUpDmgExpiry(): void
   /** random 배회 스폰 슬롯을 현재 시각으로 1회 실행한다. */
   runRandomSpawn(): void
   /** 한 캐릭터가 받은 이벤트(전송 순서). */
@@ -218,6 +242,7 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
     creatures: [...(options.arenaCreatures ?? [])],
     traffic: options.arenaTraffic ?? 0,
     random: [...(options.arenaRandom ?? [])],
+    ...(options.arenaFlags === undefined ? {} : { flags: [...options.arenaFlags] }),
   })
   const revive = makeRoom({
     roomId: REVIVE,
@@ -232,6 +257,7 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
           [REVIVE, revive],
         ],
   )
+  for (const room of options.extraRooms ?? []) worldGraph.set(room.roomId, room)
   const seeds = new Map(options.seeds.map((c) => [c._id, c]))
 
   let clock = START_TICK
@@ -240,6 +266,7 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
   // boot와 같은 조립 순서 — 슬롯 1회 생성 → worldRuntime에 onCombatTick·onCreatureRemoved·onRoomChanged → 묶음에 bind.
   const combatTickBinding = createCombatTickBinding()
   const healthPulseBinding = createHealthPulseBinding()
+  const upDmgExpiryBinding = createUpDmgExpiryBinding()
   const creatureRemovedBinding = createCreatureRemovedBinding()
   const roomChangedBinding = createRoomChangedBinding()
   const worldRuntime = createWorldRuntime(worldGraph, {
@@ -255,29 +282,34 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
 
   const liveRegistry = createLiveCharacterRegistry()
   const markDirty = vi.fn<(collection: string, id: string, snapshot: unknown) => void>()
+  const markDirtyRelocating = vi.fn<(collection: string, id: string, snapshot: unknown) => void>()
   const send = vi.fn<(characterId: string, event: ServerEvent) => void>()
   const logger = { warn: vi.fn(), error: vi.fn() }
+  const roomHooks: RoomHooks = options.wrapRoomHooks?.(worldRuntime) ?? worldRuntime
   const bundle: LiveWorldWiringBundle = {
     worldGraph,
     liveRegistry,
     characterRepo: {
       findById: (id) => Promise.resolve(seeds.get(id) ?? null),
-      hydrateInventory: () => Promise.resolve([]),
+      hydrateInventory: (id) => Promise.resolve([...(options.inventories?.[id] ?? [])]),
     },
     spawnTemplates: worldRuntime.templates,
     alloc: worldRuntime.alloc,
     markDirty,
-    markDirtyRelocating: vi.fn(),
+    markDirtyRelocating,
     peekPending: () => undefined,
     peekPendingObjects: () => [],
+    whenUnfenced: () => Promise.resolve(),
     currentHour: () => 12,
     now,
-    onRoomEntered: worldRuntime.onRoomEntered,
-    onRoomLeft: worldRuntime.onRoomLeft,
+    onRoomEntered: roomHooks.onRoomEntered,
+    onRoomLeft: roomHooks.onRoomLeft,
     bindCombatTick: (handler) => combatTickBinding.bind(handler),
     bindHealthPulse: (handler) => healthPulseBinding.bind(handler),
+    bindUpDmgExpiry: (handler) => upDmgExpiryBinding.bind(handler),
     bindCreatureRemoved: (handler) => creatureRemovedBinding.bind(handler),
     bindRoomChanged: (handler) => roomChangedBinding.bind(handler),
+    familyStore: options.familyStore,
     logger,
   }
   const wiring = createLiveWorldWiring(bundle, { sendToCharacter: send })
@@ -292,6 +324,7 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
     liveRegistry,
     send,
     markDirty,
+    markDirtyRelocating,
     logger,
     now,
     setNow: (tick) => {
@@ -303,6 +336,7 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
     },
     runCreatureTick: () => slot.run(clock),
     runHealthPulse: () => healthPulseBinding.slot.run(clock),
+    runUpDmgExpiry: () => upDmgExpiryBinding.slot.run(clock),
     runRandomSpawn: () => randomSpawnSlot.run(clock),
     eventsFor: (characterId) =>
       send.mock.calls.filter(([id]) => id === characterId).map(([, event]) => event),

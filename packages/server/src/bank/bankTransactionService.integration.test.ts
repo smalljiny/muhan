@@ -80,7 +80,7 @@ describe('BankTransactionService (integration, real replset)', () => {
     await db.collection<BankAccount>('bankAccounts').insertOne(makeBank({ gold: 1000 }))
     const before = await goldOf('char-1', 'bank-1')
 
-    await service.deposit('char-1', 'bank-1', 300)
+    await service.deposit('char-1', 'bank-1', 300, () => 200)
 
     const after = await goldOf('char-1', 'bank-1')
     expect(after.char).toBe(200)
@@ -89,27 +89,16 @@ describe('BankTransactionService (integration, real replset)', () => {
     expect(after.char + after.bank).toBe(before.char + before.bank)
   })
 
-  // === Completion Criterion 2: 잔액 부족 입금은 abort, 두 문서 불변 ===
-  it('character 잔액 부족 입금은 abort하고 두 문서 모두 불변이다(all-or-nothing)', async () => {
-    // 선행 guard(bank cap)는 통과하도록 bank는 여유. 실패는 character $gte에서 나야 한다.
-    await db.collection<Character>('characters').insertOne(makeCharacter({ gold: 50 }))
-    await db.collection<BankAccount>('bankAccounts').insertOne(makeBank({ gold: 1000 }))
-
-    await expect(service.deposit('char-1', 'bank-1', 300)).rejects.toThrow(InsufficientFundsError)
-
-    const after = await goldOf('char-1', 'bank-1')
-    expect(after.char).toBe(50)
-    expect(after.bank).toBe(1000)
-  })
-
   // === Completion Criterion 3: bank 3억 초과 입금은 abort, 두 문서 불변(불변식 6) ===
   it('bankAccount.gold가 3억 초과가 되는 입금은 abort하고 두 문서 불변이다(불변식 6)', async () => {
-    // character는 step1 $gte를 통과할 충분한 gold를 가진다 — 실패는 step2 cap guard에서 나야 한다.
+    // 은행 쪽 cap guard가 첫 단계다 — 캐릭터 $set에 도달하기 전에 매칭0으로 abort해야 한다.
     await db.collection<Character>('characters').insertOne(makeCharacter({ gold: 1000 }))
     await db.collection<BankAccount>('bankAccounts').insertOne(makeBank({ gold: MAX_BANK_GOLD - 100 }))
 
-    // value + amt = (3억-100) + 200 = 3억+100 > 3억 → step2 매칭0.
-    await expect(service.deposit('char-1', 'bank-1', 200)).rejects.toThrow(BankCapExceededError)
+    // value + amt = (3억-100) + 200 = 3억+100 > 3억 → 은행 쪽 매칭0.
+    await expect(service.deposit('char-1', 'bank-1', 200, () => 800)).rejects.toThrow(
+      BankCapExceededError,
+    )
 
     const after = await goldOf('char-1', 'bank-1')
     expect(after.char).toBe(1000)
@@ -120,7 +109,7 @@ describe('BankTransactionService (integration, real replset)', () => {
     await db.collection<Character>('characters').insertOne(makeCharacter({ gold: 1000 }))
     await db.collection<BankAccount>('bankAccounts').insertOne(makeBank({ gold: MAX_BANK_GOLD - 100 }))
 
-    await service.deposit('char-1', 'bank-1', 100)
+    await service.deposit('char-1', 'bank-1', 100, () => 900)
 
     const after = await goldOf('char-1', 'bank-1')
     expect(after.bank).toBe(MAX_BANK_GOLD)
@@ -133,7 +122,7 @@ describe('BankTransactionService (integration, real replset)', () => {
     await db.collection<BankAccount>('bankAccounts').insertOne(makeBank({ gold: 1000 }))
     const before = await goldOf('char-1', 'bank-1')
 
-    await service.withdraw('char-1', 'bank-1', 400)
+    await service.withdraw('char-1', 'bank-1', 400, () => 900)
 
     const after = await goldOf('char-1', 'bank-1')
     expect(after.bank).toBe(600)
@@ -146,7 +135,9 @@ describe('BankTransactionService (integration, real replset)', () => {
     await db.collection<Character>('characters').insertOne(makeCharacter({ gold: 500 }))
     await db.collection<BankAccount>('bankAccounts').insertOne(makeBank({ gold: 200 }))
 
-    await expect(service.withdraw('char-1', 'bank-1', 400)).rejects.toThrow(InsufficientFundsError)
+    await expect(service.withdraw('char-1', 'bank-1', 400, () => 900)).rejects.toThrow(
+      InsufficientFundsError,
+    )
 
     const after = await goldOf('char-1', 'bank-1')
     expect(after.char).toBe(500)
@@ -155,15 +146,15 @@ describe('BankTransactionService (integration, real replset)', () => {
 
   // === Completion Criterion 6: rejection이 swallow되지 않고 전파돼 abort ===
   it('트랜잭션 콜백 내 rejection은 swallow되지 않고 전파된다(부분 커밋 없음)', async () => {
-    // 존재하지 않는 은행 계좌 → step2(deposit)가 매칭0 → 콜백 throw → withTransaction abort.
-    // character는 step1을 통과하지만 트랜잭션 전체가 abort되어야 character도 불변이다.
+    // 존재하지 않는 은행 계좌 → 은행 쪽 매칭0 → 콜백 throw → withTransaction abort.
+    // 캐릭터 $set에 도달하지 않으며 character는 불변이다.
     await db.collection<Character>('characters').insertOne(makeCharacter({ gold: 500 }))
     // bank-1 문서 없음.
 
-    await expect(service.deposit('char-1', 'bank-1', 100)).rejects.toThrow()
+    await expect(service.deposit('char-1', 'bank-1', 100, () => 400)).rejects.toThrow()
 
     const char = await db.collection<Character>('characters').findOne({ _id: 'char-1' })
-    expect(char?.gold).toBe(500) // step1이 커밋되지 않았다 — 전체 abort.
+    expect(char?.gold).toBe(500) // 아무것도 커밋되지 않았다 — 전체 abort.
   })
 
   // === Completion Criterion 7: character.gold 상한 미부과 (schema min0-only, Open Q 3 seam) ===
@@ -172,7 +163,7 @@ describe('BankTransactionService (integration, real replset)', () => {
     await db.collection<Character>('characters').insertOne(makeCharacter({ gold: MAX_BANK_GOLD }))
     await db.collection<BankAccount>('bankAccounts').insertOne(makeBank({ gold: 1000 }))
 
-    await service.withdraw('char-1', 'bank-1', 500)
+    await service.withdraw('char-1', 'bank-1', 500, () => MAX_BANK_GOLD + 500)
 
     const after = await goldOf('char-1', 'bank-1')
     expect(after.char).toBe(MAX_BANK_GOLD + 500) // 3억 상한 미부과.
@@ -184,9 +175,9 @@ describe('BankTransactionService (integration, real replset)', () => {
     await db.collection<Character>('characters').insertOne(makeCharacter({ gold: 500 }))
     await db.collection<BankAccount>('bankAccounts').insertOne(makeBank({ gold: 1000 }))
 
-    await expect(service.deposit('char-1', 'bank-1', 0)).rejects.toThrow()
-    await expect(service.deposit('char-1', 'bank-1', -5)).rejects.toThrow()
-    await expect(service.deposit('char-1', 'bank-1', 1.5)).rejects.toThrow()
+    await expect(service.deposit('char-1', 'bank-1', 0, () => 0)).rejects.toThrow()
+    await expect(service.deposit('char-1', 'bank-1', -5, () => 0)).rejects.toThrow()
+    await expect(service.deposit('char-1', 'bank-1', 1.5, () => 0)).rejects.toThrow()
 
     const after = await goldOf('char-1', 'bank-1')
     expect(after.char).toBe(500)
@@ -197,9 +188,9 @@ describe('BankTransactionService (integration, real replset)', () => {
     await db.collection<Character>('characters').insertOne(makeCharacter({ gold: 500 }))
     await db.collection<BankAccount>('bankAccounts').insertOne(makeBank({ gold: 1000 }))
 
-    await expect(service.withdraw('char-1', 'bank-1', 0)).rejects.toThrow()
-    await expect(service.withdraw('char-1', 'bank-1', -5)).rejects.toThrow()
-    await expect(service.withdraw('char-1', 'bank-1', 2.5)).rejects.toThrow()
+    await expect(service.withdraw('char-1', 'bank-1', 0, () => 0)).rejects.toThrow()
+    await expect(service.withdraw('char-1', 'bank-1', -5, () => 0)).rejects.toThrow()
+    await expect(service.withdraw('char-1', 'bank-1', 2.5, () => 0)).rejects.toThrow()
 
     const after = await goldOf('char-1', 'bank-1')
     expect(after.char).toBe(500)
@@ -209,42 +200,166 @@ describe('BankTransactionService (integration, real replset)', () => {
   // === 존재 확인 null 분기 (guarded 필터가 아니라 문서가 아예 없음) ===
   it('deposit: 은행 계좌가 존재하지 않으면 abort하고 character도 불변이다', async () => {
     await db.collection<Character>('characters').insertOne(makeCharacter({ gold: 500 }))
-    // bank 없음 → step2 매칭0.
+    // bank 없음 → 은행 쪽 매칭0.
 
-    await expect(service.deposit('char-1', 'bank-1', 100)).rejects.toThrow()
+    await expect(service.deposit('char-1', 'bank-1', 100, () => 400)).rejects.toThrow()
 
     const char = await db.collection<Character>('characters').findOne({ _id: 'char-1' })
     expect(char?.gold).toBe(500)
   })
 
-  it('deposit: 캐릭터가 존재하지 않으면 abort한다', async () => {
+  it('deposit: 캐릭터가 존재하지 않으면 DocumentNotFoundError로 abort하고 bank도 불변이다', async () => {
     await db.collection<BankAccount>('bankAccounts').insertOne(makeBank({ gold: 1000 }))
-    // character 없음 → step1 매칭0.
+    // character 없음 → 은행 가산 뒤 캐릭터 $set이 매칭0.
 
-    await expect(service.deposit('char-1', 'bank-1', 100)).rejects.toThrow(InsufficientFundsError)
+    await expect(service.deposit('char-1', 'bank-1', 100, () => 0)).rejects.toThrow(
+      DocumentNotFoundError,
+    )
 
     const bank = await db.collection<BankAccount>('bankAccounts').findOne({ _id: 'bank-1' })
-    expect(bank?.gold).toBe(1000)
+    expect(bank?.gold).toBe(1000) // 은행 가산이 커밋되지 않았다 — 전체 abort.
   })
 
   it('withdraw: 캐릭터가 존재하지 않으면 DocumentNotFoundError로 abort하고 bank도 불변이다', async () => {
-    // bank는 잔고 충분(step1 통과) — character credit(step2)에서 문서가 없어 실패해야 한다.
+    // bank는 잔고 충분(은행 차감 통과) — 캐릭터 $set에서 문서가 없어 실패해야 한다.
     await db.collection<BankAccount>('bankAccounts').insertOne(makeBank({ gold: 1000 }))
     // character 없음.
 
-    await expect(service.withdraw('char-1', 'bank-1', 100)).rejects.toThrow(DocumentNotFoundError)
+    await expect(service.withdraw('char-1', 'bank-1', 100, () => 600)).rejects.toThrow(
+      DocumentNotFoundError,
+    )
 
     const bank = await db.collection<BankAccount>('bankAccounts').findOne({ _id: 'bank-1' })
-    expect(bank?.gold).toBe(1000) // step1이 커밋되지 않았다 — 전체 abort.
+    expect(bank?.gold).toBe(1000) // 은행 차감이 커밋되지 않았다 — 전체 abort.
   })
 
   it('withdraw: 은행 계좌가 존재하지 않으면 InsufficientFundsError로 abort한다', async () => {
     await db.collection<Character>('characters').insertOne(makeCharacter({ gold: 500 }))
-    // bank 없음 → step1 매칭0.
+    // bank 없음 → 은행 쪽 매칭0.
 
-    await expect(service.withdraw('char-1', 'bank-1', 100)).rejects.toThrow(InsufficientFundsError)
+    await expect(service.withdraw('char-1', 'bank-1', 100, () => 600)).rejects.toThrow(
+      InsufficientFundsError,
+    )
 
     const char = await db.collection<Character>('characters').findOne({ _id: 'char-1' })
     expect(char?.gold).toBe(500)
+  })
+
+  // === 캐릭터 쪽은 공급 값 $set (D5·D10) ===
+  it.each(['deposit', 'withdraw'] as const)(
+    '%s: 캐릭터 gold는 DB 값과 무관하게 공급 값으로 $set된다',
+    async (method) => {
+      // DB 캐릭터 gold(5)는 라이브보다 한 주기 늦은 값이라 가정한다 — 판정·결과는 공급 값이 정한다.
+      await db.collection<Character>('characters').insertOne(makeCharacter({ gold: 5 }))
+      await db.collection<BankAccount>('bankAccounts').insertOne(makeBank({ gold: 1000 }))
+
+      await service[method]('char-1', 'bank-1', 300, () => 4242)
+
+      const after = await goldOf('char-1', 'bank-1')
+      expect(after.char).toBe(4242)
+      expect(after.bank).toBe(method === 'deposit' ? 1300 : 700)
+    },
+  )
+
+  it.each([
+    ['deposit', -1],
+    ['deposit', 1.5],
+    ['withdraw', -1],
+    ['withdraw', 1.5],
+  ] as const)('%s: 공급 값 %s는 abort하고 두 문서 모두 불변이다', async (method, value) => {
+    await db.collection<Character>('characters').insertOne(makeCharacter({ gold: 500 }))
+    await db.collection<BankAccount>('bankAccounts').insertOne(makeBank({ gold: 1000 }))
+
+    await expect(service[method]('char-1', 'bank-1', 100, () => value)).rejects.toThrow(
+      '비음수 정수',
+    )
+
+    const after = await goldOf('char-1', 'bank-1')
+    expect(after.char).toBe(500)
+    expect(after.bank).toBe(1000)
+  })
+
+  it('공급 함수가 throw하면 그 오류로 abort하고 두 문서 모두 불변이다', async () => {
+    await db.collection<Character>('characters').insertOne(makeCharacter({ gold: 500 }))
+    await db.collection<BankAccount>('bankAccounts').insertOne(makeBank({ gold: 1000 }))
+    const boom = new Error('기준 문서 없음')
+
+    await expect(
+      service.withdraw('char-1', 'bank-1', 100, () => {
+        throw boom
+      }),
+    ).rejects.toBe(boom)
+
+    const after = await goldOf('char-1', 'bank-1')
+    expect(after.char).toBe(500)
+    expect(after.bank).toBe(1000)
+  })
+
+  // === owner CAS(스펙 §3.4, D8): 남의 계좌 id로는 금화가 움직이지 않는다 ===
+  /** 두 캐릭터·두 계좌를 시드한다 — char-1↔bank-1, char-2↔bank-2. */
+  async function seedTwoOwners(): Promise<void> {
+    await db
+      .collection<Character>('characters')
+      .insertMany([
+        makeCharacter({ _id: 'char-1', gold: 500 }),
+        makeCharacter({ _id: 'char-2', name: '보라', gold: 700 }),
+      ])
+    await db
+      .collection<BankAccount>('bankAccounts')
+      .insertMany([
+        makeBank({ _id: 'bank-1', owner: 'char-1', gold: 1000 }),
+        makeBank({ _id: 'bank-2', owner: 'char-2', gold: 2000 }),
+      ])
+  }
+
+  async function expectAllUnchanged(): Promise<void> {
+    expect(await goldOf('char-1', 'bank-1')).toEqual({ char: 500, bank: 1000 })
+    expect(await goldOf('char-2', 'bank-2')).toEqual({ char: 700, bank: 2000 })
+  }
+
+  it('deposit: 다른 캐릭터 소유 계좌 id로 입금하면 BankCapExceededError로 abort하고 금화가 그대로다', async () => {
+    await seedTwoOwners()
+
+    await expect(service.deposit('char-1', 'bank-2', 100, () => 400)).rejects.toThrow(
+      BankCapExceededError,
+    )
+
+    await expectAllUnchanged()
+  })
+
+  it('withdraw: 다른 캐릭터 소유 계좌 id로 출금하면 InsufficientFundsError로 abort하고 금화가 그대로다', async () => {
+    await seedTwoOwners()
+
+    await expect(service.withdraw('char-1', 'bank-2', 100, () => 600)).rejects.toThrow(
+      InsufficientFundsError,
+    )
+
+    await expectAllUnchanged()
+  })
+
+  // === 잔고 반환: 커밋 뒤 { bankGold }가 DB 값과 같다 ===
+  it.each([
+    ['deposit', 1300],
+    ['withdraw', 700],
+  ] as const)('%s: 돌려준 bankGold가 커밋된 DB 값과 같다', async (method, expected) => {
+    await db.collection<Character>('characters').insertOne(makeCharacter({ gold: 500 }))
+    await db.collection<BankAccount>('bankAccounts').insertOne(makeBank({ gold: 1000 }))
+
+    const result = await service[method]('char-1', 'bank-1', 300, () => 500)
+
+    expect(result).toEqual({ bankGold: expected })
+    const after = await goldOf('char-1', 'bank-1')
+    expect(after.bank).toBe(result.bankGold)
+  })
+
+  // === readBankGold(D9 판정용 majority 조회) ===
+  it('readBankGold: 있는 계좌는 gold를 돌려준다', async () => {
+    await db.collection<BankAccount>('bankAccounts').insertOne(makeBank({ gold: 4242 }))
+
+    await expect(service.readBankGold('bank-1')).resolves.toBe(4242)
+  })
+
+  it('readBankGold: 없는 계좌는 DocumentNotFoundError', async () => {
+    await expect(service.readBankGold('bank-1')).rejects.toThrow(DocumentNotFoundError)
   })
 })

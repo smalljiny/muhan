@@ -133,6 +133,7 @@ describe('projectStats — 인스턴스 속성을 ObjectStats로 투영', () => 
       special: 4,
       questnum: 5,
       flags: '0800000000000000',
+      use_output: '',
       ...overrides,
     }
   }

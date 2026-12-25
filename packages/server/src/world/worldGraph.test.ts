@@ -164,6 +164,27 @@ describe('loadWorldGraph — 실제 번들', () => {
     expect(broken.map((item) => item.instanceId)).toEqual([])
   })
 
+  it('방 레벨 제한(lolevel·hilevel)을 싣는다 — 기준 데이터 lolevel>0 37곳·hilevel>0 2곳(#199 G1)', () => {
+    const rooms = [...loadWorldGraph().values()]
+    const unfilled = rooms.filter(
+      (r) => typeof r.lolevel !== 'number' || typeof r.hilevel !== 'number',
+    )
+    expect(unfilled.map((r) => r.roomId)).toEqual([])
+    expect(rooms.filter((r) => (r.lolevel ?? 0) > 0)).toHaveLength(37)
+    const hi = rooms.filter((r) => (r.hilevel ?? 0) > 0)
+    expect(hi).toHaveLength(2)
+    expect(new Set(hi.map((r) => r.hilevel))).toEqual(new Set([20, 100]))
+  })
+
+  it('방 함정 번호(trap)를 싣는다 — 3601은 49, 1001은 0, 기준 데이터 비0 방 32곳(경계 D7)', () => {
+    const graph = loadWorldGraph()
+    expect(graph.get(3601)?.trap).toBe(49)
+    expect(graph.get(1001)?.trap).toBe(0)
+    const rooms = [...graph.values()]
+    expect(rooms.filter((r) => typeof r.trap !== 'number').map((r) => r.roomId)).toEqual([])
+    expect(rooms.filter((r) => (r.trap ?? 0) !== 0)).toHaveLength(32)
+  })
+
   it('RoomNode는 라이브 필드 + 스폰 필드만 갖고 raw monsters 필드는 새지 않는다(스코프 가드)', () => {
     const graph = loadWorldGraph()
     const room50 = graph.get(50)
@@ -176,7 +197,9 @@ describe('loadWorldGraph — 실제 번들', () => {
         'creatures',
         'exits',
         'flags',
+        'hilevel',
         'items',
+        'lolevel',
         'longDesc',
         'name',
         'occupants',
@@ -184,11 +207,14 @@ describe('loadWorldGraph — 실제 번들', () => {
         'random',
         'roomId',
         'shortDesc',
+        'special',
         'traffic',
+        'trap',
+        'track',
       ].sort(),
     )
     const pouch = room50.items.find((i) => i.name === '숨겨진 돈주머니')
-    // 원본 type은 싣고 objnum 같은 템플릿 링크는 새지 않았다.
+    // 원본 type·use_output은 싣고 objnum 같은 템플릿 링크는 새지 않았다.
     expect(Object.keys(pouch ?? {}).sort()).toEqual(
       [
         'contains',
@@ -198,6 +224,7 @@ describe('loadWorldGraph — 실제 번들', () => {
         'keys',
         'name',
         'type',
+        'use_output',
         'value',
         ...OBJECT_NUMERIC_FIELDS,
       ].sort(),
@@ -288,6 +315,33 @@ describe('loadWorldGraph — fixture worldRoot 오버라이드', () => {
       const a: RoomNode | undefined = graph.get(1)
       expect(a?.shortDesc).toBe('A단문')
       expect(a?.longDesc).toBe('A장문')
+    })
+  })
+
+  it('raw에 lolevel·hilevel 키가 없는 방은 두 값을 0(제한 없음)으로 싣는다', () => {
+    withFixtureWorld(fixtureRooms, (root) => {
+      const a = loadWorldGraph(root).get(1)
+      expect(a?.lolevel).toBe(0)
+      expect(a?.hilevel).toBe(0)
+    })
+  })
+
+  it('raw에 special 키가 없는 방은 special을 0으로 싣는다', () => {
+    withFixtureWorld(fixtureRooms, (root) => {
+      expect(loadWorldGraph(root).get(1)?.special).toBe(0)
+    })
+  })
+
+  it('raw에 trap 키가 없는 방은 trap을 0으로 싣는다', () => {
+    withFixtureWorld(fixtureRooms, (root) => {
+      expect(loadWorldGraph(root).get(1)?.trap).toBe(0)
+    })
+  })
+
+  it('raw special 값을 방 노드에 그대로 싣는다(패거리 전용·결혼 게이트 입력)', () => {
+    const rooms = [{ ...fixtureRooms[1], special: 7 }]
+    withFixtureWorld(rooms, (root) => {
+      expect(loadWorldGraph(root).get(2)?.special).toBe(7)
     })
   })
 

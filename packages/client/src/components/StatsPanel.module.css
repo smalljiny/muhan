@@ -1,0 +1,67 @@
+.stats {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.stats dl,
+.stats dd {
+  margin: 0;
+}
+
+.waiting {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.level {
+  font-size: var(--font-size-name);
+  line-height: 1.3;
+}
+
+.status {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* 이름은 왼쪽, 숫자는 같은 줄 오른쪽, 막대는 그 아래 한 줄이다. 숨긴 meter의 기준 칸이기도 하다. */
+.resource {
+  position: relative;
+  margin-bottom: 8px;
+}
+
+.resource dt {
+  float: left;
+}
+
+.resource dd {
+  color: var(--color-text-heading);
+  text-align: right;
+}
+
+.pair {
+  display: flex;
+  justify-content: space-between;
+}
+
+.pair dt,
+.ability dt {
+  color: var(--color-text-muted);
+}
+
+.gold {
+  color: var(--color-action);
+}
+
+.abilities {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+  row-gap: 4px;
+}
+
+.ability {
+  display: flex;
+  gap: 8px;
+}

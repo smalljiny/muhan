@@ -22,9 +22,12 @@ export interface HeartbeatOptions {
   readonly clock?: SchedulerClock
 }
 
-/** per-connection 하트비트 핸들. `start`가 타이머 핸들을 돌려줘 `ctx.heartbeat`에 연결한다. */
+/**
+ * per-connection 하트비트 핸들. 타이머는 이 매니저만 소유하며 밖에서는 `stop()`만 부른다.
+ * `start()`를 다시 부르면 이전 타이머를 먼저 해제하고, `stop()`은 멱등이다.
+ */
 export interface Heartbeat {
-  start(): NodeJS.Timeout
+  start(): void
   stop(): void
   notePong(): void
 }
@@ -61,11 +64,11 @@ export function createHeartbeat(socket: HeartbeatSocket, opts: HeartbeatOptions)
     socket.ping()
   }
 
-  function start(): NodeJS.Timeout {
+  function start(): void {
+    stop()
     missedPongs = 0
     awaitingPong = false
     timer = clock.setInterval(tick, opts.pingIntervalMs)
-    return timer
   }
 
   function notePong(): void {

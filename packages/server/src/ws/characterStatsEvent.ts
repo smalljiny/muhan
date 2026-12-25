@@ -1,4 +1,10 @@
-import { resolveHpMax, resolveMpMax, type Character, type ServerEvent } from 'shared'
+import {
+  effectiveStatsAt,
+  resolveEffectiveHpMax,
+  resolveEffectiveMpMax,
+  type Character,
+  type ServerEvent,
+} from 'shared'
 
 /** `character:stats` 이벤트 — 와이어 계약에서 파생한다(수기 재선언 금지, `RoomView` 선례). */
 export type CharacterStatsEvent = Extract<ServerEvent, { type: 'character:stats' }>
@@ -20,26 +26,30 @@ export type CharacterStatsEvent = Extract<ServerEvent, { type: 'character:stats'
  * 빠뜨리면 다른 통지(예: `item:gotGold.gold`)는 새 값을 싣는데 패널만 다음 스탯 통지까지 옛 값에 머문다.
  *
  * ## 문서 값과 파생 값
- * `hpCurrent`·`mpCurrent`·`experience`·`level`·`stats`·`gold`는 캐릭터 문서에서 그대로
- * 옮긴다. 반면 `hpMax`·`mpMax`는 문서에 없다 — `progression/maxResolvers`의 compute-on-read
+ * `hpCurrent`·`mpCurrent`·`experience`·`level`·`gold`는 캐릭터 문서에서 그대로
+ * 옮긴다. `stats`는 통지 시점 `now`의 유효 능력치(`effectiveStatsAt` — base + 활성 자기 강화 기술의 가산)다
+ * (class-self-buff-skills D4). 원본 점수 화면이 가산된 능력치 필드를 보이는 것과 같다. 반면 `hpMax`·`mpMax`는 문서에 없다 — `progression/maxResolvers`의 compute-on-read
  * 계약대로 `class`·`level`에서 매번 파생한다(저장하지 않는다). 닫힌 식과 CARETAKER 오버라이드는
- * 그 모듈이 단독으로 담당하므로 여기서 산술을 재구현하지 않는다.
+ * 그 모듈이 단독으로 담당하므로 여기서 산술을 재구현하지 않는다. 활성 잠력격발(`isUpDmgActive`)이면
+ * 유효 최대치 래퍼(`resolveEffectiveHpMax`·`resolveEffectiveMpMax`)가 기본 최대치에 +100을 더한다 —
+ * 활성 여부는 호출자가 넘기는 **통지 시점 `now`** 로 판정한다(hydrate 보정값이 아니다). 만료 직후
+ * `hpCurrent > hpMax`가 될 수 있으나 클램프하지 않고 문서 값을 그대로 싣는다(스펙 D6).
  *
  * ⚠ **호출자가 넘기는 문서가 곧 이벤트의 진실이다.** 상태를 바꾼 뒤 갱신 **이전** 문서를 넘기면
  * 클라이언트는 한 박자 뒤처진 스냅샷을 받는다. 델타가 아니라 스냅샷이라 다음 통지에서 수렴하지만,
  * 그 사이 화면은 틀린 값을 보여준다.
  */
-export function characterStatsEvent(character: Character): CharacterStatsEvent {
+export function characterStatsEvent(character: Character, now: number): CharacterStatsEvent {
   return {
     type: 'character:stats',
     hpCurrent: character.hpCurrent,
-    hpMax: resolveHpMax(character),
+    hpMax: resolveEffectiveHpMax(character, now),
     mpCurrent: character.mpCurrent,
-    mpMax: resolveMpMax(character),
+    mpMax: resolveEffectiveMpMax(character, now),
     experience: character.experience,
     level: character.level,
-    // 라이브 문서의 배열을 이벤트가 공유하지 않도록 복사한다(이후 문서 변경이 이벤트에 새지 않게).
-    stats: [...character.stats],
+    // 유효값의 새 튜플이라 라이브 문서의 배열을 공유하지 않는다(이후 문서 변경이 이벤트에 새지 않게).
+    stats: effectiveStatsAt(character, now),
     gold: character.gold,
   }
 }

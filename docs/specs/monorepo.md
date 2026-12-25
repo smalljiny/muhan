@@ -22,9 +22,9 @@ muhan/
 ├── .prettierrc.json        # prettier 포맷 설정
 ├── .prettierignore         # prettier 제외 경로
 ├── vitest.config.ts        # projects + 루트 커버리지 임계
-├── .dependency-cruiser.cjs # 패키지 경계·순환 검사(경고 모드, pnpm deps:check)
+├── .dependency-cruiser.cjs # 패키지 경계·순환·개발 의존성 검사(위반이면 실패, pnpm deps:check)
 ├── tsconfig.depcruise.json # dependency-cruiser 전용 paths(shared → TS 소스)
-├── knip.json               # 미사용 코드·의존성 검사(경고 모드, pnpm knip)
+├── knip.json               # 미사용 코드·의존성 검사(하나라도 있으면 실패, pnpm knip)
 ├── .gitignore              # graphify·.venv·node_modules·dist·.turbo·coverage
 ├── .github/workflows/ci.yml
 ├── scripts/
@@ -47,7 +47,7 @@ muhan/
 | `port` | `@muhan/port` | 루트 3파일 이관(순수 CommonJS JS) | 없음(Node 직접 실행) | 유지 |
 
 - 패키지 간 의존은 `workspace:*` 프로토콜. `server`·`client`가 `shared`를 import한다.
-- `shared`는 `exports`/`types`로 `dist/index.d.ts`를 노출해 소비 패키지가 타입을 참조한다.
+- `shared`는 `exports`/`types`로 `dist/index.d.ts`를 노출해 소비 패키지가 타입을 참조한다. 하위 경로 `./protocol`(와이어 스키마)과 `./naming`(이름 비교 `compareEucKr`·`eucKrKey`, Node 전용 모듈 없음)도 같은 방식으로 노출한다.
 - `port`는 `type: "commonjs"`, `@muhan/port`로 네임스페이스화됐고 lint만 태스크로 가진다.
 
 ### 공유 의존성 버전 (pnpm catalog)
@@ -67,7 +67,7 @@ muhan/
 | @types/node | ^22.10.0 |
 | mongodb | ^7.4.0 |
 | zod | ^4.6.6 |
-| mongodb-memory-server | ^11.2.0 |
+| mongodb-memory-server | ^12.0.0 |
 
 런타임 의존성은 소비 패키지의 `dependencies`에 `catalog:`로 참조한다: `zod`는 `shared`(스키마)·`server`, `mongodb`는 `server`, `mongodb-memory-server`는 `server` devDependency(통합 테스트). E2-1 영속화 계층이 추가했다(`docs/specs/persistence.md`).
 
@@ -77,7 +77,7 @@ pnpm 버전은 루트 `package.json`의 `packageManager: "pnpm@10.33.0"`가 단�
 
 `pnpm audit`(전체)과 `pnpm audit --prod`가 모두 0건인 상태를 기준으로 한다. 루트 `package.json`에는 `pnpm.overrides`를 두지 않는다. transitive 노드는 부모 패키지의 선언 범위 안에서 수정본으로 해석되며, 해석 결과는 `pnpm-lock.yaml`이 고정한다.
 
-catalog 핀 가운데 `fastify ^5.12.5`·`zod ^4.6.6`·`vite ^7.3.7`·`vitest`·`@vitest/coverage-v8 ^4.1.12`의 하한은 취약점 기준선이다. 각 하한은 그 패키지에 보고된 권고를 모두 충족하는 최소 버전이다. caret 범위는 권고의 취약 구간과 겹치지 않으므로, lockfile을 다시 만들어도 그 권고에 걸리는 버전은 선택되지 않는다. 하한을 낮추면 이 보장이 깨진다. `@vitest/coverage-v8`은 자체 권고가 없지만 vitest와 같은 버전이어야 해서 함께 맞춘다.
+catalog 핀 가운데 `fastify ^5.12.5`·`zod ^4.6.6`·`vite ^7.3.7`·`vitest`·`@vitest/coverage-v8 ^4.1.12`·`mongodb-memory-server ^12.0.0`의 하한은 취약점 기준선이다. 각 하한은 그 패키지에 보고된 권고를 모두 충족하는 최소 버전이다. caret 범위는 권고의 취약 구간과 겹치지 않으므로, lockfile을 다시 만들어도 그 권고에 걸리는 버전은 선택되지 않는다. 하한을 낮추면 이 보장이 깨진다. `@vitest/coverage-v8`은 자체 권고가 없지만 vitest와 같은 버전이어야 해서 함께 맞춘다. `mongodb-memory-server`는 11.x가 `mongodb`를 `~7.5.0`으로 고정해 드라이버 권고(SRV 검증·타임아웃 응답·OIDC)에 걸리므로 드라이버를 `^7.9.0`으로 받는 12를 하한으로 둔다.
 
 감사는 로컬 `pnpm audit`으로 확인한다. CI에는 `pnpm audit` 게이트가 없다(운영 정책을 먼저 정해야 하는 별도 토픽). 그래서 새 권고나 lockfile 재해석으로 생긴 회귀는 로컬 감사 때 드러난다.
 
@@ -132,7 +132,7 @@ shared#transit ──▶ server#transit ──▶ server#type-check
 - **server**: 번들러 없음. `build`=`tsc -p tsconfig.build.json` → `dist/`, `dev`=`tsx watch src/index.ts`, `start`=`node dist/index.js`. 서버는 실행 앱이라 번들이 불필요하고, Fastify 동적 require가 번들러와 충돌하므로 tsc를 쓴다.
 - **port**: 무빌드. Node로 스크립트 직접 실행.
 
-서버 엔트리(`server/src/index.ts`)는 부팅 시퀀스를 오케스트레이션한다: `getConfig()`(env fail-fast) → `connectMongo`(DB fail-fast) → repository 인덱스 `init()` → `loadWorldGraph`(방 2341 인메모리) → `buildApp({ pingDb })` → `PORT`(`getConfig().PORT`, 0–65535) `0.0.0.0` 리슨(E2-1이 확장; 상세는 `docs/specs/persistence.md`). `/health`는 DB ping 기반으로 `shared`의 `HealthStatus`(`{ status: 'ok'|'degraded', db: 'up'|'down' }`)를 반환한다. 연결 엔트리(`index.ts`)는 커버리지에서 제외하고, 앱 팩토리(`app.ts`)를 `inject`로 스모크 테스트한다.
+서버 엔트리(`server/src/index.ts`)는 부팅 시퀀스를 오케스트레이션한다: `getConfig()`(env fail-fast) → `connectMongo`(DB fail-fast) → repository 인덱스 `init()`(한꺼번에 기다린다) → `loadWorldGraph`(방 2341 인메모리) → `buildApp({ pingDb })` → `PORT`(`getConfig().PORT`, 0–65535) `0.0.0.0` 리슨(E2-1이 확장; 상세는 `docs/specs/persistence.md`). `/health`는 DB ping 기반으로 `shared`의 `HealthStatus`(`{ status: 'ok'|'degraded', db: 'up'|'down' }`)를 반환한다. 연결 엔트리(`index.ts`)는 커버리지에서 제외하고, 앱 팩토리(`app.ts`)를 `inject`로 스모크 테스트한다.
 
 ### 테스트·커버리지
 
@@ -150,18 +150,46 @@ shared#transit ──▶ server#transit ──▶ server#type-check
 
 prettier는 포맷 전용으로 분리(`.prettierrc.json` + `.prettierignore`).
 
-### 의존성 분석 (경고 모드)
+### 의존성 분석
 
-두 도구 모두 경고 모드다 — 위반이 있어도 종료 코드 0이고 CI에는 들어가지 않는다. 기존 위반은 지우지 않고 도입 PR에 기준선(규칙별 개수·목록·분류)으로 남겼다. 정리와 error 승격은 이슈 #177의 후속이다.
+`deps:check`와 `knip`은 위반이 하나라도 있으면 실패하고 CI가 돌린다.
 
-- **`pnpm deps:check`** — dependency-cruiser(`.dependency-cruiser.cjs`)로 `packages`를 검사한다. 규칙 6개, 모두 `warn`: `no-circular`, `not-to-test`(제품 코드가 `*.test`·`*.testutil`을 import), `not-to-dev-dep`(패키지 `src`가 자기 devDependency를 import), `shared-not-to-server-client`, `client-not-to-server`, `port-isolated`. `tsPreCompilationDeps`로 타입 전용 import도 경계 위반으로 센다. `tsconfig.depcruise.json`의 `paths`가 `shared`·`shared/*`를 `dist`가 아닌 TS 소스로 해석해, 빌드 전후 결과가 같다. `exclude`는 `^packages/[^/]+/(dist|coverage|\.turbo|test-results|playwright-report)/`로 패키지 생성물만 뺀다 — `(^|/)dist/` 꼴은 진입점이 `dist/` 아래인 npm 패키지(vitest 등)까지 지워 `not-to-dev-dep` 엣지가 사라진다. `node_modules`는 `exclude`하지 않고 `doNotFollow`로 직접 의존까지만 따라간다. 캐시는 `node_modules/.cache/dependency-cruiser`.
-- **`pnpm knip`** — knip(`knip.json`)으로 미사용 파일·export·의존성을 찾는다. `--no-exit-code`. 워크스페이스별 진입점: server `src/index.ts`, client `src/main.tsx`, shared 공개 배럴 두 개(`exports`와 일치), port CommonJS 모듈 세 개와 `node --test` 테스트 세 개, 루트는 `project`를 `scripts/`로 좁혀 `legacy/`·`data/`를 제외한다. 루트 `prettier`는 편집 훅과 `prettier --check`가 쓰지만 분석 범위 밖이라 `ignoreDependencies`로 둔다.
+- **`pnpm deps:check`** — dependency-cruiser(`.dependency-cruiser.cjs`)로 `packages`를 검사한다. 예외 목록이나 기준선 파일은 없다. 위반은 고친다. 규칙은 일곱이고 모두 `error`다.
 
-알려진 맹점: exports 서브패스로만 노출되는 npm import(`firebase-admin/app` 등)는 dependency-cruiser 기본 resolver가 해석하지 못해 `not-to-dev-dep`가 보지 못하고, `shared` 외 워크스페이스를 패키지 이름으로 import하면 빌드 후 `dist/`로 해석돼 경계 규칙을 비켜 간다. 현재 해당 사례는 없다.
+  | 규칙 | 막는 것 |
+  |---|---|
+  | `no-circular` | 순환. 타입만의 순환도 센다 |
+  | `not-to-test` | 제품 코드가 `*.test`·`*.testutil`이나 `packages/client/src/test/`를 import |
+  | `not-to-dev-dep` | 패키지 `src`의 제품 코드가 devDependency나 자기 `package.json`에 없는 패키지(루트에만 있는 개발 의존성 등)를 import. 테스트 지원 폴더와 `vite-env.d.ts`는 뺀다 |
+  | `not-to-unresolvable` | 풀지 못한 import. 풀지 못하면 다른 규칙이 그 import를 보지 못한다 |
+  | `shared-not-to-server-client` | `shared`가 `server`·`client`를 import |
+  | `client-not-to-server` | `client`가 `server`를 import |
+  | `port-isolated` | `port`가 다른 워크스페이스 패키지를 import |
+
+  - `tsPreCompilationDeps`로 타입 전용 import도 위반으로 센다.
+  - `tsconfig.depcruise.json`의 `paths`가 `shared`·`shared/*`를 `dist`가 아닌 TS 소스로 해석한다. npm 패키지는 `enhancedResolveOptions`로 `exports`를 읽어 서브패스(`firebase-admin/app` 등)까지 푼다.
+  - `exclude`는 `^packages/[^/]+/(dist|coverage|\.turbo|test-results|playwright-report)/`로 패키지 생성물만 뺀다. `(^|/)dist/` 꼴은 진입점이 `dist/` 아래인 npm 패키지(vitest 등)까지 지워 `not-to-dev-dep` 엣지가 사라진다. `node_modules`는 `exclude`하지 않고 `doNotFollow`로 직접 의존까지만 따라간다.
+  - 캐시를 두지 않는다. `package.json`이나 `dist`가 바뀌어도 앞의 결과를 내서 위반을 놓친다.
+  - 순환이 생기면 함께 쓰는 타입을 아래쪽 모듈로 옮기고, 쓰는 곳이 그 모듈을 직접 import한다. 옛 자리에서 다시 내보내지 않는다.
+- **`pnpm knip`** — knip(`knip.json`)으로 쓰지 않는 파일, export(값과 타입), 의존성을 찾는다. 이름마다 두는 예외나 기준선 파일은 없다. 빌드한 트리와 하지 않은 트리에서 결과가 같다.
+  - 찾은 것은 고친다. 자기 파일 안에서만 쓰는 이름은 `export`를 떼고, 아무도 쓰지 않는 이름과 모음 파일의 줄은 지운다. 원본의 규칙을 적은 이름은 제품 코드의 다른 곳에 같은 규칙이 있는지 보고 지운다. 없으면 빠뜨린 이식일 수 있다.
+  - `@public`과 `@knipignore`, `ignoreExportsUsedInFile`로 검사를 피하지 않는다. `@public`을 단 이름은 결과에 나오지 않고, 이를 막는 자동 검사는 없다.
+  - `--treat-config-hints-as-errors`로 `knip.json`의 필요 없는 항목도 실패로 센다. 진입점은 knip이 스스로 찾지 못하는 것만 적는다. client `src/main.tsx`, shared 공개 배럴 세 개(`exports`와 일치), port CommonJS 모듈 세 개와 수동 실행 KS 표 생성기 `ksx1001Table.js`다. 서버의 `src/index.ts`와 `ops:*`의 `*Main.ts`는 `package.json`의 스크립트에서, `scripts/verify-turbo-hash.mjs`는 CI 워크플로우에서, 테스트는 각 러너의 설정에서 찾는다. 새 운영 명령은 `package.json`에 스크립트를 더해야 쓰인 파일로 센다.
+  - 루트는 `project`를 `scripts/`로 좁혀 `legacy/`·`data/`를 제외한다. 루트 `prettier`는 편집 훅과 `prettier --check`가 쓰지만 분석 범위 밖이라 `ignoreDependencies`로 둔다.
+  - 같은 값을 두 이름으로 내보내는 것을 찾는 `duplicates`는 끈다.
+
+`knip`의 알려진 맹점은 다음과 같다.
+
+- 진입점 파일의 쓰지 않는 export는 세지 않는다. shared 공개 배럴과 port의 진입점 모듈이 그렇다. `includeEntryExports`를 켜야 보인다.
+- 쓰이는 export의 서명에 나온 타입은 쓰인 것으로 센다.
+- 테스트만 쓰는 이름도 쓰인 것으로 센다. port의 `convertHelp.js`와 `convertTalk.js`는 손으로 돌리는 변환기이고, 자기 테스트가 가져가서 쓰인 파일로 잡힌다.
+- `prettier`(루트의 예외가 워크스페이스에도 적용된다)와 다른 의존성의 선택적 peer(`vitest`의 `jsdom` 등)는 쓰지 않아도 잡지 못한다.
+
+`deps:check`의 알려진 맹점: 빌드한 트리에서는 워크스페이스의 `dist`를 가리키는 import(경로로 직접 쓰거나, `shared` 외 워크스페이스를 패키지 이름으로 쓴 경우)가 `exclude`에 걸려 검사에서 빠진다. CI는 `dist`가 없는 빌드 전에 돌려 `not-to-unresolvable`로 잡는다.
 
 ### CI
 
-`.github/workflows/ci.yml` 단일 워크플로우. `push`(develop·main)·`pull_request` 트리거, `permissions: contents: read`(최소 권한). 스텝: checkout → `pnpm/action-setup@v4`(버전은 `packageManager` 핀 단일 출처) → `setup-node@v4`(node 24, `cache: pnpm`) → `pnpm install --frozen-lockfile` → `node scripts/verify-turbo-hash.mjs` → `pnpm turbo run build type-check lint test`. Turborepo 로컬 캐시로 미변경 태스크를 스킵한다.
+`.github/workflows/ci.yml` 단일 워크플로우. `push`(develop·main)·`pull_request` 트리거, `permissions: contents: read`(최소 권한). 스텝: checkout → `pnpm/action-setup@v4`(버전은 `packageManager` 핀 단일 출처) → `setup-node@v4`(node 24, `cache: pnpm`) → `pnpm install --frozen-lockfile` → `node scripts/verify-turbo-hash.mjs` → `pnpm deps:check` → `pnpm knip` → `pnpm turbo run build type-check lint test`. Turborepo 로컬 캐시로 미변경 태스크를 스킵한다.
 
 해시 계약 검증은 전체 검증보다 **먼저** 돌고 blocking이다(`continue-on-error` 미사용). 근거 두 가지 — 스크립트가 추적 파일을 변조했다 복원하므로 복원 실패 시 오염된 트리에서 build가 도는 것을 막아야 하고, 계약이 깨진 런에 전체 빌드 시간을 쓸 이유가 없다. 현재 job은 런 간 turbo 캐시를 유지하지 않아 콜드로 시작하므로 "계약 파손 → 잘못된 cache hit → 태스크 미실행" 경로는 CI에 아직 없다 — 이 게이트가 닫는 것은 **로컬 검증의 신뢰성**이다. CI에 캐시를 들이면 그 근거가 추가된다.
 
@@ -180,4 +208,14 @@ prettier는 포맷 전용으로 분리(`.prettierrc.json` + `.prettierignore`).
 - `TURBO_FORCE=1` 강제 실행·replay 경로 검출은 쓰지 않는다. 해시가 정확하면 cache hit은 정당한 통과이고, 다른 worktree 경로의 replay는 정상 동작이라 상시 경고가 오경보가 된다.
 - `inputs` 세밀화로 캐시 적중률을 높이는 것은 다루지 않는다 — 해시 정확성 주제이지 성능 주제가 아니다.
 - 루트 `scripts/`는 `turbo run lint`·`type-check`의 대상이 아니다. 루트 `pnpm lint`가 `eslint scripts`로 lint만 덧붙이며(타입 검사 없음), CI에서는 돌지 않는다. CI에서의 실질 보호는 `verify-turbo-hash.mjs`를 매 런 실제로 실행한다는 사실이다(이슈 #135).
-- 의존성 분석(`deps:check`·`knip`)은 경고 모드이며 CI 편입·error 승격·기준선 정리는 범위 밖이다(#177 후속).
+
+## Decisions
+
+| Decision | Rationale |
+|---|---|
+| 타입만의 순환: 막는다 | 허용하면 값 import 하나가 더해질 때 실행 순환이 된다. 옮길 타입이 적다 |
+| 옮긴 타입 다시 내보내기: 두지 않는다 | 옛 자리를 남기면 같은 순환이 돌아온다 |
+| 쓰지 않는 타입 export: 값과 똑같이 다룬다 | 예외를 두면 다시 쌓인다. 필요할 때 `export`를 붙이는 것은 한 단어다 |
+| 자기 파일에서 쓰는 이름을 봐주는 `knip` 선택지: 켜지 않는다 | 켜면 쌓이던 것의 절반이 넘게 검사에서 빠진다 |
+| `knip` 기준선 파일: 두지 않는다 | `deps:check`와 같다. 위반은 고친다 |
+| 로컬 훅: 두지 않는다 | CI가 막고, 몇 초면 손으로 돌릴 수 있다 |

@@ -1,0 +1,152 @@
+.area {
+  flex: none;
+  padding: 10px 16px;
+  border-top: 2px solid var(--color-divider);
+  background: var(--color-surface);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: var(--size-log-max-width);
+  margin: 0 auto;
+}
+
+/* 영역이 좁은 화면에서 줄어들 때 서랍만 줄어, 로그와 `도망`이 화면에 남는다. */
+.withDrawer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.withDrawer > .content {
+  flex: none;
+  width: 100%;
+}
+
+.summary {
+  width: fit-content;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  cursor: pointer;
+}
+
+/* 글쓰기 칸이 열려 막힌 동안 흐리다. */
+.details[inert] {
+  opacity: 0.6;
+}
+
+/* 펼쳐 둔 추가 입력은 막혀 접을 수 없으므로, 글쓰기 칸이 열린 동안 안의 것을 감춰 로그의 자리를 남긴다. */
+.details[inert] > .extra {
+  display: none;
+}
+
+/* 펼쳐도 로그가 남게 높이를 묶고 안에서 스크롤한다. 안쪽 여백은 초점선이 잘리지 않게 한다. */
+.extra {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 32dvh;
+  padding: 10px 4px 4px;
+  overflow-y: auto;
+}
+
+@media (max-width: 1080px) {
+  /* 자리가 모자라면 로그를 밀어내지 않고 안에서 스크롤한다. */
+  .area {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  /* 추가 입력과 패널 버튼은 한 줄에 놓고, 추가 입력을 펼치면 줄을 나눈다. */
+  .content {
+    flex-flow: row wrap;
+  }
+
+  /* 한 줄을 나눠 쓰는 것은 각자의 CSS가 덮어쓰게 선택자를 약하게 둔다. */
+  :where(.content > *) {
+    flex: 1 0 100%;
+    min-width: 0;
+  }
+
+  .details:not([open]) {
+    flex: none;
+  }
+
+  .summary {
+    line-height: var(--size-button-height-mobile);
+  }
+}
+
+/* 화면 키보드가 올라오거나 눕힌 휴대폰이다. 출구와 추천을 한 줄에 놓고 각자 옆으로 스크롤한다. */
+@media (max-width: 1080px) and (max-height: 600px) {
+  .area {
+    padding-block: 6px;
+  }
+
+  .withDrawer {
+    gap: 6px;
+  }
+
+  .content {
+    gap: 6px;
+  }
+}
+
+/* 글쓰기 칸이 열린 동안에는 글 칸만 줄어들어 나머지가 화면에 남는다. 그래도 모자라면 영역이 스크롤한다. */
+@media (max-width: 1080px) {
+  .writing {
+    display: flex;
+    flex-direction: column;
+    scroll-padding-block: calc(var(--size-button-height-mobile) + 12px);
+  }
+
+  .writing .content {
+    display: grid;
+    flex: 0 1 auto;
+    grid-template-columns: auto minmax(0, 1fr);
+    width: 100%;
+    min-height: 0;
+  }
+
+  .writing .content > * {
+    grid-column: 1 / -1;
+  }
+
+  /* 추천 줄은 옆으로 스크롤하는 칸이라 높이를 적지 않으면 0까지 줄어든다. 스크롤해도 `도망`은 위에 남긴다. */
+  .writing .content > :has(+ section) {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    min-height: var(--size-button-height-mobile);
+    background: var(--color-surface);
+  }
+
+  .writing .details {
+    grid-column: 1;
+  }
+
+  .writing .details + * {
+    grid-column: 2;
+  }
+}
+
+@media (max-width: 1080px) and (max-height: 700px) {
+  .writing .details {
+    display: none;
+  }
+}
+
+/* 눕힌 휴대폰에서는 `도망`을 칸의 왼쪽에 둔다. */
+@media (min-width: 600px) and (max-width: 1080px) and (max-height: 600px) {
+  .writing .content > :has(+ section) {
+    grid-column: 1;
+    align-self: start;
+  }
+
+  .writing .content > section {
+    grid-column: 2;
+  }
+}

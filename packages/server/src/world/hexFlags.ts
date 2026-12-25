@@ -14,7 +14,7 @@
 export const MPERMT = 0
 /** 숨음(hidden) 상태 — MHIDDN(mtype.h). 방 표시 루틴이 목록에서 제외(room.c 방 표시 + creature 나열). */
 export const MHIDDN = 1
-/** 투명(invisibility) 상태 — MINVIS(mtype.h). 방 표시 루틴이 목록에서 제외(관찰자 PDINVI 예외는 #129 담당). */
+/** 투명(invisibility) 상태 — MINVIS(mtype.h). 방 표시 루틴이 목록에서 제외하되 관찰자가 PDINVI면 보인다(room.c:672, roomView.ts — PR #258). */
 export const MINVIS = 2
 /** 무차별 공격형. */
 export const MAGGRE = 6
@@ -23,6 +23,11 @@ export const MAGGRE = 6
  * 플레이어의 줍기를 막는다(command2.c `get`의 `first_mon` 순회, 가시성 무관).
  */
 export const MGUARD = 7
+/**
+ * 통로 경비 — MPGUAR(mtype.h:449 "passive exit guard"). XPGUAR 출구가 있는 방에 이 비트를 든 몬스터가
+ * 있으면 이동을 막는다(command2.c `move()`의 `first_mon` 순회, moveGates.ts 경비 게이트).
+ */
+export const MPGUAR = 38
 /** 투명 탐지(Detect invisibility) — MDINVI(mtype.h:432). aggro 타깃선정 시 PINVIS 플레이어 자격 부여(update.c:589~592). */
 export const MDINVI = 21
 /** 독 특수공격 — MPOISS(mtype.h). 근접 후 독 부여 게이트 rng(1,100)<=15(update.c:387~480). */
@@ -43,8 +48,18 @@ export const MDISIT = 35
 export const MBLNDR = 45
 /** scavenger(바닥 아이템 회수). */
 export const MSCAVE = 11
+/** 수컷 — MMALES(mtype.h:423). 디버프 MUNKIL 문구의 대명사("그"/"그녀")를 고른다. */
+export const MMALES = 12
 /** 아이템 소지형 — MTRADE(mtype.h:448 "monster will give items"). 사망 시 인벤토리 드롭 억제 게이트(creature.c:311). */
 export const MTRADE = 37
+/** 판매 몬스터 — MPURIT(mtype.h:447 "player can purchase from monster"). 몬스터 상점 선택·구입 게이트(command10.c). */
+export const MPURIT = 36
+/** 키워드 대화 가능 — MTALKS(mtype.h:434 "Monster can talk interactively"). 대화 파일 조회 게이트(command8.c `talk`). */
+export const MTALKS = 23
+/** 대화 시 적대 — MTLKAG(mtype.h:437 "Becomes aggressive after talking"). 대화한 플레이어를 적으로 둔다(command8.c `talk`). */
+export const MTLKAG = 26
+/** 훔칠 수 없음 — MUNSTL(mtype.h:426). 엿봐 보호·훔쳐 확률 0 게이트(command4.c:996·command6.c:836). */
+export const MUNSTL = 15
 /** 주문 시전 가능 — MMAGIC(mtype.h:17 `#define MMAGIC 17`, "Can cast spells"). 몬스터 틱 주문 분기 게이트(update.c:348). */
 export const MMAGIC = 17
 /** 무언가 주움(scavenge 성공 표식 — wander-out 제외 조건). */
@@ -72,6 +87,12 @@ export const MSILNC = 48
 export const MBLIND = 49
 /** 매혹 불가 — MNOCHA(mtype.h:473 "Monster cannot be charmed"). charm 완전 반탄 조건(magic8.c:751). */
 export const MNOCHA = 62
+/** 언데드 — MUNDED(mtype.h:425 "Undead"). 교란 성공률 감산 `5 + circle(대상)*2`(command8.c:432). */
+export const MUNDED = 14
+/** 중독(몬스터) — MPOISN(mtype.h:427). 독살포 성공 시 F_SET(command7.c:1379). 같은 번호의 PPOISN은 사람 비트다. */
+export const MPOISN = 16
+/** 교란 불가 — MNOCIR(mtype.h:455 "Monster cannot be circled"). 교란 성공률 1(command8.c:435). */
+export const MNOCIR = 44
 /** 선한 플레이어 공격형(성향 alg=-1). */
 export const MGAGGR = 39
 /** 악한 플레이어 공격형(성향 alg=1). */
@@ -123,7 +144,7 @@ export const PRCOLD = 36
 /**
  * 대지 저항(방어자) — PSSHLD(mtype.h:383 `#define PSSHLD 38`). earth_shield(지방호) 시전 시 F_SET
  * (magic7.c:252·286). resistBuff family 4주문 중 SSSHLD 대응 저항 플래그(PRFIRE/PRMAGI/PRCOLD와 동렬,
- * #85 G5). #84 저항-read 미연결(플레이어 저항 감산 보류) — 상수·변환만 보존한다.
+ * #85 G5). 대지 realm 방 피해 면제 게이트로 읽힌다(update.c REARTH, combat/dot.ts `hasUnresistedRealm`).
  */
 export const PSSHLD = 38
 /** 패거리 가입자 — PFAMIL(mtype.h:400). 양측 PFAMIL이면 선악 게이트를 check_war로 게이팅(command5.c:183). */
@@ -153,18 +174,29 @@ export const PKNOWA = 33
 export const PBRWAT = 37
 /** 잠력격발 — PUPDMG(mtype.h:404). 초인 다중공격 count 게이트(command5.c:208). */
 export const PUPDMG = 59
+// 자기 강화 기술 다섯 비트(class-self-buff-skills D13) — 효과는 `selfBuffs`에서 projectBuffFlags가 파생한다.
+/** 활보법 — PHASTE(mtype.h:364 `#define PHASTE 19`). 민첩 +15(command9.c:123). */
+export const PHASTE = 19
+/** 신원법 — PPRAYD(mtype.h:367 `#define PPRAYD 22`). 신앙심 +5(command9.c:182). */
+export const PPRAYD = 22
+/** 기공집결 — PPOWER(mtype.h:397 `#define PPOWER 52`). 힘 +3(command9.c:295). */
+export const PPOWER = 52
+/** 살기충전 — PSLAYE(mtype.h:398 `#define PSLAYE 53`). THAC0 −3(command9.c:357). */
+export const PSLAYE = 53
+/** 참선 — PMEDIT(mtype.h:399 `#define PMEDIT 54`). 지식 +3(command9.c:414). */
+export const PMEDIT = 54
 /**
  * 마법 저항(플레이어) — PRMAGI(mtype.h:377). offensive_spell 데미지 감산 게이트(magic1.c:1113).
- * #84 미발동(플레이어 대상 저항은 piety store가 없어 #85 담당) — 상수만 보존한다.
+ * 플레이어 대상 감산은 미발동이다(플레이어 piety store가 없음, 담당 이슈 미등록) — 상수·변환만 보존한다.
  */
 export const PRMAGI = 32
 
-// ── object flag 비트(scavenge 제외 판정) ─────────────────────────────────────
+// ── object flag 비트(mtype.h) ─────────────────────────────────────────────────
 /** 영구 아이템(회수 불가). */
 export const OPERMT = 0
 /** 숨겨진 아이템(회수 불가). */
 export const OHIDDN = 1
-/** 투명 아이템 — OINVIS(mtype.h). 방 바닥 목록에서 제외(object.c:174 list_obj, 관찰자 PDINVI 예외는 #129 담당). */
+/** 투명 아이템 — OINVIS(mtype.h). 방 바닥 목록에서 제외하되 관찰자가 PDINVI면 보인다(object.c:174 list_obj, roomView.ts — PR #258). */
 export const OINVIS = 2
 /** 컨테이너 — OCONTN(mtype.h:482). 미착용 컨테이너의 `shotscur`(내용물 수)를 소지 개수에 더한다(count_inv). */
 export const OCONTN = 6
@@ -177,6 +209,13 @@ export const OWTLES = 7
 export const OTEMPP = 8
 /** 영구2(회수 불가). 영구 인벤 아이템 — OPERM2(mtype.h:485). */
 export const OPERM2 = 9
+/**
+ * 광원 — OLIGHT(mtype.h:487 `Object serves as a light`). 착용하면 빛이다. 단 LIGHTSOURCE(type 12)는
+ * `shotscur > 0`일 때만 빛이다(player.c:1404-1430 has_light, world/roomSight.ts).
+ */
+export const OLIGHT = 11
+/** 등반 장비 — OCLIMB(mtype.h:492). 착용하면 pdice × 3만큼 낙상 저항이 오른다(player.c `fall_ply`). */
+export const OCLIMB = 16
 /** 집을 수 없음(회수 불가). */
 export const ONOTAK = 17
 /** 배경 소품(회수 불가). */
@@ -187,10 +226,20 @@ export const OGOODO = 12
 export const OEVILO = 13
 /** 저주받은 무기 — OCURSE(mtype.h:498). 불발 시 무기 낙하 제외 조건(command5.c:298). */
 export const OCURSE = 22
+/**
+ * 삼키는 컨테이너 — OCNDES(mtype.h:501). 넣은 물건을 없애고 `shotscur`를 늘리지 않는다(command2.c:1417-1424,
+ * 넣기 D10).
+ */
+export const OCNDES = 25
 /** 클래스 전용 — OCLSEL(mtype.h:507). study 클래스 게이트 기준 비트(OCLSEL+class로 직업 허용 판정, magic1.c:312). */
 export const OCLSEL = 31
 /** 항상 크리티컬 무기 — OALCRT(mtype.h:518). 크리 판정 자동 통과(command5.c:281). */
 export const OALCRT = 42
+/**
+ * 특수 물약 — OSPECI(mtype.h:520 `special object (pdice 이용)`). 마셔 명령이 담긴 주문 대신 pdice로 특수 효과를
+ * 고른다(magic1.c:540-600, #205 D6). object 플래그라 다른 object 비트와 함께 여기에 둔다.
+ */
+export const OSPECI = 44
 
 /** hex string에서 지정 비트가 속한 바이트 값(0–255)을 읽는다. 범위 밖이면 0. */
 function byteAt(hex: string, bit: number): number {

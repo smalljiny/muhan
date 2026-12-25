@@ -1,0 +1,193 @@
+// 진입한 뒤의 게임 화면. 페이지는 스크롤하지 않고 로그와 양옆 패널이 각자 스크롤한다.
+// - 넓은 화면: 나, 로그와 입력 영역, 방의 세 칸.
+// - 좁은 화면: 한 단이고 두 패널은 버튼으로 아래에서 연다. 요약, 출구 줄, 여는 버튼은 이때만 그린다.
+// 품목 표에서 고른 상품과 설정 표가 입력줄에 채울 말은 로그와 입력 영역이 함께 쓰므로 여기서 든다.
+// 폭이 바뀌어도 로그와 입력 영역은 같은 자리에 남아, 쓰던 글과 고른 탭이 사라지지 않는다.
+import { useCallback, useState, type Ref } from 'react'
+
+import type { GameActions } from '../useGameActions'
+import type { WsClientSnapshot } from '../transport/wsClient'
+import type { RoomState } from '../transport/roomState'
+import { ExitRow } from './ExitRow'
+import { GameLog, type GameLogHandle } from './GameLog'
+import styles from './GameScreen.module.css'
+import type { PickedProduct } from './logTable'
+import { InputArea, type CommandLineProps, type FillRequest } from './InputArea'
+import { PanelButtons } from './PanelButtons'
+import { RoomPanel, type RoomPanelProps } from './RoomPanel'
+import { SelfPanel } from './SelfPanel'
+import { SidePanel } from './SidePanel'
+import type { ChannelFilterState } from './useChannelFilter'
+import type { FirstStepsState } from './useFirstSteps'
+import { useNarrowViewport } from './useNarrowViewport'
+import type { OptionsButtonProps } from './useOptionsButton'
+import { usePanelSheet, type PanelSheet } from './usePanelSheet'
+import type { TellSoundState } from './useTellSound'
+import type { TextSizeState } from './useTextSize'
+import { VitalsSummary } from './VitalsSummary'
+
+export interface GameScreenProps {
+  snapshot: WsClientSnapshot
+  actions: GameActions
+  commandLine: CommandLineProps
+  channelFilter: ChannelFilterState
+  firstSteps?: FirstStepsState
+  textSize: TextSizeState
+  tellSound: TellSoundState
+  logRef?: Ref<GameLogHandle>
+  /** 좁은 화면에서만 준다. */
+  optionsButton?: OptionsButtonProps | null
+}
+
+/** 품목 표에서 고른 상품. 다른 방의 상점에서는 같은 부름말이 다른 물건을 부를 수 있어, 방이 바뀌면 푼다. */
+function usePickedProduct(roomId: number | null) {
+  const [picked, setPicked] = useState<PickedProduct | null>(null)
+  const [lastRoomId, setLastRoomId] = useState(roomId)
+  if (roomId !== lastRoomId) {
+    setLastRoomId(roomId)
+    setPicked(null)
+  }
+  return [picked, setPicked] as const
+}
+
+export function GameScreen({
+  snapshot,
+  actions,
+  commandLine,
+  channelFilter,
+  firstSteps,
+  textSize,
+  tellSound,
+  logRef,
+  optionsButton = null,
+}: GameScreenProps) {
+  const { room, stats, inventory, options, knownSpells, events, olderChat, commands, session } =
+    snapshot
+  const selfCharacterId = session.characterId
+  const narrow = useNarrowViewport()
+  const [picked, setPicked] = usePickedProduct(room?.roomId ?? null)
+  const [fillRequest, setFillRequest] = useState<FillRequest | null>(null)
+  // 표를 메모하므로 두 콜백의 참조를 유지한다.
+  const pickProduct = useCallback(
+    (product: PickedProduct) => {
+      setPicked(product)
+      setFillRequest(product)
+    },
+    [setPicked],
+  )
+  const fillFromTable = useCallback(
+    (callWord: string) => {
+      setPicked(null)
+      setFillRequest({ callWord })
+    },
+    [setPicked],
+  )
+  // 글쓰기 칸이 열린 동안에는 칸, 로그, `도망`만 쓴다. 한 줄로 받는 대화는 막지 않는다.
+  const boxOpen = commandLine.compose != null
+  const { openPanel, dismiss, sheet, openerProps, counterpartProps } = usePanelSheet(
+    narrow,
+    boxOpen,
+  )
+  // 닫힌 소켓과 hello 전 새 소켓 구간의 송신을 막는다.
+  const disabled = snapshot.status !== 'ready'
+  const roomProps = { room, onMove: actions.move, disabled }
+  return (
+    <div className={styles.columns}>
+      <SelfPanel
+        sheet={sheet('self')}
+        stats={stats}
+        inventory={inventory}
+        onDropItem={actions.dropItem}
+        onRemoveItem={actions.removeItem}
+        onUseItem={actions.activateItem}
+        disabled={disabled}
+      />
+      <main className={styles.center}>
+        {session.phase === 'resumed' && <p className={styles.resumed}>재접속됨</p>}
+        {narrow && <VitalsSummary stats={stats} />}
+        <GameLog
+          ref={logRef}
+          events={events}
+          olderChat={olderChat}
+          commands={commands}
+          hidden={channelFilter.hidden}
+          selfCharacterId={selfCharacterId}
+          gold={stats?.gold ?? null}
+          onRun={commandLine.onSubmit}
+          picked={picked}
+          onPick={pickProduct}
+          options={options}
+          onFill={fillFromTable}
+          disabled={disabled}
+          composing={commandLine.composing}
+          firstSteps={firstSteps}
+          onUnseenTell={tellSound.notify}
+        />
+        <InputArea
+          room={room}
+          inventory={inventory}
+          selfCharacterId={selfCharacterId}
+          knownSpells={knownSpells}
+          mana={stats?.mpCurrent ?? null}
+          actions={actions}
+          commandLine={commandLine}
+          channelFilter={channelFilter}
+          textSize={textSize}
+          tellSound={tellSound}
+          picked={picked}
+          onUnpick={() => setPicked(null)}
+          fillRequest={fillRequest}
+          disabled={disabled}
+          // 연 패널이 이 영역을 덮으므로, 초점이 들어오면 패널을 닫아 가려진 채로 두지 않는다.
+          onFocus={dismiss}
+          narrow={narrow}
+          exitRow={
+            narrow && (
+              <ExitRow
+                {...roomProps}
+                {...counterpartProps('room')}
+                covered={openPanel === 'room'}
+                inert={boxOpen}
+              />
+            )
+          }
+          panelButtons={
+            narrow && (
+              <PanelButtons
+                openerProps={openerProps}
+                dismiss={dismiss}
+                optionsButton={optionsButton}
+                inert={boxOpen}
+              />
+            )
+          }
+        />
+      </main>
+      <RoomSide
+        sheet={sheet('room')}
+        {...roomProps}
+        selfCharacterId={selfCharacterId}
+        onAttack={actions.attack}
+        onGetItem={actions.getItem}
+      />
+    </div>
+  )
+}
+
+interface RoomSideProps extends Omit<RoomPanelProps, 'room'> {
+  sheet: PanelSheet
+  room: RoomState | null
+}
+
+// 넓은 화면에서는 안의 방 구역에 이름이 있어 칸에는 붙이지 않는다. 아래에서 여는 패널은 초점을 받으므로 이름이 있어야 한다.
+const ROOM_SHEET_NAME = { role: 'group', label: '방' } as const
+
+/** 방 정보가 아직 없어도 칸은 남겨 로그의 폭이 흔들리지 않게 한다. */
+function RoomSide({ sheet, room, ...props }: RoomSideProps) {
+  return (
+    <SidePanel sheet={sheet} {...(sheet.narrow ? ROOM_SHEET_NAME : {})} side="right">
+      {room !== null && <RoomPanel room={room} {...props} />}
+      {room === null && sheet.narrow && <p className={styles.waiting}>방 정보를 기다리는 중…</p>}
+    </SidePanel>
+  )
+}

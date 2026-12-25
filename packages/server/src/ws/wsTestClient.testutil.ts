@@ -1,3 +1,4 @@
+import type { IncomingHttpHeaders } from 'node:http'
 import { serverEventSchema, PROTOCOL_VERSION, type ServerEvent } from 'shared'
 import type { FastifyInstance } from 'fastify'
 import { WebSocket } from 'ws'
@@ -239,6 +240,32 @@ export function waitForUnexpectedResponse(ws: WebSocket, timeoutMs = 2000): Prom
   })
 }
 
+/** `readRejectedUpgrade`가 돌려주는 거부 응답. */
+export interface RejectedUpgrade {
+  status: number | undefined
+  headers: IncomingHttpHeaders
+  body: string
+}
+
+/** 거부된 upgrade의 상태·헤더와 끝까지 읽은 본문을 돌려준다. 상태만 보면 `waitForUnexpectedResponse`를 쓴다. */
+export function readRejectedUpgrade(ws: WebSocket, timeoutMs = 2000): Promise<RejectedUpgrade> {
+  return waitForEvent<RejectedUpgrade>(timeoutMs, 'readRejectedUpgrade', (settle, fail) => {
+    ws.once('unexpected-response', (_req, res) => {
+      const chunks: Buffer[] = []
+      res.on('data', (chunk: Buffer) => chunks.push(chunk))
+      res.once('error', fail)
+      res.once('end', () =>
+        settle({
+          status: res.statusCode,
+          headers: res.headers,
+          body: Buffer.concat(chunks).toString('utf8'),
+        }),
+      )
+    })
+    ws.once('open', () => fail(new Error('거부되어야 할 upgrade가 열렸다')))
+  })
+}
+
 // ── 세션 FSM(Story 4) 종단 연결 헬퍼 ──────────────────────────────────────────
 
 /**
@@ -254,8 +281,8 @@ export function waitForUnexpectedResponse(ws: WebSocket, timeoutMs = 2000): Prom
  * 호출한다.
  *
  * `session:entered`까지만 소비한다 — 라이브 월드 묶음이 없는 앱 전용이다. 묶음을 주입한 앱에서는 그 뒤
- * `world:room` → `inventory:snapshot{reason:'entry'}` → `character:stats`가 이어지므로, 반환된 리더로 다음
- * 응답을 읽으려면 세 프레임을 먼저 소비해야 한다(현재 묶음 주입 호출부는 리더로 이후 프레임을 읽지 않는다).
+ * `world:room` → `inventory:snapshot{reason:'entry'}` → `character:spells` → `character:stats`가 이어지므로,
+ * 반환된 리더로 다음 응답을 읽으려면 네 프레임을 먼저 소비해야 한다(현재 묶음 주입 호출부는 리더로 이후 프레임을 읽지 않는다).
  */
 export async function enterCommandState(ws: WebSocket, timeoutMs = 1000): Promise<MessageReader> {
   const reader = createMessageReader(ws)

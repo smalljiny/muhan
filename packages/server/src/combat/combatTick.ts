@@ -13,8 +13,10 @@ import {
   type AttackOutcome,
 } from './resolveAttack.js'
 import { toCombatant } from './combatant.js'
+import { forgetCharmOnKill, isCharmed } from './charmList.js'
 import { resolveAggro, type AggroPlayer } from './aggro.js'
 import { registerEnemy } from './enmity.js'
+import { decideFlee, type FleePlayer } from './flee.js'
 import type { OnCombatTick } from '../world/creatureTick.js'
 import { F_ISSET, MMAGIC, MCHARM, PBLIND } from '../world/hexFlags.js'
 import {
@@ -59,7 +61,10 @@ import {
  *   (d) target 사망 판정을 end-of-round로 지연한다(att_ptr->hpcur<1이면 die) — 몬스터 생존 시에만.
  * death seam은 이제 combatTick이 실행한다(resolveAttack fire-free) — 몬스터 death는 이를 죽인 counter가
  * 1회, target death는 end-of-round 1회(취소 안 됐을 때). 근접이 target을 HP<1로 떨어뜨려도 즉시
- * 발생시키지 않고 pending으로 남긴다. flee 실 연결(update.c:526 PWIMPY/PFEARS)은 범위 밖(Story 8 순수 함수만).
+ * 발생시키지 않고 pending으로 남긴다.
+ *   (e) 보고 뒤 자동 도주 판정(update.c:525-553 death → PWIMPY → PFEARS else-if 체인) — 근접이 표적을
+ *       명중했고, 반격으로 몬스터가 죽지 않았고, 표적의 라운드 끝 사망이 대기하지 않을 때만 표적 1명에게
+ *       `decideFlee`를 적용한다(아래 "자동 도주 판정 seam" 절).
  *
  * ## 라운드 보고 seam (§3.2)
  * `deps.onRoundResolved`(옵셔널)는 몬스터가 표적에게 시전이나 근접으로 행동한 라운드마다 정확히 1회
@@ -67,6 +72,15 @@ import {
  * 보고하지 않는다. 선공 시작은 별도 seam `deps.onAggro`가 받는다. 보고는 모든 상태 변경(end-of-round
  * 사망 실행 포함) 뒤에 하므로 콜백은 확정된 결과만 본다.
  * 콜백 주입 여부는 라운드 진행에 영향을 주지 않는다 — 보고서 조립만 달라진다.
+ *
+ * ## 자동 도주 판정 seam (#198, update.c:525-553)
+ * `deps.autoFlee`(옵셔널)가 주입되면 라운드 보고 뒤에 표적(presentEnemies[0]) 1명에게만 도주를 판정한다.
+ * 판정 조건은 세 가지다 — (1) 이번 라운드에 근접이 있었고 명중했다(미명중 분기 update.c:555-에는 체인이 없고,
+ * `'cast'`(원본 rtn==1 → n=21 → 미명중 분기)에도 체인이 없다), (2) 반격으로 몬스터가 죽지 않았다(update.c:518-523 continue),
+ * (3) 표적의 라운드 끝 사망이 대기하지 않는다(update.c:525-531 death가 체인의 첫 분기 — 사망 취소 상태
+ * 표적(D8)의 명중도 사망 대기라 판정하지 않는다). `profile`이 FleePlayer를 주면 `decideFlee`가 PWIMPY(굴림
+ * 없음) → PFEARS(rng(1,100) 1회) 체인으로 결정하고, 도주면 `execute`를 1회 부른다. 미주입이면 판정도 굴림도
+ * 없어 기존 전투 난수열이 그대로다.
  *
  * ## 시전 치사 라운드 종료 (D7)
  * `castSpell` 안에서 표적의 사망 seam이 실행되면(offensiveSpell 치사 경로) 근접·반격 없이 라운드를
@@ -81,6 +95,18 @@ import {
  * seam을 1회 실행한다(반격 처치 시 다시 취소). MMAGIC 'cast'면 근접이 없어 그 라운드엔 사망하지 않는다.
  * 이 표적은 반격하지 않는다(aliveAtStart). 오라클 사망 판정(update.c `if(att_ptr->hpcur < 1) die()`)이
  * 명중 분기 안에 있는 것을 따른다.
+ *
+ * ## 매혹 억제 (update.c:343-383)
+ * 오라클 `p = is_charm_crt(crt_ptr->name, att_ptr) && MCHARM`을 표적 확정 뒤 라운드마다 1회 계산한다
+ * (`charmed` — 표적 `charmList`에 이 몬스터 이름이 있고 몬스터에 MCHARM이 있다). 매혹이면 표적에게
+ * 시전하지 않고 근접은 빗나감(피해 0)으로 처리한다. MCHARM이어도 매혹하지 않은 표적에게는 평소대로
+ * 시전·근접한다 — 억제는 매혹한 시전자 한 사람에게만 걸린다.
+ *   - 굴림 순서(D4): 억제 여부와 무관하게 굴림은 원본처럼 소비한다. MMAGIC이면 시전 확률 `rng(1,100)`을
+ *     먼저 굴리고 `roll <= 시전 확률 && !charmed`일 때만 시전한다(`mrand(1,100) <= n && !p`). 근접은 명중
+ *     굴림 `rollHit` 1개를 소비한 뒤 빗나감으로 처리한다(`mrand(1,20) >= n && !p`) — 피해·특수공격 굴림 없음.
+ *     같은 시드에서 이후 굴림이 원본과 맞는다.
+ *   - 일반 표적·사망 취소 상태 표적(D8) 모두 같은 규칙이다. 빗나감이라 라운드 끝 사망 대기·자동 도주
+ *     판정이 없다. 반격 순서와 라운드 끝 사망 판정 식은 바꾸지 않는다.
  */
 
 /** 주문 시전 결과 — 'cast'=주문이 그 라운드 근접을 대체(근접 스킵), 'none'=근접 진행(update.c:348 return 1/0). */
@@ -127,6 +153,8 @@ export interface CombatRoundReport {
   readonly monsterDied: boolean
   /** 이번 라운드에 사망 seam이 실행된 플레이어의 characterId(실행 순서). */
   readonly playerDeaths: readonly string[]
+  /** 표적이 흡수로 실제로 잃은 경험치. 발동하지 않았거나 seam이 없으면 `null`, 가진 경험치가 없었으면 0이다. */
+  readonly expDrained: number | null
   /** 라운드 시작 시 presentEnemies 전원의 hp·mp 스냅샷(상태 변경자 판정용). */
   readonly statsBefore: ReadonlyMap<
     string,
@@ -144,6 +172,21 @@ export interface AggroReport {
   readonly targetId: string
 }
 
+/**
+ * 자동 도주 seam(#198) — combatTick이 판정 지점과 체인을, 연결 계층이 판정 입력과 실행을 맡는다.
+ * `combat/`은 `character/flags`를 import하지 않으므로 FleePlayer 조립(라이브 P-flag 합성·도망수치·유효 최대
+ * HP)은 `profile`을 주입하는 연결 계층 몫이다.
+ */
+export interface AutoFleeSeam {
+  /**
+   * 표적 전투상태(라운드 끝 값)와 틱 시각으로 판정 입력을 만든다. 판정할 수 없으면(라이브 미등록 등) undefined.
+   * 던지지 않는 계약 — 조립 실패는 안에서 격리하고(로그) undefined를 돌려준다.
+   */
+  profile(target: PlayerCombatState, now: number): FleePlayer | undefined
+  /** 도주를 실행한다(도망 명령과 같은 실행 코어). 던지지 않는 계약 — 실패는 안에서 격리한다. */
+  execute(characterId: string, room: RoomNode, now: number): void
+}
+
 /** 기본 주문 seam — 항상 'none'(근접 진행). A6 마법 연결이 대체한다. */
 const defaultCastSpell: CastSpellSeam = () => 'none'
 
@@ -155,8 +198,10 @@ interface TargetAction {
 
 /**
  * 표적 근접 단계 — 시전했으면 그대로 넘기고(근접 없음, 사망 대기 없음), 아니면 근접을 굴린다.
- * 사망 취소 상태 표적(D8)은 resolveAttack 대신 rollHit 굴림 1개만 소비해 피해 0 결과를 만들고, 명중이
- * 곧 사망 대기다. 일반 표적은 resolveAttack(fire-free)의 died가 사망 대기다. 굴림 위치는 기존 근접과 같다.
+ * 매혹(charmed)이면 표적 종류와 무관하게 rollHit 굴림 1개만 소비하고 빗나감(피해 0)을 돌려준다(파일 머리
+ * "매혹 억제" 절). 사망 취소 상태 표적(D8)은 resolveAttack 대신 rollHit 굴림 1개만 소비해 피해 0 결과를
+ * 만들고, 명중이 곧 사망 대기다. 일반 표적은 resolveAttack(fire-free)의 died가 사망 대기다. 굴림 위치는
+ * 기존 근접과 같다.
  */
 function targetAction(
   castIncoming: IncomingAction | null,
@@ -164,8 +209,17 @@ function targetAction(
   target: PlayerCombatState,
   ctx: ResolveContext,
   deathCancelled: boolean,
+  charmed: boolean,
 ): TargetAction {
   if (castIncoming !== null) return { incoming: castIncoming, pendingTargetDeath: false }
+  if (charmed) {
+    // 명중 굴림은 소비만 한다(D4, update.c:383 `mrand(1,20) >= n && !p`).
+    rollHit(toCombatant(creature), toCombatant(target), ctx.rng)
+    return {
+      incoming: { kind: 'melee', outcome: noDamageOutcome(false) },
+      pendingTargetDeath: false,
+    }
+  }
   if (deathCancelled) {
     const hit = rollHit(toCombatant(creature), toCombatant(target), ctx.rng)
     return { incoming: { kind: 'melee', outcome: noDamageOutcome(hit) }, pendingTargetDeath: hit }
@@ -221,6 +275,34 @@ export interface CombatTickDeps {
    * `character/flags`를 import하지 않으므로 합성은 연결 계층이 주입한다.
    */
   readonly currentFlags?: (characterId: string) => string
+  /**
+   * 자동 도주 seam(옵셔널, #198) — 근접 명중·반격 처치 없음·라운드 끝 사망 없음일 때만 보고 뒤에 표적에게
+   * 도주를 판정한다(파일 머리 "자동 도주 판정 seam" 절). 미주입이면 판정도 굴림도 없다 — 기존 라운드의 난수
+   * 소비가 그대로다. `profile`·`execute`는 던지지 않아야 한다(계약 — `onRoundResolved`와 같은 선. 모든 상태 변경과
+   * 보고 뒤에 불리므로 위반은 그 몬스터 라운드 뒤처리만 끊는다). 판정 블록은 여기서 try/catch로 감싸지 않는다 —
+   * 프로덕션 전투 tick 래퍼(`ws/tickHandlerWiring.ts`)가 몬스터 단위로 잡아 로그를 남기고 같은 tick의 다음
+   * 몬스터를 진행한다(`ws/autoFleeLiveWorld.isolation.integration.test.ts`가 고정). `combat/`은 `character/flags`를 import하지
+   * 않으므로 `profile` 조립은 연결 계층이 주입한다.
+   */
+  readonly autoFlee?: AutoFleeSeam
+  /** 반격 타격의 무기 숙련 성장 통지(옵셔널) — 틱 문맥에 그대로 싣는다. 던지지 않는 계약이다. */
+  readonly growWeaponProficiency?: ResolveContext['growWeaponProficiency']
+  /**
+   * 경험치 흡수 seam(옵셔널) — 근접이 굴린 흡수량을 받아 차감하고 실제로 뺀 양을 돌려준다. 반격과 사망보다
+   * 먼저 불리므로 같은 라운드의 사망 손실은 줄어든 경험치에서 센다. 던지지 않는 계약이다.
+   */
+  readonly drainExperience?: (characterId: string, rolled: number) => number
+}
+
+/** 근접이 굴린 흡수를 seam에 넘긴다. 발동한 흡수는 늘 6 이상이라 0이면 발동하지 않은 것이다. */
+function drainTarget(
+  seam: CombatTickDeps['drainExperience'],
+  characterId: string,
+  incoming: IncomingAction,
+): number | null {
+  if (seam === undefined || incoming.kind !== 'melee') return null
+  const rolled = incoming.outcome.specialAttack?.expDrain ?? 0
+  return rolled > 0 ? seam(characterId, rolled) : null
 }
 
 /** 전투상태 → 선공 후보 shape(스펙 §3.3). id는 characterId, flags는 tick 시각 합성값이다. */
@@ -249,6 +331,19 @@ function runAggro(deps: CombatTickDeps, creature: CreatureInstance, room: RoomNo
   if (target === null) return
   registerEnemy(creature, target.id)
   deps.onAggro?.({ creature, room, targetId: target.id })
+}
+
+/** 자동 도주 판정(#198) — 판정 지점 조건은 호출자가 확인한다. 도주면 execute 1회. */
+function runAutoFlee(
+  seam: AutoFleeSeam,
+  rng: CombatRng,
+  target: PlayerCombatState,
+  room: RoomNode,
+  now: number,
+): void {
+  const player = seam.profile(target, now)
+  if (player === undefined) return
+  if (decideFlee(player, rng)) seam.execute(target.characterId, room, now)
 }
 
 /**
@@ -286,6 +381,8 @@ export function createCombatTick(deps: CombatTickDeps): OnCombatTick {
     }
 
     const target = presentEnemies[0]!
+    // 매혹 억제 p(update.c:343-346) — 라운드마다 1회 계산한다(파일 머리 "매혹 억제" 절).
+    const charmed = F_ISSET(creature.flags, MCHARM) && isCharmed(target.charmList, creature.name)
 
     // stale-dead 플레이어 가드 — 틱 시작(근접 전) 생존을 스냅샷해 counter 자격을 스코핑한다. 오라클은
     // die()가 죽은 플레이어를 즉시 제거해 반격이 구조적으로 불가능하나, 이 포트는 사망 제거를 #99로
@@ -321,7 +418,11 @@ export function createCombatTick(deps: CombatTickDeps): OnCombatTick {
       deps.firePlayerDeath(dead, deathRoom, deathNow, creature)
     }
     const counters: { characterId: string; outcome: AttackOutcome }[] = []
-    const report = (incoming: IncomingAction, monsterDied: boolean): void => {
+    const report = (
+      incoming: IncomingAction,
+      monsterDied: boolean,
+      expDrained: number | null,
+    ): void => {
       if (onReport === undefined || statsBefore === undefined) return
       onReport({
         creature,
@@ -331,6 +432,7 @@ export function createCombatTick(deps: CombatTickDeps): OnCombatTick {
         counters,
         monsterDied,
         playerDeaths,
+        expDrained,
         statsBefore,
       })
     }
@@ -346,15 +448,17 @@ export function createCombatTick(deps: CombatTickDeps): OnCombatTick {
       fireCreatureDeath: deps.fireCreatureDeath,
       firePlayerDeath,
       ledger: deps.ledgers.for(creature.instanceId),
+      growWeaponProficiency: deps.growWeaponProficiency,
     }
 
     // MMAGIC 주문 분기 — 시전 성공('cast')이면 그 라운드 근접만 스킵한다(update.c:348).
-    // MCHARM 단순화: 오라클 p는 is_charm_crt(name, target) && MCHARM(시전자 특정)이고 시전 확률 굴림
-    // 뒤에 !p로 억제하나(굴림 소비), 여기서는 MCHARM을 blanket no-cast로 근사한다(굴림 미소비, charmer
-    // 특정·charm 전반은 A2/A7 범위 밖). 시전 치사(D7)를 제외하면 반격은 주문과 무관하게 유지한다.
+    // 매혹 억제: 시전 확률 굴림을 먼저 소비하고 매혹이 아닐 때만 시전한다(update.c:352
+    // `mrand(1,100) <= n && !p`, D4). MCHARM이어도 매혹하지 않은 표적에게는 시전한다.
+    // 시전 치사(D7)를 제외하면 반격은 주문과 무관하게 유지한다.
     let castIncoming: IncomingAction | null = null
-    if (F_ISSET(creature.flags, MMAGIC) && !F_ISSET(creature.flags, MCHARM)) {
-      if (deps.rng(1, 100) <= MONSTER_SPELL_CAST_CHANCE) {
+    if (F_ISSET(creature.flags, MMAGIC)) {
+      const castRoll = deps.rng(1, 100)
+      if (castRoll <= MONSTER_SPELL_CAST_CHANCE && !charmed) {
         const hpBeforeCast = target.hpCurrent
         if (castSpell(creature, target, ctx) === 'cast') {
           castIncoming = { kind: 'cast', damage: hpBeforeCast - target.hpCurrent }
@@ -364,7 +468,7 @@ export function createCombatTick(deps: CombatTickDeps): OnCombatTick {
 
     // 시전 치사(D7) — 시전 안에서 표적 사망 seam이 실행됐으면 근접·반격 없이 보고하고 라운드를 끝낸다.
     if (castIncoming !== null && playerDeaths.includes(target.characterId)) {
-      report(castIncoming, false)
+      report(castIncoming, false, null)
       return
     }
 
@@ -374,7 +478,9 @@ export function createCombatTick(deps: CombatTickDeps): OnCombatTick {
     // 시전 치사는 위 D7 분기에서 이미 끝났으므로 여기 오는 'cast'는 비치사 시전뿐이고, 그때 근접이
     // 없어 end-of-round 사망도 없다.
     const deathCancelled = aliveAtStart.get(target) !== true // 라운드 시작(시전 전) HP<1
-    const action = targetAction(castIncoming, creature, target, ctx, deathCancelled)
+    const action = targetAction(castIncoming, creature, target, ctx, deathCancelled, charmed)
+    // 원본처럼 반격과 사망보다 먼저 뺀다(update.c:426-436).
+    const expDrained = drainTarget(deps.drainExperience, target.characterId, action.incoming)
 
     // counter 역순(update.c:501~530): OTHER enemies(presentEnemies[1..]) 먼저, TARGET(presentEnemies[0])
     // 마지막. attack_crt엔 attacker-HP 가드가 없으므로 근접에 죽어가는 target도 last에 반격을 날린다.
@@ -400,6 +506,7 @@ export function createCombatTick(deps: CombatTickDeps): OnCombatTick {
       // 몬스터가 이 counter에 사망 → death 1회 발생(fire-free 이양) + target pending death 취소 후 중단.
       // 오라클 goto crt_died; if(rtn){ continue }로 target 사망 체크를 스킵 → "막타치면 target 생존".
       if (creature.hpcur < 1) {
+        forgetCharmOnKill(player, creature) // 처치자 매혹 목록 정리(creature.c die()의 del_charm_crt).
         fireDeath(toCombatant(creature), ctx)
         monsterDied = true
         break
@@ -413,6 +520,19 @@ export function createCombatTick(deps: CombatTickDeps): OnCombatTick {
     }
 
     // 모든 상태 변경(end-of-round 사망 실행 포함) 뒤 보고 1회.
-    report(action.incoming, monsterDied)
+    report(action.incoming, monsterDied, expDrained)
+
+    // 보고 뒤 자동 도주 판정(#198, update.c:525-553) — 근접 명중 분기에만 체인이 있고, 반격 처치(continue)와
+    // 라운드 끝 사망(체인 첫 분기)이 우선한다. 미주입이면 판정·굴림 없음.
+    if (
+      deps.autoFlee !== undefined &&
+      castIncoming === null &&
+      action.incoming.kind === 'melee' &&
+      action.incoming.outcome.hit &&
+      !monsterDied &&
+      !action.pendingTargetDeath
+    ) {
+      runAutoFlee(deps.autoFlee, deps.rng, target, room, now)
+    }
   }
 }

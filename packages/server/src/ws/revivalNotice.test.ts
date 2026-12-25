@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { RoomNode, ServerEvent } from 'shared'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
-import { makeRoom } from '../world/roomFixtures.testutil.js'
+import { HIDDEN_FLAGS, makeRoom, makeRoomViewSources } from '../world/roomFixtures.testutil.js'
 import { createPresenceBroadcaster } from './presenceBroadcaster.js'
 import { createRoomBroadcast } from './roomBroadcast.js'
 import { sendRevivalNotice, type RevivalNoticeDeps } from './revivalNotice.js'
@@ -10,9 +10,14 @@ import { sendRevivalNotice, type RevivalNoticeDeps } from './revivalNotice.js'
 
 const FROM_ROOM = 50
 const TO_ROOM = 60
-const NAMES: Record<string, string> = { p1: '부활자', o1: '출발방손님', r1: '부활방손님' }
+const NAMES: Record<string, string> = {
+  p1: '부활자',
+  o1: '출발방손님',
+  r1: '부활방손님',
+  h1: '숨은손님',
+}
 
-function setup(rooms: readonly RoomNode[]) {
+function setup(rooms: readonly RoomNode[], hiddenIds: readonly string[] = []) {
   const sent: Array<{ to: string; event: ServerEvent }> = []
   const sendToCharacter = vi.fn((to: string, event: ServerEvent) => {
     sent.push({ to, event })
@@ -23,7 +28,9 @@ function setup(rooms: readonly RoomNode[]) {
   const roomsById = new Map(rooms.map((room) => [room.roomId, room]))
   const deps: RevivalNoticeDeps = {
     resolveRoomById: (roomId) => roomsById.get(roomId),
+    ...makeRoomViewSources(),
     resolveCharacterName,
+    resolveActorFlags: (id) => (hiddenIds.includes(id) ? HIDDEN_FLAGS : ''),
     presence: createPresenceBroadcaster({
       resolveCharacterName,
       resolveActorFlags: () => '',
@@ -71,6 +78,15 @@ describe('sendRevivalNotice', () => {
     const room = h.sent[2]?.event
     expect(room).toMatchObject({ type: 'world:room', roomId: TO_ROOM })
     expect(h.logError).not.toHaveBeenCalled()
+  })
+
+  it('부활 방 world:room은 부활자 기준으로 숨은 다른 점유자를 빼고 숨은 본인은 남긴다(#247)', () => {
+    const room = makeRoom({ roomId: FROM_ROOM, occupants: new Set(['p1', 'o1', 'h1']) })
+    const h = setup([room], ['p1', 'h1'])
+    sendRevivalNotice(h.deps, 'p1', makeCharacter({ _id: 'p1', currentRoom: FROM_ROOM }), room)
+    const view = h.sent[0]?.event
+    if (view?.type !== 'world:room') throw new Error('world:room이 아니다')
+    expect(view.occupants.map((o) => o.characterId)).toEqual(['p1', 'o1'])
   })
 
   it('부활 방을 해석하지 못하면 아무것도 보내지 않고 로그만 남긴다', () => {

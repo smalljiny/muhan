@@ -7,6 +7,7 @@ import { MAX_FRAME_BYTES, registerWebsocket } from './plugin.js'
 import type { SessionAuthPort } from '../auth/sessionAuthPort.js'
 import type { LiveWorldBinding } from './liveWorldBinding.js'
 import type { LiveWorldWiringBundle } from './liveWorldWiring.js'
+import type { BankWiringInputs } from './bankDeps.js'
 import { resetConfigForTests } from '../config/env.js'
 import type { SessionLifecyclePort } from './sessionLifecyclePort.js'
 import {
@@ -98,19 +99,26 @@ describe('WS transport', () => {
     await app.close()
   })
 
-  it('연결 수락 시 하트비트 타이머를 시작해 ctx.heartbeat에 연결한다', async () => {
+  it('연결 수락 시 하트비트 매니저를 ctx.heartbeat에 연결하고 종료 시 stop한다', async () => {
     const app = buildSeededApp()
     await app.ready()
 
     const ws = await injectAuthedWS(app)
     await waitFor(() => app.wsConnections.size === 1)
 
-    // 하트비트 start()가 반환한 타이머 핸들이 ctx에 연결돼야 한다(cleanup·누수 방지 seam).
+    // ctx.heartbeat에는 매니저가 연결돼야 하고, 연결 종료 시 그 stop이 불려야 한다(cleanup·누수 방지 seam).
     const ctx = [...app.wsConnections.values()][0]
-    expect(ctx?.heartbeat).not.toBeNull()
+    expect(ctx).toBeDefined()
+    const hb = ctx?.heartbeat
+    expect(typeof hb?.stop).toBe('function')
+    if (hb == null) throw new Error('heartbeat 슬롯이 비어 있다')
+    const stopSpy = vi.spyOn(hb, 'stop')
 
     ws.terminate()
     await waitFor(() => app.wsConnections.size === 0)
+    // close 핸들러와 cleanupConnection이 각각 부르므로 호출 횟수는 고정하지 않는다.
+    expect(stopSpy).toHaveBeenCalled()
+
     await app.close()
   })
 
@@ -666,12 +674,16 @@ describe('WS transport', () => {
 })
 
 describe('registerWebsocket 시그니처 — 진입 바인딩 인자 제거(#133)', () => {
-  it('6번째 자리는 liveWorldDeps 묶음이고 위치 인자는 2~6개다', () => {
+  it('6번째 자리는 liveWorldDeps 묶음, 7번째 자리는 은행 입력이고 위치 인자는 2~7개다', () => {
     expectTypeOf<Parameters<typeof registerWebsocket>[5]>().toEqualTypeOf<
       LiveWorldWiringBundle | undefined
     >()
+    // 은행 입력은 라이브 월드 묶음과 따로 받는다(bank-command-wiring D13).
+    expectTypeOf<Parameters<typeof registerWebsocket>[6]>().toEqualTypeOf<
+      BankWiringInputs | undefined
+    >()
     expectTypeOf<Parameters<typeof registerWebsocket>['length']>().toEqualTypeOf<
-      2 | 3 | 4 | 5 | 6
+      2 | 3 | 4 | 5 | 6 | 7
     >()
   })
 

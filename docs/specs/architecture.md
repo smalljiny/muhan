@@ -37,7 +37,7 @@
 2. **영속화 경계 확정**: 인메모리 기준 상태(authoritative) 그래프 + MongoDB DB-네이티브 세이브 정책.
 3. **전송 계층 확정**: 손수 `ws` + in-process EventEmitter 채널(Colyseus 기각).
 4. **프로토콜 확정**: 구조화 JSON command/event 계약 + Zod 단일 출처 + 공유 타입.
-5. **입력·i18n 확정**: 구조화 UI와 자유 텍스트 병행, UTF-8 전용, 조사 규칙은 클라이언트에서 렌더.
+5. **입력·i18n 확정**: 구조화 UI와 자유 텍스트 병행, UTF-8 전용, 조사는 문구를 만드는 쪽에서 공용 함수로 고른다.
 6. **인증·권한 확정**: account/character 분리, ~~argon2id~~ **Firebase Auth(세션 쿠키)**(§3.7 보정), RBAC, WS 핸드셰이크.
 7. **테스트 전략 확정**: C 오라클과 대조한 frozen 골든 fixture + property 테스트.
 8. **프로젝트 구성 확정**: pnpm monorepo + Vite/tsup.
@@ -85,7 +85,7 @@
 - 게임 상태와 강하게 결합된다.
 - 목표 규모가 작아 단일 프로세스로 충분하다. 단일 Node 프로세스가 WS 3만~10만 연결을 처리할 수 있어, 수십~수백 CCU 목표를 넉넉히 넘는다.
 
-채널은 EventEmitter 토픽 + 구독 필터다. 방이 채널이고(이동=leave+join), 그 밖에 전역(잡담, 환호), 패거리, 결혼, wiz, eaves 토픽이 있다. 수신자 플래그(PNOBRD·PEAVES·class)는 구독 술어로, 가시성(어둠, 투명) 필터는 송신 시점에 적용한다. 비용과 게이트 곡선(잡담 HP, 레벨20, 일일 한도, 외침 1홉)은 수치까지 이식한다. Redis pub/sub은 수평 확장할 때로 미룬다(도입 시 wildcard 금지, 방별 on-demand 구독).
+채널은 EventEmitter 토픽 + 구독 필터다. 방이 채널이고(이동=leave+join), 그 밖에 전역(잡담, 환호), 패거리, 결혼, wiz, eaves 토픽이 있다. 수신자 플래그(PNOBRD·PEAVES·class)는 구독 술어로, 가시성(어둠, 투명) 필터는 송신 시점에 적용한다. 비용과 게이트 곡선(잡담 HP, 레벨20, 외침 1홉)은 수치까지 이식한다(일일 한도는 원본 한도 플래그를 켜는 경로가 없어 판정하지 않는다, #37). Redis pub/sub은 수평 확장할 때로 미룬다(도입 시 wildcard 금지, 방별 on-demand 구독).
 
 > **HTTP 호스트 보정 (E1, 2026-07-02).** 원래의 "손수 `ws`"는 **HTTP 호스트 프레임워크를 배제하지 않는다**. E1 스캐폴딩은 **Fastify를 HTTP 호스트 계층**으로 채택한다. Fastify는 정적 클라이언트 서빙, `/health`, 후속 인증 REST 엔드포인트(D6)를 담당한다. **게임 소켓은 `@fastify/websocket`**(내부적으로 `ws`를 래핑)으로 붙인다. 그래서 D0의 "손수 `ws`" 원칙(프레임워크가 게임 상태와 채널을 소유하지 않음)이 그대로 유지된다. **Colyseus 기각 근거는 그대로다.** Colyseus는 게임 상태, 룸, StateView를 소유하는 게임 프레임워크라서 기각됐다. Fastify는 그 계층을 건드리지 않는 순수 HTTP 프레임워크이므로 기각 결정과 무관하다. 채널과 브로드캐스트(D3)는 여전히 in-process EventEmitter이며 이 보정으로 바뀌지 않는다.
 
@@ -99,7 +99,7 @@ command(클라→서버)와 event(서버→클라) 계약을 명시적으로 분
 
 **입력=구조화 UI + 자유 텍스트 병행.** 명령은 버튼, 메뉴, 타겟으로 입력하고, 말과 이모트는 자유 채팅으로 입력한다. 숙련 플레이어를 위한 자유 명령줄 옵션도 둔다. 한글 동사-후치 파싱은 자유 모드에서만 쓰는 콘텐츠다.
 
-**i18n**: UTF-8 전용이다(EUC-KR→UTF-8 변환은 `port/`에서 1회). 런타임 변환 경계는 없다. 조사는 Unicode 산술(`(code-0xAC00)%28`)로 클라이언트 i18n 레이어가 렌더한다(서버는 명사와 조사 슬롯 코드를 보낸다). `으로/로`의 ㄹ 예외는 고친다(구현 방식 P2).
+**i18n**: UTF-8 전용이다(EUC-KR→UTF-8 변환은 `port/`에서 1회). 런타임 변환 경계는 없다. 조사는 Unicode 산술(`(code-0xAC00)%28`)로 고른다. 문구를 만드는 쪽(서버 거부 문구, 클라이언트 표시 문구)이 `shared`의 같은 함수를 쓴다([조사 규칙](transport-shell.md#이름-뒤-조사)). `으로/로`의 ㄹ 예외는 고친다(구현 방식 P2).
 
 ### 3.7 인증·권한 (D6)
 
@@ -156,7 +156,7 @@ C 코드를 동작 명세(오라클)로 삼는 **frozen 골든 fixture**를 쓴�
 | D3 브로드캐스트 | in-process EventEmitter 채널, Redis 후순위 | A10(채널=토픽+필터), A4(방=채널); 단일 프로세스 여유, wildcard fan-out 함정(AhsanLab) |
 | D4 프로토콜 | 구조화 JSON command/event, Zod 단일 출처, 공유 타입 | A2(명령=구조화 이벤트, 5 패턴), A3·A11; zod-sockets·OpenFrontIO·tRPC 선례 |
 | D4-b 입력 | 구조화 UI + 자유 텍스트 병행 | A2 §arch(동사-후치는 자유 모드 한정); 확정 |
-| D5 i18n | UTF-8 전용, 클라 조사 렌더 + ㄹ 예외 수정 | A3(변환 1지점, 조사 콘텐츠, ㄹ 버그); 확정 |
+| D5 i18n | UTF-8 전용, 공용 함수로 조사 선택 + ㄹ 예외 수정 | A3(변환 1지점, 조사 콘텐츠, ㄹ 버그); 확정 |
 | D6 인증 | account/character, ~~argon2id~~ **Firebase Auth 세션 쿠키**(§3.7 보정·E3), RBAC, WS 핸드셰이크 | A12(account 독립, 평문 교체, FSM), A13(RBAC, DM defer); Firebase 위임 보정 이슈 #32 |
 | D7 테스트 | frozen 골든 fixture(오라클=생성기) + property | A5~A8 공식·버그 목록; characterization/approval/오라클 대조(Feathers·ApprovalTests·Fallout2-RE) |
 | D8 구성 | pnpm monorepo(shared/server/client/port) + Turborepo; 클라 Vite, **서버 tsc(번들러 없음, dev=tsx), tsup 미채택 보정(E1)** | D4 공유 타입; MongoDB 문서 스키마; monorepo 타입 공유 선례. **tsup 유지보수 정체, 서버는 실행 앱이라 번들 불필요, Fastify 동적 require 충돌 → tsc; §3.8 보정 참조** |
@@ -179,7 +179,7 @@ C 코드를 동작 명세(오라클)로 삼는 **frozen 골든 fixture**를 쓴�
 2. **은행 문서 위치**: character 인라인 vs 별도 컬렉션(A8: 둘 다 가능). 영속화 구현 토픽에서 정한다.
 3. **은행 이자**: 원작의 무이자(as-shipped) vs 경제 확장. 기본은 무이자(P1).
 4. **계정 email 필수/선택**: 인증 구현 토픽에서 정한다.
-5. **PFMBOS(패거리 두목) 임명 규칙**: 오라클에서 확인되지 않는다(A10 §6.5). 새로 설계해야 한다(소셜 구현 토픽).
+5. **PFMBOS(패거리 두목) 임명 규칙**: 원본은 운영자가 패거리 표 파일에 두목 이름을 적었다. 포트는 운영 명령 `ops:family`가 정하고 이름 완전 일치로 판정한다([`family-guild.md`](family-guild.md)).
 6. **오라클 함수 컴파일 범위**: **E8-1(#70)에서 확정(closed)**. 수동 검산(manual)을 우선하고, 함수별로 실제 C 컴파일(c-compile)을 opt-in하는 하이브리드다. A5~A8이 공식을 라인 단위로 이미 추출해 두어서 대부분은 manual로 적은 비용에 만들 수 있다. 러너가 SUT와 교차 검증해 옮겨 적을 때의 실수(transcription)를 막는다. c-compile은 transcription 위험이 높거나 조합 공간이 큰 함수(RNG 굴림 분포, 13×20 thaco_list 등)에만 쓰며, 첫 소비자인 E6 서브 토픽이 opt-in한다. E8-1은 `method` enum만 남겨 두고 c-compile 드라이버는 만들지 않는다.
 7. **후속 구현 에픽 순서**: 제안 순서는 다음과 같다. (a) monorepo 스캐폴딩 → (b) 영속화 기반 → (c) 전송·세션 계층 → (d) 테스트 인프라(게임 규칙 엔진보다 먼저) → (e) 월드 상태 엔진(방, 이동, 인메모리 그래프) → (f) 게임 규칙 엔진(전투, 마법, 진행, 아이템; 여러 토픽) → (g) 인증·계정 → (h) 소셜·채널. 의존 그래프와 에픽 카드 상세는 working 로드맵 `docs/_local/impl-roadmap.md`에 있다. 순서는 각 에픽을 시작할 때 확정한다.
 

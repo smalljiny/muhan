@@ -1,8 +1,16 @@
 import type { CreatureInstance, RoomNode } from 'shared'
-import { fromTemplate, defaultCreatureRng, type CreatureRng } from './creatureFactory.js'
+import {
+  fromTemplate,
+  defaultCarryRoller,
+  defaultCreatureRng,
+  type CarryRoller,
+  type CarrySpawn,
+  type CreatureRng,
+} from './creatureFactory.js'
 import { scheduleNextAction } from './nextAction.js'
 import { F_ISSET, MPERMT, MSUMMO } from './hexFlags.js'
 import type { SpawnTemplateIndex, InstanceIdAllocator } from './spawn.js'
+import { insertCreature } from './nameOrder.js'
 
 /**
  * 사망 라이프사이클 seam(플랜 G5·Story 5). E6 전투가 HP<1을 판정한 뒤 호출하는 진입점을 **정의만**
@@ -22,7 +30,7 @@ import type { SpawnTemplateIndex, InstanceIdAllocator } from './spawn.js'
  *   (3) object.special   = 명령 디스패치(읽어/눌러/사용) → 명령 에픽 담당, 여기 미구현.
  * (2)·(3)은 별개 에픽이 각자의 dispatch point에서 담당한다. 이 모듈은 (1)만 안다.
  *
- * in-place 변형(permMon[i].ltime·room.creatures splice/push)은 tick 계층 carve-out 관례를 따른다
+ * in-place 변형(permMon[i].ltime·room.creatures splice)은 tick 계층 carve-out 관례를 따른다
  * (creatureTick.applyResult·respawnPermCreatures 선례). `now`는 명시 인자로 받는다(Date.now 금지,
  * respawnPermCreatures(room, now, deps) signature 미러).
  */
@@ -33,13 +41,16 @@ export interface CreatureDeathDeps {
   readonly templates: SpawnTemplateIndex
   /** 방별 monotonic idx 발급기(D7) — 소환 몬스터 instanceId 발급. */
   readonly alloc: InstanceIdAllocator
-  /** carry/gold 랜덤화 seam(기본 결정적 identity) — 소환 몬스터 loot. */
+  /** 금화 랜덤화 seam(기본 결정적 identity) — 소환 몬스터 금화. */
   readonly rng?: CreatureRng
+  /** 소지품 굴림 seam(기본 빈손) — 소환 몬스터는 값 ±10% 변동(`'jitter'`)으로 굴린다(오라클 creature.c). */
+  readonly carryRoller?: CarryRoller
 }
 
 /**
  * MSUMMO 소환(summon_crt, creature.c:821) — 사망 몬스터가 MSUMMO면 `special` 몬스터 번호로 부하 1마리를
- * 소환한다. total=1(원본 1마리). special=0이거나 템플릿이 없으면 소환하지 않는다.
+ * 소환한다. total=1(원본 1마리). special=0이거나 템플릿이 없으면 소환하지 않는다. 소환 몬스터는 소지품을
+ * 값 ±10% 변동(`'jitter'`)으로 굴린 뒤 금화를 굴린다(오라클 summon_crt creature.c:855-882).
  *
  * 타이머 초기화는 random 스폰(update.c:154)과 동일하게 소환 시각 now 기준이다 — nextActionAt=now+cadence,
  * scavenge/wander 게이트=now. idx는 방별 monotonic 발급기(D7).
@@ -60,14 +71,15 @@ export function onDeathSummon(
 
   const rng = deps.rng ?? defaultCreatureRng
   const idx = deps.alloc.next(room)
-  const summoned = fromTemplate(dead.special, room.roomId, idx, rng, deps.templates)
+  const carry: CarrySpawn = { roller: deps.carryRoller ?? defaultCarryRoller, valueMode: 'jitter' }
+  const summoned = fromTemplate(dead.special, room.roomId, idx, rng, deps.templates, carry)
   if (summoned === undefined) return [] // load_crt < 0(알 수 없는 몬스터 번호)
 
   // 소환 시각 기준 타이머 초기화(원본 summon_crt — LT_ATTCK/MSCAV/MWAND.ltime = t).
   scheduleNextAction(summoned, now) // nextActionAt = now + cadence(dex)
   summoned.lastScavengeAt = now
   summoned.lastWanderAt = now
-  room.creatures.push(summoned)
+  insertCreature(room, summoned)
   return [summoned]
 }
 
@@ -128,7 +140,7 @@ export function onCreatureDeath(
     // 2. MSUMMO 소환(부하 1마리).
     onDeathSummon(dead, room, now, deps)
   } finally {
-    // 3. 제거 — 죽은 몬스터를 방 creatures[]에서 splice(참조 기반, 소환 push와 무관).
+    // 3. 제거 — 죽은 몬스터를 방 creatures[]에서 splice(참조 기반, 소환 삽입과 무관).
     //    1·2가 던져도 실행한다. 예외는 삼키지 않고 그대로 올려 보낸다(격리는 사망 seam 책임).
     const idx = room.creatures.indexOf(dead)
     if (idx >= 0) room.creatures.splice(idx, 1)

@@ -17,10 +17,15 @@ import {
   injectAuthedWS,
   createMessageReader,
   enterCommandState,
+  enterCreateFlow,
   waitFor,
   DEFAULT_TEST_ORIGIN,
 } from './wsTestClient.testutil.js'
+import { CREATE_SENTINEL, SELECT_CHARACTER_PROMPT_ID } from './fsm/sessionFsm.js'
 import { makeTemplateIndex } from '../items/objectFixtures.testutil.js'
+import { composeCharacterFlags } from '../character/flags.js'
+import { checkPvpGate } from '../combat/pvp.js'
+import { F_ISSET, PCHAOS } from '../world/hexFlags.js'
 
 // Story 7 T7.3 — account-character seam 통합 테스트.
 //
@@ -195,6 +200,37 @@ describe('account-character seam 통합 (select/enter/resume)', () => {
     expect(next).toMatchObject({ type: 'error' })
   })
 
+  it('다섯을 가진 계정이 생성을 고르면 rule_rejected만 받고, 이어서 가진 캐릭터로 들어간다', async () => {
+    for (let i = 2; i <= 5; i += 1) {
+      await characters.insert(makeCharacter({ _id: `char-A${i}`, name: `무한전사${i}` }))
+    }
+    const app = await buildAdapterApp()
+    const ws = await authedClient(app)
+
+    const reader = createMessageReader(ws)
+    await reader.next() // system:hello
+    ws.send(JSON.stringify({ type: 'system:ready', protocolVersion: PROTOCOL_VERSION }))
+    await reader.next() // session:characterList
+    await reader.next() // session:prompt(selectCharacter)
+
+    ws.send(
+      JSON.stringify({
+        type: 'session:reply',
+        promptId: SELECT_CHARACTER_PROMPT_ID,
+        value: CREATE_SENTINEL,
+      }),
+    )
+    expect(await reader.next()).toMatchObject({
+      type: 'error',
+      code: 'rule_rejected',
+      message: '캐릭터는 다섯까지 만들 수 있습니다. 새로 만들려면 먼저 캐릭터를 삭제하십시요.',
+    })
+
+    // 바로 다음 프레임이 entered다 — 거부 뒤에 목록이나 물음이 끼지 않았다.
+    ws.send(JSON.stringify({ type: 'session:selectCharacter', characterId: 'char-A5' }))
+    expect(await reader.next()).toMatchObject({ type: 'session:entered', characterId: 'char-A5' })
+  })
+
   it('link-dead 재접속 → 같은 캐릭터 select → session:resumed (재연결 seam 관통)', async () => {
     const app = await buildAdapterApp()
 
@@ -223,5 +259,70 @@ describe('account-character seam 통합 (select/enter/resume)', () => {
     ws2.send(JSON.stringify({ type: 'debug:echo', text: '퐁', id: 'r1' }))
     const echo = await reader.next()
     expect(echo).toMatchObject({ type: 'debug:echo:result', text: '퐁', correlationId: 'r1' })
+  })
+
+  // 생성 선악 선택(1=선/2=악)은 PCHAOS 동의 선택이다(command1.c:302-316). 실 WS 인터뷰로 만든 캐릭터를
+  // 다시 조회해 chaos가 PvP 동의 게이트(combat/pvp.ts:146-150)의 입력 비트로 이어지는지 관통 검증한다.
+  describe('생성 선악 선택 → PvP 동의(chaos)', () => {
+    /** 동의한 상대 — PCHAOS가 선 캐릭터. 생성 캐릭터 쪽 동의 검사만 고립시킨다. */
+    const consentingFlags = composeCharacterFlags(makeCharacter({ chaos: true }), 0)
+    const room = { flags: [] }
+
+    /** 인터뷰를 선택 값으로 완주한 뒤 계정 목록에서 새 캐릭터를 다시 조회한다. */
+    async function createViaInterview(alignment: string, name: string): Promise<Character> {
+      const app = await buildAdapterApp()
+      const ws = await authedClient(app)
+      await enterCreateFlow(ws, { alignment, name })
+      const created = (await characters.findByAccount(ACCT_A)).find((c) => c.name === name)
+      expect(created).toBeDefined()
+      if (created === undefined) throw new Error('생성 캐릭터 조회 실패')
+      return created
+    }
+
+    it('선택 2(악)는 chaos true·PCHAOS 비트라 그 캐릭터 쪽 동의 검사를 통과한다', async () => {
+      const created = await createViaInterview('2', '악한전사')
+      expect(created.chaos).toBe(true)
+      expect(created.alignment).toBe(0)
+      const flags = composeCharacterFlags(created, 0)
+      expect(F_ISSET(flags, PCHAOS)).toBe(true)
+
+      const asAttacker = checkPvpGate({
+        attacker: { flags, level: created.level },
+        defender: { flags: consentingFlags, level: 1 },
+        room,
+        checkWarResult: true,
+      })
+      const asDefender = checkPvpGate({
+        attacker: { flags: consentingFlags, level: 1 },
+        defender: { flags, level: 1 },
+        room,
+        checkWarResult: true,
+      })
+      expect(asAttacker.ok).toBe(true)
+      expect(asDefender.ok).toBe(true)
+    })
+
+    it('선택 1(선)은 chaos false라 그 캐릭터 쪽 동의 검사에서 막힌다', async () => {
+      const created = await createViaInterview('1', '선한전사')
+      expect(created.chaos).toBe(false)
+      expect(created.alignment).toBe(0)
+      const flags = composeCharacterFlags(created, 0)
+      expect(F_ISSET(flags, PCHAOS)).toBe(false)
+
+      const asAttacker = checkPvpGate({
+        attacker: { flags, level: created.level },
+        defender: { flags: consentingFlags, level: 1 },
+        room,
+        checkWarResult: true,
+      })
+      const asDefender = checkPvpGate({
+        attacker: { flags: consentingFlags, level: 1 },
+        defender: { flags, level: 1 },
+        room,
+        checkWarResult: true,
+      })
+      expect(asAttacker).toEqual({ ok: false, reason: '당신은 선하다는걸 아세요.' })
+      expect(asDefender).toEqual({ ok: false, reason: '그 사용자는 선해서 공격할 수 없습니다.' })
+    })
   })
 })

@@ -38,8 +38,12 @@ export interface NameMatchable {
   readonly keys?: readonly string[]
 }
 
-/** `EQUAL` 한 후보 판정 — `name`·`keys` 중 하나라도 `query`를 접두로 가지면 참. */
-function equals(candidate: NameMatchable, query: string): boolean {
+/**
+ * `EQUAL` 한 후보 판정 — `name`·`keys` 중 하나라도 `query`를 접두로 가지면 참. `matchTarget`의 후보 판정이며,
+ * 서수 없이 후보마다 거르는 `모두` 이름 필터(`get_all_rom`의 `모든X`)도 같은 규칙으로 이 함수를 쓴다.
+ * 가시성 게이트는 갖지 않는다(아래 경계 절과 같다).
+ */
+export function matchesTargetName(candidate: NameMatchable, query: string): boolean {
   if (candidate.name.startsWith(query)) return true
   // keys 미보유면 name 단독 검사로 끝난다(플레이어 리졸버 계약).
   return candidate.keys?.some((key) => key.startsWith(query)) ?? false
@@ -57,7 +61,7 @@ export function matchTarget<T extends NameMatchable>(
 ): T | undefined {
   let match = 0
   for (const candidate of candidates) {
-    if (!equals(candidate, query)) continue
+    if (!matchesTargetName(candidate, query)) continue
     match++
     if (match === ordinal) return candidate
   }

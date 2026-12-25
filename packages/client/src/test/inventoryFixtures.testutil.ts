@@ -21,7 +21,7 @@ export function makeItemView(overrides: Partial<InventoryItemView> = {}): Invent
 
 /** 소지품 배열을 와이어 `inventory:snapshot` 이벤트로 감싼다. */
 export function inventorySnapshotEvent(
-  reason: 'entry' | 'list',
+  reason: Extract<ServerEvent, { type: 'inventory:snapshot' }>['reason'],
   items: readonly InventoryItemView[],
 ): Extract<ServerEvent, { type: 'inventory:snapshot' }> {
   return { type: 'inventory:snapshot', reason, items: [...items] }

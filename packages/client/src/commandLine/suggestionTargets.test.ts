@@ -1,0 +1,304 @@
+// 추천할 대상의 표(web-client-suggestions 스펙 §3.1 「대상」). 기대값은 리터럴로 적는다.
+import { describe, expect, it } from 'vitest'
+
+import { makeItemView } from '../test/inventoryFixtures.testutil.js'
+import { makeEmptyRoom } from '../test/roomFixtures.testutil.js'
+import type { InventoryState } from '../transport/inventoryState.js'
+import type { RoomState } from '../transport/roomState.js'
+import {
+  suggestionTargets,
+  type SuggestionTarget,
+  type SuggestionTargetKind,
+  type SuggestionTargetSources,
+} from './suggestionTargets.js'
+
+const SELF = 'self'
+
+type Carried = InventoryState[number]
+
+function creatures(...names: readonly string[]): RoomState['creatures'] {
+  return names.map((name, i) => ({ instanceId: `m${String(i)}`, name, level: 1 }))
+}
+
+function items(...names: readonly string[]): RoomState['items'] {
+  return names.map((name, i) => ({ instanceId: `i${String(i)}`, name }))
+}
+
+/** `나`가 본인이다. */
+function occupants(...names: readonly string[]): RoomState['occupants'] {
+  return names.map((name) => ({ characterId: name === '나' ? SELF : `c-${name}`, name }))
+}
+
+function carried(name: string, overrides: Partial<Carried> = {}): Carried {
+  return makeItemView({ id: `o-${name}`, name, ...overrides })
+}
+
+function targetsOf(sources: Partial<SuggestionTargetSources>): readonly SuggestionTarget[] {
+  return suggestionTargets({ room: null, inventory: null, selfCharacterId: SELF, ...sources })
+}
+
+function ofKind(
+  kind: SuggestionTargetKind,
+  sources: Partial<SuggestionTargetSources>,
+): readonly SuggestionTarget[] {
+  return targetsOf(sources).filter((target) => target.kind === kind)
+}
+
+function labelsAndCallWords(targets: readonly SuggestionTarget[]): readonly (readonly string[])[] {
+  return targets.map(({ label, callWord }) => [label, callWord])
+}
+
+const WIMPY: SuggestionTarget = {
+  kind: 'wimpy',
+  label: '도망수치',
+  callWord: '도망수치',
+  actions: [
+    { label: '50 설정', text: '도망수치 50 설정' },
+    { label: '100 설정', text: '도망수치 100 설정' },
+    { label: '150 설정', text: '도망수치 150 설정' },
+    { label: '해제', text: '도망수치 해제' },
+  ],
+}
+
+describe('종류마다의 동작', () => {
+  it('몬스터는 공격, 봐', () => {
+    expect(
+      ofKind('creature', { room: makeEmptyRoom({ creatures: creatures('늙은 해적') }) }),
+    ).toStrictEqual([
+      {
+        kind: 'creature',
+        label: '늙은 해적',
+        callWord: '늙은',
+        actions: [
+          { label: '공격', text: '늙은 공격' },
+          { label: '봐', text: '늙은 봐' },
+        ],
+      },
+    ])
+  })
+
+  it('사람은 봐, 따라', () => {
+    expect(
+      ofKind('person', { room: makeEmptyRoom({ occupants: occupants('타이') }) }),
+    ).toStrictEqual([
+      {
+        kind: 'person',
+        label: '타이',
+        callWord: '타이',
+        actions: [
+          { label: '봐', text: '타이 봐' },
+          { label: '따라', text: '타이 따라' },
+        ],
+      },
+    ])
+  })
+
+  it('사용 동사가 없는 소지품은 봐, 버려', () => {
+    expect(ofKind('carried', { inventory: [carried('녹슨 검')] })).toStrictEqual([
+      {
+        kind: 'carried',
+        label: '녹슨 검',
+        callWord: '녹슨',
+        actions: [
+          { label: '봐', text: '녹슨 봐' },
+          { label: '버려', text: '녹슨 버려' },
+        ],
+      },
+    ])
+  })
+
+  it.each([
+    ['drink', '마셔'],
+    ['read', '읽어'],
+    ['zap', '사용'],
+  ] as const)('사용 동사가 %s인 소지품은 봐와 버려 사이에 %s', (useVerb, verb) => {
+    const [target] = ofKind('carried', { inventory: [carried('붉은 것', { useVerb })] })
+    expect(target?.actions).toStrictEqual([
+      { label: '봐', text: '붉은 봐' },
+      { label: verb, text: `붉은 ${verb}` },
+      { label: '버려', text: '붉은 버려' },
+    ])
+  })
+
+  it('방의 사물은 봐, 주워', () => {
+    expect(
+      ofKind('roomItem', { room: makeEmptyRoom({ items: items('낡은 상자') }) }),
+    ).toStrictEqual([
+      {
+        kind: 'roomItem',
+        label: '낡은 상자',
+        callWord: '낡은',
+        actions: [
+          { label: '봐', text: '낡은 봐' },
+          { label: '주워', text: '낡은 주워' },
+        ],
+      },
+    ])
+  })
+
+  it('도망수치는 방과 소지품이 없어도 하나 있다', () => {
+    expect(targetsOf({})).toStrictEqual([WIMPY])
+  })
+})
+
+it('몬스터, 사람, 소지품, 사물, 도망수치의 순서다', () => {
+  const targets = targetsOf({
+    room: makeEmptyRoom({
+      items: items('상자'),
+      occupants: occupants('타이'),
+      creatures: creatures('들쥐', '해적'),
+    }),
+    inventory: [carried('단검')],
+  })
+  expect(targets.map(({ label }) => label)).toStrictEqual([
+    '들쥐',
+    '해적',
+    '타이',
+    '단검',
+    '상자',
+    '도망수치',
+  ])
+})
+
+describe('이름과 부름말', () => {
+  it('같은 이름의 몬스터는 둘째부터 이름과 부름말에 번호를 붙인다', () => {
+    const targets = ofKind('creature', {
+      room: makeEmptyRoom({ creatures: creatures('늙은 해적', '늙은 해적') }),
+    })
+    expect(labelsAndCallWords(targets)).toStrictEqual([
+      ['늙은 해적', '늙은'],
+      ['늙은 해적 2', '늙은 2'],
+    ])
+    expect(targets[1]?.actions).toStrictEqual([
+      { label: '공격', text: '늙은 2 공격' },
+      { label: '봐', text: '늙은 2 봐' },
+    ])
+  })
+
+  it('이름의 번호는 전체 이름으로, 부름말의 번호는 단어로 시작하는 이름으로 센다', () => {
+    const targets = ofKind('creature', {
+      room: makeEmptyRoom({ creatures: creatures('해적선장', '해적', '늙은 해적', '해적') }),
+    })
+    expect(labelsAndCallWords(targets)).toStrictEqual([
+      ['해적선장', '해적선장'],
+      ['해적', '해적 2'],
+      ['늙은 해적', '늙은'],
+      ['해적 2', '해적 3'],
+    ])
+  })
+
+  it('사람의 부름말은 번호 없는 이름이고, 봐와 따라의 번호는 본인도 센다', () => {
+    const room = makeEmptyRoom({
+      occupants: [
+        { characterId: SELF, name: '타이거' },
+        { characterId: 'c1', name: '타이' },
+      ],
+    })
+    expect(ofKind('person', { room })).toStrictEqual([
+      {
+        kind: 'person',
+        label: '타이',
+        callWord: '타이',
+        actions: [
+          { label: '봐', text: '타이 2 봐' },
+          { label: '따라', text: '타이 2 따라' },
+        ],
+      },
+    ])
+  })
+
+  it('착용한 장비는 넣지 않고 번호에도 세지 않는다', () => {
+    const inventory = [carried('녹슨 투구', { equipped: true, slot: 1 }), carried('녹슨 검')]
+    expect(labelsAndCallWords(ofKind('carried', { inventory }))).toStrictEqual([
+      ['녹슨 검', '녹슨'],
+    ])
+  })
+
+  it('같은 이름의 소지품은 첫 하나만 있고, 뺀 것도 번호에 센다', () => {
+    const inventory = [
+      carried('녹슨 검', { id: 'o1' }),
+      carried('녹슨 검', { id: 'o2' }),
+      carried('녹슨 창'),
+    ]
+    expect(labelsAndCallWords(ofKind('carried', { inventory }))).toStrictEqual([
+      ['녹슨 검', '녹슨'],
+      ['녹슨 창', '녹슨 3'],
+    ])
+  })
+
+  it('같은 이름의 사물은 첫 하나만 있고, 뺀 것도 번호에 센다', () => {
+    const room = makeEmptyRoom({ items: items('낡은 상자', '낡은 상자', '낡은 책') })
+    expect(labelsAndCallWords(ofKind('roomItem', { room }))).toStrictEqual([
+      ['낡은 상자', '낡은'],
+      ['낡은 책', '낡은 3'],
+    ])
+  })
+
+  it('소지품과 사물의 이름이 같으면 둘 다 있고 번호는 따로 센다', () => {
+    const targets = targetsOf({
+      room: makeEmptyRoom({ items: items('단검') }),
+      inventory: [carried('단검')],
+    })
+    expect(targets.map(({ kind, callWord }) => [kind, callWord])).toStrictEqual([
+      ['carried', '단검'],
+      ['roomItem', '단검'],
+      ['wimpy', '도망수치'],
+    ])
+  })
+})
+
+describe('부를 수 없는 이름', () => {
+  it.each(['30 백금 조각들', ' '])('부를 수 있는 동작이 없는 대상(%j)은 뺀다', (name) => {
+    const room = makeEmptyRoom({
+      creatures: creatures(name),
+      occupants: occupants(name),
+      items: items(name),
+    })
+    expect(targetsOf({ room, inventory: [carried(name)] })).toStrictEqual([WIMPY])
+  })
+
+  it('뺀 대상 뒤의 대상은 그대로 있다', () => {
+    const room = makeEmptyRoom({ items: items('30 백금 조각들', '상자') })
+    expect(labelsAndCallWords(ofKind('roomItem', { room }))).toStrictEqual([['상자', '상자']])
+  })
+
+  it('부를 수 없는 동작만 뺀다', () => {
+    const room = makeEmptyRoom({ items: items('모두 검') })
+    const targets = targetsOf({ room, inventory: [carried('백냥 주머니')] })
+    expect(targets.map(({ label, actions }) => [label, actions])).toStrictEqual([
+      ['백냥 주머니', [{ label: '봐', text: '백냥 봐' }]],
+      ['모두 검', [{ label: '봐', text: '모두 봐' }]],
+      ['도망수치', WIMPY.actions],
+    ])
+  })
+
+  it('모두의 검은 부를 수 있어 남는다', () => {
+    const room = makeEmptyRoom({ items: items('모두의 검') })
+    expect(ofKind('roomItem', { room }).map(({ actions }) => actions)).toStrictEqual([
+      [
+        { label: '봐', text: '모두의 봐' },
+        { label: '주워', text: '모두의 주워' },
+      ],
+    ])
+  })
+})
+
+describe('볼 수 없는 방', () => {
+  const inventory = [carried('단검')]
+  const contents = {
+    creatures: creatures('들쥐'),
+    occupants: occupants('나', '타이'),
+    items: items('상자'),
+  }
+
+  it.each<[string, RoomState | null]>([
+    ['방이 없으면', null],
+    ['어두우면', makeEmptyRoom({ ...contents, obscured: 'dark' })],
+    ['눈이 멀었으면', makeEmptyRoom({ ...contents, obscured: 'blind' })],
+  ])('%s 방의 대상은 없고 소지품과 도망수치는 남는다', (_title, room) => {
+    expect(targetsOf({ room, inventory }).map(({ kind }) => kind)).toStrictEqual([
+      'carried',
+      'wimpy',
+    ])
+  })
+})

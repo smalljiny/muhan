@@ -1,12 +1,12 @@
 /**
  * castOffensive — 몬스터·플레이어가 함께 쓰는 공격 주문 시전 공통 코어(magic1.c:1086-1132, offensive_spell
- * CAST 경로). 오라클 순서를 한 곳에 고정한다:
- *   1. 마나 소비 `caster.mpCurrent -= osp.mp`(write-through, magic1.c:1086-1087)
+ * 실행부 — how 전 경로, 마나 차감은 CAST 한정). 오라클 순서를 한 곳에 고정한다:
+ *   1. 마나 소비 `caster.mpCurrent -= osp.mp`(write-through) — 마나 차감은 `spendCastMana`(castContext.ts)가 CAST 경로에서만 한다.
  *   2. spell_fail 굴림(클래스 필터 없음, magic1.c:1089-1091) — 실패면 `{kind:'failed'}`(마나 소비 유지)
  *   3. offensiveSpell — 피해 주사위 → tier5 도술사 검사(gated 한정) → 저항·장부·적대 등록·HP·사망
  *
- * tier5 도술사 판정은 offensiveSpell 한 곳(주사위 직후)에서만 한다. 그래서 비-MAGE의 tier5 시전도 마나를
- * 소비하고 spell_fail·주사위 난수를 소비한 뒤 `{kind:'mage-only'}`로 끝난다(#221).
+ * tier5 도술사 판정은 offensiveSpell 한 곳(주사위 직후)에서만 한다. 그래서 비-MAGE의 tier5 시전도(CAST 경로)
+ * 마나를 소비하고 spell_fail·주사위 난수를 소비한 뒤 `{kind:'mage-only'}`로 끝난다(#221).
  *
  * 플레이어 자기대상 경로 `castOffensiveSelf`(magic1.c:894-1015)도 이 모듈에 둔다 — 같은 bns·도술사 판정을
  * 쓰지만 spell_fail·저항·장부·성장·사망이 없고 마나를 피해 뒤에 소비한다.
@@ -16,7 +16,8 @@ import type { OspellEntry } from 'shared'
 import type { Combatant } from '../combat/combatant.js'
 import type { PlayerCombatState } from '../combat/playerState.js'
 import type { Caster } from './caster.js'
-import type { CastContext } from './castContext.js'
+import type { ResolveContext } from '../combat/resolveAttack.js'
+import { spendCastMana, type CastContext, type DeliveryFields } from './castContext.js'
 import { SpellDispatch } from './dispatch.js'
 import {
   registerOffensiveSpells,
@@ -27,7 +28,7 @@ import {
 import { spellFail } from './spellFail.js'
 
 /** tier5 도술사 차단 결과 — 대상·자기대상 시전 결과가 함께 쓴다. */
-export interface CastMageOnly {
+interface CastMageOnly {
   readonly kind: 'mage-only'
 }
 
@@ -37,8 +38,11 @@ export type CastOffensiveResult =
   | CastMageOnly
   | { readonly kind: 'hit'; readonly outcome: SpellDamageOutcome }
 
-/** 자기대상 시전 컨텍스트 — bns 계산용 room·gated와 주사위 rng만 쓴다(사망 seam·장부 없음). */
-export type SelfCastContext = Pick<CastContext, 'rng' | 'room' | 'gated'>
+/**
+ * 자기대상 시전 컨텍스트 — bns 계산용 room·gated, 마나 차감 분기용 delivery와 주사위 rng만 쓴다(사망 seam·장부
+ * 없음). 생성은 `castContextOf`로 한다.
+ */
+export type SelfCastContext = Pick<ResolveContext, 'rng' | 'room'> & DeliveryFields
 
 /**
  * 자기대상 공격 주문 결과 — 피해 적용 또는 도술사 차단.
@@ -61,10 +65,9 @@ registerOffensiveSpells(offensiveDispatch)
 /**
  * castOffensiveAt — 공격 주문을 대상에게 시전한다.
  *
- * ## CAST(gated=true) 전용
- * 이 코어는 시전(CAST) 경로만 쓴다 — 마나를 무조건 차감하고 spell_fail을 굴린다. 아이템 전달(gated=false,
- * scroll/potion/wand)은 이 함수를 거치지 않고 offensiveSpell 핸들러를 직접 호출한다(마나 차감·spell_fail
- * 없음, CastContext gated=false 게이트 우회 계약).
+ * ## delivery로 분기
+ * 마나 차감은 `spendCastMana`(castContext.ts)가 CAST 경로에서만 한다. spell_fail·피해 순서는 경로와 무관하게 같고, tier5 도술사
+ * 검사·bns는 offensiveSpell이 `ctx.gated`(delivery 파생)로 가른다(D2).
  *
  * ## 호출자 책임
  * 마나·습득 검사는 호출자가 `evaluateGate`(requiredClasses 없이 — mana·knowledge만)로 먼저 끝낸다. 이 함수는
@@ -92,8 +95,8 @@ export function castOffensiveAt(
   const handler = offensiveDispatch.resolve(spellNo)
   if (handler === undefined) throw new Error(`공격 주문 핸들러 없음: spellNo ${spellNo}`)
 
-  // 1. 마나 소비(magic1.c:1086-1087).
-  caster.mpCurrent -= osp.mp
+  // 1. 마나 소비(magic1.c:1086-1087) — CAST 경로만.
+  spendCastMana(caster, osp.mp, ctx.delivery)
 
   // 2. spell_fail — 실패해도 마나 소비는 유지한다(magic1.c:1089-1091). chance 행 없는 클래스는 굴림 없음.
   if (spellFail(caster.class, caster.level, caster.intBonus, ctx.rng)) return FAILED
@@ -116,9 +119,8 @@ export function castOffensiveAt(
  *
  * spell_fail·마법저항·장부·적대 등록·영역 성장·사망 seam이 없다. 마나·습득 검사는 호출자 책임(evaluateGate)이다.
  *
- * ## CAST(gated=true) 전용
- * 마나를 무조건 차감하므로 시전(CAST) 경로만 쓴다 — 아이템 전달(gated=false, #86)은 이 함수를 쓰지 않는다
- * (오라클은 how==CAST일 때만 마나를 차감한다, magic1.c:922-923). castOffensiveAt과 같은 결정이다.
+ * ## delivery로 분기
+ * 4단계 마나 차감은 `spendCastMana`(castContext.ts)가 CAST 경로에서만 한다. 아이템 경로는 피해만 적용한다(magic1.c:922-923).
  *
  * ## in-place carve-out
  * HP·MP는 라이브 PlayerCombatState에 직접 쓴다(castOffensiveAt·applySpellDamage와 같은 combat carve-out).
@@ -144,7 +146,7 @@ export function castOffensiveSelf(
 
   // 3·4. HP 감소 → 마나 소비(magic1.c:920-923).
   selfState.hpCurrent -= dmg
-  caster.mpCurrent -= osp.mp
+  spendCastMana(caster, osp.mp, ctx.delivery)
 
   // 5. HP 1 클램프 — 자기대상은 사망하지 않는다(magic1.c:1009-1013).
   const clampedToOne = selfState.hpCurrent < 1

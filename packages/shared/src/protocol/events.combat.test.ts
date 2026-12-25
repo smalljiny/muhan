@@ -218,7 +218,14 @@ describe('serverEventSchema (전투 이벤트)', () => {
 
   describe('combat:round', () => {
     /** 근접 피격 형태의 received. */
-    const meleeReceived = { kind: 'melee', hit: true, damage: 12, critical: false, fumble: false }
+    const meleeReceived = {
+      kind: 'melee',
+      hit: true,
+      damage: 12,
+      critical: false,
+      fumble: false,
+      expDrained: null,
+    }
     /** 시전 피격 형태의 received. */
     const castReceived = { kind: 'cast', damage: 9 }
     /** 반격 결과. */
@@ -302,6 +309,42 @@ describe('serverEventSchema (전투 이벤트)', () => {
       expect(serverEventSchema.safeParse(withoutReceived).success).toBe(false)
       const { counter: _counter, ...withoutCounter } = validRound
       expect(serverEventSchema.safeParse(withoutCounter).success).toBe(false)
+    })
+  })
+
+  describe('combat:flee', () => {
+    const fled = { kind: 'fled', direction: '북' }
+    const failed = { kind: 'failed' }
+    const bounced = { kind: 'bounced', reason: '어떤 힘에 의해 다시 되돌아 왔습니다.' }
+    /** 도망 결과 통지의 최소 유효 payload. 각 케이스가 필요한 필드만 덮어쓴다. */
+    const validFlee = { type: 'combat:flee', outcome: fled, expLost: 0 }
+
+    it.each([
+      ['fled', fled],
+      ['failed', failed],
+      ['bounced', bounced],
+    ])('%s outcome은 expLost 0·60 모두 통과한다', (_label, outcome) => {
+      for (const expLost of [0, 60]) {
+        const event = { type: 'combat:flee', outcome, expLost }
+        expect(serverEventSchema.parse(event)).toEqual(event)
+      }
+    })
+
+    it.each([
+      ['expLost 음수', { expLost: -1 }],
+      ['expLost 비정수', { expLost: 1.5 }],
+      ['expLost 누락', { expLost: undefined }],
+      ['fled에 빈 direction', { outcome: { kind: 'fled', direction: '' } }],
+      ['fled에 direction 누락', { outcome: { kind: 'fled' } }],
+      ['bounced에 빈 reason', { outcome: { kind: 'bounced', reason: '' } }],
+      ['bounced에 reason 누락', { outcome: { kind: 'bounced' } }],
+      ['failed에 추가 필드', { outcome: { kind: 'failed', direction: '북' } }],
+      ['알 수 없는 outcome kind', { outcome: { kind: 'escaped' } }],
+      // 상태 이벤트라 상관 키를 싣지 않는다(combat:attacked 선례) — strict가 막는다.
+      ['correlationId 동승', { correlationId: 'c1' }],
+      ['알 수 없는 키', { extra: true }],
+    ])('%s이면 거부한다', (_label, patch) => {
+      expect(serverEventSchema.safeParse({ ...validFlee, ...patch }).success).toBe(false)
     })
   })
 })

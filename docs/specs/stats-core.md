@@ -65,6 +65,25 @@ resolver 5종이 읽는 필드의 합집합. 각 필드는 이미 합성된 유�
 
 `effectiveStat(base, modifiers[])`는 `base + Σ modifiers.delta`의 순수 가산이며 clamp를 넣지 않는다 — `[3, 18]` 같은 상한은 상위 계층 책임이고, 이 계층은 버프가 유효값을 18 초과로 밀 수 있어야 한다. `StatModifier`는 `{ source, stat, delta }`이며, `stat`은 소비자가 stat별 modifier를 선별할 때 쓰는 메타데이터다 — `effectiveStat` 자체는 stat-agnostic이라 이 필드를 읽지 않는다(소비자가 prefilter하는 계약).
 
+### 유효 능력치 (직업 자기 강화 기술)
+
+`effectiveStat`의 첫 소비자는 직업 자기 강화 기술 다섯 개([class-skills](class-skills.md))다. 영속 `stats`는 base만 담고, 활성 기술의 가산을 읽는 시점에 파생해 **유효 능력치**로 쓴다(저장하지 않는다). 가산 표는 `shared/src/progression/selfBuffs.ts`의 `SELF_BUFF_RULES` 하나이고 모디파이어의 `source`는 `selfBuff:<skill>`이다.
+
+| 가산 | 기술 |
+|---|---|
+| 민첩 +15 | 활보법 |
+| 신앙심 +5 | 신원법 |
+| 힘 +3 | 기공집결 |
+| 지식 +3 | 참선 |
+| (THAC0 −3, 능력치 아님) | 살기충전 — `computeThaco` 클램프 뒤에 더한다 |
+
+진입점은 둘이다.
+
+- **`effectiveStatsAt(character, now)`** — `isSelfBuffActive`로 활성 기술을 골라 base 5-튜플에 stat별로 더한 **새** 튜플을 돌려준다(활성 기술이 없어도 base와 같은 값의 새 배열, 입력 불변). 시각이 있는 규칙 지점과 표시(`character:stats`·`progress:trained`의 `stats`)가 쓴다.
+- **`selfBuffStatModifiersFromFlags(flags)`·`effectiveStatFromFlags`**(server `combat/selfBuffModifiers.ts`) — 시각을 읽지 않는 전투 조립 경로(`buildStatContext`·`toPlayerCombatState`)가 `projectBuffFlags`가 세운 비트에서 가산을 고른다. 두 경로의 활성 판정은 같은 함수(`isSelfBuffActive`)다.
+
+`effectiveStat`은 clamp가 없어 활보법 중 민첩이 18을 넘을 수 있고, 조회 표(`bonusOf`)가 `[0,63]`으로 clamp한다. resolver 산술은 바뀌지 않고 입력 context의 `effective*` 값만 달라진다. 능력치 성장(레벨업·승급·약병 +1)은 base `stats`에 쓰고 유효값을 쓰지 않는다. 맷집은 다섯 기술이 바꾸지 않으므로 base를 그대로 읽는다.
+
 ### 파생 resolver 5종
 
 산술 기준의 위치가 두 모델로 나뉜다:
@@ -78,6 +97,17 @@ resolver 5종이 읽는 필드의 합집합. 각 필드는 이미 합성된 유�
 | `maxWeight` | `20 + effectiveStrength*10`, barbarian(class 2)만 `+ trunc((level+3)/4)*10` (이 항은 `[1,20]` clamp **없음**, L≥81 발산) | `player.c:1099` |
 | `computeHpMax` | `hpstart + trunc(hp*(level-1)/2)` | `player.c:805` |
 | `computeMpMax` | `mpstart + trunc(mp*(level-1)/2)` | `player.c:806` |
+
+### HP/MP 유효 최대치 래퍼 (잠력격발)
+
+`shared/src/progression/maxResolvers.ts`의 `resolveHpMax`·`resolveMpMax`는 기본 최대치(초인은 800/600 + 향상 가산분 `hpMaxBonus`/`mpMaxBonus`, 그 밖은 닫힌 식)이고 시그니처가 `(char)`다. 잠력격발(`upDmg`)이 활성이면 최대치가 100 늘어나므로 래퍼 `resolveEffectiveHpMax(char, now)`·`resolveEffectiveMpMax(char, now)`가 기본 최대치에 `isUpDmgActive(char, now)`일 때 `UP_DMG_VITAL_BONUS`(100)를 더한다. 값은 저장하지 않고 읽는 시점의 `now`로 파생한다.
+
+| 쓰는 곳 | 최대치 |
+|---|---|
+| 재생 클램프(`progression/regen.ts`), DoT 피해 상한·재생 클램프(`combat/dot.ts`), 사망 후 풀회복(`progression/death.ts`), 치유 상한·도력 회복(`ws/applySupportEffect.ts`), 클라이언트 `character:stats`의 `hpMax`·`mpMax`(`ws/characterStatsEvent.ts`), 잠력격발 성공 시 풀회복(`ws/handlers/upDmg.ts`), 향상의 최대치 상한 판정과 구입 뒤 채움(`progression/statUpgrade.ts`) | 유효 최대치(래퍼) |
+| 레벨업·강등 `resync` 클램프(`shared/progression/levelUp.ts`), 승급 풀회복(`prestige.ts`), 연마 해제 대입(`progression/train.ts`), 로드 backfill | 기본 최대치(`resolveHpMax`·`resolveMpMax`) |
+
+기본 최대치를 쓰는 경로는 연마·`downLevel`이 활성 잠력격발을 먼저 해제하므로 비활성 상태에서 계산한다. 만료로 최대치가 줄면 현재치가 새 최대치를 넘은 채 남을 수 있고, 다음 재생·DoT 틱의 클램프가 깎는다.
 
 ### 접근자 clamp·fail-fast 정책
 

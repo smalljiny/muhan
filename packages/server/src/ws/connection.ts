@@ -1,8 +1,9 @@
-import type { WebSocket } from 'ws'
+import type { WebSocket } from '@fastify/websocket'
 import { PROTOCOL_VERSION } from 'shared'
 import type { AccountIdentity } from '../auth/sessionAuthPort.js'
 import { ConnectionState, type CreateProgress, type DeleteProgress } from './fsm/sessionFsm.js'
 import type { Deadline } from './deadline.js'
+import type { Heartbeat } from './heartbeat.js'
 import type { ConnectionRateLimiter } from './messageRateLimiter.js'
 
 /**
@@ -10,7 +11,7 @@ import type { ConnectionRateLimiter } from './messageRateLimiter.js'
  *
  * `protocolVersion`은 핸드셰이크(Story 4)가 대조에 쓸 계약 세대(서버가 기준, 불변). `ready`는 핸드셰이크
  * 완료 여부로, 첫 `system:ready`가 서버 버전과 일치하면 true로 전이한다(연결당 1회). `heartbeat`는
- * 하트비트 타이머 슬롯으로, Story 5-6이 여기에 ping 타이머 핸들을 대입한다(현재는 미채움, 초기값 null).
+ * 하트비트 매니저 슬롯으로, 연결 수락 시 셸이 여기에 매니저를 대입한다(초기값 null).
  * `account`는 preValidation 게이트가 확정한 계정 신원으로, upgrade 성공 시 소켓 핸들러가 `req.account`를
  * 여기 대입한다(초기값 null — 게이트 통과 전이거나 조립 오류 시 null). `state`는 세션 FSM의 현재 상태로,
  * 핸드셰이크 완료(accept) 전엔 FSM 미진입이라 초기값 characterSelect를 두되 onEnter는 accept 시 실행한다
@@ -40,7 +41,7 @@ import type { ConnectionRateLimiter } from './messageRateLimiter.js'
 export interface ConnectionContext {
   readonly protocolVersion: number
   ready: boolean
-  heartbeat: NodeJS.Timeout | null
+  heartbeat: Heartbeat | null
   deadline: Deadline | null
   idle: IdleTimer | null
   rateLimiter: ConnectionRateLimiter | null
@@ -98,11 +99,10 @@ export function createConnectionContext(): ConnectionContext {
 /**
  * 연결 종료 시 per-connection 리소스를 정리한다.
  *
- * `heartbeat` 슬롯에 남은 ping 타이머를 clear해 누수를 막고(방어선), 레지스트리에서 컨텍스트를 제거한다.
- * 하트비트 매니저의 `stop()`도 같은 타이머를 정리하지만, 어느 경로로 close되더라도 타이머가 살아남지
- * 않도록 여기서 한 번 더 clear한다(clearInterval은 idempotent). `deadline` 슬롯의 진행 데드라인 타이머도
- * 같은 방어선으로 clear한다(deadline.clear는 idempotent) — 하트비트와 나란히 정리해 누수를 막는다.
- * `idle` 슬롯의 무입력 타이머(Story 6)도 같은 방어선으로 clear한다.
+ * `heartbeat` 슬롯의 매니저 `stop()`을 부르고 슬롯을 비운 뒤 레지스트리에서 컨텍스트를 제거한다.
+ * 서버 주도 종결(teardown)에서 `close` 이벤트보다 먼저 하트비트를 멈추기 위함이며 `stop()`은 멱등이다.
+ * `deadline` 슬롯의 진행 데드라인 타이머와 `idle` 슬롯의 무입력 타이머(Story 6)도 여기서 clear해, 어느
+ * 경로로 종결되더라도 타이머가 남지 않게 한다(두 `clear()` 모두 멱등).
  */
 export function cleanupConnection(
   connections: Map<WebSocket, ConnectionContext>,
@@ -110,7 +110,7 @@ export function cleanupConnection(
 ): void {
   const ctx = connections.get(socket)
   if (ctx?.heartbeat != null) {
-    clearInterval(ctx.heartbeat)
+    ctx.heartbeat.stop()
     ctx.heartbeat = null
   }
   if (ctx?.deadline != null) {

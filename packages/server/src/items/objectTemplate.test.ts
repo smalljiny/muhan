@@ -1,9 +1,12 @@
 import { describe, it, expect } from 'vitest'
+import { loadWorldFile } from 'shared'
 import {
   buildObjectTemplateIndex,
+  instantiateObjectTemplate,
   loadObjectTemplates,
   type RawObjectTemplate,
 } from './objectTemplate.js'
+import { makeObjectTemplate } from './objectFixtures.testutil.js'
 
 /** 소규모 인메모리 raw 엔트리 팩토리 — 필드 복사·필터를 실파일 의존 없이 검증한다. */
 function rawObject(over: Partial<RawObjectTemplate> = {}): RawObjectTemplate {
@@ -61,6 +64,7 @@ describe('buildObjectTemplateIndex — objnum → ObjectTemplate 인덱스', () 
       special: 9,
       questnum: 11,
       flags: '0800000000000000',
+      use_output: '찰칵 열렸다.',
     })
     const t = buildObjectTemplateIndex([raw]).get(42)
     expect(t).toEqual({
@@ -73,6 +77,7 @@ describe('buildObjectTemplateIndex — objnum → ObjectTemplate 인덱스', () 
       weight: 120,
       adjustment: 3,
       shotsmax: 1,
+      shotscur: 25,
       ndice: 2,
       sdice: 4,
       pdice: 1,
@@ -83,7 +88,18 @@ describe('buildObjectTemplateIndex — objnum → ObjectTemplate 인덱스', () 
       special: 9,
       questnum: 11,
       flags: '0800000000000000',
+      use_output: '찰칵 열렸다.',
     })
+  })
+
+  it('use_output 문구를 raw 엔트리에서 그대로 싣는다(공백 한 칸 포함, trim 없음)', () => {
+    const t = buildObjectTemplateIndex([rawObject({ id: 5, use_output: ' ' })]).get(5)
+    expect(t?.use_output).toBe(' ')
+  })
+
+  it('use_output 미보유 raw 엔트리(합성 픽스처)에 빈 문자열을 넣는다', () => {
+    const t = buildObjectTemplateIndex([rawObject({ id: 6 })]).get(6)
+    expect(t?.use_output).toBe('')
   })
 
   it('flags를 hex 문자열 비트필드로 그대로 보존한다(파싱하지 않음)', () => {
@@ -91,9 +107,9 @@ describe('buildObjectTemplateIndex — objnum → ObjectTemplate 인덱스', () 
     expect(t?.flags).toBe('0800000000000000')
   })
 
-  it('인스턴스 런타임값 shotscur를 템플릿에 포함하지 않는다', () => {
+  it('raw의 shotscur를 새 인스턴스 초기값으로 싣는다', () => {
     const t = buildObjectTemplateIndex([rawObject({ id: 1, shotscur: 25 })]).get(1)
-    expect(t).not.toHaveProperty('shotscur')
+    expect(t?.shotscur).toBe(25)
   })
 
   it('description을 raw 엔트리에서 복사해 싣는다 — v1 승격이 템플릿에서 description을 가져온다', () => {
@@ -183,7 +199,38 @@ describe('loadObjectTemplates — data/world/objects.json', () => {
     expect(money).toBeDefined()
     expect(money?.type).toBe(10)
     expect(money?.flags).toBe('0800000000000000')
-    expect(money).not.toHaveProperty('shotscur')
+    const rawMoney = loadWorldFile<RawObjectTemplate[]>('objects.json').find((o) => o.id === 0)
+    expect(money?.shotscur).toBe(rawMoney?.shotscur)
     expect(typeof money?.description).toBe('string')
+  })
+})
+
+describe('instantiateObjectTemplate — 템플릿 → 새 아이템 인스턴스', () => {
+  it('템플릿 필드를 옮기고 objnum은 싣지 않으며 contains는 빈 배열이다', () => {
+    const template = makeObjectTemplate({
+      objnum: 7,
+      name: '단검',
+      keys: ['단', '검'],
+      value: 30,
+      shotscur: 4,
+      use_output: '번쩍',
+    })
+    const item = instantiateObjectTemplate(template, 'inst-1')
+    expect(item).toMatchObject({
+      instanceId: 'inst-1',
+      name: '단검',
+      keys: ['단', '검'],
+      value: 30,
+      shotscur: 4,
+      flags: template.flags,
+      use_output: '번쩍',
+      contains: [],
+    })
+    expect('objnum' in item).toBe(false)
+  })
+
+  it('keys는 새 배열이다(템플릿과 공유하지 않는다)', () => {
+    const template = makeObjectTemplate({ keys: ['a'] })
+    expect(instantiateObjectTemplate(template, 'x').keys).not.toBe(template.keys)
   })
 })

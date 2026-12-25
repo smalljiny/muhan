@@ -5,7 +5,7 @@ import { INVINCIBLE, MAGE } from '../combat/constants.js'
 import { combatantHp, applyCombatantDamage, type Combatant } from '../combat/combatant.js'
 import { fireDeath } from '../combat/resolveAttack.js'
 import { hasFlag } from '../world/door.js'
-import { F_ISSET, MRMAGI } from '../world/hexFlags.js'
+import { F_ISSET, MRMAGI, PRMAGI } from '../world/hexFlags.js'
 import type { Caster } from './caster.js'
 import type { CastContext } from './castContext.js'
 import type { SpellDispatch } from './dispatch.js'
@@ -43,9 +43,10 @@ import { realmGrowthAmount } from './realmGrowth.js'
  * (deathDistribution) 사망 seam 전에 등록해야 첫 주문 처치도 보상된다. MAGE 차단·사망 가드(hp<1 no-op)에서
  * 멈추면 등록하지 않는다. 마법저항으로 0 피해가 나도 장부 누적 단계에 도달했으므로 등록한다.
  *
- * ## PINVIS 해제 미이식(defer)
- * 오라클은 시전 시 caster PINVIS(은둔)를 해제하지만(magic1.c:845), #84 caster는 몬스터(S6)이고 flags가
- * immutable hex라 cosmetic no-op다 — 무기 낙하 플래그 defer와 동류로 이식하지 않는다(#229로 이월).
+ * ## PINVIS 해제는 이 모듈 밖이다
+ * 오라클은 시전 시 caster PINVIS(은둔)를 해제한다(magic1.c:846-851, 마나·습득 게이트 뒤·대상 탐색 전). 이 모듈은
+ * 해제하지 않는다. 몬스터 시전(#84 S6)은 flags가 immutable hex라 여전히 cosmetic no-op이고, 플레이어 경로는 cast
+ * 핸들러(`ws/handlers/cast.ts`)가 ⑦·⑧ 통과 직후·대상 해석 전에 `castUnveil`로 `buffs[SINVIS]`를 지운다(#229).
  *
  * ## in-place carve-out
  * target hp 차감·ledger 누적·death 실행은 순수-함수 원칙의 승인된 combat carve-out이다(resolveAttack 선례).
@@ -54,8 +55,8 @@ import { realmGrowthAmount } from './realmGrowth.js'
  */
 
 // ── 방 상성 플래그 비트(room.flags number[], hasFlag) — world/roomFlags.ts 기준 ─
-// 중복 정의 제거: realm 4종은 world/roomFlags.ts가 담당한다. 여기서는 import 후 배럴 호환을
-// 위해 그대로 재노출한다(magic/index.ts가 이 심볼들을 re-export).
+// 중복 정의 제거: realm 4종은 world/roomFlags.ts가 담당한다. 여기서는 import해 쓰고, 테스트가 이
+// 모듈에서 가져오므로 그대로 재노출한다.
 export { REARTH, RWINDR, RFIRER, RWATER } from '../world/roomFlags.js'
 import { REARTH, RWINDR, RFIRER, RWATER } from '../world/roomFlags.js'
 
@@ -135,11 +136,10 @@ function applyRoomAffinity(bns: number, realm: number, roomFlags: number[]): num
 /**
  * bns 계산 — `intBonus + trunc(mprofic(class, realm, osp.realm) / K)` 뒤 방 상성 보정(T5.2·T5.3).
  *
- * ## gated 한정 (오라클 divergence 명시)
- * 오라클은 bns 산술만 `if(how==CAST)`로 게이팅하고 방 상성 블록은 게이트 **밖**이라 아이템 경로에도
- * 상성 약화(-5)를 적용한다(magic1.c:867). 이 포트는 상성까지 gated로 접는다 — gated=false는 #86
- * 아이템-delivery seam이고 #84엔 아이템 caster가 없어 그 -5 edge는 관측 불가하다(#205).
- * 아이템-경로 상성은 #205가 실 delivery와 함께 정밀화한다.
+ * ## 아이템 경로 (D9)
+ * 원본은 지능·숙련 산술만 `if(how == CAST)`로 더하고(magic1.c:853-866), 방 상성 블록(:868-891)은 how와
+ * 무관하다. 그래서 아이템 경로(gated=false)는 bns=0에서 상성만 적용한다 — 같은 realm 방은 `0*2=0`, 상극
+ * realm 방은 `MIN(-0,-5) = -5`다. 자기대상(`castOffensiveSelf`)도 이 함수를 쓰므로 함께 적용된다.
  *
  * ctx는 `room`·`gated`만 읽는다.
  */
@@ -148,12 +148,15 @@ export function computeBns(
   osp: OspellEntry,
   ctx: Pick<CastContext, 'room' | 'gated'>,
 ): number {
-  // gated=false(아이템 경로): mprofic·상성 없이 bns=0.
-  if (!ctx.gated) return 0
-
-  const k = BNS_DIVISOR[osp.bonusType] ?? 1
-  const bns = caster.intBonus + Math.trunc(mprofic(caster.class, caster.realm, osp.realm) / k)
+  // 지능·숙련은 CAST만 더한다(아이템 경로 0). 방 상성은 경로와 무관하게 적용한다.
+  const bns = ctx.gated ? castBns(caster, osp) : 0
   return applyRoomAffinity(bns, osp.realm, ctx.room.flags)
+}
+
+/** CAST bns 산술 — `intBonus + trunc(mprofic / K)`(magic1.c:853-866). */
+function castBns(caster: Caster, osp: OspellEntry): number {
+  const k = BNS_DIVISOR[osp.bonusType] ?? 1
+  return caster.intBonus + Math.trunc(mprofic(caster.class, caster.realm, osp.realm) / k)
 }
 
 /** tier5 주문을 비-MAGE·INVINCIBLE 미만 클래스가 시전하는지(magic1.c:1097 `class != MAGE && class < INVINCIBLE`). */
@@ -179,10 +182,23 @@ export function rollSpellDamage(
 }
 
 /**
+ * 마법저항 감산 입력 `piety + intelligence` — 저항 비트가 없으면 undefined(magic1.c:1117-1119).
+ * 몬스터는 MRMAGI와 인스턴스 piety·intelligence, 사람은 PRMAGI와 전투상태 piety·effectiveIntelligence다.
+ */
+function magicResistance(target: OffensiveSpellRequest['target']): number | undefined {
+  if (target.kind === 'creature') {
+    const inst = target.instance
+    return F_ISSET(inst.flags, MRMAGI) ? inst.piety + inst.intelligence : undefined
+  }
+  const { state } = target
+  return F_ISSET(target.flags, PRMAGI) ? state.piety + state.effectiveIntelligence : undefined
+}
+
+/**
  * applySpellDamage — 데미지 순서를 정확히 이 순서로 적용한다(T5.5, magic1.c:1096-1170):
  *   1. dmg = max(1, dice(ndice, sdice, pdice+bns))         — max(1)은 저항 前
  *   1a. gated && tier5 && 비-MAGE(class < INVINCIBLE)면 {blocked:'mage-only'} — 주사위만 소비, 상태 불변
- *   2. 저항 감산(creature 대상 + MRMAGI만) — dmg 0까지, 재-clamp 금지(0 데미지 보존)
+ *   2. 저항 감산(몬스터 MRMAGI·사람 PRMAGI) — dmg 0까지, 재-clamp 금지(0 데미지 보존)
  *   3. hpBefore 읽기; hp<1이면 no-op(재진입 death 재실행 방지, resolveAttack DEAD_DEFENDER_NOOP 선례)
  *   4. m = min(hpBefore, dmg)                              — 오버킬 캡(저항 後·차감 前)
  *   5. ledger 누적 accumulateDamage(casterId, m) → 적대 등록 registerEnemy(casterId) → realm 성장량.
@@ -202,11 +218,12 @@ function applySpellDamage(
   if (typeof rolled !== 'number') return rolled
   let dmg = rolled
 
-  // 2. 마법저항 — creature 대상 + MRMAGI만. player 대상은 piety store가 없어 미발동(#85 담당, dead branch 회피).
-  if (target.kind === 'creature' && F_ISSET(target.instance.flags, MRMAGI)) {
-    const inst = target.instance
-    // dmg -= trunc(dmg*2*min(50, piety+int)/100). piety+int>=50이면 완전 무효(dmg 0). 재-clamp 금지.
-    dmg -= Math.trunc((dmg * 2 * Math.min(50, inst.piety + inst.intelligence)) / 100)
+  // 2. 마법저항 — 몬스터 MRMAGI·사람 PRMAGI(magic1.c:1117-1121). 사람은 전투상태 piety·유효 지능을 쓴다
+  //    (pvp-spell-debuff-opening D4 — 예전 "piety store 없음" 보류는 PlayerCombatState.piety가 생겨 근거가 사라졌다).
+  //    dmg -= trunc(dmg*2*min(50, piety+int)/100). piety+int>=50이면 완전 무효(dmg 0). 재-clamp 금지.
+  const resistance = magicResistance(target)
+  if (resistance !== undefined) {
+    dmg -= Math.trunc((dmg * 2 * Math.min(50, resistance)) / 100)
   }
 
   // 3. no-op 가드 — 이미 사망(hp<1)한 대상엔 차감·death·ledger·성장 없이 반환.

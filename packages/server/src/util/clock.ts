@@ -27,3 +27,9 @@ export const defaultClock: SchedulerClock = {
   setInterval: (callback, ms) => setInterval(callback, ms),
   clearInterval: (handle) => clearInterval(handle),
 }
+
+/** 주기 콜백이 프로세스 종료를 붙잡지 않게 하는 clock. */
+export const unrefClock: SchedulerClock = {
+  ...defaultClock,
+  setInterval: (callback, ms) => defaultClock.setInterval(callback, ms).unref(),
+}

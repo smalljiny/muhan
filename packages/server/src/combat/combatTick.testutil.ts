@@ -7,7 +7,10 @@ import type { DamageLedger } from './enmity.js'
 import { seqRng } from './dice.testutil.js'
 import { F_SET } from '../world/hexFlags.js'
 
-/** createCombatTick 테스트 공용 픽스처 — combatTick.test.ts와 combatTick.aggro.test.ts가 함께 쓴다. */
+/**
+ * createCombatTick 테스트 공용 픽스처 — combatTick.test.ts·combatTick.aggro.test.ts·combatTick.autoFlee.test.ts·
+ * combatTick.expDrain.test.ts가 함께 쓴다.
+ */
 
 export const ZERO_FLAGS = '0000000000000000'
 export function flagsWith(...bits: readonly number[]): string {
@@ -35,6 +38,9 @@ export function makePlayer(overrides: Partial<PlayerCombatState> = {}): PlayerCo
     weapon: { ndice: 1, sdice: 6, pdice: 0, adjustment: 0, proficiency: 0 },
     nextAttackAt: 0,
     nextCastAt: 0,
+    charmList: [],
+    charmedPlayers: [],
+    charmedUntil: 0,
     ...overrides,
   }
 }
@@ -90,7 +96,7 @@ export function makeRoom(
   }
 }
 
-export type DeathCall = readonly [unknown, RoomNode, number]
+type DeathCall = readonly [unknown, RoomNode, number]
 
 export interface DepsHarness {
   readonly deps: CombatTickDeps
@@ -110,6 +116,8 @@ export function makeDeps(
     onRoundResolved?: CombatTickDeps['onRoundResolved']
     onAggro?: CombatTickDeps['onAggro']
     currentFlags?: CombatTickDeps['currentFlags']
+    autoFlee?: CombatTickDeps['autoFlee']
+    drainExperience?: CombatTickDeps['drainExperience']
   } = {},
 ): DepsHarness {
   const registry = createCombatRegistry()
@@ -133,6 +141,8 @@ export function makeDeps(
     ...(opts.onRoundResolved !== undefined ? { onRoundResolved: opts.onRoundResolved } : {}),
     ...(opts.onAggro !== undefined ? { onAggro: opts.onAggro } : {}),
     ...(opts.currentFlags !== undefined ? { currentFlags: opts.currentFlags } : {}),
+    ...(opts.autoFlee !== undefined ? { autoFlee: opts.autoFlee } : {}),
+    ...(opts.drainExperience !== undefined ? { drainExperience: opts.drainExperience } : {}),
   }
   return { deps, registry, ledger, creatureDeaths, playerDeaths }
 }

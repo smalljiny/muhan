@@ -1,161 +1,43 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import {
   neededExp,
   resolveHpMax,
   resolveMpMax,
   serverEventSchema,
   type Character,
-  type ClientCommand,
   type ObjectInstance,
-  type RoomNode,
-  type ServerEvent,
 } from 'shared'
-import { setFlag } from '../../world/door.js'
 import { RTRAIN, goldToTrain } from '../../progression/train.js'
 import { trainingFlagsForClass } from '../../progression/train.testutil.js'
-import {
-  createLiveCharacterRegistry,
-  type LiveCharacter,
-} from '../../world/liveCharacterRegistry.js'
-import { createMarkCharacterDirty } from '../../world/markCharacterDirty.js'
-import type { ActorContext } from '../actorContext.js'
-import { createTrainHandler, type TrainHandlerDeps } from './train.js'
-import { dispatch, createCommandRegistry, normalizeHandlerEvents } from '../router.js'
+import { createTrainHandler } from './train.js'
+import { characterStatsEvent } from '../characterStatsEvent.js'
+import { dispatch, createCommandRegistry } from '../router.js'
 import type { ChannelPort } from '../channelPort.js'
 import type { PermissionPort } from '../permissionPort.js'
 import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
+import {
+  INVINCIBLE_CLASS,
+  NOW,
+  PRESTIGE_LEVEL,
+  SUCCESS_EXP,
+  SUCCESS_LEVEL,
+  actor,
+  makeChar,
+  makeDeps,
+  makeRoom,
+  makeSuccessChar,
+  roomFlags,
+  run,
+} from './trainHandler.testutil.js'
 
 /**
  * progress:train 핸들러 스펙 — 라이브 레지스트리·방 해석·train() 3게이트를 하나의 명령 경로로 연결한다.
  *
  * 픽스처(방 flags·class·level·exp·gold 임계)는 progression/train.test.ts의 것을 그대로 재사용한다 —
  * RTRAIN base 비트 + class-bit 역순 매칭과 neededExp/goldToTrain 임계를 여기서 재유도하지 않는다
- * (같은 값의 출처가 둘이 되면 드리프트한다).
+ * (같은 값의 출처가 둘이 되면 드리프트한다). 픽스처는 `trainHandler.testutil.ts`에 있고, #249 실명·잠력격발 해제·
+ * 전투상태 동기화 케이스는 `train.upDmg.test.ts`에 있다.
  */
-
-// ── 픽스처 (progression/train.test.ts 미러) ──────────────────────────────────
-
-/** 지정 비트들을 세팅한 방 flags(number[] 바이트 배열)를 만든다. */
-function roomFlags(...bits: number[]): number[] {
-  const flags: number[] = [0]
-  for (const b of bits) setFlag(flags, b)
-  return flags
-}
-
-/** 주어진 flags를 가진 최소 유효 RoomNode. train()은 flags만 읽지만 deps 계약은 RoomNode다. */
-function makeRoom(roomId: number, flags: number[]): RoomNode {
-  return {
-    roomId,
-    name: `방-${roomId}`,
-    shortDesc: '',
-    longDesc: '',
-    exits: [],
-    items: [],
-    flags,
-    occupants: new Set<string>(),
-    creatures: [],
-    permMon: [],
-    random: [],
-    traffic: 0,
-  }
-}
-
-/**
- * 유효 Character 픽스처 — progression/train.test.ts의 makeChar 미러.
- *
- * `alignment`는 v6에서 **required로 올라가** 더는 생략할 수 없다(필드가 없는 문서의 sentinel 0 시딩은
- * backfillCharacterV6 담당). train 경로가 alignment를 한 번도 읽지 않는다는 사실(checkLocation·
- * neededExp·goldToTrain·classifyPrestige·upLevel·resync 전 구간)은 그대로이나, 그 사실을 "필드를
- * 생략한 문서"로 표현하는 것이 타입상 불가해졌으므로 형제 픽스처 관례대로 `1`을 싣는다.
- */
-function makeChar(overrides: Partial<Character> = {}): Character {
-  return {
-    _id: 'char-1',
-    name: '타이',
-    class: 1,
-    race: 2,
-    stats: [10, 10, 10, 10, 10],
-    gold: 0,
-    currentRoom: 1,
-    level: 1,
-    hpCurrent: 55,
-    mpCurrent: 40,
-    experience: 0,
-    spells: new Array<number>(16).fill(0),
-    realm: [0, 0, 0, 0],
-    schemaVersion: 6,
-    accountId: 'acc-1',
-    status: 'active',
-    alignment: 1,
-    dailyUses: { fullHeal: { cur: 10, lastReset: 0 } },
-    ...overrides,
-  }
-}
-
-const actor: ActorContext = { accountId: 'acc-1', characterId: 'char-1' }
-
-/** 정확히 1레벨분 exp·gold를 가진 class1 L2 캐릭터(성공 경로 표준 픽스처). */
-const SUCCESS_LEVEL = 2
-/** 무적 승급 경계 레벨(shared prestige의 INVINCIBLE_LEVEL). class<9면 이 레벨에서 승급한다. */
-const PRESTIGE_LEVEL = 100
-/** 무적 class 인덱스 — 승급 후 상태의 최대치 파생 입력이다. */
-const INVINCIBLE_CLASS = 9
-const SUCCESS_EXP = neededExp(SUCCESS_LEVEL)
-const SUCCESS_GOLD = goldToTrain(SUCCESS_LEVEL)
-
-function makeSuccessChar(overrides: Partial<Character> = {}): Character {
-  return makeChar({
-    class: 1,
-    level: SUCCESS_LEVEL,
-    experience: SUCCESS_EXP,
-    gold: SUCCESS_GOLD,
-    ...overrides,
-  })
-}
-
-/**
- * 핸들러 deps 조립기 — 라이브 엔트리·방을 주입하고 markCharacterDirty spy를 노출한다.
- *
- * `live.inventory`는 생략 가능하다(기본 빈 인벤). 연마는 소지품을 읽지도 쓰지도 않으므로 대부분의
- * 케이스가 인벤을 진술할 이유가 없고, 인벤 보존 회귀 테스트만 명시적으로 채워 넣는다.
- */
-function makeDeps(options: {
-  live?: { character: Character; inventory?: readonly ObjectInstance[] }
-  room?: RoomNode
-  registry?: ReturnType<typeof createLiveCharacterRegistry>
-}) {
-  const markDirty = vi.fn()
-  const registry = options.registry ?? createLiveCharacterRegistry()
-  if (options.live !== undefined) {
-    const live: LiveCharacter = {
-      character: options.live.character,
-      inventory: options.live.inventory ?? [],
-    }
-    registry.register(live)
-  }
-  const resolveRoom = vi.fn((_characterId: string) => options.room)
-  return {
-    markDirty,
-    registry,
-    resolveRoom,
-    deps: {
-      liveRegistry: registry,
-      resolveRoom,
-      markCharacterDirty: createMarkCharacterDirty(markDirty),
-    },
-  }
-}
-
-/**
- * 핸들러 반환을 항상 배열로 정규화한다 — 성공 경로는 2개(`[progress:trained, character:stats]`),
- * 거부 경로는 1개다.
- *
- * 프로덕션 `dispatch`가 쓰는 것과 **같은** 정규화 함수를 쓴다. 여기서 `Array.isArray` 분기를 손으로
- * 다시 적으면 배열 판별 규칙의 출처가 둘이 되어, 라우터가 정규화 규칙을 바꿔도 이 테스트는 계속 통과한다.
- */
-function run(deps: TrainHandlerDeps, command: ClientCommand): readonly ServerEvent[] {
-  return normalizeHandlerEvents(createTrainHandler(deps)(command, actor))
-}
 
 describe('createTrainHandler', () => {
   describe('성공 경로', () => {
@@ -247,6 +129,28 @@ describe('createTrainHandler', () => {
     })
 
     /**
+     * 명령당 시각은 1회다(#249 D13) — 플래그 합성·train()의 해제 판정·`character:stats` 변환이 같은 `now`를
+     * 쓴다. 활성 경계(`until == NOW`)를 심고 두 번째 이후 호출은 `NOW + 1`을 돌려주게 해, 시각을 다시 읽는
+     * 구현이면 해제 판정이나 통지가 다른 시각으로 갈린다.
+     */
+    it('deps.now를 1회만 읽어 해제 판정과 character:stats 변환에 같은 시각을 쓴다', () => {
+      const { deps, registry, now } = makeDeps({
+        live: { character: makeSuccessChar({ upDmg: { until: NOW, readyAt: NOW + 1080 } }) },
+        room: makeRoom(1, trainingFlagsForClass(1)),
+      })
+      now.mockReturnValueOnce(NOW).mockReturnValue(NOW + 1)
+
+      const events = run(deps, { type: 'progress:train' })
+
+      const after = registry.get('char-1')?.character
+      if (after === undefined) throw new Error('라이브 엔트리 없음')
+      expect(now).toHaveBeenCalledTimes(1)
+      // NOW에 활성이었으므로 해제됐다(NOW + 1로 판정했다면 해제 없이 정리 전 값이 남는다).
+      expect(after.upDmg).toEqual({ until: null, readyAt: NOW + 1080 })
+      expect(events[1]).toEqual(characterStatsEvent(after, NOW))
+    })
+
+    /**
      * 승급(무적) 경로가 **가장 강한 stale-변환 검출기**다. 일반 연마는 레벨이 +1이지만 승급은
      * `level 100 → 1`·`experience → 0`·`class → 9`로 전 필드가 크게 튄다. 게다가
      * `progress:trained`만 보면 `levelsGained: 0`이라 아무 일도 없었던 것처럼 보이고, 실제 변화는
@@ -322,8 +226,8 @@ describe('createTrainHandler', () => {
       }
     })
 
-    it('markCharacterDirty가 정확히 1회 호출된다 (핸들러 중복 마킹 없음 — train.finalize가 담당)', () => {
-      const { deps, markDirty } = makeDeps({
+    it('markCharacterDirty가 결과 문서로 정확히 1회 호출된다 (마킹은 핸들러가 한다 — train()은 마킹하지 않음)', () => {
+      const { deps, markDirty, registry } = makeDeps({
         live: { character: makeSuccessChar() },
         room: makeRoom(1, trainingFlagsForClass(1)),
       })
@@ -332,8 +236,13 @@ describe('createTrainHandler', () => {
 
       expect(markDirty).toHaveBeenCalledTimes(1)
       expect(markDirty.mock.calls[0]?.slice(0, 2)).toEqual(['characters', 'char-1'])
-      const snapshot = markDirty.mock.calls[0]?.[2] as Character
+      const snapshot = (markDirty.mock.calls[0] as unknown[] | undefined)?.[2] as Character
       expect(snapshot.level).toBe(SUCCESS_LEVEL + 1)
+      // 스냅샷은 라이브 문서와 별개 참조다(실 헬퍼의 distinct화 — 배열 필드도 별개).
+      const after = registry.get('char-1')?.character
+      expect(snapshot).toMatchObject({ _id: 'char-1', level: after?.level, gold: after?.gold })
+      expect(snapshot).not.toBe(after)
+      expect(snapshot.stats).not.toBe(after?.stats)
     })
 
     it('성공 시 라이브 엔트리를 새 Character로 교체한다', () => {
@@ -349,7 +258,7 @@ describe('createTrainHandler', () => {
     })
   })
 
-  describe('거부 사유 5종 → rule_rejected + 한국어 message', () => {
+  describe('거부 사유 6종 → rule_rejected + 한국어 message', () => {
     /** 사유별 픽스처 — 각 케이스는 선행 게이트를 모두 통과하는 입력을 쓴다(다층 guard 원칙). */
     const cases: { name: string; character: Character; flags: number[] }[] = [
       {
@@ -367,6 +276,12 @@ describe('createTrainHandler', () => {
         name: 'caretaker-forbidden',
         character: makeChar({ class: 10, level: 127 }),
         flags: trainingFlagsForClass(10),
+      },
+      {
+        name: 'blind',
+        // 초인이 아니고 PBLIND(statusEffects.blind 활성)면 훈련방·성장 조건과 무관하게 거부.
+        character: makeSuccessChar({ statusEffects: { blind: { until: NOW + 10 } } }),
+        flags: trainingFlagsForClass(1),
       },
       {
         name: 'insufficient-exp',
@@ -406,7 +321,7 @@ describe('createTrainHandler', () => {
       },
     )
 
-    it('거부 사유 5종이 서로 다른 message를 갖는다 (사유별 사상 누락 적발)', () => {
+    it('거부 사유 6종이 서로 다른 message를 갖는다 (사유별 사상 누락 적발)', () => {
       const messages = cases.map(({ character, flags }) => {
         const { deps } = makeDeps({ live: { character }, room: makeRoom(1, flags) })
         const event = createTrainHandler(deps)({ type: 'progress:train' }, actor)

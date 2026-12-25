@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { FakeClock } from '../util/clock.testutil.js'
-import { WorldClock, type WorldTickSlot } from './worldClock.js'
+import { WorldClock, bootTickFromEpochMs, type WorldTickSlot } from './worldClock.js'
 
 // 호출된 tickSec를 기록하는 fake 슬롯. 실 슬롯(게임시간·몬스터 큐 등)은 붙이지 않는다.
 function makeSlot(
@@ -141,5 +141,58 @@ describe('WorldClock', () => {
     world.start()
     clock.tick(3)
     expect(world.currentTick()).toBe(3)
+  })
+
+  describe('initialTick', () => {
+    it('initialTick에서 카운터를 시작하고 다음 tick부터 1씩 올린다', () => {
+      const clock = new FakeClock()
+      const world = new WorldClock({ clock, initialTick: 100 })
+      const { slot, calls } = makeSlot('every', 1)
+      world.register(slot)
+      expect(world.currentTick()).toBe(100)
+      world.start()
+
+      clock.tick(2)
+
+      expect(calls).toEqual([101, 102])
+    })
+
+    it('modulo 게이트는 절대 틱 기준으로 슬롯을 거른다', () => {
+      const clock = new FakeClock()
+      const world = new WorldClock({ clock, initialTick: 9 })
+      const { slot, calls } = makeSlot('every5', 5)
+      world.register(slot)
+      world.start()
+
+      clock.tick(6)
+
+      expect(calls).toEqual([10, 15])
+    })
+
+    it('옵션이 없으면 첫 tick은 1이다(기본 0 시작)', () => {
+      const clock = new FakeClock()
+      const world = new WorldClock({ clock })
+      const { slot, calls } = makeSlot('every', 1)
+      world.register(slot)
+      world.start()
+
+      clock.tick(1)
+
+      expect(calls).toEqual([1])
+    })
+
+    it.each([-1, 1.5, Number.NaN])('initialTick=%s는 RangeError로 거부한다', (initialTick) => {
+      expect(() => new WorldClock({ clock: new FakeClock(), initialTick })).toThrow(RangeError)
+    })
+  })
+})
+
+describe('bootTickFromEpochMs', () => {
+  it.each([
+    [1_765_000_000_999, 1_765_000_000],
+    [1_765_000_000_000, 1_765_000_000],
+    [0, 0],
+  ])('epochMs=%s → %s초(내림)', (epochMs, expected) => {
+    expect(bootTickFromEpochMs(epochMs)).toBe(expected)
   })
 })

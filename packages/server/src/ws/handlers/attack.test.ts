@@ -1,14 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { serverEventSchema, type Character } from 'shared'
+import { type Character } from 'shared'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import { flagsHex } from '../../world/roomFixtures.testutil.js'
-import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
-import { MHIDDN, MINVIS, MUNKIL } from '../../world/hexFlags.js'
-import { grantBlind } from '../../combat/statusEffects.js'
-import { minRollRng } from '../../combat/dice.testutil.js'
-import { characterStatsEvent } from '../characterStatsEvent.js'
-import { createTickAwardCollector, type TickAwardCollector } from '../tickAwardCollector.js'
-import { composeCharacterFlags } from '../../character/flags.js'
+import { F_ISSET, MHIDDN, MINVIS, MUNKIL, PHIDDN } from '../../world/hexFlags.js'
 import { checkPvpGate } from '../../combat/pvp.js'
 import { initiateAttack } from '../../combat/initiateAttack.js'
 import {
@@ -20,7 +14,6 @@ import {
   run,
   setup,
   staticNames,
-  statsCalls,
 } from './attack.testutil.js'
 
 /**
@@ -94,7 +87,15 @@ describe('createAttackHandler — 쿨다운 게이트', () => {
   it('now < nextAttackAt이면 rule_rejected로 거부하고 initiateAttack을 부르지 않는다', () => {
     const { handler } = setup({
       creatures: [makeToughCreature()],
-      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW + 5, nextCastAt: 0 },
+      carry: {
+        hpCurrent: 42,
+        mpCurrent: 15,
+        nextAttackAt: NOW + 5,
+        nextCastAt: 0,
+        charmList: [],
+        charmedPlayers: [],
+        charmedUntil: 0,
+      },
     })
 
     const events = run(handler, attackCommand('고블린'))
@@ -107,7 +108,15 @@ describe('createAttackHandler — 쿨다운 게이트', () => {
   it('now === nextAttackAt이면 공격이 통과한다 (경계)', () => {
     const { handler } = setup({
       creatures: [makeToughCreature()],
-      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW, nextCastAt: 0 },
+      carry: {
+        hpCurrent: 42,
+        mpCurrent: 15,
+        nextAttackAt: NOW,
+        nextCastAt: 0,
+        charmList: [],
+        charmedPlayers: [],
+        charmedUntil: 0,
+      },
     })
 
     const events = run(handler, attackCommand('고블린'))
@@ -128,8 +137,11 @@ describe('createAttackHandler — 쿨다운 게이트', () => {
 // ── 대상 해석 ────────────────────────────────────────────────────────────────
 
 describe('createAttackHandler — 대상 해석', () => {
-  it('몬스터가 없고 사람이 잡히면 사람 공격 거부 메시지를 낸다', () => {
-    const { handler } = setup({ others: [makeCharacter({ _id: 'char-2', name: '타이' })] })
+  it('몬스터가 없고 사람이 잡히면 PvP 게이트의 선악 거부 문구를 낸다', () => {
+    const { handler } = setup({
+      others: [makeCharacter({ _id: 'char-2', name: '타이' })],
+      othersInCombat: true,
+    })
 
     const events = run(handler, attackCommand('타이'))
 
@@ -137,27 +149,31 @@ describe('createAttackHandler — 대상 해석', () => {
     expect(events[0]).toMatchObject({
       type: 'error',
       code: 'rule_rejected',
-      message: '아직 사람은 공격할 수 없습니다',
+      message: '당신은 선하다는걸 아세요.',
     })
   })
 
-  it('사람 대상 거부는 checkPvpGate·initiateAttack을 부르지 않는다', () => {
-    const { handler } = setup({ others: [makeCharacter({ _id: 'char-2', name: '타이' })] })
+  it('사람 대상은 checkPvpGate·initiateAttack을 거친다', () => {
+    const { handler } = setup({
+      others: [makeCharacter({ _id: 'char-2', name: '타이' })],
+      othersInCombat: true,
+    })
 
     const events = run(handler, attackCommand('타이'))
 
     // 거부가 실제로 일어났음을 먼저 고정한다(핸들러가 아무 일도 안 해도 통과하는 것을 막는다).
     expect(events[0]).toMatchObject({ code: 'rule_rejected' })
-    expect(vi.mocked(checkPvpGate)).not.toHaveBeenCalled()
-    expect(vi.mocked(initiateAttack)).not.toHaveBeenCalled()
+    expect(vi.mocked(checkPvpGate)).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(initiateAttack)).toHaveBeenCalledTimes(1)
   })
 
-  it('자기 자신을 지목해도 사람 공격 거부로 떨어진다 (별도 자기 제외 게이트 없음)', () => {
+  it('자기 자신을 지목하면 미해석 거부 문구를 내고 게이트를 부르지 않는다 (D3)', () => {
     const { handler } = setup({})
 
     const events = run(handler, attackCommand('테스토스'))
 
-    expect(events[0]).toMatchObject({ message: '아직 사람은 공격할 수 없습니다' })
+    expect(events[0]).toMatchObject({ message: '그런 것이 여기에 없습니다' })
+    expect(vi.mocked(initiateAttack)).not.toHaveBeenCalled()
   })
 
   it('몬스터·사람 모두 못 찾으면 미해석 거부 메시지를 낸다', () => {
@@ -258,7 +274,15 @@ describe('createAttackHandler — id 지목', () => {
   it('쿨다운 게이트가 id 해석보다 먼저다 (쿨다운 중 미해석 id → 쿨다운 문구)', () => {
     const { handler } = setup({
       creatures: [makeToughCreature()],
-      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW + 5, nextCastAt: 0 },
+      carry: {
+        hpCurrent: 42,
+        mpCurrent: 15,
+        nextAttackAt: NOW + 5,
+        nextCastAt: 0,
+        charmList: [],
+        charmedPlayers: [],
+        charmedUntil: 0,
+      },
     })
 
     const events = run(handler, attackByIdCommand('1:c9'))
@@ -333,7 +357,15 @@ describe('createAttackHandler — 무적 게이트', () => {
   it('게이트에 막혀도 쿨다운을 소모한다 (오라클 command5.c:138 순서)', () => {
     const { handler, combatRegistry } = setup({
       creatures: [makeToughCreature({ flags: flagsHex(MUNKIL) })],
-      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW, nextCastAt: 0 },
+      carry: {
+        hpCurrent: 42,
+        mpCurrent: 15,
+        nextAttackAt: NOW,
+        nextCastAt: 0,
+        charmList: [],
+        charmedPlayers: [],
+        charmedUntil: 0,
+      },
     })
 
     run(handler, attackCommand('고블린'))
@@ -345,7 +377,17 @@ describe('createAttackHandler — 무적 게이트', () => {
   it.each([
     [
       '쿨다운 미도래',
-      { carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW + 5, nextCastAt: 0 } },
+      {
+        carry: {
+          hpCurrent: 42,
+          mpCurrent: 15,
+          nextAttackAt: NOW + 5,
+          nextCastAt: 0,
+          charmList: [],
+          charmedPlayers: [],
+          charmedUntil: 0,
+        },
+      },
       '고블린',
     ],
     ['대상 미해소', {}, '없는것'],
@@ -370,208 +412,6 @@ describe('createAttackHandler — 무적 게이트', () => {
 })
 
 // ── 성공 경로 ────────────────────────────────────────────────────────────────
-
-describe('createAttackHandler — 성공 경로', () => {
-  it('combat:attacked·character:stats 2개를 순서대로 낸다', () => {
-    const { handler } = setup({ creatures: [makeToughCreature()] })
-
-    const events = run(handler, attackCommand('고블린'))
-
-    expect(events).toHaveLength(2)
-    expect(events[0]).toMatchObject({
-      type: 'combat:attacked',
-      targetInstanceId: '1:c0',
-      targetName: '고블린',
-      hit: true,
-      died: false,
-    })
-    expect(events[1]).toMatchObject({ type: 'character:stats' })
-  })
-
-  it('발생한 이벤트가 전부 와이어 계약(serverEventSchema)을 통과한다', () => {
-    const { handler } = setup({ creatures: [makeToughCreature()] })
-
-    const events = run(handler, attackCommand('고블린'))
-
-    expect(events).toHaveLength(2) // 빈 배열을 순회하며 통과하는 공허한 단언 방지.
-    for (const event of events) {
-      expect(serverEventSchema.safeParse(event).success).toBe(true)
-    }
-  })
-
-  it('attacks 원소는 와이어 6필드만 싣는다 (specialAttack 제외)', () => {
-    const { handler } = setup({ creatures: [makeToughCreature()] })
-
-    const event = run(handler, attackCommand('고블린'))[0]
-    const attacks = event !== undefined && 'attacks' in event ? event.attacks : []
-
-    expect(attacks.length).toBeGreaterThan(0)
-    for (const attack of attacks) {
-      expect(Object.keys(attack).sort()).toEqual(
-        ['critical', 'damage', 'durabilityHit', 'fumble', 'hit', 'weaponDropped'].sort(),
-      )
-    }
-  })
-
-  it('빗나가도 combat:attacked·character:stats 2개를 낸다', () => {
-    const { handler } = setup({ creatures: [makeToughCreature()], rng: minRollRng })
-
-    const events = run(handler, attackCommand('고블린'))
-
-    expect(events).toHaveLength(2)
-    expect(events[0]).toMatchObject({ type: 'combat:attacked', hit: false, damage: 0 })
-  })
-
-  it('nextAttackAt = now + ATTACK_COOLDOWN_INTERVAL + cooldownIncrement (실명 없음)', () => {
-    const { handler, combatRegistry } = setup({ creatures: [makeToughCreature()] })
-
-    run(handler, attackCommand('고블린'))
-
-    expect(combatRegistry.get('char-1')?.nextAttackAt).toBe(NOW + 1)
-  })
-
-  it('PBLIND 보유 시 nextAttackAt = now + ATTACK_COOLDOWN_BLIND', () => {
-    const { handler, combatRegistry } = setup({
-      character: grantBlind(makeCharacter({ _id: 'char-1' }), NOW + 50),
-      creatures: [makeToughCreature()],
-    })
-
-    run(handler, attackCommand('고블린'))
-
-    expect(combatRegistry.get('char-1')?.nextAttackAt).toBe(NOW + 6)
-  })
-
-  it('composeCharacterFlags를 명령당 정확히 1회 호출한다', () => {
-    const { handler } = setup({ creatures: [makeToughCreature()] })
-
-    run(handler, attackCommand('고블린'))
-
-    expect(vi.mocked(composeCharacterFlags)).toHaveBeenCalledTimes(1)
-  })
-})
-
-// ── 되쓰기 ───────────────────────────────────────────────────────────────────
-
-describe('createAttackHandler — hp·mp 되쓰기', () => {
-  it('전투상태의 hp·mp를 캐릭터 문서로 되쓰고 markCharacterDirty를 부른다', () => {
-    const { handler, liveRegistry, markCharacterDirty } = setup({
-      character: makeCharacter({ _id: 'char-1', hpCurrent: 42, mpCurrent: 15 }),
-      creatures: [makeToughCreature()],
-      // 몬스터 반격으로 이미 깎인 전투상태(캐릭터 문서와 다른 값).
-      carry: { hpCurrent: 20, mpCurrent: 5, nextAttackAt: NOW, nextCastAt: 0 },
-    })
-
-    const events = run(handler, attackCommand('고블린'))
-
-    expect(liveRegistry.get('char-1')?.character).toMatchObject({ hpCurrent: 20, mpCurrent: 5 })
-    expect(markCharacterDirty).toHaveBeenCalledTimes(1)
-    expect(markCharacterDirty).toHaveBeenCalledWith(
-      'char-1',
-      expect.objectContaining({ hpCurrent: 20, mpCurrent: 5 }),
-    )
-    expect(events[1]).toMatchObject({ type: 'character:stats', hpCurrent: 20, mpCurrent: 5 })
-  })
-
-  it('인벤토리를 보존한다 (되쓰기가 라이브 엔트리를 통째로 갈아치우지 않는다)', () => {
-    const item = makeObjectInstance({ _id: 'obj-7' })
-    const { handler, liveRegistry } = setup({
-      inventory: [item],
-      creatures: [makeToughCreature()],
-    })
-
-    const events = run(handler, attackCommand('고블린'))
-
-    // 되쓰기가 실제로 일어난 명령에서만 의미 있는 단언이다(공허한 통과 방지).
-    expect(events[0]).toMatchObject({ type: 'combat:attacked' })
-    expect(liveRegistry.get('char-1')?.inventory).toEqual([item])
-  })
-
-  it('되쓰기 직전에 라이브 엔트리를 다시 읽는다 (명령당 get 2회 이상)', () => {
-    // 독립 이름 리졸버 — 이름 조회가 get 계수에 섞이면 재조회를 지워도 2회가 채워진다.
-    const { handler, liveGet } = setup({
-      creatures: [makeToughCreature()],
-      resolveCharacterName: staticNames,
-    })
-
-    run(handler, attackCommand('고블린'))
-
-    const selfReads = liveGet.mock.calls.filter(([id]) => id === 'char-1')
-    expect(selfReads.length).toBeGreaterThanOrEqual(2)
-  })
-})
-
-// ── 킬 경로 ──────────────────────────────────────────────────────────────────
-
-describe('createAttackHandler — 킬 경로', () => {
-  it('사망 seam이 올린 경험치를 되쓰기가 덮어쓰지 않는다', () => {
-    const { handler, liveRegistry } = setup({
-      character: makeCharacter({ _id: 'char-1', experience: 30, hpCurrent: 42, mpCurrent: 15 }),
-      creatures: [makeFragileCreature()],
-      carry: { hpCurrent: 20, mpCurrent: 5, nextAttackAt: NOW, nextCastAt: 0 },
-    })
-
-    run(handler, attackCommand('고블린'))
-
-    // E(30) + A(100) — 공격 시작 시점 스냅샷(30)으로 되쓰면 이 단언이 깨진다.
-    expect(liveRegistry.get('char-1')?.character).toMatchObject({
-      experience: 130,
-      hpCurrent: 20,
-      mpCurrent: 5,
-    })
-  })
-
-  it('character:stats.experience가 되쓰기 후 문서와 같은 값이다', () => {
-    const { handler, liveRegistry } = setup({
-      character: makeCharacter({ _id: 'char-1', experience: 30 }),
-      creatures: [makeFragileCreature()],
-    })
-
-    const events = run(handler, attackCommand('고블린'))
-
-    expect(events[1]).toMatchObject({ type: 'character:stats', experience: 130 })
-    expect(liveRegistry.get('char-1')?.character.experience).toBe(130)
-  })
-
-  it('사망 시 world:room을 세 번째 이벤트로 덧붙이고 죽은 몬스터를 뺀다', () => {
-    const { handler } = setup({ creatures: [makeFragileCreature()] })
-
-    const events = run(handler, attackCommand('고블린'))
-
-    expect(events).toHaveLength(3)
-    expect(events[0]).toMatchObject({
-      type: 'combat:attacked',
-      died: true,
-      targetInstanceId: '1:c0',
-    })
-    const roomEvent = events[2]
-    expect(roomEvent).toMatchObject({ type: 'world:room', roomId: 1 })
-    const creatures =
-      roomEvent !== undefined && 'creatures' in roomEvent ? roomEvent.creatures : undefined
-    expect(creatures).toEqual([])
-  })
-
-  it('사망 경로 이벤트도 와이어 계약을 통과한다', () => {
-    const { handler } = setup({ creatures: [makeFragileCreature()] })
-
-    const events = run(handler, attackCommand('고블린'))
-
-    expect(events).toHaveLength(3) // 빈 배열을 순회하며 통과하는 공허한 단언 방지.
-    for (const event of events) {
-      expect(serverEventSchema.safeParse(event).success).toBe(true)
-    }
-  })
-
-  it('원장이 사망 후 폐기된다 (같은 instanceId 재조회가 빈 원장)', () => {
-    const { handler, ledgers } = setup({ creatures: [makeFragileCreature()] })
-
-    const events = run(handler, attackCommand('고블린'))
-
-    expect(events[0]).toMatchObject({ type: 'combat:attacked', died: true })
-    expect(ledgers.for('1:c0').size).toBe(0)
-  })
-})
-
-// ── 연결 계약 (스냅샷 1회·도달 불가 갈래) ──────────────────────────────────────
 
 describe('createAttackHandler — 연결 계약', () => {
   // flags 1회 단언과 대칭이다. now()를 두 번 부르면 쿨다운 비교와 flags 만료 판정이 서로 다른
@@ -620,130 +460,149 @@ describe('createAttackHandler — 연결 계약', () => {
 
 // ── 오프너 처치 기여자 통지 (G5·OQ3) ─────────────────────────────────────────
 
-describe('createAttackHandler — 오프너 처치 기여자 통지', () => {
-  /**
-   * 공격자(char-1) 외 기여자 B — 몬스터 enemies에 있고 원장에 데미지가 있어(분배 기여자 게이트) 처치 시
-   * 경험치를 나눠 받는다.
-   */
-  const contributor = (): Character =>
-    makeCharacter({ _id: 'char-2', name: '조력자', accountId: 'acc-2', experience: 7 })
+/**
+ * 공격 은신 해제 지점(스펙 §3.3) — 오라클 `attack_crt`는 쿨다운(command5.c:119)·대상 해석 뒤 `F_CLR(PHIDDN)`
+ * (:130)을 하고 그다음 타이머를 세팅(:138)한 뒤 무적 게이트(:147)를 본다. 포트는 대상 해석 통과 뒤·전투상태
+ * 조립 앞에서 풀고, 이후 단계는 해제된 엔트리와 재합성한 flags를 쓴다.
+ */
+describe('createAttackHandler — 은신 해제', () => {
+  const hiddenAttacker = (): Character =>
+    makeCharacter({ _id: 'char-1', hidden: { until: NOW + 100 } })
 
-  it('공격자를 뺀 기여자에게 최신 라이브 문서로 character:stats를 1건씩 보낸다', () => {
-    const { handler, ledgers, liveRegistry, sendToCharacter } = setup({
-      creatures: [makeFragileCreature({ enemies: ['char-2'] })],
-      others: [contributor()],
-    })
-    ledgers.for('1:c0').set('char-2', 1)
-
-    run(handler, attackCommand('고블린'))
-
-    const latest = liveRegistry.get('char-2')?.character
-    expect(latest?.experience).toBeGreaterThan(7)
-    // character:stats 호출 목록 완전 일치 — 공격자(char-1)에게 sendToCharacter로 중복 stats가 가지 않는다
-    // (공격자는 반환 이벤트로만 받는다). 같은 방 char-2가 받는 관찰자 이벤트는 아래 관찰자 전송 describe가 본다.
-    expect(statsCalls(sendToCharacter)).toEqual([
-      ['char-2', characterStatsEvent(latest as Character)],
-    ])
-  })
-
-  it('처치하지 못하면 기여자 통지를 보내지 않는다', () => {
-    const { handler, ledgers, sendToCharacter } = setup({
-      creatures: [makeToughCreature({ enemies: ['char-2'] })],
-      others: [contributor()],
-    })
-    ledgers.for('1:c0').set('char-2', 1)
-
-    const events = run(handler, attackCommand('고블린'))
-
-    expect(events[0]).toMatchObject({ type: 'combat:attacked', died: false })
-    // 기여자 통지(character:stats)가 없다 — 같은 방 char-2는 관찰자 통지만 받는다.
-    expect(statsCalls(sendToCharacter)).toEqual([])
-  })
-
-  it('라이브 레지스트리에 없는 수령자 id는 건너뛴다', () => {
-    // 사망 seam은 미등록 기여자를 관찰자에 넘기지 않으므로, 수집 결과에 직접 끼워 넣어 갈래를 연다.
-    const real = createTickAwardCollector()
-    const openerAwards: TickAwardCollector = {
-      ...real,
-      current: () => new Set([...real.current(), 'ghost']),
-    }
-    const { handler, sendToCharacter } = setup({
-      creatures: [makeFragileCreature()],
-      openerAwards,
-    })
-
-    run(handler, attackCommand('고블린'))
-
-    expect(sendToCharacter).not.toHaveBeenCalled()
-  })
-
-  // 기여자 통지는 공격자 되쓰기 앞에 있다 — 공격자 재조회가 빈손(internal)이어도 처치는 확정이므로 보낸다.
-  it('공격자 재조회가 빈손이어도 기여자에게는 보낸다', () => {
-    // 2b 관찰자 world:room 위임이 끝난 뒤에만 공격자 조회를 빈손으로 만든다 — 호출 횟수로 겨누면 사망 seam의
-    // 보상 적립 조회까지 깨진다(공격자도 원장 기여자다).
-    let armed = false
-    const { handler, ledgers, liveRegistry, liveGet, sendToCharacter } = setup({
-      creatures: [makeFragileCreature({ enemies: ['char-2'] })],
-      others: [contributor()],
-      resolveCharacterName: staticNames,
-      sendToRoom: (real) => (room, event, exclude) => {
-        real(room, event, exclude)
-        if (event.type === 'world:room') armed = true
+  it.each([
+    [
+      '쿨다운 거부',
+      {
+        carry: {
+          hpCurrent: 42,
+          mpCurrent: 15,
+          nextAttackAt: NOW + 5,
+          nextCastAt: 0,
+          charmList: [],
+          charmedPlayers: [],
+          charmedUntil: 0,
+        },
       },
-    })
-    ledgers.for('1:c0').set('char-2', 1)
-    const expBefore = liveRegistry.get('char-1')?.character.experience ?? 0
-    liveGet.mockRestore() // setup의 관측 spy를 걷어 실 get을 잡는다(spy를 bind하면 재귀한다).
-    const real = liveRegistry.get.bind(liveRegistry)
-    vi.spyOn(liveRegistry, 'get').mockImplementation((id) =>
-      id === 'char-1' && armed ? undefined : real(id),
-    )
+      '고블린',
+    ],
+    ['대상 미해석', {}, '없는것'],
+    ['자기 지목', {}, '테스토스'],
+  ])('%s은 은신을 풀지 않는다', (_label, opts, target) => {
+    const h = setup({ character: hiddenAttacker(), creatures: [makeToughCreature()], ...opts })
 
-    const events = run(handler, attackCommand('고블린'))
-
-    expect(events[0]).toMatchObject({ type: 'error', code: 'internal' })
-    expect(statsCalls(sendToCharacter)).toEqual([
-      ['char-2', characterStatsEvent(real('char-2')?.character as Character)],
-    ])
-    // 보상 적립 조회는 통과했다 — 사망 seam이 공격자 적립 문서를 등록했다.
-    expect(real('char-1')?.character.experience ?? 0).toBeGreaterThan(expBefore)
-  })
-
-  it('initiateAttack(사망 seam 포함)이 throw하면 end를 부르고 예외를 전파한다', () => {
-    const openerAwards = createTickAwardCollector()
-    const end = vi.spyOn(openerAwards, 'end')
-    const { handler, sendToCharacter } = setup({
-      creatures: [makeFragileCreature()],
-      openerAwards,
-    })
-    vi.mocked(initiateAttack).mockImplementationOnce(() => {
-      throw new Error('사망 seam 실패')
-    })
-
-    expect(() => run(handler, attackCommand('고블린'))).toThrow('사망 seam 실패')
-    expect(end).toHaveBeenCalledTimes(1)
-    expect(sendToCharacter).not.toHaveBeenCalled()
-  })
-
-  // begin은 핸들러 게이트(쿨다운·대상 해석) 뒤, `initiateAttack` 직전에 부른다. 그래서 여기서 말하는
-  // "게이트"는 initiateAttack 내부 게이트(MUNKIL)다 — 범위를 연 뒤 거부되어도 finally가 닫아야 한다.
-  it('initiateAttack 게이트 실패에도 begin 뒤 end가 호출된다', () => {
-    const openerAwards = createTickAwardCollector()
-    const begin = vi.spyOn(openerAwards, 'begin')
-    const end = vi.spyOn(openerAwards, 'end')
-    const { handler, sendToCharacter } = setup({
-      creatures: [makeToughCreature({ flags: flagsHex(MUNKIL) })],
-      openerAwards,
-    })
-
-    const events = run(handler, attackCommand('고블린'))
+    const events = run(h.handler, attackCommand(target))
 
     expect(events[0]).toMatchObject({ type: 'error', code: 'rule_rejected' })
-    expect(begin).toHaveBeenCalledTimes(1)
-    expect(end).toHaveBeenCalledTimes(1)
-    expect(begin.mock.invocationCallOrder[0]).toBeLessThan(
-      end.mock.invocationCallOrder[0] ?? Number.NEGATIVE_INFINITY,
+    expect(h.releaseStealth).not.toHaveBeenCalled()
+    expect(h.liveRegistry.get('char-1')?.character.hidden).toEqual({ until: NOW + 100 })
+  })
+
+  it('대상 해석을 통과하면 쿨다운 세팅·관찰자 통지보다 먼저 1회 푼다', () => {
+    const h = setup({
+      character: hiddenAttacker(),
+      others: [makeCharacter({ _id: 'char-2', name: '조력자' })],
+      creatures: [makeToughCreature()],
+      carry: {
+        hpCurrent: 42,
+        mpCurrent: 15,
+        nextAttackAt: NOW,
+        nextCastAt: 0,
+        charmList: [],
+        charmedPlayers: [],
+        charmedUntil: 0,
+      },
+    })
+    const real = h.releaseStealth.getMockImplementation()
+    const cooldownAtRelease: Array<number | undefined> = []
+    h.releaseStealth.mockImplementation((id) => {
+      cooldownAtRelease.push(h.combatRegistry.get(id)?.nextAttackAt)
+      return real?.(id)
+    })
+
+    const events = run(h.handler, attackCommand('고블린'))
+
+    expect(events[0]).toMatchObject({ type: 'combat:attacked' })
+    expect(h.releaseStealth).toHaveBeenCalledTimes(1)
+    expect(h.releaseStealth).toHaveBeenCalledWith('char-1')
+    // 해제 시점에는 아직 이번 공격의 쿨다운(NOW + 1)이 세팅되지 않았다(command5.c:130 → :138).
+    expect(cooldownAtRelease).toEqual([NOW])
+    expect(h.combatRegistry.get('char-1')?.nextAttackAt).toBe(NOW + 1)
+    // 관찰자 통지(combat:observed)보다 먼저 — 숨은 채로 공격자 이름이 방에 나가지 않는다.
+    const observedOrder = h.sendToCharacter.mock.calls
+      .map(([, event], index) => ({
+        event,
+        order: h.sendToCharacter.mock.invocationCallOrder[index],
+      }))
+      .filter(({ event }) => event.type === 'combat:observed')
+      .map(({ order }) => order ?? 0)
+    expect(observedOrder.length).toBeGreaterThan(0)
+    const releaseOrder = h.releaseStealth.mock.invocationCallOrder[0] ?? Infinity
+    for (const order of observedOrder) expect(releaseOrder).toBeLessThan(order)
+    expect(h.broadcastVisibility).toHaveBeenCalledWith(
+      h.room,
+      { characterId: 'char-1' },
+      'revealed',
     )
-    expect(sendToCharacter).not.toHaveBeenCalled()
+  })
+
+  it('무적(MUNKIL) 게이트에 막혀도 은신은 풀린다(오라클 순서상 타이머 세팅 앞)', () => {
+    const h = setup({
+      character: hiddenAttacker(),
+      creatures: [makeToughCreature({ flags: flagsHex(MUNKIL) })],
+    })
+
+    const events = run(h.handler, attackCommand('고블린'))
+
+    expect(events[0]).toMatchObject({ type: 'error', code: 'rule_rejected' })
+    expect(h.releaseStealth).toHaveBeenCalledTimes(1)
+    expect(h.liveRegistry.get('char-1')?.character.hidden).toBeNull()
+  })
+
+  it('되쓰기 문서는 hidden === null이고 전투상태 flags에 PHIDDN이 남지 않는다', () => {
+    const h = setup({ character: hiddenAttacker(), creatures: [makeToughCreature()] })
+
+    run(h.handler, attackCommand('고블린'))
+
+    expect(h.liveRegistry.get('char-1')?.character.hidden).toBeNull()
+    expect(h.markCharacterDirty).toHaveBeenLastCalledWith(
+      'char-1',
+      expect.objectContaining({ hidden: null }),
+    )
+    const state = h.combatRegistry.get('char-1')
+    expect(state !== undefined && F_ISSET(state.flags, PHIDDN)).toBe(false)
+  })
+
+  it('만료된 은신(until < now)이 남은 공격자는 hidden을 null로 정리하고 revealed를 1회 보낸다(목록 복귀)', () => {
+    const h = setup({
+      character: makeCharacter({ _id: 'char-1', hidden: { until: NOW - 1 } }),
+      creatures: [makeToughCreature()],
+    })
+
+    const events = run(h.handler, attackCommand('고블린'))
+
+    expect(events[0]).toMatchObject({ type: 'combat:attacked' })
+    expect(h.liveRegistry.get('char-1')?.character.hidden).toBeNull()
+    expect(h.broadcastVisibility).toHaveBeenCalledTimes(1)
+    expect(h.broadcastVisibility).toHaveBeenCalledWith(
+      h.room,
+      { characterId: 'char-1' },
+      'revealed',
+    )
+    // 정리 1회 + 되쓰기 1회 — 마지막 문서도 정리된 상태다(옛 엔트리로 되살리지 않는다).
+    expect(h.markCharacterDirty).toHaveBeenCalledTimes(2)
+    expect(h.markCharacterDirty).toHaveBeenLastCalledWith(
+      'char-1',
+      expect.objectContaining({ hidden: null }),
+    )
+  })
+
+  it('숨지 않은 공격자는 해제 헬퍼를 부르되 추가 쓰기·방송이 없다', () => {
+    const h = setup({ creatures: [makeToughCreature()] })
+
+    run(h.handler, attackCommand('고블린'))
+
+    expect(h.releaseStealth).toHaveBeenCalledTimes(1)
+    expect(h.markCharacterDirty).toHaveBeenCalledTimes(1)
+    expect(h.broadcastVisibility).not.toHaveBeenCalled()
   })
 })

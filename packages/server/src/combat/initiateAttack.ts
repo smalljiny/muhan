@@ -1,7 +1,13 @@
 import type { Combatant, PlayerCombatant } from './combatant.js'
-import { resolveAttack, fireDeath, type ResolveContext, type AttackOutcome } from './resolveAttack.js'
+import {
+  resolveAttack,
+  fireDeath,
+  type ResolveContext,
+  type AttackOutcome,
+} from './resolveAttack.js'
 import { checkTargetImmunityPre, checkTargetImmunityPost, checkPvpGate } from './pvp.js'
 import { registerEnemy } from './enmity.js'
+import { forgetCharmOnKill } from './charmList.js'
 
 /**
  * initiateAttack — 플레이어 오프너의 오라클 충실 이식(command5.c attack_crt 진입부 :146-209).
@@ -20,7 +26,11 @@ import { registerEnemy } from './enmity.js'
 
 /** 오프너 컨텍스트 — resolveAttack 컨텍스트에 PvP check_war 판정 seam을 얹는다. */
 export interface InitiateContext extends ResolveContext {
-  /** PvP 게이트 check_war 판정 결과(주입 seam). defender가 플레이어일 때만 소비. 기본 false. */
+  /**
+   * PvP 게이트 check_war 판정 결과(주입 seam, `checkWar`). defender가 플레이어일 때만 소비. 기본 true —
+   * 원본 1(전쟁 쌍이 아님·전쟁 없음)이라 양측 패거리원에게도 선악 검사가 적용된다. false(서로 전쟁 중)를
+   * 기본값으로 두면 미지정 호출에서 패거리원끼리 선악 동의 없이 공격된다(spec D2).
+   */
   readonly checkWarResult?: boolean
 }
 
@@ -50,9 +60,9 @@ export function initiateAttack(
   if (defender.kind === 'player') {
     const gate = checkPvpGate({
       attacker: { flags: attacker.state.flags, level: attacker.state.level },
-      defender: { flags: defender.state.flags },
+      defender: { flags: defender.state.flags, level: defender.state.level },
       room: ctx.room,
-      checkWarResult: ctx.checkWarResult ?? false,
+      checkWarResult: ctx.checkWarResult ?? true,
     })
     if (!gate.ok) return { ok: false, reason: gate.reason }
 
@@ -83,6 +93,11 @@ export function initiateAttack(
   if (!post.ok) return { ok: false, reason: post.reason }
 
   const outcome = resolveAttack(attacker, defender, ctx)
-  if (outcome.died) fireDeath(defender, ctx) // T10.1 ripple — 오프너 킬 death 실행.
+  if (outcome.died) {
+    // 처치자 매혹 목록 정리(creature.c die()의 del_charm_crt). 사망 seam이 charmList를 읽지 않아 순서는
+    // 관측되지 않는다 — 처치자를 쥔 이 지점에서 등록 객체 필드에 재대입한다.
+    forgetCharmOnKill(attacker.state, defender.instance)
+    fireDeath(defender, ctx) // T10.1 ripple — 오프너 킬 death 실행.
+  }
   return { ok: true, outcome, cooldownIncrement: post.cooldownIncrement }
 }

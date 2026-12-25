@@ -42,10 +42,10 @@ export function toWeightNode(node: WeighableObject): WeightNode {
  * - `weightCarried` = 미착용 비-OWTLES 아이템의 `weightOf` 합 + 착용 아이템 전부의 `weightOf` 합
  *   (`weight_ply`: 착용품은 OWTLES여도 센다).
  * - `invCount` = 착용 수 + 미착용 수 + 미착용 OCONTN 아이템의 `shotscur` 합(`count_inv(-1)`).
- *   오라클의 `MIN(200, …)` 상한은 150 판정에 영향이 없어 생략한다.
+ *   오라클의 `MIN(200, …)` 상한(`COUNT_INV_CAP`)은 150 판정에 영향이 없어 적용하지 않는다.
  * - `context` = `buildStatContext(live, flags)` — 전투와 같은 힘·클래스·레벨.
  *
- * @param flags P-flag hex 스냅샷(`buildStatContext`의 PPROTE 판정용).
+ * @param flags P-flag hex 스냅샷(`buildStatContext`의 PPROTE 판정·자기 강화 기술 가산용).
  */
 export function carryState(live: LiveCharacter, flags: string): CarrierState {
   const { weightCarried, invCount } = live.inventory.reduce(
@@ -66,4 +66,39 @@ export function carryState(live: LiveCharacter, flags: string): CarrierState {
     { weightCarried: 0, invCount: 0 },
   )
   return { weightCarried, invCount, context: buildStatContext(live, flags) }
+}
+
+/** 오라클 `count_inv`의 개수 상한(files1.c:108 `MIN(200,total)`). */
+const COUNT_INV_CAP = 200
+
+/**
+ * 사 전용 개수 — 착용 수 + `min(200, 미착용 수)`(스펙 D6, 오라클 `count_inv(ply, 0)`).
+ *
+ * 보따리 내용물(OCONTN의 shotscur)은 세지 않는다 — 줍기용 `carryState`(`count_inv(-1)`)와 다르다.
+ * 순수 함수다 — 입력을 변형하지 않는다.
+ */
+export function buyInvCount(inventory: readonly { readonly equipped: boolean }[]): number {
+  const worn = inventory.filter((item) => item.equipped).length
+  return worn + Math.min(COUNT_INV_CAP, inventory.length - worn)
+}
+
+/**
+ * 몬스터 구입 전용 개수 — `min(200, 미착용 수 + 미착용 OCONTN 아이템의 shotscur 합)`
+ * (오라클 `count_inv(ply, -1)`, command10.c:564).
+ *
+ * 원본의 줍기·꺼내기(command2.c:714-716)는 착용 수를 따로 더하지만, 몬스터 구입은 `count_inv`만
+ * 부르므로 착용품을 세지 않는다 — 줍기용 `carryState`의 `invCount`와 다르다.
+ * 순수 함수다 — 입력을 변형하지 않는다.
+ */
+export function purchaseInvCount(
+  inventory: readonly {
+    readonly equipped: boolean
+    readonly flags: string
+    readonly shotscur: number
+  }[],
+): number {
+  const total = inventory
+    .filter((item) => !item.equipped)
+    .reduce((sum, item) => sum + 1 + (F_ISSET(item.flags, OCONTN) ? item.shotscur : 0), 0)
+  return Math.min(COUNT_INV_CAP, total)
 }

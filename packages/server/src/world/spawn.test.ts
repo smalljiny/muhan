@@ -210,6 +210,22 @@ describe('respawnPermCreatures — 입장 lazy 리스폰', () => {
   })
 })
 
+describe('respawnPermCreatures — 이름 순서 삽입(add_crt_rom)', () => {
+  it('기존 몬스터 뒤 끝에 붙지 않고 이름 순서 자리에 들어간다', () => {
+    // '하마'(C7CF…)가 '고정몹'(B0ED…)보다 바이트로 크므로 새 몬스터는 그 앞에 들어간다.
+    const hippoIdx = buildSpawnTemplateIndex([template({ id: 7, name: '하마' })])
+    const hippo = fromTemplate(7, 50, 0, defaultCreatureRng, hippoIdx)
+    if (hippo === undefined) throw new Error('fixture')
+    const room = makeRoom({ creatures: [hippo], permMon: [permSlot({ ltime: 0, interval: 100 })] })
+    const spawned = respawnPermCreatures(room, 200, {
+      templates: idx(),
+      alloc: createInstanceIdAllocator([room]),
+    })
+    expect(spawned).toHaveLength(1)
+    expect(room.creatures.map((c) => c.name)).toEqual(['고정몹', '하마'])
+  })
+})
+
 describe('buildSpawnTemplateIndex — 명시 매핑 chokepoint', () => {
   it('experience/alignment를 소스에서 인덱스로 통과시킨다(Story 6, 명시 매핑 누락 방지)', () => {
     const t = buildSpawnTemplateIndex([template({ experience: 42, alignment: -70 })]).get(123)

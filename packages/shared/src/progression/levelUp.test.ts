@@ -15,6 +15,9 @@ import type { Character } from '../schema/character.js'
  * 최대치는 매 레벨 닫힌 식 재동기화(D3), hpCurrent는 미상승·클램프다운(D4 차이)만 검증한다.
  */
 
+/** downLevel 활성 판정 기준 틱. 잠력격발과 무관한 케이스에서는 값이 결과에 영향을 주지 않는다. */
+const NOW = 1000
+
 /** class·level·stats만 관심사인 최소 유효 Character. 나머지 required 필드는 더미로 채운다. */
 function makeChar(overrides: Partial<Character>): Character {
   const base: Character = {
@@ -111,7 +114,7 @@ describe('upLevel — 성장 게이트 (newLevel%4)', () => {
 describe('downLevel — 강등 게이트 (char.level%4)', () => {
   it('char.level%4≠0이면 stats 불변 (L2→1)', () => {
     const before = makeChar({ class: 4, level: 2, stats: [10, 11, 12, 13, 14] })
-    const after = downLevel(before)
+    const after = downLevel(before, NOW)
     expect(after.level).toBe(1)
     expect(after.stats).toEqual([10, 11, 12, 13, 14])
   })
@@ -119,9 +122,70 @@ describe('downLevel — 강등 게이트 (char.level%4)', () => {
   it('char.level%4==0이면 슬롯 대상 stat 하나만 -1 (L4→3, fighter index2=DEX)', () => {
     // char.level=4, index=(4-2)%10=2, level_cycle[4][2]=2(DEX) → stats[1]-1
     const before = makeChar({ class: 4, level: 4, stats: [10, 11, 10, 10, 10] })
-    const after = downLevel(before)
+    const after = downLevel(before, NOW)
     expect(after.level).toBe(3)
     expect(after.stats).toEqual([10, 10, 10, 10, 10])
+  })
+})
+
+describe('downLevel — 잠력격발 해제 (D14, 오라클 player.c down_level)', () => {
+  const maxHpAt6 = resolveHpMax({ class: 4, level: 6 })
+  const maxMpAt6 = resolveMpMax({ class: 4, level: 6 })
+  const newMaxHp = resolveHpMax({ class: 4, level: 5 })
+  const newMaxMp = resolveMpMax({ class: 4, level: 5 })
+
+  it('활성이면 until을 null로 풀고 readyAt은 유지하며, hp·mp는 기본 최대치로 클램프한다', () => {
+    // 활성 중 현재치는 유효 최대치(기본 + 100)까지 차 있을 수 있다.
+    const before = makeChar({
+      class: 4,
+      level: 6,
+      hpCurrent: maxHpAt6 + 100,
+      mpCurrent: maxMpAt6 + 100,
+      upDmg: { until: NOW + 50, readyAt: NOW + 1130 },
+    })
+    const after = downLevel(before, NOW)
+    expect(after.upDmg).toEqual({ until: null, readyAt: NOW + 1130 })
+    expect(after.hpCurrent).toBe(newMaxHp)
+    expect(after.mpCurrent).toBe(newMaxMp)
+    // 입력 불변 — 새 upDmg 객체.
+    expect(before.upDmg).toEqual({ until: NOW + 50, readyAt: NOW + 1130 })
+    expect(after.upDmg).not.toBe(before.upDmg)
+  })
+
+  it('now === until(마지막 활성 틱)이면 해제한다', () => {
+    const before = makeChar({ class: 4, level: 6, upDmg: { until: NOW, readyAt: NOW + 1080 } })
+    expect(downLevel(before, NOW).upDmg).toEqual({ until: null, readyAt: NOW + 1080 })
+  })
+
+  it('정리 전 만료값(until < now)이면 upDmg를 그대로 두고 resync 클램프만 적용한다', () => {
+    const upDmg = { until: NOW - 1, readyAt: NOW + 1079 }
+    const before = makeChar({
+      class: 4,
+      level: 6,
+      hpCurrent: maxHpAt6 + 100,
+      mpCurrent: maxMpAt6 + 100,
+      upDmg,
+    })
+    const after = downLevel(before, NOW)
+    expect(after.upDmg).toEqual({ until: NOW - 1, readyAt: NOW + 1079 })
+    expect(after.hpCurrent).toBe(newMaxHp)
+    expect(after.mpCurrent).toBe(newMaxMp)
+  })
+
+  it('until이 이미 null이면 upDmg를 그대로 둔다(대기 유지)', () => {
+    const before = makeChar({ class: 4, level: 6, upDmg: { until: null, readyAt: NOW + 200 } })
+    expect(downLevel(before, NOW).upDmg).toEqual({ until: null, readyAt: NOW + 200 })
+  })
+
+  it('upDmg 키가 없으면 결과에도 키가 생기지 않는다', () => {
+    const after = downLevel(makeChar({ class: 4, level: 6 }), NOW)
+    expect(Object.hasOwn(after, 'upDmg')).toBe(false)
+  })
+
+  it('upDmg가 null이면 null 그대로 둔다', () => {
+    const after = downLevel(makeChar({ class: 4, level: 6, upDmg: null }), NOW)
+    expect(Object.hasOwn(after, 'upDmg')).toBe(true)
+    expect(after.upDmg).toBeNull()
   })
 })
 
@@ -130,7 +194,7 @@ describe('inverse property — downLevel(upLevel(char)) 원복', () => {
     for (const characterClass of [1, 2, 4, 5, 9]) {
       for (let level = 3; level <= 40; level++) {
         const before = makeChar({ class: characterClass, level, stats: [12, 13, 14, 15, 16] })
-        const round = downLevel(upLevel(before))
+        const round = downLevel(upLevel(before), NOW)
         expect(round.level).toBe(before.level)
         expect(round.stats).toEqual(before.stats)
       }
@@ -153,7 +217,7 @@ describe('hpCurrent 불변식 (D4: 미상승·클램프다운)', () => {
     const maxHpAt6 = resolveHpMax({ class: 4, level: 6 })
     const maxMpAt6 = resolveMpMax({ class: 4, level: 6 })
     const before = makeChar({ class: 4, level: 6, hpCurrent: maxHpAt6, mpCurrent: maxMpAt6 })
-    const after = downLevel(before)
+    const after = downLevel(before, NOW)
     const newMaxHp = resolveHpMax({ class: 4, level: 5 })
     const newMaxMp = resolveMpMax({ class: 4, level: 5 })
     expect(after.hpCurrent).toBe(newMaxHp)

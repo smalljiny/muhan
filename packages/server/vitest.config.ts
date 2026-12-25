@@ -13,6 +13,9 @@ const sharedSrc = fileURLToPath(new URL('../shared/src', import.meta.url))
 export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],
+    // CI는 패키지 셋의 테스트를 커버리지와 함께 동시에 돌려 로컬보다 20배 넘게 느릴 때가 있다. 기본값(5초)이면
+    // 로컬에서 0.2초인 테스트도 넘는다.
+    testTimeout: 20_000,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov'],
@@ -21,6 +24,10 @@ export default defineConfig({
       // 연결 코드로 취급해 제외한다(seam은 통합 테스트가 FAKE verifier로 관통 검증).
       exclude: [
         'src/index.ts',
+        'src/ops/voteAgendaMain.ts',
+        'src/ops/familyMain.ts',
+        'src/ops/houseMain.ts',
+        'src/ops/nameCheckMain.ts',
         'src/auth/firebaseVerifier.ts',
         '**/*.test.ts',
         'src/**/*.testutil.ts',

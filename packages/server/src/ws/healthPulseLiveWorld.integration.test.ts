@@ -74,7 +74,7 @@ function pulseAt(h: LiveWorldHarness, tick: number, rolls: readonly number[] = [
 function expectRegenPulse(h: LiveWorldHarness, tick: number): void {
   const before = h.state(P).hpCurrent
   const room = h.live(P).currentRoom === REVIVE ? h.revive : h.arena
-  const expected = regenVitals(applyVitals(h.live(P), h.state(P)), room).hpCurrent
+  const expected = regenVitals(applyVitals(h.live(P), h.state(P)), room, tick).hpCurrent
   expect(expected).toBeGreaterThan(before)
 
   pulseAt(h, tick)
@@ -101,7 +101,7 @@ describe('health-pulse — 프로덕션 조립 경로', () => {
     expect(combatRngScript.remaining()).toBe(0)
     const hurt = h.state(P).hpCurrent
     expect(hurt).toBeLessThan(seedHp)
-    const expected = regenVitals(applyVitals(h.live(P), h.state(P)), h.arena).hpCurrent
+    const expected = regenVitals(applyVitals(h.live(P), h.state(P)), h.arena, FIRST_PULSE).hpCurrent
     expect(expected).toBeGreaterThan(hurt)
 
     pulseAt(h, FIRST_PULSE)
@@ -199,7 +199,16 @@ describe('health-pulse — 프로덕션 조립 경로', () => {
     expect(h.live(P).statusEffects?.disease).toBeUndefined()
     expect(F_ISSET(h.state(P).flags, PPOISN)).toBe(false)
     expect(F_ISSET(h.state(P).flags, PDISEA)).toBe(false)
-    expect(only(h.eventsFor(P), 'character:stats')).toEqual(characterStatsEvent(h.live(P)))
+    // pulse 사망 순서: 부활 방 world:room → death 스냅샷(#226) → 부활 문서 stats(부활 알림 → stats 보존).
+    expect(h.eventsFor(P).map((e) => e.type)).toEqual([
+      'chat:notice',
+      'world:room',
+      'inventory:snapshot',
+      'character:stats',
+    ])
+    expect(only(h.eventsFor(P), 'character:stats')).toEqual(
+      characterStatsEvent(h.live(P), FIRST_PULSE),
+    )
 
     // 부활 풀회복이라 재생이 보이도록 전투상태 hp를 낮춘다(재생 증분 5보다 크게 — hpMax 클램프에 묻히지 않게).
     const hpMax = resolveHpMax(h.live(P))

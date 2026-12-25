@@ -63,3 +63,11 @@ export function makeHarness() {
 export function sentFrames(s: FakeSocket): unknown[] {
   return s.sent.map((raw) => JSON.parse(raw) as unknown)
 }
+
+// 연결(open)까지 마친 하네스.
+export function connectedHarness() {
+  const h = makeHarness()
+  h.client.connect()
+  h.last().fireOpen()
+  return h
+}

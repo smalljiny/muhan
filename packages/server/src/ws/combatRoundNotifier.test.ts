@@ -1,141 +1,27 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { serverEventSchema, type RoomNode, type ServerEvent } from 'shared'
-import type { AttackOutcome, CombatRoundReport } from '../combat/index.js'
-import { createCombatRegistry } from '../combat/combatRegistry.js'
-import type { PlayerCombatState } from '../combat/playerState.js'
+import { resolveHpMax, serverEventSchema, type ServerEvent } from 'shared'
 import { DEFAULT_REVIVE_ROOM } from '../progression/death.js'
-import { makeCharacter } from '../world/characterFixtures.testutil.js'
-import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
-import { makeCreature, makeRoom } from '../world/roomFixtures.testutil.js'
-import { createPresenceBroadcaster } from './presenceBroadcaster.js'
-import { createRoomBroadcast } from './roomBroadcast.js'
+import { makeObjectInstance } from '../items/objectFixtures.testutil.js'
 import { characterStatsEvent } from './characterStatsEvent.js'
-import { createCombatRoundNotifier, type CombatRoundNotifierDeps } from './combatRoundNotifier.js'
+import { createCombatRoundNotifier } from './combatRoundNotifier.js'
+import {
+  FIGHT_ROOM,
+  NAMES,
+  NOW,
+  fightRoom,
+  makeOutcome,
+  makeReport,
+  makeState,
+  reviveRoom,
+  setup,
+} from './combatRoundNotifier.testutil.js'
+import { skipWorldNotices } from './worldNotice.testutil.js'
 
 /**
  * 라운드 통지기 — 보고서 하나를 받아 스펙 §3.4 1~5단계 순서로 되쓰기와 전송을 수행한다.
  * 전송 spy 하나가 `combat:round`·`character:stats`·`world:room`·presence를 모두 받으므로(presence 방송기는
  * 실물이고 같은 spy로 보낸다) 수신자별 이벤트 순서를 배열 하나로 단언한다.
  */
-
-const FIGHT_ROOM = 50
-const NAMES: Record<string, string> = {
-  t1: '표적',
-  c1: '반격자',
-  x1: '기여자',
-  o1: '구경꾼',
-  r1: '부활방손님',
-}
-
-function makeOutcome(overrides: Partial<AttackOutcome> = {}): AttackOutcome {
-  return {
-    hit: true,
-    damage: 5,
-    critical: false,
-    fumble: false,
-    died: false,
-    specialAttack: null,
-    messageInputs: { attacks: [] },
-    ...overrides,
-  }
-}
-
-function makeState(characterId: string, hpCurrent: number, mpCurrent: number): PlayerCombatState {
-  return {
-    characterId,
-    hpCurrent,
-    mpCurrent,
-    level: 7,
-    class: 4,
-    effectiveStrength: 16,
-    effectiveIntelligence: 10,
-    piety: 0,
-    armor: 5,
-    thaco: 18,
-    dexterity: 18,
-    spells: new Array<number>(16).fill(0),
-    realm: [0, 0, 0, 0],
-    flags: '0'.repeat(16),
-    alignment: 1,
-    weapon: null,
-    nextAttackAt: 0,
-    nextCastAt: 0,
-  }
-}
-
-function setup(rooms: readonly RoomNode[]) {
-  const liveRegistry = createLiveCharacterRegistry()
-  const combatRegistry = createCombatRegistry()
-  const sent: Array<{ to: string; event: ServerEvent }> = []
-  const sendToCharacter = vi.fn((to: string, event: ServerEvent) => {
-    sent.push({ to, event })
-  })
-  const logger = { warn: vi.fn(), error: vi.fn() }
-  const resolveCharacterName = (id: string): string | undefined => NAMES[id]
-  const roomsById = new Map(rooms.map((room) => [room.roomId, room]))
-  const awarded = { ids: new Set<string>() }
-  // presence 방송기와 통지기가 같은 방 송신기 인스턴스를 공유한다(wiring과 같은 조립).
-  const sendToRoom = createRoomBroadcast({
-    sendToCharacter: (to, event) => sendToCharacter(to, event),
-    logger,
-  })
-  const deps = {
-    liveRegistry,
-    combatRegistry,
-    markCharacterDirty: vi.fn(),
-    sendToCharacter,
-    resolveRoomById: (roomId: number) => roomsById.get(roomId),
-    resolveCharacterName,
-    sendToRoom,
-    presence: createPresenceBroadcaster({
-      resolveCharacterName,
-      resolveActorFlags: () => '',
-      sendToRoom,
-      logger,
-    }),
-    awardedPlayerIds: () => awarded.ids,
-    grantStatuses: vi.fn<(report: CombatRoundReport) => void>(),
-    logger,
-  } satisfies CombatRoundNotifierDeps
-  /** 라이브 문서와 전투상태를 함께 등록한다. */
-  const place = (id: string, doc: { hp: number; mp: number; exp?: number; room?: number }) => {
-    liveRegistry.register({
-      character: makeCharacter({
-        _id: id,
-        name: NAMES[id],
-        hpCurrent: doc.hp,
-        mpCurrent: doc.mp,
-        experience: doc.exp ?? 0,
-        currentRoom: doc.room ?? FIGHT_ROOM,
-      }),
-      inventory: [],
-    })
-  }
-  const order = () => sent.map(({ to, event }) => `${event.type}>${to}`)
-  return { deps, liveRegistry, combatRegistry, sent, logger, awarded, place, order }
-}
-
-function fightRoom(...occupants: string[]): RoomNode {
-  return makeRoom({ roomId: FIGHT_ROOM, occupants: new Set(occupants) })
-}
-
-function reviveRoom(...occupants: string[]): RoomNode {
-  return makeRoom({ roomId: DEFAULT_REVIVE_ROOM, name: '부활의 방', occupants: new Set(occupants) })
-}
-
-function makeReport(room: RoomNode, overrides: Partial<CombatRoundReport> = {}): CombatRoundReport {
-  return {
-    creature: makeCreature('m1', '고블린'),
-    room,
-    targetId: 't1',
-    incoming: { kind: 'melee', outcome: makeOutcome({ damage: 20 }) },
-    counters: [],
-    monsterDied: false,
-    playerDeaths: [],
-    statsBefore: new Map([['t1', { hpCurrent: 50, mpCurrent: 10 }]]),
-    ...overrides,
-  }
-}
 
 describe('createCombatRoundNotifier', () => {
   afterEach(() => {
@@ -290,8 +176,42 @@ describe('createCombatRoundNotifier', () => {
       createCombatRoundNotifier(h.deps)(makeReport(fightRoom('t1')))
 
       const stats = h.sent.find((s) => s.event.type === 'character:stats')
-      expect(stats?.event).toEqual(characterStatsEvent(h.liveRegistry.get('t1')!.character))
+      expect(stats?.event).toEqual(characterStatsEvent(h.liveRegistry.get('t1')!.character, NOW))
       expect(stats?.event).toMatchObject({ hpCurrent: 30, experience: 500 })
+    })
+
+    it('character:stats는 라운드당 1회 읽은 deps.now로 활성 잠력격발 유효 최대치(+100)를 싣는다', () => {
+      const h = setup([fightRoom('t1', 'c1')])
+      h.place('t1', { hp: 50, mp: 10 })
+      h.place('c1', { hp: 40, mp: 5 })
+      for (const id of ['t1', 'c1']) {
+        const live = h.liveRegistry.get(id)!
+        h.liveRegistry.register({
+          ...live,
+          character: { ...live.character, upDmg: { until: NOW, readyAt: NOW + 1080 } },
+        })
+      }
+      h.combatRegistry.register(makeState('t1', 30, 10))
+      h.combatRegistry.register(makeState('c1', 35, 5))
+
+      createCombatRoundNotifier(h.deps)(
+        makeReport(fightRoom('t1', 'c1'), {
+          counters: [{ characterId: 'c1', outcome: makeOutcome() }],
+          statsBefore: new Map([
+            ['t1', { hpCurrent: 50, mpCurrent: 10 }],
+            ['c1', { hpCurrent: 40, mpCurrent: 5 }],
+          ]),
+        }),
+      )
+
+      expect(h.deps.now).toHaveBeenCalledTimes(1)
+      const stats = h.sent.filter((s) => s.event.type === 'character:stats')
+      expect(stats).toHaveLength(2)
+      for (const { to, event } of stats) {
+        const doc = h.liveRegistry.get(to)!.character
+        expect(event).toEqual(characterStatsEvent(doc, NOW))
+        expect(event).toMatchObject({ hpMax: resolveHpMax(doc) + 100 })
+      }
     })
 
     it('경험치 수령자 중 라운드 수신자 밖 기여자도 character:stats 1건을 받는다', () => {
@@ -352,6 +272,27 @@ describe('createCombatRoundNotifier', () => {
       expect(h.sent.filter((s) => s.to === 'o1').map((s) => s.event.type)).toEqual(['world:room'])
     })
 
+    it('몬스터 사망 world:room 전송은 점유자 은신 판정을 점유자당 1회만 한다(관찰자 수 무관)', () => {
+      const room = fightRoom('t1', 'o1', 'r1')
+      const h = setup([room])
+      h.place('t1', { hp: 50, mp: 10 })
+      h.place('o1', { hp: 60, mp: 0 })
+      h.place('r1', { hp: 60, mp: 0 })
+      h.combatRegistry.register(makeState('t1', 50, 10))
+      const resolveActorFlags = vi.fn(h.deps.resolveActorFlags)
+
+      createCombatRoundNotifier({ ...h.deps, resolveActorFlags })(
+        makeReport(room, { monsterDied: true }),
+      )
+
+      expect(h.sent.filter((s) => s.event.type === 'world:room').map((s) => s.to)).toEqual([
+        't1',
+        'o1',
+        'r1',
+      ])
+      expect(resolveActorFlags).toHaveBeenCalledTimes(3)
+    })
+
     it('몬스터 사망 world:room은 그 방의 스냅샷이며 방을 떠난 수신자는 받지 않는다', () => {
       const room = fightRoom('t1')
       const h = setup([room])
@@ -373,6 +314,44 @@ describe('createCombatRoundNotifier', () => {
     })
   })
 
+  describe('4·5단계 — 방 뷰 점유자 은신 필터(#247)', () => {
+    it('몬스터 사망 world:room은 수신자마다 숨은 점유자를 빼고 숨은 본인에게는 본인을 남긴다', () => {
+      const room = fightRoom('t1', 'o1')
+      const h = setup([room])
+      h.place('t1', { hp: 50, mp: 10 })
+      h.place('o1', { hp: 60, mp: 0 })
+      h.combatRegistry.register(makeState('t1', 50, 10))
+      h.hidden.add('o1')
+
+      createCombatRoundNotifier(h.deps)(makeReport(room, { monsterDied: true }))
+
+      const occupantsOf = (to: string): string[] => {
+        const view = h.sent.find((s) => s.to === to && s.event.type === 'world:room')?.event
+        if (view?.type !== 'world:room') throw new Error(`${to}가 world:room을 받지 않았다`)
+        return view.occupants.map((o) => o.characterId)
+      }
+      expect(occupantsOf('t1')).toEqual(['t1'])
+      expect(occupantsOf('o1')).toEqual(['o1', 't1'])
+    })
+
+    it('부활 방 world:room은 부활자 기준으로 숨은 점유자를 뺀다', () => {
+      const from = fightRoom('o1')
+      const to = reviveRoom('t1', 'r1')
+      const h = setup([from, to])
+      h.place('t1', { hp: 200, mp: 40, room: DEFAULT_REVIVE_ROOM })
+      h.place('r1', { hp: 10, mp: 0, room: DEFAULT_REVIVE_ROOM })
+      h.place('o1', { hp: 10, mp: 0 })
+      h.combatRegistry.register(makeState('t1', 200, 40))
+      h.hidden.add('r1')
+
+      createCombatRoundNotifier(h.deps)(makeReport(from, { playerDeaths: ['t1'] }))
+
+      const view = h.sent.find((s) => s.to === 't1' && s.event.type === 'world:room')?.event
+      if (view?.type !== 'world:room') throw new Error('부활 방 world:room이 없다')
+      expect(view.occupants.map((o) => o.characterId)).toEqual(['t1'])
+    })
+  })
+
   describe('5단계 — 사망자 이동 알림', () => {
     it('출발 방 ≠ 부활 방: 출발 방 exited → 부활 방 entered → 본인 부활 방 world:room', () => {
       // 사망 seam이 이미 t1을 출발 방에서 빼 부활 방에 넣었다.
@@ -384,6 +363,7 @@ describe('createCombatRoundNotifier', () => {
       h.combatRegistry.register(makeState('t1', 200, 40))
 
       createCombatRoundNotifier(h.deps)(makeReport(from, { playerDeaths: ['t1'] }))
+      skipWorldNotices(h.sent)
 
       expect(h.order()).toEqual([
         'combat:round>t1',
@@ -391,6 +371,8 @@ describe('createCombatRoundNotifier', () => {
         'world:presence>o1',
         'world:presence>r1',
         'world:room>t1',
+        'inventory:snapshot>t1',
+        'world:room>o1',
       ])
       const [exited, entered, view] = h.sent.slice(2).map((s) => s.event)
       expect(exited).toMatchObject({
@@ -405,7 +387,7 @@ describe('createCombatRoundNotifier', () => {
       expect(view).toMatchObject({ type: 'world:room', roomId: DEFAULT_REVIVE_ROOM })
     })
 
-    it('부활 방에서 죽으면(같은 방) presence 없이 본인 world:room만 보낸다', () => {
+    it('부활 방에서 죽으면(같은 방) presence 없이 본인 world:room을 보낸다', () => {
       const room = reviveRoom('t1', 'r1')
       const h = setup([room])
       h.place('t1', { hp: 200, mp: 40, room: DEFAULT_REVIVE_ROOM })
@@ -418,7 +400,14 @@ describe('createCombatRoundNotifier', () => {
         }),
       )
 
-      expect(h.order()).toEqual(['combat:round>t1', 'character:stats>t1', 'world:room>t1'])
+      expect(h.order()).toEqual([
+        'combat:round>t1',
+        'character:stats>t1',
+        'chat:notice>t1',
+        'world:room>t1',
+        'inventory:snapshot>t1',
+        'world:room>r1',
+      ])
     })
 
     // 방어적 케이스 — 현 combatTick에선 생기지 않는다(반격으로 몬스터가 죽으면 표적 사망이 취소된다, D8).
@@ -445,12 +434,106 @@ describe('createCombatRoundNotifier', () => {
         'combat:round>c1',
         'character:stats>t1',
         'world:room>c1',
+        'chat:notice>t1',
+        'chat:notice>c1',
         'world:presence>c1',
         'world:room>t1',
+        'inventory:snapshot>t1',
+        'world:room>c1',
       ])
     })
 
-    it('사망자 라이브 엔트리가 없으면 logger.error 후 그 사망자의 이동 알림만 건너뛴다', () => {
+    it('사망자마다 부활 이동 알림 뒤 death 스냅샷과 사망한 방 world:room을 보낸다', () => {
+      const from = fightRoom('o1')
+      const to = reviveRoom('t1', 'x1')
+      const h = setup([from, to])
+      h.place('t1', { hp: 200, mp: 40, room: DEFAULT_REVIVE_ROOM })
+      h.place('x1', { hp: 200, mp: 40, room: DEFAULT_REVIVE_ROOM })
+      h.combatRegistry.register(makeState('t1', 200, 40))
+      h.combatRegistry.register(makeState('x1', 200, 40))
+      // 통지 직전 최신 라이브 소지품(사망 seam이 내린 장비) — 스냅샷은 이 문서에서 만든다.
+      const armor = makeObjectInstance({ _id: 'o-armor', name: '갑옷', equipped: false, slot: 0 })
+      const t1 = h.liveRegistry.get('t1')!
+      h.liveRegistry.register({ ...t1, inventory: [armor] })
+
+      createCombatRoundNotifier(h.deps)(makeReport(from, { playerDeaths: ['t1', 'x1'] }))
+
+      expect(h.order().slice(h.order().indexOf('world:presence>o1'))).toEqual([
+        'world:presence>o1',
+        'world:presence>x1',
+        'world:room>t1',
+        'inventory:snapshot>t1',
+        'world:room>o1',
+        'chat:notice>t1',
+        'chat:notice>x1',
+        'world:presence>o1',
+        'world:presence>t1',
+        'world:room>x1',
+        'inventory:snapshot>x1',
+        'world:room>o1',
+      ])
+      const snapshot = h.sent.find((s) => s.to === 't1' && s.event.type === 'inventory:snapshot')
+      expect(snapshot?.event).toEqual({
+        type: 'inventory:snapshot',
+        reason: 'death',
+        items: [{ id: 'o-armor', name: '갑옷', equipped: false, slot: 0 }],
+      })
+      const deathRoomView = h.sent.filter((s) => s.to === 'o1' && s.event.type === 'world:room')
+      expect(deathRoomView[0]?.event).toMatchObject({ type: 'world:room', roomId: FIGHT_ROOM })
+    })
+
+    it('출발 방 = 부활 방이면 다른 점유자만 사망한 방 world:room을 받고 사망자는 부활 알림의 방 뷰 하나만 받는다', () => {
+      const room = reviveRoom('t1', 'r1')
+      const h = setup([room])
+      h.place('t1', { hp: 200, mp: 40, room: DEFAULT_REVIVE_ROOM })
+      h.combatRegistry.register(makeState('t1', 200, 40))
+
+      createCombatRoundNotifier(h.deps)(makeReport(room, { playerDeaths: ['t1'] }))
+
+      const roomViews = h.sent.filter((s) => s.event.type === 'world:room').map((s) => s.to)
+      expect(roomViews).toEqual(['t1', 'r1'])
+      expect(h.order().slice(-3)).toEqual([
+        'world:room>t1',
+        'inventory:snapshot>t1',
+        'world:room>r1',
+      ])
+    })
+
+    it('death 스냅샷 전송이 던져도 사망한 방 world:room과 다음 단계가 계속된다', () => {
+      const from = fightRoom('o1')
+      const to = reviveRoom('t1', 'x1')
+      const h = setup([from, to])
+      h.place('t1', { hp: 200, mp: 40, room: DEFAULT_REVIVE_ROOM })
+      h.place('x1', { hp: 200, mp: 40, room: DEFAULT_REVIVE_ROOM })
+      h.combatRegistry.register(makeState('t1', 200, 40))
+      h.combatRegistry.register(makeState('x1', 200, 40))
+      h.deps.sendToCharacter.mockImplementation((to: string, event: ServerEvent) => {
+        if (to === 't1' && event.type === 'inventory:snapshot') throw new Error('socket closed')
+        h.sent.push({ to, event })
+      })
+
+      expect(() =>
+        createCombatRoundNotifier(h.deps)(makeReport(from, { playerDeaths: ['t1', 'x1'] })),
+      ).not.toThrow()
+
+      expect(h.logger.error).toHaveBeenCalledWith(
+        expect.objectContaining({ characterId: 't1', step: 'death-inventory' }),
+        expect.any(String),
+      )
+      const afterT1Revival = h.order().slice(h.order().indexOf('world:room>t1') + 1)
+      expect(afterT1Revival).toEqual([
+        'world:room>o1',
+        'chat:notice>t1',
+        'chat:notice>x1',
+        'world:presence>o1',
+        'world:presence>t1',
+        'world:room>x1',
+        'inventory:snapshot>x1',
+        'world:room>o1',
+      ])
+    })
+
+    it('사망자 라이브 엔트리가 없으면 logger.error 후 그 사망자의 이동 알림·death 스냅샷만 건너뛴다', () => {
       const h = setup([fightRoom('o1'), reviveRoom()])
       h.combatRegistry.register(makeState('t1', 200, 40))
 
@@ -458,9 +541,10 @@ describe('createCombatRoundNotifier', () => {
         createCombatRoundNotifier(h.deps)(makeReport(fightRoom('o1'), { playerDeaths: ['t1'] })),
       ).not.toThrow()
 
-      // 같은 원인(엔트리 없음)은 stats·revival 두 단계에 걸쳐도 1회만 남긴다.
+      // 같은 원인(엔트리 없음)은 stats·revival·death-inventory 단계에 걸쳐도 1회만 남긴다.
+      // 사망한 방 world:room은 라이브 엔트리가 필요 없어 그대로 나간다(낙하가 없어도 보낸다, OQ1).
       expect(h.logger.error).toHaveBeenCalledTimes(1)
-      expect(h.order()).toEqual(['combat:round>t1'])
+      expect(h.order()).toEqual(['combat:round>t1', 'world:room>o1'])
     })
 
     it('부활 방을 해석하지 못하면 logger.error 후 presence·world:room을 보내지 않는다', () => {
@@ -469,13 +553,15 @@ describe('createCombatRoundNotifier', () => {
       h.combatRegistry.register(makeState('t1', 200, 40))
 
       createCombatRoundNotifier(h.deps)(makeReport(fightRoom('o1'), { playerDeaths: ['t1'] }))
+      skipWorldNotices(h.sent)
 
       expect(h.logger.error).toHaveBeenCalledWith(
         expect.objectContaining({ characterId: 't1', roomId: DEFAULT_REVIVE_ROOM }),
         expect.any(String),
       )
       expect(h.sent.filter((s) => s.event.type === 'world:presence')).toHaveLength(0)
-      expect(h.sent.filter((s) => s.event.type === 'world:room')).toHaveLength(0)
+      // 본인 부활 방 뷰는 없고, 사망 장비 알림(본인 스냅샷·사망한 방 관찰자 뷰)은 그대로 나간다.
+      expect(h.order().slice(2)).toEqual(['inventory:snapshot>t1', 'world:room>o1'])
     })
   })
 
@@ -537,17 +623,25 @@ describe('createCombatRoundNotifier', () => {
         ),
       ).not.toThrow()
 
+      // 수신자별 뷰 빌더 예외는 방 송신기가 그 수신자만 건너뛰며 남긴다(빌드 실패 표지 'per-recipient').
       expect(h.logger.error).toHaveBeenCalledWith(
-        expect.objectContaining({ step: 'room' }),
+        expect.objectContaining({
+          characterId: 'c1',
+          roomId: FIGHT_ROOM,
+          eventType: 'per-recipient',
+        }),
         expect.any(String),
       )
       expect(h.order()).toEqual([
         'combat:round>t1',
         'combat:round>c1',
         'character:stats>t1',
+        'chat:notice>t1',
+        'chat:notice>c1',
         'world:presence>c1',
         'world:presence>r1',
         'world:room>t1',
+        'inventory:snapshot>t1',
       ])
     })
 

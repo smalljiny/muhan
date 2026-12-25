@@ -1,0 +1,39 @@
+.columns {
+  display: grid;
+  flex: 1;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: var(--size-self-panel-width) minmax(0, 1fr) var(--size-room-panel-width);
+  min-height: 0;
+}
+
+.center {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.resumed {
+  flex: none;
+  padding: 4px 26px;
+  color: var(--color-text-notice);
+  font-size: var(--font-size-small);
+}
+
+.waiting {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+@media (max-width: 1080px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 재접속 안내는 다시 끊길 때까지 남는다. 화면 키보드가 올라온 높이에서는 글 칸에 자리를 내준다. */
+@media (max-width: 1080px) and (max-height: 600px) {
+  .resumed {
+    display: none;
+  }
+}

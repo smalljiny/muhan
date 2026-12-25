@@ -40,6 +40,7 @@ describe('resolveRoomPlayer 연결 — 이름 리졸버 인스턴스 공유 (불
       markDirtyRelocating: vi.fn(),
       peekPending: () => undefined,
       peekPendingObjects: () => [],
+      whenUnfenced: () => Promise.resolve(),
       currentHour: () => 12,
       // P-flag 합성 시점 seam(#120 study 경로). 테스트는 고정 틱을 쓴다 — 만료 판정이 시간에 흔들리지 않게.
       now: () => 0,
@@ -53,6 +54,7 @@ describe('resolveRoomPlayer 연결 — 이름 리졸버 인스턴스 공유 (불
     expect(createRoomPlayerResolver).toHaveBeenCalledTimes(1)
     expect(createRoomPlayerResolver).toHaveBeenCalledWith(
       wiring.liveWorldBinding.resolveCharacterName,
+      wiring.liveWorldBinding.resolveActorFlags,
     )
   })
 })

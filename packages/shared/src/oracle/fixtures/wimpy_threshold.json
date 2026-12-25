@@ -1,0 +1,123 @@
+{
+  "fn": "wimpy_threshold",
+  "oracle": {
+    "method": "manual",
+    "source": "command5.c:937-942",
+    "generatedAt": "2026-12-09T00:00:00.000Z",
+    "seed": null
+  },
+  "cases": [
+    {
+      "input": {
+        "value": null
+      },
+      "expected": 10,
+      "note": "생략: val[1] = 1 → 10"
+    },
+    {
+      "input": {
+        "value": 1
+      },
+      "expected": 10,
+      "note": "1: 생략과 구별할 수 없다 → 10"
+    },
+    {
+      "input": {
+        "value": 0
+      },
+      "expected": 2,
+      "note": "0: MAX → 2"
+    },
+    {
+      "input": {
+        "value": -5
+      },
+      "expected": 2,
+      "note": "−5: MAX → 2"
+    },
+    {
+      "input": {
+        "value": 2
+      },
+      "expected": 2,
+      "note": "2: 하한 그대로"
+    },
+    {
+      "input": {
+        "value": 3
+      },
+      "expected": 3,
+      "note": "3: 그대로"
+    },
+    {
+      "input": {
+        "value": 30
+      },
+      "expected": 30,
+      "note": "30: 그대로"
+    },
+    {
+      "input": {
+        "value": 32767
+      },
+      "expected": 32767,
+      "note": "32767: short 최댓값"
+    },
+    {
+      "input": {
+        "value": 32768
+      },
+      "expected": 2,
+      "note": "32768: short −32768 → MAX 2"
+    },
+    {
+      "input": {
+        "value": 65535
+      },
+      "expected": 2,
+      "note": "65535: short −1 → MAX 2"
+    },
+    {
+      "input": {
+        "value": 65536
+      },
+      "expected": 2,
+      "note": "65536: short 0 → MAX 2"
+    },
+    {
+      "input": {
+        "value": 65537
+      },
+      "expected": 2,
+      "note": "65537: val ≠ 1이라 10으로 바꾸지 않는다. short 1 → MAX 2"
+    },
+    {
+      "input": {
+        "value": 65566
+      },
+      "expected": 30,
+      "note": "65566: short 30"
+    },
+    {
+      "input": {
+        "value": -65506
+      },
+      "expected": 30,
+      "note": "−65506: short 30"
+    },
+    {
+      "input": {
+        "value": 2147483647
+      },
+      "expected": 2,
+      "note": "2147483647: short −1 → MAX 2"
+    },
+    {
+      "input": {
+        "value": -2147483648
+      },
+      "expected": 2,
+      "note": "−2147483648: short 0 → MAX 2"
+    }
+  ]
+}

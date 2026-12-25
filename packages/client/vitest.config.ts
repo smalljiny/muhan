@@ -18,6 +18,14 @@ export default defineConfig({
         replacement: fileURLToPath(new URL('../shared/src/protocol/index.ts', import.meta.url)),
       },
       {
+        find: /^shared\/naming$/,
+        replacement: fileURLToPath(new URL('../shared/src/naming/index.ts', import.meta.url)),
+      },
+      {
+        find: /^shared\/progression$/,
+        replacement: fileURLToPath(new URL('../shared/src/progression/index.ts', import.meta.url)),
+      },
+      {
         find: /^shared$/,
         replacement: fileURLToPath(new URL('../shared/src/index.ts', import.meta.url)),
       },
@@ -27,6 +35,9 @@ export default defineConfig({
     environment: 'jsdom',
     globals: false,
     include: ['src/**/*.test.{ts,tsx}'],
+    // CI는 패키지 셋의 테스트를 커버리지와 함께 동시에 돌려 로컬보다 20배 넘게 느릴 때가 있다. 기본값(5초)이면
+    // 로컬에서 0.2초인 테스트도 넘는다.
+    testTimeout: 20_000,
     setupFiles: ['src/test/setup.ts'],
     coverage: {
       provider: 'v8',

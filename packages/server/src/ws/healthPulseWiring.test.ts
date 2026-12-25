@@ -6,19 +6,28 @@ import { createCreatureLedgers } from '../combat/creatureLedgers.js'
 import { maxRollRng, seqRng } from '../combat/dice.testutil.js'
 import type { CombatRng } from '../combat/dice.js'
 import { grantDisease, grantPoison, INDEFINITE_UNTIL } from '../combat/statusEffects.js'
+import { WIELD_SLOT } from '../items/taxonomy.js'
+import { makeObjectInstance } from '../items/objectFixtures.testutil.js'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { F_ISSET, PPOISN } from '../world/hexFlags.js'
-import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
-import { makeRoom, NO_FLAGS, roomFlags } from '../world/roomFixtures.testutil.js'
+import { createLiveCharacterRegistry, type LiveCharacter } from '../world/liveCharacterRegistry.js'
+import {
+  makeRoom,
+  NO_FLAGS,
+  roomFlags,
+  makeRoomViewSources,
+} from '../world/roomFixtures.testutil.js'
 import { RPHARM, RPPOIS } from '../world/roomFlags.js'
 import { buildSpawnTemplateIndex, createInstanceIdAllocator } from '../world/spawn.js'
 import { assembleDeathSeams } from './assembleDeathSeams.js'
+import { createRoomBroadcast } from './roomBroadcast.js'
 import { characterStatsEvent } from './characterStatsEvent.js'
 import {
   createHealthPulseHandler,
   INITIAL_HEAL_INTERVAL_SEC,
   type HealthPulseWiringDeps,
 } from './healthPulseWiring.js'
+import { skipWorldNotices } from './worldNotice.testutil.js'
 
 /**
  * 플레이어별 health-pulse 라이브 처리기(스펙 §3.3). 라이브·전투 레지스트리와 사망 seam은 실물을 쓰고,
@@ -41,19 +50,26 @@ interface SetupOptions {
   /** false면 부활 방을 해석하지 못한다 — 사망 seam이 조기 반환하는 조립 오류 경로. */
   readonly withReviveRoom?: boolean
   readonly presence?: HealthPulseWiringDeps['revival']['presence']
+  /** pulse 방의 다른 점유자(사망한 방 world:room 수신자). */
+  readonly observers?: readonly string[]
+  /** pulse 방 번호. `REVIVE_ROOM`이면 부활 방에서 죽는다(출발 방 = 부활 방). */
+  readonly pulseRoomId?: number
 }
 
 function setup(options: SetupOptions = {}) {
   const liveRegistry = createLiveCharacterRegistry()
   const combatRegistry = createCombatRegistry()
+  const pulseRoomId = options.pulseRoomId ?? PULSE_ROOM
   const pulseRoom = makeRoom({
-    roomId: PULSE_ROOM,
+    roomId: pulseRoomId,
     flags: options.pulseRoomFlags ?? roomFlags(),
-    occupants: new Set([P]),
+    occupants: new Set([P, ...(options.observers ?? [])]),
   })
   const reviveRoom = makeRoom({ roomId: REVIVE_ROOM, name: '부활의 방' })
-  const rooms = new Map<number, RoomNode>([[PULSE_ROOM, pulseRoom]])
-  if (options.withReviveRoom !== false) rooms.set(REVIVE_ROOM, reviveRoom)
+  const rooms = new Map<number, RoomNode>([[pulseRoomId, pulseRoom]])
+  if (options.withReviveRoom !== false && pulseRoomId !== REVIVE_ROOM) {
+    rooms.set(REVIVE_ROOM, reviveRoom)
+  }
   const resolveRoomById = (roomId: number): RoomNode | undefined => rooms.get(roomId)
   const markCharacterDirty = vi.fn(options.markCharacterDirty ?? (() => undefined))
   const logger = {
@@ -81,6 +97,8 @@ function setup(options: SetupOptions = {}) {
       combatRegistry,
       onRoomEntered: () => undefined,
       onRoomLeft: () => undefined,
+      markObjectDirty: () => undefined,
+      markObjectDeleted: () => undefined,
     },
   })
   const firePlayerDeath = vi.fn(seams.firePlayerDeath)
@@ -93,9 +111,16 @@ function setup(options: SetupOptions = {}) {
     rng: options.rng ?? maxRollRng,
     markCharacterDirty,
     sendToCharacter,
+    // 라이브 월드 조립과 같이 같은 전송 함수로 만든 실물 방 송신기(spy 교체가 반영되게 위임한다).
+    sendToRoom: createRoomBroadcast({
+      sendToCharacter: (to, event) => sendToCharacter(to, event),
+      logger,
+    }),
     firePlayerDeath,
     revival: {
+      ...makeRoomViewSources(),
       resolveCharacterName: () => '테스토스',
+      resolveActorFlags: () => '',
       presence: options.presence ?? { broadcastLeave: vi.fn(), broadcastJoin: vi.fn() },
     },
     logger,
@@ -106,8 +131,9 @@ function setup(options: SetupOptions = {}) {
   const enter = (
     character: Character,
     vitals: Partial<{ hpCurrent: number; mpCurrent: number; nextAttackAt: number }> = {},
+    inventory: LiveCharacter['inventory'] = [],
   ): void => {
-    const live = { character, inventory: [] }
+    const live = { character, inventory }
     liveRegistry.register(live)
     combatRegistry.register({ ...assemblePlayerCombatState(live, NO_FLAGS), ...vitals })
   }
@@ -123,8 +149,11 @@ function setup(options: SetupOptions = {}) {
     if (live === undefined) throw new Error(`라이브 엔트리 없음: ${id}`)
     return live.character
   }
+  const order = () => sent.map(({ to, event }) => `${event.type}>${to}`)
   return {
     deps,
+    pulseRoom,
+    order,
     liveRegistry,
     combatRegistry,
     markCharacterDirty,
@@ -206,7 +235,7 @@ describe('createHealthPulseHandler', () => {
     expect(doc).toMatchObject({ hpCurrent: state?.hpCurrent, mpCurrent: state?.mpCurrent })
     expect(h.markCharacterDirty).toHaveBeenCalledTimes(1)
     expect(h.markCharacterDirty).toHaveBeenCalledWith(P, doc)
-    expect(h.sent).toEqual([{ to: P, event: characterStatsEvent(doc) }])
+    expect(h.sent).toEqual([{ to: P, event: characterStatsEvent(doc, FIRST_DUE) }])
   })
 
   it('hp·mp·statusEffects가 바뀌지 않으면(풀피 분기 A) stats·등록·영속 마킹이 모두 0건이다', () => {
@@ -222,7 +251,7 @@ describe('createHealthPulseHandler', () => {
     expect(h.liveDoc(P)).toBe(before)
   })
 
-  it('레지스트리에서 빠진 플레이어의 스케줄을 지우고, 재진입하면 그 tick부터 다시 초기화한다', () => {
+  it('레지스트리에서 빠진 플레이어의 스케줄을 남겨, 재진입해도 원래 시각에 처리한다', () => {
     const h = setup()
     h.enter(woundedPlayer())
     h.runAt(ENTER)
@@ -231,11 +260,11 @@ describe('createHealthPulseHandler', () => {
     h.runAt(ENTER + 1)
     h.enter(woundedPlayer())
     h.runAt(ENTER + 2)
-    // 옛 스케줄이 남았다면 FIRST_DUE에 실행됐을 것이다 — 재진입 tick(ENTER+2)으로 재초기화돼 미실행.
-    h.runAt(FIRST_DUE)
+    h.runAt(FIRST_DUE - 1)
     expect(h.markCharacterDirty).not.toHaveBeenCalled()
 
-    h.runAt(ENTER + 2 + INITIAL_HEAL_INTERVAL_SEC + 1)
+    // 재진입 tick(ENTER+2)으로 다시 초기화됐다면 아직 실행되지 않는다.
+    h.runAt(FIRST_DUE)
     expect(h.markCharacterDirty).toHaveBeenCalledTimes(1)
   })
 
@@ -305,17 +334,20 @@ describe('createHealthPulseHandler', () => {
 
     h.runAt(ENTER)
     h.runAt(FIRST_DUE)
+    skipWorldNotices(h.sent)
 
     expect(h.firePlayerDeath).toHaveBeenCalledTimes(1)
     const revived = h.liveDoc(P)
     expect(revived.currentRoom).toBe(REVIVE_ROOM)
     expect(revived.statusEffects?.poison).toBeUndefined()
-    expect(h.sent.map(({ to, event }) => `${event.type}>${to}`)).toEqual([
+    // pulse 방에 다른 점유자가 없어 사망한 방 world:room 수신자는 없다.
+    expect(h.order()).toEqual([
       'world:room>' + P,
+      'inventory:snapshot>' + P,
       'character:stats>' + P,
     ])
     expect(h.sent[0]?.event).toMatchObject({ type: 'world:room', roomId: REVIVE_ROOM })
-    expect(h.sent[1]?.event).toMatchObject({
+    expect(h.sent[2]?.event).toMatchObject({
       hpCurrent: resolveHpMax(revived),
       experience: revived.experience,
     })
@@ -420,8 +452,111 @@ describe('createHealthPulseHandler', () => {
     h.runAt(ENTER)
     h.runAt(FIRST_DUE)
 
-    expect(h.statsTo(P)).toEqual([{ to: P, event: characterStatsEvent(h.liveDoc(P)) }])
+    expect(h.statsTo(P)).toEqual([{ to: P, event: characterStatsEvent(h.liveDoc(P), FIRST_DUE) }])
     const [fields] = h.logger.error.mock.calls[0] ?? []
     expect(fields).toMatchObject({ characterId: P, err: new Error('presence 고장') })
+  })
+
+  describe('사망 장비 알림(#226)', () => {
+    /** 착용 무기 — DoT(`'player'` 원인)면 사망한 방 바닥으로 간다. */
+    const sword = makeObjectInstance({
+      _id: 'o-sword',
+      name: '장검',
+      owner: { type: 'character', id: P },
+      equipped: true,
+      slot: WIELD_SLOT,
+    })
+    const bread = makeObjectInstance({
+      _id: 'o-bread',
+      name: '빵',
+      owner: { type: 'character', id: P },
+    })
+
+    it('사망자마다 부활 이동 알림 뒤 death 스냅샷과 사망한 방 world:room을 보낸다', () => {
+      const h = setup({ observers: ['o1'] })
+      h.enter(grantPoison(player(), INDEFINITE_UNTIL, 0), { hpCurrent: 1 }, [sword, bread])
+
+      h.runAt(ENTER)
+      h.runAt(FIRST_DUE)
+      skipWorldNotices(h.sent)
+
+      expect(h.order()).toEqual([
+        'world:room>' + P,
+        'inventory:snapshot>' + P,
+        'world:room>o1',
+        'character:stats>' + P,
+      ])
+      // 스냅샷은 사망 seam 뒤 최신 라이브 소지품이다 — 무기는 바닥으로 가고 빵만 남는다.
+      expect(h.sent[1]?.event).toEqual({
+        type: 'inventory:snapshot',
+        reason: 'death',
+        items: [{ id: 'o-bread', name: '빵', equipped: false, slot: null }],
+      })
+      const view = h.sent[2]?.event
+      if (view?.type !== 'world:room') throw new Error('world:room이 아니다')
+      expect(view.roomId).toBe(PULSE_ROOM)
+      expect(view.items.map((item) => item.name)).toContain('장검')
+      expect(view.occupants.map((o) => o.characterId)).toEqual(['o1'])
+    })
+
+    it('출발 방 = 부활 방이면 다른 점유자만 사망한 방 world:room을 받고 사망자는 부활 알림의 방 뷰 하나만 받는다', () => {
+      const h = setup({ observers: ['o1'], pulseRoomId: REVIVE_ROOM })
+      h.enter(grantPoison(player({ currentRoom: REVIVE_ROOM }), INDEFINITE_UNTIL, 0), {
+        hpCurrent: 1,
+      })
+
+      h.runAt(ENTER)
+      h.runAt(FIRST_DUE)
+      skipWorldNotices(h.sent)
+
+      expect(h.firePlayerDeath).toHaveBeenCalledTimes(1)
+      const roomViews = h.sent.filter(({ event }) => event.type === 'world:room')
+      expect(roomViews.map(({ to }) => to)).toEqual([P, 'o1'])
+      expect(h.order()).toEqual([
+        'world:room>' + P,
+        'inventory:snapshot>' + P,
+        'world:room>o1',
+        'character:stats>' + P,
+      ])
+    })
+
+    it('death 스냅샷 전송이 던져도 사망한 방 world:room과 다음 단계가 계속된다', () => {
+      const h = setup({ observers: ['o1'] })
+      h.deps.sendToCharacter.mockImplementation((to: string, event: ServerEvent) => {
+        if (event.type === 'inventory:snapshot') throw new Error('소켓 닫힘')
+        h.sent.push({ to, event })
+      })
+      h.enter(grantPoison(player(), INDEFINITE_UNTIL, 0), { hpCurrent: 1 }, [sword])
+
+      h.runAt(ENTER)
+      h.runAt(FIRST_DUE)
+      skipWorldNotices(h.sent)
+
+      expect(h.order()).toEqual(['world:room>' + P, 'world:room>o1', 'character:stats>' + P])
+      expect(h.logger.error).toHaveBeenCalledWith(
+        expect.objectContaining({ characterId: P, step: 'death-inventory' }),
+        expect.any(String),
+      )
+    })
+
+    it('사망 seam이 조기 반환해도 현재 라이브 소지품으로 death 스냅샷을 1건 보낸다', () => {
+      const h = setup({ withReviveRoom: false })
+      h.enter(grantPoison(player(), INDEFINITE_UNTIL, 0), { hpCurrent: 1 }, [sword])
+
+      h.runAt(ENTER)
+      h.runAt(FIRST_DUE)
+
+      const snapshots = h.sent.filter(({ event }) => event.type === 'inventory:snapshot')
+      expect(snapshots).toEqual([
+        {
+          to: P,
+          event: {
+            type: 'inventory:snapshot',
+            reason: 'death',
+            items: [{ id: 'o-sword', name: '장검', equipped: true, slot: WIELD_SLOT }],
+          },
+        },
+      ])
+    })
   })
 })

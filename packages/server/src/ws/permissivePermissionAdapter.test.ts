@@ -16,14 +16,14 @@ describe('createPermissivePermissionAdapter', () => {
 
   it('chat:message 명령에 대해서도 true(allow)를 반환한다', () => {
     const permission = createPermissivePermissionAdapter()
-    const command: ClientCommand = { type: 'chat:message', channel: 'broadcast', text: '전서버 방송' }
+    const command: ClientCommand = { type: 'chat:message', channel: 'yell', text: '도와줘' }
     expect(permission.check(command, actor)).toBe(true)
   })
 
   it('임의 actor(다른 신원)에 대해서도 true(allow)를 반환한다 — 상태·신원 무의존', () => {
     const permission = createPermissivePermissionAdapter()
     const otherActor: ActorContext = { accountId: 'acc-2', characterId: 'char-2' }
-    const command: ClientCommand = { type: 'chat:emote', emote: '웃음' }
+    const command: ClientCommand = { type: 'chat:message', channel: 'pose', text: '웃음' }
     expect(permission.check(command, otherActor)).toBe(true)
   })
 })

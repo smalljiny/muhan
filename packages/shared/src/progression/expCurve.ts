@@ -38,6 +38,23 @@ export function neededExp(level: number): number {
 }
 
 /**
+ * 건강·정보 화면에 표시할 레벨 `level`의 exp 목표치를 반환한다.
+ *
+ * - `1 <= level < 128`: `needed_exp[level-1]` (배열 룩업).
+ * - `level >= 128`: `needed_exp[126] + (level-127)*5000000` (선형 확장).
+ *   neededExpForDisplay(128)=105000000, neededExpForDisplay(129)=110000000.
+ * - `level < 1`: `neededExp`와 같이 `needed_exp[0]`(128)을 반환한다.
+ *
+ * 원본 command4.c:80-83·246-249는 `level < MAXALVL`로 비교한다. 수련의 `neededExp`
+ * (command7.c:590)는 `<=`라 레벨 128에서만 값이 다르다(190000000 대 105000000).
+ */
+export function neededExpForDisplay(level: number): number {
+  if (level < 1) return needed_exp[0]!
+  if (level < MAXALVL) return needed_exp[level - 1]!
+  return needed_exp[LINEAR_PIVOT_INDEX]! + (level - (MAXALVL - 1)) * LINEAR_STEP
+}
+
+/**
  * 누적 exp `exp`에 해당하는 레벨을 반환한다(`neededExp`의 역함수).
  *
  * `neededExp(L)`은 L→L+1 승급 임계이므로, 그 exp를 정확히 채우면 L+1로 해석된다

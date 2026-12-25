@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test'
 
+import { enterAsSeedCharacter, HANDSHAKE_TIMEOUT, loginWithDevCookie } from './session'
 import { COMPOSE_TIMEOUT_MS, READY_TIMEOUT_MS, resetStack } from './stackReset'
 
 // 몬스터 공격 왕복 e2e(G4) — 시작 방(1번)에서 64번 쓰레기장까지 출구 버튼으로 걸어가 `생쥐` 행의 `공격`을 누르고,
-// 클릭 뒤 전투 로그에 새로 그려진 combat:attacked 행의 data-target-instance-id가 그 행의 data-instance-id와
+// 클릭 뒤 로그에 새로 그려진 combat:attacked 행의 data-target-instance-id가 그 행의 data-instance-id와
 // 같은지 단언한다. 진입 직후 스탯 패널에 체력이 보이는지도 함께 확인한다(character:stats 진입 송신).
 // 진입 직후 소지품 패널이 빈 상태 문구를 보이는지도 확인한다(inventory:snapshot{entry} 진입 송신, 시드 캐릭터는 아이템 없음).
 //
@@ -19,7 +20,6 @@ import { COMPOSE_TIMEOUT_MS, READY_TIMEOUT_MS, resetStack } from './stackReset'
 //
 // 단언은 web-first assertion(자동 재시도)으로 대기한다 — 고정 sleep 금지. combat:round는 타이머 의존이라 쓰지 않는다.
 
-const HANDSHAKE_TIMEOUT = 15_000
 const STEP_TIMEOUT = 10_000
 /** 스택 초기화 훅 상한 — 두 대기 예산의 합에 여유를 더해, 예산 초과 시 stackReset의 오류 문구가 먼저 보이게 한다. */
 const STACK_RESET_TIMEOUT = COMPOSE_TIMEOUT_MS + READY_TIMEOUT_MS + 30_000
@@ -36,25 +36,18 @@ test.beforeAll(async () => {
 })
 
 test.beforeEach(async ({ page }) => {
-  // 쿠키를 먼저 심고 앱을 로드해야 WS upgrade가 인증된다(transport.spec.ts와 같은 순서).
-  const response = await page.goto('/dev/login')
-  expect(response?.ok()).toBe(true)
+  await loginWithDevCookie(page)
 })
 
 test('몬스터 공격 왕복: 64번 방 생쥐 행의 공격이 그 instanceId로 지목된다', async ({ page }) => {
-  const connectionStatus = page.locator('[aria-label="연결 상태"]')
   const roomPanel = page.locator('section[aria-label="방"]')
-  // 전투 로그에서 combat:attacked 행 — CombatLog는 이 타입 행에만 data-target-instance-id를 단다.
+  // 로그에서 combat:attacked 행 — GameLog는 이 타입 행에만 data-target-instance-id를 단다.
   const attackedRows = page
-    .getByRole('log', { name: '전투 로그' })
+    .getByRole('log', { name: '기록' })
     .locator('li[data-target-instance-id]')
 
   await test.step('접속 → 캐릭터 선택 → ready', async () => {
-    await page.goto('/')
-    const selectButton = page.getByRole('button', { name: '선택' })
-    await expect(selectButton).toBeVisible({ timeout: HANDSHAKE_TIMEOUT })
-    await selectButton.click()
-    await expect(connectionStatus).toHaveText('ready', { timeout: HANDSHAKE_TIMEOUT })
+    await enterAsSeedCharacter(page)
   })
 
   await test.step('스탯 영역에 체력이 보인다', async () => {
@@ -114,7 +107,7 @@ test('몬스터 공격 왕복: 64번 방 생쥐 행의 공격이 그 instanceId�
     await mouseRow.getByRole('button', { name: '공격' }).click()
 
     // 클릭이 만든 첫 combat:attacked는 클릭 전 마지막 행 다음(nth(before))이다. 이후 행이 더 붙어도 무관하다.
-    // 요약 문장(`[전투] 당신 → 생쥐 · …`)에는 instanceId가 없어, 전투 로그 행의 data-target-instance-id로
+    // 요약 문장(`당신 → 생쥐 · …`)에는 instanceId가 없어, 로그 행의 data-target-instance-id로
     // 대상을 단언한다 — 같은 이름 몬스터가 여럿이어도 클릭한 행이 지목됐는지 가린다.
     await expect.poll(() => attackedRows.count(), { timeout: STEP_TIMEOUT }).toBeGreaterThan(before)
     await expect(attackedRows.nth(before)).toHaveAttribute('data-target-instance-id', instanceId)

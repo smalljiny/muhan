@@ -413,7 +413,8 @@ describe('재접속 진행도 revert 회귀 (#124 · grace 만료 비정상 종�
     const live = await h.wiring.liveWorldBinding.entry.hydrate(CHAR)
     // 스냅샷은 복구되지 않는다 — hydrate가 저장소 문서를 그대로 쓴다(보장 범위 밖임을 고정).
     expect(isKnown(live.character.spells, BOOK_SPELL_NO)).toBe(false)
-    expect(live.character).toEqual(h.docs.get(CHAR))
+    // 진입은 lastSeenTick만 하네스 now(0)로 맞춘다(#250 §3.3) — 나머지는 저장소 문서 그대로다.
+    expect(live.character).toEqual({ ...h.docs.get(CHAR), lastSeenTick: 0 })
     // overlay를 시도조차 하지 않았으므로 검증 실패 로그도 없다.
     expectNoSilentFallback(h)
   })

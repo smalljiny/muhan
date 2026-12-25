@@ -21,7 +21,7 @@ import type { CreatureInstance } from 'shared'
  *
  * 의도적 미이식: 오라클 신규-적 분기의 `if(n<0) crt_ptr->NUMHITS = 0`(creature.c:96) 다중공격 카운터
  * 리셋은 재현하지 않는다 — `CreatureInstance`에 NUMHITS 필드가 없고, Story 8 다중공격은 라운드당
- * 무상태 count 루프(초인 전용)라 지속 카운터 리셋 트리거가 불필요하다.
+ * 무상태 count 루프(PUPDMG 활성 무적·초인 이상)라 지속 카운터 리셋 트리거가 불필요하다.
  */
 export function registerEnemy(creature: CreatureInstance, attackerId: string): void {
   if (creature.enemies.includes(attackerId)) return

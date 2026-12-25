@@ -12,7 +12,8 @@
  * 모든 정수 little-endian. 텍스트 EUC-KR.
  */
 
-const { readCreature, readKeys, OBJ } = require('./templates.js');
+const { cleanLegacyText } = require('./legacyText.js');
+const { readCreature, readCarry, readKeys, OBJ } = require('./templates.js');
 
 function pick(src, keys) {
   return Object.fromEntries(keys.map((k) => [k, src[k]]));
@@ -25,11 +26,11 @@ const OFF = {
           traffic: 212, perm_mon: 216 },
   exit_: { name: 0, room: 20, flags: 22, key: 40 },
   // object 오프셋은 리터럴을 복제하지 않고 templates.js OBJ(오프셋 기준)에서 고른다 — 두 테이블이
-  // 따로 리터럴을 가지면 드리프트가 조용히 어긋난다. use_output·first_obj는 방 아이템에 싣지 않는다.
+  // 따로 리터럴을 가지면 드리프트가 조용히 어긋난다. first_obj(포인터)는 방 아이템에 싣지 않는다.
   object: pick(OBJ, [
     'name', 'description', 'key', 'value', 'type', 'flags',
     'weight', 'adjustment', 'shotsmax', 'shotscur', 'ndice', 'sdice', 'pdice',
-    'armor', 'wearflag', 'magicpower', 'magicrealm', 'special', 'questnum',
+    'armor', 'wearflag', 'magicpower', 'magicrealm', 'special', 'questnum', 'use_output',
   ]),
   creature: { name: 0, level: -1 /* 아래서 직접 계산 안 함, 이름만 */, rom_num: 458 },
 };
@@ -40,7 +41,7 @@ function cstr(buf, start, max) {
   let end = start;
   const limit = start + max;
   while (end < limit && buf[end] !== 0) end++;
-  return dec.decode(buf.subarray(start, end));
+  return cleanLegacyText(dec.decode(buf.subarray(start, end)));
 }
 
 class Cursor {
@@ -78,6 +79,9 @@ function parseObject(c) {
     magicrealm: b.readInt8(base + OFF.object.magicrealm),
     special: b.readInt16LE(base + OFF.object.special),
     questnum: b.readInt8(base + OFF.object.questnum),
+    // 열쇠 해제 문구(char[80]@220). templates.js readObject와 같게 trim하지 않는다(공백 한 칸도 문구).
+    // questnum 뒤·contains 앞에 둬 rooms/*.json diff를 필드 추가로 한정한다.
+    use_output: cstr(b, base + OFF.object.use_output, 80),
   };
   c.off += SZ.object;
   const cnt = c.i32();
@@ -90,10 +94,13 @@ function parseObject(c) {
 // D6: embedded 몬스터는 완전한 1184B creature 구조체다(빌더 커스터마이즈로 템플릿과 상이).
 // templates.js readCreature를 base-relative로 재사용해 전체 스탯을 emit한다(기준 오프셋 테이블).
 // readCreature는 최대 오프셋 rom_num@458만 읽어 1184B 블록 내부라 over-read 없음.
+// carry(short[10]@438)도 블록 내부다. 방에 박힌 몬스터의 판매 목록이라 inventory 앞에 싣는다
+// (monster-shop-purchase P2).
 function parseCreature(c) {
   const base = c.off;
   const b = c.buf;
   const crt = readCreature(b, base);
+  crt.carry = readCarry(b, base);
   c.off += SZ.creature;
   const cnt = c.i32();
   crt.inventory = [];
@@ -164,7 +171,7 @@ function parseRoom(buf) {
   const readDesc = () => {
     const len = c.i32();
     if (len <= 0) return '';
-    const s = dec.decode(b.subarray(c.off, c.off + len - 1)); // NUL 제외
+    const s = cleanLegacyText(dec.decode(b.subarray(c.off, c.off + len - 1))); // NUL 제외
     c.off += len;
     return s;
   };

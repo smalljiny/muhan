@@ -10,6 +10,7 @@ import { F_ISSET, PBLIND, PDISEA, PPOISN } from '../world/hexFlags.js'
 import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import { applySupportEffect } from './applySupportEffect.js'
 import { characterStatsEvent } from './characterStatsEvent.js'
+import { makeSpellWorld } from './handlers/spellWorld.testutil.js'
 
 /**
  * applySupportEffect — 지원 주문 효과를 대상 플레이어의 전투상태·라이브 문서에 반영한다(스펙 §3.4 4단계,
@@ -70,7 +71,14 @@ function setup(opts: {
   })
   const logger = { error: vi.fn() }
   return {
-    deps: { liveRegistry, combatRegistry, markCharacterDirty, sendToCharacter, logger },
+    deps: {
+      liveRegistry,
+      combatRegistry,
+      markCharacterDirty,
+      sendToCharacter,
+      logger,
+      spellWorld: makeSpellWorld(),
+    },
     liveRegistry,
     combatRegistry,
     markCharacterDirty,
@@ -172,7 +180,7 @@ describe.each([
     expect(s.markCharacterDirty).toHaveBeenCalledTimes(1)
     expect(s.markCharacterDirty).toHaveBeenCalledWith(TARGET, doc)
     expect(s.sendToCharacter).toHaveBeenCalledTimes(1)
-    expect(s.sendToCharacter).toHaveBeenCalledWith(TARGET, characterStatsEvent(doc))
+    expect(s.sendToCharacter).toHaveBeenCalledWith(TARGET, characterStatsEvent(doc, NOW))
   })
 
   it('대상이 시전자 본인이면 마킹·stats 송신을 하지 않는다(반영은 한다)', () => {
@@ -230,5 +238,35 @@ describe('applySupportEffect — 라이브 미등록 대상', () => {
     expect(s.markCharacterDirty).not.toHaveBeenCalled()
     expect(s.sendToCharacter).not.toHaveBeenCalled()
     expect(s.logger.error).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('applySupportEffect — 잠력격발 유효 최대치(#249)', () => {
+  /** `now === until` 경계까지 활성인 잠력격발 대상. */
+  const activeDoc = (): Character => targetDoc({ upDmg: { until: NOW, readyAt: NOW + 1080 } })
+
+  it('활성 대상의 heal 상한은 기본 최대치 +100이다', () => {
+    const s = setup({ character: activeDoc(), withCombat: true })
+    applySupportEffect(s.deps, TARGET, { kind: 'heal', amount: HP_MAX * 10 }, NOW, CASTER)
+    expect(docOf(s)).toMatchObject({ hpCurrent: HP_MAX + 100, mpCurrent: STATE_MP })
+    expect(s.state).toMatchObject({ hpCurrent: HP_MAX + 100 })
+  })
+
+  it('활성 대상의 fullHeal·restore(manaRestored)는 유효 최대치까지 채운다', () => {
+    const full = setup({ character: activeDoc(), withCombat: false })
+    applySupportEffect(full.deps, TARGET, { kind: 'fullHeal' }, NOW, CASTER)
+    expect(docOf(full).hpCurrent).toBe(HP_MAX + 100)
+
+    const restore = setup({ character: activeDoc(), withCombat: false })
+    const effect: SupportEffect = { kind: 'restore', amount: 0, manaRestored: true }
+    applySupportEffect(restore.deps, TARGET, effect, NOW, CASTER)
+    expect(docOf(restore).mpCurrent).toBe(MP_MAX + 100)
+  })
+
+  it('만료(now = until + 1)된 대상의 heal 상한은 기본 최대치다', () => {
+    const expired = targetDoc({ upDmg: { until: NOW - 1, readyAt: NOW + 1080 } })
+    const s = setup({ character: expired, withCombat: false })
+    applySupportEffect(s.deps, TARGET, { kind: 'heal', amount: HP_MAX * 10 }, NOW, CASTER)
+    expect(docOf(s).hpCurrent).toBe(HP_MAX)
   })
 })

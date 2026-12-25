@@ -33,6 +33,7 @@ import {
 import { applyPlayerDeath } from '../progression/death.js'
 import { MMAGIC } from '../world/hexFlags.js'
 import { flagsHex } from '../world/roomFixtures.testutil.js'
+import { skipWorldNotices } from './worldNotice.testutil.js'
 
 /**
  * 사망 취소 상태(D8) 통합 테스트 — 프로덕션 조립 경로(바인딩 슬롯 + worldRuntime + wiring)로 스펙 G4의
@@ -97,21 +98,35 @@ describe('사망 취소 상태 표적(D8) — 프로덕션 조립 경로', () =>
     // 굴림 예산 1: 오크 근접 명중 판정(rollHit)만. 피해 굴림 없음, P는 반격하지 않는다(aliveAtStart).
     combatRngScript.load([MONSTER_HIT])
     h.runCreatureTick()
+    skipWorldNotices(h.send)
     expect(combatRngScript.remaining()).toBe(0)
 
     const events = h.eventsFor(P)
-    expect(events.map((e) => e.type)).toEqual(['combat:round', 'character:stats', 'world:room'])
+    // 부활 이동 알림 뒤 본인 death 소지품 스냅샷(#226).
+    expect(events.map((e) => e.type)).toEqual([
+      'combat:round',
+      'character:stats',
+      'world:room',
+      'inventory:snapshot',
+    ])
     expect(only(events, 'combat:round')).toEqual<RoundEvent>({
       type: 'combat:round',
       creatureInstanceId: follower.instanceId,
       creatureName: '오크',
-      received: { kind: 'melee', hit: true, damage: 0, critical: false, fumble: false },
+      received: {
+        kind: 'melee',
+        hit: true,
+        damage: 0,
+        critical: false,
+        fumble: false,
+        expDrained: null,
+      },
       counter: null,
       monsterDied: false,
       youDied: true,
     })
     // 사망 1회 — 경험치 손실이 한 번만 적용됐고, 부활 방에 풀회복으로 배치됐다.
-    expect(h.live(P).experience).toBe(applyPlayerDeath(liveBefore).experience)
+    expect(h.live(P).experience).toBe(applyPlayerDeath(liveBefore, NEXT_TICK).experience)
     expect(h.live(P).currentRoom).toBe(REVIVE)
     expect(h.revive.occupants.has(P)).toBe(true)
     expect(h.state(P).hpCurrent).toBe(resolveHpMax(liveBefore))
@@ -177,7 +192,14 @@ describe('사망 취소 상태 표적(D8) — 프로덕션 조립 경로', () =>
       type: 'combat:round',
       creatureInstanceId: follower.instanceId,
       creatureName: '오크',
-      received: { kind: 'melee', hit: true, damage: 0, critical: false, fumble: false },
+      received: {
+        kind: 'melee',
+        hit: true,
+        damage: 0,
+        critical: false,
+        fumble: false,
+        expDrained: null,
+      },
       counter: null,
       monsterDied: true,
       youDied: false,
@@ -213,7 +235,14 @@ describe('사망 취소 상태 표적(D8) — 프로덕션 조립 경로', () =>
         type: 'combat:round',
         creatureInstanceId: follower.instanceId,
         creatureName: '오크',
-        received: { kind: 'melee', hit: false, damage: 0, critical: false, fumble: false },
+        received: {
+          kind: 'melee',
+          hit: false,
+          damage: 0,
+          critical: false,
+          fumble: false,
+          expDrained: null,
+        },
         counter: null,
         monsterDied: false,
         youDied: false,

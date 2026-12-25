@@ -2,6 +2,11 @@ import { describe, it, expect } from 'vitest'
 import { OINVIS, PDINVI } from '../world/hexFlags.js'
 import { flagsHex, NO_FLAGS } from '../world/roomFixtures.testutil.js'
 import { resolveCarriedObject } from './carriedTargetResolver.js'
+import {
+  resolveUnwornObject,
+  resolveUnwornObjectById,
+  resolveWornObject,
+} from './carriedTargetResolver.js'
 import { makeObjectInstance as makeInstance } from './objectFixtures.testutil.js'
 import { projectStats } from './objectPairing.js'
 import { MAXWEAR } from './taxonomy.js'
@@ -228,5 +233,89 @@ describe('resolveCarriedObject — 자기기술 인스턴스·순수성', () => 
     // 2단 정렬이 입력 배열을 in-place로 뒤집지 않는지까지 본다.
     expect(inventory).toEqual(snapshot)
     expect(inventory.map((i) => i._id)).toEqual(['slot-7', 'slot-2'])
+  })
+})
+
+describe('resolveUnwornObject — 1단 단독(미착용 + 가시성 게이트)', () => {
+  it('미착용 아이템만 이름·서수로 해석하고 착용품은 보지 않는다', () => {
+    const inventory = [
+      makeInstance({ _id: 'worn', ...BOOK, equipped: true, slot: 0 }),
+      makeInstance({ _id: 'first', ...BOOK }),
+      makeInstance({ _id: 'second', ...BOOK }),
+    ]
+
+    expect(resolveUnwornObject(inventory, '비법서', NO_FLAGS)?.instance._id).toBe('first')
+    expect(resolveUnwornObject(inventory, '비법서', NO_FLAGS, 2)?.instance._id).toBe('second')
+    expect(resolveUnwornObject(inventory, '비법서', NO_FLAGS, 3)).toBeUndefined()
+  })
+
+  it('착용품 이름만 일치하면 undefined다(착용 슬롯으로 넘어가지 않는다)', () => {
+    const inventory = [makeInstance({ _id: 'worn', ...BOOK, equipped: true, slot: 0 })]
+
+    expect(resolveUnwornObject(inventory, '비법서', NO_FLAGS)).toBeUndefined()
+  })
+
+  it('OINVIS 후보는 서수 슬롯을 소모하지 않고 빠지며 PDINVI 관찰자에게는 돌아온다', () => {
+    const inventory = [
+      makeInstance({ _id: 'invis', ...INVIS_BOOK }),
+      makeInstance({ _id: 'plain', ...BOOK }),
+    ]
+
+    expect(resolveUnwornObject(inventory, '비법서', NO_FLAGS)?.instance._id).toBe('plain')
+    expect(resolveUnwornObject(inventory, '비법서', DETECT_INVIS)?.instance._id).toBe('invis')
+  })
+})
+
+describe('resolveWornObject — 2단 단독(착용 슬롯, 게이트 없음)', () => {
+  it('착용 슬롯을 slot 오름차순으로 세고 미착용품은 보지 않는다', () => {
+    const inventory = [
+      makeInstance({ _id: 'carried', ...BOOK }),
+      makeInstance({ _id: 'slot-7', ...BOOK, equipped: true, slot: 7 }),
+      makeInstance({ _id: 'slot-2', ...BOOK, equipped: true, slot: 2 }),
+    ]
+
+    expect(resolveWornObject(inventory, '비법서')?.instance._id).toBe('slot-2')
+    expect(resolveWornObject(inventory, '비법서', 2)?.instance._id).toBe('slot-7')
+    expect(resolveWornObject(inventory, '비법서', 3)).toBeUndefined()
+  })
+
+  it('OINVIS 착용품도 지목된다', () => {
+    const inventory = [makeInstance({ _id: 'invis-worn', ...INVIS_BOOK, equipped: true, slot: 4 })]
+
+    expect(resolveWornObject(inventory, '비법서')?.instance._id).toBe('invis-worn')
+  })
+
+  it('슬롯 번호가 없는 착용 인스턴스는 후보가 아니다', () => {
+    const inventory = [makeInstance({ _id: 'no-slot', ...BOOK, equipped: true, slot: null })]
+
+    expect(resolveWornObject(inventory, '비법서')).toBeUndefined()
+  })
+})
+
+describe('resolveUnwornObjectById — 미착용 id 지목', () => {
+  it('미착용 아이템을 _id로 찾아 인스턴스 참조와 투영을 돌려준다', () => {
+    const target = makeInstance({ _id: 'target', ...BOOK })
+    const inventory = [makeInstance({ _id: 'other', name: '단도' }), target]
+
+    const result = resolveUnwornObjectById(inventory, 'target')
+
+    expect(result?.instance).toBe(target)
+    expect(result?.template).toEqual(projectStats(target))
+  })
+
+  it('OINVIS 아이템도 가시성 게이트 없이 찾는다', () => {
+    const inventory = [makeInstance({ _id: 'invis', ...INVIS_BOOK })]
+
+    expect(resolveUnwornObjectById(inventory, 'invis')?.instance._id).toBe('invis')
+  })
+
+  it('착용 중인 아이템의 id면 undefined다', () => {
+    const inventory = [makeInstance({ _id: 'worn', ...BOOK, equipped: true, slot: 0 })]
+
+    expect(resolveUnwornObjectById(inventory, 'worn')).toBeUndefined()
+  })
+
+  it('없는 id면 undefined다', () => {
+    expect(resolveUnwornObjectById([makeInstance({ _id: 'a' })], 'missing')).toBeUndefined()
   })
 })

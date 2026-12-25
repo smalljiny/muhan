@@ -4,7 +4,16 @@ import type { LiveCharacter } from '../world/liveCharacterRegistry.js'
 import type { LiveCharacterEntry } from '../world/liveCharacterEntry.js'
 import { XSECRT } from '../world/door.js'
 import { OHIDDN, MHIDDN } from '../world/hexFlags.js'
-import { exitFlags, flagsHex, makeExitTo, makeItem, makeCreature, makeRoom as makeRoomBase } from '../world/roomFixtures.testutil.js'
+import {
+  exitFlags,
+  flagsHex,
+  HIDDEN_FLAGS,
+  makeExitTo,
+  makeItem,
+  makeCreature,
+  makeRoom as makeRoomBase,
+  makeRoomViewSources,
+} from '../world/roomFixtures.testutil.js'
 import { buildRoomSummary, buildSessionLiveWorld } from './liveWorldBinding.js'
 
 /**
@@ -41,6 +50,18 @@ function makeRoom(
 /** 이름을 해석하지 못하는 기본 리졸버 — 점유자를 다루지 않는 케이스의 잡음을 없앤다. */
 const noNames = (): undefined => undefined
 
+/** 숨은 점유자가 없는 기본 은신 판정. */
+const noneHidden = (): string => ''
+
+/** 이름·flags 리졸버만 바꾼 방 뷰 입력 묶음. */
+const sourcesOf = (
+  resolveCharacterName: (characterId: string) => string | undefined,
+  resolveActorFlags: (characterId: string) => string,
+) => makeRoomViewSources({ resolveCharacterName, resolveActorFlags })
+
+/** 진입 관찰자 기본값 — 점유자를 다루지 않는 케이스에서는 의미가 없다. */
+const OBSERVER = 'observer'
+
 describe('buildRoomSummary', () => {
   it('해석된 방을 world:room 전 필드(이름·설명·출구·점유자·아이템·몬스터)로 변환한다', () => {
     const rooms = new Map<number, RoomNode>([
@@ -54,9 +75,9 @@ describe('buildRoomSummary', () => {
         }),
       ],
     ])
-    const summary = buildRoomSummary((id) => rooms.get(id), noNames)
+    const summary = buildRoomSummary((id) => rooms.get(id), sourcesOf(noNames, noneHidden))
 
-    expect(summary(50)).toEqual({
+    expect(summary(50, OBSERVER)).toEqual({
       roomId: 50,
       name: '광장',
       longDesc: '넓은 광장이다.',
@@ -69,9 +90,9 @@ describe('buildRoomSummary', () => {
 
   it('출구가 없는 방은 빈 exits 배열을 준다', () => {
     const rooms = new Map<number, RoomNode>([[7, makeRoom(7, [])]])
-    const summary = buildRoomSummary((id) => rooms.get(id), noNames)
+    const summary = buildRoomSummary((id) => rooms.get(id), sourcesOf(noNames, noneHidden))
 
-    expect(summary(7)).toEqual({
+    expect(summary(7, OBSERVER)).toEqual({
       roomId: 7,
       name: '방-7',
       longDesc: '',
@@ -83,9 +104,9 @@ describe('buildRoomSummary', () => {
   })
 
   it('미해석 방(resolveRoom undefined)은 undefined를 반환한다', () => {
-    const summary = buildRoomSummary(() => undefined, noNames)
+    const summary = buildRoomSummary(() => undefined, sourcesOf(noNames, noneHidden))
 
-    expect(summary(9999)).toBeUndefined()
+    expect(summary(9999, OBSERVER)).toBeUndefined()
   })
 
   it('숨김 아이템·숨김 몬스터·비밀 출구를 걸러 낸다 (projectRoomView 위임 확인)', () => {
@@ -104,8 +125,8 @@ describe('buildRoomSummary', () => {
         }),
       ],
     ])
-    const summary = buildRoomSummary((id) => rooms.get(id), noNames)
-    const view = summary(3)
+    const summary = buildRoomSummary((id) => rooms.get(id), sourcesOf(noNames, noneHidden))
+    const view = summary(3, OBSERVER)
 
     expect(view?.exits).toEqual(['북'])
     expect(view?.items).toEqual([{ instanceId: 'obj-1', name: '보이는 단검' }])
@@ -119,20 +140,47 @@ describe('buildRoomSummary', () => {
     const names = new Map<string, string>([['char-1', '타이']])
     const summary = buildRoomSummary(
       (id) => rooms.get(id),
-      (id) => names.get(id),
+      sourcesOf((id) => names.get(id), noneHidden),
     )
 
-    expect(summary(4)?.occupants).toEqual([{ characterId: 'char-1', name: '타이' }])
+    expect(summary(4, OBSERVER)?.occupants).toEqual([{ characterId: 'char-1', name: '타이' }])
+  })
+
+  it('관찰자 기준으로 숨은 점유자를 빼고 관찰자 본인은 남긴다(projectRoomView 위임 확인)', () => {
+    const rooms = new Map<number, RoomNode>([
+      [4, makeRoom(4, [], { occupants: new Set(['char-1', 'char-2']) })],
+    ])
+    const summary = buildRoomSummary(
+      (id) => rooms.get(id),
+      sourcesOf(
+        (id) => `이름:${id}`,
+        (id) => (id === 'char-2' ? HIDDEN_FLAGS : ''),
+      ),
+    )
+
+    expect(summary(4, 'char-1')?.occupants).toEqual([
+      { characterId: 'char-1', name: '이름:char-1' },
+    ])
+    expect(summary(4, 'char-2')?.occupants).toEqual([
+      { characterId: 'char-1', name: '이름:char-1' },
+      { characterId: 'char-2', name: '이름:char-2' },
+    ])
   })
 })
 
 describe('buildSessionLiveWorld', () => {
-  it('hydrate/place는 진입 코어에 위임하고 roomSummary는 월드 그래프에서 파생한다', async () => {
+  it('hydrate/place는 진입 코어에 위임하고 roomSummary는 월드 그래프에서 파생하며 now는 묶음 시계다', async () => {
     const character = { _id: 'char-1', currentRoom: 12 } as unknown as Character
     const live: LiveCharacter = { character, inventory: [] }
     const hydrate = vi.fn(() => Promise.resolve(live))
     const place = vi.fn((l: LiveCharacter) => l)
-    const entry: LiveCharacterEntry = { hydrate, place, release: vi.fn() }
+    const entry: LiveCharacterEntry = {
+      hydrate,
+      place,
+      release: vi.fn(),
+      isFresh: () => true,
+      captureRelease: (_characterId, run) => ({ result: run(), released: undefined }),
+    }
     const rooms = new Map<number, RoomNode>([
       [12, makeRoom(12, ['위'], { occupants: new Set(['char-1']) })],
     ])
@@ -140,14 +188,17 @@ describe('buildSessionLiveWorld', () => {
     const liveWorld = buildSessionLiveWorld({
       entry,
       resolveRoom: (id) => rooms.get(id),
-      resolveCharacterName: (id) => (id === 'char-1' ? '타이' : undefined),
+      ...sourcesOf((id) => (id === 'char-1' ? '타이' : undefined), noneHidden),
+      now: () => 4321,
     })
 
+    // 진입 뷰 스탯 시점은 라이브 월드 묶음 시계를 그대로 위임한다.
+    expect(liveWorld.now()).toBe(4321)
     await expect(liveWorld.hydrate('char-1')).resolves.toBe(live)
     expect(hydrate).toHaveBeenCalledWith('char-1')
     expect(liveWorld.place(live)).toBe(live)
     expect(place).toHaveBeenCalledWith(live)
-    expect(liveWorld.roomSummary(12)).toEqual({
+    expect(liveWorld.roomSummary(12, 'char-1')).toEqual({
       roomId: 12,
       name: '방-12',
       longDesc: '',

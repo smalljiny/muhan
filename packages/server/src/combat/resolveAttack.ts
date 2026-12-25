@@ -3,6 +3,7 @@ import type { CombatRng } from './dice.js'
 import { combatantHp, applyCombatantDamage, type Combatant } from './combatant.js'
 import type { PlayerCombatState } from './playerState.js'
 import type { DamageLedger } from './enmity.js'
+import type { WeaponIndex } from './weaponProficiency.js'
 import { accumulateDamage } from './enmity.js'
 import { playerBaseDamage, monsterDamage, hitThreshold, applyPaladinAlignment } from './attackStats.js'
 import { resolveSpecialAttack, type SpecialAttackResult } from './specialAttack.js'
@@ -13,7 +14,9 @@ import {
   CRIT_MULTIPLIER_MAX,
   PALADIN,
   INVINCIBLE,
+  DM,
 } from './constants.js'
+import { realmGrowthAmount } from '../magic/realmGrowth.js'
 import { F_ISSET, PUPDMG, OALCRT, OCURSE, MBEFUD } from '../world/hexFlags.js'
 
 /**
@@ -35,8 +38,10 @@ import { F_ISSET, PUPDMG, OALCRT, OCURSE, MBEFUD } from '../world/hexFlags.js'
  *   - 크리 굴림 `mrand(1,100)`은 오라클 `||` 좌변이라 항상 소비된다(OALCRT 자동크리에도). 불발 굴림은
  *     크리 미발동 & 무기 착용 시에만 소비한다.
  *   - 의도적 미이식: 크리 시 무기 파괴 굴림 `mrand(1,100)<3`(command5.c:290)·불발 시 compute_thaco
- *     재계산·`if(crt->class>=DM)n=0`(command5.c:263, 무적 게이트는 Story 6)·숙련 XP 적립은 범위 밖.
+ *     재계산은 범위 밖. `if(crt->class>=DM)n=0`(command5.c:264)은 사람 대상만 이식, 몬스터
+ *     대상은 미이식(PvE 1종 영향).
  *     무기 아이템 이동(낙하·마모 shotscur)은 플래그로만 드러낸다.
+ *   - 무기 숙련 성장은 양만 계산해 `ctx.growWeaponProficiency`로 알린다. 문서 반영은 연결 계층이 한다.
  */
 
 /** 사망 seam은 (dead, room, now)를 인자로 받는다(사전 바인딩 금지). Story 9가 deps만 바인딩한다. */
@@ -47,6 +52,8 @@ export interface ResolveContext {
   readonly fireCreatureDeath: (dead: CreatureInstance, room: RoomNode, now: number) => void
   readonly firePlayerDeath: (dead: PlayerCombatState, room: RoomNode, now: number) => void
   readonly ledger: DamageLedger
+  /** 몬스터를 무기로 맞힌 타격마다 성장량(1 이상)을 알린다. 사망 seam보다 먼저 부른다(command5.c:329-338). */
+  readonly growWeaponProficiency?: (characterId: string, index: WeaponIndex, amount: number) => void
 }
 
 /**
@@ -62,7 +69,8 @@ export interface AttackDescriptor {
   readonly weaponDropped: boolean
   /**
    * 몬스터 특수공격(update.c:387~480) 결과 마커 — 브레스·에너지드레인·독·질병·실명·장비용해 서술.
-   * 실 status 부여·exp 차감·장비용해 적용은 #99 보류(여기선 마커만 드러냄). 플레이어·미명중은 null.
+   * 여기선 마커만 드러낸다. 상태 부여는 라운드 통지기가, 경험치 차감은 combatTick의 `drainExperience` seam이 하고,
+   * 장비용해는 아직 적용하지 않는다. 플레이어·미명중은 null.
    */
   readonly specialAttack: SpecialAttackResult | null
 }
@@ -106,7 +114,8 @@ interface StrikeDamage extends StrikeCore {
 }
 
 /**
- * 다중공격 count — 초인 전용, 플레이어 attacker 한정(command5.c:207-215). PUPDMG 미보유·몬스터는 1.
+ * 다중공격 count — PUPDMG 활성인 무적(level>100)·초인 이상, 플레이어 attacker 한정(command5.c:207-215).
+ * PUPDMG 미보유·몬스터는 1.
  * count 굴림(rng(0,3)·rng(1,4))은 타격 루프 이전에 소비된다(오라클 순서).
  */
 function multiAttackCount(state: PlayerCombatState, rng: CombatRng): number {
@@ -119,10 +128,11 @@ function multiAttackCount(state: PlayerCombatState, rng: CombatRng): number {
   return count
 }
 
-/** mod_profic 파생값 — 무기 착용 시 trunc(proficiency / 나눗수(class)), 맨손이면 0(command5.c:279). */
+/** mod_profic 파생값 — trunc(숙련% / 나눗수(class)). 맨손이면 봉 숙련을 쓴다(player.c:1057-1061). */
 function modProfic(state: PlayerCombatState): number {
-  if (state.weapon === null) return 0
-  return Math.trunc(state.weapon.proficiency / proficDivisorOf(state.class))
+  const percent =
+    state.weapon === null ? (state.bareHandProficiency ?? 0) : state.weapon.proficiency
+  return Math.trunc(percent / proficDivisorOf(state.class))
 }
 
 /**
@@ -173,10 +183,11 @@ function resolveCritFumble(state: PlayerCombatState, n: number, rng: CombatRng):
  *     →MDISIT)는 오라클 순서를 정확히 보존하나, monsterDamage(melee)는 오라클(중간)과 달리 `??` 지연으로
  *     post-status 게이트 **뒤**에 굴려진다. status 게이트가 melee 값과 독립이라 behaviorally inert다.
  *
- * ## substrate gap (#99 보류)
- * PlayerCombatState는 experience 필드가 없어 흡수 상한을 실효 무효화한다 — MAX_SAFE_INTEGER를 넘겨
- * pre-cap raw drain을 산출하고, 실 exp 대비 상한·차감은 #99 담당이다. status 부여·장비용해 적용도 #99로
- * 보류하며 여기선 SpecialAttackResult 마커만 드러낸다(AttackOutcome은 새 객체, HP·ledger만 in-place).
+ * ## 특수공격 효과의 적용 위치
+ * PlayerCombatState에는 경험치가 없어 흡수 상한으로 MAX_SAFE_INTEGER를 넘긴다. 가진 경험치로 자르고 빼는
+ * 일은 라이브 문서를 읽는 combatTick의 `drainExperience` seam이 한다. 상태 부여는 라운드 통지기가 하고,
+ * 장비용해는 아직 적용하지 않는다. 여기서는 SpecialAttackResult 마커만 드러낸다(AttackOutcome은 새 객체,
+ * HP·ledger만 in-place).
  */
 function computeStrike(attacker: Combatant, defender: Combatant, rng: CombatRng): StrikeDamage {
   if (attacker.kind === 'creature') {
@@ -198,6 +209,8 @@ function computeStrike(attacker: Combatant, defender: Combatant, rng: CombatRng)
   // 플레이어 경로 — 특수공격 미호출(몬스터 한정, criterion 2). specialAttack=null.
   const { state } = attacker
   let n = playerBaseDamage(attacker, rng)
+  // command5.c:264 `if(crt->class>=DM)n=0` — 사람 대상만 이식(굴림은 소비, 뒤의 max(1,n)로 1이 된다).
+  if (defender.kind === 'player' && defender.state.class >= DM) n = 0
   n = Math.max(1, n) // command5.c:266 클램프(플레이어 정상타 min-1).
   if (state.class === PALADIN) n = applyPaladinAlignment(n, state.alignment, rng)
   return { ...resolveCritFumble(state, n, rng), specialAttack: null }
@@ -225,7 +238,26 @@ export function rollHit(attacker: Combatant, defender: Combatant, rng: CombatRng
 }
 
 /**
- * 단일 타격 처리 — 명중 판정 → 피해 산출 → 내구도 → in-place 차감 → ledger 누적. 사망은 상위 루프가
+ * 든 무기의 숙련 성장을 알린다(command5.c:329-338). 사람 대상·맨손·떨어뜨린 타격은 오르지 않는다.
+ * 식은 마법 영역 성장과 같다. `m`은 남은 체력으로 자른 피해다.
+ */
+function notifyWeaponGrowth(
+  attacker: Combatant,
+  defender: Combatant,
+  m: number,
+  weaponDropped: boolean,
+  ctx: ResolveContext,
+): void {
+  if (attacker.kind !== 'player' || defender.kind !== 'creature' || weaponDropped) return
+  const index = attacker.state.weapon?.proficiencyIndex
+  if (index === undefined) return
+  const { experience, hpmax } = defender.instance
+  const amount = realmGrowthAmount(m, experience ?? 0, hpmax)
+  if (amount > 0) ctx.growWeaponProficiency?.(attacker.state.characterId, index, amount)
+}
+
+/**
+ * 단일 타격 처리 — 명중 판정 → 피해 산출 → 내구도 → in-place 차감 → ledger 누적 → 숙련 성장 통지. 사망은 상위 루프가
  * HP 읽기로 감지한다(내구도 굴림은 사망 판정보다 먼저, command5.c:308<341).
  */
 function performStrike(attacker: Combatant, defender: Combatant, ctx: ResolveContext): AttackDescriptor {
@@ -247,6 +279,7 @@ function performStrike(attacker: Combatant, defender: Combatant, ctx: ResolveCon
 
   // ledger 누적 — defender가 몬스터(비플레이어)일 때만(command5.c:322).
   if (defender.kind === 'creature') accumulateDamage(ctx.ledger, attackerId(attacker), m)
+  notifyWeaponGrowth(attacker, defender, m, strike.weaponDropped, ctx)
 
   return {
     hit: true,

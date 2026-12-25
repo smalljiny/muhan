@@ -21,11 +21,13 @@ export const OGOODO = 12
 export const OEVILO = 13
 /** 마법 부여됨(enchanted) 표식 — OENCHA. */
 export const OENCHA = 14
+/** 수리 불가 — ONOFIX(mtype.h:491 `Cannot be repaired`). 수리 명령 거부(command8.c repair). */
+export const ONOFIX = 15
 /** 크기 게이트 고비트 — OSIZE1(command3.c:168, ×2 가중). */
 export const OSIZE1 = 19
 /** 크기 게이트 저비트 — OSIZE2(command3.c:168, ×1 가중). */
 export const OSIZE2 = 20
-/** 랜덤 인챈트 대상 — ORENCH(착용 시 rand_enchant 적용). */
+/** 랜덤 인챈트 대상 — ORENCH(템플릿에서 객체를 만들 때 load_obj 직후 rand_enchant 적용, object.c:258). 착용은 부르지 않는다. */
 export const ORENCH = 21
 /** 착용 가능 표식 — OWEARS. */
 export const OWEARS = 23
@@ -41,6 +43,8 @@ export const ONSHAT = 41
 export const OMARRI = 45
 /** 이벤트 아이템 — OEVENT. */
 export const OEVENT = 46
+/** 소각 불가 — ONOBUN(mtype.h:524 `can not burn`). 태워 거부(command2.c:1724), class 무관. */
+export const ONOBUN = 48
 /** 착용 유지(wield held) — OWHELD. */
 export const OWHELD = 49
 /** 개인 귀속(personal bound) — ONEWEV(신규 이벤트 귀속). */
@@ -80,8 +84,10 @@ const SMALL_RACES: readonly number[] = [GNOME, HOBBIT, DWARF]
 const MEDIUM_RACES: readonly number[] = [HUMAN, ELF, HALFELF, ORC]
 
 /**
- * 성별 착용 허용 — 오라클 command3.c:67-74.
+ * 성별 착용 허용 — 오라클 command3.c:67-74를 옮긴 초기 판정.
  * ONOFEM 세트 + 여성이면 거부, ONOMAL 세트 + 남성이면 거부. 그 외 허용.
+ * @deprecated 착용 게이트는 wear.ts의 PMALES 기준 판정(성별 미설정 0도 남성 아님)을 쓴다. 이 함수는 성별 0을
+ * 허용하므로 오라클과 다르다 — 새 호출부에서 쓰지 않는다.
  */
 export function genderAllowed(flags: string, gender: number): boolean {
   if (F_ISSET(flags, ONOFEM) && gender === FEMALE) return false
@@ -92,11 +98,6 @@ export function genderAllowed(flags: string, gender: number): boolean {
 /**
  * 성향 착용 허용 — 오라클 command3.c:143·152.
  * OGOODO 세트 + 성향 < -50이면 거부, OEVILO 세트 + 성향 > 50이면 거부. 그 외 허용.
- *
- * known divergence — 현 `alignment` 값 범위는 [0,2](생성 인터뷰 1|2 + backfill sentinel 0)라 두 조건이
- * 항상 거짓이고 이 게이트는 실 데이터에서 동작하지 않는다. 오라클 임계값을 보존해 E6 성향 시스템
- * (-1000..+1000, #123)이 들어올 때 코드 변경 없이 동작하게 둔다 — 임계값을 현 값 범위에 맞춰 "고치면"
- * 오라클 상수가 소실된다. 상세는 `magic/learning.ts`의 study 성향 게이트 주석 참조.
  */
 export function alignmentAllowed(flags: string, alignment: number): boolean {
   if (F_ISSET(flags, OGOODO) && alignment < -50) return false

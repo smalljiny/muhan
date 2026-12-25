@@ -1,4 +1,5 @@
 import { setFlag } from '../world/door.js'
+import { F_SET, PBLIND } from '../world/hexFlags.js'
 import { RTRAIN } from './train.js'
 
 /**
@@ -28,3 +29,12 @@ export function trainingFlagsForClass(cls: number): number[] {
   }
   return flags
 }
+
+/**
+ * train()의 플레이어 플래그 입력 픽스처. 실 호출자(ws/ 핸들러)는 `composeCharacterFlags`로 합성하지만,
+ * progression 단위 테스트는 합성기를 거치지 않고 hex를 직접 준다(합성 위치는 ws/ 계약).
+ */
+export const NO_FLAGS = '0000000000000000'
+
+/** PBLIND(42)만 세운 플레이어 플래그 — 실명 거부 판정 입력. */
+export const BLIND_FLAGS = F_SET(NO_FLAGS, PBLIND)

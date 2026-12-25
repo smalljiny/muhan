@@ -17,10 +17,11 @@ import {
   type InvasionRng,
   type SpawnBroadcast,
 } from './invasion.js'
-import type { CreatureRng } from './creatureFactory.js'
+import type { CarryRoller, CreatureRng } from './creatureFactory.js'
 import type { WorldTickSlot } from './worldClock.js'
-import type { MoveActor } from './tryMove.js'
+import type { MoveActor } from './moveTypes.js'
 import type { OnRoomChanged } from './roomChangedBinding.js'
+import { checkRoomExits } from './checkExits.js'
 
 /**
  * 월드 런타임 컴포지션 팩토리 — G1~G4 조각(활성 집합·크리처 tick·스폰 3트리거·entry/leave 훅)을
@@ -39,11 +40,13 @@ import type { OnRoomChanged } from './roomChangedBinding.js'
  *
  * 방 활성화: index.ts boot와 ws/liveWorldWiring.ts가 세션 진입/퇴장과 이동(tryMove)을 onRoomEntered/
  * onRoomLeft에 연결한다. 플레이어가 들어온 방이 활성화되고, 점유 방에서 creatureTick과 random 슬롯이
- * 실행된다. 방이 비면 비활성화되어 그 방의 몬스터는 동결된다.
+ * 실행된다. 방이 비면 비활성화되어 그 방의 몬스터는 동결된다. 입장 훅은 활성화 + perm 리스폰 + 출구
+ * 재설정(check_exits, 들어온 방 하나만)을 오라클 add_ply_rom 순서대로 한다.
  *
- * 확률 seam: deps로 `spawnRng`·`creatureRng`·`autonomicRng`·`invasionRng`를 받는다. 미주입 시 각 슬롯
- * 모듈의 결정적 기본값(defaultSpawnRng·identity·neverFireRng·defaultInvasionRng)을 쓴다. boot는
- * `createWorldRngs(defaultCombatRng)`로 앞의 세 개만 주입하고 `invasionRng`는 주입하지 않는다(침공 꺼짐).
+ * 확률 seam: deps로 `spawnRng`·`creatureRng`·`autonomicRng`·`invasionRng`와 소지품 굴림기 `carryRoller`를
+ * 받는다. 미주입 시 각 슬롯 모듈의 결정적 기본값(defaultSpawnRng·identity·neverFireRng·defaultInvasionRng·
+ * 빈손)을 쓴다. boot는 `createWorldRngs(defaultCombatRng)`로 앞의 세 개만 주입하고 `invasionRng`는 주입하지
+ * 않는다(침공 꺼짐). `carryRoller`는 perm 리스폰(값 변동 없음)과 random 배회(값 ±10% 변동)에만 넘긴다.
  * 그 밖의 deps는 전투·방송 seam(onCombatTick·onCreatureRemoved·onRoomChanged·broadcast)과 테스트 격리용 주입
  * (templates·events·worldRoot)이다.
  */
@@ -56,8 +59,13 @@ export interface WorldRuntimeDeps {
   readonly events?: readonly InvasionEvent[]
   /** data/world 루트 오버라이드(테스트 격리) — templates·events 미주입 시 로드 경로에 전달. */
   readonly worldRoot?: string
-  /** carry/gold 랜덤화 seam(기본 결정적 identity) — 리스폰·random 스폰이 공유한다(침공은 랜덤화하지 않는다). */
+  /** 금화 랜덤화 seam(기본 결정적 identity) — 리스폰·random 스폰이 공유한다(침공은 랜덤화하지 않는다). */
   readonly creatureRng?: CreatureRng
+  /**
+   * 소지품 굴림 seam(기본 빈손). perm 리스폰과 random 배회가 공유하고, 침공에는 넘기지 않는다(D4 — 오라클
+   * 침공은 load_crt 뒤 바로 add_crt_rom). boot는 라이브 묶음의 소환 경로와 같은 인스턴스를 넘긴다.
+   */
+  readonly carryRoller?: CarryRoller
   /**
    * random 배회 진입 확률 seam(traffic 게이트·후보 선택·그룹 크기). 미주입 시 `defaultSpawnRng`
    * (결정적으로 실행되지 않음 — traffic 게이트 항상 실패)라 random 슬롯이 조용하다. boot는 `createWorldRngs`로
@@ -101,7 +109,7 @@ export interface WorldRuntimeDeps {
 export interface WorldRuntime {
   /** WorldClock에 register할 슬롯(creatureTick·randomSpawn·이벤트당 invasion). */
   readonly slots: WorldTickSlot[]
-  /** tryMove join 경로 연결용 entry-hook(활성화 + perm 리스폰). */
+  /** tryMove join 경로 연결용 entry-hook(활성화 + perm 리스폰 + 출구 재설정). */
   readonly onRoomEntered: (room: RoomNode, actor: MoveActor) => void
   /** tryMove leave 경로 연결용 leave-hook(빈 방 비활성화). */
   readonly onRoomLeft: (room: RoomNode, actor: MoveActor) => void
@@ -141,6 +149,7 @@ export function createWorldRuntime(
     alloc,
     rng: deps.spawnRng,
     creatureRng: deps.creatureRng,
+    carryRoller: deps.carryRoller,
     onRoomChanged: deps.onRoomChanged,
   })
   const invasionSlots = createInvasion({
@@ -162,12 +171,14 @@ export function createWorldRuntime(
       : [creatureTick, randomSpawn]
 
   // perm 리스폰 deps는 boot-once 안정값이라 훅 밖에서 1회만 구성한다(입장마다 재할당 회피).
-  const permRespawnDeps = { templates, alloc, rng: deps.creatureRng }
-  // entry-hook: 활성화 + perm due 리스폰. now는 deps.now()(creatureTick tickSec와 동일 도메인).
+  const permRespawnDeps = { templates, alloc, rng: deps.creatureRng, carryRoller: deps.carryRoller }
+  // entry-hook: 활성화 + perm due 리스폰 + 출구 재설정. now는 deps.now()(creatureTick tickSec와 동일
+  // 도메인). 오라클 add_ply_rom(room.c:20-50) 순서대로 perm 리스폰 뒤에 check_exits를 같은 now로 부른다.
   const onRoomEntered = (room: RoomNode, _actor: MoveActor): void => {
     const now = deps.now()
     activeSet.activate(room, now)
     respawnPermCreatures(room, now, permRespawnDeps)
+    checkRoomExits(room, now)
   }
   // leave-hook: 빈 방 비활성화(deactivate는 occupants 비어있을 때만 성립 — tryMove가 delete 後 호출).
   const onRoomLeft = (room: RoomNode, _actor: MoveActor): void => {

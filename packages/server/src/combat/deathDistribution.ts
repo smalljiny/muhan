@@ -1,15 +1,16 @@
-import type { CreatureInstance, ItemInstance, ObjectProperties, RoomNode } from 'shared'
+import type { CreatureInstance, ItemInstance, RoomNode } from 'shared'
 import type { DamageLedger } from './enmity.js'
 import { F_ISSET, MTRADE } from '../world/hexFlags.js'
-import { MONEY } from '../items/taxonomy.js'
+import { makeMoneyItem } from '../items/moneyItem.js'
 
 /**
  * deathDistribution.ts — 몬스터 사망 exp 분배·전리품 드롭 resolver(creature.c:274~341 MONSTER 분기 이식).
  *
  * 순수·반환 기반·무변형. 데미지비례 exp 분배·멤버십 게이트·그룹킬 보너스·전리품/골드 드롭을 계산해
  * `{ awards, drops }`로 **반환만** 한다 — dead·room·ledger·inventory를 변형하지 않는다. exp 적립·라이브
- * 조립과 drops의 room.items 투입은 사망 seam(`ws/assembleDeathSeams.ts`)이 맡고, alignment 실 누적·
- * 클램프는 #99 담당이다(applyPlayerDeath·resolvePlayerDot의 반환/불변 선례).
+ * 조립과 drops의 room.items 투입은 사망 seam(`ws/assembleDeathSeams.ts`)이 맡고, alignment 누적·±1000
+ * 클램프는 사망 seam(`ws/assembleDeathSeams.ts` `prepareCredits`)이 적용한다(applyPlayerDeath·
+ * resolvePlayerDot의 반환/불변 선례).
  *
  * ── 오라클 분배 루프(B 블록, creature.c:287~311) ─────────────────────────────
  * 기여자(적 리스트 멤버 && 데미지>0)마다:
@@ -34,15 +35,15 @@ import { MONEY } from '../items/taxonomy.js'
  *     이 포트는 기여자를 `damage > 0`으로 좁혀(#3) 그런 적을 셋 다에서 제외한다 — awards·groupkill·
  *     alignment가 present 축이 아닌 damage 축으로 게이팅된다. 여기서 "exp 0 기여자"는 damage>0이나
  *     버림 후 0인 경우만 가리키며, 진짜 0-데미지 present 적은 제외된다. 라이브 조립(#99)이 기여자 축을
- *     present 기준으로 재검토할지 결정한다(이 resolver는 반환만). alignment 클램프 ±1000도 #99 담당
- *     (delta만 반환, 무클램프).
+ *     present 기준으로 재검토할지 결정한다(이 resolver는 반환만). 누적·±1000 클램프는 사망 seam
+ *     (`ws/assembleDeathSeams.ts` `prepareCredits`)이 적용한다(여기서는 delta만 반환, 무클램프).
  *  5. levels 루프 미이식: 오라클 A 블록(creature.c:278~285, `levels`·첫 `expdiv=exp/levels`)은
  *     B 블록이 덮어쓰는 사장 코드 → 이식하지 않는다.
  *  6. MTRADE 게이트는 인벤토리만, 골드는 무게이트: MTRADE면 인벤토리 드롭 없음(creature.c:311). 골드
  *     블록(creature.c:325)은 루프 밖·무게이트라 MTRADE와 무관하게 항상 드롭한다.
  *  7. 골드 ItemInstance: id=`${dead.instanceId}:gold`(결정적 파생 — rng·카운터 없음), name=`${gold}냥`
  *     (오라클 "%d냥"), value=gold, contains=[]. 그 밖의 속성(description·type·13 수치 필드·keys·flags)은
- *     전부 템플릿 0(금화)을 미러한다 — `GOLD_DROP_PROPERTIES`(type=MONEY(10) 포함), keys=`GOLD_DROP_KEYS`
+ *     전부 템플릿 0(금화)을 미러한다(`items/moneyItem.ts`) — `GOLD_DROP_PROPERTIES`(type=MONEY(10) 포함), keys=`GOLD_DROP_KEYS`
  *     (동전·돈·금), flags=`GOLD_DROP_FLAGS`. 오라클 `load_obj(0)`은 이름·value만 덮어쓰고 나머지 템플릿
  *     속성을 유지하므로 `줍기 돈`처럼 별칭 지목이 동작해야 한다(#196 D3, #222 G2). 템플릿 인덱스 주입
  *     대신 상수로 미러하고, objects.json id 0과의 일치는 교차 테스트가 지킨다.
@@ -62,7 +63,8 @@ import { MONEY } from '../items/taxonomy.js'
  *
  * ## 보류(Non-goal)
  *  - MPERMT 리스폰·MSUMMO 소환은 world/creatureDeath.ts onCreatureDeath 담당(중복 구현 금지).
- *  - alignment 실 누적·±1000 클램프는 #99. exp 적립·drops의 room.items 투입은 사망 seam이 맡는다.
+ *  - alignment 누적·±1000 클램프는 사망 seam(`ws/assembleDeathSeams.ts` `prepareCredits`)이 적용한다.
+ *    exp 적립·drops의 room.items 투입도 사망 seam이 맡는다.
  *  - ledger 타입의 defender 스코핑은 #99 — 위 "ledger 스코핑 전제" 참조. 이 resolver는 주어진
  *    ledger를 이 몬스터 데미지로 신뢰만 하며, 스코핑 라우팅은 `combat/creatureLedgers.ts`가 담당한다.
  */
@@ -73,7 +75,10 @@ export interface DeathAward {
   readonly playerId: string
   /** 획득 경험치(MIN(expgroup, 몬스터 exp) 캡 적용). */
   readonly exp: number
-  /** 성향 변동 delta(-trunc(dead.alignment/5)). 누적·클램프는 #99. */
+  /**
+   * 성향 변동 delta(-trunc(dead.alignment/5)). 누적·±1000 클램프는 사망 seam
+   * (`ws/assembleDeathSeams.ts` `prepareCredits`)이 적용한다.
+   */
   readonly alignmentDelta: number
 }
 
@@ -91,52 +96,17 @@ export interface DeathDistribution {
  */
 export type DeathDistributionDeps = Record<string, never>
 
-/** 금화 템플릿(objects.json id 0)의 별칭 미러 — 인덱스가 트림·빈 값 제거한 값과 같다(교차 테스트). */
-export const GOLD_DROP_KEYS: readonly string[] = Object.freeze(['동전', '돈', '금'])
-
-/** 금화 템플릿(objects.json id 0)의 flags hex 비트필드 미러(교차 테스트). */
-export const GOLD_DROP_FLAGS = '0800000000000000'
-
-/**
- * 금화 템플릿(objects.json id 0)의 이름·value·별칭 외 속성 미러(교차 테스트). 이름과 value는 드롭마다
- * 금액으로 덮어쓰고, 별칭은 드롭마다 새 배열로 복사해야 하므로 여기 두지 않는다.
- */
-export const GOLD_DROP_PROPERTIES: Readonly<Omit<ObjectProperties, 'name' | 'value' | 'keys'>> =
-  Object.freeze({
-    description: '보고있으면 마냥 행복합니다',
-    type: MONEY,
-    weight: 1,
-    adjustment: 0,
-    shotsmax: 1,
-    shotscur: 1,
-    ndice: 0,
-    sdice: 0,
-    pdice: 0,
-    armor: 0,
-    wearflag: 0,
-    magicpower: 0,
-    magicrealm: 0,
-    special: 0,
-    questnum: 0,
-    flags: GOLD_DROP_FLAGS,
-  })
+// 금화 템플릿 상수는 `items/moneyItem.ts`가 단일 출처다 — 기존 import 경로를 지키려고 같은 이름으로 다시 내보낸다.
+export { GOLD_DROP_FLAGS, GOLD_DROP_KEYS, GOLD_DROP_PROPERTIES } from '../items/moneyItem.js'
 
 /**
  * 골드 전리품 ItemInstance를 만든다(결정적 — id는 dead.instanceId 파생, rng·카운터 없음).
  *
- * 오라클 `load_obj(0)`처럼 템플릿 0(금화)의 속성(설명·type·수치 필드·별칭·flags)을 그대로 두고
- * 이름·value만 금액으로 채운다(creature.c:325~327, #196 D3, #222 G2). 별칭은 드롭마다 새 배열로 복사해 상수가 인스턴스 사이에
- * 공유되지 않게 한다.
+ * 오라클 `load_obj(0)`처럼 템플릿 0(금화)의 속성을 그대로 두고 이름(`%d냥`, creature.c:326)·value만 금액으로
+ * 채운다(creature.c:325~327, #196 D3, #222 G2). 생성은 `냥` 버리기와 같은 `makeMoneyItem`이 맡는다.
  */
 function makeGoldDrop(dead: CreatureInstance): ItemInstance {
-  return {
-    ...GOLD_DROP_PROPERTIES,
-    instanceId: `${dead.instanceId}:gold`,
-    name: `${dead.gold}냥`, // 오라클 "%d냥"(creature.c:326).
-    value: dead.gold,
-    keys: [...GOLD_DROP_KEYS],
-    contains: [],
-  }
+  return makeMoneyItem(dead.gold, `${dead.instanceId}:gold`)
 }
 
 /**
@@ -160,7 +130,8 @@ export function distributeCreatureDeath(
   const exp = dead.experience ?? 0 // Story 6 선택 필드 폴백.
   const alignment = dead.alignment ?? 0
   const hpmax = Math.max(dead.hpmax, 1) // 오라클 MAX(hpmax, 1) 0분모 가드.
-  // ★ 기여자마다(오라클 루프 내부). 무클램프(#99). `0 - x`로 음수 0(-0) 산출을 피한다(toEqual가 -0≠0 구분).
+  // ★ 기여자마다(오라클 루프 내부). 무클램프 — 누적·±1000 클램프는 사망 seam(`prepareCredits`)이 적용한다.
+  // `0 - x`로 음수 0(-0) 산출을 피한다(toEqual가 -0≠0 구분).
   const alignmentDelta = 0 - Math.trunc(alignment / 5)
 
   // 기여자 집합: enemies 멤버 AND ledger 데미지>0. enemies 배열 순서 유지(오라클 first_enm 충실).

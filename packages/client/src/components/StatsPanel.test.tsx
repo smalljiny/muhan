@@ -48,9 +48,27 @@ describe('StatsPanel', () => {
     render(<StatsPanel stats={makeStats({ level: 4, experience: 1234, gold: 537 })} />)
 
     const panel = screen.getByRole('region', { name: '스탯' })
-    expect(valueOf(panel, '레벨')).toBe('4')
-    expect(valueOf(panel, '경험치')).toBe('1234')
+    expect(within(panel).getByRole('heading', { name: '레벨 4' })).toBeInTheDocument()
+    expect(valueOf(panel, '경험치')).toBe('1,234')
     expect(valueOf(panel, '돈')).toBe('537냥')
+  })
+
+  it('돈도 천 단위마다 쉼표를 찍는다', () => {
+    render(<StatsPanel stats={makeStats({ gold: 1234567 })} />)
+
+    expect(valueOf(screen.getByRole('region', { name: '스탯' }), '돈')).toBe('1,234,567냥')
+  })
+
+  it('체력 막대는 남은 비율의 단계 색을, 도력 막대는 도력 색을 쓴다', () => {
+    const { container } = render(
+      <StatsPanel stats={makeStats({ hpCurrent: 6, hpMax: 30, mpCurrent: 12, mpMax: 12 })} />,
+    )
+
+    const bars = [...container.querySelectorAll<HTMLElement>('[aria-hidden="true"]')]
+    expect(bars.map((bar) => bar.style.getPropertyValue('--meter-color'))).toEqual([
+      'var(--health-red)',
+      'var(--color-magic)',
+    ])
   })
 
   it('능력치 5개를 원작 이름으로 튜플 순서대로 짝지어 보인다', () => {

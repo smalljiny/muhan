@@ -1,0 +1,298 @@
+.compose {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.heading {
+  min-width: 0;
+  color: var(--color-action);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.count {
+  flex: none;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.over {
+  color: var(--color-danger);
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+/* 제목 칸은 상자의 테두리 안에 있어 초점도 상자에 그린다. */
+.titleRow:has(.title:focus-visible) {
+  outline: 2px solid var(--color-action);
+}
+
+.title:focus-visible {
+  outline: none;
+}
+
+.titleLabel {
+  flex: none;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  height: var(--size-button-height-mobile);
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.body {
+  width: 100%;
+  max-height: 40dvh;
+  padding: 10px 14px;
+  caret-color: var(--color-action);
+  line-height: var(--line-height-prose);
+  resize: vertical;
+}
+
+/* 글자가 커서 안내의 자리가 일곱 글자도 안 되면 안내가 한 줄을 다 쓰고, 두 버튼이 함께 다음 줄로 내려간다. */
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-button-gap);
+}
+
+/* 안내와 까닭을 같은 자리에 겹친다. */
+.notes {
+  /* 두 버튼(일곱 글자)과 그 여백, 안내 일곱 글자가 드는 폭. 줄이 이보다 좁으면 안내의 폭이 100%가 된다. */
+  --notes-beside-buttons: calc(var(--font-size-body) * 7 + var(--font-size-small) * 7 + 64px);
+
+  display: grid;
+  flex: 1 1 clamp(0px, calc((var(--notes-beside-buttons) - 100%) * 999), 100%);
+  align-items: center;
+  min-width: 0;
+}
+
+.note {
+  grid-area: 1 / 1;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  word-break: keep-all;
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  gap: var(--space-button-gap);
+}
+
+.cancel {
+  color: var(--color-text);
+}
+
+.send {
+  border-color: var(--color-action);
+  background: var(--color-action);
+  color: var(--color-bg);
+  font-weight: 700;
+}
+
+/* 낮은 노트북 화면에서도 로그가 몇 줄은 남게 한다. */
+@media (max-height: 800px) {
+  .body {
+    max-height: 30dvh;
+  }
+}
+
+/* 글 칸이 남은 높이에 맞춰 줄고 안에서 스크롤한다. 한 줄까지 줄어도 모자라면 영역이 스크롤하고 버튼은 아래에 남는다. */
+@media (max-width: 1080px) {
+  .compose {
+    --body-padding: 6px;
+    /* 한 줄에 여백과 테두리를 더한 높이. */
+    --body-one-line: max(
+      var(--size-button-height-mobile),
+      calc(var(--font-size-input) * var(--line-height-prose) + var(--body-padding) * 2 + 2px)
+    );
+
+    min-height: 0;
+  }
+
+  .compose > * {
+    flex: none;
+  }
+
+  .compose > .body {
+    flex: 0 1 24dvh;
+    min-height: var(--body-one-line);
+    max-height: none;
+    padding-block: var(--body-padding);
+    resize: none;
+  }
+
+  /* 버튼 줄이 위에 겹칠 때 바깥선만 삐져나오지 않게 안쪽에 그린다. */
+  .body:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .footer {
+    position: sticky;
+    bottom: 0;
+    background: var(--color-surface);
+  }
+}
+
+@media (max-width: 1080px) and (max-height: 600px) {
+  .compose {
+    gap: 4px;
+  }
+}
+
+/* 빠듯한 화면: 화면 키보드가 올라온 휴대폰에서 폭이 380px 이하거나 글자가 보통보다 크다. 안내가 버튼 옆에 들지 않아
+   안내를 감추고 까닭을 칸의 제목 자리에 보여, 쓰고 있는 줄이 가려지지 않게 한다. 폭과 글자 크기는 한 조건으로 묶을 수
+   없으므로, 격자를 켜지 않으면 보이는 것이 바뀌지 않는 규칙은 여기 한 번 두고 켜는 규칙만 아래에 두 번 적는다. */
+@media (max-width: 599.98px) and (max-height: 600px) {
+  /* 제목이나 까닭 | 줄 수, 제목 칸, 글 칸, 버튼. */
+  .compose {
+    position: relative;
+    grid-template-rows:
+      auto
+      auto
+      minmax(var(--body-one-line), 24dvh)
+      calc(var(--size-button-height-mobile) + 6px);
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 10px;
+  }
+
+  .heading {
+    grid-area: 1 / 1;
+  }
+
+  .count {
+    grid-area: 1 / 2;
+  }
+
+  .titleRow {
+    grid-area: 2 / 1 / auto / -1;
+  }
+
+  .body {
+    grid-area: 3 / 1 / auto / -1;
+    align-self: stretch;
+  }
+
+  /* sticky는 제 격자 자리 밖으로 나가지 못하므로 모든 줄에 걸친다. */
+  .actions {
+    position: sticky;
+    grid-area: 1 / 1 / -1 / -1;
+    background: var(--color-surface);
+  }
+}
+
+@media (max-width: 380px) and (max-height: 600px) {
+  .compose {
+    --body-padding: 3px;
+
+    display: grid;
+    row-gap: 2px;
+    margin-bottom: -6px;
+  }
+
+  .header,
+  .footer,
+  .notes {
+    display: contents;
+  }
+
+  /* 영역의 아래 여백(6px)까지 버튼 줄로 덮는다. 끝까지 스크롤해도 여백만큼 글 칸이 버튼 뒤에 남지 않게 한다. */
+  .actions {
+    bottom: -6px;
+    align-self: end;
+    padding-bottom: 6px;
+  }
+
+  /* 까닭의 글자가 제목보다 작아도 글 칸이 움직이지 않는다. */
+  .count {
+    min-height: calc(var(--font-size-body) * var(--line-height-body));
+  }
+
+  /* 치고 있는 글자만이 아니라 줄 전체가 보이게 스크롤한다. */
+  .body {
+    scroll-padding-block: 10px;
+  }
+
+  .compose:has([role='status']:not(:empty)) .heading {
+    display: none;
+  }
+
+  /* base.css의 .visually-hidden과 같은 방법이다. 까닭이 있으면 안내를 가리는 인라인 스타일도 덮어 스크린 리더에 남긴다. */
+  .guide {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    visibility: visible !important;
+  }
+}
+
+/* 글자가 보통보다 클 때. 바로 위 블록과 선언이 같으니 함께 고친다. */
+@media (max-width: 599.98px) and (max-height: 600px) {
+  :root[data-text-size] .compose {
+    --body-padding: 3px;
+
+    display: grid;
+    row-gap: 2px;
+    margin-bottom: -6px;
+  }
+
+  :root[data-text-size] :is(.header, .footer, .notes) {
+    display: contents;
+  }
+
+  :root[data-text-size] .actions {
+    bottom: -6px;
+    align-self: end;
+    padding-bottom: 6px;
+  }
+
+  :root[data-text-size] .count {
+    min-height: calc(var(--font-size-body) * var(--line-height-body));
+  }
+
+  :root[data-text-size] .body {
+    scroll-padding-block: 10px;
+  }
+
+  :root[data-text-size] .compose:has([role='status']:not(:empty)) .heading {
+    display: none;
+  }
+
+  :root[data-text-size] .guide {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    visibility: visible !important;
+  }
+}

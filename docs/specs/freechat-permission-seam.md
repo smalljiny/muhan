@@ -1,12 +1,12 @@
 # 자유채팅·권한 seam (E3-4)
 
-> 명령 디스패치 경로에 actor-context를 threading하고, 자유 텍스트 채팅을 `ChannelPort`로, 권한 판정을 `PermissionPort`로 핸드오프하는 확장 지점(seam)+skeleton의 기준 문서. 방 단위 실 전파는 라이브 월드 foundation이 `ChannelPort`에 실 어댑터를 주입해 붙었고, 전역 전파(#37)·자원 소비·RBAC(E5)는 여전히 어댑터 교체 대기다.
+> 명령 디스패치 경로에 actor-context를 threading하고, 자유 텍스트 채팅을 `ChannelPort`로, 권한 판정을 `PermissionPort`로 핸드오프하는 확장 지점(seam)+skeleton의 기준 문서. 방 단위 실 전파는 라이브 월드 foundation이 `ChannelPort`에 실 어댑터를 주입해 붙었고, 전역 채널(잡담·환호)은 `ChannelPort`를 거치지 않는 별도 명령·핸들러(`chat:global`)가 레벨·침묵·체력 비용을 판정한 뒤 전파한다(#37). RBAC(E5)는 여전히 어댑터 교체 대기다.
 
 ## 개요
 
 E3-3([`session-lifecycle.md`](session-lifecycle.md))의 남은 절반이다. 명령 디스패치 경로에 세 seam을 얹는다: (1) 두 목표의 공통 토대인 **actor-context threading**, (2) 자유 텍스트 채팅 입력의 **`ChannelPort` 핸드오프**, (3) 명령 실행 자격을 게이트하는 **`PermissionPort` 훅**. 세 seam 모두 E3-3의 `SessionLifecyclePort` 선례(도메인 어휘 인터페이스 + no-op 어댑터, 실 동작은 후속 에픽 어댑터 교체)를 미러하며 **live-state 의존이 zero**다.
 
-프로토콜 계약(chat variant·`forbidden` ErrorCode)과 dispatch 메커니즘 자체는 [`transport-protocol.md`](transport-protocol.md)가 기준으로 담당한다 — 이 문서는 그 위에 얹는 seam 서브시스템(actor/channel/permission 도메인 타입·어댑터·핸들러)을 다룬다.
+프로토콜 계약은 [`protocol-commands.md`](protocol-commands.md)(chat 명령)와 [`protocol-events.md`](protocol-events.md)(`forbidden` ErrorCode)가, dispatch 메커니즘 자체는 [`transport-protocol.md`](transport-protocol.md)가 기준으로 담당한다 — 이 문서는 그 위에 얹는 seam 서브시스템(actor/channel/permission 도메인 타입·어댑터·핸들러)을 다룬다.
 
 **seam+skeleton 원칙**: 채널 전파·자원 소비·역할 판정은 포트 뒤로 미루고, E3 스켈레톤 어댑터는 permissive/no-op이다. 게이트 메타(레벨 자격·자원 비용)는 **선언만 하고 강제하지 않는다** — 선언≠강제. 강제 코드가 E3에 유입되면 seam 경계 위반이다.
 
@@ -28,7 +28,7 @@ interface ActorContext {
 
 `accountId`·`characterId`는 command 상태에서 항상 확정된 신원이라 필수다. `class`·`level`·`flags`는 권한·게임 규칙 판정이 참조할 캐릭터 상태이나, E3엔 실 캐릭터 상태 조회원이 없어 optional로 두고 E4가 채운다. 전 필드 `readonly`로 둬 E4가 mutation이 아니라 construction-time 대입으로 채우게 강제한다(immutability 규칙 일관).
 
-`buildActorContext(ctx: ConnectionContext): ActorContext` — dispatch 호출부가 command 상태 진입 시 쓴다. `ctx.account === null` 또는 `ctx.boundCharacterId === null`이면 throw한다. 이 둘은 command 상태에서 둘 다 non-null이 연결 불변식이다(characterSelect 핸들러가 `enterWorld`→register/rebind로 `boundCharacterId`를 대입한 **뒤** FSM이 state=command로 전이하므로, 단일 스레드 동기 경로에서 command 상태에서 이 둘이 null이면 연결 오류다). 따라서 throw는 **순수 방어선**이며 런타임 정상 경로에선 도달하지 않는다(`buildSession`의 세션 불변식 위반 선례 미러). 이 throw는 `plugin.ts`의 message 핸들러 방어 try/catch가 `error{internal}`로 격리한다 — 추가 연결 없이 기존 방어선을 재사용한다(원인은 클라이언트 비노출, 서버 로깅만).
+`buildActorContext(ctx: ConnectionContext): ActorContext` — dispatch 호출부가 command 상태 진입 시 쓴다. `ctx.account === null` 또는 `ctx.boundCharacterId === null`이면 throw한다. 이 둘은 command 상태에서 둘 다 non-null이 연결 불변식이다(characterSelect 핸들러가 `enterWorld`→register/rebind로 `boundCharacterId`를 대입한 **뒤** FSM이 state=command로 전이하므로, 단일 스레드 동기 경로에서 command 상태에서 이 둘이 null이면 연결 오류다). 따라서 throw는 **순수 방어선**이며 런타임 정상 경로에선 도달하지 않는다(`buildSession`의 세션 불변식 위반 선례 미러). 이 throw는 `gameFrame.ts`의 프레임 처리 방어 try/catch가 `error{internal}`로 격리한다 — 추가 연결 없이 기존 방어선을 재사용한다(원인은 클라이언트 비노출, 서버 로깅만).
 
 ### ChannelPort (`packages/server/src/ws/channelPort.ts`)
 
@@ -37,7 +37,8 @@ interface ActorContext {
 ```ts
 interface ChannelDeliveryContext {
   readonly speaker: ActorContext
-  readonly channel: 'say' | 'yell' | 'broadcast' | 'emote'
+  readonly speakerName: string
+  readonly channel: 'say' | 'yell' | 'pose'
   readonly text: string
   readonly target?: string
 }
@@ -46,9 +47,9 @@ interface ChannelPort {
 }
 ```
 
-동기 시그니처는 `sessionLifecyclePort`·`sessionAuthPort` seam 관례 미러다. 실 방 채널 어댑터도 인메모리 occupants 순회 + 소켓 send만 하므로 동기를 유지한다 — DB·전역 fan-out I/O가 들어오는 시점(#37)에 `Promise<void>` 반환으로 확장한다.
+동기 시그니처는 `sessionLifecyclePort`·`sessionAuthPort` seam 관례 미러다. 실 방 채널 어댑터도 인메모리 occupants 순회 + 소켓 send만 하므로 동기를 유지한다 — DB 같은 비동기 I/O가 들어오는 시점에 `Promise<void>` 반환으로 확장한다. 전역 fan-out(#37)은 이 포트를 거치지 않고 인메모리 라이브 접속자 순회라 동기를 유지한다.
 
-**선언적 채널 메타데이터 테이블** `CHANNEL_METADATA` — channel → `{ audience, cost, gate }`. E3는 어느 항목도 강제하지 않는다(선언만). `audience`·`cost`(HP·일일한도 = 자원 비용·전파)는 ChannelPort 담당(강제 E4/E7), `gate`(레벨/클래스 실행 자격)는 PermissionPort 개념 영역(강제 E5). `broadcast.gate.minLevel=20`은 spec §3.4의 "잡담 레벨20↑"를 선언으로 고정한 값이며, 핸들러는 이 테이블을 **참조하지 않고** 무조건 deliver한다(미강제).
+**선언적 채널 메타데이터 테이블** `CHANNEL_METADATA` — channel → `{ audience, cost, gate }`. 키는 방 채널 `say`·`yell`·`pose` 셋이다(`emote`는 삭제했다 — 감정표현은 `chat:action`으로 옮겨 [`social-chat.md`](social-chat.md)가 담당한다). `audience`·`cost`는 ChannelPort 담당, `gate`(레벨/클래스 실행 자격)는 PermissionPort 개념 영역이다. 이 테이블은 선언만 하고 핸들러가 **참조하지 않는다**(방 채팅은 게이트·비용이 없어 무조건 deliver한다). `audience`는 `say`·`pose`가 `room`, `yell`이 `zone`(인접 방 1홉)이다. 전역 채널은 이 테이블에 두지 않는다 — 옛 `broadcast`의 `dailyLimit: 10` 선언과 `gate.minLevel=20` 선언은 지웠다(D4). 일일 횟수 제한은 원본 한도 플래그를 켜는 게임 경로가 없어 판정하지 않으며, 레벨·비용·침묵은 선언이 아니라 `chat:global` 핸들러(`handlers/globalChat.ts`)가 실제로 강제한다.
 
 `createNoopChannelAdapter(logger): ChannelPort` — mock이 아닌 실 어댑터로, 전달 사실(speaker의 characterId·channel·target)만 구조 로깅하고 반환한다(저장·fan-out 없음). 생성자 로거 소유(전역 싱글턴 조회 금지), `noopSessionLifecycleAdapter` 관례 미러. characterId 등은 PII가 아닌 도메인 식별자라 마스킹 없이 로깅한다.
 
@@ -66,27 +67,34 @@ interface PermissionPort {
 
 ### 채팅 핸들러 (`packages/server/src/ws/handlers/chat.ts`)
 
-`createChatHandler(channelPort: ChannelPort): CommandHandler` — `ChannelPort`를 클로저로 받아 `(command, actor)` 핸들러를 반환한다. command.type을 narrow해 결정된 매핑으로 `channelPort.deliver(...)`를 호출하고 `undefined`를 반환한다(fire-and-forget). 게이트 메타를 참조하지 않고 무조건 deliver한다(미강제).
+`createChatHandler(channelPort, resolveSpeakerName, releaseStealth?, resolveActorFlags?): CommandHandler` — `ChannelPort`와 화자 이름 리졸버를 클로저로 받아 `(command, actor)` 핸들러를 반환한다. command.type을 narrow해 결정된 매핑으로 `channelPort.deliver(...)`를 호출하고 `undefined`를 반환한다(fire-and-forget). 게이트 메타를 참조하지 않는다. 판정을 통과하지 못하면 전달하지 않고 `error{rule_rejected, 원문}`(`id` 반향) 하나를 돌려준다(D19).
+- `chat:message`(say·yell·pose): 본문 정규화 → 빈 본문이면 채널별 원문 거부 → 침묵(PSILNC, `chat/silence.ts` `isSilenced`)이면 채널별 침묵 원문 거부 → 은신 해제 → 이름 해석 → 전달. 거부는 은신을 풀지 않는다. 클래스 예외는 없다.
+- 감정표현은 이 핸들러가 받지 않는다 — `chat:emote` 갈래를 삭제했고 `chat:action`은 별도 핸들러(`handlers/socialAction.ts`)가 판정한다([`social-chat.md`](social-chat.md)).
+- 침묵 판정은 `resolveActorFlags(characterId)`(시전 deps와 같은 합성 플래그 참조)로 읽고, 미주입이면 `noActorFlags`(플래그 없음)라 건너뛴다.
 
 | command | ChannelDeliveryContext 매핑 |
 |---|---|
-| `chat:message{channel, text}` | `{ speaker: actor, channel: command.channel, text: command.text }` |
-| `chat:emote{emote, target?, text?}` | `{ speaker: actor, channel: 'emote', text: command.emote, target?: command.target }` |
+| `chat:message{channel, text}` | `{ speaker: actor, speakerName, channel: command.channel, text: 정규화된 본문 }` |
 
-`chat:emote`는 별칭(`emote`)이 주 콘텐츠라 `text: command.emote`로 매핑한다. optional 부가 `command.text`는 E3에서 드롭하고 E7 별칭 해석으로 보류한다. `command.target`이 undefined면 `ChannelDeliveryContext`에 `target` 키를 싣지 않는다(undefined 키 금지 관례).
+`chat:emote` 매핑 행과 별칭·`target` 매핑 설명은 삭제했다. 감정표현은 `ChannelPort`를 거치지 않는다.
 
 ## 동작
 
 ### dispatch threading (`packages/server/src/ws/router.ts`)
 
-`CommandHandler`·`dispatch`가 actor·permission을 threading한다(전체 시그니처·레이어 순서는 [`transport-protocol.md`](transport-protocol.md) §라우터 참조).
+`CommandHandler`(`ws/commandHandler.ts`)와 `dispatch`가 actor·permission을 threading한다(전체 시그니처·레이어 순서는 [`transport-protocol.md`](transport-protocol.md) §라우터 참조).
 
 ```ts
-type CommandHandler = (command: ClientCommand, actor: ActorContext) => ServerEvent | undefined
+// ws/commandHandler.ts
+type CommandHandler = (
+  command: ClientCommand,
+  actor: ActorContext,
+) => ServerEvent | readonly ServerEvent[] | undefined
+// ws/router.ts
 function dispatch(registry, parsed, actor: ActorContext, permission: PermissionPort): DispatchResult
 ```
 
-`dispatch`는 actor를 **해석하지 않고** 핸들러에 그대로 전달한다. 권한 판정만 dispatch 레이어 책임이며, 게임 규칙 판정(자원 소모·상태 전이)은 핸들러 책임이다. `createCommandRegistry(channelPort)`가 chat:message·chat:emote 엔트리를 `createChatHandler(channelPort)` 클로저로 등록하고 debug:echo 엔트리를 유지한다. `echoHandler(command, _actor)`는 actor를 받되 무시한다(무권한 진단 핸들러).
+`dispatch`는 actor를 **해석하지 않고** 핸들러에 그대로 전달한다. 권한 판정만 dispatch 레이어 책임이며, 게임 규칙 판정(자원 소모·상태 전이)은 핸들러 책임이다. `createCommandRegistry(channelPort)`가 chat:message 엔트리를 `createChatHandler(channelPort)` 클로저로 등록하고 debug:echo 엔트리를 유지한다. `echoHandler(command, _actor)`는 actor를 받되 무시한다(무권한 진단 핸들러).
 
 ### 권한 레이어 격리 경계
 
@@ -105,15 +113,15 @@ registerWebsocket(
 )
 ```
 
-모듈 레벨 싱글턴이던 `commandRegistry`를 `registerWebsocket` 스코프로 이동해 `createCommandRegistry(channelPort)`로 조립한다(레지스트리는 stateless Map이라 이동 비용 zero). command 상태 프레임의 dispatch 호출부는 `dispatch(commandRegistry, parsed, buildActorContext(ctx), permissionPort)`다. `buildActorContext`의 연결 불변식 throw는 이 호출을 감싸는 기존 message 핸들러 방어 try/catch가 `error{internal}`로 격리한다.
+모듈 레벨 싱글턴이던 `commandRegistry`를 `registerWebsocket` 스코프로 이동해 `createCommandRegistry(channelPort)`로 조립한다(레지스트리는 stateless Map이라 이동 비용 zero). command 상태 프레임의 dispatch 호출부(`gameFrame.ts`)는 `dispatch(commandRegistry, parsed, buildActorContext(ctx), permissionPort)`다. `buildActorContext`의 연결 불변식 throw는 이 호출을 감싸는 프레임 처리의 방어 try/catch가 `error{internal}`로 격리한다.
 
 ## 제약사항
 
-- **게이트·비용 실 enforcement 없음** — 잡담 HP 차감, 레벨 20 체크, 일일 방송 한도 카운터. 캐릭터 상태(E4)·카운터 영속(E4/E5) 의존. E3는 `CHANNEL_METADATA` 선언 메타만.
-- **전파는 방 단위까지만** — 방=채널 delivery는 라이브 월드 foundation이 실 어댑터를 주입해 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 외쳐 1홉 인접 전파·전서버 방송·구독 필터는 여전히 없다 → **E7(#37)**. 현재 `broadcast`·`yell`은 명령이 수락되지만 발화자의 방에만 전달된다.
+- **전역 채널은 `chat:global` 핸들러가 게이트를 강제한 뒤 fan-out한다** (#37, D1·D2) — 잡담·환호는 `ChannelPort`를 거치지 않는다. `handlers/globalChat.ts`가 빈 본문 → 침묵(PSILNC, class < SUB_DM) → 레벨(20 미만, class < CARETAKER) → 체력 비용·목숨(class < SUB_DM) 순으로 판정하고, 통과하면 비용을 차감(`globalChatCost`, 직전 전역 발화 뒤 경과 시간 기반)해 `lastGlobalAt`을 연결 단위로 기록한 뒤 `broadcastGlobalChat`이 수신 거부 필드(`noBroadcast`·`noCheer`)가 꺼진 라이브 접속자 전원에게 가림 없는 `chat:said`를 보낸다. 일일 횟수 제한은 원본 한도 플래그를 켜는 게임 경로가 없어 판정하지 않는다(D4). 와이어는 [`protocol-commands.md`](protocol-commands.md) `chat:global`, 거부 필드는 [`character-flags.md`](character-flags.md)가 기준이다.
+- **방 채팅 전파** — 방=채널 delivery는 라이브 월드 foundation이 실 어댑터를 주입해 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 외침(`yell`)은 방 fan-out 뒤 인접 방 1홉(현재 방 제외·중복 제거, 문 상태 무시)의 점유자에게 화자 없는 `chat:yellEchoed`를 1회씩 보낸다(D6, `roomChannelPortAssembly.ts`). 방 채팅의 침묵 판정은 위 채팅 핸들러가 한다(D19). 구독 필터는 수신 거부 필드로 대신한다.
 - **실 RBAC 역할·정책 없음** — 클래스 0~12 실 판정, `*` 관리 명령 게이트, 직업 한정 스킬. → **E5(#35)**. `PermissionPort`는 항상 allow.
 - **live 캐릭터 상태 조회 없음** — actor의 `class`·`level`·`flags` 실 값. actor는 신원(accountId·characterId)만 싣고 게임 상태는 라이브 캐릭터 레지스트리 조회로 얻는 것이 확정된 형태다 — 이 optional 필드들의 충전 여부는 실제 소비처가 생기는 후속 규칙 토픽이 결정한다.
-- **자유 텍스트 필드 값 검증 보류** — `chat:emote`의 40개 별칭 allowlist 값 검증은 E7(채널 어댑터). 프로토콜은 non-empty + 길이 상한만 강제. 채널 전파 대상 필드(`text`·`emote`·`target`)에 프로토콜 계층 길이 상한(DoS floor)을 두되, 값은 E4/E7가 채널별로 더 좁힐 수 있다.
-- **broadcast fail-open 시퀀싱 제약** (load-bearing, 현재 부분 노출) — 실 방 채널 어댑터가 주입된 지금도 `PermissionPort`는 permissive이고 `CHANNEL_METADATA.broadcast.gate.minLevel = 20`은 여전히 미강제다. 다만 fan-out 범위가 발화자의 방으로 한정돼 있어 노출은 방 단위에 머문다. **전역 broadcast fan-out을 붙이는 시점(#37)에는 반드시** (a) 실 `PermissionPort`를 함께 주입하거나 (b) 기본을 fail-closed로 전환해야 한다 — 그러지 않으면 임의 인증 actor가 전서버 방송을 하게 된다.
-- **`chat:emote.target` 값 미검증** — `target`은 실재 캐릭터인지 확인되지 않은 자유 문자열이며 그대로 fan-out된다. 타인 이름을 넣어 표시상 사칭이 가능하다(권한 상승은 없음). 별칭 allowlist와 함께 채널 어댑터 토픽(#37)에서 좁힌다.
-- **나머지 소셜 자유텍스트 명령** — 그룹말·패거리말·표현(자유 이모트 `:이름이 <문장>`)·귓속말·환호. 같은 seam으로 후속 토픽. (감정표현(action)은 이번 `chat:emote`로 포함 — 이름 유사한 별개 명령.)
+- **자유 텍스트 필드 값 검증** — 40개 별칭 allowlist 값 검증은 `chat:action`(`social-chat.md`)이 해결했다(`chat:emote` 삭제, 동사는 zod enum). 나머지 채널 전파 필드(`text`·`target`)는 프로토콜 계층에서 non-empty + 길이 상한(DoS floor)만 강제하고, 값은 E4/E7가 채널별로 더 좁힐 수 있다.
+- **전역 방송 게이트는 `PermissionPort`가 아니라 핸들러가 강제한다** (load-bearing) — `PermissionPort`는 여전히 permissive이지만 전역 채널의 레벨·침묵·비용 판정은 `chat:global` 핸들러가 직접 하므로 임의 인증 actor가 게이트 없이 전서버 방송을 할 수 없다. `chat:message`에는 `broadcast`가 없다(삭제했다) — 옛 경로를 남기면 게이트 없는 우회로가 된다.
+- **감정표현 허용 목록·`target` 검증은 해결됐다** — `chat:emote`를 삭제하고 `chat:action`(동사 허용 목록, `target`은 서버가 방에서 해석할 질의)으로 바꿨다. 이벤트 대상 이름은 서버가 해석한 표시 이름만 싣는다([`social-chat.md`](social-chat.md)).
+- **나머지 소셜 자유텍스트 명령** — 자유 이모트(`:이름이 <문장>`). 같은 seam으로 후속 토픽. 그룹말과 패거리말은 이 seam이 아니라 `group:say`([`follow-group.md`](follow-group.md))와 `family:say`([`family-guild.md`](family-guild.md))로 이식했다. 표현(`pose`)·잡담·환호·이야기·대답·듣기거부는 #37이 이식했다. (감정표현(action)은 `chat:action`으로 이식했다 — 이름 유사한 별개 명령.)

@@ -811,6 +811,138 @@ describe('AsyncWriteQueue (unit)', () => {
     })
   })
 
+  /**
+   * 키별 seq floor — fence open 시점에 이미 checkout된(큐 경로에 있는) 옛 엔트리를 닫는다.
+   * floor 이하 seq는 수락 시점(대기에서 깨어난 뒤 포함)에 superseded로 끝난다.
+   */
+  describe('키별 seq floor (setFloor)', () => {
+    it('수락 대기 중인 엔트리 seq 이하로 floor를 세우면 대기 해제 시 superseded로 끝나고 write는 0건이다', async () => {
+      const adapter = vi.fn<WriteAdapter>(() => Promise.resolve())
+      const onSettled = vi.fn<OnWriteSettled>()
+      const queue = new AsyncWriteQueue({ characters: adapter }, NOOP_LOGGER, {
+        capacity: 1,
+        sleep: immediate,
+        onSettled,
+      })
+      const filler = job('characters', 'f', {})
+      const stale = job('characters', 'x', { v: 1 })
+
+      const pF = queue.enqueue(filler)
+      const pStale = queue.enqueue(stale) // capacity 1이 차 있어 수락 대기
+      expect(queue.waiterCount).toBe(1)
+      expect(queue.hasActivity('characters', 'x')).toBe(true)
+
+      queue.setFloor('characters', 'x', stale.seq)
+      await queue.drain()
+      await Promise.all([pF, pStale])
+
+      expect(adapter).not.toHaveBeenCalledWith('x', expect.anything())
+      expect(onSettled).toHaveBeenCalledWith(stale, 'superseded')
+      expect(queue.hasActivity('characters', 'x')).toBe(false)
+    })
+
+    it('활동이 0인 키에 setFloor하면 floor를 만들지 않는다(이후 낮은 seq 엔트리도 정상 수락)', async () => {
+      const adapter = vi.fn<WriteAdapter>(() => Promise.resolve())
+      const queue = new AsyncWriteQueue({ characters: adapter }, NOOP_LOGGER, { sleep: immediate })
+      const earlier = job('characters', 'x', { v: 1 })
+      expect(queue.hasActivity('characters', 'x')).toBe(false)
+
+      queue.setFloor('characters', 'x', earlier.seq + 100)
+      await queue.enqueue(earlier)
+      await queue.drain()
+
+      expect(adapter).toHaveBeenCalledWith('x', { v: 1 })
+    })
+
+    it('seq가 undefined면 floor를 만들지 않는다', async () => {
+      const adapter = vi.fn<WriteAdapter>(() => Promise.resolve())
+      const onSettled = vi.fn<OnWriteSettled>()
+      const queue = new AsyncWriteQueue({ characters: adapter }, NOOP_LOGGER, {
+        capacity: 1,
+        sleep: immediate,
+        onSettled,
+      })
+      const waiting = job('characters', 'x', { v: 1 })
+      const pF = queue.enqueue(job('characters', 'f', {}))
+      const pX = queue.enqueue(waiting)
+
+      queue.setFloor('characters', 'x', undefined)
+      await queue.drain()
+      await Promise.all([pF, pX])
+
+      expect(onSettled).toHaveBeenCalledWith(waiting, 'acked')
+    })
+
+    it('활동이 0이 되면 floor를 지운다(이후 옛 floor 이하 seq도 정상 write)', async () => {
+      const adapter = vi.fn<WriteAdapter>(() => Promise.resolve())
+      const onSettled = vi.fn<OnWriteSettled>()
+      const queue = new AsyncWriteQueue({ characters: adapter }, NOOP_LOGGER, {
+        capacity: 1,
+        sleep: immediate,
+        onSettled,
+      })
+      // floor 판정에 걸렸을 낮은 seq 엔트리를 미리 만들어 둔다.
+      const madeEarlier = job('characters', 'x', { v: 'later-write' })
+      const stale = job('characters', 'x', { v: 'stale' })
+      const pF = queue.enqueue(job('characters', 'f', {}))
+      const pStale = queue.enqueue(stale)
+      queue.setFloor('characters', 'x', stale.seq)
+      await queue.drain()
+      await Promise.all([pF, pStale])
+      expect(onSettled).toHaveBeenCalledWith(stale, 'superseded')
+      expect(queue.hasActivity('characters', 'x')).toBe(false)
+
+      await queue.enqueue(madeEarlier)
+      await queue.drain()
+
+      expect(adapter).toHaveBeenCalledWith('x', { v: 'later-write' })
+      expect(onSettled).toHaveBeenCalledWith(madeEarlier, 'acked')
+    })
+
+    it('floor보다 큰 seq 엔트리는 정상 수락돼 write된다', async () => {
+      const adapter = vi.fn<WriteAdapter>(() => Promise.resolve())
+      const onSettled = vi.fn<OnWriteSettled>()
+      const queue = new AsyncWriteQueue({ characters: adapter }, NOOP_LOGGER, {
+        capacity: 1,
+        sleep: immediate,
+        onSettled,
+      })
+      const stale = job('characters', 'x', { v: 1 })
+      const pF = queue.enqueue(job('characters', 'f', {}))
+      const pStale = queue.enqueue(stale)
+      queue.setFloor('characters', 'x', stale.seq)
+      const fresh = job('characters', 'x', { v: 2 })
+      const pFresh = queue.enqueue(fresh)
+
+      await queue.drain()
+      await Promise.all([pF, pStale, pFresh])
+
+      expect(onSettled).toHaveBeenCalledWith(stale, 'superseded')
+      expect(onSettled).toHaveBeenCalledWith(fresh, 'acked')
+      expect(adapter.mock.calls.filter(([id]) => id === 'x')).toEqual([['x', { v: 2 }]])
+    })
+
+    it('더 작은 값으로 다시 setFloor해도 기존의 큰 floor를 유지한다', async () => {
+      const adapter = vi.fn<WriteAdapter>(() => Promise.resolve())
+      const onSettled = vi.fn<OnWriteSettled>()
+      const queue = new AsyncWriteQueue({ characters: adapter }, NOOP_LOGGER, {
+        capacity: 1,
+        sleep: immediate,
+        onSettled,
+      })
+      const low = job('characters', 'x', { v: 1 })
+      const pF = queue.enqueue(job('characters', 'f', {}))
+      const pLow = queue.enqueue(low)
+
+      queue.setFloor('characters', 'x', low.seq)
+      queue.setFloor('characters', 'x', low.seq - 1)
+      await queue.drain()
+      await Promise.all([pF, pLow])
+
+      expect(onSettled).toHaveBeenCalledWith(low, 'superseded')
+    })
+  })
+
   describe('drain', () => {
     it('pending이 없으면 즉시 반환한다', async () => {
       const queue = new AsyncWriteQueue({}, NOOP_LOGGER, { sleep: immediate })

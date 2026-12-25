@@ -3,6 +3,7 @@ import {
   dropMoney,
   pickupMoney,
   giveMoney,
+  isAddableAmount,
   InvalidMoneyAmountError,
   type MoneyDescriptor,
 } from './moneyService.js'
@@ -129,6 +130,26 @@ describe('moneyService', () => {
     it('fromGold=0, toGold=0(유효 잔액)이면 amt>fromGold로 거부(잔액 자체는 통과)', () => {
       // 잔액 0은 유효(≥0)하지만 amt=10 > fromGold=0이라 잔액 초과로 거부된다.
       expect(() => giveMoney(0, 0, 10)).toThrow(/초과/)
+    })
+  })
+
+  describe('isAddableAmount', () => {
+    it('0 이상 안전한 정수끼리 합이 MAX_SAFE_INTEGER 이하면 true다', () => {
+      expect(isAddableAmount(0, 0)).toBe(true)
+      expect(isAddableAmount(100, 250)).toBe(true)
+      expect(isAddableAmount(Number.MAX_SAFE_INTEGER - 1, 1)).toBe(true)
+    })
+
+    it('합이 MAX_SAFE_INTEGER를 넘으면 false다', () => {
+      expect(isAddableAmount(Number.MAX_SAFE_INTEGER, 1)).toBe(false)
+    })
+
+    it.each(badBalances)('gold가 %s면 false다', (_label, gold) => {
+      expect(isAddableAmount(gold, 10)).toBe(false)
+    })
+
+    it.each(badBalances)('value가 %s면 false다', (_label, value) => {
+      expect(isAddableAmount(100, value)).toBe(false)
     })
   })
 })

@@ -11,6 +11,7 @@ import {
   MSUMMO,
   MNRGLD,
   MGUARD,
+  MMALES,
   OPERMT,
   OHIDDN,
   OSCENE,
@@ -18,6 +19,7 @@ import {
   OWTLES,
   OTEMPP,
   OPERM2,
+  OSPECI,
   PBLIND,
   PFEARS,
   PSILNC,
@@ -32,6 +34,13 @@ describe('F_ISSET — hex string 비트 조회', () => {
     const flags = '0112000000000000' // byte0=0x01, byte1=0x12
     expect(F_ISSET(flags, MPERMT)).toBe(true)
     expect(F_ISSET(flags, MSCAVE)).toBe(false)
+  })
+
+  it('특수 물약 flags 0000000000100000: OSPECI(bit44, mtype.h:520) 세팅', () => {
+    const flags = '0000000000100000' // byte5=0x10 → bit 40+4
+    expect(OSPECI).toBe(44)
+    expect(F_ISSET(flags, OSPECI)).toBe(true)
+    expect(F_ISSET('0000000000000000', OSPECI)).toBe(false)
   })
 
   it('object flags 0300: OPERMT(bit0)·OHIDDN(bit1) 세팅', () => {
@@ -176,6 +185,14 @@ describe('orFlags — 폭 보존 hex OR', () => {
 describe('MGUARD — 보물 경비 몬스터 비트', () => {
   it('mtype.h:418 `#define MGUARD 7` ("Guards treasure")과 같다', () => {
     expect(MGUARD).toBe(7)
+  })
+})
+
+describe('MMALES — 수컷 몬스터 비트', () => {
+  it('mtype.h:423 `#define MMALES 12`와 같고 byte1 bit4(0x10)를 읽는다', () => {
+    expect(MMALES).toBe(12)
+    expect(F_ISSET('0010000000000000', MMALES)).toBe(true)
+    expect(F_ISSET('0008000000000000', MMALES)).toBe(false)
   })
 })
 

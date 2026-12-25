@@ -267,229 +267,6 @@ describe('serverEventSchema (server→client 봉투)', () => {
     })
   })
 
-  describe('world:room', () => {
-    /** 확장 계약(7필드)의 최소 유효 페이로드 — 케이스별로 필요한 필드만 덮어쓴다. */
-    const baseRoom = {
-      type: 'world:room',
-      roomId: 0,
-      name: '',
-      longDesc: '',
-      exits: [],
-      occupants: [],
-      items: [],
-      creatures: [],
-    }
-
-    it('roomId 0 + 빈 문자열 name·longDesc + 빈 배열 3종이 있으면 통과한다', () => {
-      const parsed = serverEventSchema.safeParse(baseRoom)
-      expect(parsed.success).toBe(true)
-      if (parsed.success && parsed.data.type === 'world:room') {
-        expect(parsed.data.roomId).toBe(0)
-        expect(parsed.data.exits).toEqual([])
-        // 빈 name·longDesc는 기준 월드 데이터에 실재한다(빈 name 97방·빈 longDesc 433방) — 유효값이다.
-        expect(parsed.data.name).toBe('')
-        expect(parsed.data.longDesc).toBe('')
-      }
-    })
-
-    it('확장 필드 전량(이름·설명·출구·점유자·아이템·몬스터)이 있으면 통과한다', () => {
-      const parsed = serverEventSchema.safeParse({
-        ...baseRoom,
-        roomId: 5,
-        name: '무한의 광장',
-        longDesc: '넓은 광장이다.',
-        exits: ['북', '남'],
-        occupants: [{ characterId: 'char-1', name: '타이' }],
-        items: [{ instanceId: 'obj-1', name: '단검' }],
-        creatures: [{ instanceId: 'crt-1', name: '쥐', level: 1 }],
-      })
-      expect(parsed.success).toBe(true)
-      if (parsed.success && parsed.data.type === 'world:room') {
-        expect(parsed.data.roomId).toBe(5)
-        expect(parsed.data.name).toBe('무한의 광장')
-        expect(parsed.data.longDesc).toBe('넓은 광장이다.')
-        expect(parsed.data.exits).toEqual(['북', '남'])
-        expect(parsed.data.occupants).toEqual([{ characterId: 'char-1', name: '타이' }])
-        expect(parsed.data.items).toEqual([{ instanceId: 'obj-1', name: '단검' }])
-        expect(parsed.data.creatures).toEqual([{ instanceId: 'crt-1', name: '쥐', level: 1 }])
-      }
-    })
-
-    it('roomId가 음수이면 거부한다', () => {
-      expect(serverEventSchema.safeParse({ ...baseRoom, roomId: -1 }).success).toBe(false)
-    })
-
-    it('roomId가 정수가 아니면 거부한다 (z.int 경계)', () => {
-      expect(serverEventSchema.safeParse({ ...baseRoom, roomId: 1.5 }).success).toBe(false)
-    })
-
-    it('알 수 없는 키를 거부한다 (strict)', () => {
-      expect(serverEventSchema.safeParse({ ...baseRoom, extra: 1 }).success).toBe(false)
-    })
-
-    it('shortDesc를 거부한다 (계약에 없는 필드 — strict)', () => {
-      expect(serverEventSchema.safeParse({ ...baseRoom, shortDesc: '광장' }).success).toBe(false)
-    })
-
-    // refresh는 이동 없이 같은 방 표시만 다시 보낸 스냅샷 표지다(틱 경로) — true만 싣고, 없으면 일반 스냅샷이다.
-    it('refresh: true를 실으면 통과하고 값을 보존한다', () => {
-      const parsed = serverEventSchema.safeParse({ ...baseRoom, refresh: true })
-      expect(parsed.success).toBe(true)
-      if (parsed.success && parsed.data.type === 'world:room') {
-        expect(parsed.data.refresh).toBe(true)
-      }
-    })
-
-    it.each([false, 'true', 1])('refresh가 true가 아닌 값(%j)이면 거부한다', (refresh) => {
-      expect(serverEventSchema.safeParse({ ...baseRoom, refresh }).success).toBe(false)
-    })
-
-    // 7필드 전량이 required다 — 하나라도 빠지면 거부한다.
-    it.each(['roomId', 'name', 'longDesc', 'exits', 'occupants', 'items', 'creatures'] as const)(
-      '%s가 없으면 거부한다 (required)',
-      (key) => {
-        const { [key]: _omitted, ...without } = baseRoom
-        expect(serverEventSchema.safeParse(without).success).toBe(false)
-      },
-    )
-
-    // 표시 이름은 최소 1자다 — 빈 문자열은 "미해석 점유자" 신호라 와이어에 오르면 안 된다.
-    // 식별자(characterId·instanceId)도 빈 문자열을 거부한다.
-    it.each([
-      ['occupants[].characterId', { occupants: [{ characterId: '', name: '타이' }] }],
-      ['occupants[].name', { occupants: [{ characterId: 'char-1', name: '' }] }],
-      ['items[].instanceId', { items: [{ instanceId: '', name: '단검' }] }],
-      ['creatures[].instanceId', { creatures: [{ instanceId: '', name: '쥐', level: 1 }] }],
-    ])('%s가 빈 문자열이면 거부한다', (_label, patch) => {
-      expect(serverEventSchema.safeParse({ ...baseRoom, ...patch }).success).toBe(false)
-    })
-
-    // 표시 이름 최소길이는 occupants에만 요구한다 — 빈 이름이 "미해석 점유자" 신호로 쓰여
-    // projectRoomView가 그 항목을 목록에서 빼기 때문이다. 아이템·몬스터엔 그 신호가 없다.
-    it('items[].name·creatures[].name은 빈 문자열도 허용한다 (미해석 신호가 없는 필드)', () => {
-      expect(
-        serverEventSchema.safeParse({
-          ...baseRoom,
-          items: [{ instanceId: 'obj-1', name: '' }],
-          creatures: [{ instanceId: 'crt-1', name: '', level: 0 }],
-        }).success,
-      ).toBe(true)
-    })
-
-    it('creatures[].level이 음수이거나 정수가 아니면 거부한다', () => {
-      expect(
-        serverEventSchema.safeParse({
-          ...baseRoom,
-          creatures: [{ instanceId: 'crt-1', name: '쥐', level: -1 }],
-        }).success,
-      ).toBe(false)
-      expect(
-        serverEventSchema.safeParse({
-          ...baseRoom,
-          creatures: [{ instanceId: 'crt-1', name: '쥐', level: 1.5 }],
-        }).success,
-      ).toBe(false)
-    })
-
-    it('중첩 객체의 알 수 없는 키를 거부한다 (strict)', () => {
-      expect(
-        serverEventSchema.safeParse({
-          ...baseRoom,
-          items: [{ instanceId: 'obj-1', name: '단검', extra: 1 }],
-        }).success,
-      ).toBe(false)
-    })
-
-    it('exits는 문자열 배열이다 — 문 상태 객체를 거부한다 (OQ3)', () => {
-      expect(
-        serverEventSchema.safeParse({ ...baseRoom, exits: [{ name: '북', locked: true }] }).success,
-      ).toBe(false)
-    })
-  })
-
-  describe('world:presence', () => {
-    /** 최소 유효 페이로드 — 케이스별로 필요한 필드만 덮어쓴다. */
-    const basePresence = {
-      type: 'world:presence',
-      roomId: 0,
-      subject: { kind: 'player', characterId: 'char-1', name: '타이' },
-      change: { change: 'entered', announce: true },
-    }
-
-    it('moved-out은 roomId·subject·direction을 그대로 싣고 통과한다', () => {
-      const parsed = serverEventSchema.parse({
-        ...basePresence,
-        roomId: 5,
-        change: { change: 'moved-out', direction: '북', announce: true },
-      })
-      expect(parsed).toEqual({
-        type: 'world:presence',
-        roomId: 5,
-        subject: { kind: 'player', characterId: 'char-1', name: '타이' },
-        change: { change: 'moved-out', direction: '북', announce: true },
-      })
-    })
-
-    it.each([
-      ['moved-in (direction 없음)', { change: 'moved-in', announce: false }],
-      ['entered announce true', { change: 'entered', announce: true }],
-      ['entered announce false', { change: 'entered', announce: false }],
-      ['exited announce false', { change: 'exited', announce: false }],
-    ])('%s는 통과한다', (_label, change) => {
-      expect(serverEventSchema.parse({ ...basePresence, change })).toEqual({
-        ...basePresence,
-        change,
-      })
-    })
-
-    // change 판별 유니온이 조합 규칙을 파싱 단계에서 강제한다 — refine 없이 거부되어야 한다.
-    it.each([
-      ['direction 없는 moved-out', { change: 'moved-out', announce: true }],
-      ['빈 문자열 direction의 moved-out', { change: 'moved-out', direction: '', announce: true }],
-      ['direction이 붙은 moved-in', { change: 'moved-in', direction: '북', announce: true }],
-      ['direction이 붙은 entered', { change: 'entered', direction: '북', announce: true }],
-      ['direction이 붙은 exited', { change: 'exited', direction: '북', announce: false }],
-      ['announce: true인 exited', { change: 'exited', announce: true }],
-      ['알 수 없는 change', { change: 'teleported', announce: true }],
-      ['announce 없는 entered', { change: 'entered' }],
-      ['change 내부의 알 수 없는 필드', { change: 'entered', announce: true, extra: 1 }],
-      [
-        'moved-out 내부의 알 수 없는 필드',
-        { change: 'moved-out', direction: '북', announce: true, extra: 1 },
-      ],
-      ['boolean이 아닌 announce', { change: 'entered', announce: 'yes' }],
-      ['string이 아닌 direction', { change: 'moved-out', direction: 1, announce: true }],
-    ])('%s를 거부한다', (_label, change) => {
-      expect(serverEventSchema.safeParse({ ...basePresence, change }).success).toBe(false)
-    })
-
-    it.each([
-      ['subject.kind가 creature', { kind: 'creature', characterId: 'char-1', name: '타이' }],
-      ['subject.kind 누락', { characterId: 'char-1', name: '타이' }],
-      ['빈 characterId', { kind: 'player', characterId: '', name: '타이' }],
-      ['빈 name', { kind: 'player', characterId: 'char-1', name: '' }],
-      [
-        'subject의 알 수 없는 필드',
-        { kind: 'player', characterId: 'char-1', name: '타이', extra: 1 },
-      ],
-    ])('%s를 거부한다', (_label, subject) => {
-      expect(serverEventSchema.safeParse({ ...basePresence, subject }).success).toBe(false)
-    })
-
-    it.each([-1, 1.5])('roomId %s를 거부한다 (음수·비정수)', (roomId) => {
-      expect(serverEventSchema.safeParse({ ...basePresence, roomId }).success).toBe(false)
-    })
-
-    it('최상위의 알 수 없는 키를 거부한다 (strict)', () => {
-      expect(serverEventSchema.safeParse({ ...basePresence, extra: 1 }).success).toBe(false)
-    })
-
-    it.each(['roomId', 'subject', 'change'] as const)('%s가 없으면 거부한다 (required)', (key) => {
-      const { [key]: _omitted, ...without } = basePresence
-      expect(serverEventSchema.safeParse(without).success).toBe(false)
-    })
-  })
-
   describe('chat:said', () => {
     it('모든 필드가 있으면 통과한다', () => {
       const parsed = serverEventSchema.safeParse({
@@ -513,7 +290,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
     it('target 없이도 통과한다', () => {
       const parsed = serverEventSchema.safeParse({
         type: 'chat:said',
-        channel: 'emote',
+        channel: 'pose',
         speakerCharacterId: 'char-1',
         speakerName: '가람',
         text: '웃는다',
@@ -778,6 +555,177 @@ describe('serverEventSchema (server→client 봉투)', () => {
         const wireAccepts = serverEventSchema.safeParse({ ...validStudied, spells }).success
         expect(wireAccepts).toBe(spellsField.safeParse(spells).success)
       }
+    })
+  })
+
+  /**
+   * 전수 결과 이벤트 세 종 — 수신자(시전자·대상·관찰자)마다 하나씩이다. 셋 다 상태 이벤트라
+   * correlationId를 싣지 않는다(progress:studied 선례). 거부 케이스는 형식이 같아 표로 묶는다.
+   */
+  describe('progress:taught', () => {
+    const validTaught = {
+      type: 'progress:taught',
+      targetName: '홍길동',
+      spellNo: 7,
+      spellName: '화염구',
+    }
+
+    it('전 필드가 채워지면 통과한다', () => {
+      const parsed = serverEventSchema.safeParse(validTaught)
+      expect(parsed.success).toBe(true)
+      if (parsed.success && parsed.data.type === 'progress:taught') {
+        expect(parsed.data.targetName).toBe('홍길동')
+        expect(parsed.data.spellNo).toBe(7)
+        expect(parsed.data.spellName).toBe('화염구')
+      }
+    })
+
+    it('spellNo 경계값(0·127)은 통과한다', () => {
+      expect(serverEventSchema.safeParse({ ...validTaught, spellNo: 0 }).success).toBe(true)
+      expect(serverEventSchema.safeParse({ ...validTaught, spellNo: 127 }).success).toBe(true)
+    })
+
+    it.each([
+      ['targetName 빈 문자열', { targetName: '' }],
+      ['spellName 빈 문자열', { spellName: '' }],
+      ['spellNo -1', { spellNo: -1 }],
+      ['spellNo 128', { spellNo: 128 }],
+      ['spellNo 1.5(비정수)', { spellNo: 1.5 }],
+      ['correlationId 동승', { correlationId: 'c1' }],
+      ['알 수 없는 키', { extra: true }],
+    ])('%s이면 거부한다', (_label, patch) => {
+      expect(serverEventSchema.safeParse({ ...validTaught, ...patch }).success).toBe(false)
+    })
+
+    it.each(['targetName', 'spellNo', 'spellName'] as const)('%s가 빠지면 거부한다', (key) => {
+      const { [key]: _omitted, ...rest } = validTaught
+      expect(serverEventSchema.safeParse(rest).success).toBe(false)
+    })
+  })
+
+  describe('progress:learned', () => {
+    const validLearned = {
+      type: 'progress:learned',
+      teacherName: '임꺽정',
+      spellNo: 7,
+      spellName: '화염구',
+      // characterSchema.spells와 동일한 형태 — 전수 후 대상의 주문 지식 비트마스크 전체.
+      spells: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    }
+
+    /** 첫 원소만 갈아끼운 길이 16 비트마스크 — 원소 값 범위 케이스의 입력. */
+    const withFirstSpellByte = (value: number): number[] => [
+      value,
+      ...new Array<number>(15).fill(0),
+    ]
+
+    it('전 필드가 채워지면 통과한다', () => {
+      const parsed = serverEventSchema.safeParse(validLearned)
+      expect(parsed.success).toBe(true)
+      if (parsed.success && parsed.data.type === 'progress:learned') {
+        expect(parsed.data.teacherName).toBe('임꺽정')
+        expect(parsed.data.spellNo).toBe(7)
+        expect(parsed.data.spellName).toBe('화염구')
+        expect(parsed.data.spells).toHaveLength(16)
+      }
+    })
+
+    it('teacherName null(시전자가 대상에게 투명)은 통과한다', () => {
+      expect(serverEventSchema.safeParse({ ...validLearned, teacherName: null }).success).toBe(true)
+    })
+
+    it('경계값은 통과한다 (spellNo 0·127, spells 원소 0·255)', () => {
+      const boundaries = [
+        { spellNo: 0 },
+        { spellNo: 127 },
+        { spells: withFirstSpellByte(0) },
+        { spells: withFirstSpellByte(255) },
+      ]
+      for (const patch of boundaries) {
+        expect(serverEventSchema.safeParse({ ...validLearned, ...patch }).success).toBe(true)
+      }
+    })
+
+    it.each([
+      ['teacherName 빈 문자열', { teacherName: '' }],
+      ['spellName 빈 문자열', { spellName: '' }],
+      ['spellNo -1', { spellNo: -1 }],
+      ['spellNo 128', { spellNo: 128 }],
+      ['spells 길이 15', { spells: new Array<number>(15).fill(0) }],
+      ['spells 길이 17', { spells: new Array<number>(17).fill(0) }],
+      ['spells 원소 -1', { spells: withFirstSpellByte(-1) }],
+      ['spells 원소 256', { spells: withFirstSpellByte(256) }],
+      ['spells 원소 1.5(비정수)', { spells: withFirstSpellByte(1.5) }],
+      ['correlationId 동승', { correlationId: 'c1' }],
+      ['알 수 없는 키', { extra: true }],
+    ])('%s이면 거부한다', (_label, patch) => {
+      expect(serverEventSchema.safeParse({ ...validLearned, ...patch }).success).toBe(false)
+    })
+
+    it.each(['teacherName', 'spellNo', 'spellName', 'spells'] as const)(
+      '%s가 빠지면 거부한다',
+      (key) => {
+        const { [key]: _omitted, ...rest } = validLearned
+        expect(serverEventSchema.safeParse(rest).success).toBe(false)
+      },
+    )
+
+    /**
+     * 영속 스키마와의 형태 드리프트 차단 — progress:studied의 spells 테스트와 같은 관용구다.
+     * 와이어 spells는 characterSchema.spells를 파생하지 않고 따로 선언하므로 이 테스트만이 형태
+     * 일치를 강제한다. 같은 입력 집합을 양쪽에 통과시켜 accept/reject가 일치하는지 본다.
+     */
+    it('spells 형태가 characterSchema.spells와 일치한다 (드리프트 차단)', () => {
+      const spellsField = characterSchema.shape.spells
+      const cases: readonly number[][] = [
+        new Array<number>(15).fill(0),
+        new Array<number>(16).fill(0),
+        new Array<number>(17).fill(0),
+        withFirstSpellByte(255),
+        withFirstSpellByte(256),
+        withFirstSpellByte(-1),
+      ]
+
+      for (const spells of cases) {
+        const wireAccepts = serverEventSchema.safeParse({ ...validLearned, spells }).success
+        expect(wireAccepts).toBe(spellsField.safeParse(spells).success)
+      }
+    })
+  })
+
+  describe('progress:teachObserved', () => {
+    const validObserved = {
+      type: 'progress:teachObserved',
+      teacherName: '임꺽정',
+      targetName: '홍길동',
+      spellName: '화염구',
+    }
+
+    it('전 필드가 채워지면 통과한다', () => {
+      const parsed = serverEventSchema.safeParse(validObserved)
+      expect(parsed.success).toBe(true)
+      if (parsed.success && parsed.data.type === 'progress:teachObserved') {
+        expect(parsed.data.teacherName).toBe('임꺽정')
+        expect(parsed.data.targetName).toBe('홍길동')
+        expect(parsed.data.spellName).toBe('화염구')
+      }
+    })
+
+    it.each([
+      ['teacherName 빈 문자열', { teacherName: '' }],
+      ['targetName 빈 문자열', { targetName: '' }],
+      ['spellName 빈 문자열', { spellName: '' }],
+      // 관찰자에게는 주문 번호를 싣지 않는다 — strict가 막는다.
+      ['spellNo 동승', { spellNo: 7 }],
+      ['correlationId 동승', { correlationId: 'c1' }],
+      ['알 수 없는 키', { extra: true }],
+    ])('%s이면 거부한다', (_label, patch) => {
+      expect(serverEventSchema.safeParse({ ...validObserved, ...patch }).success).toBe(false)
+    })
+
+    it.each(['teacherName', 'targetName', 'spellName'] as const)('%s가 빠지면 거부한다', (key) => {
+      const { [key]: _omitted, ...rest } = validObserved
+      expect(serverEventSchema.safeParse(rest).success).toBe(false)
     })
   })
 

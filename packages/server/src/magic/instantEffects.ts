@@ -44,8 +44,8 @@ import type { SpellDispatch } from './dispatch.js'
  * (2*L4 + mrand 1굴림)를 뺀다. 미지정은 true로 읽어 몬스터 자기치유(crtSpell.ts)의 동작이 바뀌지 않는다.
  *
  * ## 좁힌 회복 컨텍스트 (P6)
- * 회복식(vigor·mend·restore·room_vigor)이 읽는 컨텍스트는 `rng`와 `room.flags`(RPMEXT 판정)뿐이다. 그래서
- * 요청의 ctx를 `HealContext = Pick<CastContext, 'rng' | 'room'>`으로 좁힌다. 플레이어 시전 소비처는
+ * 회복식(vigor·mend·restore·room_vigor)이 읽는 컨텍스트는 `rng`·`room.flags`(RPMEXT 판정)·`delivery`(경로
+ * 분기)뿐이다. 그래서 요청의 ctx를 `HealContext = Pick<CastContext, 'rng' | 'room' | 'delivery'>`로 좁힌다. 플레이어 시전 소비처는
  * `now`·사망 콜백·ledger를 공급하지 않아도 되고, 전체 CastContext를 가진 몬스터 소비처는 그대로 대입된다.
  */
 
@@ -65,7 +65,7 @@ export type HealOutcome =
  *   - 'heal': HealOutcome(회복량·완치·마나회복).
  *   - 'seam': #106/#86 보류 즉발의 의도 라벨(teleport/recall/…/remove_curse).
  */
-export type InstantOutcome =
+type InstantOutcome =
   | { readonly kind: 'heal'; readonly heal: HealOutcome }
   | { readonly kind: 'seam'; readonly effect: SeamEffect }
 
@@ -74,7 +74,7 @@ export type InstantOutcome =
  * string이 아닌 리터럴로 좁힌다. 값은 각 오라클 함수명(teleport/recall/summon/enchant/object_send/track/
  * locate_player/remove_curse)을 그대로 쓴다.
  */
-export type SeamEffect =
+type SeamEffect =
   | 'teleport'
   | 'recall'
   | 'summon'
@@ -84,8 +84,11 @@ export type SeamEffect =
   | 'locate_player'
   | 'remove_curse'
 
-/** HealContext — 회복식이 읽는 실행 컨텍스트(P6). rng는 굴림, room은 RPMEXT 판정(room.flags)에 쓴다. */
-export type HealContext = Pick<CastContext, 'rng' | 'room'>
+/**
+ * HealContext — 회복식이 읽는 실행 컨텍스트(P6). rng는 굴림, room은 RPMEXT 판정(room.flags)에 쓴다.
+ * delivery는 회복·원기회복의 경로 분기(비CAST는 주사위만, magic2.c:63-80·:505-522)를 가른다.
+ */
+export type HealContext = Pick<CastContext, 'rng' | 'room' | 'delivery'>
 
 /**
  * InstantEffectRequest — report effect 요청. 회복량은 caster·pietyBonus 파생이고 target hp를 읽지 않는다.
@@ -122,13 +125,15 @@ function l4Of(level: number): number {
  *        + (CLERIC ? L4 + mrand(1, 1+L4/2) : 0)
  *        + (PALADIN ? L4/2 + mrand(1, 1+L4/4) : 0)
  *        + mrand(1,6);
- *   RPMEXT 방이면 += mrand(1,3); 최종 MAX(1, heal).
+ *   RPMEXT 방이면 += mrand(1,3); 최종 MAX(1, heal). 이 식은 CAST 전용이고 비CAST는 MAX(1, mrand(1,6))이다.
  * 클래스 굴림은 CLERIC/PALADIN일 때만 소비된다(비-클래스는 base 1굴림). C의 `+` 피연산자 평가순서는
  * unspecified이나 각 항이 독립 additive draw라 합·roll count/range만 계약이다(순서 무관 — 재배열해도 동값).
  */
 function vigorHeal(req: InstantEffectRequest): number {
   const { caster, pietyBonus, ctx } = req
   const rng = ctx.rng
+  // 비CAST(두루마리·물약·막대)는 `heal = mrand(1,6)` 뒤 MAX(1)뿐이다 — 보너스·RPMEXT 없음(magic2.c:77-81·137-141).
+  if (ctx.delivery !== 'cast') return Math.max(1, rng(1, 6))
   const l4 = l4Of(caster.level)
   let heal = Math.max(caster.intBonus, pietyBonus)
   if (caster.class === CLERIC) heal += l4 + rng(1, 1 + Math.trunc(l4 / 2))
@@ -146,12 +151,15 @@ function vigorHeal(req: InstantEffectRequest): number {
  *        + dice(2,6,0);
  *   RPMEXT 방이면 += mrand(1,6)+1; 최종 MAX(1, heal). C의 `+` 피연산자 평가순서는 unspecified이나 각
  *   항이 독립 additive draw라 합·roll count/range만 계약이다(순서 무관).
+ * 위 식은 CAST 전용이고 비CAST는 MAX(1, dice(2,6,0))이다(magic2.c:519-522·580-583).
  * 위 식은 자기 시전 분기다. 타인 시전 분기(magic2.c:567-573)에는 `class>=INVINCIBLE`이 빠지고 CLERIC만
  * 남는다(D12). selfCast가 false일 때만 INVINCIBLE 항과 그 굴림을 뺀다.
  */
 function mendHeal(req: InstantEffectRequest): number {
   const { caster, pietyBonus, ctx } = req
   const rng = ctx.rng
+  // 비CAST는 `heal = dice(2,6,0)` 뒤 MAX(1)뿐이다 — 보너스·RPMEXT 없음(magic2.c:519-522·580-583).
+  if (ctx.delivery !== 'cast') return Math.max(1, dice(2, 6, 0, rng))
   const l4 = l4Of(caster.level)
   const appliesInvincibleBonus = req.selfCast !== false && caster.class >= INVINCIBLE
   let heal = Math.max(caster.intBonus, pietyBonus)

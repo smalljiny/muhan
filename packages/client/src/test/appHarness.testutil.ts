@@ -2,11 +2,20 @@
 // App.test.tsx와 App.panels.test.tsx가 공유한다(커버리지 대상에서 제외되는 *.testutil.ts).
 // WsClient 단위 테스트용 FakeSocket(wsHarness.testutil.ts)과 달리, App에 socketFactory로 주입하고
 // 상태 변경을 React act로 감싸 렌더까지 흘려보낸다.
-import { act } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import { PROTOCOL_VERSION } from 'shared'
-import { vi } from 'vitest'
+import { beforeEach, vi, type Mock } from 'vitest'
 
+import { saveFirstStepsDismissed } from '../components/firstStepsStorage'
+import { FIRST_TIME_TIPS_SEEN } from '../components/firstTimeTipsStorage'
 import type { SocketLike } from '../transport/wsClient'
+
+// 안내가 로그의 줄 수와 버튼을 바꾸지 않게, 이 파일을 쓰는 테스트는 처음 들어온 사람의 안내를 닫고 처음 생긴 일의 안내를
+// 모두 본 상태로 시작한다.
+beforeEach(() => {
+  saveFirstStepsDismissed(localStorage)
+  localStorage.setItem(FIRST_TIME_TIPS_SEEN.name, FIRST_TIME_TIPS_SEEN.value)
+})
 
 export function makeFakeSocket(): SocketLike {
   return {
@@ -51,4 +60,26 @@ export function driveToResumed(socket: SocketLike): void {
   act(() => socket.onopen?.(new Event('open')))
   emit(socket, { type: 'system:hello', protocolVersion: PROTOCOL_VERSION })
   emit(socket, { type: 'session:resumed', characterId: 'c1' })
+}
+
+// 송신 기록에서 type이 같은 프레임만 파싱해 돌려준다(App 소지품 버튼 테스트 공용).
+export function sentFramesOfType(send: Mock<(data: string) => void>, type: string): unknown[] {
+  return send.mock.calls
+    .map((call) => JSON.parse(String(call[0])) as { type?: unknown })
+    .filter((frame) => frame.type === type)
+}
+
+// 소지품 패널의 소지품 목록 — 같은 이름 '소지품'인 추천 버튼·구역 제목과 구분되게 region 역할로 한정한다.
+export function carriedList(): HTMLElement {
+  const region = screen.getByRole('region', { name: '소지품' })
+  return within(region).getByRole('list', { name: '소지품' })
+}
+
+// 소지품 목록에서 이름을 포함한 첫 행.
+export function carriedRow(name: string): HTMLElement {
+  const row = within(carriedList())
+    .getAllByRole('listitem')
+    .find((li) => li.textContent?.includes(name) === true)
+  if (row === undefined) throw new Error(`소지품 행이 없다: ${name}`)
+  return row
 }

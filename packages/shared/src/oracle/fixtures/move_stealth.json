@@ -1,0 +1,311 @@
+{
+  "fn": "move_stealth",
+  "oracle": {
+    "method": "manual",
+    "source": "command2.c:467-492",
+    "generatedAt": "2026-12-09T00:00:00.000Z",
+    "seed": null
+  },
+  "cases": [
+    {
+      "input": {
+        "class": 8,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "hidden": true,
+        "n": 23
+      },
+      "expected": "kept",
+      "note": "class 8: n==chance(23) → kept(경계)"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "hidden": true,
+        "n": 24
+      },
+      "expected": "lost-roll",
+      "note": "class 8: n==chance+1 → lost-roll"
+    },
+    {
+      "input": {
+        "class": 1,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "hidden": true,
+        "n": 23
+      },
+      "expected": "kept",
+      "note": "class 1: n==chance(23) → kept(경계)"
+    },
+    {
+      "input": {
+        "class": 1,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "hidden": true,
+        "n": 24
+      },
+      "expected": "lost-roll",
+      "note": "class 1: n==chance+1 → lost-roll"
+    },
+    {
+      "input": {
+        "class": 10,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "hidden": true,
+        "n": 23
+      },
+      "expected": "kept",
+      "note": "class 10: n==chance(23) → kept(경계)"
+    },
+    {
+      "input": {
+        "class": 10,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "hidden": true,
+        "n": 24
+      },
+      "expected": "lost-roll",
+      "note": "class 10: n==chance+1 → lost-roll"
+    },
+    {
+      "input": {
+        "class": 11,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "hidden": true,
+        "n": 23
+      },
+      "expected": "kept",
+      "note": "class 11: n==chance(23) → kept(경계)"
+    },
+    {
+      "input": {
+        "class": 11,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "hidden": true,
+        "n": 24
+      },
+      "expected": "lost-roll",
+      "note": "class 11: n==chance+1 → lost-roll"
+    },
+    {
+      "input": {
+        "class": 12,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "hidden": true,
+        "n": 23
+      },
+      "expected": "kept",
+      "note": "class 12: n==chance(23) → kept(경계)"
+    },
+    {
+      "input": {
+        "class": 12,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "hidden": true,
+        "n": 24
+      },
+      "expected": "lost-roll",
+      "note": "class 12: n==chance+1 → lost-roll"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 6,
+        "dexBonus": 0,
+        "blind": false,
+        "hidden": true,
+        "n": 17
+      },
+      "expected": "kept",
+      "note": "THIEF L6 B0 정수 나눗셈: n=17 kept(경계)"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 6,
+        "dexBonus": 0,
+        "blind": false,
+        "hidden": true,
+        "n": 18
+      },
+      "expected": "lost-roll",
+      "note": "THIEF L6 B0 정수 나눗셈: n=18 lost-roll"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 1,
+        "dexBonus": 0,
+        "blind": true,
+        "hidden": true,
+        "n": 11
+      },
+      "expected": "kept",
+      "note": "실명 THIEF L1 B0 chance 11 유지: n=11 kept"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 1,
+        "dexBonus": 0,
+        "blind": true,
+        "hidden": true,
+        "n": 12
+      },
+      "expected": "lost-roll",
+      "note": "실명 THIEF L1 B0 chance 11 유지: n=12 lost-roll"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 1,
+        "dexBonus": -4,
+        "blind": false,
+        "hidden": true,
+        "n": 1
+      },
+      "expected": "lost-roll",
+      "note": "THIEF L1 B-4 chance -1: n=1 lost-roll"
+    },
+    {
+      "input": {
+        "class": 9,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "hidden": true,
+        "n": 1
+      },
+      "expected": "lost-ineligible",
+      "note": "class 9: 자격 밖 → lost-ineligible"
+    },
+    {
+      "input": {
+        "class": 7,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "hidden": true,
+        "n": 1
+      },
+      "expected": "lost-ineligible",
+      "note": "class 7: 자격 밖 → lost-ineligible"
+    },
+    {
+      "input": {
+        "class": 4,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "hidden": true,
+        "n": 1
+      },
+      "expected": "lost-ineligible",
+      "note": "class 4: 자격 밖 → lost-ineligible"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 100,
+        "dexBonus": 7,
+        "blind": false,
+        "hidden": true,
+        "n": 85
+      },
+      "expected": "kept",
+      "note": "THIEF 176 → 상한 85: n=85 kept"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 100,
+        "dexBonus": 7,
+        "blind": false,
+        "hidden": true,
+        "n": 86
+      },
+      "expected": "lost-roll",
+      "note": "THIEF 상한 85: n=86 lost-roll"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 100,
+        "dexBonus": 7,
+        "blind": true,
+        "hidden": true,
+        "n": 20
+      },
+      "expected": "kept",
+      "note": "실명 THIEF 85 → 20: n=20 kept"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 100,
+        "dexBonus": 7,
+        "blind": true,
+        "hidden": true,
+        "n": 21
+      },
+      "expected": "lost-roll",
+      "note": "실명 THIEF 20: n=21 lost-roll"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "hidden": false,
+        "n": 1
+      },
+      "expected": "not-hidden",
+      "note": "class 8: 비은신 → not-hidden"
+    },
+    {
+      "input": {
+        "class": 7,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "hidden": false,
+        "n": 1
+      },
+      "expected": "not-hidden",
+      "note": "class 7: 비은신 → not-hidden"
+    },
+    {
+      "input": {
+        "class": 4,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "hidden": false,
+        "n": 1
+      },
+      "expected": "not-hidden",
+      "note": "class 4: 비은신 → not-hidden"
+    }
+  ]
+}

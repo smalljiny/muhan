@@ -1,0 +1,83 @@
+/* 양옆 패널의 구역과 목록 행. */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.title {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  font-weight: 400;
+}
+
+.empty {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: stretch;
+  min-height: 38px;
+  border: 1px solid var(--color-divider);
+  background: var(--color-item);
+}
+
+.plainRow {
+  display: flex;
+  align-items: stretch;
+}
+
+.name {
+  flex: 1;
+  align-self: center;
+  min-width: 0;
+  padding: 4px 10px;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+.plainRow .name {
+  padding-left: 0;
+}
+
+.note {
+  flex: none;
+  align-self: center;
+  padding-right: 10px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.monster {
+  color: var(--color-monster);
+}
+
+.person {
+  color: var(--color-chat-text);
+}
+
+.action {
+  flex: none;
+  padding: 0 10px;
+  border-width: 0 0 0 1px;
+  border-color: var(--color-divider);
+}
+
+.plainRow .action {
+  border-width: 1px;
+}
+
+/* 붙어 있는 옆 버튼이 바깥선을 가리지 않게 안쪽에 그린다. */
+.action:focus-visible {
+  outline-offset: -2px;
+}

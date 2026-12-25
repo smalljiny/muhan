@@ -1,9 +1,12 @@
 import { describe, it, expect, vi } from 'vitest'
 import {
+  emptySpellStore,
   isKnown,
   resolveHpMax,
   resolveMpMax,
   serverEventSchema,
+  setKnown,
+  SPELL_NO,
   type Character,
   type ClientCommand,
   type ObjectInstance,
@@ -23,6 +26,9 @@ import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import type { MarkObjectDeleted } from '../../save/markObjectDeleted.js'
 import type { ActorContext } from '../actorContext.js'
 import { createStudyHandler, type StudyHandlerDeps } from './study.js'
+import { createStealthRelease, type ReleaseStealth } from '../stealthRelease.js'
+import type { BroadcastVisibility } from '../presenceBroadcaster.js'
+import { makeRoom } from '../../world/roomFixtures.testutil.js'
 import { dispatch, createCommandRegistry, normalizeHandlerEvents } from '../router.js'
 import type { ChannelPort } from '../channelPort.js'
 import type { PermissionPort } from '../permissionPort.js'
@@ -106,13 +112,33 @@ function makeDeps(options: {
   const markCharacterDirty = vi.fn<MarkCharacterDirty>()
   const markObjectDeleted = vi.fn<MarkObjectDeleted>()
   const now = vi.fn(() => NOW)
+  // 실 해제 헬퍼를 같은 레지스트리·마킹으로 조립해 spy로 감싼다(#247). 헬퍼는 시계를 읽지 않아 `now` 1회
+  // 합성 단언(T7.2)과 섞이지 않는다.
+  const broadcastVisibility = vi.fn<BroadcastVisibility>()
+  const releaseStealth = vi.fn<ReleaseStealth>(
+    createStealthRelease({
+      liveRegistry: registry,
+      markCharacterDirty,
+      resolveRoom: () => makeRoom({ roomId: 1 }),
+      presence: { broadcastVisibility },
+    }),
+  )
   const deps: StudyHandlerDeps = {
     liveRegistry: registry,
     now,
     markCharacterDirty,
     markObjectDeleted,
+    releaseStealth,
   }
-  return { deps, registry, markCharacterDirty, markObjectDeleted, now }
+  return {
+    deps,
+    registry,
+    markCharacterDirty,
+    markObjectDeleted,
+    now,
+    releaseStealth,
+    broadcastVisibility,
+  }
 }
 
 /** 성공 경로 표준 하네스 — 인벤에 비법서 1권. */
@@ -121,8 +147,8 @@ function makeSuccessDeps() {
 }
 
 /**
- * 핸들러 반환을 항상 배열로 정규화한다 — 성공 경로는 2개(`[progress:studied, character:stats]`),
- * 거부 경로는 1개다.
+ * 핸들러 반환을 항상 배열로 정규화한다 — 성공 경로는 3개(`[progress:studied, character:spells,
+ * character:stats]`), 거부 경로는 1개다.
  *
  * 프로덕션 `dispatch`가 쓰는 것과 **같은** 정규화 함수를 쓴다(train.test.ts 선례). 배열 판별을 손으로
  * 다시 적으면 라우터가 규칙을 바꿔도 이 테스트가 계속 통과한다.
@@ -133,12 +159,12 @@ function run(deps: StudyHandlerDeps, command: ClientCommand): readonly ServerEve
 
 describe('createStudyHandler', () => {
   describe('성공 경로', () => {
-    it('progress:studied·character:stats 2개를 순서대로 내고 spells 비트를 세팅한다', () => {
+    it('progress:studied·character:spells·character:stats 3개를 순서대로 내고 spells 비트를 세팅한다', () => {
       const { deps } = makeSuccessDeps()
 
       const events = run(deps, { type: 'progress:study', target: '비법' })
 
-      expect(events).toHaveLength(2)
+      expect(events).toHaveLength(3)
       expect(events[0]).toMatchObject({
         type: 'progress:studied',
         spellNo: BOOK_SPELL_NO,
@@ -146,9 +172,27 @@ describe('createStudyHandler', () => {
         consumedObjectId: 'book-1',
       })
       const studied = events[0]
-      const spells = studied !== undefined && 'spells' in studied ? studied.spells : []
+      const spells = studied?.type === 'progress:studied' ? studied.spells : []
       expect(isKnown(spells, BOOK_SPELL_NO)).toBe(true)
-      expect(events[1]).toMatchObject({ type: 'character:stats' })
+      expect(events[1]).toMatchObject({
+        type: 'character:spells',
+        spells: [expect.objectContaining({ name: '회복' })],
+      })
+      expect(events[2]).toMatchObject({ type: 'character:stats' })
+    })
+
+    it('character:spells는 전에 배운 주문과 방금 배운 주문을 함께 싣는다', () => {
+      const { deps } = makeDeps({
+        character: makeChar({ spells: setKnown(emptySpellStore(), SPELL_NO.SBLESS) }),
+        inventory: [makeInstance()],
+      })
+
+      const events = run(deps, { type: 'progress:study', target: '비법서' })
+
+      const names = events.flatMap((event) =>
+        event.type === 'character:spells' ? event.spells.map(({ name }) => name) : [],
+      )
+      expect(names).toEqual(['회복', '성현진'])
     })
 
     it('발생한 이벤트가 전부 와이어 계약(serverEventSchema)을 통과한다', () => {
@@ -156,7 +200,7 @@ describe('createStudyHandler', () => {
 
       const events = run(deps, { type: 'progress:study', target: '비법서' })
 
-      expect(events).toHaveLength(2) // 빈 배열을 순회하며 통과하는 공허한 단언 방지.
+      expect(events).toHaveLength(3) // 빈 배열을 순회하며 통과하는 공허한 단언 방지.
       for (const event of events) {
         expect(serverEventSchema.safeParse(event).success).toBe(true)
       }
@@ -181,7 +225,7 @@ describe('createStudyHandler', () => {
 
       const after = registry.get('char-1')?.character
       expect(after).toBeDefined()
-      expect(events[1]).toMatchObject({
+      expect(events[2]).toMatchObject({
         type: 'character:stats',
         hpCurrent: after?.hpCurrent,
         mpCurrent: after?.mpCurrent,
@@ -198,7 +242,7 @@ describe('createStudyHandler', () => {
 
       // 최대치는 문서에 없고 class·level에서 파생한다(compute-on-read) — 핸들러가 산술을 재구현하면
       // 이 단언이 깨진다.
-      expect(events[1]).toMatchObject({
+      expect(events[2]).toMatchObject({
         type: 'character:stats',
         hpMax: resolveHpMax(character),
         mpMax: resolveMpMax(character),
@@ -318,8 +362,7 @@ describe('createStudyHandler', () => {
         target: '비법서',
       },
       {
-        // 값 범위 divergence(#123) 때문에 라이브 데이터에서는 동작하지 않지만, 스키마상 alignment는
-        // 무제한 int라 게이트 자체는 여기서 정확히 재현된다.
+        // OEVILO 비법서는 성향 > 100이면 거부된다(magic1.c:312). 경계값은 learning.test.ts가 고정한다.
         name: 'alignment',
         character: makeChar({ alignment: 200 }),
         book: makeInstance({ flags: flagsHex(OEVILO) }),
@@ -369,11 +412,11 @@ describe('createStudyHandler', () => {
     )
 
     /**
-     * 거부는 error 이벤트 **1개**다 — 상태가 바뀌지 않았으므로 스탯 스냅샷을 덧붙이지 않는다.
+     * 거부는 error 이벤트 **1개**다 — 상태가 바뀌지 않았으므로 주문 목록과 스탯 스냅샷을 덧붙이지 않는다.
      * 성공 경로만 배열을 낸다는 계약을 여기서 고정한다.
      */
     it.each(cases)(
-      '$name 거부는 이벤트 1개만 낸다 (character:stats 없음)',
+      '$name 거부는 이벤트 1개만 낸다 (character:spells·character:stats 없음)',
       ({ character, book, target }) => {
         const { deps } = makeDeps({
           character,
@@ -474,6 +517,94 @@ describe('createStudyHandler', () => {
     })
   })
 
+  /**
+   * 은신 해제 지점(#247, 스펙 §3.3) — 오라클 study()는 클래스 검사(magic1.c:320-325) 뒤 `F_CLR(PHIDDN)`(328)을
+   * 한다. `study()` 판정 순서상 클래스 뒤 거부는 `no-spell`뿐이라 성공과 `no-spell`만 풀린다.
+   */
+  describe('은신 해제', () => {
+    const HIDDEN = { hidden: { until: NOW + 100 } } as const
+
+    const noReleaseCases: { name: string; character: Character; book: ObjectInstance }[] = [
+      {
+        name: 'blind',
+        character: makeChar({ ...HIDDEN, statusEffects: { blind: { until: NOW + 10 } } }),
+        book: makeInstance(),
+      },
+      { name: 'not-a-book', character: makeChar(HIDDEN), book: makeInstance({ type: MISC }) },
+      {
+        name: 'level',
+        character: makeChar({ ...HIDDEN, level: 1 }),
+        book: makeInstance({ ndice: 99 }),
+      },
+      {
+        name: 'alignment',
+        character: makeChar({ ...HIDDEN, alignment: 200 }),
+        book: makeInstance({ flags: flagsHex(OEVILO) }),
+      },
+      {
+        name: 'class',
+        character: makeChar({ ...HIDDEN, class: 1 }),
+        book: makeInstance({ flags: flagsHex(OCLSEL) }),
+      },
+    ]
+
+    it.each(noReleaseCases)('$name 거부는 은신을 풀지 않는다', ({ character, book }) => {
+      const { deps, registry, releaseStealth } = makeDeps({ character, inventory: [book] })
+
+      const events = run(deps, { type: 'progress:study', target: '비법서' })
+
+      expect(events[0]).toMatchObject({ type: 'error', code: 'rule_rejected' })
+      expect(releaseStealth).not.toHaveBeenCalled()
+      expect(registry.get('char-1')?.character.hidden).toEqual({ until: NOW + 100 })
+    })
+
+    it('not-found(대상 미해석)는 은신을 풀지 않는다', () => {
+      const { deps, releaseStealth } = makeDeps({
+        character: makeChar(HIDDEN),
+        inventory: [makeInstance()],
+      })
+
+      run(deps, { type: 'progress:study', target: '방패' })
+
+      expect(releaseStealth).not.toHaveBeenCalled()
+    })
+
+    it('no-spell 거부는 클래스 검사 뒤라 은신을 1회 푼다', () => {
+      const { deps, registry, releaseStealth, broadcastVisibility } = makeDeps({
+        character: makeChar(HIDDEN),
+        inventory: [makeInstance({ magicpower: 0 })],
+      })
+
+      const events = run(deps, { type: 'progress:study', target: '비법서' })
+
+      expect(events[0]).toMatchObject({ type: 'error', code: 'rule_rejected' })
+      expect(releaseStealth).toHaveBeenCalledTimes(1)
+      expect(releaseStealth).toHaveBeenCalledWith('char-1')
+      expect(registry.get('char-1')?.character.hidden).toBeNull()
+      expect(broadcastVisibility).toHaveBeenCalledTimes(1)
+    })
+
+    it('성공하면 은신을 1회 풀고 확정 라이브 문서의 hidden이 null로 남는다(옛 엔트리로 되쓰지 않음)', () => {
+      const { deps, registry, releaseStealth, markCharacterDirty } = makeDeps({
+        character: makeChar(HIDDEN),
+        inventory: [makeInstance()],
+      })
+
+      const events = run(deps, { type: 'progress:study', target: '비법서' })
+
+      expect(events[0]).toMatchObject({ type: 'progress:studied' })
+      expect(releaseStealth).toHaveBeenCalledTimes(1)
+      const after = registry.get('char-1')
+      expect(after?.character.hidden).toBeNull()
+      expect(after?.inventory).toHaveLength(0)
+      expect(isKnown(after?.character.spells ?? [], BOOK_SPELL_NO)).toBe(true)
+      expect(markCharacterDirty).toHaveBeenLastCalledWith(
+        'char-1',
+        expect.objectContaining({ hidden: null }),
+      )
+    })
+  })
+
   describe('연결 격리 (internal)', () => {
     it('라이브 미등록 actor면 error{internal}, 두 마킹 모두 미호출', () => {
       const { deps, markCharacterDirty, markObjectDeleted } = makeDeps({})
@@ -525,13 +656,14 @@ describe('createCommandRegistry — progress:study 조건부 등록', () => {
     )
 
     expect(result.outcome).toBe('handled')
-    // dispatch가 핸들러의 배열 반환을 그대로 정규화해 내보낸다(스탯 통지가 소켓까지 나간다).
-    expect(result.events).toHaveLength(2)
+    // dispatch가 핸들러의 배열 반환을 그대로 정규화해 내보낸다(주문 목록과 스탯 통지가 소켓까지 나간다).
+    expect(result.events).toHaveLength(3)
     expect(result.events[0]).toMatchObject({
       type: 'progress:studied',
       spellNo: BOOK_SPELL_NO,
       consumedObjectId: 'book-1',
     })
-    expect(result.events[1]).toMatchObject({ type: 'character:stats' })
+    expect(result.events[1]).toMatchObject({ type: 'character:spells' })
+    expect(result.events[2]).toMatchObject({ type: 'character:stats' })
   })
 })

@@ -101,6 +101,9 @@ function registerCombat(h: CastHarness, characterId: string, hpCurrent: number):
       mpCurrent: live.character.mpCurrent,
       nextAttackAt: 0,
       nextCastAt: 0,
+      charmList: [],
+      charmedPlayers: [],
+      charmedUntil: 0,
     }),
   )
 }
@@ -111,6 +114,9 @@ const casterCarry = (hpCurrent: number): CastSetupOptions['carry'] => ({
   mpCurrent: 50,
   nextAttackAt: 0,
   nextCastAt: NOW - 1,
+  charmList: [],
+  charmedPlayers: [],
+  charmedUntil: 0,
 })
 
 const vigorAt = (target?: string) =>

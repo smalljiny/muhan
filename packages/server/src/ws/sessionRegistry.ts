@@ -17,14 +17,16 @@ import type { ConnectionContext } from './connection.js'
  */
 
 /** 바인딩의 연결 상태 — live(소켓 정상) 또는 link-dead(grace 재연결 대기). */
-export type LinkState = 'live' | 'link-dead'
+type LinkState = 'live' | 'link-dead'
 
 /**
  * 종결 사유 — `register`의 evict-old가 쓰는 `evictedByNewLogin`(같은 캐릭터 재로그인)과, Story 4/5가 채우는
  * grace 만료·idle 종료 사유. `shutdown`은 Story 5/6의 서버 종료 일괄 정리가 전체 바인딩을 종결할 때 쓴다.
  * Story 3의 `register`는 `evictedByNewLogin`만 발생시킨다.
+ * `quit`은 끝 명령이 작별 이벤트 뒤 grace 없이 끝내는 서버 주도 종결이다(account-environment-commands D2·D3).
  */
-export type DisconnectReason = 'evictedByNewLogin' | 'graceExpired' | 'idleTimeout' | 'shutdown'
+export type DisconnectReason =
+  'evictedByNewLogin' | 'graceExpired' | 'idleTimeout' | 'shutdown' | 'quit'
 
 /** 등록된 기존 엔트리를 종결하는 주입 콜백. Story 4의 `resolveDisconnect`가 이 형태로 연결된다. */
 export type TerminateCallback = (existing: SessionBinding, reason: DisconnectReason) => void

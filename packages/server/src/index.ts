@@ -1,4 +1,10 @@
 import { buildApp } from './app.js'
+import {
+  APP_CLOSE_TIMEOUT_MS,
+  closeWithDeadline,
+  trackUpgradeSockets,
+} from './closeWithDeadline.js'
+import { runShutdownSequence } from './shutdownSequence.js'
 import { getConfig } from './config/env.js'
 import { DEV_SEED_CHARACTER } from './auth/devSeedSessionAuth.js'
 import { assembleSessionAuth } from './auth/sessionAuthAssembly.js'
@@ -10,23 +16,43 @@ import { CharacterRepository } from './repo/characterRepository.js'
 import { AccountRepository } from './repo/accountRepository.js'
 import { BankRepository } from './repo/bankRepository.js'
 import { WorldRepository } from './repo/worldRepository.js'
+import { MailRepository } from './repo/mailRepository.js'
+import { BoardRepository } from './repo/boardRepository.js'
+import { MemoRepository } from './repo/memoRepository.js'
+import { createMailStore } from './mail/mailStore.js'
+import { createMemoStore } from './memo/memoStore.js'
+import { createFingerStore } from './finger/fingerStore.js'
+import { VoteRepository } from './repo/voteRepository.js'
+import { FamilyRepository } from './repo/familyRepository.js'
+import { createFamilyStore } from './family/familyStore.js'
+import { HouseRepository } from './repo/houseRepository.js'
+import { createHouseDirectory } from './house/houseDirectory.js'
+import { startFamilyUpkeep } from './ws/familyUpkeep.js'
+import { systemWallClockMs } from './ws/infoDeps.js'
+import { createMarkCharacterDirty } from './world/markCharacterDirty.js'
 import { SaveEngine } from './save/saveEngine.js'
 import type { SaveLogger } from './save/logger.js'
 import { loadObjectTemplates } from './items/objectTemplate.js'
+import { createCarryRoller } from './items/carryRoll.js'
 import { loadWorldGraph } from './world/worldGraph.js'
 import { assertReviveRoom } from './progression/death.js'
-import { WorldClock, type WorldTickLogger } from './world/worldClock.js'
+import { WorldClock, bootTickFromEpochMs, type WorldTickLogger } from './world/worldClock.js'
 import { createGameTime } from './world/gameTime.js'
-import { createCheckExitsSlot } from './world/checkExits.js'
 import { createWorldRuntime } from './world/worldRuntime.js'
+import { registerWorldSlots } from './world/registerWorldSlots.js'
 import { createWorldRngs } from './world/worldRng.js'
 import { defaultCombatRng } from './combat/dice.js'
 import { createCombatTickBinding } from './world/combatTickBinding.js'
 import { createHealthPulseBinding } from './world/healthPulseBinding.js'
+import { createUpDmgExpiryBinding } from './world/upDmgExpiryBinding.js'
+import { createPlayTimeBinding } from './world/playTimeBinding.js'
 import { createCreatureRemovedBinding } from './world/creatureRemovedBinding.js'
 import { createRoomChangedBinding } from './world/roomChangedBinding.js'
 import { createLiveCharacterRegistry } from './world/liveCharacterRegistry.js'
 import type { LiveWorldWiringBundle } from './ws/liveWorldWiring.js'
+import { ObjectId } from 'mongodb'
+import { BankTransactionService } from './bank/bankTransactionService.js'
+import type { BankWiringInputs } from './ws/bankDeps.js'
 
 // 부팅 엔트리 — env 검증(fail-fast) → DB 연결(fail-fast) → 세션 인증 조립(dev는 시드 보장) → 앱 구성 →
 // SaveEngine 연결 → listen.
@@ -39,8 +65,8 @@ async function boot(): Promise<void> {
   // 부팅 시 DB 연결. 실패하면 connectMongo가 throw → 아래 boot().catch에서 fail-fast.
   const conn = await connectMongo(config.MONGODB_URI, config.MONGODB_DB_NAME)
 
-  // 기준 object 템플릿 인덱스를 1회 로드한다. 남은 소비자는 ObjectRepository의 v1 문서 승격뿐이라
-  // 저장소 생성 **전에** 로드해 주입한다(스펙 §3.6 부팅 순서).
+  // 기준 object 템플릿 인덱스를 1회 로드한다. 소비자는 ObjectRepository의 v1 문서 승격과 몬스터 소지품
+  // 굴림기(아래 carryRoller)다. 승격 때문에 저장소 생성 **전에** 로드해 주입한다(스펙 §3.6 부팅 순서).
   const objectTemplates = loadObjectTemplates()
 
   // 저장소 인덱스를 프로덕션에서 보장한다. WorldRepository는 _id=roomId 자연키라 init 없음.
@@ -53,7 +79,34 @@ async function boot(): Promise<void> {
   const accounts = new AccountRepository(conn.db)
   const bank = new BankRepository(conn.db, objects)
   const world = new WorldRepository(conn.db)
-  await Promise.all([objects.init(), characters.init(), accounts.init(), bank.init()])
+  const mails = new MailRepository(conn.db)
+  const boards = new BoardRepository(conn.db)
+  const memos = new MemoRepository(conn.db)
+  const votes = new VoteRepository(conn.db)
+  const families = new FamilyRepository(conn.db)
+  // 저마다 자기 컬렉션의 인덱스만 만들어 차례가 없다. 하나라도 실패하면 부팅을 멈춘다.
+  await Promise.all([
+    objects.init(),
+    characters.init(),
+    accounts.init(),
+    bank.init(),
+    mails.init(),
+    boards.init(),
+    memos.init(),
+    votes.init(),
+    families.init(),
+  ])
+  const familyStore = createFamilyStore(families, characters)
+  // 사유지 게이트가 동기로 읽는 표. 첫 읽기가 실패하면 throw해 부팅을 멈춘다. 그 뒤의 실패는 앞의 표를 두고
+  // 로그만 남긴다(app.log는 호출 시점에 읽는다 — 주기 읽기는 60초 뒤에야 시작한다).
+  const houses = new HouseRepository(conn.db)
+  const houseDirectory = createHouseDirectory({
+    loadResidents: () => houses.listResidents(),
+    loadInvites: () => houses.listInvites(),
+  })
+  await houseDirectory.start((err) =>
+    app.log.error({ err }, '집 번호를 다시 읽지 못해 앞의 표를 그대로 쓴다'),
+  )
 
   // 기준 방 번들을 인메모리 그래프로 로드한다(부팅 스코프에 보관). 템플릿·리스폰은 E4 범위.
   // 부활 방(1008)이 없으면 throw해 boot().catch fail-fast로 부팅을 중단한다(D9).
@@ -79,14 +132,19 @@ async function boot(): Promise<void> {
   // worldClock.currentTick()을 훅 now에 주입한다 — onRoomEntered activate/respawn now가 creatureTick tickSec와
   // 동일 도메인이어야 재생 소급이 성립한다. onRoomEntered/onRoomLeft 훅은 이제 라이브 월드 묶음이 이동(tryMove)·
   // 세션 진입/퇴장에 연결해 활성화된다(Story 7 — 이전 dormant 경계 해소). 확률 seam은 세 개(random 스폰
-  // spawnRng·스폰 금화 creatureRng·wander-out/scavenge autonomicRng)를 주입한다. invasionRng는 주입하지
-  // 않아 invasion 슬롯은 register 대상에서 제외된 채 꺼져 있다 — 상한 없는 누적과 전역 방송 seam 부재
-  // 때문이며, 켜는 일은 상한·전역 방송과 함께 후속 이슈로 다룬다.
+  // spawnRng·스폰 금화 creatureRng·wander-out/scavenge autonomicRng)와 소지품 굴림기 carryRoller(perm·random
+  // 스폰 소지품)를 주입한다. invasionRng는 주입하지 않아 invasion 슬롯은 register 대상에서 제외된 채 꺼져
+  // 있다 — 상한 없는 누적과 전역 방송 seam 부재 때문이며, 켜는 일은 상한·전역 방송과 함께 후속 이슈로 다룬다.
   // console 금지 — 슬롯 실패 격리 logger를 app.log.error에 위임한다.
   const worldTickLogger: WorldTickLogger = {
     error: (context, message) => app.log.error(context, message),
   }
-  const worldClock = new WorldClock({ logger: worldTickLogger })
+  // 틱은 부팅 시 epoch 초에서 시작한다 — 재시작한 프로세스의 틱이 이전 프로세스 틱 이상이 되어 저장된 until과
+  // 같은 기준을 쓴다(D1). 실제 시각은 여기서 한 번만 읽고 이후 카운터는 1초마다 1씩 오른다(D2).
+  const worldClock = new WorldClock({
+    logger: worldTickLogger,
+    initialTick: bootTickFromEpochMs(Date.now()),
+  })
   // 절대 틱 seam — **1회 생성해 공유**한다(liveWorldWiring #3 불변식의 boot 쪽 적용). worldRuntime 훅
   // (활성화·리스폰)과 P-flag 합성이 같은 기준선을 봐야 만료 판정이 갈리지 않는데, 두 번 만들면 나중에
   // 한쪽만 다른 시계로 갈아끼워도 타입·테스트가 잡지 못한다(둘 다 `() => number`다).
@@ -98,6 +156,9 @@ async function boot(): Promise<void> {
   // 플레이어 health-pulse 지연 바인딩 슬롯 — **1회** 만든다. `slot`은 아래 슬롯 등록부에서 월드 시계에,
   // `bind`는 라이브 월드 묶음에 싣는다(바인딩 전 구간은 세션이 없어 no-op이 안전하다 — 슬롯 모듈 헤더).
   const healthPulseBinding = createHealthPulseBinding()
+  // 잠력격발 만료 지연 바인딩 슬롯(#249) — **1회** 만든다. `slot`은 아래 슬롯 등록부에서 creatureTick **앞**에,
+  // `bind`는 라이브 월드 묶음에 싣는다(바인딩 전 구간은 세션이 없어 no-op이 안전하다 — 슬롯 모듈 헤더).
+  const upDmgExpiryBinding = createUpDmgExpiryBinding()
   // 비사망 소멸(wander-out) 지연 바인딩 슬롯 — **1회** 만든다. `onCreatureRemoved`는 creatureTick(worldRuntime)에,
   // `bind`는 라이브 월드 묶음에 싣는다. 원장 폐기 핸들러는 createLiveWorldWiring이 공유 원장 라우터로 꽂는다
   // (바인딩 전 구간은 세션이 없어 폐기할 원장이 없다 — creatureRemovedBinding.ts 헤더).
@@ -106,14 +167,21 @@ async function boot(): Promise<void> {
   // `bind`는 라이브 월드 묶음에 싣는다. `world:room` 재전송 핸들러는 createLiveWorldWiring이 공유 방 송신기로 꽂는다
   // (바인딩 전 구간은 세션이 없어 받을 점유자가 없다 — roomChangedBinding.ts 헤더).
   const roomChangedBinding = createRoomChangedBinding()
+  // 누적 접속 시간 지연 바인딩 슬롯 — **1회** 만든다. `slot`은 아래 슬롯 등록부에서 맨 뒤에, `bind`는 라이브 월드
+  // 묶음에 싣는다(바인딩 전 구간은 세션이 없어 no-op이 안전하다 — playTimeBinding.ts 헤더).
+  const playTimeBinding = createPlayTimeBinding()
   // 월드 확률 seam — mrand 하나(`defaultCombatRng`, Math.random 균등 정수)로 **1회** 만든다. 같은 creatureRng
   // 인스턴스를 worldRuntime(perm·random 스폰 금화)과 라이브 월드 묶음(MSUMMO 소환 금화)에 함께 싣는다.
+  // 소지품 굴림기도 같은 mrand와 기준 object 템플릿으로 **1회** 만들어, 같은 인스턴스를 worldRuntime(perm·
+  // random 스폰 소지품)과 라이브 월드 묶음(MSUMMO 소환 소지품)에 싣는다. 침공에는 넘기지 않는다.
   const worldRngs = createWorldRngs(defaultCombatRng)
+  const carryRoller = createCarryRoller(objectTemplates, defaultCombatRng)
   const worldRuntime = createWorldRuntime(worldGraph, {
     now,
     spawnRng: worldRngs.spawnRng,
     creatureRng: worldRngs.creatureRng,
     autonomicRng: worldRngs.autonomicRng,
+    carryRoller,
     onCombatTick: combatTickBinding.onCombatTick,
     onCreatureRemoved: creatureRemovedBinding.onCreatureRemoved,
     onRoomChanged: roomChangedBinding.onRoomChanged,
@@ -136,6 +204,10 @@ async function boot(): Promise<void> {
     // MSUMMO 소환 금화 seam — worldRuntime에 넘긴 것과 **같은 인스턴스**다. 오라클 summon_crt는 perm·random
     // 스폰과 같은 게이트로 금화를 랜덤화하므로 경로마다 다른 굴림을 쓸 이유가 없다(bundle.creatureRng JSDoc).
     creatureRng: worldRngs.creatureRng,
+    // MSUMMO 소환 소지품 굴림기 — worldRuntime에 넘긴 것과 **같은 인스턴스**다(bundle.carryRoller JSDoc).
+    carryRoller,
+    // 몬스터 상점 템플릿 인덱스 — 저장소·소지품 굴림기와 **같은 인스턴스**다(bundle.objectTemplates JSDoc).
+    objectTemplates,
     markDirty: (collection, id, snapshot) => saveEngine.markDirty(collection, id, snapshot),
     // 꼬리 이동 마킹 seam — objects 툼스톤이 tracker 대기 중인 같은 키 upsert 뒤로 옮겨지게 한다.
     // markDirty로 위임하면 타입은 통과하지만 꼬리 이동이 사라지므로 반드시 이 메서드로 위임한다.
@@ -145,6 +217,7 @@ async function boot(): Promise<void> {
     peekPending: (collection, id) => saveEngine.peekPending(collection, id),
     // objects 라우트 미영속 스냅샷 — 재접속 인벤 적재가 겹친다(D15). this 바인딩 유지를 위해 화살표로 감싼다.
     peekPendingObjects: () => saveEngine.peekPendingObjects(),
+    whenUnfenced: (collection, id) => saveEngine.whenUnfenced(collection, id),
     currentHour: gameTime.currentHour,
     // P-flag 합성 시점 — worldRuntime 훅과 **같은 클로저**를 넘긴다(위 `now` 선언 참조).
     now,
@@ -154,14 +227,44 @@ async function boot(): Promise<void> {
     bindCombatTick: (handler) => combatTickBinding.bind(handler),
     // 위 슬롯의 bind — wiring이 전투 tick과 같은 인스턴스로 조립한 health-pulse 처리기를 1회 꽂는다.
     bindHealthPulse: (handler) => healthPulseBinding.bind(handler),
+    // 위 슬롯의 bind — wiring이 명령 핸들러와 공유하는 만료 정리 루틴으로 조립한 만료 처리기를 1회 꽂는다.
+    bindUpDmgExpiry: (handler) => upDmgExpiryBinding.bind(handler),
     // 위 슬롯의 bind — wiring이 공격 핸들러·사망 seam과 같은 원장 라우터로 조립한 원장 폐기 핸들러를 1회 꽂는다.
     bindCreatureRemoved: (handler) => creatureRemovedBinding.bind(handler),
     // 위 슬롯의 bind — wiring이 presence 방송기·라운드 통지기와 같은 방 송신기로 조립한 방 뷰 재전송 핸들러를 1회 꽂는다.
     bindRoomChanged: (handler) => roomChangedBinding.bind(handler),
+    // 위 슬롯의 bind — wiring이 세션 종료 정산과 같은 원장으로 조립한 접속 시간 누적 처리기를 1회 꽂는다.
+    bindPlayTime: (handler) => playTimeBinding.bind(handler),
+    // 우편 저장소 — 편지 컬렉션과 받는 사람 이름 조회(캐릭터 저장소)를 한 묶음으로 싣는다(post-office-mail D8).
+    mailStore: createMailStore(mails, characters),
+    // 게시판 저장소 — 게시물 컬렉션과 번호 카운터를 그대로 싣는다(room-bulletin-boards D11).
+    boardStore: boards,
+    memoStore: createMemoStore(memos, characters),
+    fingerStore: createFingerStore(characters, mails),
+    voteStore: votes,
+    familyStore,
+    houseDirectory,
+    houseInviteStore: houses,
     logger: {
       warn: (context, message) => app.log.warn(context, message),
       error: (context, message) => app.log.error(context, message),
     },
+  }
+
+  // 은행 명령 입력 — 라이브 월드 묶음과 따로 buildApp에 넘긴다(bank-command-wiring D13, liveWorldWiring.ts를
+  // 늘리지 않는다). 트랜잭션 서비스는 startSession용 MongoClient와 Db로 만든다. fence·보류 조회·원시 마킹은
+  // SaveEngine 메서드라 this 바인딩을 유지하도록 화살표로 위임한다(assembleBankDeps는 this를 묶지 않는다).
+  // 새 계좌 `_id`는 objects와 같은 ObjectId 16진 문자열이다. 보관 집합은 objects 저장소 owner 조회와
+  // SaveEngine objects 보류 스냅샷을 겹쳐 읽는다(D11).
+  const bankWiringInputs: BankWiringInputs = {
+    transactions: new BankTransactionService(conn.client, conn.db),
+    bankAccounts: bank,
+    openFence: (keys) => saveEngine.openFence(keys),
+    peekPending: (collection, id) => saveEngine.peekPending(collection, id),
+    markDirty: (collection, id, snapshot) => saveEngine.markDirty(collection, id, snapshot),
+    newBankAccountId: () => new ObjectId().toHexString(),
+    findObjectsByOwner: (owner) => objects.findByOwner(owner),
+    peekPendingObjects: () => saveEngine.peekPendingObjects(),
   }
 
   // ping을 /health의 진실 원천으로 주입한다. 세션 인증 분기와 dev 시드 보장은 assembleSessionAuth가 맡는다.
@@ -175,7 +278,9 @@ async function boot(): Promise<void> {
     pingDb: () => pingDb(conn.db),
     ...sessionAuthDeps,
     liveWorldDeps,
+    bankWiringInputs,
   })
+  const upgradeSockets = trackUpgradeSockets(app)
   if (devSeedResult !== undefined) {
     app.log.info(`dev seed character ${DEV_SEED_CHARACTER.characterId}: ${devSeedResult}`)
   }
@@ -183,15 +288,27 @@ async function boot(): Promise<void> {
   app.log.info(`object templates loaded: ${objectTemplates.size} objects`)
 
   // 저장 스케줄러·월드 틱을 시작한다(구성은 buildApp 전에 끝났고, 여기서는 슬롯 등록·start만 수행한다). 게임시각
-  // 진행(150초마다 Time++)·출구 자동 재잠금(매 틱)·크리처 tick·스폰·health-pulse 슬롯을 등록한 뒤 start한다.
+  // 진행(150초마다 Time++)·잠력격발 만료·크리처 tick·스폰·health-pulse 슬롯을 등록한 뒤 start한다.
   saveEngine.start()
-  worldClock.register(gameTime.slot)
-  worldClock.register(createCheckExitsSlot(worldGraph))
-  for (const slot of worldRuntime.slots) worldClock.register(slot)
-  worldClock.register(healthPulseBinding.slot)
+  // 등록 순서(잠력격발 만료 < creatureTick < health-pulse, #249 D19)의 근거·고정은 registerWorldSlots가 소유한다.
+  registerWorldSlots(worldClock, {
+    gameTime: gameTime.slot,
+    upDmgExpiry: upDmgExpiryBinding.slot,
+    runtime: worldRuntime.slots,
+    healthPulse: healthPulseBinding.slot,
+    playTime: playTimeBinding.slot,
+  })
   worldClock.start()
+  const stopFamilyUpkeep = startFamilyUpkeep(
+    {
+      store: familyStore,
+      liveRegistry,
+      markCharacterDirty: createMarkCharacterDirty(liveWorldDeps.markDirty, now, systemWallClockMs),
+    },
+    app.log,
+  )
 
-  // graceful shutdown — SaveEngine.shutdown()으로 잔여 dirty를 flush·drain한 뒤 DB 연결을 닫는다.
+  // graceful shutdown — 받은 명령을 마치고 SaveEngine.shutdown()으로 잔여 dirty를 flush·drain한 뒤 DB 연결을 닫는다.
   // 캐시된 Promise로 idempotent 보장: SIGTERM 중복 도착이나 shutdown 진행 중 재수신 시 같은
   // Promise를 반환해 두 번 실행하지 않는다.
   let shuttingDown: Promise<void> | null = null
@@ -199,28 +316,25 @@ async function boot(): Promise<void> {
     if (shuttingDown !== null) return shuttingDown
     shuttingDown = (async () => {
       app.log.info(`${signal} 수신 — graceful shutdown 시작`)
-      // 일괄 종료 순서(spec §3.3): ① 플래그 set으로 뒤늦은 close가 link-dead 처리로 새지 않도록
-      // 차단 → ② 월드 틱 정지로 신규 게임 이벤트 유입 차단 → ③ 등록된 세션을 일괄 종료(clean
-      // disconnect) → ④ app.close()로 잔여 소켓·리스너를 정리. 그 다음에야 save flush·DB close.
-      //
-      // 상위 단계(③④)를 try로 감싸고 flush·DB close를 finally에 둔다 — converge나 app.close가 throw해도
-      // saveEngine.shutdown()이 무조건 실행돼 잔여 dirty를 flush한다. saveEngine.shutdown()은 유일한
-      // force-flush 지점이라, 스킵되면 미저장 상태가 소실된다(#56 결함 클래스: shutdown 연결 자체가
-      // flush 스킵 경로를 만들지 않도록 격리). converge의 바인딩별 격리와 함께 이중 방어를 이룬다.
-      try {
-        app.wsShutdown.markShuttingDown()
-        worldClock.stop()
-        app.wsShutdown.converge()
-        await app.close()
-        // 2차 일괄 종료 — 1차 스냅샷 이후 app.close 대기 중 큐잉 프레임이 enterWorld로 등록한 late 바인딩을
-        // 종결한다. app.close 완료 시점엔 소켓이 모두 닫혀 신규 등록이 불가하므로 이 일괄 종료가 레지스트리를
-        // 확정적으로 비운다(늦은 등록 레이스 방어 — 그 소켓의 close는 isShuttingDown 가드로 handleClose를
-        // 건너뛰어 스스로 종결되지 못한다). converge는 idempotent·바인딩별 격리라 재호출이 안전하다.
-        app.wsShutdown.converge()
-      } finally {
-        await saveEngine.shutdown()
-        await conn.close()
-      }
+      // 순서와 각 단계의 까닭은 runShutdownSequence가 소유한다. 어느 단계가 throw해도 저장은 실행된다(#56).
+      await runShutdownSequence({
+        stopIntake: () => {
+          app.wsShutdown.markShuttingDown()
+          worldClock.stop()
+          stopFamilyUpkeep()
+          houseDirectory.stop()
+        },
+        convergeSessions: () => app.wsShutdown.converge(),
+        closeApp: () =>
+          closeWithDeadline(app, {
+            timeoutMs: APP_CLOSE_TIMEOUT_MS,
+            logger: app.log,
+            upgradeSockets,
+          }),
+        waitForCommands: () => app.commandLanes.waitUntilIdle(),
+        flushSaves: () => saveEngine.shutdown(),
+        closeDb: () => conn.close(),
+      })
       process.exit(0)
     })()
     return shuttingDown

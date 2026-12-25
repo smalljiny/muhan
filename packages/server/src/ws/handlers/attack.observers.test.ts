@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { serverEventSchema, type Character, type ServerEvent } from 'shared'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import { flagsHex } from '../../world/roomFixtures.testutil.js'
-import { MUNKIL } from '../../world/hexFlags.js'
+import { F_SET, MUNKIL, PDINVI, PINVIS } from '../../world/hexFlags.js'
 import { minRollRng } from '../../combat/dice.testutil.js'
 import {
   NOW,
@@ -11,6 +11,7 @@ import {
   makeToughCreature,
   receivedBy,
   run,
+  sentEventType,
   setup,
   staticNames,
   type SetupOptions,
@@ -168,11 +169,19 @@ describe('createAttackHandler — 관찰자 전송', () => {
       '쿨다운 미도래',
       {
         creatures: [makeToughCreature()],
-        carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW + 5, nextCastAt: 0 },
+        carry: {
+          hpCurrent: 42,
+          mpCurrent: 15,
+          nextAttackAt: NOW + 5,
+          nextCastAt: 0,
+          charmList: [],
+          charmedPlayers: [],
+          charmedUntil: 0,
+        },
       },
       '고블린',
     ],
-    ['사람 지목', {}, '조력자'],
+    ['사람 선악 게이트(피해자에게도 무발신)', { othersInCombat: true }, '조력자'],
     ['대상 미해석', { creatures: [makeToughCreature()] }, '용'],
     [
       '무적 게이트(MUNKIL)',
@@ -228,7 +237,7 @@ describe('createAttackHandler — 관찰자 전송', () => {
       others: [observer()],
       resolveCharacterName: staticNames,
       sendToRoom: (real) => (room, event, exclude) => {
-        if (event.type === 'combat:observed') throw new Error('2a 전송 실패')
+        if (sentEventType(event) === 'combat:observed') throw new Error('2a 전송 실패')
         real(room, event, exclude)
       },
     })
@@ -246,7 +255,7 @@ describe('createAttackHandler — 관찰자 전송', () => {
       others: [observer()],
       resolveCharacterName: staticNames,
       sendToRoom: (real) => (room, event, exclude) => {
-        if (event.type === 'world:room') throw new Error('2b 전송 실패')
+        if (sentEventType(event) === 'world:room') throw new Error('2b 전송 실패')
         real(room, event, exclude)
       },
     })
@@ -268,7 +277,7 @@ describe('createAttackHandler — 관찰자 전송', () => {
       resolveCharacterName: staticNames,
       sendToRoom: (real) => (room, event, exclude) => {
         real(room, event, exclude)
-        if (event.type === 'world:room') armed = true
+        if (sentEventType(event) === 'world:room') armed = true
       },
     })
     ledgers.for('1:c0').set('char-2', 1)
@@ -302,5 +311,51 @@ describe('createAttackHandler — 관찰자 전송', () => {
       'world:room',
     ])
     expect(creaturesOf(received[2])).not.toContain('1:c0')
+  })
+})
+
+/**
+ * 투명 공격자의 관찰자 통지(스펙 §3.9 행 5, D13) — `combat:observed`는 공격자를 감지하지 못하는(PDINVI 없는)
+ * 관찰자에게 가지 않는다. 처치 뒤 2b `world:room`은 필터 없이 보내고, 각자의 방 뷰에서 투명 공격자가 빠진다.
+ */
+describe('createAttackHandler — 투명 공격자의 관찰자 통지', () => {
+  const plain = (): Character =>
+    makeCharacter({ _id: 'char-2', name: '구경꾼', accountId: 'acc-2' })
+  const seer = (): Character => makeCharacter({ _id: 'char-3', name: '감지자', accountId: 'acc-3' })
+  const flagsById: Readonly<Record<string, string>> = {
+    'char-1': F_SET('', PINVIS),
+    'char-3': F_SET('', PDINVI),
+  }
+  const options = (creatures: SetupOptions['creatures']): SetupOptions => ({
+    creatures,
+    others: [plain(), seer()],
+    resolveCharacterName: staticNames,
+    resolveActorFlags: (id) => flagsById[id] ?? '',
+  })
+
+  it('투명 공격자의 combat:observed는 PDINVI 없는 관찰자에게 0건, PDINVI 관찰자에게 1건이다', () => {
+    const { handler, sendToCharacter } = setup(options([makeToughCreature()]))
+
+    const events = run(handler, attackCommand('고블린'))
+
+    expect(events[0]).toMatchObject({ type: 'combat:attacked', hit: true })
+    expect(receivedBy(sendToCharacter, 'char-2')).toEqual([])
+    expect(receivedBy(sendToCharacter, 'char-3').map((e) => e.type)).toEqual(['combat:observed'])
+  })
+
+  it('투명 공격자가 처치하면 PDINVI 없는 관찰자도 world:room은 받고, 그 방 뷰에서 공격자가 빠진다', () => {
+    const { handler, sendToCharacter } = setup(options([makeFragileCreature()]))
+
+    run(handler, attackCommand('고블린'))
+
+    const plainReceived = receivedBy(sendToCharacter, 'char-2')
+    expect(plainReceived.map((e) => e.type)).toEqual(['world:room'])
+    const view = plainReceived[0]
+    if (view?.type !== 'world:room') throw new Error('world:room이 아니다')
+    expect(view.occupants.map((o) => o.characterId)).not.toContain('char-1')
+    expect(receivedBy(sendToCharacter, 'char-3').map((e) => e.type)).toEqual([
+      'combat:observed',
+      'world:room',
+    ])
   })
 })

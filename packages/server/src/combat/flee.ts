@@ -4,9 +4,13 @@ import { F_ISSET, PWIMPY, PFEARS } from '../world/hexFlags.js'
 import { PALADIN } from './constants.js'
 
 /**
- * flee — 플레이어 도주 결정(update.c:534~551)의 순수 함수 이식. boolean(도주 여부)만 반환한다. 실제 방
- * 이동(flee 액션)은 movement seam(#99)으로 보류한다 — 이 함수는 "도주할지"만 결정하고 어디로 도주할지는
- * 연결하지 않는다.
+ * flee — 플레이어 도주 결정(update.c:534~551)의 순수 함수 이식. boolean(도주 여부)만 반환한다. 이 함수는
+ * "도주할지"만 결정한다. 호출자는 combatTick 자동 도주 seam(`AutoFleeSeam`, #198)이고, 도주면 연결 계층
+ * (`ws/autoFleeWiring.ts`)이 도망 명령과 같은 실행 코어 `runFlee`(`ws/handlers/flee.ts`)로 출구 선택·재배치를 한다.
+ *
+ * 입력 `FleePlayer`는 연결 계층이 조립한다 — `hpMax`는 저장 최대치가 아니라 판정 시각의 유효 최대치
+ * (`resolveEffectiveHpMax`, 잠력격발 +100 반영 — 오라클 hpmax는 +100이 반영된 값)이고, `hpCurrent`는 표적
+ * 전투상태의 라운드 끝 값, `flags`는 라이브 문서 합성 P-flag다.
  *
  * 오라클은 death → PWIMPY → PFEARS의 else-if 체인이다(death 검사는 연결 담당). PWIMPY가 세팅되면 PFEARS
  * 분기는 평가되지 않는다(else-if).
@@ -58,4 +62,21 @@ export function decideFlee(player: FleePlayer, rng: CombatRng): boolean {
     return ff < rng(1, 100)
   }
   return false
+}
+
+/** 팔라딘 도망 손실이 시작되는 레벨 — level > 20(command7.c flee). */
+const PALADIN_FLEE_PENALTY_LEVEL = 20
+
+/**
+ * 팔라딘 도망 경험치 손실 — 오라클 command7.c `flee()`의 `class == PALADIN && level > 20`이면
+ * `n = MIN(experience, ((level+3)/4)*10)`. `(level+3)/4`는 C 정수 나눗셈이라 Math.trunc로 재현한다.
+ * 손실량만 반환하고 경험치를 직접 줄이지 않는다(호출자가 새 문서에 반영). 오라클은 손실을 도착 판정보다
+ * 먼저 매기므로, 되돌아와도 손실은 유지된다(D5).
+ *
+ * 오라클이 이어 부르는 `lower_prof(ply_ptr, n)`(숙련 하향)은 호출자가 실제로 뺀 경험치로 적용한다
+ * (`ws/handlers/flee.ts`의 `persistChange`).
+ */
+export function paladinFleePenalty(cls: number, level: number, exp: number): number {
+  if (cls !== PALADIN || level <= PALADIN_FLEE_PENALTY_LEVEL) return 0
+  return Math.min(exp, Math.trunc((level + 3) / 4) * 10)
 }

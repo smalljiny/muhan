@@ -8,6 +8,7 @@ import {
 } from './connection.js'
 import { ConnectionState } from './fsm/sessionFsm.js'
 import type { Deadline } from './deadline.js'
+import type { Heartbeat } from './heartbeat.js'
 import type { ConnectionRateLimiter } from './messageRateLimiter.js'
 
 // cleanupConnection의 누수 방어선을 소켓 없이 단위 검증한다(플러그인 e2e는 size만 보므로 clear 회귀를
@@ -21,6 +22,11 @@ function fakeSocket(): WebSocket {
 /** clear를 스파이하는 fake Deadline. */
 function fakeDeadline(): Deadline & { clear: ReturnType<typeof vi.fn> } {
   return { rearm: vi.fn<() => void>(), clear: vi.fn<() => void>() }
+}
+
+/** stop을 스파이하는 fake Heartbeat. */
+function fakeHeartbeat(): Heartbeat & { stop: ReturnType<typeof vi.fn> } {
+  return { start: vi.fn<() => void>(), stop: vi.fn<() => void>(), notePong: vi.fn<() => void>() }
 }
 
 /** clear를 스파이하는 fake IdleTimer. 팩토리는 Story 6이라 여기선 슬롯 clear만 검증한다. */
@@ -45,6 +51,28 @@ describe('cleanupConnection', () => {
   it('createConnectionContext는 deadline 슬롯을 null로 둔다', () => {
     const ctx = createConnectionContext()
     expect(ctx.deadline).toBeNull()
+  })
+
+  it('createConnectionContext는 heartbeat 슬롯을 null로 둔다', () => {
+    expect(createConnectionContext().heartbeat).toBeNull()
+  })
+
+  it('heartbeat 슬롯이 non-null이면 stop을 한 번 부르고 null로 비운다', () => {
+    const socket = fakeSocket()
+    const hb = fakeHeartbeat()
+    const connections = new Map<WebSocket, ConnectionContext>()
+    const ctx = createConnectionContext()
+    // 다른 슬롯 분기를 격리하기 위해 deadline·idle은 null로 두고 heartbeat만 연결한다.
+    ctx.deadline = null
+    ctx.idle = null
+    ctx.heartbeat = hb
+    connections.set(socket, ctx)
+
+    cleanupConnection(connections, socket)
+
+    expect(hb.stop).toHaveBeenCalledTimes(1)
+    expect(ctx.heartbeat).toBeNull()
+    expect(connections.has(socket)).toBe(false)
   })
 
   it('createConnectionContext는 idle 슬롯을 null로 둔다', () => {

@@ -1,0 +1,88 @@
+/* 디자인 토큰. 색 값은 이 파일과 assets/에만 둔다.
+   한 단 배치로 바뀌는 폭은 1080px 이하다. 미디어 쿼리에는 변수를 쓸 수 없어 각 파일이 직접 적는다. */
+:root {
+  /* 바탕 */
+  --color-bg: #0b0e13; /* 화면, 입력칸 */
+  --color-surface: #10141b; /* 옆 패널, 입력 영역, 표 */
+  --color-item: #161c25; /* 목록 항목, 지난 방의 띠, 못 쓰는 버튼 */
+  --color-button: #1b222c; /* 버튼, 표 머리 */
+  --color-selected: #2b3340; /* 고른 항목 */
+  --color-active: #1b2a6b; /* 지금 있는 방의 띠, 갈 수 있는 출구, 켜진 버튼 */
+
+  /* 선 */
+  --color-rule: #232a35; /* 표 안의 줄, 막대의 빈 칸 */
+  --color-divider: #2a323e; /* 구역을 나누는 선, 목록 항목과 못 쓰는 버튼의 테두리 */
+  --color-border: #3a4554; /* 버튼과 입력칸 테두리 */
+
+  /* 글자 */
+  --color-text-heading: #f4f6fa; /* 제목, 입력한 글, 이름 */
+  --color-text: #cdd3dc; /* 본문 */
+  --color-text-notice: #aeb6c2; /* 이동과 알림 문장 */
+  --color-text-muted: #8f99a8; /* 보조 설명, 지난 명령 */
+  --color-action: #f2d35e; /* 동작, 돈, 처치, 초점 */
+  --color-chat: #7fd4dc; /* 말과 잡담의 분류 */
+  --color-chat-text: #a9e3e8; /* 잡담 문장, 사람 이름 */
+  --color-tell: #d9a8f0; /* 이야기의 분류 */
+  --color-tell-text: #e6c6f5; /* 이야기 문장 */
+  --color-positive: #8fd694; /* 내 공격, 회복, 켜짐 */
+  --color-danger: #ff8a80; /* 피격, 교전 중, 상한을 넘김 */
+  --color-magic: #8db4ff; /* 도력, 주문 */
+  --color-monster: #ffb3ab; /* 몬스터 이름 */
+
+  /* 버튼 상태 */
+  --color-button-on-text: #a9c4ff; /* 켜진 버튼, 주문 대상 */
+  --color-button-on-border: #4b66a8;
+  --color-button-disabled-text: #7c8798;
+
+  /* 출구 */
+  --color-exit-border: #3f55b5; /* 갈 수 있는 출구 */
+  --color-exit-band-text: #c3cef5; /* 지금 있는 방의 띠에 적는 출구 */
+  --color-exit-none-text: #5b6676; /* 없는 방위 */
+  --color-exit-none-border: #1d242e;
+
+  /* 체력. 비율은 healthTierOf의 기준이다. 로그의 체력 막대 줄은 서버가 준 단계를 쓰고 경계가 다르다. */
+  --health-cyan: #7fd4dc; /* 80% 초과 */
+  --health-green: #8fd694; /* 60% 초과 */
+  --health-yellow: #f2d35e; /* 40% 초과 */
+  --health-magenta: #e79be0; /* 20% 초과 */
+  --health-red: #ff8a80; /* 20% 이하 */
+
+  /* 글자 */
+  --font-family: 'Nanum Gothic Coding', 'D2Coding', Menlo, monospace;
+  --font-size-name: 20px; /* 캐릭터 이름 */
+  --font-size-title: 18px; /* 방 이름 */
+  --font-size-input: 17px; /* 입력칸 */
+  --font-size-body: 16px; /* 본문, 버튼, 표 */
+  --font-size-small: 14px; /* 보조 설명, 로그 분류 */
+  --line-height-body: 1.6;
+  --line-height-prose: 1.75; /* 방 설명과 글 본문 */
+
+  /* 간격과 크기 */
+  --space-button-gap: 6px; /* 버튼 사이 */
+  --space-section-gap: 22px; /* 옆 패널 안의 구역 사이 */
+  --size-header-height: 48px;
+  --size-self-panel-width: 272px; /* 왼쪽(나) */
+  --size-room-panel-width: 296px; /* 오른쪽(방) */
+  --size-log-max-width: 860px;
+  --size-button-height: 36px;
+  --size-button-height-mobile: 44px;
+  --size-table-row-height: 42px;
+}
+
+/* 고른 글자 크기 `크게`. 속성은 useTextSize가 달고 보통이면 없다. 글자 변수만 덮어쓴다. */
+:root[data-text-size='large'] {
+  --font-size-name: 22px;
+  --font-size-title: 20px;
+  --font-size-input: 19px;
+  --font-size-body: 18px;
+  --font-size-small: 16px;
+}
+
+/* `더 크게` */
+:root[data-text-size='larger'] {
+  --font-size-name: 24px;
+  --font-size-title: 22px;
+  --font-size-input: 21px;
+  --font-size-body: 20px;
+  --font-size-small: 18px;
+}

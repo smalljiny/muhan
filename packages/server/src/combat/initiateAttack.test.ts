@@ -5,7 +5,7 @@ import { toCombatant } from './combatant.js'
 import type { PlayerCombatState } from './playerState.js'
 import type { DamageLedger } from './enmity.js'
 import { seqRng } from './dice.testutil.js'
-import { F_SET, MUNKIL, MMGONL, MENONL, PCHAOS } from '../world/hexFlags.js'
+import { F_SET, MUNKIL, MMGONL, MENONL, PCHAOS, PFAMIL } from '../world/hexFlags.js'
 import { setFlag } from '../world/door.js'
 import { RNOKIL, RSUVIV } from '../world/moveGates.js'
 import { PVP_COOLDOWN_INCREMENT } from './constants.js'
@@ -38,6 +38,9 @@ function makePlayer(overrides: Partial<PlayerCombatState> = {}): PlayerCombatSta
     weapon: { ndice: 1, sdice: 6, pdice: 0, adjustment: 0, proficiency: 0 },
     nextAttackAt: 0,
     nextCastAt: 0,
+    charmList: [],
+    charmedPlayers: [],
+    charmedUntil: 0,
     ...overrides,
   }
 }
@@ -102,7 +105,7 @@ interface CtxHarness {
 function makeCtx(
   values: readonly number[],
   room: RoomNode = makeRoom(),
-  checkWarResult = false,
+  checkWarResult = true,
   now = 1000,
 ): CtxHarness {
   const ledger: DamageLedger = new Map<string, number>()
@@ -226,13 +229,13 @@ describe('initiateAttack — 게이트 통과(개시 성공)', () => {
     expect(defender.enemies).toEqual(['char-1']) // 중복 없음
   })
 
-  it('checkWarResult 미주입 시 기본 false로 PvP 게이트를 판정한다', () => {
-    // 비-패거리 선한 공격자 → 기본 false로도 선악 게이트 거부(주입 없이 결정적).
-    const attacker = toCombatant(makePlayer({ flags: '', level: 1 }))
-    const defenderState = makePlayer({ characterId: 'char-2', flags: '' })
+  it('checkWarResult 미주입 시 기본 true(전쟁 쌍 아님)라 양쪽 패거리원에게도 선악 검사가 적용된다', () => {
+    // 양측 PFAMIL·비 PCHAOS — 기본값이 false("서로 전쟁 중")였다면 선악 검사를 건너뛰어 통과했다.
+    const attacker = toCombatant(makePlayer({ flags: F_SET('', PFAMIL), level: 1 }))
+    const defenderState = makePlayer({ characterId: 'char-2', flags: F_SET('', PFAMIL) })
     const ledger: DamageLedger = new Map<string, number>()
     const ctx: InitiateContext = {
-      rng: seqRng([]),
+      rng: seqRng([]), // 굴림 시도 시 throw — 게이트가 resolveAttack 전에 끊어야 한다.
       room: makeRoom(),
       now: 1000,
       fireCreatureDeath: () => {},
@@ -242,7 +245,59 @@ describe('initiateAttack — 게이트 통과(개시 성공)', () => {
 
     const result = initiateAttack(attacker, toCombatant(defenderState), ctx)
 
-    expect(result.ok).toBe(false)
+    expect(result).toEqual({ ok: false, reason: '당신은 선하다는걸 아세요.' })
+    expect(defenderState.hpCurrent).toBe(50)
+  })
+
+  it('양쪽 패거리원 + checkWarResult=false(서로 전쟁 중)를 명시하면 선악 검사를 생략하고 개시한다', () => {
+    const attacker = toCombatant(makePlayer({ flags: F_SET('', PFAMIL), level: 1 }))
+    const defenderState = makePlayer({ characterId: 'char-2', flags: F_SET('', PFAMIL) })
+    const { ctx } = makeCtx([20, 5, 50, 50, 2], makeRoom(), false)
+
+    const result = initiateAttack(attacker, toCombatant(defenderState), ctx)
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.cooldownIncrement).toBe(3)
+  })
+})
+
+describe('initiateAttack — 사람 대상 게이트·쿨다운·적대 (pvp-gate-opening S1)', () => {
+  it('선악 게이트 거부: resolveAttack 미호출 — 대상 HP 불변·rng 미소비·사망 미실행', () => {
+    const attacker = toCombatant(makePlayer({ flags: F_SET('', PCHAOS), level: 1 }))
+    const defenderState = makePlayer({ characterId: 'char-2', flags: '' })
+    // seqRng([]) — resolveAttack가 굴림을 시도하면 즉시 throw.
+    const { ctx, ledger, playerDeaths } = makeCtx([])
+
+    const result = initiateAttack(attacker, toCombatant(defenderState), ctx)
+
+    expect(result).toEqual({ ok: false, reason: '그 사용자는 선해서 공격할 수 없습니다.' })
+    expect(defenderState.hpCurrent).toBe(50)
+    expect(ledger.size).toBe(0)
+    expect(playerDeaths).toHaveLength(0)
+  })
+
+  it('통과 후 사망: cooldownIncrement 3 + firePlayerDeath 1회 + 적대 미등록', () => {
+    const attackerState = makePlayer({ flags: F_SET('', PCHAOS), level: 1 })
+    const defenderState = makePlayer({
+      characterId: 'char-2',
+      hpCurrent: 1,
+      flags: F_SET('', PCHAOS),
+    })
+    const { ctx, ledger, creatureDeaths, playerDeaths } = makeCtx([20, 5, 50, 50, 2])
+
+    const result = initiateAttack(toCombatant(attackerState), toCombatant(defenderState), ctx)
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.cooldownIncrement).toBe(3)
+    expect(result.outcome.died).toBe(true)
+    expect(playerDeaths).toHaveLength(1)
+    expect(playerDeaths[0]?.[0]).toBe(defenderState)
+    expect(creatureDeaths).toHaveLength(0)
+    // 적대 미등록 — 원본 add_enm_crt는 MONSTER 분기에만 있다. 방 몬스터·ledger 모두 그대로다.
+    expect(ledger.size).toBe(0)
+    expect(ctx.room.creatures).toEqual([])
   })
 })
 
@@ -296,6 +351,34 @@ describe('initiateAttack — 오프너 킬 death 실행 (T10.1 ripple)', () => {
     expect(playerDeaths).toHaveLength(1) // initiateAttack이 실행(PvP 경로도 fire-free ripple)
     expect(playerDeaths[0]?.[0]).toBe(defenderState)
     expect(creatureDeaths).toHaveLength(0)
+  })
+})
+
+/** 오프너 처치 시 처치자 매혹 목록 정리 — 원본 creature.c die()의 del_charm_crt. */
+describe('initiateAttack — 오프너 처치 시 처치자 매혹 목록 정리', () => {
+  it('오프너가 몬스터를 죽이면 공격자 목록에서 그 이름 하나를 지운다', () => {
+    const state = makePlayer({ charmList: ['고블린', '오크'] })
+    const defender = makeCreature({ hpcur: 3 })
+    // seq: hit=20, mdice=5(>=3 사망), crit=50, fumble=50, durability=2
+    const { ctx, creatureDeaths } = makeCtx([20, 5, 50, 50, 2])
+
+    const result = initiateAttack(toCombatant(state), toCombatant(defender), ctx)
+
+    expect(result.ok && result.outcome.died).toBe(true)
+    expect(creatureDeaths).toHaveLength(1)
+    expect(state.charmList).toEqual(['오크'])
+  })
+
+  it('명중했지만 죽이지 못하면 목록을 그대로 둔다', () => {
+    const state = makePlayer({ charmList: ['고블린'] })
+    const defender = makeCreature({ hpcur: 30 })
+    const { ctx, creatureDeaths } = makeCtx([20, 5, 50, 50, 2])
+
+    const result = initiateAttack(toCombatant(state), toCombatant(defender), ctx)
+
+    expect(result.ok && result.outcome.hit && !result.outcome.died).toBe(true)
+    expect(creatureDeaths).toHaveLength(0)
+    expect(state.charmList).toEqual(['고블린'])
   })
 })
 

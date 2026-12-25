@@ -26,22 +26,21 @@ export const READY_TIMEOUT_MS = 60_000
 const READY_REQUEST_TIMEOUT_MS = 2_000
 const READY_POLL_INTERVAL_MS = 500
 
+/**
+ * 루트 compose 파일로 `docker compose <args>`를 실행한다. 셸을 거치지 않고 인자 배열을 넘긴다 — 스택 재생성과
+ * 시드 삽입(seedObject.ts)이 같은 compose 프로젝트를 쓰도록 이 함수 하나를 거친다.
+ */
+export function runCompose(args: readonly string[], timeoutMs: number): void {
+  execFileSync('docker', ['compose', '-f', COMPOSE_FILE, ...args], {
+    stdio: 'pipe',
+    timeout: timeoutMs,
+  })
+}
+
 function recreateStack(): void {
-  execFileSync(
-    'docker',
-    [
-      'compose',
-      '-f',
-      COMPOSE_FILE,
-      'up',
-      '-d',
-      '--force-recreate',
-      '--renew-anon-volumes',
-      '--wait',
-      'mongo',
-      'server',
-    ],
-    { stdio: 'pipe', timeout: COMPOSE_TIMEOUT_MS },
+  runCompose(
+    ['up', '-d', '--force-recreate', '--renew-anon-volumes', '--wait', 'mongo', 'server'],
+    COMPOSE_TIMEOUT_MS,
   )
 }
 

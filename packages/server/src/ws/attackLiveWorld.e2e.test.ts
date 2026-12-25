@@ -40,6 +40,7 @@ import {
   DEFAULT_TEST_ORIGIN,
   type MessageReader,
 } from './wsTestClient.testutil.js'
+import { skipWorldNotices } from './worldNotice.testutil.js'
 
 // Story 9 — 공격(combat:attack) end-to-end 통합. 형제 스위트 `liveWorld.e2e.test.ts`(이동·채팅·연마)·
 // `studyLiveWorld.e2e.test.ts`(학습)와 같은 하네스 골격을 쓰되, **진입 → 지목 → 타격 → 통지 → 처치 →
@@ -310,6 +311,7 @@ function buildHarness(creature: CreatureInstance): AttackHarness {
       saveEngine.markDirtyRelocating(collection, id, snapshot),
     peekPending: (collection, id) => saveEngine.peekPending(collection, id),
     peekPendingObjects: () => saveEngine.peekPendingObjects(),
+    whenUnfenced: () => Promise.resolve(),
     // 이 흐름은 currentHour를 소비하지 않는다(전투 경로에 시간 게이트가 없다) — 묶음 필수 필드 충족용이다.
     currentHour: () => 12,
     now,
@@ -345,7 +347,7 @@ function buildHarness(creature: CreatureInstance): AttackHarness {
 
 /**
  * 소켓을 connect→hello→ready→characterList→prompt→selectCharacter→entered→world:room→inventory:snapshot
- * →character:stats까지 왕복시킨다(형제 스위트 `enterWorld` 미러 — 배치가 발생시키는 여분 `world:room`·진입 인벤
+ * →character:spells→character:stats까지 왕복시킨다(형제 스위트 `enterWorld` 미러 — 배치가 발생시키는 여분 `world:room`·진입 인벤
  * 스냅샷 `inventory:snapshot{reason:'entry'}`·진입 스탯 스냅샷 `character:stats` 프레임을 명시 소비하고,
  * 두 스냅샷은 `inventory`·`stats`로 돌려준다).
  */
@@ -359,7 +361,7 @@ async function enterWorld(
   inventory: ServerEvent
   stats: ServerEvent
 }> {
-  const reader = createMessageReader(client)
+  const reader = skipWorldNotices(createMessageReader(client))
   await waitForOpen(client)
   await reader.next() // system:hello
   client.send(JSON.stringify({ type: 'system:ready', protocolVersion: PROTOCOL_VERSION }))
@@ -369,6 +371,7 @@ async function enterWorld(
   const entered = await reader.next() // session:entered
   const room = await reader.next() // world:room(배치 통지)
   const inventory = await reader.next() // inventory:snapshot{reason:'entry'}(진입 인벤 동기화)
+  await reader.next() // character:spells(배운 주문 목록)
   const stats = await reader.next() // character:stats(진입 스탯 스냅샷)
   return { reader, entered, room, inventory, stats }
 }
@@ -718,7 +721,11 @@ describe('공격 end-to-end (실 소켓 · 실 월드 틱)', () => {
     expect(await o.reader.next()).toEqual({
       type: 'item:observed',
       actor: { characterId: CHAR, name: CHAR_NAME },
-      itemName: COIN_NAME,
+      action: 'get',
+      itemNames: [COIN_NAME],
+      containerName: null,
+      amount: null,
+      wearflag: null,
     })
     const observerView = await o.reader.next()
     expect(observerView).toMatchObject({ type: 'world:room', roomId: ROOM_ARENA })

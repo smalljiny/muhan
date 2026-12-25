@@ -8,7 +8,7 @@ services:
     image: mongo:7
     # 호스트 디버깅용 publish(선택). 컨테이너 간 통신은 서비스명 mongo:27017로 이뤄진다.
     ports:
-      - '27017:27017'
+      - '127.0.0.1:27017:27017'
     healthcheck:
       test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping')"]
       interval: 5s

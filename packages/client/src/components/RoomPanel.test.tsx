@@ -10,7 +10,7 @@ import { RoomPanel } from './RoomPanel'
 // 정의를 공유해야 계약이 갈라지지 않는다(리터럴 사본을 새로 만들지 않는다).
 
 describe('RoomPanel', () => {
-  it('renders the room name, description, exits, people, items and creatures', () => {
+  it('renders exits, creatures, people and items under their headings in order', () => {
     render(
       <RoomPanel
         room={makeRoom()}
@@ -21,8 +21,12 @@ describe('RoomPanel', () => {
       />,
     )
 
-    expect(screen.getByRole('heading', { name: '무한의 광장' })).toBeInTheDocument()
-    expect(screen.getByText('넓은 광장이 펼쳐져 있다.')).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 2 }).map((el) => el.textContent)).toEqual([
+      '출구',
+      '몬스터',
+      '사람',
+      '사물',
+    ])
     expect(screen.getByRole('button', { name: '북' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '동' })).toBeInTheDocument()
     expect(within(screen.getByLabelText('사람')).getByText('타이')).toBeInTheDocument()
@@ -33,24 +37,61 @@ describe('RoomPanel', () => {
     expect(creatures.getByText('Lv.2')).toBeInTheDocument()
   })
 
-  it('falls back to 이름 없는 곳 when the room name is empty (OQ2)', () => {
+  // 가려진 방(obscured, 스펙 §3.5·D10) — 문구 줄만 그린다. 서버가 내용을 비워 보내지만
+  // 패널이 obscured만으로 섹션을 건너뛰는지 확인하려고 내용 필드를 채운 픽스처를 쓴다.
+  const BLIND_LINE = '당신은 눈이 멀어 아무것도 볼 수 없습니다.'
+  const DARK_LINE = '너무 어두워서 볼 수가 없습니다.'
+
+  function renderObscured(obscured: 'dark' | 'blind') {
     render(
       <RoomPanel
-        room={makeRoom({ name: '' })}
+        room={makeRoom({ obscured })}
         selfCharacterId={null}
         onMove={vi.fn()}
         onAttack={vi.fn()}
         onGetItem={vi.fn()}
       />,
     )
+  }
 
-    expect(screen.getByRole('heading', { name: '이름 없는 곳' })).toBeInTheDocument()
+  function expectRoomContentHidden() {
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument()
+    expect(screen.queryByText('무한의 광장')).not.toBeInTheDocument()
+    expect(screen.queryByText('넓은 광장이 펼쳐져 있다.')).not.toBeInTheDocument()
+    expect(screen.queryByText('이름 없는 곳')).not.toBeInTheDocument()
+    expect(screen.queryByText('나갈 곳이 없다.')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('출구')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('사람')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('사물')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('몬스터')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  }
+
+  it('renders only the blind and dark lines for an obscured blind room', () => {
+    renderObscured('blind')
+
+    const lines = screen.getAllByText(/볼 수/)
+    expect(lines.map((line) => line.textContent)).toEqual([BLIND_LINE, DARK_LINE])
+    expectRoomContentHidden()
   })
 
-  it("falls back to 설명이 없다. when the long description is empty (OQ2')", () => {
+  it('renders only the dark line for an obscured dark room', () => {
+    renderObscured('dark')
+
+    const lines = screen.getAllByText(/볼 수/)
+    expect(lines.map((line) => line.textContent)).toEqual([DARK_LINE])
+    expectRoomContentHidden()
+  })
+
+  // 방 이름은 머리글(Header)이, 설명은 로그의 방 띠(RoomBand)가 빈 값의 대체 문구까지 맡는다.
+  it.each([
+    ['이름과 설명이 있어도', {}],
+    ['이름이 비어도', { name: '' }],
+    ['설명이 비어도', { longDesc: '' }],
+  ])('%s 방 이름과 설명을 그리지 않는다', (_name, overrides) => {
     render(
       <RoomPanel
-        room={makeRoom({ longDesc: '' })}
+        room={makeRoom(overrides)}
         selfCharacterId={null}
         onMove={vi.fn()}
         onAttack={vi.fn()}
@@ -58,7 +99,15 @@ describe('RoomPanel', () => {
       />,
     )
 
-    expect(screen.getByText('설명이 없다.')).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: '출구' })).toBeInTheDocument()
+    for (const text of [
+      '무한의 광장',
+      '이름 없는 곳',
+      '넓은 광장이 펼쳐져 있다.',
+      '설명이 없다.',
+    ]) {
+      expect(screen.queryByText(text)).not.toBeInTheDocument()
+    }
   })
 
   const TWO_OCCUPANTS = [
@@ -211,7 +260,7 @@ describe('RoomPanel', () => {
     // 사물·몬스터 행의 조작 버튼(주워·공격)은 출구와 무관하게 남는다 — 출구 버튼이 하나도 없음을
     // 패널 전체 버튼 중 행 조작 버튼만 남는다는 것으로 확인한다.
     const labels = screen.queryAllByRole('button').map((button) => button.textContent)
-    expect(labels).toEqual(['주워', '공격'])
+    expect(labels).toEqual(['공격', '주워'])
   })
 
   it('renders a hostile occupant name as text without creating an element from it', () => {
@@ -355,7 +404,7 @@ describe('RoomPanel', () => {
     })
   })
 
-  describe('notices', () => {
+  describe('presence', () => {
     // world:presence 픽스처 — 대상은 makeRoom() 점유자(c1)와 다른 c2다.
     function presence(change: PresenceEvent['change'], name = '개발전사'): PresenceEvent {
       return {
@@ -366,82 +415,12 @@ describe('RoomPanel', () => {
       }
     }
 
-    it('renders notices in order under the 알림 list', () => {
-      const notices = ['개발전사님이 도착하였습니다.', '개발전사님이 북쪽으로 갔습니다.']
-      render(
-        <RoomPanel
-          room={makeRoom({ notices })}
-          selfCharacterId="c1"
-          onMove={vi.fn()}
-          onAttack={vi.fn()}
-          onGetItem={vi.fn()}
-        />,
-      )
-
-      const items = within(screen.getByLabelText('알림'))
-        .getAllByRole('listitem')
-        .map((li) => li.textContent)
-      expect(items).toEqual(notices)
-    })
-
-    it('renders repeated identical notices as separate items', () => {
-      // 같은 문장이 반복될 수 있다(같은 사람이 들락날락) — 둘 다 보여야 한다.
-      const notices = ['개발전사님이 도착하였습니다.', '개발전사님이 도착하였습니다.']
-      render(
-        <RoomPanel
-          room={makeRoom({ notices })}
-          selfCharacterId="c1"
-          onMove={vi.fn()}
-          onAttack={vi.fn()}
-          onGetItem={vi.fn()}
-        />,
-      )
-
-      expect(within(screen.getByLabelText('알림')).getAllByRole('listitem')).toHaveLength(2)
-    })
-
-    it('omits the notices list when there are no notices', () => {
-      render(
-        <RoomPanel
-          room={makeRoom({ notices: [] })}
-          selfCharacterId="c1"
-          onMove={vi.fn()}
-          onAttack={vi.fn()}
-          onGetItem={vi.fn()}
-        />,
-      )
-
-      expect(screen.queryByLabelText('알림')).not.toBeInTheDocument()
-    })
-
-    it('renders a notice with a markup name as text only', () => {
-      const room = applyPresence(
-        makeRoom({ notices: [] }),
-        presence({ change: 'entered', announce: true }, '<b>x</b>'),
-      )
-      const { container } = render(
-        <RoomPanel
-          room={room}
-          selfCharacterId="c1"
-          onMove={vi.fn()}
-          onAttack={vi.fn()}
-          onGetItem={vi.fn()}
-        />,
-      )
-
-      expect(container.querySelector('b')).toBeNull()
-      expect(
-        within(screen.getByLabelText('알림')).getByText('<b>x</b>님이 도착하였습니다.'),
-      ).toBeInTheDocument()
-    })
-
-    it('drops an exited occupant from people without adding a notice', () => {
+    it('drops an exited occupant from people', () => {
       const start = makeRoom({
         occupants: [
           { characterId: 'c1', name: '타이' },
           { characterId: 'c2', name: '개발전사' },
         ],
-        notices: [],
       })
       const room = applyPresence(start, presence({ change: 'exited', announce: false }))
       render(
@@ -456,7 +435,6 @@ describe('RoomPanel', () => {
 
       expect(screen.queryByText('개발전사')).not.toBeInTheDocument()
       expect(screen.queryByLabelText('사람')).not.toBeInTheDocument()
-      expect(screen.queryByLabelText('알림')).not.toBeInTheDocument()
     })
   })
 })

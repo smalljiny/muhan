@@ -34,6 +34,8 @@ import { SPELL_NO } from 'shared'
  * max(1, 25-14)=11씩, 합 22이고 pick 1이면 첫 점유자(먼저 진입한 표적)다. 몬스터 민첩이 플레이어 이상이라
  * 민첩 회피 굴림은 단축평가로 굴리지 않는다.
  * 굴림 예산(다음 행동 tick): 몬스터 근접 명중 1 + 표적 반격 빗맞음 1(관찰자는 적이 아니라 반격하지 않는다).
+ * 굴림 예산(은신 단독): 은신 활성 tick엔 자격 후보가 없어 0개, 만료 뒤 첫 행동 tick엔 단일 후보 pick 1개.
+ * 굴림 예산(은신 + 비은신 동석): 후보가 비은신 점유자 하나라 가중치 11, pick 1개가 그 점유자를 고른다.
  */
 
 const T = 'char-t'
@@ -173,6 +175,74 @@ describe('몬스터 tick 프로덕션 조립 — 선공 통지(G5)', () => {
     expect(combatRngScript.remaining()).toBe(0)
     expect(only(aggroEvents(h, T), 'combat:aggro').target).toEqual({ characterId: T, name: '갑돌' })
     expect(h.creatureIn(h.arena, m.instanceId)?.enemies).toEqual([T])
+    expect(h.logger.error).not.toHaveBeenCalled()
+  })
+
+  it('영속 은신은 선공 tick 시각으로 판정한다 — 활성 중엔 제외, 만료 뒤 첫 행동 tick엔 선공한다', async () => {
+    // 은신(PHIDDN)은 영속 `hidden` 필드에서 합성 경로(composeCharacterFlags)를 거쳐 flags에 실린다.
+    const hiddenUntil = START_TICK + 5
+    const m = monster(`${ARENA}:c0`, '고블린', {
+      flags: F_SET('0000000000000000', MAGGRE),
+      dexterity: SEED_DEXTERITY,
+    })
+    const h = harness({
+      arenaCreatures: [m],
+      seeds: [player(T, '갑돌', ARENA, { hidden: { until: hiddenUntil } })],
+    })
+    await h.enter(T)
+    h.clearSent()
+    h.setNow(START_TICK)
+    expect(m.dexterity).toBeGreaterThanOrEqual(h.state(T).dexterity)
+
+    // ── 은신 활성 tick ── 자격 플레이어가 없어 표적 선택 굴림도 없다.
+    combatRngScript.load([])
+    h.runCreatureTick()
+    expect(combatRngScript.consumed()).toHaveLength(0)
+    expect(aggroEvents(h, T)).toHaveLength(0)
+
+    // ── 만료 뒤 첫 행동 tick ── 단일 후보라 pick 범위는 그 가중치(11) 안이다.
+    const after = h.creatureIn(h.arena, m.instanceId)
+    if (after === undefined) throw new Error('몬스터가 방에 없다')
+    expect(after.enemies).toEqual([])
+    const nextAt = Math.max(after.nextActionAt ?? 0, hiddenUntil + 1)
+    h.clearSent()
+    h.setNow(nextAt)
+
+    combatRngScript.load([PICK_FIRST])
+    h.runCreatureTick()
+    expect(combatRngScript.remaining()).toBe(0)
+    expect(only(aggroEvents(h, T), 'combat:aggro').target).toEqual({ characterId: T, name: '갑돌' })
+    expect(h.creatureIn(h.arena, m.instanceId)?.enemies).toEqual([T])
+    expect(h.logger.error).not.toHaveBeenCalled()
+  })
+
+  it('은신 첫 점유자를 건너뛰고 비은신 동석자를 선공한다', async () => {
+    const m = monster(`${ARENA}:c0`, '고블린', {
+      flags: F_SET('0000000000000000', MAGGRE),
+      dexterity: SEED_DEXTERITY,
+    })
+    const h = harness({
+      arenaCreatures: [m],
+      seeds: [
+        player(T, '갑돌', ARENA, { hidden: { until: START_TICK + 5 } }),
+        player(O, '구경꾼', ARENA),
+      ],
+    })
+    // 진입 순서 T → O — 은신이 무시되면 pick 1은 첫 점유자 T를 고른다.
+    await h.enter(T)
+    await h.enter(O)
+    h.clearSent()
+    h.setNow(START_TICK)
+    expect(m.dexterity).toBeGreaterThanOrEqual(h.state(O).dexterity)
+
+    // ── 선공 tick ── 후보가 O 하나라 pick 1이 O를 고른다.
+    combatRngScript.load([PICK_FIRST])
+    h.runCreatureTick()
+    expect(combatRngScript.remaining()).toBe(0)
+
+    const aggro = only(aggroEvents(h, O), 'combat:aggro')
+    expect(aggro.target).toEqual({ characterId: O, name: '구경꾼' })
+    expect(h.creatureIn(h.arena, m.instanceId)?.enemies).toEqual([O])
     expect(h.logger.error).not.toHaveBeenCalled()
   })
 })

@@ -221,6 +221,54 @@ describe('resolvePlayerDot — 분기 C realm 저항 게이트(D7)·말단 hp', 
   })
 })
 
+describe('resolvePlayerDot — 잠력격발 유효 최대치(#249)', () => {
+  /** 활성 잠력격발(now === until 경계 포함). */
+  const ACTIVE_UP_DMG = { until: NOW, readyAt: NOW + 1080 }
+
+  it('활성 중 독 피해 굴림 상한은 trunc((hpmax+100)/5)다', () => {
+    const char = makeChar({ statusEffects: ACTIVE_POISON, upDmg: ACTIVE_UP_DMG })
+    const calls: Array<[number, number]> = []
+    resolvePlayerDot(char, roomWith(), ctxOf(fixedRng(10, calls)))
+
+    expect(calls).toEqual([[1, Math.trunc((resolveHpMax(char) + 100) / 5)]])
+  })
+
+  it('만료(now = until + 1) 뒤 독 피해 굴림 상한은 기본 trunc(hpmax/5)다', () => {
+    const char = makeChar({
+      statusEffects: ACTIVE_POISON,
+      upDmg: { until: NOW - 1, readyAt: NOW + 1080 },
+    })
+    const calls: Array<[number, number]> = []
+    resolvePlayerDot(char, roomWith(), ctxOf(fixedRng(10, calls)))
+
+    expect(calls).toEqual([[1, POISON_MAX]])
+  })
+
+  it('활성 중 말단 재생 클램프는 기본 최대치 +100까지 올린다', () => {
+    const room = roomWith(RPHARM, RPBEFU)
+    const base = makeChar()
+    const char = makeChar({
+      hpCurrent: resolveHpMax(base),
+      mpCurrent: resolveMpMax(base),
+      upDmg: ACTIVE_UP_DMG,
+    })
+    const result = resolvePlayerDot(char, room, ctxOf(seqRng([1, 1]))).character
+
+    expect(result.hpCurrent).toBeGreaterThan(resolveHpMax(base))
+    expect(result.mpCurrent).toBeGreaterThan(resolveMpMax(base))
+    const capped = makeChar({
+      hpCurrent: resolveHpMax(base) + 100,
+      mpCurrent: resolveMpMax(base) + 100,
+      upDmg: ACTIVE_UP_DMG,
+    })
+    const clamped = resolvePlayerDot(capped, room, ctxOf(seqRng([1, 1]))).character
+    expect([clamped.hpCurrent, clamped.mpCurrent]).toEqual([
+      resolveHpMax(base) + 100,
+      resolveMpMax(base) + 100,
+    ])
+  })
+})
+
 describe('resolvePlayerDot — 분기 C RPMPDR', () => {
   it('mp를 MIN(mp,3) 드레인하고 재생하지 않는다', () => {
     const result = resolvePlayerDot(makeChar(), roomWith(RPHARM, RPMPDR), ctxOf(fixedRng(10)))

@@ -1,12 +1,14 @@
 import Fastify, { type FastifyInstance } from 'fastify'
 import type { ServerOptions as HttpsServerOptions } from 'node:https'
 import type { HealthStatus } from 'shared'
+import { handleHttpError } from './httpErrorHandler.js'
 import { registerWebsocket } from './ws/plugin.js'
 import type { SessionAuthPort } from './auth/sessionAuthPort.js'
 import { InMemorySessionAuthAdapter } from './auth/inMemorySessionAuthAdapter.js'
 import { registerDevLoginRoute } from './auth/devLoginRoute.js'
 import type { SessionLifecyclePort } from './ws/sessionLifecyclePort.js'
 import type { LiveWorldWiringBundle } from './ws/liveWorldWiring.js'
+import type { BankWiringInputs } from './ws/bankDeps.js'
 
 /**
  * Fastify 앱 인스턴스를 구성한다 (listen 하지 않음).
@@ -38,6 +40,9 @@ import type { LiveWorldWiringBundle } from './ws/liveWorldWiring.js'
  * 이 묶음에서 파생한 것 하나뿐이다 — 별도 진입 바인딩 인자는 없다. 묶음이 없으면 진입 seam을 통째로 건너뛴다
  * (T4.5, 기존 동작 보존). 채널·세션 수명 포트는 이와 달리 명시 lifecyclePort·channelPort가 함께 주어지면 그
  * 명시 포트가 묶음 파생보다 우선한다(explicit > bundle > noop).
+ *
+ * `deps.bankWiringInputs`는 은행 명령 입력이다. 라이브 월드 묶음과 따로 registerWebsocket에 넘긴다(스펙 D13).
+ * 미주입이면 `item:bank`가 미등록(unknown_type)이다.
  */
 export function buildApp(deps?: {
   pingDb?: () => Promise<boolean>
@@ -46,6 +51,7 @@ export function buildApp(deps?: {
   lifecyclePort?: SessionLifecyclePort
   devLoginSeedCookie?: string
   liveWorldDeps?: LiveWorldWiringBundle
+  bankWiringInputs?: BankWiringInputs
 }): FastifyInstance {
   // logger를 활성화해 부팅/에러 경로 진단(index.ts의 listen 실패 처리)이 실제로 출력되게 한다.
   // https를 넘기면 Fastify가 https.Server를 만든다(TLS-ready pass-through). Fastify 타입 오버로드가
@@ -54,6 +60,9 @@ export function buildApp(deps?: {
     ? Fastify({ logger: true, https: deps.https })
     : Fastify({ logger: true })
   const pingDb = deps?.pingDb
+
+  // 루트에 한 번 걸면 캡슐 안의 라우트(`/game`)도 물려받는다.
+  app.setErrorHandler(handleHttpError)
 
   app.get('/health', async (): Promise<HealthStatus> => {
     if (!pingDb) return { status: 'degraded', db: 'down' }
@@ -86,6 +95,7 @@ export function buildApp(deps?: {
     undefined,
     undefined,
     deps?.liveWorldDeps,
+    deps?.bankWiringInputs,
   )
 
   return app

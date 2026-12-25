@@ -1,4 +1,4 @@
-import type { EntryLogger } from '../world/liveCharacterEntry.js'
+import type { EntryLogger } from '../world/entryLogger.js'
 
 /**
  * 예외 격리 헬퍼 — 던지면 안 되는 경로(presence 방송·라운드 통지·tick 래퍼·사망 seam 등)가 공유한다.
@@ -47,4 +47,27 @@ export function isolateCall(
     logError({ err, ...fields }, msg)
     return false
   }
+}
+
+/**
+ * 응답 뒤 처리 — 시전자에게 이벤트를 순서대로 push(각각 격리)한 뒤 `afterResponse`(지연 사망, 대화 축지법의 이동)를
+ * 실행한다(D11, #248 D18 — 송신 실패와 무관하게 실행한다).
+ */
+export function pushThenRun<E>(
+  deps: {
+    readonly logger: IsolateLogger
+    readonly sendToCharacter: (characterId: string, event: E) => void
+  },
+  casterId: string,
+  events: readonly E[],
+  afterResponse: () => void,
+  logMessage: string,
+): void {
+  const logError = safeLogError(deps.logger)
+  for (const event of events) {
+    isolateCall(logError, { casterId, step: 'caster-send' }, logMessage, () =>
+      deps.sendToCharacter(casterId, event),
+    )
+  }
+  afterResponse()
 }

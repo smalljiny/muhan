@@ -4,13 +4,6 @@ import { RNOKIL, RSUVIV } from '../world/moveGates.js'
 import { PVP_COOLDOWN_INCREMENT, CARETAKER } from './constants.js'
 
 /**
- * 플레이어 지목 거부 문구 — PvP 영속 경로(PCHAOS·PFAMIL)가 없는 동안 근접 공격(attack.ts)과 공격 주문
- * (castGates.ts)이 사람을 지목하면 `checkPvpGate`에 닿기 전에 이 문구로 끊는다(포트 신규, #122 D2).
- * 두 경로가 같은 문구를 내야 하므로 단일 출처로 둔다.
- */
-export const PLAYER_TARGET_REJECT = '아직 사람은 공격할 수 없습니다'
-
-/**
  * 전투 개시 자격 게이트 — command5.c:146-201 오라클 충실 이식.
  *   - checkTargetImmunityPre: 플레이어→몬스터 MUNKIL 판정(:146). registerEnemy **전** 거부(aggro 미등록).
  *   - checkTargetImmunityPost: 플레이어→몬스터 MMGONL/MENONL 판정(:160-173). registerEnemy **후** 거부
@@ -49,13 +42,14 @@ export interface TargetImmunityInput {
 export interface PvpGateInput {
   /** 공격자 플레이어 — hex flags + level. 선악 게이트는 양쪽 검사 모두 attacker.level을 쓴다(오라클). */
   readonly attacker: { readonly flags: string; readonly level: number }
-  /** 대상 플레이어 — hex flags. */
-  readonly defender: { readonly flags: string }
+  /** 대상 플레이어 — hex flags + level. level은 주문 규칙표의 저레벨 보호(magic1.c:1053)만 읽는다. */
+  readonly defender: { readonly flags: string; readonly level: number }
   /** 현재 방 — number[] flags. RNOKIL(안전지대)·RSUVIV(대련장)를 읽는다. */
   readonly room: { readonly flags: number[] }
   /**
-   * 가족-전쟁 판정 결과(주입 seam). 원작 `check_war(...)` 대체값이다 — 양측 PFAMIL일 때만 의미가
-   * 있으며, true면 선악 게이트를 재적용(전쟁 중 패거리원 교전 허용), false면 스킵(평시 패거리 보호).
+   * 패거리 전쟁 판정 결과(주입 seam). 원작 `check_war(...)`(command12.c:430-449, `checkWar`)의 반환값이다 —
+   * 양측 PFAMIL일 때만 의미가 있으며, true(1: 전쟁 쌍이 아님·전쟁 없음)면 선악 검사를 적용하고,
+   * false(0: 서로 전쟁 중인 두 패거리)면 선악 검사를 생략한다. 호출자가 `checkWar`에 지금 전쟁을 넘겨 얻는다.
    * 이름을 `atWar`가 아닌 `checkWarResult`로 두어, 미래에 연결하는 사람이 의미를 조용히 뒤집지 못하게 한다.
    */
   readonly checkWarResult: boolean
@@ -96,19 +90,96 @@ export function checkTargetImmunityPost(input: TargetImmunityInput): CombatGateR
 }
 
 /**
- * PvP 3중 게이트 — 플레이어→플레이어(command5.c:176-201).
- *   1) RNOKIL 방 → 무조건 거부(안전지대).
- *   2) 양측 PFAMIL이면 consentApplies = checkWarResult, 아니면 consentApplies = true.
- *   3) consentApplies면 선악 게이트: 공격자/대상 중 하나라도 선(비 PCHAOS)하고 attacker.level<128이고
- *      비 RSUVIV면 거부(양쪽 검사 모두 attacker.level 사용 — 오라클 그대로).
- *   4) 양측 패거리 + 평화(checkWarResult=false)면 선악 게이트를 스킵하고 허용(오라클 재현, 정정 금지).
- * 통과 시 쿨다운 증분 +3(PVP_COOLDOWN_INCREMENT).
+ * 패거리 전쟁 판정 — command12.c:430-449 `check_war` 순수 이식. 반환값은 원본의 1/0을 true/false로 옮긴다.
+ *   - 어느 쪽 패거리 번호가 0(무소속)이면 true.
+ *   - atWar(원본 전역 `AT_WAR`)가 0(전쟁 없음)이면 true.
+ *   - atWar = 패거리1 * 16 + 패거리2로 인코딩된 두 패거리가 (a, b) 또는 (b, a)면 false(서로 전쟁 중).
+ *   - 그 밖은 true.
+ * atWar는 전쟁 상태(`family/familyWar.ts`)의 `atWar()`가 만든다. 상태가 없는 조립은 넘기지 않아 결과가 항상 true다.
  */
-export function checkPvpGate(input: PvpGateInput): CombatGateResult {
+export function checkWar(firstNum: number, secondNum: number, atWar = 0): boolean {
+  const warFamily1 = Math.trunc(atWar / 16)
+  const warFamily2 = atWar % 16
+
+  if (firstNum === 0 || secondNum === 0) return true
+  if (atWar === 0) return true
+
+  if (firstNum === warFamily1 && secondNum === warFamily2) return false
+  if (secondNum === warFamily1 && firstNum === warFamily2) return false
+  return true
+}
+
+/**
+ * PvP 게이트 규칙표 — 근접(command5.c:175-201)과 공격 주문(magic1.c:1048-1077)은 패거리·`check_war` 구조가
+ * 같고 아래 항목만 다르다(스펙 D1).
+ *   - messages: 거부 문구. lowLevel은 저레벨 보호를 켠 규칙표에서만 쓴다.
+ *   - alignmentLevelCap: 공격자 level이 이 값 이상이면 선악 검사를 건너뛴다(근접 `level < 128`). 생략하면 항상 검사.
+ *   - lowLevelGuard: `(공격자 level+3)/4 < 4 && (대상 level+3)/4 > 5`면 거부(주문만, magic1.c:1053-1056).
+ *   - cooldownIncrement: 통과 시 공격자 쿨다운 증분(근접 +3 command5.c:203, 주문 0).
+ */
+export interface PvpRules {
+  readonly messages: {
+    readonly noKill: string
+    readonly attackerGood: string
+    readonly defenderGood: string
+    readonly lowLevel?: string
+  }
+  readonly alignmentLevelCap?: number
+  readonly lowLevelGuard: boolean
+  readonly cooldownIncrement: number
+}
+
+/** 근접 규칙표 — command5.c:175-203. `checkPvpGate`의 기본값이라 근접 호출부는 인자를 넘기지 않는다. */
+export const MELEE_PVP_RULES: PvpRules = {
+  messages: {
+    noKill: '이 곳에서는 싸울 수 없습니다.',
+    attackerGood: '당신은 선하다는걸 아세요.',
+    defenderGood: '그 사용자는 선해서 공격할 수 없습니다.',
+  },
+  alignmentLevelCap: 128,
+  lowLevelGuard: false,
+  cooldownIncrement: PVP_COOLDOWN_INCREMENT,
+}
+
+/** 공격 주문 규칙표 — magic1.c:1048-1077. level 상한 없이 선악을 검사하고 저레벨 보호를 켠다. 증분 0. */
+export const SPELL_PVP_RULES: PvpRules = {
+  messages: {
+    noKill: '이 방에선 전투가 금지되있습니다.',
+    attackerGood: '미안하지만 당신은 선합니다.',
+    defenderGood: '미안하지만 그사람은 선합니다.',
+    lowLevel: '!! 좋아요.. 죽을려면 무슨짓을 못하겠어요. !!',
+  },
+  lowLevelGuard: true,
+  cooldownIncrement: 0,
+}
+
+/** 원본 정수 나눗셈 `(level+3)/4` — magic1.c:1053의 레벨 구간. */
+const levelTier = (level: number): number => Math.trunc((level + 3) / 4)
+
+/**
+ * PvP 3중 게이트 — 플레이어→플레이어. 규칙표(`rules`)가 근접·주문의 차이를 정한다(기본값 근접).
+ *   1) RNOKIL 방 → 무조건 거부(안전지대).
+ *   1') lowLevelGuard면 저레벨 시전자가 고레벨 대상을 노릴 때 거부(magic1.c:1053-1056).
+ *   2) 양측 PFAMIL이면 consentApplies = checkWarResult, 아니면 consentApplies = true.
+ *   3) consentApplies면 선악 게이트: 공격자/대상 중 하나라도 선(비 PCHAOS)하고 비 RSUVIV면 거부. 근접은
+ *      attacker.level < 128일 때만 검사한다(양쪽 검사 모두 attacker.level 사용 — 오라클 그대로).
+ *   4) 양측 패거리 + checkWarResult가 1(전쟁 쌍이 아님·전쟁 없음)이면 선악 검사 적용, 0(서로 전쟁 중인
+ *      두 패거리)이면 선악 검사 생략하고 허용(오라클 재현, 정정 금지).
+ * 통과 시 쿨다운 증분은 rules.cooldownIncrement(근접 +3, 주문 0).
+ */
+export function checkPvpGate(
+  input: PvpGateInput,
+  rules: PvpRules = MELEE_PVP_RULES,
+): CombatGateResult {
   const { attacker, defender, room, checkWarResult } = input
+  const { messages } = rules
 
   if (hasFlag(room.flags, RNOKIL)) {
-    return { ok: false, reason: '이 곳에서는 싸울 수 없습니다.' }
+    return { ok: false, reason: messages.noKill }
+  }
+
+  if (rules.lowLevelGuard && levelTier(attacker.level) < 4 && levelTier(defender.level) > 5) {
+    return { ok: false, reason: messages.lowLevel ?? messages.noKill }
   }
 
   // PFAMIL은 "패거리 가입 여부" boolean이지 특정 패거리 ID가 아니다 — 어느 패거리에 속하는지·
@@ -118,15 +189,17 @@ export function checkPvpGate(input: PvpGateInput): CombatGateResult {
   const consentApplies = !bothInFamily || checkWarResult
 
   if (consentApplies) {
-    // 오라클: 두 선악 검사 모두 attacker.level(<128) + 비 RSUVIV 방을 공유 조건으로 쓴다.
-    const alignmentGateActive = attacker.level < 128 && !hasFlag(room.flags, RSUVIV)
+    // 오라클: 두 선악 검사 모두 (근접이면 attacker.level < 128) + 비 RSUVIV 방을 공유 조건으로 쓴다.
+    const underCap =
+      rules.alignmentLevelCap === undefined || attacker.level < rules.alignmentLevelCap
+    const alignmentGateActive = underCap && !hasFlag(room.flags, RSUVIV)
     if (alignmentGateActive && !F_ISSET(attacker.flags, PCHAOS)) {
-      return { ok: false, reason: '당신은 선하다는걸 아세요.' }
+      return { ok: false, reason: messages.attackerGood }
     }
     if (alignmentGateActive && !F_ISSET(defender.flags, PCHAOS)) {
-      return { ok: false, reason: '그 사용자는 선해서 공격할 수 없습니다.' }
+      return { ok: false, reason: messages.defenderGood }
     }
   }
 
-  return { ok: true, cooldownIncrement: PVP_COOLDOWN_INCREMENT }
+  return { ok: true, cooldownIncrement: rules.cooldownIncrement }
 }

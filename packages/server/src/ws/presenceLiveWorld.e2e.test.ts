@@ -123,6 +123,7 @@ function buildHarness(): PresenceHarness {
     markDirtyRelocating: vi.fn(),
     peekPending: () => undefined,
     peekPendingObjects: () => [],
+    whenUnfenced: () => Promise.resolve(),
     currentHour: () => 12, // 밤 게이트 회피
     now: () => 0,
     onRoomEntered: vi.fn(),
@@ -143,8 +144,8 @@ function buildHarness(): PresenceHarness {
 }
 
 /**
- * connect→hello→ready→characterList→prompt→selectCharacter→entered→world:room→inventory:snapshot→character:stats
- * 까지 왕복한다.
+ * connect→hello→ready→characterList→prompt→selectCharacter→entered→world:room→inventory:snapshot
+ * →character:spells→character:stats까지 왕복한다.
  * 진입 프레임(session:entered 또는 session:resumed)을 함께 돌려줘 호출자가 진입 경로를 단언하게 한다.
  */
 async function enterWorldWithFrame(
@@ -161,6 +162,7 @@ async function enterWorldWithFrame(
   const entered = await reader.next() // session:entered | session:resumed
   await reader.next() // world:room(배치 통지)
   await reader.next() // inventory:snapshot{reason:'entry'}(진입 인벤 동기화)
+  await reader.next() // character:spells(배운 주문 목록)
   await reader.next() // character:stats(진입 스탯 스냅샷)
   return { reader, entered }
 }
@@ -274,7 +276,7 @@ describe('world:presence end-to-end (실 소켓 2세션)', () => {
       type: 'world:presence',
       roomId: ROOM_START,
       subject: { kind: 'player', characterId: CHAR_A, name: NAME_A },
-      change: { change: 'moved-out', direction: EXIT_EAST, announce: true },
+      change: { change: 'moved-out', direction: EXIT_EAST, announce: true, fled: false },
     })
 
     // A: (4)부터 A 자신의 표식까지 같은 관찰 구간에서 subject A의 presence는 0건이다.

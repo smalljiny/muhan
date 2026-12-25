@@ -1,8 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { PROTOCOL_VERSION } from 'shared'
-import { describe, expect, it, vi } from 'vitest'
-import type { Mock } from 'vitest'
+import { describe, expect, it, vi, type Mock } from 'vitest'
 
 import { App } from './App'
 import {
@@ -34,9 +33,9 @@ function driveToCreating(socket: SocketLike): void {
 }
 
 describe('App', () => {
-  it('renders the placeholder heading', () => {
+  it('renders the logo heading', () => {
     render(<App socketFactory={() => makeFakeSocket()} />)
-    expect(screen.getByRole('heading', { name: '무한' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '무한대전' })).toBeInTheDocument()
   })
 
   it('renders the connecting placeholder before entering a session (phase=connecting)', () => {
@@ -44,7 +43,7 @@ describe('App', () => {
 
     // 초기 phase='connecting'에서는 진입 대기 안내만 렌더되고 셸은 아직 없다.
     expect(screen.getByText('연결 중…')).toBeInTheDocument()
-    expect(screen.queryByRole('list', { name: '이벤트 로그' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('log', { name: '기록' })).not.toBeInTheDocument()
   })
 
   it('connects the client on mount via the injected socket factory', () => {
@@ -65,7 +64,7 @@ describe('App', () => {
     expect(factory).toHaveBeenCalledTimes(2)
   })
 
-  it('keeps the connection status and reconnect button across phase branches', () => {
+  it('keeps the connection status across phases and shows reconnect only before ready', () => {
     const socket = makeFakeSocket()
     render(<App socketFactory={() => socket} />)
 
@@ -73,10 +72,10 @@ describe('App', () => {
     expect(screen.getByLabelText('연결 상태')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '재연결' })).toBeInTheDocument()
 
-    // 진입 완료 후에도 phase 분기와 무관하게 상단에 유지된다.
+    // 진입 완료 후에도 연결 상태는 남고, 재연결은 준비 상태가 아닐 때만 보인다.
     driveToEntered(socket)
     expect(screen.getByLabelText('연결 상태')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '재연결' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '재연결' })).not.toBeInTheDocument()
   })
 
   it('reflects the connection status on socket open', () => {
@@ -85,21 +84,21 @@ describe('App', () => {
 
     // 소켓 open → status 스냅샷 변경이 구독을 통해 재렌더로 흐른다(phase는 아직 connecting).
     act(() => socket.onopen?.(new Event('open')))
-    expect(screen.getByLabelText('연결 상태')).toHaveTextContent('connected')
+    expect(screen.getByLabelText('연결 상태')).toHaveAttribute('data-status', 'connected')
   })
 
-  it('renders the entered shell (EventLog + CommandInput) after driving to entered', () => {
+  it('renders the entered shell (GameLog + CommandInput) after driving to entered', () => {
     const socket = makeFakeSocket()
     render(<App socketFactory={() => socket} />)
 
     driveToEntered(socket)
 
-    expect(screen.getByRole('list', { name: '이벤트 로그' })).toBeInTheDocument()
+    expect(screen.getByRole('log', { name: '기록' })).toBeInTheDocument()
     expect(screen.getByLabelText('명령')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '보내기' })).toBeInTheDocument()
   })
 
-  it('reflects received events in the EventLog once entered', () => {
+  it('reflects received events in the GameLog once entered', () => {
     const socket = makeFakeSocket()
     render(<App socketFactory={() => socket} />)
 
@@ -131,7 +130,7 @@ describe('App', () => {
 
     driveToResumed(socket)
 
-    expect(screen.getByRole('list', { name: '이벤트 로그' })).toBeInTheDocument()
+    expect(screen.getByRole('log', { name: '기록' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '보내기' })).toBeInTheDocument()
     expect(screen.getByText('재접속됨')).toBeInTheDocument()
   })
@@ -251,7 +250,7 @@ describe('App', () => {
   })
 
   // 방 패널 연결 — 소켓에서 온 world:room이 스냅샷을 거쳐 화면에 도달하는 전 구간을 통합으로 확인한다.
-  // 방 내용 단정은 방 섹션 안으로 범위를 좁힌다(EventLog가 방 이름을 요약 줄로도 렌더한다).
+  // 방 내용 단정은 방 섹션 안으로 범위를 좁힌다(로그의 방 띠도 방 이름을 그린다).
   it('renders the room panel after a world:room frame arrives in the entered shell', () => {
     const socket = makeFakeSocket()
     render(<App socketFactory={() => socket} />)
@@ -260,35 +259,33 @@ describe('App', () => {
     emit(socket, roomEvent(makeRoom()))
 
     const panel = within(screen.getByLabelText('방'))
-    expect(panel.getByRole('heading', { name: '무한의 광장' })).toBeInTheDocument()
+    expect(panel.getByRole('button', { name: '북' })).toBeInTheDocument()
+    expect(within(screen.getByRole('banner')).getByText('무한의 광장')).toBeInTheDocument()
     // 진입 시퀀스의 본인(c1)은 사람 목록에서 빠지고, 목록이 비므로 섹션 자체가 없다.
     // selfCharacterId 연결을 잡는 유일한 단정 — RoomPanel 자체 내용 검증은 RoomPanel.test.tsx가 담당한다.
     expect(panel.queryByLabelText('사람')).not.toBeInTheDocument()
   })
 
-  it('summarizes a world:room frame as one line in the event log', () => {
+  it('draws a world:room frame as a room band in the log', () => {
     const socket = makeFakeSocket()
     render(<App socketFactory={() => socket} />)
 
     driveToEntered(socket)
     emit(socket, roomEvent(makeRoom()))
 
-    const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
-    expect(log.getByText('무한의 광장 (#1)')).toBeInTheDocument()
+    const log = within(screen.getByRole('log', { name: '기록' }))
+    expect(log.getByText('무한의 광장')).toBeInTheDocument()
   })
 
-  it('places the room panel above the event log', () => {
+  it('places the room panel after the log', () => {
     const socket = makeFakeSocket()
     render(<App socketFactory={() => socket} />)
 
     driveToEntered(socket)
     emit(socket, roomEvent(makeRoom()))
 
-    // 방 패널이 먼저 와야 이동 후 새 방이 로그 위에서 바로 보인다(플랜 T4.4).
-    // DOCUMENT_POSITION_FOLLOWING = 방 패널 기준으로 로그가 뒤에 있다.
-    const position = screen
-      .getByLabelText('방')
-      .compareDocumentPosition(screen.getByRole('list', { name: '이벤트 로그' }))
+    const log = screen.getByRole('log', { name: '기록' })
+    const position = log.compareDocumentPosition(screen.getByLabelText('방'))
     expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
@@ -315,8 +312,8 @@ describe('App', () => {
     emit(socket, roomEvent(makeEmptyRoom()))
 
     const panel = within(screen.getByLabelText('방'))
-    expect(panel.getByRole('heading', { name: '좁은 골목' })).toBeInTheDocument()
-    expect(panel.queryByRole('heading', { name: '무한의 광장' })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('banner')).getByText('좁은 골목')).toBeInTheDocument()
+    expect(within(screen.getByRole('banner')).queryByText('무한의 광장')).toBeNull()
     // 갱신은 델타가 아니라 교체다 — 이전 방의 출구·사물이 남지 않는다.
     expect(panel.getByRole('button', { name: '남' })).toBeInTheDocument()
     expect(panel.queryByRole('button', { name: '북' })).not.toBeInTheDocument()
@@ -332,7 +329,7 @@ describe('App', () => {
 
     expect(screen.getByText('재접속됨')).toBeInTheDocument()
     const panel = within(screen.getByLabelText('방'))
-    expect(panel.getByRole('heading', { name: '무한의 광장' })).toBeInTheDocument()
+    expect(panel.getByRole('button', { name: '북' })).toBeInTheDocument()
   })
 
   it('omits the room panel while no room has been received yet (room === null)', () => {
@@ -343,7 +340,7 @@ describe('App', () => {
     driveToEntered(socket)
 
     expect(screen.queryByLabelText('방')).not.toBeInTheDocument()
-    expect(screen.getByRole('list', { name: '이벤트 로그' })).toBeInTheDocument()
+    expect(screen.getByRole('log', { name: '기록' })).toBeInTheDocument()
     expect(screen.getByLabelText('명령')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '보내기' })).toBeInTheDocument()
   })
@@ -395,14 +392,14 @@ describe('App', () => {
       expect(parsedFrame(send, 'item:get')).toEqual({ type: 'item:get', instanceId: '64:i0' })
     })
 
-    it('shows the pickup sentence in the event log on item:gotGold', () => {
+    it('shows the pickup sentence in the log on item:gotGold', () => {
       const { socket } = renderInBattleRoom()
 
       emit(socket, { type: 'item:gotGold', name: '37냥', amount: 37, gold: 537 })
 
-      const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
+      const log = within(screen.getByRole('log', { name: '기록' }))
       expect(
-        log.getByText('당신은 37냥을(를) 줍습니다. 당신은 이제 537냥을 갖고 있습니다.'),
+        log.getByText('당신은 37냥을 줍습니다. 당신은 이제 537냥을 갖고 있습니다.'),
       ).toBeInTheDocument()
     })
 
@@ -471,7 +468,7 @@ describe('App', () => {
       emit(socket, TRAINED)
 
       // progress:trained는 describeEvent가 `[수련] 레벨 <level> (+<levelsGained>)` 한 줄로 요약한다(승급 시 ` · 무적|초인`).
-      const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
+      const log = within(screen.getByRole('log', { name: '기록' }))
       expect(log.getByText('[수련] 레벨 6 (+1)')).toBeInTheDocument()
     })
 
@@ -502,8 +499,59 @@ describe('App', () => {
         ],
       })
 
-      const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
+      const log = within(screen.getByRole('log', { name: '기록' }))
       expect(log.getByText('소지품: 단검, 약초 2개.')).toBeInTheDocument()
+    })
+
+    it('sends combat:flee when 도망 is clicked', async () => {
+      const { user, send } = renderInRoom()
+
+      await user.click(screen.getByRole('button', { name: '도망' }))
+
+      expect(parsedFrame(send, 'combat:flee')).toEqual({ type: 'combat:flee' })
+    })
+
+    it('disables 도망 when the status is not ready', () => {
+      const { socket } = renderInRoom()
+      expect(screen.getByRole('button', { name: '도망' })).toBeEnabled()
+
+      act(() => socket.onclose?.(new CloseEvent('close')))
+
+      expect(screen.getByRole('button', { name: '도망' })).toBeDisabled()
+    })
+
+    it('sends world:hide when 숨어 is clicked', async () => {
+      const { user, send } = renderInRoom()
+
+      await user.click(screen.getByRole('button', { name: '숨어' }))
+
+      expect(parsedFrame(send, 'world:hide')).toEqual({ type: 'world:hide' })
+    })
+
+    it('disables 숨어 when the status is not ready', () => {
+      const { socket } = renderInRoom()
+      expect(screen.getByRole('button', { name: '숨어' })).toBeEnabled()
+
+      act(() => socket.onclose?.(new CloseEvent('close')))
+
+      expect(screen.getByRole('button', { name: '숨어' })).toBeDisabled()
+    })
+
+    it('sends combat:upDmg when 잠력격발 is clicked', async () => {
+      const { user, send } = renderInRoom()
+
+      await user.click(screen.getByRole('button', { name: '잠력격발' }))
+
+      expect(parsedFrame(send, 'combat:upDmg')).toEqual({ type: 'combat:upDmg' })
+    })
+
+    it('disables 잠력격발 when the status is not ready', () => {
+      const { socket } = renderInRoom()
+      expect(screen.getByRole('button', { name: '잠력격발' })).toBeEnabled()
+
+      act(() => socket.onclose?.(new CloseEvent('close')))
+
+      expect(screen.getByRole('button', { name: '잠력격발' })).toBeDisabled()
     })
 
     it('disables 수련 and 소지품 when the status is not ready', () => {
@@ -519,227 +567,47 @@ describe('App', () => {
       for (const button of buttons()) expect(button).toBeDisabled()
     })
 
-    it('renders the action bar between the room panel and the logs', () => {
+    it('renders the suggestion bar between the log and the room panel', () => {
       renderInRoom()
 
       const room = screen.getByLabelText('방')
-      const bar = screen.getByRole('group', { name: '행동' })
-      const log = screen.getByRole('list', { name: '이벤트 로그' })
-      expect(room.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      expect(bar.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      const bar = screen.getByRole('group', { name: '이어 쓸 말' })
+      const log = screen.getByRole('log', { name: '기록' })
+      expect(log.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(bar.compareDocumentPosition(room) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
   })
 
-  describe('say input', () => {
-    // readyState를 테스트가 바꿀 수 있도록 getter로 노출한다(SocketLike.readyState는 readonly).
-    function renderInRoom() {
-      const user = userEvent.setup()
-      const send = vi.fn<(data: string) => void>()
-      const state = { readyState: 1 }
-      const socket: SocketLike = {
-        ...makeFakeSocket(),
-        send,
-        get readyState() {
-          return state.readyState
-        },
-      }
-      render(<App socketFactory={() => socket} />)
-      driveToEntered(socket)
-      emit(socket, roomEvent(makeRoom()))
-      return { user, send, socket, state }
-    }
+  it('sends chat:message on the say channel and logs chat:said as "말 이름: 내용"', async () => {
+    const user = userEvent.setup()
+    const send = vi.fn<(data: string) => void>()
+    const socket: SocketLike = { ...makeFakeSocket(), send }
+    render(<App socketFactory={() => socket} />)
+    driveToEntered(socket)
+    emit(socket, roomEvent(makeRoom()))
 
-    it('sends chat:message on the say channel and logs chat:said as "[말] 이름: 내용"', async () => {
-      const { user, send, socket } = renderInRoom()
+    await user.type(screen.getByRole('textbox', { name: '명령' }), '다들 안녕')
+    await user.click(screen.getByRole('button', { name: '말' }))
 
-      await user.type(screen.getByRole('textbox', { name: '말 입력' }), '안녕')
-      await user.click(screen.getByRole('button', { name: '말' }))
+    expect(JSON.parse(sentFrame(send, 'chat:message'))).toEqual({
+      type: 'chat:message',
+      channel: 'say',
+      text: '다들 안녕',
+    })
+    expect(screen.getByRole('textbox', { name: '명령' })).toHaveValue('')
 
-      expect(JSON.parse(sentFrame(send, 'chat:message'))).toEqual({
-        type: 'chat:message',
-        channel: 'say',
-        text: '안녕',
-      })
-      expect(screen.getByRole('textbox', { name: '말 입력' })).toHaveValue('')
-
-      emit(socket, {
-        type: 'chat:said',
-        channel: 'say',
-        speakerCharacterId: 'c2',
-        speakerName: '가람',
-        text: '반가워',
-      })
-
-      const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
-      expect(log.getByText('[말] 가람: 반가워')).toBeInTheDocument()
+    emit(socket, {
+      type: 'chat:said',
+      channel: 'say',
+      speakerCharacterId: 'c2',
+      speakerName: '가람',
+      text: '반가워',
     })
 
-    it('keeps the draft and shows 보내지 못했습니다. when the socket is closing', async () => {
-      const { user, send, state } = renderInRoom()
-      // CLOSING(2) — onclose 전이라 status는 ready로 남아 입력·제출이 열려 있다. WsClient.send만 송신을 막는다.
-      state.readyState = 2
-      const sayButton = screen.getByRole('button', { name: '말' })
-      expect(sayButton).toBeEnabled()
-
-      await user.type(screen.getByRole('textbox', { name: '말 입력' }), '안녕')
-      await user.click(sayButton)
-
-      const frames = send.mock.calls.map((call) => call[0])
-      expect(frames.some((f) => f.includes('"type":"chat:message"'))).toBe(false)
-      expect(screen.getByText('보내지 못했습니다.')).toBeInTheDocument()
-      expect(screen.getByRole('textbox', { name: '말 입력' })).toHaveValue('안녕')
-    })
-
-    it('disables 말 when the status is not ready', () => {
-      const { socket } = renderInRoom()
-      expect(screen.getByRole('button', { name: '말' })).toBeEnabled()
-
-      act(() => socket.onclose?.(new CloseEvent('close')))
-
-      expect(screen.getByRole('button', { name: '말' })).toBeDisabled()
-    })
-
-    it('renders the say input between the action bar and the logs', () => {
-      renderInRoom()
-
-      const bar = screen.getByRole('group', { name: '행동' })
-      const say = screen.getByRole('textbox', { name: '말 입력' })
-      const log = screen.getByRole('list', { name: '이벤트 로그' })
-      expect(bar.compareDocumentPosition(say) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      expect(say.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    })
-  })
-
-  describe('cast form', () => {
-    const CAST_ROOM = makeRoom({
-      roomId: 64,
-      occupants: [
-        { characterId: 'c1', name: '타이' },
-        { characterId: 'c2', name: '가람' },
-      ],
-      creatures: [
-        { instanceId: '64:c0', name: '들쥐', level: 2 },
-        { instanceId: '64:c1', name: '들쥐', level: 2 },
-      ],
-    })
-
-    function renderInCastRoom() {
-      const user = userEvent.setup()
-      const send = vi.fn<(data: string) => void>()
-      const socket: SocketLike = { ...makeFakeSocket(), send }
-      render(<App socketFactory={() => socket} />)
-      driveToEntered(socket)
-      emit(socket, roomEvent(CAST_ROOM))
-      return { user, send, socket }
-    }
-
-    function castFrame(send: Mock<(data: string) => void>): unknown {
-      return JSON.parse(sentFrame(send, 'progress:cast'))
-    }
-
-    const spellInput = () => screen.getByRole('textbox', { name: '주문명' })
-    const targetSelect = () => screen.getByRole('combobox', { name: '대상' })
-    const castButton = () => screen.getByRole('button', { name: '주문' })
-
-    it('sends progress:cast with only the spell for the default self target and logs magic:cast', async () => {
-      const { user, send, socket } = renderInCastRoom()
-
-      await user.type(spellInput(), '화염')
-      await user.click(castButton())
-
-      expect(castFrame(send)).toEqual({ type: 'progress:cast', spell: '화염' })
-
-      emit(socket, {
-        type: 'magic:cast',
-        outcome: 'self',
-        spellName: '화염',
-        damage: 7,
-        clampedToOne: false,
-      })
-
-      const log = within(screen.getByRole('log', { name: '전투 로그' }))
-      expect(
-        log.getByText('당신은 화염 주문을 자신에게 겁니다. 주술이 7만큼의 피해를 주었습니다.'),
-      ).toBeInTheDocument()
-    })
-
-    it('sends progress:cast with the instanceId of the chosen duplicate-name creature and logs the hit', async () => {
-      const { user, send, socket } = renderInCastRoom()
-
-      await user.type(spellInput(), '화염')
-      await user.selectOptions(targetSelect(), '들쥐 (2) Lv.2')
-      await user.click(castButton())
-
-      expect(castFrame(send)).toEqual({ type: 'progress:cast', spell: '화염', instanceId: '64:c1' })
-
-      emit(socket, {
-        type: 'magic:cast',
-        outcome: 'hit',
-        spellName: '화염',
-        targetName: '들쥐',
-        damage: 12,
-        killed: false,
-      })
-
-      const log = within(screen.getByRole('log', { name: '전투 로그' }))
-      expect(
-        log.getByText('당신은 화염 주문을 들쥐에게 걸었습니다. 주문이 12만큼의 피해를 주었습니다.'),
-      ).toBeInTheDocument()
-    })
-
-    it('sends progress:cast with the characterId of another person and omits self from the targets', async () => {
-      const { user, send } = renderInCastRoom()
-      const labels = within(targetSelect())
-        .getAllByRole('option')
-        .map((option) => option.textContent)
-      expect(labels).not.toContain('타이')
-
-      await user.type(spellInput(), '치료')
-      await user.selectOptions(targetSelect(), '가람')
-      await user.click(castButton())
-
-      expect(castFrame(send)).toEqual({ type: 'progress:cast', spell: '치료', characterId: 'c2' })
-    })
-
-    it('shows the error banner when the server rejects the cast with rule_rejected', async () => {
-      const { user, send, socket } = renderInCastRoom()
-
-      await user.type(spellInput(), '화염')
-      await user.click(castButton())
-      expect(castFrame(send)).toEqual({ type: 'progress:cast', spell: '화염' })
-      emit(socket, { type: 'error', code: 'rule_rejected', message: '그런 주문은 모릅니다.' })
-
-      expect(screen.getByRole('alert')).toHaveTextContent('그런 주문은 모릅니다.')
-    })
-
-    it('disables 주문 when the status is not ready', () => {
-      const { socket } = renderInCastRoom()
-      expect(castButton()).toBeEnabled()
-
-      act(() => socket.onclose?.(new CloseEvent('close')))
-
-      expect(castButton()).toBeDisabled()
-    })
-
-    it('renders RoomPanel, ActionBar, CastForm, SayInput, EventLog, CommandInput in DOM order', () => {
-      renderInCastRoom()
-
-      const ordered = [
-        screen.getByLabelText('방'),
-        screen.getByRole('group', { name: '행동' }),
-        spellInput(),
-        screen.getByRole('textbox', { name: '말 입력' }),
-        screen.getByRole('list', { name: '이벤트 로그' }),
-        screen.getByRole('button', { name: '보내기' }),
-      ]
-      for (const [index, element] of ordered.entries()) {
-        const next = ordered[index + 1]
-        if (next === undefined) break
-        expect(
-          element.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING,
-        ).toBeTruthy()
-      }
-    })
+    const log = within(screen.getByRole('log', { name: '기록' }))
+    const row = log.getByTestId('chat-speaker').closest('li')
+    expect(row).toHaveTextContent(/^말 가람: 반가워$/)
+    expect(log.getByTestId('chat-speaker')).toHaveTextContent(/^가람$/)
   })
 
   // 미연결 차단 — status !== 'ready'이면 출구·보내기가 비활성이고, ready 재도달 시 다시 열린다(스펙 §3.5).
@@ -786,12 +654,12 @@ describe('App', () => {
       emit(first, roomEvent(makeRoom()))
       expectControlsDisabled(false)
 
+      act(() => first.onclose?.(new CloseEvent('close')))
       await user.click(screen.getByRole('button', { name: '재연결' }))
       expect(factory).toHaveBeenCalledTimes(2)
-
       // (a) 새 소켓 open 직후·hello 전 — status는 connected, phase는 entered 그대로라 셸이 렌더된다.
       act(() => second.onopen?.(new Event('open')))
-      expect(screen.getByLabelText('연결 상태')).toHaveTextContent('connected')
+      expect(screen.getByLabelText('연결 상태')).toHaveAttribute('data-status', 'connected')
       expect(screen.getByLabelText('방')).toBeInTheDocument()
       expectControlsDisabled(true)
 
@@ -806,6 +674,8 @@ describe('App', () => {
       const sentFrames = vi.mocked(second.send).mock.calls.map((call) => call[0])
       expect(sentFrames.some((f) => f.includes('"type":"world:move"'))).toBe(false)
       expect(sentFrames.some((f) => f.includes('"type":"debug:echo"'))).toBe(false)
+      // 봐는 info:query{look}으로 풀리므로 echo 미송신만으로는 차단을 검증하지 못한다.
+      expect(sentFrames.some((f) => f.includes('"type":"info:query"'))).toBe(false)
 
       // (b) system:hello 수신 — phase가 negotiating으로 바뀌어 방 패널·명령 폼이 언마운트된다.
       emit(second, { type: 'system:hello', protocolVersion: PROTOCOL_VERSION })

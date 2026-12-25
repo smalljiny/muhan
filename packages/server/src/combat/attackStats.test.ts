@@ -9,7 +9,7 @@ import {
 import { toCombatant } from './combatant.js'
 import type { PlayerCombatState } from './playerState.js'
 import { seqRng } from './dice.testutil.js'
-import { F_SET, PFEARS, PBLIND, MBEFUD } from '../world/hexFlags.js'
+import { F_SET, PFEARS, PBLIND, MBEFUD, PUPDMG } from '../world/hexFlags.js'
 
 /**
  * 비트가 세팅된 well-formed flag hex를 만든다. 고바이트 비트(PFEARS=43·MBEFUD=51 등)를 명시적으로
@@ -47,6 +47,9 @@ function makePlayer(overrides: Partial<PlayerCombatState> = {}): PlayerCombatSta
     weapon: { ndice: 2, sdice: 6, pdice: 3, adjustment: 2, proficiency: 60 },
     nextAttackAt: 0,
     nextCastAt: 0,
+    charmList: [],
+    charmedPlayers: [],
+    charmedUntil: 0,
     ...overrides,
   }
 }
@@ -184,6 +187,45 @@ describe('playerBaseDamage', () => {
   })
 })
 
+describe('playerBaseDamage — PUPDMG 맨손 주사위 +5(잠력격발, command9.c:236)', () => {
+  const strBonus = bonusOf(16)
+
+  it('무적(9) 맨손 + PUPDMG: "그 밖" 분기에서 pdice가 class_stats[9].pdice + 5', () => {
+    const self = class_stats[9]!
+    const rolls = new Array<number>(self.ndice).fill(1)
+    const attacker = toCombatant(
+      makePlayer({ class: 9, weapon: null, level: 50, flags: flagsWith(PUPDMG) }),
+    )
+    const n = playerBaseDamage(attacker, seqRng(rolls))
+    expect(n).toBe(self.pdice + 5 + self.ndice + strBonus)
+  })
+
+  it('초인(10) 맨손 + PUPDMG: 바바리안 분기에서 pdice가 class_stats[10].pdice + 5', () => {
+    const self = class_stats[10]!
+    const rolls = new Array<number>(self.ndice).fill(1)
+    const attacker = toCombatant(
+      makePlayer({ class: 10, weapon: null, level: 5, flags: flagsWith(PUPDMG) }),
+    )
+    // level 5 → trunc(8/4)=2
+    const n = playerBaseDamage(attacker, seqRng(rolls))
+    expect(n).toBe(self.pdice + 5 + self.ndice + strBonus + 2)
+  })
+
+  it('무기 착용 + PUPDMG: 무기 주사위 그대로(보너스 없음)', () => {
+    const attacker = toCombatant(makePlayer({ class: 4, flags: flagsWith(PUPDMG) }))
+    const n = playerBaseDamage(attacker, seqRng([2, 5]))
+    expect(n).toBe(3 + 2 + 5 + strBonus + 6)
+  })
+
+  it('PUPDMG 없음: 맨손 pdice는 class_stats 그대로', () => {
+    const self = class_stats[10]!
+    const rolls = new Array<number>(self.ndice).fill(1)
+    const attacker = toCombatant(makePlayer({ class: 10, weapon: null, level: 5 }))
+    const n = playerBaseDamage(attacker, seqRng(rolls))
+    expect(n).toBe(self.pdice + self.ndice + strBonus + 2)
+  })
+})
+
 describe('monsterDamage', () => {
   it('mdice(self) − trunc((70−armor)/5), clamp min 1', () => {
     // creature {ndice:1,sdice:6,pdice:2} → mdice=2+r. defender armor 20 → trunc(50/5)=10
@@ -243,5 +285,26 @@ describe('applyPaladinAlignment', () => {
   it('경계값 alignment=250은 보너스 없음, 0은 페널티 없음', () => {
     expect(applyPaladinAlignment(10, 250, seqRng([]))).toBe(10)
     expect(applyPaladinAlignment(10, 0, seqRng([]))).toBe(10)
+  })
+})
+
+describe('성향 경계(원본 임계값)', () => {
+  // command5.c:266-278 — 성향 < 0이면 trunc(n/2), 성향 > 250이면 n + mrand(1,3), 그 사이(0..250)는 n.
+  it('성향 -1은 trunc(n/2)다', () => {
+    expect(applyPaladinAlignment(7, -1, seqRng([]))).toBe(3)
+  })
+
+  it.each([0, 250])('성향 %i은 n 그대로다(굴림 없음)', (alignment) => {
+    expect(applyPaladinAlignment(7, alignment, seqRng([]))).toBe(7)
+  })
+
+  it('성향 251은 n + rng(1,3)이다', () => {
+    const calls: Array<readonly [number, number]> = []
+    const rng = (min: number, max: number): number => {
+      calls.push([min, max])
+      return 2
+    }
+    expect(applyPaladinAlignment(7, 251, rng)).toBe(9)
+    expect(calls).toEqual([[1, 3]])
   })
 })

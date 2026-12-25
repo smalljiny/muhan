@@ -9,7 +9,7 @@ E3 하드닝 후속(#64). [`ws-resource-guard.md`](ws-resource-guard.md)(#54)가
 - `maxPayload`(`MAX_FRAME_BYTES = 64KB`)는 **프레임 크기**만 막고 **도착률**을 막지 않는다.
 - backpressure는 **아웃바운드** 큐만 막고 인바운드 처리율을 막지 않는다.
 
-이 문서는 인바운드 유량 상한과 이를 튜닝하는 `WS_MSG_RATE_*` env 정책값의 기준을 담당한다. 게이트가 걸리는 지점은 [`transport-protocol.md`](transport-protocol.md)의 message 처리 파이프라인(`JSON.parse` 최상단)이며, `error{code:'rate_limited'}` 통지는 같은 문서의 `errorCodeSchema` 계약을 쓴다.
+이 문서는 인바운드 유량 상한과 이를 튜닝하는 `WS_MSG_RATE_*` env 정책값의 기준을 담당한다. 게이트가 걸리는 지점은 [`transport-protocol.md`](transport-protocol.md)의 message 처리 파이프라인(`JSON.parse` 최상단)이며, `error{code:'rate_limited'}` 통지는 [`protocol-events.md`](protocol-events.md)의 `errorCodeSchema` 계약을 쓴다.
 
 이 방어는 기존 자원 방어와 **다른 층**이다: `maxPayload`(프레임 크기) → **rate limit(도착률, 신규)** → backpressure(아웃바운드 큐) → idle-nonrearm(유휴 종료). rate limit 드롭이 idle 타이머를 재-arm하지 않는 것은 rejected-nonrearm과 같은 원리 — flood는 유휴 종료를 앞당겨야지 연장해선 안 된다.
 
@@ -38,9 +38,9 @@ E3 하드닝 후속(#64). [`ws-resource-guard.md`](ws-resource-guard.md)(#54)가
 
 `ConnectionContext`에 `rateLimiter: ConnectionRateLimiter | null` 슬롯을 추가한다(`deadline`/`idle` 슬롯 관례 미러). 소켓 open 시 팩토리가 핸들을 대입하고, `cleanupConnection`이 슬롯을 null로 비운다 — 순수 회계 핸들이라 clear할 타이머가 없어(heartbeat/deadline/idle과 달리 null 전 부수효과가 없다) 무조건 대입으로 충분하다. **계정 버킷 반납은 여기서 하지 않는다** — 별도 close 리스너(`releaseAccount`)가 담당한다(여기서 반납하면 이중 감소로 형제 연결의 계정 엔트리를 지운다).
 
-### 게이트 연결 (`packages/server/src/ws/plugin.ts`)
+### 게이트 연결 (`packages/server/src/ws/plugin.ts`, `gameSocket.ts`)
 
-`registerWebsocket` 스코프에서 팩토리를 1회 인스턴스화해 `app.wsMessageRateLimiter`로 노출한다(진단·테스트 관찰의 단일 출처, `wsSessionRegistry` 관례 미러). 상한 projection은 첫 `check`에서 한 번만 만들어 캐시한다 — `check`는 매 프레임 도는 hot path라 프레임마다 새 5-필드 객체를 할당하면 flood 시 공격률에 비례한 GC garbage가 된다. config는 첫 파싱 후 불변이므로 캐시 수명(=팩토리 수명)에 staleness가 없다.
+`plugin.ts`가 팩토리를 만들고, `gameSocket.ts`가 연결마다 핸들을 만들어 프레임을 검사한다. `registerWebsocket` 스코프에서 팩토리를 1회 인스턴스화해 `app.wsMessageRateLimiter`로 노출한다(진단·테스트 관찰의 단일 출처, `wsSessionRegistry` 관례 미러). 상한 projection은 첫 `check`에서 한 번만 만들어 캐시한다 — `check`는 매 프레임 도는 hot path라 프레임마다 새 5-필드 객체를 할당하면 flood 시 공격률에 비례한 GC garbage가 된다. config는 첫 파싱 후 불변이므로 캐시 수명(=팩토리 수명)에 staleness가 없다.
 
 ### Env 정책값 (`packages/server/src/config/env.ts`)
 
@@ -54,6 +54,8 @@ E3 하드닝 후속(#64). [`ws-resource-guard.md`](ws-resource-guard.md)(#54)가
 | `WS_MSG_RATE_ACCOUNT_REFILL_PER_SEC` | 20 | 계정당 초당 리필. 연결 지속율(10)의 다중 연결 합을 흡수하되 계정 차원 flood는 억제. |
 | `WS_MSG_RATE_MAX_VIOLATIONS` | 10 | 연속 위반 종료 임계. 일시 버스트엔 여유를 주되 지속 flooder는 빠르게 초과해 graceful close. |
 | `WS_MSG_RATE_ACCOUNT_MAX_ENTRIES` | 4096 | 계정 버킷 레지스트리 엔트리 수의 hard cap(keep-until-refilled backstop). 동시 live 계정 수 상한(`WS_MAX_CONNECTIONS` 1000, 계정당 5연결 하에 그 이하)을 여유 있게 초과해 정상 부하에서 cap 미도달. |
+
+**줄임말 조각 간격과의 관계**: 클라이언트는 줄임말을 펼친 조각을 첫 조각은 바로, 다음부터 100ms 간격(`ALIAS_SEGMENT_INTERVAL_MS`, 고정 상수)으로 보낸다. 이 값은 연결 기본 리필률(초당 10)과 같아, 줄임말이 도는 동안 다른 송신이 없으면 긴 줄임말(최대 64조각)도 버스트 토큰을 소모하지 않는다. 대기열을 거치지 않는 송신(`도망`·방 패널 버튼 등)이 섞이거나 같은 계정의 여러 탭이 동시에 긴 줄임말을 돌리면(계정 버킷 초당 20) 토큰을 쓴다. `WS_MSG_RATE_REFILL_PER_SEC`·`WS_MSG_RATE_ACCOUNT_REFILL_PER_SEC`를 낮추면 긴 줄임말의 뒤 조각이 버스트를 다 쓴 뒤 폐기될 수 있다(경고 `rate_limited`는 연속 폐기의 첫 프레임에만 간다). 클라이언트는 리필률을 모른다(`system:hello`에 싣지 않는다, [command-aliases.md](command-aliases.md)).
 
 `min(1)`은 여섯 값 모두 load-bearing이다 — capacity가 0이면 어떤 프레임도 통과 못 하고, max-entries가 0이면 어떤 계정도 등록 못 한다.
 
@@ -112,7 +114,8 @@ socket.on('message', (data) => {
 
 ## 관련 문서
 
-- [`transport-protocol.md`](transport-protocol.md) — 유량 게이트가 얹히는 message 처리 파이프라인·`errorCodeSchema` 계약 기준.
+- [`transport-protocol.md`](transport-protocol.md) — 유량 게이트가 얹히는 message 처리 파이프라인 기준.
+- [`protocol-events.md`](protocol-events.md) — `errorCodeSchema` 계약 기준.
 - [`ws-resource-guard.md`](ws-resource-guard.md) — 형제 방어 계층(연결 정원 + 아웃바운드 backpressure) 기준 문서.
 - [`auth-session.md`](auth-session.md) — arm 대상이 되는 인증된 연결의 게이트 기준.
 - 이슈 #64(인바운드 유량 상한), #77(계정 버킷 keep-until-refilled churn 우회 차단), #54(선행: 연결 정원 + backpressure). ADR #14(D1 단일프로세스).

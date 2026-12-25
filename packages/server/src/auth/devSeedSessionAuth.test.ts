@@ -1,4 +1,7 @@
 import { describe, it, expect } from 'vitest'
+import { CHARACTER_NAME_MAX, characterSchema, containsForbiddenNameChars } from 'shared'
+import { createSeededAuthAdapter, SEED_ACCOUNT_ID } from './seedSessionAuth.testutil.js'
+import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import {
   createDevSeedAuthAdapter,
   createDevSeedAuthAdapterFromEnv,
@@ -49,5 +52,29 @@ describe('createDevSeedAuthAdapterFromEnv', () => {
     expect(() =>
       createDevSeedAuthAdapterFromEnv({ DEV_SEED_COOKIE: '', DEV_SEED_ACCOUNT_ID: '' }),
     ).toThrow()
+  })
+})
+
+/**
+ * 시드 캐릭터 이름 가드 — 개발·테스트 시드 이름이 캐릭터 이름 상한(CHARACTER_NAME_MAX) 안이고 영속
+ * name 스키마·이름 금지 문자 규칙을 통과함을 단언한다. 상한이 좁아지거나 시드가 길어지면 여기서 먼저 깨진다.
+ * 운영 배포 전이라 시드 가드가 저장 데이터 점검을 대신한다(#208·#209 미완).
+ */
+describe('시드 캐릭터 이름 상한 가드', () => {
+  it('DEV_SEED_CHARACTER.name이 상한 안이고 영속 name 스키마를 통과한다', () => {
+    expect(DEV_SEED_CHARACTER.name.length).toBeLessThanOrEqual(CHARACTER_NAME_MAX)
+    expect(characterSchema.shape.name.safeParse(DEV_SEED_CHARACTER.name).success).toBe(true)
+    expect(containsForbiddenNameChars(DEV_SEED_CHARACTER.name)).toBe(false)
+  })
+
+  it('테스트 시드 이름(무한전사·테스토스)이 상한 안이고 영속 name 스키마를 통과한다', async () => {
+    const [seeded] = await createSeededAuthAdapter().listCharacters(SEED_ACCOUNT_ID)
+    const names = [seeded?.name, makeCharacter().name]
+    expect(names).toEqual(['무한전사', '테스토스'])
+    for (const name of names) {
+      expect(name?.length).toBeLessThanOrEqual(CHARACTER_NAME_MAX)
+      expect(characterSchema.shape.name.safeParse(name).success).toBe(true)
+      expect(containsForbiddenNameChars(name ?? '')).toBe(false)
+    }
   })
 })

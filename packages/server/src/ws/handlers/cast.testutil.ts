@@ -2,6 +2,7 @@ import type { Character } from 'shared'
 import { minRollRng } from '../../combat/dice.testutil.js'
 import { setup, type AttackHarness, type SetupOptions } from './attack.testutil.js'
 import { createCastHandler } from './cast.js'
+import { makeSpellWorld } from './spellWorld.testutil.js'
 
 /**
  * cast 핸들러 테스트 공용 하네스(test-only) — `cast.test.ts`(공격 경로)와 `castSupport.test.ts`(지원 경로)가
@@ -36,5 +37,6 @@ export function castSetupFor(
 ): CastHarness {
   const { wallClockSec = (): number => WALL_NOW, ...attackOptions } = options
   const harness = setup({ character: casterFactory(), rng: minRollRng, ...attackOptions })
-  return { ...harness, handler: createCastHandler({ ...harness.deps, wallClockSec }) }
+  const spellWorld = makeSpellWorld([harness.room])
+  return { ...harness, handler: createCastHandler({ ...harness.deps, spellWorld, wallClockSec }) }
 }

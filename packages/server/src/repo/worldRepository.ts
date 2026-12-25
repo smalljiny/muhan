@@ -1,5 +1,6 @@
 import type { Collection, Db } from 'mongodb'
 import { roomStateSchema, type RoomState } from 'shared'
+import { READ_TIMEOUT_MS, readLimit } from './readLimit.js'
 import { DocumentNotFoundError } from './types.js'
 
 const COLLECTION_NAME = 'roomStates'
@@ -26,14 +27,17 @@ type RoomStateDoc = RoomState & { _id: number }
  */
 export class WorldRepository {
   // 생성자 주입: Db는 외부에서 주입받는다.
-  constructor(private readonly db: Db) {}
+  constructor(
+    private readonly db: Db,
+    private readonly readTimeoutMs: number = READ_TIMEOUT_MS,
+  ) {}
 
   private get collection(): Collection<RoomStateDoc> {
     return this.db.collection<RoomStateDoc>(COLLECTION_NAME)
   }
 
   async findByRoomId(roomId: number): Promise<RoomState | null> {
-    const doc = await this.collection.findOne({ _id: roomId })
+    const doc = await this.collection.findOne({ _id: roomId }, readLimit(this.readTimeoutMs))
     if (doc === null) return null
     // 저장 문서에서 Mongo _id를 분리하고 나머지를 경계 검증한다.
     const { _id, ...rest } = doc
