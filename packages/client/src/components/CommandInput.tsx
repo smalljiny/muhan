@@ -19,6 +19,8 @@ export interface CommandInputProps {
   disabled?: boolean
   /** 참이면 제출해도 보내지 않고 글을 둔다. 버튼은 막지 않는다. */
   held?: boolean
+  /** 참이면 보내는 버튼이 `말하기`가 된다. 보내는 방법은 그대로다. */
+  saying?: boolean
   /** 한 줄씩 받는 대화(대장간 등) 중 자리표시, 빈 줄 제출 허용, 입력란 위 한 줄 상태 힌트. */
   placeholder?: string
   allowEmpty?: boolean
@@ -48,7 +50,7 @@ function lineAfterKey(
 
 export function CommandInput(props: CommandInputProps) {
   const { line, onLineChange, onSubmit, disabled, placeholder, history } = props
-  const { allowEmpty = false, held = false, hint, focusRequest = 0 } = props
+  const { allowEmpty = false, held = false, saying = false, hint, focusRequest = 0 } = props
   const { text } = line
   const inputRef = useRef<HTMLInputElement>(null)
   const caretToEnd = useRef(false)
@@ -118,13 +120,13 @@ export function CommandInput(props: CommandInputProps) {
         />
         <button
           type="submit"
-          className={styles.send}
+          className={saying ? `${styles.send} ${styles.saying}` : styles.send}
           disabled={disabled}
           onClick={(event) => {
             if (!allowEmpty && isRepeatedClick(event)) event.preventDefault()
           }}
         >
-          보내기
+          {saying ? '말하기' : '보내기'}
         </button>
       </div>
     </form>

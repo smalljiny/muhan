@@ -48,3 +48,8 @@
   color: var(--color-bg);
   font-weight: 700;
 }
+
+/* 못 쓰는 버튼의 흐린 모양을 이기지 않게 클래스 하나로 둔다. */
+.saying {
+  background: var(--color-chat);
+}
