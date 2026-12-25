@@ -89,7 +89,7 @@ export function registerSessionRoutes(app: FastifyInstance, deps: SessionRoutesD
     SESSION_URL,
     { onRequest: forbidCaching },
     async (request): Promise<AuthSessionResponse> => {
-      const cookie = extractSessionCookie(request.headers.cookie)
+      const cookie = extractSessionCookie(request.headers.cookie, deps.sessionAuth.cookieName)
       const identity =
         cookie === undefined ? null : await deps.sessionAuth.validateSessionCookie(cookie)
       return { authenticated: identity !== null, login }

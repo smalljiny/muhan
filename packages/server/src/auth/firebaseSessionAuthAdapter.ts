@@ -23,6 +23,7 @@ import {
 import { createKeyedSerial } from '../util/keyedSerial.js'
 import { START_ROOM, STARTING_GOLD } from './characterStartDefaults.js'
 import { applyRaceModifiers } from './raceModifiers.js'
+import { SESSION_COOKIE_NAMES } from './sessionCookie.js'
 import type { SessionCookieVerifier } from './sessionCookieVerifier.js'
 
 /**
@@ -44,6 +45,8 @@ const STARTING_LEVEL = 1
  * 요약의 level은 문서 값을 그대로 변환한다(생성 시 seedVitals와 함께 1레벨로 시딩).
  */
 export class FirebaseSessionAuthAdapter implements SessionAuthPort {
+  readonly cookieName = SESSION_COOKIE_NAMES.google
+
   // 최초 validate에서 upsert를 이미 수행한 accountId 집합(중복 write 방지용 dedup 캐시).
   private readonly upsertedAccounts = new Set<string>()
 

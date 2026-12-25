@@ -8,8 +8,8 @@ import { extractSessionCookie } from './cookies.js'
  * `/game` upgrade 게이트 팩토리 — Origin allowlist·세션 쿠키를 검증하는 preValidation 훅을 만든다.
  *
  * 순서(다층 guard): (1) Origin 헤더를 config.WS_ALLOWED_ORIGINS와 대조해 없거나 불일치면 403(fail-closed —
- * 브라우저는 upgrade에 항상 Origin을 싣지만 없는 경우도 명시 거부); (2) `__session` 쿠키를 추출해
- * sessionAuth.validateSessionCookie로 검증, 없거나 무효면 401. 통과하면 확정된 AccountIdentity를
+ * 브라우저는 upgrade에 항상 Origin을 싣지만 없는 경우도 명시 거부); (2) 세션 쿠키를 추출해
+ * sessionAuth.validateSessionCookie로 검증, 없거나 무효이거나 정지된 계정이면 401. 검증의 장애는 던져서 500이다. 통과하면 확정된 AccountIdentity를
  * req.account에 대입해 소켓 핸들러가 재사용하게 한다.
  *
  * (3) 정원 게이트 — 계정 신원이 확정된 뒤 quota.reserve로 슬롯 1개를 점유한다. 전역 초과는 503, 계정별
@@ -43,10 +43,10 @@ export function gameAuthPreValidation(
       return reply.code(403).send({ error: 'forbidden_origin' })
     }
 
-    // (2) 세션 쿠키 게이트 — __session 없음·무효 모두 401. validateSessionCookie는 이제 async라 await한다.
+    // (2) 세션 쿠키 게이트 — 없음·무효·정지 계정 모두 401이고, 장애는 던진다. validateSessionCookie는 이제 async라 await한다.
     // 이 await 도중 소켓이 파괴될 수 있으나, reserve~destroyed 체크 구간은 아래에서 여전히 완전 동기라
     // 그 체크가 await-도중-파괴 경우까지 커버한다(reserve와 연결 사이에 새 await를 넣지 않는다 — 불변식).
-    const cookie = extractSessionCookie(req.headers.cookie)
+    const cookie = extractSessionCookie(req.headers.cookie, sessionAuth.cookieName)
     const identity = cookie === undefined ? null : await sessionAuth.validateSessionCookie(cookie)
     if (identity === null) {
       return reply.code(401).send({ error: 'unauthenticated' })

@@ -53,6 +53,9 @@ export type CreateCharacterInput = {
  * 세션 인증 포트 계약. 구현체는 자체 저장소를 생성자로 소유한다(서비스 로케이터·전역 싱글턴 금지).
  */
 export interface SessionAuthPort {
+  /** 검증할 세션 쿠키의 이름. 없으면 개발용 이름이다. */
+  readonly cookieName?: string
+
   /**
    * 세션 쿠키를 검증해 계정 신원을 반환한다. 쿠키가 유효하지 않거나 계정이 정지됐으면 null.
    * 검증 백엔드나 저장소의 장애는 null이 아니라 reject다.

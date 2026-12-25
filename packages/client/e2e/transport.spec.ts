@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 // 전송 왕복 e2e(Story 7, G4 기준 검증) — compose 스택(server+mongo)을 SUT로 실브라우저 왕복을 단언한다.
 //
 // 사전 조건(caller가 보장): `docker compose up -d --build`로 server(3000)+mongo가 떠 있어야 한다.
-// Playwright webServer가 호스트 Vite(5173)를 실행하고, Vite가 /game·/dev/login을 서버 3000으로 프록시한다.
+// Playwright webServer가 호스트 Vite(5173)를 실행하고, Vite가 /game·/dev/login·/auth/session을 서버 3000으로 프록시한다.
 // 실행: `docker compose up -d --build` → `pnpm --filter client e2e` → `docker compose down`.
 //
 // CRITICAL 순서: (1) dev 로그인으로 __session 쿠키 세팅 → (2) 앱 페이지 로드 → (3) WS 연결.

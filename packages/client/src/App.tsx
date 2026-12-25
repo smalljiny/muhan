@@ -27,8 +27,8 @@ import { useLogout } from './session/useLogout'
 import { WsClient, type SocketFactory, type TipKind } from './transport/wsClient'
 import { useGameActions } from './useGameActions'
 
-// 게임 소켓 URL을 현재 페이지 origin에서 파생한다(하드코딩 host 금지). same-origin이라야 dev 로그인이
-// 심은 `__session` 쿠키가 upgrade에 첨부된다 — dev는 Vite(5173)가 `/game`을 API 서버로 프록시하고,
+// 게임 소켓 URL을 현재 페이지 origin에서 파생한다(하드코딩 host 금지). same-origin이라야 로그인이
+// 심은 세션 쿠키가 upgrade에 첨부된다 — dev는 Vite(5173)가 `/game`을 API 서버로 프록시하고,
 // prod는 서빙 호스트가 직접 처리한다. WS URL의 origin이 쿠키 첨부 기준이므로 별도 host를 두면 401난다.
 function gameSocketUrl(): string {
   const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws'

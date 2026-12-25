@@ -18,8 +18,8 @@ import {
 
 const ORIGIN = 'https://game.example.com'
 const URL = '/auth/session'
-const ISSUED_SET_COOKIE = `__session=${ISSUED_COOKIE}; Path=/; Max-Age=1209600; HttpOnly; Secure; SameSite=Strict`
-const CLEARED_SET_COOKIE = '__session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict'
+const ISSUED_SET_COOKIE = `__Host-session=${ISSUED_COOKIE}; Path=/; Max-Age=1209600; HttpOnly; Secure; SameSite=Strict`
+const CLEARED_SET_COOKIE = '__Host-session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict'
 const DEV_CLEARED_SET_COOKIE = '__session=; Path=/; Max-Age=0; HttpOnly'
 const BODY_LIMIT = 16 * 1024
 

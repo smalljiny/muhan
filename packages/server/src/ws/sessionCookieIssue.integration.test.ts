@@ -78,6 +78,20 @@ describe('발급한 세션 쿠키', () => {
     expect(session.json()).toMatchObject({ authenticated: true })
   })
 
+  it.each([
+    ['하위 도메인도 심을 수 있는 이름이면', `__session=${ISSUED_COOKIE}`, false],
+    ['그 이름이 앞에 섞여 있으면', `__session=other; __Host-session=${ISSUED_COOKIE}`, true],
+  ])('쿠키가 %s 발급한 이름의 값만 본다', async (_name, cookie, accepted) => {
+    const session = await app.inject({ method: 'GET', url: '/auth/session', headers: { cookie } })
+    expect(session.json()).toMatchObject({ authenticated: accepted })
+
+    const upgrade = app.injectWS(GAME_SOCKET_PATH, {
+      headers: { origin: DEFAULT_TEST_ORIGIN, cookie },
+    })
+    if (accepted) (await upgrade).terminate()
+    else await expect(upgrade).rejects.toThrow('401')
+  })
+
   it('저장소에서 정지된 계정에는 발급하지 않고, 계정 문서가 없으면 발급한다', async () => {
     expect((await signIn()).statusCode).toBe(204)
 

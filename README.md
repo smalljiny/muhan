@@ -117,8 +117,8 @@ pnpm --filter server build && pnpm --filter server start   # tsc → node dist/i
 
 1. Authentication의 로그인 방법에서 Google을 켠다.
 2. 프로젝트 설정의 일반에서 웹 앱을 등록한다. 여기서 나온 `projectId`, `apiKey`, `authDomain`을 아래에 쓴다.
-3. 프로젝트 설정의 서비스 계정에서 새 비공개 키를 만들어 받는다. 키 파일은 저장소 밖에 둔다. 비밀이므로 커밋하지 않는다.
-4. Authentication 설정의 승인된 도메인에 접속할 도메인을 더한다. 로컬에서 확인하려면 `localhost`가 있어야 한다.
+3. 프로젝트 설정의 서비스 계정에서 새 비공개 키를 만들어 받는다. 키 파일은 저장소 밖에 둔다. 비밀이므로 커밋하지 않는다. 새어 나갔으면 콘솔에서 그 키를 바로 지운다.
+4. Authentication 설정의 승인된 도메인에 접속할 도메인을 더한다. 로컬에서 확인하려면 `localhost`가 있어야 한다. 운영에 쓰는 프로젝트에서는 `localhost`를 지운다.
 
 | 환경 변수 | 값의 꼴 | 설명 |
 |---|---|---|
@@ -127,7 +127,7 @@ pnpm --filter server build && pnpm --filter server start   # tsc → node dist/i
 | `FIREBASE_AUTH_DOMAIN` | `<프로젝트 ID>.firebaseapp.com` | 웹 앱의 `authDomain`. 브라우저에 공개되는 값이다 |
 | `GOOGLE_APPLICATION_CREDENTIALS` | `/<저장소 밖의 폴더>/<키 파일>.json` | 서비스 계정 키 파일의 절대 경로 |
 
-자동 테스트는 실제 구글에 접속하지 않으므로, 설정한 뒤 사람이 한 번 확인한다. 브라우저는 Chrome이나 Firefox를 쓴다. Safari는 `http://localhost`에서 로그인 쿠키를 받지 않는다.
+자동 테스트는 실제 구글에 접속하지 않으므로, 설정한 뒤 사람이 한 번 확인한다. 브라우저는 Chrome이나 Firefox를 쓴다. `http://localhost`에서 로그인 쿠키를 받는지는 Chromium에서만 확인했다. Firefox에서 계정을 골라도 로그인 화면으로 돌아오면 Chrome을 쓴다. Safari는 이 주소에서 로그인 쿠키를 받지 않는다.
 
 1. `WS_ALLOWED_ORIGINS`에 `http://localhost:5173`을 넣고 `DEV_LOGIN_ENABLED`는 지운다. `pnpm --filter server dev`와 `pnpm --filter client dev`를 띄운다. compose의 서버는 개발용 로그인이라 쓰지 않는다.
 2. `http://localhost:5173`에서 `구글로 로그인`을 누르고 계정을 고른다. 캐릭터 선택 화면이 나온다.
