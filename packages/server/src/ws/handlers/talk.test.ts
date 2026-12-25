@@ -295,3 +295,22 @@ describe('createTalkHandler — 관찰자(D17)', () => {
     expect(h.sendToRoom).not.toHaveBeenCalled()
   })
 })
+
+describe('createTalkHandler — 키워드의 이어진 결합 문자', () => {
+  const stacked = (marks: number) => `a${'\u0301'.repeat(marks)}`
+
+  it('방 사람은 셋까지만 남은 키워드를 본다', () => {
+    const h = runTalk({}, ask(stacked(31)))
+
+    expect(h.events).toEqual([replied({ kind: 'shrug' })])
+    expect(heardBy(h, OBSERVER_ID)).toEqual([observed(stacked(3), { kind: 'shrug' })])
+  })
+
+  it('몬스터의 답도 방 사람이 보는 키워드로 찾는다', () => {
+    const corpus = new Map([[MOB_FILE, [entry(stacked(3))]]])
+    const h = runTalk({ corpus }, ask(stacked(5)))
+
+    expect(h.events).toEqual([replied(said(stacked(3)))])
+    expect(heardBy(h, OBSERVER_ID)).toEqual([observed(stacked(3), said(stacked(3)))])
+  })
+})

@@ -1,4 +1,10 @@
-import { FORGE_TEXT, type ClientCommand, type RoomNode, type ServerEvent } from 'shared'
+import {
+  FORGE_TEXT,
+  stripForbiddenChatChars,
+  type ClientCommand,
+  type RoomNode,
+  type ServerEvent,
+} from 'shared'
 import { purchaseTransition } from '../../items/flagTransitions.js'
 import {
   craftForgedItem,
@@ -35,7 +41,8 @@ import { applyBuy } from './shopTrade.js'
  * 3. 제련 재료 3이고 직업이 막혔으면 첫 문장만으로 거부(:751-752).
  * 4. 템플릿 900 + kind − 1이 없으면 로그 + `error{internal}`(:722·:939).
  * 5. 금화 < 합계면 외상 문구(:842-846·:1083-1087).
- * 6. 템플릿 복사본에 재료·담금질·이름을 덮어쓴다(:743-832·:964-1068).
+ * 6. 템플릿 복사본에 재료·담금질·이름을 덮어쓴다(:743-832·:964-1068). 이름은 이어진 결합 문자를 셋까지만
+ *    남긴다(stacked-marks-limit 스펙 §3.2).
  * 7. `applyBuy`(항등 `purchaseTransition`, 출처 `forge`) — 새 문서 먼저, 금화 차감 꼬리(D7). 변환 실패면 그
  *    `error{internal}`을 그대로 돌려준다.
  * 8. 관찰자 `forge:observed{actor}` — 본인 제외, 투명 행위자를 못 보는 관찰자 건너뜀, 격리 전송(:849·:1091).
@@ -120,7 +127,7 @@ function runMake(
     instantiateObjectTemplate(template, `forge:${String(objnum)}`),
     variant,
     { material, temper },
-    command.name,
+    stripForbiddenChatChars(command.name),
   )
   const applied = applyBuy(
     deps,

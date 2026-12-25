@@ -1,5 +1,10 @@
 import { z } from 'zod'
-import { CHARACTER_NAME_MAX, clientCommandSchema, containsForbiddenNameChars } from 'shared'
+import {
+  CHARACTER_NAME_MAX,
+  cleanGivenNameText,
+  clientCommandSchema,
+  containsForbiddenNameChars,
+} from 'shared'
 import type { CreateCharacterInput } from '../../auth/sessionAuthPort.js'
 import {
   ConnectionState,
@@ -146,12 +151,19 @@ export type CreateDecision =
  *
  * 앞뒤를 지운 뒤에도 남은 공백(`\s`)은 거부한다 — 화면에서 이름 뒤의 표기를 밀어내고, 명령 줄이 인자를 공백으로
  * 나누며, 원작도 받지 않는다. 이미 있는 이름에는 공백이 남아 있을 수 있어 화자 이름 계약의 금지 집합은 넓히지 않는다.
+ *
+ * 결합 문자는 셋까지만 이어질 수 있고 넷부터 거부한다 — 수십 개를 쌓은 이름은 다른 사람 화면의 이웃 줄을 덮는다.
+ * 새 이름에만 적용하고 이미 있는 이름은 그대로 둔다(stacked-marks-limit 스펙 §3.2).
  */
 const createNameSchema = z
   .string()
   .refine((name) => !containsForbiddenNameChars(name), {
     message:
       '캐릭터 이름은 제어문자·줄·문단 구분자·보이지 않거나 거의 보이지 않는 문자·짝 없는 서로게이트를 담을 수 없다',
+  })
+  // 판정에만 쓴다 — 정리한 값으로 이름을 바꾸지 않는다.
+  .refine((name) => cleanGivenNameText(name) === name, {
+    message: '캐릭터 이름에는 결합 문자를 셋까지만 이어 쓸 수 있다',
   })
   .trim()
   .refine((name) => !/\s/.test(name), { message: '캐릭터 이름 안에는 공백을 넣을 수 없다' })
