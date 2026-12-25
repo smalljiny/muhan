@@ -1017,7 +1017,7 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
 - 오라클: `docs/notes/game-analysis-20260625/a5-combat.md` §5~7·§9
 - 의존 스펙: [stats-core.md](stats-core.md)(파생 thaco/AC·테이블·hp 상한) · [creature-spawn.md](creature-spawn.md)(활성 집합·`onCombatTick`/`onCreatureDeath` seam·`CreatureInstance`) · [persistence.md](persistence.md)(`characterSchema` 영속 필드·`statusEffects` v4) · [runtime-foundation.md](runtime-foundation.md)(1Hz `WorldClock`) · [progression.md](progression.md)(`applyPlayerDeath`·`regenVitals` — health-pulse 분기 A가 소비)
 - 이력: #189가 플레이어 재생·특수공격 상태 부여·DoT를 연결했다. 몬스터 길막·추적(#200)은 길막(MBLOCK)이 원본에서 도달 불가로 확인돼 이식하지 않기로 닫혔다.
-- 후속: 플레이어 대상 공포(PFEARS) 부여 · DM 투명(PDMINV) 수신자별 가시성 필터(#206 트랙, 광원·실명 방 표시 게이트는 #129 완료)·tick 관찰자 문장·무기 파손 문장(방 전파에는 없다) · 별도 후속 이슈(미발행, 장비용해·마모 substrate) · [magic.md](magic.md)(마법 코어 — `castSpell`·`fireDeath` seam 소비)
+- 후속: 플레이어 대상 공포(PFEARS) 부여 · DM 투명(PDMINV) 수신자별 가시성 필터(#533 트랙, 광원·실명 방 표시 게이트는 #129 완료)·tick 관찰자 문장·무기 파손 문장(방 전파에는 없다) · 별도 후속 이슈(미발행, 장비용해·마모 substrate) · [magic.md](magic.md)(마법 코어 — `castSpell`·`fireDeath` seam 소비)
 
 ## Decisions
 
