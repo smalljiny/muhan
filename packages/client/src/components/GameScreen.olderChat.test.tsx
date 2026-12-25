@@ -7,6 +7,7 @@ import { useGameActions } from '../useGameActions'
 import { EVENT_LOG_LIMIT, type WsClient } from '../transport/wsClient'
 import { GameScreen } from './GameScreen'
 import { useChannelFilter } from './useChannelFilter'
+import { useTellSound } from './useTellSound'
 import { useTextSize } from './useTextSize'
 
 function Screen({ client }: { client: WsClient }) {
@@ -17,6 +18,7 @@ function Screen({ client }: { client: WsClient }) {
       commandLine={{ onSubmit: () => true }}
       channelFilter={useChannelFilter()}
       textSize={useTextSize()}
+      tellSound={useTellSound()}
     />
   )
 }

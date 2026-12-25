@@ -62,25 +62,26 @@ P-T 밖의 단언이 깨지거나, 이 계획에 없는 제품 코드를 고쳐�
 
 ## Story List
 
-### [ ] Story 1: 소리와 켜고 끄는 상태를 만든다
+### [x] Story 1: 소리와 켜고 끄는 상태를 만든다
 
 - **Type**: tdd
 - **Goal**: 스펙 §3.2와 §3.3의 저장을 넣는다(G1의 저장, G3).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for the sound player and the stored setting
-  - [ ] T1.2 — Add the sound player on the Web Audio API
-  - [ ] T1.3 — Add the stored on and off state
+  - [x] T1.1 — Write failing tests for the sound player and the stored setting
+  - [x] T1.2 — Add the sound player on the Web Audio API
+  - [x] T1.3 — Add the stored on and off state
 - **Completion Criteria**:
-  - [ ] P-V에서 `pnpm knip`을 뺀 다섯 명령이 모두 exit 0이고, `pnpm knip`의 지적은 Story 2가 쓸 이 Story의 새 모듈뿐이다
-  - [ ] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 꺼져 있으면 `AudioContext`를 만들지 않고, 켜져 있으면 여러 번 내도 하나만 만든다는 단언이 있다
-  - [ ] 마지막으로 낸 때부터 5초 안에는 내지 않고 5초가 지나면 다시 낸다는 단언이 있다
-  - [ ] 켤 때 들려주는 소리는 5초 제한을 받지 않고, 바로 뒤에 온 이야기의 소리를 막지도 않는다는 단언이 있다
-  - [ ] 소리의 전체 길이가 0.4초 이하이고 음량이 0.2 이하라는 단언이 있다
-  - [ ] API가 없을 때, 생성이 던질 때, `resume`이 거부될 때 오류가 새지 않고 처리되지 않은 Promise 거부도 없다는 단언이 있다
-  - [ ] 막혀 있던 동안의 소리가 풀린 뒤에 나지 않는다는 단언이 있다
-  - [ ] 저장된 값이 없음, `on`, `off`, 모르는 값, 읽기 예외, 쓰기 예외인 경우의 단언이 있다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V에서 `pnpm knip`을 뺀 다섯 명령이 모두 exit 0이고, `pnpm knip`의 지적은 Story 2가 쓸 이 Story의 새 모듈뿐이다
+  - [x] T1.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 꺼져 있으면 `AudioContext`를 만들지 않고, 켜져 있으면 여러 번 내도 하나만 만든다는 단언이 있다
+  - [x] 마지막으로 낸 때부터 5초 안에는 내지 않고 5초가 지나면 다시 낸다는 단언이 있다
+  - [x] 켤 때 들려주는 소리는 5초 제한을 받지 않고, 바로 뒤에 온 이야기의 소리를 막지도 않는다는 단언이 있다
+  - [x] 소리의 전체 길이가 0.4초 이하이고 음량이 0.2 이하라는 단언이 있다
+  - [x] API가 없을 때, 생성이 던질 때, `resume`이 거부될 때 오류가 새지 않고 처리되지 않은 Promise 거부도 없다는 단언이 있다
+  - [x] 막혀 있던 동안의 소리가 풀린 뒤에 나지 않는다는 단언이 있다
+  - [x] 저장된 값이 없음, `on`, `off`, 모르는 값, 읽기 예외, 쓰기 예외인 경우의 단언이 있다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 64b1f4defe37fa89c55f772c3f891a6633a8fde0
 - **Commit**: `feat(client): 이야기가 온 것을 알리는 짧은 소리를 만든다`
   ```
   Refs #62

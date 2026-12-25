@@ -5,7 +5,7 @@
 // 설정 표의 도망수치를 누르면 이름 버튼처럼 그 이름을 채운다.
 // 편지나 게시글을 쓰는 동안에는 입력란 자리에 글쓰기 칸이 온다. 치던 줄은 여기서 들고 있어 칸을 닫으면 돌아온다.
 // 칸이 닫히면 돌아온 입력줄에 초점을 둔다. 쓰는 동안 좁은 화면에서는 칸이 남은 높이에 맞춰 줄어든다.
-// 추가 입력에는 채널 표시와 글자 크기가 있다.
+// 추가 입력에는 채널 표시, 글자 크기, 이야기 소리가 있다.
 // 결과는 로그에, 거부는 오류 배너에 보인다. 방이 없어도 명령은 보낼 수 있어 그대로 그린다.
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AliasEntry } from 'shared/protocol'
@@ -30,8 +30,10 @@ import styles from './InputArea.module.css'
 import type { PickedProduct } from './logTable'
 import { SpellDrawer } from './SpellDrawer'
 import { SuggestionBar, type SpellToggle } from './SuggestionBar'
+import { TellSoundCheckbox } from './TellSoundCheckbox'
 import { TextSizePicker } from './TextSizePicker'
 import type { ChannelFilterState } from './useChannelFilter'
+import type { TellSoundState } from './useTellSound'
 import type { TextSizeState } from './useTextSize'
 
 const NO_SUGGESTIONS: Suggestions = { items: [], hint: null }
@@ -75,13 +77,14 @@ export interface InputAreaProps {
   commandLine: CommandLineProps
   channelFilter: ChannelFilterState
   textSize: TextSizeState
+  tellSound: TellSoundState
   /** 품목 표에서 고른 상품. 있으면 그 상품을 사는 글만 추천한다. */
   picked: PickedProduct | null
   /** 입력줄이 고른 상품에서 벗어났다. */
   onUnpick: () => void
   /** 표에서 채우라고 한 말. 새 객체가 올 때마다 입력줄을 채운다. 고른 상품은 요청하는 쪽이 맞춘다. */
   fillRequest: FillRequest | null
-  /** 미연결 시 송신 차단. 로컬 표시 설정인 채널 표시와 글자 크기는 막지 않는다. */
+  /** 미연결 시 송신 차단. 로컬 설정인 채널 표시, 글자 크기, 이야기 소리는 막지 않는다. */
   disabled: boolean
   /** 영역 안의 무엇이든 초점을 받으면 부른다. */
   onFocus: () => void
@@ -300,6 +303,7 @@ export function InputArea({
   actions,
   channelFilter,
   textSize,
+  tellSound,
   picked,
   onUnpick,
   fillRequest,
@@ -379,7 +383,12 @@ export function InputArea({
           focusRequest={focusRequest}
           disabled={disabled}
         />
-        <ExtraInputs channelFilter={channelFilter} textSize={textSize} inert={boxOpen} />
+        <ExtraInputs
+          channelFilter={channelFilter}
+          textSize={textSize}
+          tellSound={tellSound}
+          inert={boxOpen}
+        />
         {panelButtons}
       </div>
     </div>
@@ -389,10 +398,12 @@ export function InputArea({
 function ExtraInputs({
   channelFilter,
   textSize,
+  tellSound,
   inert,
 }: {
   channelFilter: ChannelFilterState
   textSize: TextSizeState
+  tellSound: TellSoundState
   inert: boolean
 }) {
   return (
@@ -401,6 +412,7 @@ function ExtraInputs({
       <div className={styles.extra}>
         <ChannelFilter hidden={channelFilter.hidden} onToggle={channelFilter.toggle} />
         <TextSizePicker size={textSize.size} onChoose={textSize.choose} />
+        <TellSoundCheckbox on={tellSound.on} onChoose={tellSound.choose} />
       </div>
     </details>
   )

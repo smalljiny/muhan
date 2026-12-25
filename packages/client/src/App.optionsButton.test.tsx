@@ -249,7 +249,7 @@ describe('App 화면 폭이 바뀔 때의 설정 버튼', () => {
 })
 
 describe('App 추가 입력', () => {
-  it('도망수치 폼이 없고 채널 표시와 글자 크기만 남는다', async () => {
+  it('도망수치 폼이 없고 채널 표시, 글자 크기, 이야기 소리만 남는다', async () => {
     const { user } = renderWith()
     openExtraInputs()
 
@@ -257,10 +257,13 @@ describe('App 추가 입력', () => {
     for (const role of ['textbox', 'combobox', 'button'] as const) {
       expect(extra.queryAllByRole(role)).toEqual([])
     }
-    const channels = extra.getAllByRole('checkbox')
+    const channelGroup = extra.getByRole('group', { name: '채널 표시' })
+    const channels = within(channelGroup).getAllByRole('checkbox')
     expect(channels).toHaveLength(11)
+    expect(extra.getAllByRole('checkbox')).toHaveLength(12)
     await user.click(channels[0]!)
     expect(channels[0]).not.toBeChecked()
     expect(extra.getByRole('group', { name: '글자 크기' })).toBeVisible()
+    expect(extra.getByRole('checkbox', { name: '이야기가 오면 소리 내기' })).toBeVisible()
   })
 })

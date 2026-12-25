@@ -23,7 +23,7 @@
 // 자동 스크롤의 판정에 끼지 않는다.
 //
 // 안 본 이야기 — `전투` 탭을 보거나, 올려 읽거나, 문서가 가려진 동안 나에게 온 이야기는 `대화` 탭의 점과 문서 제목으로
-// 알린다. 규칙은 unseenTells와 useUnseenTells가 정한다.
+// 알린다. 새로 올 때마다 onUnseenTell도 부른다. 규칙은 unseenTells와 useUnseenTells가 정한다.
 import { useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode, Ref, RefObject } from 'react'
 
@@ -87,6 +87,8 @@ export interface GameLogProps {
   composing?: boolean
   /** 처음 들어온 사람의 안내를 닫았는지와 닫는 함수. 없으면 안내를 보이지 않는다. */
   firstSteps?: FirstStepsState
+  /** 안 보는 사이에 나에게 이야기가 왔다. 한 번에 여럿이 와도 한 번 부른다. */
+  onUnseenTell?: () => void
 }
 
 function logRow(
@@ -181,6 +183,7 @@ export function GameLog({
   disabled = false,
   composing = false,
   firstSteps,
+  onUnseenTell,
 }: GameLogProps) {
   const [tab, setTab] = useState<LogTab>('all')
   /** 바닥을 떠난 때의 마지막 기록 번호. 바닥을 따라가는 중이면 null이다. */
@@ -191,7 +194,14 @@ export function GameLog({
     leftAtRef.current = next
     setLeftAt(next)
   }, [])
-  const unseenTells = useUnseenTells({ events, olderChat, tab, hidden, leftAtRef })
+  const unseenTells = useUnseenTells({
+    events,
+    olderChat,
+    tab,
+    hidden,
+    leftAtRef,
+    onUnseenTell,
+  })
   const scrollerRef = useRef<GameLogScroller>(null)
   useImperativeHandle(
     ref,

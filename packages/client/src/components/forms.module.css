@@ -1,4 +1,4 @@
-/* 추가 입력의 채널 표시와 글자 크기. */
+/* 추가 입력의 채널 표시, 글자 크기, 이야기 소리. */
 .sizes {
   display: flex;
   flex-wrap: wrap;
@@ -6,10 +6,16 @@
 }
 
 .channels label,
-.sizes label {
+.sizes label,
+.toggle {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+/* 줄 전체가 아니라 글자까지만 눌린다. */
+.toggle {
+  align-self: flex-start;
 }
 
 .legend {
@@ -20,7 +26,8 @@
 
 @media (max-width: 1080px) {
   .channels label,
-  .sizes label {
+  .sizes label,
+  .toggle {
     min-width: 44px;
     min-height: var(--size-button-height-mobile);
   }

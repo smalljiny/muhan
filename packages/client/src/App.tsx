@@ -20,6 +20,7 @@ import { useChannelFilter } from './components/useChannelFilter'
 import { useFirstSteps } from './components/useFirstSteps'
 import { useFirstTimeTips } from './components/useFirstTimeTips'
 import { useOptionsButton } from './components/useOptionsButton'
+import { useTellSound } from './components/useTellSound'
 import { useTextSize } from './components/useTextSize'
 import { WsClient, type SocketFactory, type TipKind } from './transport/wsClient'
 import { useGameActions } from './useGameActions'
@@ -134,6 +135,8 @@ export function App({ socketFactory }: AppProps = {}) {
   useFirstTimeTips({ events: snapshot.events, hidden: channelFilter.hidden, log: logTip })
   // 글자 크기도 같은 까닭으로 여기에 둔다. 접속 화면의 글자도 같은 크기다.
   const textSize = useTextSize()
+  // 이야기 소리를 켰는지도 같은 까닭으로 여기에 둔다.
+  const tellSound = useTellSound()
 
   return (
     <div className={styles.app}>
@@ -167,6 +170,7 @@ export function App({ socketFactory }: AppProps = {}) {
           channelFilter={channelFilter}
           firstSteps={firstSteps}
           textSize={textSize}
+          tellSound={tellSound}
           logRef={logRef}
           optionsButton={optionsButton.narrow}
         />
