@@ -121,29 +121,30 @@ P-T 밖의 단언이 깨지거나, P-F의 파일을 고쳐야 하거나, P-L을 
   Refs #37
   ```
 
-### [ ] Story 3: 전쟁 중의 공격, 죽음, 패전
+### [x] Story 3: 전쟁 중의 공격, 죽음, 패전
 
 - **Type**: tdd
 - **Goal**: 스펙 §3.3의 세 효과를 넣는다(G2, G3, G4).
 - **Tasks**:
-  - [ ] T3.1 — Write failing tests for attacks, deaths, and defeat during a war
-  - [ ] T3.2 — Pass the current war to the three attack checks
+  - [x] T3.1 — Write failing tests for attacks, deaths, and defeat during a war
+  - [x] T3.2 — Pass the current war to the three attack checks
     - 근접 공격, 근접 기술, 주문의 PvP 판정이 같은 상태를 읽는다. 물건으로 쓰는 공격 주문은 주문 판정을 함께 쓴다.
-  - [ ] T3.3 — Skip proficiency and equipment loss between warring families
-  - [ ] T3.4 — End the war and announce defeat when a warring boss dies
+  - [x] T3.3 — Skip proficiency and equipment loss between warring families
+  - [x] T3.4 — End the war and announce defeat when a warring boss dies
     - `notifyPlayerDeath`와 전투 라운드 통지기가 새 파일의 같은 함수를 죽음 공지 바로 뒤에 격리해 부른다.
 - **Completion Criteria**:
-  - [ ] P-V 여섯 명령이 모두 exit 0
-  - [ ] T3.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 선한 두 패거리원이 전쟁 전에는 거부되고 전쟁 중에는 허용된다는 단언이 근접 공격, 근접 기술, 공격 주문, 물건으로 쓰는 공격 주문마다 있다
-  - [ ] 전쟁 중에도 안전지대와 주문의 레벨 보호가 그대로 거부하고, 선포만 있을 때와 제삼의 패거리에는 지금 규칙이 적용된다는 단언이 있다
-  - [ ] 전쟁 상대에게 죽으면 숙련과 장비가 그대로이고 경험치, 회복, 부활 방, 죽음 공지는 지금의 PvP 사망과 같다는 단언이 있다
-  - [ ] 전쟁 중이어도 몬스터나 독에 죽거나 제삼의 패거리원에게 죽으면 지금처럼 잃는다는 단언이 있다
-  - [ ] 두목이 사람, 몬스터(전투 라운드), 독, 대련장에서 죽는 네 경우에 전쟁이 끝나고, 죽음 공지가 있으면 그 바로 뒤에 패전 공지가 모두에게 간다는 단언이 있다
-  - [ ] 두목이 아닌 사람의 죽음과 선포만 있을 때 두목의 죽음은 상태를 바꾸지 않는다는 단언이 있다
-  - [ ] 패전 단계가 던져도 뒤의 통지가 나간다는 단언이 있다
-  - [ ] 실제 조립을 거친 통합 테스트 하나가 선포 → 수락 → 공격 → 두목 사망 → 종전 → 다시 선악 거부를 잇는다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 여섯 명령이 모두 exit 0
+  - [x] T3.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 선한 두 패거리원이 전쟁 전에는 거부되고 전쟁 중에는 허용된다는 단언이 근접 공격, 근접 기술, 공격 주문, 물건으로 쓰는 공격 주문마다 있다
+  - [x] 전쟁 중에도 안전지대와 주문의 레벨 보호가 그대로 거부하고, 선포만 있을 때와 제삼의 패거리에는 지금 규칙이 적용된다는 단언이 있다
+  - [x] 전쟁 상대에게 죽으면 숙련과 장비가 그대로이고 경험치, 회복, 부활 방, 죽음 공지는 지금의 PvP 사망과 같다는 단언이 있다
+  - [x] 전쟁 중이어도 몬스터나 독에 죽거나 제삼의 패거리원에게 죽으면 지금처럼 잃는다는 단언이 있다
+  - [x] 두목이 사람, 몬스터(전투 라운드), 독, 대련장에서 죽는 네 경우에 전쟁이 끝나고, 죽음 공지가 있으면 그 바로 뒤에 패전 공지가 모두에게 간다는 단언이 있다
+  - [x] 두목이 아닌 사람의 죽음과 선포만 있을 때 두목의 죽음은 상태를 바꾸지 않는다는 단언이 있다
+  - [x] 패전 단계가 던져도 뒤의 통지가 나간다는 단언이 있다
+  - [x] 실제 조립을 거친 통합 테스트 하나가 선포 → 수락 → 공격 → 두목 사망 → 종전 → 다시 선악 거부를 잇는다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: df37bda917b3608ddc855f3b83b98f6e81d762c2
 - **Commit**: `feat(server): 전쟁 중인 두 패거리의 공격과 죽음에 전쟁 규칙을 적용한다`
   ```
   Refs #37

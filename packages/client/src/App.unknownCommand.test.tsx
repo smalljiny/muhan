@@ -261,7 +261,7 @@ describe('App 보통의 추천으로 돌아감', () => {
   it.each<[string, (world: World) => unknown]>([
     ['다음 명령을 보냄', () => submit('봐')],
     ['거부될 명령을 보냄', () => submit('버려')],
-    ['옮기지 않은 명령을 보냄', () => submit('선전포고')],
+    ['옮기지 않은 명령을 보냄', () => submit('*활성')],
     ['!로 시작하는 줄을 보냄', () => submit('!공겨')],
     [
       '글을 쳤다 지움',
@@ -332,7 +332,7 @@ describe('App 보통의 추천으로 돌아감', () => {
     expectUsual()
   })
 
-  it.each(['선전포고', '늑대 선전포고', '!', '!공격 늑대'])('%s 뒤에는 보통의 추천이다', (text) => {
+  it.each(['*활성', '늑대 *활성', '!', '!공격 늑대'])('%s 뒤에는 보통의 추천이다', (text) => {
     const { frames } = renderInRoom()
 
     submit(text)

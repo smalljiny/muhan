@@ -66,7 +66,7 @@ describe('describeSystemEvent error·debug:echo:result', () => {
   })
 
   it.each([
-    ['아직 옮기지 않은 명령', '늑대 선전포고'],
+    ['아직 옮기지 않은 명령', '늑대 *활성'],
     ['!로 시작하는 줄', '!공겨'],
     ['명령으로 풀리는 줄', '춤춰 봐'],
   ])('%s은 해석하지 못한 명령으로 알린다', (_name, text) => {
