@@ -1,12 +1,4 @@
 /* 캐릭터를 고르고 지우는 화면. */
-.screen {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-  overflow-y: auto;
-}
-
 /* 화면보다 길면 위에서부터 스크롤되게 justify-content가 아니라 바깥 여백으로 가운데에 둔다. */
 .content {
   display: flex;
@@ -17,15 +9,6 @@
   max-width: 820px;
   margin: auto;
   padding: 48px 20px;
-}
-
-.title {
-  padding: 10px 20px;
-  border-top: 2px solid var(--color-text-heading);
-  background: var(--color-active);
-  font-size: var(--font-size-heading);
-  line-height: 1.5;
-  word-break: keep-all;
 }
 
 .rows {
@@ -157,10 +140,6 @@
 @media (max-width: 599.98px) {
   .content {
     padding: 28px 16px;
-  }
-
-  .title {
-    padding-inline: 14px;
   }
 
   .enter {

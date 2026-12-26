@@ -50,6 +50,7 @@
 
   /* 글자 */
   --font-family: 'Nanum Gothic Coding', 'D2Coding', Menlo, monospace;
+  --font-size-chosen-name: 24px; /* 만들기에서 정한 이름 */
   --font-size-heading: 22px; /* 화면 제목과 고를 캐릭터 이름 */
   --font-size-name: 20px; /* 캐릭터 이름 */
   --font-size-title: 18px; /* 방 이름 */
@@ -73,6 +74,7 @@
 
 /* 고른 글자 크기 `크게`. 속성은 useTextSize가 달고 보통이면 없다. 글자 변수만 덮어쓴다. */
 :root[data-text-size='large'] {
+  --font-size-chosen-name: 26px;
   --font-size-heading: 24px;
   --font-size-name: 22px;
   --font-size-title: 20px;
@@ -83,6 +85,7 @@
 
 /* `더 크게` */
 :root[data-text-size='larger'] {
+  --font-size-chosen-name: 28px;
   --font-size-heading: 26px;
   --font-size-name: 24px;
   --font-size-title: 22px;

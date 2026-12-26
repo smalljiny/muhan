@@ -17,7 +17,7 @@ const WAITING = '스탯 정보를 기다리는 중…'
  * 능력치 표시 이름 — 원작 점수 화면(`legacy/muhan/src/command4.c:278-280`) 문구.
  * 튜플 순서(strength·dexterity·constitution·intelligence·piety)와 인덱스로 짝짓는다.
  */
-const ABILITY_LABELS = ['힘', '민첩', '맷집', '지식', '신앙심'] as const
+export const ABILITY_LABELS = ['힘', '민첩', '맷집', '지식', '신앙심'] as const
 
 export interface StatsPanelProps {
   /** 최신 스탯 스냅샷. 진입 직후 첫 `character:stats` 전에는 null이다. */

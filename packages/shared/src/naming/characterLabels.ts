@@ -89,3 +89,12 @@ export function levelTitle(classCode: number, level: number): string {
   const stage = Math.min(7, Math.trunc((Math.trunc((level + 3) / 4) - 1) / 3))
   return row[stage] ?? ''
 }
+
+/** 칭호 한 단계의 레벨 수. 위 식의 4 × 3이다. */
+const LEVELS_PER_TITLE = 12
+
+/** 직업의 칭호 단계와 그 칭호가 시작하는 레벨. 직업 행이 없으면 비어 있다. */
+export function titleSteps(classCode: number): { title: string; level: number }[] {
+  const row = lookup(LEVEL_TITLES, classCode) ?? []
+  return row.map((title, stage) => ({ title, level: stage * LEVELS_PER_TITLE + 1 }))
+}

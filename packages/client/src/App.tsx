@@ -18,6 +18,7 @@ import { LogoutFailedBanner } from './components/LogoutFailedBanner'
 import type { UnknownCommand } from './components/InputArea'
 import { SessionErrorBanner } from './components/SessionErrorBanner'
 import { useChannelFilter } from './components/useChannelFilter'
+import { useCharacterDraft } from './components/useCharacterDraft'
 import { useFirstSteps } from './components/useFirstSteps'
 import { useFirstTimeTips } from './components/useFirstTimeTips'
 import { useOptionsButton } from './components/useOptionsButton'
@@ -138,6 +139,8 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
   const placedLogout = useOptionsButton({ disabled: false, onClick: () => void logout.logOut() })
   const logoutButton = onLogout === undefined ? { wide: null, narrow: null } : placedLogout
   const actions = useGameActions(client)
+  // 만들던 캐릭터. 게임 소켓이 다시 붙어도 남고, 게임에 들어가거나 로그아웃하면 버린다.
+  const creation = useCharacterDraft(snapshot.session, (request) => client.createCharacter(request))
   const reconnect = useCallback(() => client.reconnect(), [client])
   const dismissError = useCallback(() => client.dismissError(), [client])
   // 로그에서 끈 채팅 채널 — 서버와 무관한 이 브라우저의 표시 설정이다. 저장소를 못 쓰는 브라우저에서도 재접속 뒤까지
@@ -159,6 +162,7 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
         room={entered ? snapshot.room : null}
         status={snapshot.status}
         onReconnect={reconnect}
+        onBack={creation.creating ? creation.close : null}
         optionsButton={entered ? optionsButton.wide : null}
         // 진입하기 전에는 패널 버튼이 없어 좁은 화면에서도 머리글에 둔다.
         logoutButton={entered ? logoutButton.wide : (logoutButton.wide ?? logoutButton.narrow)}
@@ -197,6 +201,7 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
         <EntryScreen
           status={snapshot.status}
           session={snapshot.session}
+          creation={creation}
           onSelectCharacter={(characterId) => client.selectCharacter(characterId)}
           onDeleteCharacter={(characterId, confirm) => client.deleteCharacter(characterId, confirm)}
           onReplyPrompt={(promptId, value) => client.replyPrompt(promptId, value)}

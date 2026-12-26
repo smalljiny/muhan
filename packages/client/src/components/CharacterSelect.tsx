@@ -1,6 +1,6 @@
 // 들어갈 캐릭터를 고르고 지우는 화면(character-create-screen 스펙 §3.4). 한 줄이 들어가는 버튼이고, 삭제는 그 옆의
 // 다른 버튼이다. 확인 칸은 한 번에 한 줄에만 열린다.
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import {
   classLabel,
   levelTitle,
@@ -12,6 +12,7 @@ import {
 import { AwaitingButton } from './AwaitingButton'
 import styles from './CharacterSelect.module.css'
 import { DeleteConfirm } from './DeleteConfirm'
+import frame from './EntryFrame.module.css'
 
 interface SelectActions {
   /** 명령을 보낼 수 있는 연결인지. */
@@ -24,8 +25,10 @@ interface SelectActions {
 
 export interface CharacterSelectProps extends SelectActions {
   characters: readonly CharacterSummary[]
-  /** 만들 방법을 아직 받지 못했으면 null이다. */
-  onCreate: (() => void) | null
+  /** 만들기 화면에서 돌아올 때 초점을 받는 제목과 버튼. */
+  titleRef: RefObject<HTMLHeadingElement | null>
+  createRef: RefObject<HTMLButtonElement | null>
+  onCreate: () => void
 }
 
 interface CharacterRowProps extends SelectActions {
@@ -91,10 +94,14 @@ function CharacterRow({
   )
 }
 
-export function CharacterSelect({ characters, onCreate, ...actions }: CharacterSelectProps) {
-  const { connected, awaiting } = actions
+export function CharacterSelect({
+  characters,
+  titleRef,
+  createRef,
+  onCreate,
+  ...actions
+}: CharacterSelectProps) {
   const fullNoteId = useId()
-  const titleRef = useRef<HTMLHeadingElement>(null)
   const [confirmingId, setConfirmingId] = useState<string | null>(null)
   const deleted =
     confirmingId !== null && !characters.some(({ characterId }) => characterId === confirmingId)
@@ -103,12 +110,12 @@ export function CharacterSelect({ characters, onCreate, ...actions }: CharacterS
   // 초점이 있던 확인 칸이 줄과 함께 사라졌다.
   useLayoutEffect(() => {
     if (deleted) titleRef.current?.focus()
-  }, [deleted])
+  }, [deleted, titleRef])
 
   return (
-    <main className={styles.screen}>
+    <main className={frame.screen}>
       <div className={styles.content}>
-        <h2 ref={titleRef} tabIndex={-1} className={styles.title}>
+        <h2 ref={titleRef} tabIndex={-1} className={frame.title}>
           누구로 들어가시겠습니까?
         </h2>
         {characters.length === 0 ? (
@@ -130,11 +137,12 @@ export function CharacterSelect({ characters, onCreate, ...actions }: CharacterS
         )}
         <div className={styles.creation}>
           <AwaitingButton
+            ref={createRef}
             className={styles.create}
-            awaiting={awaiting}
-            disabled={!connected || full || onCreate === null}
+            awaiting={actions.awaiting}
+            disabled={full}
             aria-describedby={full ? fullNoteId : undefined}
-            onPress={() => onCreate?.()}
+            onPress={onCreate}
           >
             새 캐릭터 만들기
           </AwaitingButton>

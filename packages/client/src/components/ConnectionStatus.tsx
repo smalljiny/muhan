@@ -7,6 +7,7 @@ import { useLayoutEffect, useRef } from 'react'
 
 import type { ConnectionStatus as ConnectionStatusValue } from '../transport/wsClient'
 import styles from './Header.module.css'
+import { isRepeatedClick } from './pressOnce'
 
 const STATUS_TEXT: Readonly<Record<ConnectionStatusValue, string>> = {
   disconnected: '끊김',
@@ -47,7 +48,10 @@ export function ConnectionStatus({ status, onReconnect }: ConnectionStatusProps)
       {!ready && (
         <button
           type="button"
-          onClick={onReconnect}
+          // 앞 버튼이 사라지며 이 자리로 올 수 있어, 더블클릭의 둘째 click으로는 끊지 않는다.
+          onClick={(event) => {
+            if (!isRepeatedClick(event)) onReconnect()
+          }}
           onFocus={() => {
             buttonFocused.current = true
           }}

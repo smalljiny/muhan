@@ -107,30 +107,31 @@ P-T 밖의 단언이 깨지거나, P-F의 파일을 고쳐야 하거나, P-L을 
   Refs #547
   ```
 
-### [ ] Story 3: 캐릭터 선택과 삭제 화면
+### [x] Story 3: 캐릭터 선택과 삭제 화면
 
 - **Type**: tdd
 - **Goal**: 스펙 §3.4의 선택 화면을 넣고 삭제를 새 명령으로 바꾼다(G4, G5).
 - **Tasks**:
-  - [ ] T3.1 — Write failing tests for the select and delete screen
-  - [ ] T3.2 — Show the character rows with names, titles, and races
+  - [x] T3.1 — Write failing tests for the select and delete screen
+  - [x] T3.2 — Show the character rows with names, titles, and races
     - 들어가는 버튼과 `삭제` 버튼은 한 줄 안의 형제 요소다. 버튼 안에 버튼을 넣지 않는다. 화면은 `DESIGN.md` 「캐릭터 선택」과 `tokens.css`를 따른다.
-  - [ ] T3.3 — Confirm the deletion in the row
+  - [x] T3.3 — Confirm the deletion in the row
     - 확인 칸이 열리면 초점을 입력칸으로 옮기고, `그만두기`는 그 줄의 `삭제` 버튼으로, 지운 뒤에는 화면의 제목으로 옮긴다.
-  - [ ] T3.4 — Keep the create button on the old dialog until the next story
+  - [x] T3.4 — Keep the create button on the old dialog until the next story
     - `새 캐릭터 만들기`는 지금의 선택지 값을 그대로 보낸다. 옛 삭제 선택지는 보이지 않는다.
-  - [ ] T3.5 — Update the end-to-end entry helpers
+  - [x] T3.5 — Update the end-to-end entry helpers
 - **Completion Criteria**:
-  - [ ] P-V 명령과 브라우저 테스트가 모두 exit 0
-  - [ ] T3.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 한 줄에 이름, 레벨, 직업과 칭호, 종족이 글로 있고, 들어가는 버튼의 접근 이름에 캐릭터 이름이 있다는 단언이 있다
-  - [ ] 캐릭터가 없을 때, 하나일 때, 다섯일 때의 화면을 보는 단언이 있다
-  - [ ] `찐짜로`를 정확히 넣어야 `삭제`가 눌리고, 보낸 뒤 답이 올 때까지 다시 눌리지 않으며, 거부되면 다시 누를 수 있다는 단언이 있다
-  - [ ] 연결되지 않은 동안 들어가기와 삭제가 눌리지 않는다는 단언이 있다
-  - [ ] 버튼을 이어서 두 번 눌러도 명령이 하나라는 단언이 있다
-  - [ ] `새 캐릭터 만들기`가 지금의 선택지 값을 그대로 보내고, 옛 삭제 선택지가 보이지 않는다는 단언이 있다
-  - [ ] 가짜 서버 브라우저 테스트가 키보드만으로 삭제하고 들어가기를 잇고, 폭 360px에서 가로로 넘치지 않는다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 명령과 브라우저 테스트가 모두 exit 0
+  - [x] T3.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 한 줄에 이름, 레벨, 직업과 칭호, 종족이 글로 있고, 들어가는 버튼의 접근 이름에 캐릭터 이름이 있다는 단언이 있다
+  - [x] 캐릭터가 없을 때, 하나일 때, 다섯일 때의 화면을 보는 단언이 있다
+  - [x] `찐짜로`를 정확히 넣어야 `삭제`가 눌리고, 보낸 뒤 답이 올 때까지 다시 눌리지 않으며, 거부되면 다시 누를 수 있다는 단언이 있다
+  - [x] 연결되지 않은 동안 들어가기와 삭제가 눌리지 않는다는 단언이 있다
+  - [x] 버튼을 이어서 두 번 눌러도 명령이 하나라는 단언이 있다
+  - [x] `새 캐릭터 만들기`가 지금의 선택지 값을 그대로 보내고, 옛 삭제 선택지가 보이지 않는다는 단언이 있다
+  - [x] 가짜 서버 브라우저 테스트가 키보드만으로 삭제하고 들어가기를 잇고, 폭 360px에서 가로로 넘치지 않는다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 5aad594eae95371247431f71d523b61a901aa972
 - **Commit**: `feat(client): 캐릭터를 한 줄로 고르고 지우는 방법을 알려 준다`
   ```
   Refs #547

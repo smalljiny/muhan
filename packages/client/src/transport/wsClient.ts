@@ -1,7 +1,7 @@
 // WebSocket 전송 레이어 — 순수 TS(프레임워크 비의존). React UI는 subscribe/getSnapshot을
 // useSyncExternalStore로 소비한다. 송신 전 clientCommandSchema 검증, 수신 후 serverEventSchema parse,
 // hello→ready 버전 협상, 세션 상태(phase·characterList·activePrompt·lastError·본인 characterId)와
-// 방 상태(room) 노출, selectCharacter/deleteCharacter/replyPrompt/move 사용자 조작 기반 명령, attack/getItem/dropItem/removeItem/drinkItem/readItem/useItem/cast/train/flee/hide/upDmg
+// 방 상태(room) 노출, selectCharacter/createCharacter/deleteCharacter/replyPrompt/move 사용자 조작 기반 명령, attack/getItem/dropItem/removeItem/drinkItem/readItem/useItem/cast/train/flee/hide/upDmg
 // 게임 명령, debug:echo 송신을 제공한다. 송신은 소켓이 OPEN일 때만 하고, 실패는 false + errors 기록으로 알린다.
 // 방 상태는 world:room 스냅샷으로 교체되고, 그 사이 world:presence 델타가 점유자를 고친다.
 // 스탯 상태(stats)는 character:stats 스냅샷으로만 통째로 교체되고, 재연결 중에도 직전 값을 유지한다.
@@ -27,6 +27,7 @@ import {
   PROTOCOL_VERSION,
   type CharacterSummary,
   type ClientCommand,
+  type NameRejectReason,
   type PromptKind,
   type PromptOption,
   type ServerEvent,
@@ -102,6 +103,17 @@ interface ActivePrompt {
   options?: readonly PromptOption[]
 }
 
+/** 만들기 명령에 싣는 내용. */
+export type CreateCharacterRequest = Omit<
+  Extract<ClientCommand, { type: 'session:createCharacter' }>,
+  'type' | 'id'
+>
+
+/** 서버가 이름을 거부한 까닭. 같은 까닭이어도 거부마다 새 객체다. */
+export interface NameRejection {
+  readonly reason: NameRejectReason
+}
+
 /** 세션 진입 서브상태 — phase·characterList·activePrompt·lastError·본인 characterId. */
 export interface SessionState {
   phase: SessionPhase
@@ -118,6 +130,8 @@ export interface SessionState {
    * 들어가기, 만들기, 삭제의 답을 기다리는 중인지. 한 번에 하나만 보내므로 상관 키를 싣지 않고, 어떤 오류든 답으로 본다.
    */
   awaitingReply: boolean
+  /** 마지막 만들기의 이름 거부. 다시 보내거나 게임에 들어가면 null이고, 재연결해도 남는다. */
+  nameRejection: NameRejection | null
   /** 본인 캐릭터 id — session:entered·resumed로 확정된다. 진입 전에는 null. */
   characterId: string | null
 }
@@ -236,6 +250,7 @@ const defaultSocketFactory: SocketFactory = (url) => new WebSocket(url)
 const REPLY_TYPES: ReadonlySet<ServerEvent['type']> = new Set([
   'session:characterList',
   'session:prompt',
+  'session:nameRejected',
   'session:entered',
   'session:resumed',
   'error',
@@ -271,6 +286,7 @@ export class WsClient {
       activePrompt: null,
       lastError: null,
       awaitingReply: false,
+      nameRejection: null,
       characterId: null,
     },
     room: null,
@@ -444,6 +460,13 @@ export class WsClient {
     return this.request({ type: 'session:selectCharacter', characterId })
   }
 
+  /** 캐릭터 만들기 명령 송신. 보냈으면 앞의 이름 거부를 지운다. */
+  createCharacter(request: CreateCharacterRequest): boolean {
+    const sent = this.request({ type: 'session:createCharacter', ...request })
+    if (sent) this.setSession({ nameRejection: null })
+    return sent
+  }
+
   /** 캐릭터 삭제 명령 송신. 확인하는 글은 서버가 견주므로 받은 그대로 싣는다. */
   deleteCharacter(characterId: string, confirm: string): boolean {
     return this.request({ type: 'session:deleteCharacter', characterId, confirm })
@@ -580,15 +603,19 @@ export class WsClient {
           activePrompt: { promptId: event.promptId, kind: event.kind, options: event.options },
         })
         break
+      case 'session:nameRejected':
+        if (this.snapshot.status === 'ready') break
+        this.setSession({ nameRejection: { reason: event.reason } })
+        break
       case 'session:entered':
         this.setStatus('ready')
-        this.setSession({ phase: 'entered', characterId: event.characterId })
+        this.setSession({ phase: 'entered', characterId: event.characterId, nameRejection: null })
         this.setAliases([])
         this.send({ type: 'alias:list', purpose: 'sync' })
         break
       case 'session:resumed':
         this.setStatus('ready')
-        this.setSession({ phase: 'resumed', characterId: event.characterId })
+        this.setSession({ phase: 'resumed', characterId: event.characterId, nameRejection: null })
         this.setAliases([])
         this.send({ type: 'alias:list', purpose: 'sync' })
         break

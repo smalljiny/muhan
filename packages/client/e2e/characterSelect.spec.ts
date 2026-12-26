@@ -1,16 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { CharacterSummary, ServerEvent } from 'shared/protocol'
 
-import { brokenText } from './brokenText'
 import { serveGame } from './fakeGameServer'
+import { expectFits, SCREENS, setScreen } from './screenFit'
 import { selectOnlyCharacter } from './session'
 
 // 캐릭터를 고르고 지우는 화면 e2e — 키보드만으로 하는 일과 실제 배치를 본다. 게임 소켓은 가짜 서버다.
 
-const DESKTOP = { width: 1440, height: 900 }
-const PHONE = { width: 360, height: 800 }
-const NARROW_PHONE = { width: 320, height: 640 }
-const MIN_TOUCH_HEIGHT = 44
 const MIN_ROW_HEIGHT = 76
 
 const GARAM: CharacterSummary = { characterId: 'c1', name: '가람', class: 4, race: 5, level: 72 }
@@ -122,41 +118,28 @@ test('compose e2e의 진입 도우미가 하나뿐인 캐릭터를 고른다', a
   await expect.poll(() => frames).toEqual([{ type: 'session:selectCharacter', characterId: 'c2' }])
 })
 
-for (const [name, viewport, size] of [
-  ['1440px, 보통', DESKTOP, 'normal'],
-  ['360px, 보통', PHONE, 'normal'],
-  ['360px, 더 크게', PHONE, 'larger'],
-  ['320px, 더 크게', NARROW_PHONE, 'larger'],
-] as const) {
-  test(`${name}: 가로로 넘치지 않고 누를 만큼 크다`, async ({ page }) => {
-    await page.addInitScript((value) => localStorage.setItem('muhan:textSize:v1', value), size)
-    await page.setViewportSize(viewport)
+for (const screen of SCREENS) {
+  test(`${screen[0]}: 가로로 넘치지 않고 누를 만큼 크다`, async ({ page }) => {
+    await setScreen(page, screen)
     const { send } = await openSelect(page, [])
-    const expectFits = async () => {
-      expect(await brokenText(page.locator('body'))).toEqual([])
-      const main = page.getByRole('main')
-      expect(await main.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
-      if (viewport === DESKTOP) return
-      for (const it of await main.locator('button, input').all()) {
-        expect((await it.boundingBox())?.height).toBeGreaterThanOrEqual(MIN_TOUCH_HEIGHT)
-      }
-    }
+    const expectScreenFits = () =>
+      expectFits(page, screen, page.getByRole('main').locator('button, input'))
     await expect(page.getByText('아직 캐릭터가 없습니다.')).toBeVisible()
-    await expectFits()
+    await expectScreenFits()
 
     send(listOf([GARAM]))
     await expect(enterButton(page, '가람')).toBeVisible()
-    await expectFits()
+    await expectScreenFits()
 
     send(listOf(FIVE))
     await expect(page.getByText('캐릭터는 다섯까지 만들 수 있습니다.')).toBeVisible()
-    await expectFits()
+    await expectScreenFits()
     for (const row of await page.getByRole('listitem').all()) {
       expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(MIN_ROW_HEIGHT)
     }
 
     await button(page, `${LONG.name} 삭제`).click()
     await expect(confirmInput(page)).toBeVisible()
-    await expectFits()
+    await expectScreenFits()
   })
 }

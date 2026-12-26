@@ -47,7 +47,7 @@ function renderSelect(characters: readonly CharacterSummary[] = [GARAM, NARAE]) 
   emit(socket, listOf(characters))
   emit(socket, PROMPT)
   const sent = (type: string) => sentFramesOfType(send, type)
-  return { user, socket, sent }
+  return { user, socket, send, sent }
 }
 
 const title = () => screen.getByRole('heading', { name: TITLE })
@@ -151,20 +151,19 @@ describe('캐릭터 선택: 들어가기와 만들기', () => {
     }
   })
 
-  it('새 캐릭터 만들기는 받은 선택지의 값을 그대로 한 번만 보내고, 옛 선택지는 보이지 않는다', async () => {
-    const { user, sent } = renderSelect()
+  it('새 캐릭터 만들기는 서버에 알리지 않고, 옛 선택지는 보이지 않는다', async () => {
+    const { user, send } = renderSelect()
+    const before = send.mock.calls.length
     expect(screen.queryByRole('button', { name: '새 캐릭터 생성' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '캐릭터 삭제' })).not.toBeInTheDocument()
 
     await user.dblClick(createButton())
-    await user.click(createButton())
 
-    expect(sent('session:reply')).toEqual([
-      { type: 'session:reply', promptId: 'session:select-character', value: 'create-7' },
-    ])
+    expect(screen.getByRole('heading', { name: '새 캐릭터' })).toBeInTheDocument()
+    expect(send).toHaveBeenCalledTimes(before)
   })
 
-  it('연결되지 않은 동안 들어가기, 만들기, 삭제가 눌리지 않는다', async () => {
+  it('연결되지 않은 동안 들어가기와 삭제가 눌리지 않는다. 만들기 화면은 열 수 있다', async () => {
     const { user, socket, sent } = renderSelect()
     await user.click(openButton('가람'))
     await user.type(confirmInput(), '찐짜로')
@@ -174,7 +173,7 @@ describe('캐릭터 선택: 들어가기와 만들기', () => {
 
     expect(enterButton('가람')).toBeDisabled()
     expect(openButton('나래')).toHaveAttribute('aria-disabled', 'true')
-    expect(createButton()).toBeDisabled()
+    expect(createButton()).toBeEnabled()
     expect(deleteButton()).toBeDisabled()
     await user.type(confirmInput(), '{Enter}')
     expect(sent('session:deleteCharacter')).toEqual([])
@@ -248,6 +247,7 @@ describe('캐릭터 선택: 삭제', () => {
     ])
     expect(sent('session:selectCharacter')).toEqual([])
     expect(sent('session:reply')).toEqual([])
+    expect(title()).toBeInTheDocument()
     expect(deleteButton()).toHaveAttribute('aria-disabled', 'true')
     expect(confirmInput()).toHaveAccessibleName(/^나래를/)
   })

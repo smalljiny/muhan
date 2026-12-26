@@ -404,6 +404,7 @@ export {
   classLabel,
   raceLabel,
   levelTitle,
+  titleSteps,
 } from '../naming/characterLabels.js'
 export {
   HELP_COMMAND_NO,
