@@ -1,8 +1,7 @@
-import type { CharacterSummary, ServerEvent } from 'shared'
+import { MAX_CHARACTERS_PER_ACCOUNT, type CharacterSummary, type ServerEvent } from 'shared'
 import {
   CharacterLimitError,
   CharacterNameTakenError,
-  MAX_CHARACTERS_PER_ACCOUNT,
   OwnershipError,
 } from '../../auth/sessionAuthPort.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'

@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto'
-import type { Character, CharacterSummary } from 'shared'
+import {
+  applyRaceModifiers,
+  MAX_CHARACTERS_PER_ACCOUNT,
+  type Character,
+  type CharacterSummary,
+} from 'shared'
 import type { AccountRepository } from '../repo/accountRepository.js'
 import type { CharacterRepository } from '../repo/characterRepository.js'
 import { DuplicateCharacterNameError } from '../repo/types.js'
@@ -17,12 +22,10 @@ import type {
 import {
   CharacterLimitError,
   CharacterNameTakenError,
-  MAX_CHARACTERS_PER_ACCOUNT,
   OwnershipError,
 } from './sessionAuthPort.js'
 import { createKeyedSerial } from '../util/keyedSerial.js'
 import { START_ROOM, STARTING_GOLD } from './characterStartDefaults.js'
-import { applyRaceModifiers } from './raceModifiers.js'
 import { SESSION_COOKIE_NAMES } from './sessionCookie.js'
 import type { SessionCookieVerifier } from './sessionCookieVerifier.js'
 
@@ -93,7 +96,7 @@ export class FirebaseSessionAuthAdapter implements SessionAuthPort {
   }
 
   async createCharacter(accountId: string, dto: CreateCharacterInput): Promise<CharacterSummary> {
-    // 종족 보정을 포인트바이 raw 스탯에 적용한 값을 저장한다(종족 수학은 server E5 코드 담당, 재클램프 없음).
+    // 종족 보정을 포인트바이 raw 스탯에 적용한 값을 저장한다(재클램프 없음).
     const doc: Character = {
       _id: randomUUID(),
       name: dto.name,

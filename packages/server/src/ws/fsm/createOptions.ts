@@ -1,12 +1,21 @@
-import { classLabel, raceLabel, type PromptOption } from 'shared'
+import {
+  ALIGNMENT_CHOICES,
+  classLabel,
+  GENDER_CHOICES,
+  LAST_CREATE_CLASS,
+  LAST_CREATE_RACE,
+  raceLabel,
+  WEAPON_CHOICES,
+  type PromptOption,
+} from 'shared'
 import { CREATE_CONFIRM_VALUE, type CreateStep } from './sessionModel.js'
-
-/** 고를 수 있는 직업·종족 코드의 끝. 직업은 ASSASSIN(1)~THIEF(8), 종족은 DWARF(1)~GNOME(8)이다. */
-export const LAST_CREATE_CLASS = 8
-export const LAST_CREATE_RACE = 8
 
 function numbered(labels: readonly string[]): readonly PromptOption[] {
   return labels.map((label, index) => ({ value: String(index + 1), label }))
+}
+
+function coded(choices: readonly { code: number; name: string }[]): readonly PromptOption[] {
+  return choices.map(({ code, name }) => ({ value: String(code), label: name }))
 }
 
 /** 1부터 last까지의 코드. */
@@ -19,10 +28,10 @@ function codes(last: number): number[] {
  * 원작 종족 메뉴의 번호는 코드와 다르다.
  */
 const OPTIONS: Partial<Record<CreateStep, readonly PromptOption[]>> = {
-  gender: numbered(['남자', '여자']),
+  gender: coded(GENDER_CHOICES),
   class: numbered(codes(LAST_CREATE_CLASS).map(classLabel)),
-  weapon: numbered(['도', '검', '봉', '창', '궁']),
-  alignment: numbered(['선함', '악함']),
+  weapon: coded(WEAPON_CHOICES),
+  alignment: coded(ALIGNMENT_CHOICES),
   race: numbered(codes(LAST_CREATE_RACE).map(raceLabel)),
   confirm: [{ value: CREATE_CONFIRM_VALUE, label: '이 캐릭터로 시작' }],
 }

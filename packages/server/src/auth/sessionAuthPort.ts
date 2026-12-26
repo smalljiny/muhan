@@ -1,4 +1,4 @@
-import type { CharacterSummary } from 'shared'
+import { MAX_CHARACTERS_PER_ACCOUNT, type CharacterSummary } from 'shared'
 
 /**
  * 세션 인증 포트 — server 도메인이 담당하는 계정·캐릭터 세션 어휘의 단일 계약.
@@ -18,12 +18,6 @@ import type { CharacterSummary } from 'shared'
  */
 
 /**
- * 한 계정이 가질 수 있는 살아 있는 캐릭터 수. 지운 캐릭터는 세지 않는다.
- * 값을 바꾸면 `ws/fsm/sessionFsm.ts`의 `characterLimitError` 문구도 함께 고친다.
- */
-export const MAX_CHARACTERS_PER_ACCOUNT = 5
-
-/**
  * 검증된 세션 쿠키가 식별하는 계정 신원. 필요한 최소 필드(accountId)만 담는다.
  * E5에서 실 firebase 클레임(이메일·표시명 등)이 필요해지면 이 타입을 확장한다.
  */
@@ -35,7 +29,7 @@ export interface AccountIdentity {
  * 캐릭터 생성 입력 DTO — create_ply 인터뷰(Story 6)가 수집한 전체 필드.
  *
  * `stats`는 포인트바이 raw 배분 [힘,민첩,맷집,지식,신앙심]이며 종족 보정 *전* 값이다 — 어댑터가
- * `applyRaceModifiers(stats, race)`로 저장 스탯을 만든다(종족 수학은 server E5 코드 담당). gender(1=남/2=여)·
+ * `applyRaceModifiers(stats, race)`로 저장 스탯을 만든다(종족 보정표는 shared). gender(1=남/2=여)·
  * weapon(1~5)은 생성 선택을 담는 최소 스칼라다. alignment는 선악 선택 코드(1=선/2=악) — PCHAOS 동의
  * 선택이고 성향 스칼라가 아니다(command1.c:302-316). level 등 파생 값은 어댑터가 채운다.
  */

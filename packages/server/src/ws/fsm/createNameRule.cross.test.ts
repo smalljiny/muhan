@@ -3,7 +3,7 @@ import { CHARACTER_NAME_MAX, serverEventSchema } from 'shared'
 import { CREATE_PROMPT_IDS, decideCreateInput, type CreateProgress } from './sessionFsm.js'
 
 /**
- * 생성 이름 규칙 교차 검증 — 캐릭터 생성(createNameSchema)과 chat:said.speakerName이 같은 이름에
+ * 생성 이름 규칙 교차 검증 — 캐릭터 생성(checkCharacterName)과 chat:said.speakerName이 같은 이름에
  * 같은 판정을 내는지 강제한다. 생성에서 통과한 이름이 채팅 화자 이름 계약에서 거부되거나 그 반대면
  * 저장된 캐릭터가 말할 때 아웃바운드 계약을 깬다. 모든 입력은 앞뒤 일반 공백이 없다(trim 차이 배제).
  *

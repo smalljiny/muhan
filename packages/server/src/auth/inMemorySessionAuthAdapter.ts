@@ -1,4 +1,4 @@
-import type { CharacterSummary } from 'shared'
+import { MAX_CHARACTERS_PER_ACCOUNT, type CharacterSummary } from 'shared'
 import type {
   AccountIdentity,
   CreateCharacterInput,
@@ -7,7 +7,6 @@ import type {
 import {
   CharacterLimitError,
   CharacterNameTakenError,
-  MAX_CHARACTERS_PER_ACCOUNT,
   OwnershipError,
 } from './sessionAuthPort.js'
 import { foldAscii } from '../util/foldAscii.js'

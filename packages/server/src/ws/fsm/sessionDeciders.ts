@@ -1,12 +1,17 @@
 import { z } from 'zod'
 import {
-  CHARACTER_NAME_MAX,
-  cleanGivenNameText,
+  ALIGNMENT_CHOICES,
+  checkCharacterName,
   clientCommandSchema,
-  containsForbiddenNameChars,
+  CREATION_STAT_MAX,
+  CREATION_STAT_MIN,
+  CREATION_STAT_TOTAL,
+  GENDER_CHOICES,
+  LAST_CREATE_CLASS,
+  LAST_CREATE_RACE,
+  WEAPON_CHOICES,
 } from 'shared'
 import type { CreateCharacterInput } from '../../auth/sessionAuthPort.js'
-import { LAST_CREATE_CLASS, LAST_CREATE_RACE } from './createOptions.js'
 import {
   ConnectionState,
   CREATE_CONFIRM_VALUE,
@@ -138,62 +143,22 @@ export type CreateDecision =
     }
   | { readonly kind: 'complete'; readonly dto: CreateCharacterInput }
 
-/**
- * 이름 검증 — 앞뒤 공백을 제거한 뒤 비어있지 않아야 하고(공백만 있는 이름 거부), 상한을 둔다.
- * 상한 40은 원작 creature name 필드(80바이트 EUC-KR, 한글 2바이트 ≈ 40자)를 기준으로 한 방어적
- * 캡이다 — 무한 길이 이름이 E5 영속 계층까지 미절단으로 도달하는 것을 막는다(프레임 64KB 캡의
- * 세분화). 상한은 영속 name과 같은 CHARACTER_NAME_MAX(shared protocol/payloads.ts)를 쓴다.
- *
- * 이름 금지 문자(제어문자·줄·문단 구분자·보이지 않거나 거의 보이지 않는 문자·짝 없는 서로게이트)가 든 이름은 거부한다 —
- * 이름은 chat:said.speakerName으로 다른 플레이어 화면에 실리므로 화자 위조·보이지 않는 이름을 막는다.
- * 정규화로 고치지 않고 거부하는 이유는 사용자가 고른 이름을 몰래 바꾸지 않기 위해서다. 검사는
- * trim 앞에 둔다(Zod 체크는 체인 순서대로 실행된다) — trim이 `\uFEFF`·`\n`·`\u2028` 같은 앞뒤 금지
- * 문자를 지운 뒤 통과시키면 같은 입력이 화자 이름 계약과 다른 판정을 내기 때문이다.
- *
- * 앞뒤를 지운 뒤에도 남은 공백(`\s`)은 거부한다 — 화면에서 이름 뒤의 표기를 밀어내고, 명령 줄이 인자를 공백으로
- * 나누며, 원작도 받지 않는다. 이미 있는 이름에는 공백이 남아 있을 수 있어 화자 이름 계약의 금지 집합은 넓히지 않는다.
- *
- * 결합 문자는 셋까지만 이어질 수 있고 넷부터 거부한다 — 수십 개를 쌓은 이름은 다른 사람 화면의 이웃 줄을 덮는다.
- * 새 이름에만 적용하고 이미 있는 이름은 그대로 둔다(stacked-marks-limit 스펙 §3.2).
- */
-const createNameSchema = z
-  .string()
-  .refine((name) => !containsForbiddenNameChars(name), {
-    message:
-      '캐릭터 이름은 제어문자·줄·문단 구분자·보이지 않거나 거의 보이지 않는 문자·짝 없는 서로게이트를 담을 수 없다',
-  })
-  // 판정에만 쓴다 — 정리한 값으로 이름을 바꾸지 않는다.
-  .refine((name) => cleanGivenNameText(name) === name, {
-    message: '캐릭터 이름에는 결합 문자를 셋까지만 이어 쓸 수 있다',
-  })
-  .trim()
-  .refine((name) => !/\s/.test(name), { message: '캐릭터 이름 안에는 공백을 넣을 수 없다' })
-  .min(1)
-  .max(CHARACTER_NAME_MAX)
-
 /** 정수 코드 변환 — reply.value(string)를 정수로 강제 변환한다(비정수·비수치 거부). */
 const createIntSchema = z.coerce.number().int()
 
-/** 성별 검증 — 1=남/2=여만 허용. */
-const createGenderSchema = createIntSchema.refine((n) => n === 1 || n === 2)
+/** 성별·주력 무기·선악 검증 — 선택지에 있는 코드만 허용. */
+function createChoiceSchema(choices: readonly { code: number }[]) {
+  return createIntSchema.refine((n) => choices.some((choice) => choice.code === n))
+}
+const createGenderSchema = createChoiceSchema(GENDER_CHOICES)
+const createWeaponSchema = createChoiceSchema(WEAPON_CHOICES)
+const createAlignmentSchema = createChoiceSchema(ALIGNMENT_CHOICES)
 
-/** 주력 무기 검증 — 1~5(도/검/봉/창/궁)만 허용. */
-const createWeaponSchema = createIntSchema.refine((n) => n >= 1 && n <= 5)
-
-/** 선악 선택 코드(1=선/2=악) 검증 — PCHAOS 동의 선택이고 성향 스칼라가 아니다(command1.c:302-316). */
-const createAlignmentSchema = createIntSchema.refine((n) => n === 1 || n === 2)
-
-/** 직업 검증 — 1~8만 허용. 9 이상은 무적·초인·운영자·관리자라 만들 때 고를 수 없다(command1.c create_ply). */
+/** 직업 검증 — 만들 때 고를 수 있는 코드만 허용. */
 const createClassSchema = createIntSchema.refine((n) => n >= 1 && n <= LAST_CREATE_CLASS)
 
-/** 종족 검증 — 1~8(오라클 RACE 상수 8종)만 허용. */
+/** 종족 검증 — 오라클 RACE 상수 8종만 허용. */
 const createRaceSchema = createIntSchema.refine((n) => n >= 1 && n <= LAST_CREATE_RACE)
-
-/** 포인트바이 스탯 한 원소의 상·하한. */
-const STAT_MIN = 3
-const STAT_MAX = 18
-/** 포인트바이 총점 상한(합 ≤ 54). */
-const POINT_BUY_TOTAL = 54
 
 /**
  * 54점 포인트바이 검증 — reply.value(공백 구분 정수 5개 "## ## ## ## ##")를 파싱한다.
@@ -209,10 +174,10 @@ const pointBuyStatsSchema = z
   .refine((parts) => parts.every((p) => /^\d+$/.test(p)), { message: '능력치는 10진수 정수여야 한다' })
   .transform((parts) => parts.map((p) => Number(p)))
   .refine((nums) => nums.every((n) => Number.isInteger(n)), { message: '능력치는 정수여야 한다' })
-  .refine((nums) => nums.every((n) => n >= STAT_MIN && n <= STAT_MAX), {
+  .refine((nums) => nums.every((n) => n >= CREATION_STAT_MIN && n <= CREATION_STAT_MAX), {
     message: '각 능력치는 3~18이어야 한다',
   })
-  .refine((nums) => nums.reduce((a, b) => a + b, 0) <= POINT_BUY_TOTAL, {
+  .refine((nums) => nums.reduce((a, b) => a + b, 0) <= CREATION_STAT_TOTAL, {
     message: '능력치 총합은 54를 넘을 수 없다',
   })
   .transform(
@@ -222,7 +187,7 @@ const pointBuyStatsSchema = z
 /** 최종 dto 검증 — createCharacter 호출 전 누적 필드가 완성됐는지 확인한다(BLOCKER 2). */
 /* 각 단계별 범위 검증은 개별 step 스키마가 이미 강제하므로 여기선 presence·타입(정수·5튜플)만 확인한다. */
 const createDtoSchema = z.object({
-  name: createNameSchema,
+  name: z.string().refine((name) => checkCharacterName(name).ok),
   gender: z.int(),
   class: z.int(),
   stats: z.tuple([z.int(), z.int(), z.int(), z.int(), z.int()]),
@@ -251,9 +216,9 @@ export function decideCreateInput(progress: CreateProgress, frame: unknown): Cre
 
   switch (progress.step) {
     case 'name': {
-      const result = createNameSchema.safeParse(replyFrame.value)
-      if (!result.success) return { kind: 'reject', code: 'session_state' }
-      return { kind: 'advance', nextStep: 'gender', collected: { ...progress.collected, name: result.data } }
+      const result = checkCharacterName(replyFrame.value)
+      if (!result.ok) return { kind: 'reject', code: 'session_state' }
+      return { kind: 'advance', nextStep: 'gender', collected: { ...progress.collected, name: result.name } }
     }
     case 'gender': {
       const result = createGenderSchema.safeParse(replyFrame.value)
