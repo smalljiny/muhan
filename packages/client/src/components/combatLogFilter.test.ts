@@ -51,6 +51,7 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   error: false,
   'session:prompt': false,
   'session:characterList': false,
+  'session:nameRejected': false,
   'session:entered': false,
   'session:resumed': false,
   'world:room': false,

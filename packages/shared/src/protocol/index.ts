@@ -382,6 +382,7 @@ export {
 } from './authSession.js'
 export { PROTOCOL_VERSION } from './version.js'
 export { checkCharacterName } from './characterName.js'
+export type { NameRejectReason } from './systemEvents.js'
 export {
   CREATION_STAT_MIN,
   CREATION_STAT_MAX,

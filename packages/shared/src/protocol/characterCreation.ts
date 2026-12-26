@@ -34,6 +34,6 @@ export const ALIGNMENT_CHOICES = [
 
 /**
  * 한 계정이 가질 수 있는 살아 있는 캐릭터 수. 지운 캐릭터는 세지 않는다.
- * 값을 바꾸면 server `ws/fsm/sessionFsm.ts`의 `characterLimitError` 문구도 함께 고친다.
+ * 값을 바꾸면 server `ws/fsm/characterRequests.ts`의 `characterLimitError` 문구도 함께 고친다.
  */
 export const MAX_CHARACTERS_PER_ACCOUNT = 5

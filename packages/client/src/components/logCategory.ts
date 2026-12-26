@@ -173,6 +173,7 @@ export const LOG_GROUP: Readonly<Record<ServerEvent['type'], LogGroup>> = {
   'session:characterList': 'notice',
   'session:entered': 'notice',
   'session:farewell': 'notice',
+  'session:nameRejected': 'notice',
   'session:prompt': 'notice',
   'session:resumed': 'notice',
   'system:hello': 'notice',

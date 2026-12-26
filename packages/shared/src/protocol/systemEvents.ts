@@ -76,6 +76,25 @@ export const sessionCharacterListEventSchema = z.strictObject({
   characters: z.array(characterSummarySchema),
 })
 
+// 이름을 쓸 수 없는 까닭의 단일 출처. taken만 저장소를 봐야 알고 나머지는 checkCharacterName이 판정한다.
+const nameRejectReasonSchema = z.enum([
+  'empty',
+  'too_long',
+  'forbidden_char',
+  'space',
+  'stacked_marks',
+  'taken',
+])
+
+export type NameRejectReason = z.infer<typeof nameRejectReasonSchema>
+
+// 이름 거부 — 만들기 명령의 이름만 고치면 된다. correlationId는 그 명령과의 상관 키.
+export const sessionNameRejectedEventSchema = z.strictObject({
+  type: z.literal('session:nameRejected'),
+  reason: nameRejectReasonSchema,
+  correlationId: z.string().optional(),
+})
+
 // 세션 입장 확정 — characterId가 지목한 캐릭터로 월드에 진입했음을 통지한다.
 export const sessionEnteredEventSchema = z.strictObject({
   type: z.literal('session:entered'),

@@ -38,6 +38,7 @@ import { itemRememberCommandSchema, itemRenameCommandSchema } from './renameReme
 import { memoWriteCommandSchema } from './memoCommands.js'
 import { statUpgradeCommandSchema } from './statUpgradeCommands.js'
 import { fingerLookupCommandSchema } from './fingerCommands.js'
+import * as sessionCommands from './sessionCommands.js'
 import { voteCastCommandSchema, voteOpenCommandSchema } from './voteCommands.js'
 
 // 설정 키 스키마는 accountCommands.ts로 옮겼다 — 기존 import 경로를 지키려고 재노출한다.
@@ -336,6 +337,8 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     characterId: commandIdSchema,
     id: correlationIdFieldSchema,
   }),
+  sessionCommands.createCharacterCommandSchema,
+  sessionCommands.deleteCharacterCommandSchema,
   // 채팅·감정표현·전역·개인 채팅 명령 — 규칙은 chatCommands.ts 머리말이 담당한다.
   chatMessageCommandSchema,
   chatActionCommandSchema,

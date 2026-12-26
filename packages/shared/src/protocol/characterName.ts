@@ -1,5 +1,6 @@
 import { cleanGivenNameText, containsForbiddenNameChars } from './chatText.js'
 import { CHARACTER_NAME_MAX } from './payloads.js'
+import type { NameRejectReason } from './systemEvents.js'
 
 /**
  * 새 캐릭터 이름 판정 — 서버와 화면이 함께 쓴다. 앞뒤 공백을 지운 이름이나, 먼저 걸린 까닭 하나를 돌려준다.
@@ -33,4 +34,5 @@ export function checkCharacterName(
   return { ok: true, name }
 }
 
-type NameProblem = 'forbidden_char' | 'stacked_marks' | 'space' | 'empty' | 'too_long'
+/** 이름만 보고 아는 까닭. 이미 있는 이름인지는 저장소가 판정한다. */
+type NameProblem = Exclude<NameRejectReason, 'taken'>

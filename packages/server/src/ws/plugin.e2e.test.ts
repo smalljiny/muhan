@@ -210,7 +210,7 @@ describe('WS transport E2E (실 소켓)', () => {
     // terminate는 ≈ interval×(maxMissed+1) ≈ 8s라 이 창에 절대 실행되지 않으므로, 80ms 근방의 close는
     // 오직 진행 데드라인(graceful close)이 원인임을 타이밍으로 격리한다(하트비트 terminate와 구별).
     // env 세팅 후 buildApp 전에 싱글턴을 초기화해 이 테스트만의 데드라인 튜닝이 적용되게 한다.
-    process.env.WS_SESSION_DEADLINE_MS = '80'
+    process.env.WS_ENTRY_DEADLINE_MS = '80'
     process.env.WS_HEARTBEAT_PING_INTERVAL_MS = '2000'
     resetConfigForTests()
 

@@ -109,7 +109,7 @@ export interface SessionContext {
   // 진행 데드라인 seam(Story 6) — emit을 미러한 주입 부수효과 콜백. required(optional 금지)라 주입 누락 시
   // 컴파일에서 걸린다(silent DoS 방지: 주입을 빠뜨리면 데드라인이 설정되지 않아 미진행 연결이 영구 잔존).
   // 셸은 createDeadline 핸들의 rearm/clear로, 테스트는 vi.fn() 스파이로 연결한다. 상태 전이·create 서브상태
-  // 전진마다 rearmDeadline이, command(in-world) 도달 시 clearDeadline이 호출된다.
+  // 전진·만들기와 삭제의 응답마다 rearmDeadline이, command(in-world) 도달 시 clearDeadline이 호출된다.
   readonly rearmDeadline: () => void
   readonly clearDeadline: () => void
   // 월드 진입 등록 seam(Story 5, emit·rearmDeadline 미러). enterCommand가 이 콜백으로 세션 레지스트리에

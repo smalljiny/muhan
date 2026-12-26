@@ -10,6 +10,7 @@ export const WORLD_EVENT_SAMPLES = {
   error: { type: 'error', code: 'rule_rejected', message: '거부' },
   'session:prompt': { type: 'session:prompt', promptId: 'create:class', kind: 'createField' },
   'session:characterList': { type: 'session:characterList', characters: [] },
+  'session:nameRejected': { type: 'session:nameRejected', reason: 'taken' },
   'session:entered': { type: 'session:entered', characterId: 'c1' },
   'session:resumed': { type: 'session:resumed', characterId: 'c1' },
   'world:room': roomEvent(makeRoom()),

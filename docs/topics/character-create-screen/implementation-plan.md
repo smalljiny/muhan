@@ -56,22 +56,23 @@ P-T 밖의 단언이 깨지거나, P-F의 파일을 고쳐야 하거나, P-L을 
 
 ## Story List
 
-### [ ] Story 1: 만들기 규칙을 서버와 화면이 함께 쓰게 옮긴다
+### [x] Story 1: 만들기 규칙을 서버와 화면이 함께 쓰게 옮긴다
 
 - **Type**: refactor
 - **Goal**: 스펙 §3.2의 이름 판정, 고를 수 있는 값의 범위, 종족 보정표, 캐릭터 상한을 `shared`에 둔다.
 - **Tasks**:
-  - [ ] T1.1 — Add the name check that returns a reason to shared with tests first
+  - [x] T1.1 — Add the name check that returns a reason to shared with tests first
     - 앞뒤 공백을 뺀 이름이나 까닭 하나를 돌려준다. 판정 순서는 지금 `createNameSchema`의 순서와 같다: 금지 문자, 이어진 결합 문자, 앞뒤 공백 빼기, 안쪽 공백, 빈 이름, 길이.
-  - [ ] T1.2 — Move the creation ranges, race modifiers, and character limit to shared
+  - [x] T1.2 — Move the creation ranges, race modifiers, and character limit to shared
     - 능력치의 상한과 하한, 합, 직업과 종족의 끝, 성별, 무기, 성향의 이름과 코드를 한 모듈에 둔다. 클라이언트가 쓰는 `shared/protocol` 경로로 내보낸다.
-  - [ ] T1.3 — Use the shared rules in the server
+  - [x] T1.3 — Use the shared rules in the server
 - **Completion Criteria**:
-  - [ ] P-V 명령이 모두 exit 0
-  - [ ] 여섯 까닭 가운데 이름만 보고 아는 다섯마다 단언이 있고, 두 까닭에 함께 걸리는 이름은 위의 순서에서 앞선 것을 준다는 단언이 있다
-  - [ ] `createNameRule.*.test.ts`와 `sessionFsm.stackedMarks.test.ts`의 단언이 그대로 통과한다
-  - [ ] 서버에 같은 상수나 표의 사본이 남아 있지 않다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 명령이 모두 exit 0
+  - [x] 여섯 까닭 가운데 이름만 보고 아는 다섯마다 단언이 있고, 두 까닭에 함께 걸리는 이름은 위의 순서에서 앞선 것을 준다는 단언이 있다
+  - [x] `createNameRule.*.test.ts`와 `sessionFsm.stackedMarks.test.ts`의 단언이 그대로 통과한다
+  - [x] 서버에 같은 상수나 표의 사본이 남아 있지 않다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 706ece54dd7020fabe833351109d2d1eee0e49a2
 - **Commit**: `refactor(shared): 캐릭터 만들기 규칙을 서버와 화면이 함께 쓰게 옮긴다`
   ```
   Refs #547

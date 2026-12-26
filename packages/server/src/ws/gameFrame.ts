@@ -2,11 +2,14 @@ import type { FastifyBaseLogger } from 'fastify'
 import type { WebSocket } from '@fastify/websocket'
 import type { ServerEvent } from 'shared'
 import type { ConnectionContext } from './connection.js'
+import { getConfig } from '../config/env.js'
+import { readEchoableId } from './frame.js'
 import { handleHandshakeFrame } from './handshake.js'
 import type { Deadline } from './deadline.js'
 import type { RawData } from './rawData.js'
 import { dispatch, type createCommandRegistry } from './router.js'
 import { buildActorContext } from './actorContext.js'
+import { makeErrorEvent } from './serverEvent.js'
 import {
   ConnectionState,
   enterInitialState,
@@ -67,7 +70,11 @@ function buildSession(
     account,
     sessionAuth,
     emit: (event) => send(socket, event),
-    rearmDeadline: () => deadline.rearm(),
+    // 캐릭터를 고르고 만드는 동안은 협상 전보다 오래 기다린다.
+    // 닫힌 뒤에도 줄에 남은 프레임을 처리한다. 그때 걸면 지울 'close'가 이미 지나가 타이머가 남는다.
+    rearmDeadline: () => {
+      if (!ctx.closed) deadline.rearm(getConfig().WS_ENTRY_DEADLINE_MS)
+    },
     clearDeadline: () => deadline.clear(),
     enterWorld: (characterId) => lifecycle.enterWorld(ctx, account.accountId, characterId),
     // close-race 가드 seam — FSM이 포트 await 재개 후 이 콜백으로 죽은 연결을 감지해 등록·상태 대입을 건너뛴다.
@@ -227,11 +234,10 @@ export function createFrameProcessor(deps: FrameProcessorDeps) {
       // 노출하지 않되(정적 internal 메시지), 서버에는 로깅해 운영 신호를 남긴다 — buildSession의 연결
       // 불변식 위반(account null 등)이 여기로 올라오므로 로그 없이는 무증상 실패가 된다.
       log.error({ err: error }, 'ws message handler failed')
-      safeSend(socket, {
-        type: 'error',
-        code: 'internal',
-        message: '메시지 처리 중 서버 오류가 발생했다',
-      })
+      safeSend(
+        socket,
+        makeErrorEvent('internal', '메시지 처리 중 서버 오류가 발생했다', readEchoableId(parsed)),
+      )
     }
   }
 }

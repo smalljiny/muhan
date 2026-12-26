@@ -42,6 +42,8 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'world:room': true,
   // 진입 대화의 새 단계 시작(생성 진행·재연결 직후 선택 프롬프트 모두).
   'session:prompt': true,
+  // 만들기에 대한 새 답이다. 까닭은 배너가 아니라 이름 칸 옆에 보인다.
+  'session:nameRejected': true,
   // 진입 성공.
   'session:entered': true,
   // 재개 성공.
