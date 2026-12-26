@@ -27,7 +27,7 @@ session.emit({
 })
 ```
 
-이로써 클라는 `CREATE_SENTINEL`('create') 매직값을 하드코딩하지 않고 `option.value`를 그대로 `session:reply`로 되돌려 생성에 진입한다(프롬프트 자기기술 → `shared/protocol` 경계 유지). `session:prompt{promptId, kind, options?}` 와이어 계약 자체는 E3-2([`auth-session.md`](auth-session.md))가 이미 정의했으며, 이 변경은 select prompt가 그 `options`를 실제로 채우는 한 곳뿐이다 — FSM의 선택/생성/검증 전이 로직은 불변이다. class/race `createField` prompt에는 옵션을 싣지 않는다(서버가 카탈로그 없이 `z.coerce.number().int()`로 any 정수를 수용하므로 클라는 제네릭 텍스트/숫자 입력으로 렌더).
+이로써 클라는 `CREATE_SENTINEL`('create') 매직값을 하드코딩하지 않고 `option.value`를 그대로 `session:reply`로 되돌려 생성에 진입한다(프롬프트 자기기술 → `shared/protocol` 경계 유지). `session:prompt{promptId, kind, options?}` 와이어 계약 자체는 E3-2([`auth-session.md`](auth-session.md))가 이미 정의했으며, 이 변경은 select prompt가 그 `options`를 실제로 채우는 한 곳뿐이다 — FSM의 선택/생성/검증 전이 로직은 불변이다. `createField` prompt는 고르는 단계(성별·직업·무기·성향·종족·확인)에 옵션을 싣고, 이름과 능력치에는 싣지 않는다(`createOptions.ts`). 옵션의 값은 원작 메뉴의 번호가 아니라 저장하는 코드다.
 
 ### 클라이언트 전송 상태 (`packages/client/src/transport/wsClient.ts`)
 
@@ -56,7 +56,7 @@ session.emit({
 
 ### 생성 다단 대화
 
-select prompt의 '새 캐릭터 생성' 버튼을 누르면 `option.value`(=`CREATE_SENTINEL`)가 `session:reply`로 되돌아가 서버가 `create` 서브 FSM으로 전이한다. 캐릭터 자리가 없으면 전이하지 않고 `rule_rejected` error만 보내며, 클라는 선택 화면에 남아 가진 캐릭터를 고를 수 있다([`account-character.md`](account-character.md) 「캐릭터 수 상한」). 서버가 `createField` prompt(name→gender→class→stats→weapon→alignment→race→confirm)를 순차 push하면 클라 phase가 `creating`으로 바뀌고 `SessionPrompt`가 제네릭 텍스트 입력으로 각 단계를 왕복한다. 검증 실패 시 서버는 현재 단계를 유지하고 `session_state` error를 보내므로, 클라는 같은 prompt에 재응답할 수 있다(`SessionErrorBanner`가 "다시 입력해 주세요" 안내). confirm 단계에서 `yes`를 입력해 완주하면 서버가 `session:entered`를 발생시킨다. 그 사이 캐릭터 자리가 찼으면 서버가 목록과 선택 prompt를 다시 보내 선택 화면으로 돌아가고, 이어서 오류를 보낸다. create 진행 필드는 서버가 기준인 값(`createProgress`)이며 클라가 상태를 왕복 보관하지 않는다.
+select prompt의 '새 캐릭터 생성' 버튼을 누르면 `option.value`(=`CREATE_SENTINEL`)가 `session:reply`로 되돌아가 서버가 `create` 서브 FSM으로 전이한다. 캐릭터 자리가 없으면 전이하지 않고 `rule_rejected` error만 보내며, 클라는 선택 화면에 남아 가진 캐릭터를 고를 수 있다([`account-character.md`](account-character.md) 「캐릭터 수 상한」). 서버가 `createField` prompt(name→gender→class→stats→weapon→alignment→race→confirm)를 순차 push하면 클라 phase가 `creating`으로 바뀌고 `SessionPrompt`가 각 단계를 왕복한다. 이름과 능력치는 글로 입력하고 나머지는 버튼으로 고른다. 단계마다 무엇을 답할지 안내한다. 이어서 누른 click은 다음 단계의 답이 되지 않게 버린다. 검증 실패 시 서버는 현재 단계를 유지하고 `session_state` error를 보내므로, 클라는 같은 prompt에 재응답할 수 있다(`SessionErrorBanner`가 "다시 입력해 주세요" 안내). confirm 단계에서 `이 캐릭터로 시작`을 눌러(값 `yes`) 완주하면 서버가 `session:entered`를 발생시킨다. 그 사이 캐릭터 자리가 찼으면 서버가 목록과 선택 prompt를 다시 보내 선택 화면으로 돌아가고, 이어서 오류를 보낸다. create 진행 필드는 서버가 기준인 값(`createProgress`)이며 클라가 상태를 왕복 보관하지 않는다.
 
 ### 진입·재개 전이
 
@@ -87,7 +87,7 @@ select prompt의 '새 캐릭터 생성' 버튼을 누르면 `option.value`(=`CRE
 - **재연결 시 세션 phase 미초기화** — `connect`/`disconnect`/`reconnect`는 `status`만 바꾸고 `session.phase`/`activePrompt`/`characterList`/`characterId`와 최상위 `room`을 리셋하지 않는다(`lastError`는 위 수명 규칙에 따라 해제 이벤트나 닫기로만 지워진다). `entered`에서 재연결하면 새 소켓이 연결되는 동안 stale 셸이 유지되지만, 출구 버튼과 명령 제출은 `status`가 `ready`에 도달하기 전까지 비활성이라 이 구간의 `not-connected`·`InvalidStateError` 송신 경로는 닫혔다.
 
   **E11 이후 남은 영향** — 방 패널 도입으로 잔존 상태가 조작 가능한 접점이 됐다. (a) `ready` 이후 stale 출구: 재연결된 새 세션이 `ready`에 도달했지만 서버가 미해석 방이라 `world:room` 이벤트를 생략하면, 직전 방의 출구 버튼이 활성으로 남아 그 방에서만 유효한 방향으로 `world:move`가 나간다. (b) stale `characterId`는 `RoomPanel`의 본인 제외가 엉뚱한 점유자를 지우게 만든다. (c) 선택·생성 단계(`CharacterList` 선택, `SessionPrompt` 응답)는 미연결 송신을 막지 않으며, 이때 생기는 `not-connected`는 진단 채널(`errors`)에만 쌓이고 화면에 드러나지 않는다. 여전히 `ConnectionStatus`가 실제 연결 상태를 독립 렌더하고 서버가 방향을 최종 판정하므로 치명적이지는 않으나, 단절 구간 상태 복원(#116·E3-3 재연결 에픽)이 닫아야 할 항목이다.
-- **class/race 원시 코드** — 카드 표시와 생성 입력 모두 카탈로그 없이 원시 정수 코드다. 코드→이름 카탈로그·직업/종족 콘텐츠 이식은 E6 담당이다.
+- **class/race 원시 코드** — 카드 표시는 카탈로그 없이 원시 정수 코드다. 생성은 이름이 적힌 버튼으로 고른다. 코드→이름 카탈로그·직업/종족 콘텐츠 이식은 E6 담당이다.
 - **진입 뒤 화면은 다루지 않는다** — 개요의 문서들이 담당한다.
 - **선택·만들기 화면의 모양은 아직 최소다** — 토큰과 기본 요소만 입혔다. 새 화면은 [`DESIGN.md`](../../DESIGN.md)의 3단계다.
 - **서버 세션 FSM 로직 소비만** — 선택/생성/검증 규칙·전이의 기준은 [`auth-session.md`](auth-session.md)이며, 이 토픽은 select prompt `options`를 채우는 seam만 건드린다. 클라는 그 FSM이 push하는 prompt/이벤트를 렌더할 뿐 진입 규칙을 재정의하지 않는다.

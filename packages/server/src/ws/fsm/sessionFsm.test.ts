@@ -294,7 +294,15 @@ describe('create StateHandler (2층 — 생성 다단 대화)', () => {
     expect(next).toBe(ConnectionState.create)
     expect(ctx.createProgress).toEqual({ step: 'gender', collected: { name: '아무개' } })
     expect(events).toEqual([
-      { type: 'session:prompt', promptId: CREATE_PROMPT_IDS.gender, kind: 'createField' },
+      {
+        type: 'session:prompt',
+        promptId: CREATE_PROMPT_IDS.gender,
+        kind: 'createField',
+        options: [
+          { value: '1', label: '남자' },
+          { value: '2', label: '여자' },
+        ],
+      },
     ])
   })
 
@@ -700,7 +708,7 @@ describe('decideCreateInput (1층 순수 create reducer — 8단계 인터뷰)',
     })
   })
 
-  it('class 단계 정수 문자열을 stats 단계로 advance한다 (임의 정수 허용 — 클래스 테이블 미확정)', () => {
+  it('class 단계 정수 문자열을 stats 단계로 advance한다 (고를 수 있는 직업 1~8)', () => {
     const progress: CreateProgress = { step: 'class', collected: { name: '아무개', gender: 1 } }
     const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.class, '2'))
     expect(decision).toEqual({

@@ -6,6 +6,7 @@ import {
   OwnershipError,
 } from '../../auth/sessionAuthPort.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
+import { createOptions } from './createOptions.js'
 import { emitEntryView, type SessionLiveWorld } from './liveWorldEntry.js'
 import {
   ConnectionState,
@@ -68,9 +69,15 @@ export {
  *      변이하고 enter/exit 콜백을 실행한다. `gameFrame.ts`의 프레임 처리(셸)가 emit=safeSend를 주입해 호출한다.
  */
 
-/** create 서브상태 prompt 이벤트를 만든다(step → 고정 promptId·createField kind). */
+/** create 서브상태 prompt 이벤트를 만든다(step → 고정 promptId·createField kind). 고르는 단계는 선택지를 싣는다. */
 function createFieldPrompt(step: CreateStep): ServerEvent {
-  return { type: 'session:prompt', promptId: CREATE_PROMPT_IDS[step], kind: 'createField' }
+  const options = createOptions(step)
+  return {
+    type: 'session:prompt',
+    promptId: CREATE_PROMPT_IDS[step],
+    kind: 'createField',
+    ...(options !== undefined && { options }),
+  }
 }
 
 /** session_state error 이벤트를 만든다(현재 상태에서 허용되지 않는 프레임). */

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { CharacterSummary, ServerEvent } from 'shared'
+import { createOptions } from './createOptions.js'
 import { CharacterNameTakenError, type SessionAuthPort } from '../../auth/sessionAuthPort.js'
 import {
   ConnectionState,
@@ -46,6 +47,7 @@ const prompt = (step: CreateStep): ServerEvent => ({
   type: 'session:prompt',
   promptId: CREATE_PROMPT_IDS[step],
   kind: 'createField',
+  ...(createOptions(step) !== undefined && { options: createOptions(step) }),
 })
 
 /** 지정한 단계에 선 생성 대화. `reply`는 지금 단계의 prompt에 답한다. */
