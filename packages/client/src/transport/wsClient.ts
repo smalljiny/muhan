@@ -1,7 +1,7 @@
 // WebSocket 전송 레이어 — 순수 TS(프레임워크 비의존). React UI는 subscribe/getSnapshot을
 // useSyncExternalStore로 소비한다. 송신 전 clientCommandSchema 검증, 수신 후 serverEventSchema parse,
 // hello→ready 버전 협상, 세션 상태(phase·characterList·activePrompt·lastError·본인 characterId)와
-// 방 상태(room) 노출, selectCharacter/replyPrompt/move 사용자 조작 기반 명령, attack/getItem/dropItem/removeItem/drinkItem/readItem/useItem/cast/train/flee/hide/upDmg
+// 방 상태(room) 노출, selectCharacter/deleteCharacter/replyPrompt/move 사용자 조작 기반 명령, attack/getItem/dropItem/removeItem/drinkItem/readItem/useItem/cast/train/flee/hide/upDmg
 // 게임 명령, debug:echo 송신을 제공한다. 송신은 소켓이 OPEN일 때만 하고, 실패는 false + errors 기록으로 알린다.
 // 방 상태는 world:room 스냅샷으로 교체되고, 그 사이 world:presence 델타가 점유자를 고친다.
 // 스탯 상태(stats)는 character:stats 스냅샷으로만 통째로 교체되고, 재연결 중에도 직전 값을 유지한다.
@@ -114,6 +114,10 @@ export interface SessionState {
    * heldOnSuccess 표시가 붙은 로컬 알림(holdNotice)은 transient 코드지만 성공 이벤트로 지워지지 않는다.
    */
   lastError: LastError | null
+  /**
+   * 들어가기, 만들기, 삭제의 답을 기다리는 중인지. 한 번에 하나만 보내므로 상관 키를 싣지 않고, 어떤 오류든 답으로 본다.
+   */
+  awaitingReply: boolean
   /** 본인 캐릭터 id — session:entered·resumed로 확정된다. 진입 전에는 null. */
   characterId: string | null
 }
@@ -228,6 +232,15 @@ export interface WsClientOptions {
 
 const defaultSocketFactory: SocketFactory = (url) => new WebSocket(url)
 
+/** 들어가기, 만들기, 삭제의 답이 되는 이벤트. */
+const REPLY_TYPES: ReadonlySet<ServerEvent['type']> = new Set([
+  'session:characterList',
+  'session:prompt',
+  'session:entered',
+  'session:resumed',
+  'error',
+])
+
 /** firstSeq보다 앞선 명령을 뺀다. 뺄 것이 없으면 같은 참조를 돌려줘 로그를 다시 계산하지 않게 한다. */
 function commandsFrom(
   commands: readonly LoggedCommand[],
@@ -257,6 +270,7 @@ export class WsClient {
       characterList: [],
       activePrompt: null,
       lastError: null,
+      awaitingReply: false,
       characterId: null,
     },
     room: null,
@@ -311,7 +325,7 @@ export class WsClient {
     }
     socket.onclose = () => {
       this.socket = null
-      this.setStatus('disconnected')
+      this.markDisconnected()
       if (!opened) for (const listener of this.unopenedListeners) listener()
     }
     socket.onerror = () => this.pushError({ kind: 'socket', message: 'socket error' })
@@ -325,7 +339,7 @@ export class WsClient {
       this.detachHandlers(socket)
       socket.close()
     }
-    this.setStatus('disconnected')
+    this.markDisconnected()
   }
 
   /**
@@ -427,12 +441,24 @@ export class WsClient {
 
   /** 캐릭터 선택 명령 송신. send 검증 경로를 재사용하며, characterId min(1) 위반은 차단된다. */
   selectCharacter(characterId: string): boolean {
-    return this.send({ type: 'session:selectCharacter', characterId })
+    return this.request({ type: 'session:selectCharacter', characterId })
+  }
+
+  /** 캐릭터 삭제 명령 송신. 확인하는 글은 서버가 견주므로 받은 그대로 싣는다. */
+  deleteCharacter(characterId: string, confirm: string): boolean {
+    return this.request({ type: 'session:deleteCharacter', characterId, confirm })
   }
 
   /** prompt 응답 송신. value는 호출자가 넘긴 그대로 전달한다(sentinel·confirm 값 하드코딩 없음). */
   replyPrompt(promptId: string, value: string): boolean {
-    return this.send({ type: 'session:reply', promptId, value })
+    return this.request({ type: 'session:reply', promptId, value })
+  }
+
+  /** 답을 기다리는 명령을 보낸다. 보내지 못했으면 기다리지 않는다. */
+  private request(command: ClientCommand): boolean {
+    const sent = this.send(command)
+    if (sent) this.setAwaitingReply(true)
+    return sent
   }
 
   /** lastError를 코드와 무관하게 지운다(사용자가 배너를 닫는 조작). 이미 null이면 통지하지 않는다. */
@@ -534,6 +560,7 @@ export class WsClient {
       return
     }
     this.recordEvent(result.data)
+    if (REPLY_TYPES.has(result.data.type)) this.setAwaitingReply(false)
     this.dispatch(result.data)
   }
 
@@ -650,6 +677,16 @@ export class WsClient {
     if (this.snapshot.status === status) return
     this.snapshot = { ...this.snapshot, status }
     this.notify()
+  }
+
+  /** 끊기면 답이 오지 않으므로 그만 기다린다. */
+  private markDisconnected(): void {
+    this.setAwaitingReply(false)
+    this.setStatus('disconnected')
+  }
+
+  private setAwaitingReply(awaitingReply: boolean): void {
+    if (this.snapshot.session.awaitingReply !== awaitingReply) this.setSession({ awaitingReply })
   }
 
   /** 세션 서브상태를 불변 재할당한다 — 변경된 키만 새 session 객체로 교체하고 나머지는 보존한다. */

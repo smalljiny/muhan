@@ -6,7 +6,7 @@ import { useLayoutEffect, useRef, type FormEvent, type KeyboardEvent } from 'rea
 
 import { recallNewer, recallOlder, typedLine, type InputLine } from '../commandLine/commandHistory'
 import styles from './CommandInput.module.css'
-import { isRepeatedClick, preventHeldEnter } from './pressOnce'
+import { isComposingKey, isRepeatedClick, preventHeldEnter } from './pressOnce'
 
 export interface CommandInputProps {
   /** 입력줄의 글과 불러온 명령의 자리. 입력란 밖에서도 읽고 바꾸므로 부르는 쪽이 든다. */
@@ -29,10 +29,10 @@ export interface CommandInputProps {
   history?: readonly string[]
 }
 
-/** 조합 중인 글자나 브라우저 단축키에 쓰는 키인지. 조합 중인데 isComposing이 거짓인 브라우저는 keyCode 229로 가린다. */
+/** 조합 중인 글자나 브라우저 단축키에 쓰는 키인지. */
 function isReservedKey(event: KeyboardEvent): boolean {
-  const { nativeEvent, keyCode, shiftKey, ctrlKey, altKey, metaKey } = event
-  return nativeEvent.isComposing || keyCode === 229 || shiftKey || ctrlKey || altKey || metaKey
+  const { nativeEvent, shiftKey, ctrlKey, altKey, metaKey } = event
+  return isComposingKey(nativeEvent) || shiftKey || ctrlKey || altKey || metaKey
 }
 
 /** 키를 누른 뒤의 줄. 바뀌지 않으면 받은 줄을 그대로 돌려준다. */

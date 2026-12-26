@@ -1,4 +1,4 @@
-/** 캐릭터를 만들 때 고를 수 있는 값의 범위와 계정의 캐릭터 상한 — 서버와 화면이 함께 쓴다. */
+/** 캐릭터를 만들 때 고를 수 있는 값의 범위, 계정의 캐릭터 상한, 지울 때 확인하는 글 — 서버와 화면이 함께 쓴다. */
 
 /** 포인트바이 스탯 한 원소의 상·하한. */
 export const CREATION_STAT_MIN = 3
@@ -37,3 +37,9 @@ export const ALIGNMENT_CHOICES = [
  * 값을 바꾸면 server `ws/fsm/characterRequests.ts`의 `characterLimitError` 문구도 함께 고친다.
  */
 export const MAX_CHARACTERS_PER_ACCOUNT = 5
+
+/**
+ * 캐릭터를 지울 때 쳐야 하는 글. 원작 command5.c suicide가 `찐짜로? (찐짜로/뻥으로)`를 묻고 strcmp로 견주므로,
+ * 다듬지 않고 정확히 같아야 한다. `찐짜로 `처럼 띄어쓰기가 붙은 글은 다른 글이다.
+ */
+export const DELETE_CONFIRM_VALUE = '찐짜로'

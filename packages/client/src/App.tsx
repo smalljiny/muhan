@@ -195,8 +195,10 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
         />
       ) : (
         <EntryScreen
+          status={snapshot.status}
           session={snapshot.session}
           onSelectCharacter={(characterId) => client.selectCharacter(characterId)}
+          onDeleteCharacter={(characterId, confirm) => client.deleteCharacter(characterId, confirm)}
           onReplyPrompt={(promptId, value) => client.replyPrompt(promptId, value)}
         />
       )}

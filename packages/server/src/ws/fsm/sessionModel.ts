@@ -42,13 +42,6 @@ export const DELETE_SELECT_PROMPT_ID = 'session:delete-select'
 /** delete 서브플로우 2단계 promptId — 「찐짜로」 확인 입력 prompt(kind createField)의 식별자. */
 export const DELETE_CONFIRM_PROMPT_ID = 'session:delete-confirm'
 
-/**
- * 삭제 확정 승인 값 — 원작 command5.c suicide의 재확인 문구 "찐짜로? (찐짜로/뻥으로)"에서
- * 정확히 「찐짜로」만 삭제를 확정한다(원작 strcmp 충실 이식). trim 없이 raw 정확 일치라 「찐짜로 」
- * (뒤 공백)·「찐짜」 같은 근사값은 취소로 처리된다. 그 외 값(「뻥으로」 포함)은 재시도가 아니라 취소다.
- */
-export const DELETE_CONFIRM_VALUE = '찐짜로'
-
 /** confirm 단계의 승인 값. 클라가 confirm prompt에 이 값으로 답해야 캐릭터 생성이 확정된다. */
 export const CREATE_CONFIRM_VALUE = 'yes'
 

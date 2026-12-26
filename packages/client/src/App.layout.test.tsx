@@ -166,9 +166,9 @@ describe('App 머리글의 방 이름', () => {
     driveToSelecting(socket)
 
     expect(header().getByRole('heading', { name: '무한대전' })).toBeInTheDocument()
-    expect(within(screen.getByRole('main')).getByRole('button', { name: '선택' })).toBeEnabled()
+    expect(within(screen.getByRole('main')).getByRole('button', { name: /^용사 Lv/ })).toBeEnabled()
     expect(
-      within(screen.getByRole('main')).getByRole('button', { name: '새 캐릭터 생성' }),
+      within(screen.getByRole('main')).getByRole('button', { name: '새 캐릭터 만들기' }),
     ).toBeEnabled()
   })
 })

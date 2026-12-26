@@ -135,7 +135,7 @@ describe('App', () => {
     expect(screen.getByText('재접속됨')).toBeInTheDocument()
   })
 
-  it('renders CharacterList and select prompt during phase=selecting', () => {
+  it('renders CharacterSelect during phase=selecting', () => {
     const socket = makeFakeSocket()
     render(<App socketFactory={() => socket} />)
 
@@ -143,8 +143,7 @@ describe('App', () => {
 
     expect(screen.getByLabelText('캐릭터 목록')).toBeInTheDocument()
     expect(screen.getByText('용사')).toBeInTheDocument()
-    // select prompt의 option 라벨 버튼이 렌더된다.
-    expect(screen.getByRole('button', { name: '새 캐릭터 생성' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '새 캐릭터 만들기' })).toBeInTheDocument()
     // 진입 전이라 셸(CommandInput)은 렌더되지 않는다.
     expect(screen.queryByRole('button', { name: '보내기' })).not.toBeInTheDocument()
   })
@@ -156,7 +155,7 @@ describe('App', () => {
     render(<App socketFactory={() => socket} />)
 
     driveToSelecting(socket)
-    await user.click(screen.getByRole('button', { name: '선택' }))
+    await user.click(screen.getByRole('button', { name: /^용사 Lv/ }))
 
     expect(sentFrame(send, 'session:selectCharacter')).toContain('"characterId":"c1"')
   })
@@ -168,7 +167,7 @@ describe('App', () => {
     driveToCreating(socket)
 
     expect(screen.getByRole('button', { name: '확인' })).toBeInTheDocument()
-    // 선택 화면이 아니므로 CharacterList는 렌더되지 않는다.
+    // 선택 화면이 아니므로 CharacterSelect는 렌더되지 않는다.
     expect(screen.queryByLabelText('캐릭터 목록')).not.toBeInTheDocument()
   })
 

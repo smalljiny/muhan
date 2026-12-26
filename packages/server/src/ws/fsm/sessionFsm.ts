@@ -28,6 +28,7 @@ import {
 } from './sessionDeciders.js'
 import { hydrateAndEnter } from './worldEntry.js'
 
+export { DELETE_CONFIRM_VALUE } from 'shared'
 export type { SessionLiveWorld } from './liveWorldEntry.js'
 export {
   ConnectionState,
@@ -36,7 +37,6 @@ export {
   DELETE_SENTINEL,
   DELETE_SELECT_PROMPT_ID,
   DELETE_CONFIRM_PROMPT_ID,
-  DELETE_CONFIRM_VALUE,
   CREATE_CONFIRM_VALUE,
   CREATE_PROMPT_IDS,
   type CreateStep,

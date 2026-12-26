@@ -1,4 +1,9 @@
-import { checkCharacterName, clientCommandSchema, type CharacterSummary } from 'shared'
+import {
+  checkCharacterName,
+  clientCommandSchema,
+  DELETE_CONFIRM_VALUE,
+  type CharacterSummary,
+} from 'shared'
 import type { ClientCommand, NameRejectReason, ServerEvent } from 'shared'
 import {
   CharacterLimitError,
@@ -7,7 +12,7 @@ import {
 } from '../../auth/sessionAuthPort.js'
 import { readEchoableId, readStringField } from '../frame.js'
 import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from '../serverEvent.js'
-import { ConnectionState, DELETE_CONFIRM_VALUE, type SessionContext } from './sessionModel.js'
+import { ConnectionState, type SessionContext } from './sessionModel.js'
 import { hydrateAndEnter } from './worldEntry.js'
 
 /** 선택 상태에서 한 번에 만들고 지우는 명령의 처리(character-create-screen 스펙 §3.2). */

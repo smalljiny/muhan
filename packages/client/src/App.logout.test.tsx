@@ -63,7 +63,7 @@ describe('App 로그아웃 버튼의 자리', () => {
     expect(inHeader()).toBeInTheDocument()
 
     driveToSelecting(socket)
-    expect(screen.getByRole('button', { name: '선택' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^용사 Lv/ })).toBeInTheDocument()
     expect(inHeader()).toBeInTheDocument()
 
     emit(socket, { type: 'session:prompt', promptId: 'create:name', kind: 'createField' })

@@ -393,6 +393,7 @@ export {
   WEAPON_CHOICES,
   ALIGNMENT_CHOICES,
   MAX_CHARACTERS_PER_ACCOUNT,
+  DELETE_CONFIRM_VALUE,
 } from './characterCreation.js'
 export { RACE_STAT_MODIFIERS, applyRaceModifiers } from './raceModifiers.js'
 // 표시 카탈로그 재노출: 브라우저 클라이언트가 node:fs 없는 이 경로로만 값을 import한다

@@ -78,29 +78,30 @@ P-T 밖의 단언이 깨지거나, P-F의 파일을 고쳐야 하거나, P-L을 
   Refs #547
   ```
 
-### [ ] Story 2: 한 번에 만들고 지우는 명령
+### [x] Story 2: 한 번에 만들고 지우는 명령
 
 - **Type**: tdd
 - **Goal**: 스펙 §3.1의 명령 둘과 이벤트, §3.2의 처리, §3.3의 진행 제한을 넣는다(G2, G3).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for the two commands and the entry deadline
-  - [ ] T2.2 — Add the command and event schemas and raise the protocol version
+  - [x] T2.1 — Write failing tests for the two commands and the entry deadline
+  - [x] T2.2 — Add the command and event schemas and raise the protocol version
     - 클라이언트의 이벤트 표에는 새 이벤트를 더하기만 한다. `session:nameRejected`는 일시 오류를 지운다. `session:characterList`는 지금처럼 지우지 않는다. 상한 오류 뒤에 목록이 오기 때문이다. 두 이벤트는 로그에 보이지 않는다.
-  - [ ] T2.3 — Handle create and delete in the character select state
+  - [x] T2.3 — Handle create and delete in the character select state
     - `sessionFsm.ts`에 더하지 않고 새 파일의 처리기로 둔다. 옛 대화는 그대로 둔다. 응답에는 요청의 `id`를 `correlationId`로 싣는다.
-  - [ ] T2.4 — Give the character select state its own deadline
+  - [x] T2.4 — Give the character select state its own deadline
     - 옛 `create`와 `delete` 상태도 Story 5까지 같은 제한을 쓴다.
 - **Completion Criteria**:
-  - [ ] P-V 명령이 모두 exit 0
-  - [ ] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] `session:createCharacter`의 칸마다 범위의 양 끝과 그 바깥, 합 54와 55를 보는 단언이 있다. 범위를 벗어나면 소켓에서 `bad_payload`이고 만들지 않는다
-  - [ ] C1~C4마다 앞의 조건을 모두 통과한 입력으로 이벤트의 종류와 순서, 상태를 보는 단언이 있다. 띄어쓰기뿐인 이름은 `empty`다
-  - [ ] 삭제에서 글이 다르면 저장소를 부르지 않고 `rule_rejected`, 남의 캐릭터면 `unauthorized`, 맞으면 지우고 새 목록을 보낸다는 단언이 있다. `찐짜로 `처럼 띄어쓰기가 붙은 글은 다른 글이다
-  - [ ] 게임에 들어간 뒤에 온 두 명령은 거부되고 아무것도 만들거나 지우지 않는다는 단언이 있다
-  - [ ] 만들기와 삭제의 저장소 호출마다 기다리는 사이 소켓이 닫히면 보내지도 들어가지도 않는다는 단언이 있다
-  - [ ] 협상 전의 연결은 `WS_SESSION_DEADLINE_MS`에, 선택 상태의 연결은 `WS_ENTRY_DEADLINE_MS`에 닫히고, 만들기나 삭제의 응답이 뒤의 제한을 다시 잰다는 단언이 있다
-  - [ ] 실제 인증 어댑터와 DB로 만들기, 이름 중복, 상한, 삭제를 소켓으로 잇는 통합 테스트가 있다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 명령이 모두 exit 0
+  - [x] T2.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] `session:createCharacter`의 칸마다 범위의 양 끝과 그 바깥, 합 54와 55를 보는 단언이 있다. 범위를 벗어나면 소켓에서 `bad_payload`이고 만들지 않는다
+  - [x] C1~C4마다 앞의 조건을 모두 통과한 입력으로 이벤트의 종류와 순서, 상태를 보는 단언이 있다. 띄어쓰기뿐인 이름은 `empty`다
+  - [x] 삭제에서 글이 다르면 저장소를 부르지 않고 `rule_rejected`, 남의 캐릭터면 `unauthorized`, 맞으면 지우고 새 목록을 보낸다는 단언이 있다. `찐짜로 `처럼 띄어쓰기가 붙은 글은 다른 글이다
+  - [x] 게임에 들어간 뒤에 온 두 명령은 거부되고 아무것도 만들거나 지우지 않는다는 단언이 있다
+  - [x] 만들기와 삭제의 저장소 호출마다 기다리는 사이 소켓이 닫히면 보내지도 들어가지도 않는다는 단언이 있다
+  - [x] 협상 전의 연결은 `WS_SESSION_DEADLINE_MS`에, 선택 상태의 연결은 `WS_ENTRY_DEADLINE_MS`에 닫히고, 만들기나 삭제의 응답이 뒤의 제한을 다시 잰다는 단언이 있다
+  - [x] 실제 인증 어댑터와 DB로 만들기, 이름 중복, 상한, 삭제를 소켓으로 잇는 통합 테스트가 있다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: 3152e6aac72bcaacb8e1b03d01d0fe1fdf1efa8f
 - **Commit**: `feat(server,shared): 캐릭터를 한 번에 만들고 지우는 명령을 더한다`
   ```
   Refs #547
