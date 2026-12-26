@@ -6,6 +6,7 @@ import {
   containsForbiddenNameChars,
 } from 'shared'
 import type { CreateCharacterInput } from '../../auth/sessionAuthPort.js'
+import { LAST_CREATE_CLASS, LAST_CREATE_RACE } from './createOptions.js'
 import {
   ConnectionState,
   CREATE_CONFIRM_VALUE,
@@ -170,7 +171,7 @@ const createNameSchema = z
   .min(1)
   .max(CHARACTER_NAME_MAX)
 
-/** class 등 검증·변환 — reply.value(string)를 정수로 강제 변환한다(비정수·비수치 거부). */
+/** 정수 코드 변환 — reply.value(string)를 정수로 강제 변환한다(비정수·비수치 거부). */
 const createIntSchema = z.coerce.number().int()
 
 /** 성별 검증 — 1=남/2=여만 허용. */
@@ -182,8 +183,11 @@ const createWeaponSchema = createIntSchema.refine((n) => n >= 1 && n <= 5)
 /** 선악 선택 코드(1=선/2=악) 검증 — PCHAOS 동의 선택이고 성향 스칼라가 아니다(command1.c:302-316). */
 const createAlignmentSchema = createIntSchema.refine((n) => n === 1 || n === 2)
 
+/** 직업 검증 — 1~8만 허용. 9 이상은 무적·초인·운영자·관리자라 만들 때 고를 수 없다(command1.c create_ply). */
+const createClassSchema = createIntSchema.refine((n) => n >= 1 && n <= LAST_CREATE_CLASS)
+
 /** 종족 검증 — 1~8(오라클 RACE 상수 8종)만 허용. */
-const createRaceSchema = createIntSchema.refine((n) => n >= 1 && n <= 8)
+const createRaceSchema = createIntSchema.refine((n) => n >= 1 && n <= LAST_CREATE_RACE)
 
 /** 포인트바이 스탯 한 원소의 상·하한. */
 const STAT_MIN = 3
@@ -257,8 +261,7 @@ export function decideCreateInput(progress: CreateProgress, frame: unknown): Cre
       return { kind: 'advance', nextStep: 'class', collected: { ...progress.collected, gender: result.data } }
     }
     case 'class': {
-      // 클래스 코드 테이블이 확정되기 전(E5)이라 종족처럼 임의 정수만 강제한다(범위 미제약).
-      const result = createIntSchema.safeParse(replyFrame.value)
+      const result = createClassSchema.safeParse(replyFrame.value)
       if (!result.success) return { kind: 'reject', code: 'session_state' }
       return { kind: 'advance', nextStep: 'stats', collected: { ...progress.collected, class: result.data } }
     }

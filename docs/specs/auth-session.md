@@ -146,7 +146,7 @@ E3-1 컨텍스트에 `account: AccountIdentity | null`(게이트 확정 신원)�
 E3-1 버전 협상(`system:ready`) 완료(`accept`) 시 셸이 `enterInitialState`를 호출해 `characterSelect`로 진입시킨다 — 같은 message-handler 턴에 `session:characterList` + 선택 prompt를 동기로 발생시킨다. 이후 pass 프레임은 셸이 세션 상태로 갈라 위임한다: `command` 상태면 E3-1 라우터(`dispatch`), 그 이전(characterSelect·create)이면 `handleSessionFrame`(FSM).
 
 - **characterSelect** — `session:selectCharacter{characterId}`를 받으면 `assertOwnership`으로 소유권을 검증(통과 시 `session:entered` 발생 + `command` 전이, `OwnershipError`면 `unauthorized` error + 상태 유지). 선택 prompt에 `CREATE_SENTINEL`로 답하면 `create`로 전이한다. 캐릭터 자리가 없으면 `rule_rejected` error + 상태 유지다.
-- **create** — 이름→클래스→종족→확인 다단 대화. 각 단계에서 `session:reply{promptId, value}`의 `promptId`가 현재 step의 고정 promptId와 일치해야 하고(미일치·stale reply 거부), `value`를 Zod로 검증·누적한다. 확인 통과 시 `createCharacter`로 생성하고 `session:entered` 발생 후 `command` 전이. 이때 캐릭터 자리가 없으면 `characterSelect`로 돌아가 목록과 선택 prompt 뒤에 `rule_rejected` error를 보낸다. 무효 값·미일치는 `session_state` error + 현재 단계 유지(재응답 가능).
+- **create** — 이름→성별→직업→능력치→무기→성향→종족→확인 다단 대화. 고르는 단계의 prompt는 선택지를 싣는다. 각 단계에서 `session:reply{promptId, value}`의 `promptId`가 현재 step의 고정 promptId와 일치해야 하고(미일치·stale reply 거부), `value`를 Zod로 검증·누적한다. 확인 통과 시 `createCharacter`로 생성하고 `session:entered` 발생 후 `command` 전이. 이때 캐릭터 자리가 없으면 `characterSelect`로 돌아가 목록과 선택 prompt 뒤에 `rule_rejected` error를 보낸다. 무효 값·미일치는 `session_state` error + 현재 단계 유지(재응답 가능).
 - **command** — E3-1 라우터로 위임하는 종단 상태(FSM 스텁 핸들러는 완전성용).
 
 `ctx.state` 변이는 `enterState` 단일 지점에서만 일어난다. create 이탈 시 `onExit`이 `createProgress`를 정리한다(create 밖에선 null 불변식).
@@ -184,7 +184,7 @@ E3-1 `wsTestClient.testutil.ts`(실서버 포트 0 + 실 `ws` + `injectWS`)를 �
 - **실제 구글 로그인은 자동으로 검증하지 않는다** — 테스트는 Firebase를 가짜로 바꾼다.
 - **라이브 캐릭터 월드 인스턴스화(`WorldEntryPort`)는 E4(#34)** — 포트는 신원·소유권·요약까지만.
 - **세션 레지스트리·중복 로그인 방어·재연결·상태 복원은 E3-3(#47)**.
-- **실제 캐릭터 생성 규칙(스탯 롤·클래스/종족 코드 테이블 검증)은 E6/후속** — `create`는 최소 필드 다단만. class/race 범위 검증은 E5에서 `port/templates.js` 대조 후 확정.
+- **실제 캐릭터 생성 규칙(스탯 롤·클래스/종족 코드 테이블 검증)은 E6/후속** — `create`는 최소 필드 다단만. 직업과 종족은 1~8만 받는다. 직업 9 이상은 무적·초인·운영자·관리자라 만들 때 고를 수 없다(원작 `create_ply`와 같다).
 - **정원 게이트(동시 접속 상한)·per-connection rate limiting·아웃바운드 send backpressure는 하드닝 토픽(#54)** — 미진행 유휴 연결은 진행 데드라인이 방어하나, 인증 쿠키 1개로 무제한 연결·응답 큐 무제한 증가 같은 자원 고갈 방어는 이 토픽 밖 seam이다. 정원 게이트는 그 뒤 `gameAuthPreValidation.ts`의 세 번째 층으로 붙었다([`ws-resource-guard.md`](ws-resource-guard.md)).
 - **`WS_SESSION_DEADLINE_MS` 단발 타이머 모델** — #50(SchedulerClock 공유 모듈)·#51(heartbeat 소유권) 타이머 계층 정리와 일치하도록 타이머 주입 seam을 둔다.
 - **HTTP 오류 처리기가 가리지 못하는 오류** — 응답을 보내는 훅(`onSend`·`preSerialization`)이 처음 던진 오류는 앱의 처리기가 고정 본문으로 가린다. 그 500 응답을 보내는 중에 훅이 다시 던지면 Fastify 기본 처리기로 넘어가 훅 오류의 문구가 응답에 실린다. 지금 서버에는 그런 훅이 없다. 상태 400~499를 단 외부 라이브러리 오류를 라우트가 그대로 던져도 문구가 나가므로, 그런 라우트는 오류를 직접 처리해야 한다.

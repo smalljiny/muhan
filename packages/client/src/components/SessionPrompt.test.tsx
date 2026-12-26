@@ -42,6 +42,45 @@ describe('SessionPrompt with options', () => {
   })
 })
 
+describe('SessionPrompt with createField options', () => {
+  const genderOptions: readonly PromptOption[] = [
+    { value: '1', label: '남자' },
+    { value: '2', label: '여자' },
+  ]
+
+  function renderOptions(promptId: string, options: readonly PromptOption[]) {
+    const onSelectOption = vi.fn()
+    render(
+      <SessionPrompt
+        prompt={{ promptId, kind: 'createField', options }}
+        onSelectOption={onSelectOption}
+        onSubmitText={vi.fn()}
+      />,
+    )
+    return onSelectOption
+  }
+
+  it('says what to choose above the buttons and names the group with it', () => {
+    renderOptions('create:gender', genderOptions)
+    expect(screen.getByRole('group', { name: '성별을 고르세요.' })).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
+  it('does not ask for a number when the alignment is chosen with buttons', () => {
+    renderOptions('create:alignment', [
+      { value: '1', label: '선함' },
+      { value: '2', label: '악함' },
+    ])
+    expect(screen.getByText(/성향을 고르십시요\.$/)).toBeInTheDocument()
+  })
+
+  it('answers once on a double click, so the next step is not answered by accident', async () => {
+    const onSelectOption = renderOptions('create:gender', genderOptions)
+    await userEvent.setup().dblClick(screen.getByRole('button', { name: '남자' }))
+    expect(onSelectOption).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('SessionPrompt without options (text entry)', () => {
   it('renders a text input and submits typed text', async () => {
     const user = userEvent.setup()
@@ -98,7 +137,22 @@ describe('SessionPrompt createField step guidance', () => {
         onSubmitText={vi.fn()}
       />,
     )
-    expect(screen.getByText(/클래스/)).toBeInTheDocument()
+    expect(screen.getByText(/직업/)).toBeInTheDocument()
+  })
+
+  it.each([
+    ['create:gender', /성별/],
+    ['create:stats', /힘 민첩 맷집 지식 신앙심.*54.*3.*18.*12 10 12 10 10/],
+    ['create:weapon', /무기/],
+  ])('shows what to enter for %s', (promptId, guidance) => {
+    render(
+      <SessionPrompt
+        prompt={{ promptId, kind: 'createField' }}
+        onSelectOption={vi.fn()}
+        onSubmitText={vi.fn()}
+      />,
+    )
+    expect(screen.getByText(guidance)).toBeInTheDocument()
   })
 
   it('shows race guidance for create:race', () => {
