@@ -8,16 +8,14 @@ import {
   chooseAll,
   CHOSEN,
   createHarness,
-  hello,
   listOf,
   nameInput,
   openCreate,
   radio,
-  SELECT_PROMPT,
   startButton,
   statValues,
 } from './test/characterCreate.testutil'
-import { emit } from './test/appHarness.testutil'
+import { emit, hello } from './test/appHarness.testutil'
 
 // 캐릭터를 한 화면에서 골라 만드는 화면(character-create-screen 스펙 §3.4).
 
@@ -261,7 +259,6 @@ describe('캐릭터 만들기: 보내기', () => {
     // 아직 협상 중이라 보낼 수 없다.
     expect(startButton()).toHaveAttribute('aria-disabled', 'true')
     emit(socket(), listOf(1))
-    emit(socket(), SELECT_PROMPT)
 
     await user.click(startButton())
     expect(sent('session:createCharacter')).toEqual([expect.objectContaining({ class: 8 })])

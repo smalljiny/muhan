@@ -265,18 +265,6 @@ describe('createSessionLifecycle', () => {
       expect(h.port.onSessionEnd).not.toHaveBeenCalled()
     })
 
-    it('create 상태(미등록)의 close도 markLinkDead·grace 스케줄·포트 호출을 하지 않는다', () => {
-      // §3.4: 월드 미진입 상태(characterSelect·create)는 레지스트리에 없어 도메인 종결 대상이 아니다.
-      const h = makeHarness()
-      const ctx = createConnectionContext()
-      ctx.state = ConnectionState.create
-
-      h.lifecycle.handleClose(ctx)
-
-      expect(h.setTimeoutFn).not.toHaveBeenCalled()
-      expect(h.port.onSessionEnd).not.toHaveBeenCalled()
-    })
-
     it('stale 소켓 close(binding.connection !== thisCtx)는 markLinkDead하지 않는다 (서버 주도 종료 후 옛 소켓)', () => {
       const h = makeHarness()
       const ctxLive = commandCtx()

@@ -1,7 +1,7 @@
 // WebSocket 전송 레이어 — 순수 TS(프레임워크 비의존). React UI는 subscribe/getSnapshot을
 // useSyncExternalStore로 소비한다. 송신 전 clientCommandSchema 검증, 수신 후 serverEventSchema parse,
-// hello→ready 버전 협상, 세션 상태(phase·characterList·activePrompt·lastError·본인 characterId)와
-// 방 상태(room) 노출, selectCharacter/createCharacter/deleteCharacter/replyPrompt/move 사용자 조작 기반 명령, attack/getItem/dropItem/removeItem/drinkItem/readItem/useItem/cast/train/flee/hide/upDmg
+// hello→ready 버전 협상, 세션 상태(phase·characterList·lastError·본인 characterId)와
+// 방 상태(room) 노출, selectCharacter/createCharacter/deleteCharacter/move 사용자 조작 기반 명령, attack/getItem/dropItem/removeItem/drinkItem/readItem/useItem/cast/train/flee/hide/upDmg
 // 게임 명령, debug:echo 송신을 제공한다. 송신은 소켓이 OPEN일 때만 하고, 실패는 false + errors 기록으로 알린다.
 // 방 상태는 world:room 스냅샷으로 교체되고, 그 사이 world:presence 델타가 점유자를 고친다.
 // 스탯 상태(stats)는 character:stats 스냅샷으로만 통째로 교체되고, 재연결 중에도 직전 값을 유지한다.
@@ -28,14 +28,17 @@ import {
   type CharacterSummary,
   type ClientCommand,
   type NameRejectReason,
-  type PromptKind,
-  type PromptOption,
   type ServerEvent,
   type ServerEventPayload,
 } from 'shared/protocol'
 import { aliasesFromTable } from './aliasState.js'
 import { appendBounded } from './appendBounded.js'
-import { clearsLastErrorOn, isStickyError, type LastError } from './errorLifetime.js'
+import {
+  clearsLastErrorOn,
+  clearsLastErrorOnSelectOpen,
+  isStickyError,
+  type LastError,
+} from './errorLifetime.js'
 import { insertAt, removeById, replaceById, type InventoryState } from './inventoryState.js'
 import { nextKnownSpells, type KnownSpells } from './knownSpellsState.js'
 import { nextOlderChat } from './olderChat.js'
@@ -93,14 +96,11 @@ export interface LoggedCommand {
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'negotiating' | 'ready'
 
 /** 세션 진입 단계 — status(전송 라이프사이클)와 독립적으로 갱신되는 파생 필드. */
-type SessionPhase =
-  'connecting' | 'negotiating' | 'selecting' | 'creating' | 'entered' | 'resumed'
+type SessionPhase = 'connecting' | 'negotiating' | 'selecting' | 'entered' | 'resumed'
 
-/** 진행 중 prompt 요약 — 캐릭터 선택·생성 필드 입력 대화의 활성 질문. */
-interface ActivePrompt {
-  promptId: string
-  kind: PromptKind
-  options?: readonly PromptOption[]
+/** 게임에 들어간 단계인지. */
+export function isInGame(phase: SessionPhase): boolean {
+  return phase === 'entered' || phase === 'resumed'
 }
 
 /** 만들기 명령에 싣는 내용. */
@@ -114,14 +114,13 @@ export interface NameRejection {
   readonly reason: NameRejectReason
 }
 
-/** 세션 진입 서브상태 — phase·characterList·activePrompt·lastError·본인 characterId. */
+/** 세션 진입 서브상태 — phase·characterList·lastError·본인 characterId. */
 export interface SessionState {
   phase: SessionPhase
   characterList: readonly CharacterSummary[]
-  activePrompt: ActivePrompt | null
   /**
-   * 마지막 서버 error 이벤트나 로컬 거부·알림. transient 코드는 해제 집합 이벤트(본인 조작 성공·진입 대화의 새 단계)가
-   * 오면 null로 돌아가고, sticky 코드(unauthorized·forbidden)는 dismissError() 전까지 남는다.
+   * 마지막 서버 error 이벤트나 로컬 거부·알림. transient 코드는 해제 집합 이벤트(본인 조작 성공)가
+   * 오거나 협상 뒤 첫 목록이 선택 화면을 열면 null로 돌아가고, sticky 코드(unauthorized·forbidden)는 dismissError() 전까지 남는다.
    * sticky가 걸려 있는 동안 새 transient 오류는 무시되고, 새 sticky 오류는 교체된다.
    * heldOnSuccess 표시가 붙은 로컬 알림(holdNotice)은 transient 코드지만 성공 이벤트로 지워지지 않는다.
    */
@@ -177,10 +176,10 @@ export type WsError =
  * 불변 스냅샷 — 변경이 있을 때만 새 객체로 재할당해 참조 안정성을 보장한다.
  *
  * 층 경계: **최상위**는 전송 라이프사이클(`status`·`events`·`olderChat`·`errors`), 내 명령 기록(`commands`), 서버가 확정해 준
- * 월드 스냅샷(`room`)이고, **`session`**은 command 상태 도달까지의 진입 대화 서브상태다(`phase`·
- * `characterList`·`activePrompt`·`lastError`·`characterId` — 전부 핸드셰이크 산출물).
+ * 월드 스냅샷(`room`)이고, **`session`**은 command 상태 도달까지의 진입 서브상태다(`phase`·
+ * `characterList`·`lastError`·`characterId` — 전부 핸드셰이크 산출물).
  * 후속 월드 상태(스탯·인벤·채팅)는 `session`이 아니라 최상위에 놓거나 최상위 `world` 그룹으로
- * 묶는다 — 진입 대화가 아니라 서버가 기준인 상태이기 때문이다.
+ * 묶는다 — 진입 상태가 아니라 서버가 기준인 상태이기 때문이다.
  */
 export interface WsClientSnapshot {
   status: ConnectionStatus
@@ -249,7 +248,6 @@ const defaultSocketFactory: SocketFactory = (url) => new WebSocket(url)
 /** 들어가기, 만들기, 삭제의 답이 되는 이벤트. */
 const REPLY_TYPES: ReadonlySet<ServerEvent['type']> = new Set([
   'session:characterList',
-  'session:prompt',
   'session:nameRejected',
   'session:entered',
   'session:resumed',
@@ -283,7 +281,6 @@ export class WsClient {
     session: {
       phase: 'connecting',
       characterList: [],
-      activePrompt: null,
       lastError: null,
       awaitingReply: false,
       nameRejection: null,
@@ -472,11 +469,6 @@ export class WsClient {
     return this.request({ type: 'session:deleteCharacter', characterId, confirm })
   }
 
-  /** prompt 응답 송신. value는 호출자가 넘긴 그대로 전달한다(sentinel·confirm 값 하드코딩 없음). */
-  replyPrompt(promptId: string, value: string): boolean {
-    return this.request({ type: 'session:reply', promptId, value })
-  }
-
   /** 답을 기다리는 명령을 보낸다. 보내지 못했으면 기다리지 않는다. */
   private request(command: ClientCommand): boolean {
     const sent = this.send(command)
@@ -595,13 +587,7 @@ export class WsClient {
         this.setSession({ phase: 'negotiating' })
         break
       case 'session:characterList':
-        this.setSession({ characterList: event.characters })
-        break
-      case 'session:prompt':
-        this.setSession({
-          phase: event.kind === 'selectCharacter' ? 'selecting' : 'creating',
-          activePrompt: { promptId: event.promptId, kind: event.kind, options: event.options },
-        })
+        this.receiveCharacterList(event.characters)
         break
       case 'session:nameRejected':
         if (this.snapshot.status === 'ready') break
@@ -684,6 +670,16 @@ export class WsClient {
         break
     }
     this.clearErrorOn(event)
+  }
+
+  /** 목록을 받으면 선택 화면이다. 게임에 들어간 뒤에는 단계를 바꾸지 않는다. */
+  private receiveCharacterList(characterList: readonly CharacterSummary[]): void {
+    const { phase, lastError } = this.snapshot.session
+    if (isInGame(phase)) return this.setSession({ characterList })
+    this.setSession({ characterList, phase: 'selecting' })
+    // 협상 뒤 첫 목록이면 앞 연결의 일시 오류를 지운다. 선택 화면에서 온 목록은 오류에 뒤이은 것일 수 있다.
+    if (phase !== 'negotiating' || lastError === null) return
+    if (clearsLastErrorOnSelectOpen(lastError)) this.setSession({ lastError: null })
   }
 
   /** 새 오류(서버 오류·로컬 거부·알림)를 저장한다 — sticky가 걸려 있으면 transient 오류로 덮어쓰지 않는다. */

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { freeTextPayloadSchema } from './payloads.js'
-import { characterSummarySchema, promptKindSchema, promptOptionSchema } from './session.js'
+import { characterSummarySchema } from './session.js'
 
 /**
  * 핸드셰이크·리로드·진단 echo·오류·세션 흐름 이벤트와 오류 코드. events.ts가 상한에 가까워 doorEvents.ts 선례대로
@@ -60,14 +60,6 @@ export const errorEventSchema = z.strictObject({
   code: errorCodeSchema,
   message: z.string().min(1),
   correlationId: z.string().optional(),
-})
-
-// 세션 prompt 제시 — promptId로 질문을 식별하고, kind로 단계를, options로 선택지를 싣는다.
-export const sessionPromptEventSchema = z.strictObject({
-  type: z.literal('session:prompt'),
-  promptId: z.string().min(1),
-  kind: promptKindSchema,
-  options: z.array(promptOptionSchema).optional(),
 })
 
 // 캐릭터 목록 통지 — 선택 화면이 실을 와이어 전용 요약 배열.

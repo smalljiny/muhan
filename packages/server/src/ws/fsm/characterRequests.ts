@@ -21,7 +21,7 @@ type CreateCommand = Extract<ClientCommand, { type: 'session:createCharacter' }>
 type DeleteCommand = Extract<ClientCommand, { type: 'session:deleteCharacter' }>
 
 /** 캐릭터 자리가 없다는 error 이벤트를 만든다. */
-export function characterLimitError(correlationId?: string): ServerEvent {
+function characterLimitError(correlationId?: string): ServerEvent {
   return makeErrorEvent(
     'rule_rejected',
     '캐릭터는 다섯까지 만들 수 있습니다. 새로 만들려면 먼저 캐릭터를 삭제하십시요.',

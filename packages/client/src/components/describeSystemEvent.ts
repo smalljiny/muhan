@@ -26,7 +26,6 @@ export function describeSystemEvent(event: ServerEvent): string | null | undefin
       return describeEcho(event.text)
     case 'system:hello':
     case 'system:reload':
-    case 'session:prompt':
     case 'session:characterList':
     case 'session:nameRejected':
     case 'session:entered':

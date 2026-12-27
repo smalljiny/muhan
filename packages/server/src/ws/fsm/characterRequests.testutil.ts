@@ -75,7 +75,6 @@ export function openSelect(liveWorld?: SessionLiveWorld): SelectSession {
   const auth: AuthMocks = {
     validateSessionCookie: vi.fn<SessionAuthPort['validateSessionCookie']>(() => Promise.resolve(null)),
     listCharacters: vi.fn<SessionAuthPort['listCharacters']>(() => Promise.resolve(OWNED)),
-    isCharacterNameTaken: vi.fn<SessionAuthPort['isCharacterNameTaken']>(() => Promise.resolve(false)),
     createCharacter: vi.fn<SessionAuthPort['createCharacter']>(() => Promise.resolve(CREATED)),
     assertOwnership: vi.fn<SessionAuthPort['assertOwnership']>(() => Promise.resolve()),
     deleteCharacter: vi.fn<SessionAuthPort['deleteCharacter']>(() => Promise.resolve()),
@@ -95,11 +94,7 @@ export function openSelect(liveWorld?: SessionLiveWorld): SelectSession {
     isClosed: () => closed,
     ...(liveWorld === undefined ? {} : { liveWorld }),
   }
-  const ctx: FsmContext = {
-    state: ConnectionState.characterSelect,
-    createProgress: null,
-    deleteProgress: null,
-  }
+  const ctx: FsmContext = { state: ConnectionState.characterSelect }
   return {
     ctx,
     events,

@@ -228,7 +228,7 @@ export interface EnteredSession {
 }
 
 /**
- * 진입 헬퍼 — connect→hello→ready→characterList→prompt→selectCharacter 뒤 진입 프레임
+ * 진입 헬퍼 — connect→hello→ready→characterList→selectCharacter 뒤 진입 프레임
  * `session:entered|resumed → world:room → inventory:snapshot{reason:'entry'} → character:spells → character:stats`를
  * 읽고, `character:spells`를 뺀 넷을 돌려준다.
  * 리더는 소켓 생성 직후(첫 프레임 전) 만들어야 하므로 이 헬퍼를 소켓 생성 직후 부른다.
@@ -239,7 +239,6 @@ export async function enterWorld(client: WebSocket, characterId: string): Promis
   await reader.next() // system:hello
   client.send(JSON.stringify({ type: 'system:ready', protocolVersion: PROTOCOL_VERSION }))
   await reader.next() // session:characterList
-  await reader.next() // session:prompt(selectCharacter)
   client.send(JSON.stringify({ type: 'session:selectCharacter', characterId }))
   const entered = await reader.next()
   const room = await reader.next()

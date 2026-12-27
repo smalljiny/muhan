@@ -23,7 +23,7 @@ Story 경계마다 `git fetch origin`과 `git log --oneline HEAD..origin/develop
 
 ### P-L 줄 수 상한
 
-`packages`의 파일에만 적용한다. 새 파일은 400줄 미만, 고친 파일은 800줄 이하다. `packages/shared/src/protocol/commands.ts`는 797줄이므로 새 명령의 스키마는 새 파일에 둔다. `packages/server/src/ws/fsm/sessionFsm.test.ts`는 처음부터 상한을 넘었다. 줄이기만 하고 늘리지 않는다.
+`packages`의 파일에만 적용한다. 새 파일은 400줄 미만, 고친 파일은 800줄 이하다. `packages/shared/src/protocol/commands.ts`는 797줄이므로 새 명령의 스키마는 새 파일에 둔다. `packages/server/src/ws/fsm/sessionFsm.test.ts`와 `packages/shared/src/protocol/commands.test.ts`는 처음부터 상한을 넘었다. 줄이기만 하고 늘리지 않는다.
 
 ### P-F 동결
 
@@ -137,31 +137,32 @@ P-T 밖의 단언이 깨지거나, P-F의 파일을 고쳐야 하거나, P-L을 
   Refs #547
   ```
 
-### [ ] Story 4: 한 화면에서 캐릭터를 만든다
+### [x] Story 4: 한 화면에서 캐릭터를 만든다
 
 - **Type**: tdd
 - **Goal**: 스펙 §3.4의 만들기 화면을 넣는다(G1, G2, G3, G5).
 - **Tasks**:
-  - [ ] T4.1 — Write failing tests for the create screen
-  - [ ] T4.2 — Add the draft state and the rules for what is still missing
+  - [x] T4.1 — Write failing tests for the create screen
+  - [x] T4.2 — Add the draft state and the rules for what is still missing
     - 화면과 떼어 놓은 순수 모듈로 둔다. 상태는 `App`이 갖는다. `App`은 게임이 붙어 있는 동안 떨어지지 않으므로 재연결해도 남는다.
-  - [ ] T4.3 — Build the choices, the stat buttons, and the summary
+  - [x] T4.3 — Build the choices, the stat buttons, and the summary
     - 고르는 칸은 라디오 묶음(`fieldset`, `legend`)이다. 능력치 버튼의 접근 이름에 능력치의 이름이 있고, 남은 점수가 바뀌면 스크린 리더에 알린다.
-  - [ ] T4.4 — Send the draft and show the name rejection at the name field
+  - [x] T4.4 — Send the draft and show the name rejection at the name field
     - 이름 칸은 `aria-invalid`와 `aria-describedby`로 까닭과 잇는다. 보내기 전에도 같은 규칙으로 본다.
-  - [ ] T4.5 — Add the back button and drop the draft after entering
+  - [x] T4.5 — Add the back button and drop the draft after entering
 - **Completion Criteria**:
-  - [ ] P-V 명령과 브라우저 테스트가 모두 exit 0
-  - [ ] T4.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
-  - [ ] 처음에는 고른 것이 없고 능력치만 12, 10, 12, 10, 10이며, 덜 고른 칸의 이름이 모두 나온다는 단언이 있다
-  - [ ] `개구리족`이 없고 직업 여덟, 종족 여덟이 있다는 단언이 있다
-  - [ ] 능력치의 `+`와 `-`가 스펙의 조건에서 꺼지고, 종족을 바꾸면 보정을 더한 값이 바뀌며, 보내는 값에는 보정이 없다는 단언이 있다
-  - [ ] 스펙의 까닭 문구 여섯마다 단언이 있고, 거부된 뒤 다른 칸이 그대로이며 초점이 이름 칸에 있다는 단언이 있다
-  - [ ] 두 번 눌러도 명령이 하나이고, 답을 기다리다 연결이 끊기거나 `error`를 받으면 다시 누를 수 있다는 단언이 있다
-  - [ ] 재연결한 뒤와 `돌아가기` 뒤에 고른 내용이 남고, 게임에 들어간 뒤와 로그아웃한 뒤에는 남지 않는다는 단언이 있다
-  - [ ] 상한에 걸리면 선택 화면으로 돌아가 문구를 보인다는 단언이 있다
-  - [ ] 가짜 서버 브라우저 테스트가 키보드만으로 만들기 → 이름 거부 → 고치기 → 들어가기를 잇고, 도중의 재연결을 견디며, 폭 360px에서 가로로 넘치지 않는다
-  - [ ] P-F·P-L·P-T 통과
+  - [x] P-V 명령과 브라우저 테스트가 모두 exit 0
+  - [x] T4.1의 테스트가 구현 전에 실패한 기록이 로컬 폴더에 있고 지금 통과한다
+  - [x] 처음에는 고른 것이 없고 능력치만 12, 10, 12, 10, 10이며, 덜 고른 칸의 이름이 모두 나온다는 단언이 있다
+  - [x] `개구리족`이 없고 직업 여덟, 종족 여덟이 있다는 단언이 있다
+  - [x] 능력치의 `+`와 `-`가 스펙의 조건에서 꺼지고, 종족을 바꾸면 보정을 더한 값이 바뀌며, 보내는 값에는 보정이 없다는 단언이 있다
+  - [x] 스펙의 까닭 문구 여섯마다 단언이 있고, 거부된 뒤 다른 칸이 그대로이며 초점이 이름 칸에 있다는 단언이 있다
+  - [x] 두 번 눌러도 명령이 하나이고, 답을 기다리다 연결이 끊기거나 `error`를 받으면 다시 누를 수 있다는 단언이 있다
+  - [x] 재연결한 뒤와 `돌아가기` 뒤에 고른 내용이 남고, 게임에 들어간 뒤와 로그아웃한 뒤에는 남지 않는다는 단언이 있다
+  - [x] 상한에 걸리면 선택 화면으로 돌아가 문구를 보인다는 단언이 있다
+  - [x] 가짜 서버 브라우저 테스트가 키보드만으로 만들기 → 이름 거부 → 고치기 → 들어가기를 잇고, 도중의 재연결을 견디며, 폭 360px에서 가로로 넘치지 않는다
+  - [x] P-F·P-L·P-T 통과
+- **Done**: d3c63cc0e66364b6e43cf201dd5665a775bf3322
 - **Commit**: `feat(client): 캐릭터를 한 화면에서 골라 만든다`
   ```
   Refs #547

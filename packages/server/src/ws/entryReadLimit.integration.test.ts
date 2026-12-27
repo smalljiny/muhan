@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MongoOperationTimeoutError } from 'mongodb'
-import { PROTOCOL_VERSION, type Character, type ClientCommand } from 'shared'
+import { DELETE_CONFIRM_VALUE, PROTOCOL_VERSION, type Character, type ClientCommand } from 'shared'
 import { buildApp } from '../app.js'
 import { START_ROOM, STARTING_GOLD } from '../auth/characterStartDefaults.js'
 import { FirebaseSessionAuthAdapter } from '../auth/firebaseSessionAuthAdapter.js'
@@ -16,16 +16,6 @@ import { ObjectRepository } from '../repo/objectRepository.js'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { makeRoom, roomFlags } from '../world/roomFixtures.testutil.js'
 import { RBANK } from '../world/roomFlags.js'
-import {
-  CREATE_CONFIRM_VALUE,
-  CREATE_PROMPT_IDS,
-  CREATE_SENTINEL,
-  DELETE_CONFIRM_PROMPT_ID,
-  DELETE_CONFIRM_VALUE,
-  DELETE_SELECT_PROMPT_ID,
-  DELETE_SENTINEL,
-  SELECT_CHARACTER_PROMPT_ID,
-} from './fsm/sessionFsm.js'
 import { BANK_INTERNAL_MESSAGE } from './handlers/bankGold.js'
 import {
   buildMongoSocketApp,
@@ -66,7 +56,6 @@ const BANK_GOLD = 500
 const OWNER = { type: 'character', id: CHAR } as const
 
 const INTERNAL = { type: 'error', code: 'internal' }
-const SELECT_PROMPT = { type: 'session:prompt', promptId: SELECT_CHARACTER_PROMPT_ID }
 
 type BlockMode = 'alwaysOn' | { readonly skip: number } | { readonly times: number }
 type Spied = { readonly mock: { readonly results: readonly { readonly value: unknown }[] } }
@@ -180,17 +169,13 @@ type Session = Awaited<ReturnType<typeof open>>
 /** 선택 화면까지 간다. */
 async function openSelect(): Promise<Session> {
   const session = await open()
-  await session.expectFrames(listOf(CHAR), SELECT_PROMPT)
+  await session.expectFrames(listOf(CHAR))
   return session
 }
 
 type Act = (session: Session) => void
 
 const select: Act = ({ send }) => send({ type: 'session:selectCharacter', characterId: CHAR })
-
-function replyWith(promptId: string, value: string): Act {
-  return ({ send }) => send({ type: 'session:reply', promptId, value })
-}
 
 /** 조회를 막은 채 `act`를 보내 오류를 받고, 막기를 푼다. */
 async function cutRead(
@@ -278,101 +263,61 @@ describe('캐릭터 선택', () => {
 })
 
 describe('캐릭터 생성', () => {
-  const PROMPTS = Object.values(CREATE_PROMPT_IDS)
   const NAME = '새내기'
-  /** 프롬프트 순서대로 보내는 답. */
-  const ANSWERS = [NAME, '1', '2', '10 10 10 10 10', '2', '1', '3', CREATE_CONFIRM_VALUE]
-  const answerName = replyWith(CREATE_PROMPT_IDS.name, NAME)
-  const confirm = replyWith(CREATE_PROMPT_IDS.confirm, CREATE_CONFIRM_VALUE)
+  const create: Act = ({ send }) =>
+    send({
+      type: 'session:createCharacter',
+      name: NAME,
+      gender: 1,
+      class: 2,
+      race: 3,
+      stats: [10, 10, 10, 10, 10],
+      weapon: 2,
+      alignment: 1,
+    })
 
-  async function openCreate(): Promise<Session> {
+  it('삽입 앞의 조회가 끊기면 만들지 않고 선택 상태에 남아, 다시 보내면 만들고 들어간다', async () => {
     const session = await openSelect()
-    replyWith(SELECT_CHARACTER_PROMPT_ID, CREATE_SENTINEL)(session)
-    await session.expectFrames({ promptId: CREATE_PROMPT_IDS.name })
-    return session
-  }
-
-  it('이름 확인이 끊기면 이름 단계에 남아, 같은 이름을 다시 보내면 넘어간다', async () => {
-    const session = await openCreate()
-    const isNameTaken = vi.spyOn(limited.characters, 'isNameTaken')
-
-    await cutRead(session, isNameTaken, answerName)
-
-    answerName(session)
-    await session.expectFrames({ promptId: CREATE_PROMPT_IDS.gender })
-  })
-
-  it('삽입 앞의 조회가 끊기면 만들지 않고 확정 단계에 남아, 다시 확정하면 만들고 들어간다', async () => {
-    const session = await openCreate()
-    for (const [index, promptId] of PROMPTS.slice(0, -1).entries()) {
-      replyWith(promptId, ANSWERS[index] ?? '')(session)
-      await session.expectFrames({ promptId: PROMPTS[index + 1] })
-    }
     const insert = vi.spyOn(limited.characters, 'insert')
 
-    await cutRead(session, insert, confirm)
+    await cutRead(session, insert, create)
     expect(await seeds.characters.isNameTaken(NAME)).toBe(false)
     expect(occupants()).toEqual([])
 
-    confirm(session)
+    create(session)
     await session.expectFrames(...entryOf([], STARTING_GOLD))
     expect(await seeds.characters.isNameTaken(NAME)).toBe(true)
   })
 })
 
 describe('캐릭터 삭제', () => {
-  const askDelete = replyWith(SELECT_CHARACTER_PROMPT_ID, DELETE_SENTINEL)
-  const confirm = replyWith(DELETE_CONFIRM_PROMPT_ID, DELETE_CONFIRM_VALUE)
+  const remove: Act = ({ send }) =>
+    send({ type: 'session:deleteCharacter', characterId: CHAR, confirm: DELETE_CONFIRM_VALUE })
 
   const expectStatus = async (status: Character['status']): Promise<void> =>
     expect(await seeds.characters.findById(CHAR)).toMatchObject({ status })
 
-  async function openDelete(): Promise<Session> {
+  it('소유 확인이 끊기면 삭제하지 않고 선택 상태에 남아, 다시 보내면 삭제한다', async () => {
     const session = await openSelect()
-    askDelete(session)
-    await session.expectFrames(listOf(CHAR), { promptId: DELETE_SELECT_PROMPT_ID })
-    return session
-  }
 
-  /** 월드에 들어가지 않고 확인을 물으면 대상 선택 단계다. */
-  async function selectTarget(session: Session): Promise<void> {
-    select(session)
-    await session.expectFrames({ promptId: DELETE_CONFIRM_PROMPT_ID })
-  }
-
-  it.each([
-    { read: '목록 조회', open: openSelect, method: 'findByAccount', act: askDelete },
-    { read: '대상의 소유 확인', open: openDelete, method: 'findById', act: select },
-  ] as const)('$read 도중 끊기면 삭제하지 않고 대상 선택 단계에 남는다', async (row) => {
-    const session = await row.open()
-
-    await cutRead(session, vi.spyOn(limited.characters, row.method), row.act)
-    await expectStatus('active')
-    await selectTarget(session)
-  })
-
-  it('확정의 소유 확인이 끊기면 삭제하지 않고 확정 단계에 남아, 다시 확정하면 삭제한다', async () => {
-    const session = await openDelete()
-    await selectTarget(session)
-    await cutRead(session, vi.spyOn(limited.characters, 'findById'), confirm)
+    await cutRead(session, vi.spyOn(limited.characters, 'findById'), remove)
     await expectStatus('active')
 
-    confirm(session)
-    await session.expectFrames(listOf(), SELECT_PROMPT)
+    remove(session)
+    await session.expectFrames(listOf())
     await expectStatus('deleted')
   })
 
-  it('삭제를 마친 뒤의 목록 조회가 끊기면 삭제는 남고 선택 화면으로 돌아와 있다', async () => {
-    const session = await openDelete()
-    await selectTarget(session)
+  it('삭제를 마친 뒤의 목록 조회가 끊기면 삭제는 남고 선택 상태에 있다', async () => {
+    const session = await openSelect()
     const list = vi.spyOn(limited.characters, 'findByAccount')
 
-    await cutRead(session, list, confirm, 'characters', { skip: 1 })
+    await cutRead(session, list, remove, 'characters', { skip: 1 })
     await expectStatus('deleted')
 
-    // 선택 화면의 답이 통하고, 새로 온 목록에 삭제한 캐릭터가 없다.
-    askDelete(session)
-    await session.expectFrames(listOf())
+    // 선택 상태의 명령이 통한다. 이미 지운 캐릭터라 권한 오류다.
+    remove(session)
+    await session.expectFrames({ type: 'error', code: 'unauthorized' })
   })
 })
 

@@ -144,7 +144,7 @@ function buildHarness(): PresenceHarness {
 }
 
 /**
- * connect→hello→ready→characterList→prompt→selectCharacter→entered→world:room→inventory:snapshot
+ * connect→hello→ready→characterList→selectCharacter→entered→world:room→inventory:snapshot
  * →character:spells→character:stats까지 왕복한다.
  * 진입 프레임(session:entered 또는 session:resumed)을 함께 돌려줘 호출자가 진입 경로를 단언하게 한다.
  */
@@ -157,7 +157,6 @@ async function enterWorldWithFrame(
   await reader.next() // system:hello
   client.send(JSON.stringify({ type: 'system:ready', protocolVersion: PROTOCOL_VERSION }))
   await reader.next() // session:characterList
-  await reader.next() // session:prompt(selectCharacter)
   client.send(JSON.stringify({ type: 'session:selectCharacter', characterId }))
   const entered = await reader.next() // session:entered | session:resumed
   await reader.next() // world:room(배치 통지)

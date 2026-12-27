@@ -75,7 +75,6 @@ const COMBAT_LOG_TYPES: Readonly<Record<Exclude<ServerEvent['type'], TalkEventTy
   'system:reload': false,
   'debug:echo:result': false,
   error: false,
-  'session:prompt': false,
   'session:characterList': false,
   'session:nameRejected': false,
   'session:entered': false,

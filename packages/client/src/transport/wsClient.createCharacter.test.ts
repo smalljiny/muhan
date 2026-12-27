@@ -16,18 +16,11 @@ const REQUEST = {
 } as const
 const TAKEN: ServerEvent = { type: 'session:nameRejected', reason: 'taken' }
 const HELLO: ServerEvent = { type: 'system:hello', protocolVersion: PROTOCOL_VERSION }
-const PROMPT: ServerEvent = {
-  type: 'session:prompt',
-  promptId: 'session:select-character',
-  kind: 'selectCharacter',
-}
-
 function selectingHarness() {
   const { client, last } = connectedHarness()
   const select = () => {
     last().emit(HELLO)
     last().emit({ type: 'session:characterList', characters: [] })
-    last().emit(PROMPT)
   }
   select()
   const session = () => client.getSnapshot().session

@@ -144,8 +144,8 @@ export function createFrameProcessor(deps: FrameProcessorDeps) {
       const result = handleHandshakeFrame(ctx, parsed)
       switch (result.action) {
         case 'accept':
-          // 핸드셰이크 완료 → characterSelect로 진입시킨다. enterInitialState가 characterList + prompt를
-          // 발생시킨다(setImmediate 금지 — 대화 중 클라이언트는 이미 리스너를 붙였다). enterInitialState는
+          // 핸드셰이크 완료 → characterSelect로 진입시킨다. enterInitialState가 characterList를
+          // 발생시킨다(setImmediate 금지 — 협상 중인 클라이언트는 이미 리스너를 붙였다). enterInitialState는
           // 이제 async라 await한다 — 큐가 이 프레임 완결까지 다음 프레임을 막으므로 emit 순서가 보존된다.
           // ctx.state 변이는 FSM(enterState) 단일 지점에서만 일어난다(Lock D).
           ctx.ready = true
@@ -175,7 +175,7 @@ export function createFrameProcessor(deps: FrameProcessorDeps) {
           break
         case 'pass': {
           // 핸드셰이크를 통과한 프레임의 위임처는 세션 상태로 갈린다: command 상태면 라우터(dispatch)로,
-          // 그 이전(characterSelect·create)이면 FSM handleInput으로 보낸다(Lock C). 이미 파싱된 객체를
+          // 그 이전(characterSelect)이면 FSM handleInput으로 보낸다(Lock C). 이미 파싱된 객체를
           // 재파싱 없이 넘긴다.
           if (ctx.state === ConnectionState.command) {
             // command/dispatch 분기는 동기로 유지한다 — permissionPort가 동기라 await가 불필요하며 FSM
@@ -208,7 +208,7 @@ export function createFrameProcessor(deps: FrameProcessorDeps) {
             endSessionOnFarewell(result.events, binding, resolveDisconnect)
           } else {
             // handleSessionFrame은 이제 async라 await한다 — 큐가 프레임 완결 뒤에만 다음 프레임을 태워
-            // 공유 상태(state·createProgress) 동시 변이가 없다.
+            // 공유 상태(state) 동시 변이가 없다.
             await handleSessionFrame(
               ctx,
               buildSession(

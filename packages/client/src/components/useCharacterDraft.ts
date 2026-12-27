@@ -2,7 +2,12 @@
 import { useState } from 'react'
 import { MAX_CHARACTERS_PER_ACCOUNT } from 'shared/protocol'
 
-import type { CreateCharacterRequest, NameRejection, SessionState } from '../transport/wsClient'
+import {
+  isInGame,
+  type CreateCharacterRequest,
+  type NameRejection,
+  type SessionState,
+} from '../transport/wsClient'
 import { INITIAL_DRAFT, requestOf, type CharacterDraft } from './characterDraft'
 
 export interface CharacterCreation {
@@ -26,8 +31,7 @@ export function useCharacterDraft(
   const [draft, setDraft] = useState(INITIAL_DRAFT)
   const [renamed, setRenamed] = useState(false)
 
-  const entered = phase === 'entered' || phase === 'resumed'
-  if (entered && (creating || draft !== INITIAL_DRAFT)) {
+  if (isInGame(phase) && (creating || draft !== INITIAL_DRAFT)) {
     setCreating(false)
     setDraft(INITIAL_DRAFT)
   }

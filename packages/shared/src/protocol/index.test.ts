@@ -8,8 +8,6 @@ import {
   targetOrdinalPayloadSchema,
   targetSecondaryPayloadSchema,
   characterSummarySchema,
-  promptKindSchema,
-  promptOptionSchema,
   PROTOCOL_VERSION,
   COMMAND_ID_MAX,
   CHAT_TEXT_MAX,
@@ -85,8 +83,6 @@ describe('shared 루트 배럴 re-export', () => {
     expect(targetOrdinalPayloadSchema).toBeDefined()
     expect(targetSecondaryPayloadSchema).toBeDefined()
     expect(characterSummarySchema).toBeDefined()
-    expect(promptKindSchema).toBeDefined()
-    expect(promptOptionSchema).toBeDefined()
     expect(pvpAttackedEventSchema).toBeDefined()
     expect(pvpReceivedEventSchema).toBeDefined()
     expect(pvpObservedEventSchema).toBeDefined()

@@ -368,11 +368,7 @@ export {
 } from './magicEvents.js'
 export {
   characterSummarySchema,
-  promptKindSchema,
-  promptOptionSchema,
   type CharacterSummary,
-  type PromptKind,
-  type PromptOption,
 } from './session.js'
 export {
   authSessionResponseSchema,

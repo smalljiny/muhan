@@ -4,7 +4,7 @@ import { z } from 'zod'
  * 명령 인자 패턴 building block — 와이어 명령 payload의 단일 출처.
  *
  * 무한의 명령 어휘는 인자 구조로 4가지 패턴에 수렴한다. 각 패턴을 독립 스키마로 못박아
- * command 봉투가 재사용하게 한다. 다단 대화(prompt/response) payload는 T2 경계이므로 여기 두지 않는다.
+ * command 봉투가 재사용하게 한다.
  */
 
 /** (a) 무인자 — 대상·텍스트 없이 동작만 발동하는 명령(예: 둘러보기). */

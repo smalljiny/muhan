@@ -3,19 +3,16 @@ import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { SessionGate } from './session/SessionGate'
-import { emit, makeFakeSocket } from './test/appHarness.testutil'
+import { driveToSelecting, emit, hello, makeFakeSocket } from './test/appHarness.testutil'
 import {
   chooseAll,
   CHOSEN,
   createButton,
   createHarness,
-  driveToSelect,
-  hello,
   listOf,
   nameInput,
   openCreate,
   radio,
-  SELECT_PROMPT,
   startButton,
   statValues,
 } from './test/characterCreate.testutil'
@@ -117,7 +114,7 @@ describe('만들기 화면을 열고 나가기', () => {
 
     const reconnect = screen.getByRole('button', { name: '재연결' })
     await user.click(reconnect)
-    driveToSelect(socket())
+    driveToSelecting(socket())
 
     expect(selectHeading()).toBeInTheDocument()
     expect(reconnect).toHaveFocus()
@@ -133,7 +130,6 @@ describe('만들기 화면을 열고 나가기', () => {
     await user.click(backButton()!)
     expect(document.body).toHaveFocus()
     emit(socket(), listOf(1))
-    emit(socket(), SELECT_PROMPT)
 
     expect(createButton()).toHaveFocus()
   })
@@ -154,7 +150,6 @@ describe('재연결과 만들던 내용', () => {
     expect(createHeading()).toBeInTheDocument()
     expect(screen.queryByText('연결 중…')).not.toBeInTheDocument()
     emit(socket(), listOf(2))
-    emit(socket(), SELECT_PROMPT)
 
     expectChosen()
     expect(nameInput()).toBe(input)
@@ -175,7 +170,7 @@ describe('재연결과 만들던 내용', () => {
       expect(screen.getByRole('log', { name: '기록' })).toBeInTheDocument()
       expect(backButton()).toBeNull()
 
-      driveToSelect(socket())
+      driveToSelecting(socket())
       expect(selectHeading()).toBeInTheDocument()
       openCreate()
       expectEmpty()
@@ -191,7 +186,7 @@ describe('재연결과 만들던 내용', () => {
     await user.click(screen.getByRole('button', { name: /^가람 Lv/ }))
     emit(socket(), { type: 'session:entered', characterId: 'c1' })
 
-    driveToSelect(socket())
+    driveToSelecting(socket())
     openCreate()
 
     expectEmpty()
@@ -207,7 +202,7 @@ describe('재연결과 만들던 내용', () => {
     }
     render(<SessionGate socketFactory={socketFactory} />)
     await server.answer(true)
-    driveToSelect(sockets.at(-1)!)
+    driveToSelecting(sockets.at(-1)!)
     openCreate()
     await chooseEverything(user)
 
@@ -216,7 +211,7 @@ describe('재연결과 만들던 내용', () => {
     await user.click(screen.getByRole('button', { name: '개발용으로 들어가기' }))
     await server.respond(200, '{"ok":true}')
     await server.answer(true)
-    driveToSelect(sockets.at(-1)!)
+    driveToSelecting(sockets.at(-1)!)
     openCreate()
 
     expectEmpty()

@@ -19,16 +19,6 @@ const listOf = (characters: CharacterSummary[]): ServerEvent => ({
   type: 'session:characterList',
   characters,
 })
-const PROMPT: ServerEvent = {
-  type: 'session:prompt',
-  promptId: 'session:select-character',
-  kind: 'selectCharacter',
-  options: [
-    { value: 'create', label: '새 캐릭터 생성' },
-    { value: 'delete', label: '캐릭터 삭제' },
-  ],
-}
-
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const enterButton = (page: Page, name: string) =>
   page.getByRole('button', { name: new RegExp(`^${name} Lv`) })
@@ -36,7 +26,7 @@ const title = (page: Page) => page.getByRole('heading', { name: '누구로 들�
 const confirmInput = (page: Page) => page.getByRole('textbox')
 
 async function openSelect(page: Page, characters: CharacterSummary[]) {
-  const game = await serveGame(page, [listOf(characters), PROMPT], ({ type }) =>
+  const game = await serveGame(page, [listOf(characters)], ({ type }) =>
     type.startsWith('session:'),
   )
   await page.goto('/')

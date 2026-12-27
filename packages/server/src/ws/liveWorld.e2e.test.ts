@@ -275,7 +275,7 @@ function buildHarness(): LiveWorldHarness {
 }
 
 /**
- * 소켓을 connect→hello→ready→characterList→prompt→selectCharacter→entered→world:room→inventory:snapshot
+ * 소켓을 connect→hello→ready→characterList→selectCharacter→entered→world:room→inventory:snapshot
  * →character:spells→character:stats까지 왕복시킨다.
  *
  * 라이브 월드 주입 시 배치가 entered 직후 world:room·진입 인벤 스냅샷(`reason:'entry'`)·배운 주문 목록
@@ -300,7 +300,6 @@ async function enterWorld(
   await reader.next() // system:hello
   client.send(JSON.stringify({ type: 'system:ready', protocolVersion: PROTOCOL_VERSION }))
   await reader.next() // session:characterList
-  await reader.next() // session:prompt(selectCharacter)
   client.send(JSON.stringify({ type: 'session:selectCharacter', characterId }))
   const entered = await reader.next() // session:entered | session:resumed
   const room = await reader.next() // world:room(배치 통지)

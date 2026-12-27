@@ -5,7 +5,6 @@ import type { ConnectionStatus, WsClientSnapshot } from '../transport/wsClient'
 import { CharacterCreate } from './CharacterCreate'
 import { CharacterSelect } from './CharacterSelect'
 import styles from './EntryScreen.module.css'
-import { SessionPrompt } from './SessionPrompt'
 import type { CharacterCreation } from './useCharacterDraft'
 
 export interface EntryScreenProps {
@@ -14,7 +13,6 @@ export interface EntryScreenProps {
   creation: CharacterCreation
   onSelectCharacter: (characterId: string) => void
   onDeleteCharacter: (characterId: string, confirm: string) => void
-  onReplyPrompt: (promptId: string, value: string) => void
 }
 
 /**
@@ -44,9 +42,8 @@ export function EntryScreen({
   creation,
   onSelectCharacter,
   onDeleteCharacter,
-  onReplyPrompt,
 }: EntryScreenProps) {
-  const { phase, characterList, activePrompt, awaitingReply } = session
+  const { phase, characterList, awaitingReply } = session
   const returnFocus = useReturnFocus(creation.creating, phase === 'selecting')
   // 끊긴 뒤에도 새 소켓이 hello를 받을 때까지 phase가 남는다. 고를 수 있는 연결은 협상을 시작한 것뿐이다.
   const connected = status === 'negotiating' && phase === 'selecting'
@@ -70,18 +67,10 @@ export function EntryScreen({
     )
   }
 
-  // 클로저가 렌더 시점의 promptId를 캡처한다. 값은 가공하지 않는다.
-  const reply = (value: string) => {
-    if (activePrompt !== null) onReplyPrompt(activePrompt.promptId, value)
-  }
   return (
     <main className={styles.scroll}>
       <div className={styles.content}>
-        {phase === 'creating' && activePrompt !== null ? (
-          <SessionPrompt prompt={activePrompt} onSelectOption={reply} onSubmitText={reply} />
-        ) : (
-          <p>연결 중…</p>
-        )}
+        <p>연결 중…</p>
       </div>
     </main>
   )

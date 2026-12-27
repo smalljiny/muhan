@@ -13,14 +13,14 @@ interface LoadedEntry {
 /**
  * 월드 진입 — session:entered를 발생시키고 command 상태를 반환한다.
  *
- * characterSelect의 기존 캐릭터 선택과 create 완주가 공유하는 단일 진입 지점이다(진입 이벤트·목적
+ * characterSelect의 기존 캐릭터 선택과 만들기 명령이 공유하는 단일 진입 지점이다(진입 이벤트·목적
  * 상태의 단일 출처). 향후 command 진입 부수효과(존재 등록 등)가 늘면 여기 한 곳만 고친다. 단, 진행
  * 데드라인 clear는 상태 대입과 순서가 맞아야 하므로 여기가 아니라 enterState의 command 분기에 있다
  * (enterCommand는 상태 대입 전에 실행되고, clear는 대입 시점에 일어난다).
  *
  * `enterWorld`를 **emit보다 먼저** 호출해 세션 레지스트리 등록/재연결을 확정한 뒤 이벤트를 발생시킨다
  * (등록 상태 확정 후 이벤트). outcome이 'resumed'(link-dead 재연결 rebind)면 session:resumed를,
- * 'entered'(신규 등록)면 session:entered를 발생시킨다. create 완주 경로도 이 함수를 공유하며 신규
+ * 'entered'(신규 등록)면 session:entered를 발생시킨다. 만들기 명령도 이 함수를 공유하며 신규
  * 캐릭터는 link-dead일 수 없어 항상 'entered'다.
  *
  * 라이브 배치(Story 4): `loaded`가 주어지면(`hydrateAndEnter`가 로드) `enterWorld` **직후** place한다 —

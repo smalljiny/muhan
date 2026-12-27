@@ -3,7 +3,7 @@ import type { Db } from 'mongodb'
 import type { FastifyInstance } from 'fastify'
 import type { WebSocket } from 'ws'
 import type { Character } from 'shared'
-import { PROTOCOL_VERSION } from 'shared'
+import { PROTOCOL_VERSION, type ClientCommand } from 'shared'
 import { buildApp } from '../app.js'
 import { resetConfigForTests } from '../config/env.js'
 import { AccountRepository } from '../repo/accountRepository.js'
@@ -21,7 +21,6 @@ import {
   waitFor,
   DEFAULT_TEST_ORIGIN,
 } from './wsTestClient.testutil.js'
-import { CREATE_SENTINEL, SELECT_CHARACTER_PROMPT_ID } from './fsm/sessionFsm.js'
 import { makeTemplateIndex } from '../items/objectFixtures.testutil.js'
 import { composeCharacterFlags } from '../character/flags.js'
 import { checkPvpGate } from '../combat/pvp.js'
@@ -154,7 +153,6 @@ describe('account-character seam 통합 (select/enter/resume)', () => {
     await reader.next() // system:hello
     ws.send(JSON.stringify({ type: 'system:ready', protocolVersion: PROTOCOL_VERSION }))
     const characterList = await reader.next() // session:characterList
-    await reader.next() // session:prompt(selectCharacter)
 
     // DB-backed listCharacters seam 증명 — 계정 소유 캐릭터가 목록에 실려 온다.
     expect(characterList.type).toBe('session:characterList')
@@ -184,7 +182,6 @@ describe('account-character seam 통합 (select/enter/resume)', () => {
     await reader.next() // system:hello
     ws.send(JSON.stringify({ type: 'system:ready', protocolVersion: PROTOCOL_VERSION }))
     await reader.next() // session:characterList
-    await reader.next() // session:prompt(selectCharacter)
 
     // ACCT_A 세션이 ACCT_B 소유 캐릭터를 선택 → assertOwnership이 OwnershipError → unauthorized error.
     ws.send(JSON.stringify({ type: 'session:selectCharacter', characterId: OTHER_CHARACTER_ID }))
@@ -211,22 +208,27 @@ describe('account-character seam 통합 (select/enter/resume)', () => {
     await reader.next() // system:hello
     ws.send(JSON.stringify({ type: 'system:ready', protocolVersion: PROTOCOL_VERSION }))
     await reader.next() // session:characterList
-    await reader.next() // session:prompt(selectCharacter)
 
-    ws.send(
-      JSON.stringify({
-        type: 'session:reply',
-        promptId: SELECT_CHARACTER_PROMPT_ID,
-        value: CREATE_SENTINEL,
-      }),
-    )
+    const create: ClientCommand = {
+      type: 'session:createCharacter',
+      name: '여섯째',
+      gender: 1,
+      class: 2,
+      race: 3,
+      stats: [10, 10, 10, 10, 10],
+      weapon: 2,
+      alignment: 1,
+    }
+    ws.send(JSON.stringify(create))
     expect(await reader.next()).toMatchObject({
       type: 'error',
       code: 'rule_rejected',
       message: '캐릭터는 다섯까지 만들 수 있습니다. 새로 만들려면 먼저 캐릭터를 삭제하십시요.',
     })
+    // 화면의 목록이 낡았으므로 거부 뒤에 새 목록이 온다.
+    expect(await reader.next()).toMatchObject({ type: 'session:characterList' })
 
-    // 바로 다음 프레임이 entered다 — 거부 뒤에 목록이나 물음이 끼지 않았다.
+    // 바로 다음 프레임이 entered다 — 거부와 목록 밖의 것이 끼지 않았다.
     ws.send(JSON.stringify({ type: 'session:selectCharacter', characterId: 'char-A5' }))
     expect(await reader.next()).toMatchObject({ type: 'session:entered', characterId: 'char-A5' })
   })
@@ -247,7 +249,6 @@ describe('account-character seam 통합 (select/enter/resume)', () => {
     await reader.next() // system:hello
     ws2.send(JSON.stringify({ type: 'system:ready', protocolVersion: PROTOCOL_VERSION }))
     await reader.next() // session:characterList
-    await reader.next() // session:prompt(selectCharacter)
     ws2.send(JSON.stringify({ type: 'session:selectCharacter', characterId: SEED_CHARACTER_ID }))
     const resumed = await reader.next()
 
@@ -261,15 +262,15 @@ describe('account-character seam 통합 (select/enter/resume)', () => {
     expect(echo).toMatchObject({ type: 'debug:echo:result', text: '퐁', correlationId: 'r1' })
   })
 
-  // 생성 선악 선택(1=선/2=악)은 PCHAOS 동의 선택이다(command1.c:302-316). 실 WS 인터뷰로 만든 캐릭터를
+  // 생성 선악 선택(1=선/2=악)은 PCHAOS 동의 선택이다(command1.c:302-316). 실 WS 명령으로 만든 캐릭터를
   // 다시 조회해 chaos가 PvP 동의 게이트(combat/pvp.ts:146-150)의 입력 비트로 이어지는지 관통 검증한다.
   describe('생성 선악 선택 → PvP 동의(chaos)', () => {
     /** 동의한 상대 — PCHAOS가 선 캐릭터. 생성 캐릭터 쪽 동의 검사만 고립시킨다. */
     const consentingFlags = composeCharacterFlags(makeCharacter({ chaos: true }), 0)
     const room = { flags: [] }
 
-    /** 인터뷰를 선택 값으로 완주한 뒤 계정 목록에서 새 캐릭터를 다시 조회한다. */
-    async function createViaInterview(alignment: string, name: string): Promise<Character> {
+    /** 고른 성향으로 만든 뒤 계정 목록에서 새 캐릭터를 다시 조회한다. */
+    async function createViaCommand(alignment: 1 | 2, name: string): Promise<Character> {
       const app = await buildAdapterApp()
       const ws = await authedClient(app)
       await enterCreateFlow(ws, { alignment, name })
@@ -280,7 +281,7 @@ describe('account-character seam 통합 (select/enter/resume)', () => {
     }
 
     it('선택 2(악)는 chaos true·PCHAOS 비트라 그 캐릭터 쪽 동의 검사를 통과한다', async () => {
-      const created = await createViaInterview('2', '악한전사')
+      const created = await createViaCommand(2, '악한전사')
       expect(created.chaos).toBe(true)
       expect(created.alignment).toBe(0)
       const flags = composeCharacterFlags(created, 0)
@@ -303,7 +304,7 @@ describe('account-character seam 통합 (select/enter/resume)', () => {
     })
 
     it('선택 1(선)은 chaos false라 그 캐릭터 쪽 동의 검사에서 막힌다', async () => {
-      const created = await createViaInterview('1', '선한전사')
+      const created = await createViaCommand(1, '선한전사')
       expect(created.chaos).toBe(false)
       expect(created.alignment).toBe(0)
       const flags = composeCharacterFlags(created, 0)

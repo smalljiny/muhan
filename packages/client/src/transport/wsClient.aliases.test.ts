@@ -72,13 +72,12 @@ describe('WsClient alias table state', () => {
     expect(syncFrames(last())).toEqual([SYNC, SYNC])
   })
 
-  it('does not send sync on session:characterList or session:prompt', () => {
+  it('does not send sync on session:characterList', () => {
     const { client, last } = connectedHarness()
     last().emit({ type: 'session:characterList', characters: [] })
-    last().emit({ type: 'session:prompt', promptId: 'p1', kind: 'selectCharacter' })
-    // 두 이벤트가 스키마 검증을 통과해 실제로 처리됐는지 먼저 확인한다(버려져서 헛통과하지 않게).
+    // 이벤트가 스키마 검증을 통과해 실제로 처리됐는지 먼저 확인한다(버려져서 헛통과하지 않게).
     expect(client.getSnapshot().events.map((e) => e.event.type)).toEqual(
-      expect.arrayContaining(['session:characterList', 'session:prompt']),
+      expect.arrayContaining(['session:characterList']),
     )
     expect(syncFrames(last())).toEqual([])
   })

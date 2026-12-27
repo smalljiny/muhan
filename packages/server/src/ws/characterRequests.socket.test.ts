@@ -64,7 +64,6 @@ async function openSelect(open = openSocket): Promise<MessageReader> {
   const reader = await open()
   send({ type: 'system:ready', protocolVersion: PROTOCOL_VERSION })
   expect(await reader.next()).toMatchObject({ type: 'session:characterList' })
-  expect(await reader.next()).toMatchObject({ type: 'session:prompt' })
   return reader
 }
 

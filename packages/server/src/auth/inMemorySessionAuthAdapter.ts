@@ -68,10 +68,6 @@ export class InMemorySessionAuthAdapter implements SessionAuthPort {
     return Promise.resolve(list.map((c) => ({ ...c })))
   }
 
-  isCharacterNameTaken(name: string): Promise<boolean> {
-    return Promise.resolve(this.hasName(name))
-  }
-
   private hasName(name: string): boolean {
     const wanted = foldAscii(name)
     return [...this.charactersByAccount.values()].some((list) =>

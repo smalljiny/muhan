@@ -28,7 +28,6 @@ const EXPECTED_LIFETIMES: ReadonlyArray<readonly [ErrorCode, ErrorLifetime]> = [
 
 const CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'world:room',
-  'session:prompt',
   'session:nameRejected',
   'session:entered',
   'session:resumed',

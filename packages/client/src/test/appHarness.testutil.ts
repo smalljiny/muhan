@@ -36,17 +36,19 @@ export function emit(socket: SocketLike, event: unknown): void {
 
 const CHARACTER = { characterId: 'c1', name: '용사', class: 1, race: 1, level: 5 }
 
-// 소켓을 open→hello→characterList→prompt(selectCharacter)까지 몰아 phase='selecting'에 도달시킨다.
-export function driveToSelecting(socket: SocketLike): void {
+// 소켓을 열고 hello를 보내 협상 중인 상태로 만든다.
+export function hello(socket: SocketLike): void {
   act(() => socket.onopen?.(new Event('open')))
   emit(socket, { type: 'system:hello', protocolVersion: PROTOCOL_VERSION })
-  emit(socket, { type: 'session:characterList', characters: [CHARACTER] })
-  emit(socket, {
-    type: 'session:prompt',
-    promptId: 'session:select-character',
-    kind: 'selectCharacter',
-    options: [{ value: 'create', label: '새 캐릭터 생성' }],
-  })
+}
+
+// 소켓을 open→hello→characterList까지 몰아 phase='selecting'에 도달시킨다.
+export function driveToSelecting(
+  socket: SocketLike,
+  characters: readonly unknown[] = [CHARACTER],
+): void {
+  hello(socket)
+  emit(socket, { type: 'session:characterList', characters })
 }
 
 // selecting을 지나 session:entered까지 몰아 phase='entered'(기존 셸)에 도달시킨다.
@@ -57,8 +59,7 @@ export function driveToEntered(socket: SocketLike): void {
 
 // open→hello→session:resumed까지 몰아 phase='resumed'(재접속 경로)에 도달시킨다.
 export function driveToResumed(socket: SocketLike): void {
-  act(() => socket.onopen?.(new Event('open')))
-  emit(socket, { type: 'system:hello', protocolVersion: PROTOCOL_VERSION })
+  hello(socket)
   emit(socket, { type: 'session:resumed', characterId: 'c1' })
 }
 

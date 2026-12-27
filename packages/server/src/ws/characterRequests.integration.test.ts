@@ -102,7 +102,6 @@ async function openSelect(...owned: readonly string[]) {
   await ask(
     { type: 'system:ready', protocolVersion: PROTOCOL_VERSION },
     listOf(...owned),
-    { type: 'session:prompt' },
   )
   return ask
 }

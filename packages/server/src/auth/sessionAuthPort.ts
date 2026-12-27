@@ -26,7 +26,7 @@ export interface AccountIdentity {
 }
 
 /**
- * 캐릭터 생성 입력 DTO — create_ply 인터뷰(Story 6)가 수집한 전체 필드.
+ * 캐릭터 생성 입력 DTO — 만들기 명령이 싣는 create_ply의 전체 필드.
  *
  * `stats`는 포인트바이 raw 배분 [힘,민첩,맷집,지식,신앙심]이며 종족 보정 *전* 값이다 — 어댑터가
  * `applyRaceModifiers(stats, race)`로 저장 스탯을 만든다(종족 보정표는 shared). gender(1=남/2=여)·
@@ -60,19 +60,13 @@ export interface SessionAuthPort {
   listCharacters(accountId: string): Promise<CharacterSummary[]>
 
   /**
-   * ASCII 대소문자를 접어 같은 이름의 캐릭터가 이미 있는지. 미리 알리는 용도이고 최종 판정은
-   * createCharacter가 한다 — 확인한 뒤에도 다른 연결이 그 이름을 먼저 만들 수 있다.
-   */
-  isCharacterNameTaken(name: string): Promise<boolean>
-
-  /**
    * account에 최소 필드 dto로 캐릭터를 생성하고 그 요약을 반환한다.
    * 입력 검증(이름 비어있지 않음·클래스/종족 정수)은 호출자 계약이다 — 어댑터는 유효 DTO를
-   * 가정한다. Story 5의 create 상태 핸들러가 Zod로 검증한 뒤 호출한다. 클래스/종족 코드의
+   * 가정한다. 만들기 처리기가 명령 스키마로 검증한 뒤 호출한다. 클래스/종족 코드의
    * 범위·유효성 제약은 코드 테이블이 확정되는 E5로 보류한다(E3엔 테이블이 없어 강제하지 않는다).
    * 계정의 살아 있는 캐릭터가 MAX_CHARACTERS_PER_ACCOUNT 이상이면 CharacterLimitError로 reject한다.
    * 이름보다 먼저 판정하고, 같은 계정이 동시에 여러 번 불러도 상한을 넘지 않는다.
-   * 이미 있는 이름이면 CharacterNameTakenError로 reject한다.
+   * ASCII 대소문자를 접어 같은 이름의 캐릭터가 이미 있으면 CharacterNameTakenError로 reject한다.
    */
   createCharacter(accountId: string, dto: CreateCharacterInput): Promise<CharacterSummary>
 

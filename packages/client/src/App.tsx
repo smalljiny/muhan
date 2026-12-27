@@ -25,7 +25,7 @@ import { useOptionsButton } from './components/useOptionsButton'
 import { useTellSound } from './components/useTellSound'
 import { useTextSize } from './components/useTextSize'
 import { useLogout } from './session/useLogout'
-import { WsClient, type SocketFactory, type TipKind } from './transport/wsClient'
+import { isInGame, WsClient, type SocketFactory, type TipKind } from './transport/wsClient'
 import { useGameActions } from './useGameActions'
 
 // 게임 소켓 URL을 현재 페이지 origin에서 파생한다(하드코딩 host 금지). same-origin이라야 로그인이
@@ -112,7 +112,7 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
     log: (message) => client.logNotice(message),
   })
   const { phase, lastError } = snapshot.session
-  const entered = phase === 'entered' || phase === 'resumed'
+  const entered = isInGame(phase)
   const queueActive = snapshot.status === 'ready' && entered && !composer.active
   // 연결이 끊기거나 대화, 글쓰기가 열리면 지운다. 끝난 뒤에도 되살아나지 않는다.
   if (!queueActive && unknownCommand !== null) setUnknownCommand(null)
@@ -204,7 +204,6 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
           creation={creation}
           onSelectCharacter={(characterId) => client.selectCharacter(characterId)}
           onDeleteCharacter={(characterId, confirm) => client.deleteCharacter(characterId, confirm)}
-          onReplyPrompt={(promptId, value) => client.replyPrompt(promptId, value)}
         />
       )}
     </div>

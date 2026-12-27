@@ -26,14 +26,13 @@ describe('WsClient 답 기다리기', () => {
     })
   })
 
-  it('처음에는 기다리지 않고, 들어가기와 삭제와 대답을 보내면 기다린다', () => {
+  it('처음에는 기다리지 않고, 들어가기와 삭제를 보내면 기다린다', () => {
     const { client, last, awaiting } = awaitingHarness()
     expect(awaiting()).toBe(false)
 
     for (const send of [
       () => client.selectCharacter('c1'),
       () => client.deleteCharacter('c1', '찐짜로'),
-      () => client.replyPrompt('session:select-character', 'create'),
     ]) {
       send()
       expect(awaiting()).toBe(true)
@@ -53,7 +52,6 @@ describe('WsClient 답 기다리기', () => {
 
   it.each<ServerEvent>([
     { type: 'session:characterList', characters: [] },
-    { type: 'session:prompt', promptId: 'create:name', kind: 'createField' },
     { type: 'session:entered', characterId: 'c1' },
     { type: 'session:resumed', characterId: 'c1' },
     ERROR,

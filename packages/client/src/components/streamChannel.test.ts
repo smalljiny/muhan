@@ -145,7 +145,6 @@ const EXPECTED: Readonly<Record<Exclude<EventType, 'chat:said'>, StreamChannel>>
   'progress:statUpgraded': 'game',
   'character:title': 'game',
   'character:described': 'game',
-  'session:prompt': 'game',
   'session:characterList': 'game',
   'session:nameRejected': 'game',
   'session:entered': 'game',

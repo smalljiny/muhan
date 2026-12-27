@@ -23,15 +23,6 @@ const GARAM = character('c1', '가람')
 const NARAE = character('c2', '나래', { class: 5, race: 2, level: 18 })
 const FIVE = [GARAM, NARAE, ...['다온', '라온', '마루'].map((name) => character(name, name))]
 
-const PROMPT = {
-  type: 'session:prompt',
-  promptId: 'session:select-character',
-  kind: 'selectCharacter',
-  options: [
-    { value: 'create-7', label: '새 캐릭터 생성' },
-    { value: 'delete-7', label: '캐릭터 삭제' },
-  ],
-}
 const listOf = (characters: readonly CharacterSummary[]) => ({
   type: 'session:characterList',
   characters,
@@ -45,7 +36,6 @@ function renderSelect(characters: readonly CharacterSummary[] = [GARAM, NARAE]) 
   act(() => socket.onopen?.(new Event('open')))
   emit(socket, { type: 'system:hello', protocolVersion: PROTOCOL_VERSION })
   emit(socket, listOf(characters))
-  emit(socket, PROMPT)
   const sent = (type: string) => sentFramesOfType(send, type)
   return { user, socket, send, sent }
 }
@@ -151,12 +141,9 @@ describe('캐릭터 선택: 들어가기와 만들기', () => {
     }
   })
 
-  it('새 캐릭터 만들기는 서버에 알리지 않고, 옛 선택지는 보이지 않는다', async () => {
+  it('새 캐릭터 만들기는 서버에 알리지 않는다', async () => {
     const { user, send } = renderSelect()
     const before = send.mock.calls.length
-    expect(screen.queryByRole('button', { name: '새 캐릭터 생성' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '캐릭터 삭제' })).not.toBeInTheDocument()
-
     await user.dblClick(createButton())
 
     expect(screen.getByRole('heading', { name: '새 캐릭터' })).toBeInTheDocument()
@@ -246,7 +233,6 @@ describe('캐릭터 선택: 삭제', () => {
       { type: 'session:deleteCharacter', characterId: 'c2', confirm: '찐짜로' },
     ])
     expect(sent('session:selectCharacter')).toEqual([])
-    expect(sent('session:reply')).toEqual([])
     expect(title()).toBeInTheDocument()
     expect(deleteButton()).toHaveAttribute('aria-disabled', 'true')
     expect(confirmInput()).toHaveAccessibleName(/^나래를/)

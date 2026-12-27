@@ -8,7 +8,6 @@ export const WORLD_EVENT_SAMPLES = {
   'system:reload': { type: 'system:reload', reason: '월드 리로드' },
   'debug:echo:result': { type: 'debug:echo:result', text: 'pong' },
   error: { type: 'error', code: 'rule_rejected', message: '거부' },
-  'session:prompt': { type: 'session:prompt', promptId: 'create:class', kind: 'createField' },
   'session:characterList': { type: 'session:characterList', characters: [] },
   'session:nameRejected': { type: 'session:nameRejected', reason: 'taken' },
   'session:entered': { type: 'session:entered', characterId: 'c1' },

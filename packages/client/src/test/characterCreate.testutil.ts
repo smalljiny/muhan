@@ -1,19 +1,11 @@
 // 캐릭터 만들기 화면 테스트 공용 — 선택 단계까지 온 App, 만들기 화면 열기, 다 고르기.
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import type { UserEvent } from '@testing-library/user-event'
 import { createElement } from 'react'
-import { PROTOCOL_VERSION } from 'shared/protocol'
 import { vi } from 'vitest'
 
 import { App, type AppProps } from '../App'
-import type { SocketLike } from '../transport/wsClient'
-import { emit, makeFakeSocket, sentFramesOfType } from './appHarness.testutil'
-
-export const SELECT_PROMPT = {
-  type: 'session:prompt',
-  promptId: 'session:select-character',
-  kind: 'selectCharacter',
-}
+import { driveToSelecting, makeFakeSocket, sentFramesOfType } from './appHarness.testutil'
 
 /** 캐릭터가 count명인 목록. */
 export const listOf = (count: number) => ({
@@ -27,17 +19,6 @@ export const listOf = (count: number) => ({
   })),
 })
 
-export function hello(socket: SocketLike): void {
-  act(() => socket.onopen?.(new Event('open')))
-  emit(socket, { type: 'system:hello', protocolVersion: PROTOCOL_VERSION })
-}
-
-export function driveToSelect(socket: SocketLike, count = 1): void {
-  hello(socket)
-  emit(socket, listOf(count))
-  emit(socket, SELECT_PROMPT)
-}
-
 const newSocket = () => ({ ...makeFakeSocket(), send: vi.fn<(data: string) => void>() })
 
 /** 선택 화면까지 온 App. socket과 sent는 마지막에 만든 소켓의 것이다. */
@@ -49,7 +30,7 @@ export function createHarness(count = 1) {
     return last()
   }
   render(createElement<AppProps>(App, { socketFactory }))
-  driveToSelect(last(), count)
+  driveToSelecting(last(), listOf(count).characters)
   const sent = (type: string) => sentFramesOfType(last().send, type)
   /** 종류를 가리지 않고 지금까지 보낸 프레임의 수. */
   const sentCount = () => last().send.mock.calls.length

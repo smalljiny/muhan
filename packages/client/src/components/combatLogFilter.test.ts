@@ -49,7 +49,6 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'system:reload': false,
   'debug:echo:result': false,
   error: false,
-  'session:prompt': false,
   'session:characterList': false,
   'session:nameRejected': false,
   'session:entered': false,

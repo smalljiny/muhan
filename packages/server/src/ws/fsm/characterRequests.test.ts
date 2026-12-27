@@ -91,7 +91,6 @@ describe('session:createCharacter', () => {
 
     await s.send(CREATE)
 
-    expect(s.auth.isCharacterNameTaken).not.toHaveBeenCalled()
     expect(s.auth.listCharacters).not.toHaveBeenCalled()
   })
 

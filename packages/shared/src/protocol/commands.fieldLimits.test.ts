@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { clientCommandSchema } from './commands.js'
 import { serverEventSchema } from './events.js'
-import { CHAT_TEXT_MAX, COMMAND_ID_MAX } from './payloads.js'
+import { CHAT_TEXT_MAX } from './payloads.js'
 
 interface FieldCase {
   readonly field: string
@@ -13,11 +13,6 @@ interface FieldCase {
 
 const COMMAND_FIELDS: readonly FieldCase[] = [
   {
-    field: 'promptId',
-    max: 64,
-    frame: (promptId) => ({ type: 'session:reply', promptId, value: '1' }),
-  },
-  {
     field: 'characterId',
     max: 64,
     frame: (characterId) => ({ type: 'session:selectCharacter', characterId }),
@@ -26,11 +21,6 @@ const COMMAND_FIELDS: readonly FieldCase[] = [
 ]
 
 const EVENT_FIELDS: readonly FieldCase[] = [
-  {
-    field: 'promptId',
-    max: COMMAND_ID_MAX,
-    frame: (promptId) => ({ type: 'session:prompt', promptId, kind: 'createField' }),
-  },
   { field: 'text', max: CHAT_TEXT_MAX, frame: (text) => ({ type: 'debug:echo:result', text }) },
 ]
 

@@ -86,7 +86,6 @@ describe('WsClient session state & commands', () => {
     const session = client.getSnapshot().session
     expect(session.phase).toBe('connecting')
     expect(session.characterList).toEqual([])
-    expect(session.activePrompt).toBeNull()
     expect(session.lastError).toBeNull()
     expect(session.characterId).toBeNull()
   })
@@ -100,19 +99,6 @@ describe('WsClient session state & commands', () => {
     expect(sentFrames(last())).toContainEqual({
       type: 'session:selectCharacter',
       characterId: 'c1',
-    })
-  })
-
-  it('replyPrompt sends a session:reply frame with the caller value verbatim', () => {
-    const { client, last } = makeHarness()
-    client.connect()
-    last().fireOpen()
-    const ok = client.replyPrompt('create:name', '철수')
-    expect(ok).toBe(true)
-    expect(sentFrames(last())).toContainEqual({
-      type: 'session:reply',
-      promptId: 'create:name',
-      value: '철수',
     })
   })
 
@@ -150,35 +136,6 @@ describe('WsClient session state & commands', () => {
     expect(selects).toHaveLength(0)
   })
 
-  it('enters selecting phase and stores activePrompt on a selectCharacter prompt', () => {
-    const { client, last } = makeHarness()
-    client.connect()
-    last().fireOpen()
-    last().emit({
-      type: 'session:prompt',
-      promptId: 'select',
-      kind: 'selectCharacter',
-      options: [{ value: 'c1', label: 'A' }],
-    })
-    const session = client.getSnapshot().session
-    expect(session.phase).toBe('selecting')
-    expect(session.activePrompt).toEqual({
-      promptId: 'select',
-      kind: 'selectCharacter',
-      options: [{ value: 'c1', label: 'A' }],
-    })
-  })
-
-  it('enters creating phase on a createField prompt', () => {
-    const { client, last } = makeHarness()
-    client.connect()
-    last().fireOpen()
-    last().emit({ type: 'session:prompt', promptId: 'create:name', kind: 'createField' })
-    const session = client.getSnapshot().session
-    expect(session.phase).toBe('creating')
-    expect(session.activePrompt?.promptId).toBe('create:name')
-  })
-
   // 두 진입 결과가 phase만 다르고 나머지 계약(ready 상태 + 본인 characterId 보관)은 동일하다.
   it.each([
     ['session:entered', 'entered'],
@@ -193,15 +150,15 @@ describe('WsClient session state & commands', () => {
     expect(client.getSnapshot().session.characterId).toBe('c1')
   })
 
-  it('records lastError without clearing activePrompt on error', () => {
+  it('records lastError and stays on the select screen', () => {
     const { client, last } = makeHarness()
     client.connect()
     last().fireOpen()
-    last().emit({ type: 'session:prompt', promptId: 'create:name', kind: 'createField' })
+    last().emit({ type: 'session:characterList', characters: [] })
     last().emit({ type: 'error', code: 'session_state', message: 'bad name' })
     const session = client.getSnapshot().session
     expect(session.lastError).toEqual({ code: 'session_state', message: 'bad name' })
-    expect(session.activePrompt?.promptId).toBe('create:name')
+    expect(session.phase).toBe('selecting')
   })
 })
 

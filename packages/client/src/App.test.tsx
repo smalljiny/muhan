@@ -21,17 +21,6 @@ function sentFrame(send: Mock<(data: string) => void>, type: string): string {
   return frame as string
 }
 
-// open→hello→prompt(createField)까지 몰아 phase='creating'(텍스트 입력)에 도달시킨다.
-function driveToCreating(socket: SocketLike): void {
-  act(() => socket.onopen?.(new Event('open')))
-  emit(socket, { type: 'system:hello', protocolVersion: PROTOCOL_VERSION })
-  emit(socket, {
-    type: 'session:prompt',
-    promptId: 'create:name',
-    kind: 'createField',
-  })
-}
-
 describe('App', () => {
   it('renders the logo heading', () => {
     render(<App socketFactory={() => makeFakeSocket()} />)
@@ -158,33 +147,6 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: /^용사 Lv/ }))
 
     expect(sentFrame(send, 'session:selectCharacter')).toContain('"characterId":"c1"')
-  })
-
-  it('renders a text SessionPrompt during phase=creating', () => {
-    const socket = makeFakeSocket()
-    render(<App socketFactory={() => socket} />)
-
-    driveToCreating(socket)
-
-    expect(screen.getByRole('button', { name: '확인' })).toBeInTheDocument()
-    // 선택 화면이 아니므로 CharacterSelect는 렌더되지 않는다.
-    expect(screen.queryByLabelText('캐릭터 목록')).not.toBeInTheDocument()
-  })
-
-  it('sends a session:reply frame when the creating prompt is submitted', async () => {
-    const user = userEvent.setup()
-    const send = vi.fn<(data: string) => void>()
-    const socket: SocketLike = { ...makeFakeSocket(), send }
-    render(<App socketFactory={() => socket} />)
-
-    driveToCreating(socket)
-
-    await user.type(screen.getByRole('textbox'), '아무개')
-    await user.click(screen.getByRole('button', { name: '확인' }))
-
-    const frame = sentFrame(send, 'session:reply')
-    expect(frame).toContain('"promptId":"create:name"')
-    expect(frame).toContain('아무개')
   })
 
   it('renders the SessionErrorBanner when the session carries a lastError', () => {

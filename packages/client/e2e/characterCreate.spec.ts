@@ -11,12 +11,6 @@ const MIN_CHOICE_HEIGHT = 48
 const GARAM: CharacterSummary = { characterId: 'c1', name: '가람', class: 4, race: 5, level: 72 }
 const SELECTING: readonly ServerEvent[] = [
   { type: 'session:characterList', characters: [GARAM] },
-  {
-    type: 'session:prompt',
-    promptId: 'session:select-character',
-    kind: 'selectCharacter',
-    options: [{ value: 'create', label: '새 캐릭터 생성' }],
-  },
 ]
 const TAKEN: ServerEvent = { type: 'session:nameRejected', reason: 'taken' }
 const TAKEN_TEXT = '이미 있는 이름입니다. 영문 대소문자만 다른 이름도 쓸 수 없습니다.'
