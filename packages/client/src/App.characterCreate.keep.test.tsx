@@ -288,6 +288,30 @@ describe('만들어졌는데 들어가지 못했을 때', () => {
     for (const name of CHOSEN) expect(radio(name)).toBeChecked()
   })
 
+  it.each<[string, (socket: () => SocketLike) => void]>([
+    [
+      '끊긴 동안 이름을 고치고, 다시 연결해 만들어지지 않은 것을 보았으면',
+      (socket) => {
+        fireEvent.click(screen.getByRole('button', { name: '재연결' }))
+        driveToSelecting(socket(), listOf(1).characters)
+      },
+    ],
+    [
+      '답을 기다리는 동안 이름을 고치고 실패했다는 답을 받았으면',
+      (socket) => emit(socket(), { type: 'error', code: 'internal', message: '서버 오류' }),
+    ],
+  ])('%s, 그 뒤 앞 이름의 캐릭터가 생겨도 만들던 내용이 남는다', async (name, settle) => {
+    const { socket, user } = await submitted()
+    if (name.startsWith('끊긴')) disconnect(socket())
+    await user.type(nameInput(), '빛')
+
+    settle(socket)
+    emit(socket(), withCreated())
+
+    expect(createHeading()).toBeInTheDocument()
+    expect(nameInput()).toHaveValue('한별빛')
+  })
+
   it('원래 있던 내 캐릭터와 이름이 같아 거부됐으면 만들기 화면에 남는다', async () => {
     const user = userEvent.setup()
     const { socket } = createHarness()

@@ -63,6 +63,9 @@ export function useCharacterDraft(
     setCreating(false)
     setDraft(INITIAL_DRAFT)
     setSent(null)
+  } else if (sent !== null && renamed && canChooseCharacter(snapshot) && !awaitingReply) {
+    // 만들어지지 않았고 이름도 고쳤다. 답을 받기 전에 끊겼으면 아직 모르므로, 다시 연결해 목록을 볼 때까지 남긴다.
+    setSent(null)
   }
   // 목록이 낡아 자리가 있는 줄 알았다. 선택 화면에서 자리를 비워야 한다.
   if (creating && characterList.length >= MAX_CHARACTERS_PER_ACCOUNT) setCreating(false)
@@ -75,10 +78,7 @@ export function useCharacterDraft(
     close: () => setCreating(false),
     change: (changed) => {
       setDraft((current) => ({ ...current, ...changed }))
-      if (changed.name === undefined) return
-      setRenamed(true)
-      // 답을 받기 전에 끊겼으면 만들어졌는지 아직 모르므로, 다시 연결해 목록을 볼 때까지 남긴다.
-      if (canChooseCharacter(snapshot) && !awaitingReply) setSent(null)
+      if (changed.name !== undefined) setRenamed(true)
     },
     submit: () => {
       const request = requestOf(draft)
