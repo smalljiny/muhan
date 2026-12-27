@@ -1,0 +1,23 @@
+/* 캐릭터를 고르는 화면과 만드는 화면이 함께 쓰는 틀과 제목 띠. */
+.screen {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.title {
+  padding: 10px 20px;
+  border-top: 2px solid var(--color-text-heading);
+  background: var(--color-active);
+  font-size: var(--font-size-heading);
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+@media (max-width: 599.98px) {
+  .title {
+    padding-inline: 14px;
+  }
+}

@@ -37,11 +37,14 @@ export const EnvSchema = z.object({
   // 타이머 모델이 도입되면 소비). 운영자 오도를 막기 위해 무효임을 명시한다.
   WS_HEARTBEAT_PONG_TIMEOUT_MS: z.coerce.number().int().min(1).default(10000),
   WS_HEARTBEAT_MAX_MISSED: z.coerce.number().int().min(1).default(3),
-  // per-connection 진행 데드라인(Story 6). 세션 FSM이 이 시간 안에 진행(상태 전이 또는 create 서브상태
-  // 전진)하지 않으면 소켓을 graceful close(terminate 아님)한다. 하트비트(물리 생존)와 별도 슬롯으로
-  // 관리되는 논리 진행 데드라인이며, 상태 전이·서브상태 전진마다 재설정(rearm)된다. 0이면 진입 즉시
-  // reap되어 무의미하므로 최소 1을 강제한다.
+  // 버전 협상이 끝나기 전의 진행 데드라인. 소켓이 열린 뒤 이 시간 안에 system:ready로 협상을 마치지 않으면
+  // 소켓을 graceful close(terminate 아님)한다. 하트비트(물리 생존)와 별도 슬롯으로 관리되는 논리 진행
+  // 데드라인이다. 0이면 열자마자 reap되어 무의미하므로 최소 1을 강제한다.
   WS_SESSION_DEADLINE_MS: z.coerce.number().int().min(1).default(60000),
+  // 협상을 마치고 게임에 들어가기 전(캐릭터 선택·만들기·삭제)의 진행 데드라인. 위와 같은 타이머를 이 시간으로
+  // 다시 재며, 만들기 화면에서 오래 고르는 사람이 끊기지 않게 길다. 상태에 들어갈 때와 만들기·삭제에 답할 때
+  // 다시 잰다. 형식이 어긋난 프레임에 답할 때는 다시 재지 않는다.
+  WS_ENTRY_DEADLINE_MS: z.coerce.number().int().min(1).default(1_800_000),
   // 재연결 grace 창(Story 5, G3). command 상태 소켓의 클라 주도 drop 감지 시 바인딩을 즉시 제거하지 않고
   // link-dead로 표시한 뒤 이 시간 안에 같은 캐릭터로 재접속하면 rebind(재연결)한다. 만료되면 disconnect
   // 정리 seam(resolveDisconnect(graceExpired))으로 정식 종료한다. 진행 데드라인·idle과 별개 타이머다.

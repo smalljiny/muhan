@@ -21,17 +21,6 @@ function sentFrame(send: Mock<(data: string) => void>, type: string): string {
   return frame as string
 }
 
-// open→hello→prompt(createField)까지 몰아 phase='creating'(텍스트 입력)에 도달시킨다.
-function driveToCreating(socket: SocketLike): void {
-  act(() => socket.onopen?.(new Event('open')))
-  emit(socket, { type: 'system:hello', protocolVersion: PROTOCOL_VERSION })
-  emit(socket, {
-    type: 'session:prompt',
-    promptId: 'create:name',
-    kind: 'createField',
-  })
-}
-
 describe('App', () => {
   it('renders the logo heading', () => {
     render(<App socketFactory={() => makeFakeSocket()} />)
@@ -135,7 +124,7 @@ describe('App', () => {
     expect(screen.getByText('재접속됨')).toBeInTheDocument()
   })
 
-  it('renders CharacterList and select prompt during phase=selecting', () => {
+  it('renders CharacterSelect during phase=selecting', () => {
     const socket = makeFakeSocket()
     render(<App socketFactory={() => socket} />)
 
@@ -143,8 +132,7 @@ describe('App', () => {
 
     expect(screen.getByLabelText('캐릭터 목록')).toBeInTheDocument()
     expect(screen.getByText('용사')).toBeInTheDocument()
-    // select prompt의 option 라벨 버튼이 렌더된다.
-    expect(screen.getByRole('button', { name: '새 캐릭터 생성' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '새 캐릭터 만들기' })).toBeInTheDocument()
     // 진입 전이라 셸(CommandInput)은 렌더되지 않는다.
     expect(screen.queryByRole('button', { name: '보내기' })).not.toBeInTheDocument()
   })
@@ -156,36 +144,9 @@ describe('App', () => {
     render(<App socketFactory={() => socket} />)
 
     driveToSelecting(socket)
-    await user.click(screen.getByRole('button', { name: '선택' }))
+    await user.click(screen.getByRole('button', { name: /^용사 Lv/ }))
 
     expect(sentFrame(send, 'session:selectCharacter')).toContain('"characterId":"c1"')
-  })
-
-  it('renders a text SessionPrompt during phase=creating', () => {
-    const socket = makeFakeSocket()
-    render(<App socketFactory={() => socket} />)
-
-    driveToCreating(socket)
-
-    expect(screen.getByRole('button', { name: '확인' })).toBeInTheDocument()
-    // 선택 화면이 아니므로 CharacterList는 렌더되지 않는다.
-    expect(screen.queryByLabelText('캐릭터 목록')).not.toBeInTheDocument()
-  })
-
-  it('sends a session:reply frame when the creating prompt is submitted', async () => {
-    const user = userEvent.setup()
-    const send = vi.fn<(data: string) => void>()
-    const socket: SocketLike = { ...makeFakeSocket(), send }
-    render(<App socketFactory={() => socket} />)
-
-    driveToCreating(socket)
-
-    await user.type(screen.getByRole('textbox'), '아무개')
-    await user.click(screen.getByRole('button', { name: '확인' }))
-
-    const frame = sentFrame(send, 'session:reply')
-    expect(frame).toContain('"promptId":"create:name"')
-    expect(frame).toContain('아무개')
   })
 
   it('renders the SessionErrorBanner when the session carries a lastError', () => {

@@ -27,7 +27,7 @@ import {
 } from '../commandLine/composeDraft'
 import type { OpenDraft } from '../commandLine/useComposer'
 import styles from './ComposeBox.module.css'
-import { preventHeldEnter } from './pressOnce'
+import { isComposingKey, preventHeldEnter } from './pressOnce'
 
 export interface ComposeBoxProps {
   draft: OpenDraft
@@ -150,8 +150,8 @@ export function ComposeBox({
   }
 
   function handleTitleKeyDown(event: KeyboardEvent): void {
-    // 한글 조합을 끝내는 Enter는 제목에 남는다. 조합 중인데 isComposing이 거짓인 브라우저는 keyCode 229로 가린다.
-    if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229) return
+    // 한글 조합을 끝내는 Enter는 제목에 남는다.
+    if (event.key !== 'Enter' || isComposingKey(event.nativeEvent)) return
     // 막지 않으면 초점이 옮겨 간 글 칸에 줄바꿈이 들어간다.
     event.preventDefault()
     // 명령을 보낸 Enter를 누른 채 칸이 열려도 제목을 건너뛰지 않는다.

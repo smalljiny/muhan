@@ -14,12 +14,19 @@ export async function loginWithDevCookie(page: Page): Promise<void> {
   expect(response?.ok()).toBe(true)
 }
 
+/** 하나뿐인 캐릭터로 들어간다. 여럿이면 어느 것인지 모르므로 실패한다. */
+export async function selectOnlyCharacter(page: Page): Promise<void> {
+  const enterButton = page
+    .getByRole('list', { name: '캐릭터 목록' })
+    .getByRole('button', { name: / Lv\.\d/ })
+  await expect(enterButton).toBeVisible({ timeout: HANDSHAKE_TIMEOUT })
+  await enterButton.click()
+}
+
 /** 앱을 로드해 시드 캐릭터를 선택하고 연결 상태가 ready가 될 때까지 기다린다. */
 export async function enterAsSeedCharacter(page: Page): Promise<void> {
   await page.goto('/')
-  const selectButton = page.getByRole('button', { name: '선택' })
-  await expect(selectButton).toBeVisible({ timeout: HANDSHAKE_TIMEOUT })
-  await selectButton.click()
+  await selectOnlyCharacter(page)
   await expect(page.locator('[aria-label="연결 상태"]')).toHaveAttribute('data-status', 'ready', {
     timeout: HANDSHAKE_TIMEOUT,
   })

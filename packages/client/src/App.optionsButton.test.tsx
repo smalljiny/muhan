@@ -80,7 +80,7 @@ describe('App 설정 버튼의 자리', () => {
     expect(findButtons()).toEqual([])
 
     driveToSelecting(socket)
-    expect(screen.getByRole('button', { name: '선택' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^용사 Lv/ })).toBeInTheDocument()
     expect(findButtons()).toEqual([])
 
     emit(socket, { type: 'session:entered', characterId: 'c1' })

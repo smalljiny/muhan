@@ -37,9 +37,9 @@ const SUCCESS_TYPES = SERVER_EVENT_TYPES.filter(
 )
 
 describe('성공 이벤트', () => {
-  it('대상 이벤트에 방 이동·버리기 성공·진입 대화가 들어 있다', () => {
+  it('대상 이벤트에 방 이동·버리기 성공·이름 거부가 들어 있다', () => {
     expect(SUCCESS_TYPES).toEqual(
-      expect.arrayContaining(['world:room', 'item:dropped', 'session:prompt']),
+      expect.arrayContaining(['world:room', 'item:dropped', 'session:nameRejected']),
     )
   })
 
@@ -154,32 +154,32 @@ describe('세션에 새로 들어감', () => {
   })
 
   // 연결을 끊었다 다시 이어 캐릭터를 고르는 화면까지 간다.
-  function reconnectToPrompt(h: Harness): void {
+  function reconnectToSelect(h: Harness): void {
     h.client.reconnect()
     expect(h.created).toHaveLength(2)
     h.last().fireOpen()
     h.last().emit({ type: 'system:hello', protocolVersion: PROTOCOL_VERSION })
-    h.last().emit({ type: 'session:prompt', promptId: 'select', kind: 'selectCharacter' })
+    h.last().emit({ type: 'session:characterList', characters: [] })
     expect(h.client.getSnapshot().session.phase).toBe('selecting')
   }
 
-  it.each(ENTRY_TYPES)('다시 연결하면 알림은 session:prompt로 남고 %s로 지워진다', (type) => {
+  it.each(ENTRY_TYPES)('다시 연결하면 알림은 선택 화면에 남고 %s로 지워진다', (type) => {
     const h = heldHarness()
-    reconnectToPrompt(h)
+    reconnectToSelect(h)
     expect(lastError(h)?.message).toBe(NOTICE)
     h.last().emit(SERVER_EVENT_SAMPLES[type])
     expect(lastError(h)).toBeNull()
   })
 
-  it('다시 연결하면 보통의 오류는 session:prompt로 지워진다', () => {
+  it('다시 연결하면 보통의 오류는 선택 화면이 열릴 때 지워진다', () => {
     const h = rejectedHarness()
-    reconnectToPrompt(h)
+    reconnectToSelect(h)
     expect(lastError(h)).toBeNull()
   })
 
   it('다시 연결한 뒤 캐릭터를 고르는 동안에도 알림을 닫을 수 있다', () => {
     const h = heldHarness()
-    reconnectToPrompt(h)
+    reconnectToSelect(h)
     expect(lastError(h)?.message).toBe(NOTICE)
     h.client.dismissError()
     expect(lastError(h)).toBeNull()

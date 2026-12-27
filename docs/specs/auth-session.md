@@ -1,10 +1,10 @@
 # 인증·세션 계층 (E3-2)
 
-> E3-1 전송 위에 "누가 접속했나"를 얹는다 — WS upgrade 전 `preValidation` 인증 게이트(Firebase 세션 쿠키 + Origin allowlist), 원작 `io->fn` 함수 포인터 상태머신을 대체하는 3층 세션 FSM(`characterSelect → create → command`), 서버 주도 prompt/response 다단 대화, `SessionAuthPort` DIP 확장 지점(seam, 인메모리 어댑터), 연결 진행 데드라인. 실 firebase-admin 어댑터·Mongo 영구화는 E5, 라이브 월드 인스턴스화는 E4, 세션 레지스트리·재연결은 E3-3 경계다.
+> E3-1 전송 위에 "누가 접속했나"를 얹는다 — WS upgrade 전 `preValidation` 인증 게이트(Firebase 세션 쿠키 + Origin allowlist), 원작 `io->fn` 함수 포인터 상태머신을 대체하는 세션 FSM(`characterSelect → command`), 캐릭터를 한 번에 만들고 지우는 명령, `SessionAuthPort` DIP 확장 지점(seam, 인메모리 어댑터), 연결 진행 데드라인. 실 firebase-admin 어댑터·Mongo 영구화는 E5, 라이브 월드 인스턴스화는 E4, 세션 레지스트리·재연결은 E3-3 경계다.
 
 ## 개요
 
-무한 포팅의 세션 계층이다. [`transport-protocol.md`](transport-protocol.md)(E3-1)가 확립한 transport-only WS(핸드셰이크·라우터·하트비트) 위에, ADR([`architecture.md`](architecture.md) D6 세션/인증)이 규정한 **Firebase Auth 위임 + 세션 쿠키 검증**을 구체화한다. 원작 무한의 이름+평문 비밀번호·identd는 **구현 방식**으로 분류해 폐기하고(게임 분석 A12), `io->fn` **함수 포인터 상태머신**은 상태 enum + 핸들러 맵으로 재설계하되, **접속 라이프사이클 의미**(상태 전이 순서·캐릭터 선택→생성→입장 흐름)는 **콘텐츠**로 충실 재현한다.
+무한 포팅의 세션 계층이다. [`transport-protocol.md`](transport-protocol.md)(E3-1)가 확립한 transport-only WS(핸드셰이크·라우터·하트비트) 위에, ADR([`architecture.md`](architecture.md) D6 세션/인증)이 규정한 **Firebase Auth 위임 + 세션 쿠키 검증**을 구체화한다. 원작 무한의 이름+평문 비밀번호·identd는 **구현 방식**으로 분류해 폐기하고(게임 분석 A12), `io->fn` **함수 포인터 상태머신**은 상태 enum + 핸들러 맵으로 재설계하되, **접속 라이프사이클 의미**(캐릭터 선택·생성 뒤 입장하는 순서)는 **콘텐츠**로 재현한다. 원작이 만들 때 하나씩 묻던 대화는 재현하지 않고 한 명령으로 받는다.
 
 계층 경계는 세 가지다.
 
@@ -92,7 +92,6 @@
 | `cookieName`(선택 속성) | 검증할 세션 쿠키의 이름. 없으면 개발용 이름 `__session`이다 |
 | `validateSessionCookie(cookie)` | `AccountIdentity \| null` — 유효 쿠키면 신원, 무효이거나 정지된 계정이면 null. 검증 백엔드나 저장소의 장애는 null이 아니라 reject다 |
 | `listCharacters(accountId)` | `CharacterSummary[]` — 계정 캐릭터 요약(얕은 복사본) |
-| `isCharacterNameTaken(name)` | `boolean` — 영문 대소문자를 접어 같은 이름이 이미 있는지. 미리 알리는 용도이고 최종 판정은 `createCharacter`가 한다 |
 | `createCharacter(accountId, dto)` | `CharacterSummary` — 생성 후 요약 반환. 계정의 살아 있는 캐릭터가 다섯 이상이면 `CharacterLimitError`, 이미 있는 이름이면 `CharacterNameTakenError` throw. 상한을 먼저 본다([`account-character.md`](account-character.md) 「캐릭터 수 상한」·「쓸 수 없는 이름」) |
 | `assertOwnership(accountId, characterId)` | `void` — 미소유 시 `OwnershipError` throw |
 
@@ -106,23 +105,35 @@
 
 `SEED_VALID_COOKIE`·`SEED_ACCOUNT_ID`·`SEED_CHARACTER_ID` 상수와 `createSeededAuthAdapter()` 팩토리는 프로덕션 어댑터 모듈이 아니라 `.testutil.ts`에 격리한다 — `tsconfig.build.json`이 `*.testutil.ts`를 프로덕션 빌드(`dist/`)에서 제외하므로 알려진 유효 쿠키가 배포 산출물에 실리지 않는다(잠재 인증 우회 표면 제거). 실 소켓·FSM 테스트가 결정적 유효 쿠키를 이 팩토리로 확보한다.
 
-### 세션 FSM (`packages/server/src/ws/fsm/sessionFsm.ts`·`sessionModel.ts`·`sessionDeciders.ts`)
+### 세션 FSM (`packages/server/src/ws/fsm/`)
 
-`ConnectionState` enum(`characterSelect`/`create`/`command`) + `Record<ConnectionState, StateHandler>` 핸들러 맵이 `io->fn`을 대체한다. 파일 경계는 상태 모델(`ConnectionState`·상수·progress·context 타입) `sessionModel.ts`, 1층 decider와 생성 스키마 `sessionDeciders.ts`, 2·3층 `sessionFsm.ts`다. 의존은 `sessionModel` ← `sessionDeciders` ← `sessionFsm` 한 방향이고, 외부 import 경로는 `sessionFsm.ts`의 재내보내기로 유지한다. 가져가는 곳이 없는 결정 타입 4개는 다시 내보내지 않는다. 3층 구조:
+`ConnectionState` enum(`characterSelect`/`command`) + `Record<ConnectionState, StateHandler>` 핸들러 맵이 `io->fn`을 대체한다.
 
-- **1층 순수 decider** (`sessionDeciders.ts`) — `decideCharacterSelectInput(frame)`·`decideCreateInput(progress, frame)`. 포트·emit·소켓 없이 (상태 기준) 프레임→결정만 계산한다. `clientCommandSchema.safeParse` + variant narrow로만 판별하고 필드를 hand-parse하지 않는다(우회 표면 재도입 금지). plain-data로 단위 테스트한다.
-- **2층 StateHandler** (`sessionFsm.ts`) — `onEnter`(prompt 발생)·`handleInput`(포트 호출 후 다음 상태 반환)·선택 `onExit`. 이벤트는 주입 `emit` 콜백으로만 내보낸다(소켓 직접 접근 금지).
-- **3층 연결** (`sessionFsm.ts`) — `enterState`(ctx.state 대입 + onEnter 실행, 유일한 상태 변이 지점)·`applyTransition`·`enterInitialState`·`handleSessionFrame`. 셸(`gameFrame.ts`)이 `emit = (e) => safeSend(socket, e)`를 주입해 호출한다.
+| 파일 | 담는 것 |
+|---|---|
+| `sessionModel.ts` | `ConnectionState`, `SessionContext`, `FsmContext`, `StateHandler`. 다른 FSM 모듈을 import하지 않는다 |
+| `sessionDeciders.ts` | 순수 decider `decideCharacterSelectInput(frame)`. 포트, emit, 소켓 없이 프레임을 결정으로 바꾼다. `clientCommandSchema.safeParse`로만 판별하고 필드를 손으로 읽지 않는다 |
+| `characterRequests.ts` | 만들기와 삭제 명령의 처리 `handleCharacterRequest`. 그 명령이 아니면 손대지 않고 `undefined`를 돌려준다 |
+| `worldEntry.ts` | 캐릭터를 읽고 월드에 들어가는 `hydrateAndEnter`. 선택과 만들기가 함께 쓴다 |
+| `sessionFsm.ts` | 상태 핸들러(`onEnter`, `handleInput`)와 연결(`enterState`, `applyTransition`, `enterInitialState`, `handleSessionFrame`). `ctx.state`는 `enterState`에서만 바뀐다 |
 
-`SessionContext`는 `account`(게이트 확정 신원)·`sessionAuth`·`emit`·`rearmDeadline`·`clearDeadline`을 담는다(데드라인 콜백은 required — 주입 누락 시 컴파일에서 걸려 silent DoS 방지). create 대화 서브상태(`createProgress`)와 선택 화면에 들어간 뒤 보낼 오류(`pendingSelectError`)는 소켓 수명 동안 유지되는 `FsmContext`에 둔다.
+이벤트는 주입한 `emit`으로만 내보낸다. 셸(`gameFrame.ts`)이 `emit = (e) => safeSend(socket, e)`를 넣는다. `SessionContext`는 `account`(게이트가 확정한 신원), `sessionAuth`, `emit`, `rearmDeadline`, `clearDeadline`, `enterWorld`, `isClosed`와 선택 항목 `liveWorld`를 담는다. 데드라인 콜백은 필수라 빠뜨리면 컴파일에서 걸린다.
 
-**prompt 규약**: `SELECT_CHARACTER_PROMPT_ID = 'session:select-character'`, create 서브상태별 고정 `CREATE_PROMPT_IDS`(`name`/`class`/`race`/`confirm`). step만 저장하고 promptId는 step에서 파생한다(derivable-state 중복 저장 금지). `CREATE_SENTINEL = 'create'`(선택 화면에서 신규 생성 신호), `CREATE_CONFIRM_VALUE = 'yes'`(확인 승인값).
+**이름의 규칙**: `shared`의 `checkCharacterName`(`protocol/characterName.ts`)이 까닭과 함께 판정한다. 서버와 화면이 같은 함수를 쓴다. 위에서부터 처음 맞는 것으로 거부한다.
 
-**입력 검증**: 이름은 `z.string().refine(이름 금지 문자 없음).refine(이어진 결합 문자 셋 이하).trim().refine(공백 없음).min(1).max(40)`(원작 creature name 80바이트 EUC-KR ≈ 40 한글자 기준 방어적 상한)이다. 이름 금지 문자(`containsForbiddenNameChars` — 제어·양방향 서식·줄·문단 구분자, ZWNJ·ZWJ·변이 선택자를 포함한 보이지 않는 문자, 점자 빈칸, 행간 주석·물체 자리처럼 거의 보이지 않는 문자, 짝 없는 서로게이트)가 든 이름은 정규화하지 않고 trim **전에** 거부한다(#296·#304·#392, [`protocol-events.md`](protocol-events.md) 이름 금지 문자 규칙). 결합 문자가 넷 이상 이어진 이름도 줄이지 않고 `session_state`로 거부한다(#304). 상한과 세는 방법은 글과 같고, `cleanGivenNameText`의 결과가 입력과 다르면 거부한다([`protocol-events.md`](protocol-events.md) 이어진 결합 문자). 앞뒤 공백은 지우고 받지만, 지운 뒤에도 공백(정규식 `\s` — 일반 공백, 전각 공백 `U+3000`, `U+00A0` 등)이 남은 이름은 `session_state`로 거부하고 이름 단계에 머문다(#459). 확인 단계도 같은 스키마로 다시 본다. 공백과 결합 문자 규칙은 새 이름에만 걸리므로 이미 있는 이름에는 공백이나 넷 이상 이어진 결합 문자가 남아 있을 수 있다. 그 캐릭터는 그대로 접속하고 말한다. class·race는 `z.coerce.number().int()`, 확인 단계에서 누적 dto를 최종 재검증한다.
+| 까닭 | 조건 |
+|---|---|
+| `forbidden_char` | 이름 금지 문자가 있다(제어·양방향 서식·보이지 않는 문자 등. [`protocol-events.md`](protocol-events.md) 이름 금지 문자 규칙). 앞뒤 공백을 지우기 전에 본다 |
+| `stacked_marks` | 결합 문자가 넷 이상 이어졌다. 상한과 세는 방법은 글과 같다([`protocol-events.md`](protocol-events.md) 이어진 결합 문자) |
+| `space` | 앞뒤 공백을 지운 뒤에도 공백(정규식 `\s`)이 있다 (#459) |
+| `empty` | 앞뒤 공백을 지우니 비었다 |
+| `too_long` | 40자를 넘는다. 코드 포인트로 센다 |
+
+거부할 뿐 이름을 고쳐 받지 않는다. 앞뒤 공백만 지운다. 공백과 결합 문자의 규칙은 새 이름에만 걸리므로 이미 있는 이름에는 남아 있을 수 있다. 그 캐릭터는 그대로 접속하고 말한다.
 
 ### 연결 진행 데드라인 (`packages/server/src/ws/deadline.ts`)
 
-`createDeadline(socket, opts)`가 per-connection 논리 진행 데드라인을 만든다 — 단발 `setTimeout` 모델로, `deadlineMs` 안에 진행(상태 전이·create 서브상태 전진)이 없으면 소켓을 graceful `close`한다(하트비트의 `terminate`와 달리 정상 종료 프레임). `{ rearm, clear }` 핸들을 반환한다: `rearm`은 기존 타이머를 clear한 뒤 새 타이머를 설정(첫 설정·재설정 동일 동작), `clear`는 idempotent 해제다. 타이머는 주입 가능(`setTimeoutFn`/`clearTimeoutFn`)이라 fake clock으로 결정적 단위 테스트가 된다. 하트비트(물리 생존, `setInterval`·`terminate`)와 **별도 슬롯**이다.
+`createDeadline(socket, opts)`가 per-connection 논리 진행 데드라인을 만든다 — 단발 `setTimeout` 모델로, `deadlineMs` 안에 진행(상태 전이, 만들기와 삭제의 응답)이 없으면 소켓을 graceful `close`한다(하트비트의 `terminate`와 달리 정상 종료 프레임). `{ rearm, clear }` 핸들을 반환한다: `rearm`은 기존 타이머를 clear한 뒤 새 타이머를 설정(첫 설정·재설정 동일 동작)하며 기다릴 시간을 인자로 받을 수 있고, `clear`는 idempotent 해제다. 타이머는 주입 가능(`setTimeoutFn`/`clearTimeoutFn`)이라 fake clock으로 결정적 단위 테스트가 된다. 하트비트(물리 생존, `setInterval`·`terminate`)와 **별도 슬롯**이다.
 
 ### ConnectionContext 확장 (`packages/server/src/ws/connection.ts`)
 
@@ -130,10 +141,11 @@ E3-1 컨텍스트에 `account: AccountIdentity | null`(게이트 확정 신원)�
 
 ### Env config (`packages/server/src/config/env.ts`)
 
-`EnvSchema`에 세션 계층 2필드를 더한다.
+`EnvSchema`에 세션 계층 3필드를 둔다.
 
 - `WS_ALLOWED_ORIGINS` — **default 없이 fail-fast**(미설정 부팅 거부, CSWSH 방어 정책을 명시 설정으로 강제). 콤마 구분 문자열을 trim·빈 항목 제거로 origin 배열로 transform하고 `.refine`으로 최소 1개를 보장한다.
-- `WS_SESSION_DEADLINE_MS`(기본 60000, `.int().min(1)`) — 진행 데드라인 시간. 0이면 진입 즉시 reap되어 무의미하므로 최소 1을 강제한다.
+- `WS_SESSION_DEADLINE_MS`(기본 60000, `.int().min(1)`) — 버전 협상을 마칠 때까지의 진행 제한. 0이면 열자마자 닫혀 무의미하므로 최소 1을 강제한다.
+- `WS_ENTRY_DEADLINE_MS`(기본 1800000, `.int().min(1)`) — 협상을 마치고 게임에 들어가기 전(선택, 만들기, 삭제)의 진행 제한.
 
 ## 동작
 
@@ -143,21 +155,33 @@ E3-1 컨텍스트에 `account: AccountIdentity | null`(게이트 확정 신원)�
 
 ### 세션 FSM 흐름
 
-E3-1 버전 협상(`system:ready`) 완료(`accept`) 시 셸이 `enterInitialState`를 호출해 `characterSelect`로 진입시킨다 — 같은 message-handler 턴에 `session:characterList` + 선택 prompt를 동기로 발생시킨다. 이후 pass 프레임은 셸이 세션 상태로 갈라 위임한다: `command` 상태면 E3-1 라우터(`dispatch`), 그 이전(characterSelect·create)이면 `handleSessionFrame`(FSM).
+버전 협상(`system:ready`)이 끝나면 셸이 `enterInitialState`를 불러 `characterSelect`로 들어가고 `session:characterList`를 보낸다. 그 뒤의 프레임은 `command` 상태면 라우터(`dispatch`)로, 아니면 `handleSessionFrame`으로 간다.
 
-- **characterSelect** — `session:selectCharacter{characterId}`를 받으면 `assertOwnership`으로 소유권을 검증(통과 시 `session:entered` 발생 + `command` 전이, `OwnershipError`면 `unauthorized` error + 상태 유지). 선택 prompt에 `CREATE_SENTINEL`로 답하면 `create`로 전이한다. 캐릭터 자리가 없으면 `rule_rejected` error + 상태 유지다.
-- **create** — 이름→성별→직업→능력치→무기→성향→종족→확인 다단 대화. 고르는 단계의 prompt는 선택지를 싣는다. 각 단계에서 `session:reply{promptId, value}`의 `promptId`가 현재 step의 고정 promptId와 일치해야 하고(미일치·stale reply 거부), `value`를 Zod로 검증·누적한다. 확인 통과 시 `createCharacter`로 생성하고 `session:entered` 발생 후 `command` 전이. 이때 캐릭터 자리가 없으면 `characterSelect`로 돌아가 목록과 선택 prompt 뒤에 `rule_rejected` error를 보낸다. 무효 값·미일치는 `session_state` error + 현재 단계 유지(재응답 가능).
-- **command** — E3-1 라우터로 위임하는 종단 상태(FSM 스텁 핸들러는 완전성용).
+`characterSelect`가 받는 명령은 셋이다. 결과의 자세한 규칙은 [`account-character.md`](account-character.md)가 담당한다.
 
-`ctx.state` 변이는 `enterState` 단일 지점에서만 일어난다. create 이탈 시 `onExit`이 `createProgress`를 정리한다(create 밖에선 null 불변식).
+| 명령 | 처리 |
+|---|---|
+| `session:selectCharacter` | `assertOwnership`으로 소유를 확인한다. 맞으면 `session:entered`(재연결이면 `session:resumed`)를 보내고 `command`로 간다. 아니면 `error{unauthorized}`다 |
+| `session:createCharacter` | 이름을 판정하고 `createCharacter`를 부른다. 만들면 `hydrateAndEnter`로 들어간다. 이름이 안 되면 `session:nameRejected`, 자리가 없으면 `error{rule_rejected}`와 목록이다 |
+| `session:deleteCharacter` | 확인하는 글과 소유를 보고 지운 뒤 목록을 보낸다 |
 
-### prompt/response 상관
-
-서버가 `session:prompt{promptId, kind, options?}`를 push → 클라가 `session:reply{promptId, value}`로 상관 응답 → 핸들러가 `promptId` 일치를 확인하고 서브상태를 진행한다. create 진행 필드는 서버가 기준인 값(`createProgress`)이며 클라 reply로 왕복시키지 않는다.
+- 거부하면 상태를 유지한다. 만들기와 삭제의 답에는 요청의 `id`를 `correlationId`로 돌려준다. 선택의 답에는 싣지 않는다.
+- 만들기와 삭제의 형식이 스키마에 어긋나면 `error{bad_payload}`다. 그 밖에 이 상태에서 받지 않는 프레임은 `error{session_state}`다.
+- 기다리는 사이 소켓이 닫혔으면 아무것도 보내지 않고 들어가지 않으며 타이머도 다시 걸지 않는다.
+- 만들기 화면이 열렸는지는 서버가 모른다. 덜 고른 내용은 서버에 없다.
+- `command`는 라우터가 처리하는 종단 상태다. 이 상태에서 온 만들기와 삭제 명령은 라우터가 거부한다.
 
 ### 데드라인 수명주기
 
-소켓 open 즉시 `deadline.rearm()`으로 최초 설정한다 — pre-handshake 창(open → `system:ready`)까지 묶어, 인증 게이트를 통과했으나 핸드셰이크를 완료하지 않는 미진행 연결이 영구 잔존(auto-pong이 하트비트 reap을 무력화)하는 것을 막는다. 상태 전이·create 서브상태 전진마다 `enterState`/`advanceCreate`가 재설정하고, `command`(월드 진입) 도달 시 `enterState`가 해제한다(이후 유휴는 하트비트 관할). `close` 시 `cleanupConnection`이 한 번 더 clear한다.
+타이머는 하나이고 단계마다 시간이 다르다.
+
+| 때 | 동작 |
+|---|---|
+| 소켓이 열림 | `WS_SESSION_DEADLINE_MS`로 건다. 인증은 됐지만 협상하지 않는 연결이 남지 않게 한다(auto-pong이 하트비트의 종료를 막는다) |
+| 선택 상태에 들어가 첫 목록을 보낸 뒤 | `WS_ENTRY_DEADLINE_MS`로 다시 건다. 첫 목록을 읽지 못하면 다시 걸지 않아 앞의 짧은 제한에 닫힌다 |
+| 만들기나 삭제에 답함(거부도 같다) | `WS_ENTRY_DEADLINE_MS`로 다시 건다. 형식이 어긋난 프레임에 답할 때는 다시 걸지 않는다 |
+| 월드에 들어감 | 해제한다. 그 뒤의 유휴는 하트비트와 무입력 제한이 맡는다 |
+| 소켓이 닫힘 | `cleanupConnection`이 한 번 더 해제한다 |
 
 ### 메시지 핸들러 방어선
 
@@ -166,7 +190,7 @@ message 핸들러는 JSON 파싱 실패를 `bad_payload`로 우선 응답하고,
 ### 보안 자세
 
 - **인가**: `assertOwnership` collapse로 캐릭터 존재/소유 비공개, FSM은 generic `unauthorized` 메시지만 발생시킨다.
-- **입력 검증**: 프로토콜 스키마는 `strictObject` 판별 유니온(passthrough 없음), decider가 모든 값을 Zod 재검증. 자유 입력 문자열에 다층 길이 상한(`value` max 256, 이름 max 40).
+- **입력 검증**: 프로토콜 스키마는 `strictObject` 판별 유니온(passthrough 없음), decider가 모든 값을 Zod 재검증. 자유 입력 문자열에 다층 길이 상한(만들기의 `name`과 삭제의 `confirm`은 256자, 이름의 규칙은 40자).
 - **prototype pollution**: 쿠키 파서 예약 키 차단 + `Object.hasOwn` 가드.
 - **정보 미노출**: 에러 경로가 내부 상세를 노출하지 않음. 처리하지 못한 HTTP 오류는 앱의 오류 처리기가 고정 문구로 바꾼다. 시드 자격증명은 프로덕션 빌드 제외.
 - **프레임 상한**: E3-1 `maxPayload`(64KB)가 인바운드 프레임 크기를 서버측 강제.
@@ -174,7 +198,7 @@ message 핸들러는 JSON 파싱 실패를 `bad_payload`로 우선 응답하고,
 
 ### 테스트 전략
 
-E3-1 `wsTestClient.testutil.ts`(실서버 포트 0 + 실 `ws` + `injectWS`)를 재사용하고 쿠키/Origin 헤더 주입 + 시드 어댑터 연결 헬퍼를 더한다. 검증: 게이트(유효 쿠키 통과·무효 401·Origin 403), FSM 전이(select→command, create 다단→command), prompt/response 상관(일치/미일치), 진행 데드라인 close(80ms fake). decider·핸들러는 순수 함수 단위 테스트, 인메모리 시드 어댑터로 Firebase 없이 결정적 실행. 커버리지 80%+ 게이트(연결 엔트리 제외).
+E3-1 `wsTestClient.testutil.ts`(실서버 포트 0 + 실 `ws` + `injectWS`)를 재사용하고 쿠키/Origin 헤더 주입 + 시드 어댑터 연결 헬퍼를 더한다. 검증: 게이트(유효 쿠키 통과·무효 401·Origin 403), FSM 전이(선택과 만들기 → `command`), 만들기와 삭제의 거부, 기다리는 사이 닫힌 연결, 단계마다 다른 진행 제한. decider·핸들러는 순수 함수 단위 테스트, 인메모리 시드 어댑터로 Firebase 없이 결정적 실행. 커버리지 80%+ 게이트(연결 엔트리 제외).
 
 ## 제약사항
 
@@ -184,9 +208,10 @@ E3-1 `wsTestClient.testutil.ts`(실서버 포트 0 + 실 `ws` + `injectWS`)를 �
 - **실제 구글 로그인은 자동으로 검증하지 않는다** — 테스트는 Firebase를 가짜로 바꾼다.
 - **라이브 캐릭터 월드 인스턴스화(`WorldEntryPort`)는 E4(#34)** — 포트는 신원·소유권·요약까지만.
 - **세션 레지스트리·중복 로그인 방어·재연결·상태 복원은 E3-3(#47)**.
-- **실제 캐릭터 생성 규칙(스탯 롤·클래스/종족 코드 테이블 검증)은 E6/후속** — `create`는 최소 필드 다단만. 직업과 종족은 1~8만 받는다. 직업 9 이상은 무적·초인·운영자·관리자라 만들 때 고를 수 없다(원작 `create_ply`와 같다).
+- **만들 때 고를 수 있는 직업과 종족은 1~8뿐이다** — 직업 9 이상은 무적·초인·운영자·관리자다(원작 `create_ply`와 같다). 범위는 명령 스키마가 막는다.
+- **선택 화면에 오래 머무는 연결은 막지 않는다** — 만들기나 삭제에 답할 때마다 30분을 다시 재므로, 가끔 명령을 보내면 연결을 계속 유지할 수 있다. 연결 수는 정원 게이트가 제한한다.
 - **정원 게이트(동시 접속 상한)·per-connection rate limiting·아웃바운드 send backpressure는 하드닝 토픽(#54)** — 미진행 유휴 연결은 진행 데드라인이 방어하나, 인증 쿠키 1개로 무제한 연결·응답 큐 무제한 증가 같은 자원 고갈 방어는 이 토픽 밖 seam이다. 정원 게이트는 그 뒤 `gameAuthPreValidation.ts`의 세 번째 층으로 붙었다([`ws-resource-guard.md`](ws-resource-guard.md)).
-- **`WS_SESSION_DEADLINE_MS` 단발 타이머 모델** — #50(SchedulerClock 공유 모듈)·#51(heartbeat 소유권) 타이머 계층 정리와 일치하도록 타이머 주입 seam을 둔다.
+- **진행 제한은 단발 타이머 모델** — #50(SchedulerClock 공유 모듈)·#51(heartbeat 소유권) 타이머 계층 정리와 일치하도록 타이머 주입 seam을 둔다.
 - **HTTP 오류 처리기가 가리지 못하는 오류** — 응답을 보내는 훅(`onSend`·`preSerialization`)이 처음 던진 오류는 앱의 처리기가 고정 본문으로 가린다. 그 500 응답을 보내는 중에 훅이 다시 던지면 Fastify 기본 처리기로 넘어가 훅 오류의 문구가 응답에 실린다. 지금 서버에는 그런 훅이 없다. 상태 400~499를 단 외부 라이브러리 오류를 라우트가 그대로 던져도 문구가 나가므로, 그런 라우트는 오류를 직접 처리해야 한다.
 
 ## Decisions

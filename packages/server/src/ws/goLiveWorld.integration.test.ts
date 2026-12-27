@@ -148,7 +148,6 @@ async function enter(app: FastifyInstance, cookie: string, characterId: string):
   await reader.next() // system:hello
   ws.send(JSON.stringify({ type: 'system:ready', protocolVersion: PROTOCOL_VERSION }))
   await reader.next() // session:characterList
-  await reader.next() // session:prompt(selectCharacter)
   ws.send(JSON.stringify({ type: 'session:selectCharacter', characterId }))
   await reader.next() // session:entered
   await reader.next() // world:room

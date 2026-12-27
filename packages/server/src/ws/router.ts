@@ -109,7 +109,7 @@ import type {
 import { createQuitHandler } from './handlers/quit.js'
 import { createSaveHandler } from './handlers/save.js'
 import type { QuitHandlerDeps, SaveHandlerDeps } from './accountCommandDeps.js'
-import { readStringField } from './frame.js'
+import { readEchoableId, readStringField } from './frame.js'
 import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from './serverEvent.js'
 import type { ActorContext } from './actorContext.js'
 import type { CommandHandler, HandlerRegistry } from './commandHandler.js'
@@ -519,15 +519,6 @@ export function normalizeHandlerEvents(
 ): readonly ServerEvent[] {
   if (result === undefined) return []
   return isEventArray(result) ? result : [result]
-}
-
-/**
- * 응답에 되돌려 실을 상관 키를 꺼낸다. 상한을 넘으면 없는 것으로 본다 — 잘라 실으면 보낸 쪽의 어떤 요청과도
- * 맞지 않는 키가 된다. 빈 문자열은 유효한 키다.
- */
-function readEchoableId(parsed: unknown): string | undefined {
-  const id = readStringField(parsed, 'id')
-  return id !== undefined && id.length <= CORRELATION_ID_MAX ? id : undefined
 }
 
 /** 미등록 type의 거부 문구 — 상한 안의 이름만 싣고, 넘으면 이름을 뺀다. */

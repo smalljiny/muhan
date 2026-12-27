@@ -161,5 +161,9 @@
  * 89 — family-war: 명령 family:war, chat:notice의 kind warDeclared·warCancelled·warAccepted·warLost, info:result
  * {action:'who'}의 선택 키 war. 판별 union variant와 strict 새 키 추가로 구버전이 거부한다. 병합 직전 develop 값(88) +
  * 1이며, 앞서면 develop + 1로 다시 매긴다.
+ *
+ * 90 — character-create-screen: 명령 session:createCharacter·session:deleteCharacter, 이벤트 session:nameRejected를
+ * 더하고, 단계마다 묻던 대화의 이벤트 session:prompt와 명령 session:reply를 없앤다. 판별 union variant의 추가와
+ * 제거로 구버전과 서로의 프레임을 거부한다. 병합 직전 develop 값(89) + 1이며, 앞서면 develop + 1로 다시 매긴다.
  */
-export const PROTOCOL_VERSION = 89
+export const PROTOCOL_VERSION = 90

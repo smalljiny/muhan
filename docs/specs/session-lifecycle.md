@@ -4,7 +4,7 @@
 
 ## 개요
 
-E3-1([`transport-protocol.md`](./transport-protocol.md))은 transport-only WS(핸드셰이크·라우터·하트비트)를, E3-2([`auth-session.md`](./auth-session.md))는 인증 게이트 + 3층 세션 FSM(`characterSelect → create → command`)을 확립한다. 두 계층은 **단일 소켓의 수명**만 다룬다 — 소켓이 끊기면 곧 끝이고, 같은 캐릭터의 이전/다음 연결을 잇는 개념이 없다.
+E3-1([`transport-protocol.md`](./transport-protocol.md))은 transport-only WS(핸드셰이크·라우터·하트비트)를, E3-2([`auth-session.md`](./auth-session.md))는 인증 게이트 + 세션 FSM(`characterSelect → command`)을 확립한다. 두 계층은 **단일 소켓의 수명**만 다룬다 — 소켓이 끊기면 곧 끝이고, 같은 캐릭터의 이전/다음 연결을 잇는 개념이 없다.
 
 이 계층은 **연결과 캐릭터의 관계**를 도입한다:
 

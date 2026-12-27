@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { freeTextPayloadSchema } from './payloads.js'
-import { characterSummarySchema, promptKindSchema, promptOptionSchema } from './session.js'
+import { characterSummarySchema } from './session.js'
 
 /**
  * 핸드셰이크·리로드·진단 echo·오류·세션 흐름 이벤트와 오류 코드. events.ts가 상한에 가까워 doorEvents.ts 선례대로
@@ -62,18 +62,29 @@ export const errorEventSchema = z.strictObject({
   correlationId: z.string().optional(),
 })
 
-// 세션 prompt 제시 — promptId로 질문을 식별하고, kind로 단계를, options로 선택지를 싣는다.
-export const sessionPromptEventSchema = z.strictObject({
-  type: z.literal('session:prompt'),
-  promptId: z.string().min(1),
-  kind: promptKindSchema,
-  options: z.array(promptOptionSchema).optional(),
-})
-
 // 캐릭터 목록 통지 — 선택 화면이 실을 와이어 전용 요약 배열.
 export const sessionCharacterListEventSchema = z.strictObject({
   type: z.literal('session:characterList'),
   characters: z.array(characterSummarySchema),
+})
+
+// 이름을 쓸 수 없는 까닭의 단일 출처. taken만 저장소를 봐야 알고 나머지는 checkCharacterName이 판정한다.
+const nameRejectReasonSchema = z.enum([
+  'empty',
+  'too_long',
+  'forbidden_char',
+  'space',
+  'stacked_marks',
+  'taken',
+])
+
+export type NameRejectReason = z.infer<typeof nameRejectReasonSchema>
+
+// 이름 거부 — 만들기 명령의 이름만 고치면 된다. correlationId는 그 명령과의 상관 키.
+export const sessionNameRejectedEventSchema = z.strictObject({
+  type: z.literal('session:nameRejected'),
+  reason: nameRejectReasonSchema,
+  correlationId: z.string().optional(),
 })
 
 // 세션 입장 확정 — characterId가 지목한 캐릭터로 월드에 진입했음을 통지한다.

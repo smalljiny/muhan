@@ -148,7 +148,6 @@ describe('게임 소켓이 설정을 읽는 시점', () => {
     await reader.next() // system:hello
     ws.send(JSON.stringify({ type: 'system:ready', protocolVersion: PROTOCOL_VERSION }))
     await reader.next() // session:characterList
-    await reader.next() // session:prompt
 
     changeEnv({ WS_IDLE_TIMEOUT_MS: '40' })
     ws.send(JSON.stringify({ type: 'session:selectCharacter', characterId: SEED_CHARACTER_ID }))

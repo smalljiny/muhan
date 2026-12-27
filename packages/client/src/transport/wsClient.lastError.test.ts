@@ -37,11 +37,10 @@ describe('WsClient lastError lifetime', () => {
     attacks: [],
   }
 
-  // 해제 이벤트 7종 — 전부 serverEventSchema를 통과해야 한다(통과하지 않으면 receive-validation으로
+  // 해제 이벤트 6종 — 전부 serverEventSchema를 통과해야 한다(통과하지 않으면 receive-validation으로
   // 빠져 해제가 아닌 이유로 실패한다). 아래 'payload fixtures' 케이스가 이를 단정한다.
   const CLEARING_EVENTS: readonly [string, ServerEvent][] = [
     ['world:room', roomEvent(makeRoom())],
-    ['session:prompt', { type: 'session:prompt', promptId: 'create:class', kind: 'createField' }],
     ['session:entered', { type: 'session:entered', characterId: 'c1' }],
     ['session:resumed', { type: 'session:resumed', characterId: 'c1' }],
     [
@@ -294,21 +293,8 @@ describe('WsClient lastError lifetime', () => {
     expect(lastErrorCode(client)).toBe('unauthorized')
   })
 
-  it('E1 clears a session_state error on the next createField prompt', () => {
-    const { client, last } = makeHarness()
-    client.connect()
-    last().fireOpen()
-    last().emit({ type: 'session:prompt', promptId: 'create:name', kind: 'createField' })
-    last().emit(errorEvent('session_state', 'bad name'))
-    expect(lastErrorCode(client)).toBe('session_state')
-    last().emit({ type: 'session:prompt', promptId: 'create:class', kind: 'createField' })
-    const session = client.getSnapshot().session
-    expect(session.lastError).toBeNull()
-    expect(session.activePrompt?.promptId).toBe('create:class')
-  })
-
   // E2·E3 — 재연결 시퀀스를 단계별로 진행하며 각 단계의 lastError를 단정한다.
-  function runReconnectSequence(code: Code, expectedAfterPrompt: Code | null): void {
+  function runReconnectSequence(code: Code, expectedAfterList: Code | null): void {
     const { client, created, last } = harnessWithError(code)
     client.reconnect()
     expect(created).toHaveLength(2)
@@ -317,16 +303,14 @@ describe('WsClient lastError lifetime', () => {
     last().emit(SYSTEM_HELLO)
     expect(lastErrorCode(client)).toBe(code)
     last().emit(CHARACTER_LIST)
-    expect(lastErrorCode(client)).toBe(code)
-    last().emit({ type: 'session:prompt', promptId: 'select', kind: 'selectCharacter' })
-    expect(lastErrorCode(client)).toBe(expectedAfterPrompt)
+    expect(lastErrorCode(client)).toBe(expectedAfterList)
   }
 
-  it('E2 keeps rule_rejected through reconnect until the selectCharacter prompt clears it', () => {
+  it('E2 keeps rule_rejected through reconnect until the character list opens the select screen', () => {
     runReconnectSequence('rule_rejected', null)
   })
 
-  it('E3 keeps unauthorized through the whole reconnect sequence including the prompt', () => {
+  it('E3 keeps unauthorized through the whole reconnect sequence including the list', () => {
     runReconnectSequence('unauthorized', 'unauthorized')
   })
 

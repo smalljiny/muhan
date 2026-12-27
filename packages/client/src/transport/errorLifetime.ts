@@ -1,5 +1,5 @@
 // 서버 오류 수명 분류표와 일시 오류 해제 이벤트 집합 — 순수 데이터 모듈.
-// transient 오류는 본인 조작 성공·진입 대화의 새 단계를 알리는 이벤트가 오면 지우고,
+// transient 오류는 본인 조작 성공을 알리는 이벤트가 오거나 협상 뒤 선택 화면이 열리면 지우고,
 // sticky 오류(권한 계열)는 사용자가 직접 닫을 때까지 남긴다.
 // 예외로 heldOnSuccess 표시가 붙은 로컬 알림은 세션에 새로 들어간 이벤트로만 지운다(clearsLastErrorOn).
 //
@@ -40,8 +40,8 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   // 출처를 가리지 않고 해제한다 — 방 상태가 새로 확정됐다는 신호로 본다(D9, docs/specs/session-entry.md).
   // 단 `refresh` 표지가 붙은 틱 경로 갱신은 예외다(clearsTransientErrorOn).
   'world:room': true,
-  // 진입 대화의 새 단계 시작(생성 진행·재연결 직후 선택 프롬프트 모두).
-  'session:prompt': true,
+  // 만들기에 대한 새 답이다. 까닭은 배너가 아니라 이름 칸 옆에 보인다.
+  'session:nameRejected': true,
   // 진입 성공.
   'session:entered': true,
   // 재개 성공.
@@ -336,8 +336,7 @@ export function clearsTransientErrorOn(event: ServerEvent): boolean {
 
 /**
  * 수신한 이벤트 하나가 걸려 있는 오류를 지우는지 판정한다. sticky 오류는 어떤 이벤트로도 지우지 않는다.
- * heldOnSuccess 알림은 앞선 명령의 성공과 상관없어 세션에 새로 들어갔을 때만 지운다. `session:prompt`는 아직
- * 들어가기 전이라 남긴다.
+ * heldOnSuccess 알림은 앞선 명령의 성공과 상관없어 세션에 새로 들어갔을 때만 지운다.
  */
 export function clearsLastErrorOn(error: LastError, event: ServerEvent): boolean {
   if (isStickyError(error.code)) return false
@@ -345,4 +344,9 @@ export function clearsLastErrorOn(error: LastError, event: ServerEvent): boolean
     return event.type === 'session:entered' || event.type === 'session:resumed'
   }
   return clearsTransientErrorOn(event)
+}
+
+/** 선택 화면을 새로 열 때 걸려 있는 오류를 지우는지. 아직 들어가기 전이라 heldOnSuccess 알림은 남긴다. */
+export function clearsLastErrorOnSelectOpen(error: LastError): boolean {
+  return !isStickyError(error.code) && error.heldOnSuccess !== true
 }

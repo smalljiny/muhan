@@ -185,7 +185,7 @@ describe('CHARACTER_NAME_MAX 와이어·영속 일치', () => {
 })
 
 /**
- * chat:said.speakerName 이름 금지 문자 거부 — 생성 이름(createNameSchema)과 같은
+ * chat:said.speakerName 이름 금지 문자 거부 — 생성 이름(checkCharacterName)과 같은
  * containsForbiddenNameChars 규칙을 쓴다. 본문과 달리 ZWJ(U+200D)·한글 채움 문자도 거부한다.
  */
 describe('chat:said.speakerName 금지 문자 거부', () => {

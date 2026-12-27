@@ -14,7 +14,7 @@
 
 **범위 밖**(후속 토픽):
 
-- 세션 쿠키 검증, 세션 FSM(`characterSelect→create→command`), prompt/response 다단 대화: **T2로 구현됨**([`auth-session.md`](auth-session.md))
+- 세션 쿠키 검증, 세션 FSM(`characterSelect→command`): **T2로 구현됨**([`auth-session.md`](auth-session.md))
 - 재연결, 세션 레지스트리, 상태 복원: T3
 - 실제 124 게임 명령 핸들러: 후속 명령 구현 토픽
 - 브로드캐스트 채널: 월드 상태 엔진 에픽
@@ -28,7 +28,7 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 89`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다. 다른 기준 문서는 와이어 설명에 번호를 붙이지 않는다. 병합 이력을 적을 때만 예외다. 올린 기록은 [`protocol-history.md`](protocol-history.md)에 적는다. Decisions의 `프로토콜: N → M` 행은 예전 결정의 기록이고 새로 더하지 않는다. 번호를 올릴 때는 `version.ts`의 값과 주석, `version.test.ts`·`index.test.ts`의 기대값, 이 문단의 번호를 고치고 이력 문서의 맨 위에 항목을 더한다.
+**`version.ts`** — `PROTOCOL_VERSION = 90`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다. 다른 기준 문서는 와이어 설명에 번호를 붙이지 않는다. 병합 이력을 적을 때만 예외다. 올린 기록은 [`protocol-history.md`](protocol-history.md)에 적는다. Decisions의 `프로토콜: N → M` 행은 예전 결정의 기록이고 새로 더하지 않는다. 번호를 올릴 때는 `version.ts`의 값과 주석, `version.test.ts`·`index.test.ts`의 기대값, 이 문단의 번호를 고치고 이력 문서의 맨 위에 항목을 더한다.
 
 명령과 이벤트의 목록, 버전 이력은 따로 둔다.
 
@@ -147,7 +147,7 @@ if (!isCurrentBinding || ctx.closed) break   // 조용히 무시, idle 재-arm �
 
 상관 키 `id`는 type 판별 직후, payload 검증 전에 `readEchoableId`로 꺼낸다(빈 문자열도 유효하므로 `typeof`로 판별). 그래서 `bad_payload`·`forbidden`·`internal` 응답에도 상관 키를 실어, 클라이언트가 어느 요청이 실패했는지 짝지을 수 있다. `unknown_type`은 type 판별 이전 단계라 상관 키를 싣지 않는다. `makeErrorEvent()`는 `correlationId`가 있을 때만 키를 넣는다(undefined 키 금지).
 
-**상관 키의 상한** (#338) — `id`는 64자까지 받는다. 넘으면 스키마가 거부하고, 라우터도 검증 전에 꺼낸 값을 없는 것으로 보므로 응답은 `correlationId` 없는 `error{bad_payload}` 하나다. 핸들러는 부르지 않는다. 캐릭터를 고르기 전 단계의 명령(`session:reply`·`session:selectCharacter`)은 라우터 대신 세션 FSM이 검증하므로 `correlationId` 없는 `error{session_state}`로 거부된다. 64자를 넘는 `id`를 보낸 쪽은 실패를 요청과 짝지을 수 없다.
+**상관 키의 상한** (#338) — `id`는 64자까지 받는다. 넘으면 스키마가 거부하고, 라우터도 검증 전에 꺼낸 값을 없는 것으로 보므로 응답은 `correlationId` 없는 `error{bad_payload}` 하나다. 핸들러는 부르지 않는다. 캐릭터를 고르는 상태의 명령은 라우터 대신 세션 FSM이 검증한다. `session:selectCharacter`는 `correlationId` 없는 `error{session_state}`로, `session:createCharacter`와 `session:deleteCharacter`는 `correlationId` 없는 `error{bad_payload}`로 거부된다. 64자를 넘는 `id`를 보낸 쪽은 실패를 요청과 짝지을 수 없다.
 
 `createCommandRegistry(channelPort, deps?)`는 무인증 `debug:echo`와 자유채팅 `chat:message`(→ `createChatHandler(channelPort, resolveSpeakerName)` 클로저)를 무조건 연결한다. 화자 이름 출처는 `deps.chat.resolveSpeakerName`이고, `chat` 미주입이면 항상 미해석 리졸버를 써서 chat 명령은 handled로 끝나되 발화는 전달되지 않는다. `plugin.ts`는 묶음 파생 바인딩 하나(`wiring.liveWorldBinding`)인 라이브 월드의 `resolveCharacterName`을 주입한다(`ws/commandRegistryDeps.ts` `buildGameCommandDeps`). 라이브 월드가 없으면 `chat`을 싣지 않는다. E3-4부터 `channelPort`는 필수 파라미터다. 레지스트리 팩토리가 어댑터를 소유하지 않고, `registerWebsocket`이 default를 주입한다. 또 모듈 싱글턴이던 레지스트리를 `registerWebsocket` 스코프로 옮겼다. 레지스트리는 의도적으로 `clientCommandSchema`보다 좁은 런타임 디스패치 집합이다. `system:ready`는 스키마에 있지만 핸드셰이크가 `pass` 전에 소비하므로 등록하지 않는다. 새 핸들러를 넣으면 반드시 `clientCommandSchema`에도 variant를 추가해야 한다. 스키마에 없는 type의 핸들러는 `safeParse`가 매칭하지 못해 언제나 `bad_payload`로 떨어진다.
 
@@ -249,10 +249,10 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 
 ## 제약사항
 
-- **인증·세션은 T2에서 구현됨** — E3-1 handshake 자체는 transport-only다. 세션 쿠키 검증, Origin 체크, `SessionAuthPort`, `preValidation` 훅, 세션 FSM(`characterSelect→create→command`), prompt/response 다단 대화는 T2([`auth-session.md`](auth-session.md))가 이 계층에 더했다. 평문→해시 비밀번호 교체는 Firebase Auth에 위임해(발급은 E5) 해소했다. checkdouble 동시접속 방어는 T3 세션 레지스트리 경계다.
+- **인증·세션은 T2에서 구현됨** — E3-1 handshake 자체는 transport-only다. 세션 쿠키 검증, Origin 체크, `SessionAuthPort`, `preValidation` 훅, 세션 FSM(`characterSelect→command`)은 T2([`auth-session.md`](auth-session.md))가 이 계층에 더했다. 평문→해시 비밀번호 교체는 Firebase Auth에 위임해(발급은 E5) 해소했다. checkdouble 동시접속 방어는 T3 세션 레지스트리 경계다.
 - **재연결은 T3** — 세션 레지스트리와 상태 복원(onReconnect)은 이 토픽에 없다.
 - **실 게임 명령 핸들러는 후속 토픽** — 이 계층은 5 인자 패턴 스키마와 무인증 `debug:echo` 하나만 연결한다. 실제 124 게임 명령(이동, 전투, 마법, 아이템, 소셜, DM) 핸들러와 명령→구조화 이벤트 매핑은 후속 명령 구현 토픽에서 한다. 어떤 실게임 command가 "직접 응답 있음(질의형)"이라 correlationId를 돌려줘야 하는지도 그때 정한다.
-- **다단 대화 payload 없음** — `payloads.ts`는 4패턴(무인자/대상+서수/대상+보조대상/자유텍스트)만 정의한다. 5번째인 prompt/response 다단 payload는 T2 경계다.
+- **다단 대화 payload 없음** — `payloads.ts`는 4패턴(무인자/대상+서수/대상+보조대상/자유텍스트)만 정의한다. 여러 값을 묻는 일은 화면이 모아 한 명령으로 보낸다(캐릭터 만들기).
 - **`debug:echo`는 무권한 노출** — 진단과 파이프라인 검증 전용이다. 프로덕션 빌드에서 제거할지, 플래그로 게이트할지는 후속 하드닝에서 다시 검토한다.
 - **`WS_HEARTBEAT_PONG_TIMEOUT_MS`는 미소비 예약 seam** — 현재 단일 인터벌 모델에서 pong별 실질 마감은 `PING_INTERVAL`이다. 이 필드를 낮춰도 종료 타이밍은 바뀌지 않는다.
 - **TLS는 TLS-ready pass-through만** — `buildApp`이 `https` 서버 옵션을 Fastify로 그대로 넘겨 `wss`를 지원한다. dev는 평문 loopback `ws`를 쓴다. 프로덕션 TLS 종단 지점(Fastify https vs 리버스 프록시)과 하트비트 인터벌 확정값(프록시 idle timeout 75% 규칙)은 배포/인프라 토픽에서 다시 조정한다.
@@ -305,7 +305,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 | 패거리귀환: optional `familyRecall`, 패거리원일 때만 켜고 해체 때 끄지 않는다. 귀환 목적지는 `3300 + (family?.id ?? 0)`, "이미 광장" 판정이 먼저다 (#206) | 원본 PFRTUN(58)·c1:782-815 순서다. 원본은 해체 때 PFAMIL만 끈다 |
 | 수동공격: 설정·해제 모두 원문만 내고 상태를 남기지 않는다 (#206) | 원본에서 PNOAAT를 읽는 곳이 주석 처리돼 효과가 없다 |
 | 나머지 설정 키와 설정 도움말 줄은 이식하지 않는다 (#206) | 소비자가 없거나 웹 UI가 대체했다. 효과 없는 원문은 사용자를 속인다 |
-| 암호·목매달기: 와이어 없이 클라이언트가 계정·캐릭터 선택 화면 안내 문구로 로컬 거부한다 (#206) | 게임 비밀번호가 없고, 게임 안 삭제 대화는 FSM 전이를 새로 만들어야 한다 |
+| 암호·목매달기: 와이어 없이 클라이언트가 계정·캐릭터 선택 화면 안내 문구로 로컬 거부한다 (#206) | 게임 비밀번호가 없고, 삭제는 캐릭터를 고르는 상태에서만 받는다 |
 | 계정 와이어·표시는 `accountCommands.ts`·`accountEvents.ts`·`describeAccountEvent.ts`에 두고 원래 파일에는 union 등록만 남긴다 (#206) | `events.ts`·`commands.ts`·`describeEvent.ts`가 800줄 상한에 가깝다 |
 | 이벤트 정의는 이벤트 이름의 영역별 파일에 두고 `events.ts`에는 합집합 등록과 재수출만 둔다. 예외로 `character:stats`는 `progressEvents.ts`에 둔다 (#396) | `events.ts`가 800줄 상한에 닿으면 이벤트를 더할 수 없다. 기존 영역별 파일과 같은 기준이라 찾기 쉽고, `character:stats`는 `progress:trained`와 능력치 튜플 `wireStatsSchema`를 함께 쓴다 |
 | 초기 이벤트는 합집합에 스키마 이름을 한 줄씩 등록하고 묶음 튜플을 만들지 않는다 (#396) | 합집합 순서를 그대로 둘 수 있고 여유 줄이 충분하다 |

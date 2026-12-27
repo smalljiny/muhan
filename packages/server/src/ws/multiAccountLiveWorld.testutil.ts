@@ -109,7 +109,6 @@ export async function enterAs(
   await reader.next() // system:hello
   ws.send(JSON.stringify({ type: 'system:ready', protocolVersion: PROTOCOL_VERSION }))
   await reader.next() // session:characterList
-  await reader.next() // session:prompt(selectCharacter)
   ws.send(JSON.stringify({ type: 'session:selectCharacter', characterId: a.character._id }))
   await waitFor(() => events.some((e) => e.type === 'character:stats'))
   return { ws, events }

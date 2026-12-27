@@ -6,25 +6,23 @@
 
 ## 명령 인자의 조각
 
-**`payloads.ts`** — 명령 인자 패턴의 building block 4종이다. 무한의 명령 어휘는 인자 구조로 보면 4패턴으로 수렴한다. 이 4패턴을 독립된 `z.strictObject`로 고정해 command 봉투가 재사용한다. 다단 대화(prompt/response) payload는 T2 경계라 여기에 두지 않는다.
+**`payloads.ts`** — 명령 인자 패턴의 building block 4종이다. 무한의 명령 어휘는 인자 구조로 보면 4패턴으로 수렴한다. 이 4패턴을 독립된 `z.strictObject`로 고정해 command 봉투가 재사용한다.
 
 | 스키마 | shape | 용도 |
 |------|------|------|
 | `noArgsPayloadSchema` | `{}` | (a) 무인자. 대상이나 텍스트 없이 동작만 한다(예: 둘러보기) |
 | `targetOrdinalPayloadSchema` | `{ target: string(1..32), ordinal?: int(1..99) }` | (b) 대상+서수. 같은 이름의 대상이 여럿일 때 n번째를 지목한다(생략 시 첫 번째). 상한은 모듈 상수 `COMMAND_TARGET_MAX`(32)·`COMMAND_ORDINAL_MAX`(99)가 정하고, `progress:study`가 이 블록을 spread한다. `combat:attack`·`item:get`·`progress:cast`는 `target`이 선택이라 spread하지 않고 `shape.target`·`shape.ordinal`을 필드 단위로 가져와 형태·상한의 단일 출처를 지킨다 |
-| `commandIdSchema` | `string(1..64)` | (4패턴 외 보조) 명령이 지목하는 개체·사람·질문 id(`instanceId`·`characterId`·`promptId`). 상한은 `COMMAND_ID_MAX`(64)이고 입력 위생용이다. 완전 일치로 해석한다. 이벤트 쪽 id는 서버가 만드는 값이라 상한을 두지 않는다. 배럴이 `COMMAND_ID_MAX`·`CHAT_TEXT_MAX`·`COMMAND_TARGET_MAX`를 노출해 클라이언트 입력란의 `maxLength`가 같은 값을 쓴다 |
+| `commandIdSchema` | `string(1..64)` | (4패턴 외 보조) 명령이 지목하는 개체·사람 id(`instanceId`·`characterId`). 상한은 `COMMAND_ID_MAX`(64)이고 입력 위생용이다. 완전 일치로 해석한다. 이벤트 쪽 id는 서버가 만드는 값이라 상한을 두지 않는다. 배럴이 `COMMAND_ID_MAX`·`CHAT_TEXT_MAX`·`COMMAND_TARGET_MAX`를 노출해 클라이언트 입력란의 `maxLength`가 같은 값을 쓴다 |
 | `correlationIdFieldSchema` | `string(0..64)`, optional | (4패턴 외 보조) 모든 명령의 상관 키 `id`(아래 `commands.ts` 목록의 `id?: string`). 상한은 `CORRELATION_ID_MAX`(64)이고 입력 위생용이다. 서버가 뜻을 읽지 않고 되돌려 주기만 하는 값이라 빈 문자열도 받으며, 그래서 `commandIdSchema`와 따로 둔다. 새 명령의 `id`도 이 스키마를 쓴다. `correlationId.test.ts`가 `clientCommandSchema`의 모든 갈래를 열거해 강제한다. 객체 수준 검사(`refine`)가 붙은 갈래는 올바른 견본 프레임으로 다시 보며, 견본이 없는 갈래가 있으면 실패한다 |
 | `targetSecondaryPayloadSchema` | `{ target: string, secondary: string }` | (c) 대상+보조대상. 두 대상을 엮는다(예: 상자에 열쇠 사용) |
 | `freeTextPayloadSchema` | `{ text: string }` | (d) 자유 텍스트. 임의 문자열 한 덩어리다. 상한이 없어 이벤트(`debug:echo:result`)만 쓴다. 명령의 자유 텍스트는 필드마다 `CHAT_TEXT_MAX`(512) 같은 상한을 둔다 |
 
 ## 세션 이벤트의 조각
 
-**`session.ts`** (T2) — 세션 계열 와이어 building block이다. `systemEvents.ts`가 `session:prompt`·`session:characterList` variant에서 재사용한다. import 방향은 systemEvents → session 단방향이라 순환이 없다. 영속 스키마(`schema/character.ts`)와 독립된 와이어 전용 스키마로 새로 만들었다(Pick이나 파생을 쓰지 않음).
+**`session.ts`** (T2) — 세션 계열 와이어 building block이다. `systemEvents.ts`가 `session:characterList` variant에서 재사용한다. import 방향은 systemEvents → session 단방향이라 순환이 없다. 영속 스키마(`schema/character.ts`)와 독립된 와이어 전용 스키마로 새로 만들었다(Pick이나 파생을 쓰지 않음).
 
 | 스키마 | shape | 용도 |
 |------|------|------|
-| `promptKindSchema` | `z.enum(['selectCharacter', 'createField'])` | prompt 종류. 선택 단계와 생성 필드 입력 단계(확인도 createField) |
-| `promptOptionSchema` | `{ value: string(min 1), label: string(min 1) }` | prompt 선택지. `value`는 `session:reply.value`와 일치하는 기계값, `label`은 사람이 보는 표시 |
 | `characterSummarySchema` | `{ characterId, name, class: int, race: int, level: int }` | 캐릭터 선택 화면의 와이어 요약. 영속 `_id` 대신 `characterId`를 쓰고, persistence에는 없는 `level`을 포함 |
 
 ## 명령 목록
@@ -33,8 +31,10 @@
 
 - `{ type: 'system:ready', protocolVersion: int }` — 핸드셰이크 개시. client가 아는 프로토콜 버전을 실어 첫 메시지로 보낸다.
 - `{ type: 'debug:echo', text: string(min 1, max 512), id?: string }` — 진단용 echo 요청. 상한은 `CHAT_TEXT_MAX`다. 결과 이벤트와 함께 쓰는 `freeTextPayloadSchema`는 좁히지 않고 명령 쪽에만 상한을 둔다. 입력란은 해석하지 못한 줄이 상한을 넘으면 보내지 않고 거부한다([`items-equipment.md`](items-equipment.md) §텍스트 입력). `id`는 client가 응답을 짝짓는 optional 상관 키다.
-- `{ type: 'session:reply', promptId: string(min 1, max 64), value: string(min 1, max 256), id?: string }` — 세션 prompt 응답(T2). `promptId`(`commandIdSchema`)가 가리키는 질문에 `value`로 답한다. `value`는 자유 사용자 입력이라 바깥쪽에 거친 상한 `max 256`을 둔다. 도메인별 세부 상한(캐릭터 이름 `max 40` 등)은 세션 핸들러가 추가로 강제한다(다층 방어).
 - `{ type: 'session:selectCharacter', characterId: string(min 1, max 64), id?: string }` — 캐릭터 선택(T2). `characterId`(`commandIdSchema`)로 입장할 캐릭터를 지목한다.
+- `{ type: 'session:createCharacter', name: string(min 1, max 256), gender: 1|2, class: int(1..8), race: int(1..8), stats: [int(3..18) × 5](합 ≤ 54), weapon: 1..5, alignment: 1|2, id?: string }` — 캐릭터를 한 번에 만든다(#547). `stats`는 [힘, 민첩, 맷집, 지식, 신앙심]이고 종족 보정을 더하기 전 값이다. `alignment`는 1이 선함, 2가 악함이다. `name`의 상한은 거친 것이고 이름의 규칙은 `checkCharacterName`이 까닭과 함께 판정한다. 정의는 `protocol/sessionCommands.ts`다.
+- `{ type: 'session:deleteCharacter', characterId: string(min 1, max 64), confirm: string(min 1, max 256), id?: string }` — 캐릭터를 지운다(#547). `confirm`이 정확히 `찐짜로`인지는 서버가 본다. 다르면 형식 오류가 아니라 `error{rule_rejected}`다.
+  - 만들기와 삭제는 캐릭터를 고르는 상태에서만 받는다. 결과는 [`account-character.md`](account-character.md) 「캐릭터 만들기」와 「soft-delete(자살)」이 기준이다.
 - `{ type: 'chat:message', channel: 'say'|'yell'|'pose', text: string(min 1, max 512), id?: string }` — 방 채팅(E3-4, v47). `channel`이 전파 범위를 정하고(`say`·`pose`는 방, `yell`은 방과 인접 방 1홉) `text`는 발화 내용이다. 채널로 전파되는 필드라 프레임 상한과 별도로 필드 단위 길이 상한을 둔다(DoS floor). `broadcast`(잡담)는 v47에서 삭제하고 `chat:global`로 옮겼다 — 옛 경로를 남기면 레벨·비용 게이트 없는 우회로가 된다. 정의는 `protocol/chatCommands.ts`다.
   - 서버는 본문 정규화 뒤 빈 본문이면 채널별 원문(`뭘 말하고 싶으세요?`·`무슨말을 외치려구요?`·`무슨말을 표현하시려구요?`)으로, 침묵(PSILNC)이면 채널별 침묵 원문으로 `error{rule_rejected}`(`id` 반향)를 돌려준다. 거부는 은신을 풀지 않는다. 감정표현은 `chat:action`이 맡는다(아래).
 - `{ type: 'chat:global', channel: 'broadcast'|'cheer', text: string(min 1, max 512), id?: string }` — 전역 채널 잡담·환호(#37, v47, 원본 `broadsend`·`broadsend2`). 레벨(20 미만, CARETAKER 미만 클래스)·침묵·체력 비용·목숨 판정은 서버 `handlers/globalChat.ts`가 하고, 거부는 `error{rule_rejected, 원문}`이 `id`를 반향한다(라이브 미등록·화자 이름 미해석은 상태를 바꾸기 전에 `error{internal}`). 비용 곡선은 `chat/globalChatCost.ts`(직전 전역 발화 뒤 경과 시간 기반, 접속 단위 `lastGlobalAt`)이며 SUB_DM 이상은 차감·목숨 판정을 면제받는다. 일일 횟수 제한은 판정하지 않는다. 통과하면 수신 거부 필드(`noBroadcast`·`noCheer`)가 켜지지 않은 라이브 접속자 전원(발화자 포함)에게 가림 없는 `chat:said`를 보내고, 비용을 뺐으면 `character:stats` 1개로 답한다. 잡담·환호는 은신을 풀지 않는다. 기준은 [`freechat-permission-seam.md`](freechat-permission-seam.md)다.

@@ -58,7 +58,7 @@ WsClientSnapshot
 ├─ status, events, errors …        전송 라이프사이클
 ├─ room: RoomState | null          ← 서버가 기준인 월드 스냅샷 (E11이 추가)
 ├─ stats: StatsState | null        ← character:stats 스냅샷 (진입 전 null, 수신마다 교체)
-└─ session: { phase, characterList, activePrompt, lastError, characterId }
+└─ session: { phase, characterList, lastError, awaitingReply, nameRejection, characterId }
 ```
 
 `RoomState`는 `Omit<Extract<ServerEvent, { type: 'world:room' }>, 'type'>`로 shared 계약에서 파생한다 — 서버의 `RoomView`와 같은 뿌리라 수기 재선언이 없고 스키마-소비자 드리프트가 타입 에러로 즉시 드러난다. `room === null`은 방 상태가 없는 구간을 표현한다(서버가 미해석 방이라 이벤트를 생략한 경우).

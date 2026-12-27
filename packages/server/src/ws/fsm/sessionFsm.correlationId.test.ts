@@ -5,10 +5,9 @@ import {
   SEED_ACCOUNT_ID,
   SEED_CHARACTER_ID,
 } from '../../auth/seedSessionAuth.testutil.js'
+import { CREATE } from './characterRequests.testutil.js'
 import {
   ConnectionState,
-  CREATE_SENTINEL,
-  SELECT_CHARACTER_PROMPT_ID,
   handleSessionFrame,
   type FsmContext,
   type SessionContext,
@@ -34,24 +33,15 @@ async function handleAtCharacterSelect(frame: unknown) {
     enterWorld,
     isClosed: () => false,
   }
-  const ctx: FsmContext = {
-    state: ConnectionState.characterSelect,
-    createProgress: null,
-    deleteProgress: null,
-  }
+  const ctx: FsmContext = { state: ConnectionState.characterSelect }
   await handleSessionFrame(ctx, session, frame)
   return { events, state: ctx.state, enterWorld }
 }
 
 const SELECT = { type: 'session:selectCharacter', characterId: SEED_CHARACTER_ID }
-const REPLY = {
-  type: 'session:reply',
-  promptId: SELECT_CHARACTER_PROMPT_ID,
-  value: CREATE_SENTINEL,
-}
 
 describe('캐릭터 선택 전 단계의 상관 키', () => {
-  it.each([SELECT, REPLY])(
+  it.each([SELECT])(
     '65자 id를 실은 $type은 correlationId 없는 session_state 하나로 거부하고 상태를 유지한다',
     async (command) => {
       const frame = { ...command, id: 'x'.repeat(65) }
@@ -69,7 +59,7 @@ describe('캐릭터 선택 전 단계의 상관 키', () => {
 
   it.each([
     [SELECT, ConnectionState.command],
-    [REPLY, ConnectionState.create],
+    [CREATE, ConnectionState.command],
   ] as const)('64자 id를 실은 %o는 받아들여 다음 상태로 넘어간다', async (command, next) => {
     const { events, state } = await handleAtCharacterSelect({ ...command, id: 'x'.repeat(64) })
 

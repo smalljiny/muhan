@@ -214,16 +214,13 @@ for (const [name, viewport] of VIEWPORTS) {
 
     test('접속 화면과 끊긴 화면의 글자가 잘리지 않는다', async ({ page }) => {
       const hero = { characterId: 'c1', name: '제갈공명이', class: 1, race: 1, level: 127 }
-      const { send } = await serveGame(page, [
-        { type: 'session:characterList', characters: [hero] },
-        { type: 'session:prompt', promptId: 'session:select-character', kind: 'selectCharacter' },
-      ])
+      await serveGame(page, [{ type: 'session:characterList', characters: [hero] }])
       await open(page, viewport)
       await expect(page.getByText(hero.name)).toBeVisible()
       expect(await brokenText(page.locator('body'))).toEqual([])
 
-      send({ type: 'session:prompt', promptId: 'create:alignment', kind: 'createField' })
-      await expect(page.getByText(/성향을 고르십시요/)).toBeVisible()
+      await button(page, '새 캐릭터 만들기').click()
+      await expect(page.getByRole('radio', { name: '선함', exact: true })).toBeVisible()
       expect(await brokenText(page.locator('body'))).toEqual([])
 
       await page.routeWebSocket('**/game', (socket) => socket.close())

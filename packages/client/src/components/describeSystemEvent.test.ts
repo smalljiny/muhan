@@ -78,8 +78,8 @@ describe('describeSystemEvent 그리지 않는 이벤트', () => {
   it.each([
     'system:hello',
     'system:reload',
-    'session:prompt',
     'session:characterList',
+    'session:nameRejected',
     'session:entered',
     'session:resumed',
     'inventory:added',
@@ -122,7 +122,7 @@ describe('describeEvent 전체 표본', () => {
       'mail:letters',
       'session:characterList',
       'session:entered',
-      'session:prompt',
+      'session:nameRejected',
       'session:resumed',
       'shop:list',
       'system:hello',

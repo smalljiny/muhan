@@ -62,7 +62,15 @@ it('만든 캐릭터가 고른 값대로 저장되고 시작 방에 들어간다
 
   const reader = await enterCreateFlow(
     ws,
-    { name: '한별', gender: '2', class: '4', stats: '12 10 12 10 10', weapon: '2', alignment: '2', race: '5' },
+    {
+      name: '한별',
+      gender: 2,
+      class: 4,
+      stats: [12, 10, 12, 10, 10],
+      weapon: 2,
+      alignment: 2,
+      race: 5,
+    },
     READER_MS,
   )
 

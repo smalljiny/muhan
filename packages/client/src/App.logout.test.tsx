@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from './App'
 import { driveToEntered, driveToSelecting, emit, makeFakeSocket } from './test/appHarness.testutil'
+import { openCreate } from './test/characterCreate.testutil'
 import { disconnect } from './test/optionsTable.testutil'
 import { stubViewport, type FakeViewport } from './test/viewport.testutil'
 import type { SocketLike } from './transport/wsClient'
@@ -63,10 +64,12 @@ describe('App 로그아웃 버튼의 자리', () => {
     expect(inHeader()).toBeInTheDocument()
 
     driveToSelecting(socket)
-    expect(screen.getByRole('button', { name: '선택' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^용사 Lv/ })).toBeInTheDocument()
     expect(inHeader()).toBeInTheDocument()
+    expect(logoutButtons()).toHaveLength(1)
 
-    emit(socket, { type: 'session:prompt', promptId: 'create:name', kind: 'createField' })
+    openCreate()
+    expect(screen.getByRole('heading', { name: '새 캐릭터' })).toBeInTheDocument()
     expect(inHeader()).toBeInTheDocument()
     expect(logoutButtons()).toHaveLength(1)
   })

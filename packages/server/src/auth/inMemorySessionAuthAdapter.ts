@@ -1,4 +1,4 @@
-import type { CharacterSummary } from 'shared'
+import { MAX_CHARACTERS_PER_ACCOUNT, type CharacterSummary } from 'shared'
 import type {
   AccountIdentity,
   CreateCharacterInput,
@@ -7,7 +7,6 @@ import type {
 import {
   CharacterLimitError,
   CharacterNameTakenError,
-  MAX_CHARACTERS_PER_ACCOUNT,
   OwnershipError,
 } from './sessionAuthPort.js'
 import { foldAscii } from '../util/foldAscii.js'
@@ -67,10 +66,6 @@ export class InMemorySessionAuthAdapter implements SessionAuthPort {
       return Promise.resolve([])
     }
     return Promise.resolve(list.map((c) => ({ ...c })))
-  }
-
-  isCharacterNameTaken(name: string): Promise<boolean> {
-    return Promise.resolve(this.hasName(name))
   }
 
   private hasName(name: string): boolean {

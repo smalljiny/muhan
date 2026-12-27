@@ -25,7 +25,7 @@ import {
 } from '../repo/characterBackfill.js'
 import type { CharacterRepository } from '../repo/characterRepository.js'
 
-/** dev 기본 능력치. 생성 인터뷰를 거치지 않는 시드 고정값이며 비밀이 아니다. */
+/** dev 기본 능력치. 만들기를 거치지 않는 시드 고정값이며 비밀이 아니다. */
 const DEV_SEED_STATS: Readonly<Character['stats']> = [16, 18, 12, 10, 14]
 
 /** 시드 성향 — 원본 생성 시 0(command1.c:217). */

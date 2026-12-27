@@ -161,7 +161,7 @@ export function createGameSocketHandler(
       heartbeat.stop()
       deadline.clear()
       // 도메인 판정(§3.4): command + 등록 + binding.connection===ctx면 markLinkDead로 grace 창을 연다.
-      // 미등록(characterSelect·create)·stale(옛 소켓)·비-command는 no-op이라 도메인 종결·포트 호출이 없다.
+      // 미등록(characterSelect)·stale(옛 소켓)·비-command는 no-op이라 도메인 종결·포트 호출이 없다.
       // binding.connection===ctx 가드가 load-bearing: 서버 주도 종료(evict/grace) 후 옛 소켓의 뒤늦은
       // close가 새 세션을 markLinkDead하는 재진입을 막는다.
       // 서버 주도 종료 시(isShuttingDown) markLinkDead(grace)를 건너뛴다 — 이미 converge가 등록 바인딩을

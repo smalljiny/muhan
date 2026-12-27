@@ -368,11 +368,7 @@ export {
 } from './magicEvents.js'
 export {
   characterSummarySchema,
-  promptKindSchema,
-  promptOptionSchema,
   type CharacterSummary,
-  type PromptKind,
-  type PromptOption,
 } from './session.js'
 export {
   authSessionResponseSchema,
@@ -381,6 +377,21 @@ export {
   type CreateAuthSessionRequest,
 } from './authSession.js'
 export { PROTOCOL_VERSION } from './version.js'
+export { checkCharacterName } from './characterName.js'
+export type { NameRejectReason } from './systemEvents.js'
+export {
+  CREATION_STAT_MIN,
+  CREATION_STAT_MAX,
+  CREATION_STAT_TOTAL,
+  LAST_CREATE_CLASS,
+  LAST_CREATE_RACE,
+  GENDER_CHOICES,
+  WEAPON_CHOICES,
+  ALIGNMENT_CHOICES,
+  MAX_CHARACTERS_PER_ACCOUNT,
+  DELETE_CONFIRM_VALUE,
+} from './characterCreation.js'
+export { RACE_STAT_MODIFIERS, applyRaceModifiers } from './raceModifiers.js'
 // 표시 카탈로그 재노출: 브라우저 클라이언트가 node:fs 없는 이 경로로만 값을 import한다
 export {
   CLASS_LABELS,
@@ -389,6 +400,7 @@ export {
   classLabel,
   raceLabel,
   levelTitle,
+  titleSteps,
 } from '../naming/characterLabels.js'
 export {
   HELP_COMMAND_NO,

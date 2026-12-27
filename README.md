@@ -34,7 +34,7 @@
 | **E2** 영속화 — 기반(E2-1)·세이브 정책 엔진(E2-2) | ✅ 완료 |
 | **E3** 전송·세션 — 프로토콜(E3-1)·인증세션 FSM(E3-2)·연결 수명주기(E3-3)·자유채팅권한 확장 지점(seam, E3-4)·WS 하드닝(유량 제한·자원 가드) | ✅ 완료 |
 | **E4** 월드 상태 엔진 — 런타임 기반(1Hz 틱)·이동·방·몬스터 스폰/AI·라이브 상태원(live-world-foundation)·방 입·퇴장 통지(#116) | ✅ 완료 |
-| **E5** 계정·캐릭터 라이프사이클 (account 독립 모델·생성 인터뷰·진입/재개·soft-delete) | ✅ 완료 |
+| **E5** 계정·캐릭터 라이프사이클 (account 독립 모델·생성·진입/재개·soft-delete) | ✅ 완료 |
 | **E6** 게임 규칙 엔진 — 파생 스탯(stats-core)·전투(근접 + 특수공격·DoT·사망 분배·전투 AI)·진행 루프(progression)·아이템/장비(items) | ✅ 완료 |
 | **E6b** 마법 — 카탈로그·CAST 시전·공격 effect 20종·몬스터 시전(magic, #84) | ✅ 완료 |
 | **E6b** 마법 지속·성장 — spell store·학습/전수·realm 성장·버프/디버프 타이머·비-offensive effect 36종(magic-progression, #85) | ✅ 완료 |
@@ -228,7 +228,7 @@ docker compose down
 | [`protocol-commands.md`](docs/specs/protocol-commands.md) | 클라이언트 명령 목록과 명령 인자·세션 이벤트의 조각 |
 | [`protocol-events.md`](docs/specs/protocol-events.md) | 서버 이벤트 목록과 소켓별 응답 순서, 오류 코드 |
 | [`protocol-history.md`](docs/specs/protocol-history.md) | `PROTOCOL_VERSION`을 올린 기록 |
-| [`auth-session.md`](docs/specs/auth-session.md) | 인증 게이트·세션 FSM(select→create→command)·SessionAuthPort DIP seam (E3-2) |
+| [`auth-session.md`](docs/specs/auth-session.md) | 인증 게이트·세션 FSM(select→command)·SessionAuthPort DIP seam (E3-2) |
 | [`session-lifecycle.md`](docs/specs/session-lifecycle.md) | 세션 레지스트리·link-dead grace 재연결·idle timeout·disconnect 일괄 정리 seam (E3-3) |
 | [`freechat-permission-seam.md`](docs/specs/freechat-permission-seam.md) | actor-context threading·ChannelPort·PermissionPort seam+skeleton (E3-4) |
 | [`ws-rate-limit.md`](docs/specs/ws-rate-limit.md) | 인바운드 프레임 토큰 버킷 유량 제한 (WS 하드닝) |
@@ -268,9 +268,9 @@ docker compose down
 
 | 문서 | 내용 |
 |------|------|
-| [`account-character.md`](docs/specs/account-character.md) | account 독립 모델·캐릭터 생성 인터뷰·진입/재개·soft-delete FSM·RBAC seam (E5) |
+| [`account-character.md`](docs/specs/account-character.md) | account 독립 모델·캐릭터 만들기·삭제의 규칙·진입/재개·RBAC seam (E5) |
 | [`transport-shell.md`](docs/specs/transport-shell.md) | React 클라이언트 WS 인증 접속·프로토콜 왕복·Docker 개발 하네스 (E9-1) |
-| [`session-entry.md`](docs/specs/session-entry.md) | 캐릭터 목록·선택·생성·진입/재개 사용자 조작 기반 UI 진입 계층 (E10-1) |
+| [`session-entry.md`](docs/specs/session-entry.md) | 캐릭터 선택·만들기·삭제 화면과 진입/재개 (E10-1) |
 
 **테스트 인프라**
 

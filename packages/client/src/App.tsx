@@ -18,13 +18,14 @@ import { LogoutFailedBanner } from './components/LogoutFailedBanner'
 import type { UnknownCommand } from './components/InputArea'
 import { SessionErrorBanner } from './components/SessionErrorBanner'
 import { useChannelFilter } from './components/useChannelFilter'
+import { useCharacterDraft } from './components/useCharacterDraft'
 import { useFirstSteps } from './components/useFirstSteps'
 import { useFirstTimeTips } from './components/useFirstTimeTips'
 import { useOptionsButton } from './components/useOptionsButton'
 import { useTellSound } from './components/useTellSound'
 import { useTextSize } from './components/useTextSize'
 import { useLogout } from './session/useLogout'
-import { WsClient, type SocketFactory, type TipKind } from './transport/wsClient'
+import { isInGame, WsClient, type SocketFactory, type TipKind } from './transport/wsClient'
 import { useGameActions } from './useGameActions'
 
 // 게임 소켓 URL을 현재 페이지 origin에서 파생한다(하드코딩 host 금지). same-origin이라야 로그인이
@@ -111,7 +112,7 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
     log: (message) => client.logNotice(message),
   })
   const { phase, lastError } = snapshot.session
-  const entered = phase === 'entered' || phase === 'resumed'
+  const entered = isInGame(phase)
   const queueActive = snapshot.status === 'ready' && entered && !composer.active
   // 연결이 끊기거나 대화, 글쓰기가 열리면 지운다. 끝난 뒤에도 되살아나지 않는다.
   if (!queueActive && unknownCommand !== null) setUnknownCommand(null)
@@ -138,6 +139,8 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
   const placedLogout = useOptionsButton({ disabled: false, onClick: () => void logout.logOut() })
   const logoutButton = onLogout === undefined ? { wide: null, narrow: null } : placedLogout
   const actions = useGameActions(client)
+  // 만들던 캐릭터. 게임 소켓이 다시 붙어도 남고, 게임에 들어가거나 로그아웃하면 버린다.
+  const creation = useCharacterDraft(snapshot, (request) => client.createCharacter(request))
   const reconnect = useCallback(() => client.reconnect(), [client])
   const dismissError = useCallback(() => client.dismissError(), [client])
   // 로그에서 끈 채팅 채널 — 서버와 무관한 이 브라우저의 표시 설정이다. 저장소를 못 쓰는 브라우저에서도 재접속 뒤까지
@@ -159,6 +162,7 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
         room={entered ? snapshot.room : null}
         status={snapshot.status}
         onReconnect={reconnect}
+        onBack={creation.creating ? creation.close : null}
         optionsButton={entered ? optionsButton.wide : null}
         // 진입하기 전에는 패널 버튼이 없어 좁은 화면에서도 머리글에 둔다.
         logoutButton={entered ? logoutButton.wide : (logoutButton.wide ?? logoutButton.narrow)}
@@ -195,9 +199,11 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
         />
       ) : (
         <EntryScreen
+          status={snapshot.status}
           session={snapshot.session}
+          creation={creation}
           onSelectCharacter={(characterId) => client.selectCharacter(characterId)}
-          onReplyPrompt={(promptId, value) => client.replyPrompt(promptId, value)}
+          onDeleteCharacter={(characterId, confirm) => client.deleteCharacter(characterId, confirm)}
         />
       )}
     </div>

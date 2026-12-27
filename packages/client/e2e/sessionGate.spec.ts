@@ -17,7 +17,6 @@ const LOGOUT_FAILED = '로그아웃하지 못했습니다. 다시 시도해 주�
 const HERO = { characterId: 'c1', name: '제갈공명이', class: 1, race: 1, level: 127 }
 const SELECTING: readonly ServerEvent[] = [
   { type: 'session:characterList', characters: [HERO] },
-  { type: 'session:prompt', promptId: 'session:select-character', kind: 'selectCharacter' },
 ]
 const ENTERED: readonly ServerEvent[] = [
   { type: 'session:entered', characterId: 'c1' },
