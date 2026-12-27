@@ -55,6 +55,20 @@ async function sendCharacterList(session: SessionContext): Promise<void> {
   respond(session, { type: 'session:characterList', characters })
 }
 
+/** 만든 캐릭터로 들어간다. 실패하면 만들어진 것을 화면이 알도록 새 목록을 보낸 뒤 오류를 전파한다. */
+async function enterCreated(session: SessionContext, characterId: string): Promise<ConnectionState> {
+  try {
+    return await hydrateAndEnter(session, characterId, ConnectionState.characterSelect)
+  } catch (error) {
+    try {
+      await sendCharacterList(session)
+    } catch (listError) {
+      throw new AggregateError([error, listError], '만든 캐릭터로 들어가지 못했고 목록도 읽지 못했다')
+    }
+    throw error
+  }
+}
+
 async function createAndEnter(
   session: SessionContext,
   command: CreateCommand,
@@ -85,7 +99,7 @@ async function createAndEnter(
     return ConnectionState.characterSelect
   }
   if (session.isClosed()) return ConnectionState.characterSelect
-  return hydrateAndEnter(session, created.characterId, ConnectionState.characterSelect)
+  return enterCreated(session, created.characterId)
 }
 
 async function deleteAndList(session: SessionContext, command: DeleteCommand): Promise<void> {
@@ -99,8 +113,8 @@ async function deleteAndList(session: SessionContext, command: DeleteCommand): P
     await session.sessionAuth.deleteCharacter(session.account.accountId, command.characterId)
   } catch (error) {
     if (!(error instanceof OwnershipError)) throw error
+    // 이미 지웠는데 화면의 목록이 낡은 것일 수 있어 목록도 보낸다.
     respond(session, ownershipError(command.id))
-    return
   }
   await sendCharacterList(session)
 }

@@ -168,7 +168,11 @@ it('글이 맞고 내 캐릭터일 때만 지우고 새 목록을 보낸다', as
     code: 'rule_rejected',
     correlationId: 'd1',
   })
-  await ask(remove('other-1'), { type: 'error', code: 'unauthorized', correlationId: 'd1' })
+  await ask(
+    remove('other-1'),
+    { type: 'error', code: 'unauthorized', correlationId: 'd1' },
+    listOf('mine-1'),
+  )
   expect(await repos.characters.findById('mine-1')).toMatchObject({ status: 'active' })
   expect(await repos.characters.findById('other-1')).toMatchObject({ status: 'active' })
 

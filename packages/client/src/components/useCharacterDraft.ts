@@ -22,6 +22,21 @@ export interface CharacterCreation {
   readonly submit: () => void
 }
 
+/** 마지막으로 보낸 만들기의 이름과 그때의 목록. */
+interface SentCreation {
+  readonly name: string
+  readonly before: SessionState['characterList']
+}
+
+/** 보낼 때 없던 그 이름의 캐릭터가 목록에 생겼는지. */
+function wasCreated({ name, before }: SentCreation, now: SessionState['characterList']): boolean {
+  return now.some(
+    (character) =>
+      character.name === name &&
+      !before.some(({ characterId }) => characterId === character.characterId),
+  )
+}
+
 /** send는 보냈는지를 돌려준다. */
 export function useCharacterDraft(
   { phase, characterList, nameRejection }: SessionState,
@@ -30,10 +45,14 @@ export function useCharacterDraft(
   const [creating, setCreating] = useState(false)
   const [draft, setDraft] = useState(INITIAL_DRAFT)
   const [renamed, setRenamed] = useState(false)
+  const [sent, setSent] = useState<SentCreation | null>(null)
 
-  if (isInGame(phase) && (creating || draft !== INITIAL_DRAFT)) {
+  // 들어갔거나, 들어가지는 못했어도 만들어졌으면 만들던 내용을 버린다.
+  const created = sent !== null && wasCreated(sent, characterList)
+  if (created || (isInGame(phase) && (creating || sent !== null || draft !== INITIAL_DRAFT))) {
     setCreating(false)
     setDraft(INITIAL_DRAFT)
+    setSent(null)
   }
   // 목록이 낡아 자리가 있는 줄 알았다. 선택 화면에서 자리를 비워야 한다.
   if (creating && characterList.length >= MAX_CHARACTERS_PER_ACCOUNT) setCreating(false)
@@ -50,7 +69,9 @@ export function useCharacterDraft(
     },
     submit: () => {
       const request = requestOf(draft)
-      if (request !== null && send(request)) setRenamed(false)
+      if (request === null || !send(request)) return
+      setRenamed(false)
+      setSent({ name: request.name, before: characterList })
     },
   }
 }

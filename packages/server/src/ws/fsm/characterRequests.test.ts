@@ -128,13 +128,13 @@ describe('session:deleteCharacter', () => {
     },
   )
 
-  it('남의 캐릭터면 권한이 없다고 답하고 목록을 보내지 않는다', async () => {
+  it('남의 캐릭터면 권한이 없다고 답한 뒤 목록을 보내고 선택 상태에 남는다', async () => {
     const s = openSelect()
     s.auth.deleteCharacter.mockRejectedValue(new OwnershipError(ACCOUNT, 'char-1'))
 
     await s.send(DELETE)
 
-    expect(s.events).toEqual([UNAUTHORIZED])
+    expect(s.events).toEqual([UNAUTHORIZED, LIST])
     expect(s.ctx.state).toBe(ConnectionState.characterSelect)
     expect(s.rearmDeadline).toHaveBeenCalled()
   })

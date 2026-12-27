@@ -218,6 +218,66 @@ describe('재연결과 만들던 내용', () => {
   })
 })
 
+describe('만들어졌는데 들어가지 못했을 때', () => {
+  /** 이미 있던 하나에 방금 만든 한별을 더한 목록. */
+  const withCreated = () => {
+    const { type, characters } = listOf(2)
+    return { type, characters: [characters[0], { ...characters[1], name: '한별' }] }
+  }
+  const submitted = async () => {
+    const user = userEvent.setup()
+    const harness = createHarness()
+    openCreate()
+    await chooseEverything(user)
+    await user.click(startButton())
+    return { ...harness, user }
+  }
+  const expectCreated = () => {
+    expect(selectHeading()).toBeInTheDocument()
+    expect(createButton()).toHaveFocus()
+    expect(screen.getByRole('button', { name: /^한별 Lv/ })).toBeInTheDocument()
+    openCreate()
+    expectEmpty()
+  }
+
+  it('서버가 새 목록과 오류를 보내면 선택 화면에서 새 캐릭터와 오류를 보인다', async () => {
+    const { socket } = await submitted()
+
+    emit(socket(), withCreated())
+    emit(socket(), { type: 'error', code: 'internal', message: '서버 오류' })
+
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expectCreated()
+  })
+
+  it('답을 받기 전에 끊겼다가 다시 연결하면 선택 화면에서 새 캐릭터를 보인다', async () => {
+    const { socket } = await submitted()
+
+    disconnect(socket())
+    fireEvent.click(screen.getByRole('button', { name: '재연결' }))
+    hello(socket())
+    emit(socket(), withCreated())
+
+    expectCreated()
+  })
+
+  it('원래 있던 내 캐릭터와 이름이 같아 거부됐으면 만들기 화면에 남는다', async () => {
+    const user = userEvent.setup()
+    const { socket } = createHarness()
+    openCreate()
+    await chooseAll(user, '가람')
+    await user.click(startButton())
+    emit(socket(), { type: 'session:nameRejected', reason: 'taken' })
+
+    disconnect(socket())
+    fireEvent.click(screen.getByRole('button', { name: '재연결' }))
+    driveToSelecting(socket(), listOf(1).characters)
+
+    expect(createHeading()).toBeInTheDocument()
+    expect(nameInput()).toHaveValue('가람')
+  })
+})
+
 describe('자리가 없을 때', () => {
   it('선택 화면으로 돌아가 서버의 문구를 보이고, 하나를 지우면 이어서 만든다', async () => {
     const user = userEvent.setup()

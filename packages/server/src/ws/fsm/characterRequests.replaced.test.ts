@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CharacterLimitError, CharacterNameTakenError } from '../../auth/sessionAuthPort.js'
-import { ACCOUNT, CREATE, LIMIT_ERROR, openSelect } from './characterRequests.testutil.js'
+import { ACCOUNT, CREATE, LIMIT_ERROR, LIST, openSelect } from './characterRequests.testutil.js'
 import { ConnectionState, type SessionLiveWorld } from './sessionFsm.js'
 
 /** 단계마다 묻던 대화의 테스트가 보던 규칙 가운데 만들기 명령에도 남는 것. */
@@ -29,7 +29,7 @@ describe('session:createCharacter의 거부 뒤', () => {
     expect(s.ctx.state).toBe(ConnectionState.characterSelect)
   })
 
-  it('만든 뒤의 hydrate 오류는 이름 거부로 다루지 않고 그대로 전파한다', async () => {
+  it('만든 뒤의 hydrate 오류는 이름 거부로 다루지 않고, 새 목록을 보낸 뒤 그대로 전파한다', async () => {
     // 같은 오류 타입이어도 createCharacter 밖에서 났으면 전파돼야 한다.
     const fromHydrate = new CharacterNameTakenError('한별')
     const s = openSelect({
@@ -37,6 +37,21 @@ describe('session:createCharacter의 거부 뒤', () => {
     } as unknown as SessionLiveWorld)
 
     await expect(s.send(CREATE)).rejects.toBe(fromHydrate)
+
+    // 만든 캐릭터가 목록에 있어야 화면이 만들어진 줄 안다.
+    expect(s.events).toEqual([LIST])
+    expect(s.ctx.state).toBe(ConnectionState.characterSelect)
+  })
+
+  it('만든 뒤의 hydrate와 목록 조회가 모두 실패하면 두 원인을 함께 전파한다', async () => {
+    const hydrateError = new Error('읽기 실패')
+    const listError = new Error('조회 실패')
+    const s = openSelect({
+      hydrate: () => Promise.reject(hydrateError),
+    } as unknown as SessionLiveWorld)
+    s.auth.listCharacters.mockRejectedValue(listError)
+
+    await expect(s.send(CREATE)).rejects.toMatchObject({ errors: [hydrateError, listError] })
 
     expect(s.events).toEqual([])
     expect(s.ctx.state).toBe(ConnectionState.characterSelect)

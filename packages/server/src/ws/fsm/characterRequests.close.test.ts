@@ -108,6 +108,19 @@ describe('기다리는 사이 소켓이 닫히면', () => {
     await s.send(DELETE)
 
     expectSilent(s)
+    expect(s.auth.listCharacters).not.toHaveBeenCalled()
+  })
+
+  it('만든 캐릭터를 읽다 실패한 사이라면 목록을 읽지도 보내지도 않는다', async () => {
+    const { hydrate, liveWorld } = untouchedWorld()
+    const s = openSelect(liveWorld)
+    const boom = new Error('읽기 실패')
+    hydrate.mockImplementation(s.closeThen(() => Promise.reject(boom)))
+
+    await expect(s.send(CREATE)).rejects.toBe(boom)
+
+    expectSilent(s)
+    expect(s.auth.listCharacters).not.toHaveBeenCalled()
   })
 
   it('지운 뒤 목록을 읽는 사이라면 목록을 보내지 않는다', async () => {

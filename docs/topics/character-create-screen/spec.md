@@ -66,12 +66,12 @@
 | C1 | 이름 규칙에 어긋남 | `session:nameRejected`, 상태 유지 |
 | C2 | 캐릭터 자리가 없음 | `error` `rule_rejected`(지금 문구), `session:characterList`, 상태 유지 |
 | C3 | 이미 있는 이름 | `session:nameRejected` `taken`, 상태 유지 |
-| C4 | 그 밖 | 만들고 게임에 들어간다. 진입은 선택과 같은 `hydrateAndEnter`를 쓴다 |
+| C4 | 그 밖 | 만들고 게임에 들어간다. 진입은 선택과 같은 `hydrateAndEnter`를 쓴다. 만든 뒤 들어가지 못하면 `session:characterList`를 보낸 뒤 `error` `internal`로 답한다 |
 
 - C2와 C3은 지금처럼 `createCharacter`의 오류(`CharacterLimitError`, `CharacterNameTakenError`)로 판정한다. 미리 따로 묻지 않는다. `isCharacterNameTaken`은 쓰는 곳이 없어지므로 포트에서 뺀다.
 - 이름 규칙은 지금 `createNameSchema`의 판정을 까닭을 돌려주는 순수 함수로 바꿔 `shared`에 둔다. 받아들이는 이름은 지금과 같아야 한다. 클라이언트도 같은 함수를 쓴다.
 - 종족 보정표와 캐릭터 상한(다섯)도 `shared`로 옮겨 화면과 서버가 같은 값을 쓴다.
-- `session:deleteCharacter`는 `confirm`을 먼저 본다. 정확히 `찐짜로`가 아니면 DB를 읽지 않고 `rule_rejected`로 끝낸다. 다음에 소유를 확인해 남의 캐릭터면 지금처럼 `unauthorized`다. 둘 다 맞으면 지금처럼 소프트 삭제한 뒤 목록을 보낸다.
+- `session:deleteCharacter`는 `confirm`을 먼저 본다. 정확히 `찐짜로`가 아니면 DB를 읽지 않고 `rule_rejected`로 끝낸다. 다음에 소유를 확인해 남의 캐릭터거나 이미 지운 캐릭터면 지금처럼 `unauthorized`로 답하고, 화면의 목록이 낡았을 수 있어 목록도 보낸다. 둘 다 맞으면 지금처럼 소프트 삭제한 뒤 목록을 보낸다.
 - 기다리는 사이 소켓이 닫혔으면 아무것도 보내지 않고 들어가지 않는 지금의 규칙을 지킨다.
 
 ### 3.3 진행 제한
@@ -83,6 +83,7 @@
 
 - `session:characterList`를 받으면 선택 화면이다. 만들기 화면은 클라이언트의 상태일 뿐 서버에 알리지 않는다.
 - 만들던 내용은 `App`이 갖는다. 재연결하면 만들기 화면과 고른 내용이 그대로다. 만들기에 성공하거나 로그아웃하면 버린다. 새로고침하면 사라진다.
+- 만들기를 보낸 뒤 들어가지 못했어도, 새로 받은 목록에 보낼 때 없던 그 이름의 캐릭터가 있으면 만들어진 것이다. 만들던 내용을 버리고 선택 화면을 보인다.
 
 **선택 화면**
 
