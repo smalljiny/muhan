@@ -1057,13 +1057,13 @@ PvP 게이트 개방(#248, `pvp-gate-opening`)의 결정이다.
 | 성향 D2 중립값: 0 | 원본 생성은 구조체를 0으로 채운다(command1.c:217). 신규 캐릭터와 dev 시드 모두 0에서 출발한다 |
 | 성향 D3 기존 1\|2 마이그레이션: v8 backfill(`backfillCharacterV8`)이 v7 이하 문서의 `alignment`를 무조건 0으로 되돌린다 | v7 이하의 값은 전부 생성 선택 코드나 sentinel이었다(처치 적립이 꺼져 있었다). 조건부로 두면 1·2가 스칼라로 오인된다. 0은 옛 스키마에서도 유효해 되돌린 코드도 v8 문서를 parse한다 |
 | 성향 D4 기존 "악"(2) 캐릭터의 `chaos`: backfill이 켜지 않는다(기존 값 유지) | 옛 생성 화면에는 PvP 동의 안내가 없었다. 그 선택을 `chaos`로 옮기면 본인 동의 없이 PvP 대상이 된다. 원하면 물약으로 켤 수 있다 |
-| 성향 D5 생성 선택 필드 이름: `create:alignment`·`CreateCharacterInput.alignment` 이름을 유지하고 JSDoc으로 의미(PCHAOS 동의 선택)를 적는다 | promptId는 와이어 문자열이라 바꾸면 `PROTOCOL_VERSION`이 오른다. DTO 이름만 바꾸면 FSM 단계 키와 어긋나고 이득이 문서뿐이다 |
+| 성향 D5 생성 선택 필드 이름: 만들기 명령과 `CreateCharacterInput`의 `alignment`를 유지하고 JSDoc으로 의미(PCHAOS 동의 선택)를 적는다 | 와이어 필드라 이름을 바꾸면 `PROTOCOL_VERSION`이 오르고, 이득은 문서뿐이다 |
 | 성향 D6 전투상태 반영: 등록 전투상태의 `alignment`를 사망 seam이 같은 객체에 in-place 대입한다(`syncCombatAlignment`, 가변 carve-out) | 원본은 매 판정에 `ply->alignment`를 읽는다. 새 객체로 교체하면 호출자가 쥔 옛 참조의 `nextAttackAt`·`hpCurrent` 갱신이 유실된다(`attack.ts:389`). 처치는 flags를 바꾸지 않아 `refreshCombatState`가 필요 없다 |
 | 성향 D7 처치 적립 순서·원자성: 경험치와 같은 적립 문서·같은 `register`·같은 `markCharacterDirty`로 확정한다 | 원본은 같은 루프에서 경험치와 성향을 함께 바꾼다(creature.c:300-309). `register` 실패 시 둘 다 미적용인 #197 규칙을 그대로 받는다 |
 | 성향 D8 조립: `PlayerDeathDeps.combatRegistry`를 `get \| register`로 넓혀 재사용하고 `liveWorldWiring.ts`는 바꾸지 않는다 | 프로덕션은 이미 같은 인스턴스를 넘긴다. 조립 파일을 키우지 않고 병행 토픽과의 충돌면을 없앤다 |
 | 성향 D9 연마 성향 실패의 비법서 처리: 거부(아이템 잔류)를 유지하고 원본의 바닥 이동·화염 문구(magic1.c:314-316)는 후속으로 둔다 | 연마용 튕김 통지는 `item:bounced.action`에 `study`가 없어 와이어 변경이 필요하다. 게이트 판정 자체는 원본대로 동작한다 |
 | 성향 D10 PALADIN 문구: 피해 보정만 동작하고 원본 문구(command5.c:271·275)는 후속으로 둔다 | 공격 결과 이벤트에 대응 필드가 없어 와이어 변경이 필요하다 |
-| 성향 D11 클라이언트 안내 문구: `create:alignment` 단계에 원문 동의 안내와 정수 응답 형식을 보여 준다 | 신규 "악" 선택이 PCHAOS가 되므로 원본과 같은 동의를 받아야 한다. 다른 단계의 안내 형식(`STEP_GUIDANCE`)을 따른다 |
+| 성향 D11 클라이언트 안내 문구: 만들기 화면의 선함과 악함 아래에 원작의 동의 문구와 뜻이 같은 안내를 적는다 | "악함" 선택이 PCHAOS가 되므로 원본과 같은 동의를 받아야 한다. 그래서 기본값도 두지 않는다 |
 
 무기 숙련(#396)의 결정이다.
 

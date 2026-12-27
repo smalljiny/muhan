@@ -28,7 +28,7 @@
 | 필드 | 타입 | 비고 |
 |------|------|------|
 | `_id` | `string().min(1)` | 합성 ID |
-| `name` | `string().min(1).max(CHARACTER_NAME_MAX)` | unique 인덱스 대상. 새 캐릭터는 영문 대소문자만 달라도 겹친 것으로 본다(저장 전용 `nameKey`, 아래 「캐릭터 이름의 유일성」). 상한 40(`CHARACTER_NAME_MAX`)의 정의는 `protocol/payloads.ts` 하나이고 `schema/character.ts`가 다시 내보낸다. 생성 이름 검증(`createNameSchema`)과 와이어 `chat:said.speakerName`도 이 값을 쓰며 `chatEvents.test.ts`가 같은 정의인지 본다(#237·#394). 상한을 넘는 기존 문서는 읽기에서 거부된다. 이름 금지 문자 refine(`containsForbiddenNameChars`)은 영속 스키마에 걸지 않는다(#296 — 저장 데이터 점검 전에 읽기 거부를 늘리지 않음). 새 이름은 생성 경로(`createNameSchema`)가 막는다. 안쪽 공백도 생성 경로만 거부하므로 저장된 이름에는 공백이 있을 수 있다(#459). 운영 배포 전에 기존 캐릭터 이름을 이름 금지 문자 규칙으로 다시 점검해야 한다(후속 후보) |
+| `name` | `string().min(1).max(CHARACTER_NAME_MAX)` | unique 인덱스 대상. 새 캐릭터는 영문 대소문자만 달라도 겹친 것으로 본다(저장 전용 `nameKey`, 아래 「캐릭터 이름의 유일성」). 상한 40(`CHARACTER_NAME_MAX`)의 정의는 `protocol/payloads.ts` 하나이고 `schema/character.ts`가 다시 내보낸다. 생성 이름 검증(`checkCharacterName`)과 와이어 `chat:said.speakerName`도 이 값을 쓰며 `chatEvents.test.ts`가 같은 정의인지 본다(#237·#394). 상한을 넘는 기존 문서는 읽기에서 거부된다. 이름 금지 문자 refine(`containsForbiddenNameChars`)은 영속 스키마에 걸지 않는다(#296 — 저장 데이터 점검 전에 읽기 거부를 늘리지 않음). 새 이름은 생성 경로(`checkCharacterName`)가 막는다. 안쪽 공백도 생성 경로만 거부하므로 저장된 이름에는 공백이 있을 수 있다(#459). 운영 배포 전에 기존 캐릭터 이름을 이름 금지 문자 규칙으로 다시 점검해야 한다(후속 후보) |
 | `class` | `int()` | |
 | `race` | `int()` | |
 | `stats` | `tuple([int, int, int, int, int])` | 능력치 5종 고정 튜플(오라클 순서 유지) |
@@ -43,9 +43,9 @@
 | `realm` | `tuple([int.min(0)×4])` | realm[4] 누적경험치(흙/바람/불/물 숙련, 마법 required) |
 | `buffs` | `strictObject(...).partial().optional()` | 버프/디버프 만료 영속(선택). 주문번호별 `{until}`, 절대-틱 만료(interval 없음) |
 | `dailyUses` | `strictObject({ fullHeal: strictObject({ cur: int().min(0), lastReset: int().min(0) }) })` | 일일 사용 카운터(required, #232). `fullHeal`은 완치 잔여 횟수 `cur`와 마지막 리셋 시각 `lastReset`(epoch 초, 오라클 `daily.ltime`과 같은 의미, 리셋 때만 갱신). 최대치는 저장하지 않고 리셋 시점 `level`로 계산한다 |
-| `gender` | `int().optional()` | 생성 인터뷰 성별 1=남/2=여 |
-| `alignment` | `int().min(-1000).max(1000)` | 성향 스칼라(원본 `short alignment`). 생성 시 0, 몬스터 처치 적립이 바꾸고 ±1000으로 자른다. 생성 인터뷰 선/악 선택은 여기가 아니라 `chaos`에 저장한다. 인터뷰 스칼라와 달리 **required**다([character-flags.md](character-flags.md)) |
-| `weapon` | `int().optional()` | 생성 인터뷰 주력 무기 1~5(도/검/봉/창/궁) |
+| `gender` | `int().optional()` | 만들 때 고른 성별 1=남/2=여 |
+| `alignment` | `int().min(-1000).max(1000)` | 성향 스칼라(원본 `short alignment`). 생성 시 0, 몬스터 처치 적립이 바꾸고 ±1000으로 자른다. 만들 때의 선/악 선택은 여기가 아니라 `chaos`에 저장한다. 만들 때 고른 스칼라와 달리 **required**다([character-flags.md](character-flags.md)) |
+| `weapon` | `int().optional()` | 만들 때 고른 주력 무기 1~5(도/검/봉/창/궁) |
 | `lastSeenTick` | `int().min(0).optional()` | 마지막 접속 틱(월드 틱 = epoch 초, 선택). 오라클 `lasttime[LT_HOURS].ltime`에 대응하며 스냅샷마다 찍힌다. 로그인 hydrate가 `now - lastSeenTick`으로 오프라인 경과를 계산해 영속 타이머를 보정한다([live-world-foundation.md](live-world-foundation.md) §오프라인 타이머 보정). 없는 문서(배포 전 데이터)는 보정 대상이 아니다 |
 | `lastSeenAtMs` | `int().min(0).optional()` | 마지막 접속 벽시계(epoch ms, 선택). 원본 플레이어 파일의 `st_ctime`(마지막 저장 시각)에 대응하며 스냅샷마다 찍힌다. 사용자정보가 마지막 접속 시각으로 읽는다. 키 부재면 `lastSeenTick`으로 근사한다. backfill·`schemaVersion` bump가 없다. 되돌릴 때는 서버를 내린 뒤 필드를 `$unset`한다([user-finger.md](user-finger.md)) |
 | `playedSeconds` | `int().min(0).max(2147483647).optional()` | 누적 접속 시간(초, 선택). 원본 `lasttime[LT_HOURS].interval`. 접속 중 20초마다 더하고 세션 종료에서 정산한다. 나이 = 18 + 하루당 1. 키 부재는 0이다. backfill·`schemaVersion` bump가 없다. 되돌릴 때는 서버를 내린 뒤 필드를 `$unset`한다([play-time-age.md](play-time-age.md)) |
@@ -68,7 +68,7 @@
 
 기준 인벤토리 배열은 없다. `object.owner={type:'character'}`를 역참조해 파생한다. 게임 비밀번호는 담지 않는다(인증은 Firebase 담당).
 
-- **E5 링크 필드**([`account-character.md`](account-character.md)): `accountId`(소유 계정 필수 FK), `status`(active/deleted soft-delete)·`deletedAt`, 생성 인터뷰 스칼라 `gender`/`weapon`/`alignment` 3종이 추가됐다. 당시에는 전부 optional이었고, `alignment`는 이후 v6에서 required로 바뀌었다(아래 E6 P-flag 필드 참조). 이 표는 E5 이후 5번째 스키마 `account.ts`와 함께 확장됐다.
+- **E5 링크 필드**([`account-character.md`](account-character.md)): `accountId`(소유 계정 필수 FK), `status`(active/deleted soft-delete)·`deletedAt`, 만들 때 고른 스칼라 `gender`/`weapon`/`alignment` 3종이 추가됐다. 당시에는 전부 optional이었고, `alignment`는 이후 v6에서 required로 바뀌었다(아래 E6 P-flag 필드 참조). 이 표는 E5 이후 5번째 스키마 `account.ts`와 함께 확장됐다.
 - **E6 전투 필드**([`combat.md`](combat.md)): `hpCurrent`/`mpCurrent`/`level` 3종이 전투 resolver의 매 라운드 operand로 required 추가됐다. `gender`/`weapon`이 optional인 것과 달리 required인 이유는 전투가 항상 값을 요구하기 때문이다. E6은 정의와 시딩만 담당하고, 변이 의미론(레벨업, 재생, exp)은 진행 루프(#81)가 더한다.
   - `experience`는 진행 루프(#81)가 level과 같은 지위의 required 필드로 추가했다.
   - `statusEffects`는 [combat.md](combat.md) 상태이상 DoT가 선택 필드로 추가했다. 지정하지 않으면 상태이상이 없다는 뜻이다. gender/weapon의 선택 관례를 따른 것으로, required로 하면 기존 픽스처가 깨진다.
@@ -213,7 +213,7 @@
 - **`insert(doc)`**: 접은 이름이 같은 기존 문서가 있으면 `DuplicateCharacterNameError`를 던지고, 없으면 `nameKey`를 넣어 삽입한다. `name`이나 `nameKey` 인덱스의 중복 키 오류도 같은 오류로 바꾼다. `_id` 중복과 다른 오류는 그대로 던진다. 콜레이션은 전각 문자처럼 ASCII 밖의 차이도 접으므로 조회 결과를 `foldAscii`로 다시 비교한다.
 - **동시 생성**: 새 이름끼리는 `nameKey` 인덱스가 하나만 통과시킨다. 기존 문서는 새로 생기지 않으므로 조회와 삽입 사이에 결과가 바뀌지 않는다. 옛 빌드가 같은 DB에 동시에 쓰지 않는다는 전제가 있다.
 - **`insertIfAbsent(doc)`**: 키만 기록하고 기존 문서는 조회하지 않는다. 개발 시드 전용이고 시드 이름에는 영문이 없다.
-- **`isNameTaken(name)`**: 접은 이름이 같은 문서가 있는지 돌려준다. 미리 알리는 용도이고 최종 판정은 `insert`가 한다.
+- **`isNameTaken(name)`**: 접은 이름이 같은 문서가 있는지 돌려준다. 최종 판정은 `insert`가 한다. 지금 이 메서드를 부르는 곳은 테스트뿐이다.
 - **`listNameOverlaps()`**: 접은 이름이 같은 캐릭터 묶음을 돌려준다. 읽기만 한다. `ops:names check`([`account-character.md`](account-character.md))가 쓴다.
 - **읽기**: `nameKey`는 `characterSchema`에 없다. `parseCharacterDoc`이 strict parse 전에 빼므로 라이브 객체와 저장 스냅샷에 나타나지 않는다. `updateById`는 `$set`이라 문서의 키를 지우지 않고, 삭제해도 키가 남아 이름이 계속 막힌다. `schemaVersion`은 올리지 않았다.
 
@@ -264,7 +264,7 @@ objmon 템플릿 카탈로그(`objects.json`/`creatures.json`) 로딩과 몬스�
 ## 제약사항
 
 - **세이브 정책·flush·은행 트랜잭션 원자성은 E2-2([`save-policy.md`](save-policy.md), 구현 완료)** — 이 토픽(E2-1)은 roomState 스키마를 완전히 정의한다. Mongo 오버레이, 주기 flush 메커니즘, dirty-flag 추적, 은행 gold 이동 트랜잭션 원자성은 E2-2 세이브 정책 엔진이 구현한다. 이동 트랜잭션 원자성은 E4가 담당한다.
-- **인증·account는 E5([`account-character.md`](account-character.md), 구현 완료)** — 이 토픽(E2-1) 시점의 character는 크리덴셜이 없는 순수 게임 엔티티였다. `accountId` FK, account:character 1:N, accounts 컬렉션, firebase 세션 어댑터, 생성 인터뷰, soft-delete는 E5가 구현했다.
+- **인증·account는 E5([`account-character.md`](account-character.md), 구현 완료)** — 이 토픽(E2-1) 시점의 character는 크리덴셜이 없는 순수 게임 엔티티였다. `accountId` FK, account:character 1:N, accounts 컬렉션, firebase 세션 어댑터, 캐릭터 만들기, soft-delete는 E5가 구현했다.
 - **타이머·리스폰은 E4** — `roomStateSchema.respawn` 필드는 상태 스키마만 정의한다. 출구 타이머 틱, 몬스터 리스폰 로직, objmon 템플릿 카탈로그 로딩은 이 토픽에 없다.
 - **방 바닥 아이템은 non-durable** — `ItemInstance`는 인메모리 전용이며 Mongo에 저장되지 않는다. 서버를 재시작하면 방 JSON에 임베드된 `items`에서 다시 로드된다. 실측하면 2341방 중 items 219개, monsters 482개가 임베드돼 있고, monsters는 E4의 로딩 대상이다.
 - **라이브 상태 핸드오프 미구현** — `index.ts` boot에서 `loadWorldGraph()`가 돌려준 `Map`과 4개 repository 인스턴스는 현재 `boot()` 함수 스코프의 지역 변수다. 게임 루프나 요청 핸들러가 이 라이브 그래프와 repository에 접근하려면, 후속 토픽에서 보존·핸드오프 메커니즘(모듈 상태, 앱 데코레이트, 컨텍스트 객체)을 마련해야 한다.
@@ -303,7 +303,7 @@ objmon 템플릿 카탈로그(`objects.json`/`creatures.json`) 로딩과 몬스�
 | 기존 겹침: 자동으로 고치지 않고 `ops:names check`로 보여 주기만 한다. 부팅을 막지 않는다 | 배우자·두목 기록이 이름 문자열을 가리키므로 일괄 변경은 다른 데이터를 깨뜨린다. 처리는 결과를 본 운영자가 정한다 |
 | 영문 이름: 계속 허용한다 | 원본처럼 한글만 받으면 새 정책이 된다 |
 | `nameKey` 위치: 저장소 안에만 두고 공유 스키마에 넣지 않는다 | 게임 로직이 쓰지 않는 값이다. 스냅샷이 키를 덮어쓸 일도 없다 |
-| 안내 시점: 이름 단계에서 미리 확인하고 확정에서 다시 판정한다 | 확정에서만 막으면 8단계를 마친 뒤에야 안다. 미리 확인만 하면 경합을 막지 못한다 |
+| 안내 시점: 만들기를 누를 때 `insert`가 판정한다 (#547) | 치는 동안 물으면 요청이 늘고, 그때 비어 있어도 만들 때 다시 봐야 한다. 거부돼도 다른 칸은 그대로 남는다 |
 | 오류 코드: 기존 `rule_rejected`를 쓴다 | 형식과 단계는 맞고 규칙이 막은 경우다. 새 코드는 프로토콜 번호를 올리고 클라이언트 표를 고치게 한다 |
 | 이름 존재 노출: 삭제된 이름을 구분하지 않고 같은 문구로 알린다 | 이름 중복 안내에는 존재 여부가 드러날 수밖에 없고, 사용자정보 명령이 이미 이름으로 조회한다. 소켓은 인증과 유량 제한을 지난다 |
 
