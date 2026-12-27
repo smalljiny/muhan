@@ -89,7 +89,7 @@ export function useFamilyLiveWorld(
     await closeApps(apps)
   })
 
-  /** 앱을 띄운다. `enter`가 한 사람을 들여보낸다. */
+  /** 앱을 띄운다. `enter`가 한 사람을 들여보내고 접속 소속 정리가 끝나기를 기다린다. */
   return async function start() {
     // 부팅(`index.ts`)처럼 표 캐시를 시작한다. 누구 목록은 이 캐시만 본다.
     const store = createFamilyStore(families, repos.characters)
@@ -115,6 +115,8 @@ export function useFamilyLiveWorld(
     const enter = async ({ id }: FamilyPerson): Promise<Joined> => {
       const client = connect(url, `${id}-cookie`)
       const { reader } = await enterWorld(client, id)
+      // 접속 소속 정리는 진입 프레임과 따로 돈다. 남겨 두면 뒤이은 명령이 소속 행을 바꾸는 틈에 읽어 거울을 끈다.
+      await waitFor(() => !store.tracker.isUnverified(id))
       return { client, reader }
     }
     const characterOf = ({ id }: FamilyPerson) => h.liveRegistry.get(id)?.character
