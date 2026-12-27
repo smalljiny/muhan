@@ -109,7 +109,9 @@ export function CharacterSelect({
 
   // 초점이 있던 확인 칸이 줄과 함께 사라졌다.
   useLayoutEffect(() => {
-    if (deleted) titleRef.current?.focus()
+    if (!deleted) return
+    titleRef.current?.focus()
+    setConfirmingId(null)
   }, [deleted, titleRef])
 
   return (

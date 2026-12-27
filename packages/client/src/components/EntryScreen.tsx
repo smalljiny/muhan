@@ -5,7 +5,7 @@ import type { ConnectionStatus, WsClientSnapshot } from '../transport/wsClient'
 import { CharacterCreate } from './CharacterCreate'
 import { CharacterSelect } from './CharacterSelect'
 import styles from './EntryScreen.module.css'
-import type { CharacterCreation } from './useCharacterDraft'
+import { canChooseCharacter, type CharacterCreation } from './useCharacterDraft'
 
 export interface EntryScreenProps {
   status: ConnectionStatus
@@ -45,8 +45,7 @@ export function EntryScreen({
 }: EntryScreenProps) {
   const { phase, characterList, awaitingReply } = session
   const returnFocus = useReturnFocus(creation.creating, phase === 'selecting')
-  // 끊긴 뒤에도 새 소켓이 hello를 받을 때까지 phase가 남는다. 고를 수 있는 연결은 협상을 시작한 것뿐이다.
-  const connected = status === 'negotiating' && phase === 'selecting'
+  const connected = canChooseCharacter({ status, session })
 
   // 재연결하는 동안 phase가 바뀌어도 화면을 그대로 둔다.
   if (creation.creating) {

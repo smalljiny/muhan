@@ -140,7 +140,7 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
   const logoutButton = onLogout === undefined ? { wide: null, narrow: null } : placedLogout
   const actions = useGameActions(client)
   // 만들던 캐릭터. 게임 소켓이 다시 붙어도 남고, 게임에 들어가거나 로그아웃하면 버린다.
-  const creation = useCharacterDraft(snapshot.session, (request) => client.createCharacter(request))
+  const creation = useCharacterDraft(snapshot, (request) => client.createCharacter(request))
   const reconnect = useCallback(() => client.reconnect(), [client])
   const dismissError = useCallback(() => client.dismissError(), [client])
   // 로그에서 끈 채팅 채널 — 서버와 무관한 이 브라우저의 표시 설정이다. 저장소를 못 쓰는 브라우저에서도 재접속 뒤까지

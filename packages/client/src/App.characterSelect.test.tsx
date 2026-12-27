@@ -268,6 +268,18 @@ describe('캐릭터 선택: 삭제', () => {
     expect(enterButton('나래')).not.toHaveAttribute('aria-disabled')
   })
 
+  it('줄이 사라졌으면 그 캐릭터가 목록에 다시 와도 확인 칸이 저절로 열리지 않는다', async () => {
+    const { user, socket } = renderSelect()
+    await user.click(openButton('가람'))
+
+    emit(socket, listOf([NARAE]))
+    emit(socket, listOf([GARAM, NARAE]))
+
+    expect(openButton('가람')).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(title()).toHaveFocus()
+  })
+
   it('마지막 하나를 지워도 초점이 제목으로 간다', async () => {
     const { user, socket } = renderSelect([GARAM])
     await user.click(openButton('가람'))

@@ -7,6 +7,7 @@ import {
   type CreateCharacterRequest,
   type NameRejection,
   type SessionState,
+  type WsClientSnapshot,
 } from '../transport/wsClient'
 import { INITIAL_DRAFT, requestOf, type CharacterDraft } from './characterDraft'
 
@@ -37,11 +38,20 @@ function wasCreated({ name, before }: SentCreation, now: SessionState['character
   )
 }
 
+/** 고르거나 만들 수 있는 연결인지. 끊긴 뒤에도 새 소켓이 hello를 받을 때까지 phase가 남아 status도 본다. */
+export function canChooseCharacter({
+  status,
+  session,
+}: Pick<WsClientSnapshot, 'status' | 'session'>): boolean {
+  return status === 'negotiating' && session.phase === 'selecting'
+}
+
 /** send는 보냈는지를 돌려준다. */
 export function useCharacterDraft(
-  { phase, characterList, nameRejection }: SessionState,
+  snapshot: Pick<WsClientSnapshot, 'status' | 'session'>,
   send: (request: CreateCharacterRequest) => boolean,
 ): CharacterCreation {
+  const { phase, characterList, nameRejection, awaitingReply } = snapshot.session
   const [creating, setCreating] = useState(false)
   const [draft, setDraft] = useState(INITIAL_DRAFT)
   const [renamed, setRenamed] = useState(false)
@@ -65,7 +75,10 @@ export function useCharacterDraft(
     close: () => setCreating(false),
     change: (changed) => {
       setDraft((current) => ({ ...current, ...changed }))
-      if (changed.name !== undefined) setRenamed(true)
+      if (changed.name === undefined) return
+      setRenamed(true)
+      // 답을 받기 전에 끊겼으면 만들어졌는지 아직 모르므로, 다시 연결해 목록을 볼 때까지 남긴다.
+      if (canChooseCharacter(snapshot) && !awaitingReply) setSent(null)
     },
     submit: () => {
       const request = requestOf(draft)
