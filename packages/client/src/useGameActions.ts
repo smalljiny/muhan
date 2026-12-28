@@ -118,6 +118,7 @@ function createGameActions(client: WsClient) {
     flee: () => sendLogged(PLAIN_COMMAND_TEXT.flee, () => client.flee()),
     hide: () => sendLogged(PLAIN_COMMAND_TEXT.hide, () => client.hide()),
     upDmg: () => sendLogged(PLAIN_COMMAND_TEXT.upDmg, () => client.upDmg()),
+    viewMap: () => sendLogged(PLAIN_COMMAND_TEXT.map, () => client.viewMap()),
     cast: (spell: string, target: CastTarget) =>
       sendLogged(castText(client, spell, target), () => client.cast(spell, target)),
   }

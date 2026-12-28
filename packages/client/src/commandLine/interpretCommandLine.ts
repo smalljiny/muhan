@@ -52,9 +52,10 @@ import { interpretMemoCommand } from './interpretMemoCommand.js'
 import { interpretFingerCommand } from './interpretFingerCommand.js'
 import { interpretStatUpgradeCommand } from './interpretStatUpgradeCommand.js'
 import { interpretSocialVerb } from './interpretSocialAction.js'
+import { MAP_COMMAND_TEXT } from './mapCommand.js'
 import { resolveVerbEntry } from './resolveVerb.js'
 import { isSpeech, tokenizeCommandLine, type ParsedCommandLine } from './tokenizeCommandLine.js'
-import { reject, type CommandLineInterpretation } from './types.js'
+import { command, reject, type CommandLineInterpretation } from './types.js'
 
 type CommandLineHandler = (parsed: ParsedCommandLine) => CommandLineInterpretation
 
@@ -189,6 +190,7 @@ export function interpretCommandLine(line: string): CommandLineInterpretation {
 function interpretLine(line: string): CommandLineInterpretation {
   // 원본처럼 첫 글자만 본다 — 앞 공백이 있는 ` !…`는 펼치지 않고 일반 입력으로 해석한다(§3.8).
   if (line.startsWith(REPEAT_PREFIX)) return PASSTHROUGH
+  if (line.trimStart() === MAP_COMMAND_TEXT) return command({ type: 'map:view' })
   const parsed = tokenizeCommandLine(line)
   const entry = resolveVerbEntry(parsed.verb)
   const handlerName = entry?.handler ?? null

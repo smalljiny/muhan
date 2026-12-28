@@ -231,32 +231,33 @@
 - **Done**: 6da8088cf64947cd12be7953193bf2563dc76eca
 - **Commit**: `feat(server): 가 본 곳만 담은 지역 지도를 보낸다`
 
-### [ ] Story 7: 출구 칸을 인접 지도로 바꾸기
+### [x] Story 7: 출구 칸을 인접 지도로 바꾸기
 - **Type**: tdd
 - **Goal**: 방 패널의 출구 칸이 갈 수 있는 방향의 옆방 이름이나 `?`를 보이고, 누르면 지금처럼 이동한다.
 - **Tasks**:
-  - [ ] T7.1 — 배치와 읽히는 이름의 실패 테스트를 쓴다
-  - [ ] T7.2 — 출구와 가는 곳을 함께 배치하는 함수로 바꾼다
+  - [x] T7.1 — 배치와 읽히는 이름의 실패 테스트를 쓴다
+  - [x] T7.2 — 출구와 가는 곳을 함께 배치하는 함수로 바꾼다
     - `packages/client/src/components/exitLayout.ts`. 칸의 자리, 접은 줄, `위`·`밑`, 그 밖의 출구를 돌려준다. 같은 방향이 두 번 오면 두 번째부터 그 밖의 출구다. 이름이 아니라 자리(index)로 `exitPlaces`와 짝짓는다. 출구 줄이 쓰는 `exitKeys`는 남긴다.
-  - [ ] T7.3 — 인접 지도 컴포넌트를 만들고 `ExitGrid`를 지운다
+  - [x] T7.3 — 인접 지도 컴포넌트를 만들고 `ExitGrid`를 지운다
     - 새 파일: `components/ExitMap.tsx`, `ExitMap.module.css`, `ExitMap.test.tsx`. 지우는 파일: `ExitGrid.tsx`, `.module.css`, `.test.tsx`.
     - 칸 높이는 `보통`에서 56px이고 글자 크기를 따라 커진다. 방 이름은 두 줄까지, 모르면 점선과 `?`, 빈 이름은 `이름 없는 곳`이다. 잇는 선은 장식이라 읽히지 않는다.
     - DOM의 차례는 북서, 북, 북동, 위, 서, 동, 남서, 남, 남동, 밑, 그 밖이고, `위`·`밑`의 자리는 CSS로 아래에 둔다.
     - `위`·`밑`에는 가는 곳의 이름을 함께, 그 밖의 버튼에는 출구 이름만 적는다. 그 밖의 버튼도 모르면 점선이고, 가는 곳은 접근성 이름에 넣는다.
-  - [ ] T7.4 — 방 패널에 잇고 이동과 로그가 그대로인지 확인한다
-  - [ ] T7.5 — 실제 브라우저의 배치를 보는 e2e를 쓴다
+  - [x] T7.4 — 방 패널에 잇고 이동과 로그가 그대로인지 확인한다
+  - [x] T7.5 — 실제 브라우저의 배치를 보는 e2e를 쓴다
     - 새 파일: `packages/client/e2e/exitMap.spec.ts`(가짜 게임 서버).
-  - [ ] T7.6 — 인접 지도의 실제 높이와 이름이 잘리는 정도를 잰다
+  - [x] T7.6 — 인접 지도의 실제 높이와 이름이 잘리는 정도를 잰다
     - 스펙 §6의 첫째 항목이다. `rooms.json`에서 이름이 긴 방과 출구가 많은 방을 포함해 방 60개를 골라, 1440px `보통`, 1440px `더 크게`, 390px `보통`, 320px `더 크게`에서 지도 높이(중앙값, 최대)와 이름이 두 줄을 넘어 잘린 칸의 비율을 잰다. 네 화면을 나란히 돌린다.
     - 결과를 Story 보고서에 적고 사용자에게 보인다. 치수를 바꾸기로 하면 이 Story에서 고친다.
 - **Completion Criteria**:
-  - [ ] `exitLayout.test.ts`: 출구가 없는 줄은 결과에 없고, 방향 출구가 없으면 가운데 줄 하나만 남는다. 같은 방향 두 개의 이름이 서로 바뀌지 않는다
-  - [ ] `ExitMap.test.tsx`: 버튼 이름이 `북, 분수대`, `북, 안 가 본 곳`, `북, 이름 없는 곳`이고, 버튼의 차례가 T7.3의 차례와 같다. 방향이 없는 출구의 버튼은 보이는 글이 출구 이름뿐이고, 접근성 이름에는 가는 곳이나 `안 가 본 곳`이 들어간다. 못 가는 방향은 그려지지 않는다
-  - [ ] `RoomPanel.test.tsx`와 `App.test.tsx`: 누르면 그 출구 이름으로 `world:move`가 나가고 같은 명령이 로그에 남는다(이동과 로그 유지)
-  - [ ] `pnpm --filter client e2e exitMap.spec.ts` 통과: 칸 높이가 `보통`에서 56px, `더 크게`에서 더 높다. 이동해 누른 버튼이 사라지면 초점이 출구 칸에 남는다. 폭 320px `더 크게`에서 `document.documentElement.scrollWidth`가 화면 폭을 넘지 않는다
-  - [ ] Story 보고서에 T7.6의 네 화면 수치가 있다
-  - [ ] `grep -rn 'ExitGrid' packages/client --include='*.ts' --include='*.tsx' --include='*.css' --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=coverage`가 출력 없이 1로 끝난다
-  - [ ] 공통 검사 통과
+  - [x] `exitLayout.test.ts`: 출구가 없는 줄은 결과에 없고, 방향 출구가 없으면 가운데 줄 하나만 남는다. 같은 방향 두 개의 이름이 서로 바뀌지 않는다
+  - [x] `ExitMap.test.tsx`: 버튼 이름이 `북, 분수대`, `북, 안 가 본 곳`, `북, 이름 없는 곳`이고, 버튼의 차례가 T7.3의 차례와 같다. 방향이 없는 출구의 버튼은 보이는 글이 출구 이름뿐이고, 접근성 이름에는 가는 곳이나 `안 가 본 곳`이 들어간다. 못 가는 방향은 그려지지 않는다
+  - [x] `RoomPanel.test.tsx`와 `App.test.tsx`: 누르면 그 출구 이름으로 `world:move`가 나가고 같은 명령이 로그에 남는다(이동과 로그 유지)
+  - [x] `pnpm --filter client e2e exitMap.spec.ts` 통과: 칸 높이가 `보통`에서 56px, `더 크게`에서 더 높다. 이동해 누른 버튼이 사라지면 초점이 출구 칸에 남는다. 폭 320px `더 크게`에서 `document.documentElement.scrollWidth`가 화면 폭을 넘지 않는다
+  - [x] Story 보고서에 T7.6의 네 화면 수치가 있다
+  - [x] `grep -rn 'ExitGrid' packages/client --include='*.ts' --include='*.tsx' --include='*.css' --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=coverage`가 출력 없이 1로 끝난다
+  - [x] 공통 검사 통과
+- **Done**: ba598406866c02240ff37c1f894e931f2127dafd
 - **Commit**: `feat(client): 출구 칸에 옆방 이름을 지도로 보인다`
 
 ### [ ] Story 8: 지역 지도 열기와 그림

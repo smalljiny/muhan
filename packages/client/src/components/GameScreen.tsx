@@ -14,6 +14,7 @@ import styles from './GameScreen.module.css'
 import type { PickedProduct } from './logTable'
 import { InputArea, type CommandLineProps, type FillRequest } from './InputArea'
 import { PanelButtons } from './PanelButtons'
+import { RegionMap } from './RegionMap'
 import { RoomPanel, type RoomPanelProps } from './RoomPanel'
 import { SelfPanel } from './SelfPanel'
 import { SidePanel } from './SidePanel'
@@ -22,6 +23,7 @@ import type { FirstStepsState } from './useFirstSteps'
 import { useNarrowViewport } from './useNarrowViewport'
 import type { OptionsButtonProps } from './useOptionsButton'
 import { usePanelSheet, type PanelSheet } from './usePanelSheet'
+import type { RegionMapView } from './useRegionMap'
 import type { TellSoundState } from './useTellSound'
 import type { TextSizeState } from './useTextSize'
 import { VitalsSummary } from './VitalsSummary'
@@ -34,6 +36,7 @@ export interface GameScreenProps {
   firstSteps?: FirstStepsState
   textSize: TextSizeState
   tellSound: TellSoundState
+  regionMap: RegionMapView
   logRef?: Ref<GameLogHandle>
   /** 좁은 화면에서만 준다. */
   optionsButton?: OptionsButtonProps | null
@@ -60,6 +63,7 @@ export function GameScreen({
   firstSteps,
   textSize,
   tellSound,
+  regionMap,
   logRef,
   optionsButton = null,
   logoutButton = null,
@@ -87,9 +91,11 @@ export function GameScreen({
   )
   // 글쓰기 칸이 열린 동안에는 칸, 로그, `도망`만 쓴다. 한 줄로 받는 대화는 막지 않는다.
   const boxOpen = commandLine.compose != null
-  const { openPanel, dismiss, sheet, openerProps, counterpartProps } = usePanelSheet(
+  const mapOpen = regionMap.map !== null
+  const { shownPanel, dismiss, sheet, openerProps, counterpartProps } = usePanelSheet(
     narrow,
     boxOpen,
+    { shown: mapOpen, dismiss: regionMap.dismiss },
   )
   // 닫힌 소켓과 hello 전 새 소켓 구간의 송신을 막는다.
   const disabled = snapshot.status !== 'ready'
@@ -108,24 +114,34 @@ export function GameScreen({
       <main className={styles.center}>
         {session.phase === 'resumed' && <p className={styles.resumed}>재접속됨</p>}
         {narrow && <VitalsSummary stats={stats} />}
-        <GameLog
-          ref={logRef}
-          events={events}
-          olderChat={olderChat}
-          commands={commands}
-          hidden={channelFilter.hidden}
-          selfCharacterId={selfCharacterId}
-          gold={stats?.gold ?? null}
-          onRun={commandLine.onSubmit}
-          picked={picked}
-          onPick={pickProduct}
-          options={options}
-          onFill={fillFromTable}
-          disabled={disabled}
-          composing={commandLine.composing}
-          firstSteps={firstSteps}
-          onUnseenTell={tellSound.notify}
-        />
+        <div className={styles.log}>
+          <GameLog
+            ref={logRef}
+            events={events}
+            olderChat={olderChat}
+            commands={commands}
+            hidden={channelFilter.hidden}
+            selfCharacterId={selfCharacterId}
+            gold={stats?.gold ?? null}
+            onRun={commandLine.onSubmit}
+            picked={picked}
+            onPick={pickProduct}
+            options={options}
+            onFill={fillFromTable}
+            disabled={disabled}
+            composing={commandLine.composing}
+            firstSteps={firstSteps}
+            onUnseenTell={tellSound.notify}
+            tabbable={!mapOpen}
+          />
+          {regionMap.map !== null && (
+            <RegionMap
+              map={regionMap.map}
+              frameRef={regionMap.frameRef}
+              onClose={regionMap.close}
+            />
+          )}
+        </div>
         <InputArea
           room={room}
           inventory={inventory}
@@ -149,7 +165,7 @@ export function GameScreen({
               <ExitRow
                 {...roomProps}
                 {...counterpartProps('room')}
-                covered={openPanel === 'room'}
+                covered={shownPanel === 'room'}
                 inert={boxOpen}
               />
             )
@@ -173,6 +189,7 @@ export function GameScreen({
         selfCharacterId={selfCharacterId}
         onAttack={actions.attack}
         onGetItem={actions.getItem}
+        onOpenMap={(button) => regionMap.open(actions.viewMap, button)}
       />
     </div>
   )

@@ -36,6 +36,8 @@ interface GameLogScrollerProps {
   /** 숨긴 줄까지 넣은 마지막 기록의 번호. */
   recordSeq: number
   hidden: ReadonlySet<ChatStreamChannel>
+  /** Tab으로 갈 수 있는지. 거짓이어도 초점은 받는다. */
+  tabbable: boolean
   /** 바닥을 떠나면 그때의 마지막 기록 번호를, 바닥에 돌아오면 null을 받는다. 마운트할 때는 늘 null을 받는다. */
   onLeftAtChange: (leftAt: number | null) => void
   children: ReactNode
@@ -177,7 +179,7 @@ export class GameLogScroller extends Component<GameLogScrollerProps> {
         className={styles.log}
         role="log"
         aria-label="기록"
-        tabIndex={0}
+        tabIndex={this.props.tabbable ? 0 : -1}
         style={NO_SCROLL_ANCHORING}
         onScroll={this.handleScroll}
       >

@@ -4,7 +4,7 @@ import type { ServerEvent } from 'shared/protocol'
 import type { TextSize } from '../src/components/textSizeStorage'
 import { makeRoom, roomEvent } from '../src/test/roomFixtures.testutil'
 import { serveGame } from './fakeGameServer'
-import { DESKTOP, saveTextSize } from './screenFit'
+import { DESKTOP, rectOf, saveTextSize } from './screenFit'
 
 // 인접 지도의 배치 e2e — 칸의 높이와 자리, 넘침, 이동 뒤의 초점은 jsdom이 모른다. 게임 소켓을 가짜 서버로 바꾼다.
 
@@ -46,12 +46,6 @@ async function openGame(
   await expect(exitList(page)).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
   return game
-}
-
-async function rectOf(locator: Locator) {
-  const rect = await locator.boundingBox()
-  if (rect === null) throw new Error('보이지 않는 요소다')
-  return rect
 }
 
 test('칸 높이는 `보통`에서 56px이고 `더 크게`에서 더 높다', async ({ page }) => {
@@ -107,6 +101,50 @@ for (const [label, size] of [
     expect(down.y).toBe(up.y)
     expect(down.x).toBeGreaterThan(up.x + up.width)
     expect(other.y).toBeGreaterThan(up.y + up.height)
+  })
+}
+
+for (const size of ['normal', 'larger'] as const) {
+  test(`${size}: 두 줄을 넘는 이름은 줄마다 상자의 왼쪽 끝에서 시작하고, 한 줄인 이름은 칸의 가운데 있다`, async ({
+    page,
+  }) => {
+    // 브라우저는 줄의 자리를 먼저 정하고 `…`를 붙인다. 줄이 상자 안쪽에서 시작하면 그만큼 `…`가 끝에서 잘린다.
+    // 잘린 `…`는 scrollWidth에 잡히지 않아 줄이 시작하는 자리를 잰다.
+    const wide = [
+      '주택가의 어느 골목길 안쪽 막다른 곳',
+      LONG,
+      '가나다라마바사아자차카타파하가나다라',
+    ]
+    await openGame(
+      page,
+      DESKTOP,
+      size,
+      makeRoom({ ...emptyRoom, exits: ['북', '서', '남', '동'], exitPlaces: [...wide, '성문'] }),
+    )
+    const placeOf = (name: string) => exitButton(page, name).locator('> span').last()
+    const lineStarts = (name: string) =>
+      placeOf(name).evaluate((it) => {
+        const text = it.firstChild
+        if (!(text instanceof Text)) throw new Error('이름이 없다')
+        const range = document.createRange()
+        const starts = new Map<number, number>()
+        for (let index = 0; index < text.length; index += 1) {
+          range.setStart(text, index)
+          range.setEnd(text, index + 1)
+          const { top, left } = range.getBoundingClientRect()
+          if (!starts.has(top)) starts.set(top, left - it.getBoundingClientRect().left)
+        }
+        return [...starts.values()]
+      })
+    for (const name of ['북', '서', '남']) {
+      const starts = await lineStarts(name)
+      expect(starts.length, `${name}의 줄 수`).toBeGreaterThan(2)
+      expect(Math.max(...starts.map(Math.abs)), `${name}의 줄이 시작하는 자리`).toBeLessThan(1)
+    }
+
+    const [cell, place] = [await rectOf(exitButton(page, '동')), await rectOf(placeOf('동'))]
+    const middle = (rect: typeof cell) => rect.x + rect.width / 2
+    expect(Math.abs(middle(place) - middle(cell))).toBeLessThanOrEqual(1)
   })
 }
 

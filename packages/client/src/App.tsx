@@ -22,6 +22,7 @@ import { useCharacterDraft } from './components/useCharacterDraft'
 import { useFirstSteps } from './components/useFirstSteps'
 import { useFirstTimeTips } from './components/useFirstTimeTips'
 import { useOptionsButton } from './components/useOptionsButton'
+import { useRegionMap } from './components/useRegionMap'
 import { useTellSound } from './components/useTellSound'
 import { useTextSize } from './components/useTextSize'
 import { useLogout } from './session/useLogout'
@@ -69,25 +70,6 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
 
   // 마지막으로 보낸 줄(줄임말이면 조각)이 모르는 명령이면 그 줄. 추천 버튼이 이것으로 고쳐 쓴 글을 보인다.
   const [unknownCommand, setUnknownCommand] = useState<UnknownCommand | null>(null)
-  // 명령 입력란 한 줄 — 아이템 명령이면 구조화 명령, 로컬 거부면 오류 배너, 그 밖은 원문 debug:echo(#264 G4).
-  const runCommandLine = useCallback(
-    (text: string) => {
-      const result = interpretCommandLine(text)
-      setUnknownCommand(unknownVerbOf(text) === null ? null : { text })
-      switch (result.kind) {
-        case 'command':
-          client.send(result.command)
-          break
-        case 'reject':
-          client.rejectLocally(result.message)
-          break
-        case 'passthrough':
-          client.sendEcho(text)
-          break
-      }
-    },
-    [client],
-  )
   // 재접속하면 입력줄이 다시 만들어지므로 이전 명령은 여기에 둔다.
   const { entries: history, remember } = useCommandHistory()
   // 입력줄에서 받은 명령을 친 그대로 로그에 남기고 기억한다. 해석하지 못하거나 거부할 줄도 남기고 빈 줄은 남기지 않는다.
@@ -116,6 +98,31 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
   const queueActive = snapshot.status === 'ready' && entered && !composer.active
   // 연결이 끊기거나 대화, 글쓰기가 열리면 지운다. 끝난 뒤에도 되살아나지 않는다.
   if (!queueActive && unknownCommand !== null) setUnknownCommand(null)
+  // 한 줄로 받는 대화는 막지 않는다. 글쓰기 칸이 열리면 닫는다.
+  const regionMap = useRegionMap({
+    map: snapshot.map,
+    mapRequest: snapshot.mapRequest,
+    usable: snapshot.status === 'ready' && entered && composer.draft == null,
+  })
+  const { open: openMap } = regionMap
+  // 명령 입력란 한 줄 — 아이템 명령이면 구조화 명령, 로컬 거부면 오류 배너, 그 밖은 원문 debug:echo(#264 G4).
+  const runCommandLine = (text: string) => {
+    const result = interpretCommandLine(text)
+    setUnknownCommand(unknownVerbOf(text) === null ? null : { text })
+    switch (result.kind) {
+      case 'command':
+        // 지도는 답이 와야 열리므로 청한 것을 기억한다. 명령은 친 때에 이미 로그에 남겼다.
+        if (result.command.type === 'map:view') openMap(() => client.viewMap(), null)
+        else client.send(result.command)
+        break
+      case 'reject':
+        client.rejectLocally(result.message)
+        break
+      case 'passthrough':
+        client.sendEcho(text)
+        break
+    }
+  }
   // 입력란 제출과, 글을 그대로 보내는 추천, 표, `설정`의 버튼만 명령 대기열을 거친다 — 줄임말이면 조각을 첫 조각 즉시·이후 100ms 간격으로 넘기고(D12),
   // 연결 ready·진입 단계를 벗어나거나 composer가 열리면 남은 줄을 버린다. 그 밖의 버튼은 거치지 않는다.
   const submitCommandLine = useCommandQueue({
@@ -193,6 +200,7 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
           firstSteps={firstSteps}
           textSize={textSize}
           tellSound={tellSound}
+          regionMap={regionMap}
           logRef={logRef}
           optionsButton={optionsButton.narrow}
           logoutButton={logoutButton.narrow}

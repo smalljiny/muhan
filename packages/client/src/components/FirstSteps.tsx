@@ -4,6 +4,7 @@ import { Fragment, type Ref } from 'react'
 
 import styles from './FirstSteps.module.css'
 import { TableSection } from './LogTableParts'
+import { useTabIndex } from './tabbable'
 
 interface Step {
   /** 칠 글. 하나의 일에 여럿이면 나란히 적는다. */
@@ -25,12 +26,13 @@ interface FirstStepsProps {
 }
 
 export function FirstSteps({ ref, onDismiss }: FirstStepsProps) {
+  const tabIndex = useTabIndex()
   return (
     <li ref={ref}>
       <TableSection
         title="처음 오셨나요?"
         note={
-          <button type="button" className={styles.dismiss} onClick={onDismiss}>
+          <button type="button" className={styles.dismiss} tabIndex={tabIndex} onClick={onDismiss}>
             다시 보지 않기
           </button>
         }

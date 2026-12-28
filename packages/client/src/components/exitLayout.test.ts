@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { exitKeys, exitLayout } from './exitLayout'
+import { compassOf, exitKeys, exitLayout } from './exitLayout'
 
 /** 가는 곳을 모두 모르는 출구의 배치. */
 const unknown = (exits: readonly string[]) =>
@@ -10,6 +10,25 @@ const unknown = (exits: readonly string[]) =>
   )
 const placesOf = (exits: readonly string[]) =>
   unknown(exits).spots.map(({ name, at }) => [name, at === 'floor' ? 'floor' : [at.row, at.column]])
+
+describe('compassOf', () => {
+  it.each([
+    ['북서', -1, -1],
+    ['북', 0, -1],
+    ['북동', 1, -1],
+    ['서', -1, 0],
+    ['동', 1, 0],
+    ['남서', -1, 1],
+    ['남', 0, 1],
+    ['남동', 1, 1],
+  ])('%s은 (%i, %i)다', (name, x, y) => {
+    expect(compassOf(name)).toEqual({ x, y })
+  })
+
+  it.each(['위', '밑', '문', '북쪽', ''])('방위가 아닌 이름 `%s`에는 방향이 없다', (name) => {
+    expect(compassOf(name)).toBeUndefined()
+  })
+})
 
 describe('exitLayout', () => {
   it('받은 순서와 상관없이 읽는 차례로 돌려주고, 자리는 방향으로 정한다', () => {

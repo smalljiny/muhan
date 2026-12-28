@@ -24,6 +24,7 @@ export interface ExitLayout {
 
 const FLOOR = 'floor'
 const HERE_ROW = 1
+const HERE_COLUMN = 1
 
 /** 읽는 차례로 적은 방향과, 접기 전의 줄과 열. */
 const DIRECTIONS = new Map<string, readonly [row: number, column: number] | typeof FLOOR>([
@@ -38,6 +39,13 @@ const DIRECTIONS = new Map<string, readonly [row: number, column: number] | type
   ['남동', [2, 2]],
   ['밑', FLOOR],
 ])
+
+/** 출구 이름의 방향. x는 동쪽, y는 남쪽이 양수다. 방위가 아닌 이름(`위`, `밑`, `문` 따위)이면 undefined다. */
+export function compassOf(name: string): Readonly<{ x: number; y: number }> | undefined {
+  const at = DIRECTIONS.get(name)
+  if (at === undefined || at === FLOOR) return undefined
+  return { x: at[1] - HERE_COLUMN, y: at[0] - HERE_ROW }
+}
 
 /** exits와 exitPlaces는 순서로 짝짓는다. 한 방에 이름이 같은 출구가 둘일 수 있다. */
 export function exitLayout(

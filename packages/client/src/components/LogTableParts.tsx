@@ -4,6 +4,7 @@ import { useId, type KeyboardEvent, type MouseEvent, type ReactNode } from 'reac
 import type { LogTableEvent } from './logTable'
 import styles from './LogTableView.module.css'
 import { isRepeatedClick, preventHeldEnter } from './pressOnce'
+import { useTabIndex } from './tabbable'
 
 export interface TableButtonProps {
   /** 지금 방에서 받은 표인지. 아니면 버튼이 듣지 않는다. 설정 표는 방 대신 지금 값을 아는지를 넘긴다. */
@@ -40,11 +41,12 @@ export function TableButton({
   onKeyDown,
   children,
 }: TableButtonShellProps) {
+  const tabIndex = useTabIndex(latest)
   return (
     <button
       type="button"
       className={className}
-      tabIndex={latest ? undefined : -1}
+      tabIndex={tabIndex}
       aria-label={label}
       aria-pressed={pressed}
       aria-disabled={here ? undefined : true}

@@ -123,6 +123,9 @@ const CASES: Readonly<Record<keyof GameActions, readonly Case[]>> = {
   flee: [{ press: (a) => a.flee(), frame: { type: 'combat:flee' }, text: '도망' }],
   hide: [{ press: (a) => a.hide(), frame: { type: 'world:hide' }, text: '숨어' }],
   upDmg: [{ press: (a) => a.upDmg(), frame: { type: 'combat:upDmg' }, text: '잠력격발' }],
+  viewMap: [
+    { press: (a) => a.viewMap(), frame: { type: 'map:view', id: 'map:view:1' }, text: '지도' },
+  ],
   cast: [
     {
       press: (a) => a.cast('화염', { kind: 'self' }),
@@ -195,6 +198,16 @@ describe('useGameActions', () => {
 
     expect(sentFrames(socket)).toHaveLength(1)
     expect(texts()).toEqual([])
+  })
+
+  it('지도의 답을 기다리는 동안에는 보내지도 남기지도 않는다', () => {
+    const { socket, actions, texts } = setup()
+    actions.viewMap()
+
+    expect(actions.viewMap()).toBe(false)
+
+    expect(sentFrames(socket)).toHaveLength(1)
+    expect(texts()).toEqual(['지도'])
   })
 
   it('누른 순간의 목록으로 번호를 센다', () => {

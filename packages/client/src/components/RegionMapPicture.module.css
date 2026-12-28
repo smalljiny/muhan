@@ -1,0 +1,123 @@
+/* 길이의 단위는 작은 글자의 em이다. 칸 사이의 거리는 regionMapGeometry의 CELL이고, 칸의 크기를 바꾸면 함께 본다. */
+.view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--color-bg);
+  font-size: var(--font-size-small);
+}
+
+/* 원점을 가운데 두고, 가운데 올 자리만큼 거꾸로 옮긴다. */
+.layer {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+}
+
+.lines {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1em;
+  height: 1em;
+  overflow: visible;
+  stroke: var(--color-exit-border);
+  stroke-width: 2px;
+}
+
+.lines line {
+  vector-effect: non-scaling-stroke;
+}
+
+/* 그림의 방향을 믿을 수 없는 길이라 가늘고 흐리다. 점선은 모르는 곳에만 쓴다. */
+.lines [data-kind='loosePath'] {
+  stroke: var(--color-border-strong);
+  stroke-width: 1px;
+}
+
+.lines [data-kind='toRegion'],
+.lines [data-kind='toUnknownRegion'] {
+  stroke: var(--color-action);
+  stroke-width: 1px;
+}
+
+.lines [data-kind='unknown'],
+.lines [data-kind='toUnknownRegion'] {
+  stroke-dasharray: 5 4;
+}
+
+.tile {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 6em;
+  height: 4em;
+  padding: 0 2px;
+  border: 1px solid var(--color-exit-border);
+  overflow: hidden;
+  line-height: 1.25;
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.room {
+  background: var(--color-active);
+  color: var(--color-text-heading);
+}
+
+.room[data-here] {
+  border-color: var(--color-action);
+  background: var(--color-action);
+  color: var(--color-bg);
+  font-weight: 700;
+}
+
+.marker {
+  border-color: var(--color-action);
+  background: var(--color-surface);
+  color: var(--color-action);
+}
+
+.marker[data-unknown] {
+  border-style: dashed;
+}
+
+.exitName {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--color-text-notice);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 칸에 다 들어가지 않는 이름은 줄인다. 낱말이 아니라 글자에서 줄을 바꿔 좁은 칸에 더 많이 보인다. */
+.name,
+.region {
+  display: -webkit-box;
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.region {
+  -webkit-line-clamp: 2;
+}
+
+/* 선 끝에 겹쳐 두고 바탕을 칠해, 글자 뒤로 선이 비치지 않게 한다. */
+.unknown {
+  position: absolute;
+  padding: 0 2px;
+  background: var(--color-bg);
+  color: var(--color-text-notice);
+  font-weight: 700;
+  line-height: 1;
+  transform: translate(-50%, -50%);
+}

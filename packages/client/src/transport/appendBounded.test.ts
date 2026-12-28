@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { appendBounded } from './appendBounded.js'
+import { appendBounded, commandsFrom } from './appendBounded.js'
 
 describe('appendBounded', () => {
   it('상한 미만이면 기존 항목 뒤에 새 항목이 순서대로 남는다', () => {
@@ -47,4 +47,19 @@ describe('appendBounded', () => {
       expect(() => appendBounded([1], 2, limit)).toThrow(RangeError)
     },
   )
+})
+
+describe('commandsFrom', () => {
+  const commands = [{ seq: 1 }, { seq: 3 }, { seq: 5 }]
+
+  it('남은 첫 이벤트보다 앞선 명령을 뺀다', () => {
+    expect(commandsFrom(commands, 4)).toEqual([{ seq: 5 }])
+  })
+
+  it.each([
+    ['뺄 것이 없으면', commands, 0],
+    ['비어 있으면', [], 9],
+  ])('%s 같은 참조를 돌려준다', (_name, list, firstSeq) => {
+    expect(commandsFrom(list, firstSeq)).toBe(list)
+  })
 })

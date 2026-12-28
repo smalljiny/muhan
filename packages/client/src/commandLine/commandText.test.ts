@@ -316,6 +316,7 @@ describe('대상이 없는 글', () => {
     [PLAIN_COMMAND_TEXT.flee, '도망', 'combat:flee'],
     [PLAIN_COMMAND_TEXT.hide, '숨어', 'world:hide'],
     [PLAIN_COMMAND_TEXT.upDmg, '잠력격발', 'combat:upDmg'],
+    [PLAIN_COMMAND_TEXT.map, '지도', 'map:view'],
     [PLAIN_COMMAND_TEXT.clearWimpy, '도망수치 해제', 'character:clearOption'],
     [PLAIN_COMMAND_TEXT.options, '설정', 'character:setOption'],
     [setWimpyCommandText(30), '도망수치 30 설정', 'character:setOption'],

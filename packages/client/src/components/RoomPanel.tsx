@@ -17,6 +17,7 @@ import type { RoomState } from '../transport/roomState'
 import { ExitMap } from './ExitMap'
 import { obscuredRoomLines } from './obscuredRoomText'
 import panel from './panel.module.css'
+import { isRepeatedClick, preventHeldEnter } from './pressOnce'
 import { NO_EXIT } from './roomFallbackText'
 import styles from './RoomPanel.module.css'
 
@@ -30,7 +31,9 @@ export interface RoomPanelProps {
   onAttack: (instanceId: string) => void
   /** 사물 행 `주워` — 그 행의 instanceId를 가공 없이 넘긴다. */
   onGetItem: (instanceId: string) => void
-  /** 미연결 시 조작 차단 — 참이면 출구·공격·주워 버튼을 모두 비활성화한다. */
+  /** `지도` — 닫을 때 초점이 돌아올 누른 버튼을 넘긴다. */
+  onOpenMap: (button: HTMLButtonElement) => void
+  /** 미연결 시 조작 차단 — 참이면 출구·공격·주워·지도 버튼을 모두 비활성화한다. */
   disabled?: boolean
 }
 
@@ -114,49 +117,84 @@ function Items({ items, onGetItem, disabled }: ItemsProps) {
   )
 }
 
+type HeadProps = Pick<RoomPanelProps, 'room' | 'onOpenMap' | 'disabled'>
+
+/**
+ * 출구의 제목과 `지도` 버튼. 가려진 방에서는 제목 자리에 원문 문구를 둔다. 방이 바뀌거나 가려져도 버튼은 같은 요소라
+ * 초점이 남는다.
+ */
+function Head({ room, onOpenMap, disabled }: HeadProps) {
+  return (
+    <div className={styles.head}>
+      {room.obscured === undefined ? (
+        <h2 className={panel.title}>출구</h2>
+      ) : (
+        <div>
+          {obscuredRoomLines(room.obscured).map((line) => (
+            <p key={line} className={styles.obscured}>
+              {line}
+            </p>
+          ))}
+        </div>
+      )}
+      <button
+        type="button"
+        className={styles.map}
+        disabled={disabled}
+        onKeyDown={preventHeldEnter}
+        onClick={(event) => {
+          if (!isRepeatedClick(event)) onOpenMap(event.currentTarget)
+        }}
+      >
+        지도
+      </button>
+    </div>
+  )
+}
+
+type ExitsProps = Pick<RoomPanelProps, 'room' | 'onMove' | 'disabled'>
+
+function Exits({ room, onMove, disabled }: ExitsProps) {
+  if (room.exits.length === 0) return <p className={panel.empty}>{NO_EXIT}</p>
+  return (
+    <ExitMap
+      roomName={room.name}
+      exits={room.exits}
+      exitPlaces={room.exitPlaces}
+      onMove={onMove}
+      disabled={disabled}
+    />
+  )
+}
+
 export function RoomPanel({
   room,
   selfCharacterId,
   onMove,
   onAttack,
   onGetItem,
+  onOpenMap,
   disabled,
 }: RoomPanelProps) {
-  // 가려진 방(obscured, 스펙 §3.5·D10) — 원문 문구 줄만 그리고 나머지 섹션은 건너뛴다.
+  // 가려진 방(obscured, 스펙 §3.5·D10) — 원문 문구 줄과 `지도`만 그리고 나머지는 건너뛴다.
   // 가려진 동안 presence가 고친 occupants도 그리지 않는다(다음 world:room이 목록을 바꾼다).
-  if (room.obscured !== undefined) {
-    return (
-      <section aria-label="방" className={styles.room} data-room-id={room.roomId}>
-        {obscuredRoomLines(room.obscured).map((line) => (
-          <p key={line} className={styles.obscured}>
-            {line}
-          </p>
-        ))}
-      </section>
-    )
-  }
-
+  const visible = room.obscured === undefined
   // 필터 결과의 길이로 분기한다 — 원본 occupants 길이로 판정하면 본인만 있던 방에서 빈 목록이 남는다.
   const others = room.occupants.filter((occupant) => occupant.characterId !== selfCharacterId)
 
   return (
     <section aria-label="방" className={styles.room} data-room-id={room.roomId}>
-      <RoomSection title="출구">
-        {room.exits.length === 0 ? (
-          <p className={panel.empty}>{NO_EXIT}</p>
-        ) : (
-          <ExitMap
-            roomName={room.name}
-            exits={room.exits}
-            exitPlaces={room.exitPlaces}
-            onMove={onMove}
-            disabled={disabled}
-          />
-        )}
-      </RoomSection>
-      <Creatures creatures={room.creatures} onAttack={onAttack} disabled={disabled} />
-      <People people={others} />
-      <Items items={room.items} onGetItem={onGetItem} disabled={disabled} />
+      <div className={panel.section}>
+        <Head room={room} onOpenMap={onOpenMap} disabled={disabled} />
+        {visible && <Exits room={room} onMove={onMove} disabled={disabled} />}
+      </div>
+      {visible && (
+        <>
+          <Creatures creatures={room.creatures} onAttack={onAttack} disabled={disabled} />
+          <People people={others} />
+          <Items items={room.items} onGetItem={onGetItem} disabled={disabled} />
+        </>
+      )}
     </section>
   )
 }

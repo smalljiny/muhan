@@ -23,6 +23,12 @@ export type Screen = (typeof SCREENS)[number]
 export const saveTextSize = (page: Page, size: TextSize) =>
   page.addInitScript((value) => localStorage.setItem('muhan:textSize:v1', value), size)
 
+export async function rectOf(locator: Locator) {
+  const rect = await locator.boundingBox()
+  if (rect === null) throw new Error('보이지 않는 요소다')
+  return rect
+}
+
 export async function setScreen(page: Page, [, viewport, size]: Screen): Promise<void> {
   await saveTextSize(page, size)
   await page.setViewportSize(viewport)

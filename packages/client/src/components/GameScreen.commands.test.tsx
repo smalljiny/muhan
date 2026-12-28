@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { expect, it } from 'vitest'
 
+import { CLOSED_MAP } from '../test/mapFixtures.testutil'
 import { makeHarness } from '../test/wsHarness.testutil'
 import { useGameActions } from '../useGameActions'
 import type { WsClient } from '../transport/wsClient'
@@ -18,6 +19,7 @@ function Screen({ client }: { client: WsClient }) {
       channelFilter={useChannelFilter()}
       textSize={useTextSize()}
       tellSound={useTellSound()}
+      regionMap={CLOSED_MAP}
     />
   )
 }

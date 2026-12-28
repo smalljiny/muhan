@@ -73,13 +73,16 @@
   color: inherit;
 }
 
-/* 두 줄을 넘는 이름은 줄인다. 낱말이 아니라 글자에서 줄을 바꿔 좁은 칸에 더 많이 보인다. */
+/* 두 줄을 넘는 이름은 줄인다. 낱말이 아니라 글자에서 줄을 바꿔 좁은 칸에 더 많이 보인다.
+   줄은 왼쪽에 맞춘다. 가운데에 맞추면 브라우저가 줄을 옮긴 뒤에 `…`를 붙여, 옮긴 만큼 `…`가 칸 끝에서 잘린다.
+   한 줄인 이름은 상자가 글만큼 좁아 칸의 가운데 온다. */
 .place {
   display: -webkit-box;
   flex: none;
   max-width: 100%;
   overflow: hidden;
   overflow-wrap: anywhere;
+  text-align: start;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }

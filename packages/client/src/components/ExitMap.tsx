@@ -6,7 +6,7 @@ import type { CSSProperties } from 'react'
 
 import styles from './ExitMap.module.css'
 import { exitKeys, exitLayout, type ExitLayout, type ExitSpot, type ExitTo } from './exitLayout'
-import { placeText } from './roomFallbackText'
+import { placeText, UNKNOWN_MARK } from './roomFallbackText'
 import { useFocusKeeper } from './useFocusKeeper'
 
 export interface ExitMapProps {
@@ -20,7 +20,6 @@ export interface ExitMapProps {
   disabled?: boolean
 }
 
-const UNKNOWN_MARK = '?'
 const CENTER_COLUMN = 1
 
 /** 격자는 여섯 열이다. 방 칸이 두 열, 위와 밑이 함께 있으면 세 열씩 쓴다. */

@@ -12,6 +12,7 @@
 import type { ClientCommand, ItemUseVerb } from 'shared/protocol'
 
 import { interpretCommandLine } from './interpretCommandLine.js'
+import { MAP_COMMAND_TEXT } from './mapCommand.js'
 
 /** 대상을 받는 동사와, 그 글이 풀려야 하는 명령. */
 const COMMAND_TYPES = {
@@ -48,6 +49,7 @@ export const PLAIN_COMMAND_TEXT = {
   upDmg: '잠력격발',
   options: '설정',
   clearWimpy: '도망수치 해제',
+  map: MAP_COMMAND_TEXT,
 } as const
 
 /** 글을 풀면 그 동사의 명령이 같은 이름과 번호로 나오는지. */
