@@ -201,33 +201,34 @@
   프로토콜 버전을 91로 올린다.
   ```
 
-### [ ] Story 6: 지역 지도 명령과 답
+### [x] Story 6: 지역 지도 명령과 답
 - **Type**: tdd
 - **Goal**: `map:view`를 받으면 가림 규칙을 거친 지역 하나의 지도를 요청한 사람에게만 보낸다.
 - **Tasks**:
-  - [ ] T6.1 — 명령과 이벤트의 스키마, 지도 투영의 실패 테스트를 쓴다
-  - [ ] T6.2 — `map:view`와 `map:result`의 스키마를 더한다
+  - [x] T6.1 — 명령과 이벤트의 스키마, 지도 투영의 실패 테스트를 쓴다
+  - [x] T6.2 — `map:view`와 `map:result`의 스키마를 더한다
     - 새 파일: `packages/shared/src/protocol/mapEvents.ts`. `commands.ts`, `events.ts`, `index.ts`에 싣고 버전 91의 주석에 더한다.
     - `map:result`: 지역(번호, 이름, 방 목록), 아는 지역 목록(번호, 이름), 지금 방 번호(모르면 키 없음).
     - 방: 번호, 이름, 설명, 자리, 출구. 출구는 셋으로 가른다: 같은 지역의 아는 방(이름, 방 번호), 모름(이름만), 다른 지역(이름, 표의 자리, 도착 지역의 번호와 이름 또는 `null`).
     - 이름이 빈 방, 최대 길이, 배열 상한을 스키마에 적는다.
-  - [ ] T6.3 — 지역 하나를 가려서 투영하는 함수를 만든다
+  - [x] T6.3 — 지역 하나를 가려서 투영하는 함수를 만든다
     - 새 파일: `packages/server/src/exploration/projectRegionMap.ts`. 출구마다 Story 5의 `revealExit`를 부른다. 모르는 방의 수나 남은 지역의 수를 싣지 않는다.
-  - [ ] T6.4 — `map:view` 핸들러를 만들고 등록한다
+  - [x] T6.4 — `map:view` 핸들러를 만들고 등록한다
     - 새 파일: `packages/server/src/ws/handlers/mapView.ts`, `ws/mapDeps.ts`. `ws/router.ts`, `ws/commandRegistryDeps.ts`에 잇는다. 배치가 없으면 등록하지 않는다.
     - 먼저 지금 방을 기록한 뒤 투영한다. 어둡거나 눈이 멀면 지금 방 번호를 빼고, 지역을 지정하지 않았으면 방 1001이 속한 지역을 보낸다.
     - 모르는 지역과 없는 지역은 같은 코드와 같은 문구로 거부한다.
-  - [ ] T6.5 — 새 이벤트를 클라이언트의 이벤트 분류표에 더한다
+  - [x] T6.5 — 새 이벤트를 클라이언트의 이벤트 분류표에 더한다
     - `components/logCategory.ts`, `components/combatLogFilter.ts`, `components/describeEvent.ts`(그리지 않음), `transport/errorLifetime.ts`(본인 요청의 성공), `test/serverEventSamples.*.testutil.ts`와 분류를 고정한 테스트. 빠지면 타입 체크가 실패한다.
 - **Completion Criteria**:
-  - [ ] `packages/shared/src/protocol/mapEvents.test.ts`: 모름 출구에 방 번호나 도착 이름을 더한 이벤트를 거부한다
-  - [ ] `packages/server/src/exploration/projectRegionMap.test.ts`: 스펙 §3.3 표의 모든 줄에 테스트가 있다. 아는 지역이라도 도착 방에 안 가 봤으면 출구 표가 모름이다
-  - [ ] `packages/server/src/exploration/projectRegionMap.property.test.ts`: 실제 월드와 임의의 기록에서 실린 방 번호가 모두 아는 방이고, 실린 지역이 모두 아는 지역이며, 비밀 출구가 없다. 표본 수를 정해 1분 안에 끝난다
-  - [ ] 모든 방을 아는 캐릭터의 106방 지역 답이 1MB보다 작고, 잰 바이트 수를 테스트 이름이나 주석에 적었다
-  - [ ] `packages/server/src/ws/mapViewLiveWorld.integration.test.ts`: 같은 방의 다른 사람에게 아무것도 가지 않는다. 어두운 방과 눈이 먼 상태에서 지금 방 번호가 없고 `상가 1층`이 온다. 불을 켜고 열면 지금 방이 기록되고 지도에 나온다
-  - [ ] 같은 파일: 모르는 지역과 없는 지역에 대한 답이 요청 번호를 빼고 깊은 비교로 같다
-  - [ ] 배치 없는 조립에서 `map:view`는 `unknown_type`이다
-  - [ ] 공통 검사 통과
+  - [x] `packages/shared/src/protocol/mapEvents.test.ts`: 모름 출구에 방 번호나 도착 이름을 더한 이벤트를 거부한다
+  - [x] `packages/server/src/exploration/projectRegionMap.test.ts`: 스펙 §3.3 표의 모든 줄에 테스트가 있다. 아는 지역이라도 도착 방에 안 가 봤으면 출구 표가 모름이다
+  - [x] `packages/server/src/exploration/projectRegionMap.property.test.ts`: 실제 월드와 임의의 기록에서 실린 방 번호가 모두 아는 방이고, 실린 지역이 모두 아는 지역이며, 비밀 출구가 없다. 표본 수를 정해 1분 안에 끝난다
+  - [x] 모든 방을 아는 캐릭터의 106방 지역 답이 1MB보다 작고, 잰 바이트 수를 테스트 이름이나 주석에 적었다
+  - [x] `packages/server/src/ws/mapViewLiveWorld.integration.test.ts`: 같은 방의 다른 사람에게 아무것도 가지 않는다. 어두운 방과 눈이 먼 상태에서 지금 방 번호가 없고 `상가 1층`이 온다. 불을 켜고 열면 지금 방이 기록되고 지도에 나온다
+  - [x] 같은 파일: 모르는 지역과 없는 지역에 대한 답이 요청 번호를 빼고 깊은 비교로 같다
+  - [x] 배치 없는 조립에서 `map:view`는 `unknown_type`이다
+  - [x] 공통 검사 통과
+- **Done**: 6da8088cf64947cd12be7953193bf2563dc76eca
 - **Commit**: `feat(server): 가 본 곳만 담은 지역 지도를 보낸다`
 
 ### [ ] Story 7: 출구 칸을 인접 지도로 바꾸기

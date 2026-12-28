@@ -1,11 +1,11 @@
 // 현재 방을 렌더하는 순수 컴포넌트 — 출구 버튼·몬스터(공격)·사람·사물(주워). WsClient를
-// 참조하지 않고 prop 주입만으로 동작한다. 방 이름은 머리글이, 이름과 설명은 로그의 방 띠가 보인다.
+// 참조하지 않고 prop 주입만으로 동작한다. 방 이름은 머리글과 인접 지도가, 이름과 설명은 로그의 방 띠가 보인다.
 //
 // 행 조작 버튼은 이름이 아니라 instanceId로 지목한다 — 같은 이름 몬스터가 여럿이어도 누른 행이 곧 대상이다.
 // 라벨은 오라클 동사(`공격`·`주워`)를 그대로 쓴다. 사람 행에는 버튼을 두지 않는다(PvP 버튼은 Non-goal).
 // e2e가 행·방을 집을 수 있도록 행 li에 data-instance-id, section에 data-room-id를 노출한다.
 //
-// 표시 안전: 서버발 문자열(exits[]·occupants[].name·items[].name·creatures[].name)은 전부 React 텍스트
+// 표시 안전: 서버발 문자열(name·exits[]·exitPlaces[]·occupants[].name·items[].name·creatures[].name)은 전부 React 텍스트
 // 노드로만 렌더한다. occupants[].name은 플레이어가 캐릭터 생성 시 정한 사용자 입력이라 신뢰 경계 밖이고,
 // 나머지도 1993년 월드 데이터에서 온 문자열이라 같은 규칙을 적용한다(스펙 §3.3).
 //
@@ -14,7 +14,7 @@
 import type { ReactNode } from 'react'
 
 import type { RoomState } from '../transport/roomState'
-import { ExitGrid } from './ExitGrid'
+import { ExitMap } from './ExitMap'
 import { obscuredRoomLines } from './obscuredRoomText'
 import panel from './panel.module.css'
 import { NO_EXIT } from './roomFallbackText'
@@ -145,7 +145,13 @@ export function RoomPanel({
         {room.exits.length === 0 ? (
           <p className={panel.empty}>{NO_EXIT}</p>
         ) : (
-          <ExitGrid exits={room.exits} onMove={onMove} disabled={disabled} />
+          <ExitMap
+            roomName={room.name}
+            exits={room.exits}
+            exitPlaces={room.exitPlaces}
+            onMove={onMove}
+            disabled={disabled}
+          />
         )}
       </RoomSection>
       <Creatures creatures={room.creatures} onAttack={onAttack} disabled={disabled} />

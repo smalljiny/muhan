@@ -1,0 +1,120 @@
+/* 칸 높이는 작은 글자의 네 배라 글자 크기를 따라 커진다. 방향 한 줄과 방 이름 두 줄이 들어간다. */
+.map {
+  --cell-height: calc(4 * var(--font-size-small));
+  --column-gap: 12px;
+
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 14px 0;
+  /* 열 사이를 격자가 아니라 칸의 여백으로 벌려, 두 열짜리와 세 열짜리 칸의 사이가 같다. */
+  margin: 0 calc(var(--column-gap) / -2);
+}
+
+.item {
+  min-width: 0;
+}
+
+.map > .item,
+.here,
+.others {
+  margin: 0 calc(var(--column-gap) / 2);
+}
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: var(--cell-height);
+  min-height: 0;
+  padding: 0 2px;
+  overflow: hidden;
+  font-size: var(--font-size-small);
+  line-height: 1.25;
+  text-align: center;
+}
+
+.here {
+  position: relative;
+  background: var(--color-action);
+  color: var(--color-bg);
+  font-weight: 700;
+}
+
+.exit {
+  position: relative;
+  max-width: 100%;
+  border-color: var(--color-exit-border);
+  background: var(--color-active);
+  color: var(--color-text-heading);
+  overflow-wrap: anywhere;
+}
+
+.map > .item > .exit {
+  width: 100%;
+}
+
+.exit[data-unknown] {
+  border-style: dashed;
+}
+
+/* 못 쓰는 동안에는 아는 출구와 같은 색이다. */
+.exit[data-unknown]:not(:disabled) {
+  background: var(--color-item);
+  color: var(--color-text-notice);
+}
+
+.direction {
+  color: var(--color-exit-band-text);
+}
+
+.exit:disabled .direction {
+  color: inherit;
+}
+
+/* 두 줄을 넘는 이름은 줄인다. 낱말이 아니라 글자에서 줄을 바꿔 좁은 칸에 더 많이 보인다. */
+.place {
+  display: -webkit-box;
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.floor {
+  padding: 4px 8px;
+  font-size: var(--font-size-small);
+  line-height: 1.25;
+}
+
+.others {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: var(--space-button-gap);
+}
+
+.others > .item {
+  max-width: 100%;
+}
+
+/* 가장자리 칸의 가운데에서 가운데까지다. 줄이 하나면 높이가 0이라 그림이 사라지지 않게 1px을 남긴다. */
+.lines {
+  position: absolute;
+  top: calc(var(--cell-height) / 2);
+  left: calc(100% / 6);
+  grid-column: 1 / -1;
+  width: calc(100% * 2 / 3);
+  height: max(1px, calc(100% - var(--cell-height)));
+  overflow: visible;
+  pointer-events: none;
+  stroke: var(--color-exit-border);
+  stroke-width: 2;
+}
+
+.lines [data-unknown] {
+  stroke-dasharray: 5 4;
+}

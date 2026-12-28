@@ -79,7 +79,7 @@ describe('App 좁은 화면의 배치', () => {
     expect(screen.queryByRole('complementary', { name: '나' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '방' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '버려' })).not.toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: '북' })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: /^북/ })).toHaveLength(1)
   })
 
   it('방 패널을 연 동안에도 같은 출구 버튼은 하나뿐이다', async () => {
@@ -88,8 +88,8 @@ describe('App 좁은 화면의 배치', () => {
 
     await user.click(opener('방'))
 
-    expect(screen.getAllByRole('button', { name: '북' })).toHaveLength(1)
-    expect(within(roomSheet()).getByRole('button', { name: '북' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /^북/ })).toHaveLength(1)
+    expect(within(roomSheet()).getByRole('button', { name: /^북,/ })).toBeInTheDocument()
   })
 
   it('출구 줄에는 갈 수 있는 출구만 받은 순서로 있고 누르면 이동한다', async () => {
@@ -126,7 +126,7 @@ describe('App 좁은 화면의 배치', () => {
     renderFull()
 
     expect(screen.queryByRole('group', { name: '체력과 도력' })).not.toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: '북' })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: /^북/ })).toHaveLength(1)
     expect(screen.queryByRole('button', { name: '방' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '나 · 소지품' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '닫기' })).not.toBeInTheDocument()
@@ -236,15 +236,18 @@ describe('App 아래에서 여는 패널', () => {
 })
 
 describe('App 패널 안의 초점', () => {
-  it('누른 출구가 이동으로 사라지면 패널로 초점을 옮긴다', async () => {
+  it('누른 출구가 이동으로 사라지면 출구 목록으로, 출구도 없으면 패널로 초점을 옮긴다', async () => {
     const user = userEvent.setup()
     const socket = renderFull()
     await user.click(opener('방'))
-    await user.click(within(roomSheet()).getByRole('button', { name: '북' }))
+    await user.click(within(roomSheet()).getByRole('button', { name: /^북,/ }))
 
     emit(socket, roomEvent(makeRoom({ roomId: 2, name: '좁은 골목', exits: ['남'] })))
 
     expect(isOpen('방')).toBe('true')
+    expect(within(roomSheet()).getByRole('list', { name: '출구' })).toHaveFocus()
+
+    emit(socket, roomEvent(makeRoom({ roomId: 3, exits: [] })))
     expect(roomSheet()).toHaveFocus()
   })
 
@@ -277,7 +280,7 @@ describe('App 패널 안의 초점', () => {
     const user = userEvent.setup()
     const socket = renderFull()
     await user.click(opener('방'))
-    act(() => within(roomSheet()).getByRole('button', { name: '북' }).focus())
+    act(() => within(roomSheet()).getByRole('button', { name: /^북,/ }).focus())
     const log = screen.getByRole('log', { name: '기록' })
     act(() => log.focus())
 

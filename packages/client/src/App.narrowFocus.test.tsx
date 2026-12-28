@@ -66,7 +66,7 @@ describe('App 화면 폭이 바뀔 때의 초점', () => {
     viewport.resize(DESKTOP)
     renderRoom()
     const room = screen.getByRole('region', { name: '방' })
-    act(() => within(room).getByRole('button', { name: '북' }).focus())
+    act(() => within(room).getByRole('button', { name: /^북,/ }).focus())
 
     viewport.resize(PHONE)
 

@@ -27,8 +27,8 @@ describe('RoomPanel', () => {
       '사람',
       '사물',
     ])
-    expect(screen.getByRole('button', { name: '북' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '동' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^북,/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^동,/ })).toBeInTheDocument()
     expect(within(screen.getByLabelText('사람')).getByText('타이')).toBeInTheDocument()
     expect(within(screen.getByLabelText('사물')).getByText('단검')).toBeInTheDocument()
 
@@ -83,12 +83,12 @@ describe('RoomPanel', () => {
     expectRoomContentHidden()
   })
 
-  // 방 이름은 머리글(Header)이, 설명은 로그의 방 띠(RoomBand)가 빈 값의 대체 문구까지 맡는다.
+  // 설명은 로그의 방 띠(RoomBand)가 빈 값의 대체 문구까지 맡는다.
   it.each([
-    ['이름과 설명이 있어도', {}],
-    ['이름이 비어도', { name: '' }],
-    ['설명이 비어도', { longDesc: '' }],
-  ])('%s 방 이름과 설명을 그리지 않는다', (_name, overrides) => {
+    ['이름과 설명이 있어도', {}, '무한의 광장'],
+    ['이름이 비어도', { name: '' }, '이름 없는 곳'],
+    ['설명이 비어도', { longDesc: '' }, '무한의 광장'],
+  ])('%s 방 이름은 인접 지도에만 있고 설명은 그리지 않는다', (_name, overrides, shown) => {
     render(
       <RoomPanel
         room={makeRoom(overrides)}
@@ -99,13 +99,8 @@ describe('RoomPanel', () => {
       />,
     )
 
-    expect(screen.getByRole('list', { name: '출구' })).toBeInTheDocument()
-    for (const text of [
-      '무한의 광장',
-      '이름 없는 곳',
-      '넓은 광장이 펼쳐져 있다.',
-      '설명이 없다.',
-    ]) {
+    expect(screen.getByRole('list', { name: '출구' })).toContainElement(screen.getByText(shown))
+    for (const text of ['넓은 광장이 펼쳐져 있다.', '설명이 없다.']) {
       expect(screen.queryByText(text)).not.toBeInTheDocument()
     }
   })
@@ -173,7 +168,7 @@ describe('RoomPanel', () => {
     const onMove = vi.fn()
     render(
       <RoomPanel
-        room={makeRoom()}
+        room={makeRoom({ exitPlaces: ['분수대', '성문'] })}
         selfCharacterId={null}
         onMove={onMove}
         onAttack={vi.fn()}
@@ -181,7 +176,7 @@ describe('RoomPanel', () => {
       />,
     )
 
-    await user.click(screen.getByRole('button', { name: '동' }))
+    await user.click(screen.getByRole('button', { name: '동, 성문' }))
 
     expect(onMove).toHaveBeenCalledTimes(1)
     expect(onMove).toHaveBeenCalledWith('동')
@@ -201,8 +196,8 @@ describe('RoomPanel', () => {
       />,
     )
 
-    const north = screen.getByRole('button', { name: '북' })
-    const east = screen.getByRole('button', { name: '동' })
+    const north = screen.getByRole('button', { name: /^북,/ })
+    const east = screen.getByRole('button', { name: /^동,/ })
     expect(north).toBeDisabled()
     expect(east).toBeDisabled()
 
@@ -223,11 +218,11 @@ describe('RoomPanel', () => {
       />,
     )
 
-    expect(screen.getByRole('button', { name: '북' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: '동' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /^북,/ })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /^동,/ })).toBeEnabled()
   })
 
-  it('labels exit buttons with the exit name only — no lock or door state (OQ3)', () => {
+  it('labels exit buttons with the direction and the place only — no lock or door state (OQ3)', () => {
     render(
       <RoomPanel
         room={makeRoom()}
@@ -240,8 +235,8 @@ describe('RoomPanel', () => {
 
     const labels = within(screen.getByLabelText('출구'))
       .getAllByRole('button')
-      .map((button) => button.textContent)
-    expect(labels).toEqual(['북', '동'])
+      .map((button) => button.getAttribute('aria-label'))
+    expect(labels).toEqual(['북, 안 가 본 곳', '동, 안 가 본 곳'])
   })
 
   it('renders a no-exit notice instead of the exit section when exits are empty', () => {

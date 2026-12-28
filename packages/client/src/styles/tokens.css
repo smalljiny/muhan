@@ -38,8 +38,6 @@
   /* 출구 */
   --color-exit-border: #3f55b5; /* 갈 수 있는 출구 */
   --color-exit-band-text: #c3cef5; /* 지금 있는 방의 띠에 적는 출구 */
-  --color-exit-none-text: #5b6676; /* 없는 방위 */
-  --color-exit-none-border: #1d242e;
 
   /* 체력. 비율은 healthTierOf의 기준이다. 로그의 체력 막대 줄은 서버가 준 단계를 쓰고 경계가 다르다. */
   --health-cyan: #7fd4dc; /* 80% 초과 */

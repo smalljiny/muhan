@@ -57,7 +57,7 @@ describe('App 명령 입력란 이동', () => {
     const typed = sentFrames(send)
     send.mockClear()
 
-    await user.click(within(screen.getByLabelText('방')).getByRole('button', { name: '북' }))
+    await user.click(within(screen.getByLabelText('방')).getByRole('button', { name: /^북,/ }))
     const clicked = sentFrames(send)
 
     expect(typed).toEqual([{ type: 'world:move', direction: '북' }])

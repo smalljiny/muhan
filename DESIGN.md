@@ -77,8 +77,6 @@
 | `--color-button-disabled-text` | 못 쓰는 버튼과 다른 방에서 받은 표의 버튼의 글자 |
 | `--color-exit-border` | 갈 수 있는 출구의 테두리 |
 | `--color-exit-band-text` | 지금 있는 방의 띠에 적는 출구 |
-| `--color-exit-none-text` | 없는 방위의 글자. 읽을 필요가 없는 칸이라 대비를 일부러 낮췄다 |
-| `--color-exit-none-border` | 없는 방위의 테두리 |
 
 ### 체력 색
 
