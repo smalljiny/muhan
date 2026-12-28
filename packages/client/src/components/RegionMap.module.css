@@ -54,10 +54,23 @@
   font-size: var(--font-size-body);
 }
 
+.listToggle[aria-pressed='true'] {
+  border-color: var(--color-button-on-border);
+  background: var(--color-active);
+  color: var(--color-button-on-text);
+}
+
 .body {
-  display: flex;
+  position: relative;
   flex: 1;
   min-height: 0;
+}
+
+/* 그림과 목록을 같은 자리에 겹쳐 둔다. */
+.pane {
+  position: absolute;
+  inset: 0;
+  display: flex;
 }
 
 .notice {
@@ -69,7 +82,7 @@
 }
 
 @media (max-width: 1080px) {
-  .body {
+  .pane {
     flex-direction: column;
   }
 }

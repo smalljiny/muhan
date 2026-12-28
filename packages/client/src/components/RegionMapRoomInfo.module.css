@@ -1,4 +1,4 @@
-/* 그림의 옆에 두어 누른 방을 가리지 않는다. 좁은 화면에서는 아래에 둔다(RegionMap.module.css의 .body). */
+/* 그림의 옆에 두어 누른 방을 가리지 않는다. 좁은 화면에서는 아래에 둔다(RegionMap.module.css의 .pane). */
 .info {
   display: flex;
   flex: none;

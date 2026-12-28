@@ -5,6 +5,7 @@ import type { MapRegionRef } from 'shared/protocol'
 
 import styles from './RegionMap.module.css'
 import { regionMapPicture } from './regionMapGeometry'
+import { RegionMapList } from './RegionMapList'
 import { RegionMapPicture } from './RegionMapPicture'
 import { RegionMapRoomInfo } from './RegionMapRoomInfo'
 import { useFocusKeeper } from './useFocusKeeper'
@@ -19,6 +20,8 @@ export interface RegionMapProps extends ShownRegionMap {
   onViewRegion: (regionId: number) => void
   /** 선택 창에서 고른다. */
   onPickRegion: (regionId: number) => void
+  /** 그림과 목록을 바꾼다. */
+  onToggleList: () => void
 }
 
 const UNLOCATED_TEXT = '지금 있는 곳을 알 수 없습니다'
@@ -38,12 +41,15 @@ const RegionOptions = memo(function RegionOptions({
     ))
 })
 
-type ToolsProps = Pick<RegionMapProps, 'regionId' | 'onPickRegion'> & {
+type ToolsProps = Pick<
+  RegionMapProps,
+  'regionId' | 'listShown' | 'onPickRegion' | 'onToggleList'
+> & {
   regions: readonly MapRegionRef[]
   controls: MapViewportControls
 }
 
-function Tools({ regions, regionId, controls, onPickRegion }: ToolsProps) {
+function Tools({ regions, regionId, listShown, controls, onPickRegion, onToggleList }: ToolsProps) {
   // 배율이 끝에 닿아 누른 버튼을 못 쓰게 되면 초점을 이 줄에 남긴다.
   const keeper = useFocusKeeper()
   return (
@@ -56,10 +62,19 @@ function Tools({ regions, regionId, controls, onPickRegion }: ToolsProps) {
       >
         <RegionOptions regions={regions} />
       </select>
-      <button type="button" disabled={!controls.canZoomOut} onClick={controls.zoomOut}>
+      <button
+        type="button"
+        aria-pressed={listShown}
+        className={styles.listToggle}
+        onClick={onToggleList}
+      >
+        목록
+      </button>
+      {/* 배율은 그림에만 있다. */}
+      <button type="button" disabled={listShown || !controls.canZoomOut} onClick={controls.zoomOut}>
         축소
       </button>
-      <button type="button" disabled={!controls.canZoomIn} onClick={controls.zoomIn}>
+      <button type="button" disabled={listShown || !controls.canZoomIn} onClick={controls.zoomIn}>
         확대
       </button>
     </div>
@@ -74,18 +89,20 @@ function useRegionMapView({ map, homeSeq }: Pick<ShownRegionMap, 'map' | 'homeSe
   if (selected === null && selectedRoomId !== null) setSelectedRoomId(null)
   const picture = useMemo(() => regionMapPicture(map), [map])
   const place = picture.rooms.find(({ roomId }) => roomId === selected?.roomId)?.at
-  const controls = useMapViewport(picture, `${region.id}:${homeSeq}`, place)
-  return { picture, controls, selected, select: setSelectedRoomId }
+  // 바뀌면 그림도 목록도 처음 자리로 돌아간다.
+  const entry = `${region.id}:${homeSeq}`
+  const controls = useMapViewport(picture, entry, place)
+  return { entry, picture, controls, selected, select: setSelectedRoomId }
 }
 
-type BodyProps = Pick<RegionMapProps, 'map' | 'onViewRegion'> & {
+type BodyProps = Pick<RegionMapProps, 'map' | 'listShown' | 'onViewRegion'> & {
   view: ReturnType<typeof useRegionMapView>
 }
 
-/** 그림과 누른 방의 정보. */
-function Body({ map, view, onViewRegion }: BodyProps) {
+/** 그림과 누른 방의 정보, 또는 목록. */
+function Body({ map, listShown, view, onViewRegion }: BodyProps) {
   const { region, currentRoomId } = map
-  const { picture, controls, selected, select } = view
+  const { entry, picture, controls, selected, select } = view
   const focusPicture = () => controls.viewRef.current?.focus()
   const closeInfo = () => {
     select(null)
@@ -93,24 +110,32 @@ function Body({ map, view, onViewRegion }: BodyProps) {
   }
   return (
     <div className={styles.body}>
-      <RegionMapPicture
-        regionName={region.name}
-        picture={picture}
-        selectedRoomId={selected?.roomId ?? null}
-        controls={controls}
-        onSelectRoom={select}
-        onViewRegion={onViewRegion}
-      />
-      {selected !== null && (
-        // 다른 방을 고르면 스크롤한 자리를 처음으로 돌린다.
-        <RegionMapRoomInfo
-          key={selected.roomId}
-          room={selected}
-          rooms={region.rooms}
-          here={selected.roomId === currentRoomId}
-          onClose={closeInfo}
-          onFocusLost={focusPicture}
+      {/* 그림은 목록을 보는 동안에도 크기를 지닌 채 감춰, 보던 자리와 배율, 고른 방을 잃지 않는다. 감춘 것은 초점을 받지도 읽히지도 않는다. */}
+      <div className={styles.pane} style={{ visibility: listShown ? 'hidden' : undefined }}>
+        <RegionMapPicture
+          regionName={region.name}
+          picture={picture}
+          selectedRoomId={selected?.roomId ?? null}
+          controls={controls}
+          onSelectRoom={select}
+          onViewRegion={onViewRegion}
         />
+        {selected !== null && (
+          // 다른 방을 고르면 스크롤한 자리를 처음으로 돌린다.
+          <RegionMapRoomInfo
+            key={selected.roomId}
+            room={selected}
+            rooms={region.rooms}
+            here={selected.roomId === currentRoomId}
+            onClose={closeInfo}
+            onFocusLost={focusPicture}
+          />
+        )}
+      </div>
+      {listShown && (
+        <div className={styles.pane}>
+          <RegionMapList region={region} currentRoomId={currentRoomId} entry={entry} />
+        </div>
       )}
     </div>
   )
@@ -127,10 +152,12 @@ export function RegionMap({
   map,
   regionId,
   homeSeq,
+  listShown,
   frameRef,
   onClose,
   onViewRegion,
   onPickRegion,
+  onToggleList,
 }: RegionMapProps) {
   const id = useId()
   const [titleId, noticeId] = [`${id}title`, `${id}notice`]
@@ -155,8 +182,10 @@ export function RegionMap({
       <Tools
         regions={map.knownRegions}
         regionId={regionId}
+        listShown={listShown}
         controls={view.controls}
         onPickRegion={onPickRegion}
+        onToggleList={onToggleList}
       />
       {/* 연 채로 지도가 바뀌어도 읽히게, 알릴 것이 없을 때도 자리를 남긴다. 바뀐 지역은 제목에 보이므로 읽히기만 한다. */}
       <p id={noticeId} role="status" className={unlocated ? styles.notice : 'visually-hidden'}>
@@ -167,7 +196,7 @@ export function RegionMap({
         )}
         {unlocated && UNLOCATED_TEXT}
       </p>
-      <Body map={map} view={view} onViewRegion={onViewRegion} />
+      <Body map={map} listShown={listShown} view={view} onViewRegion={onViewRegion} />
     </section>
   )
 }

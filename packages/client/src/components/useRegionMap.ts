@@ -70,6 +70,8 @@ export interface ShownRegionMap {
   readonly regionId: number
   /** 바뀌면 지금 있는 방으로 돌아간다(MapState.homeSeq). */
   readonly homeSeq: number
+  /** 그림 대신 목록을 보이는지. */
+  readonly listShown: boolean
 }
 
 export interface RegionMapView {
@@ -82,6 +84,8 @@ export interface RegionMapView {
   readonly viewRegion: (regionId: number) => void
   /** 연 채로 선택 창에서 지역을 고른다. 잇달아 고르면 멈춘 뒤 마지막 것만 청한다. */
   readonly pickRegion: (regionId: number) => void
+  /** 그림과 목록을 바꾼다. 고른 보기는 지역을 바꾸거나 닫았다가 다시 열어도 남고, 페이지를 새로 열면 그림이다. */
+  readonly toggleList: () => void
   readonly close: () => void
   /** 초점을 옮기지 않고 닫는다. */
   readonly dismiss: () => void
@@ -232,6 +236,7 @@ export function useRegionMap(options: RegionMapOptions): RegionMapView {
   const { mapState, viewMap } = options
   const { map, request, homeSeq } = mapState
   const [stored, setView] = useState<View>(CLOSED)
+  const [listShown, setListShown] = useState(false)
   const view = settle(stored, options)
   if (view !== stored) setView(view)
 
@@ -258,11 +263,14 @@ export function useRegionMap(options: RegionMapOptions): RegionMapView {
   const target = view.unsent ?? awaitedByUser(request)
   return {
     shown:
-      isOpen && map !== null ? { map, regionId: target?.regionId ?? map.region.id, homeSeq } : null,
+      isOpen && map !== null
+        ? { map, regionId: target?.regionId ?? map.region.id, homeSeq, listShown }
+        : null,
     frameRef,
     open,
     viewRegion: (regionId) => ask(regionId, 0),
     pickRegion: (regionId) => ask(regionId, SETTLE_MS),
+    toggleList: () => setListShown((it) => !it),
     close,
     dismiss: () => setView(CLOSED),
   }

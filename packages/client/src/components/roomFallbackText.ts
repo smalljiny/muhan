@@ -4,9 +4,12 @@
 export const UNNAMED_ROOM = '이름 없는 곳'
 export const NO_DESCRIPTION = '설명이 없다.'
 
-/** 가는 곳을 적는 문구. 안 가 본 곳은 null이고, 이름이 없는 방은 빈 문자열이다. */
+/**
+ * 방이나 지역의 이름을 적는 문구. 안 가 본 곳은 null이고, 이름이 없는 방은 빈 문자열이다. 끝에 공백이 붙은 이름이 있어
+ * 떼고 적는다.
+ */
 export const placeText = (place: string | null): string =>
-  place === null ? '안 가 본 곳' : place || UNNAMED_ROOM
+  place === null ? '안 가 본 곳' : place.trim() || UNNAMED_ROOM
 
 /**
  * 가시 출구가 0개인 방의 정식 카피 — 데이터 결손 대체가 아니다(위 두 상수와 범주가 다르다).

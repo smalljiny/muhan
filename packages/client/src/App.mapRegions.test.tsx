@@ -232,6 +232,28 @@ describe('App 지역 지도의 지역 바꾸기', () => {
     expect(title()).toBe('상가 1층')
   })
 
+  it('목록을 고르면 지역을 바꾸거나 닫았다가 다시 열어도 목록이고, Esc 한 번에 닫힌다', () => {
+    const { answer, answerStreet } = renderOpen()
+    const toggle = () => within(openMap()).getByRole('button', { name: '목록' })
+    const firstItem = () =>
+      within(within(openMap()).getByRole('region', { name: /방 목록$/ })).getAllByRole(
+        'listitem',
+      )[0]
+    expect(toggle()).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(toggle())
+    choose(STREET)
+    answerStreet()
+    expect(firstItem()).toHaveTextContent(/^골목길\./)
+
+    escape()
+    expect(map()).toBeNull()
+    fireEvent.click(mapButton())
+    answer()
+
+    expect(toggle()).toHaveAttribute('aria-pressed', 'true')
+    expect(firstItem()).toHaveTextContent(/^광장, 지금 있는 방\./)
+  })
+
   it('방을 누르고 정보가 보여도 Esc 한 번에 지도까지 닫고, 방을 눌러 보낸 것은 없다', () => {
     const { frames } = renderOpen()
     const before = frames().length

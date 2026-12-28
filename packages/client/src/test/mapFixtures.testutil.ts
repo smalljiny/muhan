@@ -81,6 +81,7 @@ export const CLOSED_MAP: RegionMapView = {
   open: () => undefined,
   viewRegion: () => undefined,
   pickRegion: () => undefined,
+  toggleList: () => undefined,
   close: () => undefined,
   dismiss: () => undefined,
 }

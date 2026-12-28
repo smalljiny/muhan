@@ -33,9 +33,17 @@ const centerOf = async (locator: Locator) => {
   return { x: x + width / 2, y: y + height / 2 }
 }
 
-async function openMap(
+/** 페이지가 가로로도 세로로도 넘치지 않는지. */
+async function expectNoPageOverflow(page: Page, width: number) {
+  const sizes = await page.evaluate(() => {
+    const { scrollWidth, scrollHeight, clientHeight } = document.documentElement
+    return [scrollWidth, scrollHeight - clientHeight]
+  })
+  expect(sizes).toEqual([width, 0])
+}
+
+async function enterGame(
   page: Page,
-  map: MapResultEvent = mapEvent(),
   size: TextSize = 'normal',
   viewport: Readonly<{ width: number; height: number }> = DESKTOP,
 ) {
@@ -48,6 +56,16 @@ async function openMap(
   await page.setViewportSize(viewport)
   await page.goto('/')
   await page.evaluate(() => document.fonts.ready)
+  return game
+}
+
+async function openMap(
+  page: Page,
+  map: MapResultEvent = mapEvent(),
+  size: TextSize = 'normal',
+  viewport: Readonly<{ width: number; height: number }> = DESKTOP,
+) {
+  const game = await enterGame(page, size, viewport)
   const log = await rectOf(page.locator('div:has(> [role="log"])'))
   if (viewport.width <= 1080) await page.getByRole('button', { name: '방', exact: true }).click()
   await page.getByRole('button', { name: '지도', exact: true }).click()
@@ -71,7 +89,7 @@ for (const size of ['normal', 'larger'] as const) {
       [log.x + 30, log.y + 20] as const,
     )
     expect(covered).toBe('지역 지도')
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(DESKTOP.width)
+    await expectNoPageOverflow(page, DESKTOP.width)
   })
 }
 
@@ -299,7 +317,7 @@ test('바퀴로 키우고 줄여도 가리킨 방은 제자리에 있고 페이�
 
 test('Tab으로 그림에 가면 초점이 보이고, 화살표 키로 옮긴다', async ({ page }) => {
   await openMap(page)
-  for (let count = 0; count < 5; count += 1) await page.keyboard.press('Tab')
+  for (let count = 0; count < 6; count += 1) await page.keyboard.press('Tab')
   await expect(picture(page)).toBeFocused()
   expect(await picture(page).evaluate((it) => getComputedStyle(it).outlineStyle)).toBe('solid')
 
@@ -330,11 +348,7 @@ for (const [label, viewport, size] of [
     await expectShown(page, tile)
     // 긴 설명은 정보 칸 안에서만 스크롤한다.
     expect(await roomInfo(page).evaluate((it) => it.scrollHeight > it.clientHeight)).toBe(true)
-    const sizes = await page.evaluate(() => {
-      const { scrollWidth, scrollHeight, clientHeight } = document.documentElement
-      return [scrollWidth, scrollHeight - clientHeight]
-    })
-    expect(sizes).toEqual([viewport.width, 0])
+    await expectNoPageOverflow(page, viewport.width)
 
     // 정보를 닫아 넓어져도 보이던 것은 제자리다.
     const shown = await rectOf(square)
@@ -402,6 +416,177 @@ for (const [label, viewport] of [
     }
   })
 }
+
+const listToggle = (page: Page) => mapFrame(page).getByRole('button', { name: '목록' })
+const roomList = (page: Page) => mapFrame(page).getByRole('region', { name: /방 목록$/ })
+
+const bottomOf = ({ y, height }: Awaited<ReturnType<typeof rectOf>>) => y + height
+
+/** 목록이 화면의 몇 배로 길어지게 늘어놓은 방. */
+const manyRooms = () =>
+  Array.from({ length: 60 }, (_, index) =>
+    makeMapRoom({ roomId: 100 + index, name: `방 ${index}`, x: index, y: 0 }),
+  )
+
+test('마우스 없이 `지도` 명령으로 열고, 목록으로 바꾸고, 지역을 바꾸고, Esc로 닫으면 초점이 입력줄에 있다', async ({
+  page,
+}) => {
+  const game = await enterGame(page)
+  await input(page).focus()
+  await page.keyboard.insertText('지도')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => game.frames.length).toBe(1)
+  game.send(mapEvent())
+  await expect(mapFrame(page)).toBeFocused()
+
+  const picker = mapFrame(page).getByRole('combobox')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  await expect(picker).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(listToggle(page)).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(roomList(page).getByRole('listitem').first()).toHaveText(
+    '광장, 지금 있는 방. 북: 분수대. 동: 안 가 본 곳. 서: 마을 거리 지역. 밑: 안 가 본 곳.',
+  )
+
+  await page.keyboard.press('Shift+Tab')
+  await expect(picker).toBeFocused()
+  // 고르는 키는 운영체제마다 달라(macOS는 창을 띄운다) 값만 바꾼다.
+  await picker.selectOption('마을 거리')
+  await expect.poll(() => game.frames.length).toBe(2)
+  expect(game.frames[1]).toMatchObject({ type: 'map:view', regionId: 6 })
+  game.send(streetMapEvent())
+  await expect(roomList(page).getByRole('listitem')).toHaveText([
+    '골목길. 나갈 곳이 없다.',
+    '막다른 길. 나갈 곳이 없다.',
+  ])
+  await expect(mapFrame(page).getByRole('status')).toHaveText('마을 거리 지도')
+
+  await page.keyboard.press('Escape')
+  await expect(mapFrame(page)).toHaveCount(0)
+  await expect(input(page)).toBeFocused()
+})
+
+for (const [label, viewport, size] of [
+  ['1440px', DESKTOP, 'normal'],
+  ['390px', PHONE, 'normal'],
+  ['320px 더 크게', { width: 320, height: 640 }, 'larger'],
+] as const) {
+  test(`${label}: 목록을 열면 지금 있는 방이 가운데 보이고, 목록 칸만 스크롤한다`, async ({
+    page,
+  }) => {
+    const rooms = manyRooms()
+    const { game } = await openMap(page, mapEvent({ rooms }, 130), size, viewport)
+    const [frame, list] = [await rectOf(mapFrame(page)), roomList(page)]
+    const here = list.getByRole('listitem').filter({ hasText: '지금 있는 방' })
+    const expectCentered = async (name: string) => {
+      await expect(here).toContainText(name)
+      const [item, pane] = [await rectOf(here), await rectOf(list)]
+      if (item.height > pane.height) near(item.y, pane.y)
+      else near(item.y + item.height / 2, pane.y + pane.height / 2)
+      expect(await rectOf(mapFrame(page))).toEqual(frame)
+      await expectNoPageOverflow(page, viewport.width)
+    }
+    await listToggle(page).click()
+    await expectCentered('방 30')
+    await expect(listToggle(page)).toBeFocused()
+
+    // 그림을 보는 사이 옮겼다.
+    await listToggle(page).click()
+    game.send(mapEvent({ rooms }, 140))
+    await expect(roomTile(page, 140)).toHaveAttribute('data-here')
+    await listToggle(page).click()
+    await expectCentered('방 40')
+
+    // 목록인 채로 닫았다가 다시 연다.
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: '지도', exact: true }).click()
+    await expect.poll(() => game.frames.length).toBe(2)
+    game.send(mapEvent({ rooms }, 120))
+    await expectCentered('방 20')
+  })
+
+  test(`${label}: 목록은 그림의 자리를 덮고, Tab 한 번에 닿아 키보드로 끝까지 읽는다`, async ({
+    page,
+  }) => {
+    const long = makeMapRoom({ roomId: 7, name: LONG.replaceAll(' ', ''), exits: [] })
+    await openMap(page, mapEvent({ rooms: [...manyRooms(), long] }, 100), size, viewport)
+    const area = await rectOf(picture(page))
+    await listToggle(page).click()
+
+    const list = roomList(page)
+    expect(await rectOf(list)).toEqual(area)
+    await expect(picture(page)).toHaveCount(0)
+    await page.keyboard.press('Tab')
+    await expect(list).toBeFocused()
+    expect(await list.evaluate((it) => getComputedStyle(it).outlineStyle)).toBe('solid')
+
+    await page.keyboard.press('End')
+    const last = list.getByRole('listitem').last()
+    // 스크롤이 px에 맞춰져 끝의 1px 미만이 잘릴 수 있다.
+    await expect
+      .poll(async () => Math.abs(bottomOf(await rectOf(last)) - bottomOf(area)))
+      .toBeLessThanOrEqual(1)
+    expect(await list.evaluate((it) => it.scrollWidth - it.clientWidth)).toBe(0)
+    await expectNoPageOverflow(page, viewport.width)
+    for (const name of ['닫기', '목록', '확대', '축소']) {
+      await expect(mapFrame(page).getByRole('button', { name })).toBeInViewport({ ratio: 1 })
+    }
+
+    // 목록 안에는 멈추는 곳이 없어 다음 Tab은 지도를 나간다.
+    await page.keyboard.press('Tab')
+    expect(await mapFrame(page).evaluate((it) => it.contains(document.activeElement))).toBe(false)
+  })
+}
+
+test('목록을 읽는 사이 지도를 다시 받아도 읽던 방이 제자리에 있고, 지역이 바뀌면 맨 위다', async ({
+  page,
+}) => {
+  const rooms = manyRooms()
+  const { game } = await openMap(page, mapEvent({ rooms }, 100))
+  await listToggle(page).click()
+  const list = roomList(page)
+  await list.evaluate((it) => it.scrollTo(0, 900))
+  const reading = list.getByRole('listitem').filter({ hasText: /^방 30[.,]/ })
+  const before = await rectOf(reading)
+
+  // 옮기면서 앞쪽에 새로 안 방이 끼어든다.
+  const found = makeMapRoom({ roomId: 7, name: '새로 안 방' })
+  game.send(mapEvent({ rooms: [found, ...rooms] }, 130))
+  await expect(reading).toContainText('지금 있는 방')
+  await expect.poll(async () => Math.abs((await rectOf(reading)).y - before.y)).toBeLessThan(2)
+
+  const street = streetMapEvent()
+  await mapFrame(page).getByRole('combobox').selectOption('마을 거리')
+  await expect.poll(() => game.frames.length).toBe(2)
+  game.send({ ...street, region: { ...street.region, rooms } })
+  await expect(mapFrame(page).getByRole('heading')).toHaveText('마을 거리')
+  expect(await list.evaluate((it) => it.scrollTop)).toBe(0)
+})
+
+test('목록을 보고 돌아오면 그림의 자리와 배율이 그대로고, 그사이 창이 바뀌어도 방이 보인다', async ({
+  page,
+}) => {
+  await openMap(page, mapEvent({ rooms: [makeMapRoom({ exits: [] })] }))
+  const square = roomTile(page, SQUARE)
+  await picture(page).focus()
+  for (let count = 0; count < 10; count += 1) await page.keyboard.press('ArrowUp')
+  await page.getByRole('button', { name: '확대' }).click()
+  const before = await rectOf(square)
+
+  await listToggle(page).click()
+  // 목록 위에서 굴린 바퀴는 뒤의 그림을 키우지 않는다.
+  await roomList(page).hover()
+  await page.mouse.wheel(0, -300)
+  await listToggle(page).click()
+  expect(await rectOf(square)).toEqual(before)
+
+  await listToggle(page).click()
+  await page.setViewportSize({ width: DESKTOP.width, height: 500 })
+  await listToggle(page).click()
+  await expect(async () => expectShown(page, square)).toPass({ timeout: 3000 })
+})
 
 test.describe('손가락', () => {
   test.use({ hasTouch: true })

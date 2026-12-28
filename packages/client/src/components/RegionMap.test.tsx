@@ -68,9 +68,11 @@ function renderMap(map = mapEvent()) {
     regionId: (props.map ?? map).region.id,
     homeSeq: 0,
     frameRef: { current: null },
+    listShown: false,
     onClose,
     onViewRegion,
     onPickRegion,
+    onToggleList: vi.fn(),
     ...props,
   })
   const { rerender } = render(<RegionMap {...propsOf({})} />)
@@ -390,7 +392,7 @@ describe('RegionMap 방 정보', () => {
     expect(exitTexts()).toEqual([
       '북 이름 없는 곳',
       '동 안 가 본 곳',
-      '서 마을 거리',
+      '서 마을 거리 지역',
       '밑 안 가 본 곳',
       '문 안 가 본 곳',
     ])

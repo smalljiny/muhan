@@ -142,6 +142,7 @@ export function GameScreen({
               onClose={regionMap.close}
               onViewRegion={regionMap.viewRegion}
               onPickRegion={regionMap.pickRegion}
+              onToggleList={regionMap.toggleList}
             />
           )}
         </div>
