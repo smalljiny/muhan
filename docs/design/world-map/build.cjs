@@ -1,6 +1,6 @@
 /* global __dirname, console, process */
 // 월드 지도 미리보기를 만든다. 게임 코드가 아니라 맵을 더하거나 설계할 때 보는 자료다. 사용법은 README.md.
-// 실행: node docs/design/world-map/build.cjs [--rooms=<방 파일>] [--out=<만들 HTML>] [--dry]
+// 실행: node docs/design/world-map/build.cjs [--rooms=<방 파일>] [--out=<만들 HTML>] [--template=<틀>] [--dry]
 const fs=require('fs'),path=require('path');
 const ROOT=path.resolve(__dirname,'../../..');
 const arg=n=>process.argv.find(a=>a.startsWith(`--${n}=`))?.slice(n.length+3);
@@ -64,5 +64,5 @@ const rooms=[...M.values()].map(r=>{const [x,y]=at.get(r.id);return{i:r.id,n:r.n
 console.log({rooms:rooms.length,reachableAnyDirection:mainIds.size,pieces:pieces.length,biggest:pieces.map(p=>p.pos.size).sort((a,b)=>b-a).slice(0,8),stat,width:maxX-minX+1,height:Math.max(...rooms.map(r=>r.y))-Math.min(...rooms.map(r=>r.y))+1});
 {const b=[0,0,0,0,0,0];for(const r of G.regions)b[r.c===1?0:r.c<=5?1:r.c<=20?2:r.c<=60?3:r.c<=120?4:5]++;let ok=0,bad=0;for(const r of M.values())for(const e of r.exits){if(!M.has(e.room)||!D[e.name]||G.where.get(e.room)!==G.where.get(r.id))continue;const [x,y]=G.pos.get(r.id),[a,c]=G.pos.get(e.room),v=D[e.name],l=Math.max(Math.abs(a-x),Math.abs(c-y));(l&&a-x===v[0]*l&&c-y===v[1]*l)?ok++:bad++}
 console.log('지역',G.regions.length,'크기 1/2-5/6-20/21-60/61-120/121+',b.join('/'),'지역 안 방위 맞음',ok,'다름',bad,'붙인 방',G.attached.size,'큰 순서',G.regions.slice(0,14).map(r=>r.n+' '+r.c).join(', '),'| 시작 방:',G.regions[G.where.get(START)],'| 처음 보이는 지도:',G.regions[G.where.get(FIRST)].n)}
-if(!process.argv.includes('--dry')){const t=fs.readFileSync(path.join(__dirname,'template.html'),'utf8');
+if(!process.argv.includes('--dry')){const t=fs.readFileSync(path.resolve(arg('template')??path.join(__dirname,'template.html')),'utf8');
 fs.writeFileSync(outFile,t.replace('/*DATA*/null',()=>JSON.stringify({rooms,regions:G.regions,stat,start:FIRST}).replace(/</g,'\\u003c')));}

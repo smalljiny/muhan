@@ -34,6 +34,20 @@ node docs/design/world-map/build.cjs --rooms=docs/_local/rooms-draft.json --out=
 
 `--dry`를 붙이면 파일을 쓰지 않고 통계만 찍는다. 지도에 필요한 필드는 `id`, `name`, `long_desc`, `exits[]`의 `name`, `room`, `flags`다.
 
+## 게임 화면 시안
+
+게임에 넣을 지도의 시안이다. 정한 것과 남은 것은 이슈 #551에 있다. `mockup-exits.html`을 브라우저로 연다.
+
+- 왼쪽은 지금의 출구 칸, 오른쪽은 바로 옆방만 보이는 인접 지도다. 출구를 누르면 양쪽이 함께 움직인다.
+- `전체 지도`를 누르면 큰 지도(`mockup-bigmap.html`)가 열린다. 가 본 방과 처음부터 보이는 방 121개만 나온다.
+- 넓은 화면의 모양만 담았다. 게임의 컴포넌트를 쓰지 않으므로 치수와 동작은 구현할 때 다시 확인한다.
+
+방 데이터나 틀(`mockup-*.template.html`)을 고쳤으면 다시 만든다.
+
+```bash
+node docs/design/world-map/mockup.cjs
+```
+
 ## 지역을 나누는 규칙
 
 1. 동서남북과 대각선 출구로 이어진 방을 묶는다.
