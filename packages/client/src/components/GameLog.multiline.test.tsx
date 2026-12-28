@@ -133,6 +133,7 @@ describe('GameLog info:result rows', () => {
         name: '',
         longDesc: '',
         exits: [],
+        exitPlaces: [],
         occupants: [],
         items: [],
         creatures: [{ instanceId: 'm1', name: '노동자', level: 3 }],

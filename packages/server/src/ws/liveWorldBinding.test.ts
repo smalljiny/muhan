@@ -82,6 +82,7 @@ describe('buildRoomSummary', () => {
       name: '광장',
       longDesc: '넓은 광장이다.',
       exits: ['북', '남'],
+      exitPlaces: [null, null],
       occupants: [],
       items: [{ instanceId: 'obj-1', name: '단검' }],
       creatures: [{ instanceId: 'crt-1', name: '쥐', level: 3 }],
@@ -97,6 +98,7 @@ describe('buildRoomSummary', () => {
       name: '방-7',
       longDesc: '',
       exits: [],
+      exitPlaces: [],
       occupants: [],
       items: [],
       creatures: [],
@@ -203,6 +205,7 @@ describe('buildSessionLiveWorld', () => {
       name: '방-12',
       longDesc: '',
       exits: ['위'],
+      exitPlaces: [null],
       // 본인(char-1)도 그대로 실린다 — 본인 제외는 클라이언트 책임이다(스펙 §4).
       occupants: [{ characterId: 'char-1', name: '타이' }],
       items: [],

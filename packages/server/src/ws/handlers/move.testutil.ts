@@ -110,6 +110,7 @@ export const ROOM_200_ARRIVAL_EVENT = {
   name: '방200',
   longDesc: '',
   exits: ['서'],
+  exitPlaces: [null],
   occupants: [],
   items: [],
   creatures: [],

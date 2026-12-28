@@ -3,13 +3,14 @@ import { serverEventSchema } from './events.js'
 
 describe('serverEventSchema (server→client 봉투)', () => {
   describe('world:room', () => {
-    /** 확장 계약(7필드)의 최소 유효 페이로드 — 케이스별로 필요한 필드만 덮어쓴다. */
+    /** 확장 계약(8필드)의 최소 유효 페이로드 — 케이스별로 필요한 필드만 덮어쓴다. */
     const baseRoom = {
       type: 'world:room',
       roomId: 0,
       name: '',
       longDesc: '',
       exits: [],
+      exitPlaces: [],
       occupants: [],
       items: [],
       creatures: [],
@@ -34,6 +35,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
         name: '무한의 광장',
         longDesc: '넓은 광장이다.',
         exits: ['북', '남'],
+        exitPlaces: ['분수대', null],
         occupants: [{ characterId: 'char-1', name: '타이' }],
         items: [{ instanceId: 'obj-1', name: '단검' }],
         creatures: [{ instanceId: 'crt-1', name: '쥐', level: 1 }],
@@ -44,6 +46,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
         expect(parsed.data.name).toBe('무한의 광장')
         expect(parsed.data.longDesc).toBe('넓은 광장이다.')
         expect(parsed.data.exits).toEqual(['북', '남'])
+        expect(parsed.data.exitPlaces).toEqual(['분수대', null])
         expect(parsed.data.occupants).toEqual([{ characterId: 'char-1', name: '타이' }])
         expect(parsed.data.items).toEqual([{ instanceId: 'obj-1', name: '단검' }])
         expect(parsed.data.creatures).toEqual([{ instanceId: 'crt-1', name: '쥐', level: 1 }])
@@ -103,14 +106,38 @@ describe('serverEventSchema (server→client 봉투)', () => {
       expect(serverEventSchema.safeParse({ ...baseRoom, obscured }).success).toBe(false)
     })
 
-    // 7필드 전량이 required다 — 하나라도 빠지면 거부한다.
-    it.each(['roomId', 'name', 'longDesc', 'exits', 'occupants', 'items', 'creatures'] as const)(
-      '%s가 없으면 거부한다 (required)',
-      (key) => {
-        const { [key]: _omitted, ...without } = baseRoom
-        expect(serverEventSchema.safeParse(without).success).toBe(false)
-      },
-    )
+    // 8필드 전량이 required다 — 하나라도 빠지면 거부한다.
+    it.each([
+      'roomId',
+      'name',
+      'longDesc',
+      'exits',
+      'exitPlaces',
+      'occupants',
+      'items',
+      'creatures',
+    ] as const)('%s가 없으면 거부한다 (required)', (key) => {
+      const { [key]: _omitted, ...without } = baseRoom
+      expect(serverEventSchema.safeParse(without).success).toBe(false)
+    })
+
+    it('exitPlaces는 이름, 모름(null), 이름 없는 방(빈 문자열)을 받는다', () => {
+      const event = { ...baseRoom, exits: ['북', '남', '동'], exitPlaces: ['분수대', null, ''] }
+      expect(serverEventSchema.parse(event)).toEqual(event)
+    })
+
+    it.each([
+      ['짧으면', ['분수대']],
+      ['길면', ['분수대', null, null]],
+    ])('exitPlaces가 exits보다 %s 거부한다', (_label, exitPlaces) => {
+      const event = { ...baseRoom, exits: ['북', '남'], exitPlaces }
+      expect(serverEventSchema.safeParse(event).success).toBe(false)
+    })
+
+    it('exitPlaces에 방 번호를 실으면 거부한다', () => {
+      const event = { ...baseRoom, exits: ['북'], exitPlaces: [200] }
+      expect(serverEventSchema.safeParse(event).success).toBe(false)
+    })
 
     // 표시 이름은 최소 1자다 — 빈 문자열은 "미해석 점유자" 신호라 와이어에 오르면 안 된다.
     // 식별자(characterId·instanceId)도 빈 문자열을 거부한다.

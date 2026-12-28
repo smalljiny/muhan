@@ -15,6 +15,7 @@ export interface PeekStealItemDeps {
   readonly markObjectDirty: MarkObjectDirty
   readonly newObjectId: () => string
   readonly resolveSightTraits: RoomViewSources['resolveSightTraits']
+  readonly resolveKnownRoom: RoomViewSources['resolveKnownRoom']
   readonly currentHour: RoomViewSources['currentHour']
 }
 
@@ -77,6 +78,7 @@ export function assemblePeekStealDeps(
     markObjectDirty: itemDeps.markObjectDirty,
     newObjectId: itemDeps.newObjectId,
     resolveSightTraits: itemDeps.resolveSightTraits,
+    resolveKnownRoom: itemDeps.resolveKnownRoom,
     currentHour: itemDeps.currentHour,
     peekCooldowns: createHideCooldowns(),
     stealCooldowns: createHideCooldowns(),

@@ -39,6 +39,7 @@ describe('emitEntryView', () => {
       name: '방-7',
       longDesc: '',
       exits: ['북'],
+      exitPlaces: [null],
       occupants: [],
       items: [],
       creatures: [],

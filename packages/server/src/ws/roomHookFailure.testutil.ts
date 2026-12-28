@@ -18,6 +18,7 @@ import {
   roomFlags,
 } from '../world/roomFixtures.testutil.js'
 import { RNOTEL } from '../world/roomFlags.js'
+import type { WorldMap } from '../world/worldMap.js'
 import { CAST_OK, castCommand, knownSpells, nameOf } from './castFixtures.testutil.js'
 import { buildGameCommandDeps } from './commandRegistryDeps.js'
 import {
@@ -51,12 +52,25 @@ const TALKER = { name: '길잡이', level: 25 }
 const TALK_KEYWORD = '이동'
 
 export const EXIT = '북'
+/** 대상 없는 `봐`. */
+export const LOOK = {
+  type: 'info:query',
+  action: 'look',
+  target: '',
+} as const satisfies ClientCommand
 const STONE_ID = 'stone-1'
 const MONSTER_ID = `${SOURCE}:c0`
 /** 축지법 목적지 추첨 — 후보가 하나라 `rng(1,1)`이다. */
 const ONLY_CANDIDATE = 1
 /** 도망 출구 굴림 성공값. */
 const FLEE_PASS = 1
+
+/** 적은 방만 처음부터 보이는, 지역이 없는 배치. */
+export const worldMapWith = (...initiallyVisible: number[]): WorldMap => ({
+  regions: new Map(),
+  placeByRoomId: new Map(),
+  initiallyVisibleRoomIds: new Set(initiallyVisible),
+})
 
 export type HookName = keyof RoomHooks
 

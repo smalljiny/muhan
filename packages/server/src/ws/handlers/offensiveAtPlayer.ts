@@ -52,6 +52,7 @@ export type OffensiveAtPlayerDeps = Pick<
   | 'resolveCharacterName'
   | 'resolveActorFlags'
   | 'resolveSightTraits'
+  | 'resolveKnownRoom'
   | 'currentHour'
   | 'logger'
   | 'pvp'

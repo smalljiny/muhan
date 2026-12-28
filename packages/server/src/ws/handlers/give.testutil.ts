@@ -81,6 +81,7 @@ export function setupGive(options: GiveSetupOptions = {}) {
     resolveCharacterName,
     resolveActorFlags,
     resolveSightTraits: base.deps.resolveSightTraits,
+    resolveKnownRoom: base.deps.resolveKnownRoom,
     currentHour: base.deps.currentHour,
     sendToRoom: base.deps.sendToRoom,
     releaseStealth: base.deps.releaseStealth,

@@ -200,6 +200,7 @@ function revivalStep(ctx: RoundContext, characterId: string, from: RoomNode): vo
       resolveCharacterName: deps.resolveCharacterName,
       resolveActorFlags: deps.resolveActorFlags,
       resolveSightTraits: deps.resolveSightTraits,
+      resolveKnownRoom: deps.resolveKnownRoom,
       currentHour: deps.currentHour,
       presence: deps.presence,
       sendToCharacter: deps.sendToCharacter,

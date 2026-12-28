@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { occupantRefShape } from './occupantRef.js'
-import { roomViewShape } from './roomView.js'
+import { hasPairedExitPlaces, roomViewShape } from './roomView.js'
 
 /**
  * 방 스냅샷·입퇴장·은신·투명 해제 이벤트와 해제 원인. events.ts가 상한에 가까워 doorEvents.ts 선례대로 따로 둔다.
@@ -42,11 +42,13 @@ export const unveilCauseSchema = z.enum([
 //
 // `obscured`('dark'|'blind')는 어둠·실명으로 방을 볼 수 없다는 표지다 — 있으면 서버가 내용 필드를
 // 비우고 클라이언트는 원문 문구만 그린다.
-export const worldRoomEventSchema = z.strictObject({
-  type: z.literal('world:room'),
-  ...roomViewShape,
-  refresh: z.literal(true).optional(),
-})
+export const worldRoomEventSchema = z
+  .strictObject({
+    type: z.literal('world:room'),
+    ...roomViewShape,
+    refresh: z.literal(true).optional(),
+  })
+  .refine(hasPairedExitPlaces)
 
 // 방 입·퇴장 통지 — 같은 방의 다른 사람이 들어오거나 나갈 때 그 방에 있는 수신자에게 발생하는 델타.
 // roomId는 통지가 일어난 방(수신자가 지금 있는 방)이다.

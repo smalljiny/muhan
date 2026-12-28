@@ -116,6 +116,7 @@ export type ExecuteDebuffSpellDeps = Pick<
   | 'resolveCharacterName'
   | 'resolveActorFlags'
   | 'resolveSightTraits'
+  | 'resolveKnownRoom'
   | 'currentHour'
   | 'rng'
   | 'markCharacterDirty'

@@ -170,7 +170,13 @@ describe('createRoomViewSources와 투영기를 이은 시계 호출', () => {
     const liveRegistry = createLiveCharacterRegistry()
     for (const character of characters) liveRegistry.register({ character, inventory: [] })
     const now = vi.fn(() => 1000)
-    const sources = createRoomViewSources({ liveRegistry, now, currentHour: () => 12 })
+    const sources = createRoomViewSources({
+      liveRegistry,
+      now,
+      currentHour: () => 12,
+      worldMap: undefined,
+      resolveRoom: () => undefined,
+    })
     const ids = characters.map((character) => character._id)
     return { ids, now, project: createRoomViewProjector(darkRoom(...ids), sources) }
   }

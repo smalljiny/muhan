@@ -198,6 +198,7 @@ describe('createGoHandler — 성공 응답', () => {
       name: '안채',
       longDesc: '먼지 쌓인 작은 방이다.',
       exits: [],
+      exitPlaces: [],
       occupants: [{ characterId: ME, name: '나그네' }],
       items: [],
       creatures: [],

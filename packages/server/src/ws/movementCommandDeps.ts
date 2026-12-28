@@ -57,6 +57,7 @@ export function assembleRecallDeps(
     resolveCharacterName: moveDeps.resolveCharacterName,
     resolveActorFlags: moveDeps.resolveActorFlags,
     resolveSightTraits: moveDeps.resolveSightTraits,
+    resolveKnownRoom: moveDeps.resolveKnownRoom,
     currentHour: moveDeps.currentHour,
     ...(followRegistry === undefined ? {} : { followRegistry }),
   }

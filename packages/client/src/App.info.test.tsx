@@ -122,6 +122,7 @@ describe('App 정보 명령', () => {
         name: '광장',
         longDesc: '넓은 광장입니다.',
         exits: ['북'],
+        exitPlaces: [null],
         occupants: [
           { characterId: 'c1', name: '용사' },
           { characterId: 'c2', name: '무한도사' },

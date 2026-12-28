@@ -1,5 +1,5 @@
 import { composeCharacterFlags } from '../character/flags.js'
-import type { LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
+import { createKnownRoomResolver, type KnownRoomResolverDeps } from '../exploration/knownPlaces.js'
 import type { RoomViewSources } from '../world/roomView.js'
 import { hasLight, type SightTraits } from '../world/roomSight.js'
 
@@ -19,9 +19,9 @@ import { hasLight, type SightTraits } from '../world/roomSight.js'
  *   `hasLight`. flags는 직접 합성하지 않는다 — 부르는 쪽이 같은 캐릭터의 `resolveActorFlags` 결과를 넘긴다.
  *   미등록이면 flags와 무관하게 `{ race: 0, charClass: 0, hasLight: false }`.
  * - `currentHour`: 주입한 게임 시각 함수를 그대로 싣는다.
+ * - `resolveKnownRoom`: 라이브 문서의 가 본 방 기록과 지역 배치로 아는 방을 낸다. 배치가 없으면 아는 방이 없다.
  */
-export interface RoomViewSourcesDeps {
-  readonly liveRegistry: LiveCharacterRegistry
+export interface RoomViewSourcesDeps extends KnownRoomResolverDeps {
   /** 현재 절대 틱 — flags 합성의 만료 판정 기준. */
   readonly now: () => number
   /** 현재 게임 시각(0~23). */
@@ -55,5 +55,11 @@ export function createRoomViewSources(deps: RoomViewSourcesDeps): RoomViewSource
     }
   }
 
-  return { resolveCharacterName, resolveActorFlags, resolveSightTraits, currentHour }
+  return {
+    resolveCharacterName,
+    resolveActorFlags,
+    resolveSightTraits,
+    currentHour,
+    resolveKnownRoom: createKnownRoomResolver(deps),
+  }
 }

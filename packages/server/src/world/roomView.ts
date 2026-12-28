@@ -1,5 +1,8 @@
-import type { RoomNode, ServerEventPayload } from 'shared'
-import { hasFlag, XSECRT, XINVIS, XNOSEE } from './door.js'
+import type { ExitEdge, RoomNode, ServerEventPayload } from 'shared'
+import type { ResolveKnownRoom } from '../exploration/knownPlaces.js'
+import { revealExit, type ExitViewer } from '../exploration/revealExit.js'
+import { hasFlag, XINVIS } from './door.js'
+import { isExitHidden } from './exitVisibility.js'
 import { F_ISSET, OHIDDN, OSCENE, OINVIS, MHIDDN, MINVIS, PINVIS } from './hexFlags.js'
 import { orderOccupants } from './nameOrder.js'
 import { memoize } from './memoize.js'
@@ -23,7 +26,8 @@ import { createRoomSightJudge, type RoomSightSources } from './roomSightJudge.js
  * `sources`의 flags 리졸버로 점유자와 관찰자의 P-flag를 읽어, 관찰자 본인이 아닌 점유자 중
  * `isHiddenFrom`(`world/occupantVisibility.ts`)인 점유자를 빼고(아래 1번 게이트, #247·#229), 관찰자 PDINVI로
  * 아이템·몬스터·출구의 투명 개체 포함 여부를 정한다. 본인 제외는 하지 않는다 — 관찰자 본인은 숨거나 투명해도
- * 싣고 본인 필터는 클라이언트가 수행한다(스펙 §4, 숨어 스펙 D8).
+ * 싣고 본인 필터는 클라이언트가 수행한다(스펙 §4, 숨어 스펙 D8). 출구 너머의 이름(`exitPlaces`)은 관찰자가 아는
+ * 방만 싣는다.
  *
  * ## 오라클 방 표시의 두 게이트 — 1번은 PDMINV만 남았다
  * 오라클 `room.c` 방 표시는 내용 필터 말고 게이트를 둘 더 갖는다. 2번(광원·실명)은 구현됐고, 1번은 DM 투명
@@ -77,16 +81,6 @@ import { createRoomSightJudge, type RoomSightSources } from './roomSightJudge.js
  */
 export type RoomView = Omit<ServerEventPayload<'world:room'>, 'refresh'>
 
-/**
- * 방 표시에서 감추는 출구 비트 — XSECRT 비밀·XNOSEE 불가시는 늘, XINVIS 투명은 관찰자가 투명체 감지(PDINVI)를
- * 갖지 않을 때만 감춘다(room.c:568-571).
- */
-function isExitHidden(flags: number[], seesInvisible: boolean): boolean {
-  return (
-    hasFlag(flags, XSECRT) || hasFlag(flags, XNOSEE) || (!seesInvisible && hasFlag(flags, XINVIS))
-  )
-}
-
 /** 방 바닥 목록에서 감추는 아이템 비트 — OHIDDN·OSCENE은 늘, OINVIS는 PDINVI 없는 관찰자에게만(object.c:190). */
 function isItemHidden(flags: string, seesInvisible: boolean): boolean {
   return (
@@ -109,26 +103,34 @@ function hasInvisibleContent(room: RoomNode): boolean {
 }
 
 /**
- * 방 뷰 입력 묶음 — 이름·flags·시야 특성 리졸버와 게임 시각(스펙 §3.3, D7).
+ * 방 뷰 입력 묶음 — 이름·flags·시야 특성·아는 방 리졸버와 게임 시각(스펙 §3.3, D7).
  * wiring이 `ws/roomViewSources.ts`의 `createRoomViewSources`로 1회 만들어 모든 생산자가 같은 참조를 쓴다.
  */
 export interface RoomViewSources extends RoomSightSources {
   readonly resolveCharacterName: (characterId: string) => string | undefined
+  /** 관찰자가 아는 방만 돌려준다 — `exitPlaces`에 이름을 싣는 근거다. */
+  readonly resolveKnownRoom: ResolveKnownRoom
 }
 
 /** 관찰자 기준 방 뷰 투영기 — 같은 방·같은 전송 안에서 관찰자마다 부른다. */
 export type RoomViewProjector = (observerId: string) => RoomView
 
+/** 관찰자끼리 나눠 쓰는 방 투영. */
+interface RoomBase {
+  readonly view: Omit<RoomView, 'occupants' | 'exitPlaces'>
+  /** `view.exits`와 순서가 같은 출구. 도착 방 번호가 들어 있어 뷰에 싣지 않는다. */
+  readonly visibleExits: readonly ExitEdge[]
+}
+
 /** 관찰자 무관 부분(출구·아이템·몬스터). 방 노드와 관찰자의 투명체 감지 여부만으로 정해진다. */
-function projectRoomBase(room: RoomNode, seesInvisible: boolean): Omit<RoomView, 'occupants'> {
-  return {
+function projectRoomBase(room: RoomNode, seesInvisible: boolean): RoomBase {
+  const visibleExits = room.exits.filter((exit) => !isExitHidden(exit.flags, seesInvisible))
+  const view: RoomBase['view'] = {
     roomId: room.roomId,
     // 빈 문자열도 그대로 옮긴다 — 표시 fallback('이름 없는 곳'·'설명이 없다.')은 표시 계층 담당이다.
     name: room.name,
     longDesc: room.longDesc,
-    exits: room.exits
-      .filter((exit) => !isExitHidden(exit.flags, seesInvisible))
-      .map((exit) => exit.name),
+    exits: visibleExits.map((exit) => exit.name),
     // `contains`(컨테이너 중첩 아이템)로 재귀하지 않는다 — 오라클 방 표시는 바닥 아이템만 나열한다.
     items: room.items
       .filter((item) => !isItemHidden(item.flags, seesInvisible))
@@ -141,6 +143,15 @@ function projectRoomBase(room: RoomNode, seesInvisible: boolean): Omit<RoomView,
         level: creature.level,
       })),
   }
+  return { view, visibleExits }
+}
+
+/** 출구 너머의 이름 — 아는 방만 이름이고 나머지는 `null`이다. 받은 출구와 길이와 순서가 같다. */
+function exitPlacesOf(exits: readonly ExitEdge[], viewer: ExitViewer): RoomView['exitPlaces'] {
+  return exits.map((exit) => {
+    const reveal = revealExit(exit, viewer)
+    return reveal.kind === 'known' ? reveal.room.name : null
+  })
 }
 
 /** 가려진 뷰의 종류 — 시야 판정이 `clear`가 아닌 두 결과. */
@@ -157,6 +168,7 @@ function obscuredView(roomId: number, obscured: ObscuredKind): RoomView {
     name: '',
     longDesc: '',
     exits: [],
+    exitPlaces: [],
     occupants: [],
     items: [],
     creatures: [],
@@ -176,7 +188,8 @@ function obscuredView(roomId: number, obscured: ObscuredKind): RoomView {
  *    빛 → 관찰자의 종족·직업 → 다른 점유자의 빛 → 어두움이다. 읽는 값과 캐시는 그 판정기를 따른다.
  * 2. `dark`·`blind`면 가려진 뷰를 돌려준다 — 점유자 은신·투명 판정을 하지 않고 이름을 읽지 않는다. 점유자
  *    flags는 `dark`면 1의 빛 판정에만 쓰고 `blind`면 읽지 않는다. 같은 종류의 관찰자끼리 같은 참조다.
- * 3. `clear`면 점유자 은신·투명 필터, 투명 개체, 이름 순서로 기존 뷰를 만든다.
+ * 3. `clear`면 점유자 은신·투명 필터, 투명 개체, 이름 순서로 기존 뷰를 만들고, 관찰자가 아는 방으로
+ *    `exitPlaces`를 만든다. 가 본 방이 저마다 달라 이것은 관찰자끼리 나눠 쓰지 않는다.
  *
  * 생성 시점에는 아무것도 계산하지 않는다. 판정·해석이 던지면 그 값을 실제로 읽은 관찰자 호출만 던지고 결과를
  * 기억하지 않는다(방 송신기의 수신자별 격리 계약). 관찰자 본인 flags는 늘 읽으므로 그 합성이 던지면 본인 뷰도
@@ -190,7 +203,7 @@ export function createRoomViewProjector(
   room: RoomNode,
   sources: RoomViewSources,
 ): RoomViewProjector {
-  const bases = new Map<boolean, Omit<RoomView, 'occupants'>>()
+  const bases = new Map<boolean, RoomBase>()
   const obscuredViews = new Map<ObscuredKind, RoomView>()
   let invisibleContent: boolean | undefined
   const sightJudge = createRoomSightJudge(room, sources)
@@ -226,7 +239,11 @@ export function createRoomViewProjector(
       base = projectRoomBase(room, seesInvisible)
       bases.set(seesInvisible, base)
     }
-    return { ...base, occupants }
+    const exitPlaces = exitPlacesOf(base.visibleExits, {
+      seesInvisible,
+      knownRoom: (roomId) => sources.resolveKnownRoom(observerId, roomId),
+    })
+    return { ...base.view, exitPlaces, occupants }
   }
 }
 

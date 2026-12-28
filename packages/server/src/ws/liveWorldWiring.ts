@@ -280,6 +280,8 @@ export function createLiveWorldWiring(
     liveRegistry: bundle.liveRegistry,
     now: bundle.now,
     currentHour: bundle.currentHour,
+    worldMap: bundle.worldMap,
+    resolveRoom: resolveRoomById,
   })
   const { resolveCharacterName, resolveActorFlags } = roomViewSources
 

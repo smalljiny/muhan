@@ -246,6 +246,7 @@ describe('clearsTransientErrorOn', () => {
     name: '',
     longDesc: '',
     exits: [],
+    exitPlaces: [],
     occupants: [],
     items: [],
     creatures: [],

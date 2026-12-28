@@ -23,6 +23,19 @@ vi.mock('../talk/talkCorpus.js', async (importOriginal) => {
   }
 })
 
+/** 값이 있으면 기록기가 새 방을 적을 때 던진다. 방 뷰가 읽는 판정은 그대로다. */
+const recorderFailure = vi.hoisted((): { error: Error | undefined } => ({ error: undefined }))
+vi.mock('../exploration/exploredRooms.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../exploration/exploredRooms.js')>()
+  return {
+    ...actual,
+    addExploredRoom: (exploredRooms: string, roomId: number): string => {
+      if (recorderFailure.error !== undefined) throw recorderFailure.error
+      return actual.addExploredRoom(exploredRooms, roomId)
+    },
+  }
+})
+
 import { CLERIC } from '../combat/constants.js'
 import { clearBlind, grantBlind, INDEFINITE_UNTIL } from '../combat/statusEffects.js'
 import { hasExploredRoom } from '../exploration/exploredRooms.js'
@@ -33,7 +46,6 @@ import { createMongoTestDb, type MongoTestDb } from '../repo/mongoTestDb.testuti
 import { F_SET, OLIGHT } from '../world/hexFlags.js'
 import { makeExitTo, makeRoom, NO_FLAGS, roomFlags } from '../world/roomFixtures.testutil.js'
 import { RDARKN, RDARKR } from '../world/roomFlags.js'
-import type { WorldMap } from '../world/worldMap.js'
 import { CAST_OK, castCommand, knownSpells, nameOf } from './castFixtures.testutil.js'
 import {
   COUNTER_HIT,
@@ -67,12 +79,14 @@ import {
   DEST,
   EXIT,
   harnessOptions,
+  LOOK,
   MOVER,
   openExit,
   run,
   SOURCE,
   TALK_TELEPORT,
   WALK,
+  worldMapWith,
   type MoveCase,
 } from './roomHookFailure.testutil.js'
 import { combatRngScript } from './scriptedCombatRng.testutil.js'
@@ -96,23 +110,8 @@ const FAR_FUTURE = 1_000_000_000
 const POISON_ROLL = 5
 const RECORDER_ERROR = new Error('기록 실패')
 
-const NOTHING_VISIBLE: WorldMap = {
-  regions: new Map(),
-  placeByRoomId: new Map(),
-  initiallyVisibleRoomIds: new Set(),
-}
+const NOTHING_VISIBLE = worldMapWith()
 
-/** 기록기가 아는 방인지 물을 때 던지는 배치. */
-const THROWING_MAP: WorldMap = {
-  ...NOTHING_VISIBLE,
-  initiallyVisibleRoomIds: Object.assign(new Set<number>(), {
-    has: (): boolean => {
-      throw RECORDER_ERROR
-    },
-  }),
-}
-
-const LOOK: ClientCommand = { type: 'info:query', action: 'look', target: '' }
 const MOVE: ClientCommand = { type: 'world:move', direction: EXIT }
 
 const harness = useTrackedHarness()
@@ -432,6 +431,10 @@ describe('가 본 방 기록 — 보일 때만 적는다', () => {
 })
 
 describe('가 본 방 기록 — 실패를 서로 옮기지 않는다', () => {
+  afterEach(() => {
+    recorderFailure.error = undefined
+  })
+
   /** 기록 실패 로그만 `count`건 남았다. */
   function expectRecorderLogs(h: LiveWorldHarness, count: number): void {
     expect(h.logger.error.mock.calls).toEqual(
@@ -443,7 +446,8 @@ describe('가 본 방 기록 — 실패를 서로 옮기지 않는다', () => {
   }
 
   it('기록기가 던져도 접속, `봐`, 이동의 결과가 온다', async () => {
-    const h = build({}, { worldMap: THROWING_MAP })
+    recorderFailure.error = RECORDER_ERROR
+    const h = build()
 
     await h.enter(MOVER)
     expect(h.state(MOVER).characterId).toBe(MOVER)
@@ -459,7 +463,8 @@ describe('가 본 방 기록 — 실패를 서로 옮기지 않는다', () => {
   })
 
   it('기록기가 던져도 부활이 끝난다', async () => {
-    const h = build(DYING, { omitReviveRoom: false, worldMap: THROWING_MAP })
+    recorderFailure.error = RECORDER_ERROR
+    const h = build(DYING, { omitReviveRoom: false })
     await h.enter(MOVER)
 
     die(h)

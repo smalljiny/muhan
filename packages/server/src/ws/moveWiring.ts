@@ -27,6 +27,7 @@ export function createMoveDeps(base: MoveBaseDeps, attackDeps: AttackHandlerDeps
       resolveCharacterName: base.resolveCharacterName,
       resolveActorFlags: base.resolveActorFlags,
       resolveSightTraits: base.resolveSightTraits,
+      resolveKnownRoom: base.resolveKnownRoom,
       currentHour: base.currentHour,
       presence: {
         broadcastLeave: base.tryMoveDeps.broadcastLeave,

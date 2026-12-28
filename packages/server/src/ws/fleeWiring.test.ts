@@ -19,13 +19,14 @@ const FLEE_DEPS_KEYS = [
   'releaseStealth',
   'resolveActorFlags',
   'resolveCharacterName',
+  'resolveKnownRoom',
   'resolveSightTraits',
   'rng',
   'tryMoveDeps',
 ]
 
 describe('createFleeDeps', () => {
-  it('키 집합이 정확히 도망 seam 11개다', () => {
+  it('키 집합이 정확히 도망 seam 12개다', () => {
     const { wiring } = buildHarness({ seeds: [player('char-a', '도망자', ARENA)] })
 
     expect(Object.keys(createFleeDeps(wiring.moveDeps, wiring.attackDeps)).sort()).toEqual(

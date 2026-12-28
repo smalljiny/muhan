@@ -388,6 +388,7 @@ describe('createLiveWorldWiring — attackDeps 방 송신기', () => {
       name: '방',
       longDesc: '',
       exits: [],
+      exitPlaces: [],
       occupants: [],
       items: [],
       creatures: [],

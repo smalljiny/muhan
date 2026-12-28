@@ -12,13 +12,15 @@ import type { RoomState } from '../transport/roomState.js'
  * server `world/roomFixtures.testutil.ts` 선례를 따른다(호출부마다 복사하지 않는다).
  */
 
-/** 확장 7필드를 모두 채운 기본 방. `overrides`로 필요한 필드만 갈아 끼운다. */
+/** 확장 8필드를 모두 채운 기본 방. `overrides`로 필요한 필드만 갈아 끼운다. 옆방은 출구 수만큼 모름이다. */
 export function makeRoom(overrides: Partial<RoomState> = {}): RoomState {
+  const exits = overrides.exits ?? ['북', '동']
   return {
     roomId: 1,
     name: '무한의 광장',
     longDesc: '넓은 광장이 펼쳐져 있다.',
-    exits: ['북', '동'],
+    exits,
+    exitPlaces: exits.map(() => null),
     occupants: [{ characterId: 'c1', name: '타이' }],
     items: [{ instanceId: 'i1', name: '단검' }],
     creatures: [{ instanceId: 'm1', name: '들쥐', level: 2 }],

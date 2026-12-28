@@ -64,6 +64,7 @@ export type ItemCommandDepsParts = Pick<
   | 'resolveCharacterName'
   | 'resolveActorFlags'
   | 'resolveSightTraits'
+  | 'resolveKnownRoom'
   | 'currentHour'
   | 'sendToRoom'
   | 'releaseStealth'

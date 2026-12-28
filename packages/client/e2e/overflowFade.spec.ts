@@ -13,16 +13,16 @@ import { serveGame } from './fakeGameServer'
 const PHONE = { width: 390, height: 844 }
 const FADE_PX = 24
 
-const plainRoom = makeRoom({ exits: ['동'], occupants: [], creatures: [], items: [] })
+const emptyRoom = { occupants: [], creatures: [], items: [] }
+const plainRoom = makeRoom({ ...emptyRoom, exits: ['동'] })
 const crowdedRoom = makeRoom({
+  ...emptyRoom,
   exits: ['동', '서', '남', '북', '위', '밑', '휴게실', '대장간', '선착장', '비밀통로'],
-  occupants: [],
   creatures: ['들쥐', '늙은 해적', '무림맹 문지기'].map((name, index) => ({
     instanceId: `m${index}`,
     name,
     level: 1,
   })),
-  items: [],
 })
 
 const ENTRY: readonly ServerEvent[] = [
@@ -150,7 +150,8 @@ for (const [name, rowIn] of ROWS) {
 test('출구 줄: 글자 크기만 바꿔도 넘친 쪽을 다시 정한다', async ({ page }) => {
   const game = await openGame(page)
   // `보통`에서는 다 들고 `더 크게`에서는 넘치는 출구다.
-  game.send(roomEvent({ ...plainRoom, exits: ['동', '서', '남', '북', '휴게실', '대장간'] }))
+  const exits = ['동', '서', '남', '북', '휴게실', '대장간']
+  game.send(roomEvent(makeRoom({ ...emptyRoom, exits })))
   const row = exitRow(page)
   await expect(row.getByRole('button')).toHaveCount(6)
   await page.getByText('추가 입력').click()

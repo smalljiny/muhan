@@ -103,6 +103,7 @@ describe('봐 — ① 인자 없음', () => {
         name: '',
         longDesc: '',
         exits: [],
+        exitPlaces: [],
         occupants: [],
         items: [],
         creatures: [],
