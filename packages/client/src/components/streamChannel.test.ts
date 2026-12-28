@@ -128,6 +128,7 @@ const EXPECTED: Readonly<Record<Exclude<EventType, 'chat:said'>, StreamChannel>>
   'marriage:notice': 'game',
   'house:inviteList': 'game',
   'house:inviteChanged': 'game',
+  'map:result': 'game',
   'quest:completed': 'game',
   'quest:alreadyCompleted': 'game',
   'memo:written': 'game',

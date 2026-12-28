@@ -139,6 +139,12 @@ describe('describeEvent character:stats', () => {
   })
 })
 
+describe('describeEvent map:result', () => {
+  it('로그 줄을 쓰지 않도록 null을 돌려준다', () => {
+    expect(describeEvent(SERVER_EVENT_SAMPLES['map:result'])).toBeNull()
+  })
+})
+
 describe('describeEvent character:spells', () => {
   it.each<[string, ServerEvent]>([
     ['주문이 있는 목록', SERVER_EVENT_SAMPLES['character:spells']],

@@ -207,8 +207,10 @@ export interface LiveWorldWiring {
    * 같은 인스턴스를 공유하며, 후속 라이브 호출처(train 등)도 이것을 소비한다.
    */
   readonly markCharacterDirty: MarkCharacterDirty
-  /** 가 본 방 기록기 — 진입 훅·재접속·사망 부활·`봐`가 같은 참조를 쓴다(#3). 묶음에 지역 배치가 없으면 없다. */
+  /** 가 본 방 기록기 — 진입 훅·재접속·사망 부활·`봐`·`지도`가 같은 참조를 쓴다(#3). 묶음에 지역 배치가 없으면 없다. */
   readonly recordExploredRoom?: RecordExploredRoom
+  /** 묶음의 지역 배치. 없으면 `map:view`를 등록하지 않는다. */
+  readonly worldMap?: LiveWorldWiringBundle['worldMap']
   /** 발화자(characterId) 현재 방 리졸버 — 방 채널 어댑터가 fan-out 대상 방을 얻는 데 쓴다. */
   readonly resolveRoom: (characterId: string) => RoomNode | undefined
   /**
@@ -634,6 +636,7 @@ export function createLiveWorldWiring(
     releaseStealth,
     markCharacterDirty,
     recordExploredRoom,
+    worldMap: bundle.worldMap,
     // 크리처 리졸버는 의존이 없어 모듈 함수를 그대로 노출한다(재생성 없음 — 참조가 곧 단일 인스턴스).
     resolveRoomCreature,
     resolveRoomPlayer,

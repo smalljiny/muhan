@@ -171,29 +171,30 @@
 - **Done**: 330bb5cd79ec577b33e94baf79b00100655cd6c8
 - **Commit**: `feat(server): 보이는 방에 들어가면 가 본 방으로 기록한다`
 
-### [ ] Story 5: 가림 규칙과 옆방 이름
+### [x] Story 5: 가림 규칙과 옆방 이름
 - **Type**: tdd
 - **Goal**: 출구 너머를 아는지 정하는 서버 함수 하나를 두고, 방 화면과 `봐` 결과에 관찰자마다 다른 `exitPlaces`를 싣는다.
 - **Tasks**:
-  - [ ] T5.1 — 가림 규칙과 `exitPlaces`의 실패 테스트를 쓴다
-  - [ ] T5.2 — `roomViewShape`에 필수 필드 `exitPlaces`를 더하고 버전을 91로 올린다
+  - [x] T5.1 — 가림 규칙과 `exitPlaces`의 실패 테스트를 쓴다
+  - [x] T5.2 — `roomViewShape`에 필수 필드 `exitPlaces`를 더하고 버전을 91로 올린다
     - `packages/shared/src/protocol/roomView.ts`, `version.ts`(주석 포함), `version.test.ts`. 값은 이름, `null`(모름), 빈 문자열(이름 없는 방)이다. `exits`와 길이가 다르면 거부한다.
     - `worldEvents.ts`의 `world:room`은 `roomViewSchema`가 아니라 `...roomViewShape`를 펼쳐 만든다. 길이 검사를 공용 함수로 두고 `roomViewSchema`와 `worldRoomEventSchema` 양쪽에 단다.
-  - [ ] T5.3 — 출구 너머의 가림 규칙 함수를 만든다
+  - [x] T5.3 — 출구 너머의 가림 규칙 함수를 만든다
     - 새 파일: `packages/server/src/exploration/revealExit.ts`. 보이는 출구인지(비밀, 안 보임, 투명 감지)와 도착 방을 아는지를 함께 정한다. 출구가 보이는지는 `world/roomView.ts`의 지금 규칙을 함께 쓰고 베끼지 않는다. 이어진 방이 없으면 모름이다.
-  - [ ] T5.4 — 방 투영이 관찰자마다 `exitPlaces`를 만들게 한다
+  - [x] T5.4 — 방 투영이 관찰자마다 `exitPlaces`를 만들게 한다
     - `RoomViewSources`에 관찰자의 방 이름 리졸버를 더한다. 출구·물건·몬스터의 사본은 지금처럼 나눠 쓰고, 도착 방 번호는 서버 안에만 둔다. 가려진 방은 빈 배열이다.
     - 이 묶음을 필드마다 옮겨 적는 조립(`ws/*Deps.ts`, `ws/*Wiring.ts`, `ws/handlers/*`)도 모두 고친다. 필수 필드로 두면 빠진 곳을 타입 체크가 찾는다.
-  - [ ] T5.5 — 방 정보를 손으로 만드는 테스트 자료에 새 필드를 넣는다
+  - [x] T5.5 — 방 정보를 손으로 만드는 테스트 자료에 새 필드를 넣는다
     - 약 41개 파일, 80여 곳이다. 되풀이되는 곳은 기존 `roomFixtures.testutil.ts`의 도우미로 바꾸고, 도우미의 기본값은 출구 수만큼의 `null`이다.
-  - [ ] T5.6 — 수신자끼리 나눠 쓰는 재사용이 유지되는지 확인한다
+  - [x] T5.6 — 수신자끼리 나눠 쓰는 재사용이 유지되는지 확인한다
 - **Completion Criteria**:
-  - [ ] `packages/server/src/exploration/revealExit.test.ts`: 스펙 §3.3 표의 출구에 관한 줄마다 테스트가 있다(아는 방, 안 가 본 방, XSECRT, XNOSEE, XINVIS 감지·비감지, 이어진 방 없음). 86번 방의 출구 `수련장`은 기록이 없으면 모름이다
-  - [ ] `packages/server/src/world/roomView.exitPlaces.test.ts`: `exits`와 길이·순서가 같고, 이름이 빈 방은 `''`, 가려진 방은 `[]`이다
-  - [ ] 같은 방의 두 사람에게 서로 다른 `exitPlaces`가 가고, `exits`·`items`·`creatures`는 같은 참조다(재사용 유지)
-  - [ ] `world:room`과 `봐` 결과의 직렬화한 글에 도착 방 번호가 없다. 실제 월드와 임의의 기록으로 돌린 fast-check 테스트에서 모르는 방은 모두 `null`이다
-  - [ ] `pnpm --filter shared exec vitest run src/protocol`이 통과하고 `PROTOCOL_VERSION`이 91이다. `world:room`과 `봐` 결과 각각에서 `exitPlaces`의 길이가 `exits`와 다르면 거부하는 테스트가 있다
-  - [ ] 공통 검사 통과
+  - [x] `packages/server/src/exploration/revealExit.test.ts`: 스펙 §3.3 표의 출구에 관한 줄마다 테스트가 있다(아는 방, 안 가 본 방, XSECRT, XNOSEE, XINVIS 감지·비감지, 이어진 방 없음). 86번 방의 출구 `수련장`은 기록이 없으면 모름이다
+  - [x] `packages/server/src/world/roomView.exitPlaces.test.ts`: `exits`와 길이·순서가 같고, 이름이 빈 방은 `''`, 가려진 방은 `[]`이다
+  - [x] 같은 방의 두 사람에게 서로 다른 `exitPlaces`가 가고, `exits`·`items`·`creatures`는 같은 참조다(재사용 유지)
+  - [x] `world:room`과 `봐` 결과의 직렬화한 글에 도착 방 번호가 없다. 실제 월드와 임의의 기록으로 돌린 fast-check 테스트에서 모르는 방은 모두 `null`이다
+  - [x] `pnpm --filter shared exec vitest run src/protocol`이 통과하고 `PROTOCOL_VERSION`이 91이다. `world:room`과 `봐` 결과 각각에서 `exitPlaces`의 길이가 `exits`와 다르면 거부하는 테스트가 있다
+  - [x] 공통 검사 통과
+- **Done**: 2d7d3dceaaa3f102998bfb2af5bc2a41eaaadb1a
 - **Commit**: `feat(server): 방 정보에 가 본 옆방의 이름을 싣는다`
   ```
   아는 방이면 이름, 모르면 null이고 관찰자마다 다르다.

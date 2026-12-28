@@ -120,6 +120,7 @@ describe('describeEvent 전체 표본', () => {
       'inventory:updated',
       'mail:composing',
       'mail:letters',
+      'map:result',
       'session:characterList',
       'session:entered',
       'session:nameRejected',

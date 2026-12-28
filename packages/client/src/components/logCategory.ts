@@ -156,6 +156,7 @@ export const LOG_GROUP: Readonly<Record<ServerEvent['type'], LogGroup>> = {
   'mail:letters': 'notice',
   'mail:sent': 'notice',
   'mail:waiting': 'notice',
+  'map:result': 'notice',
   'marriage:notice': 'notice',
   'marriage:result': 'notice',
   'memo:delivered': 'notice',

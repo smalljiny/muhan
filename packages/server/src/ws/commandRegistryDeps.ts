@@ -31,6 +31,7 @@ import { assembleGroupDeps } from './groupDeps.js'
 import { assembleFamilyDeps } from './familyDeps.js'
 import { assembleMarriageDeps } from './marriageDeps.js'
 import { assembleHouseDeps } from './houseDeps.js'
+import { assembleMapDeps } from './mapDeps.js'
 import { assembleBoardDeps } from './boardDeps.js'
 import { createWorldAnnouncer } from './worldNotice.js'
 
@@ -66,6 +67,7 @@ export type CommandDepsWiring = Pick<
   | 'houseDirectory'
   | 'houseInviteStore'
   | 'recordExploredRoom'
+  | 'worldMap'
 >
 
 /**
@@ -175,6 +177,13 @@ export function buildGameCommandDeps(
       wiring.mailStore,
     ),
     house: assembleHouseDeps(wiring.castDeps, wiring.houseDirectory, wiring.houseInviteStore),
+    map: assembleMapDeps(
+      wiring.castDeps,
+      wiring.moveDeps.tryMoveDeps.currentHour,
+      wiring.resolveRoomById,
+      wiring.worldMap,
+      wiring.recordExploredRoom,
+    ),
     board,
   }
 }

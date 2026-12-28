@@ -116,6 +116,7 @@ const CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'marriage:result',
   'house:inviteList',
   'house:inviteChanged',
+  'map:result',
   'quest:completed',
   'board:listing',
   'board:composing',

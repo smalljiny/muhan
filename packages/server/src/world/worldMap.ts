@@ -81,7 +81,12 @@ function assertMarkersResolve({ regions, placeByRoomId }: WorldMap): void {
   }
 }
 
-function indexRegions(source: readonly WorldMapRegion[]): WorldMap {
+/**
+ * 지역 목록을 색인한다.
+ *
+ * @throws 지역 번호나 방 번호가 겹치거나, 출구 표가 가리키는 방이 맞지 않으면 까닭을 담은 에러
+ */
+export function indexRegions(source: readonly WorldMapRegion[]): WorldMap {
   const regions = new Map<number, WorldMapRegion>()
   const placeByRoomId = new Map<number, RoomPlace>()
   const initiallyVisibleRoomIds = new Set<number>()

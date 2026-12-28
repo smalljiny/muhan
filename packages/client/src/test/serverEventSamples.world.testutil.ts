@@ -159,6 +159,31 @@ export const WORLD_EVENT_SAMPLES = {
     type: 'character:spells',
     spells: [{ name: '회복', group: 'heal', manaCost: 2, targets: ['self', 'player'] }],
   },
+  'map:result': {
+    type: 'map:result',
+    region: {
+      id: 0,
+      name: '상가 1층',
+      rooms: [
+        {
+          roomId: 1001,
+          name: '광장',
+          longDesc: '넓은 광장이다.',
+          x: 0,
+          y: 0,
+          exits: [
+            { kind: 'unknown', name: '동' },
+            { kind: 'region', name: '서', x: -1, y: 0, to: { id: 1, name: '마을 거리' } },
+          ],
+        },
+      ],
+    },
+    knownRegions: [
+      { id: 0, name: '상가 1층' },
+      { id: 1, name: '마을 거리' },
+    ],
+    currentRoomId: 1001,
+  },
   'character:options': {
     type: 'character:options',
     wimpy: 30,

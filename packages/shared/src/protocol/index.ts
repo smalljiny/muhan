@@ -224,6 +224,15 @@ export {
   type HpBarTier,
 } from './infoEvents.js'
 export { roomViewShape, roomViewSchema, type RoomView } from './roomView.js'
+export {
+  mapViewCommandSchema,
+  mapResultEventSchema,
+  type MapViewCommand,
+  type MapResultEvent,
+  type MapRegionRef,
+  type MapRoom,
+  type MapExit,
+} from './mapEvents.js'
 export { itemUseVerbSchema, type ItemUseVerb } from './inventoryItemView.js'
 export { itemIncinerateCommandSchema, type ItemIncinerateCommand } from './incinerateCommands.js'
 export {

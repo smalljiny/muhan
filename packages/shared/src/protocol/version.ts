@@ -166,7 +166,8 @@
  * 더하고, 단계마다 묻던 대화의 이벤트 session:prompt와 명령 session:reply를 없앤다. 판별 union variant의 추가와
  * 제거로 구버전과 서로의 프레임을 거부한다. 병합 직전 develop 값(89) + 1이며, 앞서면 develop + 1로 다시 매긴다.
  *
- * 91 — region-map-exploration: world:room과 info:result{action:'look', kind:'room'}의 필수 exitPlaces. strict 새 키로
- * 구버전이 거부한다. 병합 직전 develop 값(90) + 1이며, 앞서면 develop + 1로 다시 매긴다.
+ * 91 — region-map-exploration: world:room과 info:result{action:'look', kind:'room'}의 필수 exitPlaces, 지역 지도 명령
+ * map:view와 이벤트 map:result. strict 새 키·판별 union variant 추가로 구버전이 거부한다. 병합 직전 develop 값(90) +
+ * 1이며, 앞서면 develop + 1로 다시 매긴다.
  */
 export const PROTOCOL_VERSION = 91

@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { serverEventSchema, type RoomNode, type ServerEvent } from 'shared'
 import { addExploredRoom } from '../exploration/exploredRooms.js'
 import { createKnownRoomResolver, isKnownRoom } from '../exploration/knownPlaces.js'
+import { expectAllSeen } from '../property/expectAllSeen.testutil.js'
+import { resolvePropertySeed } from '../property/resolvePropertySeed.testutil.js'
 import { makeCharacter } from './characterFixtures.testutil.js'
 import { XINVIS, XNOSEE, XSECRT } from './door.js'
 import { PBLIND, PDINVI } from './hexFlags.js'
@@ -176,6 +178,15 @@ describe('실제 월드의 exitPlaces (property)', () => {
 
   it('모르는 방은 모두 null이고 아는 방만 이름이 있다', () => {
     const seen = { known: 0, unknown: 0 }
+    const seed = resolvePropertySeed()
+    // 86번 방(수련장 입구)의 출구 `수련장`은 200번 방으로 간다.
+    const entrance = graph.get(86)
+    if (entrance === undefined) throw new Error('86번 방이 없다')
+    const sceneOf = (explored: string) => ({ room: entrance, explored, seesInvisible: false })
+    const examples: Array<[ReturnType<typeof sceneOf>]> = [
+      [sceneOf('')],
+      [sceneOf(addExploredRoom('', 200))],
+    ]
     fc.assert(
       fc.property(sceneArb, ({ room, explored, seesInvisible }) => {
         const view = project(room, explored, seesInvisible)
@@ -190,10 +201,9 @@ describe('실제 월드의 exitPlaces (property)', () => {
           }),
         )
       }),
-      { numRuns: 500 },
+      { numRuns: 500 + examples.length, seed, examples },
     )
-    expect(seen.known).toBeGreaterThan(0)
-    expect(seen.unknown).toBeGreaterThan(0)
+    expectAllSeen(seen, seed)
   })
 
   it('모르는 도착 방의 번호가 달라도 직렬화한 두 이벤트가 같다', () => {
@@ -213,7 +223,7 @@ describe('실제 월드의 exitPlaces (property)', () => {
         )
         for (const event of original) expect(serverEventSchema.parse(event)).toEqual(event)
       }),
-      { numRuns: 500 },
+      { numRuns: 500, seed: resolvePropertySeed() },
     )
   })
 })
