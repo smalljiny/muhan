@@ -65,6 +65,7 @@ export type CommandDepsWiring = Pick<
   | 'familyStore'
   | 'houseDirectory'
   | 'houseInviteStore'
+  | 'recordExploredRoom'
 >
 
 /**
@@ -142,6 +143,7 @@ export function buildGameCommandDeps(
       board,
       wiring.familyStore?.directory,
       wiring.familyStore?.war,
+      wiring.recordExploredRoom,
     ),
     inventory: wiring.inventoryDeps,
     flee: wiring.fleeDeps,

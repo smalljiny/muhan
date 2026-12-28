@@ -41,7 +41,8 @@ import { emittedDescription } from '../../character/titleDescription.js'
  * 봐(look) — 원본 `look`(command2.c:34-273)의 판정 순서를 그대로 잇는다(스펙 §1.1·§3.1·§3.3).
  *
  * ## 판정 순서(첫 일치에서 멈춘다)
- *   ① 인자 없음 → 현재 방 뷰(`projectRoomView`, 실명·어둠은 투영기의 시야 게이트가 가린다).
+ *   ① 인자 없음 → 현재 방을 가 본 방으로 기록(보일 때만, ③의 엿보기는 기록하지 않는다) → 현재 방 뷰
+ *      (`projectRoomView`, 실명·어둠은 투영기의 시야 게이트가 가린다).
  *   ② P-flag 1회 합성(`composeCharacterFlags`) → 실명(PBLIND)이면 거부.
  *   ③ 출구(`findExit`) → 닫힘·대상 방 없음/현재 방·RONMAR/RONFML 거부, 아니면 대상 방 뷰.
  *   ④ 소지품(`resolveCarriedObject`, 미착용 → 착용) → 방 바닥(`resolveRoomItem`) → 아이템 판정(`judgeLookItem`).
@@ -83,7 +84,11 @@ const MALE_GENDER = 1
 
 /** `info:query{action:'look'}`를 원본 판정 순서로 처리한다. */
 export function runLook(scene: LookScene, command: LookCommand): HandlerResult {
-  if (command.target === '') return roomResult(scene, scene.room)
+  if (command.target === '') {
+    // 결과보다 먼저다 — 방금 불을 켠 방도 이 결과에서 아는 방이다.
+    scene.deps.recordExploredRoom?.(scene.room, scene.live.character._id)
+    return roomResult(scene, scene.room)
+  }
   const flags = composeCharacterFlags(scene.live.character, scene.now)
   if (F_ISSET(flags, PBLIND)) return ruleRejected(LOOK_MESSAGES.blind, command.id)
   const ctx: LookContext = { ...scene, command, flags }

@@ -1,4 +1,5 @@
 import type { RoomNode } from 'shared'
+import type { RecordExploredRoom } from '../exploration/explorationRecorder.js'
 import type { FamilyDirectory } from '../family/familyDirectory.js'
 import type { FamilyWar } from '../family/familyWar.js'
 import type { BoardHandlerDeps } from './boardDeps.js'
@@ -9,7 +10,7 @@ import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
  * (`merchantDeps.ts` 선례).
  *
  * - 라이브 조회·방 해석·방 몬스터 리졸버·시계·로거는 시전 deps 인스턴스다. 네 명령 모두 상태를 바꾸지 않아
- *   마킹·rng를 싣지 않는다.
+ *   마킹·rng를 싣지 않는다. 대상 없는 봐가 지금 방을 가 본 방으로 적는 일은 `recordExploredRoom`이 맡는다.
  * - `combatRegistry`는 건강 최면 표지 판정용 전투상태 레지스트리다(시전 deps 같은 인스턴스, 읽기만 한다).
  * - 봐(look)는 방 사람 리졸버·이름 리졸버·flags 리졸버(방 뷰·투명 판정)와 방 송신기(`info:observed`)를 시전 deps
  *   인스턴스 그대로 쓴다.
@@ -47,6 +48,8 @@ export type InfoHandlerDeps = Pick<
   readonly familyDirectory?: Pick<FamilyDirectory, 'get'>
   /** 누구 목록 끝에 싣는 전쟁 상태(family-war 스펙 §3.4). 없으면 전쟁이 없다. */
   readonly familyWar?: Pick<FamilyWar, 'current'>
+  /** 대상 없는 봐가 부르는 가 본 방 기록기(던지지 않는다). 지역 배치가 없으면 없다. */
+  readonly recordExploredRoom?: RecordExploredRoom
 }
 
 /** 프로덕션 벽시계 — 실제 시간 epoch ms. */
@@ -63,6 +66,7 @@ export function assembleInfoDeps(
   board?: BoardHandlerDeps,
   familyDirectory?: Pick<FamilyDirectory, 'get'>,
   familyWar?: Pick<FamilyWar, 'current'>,
+  recordExploredRoom?: RecordExploredRoom,
 ): InfoHandlerDeps {
   return {
     liveRegistry: castDeps.liveRegistry,
@@ -82,5 +86,6 @@ export function assembleInfoDeps(
     ...(board === undefined ? {} : { board }),
     ...(familyDirectory === undefined ? {} : { familyDirectory }),
     ...(familyWar === undefined ? {} : { familyWar }),
+    ...(recordExploredRoom === undefined ? {} : { recordExploredRoom }),
   }
 }

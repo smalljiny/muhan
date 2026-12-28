@@ -132,6 +132,11 @@ export interface LiveCharacterEntryDeps {
   readonly onRoomEntered: (room: RoomNode, actor: MoveActor) => void
   readonly onRoomLeft: (room: RoomNode, actor: MoveActor) => void
   /**
+   * 가 본 방 기록기(던지지 않는다). place가 이미 점유자라 훅 없이 돌아가는 갈래에서만 부른다. 새로 배치할 때는
+   * `onRoomEntered`가 기록한다. 지역 배치가 없으면 없다.
+   */
+  readonly recordExploredRoom?: (room: RoomNode, characterId: string) => void
+  /**
    * 접속 진입 방송 seam — place가 **새로** 점유자를 추가한 직후(onRoomEntered 앞) `entered` 문맥으로
    * 부른다. 재접속 멱등 경로에서는 부르지 않는다.
    *
@@ -203,7 +208,8 @@ export interface LiveCharacterEntry {
   hydrate(characterId: string): Promise<LiveCharacter>
   /**
    * 배치하고 **유효 라이브 엔트리**를 반환한다. 기준은 등록된 엔트리, 없으면 인자 `live`다. 기준이 이미 자기 방의
-   * 점유자면 멱등 no-op이다. 겹친 hydrate에서 인자는 방까지 옛 값인 사본일 수 있어 그 뒤 투영은 반환값을 쓴다.
+   * 점유자면 가 본 방만 기록하고 배치는 멱등 no-op이다. 겹친 hydrate에서 인자는 방까지 옛 값인 사본일 수 있어
+   * 그 뒤 투영은 반환값을 쓴다.
    */
   place(live: LiveCharacter): LiveCharacter
   release(characterId: string): void
@@ -407,8 +413,12 @@ export function createLiveCharacterEntry(deps: LiveCharacterEntryDeps): LiveChar
       }
 
       // 멱등(재접속·겹친 hydrate): 이미 방 점유자면 중복 추가·중복 훅 호출을 하지 않고 기준 엔트리를 돌려준다.
-      // 등록만 되고 점유가 없으면 아래에서 배치한다.
-      if (room.occupants.has(characterId)) return target
+      // 등록만 되고 점유가 없으면 아래에서 배치한다. 재접속도 지금 시야의 방 화면을 받으므로, 들어올 때 어두워
+      // 적지 못한 방을 여기서 기록한다.
+      if (room.occupants.has(characterId)) {
+        deps.recordExploredRoom?.(room, characterId)
+        return target
+      }
 
       deps.liveRegistry.register(target)
       room.occupants.add(characterId)

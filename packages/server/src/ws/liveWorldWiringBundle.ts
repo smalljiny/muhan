@@ -19,6 +19,7 @@ import type { PlayTimeHandler } from '../world/playTimeBinding.js'
 import type { FamilyStore } from '../family/familyStore.js'
 import type { HouseDirectory } from '../house/houseDirectory.js'
 import type { HouseInviteStore } from '../repo/houseRepository.js'
+import type { WorldMap } from '../world/worldMap.js'
 
 /**
  * 라이브 월드 부트 원재료 계약 — index.ts boot가 조립하는 `LiveWorldWiringBundle`과 그 logger seam.
@@ -121,6 +122,8 @@ export interface LiveWorldWiringBundle {
   >
   /** 초대 명단 저장소. 없으면 초대 명령 미등록. */
   readonly houseInviteStore?: HouseInviteStore
+  /** 지역 배치(region-map-exploration 스펙 §3.1). 없으면 가 본 방을 기록하지 않는다. */
+  readonly worldMap?: WorldMap
   /** 변경 엔티티 side registry 기록 — 이동 write-behind·종료 정리가 소비한다(실 flush는 저장 스케줄러). */
   readonly markDirty: (collection: string, id: string, snapshot: unknown) => void
   /**

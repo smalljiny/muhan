@@ -111,27 +111,28 @@
 - **Done**: 1a4ad732ce83ec335c19f4f1a5d31018d05a0f13
 - **Commit**: `refactor(server): 방 시야 판정을 공용 모듈로 나눈다`
 
-### [ ] Story 3: 탐험 기록의 필드와 배치 읽기
+### [x] Story 3: 탐험 기록의 필드와 배치 읽기
 - **Type**: tdd
 - **Goal**: 가 본 방을 담는 저장 형식과, 배치 파일을 검증해 읽고 아는 방을 판정하는 순수 함수를 둔다.
 - **Tasks**:
-  - [ ] T3.1 — 필드, 비트열, 배치 읽기의 실패 테스트를 쓴다
-  - [ ] T3.2 — 캐릭터 스키마에 선택 필드 `exploredRooms`를 더한다
+  - [x] T3.1 — 필드, 비트열, 배치 읽기의 실패 테스트를 쓴다
+  - [x] T3.2 — 캐릭터 스키마에 선택 필드 `exploredRooms`를 더한다
     - `packages/shared/src/schema/character.ts`. base64 형식, 최대 1,504자(9,001비트 = 1,126바이트). 문서 버전과 백필은 건드리지 않는다.
-  - [ ] T3.3 — 비트열을 읽고 더하는 함수를 만든다
+  - [x] T3.3 — 비트열을 읽고 더하는 함수를 만든다
     - 새 파일: `packages/server/src/exploration/exploredRooms.ts`. 읽기는 전체를 풀지 않는다. 더하기는 새 문자열을 돌려주고, 이미 있으면 같은 문자열을 돌려준다. 0~9000 밖의 번호는 읽으면 거짓, 더하면 그대로다.
-  - [ ] T3.4 — 배치 파일을 검증해 색인하는 함수를 만든다
+  - [x] T3.4 — 배치 파일을 검증해 색인하는 함수를 만든다
     - 새 파일: `packages/server/src/world/worldMap.ts`. `loadWorldFile`로 읽고 Zod로 검증한다. 방 → 지역·자리, 지역 → 방·출구 표, 처음부터 보이는 방의 색인을 둔다.
-  - [ ] T3.5 — 아는 방과 아는 지역을 판정하는 함수를 만든다
+  - [x] T3.5 — 아는 방과 아는 지역을 판정하는 함수를 만든다
     - 새 파일: `packages/server/src/exploration/knownPlaces.ts`. 아는 방은 기록한 방과 처음부터 보이는 방, 아는 지역은 아는 방이 하나라도 있는 지역이다.
 - **Completion Criteria**:
-  - [ ] `packages/shared/src/schema/character.test.ts`: 필드가 없는 문서가 그대로 통과하고 필드가 생기지 않는다. 1,504자는 통과하고 더 길거나 base64가 아니면 거부한다
-  - [ ] `packages/server/src/exploration/exploredRooms.test.ts`: fast-check로 임의의 번호 집합을 더한 뒤 읽은 결과가 집합과 같다. 0과 9000이 들어가고, 원래 문자열은 바뀌지 않는다
-  - [ ] 같은 파일: `rooms.json`의 가장 큰 방 번호가 상한 안이고, 모든 방을 더한 문자열이 스키마를 통과한다
-  - [ ] `packages/server/src/world/worldMap.test.ts`: 커밋된 `map.json`을 읽어 121방이 처음부터 보이고, 형식이 틀린 파일은 까닭을 담은 오류로 실패한다
-  - [ ] `packages/server/src/exploration/knownPlaces.test.ts`: 빈 기록이면 아는 방 121개, 아는 지역 6개다. 다른 지역의 방 하나를 더하면 아는 지역이 7개다
-  - [ ] `characterPatchSchema`(`packages/server/src/repo/characterSchemas.ts`)가 새 필드를 받고 틀린 값을 거부하는 테스트가 있다
-  - [ ] 공통 검사 통과
+  - [x] `packages/shared/src/schema/character.test.ts`: 필드가 없는 문서가 그대로 통과하고 필드가 생기지 않는다. 1,504자는 통과하고 더 길거나 base64가 아니면 거부한다
+  - [x] `packages/server/src/exploration/exploredRooms.test.ts`: fast-check로 임의의 번호 집합을 더한 뒤 읽은 결과가 집합과 같다. 0과 9000이 들어가고, 원래 문자열은 바뀌지 않는다
+  - [x] 같은 파일: `rooms.json`의 가장 큰 방 번호가 상한 안이고, 모든 방을 더한 문자열이 스키마를 통과한다
+  - [x] `packages/server/src/world/worldMap.test.ts`: 커밋된 `map.json`을 읽어 121방이 처음부터 보이고, 형식이 틀린 파일은 까닭을 담은 오류로 실패한다
+  - [x] `packages/server/src/exploration/knownPlaces.test.ts`: 빈 기록이면 아는 방 121개, 아는 지역 6개다. 다른 지역의 방 하나를 더하면 아는 지역이 7개다
+  - [x] `characterPatchSchema`(`packages/server/src/repo/characterSchemas.ts`)가 새 필드를 받고 틀린 값을 거부하는 테스트가 있다
+  - [x] 공통 검사 통과
+- **Done**: 61615e61b247d143ea71950a03c658fb74a88507
 - **Commit**: `feat(server): 가 본 방의 저장 형식과 지역 배치 읽기를 더한다`
 
 ### [ ] Story 4: 방에 들어가거나 `봐`를 할 때 기록

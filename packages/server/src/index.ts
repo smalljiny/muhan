@@ -40,6 +40,7 @@ import type { SaveLogger } from './save/logger.js'
 import { loadObjectTemplates } from './items/objectTemplate.js'
 import { createCarryRoller } from './items/carryRoll.js'
 import { loadWorldGraph } from './world/worldGraph.js'
+import { loadWorldMap } from './world/worldMap.js'
 import { assertReviveRoom } from './progression/death.js'
 import { WorldClock, bootTickFromEpochMs, type WorldTickLogger } from './world/worldClock.js'
 import { createGameTime } from './world/gameTime.js'
@@ -117,6 +118,8 @@ async function boot(): Promise<void> {
   // 부활 방(1008)이 없으면 throw해 boot().catch fail-fast로 부팅을 중단한다(D9).
   const worldGraph = loadWorldGraph()
   assertReviveRoom(worldGraph)
+  // 지역 배치. 파일이 없거나 형식이 틀리면 throw해 부팅을 멈춘다.
+  const worldMap = loadWorldMap()
 
   // 라이브 캐릭터 레지스트리·게임시각을 만든다 — 라이브 월드 의존 묶음(Story 7)의 원재료다. 레지스트리는
   // 단일 인스턴스로 진입 코어·이동·수명 어댑터·발화자 방 리졸버가 공유한다(#3).
@@ -250,6 +253,7 @@ async function boot(): Promise<void> {
     familyStore,
     houseDirectory,
     houseInviteStore: houses,
+    worldMap,
     logger: {
       warn: (context, message) => app.log.warn(context, message),
       error: (context, message) => app.log.error(context, message),
@@ -293,6 +297,7 @@ async function boot(): Promise<void> {
     app.log.info(`dev seed character ${DEV_SEED_CHARACTER.characterId}: ${devSeedResult}`)
   }
   app.log.info(`world graph loaded: ${worldGraph.size} rooms`)
+  app.log.info(`world map loaded: ${worldMap.regions.size} regions`)
   app.log.info(`object templates loaded: ${objectTemplates.size} objects`)
 
   // 저장 스케줄러·월드 틱을 시작한다(구성은 buildApp 전에 끝났고, 여기서는 슬롯 등록·start만 수행한다). 게임시각

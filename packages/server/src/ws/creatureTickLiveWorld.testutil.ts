@@ -176,6 +176,10 @@ export interface HarnessOptions {
   readonly inventories?: Readonly<Record<string, readonly ObjectInstance[]>>
   /** 패거리 저장소. 미지정 시 묶음에 없다(전쟁 없음). */
   readonly familyStore?: LiveWorldWiringBundle['familyStore']
+  /** 지역 배치. 미지정 시 묶음에 없다(가 본 방을 기록하지 않는다). */
+  readonly worldMap?: LiveWorldWiringBundle['worldMap']
+  /** 게임 시각(0~23). 미지정 시 늘 12시다. */
+  readonly currentHour?: () => number
   readonly seeds: readonly Character[]
 }
 
@@ -300,7 +304,7 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
     peekPending: () => undefined,
     peekPendingObjects: () => [],
     whenUnfenced: () => Promise.resolve(),
-    currentHour: () => 12,
+    currentHour: options.currentHour ?? ((): number => 12),
     now,
     onRoomEntered: roomHooks.onRoomEntered,
     onRoomLeft: roomHooks.onRoomLeft,
@@ -310,6 +314,7 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
     bindCreatureRemoved: (handler) => creatureRemovedBinding.bind(handler),
     bindRoomChanged: (handler) => roomChangedBinding.bind(handler),
     familyStore: options.familyStore,
+    worldMap: options.worldMap,
     logger,
   }
   const wiring = createLiveWorldWiring(bundle, { sendToCharacter: send })

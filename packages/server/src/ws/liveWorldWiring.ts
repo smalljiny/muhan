@@ -4,6 +4,10 @@ import { createCombatRegistry, type CombatRegistry } from '../combat/combatRegis
 import { createCombatTimerMemory } from '../combat/combatTimerMemory.js'
 import { createCreatureLedgers } from '../combat/creatureLedgers.js'
 import { defaultCombatRng } from '../combat/dice.js'
+import {
+  createExplorationRecorder,
+  type RecordExploredRoom,
+} from '../exploration/explorationRecorder.js'
 import { createMarkCharacterDirty, type MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import {
   createRoomPlayerByIdResolver,
@@ -203,6 +207,8 @@ export interface LiveWorldWiring {
    * 같은 인스턴스를 공유하며, 후속 라이브 호출처(train 등)도 이것을 소비한다.
    */
   readonly markCharacterDirty: MarkCharacterDirty
+  /** 가 본 방 기록기 — 진입 훅·재접속·사망 부활·`봐`가 같은 참조를 쓴다(#3). 묶음에 지역 배치가 없으면 없다. */
+  readonly recordExploredRoom?: RecordExploredRoom
   /** 발화자(characterId) 현재 방 리졸버 — 방 채널 어댑터가 fan-out 대상 방을 얻는 데 쓴다. */
   readonly resolveRoom: (characterId: string) => RoomNode | undefined
   /**
@@ -303,8 +309,21 @@ export function createLiveWorldWiring(
     }),
   )
 
+  // 가 본 방 기록기 — 방 뷰와 같은 시야 입력으로 **1회** 만든다(#3).
+  const recordExploredRoom =
+    bundle.worldMap === undefined
+      ? undefined
+      : createExplorationRecorder({
+          worldMap: bundle.worldMap,
+          liveRegistry: bundle.liveRegistry,
+          sightSources: roomViewSources,
+          markCharacterDirty,
+          logger: bundle.logger,
+        })
+
   // 방 훅 격리 — **1회** 감싸 진입 코어와 이동 seam이 같은 참조를 쓴다(#3). 훅이 던져도 이동·접속·해제가 끝난다.
-  const roomHooks = isolateRoomHooks(bundle, bundle.logger)
+  // 들어올 때 가 본 방도 기록한다.
+  const roomHooks = isolateRoomHooks(bundle, bundle.logger, recordExploredRoom)
 
   // 진입 코어 — 단일 인스턴스로 생성해 liveWorldBinding·lifecyclePort가 공유한다(#3). 'characters' 좁힘은 조립 쪽 1곳.
   const entryCore = assembleLiveEntry(bundle, {
@@ -312,6 +331,7 @@ export function createLiveWorldWiring(
     broadcastJoin: presence.broadcastJoin,
     broadcastLeave: presence.broadcastLeave,
     ...roomHooks,
+    recordExploredRoom,
   })
 
   // 몬스터별 데미지 원장 라우터 — **1회** 생성해 공격 누적(attackDeps.ledgers)과 사망 분배
@@ -480,8 +500,8 @@ export function createLiveWorldWiring(
     },
     logger: bundle.logger,
     // 플레이어 사망(§3.5) — 공격 핸들러와 같은 전투 레지스트리·방 해석기, 아이템 명령과 같은 objects
-    // 마킹 두 개를 넘긴다(#3). 방 훅은 사망 seam이 스스로 격리하므로 묶음 값 그대로다. 전송은 사망 seam이 하지
-    // 않는다(seam 헤더 D10).
+    // 마킹 두 개를 넘긴다(#3). 방 훅은 사망 seam이 스스로 격리하므로 묶음 값 그대로다. 그 훅은 기록하지 않아
+    // 기록기를 따로 넘긴다. 전송은 사망 seam이 하지 않는다(seam 헤더 D10).
     playerDeathDeps: {
       resolveRoom: resolveRoomById,
       combatRegistry,
@@ -490,6 +510,7 @@ export function createLiveWorldWiring(
       markObjectDirty: itemDeps.markObjectDirty,
       markObjectDeleted,
     },
+    recordExploredRoom,
   })
 
   const { attackDeps, castDeps, fleeDeps } = assembleCombatCommands(sharedParts, {
@@ -610,6 +631,7 @@ export function createLiveWorldWiring(
     resolveRoom,
     releaseStealth,
     markCharacterDirty,
+    recordExploredRoom,
     // 크리처 리졸버는 의존이 없어 모듈 함수를 그대로 노출한다(재생성 없음 — 참조가 곧 단일 인스턴스).
     resolveRoomCreature,
     resolveRoomPlayer,
