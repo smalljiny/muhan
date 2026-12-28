@@ -92,22 +92,23 @@
   사람이 정한 이름은 map-overrides.json에 두어 다시 만들어도 남는다.
   ```
 
-### [ ] Story 2: 시야 판정을 공용 모듈로 분리
+### [x] Story 2: 시야 판정을 공용 모듈로 분리
 - **Type**: refactor
 - **Goal**: 방 화면의 투영기 안에 있는 시야 판정을 따로 부를 수 있게 하고 동작은 그대로 둔다.
 - **Tasks**:
-  - [ ] T2.1 — 분리할 판정의 현재 동작을 테스트로 고정한다
+  - [x] T2.1 — 분리할 판정의 현재 동작을 테스트로 고정한다
     - 새 파일: `packages/server/src/world/roomSightJudge.test.ts`. 실명, 어두운 방, 자기 빛, 같은 방 사람의 빛, 밤낮을 다룬다.
-  - [ ] T2.2 — 판정을 `packages/server/src/world/roomSightJudge.ts`로 뺀다
+  - [x] T2.2 — 판정을 `packages/server/src/world/roomSightJudge.ts`로 뺀다
     - `createRoomViewProjector`의 플래그·시야 특성·어둠·점유자 빛 캐시와 `judgeSight` 호출을 옮긴다.
     - 필요한 입력만 담은 작은 타입을 두고 `RoomViewSources`가 그것을 넓혀 순환 import를 막는다.
-  - [ ] T2.3 — 투영기가 뺀 모듈을 쓰게 한다
-  - [ ] T2.4 — 판정 횟수와 수신자 사이의 재사용이 그대로인지 확인한다
+  - [x] T2.3 — 투영기가 뺀 모듈을 쓰게 한다
+  - [x] T2.4 — 판정 횟수와 수신자 사이의 재사용이 그대로인지 확인한다
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/world src/ws/roomSightLiveWorld.integration.test.ts`가 통과하고, 기존 테스트의 기대값을 고치지 않았다
-  - [ ] 방 화면의 판정 횟수를 세는 기존 테스트가 고치지 않은 채 통과한다(재사용 유지)
-  - [ ] `grep -rn 'judgeSight(' packages/server/src --include='*.ts' --exclude='*.test.ts'`에서 방을 보는 판정의 호출이 `roomSightJudge.ts` 한 곳이다(정의 줄 제외)
-  - [ ] 공통 검사 통과
+  - [x] `pnpm --filter server exec vitest run src/world src/ws/roomSightLiveWorld.integration.test.ts`가 통과하고, 기존 테스트의 기대값을 고치지 않았다
+  - [x] 방 화면의 판정 횟수를 세는 기존 테스트가 고치지 않은 채 통과한다(재사용 유지)
+  - [x] `grep -rn 'judgeSight(' packages/server/src --include='*.ts' --exclude='*.test.ts'`에서 방을 보는 판정의 호출이 `roomSightJudge.ts` 한 곳이다(정의 줄 제외)
+  - [x] 공통 검사 통과
+- **Done**: 1a4ad732ce83ec335c19f4f1a5d31018d05a0f13
 - **Commit**: `refactor(server): 방 시야 판정을 공용 모듈로 나눈다`
 
 ### [ ] Story 3: 탐험 기록의 필드와 배치 읽기

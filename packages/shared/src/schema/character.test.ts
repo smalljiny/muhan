@@ -761,3 +761,33 @@ describe('characterSchema lastSeenTick', () => {
     ).toBe(false)
   })
 })
+
+describe('characterSchema exploredRooms', () => {
+  const parse = (exploredRooms: unknown) =>
+    characterSchema.safeParse({ ...validCharacter(SCHEMA_V1), exploredRooms })
+
+  it('필드가 없는 기존 문서를 통과시키고 키를 만들지 않는다', () => {
+    const result = characterSchema.safeParse(validCharacter(SCHEMA_V1))
+    expect(result.success).toBe(true)
+    if (result.success) expect('exploredRooms' in result.data).toBe(false)
+  })
+
+  it.each([
+    ['빈 기록', ''],
+    ['한 바이트', 'AQ=='],
+    ['최대 1,504자', 'A'.repeat(1504)],
+  ])('base64 문자열을 그대로 왕복한다: %s', (_label, exploredRooms) => {
+    expect(parse(exploredRooms).data?.exploredRooms).toBe(exploredRooms)
+  })
+
+  it.each([
+    ['1,508자(올바른 base64)', 'A'.repeat(1508)],
+    ['base64 밖의 글자', '가나다라'],
+    ['base64url 글자', 'ab-_'],
+    ['채움 문자가 빠진 길이', 'AQ'],
+    ['숫자', 1],
+    ['null', null],
+  ])('거부한다: %s', (_label, exploredRooms) => {
+    expect(parse(exploredRooms).success).toBe(false)
+  })
+})

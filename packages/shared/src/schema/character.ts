@@ -64,6 +64,12 @@ export { CHARACTER_NAME_MAX }
 export const ALIGNMENT_MIN = -1000
 export const ALIGNMENT_MAX = 1000
 
+/** 월드에서 가장 큰 방 번호. 가 본 방 기록의 최대 길이, 기록의 읽기·쓰기, 지역 배치의 검증이 함께 쓴다. */
+export const ROOM_ID_MAX = 9000
+
+/** 가 본 방 기록의 최대 글자 수 — 9,001비트 = 1,126바이트 = base64 1,504자. */
+const EXPLORED_ROOMS_MAX_LENGTH = Math.ceil(Math.ceil((ROOM_ID_MAX + 1) / 8) / 3) * 4
+
 /**
  * 캐릭터 영속 문서 — 저장의 단일 출처.
  *
@@ -237,6 +243,9 @@ export const characterSchema = z.strictObject({
   weaponProficiency: z
     .tuple([z.int().min(0), z.int().min(0), z.int().min(0), z.int().min(0), z.int().min(0)])
     .optional(),
+  // 가 본 방(선택) — 방 번호를 자리로 쓰는 비트열의 base64. 키 부재·'' = 가 본 방 없음. 처음부터 보이는 방은 담지 않는다.
+  // 읽기·쓰기는 server `exploration/exploredRooms.ts`가 한다. backfill·스키마 버전 변경 없음.
+  exploredRooms: z.base64().max(EXPLORED_ROOMS_MAX_LENGTH).optional(),
 })
 
 export type Character = z.infer<typeof characterSchema>
