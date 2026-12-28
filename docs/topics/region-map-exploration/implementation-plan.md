@@ -56,35 +56,36 @@
 
 ## Story List
 
-### [ ] Story 1: 지역 배치 파일과 만드는 스크립트
+### [x] Story 1: 지역 배치 파일과 만드는 스크립트
 - **Type**: tdd
 - **Goal**: 306개 지역과 방의 자리를 `data/world/map.json`으로 만들고, 고침 파일과 동기화 검사를 두며, 나누는 코드를 한 벌로 합친다.
 - **Tasks**:
-  - [ ] T1.1 — 배치 생성의 실패 테스트를 쓴다
+  - [x] T1.1 — 배치 생성의 실패 테스트를 쓴다
     - 새 파일: `packages/port/worldRegions.test.js`(작은 합성 월드), `packages/port/worldMapSync.test.js`(커밋된 데이터). `roomFilesSync.test.js`의 방식과 다시 만드는 명령 안내를 따른다.
-  - [ ] T1.2 — 지역을 나누는 코드를 `packages/port/worldRegions.js`로 옮긴다
+  - [x] T1.2 — 지역을 나누는 코드를 `packages/port/worldRegions.js`로 옮긴다
     - `docs/design/world-map/regions.cjs`를 옮기고, `build.cjs`와 `mockup.cjs`에 겹친 방위 벡터와 숨은 출구 판정도 여기 한 벌로 둔다.
     - 나누는 규칙과 순서는 바꾸지 않는다.
-  - [ ] T1.3 — 설계 도구가 옮긴 코드를 쓰게 고친다
+  - [x] T1.3 — 설계 도구가 옮긴 코드를 쓰게 고친다
     - `build.cjs`, `mockup.cjs`가 `../../../packages/port/worldRegions.js`를 읽고 `regions.cjs`는 지운다.
-  - [ ] T1.4 — 고침 파일을 적용하는 생성 스크립트를 만든다
+  - [x] T1.4 — 고침 파일을 적용하는 생성 스크립트를 만든다
     - 새 파일: `packages/port/buildWorldMap.js`. 실행: `node packages/port/buildWorldMap.js`.
     - 담는 것: 지역 번호와 이름, 방마다 지역과 자리, 다른 지역으로 가는 출구 표(출구가 있는 방, 출구 이름, 도착 방, 자리), 처음부터 보이는 지역 표시.
     - XSECRT·XNOSEE 출구의 표는 적지 않는다. XINVIS는 적는다.
     - 고침 파일이 없는 방을 가리키거나, 한 지역을 두 이름으로 고치거나, 옮긴 자리가 다른 방이나 표와 겹치면 까닭을 적고 실패한다.
-  - [ ] T1.5 — 고침 파일과 배치 파일을 만들어 넣는다
+  - [x] T1.5 — 고침 파일과 배치 파일을 만들어 넣는다
     - `data/world/map-overrides.json`: 1001 → `상가 1층`, 49 → `마을 거리`, 1070 → `본관 지하 1층`. 방의 자리는 비워 둔다.
-  - [ ] T1.6 — `knip.json`의 port 진입점에 생성 스크립트를 더한다
-  - [ ] T1.7 — `docs/design/world-map/README.md`를 고친다
+  - [x] T1.6 — `knip.json`의 port 진입점에 생성 스크립트를 더한다
+  - [x] T1.7 — `docs/design/world-map/README.md`를 고친다
     - 나누는 코드의 새 자리, `map.json`을 다시 만드는 명령, 고침 파일로 이름과 자리를 고치는 법을 적는다. "게임이 쓰는 코드가 아니다"를 지금에 맞게 고친다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter @muhan/port test`가 통과하고, `worldMapSync.test.js`가 다음을 확인한다: 지역 306개, 방 2개 이상인 지역 160개, 가장 큰 지역 106방, 모든 방이 지역 하나에 놓임, 처음부터 보이는 지역 6개에 121방, 고친 이름 3개, `본관 2층`·`본관 3층`·`본관 4층`은 자동 이름, XSECRT·XNOSEE 출구 표 0개
-  - [ ] 같은 테스트에서 다시 만든 결과가 커밋된 `map.json`과 다르면 실패하고, 실패 문구에 다시 만드는 명령이 나온다
-  - [ ] `worldRegions.test.js`에서 고침 파일이 없는 방을 가리킬 때, 자리가 겹칠 때, 지역에 놓이지 않은 방이 있을 때 각각 실패한다
-  - [ ] 지역 번호가 바뀌게 방을 더한 합성 월드에서도 방 번호로 가리킨 이름이 같은 지역에 붙는다
-  - [ ] `node docs/design/world-map/build.cjs && node docs/design/world-map/mockup.cjs` 뒤 `git diff --exit-code -- 'docs/design/world-map/*.html'`이 0으로 끝난다(옮기기 전과 결과가 같다)
-  - [ ] `git ls-files docs/design/world-map/regions.cjs`의 출력이 없다
-  - [ ] 공통 검사 통과
+  - [x] `pnpm --filter @muhan/port test`가 통과하고, `worldMapSync.test.js`가 다음을 확인한다: 지역 306개, 방 2개 이상인 지역 160개, 가장 큰 지역 106방, 모든 방이 지역 하나에 놓임, 처음부터 보이는 지역 6개에 121방, 고친 이름 3개, `본관 2층`·`본관 3층`·`본관 4층`은 자동 이름, XSECRT·XNOSEE 출구 표 0개
+  - [x] 같은 테스트에서 다시 만든 결과가 커밋된 `map.json`과 다르면 실패하고, 실패 문구에 다시 만드는 명령이 나온다
+  - [x] `worldRegions.test.js`에서 고침 파일이 없는 방을 가리킬 때, 자리가 겹칠 때, 지역에 놓이지 않은 방이 있을 때 각각 실패한다
+  - [x] 지역 번호가 바뀌게 방을 더한 합성 월드에서도 방 번호로 가리킨 이름이 같은 지역에 붙는다
+  - [x] `node docs/design/world-map/build.cjs && node docs/design/world-map/mockup.cjs` 뒤 `git diff --exit-code -- 'docs/design/world-map/*.html'`이 0으로 끝난다(옮기기 전과 결과가 같다)
+  - [x] `git ls-files docs/design/world-map/regions.cjs`의 출력이 없다
+  - [x] 공통 검사 통과
+- **Done**: 1f39fd8e475c46baccc5e266cb9140d70b72b76b
 - **Commit**: `feat(port): 지역 배치 파일과 만드는 스크립트를 더한다`
   ```
   지역을 나누는 코드를 한 벌로 합쳐 설계 도구와 함께 쓴다.

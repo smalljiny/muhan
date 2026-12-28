@@ -2,8 +2,9 @@ import type { RoomNode, ServerEventPayload } from 'shared'
 import { hasFlag, XSECRT, XINVIS, XNOSEE } from './door.js'
 import { F_ISSET, OHIDDN, OSCENE, OINVIS, MHIDDN, MINVIS, PINVIS } from './hexFlags.js'
 import { orderOccupants } from './nameOrder.js'
-import { detectsInvisible, isHiddenFrom, type ResolveActorFlags } from './occupantVisibility.js'
-import { isRoomDark, judgeSight, type SightTraits } from './roomSight.js'
+import { memoize } from './memoize.js'
+import { detectsInvisible, isHiddenFrom } from './occupantVisibility.js'
+import { createRoomSightJudge, type RoomSightSources } from './roomSightJudge.js'
 
 /**
  * 방 표시 변환 — `RoomNode`(라이브 그래프 노드)를 클라이언트 표시용 뷰로 거르는 순수 함수.
@@ -36,10 +37,11 @@ import { isRoomDark, judgeSight, type SightTraits } from './roomSight.js'
  *    `buffs`(SDINVI)로 켠다. `PDMINV`는 영속 필드(`dmInvisible`)에서 합성되지만 그 필드를 켜는 DM 투명 명령이
  *    아직 없다(D1 — 그 명령을 여는 토픽이 writer와 모든 PDMINV 판정을 함께 넣는다). 연결되면 `isHiddenFrom`을
  *    함께 넓혀야 한다.
- * 2. **광원·실명 게이트 — 구현됨** — `room.c:520-547`처럼 관찰자마다 `judgeSight`(`world/roomSight.ts`)로
- *    시야를 판정해, 실명(PBLIND)이거나 빛 없는 어두운 방(RDARKR, 밤의 RDARKN)이면 이름·설명·출구·점유자·물건·
- *    몬스터를 비운 가려진 뷰(`obscured: 'blind' | 'dark'`)를 돌려준다. 순서는 실명 → 밝은 방 → 관찰자의 빛 →
- *    관찰자의 종족(ELF·DWARF)·직업(CARETAKER 이상) → 다른 점유자의 빛(은신·투명 여부와 무관, D9) → 어두움이다.
+ * 2. **광원·실명 게이트 — 구현됨** — `room.c:520-547`처럼 관찰자마다 `createRoomSightJudge`
+ *    (`world/roomSightJudge.ts`)로 시야를 판정해, 실명(PBLIND)이거나 빛 없는 어두운 방(RDARKR, 밤의
+ *    RDARKN)이면 이름·설명·출구·점유자·물건·몬스터를 비운 가려진 뷰(`obscured: 'blind' | 'dark'`)를
+ *    돌려준다. 순서는 실명 → 밝은 방 → 관찰자의 빛 → 관찰자의 종족(ELF·DWARF)·직업(CARETAKER 이상) → 다른
+ *    점유자의 빛(은신·투명 여부와 무관, D9) → 어두움이다.
  *    원본은 다른 점유자의 빛을 종족·직업보다 먼저 보지만 결과는 같다(까닭은 `judgeSight` 주석). 문구는
  *    클라이언트가 갖는다(D10). 시야가 바뀌어도 방 뷰를 따로 다시 보내지 않는다 — 원본 `display_rom`과 같은 끌어오기
  *    방식이다(D4). 연료 감소는 없다(D3).
@@ -110,16 +112,8 @@ function hasInvisibleContent(room: RoomNode): boolean {
  * 방 뷰 입력 묶음 — 이름·flags·시야 특성 리졸버와 게임 시각(스펙 §3.3, D7).
  * wiring이 `ws/roomViewSources.ts`의 `createRoomViewSources`로 1회 만들어 모든 생산자가 같은 참조를 쓴다.
  */
-export interface RoomViewSources {
+export interface RoomViewSources extends RoomSightSources {
   readonly resolveCharacterName: (characterId: string) => string | undefined
-  readonly resolveActorFlags: ResolveActorFlags
-  /**
-   * `flags`는 같은 캐릭터의 `resolveActorFlags` 결과다 — 다시 합성하지 않고 빛(PLIGHT) 판정에 쓴다.
-   * 미등록이면 `{ race: 0, charClass: 0, hasLight: false }`.
-   */
-  readonly resolveSightTraits: (characterId: string, flags: string) => SightTraits
-  /** 게임 시각(0~23). */
-  readonly currentHour: () => number
 }
 
 /** 관찰자 기준 방 뷰 투영기 — 같은 방·같은 전송 안에서 관찰자마다 부른다. */
@@ -170,19 +164,6 @@ function obscuredView(roomId: number, obscured: ObscuredKind): RoomView {
   }
 }
 
-/** 성공한 결과만 기억하는 키별 캐시 — 던지면 기억하지 않아 다음 호출이 다시 계산한다. */
-function memoize<V>(compute: (key: string) => V): (key: string) => V {
-  // 값이 undefined일 수 있어(미해석 이름) 상자로 감싸 "없음"과 구분한다.
-  const cache = new Map<string, { readonly value: V }>()
-  return (key) => {
-    const hit = cache.get(key)
-    if (hit !== undefined) return hit.value
-    const value = compute(key)
-    cache.set(key, { value })
-    return value
-  }
-}
-
 /**
  * 방 단위 수신자별 전송용 투영기를 만든다. 반환 함수는 관찰자마다 `projectRoomView`와 같은 뷰를 같은 판정
  * 순서로 돌려주되, 관찰자 무관 결과 — 캐릭터별 합성 flags·시야 특성, 점유자별 이름, 방 어둠, 점유자 빛 유무,
@@ -191,11 +172,8 @@ function memoize<V>(compute: (key: string) => V): (key: string) => V {
  * 값을 넘겨받아 구한다.
  *
  * 관찰자마다 순서(스펙 §3.3):
- * 1. 관찰자 flags를 관찰자마다 1회 읽고, 방 어둠(첫 관찰자 호출에서 `currentHour`를 1회 읽어 계산)과 함께
- *    `judgeSight`로 시야를 정한다. 순서는 실명 → 밝은 방 → 관찰자의 빛 → 관찰자의 종족·직업 → 다른 점유자의
- *    빛 → 어두움이다. 관찰자의 시야 특성은 실명이 아니고 방이 어두울 때만 구한다. 다른 점유자의 빛
- *    (`anyOccupantLit`)은 그래도 정해지지 않을 때만 투영기당 1회 계산하며, 이때 빛을 찾을 때까지 점유자의
- *    flags와 시야 특성을 읽는다.
+ * 1. 투영기마다 하나인 시야 판정기(`createRoomSightJudge`)로 시야를 정한다. 순서는 실명 → 밝은 방 → 관찰자의
+ *    빛 → 관찰자의 종족·직업 → 다른 점유자의 빛 → 어두움이다. 읽는 값과 캐시는 그 판정기를 따른다.
  * 2. `dark`·`blind`면 가려진 뷰를 돌려준다 — 점유자 은신·투명 판정을 하지 않고 이름을 읽지 않는다. 점유자
  *    flags는 `dark`면 1의 빛 판정에만 쓰고 `blind`면 읽지 않는다. 같은 종류의 관찰자끼리 같은 참조다.
  * 3. `clear`면 점유자 은신·투명 필터, 투명 개체, 이름 순서로 기존 뷰를 만든다.
@@ -212,30 +190,14 @@ export function createRoomViewProjector(
   room: RoomNode,
   sources: RoomViewSources,
 ): RoomViewProjector {
-  const { resolveCharacterName, resolveActorFlags, resolveSightTraits, currentHour } = sources
   const bases = new Map<boolean, Omit<RoomView, 'occupants'>>()
   const obscuredViews = new Map<ObscuredKind, RoomView>()
   let invisibleContent: boolean | undefined
-  let roomDark: boolean | undefined
-  let occupantLit: boolean | undefined
-  const flagsOf = memoize(resolveActorFlags)
-  const nameOf = memoize(resolveCharacterName)
-  // 기억해 둔 flags를 넘긴다 — 빛 판정이 같은 캐릭터의 P-flag를 다시 합성하지 않는다.
-  const traitsOf = memoize((characterId) => resolveSightTraits(characterId, flagsOf(characterId)))
-  // 관찰자와 무관해 투영기당 1회 — 어두운 방에서 누군가 필요로 할 때만 계산한다(D9: 은신·투명 점유자의 빛도 센다).
-  const anyOccupantLit = (): boolean =>
-    (occupantLit ??= [...room.occupants].some((characterId) => traitsOf(characterId).hasLight))
+  const sightJudge = createRoomSightJudge(room, sources)
+  const { flagsOf } = sightJudge
+  const nameOf = memoize(sources.resolveCharacterName)
   return (observerId) => {
-    const observerFlags = flagsOf(observerId)
-    // 게임 시각은 첫 관찰자 호출에서 1회 읽는다(생성 시점에는 아무것도 계산하지 않는다).
-    roomDark ??= isRoomDark(room.flags, currentHour())
-    const sight = judgeSight({
-      observerFlags,
-      // 실명이거나 밝은 방이면 judgeSight가 부르지 않는다.
-      observerTraits: () => traitsOf(observerId),
-      roomDark,
-      anyOccupantLit,
-    })
+    const sight = sightJudge.judge(observerId)
     if (sight !== 'clear') {
       let view = obscuredViews.get(sight)
       if (view === undefined) {
@@ -244,6 +206,7 @@ export function createRoomViewProjector(
       }
       return view
     }
+    const observerFlags = flagsOf(observerId)
     const visibleIds: string[] = []
     for (const characterId of room.occupants) {
       if (characterId !== observerId) {
