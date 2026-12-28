@@ -302,7 +302,7 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   // 초대 명단과 그 변경은 본인 요청의 성공이다.
   'house:inviteList': true,
   'house:inviteChanged': true,
-  // 지역 지도는 본인이 청했을 때만 온다.
+  // 지역 지도는 본인에게만 온다. 화면이 저절로 다시 청한 답은 예외다(clearsTransientErrorOn).
   'map:result': true,
   // 임무 완료는 본인 조작의 결과로 보고, 이미 완료한 임무 안내는 처치에 딸려 오는 통지라 해제하지 않는다.
   'quest:completed': true,
@@ -329,10 +329,11 @@ export function clearsTransientError(type: ServerEvent['type']): boolean {
 /**
  * 수신한 이벤트 하나가 transient 오류를 해제하는지 판정한다. 타입 분류표를 따르되, `refresh` 표지가 붙은
  * `world:room`은 틱 처리가 보낸 같은 방 갱신(배회 몬스터 등장·퇴장 등)이라 본인 조작 결과가 아니므로 해제하지
- * 않는다.
+ * 않는다. 있는 방이 바뀌어 화면이 저절로 다시 청한 지역 지도의 답(automaticMap)도 같은 까닭으로 해제하지 않는다.
  */
-export function clearsTransientErrorOn(event: ServerEvent): boolean {
+export function clearsTransientErrorOn(event: ServerEvent, automaticMap = false): boolean {
   if (event.type === 'world:room' && event.refresh === true) return false
+  if (event.type === 'map:result' && automaticMap) return false
   return clearsTransientError(event.type)
 }
 
@@ -340,12 +341,16 @@ export function clearsTransientErrorOn(event: ServerEvent): boolean {
  * 수신한 이벤트 하나가 걸려 있는 오류를 지우는지 판정한다. sticky 오류는 어떤 이벤트로도 지우지 않는다.
  * heldOnSuccess 알림은 앞선 명령의 성공과 상관없어 세션에 새로 들어갔을 때만 지운다.
  */
-export function clearsLastErrorOn(error: LastError, event: ServerEvent): boolean {
+export function clearsLastErrorOn(
+  error: LastError,
+  event: ServerEvent,
+  automaticMap: boolean,
+): boolean {
   if (isStickyError(error.code)) return false
   if (error.heldOnSuccess === true) {
     return event.type === 'session:entered' || event.type === 'session:resumed'
   }
-  return clearsTransientErrorOn(event)
+  return clearsTransientErrorOn(event, automaticMap)
 }
 
 /** 선택 화면을 새로 열 때 걸려 있는 오류를 지우는지. 아직 들어가기 전이라 heldOnSuccess 알림은 남긴다. */

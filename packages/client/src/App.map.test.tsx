@@ -1,25 +1,30 @@
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { SETTLE_MS } from './components/useRegionMap'
 import { emit } from './test/appHarness.testutil'
-import { FOUNTAIN, mapEvent } from './test/mapFixtures.testutil'
-import {
-  commandTexts,
-  disconnect,
-  gameLog,
-  input,
-  OPTIONS,
-  renderWith,
-  SHOP,
-} from './test/optionsTable.testutil'
+import { FOUNTAIN, RATE_LIMITED, streetMapEvent } from './test/mapFixtures.testutil'
+import { commandTexts, disconnect, gameLog, input } from './test/optionsTable.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
+import {
+  REFUSED_TEXT,
+  map,
+  openMap,
+  mapButton,
+  closeButton,
+  hereId,
+  renderGame,
+  STREET,
+  MARKET,
+  picker,
+  useFakeClock,
+  pick,
+} from './test/regionMapApp.testutil'
 import { stubViewport } from './test/viewport.testutil'
 import { MAP_ANSWER_TIMEOUT_MS } from './transport/mapState'
 
-// 지역 지도를 열고 닫기(region-map-exploration 스펙 §3.6). 그림의 내용은 RegionMap.test.tsx가 본다.
-
-const REFUSED_TEXT = '그런 지역은 알지 못합니다.'
-const RATE_LIMITED = { type: 'error', code: 'rate_limited', message: '잠시 후 다시 시도하세요.' }
+// 지역 지도를 열고 닫기(region-map-exploration 스펙 §3.6). 그림의 내용은 RegionMap.test.tsx가,
+// 지역을 바꾸는 것은 App.mapRegions.test.tsx가, 가려진 곳은 App.mapCovered.test.tsx가 본다.
 
 beforeEach(() => {
   stubViewport(1440)
@@ -28,36 +33,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals()
 })
-
-const map = () => screen.queryByRole('region', { name: '지역 지도' })
-const openMap = () => screen.getByRole('region', { name: '지역 지도' })
-const mapButton = () => screen.getByRole('button', { name: '지도' })
-const closeButton = () => within(openMap()).getByRole('button', { name: '닫기' })
-const hereId = () => openMap().querySelector('[data-here]')?.getAttribute('data-room-id')
-
-function renderGame() {
-  const world = renderWith()
-  const { user, socket, frames } = world
-  const requestIds = () =>
-    (frames() as { type: string; id: string }[])
-      .filter(({ type }) => type === 'map:view')
-      .map(({ id }) => id)
-  const requests = () => requestIds().length
-  const byCommand = async () => {
-    await user.type(input(), '지도{Enter}')
-  }
-  const byButton = () => user.click(mapButton())
-  const answer = (...args: Parameters<typeof mapEvent>) => emit(socket, mapEvent(...args))
-  /** 몇 번째 청을 거부한다. 정하지 않으면 마지막 청이다. */
-  const refuse = (index = -1) =>
-    emit(socket, {
-      type: 'error',
-      code: 'rule_rejected',
-      message: REFUSED_TEXT,
-      correlationId: requestIds().at(index),
-    })
-  return { ...world, requests, byCommand, byButton, answer, refuse }
-}
 
 const OPENERS = [
   ['버튼', 'byButton', mapButton],
@@ -200,114 +175,6 @@ describe('App 지역 지도 열고 닫기', () => {
 
     await user.keyboard('{Escape}')
     expect(document.getElementById('room-panel')).not.toBeVisible()
-  })
-})
-
-describe('App 지역 지도에 가려진 곳', () => {
-  const tabGroup = () => screen.getByRole('group', { name: '보기' })
-  /** 로그와 탭에서 Tab으로 갈 수 있는 요소. */
-  const tabStops = () =>
-    [tabGroup(), gameLog()]
-      .flatMap((it) => [it, ...it.querySelectorAll<HTMLElement>('button, [tabindex]')])
-      .filter((it) => it.tabIndex >= 0 && it.closest('[inert]') === null)
-
-  it('열려 있는 동안 Tab으로 가지 않고, 그 사이 온 표도 그렇고, 닫으면 돌아온다', async () => {
-    localStorage.clear()
-    const { user, socket, byButton, answer } = renderGame()
-    emit(socket, SHOP)
-    const before = tabStops()
-    // 탭 셋, 로그, 상품 하나, 처음 안내의 `다시 보지 않기`다.
-    expect(before).toHaveLength(6)
-    await byButton()
-    answer()
-    expect(tabStops()).toEqual([])
-
-    emit(socket, OPTIONS)
-    expect(tabStops()).toEqual([])
-
-    await user.keyboard('{Escape}')
-    expect(tabStops()).toEqual(expect.arrayContaining(before))
-    expect(tabStops().length).toBeGreaterThan(before.length)
-  })
-
-  it('로그는 막지 않아 그 사이 온 줄도 읽힌다', async () => {
-    const { socket, byButton, answer } = renderGame()
-    await byButton()
-    answer()
-
-    emit(socket, SHOP)
-
-    expect(gameLog().closest('[inert]')).toBeNull()
-    expect(within(gameLog()).getByText('단검')).toBeInTheDocument()
-  })
-
-  it('좁은 화면에서 연 방 패널은 지도가 열린 동안 감추고, 닫으면 다시 보인다', async () => {
-    vi.unstubAllGlobals()
-    stubViewport(390)
-    const { user, byButton, answer } = renderGame()
-    const panel = () => document.getElementById('room-panel')
-    await user.click(screen.getByRole('button', { name: '방' }))
-    await byButton()
-    expect(panel()).toBeVisible()
-    answer()
-    expect(panel()).not.toBeVisible()
-    expect(openMap()).toHaveFocus()
-
-    await user.keyboard('{Escape}')
-    expect(panel()).toBeVisible()
-    expect(mapButton()).toHaveFocus()
-  })
-
-  it('좁은 화면에서 감춘 방 패널을 초점 없이 `방`을 눌러 열어도 지도를 닫고 보인다', async () => {
-    vi.unstubAllGlobals()
-    stubViewport(390)
-    const { user, byButton, answer } = renderGame()
-    await user.click(screen.getByRole('button', { name: '방' }))
-    await byButton()
-    answer()
-
-    // 누른 버튼에 초점을 주지 않는 브라우저를 흉내 낸다.
-    fireEvent.click(screen.getByRole('button', { name: '방' }))
-
-    expect(map()).toBeNull()
-    expect(document.getElementById('room-panel')).toBeVisible()
-  })
-
-  it.each([
-    ['방', 'room-panel'],
-    ['나 · 소지품', 'self-panel'],
-  ])('좁은 화면에서 `%s` 패널을 열면 지도를 닫고 초점은 패널에 둔다', async (name, id) => {
-    vi.unstubAllGlobals()
-    stubViewport(390)
-    const { user, byCommand, answer } = renderGame()
-    await byCommand()
-    answer()
-    expect(map()).not.toBeNull()
-
-    await user.click(screen.getByRole('button', { name }))
-
-    expect(map()).toBeNull()
-    expect(document.getElementById(id)).toHaveFocus()
-  })
-
-  it('답을 기다리는 사이 패널을 열어도 답이 오면 연다', async () => {
-    vi.unstubAllGlobals()
-    stubViewport(390)
-    const { user, byCommand, answer } = renderGame()
-    await byCommand()
-    await user.click(screen.getByRole('button', { name: '방' }))
-
-    answer()
-
-    expect(openMap()).toHaveFocus()
-  })
-
-  it('넓은 화면의 방 패널은 가리지 않으므로 감추지 않는다', async () => {
-    const { byButton, answer } = renderGame()
-    await byButton()
-    answer()
-
-    expect(document.getElementById('room-panel')).toBeVisible()
   })
 })
 
@@ -548,18 +415,7 @@ describe('App 지역 지도의 답', () => {
 })
 
 describe('App 지역 지도의 앞의 답을 잃었을 때', () => {
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
-  })
-
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
-  const wait = (ms: number) =>
-    act(() => {
-      vi.advanceTimersByTime(ms)
-    })
+  const wait = useFakeClock()
   const escape = () => fireEvent.keyDown(document.body, { key: 'Escape' })
 
   /** 청하고 그만둔 뒤 3초 지나 다시 청해, 앞의 답을 기다리게 한다. */
@@ -658,5 +514,178 @@ describe('App 지역 지도를 닫는 다른 일', () => {
     emit(socket, roomEvent(makeRoom({ roomId: 2 })))
 
     expect(map()).not.toBeNull()
+  })
+})
+
+describe('App 지역 지도를 연 사이 방이 바뀔 때', () => {
+  const wait = useFakeClock()
+  const settle = () => wait(SETTLE_MS)
+
+  function renderOpen() {
+    const world = renderGame()
+    fireEvent.click(mapButton())
+    world.answer()
+    expect(world.requests()).toBe(1)
+    return world
+  }
+
+  it('보던 지역을 한 번 다시 청하고, 로그에 `지도`를 더하지 않는다', () => {
+    const { enterRoom, answer, regions } = renderOpen()
+    enterRoom(2)
+    settle()
+    expect(regions()).toEqual([undefined, MARKET])
+
+    answer({}, FOUNTAIN)
+    wait(MAP_ANSWER_TIMEOUT_MS * 2)
+
+    expect(hereId()).toBe(String(FOUNTAIN))
+    expect(regions()).toEqual([undefined, MARKET])
+    expect(commandTexts()).toEqual(['지도'])
+  })
+
+  it('바꿔 보던 지역이면 그 지역을 청한다', () => {
+    const { socket, enterRoom, regions } = renderOpen()
+    pick(STREET)
+    settle()
+    emit(socket, streetMapEvent())
+    enterRoom(2)
+    settle()
+    expect(regions()).toEqual([undefined, STREET, STREET])
+  })
+
+  it('같은 방의 갱신과 닫힌 동안에는 청하지 않는다', () => {
+    const { enterRoom, requests } = renderOpen()
+    enterRoom(1)
+    wait(MAP_ANSWER_TIMEOUT_MS * 2)
+    expect(requests()).toBe(1)
+
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    enterRoom(2)
+    wait(MAP_ANSWER_TIMEOUT_MS * 2)
+    expect(requests()).toBe(1)
+  })
+
+  it('잇달아 옮기는 동안에는 기다리고, 멈춘 뒤 한 번만 청한다', () => {
+    const { enterRoom, requests } = renderOpen()
+    for (let roomId = 2; roomId < 12; roomId += 1) {
+      enterRoom(roomId)
+      wait(SETTLE_MS - 1)
+    }
+    expect(requests()).toBe(1)
+    wait(1)
+    expect(requests()).toBe(2)
+  })
+
+  it('답을 기다리는 사이 또 옮기면 겹쳐 청하지 않고, 답이 온 뒤 한 번 더 청한다', () => {
+    const { enterRoom, answer, requests } = renderOpen()
+    enterRoom(2)
+    settle()
+    enterRoom(3)
+    enterRoom(2)
+    wait(SETTLE_MS * 4)
+    expect(requests()).toBe(2)
+
+    answer()
+    settle()
+    expect(requests()).toBe(3)
+
+    answer()
+    wait(MAP_ANSWER_TIMEOUT_MS * 2)
+    expect(requests()).toBe(3)
+  })
+
+  it('여는 답을 기다리는 사이 옮겼으면, 열고 나서 다시 청한다', () => {
+    const { enterRoom, answer, regions } = renderGame()
+    fireEvent.click(mapButton())
+    enterRoom(2)
+    wait(SETTLE_MS * 4)
+    expect(regions()).toEqual([undefined])
+
+    answer()
+    settle()
+
+    expect(regions()).toEqual([undefined, MARKET])
+  })
+
+  it('다시 청한 것이 버려졌으면 곧바로 되풀이하지 않고, 정한 시간 뒤에 청한다', () => {
+    const { socket, enterRoom, requests } = renderOpen()
+    enterRoom(2)
+    settle()
+    emit(socket, RATE_LIMITED)
+    wait(MAP_ANSWER_TIMEOUT_MS - 1)
+    expect(requests()).toBe(2)
+    wait(1)
+    expect(requests()).toBe(3)
+  })
+
+  it('보던 지역이 거부되면 지도를 그대로 두고 되풀이하지 않는다', () => {
+    const { enterRoom, refuse, requests } = renderOpen()
+    enterRoom(2)
+    settle()
+    refuse()
+    wait(MAP_ANSWER_TIMEOUT_MS * 2)
+    expect(map()).not.toBeNull()
+    expect(requests()).toBe(2)
+  })
+
+  it('다른 지역을 청한 사이 옮겼는데 거부되면, 보던 지역을 다시 청한다', () => {
+    const { enterRoom, refuse, regions } = renderOpen()
+    enterRoom(2)
+    pick(STREET)
+    settle()
+    refuse()
+    settle()
+    expect(regions()).toEqual([undefined, STREET, MARKET])
+  })
+
+  it('다시 청한 답을 기다리는 사이 고른 지역도 잃지 않는다', () => {
+    const { enterRoom, answer, regions } = renderOpen()
+    enterRoom(2)
+    settle()
+    pick(STREET)
+    expect(regions()).toEqual([undefined, MARKET])
+    expect(picker().value).toBe(String(STREET))
+
+    answer()
+    settle()
+    expect(regions()).toEqual([undefined, MARKET, STREET])
+  })
+
+  it('고른 지역의 답이 오지 않으면 정한 시간 뒤에 다시 청한다', () => {
+    const { regions } = renderOpen()
+    pick(STREET)
+    settle()
+    wait(MAP_ANSWER_TIMEOUT_MS - 1)
+    expect(regions()).toEqual([undefined, STREET])
+    wait(1)
+    expect(regions()).toEqual([undefined, STREET, STREET])
+  })
+
+  it('다시 받은 답은 앞의 오류 배너를 지우지 않는다', () => {
+    const { socket, enterRoom, answer } = renderOpen()
+    enterRoom(2)
+    emit(socket, { type: 'error', code: 'rule_rejected', message: '문이 잠겨 있습니다.' })
+    settle()
+    answer()
+    expect(screen.getByRole('alert')).toHaveTextContent('문이 잠겨 있습니다.')
+  })
+
+  it('저절로 다시 청한 답을 잃어 한 번 더 청해도 앞의 오류 배너를 지우지 않는다', () => {
+    const { socket, enterRoom, answer, regions } = renderOpen()
+    enterRoom(2)
+    emit(socket, { type: 'error', code: 'rule_rejected', message: '문이 잠겨 있습니다.' })
+    settle()
+    wait(MAP_ANSWER_TIMEOUT_MS)
+    expect(regions()).toEqual([undefined, MARKET, MARKET])
+    answer()
+    expect(screen.getByRole('alert')).toHaveTextContent('문이 잠겨 있습니다.')
+  })
+
+  it('옮긴 뒤 멈추기 전에 끊기면 청하지 않는다', () => {
+    const { socket, enterRoom, requests } = renderOpen()
+    enterRoom(2)
+    disconnect(socket)
+    wait(MAP_ANSWER_TIMEOUT_MS)
+    expect(requests()).toBe(1)
   })
 })

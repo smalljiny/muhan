@@ -98,10 +98,12 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
   const queueActive = snapshot.status === 'ready' && entered && !composer.active
   // 연결이 끊기거나 대화, 글쓰기가 열리면 지운다. 끝난 뒤에도 되살아나지 않는다.
   if (!queueActive && unknownCommand !== null) setUnknownCommand(null)
+  const viewMap = (regionId?: number) => client.viewMap(regionId)
   // 한 줄로 받는 대화는 막지 않는다. 글쓰기 칸이 열리면 닫는다.
   const regionMap = useRegionMap({
-    map: snapshot.map,
-    mapRequest: snapshot.mapRequest,
+    mapState: snapshot.mapState,
+    viewMap,
+    refreshMap: (regionId) => client.viewMap(regionId, { automatic: true }),
     usable: snapshot.status === 'ready' && entered && composer.draft == null,
   })
   const { open: openMap } = regionMap
@@ -112,7 +114,7 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
     switch (result.kind) {
       case 'command':
         // 지도는 답이 와야 열리므로 청한 것을 기억한다. 명령은 친 때에 이미 로그에 남겼다.
-        if (result.command.type === 'map:view') openMap(() => client.viewMap(), null)
+        if (result.command.type === 'map:view') openMap(viewMap, null)
         else client.send(result.command)
         break
       case 'reject':

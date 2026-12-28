@@ -91,7 +91,8 @@ export function GameScreen({
   )
   // 글쓰기 칸이 열린 동안에는 칸, 로그, `도망`만 쓴다. 한 줄로 받는 대화는 막지 않는다.
   const boxOpen = commandLine.compose != null
-  const mapOpen = regionMap.map !== null
+  const { shown: shownMap } = regionMap
+  const mapOpen = shownMap !== null
   const { shownPanel, dismiss, sheet, openerProps, counterpartProps } = usePanelSheet(
     narrow,
     boxOpen,
@@ -134,11 +135,13 @@ export function GameScreen({
             onUnseenTell={tellSound.notify}
             tabbable={!mapOpen}
           />
-          {regionMap.map !== null && (
+          {shownMap !== null && (
             <RegionMap
-              map={regionMap.map}
+              {...shownMap}
               frameRef={regionMap.frameRef}
               onClose={regionMap.close}
+              onViewRegion={regionMap.viewRegion}
+              onPickRegion={regionMap.pickRegion}
             />
           )}
         </div>

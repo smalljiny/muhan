@@ -1,0 +1,79 @@
+/* 그림의 옆에 두어 누른 방을 가리지 않는다. 좁은 화면에서는 아래에 둔다(RegionMap.module.css의 .body). */
+.info {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  width: min(280px, 45%);
+  padding: 12px;
+  border-left: 1px solid var(--color-divider);
+  overflow-y: auto;
+  background: var(--color-surface);
+}
+
+.info:focus-visible {
+  outline-offset: -2px;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+.close {
+  flex: none;
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+}
+
+.note,
+.exitName {
+  color: var(--color-text-notice);
+}
+
+.note,
+.exits {
+  font-size: var(--font-size-small);
+}
+
+.exits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0;
+  list-style: none;
+}
+
+/* 누르는 것이 아니라 읽는 것이라 버튼의 바탕을 쓰지 않는다. */
+.exits li {
+  min-width: 0;
+  padding: 1px 6px;
+  border: 1px solid var(--color-divider);
+  overflow-wrap: anywhere;
+}
+
+.description {
+  line-height: var(--line-height-prose);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  word-break: keep-all;
+}
+
+@media (max-width: 1080px) {
+  .info {
+    width: auto;
+    max-height: 45%;
+    padding: 8px 12px;
+    border-top: 1px solid var(--color-divider);
+    border-left: 0;
+  }
+}

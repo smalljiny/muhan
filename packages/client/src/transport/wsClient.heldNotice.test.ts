@@ -50,9 +50,9 @@ describe('성공 이벤트', () => {
     held.last().emit(SERVER_EVENT_SAMPLES[type])
     rejected.last().emit(SERVER_EVENT_SAMPLES[type])
 
-    const { events, map } = held.client.getSnapshot()
+    const { events, mapState } = held.client.getSnapshot()
     // 지역 지도는 로그에 적지 않는다.
-    if (type === 'map:result') expect(map).not.toBeNull()
+    if (type === 'map:result') expect(mapState.map).not.toBeNull()
     else expect(events.at(-1)?.event.type).toBe(type)
     expect(lastError(held)?.message).toBe(NOTICE)
     expect(lastError(rejected)).toBeNull()

@@ -2,13 +2,29 @@
 .view {
   position: relative;
   flex: 1;
+  min-width: 0;
   min-height: 0;
-  overflow: hidden;
+  /* hidden이면 브라우저가 화면 밖의 방을 보이려고 안을 스크롤해, 계산한 자리와 어긋난다. */
+  overflow: clip;
   background: var(--color-bg);
+  cursor: grab;
   font-size: var(--font-size-small);
+  /* 끄는 동안 글자가 골라지거나 브라우저가 페이지를 옮기고 키우지 않게 한다. */
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
-/* 원점을 가운데 두고, 가운데 올 자리만큼 거꾸로 옮긴다. */
+.view:active {
+  cursor: grabbing;
+}
+
+/* 틀이 바깥선을 자르지 않게 안쪽에 그린다. */
+.view:focus-visible {
+  outline-offset: -2px;
+}
+
+/* 원점을 가운데 두고, 가운데 올 자리만큼 거꾸로 옮겨 배율을 준다. */
 .layer {
   position: absolute;
   top: 50%;
@@ -49,6 +65,12 @@
   stroke-dasharray: 5 4;
 }
 
+/* 다른 칸 뒤로 지나가는 선이 어느 방의 것인지 알아보게, 고른 방의 선을 굵고 밝게 한다. */
+.lines [data-selected] {
+  stroke: var(--color-text-heading);
+  stroke-width: 3px;
+}
+
 .tile {
   position: absolute;
   display: flex;
@@ -68,6 +90,20 @@
 .room {
   background: var(--color-active);
   color: var(--color-text-heading);
+}
+
+.room,
+.marker[data-region-id] {
+  cursor: pointer;
+}
+
+.room:hover,
+.marker[data-region-id]:hover {
+  filter: brightness(1.25);
+}
+
+.room[data-selected] {
+  outline: 3px solid var(--color-text-heading);
 }
 
 .room[data-here] {
@@ -109,6 +145,11 @@
 
 .region {
   -webkit-line-clamp: 2;
+}
+
+/* 읽을 수 없게 작은 글자는 감춘다. 모르는 곳은 점선으로 남고, 방은 누르면 이름이 나온다. */
+.layer[data-far] :is(.name, .region, .exitName, .unknown) {
+  visibility: hidden;
 }
 
 /* 선 끝에 겹쳐 두고 바탕을 칠해, 글자 뒤로 선이 비치지 않게 한다. */

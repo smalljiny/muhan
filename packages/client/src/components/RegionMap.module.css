@@ -34,6 +34,32 @@
   color: var(--color-text);
 }
 
+.tools {
+  display: flex;
+  flex: none;
+  gap: var(--space-button-gap);
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--color-divider);
+  background: var(--color-surface);
+}
+
+.picker {
+  flex: 1;
+  min-width: 0;
+  max-width: 360px;
+  min-height: var(--size-button-height);
+  margin-right: auto;
+  background: var(--color-button);
+  color: var(--color-text);
+  font-size: var(--font-size-body);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
 .notice {
   flex: none;
   padding: 6px 12px;
@@ -42,6 +68,8 @@
   font-size: var(--font-size-small);
 }
 
-.notice:empty {
-  padding: 0;
+@media (max-width: 1080px) {
+  .body {
+    flex-direction: column;
+  }
 }

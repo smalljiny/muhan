@@ -260,37 +260,38 @@
 - **Done**: ba598406866c02240ff37c1f894e931f2127dafd
 - **Commit**: `feat(client): 출구 칸에 옆방 이름을 지도로 보인다`
 
-### [ ] Story 8: 지역 지도 열기와 그림
+### [x] Story 8: 지역 지도 열기와 그림
 - **Type**: tdd
 - **Goal**: `지도` 버튼이나 명령으로 지금 방이 가운데인 지역 지도를 열고, `닫기`나 Esc로 닫으면 초점이 돌아간다.
 - **Tasks**:
-  - [ ] T8.1 — 지도 상태, 열고 닫기, 그림의 실패 테스트를 쓴다
-  - [ ] T8.2 — 지도 상태를 별도 모듈에 두고 로그에 넣지 않는다
+  - [x] T8.1 — 지도 상태, 열고 닫기, 그림의 실패 테스트를 쓴다
+  - [x] T8.2 — 지도 상태를 별도 모듈에 두고 로그에 넣지 않는다
     - 새 파일: `packages/client/src/transport/mapState.ts`. `map:result`는 이벤트 로그에 적지 않고 스냅샷의 `map`만 바꾼다. 요청 오류를 지우는 처리는 그대로 거친다. 새로 들어가면 비우고, 다른 캐릭터로 이어지면 비운다(`knownSpellsState.ts` 선례).
     - `wsClient.ts`는 793줄이다. `commandsFrom` 같은 순수 함수를 `appendBounded.ts` 곁으로 옮겨 상한을 지킨다.
-  - [ ] T8.3 — 입력줄이 `지도`를 `map:view`로 풀게 한다
+  - [x] T8.3 — 입력줄이 `지도`를 `map:view`로 풀게 한다
     - `commandLine/interpretCommandLine.ts`. 원본 명령표(`oracleVerbTable.ts`)에는 넣지 않는다. 표에 `지도`이거나 `지도`로 시작하는 동사가 없어 가로채는 원본 명령이 없다. 인자 없이 정확히 `지도`일 때만 푼다.
     - `commandLine/commandText.ts`의 `PLAIN_COMMAND_TEXT`에 `지도`를 더하고 `useGameActions.ts`에 여는 동작을 둔다. 버튼으로 열어도 로그에 `지도`가 남는다.
-  - [ ] T8.4 — 여는 상태와 초점을 맡는 훅을 만든다
+  - [x] T8.4 — 여는 상태와 초점을 맡는 훅을 만든다
     - 새 파일: `components/useRegionMap.ts`. 요청한 답이 오면 연다. 닫은 뒤에 온 답으로 열지 않는다. 연결이 끊기거나 게임을 나가거나 글쓰기 칸이 열리면 닫는다.
     - Esc는 문서의 캡처 단계에서 듣고 지도만 닫는다. 입력줄의 글과 열린 방 패널은 그대로다. 한글 조합 중의 Esc는 `DESIGN.md`의 규칙대로 무시한다(`isComposingKey`).
     - 닫으면 연 요소로, 그 요소가 사라졌으면 입력줄로 초점을 옮긴다.
-  - [ ] T8.5 — 지도 화면과 그림을 만든다
+  - [x] T8.5 — 지도 화면과 그림을 만든다
     - 새 파일: `components/RegionMap.tsx`, `RegionMapPicture.tsx`, `regionMapGeometry.ts`(순수 계산)와 CSS. 로그의 자리에 겹쳐 놓는다.
     - 방, 아는 방 사이의 선, 지금 방 표시, 다른 지역으로 가는 표, 모르는 방위 출구의 짧은 선과 `?`를 그린다. 그림은 접근성 이름 하나만 가진다.
     - 지금 방 번호가 없으면 `지금 있는 곳을 알 수 없습니다`를 알린다.
-  - [ ] T8.6 — 방 패널의 `지도` 버튼을 출구 칸의 조건에서 떼어 단다
+  - [x] T8.6 — 방 패널의 `지도` 버튼을 출구 칸의 조건에서 떼어 단다
     - 가려진 방, 출구가 없는 방에서도 보인다. 글쓰기 칸이 열렸거나 연결이 준비되지 않았으면 누를 수 없다.
 - **Completion Criteria**:
-  - [ ] `transport/wsClient.map.test.ts`: `map:result`를 받아도 `events` 배열의 참조와 길이가 그대로고 `map`이 바뀐다. 다른 캐릭터로 이어지면 `map`이 `null`이다
-  - [ ] `commandLine/interpretCommandLine.map.test.ts`: `지도`는 `{ type: 'map:view' }`로 풀리고, `지도`를 모르는 명령이라고 하지 않는다. 명령표에 `지도`로 시작하는 동사가 생기면 실패하는 테스트가 있다
-  - [ ] `App.map.test.tsx`: 버튼과 명령 각각으로 열고, `닫기`와 Esc로 닫으면 연 요소에 초점이 있다. 로그, 머리글, 입력줄 어디에 초점이 있어도 Esc 한 번에 닫힌다. 입력줄에 쓰던 글은 남는다
-  - [ ] 같은 파일: 거부가 오면 지도가 열리지 않고 배너가 보인다. 닫은 뒤에 온 답으로 다시 열리지 않는다
-  - [ ] `RoomPanel.test.tsx`: 어두운 방, 눈이 먼 상태, 출구가 없는 방에 `지도` 버튼이 있다
-  - [ ] `regionMapGeometry.test.ts`: 지금 방이 화면 가운데 오고, 모르는 방위 출구의 선이 그 방향으로 난다
-  - [ ] `pnpm --filter client e2e regionMap.spec.ts` 통과(새 파일, 가짜 게임 서버): 넓은 화면에서 지도를 열면 로그 자리를 덮고 지금 방이 지도 가운데 있다(오차 2px)
-  - [ ] `wc -l packages/client/src/transport/wsClient.ts`가 800 이하다
-  - [ ] 공통 검사 통과
+  - [x] `transport/wsClient.map.test.ts`: `map:result`를 받아도 `events` 배열의 참조와 길이가 그대로고 `map`이 바뀐다. 다른 캐릭터로 이어지면 `map`이 `null`이다
+  - [x] `commandLine/interpretCommandLine.map.test.ts`: `지도`는 `{ type: 'map:view' }`로 풀리고, `지도`를 모르는 명령이라고 하지 않는다. 명령표에 `지도`로 시작하는 동사가 생기면 실패하는 테스트가 있다
+  - [x] `App.map.test.tsx`: 버튼과 명령 각각으로 열고, `닫기`와 Esc로 닫으면 연 요소에 초점이 있다. 로그, 머리글, 입력줄 어디에 초점이 있어도 Esc 한 번에 닫힌다. 입력줄에 쓰던 글은 남는다
+  - [x] 같은 파일: 거부가 오면 지도가 열리지 않고 배너가 보인다. 닫은 뒤에 온 답으로 다시 열리지 않는다
+  - [x] `RoomPanel.test.tsx`: 어두운 방, 눈이 먼 상태, 출구가 없는 방에 `지도` 버튼이 있다
+  - [x] `regionMapGeometry.test.ts`: 지금 방이 화면 가운데 오고, 모르는 방위 출구의 선이 그 방향으로 난다
+  - [x] `pnpm --filter client e2e regionMap.spec.ts` 통과(새 파일, 가짜 게임 서버): 넓은 화면에서 지도를 열면 로그 자리를 덮고 지금 방이 지도 가운데 있다(오차 2px)
+  - [x] `wc -l packages/client/src/transport/wsClient.ts`가 800 이하다
+  - [x] 공통 검사 통과
+- **Done**: b3e0c6f398b31c89cbcc3033f8694bf94354f993
 - **Commit**: `feat(client): 지도 버튼과 명령으로 지역 지도를 연다`
 
 ### [ ] Story 9: 지역 지도의 조작과 방 정보

@@ -1,10 +1,27 @@
 // 지역 지도의 여닫음과 초점. 지도의 내용과 답을 기다리는 중인지는 전송 계층의 스냅샷에서 받는다.
 // - 청한 답이 와야 연다. 거부되거나 끊기면 열지 않고, 기다리는 동안 닫으면(Esc) 뒤에 온 답으로도 열지 않는다.
 // - 닫은 뒤에 다시 열었는데 아직 청할 수 없으면(mapRequestWait), 앞의 답이 오거나 기다릴 시간이 지난 뒤에 청한다.
+// - 연 채로 지역을 고르면, 고르기를 멈추고 앞의 답도 온 뒤에 마지막에 고른 것만 청한다. 거부되면 보던 지도를 그대로 둔다.
+// - 연 사이 방이 바뀌면, 옮기기를 멈춘 뒤 보던 지역을 한 번 다시 청한다. 사람이 친 명령이 아니라 로그에 남기지 않는다.
 // - Esc는 어디에 초점이 있든 문서의 캡처 단계에서 듣는다. 열린 지도만 닫고 멈춰, 입력줄의 글과 열린 방 패널을 남긴다.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+} from 'react'
 
-import { mapRequestWait, type MapState, type RegionMap } from '../transport/mapState'
+import {
+  isMapOutdated,
+  mapRefreshWait,
+  mapRequestWait,
+  type MapRequest,
+  type MapState,
+  type RegionMap,
+} from '../transport/mapState'
 import { swallowHeldEscape } from './heldEscape'
 import { isComposingKey } from './pressOnce'
 import { focusContainer } from './useFocusKeeper'
@@ -12,29 +29,59 @@ import { focusContainer } from './useFocusKeeper'
 /** 지도를 청하고, 보냈으면 참을 돌려준다. */
 type SendRequest = () => boolean
 
-type View =
-  | { readonly kind: 'closed' }
-  /** 아직 청할 수 없어, 청할 수 있을 때 보내려고 기다린다. */
-  | { readonly kind: 'queued'; readonly send: SendRequest }
-  /** 청한 답을 기다린다. */
-  | { readonly kind: 'opening' }
-  | { readonly kind: 'open' }
+/**
+ * 이만큼 다른 방으로 옮기거나 다른 지역을 고르지 않으면 멈춘 것으로 본다. 따라가거나 도망치면 1초에 여러 번 바뀌고,
+ * 닫힌 선택 창에서 화살표 키를 누르고 있어도 그렇다(Windows, Linux). 모두 청하면 게임 명령과 함께 쓰는 속도 상한을 넘긴다.
+ */
+export const SETTLE_MS = 250
 
-const CLOSED: View = { kind: 'closed' }
-const OPENING: View = { kind: 'opening' }
-const OPEN: View = { kind: 'open' }
+/** 청하기로 했지만 아직 보내지 않은 것. 보낸 것은 전송 계층의 mapState.request가 기억한다. */
+interface Unsent {
+  /** 지금 있는 지역이면 undefined다. */
+  readonly regionId: number | undefined
+  readonly send: SendRequest
+  /** 이 시각(performance.now)이 되기 전에는 보내지 않는다. */
+  readonly notBefore: number
+}
 
-interface RegionMapOptions extends MapState {
+interface View {
+  /** opening은 청한 답을 기다리거나, 아직 청할 수 없어 unsent로 기다리는 때다. */
+  readonly kind: 'closed' | 'opening' | 'open'
+  readonly unsent: Unsent | null
+}
+
+const CLOSED: View = { kind: 'closed', unsent: null }
+const OPENING: View = { kind: 'opening', unsent: null }
+const OPEN: View = { kind: 'open', unsent: null }
+
+interface RegionMapOptions {
+  readonly mapState: MapState
   /** 거짓이면 닫고, 답을 기다리던 것도 그만둔다. 연결이 끊겼거나 게임 밖이거나 글쓰기 칸이 열린 때다. */
   readonly usable: boolean
+  /** 지역을 청한다. 아래의 refreshMap과 함께, 보냈으면 참이다. */
+  readonly viewMap: (regionId?: number) => boolean
+  /** 보던 지역을 저절로 다시 청한다. */
+  readonly refreshMap: (regionId: number) => boolean
+}
+
+export interface ShownRegionMap {
+  readonly map: RegionMap
+  /** 선택 창에 보일 지역. 사람이 다른 지역을 청하고 기다리는 동안에는 그 지역이다. */
+  readonly regionId: number
+  /** 바뀌면 지금 있는 방으로 돌아간다(MapState.homeSeq). */
+  readonly homeSeq: number
 }
 
 export interface RegionMapView {
-  /** 열려 있으면 그 지도, 닫혀 있으면 null이다. */
-  readonly map: RegionMap | null
+  /** 닫혀 있으면 null이다. */
+  readonly shown: ShownRegionMap | null
   readonly frameRef: RefObject<HTMLElement | null>
   /** 지도를 청한다. opener는 닫을 때 초점이 돌아갈 요소이고, null이면 입력줄이다. */
   readonly open: (send: SendRequest, opener: HTMLElement | null) => void
+  /** 연 채로 다른 지역을 바로 청한다. */
+  readonly viewRegion: (regionId: number) => void
+  /** 연 채로 선택 창에서 지역을 고른다. 잇달아 고르면 멈춘 뒤 마지막 것만 청한다. */
+  readonly pickRegion: (regionId: number) => void
   readonly close: () => void
   /** 초점을 옮기지 않고 닫는다. */
   readonly dismiss: () => void
@@ -43,13 +90,83 @@ export interface RegionMapView {
 const commandInput = () => document.getElementById('command-input')
 
 /** 스냅샷이 바뀐 뒤의 상태. 바뀔 것이 없으면 받은 것을 그대로 돌려준다. */
-function settle(view: View, { map, mapRequest, usable }: RegionMapOptions): View {
-  if (!usable) return view.kind === 'closed' ? view : CLOSED
-  if (view.kind === 'opening') {
-    if (mapRequest.phase === 'answered') return OPEN
-    return mapRequest.phase === 'idle' ? CLOSED : view
+function settle(view: View, { mapState: { map, request }, usable }: RegionMapOptions): View {
+  if (view.kind === 'closed') return view
+  if (!usable) return CLOSED
+  if (view.kind === 'open') return map === null ? CLOSED : view
+  if (view.unsent !== null) return view
+  if (request.phase === 'answered') return OPEN
+  return request.phase === 'idle' ? CLOSED : view
+}
+
+/** 사람이 청해 답을 기다리는 것. 없으면 null이다. */
+const awaitedByUser = (request: MapRequest): MapRequest | null =>
+  request.phase === 'waiting' && !request.automatic ? request : null
+
+/** 연 채로 지역을 청하면 바뀔 상태. delay(ms)가 0이면 바로 보낸다. */
+function asked(
+  view: View,
+  { map, request }: MapState,
+  { regionId, send }: Pick<Unsent, 'regionId' | 'send'>,
+  delay: number,
+): View {
+  const awaited = awaitedByUser(request)
+  // 버려졌을 수 있는 청도 답이 오면 지도를 바꾸므로, 그때는 보던 지역으로 되돌리는 것도 청한다.
+  const mayChange = awaited !== null || (request.phase === 'released' && !request.automatic)
+  const isSettled = mayChange
+    ? awaited !== null && awaited.regionId === regionId
+    : regionId === map?.region.id
+  if (isSettled || (delay === 0 && send())) return { ...view, unsent: null }
+  if (delay === 0 && request.phase !== 'waiting') return view
+  return { ...view, unsent: { regionId, send, notBefore: performance.now() + delay } }
+}
+
+interface NextRequest {
+  /** 보내기까지 기다릴 시간(ms). */
+  readonly wait: number
+  readonly run: () => void
+}
+
+/** 지금 상태에서 때가 되면 보낼 청. 없으면 null이다. */
+function nextRequest(
+  view: View,
+  setView: Dispatch<SetStateAction<View>>,
+  { mapState, viewMap, refreshMap }: RegionMapOptions,
+): NextRequest | null {
+  const { map, request } = mapState
+  const now = performance.now()
+  const { kind, unsent } = view
+  if (unsent !== null) {
+    const run = () => {
+      const sent = unsent.send()
+      if (kind === 'open') setView(OPEN)
+      else setView(sent ? OPENING : CLOSED)
+    }
+    return { wait: Math.max(mapRequestWait(request, now), unsent.notBefore - now), run }
   }
-  return view.kind === 'open' && map === null ? CLOSED : view
+  if (kind !== 'open' || map === null) return null
+  // 답을 잃었으면 다시 보낸다. 명령은 이미 로그에 남아 있어 또 남기지 않는다.
+  if (awaitedByUser(request) !== null)
+    return { wait: mapRequestWait(request, now), run: () => void viewMap(request.regionId) }
+  if (!isMapOutdated(mapState)) return null
+  const wait = Math.max(SETTLE_MS, mapRefreshWait(request, now))
+  return { wait, run: () => void refreshMap(map.region.id) }
+}
+
+/** 기다리던 청을 때가 되면 보낸다. 기다리는 사이 상태가 바뀌면 다시 정한다. */
+function useScheduledRequest(
+  view: View,
+  setView: Dispatch<SetStateAction<View>>,
+  options: RegionMapOptions,
+): void {
+  useEffect(() => {
+    const next = nextRequest(view, setView, options)
+    if (next === null) return
+    if (next.wait <= 0) return next.run()
+    const timer = setTimeout(next.run, Math.ceil(next.wait))
+    return () => clearTimeout(timer)
+    // 무엇을 언제 보낼지는 이 둘로만 정한다. 다른 렌더에 다시 정하면 멈추기를 기다리는 시간이 늘어난다.
+  }, [view, options.mapState])
 }
 
 /** 지도가 덮은 자리나, 지도가 열려 감춘 패널에 있는지. */
@@ -93,42 +210,12 @@ function useMapFocus(isOpen: boolean) {
   return { frameRef, opener, closedByUser }
 }
 
-export function useRegionMap(options: RegionMapOptions): RegionMapView {
-  const { map, mapRequest } = options
-  const [stored, setView] = useState<View>(CLOSED)
-  const view = settle(stored, options)
-  if (view !== stored) setView(view)
-
-  const isOpen = view.kind === 'open'
-  const isActive = view.kind !== 'closed'
-  const { frameRef, opener, closedByUser } = useMapFocus(isOpen)
-
-  const request = (send: SendRequest): void => {
-    if (send()) setView(isOpen ? OPEN : OPENING)
-    else if (!isActive && mapRequest.phase === 'waiting') setView({ kind: 'queued', send })
-  }
-
-  useEffect(() => {
-    if (view.kind !== 'queued') return
-    const sendQueued = () => setView(view.send() ? OPENING : CLOSED)
-    const wait = mapRequestWait(mapRequest, performance.now())
-    if (wait === 0) return sendQueued()
-    const timer = setTimeout(sendQueued, Math.ceil(wait))
-    return () => clearTimeout(timer)
-  }, [view, mapRequest])
-
-  const close = useCallback((): void => {
-    closedByUser.current = true
-    setView(CLOSED)
-  }, [closedByUser])
-
-  const dismiss = useCallback(() => setView(CLOSED), [])
-
+/** 열린 지도에서는 Esc를 가로채고, 답을 기다리는 동안에는 기다림만 그만두고 Esc가 하던 일을 그대로 하게 둔다. */
+function useCloseOnEscape(isActive: boolean, isOpen: boolean, close: () => void): void {
   useEffect(() => {
     if (!isActive) return
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || isComposingKey(event)) return
-      // 아직 열리지 않았으면 보이는 것이 없으므로, 기다림만 그만두고 Esc가 하던 일을 그대로 하게 둔다.
       if (isOpen) {
         event.stopPropagation()
         swallowHeldEscape()
@@ -137,16 +224,46 @@ export function useRegionMap(options: RegionMapOptions): RegionMapView {
     }
     document.addEventListener('keydown', closeOnEscape, true)
     return () => document.removeEventListener('keydown', closeOnEscape, true)
-  }, [isActive, isOpen, close])
+    // close는 렌더마다 새로 만들어도 하는 일이 같다.
+  }, [isActive, isOpen])
+}
 
+export function useRegionMap(options: RegionMapOptions): RegionMapView {
+  const { mapState, viewMap } = options
+  const { map, request, homeSeq } = mapState
+  const [stored, setView] = useState<View>(CLOSED)
+  const view = settle(stored, options)
+  if (view !== stored) setView(view)
+
+  const isOpen = view.kind === 'open'
+  const isActive = view.kind !== 'closed'
+  const { frameRef, opener, closedByUser } = useMapFocus(isOpen)
+  useScheduledRequest(view, setView, options)
+
+  const ask = (regionId: number, delay: number) =>
+    setView(asked(view, mapState, { regionId, send: () => viewMap(regionId) }, delay))
+  const open = (send: SendRequest, from: HTMLElement | null): void => {
+    opener.current = from
+    if (isOpen) return setView(asked(view, mapState, { regionId: undefined, send }, 0))
+    if (send()) setView(OPENING)
+    else if (!isActive && request.phase === 'waiting')
+      setView({ kind: 'opening', unsent: { regionId: undefined, send, notBefore: 0 } })
+  }
+  const close = (): void => {
+    closedByUser.current = true
+    setView(CLOSED)
+  }
+  useCloseOnEscape(isActive, isOpen, close)
+
+  const target = view.unsent ?? awaitedByUser(request)
   return {
-    map: isOpen ? map : null,
+    shown:
+      isOpen && map !== null ? { map, regionId: target?.regionId ?? map.region.id, homeSeq } : null,
     frameRef,
-    open: (send, from) => {
-      opener.current = from
-      request(send)
-    },
+    open,
+    viewRegion: (regionId) => ask(regionId, 0),
+    pickRegion: (regionId) => ask(regionId, SETTLE_MS),
     close,
-    dismiss,
+    dismiss: () => setView(CLOSED),
   }
 }
