@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>캐릭터 선택</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<style>
+body{margin:0;background:#0B0E13}
+a{color:#7FD4DC}a:hover{color:#F4F6FA}
+.app button,.app input{font:inherit}
+.app button:not(:disabled){cursor:pointer}
+.app button:not(:disabled):hover,.app a:hover{filter:brightness(1.25)}
+form:focus-within{border-color:#F2D35E!important}
+.app :focus-visible{outline:2px solid #F2D35E;outline-offset:2px}
+@keyframes blink{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.app *{animation:none!important}}
+
+</style>
+</helmet>
+<div class="app" style="min-height: 100vh; box-sizing: border-box; display: flex; flex-direction: column; background: #0B0E13; color: #CDD3DC; font-family: 'Nanum Gothic Coding', 'D2Coding', Menlo, monospace; font-size: 16px; line-height: 1.6">
+<header style="height: 48px; padding: 0 16px; display: flex; align-items: center; gap: 16px; border-bottom: 1px solid #2A323E"><svg viewBox="0 0 65 16" role="img" aria-label="무한대전" shape-rendering="crispEdges" style="height: 18px; width: 73px; flex: none"><path fill="#F2D35E" d="M2 0h10v2h-10zM2 5h10v2h-10zM2 0h2v7h-2zM10 0h2v7h-2zM0 9h14v2h-14zM6 9h2v7h-2zM19 0h4v1h-4zM17 2h8v1h-8zM18 4h6v1h-6zM18 8h6v1h-6zM18 4h2v5h-2zM22 4h2v5h-2zM27 0h2v10h-2zM29 4h2v2h-2zM19 11h2v5h-2zM19 14h11v2h-11zM34 2h2v11h-2zM34 2h6v2h-6zM34 11h6v2h-6zM42 0h2v16h-2zM46 0h2v16h-2zM42 7h6v2h-6zM51 1h8v2h-8zM54 3h2v2h-2zM52 5h2v2h-2zM56 5h2v2h-2zM51 7h2v2h-2zM57 7h2v2h-2zM62 0h2v11h-2zM59 4h3v2h-3zM53 12h2v4h-2zM53 14h11v2h-11z"></path></svg><a href="Entry.dc.html" style="margin-left: auto; color: #CDD3DC; font-size: 14px; text-decoration: none; padding: 10px 12px">로그아웃</a></header>
+<main style="flex: 1; width: 100%; max-width: 820px; box-sizing: border-box; margin: 0 auto; padding: 48px 20px; display: flex; flex-direction: column; justify-content: center; gap: 24px">
+<h1 style="margin: 0; border-top: 2px solid #F4F6FA; background: #1B2A6B; color: #F4F6FA; padding: 10px 20px; font-size: 22px; line-height: 1.5">누구로 들어가시겠습니까?</h1>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+<li><a href="Main.dc.html" style="display: flex; flex-wrap: wrap; align-items: center; column-gap: 20px; min-height: 76px; box-sizing: border-box; padding: 12px 20px; background: #10141B; border: 1px solid #2A323E; color: #CDD3DC; text-decoration: none"><b style="flex: 1 1 140px; font-size: 22px; color: #F4F6FA">가람</b><span style="flex: 0 0 70px; color: #F2D35E">Lv.72</span><span style="flex: 0 0 150px">검사 · 검성</span><span style="flex: 0 0 90px; color: #8F99A8">인간족</span></a></li>
+<li><a href="Main.dc.html" style="display: flex; flex-wrap: wrap; align-items: center; column-gap: 20px; min-height: 76px; box-sizing: border-box; padding: 12px 20px; background: #10141B; border: 1px solid #2A323E; color: #CDD3DC; text-decoration: none"><b style="flex: 1 1 140px; font-size: 22px; color: #F4F6FA">솔뫼</b><span style="flex: 0 0 70px; color: #F2D35E">Lv.18</span><span style="flex: 0 0 150px">도술사 · 도제자</span><span style="flex: 0 0 90px; color: #8F99A8">용신족</span></a></li>
+<li><a href="Main.dc.html" style="display: flex; flex-wrap: wrap; align-items: center; column-gap: 20px; min-height: 76px; box-sizing: border-box; padding: 12px 20px; background: #10141B; border: 1px solid #2A323E; color: #CDD3DC; text-decoration: none"><b style="flex: 1 1 140px; font-size: 22px; color: #F4F6FA">여울</b><span style="flex: 0 0 70px; color: #F2D35E">Lv.3</span><span style="flex: 0 0 150px">도둑 · 바늘도둑</span><span style="flex: 0 0 90px; color: #8F99A8">도깨비족</span></a></li>
+</ul>
+<a href="Create.dc.html" style="display: flex; align-items: center; min-height: 60px; padding: 0 20px; border: 1px dashed #56637A; color: #F2D35E; text-decoration: none">새 캐릭터 만들기</a>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

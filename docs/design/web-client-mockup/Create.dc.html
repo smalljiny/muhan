@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>캐릭터 만들기</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<style>
+body{margin:0;background:#0B0E13}
+a{color:#7FD4DC}a:hover{color:#F4F6FA}
+.app button,.app input{font:inherit}
+.app button:not(:disabled){cursor:pointer}
+.app button:not(:disabled):hover,.app a:hover{filter:brightness(1.25)}
+form:focus-within{border-color:#F2D35E!important}
+.app :focus-visible{outline:2px solid #F2D35E;outline-offset:2px}
+@keyframes blink{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.app *{animation:none!important}}
+
+</style>
+</helmet>
+<div class="app" style="min-height: 100vh; box-sizing: border-box; display: flex; flex-direction: column; background: #0B0E13; color: #CDD3DC; font-family: 'Nanum Gothic Coding', 'D2Coding', Menlo, monospace; font-size: 16px; line-height: 1.6">
+<header style="height: 48px; padding: 0 16px; display: flex; align-items: center; gap: 16px; border-bottom: 1px solid #2A323E"><svg viewBox="0 0 65 16" role="img" aria-label="무한대전" shape-rendering="crispEdges" style="height: 18px; width: 73px; flex: none"><path fill="#F2D35E" d="M2 0h10v2h-10zM2 5h10v2h-10zM2 0h2v7h-2zM10 0h2v7h-2zM0 9h14v2h-14zM6 9h2v7h-2zM19 0h4v1h-4zM17 2h8v1h-8zM18 4h6v1h-6zM18 8h6v1h-6zM18 4h2v5h-2zM22 4h2v5h-2zM27 0h2v10h-2zM29 4h2v2h-2zM19 11h2v5h-2zM19 14h11v2h-11zM34 2h2v11h-2zM34 2h6v2h-6zM34 11h6v2h-6zM42 0h2v16h-2zM46 0h2v16h-2zM42 7h6v2h-6zM51 1h8v2h-8zM54 3h2v2h-2zM52 5h2v2h-2zM56 5h2v2h-2zM51 7h2v2h-2zM57 7h2v2h-2zM62 0h2v11h-2zM59 4h3v2h-3zM53 12h2v4h-2zM53 14h11v2h-11z"></path></svg><a href="Select.dc.html" style="margin-left: auto; color: #CDD3DC; font-size: 14px; text-decoration: none; padding: 10px 12px">돌아가기</a></header>
+<main style="flex: 1; width: 100%; max-width: 1080px; box-sizing: border-box; margin: 0 auto; padding: 36px 20px; display: flex; flex-direction: column; justify-content: center; gap: 28px">
+<h1 style="margin: 0; border-top: 2px solid #F4F6FA; background: #1B2A6B; color: #F4F6FA; padding: 10px 20px; font-size: 22px; line-height: 1.5">새 캐릭터</h1>
+<div style="display: flex; flex-wrap: wrap; gap: 36px">
+<div style="flex: 999 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 8px"><label for="nm" style="color: #8F99A8">이름</label><input id="nm" value="{{ name }}" onChange="{{ typeName }}" autocomplete="off" style="height: 50px; box-sizing: border-box; padding: 0 14px; background: #10141B; border: 1px solid #56637A; color: #F4F6FA; caret-color: #F2D35E; font-size: 18px"></div>
+<fieldset style="margin: 0; padding: 0; border: 0; min-width: 0"><legend style="padding: 0 0 8px; color: #8F99A8">직업</legend>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(110px, 100%), 1fr)); gap: 6px"><sc-for list="{{ classes }}" as="o" hint-placeholder-count="4"><button type="button" aria-pressed="{{ o.on }}" onClick="{{ o.pick }}" style="min-height: 48px; padding: 8px 12px; background: {{ o.bg }}; color: {{ o.color }}; border: 1px solid {{ o.bd }}; text-align: center; word-break: keep-all">{{ o.label }}</button></sc-for></div></fieldset>
+<fieldset style="margin: 0; padding: 0; border: 0; min-width: 0"><legend style="padding: 0 0 8px; color: #8F99A8">종족</legend>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(110px, 100%), 1fr)); gap: 6px"><sc-for list="{{ races }}" as="o" hint-placeholder-count="4"><button type="button" aria-pressed="{{ o.on }}" onClick="{{ o.pick }}" style="min-height: 48px; padding: 8px 12px; background: {{ o.bg }}; color: {{ o.color }}; border: 1px solid {{ o.bd }}; text-align: center; word-break: keep-all">{{ o.label }}</button></sc-for></div></fieldset>
+<fieldset style="margin: 0; padding: 0; border: 0; min-width: 0"><legend style="padding: 0 0 8px; color: #8F99A8">성향</legend>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 6px"><sc-for list="{{ aligns }}" as="o" hint-placeholder-count="4"><button type="button" aria-pressed="{{ o.on }}" onClick="{{ o.pick }}" style="min-height: 48px; padding: 8px 12px; background: {{ o.bg }}; color: {{ o.color }}; border: 1px solid {{ o.bd }}; text-align: left; word-break: keep-all">{{ o.label }}<span style="display: block; font-size: 14px; color: #AEB6C2">{{ o.note }}</span></button></sc-for></div></fieldset>
+</div>
+<aside aria-label="고른 내용" style="flex: 1 1 280px; box-sizing: border-box; padding: 20px; background: #10141B; border: 1px solid #2A323E; display: flex; flex-direction: column; gap: 18px">
+<div><h2 style="margin: 0; font-size: 24px; line-height: 1.4; color: #F4F6FA; overflow-wrap: anywhere">{{ shownName }}</h2><span>{{ summary }}</span></div>
+<div style="flex: 1"><h3 style="margin: 0 0 8px; font-size: 15px; font-weight: 400; color: #8F99A8">{{ ladderTitle }}</h3>
+<ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px"><sc-for list="{{ ladder }}" as="t" hint-placeholder-count="8"><li style="display: flex; justify-content: space-between; color: {{ t.color }}"><span>{{ t.name }}</span><span style="color: #8F99A8">{{ t.lv }}</span></li></sc-for></ol></div>
+<sc-if value="{{ ready }}" hint-placeholder-val="{{ true }}"><a href="Main.dc.html" style="display: flex; align-items: center; justify-content: center; min-height: 52px; background: #F2D35E; color: #0B0E13; font-weight: 700; text-decoration: none">이 캐릭터로 시작</a></sc-if>
+<sc-if value="{{ notReady }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; min-height: 52px; display: flex; align-items: center; color: #F2D35E">이름을 정해 주세요.</p></sc-if>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+const CLASSES = [['자객', '깡패 강도 살인자 도살자 왕자객 응징자 살성 살신'], ['권법가', '초보 수련생 무협 철권 권성 권황 지존 무신'], ['불제자', '땡중 사미승 소승 감찰승 주지 대사 국사 부처'], ['검사', '백정 칼잡이 무인 용병 검객 검성 검황 무림파천'], ['도술사', '심부름꾼 도제자 마술사 도객 마인 도인 신선 마존'], ['무사', '골목대장 무객 협객 의협 정전자 용전사 수호자 성전사'], ['포졸', '쫄따구 순찰병 감찰원 도성지기 포교 포도대장 감찰어사 감찰장군'], ['도둑', '바늘도둑 개도둑 좀도둑 소도둑 왕도둑 도성 도신 신수']];
+const RACES = ['난장이족', '용신족', '요괴족', '토신족', '인간족', '도깨비족', '거인족', '땅귀신족', '개구리족'];
+const ALIGNS = [['선함', '다른 사람을 공격할 수 없고, 공격받지도 않습니다.'], ['악함', '악한 사람끼리 공격하고 훔칠 수 있습니다.']];
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { name: '한별', cls: 3, race: 4, align: 0 }; }
+  renderVals() {
+    const s = this.state;
+    const opts = (key, rows) => rows.map(([label, note], i) => ({ label, note, on: s[key] === i ? 'true' : 'false', bg: s[key] === i ? '#2B3340' : '#10141B', color: s[key] === i ? '#F2D35E' : '#CDD3DC', bd: s[key] === i ? '#F2D35E' : '#2A323E', pick: () => this.setState({ [key]: i }) }));
+    const cls = CLASSES[s.cls], name = s.name.trim();
+    return {
+      name: s.name, typeName: (e) => this.setState({ name: e.target.value }), shownName: name || '이름 없음',
+      classes: opts('cls', CLASSES.map(([n]) => [n])), races: opts('race', RACES.map((n) => [n])), aligns: opts('align', ALIGNS),
+      summary: cls[0] + ' · ' + RACES[s.race] + ' · ' + ALIGNS[s.align][0], ladderTitle: cls[0] + '의 칭호',
+      ladder: cls[1].split(' ').map((n, i) => ({ name: n, lv: 'Lv.' + (i ? i * 12 + 1 : 1), color: i ? '#CDD3DC' : '#F2D35E' })),
+      ready: !!name, notReady: !name,
+    };
+  }
+}
+</script>
+</body>
+</html>
