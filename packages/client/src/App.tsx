@@ -114,7 +114,7 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
     switch (result.kind) {
       case 'command':
         // 지도는 답이 와야 열리므로 청한 것을 기억한다. 명령은 친 때에 이미 로그에 남겼다.
-        if (result.command.type === 'map:view') openMap(viewMap, null)
+        if (result.command.type === 'map:view') openMap(viewMap, 'command')
         else client.send(result.command)
         break
       case 'reject':
@@ -175,9 +175,12 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
         optionsButton={entered ? optionsButton.wide : null}
         // 진입하기 전에는 패널 버튼이 없어 좁은 화면에서도 머리글에 둔다.
         logoutButton={entered ? logoutButton.wide : (logoutButton.wide ?? logoutButton.narrow)}
+        inert={regionMap.fullScreen}
       />
-      {logout.failed && <LogoutFailedBanner onDismiss={logout.dismiss} />}
-      <SessionErrorBanner error={lastError} onDismiss={dismissError} />
+      {logout.failed && (
+        <LogoutFailedBanner onDismiss={logout.dismiss} inert={regionMap.fullScreen} />
+      )}
+      <SessionErrorBanner error={lastError} onDismiss={dismissError} inert={regionMap.fullScreen} />
       {entered ? (
         <GameScreen
           snapshot={snapshot}

@@ -86,6 +86,8 @@ export interface InputAreaProps {
   fillRequest: FillRequest | null
   /** 미연결 시 송신 차단. 로컬 설정인 채널 표시, 글자 크기, 이야기 소리는 막지 않는다. */
   disabled: boolean
+  /** 화면 전체를 덮는 것에 가려져 있는지. */
+  inert?: boolean
   /** 영역 안의 무엇이든 초점을 받으면 부른다. */
   onFocus: () => void
   /** 한 단 배치인지. */
@@ -308,6 +310,7 @@ export function InputArea({
   onUnpick,
   fillRequest,
   disabled,
+  inert = false,
   onFocus,
   narrow,
   exitRow,
@@ -352,7 +355,7 @@ export function InputArea({
   }
 
   return (
-    <div className={areaClassName(boxOpen, shownSpells !== null)} onFocus={onFocus}>
+    <div className={areaClassName(boxOpen, shownSpells !== null)} inert={inert} onFocus={onFocus}>
       {shownSpells !== null && (
         <SpellDrawer spells={shownSpells} mana={mana} text={text} onFill={presses.fillFromDrawer} />
       )}

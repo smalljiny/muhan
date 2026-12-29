@@ -20,6 +20,7 @@ import { SelfPanel } from './SelfPanel'
 import { SidePanel } from './SidePanel'
 import type { ChannelFilterState } from './useChannelFilter'
 import type { FirstStepsState } from './useFirstSteps'
+import { useMovedButtonFocus } from './useMovedButtonFocus'
 import { useNarrowViewport } from './useNarrowViewport'
 import type { OptionsButtonProps } from './useOptionsButton'
 import { usePanelSheet, type PanelSheet } from './usePanelSheet'
@@ -93,13 +94,24 @@ export function GameScreen({
   const boxOpen = commandLine.compose != null
   const { shown: shownMap } = regionMap
   const mapOpen = shownMap !== null
-  const { shownPanel, dismiss, sheet, openerProps, counterpartProps } = usePanelSheet(
-    narrow,
-    boxOpen,
-    { shown: mapOpen, dismiss: regionMap.dismiss },
-  )
+  // 화면 전체로 연 지도는 뒤의 것을 모두 막는다.
+  const covered = regionMap.fullScreen
   // 닫힌 소켓과 hello 전 새 소켓 구간의 송신을 막는다.
   const disabled = snapshot.status !== 'ready'
+  // usePanelSheet도 사라진 초점을 옮기므로 그보다 먼저 부른다.
+  const mapButtonFocus = useMovedButtonFocus({ ref: regionMap.buttonRef, narrow, disabled })
+  const { openPanel, dismiss, sheet, openerProps, counterpartProps } = usePanelSheet(
+    narrow,
+    boxOpen,
+    covered,
+  )
+  // 방 패널이 보이면 `지도`와 출구는 그 안의 것을 쓴다. 출구 줄은 좁은 화면에만 있다.
+  const roomPanelShown = !narrow || openPanel === 'room'
+  const mapButton = (shown: boolean) => ({
+    ...mapButtonFocus,
+    ref: shown ? regionMap.buttonRef : undefined,
+    onOpen: () => regionMap.open(actions.viewMap, 'button'),
+  })
   const roomProps = { room, onMove: actions.move, disabled }
   return (
     <div className={styles.columns}>
@@ -113,8 +125,12 @@ export function GameScreen({
         disabled={disabled}
       />
       <main className={styles.center}>
-        {session.phase === 'resumed' && <p className={styles.resumed}>재접속됨</p>}
-        {narrow && <VitalsSummary stats={stats} />}
+        {session.phase === 'resumed' && (
+          <p className={styles.resumed} inert={covered}>
+            재접속됨
+          </p>
+        )}
+        {narrow && <VitalsSummary stats={stats} inert={covered} />}
         <div className={styles.log}>
           <GameLog
             ref={logRef}
@@ -134,10 +150,12 @@ export function GameScreen({
             firstSteps={firstSteps}
             onUnseenTell={tellSound.notify}
             tabbable={!mapOpen}
+            inert={covered}
           />
           {shownMap !== null && (
             <RegionMap
               {...shownMap}
+              fullScreen={covered}
               frameRef={regionMap.frameRef}
               onClose={regionMap.close}
               onViewRegion={regionMap.viewRegion}
@@ -161,6 +179,7 @@ export function GameScreen({
           onUnpick={() => setPicked(null)}
           fillRequest={fillRequest}
           disabled={disabled}
+          inert={covered}
           // 연 패널이 이 영역을 덮으므로, 초점이 들어오면 패널을 닫아 가려진 채로 두지 않는다.
           onFocus={dismiss}
           narrow={narrow}
@@ -169,7 +188,8 @@ export function GameScreen({
               <ExitRow
                 {...roomProps}
                 {...counterpartProps('room')}
-                covered={shownPanel === 'room'}
+                mapButton={mapButton(!roomPanelShown)}
+                covered={roomPanelShown}
                 inert={boxOpen}
               />
             )
@@ -193,7 +213,7 @@ export function GameScreen({
         selfCharacterId={selfCharacterId}
         onAttack={actions.attack}
         onGetItem={actions.getItem}
-        onOpenMap={(button) => regionMap.open(actions.viewMap, button)}
+        mapButton={mapButton(roomPanelShown)}
       />
     </div>
   )

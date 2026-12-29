@@ -20,6 +20,8 @@ export interface HeaderProps {
   optionsButton?: OptionsButtonProps | null
   /** 진입하기 전과, 진입한 뒤 넓은 화면에서만 준다. */
   logoutButton?: OptionsButtonProps | null
+  /** 화면 전체를 덮는 것에 가려져 있는지. */
+  inert?: boolean
 }
 
 /** 방이 없거나 가려져 있으면 이름을 보이지 않는다. */
@@ -35,11 +37,12 @@ export function Header({
   onBack = null,
   optionsButton = null,
   logoutButton = null,
+  inert = false,
 }: HeaderProps) {
   const narrow = useNarrowViewport()
   const roomName = narrow ? null : visibleRoomName(room)
   return (
-    <header className={styles.header}>
+    <header className={styles.header} inert={inert}>
       <h1 className={styles.title}>
         <img src={logoUrl} alt="무한대전" width={73} height={18} />
       </h1>

@@ -1,7 +1,5 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
-import type { MapResultEvent, ServerEvent } from 'shared/protocol'
+import { expect, test, type Page } from '@playwright/test'
 
-import type { TextSize } from '../src/components/textSizeStorage'
 import {
   FOUNTAIN_ROOM,
   makeMapRoom,
@@ -10,79 +8,37 @@ import {
   streetMapEvent,
   unlocatedMapEvent,
 } from '../src/test/mapFixtures.testutil'
-import { makeRoom, roomEvent } from '../src/test/roomFixtures.testutil'
-import { serveGame } from './fakeGameServer'
-import { DESKTOP, rectOf, saveTextSize } from './screenFit'
+import {
+  answerMap,
+  centerOf,
+  enterGame,
+  expectHereCentered,
+  expectNoPageOverflow,
+  expectShown,
+  input,
+  listToggle,
+  LONG,
+  manyRooms,
+  mapFrame,
+  near,
+  openMap,
+  PHONE,
+  picture,
+  roomInfo,
+  roomList,
+  roomTile,
+} from './regionMapScreen'
+import { DESKTOP, rectOf } from './screenFit'
 
-// 지역 지도의 자리와 조작 e2e — 로그를 덮는지, 지금 방이 가운데 오는지, 끈 만큼 움직이는지는 jsdom이 모른다. 게임 소켓을 가짜 서버로 바꾼다.
-
-const LONG = '아주 길고도 긴 이름을 가진 바닷가 절벽 아래의 동굴'
-
-const PHONE = { width: 390, height: 844 }
-
-const mapFrame = (page: Page) => page.getByRole('region', { name: '지역 지도' })
-const picture = (page: Page) => mapFrame(page).getByRole('img')
-const roomTile = (page: Page, roomId: number) => picture(page).locator(`[data-room-id="${roomId}"]`)
-const input = (page: Page) => page.getByRole('textbox', { name: '명령' })
-
-const near = (actual: number, expected: number, tolerance = 1) =>
-  expect(Math.abs(actual - expected)).toBeLessThanOrEqual(tolerance)
-
-const centerOf = async (locator: Locator) => {
-  const { x, y, width, height } = await rectOf(locator)
-  return { x: x + width / 2, y: y + height / 2 }
-}
-
-/** 페이지가 가로로도 세로로도 넘치지 않는지. */
-async function expectNoPageOverflow(page: Page, width: number) {
-  const sizes = await page.evaluate(() => {
-    const { scrollWidth, scrollHeight, clientHeight } = document.documentElement
-    return [scrollWidth, scrollHeight - clientHeight]
-  })
-  expect(sizes).toEqual([width, 0])
-}
-
-async function enterGame(
-  page: Page,
-  size: TextSize = 'normal',
-  viewport: Readonly<{ width: number; height: number }> = DESKTOP,
-) {
-  await saveTextSize(page, size)
-  const entry: readonly ServerEvent[] = [
-    { type: 'session:entered', characterId: 'c1' },
-    roomEvent(makeRoom()),
-  ]
-  const game = await serveGame(page, entry, ({ type }) => type === 'map:view')
-  await page.setViewportSize(viewport)
-  await page.goto('/')
-  await page.evaluate(() => document.fonts.ready)
-  return game
-}
-
-async function openMap(
-  page: Page,
-  map: MapResultEvent = mapEvent(),
-  size: TextSize = 'normal',
-  viewport: Readonly<{ width: number; height: number }> = DESKTOP,
-) {
-  const game = await enterGame(page, size, viewport)
-  const log = await rectOf(page.locator('div:has(> [role="log"])'))
-  if (viewport.width <= 1080) await page.getByRole('button', { name: '방', exact: true }).click()
-  await page.getByRole('button', { name: '지도', exact: true }).click()
-  await expect.poll(() => game.frames.length).toBe(1)
-  game.send(map)
-  await expect(mapFrame(page)).toBeVisible()
-  return { game, log }
-}
+// 지역 지도의 자리와 조작 e2e — 로그를 덮는지, 지금 방이 가운데 오는지, 끈 만큼 움직이는지는 jsdom이 모른다.
+// 휴대폰에만 있는 것은 regionMapPhone.spec.ts가 본다.
 
 for (const size of ['normal', 'larger'] as const) {
   test(`${size}: 로그 자리를 덮고 지금 있는 방이 지도 가운데 있다`, async ({ page }) => {
     const { log } = await openMap(page, mapEvent(), size)
 
     expect(await rectOf(mapFrame(page))).toEqual(log)
-    const [tile, center] = [await centerOf(roomTile(page, SQUARE)), await centerOf(picture(page))]
-    near(tile.x, center.x, 2)
-    near(tile.y, center.y, 2)
+    await expectHereCentered(page)
     // 탭과 로그는 지도에 가려 누를 수 없다.
     const covered = await page.evaluate(
       ([x, y]) => document.elementFromPoint(x, y)?.closest('section')?.ariaLabel,
@@ -151,8 +107,7 @@ test('명령으로 열고 Esc로 닫으면 로그가 다시 보이고 초점이 
 
   await input(page).fill('지도')
   await input(page).press('Enter')
-  await expect.poll(() => game.frames.length).toBe(2)
-  game.send(mapEvent())
+  await answerMap(game, mapEvent(), 2)
   await expect(mapFrame(page)).toBeFocused()
   await page.getByRole('log', { name: '기록' }).focus()
   await page.keyboard.press('Escape')
@@ -203,18 +158,6 @@ for (const [label, viewport] of [
   })
 }
 
-test('390px: 방 패널에서 열면 패널이 지도와 겹치지 않고, 닫으면 돌아온다', async ({ page }) => {
-  await openMap(page, mapEvent(), 'normal', PHONE)
-  const mapButton = page.getByRole('button', { name: '지도', exact: true })
-  await expect(mapFrame(page)).toBeFocused()
-  await expect(mapButton).toBeHidden()
-  // trial은 다른 것에 가려져 누를 수 없으면 실패한다.
-  await page.getByRole('button', { name: '봐', exact: true }).click({ trial: true })
-
-  await page.keyboard.press('Escape')
-  await expect(mapButton).toBeFocused()
-})
-
 test('Esc를 누르고 있어도 지도만 닫고 입력줄의 글은 남는다', async ({ page }) => {
   await openMap(page)
   await input(page).fill('사과')
@@ -229,17 +172,6 @@ test('Esc를 누르고 있어도 지도만 닫고 입력줄의 글은 남는다'
   await page.keyboard.press('Escape')
   await expect(input(page)).toHaveValue('')
 })
-
-const roomInfo = (page: Page) => mapFrame(page).getByRole('region', { name: '방 정보' })
-
-/** 다른 것에 가려지거나 그림 밖으로 나가지 않고 다 보이는지. */
-async function expectShown(page: Page, tile: Locator) {
-  const [inner, outer] = [await rectOf(tile), await rectOf(picture(page))]
-  expect(inner.x).toBeGreaterThanOrEqual(outer.x - 1)
-  expect(inner.y).toBeGreaterThanOrEqual(outer.y - 1)
-  expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width + 1)
-  expect(inner.y + inner.height).toBeLessThanOrEqual(outer.y + outer.height + 1)
-}
 
 test('마우스로 끈 만큼 그림이 움직이고, 손을 떼도 방이 골라지지 않는다', async ({ page }) => {
   const { game } = await openMap(page)
@@ -382,9 +314,8 @@ test('390px 더 크게: 가장 긴 지역도 전체가 보인다', async ({ page
   ]
   const { game } = await openMap(page, mapEvent(), 'larger', PHONE)
   await mapFrame(page).getByRole('combobox').selectOption('마을 거리')
-  await expect.poll(() => game.frames.length).toBe(2)
   const street = streetMapEvent()
-  game.send({ ...street, region: { ...street.region, rooms: corners } })
+  await answerMap(game, { ...street, region: { ...street.region, rooms: corners } }, 2)
   await expect(mapFrame(page).getByRole('heading')).toHaveText('마을 거리')
   for (const { roomId } of corners) await expectShown(page, roomTile(page, roomId))
 })
@@ -406,9 +337,8 @@ for (const [label, viewport] of [
   test(`${label}: 선택 창에서 고른 지역에 지금 방이 없으면 전체가 보인다`, async ({ page }) => {
     const { game } = await openMap(page, mapEvent(), 'normal', viewport)
     await mapFrame(page).getByRole('combobox').selectOption('마을 거리')
-    await expect.poll(() => game.frames.length).toBe(2)
+    await answerMap(game, streetMapEvent(), 2)
     expect(game.frames[1]).toMatchObject({ type: 'map:view', regionId: 6 })
-    game.send(streetMapEvent())
 
     await expect(mapFrame(page).getByRole('heading')).toHaveText('마을 거리')
     for (const tile of await picture(page).locator('[data-room-id]').all()) {
@@ -417,16 +347,7 @@ for (const [label, viewport] of [
   })
 }
 
-const listToggle = (page: Page) => mapFrame(page).getByRole('button', { name: '목록' })
-const roomList = (page: Page) => mapFrame(page).getByRole('region', { name: /방 목록$/ })
-
 const bottomOf = ({ y, height }: Awaited<ReturnType<typeof rectOf>>) => y + height
-
-/** 목록이 화면의 몇 배로 길어지게 늘어놓은 방. */
-const manyRooms = () =>
-  Array.from({ length: 60 }, (_, index) =>
-    makeMapRoom({ roomId: 100 + index, name: `방 ${index}`, x: index, y: 0 }),
-  )
 
 test('마우스 없이 `지도` 명령으로 열고, 목록으로 바꾸고, 지역을 바꾸고, Esc로 닫으면 초점이 입력줄에 있다', async ({
   page,
@@ -435,8 +356,7 @@ test('마우스 없이 `지도` 명령으로 열고, 목록으로 바꾸고, 지
   await input(page).focus()
   await page.keyboard.insertText('지도')
   await page.keyboard.press('Enter')
-  await expect.poll(() => game.frames.length).toBe(1)
-  game.send(mapEvent())
+  await answerMap(game)
   await expect(mapFrame(page)).toBeFocused()
 
   const picker = mapFrame(page).getByRole('combobox')
@@ -454,9 +374,8 @@ test('마우스 없이 `지도` 명령으로 열고, 목록으로 바꾸고, 지
   await expect(picker).toBeFocused()
   // 고르는 키는 운영체제마다 달라(macOS는 창을 띄운다) 값만 바꾼다.
   await picker.selectOption('마을 거리')
-  await expect.poll(() => game.frames.length).toBe(2)
+  await answerMap(game, streetMapEvent(), 2)
   expect(game.frames[1]).toMatchObject({ type: 'map:view', regionId: 6 })
-  game.send(streetMapEvent())
   await expect(roomList(page).getByRole('listitem')).toHaveText([
     '골목길. 나갈 곳이 없다.',
     '막다른 길. 나갈 곳이 없다.',
@@ -502,8 +421,7 @@ for (const [label, viewport, size] of [
     // 목록인 채로 닫았다가 다시 연다.
     await page.keyboard.press('Escape')
     await page.getByRole('button', { name: '지도', exact: true }).click()
-    await expect.poll(() => game.frames.length).toBe(2)
-    game.send(mapEvent({ rooms }, 120))
+    await answerMap(game, mapEvent({ rooms }, 120), 2)
     await expectCentered('방 20')
   })
 
@@ -559,8 +477,7 @@ test('목록을 읽는 사이 지도를 다시 받아도 읽던 방이 제자리
 
   const street = streetMapEvent()
   await mapFrame(page).getByRole('combobox').selectOption('마을 거리')
-  await expect.poll(() => game.frames.length).toBe(2)
-  game.send({ ...street, region: { ...street.region, rooms } })
+  await answerMap(game, { ...street, region: { ...street.region, rooms } }, 2)
   await expect(mapFrame(page).getByRole('heading')).toHaveText('마을 거리')
   expect(await list.evaluate((it) => it.scrollTop)).toBe(0)
 })
@@ -588,64 +505,28 @@ test('목록을 보고 돌아오면 그림의 자리와 배율이 그대로고, 
   await expect(async () => expectShown(page, square)).toPass({ timeout: 3000 })
 })
 
-test.describe('손가락', () => {
-  test.use({ hasTouch: true })
+test('목록을 보는 동안에도 지도의 초점 테두리가 끊기지 않는다', async ({ page }) => {
+  const { game } = await openMap(page, mapEvent({ rooms: manyRooms() }, 130))
+  await listToggle(page).click()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Enter')
+  await answerMap(game, mapEvent({ rooms: manyRooms() }, 130), 2)
+  await expect(mapFrame(page)).toBeFocused()
 
-  test('한 손가락으로 끈 만큼 움직이고, 페이지는 움직이지 않고 방도 골라지지 않는다', async ({
-    page,
-  }) => {
-    await openMap(page, mapEvent(), 'normal', PHONE)
-    const square = roomTile(page, SQUARE)
-    const from = await centerOf(square)
-    const cdp = await page.context().newCDPSession(page)
-    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', moved?: number) =>
-      cdp.send('Input.dispatchTouchEvent', {
-        type,
-        touchPoints: moved === undefined ? [] : [{ x: from.x + moved, y: from.y + moved }],
-      })
-    await touch('touchStart', 0)
-    for (const moved of [20, 40, 60]) await touch('touchMove', moved)
-    await touch('touchEnd')
-
-    await expect.poll(async () => (await centerOf(square)).x).toBeGreaterThan(from.x + 40)
-    const to = await centerOf(square)
-    near(to.x, from.x + 60, 2)
-    near(to.y, from.y + 60, 2)
-    await expect(roomInfo(page)).toHaveCount(0)
-    expect(await page.evaluate(() => [scrollX, scrollY])).toEqual([0, 0])
-  })
-
-  test('두 손가락으로 키우면 그 사이가 제자리에 있고, 페이지는 커지지 않고 방도 골라지지 않는다', async ({
-    page,
-  }) => {
-    await openMap(page, mapEvent(), 'normal', PHONE)
-    const square = roomTile(page, SQUARE)
-    const [at, before] = [await centerOf(square), await rectOf(square)]
-    const cdp = await page.context().newCDPSession(page)
-    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', gap?: number) =>
-      cdp.send('Input.dispatchTouchEvent', {
-        type,
-        touchPoints:
-          gap === undefined
-            ? []
-            : [
-                { x: at.x - gap, y: at.y, id: 0 },
-                { x: at.x + gap, y: at.y, id: 1 },
-              ],
-      })
-    await touch('touchStart', 30)
-    for (const gap of [35, 40, 45]) await touch('touchMove', gap)
-    await touch('touchEnd')
-
-    await expect.poll(async () => (await rectOf(square)).width).toBeGreaterThan(before.width * 1.4)
-    const after = await rectOf(square)
-    near(after.width / before.width, 1.5, 0.05)
-    near(after.x + after.width / 2, at.x, 2)
-    near(after.y + after.height / 2, at.y, 2)
-    await expect(roomInfo(page)).toHaveCount(0)
-    expect(await page.evaluate(() => [scrollX, scrollY, visualViewport?.scale])).toEqual([0, 0, 1])
-
-    await square.tap()
-    await expect(roomInfo(page)).toBeVisible()
-  })
+  const { x, y, width, height } = await rectOf(mapFrame(page))
+  for (const left of [x, x + width - 1]) {
+    const shot = await page.screenshot({ clip: { x: left, y, width: 1, height } })
+    const colors = await page.evaluate(async (data) => {
+      const image = new Image()
+      image.src = `data:image/png;base64,${data}`
+      await image.decode()
+      const context = new OffscreenCanvas(image.width, image.height).getContext('2d')
+      context?.drawImage(image, 0, 0)
+      const pixels = context?.getImageData(0, 0, image.width, image.height).data ?? []
+      const seen = new Set<string>()
+      for (let at = 0; at < pixels.length; at += 4) seen.add(pixels.slice(at, at + 3).join())
+      return [...seen]
+    }, shot.toString('base64'))
+    expect(colors).toEqual(['242,211,94'])
+  }
 })

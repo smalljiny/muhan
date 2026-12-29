@@ -154,13 +154,16 @@ function useWheelZoom(viewRef: RefObject<HTMLElement | null>, move: Move) {
 }
 
 /**
- * 그림의 크기가 바뀌면(방 정보, 창, 화면의 방향) 보이던 것을 제자리에 두고, 모두 밀려났으면 하나는 보이게 되돌린다.
+ * 그림의 크기가 바뀌면(방 정보, 창, 화면의 방향) 보이던 것을 제자리에 두고, 모두 밀려났으면 하나는 보이게 되돌린다. 아직 옮기거나
+ * 방을 고르지 않았으면(untouched) 처음 자리를 다시 잡는다. 휴대폰에서 명령으로 열면 화면 키보드가 내려가며 그림이 커진다.
  * 방 정보처럼 React가 바꾼 크기는 그리기 전에 바로잡고, 나머지는 ResizeObserver로 안다.
  */
 function useSteadySize(
   viewRef: RefObject<HTMLElement | null>,
   setViewport: Dispatch<SetStateAction<Viewport>>,
+  picture: RegionMapPicture,
   places: readonly MapPoint[],
+  untouched: RefObject<boolean>,
 ): void {
   const lastSize = useRef<ScreenSize | null>(null)
   const steady = () => {
@@ -168,6 +171,7 @@ function useSteadySize(
     lastSize.current = after
     if (before === null) return
     if (before.width === after.width && before.height === after.height) return
+    if (untouched.current) return setViewport(initialViewport(picture, after))
     setViewport((it) => keepInSight(holdTopLeft(it, before, after), places, after))
   }
   // 어느 렌더가 크기를 바꿨는지 알 수 없어 커밋마다 본다.
@@ -206,9 +210,11 @@ export function useMapViewport(
   const viewRef = useRef<HTMLDivElement>(null)
   const [viewport, setViewport] = useState(START)
   const places = useMemo(() => placesOf(picture), [picture])
+  const untouched = useRef(true)
 
   const move = useCallback<Move>(
     (change) => {
+      untouched.current = false
       const { size } = screenOf(viewRef.current)
       setViewport((it) => keepInSight(change(it), places, size))
     },
@@ -217,13 +223,17 @@ export function useMapViewport(
   const drag = useDrag(viewRef, move)
   useWheelZoom(viewRef, move)
 
-  // 아래 셋은 차례가 있다. 크기를 맞춘 뒤에 처음 자리로 가거나 고른 방을 보인다. 모두 그리기 전이라 깜박이지 않는다.
-  useSteadySize(viewRef, setViewport, places)
+  const [x, y] = [focused?.x, focused?.y]
+  // 아래 넷은 차례가 있다. 크기를 맞춘 뒤에 처음 자리로 가거나 고른 방을 보인다. 모두 그리기 전이라 깜박이지 않는다.
+  useLayoutEffect(() => {
+    if (x !== undefined) untouched.current = false
+  }, [x])
+  useSteadySize(viewRef, setViewport, picture, places, untouched)
   // picture만 바뀐 때에는 보던 자리를 지켜야 하므로 entry만 본다.
   useLayoutEffect(() => {
+    untouched.current = true
     setViewport(initialViewport(picture, screenOf(viewRef.current).size))
   }, [entry])
-  const [x, y] = [focused?.x, focused?.y]
   useLayoutEffect(() => {
     if (x === undefined || y === undefined) return
     const { width, height } = screenOf(viewRef.current).size

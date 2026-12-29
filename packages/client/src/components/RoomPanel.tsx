@@ -15,9 +15,9 @@ import type { ReactNode } from 'react'
 
 import type { RoomState } from '../transport/roomState'
 import { ExitMap } from './ExitMap'
+import { MapButton, type MapButtonProps } from './MapButton'
 import { obscuredRoomLines } from './obscuredRoomText'
 import panel from './panel.module.css'
-import { isRepeatedClick, preventHeldEnter } from './pressOnce'
 import { NO_EXIT } from './roomFallbackText'
 import styles from './RoomPanel.module.css'
 
@@ -31,8 +31,8 @@ export interface RoomPanelProps {
   onAttack: (instanceId: string) => void
   /** 사물 행 `주워` — 그 행의 instanceId를 가공 없이 넘긴다. */
   onGetItem: (instanceId: string) => void
-  /** `지도` — 닫을 때 초점이 돌아올 누른 버튼을 넘긴다. */
-  onOpenMap: (button: HTMLButtonElement) => void
+  /** `지도` 버튼에 거는 값. */
+  mapButton: Omit<MapButtonProps, 'disabled'>
   /** 미연결 시 조작 차단 — 참이면 출구·공격·주워·지도 버튼을 모두 비활성화한다. */
   disabled?: boolean
 }
@@ -117,13 +117,13 @@ function Items({ items, onGetItem, disabled }: ItemsProps) {
   )
 }
 
-type HeadProps = Pick<RoomPanelProps, 'room' | 'onOpenMap' | 'disabled'>
+type HeadProps = Pick<RoomPanelProps, 'room' | 'mapButton' | 'disabled'>
 
 /**
  * 출구의 제목과 `지도` 버튼. 가려진 방에서는 제목 자리에 원문 문구를 둔다. 방이 바뀌거나 가려져도 버튼은 같은 요소라
  * 초점이 남는다.
  */
-function Head({ room, onOpenMap, disabled }: HeadProps) {
+function Head({ room, mapButton, disabled }: HeadProps) {
   return (
     <div className={styles.head}>
       {room.obscured === undefined ? (
@@ -137,17 +137,7 @@ function Head({ room, onOpenMap, disabled }: HeadProps) {
           ))}
         </div>
       )}
-      <button
-        type="button"
-        className={styles.map}
-        disabled={disabled}
-        onKeyDown={preventHeldEnter}
-        onClick={(event) => {
-          if (!isRepeatedClick(event)) onOpenMap(event.currentTarget)
-        }}
-      >
-        지도
-      </button>
+      <MapButton {...mapButton} disabled={disabled} className={styles.map} />
     </div>
   )
 }
@@ -173,7 +163,7 @@ export function RoomPanel({
   onMove,
   onAttack,
   onGetItem,
-  onOpenMap,
+  mapButton,
   disabled,
 }: RoomPanelProps) {
   // 가려진 방(obscured, 스펙 §3.5·D10) — 원문 문구 줄과 `지도`만 그리고 나머지는 건너뛴다.
@@ -185,7 +175,7 @@ export function RoomPanel({
   return (
     <section aria-label="방" className={styles.room} data-room-id={room.roomId}>
       <div className={panel.section}>
-        <Head room={room} onOpenMap={onOpenMap} disabled={disabled} />
+        <Head room={room} mapButton={mapButton} disabled={disabled} />
         {visible && <Exits room={room} onMove={onMove} disabled={disabled} />}
       </div>
       {visible && (

@@ -77,11 +77,20 @@ export const RATE_LIMITED = {
 /** 지도를 열지 않는 화면에 넘기는 값. */
 export const CLOSED_MAP: RegionMapView = {
   shown: null,
+  fullScreen: false,
   frameRef: { current: null },
+  buttonRef: { current: null },
   open: () => undefined,
   viewRegion: () => undefined,
   pickRegion: () => undefined,
   toggleList: () => undefined,
   close: () => undefined,
-  dismiss: () => undefined,
+}
+
+/** 누른 것을 보지 않는 테스트에서 `지도` 버튼에 거는 값. */
+export const IDLE_MAP_BUTTON = {
+  ref: undefined,
+  onOpen: () => undefined,
+  onFocus: () => undefined,
+  onBlur: () => undefined,
 }

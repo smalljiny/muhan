@@ -9,8 +9,15 @@ import { makeRoom, roomEvent } from './roomFixtures.testutil'
 
 export const REFUSED_TEXT = '그런 지역은 알지 못합니다.'
 
-export const map = () => screen.queryByRole('region', { name: '지역 지도' })
-export const openMap = () => screen.getByRole('region', { name: '지역 지도' })
+/** 넓은 화면에서는 region이고, 화면 전체를 덮는 좁은 화면에서는 dialog다. */
+export const map = () =>
+  screen.queryByRole('region', { name: '지역 지도' }) ??
+  screen.queryByRole('dialog', { name: '지역 지도' })
+export const openMap = () => {
+  const frame = map()
+  if (frame === null) throw new Error('지도가 열려 있지 않다')
+  return frame
+}
 export const mapButton = () => screen.getByRole('button', { name: '지도' })
 export const closeButton = () => within(openMap()).getByRole('button', { name: '닫기' })
 export const hereId = () => openMap().querySelector('[data-here]')?.getAttribute('data-room-id')

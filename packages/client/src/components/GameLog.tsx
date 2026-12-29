@@ -90,6 +90,8 @@ export interface GameLogProps {
   firstSteps?: FirstStepsState
   /** Tab으로 탭과 로그, 그 안의 버튼에 갈 수 있는지. 거짓이어도 새로 붙는 줄은 스크린 리더가 읽는다. */
   tabbable?: boolean
+  /** 화면 전체를 덮는 것에 가려져 누를 수도 읽을 수도 없는지. */
+  inert?: boolean
   /** 안 보는 사이에 나에게 이야기가 왔다. 한 번에 여럿이 와도 한 번 부른다. */
   onUnseenTell?: () => void
 }
@@ -187,6 +189,7 @@ export function GameLog({
   composing = false,
   firstSteps,
   tabbable = true,
+  inert = false,
   onUnseenTell,
 }: GameLogProps) {
   const [tab, setTab] = useState<LogTab>('all')
@@ -255,7 +258,7 @@ export function GameLog({
     [items, leftAt, selfCharacterId],
   )
   return (
-    <div className={styles.root}>
+    <div className={styles.root} inert={inert}>
       <div className={styles.bar} inert={!tabbable}>
         <LogTabs tab={tab} unseenTells={unseenTells} onSelect={setTab} />
         {newCount > 0 && (

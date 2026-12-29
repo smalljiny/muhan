@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
+import { IDLE_MAP_BUTTON } from '../test/mapFixtures.testutil'
 import { makeRoom } from '../test/roomFixtures.testutil'
 import { applyPresence, type PresenceEvent } from '../transport/presence'
 import { RoomPanel } from './RoomPanel'
@@ -18,7 +19,7 @@ describe('RoomPanel', () => {
         onMove={vi.fn()}
         onAttack={vi.fn()}
         onGetItem={vi.fn()}
-        onOpenMap={vi.fn()}
+        mapButton={IDLE_MAP_BUTTON}
       />,
     )
 
@@ -51,7 +52,7 @@ describe('RoomPanel', () => {
         onMove={vi.fn()}
         onAttack={vi.fn()}
         onGetItem={vi.fn()}
-        onOpenMap={vi.fn()}
+        mapButton={IDLE_MAP_BUTTON}
       />,
     )
   }
@@ -99,7 +100,7 @@ describe('RoomPanel', () => {
         onMove={vi.fn()}
         onAttack={vi.fn()}
         onGetItem={vi.fn()}
-        onOpenMap={vi.fn()}
+        mapButton={IDLE_MAP_BUTTON}
       />,
     )
 
@@ -127,7 +128,7 @@ describe('RoomPanel', () => {
           onMove={vi.fn()}
           onAttack={vi.fn()}
           onGetItem={vi.fn()}
-          onOpenMap={vi.fn()}
+          mapButton={IDLE_MAP_BUTTON}
         />,
       )
       const names = within(screen.getByLabelText('사람'))
@@ -146,7 +147,7 @@ describe('RoomPanel', () => {
         onMove={vi.fn()}
         onAttack={vi.fn()}
         onGetItem={vi.fn()}
-        onOpenMap={vi.fn()}
+        mapButton={IDLE_MAP_BUTTON}
       />,
     )
 
@@ -162,7 +163,7 @@ describe('RoomPanel', () => {
         onMove={vi.fn()}
         onAttack={vi.fn()}
         onGetItem={vi.fn()}
-        onOpenMap={vi.fn()}
+        mapButton={IDLE_MAP_BUTTON}
       />,
     )
 
@@ -180,7 +181,7 @@ describe('RoomPanel', () => {
         onMove={onMove}
         onAttack={vi.fn()}
         onGetItem={vi.fn()}
-        onOpenMap={vi.fn()}
+        mapButton={IDLE_MAP_BUTTON}
       />,
     )
 
@@ -200,7 +201,7 @@ describe('RoomPanel', () => {
         onMove={onMove}
         onAttack={vi.fn()}
         onGetItem={vi.fn()}
-        onOpenMap={vi.fn()}
+        mapButton={IDLE_MAP_BUTTON}
         disabled
       />,
     )
@@ -224,7 +225,7 @@ describe('RoomPanel', () => {
         onMove={vi.fn()}
         onAttack={vi.fn()}
         onGetItem={vi.fn()}
-        onOpenMap={vi.fn()}
+        mapButton={IDLE_MAP_BUTTON}
       />,
     )
 
@@ -240,7 +241,7 @@ describe('RoomPanel', () => {
         onMove={vi.fn()}
         onAttack={vi.fn()}
         onGetItem={vi.fn()}
-        onOpenMap={vi.fn()}
+        mapButton={IDLE_MAP_BUTTON}
       />,
     )
 
@@ -258,7 +259,7 @@ describe('RoomPanel', () => {
         onMove={vi.fn()}
         onAttack={vi.fn()}
         onGetItem={vi.fn()}
-        onOpenMap={vi.fn()}
+        mapButton={IDLE_MAP_BUTTON}
       />,
     )
 
@@ -280,7 +281,7 @@ describe('RoomPanel', () => {
         onMove={vi.fn()}
         onAttack={vi.fn()}
         onGetItem={vi.fn()}
-        onOpenMap={vi.fn()}
+        mapButton={IDLE_MAP_BUTTON}
       />,
     )
 
@@ -313,7 +314,7 @@ describe('RoomPanel', () => {
           onMove={onMove}
           onAttack={onAttack}
           onGetItem={onGetItem}
-          onOpenMap={vi.fn()}
+          mapButton={IDLE_MAP_BUTTON}
           disabled={disabled}
         />,
       )
@@ -439,7 +440,7 @@ describe('RoomPanel', () => {
           onMove={vi.fn()}
           onAttack={vi.fn()}
           onGetItem={vi.fn()}
-          onOpenMap={vi.fn()}
+          mapButton={IDLE_MAP_BUTTON}
         />,
       )
 
@@ -457,7 +458,7 @@ describe('RoomPanel', () => {
         onMove={vi.fn()}
         onAttack={vi.fn()}
         onGetItem={vi.fn()}
-        onOpenMap={onOpenMap}
+        mapButton={{ ...IDLE_MAP_BUTTON, onOpen: onOpenMap }}
         disabled={disabled}
       />
     )
@@ -473,7 +474,7 @@ describe('RoomPanel', () => {
 
       await userEvent.click(mapButton())
 
-      expect(onOpenMap.mock.calls).toEqual([[mapButton()]])
+      expect(onOpenMap).toHaveBeenCalledTimes(1)
     })
 
     it('방이 바뀌거나 가려져도 같은 버튼이라 초점이 남는다', () => {

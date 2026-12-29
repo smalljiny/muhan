@@ -1,6 +1,6 @@
 // 좁은 화면에서 아래에서 여는 두 패널(나, 방)의 열림과, 닫을 때 돌아갈 초점을 맡는다. 한 번에 하나만 연다.
 // 글쓰기 칸이 열려 있으면(blocked) 두 패널을 막고, 좁은 화면에서는 닫아 둔다.
-// 연 패널과 자리가 겹치는 것(cover)이 보이는 동안에는 패널을 감췄다가 되돌린다. 그때 패널의 버튼을 누르면 겹치는 것을 치우고 연다.
+// 화면 전체를 덮는 것(covered)이 열려 있으면 두 패널을 막지만, 연 패널은 그대로 둔다.
 import { useCallback, useLayoutEffect, useRef, useState, type FocusEvent } from 'react'
 
 import { focusContainer } from './useFocusKeeper'
@@ -20,14 +20,7 @@ export interface PanelSheet {
   readonly onClose: () => void
 }
 
-/** 좁은 화면에서 연 패널과 자리가 겹치는 것. */
-interface PanelCover {
-  readonly shown: boolean
-  /** 초점을 옮기지 않고 치운다. */
-  readonly dismiss: () => void
-}
-
-export function usePanelSheet(narrow: boolean, blocked: boolean, cover: PanelCover) {
+export function usePanelSheet(narrow: boolean, blocked: boolean, covered: boolean) {
   const [openPanel, setOpenPanel] = useState<PanelId | null>(null)
   const openers = useRef<Partial<Record<PanelId, HTMLButtonElement | null>>>({})
   // 좁은 화면에만 있는 조작에 초점이 있으면, 넓은 화면에서 그 일을 맡는 패널.
@@ -43,11 +36,11 @@ export function usePanelSheet(narrow: boolean, blocked: boolean, cover: PanelCov
     for (const panel of PANEL_IDS) {
       const element = document.getElementById(ELEMENT_ID[panel])
       if (narrow && element?.contains(document.activeElement)) openers.current[panel]?.focus()
-      if (!narrow && element !== null && counterpart === panel) focusContainer(element)
+      // 사라진 `지도`의 초점은 useMovedButtonFocus가 먼저 옮겼을 수 있다.
+      const lost = document.activeElement === document.body
+      if (!narrow && element !== null && counterpart === panel && lost) focusContainer(element)
     }
   }, [narrow])
-
-  const shownPanel = cover.shown ? null : openPanel
 
   /** 초점을 옮기지 않고 닫는다. */
   const dismiss = useCallback(() => setOpenPanel(null), [])
@@ -60,8 +53,8 @@ export function usePanelSheet(narrow: boolean, blocked: boolean, cover: PanelCov
   const sheet = (panel: PanelId): PanelSheet => ({
     id: ELEMENT_ID[panel],
     narrow,
-    open: shownPanel === panel,
-    inert: blocked,
+    open: openPanel === panel,
+    inert: blocked || covered,
     onClose: close,
   })
 
@@ -79,15 +72,14 @@ export function usePanelSheet(narrow: boolean, blocked: boolean, cover: PanelCov
     ref: (element: HTMLButtonElement | null) => {
       openers.current = { ...openers.current, [panel]: element }
     },
-    'aria-expanded': shownPanel === panel,
+    'aria-expanded': openPanel === panel,
     'aria-controls': ELEMENT_ID[panel],
     ...counterpartProps(panel),
     onClick: () => {
-      if (shownPanel === panel) return close()
-      if (cover.shown) cover.dismiss()
+      if (openPanel === panel) return close()
       setOpenPanel(panel)
     },
   })
 
-  return { shownPanel, dismiss, sheet, openerProps, counterpartProps }
+  return { openPanel, dismiss, sheet, openerProps, counterpartProps }
 }

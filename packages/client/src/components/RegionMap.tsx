@@ -1,5 +1,6 @@
 // 로그의 자리에 겹쳐 여는 지역 지도. 여닫음, 초점, 지도를 청하는 일은 useRegionMap이 맡는다.
-// 로그는 지도에 가려도 접근성 트리에 남아, 지도를 보는 동안 온 글을 스크린 리더가 읽는다.
+// - 넓은 화면: 로그는 지도에 가려도 접근성 트리에 남아, 지도를 보는 동안 온 글을 스크린 리더가 읽는다.
+// - 좁은 화면(fullScreen): 화면 전체를 덮는 모달이다. 뒤의 화면은 GameScreen과 App이 막아 누르거나 읽을 수 없다.
 import { memo, useId, useMemo, useState, type RefObject } from 'react'
 import type { MapRegionRef } from 'shared/protocol'
 
@@ -13,6 +14,8 @@ import { useMapViewport, type MapViewportControls } from './useMapViewport'
 import type { ShownRegionMap } from './useRegionMap'
 
 export interface RegionMapProps extends ShownRegionMap {
+  /** 화면 전체로 연 모달인지. */
+  fullScreen: boolean
   /** 열릴 때 초점을 받는 틀. */
   frameRef: RefObject<HTMLElement | null>
   onClose: () => void
@@ -153,6 +156,7 @@ export function RegionMap({
   regionId,
   homeSeq,
   listShown,
+  fullScreen,
   frameRef,
   onClose,
   onViewRegion,
@@ -167,6 +171,8 @@ export function RegionMap({
   return (
     <section
       ref={frameRef}
+      role={fullScreen ? 'dialog' : undefined}
+      aria-modal={fullScreen ? true : undefined}
       aria-label="지역 지도"
       aria-describedby={`${titleId} ${noticeId}`}
       className={styles.frame}

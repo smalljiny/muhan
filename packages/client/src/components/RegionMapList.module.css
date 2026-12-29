@@ -1,6 +1,8 @@
 .list {
   flex: 1;
   overflow-y: auto;
+  /* 끝까지 스크롤해도 휴대폰이 페이지를 새로 고치지 않는다. */
+  overscroll-behavior: contain;
 }
 
 /* 틀이 바깥선을 자르지 않게 안쪽에 그린다. */

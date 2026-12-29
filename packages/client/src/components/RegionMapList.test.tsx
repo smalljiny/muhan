@@ -27,6 +27,7 @@ function Harness({ map = mapEvent(), homeSeq = 0 }: Shown) {
       regionId={map.region.id}
       homeSeq={homeSeq}
       listShown={listShown}
+      fullScreen={false}
       frameRef={{ current: null }}
       onClose={vi.fn()}
       onViewRegion={vi.fn()}

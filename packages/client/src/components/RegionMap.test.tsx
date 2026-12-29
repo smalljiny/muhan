@@ -69,6 +69,7 @@ function renderMap(map = mapEvent()) {
     homeSeq: 0,
     frameRef: { current: null },
     listShown: false,
+    fullScreen: false,
     onClose,
     onViewRegion,
     onPickRegion,
@@ -126,6 +127,15 @@ describe('RegionMap', () => {
     expect(room(SQUARE)).toHaveTextContent('광장')
     expect(room(FOUNTAIN)).toHaveTextContent('분수대')
     expect([...picture.querySelectorAll('[data-here]')]).toEqual([room(SQUARE)])
+  })
+
+  it('화면 전체로 열면 모달이다', () => {
+    const { frame, update } = renderMap()
+    expect(frame).not.toHaveAttribute('aria-modal')
+    update({ fullScreen: true })
+    expect(frame).toHaveRole('dialog')
+    expect(frame).toHaveAttribute('aria-modal', 'true')
+    expect(frame).toHaveAccessibleName('지역 지도')
   })
 
   it('이름이 빈 방은 `이름 없는 곳`이고, 이름의 태그는 글자 그대로다', () => {
@@ -585,8 +595,18 @@ describe('RegionMap 크기가 바뀔 때', () => {
   // 글자 크기를 읽지 못하면 쓰는 값이다.
   const EM = 14
 
-  it('보이던 것은 왼쪽 위에서 같은 자리에 있다', () => {
+  it('아직 옮기지 않았으면 지금 있는 방이 다시 가운데 온다', () => {
+    // 휴대폰에서 명령으로 열면 화면 키보드가 내려가며 커진다.
     const { view } = renderMap()
+    resize({ width: 390, height: 700 })
+    const { x, y } = squareAt(view())
+    expect(x).toBeCloseTo(390 / EM / 2)
+    expect(y).toBeCloseTo(700 / EM / 2)
+  })
+
+  it('옮긴 뒤에는 보이던 것이 왼쪽 위에서 같은 자리에 있다', () => {
+    const { picture, view } = renderMap()
+    fireEvent.keyDown(picture, { key: 'ArrowLeft' })
     const before = squareAt(view())
     resize({ width: 700, height: 500 })
     const after = squareAt(view())

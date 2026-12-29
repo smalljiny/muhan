@@ -25,6 +25,7 @@ import {
 import { swallowHeldEscape } from './heldEscape'
 import { isComposingKey } from './pressOnce'
 import { focusContainer } from './useFocusKeeper'
+import { useNarrowViewport } from './useNarrowViewport'
 
 /** 지도를 청하고, 보냈으면 참을 돌려준다. */
 type SendRequest = () => boolean
@@ -64,6 +65,9 @@ interface RegionMapOptions {
   readonly refreshMap: (regionId: number) => boolean
 }
 
+/** 어디서 열었는지. 닫으면 `지도` 버튼은 그때 보이는 것으로, 명령은 입력줄로 초점이 돌아간다. */
+type MapOpener = 'button' | 'command'
+
 export interface ShownRegionMap {
   readonly map: RegionMap
   /** 선택 창에 보일 지역. 사람이 다른 지역을 청하고 기다리는 동안에는 그 지역이다. */
@@ -77,9 +81,13 @@ export interface ShownRegionMap {
 export interface RegionMapView {
   /** 닫혀 있으면 null이다. */
   readonly shown: ShownRegionMap | null
+  /** 열렸고 좁은 화면이라 화면 전체를 덮는지. 이때 뒤의 화면을 모두 막는다. */
+  readonly fullScreen: boolean
   readonly frameRef: RefObject<HTMLElement | null>
-  /** 지도를 청한다. opener는 닫을 때 초점이 돌아갈 요소이고, null이면 입력줄이다. */
-  readonly open: (send: SendRequest, opener: HTMLElement | null) => void
+  /** 지금 보이는 `지도` 버튼에 건다. */
+  readonly buttonRef: RefObject<HTMLButtonElement | null>
+  /** 지도를 청한다. */
+  readonly open: (send: SendRequest, opener: MapOpener) => void
   /** 연 채로 다른 지역을 바로 청한다. */
   readonly viewRegion: (regionId: number) => void
   /** 연 채로 선택 창에서 지역을 고른다. 잇달아 고르면 멈춘 뒤 마지막 것만 청한다. */
@@ -87,8 +95,6 @@ export interface RegionMapView {
   /** 그림과 목록을 바꾼다. 고른 보기는 지역을 바꾸거나 닫았다가 다시 열어도 남고, 페이지를 새로 열면 그림이다. */
   readonly toggleList: () => void
   readonly close: () => void
-  /** 초점을 옮기지 않고 닫는다. */
-  readonly dismiss: () => void
 }
 
 const commandInput = () => document.getElementById('command-input')
@@ -173,45 +179,46 @@ function useScheduledRequest(
   }, [view, options.mapState])
 }
 
-/** 지도가 덮은 자리나, 지도가 열려 감춘 패널에 있는지. */
-const isCovered = (element: Element | null, frame: HTMLElement): boolean =>
-  element !== null &&
-  (frame.parentElement?.contains(element) === true || element.closest('[hidden]') !== null)
-
 /** 기다리는 사이 다른 곳으로 옮기거나 글을 쓰기 시작한 사람의 초점은, 지도에 가려지지 않았으면 가져가지 않는다. */
 function mayTakeFocus(opener: HTMLElement | null, frame: HTMLElement): boolean {
   const { activeElement } = document
-  if (isCovered(activeElement, frame)) return true
+  if (frame.parentElement?.contains(activeElement) === true) return true
   if (activeElement instanceof HTMLInputElement && activeElement.value !== '') return false
-  return activeElement === document.body || activeElement === (opener ?? commandInput())
+  return activeElement === document.body || activeElement === opener
 }
 
 /** 사라졌거나 못 쓰게 된 요소는 초점을 받지 않으므로, 받지 않았으면 입력줄로 옮긴다. */
 function returnFocus(opener: HTMLElement | null): void {
   opener?.focus()
-  if (opener === null || document.activeElement !== opener) commandInput()?.focus()
+  if (document.activeElement !== opener) commandInput()?.focus()
 }
 
-/** 열리면 지도로, 닫히면 연 요소로 초점을 옮긴다. 저절로 닫혔으면 초점이 지도와 함께 사라졌을 때만 옮긴다. */
-function useMapFocus(isOpen: boolean) {
+/**
+ * 열리면 지도로, 닫히면 연 곳으로 초점을 옮긴다. 저절로 닫혔으면 초점이 지도와 함께 사라졌을 때만 옮긴다. 화면 전체로 열리거나
+ * 연 채로 좁아지면 지도 밖의 모든 것이 막히므로, 초점이 어디에 있었든 지도로 옮긴다.
+ */
+function useMapFocus(isOpen: boolean, fullScreen: boolean) {
   const frameRef = useRef<HTMLElement>(null)
-  const opener = useRef<HTMLElement | null>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const opener = useRef<MapOpener>('command')
   const closedByUser = useRef(false)
   const wasOpen = useRef(false)
 
   useLayoutEffect(() => {
-    if (isOpen === wasOpen.current) return
+    const frame = frameRef.current
+    const from = opener.current === 'button' ? buttonRef.current : commandInput()
+    const changed = isOpen !== wasOpen.current
     wasOpen.current = isOpen
     if (isOpen) {
       closedByUser.current = false
-      const frame = frameRef.current
-      if (frame !== null && mayTakeFocus(opener.current, frame)) focusContainer(frame)
-    } else if (closedByUser.current || document.activeElement === document.body) {
-      returnFocus(opener.current)
+      if (frame === null || frame.contains(document.activeElement)) return
+      if (fullScreen || (changed && mayTakeFocus(from, frame))) focusContainer(frame)
+    } else if (changed && (closedByUser.current || document.activeElement === document.body)) {
+      returnFocus(from)
     }
-  }, [isOpen])
+  }, [isOpen, fullScreen])
 
-  return { frameRef, opener, closedByUser }
+  return { frameRef, buttonRef, opener, closedByUser }
 }
 
 /** 열린 지도에서는 Esc를 가로채고, 답을 기다리는 동안에는 기다림만 그만두고 Esc가 하던 일을 그대로 하게 둔다. */
@@ -242,12 +249,13 @@ export function useRegionMap(options: RegionMapOptions): RegionMapView {
 
   const isOpen = view.kind === 'open'
   const isActive = view.kind !== 'closed'
-  const { frameRef, opener, closedByUser } = useMapFocus(isOpen)
+  const fullScreen = useNarrowViewport() && isOpen
+  const { frameRef, buttonRef, opener, closedByUser } = useMapFocus(isOpen, fullScreen)
   useScheduledRequest(view, setView, options)
 
   const ask = (regionId: number, delay: number) =>
     setView(asked(view, mapState, { regionId, send: () => viewMap(regionId) }, delay))
-  const open = (send: SendRequest, from: HTMLElement | null): void => {
+  const open = (send: SendRequest, from: MapOpener): void => {
     opener.current = from
     if (isOpen) return setView(asked(view, mapState, { regionId: undefined, send }, 0))
     if (send()) setView(OPENING)
@@ -266,12 +274,13 @@ export function useRegionMap(options: RegionMapOptions): RegionMapView {
       isOpen && map !== null
         ? { map, regionId: target?.regionId ?? map.region.id, homeSeq, listShown }
         : null,
+    fullScreen,
     frameRef,
+    buttonRef,
     open,
     viewRegion: (regionId) => ask(regionId, 0),
     pickRegion: (regionId) => ask(regionId, SETTLE_MS),
     toggleList: () => setListShown((it) => !it),
     close,
-    dismiss: () => setView(CLOSED),
   }
 }
