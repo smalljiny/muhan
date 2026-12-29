@@ -6,7 +6,7 @@
 
 E4-1a 런타임 뼈대(1Hz `WorldClock`·타이머 주입 확장 지점(seam)·graceful shutdown) 위에 무한 월드의 이동·방 서브시스템을 얹는다. 콘텐츠 출처는 `docs/notes/game-analysis-20260625/a4-movement-rooms.md`(A4)이며, 무한 월드가 **좌표 없는 방향성 그래프**, 이동이 **순차 게이트 검사 → 점유자 리스트 재배치**, 문이 별도 엔티티가 아니라 **출구 플래그 상태머신**, 방이 곧 **메시지 채널**이라는 오라클 분석을 충실히 이식한다. 구현 방식(원본 4중 이동 코드 복제·`load_rom` LRU 캐시·연결 리스트·`F_ISSET` 비트 배열)은 신규 스택으로 재설계한다.
 
-진영·인벤토리 게이트, 클라측 automap 렌더는 범위 밖이며 seam으로 남긴다. A4 §1 20단 게이트 순서는 콘텐츠로 보존한다. 거부 게이트는 모두 실 거부하고(침묵·전투·비행·경비·성별·무소지·레벨·정원·패거리·패거리 전용·결혼 포함), 등반(13)은 거부가 아니라 낙상 굴림·피해·사망을 일으키는 부수효과라 은신 유지(14)와 같이 게이트 배열 밖 `tryMove` 단계가 맡는다.
+진영·인벤토리 게이트는 범위 밖이며 seam으로 남긴다. 지도와 가 본 방의 기록은 [`region-map.md`](region-map.md)가 맡는다. A4 §1 20단 게이트 순서는 콘텐츠로 보존한다. 거부 게이트는 모두 실 거부하고(침묵·전투·비행·경비·성별·무소지·레벨·정원·패거리·패거리 전용·결혼 포함), 등반(13)은 거부가 아니라 낙상 굴림·피해·사망을 일으키는 부수효과라 은신 유지(14)와 같이 게이트 배열 밖 `tryMove` 단계가 맡는다.
 
 ## 구조 / 스키마
 
@@ -113,7 +113,7 @@ export function getDirectionHints(room: RoomNode): DirectionHints
 
 `stealth`는 은신 단계 결과(`not-hidden | kept | lost-roll | lost-ineligible`)다.
 
-**`relocateOccupant`** — 이동과 도망이 공유하는 재배치다. 게이트 검사는 호출부 책임이고 이 함수는 검사 없이 재배치만 한다. 순서: `broadcastLeave`(actor가 아직 출발 방 점유자, ctx `{ change: 'moved-out', mode, exit }`) → 출발 방 `occupants.delete` → `onRoomLeft`(delete 後여야 빈 방 deactivate가 성립) → 도착 방 `occupants.add` → `broadcastJoin`(actor가 이미 도착 방 점유자, ctx `{ change: 'moved-in', mode, exit }`) → `onRoomEntered`.
+**`relocateOccupant`** — 이동과 도망이 공유하는 재배치다. 게이트 검사는 호출부 책임이고 이 함수는 검사 없이 재배치만 한다. 순서: `broadcastLeave`(actor가 아직 출발 방 점유자, ctx `{ change: 'moved-out', mode, exit }`) → 출발 방 `occupants.delete` → `onRoomLeft`(delete 後여야 빈 방 deactivate가 성립) → 도착 방 `occupants.add` → `broadcastJoin`(actor가 이미 도착 방 점유자, ctx `{ change: 'moved-in', mode, exit }`) → `onRoomEntered`. 이 훅이 월드 훅 뒤에 가 본 방도 기록한다([`region-map.md`](region-map.md) §기록).
 
 **방 훅 격리** — `currentRoom`은 `relocateOccupant`가 돌아온 뒤에 호출자가 바꾸고 저장 표시한다. 두 훅은 방 활성화·리스폰·출구 재설정을 하므로 던질 수 있어, 라이브 월드 조립(`ws/liveWorldWiring.ts`)이 `isolateRoomHooks`(`ws/isolatedRoomHooks.ts`)로 한 번 감싼 훅을 `tryMoveDeps`에 넣는다. 훅이 던지면 훅 이름·방 번호·캐릭터 id를 오류 로그로 남기고 이동을 끝까지 마친다. 그래서 점유·`currentRoom`·저장 표시가 모두 도착 방을 가리킨다. `tryMoveDeps`를 쓰는 걷기·들어가기·도망(자동 도주 포함)·귀환·축지법(시전·아이템·대화)·초인의 돌에 모두 적용된다. 사망 부활은 사망 seam이 스스로 격리한다([`combat.md`](combat.md)).
 
@@ -461,7 +461,7 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 - **비밀·투명 출구 이름이 `moved-out` 방향으로 노출된다(as-shipped)** — `world:room`의 `exits`는 `XSECRT`·`XINVIS`·`XNOSEE` 출구를 숨기지만, `tryMove`는 `XSECRT`·`XINVIS` 출구도 통행시키고 그 출구로 나간 이동자의 `moved-out` 통지는 `direction`에 출구 이름(`ExitEdge.name`)을 그대로 싣는다. 원본 `command2.c` `move()`의 `"%M이 %s쪽으로 갔습니다."`도 같은 이름을 출력하므로 원본 동작을 유지한다. 가리는 것은 원본 변경이라 하지 않는다(#129에서 검토 후 as-shipped 유지로 확정).
 - **라이브 상태만 — write-back 없음** — 방 점유자·문 상태는 인메모리 라이브 상태다. 문 상태는 저장하지 않으며 재부팅 시 데이터 초기 상태(`ltime=0`·`interval=0`)로 복귀한다. 그래서 재설정 능력이 없는 닫힌 출구(방 15 '로손' 하나)는 한 번 열면 재부팅 전까지 열린 채다(오라클은 방 캐시 축출로 디스크에 남는다, divergence).
 - **던진 방 훅이 맡은 일은 빠질 수 있다** — 훅이 중간에 던지면 그 방의 활성화·리스폰·출구 재설정 가운데 뒤의 것을 하지 않는다. 나갈 때 던지면 빈 방이 활성으로 남을 수 있다. 되돌리거나 다시 부르지 않으며 다음 입·퇴장이 훅을 다시 부른다. 사망 부활도 같다.
-- **좌표 없음** — 서버가 기준으로 삼는 것은 그래프+방향 힌트뿐이다. automap 좌표 합성·렌더는 클라 파생(E11에서도 미구현 — 현재 방만 렌더한다).
+- **이동은 좌표를 쓰지 않는다** — 이동의 기준은 그래프와 출구 이름뿐이다. 지도에 그리는 방의 자리는 따로 만든 배치 파일 `map.json`에 있다([`region-map.md`](region-map.md)).
 - **방 표시 가시성 필터는 시야(실명·어둠·빛)와 `PHIDDN`·`PINVIS`(+`PDINVI` 예외)까지 관찰자 의존** — `PDMINV`는 구현하지 않는다(DM 투명 명령 트랙 #533). 위 §방 표시 가시성 필터를 따른다.
 - **dangling 1b와 은신 단계 순서(known-divergence)** — 원본은 dangling 출구를 은신 분기 뒤(`command2.c:499-503`)에서 실패시킨다. 포트는 출발 측 게이트 1b에서 거부하므로 굴림이 없고 은신이 유지된다.
 - **flag 52 latent bug 미재현** — A4 §8이 경고한 `F_ISSET(ext, 52)` 경계 밖 접근(비트 52는 4바이트 출구 flags 범위 밖 → ltime 침범)은 어떤 게이트·flee 로직도 읽지 않는다. 그 뒤의 `mrand(1,5) < 2` 굴림도 없다.

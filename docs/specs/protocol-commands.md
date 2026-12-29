@@ -178,6 +178,7 @@
 | `house:*` | [`private-house.md`](private-house.md) |
 | `item:trade` | [`item-trade.md`](item-trade.md) |
 | `mail:*` | [`mail.md`](mail.md) |
+| `map:view` | [`region-map.md`](region-map.md) |
 | `marriage:*` | [`marriage.md`](marriage.md) |
 | `memo:*`·`progress:statUpgrade` | [`growth-personal-commands.md`](growth-personal-commands.md) |
 | `talk:*` | [`monster-talk.md`](monster-talk.md) |

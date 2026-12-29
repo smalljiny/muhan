@@ -4,6 +4,7 @@
 
 새 번호를 맨 위에 더한다. `85 → 86`은 프로토콜 v85를 v86으로 올린 변경이다.
 
+- 90 → 91: #551 `world:room`과 봐 방 결과의 필수 키 `exitPlaces`, 지역 지도 명령 `map:view`와 이벤트 `map:result` 신설이다(`protocol/roomView.ts`·`protocol/mapEvents.ts`). strict 스키마의 새 키와 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(90) + 1이며 상세는 [`region-map.md`](region-map.md)가 소유한다.
 - 89 → 90: #547 캐릭터를 한 번에 만들고 지우는 명령 `session:createCharacter`·`session:deleteCharacter`와 이벤트 `session:nameRejected` 신설, 단계마다 묻던 이벤트 `session:prompt`와 명령 `session:reply` 삭제다(`protocol/sessionCommands.ts`·`protocol/systemEvents.ts`). 판별 union variant를 더하고 빼면 구버전과 서로 거부해 올렸고, 번호는 병합 직전 develop(89) + 1이며 상세는 [`account-character.md`](account-character.md)가 소유한다.
 - 88 → 89: #37 패거리 선전포고의 명령 `family:war`, `chat:notice` kind `warDeclared`·`warCancelled`·`warAccepted`·`warLost`, `info:result` 누구의 선택 키 `war` 신설이다(`protocol/familyCommands.ts`·`protocol/chatEvents.ts`·`protocol/infoEvents.ts`). 판별 union variant와 strict 스키마의 새 키를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(88) + 1이며 상세는 [`family-guild.md`](family-guild.md)가 소유한다.
 - 87 → 88: #361 게시글 삭제 이벤트 `board:deleted`에서 필수 키 `restored`를 뺐다(`protocol/boardEvents.ts`). 구버전은 키가 없어서, 새 버전은 모르는 키라서 서로의 프레임을 거부하므로 올렸고, 번호는 병합 직전 develop(87) + 1이며 상세는 [`bulletin-boards.md`](bulletin-boards.md)가 소유한다.

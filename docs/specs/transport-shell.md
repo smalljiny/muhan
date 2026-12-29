@@ -28,6 +28,7 @@
 - `src/commandLine/composeDraft.ts` — 글쓰기 칸의 글을 와이어의 줄로 나누고, 보낼 수 없는 까닭과 끝내는 줄을 가리는 순수 함수(§글쓰기 칸).
 - `src/commandLine/composer.ts`·`composerMail.ts`·`composerBoard.ts`·`useComposer.ts` — 글쓰기와 대화의 순수 상태기계와 훅([`mail.md`](mail.md) §composer 계약).
 - `src/components/GameScreen.tsx` — 진입한 뒤의 화면. 왼쪽 `SelfPanel`(스탯·소지품·착용 장비), 가운데 `GameLog`와 `InputArea`, 오른쪽 방 칸(`RoomPanel`)의 세 칸이다. `SelfPanel`은 방 유무와 무관하게 렌더한다(진입 스냅샷은 방과 별개로 온다). 전송 `status`가 `ready`가 아니면 조작에 `disabled`를 넘긴다. 폭이 1080px 이하이면(`useNarrowViewport.ts`) 한 단이 되어 `VitalsSummary`·`ExitRow`·`PanelButtons`를 더 그리고, 양옆 패널은 `usePanelSheet.ts`와 `SidePanel.tsx`가 아래에서 하나씩 연다. 폭이 바뀌어도 로그와 입력 영역은 다시 마운트되지 않는다. 품목 표에서 고른 상품과 설정 표가 채울 말은 로그와 입력 영역이 함께 쓰므로 여기서 든다(§로그 안의 표). 배치의 기준은 [`DESIGN.md`](../../DESIGN.md)의 "화면별 배치와 모바일"이다.
+- `src/components/RegionMap.tsx`·`useRegionMap.ts`·`src/transport/mapState.ts` — 로그의 자리나 화면 전체에 겹쳐 여는 지역 지도와 그 상태. `map:result`는 로그에 적지 않는다. `지도` 버튼(`MapButton.tsx`)은 넓은 화면의 방 패널과 좁은 화면의 출구 줄 끝에 있다. 기준은 [`region-map.md`](region-map.md)다.
 - `src/components/InputArea.tsx` — 로그 아래의 입력 영역. 연 주문 서랍(`SpellDrawer`), 추천 버튼(`SuggestionBar`), 명령 입력란(`CommandInput`), 접어 둔 `추가 입력`(`<details>`) 순서다. 서랍의 여닫음을 들고 있고 저장하지 않는다. 입력줄의 글을 들고 있어 추천을 정하고 채운다. `App`이 준 줄임말 표로 그 글이 방 말하기로 나가는지도 가려 `CommandInput`에 `saying`으로 넘긴다. 편지나 게시글을 쓰는 동안에는 `CommandInput` 자리에 `ComposeBox`가 온다. `추가 입력`에는 `ChannelFilter`, `TextSizePicker`, `TellSoundCheckbox`가 있다. 좁은 화면에서는 서랍과 추천 버튼 사이에 출구 줄, 맨 아래에 패널을 여는 버튼과 `설정`, `로그아웃` 버튼이 더 온다.
 - `src/components/ComposeBox.tsx` — 편지와 게시글을 쓰는 여러 줄 칸(§글쓰기 칸). 쓰는 글을 들고 있다.
 - `src/components/Header.tsx` — 로고(`<h1>`, 대체 문구 `무한대전`), 지금 있는 방의 이름, `ConnectionStatus`, `설정` 버튼, `로그아웃` 버튼. 방이 없거나 가려졌으면 이름을 보이지 않는다. 좁은 화면에서는 방 이름과 `설정` 버튼을 뺀다.
@@ -101,6 +102,9 @@
 - `e2e/chatLine.spec.ts` — 390px 폭에서 넓은 공백으로 줄이 바뀐 말 줄(말, 이야기, 외침의 되울림, 그룹말, 패거리말, 사랑말)과 내 명령 줄의 둘째 줄이 첫 줄보다 `2em` 안쪽에서 시작하는지, 여러 줄 문장은 모든 줄이 같은 자리에서 시작하는지, 공백 없는 긴 대화가 가로로 넘치지 않는지 본다. 가짜 서버를 쓴다.
 - `e2e/suggestionBar.spec.ts` — 390px 폭에서 다섯 글자 이름의 `<이름>에게 이야기` 버튼이 스크롤하지 않아도 다 보이는지, 밀어 둔 줄이 처음으로 돌아가 손가락 밑에 온 대상에게 주문이 바로 걸리지 않는지 본다. 방에 다른 사람이 있어야 하므로 가짜 서버를 쓴다.
 - `e2e/overflowFade.spec.ts` — 390px 폭에서 추천 줄과 출구 줄의 넘친 쪽에만 마스크가 있고 끝까지 밀면 사라지는지, 줄의 자리와 높이가 넘치기 전과 같은지, Tab으로 옮겨 간 버튼이 흐린 자리 밖에 있는지, 처음 자리에서 `도망`이 흐려지지 않는지, 끊긴 동안 줄이 받은 초점의 테두리가 잘리지 않는지, 글자 크기만 바꿔도 출구 줄의 흐림을 다시 정하는지 본다. 가짜 서버를 쓴다.
+- `e2e/exitMap.spec.ts`·`e2e/regionMap.spec.ts`·`e2e/regionMapPhone.spec.ts` — 인접 지도와 지역 지도의 배치와 조작을 넓은 화면과 휴대폰에서 본다. 가짜 서버를 쓴다([`region-map.md`](region-map.md)).
+- `e2e/exploration.spec.ts` — 실제 서버에서 걷고 다시 접속해 지도를 열고, 받은 모든 프레임에 안 가 본 곳이 실리지 않았는지 본다. compose 스택이 필요하다.
+- `e2e/clientBundle.spec.ts` — 클라이언트 묶음에 월드 데이터가 들어가지 않는지 본다.
 - `e2e/textSize.spec.ts` — 글자를 키운 화면에서 글자가 칸 밖으로 나가거나 겹치지 않고 화면이 가로로 넘치지 않는지 본다. `크게`와 폭 360px, 320×450, 390×450에서는 머리글과 로그만 본다. 가짜 서버를 쓴다.
 - `e2e/tightScreens.spec.ts` — 좁고 낮은 화면을 본다. 오류 배너는 폭 320px, 360px, 390px의 모든 글자 크기에서 안내와 문구가 폭을 함께 쓰는지, 낮은 화면에서 `닫기`에 초점을 두고 아래 화살표로 끝까지 읽은 뒤 Enter로 닫히는지 본다. 글쓰기 칸은 320×450, 360×450, 390×450의 모든 글자 크기에서 쓰고 있는 줄이 가리지 않는지(까닭이 떴을 때, 키보드가 나중에 올라올 때 포함), 까닭이 제목 자리에 뜨고 버튼이 움직이지 않는지 본다. 가짜 서버를 쓴다.
 - `e2e/brokenText.ts` — 글자가 칸 밖으로 나가거나 겹치거나 칸이 가로로 넘친 곳을 찾는 검사. `textSize.spec.ts`와 `tightScreens.spec.ts`가 함께 쓴다.
@@ -114,7 +118,7 @@
 - `e2e/fakeGameServer.ts` — compose 스택 없이 도는 스펙들이 함께 쓰는 가짜 게임 서버. `serveGame(page, events, keep)`이 `page.routeWebSocket`으로 게임 소켓에 붙어 `system:hello`와 받은 이벤트를 차례로 보낸다. 클라이언트가 보낸 프레임 가운데 `keep`이 고른 것을 모으고, 이벤트를 더 보내는 `send`를 돌려준다. `GET /auth/session`에는 로그인한 것으로 답한다.
 - `e2e/sessionGate.spec.ts` — 로그인 화면, 로그아웃, 다시 로그인했을 때 앞 사람의 로그가 없는지와 좁은 화면의 배치를 개발용 로그인으로 본다. 가짜 서버를 쓴다.
 - `e2e/googleLogin.spec.ts` — 구글 로그인 화면과 SDK를 불러오지 못한 때를 본다. 실제 구글에는 접속하지 않는다.
-- `e2e/stackReset.ts` — `attack.spec.ts`와 `suggestions.spec.ts`가 `beforeAll`에서 부르는 출발 상태 초기화. compose 스택을 재생성하고 서버가 응답할 때까지 기다린다(§G4).
+- `e2e/stackReset.ts` — `attack.spec.ts`, `suggestions.spec.ts`, `exploration.spec.ts`, `family.spec.ts`, `itemUse.spec.ts`가 `beforeAll`에서 부르는 출발 상태 초기화. compose 스택을 재생성하고 서버가 응답할 때까지 기다린다(§G4).
 
 ### 서버 dev 연결 (`packages/server/src/auth`, `config/env.ts`, `app.ts`, `index.ts`)
 

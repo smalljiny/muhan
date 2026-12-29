@@ -16,14 +16,16 @@ CP1("걸어볼 수 있는 무한")이 요구하는 "방 설명을 읽고 이동�
 
 | 파일 | 계층 | 역할 |
 |---|---|---|
-| `shared/src/protocol/worldEvents.ts` | shared | `world:room` variant 7필드 계약 |
+| `shared/src/protocol/worldEvents.ts` | shared | `world:room` variant 계약 |
 | `shared/src/protocol/version.ts` | shared | `PROTOCOL_VERSION` — 이 계층이 3 → 4 bump를 담당했다(현재값은 [`transport-protocol.md`](transport-protocol.md)가 단일 출처) |
 | `server/src/world/roomView.ts` | server | `projectRoomView`(관찰자 기준 가시성 필터 + 이름 해석 순수 함수)와 방 단위 전송용 `createRoomViewProjector` |
+| `server/src/world/roomSight.ts`·`roomSightJudge.ts` | server | 시야 판정의 순수 함수와, 방 하나의 시야를 관찰자별로 판정하는 `createRoomSightJudge`(아래 §광원·실명 게이트) |
+| `server/src/world/exitVisibility.ts` | server | 감추는 출구의 판정 `isExitHidden` |
 | `server/src/world/door.ts` · `hexFlags.ts` | server | 표시 필터용 비트 상수(`XSECRT`/`XINVIS`, `OINVIS`/`MHIDDN`/`MINVIS`) |
 | `server/src/ws/liveWorldWiring.ts` | server | `resolveCharacterName` 단일 인스턴스 파생 |
 | `server/src/ws/liveWorldBinding.ts` | server | `buildRoomSummary` → 변환 위임 |
 | `client/src/transport/wsClient.ts` | client | `room` 스냅샷 서브상태 · `characterId` 보관 · 송신 메서드 `move()`·`attack(instanceId)`·`getItem(instanceId)`(모두 송신 호출까지 간 경우에만 `true`를 돌려준다 — [`transport-shell.md`](transport-shell.md)) |
-| `client/src/components/RoomPanel.tsx` | client | 방 패널 렌더 — 출구 버튼(4열 3행 격자와 그 밖의 출구, `ExitGrid.tsx`·`exitLayout.ts`), 사물 행 `주워`·몬스터 행 `공격` 버튼(사람 행에는 버튼이 없다), e2e 선택자용 `data-room-id`·`data-instance-id`. 방 이름은 머리글과 로그의 방 띠가, 설명은 방 띠가 보인다 |
+| `client/src/components/RoomPanel.tsx` | client | 방 패널 렌더 — 인접 지도로 보이는 출구 버튼(`ExitMap.tsx`·`exitLayout.ts`)과 `지도` 버튼([`region-map.md`](region-map.md)), 사물 행 `주워`·몬스터 행 `공격` 버튼(사람 행에는 버튼이 없다), e2e 선택자용 `data-room-id`·`data-instance-id`. 방 이름은 머리글과 로그의 방 띠가, 설명은 방 띠가 보인다 |
 | `client/src/components/RoomBand.tsx`·`gameLogRows.ts` | client | 로그의 방 띠 렌더와 띠를 그릴지의 판정(아래 [로그의 방 띠](#로그의-방-띠)) |
 
 기준 분담 — 와이어 계약은 [`protocol-events.md`](protocol-events.md), 가시성 필터 규칙은 [`movement-rooms.md`](movement-rooms.md) §방 표시 가시성 필터, 서버 연결은 [`live-world-foundation.md`](live-world-foundation.md), 클라 스냅샷 층 경계는 [`session-entry.md`](session-entry.md). 이 문서는 E11이 세 계층을 어떻게 잇는지를 담당한다.
@@ -34,6 +36,7 @@ CP1("걸어볼 수 있는 무한")이 요구하는 "방 설명을 읽고 이동�
 |---|---|---|
 | `roomId` | `int ≥ 0` | |
 | `exits` | `string[]` | 출구 **이름**(인덱스 아님). 가시 출구만 |
+| `exitPlaces` | `(string \| null)[]` | 출구마다 가는 곳의 이름. `exits`와 길이와 순서가 같다. 관찰자가 아는 방이면 이름(빈 문자열 유효), 모르면 `null`이다([`region-map.md`](region-map.md) §가림 규칙) |
 | `name` | `string` | 빈 문자열 유효(97방) — 클라 fallback |
 | `longDesc` | `string` | 빈 문자열 유효(433방, 18.5%) — 클라 fallback |
 | `occupants` | `{ characterId, name }[]` | **본인 포함** — 제외는 클라 책임 |
@@ -71,13 +74,13 @@ WsClientSnapshot
 
 `world:room` 이벤트의 플레이어 조작 경로는 진입(`sessionFsm.enterCommand`)과 이동(`handlers/move.ts`)이다. 여기에 방 상태를 바꾸는 성공 경로(몬스터 사망 갱신, 줍기 성공(금화·일반 아이템·`모두`) — `handlers/get.ts`·`getAll.ts`, 버리기·`냥` 버리기·`모두` 버리기 — `handlers/drop.ts`·`dropGold.ts`·`dropAll.ts`, #224)가 같은 스프레드로 방 뷰를 다시 보낸다. 모든 경로가 `{ type: 'world:room', ...projectRoomView(room, deps, observerId) }` 스프레드만 쓰고 필드를 손으로 열거하지 않는다 — 열거하면 경로들의 페이로드가 조용히 분기한다. 방 뷰는 관찰자별로 달라지므로 관찰자를 필수 인자로 받는다(선택 인자로 두면 새 호출처가 필터를 빠뜨려 누출한다). 통합 테스트가 같은 방에 대해 진입·이동 두 경로 산출이 동일함을 실물 점유자·아이템·몬스터로 단정한다.
 
-투영기 입력은 `RoomViewSources` 묶음(`resolveCharacterName`·`resolveActorFlags`·`resolveSightTraits`·`currentHour`)이다. `createLiveWorldWiring`이 `ws/roomViewSources.ts`의 `createRoomViewSources`로 **1회 생성**해 모든 방 뷰 생산자 deps에 같은 참조로 펼쳐 넣는다(파일이 선언한 단일 공유 불변식). 생산자 deps 타입은 이 묶음을 확장한다. 관찰자 2b 전송 헬퍼는 은행·문·상인·상점 deps까지 바꾸지 않도록 `ObserverBroadcastDeps`를 넓히지 않고 `ObserverRoomViewDeps = ObserverBroadcastDeps & RoomViewSources`를 따로 둔다. 봐(info) deps의 `currentHour`는 이동 deps의 게임 시각을 받지만 같은 `bundle.currentHour` 참조다. 레지스트리를 통째로 넘기지 않아 바인딩이 레지스트리 전체 인터페이스에 의존하지 않는다.
+투영기 입력은 `RoomViewSources` 묶음(`resolveCharacterName`·`resolveActorFlags`·`resolveSightTraits`·`currentHour`·`resolveKnownRoom`)이다. `resolveKnownRoom`은 관찰자가 아는 방만 돌려주고 `exitPlaces`를 만드는 데 쓴다. `createLiveWorldWiring`이 `ws/roomViewSources.ts`의 `createRoomViewSources`로 **1회 생성**해 모든 방 뷰 생산자 deps에 같은 참조로 펼쳐 넣는다(파일이 선언한 단일 공유 불변식). 생산자 deps 타입은 이 묶음을 확장한다. 관찰자 2b 전송 헬퍼는 은행·문·상인·상점 deps까지 바꾸지 않도록 `ObserverBroadcastDeps`를 넓히지 않고 `ObserverRoomViewDeps = ObserverBroadcastDeps & RoomViewSources`를 따로 둔다. 봐(info) deps의 `currentHour`는 이동 deps의 게임 시각을 받지만 같은 `bundle.currentHour` 참조다. 레지스트리를 통째로 넘기지 않아 바인딩이 레지스트리 전체 인터페이스에 의존하지 않는다.
 
 **점유자 은신·투명 필터** — `projectRoomView`는 관찰자 본인이 아닌 점유자 중 `isHiddenFrom`(`world/occupantVisibility.ts`)인 사람을 점유자 목록에서 뺀다(그 점유자의 이름은 해석하지 않는다). `isHiddenFrom`은 점유자가 은신(PHIDDN)이거나, 점유자가 투명(PINVIS)이고 관찰자가 은둔감지(PDINVI)를 갖지 않을 때 참이다(오라클 room.c:637). 은신·투명한 본인의 목록에는 본인이 남는다. `resolveActorFlags`(라이브 레지스트리 문서의 `composeCharacterFlags` 합성 P-flag)를 조립에서 1회 만들어 모든 방 뷰 생산자가 같은 참조로 공유하며, 만료된 은신·투명은 비트를 내지 않는다. 같은 판정이 `isInvisibleTo`(투명만)와 나뉘어 있는 이유는 플레이어 지목과 관찰자 이벤트가 은신을 거르지 않기 때문이다(아래 표).
 
 **감지 관찰자의 표시 범위** — 관찰자가 은둔감지(PDINVI)를 갖고 있으면 `world:room`이 MINVIS 몬스터·OINVIS 아이템·XINVIS 출구도 싣는다(room.c:570·672, object.c:190). 투영기는 관찰자의 감지 유무별로 출구·아이템·몬스터 투영을 최대 두 벌 캐시해 같은 감지 상태의 관찰자끼리 공유한다.
 
-**수신자별 빌더** — 방 단위 전송(`SendToRoom`, `ws/roomBroadcast.ts`)은 이벤트 대신 `RecipientEventBuilder`(`(recipientId) => ServerEvent`)를 받을 수 있다. 몬스터 사망·방 갱신처럼 방 점유자 전원에게 `world:room`을 보내는 경로가 이 빌더로 수신자마다 다른 뷰를 만든다. 빌더는 전송마다 `createRoomViewProjector(room, sources)`를 1회 만들고 관찰자마다 부른다. 투영기는 출구·아이템·몬스터 투영, 캐릭터별 합성 flags, 점유자별 이름을 캐시해 관찰자끼리 재사용하므로, 관찰자마다 점유자 전원의 플래그를 다시 합성하는 O(N²) 판정이 캐릭터당 1회로 준다. 관찰자 flags는 실명 판정에 쓰므로 관찰자마다 늘 읽는다. 투영기는 한 전송 안에서만 쓰고 보관하지 않는다. 반환 뷰의 출구·아이템·몬스터 배열은 관찰자끼리 공유하므로 변형하지 않는다.
+**수신자별 빌더** — 방 단위 전송(`SendToRoom`, `ws/roomBroadcast.ts`)은 이벤트 대신 `RecipientEventBuilder`(`(recipientId) => ServerEvent`)를 받을 수 있다. 몬스터 사망·방 갱신처럼 방 점유자 전원에게 `world:room`을 보내는 경로가 이 빌더로 수신자마다 다른 뷰를 만든다. 빌더는 전송마다 `createRoomViewProjector(room, sources)`를 1회 만들고 관찰자마다 부른다. 투영기는 출구·아이템·몬스터 투영, 캐릭터별 합성 flags, 점유자별 이름을 캐시해 관찰자끼리 재사용하므로, 관찰자마다 점유자 전원의 플래그를 다시 합성하는 O(N²) 판정이 캐릭터당 1회로 준다. 관찰자 flags는 실명 판정에 쓰므로 관찰자마다 늘 읽는다. 투영기는 한 전송 안에서만 쓰고 보관하지 않는다. 반환 뷰의 출구·아이템·몬스터 배열은 관찰자끼리 공유하므로 변형하지 않는다. `exitPlaces`는 가 본 방이 저마다 달라 관찰자마다 만든다.
 
 **presence와의 짝** — 점유자 목록은 `world:room` 스냅샷과 `world:presence` 델타가 함께 채우므로, 델타도 같은 은신·투명 규칙을 수신자별로 따른다. 수신자에게 `isHiddenFrom`인 주체의 `moved-in`·`entered`·`exited`는 그 수신자에게 보내지 않는다. 같은 방에서 은신이나 투명이 켜지면 `concealed`, 풀리면 `revealed`를 보내 관찰자 목록에서 빼고 넣는다(둘 다 `announce: false`, 주체 본인에게는 보내지 않는다). 은둔법 적용·투명 해제의 전이는 투명을 못 보던 관찰자에게만 간다. 은신 주체의 `moved-out`은 원본대로 보내고 투명 주체의 `moved-out`은 수신자에게 투명일 때 보내지 않는다. 순수 만료는 전이 델타가 없어, 만료된 은신·투명 점유자는 다음 `world:room`부터 목록에 돌아온다. 수신자별 판정표는 [`protocol-events.md`](protocol-events.md)와 [`movement-rooms.md`](movement-rooms.md)를 따른다.
 
@@ -139,7 +142,7 @@ WsClientSnapshot
 
 ### 광원·실명 게이트 (#129)
 
-원본 `display_rom`(`room.c:520-547`)처럼 투영기(`createRoomViewProjector`)가 관찰자마다 시야를 판정한다. 판정은 `world/roomSight.ts`의 순수 함수(`isRoomDark`·`hasLight`·`judgeSight`)이고, 입력은 `RoomViewSources`(이름·flags·시야 특성 리졸버와 게임 시각, `ws/roomViewSources.ts`가 1회 조립)다. 모든 방 뷰 생산자(진입·이동·도망·귀환·봐·몬스터 사망·줍기·버리기·방 변화 통지 등)가 같은 투영기를 쓰므로 같은 판정을 받는다.
+원본 `display_rom`(`room.c:520-547`)처럼 투영기(`createRoomViewProjector`)가 관찰자마다 시야를 판정한다. 판정은 `world/roomSight.ts`의 순수 함수(`isRoomDark`·`hasLight`·`judgeSight`)이고, `world/roomSightJudge.ts`의 `createRoomSightJudge`가 라이브 방과 리졸버를 여기에 잇는다. 투영기, 가 본 방의 기록기, `map:view` 핸들러가 이 판정기를 함께 쓴다([`region-map.md`](region-map.md)). 입력은 `RoomViewSources`(이름·flags·시야 특성 리졸버와 게임 시각, `ws/roomViewSources.ts`가 1회 조립)다. 모든 방 뷰 생산자(진입·이동·도망·귀환·봐·몬스터 사망·줍기·버리기·방 변화 통지 등)가 같은 투영기를 쓰므로 같은 판정을 받는다.
 
 판정 순서(첫 일치에서 멈춘다):
 
@@ -154,7 +157,7 @@ WsClientSnapshot
 
 관찰자의 시야 특성은 실명이 아니고 방이 어두울 때만 구하고, 점유자 빛 계산은 1~4에서 정해지지 않을 때만 한다. 방 어둠·게임 시각·점유자 빛·캐릭터별 P-flag와 시야 특성은 투영기당 1회 계산한다. 시야 특성 리졸버(`resolveSightTraits(characterId, flags)`)는 P-flag를 직접 합성하지 않고 투영기가 기억해 둔 값을 넘겨받아 `PLIGHT`를 판정한다. 그래서 한 전송 안에서 캐릭터 한 명의 P-flag는 어두운 방에서도 한 번만 합성된다. 전송을 넘겨 기억하지는 않는다(만료된 은신·투명이 남기 때문이다).
 
-`clear`가 아니면 투영기는 점유자의 은신·투명 판정과 이름 해석을 하지 않고(`dark`면 5의 빛 판정에만 점유자 P-flag를 읽는다) **가려진 뷰** `{ roomId, name: '', longDesc: '', exits: [], occupants: [], items: [], creatures: [], obscured }`를 돌려준다. `roomId`는 남긴다 — 클라이언트의 presence 방 일치 판정과 로그의 방 띠 판정이 쓰고, 이동한 본인은 이미 아는 값이다. 내용이 빈다는 불변식은 생성 함수 `obscuredView` 하나가 만들고 property 테스트(`roomView.property.test.ts`)가 고정한다. 클라이언트는 원문 문구만 그린다 — blind면 "당신은 눈이 멀어 아무것도 볼 수 없습니다."와 "너무 어두워서 볼 수가 없습니다." 두 줄, dark면 둘째 줄(`room.c:542,544`). 방 패널·봐 로그·`world:room` 로그 줄이 `obscuredRoomText.ts` 하나를 쓰고, 입퇴장 줄은 방이 가려져도 로그에 보인다.
+`clear`가 아니면 투영기는 점유자의 은신·투명 판정과 이름 해석을 하지 않고(`dark`면 5의 빛 판정에만 점유자 P-flag를 읽는다) **가려진 뷰** `{ roomId, name: '', longDesc: '', exits: [], exitPlaces: [], occupants: [], items: [], creatures: [], obscured }`를 돌려준다. `roomId`는 남긴다 — 클라이언트의 presence 방 일치 판정과 로그의 방 띠 판정이 쓰고, 이동한 본인은 이미 아는 값이다. 내용이 빈다는 불변식은 생성 함수 `obscuredView` 하나가 만들고 property 테스트(`roomView.property.test.ts`)가 고정한다. 클라이언트는 원문 문구만 그린다 — blind면 "당신은 눈이 멀어 아무것도 볼 수 없습니다."와 "너무 어두워서 볼 수가 없습니다." 두 줄, dark면 둘째 줄(`room.c:542,544`). 방 패널·봐 로그·`world:room` 로그 줄이 `obscuredRoomText.ts` 하나를 쓰고, 입퇴장 줄은 방이 가려져도 로그에 보인다.
 
 - **재전송 없음** — 시야가 바뀌어도(횃불을 쥠·다른 사람의 입·퇴장·버프 만료·시각 변화·실명 해제) 방 뷰를 따로 다시 보내지 않는다. 원본 `display_rom`도 진입·봐·엿보기에서만 불리는 끌어오기 방식이다. 사용자는 봐로 다시 본다.
 - **연료 감소 없음** — 원본은 주기 작업(`player.c:747-757`)이 LIGHTSOURCE `shotscur`를 줄이고 다 타면 끈다. 이 포트는 아직 옮기지 않아 횃불이 꺼지지 않는다(과소 차단이며 허용한다). 판정이 `shotscur > 0`을 그대로 보므로 연료 감소가 들어오면 추가 작업 없이 맞물린다.
@@ -175,7 +178,7 @@ WsClientSnapshot
   - **이름 표시(D2)**: 방 목록은 `name`을 쓰고, 원본 묘사 문장(예: "억세보이는 노동자가 서있습니다.")은 `봐 <몬스터>`가 보인다. 묘사는 `CreatureInstance`의 선택 필드 `description`이 싣는다 — 템플릿 스폰(`creatures.json`)과 방에 박힌 몬스터(`rooms.json` `monsters[]`) 모두 `creatureFactory`가 인스턴스 생성 시점에 옮기고, 소스에 없으면 `''`다. `world:room`은 묘사를 싣지 않는다.
   - 인자 없는 봐와 출구 엿보기의 방 결과(`info:result{action:'look', kind:'room'}`)는 `world:room`과 같은 공용 `RoomView`(`protocol/roomView.ts`의 `roomViewShape`)를 같은 `projectRoomView`로 만든다. 기준은 [`info-commands.md`](info-commands.md) §봐다.
 - **`items`는 줍기·버리기로 바뀐다** — 금화(MONEY, type 10)와 일반 아이템은 `item:get`으로 주울 수 있고(클라이언트는 사물 행 `주워` 버튼이 `instanceId`로 보낸다. `모두`는 `all` 지목), 소지품 아이템은 `item:drop`(소지품 패널 미착용 행 `버려` 버튼은 `objectId`로 보낸다)·`item:dropGold`·`모두` 버리기로 방 바닥에 놓는다(#224). 줍기·버리기에 성공하면 `world:room`이 다시 온다. 방 바닥 목록이 바뀌는 명령에서만 보낸다 — 제물 방(RDUMPR)에서는 버린 아이템이 바닥에 남지 않아 보내지 않고, 바닥 컨테이너에 넣기·꺼내기는 컨테이너 내용물만 바뀌고 `world:room.items`(최상위 `{instanceId, name}`)는 그대로라 보내지 않는다. 버린 아이템은 원본처럼 목록의 이름 순서 자리에 들어간다([name-matching.md](name-matching.md) §서수 기준 순서). 버린 아이템·금화의 `instanceId`는 `drop:<_id>`·`drop:<새 ObjectId>`다. 줍는 사람은 핸들러 반환의 `item:gotGold` → `character:stats`(금화) 또는 `item:got` → `inventory:added`(일반 아이템) 뒤에, 같은 방의 다른 점유자는 `item:observed` 뒤에 `sendToRoom`으로 받는다(줍는 사람이 투명(PINVIS)이면 은둔감지(PDINVI)가 없는 점유자는 `item:observed` 없이 `world:room`만 받는다, #259). 클라이언트는 `creatures`와 같이 아이템도 델타로 고치지 않고 줍기로 바뀐 방을 `world:room`으로 통째로 교체한다. 방 바닥은 비영속이라 버린 아이템·바닥 컨테이너 내용물은 서버를 재시작하면 사라진다(#196 D9). 계약은 [`protocol-events.md`](protocol-events.md), 판정 게이트는 [`items-equipment.md`](items-equipment.md) §줍기가 기준이다.
-- **automap 없음** — 현재 방만 렌더한다. 좌표 합성은 서버는 그래프+방향 힌트만 기준으로 삼으므로 별도 파생이 필요하다.
+- **방 화면은 지금 방과 옆방의 이름까지만 싣는다** — 지역 한 장의 지도는 따로 청하는 `map:view`가 보낸다([`region-map.md`](region-map.md)).
 - **텍스트 명령 파서 없음** — 이동 입력은 출구 버튼뿐이다. 파서는 E12·E13도 요구하는 공통 관심사라 소비자가 셋일 때 한 번에 설계한다.
 - **방향 별칭 단축키 없음** — numpad·자모·대각선은 향후 사용자 커스텀 단축키 기능이 흡수한다.
 - **모양은 이 문서가 정하지 않는다** — 색, 글자, 배치의 기준은 [`DESIGN.md`](../../DESIGN.md)다. `RoomPanel`의 `aria-label`과 `data-*` 속성은 접근성과 e2e의 계약이다.
@@ -190,6 +193,7 @@ WsClientSnapshot
 - 선행: [`live-world-foundation.md`](live-world-foundation.md)(라이브 상태원·`tryMove` 연결) · [`movement-rooms.md`](movement-rooms.md)(월드 그래프·문 상태머신·가시성 필터) · [`transport-protocol.md`](transport-protocol.md)(와이어 계약·버전 협상)
 - 지목 경로: [`name-matching.md`](name-matching.md)(표시와 다른 가시성 게이트 — 위 대조표)
 - 클라이언트 선례: [`transport-shell.md`](transport-shell.md)(E9) · [`session-entry.md`](session-entry.md)(E10)
+- 지도: [`region-map.md`](region-map.md)(인접 지도, 지역 지도, 탐험 기록)
 - 이슈: **#60**(E11 본 계층) · **#116**(이동 방송·점유자 델타) · **#186**(방 관찰자 통지) · **#120**(아이템 라이브화) · **#61**(E12 스탯·전투·인벤 패널)
 
 ## Decisions
