@@ -45,7 +45,7 @@
 | **테스트 인프라** — 골든 fixture 하네스·property 테스트·전송 왕복 e2e와 CI | ✅ 완료 |
 | **운영** — 실 로그인(#208)·배포(#209)·세션 강제 종료(#89) | ⏳ 예정 |
 
-체크포인트를 통과할 때마다 릴리스를 낸다(버전 정책은 [`docs/release.md`](docs/release.md)). **CP1 "걸어볼 수 있는 무한"**은 `v0.1.0`(2026-11-27), **CP2 "싸울 수 있는 무한"**은 `v0.2.0`(2026-12-09), **CP3 "as-shipped 무한"**은 [`v0.3.0`](https://github.com/smalljiny/muhan/releases/tag/v0.3.0)(2026-12-25)이다. 로그인은 아직 개발용뿐이라 릴리스는 개발자 로컬에서 실행하는 것을 전제로 한다. 체크포인트별 세부와 이슈 의존 관계는 [`docs/roadmap/roadmap.html`](docs/roadmap/roadmap.html)을 참조한다.
+체크포인트를 통과할 때마다 릴리스를 낸다(버전 정책은 [`docs/release.md`](docs/release.md)). **CP1 "걸어볼 수 있는 무한"**은 `v0.1.0`(2026-11-27), **CP2 "싸울 수 있는 무한"**은 `v0.2.0`(2026-12-09), **CP3 "as-shipped 무한"**은 [`v0.3.0`](https://github.com/smalljiny/muhan/releases/tag/v0.3.0)(2026-12-25)이다. 로그인은 아직 개발용뿐이라 릴리스는 개발자 로컬에서 실행하는 것을 전제로 한다. 체크포인트별 세부와 진행 현황은 GitHub 마일스톤과 이슈에서 추적한다.
 
 ---
 
@@ -200,7 +200,7 @@ docker compose down
 
 용어 위계: **에픽**(서브시스템 단위 작업 묶음) → **토픽**(spec 1개·PR 1개 단위) → **Story**(단일 커밋 단위). 
 
-토픽은 `/flow-*` 하네스로 진행한다. 스펙은 주 worktree에서 확정하고, 계획부터 PR까지는 토픽별 git worktree에서 진행한다. 절차는 [`docs/workflow.md`](docs/workflow.md)를 따른다.
+토픽은 `/flow-*` 하네스로 진행한다. 스펙과 계획은 주 worktree에서 확정하고, 구현부터 PR까지는 토픽별 git worktree에서 진행한다. 절차는 [`docs/workflow.md`](docs/workflow.md)를 따른다.
 
 ---
 

@@ -30,7 +30,7 @@ CP2부터는 체크포인트마다 GitHub 마일스톤 `v<버전> (CP<n>)`을 �
 ### 정기 릴리스
 
 1. `develop`에서 `release/<버전>` 브랜치를 만든다.
-2. 루트 `package.json`의 `version`을 올리고 `docs/roadmap/roadmap.html`을 릴리스 상태로 갱신한다.
+2. 루트 `package.json`의 `version`을 올린다.
 3. `release/<버전>` → `main` PR을 만들어 병합한다 (merge commit).
 4. `main`의 병합 커밋에 주석 태그 `v<버전>`을 붙이고 push한다.
 5. GitHub 릴리스를 만든다: `gh release create v<버전> --generate-notes`. 자동 노트 위에 체크포인트 요약, 프로토콜 버전, 알려진 제약을 덧붙인다.
