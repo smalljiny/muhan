@@ -97,7 +97,7 @@
 | 이벤트 | `vote:composing` | `revision`, `questions`(1~79개, 각 1~500자, 길이만 검증), `alreadyVoted` |
 | 이벤트 | `vote:recorded` | 없음 |
 
-`VOTE_TEXT`에는 원문 문구와 포트 문구 셋(`agendaChanged`, `busy` "투표를 처리하고 있습니다. 잠시 후 다시 하세요.", `internal` "투표를 처리할 수 없습니다")이 있다. 두 프롬프트는 원문의 끝 공백까지 갖는다. 프로토콜 번호는 [`transport-protocol.md`](transport-protocol.md)가 소유한다.
+`VOTE_TEXT`에는 원문 문구와 포트 문구 셋(`agendaChanged`, `busy` "투표를 처리하고 있습니다. 잠시 후 다시 하세요.", `internal` "투표를 처리할 수 없습니다")이 있다. 두 프롬프트는 원문의 끝 공백까지 갖는다. 프로토콜 번호는 [`transport-protocol.md`](transport-protocol.md)가 담당한다.
 
 ## 입력란·composer·표시
 
@@ -259,7 +259,7 @@
 | `packages/server/src/world/roomFlags.relect.data.test.ts` | 실데이터의 투표소 방 |
 | `packages/server/src/ws/voteLiveWorld.integration.test.ts` | 실소켓·실 Mongo: 열기 → 확정 → 다시 열기 → 안건 교체 |
 | `packages/client/src/commandLine/composerVote.test.ts`·`.property.test.ts`·`interpretVoteCommand.test.ts`·`interpretCommandLine.vote.property.test.ts` | composer 갈래, 입력란 해석 |
-| `packages/client/src/components/describeVoteEvent.test.ts`·`GameLog.vote.test.tsx`·`packages/client/src/App.vote.test.tsx` | 문구, 공백 보존, 화면 배선 |
+| `packages/client/src/components/describeVoteEvent.test.ts`·`GameLog.vote.test.tsx`·`packages/client/src/App.vote.test.tsx` | 문구, 공백 보존, 화면 연결 |
 
 ## 범위 밖
 

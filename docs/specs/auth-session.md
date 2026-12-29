@@ -99,7 +99,7 @@
 
 `InMemorySessionAuthAdapter`는 **mock이 아니라 포트 전체 계약의 실 구현**이다 — 쿠키→accountId, accountId→캐릭터 요약을 자체 `Map`으로 소유한다(생성자 주입, 전역 싱글턴 미조회). `listCharacters`·`createCharacter`는 내부 참조를 노출하지 않고 얕은 복사본을 반환한다(불변성). `app.ts`의 `buildApp`이 `sessionAuth` 미주입 시 **빈** 어댑터로 폴백하므로, E3-2 시점의 부트 경로는 유효 쿠키가 0개다(fail-closed by omission).
 
-**E5 실현**([`account-character.md`](account-character.md)): 이 포트 표(sync)는 E5에서 Promise 반환으로 마이그레이션됐고 `deleteCharacter`(soft-delete)가 추가됐으며, firebase 세션쿠키 실 어댑터(`FirebaseSessionAuthAdapter`, 주입 verifier seam + Mongo repository)가 landed했다. `assertOwnership`은 status='deleted'까지 거부해 삭제 캐릭터 재진입을 차단한다. 부트는 `DEV_LOGIN_ENABLED` off면 실 firebase 어댑터를, on이면 dev 시드 인메모리 어댑터를 주입한다.
+**E5 실현**([`account-character.md`](account-character.md)): 이 포트 표(sync)는 E5에서 Promise 반환으로 마이그레이션됐고 `deleteCharacter`(soft-delete)가 추가됐으며, firebase 세션 쿠키 실 어댑터(`FirebaseSessionAuthAdapter`, 주입 verifier seam + Mongo repository)가 반영됐다. `assertOwnership`은 status='deleted'까지 거부해 삭제 캐릭터 재진입을 차단한다. 부트는 `DEV_LOGIN_ENABLED` off면 실 firebase 어댑터를, on이면 dev 시드 인메모리 어댑터를 주입한다.
 
 ### 시드 테스트 유틸 (`packages/server/src/auth/seedSessionAuth.testutil.ts`)
 
@@ -193,7 +193,7 @@ message 핸들러는 JSON 파싱 실패를 `bad_payload`로 우선 응답하고,
 - **입력 검증**: 프로토콜 스키마는 `strictObject` 판별 유니온(passthrough 없음), decider가 모든 값을 Zod 재검증. 자유 입력 문자열에 다층 길이 상한(만들기의 `name`과 삭제의 `confirm`은 256자, 이름의 규칙은 40자).
 - **prototype pollution**: 쿠키 파서 예약 키 차단 + `Object.hasOwn` 가드.
 - **정보 미노출**: 에러 경로가 내부 상세를 노출하지 않음. 처리하지 못한 HTTP 오류는 앱의 오류 처리기가 고정 문구로 바꾼다. 시드 자격증명은 프로덕션 빌드 제외.
-- **프레임 상한**: E3-1 `maxPayload`(64KB)가 인바운드 프레임 크기를 서버측 강제.
+- **프레임 상한**: E3-1 `maxPayload`(64KB)가 인바운드 프레임 크기를 서버 측 강제.
 - **자원 고갈 방어**: E3 하드닝(#54)이 연결 정원(전역·계정별)과 아웃바운드 backpressure로 유효 쿠키 1개의 무제한 연결·무제한 송신 버퍼 누적을 차단([`ws-resource-guard.md`](ws-resource-guard.md)).
 
 ### 테스트 전략

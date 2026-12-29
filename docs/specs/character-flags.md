@@ -1,6 +1,6 @@
 # 캐릭터 P-flag 합성 계층
 
-> 플레이어 상태 플래그의 영속 입력원(`statusEffects`·`buffs`·성격 플래그 5종 필드)을 네 변환으로 파생하고 OR해, 소비측이 `F_ISSET`으로 읽는 단일 16자 hex를 만드는 계층.
+> 플레이어 상태 플래그의 영속 입력원(`statusEffects`·`buffs`·성격 플래그 5종 필드)을 네 변환으로 파생하고 OR해, 소비 측이 `F_ISSET`으로 읽는 단일 16자 hex를 만드는 계층.
 
 ## 개요
 
@@ -102,8 +102,8 @@ raw `flags` hex 필드를 두지 않는 규약대로, 성격 플래그도 플래
 - `hidden.until`은 `buffs`·`statusEffects`와 같은 절대 틱(`worldClock`, 1틱=1초)이다. 활성 판정이 buffs와 같고(`until >= now`), 만료된 `hidden`은 지우지 않고 비트만 내지 않는다.
 - `wimpy.threshold ≥ 2`는 오라클 `MAX(WIMPYVALUE, 2)`를, `family.id ≥ 1`은 `daily[DL_EXPND].max`의 0이 "패거리 없음"인 규약을 반영한다. 포트에서는 `wimpy: null`·`family: null`이 그 상태다. 이동 핸들러는 `family?.id ?? 0`을 패거리 번호로 읽어 패거리 전용 게이트(`RONFML`, 방 `special`과 대조)의 입력으로 쓰고, PFAMIL 비트는 패거리 게이트(`RFAMIL`)의 입력이다([movement-rooms.md](movement-rooms.md) §게이트 검사).
 - `characterPatchSchema`는 `characterSchema`에서 파생되므로 새 필드가 같은 검증을 받는다.
-- **패거리귀환(`familyRecall`, PFRTUN)은 `composeCharacterFlags`·`projectPersonalityFlags`에 넣지 않는다.** 읽는 곳이 귀환 목적지 계산(`world/recall.ts` `recallDestination`) 하나뿐이고 필드를 직접 읽는다. 키 부재는 꺼짐이고 끄기는 `false` 대입이다. 켜기 자격(`family != null`)은 호출자인 설정 핸들러가 검사한다. 패거리 탈퇴·해체 때 끄지 않으므로(원본 player.c:72-76) `family: null`에 `familyRecall: true`가 남을 수 있고, 이때 귀환 목적지는 `3300 + 0`이다([movement-rooms.md](movement-rooms.md) §귀환). 새 비트를 합성에 넣으려면 위 파티션 표에 먼저 등재한다.
-- **수신 거부(`noTells`·`noBroadcast`·`noCheer`, #37)도 `composeCharacterFlags`·`projectPersonalityFlags`에 넣지 않는다.** 판정에 쓰는 곳이 전역 채널 fan-out(`ws/globalChatBroadcast.ts`, `character[field] === true`이면 건너뜀)과 이야기 핸들러(`handlers/tell.ts`, `noTells === true`이고 발신자 class < DM이면 거부) 둘뿐이고 필드를 직접 읽는다(`familyRecall` 선례). 키 부재는 꺼짐(듣는다)이고 끄기는 `false` 대입이다. 필드 3개는 optional이라 `schemaVersion`을 올리지 않고 backfill도 없다. 켜고 끄는 경로는 설정·해제 명령이고, 설정은 현재 값을 뒤집는 토글이며 해제는 `false`다(환호는 해제 키가 없다). `character:options`의 `tells`·`broadcast`·`cheer`는 거부 필드의 반대(듣는 중이 `true`)로 투영한다.
+- **패거리귀환(`familyRecall`, PFRTUN)은 `composeCharacterFlags`·`projectPersonalityFlags`에 넣지 않는다.** 읽는 곳이 귀환 목적지 계산(`world/recall.ts` `recallDestination`) 하나뿐이고 필드를 직접 읽는다. 키가 없으면 꺼짐이고 끄기는 `false` 대입이다. 켜기 자격(`family != null`)은 호출자인 설정 핸들러가 검사한다. 패거리 탈퇴·해체 때 끄지 않으므로(원본 player.c:72-76) `family: null`에 `familyRecall: true`가 남을 수 있고, 이때 귀환 목적지는 `3300 + 0`이다([movement-rooms.md](movement-rooms.md) §귀환). 새 비트를 합성에 넣으려면 위 파티션 표에 먼저 등재한다.
+- **수신 거부(`noTells`·`noBroadcast`·`noCheer`, #37)도 `composeCharacterFlags`·`projectPersonalityFlags`에 넣지 않는다.** 판정에 쓰는 곳이 전역 채널 fan-out(`ws/globalChatBroadcast.ts`, `character[field] === true`이면 건너뜀)과 이야기 핸들러(`handlers/tell.ts`, `noTells === true`이고 발신자 class < DM이면 거부) 둘뿐이고 필드를 직접 읽는다(`familyRecall` 선례). 키가 없으면 꺼짐(듣는다)이고 끄기는 `false` 대입이다. 필드 3개는 optional이라 `schemaVersion`을 올리지 않고 backfill도 없다. 켜고 끄는 경로는 설정·해제 명령이고, 설정은 현재 값을 뒤집는 토글이며 해제는 `false`다(환호는 해제 키가 없다). `character:options`의 `tells`·`broadcast`·`cheer`는 거부 필드의 반대(듣는 중이 `true`)로 변환한다.
 
 소비처는 연결 계층이 `composeCharacterFlags`로 받은 hex를 읽는다.
 
@@ -172,7 +172,7 @@ raw `flags` hex 필드를 두지 않는 규약대로, 성격 플래그도 플래
 | `null` | `null` 유지 |
 | 객체 | `{ ...value }` 새 참조 |
 
-boolean 6개(`dmInvisible`·`chaos`·`familyRecall`·`noTells`·`noBroadcast`·`noCheer`)는 원시값이라 spread로 충분하다(`markCharacterDirty.ts`는 `familyRecall`·수신 거부 필드를 위해 바뀌지 않았다 — rest spread가 `false`·`true`를 싣고 키 부재는 키를 만들지 않는다).
+boolean 6개(`dmInvisible`·`chaos`·`familyRecall`·`noTells`·`noBroadcast`·`noCheer`)는 원시값이라 spread로 충분하다(`markCharacterDirty.ts`는 `familyRecall`·수신 거부 필드를 위해 바뀌지 않았다 — rest spread가 `false`·`true`를 싣고 키가 없으면 키를 만들지 않는다).
 
 ### 성격 플래그의 알려진 차이(known-divergence)
 
@@ -183,7 +183,7 @@ boolean 6개(`dmInvisible`·`chaos`·`familyRecall`·`noTells`·`noBroadcast`·`
 - **프로토콜 노출은 은신뿐** — 은신 명령과 이벤트만 와이어에 노출한다([protocol-commands.md](protocol-commands.md)·[protocol-events.md](protocol-events.md)). 나머지 성격 플래그는 노출하지 않는다.
 - **순수 만료는 관찰자 목록에 늦게 반영된다** — 해제 지점 명령 없이 `hidden.until`이 지나면 PHIDDN은 내려가지만 전이 델타는 없다. 관찰자 목록 복귀는 해제 지점 명령의 `revealed` 또는 다음 `world:room`에서 일어난다.
 - **sneak·MBLOCK 미이식** — 위 §은신 라이브 작성자와 해제 지점을 따른다.
-- **숨어 대기(LT_HIDES)는 비영속이다** — 방 바닥 물건 숨기기(`world:hideItem`)와 함께 쓰므로 한쪽을 쓰면 다른 쪽도 기다린다. 물건 숨기기는 은신을 풀거나 켜지 않는다([movement-rooms.md](movement-rooms.md) §물건 숨기기). 원본은 `lasttime`을 영속하지만 포트는 메모리에만 둔다. 대기 저장소는 세션 연결 계층이 소유하고 세션 종결이 비우지 않으므로 다시 로그인해도 이어진다(#426). 서버를 다시 시작하면 사라지고, 원본과 달리 나가 있는 동안에도 줄어든다. 은신 만료는 영속 `hidden.until`이 맡아 대기와 분리된다.
+- **숨어 대기(LT_HIDES)는 비영속이다** — 방 바닥 아이템 숨기기(`world:hideItem`)와 함께 쓰므로 한쪽을 쓰면 다른 쪽도 기다린다. 아이템 숨기기는 은신을 풀거나 켜지 않는다([movement-rooms.md](movement-rooms.md) §물건 숨기기). 원본은 `lasttime`을 영속하지만 포트는 메모리에만 둔다. 대기 저장소는 세션 연결 계층이 담당하고 세션 종결이 비우지 않으므로 다시 로그인해도 이어진다(#426). 서버를 다시 시작하면 사라지고, 원본과 달리 나가 있는 동안에도 줄어든다. 은신 만료는 영속 `hidden.until`이 맡아 대기와 분리된다.
 - **숨어 재시도는 방에 이름을 알린다** — 이미 숨은 상태에서 숨어를 다시 시도하면 `world:hideObserved`로 같은 방에 알린다. 원본도 PHIDDN 여부와 무관하게 방에 알리는 의도적 노출이다.
 - **숨어 실패는 만료된 은신에 쓰지 않는다** — 실패했을 때 `hidden`이 이미 만료돼 있으면 쓸 것이 없어 `revealed`도 보내지 않는다.
 - **해제 지점이 없는 명령** — 원본에서 은신을 푸는 명령 가운데 포트에 아직 없는 명령(버리기·착용·열기·사기·주기 등)은 각 명령을 옮길 때 함께 연다. 원본 attack의 실명·이미 공격 중 거부가 포트에 없어 그 경우에도 은신이 풀린다. 사람 지목 공격은 자기·짧은 질의 거부 뒤 PvP 게이트 앞에서 은신이 풀려 안전지대·선악 거부에도 풀린다([combat.md](combat.md)).
@@ -248,7 +248,7 @@ toPlayerCombatState(character, effectiveContext, weaponDamage, flags: string): P
 |---|---|---|
 | `combat/resolveAttack.ts`의 `multiAttackCount` | `PUPDMG` | 비트가 서면 무적(class 9) 레벨 100 초과·초인(class 10) 이상이 다중공격을 한다. 비트가 없으면 굴림 없이 1타다. 와이어 `combat:attacked.attacks`는 배열이라 타수가 늘어도 프로토콜 형태는 같다 |
 | `combat/attackStats.ts`의 `playerBaseDamage` | `PUPDMG` | 맨손 `pdice`에 5를 더한다. 무기 분기는 바뀌지 않는다 |
-| `combat/selfBuffModifiers.ts`의 `selfBuffStatModifiersFromFlags`·`selfBuffThacoDelta`(전투 조립 `buildStatContext`·`toPlayerCombatState`) | `PHASTE`·`PPRAYD`·`PPOWER`·`PSLAYE`·`PMEDIT` | 시각을 읽지 않는 전투 조립 경로가 flags 비트로 가산을 고른다. 활보법은 민첩 +15, 신원법은 신앙심 +5, 기공집결은 힘 +3, 참선은 지식 +3이고 살기충전은 THAC0 −3이다. 가산 값은 shared `SELF_BUFF_RULES`가 소유한다. 상세는 [class-skills.md](class-skills.md)를 따른다 |
+| `combat/selfBuffModifiers.ts`의 `selfBuffStatModifiersFromFlags`·`selfBuffThacoDelta`(전투 조립 `buildStatContext`·`toPlayerCombatState`) | `PHASTE`·`PPRAYD`·`PPOWER`·`PSLAYE`·`PMEDIT` | 시각을 읽지 않는 전투 조립 경로가 flags 비트로 가산을 고른다. 활보법은 민첩 +15, 신원법은 신앙심 +5, 기공집결은 힘 +3, 참선은 지식 +3이고 살기충전은 THAC0 −3이다. 가산 값은 shared `SELF_BUFF_RULES`가 담당한다. 상세는 [class-skills.md](class-skills.md)를 따른다 |
 | `ws/handlers/itemUseSpecialPotion.ts`의 약병(`pdice 4`) | 활성 기술(`activeSelfBuffs`) | 상한 `total_st`에 활보법 15·기공집결 3·참선 3·신원법 3을 더한다. 살기충전은 더하지 않는다. 비트가 아니라 `selfBuffs`를 직접 읽는다 |
 | `combat/pvp.ts`의 `checkPvpGate` | `PCHAOS`·`PFAMIL` | 두 비트가 근접 공격의 사람 대상 게이트 입력이다. 피해자 비트는 공격 직전 `refreshCombatState`로 다시 합성한 값을 읽는다. PCHAOS는 특수 물약(`chaos` 토글)이나 만들 때의 "악함" 선택으로 켜진다 |
 
@@ -262,7 +262,7 @@ toPlayerCombatState(character, effectiveContext, weaponDamage, flags: string): P
 |---|---|---|---|
 | `trapPrepare` | `{ active: boolean, readyAt: int ≥ 0 }` nullable optional | 합성하지 않음(PPREPA 24) | `trapPrepare?.active === true`(`isPrepareActive`) |
 
-- 키 부재·`null`은 꺼짐·대기 없음이다. `schemaVersion`을 올리지 않고 backfill하지 않는다(`hidden` 선례).
+- 키 없음·`null`은 꺼짐·대기 없음이다. `schemaVersion`을 올리지 않고 backfill하지 않는다(`hidden` 선례).
 - 끄기는 키 삭제가 아니라 `active: false` 대입이다. flush가 `$set`만 쓰므로 꺼짐을 저장하려면 값이 남아야 한다. `readyAt`은 끌 때도 남는다.
 - `readyAt`은 절대 틱이다. `character/timerShift.ts`가 오프라인 시간만큼 밀고(값이 객체일 때만, `null`은 그대로), `markCharacterDirty`는 `upDmg`처럼 객체를 1단 복사한다.
 - **PPREPA를 `composeCharacterFlags`에 합성하지 않는다.** 읽는 소비자가 없다(원본에서 PPREPA를 읽는 `check_traps`의 함정 발동과 DM 상태 표시가 미이식). 그래서 위 비트 소유권 파티션 표에도 없다. 함정 발동 토픽이 필요하면 `trapPrepare.active`에서 합성을 더하고 파티션 표에 먼저 등재한다.

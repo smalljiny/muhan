@@ -37,14 +37,14 @@
 |---|------|------|
 | 1 | **아이템 = `object` 352B 단일 구조체.** type 0~14로 성격 결정. 무기 0~4(Sharp/Thrust/Blunt/Pole/Missile), 5~13(Armor·Potion·Scroll·Wand·Container·Money·Key·LightSource·Misc), 14(Container2, help 미기재) | 콘텐츠(taxonomy) |
 | 2 | **착용 = `ready[20]` 슬롯 배열.** wearflag(1~20)이 슬롯 인덱스(`ready[wearflag-1]`). BODY·팔·다리·목×2·손·머리·발·손가락×8·쥠·방패·얼굴·무기. 방어구=`wear`, 무기=`ready`, 쥠=`hold` | 콘텐츠(장비) |
-| 3 | **착용 효과는 필드 직접변형 아님 — `ready[]` 재계산.** `compute_ac`=`… − Σ ready[i]->armor …`, `compute_thaco`=`… − ready[WIELD]->adjustment …`. wear/ready/remove가 재계산 트리거. [[a7-player-progression]] §12 원칙과 일치 | 이식(공식)/재설계(트리거) |
-| 4 | **착용 다층 게이트.** 클래스(ONOMAG·OCLSEL)·성별(ONOFEM=남/ONOMAL=여, 명명 역전)·결혼(OMARRI)·성향(OGOODO/OEVILO ±50)·종족크기(OSIZE 3계급)·**레벨(방어구 armor*5, BODY armor*2 / 무기 dice합*3)** | 콘텐츠(규칙) |
+| 3 | **착용 효과는 필드 직접 변형 아님 — `ready[]` 재계산.** `compute_ac`=`… − Σ ready[i]->armor …`, `compute_thaco`=`… − ready[WIELD]->adjustment …`. wear/ready/remove가 재계산 트리거. [[a7-player-progression]] §12 원칙과 일치 | 이식(공식)/재설계(트리거) |
+| 4 | **착용 다층 게이트.** 클래스(ONOMAG·OCLSEL)·성별(ONOFEM=남/ONOMAL=여, 명명 역전)·결혼(OMARRI)·성향(OGOODO/OEVILO ±50)·종족 크기(OSIZE 3계급)·**레벨(방어구 armor*5, BODY armor*2 / 무기 dice합*3)** | 콘텐츠(규칙) |
 | 5 | **밸런스 초과 아이템 자동 소각.** 착용 시 방어구 AC환산 >151, 무기 `ndice·sdice+pdice` >39, shots >600 → questnum·ONEWEV 아니면 free("푸른 연기와 함께 사라집니다") | 콘텐츠(가드) |
 | 6 | **소비 아이템 = `magicpower-1` 스펠 시전.** Potion=`drink`, Scroll=`readscroll`, Wand=`zap` → `shotscur--` → [[a6-magic]] spllist[magicpower-1]를 각 컨텍스트로 시전. 무기 데미지는 [[a5-combat]] | 콘텐츠(→a6/a5) |
-| 7 | **가격 = `object.value` 단일 필드 × 상수 배수.** 상점구매=value(1:1), 전당포판매=min(value/2, 10만), 수리=value/4, 몬스터 구매=max(10, value) | 콘텐츠(경제) |
+| 7 | **가격 = `object.value` 단일 필드 × 상수 배수.** 상점 구매=value(1:1), 전당포 판매=min(value/2, 10만), 수리=value/4, 몬스터 구매=max(10, value) | 콘텐츠(경제) |
 | 8 | **상점 재고 = 인접방 `rom_num+1` object를 복제, 무소진.** buy는 창고방에서 로드→복제 지급. 몬스터 상점(MPURIT)은 `carry[]` objnum 템플릿 복제(무한 재고) | 이식(규칙)/재설계(방 규약) |
 | 9 | **금화 = `creature.gold`(long, offset 348) 무가드.** 몬스터 처치 시 `die()`가 gold를 바닥의 MONEY object로 변환. 몬스터 소지금은 스폰 시 `mrand(gold/10, gold)` 랜덤(MNRGLD면 고정) | 이식(드롭)/재설계(무가드) |
-| 10 | **상점/서비스 방 = room flag.** RSHOPP=0(상점)·RPAWNS=2(전당포)·RREPAI=7(수리)·RDUMPR=1(덤프)·RBANK=39(은행)·RMARRI=41(결혼) | 이식(게이트)/재설계(비트) |
+| 10 | **상점/서비스 방 = room flag.** RSHOPP=0(상점)·RPAWNS=2(전당포)·RREPAI=7(수리)·RDUMPR=1(덤프)·RBANK=39(은행)·RMARRI=41(결혼식장) | 이식(게이트)/재설계(비트) |
 | 11 | **은행 = 별도 object 파일 컨테이너.** `bank/<이름>` 파일, 현금=`object.value`, 물품=중첩 인벤토리(슬롯 200). 입금/출금/잔액/보관물/받아. **이자 없음, 3억 상한, 수수료·이체 없음** | 재설계(영속화) |
 | 12 | **거래 다중 거부.** 판매: gold<20·저품질(shots≤max/8)·ONEWEV·컨테이너내용·두루마기/물약. 양도: questnum·ONEWEV·이벤트. 습득: ONOTAK·OSCENE·MGUARD 감시 | 콘텐츠(규칙) |
 | 13 | **소지 한도 = 무게 + 개수(150/200).** get/give/purchase=150, buy=200(장착 포함 count_inv). 무게는 `max_weight(ply)`([[a7-player-progression]]) 초과 시 거부 | 콘텐츠(한도) |
@@ -204,7 +204,7 @@ compute_ac(ply_ptr);
 
 **쥠 아이템**은 `hold()`(`command3.c:860`)가 처리한다.
 - wearflag가 HELD 또는 WIELD여야 한다.
-- 임무템, 이벤트템, 강력한 무기(dice합 >100)는 거부한다.
+- 임무 아이템, 이벤트 아이템, 강력한 무기(dice합 >100)는 거부한다.
 - `type < ARMOR`(무기)를 쥐면 `F_SET(OWHELD)`를 켠다.
 - HELD 무기는 근접 공격 때 보조 데미지(`+mdice(HELD)/10`, [[a5-combat]])를 준다.
 
@@ -215,7 +215,7 @@ compute_ac(ply_ptr);
 **착용은 능력치 필드를 직접 더하거나 빼지 않는다.** wear/ready/remove는 슬롯 포인터를 넣거나 비운 뒤, 파생 스탯을 **`ready[]` 전체로 다시 계산**한다. 여기서는 [[a7-player-progression]] §11·§12에서 확정한 닫힌 식 가운데 아이템이 기여하는 항만 적는다.
 
 - **AC(방어)**: `compute_ac`(`player.c:971`)는 `100 − 5·bonus[dex] − (Σ ready[i]->armor) − (PPROTE ? 10 : 0)`이고, clamp[−127,127]을 적용한다. **아이템 기여분은 착용 방어구 `armor` 필드의 총합**이다. 방패도 `armor`로 합산된다. 기본 공식과 dex 항은 [[a7-player-progression]] §11에 있다.
-- **thaco(명중)**: `compute_thaco`(`player.c:1001`)는 `thaco_list[class][circle] − ready[WIELD-1]->adjustment − mod_profic − bonus[str]`이다. **아이템 기여분은 착용 무기의 `adjustment`(+N)**다. `circle=(level+3)/4` 인덱싱과 나머지 항은 [[a7-player-progression]] §11에 있다.
+- **thaco(명중)**: `compute_thaco`(`player.c:1001`)는 `thaco_list[class][circle] − ready[WIELD-1]->adjustment − mod_profic − bonus[str]`이다. **아이템 기여분은 착용 무기의 `adjustment`(+N)**이다. `circle=(level+3)/4` 인덱싱과 나머지 항은 [[a7-player-progression]] §11에 있다.
 
 즉 무기의 `adjustment`는 **명중에만**, `armor`는 **AC에만** 들어간다. 무기가 데미지에 기여하는 부분(`ndice/sdice/pdice`)은 [[a5-combat]]에서 다룬다.
 
@@ -309,13 +309,13 @@ else if(m > 50) { OENCHA; adjustment=1; pdice+=1; }   // 40%
 obj_ptr->pdice = MAX(obj_ptr->pdice, obj_ptr->adjustment);
 ```
 
-결과는 +1(40%)/+2(8%)/+3(3%)/변화없음(50%)이다. adjustment는 명중과 데미지에, pdice는 데미지에 반영된다.
+결과는 +1(40%)/+2(8%)/+3(3%)/변화 없음(50%)이다. adjustment는 명중과 데미지에, pdice는 데미지에 반영된다.
 
 ---
 
 ## 7. 금화 경제 (규칙은 이식 / 필드는 재설계)
 
-금화는 **`creature.gold`**(long, offset 348, `mstruct.h:189`)다. **상한이나 음수를 막는 가드가 없다.** 어디에서도 clamp하지 않으며, 가문에 가입하면 `+= family_gold*10000`, 불태우기에서 대박이 나면 `+= 100000`까지 더한다.
+금화는 **`creature.gold`**(long, offset 348, `mstruct.h:189`)다. **상한이나 음수를 막는 가드가 없다.** 어디에서도 clamp하지 않으며, 패거리에 가입하면 `+= family_gold*10000`, 불태우기에서 대박이 나면 `+= 100000`까지 더한다.
 
 **금화가 늘거나 줄어드는 지점**(`command grep`으로 전부 조사):
 
@@ -324,7 +324,7 @@ obj_ptr->pdice = MAX(obj_ptr->pdice, obj_ptr->adjustment);
 - **줍기**(`command2.c:807/888/990/1105`, 은행 553): `if(type==MONEY){ gold += value; free_obj; }` — 아이템은 사라지고 gold에 더해진다.
 - **떨어뜨리기**(`drop_money`, `command2.c:1444`): `load_obj(0)`로 MONEY object를 만들고 `name="N냥"`, `value=amt`로 설정해 방에 추가한 뒤 `gold -= amt`.
 - **양도**(`give_money`, `command8.c:143`): `"N냥"` 접미사를 파싱하고, `amt<1 || amt>gold`면 거부한다. 받는 쪽은 `gold += amt`, 주는 쪽은 `gold -= amt`다. **세금이나 수수료는 없다**.
-- **기타 수입**: 불태우기는 `gold += 4`이고, 1/250 확률로 `gold += 100000`이다(`command2.c:1742`). 가문 가입 시에도 들어온다(`command11.c:638`).
+- **기타 수입**: 불태우기는 `gold += 4`이고, 1/250 확률로 `gold += 100000`이다(`command2.c:1742`). 패거리 가입 시에도 들어온다(`command11.c:638`).
 
 ---
 
@@ -339,7 +339,7 @@ obj_ptr->pdice = MAX(obj_ptr->pdice, obj_ptr->adjustment);
 | RPAWNS | 2 | 전당포(판매) |
 | RREPAI | 7 | 수리점 |
 | RBANK | 39 | 은행(§9) |
-| RMARRI | 41 | 결혼 |
+| RMARRI | 41 | 결혼식장 |
 
 ### 구매 — `buy` (`command7.c:169`), 정가·복제·무소진
 
@@ -410,7 +410,7 @@ else shotscur = shotsmax * mrand(5,9)/10;              // 성공: 내구 50~90% 
 ### 교환·양도
 
 - **trade**(`command10.c:664`, 몬스터 `MTRADE=37`): 물물교환이다. `ONAMED`(명명) 아이템은 교환할 수 없고, 마모품(`shotscur ≤ shotsmax/10`, MISC 제외)은 거부한다. 대가로 주는 objnum은 `carry[found+4]`다. 몬스터가 받은 아이템을 보관하지 않는 미완성 로직이다(§10).
-- **give**(`command8.c:28`): 다른 플레이어에게 양도한다. questnum 임무템(class<DM), `ONEWEV`, 이벤트템, 이런 아이템을 담은 컨테이너는 줄 수 없다. 대상이 PLAYER가 아니면 거부한다.
+- **give**(`command8.c:28`): 다른 플레이어에게 양도한다. questnum 임무 아이템(class<DM), `ONEWEV`, 이벤트 아이템, 이런 아이템을 담은 컨테이너는 줄 수 없다. 대상이 PLAYER가 아니면 거부한다.
 - **get 거부**(`command2.c:694`): `ONOTAK`, `OSCENE`, `OINVIS`, 이미 완수한 questnum, `MGUARD`(7) 몬스터가 지키는 경우, "초인의 돌"(value==1001).
 
 ### 소지 한도
@@ -481,7 +481,7 @@ bnk_ptr->value -= amt;  ply_ptr->gold += amt;
 | d | **`gold` signed long 무가드** — 상한·음수 검증 없음, `+=100000` 등 | 구현 방식/결함 | 상한·검증 추가(또는 BigInt/unsigned) |
 | e | **`time(0)` 기반 확률**(전당포 2배 `command7.c:272`) — 벽시계 의존 | 구현 방식 | 결정적 RNG/스케줄러로 대체(확률 1/250은 유지) |
 | f | **은행 초기화 `F_ISSET(bnk_ptr, OCONTN)`**(`bank.c:311`) — 테스트 매크로를 설정처럼 호출, **플래그가 실제로 안 켜짐** | 버그(데드) | 신규 계좌 문서는 컨테이너 성격을 명시. 원본 OCONTN 의존 코드 영향 재확인 |
-| g | **trade 몬스터가 받은 아이템 미보관**(`command10.c` 주석 처리) — 대가만 지급 | 미완성 | 물물교환을 완결형으로 재설계할지 결정 |
+| g | **trade 몬스터가 받은 아이템 미보관**(`command10.c` 주석 처리) — 대가만 지급 | 미완성 | 교환을 완결형으로 재설계할지 결정 |
 | h | **CONTAINER2(14)** — 헤더 정의되나 help 미기재, 실사용 미확인 | 불명 | `data/world/objects.json` 카운트로 확정, 0이면 제외 |
 | i | **파생 스탯 수동 재계산 트리거** — wear/ready/remove가 `compute_ac`/`compute_thaco` 직접 호출(누락 시 stale) | 구현 방식 | [[a7-player-progression]] §12대로 유효 스탯 함수화 |
 | j | **밸런스 소각 임계 하드코딩**(AC>151, dice합>39, shots>600) — 매직넘버 | 구현 방식 | 아이템 검증 규칙을 데이터/config로 |
@@ -503,7 +503,7 @@ bnk_ptr->value -= amt;  ply_ptr->gold += amt;
 6. **금화 무결성 가드를 추가한다.** gold, value, 잔고가 모두 가드 없는 signed long이다. 신규 스택은 상한, 음수 검증, 트랜잭션(입금/출금/판매의 원자성)을 넣는다. 특히 은행은 두 파일(계좌+세이브)을 함께 저장하므로, 일부만 실패하면 금화가 사라지거나 복제될 위험이 있다.
 
 7. **콘텐츠/구현 방식 경계를 확정한다.**
-   - 이식: §1 타입 taxonomy, §2 착용 슬롯·게이트, §3 무기 레벨게이트, §5 소비 아이템의 스펠 전달, §6 플래그 의미·rand_enchant·종족 크기, §7 금화 드롭, §8 가격 배수·거래 거부·소지 한도, §9 은행 규칙(3억·200슬롯·이자 없음).
+   - 이식: §1 타입 taxonomy, §2 착용 슬롯·게이트, §3 무기 레벨 게이트, §5 소비 아이템의 스펠 전달, §6 플래그 의미·rand_enchant·종족 크기, §7 금화 드롭, §8 가격 배수·거래 거부·소지 한도, §9 은행 규칙(3억·200슬롯·이자 없음).
    - 재설계/비재현: §10 전 항목(은행 파일 구조, `ready[]` 포인터, 재고 방 규약, 가드 없음, time(0), OCONTN 데드 statement, 미완성 trade).
 
 ---
@@ -519,5 +519,5 @@ bnk_ptr->value -= amt;  ply_ptr->gold += amt;
   - give/trade/get 거부 조건 세부(command8.c·command10.c·command2.c)
   - bank_check.c가 독립 유틸이라는 점
 - **위임**: 무기 데미지·명중·숙련 공식은 [[a5-combat]], 물약/두루마기/지팡이 스펠 효과와 마법 계열은 [[a6-magic]], AC/thaco 닫힌 식·`max_weight`·스탯 보정은 [[a7-player-progression]]이 담당한다. 이 노트는 아이템 기여 항(Σ armor·adjustment)만 더했고, 기본 공식은 다시 유도하지 않았다.
-- **미확인/근사**: CONTAINER2(14)가 실제로 쓰이는지는 `data/world/objects.json`에서 개수를 세어 확정해야 한다. 원거리/특수공격의 type별 분기는 command5.c 근접 경로만 확인했다(special1.c 등은 꼼꼼히 읽지 않았다). 몬스터 `carry[]` 5칸과 오버로드(carry[0]=WIMPYVALUE) 세부는 몬스터 AI 범위로 넘긴다.
+- **미확인/근사**: CONTAINER2(14)가 실제로 쓰이는지는 `data/world/objects.json`에서 개수를 세어 확정해야 한다. 원거리/특수 공격의 type별 분기는 command5.c 근접 경로만 확인했다(special1.c 등은 꼼꼼히 읽지 않았다). 몬스터 `carry[]` 5칸과 오버로드(carry[0]=WIMPYVALUE) 세부는 몬스터 AI 범위로 넘긴다.
 - `command grep` 래퍼가 `-I`로 EUC-KR 파일을 건너뛰는 함정을 다시 확인했다. `command grep -a`/`iconv`를 쓴다([[muhan-oracle-toolchain]]).

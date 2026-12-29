@@ -17,7 +17,7 @@ E3 하드닝 후속(#64). [`ws-resource-guard.md`](ws-resource-guard.md)(#54)가
 
 ### 유량 제한 코어 (`packages/server/src/ws/messageRateLimiter.ts`)
 
-`createMessageRateLimiterFactory(getLimits)` 팩토리가 계정별 공유 버킷 레지스트리(`Map<accountId, AccountEntry>`)를 클로저에 캡슐화하고 `MessageRateLimiterFactory` 핸들을 반환한다(`connectionQuota` factory+thunk+공유 회계 관례 미러 — 정원 카운터에 얹지 않는 별도 레지스트리다).
+`createMessageRateLimiterFactory(getLimits)` 팩토리가 계정별 공유 버킷 레지스트리(`Map<accountId, AccountEntry>`)를 클로저에 캡슐화하고 `MessageRateLimiterFactory` 핸들을 반환한다(`connectionQuota` factory+thunk+공유 회계 관례 미러 — 정원 카운터에 합치지 않는 별도 레지스트리다).
 
 - `createConnection(accountId, now): ConnectionRateLimiter` — 연결 하나의 유량 제한 핸들을 발급한다. 단조 시각 `now`를 받아 (1) zero-refcount 엔트리를 `now`로 lazy sweep하고(§"계정 버킷 소유·정리"), (2) hard size cap을 backstop하며, (3) 대상 계정 엔트리가 잔존하면 refCount를 올려 공유 버킷을 `now`로 refill 후 **재사용**, 없으면 새 버킷을 refCount=1로 등록한다. 연결 전용 버킷과 위반 카운터는 이 핸들이 소유한다(항상 fresh).
 - `releaseAccount(accountId): void` — 계정 참조 반납. refCount를 내리되 0 도달 시에도 **Map 엔트리를 삭제하지 않고** zero-refcount로 남긴다(keep-until-refilled). 없는 계정 release·이중 반납은 완전 no-op(음수·누수 없음).
@@ -49,9 +49,9 @@ E3 하드닝 후속(#64). [`ws-resource-guard.md`](ws-resource-guard.md)(#54)가
 | 필드 | 기본값 | 역할 |
 |------|--------|------|
 | `WS_MSG_RATE_CAPACITY` | 20 | 연결당 버스트 허용 토큰 수. 사람 입력(피크 1~3 cmd/s)엔 넉넉하되 flood(수백/s)는 즉시 포착. |
-| `WS_MSG_RATE_REFILL_PER_SEC` | 10 | 연결당 초당 리필(지속율). 사람의 지속 입력율을 넉넉히 덮되 flood는 못 따라오는 값. |
+| `WS_MSG_RATE_REFILL_PER_SEC` | 10 | 연결당 초당 리필(지속률). 사람의 지속 입력률을 넉넉히 덮되 flood는 못 따라오는 값. |
 | `WS_MSG_RATE_ACCOUNT_CAPACITY` | 40 | 계정당 버스트 토큰 수. 계정당 5연결(정원) 하에 다중 탭 정상 사용은 허용하되 다중 연결 flood의 집계를 잡는 값. |
-| `WS_MSG_RATE_ACCOUNT_REFILL_PER_SEC` | 20 | 계정당 초당 리필. 연결 지속율(10)의 다중 연결 합을 흡수하되 계정 차원 flood는 억제. |
+| `WS_MSG_RATE_ACCOUNT_REFILL_PER_SEC` | 20 | 계정당 초당 리필. 연결 지속률(10)의 다중 연결 합을 흡수하되 계정 차원 flood는 억제. |
 | `WS_MSG_RATE_MAX_VIOLATIONS` | 10 | 연속 위반 종료 임계. 일시 버스트엔 여유를 주되 지속 flooder는 빠르게 초과해 graceful close. |
 | `WS_MSG_RATE_ACCOUNT_MAX_ENTRIES` | 4096 | 계정 버킷 레지스트리 엔트리 수의 hard cap(keep-until-refilled backstop). 동시 live 계정 수 상한(`WS_MAX_CONNECTIONS` 1000, 계정당 5연결 하에 그 이하)을 여유 있게 초과해 정상 부하에서 cap 미도달. |
 
@@ -63,7 +63,7 @@ E3 하드닝 후속(#64). [`ws-resource-guard.md`](ws-resource-guard.md)(#54)가
 
 ### 회계 단위 — 연결 + 계정 AND
 
-프레임 하나는 연결 버킷과 계정 버킷을 **모두** 통과해야 accept된다(이슈 #64 "계정·연결별"에 충실). `check(now)`는 각 버킷을 자체 경과로 먼저 리필한 뒤, 둘 다 토큰이 있을 때만 각각 1개씩 소비한다(정원 check-then-increment 원자성 미러). 한쪽이라도 부족하면 어느 쪽도 소비하지 않아 부분 소비를 막는다. 정원(`connectionQuota`)이 계정당 연결 수(5)만 상한하므로 명시적 계정율 게이트가 별도로 필요하다.
+프레임 하나는 연결 버킷과 계정 버킷을 **모두** 통과해야 accept된다(이슈 #64 "계정·연결별"에 충실). `check(now)`는 각 버킷을 자체 경과로 먼저 리필한 뒤, 둘 다 토큰이 있을 때만 각각 1개씩 소비한다(정원 check-then-increment 원자성 미러). 한쪽이라도 부족하면 어느 쪽도 소비하지 않아 부분 소비를 막는다. 정원(`connectionQuota`)이 계정당 연결 수(5)만 상한하므로 명시적 계정률 게이트가 별도로 필요하다.
 
 토큰 버킷 알고리즘은 버스트 허용 + 평균율 제어를 함께 준다 — MUD 명령 패턴(가끔 버스트, 평소 저율)에 적합하고, 주입 clock으로 fake-clock 결정적 검증이 쉽다(슬라이딩 윈도우는 타임스탬프 배열 보관 비용·윈도우 경계 버스트 허점).
 
@@ -114,7 +114,7 @@ socket.on('message', (data) => {
 
 ## 관련 문서
 
-- [`transport-protocol.md`](transport-protocol.md) — 유량 게이트가 얹히는 message 처리 파이프라인 기준.
+- [`transport-protocol.md`](transport-protocol.md) — 유량 게이트가 적용되는 message 처리 파이프라인 기준.
 - [`protocol-events.md`](protocol-events.md) — `errorCodeSchema` 계약 기준.
 - [`ws-resource-guard.md`](ws-resource-guard.md) — 형제 방어 계층(연결 정원 + 아웃바운드 backpressure) 기준 문서.
 - [`auth-session.md`](auth-session.md) — arm 대상이 되는 인증된 연결의 게이트 기준.

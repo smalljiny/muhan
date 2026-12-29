@@ -11,11 +11,11 @@ async 전환 비용에 관해서는 두 갈래 조언이 대립하지 않고 층
 
 ## 1. 인메모리 기준 상태와 write-behind 영속화
 
-**DB를 진실의 원천으로 두면 산술이 무너진다.** PRDeving은 1000명 플레이어가 초당 1회 행동을 보내는 것만으로 초당 N회 쓰기가 발생하며, 여기에 경험치·타격·채팅이 얹힌다고 지적한다. 결론은 명시적이다 — "온라인 게임에서 세계 상태의 진실의 원천은 인메모리 월드 상태이지 데이터베이스가 아니다. DB는 진실의 원천이 아니라 **영속화 매체**로 간주한다" ([PRDeving](https://prdeving.wordpress.com/2023/09/29/mmo-architecture-source-of-truth-dataflows-i-o-bottlenecks-and-how-to-solve-them/)).
+**DB를 진실의 원천으로 두면 산술이 무너진다.** PRDeving은 1000명 플레이어가 초당 1회 행동을 보내는 것만으로 초당 N회 쓰기가 발생하며, 여기에 경험치·타격·채팅이 더해진다고 지적한다. 결론은 명시적이다 — "온라인 게임에서 세계 상태의 진실의 원천은 인메모리 월드 상태이지 데이터베이스가 아니다. DB는 진실의 원천이 아니라 **영속화 매체**로 간주한다" ([PRDeving](https://prdeving.wordpress.com/2023/09/29/mmo-architecture-source-of-truth-dataflows-i-o-bottlenecks-and-how-to-solve-them/)).
 
 > 이 명제는 본 저장소의 `docs/specs/save-policy.md`가 이미 채택한 입장과 같다. 리서치는 새 방향을 제시하기보다 **기존 결정을 외부 사례로 확증**한다.
 
-**write-behind의 동작과 대가.** 애플리케이션은 캐시에만 쓰고 즉시 성공을 응답받으며, 별도 백그라운드 프로세스가 주기적으로 DB에 동기화한다. 이득은 쓰기 지연 최소화와 **write coalescing**(같은 키에 대한 1000회 갱신이 최종값 1회 쓰기로 접힘)이다. 대가는 동기화 창 안에서의 **데이터 손실 위험**과 DB의 지연된 일관성이다 ([Redis Patterns](https://redis.antirez.com/fundamental/write-behind.html)).
+**write-behind의 동작과 대가.** 애플리케이션은 캐시에만 쓰고 즉시 성공을 응답받으며, 별도 백그라운드 프로세스가 주기적으로 DB에 동기화한다. 이득은 쓰기 지연 최소화와 **write coalescing**(같은 키에 대한 1000회 갱신이 최종값 1회 쓰기로 합쳐짐)이다. 대가는 동기화 창 안에서의 **데이터 손실 위험**과 DB의 지연된 일관성이다 ([Redis Patterns](https://redis.antirez.com/fundamental/write-behind.html)).
 
 동기화 프로세스의 표준 형태도 명시돼 있다 — dirty 플래그나 타임스탬프로 변경된 키를 스캔하고, DB에 쓰고, 동기화됨으로 표시한다. 그리고 **실패를 우아하게 처리해야 한다: DB 쓰기가 실패하면 해당 키는 재시도 대상으로 표시된 채 남아야 한다** ([Redis Patterns](https://redis.antirez.com/fundamental/write-behind.html)).
 
@@ -45,7 +45,7 @@ Unity 커뮤니티에서도 "아이템 정의 데이터와 인스턴스 데이�
 
 ### 3.2 실행 차원: 시그니처 파급이 비용의 본체
 
-async 전환은 찾아 바꾸기가 아니다. "**깨지는 것은 대부분 시그니처**다 — 블로킹을 멈추는 모든 메서드가 `Task`를 반환해야 하고, 그것이 인터페이스·생성자·`Dispose`·`lock` 블록·공개 API 표면으로 전파된다." 수십만 줄 규모 서비스에 1~3 스프린트를 잡고, **하나의 대형 PR이 아니라 여러 수직 슬라이스로** 진행하라고 권한다. 사전 준비 항목에 "작은 PR 다수를 허용하는 브랜치 전략 — 솔루션의 모든 시그니처를 바꾸는 400파일 PR은 리뷰되지 않는다"가 명시돼 있다 ([Start Debugging](https://startdebugging.net/2026/07/migrate-from-blocking-result-and-wait-calls-to-async-all-the-way-up-in-csharp/)).
+async 전환은 찾아 바꾸기가 아니다. "**깨지는 것은 대부분 시그니처**다 — 블로킹을 멈추는 모든 메서드가 `Task`를 반환해야 하고, 그것이 인터페이스·생성자·`Dispose`·`lock` 블록·공개 API로 전파된다." 수십만 줄 규모 서비스에 1~3 스프린트를 잡고, **하나의 대형 PR이 아니라 여러 수직 슬라이스로** 진행하라고 권한다. 사전 준비 항목에 "작은 PR 다수를 허용하는 브랜치 전략 — 솔루션의 모든 시그니처를 바꾸는 400파일 PR은 리뷰되지 않는다"가 명시돼 있다 ([Start Debugging](https://startdebugging.net/2026/07/migrate-from-blocking-result-and-wait-calls-to-async-all-the-way-up-in-csharp/)).
 
 전환을 **미룰 만한** 조건도 제시된다 — "한 번 실행하고 끝나는 CLI 도구 안의 블로킹 호출이면 미룰 가치가 있다." 뒤집으면 전환이 정당화되는 조건은 부하 상황의 스레드 풀 고갈이나 데드락 같은 **관측된 증상**이다 ([Start Debugging](https://startdebugging.net/2026/07/migrate-from-blocking-result-and-wait-calls-to-async-all-the-way-up-in-csharp/)).
 

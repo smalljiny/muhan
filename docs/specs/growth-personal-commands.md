@@ -2,7 +2,7 @@
 
 이슈 #346 "성장·개인 설정 명령" 여덟 동사(향상·직업전환·명명·칭호·칭호삭제·묘사·메모·기억)의 기준 문서다. 여덟 동사가 모두 이식돼 있다. §구성 요소부터 §결정까지와 §테스트 위치는 **명명**(원본 `chg_name`, `legacy/muhan/src/command8.c:1021-1103`)과 **기억**(원본 `moon_set`, `command8.c:1105-1147`)을 다룬다. 나머지는 [§메모](#메모)·[§직업전환](#직업전환)·[§칭호·묘사](#칭호묘사)·[§향상](#향상)이고, 범위 밖으로 남긴 일은 [§후속 자리](#후속-자리)에 있다.
 
-명명·기억은 캐릭터가 아니라 **미착용 소지품 물건 하나**를 바꾼다. 명명은 OCNAME(43)이 켜진 물건의 이름을 바꾸고 OCNAME을 끄고 ONAMED(47)를 켠다. 기억은 값(`value`)이 1001인 물건(실데이터에서는 초인의 돌 640)에 지금 방의 번호·이름을 새겨 기존 `마셔`의 초인의 돌 이동(`itemUseSpecialPotion.ts`)이 그 방으로 옮기게 한다. 바뀌는 필드는 모두 소유 문서 v2(`objectSchemaV2`)에 있어 캐릭터·물건 저장 스키마를 바꾸지 않는다.
+명명·기억은 캐릭터가 아니라 **미착용 소지품 아이템 하나**를 바꾼다. 명명은 OCNAME(43)이 켜진 아이템의 이름을 바꾸고 OCNAME을 끄고 ONAMED(47)를 켠다. 기억은 값(`value`)이 1001인 아이템(실데이터에서는 초인의 돌 640)에 지금 방의 번호·이름을 새겨 기존 `마셔`의 초인의 돌 이동(`itemUseSpecialPotion.ts`)이 그 방으로 옮기게 한다. 바뀌는 필드는 모두 소유 문서 v2(`objectSchemaV2`)에 있어 캐릭터·아이템 저장 스키마를 바꾸지 않는다.
 
 ## 구성 요소
 
@@ -39,7 +39,7 @@
 | N11 | command8.c:1096-1098 | 본인 | "이름 명명 되었습니다." |
 | N12 | command8.c:1100 | 같은 방(본인 제외) | "<이름>님이 자신의 물건에 이름을 명명합니다." |
 
-직업·레벨·실명·은신·전투·대기 검사가 없고 은신(PHIDDN)을 풀지 않는다. 물건 위치는 제자리이고(재접속하면 이름순으로 다시 놓인다), 서버는 와이어가 검증한 이름을 자르거나 다듬지 않는다.
+직업·레벨·실명·은신·전투·대기 검사가 없고 은신(PHIDDN)을 풀지 않는다. 아이템 위치는 제자리이고(재접속하면 이름순으로 다시 놓인다), 서버는 와이어가 검증한 이름을 자르거나 다듬지 않는다.
 
 ### 서버 흐름 — `item:rename`
 
@@ -70,7 +70,7 @@
 | M6 | command8.c:1139-1140 | 본인 두 줄 | "당신은 초인의 돌에 이곳의 장소를 기억시킵니다. 초인의 돌이 갑자기 밝은 빛을 내다 다시 투명해 집니다." |
 | M7 | command8.c:1142-1144 | 새김 | `value` = 방 번호, `description` = "<방 이름>의 광경이 어른거립니다.", `keys[1]` = 방 이름 |
 
-물건 종류·이름·OSPECI와 방 플래그(RNOTEL 등)를 보지 않는다 — `value`가 1001이면 무엇이든 새긴다. 문구는 늘 "초인의 돌"이다. 기억 뒤에는 `keys[1]`이 `돌`에서 방 이름으로 바뀌어 `돌`로 지목되지 않는다(`초인`으로 지목한다). `value`는 상점 판매가이기도 해서 기억 뒤 판매가는 방 번호가 된다.
+아이템 종류·이름·OSPECI와 방 플래그(RNOTEL 등)를 보지 않는다 — `value`가 1001이면 무엇이든 새긴다. 문구는 늘 "초인의 돌"이다. 기억 뒤에는 `keys[1]`이 `돌`에서 방 이름으로 바뀌어 `돌`로 지목되지 않는다(`초인`으로 지목한다). `value`는 상점 판매가이기도 해서 기억 뒤 판매가는 방 번호가 된다.
 
 ### 서버 흐름 — `item:remember`
 
@@ -108,7 +108,7 @@ item:renameObserved { actor } · item:rememberObserved { actor }        // 같�
 - 지목은 `targetOrdinalPayloadSchema`(이름 1..32자, 서수 1..99)를 쓴다. 판정 거부는 `error{rule_rejected, 원문, correlationId: id}` 1건이고, 결과 이벤트는 상관 키 없는 상태 이벤트다.
 - 본인 응답 순서는 `inventory:updated` → `item:renamed` | `item:remembered`, 관찰자 통지는 본인 반환 전이다.
 - 클라이언트 분류: `CLEARS_TRANSIENT_ERROR`는 본인 결과 둘 true·관찰 둘 false, `COMBAT_LOG_TYPES`는 넷 모두 false다.
-- 판별 union variant를 더해 프로토콜 번호를 올렸다. 번호는 [`transport-protocol.md`](transport-protocol.md)가 소유한다.
+- 판별 union variant를 더해 프로토콜 번호를 올렸다. 번호는 [`transport-protocol.md`](transport-protocol.md)가 담당한다.
 
 ## 마킹 순서
 
@@ -149,8 +149,8 @@ item:renameObserved { actor } · item:rememberObserved { actor }        // 같�
 
 | 항목 | 결정 | 근거 |
 |---|---|---|
-| 범위·분할 | #346을 다섯 갈래로 나누고 명명·기억을 먼저 옮겼다(§후속 자리) | 여덟 동사가 물건 문서·캐릭터 필드·새 컬렉션·최대치 식으로 저장 계층이 갈린다 |
-| 스키마 | 캐릭터·물건 저장 스키마를 바꾸지 않는다 | 바뀌는 필드가 모두 소유 문서 v2에 있다 |
+| 범위·분할 | #346을 다섯 갈래로 나누고 명명·기억을 먼저 옮겼다(§후속 자리) | 여덟 동사가 아이템 문서·캐릭터 필드·새 컬렉션·최대치 식으로 저장 계층이 갈린다 |
+| 스키마 | 캐릭터·아이템 저장 스키마를 바꾸지 않는다 | 바뀌는 필드가 모두 소유 문서 v2에 있다 |
 | 와이어 파일 | 명령·이벤트를 새 파일 두 개에 둔다 | `commands.ts`·`events.ts`가 800줄 상한에 가깝다 |
 | 서수·이름 해석 위치 | 클라이언트가 원문 줄을 원본대로 다시 읽고 서버는 와이어 값만 판정한다 | 원본은 파서 서수를 버리고 원문을 다시 읽는다. 원문 줄은 클라이언트에만 있다 |
 | 이름 문자 | 입력란이 이름 금지 집합을 지우고 와이어가 다시 막는다. 저장 스키마는 그대로 | 관찰자 문구·소지품 목록에 그대로 나오는 이름이다. 저장 스키마는 구조·길이만 본다(#338) |
@@ -232,7 +232,7 @@ memo:delivered { memos: { sender, sentAt, text }[] }    // 1~40건, 남긴 순. 
 
 1. `listForRecipient`로 남긴 순 최대 40건을 읽는다. 0건이면 끝이다.
 2. 같은 배치가 아니거나 레지스트리에 없으면 보내지도 지우지도 않는다.
-3. `memo:delivered` 한 건으로 보낸다. 저장 스키마는 금지 문자를 검사하지 않으므로 `toMemoView`가 본문을 다시 정규화해 80바이트로 자르고, 보낸이 이름은 우편과 함께 쓰는 `toSenderName`(`packages/server/src/mail/senderName.ts`)으로 정리한다. 이름 금지 문자를 지우고 코드 포인트 64자로 자르며, 남은 글자가 없거나 공백뿐이면 "누군가"다([`mail.md`](mail.md)). 송신이 던지거나 `sendToCharacter`가 `true`를 돌려주지 않으면 지우지 않는다. link-dead 유예 동안에는 라이브 엔트리가 남아 2의 판정만으로 끊긴 연결을 가르지 못하기 때문이다. 바인딩이나 소켓이 없을 때, 그리고 `safeSend`가 이벤트를 버렸을 때(소켓이 열려 있지 않음, 송신 버퍼 상한 초과, 동기 전송 오류) `false`다.
+3. `memo:delivered` 한 건으로 보낸다. 저장 스키마는 금지 문자를 검사하지 않으므로 `toMemoView`가 본문을 다시 정규화해 80바이트로 자르고, 보낸이 이름은 우편과 함께 쓰는 `toSenderName`(`packages/server/src/mail/senderName.ts`)으로 정리한다. 이름 금지 문자를 지우고 코드 포인트 64자로 자르며, 남은 글자가 없거나 공백뿐이면 "누군가"다([`mail.md`](mail.md)). 송신이 던지거나 `sendToCharacter`가 `true`를 돌려주지 않으면 지우지 않는다. link-dead 여유 기간 동안에는 라이브 엔트리가 남아 2의 판정만으로 끊긴 연결을 가르지 못하기 때문이다. 바인딩이나 소켓이 없을 때, 그리고 `safeSend`가 이벤트를 버렸을 때(소켓이 열려 있지 않음, 송신 버퍼 상한 초과, 동기 전송 오류) `false`다.
 4. 보낸 `_id`만 지운다. 조회 뒤 들어온 메모는 남는다.
 
 오류는 로그만 남기고 편지 알림을 막지 않는다. 아래 [알려진 한계](#메모-알려진-한계)를 빼면 전달은 최소 한 번이다. 송신 뒤 삭제 전에 프로세스가 죽거나 곧바로 다시 접속하면 같은 메모가 한 번 더 보일 수 있다. 남은 메모는 다음 새 배치 때 전달한다.
@@ -299,7 +299,7 @@ memo:delivered { memos: { sender, sentAt, text }[] }    // 1~40건, 남긴 순. 
 | 정규화(D6) | 입력란·서버·송출이 `normalizeChatText`를 쓰고 저장은 구조·길이만 본다 | 한 줄 본문이라 채팅과 같은 규칙이 맞다 |
 | 전달(D7) | 보낸 `_id`만 지우고, 소켓에 넘기지 못했으면 남긴다. 버린 것은 `safeSend`가 결과로 알린다 | 드문 중복이 유실보다 낫다. 호출부가 소켓 상태를 따로 보면 버퍼 상한 규칙이 두 곳에 생긴다 |
 | 색(D11) | 옮기지 않는다 | 이벤트 로그에 행별 색 갈래가 없다 |
-| 와이어(D12·D13) | 새 `memo:` 이름과 새 파일 두 개. 번호는 [`transport-protocol.md`](transport-protocol.md)가 소유한다 | `commands.ts`·`events.ts`가 800줄 상한에 가깝다 |
+| 와이어(D12·D13) | 새 `memo:` 이름과 새 파일 두 개. 번호는 [`transport-protocol.md`](transport-protocol.md)가 담당한다 | `commands.ts`·`events.ts`가 800줄 상한에 가깝다 |
 | 주입(D14) | `MemoStore`에 이름 조회를 함께 두고 묶음의 선택 필드로 넘긴다 | 필드 하나로 등록과 미등록이 갈린다 |
 | 알림 사슬(D15) | `withMailNotice` 한 곳에서 메모 → 편지 순서로 돌린다 | 따로 감싸면 저장소 응답 순서에 따라 편지 알림이 먼저 올 수 있다 |
 | 문서 위치(D16) | 이 문서에 절을 두고 `mail.md`에는 한 줄만 둔다 | 명령 범위가 #346이다 |
@@ -413,7 +413,7 @@ progress:classChangeComposing {} · progress:classChanged {}   // 본인 상태 
 - 두 명령 모두 인자가 없다. 새 직업은 서버가 정한다 — 직업을 받으면 조작 프레임으로 다른 직업을 고를 수 있다.
 - 거부는 `error{rule_rejected, 원문, correlationId: id}` 1건이고 상태를 바꾸지 않는다. 확정 성공 응답 순서는 `progress:classChanged` → `character:stats`다. 직업 값은 싣지 않는다(클라이언트에 직업 라이브 상태가 없다).
 - 클라이언트 분류: `CLEARS_TRANSIENT_ERROR`는 두 이벤트 true, `COMBAT_LOG_TYPES`는 둘 다 false다.
-- 판별 union variant를 더해 프로토콜 번호를 올렸다. 번호는 [`transport-protocol.md`](transport-protocol.md)가 소유한다.
+- 판별 union variant를 더해 프로토콜 번호를 올렸다. 번호는 [`transport-protocol.md`](transport-protocol.md)가 담당한다.
 
 ### 서버 흐름
 
@@ -429,7 +429,7 @@ deps `ClassChangeHandlerDeps`는 `liveRegistry`·`resolveRoom`·`combatRegistry`
 | 4(확정) | `commitRefreshedCharacter(deps, live, 결과, now)` — (등록 전투상태가 있을 때) 재조립(던지면 라우터가 `error{internal}`로 격리, 문서·전투상태 불변) → hp·mp 동기 → register → `markCharacterDirty` 1회 | — |
 | 5(확정) | 본인 `[progress:classChanged, characterStatsEvent(결과, now)]` | :1168 |
 
-착용 물건은 그대로 둔다(착용 직업 제한은 착용 시점에만 본다). 주문 지식·계열 숙련·자기 강화 기술 상태·일일 카운터·금화·성향은 바꾸지 않는다. 명중표·최대치가 직업에서 파생되므로 전투상태 재조립이 필요하다. 마킹은 캐릭터 문서 1회라 [`save-policy.md`](save-policy.md) 마킹 순서 표에 따로 행을 두지 않는다(연마와 같다).
+착용 아이템은 그대로 둔다(착용 직업 제한은 착용 시점에만 본다). 주문 지식·계열 숙련·자기 강화 기술 상태·일일 카운터·금화·성향은 바꾸지 않는다. 명중표·최대치가 직업에서 파생되므로 전투상태 재조립이 필요하다. 마킹은 캐릭터 문서 1회라 [`save-policy.md`](save-policy.md) 마킹 순서 표에 따로 행을 두지 않는다(연마와 같다).
 
 ### 입력란·composer·표시
 
@@ -473,7 +473,7 @@ deps `ClassChangeHandlerDeps`는 `liveRegistry`·`resolveRoom`·`combatRegistry`
 | 새 직업 결정 | 확정 명령에 직업을 싣지 않고 서버가 지금 방에서 정한다 | 원본도 확정 때 방에서 다시 계산한다(:1158-1162) |
 | 영속·라이브 | `commitRefreshedCharacter` — 재조립 → register → `markCharacterDirty` 1회 | 연마와 같은 캐릭터 한 문서 경로 |
 | deps | 연마 deps를 참조 그대로 싣는다 | 같은 원재료다. 새 조립 파일이 필요 없다 |
-| 착용 물건 | 그대로 둔다. 다시 검사하거나 벗기지 않는다 | 원본이 검사하지 않고 포트도 착용 시점에만 본다 |
+| 착용 아이템 | 그대로 둔다. 다시 검사하거나 벗기지 않는다 | 원본이 검사하지 않고 포트도 착용 시점에만 본다 |
 | 와이어 파일 | 명령·이벤트를 새 파일 두 개에 둔다 | `commands.ts`·`events.ts`가 800줄 상한에 가깝다 |
 | 확인 판정·문구 | `line.startsWith('예')`, 취소 문구의 마침표 없음·"수련하는곳에서는" 띄어쓰기 등 원문 그대로 | 완료 기준이 원본 판정·문구다 |
 | 패거리 명단 | 옮기지 않는다 | 명부가 읽을 때마다 캐릭터 문서의 직업을 써서 갱신할 것이 없다([`family-guild.md`](family-guild.md)) |
@@ -564,7 +564,7 @@ deps `ClassChangeHandlerDeps`는 `liveRegistry`·`resolveRoom`·`combatRegistry`
 
 ### 저장 필드와 와이어
 
-캐릭터 문서 선택 필드 `title`(원본 바이트 폭 ≤ 78)·`description`(≤ 79, 끝 공백 포함)이다. 키 부재와 `''`는 없음이고, 지우기는 키 삭제가 아니라 `''` 대입이다(flush가 `$set`만 쓴다). 저장 스키마는 **길이만** 본다 — 금지 집합을 넓혀도 기존 문서 로드가 깨지지 않게 한다(#338). backfill과 `schemaVersion` 변경이 없다.
+캐릭터 문서 선택 필드 `title`(원본 바이트 폭 ≤ 78)·`description`(≤ 79, 끝 공백 포함)이다. 키가 없는 경우와 `''`는 없음이고, 지우기는 키 삭제가 아니라 `''` 대입이다(flush가 `$set`만 쓴다). 저장 스키마는 **길이만** 본다 — 금지 집합을 넓혀도 기존 문서 로드가 깨지지 않게 한다(#338). backfill과 `schemaVersion` 변경이 없다.
 
 ```text
 character:showTitle { id? } · character:setTitle { title, id? } · character:clearTitle { id? }
@@ -576,7 +576,7 @@ info:result 누구 접속자·사용자검색·건강·정보의 title?   // 고
 
 - 폭은 와이어와 저장 모두 `legacyBytesSchema`(`packages/shared/src/protocol/legacyText.ts`)가 본다. `playerTitleTextSchema`는 폭 ≤ 78, 이름 금지 문자 없음, 공백 아닌 글자 하나 이상이다. 묘사 몸통은 `''` 또는 같은 규칙의 폭 ≤ 28이다. 28은 줄 상한 31에서 가장 짧은 동사 `묘`(2)와 공백(1)을 뺀 값이다.
 - 결과는 본인에게만 1건 가는 상태 이벤트라 `correlationId`가 없다. 거부는 `error{rule_rejected, 원문, correlationId: id}` 1건이다.
-- 클라이언트 분류: `CLEARS_TRANSIENT_ERROR`는 두 이벤트 true, `COMBAT_LOG_TYPES`는 둘 다 false, 채널 분류는 `game`이다. 프로토콜 번호는 [`transport-protocol.md`](transport-protocol.md)가 소유한다.
+- 클라이언트 분류: `CLEARS_TRANSIENT_ERROR`는 두 이벤트 true, `COMBAT_LOG_TYPES`는 둘 다 false, 채널 분류는 `game`이다. 프로토콜 번호는 [`transport-protocol.md`](transport-protocol.md)가 담당한다.
 
 ### 서버 흐름
 
@@ -631,7 +631,7 @@ db.characters.updateMany(
 | 금지 집합 | 칭호·묘사 모두 본문 집합보다 좁은 이름 집합 | 칭호는 이름 바로 곁에 찍혀 사칭 경로가 된다 |
 | 끝 공백 | 묘사 저장값에 원본처럼 공백 하나를 붙인다 | 봐·건강의 `${description}서 있습니다.` 표시를 바꾸지 않는다 |
 | 이벤트 | 칭호 보기·설정·삭제를 이벤트 하나의 `change`로 가른다 | 세 문구가 같은 값을 쓴다 |
-| 표시 값 | 서버는 칭호 원문만 싣고 클라이언트가 그린다 | 키 부재가 직업·레벨 칭호라 기존 결과가 그대로다 |
+| 표시 값 | 서버는 칭호 원문만 싣고 클라이언트가 그린다 | 키가 없는 경우가 직업·레벨 칭호라 기존 결과가 그대로다 |
 | 길이 재는 때 | 금지 문자를 지우기 전 원문 폭으로 잰다. 동사 폭은 서버가 모르므로 묘사 와이어 상한은 닿을 수 있는 최대 몸통 28이다 | 원본 T2·D3이 원문 줄로 잰다 |
 | 공백만 남는 값 | 입력란이 칭호는 보기, 묘사는 지우기로 바꿔 보낸다 | 정상 입력이 `bad_payload`가 되지 않게 한다(#378과 같은 구멍을 막는다) |
 | 색 코드 | 저장은 코드 포함 원문, 표시에서만 지운다 | 색을 나중에 그려도 데이터가 남는다 |
@@ -650,7 +650,7 @@ db.characters.updateMany(
 | `packages/shared/src/naming/playerTitle.test.ts`·`.property.test.ts` | R1~R6 대조 표, 접두·폭 상한(property) |
 | `packages/server/src/character/titleDescription.test.ts` | 적용·송출 정규화, 입력 문서 불변 |
 | `packages/server/src/ws/handlers/titleDescription.test.ts`·`.property.test.ts`·`.markOrder.test.ts` | 응답·거부·확정 횟수, 바뀐 필드 한정(property), register → 마킹 순서 |
-| `packages/server/src/ws/handlers/infoCommand.titleDescription.test.ts` | 누구·사용자검색·건강·정보·봐의 칭호·묘사 값과 키 부재 |
+| `packages/server/src/ws/handlers/infoCommand.titleDescription.test.ts` | 누구·사용자검색·건강·정보·봐의 칭호·묘사 값과 키 없음 |
 | `packages/server/src/ws/router.titleDescription.test.ts`·`titleDescriptionLiveWorld.integration.test.ts` | 조건부 등록, 실소켓 설정·조회·저장·재접속·삭제 |
 | `packages/client/src/commandLine/interpretTitleDescriptionCommand.test.ts`·`.property.test.ts` | 판정 순서·폭 경계, `bad_payload` 없음(property) |
 | `packages/client/src/components/describeTitleDescriptionEvent.test.ts`·`describeWhoEvent.title.test.ts`·`describeStatusSheet.title.test.ts` | 다섯 문구, 칭호 열과 잘라내기 |
@@ -709,7 +709,7 @@ chat:notice { notice: { kind: 'statUpgrade', name } }
 
 ### 향상 서버 흐름
 
-1. 입력은 등록 전투상태가 있으면 그 체력·도력을 얹은 문서, 없으면 라이브 문서다.
+1. 입력은 등록 전투상태가 있으면 그 체력·도력을 반영한 문서, 없으면 라이브 문서다.
 2. `judgeStatUpgrade`가 거부하면 굴림·상태·마킹 없이 끝난다. 최대치 상한(U5·U7)은 잠력격발 +100을 포함한 유효 최대치, 능력치 상한(U10)은 자기 강화 기술을 포함한 유효 능력치로 본다.
 3. `applyStatUpgrade`가 새 문서를 만든다. 증가는 가산분과 base `stats`에 쓰고, 체력·도력을 사면 그 현재치를 새 유효 최대치로 채운다. 굴림은 부팅 전투 RNG(`defaultCombatRng`)다.
 4. `commitRefreshedCharacter`로 확정한다(재조립 → register → 마킹 1회). 재조립이 던지면 문서는 그대로다.
@@ -717,7 +717,7 @@ chat:notice { notice: { kind: 'statUpgrade', name } }
 
 ### 향상 저장
 
-`hpMaxBonus`·`mpMaxBonus`는 0 이상 정수인 선택 필드이고 키 부재는 0과 같다. 상한은 두지 않는다(원본의 2000 절단은 주석 처리돼 있다). `resolveHpMax`·`resolveMpMax`의 초인 갈래만 800·600에 더하고 다른 직업은 읽지 않는다. 최대치를 쓰는 곳은 모두 이 resolver를 거치므로 재생·부활·치유·건강 표시가 그대로 따른다.
+`hpMaxBonus`·`mpMaxBonus`는 0 이상 정수인 선택 필드이고 키가 없으면 0과 같다. 상한은 두지 않는다(원본의 2000 절단은 주석 처리돼 있다). `resolveHpMax`·`resolveMpMax`의 초인 갈래만 800·600에 더하고 다른 직업은 읽지 않는다. 최대치를 쓰는 곳은 모두 이 리졸버를 거치므로 재생·부활·치유·건강 표시가 그대로 따른다.
 
 ### 향상 입력란·표시
 
@@ -747,8 +747,8 @@ db.characters.updateMany(
 
 | 항목 | 결정 | 근거 |
 |---|---|---|
-| 저장 | 선택 필드 둘, `schemaVersion` 8 유지, backfill 없음 | 기존 문서가 모두 통과하고 키 부재가 0과 같다 |
-| 가산 위치 | resolver의 초인 갈래 한 곳 | 원본 가산분은 초인에게만 생긴다. 소비처를 바꾸지 않는다 |
+| 저장 | 선택 필드 둘, `schemaVersion` 8 유지, backfill 없음 | 기존 문서가 모두 통과하고 키가 없는 경우가 0과 같다 |
+| 가산 위치 | 리졸버의 초인 갈래 한 곳 | 원본 가산분은 초인에게만 생긴다. 소비처를 바꾸지 않는다 |
 | 대상 열거 | 모르는 단어를 `unknown`으로 서버에 보낸다 | 경험치·금화(U3·U4)가 모르는 단어(U12)보다 먼저다. 자유 텍스트가 와이어에 없다 |
 | 판정 입력 | 상한은 유효 최대치·유효 능력치로 보고, 구입 뒤 현재치도 유효 최대치로 채운다 | 원본은 잠력격발·자기 강화 기술이 저장값을 직접 바꿔 비교값에 가산이 들어 있다 |
 | 공지 수신자 | 잡담듣기 거부와 무관하게 모두에게 보낸다 | 원본이 `broadcast_all`이다. 수련 공지와 같다 |

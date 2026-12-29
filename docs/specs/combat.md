@@ -332,7 +332,7 @@ health-pulse는 5초 주기 반복 writer라 write-behind의 field-ownership 위
 - **exp/alignment 소스**: `CreatureInstance.experience`/`alignment` 선택 필드(`?? 0` 폴백). 인스턴스 생성
   시 `creatures.json`(port `readCrt` offset 344/324)의 실제 값을 항상 채운다.
 
-### 전투 AI — 선공 타깃선정·도주
+### 전투 AI — 선공 타깃 선정·도주
 
 `selectAggroTarget(attacker, players, rng)`은 적이 없는 몬스터가 먼저 공격할 대상을 **가중 랜덤**으로 뽑는다.
 (`lowest_piety`라는 이름은 잘못 붙은 것이다. argmin이 아니라 `weight = max(1, C - piety)` 가중 랜덤이다.)
@@ -402,7 +402,7 @@ PFEARS(`ff` 공식 굴림)를 보는 else-if 체인으로 도주 여부를 boole
   틱의 뒤 몬스터는 `room.occupants`에서 도망자를 찾지 못해 공격하지 않는다. 출발 방 비활성화와 도착 방 몬스터의
   같은 틱 행동은 [movement-rooms.md](movement-rooms.md) §도망 경로가 기준이다.
 
-### 몬스터 기반 틱(`onCombatTick`) — #91 라운드순서
+### 몬스터 기반 틱(`onCombatTick`) — #91 라운드 순서
 
 `createCombatTick(deps)`는 deps를 클로저로 묶어 creature-spawn의 `onCombatTick` 핸들러를 만든다.
 `resolveAttack`이 fire-free가 되면서(위 절) 오라클의 근접 라운드 순서를 충실히 재현할 수 있게 됐다.
@@ -484,7 +484,7 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
 (`defaultCombatRng`), 시계(`bundle.now`)다. 원장이 갈리면 반격 피해가 오프너 처치 보상에서 빠지고, 레지스트리가
 갈리면 반격으로 깎인 hp가 공격 핸들러와 세션 종료에 보이지 않는다. 시전 seam은 `crtSpell`이고, 라운드 보고는
 라운드 통지기(`ws/combatRoundNotifier.ts`)가 받아 수신자별로 `combat:round`·`character:stats` 등을 보낸다
-(수신자 투영은 `ws/combatRoundProjection.ts`, 와이어 계약은 [protocol-events.md](protocol-events.md)).
+(수신자 변환은 `ws/combatRoundProjection.ts`, 와이어 계약은 [protocol-events.md](protocol-events.md)).
 통지기·공격 핸들러·presence 방송기는 `createLiveWorldWiring`이 한 번 만든 **같은 `sendToRoom` 인스턴스**를 쓴다.
 선공 seam `onAggro`에는 선공 통지기(`ws/aggroNotifier.ts`의 `createAggroNotifier`)를 꽂는다. 통지기는 라운드
 통지기와 같은 `sendToRoom`·`resolveCharacterName`을 받아 방 점유자 전원(표적 포함)에게 `combat:aggro`를 보낸다.
@@ -510,7 +510,7 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
 - **투명 공격자의 관찰자 필터(#229)**: 2a `combat:observed`는 공격자가 그 관찰자에게 투명(PINVIS이고 관찰자에게
   PDINVI 없음)이면 그 관찰자에게 보내지 않는다. 공격 시작 시 투명을 푸므로(아래) 근접 공격의 공격자는 해제 뒤라
   통지 시점에는 투명이 아니고, 이 필터는 같은 경로를 쓰는 다른 관찰자 통지(주문 시전)와 공유하는 단일 지점이다.
-  원본처럼 "누군가"로 가리지 않고 노출만 막는다. 2b `world:room`은 이 필터를 쓰지 않고 관찰자별 방 뷰 투영이
+  원본처럼 "누군가"로 가리지 않고 노출만 막는다. 2b `world:room`은 이 필터를 쓰지 않고 관찰자별 방 뷰 변환이
   투명 점유자를 뺀다. 아이템 줍기 관찰 통지와 잠력격발 관찰 통지는 같은 판정으로 비감지 관찰자에게 보내지 않고,
   경험치 흡수 관찰 통지는 표적이 투명하면 같은 판정을 쓴다. 방 채팅 `chat:said`의 say·yell·pose 화자는 수신자에게 투명이면 null 쌍으로 가린다(#259, 상세는
   [magic.md](magic.md) §버프 주문 경로). 잡담·몬스터 라운드·선공 통지는 오라클대로 바꾸지 않는다.
@@ -565,7 +565,7 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
   각각 격리한다(#226). (c)는 `sendToRoom(출발 방, 뷰, new Set([사망자]))` 한 번이다. 출발 방 ≠ 부활 방이면 사망자는 이미
   점유자가 아니라 exclude가 아무 일도 하지 않고, 같은 방(예: 1008)이면 사망자 본인은 (a)가 이미 방 뷰를 받았으므로
   다른 점유자만 갱신된 바닥을 받는다. 낙하한 것이 없어도(RSUVIV 등) 보낸다. 사망자 라이브 엔트리가 없으면
-  (a)·(b)만 건너뛰고 (c)는 방 노드만으로 투영해 보낸다. 몬스터도 같은 라운드에 죽으면 4단계와 같은 방 뷰가 두 번
+  (a)·(b)만 건너뛰고 (c)는 방 노드만으로 변환해 보낸다. 몬스터도 같은 라운드에 죽으면 4단계와 같은 방 뷰가 두 번
   갈 수 있으나 스냅샷 이벤트라 무해하다.
 - **사망 seam(`firePlayerDeath`) 실처리**: `ws/assembleDeathSeams.ts`가 상태와 장비를 바꾸고 아무것도 전송하지 않는다.
   **준비**와 **확정**으로 나뉜다. 준비는 상태를 바꾸지 않는다: (0) 부활 방(`DEFAULT_REVIVE_ROOM` 1008 또는 주입값)과
@@ -658,7 +658,7 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
 
 사람에게 죽은 플레이어는 별도 seam `DeathSeams.firePvpDeath(dead, room, now, killerId)`가 처리한다(`ws/assembleDeathSeams.ts`). 기존 `firePlayerDeath`의 `killer?: CreatureInstance`를 넓히지 않는다 — 그러면 `killer === undefined ? 'player' : 'creature'` 판정이 플레이어 처치자를 조용히 몬스터 원인으로 읽는다. `firePlayerDeath`의 준비·확정 단계를 PvP 모드 인자로 공유하고 세 가지만 다르다.
 
-1. **부활 문서**: 라이브 문서에 `applyVitals`로 전투상태 hp·mp를 먼저 얹고(mp 하한이 세션 권위 값을 보게) `applyPlayerDeath(…, { reviveRoom, killedBy: 'player' })`를 적용한다. `killedBy: 'player'`면 경험치 손실·하한 클램프를 건너뛰고(경험치 무손실), 숙련은 대련장이 아니고 처치자가 전쟁 상대도 아니면 몬스터 사망과 같은 식으로 줄이며(아래 "무기 숙련"의 하향), hp는 유효 최대치로 풀회복하며, `mpCurrent = max(현재 mp, trunc(유효 최대 mp / 10))`이다(creature.c:461-462). 독·질병 해제와 부활 방은 같다.
+1. **부활 문서**: 라이브 문서에 `applyVitals`로 전투상태 hp·mp를 먼저 얹고(mp 하한이 세션 기준 값을 보게) `applyPlayerDeath(…, { reviveRoom, killedBy: 'player' })`를 적용한다. `killedBy: 'player'`면 경험치 손실·하한 클램프를 건너뛰고(경험치 무손실), 숙련은 대련장이 아니고 처치자가 전쟁 상대도 아니면 몬스터 사망과 같은 식으로 줄이며(아래 "무기 숙련"의 하향), hp는 유효 최대치로 풀회복하며, `mpCurrent = max(현재 mp, trunc(유효 최대 mp / 10))`이다(creature.c:461-462). 독·질병 해제와 부활 방은 같다.
 2. **장비 낙하 원인은 `'player'`**: 무기는 바닥 temp_perm, 나머지 착용품은 모두 바닥이다. RSUVIV 방이거나 처치자가 전쟁 상대면 장비를 유지한다([items-equipment.md](items-equipment.md) §플레이어 사망 장비 처리).
 3. **`forgetEnemy`를 부르지 않는다**: 처치자가 몬스터가 아니다. 원본 RSUVIV 갈래의 `del_enm_crt(피해자, 처치자 플레이어)`는 플레이어에게 적 목록이 없어 무동작이다. `killerId`는 로그 context에만 싣는다.
 
@@ -721,8 +721,8 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
 - **가변 carve-out**: 이 객체는 가변이다. 전투 resolver가 `hpCurrent`/`mpCurrent`/`nextAttackAt`을
   in-place로 갱신하고, 레지스트리는 그 참조를 들고 있다.
 - `nextAttackAt`은 몬스터의 `nextActionAt`과 다른 별도 필드(플레이어 세션 액터 타이머)다.
-- `nextKickAt?`(차기 LT_KICK, 선택·부재 = 0)은 `nextAttackAt`과 독립인 별도 슬롯이다. 저장하지 않고 `toCarry`로 재조립을, `combatTimerMemory`로 세션 종결을 넘긴다([class-skills.md](class-skills.md) "대기 슬롯").
-- `nextTurnAt?`(대기 공유 기술 LT_TURNS, 선택·부재 = 0)은 혈도봉쇄·독살포·방혼술·흡성대법이 공유하는 슬롯이다. 저장하지 않고 `toCarry`로 재조립을, `combatTimerMemory`로 세션 종결을 넘기며 `nextAttackAt`은 `max`로만 갱신한다([class-skills.md](class-skills.md) "직업 대기 공유 기술").
+- `nextKickAt?`(차기 LT_KICK, 선택·없음 = 0)은 `nextAttackAt`과 독립인 별도 슬롯이다. 저장하지 않고 `toCarry`로 재조립을, `combatTimerMemory`로 세션 종결을 넘긴다([class-skills.md](class-skills.md) "대기 슬롯").
+- `nextTurnAt?`(대기 공유 기술 LT_TURNS, 선택·없음 = 0)은 혈도봉쇄·독살포·방혼술·흡성대법이 공유하는 슬롯이다. 저장하지 않고 `toCarry`로 재조립을, `combatTimerMemory`로 세션 종결을 넘기며 `nextAttackAt`은 `max`로만 갱신한다([class-skills.md](class-skills.md) "직업 대기 공유 기술").
 - `nextCastAt`(#122)은 재시전 대기시간 타이머다. 시전 핸들러가 `hit`·`self`·`restored`(지원 주문 성공, #228) 뒤 등록 상태에 쓰고, 근접 `nextAttackAt`과 독립이며 저장하지 않는다(재부팅 시 0).
 - **세션을 넘기는 만료 시각(#426)**: `combat/combatTimerMemory.ts`가 `nextAttackAt`·`nextCastAt`·`nextKickAt`·`nextTurnAt`·`charmedUntil`
   다섯 값만 캐릭터별로 기억한다. 진입 래퍼의 `release`가 전투상태를 지우기 직전에 기억하고, 등록된 전투상태가 없는 `place`가
@@ -994,8 +994,8 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
   (command1.c:217) 뒤 `init_ply`(player.c:92, 121-126)로 `LT_HEALS={ltime:t, interval:0}`에서 시작하고, 기존 캐릭터는
   저장된 잔여 대기를 이어받는다. 평가는 진입 시 `init_ply`의 `update_ply`(player.c:219 — 재생 조건 `t > LT(...)`는
   엄격 비교라 같은 초면 거짓이고 초 경계를 넘었으면 통과할 수 있다, player.c:587), `update_users` 20초 정기 호출
-  (update.c:49-50), 종료 경로(command5.c:1093, player.c:325)에서 일어나 포트의 1Hz 평가와 다르다. 상수 정합은 재생
-  주기 정합과 함께 다룰 후속이며 담당 이슈 미등록이다. 첫 간격은 서버를 시작한 뒤 처음 보는 캐릭터에게만 쓰인다. 다시
+  (update.c:49-50), 종료 경로(command5.c:1093, player.c:325)에서 일어나 포트의 1Hz 평가와 다르다. 상수 일치는 재생
+  주기 일치와 함께 다룰 후속이며 담당 이슈 미등록이다. 첫 간격은 서버를 시작한 뒤 처음 보는 캐릭터에게만 쓰인다. 다시
   로그인하면 원본처럼 남은 일정을 잇는다(#429). 원본과 달리 나가 있는 동안에도 시각이 흐르고, 일정을 메모리에만 두므로
   서버를 다시 시작하면 처음부터 잡힌다.
 - **OQ2 — statusEffects 와이어 미노출(유보)**: `character:stats`는 자원·레벨·경험치·능력치·금화를 싣지만 `statusEffects`는

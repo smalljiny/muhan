@@ -1,6 +1,6 @@
-# 태워·소각·감정 — 물건 소각과 도둑 감정 (item-burn-appraise)
+# 태워·소각·감정 — 아이템 소각과 도둑 감정 (item-burn-appraise)
 
-입력란 `<물건> [n] 태워`·`<물건> [n] 소각`과 `<물건> [n] 감정`을 원본 `burn`(`legacy/muhan/src/command2.c:1692-1754`)과 `info_obj`(`legacy/muhan/src/command3.c:958-1045`)의 판정 순서·문구대로 처리하는 기준 문서(#343 일부). 태워는 본인 미착용 소지품 하나를 없애고 금화 4냥·경험치 1(행운이면 금화 +100000·경험치 +10 추가)을 주며 2초 대기를 건다. 감정은 도둑(또는 class ≥ INVINCIBLE)이 자기 미착용 소지품 하나의 이름·사용회수·종류·타격치/방어력·특성을 본다. `줘`는 [`item-give.md`](item-give.md), `교환`은 [`item-trade.md`](item-trade.md)가 기준이다.
+입력란 `<물건> [n] 태워`·`<물건> [n] 소각`과 `<물건> [n] 감정`을 원본 `burn`(`legacy/muhan/src/command2.c:1692-1754`)과 `info_obj`(`legacy/muhan/src/command3.c:958-1045`)의 판정 순서·문구대로 처리하는 기준 문서(#343 일부). 태워는 본인 미착용 소지품 하나를 없애고 금화 4냥·경험치 1(행운이면 금화 +100000·경험치 +10 추가)을 주며 2초 대기를 건다. 감정은 도둑(또는 class ≥ INVINCIBLE)이 자기 미착용 소지품 하나의 이름·사용 횟수·종류·타격치/방어력·특성을 본다. `줘`는 [`item-give.md`](item-give.md), `교환`은 [`item-trade.md`](item-trade.md)가 기준이다.
 
 ## 개요
 
@@ -28,7 +28,7 @@
 |---|---|---|---|
 | 1 | 인자 없음(`cmnd->num < 2`) | :1703-1706 | "무엇을 태우시려구요?"(클라이언트 로컬 거부) |
 | 2 | 대기 `ply_burn_time[fd] > t` → `please_wait(남은 초)` | :1707-1711 | "1초만 기다리세요." / "%d초동안 기다리세요."(`misc.c:734-742`) |
-| 3 | 은신 해제 — 2 통과 뒤, 물건이 없어도 풀린다 | :1714 | — |
+| 3 | 은신 해제 — 2 통과 뒤, 아이템이 없어도 풀린다 | :1714 | — |
 | 4 | 미착용 소지품에서 못 찾음(OINVIS는 PDINVI만) | :1717-1723 | "당신은 그런것을 갖고 있지 않습니다." |
 | 5 | `ONOBUN` — class 무관(DM도 막힌다) | :1724-1727 | "소각할수 없는 아이템입니다." |
 | 6 | `questnum && class < SUB_DM && shotscur > 0` | :1729-1732 | "임무 아이템은 태우지 못합니다." |
@@ -38,8 +38,8 @@
 | 10 | 행운 `((time(0) + mrand(1,100)) % 250) == 9` → 금화 +100000·경험치 +10 | :1745-1750 | §표시 문구 |
 | 11 | 대기 기록 `t + 2` — 성공했을 때만 | :1751 | — |
 
-- 내용물 검사가 없다. 임무·이벤트 물건이 든 컨테이너도 태워지고 내용물이 함께 사라진다(`give`와 다르다).
-- 임무·이벤트 게이트는 `shotscur > 0`일 때만 막는다. 충전이 0 이하인 임무·이벤트 물건은 누구나 태운다. 문턱은 SUB_DM(11)이다. `questnum`은 0이 아니면 임무로 본다(음수 포함).
+- 내용물 검사가 없다. 임무·이벤트 아이템이 든 컨테이너도 태워지고 내용물이 함께 사라진다(`give`와 다르다).
+- 임무·이벤트 게이트는 `shotscur > 0`일 때만 막는다. 충전이 0 이하인 임무·이벤트 아이템은 누구나 태운다. 문턱은 SUB_DM(11)이다. `questnum`은 0이 아니면 임무로 본다(음수 포함).
 - 행운은 균등 1/250이 아니다. `t mod 250`이 `159..249` 또는 `0..8`인 초에는 1/100, 나머지 150초에는 0이다.
 - 문구 원문 표 `INCINERATE_TEXT`의 주석 줄 번호는 실제 `print` 줄(:1704·:1721·:1725·:1730·:1734)이다.
 
@@ -93,13 +93,13 @@
 | 3 | `composeCharacterFlags` → `resolveUnwornObject(inventory, target, flags, ordinal)` 없음 → 미소지 문구 | :981-987 |
 | 4 | `judgeAppraise(pair)` → 본인에게 `info:result{action:'appraise'}` 1건 | :990-1043 |
 
-`judgeAppraise`는 쌍의 `template`(인스턴스 투영 — 이름·type·주사위·armor·flags는 인스턴스 값)과 `instance.shotscur`를 읽는다. type 0..4는 `weapon`(sharp·thrust·blunt·pole·missile), 5..9는 armor·potion·scroll·wand·container, 10·14와 그 밖의 type은 `none`, 11..13은 key·light·misc다. `dice`는 무기일 때만, `armor`는 방어구일 때만 싣는다.
+`judgeAppraise`는 쌍의 `template`(인스턴스 변환 — 이름·type·주사위·armor·flags는 인스턴스 값)과 `instance.shotscur`를 읽는다. type 0..4는 `weapon`(sharp·thrust·blunt·pole·missile), 5..9는 armor·potion·scroll·wand·container, 10·14와 그 밖의 type은 `none`, 11..13은 key·light·misc다. `dice`는 무기일 때만, `armor`는 방어구일 때만 싣는다.
 
 ## 마킹 순서
 
 태워는 상점 팔아와 같은 "캐릭터 먼저, 툼스톤 나중"이다(D6, [`save-policy.md`](save-policy.md) 마킹 순서 표).
 
-`register` → `markCharacterDirty(보상 문서)` → `markObjectDeleted(_id)`. 은신 해제 마킹은 그 앞(해제 헬퍼)이다. 내용물은 따로 마킹하지 않는다. 앞 명령이 같은 objects 키를 대기시켜도 툼스톤은 꼬리로 간다. 중단 시 창은 "보상은 저장, 물건은 남음"(복제 쪽)이다. 회귀 테스트는 `ws/handlers/incinerateMarkOrder.test.ts`다.
+`register` → `markCharacterDirty(보상 문서)` → `markObjectDeleted(_id)`. 은신 해제 마킹은 그 앞(해제 헬퍼)이다. 내용물은 따로 마킹하지 않는다. 앞 명령이 같은 objects 키를 대기시켜도 툼스톤은 꼬리로 간다. 중단 시 창은 "보상은 저장, 아이템은 남음"(복제 쪽)이다. 회귀 테스트는 `ws/handlers/incinerateMarkOrder.test.ts`다.
 
 감정은 마킹이 없다.
 
@@ -123,7 +123,7 @@ info:result { action: 'appraise', item, shotscur: int,
 
 - 결과는 상태 이벤트라 correlationId를 싣지 않는다. 거부는 `error{rule_rejected, 원문, correlationId: id}`다.
 - `item:incinerated`는 transient 오류를 해제하고 `item:incinerateObserved`는 해제하지 않는다. 둘 다 전투 탭 대상이 아니다. 감정 결과는 기존 `info:result` 분류를 쓴다.
-- 기존 `item:burned`(착용·무장 게이트가 물건을 태운 결과)는 바꾸지 않았다(D3).
+- 기존 `item:burned`(착용·무장 게이트가 아이템을 태운 결과)는 바꾸지 않았다(D3).
 
 ## 입력란 해석
 
@@ -187,7 +187,7 @@ info:result { action: 'appraise', item, shotscur: int,
 |---|---|---|
 | D2 태워 와이어 | 명령 `item:incinerate{target, ordinal?, id?}`와 이벤트 둘을 새 파일에. 이름 지목만 | 원본에 전체·id 지목이 없다. 새 파일은 `commands.ts`·`events.ts` 상한 때문이다 |
 | D3 이름 `incinerate` | `item:burn` 대신. 기존 `item:burned`(착용 소각)는 그대로 | `item:burned`가 착용 게이트 결과라 오인된다 |
-| D4 문구 | 원문 그대로·끝 마침표 보존. 사람 이름에 `님`, 물건 조사는 [받침으로 고른다](transport-shell.md#이름-뒤-조사). 태워는 한 행 공백 연결, 감정은 `\n` 연결 | #343 안 일관성(줘와 같은 규칙). 줄 연결은 pre-wrap 대상 여부를 따른다 |
+| D4 문구 | 원문 그대로·끝 마침표 보존. 사람 이름에 `님`, 아이템 조사는 [받침으로 고른다](transport-shell.md#이름-뒤-조사). 태워는 한 행 공백 연결, 감정은 `\n` 연결 | #343 안 일관성(줘와 같은 규칙). 줄 연결은 pre-wrap 대상 여부를 따른다 |
 | D5 행운 식 | `(wallClockSec() + rng(1,100)) % 250 === 9`를 원본 그대로, 성공 경로에서 굴림 1회 | 원본 이식. 굴림·시계를 주입해 결정적으로 테스트한다 |
 | D6 영속 순서 | 한 동기 블록에서 `register` → `markCharacterDirty` → `markObjectDeleted`. 트랜잭션 없음 | 상점 팔아와 같은 모양. 중단 시 복제 쪽 창이 소실보다 덜 해롭다 |
 | D7 대기 저장소 | `assembleIncinerateDeps`가 `createHideCooldowns()` 하나를 만든다. 캐릭터 id별·비영속·성공 때만 2초 | 다른 대기처럼 세션이 끝나도 비우지 않는다(#426). 남는 항목은 2초 뒤 의미가 없다 |
@@ -198,5 +198,5 @@ info:result { action: 'appraise', item, shotscur: int,
 | D12 입력란 | 태워는 인자 없음·서수 밖만, 감정은 서수 밖만 로컬 거부 | 감정의 인자 없음은 직업 검사 뒤라 서버가 판정한다 |
 | D13 응답·관찰 | 원본 방 문구 둘(태움·행운)을 관찰 이벤트 하나의 `jackpot`으로. 감정은 관찰자 통지 없음 | 수신자가 같고 행운 문구는 태움 문구 뒤에만 온다 |
 | D14 와이어 번호 | 병합 직전 develop 값 + 1. 앞서면 develop 병합 뒤 다시 매긴다 | 우편·게시판·가·줘와 같은 규칙 |
-| D17 ONOBUN | `items/flags.ts`에 48을 두고 판정에 넣는다 | 원본 데이터에 해당 물건은 0개지만 비트 카탈로그는 원본 정의를 따른다 |
+| D17 ONOBUN | `items/flags.ts`에 48을 두고 판정에 넣는다 | 원본 데이터에 해당 아이템은 0개지만 비트 카탈로그는 원본 정의를 따른다 |
 | D18 감정 대체값 | `describeAppraise.ts`의 `??` 대체값을 그대로 둔다. 와이어 타입을 종류별 유니온으로 나누지 않는다 | 스키마 검증을 지난 값에서는 쓰이지 않아 유니온으로 바꿔도 얻는 것이 없다 |

@@ -9,8 +9,8 @@
 - 판정은 서버 순수 함수(`packages/server/src/info/`)가 맡고, 핸들러는 라이브 조회·리졸버 호출·이벤트 조립만 한다.
 - 문구는 클라이언트가 만든다. 서버는 판정 결과(최소 레벨·칸 수·색 단계·시각, 누구·사용자검색은 정수 코드)만 싣는다. 거부 문구만 서버가 원문으로 보낸다.
 - 명령은 `info:query` 하나에 `action`으로 가른다. 이후 정보 하위 토픽은 action만 늘린다(스펙 D3).
-- 감정(`info_obj`, #343)도 `info:query` action `appraise`로 실린다. 판정 순서·문구·와이어 상세는 [`item-burn-appraise.md`](item-burn-appraise.md)가 소유한다.
-- 도움말·환영(`help`·`welcome`, #347)도 `info:query` action `help`·`welcome`으로 실린다. 판정 순서·자원·와이어 상세는 [`help-welcome.md`](help-welcome.md)가 소유한다.
+- 감정(`info_obj`, #343)도 `info:query` action `appraise`로 실린다. 판정 순서·문구·와이어 상세는 [`item-burn-appraise.md`](item-burn-appraise.md)가 담당한다.
+- 도움말·환영(`help`·`welcome`, #347)도 `info:query` action `help`·`welcome`으로 실린다. 판정 순서·자원·와이어 상세는 [`help-welcome.md`](help-welcome.md)가 담당한다.
 
 ### 모듈
 
@@ -122,7 +122,7 @@ info:result { action: 'help'|'welcome', lines: string[≤200] }   // 상세는 h
 
 | 순서 | 조건 | 결과 | 원문 위치 |
 |---|---|---|---|
-| 1 | `target === ''` | 현재 방을 가 본 방으로 기록한 뒤(보일 때만, [`region-map.md`](region-map.md) §기록) 현재 방 `kind:'room'`(`projectRoomView`, 관찰자 기준). 실명이거나 빛 없는 어두운 방이면 투영기의 시야 게이트가 가린 뷰(`obscured`)다 — 거부가 아니라 성공 결과다 | room.c:503, 520-547 |
+| 1 | `target === ''` | 현재 방을 가 본 방으로 기록한 뒤(보일 때만, [`region-map.md`](region-map.md) §기록) 현재 방 `kind:'room'`(`projectRoomView`, 관찰자 기준). 실명이거나 빛 없는 어두운 방이면 방 뷰 변환기의 시야 게이트가 가린 뷰(`obscured`)다 — 거부가 아니라 성공 결과다 | room.c:503, 520-547 |
 | 2 | 관찰자 합성 P-flag(`composeCharacterFlags` 1회)에 PBLIND | "당신은 눈이 멀어 있습니다!" | c2:57 |
 | 3 | 출구(`findExit`, 접두·서수, XNOSEE 제외, PDINVI 없으면 XINVIS 제외) | XCLOSD → "그 출구는 닫혀 있습니다." / `deps.resolveRoomById(targetRoomId)`가 없거나 현재 방 → "지도가 없습니다." / 대상 방 RONMAR·RONFML → "그 방은 볼 수가 없습니다." / 그 밖 → 대상 방 `kind:'room'`(엿본 방은 기록하지 않는다). 시야는 대상 방 기준으로 판정한다(대상 방의 어둠·그 방 점유자의 빛, 관찰자 본인의 빛·종족·직업). 실명이면 2번에서 이미 거부된다 | c2:61-86 |
 | 4 | 소지품(`resolveCarriedObject`, 미착용 → 착용, OINVIS는 PDINVI 필요) → 방 바닥(`resolveRoomItem`) | `kind:'item'`(`judgeLookItem`) | c2:88-158 |
@@ -380,9 +380,9 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 | L-D2 방 목록 문구 | 방 목록은 이름, 원본 묘사는 `봐 <몬스터>` | 묘사 문장은 버튼 행 라벨로 길다([`world-view.md`](world-view.md)) |
 | L-D3 지도 두루마리 | 일반 아이템 묘사로 처리(`special` 4 게시판은 게시판 목록으로 간다, [`bulletin-boards.md`](bulletin-boards.md)) | 지도 파일은 이식되지 않았다 |
 | L-D4 사람 묘사·결혼 | 사람·자신 `description`은 캐릭터 묘사 저장값, 기혼자는 PMARRI 문구를 그린다 | 묘사는 #346이 이식했다([`growth-personal-commands.md`](growth-personal-commands.md) §칭호·묘사). 결혼 상태는 #37이 `spouseName`으로 더했다([`marriage.md`](marriage.md)) |
-| L-D5 몬스터 묘사 | `CreatureInstance.description` 선택 필드, 팩토리가 늘 채운다 | 인라인 리터럴 픽스처가 많다(`keys`·`carry` 선례) |
+| L-D5 몬스터 묘사 | `CreatureInstance.description` 선택 필드, 팩토리가 늘 채운다 | 인라인 리터럴 fixture가 많다(`keys`·`carry` 선례) |
 | L-D6 프로토콜 | 봐 계약 추가로 `PROTOCOL_VERSION`을 38로 올린다(#296이 먼저 37을 써서 병합 때 한 번 더 올렸다). 병렬 토픽과 겹치면 나중에 병합하는 쪽이 한 번 더 올린다 | 명령·이벤트 variant가 늘어난다(상위 D4) |
-| L-D7 사람 정렬 쿼크 | 사람 광채·부상 조건을 원본 그대로 | 오라클 이식 원칙 |
+| L-D7 사람 성향 쿼크 | 사람 광채·부상 조건을 원본 그대로 | 오라클 이식 원칙 |
 | L-P1 결과 스키마 | `action:'look'` 멤버를 `kind` 중첩 판별 유니온으로, creature에만 `refine` 하나 | 세 kind의 필드 집합이 겹치지 않는다 |
 | L-P3 방 빈 값 | 빈 이름 `이름 없는 곳`, 빈 설명·사람·아이템 줄 생략, 출구 없음 `없음  ` | 원본은 이름 줄만 늘 찍고 나머지는 조건부다 |
 | L-P4 부상 hpmax | `resolveEffectiveHpMax(character, now)` | 저장 hpmax가 없고, 스탯 통지·재생과 같은 유효 최대치를 써 화면과 어긋나지 않는다 |

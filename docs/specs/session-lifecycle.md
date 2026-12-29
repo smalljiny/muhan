@@ -1,6 +1,6 @@
 # 연결 수명주기 (세션 레지스트리·재연결·수렴 확장 지점(seam))
 
-> E3-2 세션 FSM 위에 연결 수명주기를 얹는다 — characterId 색인 세션 레지스트리(1캐릭터 1세션), link-dead grace 재연결, idle timeout, 그리고 이 셋과 중복 로그인 evict가 모두 수렴하는 단일 disconnect 수렴 seam.
+> E3-2 세션 FSM에 연결 수명주기를 더한다 — characterId 색인 세션 레지스트리(1캐릭터 1세션), link-dead grace 재연결, idle timeout, 그리고 이 셋과 중복 로그인 evict가 모두 수렴하는 단일 disconnect 수렴 seam.
 
 ## 개요
 
@@ -184,7 +184,7 @@ per-connection 타이머는 총 4종이다:
 | 타이머 | 계층 | 활성 구간 | 만료 동작 | rearm |
 |--------|------|----------|----------|-------|
 | heartbeat | 물리 생존 (E3-1) | 연결 전체 | `terminate` | pong 수신 |
-| 진행 데드라인 | 논리 진행 (E3-2) | open→command 진입 전 | graceful `close` | 상태 전이·create 전진 |
+| 진행 데드라인 | 논리 진행 (E3-2) | open→command 진입 전 | graceful `close` | 상태 전이·create 진행 |
 | idle timeout | 무활동 | `command`(live) | `resolveDisconnect(idleTimeout)` | `dispatch` 결과 `handled` |
 | grace | 재연결 창 | link-dead 구간 | `resolveDisconnect(graceExpired)` | (단발) |
 
@@ -210,7 +210,7 @@ grace·idle 창은 env로 튜닝하며 스키마는 `z.coerce.number().int().min
 ## 제약사항
 
 - **종결 때 저장하는 것은 캐릭터 문서다** — 실 어댑터가 hp·mp와 접속 시간을 정산한 전체 문서를 저장 표시한다. 소지품은 바꾼 명령이 그때 `objects`에 저장 표시하며 종결이 따로 싣지 않는다([`save-policy.md`](save-policy.md)). 포트 시그니처(async 반환·world snapshot 핸들·write-ahead) 확장도 필요 시점에 한다.
-- **월드측 link-dead 동작은 범위 밖** — 세션 계층 rebind만 한다. link-dead 캐릭터는 grace 동안 라이브 레지스트리와 방 점유에 그대로 남으며(종결 시점에만 해제), 피격 가능한지·전투가 지속되는지는 후속 규칙 토픽이 결정한다.
+- **월드 측 link-dead 동작은 범위 밖** — 세션 계층 rebind만 한다. link-dead 캐릭터는 grace 동안 라이브 레지스트리와 방 점유에 그대로 남으며(종결 시점에만 해제), 피격 가능한지·전투가 지속되는지는 후속 규칙 토픽이 결정한다.
 - **놓친 이벤트 리플레이 없음** — rebind는 `command` 복원 + `session:resumed` + 현재 위치 `world:room`까지다. 단절 중 놓친 이벤트(채팅·전투 로그) 재전송은 없다.
 - **로그아웃은 `끝` 명령뿐** — `끝`(`session:quit`) → 핸들러가 `session:farewell` 반환 → `gameFrame.ts`의 `endSessionOnFarewell` → `resolveDisconnect(binding, 'quit')`. grace 없이 종결하고 재접속은 `session:entered`다(위 "끝 명령 종결").
 - **연결 정원·상한·backpressure 없음** — 레지스트리는 중복/정원 정책이 소비할 seam을 제공할 뿐, 동시 접속 상한·계정별 연결 상한·rate limiting·아웃바운드 backpressure는 별도 하드닝 토픽(#54) 담당이다.

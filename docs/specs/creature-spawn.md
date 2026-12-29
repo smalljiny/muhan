@@ -52,7 +52,7 @@ E4 월드 상태 엔진의 세 번째 토픽이다. E4-1a(`runtime-foundation.md
 
 전투 콘텐츠 필드는 불변이며, 인스턴스를 생성할 때 소스 JSON에서 옮겨 온다. `armor`, `thaco`, `ndice`, `sdice`, `pdice`([combat.md](combat.md) operand)와 마법 read 필드(`realm`, `spells`, `class`, `intelligence`, `piety`)가 여기에 속한다. [combat.md](combat.md) 사망 분배(`distributeCreatureDeath`)가 읽는 `experience`와 `alignment`는 **선택 필드**로 담는다. `befuddledUntil`/`charmedUntil`과 같은 선택 필드 관례이며, 인라인 리터럴 쪽으로 변경 영향(blast-radius)이 번지는 것을 피하려는 것이다. 소스 JSON에는 항상 실제 값이 있다. 인스턴스 생성(`creatureFactory.ts`)은 두 필드를 소스에서 복사한다. template 스폰 경로에서는 `buildSpawnTemplateIndex`(`spawn.ts`)의 명시 매핑이 두 필드를 전파한다. 그래서 embedded와 template 두 경로 모두 값을 빠짐없이 옮긴다.
 
-이름 매칭용 별칭 `keys?: string[]`도 같은 선택 필드 관례를 따른다(원본 `char key[3][20]`, CRT 오프셋 255). 소비자는 방 스코프 크리처 리졸버이고, 규칙 기준은 [`name-matching.md`](name-matching.md)다. 인스턴스 생성 경로는 모두 필드를 하나씩 골라 복사한다. 그래서 타입만 추가하면 값이 어디에서도 채워지지 않는다. 게다가 `keys?`가 optional이라 컴파일도 통과하므로 **아무 경고 없이 값이 빠진다**. 따라서 `creatureFactory.ts`(embedded), `buildSpawnTemplateIndex`(template), `server/src/world/worldGraph.ts`(방 로드) 세 지점 모두에서 명시적으로 전파해야 한다. 프로덕션 리더와 인스턴스 생성은 별칭이 없어도 `[]`를 채운다. `undefined`는 금지한다. 매처가 두 경우를 따로 처리하지 않게 하려는 것이다.
+이름 매칭용 별칭 `keys?: string[]`도 같은 선택 필드 관례를 따른다(원본 `char key[3][20]`, CRT 오프셋 255). 소비자는 방 스코프 몬스터 리졸버이고, 규칙 기준은 [`name-matching.md`](name-matching.md)다. 인스턴스 생성 경로는 모두 필드를 하나씩 골라 복사한다. 그래서 타입만 추가하면 값이 어디에서도 채워지지 않는다. 게다가 `keys?`가 optional이라 컴파일도 통과하므로 **아무 경고 없이 값이 빠진다**. 따라서 `creatureFactory.ts`(embedded), `buildSpawnTemplateIndex`(template), `server/src/world/worldGraph.ts`(방 로드) 세 지점 모두에서 명시적으로 전파해야 한다. 프로덕션 리더와 인스턴스 생성은 별칭이 없어도 `[]`를 채운다. `undefined`는 금지한다. 매처가 두 경우를 따로 처리하지 않게 하려는 것이다.
 
 처치 임무 번호 `questnum?: number`도 같은 선택 필드 관례를 따르는 불변 콘텐츠다. 0은 임무가 없다는 뜻이고, 읽는 쪽은 `creature.questnum ?? 0`으로 읽는다. 변환기는 0도 빠짐없이 싣는다. 템플릿 스폰과 사망 소환은 `buildSpawnTemplateIndex`를 거치므로 이 매핑에서 빠지면 임무 몬스터가 번호 없이 태어난다. `creatureQuestnum.realData.test.ts`가 방에 박힌 몬스터, 스폰, 소환의 세 경로를 실데이터로 고정한다. 완료 규칙의 기준은 [`quests.md`](quests.md)다.
 
@@ -76,7 +76,7 @@ converter는 한 번 실행으로 방별 파일 `rooms/r#####.json`과 번들 `r
 
 #### 원본 글 정리
 
-원본 제작자가 줄 편집으로 남긴 백스페이스(U+0008)와 ANSI 제어열이 디스크의 글에 그대로 있다. `legacyText.js`의 `cleanLegacyText(text)`가 이를 원본 단말 화면에 보이던 글자로 푼다. EUC-KR 글을 읽는 세 지점(`templates.js`의 `cstr`, `parseRoom.js`의 `cstr`·`readDesc`)이 디코드 결과를 이 함수에 넘기므로 이름·별칭·묘사·대사·사용 문구·출구 이름·방 설명이 모두 정리된다. 방에 박힌 몬스터와 상자 속 물건도 같다.
+원본 제작자가 줄 편집으로 남긴 백스페이스(U+0008)와 ANSI 제어열이 디스크의 글에 그대로 있다. `legacyText.js`의 `cleanLegacyText(text)`가 이를 원본 단말 화면에 보이던 글자로 푼다. EUC-KR 글을 읽는 세 지점(`templates.js`의 `cstr`, `parseRoom.js`의 `cstr`·`readDesc`)이 디코드 결과를 이 함수에 넘기므로 이름·별칭·묘사·대사·사용 문구·출구 이름·방 설명이 모두 정리된다. 방에 박힌 몬스터와 상자 속 아이템도 같다.
 
 1. 줄바꿈(LF) 밖의 제어 문자가 없으면 입력을 그대로 돌려준다.
 2. ANSI 제어열(`ESC [` 숫자·`;` 영문자)을 통째로 지운다. ESC만 지우면 `[31m`이 남는다.
@@ -86,7 +86,7 @@ converter는 한 번 실행으로 방별 파일 `rooms/r#####.json`과 번들 `r
 
 공백은 다듬지 않고 U+FFFD는 남긴다. 색 코드가 든 이름은 상자 속 사탕 넷(방 3226에 하나, 방 3465에 셋)이고, 원문의 제어열 주변에 공백이 없어 `노랑 사탕`처럼 풀린다. 예: `안개유련\b\b령` → `안개유령`, `말하 \b는 나무` → `말하는 나무`. 원 바이트를 hex로 내는 오라클 대조 출력(`lineObj`·`lineCrt`)은 `cstr`을 쓰지 않아 원본 그대로다.
 
-`legacyText.test.js`가 규칙과 변환 산출물 전체를, 서버의 `worldNames.forbidden.test.ts`가 커밋된 데이터의 생물·물건 이름을, `worldCreatureNameEvents.integration.test.ts`가 생물 707·746이 실린 `chat:acted`·`chat:notice`를 고정한다.
+`legacyText.test.js`가 규칙과 변환 산출물 전체를, 서버의 `worldNames.forbidden.test.ts`가 커밋된 데이터의 몬스터·아이템 이름을, `worldCreatureNameEvents.integration.test.ts`가 몬스터 707·746이 실린 `chat:acted`·`chat:notice`를 고정한다.
 
 ### `events.json` (invasion 데이터 정의)
 
@@ -140,7 +140,7 @@ perm은 스케줄러를 쓰지 않고 입장 시점에 lazy하게 재계산한�
 
 1. `mrand(1,100)`이 90 미만이면 1회, 96 미만이면 2회, 나머지는 3회 시도한다(89% / 6% / 5%).
 2. 시도마다 슬롯을 뽑는다. MNRGLD(25)면 `mrand(0,49)`를 굴려 9를 넘으면 그 시도를 버리고, 아니면 `mrand(0,9)`다.
-3. 슬롯 값이 0이면 그 시도는 빈손이다(다시 뽑지 않는다). 같은 슬롯이 여러 번 나오면 같은 물건을 여러 개 갖는다.
+3. 슬롯 값이 0이면 그 시도는 빈손이다(다시 뽑지 않는다). 같은 슬롯이 여러 번 나오면 같은 아이템을 여러 개 갖는다.
 4. 아이템 템플릿으로 새 인스턴스를 만들고 ORENCH면 `applyRandEnchant`를 적용한다([items-equipment.md](items-equipment.md) §rand_enchant).
 5. `valueMode`가 `'jitter'`(random·소환)일 때만 `value = mrand(trunc(value*9/10), trunc(value*11/10))`을 적용한다. perm(`'fixed'`)은 오라클 `room.c`에 이 단계가 없어 템플릿 값을 그대로 쓴다.
 
@@ -152,7 +152,7 @@ perm은 스케줄러를 쓰지 않고 입장 시점에 lazy하게 재계산한�
 | 침공 | 굴리지 않음 | 넘기지 않는다(오라클 `update_monster`·`_two`는 `load_crt` 뒤 바로 방에 넣는다) |
 
 - **인스턴스 규칙**: 아이템 id는 `<몬스터 instanceId>:i<n>`(예 `135:c0:i0`)이고 `n`은 실제로 만든 아이템의 순번이다. 내장 소지품의 중첩은 `<몬스터 instanceId>:i<n>.<m>`이다. 몬스터 id가 방별 단조 발급이라 프로세스 안에서 유일하고, 금화 드롭 `:gold`와 겹치지 않는다. `keys`·`contains`는 인스턴스마다 새 배열이다(컨테이너 꺼내기가 `contains`를 제자리에서 바꾸기 때문). 템플릿 생성분은 `contains`가 빈 배열, `shotscur`는 템플릿 값이다.
-- **없는 템플릿**: `carry`가 가리키는 번호가 아이템 템플릿 인덱스에 없으면 그 시도는 빈손으로 끝나고 인챈트·값 굴림도 하지 않는다. 이름이 비어 `objects.json`에서 빠진 번호(슬롯 51개)와 type>14라 인덱스에서 빠진 게시판 물건(몬스터 429의 슬롯 2개)이 해당한다. 부팅·스폰을 실패시키지 않는다.
+- **없는 템플릿**: `carry`가 가리키는 번호가 아이템 템플릿 인덱스에 없으면 그 시도는 빈손으로 끝나고 인챈트·값 굴림도 하지 않는다. 이름이 비어 `objects.json`에서 빠진 번호(슬롯 51개)와 type>14라 인덱스에서 빠진 게시판 아이템(몬스터 429의 슬롯 2개)이 해당한다. 부팅·스폰을 실패시키지 않는다.
 - **`carry` 없음**: 스폰 템플릿에 `carry` 필드 자체가 없으면(구형 데이터·테스트 픽스처) 굴림기를 부르지 않아 난수를 쓰지 않는다. 10칸이 모두 0인 배열은 굴림을 그대로 수행해 빈손이 된다.
 - 굴림기를 주입하지 않으면 `defaultCarryRoller`(빈손)를 써 기존 단위 테스트의 결정성이 유지된다.
 
@@ -174,14 +174,14 @@ perm은 스케줄러를 쓰지 않고 입장 시점에 lazy하게 재계산한�
 
 ## 제약사항
 
-- **이미 저장된 물건의 글**: 플레이어 물건은 이름·별칭·묘사·사용 문구를 저장 문서에 복사해 둔다. 원본 글 정리 전에 얻은 물건(예: `백금 용 \b의 반지`)은 옛 글을 계속 보인다. 새로 얻는 물건과 v1에서 승격되는 물건은 정리된 글을 쓴다.
+- **이미 저장된 아이템의 글**: 플레이어 아이템은 이름·별칭·묘사·사용 문구를 저장 문서에 복사해 둔다. 원본 글 정리 전에 얻은 아이템(예: `백금 용 \b의 반지`)은 옛 글을 계속 보인다. 새로 얻는 아이템과 v1에서 올라오는 아이템은 정리된 글을 쓴다.
 - **invasion 게이팅**: invasion 슬롯은 실제 `invasionRng`가 주입될 때만 boot에서 register된다. boot(`index.ts`)는 `invasionRng`를 주입하지 않으므로 침공은 꺼져 있다.
   - 끈 이유: invasion은 확률 게이트 없이 주기마다 무조건 `count`만큼 스폰한다(4000초마다 50마리, 5000초마다 10마리). 상한이 없어 누적되고, 침공 대상 방은 대개 비어 있어 비활성이므로 wander-out으로 빠지지도 않는다. 침공을 알리는 전역 방송 seam도 아직 없다(기본 로컬 no-op).
   - 켜는 조건: 스폰 상한과 전역 방송을 함께 갖춘 뒤 후속 이슈에서 `invasionRng`를 주입한다. 슬롯 자체는 조립되고 테스트돼 있다.
   - 침공 경로는 금화를 랜덤화하지 않는다. 오라클 update_monster/_two는 load_crt 후 바로 add_crt_rom한다(update.c:755·784). 그래서 `InvasionDeps`는 `creatureRng`를 받지 않고 항상 identity를 쓴다. 같은 이유로 소지품 굴림기도 받지 않아 침공 몬스터는 빈손이다.
 - **RNG seam**: 스폰 확률(traffic), scavenge 15%, wander-out, gold 랜덤화는 주입 seam이다. boot는 `defaultCombatRng`(`Math.random` 기반 균등 정수) 위에 `createWorldRngs`로 만든 프로덕션 seam을 주입한다. 테스트 기본값은 결정적 no-op·identity로 남는다(`spawnRng`를 주입하지 않으면 random 슬롯은 아무것도 하지 않는다). 결과 범위와 임계만 오라클과 맞추고, 범위 안의 분포(libc `rand()` 모듈로 편향)는 재현하지 않는다. seeded PRNG와 재현 로그는 범위 밖이다. 플레이어 도망 굴림은 전투와 같은 `CombatRng` 인스턴스를 쓴다([`movement-rooms.md`](movement-rooms.md) 도망 경로).
-- **배선 경계**: `onCombatTick`은 프로덕션 boot가 지연 바인딩 슬롯으로 전투 핸들러에 연결한다. 방 활성화·비활성화(entry/leave 훅)도 세션 진입·이동 경로가 연결한다. `onCreatureDeath`는 사망 seam이 호출한다. 비사망 소멸 훅 `onCreatureRemoved`도 같은 방식의 지연 바인딩 슬롯(`creatureRemovedBinding.ts`)으로 연결돼, wander-out된 몬스터의 데미지 원장을 폐기한다([`combat.md`](combat.md)). 훅 예외는 바인딩된 핸들러가 스스로 삼키고 로그를 남긴다. boot가 creatureTick의 `rng`(`autonomicRng`)를 주입하므로 wander-out과 scavenge가 동작한다. 방 표시 변화(배회 진입·wander-out·scavenge)는 지연 바인딩 슬롯 `onRoomChanged`(`roomChangedBinding.ts`)로 연결 계층에 전달되고, `ws/roomChangedNotifier.ts`가 공유 방 송신기로 그 방 점유자 전원에게 `world:room` 스냅샷을 다시 보낸다(플레이어 이동 없이 방이 바뀌는 경로라 이것이 같은 방 점유자 화면을 갱신하는 유일한 계기다). 이 스냅샷은 `refresh: true`를 실어, 클라이언트가 방 목록만 교체하고 직전 조작의 일시 오류 배너는 남기게 한다([`session-entry.md`](session-entry.md) §에러 표면화). 방 입장 경로의 perm 리스폰은 이 통지를 내지 않는다 — 입장자 본인은 진입·이동 응답으로 새 뷰를 받지만 이미 방에 있던 점유자의 화면은 갱신되지 않는다(후속 과제). 다만 기본 월드의 초기 바닥 아이템은 모두 `OPERMT`라 scavenge는 #196이 회수 가능한 아이템을 공급한 뒤에야 관찰된다. 몬스터 단위 예외는 wiring의 핸들러 래퍼가 격리한다(한 몬스터의 예외가 그 tick의 나머지를 건너뛰게 하지 않는다). 기본이 no-op인 주입 seam으로 남은 것은 broadcast이고, invasion 슬롯은 `invasionRng`가 주입될 때만 동작한다.
-- **전투·전술 판정 범위 밖**: 전투 실행, 어그로 타깃(piety 역가중), 특수공격(breath, 드레인, 상태이상, 아이템파괴), 주문 시전, HP<1 사망 판정은 E6이 맡는다. 사망 보상(경험치, gold 드롭, 인벤 드롭)은 E6/E8이 맡는다.
+- **연결 경계**: `onCombatTick`은 프로덕션 boot가 지연 바인딩 슬롯으로 전투 핸들러에 연결한다. 방 활성화·비활성화(entry/leave 훅)도 세션 진입·이동 경로가 연결한다. `onCreatureDeath`는 사망 seam이 호출한다. 비사망 소멸 훅 `onCreatureRemoved`도 같은 방식의 지연 바인딩 슬롯(`creatureRemovedBinding.ts`)으로 연결돼, wander-out된 몬스터의 데미지 원장을 폐기한다([`combat.md`](combat.md)). 훅 예외는 바인딩된 핸들러가 스스로 삼키고 로그를 남긴다. boot가 creatureTick의 `rng`(`autonomicRng`)를 주입하므로 wander-out과 scavenge가 동작한다. 방 표시 변화(배회 진입·wander-out·scavenge)는 지연 바인딩 슬롯 `onRoomChanged`(`roomChangedBinding.ts`)로 연결 계층에 전달되고, `ws/roomChangedNotifier.ts`가 공유 방 송신기로 그 방 점유자 전원에게 `world:room` 스냅샷을 다시 보낸다(플레이어 이동 없이 방이 바뀌는 경로라 이것이 같은 방 점유자 화면을 갱신하는 유일한 계기다). 이 스냅샷은 `refresh: true`를 실어, 클라이언트가 방 목록만 교체하고 직전 조작의 일시 오류 배너는 남기게 한다([`session-entry.md`](session-entry.md) §에러 표면화). 방 입장 경로의 perm 리스폰은 이 통지를 내지 않는다 — 입장자 본인은 진입·이동 응답으로 새 뷰를 받지만 이미 방에 있던 점유자의 화면은 갱신되지 않는다(후속 과제). 다만 기본 월드의 초기 바닥 아이템은 모두 `OPERMT`라 scavenge는 #196이 회수 가능한 아이템을 공급한 뒤에야 관찰된다. 몬스터 단위 예외는 wiring의 핸들러 래퍼가 격리한다(한 몬스터의 예외가 그 tick의 나머지를 건너뛰게 하지 않는다). 기본이 no-op인 주입 seam으로 남은 것은 broadcast이고, invasion 슬롯은 `invasionRng`가 주입될 때만 동작한다.
+- **전투·전술 판정 범위 밖**: 전투 실행, 어그로 타깃(piety 역가중), 특수공격(breath, 드레인, 상태이상, 아이템 파괴), 주문 시전, HP<1 사망 판정은 E6이 맡는다. 사망 보상(경험치, gold 드롭, 인벤 드롭)은 E6/E8이 맡는다.
 - **명령·특수 디스패치 범위 밖**: 플레이어 WS 명령 연결, object/room `special` 디스패치는 명령 에픽/E5/E7이 맡는다. 몬스터 키워드 대화는 [`monster-talk.md`](monster-talk.md)가 기준이다.
 - **데드 스캐폴드 미구현**: 몬스터 도주(MFLEER)와 주기 발화(MSAYTLK)는 출시본(as-shipped)에서도 동작하지 않는 데드 코드다. 그래서 그대로 재현한다(구현하지 않음). 그 발화 데이터인 `objmon/rndtalk/` 세 파일도 원본에서 읽는 코드가 없어 옮기지 않는다. 되살릴지는 별도 결정 게이트에서 정한다.
 - **영속화 없음**: 라이브 상태와 perm `ltime`은 인메모리에만 있고, write-back은 후속 작업이다. 재부팅하면 스폰 상태는 기본값으로 돌아간다. 내장 몬스터와 그 소지품도 처음 상태로 돌아온다(바닥 아이템과 같은 제약).
@@ -194,10 +194,10 @@ perm은 스케줄러를 쓰지 않고 입장 시점에 lazy하게 재계산한�
 | 원본 글을 고치는 곳: 변환기에서 풀고 `data/world`를 다시 만든다 (#388) | 서버 로더에서 풀면 약 6MB의 `rooms.json`을 부팅과 테스트마다 훑어야 하고, 방별 파일과 데이터를 바로 읽는 코드에는 옛 글이 남는다. 원본 바이트는 `legacy/muhan`에 있어 잃는 정보가 없다 |
 | 백스페이스로 지우는 단위: 화면 칸, 한글은 2칸 (#388) | 원본 단말과 실데이터가 이 단위다. 문자 단위로 세면 `안개유련\b\b령`이 `안개령`이 되어 별칭 `유령`과 어긋난다 |
 | 월드 글의 ANSI 색: 제어열을 지우고 색 표시를 만들지 않는다 (#388) | 상자 속 사탕 이름에서 색 코드가 `[33m` 같은 글자로 보였다. 대사는 클라이언트가 이미 색을 지워 보여 화면이 그대로다 |
-| 다 지워진 글: 공백 한 칸 (#388) | 방 3415 상자 속 물건의 이름이 `\b` 하나다. 원본 화면에서도 글자가 보이지 않았다. 빈 문자열이면 이름에 `min(1)`을 건 이벤트가 거부되고, 이름을 지어내지는 않는다 |
-| 저장된 물건: 이전하지 않는다 (#388) | 운영 DB를 바꾸지 않는다. 교환·임무 결과가 달라지지 않고, 물건 이름에는 금지 문자 규칙이 없어 이벤트가 거부되지도 않는다 |
+| 다 지워진 글: 공백 한 칸 (#388) | 방 3415 상자 속 아이템의 이름이 `\b` 하나다. 원본 화면에서도 글자가 보이지 않았다. 빈 문자열이면 이름에 `min(1)`을 건 이벤트가 거부되고, 이름을 지어내지는 않는다 |
+| 저장된 아이템: 이전하지 않는다 (#388) | 운영 DB를 바꾸지 않는다. 교환·임무 결과가 달라지지 않고, 아이템 이름에는 금지 문자 규칙이 없어 이벤트가 거부되지도 않는다 |
 | 정리 범위: 이름만이 아니라 월드 글 전체 (#388) | 글을 읽는 세 지점에 같은 함수를 두면 끝난다. 필드를 고르면 코드가 늘고 화면에는 옛 글이 남는다 |
-| 클라이언트의 같은 이름 함수: 남기고 변환기에 따로 둔다 (#388) | `talk.json`의 색 코드에 아직 필요하다. 이 함수는 대화 표시에만 쓰이므로 저장된 옛 물건의 글은 풀지 않는다. 변환기는 의존성 없는 CommonJS라 클라이언트 모듈을 가져올 수 없다. 두 함수는 같은 실데이터 예로 시험한다 |
+| 클라이언트의 같은 이름 함수: 남기고 변환기에 따로 둔다 (#388) | `talk.json`의 색 코드에 아직 필요하다. 이 함수는 대화 표시에만 쓰이므로 저장된 옛 아이템의 글은 풀지 않는다. 변환기는 의존성 없는 CommonJS라 클라이언트 모듈을 가져올 수 없다. 두 함수는 같은 실데이터 예로 시험한다 |
 | 재생성 vs 방별 파일 폐지: 방별 파일을 재생성해 유지한다 | `worldLoader.test.ts`가 방별 파일을 읽고, `meta.json`·변환기 주석·이전 재생성 커밋이 방별 파일을 정식 산출물로 다룬다. 폐지는 변환기·메타·테스트·문서를 함께 바꾸는 별도 결정이다 |
 | 방별 파일 가드 비교 방식: JSON 파싱 뒤 깊은 비교 | 들여쓰기·키 순서 차이가 아니라 내용 차이를 잡는다. 변환기가 두 산출물을 같은 객체에서 쓰므로 내용이 같아야 한다 |
 | 방별 파일 가드 위치: `packages/port` 테스트 | 변환기 산출물 규약을 변환기 옆에 둔다. 서버·shared 테스트에 데이터 일관성 책임을 더하지 않는다 |

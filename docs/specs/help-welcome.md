@@ -26,7 +26,7 @@
 | `commandLine/interpretHelpCommand.ts` | client | `interpretHelpCommand(handler, parsed)` 입력란 해석. `HANDLERS`의 `['info', …]` 행 뒤 두 행 |
 | `components/describeInfoEvent.ts` | client | `help`·`welcome` 결과를 `lines.join('\n')` 한 행으로 그린다 |
 
-새 서버 deps는 없다. `InfoHandlerDeps`·`assembleInfoDeps`·기동 경로와 조립 모듈은 그대로다(D13).
+새 서버 deps는 없다. `InfoHandlerDeps`·`assembleInfoDeps`·시작 경로와 조립 모듈은 그대로다(D13).
 
 ## 자원
 
@@ -162,15 +162,15 @@ info:result { action: 'welcome', lines: string[≤200] (각 ≤200자) }
 | D2 와이어: `info:query` action `help`·`welcome`과 `info:result` 결과 둘 | 정보 명령 action 확장 규칙. `info:result`가 이미 pre-wrap·오류 해제·전투 로그 표에 있어 새 이벤트 type이 필요 없다 |
 | D3 문서 본문은 서버가 줄 배열로 싣는다 | 문서는 문구 틀이 아니라 데이터다(봐 결과의 `description` 선례). 약 60KB를 클라이언트 번들에 넣지 않는다. [`info-commands.md`](info-commands.md) W7(문구는 클라이언트)의 예외다 |
 | D4 자원 변환: `convertHelp.js` → `data/help/help.json`, 생성물 커밋, 재생성 일치 테스트 | 월드 데이터(`convertWorld.js` → `data/world`)와 같은 경로. 런타임에 EUC-KR 원본을 읽지 않는다 |
-| D5 명령 주제: 클라이언트가 `resolveVerbEntry`로 고른 handler를 싣고 서버가 번호 표로 문서를 고른다 | 동사 표와 해석의 단일 소유자는 클라이언트이고 help의 명령 일치 규칙이 `resolveVerbEntry`와 같다. 서버 사본이나 표 이전은 범위에 비해 크다 |
+| D5 명령 주제: 클라이언트가 `resolveVerbEntry`로 고른 handler를 싣고 서버가 번호 표로 문서를 고른다 | 동사 표와 해석의 단일 담당은 클라이언트이고 help의 명령 일치 규칙이 `resolveVerbEntry`와 같다. 서버 사본이나 표 이전은 범위에 비해 크다 |
 | D6 번호 표 위치: `protocol/helpDocs.ts`, 배럴 노출 | 서버 판정과 클라이언트 교차 검사가 함께 쓸 수 있는 유일한 공통 위치다 |
 | D7 handler 신뢰: 문서 선택에만 쓰고 표에 없거나 프로토타입 키면 "화일을 읽을 수 없습니다." | 공개 문서 열람이라 잘못된 값의 영향이 문서 선택뿐이다. 읽기는 `Object.hasOwn` 가드 |
 | D8 주술 주제: 완전 일치 우선·첫 접두, `matchSpellName` 재사용 안 함 | 원본 주술 갈래의 모호 거부는 주석 처리되어 있다 |
 | D9 페이지 넘김 없음: 결과 1건 = 로그 한 행 | 정보 명령 선례. 웹 로그는 스크롤되고 엔터 대기 상태를 만들지 않는다 |
 | D10 원문 보존: CR만 지우고 내용·탭·빈 줄은 그대로, DM 문서도 원본처럼 열람 | 원문 이식 원칙. 문서에 비밀 값이 없고 DM 명령은 포트에 없다 |
 | D11 프로토콜 번호: 병합 직전 develop 값 + 1, 앞서면 다시 매김 | 병행 토픽과의 재번호 규칙 |
-| D12 기준 문서: 이 문서가 판정·자원·와이어 상세를 소유하고 `info-commands.md`에는 요약 줄과 링크만 둔다 | `info-commands.md`의 길이와 감정(`item-burn-appraise.md`) 선례 |
-| D13 자원 로드: 첫 요청 때 한 번 읽어 검증·보관, 실패는 `error{internal}`·로그, deps·기동 경로 불변 | 조립 모듈은 병행 토픽 충돌 지점이다. 커밋된 자원의 유효성은 테스트가 보장한다 |
+| D12 기준 문서: 이 문서가 판정·자원·와이어 상세를 담당하고 `info-commands.md`에는 요약 줄과 링크만 둔다 | `info-commands.md`의 길이와 감정(`item-burn-appraise.md`) 선례 |
+| D13 자원 로드: 첫 요청 때 한 번 읽어 검증·보관, 실패는 `error{internal}`·로그, deps·시작 경로 불변 | 조립 모듈은 병행 토픽 충돌 지점이다. 커밋된 자원의 유효성은 테스트가 보장한다 |
 
 ## 범위 밖
 
@@ -186,7 +186,7 @@ info:result { action: 'welcome', lines: string[≤200] (각 ≤200자) }
 - [`command-line-verbs.md`](command-line-verbs.md) — 동사 해석 `resolveVerbEntry`, 남는 passthrough 동사
 - [`transport-protocol.md`](transport-protocol.md) — `PROTOCOL_VERSION`
 - [`protocol-commands.md`](protocol-commands.md)·[`protocol-events.md`](protocol-events.md) — `info:query`·`info:result` 계약
-- [`item-burn-appraise.md`](item-burn-appraise.md) — 정보 action을 별도 기준 문서가 소유하는 선례
+- [`item-burn-appraise.md`](item-burn-appraise.md) — 정보 action을 별도 기준 문서가 담당하는 선례
 - [`magic.md`](magic.md) — `SPELL_CATALOG`
 - [`user-finger.md`](user-finger.md) — #347 `사용자정보`
 - 원본: `legacy/muhan/src/command4.c:118-225`, `misc.c:332-446`, `command1.c:505-545·838-850`, `global.c:203-631`, `mtype.h:45-47`

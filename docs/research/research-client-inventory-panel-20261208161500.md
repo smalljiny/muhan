@@ -44,7 +44,7 @@ MUD의 사실상 표준 인벤 채널인 GMCP `Char.Items`는 "목록 스냅샷(
 8. [Bruno Delorence: Item grid](https://brunodelorence.com/components/item-grid) — 착용 표시, 격자 vs 목록 사용 기준
 9. [r/gamedesign: non-stackable inventory](https://www.reddit.com/r/gamedesign/comments/8zbe85/inventory_system_with_no_stackable_items/) — 동일 아이템 이웃 배치
 10. [matthewcm.dev: Snapshot and Delta Sync](https://matthewcm.dev/notes/snapshot-and-delta-sync-over-websockets/) — 동기화 절차, add/update/remove 필요성
-11. [RTWebSocket: Reconciling Snapshots and Deltas](https://www.real-time-websocket.com/frontend-real-time-state-hooks-ui-patterns/state-sync-optimistic-updates/reconciling-snapshots-and-deltas-over-websockets/) — 시퀀스 번호 기반 화해
+11. [RTWebSocket: Reconciling Snapshots and Deltas](https://www.real-time-websocket.com/frontend-real-time-state-hooks-ui-patterns/state-sync-optimistic-updates/reconciling-snapshots-and-deltas-over-websockets/) — 시퀀스 번호 기반 동기화
 12. [RTWebSocket: Syncing Redux State](https://www.real-time-websocket.com/frontend-real-time-state-hooks-ui-patterns/state-sync-optimistic-updates/syncing-redux-state-with-websocket-streams/) — 재연결 시 순서 보장 단절
 13. [W3C APG: Listbox Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/listbox/) — listbox 용도와 한계
 14. [Abratabia: ARIA for Web Games](https://www.abratabia.com/game-accessibility/web-game-aria.php) — 게임 인벤 접근성 패턴

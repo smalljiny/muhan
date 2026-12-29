@@ -126,7 +126,7 @@
 - `devSeedSessionAuth.ts` — `createDevSeedAuthAdapter(cookie, accountId)`(순수 팩토리)와 `createDevSeedAuthAdapterFromEnv(config)`(env 래퍼). 시드 쿠키→accountId 매핑과 고정 캐릭터 1개(`DEV_SEED_CHARACTER`)를 담은 `InMemorySessionAuthAdapter`를 조립한다.
 - `config/env.ts` — `DEV_LOGIN_ENABLED`(`z.enum(['true','false']).default('false').transform(...)`)·`DEV_SEED_COOKIE`·`DEV_SEED_ACCOUNT_ID` 필드와, `getConfig()` 내부의 `NODE_ENV` fail-closed 2차 게이트.
 - `app.ts` — `buildApp(deps)`가 `deps.devLoginSeedCookie`가 주어질 때만 `registerDevLoginRoute`를 호출한다(미주입 시 라우트 없음).
-- `devSeedCharacter.ts` — `buildDevSeedCharacterDoc(accountId)`(순수 함수)는 `DEV_SEED_CHARACTER`에 대응하는 영속 `Character` 문서를 만든다. 식별·요약 필드는 `DEV_SEED_CHARACTER`, vitals·spell store·`schemaVersion`은 생성 경로와 같은 `seedVitals`·`seedSpellStore`·`CURRENT_CHARACTER_SCHEMA_VERSION`(`repo/characterBackfill.ts`), 시작 방·소지금은 `characterStartDefaults.ts`에서 가져온다. `experience`·`status`·`stats`·`alignment`만 시드 고정값이며, 성향은 원본 생성 값 `0`이다. `seedDevCharacter(repo, accountId)`는 이 문서를 `insertIfAbsent`로 없을 때만 넣고(`'inserted'`), 이미 있으면 정합만 확인한다(`'kept'`).
+- `devSeedCharacter.ts` — `buildDevSeedCharacterDoc(accountId)`(순수 함수)는 `DEV_SEED_CHARACTER`에 대응하는 영속 `Character` 문서를 만든다. 식별·요약 필드는 `DEV_SEED_CHARACTER`, vitals·spell store·`schemaVersion`은 생성 경로와 같은 `seedVitals`·`seedSpellStore`·`CURRENT_CHARACTER_SCHEMA_VERSION`(`repo/characterBackfill.ts`), 시작 방·소지금은 `characterStartDefaults.ts`에서 가져온다. `experience`·`status`·`stats`·`alignment`만 시드 고정값이며, 성향은 원본 생성 값 `0`이다. `seedDevCharacter(repo, accountId)`는 이 문서를 `insertIfAbsent`로 없을 때만 넣고(`'inserted'`), 이미 있으면 일치 여부만 확인한다(`'kept'`).
 - `characterStartDefaults.ts` — 신규 캐릭터 시작 기본값 `START_ROOM`(1)·`STARTING_GOLD`(500). 생성 경로(`firebaseSessionAuthAdapter.ts`)와 dev 시드가 함께 쓴다.
 - `sessionAuthAssembly.ts` — `assembleSessionAuth(config, { accounts, characters, createVerifier, createIssuer, checkAccessToken })`가 세션 인증 분기를 맡는다. `DEV_LOGIN_ENABLED`가 false면 설정과 자격증명을 확인하고 Firebase 어댑터를 조립하며([`auth-session.md`](auth-session.md) 「로그인과 로그아웃」), true면 dev 시드 어댑터를 조립한 뒤 시드 캐릭터를 보장한다. `{ sessionAuth, sessionRoutes, devLoginSeedCookie, devSeedResult }`를 돌려준다. firebase-admin을 import하지 않도록 필요한 함수를 주입받는다.
 - `index.ts` — 부팅이 `buildApp` 앞에서 `assembleSessionAuth`를 `await`하고, 돌려받은 `sessionAuth`·`devLoginSeedCookie`를 `buildApp`에 주입하고, `sessionRoutes`로 `registerSessionRoutes`를 부른다. `buildApp` 직후 `devSeedResult`가 있으면 `dev seed character dev-char-1: inserted|kept` info 로그를 남긴다.
@@ -148,7 +148,7 @@
 
 dev 로그인은 **이중 fail-closed 게이트**로 보호한다.
 
-1. `DEV_LOGIN_ENABLED` env 플래그(기본 `false`)가 `/dev/login` 라우트 마운트와 시드 어댑터 연결을 게이트한다. `z.enum(['true','false']).transform(...)`으로 파싱해 `z.coerce.boolean`이 비어있지 않은 문자열 `"false"`를 `true`로 강제하는 함정을 피한다.
+1. `DEV_LOGIN_ENABLED` env 플래그(기본 `false`)가 `/dev/login` 라우트 마운트와 시드 어댑터 연결을 게이트한다. `z.enum(['true','false']).transform(...)`으로 파싱해 `z.coerce.boolean`이 비어 있지 않은 문자열 `"false"`를 `true`로 강제하는 함정을 피한다.
 2. `getConfig()`가 2차 방어선으로, `DEV_LOGIN_ENABLED=true`인데 `NODE_ENV`가 명시적으로 `development`/`test`가 아니면(production·미설정·기타 값 포함) 부팅을 fail-fast로 차단한다. 플래그 하나만으로 dev 인증 우회가 프로덕션에 잔존하는 경로를 코드 레벨에서 막는다.
 
 시드 인증은 프로덕션 격리를 존중한다. `devSeedSessionAuth.ts`는 하드코딩 유효 쿠키 상수를 담은 `seedSessionAuth.testutil.ts`(빌드에서 제외되는 test-only 모듈)를 import하지 않는다. 대신 런타임 env(`DEV_SEED_COOKIE`/`DEV_SEED_ACCOUNT_ID`)에서만 시드 값을 읽어 어댑터를 조립하므로, 이 모듈이 `dist`에 나가도 유효 쿠키 문자열은 컴파일 산출물에 실리지 않는다. 값이 비어 있으면(cookie·accountId 중 하나라도 빈 문자열) 조립을 fail-fast로 거부한다 — 플래그가 켜졌는데 시드 값이 없으면 무의미한 빈 쿠키가 배포되는 오설정을 조기에 막는다. `DEV_LOGIN_ENABLED`가 false이거나 없으면 `buildApp`은 라우트를 마운트하지 않고 기존 빈 `InMemorySessionAuthAdapter`(유효 쿠키 0개) 경로를 그대로 유지한다.
@@ -447,7 +447,7 @@ Vite 프록시(`vite.config.ts`)는 CSWSH를 브라우저 실제 Origin으로 �
 **편지의 표** — 이벤트 하나가 로그 항목 하나이고, 그 안에 편지마다 제목으로 이름을 붙인 구역을 받은 순서(오래된 것부터)대로 둔다. 본문은 받은 줄 그대로이고 빈 줄과 들여쓰기를 지킨다.
 
 - `답장 쓰기`는 `<보낸 사람> 편지보내기`를 친 것과 같다. 서버가 허락하면 글쓰기 칸이 열리고, 거부하면 오류 배너에 보인다.
-- 버튼의 접근 이름은 `나래에게 답장 쓰기`다.
+- 버튼의 접근성 이름은 `나래에게 답장 쓰기`다.
 - 그 글을 `interpretCommandLine`으로 풀어 받는 사람이 보낸 사람과 같을 때만 버튼을 둔다(`replyCommandText`). 영문 대소문자의 차이는 같은 것으로 본다. 입력란이 이름을 소문자로 바꾸고 서버가 되돌려 찾는다. 공백이 든 이름, 숫자뿐인 이름, `!`로 시작하는 이름에는 버튼이 없다. `;`가 든 이름도 줄임말이 명령을 나눌 수 있어 버튼을 두지 않는다.
 - 우체국은 방에 붙어 있어 아래 「다른 방의 표」의 규칙을 따른다. Tab은 지금 방에서 받은 가장 최근 편지 묶음의 버튼에만 간다.
 
@@ -495,7 +495,7 @@ Vite 프록시(`vite.config.ts`)는 CSWSH를 브라우저 실제 Origin으로 �
 
 알려진 한계:
 
-- 투명한 상품은 목록에 이름이 오지만 볼 수 없는 사람은 살 수 없고, 서버는 별칭(`keys`)의 앞부분도 맞는 것으로 센다. 두 경우 부름말의 번호가 서버와 어긋나 다른 상품을 살 수 있다. 추천의 이름 버튼과 같은 한계다. 산 물건은 결과 줄에 보인다.
+- 투명한 상품은 목록에 이름이 오지만 볼 수 없는 사람은 살 수 없고, 서버는 별칭(`keys`)의 앞부분도 맞는 것으로 센다. 두 경우 부름말의 번호가 서버와 어긋나 다른 상품을 살 수 있다. 추천의 이름 버튼과 같은 한계다. 산 아이템은 결과 줄에 보인다.
 - 지금 방의 표인지는 누를 때 본다. 방을 옮기는 줄임말의 나머지가 대기열에 남아 있거나 이동의 결과가 오기 전에 누르면, 보낸 글이 옮긴 방에서 풀린다. `써`면 그 방의 게시판에 쓰게 된다.
 - 로그는 최근 200건만 남긴다. 밀려난 사람의 말만 100건 더 두고, 표는 두지 않는다. 앞선 글 목록이 빠지면 이미 그린 글의 다음 글 버튼도 사라진다.
 - 표를 많이 쌓으면 무겁다. 로그 200건이 모두 100줄짜리 글 목록이면 줄이 2만 개다. 글자를 칠 때는 다시 그리지 않지만, 탭을 바꾸거나 글쓰기를 시작하고 끝낼 때와 연결이 끊길 때는 모두 다시 그린다. 브라우저에서 걸리는 시간은 재지 않았다.
@@ -637,7 +637,7 @@ Vite 프록시(`vite.config.ts`)는 CSWSH를 브라우저 실제 Origin으로 �
 
 ### 이름 뒤 조사
 
-화면 문구에서 캐릭터·몬스터·물건 이름과 그 목록 뒤에 오는 조사는 앞말의 받침으로 고른다. 원본이 `%j`로 고르던 자리와 한쪽으로 고정한 자리(`%M이`)를 가리지 않는다.
+화면 문구에서 캐릭터·몬스터·아이템 이름과 그 목록 뒤에 오는 조사는 앞말의 받침으로 고른다. 원본이 `%j`로 고르던 자리와 한쪽으로 고정한 자리(`%M이`)를 가리지 않는다.
 
 - **함수**: `packages/shared/src/naming/josa.ts`의 `withJosa(word, pair)`는 앞말에 조사를 붙이고, `josaFor(word, pair)`는 조사만 준다. 클라이언트는 `shared/naming`에서, 서버는 `shared`에서 가져온다. `pair`는 `은/는`·`이/가`·`을/를`·`과/와`·`으로/로`·`이라면/라면` 여섯 가지다.
 - **받침을 볼 글자**: 끝의 공백·문장부호·기호를 건너뛴다. `)`로 끝나고 짝 `(` 앞에 글자나 숫자가 있으면 괄호 묶음을 건너뛰고, 없으면 `)`만 건너뛴다. 남은 끝 글자가 한글 음절이면 받침을 보고, 영문·숫자·자모·한자이거나 글자가 없으면 받침이 없는 것으로 본다. 앞말 자체는 바꾸지 않는다. 예: `무적 칼(+15)이`, `기쁨 -초류향-을`, `hill giant가`.
@@ -669,9 +669,9 @@ dev 로그인으로 부팅한 서버는 `buildApp`·listen 전에 시드 캐릭�
 
 정합 실패 메시지는 `dev 시드 캐릭터 정합 실패:`로 시작한다. `assembleSessionAuth`는 `getConfig()`와 같은 `NODE_ENV`(development·test) 조건을 직접 확인해, 다른 경로로 만든 config로도 dev 경로가 열리지 않게 한다.
 
-Playwright e2e(`e2e/transport.spec.ts`)는 호스트에서 실행하며 compose(server+mongo)를 SUT로 삼는다 — `playwright.config.ts`의 `webServer`는 호스트 Vite(5173)만 실행하고, compose 스택은 caller가 `docker compose up -d --build`로 미리 띄운다. compose는 서버 listen을 기다리지 않으므로 README 절차의 2단계가 `/health`를 폴링해(전체 기한 60초, 요청마다 `--max-time 2`) `status`가 `ok`가 된 뒤에만 `pnpm --filter client e2e`를 실행한다. 시드가 listen 전에 끝나므로 `/health`가 `ok`라는 것은 시드도 끝났다는 뜻이다. 대기는 서브셸 안에서 돌아, 시간 초과(실제 최대 약 63초) 시 사용자의 셸을 닫지 않고 종료 코드 1로 끝나며 e2e는 실행되지 않는다. 각 테스트는 `beforeEach`에서 `/dev/login`으로 쿠키를 먼저 심은 뒤 앱을 로드하고(순서가 바뀌면 쿠키 없는 upgrade가 401난다), 캐릭터 목록이 도착하면 시드 캐릭터의 '선택' 버튼을 눌러(autoSelect 스텁 제거 후 진입은 사용자 조작 기반 — [`session-entry.md`](session-entry.md)) `연결 상태`의 `data-status`가 `ready`에 도달함(G1+G2)과 로그(`기록`)에 `"<에코 텍스트>": 이런 명령어는 없네요.`가 나타남(G3), 명령 입력란에 `사과 버려`를 넣으면 `item:drop{target:'사과'}`가 나가 아이템 없는 시드 캐릭터에 대한 서버 거부 문구 "당신은 그런것을 갖고 있지 않습니다."가 오류 배너(`role="alert"`)에 보임(G4, #264)을 web-first assertion(자동 재시도, 고정 sleep 없음)으로 단언한다.
+Playwright e2e(`e2e/transport.spec.ts`)는 호스트에서 실행하며 compose(server+mongo)를 SUT로 삼는다 — `playwright.config.ts`의 `webServer`는 호스트 Vite(5173)만 실행하고, compose 스택은 caller가 `docker compose up -d --build`로 미리 띄운다. compose는 서버 listen을 기다리지 않으므로 README 절차의 2단계가 `/health`를 폴링해(전체 기한 60초, 요청마다 `--max-time 2`) `status`가 `ok`가 된 뒤에만 `pnpm --filter client e2e`를 실행한다. 시드가 listen 전에 끝나므로 `/health`가 `ok`라는 것은 시드도 끝났다는 뜻이다. 대기는 서브셸 안에서 돌아, 시간 초과(실제 최대 약 63초) 시 사용자의 셸을 닫지 않고 종료 코드 1로 끝나며 e2e는 실행되지 않는다. 각 테스트는 `beforeEach`에서 `/dev/login`으로 쿠키를 먼저 심은 뒤 앱을 로드하고(순서가 바뀌면 쿠키 없는 upgrade가 401이 난다), 캐릭터 목록이 도착하면 시드 캐릭터의 '선택' 버튼을 눌러(autoSelect 스텁 제거 후 진입은 사용자 조작 기반 — [`session-entry.md`](session-entry.md)) `연결 상태`의 `data-status`가 `ready`에 도달함(G1+G2)과 로그(`기록`)에 `"<에코 텍스트>": 이런 명령어는 없네요.`가 나타남(G3), 명령 입력란에 `사과 버려`를 넣으면 `item:drop{target:'사과'}`가 나가 아이템 없는 시드 캐릭터에 대한 서버 거부 문구 "당신은 그런것을 갖고 있지 않습니다."가 오류 배너(`role="alert"`)에 보임(G4, #264)을 web-first assertion(자동 재시도, 고정 sleep 없음)으로 단언한다.
 
-공격 왕복 e2e(`e2e/attack.spec.ts`)와 추천 버튼 e2e(`e2e/suggestions.spec.ts`)는 위 절차와 달리 스택을 스스로 초기화한다. 호스트에 docker CLI가 있어야 하며, `test.beforeAll`이 `stackReset.ts`의 `resetStack()`을 불러 `docker compose -f <저장소 루트>/docker-compose.yml up -d --force-recreate --renew-anon-volumes --wait mongo server`를 `execFileSync`에 인자 배열로 실행한다(셸을 거치지 않는다). `--force-recreate`가 서버의 메모리 월드(방 몬스터·바닥 아이템)를 부팅 상태로 되돌리고, `--renew-anon-volumes`가 mongo 익명 볼륨을 새로 만들어 시드 캐릭터의 저장 위치를 지운다. 그래서 최초·반복·재시도 모두 시작 방 1번의 같은 출발 상태에서 돌고, **dev 스택의 DB가 이때 초기화된다**. server 서비스에는 healthcheck가 없어 컨테이너 시작까지만 보장되므로, 이어서 `http://localhost:3000/dev/login`이 200을 줄 때까지 폴링한다(요청별 2초, 전체 60초, 간격 500ms). `up`에 `--build`가 없으므로 소스를 바꿨다면 먼저 `docker compose up -d --build`로 이미지를 새로 만들어야 하고, 다른 체크아웃의 스택이 3000·27017 포트를 쥐고 있으면 `up`이 실패한다. 경로 통과 가능성(닫힌 문·0~23시 시간 게이트)과 `생쥐`의 `MUNKIL`·`MGUARD`·`MAGGRE` 부재는 서버 단위 테스트 `packages/server/src/world/e2eAttackRoute.test.ts`가 같은 월드 데이터로 고정한다.
+공격 왕복 e2e(`e2e/attack.spec.ts`)와 추천 버튼 e2e(`e2e/suggestions.spec.ts`)는 위 절차와 달리 스택을 스스로 초기화한다. 호스트에 docker CLI가 있어야 하며, `test.beforeAll`이 `stackReset.ts`의 `resetStack()`을 불러 `docker compose -f <저장소 루트>/docker-compose.yml up -d --force-recreate --renew-anon-volumes --wait mongo server`를 `execFileSync`에 인자 배열로 실행한다(셸을 거치지 않는다). `--force-recreate`가 서버의 메모리 월드(방 몬스터·바닥 아이템)를 부팅 상태로 되돌리고, `--renew-anon-volumes`가 mongo 익명 볼륨을 새로 만들어 시드 캐릭터의 저장 위치를 지운다. 그래서 최초·반복·재시도 모두 시작 방 1번의 같은 출발 상태에서 돌고, **dev 스택의 DB가 이때 초기화된다**. server 서비스에는 healthcheck가 없어 컨테이너 시작까지만 보장되므로, 이어서 `http://localhost:3000/dev/login`이 200을 줄 때까지 폴링한다(요청별 2초, 전체 60초, 간격 500ms). `up`에 `--build`가 없으므로 소스를 바꿨다면 먼저 `docker compose up -d --build`로 이미지를 새로 만들어야 하고, 다른 체크아웃의 스택이 3000·27017 포트를 쥐고 있으면 `up`이 실패한다. 경로 통과 가능성(닫힌 문·0~23시 시간 게이트)과 `생쥐`에 `MUNKIL`·`MGUARD`·`MAGGRE`가 없다는 점은 서버 단위 테스트 `packages/server/src/world/e2eAttackRoute.test.ts`가 같은 월드 데이터로 고정한다.
 
 compose는 선택적 `test` profile로 `docker compose --profile test run --rm test`가 `shared`·`client`·`server`(mongodb-memory-server 통합 테스트 제외) 유닛 스위트를 클린 컨테이너에서 실행하는 도커 재현 경로를 제공한다. 기본 `up`에는 포함되지 않으며, 커버리지 게이트는 호스트/CI가 담당한다.
 
@@ -797,7 +797,7 @@ e2e job 전체는 1분 39초~1분 52초, 같은 런의 `verify` job은 2분 3초
 | 첫 단어에 `;`가 있는 이름: `;`를 빼지 않고 명령을 만들지 않는다(#459) | 빼면 다른 대상을 부를 수 있다 |
 | 다음 글: 번호를 하나 빼지 않고 받은 목록에서 찾는다(#459) | 그 번호는 지운 글이거나 없는 글일 수 있다 |
 | 품목 표의 종류 칸: 두지 않는다(#459) | 서버가 종류를 보내지 않는다. 데이터를 받는 4단계로 미룬다 |
-| 고른 상품: 방이 바뀌면 푼다(#459) | 다른 상점에서는 같은 부름말이 다른 물건을 부를 수 있고, `사`는 돈을 쓴다 |
+| 고른 상품: 방이 바뀌면 푼다(#459) | 다른 상점에서는 같은 부름말이 다른 아이템을 부를 수 있고, `사`는 돈을 쓴다 |
 | 동사로 끝나는 여러 단어의 글: `말`을 보인다. 한 단어일 때만 숨긴다(#459) | `오늘 뭐 먹어`를 그대로 보내면 `먹어` 명령이 된다. 이때 `말` 버튼이 가장 필요하다 |
 | 아래쪽 방향키: 다음 명령을 부른다(#459) | 위쪽을 한 번 더 눌렀을 때 돌아올 길이 필요하다 |
 | 치던 글로 시작하는 이전 명령이 없을 때: 글을 그대로 두고 모든 명령으로 넓히지 않는다(#459) | 친 글과 상관없는 명령이 나오면 그대로 보내기 쉽다. 모두 보려면 Esc로 비우고 누른다 |
@@ -822,7 +822,7 @@ e2e job 전체는 1분 39초~1분 52초, 같은 런의 `verify` job은 2분 3초
 | 새 글의 알림: 라이브 영역으로 두지 않는다(#516) | 새 줄은 로그가 이미 읽는다. 개수까지 읽으면 두 번 읽힌다 |
 | 모르는 명령의 문구: 원본의 문구를 쓴다(#518) | `해석하지 못한 명령`은 포트가 정한 진단용 문구다 |
 | 아직 옮기지 않은 명령: 원본의 문구를 쓰지 않는다(#518) | 원본에 있는 명령을 없다고 하면 틀린 말이다 |
-| 고쳐 쓴 글: 채우기만 한다(#518) | 엉뚱한 대상을 공격하거나 물건을 버릴 수 있다 |
+| 고쳐 쓴 글: 채우기만 한다(#518) | 엉뚱한 대상을 공격하거나 아이템을 버릴 수 있다 |
 | 모르는 명령과 앞글자 해석: 앞글자 해석을 바꾸지 않는다(#518) | 앞글자만 쳐도 되는 것은 원본의 규칙이고, 제안은 그 해석이 실패한 뒤에만 나온다 |
 | 막은 주문을 아는 방법: 입력 영역이 `onCast`의 반환값으로 알린다(#459) | 고쳐 쓴 글의 연타는 입력 영역 한 곳에서만 판정한다. 추천 줄이 같은 시각을 따로 재면 두 규칙이 어긋난다 |
 | 고쳐 쓴 글의 자리: 로그가 아니라 추천 버튼 줄에 둔다(#518) | 로그의 줄은 흘러가고, 지난 줄의 버튼은 낡은 명령을 채운다 |

@@ -27,7 +27,7 @@
 | `shared/src/naming/matchTarget.ts` | shared | 대상 규칙 — 4필드 순수 접두 + 서수 선택 |
 | `server/src/chat/tellTarget.ts` | chat | 이야기 대상 규칙(`findTellTarget`) — 완전 일치 우선 + 등록 순서의 마지막 접두 일치, DM 투명 제외 |
 | `shared/src/magic/catalog.ts` | shared | `spellByName(query)` — `SPELL_CATALOG`를 바인딩한 얇은 래퍼 |
-| `server/src/world/roomTargetResolvers.ts` | world | 방 스코프 크리처·플레이어·아이템 리졸버(이름 경로·id 경로) + `RoomTargetSelector` + `find_crt`·`find_obj` 가시성 게이트 |
+| `server/src/world/roomTargetResolvers.ts` | world | 방 스코프 몬스터·플레이어·아이템 리졸버(이름 경로·id 경로) + `RoomTargetSelector` + `find_crt`·`find_obj` 가시성 게이트 |
 | `server/src/ws/targetSelector.ts` | ws | 와이어 명령의 지목 필드(`target`·`ordinal`·`instanceId`)를 `RoomTargetSelector`로 접는다(`toRoomTargetSelector`) |
 | `server/src/ws/liveWorldWiring.ts` | ws | 리졸버를 확장 지점(seam)으로 노출 (1회 생성 공유) |
 | `port/templates.js`·`parseRoom.js` | port | `key[3][20]` 추출 (OBJ 오프셋 160 · CRT 오프셋 255, 3×20B) |
@@ -64,9 +64,9 @@ type RoomTargetSelector =
 
 `CreatureInstance.keys?: string[]`·`ItemInstance.keys?: string[]` — 원본 `char key[3][20]`을 위생 처리한 배열.
 
-**선택 필드**로 둔다(`experience`/`alignment` 선례) — required면 흩어진 인라인 리터럴 테스트 픽스처가 전부 컴파일 실패한다. 다만 프로덕션 리더·인스턴스 생성은 **항상 배열을 채운다**(없으면 `[]`, `undefined` 금지) — 매처가 두 경우를 따로 처리하지 않도록.
+**선택 필드**로 둔다(`experience`/`alignment` 선례) — required면 흩어진 인라인 리터럴 테스트 fixture가 전부 컴파일 실패한다. 다만 프로덕션 리더·인스턴스 생성은 **항상 배열을 채운다**(없으면 `[]`, `undefined` 금지) — 매처가 두 경우를 따로 처리하지 않도록.
 
-실데이터 보유율: creature 681중 607(89%, name과 다른 진짜 별칭 359) · object 744중 666(90%). 실례 — `작은 거미`→`거미` · `야바단의 유령`→`유령`·`야바단`·`nildredge` · `검의 달인`→`달인`.
+실데이터 보유율: creature 681 중 607(89%, name과 다른 진짜 별칭 359) · object 744 중 666(90%). 실례 — `작은 거미`→`거미` · `야바단의 유령`→`유령`·`야바단`·`nildredge` · `검의 달인`→`달인`.
 
 ## 동작
 
@@ -91,7 +91,7 @@ else if(!strncmp(str, spllist[c].splstr, strlen(str))) { match++; splno = c; }
 
 - **DM 투명** — `class >= CARETAKER(10)`와 비트 10의 **결합(AND)**이다. `creatures.json` 실측으로 `class >= 10`은 52마리, 비트 10은 50마리지만 **교집합은 0건**이라 `class` 단독으로 축약하면 52마리가 잘못 스킵된다.
   - 비트 10의 정체 주의: C `F_ISSET`은 구조체 무관 매크로라 오라클도 몬스터 순회에서 `PDMINV`를 그대로 호출하지만, `PDMINV`는 P-flag 공간의 "DM Invisibility"이고 몬스터 M-flag 공간의 같은 비트 10은 `MFLEER`다. 위 "50마리"는 DM 투명이 아니라 `MFLEER` 보유 몬스터다. 이 비트 겹침은 오라클의 성질이므로 그대로 이식한다.
-- **투명** — 관찰자가 `PDINVI`(투명 감지)를 들면 무조건 통과, 아니면 몬스터의 `MINVIS`가 없어야 한다.
+- **투명** — 관찰자가 `PDINVI`(은둔감지)를 들면 무조건 통과, 아니면 몬스터의 `MINVIS`가 없어야 한다.
 
 게이트가 `match++` 앞이라는 점이 곧 구현 계약이다 — 매칭 *후에* 거르면 투명 후보가 앞에 있을 때 `고블린 2`가 엉뚱한 대상을 고른다.
 
@@ -149,7 +149,7 @@ id 지목은 대상 해석 단계만 이름 지목과 갈린다. `resolveRoomCre
 매처·리졸버에 의도적으로 넣지 않은 것들이다. 미리 넣으면 소비 토픽의 게이트와 중복·충돌한다.
 
 - **플레이어 후보 가시성 게이트** — 투명(`PINVIS`) 점유자는 걸러지고(#229) `PHIDDN`·`PDMINV` 점유자 필터는 지목 경로에 없다. 플레이어 리졸버(이름·id 모두)는 관찰자 flags를 받아 관찰자에게 `isInvisibleTo`(점유자 `PINVIS`이고 관찰자 `PDINVI` 없음, `world/occupantVisibility.ts`)인 점유자를 매칭 **전에** 뺀다. 걸러진 후보는 서수 슬롯을 쓰지 않고, 본인은 투명이어도 자기 이름·id로 지목된다(원본 `find_crt`에는 본인 예외가 없는 의도적 차이). 숨은(`PHIDDN`) 플레이어는 방 목록에서는 빠지지만 이름 지목·공격·시전 대상 해석은 여전히 후보로 싣는다(원본 `find_crt`도 `PHIDDN`을 거르지 않는다). 투명 게이트에 걸린 후보를 지목하면 호출처의 대상 없음 처리로 간다.
-  - 남은 비트: `PDMINV`는 `dmInvisible` 필드에서 파생되나 켜는 명령이 없어 현재 0이라 DM 투명 명령 트랙(#533)이 표시 경로와 함께 담당한다(#129는 광원·실명 몫만 구현했다). `PINVIS`는 은둔법 시전(#229, [magic.md](magic.md) §버프 주문 경로)이 켠다. 리졸버는 투명이 아닌 점유자를 이름이 해석되는 한 후보로 싣는다 — 크리처 리졸버와 **비대칭**이다.
+  - 남은 비트: `PDMINV`는 `dmInvisible` 필드에서 파생되나 켜는 명령이 없어 현재 0이라 DM 투명 명령 트랙(#533)이 표시 경로와 함께 담당한다(#129는 광원·실명 몫만 구현했다). `PINVIS`는 은둔법 시전(#229, [magic.md](magic.md) §버프 주문 경로)이 켠다. 리졸버는 투명이 아닌 점유자를 이름이 해석되는 한 후보로 싣는다 — 몬스터 리졸버와 **비대칭**이다.
 - **자기 자신 제외 · `strlen(str) < 2` 거부** — `command5.c:79`의 2단 해석 조건은 공격 핸들러(`ws/handlers/attack.ts`)가 적용한다. 몬스터를 먼저 찾고 없을 때 사람을 찾으며, 사람이 해석돼도 `victimId === attackerId`이거나 질의의 EUC-KR 바이트 길이가 2 미만이면 not-found로 처리한다(은신·쿨다운 불변). 바이트 길이는 순수 함수 `eucKrByteLength(query)`(`world/eucKrByteLength.ts`)가 센다 — 코드 포인트 ≤ 0x7F는 1바이트, 그 밖은 2바이트(KS X 1001 완성형 기준)라 한글 한 글자는 통과하고 빈 문자열과 ASCII 한 글자만 거부된다. 공격 질의 전용이며 리졸버(`roomTargetResolvers.ts`)는 이 조건을 모른다(주문 대상은 아래 §주문 대상 이름 질의 길이 경계가 시전 리졸버에서 적용한다). 리졸버에서 질의가 빈 문자열이면 `strncmp(a,b,0)===0`이라 첫 후보에 매치한다(오라클 그대로).
 - **주문 대상 이름 질의 길이 경계**(pvp-spell-debuff-opening D8) — 시전 리졸버(`ws/castGates.ts`·`ws/debuffCastGates.ts`)가 같은 `eucKrByteLength`로 원본 `strlen` 검사를 사람 후보에 적용한다. 몬스터를 먼저 찾고 없을 때만 사람을 보며, 사람이 해석돼도 길이가 모자라면 주문별 없음 처리다. 순수 판정(리졸버 자체는 길이를 모른다)은 시전 리졸버가 한다.
 

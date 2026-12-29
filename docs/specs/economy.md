@@ -10,7 +10,7 @@
 
 - **금화 경제**(`moneyService`) — MONEY 아이템의 드롭·줍기·양도를 gold↔디스크립터 변환으로 통일.
 - **가격 config**(`priceConfig`) — 구매·몬스터 구매·판매·수리 가격 배수·상한을 선언 테이블 하나로 외부화.
-- **상점 서비스**(`shopService`) — 상점 구매(buy)·몬스터 상점 구매(purchase)·전당포 판매(sell)·수리(repair)의 게이트·거부조건·복제·RNG.
+- **상점 서비스**(`shopService`) — 상점 구매(buy)·몬스터 상점 구매(purchase)·전당포 판매(sell)·수리(repair)의 게이트·거부 조건·복제·RNG.
 - **소지 한도**(`carry`) — 무게(재귀 합, `maxWeight` 소비)·개수 두 상한을 순수 predicate 하나로.
 
 가격·판매·수리·소지 한도에는 골든 fixture가 있다(fixture 규약은 [`golden-fixture-harness.md`](golden-fixture-harness.md)). 결정적 RNG는 combat의 `CombatRng` 확장 지점(seam)([`combat.md`](combat.md))을 재사용한다.
@@ -66,7 +66,7 @@ MONEY 아이템(objnum 0 "동전", type 10)의 이동을 gold↔디스크립터 
 - 개수: 구매 *전* `invCount > 200` → `count-limit`(오라클 pre-purchase strict `>` 경계, 정확히 200 보유자는 성공).
 - 성공: `goldAfter = gold − value`.
 
-`ShopItem`은 가격·개수 게이트에 필요한 `type`·`value`·`shotscur`만 담는다. `objnum`은 두지 않는다 — 창고 바닥 물건에 objnum이 없고, 창고 값이 템플릿과 달라 역추적할 수 없기 때문이다. 재고는 상점 방 번호 +1 창고 방의 라이브 바닥 물건이며(D5 해소), 해석과 복제본 생성·영구 플래그 해제(`buyTransition`, OPERM2/OPERMT/OTEMPP)는 상점 명령 핸들러가 한다([`shop-commands.md`](shop-commands.md)). 핸들러는 `invCount`에 오라클 `count_inv(0)` 값(`buyInvCount`)을 넣는다.
+`ShopItem`은 가격·개수 게이트에 필요한 `type`·`value`·`shotscur`만 담는다. `objnum`은 두지 않는다 — 창고 바닥 아이템에 objnum이 없고, 창고 값이 템플릿과 달라 역추적할 수 없기 때문이다. 재고는 상점 방 번호 +1 창고 방의 라이브 바닥 아이템이며(D5 해소), 해석과 복제본 생성·영구 플래그 해제(`buyTransition`, OPERM2/OPERMT/OTEMPP)는 상점 명령 핸들러가 한다([`shop-commands.md`](shop-commands.md)). 핸들러는 `invCount`에 오라클 `count_inv(0)` 값(`buyInvCount`)을 넣는다.
 
 ### 몬스터 상점 구매 (purchase, MPURIT)
 
@@ -86,7 +86,7 @@ MONEY 아이템(objnum 0 "동전", type 10)의 이동을 gold↔디스크립터 
 | 1 | `payout < 20`(= `value<40`과 동치; 100000 상한은 이 경계 무영향) | `low-value` |
 | 2 | 저품질: `(type≤MISSILE(4) \|\| type==ARMOR(5)) && shotscur ≤ trunc(shotsmax/8)`(마모 장비·투척) 또는 `(type==WAND(8) \|\| type==KEY(11)) && shotscur < 1`(방전 충전물) | `low-quality` |
 | 3 | `onewev`(ONEWEV, 개인 귀속) | `bound-item` |
-| 4 | `hasContents`(비빈 컨테이너) | `non-empty-container` |
+| 4 | `hasContents`(비어 있지 않은 컨테이너) | `non-empty-container` |
 | 5 | `type == SCROLL(7) \|\| type == POTION(6)` | `unsellable-type` |
 
 **1/250 이중 지급**: 다섯 게이트 통과 후 `ctx.rng(1, 250) === 9`(오라클 `((time(0)+mrand(1,100))%250)==9`의 `==9` 상수)이면 payout에 `sellPrice`를 한 번 더 더한다 → lucky payout = `2*sellPrice`. A8 §10-e에 따라 오라클의 `time(0)` 벽시계 의존은 버리고 확률 1/250(콘텐츠)만 보존한다.
@@ -103,7 +103,7 @@ MONEY 아이템(objnum 0 "동전", type 10)의 이동을 gold↔디스크립터 
 
 `RepairItem`은 `value`·`shotscur`·`shotsmax`와 하향에 필요한 `type`·`wearflag`·`armor`·`pdice`·`adjustment`·`enchanted`를 담는다. RNG 순서: `broke(1,100)` → (조건부) 하향 `(1,50)` → `durability(5,9)` — 파손은 굴림 1회, 비인챈트 성공은 2회, 인챈트 성공은 3회다. 골든 fixture `repair.json`은 비인챈트 케이스만 담아 그대로 통과하고, 인챈트 하향은 손 계산 단위 테스트로 덮는다.
 
-**무기 하향 shotsmax 하한 0(divergence)**: 오라클은 하한이 없어 shotsmax가 음수가 될 수 있다. 음수 shotsmax는 sell·repair 진입 가드(`assertNonNegativeInt`)에 걸려 그 물건을 영구히 팔거나 고칠 수 없게 만들므로 0을 하한으로 둔다. shotsmax ≥ adj×10이면 오라클과 결과가 같다.
+**무기 하향 shotsmax 하한 0(divergence)**: 오라클은 하한이 없어 shotsmax가 음수가 될 수 있다. 음수 shotsmax는 sell·repair 진입 가드(`assertNonNegativeInt`)에 걸려 그 아이템을 영구히 팔거나 고칠 수 없게 만들므로 0을 하한으로 둔다. shotsmax ≥ adj×10이면 오라클과 결과가 같다.
 
 ### 소지 한도 (carry)
 
@@ -123,7 +123,7 @@ MONEY 아이템(objnum 0 "동전", type 10)의 이동을 gold↔디스크립터 
 - **스키마 무변경(D1)** — `object.ts`·`character.ts`·`characterSchema`·`schemaVersion` 무변경. gold는 기존 `gold: int().min(0)` 필드를 소비만 한다.
 - **입력 self-defense** — 각 서비스는 진입점에서 gold·value·shotscur 등을 0 이상 정수로 강제한다(`assertNonNegativeInt`/`assertNonNegativeIntBalance`). 음수·소수·NaN은 가격/잔액 산술을 gold 생성·손실 벡터로 만들므로 `invalid-input`으로 거부한다. 유효 입력의 동작은 바꾸지 않는다.
 - **RNG seam(D4)** — 새 seam 파일을 만들지 않는다. sell·repair는 combat의 `CombatRng`(`packages/server/src/combat/dice.ts`)를 직접 주입받고, RNG 분기 결정은 server 서비스에 둔다. 오라클의 `time(0)` 벽시계 의존은 버리고 확률·공식은 콘텐츠로 보존한다.
-- **재고 소싱(D5)** — 방 상점은 오라클처럼 `rom_num+1` 창고 방의 라이브 바닥 물건을 쓴다(상점 명령 핸들러가 해석, [`shop-commands.md`](shop-commands.md)). buy는 해석된 `shopItem`을, purchase는 해석된 템플릿을 파라미터로 받는다. 몬스터 상점은 몬스터의 판매 목록 `carry`를 `merchantStock`이 아이템 템플릿 인덱스로 해석한다(해석 실패 칸은 매진, [`shop-commands.md`](shop-commands.md)).
+- **재고 소싱(D5)** — 방 상점은 오라클처럼 `rom_num+1` 창고 방의 라이브 바닥 아이템을 쓴다(상점 명령 핸들러가 해석, [`shop-commands.md`](shop-commands.md)). buy는 해석된 `shopItem`을, purchase는 해석된 템플릿을 파라미터로 받는다. 몬스터 상점은 몬스터의 판매 목록 `carry`를 `merchantStock`이 아이템 템플릿 인덱스로 해석한다(해석 실패 칸은 매진, [`shop-commands.md`](shop-commands.md)).
 - **gold 상한 값 보류(Open Q#3)** — service-layer·min0-only. 수치 상한은 발명하지 않으며 `bankTransactionService` Open Q3와 함께 확정한다.
 - **라이브 command 라우팅** — 방 상점 명령 5종(품목·사·팔아·가치·수리)은 #203이, 몬스터 상점 구입·선택(`purchase`)은 #277이 연결했다([`shop-commands.md`](shop-commands.md)). `양도` 명령은 아직 연결하지 않았고 담당 이슈가 없다. 이 시스템은 순수 서비스·seam만 제공한다.
 - **교환(`trade`, Open Q#4)** — 이 문서의 범위가 아니다. [`item-trade.md`](item-trade.md)가 이식했고, 임무 보상 갈래는 [`quests.md`](quests.md)가 기준이다.

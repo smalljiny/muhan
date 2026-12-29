@@ -1,12 +1,12 @@
 # 잠력격발 (up_dmg)
 
-> 무적(9)·초인(10) 이상 클래스가 쓰는 오라클 `up_dmg()` 명령과 PUPDMG 타이머 효과(맨손 주사위 +5, 체력·도력 최대치 +100, 다중공격)의 영속·투영·만료·해제를 한곳에서 안내하는 진입점.
+> 무적(9)·초인(10) 이상 클래스가 쓰는 오라클 `up_dmg()` 명령과 PUPDMG 타이머 효과(맨손 주사위 +5, 체력·도력 최대치 +100, 다중공격)의 영속·변환·만료·해제를 한곳에서 안내하는 진입점.
 
 ## 개요
 
 오라클의 한글 명령어는 `잠력격발`이다(`global.c:389` `{ "잠력격발", 99, up_dmg }`). "초인"은 CARETAKER(class 10)의 이름이고 명령 이름이 아니다. 무적(INVINCIBLE, class 9)·초인·SUB_DM(11)·DM(12)이 쓸 수 있고 레벨 제한은 없다(`command9.c:196-254`). 도움말(`help/help.99`)은 사용 시 체력·도력이 오르고 주먹 타격치가 상승한다고 적는다.
 
-이 문서는 기능 전체의 진입점이다. 효과의 소비처별 세부는 해당 문서가 소유하고 여기서는 링크로 넘긴다.
+이 문서는 기능 전체의 진입점이다. 효과의 소비처별 세부는 해당 문서가 담당하고 여기서는 링크로 넘긴다.
 
 | 주제 | 문서 |
 |---|---|
@@ -52,7 +52,7 @@ upDmg: z
 - `isBuffActive`처럼 `now == until`까지 활성이다(오라클은 `t > ltime + interval`이면 만료).
 - `now`는 언제나 소비 시점의 틱이다. 오프라인 보정은 잔여 시간만 보존하고 활성 여부를 정하지 않는다.
 - 오라클 `F_ISSET(PUPDMG)`에 대응하는 판정은 모든 소비처에서 이 함수 하나다. 별도의 "켜짐"(`until != null`) 판정은 없다.
-- **정리 전 만료값**(`until != null && until < now`)은 만료 루틴이 아직 `until`을 null로 쓰지 않은 저장 상태다. 모든 소비처(비트 투영, 유효 최대치, 명령의 "사용 중" 검사, 연마·`downLevel` 해제)가 비활성과 같게 읽는다.
+- **정리 전 만료값**(`until != null && until < now`)은 만료 루틴이 아직 `until`을 null로 쓰지 않은 저장 상태다. 모든 소비처(비트 변환, 유효 최대치, 명령의 "사용 중" 검사, 연마·`downLevel` 해제)가 비활성과 같게 읽는다.
 
 ### shared 헬퍼와 상수 (`packages/shared/src/progression/upDmg.ts`)
 
@@ -66,9 +66,9 @@ upDmg: z
 | `UP_DMG_CHANCE_CAP` | 85 — 성공률 상한 |
 | `isUpDmgActive(character, now)` | 활성 판정 |
 | `upDmgEffectOff({ readyAt })` | `{ until: null, readyAt }` 값을 만든다. 입력은 변이하지 않는다 |
-| `releaseUpDmgIfActive(character, now)` | 활성이면 효과만 끈 새 문서, 아니면 입력과 **같은 참조**를 돌려준다. 호출처는 참조 동일성으로 해제 여부를 판정한다. 정리 전 만료값·`until: null`·null·키 부재는 해제 대상이 아니다 |
+| `releaseUpDmgIfActive(character, now)` | 활성이면 효과만 끈 새 문서, 아니면 입력과 **같은 참조**를 돌려준다. 호출처는 참조 동일성으로 해제 여부를 판정한다. 정리 전 만료값·`until: null`·null·키 없음은 해제 대상이 아니다 |
 
-유효 최대치 래퍼는 `packages/shared/src/progression/maxResolvers.ts`의 `resolveEffectiveHpMax(char, now)`·`resolveEffectiveMpMax(char, now)`다. 기존 `resolveHpMax`·`resolveMpMax`에 활성이면 `UP_DMG_VITAL_BONUS`를 더하고, 기존 함수의 시그니처는 바꾸지 않는다. 교체·비교체 소비처 목록은 [stats-core](stats-core.md)가 소유한다.
+유효 최대치 래퍼는 `packages/shared/src/progression/maxResolvers.ts`의 `resolveEffectiveHpMax(char, now)`·`resolveEffectiveMpMax(char, now)`다. 기존 `resolveHpMax`·`resolveMpMax`에 활성이면 `UP_DMG_VITAL_BONUS`를 더하고, 기존 함수의 시그니처는 바꾸지 않는다. 교체·비교체 소비처 목록은 [stats-core](stats-core.md)가 담당한다.
 
 ### 효과 투영
 
@@ -96,7 +96,7 @@ upDmg: z
 | `packages/server/src/ws/commitRefreshedCharacter.ts` | 결과 문서 확정 헬퍼. 잠력격발 성공과 연마가 공유한다 |
 | `packages/server/src/world/registerWorldSlots.ts` | 월드 슬롯 등록 순서를 고정한다 |
 
-명령 등록 경로는 `ws/liveWorldWiring.ts`(`upDmgDeps`·`upDmgExpiry` 노출) → `ws/commandRegistryDeps.ts` → `ws/router.ts`(`registry.set('combat:upDmg', ...)`)다. `world/markCharacterDirty.ts`의 `snapshotCharacter`는 `upDmg`를 1단 복사한다(키 부재는 키 없음, null은 null, 객체는 `{ ...upDmg }` 새 참조). `until: null` 객체도 그대로 실려 정리 상태가 `$set`으로 저장된다. `character/timerShift.ts`의 `shiftCharacterTimers`는 `upDmg.until`(null 아님)과 `readyAt`을 오프라인 `delta`만큼 민다(키가 없으면 만들지 않는다).
+명령 등록 경로는 `ws/liveWorldWiring.ts`(`upDmgDeps`·`upDmgExpiry` 노출) → `ws/commandRegistryDeps.ts` → `ws/router.ts`(`registry.set('combat:upDmg', ...)`)다. `world/markCharacterDirty.ts`의 `snapshotCharacter`는 `upDmg`를 1단 복사한다(키가 없으면 키 없음, null은 null, 객체는 `{ ...upDmg }` 새 참조). `until: null` 객체도 그대로 실려 정리 상태가 `$set`으로 저장된다. `character/timerShift.ts`의 `shiftCharacterTimers`는 `upDmg.until`(null 아님)과 `readyAt`을 오프라인 `delta`만큼 민다(키가 없으면 만들지 않는다).
 
 ### 프로토콜과 클라이언트
 
@@ -160,13 +160,13 @@ upDmg: z
 
 ### 만료 루틴
 
-오라클 근거는 `player.c:380-390`(`update_ply`)이다. 만료되면 PUPDMG·pdice·hpmax·mpmax를 되돌리고 hpcur·mpcur는 건드리지 않는다. 포트는 투영 모델이라 `until`을 null로 쓰는 것이 곧 해제이고, 그 값이 "처리함" 표시를 겸한다. 루틴은 상태를 갖지 않는다(로그 억제용 연속 실패 수만 예외).
+오라클 근거는 `player.c:380-390`(`update_ply`)이다. 만료되면 PUPDMG·pdice·hpmax·mpmax를 되돌리고 hpcur·mpcur는 건드리지 않는다. 포트는 읽을 때 계산하는 방식이라 `until`을 null로 쓰는 것이 곧 해제이고, 그 값이 "처리함" 표시를 겸한다. 루틴은 상태를 갖지 않는다(로그 억제용 연속 실패 수만 예외).
 
 대상은 `upDmg` 또는 `selfBuffs`의 어느 엔트리든 `until != null && now > until`인 라이브 캐릭터다. 이 루틴이 잠력격발과 직업 자기 강화 기술 다섯 개([class-skills](class-skills.md))를 함께 정리한다(원본 `update_ply`가 한 함수에서 차례로 처리하는 것과 같다). 같은 틱에 만료된 효과들은 최종 문서 하나·재조립 1회로 정리한다. 최종 문서 하나를 만들어 모든 단계에 쓴다. 아래 표의 `upDmg`·(e) 만료 이벤트는 만료된 효과마다 적용되며, 활성 엔트리와 이미 꺼진 엔트리는 그대로 둔다.
 
 | 단계 | 내용 |
 |---|---|
-| (a) 최종 문서 | 기준 문서는 등록된 전투상태가 있으면 `applyVitals(live.character, 등록 상태)`(세션 중 hp·mp의 진실은 전투상태), 없으면 `live.character`. 여기에 `upDmg = { until: null, readyAt: 유지 }`를 얹는다. hp·mp는 기준 문서 값 그대로이고 새 최대치로 클램프하지 않는다. 전투상태 hp가 음수면 문서는 `applyVitals`로 0이 되지만 (b)에서 재조립된 전투상태는 `toCarry`로 원래 음수를 이어받는다 |
+| (a) 최종 문서 | 기준 문서는 등록된 전투상태가 있으면 `applyVitals(live.character, 등록 상태)`(세션 중 hp·mp의 진실은 전투상태), 없으면 `live.character`. 여기에 `upDmg = { until: null, readyAt: 유지 }`를 반영한다. hp·mp는 기준 문서 값 그대로이고 새 최대치로 클램프하지 않는다. 전투상태 hp가 음수면 문서는 `applyVitals`로 0이 되지만 (b)에서 재조립된 전투상태는 `toCarry`로 원래 음수를 이어받는다 |
 | (b) 재조립 | 등록된 전투상태가 있으면 최종 문서를 담은 라이브 값으로 `refreshCombatState`를 불러 PUPDMG가 꺼진 flags로 다시 조립·등록한다 |
 | (c) register | 최종 문서로 라이브 `register`. **만료 확정** 시점이며, 이후 라이브 `until`이 null이라 다음 호출은 이 캐릭터를 처리하지 않는다 |
 | (d) 마킹 | 같은 최종 문서로 `markCharacterDirty` |
@@ -229,11 +229,11 @@ upDmg: z
 
 ### 원본과 다른 점
 
-- 만료 해상도: 원본 `update_ply`는 20초 주기라 효과가 120~140초(`update.c:49·102`) 유지된다. 직업 자기 강화 기술 다섯 개도 같은 루틴이라 같은 차이가 있다([class-skills](class-skills.md)). 포트는 1Hz와 `now <= until` 투영이라 정확히 121초째에 꺼진다.
+- 만료 해상도: 원본 `update_ply`는 20초 주기라 효과가 120~140초(`update.c:49·102`) 유지된다. 직업 자기 강화 기술 다섯 개도 같은 루틴이라 같은 차이가 있다([class-skills](class-skills.md)). 포트는 1Hz로 돌고 `now <= until`을 읽을 때 계산하는 방식이라 정확히 121초째에 꺼진다.
 - 만료 통지는 퇴장 경로가 아니라 접속 뒤 첫 슬롯이 보낸다(원본 `uninit_ply`는 `update_ply`를 불러 `player.c:325` 퇴장 직전에 처리한다).
 - 원본은 만료(`player.c:380-390`)를 재생(`:603`) 앞에서 처리하고, 포트도 만료 → 몬스터 라운드 → 재생·DoT 순이다. 원본의 몬스터 라운드와 `update_ply`의 상대 순서는 맞추지 않는다.
 - 사망 시 원본 `down_level`은 PUPDMG를 풀지만 포트는 레벨을 유지하므로 풀지 않는다.
-- 원본 `up_level`(`player.c:770-778`)의 pdice 덮어쓰기 버그는 투영이라 재현되지 않는다.
+- 원본 `up_level`(`player.c:770-778`)의 pdice 덮어쓰기 버그는 읽을 때 계산하는 방식이라 재현되지 않는다.
 - 관찰자 문구 조사는 이름의 받침으로 고르고, 색상(원본 만료 문구는 ANSI 녹색)은 클라이언트 표시 규칙에 맡긴다.
 - `downLevel`은 해제 뒤 `hpcur = hpmax` 대입이 아니라 기존 `resync` 클램프를 유지한다.
 

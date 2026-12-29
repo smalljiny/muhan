@@ -10,19 +10,19 @@
 
 따라서 각 명령의 포팅 질문은 "이 C 함수를 이식하나?"가 아니라 **"이 capability가 신규 스택에서도 필요한가, 필요하면 어떤 인터페이스(웹 admin/builder UI + API)로 다시 제공하나?"** 이다. 이 렌즈로 판단이 세 갈래로 정렬된다 — **드롭**(구 아키텍처 종속: 디스크 flush/reload, fork 셧다운 타이머), **대체**(운영·빌딩 capability는 유지, 인터페이스만 교체: 대다수), **이식**(명령이 실제 게임 규칙·시나리오를 인코딩한 드문 경우: `*gcast`/`*떨어져라`/`*침공`의 시나리오 상수만).
 
-이슈 비고대로 이 인터페이스는 **후순위(post-MVP)** 가능성이 크다. 초기 운영은 DB 직접 접근으로 충분하고, 빌더 UI는 월드 규칙(A4~A9)이 서버에 살아난 뒤 얹는다. 본 노트의 산출물은 **카탈로그 + 이식/대체/드롭 판단 + defer 권고**이며, 대체 인터페이스의 상세 설계는 범위 밖이다.
+이슈 비고대로 이 인터페이스는 **후순위(post-MVP)** 가능성이 크다. 초기 운영은 DB 직접 접근으로 충분하고, 빌더 UI는 월드 규칙(A4~A9)이 서버에 구현된 뒤 추가한다. 본 노트의 산출물은 **카탈로그 + 이식/대체/드롭 판단 + defer 권고**이며, 대체 인터페이스의 상세 설계는 범위 밖이다.
 
 ## 핵심 발견 요약
 
 1. **`*` 명령 = 49종, 단일 테이블 디스패치**. 모든 DM 명령은 `*`로 시작하고 `global.c:452~556`의 `cmdlist[]`에 일반 명령과 **한 테이블에** 등록된다(`cmdno` 101~148). 별도 DM 파서·디스패처가 없다. 구현은 `dm1.c`~`dm6.c`(+ `update.c`의 `list_act`)에 분산. 한글 별칭이 명령마다 1~3개씩 붙어 있다(`*teleport`=`*순간이동`).
 
-2. **2계층 권한 게이트, 임계값 어긋남**. (a) **Outer**(`process_cmd`, `command1.c:608`): `*` 명령은 `class >= CARETAKER(10)` 또는 `class == ZONEMAKER(0)`만 통과, 아니면 "이런 명령어는 없네요"로 **존재 자체를 은폐**. (b) **Inner**(각 `dm_*` 함수 첫 줄): 명령마다 `< SUB_DM(11)` 또는 `< DM(12)`, 일부는 `!= ZONEMAKER && < SUB_DM`(빌더 특례), 3종은 게이트 없음. 두 게이트의 임계값이 어긋나 아래 이상현상이 발생한다.
+2. **2계층 권한 게이트, 임계값 어긋남**. (a) **Outer**(`process_cmd`, `command1.c:608`): `*` 명령은 `class >= CARETAKER(10)` 또는 `class == ZONEMAKER(0)`만 통과, 아니면 "이런 명령어는 없네요"로 **존재 자체를 은폐**. (b) **Inner**(각 `dm_*` 함수 첫 줄): 명령마다 `< SUB_DM(11)` 또는 `< DM(12)`, 일부는 `!= ZONEMAKER && < SUB_DM`(빌더 특례), 3종은 게이트 없음. 두 게이트의 임계값이 어긋나 아래 이상 현상이 발생한다.
 
 3. **클래스 계급이 정수 순서와 어긋남**. `ZONEMAKER=0`(빌더)이 플레이어(1~8)·`INVINCIBLE=9`보다 **낮은 값이지만 더 높은 권한**을 갖는다. Outer 게이트가 `!= ZONEMAKER` 특례로 0을 통과시키기 때문. 계급: `ZONEMAKER 0 < 플레이어 1~8 < INVINCIBLE 9 < CARETAKER 10 < SUB_DM 11 < DM 12`.
 
 4. **인게임 편집은 DM 전용, 빌더 등급은 편집 불가**. 방 생성(`*add`)·필드 설정(`*set`)·방 이름/설명 편집(`*name`/`*append`/`*replace`/`*delete`)은 전부 **DM(12) 전용**이다. 아이템/몬스터 스폰(`*create`/`*monster`)만 SUB_DM(11). ZONEMAKER(0)이 쓸 수 있는 편집 명령은 **하나도 없다** — 순간이동(`*순간이동`)·인스펙션(`*status`/`*방번호`)·저장(`*사용자저장`)과 이벤트 2종뿐. 실제 방·아이템 제작은 오프라인 `util/ed`(§4)에서 했다는 강한 증거.
 
-5. **무게이트 명령 3종 + CARETAKER/INVINCIBLE 이상현상**. inner 게이트가 아예 없는 명령은 `*사용자저장`(`dm_save_all_ply` body가 `save_all_ply();` 한 줄)·`*떨어져라`·`*침공` **3종뿐**. 따라서 CARETAKER(10)는 outer를 통과하지만 나머지 모든 명령의 `< SUB_DM`/`< DM` 게이트에 막혀 **이 3종만 실행 가능**하다. INVINCIBLE(9)은 outer 게이트에서 완전 차단되어 **실행 가능한 `*` 명령이 0개**다. 둘 다 계급 값 배치의 부작용(레거시 불일치)으로 판단.
+5. **무게이트 명령 3종 + CARETAKER/INVINCIBLE 이상 현상**. inner 게이트가 아예 없는 명령은 `*사용자저장`(`dm_save_all_ply` body가 `save_all_ply();` 한 줄)·`*떨어져라`·`*침공` **3종뿐**. 따라서 CARETAKER(10)는 outer를 통과하지만 나머지 모든 명령의 `< SUB_DM`/`< DM` 게이트에 막혀 **이 3종만 실행 가능**하다. INVINCIBLE(9)은 outer 게이트에서 완전 차단되어 **실행 가능한 `*` 명령이 0개**다. 둘 다 계급 값 배치의 부작용(레거시 불일치)으로 판단.
 
 6. **`util/ed` = 서버 외부 오프라인 에디터**. `editor.c` `main()`은 "1.Edit Object / 2.Edit Creature / 3.Edit Room / 4.Edit Player / 5.Check Player / 6.Quit" 메뉴를 도는 **독립 실행 프로그램**(`clearscreen`/`posit`/`getnum` = 커서 제어). `editor3.c`/`editor4.c`에 서버 `files1.c`/`files3.c`와 **중복된 직렬화 루틴 사본**을 갖는다. `editor.exe`+`editor.mak`(Visual C++)로 PC에서 편집 후 서버로 파일 전송하는 워크플로우. 순수 구현 방식 — 신규 스택에서는 빌더 UI가 통째로 대체하며, 이 에디터가 노출하던 **편집 필드 집합**이 UI 설계의 선례가 된다.
 
@@ -32,7 +32,7 @@
 
 9. **`*set`은 완전한 DM을 만들 수 없다(권한 상승 방지)**. `dm_set_crt`(`dm3:174`)가 플레이어 class를 `DM(12)`로 지정하면 강제로 `SUB_DM(11)`로 낮춘다. 게임 안 도구로 최상위 권한을 부여할 수 없게 한 안전장치. 신규 admin UI에서 역할 승격은 별도 경로로 계승할 가치가 있다.
 
-> **스코프 정직성**: 본 분석은 **`*` 명령 게이트에 한정**한다. 클래스별 특권은 `*` 밖에도 걸쳐 있다 — 예: DM은 idle timeout 면제([A12](a12-session-auth.md) §1.4, `update_users`), `PDMINV`(DM 은신) 플래그로 하위 클래스에게 안 보임 등. 비-`*` 특권은 해당 시스템 노트가 각자 다룬다.
+> **스코프 정직성**: 본 분석은 **`*` 명령 게이트에 한정**한다. 클래스별 특권은 `*` 밖에도 걸쳐 있다 — 예: DM은 idle timeout 면제([A12](a12-session-auth.md) §1.4, `update_users`), `PDMINV`(DM 투명) 플래그로 하위 클래스에게 안 보임 등. 비-`*` 특권은 해당 시스템 노트가 각자 다룬다.
 
 ---
 
@@ -118,7 +118,7 @@ if(cmnd->str[0][0]=='*')
 
 | 명령(별칭) | cmdno | 구현 | 최소 class | 동작 | 판단 |
 |---|---|---|---|---|---|
-| `*invis`/`*바람처럼사라져`/`*i` | 107 | `dm1:639` | SUB_DM | DM 은신 토글(`PDMINV`) | 대 |
+| `*invis`/`*바람처럼사라져`/`*i` | 107 | `dm1:639` | SUB_DM | DM 투명 토글(`PDMINV`) | 대 |
 | `*send`/`*공지`/`*s` | 108 | `dm1:134` | SUB_DM | 특정 플레이어에게 시스템 메시지 | 대 |
 | `*purge`/`*청소`/`*청` | 109 | `dm1:179` | SUB_DM | 현재 방의 아이템·몬스터 일괄 제거 | 대 |
 | `*echo`/`*말` | 112 | `dm1:311` | SUB_DM | 현재 방에 임의 텍스트 방출 | 대 |
@@ -129,12 +129,12 @@ if(cmnd->str[0][0]=='*')
 | `*finger`/`*핑거` | 124 | `dm3:751` | SUB_DM | 플레이어 상세(오프라인 포함) | 대 |
 | `*list`/`*누구든지다봐` | 125 | `dm3:815` | SUB_DM | 플레이어/엔티티 목록 | 대 |
 | `*info`/`*정보` | 126 | `dm3:852` | SUB_DM | 서버 상태·통계 | 대 |
-| `*broad`/`*방송` | 129 | `dm4:127` | SUB_DM | 전서버 방송 | 대 |
+| `*broad`/`*방송` | 129 | `dm4:127` | SUB_DM | 전 서버 방송 | 대 |
 | `*gcast`/`*전주문` | 134 | `dm4:176` | SUB_DM | 임의 주문 시전(→`dm_gspells`) | 대² |
 | `*group`/`*그룹` | 135 | `dm4:419` | SUB_DM | 그룹 상태 조작·열람 | 대 |
 | `*dust`/`*나도가끔화낸다` | 141 | `dm6:22` | SUB_DM | 몬스터 즉시 소멸(강제 kill) | 대 |
 | `*enemy`/`*적` | 145 | `dm6:218` | SUB_DM | 몬스터 enemy 목록(`list_enm`) | 대 |
-| `*charm`/`*최면` | 146 | `dm6:260` | SUB_DM | 몬스터 charm 목록(`list_charm`) | 대 |
+| `*charm`/`*최면` | 146 | `dm6:260` | SUB_DM | 몬스터 이혼대법 목록(`list_charm`) | 대 |
 | `*attack`/`*공격` | 144 | `dm6:155` | **DM** | 몬스터가 대상을 공격하게 함 | 대 |
 | `*cfollow`/`*따르기` | 142 | `dm6:78` | **DM** | 몬스터 following 조작 | 대 |
 | `*silence`/`*벙어리` | 128 | `dm4:72` | **DM** | 플레이어 발화 차단(mute) | 대 |
@@ -169,7 +169,7 @@ if(cmnd->str[0][0]=='*')
 
 | 명령(별칭) | cmdno | 구현 | 최소 class | 동작 | 판단 |
 |---|---|---|---|---|---|
-| `*teleport`/`*순간이동` | 101 | `dm1:28` | ZONEMAKER | 방/플레이어 간 순간이동(빌더 네비게이션) | 대 |
+| `*teleport`/`*순간이동` | 101 | `dm1:28` | ZONEMAKER | 방/플레이어 간 순간이동(빌더 내비게이션) | 대 |
 | `*status`/`*상태` | 118 | `dm2:24` | ZONEMAKER | 방/몬스터/아이템 stat 덤프(`stat_rom`/`stat_crt`/`stat_obj`) | 대 |
 | `*rm`/`*방번호`/`*방` | 102 | `dm1:404` | ZONEMAKER | 현재 방 상태 덤프(`dm_rmstat`) | 대 |
 | `*create`/`*뭐든지다만들어`/`*c` | 105 | `dm1:488` | SUB_DM | 템플릿 인덱스로 아이템 생성 → DM 소지품(`load_obj(idx)`+`add_obj_crt`) | 대 |
@@ -252,7 +252,7 @@ if(cmnd->str[0][0]=='*')
 |---|---|---|
 | **이식** | `*gcast`가 재사용하는 마법 공식, `*떨어져라`/`*침공`의 아이템·몬스터 ID·방 범위·방송 대사, `*parameter`가 조정하는 밸런스 값, `*set` 권한 상승 방지 규칙 | 규칙·공식은 A5~A9로 이식됨. 이벤트 유지 시 시나리오 상수를 **데이터로 외부화**. |
 | **재설계 — 대체** | 운영 명령(invis/send/purge/echo/force/spy/silence/broad/users/finger 등), 빌더 명령(create/monster/set_*/add_rom/link/name/append/replace/oname/cname), stat/inspection, `util/ed` 전체, 감사 로그 | 웹 admin/builder UI + API로 재설계. capability 유지, 인터페이스 교체. |
-| **재설계 — 드롭** | 디스크 캐시 명령(reload/save/flushrooms/flushcrtobj/사용자저장), `*shutdown` 타이머, `*notepad`/`*dmhelp` 편의, `util/ed`의 `compress.c`, 2계층 게이트의 CARETAKER/INVINCIBLE 이상현상 | 신규 아키텍처(MongoDB+메모리 그래프)에서 무의미하거나 RBAC로 흡수. |
+| **재설계 — 드롭** | 디스크 캐시 명령(reload/save/flushrooms/flushcrtobj/사용자저장), `*shutdown` 타이머, `*notepad`/`*dmhelp` 편의, `util/ed`의 `compress.c`, 2계층 게이트의 CARETAKER/INVINCIBLE 이상 현상 | 신규 아키텍처(MongoDB+메모리 그래프)에서 무의미하거나 RBAC로 흡수. |
 
 ---
 
@@ -260,12 +260,12 @@ if(cmnd->str[0][0]=='*')
 
 ### 7.1 인터페이스 전체는 post-MVP defer
 
-DM/빌더 인터페이스는 **게임 규칙이 서버에 살아난 뒤에 얹는 운영 계층**이다. 초기 개발·운영은 (a) 월드 편집 = `port/`로 변환한 JSON 직접 수정 후 재로드, (b) 운영 조치 = DB 직접 접근으로 충분하다. 이슈 비고 "후순위 가능성 큼"에 동의하며, **결정 게이트 이후 별도 토픽**으로 다룰 것을 권고한다.
+DM/빌더 인터페이스는 **게임 규칙이 서버에 구현된 뒤에 추가하는 운영 계층**이다. 초기 개발·운영은 (a) 월드 편집 = `port/`로 변환한 JSON 직접 수정 후 재로드, (b) 운영 조치 = DB 직접 접근으로 충분하다. 이슈 비고 "후순위 가능성 큼"에 동의하며, **결정 게이트 이후 별도 토픽**으로 다룰 것을 권고한다.
 
 ### 7.2 메커니즘 드롭, capability 재설계
 
 - **`*command` telnet 문법·함수 포인터 디스패치·DOS 오프라인 에디터는 이식하지 않는다.** 신규 스택은 WebSocket 구조화 메시지 + admin API + 웹 UI가 인터페이스다.
-- **RBAC로 클래스 이상현상 정리**: ZONEMAKER/CARETAKER/SUB_DM/DM/INVINCIBLE의 뒤엉킨 계급을 역할 기반(예: `builder`·`moderator`·`admin`)으로 재설계한다. 1993 계급 값 배치의 부작용(INVINCIBLE 0개, CARETAKER 3종, ZONEMAKER 편집 불가)을 그대로 재현할 이유는 없다. 다만 **빌더/운영 권한 분리**(월드 편집 ≠ 플레이어 god 조작) 자체는 유지 가치가 있다.
+- **RBAC로 클래스 이상 현상 정리**: ZONEMAKER/CARETAKER/SUB_DM/DM/INVINCIBLE의 뒤엉킨 계급을 역할 기반(예: `builder`·`moderator`·`admin`)으로 재설계한다. 1993 계급 값 배치의 부작용(INVINCIBLE 0개, CARETAKER 3종, ZONEMAKER 편집 불가)을 그대로 재현할 이유는 없다. 다만 **빌더/운영 권한 분리**(월드 편집 ≠ 플레이어 god 조작) 자체는 유지 가치가 있다.
 - **감사 로그는 이식 요구사항**: 모든 admin action은 audit trail(`log_dmcmd` 대응)을 남긴다. 신규 스택에서는 구조화 로그/DB 테이블로.
 - **`*set`의 DM 강등 안전장치 계승**: 게임 안 도구로 최고 권한을 만들 수 없게 한 설계(권한 상승 방지)는 유지한다 — admin UI에서 역할 승격은 별도 경로·이중 확인으로.
 
@@ -281,5 +281,5 @@ DM/빌더 인터페이스는 **게임 규칙이 서버에 살아난 뒤에 얹�
 - **권한 게이트**: outer `command1.c:608`, inner 각 `dm_*` 첫 줄, 클래스 상수 `mtype.h:93~105`.
 - **감사 로그**: `command1.c:630` 호출, `files*.c:575` 정의.
 - **게이트 분포**: DM 전용 22종 + SUB_DM+ 20종 + ZONE특례 3종(`*순간이동`·`*status`·`*방번호`) + 무게이트 3종(`*사용자저장`·`*떨어져라`·`*침공`) = 48종, + 범용 `*notepad` 1종 = 49종.
-- **구현 분포**: `dm1.c`(생성·god·디스크 18종), `dm2.c`(stat·add_rom·spy), `dm3.c`(set·출구·log/lock/finger/list/info), `dm4.c`(param/silence/broad/cast/group/oname/cname), `dm5.c`(텍스트편집 DM전용·이벤트 무게이트), `dm6.c`(dust/follow/attack/enemy/charm), `update.c`(list_act).
+- **구현 분포**: `dm1.c`(생성·god·디스크 18종), `dm2.c`(stat·add_rom·spy), `dm3.c`(set·출구·log/lock/finger/list/info), `dm4.c`(param/silence/broad/cast/group/oname/cname), `dm5.c`(텍스트편집 DM 전용·이벤트 무게이트), `dm6.c`(dust/follow/attack/enemy/charm), `update.c`(list_act).
 - **오프라인 에디터**: `util/ed/editor.c`(메뉴·room), `editor2.c`(player), `editor3.c`/`editor4.c`(직렬화 사본).

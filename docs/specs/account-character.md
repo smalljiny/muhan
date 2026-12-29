@@ -1,6 +1,6 @@
 # 계정·캐릭터 라이프사이클 (E5)
 
-> [`auth-session.md`](auth-session.md)(E3-2)가 세운 `SessionAuthPort` DIP 확장 지점(seam)·세션 FSM의 **실 구현**. account 독립 모델(accounts 컬렉션 + accountRepository)·character↔account 링크·firebase 세션쿠키 실 어댑터(주입 verifier seam)·캐릭터 만들기와 삭제의 규칙·선택/진입/재개 연결·soft-delete(자살)·RBAC `assertRole` seam을 얹고, 포트 계약을 sync→async로 마이그레이션한다. 게임 규칙(E6)·DM 권한 명령(A13)·파생 스탯(#80)은 범위 밖이다.
+> [`auth-session.md`](auth-session.md)(E3-2)가 세운 `SessionAuthPort` DIP 확장 지점(seam)·세션 FSM의 **실 구현**. account 독립 모델(accounts 컬렉션 + accountRepository)·character↔account 링크·firebase 세션 쿠키 실 어댑터(주입 verifier seam)·캐릭터 만들기와 삭제의 규칙·선택/진입/재개 연결·soft-delete(자살)·RBAC `assertRole` seam을 얹고, 포트 계약을 sync→async로 마이그레이션한다. 게임 규칙(E6)·DM 권한 명령(A13)·파생 스탯(#80)은 범위 밖이다.
 
 ## 개요
 
@@ -38,7 +38,7 @@ E2-1 `characterSchema`에 계정 링크·soft-delete·만들 때 고른 스칼�
 - `status: enum(['active','deleted']).default('active')` + `deletedAt: coerce.date().optional()` — soft-delete graveyard 필드.
 - `gender`·`weapon: int().optional()` — 만들 때 고른 원시 스칼라. `.default()`가 아닌 `.optional()`이라(deletedAt 선례) 기존 fixture를 깨지 않고 `createCharacter`가 항상 채운다. 생성은 숙련 누적값(`weaponProficiency`)을 저장하지 않는다. 필드가 없는 동안 `weapon`이 가리키는 칸을 1024로 읽는다([combat.md](combat.md) §무기 숙련).
 - `alignment: int().min(-1000).max(1000)` — **required**. 원본 성향 스칼라이며 gender·weapon과 달리 필수다: 학습 게이트(study OGOODO/OEVILO)와 전투 상태(`PlayerCombatState.alignment`)가 매 판정마다 값을 요구해, 값이 없는 것을 허용하면 소비 지점마다 폴백이 흩어진다. 만들 때 고르는 값이 아니다 — 생성 경로(`FirebaseSessionAuthAdapter`)는 성향을 항상 `0`으로 싣고(command1.c:217) 만들 때의 선/악 선택(`dto.alignment`, 1=선·2=악)은 `chaos: dto.alignment === 2`로 옮긴다(PvP 동의, command1.c:302-316. 선도 `chaos: false`를 명시한다). 여기에 `?? undefined` 같은 선택 필드 관용을 도입하면 insert 경로의 `characterSchema.parse`가 throw한다. 선택 코드의 범위는 만들기 명령의 스키마가 강제하고, 스키마는 `-1000..+1000` 범위를 강제한다. 구버전 문서는 load 직전 `backfillCharacterV6`(없음→0)·`backfillCharacterV8`(v7 이하→무조건 0)이 맞춘다. 상세는 [character-flags.md](character-flags.md).
-- `noTells`·`noBroadcast`·`noCheer: boolean().optional()` — 수신 거부 필드(#37, PIGNOR 35·PNOBRD 3·PNOBR2 50). 키 부재 = 꺼짐 = 듣는다이고, 끄기는 키를 지우지 않고 `false` 대입이다. optional이라 `schemaVersion`을 올리지 않고 기존 문서를 고치는 backfill도 없다. 판정에 쓰는 곳은 전역 채널 fan-out과 이야기 핸들러뿐이라(설정 핸들러는 토글·목록 투영에만 읽는다) `composeCharacterFlags`에 넣지 않는다([character-flags.md](character-flags.md) §수신 거부).
+- `noTells`·`noBroadcast`·`noCheer: boolean().optional()` — 수신 거부 필드(#37, PIGNOR 35·PNOBRD 3·PNOBR2 50). 키 없음 = 꺼짐 = 듣는다이고, 끄기는 키를 지우지 않고 `false` 대입이다. optional이라 `schemaVersion`을 올리지 않고 기존 문서를 고치는 backfill도 없다. 판정에 쓰는 곳은 전역 채널 fan-out과 이야기 핸들러뿐이라(설정 핸들러는 토글·목록 변환에만 읽는다) `composeCharacterFlags`에 넣지 않는다([character-flags.md](character-flags.md) §수신 거부).
 - **설정 목록·해제 키** — 설정 명령의 키는 도망수치·패거리귀환·수동공격에 이야기듣기(`tells`)·잡담듣기(`broadcast`)·환호듣기(`cheer`)를 더한 여섯이고, 목록에는 `이야기듣기`·`잡담듣기`·`환호듣기` 세 줄이 도망수치 줄 앞에 붙는다(듣는 중이면 `설정`, 거부 중이면 `미설정`). 세 수신 거부 키의 설정은 토글이다. 해제 키는 `이야기듣기거부`(`tells`)·`잡담듣기거부`(`broadcast`) 둘이고 환호듣기거부 해제는 없다(원본 `clear()`에 갈래가 없다). 와이어는 [protocol-commands.md](protocol-commands.md)(명령)·[protocol-events.md](protocol-events.md)(이벤트)가 기준이다.
 
 ### accountRepository (`packages/server/src/repo/accountRepository.ts`)
@@ -81,14 +81,14 @@ E2-1 저장소에 계정 조회·soft-delete를 더한다:
 
 ### env·부팅 연결 (`packages/server/src/config/env.ts`, `index.ts`)
 
-- `FIREBASE_PROJECT_ID: z.string().optional()` — 실 세션쿠키 검증 어댑터(`DEV_LOGIN_ENABLED=false` 경로) 조립에만 쓰인다. dev 부팅은 요구하지 않아 optional이나, 실 어댑터 조립 시점에 없으면 fail-fast로 방어. `FIREBASE_WEB_API_KEY`와 `FIREBASE_AUTH_DOMAIN`도 같다([`auth-session.md`](auth-session.md) 「로그인과 로그아웃」).
+- `FIREBASE_PROJECT_ID: z.string().optional()` — 실 세션 쿠키 검증 어댑터(`DEV_LOGIN_ENABLED=false` 경로) 조립에만 쓰인다. dev 부팅은 요구하지 않아 optional이나, 실 어댑터 조립 시점에 없으면 fail-fast로 방어. `FIREBASE_WEB_API_KEY`와 `FIREBASE_AUTH_DOMAIN`도 같다([`auth-session.md`](auth-session.md) 「로그인과 로그아웃」).
 - `index.ts` — `DEV_LOGIN_ENABLED` off면 accountRepository·characterRepository + concrete verifier로 `FirebaseSessionAuthAdapter`를 조립해 주입하고, on이면 dev 시드 인메모리 어댑터를 연결한다(기존 dev 경로 보존). 부팅 init 배치에 `accountRepository.init()`을 추가(기존 objects·characters·bank init 보존).
 
 ## 동작
 
 ### 신원 확립·account 승급
 
-브라우저 upgrade의 세션 쿠키가 인증 게이트([`auth-session.md`](auth-session.md))를 지나 `validateSessionCookie(cookie)`에 도달한다. 어댑터는 주입 verifier로 uid를 얻고(null이면 인증 실패다. throw는 장애이므로 삼키지 않고 그대로 던져 500이 된다), 성공 시 accountId=uid로 account를 upsert 승급한다(없으면 role='player' 생성). upsert는 in-process `upsertedAccounts` Set(dedup 캐시)로 미본 accountId만 호출한다 — 멱등 write를 hot path(upgrade)에서 매번 반복하지 않는다(add는 upsert resolve **후**라 실패 시 재시도가 오염되지 않는다). verify 결과 자체는 캐싱하지 않는다(verify는 연결당 1회이지 프레임당 아님). 업서트 뒤에는 매번 계정 문서를 읽어 `status`가 `banned`면 null을 돌려준다. 이 검사는 dedup 캐시와 떨어져 있어 캐시에 있는 계정도 건너뛰지 않는다.
+브라우저 upgrade의 세션 쿠키가 인증 게이트([`auth-session.md`](auth-session.md))를 지나 `validateSessionCookie(cookie)`에 도달한다. 어댑터는 주입 verifier로 uid를 얻고(null이면 인증 실패다. throw는 장애이므로 삼키지 않고 그대로 던져 500이 된다), 성공 시 accountId=uid로 account를 upsert 승급한다(없으면 role='player' 생성). upsert는 in-process `upsertedAccounts` Set(dedup 캐시)로 처음 본 accountId만 호출한다 — 멱등 write를 hot path(upgrade)에서 매번 반복하지 않는다(add는 upsert resolve **후**라 실패 시 재시도가 오염되지 않는다). verify 결과 자체는 캐싱하지 않는다(verify는 연결당 1회이지 프레임당 아님). 업서트 뒤에는 매번 계정 문서를 읽어 `status`가 `banned`면 null을 돌려준다. 이 검사는 dedup 캐시와 떨어져 있어 캐시에 있는 계정도 건너뛰지 않는다.
 
 ### 캐릭터 만들기
 
@@ -176,7 +176,7 @@ DB가 답하지 않으면 조회는 저마다 30초에 끊긴다([`persistence.m
 
 ### async 마이그레이션·프레임 직렬화
 
-포트 4메서드 + `deleteCharacter`를 Promise 반환으로 전환하고, 그 호출 캐스케이드(StateHandler `onEnter`/`handleInput`/`onExit` → `applyTransition`·`enterState`·`handleSessionFrame`, `gameFrame.ts`의 `accept`/`pass` 분기)를 async로 전파한다. 순수 decider는 포트를 안 호출하므로 sync 유지, command/dispatch 분기는 permissionPort가 sync라 sync 유지(경계 보존).
+포트 4메서드 + `deleteCharacter`를 Promise 반환으로 전환하고, 그 호출 캐스케이드(StateHandler `onEnter`/`handleInput`/`onExit` → `applyTransition`·`enterState`·`handleSessionFrame`, `gameFrame.ts`의 `accept`/`pass` 분기)를 async로 전파한다. 순수 decider는 포트를 호출하지 않으므로 sync 유지, command/dispatch 분기는 permissionPort가 sync라 sync 유지(경계 보존).
 
 핸들러가 async가 되면 `ws`가 리스너를 await하지 않아 frame 1의 await 중 frame 2가 처리돼 공유 `ctx.state`·deadline이 동시 변이될 수 있다(인간 타이핑 속도라 순차 테스트로 안 잡히는 latent 동시성 버그). **연결당 async 큐**(직전 프레임 Promise에 체이닝하는 tail-promise)로 프레임 처리를 직렬화한다 — 각 프레임은 이전 프레임 완결 뒤에만 시작하고, sync 경로도 순서 보존을 위해 같은 큐를 지난다. 각 await 후 상태 전이 전 `isClosed()` 가드로 죽은 소켓 register/state-write를 차단한다(frame-vs-close 레이스). 큐 내 예외는 기존 방어 try/catch로 격리하고 후속 프레임을 막지 않는다.
 
@@ -191,10 +191,10 @@ DB가 답하지 않으면 조회는 저마다 30초에 끊긴다([`persistence.m
 - **캐릭터 수 상한은 단일 프로세스를 전제로 정확하다** — 생성의 차례가 어댑터 안에만 있다. 배포할 때 옛 서버와 새 서버가 잠시 함께 돌면 그동안은 다섯을 넘을 수 있다. 서버를 둘 이상 돌리게 되면 저장 계층에서 막아야 한다. 삽입이 오류로 끝났는데 DB에는 뒤늦게 반영되면, 그 사이 개수를 센 다음 생성 때문에 다섯을 넘을 수도 있다.
 - **만들고 지우기는 제한하지 않는다** — 하루에 만드는 수에 상한이 없고 삭제한 캐릭터의 이름은 풀리지 않는다. 만들고 지우기를 되풀이하면 이름을 계속 차지할 수 있고, 지운 문서도 DB에 쌓인다.
 - **취소와 정지는 새 접속에서만 막는다** — 이미 들어와 있는 연결은 끊지 않는다. 계정을 정지하는 게임 안 명령은 없고(#533) `setStatus` 저장 경로만 있다.
-- **게임 비밀번호 없음** — 인증은 Firebase 세션쿠키가 담당(ADR D6). account/character 스키마·repository·로그·프로토콜 어디에도 게임 비밀번호를 저장·노출하지 않는다. 게임 안 `암호` 입력도 와이어 명령이 없고, 클라이언트가 송신 없이 `암호가 변경되지 않았습니다. 암호는 로그인 계정에서 바꾸십시요.`로 로컬 거부한다(원본 c11:124-135 "암호가 변경되지 않았습니다."로 시작하는 안내, account-environment-commands D11·OQ3). 클라이언트 상수는 `ACCOUNT_LOCAL_REJECT.passwdGuide`·`suicideGuide`다.
+- **게임 비밀번호 없음** — 인증은 Firebase 세션 쿠키가 담당(ADR D6). account/character 스키마·repository·로그·프로토콜 어디에도 게임 비밀번호를 저장·노출하지 않는다. 게임 안 `암호` 입력도 와이어 명령이 없고, 클라이언트가 송신 없이 `암호가 변경되지 않았습니다. 암호는 로그인 계정에서 바꾸십시요.`로 로컬 거부한다(원본 c11:124-135 "암호가 변경되지 않았습니다."로 시작하는 안내, account-environment-commands D11·OQ3). 클라이언트 상수는 `ACCOUNT_LOCAL_REJECT.passwdGuide`·`suicideGuide`다.
 - **파생 스탯·HP/MP 계산은 #80 stats-core** — 생성은 base 스탯(종족 보정 포함)만 채우고, up_level·HP/MP 파생과 read-time clamp는 병렬 토픽이 담당한다. 요약 `level`은 dev 기본값 1.
 - **DM/빌더 권한 명령은 A13** — E5는 `role` 필드 + `assertRole` seam만 제공하고 실제 권한 게이트 명령(*delete 등)·모더레이션 도구는 별도 에픽이다.
-- **Mongo 런타임 마이그레이션 없음** — 영속 프로덕션 character 문서가 없고(legacy 타이/테스토스는 디스크 포맷 픽스처이지 Mongo 문서 아님) `accountId` required 전환은 스키마 개정만으로 충분하다.
+- **Mongo 런타임 마이그레이션 없음** — 영속 프로덕션 character 문서가 없고(legacy 타이/테스토스는 디스크 포맷 fixture이지 Mongo 문서 아님) `accountId` required 전환은 스키마 개정만으로 충분하다.
 - **저레벨 자동 퍼지 cron 없음** — 원작 세션 계층에 자동 퍼지 코드가 없다(DM 수동), YAGNI.
 
 ## Decisions

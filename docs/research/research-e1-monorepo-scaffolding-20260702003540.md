@@ -57,7 +57,7 @@ E1 스캐폴딩의 스택은 ADR D8에서 pnpm workspaces + Vite(client) + tsup(
 4. [tsup docs](https://tsup.egoist.dev/) — --dts/--experimental-dts, tsup-node, esbuild 비타입체크
 5. [tsup vs tsdown vs unbuild 2026 — PkgPulse](https://www.pkgpulse.com/guides/tsup-vs-tsdown-vs-unbuild-typescript-library-bundling-2026) — tsup ~6M weekly downloads 여전히 최다
 6. [tsdown migrate from tsup](https://tsdown.dev/guide/migrate-from-tsup) — Rolldown+Oxc 후속작, API 매핑, dts 정리
-7. [tsdown](https://tsdown.dev/) — 사전구성 TS 라이브러리 번들러, 속도 지향
+7. [tsdown](https://tsdown.dev/) — 사전 구성 TS 라이브러리 번들러, 속도 지향
 8. [Test Projects | Vitest](https://vitest.dev/guide/projects) — projects(구 workspace), 루트 미상속, defineProject, 커버리지 프로세스 전체 계산
 9. [Coverage config | Vitest](https://vitest.dev/config/coverage) — thresholds 4지표·glob per-file·100 shortcut·perFile
 10. [Coverage guide | Vitest](https://vitest.dev/guide/coverage) — v8 vs istanbul, v3.2 호환 리포트

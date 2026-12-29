@@ -39,7 +39,7 @@
 | `call_war` (선전포고) — 아홉 동사 밖, #37 | `global.c:353` | `special1.c:178-256` | 0 / 1 / 2+ | `family:war{target}`. 인자가 정확히 하나일 때만 그 낱말을 싣고 그 밖은 빈 대상을 보낸다. 이름 상한 초과만 "그런 패거리는 없습니다."로 로컬 거부한다(기준은 [`family-guild.md`](family-guild.md)) |
 | `marriage` (결혼) — 아홉 동사 밖, #37 | `global.c:433` | `command11.c:1112-1228` | 0 / 1+ (첫 인자만, 서수 무시) | `marriage:marry{target}`. 인자 없음도 빈 대상으로 보내 서버가 원본 순서(결혼식장 → 나이 → 신청 취소 → 기혼 → 인자 없음)로 판정하고, 이름 상한 초과만 "그런 사람을 찾을 수가 없군요."로 로컬 거부한다(기준은 [`marriage.md`](marriage.md)) |
 | `divorce` (이혼) — 아홉 동사 밖, #37 | `global.c:435` | `command11.c:1279-1339` | 무시 | `marriage:divorce`(기준은 [`marriage.md`](marriage.md)) |
-| `m_send` (사랑말) — 아홉 동사 밖, #37 | `global.c:434` | `command11.c:1235-1274` | 동사 앞 원문 | `marriage:say{text}`. 빈 본문도 보내 서버가 원본 순서(미혼 → 배우자 부재 → 빈 본문)로 거부하고, 상한 초과만 로컬 거부한다(기준은 [`marriage.md`](marriage.md)) |
+| `m_send` (사랑말) — 아홉 동사 밖, #37 | `global.c:434` | `command11.c:1235-1274` | 동사 앞 원문 | `marriage:say{text}`. 빈 본문도 보내 서버가 원본 순서(미혼 → 배우자 없음 → 빈 본문)로 거부하고, 상한 초과만 로컬 거부한다(기준은 [`marriage.md`](marriage.md)) |
 | `invite` (초대) — 아홉 동사 밖, #37 | `global.c:438` | `command12.c:337-428` | 1 / 그 밖(명단 보기, 서수는 세지 않음) | `house:invite{target}`. 인자가 정확히 하나일 때만 이름을 싣고, 이름 상한 초과만 "사람의 이름은 한글로 적어야 합니다."로 로컬 거부한다(기준은 [`private-house.md`](private-house.md)) |
 | `forge` (제련) — 아홉 동사 밖, #345 | `global.c:373` | `command7.c:669-861` | 무시 | `forge:open{variant:'forge'}`. 이어지는 종류·재료·담금질·이름·확인은 composer `forge` 갈래가 묻는다(기준은 [`smithy-forge.md`](smithy-forge.md)) |
 | `newforge` (무기만들기) — 아홉 동사 밖, #345 | `global.c:374` | `command7.c:871-1103` | 무시 | `forge:open{variant:'newforge'}`(기준은 [`smithy-forge.md`](smithy-forge.md)) |
@@ -157,7 +157,7 @@
 
 - 원본은 `alias_cmd`가 `process_cmd`보다 먼저다(`command1.c:469`) — 이름이 `북`·`ㅂ`인 줄임말은 이동보다 이긴다(줄임말 `북`=`남`이면 `북`은 `world:move{direction:'남'}` 하나).
 - 줄임말 조각 `북;북;동`은 조각마다 `world:move`가 100ms 간격으로 나간다([command-aliases.md](command-aliases.md) D12).
-- composer가 활성인 동안 친 줄은 별칭·대기열·해석을 거치지 않으므로 `북`을 쳐도 편지의 본문이나 대화의 답이 된다(원본 줄 편집 모드와 같다).
+- composer가 활성인 동안 친 줄은 줄임말·대기열·해석을 거치지 않으므로 `북`을 쳐도 편지의 본문이나 대화의 답이 된다(원본 줄 편집 모드와 같다).
 - 추천 버튼은 친 것과 같이 대기열을 거친다. 바로 보내는 `도망`·`숨어`·`수련`·`잠력격발`과 패널의 버튼은 거치지 않는다.
 
 ## 남는 passthrough 동사
@@ -188,7 +188,7 @@
 
 | Decision | Rationale |
 |---|---|
-| 범위와 분할: 와이어가 있는 동사 아홉 개(이동·공격·주문·배워/연마·수련·도망·숨어/숨겨·잠력격발·소지품)만 다루고, 건강·점수·정보는 #349로 떼어 그때까지 passthrough로 둔다. #349가 `HANDLERS` `health`·`info`로 이관했다(기준은 info-commands.md) | 건강·정보는 새 와이어(프로토콜 번호 증가)·서버 투영·스키마에 없는 값 처리를 함께 정해야 한다. 묶으면 클라이언트 표 행 추가가 와이어 변경의 리뷰·병합 일정에 묶인다 |
+| 범위와 분할: 와이어가 있는 동사 아홉 개(이동·공격·주문·배워/연마·수련·도망·숨어/숨겨·잠력격발·소지품)만 다루고, 건강·점수·정보는 #349로 떼어 그때까지 passthrough로 둔다. #349가 `HANDLERS` `health`·`info`로 이관했다(기준은 info-commands.md) | 건강·정보는 새 와이어(프로토콜 번호 증가)·서버 변환·스키마에 없는 값 처리를 함께 정해야 한다. 묶으면 클라이언트 표 행 추가가 와이어 변경의 리뷰·병합 일정에 묶인다 |
 | 모듈 배치: `move`는 `interpretMovementCommand.ts`에, 나머지 여덟 handler는 `interpretCoreVerbCommand.ts` 하나에 둔다 | `move`는 이동 확장과 같은 계열이다. 나머지는 얇은 매핑이라 handler별 파일로 쪼개면 import만 늘어난다 |
 | 이동 정규화: 입력한 동사 문자열을 `command2.c:338-345` 순서로 바꾼다 — 숫자는 첫 글자, 자모·PUA·`나가`는 정확 일치, 대각 줄임은 그대로. 인자는 버리고 로컬 거부는 없다 | 원본 `move`는 `str[0]`을 읽고 대각 정규화는 주석 처리돼 있다. `world:move`는 방향 별칭 해석을 클라이언트 몫으로 정했고, `move`로 풀리는 입력은 늘 1~32자라 와이어 거부가 없다. 출구·PSILNC·전투 판정은 서버가 원본 순서로 한다 |
 | 공격: 첫 인자를 `combat:attack{target, ordinal?}`에 싣고 둘째 이후는 버린다. 인자 없음·서수 범위 밖만 원문으로 로컬 거부한다 | 원본은 `str[1]`·`val[1]`만 읽는다. 와이어는 `target`·`instanceId` 중 하나를 요구해 인자 없음을 보낼 수 없다. 몬스터→사람 해석·PvP 게이트는 서버가 한다 |

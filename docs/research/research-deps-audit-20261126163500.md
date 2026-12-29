@@ -47,7 +47,7 @@ Vitest 4는 Tinypool을 완전히 제거하고 풀 구현을 새로 작성했다
 8. [eslint-plugin-vitest unbound-method](https://github.com/vitest-dev/eslint-plugin-vitest/blob/main/docs/rules/unbound-method.md) — expect 인지 확장 규칙
 9. [eslint-plugin-vitest#883](https://github.com/vitest-dev/eslint-plugin-vitest/pull/883) — 규칙 재활성화
 10. [pnpm audit](https://pnpm.io/cli/audit) — 공식 대응 순서
-11. [pnpm#9852](https://github.com/pnpm/pnpm/issues/9852) — overrides 정리 기능 부재와 메인테이너 권고
+11. [pnpm#9852](https://github.com/pnpm/pnpm/issues/9852) — overrides 정리 기능이 없는 점과 메인테이너 권고
 12. [charpeni.com — pnpm audit --fix](https://charpeni.com/blog/surgical-transitive-updates-with-pnpm-audit-fix) — 범위 선택자 overrides와 `--fix=update`
 
 ## Methodology

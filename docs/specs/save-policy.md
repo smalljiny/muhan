@@ -49,7 +49,7 @@ BankGoldCoordinator (bank/, 프로덕션 인스턴스는 ws/bankDeps.ts)
 | `save/logger.ts` | 공용 `SaveLogger` seam(console 금지)과 `NOOP_LOGGER` |
 | `bank/bankTransactionService.ts` | 은행 gold 이동 원자적 트랜잭션(은행 쪽 CAS, 캐릭터 쪽은 공급 값 `$set`) |
 | `bank/bankGoldCoordinator.ts` | 은행 트랜잭션과 캐릭터 write-behind를 묶는 조정기(라이브 판정·키 fence·예약·재마킹·해제). 은행 명령이 트랜잭션을 호출하는 유일한 경로 |
-| `repo/mongoTestDb.testutil.ts` | 통합 테스트 하네스(단일노드 replica set) |
+| `repo/mongoTestDb.testutil.ts` | 통합 테스트 하네스(단일 노드 replica set) |
 | `repo/characterSchemas.ts` | `characterPatchSchema`의 단일 출처(의존 0). 영속 경로와 hydrate overlay가 함께 쓴다 |
 
 ## 동작
@@ -105,7 +105,7 @@ BankGoldCoordinator (bank/, 프로덕션 인스턴스는 ws/bankDeps.ts)
   - `deletedAt`(Date)은 참조 그대로 둔다(라이브가 in-place로 바꾸지 않는다).
 
   `statusEffects`는 효과마다 값 형태가 다르다(poison/disease에는 `interval`이 있고, blind/silence/fear에는 없다). 그래서 인덱스로 순회하면 타입이 좁혀지지 않으므로 **키별 복사기 목록**(`STATUS_EFFECT_COPIERS`)으로 나눈다. 이 리터럴은 `satisfies Record<StatusEffectName, …>`로 **빠짐없이 다뤘는지 컴파일 단계에서 강제**한다. 스키마에 효과가 추가되면 여기서 누락 프로퍼티 에러가 나므로, 스냅샷에서 조용히 빠지는 일(=stale write)이 다시 생기지 않는다. `silence`·`fear`를 추가할 때 이 강제가 실제로 누락을 잡았다([character-flags.md](character-flags.md)).
-- **`lastSeenTick`은 스냅샷 시점이 소유한다**: `createMarkCharacterDirty(markDirty, now)`가 반환한 함수는 `now`가 주입되면 스냅샷마다 `snapshot.lastSeenTick = now()`를 싣는다. 값은 갓 만든 스냅샷에만 대입하고 라이브 캐릭터는 바꾸지 않으며, 라이브 값을 기준으로 쓰지 않는다. 그래서 저장되는 `(until들, lastSeenTick)`(`upDmg`·`selfBuffs` 엔트리의 `until`·`readyAt` 포함)은 항상 같은 스냅샷에서 나온 짝이고, 다음 hydrate가 계산하는 오프라인 구간이 스냅샷 시각 기준으로 정확하다. `now`를 주입하지 않으면(`now` 없는 팩토리) 라이브 값을 그대로 싣는다. 운영 연결(`ws/liveWorldWiring.ts`)은 묶음의 단일 `now`(월드 틱)를 넘기며 별도 시계를 만들지 않는다. 이 짝을 읽는 보정은 [live-world-foundation.md](live-world-foundation.md) §오프라인 타이머 보정이 담당한다.
+- **`lastSeenTick`은 스냅샷 시점이 담당한다**: `createMarkCharacterDirty(markDirty, now)`가 반환한 함수는 `now`가 주입되면 스냅샷마다 `snapshot.lastSeenTick = now()`를 싣는다. 값은 갓 만든 스냅샷에만 대입하고 라이브 캐릭터는 바꾸지 않으며, 라이브 값을 기준으로 쓰지 않는다. 그래서 저장되는 `(until들, lastSeenTick)`(`upDmg`·`selfBuffs` 엔트리의 `until`·`readyAt` 포함)은 항상 같은 스냅샷에서 나온 짝이고, 다음 hydrate가 계산하는 오프라인 구간이 스냅샷 시각 기준으로 정확하다. `now`를 주입하지 않으면(`now` 없는 팩토리) 라이브 값을 그대로 싣는다. 운영 연결(`ws/liveWorldWiring.ts`)은 묶음의 단일 `now`(월드 틱)를 넘기며 별도 시계를 만들지 않는다. 이 짝을 읽는 보정은 [live-world-foundation.md](live-world-foundation.md) §오프라인 타이머 보정이 담당한다.
   - 셋째 인자 `wallNowMs`를 주입하면 같은 규칙으로 `snapshot.lastSeenAtMs`(벽시계 epoch ms)도 싣는다. 운영 연결은 `systemWallClockMs`를 넘긴다. 표시 전용이라 타이머 보정은 읽지 않는다([user-finger.md](user-finger.md)).
   - 누적 접속 시간 `playedSeconds`는 스냅샷 스탬프가 아니다. 라이브 캐릭터에 20초마다 누적하고 세션 종료에서 정산한다([play-time-age.md](play-time-age.md)).
 - **`status`는 싣지 않는다**: 스냅샷 형태는 `Omit<Character, 'status'>`다. `status`는 soft-delete 경로(`characterRepository.softDelete`)만 쓰는 권한 필드다. 라이브 스냅샷이 이 필드를 실으면 스키마 default `'active'`가 LWW로 **삭제된 캐릭터를 되살린다**. 즉 형제 세션이 삭제한 캐릭터를 뒤이은 이동·종료 flush가 `$set {status:'active'}`로 복구하고, 그 캐릭터가 `findByAccount`의 `status:{$ne:'deleted'}` 필터를 다시 통과한다. 이 계약이 막으려는 write-loss와 정확히 반대 방향의 문제라서 이 키를 뺀다. `characterRepository`의 `status.removeDefault()` 방어와 같은 목적이다. 짝인 `deletedAt`은 빼지 않는다. 라이브 객체에 없으면 키가 `$set`에 실리지 않아 저장된 값이 보존되므로 되돌릴 수 없기 때문이다. 제외 규칙의 대상은 "라이브가 소유하지 않으면서, **실리면 권한 경로의 write를 되돌리는** 필드"이며, 현재 해당하는 것은 `status` 하나다.
@@ -177,7 +177,7 @@ bounded 큐와 비동기 워커가 Mongo write를 게임 틱과 분리해 처리
 
 - **우선순위**: 단건 `peekPending`과 같다. registry(checkout 뒤 재마킹된 최신)가 inProgress(큐 대기·진행 중)보다 우선한다. 예: 진행 중 upsert + tracker 툼스톤이면 툼스톤 1건, 진행 중 툼스톤 + tracker upsert면 문서 1건이다. 순서는 계약이 아니다.
 - **원소**: `_id`를 포함한 문서(upsert 대기) 또는 툼스톤 `{_id, deleted: true}`(삭제 대기)다.
-- **반환 타입은 `unknown`의 배열이고 save 계층은 검증하지 않는다**: tracker가 보관한 **라이브 참조**이므로 mutate하지 마라. 여기서 검증·throw하면 원시 `markDirty`로 objects 키에 들어온 손상 스냅샷 한 건 때문에 이 조회 전체가 던져 그 캐릭터의 재진입(hydrate)이 막힌다. 검증은 소비 지점인 `world/overlayPendingHoldings.ts`(접속과 은행 보관 조회가 함께 쓴다)가 자기 스키마로 한다(아래 §재적재 시 미영속 objects 반영).
+- **반환 타입은 `unknown`의 배열이고 save 계층은 검증하지 않는다**: tracker가 보관한 **라이브 참조**이므로 mutate하면 안 된다. 여기서 검증·throw하면 원시 `markDirty`로 objects 키에 들어온 손상 스냅샷 한 건 때문에 이 조회 전체가 던져 그 캐릭터의 재진입(hydrate)이 막힌다. 검증은 소비 지점인 `world/overlayPendingHoldings.ts`(접속과 은행 보관 조회가 함께 쓴다)가 자기 스키마로 한다(아래 §재적재 시 미영속 objects 반영).
 
 ### 재적재 시 미영속 objects 반영 (hydrate, #222 D15)
 
@@ -220,7 +220,7 @@ bounded 큐와 비동기 워커가 Mongo write를 게임 틱과 분리해 처리
   - 넣기(X) → 같은 컨테이너에서 다른 아이템 Y 꺼내기: 컨테이너 키가 넣기의 더하는 쪽이면서 꺼내기의 빠지는 쪽이라 꼬리로 옮겨져 `X 툼스톤 → Y′ → 컨테이너`가 된다. `X 툼스톤` 뒤 중단 시 X가 없다(꼬리 이동 전에는 `컨테이너 → X 툼스톤 → Y′`로 Y가 없다 — 잃는 아이템만 바뀐다).
   - 꺼내기(Y, 컨테이너 A) → 꺼낸 Y′를 컨테이너 B에 넣기: Y′ upsert가 툼스톤으로 코얼레싱돼 `A → B → Y′ 툼스톤`이 되고 `A` 뒤 중단 시 Y가 없다.
   - 상점 팔아(X) → 사(Y): 캐릭터 키가 팔아의 더하는 쪽이면서 사의 빠지는 쪽이라 꼬리로 옮겨져 `X 툼스톤 → Y → 캐릭터`가 된다. `X 툼스톤` 뒤 중단 시 X와 팔아의 금화 가산이 없다(고치기 전에는 `캐릭터 → X 툼스톤 → Y`로 Y가 없다 — 잃는 것만 바뀐다). 회귀 테스트 `ws/handlers/shopMarkOrder.test.ts`가 이 경계를 고정한다.
-  - 큐 단계 적체: 캐릭터 키가 앞 flush에서 이미 checkout돼 큐에 남아 있으면 꼬리 이동이 그 자리를 옮기지 못해, 금화가 빠진 캐릭터 write가 같은 명령의 물건 write보다 먼저 시도될 수 있다. 아래 후속 과제(쓰기 간 의존 순서)에 묶는다.
+  - 큐 단계 적체: 캐릭터 키가 앞 flush에서 이미 checkout돼 큐에 남아 있으면 꼬리 이동이 그 자리를 옮기지 못해, 금화가 빠진 캐릭터 write가 같은 명령의 아이템 write보다 먼저 시도될 수 있다. 아래 후속 과제(쓰기 간 의존 순서)에 묶는다.
 
   위험 창은 "한 저장 주기(기본 120초) 안에 같은 아이템·컨테이너를 두 번 이상 옮기고, 그 flush 도중 해당 write 사이에 중단"이다. 완전히 막으려면 저장 엔진에 쓰기 간 의존 순서(또는 중간 상태를 버리지 않는 마킹)가 필요해 큐·스케줄러 설계가 바뀐다(후속 과제).
 - **두 write 사이 중단의 복제 창(수용 위험)**: 명령 하나 안의 순서가 지켜져도 두 write 사이에 프로세스가 죽으면 같은 아이템이 양쪽에 남을 수 있다(꺼낸 새 문서와 옛 내용물 그대로인 컨테이너, 보상을 받은 캐릭터와 지워지지 않은 아이템). 사라지는 쪽보다 덜 해로워 받아들인 D8의 대가이고 원자성·보상 트랜잭션은 없다.
@@ -245,7 +245,7 @@ bounded 큐와 비동기 워커가 Mongo write를 게임 틱과 분리해 처리
 | 상점 팔아 | `markCharacterDirty`(금화 가산) → `markObjectDeleted(물건)` |
 | 태워·소각(#343) | `markCharacterDirty`(보상) → `markObjectDeleted`(물건, 내장 내용물 포함 1건) |
 | 상점 수리 성공·파손(#278) | 성공은 `markObjectDirty(물건)` → `markCharacterDirtyRelocating`(금화 차감, 꼬리 이동). 파손은 `markObjectDeleted(물건)`만(금화 불변) |
-| 줘 — 물건(#343) | `markObjectDirty(owner 교체 문서)` 1회. 캐릭터 마킹·툼스톤 없음(문서 한 건 write라 중간 상태가 없다, [item-give.md](item-give.md) D7) |
+| 줘 — 아이템(#343) | `markObjectDirty(owner 교체 문서)` 1회. 캐릭터 마킹·툼스톤 없음(문서 한 건 write라 중간 상태가 없다, [item-give.md](item-give.md) D7) |
 | 줘 — 금화(#343) | 사람: `markCharacterDirty(받는 쪽)` → `markCharacterDirtyRelocating(주는 쪽, 꼬리 이동)`. 몬스터: 주는 쪽 `markCharacterDirtyRelocating`만(몬스터 금화는 비영속). 받는 쪽 은행 fence 보류는 잔여 위험([item-give.md](item-give.md) §마킹 순서) |
 | 교환(#343) | `markObjectDirty(보상)` → `markObjectDeleted(내놓은 아이템)`. 보상이 없으면 툼스톤만. 캐릭터 마킹 없음(소지품은 `object.owner`에서 파생). 임무 보상이면(#396) `markObjectDirty(보상)` → `markCharacterDirtyRelocating`(완료 기록, 꼬리 이동) → `markObjectDeleted(내놓은 아이템)`이다([quests.md](quests.md) D5). 같은 flush의 연쇄 교환은 위 보장 범위의 잔여 위험([item-trade.md](item-trade.md) §마킹 순서) |
 | 대화 — 주기(#347) | `markObjectDirty(새 문서)` 1회. 캐릭터 마킹·툼스톤 없음(더하는 아이템 한 건뿐이라 중간 상태가 없다, [monster-talk.md](monster-talk.md) §서버 흐름) |
@@ -306,7 +306,7 @@ bounded 큐와 비동기 워커가 Mongo write를 게임 틱과 분리해 처리
   - **재진입 대기**: hydrate는 저장소 조회 선형화 지점 전에 `whenUnfenced('characters', id)`를 기다린다. 그래서 트랜잭션 도중 release 뒤 재진입해도 커밋 결과를 읽는다.
   - **`bankAccounts`는 이 트랜잭션이 유일한 writer다**: write-behind로 마킹하지 않는다.
   - **커밋 결과 불확실 판정**: 조정기는 fence 안에서 트랜잭션 전에 `readBankGold`(majority)로 은행 잔고 `before`를 읽어 둔다. `withTransaction`이 `UnknownTransactionCommitResult` 오류를 던지면 fence를 연 채로 잔고를 최대 3회(50·100·200ms) 다시 읽어, `before ± amt`이면 커밋으로 반영한다. `before`를 읽으면 커밋이 아직 majority에 보이지 않을 수 있어 남은 재조회를 계속하고, 마지막 재조회가 `before`이면 abort로 반영한다(중간 읽기 실패는 건너뛴다). `bankAccounts`의 writer가 이 트랜잭션 하나이고 레인·fence가 같은 계좌의 다른 작업을 막으므로 비교가 결정적이다. `before` 읽기가 실패하면 트랜잭션을 시작하지 않고 abort로 반영한다. 재조회 값이 둘 다 아니거나 마지막 재조회가 실패하면(앞에서 `before`를 읽었더라도) abort로 반영하고 logger에 error(characterId·bankAccountId·방향·amt·before·관측값)를 남기며 `BankCommitUnknownError`를 던진다. abort로 판정된 경우는 원래 드라이버 오류를 다시 던진다. 두 경우 모두 사용자에게는 `error{internal}`이 간다. 판정 동안 그 캐릭터의 write-behind는 보류되고, 상한은 재조회 횟수가 정한다. `saveNow` 일반 경로(fence 밖)의 수락 대기 틈은 호출자가 없어 범위 밖이다.
-  - **은행 소유 물건의 writer**: 은행 소유 물건(`owner.type='bank'`)은 그 계좌 주인의 은행 명령만 쓰고, 캐릭터별 직렬 레인이 그 명령을 하나씩 실행한다. 보관·인출은 `markObjectDirty`(owner 교체)로 소유를 옮기며 objects 키 fence를 쓰지 않는다. 옛 pending 스냅샷은 키별 LWW 교체와 seq 대체가 밀어낸다([`bank-items.md`](bank-items.md)).
+  - **은행 소유 아이템의 writer**: 은행 소유 아이템(`owner.type='bank'`)은 그 계좌 주인의 은행 명령만 쓰고, 캐릭터별 직렬 레인이 그 명령을 하나씩 실행한다. 보관·인출은 `markObjectDirty`(owner 교체)로 소유를 옮기며 objects 키 fence를 쓰지 않는다. 옛 pending 스냅샷은 키별 LWW 교체와 seq 대체가 밀어낸다([`bank-items.md`](bank-items.md)).
 - **재접속 pending revert는 `characters`와 `objects`에서 해결됐다(#124, #222)**: hydrate가 `peekPending('characters', id)`를 DB 문서 위에 덮어쓰고(overlay), 같은 선형화 지점에서 `peekPendingObjects()`를 저장소 인벤 위에 겹친다(§재적재 시 미영속 objects 반영). 보장 문장은 "pending이 `DirtyTracker`에 살아 있는 동안 hydrate가 그것을 채택한다"이고, 수명 계약이 그 "살아 있는 동안"을 정의한다. 이전에는 objects pending을 합성하지 않아 삭제 마킹된 비법서가 재접속 인벤에 유령처럼 남았다. 은행 보관 조회(`bank` owner)도 명령마다 `peekPendingObjects()`를 겹쳐 읽는다(`overlayPendingBankHoldings`). `bankAccounts`·`roomStates` pending의 반영은 여전히 없다.
 - **키 간 write 시도 순서는 tracker 대기 단계에서만 보장한다(#222 D16)**: 학습의 "캐릭터 먼저, 비법서 삭제 나중"은 최선 노력이다. 기존 비법서 upsert가 큐에 들어간 뒤(큐 대기·수락 대기·진행 중)에는 보장하지 않으며, 그 사이 중단되면 비법서가 사라지고 학습 결과가 저장되지 않을 수 있다(§collection dispatch 어댑터의 D16 표). 같은 키의 최종 상태(`seq` 규칙)와는 별개다.
 - **write가 영구 실패한 스냅샷은 복구하지 않는다**: permanent 실패나 재시도 소진이면 `discard`로 버린다. 그 뒤 그 키의 `peekPending`은 `undefined`가 되어 hydrate가 저장소 값을 쓴다(진행도 손실). 복구하려면 WAL 수준의 영속 큐가 필요하므로, write-behind 손실 모델(아래 Durable WAL 없음)이 이미 받아들인 범위다. 실패는 logger로 확인할 수 있다.
@@ -314,7 +314,7 @@ bounded 큐와 비동기 워커가 Mongo write를 게임 틱과 분리해 처리
 - **flush 트리거는 interval만 쓴다**: 시간 간격만 쓰고, dirty 건수 임계값으로 함께 트리거하는 방식은 두지 않는다. 기본 120초로 시작하며 정확한 값은 후속 부하 테스트로 정한다.
 - **Durable WAL 없음**: write-behind 경로는 받아들인 손실 구간이 있다(돈은 트랜잭션이라 손실 없음). 동기 write-ahead log는 만들지 않는다.
 - **repository 필터 인자 미검증은 E2-1부터 남은 문제다**: `BankTransactionService`·`saveNow`는 돈과 세이브 진입점에서 id 가드를 직접 추가했다. 하지만 E2-1 repository 계층 자체의 `{_id:id}` 필터는 여전히 런타임에 검증하지 않는다(persistence.md §제약사항). route 경계를 연결할 때(E5) 통합 검증이 필요하다.
-- **테스트 하네스는 단일노드 replica set이다**: `withTransaction`은 replica set에서만 동작하므로 `mongoTestDb.testutil.ts`가 `MongoMemoryReplSet.create({ replSet: { count: 1 } })`를 쓴다(프로덕션 Atlas는 이미 replica set). 각 컴포넌트는 주입 seam(FakeClock, 즉시 sleep, mock 어댑터)으로 unit 테스트를 하고, 트랜잭션·큐 통합은 in-memory replset으로 실행한다.
+- **테스트 하네스는 단일 노드 replica set이다**: `withTransaction`은 replica set에서만 동작하므로 `mongoTestDb.testutil.ts`가 `MongoMemoryReplSet.create({ replSet: { count: 1 } })`를 쓴다(프로덕션 Atlas는 이미 replica set). 각 컴포넌트는 주입 seam(FakeClock, 즉시 sleep, mock 어댑터)으로 unit 테스트를 하고, 트랜잭션·큐 통합은 in-memory replset으로 실행한다.
 
 ## Decisions
 
@@ -322,7 +322,7 @@ bounded 큐와 비동기 워커가 Mongo write를 게임 틱과 분리해 처리
 |---|---|
 | 조정 방식(#43): 키 fence + 라이브 기준 트랜잭션 + 해제 직전 재마킹 | 스냅샷이 커밋된 금화를 되돌리는 문제를 구조적으로 닫으면서 은행·캐릭터 2-문서 원자성을 유지한다. 원작은 거래마다 은행 파일과 플레이어 세이브를 함께 저장했다 |
 | 금화 write-behind 배제: 채택하지 않는다 | 금화 writer가 연마·상점·줍기·금화 버리기 등 여러 동기 핸들러라, 모두 직접 트랜잭션 write로 바꾸면 동기 `CommandHandler` 계약과 "금화만 direct write 기각" 결정을 뒤집고 스냅샷 계약도 바뀐다 |
-| 라이브 은행 계좌 + write-behind: 채택하지 않는다 | 동기 계약은 지키지만 2-문서 원자성이 사라지고 두 write 사이 중단 시 금화 복제 창이 생긴다. 은행은 같은 금화를 두 문서로 옮기는 것이라 상점의 물건·금화 교환과 손실 모델이 다르다 |
+| 라이브 은행 계좌 + write-behind: 채택하지 않는다 | 동기 계약은 지키지만 2-문서 원자성이 사라지고 두 write 사이 중단 시 금화 복제 창이 생긴다. 은행은 같은 금화를 두 문서로 옮기는 것이라 상점의 아이템·금화 교환과 손실 모델이 다르다 |
 | field-ownership 부분 스냅샷 병합: 채택하지 않는다 | 저장 엔진의 LWW 교체 계약과 전체 스냅샷 헬퍼를 다시 설계해야 한다. 은행 하나를 위해 모든 writer 계약을 바꾸는 것은 과하다 |
 | 캐릭터 쪽 판정: 라이브 메모리가 판정하고 트랜잭션은 `$set {gold}`로 공급 값만 쓴다. 은행 쪽은 DB CAS를 유지한다 | 캐릭터의 기준 상태는 메모리고 DB는 최대 한 주기 늦다. 은행 계좌는 이 경로가 유일한 writer라 DB가 기준이다 |
 | 입금 예약: `openFence` 동기 등록 직후 라이브 금화를 먼저 줄이고 abort면 환불한다. 출금은 커밋 뒤에만 더한다 | 트랜잭션 await 중 같은 캐릭터의 다른 핸들러가 같은 금화를 쓰지 못하게 한다. 커밋 전 출금 크레딧을 쓰게 두면 abort 시 음수 금화가 된다 |

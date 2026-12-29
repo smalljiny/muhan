@@ -126,6 +126,6 @@ property 실행 중 경로별 관측 카운터를 세어 CI에서 `≥ 1`을 단
 | 캐릭터 스키마 테스트의 바탕 문서: `packages/shared/src/schema/character.testutil.ts`의 `validCharacter(overrides)` 하나를 쓰고 바탕은 `schemaVersion: 8`이다. 다른 버전이나 직업이 필요한 테스트는 overrides로 준다 | 아홉 테스트 중 일곱이 8을 썼다 |
 | 서버 테스트의 캐릭터: shared의 `validCharacter`로 바꾸지 않는다 | 서버에는 `makeCharacter`가 이미 있다 |
 | 소켓 앱 도우미 `buildMongoSocketApp`의 앞 네 인자(`repos`·`rooms`·`accounts`·`logger`): 자리로 받는다 | 부르는 곳이 모두 넷을 다 준다. 이름을 붙이면 고칠 곳만 는다 |
-| `buildMongoSocketApp`의 선택 입력: 다섯째 인자 `options`의 필드로 받고, 필드 이름은 배선 묶음의 이름을 쓴다 | `{ store }`로 감쌌다가 푸는 단계가 없어진다 |
+| `buildMongoSocketApp`의 선택 입력: 다섯째 인자 `options`의 필드로 받고, 필드 이름은 연결 묶음의 이름을 쓴다 | `{ store }`로 감쌌다가 푸는 단계가 없어진다 |
 | examples 경로 확인: examples나 그 경로 코드를 바꿀 때 examples만 실행하는 개발 시점 확인으로 하고, 별도 CI 테스트는 두지 않는다 | 카운터는 examples와 무작위 표본을 합쳐 세므로 example이 경로를 놓치면 결정적 실패가 아니라 원래 확률의 간헐 실패로 되돌아간다. 이를 CI에서 잡으려면 examples 구간 단언이 따로 필요하며, 지금은 개발 시점 확인으로 충분하다 |
 | 제품 코드: 이슈 #323 대응에서 은행 제품 코드는 바꾸지 않는다 | 두 실패 모두 `fc.assert` 통과 뒤 카운터 단언에서 났고, 측정 18,000 시나리오(coordinator 12,000 + vault 6,000)에서 불변식 실패가 0이다 |

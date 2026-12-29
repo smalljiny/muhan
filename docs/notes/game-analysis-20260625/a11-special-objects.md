@@ -8,9 +8,9 @@
 
 ## 핵심 발견 요약
 
-1. **`special` 필드는 3개 구조체에 동명이인으로 존재한다** — `object.special`(`mstruct.h:130`), `room.special`(`:193` 계열), `creature.special`(`:193` 계열). 이름만 같고 **의미·값공간·소비처가 전부 다르다**. 하나의 "special routine 테이블"로 통합돼 있지 않다.
+1. **`special` 필드는 3개 구조체에 동명이인으로 존재한다** — `object.special`(`mstruct.h:130`), `room.special`(`:193` 계열), `creature.special`(`:193` 계열). 이름만 같고 **의미·값 공간·소비처가 전부 다르다**. 하나의 "special routine 테이블"로 통합돼 있지 않다.
 2. **`object.special` = 4종 enum → 하드코딩 C 루틴** (`mtype.h:553-556`): `SP_MAPSC`(1) 정적 텍스트 뷰어, `SP_COMBO`(2) 조합 자물쇠, `SP_WAR`(3), `SP_BOARD`(4) 게시판. 디스패치는 (a) 명령 테이블의 **음수 cmdno**(`command1.c:626`)와 (b) 명령 함수 내 직접 분기 두 경로.
-3. **`room.special` = 게이트 파라미터** — `RONFML`(가문 전용, 값=가문 ID) 또는 `RONMAR`(부부 전용, 값=결혼 ID) 플래그가 켜졌을 때만 읽힌다. 실측 172방 중 RONFML 31·RONMAR 105가 실제로 소비, 나머지 36은 소비 플래그가 없어 **값이 inert**.
+3. **`room.special` = 게이트 파라미터** — `RONFML`(패거리 전용, 값=패거리 ID) 또는 `RONMAR`(사유지, 값=집 번호) 플래그가 켜졌을 때만 읽힌다. 실측 172방 중 RONFML 31·RONMAR 105가 실제로 소비, 나머지 36은 소비 플래그가 없어 **값이 inert**.
 4. **`creature.special` = 소환 대상 몬스터 번호** — `MSUMMO`(61) 플래그 몬스터가 **죽을 때**(`die_perm_crt`) `summon_crt(…, special)` → `load_crt(special)`로 지정 몬스터를 소환. 674 몬스터 중 12개만 설정.
 5. **텍스트 자산 연결**: `SP_MAPSC`는 객체 이름(공백→`_`)으로 `../objmon/<name>` 파일을 `view_file`로 스트리밍(18줄 페이지네이션). `SP_BOARD`는 객체 `type`(100~120)으로 `board_dir[]`를 인덱싱해 `MUDHOME/board/<카테고리>` 디렉터리와 연결(게시글 저장은 A10 §5).
 6. **데이터 이상 2건**: `special=7` "은영단 게시판"(정의 없는 값 → examine 경로 실패, 이름 매칭 명령만 도달), `SP_WAR` 전쟁나팔(`special_obj` switch에 case 없음 → 사용 시 inert).
@@ -22,10 +22,10 @@
 
 `special`은 `short`로 `object`·`room`·`creature` 세 구조체에 각각 존재한다(`mstruct.h:130`, room·creature struct 내 동일 이름). **공유 디스패처가 없고**, 각 도메인이 독립적으로 값을 해석한다.
 
-| 도메인 | 값공간(실측) | 의미 | 소비처 | 트리거 |
+| 도메인 | 값 공간(실측) | 의미 | 소비처 | 트리거 |
 |--------|-------------|------|--------|--------|
 | `object.special` | 1~4 enum + 이상값 7 | 객체 특수 동작 종류 | `special_obj`/`special_cmd`(`special1.c`), `command2.c`, `board.c` | 특정 명령(읽어·눌러·사용·게시판…) |
-| `room.special` | 1~127 | 가문 ID(RONFML) 또는 결혼 ID(RONMAR) | `command2.c:530`·`command6.c:274`·`command10.c:205`, `player.c:115`, `magic5.c:204` | 방 진입·초대장 검사 |
+| `room.special` | 1~127 | 패거리 ID(RONFML) 또는 집 번호(RONMAR) | `command2.c:530`·`command6.c:274`·`command10.c:205`, `player.c:115`, `magic5.c:204` | 방 진입·초대장 검사 |
 | `creature.special` | 1~609 | 소환할 몬스터 번호 | `summon_crt`(`creature.c:821`) | 몬스터 사망(`die_perm_crt`, MSUMMO) |
 
 실측 분포:
@@ -140,11 +140,11 @@ if(board_dir[i].num == board_obj[fd]->type) …   /* obj->type == board_dir.num 
 | obj `type` | 디렉터리 | 용도 |
 |-----------|----------|------|
 | 100 | `board/info` | 공지 |
-| 101~115 | `board/family1`~`family15` | 가문별 |
-| 116 | `board/family` | 가문 일반 |
+| 101~115 | `board/family1`~`family15` | 패거리별 |
+| 116 | `board/family` | 패거리 일반 |
 | 120 | `board/user` | 플레이어 |
 
-즉 **SP_BOARD 객체 = 게시판 카테고리 선택자**이며, 실제 게시글은 objmon이 아니라 `MUDHOME/board/<카테고리>/`의 `board_index`(`struct BOARD_INDEX` 배열, `board.c:32`)와 `board.<N>` 파일에 저장된다. 게시·읽기·삭제 흐름과 소셜 권한은 **A10 §5**에서 상세히 다뤘으므로 여기서는 객체 부착 메커니즘만 기록한다. 실측 SP_BOARD 객체 17종(무한대전·관리용·가문별 게시판 등).
+즉 **SP_BOARD 객체 = 게시판 카테고리 선택자**이며, 실제 게시글은 objmon이 아니라 `MUDHOME/board/<카테고리>/`의 `board_index`(`struct BOARD_INDEX` 배열, `board.c:32`)와 `board.<N>` 파일에 저장된다. 게시·읽기·삭제 흐름과 소셜 권한은 **A10 §5**에서 상세히 다뤘으므로 여기서는 객체 부착 메커니즘만 기록한다. 실측 SP_BOARD 객체 17종(무한대전·관리용·패거리별 게시판 등).
 
 또 다른 진입점 `게시판` 명령(`global.c:383`→`look_board`, `board.c:66`)은 방에서 이름 `"게시판"`으로 객체를 찾아 동일하게 `board_obj[fd]` 설정 후 `list_board`. **이름 매칭 경로이므로 `special` 값을 검사하지 않는다** — 아래 2.6의 이상값 보드가 여기로는 도달한다.
 
@@ -152,7 +152,7 @@ if(board_dir[i].num == board_obj[fd]->type) …   /* obj->type == board_dir.num 
 
 `command9.c:517`이 `사용` 명령에서 `special==SP_WAR` 아이템을 `special_obj(…, SP_WAR)`로 넘기지만, `special_obj`의 switch(`special1.c:69`)에는 **SP_WAR case가 없다** → `default`("아무것도 없습니다."). 즉 **전쟁나팔(SP_WAR, 1종)을 사용해도 실질 효과가 없다.** 
 
-실제 패거리 전쟁 메커니즘은 별개다 — `선전포고` 명령(`global.c:353`→`call_war`, `special1.c:181`)이 담당하며, **아이템과 무관**하게 `PFMBOS`(패거리 두목) 플래그와 `daily[DL_EXPND].max`(소속 가문)를 게이트로 쓴다. `call_war`는 전역 상태 `AT_WAR`/`CALLWAR1`/`CALLWAR2`로 선전포고→수락 2단계 핸드셰이크를 구현(`broadcast_all`로 전 서버 공지). SP_WAR 아이템은 두목 지위의 상징적 소품일 뿐 코드 경로에 관여하지 않는다.
+실제 패거리 전쟁 메커니즘은 별개다 — `선전포고` 명령(`global.c:353`→`call_war`, `special1.c:181`)이 담당하며, **아이템과 무관**하게 `PFMBOS`(패거리 두목) 플래그와 `daily[DL_EXPND].max`(소속 패거리)를 게이트로 쓴다. `call_war`는 전역 상태 `AT_WAR`/`CALLWAR1`/`CALLWAR2`로 선전포고→수락 2단계 핸드셰이크를 구현(`broadcast_all`로 전 서버 공지). SP_WAR 아이템은 두목 지위의 상징적 소품일 뿐 코드 경로에 관여하지 않는다.
 
 ### 2.6 데이터 이상: `special=7` 은영단 게시판
 
@@ -201,12 +201,12 @@ else if(ply_ptr->class < DM && F_ISSET(rom_ptr, RONFML)     /* RONFML=38 */
 
 | 소비 플래그 | 방 수 | `special` 의미 | 값 범위(실측) |
 |-------------|-------|----------------|---------------|
-| `RONFML`(38, 가문 전용) | 31 | 가문 ID | 1~15 (15개 가문과 일치) |
-| `RONMAR`(40, 부부 전용) | 105 | 결혼(부부) ID | 1~127 (63개 distinct) |
+| `RONFML`(38, 패거리 전용) | 31 | 패거리 ID | 1~15 (15개 패거리와 일치) |
+| `RONMAR`(40, 사유지) | 105 | 집 번호 | 1~127 (63개 distinct) |
 | 없음 (inert) | 36 | — | 값이 소비되지 않음 |
 
-- **RONFML 31방**: 가문 아지트. 소속 가문 번호(`daily[DL_EXPND].max`)가 방 `special`과 같아야 진입, 아니면 `player/invite/invite_<special>` 초대 목록을 검사(`command6.c:280`, `command10.c:205`도 동일 패턴 — 각각 다른 진입 명령/텔레포트 경로).
-- **RONMAR 105방**: 부부 개인 방. 플레이어의 결혼 ID가 방 `special`과 같아야 진입(`player.c:115`, `magic5.c:434`).
+- **RONFML 31방**: 패거리 아지트. 소속 패거리 번호(`daily[DL_EXPND].max`)가 방 `special`과 같아야 진입, 아니면 `player/invite/invite_<special>` 초대 명단을 검사(`command6.c:280`, `command10.c:205`도 동일 패턴 — 각각 다른 진입 명령/텔레포트 경로).
+- **RONMAR 105방**: 사유지. 플레이어의 집 번호가 방 `special`과 같아야 진입(`player.c:115`, `magic5.c:434`).
 - **inert 36방**: `special`이 설정됐으나 RONFML·RONMAR **어느 것도 없다** → 값이 어떤 코드에서도 읽히지 않는 죽은 데이터(예: `거실`·`낭인 회의실`·`암흑성`). 일부는 `RFAMIL`(37, 패거리존 표식)만 있으나 `RFAMIL`은 `special`을 소비하지 않는다.
 
 **범위 주의**: 방의 함정은 `room.special`이 아니라 별도 필드 `room.trap`/`room.trapexit`(`mstruct.h`)에 있으며 **A4(이동·방) 범위**다 — 본 분석 누락이 아니라 도메인 분리.
@@ -229,7 +229,7 @@ load_crt(num, &crt_ptr);                  /* num == special == 소환할 몬스�
 /* … 소환된 몬스터를 방에 배치, carry 아이템·골드 랜덤 부여 */
 ```
 
-- **트리거**: `die_perm_crt`(`creature.c:553`)는 permanent/퀘스트 몬스터가 **죽을 때** 호출(`creature.c:319`·`:648`, `command2.c:616`, `room.c:922`). 같은 핸들러가 퀘스트 완료 크레딧도 부여.
+- **트리거**: `die_perm_crt`(`creature.c:553`)는 permanent/임무 몬스터가 **죽을 때** 호출(`creature.c:319`·`:648`, `command2.c:616`, `room.c:922`). 같은 핸들러가 임무 완료 크레딧도 부여.
 - **게이트**: `MSUMMO` 플래그.
 - **파라미터**: `special` = `load_crt`에 넘길 몬스터 템플릿 번호. 실측 12마리(값 1·2·97·99·100·101·102·264·601·603·604·609) — "죽으면 다른 몬스터를 불러내는" 보스류 연출.
 
@@ -243,7 +243,7 @@ load_crt(num, &crt_ptr);                  /* num == special == 소환할 몬스�
 
 | 분류 | 수 | 설명 |
 |------|----|------|
-| 바이너리 템플릿 `m##`·`o##` | 25 (13+12) | 몬스터·`object` 고정크기 구조체 배열(텍스트 아님) |
+| 바이너리 템플릿 `m##`·`o##` | 25 (13+12) | 몬스터·`object` 고정 크기 구조체 배열(텍스트 아님) |
 | 정적 텍스트 자산(최상위) | 57 | SP_MAPSC 본문 후보(표지판·지도·두루마기·안내서·규칙 등) + `.tmp`/`.save`/`.2` 백업 |
 | `ddesc/` 죽음 묘사 | 15 | 몬스터 사망 시 출력 텍스트(제우스·마왕 등, special과 무관) |
 
@@ -272,7 +272,7 @@ shotscur > 1000 || shotsmax > 1000     → 사용회수 초과
 
 `check_item`(`special1.c:258`)은 장비(`ready[]`)·인벤토리·컨테이너(`check_contain`)·은행(`load_bank`)을 순회하며 `is_bad_item` 판정. `shotsmax>4999`인 극단 아이템은 **즉시 삭제 후 세이브**하고 나머지는 로그(`log_pl`)만 남긴다. 목적은 오버플로 조작·아이템 복제·해킹템 유입 차단.
 
-**구현 방식/콘텐츠 분류**: 스윕 메커니즘(로그인 훅·순회·삭제)은 **구현 방식(재설계)** — 신규 스택에선 서버측 스키마 검증·불변 아이템 정의로 대체. 임계값(제우스명·armor>50·공격력>100 등)은 **anti-cheat 지식**으로 보존(원본 밸런스 상한의 힌트).
+**구현 방식/콘텐츠 분류**: 스윕 메커니즘(로그인 훅·순회·삭제)은 **구현 방식(재설계)** — 신규 스택에선 서버 측 스키마 검증·불변 아이템 정의로 대체. 임계값(제우스명·armor>50·공격력>100 등)은 **anti-cheat 지식**으로 보존(원본 밸런스 상한의 힌트).
 
 ---
 
@@ -299,9 +299,9 @@ shotscur > 1000 || shotsmax > 1000     → 사용회수 초과
 | ddesc 죽음 묘사(15) | **이식** | 텍스트 자산 이식 |
 | 음수 cmdno·`-2` 반환 관례 디스패치 | **재설계** | 명령→핸들러 매핑으로 재설계(명시적 special handler 등록) |
 | `view_file` 18줄 페이지네이션 | **재설계** | telnet 페이저 → 웹 UI 스크롤/모달 |
-| `tempstr[3]` 세션 조합 버퍼 | **재설계** | 서버측 세션 상태 객체 |
+| `tempstr[3]` 세션 조합 버퍼 | **재설계** | 서버 측 세션 상태 객체 |
 | SP_BOARD `board_dir`·파일 저장 | **재설계** | 디렉터리·index 파일 → DB 컬렉션(A10 §5) |
-| `room.special` = 가문/결혼 ID 게이트 | **이식(규칙)** | 접근 제어 규칙 이식. 단 "오버로드 필드"를 별도 필드(`familyId`/`marriageId`)로 분리 |
+| `room.special` = 패거리 ID/집 번호 게이트 | **이식(규칙)** | 접근 제어 규칙 이식. 단 "오버로드 필드"를 별도 필드(`familyId`/`marriageId`)로 분리 |
 | `creature.special` = 소환 대상 번호 | **이식(규칙)** | 사망 시 소환 규칙 이식. 명시적 `summonMonsterId` 필드로 |
 | `check_item`/`is_bad_item` 스윕 | **재설계** | 로그인 훅 → 스키마 검증·불변 정의 |
 | is_bad_item 임계값 | **anti-cheat 지식** | 밸런스 상한 힌트로 보존 |
@@ -320,11 +320,11 @@ shotscur > 1000 || shotsmax > 1000     → 사용회수 초과
    - creature: `onDeathSummon?: monsterId`
    오버로드된 전투 스탯 필드(sdice/ndice/pdice/use_output)도 SP_COMBO에선 조합 파라미터로 **정규 필드로 올림**.
 
-3. **special handler는 명령 디스패처의 확장점으로 설계**한다. 음수 cmdno·`-2` 반환 같은 C 관용구 대신, 명령→핸들러 매핑 테이블에 special handler를 독립 항목으로 등록. `읽어`·`눌러`·`사용` 등 명령이 대상 객체의 `special.kind`를 보고 핸들러를 라우팅.
+3. **special handler는 명령 디스패처의 확장 지점(seam)으로 설계**한다. 음수 cmdno·`-2` 반환 같은 C 관용구 대신, 명령→핸들러 매핑 테이블에 special handler를 독립 항목으로 등록. `읽어`·`눌러`·`사용` 등 명령이 대상 객체의 `special.kind`를 보고 핸들러를 라우팅.
 
 4. **텍스트 자산은 콘텐츠 파이프라인으로.** SP_MAPSC 본문 57개·ddesc 15개는 objmon 파일에서 DB 문서로 이관하되, 객체명↔본문 연결을 **참조 키**(파일명 규칙 대신 명시 ID)로 재설계. 페이지네이션은 UI 레이어.
 
-5. **무결성 검증을 서버 계층으로 올림.** 로그인 시 `check_item` 스윕은 클라이언트 신뢰가 낮던 telnet 시절의 방어. 신규 스택은 아이템 생성·거래 시점의 서버측 불변식 검증으로 대체하고, is_bad_item 임계값은 밸런스 상한 참조로 남긴다.
+5. **무결성 검증을 서버 계층으로 올림.** 로그인 시 `check_item` 스윕은 클라이언트 신뢰가 낮던 telnet 시절의 방어. 신규 스택은 아이템 생성·거래 시점의 서버 측 불변식 검증으로 대체하고, is_bad_item 임계값은 밸런스 상한 참조로 남긴다.
 
 6. **데이터 정합성 게이트 필요.** special=7 보드·SP_WAR inert 같은 데이터 이상은 변환 파이프라인(`convertWorld.js`)에 **special 값 유효성 검사**(정의된 enum·플래그-값 일치)를 추가해 이식 시점에 검출·정정한다.
 
