@@ -78,6 +78,17 @@ test('방위 출구로 이어진 방은 한 지역이고 방위대로 놓인다'
   assert.deepEqual(xs.sort((a, b) => a[0] - b[0]), [[-1, 0], [0, 0], [1, 0], [2, 0]]);
 });
 
+test('Object.prototype의 이름과 같은 출구와 방 이름도 보통 이름으로 다룬다', () => {
+  const rooms = [100, 101, 102, 103].map((id) => room(id, 'constructor'));
+  rooms[0].exits.push(exit('동', 101), exit('toString', 150));
+  rooms[1].exits.push(exit('동', 102));
+  rooms[2].exits.push(exit('동', 103));
+  const { regions, regionOf } = partitionWorld(worldOf([...rooms, room(150, '가게')]));
+  // toString은 위아래가 아니라 문이므로 가게가 문이 있는 지역에 붙는다
+  assert.equal(regionOf.get(150), regionOf.get(100));
+  assert.deepEqual(regions.map((r) => r.name), ['constructor']);
+});
+
 test('방 번호의 100개 단위가 바뀌면 끊고, 3칸 이하의 조각은 이웃 지역에 돌려준다', () => {
   const split = partitionWorld(worldOf(corridor(96, 8, '길')));
   assert.deepEqual(split.regions.map((r) => r.roomIds.length), [4, 4]);

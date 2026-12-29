@@ -8,7 +8,9 @@
  * 자리는 [x, y]이고 x는 동쪽, y는 남쪽으로 커진다.
  */
 
+// 출구 이름으로 찾으므로 Object.prototype의 이름이 걸리지 않게 프로토타입을 두지 않는다
 const DIRECTIONS = {
+  __proto__: null,
   동: [1, 0],
   서: [-1, 0],
   남: [0, 1],
@@ -19,7 +21,7 @@ const DIRECTIONS = {
   남서: [-1, 1],
 };
 // 위와 밑은 다른 지역으로 가는 출구라 방위로 묶지 않고, 표를 놓을 때만 방향으로 쓴다
-const VERTICAL_DIRECTIONS = { 위: [0, -1], 밑: [0, 1] };
+const VERTICAL_DIRECTIONS = { __proto__: null, 위: [0, -1], 밑: [0, 1] };
 
 const ROOMS_PER_BLOCK = 100;
 const MAX_FRAGMENT_SIZE = 3;
@@ -151,9 +153,9 @@ function pickRegionName(rooms, roomIds) {
   const named = roomIds.filter(nameOf);
   if (!named.length) return UNNAMED_REGION;
 
-  const counts = {};
-  for (const id of named) counts[nameOf(id)] = (counts[nameOf(id)] || 0) + 1;
-  const [name, count] = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+  const counts = new Map();
+  for (const id of named) counts.set(nameOf(id), (counts.get(nameOf(id)) ?? 0) + 1);
+  const [name, count] = [...counts].sort((a, b) => b[1] - a[1])[0];
   if (count >= MIN_SHARED_NAME_COUNT && count / roomIds.length >= MIN_SHARED_NAME_RATIO) return name;
 
   const [hub] = [...named].sort((a, b) => exitCount(b) - exitCount(a) || a - b);

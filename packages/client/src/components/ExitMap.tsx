@@ -63,7 +63,7 @@ function SpotText({ name, place, at }: ExitSpot) {
     <>
       <span className={styles.direction}>{name}</span>
       {at === 'floor' && ' '}
-      <span className={at === 'floor' ? styles.floorPlace : styles.place}>
+      <span className={at === 'floor' ? undefined : styles.place}>
         {place === null ? UNKNOWN_MARK : placeText(place)}
       </span>
     </>

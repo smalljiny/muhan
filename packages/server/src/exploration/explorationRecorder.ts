@@ -42,7 +42,10 @@ export function createExplorationRecorder(deps: ExplorationRecorderDeps): Record
       if (character === undefined) return
       if (isKnownRoom(worldMap, character.exploredRooms, roomId)) return
       if (createRoomSightJudge(room, sightSources).judge(characterId) !== 'clear') return
-      character.exploredRooms = addExploredRoom(character.exploredRooms ?? '', roomId)
+      const before = character.exploredRooms ?? ''
+      const after = addExploredRoom(before, roomId)
+      if (after === before) return
+      character.exploredRooms = after
       markCharacterDirty(characterId, character)
     })
   }

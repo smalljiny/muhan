@@ -101,6 +101,11 @@ describe('loadWorldMap — 틀린 파일', () => {
       },
       /출구 표.*1번 방.*남/,
     ],
+    [
+      '자기 지역의 방으로 가는 출구 표',
+      { regions: [region({ exitMarkers: [{ room: 1, exit: '북', to: 1, x: 0, y: -2 }] })] },
+      /출구 표.*1번 방.*북.*같은 지역.*1번 방/,
+    ],
     ['없는 방으로 가는 출구 표', { regions: [region()] }, /출구 표.*1번 방.*북.*2번 방/],
   ])('%s: 까닭을 담은 오류로 실패한다', (_label, content, reason) => {
     expect(() => loadFixture(content)).toThrow(reason)

@@ -572,7 +572,10 @@ export class WsClient {
       this.pushError({ kind: 'receive-validation', message: result.error.message })
       return
     }
+    const { mapState } = this.snapshot
     this.recordEvent(result.data)
+    // 앞의 청의 늦은 답은 버렸으므로 오류도 지우지 않는다.
+    if (result.data.type === 'map:result' && this.snapshot.mapState === mapState) return
     if (isSessionReply(result.data)) this.setAwaitingReply(false)
     this.dispatch(result.data)
   }
@@ -744,6 +747,7 @@ export class WsClient {
       roomId: room?.roomId ?? null,
     })
     if (event.type === 'map:result') {
+      if (mapState === this.snapshot.mapState) return
       this.snapshot = { ...this.snapshot, mapState }
       return this.notify()
     }

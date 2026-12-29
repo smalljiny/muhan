@@ -94,7 +94,14 @@ function useDrag(viewRef: RefObject<HTMLElement | null>, move: Move) {
   const startDragging = (view: Element) => {
     dragging.current = true
     // 그림 밖으로 나가도 따라가고, 뗀 뒤의 click이 방이 아니라 그림으로 가게 한다.
-    for (const id of pressed.current.keys()) view.setPointerCapture(id)
+    for (const id of pressed.current.keys()) {
+      try {
+        view.setPointerCapture(id)
+      } catch {
+        // 이미 없는 포인터다. 뗀 것을 놓쳤으므로 잊는다.
+        pressed.current.delete(id)
+      }
+    }
   }
   const release = ({ pointerId }: PointerEvent) => {
     pressed.current.delete(pointerId)

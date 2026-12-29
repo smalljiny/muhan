@@ -72,6 +72,21 @@ describe('WsClient 지역 지도의 답', () => {
     expect(snapshot().session.lastError).toBeNull()
   })
 
+  it('앞의 청의 늦은 답은 버리고, 오류를 지우지도 화면에 알리지도 않는다', () => {
+    const { client, receive, snapshot } = openClient()
+    client.viewMap(MARKET_REGION.id)
+    receive(RATE_LIMITED)
+    client.viewMap(STREET_REGION.id)
+    const before = snapshot()
+    expect(before.session.lastError).not.toBeNull()
+
+    receive(mapEvent())
+    expect(snapshot()).toBe(before)
+
+    receive(streetMapEvent())
+    expect(snapshot().session.lastError).toBeNull()
+  })
+
   it('끊겨도 같은 캐릭터로 이어지면 남고, 다른 캐릭터로 이어지면 null이다', () => {
     const { client, receive, mapState } = openClient()
     receive(mapEvent())

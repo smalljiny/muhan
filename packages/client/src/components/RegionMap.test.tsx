@@ -56,7 +56,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
-  capture.mockClear()
+  capture.mockReset()
 })
 
 function renderMap(map = mapEvent()) {
@@ -354,6 +354,22 @@ describe('RegionMap 끌기', () => {
     fireEvent.pointerDown(room(SQUARE), at(340, 300, 2))
     fireEvent.pointerMove(room(SQUARE), at(342, 300, 2))
     expect(view().scale).toBeGreaterThan(before.scale)
+  })
+
+  it('뗀 것을 놓친 손가락은 그림이 잡지 못하면 잊고, 남은 손가락으로 끈다', () => {
+    const { picture, view } = renderMap()
+    const before = view()
+    fireEvent.pointerDown(picture, at(100, 300, 1))
+    capture.mockImplementation((id) => {
+      if (id === 1) throw new DOMException('없는 포인터', 'NotFoundError')
+    })
+
+    fireEvent.pointerDown(picture, at(300, 300, 2))
+    expect(capture).toHaveBeenLastCalledWith(2)
+    fireEvent.pointerMove(picture, at(340, 300, 2))
+
+    expect(view().scale).toBe(before.scale)
+    expect(view().x).toBeGreaterThan(before.x)
   })
 
   it('손가락이 셋이면 움직이지 않는다', () => {

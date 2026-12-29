@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { Character } from 'shared'
+import { ROOM_ID_MAX, type Character } from 'shared'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { F_SET, PBLIND } from '../world/hexFlags.js'
 import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
@@ -91,6 +91,15 @@ describe('createExplorationRecorder', () => {
     const { record, document, markCharacterDirty } = setup({}, { resolveActorFlags: () => flags })
 
     record(room, ID)
+
+    expect(document).not.toHaveProperty('exploredRooms')
+    expect(markCharacterDirty).not.toHaveBeenCalled()
+  })
+
+  it('적을 수 없는 번호의 방이면 문서도 저장 표시도 그대로다', () => {
+    const { record, document, markCharacterDirty } = setup()
+
+    record(makeRoom({ roomId: ROOM_ID_MAX + 1 }), ID)
 
     expect(document).not.toHaveProperty('exploredRooms')
     expect(markCharacterDirty).not.toHaveBeenCalled()

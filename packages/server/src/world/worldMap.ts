@@ -68,7 +68,7 @@ function parseRegions(raw: unknown): readonly WorldMapRegion[] {
   return result.data.regions
 }
 
-/** 출구 표가 자기 지역의 방에서 나와 배치에 있는 방으로 가는지 본다. */
+/** 출구 표가 자기 지역의 방에서 나와 다른 지역의 방으로 가는지 본다. */
 function assertMarkersResolve({ regions, placeByRoomId }: WorldMap): void {
   for (const region of regions.values()) {
     for (const { room, exit, to } of region.exitMarkers) {
@@ -76,7 +76,11 @@ function assertMarkersResolve({ regions, placeByRoomId }: WorldMap): void {
       if (placeByRoomId.get(room)?.regionId !== region.id) {
         throw new Error(`${label}가 지역 ${region.id}의 방을 가리키지 않습니다`)
       }
-      if (!placeByRoomId.has(to)) throw new Error(`${label}가 없는 방으로 갑니다: ${to}번 방`)
+      const target = placeByRoomId.get(to)
+      if (target === undefined) throw new Error(`${label}가 없는 방으로 갑니다: ${to}번 방`)
+      if (target.regionId === region.id) {
+        throw new Error(`${label}가 같은 지역의 방으로 갑니다: ${to}번 방`)
+      }
     }
   }
 }
