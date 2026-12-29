@@ -44,7 +44,7 @@ describe('roomSentences', () => {
     expect(textOf(room)).toBe(`${name}. 동: ${name} 지역. 서: ${name}.`)
   })
 
-  // 모두 map.json에 있는 이름이다.
+  // 모두 지역 배치에 있는 이름이다.
   it.each([
     ['이름 없는 지역', '이름 없는 지역.'],
     ['이름 없는 지역 (2)', '이름 없는 지역 (2).'],

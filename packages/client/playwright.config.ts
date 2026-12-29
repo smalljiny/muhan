@@ -16,7 +16,7 @@ import { FIRST_TIME_TIPS_SEEN } from './src/components/firstTimeTipsStorage'
 //   2. pnpm --filter client e2e              # 호스트 Vite 실행 + Playwright 실행
 //   3. docker compose down                   # 정리
 //
-// attack.spec.ts는 compose 스택(mongo 익명 볼륨 포함)을 매 시도 재생성한다(e2e/stackReset.ts) — 호스트에 docker CLI가
+// resetStack(e2e/stackReset.ts)을 쓰는 스펙은 compose 스택(mongo 익명 볼륨 포함)을 매 시도 재생성한다 — 호스트에 docker CLI가
 // 필요하고, 실행하면 dev 스택의 DB가 초기화된다. 1단계로 스택이 이미 떠 있어도 스펙이 다시 만든다.
 //
 // CI에서는 .github/workflows/ci.yml의 e2e job이 같은 절차(스택 기동 → /health 대기 → e2e)를 실행한다.
@@ -58,7 +58,7 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
   ],
-  // 호스트 Vite만 실행한다. compose(server+mongo)는 caller가 외부에서 미리 부팅하고, attack.spec.ts가 시도마다 재생성한다.
+  // 호스트 Vite만 실행한다. compose(server+mongo)는 caller가 외부에서 미리 부팅하고, resetStack을 쓰는 스펙이 시도마다 재생성한다.
   // reuseExistingServer: 로컬에서 이미 떠 있는 Vite를 재사용, CI에서는 항상 새로 띄운다.
   webServer: {
     command: 'pnpm --filter client dev',

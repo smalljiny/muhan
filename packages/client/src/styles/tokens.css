@@ -13,7 +13,7 @@
   --color-rule: #232a35; /* 표 안의 줄, 막대의 빈 칸 */
   --color-divider: #2a323e; /* 구역을 나누는 선, 목록 항목과 못 쓰는 버튼의 테두리 */
   --color-border: #3a4554; /* 버튼과 입력칸 테두리 */
-  --color-border-strong: #56637a; /* 캐릭터 선택과 만들기의 입력칸과 점선 테두리 */
+  --color-border-strong: #56637a; /* 캐릭터 선택과 만들기의 입력칸과 점선 테두리, 지도의 가는 선 */
 
   /* 글자 */
   --color-text-heading: #f4f6fa; /* 제목, 입력한 글, 이름 */
@@ -36,7 +36,7 @@
   --color-button-disabled-text: #7c8798;
 
   /* 출구 */
-  --color-exit-border: #3f55b5; /* 갈 수 있는 출구 */
+  --color-exit-border: #5a72d6; /* 갈 수 있는 출구와 지도의 방, 그 사이의 선 */
   --color-exit-band-text: #c3cef5; /* 지금 있는 방의 띠에 적는 출구 */
 
   /* 체력. 비율은 healthTierOf의 기준이다. 로그의 체력 막대 줄은 서버가 준 단계를 쓰고 경계가 다르다. */
