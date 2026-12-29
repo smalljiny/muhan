@@ -76,6 +76,7 @@ describe('projectRoomView — 비필터 방 전량 변환', () => {
       name: '작은 방',
       longDesc: '먼지 쌓인 작은 방이다.',
       exits: ['동', '북'],
+      exitPlaces: [null, null],
       occupants: [
         { characterId: 'c1', name: '이름:c1' },
         { characterId: 'c2', name: '이름:c2' },
@@ -490,6 +491,7 @@ describe('createRoomViewProjector — 시야 게이트', () => {
     name: '',
     longDesc: '',
     exits: [],
+    exitPlaces: [],
     occupants: [],
     items: [],
     creatures: [],

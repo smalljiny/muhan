@@ -1,7 +1,8 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
+import { IDLE_MAP_BUTTON } from '../test/mapFixtures.testutil'
 import { makeRoom } from '../test/roomFixtures.testutil'
 import { applyPresence, type PresenceEvent } from '../transport/presence'
 import { RoomPanel } from './RoomPanel'
@@ -18,6 +19,7 @@ describe('RoomPanel', () => {
         onMove={vi.fn()}
         onAttack={vi.fn()}
         onGetItem={vi.fn()}
+        mapButton={IDLE_MAP_BUTTON}
       />,
     )
 
@@ -27,8 +29,8 @@ describe('RoomPanel', () => {
       '사람',
       '사물',
     ])
-    expect(screen.getByRole('button', { name: '북' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '동' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^북,/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^동,/ })).toBeInTheDocument()
     expect(within(screen.getByLabelText('사람')).getByText('타이')).toBeInTheDocument()
     expect(within(screen.getByLabelText('사물')).getByText('단검')).toBeInTheDocument()
 
@@ -50,6 +52,7 @@ describe('RoomPanel', () => {
         onMove={vi.fn()}
         onAttack={vi.fn()}
         onGetItem={vi.fn()}
+        mapButton={IDLE_MAP_BUTTON}
       />,
     )
   }
@@ -64,7 +67,8 @@ describe('RoomPanel', () => {
     expect(screen.queryByLabelText('사람')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('사물')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('몬스터')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    // 지도는 방을 볼 수 없어도 연다.
+    expect(screen.getAllByRole('button').map((it) => it.textContent)).toEqual(['지도'])
   }
 
   it('renders only the blind and dark lines for an obscured blind room', () => {
@@ -83,12 +87,12 @@ describe('RoomPanel', () => {
     expectRoomContentHidden()
   })
 
-  // 방 이름은 머리글(Header)이, 설명은 로그의 방 띠(RoomBand)가 빈 값의 대체 문구까지 맡는다.
+  // 설명은 로그의 방 띠(RoomBand)가 빈 값의 대체 문구까지 맡는다.
   it.each([
-    ['이름과 설명이 있어도', {}],
-    ['이름이 비어도', { name: '' }],
-    ['설명이 비어도', { longDesc: '' }],
-  ])('%s 방 이름과 설명을 그리지 않는다', (_name, overrides) => {
+    ['이름과 설명이 있어도', {}, '무한의 광장'],
+    ['이름이 비어도', { name: '' }, '이름 없는 곳'],
+    ['설명이 비어도', { longDesc: '' }, '무한의 광장'],
+  ])('%s 방 이름은 인접 지도에만 있고 설명은 그리지 않는다', (_name, overrides, shown) => {
     render(
       <RoomPanel
         room={makeRoom(overrides)}
@@ -96,16 +100,12 @@ describe('RoomPanel', () => {
         onMove={vi.fn()}
         onAttack={vi.fn()}
         onGetItem={vi.fn()}
+        mapButton={IDLE_MAP_BUTTON}
       />,
     )
 
-    expect(screen.getByRole('list', { name: '출구' })).toBeInTheDocument()
-    for (const text of [
-      '무한의 광장',
-      '이름 없는 곳',
-      '넓은 광장이 펼쳐져 있다.',
-      '설명이 없다.',
-    ]) {
+    expect(screen.getByRole('list', { name: '출구' })).toContainElement(screen.getByText(shown))
+    for (const text of ['넓은 광장이 펼쳐져 있다.', '설명이 없다.']) {
       expect(screen.queryByText(text)).not.toBeInTheDocument()
     }
   })
@@ -128,6 +128,7 @@ describe('RoomPanel', () => {
           onMove={vi.fn()}
           onAttack={vi.fn()}
           onGetItem={vi.fn()}
+          mapButton={IDLE_MAP_BUTTON}
         />,
       )
       const names = within(screen.getByLabelText('사람'))
@@ -146,6 +147,7 @@ describe('RoomPanel', () => {
         onMove={vi.fn()}
         onAttack={vi.fn()}
         onGetItem={vi.fn()}
+        mapButton={IDLE_MAP_BUTTON}
       />,
     )
 
@@ -161,6 +163,7 @@ describe('RoomPanel', () => {
         onMove={vi.fn()}
         onAttack={vi.fn()}
         onGetItem={vi.fn()}
+        mapButton={IDLE_MAP_BUTTON}
       />,
     )
 
@@ -173,15 +176,16 @@ describe('RoomPanel', () => {
     const onMove = vi.fn()
     render(
       <RoomPanel
-        room={makeRoom()}
+        room={makeRoom({ exitPlaces: ['분수대', '성문'] })}
         selfCharacterId={null}
         onMove={onMove}
         onAttack={vi.fn()}
         onGetItem={vi.fn()}
+        mapButton={IDLE_MAP_BUTTON}
       />,
     )
 
-    await user.click(screen.getByRole('button', { name: '동' }))
+    await user.click(screen.getByRole('button', { name: '동, 성문' }))
 
     expect(onMove).toHaveBeenCalledTimes(1)
     expect(onMove).toHaveBeenCalledWith('동')
@@ -197,12 +201,13 @@ describe('RoomPanel', () => {
         onMove={onMove}
         onAttack={vi.fn()}
         onGetItem={vi.fn()}
+        mapButton={IDLE_MAP_BUTTON}
         disabled
       />,
     )
 
-    const north = screen.getByRole('button', { name: '북' })
-    const east = screen.getByRole('button', { name: '동' })
+    const north = screen.getByRole('button', { name: /^북,/ })
+    const east = screen.getByRole('button', { name: /^동,/ })
     expect(north).toBeDisabled()
     expect(east).toBeDisabled()
 
@@ -220,14 +225,15 @@ describe('RoomPanel', () => {
         onMove={vi.fn()}
         onAttack={vi.fn()}
         onGetItem={vi.fn()}
+        mapButton={IDLE_MAP_BUTTON}
       />,
     )
 
-    expect(screen.getByRole('button', { name: '북' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: '동' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /^북,/ })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /^동,/ })).toBeEnabled()
   })
 
-  it('labels exit buttons with the exit name only — no lock or door state (OQ3)', () => {
+  it('labels exit buttons with the direction and the place only — no lock or door state (OQ3)', () => {
     render(
       <RoomPanel
         room={makeRoom()}
@@ -235,13 +241,14 @@ describe('RoomPanel', () => {
         onMove={vi.fn()}
         onAttack={vi.fn()}
         onGetItem={vi.fn()}
+        mapButton={IDLE_MAP_BUTTON}
       />,
     )
 
     const labels = within(screen.getByLabelText('출구'))
       .getAllByRole('button')
-      .map((button) => button.textContent)
-    expect(labels).toEqual(['북', '동'])
+      .map((button) => button.getAttribute('aria-label'))
+    expect(labels).toEqual(['북, 안 가 본 곳', '동, 안 가 본 곳'])
   })
 
   it('renders a no-exit notice instead of the exit section when exits are empty', () => {
@@ -252,15 +259,16 @@ describe('RoomPanel', () => {
         onMove={vi.fn()}
         onAttack={vi.fn()}
         onGetItem={vi.fn()}
+        mapButton={IDLE_MAP_BUTTON}
       />,
     )
 
     expect(screen.getByText('나갈 곳이 없다.')).toBeInTheDocument()
     expect(screen.queryByLabelText('출구')).not.toBeInTheDocument()
-    // 사물·몬스터 행의 조작 버튼(주워·공격)은 출구와 무관하게 남는다 — 출구 버튼이 하나도 없음을
-    // 패널 전체 버튼 중 행 조작 버튼만 남는다는 것으로 확인한다.
+    // `지도`와 사물·몬스터 행의 조작 버튼(주워·공격)은 출구와 무관하게 남는다 — 출구 버튼이 하나도 없음을
+    // 패널 전체 버튼 중 그것만 남는다는 것으로 확인한다.
     const labels = screen.queryAllByRole('button').map((button) => button.textContent)
-    expect(labels).toEqual(['공격', '주워'])
+    expect(labels).toEqual(['지도', '공격', '주워'])
   })
 
   it('renders a hostile occupant name as text without creating an element from it', () => {
@@ -273,6 +281,7 @@ describe('RoomPanel', () => {
         onMove={vi.fn()}
         onAttack={vi.fn()}
         onGetItem={vi.fn()}
+        mapButton={IDLE_MAP_BUTTON}
       />,
     )
 
@@ -305,6 +314,7 @@ describe('RoomPanel', () => {
           onMove={onMove}
           onAttack={onAttack}
           onGetItem={onGetItem}
+          mapButton={IDLE_MAP_BUTTON}
           disabled={disabled}
         />,
       )
@@ -430,11 +440,72 @@ describe('RoomPanel', () => {
           onMove={vi.fn()}
           onAttack={vi.fn()}
           onGetItem={vi.fn()}
+          mapButton={IDLE_MAP_BUTTON}
         />,
       )
 
       expect(screen.queryByText('개발전사')).not.toBeInTheDocument()
       expect(screen.queryByLabelText('사람')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('지도 버튼', () => {
+    const mapButton = () => screen.getByRole('button', { name: '지도' })
+    const panel = (room = makeRoom(), onOpenMap = vi.fn(), disabled = false) => (
+      <RoomPanel
+        room={room}
+        selfCharacterId={null}
+        onMove={vi.fn()}
+        onAttack={vi.fn()}
+        onGetItem={vi.fn()}
+        mapButton={{ ...IDLE_MAP_BUTTON, onOpen: onOpenMap }}
+        disabled={disabled}
+      />
+    )
+
+    it.each([
+      ['보통 방', makeRoom()],
+      ['어두운 방', makeRoom({ obscured: 'dark' })],
+      ['눈이 먼 방', makeRoom({ obscured: 'blind' })],
+      ['출구가 없는 방', makeRoom({ exits: [] })],
+    ])('%s에 있고, 누르면 누른 버튼을 넘긴다', async (_name, room) => {
+      const onOpenMap = vi.fn()
+      render(panel(room, onOpenMap))
+
+      await userEvent.click(mapButton())
+
+      expect(onOpenMap).toHaveBeenCalledTimes(1)
+    })
+
+    it('방이 바뀌거나 가려져도 같은 버튼이라 초점이 남는다', () => {
+      const { rerender } = render(panel())
+      const button = mapButton()
+      button.focus()
+
+      for (const room of [
+        makeRoom({ obscured: 'dark' }),
+        makeRoom({ roomId: 2, exits: [] }),
+        makeRoom({ roomId: 3 }),
+      ]) {
+        rerender(panel(room))
+        expect(mapButton()).toBe(button)
+        expect(button).toHaveFocus()
+      }
+    })
+
+    it('연결이 준비되지 않았으면 누를 수 없다', () => {
+      render(panel(makeRoom(), vi.fn(), true))
+      expect(mapButton()).toBeDisabled()
+    })
+
+    it('이어서 누르거나 Enter를 누르고 있어도 한 번만 연다', () => {
+      const onOpenMap = vi.fn()
+      render(panel(makeRoom(), onOpenMap))
+
+      fireEvent.click(mapButton(), { detail: 1 })
+      fireEvent.click(mapButton(), { detail: 2 })
+      expect(onOpenMap).toHaveBeenCalledTimes(1)
+      expect(fireEvent.keyDown(mapButton(), { key: 'Enter', repeat: true })).toBe(false)
     })
   })
 })

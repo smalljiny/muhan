@@ -9,6 +9,7 @@ import type { CastTarget } from '../transport/wsClient.js'
 import { commandCorrections } from './commandCorrections.js'
 import { callableExitText, setWimpyCommandText, type ProductCall } from './commandText.js'
 import { interpretCommandLine } from './interpretCommandLine.js'
+import { MAP_COMMAND_TEXT } from './mapCommand.js'
 import { ORACLE_VERB_TABLE } from './oracleVerbTable.js'
 import {
   spellTargets,
@@ -262,5 +263,7 @@ export function suggestionsFor({ text, ...sources }: SuggestionInput): Suggestio
   const names = forNames(targets, visibleRoom(sources.room)?.exits ?? [], typed)
   if (names !== null) return names
   // 한 단어의 동사는 그대로 보내면 되는 명령이다. 여러 단어면 동사로 끝나는 문장일 수 있다.
-  return ORACLE_VERB_TABLE.some(({ verb }) => verb === typed) ? NOTHING : forSpeech(typed)
+  const isCommand =
+    typed === MAP_COMMAND_TEXT || ORACLE_VERB_TABLE.some(({ verb }) => verb === typed)
+  return isCommand ? NOTHING : forSpeech(typed)
 }

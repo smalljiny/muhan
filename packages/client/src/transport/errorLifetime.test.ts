@@ -5,6 +5,7 @@ import {
   type ErrorCode,
   type ServerEvent,
 } from 'shared/protocol'
+import { mapEvent } from '../test/mapFixtures.testutil.js'
 import {
   CLEARS_TRANSIENT_ERROR,
   ERROR_LIFETIME,
@@ -116,6 +117,7 @@ const CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'marriage:result',
   'house:inviteList',
   'house:inviteChanged',
+  'map:result',
   'quest:completed',
   'board:listing',
   'board:composing',
@@ -246,6 +248,7 @@ describe('clearsTransientErrorOn', () => {
     name: '',
     longDesc: '',
     exits: [],
+    exitPlaces: [],
     occupants: [],
     items: [],
     creatures: [],
@@ -257,6 +260,13 @@ describe('clearsTransientErrorOn', () => {
 
   it('refresh 표지가 붙은 world:room(틱 경로 갱신)은 일시 오류를 해제하지 않는다', () => {
     expect(clearsTransientErrorOn({ ...ROOM, refresh: true })).toBe(false)
+  })
+
+  it('지역 지도는 사람이 청한 답이면 해제하고, 저절로 다시 청한 답이면 해제하지 않는다', () => {
+    const answer = mapEvent()
+    expect(clearsTransientErrorOn(answer)).toBe(true)
+    expect(clearsTransientErrorOn(answer, true)).toBe(false)
+    expect(clearsTransientErrorOn(ROOM, true)).toBe(true)
   })
 
   it('world:room 밖의 이벤트는 타입 분류표를 따른다', () => {

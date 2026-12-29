@@ -14,14 +14,17 @@ import styles from './GameScreen.module.css'
 import type { PickedProduct } from './logTable'
 import { InputArea, type CommandLineProps, type FillRequest } from './InputArea'
 import { PanelButtons } from './PanelButtons'
+import { RegionMap } from './RegionMap'
 import { RoomPanel, type RoomPanelProps } from './RoomPanel'
 import { SelfPanel } from './SelfPanel'
 import { SidePanel } from './SidePanel'
 import type { ChannelFilterState } from './useChannelFilter'
 import type { FirstStepsState } from './useFirstSteps'
+import { useMovedButtonFocus } from './useMovedButtonFocus'
 import { useNarrowViewport } from './useNarrowViewport'
 import type { OptionsButtonProps } from './useOptionsButton'
 import { usePanelSheet, type PanelSheet } from './usePanelSheet'
+import type { RegionMapView } from './useRegionMap'
 import type { TellSoundState } from './useTellSound'
 import type { TextSizeState } from './useTextSize'
 import { VitalsSummary } from './VitalsSummary'
@@ -34,6 +37,7 @@ export interface GameScreenProps {
   firstSteps?: FirstStepsState
   textSize: TextSizeState
   tellSound: TellSoundState
+  regionMap: RegionMapView
   logRef?: Ref<GameLogHandle>
   /** 좁은 화면에서만 준다. */
   optionsButton?: OptionsButtonProps | null
@@ -60,6 +64,7 @@ export function GameScreen({
   firstSteps,
   textSize,
   tellSound,
+  regionMap,
   logRef,
   optionsButton = null,
   logoutButton = null,
@@ -87,12 +92,26 @@ export function GameScreen({
   )
   // 글쓰기 칸이 열린 동안에는 칸, 로그, `도망`만 쓴다. 한 줄로 받는 대화는 막지 않는다.
   const boxOpen = commandLine.compose != null
+  const { shown: shownMap } = regionMap
+  const mapOpen = shownMap !== null
+  // 화면 전체로 연 지도는 뒤의 것을 모두 막는다.
+  const covered = regionMap.fullScreen
+  // 닫힌 소켓과 hello 전 새 소켓 구간의 송신을 막는다.
+  const disabled = snapshot.status !== 'ready'
+  // usePanelSheet도 사라진 초점을 옮기므로 그보다 먼저 부른다.
+  const mapButtonFocus = useMovedButtonFocus({ ref: regionMap.buttonRef, narrow, disabled })
   const { openPanel, dismiss, sheet, openerProps, counterpartProps } = usePanelSheet(
     narrow,
     boxOpen,
+    covered,
   )
-  // 닫힌 소켓과 hello 전 새 소켓 구간의 송신을 막는다.
-  const disabled = snapshot.status !== 'ready'
+  // 방 패널이 보이면 `지도`와 출구는 그 안의 것을 쓴다. 출구 줄은 좁은 화면에만 있다.
+  const roomPanelShown = !narrow || openPanel === 'room'
+  const mapButton = (shown: boolean) => ({
+    ...mapButtonFocus,
+    ref: shown ? regionMap.buttonRef : undefined,
+    onOpen: () => regionMap.open(actions.viewMap, 'button'),
+  })
   const roomProps = { room, onMove: actions.move, disabled }
   return (
     <div className={styles.columns}>
@@ -106,26 +125,45 @@ export function GameScreen({
         disabled={disabled}
       />
       <main className={styles.center}>
-        {session.phase === 'resumed' && <p className={styles.resumed}>재접속됨</p>}
-        {narrow && <VitalsSummary stats={stats} />}
-        <GameLog
-          ref={logRef}
-          events={events}
-          olderChat={olderChat}
-          commands={commands}
-          hidden={channelFilter.hidden}
-          selfCharacterId={selfCharacterId}
-          gold={stats?.gold ?? null}
-          onRun={commandLine.onSubmit}
-          picked={picked}
-          onPick={pickProduct}
-          options={options}
-          onFill={fillFromTable}
-          disabled={disabled}
-          composing={commandLine.composing}
-          firstSteps={firstSteps}
-          onUnseenTell={tellSound.notify}
-        />
+        {session.phase === 'resumed' && (
+          <p className={styles.resumed} inert={covered}>
+            재접속됨
+          </p>
+        )}
+        {narrow && <VitalsSummary stats={stats} inert={covered} />}
+        <div className={styles.log}>
+          <GameLog
+            ref={logRef}
+            events={events}
+            olderChat={olderChat}
+            commands={commands}
+            hidden={channelFilter.hidden}
+            selfCharacterId={selfCharacterId}
+            gold={stats?.gold ?? null}
+            onRun={commandLine.onSubmit}
+            picked={picked}
+            onPick={pickProduct}
+            options={options}
+            onFill={fillFromTable}
+            disabled={disabled}
+            composing={commandLine.composing}
+            firstSteps={firstSteps}
+            onUnseenTell={tellSound.notify}
+            tabbable={!mapOpen}
+            inert={covered}
+          />
+          {shownMap !== null && (
+            <RegionMap
+              {...shownMap}
+              fullScreen={covered}
+              frameRef={regionMap.frameRef}
+              onClose={regionMap.close}
+              onViewRegion={regionMap.viewRegion}
+              onPickRegion={regionMap.pickRegion}
+              onToggleList={regionMap.toggleList}
+            />
+          )}
+        </div>
         <InputArea
           room={room}
           inventory={inventory}
@@ -141,6 +179,7 @@ export function GameScreen({
           onUnpick={() => setPicked(null)}
           fillRequest={fillRequest}
           disabled={disabled}
+          inert={covered}
           // 연 패널이 이 영역을 덮으므로, 초점이 들어오면 패널을 닫아 가려진 채로 두지 않는다.
           onFocus={dismiss}
           narrow={narrow}
@@ -149,7 +188,8 @@ export function GameScreen({
               <ExitRow
                 {...roomProps}
                 {...counterpartProps('room')}
-                covered={openPanel === 'room'}
+                mapButton={mapButton(!roomPanelShown)}
+                covered={roomPanelShown}
                 inert={boxOpen}
               />
             )
@@ -173,6 +213,7 @@ export function GameScreen({
         selfCharacterId={selfCharacterId}
         onAttack={actions.attack}
         onGetItem={actions.getItem}
+        mapButton={mapButton(roomPanelShown)}
       />
     </div>
   )

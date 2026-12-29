@@ -107,6 +107,7 @@ describe('assemblePeekStealDeps', () => {
         'markObjectDirty',
         'newObjectId',
         'resolveSightTraits',
+        'resolveKnownRoom',
         'currentHour',
         'peekCooldowns',
         'stealCooldowns',

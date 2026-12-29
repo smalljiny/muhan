@@ -9,6 +9,7 @@ export {
   CHARACTER_NAME_MAX,
   ALIGNMENT_MIN,
   ALIGNMENT_MAX,
+  ROOM_ID_MAX,
   type Character,
 } from './character.js'
 export {

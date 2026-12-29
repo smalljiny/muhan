@@ -141,6 +141,7 @@ const ROOM_VIEW = {
   name: '광장',
   longDesc: '넓은 광장이다.',
   exits: ['북', '남'],
+  exitPlaces: ['분수대', null],
   occupants: [{ characterId: 'c1', name: '홍길동' }],
   items: [{ instanceId: 'i1', name: '장검' }],
   creatures: [{ instanceId: 'm1', name: '노동자', level: 3 }],
@@ -187,6 +188,7 @@ const LOOK_VALID: ReadonlyArray<Record<string, unknown>> = [
       name: '',
       longDesc: '',
       exits: [],
+      exitPlaces: [],
       occupants: [],
       items: [],
       creatures: [],
@@ -264,6 +266,13 @@ const LOOK_INVALID: ReadonlyArray<readonly [string, Record<string, unknown>]> = 
     'room view obscured 숫자',
     { type: 'info:result', action: 'look', kind: 'room', view: { ...ROOM_VIEW, obscured: 1 } },
   ],
+  ...[['분수대'], ['분수대', null, null], [], undefined].map(
+    (exitPlaces) =>
+      [
+        `room view exitPlaces ${JSON.stringify(exitPlaces)}`,
+        { type: 'info:result', action: 'look', kind: 'room', view: { ...ROOM_VIEW, exitPlaces } },
+      ] as const,
+  ),
   [
     'room에 item 필드',
     { type: 'info:result', action: 'look', kind: 'room', view: ROOM_VIEW, name: '광장' },

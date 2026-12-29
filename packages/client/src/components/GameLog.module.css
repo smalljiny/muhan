@@ -245,11 +245,6 @@
 }
 
 @media (max-width: 1080px) {
-  /* 아래 입력 영역이 길어져도 탭과 로그 몇 줄은 남는다. */
-  .root {
-    min-height: 110px;
-  }
-
   .tab {
     min-height: var(--size-button-height-mobile);
   }

@@ -72,3 +72,18 @@ describe('characterPatchSchema lastSeenTick', () => {
     expect(characterPatchSchema.safeParse({ lastSeenTick }).success).toBe(false)
   })
 })
+
+describe('characterPatchSchema exploredRooms', () => {
+  it('exploredRooms 하나만 담은 부분 패치를 통과시킨다', () => {
+    const patch = { exploredRooms: 'AQ==' }
+    expect(characterPatchSchema.safeParse(patch)).toMatchObject({ success: true, data: patch })
+  })
+
+  it.each([
+    ['base64가 아닌 글자', '가나다라'],
+    ['최대 길이를 넘는 글', 'A'.repeat(1508)],
+    ['숫자', 1],
+  ])('거부한다: %s', (_label, exploredRooms) => {
+    expect(characterPatchSchema.safeParse({ exploredRooms }).success).toBe(false)
+  })
+})

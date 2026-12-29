@@ -2,7 +2,7 @@
 // (클라이언트 모듈 사이에 순환을 만들지 않기 위함, combatLogFilter.ts 관례).
 // 모든 전이는 새 배열을 돌려주고 입력 배열을 변형하지 않는다. 기존 원소 참조는 그대로 옮긴다.
 
-import type { InventoryItemView } from 'shared/protocol'
+import type { InventoryItemView, ServerEvent } from 'shared/protocol'
 
 /**
  * 본인 소지품 상태 — `inventory:snapshot.items[]`와 같은 좌표계·순서의 읽기 전용 배열이다.
@@ -41,4 +41,38 @@ export function replaceById(inventory: InventoryState, item: InventoryItemView):
   const at = inventory.findIndex((current) => current.id === item.id)
   if (at === -1 || inventory[at] === item) return inventory
   return [...inventory.slice(0, at), item, ...inventory.slice(at + 1)]
+}
+
+type InventoryEvent = Extract<
+  ServerEvent,
+  {
+    type:
+      | 'inventory:snapshot'
+      | 'inventory:added'
+      | 'inventory:removed'
+      | 'inventory:updated'
+      | 'progress:studied'
+  }
+>
+
+/**
+ * 이벤트를 받은 뒤의 소지품. 스냅샷은 통째로 바꾸고 나머지는 델타다. 기준이 없으면(null) 델타를 무시한다 — 곧 올 진입
+ * 스냅샷이 기준을 세운다. 바뀐 것이 없으면 **같은 참조**를 돌려준다.
+ */
+export function nextInventory(
+  inventory: InventoryState | null,
+  event: InventoryEvent,
+): InventoryState | null {
+  if (event.type === 'inventory:snapshot') return event.items
+  if (inventory === null) return null
+  switch (event.type) {
+    case 'inventory:added':
+      return insertAt(inventory, event.item, event.index)
+    case 'progress:studied':
+      return removeById(inventory, event.consumedObjectId)
+    case 'inventory:removed':
+      return event.ids.reduce(removeById, inventory)
+    case 'inventory:updated':
+      return event.items.reduce(replaceById, inventory)
+  }
 }

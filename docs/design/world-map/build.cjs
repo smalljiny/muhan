@@ -8,10 +8,9 @@ const roomsFile=path.resolve(arg('rooms')??path.join(ROOT,'data/world/rooms.json
 const raw=JSON.parse(fs.readFileSync(roomsFile,'utf8'));
 if(!Array.isArray(raw)||!raw.length)throw new Error('방 배열이 아니거나 비어 있다: '+roomsFile);
 const M=new Map(raw.map(r=>[r.id,r]));
-const D={'동':[1,0],'서':[-1,0],'남':[0,1],'북':[0,-1],'북동':[1,-1],'북서':[-1,-1],'남동':[1,1],'남서':[-1,1]};
+const {DIRECTIONS:D,isHiddenExit:hidden,partitionWorld}=require('../../../packages/port/worldRegions.js');
 const START=M.has(1)?1:raw[0].id,FIRST=M.has(1001)?1001:START,MAXS=4;
 const key=(x,y)=>x+','+y;
-const hidden=e=>(e.flags[0]&3)!==0||(e.flags[2]&8)!==0;
 // 양방향 이웃. 들어오는 출구도 써야 일방통행 뒤의 방을 놓을 수 있다.
 const flat=new Map(),link=new Map();for(const id of M.keys()){flat.set(id,[]);link.set(id,[])}
 const recip=(a,b,v)=>M.get(b).exits.some(e=>e.room===a&&D[e.name]&&D[e.name][0]===-v[0]&&D[e.name][1]===-v[1]);
@@ -54,15 +53,17 @@ for(let i=0;i<pieces.length;i++){if(placed.has(i))continue;const ps=[...pieces[i
   if(cx+w>maxX&&cx>minX){cx=minX;cy+=rowH+1;rowH=0}
   for(const [id,[x,y]] of pieces[i].pos)at.set(id,[cx+x-x0,cy+y-y0]);cx+=w+1;rowH=Math.max(rowH,h)}
 if(new Set([...at.values()].map(p=>key(...p))).size!==M.size)throw new Error('겹친 방이 있다');
-const G=require('./regions.cjs')(M,D,hidden);
+const G=partitionWorld(M);
+// 틀이 읽는 짧은 꼴: n 이름, c 방 수, p 다른 지역으로 가는 출구 표 [방, 도착 방, 출구 이름, x, y, 숨은 출구]
+const regions=G.regions.map(r=>({n:r.name,c:r.roomIds.length,p:r.markers.map(m=>[m.roomId,m.exit.room,m.exit.name,m.x,m.y,hidden(m.exit)?1:0])}));
 // 4) 출구마다 그림과 맞는지 적는다. 0 맞음, 1 늘어남, 2 방위와 다름, 3 방위 없는 이름, 4 위아래
 const stat=[0,0,0,0,0];
-const rooms=[...M.values()].map(r=>{const [x,y]=at.get(r.id);return{i:r.id,n:r.name,d:r.long_desc,x,y,m:mainIds.has(r.id)?1:0,z:G.where.get(r.id),u:G.pos.get(r.id)[0],v:G.pos.get(r.id)[1],a:G.attached.has(r.id)?1:0,e:r.exits.map(e=>{
+const rooms=[...M.values()].map(r=>{const [x,y]=at.get(r.id);return{i:r.id,n:r.name,d:r.long_desc,x,y,m:mainIds.has(r.id)?1:0,z:G.regionOf.get(r.id),u:G.positionOf.get(r.id)[0],v:G.positionOf.get(r.id)[1],a:G.attached.has(r.id)?1:0,e:r.exits.map(e=>{
   if(!M.has(e.room))return[e.name,e.room,-1,hidden(e)?1:0];
   const v=D[e.name];let k;if(!v)k=e.name==='위'||e.name==='밑'?4:3;else{const [a,b]=at.get(e.room),dx=a-x,dy=b-y,l=Math.max(Math.abs(dx),Math.abs(dy));k=l&&dx===v[0]*l&&dy===v[1]*l?(l===1?0:1):2}
   stat[k]++;return[e.name,e.room,k,hidden(e)?1:0]})}});
 console.log({rooms:rooms.length,reachableAnyDirection:mainIds.size,pieces:pieces.length,biggest:pieces.map(p=>p.pos.size).sort((a,b)=>b-a).slice(0,8),stat,width:maxX-minX+1,height:Math.max(...rooms.map(r=>r.y))-Math.min(...rooms.map(r=>r.y))+1});
-{const b=[0,0,0,0,0,0];for(const r of G.regions)b[r.c===1?0:r.c<=5?1:r.c<=20?2:r.c<=60?3:r.c<=120?4:5]++;let ok=0,bad=0;for(const r of M.values())for(const e of r.exits){if(!M.has(e.room)||!D[e.name]||G.where.get(e.room)!==G.where.get(r.id))continue;const [x,y]=G.pos.get(r.id),[a,c]=G.pos.get(e.room),v=D[e.name],l=Math.max(Math.abs(a-x),Math.abs(c-y));(l&&a-x===v[0]*l&&c-y===v[1]*l)?ok++:bad++}
-console.log('지역',G.regions.length,'크기 1/2-5/6-20/21-60/61-120/121+',b.join('/'),'지역 안 방위 맞음',ok,'다름',bad,'붙인 방',G.attached.size,'큰 순서',G.regions.slice(0,14).map(r=>r.n+' '+r.c).join(', '),'| 시작 방:',G.regions[G.where.get(START)],'| 처음 보이는 지도:',G.regions[G.where.get(FIRST)].n)}
+{const b=[0,0,0,0,0,0];for(const r of regions)b[r.c===1?0:r.c<=5?1:r.c<=20?2:r.c<=60?3:r.c<=120?4:5]++;let ok=0,bad=0;for(const r of M.values())for(const e of r.exits){if(!M.has(e.room)||!D[e.name]||G.regionOf.get(e.room)!==G.regionOf.get(r.id))continue;const [x,y]=G.positionOf.get(r.id),[a,c]=G.positionOf.get(e.room),v=D[e.name],l=Math.max(Math.abs(a-x),Math.abs(c-y));(l&&a-x===v[0]*l&&c-y===v[1]*l)?ok++:bad++}
+console.log('지역',regions.length,'크기 1/2-5/6-20/21-60/61-120/121+',b.join('/'),'지역 안 방위 맞음',ok,'다름',bad,'붙인 방',G.attached.size,'큰 순서',regions.slice(0,14).map(r=>r.n+' '+r.c).join(', '),'| 시작 방:',regions[G.regionOf.get(START)],'| 처음 보이는 지도:',regions[G.regionOf.get(FIRST)].n)}
 if(!process.argv.includes('--dry')){const t=fs.readFileSync(path.resolve(arg('template')??path.join(__dirname,'template.html')),'utf8');
-fs.writeFileSync(outFile,t.replace('/*DATA*/null',()=>JSON.stringify({rooms,regions:G.regions,stat,start:FIRST}).replace(/</g,'\\u003c')));}
+fs.writeFileSync(outFile,t.replace('/*DATA*/null',()=>JSON.stringify({rooms,regions,stat,start:FIRST}).replace(/</g,'\\u003c')));}

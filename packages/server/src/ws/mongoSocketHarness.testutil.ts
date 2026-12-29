@@ -116,6 +116,7 @@ type MongoSocketAppOptions = Pick<
   | 'familyStore'
   | 'houseDirectory'
   | 'houseInviteStore'
+  | 'worldMap'
 > &
   MongoSocketPlayTimeOptions & { readonly bank?: MongoSocketBankOptions }
 

@@ -1,4 +1,4 @@
-import type { CreatureInstance, ItemInstance, OwnedObject, RoomNode } from 'shared'
+import type { CreatureInstance, RoomNode } from 'shared'
 import { applyAlignmentDelta } from '../character/alignment.js'
 import { composeCharacterFlags } from '../character/flags.js'
 import { applyVitals } from '../combat/applyVitals.js'
@@ -18,12 +18,8 @@ import {
 import type { FirePlayerDeath } from '../combat/playerDeathSeam.js'
 import type { PlayerCombatState } from '../combat/playerState.js'
 import { syncProficiency } from '../combat/proficiencySync.js'
+import type { RecordExploredRoom } from '../exploration/explorationRecorder.js'
 import type { FamilyWar } from '../family/familyWar.js'
-import {
-  applyDeathDropToInventory,
-  planDeathEquipmentDrop,
-  toDeathFloorItems,
-} from '../items/deathDrop.js'
 import { applyPlayerDeath, DEFAULT_REVIVE_ROOM } from '../progression/death.js'
 import {
   applyKillQuest,
@@ -31,8 +27,6 @@ import {
   type KillQuestOutcome,
   type KillQuestResult,
 } from '../quest/killQuest.js'
-import type { MarkObjectDeleted } from '../save/markObjectDeleted.js'
-import type { MarkObjectDirty } from '../save/markObjectDirty.js'
 import { hasFlag } from '../world/door.js'
 import { RSUVIV } from '../world/moveGates.js'
 import type { TryMoveDeps } from '../world/tryMove.js'
@@ -41,8 +35,15 @@ import { onCreatureDeath, type CreatureDeathDeps } from '../world/creatureDeath.
 import type { LiveCharacter, LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import { insertFloorItem } from '../world/nameOrder.js'
+import { isolateStep, type CreatureStepSite, type PlayerStepSite } from './deathSeamSteps.js'
 import { isWarDeath } from './familyWarDeath.js'
-import { isolateCall, safeLogError, type SafeLogError } from './isolate.js'
+import { safeLogError, type SafeLogError } from './isolate.js'
+import {
+  markDeathDropObjects,
+  prepareDeathDrop,
+  type DeathDropMarks,
+  type PreparedDeathDrop,
+} from './playerDeathDrop.js'
 
 /**
  * assembleDeathSeams — `ResolveContext`의 사망 seam 두 개(`fireCreatureDeath`·`firePlayerDeath`)를
@@ -199,6 +200,8 @@ import { isolateCall, safeLogError, type SafeLogError } from './isolate.js'
  *   3. 새 전투상태를 전투 레지스트리에 등록한다.
  *   4. 라이브 레지스트리에 재등록하고 `markCharacterDirty`(격리)를 1회 부른다. 마킹이 던져도 라이브 상태는
  *      확정된 값으로 둔다 — 같은 캐릭터의 다음 마킹이 최신 스냅샷을 다시 올린다(#197 D3).
+ *   4'. 부활 방을 가 본 방으로 기록한다. 훅에서 적으면 (4)가 사망 전 문서로 만든 부활 문서를 등록하며 지우므로
+ *      등록 뒤에 부른다. 새로 적었으면 기록기가 캐릭터를 다시 마킹한다. 기록기는 던지지 않는다.
  *   5. 내린 문서마다 `markObjectDirty` → (1')이 성공했을 때만 바닥 문서마다 `markObjectDeleted`(지우는 쪽
  *      나중). 문서 단위로 격리한다. 투입이 던졌는데 툼스톤을 쓰면 아이템이 바닥에도 저장소에도 없어지므로
  *      건너뛴다 — 다음 로그인에 소지품으로 돌아오는 쪽이 잃는 쪽보다 안전하다(스펙 D5와 같은 방향).
@@ -263,13 +266,16 @@ export interface DeathSeamDeps {
   readonly playerDeathDeps: PlayerDeathDeps
   /** 지금 전쟁 — 전쟁 상대에게 죽은 사람은 숙련과 장비를 잃지 않는다. */
   readonly familyWar?: Pick<FamilyWar, 'atWar'>
+  /** 부활 방을 가 본 방으로 적는 기록기(던지지 않는다). 지역 배치가 없으면 없다. */
+  readonly recordExploredRoom?: RecordExploredRoom
 }
 
 /**
  * 플레이어 사망 seam 의존성. 점유 이동 훅은 `TryMoveDeps`에서 그대로 가져와 시그니처가 어긋나지 않게 한다
  * (프로덕션 묶음의 훅을 그대로 넘길 수 있다).
  */
-interface PlayerDeathDeps extends Pick<TryMoveDeps, 'onRoomEntered' | 'onRoomLeft'> {
+interface PlayerDeathDeps
+  extends Pick<TryMoveDeps, 'onRoomEntered' | 'onRoomLeft'>, DeathDropMarks {
   /** 방 번호 → 라이브 방 노드. 부활 방 조회에 쓴다. */
   readonly resolveRoom: (roomId: number) => RoomNode | undefined
   /**
@@ -279,10 +285,6 @@ interface PlayerDeathDeps extends Pick<TryMoveDeps, 'onRoomEntered' | 'onRoomLef
   readonly combatRegistry: Pick<CombatRegistry, 'get' | 'register'>
   /** 부활 방 번호. 미지정 시 `DEFAULT_REVIVE_ROOM`(1008). */
   readonly reviveRoom?: number
-  /** 소지품으로 내린 문서의 objects upsert 마킹 — 아이템 명령과 같은 인스턴스여야 한다(#3). */
-  readonly markObjectDirty: MarkObjectDirty
-  /** 바닥으로 간 문서의 objects 툼스톤 마킹 — 버리기와 같은 인스턴스여야 한다(#3, 스펙 D8). */
-  readonly markObjectDeleted: MarkObjectDeleted
 }
 
 /**
@@ -376,77 +378,9 @@ export function assembleDeathSeams(deps: DeathSeamDeps): DeathSeams {
   }
 }
 
-/** seam별로 격리하는 단계 이름(I5 로그의 `step`) — 파일 상단 각 절의 격리 대상 목록과 같다. */
-interface DeathSteps {
-  readonly fireCreatureDeath:
-    | 'applyKillQuest'
-    | 'register'
-    | 'syncCombatAlignment'
-    | 'syncCombatProficiency'
-    | 'markCharacterDirty'
-    | 'onCreatureDeathAwards'
-    | 'placeDrops'
-    | 'onCreatureDeath'
-  readonly firePlayerDeath:
-    | 'prepareDeathDrops'
-    | 'assembleRevivedCombat'
-    | 'placeDeathDrops'
-    | 'onRoomLeft'
-    | 'onRoomEntered'
-    | 'markCharacterDirty'
-    | 'markObjectDirty'
-    | 'markObjectDeleted'
-}
-
-/**
- * 격리 로그에 싣는 사망 지점(I5) — 어느 seam인지와 식별자. `seam`은 메시지 접두사로만 쓰고, 나머지
- * 필드가 단계 이름·예외와 함께 로그 context 한 건으로 남는다. 몬스터 사망은 `creatureInstanceId`(기여자
- * 단위 단계면 `characterId`도), 플레이어 사망은 `characterId`(objects 문서 단위 마킹이면 `objectId`도)를 싣는다.
- * `roomId`는 사망한 방이다.
- */
-type StepSite =
-  | {
-      readonly seam: 'fireCreatureDeath'
-      readonly creatureInstanceId: string
-      readonly roomId: number
-      readonly characterId?: string
-    }
-  | {
-      readonly seam: 'firePlayerDeath'
-      readonly characterId: string
-      readonly roomId: number
-      readonly objectId?: string
-      /** PvP 사망(`firePvpDeath`)이면 처치자 캐릭터 id. */
-      readonly killerId?: string
-    }
-
-type CreatureStepSite = Extract<StepSite, { readonly seam: 'fireCreatureDeath' }>
-type PlayerStepSite = Extract<StepSite, { readonly seam: 'firePlayerDeath' }>
-
 /** PvP 사망 모드 — `firePvpDeath`만 넘긴다(파일 상단 "firePvpDeath" 절). */
 interface PvpDeathMode {
   readonly killerId: string
-}
-
-/**
- * 사망 seam 확정 단계의 외부 호출 하나를 격리한다(#197 스펙 §3.2-3). 던지면 `{ err, step, ...식별자 }`
- * 로그 1건을 남기고 삼켜 다음 단계가 계속 실행되게 한다(I5). 격리 자체는 공용 `isolateCall`이 한다.
- *
- * @returns `work`가 끝까지 실행됐으면 `true`, 던져서 삼켰으면 `false`.
- */
-function isolateStep<S extends StepSite>(
-  logError: SafeLogError,
-  site: S,
-  step: DeathSteps[S['seam']],
-  work: () => void,
-): boolean {
-  const { seam, ...fields } = site
-  return isolateCall(
-    logError,
-    { step, ...fields },
-    `${seam}: 단계 실패(${step}) — 나머지 단계를 계속한다`,
-    work,
-  )
 }
 
 /** 준비 단계가 만든 적립 1건 — 분배가 지목한 기여자 id(수령자 목록의 키)와 적립 후 라이브 문서. */
@@ -607,33 +541,11 @@ function firePlayerDeathImpl(
     deps.markCharacterDirty(revived.character._id, revived.character),
   )
 
+  // 확정 (4') 가 본 방 기록 — 부활 문서를 등록한 뒤여야 남는다.
+  deps.recordExploredRoom?.(reviveRoom, characterId)
+
   // 확정 (5) objects 마킹 — 캐릭터 마킹 뒤, 내린 문서 → 바닥 문서 순서다(지우는 쪽 나중, `docs/specs/save-policy.md` 플레이어 사망 장비 처리 행).
   markDeathDropObjects(deps.playerDeathDeps, logError, site, drop, placed)
-}
-
-/**
- * 확정 (5) — 내린 문서마다 `markObjectDirty`, 이어 바닥 투입(1')이 성공했을 때만 바닥 문서마다
- * `markObjectDeleted`를 문서 단위로 격리해 부른다. 투입이 던졌는데 툼스톤을 쓰면 아이템이 바닥에도
- * 저장소에도 없어진다 — 툼스톤을 건너뛰면 다음 로그인에 소지품으로 돌아온다(스펙 D5와 같은 "잃지 않는 쪽").
- */
-function markDeathDropObjects(
-  playerDeathDeps: PlayerDeathDeps,
-  logError: SafeLogError,
-  site: PlayerStepSite,
-  drop: PreparedDeathDrop,
-  placed: boolean,
-): void {
-  for (const doc of drop.unequipped) {
-    isolateStep(logError, { ...site, objectId: doc._id }, 'markObjectDirty', () =>
-      playerDeathDeps.markObjectDirty(doc),
-    )
-  }
-  if (!placed) return
-  for (const doc of drop.dropped) {
-    isolateStep(logError, { ...site, objectId: doc._id }, 'markObjectDeleted', () =>
-      playerDeathDeps.markObjectDeleted(doc._id),
-    )
-  }
 }
 
 /** 준비 단계가 만든 부활 확정 재료 — 확정 단계는 이것만 대입·호출한다. */
@@ -643,18 +555,6 @@ interface PreparedRevival {
   readonly revived: LiveCharacter
   readonly revivedCombat: PlayerCombatState
   readonly drop: PreparedDeathDrop
-}
-
-/** 준비 단계가 만든 장비 낙하 재료(0''). 준비가 실패하면 빈 값이다(스펙 D5). */
-interface PreparedDeathDrop {
-  /** 부활 소지품 — 바닥 문서를 빼고 내린 문서를 같은 자리에서 바꾼 것. */
-  readonly inventory: readonly OwnedObject[]
-  /** 사망한 방 바닥 끝에 붙일 아이템(temp_perm 적용 끝). */
-  readonly floorItems: readonly ItemInstance[]
-  /** 바닥으로 간 소유 문서 — 툼스톤 대상. */
-  readonly dropped: readonly OwnedObject[]
-  /** 내린 뒤의 소유 문서(`equipped:false`·`slot:null`) — upsert 대상. */
-  readonly unequipped: readonly OwnedObject[]
 }
 
 /**
@@ -738,42 +638,6 @@ function assembleRevivedCombat(
     assembled = assemblePlayerCombatState(revived, flags, carry)
   })
   return assembled ?? { ...dead, ...carry, flags }
-}
-
-/**
- * 준비 (0'') — 낙하 계획을 계산해 부활 소지품·바닥 아이템을 만든다. 원인은 `killer` 유무(스펙 D2),
- * `survivalRoom`은 대련장이거나 전쟁 상대에게 죽었으면 참이다. 계획·변환이 던지면 `prepareDeathDrops` 로그
- * 1건을 남기고 빈 값으로 돌려준다 — 장비 처리 없이 부활을 계속한다(스펙 D5, I4 우선).
- *
- * 낙하할 것이 없으면 라이브 소지품 참조를 그대로 쓴다(교체 등록이 소지품을 바꾸지 않는다).
- */
-function prepareDeathDrop(
-  logError: SafeLogError,
-  site: PlayerStepSite,
-  inventory: readonly OwnedObject[],
-  survivalRoom: boolean,
-  killer: CreatureInstance | undefined,
-): PreparedDeathDrop {
-  const none: PreparedDeathDrop = { inventory, floorItems: [], dropped: [], unequipped: [] }
-  let prepared = none
-  isolateStep(logError, site, 'prepareDeathDrops', () => {
-    const plan = planDeathEquipmentDrop(
-      inventory,
-      killer === undefined ? 'player' : 'creature',
-      survivalRoom,
-    )
-    if (plan.toFloor.length === 0 && plan.unequip.length === 0) return
-    const nextInventory = applyDeathDropToInventory(inventory, plan)
-    // 마킹 문서는 내린 뒤의 라이브 문서이고 순서는 계획 순서(슬롯 오름차순)다.
-    const byId = new Map(nextInventory.map((doc) => [doc._id, doc]))
-    prepared = {
-      inventory: nextInventory,
-      floorItems: toDeathFloorItems(plan),
-      dropped: plan.toFloor,
-      unequipped: plan.unequip.flatMap((doc) => byId.get(doc._id) ?? []),
-    }
-  })
-  return prepared
 }
 
 /**

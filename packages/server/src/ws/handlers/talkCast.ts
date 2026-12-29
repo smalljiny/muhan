@@ -65,6 +65,7 @@ export type TalkCastDeps = Pick<
   | 'resolveCharacterName'
   | 'resolveActorFlags'
   | 'resolveSightTraits'
+  | 'resolveKnownRoom'
   | 'currentHour'
   | 'rng'
   | 'logger'

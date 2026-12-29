@@ -98,8 +98,9 @@ describe('App 게임 화면의 배치', () => {
     openExtraInputs()
 
     expect(buttonNames(screen.getByRole('region', { name: '방' }))).toEqual([
-      '북',
-      '동',
+      '지도',
+      '북?',
+      '동?',
       '공격',
       '주워',
     ])

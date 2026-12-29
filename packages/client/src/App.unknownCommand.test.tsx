@@ -348,7 +348,7 @@ describe('App 모르는 명령의 버튼이 남음', () => {
     const room = within(screen.getByRole('region', { name: '방' }))
 
     await user.click(room.getByRole('button', { name: '공격' }))
-    await user.click(room.getByRole('button', { name: '동' }))
+    await user.click(room.getByRole('button', { name: /^동,/ }))
 
     expect(frames()).toHaveLength(3)
     expect(labels()).toEqual(WOLF)

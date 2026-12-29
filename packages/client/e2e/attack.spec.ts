@@ -81,7 +81,7 @@ test('몬스터 공격 왕복: 64번 방 생쥐 행의 공격이 그 instanceId�
     const exits = roomPanel.getByRole('list', { name: '출구' })
     for (const exitName of ROUTE) {
       const before = await roomPanel.getAttribute('data-room-id')
-      await exits.getByRole('button', { name: exitName, exact: true }).click()
+      await exits.getByRole('button', { name: new RegExp(`^${exitName},`) }).click()
       await expect(roomPanel, `출구 '${exitName}' 뒤 방이 바뀌지 않았다`).not.toHaveAttribute(
         'data-room-id',
         before ?? '',

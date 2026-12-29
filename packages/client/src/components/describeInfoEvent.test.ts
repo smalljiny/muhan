@@ -190,6 +190,7 @@ describe('describeInfoEvent 위임', () => {
         name: '광장',
         longDesc: '',
         exits: [],
+        exitPlaces: [],
         occupants: [
           { characterId: 'c1', name: '용사' },
           { characterId: 'c2', name: '무한도사' },

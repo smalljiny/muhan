@@ -96,6 +96,7 @@ describe('createMoveHandler — 도착 방 시야 게이트', () => {
       name: '',
       longDesc: '',
       exits: [],
+      exitPlaces: [],
       occupants: [],
       items: [],
       creatures: [],

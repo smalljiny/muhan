@@ -75,6 +75,7 @@ export function assembleCombatCommands(shared: SharedParts, parts: CombatParts):
     sendToRoom: shared.sendToRoom,
     resolveActorFlags: shared.resolveActorFlags,
     resolveSightTraits: shared.resolveSightTraits,
+    resolveKnownRoom: shared.resolveKnownRoom,
     currentHour: shared.currentHour,
     presence: shared.presence,
     logger: shared.logger,

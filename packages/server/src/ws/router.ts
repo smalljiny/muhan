@@ -79,6 +79,8 @@ import { registerFamilyHandlers } from './familyRegistration.js'
 import { registerMarriageHandlers } from './marriageRegistration.js'
 import type { HouseHandlerDeps } from './houseDeps.js'
 import { registerHouseHandlers } from './houseRegistration.js'
+import { createMapViewHandler } from './handlers/mapView.js'
+import type { MapHandlerDeps } from './mapDeps.js'
 import type { MarriageHandlerDeps } from './marriageDeps.js'
 import { withFollowers } from './followMovement.js'
 import { createBoardHandler } from './handlers/board.js'
@@ -237,6 +239,8 @@ export interface GameCommandDeps {
   readonly marriage?: MarriageHandlerDeps
   /** 초대 명령 묶음 — `house:invite`가 쓴다. 집 표와 명단 저장소가 모두 있을 때만 실린다. */
   readonly house?: HouseHandlerDeps
+  /** 지역 지도 명령 묶음 — `map:view`가 쓴다. 지역 배치가 있을 때만 실린다. */
+  readonly map?: MapHandlerDeps
   /** 게시판 명령 묶음 — 목록·쓰기 시작·확정·읽기·글삭제(board:*)가 쓴다. 게시판 저장소가 있을 때만 실린다(D11). */
   readonly board?: BoardHandlerDeps
 }
@@ -469,6 +473,9 @@ export function createCommandRegistry(
   if (deps?.family !== undefined) registerFamilyHandlers(registry, deps.family)
   if (deps !== undefined) registerMarriageHandlers(registry, deps.marriage)
   registerHouseHandlers(registry, deps?.house)
+  if (deps?.map !== undefined) {
+    registry.set('map:view', createMapViewHandler(deps.map))
+  }
   if (deps?.board !== undefined) {
     const boardHandler = createBoardHandler(deps.board)
     registry.set('board:list', boardHandler)

@@ -220,7 +220,7 @@ describe('App', () => {
     emit(socket, roomEvent(makeRoom()))
 
     const panel = within(screen.getByLabelText('방'))
-    expect(panel.getByRole('button', { name: '북' })).toBeInTheDocument()
+    expect(panel.getByRole('button', { name: /^북,/ })).toBeInTheDocument()
     expect(within(screen.getByRole('banner')).getByText('무한의 광장')).toBeInTheDocument()
     // 진입 시퀀스의 본인(c1)은 사람 목록에서 빠지고, 목록이 비므로 섹션 자체가 없다.
     // selfCharacterId 연결을 잡는 유일한 단정 — RoomPanel 자체 내용 검증은 RoomPanel.test.tsx가 담당한다.
@@ -257,11 +257,14 @@ describe('App', () => {
     render(<App socketFactory={() => socket} />)
 
     driveToEntered(socket)
-    emit(socket, roomEvent(makeRoom()))
+    emit(socket, roomEvent(makeRoom({ exitPlaces: ['분수대', '성문'] })))
     // 첫 출구('북')가 아니라 두 번째('동')를 눌러 exits[0] 하드코딩 연결을 배제한다.
-    await user.click(screen.getByRole('button', { name: '동' }))
+    await user.click(screen.getByRole('button', { name: /^동,/ }))
 
     expect(sentFrame(send, 'world:move')).toContain('"direction":"동"')
+    // 버튼에 가는 곳을 적어도 로그에는 출구 이름만 남는다.
+    const log = screen.getByRole('log', { name: '기록' })
+    expect(log.querySelector('li[data-command] code')?.textContent).toBe('동')
   })
 
   it('replaces the room panel content when a later world:room frame arrives', () => {
@@ -276,8 +279,8 @@ describe('App', () => {
     expect(within(screen.getByRole('banner')).getByText('좁은 골목')).toBeInTheDocument()
     expect(within(screen.getByRole('banner')).queryByText('무한의 광장')).toBeNull()
     // 갱신은 델타가 아니라 교체다 — 이전 방의 출구·사물이 남지 않는다.
-    expect(panel.getByRole('button', { name: '남' })).toBeInTheDocument()
-    expect(panel.queryByRole('button', { name: '북' })).not.toBeInTheDocument()
+    expect(panel.getByRole('button', { name: /^남,/ })).toBeInTheDocument()
+    expect(panel.queryByRole('button', { name: /^북,/ })).not.toBeInTheDocument()
     expect(panel.queryByLabelText('사물')).not.toBeInTheDocument()
   })
 
@@ -290,7 +293,7 @@ describe('App', () => {
 
     expect(screen.getByText('재접속됨')).toBeInTheDocument()
     const panel = within(screen.getByLabelText('방'))
-    expect(panel.getByRole('button', { name: '북' })).toBeInTheDocument()
+    expect(panel.getByRole('button', { name: /^북,/ })).toBeInTheDocument()
   })
 
   it('omits the room panel while no room has been received yet (room === null)', () => {
@@ -575,8 +578,8 @@ describe('App', () => {
   describe('controls disabled while status is not ready', () => {
     function expectControlsDisabled(disabled: boolean): void {
       const controls = [
-        screen.getByRole('button', { name: '북' }),
-        screen.getByRole('button', { name: '동' }),
+        screen.getByRole('button', { name: /^북,/ }),
+        screen.getByRole('button', { name: /^동,/ }),
         screen.getByRole('button', { name: '보내기' }),
       ]
       for (const control of controls) {
@@ -625,7 +628,7 @@ describe('App', () => {
       expectControlsDisabled(true)
 
       // 열린 소켓이 있으므로 UI 차단만이 송신을 막는다.
-      await user.click(screen.getByRole('button', { name: '북' }))
+      await user.click(screen.getByRole('button', { name: /^북,/ }))
       const input = screen.getByLabelText('명령')
       await user.type(input, '봐')
       const form = input.closest('form')
@@ -640,8 +643,8 @@ describe('App', () => {
 
       // (b) system:hello 수신 — phase가 negotiating으로 바뀌어 방 패널·명령 폼이 언마운트된다.
       emit(second, { type: 'system:hello', protocolVersion: PROTOCOL_VERSION })
-      expect(screen.queryByRole('button', { name: '북' })).not.toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: '동' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^북,/ })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^동,/ })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: '보내기' })).not.toBeInTheDocument()
 
       // (c) session:resumed → world:room — ready 재도달로 출구·보내기가 다시 활성이다.
@@ -650,7 +653,7 @@ describe('App', () => {
       expectControlsDisabled(false)
 
       // 재활성화된 출구가 새 소켓으로 world:move를 실제로 보낸다.
-      await user.click(screen.getByRole('button', { name: '북' }))
+      await user.click(screen.getByRole('button', { name: /^북,/ }))
       sentFrame(vi.mocked(second.send), 'world:move')
     })
   })

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ServerEvent } from 'shared'
 
+import { makeRoom } from '../test/roomFixtures.testutil'
 import { describeLookEvent } from './describeLookEvent'
 
 // 봐(look) 결과·관찰 통지 문구 표(info-look-target 스펙 §3.2·§3.3, 계획 P2·P3). 원문 줄 번호는
@@ -18,8 +19,7 @@ function roomLook(view: Partial<RoomLook['view']> = {}): RoomLook {
     type: 'info:result',
     action: 'look',
     kind: 'room',
-    view: {
-      roomId: 1,
+    view: makeRoom({
       name: '광장',
       longDesc: '넓은 광장입니다.',
       exits: ['북', '남'],
@@ -37,7 +37,7 @@ function roomLook(view: Partial<RoomLook['view']> = {}): RoomLook {
         { instanceId: 'i2', name: '횃불' },
       ],
       ...view,
-    },
+    }),
   }
 }
 

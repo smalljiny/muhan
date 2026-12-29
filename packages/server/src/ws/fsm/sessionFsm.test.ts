@@ -425,6 +425,7 @@ function makeRoomView(
     name: `방-${roomId}`,
     longDesc: '',
     exits,
+    exitPlaces: exits.map(() => null),
     occupants: [],
     items: [],
     creatures: [],

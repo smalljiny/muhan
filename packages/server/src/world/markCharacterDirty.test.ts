@@ -586,6 +586,7 @@ describe('createMarkCharacterDirty', () => {
         'description',
         'dmInvisible',
         'experience',
+        'exploredRooms',
         'family',
         'familyRecall',
         'gender',

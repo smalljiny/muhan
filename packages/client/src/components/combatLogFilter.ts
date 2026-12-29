@@ -225,6 +225,8 @@ const COMBAT_LOG_TYPES: Readonly<Record<Exclude<ServerEvent['type'], TalkEventTy
   // 초대 명단과 그 변경은 전투가 아니라 전투 탭에 넣지 않는다.
   'house:inviteList': false,
   'house:inviteChanged': false,
+  // 지역 지도는 지도 화면이 그린다(로그 줄 없음).
+  'map:result': false,
   // 임무 완료와 이미 완료한 임무 안내는 처치에서 와도 전투가 아니라 전투 탭에 넣지 않는다.
   'quest:completed': false,
   'quest:alreadyCompleted': false,

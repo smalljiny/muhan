@@ -1,11 +1,11 @@
 // 현재 방을 렌더하는 순수 컴포넌트 — 출구 버튼·몬스터(공격)·사람·사물(주워). WsClient를
-// 참조하지 않고 prop 주입만으로 동작한다. 방 이름은 머리글이, 이름과 설명은 로그의 방 띠가 보인다.
+// 참조하지 않고 prop 주입만으로 동작한다. 방 이름은 머리글과 인접 지도가, 이름과 설명은 로그의 방 띠가 보인다.
 //
 // 행 조작 버튼은 이름이 아니라 instanceId로 지목한다 — 같은 이름 몬스터가 여럿이어도 누른 행이 곧 대상이다.
 // 라벨은 오라클 동사(`공격`·`주워`)를 그대로 쓴다. 사람 행에는 버튼을 두지 않는다(PvP 버튼은 Non-goal).
 // e2e가 행·방을 집을 수 있도록 행 li에 data-instance-id, section에 data-room-id를 노출한다.
 //
-// 표시 안전: 서버발 문자열(exits[]·occupants[].name·items[].name·creatures[].name)은 전부 React 텍스트
+// 표시 안전: 서버발 문자열(name·exits[]·exitPlaces[]·occupants[].name·items[].name·creatures[].name)은 전부 React 텍스트
 // 노드로만 렌더한다. occupants[].name은 플레이어가 캐릭터 생성 시 정한 사용자 입력이라 신뢰 경계 밖이고,
 // 나머지도 1993년 월드 데이터에서 온 문자열이라 같은 규칙을 적용한다(스펙 §3.3).
 //
@@ -14,7 +14,8 @@
 import type { ReactNode } from 'react'
 
 import type { RoomState } from '../transport/roomState'
-import { ExitGrid } from './ExitGrid'
+import { ExitMap } from './ExitMap'
+import { MapButton, type MapButtonProps } from './MapButton'
 import { obscuredRoomLines } from './obscuredRoomText'
 import panel from './panel.module.css'
 import { NO_EXIT } from './roomFallbackText'
@@ -30,7 +31,9 @@ export interface RoomPanelProps {
   onAttack: (instanceId: string) => void
   /** 사물 행 `주워` — 그 행의 instanceId를 가공 없이 넘긴다. */
   onGetItem: (instanceId: string) => void
-  /** 미연결 시 조작 차단 — 참이면 출구·공격·주워 버튼을 모두 비활성화한다. */
+  /** `지도` 버튼에 거는 값. */
+  mapButton: Omit<MapButtonProps, 'disabled'>
+  /** 미연결 시 조작 차단 — 참이면 출구·공격·주워·지도 버튼을 모두 비활성화한다. */
   disabled?: boolean
 }
 
@@ -114,43 +117,74 @@ function Items({ items, onGetItem, disabled }: ItemsProps) {
   )
 }
 
+type HeadProps = Pick<RoomPanelProps, 'room' | 'mapButton' | 'disabled'>
+
+/**
+ * 출구의 제목과 `지도` 버튼. 가려진 방에서는 제목 자리에 원문 문구를 둔다. 방이 바뀌거나 가려져도 버튼은 같은 요소라
+ * 초점이 남는다.
+ */
+function Head({ room, mapButton, disabled }: HeadProps) {
+  return (
+    <div className={styles.head}>
+      {room.obscured === undefined ? (
+        <h2 className={panel.title}>출구</h2>
+      ) : (
+        <div>
+          {obscuredRoomLines(room.obscured).map((line) => (
+            <p key={line} className={styles.obscured}>
+              {line}
+            </p>
+          ))}
+        </div>
+      )}
+      <MapButton {...mapButton} disabled={disabled} className={styles.map} />
+    </div>
+  )
+}
+
+type ExitsProps = Pick<RoomPanelProps, 'room' | 'onMove' | 'disabled'>
+
+function Exits({ room, onMove, disabled }: ExitsProps) {
+  if (room.exits.length === 0) return <p className={panel.empty}>{NO_EXIT}</p>
+  return (
+    <ExitMap
+      roomName={room.name}
+      exits={room.exits}
+      exitPlaces={room.exitPlaces}
+      onMove={onMove}
+      disabled={disabled}
+    />
+  )
+}
+
 export function RoomPanel({
   room,
   selfCharacterId,
   onMove,
   onAttack,
   onGetItem,
+  mapButton,
   disabled,
 }: RoomPanelProps) {
-  // 가려진 방(obscured, 스펙 §3.5·D10) — 원문 문구 줄만 그리고 나머지 섹션은 건너뛴다.
+  // 가려진 방(obscured, 스펙 §3.5·D10) — 원문 문구 줄과 `지도`만 그리고 나머지는 건너뛴다.
   // 가려진 동안 presence가 고친 occupants도 그리지 않는다(다음 world:room이 목록을 바꾼다).
-  if (room.obscured !== undefined) {
-    return (
-      <section aria-label="방" className={styles.room} data-room-id={room.roomId}>
-        {obscuredRoomLines(room.obscured).map((line) => (
-          <p key={line} className={styles.obscured}>
-            {line}
-          </p>
-        ))}
-      </section>
-    )
-  }
-
+  const visible = room.obscured === undefined
   // 필터 결과의 길이로 분기한다 — 원본 occupants 길이로 판정하면 본인만 있던 방에서 빈 목록이 남는다.
   const others = room.occupants.filter((occupant) => occupant.characterId !== selfCharacterId)
 
   return (
     <section aria-label="방" className={styles.room} data-room-id={room.roomId}>
-      <RoomSection title="출구">
-        {room.exits.length === 0 ? (
-          <p className={panel.empty}>{NO_EXIT}</p>
-        ) : (
-          <ExitGrid exits={room.exits} onMove={onMove} disabled={disabled} />
-        )}
-      </RoomSection>
-      <Creatures creatures={room.creatures} onAttack={onAttack} disabled={disabled} />
-      <People people={others} />
-      <Items items={room.items} onGetItem={onGetItem} disabled={disabled} />
+      <div className={panel.section}>
+        <Head room={room} mapButton={mapButton} disabled={disabled} />
+        {visible && <Exits room={room} onMove={onMove} disabled={disabled} />}
+      </div>
+      {visible && (
+        <>
+          <Creatures creatures={room.creatures} onAttack={onAttack} disabled={disabled} />
+          <People people={others} />
+          <Items items={room.items} onGetItem={onGetItem} disabled={disabled} />
+        </>
+      )}
     </section>
   )
 }

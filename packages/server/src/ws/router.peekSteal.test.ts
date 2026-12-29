@@ -103,6 +103,7 @@ function wiringOf(): CommandDepsWiring {
       markCharacterDirtyRelocating: () => {},
       newObjectId: () => 'new-id',
       resolveSightTraits: () => ({ race: 0, charClass: 0, hasLight: true }),
+      resolveKnownRoom: () => undefined,
       currentHour: () => 12,
     },
     inventoryDeps: { tag: 'inventory' },

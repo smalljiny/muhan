@@ -23,6 +23,8 @@ function setup(
     liveRegistry,
     now: options.now ?? (() => 1000),
     currentHour: options.currentHour ?? (() => 12),
+    worldMap: undefined,
+    resolveRoom: () => undefined,
   })
   return { liveRegistry, sources }
 }

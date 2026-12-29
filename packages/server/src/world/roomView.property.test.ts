@@ -92,6 +92,7 @@ function sourcesOf(s: Scenario, hour: number): RoomViewSources {
     resolveActorFlags: (id) => character(id).flags,
     resolveSightTraits: (id) => character(id).traits,
     currentHour: () => hour,
+    resolveKnownRoom: () => undefined,
   }
 }
 
@@ -120,6 +121,7 @@ describe('createRoomViewProjector — 시야 게이트 (property)', () => {
           name: '',
           longDesc: '',
           exits: [],
+          exitPlaces: [],
           occupants: [],
           items: [],
           creatures: [],

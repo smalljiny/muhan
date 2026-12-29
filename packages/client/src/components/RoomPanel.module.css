@@ -8,3 +8,14 @@
   color: var(--color-text-notice);
   word-break: keep-all;
 }
+
+.head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.map {
+  flex: none;
+}

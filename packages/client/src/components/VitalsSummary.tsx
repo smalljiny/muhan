@@ -36,12 +36,18 @@ function Vital({ label, current, max, color }: VitalProps) {
   )
 }
 
-export function VitalsSummary({ stats }: { stats: StatsState | null }) {
+export interface VitalsSummaryProps {
+  stats: StatsState | null
+  /** 화면 전체를 덮는 것에 가려져 있는지. */
+  inert?: boolean
+}
+
+export function VitalsSummary({ stats, inert = false }: VitalsSummaryProps) {
   if (stats === null) return null
   const { hpCurrent, hpMax, mpCurrent, mpMax } = stats
   const hpColor = HEALTH_TIER_COLOR[healthTierOf(hpCurrent, hpMax)]
   return (
-    <div role="group" aria-label="체력과 도력" className={styles.summary}>
+    <div role="group" aria-label="체력과 도력" className={styles.summary} inert={inert}>
       <Vital label="체력" current={hpCurrent} max={hpMax} color={hpColor} />
       <Vital label="도력" current={mpCurrent} max={mpMax} color="var(--color-magic)" />
     </div>

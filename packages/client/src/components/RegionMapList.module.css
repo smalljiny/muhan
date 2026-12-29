@@ -1,0 +1,32 @@
+.list {
+  flex: 1;
+  overflow-y: auto;
+  /* 끝까지 스크롤해도 휴대폰이 페이지를 새로 고치지 않는다. */
+  overscroll-behavior: contain;
+}
+
+/* 틀이 바깥선을 자르지 않게 안쪽에 그린다. */
+.list:focus-visible {
+  outline-offset: -2px;
+}
+
+.rooms {
+  padding: 0;
+  list-style: none;
+}
+
+.rooms li {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--color-divider);
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+.place {
+  color: var(--color-text-heading);
+  font-weight: 700;
+}
+
+.rooms li[data-here] {
+  background: var(--color-active);
+}

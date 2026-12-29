@@ -44,7 +44,7 @@ test('추천 버튼: 방의 대상 이름 → 봐 → 친 것과 같은 명령 �
     )
     await roomPanel
       .getByRole('list', { name: '출구' })
-      .getByRole('button', { name: '밑', exact: true })
+      .getByRole('button', { name: /^밑,/ })
       .click()
     await expect(roomPanel).toHaveAttribute('data-room-id', TARGET_ROOM_ID, {
       timeout: HANDSHAKE_TIMEOUT,

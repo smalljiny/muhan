@@ -122,9 +122,9 @@ info:result { action: 'help'|'welcome', lines: string[≤200] }   // 상세는 h
 
 | 순서 | 조건 | 결과 | 원문 위치 |
 |---|---|---|---|
-| 1 | `target === ''` | 현재 방 `kind:'room'`(`projectRoomView`, 관찰자 기준). 실명이거나 빛 없는 어두운 방이면 투영기의 시야 게이트가 가린 뷰(`obscured`)다 — 거부가 아니라 성공 결과다 | room.c:503, 520-547 |
+| 1 | `target === ''` | 현재 방을 가 본 방으로 기록한 뒤(보일 때만, [`region-map.md`](region-map.md) §기록) 현재 방 `kind:'room'`(`projectRoomView`, 관찰자 기준). 실명이거나 빛 없는 어두운 방이면 투영기의 시야 게이트가 가린 뷰(`obscured`)다 — 거부가 아니라 성공 결과다 | room.c:503, 520-547 |
 | 2 | 관찰자 합성 P-flag(`composeCharacterFlags` 1회)에 PBLIND | "당신은 눈이 멀어 있습니다!" | c2:57 |
-| 3 | 출구(`findExit`, 접두·서수, XNOSEE 제외, PDINVI 없으면 XINVIS 제외) | XCLOSD → "그 출구는 닫혀 있습니다." / `deps.resolveRoomById(targetRoomId)`가 없거나 현재 방 → "지도가 없습니다." / 대상 방 RONMAR·RONFML → "그 방은 볼 수가 없습니다." / 그 밖 → 대상 방 `kind:'room'`. 시야는 대상 방 기준으로 판정한다(대상 방의 어둠·그 방 점유자의 빛, 관찰자 본인의 빛·종족·직업). 실명이면 2번에서 이미 거부된다 | c2:61-86 |
+| 3 | 출구(`findExit`, 접두·서수, XNOSEE 제외, PDINVI 없으면 XINVIS 제외) | XCLOSD → "그 출구는 닫혀 있습니다." / `deps.resolveRoomById(targetRoomId)`가 없거나 현재 방 → "지도가 없습니다." / 대상 방 RONMAR·RONFML → "그 방은 볼 수가 없습니다." / 그 밖 → 대상 방 `kind:'room'`(엿본 방은 기록하지 않는다). 시야는 대상 방 기준으로 판정한다(대상 방의 어둠·그 방 점유자의 빛, 관찰자 본인의 빛·종족·직업). 실명이면 2번에서 이미 거부된다 | c2:61-86 |
 | 4 | 소지품(`resolveCarriedObject`, 미착용 → 착용, OINVIS는 PDINVI 필요) → 방 바닥(`resolveRoomItem`) | `kind:'item'`(`judgeLookItem`) | c2:88-158 |
 | 5 | 인자가 정확히 `나`면 자신, 아니면 방 몬스터(`resolveRoomCreature`) | `kind:'creature'`, subject `self`·`monster` + 관찰 통지 | c2:162-226 |
 | 6 | 방 사람(`resolveRoomPlayer` → 라이브 조회) | `kind:'creature'`, subject `player` + 관찰 통지 | c2:228-266 |

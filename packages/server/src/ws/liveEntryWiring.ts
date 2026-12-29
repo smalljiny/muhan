@@ -35,7 +35,12 @@ export type LiveEntryBundle = Pick<
  */
 export type LiveEntryParts = Pick<
   LiveCharacterEntryDeps,
-  'resolveRoom' | 'broadcastJoin' | 'broadcastLeave' | 'onRoomEntered' | 'onRoomLeft'
+  | 'resolveRoom'
+  | 'broadcastJoin'
+  | 'broadcastLeave'
+  | 'onRoomEntered'
+  | 'onRoomLeft'
+  | 'recordExploredRoom'
 >
 
 /**
@@ -56,6 +61,7 @@ export function assembleLiveEntry(
     resolveRoom: parts.resolveRoom,
     onRoomEntered: parts.onRoomEntered,
     onRoomLeft: parts.onRoomLeft,
+    recordExploredRoom: parts.recordExploredRoom,
     broadcastJoin: parts.broadcastJoin,
     broadcastLeave: parts.broadcastLeave,
     peekPendingCharacter: (id) => bundle.peekPending(CHARACTERS_COLLECTION, id),

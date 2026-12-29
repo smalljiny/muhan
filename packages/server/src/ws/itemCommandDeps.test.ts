@@ -158,6 +158,7 @@ describe('assembleItemCommandDeps', () => {
       'releaseStealth',
       'resolveActorFlags',
       'resolveCharacterName',
+      'resolveKnownRoom',
       'resolveRoom',
       'resolveSightTraits',
       'sendToRoom',

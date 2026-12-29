@@ -54,6 +54,7 @@ export type DebuffAtPlayerDeps = Pick<
   | 'resolveCharacterName'
   | 'resolveActorFlags'
   | 'resolveSightTraits'
+  | 'resolveKnownRoom'
   | 'currentHour'
   | 'rng'
   | 'markCharacterDirty'

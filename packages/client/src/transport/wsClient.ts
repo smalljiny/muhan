@@ -15,6 +15,7 @@
 // clearHeldNotice()·dismissError()로 지운다.
 // 본인 설정(options)과 설정 목록을 로그에 그리는 방법은 이벤트를 기록할 때 함께 정한다(optionsState.ts).
 // 배운 주문(knownSpells)도 이벤트를 기록할 때 함께 바꾼다(knownSpellsState.ts).
+// 지역 지도(mapState)도 그때 바꾸고, map:result는 로그에 적지 않는다(mapState.ts).
 // 줄임말 표(aliases)는 진입·재개 때 비운 뒤 alias:list{sync}로 다시 받고, alias:table마다 통째로 교체된다.
 // 명령 기록(commands)은 logCommand가 적은 내 명령, logNotice가 적은 클라이언트의 알림, logTip이 적은 처음 생긴 일의 안내다. 보내지 않고 로그에만 남기며, 이벤트와 같은 번호를 이어 써 순서를 잇는다.
 // 로그 상한: events와 commands는 seq를 매긴 최근 EVENT_LOG_LIMIT건씩, errors는 최근 TRANSPORT_ERROR_LIMIT건만 유지한다.
@@ -32,15 +33,24 @@ import {
   type ServerEventPayload,
 } from 'shared/protocol'
 import { aliasesFromTable } from './aliasState.js'
-import { appendBounded } from './appendBounded.js'
+import { appendBounded, commandsFrom } from './appendBounded.js'
 import {
   clearsLastErrorOn,
   clearsLastErrorOnSelectOpen,
   isStickyError,
   type LastError,
 } from './errorLifetime.js'
-import { insertAt, removeById, replaceById, type InventoryState } from './inventoryState.js'
+import { nextInventory, type InventoryState } from './inventoryState.js'
 import { nextKnownSpells, type KnownSpells } from './knownSpellsState.js'
+import {
+  mapDisconnected,
+  mapRequested,
+  mapRequestWait,
+  mapViewCommand,
+  nextMapState,
+  NO_MAP,
+  type MapState,
+} from './mapState.js'
 import { nextOlderChat } from './olderChat.js'
 import {
   nextOptions,
@@ -50,6 +60,8 @@ import {
 } from './optionsState.js'
 import { applyPresence } from './presence.js'
 import type { RoomState } from './roomState.js'
+import { isSessionReply } from './sessionReply.js'
+import type { SocketFactory, SocketLike } from './socketLike.js'
 
 /** 스냅샷 events와 commands가 저마다 유지하는 최근 건수 상한. */
 export const EVENT_LOG_LIMIT = 200
@@ -141,19 +153,7 @@ export interface SessionState {
  */
 export type StatsState = ServerEventPayload<'character:stats'>
 
-/** 브라우저 WebSocket과 호환되는 최소 인터페이스 — 테스트가 fake를 주입할 수 있게 한다. */
-export interface SocketLike {
-  /** WebSocket readyState — 0 CONNECTING, 1 OPEN, 2 CLOSING, 3 CLOSED. */
-  readonly readyState: number
-  send(data: string): void
-  close(): void
-  onopen: ((ev: Event) => void) | null
-  onclose: ((ev: CloseEvent) => void) | null
-  onmessage: ((ev: MessageEvent) => void) | null
-  onerror: ((ev: Event) => void) | null
-}
-
-export type SocketFactory = (url: string) => SocketLike
+export type { SocketFactory, SocketLike }
 
 /**
  * 시전 대상 — self는 대상 필드 없는 프레임(서버가 주문별 대상 생략 규칙을 적용), creature는 방 몬스터 instanceId,
@@ -231,6 +231,8 @@ export interface WsClientSnapshot {
    * session:entered·resumed에서 비우는 규칙은 options와 같다.
    */
   knownSpells: KnownSpells | null
+  /** 지역 지도와 그것을 청한 일. 바뀔 때만 새 객체다. */
+  mapState: MapState
   /**
    * 본인 줄임말 표(등록 순서). 처음에는 []이고, session:entered·resumed 때 []로 비운 뒤 alias:list{sync}를 보내며,
    * alias:table(sync·list·set·deleted) 수신마다 entries의 새 배열로 통째로 교체된다. 다른 캐릭터 표가 남지 않는다.
@@ -244,25 +246,6 @@ export interface WsClientOptions {
 }
 
 const defaultSocketFactory: SocketFactory = (url) => new WebSocket(url)
-
-/** 들어가기, 만들기, 삭제의 답이 되는 이벤트. */
-const REPLY_TYPES: ReadonlySet<ServerEvent['type']> = new Set([
-  'session:characterList',
-  'session:nameRejected',
-  'session:entered',
-  'session:resumed',
-  'error',
-])
-
-/** firstSeq보다 앞선 명령을 뺀다. 뺄 것이 없으면 같은 참조를 돌려줘 로그를 다시 계산하지 않게 한다. */
-function commandsFrom(
-  commands: readonly LoggedCommand[],
-  firstSeq: number,
-): readonly LoggedCommand[] {
-  const first = commands[0]
-  if (first === undefined || first.seq > firstSeq) return commands
-  return commands.filter(({ seq }) => seq > firstSeq)
-}
 
 export class WsClient {
   private readonly url: string
@@ -292,6 +275,7 @@ export class WsClient {
     options: null,
     knownSpells: null,
     aliases: [],
+    mapState: NO_MAP,
   }
 
   constructor(options: WsClientOptions) {
@@ -557,6 +541,20 @@ export class WsClient {
     return this.send({ type: 'combat:upDmg' })
   }
 
+  /**
+   * 지역의 지도를 청한다. 정하지 않으면 지금 있는 지역이다. 아직 청할 수 없으면(mapRequestWait) 보내지 않고 false다.
+   * automatic은 있는 방이 바뀌어 저절로 다시 청하는 것이다.
+   */
+  viewMap(regionId?: number, { automatic } = { automatic: false }): boolean {
+    const now = performance.now()
+    if (mapRequestWait(this.snapshot.mapState.request, now) > 0) return false
+    const mapState = mapRequested(this.snapshot.mapState, { regionId, automatic }, now)
+    if (!this.send(mapViewCommand(mapState.request))) return false
+    this.snapshot = { ...this.snapshot, mapState }
+    this.notify()
+    return true
+  }
+
   private handleMessage(ev: MessageEvent): void {
     if (typeof ev.data !== 'string') {
       this.pushError({ kind: 'parse', message: 'frame data is not a string' })
@@ -574,8 +572,11 @@ export class WsClient {
       this.pushError({ kind: 'receive-validation', message: result.error.message })
       return
     }
+    const { mapState } = this.snapshot
     this.recordEvent(result.data)
-    if (REPLY_TYPES.has(result.data.type)) this.setAwaitingReply(false)
+    // 앞의 청의 늦은 답은 버렸으므로 오류도 지우지 않는다.
+    if (result.data.type === 'map:result' && this.snapshot.mapState === mapState) return
+    if (isSessionReply(result.data)) this.setAwaitingReply(false)
     this.dispatch(result.data)
   }
 
@@ -626,38 +627,12 @@ export class WsClient {
         break
       }
       case 'inventory:snapshot':
-        // 스냅샷이지 델타가 아니다 — items 순서 그대로 통째로 교체한다.
-        this.setInventory(event.items)
-        break
-      case 'inventory:added': {
-        // 기준 상태가 없으면 무시한다 — 곧 올 진입 스냅샷이 기준을 세운다.
-        const inventory = this.snapshot.inventory
-        if (inventory === null) break
-        this.setInventory(insertAt(inventory, event.item, event.index))
-        break
-      }
-      case 'progress:studied': {
-        // 소비 항목이 없으면 removeById가 같은 참조를 돌려준다 — 변화가 없으니 통지하지 않는다.
-        const inventory = this.snapshot.inventory
-        if (inventory === null) break
-        const next = removeById(inventory, event.consumedObjectId)
-        if (next !== inventory) this.setInventory(next)
-        break
-      }
-      case 'inventory:removed': {
-        // 나열한 id를 차례로 뺀다. 하나도 맞지 않으면 같은 참조라 통지하지 않는다(progress:studied 선례).
-        const inventory = this.snapshot.inventory
-        if (inventory === null) break
-        const next = event.ids.reduce(removeById, inventory)
-        if (next !== inventory) this.setInventory(next)
-        break
-      }
+      case 'inventory:added':
+      case 'progress:studied':
+      case 'inventory:removed':
       case 'inventory:updated': {
-        // 같은 id 항목을 제자리 교체한다. 모르는 id는 건너뛰고, 하나도 맞지 않으면 같은 참조라 통지하지 않는다.
-        const inventory = this.snapshot.inventory
-        if (inventory === null) break
-        const next = event.items.reduce(replaceById, inventory)
-        if (next !== inventory) this.setInventory(next)
+        const inventory = nextInventory(this.snapshot.inventory, event)
+        if (inventory !== this.snapshot.inventory) this.setInventory(inventory)
         break
       }
       case 'alias:table':
@@ -692,7 +667,8 @@ export class WsClient {
   /** 이 이벤트로 지울 lastError면 지운다. null이거나 남길 오류면 setSession을 호출하지 않아 참조를 보존한다. */
   private clearErrorOn(event: ServerEvent): void {
     const current = this.snapshot.session.lastError
-    if (current === null || !clearsLastErrorOn(current, event)) return
+    const { automatic } = this.snapshot.mapState.request
+    if (current === null || !clearsLastErrorOn(current, event, automatic)) return
     this.setSession({ lastError: null })
   }
 
@@ -705,6 +681,7 @@ export class WsClient {
   /** 끊기면 답이 오지 않으므로 그만 기다린다. */
   private markDisconnected(): void {
     this.setAwaitingReply(false)
+    this.snapshot = { ...this.snapshot, mapState: mapDisconnected(this.snapshot.mapState) }
     this.setStatus('disconnected')
   }
 
@@ -736,8 +713,8 @@ export class WsClient {
     this.notify()
   }
 
-  /** 인벤 서브상태를 불변 재할당한다. 호출부가 매번 새 배열을 넘기므로 동등성 조기 반환은 두지 않는다(setStats 선례). */
-  private setInventory(inventory: InventoryState): void {
+  /** 인벤 서브상태를 불변 재할당한다. 바뀌었는지는 호출부가 참조로 가린다. */
+  private setInventory(inventory: InventoryState | null): void {
     this.snapshot = { ...this.snapshot, inventory }
     this.notify()
   }
@@ -763,7 +740,17 @@ export class WsClient {
 
   /** 이벤트를 로그에 적는다. 설정과 배운 주문은 로그와 어긋난 채 그려지지 않게 같은 스냅샷에서 바꾼다. */
   private recordEvent(event: ServerEvent): void {
-    const { events, olderChat, commands, options, knownSpells, session } = this.snapshot
+    const { events, olderChat, commands, options, knownSpells, session, room } = this.snapshot
+    const { characterId } = session
+    const mapState = nextMapState(this.snapshot.mapState, event, {
+      characterId,
+      roomId: room?.roomId ?? null,
+    })
+    if (event.type === 'map:result') {
+      if (mapState === this.snapshot.mapState) return
+      this.snapshot = { ...this.snapshot, mapState }
+      return this.notify()
+    }
     const logged = this.loggedEvent(event)
     const nextEvents = appendBounded(events, logged, EVENT_LOG_LIMIT)
     const dropped = events.length === EVENT_LOG_LIMIT ? events[0] : undefined
@@ -773,8 +760,9 @@ export class WsClient {
       olderChat: nextOlderChat(olderChat, dropped),
       commands:
         dropped === undefined ? commands : commandsFrom(commands, nextEvents[0]?.seq ?? logged.seq),
-      options: nextOptions(options, event, session.characterId),
-      knownSpells: nextKnownSpells(knownSpells, event, session.characterId),
+      options: nextOptions(options, event, characterId),
+      knownSpells: nextKnownSpells(knownSpells, event, characterId),
+      mapState,
     }
     this.notify()
   }

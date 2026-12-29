@@ -73,6 +73,7 @@ export type ExecuteSupportSpellDeps = Pick<
   | 'resolveCharacterName'
   | 'resolveActorFlags'
   | 'resolveSightTraits'
+  | 'resolveKnownRoom'
   | 'currentHour'
   | 'logger'
   | 'wallClockSec'

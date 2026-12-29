@@ -43,6 +43,7 @@ import { NewLinesButton } from './NewLinesButton'
 import { NoticeRow } from './NoticeRow'
 import { RoomBand } from './RoomBand'
 import type { ChatStreamChannel } from './streamChannel'
+import { TabbableContext } from './tabbable'
 import { TipRow } from './TipRow'
 import type { FirstStepsState } from './useFirstSteps'
 import { useUnseenTells } from './useUnseenTells'
@@ -87,6 +88,10 @@ export interface GameLogProps {
   composing?: boolean
   /** 처음 들어온 사람의 안내를 닫았는지와 닫는 함수. 없으면 안내를 보이지 않는다. */
   firstSteps?: FirstStepsState
+  /** Tab으로 탭과 로그, 그 안의 버튼에 갈 수 있는지. 거짓이어도 새로 붙는 줄은 스크린 리더가 읽는다. */
+  tabbable?: boolean
+  /** 화면 전체를 덮는 것에 가려져 누를 수도 읽을 수도 없는지. */
+  inert?: boolean
   /** 안 보는 사이에 나에게 이야기가 왔다. 한 번에 여럿이 와도 한 번 부른다. */
   onUnseenTell?: () => void
 }
@@ -183,6 +188,8 @@ export function GameLog({
   disabled = false,
   composing = false,
   firstSteps,
+  tabbable = true,
+  inert = false,
   onUnseenTell,
 }: GameLogProps) {
   const [tab, setTab] = useState<LogTab>('all')
@@ -251,8 +258,8 @@ export function GameLog({
     [items, leftAt, selfCharacterId],
   )
   return (
-    <div className={styles.root}>
-      <div className={styles.bar}>
+    <div className={styles.root} inert={inert}>
+      <div className={styles.bar} inert={!tabbable}>
         <LogTabs tab={tab} unseenTells={unseenTells} onSelect={setTab} />
         {newCount > 0 && (
           <NewLinesButton count={newCount} onPress={scrollToLatest} onGone={focusLog} />
@@ -264,16 +271,19 @@ export function GameLog({
         lastSeq={lastSeq}
         recordSeq={lastRecordSeq(events, commands)}
         hidden={hidden}
+        tabbable={tabbable}
         onLeftAtChange={changeLeftAt}
       >
         {/* 한 배열에 두어, 안내가 맨 앞에서 방의 뒤로 옮겨 가도 줄을 다시 만들지 않는다. */}
-        {showsFirstSteps
-          ? [
-              ...rows.slice(0, firstStepsIndex),
-              <FirstSteps key="first-steps" ref={firstStepsRef} onDismiss={dismissFirstSteps} />,
-              ...rows.slice(firstStepsIndex),
-            ]
-          : rows}
+        <TabbableContext value={tabbable}>
+          {showsFirstSteps
+            ? [
+                ...rows.slice(0, firstStepsIndex),
+                <FirstSteps key="first-steps" ref={firstStepsRef} onDismiss={dismissFirstSteps} />,
+                ...rows.slice(firstStepsIndex),
+              ]
+            : rows}
+        </TabbableContext>
       </GameLogScroller>
     </div>
   )

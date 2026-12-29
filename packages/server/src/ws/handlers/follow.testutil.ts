@@ -59,6 +59,7 @@ export const arrivedEvent = (name: string): ServerEvent => ({
   name,
   longDesc: '',
   exits: [],
+  exitPlaces: [],
   occupants: [],
   items: [],
   creatures: [],

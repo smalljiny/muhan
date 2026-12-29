@@ -153,6 +153,7 @@ export function setupTalk(options: TalkSetupOptions = {}) {
       revival: { ...base.deps, presence: { broadcastLeave: vi.fn(), broadcastJoin: vi.fn() } },
     },
     resolveSightTraits: base.deps.resolveSightTraits,
+    resolveKnownRoom: base.deps.resolveKnownRoom,
     currentHour: base.deps.currentHour,
     spellWorld: makeSpellWorld(),
   }

@@ -36,7 +36,12 @@ export interface PlayerDeathNoticeDeps {
   readonly familyWar?: Pick<FamilyWar, 'current' | 'change'>
   readonly revival: Pick<
     RevivalNoticeDeps,
-    'resolveCharacterName' | 'resolveActorFlags' | 'resolveSightTraits' | 'currentHour' | 'presence'
+    | 'resolveCharacterName'
+    | 'resolveActorFlags'
+    | 'resolveSightTraits'
+    | 'resolveKnownRoom'
+    | 'currentHour'
+    | 'presence'
   >
 }
 
@@ -88,6 +93,7 @@ export function notifyPlayerDeath(
     resolveCharacterName: deps.revival.resolveCharacterName,
     resolveActorFlags: deps.revival.resolveActorFlags,
     resolveSightTraits: deps.revival.resolveSightTraits,
+    resolveKnownRoom: deps.revival.resolveKnownRoom,
     currentHour: deps.revival.currentHour,
   }
   const isolate = (step: string, work: () => void): void => {

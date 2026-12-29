@@ -210,6 +210,7 @@ export function setupPeekSteal(options: PeekStealSetupOptions = {}) {
     markObjectDirty,
     newObjectId,
     resolveSightTraits: () => ({ race: 0, charClass: 0, hasLight: true }),
+    resolveKnownRoom: () => undefined,
     currentHour: () => 12,
     peekCooldowns: createHideCooldowns(),
     stealCooldowns: createHideCooldowns(),

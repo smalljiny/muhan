@@ -18,6 +18,7 @@ import {
   roomFlags,
 } from '../world/roomFixtures.testutil.js'
 import { RNOTEL } from '../world/roomFlags.js'
+import type { WorldMap } from '../world/worldMap.js'
 import { CAST_OK, castCommand, knownSpells, nameOf } from './castFixtures.testutil.js'
 import { buildGameCommandDeps } from './commandRegistryDeps.js'
 import {
@@ -30,8 +31,10 @@ import {
   type HarnessOptions,
   type LiveWorldHarness,
 } from './creatureTickLiveWorld.testutil.js'
+import { connectionOf } from './handlers/follow.testutil.js'
 import { makePotion } from './handlers/itemUse.testutil.js'
 import type { RoomHooks } from './isolatedRoomHooks.js'
+import type { LiveWorldWiring } from './liveWorldWiring.js'
 import { createNoopChannelAdapter } from './noopChannelAdapter.js'
 import { createPermissivePermissionAdapter } from './permissivePermissionAdapter.js'
 import { createCommandRegistry, dispatch } from './router.js'
@@ -48,13 +51,26 @@ export const MOVER = 'char-mover'
 const TALKER = { name: '길잡이', level: 25 }
 const TALK_KEYWORD = '이동'
 
-const EXIT = '북'
+export const EXIT = '북'
+/** 대상 없는 `봐`. */
+export const LOOK = {
+  type: 'info:query',
+  action: 'look',
+  target: '',
+} as const satisfies ClientCommand
 const STONE_ID = 'stone-1'
 const MONSTER_ID = `${SOURCE}:c0`
 /** 축지법 목적지 추첨 — 후보가 하나라 `rng(1,1)`이다. */
 const ONLY_CANDIDATE = 1
 /** 도망 출구 굴림 성공값. */
 const FLEE_PASS = 1
+
+/** 적은 방만 처음부터 보이는, 지역이 없는 배치. */
+export const worldMapWith = (...initiallyVisible: number[]): WorldMap => ({
+  regions: new Map(),
+  placeByRoomId: new Map(),
+  initiallyVisibleRoomIds: new Set(initiallyVisible),
+})
 
 export type HookName = keyof RoomHooks
 
@@ -104,12 +120,16 @@ export interface MoveCase {
 }
 
 /** 부팅과 같은 명령 묶음으로 라우터를 관통한다. */
-function run(h: LiveWorldHarness, command: ClientCommand): readonly ServerEvent[] {
+export function run(
+  wiring: LiveWorldWiring,
+  characterId: string,
+  command: ClientCommand,
+): readonly ServerEvent[] {
   const registry = createCommandRegistry(
     createNoopChannelAdapter({ info: vi.fn() }),
-    buildGameCommandDeps(h.wiring, h.wiring.liveWorldBinding),
+    buildGameCommandDeps(wiring, wiring.liveWorldBinding, undefined, connectionOf),
   )
-  const actor = { accountId: `acct-${MOVER}`, characterId: MOVER }
+  const actor = { accountId: `acct-${characterId}`, characterId }
   return dispatch(registry, command, actor, createPermissivePermissionAdapter()).events
 }
 
@@ -118,7 +138,7 @@ const commandCase = (
   command: ClientCommand,
   rolls: readonly number[] = [],
   scene: Pick<MoveCase, 'character' | 'creature' | 'inventory'> = {},
-): MoveCase => ({ name, rolls, act: (h) => run(h, command), ...scene })
+): MoveCase => ({ name, rolls, act: (h) => run(h.wiring, MOVER, command), ...scene })
 
 /** 초인의 돌 — 특수 물약 pdice 5, `value`가 목적지다. */
 const stone = makePotion({
