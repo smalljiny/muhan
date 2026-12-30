@@ -6,12 +6,12 @@
 
 ## 명령 인자의 조각
 
-**`payloads.ts`** — 명령 인자 패턴의 building block 4종이다. 무한의 명령 어휘는 인자 구조로 보면 4패턴으로 수렴한다. 이 4패턴을 독립된 `z.strictObject`로 고정해 command 봉투가 재사용한다.
+**`payloads.ts`** — 명령 인자 패턴의 building block 4종이다. 무한의 명령 어휘는 인자 구조로 보면 4패턴으로 수렴한다. 이 4패턴을 독립된 `z.strictObject`로 고정해 command 봉투가 재사용한다. `target`과 `instanceId` 중 정확히 하나를 받는 명령(`combat:attack`·`talk:ask`·`world:hideItem`)이 함께 쓰는 검사 함수 `hasExactlyOneRoomTarget`·`hasOrdinalOnlyWithTarget`도 여기 있다.
 
 | 스키마 | shape | 용도 |
 |------|------|------|
 | `noArgsPayloadSchema` | `{}` | (a) 무인자. 대상이나 텍스트 없이 동작만 한다(예: 둘러보기) |
-| `targetOrdinalPayloadSchema` | `{ target: string(1..32), ordinal?: int(1..99) }` | (b) 대상+서수. 같은 이름의 대상이 여럿일 때 n번째를 지목한다(생략 시 첫 번째). 상한은 모듈 상수 `COMMAND_TARGET_MAX`(32)·`COMMAND_ORDINAL_MAX`(99)가 정하고, `progress:study`가 이 블록을 spread한다. `combat:attack`·`item:get`·`progress:cast`는 `target`이 선택이라 spread하지 않고 `shape.target`·`shape.ordinal`을 필드 단위로 가져와 형태·상한의 단일 출처를 지킨다 |
+| `targetOrdinalPayloadSchema` | `{ target: string(1..32), ordinal?: int(1..99) }` | (b) 대상+서수. 같은 이름의 대상이 여럿일 때 n번째를 지목한다(생략 시 첫 번째). 상한은 모듈 상수 `COMMAND_TARGET_MAX`(32)·`COMMAND_ORDINAL_MAX`(99)가 정하고, `progress:study`가 이 블록을 spread한다. `combat:attack`·`item:get`·`progress:cast`·`talk:ask`는 `target`이 선택이라 spread하지 않고 `shape.target`·`shape.ordinal`을 필드 단위로 가져와 형태·상한의 단일 출처를 지킨다 |
 | `commandIdSchema` | `string(1..64)` | (4패턴 외 보조) 명령이 지목하는 개체·사람 id(`instanceId`·`characterId`). 상한은 `COMMAND_ID_MAX`(64)이고 입력 위생용이다. 완전 일치로 해석한다. 이벤트 쪽 id는 서버가 만드는 값이라 상한을 두지 않는다. 배럴이 `COMMAND_ID_MAX`·`CHAT_TEXT_MAX`·`COMMAND_TARGET_MAX`를 노출해 클라이언트 입력란의 `maxLength`가 같은 값을 쓴다 |
 | `correlationIdFieldSchema` | `string(0..64)`, optional | (4패턴 외 보조) 모든 명령의 상관 키 `id`(아래 `commands.ts` 목록의 `id?: string`). 상한은 `CORRELATION_ID_MAX`(64)이고 입력 위생용이다. 서버가 뜻을 읽지 않고 되돌려 주기만 하는 값이라 빈 문자열도 받으며, 그래서 `commandIdSchema`와 따로 둔다. 새 명령의 `id`도 이 스키마를 쓴다. `correlationId.test.ts`가 `clientCommandSchema`의 모든 갈래를 열거해 강제한다. 객체 수준 검사(`refine`)가 붙은 갈래는 올바른 견본 프레임으로 다시 보며, 견본이 없는 갈래가 있으면 실패한다 |
 | `targetSecondaryPayloadSchema` | `{ target: string, secondary: string }` | (c) 대상+보조대상. 두 대상을 엮는다(예: 상자에 열쇠 사용) |
@@ -181,5 +181,5 @@
 | `map:view` | [`region-map.md`](region-map.md) |
 | `marriage:*` | [`marriage.md`](marriage.md) |
 | `memo:*`·`progress:statUpgrade` | [`growth-personal-commands.md`](growth-personal-commands.md) |
-| `talk:*` | [`monster-talk.md`](monster-talk.md) |
+| `talk:*`(`talk:ask`의 지목은 `combat:attack`처럼 `target`(+`ordinal`)과 `instanceId` 중 정확히 하나) | [`monster-talk.md`](monster-talk.md) |
 | `vote:*` | [`vote-ballot.md`](vote-ballot.md) |

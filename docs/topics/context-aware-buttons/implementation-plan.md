@@ -93,28 +93,29 @@
   world:room과 방을 본 결과의 creatures에 unkillable을 더한다.
   ```
 
-### [ ] Story 3: 방 정보에 수련장의 직업을 싣는다
+### [x] Story 3: 방 정보에 수련장의 직업을 싣는다
 - **Type**: tdd
 - **Goal**: 방 정보가 `trainingClass`를 실어, 화면이 지금 방이 어느 직업의 수련장인지 안다.
 - **Tasks**:
-  - [ ] T3.1 — Add required trainingClass to the room view schema
+  - [x] T3.1 — Add required trainingClass to the room view schema
     - `packages/shared/src/protocol/roomView.ts`의 `roomViewShape`에 1~8의 정수 또는 `null`로 더한다. 필드 없음, 0, 9, 소수를 거부하는 테스트를 먼저 쓴다.
     - `obscured` 주석의 비는 필드 목록에 `trainingClass`를 더한다.
-  - [ ] T3.2 — Project trainingClass from the room bits
+  - [x] T3.2 — Project trainingClass from the room bits
     - `packages/server/src/world/roomView.ts`의 `projectRoomBase`에서 방에 `RTRAIN`(`progression/train.ts`)이 있으면 `trainingRoomClass(room)`(`progression/classChange.ts`), 없으면 `null`이다. `trainingRoomClass`는 `RTRAIN`을 보지 않으므로 먼저 확인한다.
     - `obscuredView`는 `null`을 싣는다.
     - `world/`가 `progression/`을 처음 가져온다. 순환이 생기지 않는지 `pnpm deps:check`로 확인한다.
-  - [ ] T3.3 — Test all eight training rooms and obscured views
+  - [x] T3.3 — Test all eight training rooms and obscured views
     - `progression/train.testutil.ts`의 `trainingFlagsForClass`로 1~8을 모두 본다. 직업 비트만 있고 `RTRAIN`이 없는 방은 `null`이다.
     - 어두운 방과 실명한 관찰자가 보는 수련장도 `null`이다.
-  - [ ] T3.4 — Add trainingClass to every room fixture
+  - [x] T3.4 — Add trainingClass to every room fixture
     - `makeRoom`은 `null`을 쓴다. 방을 통째로 적은 파일은 `exitPlaces:`로 찾으며 약 31개다. `packages/client/e2e/`의 `exitMap.spec.ts`, `leakCheck.spec.ts`를 포함한다.
-  - [ ] T3.5 — Document the trainingClass field
+  - [x] T3.5 — Document the trainingClass field
     - `docs/specs/world-view.md`의 페이로드와 가려진 방의 규칙, `docs/specs/protocol-events.md`, `docs/specs/protocol-history.md`와 `version.ts`의 93 항목.
 - **Completion Criteria**:
-  - [ ] shared 테스트가 필드 없음과 범위 밖의 값을 거부하고 `null`과 1~8을 받는 것을 확인한다
-  - [ ] 서버 테스트가 수련장 8종의 값, 수련장이 아닌 방의 `null`, 가려진 방의 `null`을 확인한다
-  - [ ] 전체 검사 통과
+  - [x] shared 테스트가 필드 없음과 범위 밖의 값을 거부하고 `null`과 1~8을 받는 것을 확인한다
+  - [x] 서버 테스트가 수련장 8종의 값, 수련장이 아닌 방의 `null`, 가려진 방의 `null`을 확인한다
+  - [x] 전체 검사 통과
+- **Done**: 4bdb674f26001f20348b5f9e9c27f802e2a636d3
 - **Commit**: `feat(server): 방 정보에 수련장의 직업을 싣는다`
   ```
   수련장이면 1~8, 아니면 null이다. 어둡거나 눈이 멀어 가려진 방도 null이다.

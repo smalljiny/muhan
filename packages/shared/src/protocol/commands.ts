@@ -2,10 +2,13 @@ import { z } from 'zod'
 import {
   commandIdSchema,
   correlationIdFieldSchema,
+  hasExactlyOneRoomTarget,
+  hasOrdinalOnlyWithTarget,
   targetOrdinalPayloadSchema,
   CHARACTER_NAME_MAX,
   CHAT_TEXT_MAX,
   COMMAND_TARGET_MAX,
+  type RoomTargetFields,
 } from './payloads.js'
 import { clearOptionCommandSchema, setOptionCommandSchema } from './accountCommands.js'
 import { quitCommandSchema, saveCommandSchema } from './accountCommands.js'
@@ -92,21 +95,6 @@ function hasKeyOrdinalOnlyWithKey(command: DoorKeyFields): boolean {
 function hasKeyOnlyForKeyedAction(command: DoorKeyFields): boolean {
   const hasKeyField = command.key !== undefined || command.keyOrdinal !== undefined
   return !hasKeyField || KEYED_DOOR_ACTIONS.has(command.action)
-}
-
-/**
- * 방 대상 지목 규칙 — 이름(`target`, 선택 `ordinal`)과 개체 id(`instanceId`) 중 **정확히 하나**를 싣는다.
- * ordinal은 같은 이름 대상의 서수라 target이 있을 때만 뜻이 있다. combat:attack이 쓰고, 같은 지목 형태를
- * 가진 명령이 공유하도록 모듈 로컬 술어로 둔다(복제 금지).
- */
-type RoomTargetFields = { target?: string; ordinal?: number; instanceId?: string }
-
-function hasExactlyOneRoomTarget(command: RoomTargetFields): boolean {
-  return (command.target === undefined) !== (command.instanceId === undefined)
-}
-
-function hasOrdinalOnlyWithTarget(command: RoomTargetFields): boolean {
-  return command.ordinal === undefined || command.target !== undefined
 }
 
 /** 몬스터 서수는 몬스터 이름이 있을 때만 의미가 있다 — item:merchant 전용 술어. */
