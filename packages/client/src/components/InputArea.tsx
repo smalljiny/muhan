@@ -365,6 +365,8 @@ export function InputArea({
           suggestions={suggestions}
           text={text}
           idle={!composing && text.trim() === ''}
+          canTrain
+          canUpDmg
           spellToggle={spellToggle}
           onFill={fillFromBar}
           onRun={runFromBar}

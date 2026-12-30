@@ -4,6 +4,7 @@ import { PROTOCOL_VERSION } from 'shared'
 import { describe, expect, it, vi, type Mock } from 'vitest'
 
 import { App } from './App'
+import { alignClocks } from './test/alignedClock.testutil'
 import {
   driveToEntered,
   driveToResumed,
@@ -397,6 +398,11 @@ describe('App', () => {
   })
 
   describe('train and inventory buttons', () => {
+    alignClocks()
+
+    /** 막 옮겨 온 `수련`과 `잠력격발`의 누름을 막는 시간을 보낸다. */
+    const settle = () => vi.setSystemTime(Date.now() + 700)
+
     function renderInRoom() {
       const user = userEvent.setup()
       const send = vi.fn<(data: string) => void>()
@@ -404,6 +410,7 @@ describe('App', () => {
       render(<App socketFactory={() => socket} />)
       driveToEntered(socket)
       emit(socket, roomEvent(makeRoom()))
+      settle()
       return { user, send, socket }
     }
 
@@ -434,6 +441,19 @@ describe('App', () => {
       // progress:trained는 describeEvent가 `[수련] 레벨 <level> (+<levelsGained>)` 한 줄로 요약한다(승급 시 ` · 무적|초인`).
       const log = within(screen.getByRole('log', { name: '기록' }))
       expect(log.getByText('[수련] 레벨 6 (+1)')).toBeInTheDocument()
+    })
+
+    it('방이 바뀌어 막 옮겨 온 수련은 700ms 뒤에야 보낸다', async () => {
+      const { user, send, socket } = renderInRoom()
+      emit(socket, roomEvent(makeEmptyRoom()))
+      send.mockClear()
+
+      await user.click(screen.getByRole('button', { name: '수련' }))
+      expect(send).not.toHaveBeenCalled()
+
+      settle()
+      await user.click(screen.getByRole('button', { name: '수련' }))
+      expect(parsedFrame(send, 'progress:train')).toEqual({ type: 'progress:train' })
     })
 
     it('shows the error banner when the server rejects 수련 with rule_rejected', async () => {

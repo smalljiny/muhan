@@ -219,32 +219,33 @@
   공격은 권하지 않고 주문의 대상 버튼에서도 뺀다. 직접 친 명령은 그대로 보낸다.
   ```
 
-### [ ] Story 7: 수련과 잠력격발의 자격 규칙을 shared에 둔다
+### [x] Story 7: 수련과 잠력격발의 자격 규칙을 shared에 둔다
 - **Type**: tdd
 - **Goal**: 화면과 서버가 함께 쓸 두 자격 규칙이 `shared`에 있고, 수련 규칙이 서버의 `train()`과 같은 것을 테스트가 고정한다.
 - **Tasks**:
-  - [ ] T7.1 — Add training and up-damage eligibility rules to shared
+  - [x] T7.1 — Add training and up-damage eligibility rules to shared
     - `packages/shared/src/progression/`에 새 파일(예: `eligibility.ts`)을 두고 `canTrainHere(cls, trainingClass)`와 `canUseUpDmg(cls)`를 만든다. 무적 9와 초인 10은 이 파일의 이름 있는 상수로 둔다.
     - `canTrainHere`는 `trainingClass`가 `null`이 아니고, 직업이 10이 아니며, 직업이 9 이상이거나 `trainingClass`와 같을 때 참이다.
     - `canUseUpDmg`는 직업이 9 이상일 때 참이다.
-  - [ ] T7.2 — Export the rules from shared progression and root
+  - [x] T7.2 — Export the rules from shared progression and root
     - 화면이 쓸 `progression/index.ts`와 서버가 쓰는 루트 `src/index.ts`에서 내보낸다. `progression/index.test.ts`는 내보내는 이름의 목록과 루트와 같은 함수인지를 보므로 함께 고친다.
-  - [ ] T7.3 — Replace the server up-damage class check with the shared rule
+  - [x] T7.3 — Replace the server up-damage class check with the shared rule
     - `packages/server/src/combat/upDmg.ts`의 `canUseUpDmg`를 지우고 `ws/handlers/upDmg.ts`가 `shared`에서 가져온다. 쓰이지 않게 된 import도 지운다. 함수의 테스트는 `shared`로 옮긴다.
-  - [ ] T7.4 — Test the shared training rule against the server train function
+  - [x] T7.4 — Test the shared training rule against the server train function
     - `packages/server/src/progression/`에 새 테스트 파일을 둔다. 직업 1~12와 수련장 8종, 수련장이 아닌 방의 모든 조합(108개)을 본다.
     - 캐릭터는 실명이 아니고 경험치와 돈이 충분해야 한다. 그래야 거부의 까닭이 직업과 방뿐이다. 방은 `trainingFlagsForClass`로 만들고, `trainingClass`는 서버의 방 투영과 같은 식으로 구한다.
     - `canTrainHere`의 값과 `train()`의 `ok`가 같다.
-  - [ ] T7.5 — Preserve server train and up-damage rejection behavior
+  - [x] T7.5 — Preserve server train and up-damage rejection behavior
     - `progression/train.ts`는 고치지 않는다. `ws/handlers/upDmg.ts`는 가져오는 곳만 바꾼다. 거부 문구를 보는 기존 테스트의 기대값은 고치지 않는다.
-  - [ ] T7.6 — Update the location of the class rule in the up-damage doc
+  - [x] T7.6 — Update the location of the class rule in the up-damage doc
     - `docs/specs/up-damage.md`에서 `canUseUpDmg`의 위치. 버튼의 설명은 Story 9에서 고친다.
 - **Completion Criteria**:
-  - [ ] shared 테스트가 두 규칙의 경계(직업 8, 9, 10, 11과 `null`)를 확인한다
-  - [ ] 서버 테스트가 108개 조합에서 `canTrainHere`와 `train()`의 결과가 같은 것을 확인한다
-  - [ ] `grep -rn 'function canUseUpDmg' packages/shared/src packages/server/src --include='*.ts'`가 `packages/shared` 아래의 한 줄만 출력한다
-  - [ ] 수련과 잠력격발의 거부를 보는 기존 서버 테스트가 기대값을 고치지 않고 통과하고, 커밋 전에 `git diff HEAD --stat -- packages/server/src/progression/train.ts`의 출력이 비어 있다
-  - [ ] 전체 검사 통과
+  - [x] shared 테스트가 두 규칙의 경계(직업 8, 9, 10, 11과 `null`)를 확인한다
+  - [x] 서버 테스트가 108개 조합에서 `canTrainHere`와 `train()`의 결과가 같은 것을 확인한다
+  - [x] `grep -rn 'function canUseUpDmg' packages/shared/src packages/server/src --include='*.ts'`가 `packages/shared` 아래의 한 줄만 출력한다
+  - [x] 수련과 잠력격발의 거부를 보는 기존 서버 테스트가 기대값을 고치지 않고 통과하고, 커밋 전에 `git diff HEAD --stat -- packages/server/src/progression/train.ts`의 출력이 비어 있다
+  - [x] 전체 검사 통과
+- **Done**: 03478496a78462a24c9dae2292c22aabbfe5b8ae
 - **Commit**: `feat(shared): 수련과 잠력격발의 자격 규칙을 함께 쓴다`
   ```
   서버의 잠력격발 직업 판정을 shared로 옮기고, 수련할 수 있는 자리의 규칙을

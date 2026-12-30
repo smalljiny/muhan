@@ -90,6 +90,8 @@ const BAR: SuggestionBarProps = {
   text: '',
   idle: true,
   spellToggle: null,
+  canTrain: true,
+  canUpDmg: true,
   onFill: vi.fn(),
   onRun: vi.fn(),
   onCast: vi.fn(),
@@ -190,6 +192,25 @@ describe('판정하는 때', () => {
     expect(bar).toHaveAttribute('data-fade', 'start')
     expect(layout.scrollLeft).toBe(100)
   })
+
+  it.each(['canTrain', 'canUpDmg'] as const)(
+    '%s만 바뀌어도 다시 정하고, 스크롤은 그대로 둔다',
+    (shown) => {
+      layout.scrollWidth = 250
+      const { bar, update } = renderBar()
+      scrollTo(bar, 100)
+      expect(bar).toHaveAttribute('data-fade', 'both')
+
+      layout.scrollWidth = 200
+      update({ [shown]: false })
+      expect(bar).toHaveAttribute('data-fade', 'start')
+
+      layout.scrollWidth = 250
+      update({ [shown]: true })
+      expect(bar).toHaveAttribute('data-fade', 'both')
+      expect(layout.scrollLeft).toBe(100)
+    },
+  )
 
   it('출구가 바뀔 때', () => {
     const moveTo = renderExits(makeRoom())
