@@ -51,7 +51,7 @@ describe('라운드 통지기 — 무기 떨굼 알림', () => {
       'character:stats>t1',
     ])
     expect(h.sent.slice(1, 3).map((s) => s.event)).toEqual(
-      weaponDropEvents({ droppedWeapon: t1Sword }),
+      weaponDropEvents({ droppedWeapon: t1Sword }, { refresh: true }),
     )
   })
 

@@ -255,9 +255,11 @@ describe('무기 떨굼 — 자동 반격 알림', () => {
     withRolls([MONSTER_HIT, ...DROP_STRIKE], () => h.runCreatureTick())
 
     expect(typesFor(h, A)).toEqual([...NOTICE, 'character:stats'])
-    expect(only(h.eventsFor(A), 'inventory:updated').items).toEqual([
-      { id: sword._id, name: sword.name, equipped: false, slot: null },
-    ])
+    expect(only(h.eventsFor(A), 'inventory:updated')).toEqual({
+      type: 'inventory:updated',
+      items: [{ id: sword._id, name: sword.name, equipped: false, slot: null }],
+      refresh: true,
+    })
     expect(h.eventsFor(B)).toEqual([])
   })
 

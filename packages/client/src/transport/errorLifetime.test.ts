@@ -263,6 +263,17 @@ describe('clearsTransientErrorOn', () => {
     expect(clearsTransientErrorOn({ ...ROOM, refresh: true })).toBe(false)
   })
 
+  it('명령의 결과인 inventory:updated는 일시 오류를 해제하고, 자동 반격의 떨굼 알림 두 건은 남긴다', () => {
+    const updated = {
+      type: 'inventory:updated',
+      items: [{ id: 'obj-1', name: '장검', equipped: false, slot: null }],
+    } as const satisfies ServerEvent
+
+    expect(clearsTransientErrorOn(updated)).toBe(true)
+    expect(clearsTransientErrorOn({ ...updated, refresh: true })).toBe(false)
+    expect(clearsTransientErrorOn({ type: 'combat:weaponDropped' })).toBe(false)
+  })
+
   it('지역 지도는 사람이 청한 답이면 해제하고, 저절로 다시 청한 답이면 해제하지 않는다', () => {
     const answer = mapEvent()
     expect(clearsTransientErrorOn(answer)).toBe(true)
@@ -270,7 +281,7 @@ describe('clearsTransientErrorOn', () => {
     expect(clearsTransientErrorOn(ROOM, true)).toBe(true)
   })
 
-  it('world:room 밖의 이벤트는 타입 분류표를 따른다', () => {
+  it('표지가 없는 이벤트는 타입 분류표를 따른다', () => {
     expect(clearsTransientErrorOn({ type: 'session:entered', characterId: 'c1' })).toBe(true)
     expect(clearsTransientErrorOn({ type: 'system:reload', reason: 'r' })).toBe(false)
   })

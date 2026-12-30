@@ -169,7 +169,7 @@ function sendDrainObserved(ctx: RoundContext, report: CombatRoundReport): void {
 function sendWeaponDrop(ctx: RoundContext, report: CombatRoundReport, characterId: string): void {
   const counter = report.counters.find((entry) => entry.characterId === characterId)
   if (counter === undefined) return
-  for (const event of weaponDropEvents(counter.outcome)) {
+  for (const event of weaponDropEvents(counter.outcome, { refresh: true })) {
     isolate(ctx, characterId, 'weapon-drop', () => ctx.deps.sendToCharacter(characterId, event))
   }
 }

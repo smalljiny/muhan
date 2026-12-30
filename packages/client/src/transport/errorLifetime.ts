@@ -80,6 +80,7 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'item:taken': true,
   'item:gotAll': true,
   // 착용·벗기·무장·쥐기 결과(v27) — 본인 조작의 결과라 일시 오류를 해제한다(item:dropped 선례).
+  // 단 `refresh` 표지가 붙은 inventory:updated는 예외다(clearsTransientErrorOn).
   'inventory:updated': true,
   'item:equipped': true,
   'item:unequipped': true,
@@ -331,10 +332,12 @@ export function clearsTransientError(type: ServerEvent['type']): boolean {
 /**
  * 수신한 이벤트 하나가 transient 오류를 해제하는지 판정한다. 타입 분류표를 따르되, `refresh` 표지가 붙은
  * `world:room`은 틱 처리가 보낸 같은 방 갱신(배회 몬스터 등장·퇴장 등)이라 본인 조작 결과가 아니므로 해제하지
- * 않는다. 있는 방이 바뀌어 화면이 저절로 다시 청한 지역 지도의 답(automaticMap)도 같은 까닭으로 해제하지 않는다.
+ * 않는다. 표지가 붙은 `inventory:updated`(자동 반격의 무기 떨굼)와, 있는 방이 바뀌어 화면이 저절로 다시 청한 지역
+ * 지도의 답(automaticMap)도 같은 까닭으로 해제하지 않는다.
  */
 export function clearsTransientErrorOn(event: ServerEvent, automaticMap = false): boolean {
   if (event.type === 'world:room' && event.refresh === true) return false
+  if (event.type === 'inventory:updated' && event.refresh === true) return false
   if (event.type === 'map:result' && automaticMap) return false
   return clearsTransientError(event.type)
 }
