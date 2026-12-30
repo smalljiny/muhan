@@ -28,7 +28,7 @@ export interface RoundAudience {
 /** 와이어 타격 필드 — `combat:round`의 `counter`(= melee `received`) 형태에서 파생한다. */
 type StrikeResult = NonNullable<CombatRoundEvent['counter']>
 
-/** AttackOutcome에서 와이어 타격 필드 4개만 골라낸다(died·specialAttack·messageInputs는 싣지 않는다). */
+/** AttackOutcome에서 와이어 타격 필드 4개만 골라낸다(died·specialAttack·droppedWeapon·messageInputs는 싣지 않는다). */
 function toStrike(outcome: AttackOutcome): StrikeResult {
   return {
     hit: outcome.hit,

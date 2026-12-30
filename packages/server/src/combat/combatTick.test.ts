@@ -798,6 +798,7 @@ describe('createCombatTick — 사망 취소 상태 표적(D8)', () => {
     fumble: false,
     died: false,
     specialAttack: null,
+    droppedWeapon: null,
     messageInputs: { attacks: [] },
   }
 

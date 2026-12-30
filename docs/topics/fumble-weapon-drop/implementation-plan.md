@@ -42,36 +42,37 @@
   공격 시작 때의 사본을 쓰면 공격 도중 바뀐 값이 다음 타격에 반영되지 않는다.
   ```
 
-### [ ] Story 2: 무기 떨굼 이벤트를 프로토콜과 화면에 더한다
+### [x] Story 2: 무기 떨굼 이벤트를 프로토콜과 화면에 더한다
 - **Type**: tdd
 - **Goal**: 새 이벤트 `combat:weaponDropped`를 받으면 전투 로그에 `당신은 무기를 떨어뜨렸습니다.`를 한 줄 보여 준다(G4).
 - **Tasks**:
-  - [ ] T2.1 — Add failing schema and version tests for combat:weaponDropped
+  - [x] T2.1 — Add failing schema and version tests for combat:weaponDropped
     - 폴더: `packages/shared/src/protocol/`
     - `events.combat.test.ts`: `{ type: 'combat:weaponDropped' }`는 통과하고, 다른 필드가 붙으면 거부되는지 본다.
     - `version.test.ts`, `index.test.ts`: 기대하는 버전을 91에서 92로 바꾼다.
-  - [ ] T2.2 — Add the event schema to the server event union and bump version to 92
+  - [x] T2.2 — Add the event schema to the server event union and bump version to 92
     - `packages/shared/src/protocol/combatEvents.ts`: 내용 없는 `z.strictObject`를 만든다. `combatUpDmgExpiredEventSchema`와 같은 형태다. 본인에게만 보낸다고 주석에 적는다.
     - `packages/shared/src/protocol/events.ts`: import와 `serverEventSchema` 유니온에 더한다.
     - `packages/shared/src/protocol/version.ts`: 91을 92로 올리고 변경 이력 주석을 더한다.
-  - [ ] T2.3 — Add failing client tests for the new event
+  - [x] T2.3 — Add failing client tests for the new event
     - `packages/client/src/components/describeEvent.test.ts`: 문장을 검사한다.
     - 같은 폴더의 `combatLogFilter.test.ts`(전투 로그에 보임), `streamChannel.test.ts`(`game`), `logCategory.test.ts`(`공격` 분류).
     - `packages/client/src/transport/errorLifetime.test.ts`: `NON_CLEARING_TYPES`에 더한다.
-  - [ ] T2.4 — Handle the new event in the client text and classification tables
+  - [x] T2.4 — Handle the new event in the client text and classification tables
     - `packages/client/src/components/describeEvent.ts`: `describeCombatEvent`에 문장을 더하고 머리 주석을 맞춘다.
     - `packages/client/src/components/combatLogFilter.ts`: `COMBAT_LOG_TYPES`를 `true`로 둔다.
     - `packages/client/src/components/logCategory.ts`: `LOG_GROUP`을 다른 전투 이벤트처럼 `'combat'`으로 둔다. 화면 분류는 `공격`이 된다.
     - `packages/client/src/transport/errorLifetime.ts`: `CLEARS_TRANSIENT_ERROR`를 `false`로 둔다.
     - `packages/client/src/test/serverEventSamples.combat.testutil.ts`: 표본을 더한다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared exec vitest run src/protocol`이 통과한다.
-  - [ ] `pnpm --filter client exec vitest run src/components src/transport`가 통과한다.
-  - [ ] 스키마 테스트가 추가 필드가 붙은 `combat:weaponDropped`를 거부함을 검사한다.
-  - [ ] 화면 테스트가 문장이 정확히 `당신은 무기를 떨어뜨렸습니다.`임을 검사한다.
-  - [ ] 분류 테스트가 전투 로그에 보이는 것과 떠 있는 오류 문구를 지우지 않는 것을 검사한다.
-  - [ ] 프로토콜 버전 테스트가 92를 기대하며 통과한다.
-  - [ ] 전체 검사가 통과한다.
+  - [x] `pnpm --filter shared exec vitest run src/protocol`이 통과한다.
+  - [x] `pnpm --filter client exec vitest run src/components src/transport`가 통과한다.
+  - [x] 스키마 테스트가 추가 필드가 붙은 `combat:weaponDropped`를 거부함을 검사한다.
+  - [x] 화면 테스트가 문장이 정확히 `당신은 무기를 떨어뜨렸습니다.`임을 검사한다.
+  - [x] 분류 테스트가 전투 로그에 보이는 것과 떠 있는 오류 문구를 지우지 않는 것을 검사한다.
+  - [x] 프로토콜 버전 테스트가 92를 기대하며 통과한다.
+  - [x] 전체 검사가 통과한다.
+- **Done**: 845666c64d9546343aad5d58d1caae02bcf6e3e2
 - **Commit**: `feat(shared): 무기 떨굼 알림 이벤트를 더하고 프로토콜을 92로 올린다`
   ```
   본인에게만 보내는 내용 없는 이벤트다. 웹 클라이언트는 전투 로그에
