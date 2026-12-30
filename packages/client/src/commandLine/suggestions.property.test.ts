@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 
 import { makeItemView } from '../test/inventoryFixtures.testutil.js'
 import { expectAllSeen, resolveSeed } from '../test/property.testutil.js'
-import { makeEmptyRoom } from '../test/roomFixtures.testutil.js'
+import { makeCreatures, makeEmptyRoom } from '../test/roomFixtures.testutil.js'
 import { callableTargetText, numbered, type TargetVerb } from './commandText.js'
 import { interpretCommandLine } from './interpretCommandLine.js'
 import { ORACLE_VERB_TABLE } from './oracleVerbTable.js'
@@ -57,7 +57,7 @@ const rest = fc.oneof(
 )
 
 interface World {
-  readonly creatures: readonly string[]
+  readonly creatures: readonly { readonly name: string; readonly unkillable: boolean }[]
   /** 이름이 겹치지 않는다. 첫 사람이 본인이다. */
   readonly people: readonly string[]
   readonly carried: readonly string[]
@@ -66,7 +66,7 @@ interface World {
 }
 
 const world: fc.Arbitrary<World> = fc.record({
-  creatures: names,
+  creatures: fc.array(fc.record({ name, unkillable: fc.boolean() }), { maxLength: 4 }),
   people: fc.uniqueArray(name, { maxLength: 4 }),
   carried: names,
   items: names,
@@ -76,12 +76,7 @@ const world: fc.Arbitrary<World> = fc.record({
 function sourcesOf({ creatures, people, carried, items, exits }: World) {
   return {
     room: makeEmptyRoom({
-      creatures: creatures.map((it, i) => ({
-        instanceId: `m${String(i)}`,
-        name: it,
-        level: 1,
-        unkillable: false,
-      })),
+      creatures: makeCreatures(creatures),
       occupants: people.map((it, i) => ({ characterId: `c${String(i)}`, name: it })),
       items: items.map((it, i) => ({ instanceId: `i${String(i)}`, name: it })),
       exits: [...exits],
@@ -119,7 +114,7 @@ const KINDS = Object.keys(VERBS_OF) as readonly PickedKind[]
 function namesOfKind(it: World, kind: PickedKind): readonly string[] {
   switch (kind) {
     case 'creature':
-      return it.creatures
+      return it.creatures.map((creature) => creature.name)
     case 'person':
       return it.people
     case 'carried':
@@ -127,6 +122,12 @@ function namesOfKind(it: World, kind: PickedKind): readonly string[] {
     case 'roomItem':
       return it.items
   }
+}
+
+const TALK_PARTNER_VERBS: readonly TargetVerb[] = ['대화', '봐']
+
+function isTalkPartner(it: World, kind: PickedKind, index: number): boolean {
+  return kind === 'creature' && it.creatures[index]?.unkillable === true
 }
 
 /** 목록에서 고른 자리. 목록이 모두 비면 값을 버린다. */
@@ -188,7 +189,7 @@ describe('suggestionsFor properties', () => {
         else if (has('말')) seen.speech++
         else if (has('0 설정', '70 설정')) seen.wimpyValue++
         else if (has('가')) seen.exit++
-        else if (has('공격', '봐', '따라', '버려', '주워')) seen.action++
+        else if (has('공격', '대화', '봐', '따라', '버려', '주워')) seen.action++
         else if (items.some(({ kind }) => kind === 'fill')) seen.names++
         else if (items.length === 0 && ORACLE_VERB_TABLE.some(({ verb }) => verb === trimmed)) {
           seen.verb++
@@ -202,7 +203,15 @@ describe('suggestionsFor properties', () => {
 
   it('부름말을 채우면 고른 대상을 부르는 동작이 나온다', () => {
     const seed = resolveSeed()
-    const seen = { creature: 0, person: 0, carried: 0, roomItem: 0, ordinal: 0, merged: 0 }
+    const seen = {
+      creature: 0,
+      talkPartner: 0,
+      person: 0,
+      carried: 0,
+      roomItem: 0,
+      ordinal: 0,
+      merged: 0,
+    }
     fc.assert(
       fc.property(picked, ([it, { kind, index }]) => {
         const list = namesOfKind(it, kind)
@@ -222,12 +231,13 @@ describe('suggestionsFor properties', () => {
                 callableTargetText(verb as TargetVerb, list, index) === text,
             ),
         )
-        const callable = VERBS_OF[kind].filter(
-          (verb) => callableTargetText(verb, list, index) !== null,
-        )
+        const partner = isTalkPartner(it, kind, index)
+        const verbs: readonly TargetVerb[] = partner ? TALK_PARTNER_VERBS : VERBS_OF[kind]
+        const callable = verbs.filter((verb) => callableTargetText(verb, list, index) !== null)
         expect(target === undefined).toBe(callable.length === 0)
         if (target === undefined) return
-        seen[kind]++
+        seen[partner ? 'talkPartner' : kind]++
+        expect(target.actions.map((action) => action.label)).toStrictEqual(callable)
 
         const { items } = suggestionsFor({ text: `${target.callWord} `, ...sources })
         const candidates = list.map((candidate) => ({ name: candidate }))

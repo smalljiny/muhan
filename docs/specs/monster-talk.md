@@ -269,7 +269,7 @@ action  = { kind: 'attack' } | { kind: 'given', itemName }
 
 키워드는 둘째 인자의 단어만 쓴다. 금지 문자를 지우고 32자로 자르며, 남는 글자가 없으면 기본 대화다. 둘째 인자의 서수와 셋째 이후 인자는 버린다.
 
-방 패널의 이야기 상대(`MUNKIL`) 행에 있는 `대화` 버튼은 입력란을 거치지 않고 `talk:ask{instanceId}`를 보내 기본 대화를 한다([`world-view.md`](world-view.md)).
+방 패널의 이야기 상대(`MUNKIL`) 행에 있는 `대화` 버튼은 입력란을 거치지 않고 `talk:ask{instanceId}`를 보내 기본 대화를 한다([`world-view.md`](world-view.md)). 추천의 `대화` 버튼은 `계석치무 대화`를 친 것과 같아 `talk:ask{target, ordinal?}`를 보낸다([`transport-shell.md`](transport-shell.md#추천)).
 
 ## 표시
 

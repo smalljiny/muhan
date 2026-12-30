@@ -44,6 +44,22 @@ export function makeEmptyRoom(overrides: Partial<RoomState> = {}): RoomState {
   })
 }
 
+/** 이름만 주면 해칠 수 있는 몬스터다. 이야기 상대는 `talkPartner`로 만든다. */
+export type CreatureSpec = string | { readonly name: string; readonly unkillable: boolean }
+
+export function talkPartner(name: string): CreatureSpec {
+  return { name, unkillable: true }
+}
+
+/** 방의 몬스터 목록. id는 차례대로 `m0`, `m1`이다. */
+export function makeCreatures(specs: readonly CreatureSpec[]): RoomState['creatures'] {
+  return specs.map((spec, i) => ({
+    instanceId: `m${String(i)}`,
+    level: 1,
+    ...(typeof spec === 'string' ? { name: spec, unkillable: false } : spec),
+  }))
+}
+
 /**
  * 방 스냅샷에 discriminator를 얹어 와이어 `world:room` 이벤트로 만든다.
  */

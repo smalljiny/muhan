@@ -2,7 +2,12 @@
 import { describe, expect, it } from 'vitest'
 
 import { makeItemView } from '../test/inventoryFixtures.testutil.js'
-import { makeEmptyRoom } from '../test/roomFixtures.testutil.js'
+import {
+  makeCreatures,
+  makeEmptyRoom,
+  talkPartner,
+  type CreatureSpec,
+} from '../test/roomFixtures.testutil.js'
 import type { InventoryState } from '../transport/inventoryState.js'
 import type { RoomState } from '../transport/roomState.js'
 import {
@@ -16,13 +21,8 @@ const SELF = 'self'
 
 type Carried = InventoryState[number]
 
-function creatures(...names: readonly string[]): RoomState['creatures'] {
-  return names.map((name, i) => ({
-    instanceId: `m${String(i)}`,
-    name,
-    level: 1,
-    unkillable: false,
-  }))
+function creatures(...specs: readonly CreatureSpec[]): RoomState['creatures'] {
+  return makeCreatures(specs)
 }
 
 function items(...names: readonly string[]): RoomState['items'] {
@@ -77,6 +77,24 @@ describe('종류마다의 동작', () => {
         actions: [
           { label: '공격', text: '늙은 공격' },
           { label: '봐', text: '늙은 봐' },
+        ],
+      },
+    ])
+  })
+
+  it('이야기 상대는 대화, 봐', () => {
+    expect(
+      ofKind('creature', {
+        room: makeEmptyRoom({ creatures: creatures(talkPartner('계석치무')) }),
+      }),
+    ).toStrictEqual([
+      {
+        kind: 'creature',
+        label: '계석치무',
+        callWord: '계석치무',
+        actions: [
+          { label: '대화', text: '계석치무 대화' },
+          { label: '봐', text: '계석치무 봐' },
         ],
       },
     ])
@@ -177,6 +195,38 @@ describe('이름과 부름말', () => {
     expect(targets[1]?.actions).toStrictEqual([
       { label: '공격', text: '늙은 2 공격' },
       { label: '봐', text: '늙은 2 봐' },
+    ])
+  })
+
+  // 이름이 같은 몬스터와 이야기 상대가 한 방에 섞인 경우를 만든 목록이다.
+  it('이야기 상대와 몬스터를 받은 차례대로 두고 번호를 함께 센다', () => {
+    const targets = ofKind('creature', {
+      room: makeEmptyRoom({
+        creatures: creatures(talkPartner('계석치무'), '계석치무', talkPartner('계석치무')),
+      }),
+    })
+    expect(targets.map(({ label, actions }) => [label, actions])).toStrictEqual([
+      [
+        '계석치무',
+        [
+          { label: '대화', text: '계석치무 대화' },
+          { label: '봐', text: '계석치무 봐' },
+        ],
+      ],
+      [
+        '계석치무 2',
+        [
+          { label: '공격', text: '계석치무 2 공격' },
+          { label: '봐', text: '계석치무 2 봐' },
+        ],
+      ],
+      [
+        '계석치무 3',
+        [
+          { label: '대화', text: '계석치무 3 대화' },
+          { label: '봐', text: '계석치무 3 봐' },
+        ],
+      ],
     ])
   })
 

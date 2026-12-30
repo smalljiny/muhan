@@ -2,7 +2,12 @@
 import { describe, expect, it } from 'vitest'
 
 import { makeItemView } from '../test/inventoryFixtures.testutil.js'
-import { makeEmptyRoom } from '../test/roomFixtures.testutil.js'
+import {
+  makeCreatures,
+  makeEmptyRoom,
+  talkPartner,
+  type CreatureSpec,
+} from '../test/roomFixtures.testutil.js'
 import type { InventoryState } from '../transport/inventoryState.js'
 import type { RoomState } from '../transport/roomState.js'
 import {
@@ -13,7 +18,7 @@ import {
 } from './suggestions.js'
 
 interface World {
-  readonly creatures?: readonly string[]
+  readonly creatures?: readonly CreatureSpec[]
   /** 본인 `나`는 늘 있다. */
   readonly people?: readonly string[]
   readonly carried?: readonly string[]
@@ -25,12 +30,7 @@ interface World {
 function roomOf({ creatures = [], people = [], items = [], exits = [], obscured }: World) {
   return makeEmptyRoom({
     exits: [...exits],
-    creatures: creatures.map((name, i) => ({
-      instanceId: `m${String(i)}`,
-      name,
-      level: 1,
-      unkillable: false,
-    })),
+    creatures: makeCreatures(creatures),
     occupants: ['나', ...people].map((name) => ({ characterId: `c-${name}`, name })),
     items: items.map((name, i) => ({ instanceId: `i${String(i)}`, name })),
     ...(obscured === undefined ? {} : { obscured }),
@@ -104,6 +104,23 @@ describe('빈 입력줄', () => {
     )
   })
 
+  // 몬스터와 이야기 상대가 섞인 경우를 만든 목록이다.
+  it('이야기 상대의 이름도 몬스터와 함께 받은 차례대로 셋까지 보인다', () => {
+    const suggestedNames = (creatures: readonly CreatureSpec[]) =>
+      suggest('', { creatures, people: ['타이'] }).items.slice(3)
+
+    expect(suggestedNames([talkPartner('계석치무'), '늙은 해적'])).toStrictEqual([
+      fill('계석치무', '계석치무'),
+      fill('늙은 해적', '늙은'),
+      fill('타이', '타이'),
+    ])
+    expect(suggestedNames(['들쥐', '계석치무', talkPartner('계석치무'), '해적'])).toStrictEqual([
+      fill('들쥐', '들쥐'),
+      fill('계석치무', '계석치무'),
+      fill('계석치무 2', '계석치무 2'),
+    ])
+  })
+
   it('소지품과 도망수치는 넣지 않는다', () => {
     expect(suggest('', { carried: ['단검'] })).toStrictEqual(plain(LOOK, INVENTORY, HELP))
   })
@@ -160,6 +177,15 @@ describe('대상을 고름', () => {
       )
     },
   )
+
+  it('이야기 상대에게는 대화와 봐만 권한다', () => {
+    const world = { creatures: [talkPartner('계석치무')] }
+    expect(suggest('계석치무', world)).toStrictEqual(
+      plain(run('대화', '계석치무 대화'), run('봐', '계석치무 봐')),
+    )
+    expect(suggest('계석치무 대', world)).toStrictEqual(plain(run('대화', '계석치무 대화')))
+    expect(suggest('계석치무 공격', world)).toStrictEqual(speech('계석치무 공격'))
+  })
 
   it.each(['해적 공', '해적 공격', '해적   공'])('%j: 나머지로 시작하는 동작만 보인다', (text) => {
     expect(suggest(text, { creatures: ['해적'] })).toStrictEqual(plain(run('공격', '해적 공격')))

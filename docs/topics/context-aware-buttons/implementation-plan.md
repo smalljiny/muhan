@@ -153,36 +153,37 @@
   이름과 번호로는 숨은 몬스터나 별칭 때문에 다른 대상에게 갈 수 있다.
   ```
 
-### [ ] Story 5: 방 패널에 이야기 상대를 따로 묶는다
+### [x] Story 5: 방 패널에 이야기 상대를 따로 묶는다
 - **Type**: tdd
 - **Goal**: 해칠 수 없는 대상이 `이야기 상대` 목록에 이름과 `대화` 버튼으로 나오고, 버튼은 누른 행의 대상과 대화한다.
 - **Tasks**:
-  - [ ] T5.1 — Add talk command text to the verb table
+  - [x] T5.1 — Add talk command text to the verb table
     - `packages/client/src/commandLine/commandText.ts`의 `COMMAND_TYPES`에 `대화: 'talk:ask'`를 더한다.
     - `callsTarget`은 `talk:ask`에 `keyword`가 있으면 거짓이어야 한다. 이름의 뒷말이 키워드로 읽힌 글을 맞는 글로 보지 않게 한다.
     - `commandText.test.ts`의 동사 표와 `commandText.property.test.ts`의 `VERBS`에도 더한다.
-  - [ ] T5.2 — Add talk method to the websocket client
+  - [x] T5.2 — Add talk method to the websocket client
     - `packages/client/src/transport/wsClient.ts`에 `talk(instanceId)`를 `attack` 옆에 두고 `talk:ask{instanceId}`를 보낸다. `wsClient.commands.test.ts`에서 프레임과 미연결일 때의 `false`를 본다.
-  - [ ] T5.3 — Add talk action that logs a retypable command
+  - [x] T5.3 — Add talk action that logs a retypable command
     - `packages/client/src/useGameActions.ts`에 `attack`과 같은 모양으로 더한다. 로그의 글은 `계석치무 대화`이고 번호는 나누기 전의 `creatures` 전체에서 센다.
     - `useGameActions.test.ts`의 `CASES`와 `MISSING`에 더한다. 이름이 같은 `몬스터` 뒤에 있는 이야기 상대의 글은 `계석치무 2 대화`다.
-  - [ ] T5.4 — Split unkillable creatures into a talk section in RoomPanel
+  - [x] T5.4 — Split unkillable creatures into a talk section in RoomPanel
     - `packages/client/src/components/RoomPanel.tsx`에 `onTalk`를 더하고, `몬스터`와 `사람` 사이에 제목과 `aria-label`이 `이야기 상대`인 목록을 둔다. 대상이 없으면 제목도 그리지 않는다. `몬스터`도 같다.
     - 행은 이름과 `대화`뿐이다. 이름에는 `--color-monster`를 쓰지 않는다. `data-instance-id`는 둔다.
     - 연결이 `ready`가 아니면 누를 수 없다.
     - `GameScreen.tsx`에서 `actions.talk`를 넘긴다.
     - `RoomPanel.test.tsx`와 `App.panels.test.tsx`에 테스트를 더한다.
-  - [ ] T5.5 — Document the talk section
+  - [x] T5.5 — Document the talk section
     - `docs/glossary.md`의 "게임 대상의 이름"에 `이야기 상대`(코드 `unkillable`, 비트 `MUNKIL`).
     - `DESIGN.md`의 게임 화면 표에서 `오른쪽: 방`의 차례와 이야기 상대의 행.
     - `docs/specs/transport-shell.md`의 `RoomPanel` 설명과 버튼의 글 표, `docs/specs/world-view.md`의 클라이언트 렌더와 표시 규칙.
 - **Completion Criteria**:
-  - [ ] `RoomPanel.test.tsx`가 두 목록의 나눔과 차례, 이야기 상대 행에 레벨과 `공격`이 없는 것, 한쪽만 있을 때 다른 제목이 없는 것, 미연결일 때 `대화`가 비활성인 것을 확인한다
-  - [ ] 이름이 같은 이야기 상대 둘 가운데 둘째 행을 누르면 둘째의 `instanceId`를 보내는 것을 테스트가 확인한다
-  - [ ] 로그의 글에 붙는 번호를 `creatures` 전체에서 세는 것을 테스트가 확인한다
-  - [ ] `commandText` 테스트가 `keyword`로 읽히는 글을 맞는 글로 보지 않는 것을 확인한다
-  - [ ] `grep -c '이야기 상대' docs/glossary.md DESIGN.md docs/specs/transport-shell.md docs/specs/world-view.md`가 네 파일 모두 1 이상을 출력한다
-  - [ ] 전체 검사 통과
+  - [x] `RoomPanel.test.tsx`가 두 목록의 나눔과 차례, 이야기 상대 행에 레벨과 `공격`이 없는 것, 한쪽만 있을 때 다른 제목이 없는 것, 미연결일 때 `대화`가 비활성인 것을 확인한다
+  - [x] 이름이 같은 이야기 상대 둘 가운데 둘째 행을 누르면 둘째의 `instanceId`를 보내는 것을 테스트가 확인한다
+  - [x] 로그의 글에 붙는 번호를 `creatures` 전체에서 세는 것을 테스트가 확인한다
+  - [x] `commandText` 테스트가 `keyword`로 읽히는 글을 맞는 글로 보지 않는 것을 확인한다
+  - [x] `grep -c '이야기 상대' docs/glossary.md DESIGN.md docs/specs/transport-shell.md docs/specs/world-view.md`가 네 파일 모두 1 이상을 출력한다
+  - [x] 전체 검사 통과
+- **Done**: e393a9a9300260f50291babdfdb7ea8bc2ffe293
 - **Commit**: `feat(client): 해칠 수 없는 몬스터를 이야기 상대로 묶고 대화 버튼을 둔다`
   ```
   공격할 수 없는 대상의 행에서 레벨과 공격 버튼을 빼고, 누른 행의 대상과
