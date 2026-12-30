@@ -411,7 +411,7 @@ progress:classChangeComposing {} · progress:classChanged {}   // 본인 상태 
 ```
 
 - 두 명령 모두 인자가 없다. 새 직업은 서버가 정한다 — 직업을 받으면 조작 프레임으로 다른 직업을 고를 수 있다.
-- 거부는 `error{rule_rejected, 원문, correlationId: id}` 1건이고 상태를 바꾸지 않는다. 확정 성공 응답 순서는 `progress:classChanged` → `character:stats`다. 직업 값은 싣지 않는다(클라이언트에 직업 라이브 상태가 없다).
+- 거부는 `error{rule_rejected, 원문, correlationId: id}` 1건이고 상태를 바꾸지 않는다. 확정 성공 응답 순서는 `progress:classChanged` → `character:stats`다. `progress:classChanged`에는 직업 값이 없고, 새 직업은 뒤따르는 `character:stats`의 `class`로 안다.
 - 클라이언트 분류: `CLEARS_TRANSIENT_ERROR`는 두 이벤트 true, `COMBAT_LOG_TYPES`는 둘 다 false다.
 - 판별 union variant를 더해 프로토콜 번호를 올렸다. 번호는 [`transport-protocol.md`](transport-protocol.md)가 담당한다.
 

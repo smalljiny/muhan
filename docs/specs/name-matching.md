@@ -113,7 +113,7 @@ else if(!strncmp(str, spllist[c].splstr, strlen(str))) { match++; splno = c; }
 
 ### id 지목
 
-id 지목은 대상 해석 단계만 이름 지목과 갈린다. `resolveRoomCreatureById`·`resolveRoomItemById`·`createRoomPlayerByIdResolver`는 이름·서수 매칭 대신 id **완전 일치**로 찾고, 후보 자격은 이름 리졸버와 같은 함수(`isCreatureTargetable`·`isItemTargetable`·`resolveOccupantName`)로 거른다. 그래서 DM 투명·`MINVIS`·`OINVIS`에 걸린 개체는 id를 알아도 찾히지 않고, 이름이 해석되지 않는 점유자는 id로도 지목되지 않는다. 사람 id 리졸버는 `room.occupants`에 있는 characterId만 돌려준다. 명령의 앞 게이트와 뒤 판정은 호출부가 이름 경로와 같은 코드·같은 순서로 태운다.
+id 지목은 대상 해석 단계만 이름 지목과 갈린다. `resolveRoomCreatureById`·`resolveRoomItemById`·`createRoomPlayerByIdResolver`는 이름·서수 매칭 대신 id **완전 일치**로 찾고, 후보 자격은 이름 리졸버와 같은 함수(`isCreatureTargetable`·`isItemTargetable`·`resolveOccupantName`)로 거른다. 그래서 DM 투명·`MINVIS`·`OINVIS`에 걸린 개체는 id를 알아도 찾히지 않고, 이름이 해석되지 않는 점유자는 id로도 지목되지 않는다. 사람 id 리졸버는 `room.occupants`에 있는 characterId만 돌려준다. 명령의 앞 게이트와 뒤 판정은 호출부가 이름 경로와 같은 코드·같은 순서로 태운다. 몬스터를 id로 지목하는 명령은 공격(`combat:attack`), 주문(`progress:cast`), 대화(`talk:ask`)다.
 
 ### 연결 (1회 생성 공유)
 
@@ -162,7 +162,7 @@ id 지목은 대상 해석 단계만 이름 지목과 갈린다. `resolveRoomCre
 
   자기 지목은 공격 주문·몬스터 먼저 디버프에서 없음이고, 사람 먼저 디버프에서는 "아직 쓸 수 없는 주문입니다."(미연결)다.
 - **질의 전처리** — `command5.c:76`의 첫 바이트 대문자화는 영문 플레이어명 관례이며 한글에 무효라 이식하지 않는다. 서수 토큰 분해·SOV 어순 처리도 입력 계층 담당이다.
-- **생존·은신 게이트** — `hpcur > 0`과 `MHIDDN`은 `find_crt`에 없어 두지 않는다. 결과적으로 **숨은 몬스터는 방 목록에 안 보여도 이름으로는 지목된다** — 표시 경로(`roomView.isCreatureHidden`)와 의도된 비대칭이다. id 경로(`resolveRoomCreatureById`)도 `MHIDDN`을 거르지 않아 숨은 몬스터가 `instanceId`로 찾힌다. 방 목록에 안 보이는 개체의 id를 클라이언트가 알 경로는 표시 경로(`roomView`)가 막고, 리졸버가 따로 막지는 않는다.
+- **생존·은신 게이트** — `hpcur > 0`과 `MHIDDN`은 `find_crt`에 없어 두지 않는다. 결과적으로 **숨은 몬스터는 방 목록에 안 보여도 이름으로는 지목된다** — 표시 경로(`roomView.isCreatureHidden`)와 의도된 비대칭이다. id 경로(`resolveRoomCreatureById`)도 `MHIDDN`을 거르지 않아 숨은 몬스터가 `instanceId`로 찾힌다. 방 목록(`roomView`)은 숨은 몬스터의 id를 싣지 않지만, id가 `<방 번호>:c<순번>` 형식이라 조작한 클라이언트는 추측할 수 있다. 공격·몬스터 대상 주문·대화가 모두 이 리졸버를 쓰므로, 추측한 id로 숨은 몬스터를 지목하면 응답에서 그 이름을 알 수 있다. 리졸버는 이를 막지 않는다.
 
 ### 미연결 소비자
 

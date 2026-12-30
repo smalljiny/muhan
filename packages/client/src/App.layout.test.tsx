@@ -8,7 +8,7 @@ import { driveToEntered, driveToSelecting, emit, makeFakeSocket } from './test/a
 import { openExtraInputs } from './test/extraInputs.testutil'
 import { inventorySnapshotEvent, makeItemView } from './test/inventoryFixtures.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
-import { makeStats, statsEvent } from './test/statsFixtures.testutil'
+import { invincibleStats, statsEvent } from './test/statsFixtures.testutil'
 
 function renderEntered() {
   const socket = makeFakeSocket()
@@ -19,7 +19,7 @@ function renderEntered() {
 
 function renderFull() {
   const socket = renderEntered()
-  emit(socket, statsEvent(makeStats()))
+  emit(socket, statsEvent(invincibleStats()))
   emit(
     socket,
     inventorySnapshotEvent('entry', [
@@ -29,7 +29,7 @@ function renderFull() {
       makeItemView({ id: 'z', name: '막대', useVerb: 'zap' }),
     ]),
   )
-  emit(socket, roomEvent(makeRoom()))
+  emit(socket, roomEvent(makeRoom({ trainingClass: 1 })))
   return socket
 }
 

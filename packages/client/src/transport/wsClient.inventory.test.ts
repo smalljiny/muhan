@@ -1,5 +1,5 @@
 // WsClient 본인 인벤 상태 — inventory:snapshot이 통째로 교체하고, inventory:added가 index 위치에 끼우며,
-// progress:studied가 소비 항목을, inventory:removed가 나열한 항목을 뺀다. 재연결 구간에는 직전 값을 유지한다(stats 선례).
+// progress:studied가 소비 항목을, inventory:removed가 나열한 항목을 뺀다. 재연결 구간에는 직전 값을 유지한다(room 선례).
 import { describe, it, expect } from 'vitest'
 import type { InventoryItemView, ServerEvent } from 'shared'
 import {

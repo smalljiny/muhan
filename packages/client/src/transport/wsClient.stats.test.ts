@@ -1,5 +1,5 @@
 // WsClient stats 상태 — character:stats 스냅샷이 snapshot.stats를 통째로 교체하고,
-// 다른 이벤트·재연결로는 바뀌지 않음을 검증한다(room 선례).
+// 다른 이벤트·재연결로는 바뀌지 않으며, 다른 캐릭터의 값이 남지 않음을 검증한다.
 import { describe, it, expect } from 'vitest'
 import type { ServerEvent } from 'shared'
 import { makeRoom, roomEvent } from '../test/roomFixtures.testutil.js'
@@ -18,6 +18,7 @@ const STATS_B = makeStats({
   level: 3,
   stats: [16, 18, 12, 10, 9],
   gold: 537,
+  class: 2,
 })
 
 const PROGRESS_TRAINED: ServerEvent = {
@@ -83,5 +84,24 @@ describe('WsClient stats state', () => {
     expect(client.getSnapshot().stats).toBe(before)
     last().emit(statsEvent(STATS_B))
     expect(client.getSnapshot().stats).toEqual(STATS_B)
+  })
+
+  it('session:entered에서 비운다', () => {
+    const { client, last } = connectedHarness()
+    last().emit({ type: 'session:entered', characterId: 'c1' })
+    last().emit(statsEvent(STATS_A))
+    last().emit({ type: 'session:entered', characterId: 'c1' })
+    expect(client.getSnapshot().stats).toBeNull()
+  })
+
+  it('session:resumed는 같은 캐릭터면 두고 다른 캐릭터면 비운다', () => {
+    const { client, last } = connectedHarness()
+    last().emit({ type: 'session:entered', characterId: 'c1' })
+    last().emit(statsEvent(STATS_A))
+    const before = client.getSnapshot().stats
+    last().emit({ type: 'session:resumed', characterId: 'c1' })
+    expect(client.getSnapshot().stats).toBe(before)
+    last().emit({ type: 'session:resumed', characterId: 'c2' })
+    expect(client.getSnapshot().stats).toBeNull()
   })
 })

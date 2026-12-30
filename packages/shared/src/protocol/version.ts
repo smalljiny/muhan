@@ -173,5 +173,10 @@
  * 92 — fumble-weapon-drop: 무기 떨굼 알림 이벤트 combat:weaponDropped와 inventory:updated의 선택 필드 refresh. 판별
  * union variant와 strict 객체 필드 추가로 구버전이 거부한다. 병합 직전 develop 값(91) + 1이며, 앞서면 develop + 1로
  * 다시 매긴다.
+ *
+ * 93 — context-aware-buttons: character:stats의 필수 class, world:room과 info:result{action:'look', kind:'room'}의
+ * creatures[]에 필수 unkillable, 같은 두 방 정보에 필수 trainingClass. strict 객체의 필수 필드 추가로 구버전과 서로
+ * 거부한다. 명령 talk:ask는 target이 선택이 되고 instanceId를 받는다(둘 중 정확히 하나). 이름 지목은 그대로지만
+ * 구버전 서버가 instanceId 지목을 거부한다. 병합 직전 develop 값(92) + 1이며, 앞서면 develop + 1로 다시 매긴다.
  */
-export const PROTOCOL_VERSION = 92
+export const PROTOCOL_VERSION = 93

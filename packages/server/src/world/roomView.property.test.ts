@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import fc from 'fast-check'
 import type { RoomNode } from 'shared'
 import { intInRangeArb } from 'shared/property/arbitraries.testutil'
+import { RTRAIN } from '../progression/train.js'
 import { XINVIS, XSECRT } from './door.js'
 import { MINVIS, OINVIS, PBLIND, PDINVI, PHIDDN, PINVIS, PLIGHT } from './hexFlags.js'
 import { RDARKN, RDARKR } from './roomFlags.js'
@@ -20,8 +21,8 @@ import {
 /**
  * 방 뷰 시야 게이트 property 테스트(스펙 §3.3·§3.8, `docs/specs/property-testing.md` 규약).
  *
- * 무작위 방(RDARKR/RDARKN 비트·출구·아이템·몬스터)·점유자·캐릭터 flags·게임 시각·시야 특성에서
- * - (a) `obscured`가 있으면 내용 필드(name·longDesc·배열 다섯)가 모두 비었고 roomId는 남는다.
+ * 무작위 방(RDARKR/RDARKN 비트·수련장 비트·출구·아이템·몬스터)·점유자·캐릭터 flags·게임 시각·시야 특성에서
+ * - (a) `obscured`가 있으면 내용 필드(name·longDesc·배열 다섯·trainingClass)가 모두 비었고 roomId는 남는다.
  * - (b) `judgeSight`가 `clear`인 관찰자의 뷰는 시야 입력을 모두 밝게 둔 투영(낮 12시, 어둠 비트 제거)과 같다.
  *   `clear`가 아니면 `obscured`가 판정 결과와 같다.
  * - (c) PBLIND 관찰자는 늘 `obscured === 'blind'`다.
@@ -48,6 +49,8 @@ const characterArb = fc.record({ flags: charFlagsArb, traits: traitsArb })
 
 const scenarioArb = fc.record({
   darkBits: fc.subarray([RDARKR, RDARKN]),
+  /** 수련장 비트와 직업 비트 셋. 가려진 방이 수련장의 직업을 흘리지 않는지 본다. */
+  trainingBits: fc.subarray([RTRAIN, RTRAIN + 1, RTRAIN + 2, RTRAIN + 3]),
   hour: intInRangeArb(0, 23),
   occupants: fc.subarray([...IDS]),
   characters: fc.record({
@@ -75,7 +78,7 @@ function characterOf(s: Scenario, id: string): { flags: string; traits: SightTra
 function roomOf(s: Scenario, darkBits: readonly number[]): RoomNode {
   return makeRoom({
     roomId: 7,
-    flags: roomFlags(...darkBits),
+    flags: roomFlags(...darkBits, ...s.trainingBits),
     exits: [makeExit('동'), makeExit('숨은문', exitFlags(...s.exitBits))],
     items: [makeItem('7:0', '동전', s.itemInvisible ? flagsHex(OINVIS) : flagsHex())],
     creatures: [
@@ -125,6 +128,7 @@ describe('createRoomViewProjector — 시야 게이트 (property)', () => {
           occupants: [],
           items: [],
           creatures: [],
+          trainingClass: null,
           obscured: view.obscured,
         })
       }),

@@ -238,6 +238,7 @@ describe('createClassChangeHandler — 확정 성공', () => {
     }
     expect(events[1]).toMatchObject({
       type: 'character:stats',
+      class: 2,
       level: 1,
       experience: 0,
       ...expectedMax,

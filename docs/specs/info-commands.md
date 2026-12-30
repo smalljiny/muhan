@@ -376,7 +376,7 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 
 | ID | 결정 | 근거 |
 |---|---|---|
-| L-D1 `(xN)` 묶음 | 방 패널과 봐 방 결과 모두 몬스터를 개체마다 한 줄로 둔다 | 방 패널은 개체마다 `공격` 버튼과 `instanceId`를 단다. 같은 방이 두 모양으로 보이지 않게 한다 |
+| L-D1 `(xN)` 묶음 | 방 패널과 봐 방 결과 모두 몬스터를 개체마다 한 줄로 둔다 | 방 패널은 개체마다 `공격`이나 `대화` 버튼과 `instanceId`를 단다. 같은 방이 두 모양으로 보이지 않게 한다 |
 | L-D2 방 목록 문구 | 방 목록은 이름, 원본 묘사는 `봐 <몬스터>` | 묘사 문장은 버튼 행 라벨로 길다([`world-view.md`](world-view.md)) |
 | L-D3 지도 두루마리 | 일반 아이템 묘사로 처리(`special` 4 게시판은 게시판 목록으로 간다, [`bulletin-boards.md`](bulletin-boards.md)) | 지도 파일은 이식되지 않았다 |
 | L-D4 사람 묘사·결혼 | 사람·자신 `description`은 캐릭터 묘사 저장값, 기혼자는 PMARRI 문구를 그린다 | 묘사는 #346이 이식했다([`growth-personal-commands.md`](growth-personal-commands.md) §칭호·묘사). 결혼 상태는 #37이 `spouseName`으로 더했다([`marriage.md`](marriage.md)) |

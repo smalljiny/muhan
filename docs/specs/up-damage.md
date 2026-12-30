@@ -87,7 +87,7 @@ upDmg: z
 
 | 파일 | 역할 |
 |---|---|
-| `packages/server/src/combat/upDmg.ts` | 순수 판정. `canUseUpDmg`(class ≥ 9), `upDmgChance`, `upDmgSucceeds`, `upDmgWaitMessage`, 거부 문구 상수, `createUpDmgRng(mrand)`(굴림 seam, 생성 시 굴리지 않음) |
+| `packages/server/src/combat/upDmg.ts` | 순수 판정. `upDmgChance`, `upDmgSucceeds`, `upDmgWaitMessage`, 거부 문구 상수, `createUpDmgRng(mrand)`(굴림 seam, 생성 시 굴리지 않음). 직업 판정 `canUseUpDmg`(class ≥ 9)는 화면과 함께 쓰는 `packages/shared/src/progression/eligibility.ts`에 있다 |
 | `packages/server/src/ws/handlers/upDmg.ts` | `createUpDmgHandler` — `combat:upDmg` 핸들러 |
 | `packages/server/src/ws/upDmgExpiry.ts` | `createUpDmgExpiry` — 플레이어 한 명의 정리 전 만료값을 정리하는 **만료 정리 루틴**. 결과 `'none'`·`'expired'`·`'failed'`. 잠력격발과 직업 자기 강화 기술 다섯 개(`selfBuffs`)를 함께 정리한다(아래 "만료 루틴"). 대상 수집·정리·이벤트 매핑의 순수 함수는 `ws/timedSkillExpiry.ts` |
 | `packages/server/src/ws/upDmgExpiryWiring.ts` | `createUpDmgExpiryHandler` — 1Hz 슬롯 처리기. 틱당 `now`를 1회 읽고 라이브 플레이어를 순회해 루틴을 부른다 |
@@ -108,7 +108,7 @@ upDmg: z
 | 버전 | `PROTOCOL_VERSION` 21 |
 | `packages/client/src/transport/wsClient.ts` | `upDmg()` → `send({ type: 'combat:upDmg' })` |
 | `packages/client/src/useGameActions.ts`·`packages/client/src/components/InputArea.tsx` | `upDmg` 콜백과 `SuggestionBar` 연결 |
-| `packages/client/src/components/SuggestionBar.tsx` | 입력줄이 비었을 때 `잠력격발` 버튼을 클래스와 무관하게 노출하고 `disabled`를 다른 버튼과 공유한다. 자격·사용 중·대기 거부는 서버가 한다 |
+| `packages/client/src/components/SuggestionBar.tsx` | 입력줄이 비었을 때 `canUpDmg`가 참이면 `잠력격발` 버튼을 보이고 `disabled`를 다른 버튼과 공유한다. `InputArea.tsx`가 `character:stats`의 직업과 `shared/progression`의 `canUseUpDmg`로 정해 무적 이상에게만 보인다. 사용 중·대기는 보지 않으며, 거부는 직접 친 명령의 자격까지 모두 서버가 한다 |
 | `packages/client/src/components/describeEvent.ts` | 이벤트 3종을 오라클 문구로 그린다(아래 "동작 / 클라이언트 문구") |
 | `transport/errorLifetime.ts`·`components/combatLogFilter.ts` | 세 이벤트를 기존 분류(본인 결과·관찰 이벤트·시스템 통지)에 넣는다 |
 

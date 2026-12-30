@@ -197,6 +197,7 @@ describe('describeInfoEvent 위임', () => {
         ],
         items: [],
         creatures: [],
+        trainingClass: null,
       },
     }
 

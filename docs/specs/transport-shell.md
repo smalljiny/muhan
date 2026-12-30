@@ -12,9 +12,10 @@
 
 ### 클라이언트 (`packages/client`)
 
-- `src/transport/wsClient.ts` — 프레임워크 비의존 순수 TS `WsClient`. 연결/해제/수동 재연결, 송신 전 `clientCommandSchema` 검증, 수신 후 `serverEventSchema` parse, hello→ready 버전 협상, `sendEcho(text)` 송신(다른 송신 메서드와 같은 boolean 반환)을 제공한다. 명령 송신의 단일 경로는 `send(cmd): boolean`이다. `true`는 "스키마 검증을 통과했고 `socket.send` 호출이 예외 없이 끝났다"는 뜻이며 서버 도달이나 처리 성공이 아니다(결과·거부는 수신 이벤트로 온다). `false`는 검증 실패(`send-validation`), 소켓이 없거나 `readyState`가 OPEN이 아님(`not-connected`), `socket.send` 예외(`socket`) 중 하나이고 모두 `errors`에 기록한다. 사용자 조작 송신 메서드는 `send`를 재사용해 같은 boolean을 돌려준다 — `attack(instanceId)`·`getItem(instanceId)`(방 개체를 id로 지목), `dropItem(objectId)`(`item:drop`)·`removeItem(objectId)`(`item:remove`, 본인 소지품·착용품을 id로 지목하며 두 메서드의 프레임 형태가 같다), `cast(spell, CastTarget)`(`CastTarget`은 `self`·`creature{instanceId}`·`player{characterId}`이며 self는 대상 필드를 싣지 않는다), `train()`(인자 없음). 스냅샷에 이 조작을 위한 새 상태는 없다. `SocketFactory`(테스트가 fake `SocketLike`를 주입하는 확장 지점(seam))로 실제 `WebSocket` 생성을 감싸고, 불변 `WsClientSnapshot`을 `subscribe`/`getSnapshot`으로 노출한다(React `useSyncExternalStore` 호환). 세션 진입 서브상태(`session`)와 사용자 조작 기반 명령(`selectCharacter`·`createCharacter`·`deleteCharacter`)은 E10이 확장한다([`session-entry.md`](session-entry.md)). 수신 이벤트 기록 `events`는 `LoggedEvent { seq, event, previousRoom?, optionsDisplay? }`의 최근 `EVENT_LOG_LIMIT`(200)건만 유지한다 — `seq`는 인스턴스 단위로 0부터 단조 증가하며 재연결에도 이어지고(로그도 비우지 않는다), 상한으로 앞 항목이 빠져도 남은 항목의 `seq`·참조는 바뀌지 않는다. `previousRoom`은 `world:room`을 받을 때 적어 두는 직전 방의 `roomId`와 `obscured`이고, 버퍼 앞이 잘려도 방을 옮겼는지 가리는 데 쓴다. `optionsDisplay`는 설정 목록을 받을 때 정한 그리는 방법이다(§로그 안의 표). 스냅샷 `options`는 지금의 설정이고 이벤트를 기록하는 같은 스냅샷에서 바뀐다. 내가 한 명령은 `logCommand(text)`가 `commands`에 `LoggedCommand { seq, text, notice?, tip? }`로 적는다(보내지 않는다). 클라이언트의 알림은 `logNotice(text)`가 `notice`를, 처음 생긴 일의 안내는 `logTip(kind, text)`가 종류 `tip`을 붙여 같은 곳에 적는다. `seq`는 이벤트와 같은 번호를 이어 써서 번호 순서가 로그의 순서다. `commands`도 최근 `EVENT_LOG_LIMIT`건이고 재연결로 비우지 않으며, `events`가 상한에 차서 앞이 빠지면 남은 첫 이벤트보다 앞선 명령도 뺀다. `events`에서 빠지는 항목이 사람의 말이면 `olderChat`에 최근 `OLDER_CHAT_LIMIT`(100)건까지 따로 둔다. 번호와 참조가 그대로이고, 번호는 모두 `events`의 첫 번호보다 작다. 재연결하거나 다른 캐릭터로 들어와도 비우지 않는다. 전송 오류 `errors`는 최근 `TRANSPORT_ERROR_LIMIT`(50)건만 들어온 순서대로 유지한다. 상태 갱신(`dispatch`)은 원본 `ServerEvent`를 받는다. 본인 인벤 상태 `inventory: readonly InventoryItemView[] | null`은 진입 전 `null`이고, `inventory:snapshot`(entry·list·equipment)이 `items` 순서 그대로 통째로 교체하며, `inventory:added`는 `index` 위치에 끼운 새 배열로(길이보다 크면 끝에), `progress:studied`는 `consumedObjectId` 항목을 뺀 새 배열로, `inventory:updated`는 `items`의 각 항목을 같은 id 자리에서 교체한 새 배열로(`inventoryState.replaceById`, 모르는 id는 무시) 고친다. `null`인 동안 델타는 무시하고, 뺄 항목이 없거나 교체로 달라지는 것이 없으면 같은 참조를 유지해 통지하지 않는다. 재연결 구간에는 직전 값을 유지하고 새 진입 스냅샷이 교체한다(`stats` 선례). 상태를 고치는 이벤트의 로그 기록과 transient 오류 해제는 기존과 같다.
+- `src/transport/wsClient.ts` — 프레임워크 비의존 순수 TS `WsClient`. 연결/해제/수동 재연결, 송신 전 `clientCommandSchema` 검증, 수신 후 `serverEventSchema` parse, hello→ready 버전 협상, `sendEcho(text)` 송신(다른 송신 메서드와 같은 boolean 반환)을 제공한다. 명령 송신의 단일 경로는 `send(cmd): boolean`이다. `true`는 "스키마 검증을 통과했고 `socket.send` 호출이 예외 없이 끝났다"는 뜻이며 서버 도달이나 처리 성공이 아니다(결과·거부는 수신 이벤트로 온다). `false`는 검증 실패(`send-validation`), 소켓이 없거나 `readyState`가 OPEN이 아님(`not-connected`), `socket.send` 예외(`socket`) 중 하나이고 모두 `errors`에 기록한다. 사용자 조작 송신 메서드는 `send`를 재사용해 같은 boolean을 돌려준다 — `attack(instanceId)`·`talk(instanceId)`(`talk:ask`, 키워드 없는 기본 대화)·`getItem(instanceId)`(방 개체를 id로 지목), `dropItem(objectId)`(`item:drop`)·`removeItem(objectId)`(`item:remove`, 본인 소지품·착용품을 id로 지목하며 두 메서드의 프레임 형태가 같다), `cast(spell, CastTarget)`(`CastTarget`은 `self`·`creature{instanceId}`·`player{characterId}`이며 self는 대상 필드를 싣지 않는다), `train()`(인자 없음). 스냅샷에 이 조작을 위한 새 상태는 없다. `SocketFactory`(테스트가 fake `SocketLike`를 주입하는 확장 지점(seam))로 실제 `WebSocket` 생성을 감싸고, 불변 `WsClientSnapshot`을 `subscribe`/`getSnapshot`으로 노출한다(React `useSyncExternalStore` 호환). 세션 진입 서브상태(`session`)와 사용자 조작 기반 명령(`selectCharacter`·`createCharacter`·`deleteCharacter`)은 E10이 확장한다([`session-entry.md`](session-entry.md)). 수신 이벤트 기록 `events`는 `LoggedEvent { seq, event, previousRoom?, optionsDisplay? }`의 최근 `EVENT_LOG_LIMIT`(200)건만 유지한다 — `seq`는 인스턴스 단위로 0부터 단조 증가하며 재연결에도 이어지고(로그도 비우지 않는다), 상한으로 앞 항목이 빠져도 남은 항목의 `seq`·참조는 바뀌지 않는다. `previousRoom`은 `world:room`을 받을 때 적어 두는 직전 방의 `roomId`와 `obscured`이고, 버퍼 앞이 잘려도 방을 옮겼는지 가리는 데 쓴다. `optionsDisplay`는 설정 목록을 받을 때 정한 그리는 방법이다(§로그 안의 표). 스냅샷 `options`는 지금의 설정이고 이벤트를 기록하는 같은 스냅샷에서 바뀐다. 내가 한 명령은 `logCommand(text)`가 `commands`에 `LoggedCommand { seq, text, notice?, tip? }`로 적는다(보내지 않는다). 클라이언트의 알림은 `logNotice(text)`가 `notice`를, 처음 생긴 일의 안내는 `logTip(kind, text)`가 종류 `tip`을 붙여 같은 곳에 적는다. `seq`는 이벤트와 같은 번호를 이어 써서 번호 순서가 로그의 순서다. `commands`도 최근 `EVENT_LOG_LIMIT`건이고 재연결로 비우지 않으며, `events`가 상한에 차서 앞이 빠지면 남은 첫 이벤트보다 앞선 명령도 뺀다. `events`에서 빠지는 항목이 사람의 말이면 `olderChat`에 최근 `OLDER_CHAT_LIMIT`(100)건까지 따로 둔다. 번호와 참조가 그대로이고, 번호는 모두 `events`의 첫 번호보다 작다. 재연결하거나 다른 캐릭터로 들어와도 비우지 않는다. 전송 오류 `errors`는 최근 `TRANSPORT_ERROR_LIMIT`(50)건만 들어온 순서대로 유지한다. 상태 갱신(`dispatch`)은 원본 `ServerEvent`를 받는다. 본인 인벤 상태 `inventory: readonly InventoryItemView[] | null`은 진입 전 `null`이고, `inventory:snapshot`(entry·list·equipment)이 `items` 순서 그대로 통째로 교체하며, `inventory:added`는 `index` 위치에 끼운 새 배열로(길이보다 크면 끝에), `progress:studied`는 `consumedObjectId` 항목을 뺀 새 배열로, `inventory:updated`는 `items`의 각 항목을 같은 id 자리에서 교체한 새 배열로(`inventoryState.replaceById`, 모르는 id는 무시) 고친다. `null`인 동안 델타는 무시하고, 뺄 항목이 없거나 교체로 달라지는 것이 없으면 같은 참조를 유지해 통지하지 않는다. 재연결 구간에는 직전 값을 유지하고 새 진입 스냅샷이 교체한다(`room` 선례). 상태를 고치는 이벤트의 로그 기록과 transient 오류 해제는 기존과 같다.
 - `src/transport/inventoryState.ts` — 인벤 상태 전이 순수 함수 `insertAt(inventory, item, index)`(clamp)·`removeById(inventory, id)`(일치 없으면 같은 참조)·`replaceById(inventory, item)`(같은 id 자리에서 교체, 일치 없거나 이미 같은 객체면 같은 참조)와 `InventoryState` 타입. `shared/protocol` 타입만 import한다(`wsClient.ts` 순환 회피).
 - `src/transport/optionsState.ts` — 지금의 설정(`nextOptions`)과 설정 목록을 그리는 방법(`optionsDisplayOf`)을 정하는 순수 함수(§로그 안의 표).
+- `src/transport/statsState.ts` — 본인 스탯(`nextStats`)을 정하는 순수 함수와 `StatsState` 타입. 스냅샷의 `stats`는 모르면 `null`이고, `character:stats`가 통째로 바꾸며, 비우는 때는 설정과 같다. 진입할 때 `world:room`이 `character:stats`보다 먼저 오므로, 비우지 않으면 앞 캐릭터의 직업으로 새 방의 `수련`과 `잠력격발`을 정한다.
 - `src/transport/knownSpellsState.ts` — 배운 주문의 목록(`nextKnownSpells`)을 정하는 순수 함수. 스냅샷의 `knownSpells`는 모르면 `null`이고, `character:spells`가 통째로 바꾸며, `session:entered`와 다른 캐릭터의 `session:resumed`에서 `null`로 비운다. 설정과 같은 규칙이다(§추천의 주문).
 - `src/transport/appendBounded.ts` — 끝에 항목을 덧붙이고 최근 `limit`건만 남긴 새 배열을 돌려주는 순수 헬퍼(입력 불변, `limit`이 1 이상 정수가 아니면 `RangeError`). `events`·`olderChat`·`commands`·`errors` 기록과 이전 명령 목록이 함께 쓴다.
 - `src/transport/olderChat.ts` — `events`에서 밀려난 항목이 사람의 말인지 가려 `olderChat`에 붙이는 순수 함수. 사람의 말은 채팅 채널 가운데 공지를 뺀 열 가지다. `transport`는 `components`를 가져다 쓰지 않으므로 판정을 따로 두고, 테스트가 모든 이벤트 타입과 `chat:said`의 모든 채널에서 `streamChannel.ts`와 같은지 본다.
@@ -27,7 +28,7 @@
 - `src/commandLine/commandHistory.ts`·`useCommandHistory.ts` — 이전 명령의 순수 상태와, 최근 100개의 목록을 `App`에 두는 훅.
 - `src/commandLine/composeDraft.ts` — 글쓰기 칸의 글을 와이어의 줄로 나누고, 보낼 수 없는 까닭과 끝내는 줄을 가리는 순수 함수(§글쓰기 칸).
 - `src/commandLine/composer.ts`·`composerMail.ts`·`composerBoard.ts`·`useComposer.ts` — 글쓰기와 대화의 순수 상태기계와 훅([`mail.md`](mail.md) §composer 계약).
-- `src/components/GameScreen.tsx` — 진입한 뒤의 화면. 왼쪽 `SelfPanel`(스탯·소지품·착용 장비), 가운데 `GameLog`와 `InputArea`, 오른쪽 방 칸(`RoomPanel`)의 세 칸이다. `SelfPanel`은 방 유무와 무관하게 렌더한다(진입 스냅샷은 방과 별개로 온다). 전송 `status`가 `ready`가 아니면 조작에 `disabled`를 넘긴다. 폭이 1080px 이하이면(`useNarrowViewport.ts`) 한 단이 되어 `VitalsSummary`·`ExitRow`·`PanelButtons`를 더 그리고, 양옆 패널은 `usePanelSheet.ts`와 `SidePanel.tsx`가 아래에서 하나씩 연다. 폭이 바뀌어도 로그와 입력 영역은 다시 마운트되지 않는다. 품목 표에서 고른 상품과 설정 표가 채울 말은 로그와 입력 영역이 함께 쓰므로 여기서 든다(§로그 안의 표). 배치의 기준은 [`DESIGN.md`](../../DESIGN.md)의 "화면별 배치와 모바일"이다.
+- `src/components/GameScreen.tsx` — 진입한 뒤의 화면. 왼쪽 `SelfPanel`(스탯·소지품·착용 장비), 가운데 `GameLog`와 `InputArea`, 오른쪽 방 칸(`RoomPanel`)의 세 칸이다. `RoomPanel`은 출구, 몬스터, 이야기 상대, 사람, 사물의 차례로 보이고, `creatures[].unkillable`이 참인 몬스터를 이야기 상대로 나눈다. `SelfPanel`은 방 유무와 무관하게 렌더한다(진입 스냅샷은 방과 별개로 온다). 전송 `status`가 `ready`가 아니면 조작에 `disabled`를 넘긴다. 폭이 1080px 이하이면(`useNarrowViewport.ts`) 한 단이 되어 `VitalsSummary`·`ExitRow`·`PanelButtons`를 더 그리고, 양옆 패널은 `usePanelSheet.ts`와 `SidePanel.tsx`가 아래에서 하나씩 연다. 폭이 바뀌어도 로그와 입력 영역은 다시 마운트되지 않는다. 품목 표에서 고른 상품과 설정 표가 채울 말은 로그와 입력 영역이 함께 쓰므로 여기서 든다(§로그 안의 표). 배치의 기준은 [`DESIGN.md`](../../DESIGN.md)의 "화면별 배치와 모바일"이다.
 - `src/components/RegionMap.tsx`·`useRegionMap.ts`·`src/transport/mapState.ts` — 로그의 자리나 화면 전체에 겹쳐 여는 지역 지도와 그 상태. `map:result`는 로그에 적지 않는다. `지도` 버튼(`MapButton.tsx`)은 넓은 화면의 방 패널과 좁은 화면의 출구 줄 끝에 있다. 기준은 [`region-map.md`](region-map.md)다.
 - `src/components/InputArea.tsx` — 로그 아래의 입력 영역. 연 주문 서랍(`SpellDrawer`), 추천 버튼(`SuggestionBar`), 명령 입력란(`CommandInput`), 접어 둔 `추가 입력`(`<details>`) 순서다. 서랍의 여닫음을 들고 있고 저장하지 않는다. 입력줄의 글을 들고 있어 추천을 정하고 채운다. `App`이 준 줄임말 표로 그 글이 방 말하기로 나가는지도 가려 `CommandInput`에 `saying`으로 넘긴다. 편지나 게시글을 쓰는 동안에는 `CommandInput` 자리에 `ComposeBox`가 온다. `추가 입력`에는 `ChannelFilter`, `TextSizePicker`, `TellSoundCheckbox`가 있다. 좁은 화면에서는 서랍과 추천 버튼 사이에 출구 줄, 맨 아래에 패널을 여는 버튼과 `설정`, `로그아웃` 버튼이 더 온다.
 - `src/components/ComposeBox.tsx` — 편지와 게시글을 쓰는 여러 줄 칸(§글쓰기 칸). 쓰는 글을 들고 있다.
@@ -64,7 +65,7 @@
 - `src/components/logCategory.ts` — 줄의 분류를 정하는 순수 함수 `logCategoryOf(event, selfCharacterId)`. 분류는 이름(`처치`·`피격`·`회복`·`주문`·`공격`, 채팅 채널의 라벨, `물건`·`이동`·`알림`), 보이는 탭, 색 묶음(`tone`)이다. 채팅은 `streamChannelOf`, 전투는 `isCombatLogEvent`가 가리고, 전투 줄은 처치 → 피격 → 회복 → 주문 → 공격 순서로 처음 맞는 이름을 쓴다. 나를 노린 선공과 나를 향한 공격은 빗나가도 피격이다. 몬스터 대화(`talk:replied`·`talk:observed`)는 `action`으로 이름을 정한다([`monster-talk.md`](monster-talk.md) §와이어). 나머지 타입의 묶음 표 `LOG_GROUP`은 이벤트 타입 전체를 키로 요구해 타입이 늘면 컴파일되지 않는다. 분류마다 쓰는 색은 [`DESIGN.md`](../../DESIGN.md)의 "로그 한 줄"이 기준이다.
 - `src/components/describeEvent.ts` — 행 표시 문자열을 만드는 순수 함수. `world:room`은 `<방 이름> (#<roomId>)` 한 줄로 요약하고(로그는 보이는 방을 방 띠로 그리므로 이 문자열을 쓰지 않는다. 가려진 방(`obscured`)은 이름과 번호 대신 `obscuredRoomText.ts`의 어둠·실명 문구로, `dark`면 한 줄, `blind`면 두 줄이고 로그가 줄로 그린다), `combat:round`는 `<몬스터> · 받은 결과[ · 경험치 <N> 흡수당함] · 반격 결과[ · 처치][ · 사망]` 한 줄로(흡수 조각은 `expDrained`가 `null`이 아니면 0이어도 붙는다), `combat:drainObserved`는 `<몬스터>이/가 <표적>의 경험치를 갉아먹습니다!` 한 줄로(두 흡수 문구는 `describeExpDrain.ts`가 만든다), `combat:observed`는 `<공격자> → <대상> · 피해 N[ 치명]|빗나감[ · 무기 떨굼][ · 처치]` 한 줄로 요약하며(방 상태는 고치지 않는다), `item:gotGold`는 `당신은 <이름>을/를 줍습니다. 당신은 이제 <gold>냥을 갖고 있습니다.`, `item:observed`는 `<행위자>이/가 <이름>을/를 줍습니다.` 한 줄로 요약하고(조사는 아래 [이름 뒤 조사](#이름-뒤-조사)를 따른다. 방 목록은 이어지는 `world:room`이 교체한다), `item:got`은 `당신은 <이름>을/를 줍습니다.`로 요약한다. `chat:said`는 채널과 관계없이 `<speakerName>: <text>` 한 줄로 요약한다(채널은 분류 이름이 전한다. 본인 발화도 같은 형태다. 단 `speakerName`이 `null`이면 — 투명한 화자를 은둔감지(PDINVI) 없이 듣는 수신자의 say·yell·pose — 화자 자리만 `누군가`로 바꿔 `누군가: <text>`로 그린다, #259). `inventory:snapshot`은 `reason:'list'`일 때만 `소지품: A, B 2개.` 한 줄로 표시한다 — 착용하지 않은 아이템만 남긴 뒤 이웃한 같은 이름을 공용 모듈 `groupAdjacentNames.ts`의 `formatNameList`로 `이름 N개`(N≥2)로 묶어 쉼표로 나열하고, 없으면 `소지품: 없음.`이다(adjustment는 받지 않으므로 이름이 같으면 묶인다). `reason:'entry'`는 `null`(로그 행 없음, 진입 상태 동기화 전용)이다. 착용 계열 이벤트(`item:equipped`·`item:unequipped`·`item:burned`·`item:bounced`·착용 계열 `item:observed`)와 `inventory:snapshot{reason:'equipment'}`는 `describeEquipEvent.ts`에 위임하고(착용 계열 `item:observed`는 `describeItemEvent`가 `describeEquipObserved`로 넘긴다), `inventory:updated`는 `null`(로그 줄 없음, 상태 갱신 전용)이다. `combat:attacked`는 `당신 → <대상> · 피해 N[ 치명]|빗나감[ · 무기 떨굼][ · 실수][ · 처치]` 한 줄로 요약한다(결과·무기 떨굼 문구는 `combat:observed`와 같은 함수를 쓰고, top-level `fumble`이면 `실수`). `combat:weaponDropped`는 원본 문구 `당신은 무기를 떨어뜨렸습니다.` 한 줄이다. `progress:trained`는 `[수련] 레벨 <level>[ (+<levelsGained>)][ · 무적|초인]` 한 줄로 요약한다(`levelsGained`가 0이면 괄호 생략, `prestige`가 `invincible`이면 `무적`, `caretaker`면 `초인`). `character:stats`는 `null`(로그 줄 없음, 값은 `StatsPanel`이 보인다)이다. 시스템·세션·입퇴장 이벤트는 `describeSystemEvent.ts`에 위임한다 — `world:presence`는 `announce`일 때만 입퇴장 문장, `error`는 서버의 `message`, `debug:echo:result`는 모르는 명령이면 원본의 문구 `"<동사>": 이런 명령어는 없네요.`, 그 밖이면 `해석하지 못한 명령: <text>`이고(§추천의 모르는 명령), `system:hello`·`system:reload`·`session:*` 진입 이벤트·`inventory:added`는 `null`이다. 반환 타입은 `string | null`이고 모든 이벤트 타입에 문구나 `null`이 있다. 원시 JSON은 서버가 보내지 않는 조합(발광 버프를 남에게 거는 것 등)에만 남아 있다.
 - `src/components/describeEquipEvent.ts` — 착용 계열 이벤트의 로그 문구를 만드는 순수 모듈. `describeEquipEvent(event)`는 `string | null | undefined`를 돌려준다(`undefined`는 착용 이벤트가 아니라는 뜻이며 호출자가 다른 규칙으로 그린다). `item:equipped`는 `action`별로 `wear`면 wearflag별 동사구(`입었습니다.`·`신었습니다.`·`머리에 씁니다.`·`목에 두릅니다.` 등, `모두` 착용이나 표에 없는 번호는 `입었습니다.`), `wield`면 `당신은 <이름>으로/로 전투태세를 취합니다.`, `hold`면 `당신은 <이름>을/를 쥐었습니다.`로 그린다. `item:unequipped`는 `당신은 <목록>을/를 벗었습니다.`, `item:burned`와 `item:bounced`는 `action`별 고정 문구이다. `inventory:snapshot{reason:'equipment'}`는 `wearSlots.ts` 순서로 `착용 장비: 머리 X, 몸 Y.` 한 줄이고 착용품이 없으면 `착용 장비: 없음.`이다. `inventory:updated`는 `null`이다. `describeEquipObserved(event)`는 `item:observed`의 착용 계열 action(`wear`·`remove`·`wield`·`hold`·`bounce`, `isEquipObserved`로 판별)을 그린다 — `wear`·`remove`·`hold`는 `<행위자>이/가 <목록>을/를 <동사구>`, `wield`는 `<행위자>이/가 <목록>으로/로 무장합니다.`, `bounce`는 `<행위자>에게서 <목록>이/가 튕겨져 나갑니다.`이고, `itemNames`가 비면 `null`이다(스키마가 착용 계열의 빈 목록을 막으므로 방어 분기다). 이름 목록은 `formatNameList`로 묶어 잇고, 조사는 마지막 항목의 받침으로 `을/를`·`이/가`·`으로/로`에서 고른다. `describeEvent.ts`의 크기 상한 때문에 분리했다.
-- `src/components/StatsPanel.tsx` — `character:stats` 스냅샷(`WsClientSnapshot.stats`)을 그리는 순수 컴포넌트(`<section aria-label="스탯">`). 맨 위 이름 자리에 `레벨 <level>`(`<h2>`)을 두고(스냅샷에 이름과 직업이 없다), 체력·도력은 `현재/최대` 텍스트와 20칸 막대(`Meter20.tsx`, 값은 화면에 보이지 않는 `<meter>`가 전한다)로 보인다. 최대치가 0이면 막대를 빼고 텍스트만 보인다. 이어서 경험치·돈(`<gold>냥`)과 능력치 5개(`힘`·`민첩`·`맷집`·`지식`·`신앙심`, 원작 `command4.c` 문구, 튜플 순서)를 보인다. `stats`가 `null`이면 `스탯 정보를 기다리는 중…`이다. 라이브 영역이 아니다(`aria-live` 없음).
+- `src/components/StatsPanel.tsx` — `character:stats` 스냅샷(`WsClientSnapshot.stats`)을 그리는 순수 컴포넌트(`<section aria-label="스탯">`). 맨 위 이름 자리에 `레벨 <level>`(`<h2>`)을 두고(스냅샷에 이름은 없고, 직업은 번호로 오지만 적지 않는다), 체력·도력은 `현재/최대` 텍스트와 20칸 막대(`Meter20.tsx`, 값은 화면에 보이지 않는 `<meter>`가 전한다)로 보인다. 최대치가 0이면 막대를 빼고 텍스트만 보인다. 이어서 경험치·돈(`<gold>냥`)과 능력치 5개(`힘`·`민첩`·`맷집`·`지식`·`신앙심`, 원작 `command4.c` 문구, 튜플 순서)를 보인다. `stats`가 `null`이면 `스탯 정보를 기다리는 중…`이다. 라이브 영역이 아니다(`aria-live` 없음).
 - `src/components/groupAdjacentNames.ts` — 이웃한 같은 이름 묶음 `groupAdjacentNames(names)`와 표시 `formatNameGroup`(`이름 N개`, N≥2), 묶은 뒤 쉼표로 잇는 `formatNameList(names)`(`단검 2개, 방패`) 순수 함수. `formatNameList`는 `describeEvent`의 `소지품:` 문구와 `describeItemEvent`·`describeEquipEvent`의 이름 목록이, `formatNameGroup`은 `InventoryPanel` 소지품 구역이 쓴다. import 없음.
 - `src/components/wearSlots.ts` — 오라클 `equip_list`(`legacy/muhan/src/command3.c:637-682`) 표시 순서의 착용 슬롯 표 `WEAR_SLOT_ORDER`(20칸, slot = wearflag − 1: 머리·얼굴·목·목·몸·팔·손·손가락×8·다리·발·쥔물건·방패·무기)와 착용품을 그 순서로 라벨과 짝짓는 `orderEquipped`. slot이 `null`·범위 밖인 착용품은 빠지고, 같은 slot이 여럿이면 인벤 순서대로 모두 나온다.
 - `src/components/InventoryPanel.tsx` — 본인 인벤(`WsClientSnapshot.inventory`)을 그리는 순수 컴포넌트(`<section aria-label="소지품">`). `착용 장비` 구역은 `orderEquipped` 순서로 `wearSlots.ts`의 `formatEquippedEntry`가 만든 `<라벨> <이름>`을, `소지품` 구역은 착용품을 뺀 뒤 `groupAdjacentNames`로 묶은 항목을 각각 `<h2>`와 `aria-labelledby` 네이티브 `<ul>`로 보인다. 선택 prop `onDropItem`이 있으면 소지품 행마다(묶음 행은 첫 항목) `<span>텍스트</span>` + `버려` 버튼을, 선택 prop `onRemoveItem`이 있으면 착용 행마다 `<span>라벨 이름</span>` + `벗어` 버튼을 두고 클릭 시 그 항목 id를 넘긴다. 두 구역은 같은 공용 행 컴포넌트를 쓰며, prop이 없으면 버튼 없는 읽기 전용 행이다. `disabled`면 두 종류의 버튼을 모두 비활성화한다. 비면 `걸치고 있는 것이 없습니다.`·`없음.`, `inventory`가 `null`이면 `소지품 정보를 기다리는 중…`이다. 라이브 영역이 아니다(`aria-live`·`listbox`·`grid` 없음).
@@ -85,7 +86,7 @@
 - `src/components/tellSoundStorage.ts`·`useTellSound.ts` — 이야기 소리를 켰는지 저장하고 읽는 함수와, 그 상태와 `choose`, `notify`를 주는 훅.
 - `src/components/TellSoundCheckbox.tsx` — `이야기가 오면 소리 내기` 체크박스 순수 컴포넌트. 연결 상태와 무관하게 조작된다.
 - `src/components/CommandInput.tsx` — 명령 입력 폼. 글은 `InputArea`가 `line`과 `onLineChange`로 준다. `focusRequest`가 바뀌면 입력란에 초점을 준다. 입력란 위의 `hint`는 연속 공백을 그대로 보이고, 넘치면 줄을 바꾼다. submit 시 주입된 `onSubmit` 콜백에 원문을 넘긴다. 방향키로 `history`에서 치던 글로 시작하는 이전 명령을 부르고 Esc로 비운다(§명령 줄과 이전 명령). `App`이 `interpretCommandLine`으로 해석해 아이템 명령·채팅·말하기(`chat:*`) 명령(`WsClient.send`)·로컬 거부(`WsClient.rejectLocally`, 오류 배너)·`debug:echo`(원문 `sendEcho`)로 나눈다([`items-equipment.md`](items-equipment.md) §텍스트 입력, #264). `saying`이 참이면 제출 버튼이 `보내기` 대신 `말하기`가 된다(§말하기로 나가는 줄). `disabled`가 참이면 제출 버튼을 비활성화하고 submit 핸들러도 송신하지 않는다(입력란은 유지). `GameScreen`은 전송 `status`가 `ready`가 아닐 때 `disabled`를 넘긴다([`session-entry.md`](session-entry.md)).
-- `src/components/SuggestionBar.tsx` — 입력줄 위의 버튼 줄(`role="group"`, 이름 `이어 쓸 말`). 맨 앞의 `도망`, 서랍을 여닫는 `주문` 버튼, 추천, 안내, 입력줄이 비었을 때의 `숨어`·`수련`·`잠력격발`을 그리고 누른 것을 콜백으로 알린다(§추천). 화면의 자리에 막 온 대상과 연타 중에 바뀐 대상의 주문 버튼에 떨어진 누름은 알리지 않는다. 콜백에는 누른 이벤트의 시각을 함께 넘긴다. `disabled`면 보내는 버튼만 비활성화한다.
+- `src/components/SuggestionBar.tsx` — 입력줄 위의 버튼 줄(`role="group"`, 이름 `이어 쓸 말`). 맨 앞의 `도망`, 서랍을 여닫는 `주문` 버튼, 추천, 안내, 입력줄이 비었을 때의 `숨어`와 쓸 수 있을 때의 `수련`·`잠력격발`을 그리고 누른 것을 콜백으로 알린다(§추천). 화면의 자리에 막 온 주문 버튼, `수련`, `잠력격발`과 연타 중에 바뀐 대상의 주문 버튼에 떨어진 누름은 알리지 않는다. `수련`과 `잠력격발`을 보일지는 `canTrain`과 `canUpDmg`로 받고, `InputArea`가 직업과 방으로 정한다. 추천의 콜백에는 누른 이벤트의 시각을 함께 넘긴다. `disabled`면 보내는 버튼만 비활성화한다.
 - `src/components/useOverflowFade.ts` — 추천 줄과 좁은 화면의 출구 줄(`ExitRow`)에서 가려진 버튼이 있는 쪽을 스크롤 칸의 `data-fade`(`start`, `end`, `both`)로 다는 훅(§추천의 버튼 줄의 동작). 흐리게 그리는 것은 두 줄의 CSS가 한다.
 - `src/components/SpellDrawer.tsx` — 배운 주문을 고르는 서랍(`role="group"`, 이름 `주문 고르기`). 주문을 `공격`, `회복`, `보조`로 묶어 이름과 쓰는 도력을 버튼으로 그리고, 누른 주문을 콜백으로 알린다(§추천의 주문). 상태를 갖지 않는다.
 - `src/components/ConnectionStatus.tsx` — 연결 상태 문구(`role="status"`, 이름 `연결 상태`)와 수동 재연결 버튼(`onReconnect` 콜백). 문구는 `끊김`·`연결 중`·`연결됨`이고 원래 `status` 값은 `data-status`에 있다. 버튼은 `ready`가 아닐 때만 보인다.
@@ -96,7 +97,9 @@
 - `e2e/attack.spec.ts` — 몬스터 공격 왕복 검증. 1번 방에서 출구 버튼(`밑`·`나가는길`·`북`·`동`·`동`·`동`)으로 64번 방까지 걸어가 `생쥐` 행의 `공격`을 누르고, 클릭 뒤 로그에 처음 생긴 `combat:attacked` 행의 `data-target-instance-id`가 그 행의 `data-instance-id`와 같은지 단언한다. 클릭 전에는 그런 행이 0건이어야 한다. 진입 직후 `스탯` 영역에 `체력`이 보이는지와, `소지품` 영역에 시드 캐릭터의 빈 상태 문구(`걸치고 있는 것이 없습니다.`·`없음.`)가 보이는지도 단언한다.
 - `e2e/commandLog.spec.ts` — 친 명령의 줄이 결과 줄보다 앞에 오는지, 소지품 버튼이 명령 줄을 남기는지, 방향키와 Esc가 이전 명령을 다루는지 본다.
 - `e2e/layout.spec.ts` — 넓은 화면과 좁은 화면의 배치 검증. 가로 넘침, 명령 입력란의 위치, 외부 요청 0건, 패널을 열고 닫을 때의 초점을 본다.
-- `e2e/suggestions.spec.ts` — 방의 대상 이름을 눌러 `봐`까지 이어 가면 명령 줄과 결과 줄이 보이는지, 390px 폭에서 버튼 줄이 한 줄인지 본다. 1번 방에서 `밑`으로 가면 있는 1001번 방의 `계석치무`를 쓴다.
+- `e2e/suggestions.spec.ts` — 방의 대상 이름을 눌러 `봐`까지 이어 가면 명령 줄과 결과 줄이 보이는지, 390px 폭에서 버튼 줄이 넘쳐도 한 줄인지 본다. 1번 방에서 `밑`으로 가면 있는 1001번 방의 `계석치무`를 쓴다. 1번 방은 대상이 없어 빈 입력줄의 줄이 넘치지 않으므로, 줄의 높이도 1001번 방에서 잰다.
+- `e2e/talkPartner.spec.ts` — 실제 서버의 1001번 방에서 `계석치무`가 `이야기 상대`에 있고 그 행에 `공격`이 없으며 `몬스터`에는 없는지, `대화`를 누르면 명령 줄 `계석치무 대화`와 `talk:replied` 줄이 로그에 나오는지 본다.
+- `e2e/classButtons.spec.ts` — 접속한 채로 직업과 방의 `trainingClass`가 바뀔 때 `수련`과 `잠력격발`이 나타나고 사라지는지, `숨어`는 늘 있는지 본다. 가짜 서버를 쓴다.
 - `e2e/logTables.spec.ts` — 띄어쓰기 없는 긴 글이 있어도 표가 가로로 넘치지 않는지, 좁은 화면에서 버튼이 44px 이상인지, 품목의 줄과 `사`로 사는 프레임이 나가는지, 받은 편지의 `답장 쓰기`로 글쓰기 칸이 열리는지 본다. 게임 소켓을 가짜 서버(`fakeGameServer.ts`)에 이어 compose 스택과 dev 로그인이 필요 없다.
 - `e2e/composeBox.spec.ts` — 화면 크기마다 글쓰기 칸의 버튼이 화면 안에 남는지, 휴대폰 키보드가 올라온 크기에서 세 줄짜리 오류가 떠도 글 칸이 보이고 배너를 끝까지 읽고 닫을 수 있는지(재접속한 뒤 포함), 실제 Enter와 `.`으로 한 번만 보내는지, 막은 곳에 초점이 가지 않는지, 좁은 화면의 열린 패널이 닫히는지, 입력란의 힌트가 연속 공백을 보존하고 긴 글을 넘치지 않게 줄 바꾸는지 본다. `logTables.spec.ts`처럼 가짜 서버를 쓴다.
 - `e2e/chatLine.spec.ts` — 390px 폭에서 넓은 공백으로 줄이 바뀐 말 줄(말, 이야기, 외침의 되울림, 그룹말, 패거리말, 사랑말)과 내 명령 줄의 둘째 줄이 첫 줄보다 `2em` 안쪽에서 시작하는지, 여러 줄 문장은 모든 줄이 같은 자리에서 시작하는지, 공백 없는 긴 대화가 가로로 넘치지 않는지 본다. 가짜 서버를 쓴다.
@@ -118,7 +121,7 @@
 - `e2e/fakeGameServer.ts` — compose 스택 없이 도는 스펙들이 함께 쓰는 가짜 게임 서버. `serveGame(page, events, keep)`이 `page.routeWebSocket`으로 게임 소켓에 붙어 `system:hello`와 받은 이벤트를 차례로 보낸다. 클라이언트가 보낸 프레임 가운데 `keep`이 고른 것을 모으고, 이벤트를 더 보내는 `send`를 돌려준다. `GET /auth/session`에는 로그인한 것으로 답한다.
 - `e2e/sessionGate.spec.ts` — 로그인 화면, 로그아웃, 다시 로그인했을 때 앞 사람의 로그가 없는지와 좁은 화면의 배치를 개발용 로그인으로 본다. 가짜 서버를 쓴다.
 - `e2e/googleLogin.spec.ts` — 구글 로그인 화면과 SDK를 불러오지 못한 때를 본다. 실제 구글에는 접속하지 않는다.
-- `e2e/stackReset.ts` — `attack.spec.ts`, `suggestions.spec.ts`, `exploration.spec.ts`, `family.spec.ts`, `itemUse.spec.ts`가 `beforeAll`에서 부르는 출발 상태 초기화. compose 스택을 재생성하고 서버가 응답할 때까지 기다린다(§G4).
+- `e2e/stackReset.ts` — `attack.spec.ts`, `suggestions.spec.ts`, `talkPartner.spec.ts`, `exploration.spec.ts`, `family.spec.ts`, `itemUse.spec.ts`가 `beforeAll`에서 부르는 출발 상태 초기화. compose 스택을 재생성하고 서버가 응답할 때까지 기다린다(§G4).
 
 ### 서버 dev 연결 (`packages/server/src/auth`, `config/env.ts`, `app.ts`, `index.ts`)
 
@@ -194,7 +197,7 @@ Vite 프록시(`vite.config.ts`)는 CSWSH를 브라우저 실제 Origin으로 �
 
 `ready` 상태에서 `CommandInput`에 아이템 동사가 아닌 텍스트(예: `hello-e2e`)를 넣으면 `App`이 원문을 `sendEcho(text)`로 넘겨 `debug:echo` ClientCommand가 송신되고, 서버가 되돌린 `debug:echo:result`가 로그에 `"hello-e2e": 이런 명령어는 없네요.` 줄로 나타나 왕복을 증명한다.
 
-`shared`/`shared/protocol`/`shared/naming`/`shared/progression`은 Vite·Vitest 설정 모두 패키지 `exports`(→ git-ignored `dist`)가 아니라 소스(`../shared/src/index.ts`, `../shared/src/protocol/index.ts`, `../shared/src/naming/index.ts`, `../shared/src/progression/index.ts`)로 alias 해석한다. 루트 `shared`는 Node 전용 `loadWorldFile`(`node:fs`)까지 내보내 브라우저 번들에 값으로 import하면 빌드가 실패하므로, 클라이언트 운영 코드는 값 import를 하위 경로(`shared/protocol`, 이름 비교 `compareEucKr`와 조사 `withJosa`·`josaFor`는 `shared/naming`, 경험치 표 `neededExp`는 `shared/progression`)로만 한다. clean checkout에서 `shared`를 먼저 빌드하지 않아도 client의 dev·build·test·e2e가 모듈 해석에 실패하지 않는다(패키지 `exports`는 그대로 두어 dist 기준 소비자와의 호환은 유지한다).
+`shared`/`shared/protocol`/`shared/naming`/`shared/progression`은 Vite·Vitest 설정 모두 패키지 `exports`(→ git-ignored `dist`)가 아니라 소스(`../shared/src/index.ts`, `../shared/src/protocol/index.ts`, `../shared/src/naming/index.ts`, `../shared/src/progression/index.ts`)로 alias 해석한다. 루트 `shared`는 Node 전용 `loadWorldFile`(`node:fs`)까지 내보내 브라우저 번들에 값으로 import하면 빌드가 실패하므로, 클라이언트 운영 코드는 값 import를 하위 경로(`shared/protocol`, 이름 비교 `compareEucKr`와 조사 `withJosa`·`josaFor`는 `shared/naming`, 경험치 표 `neededExp`와 버튼의 자격 규칙 `canTrainHere`·`canUseUpDmg`는 `shared/progression`)로만 한다. clean checkout에서 `shared`를 먼저 빌드하지 않아도 client의 dev·build·test·e2e가 모듈 해석에 실패하지 않는다(패키지 `exports`는 그대로 두어 dist 기준 소비자와의 호환은 유지한다).
 
 ### 명령 줄과 이전 명령
 
@@ -216,13 +219,13 @@ Vite 프록시(`vite.config.ts`)는 CSWSH를 브라우저 실제 Origin으로 �
 | 조작 | 글 |
 |---|---|
 | 출구 | 이름만 쳐도 같은 방향으로 가면 이름 그대로(`동`), 아니면 `<대상> 가` |
-| 공격, 주워, 버려, 벗어, 마셔, 읽어, 사용 | `<대상> 공격`처럼 대상 뒤에 그 말 |
+| 공격, 대화, 주워, 버려, 벗어, 마셔, 읽어, 사용 | `<대상> 공격`처럼 대상 뒤에 그 말 |
 | 수련, 도망, 숨어, 잠력격발 | 그 말 그대로 |
 | 주문의 대상 버튼 | `<주문> 주문`, 대상이 있으면 `<주문> <대상> 주문`. 자신은 대상을 적지 않는다 |
 
 - `<대상>`은 이름의 첫 단어와 번호다. 명령은 공백에서 인자를 나누고 서버는 이름의 앞부분이 맞는 대상을 센다. 번호는 화면이 가진 같은 종류의 목록에서 그 단어로 시작하는 이름을 세고 1이면 적지 않는다.
-- 목록은 공격이 방의 몬스터, 주워가 방의 사물, 버려·마셔·읽어·사용이 착용하지 않은 소지품, 벗어가 착용한 장비(슬롯 번호의 오름차순, 서버처럼 슬롯이 `null`이거나 0~19 밖인 것은 뺀다), 출구가 방의 출구다. 주문은 고른 쪽의 목록(몬스터, 또는 본인을 포함한 방 사람)이다. 벗어 말고는 받은 순서로 센다.
-- 만든 글을 `interpretCommandLine`으로 풀어 같은 종류의 명령, 같은 이름과 번호가 나오지 않으면 명령으로 부를 수 없는 대상이다(`30 백금 조각들`, `모두 검` 등). 첫 단어에 `;`가 있는 이름도 그렇다. 줄임말은 본문에 이름을 넣은 뒤 `;`에서 명령을 나눈다. 이때는 이름 전체를 적는다.
+- 목록은 공격과 대화가 방의 몬스터(이야기 상대를 나누기 전의 `creatures` 전체), 주워가 방의 사물, 버려·마셔·읽어·사용이 착용하지 않은 소지품, 벗어가 착용한 장비(슬롯 번호의 오름차순, 서버처럼 슬롯이 `null`이거나 0~19 밖인 것은 뺀다), 출구가 방의 출구다. 주문은 고른 쪽의 목록(몬스터, 또는 본인을 포함한 방 사람)이다. 벗어 말고는 받은 순서로 센다.
+- 만든 글을 `interpretCommandLine`으로 풀어 같은 종류의 명령, 같은 이름과 번호가 나오지 않거나 `대화`에 키워드가 붙으면 명령으로 부를 수 없는 대상이다(`30 백금 조각들`, `모두 검` 등). 첫 단어에 `;`가 있는 이름도 그렇다. 줄임말은 본문에 이름을 넣은 뒤 `;`에서 명령을 나눈다. 이때는 이름 전체를 적는다.
 - 누른 순간 목록에서 찾지 못한 대상은 남기지 않고 보내기만 한다.
 
 알려진 차이(버튼은 id로 보내므로 영향이 없고, 적힌 글을 다시 칠 때만 다르다):
@@ -266,19 +269,34 @@ Vite 프록시(`vite.config.ts`)는 CSWSH를 브라우저 실제 Origin으로 �
 | 고쳐 쓴 글(`fill`) | 입력줄을 그 글로 바꾸고 이름처럼 초점을 준다. 공백으로 끝나지 않아, 고치지 않고도 Enter로 보낼 수 있다 |
 | 동작(`run`) | 버튼의 글을 입력줄에서 보낸 것과 같은 경로로 넘기고 입력줄을 비운다. 로그, 이전 명령, 줄임말, 명령 대기열이 친 것과 같이 돈다 |
 | 주문(`cast`) | 글이 아니라 주문의 이름과 대상의 id를 `useGameActions`의 `cast`로 보낸다. 입력줄과 초점은 그대로 둔다. 로그에는 다시 칠 수 있는 글이 남는다(§명령 줄과 이전 명령) |
-| 바로 보내는 버튼(`도망`, `숨어`, `수련`, `잠력격발`) | `useGameActions`로 바로 보낸다. 줄임말 조각이 도는 동안에도 기다리지 않는다 |
+| 바로 보내는 버튼(`도망`, `숨어`, `수련`, `잠력격발`) | `useGameActions`로 바로 보낸다. 줄임말 조각이 도는 동안에도 기다리지 않는다. 보이는 때는 아래 고정 버튼 |
+
+**고정 버튼** — 추천과 상관없이 두는 버튼이다. `도망`은 늘 맨 앞에 있고, 나머지는 입력줄이 비었을 때 줄 끝에 `숨어`, `수련`, `잠력격발`의 차례로 온다. 글을 쓰거나 한 줄 대화에 답하는 동안에는 `도망`만 있다.
+
+| 버튼 | 입력줄이 비었을 때 보이는 조건 |
+|---|---|
+| `숨어` | 늘 |
+| `수련` | 방이 수련장이고(`trainingClass`), 직업이 그 수련장의 직업과 같거나 무적(9) 이상이다. 초인(10)에게는 없다(`canTrainHere`) |
+| `잠력격발` | 직업이 무적(9) 이상이다(`canUseUpDmg`) |
+
+- 직업은 스냅샷 `stats`의 `class`다. 접속 중에 직업이 바뀌면 `character:stats`만 와도 두 버튼이 바뀐다. 스탯이 오기 전에는 둘 다 없다.
+- 어둡거나 눈이 멀어 가려진 방은 `trainingClass`가 `null`이라 `수련`이 없다.
+- 경험치, 돈, 다시 쓰기까지의 대기는 보지 않는다. 모자라면 서버가 거부하고 까닭을 오류 배너로 알린다.
+- 직접 친 `수련`과 `잠력격발`은 버튼이 없어도 그대로 나가고 서버가 판정한다.
 
 **대상과 동작**
 
 | 대상 | 목록 | 동작 |
 |---|---|---|
-| 몬스터 | 방의 몬스터 | `공격`, `봐` |
+| 몬스터 | 방의 몬스터에서 이야기 상대를 뺀 것 | `공격`, `봐` |
+| 이야기 상대 | 방의 몬스터 가운데 해칠 수 없는 것(`unkillable`) | `대화`, `봐` |
 | 사람 | 방의 사람에서 본인을 뺀 것 | `봐`, `따라` |
 | 소지품 | 착용하지 않은 소지품 | `봐`, 쓸 수 있는 것은 `마셔`·`읽어`·`사용` 가운데 하나, `버려` |
 | 방의 사물 | 방의 사물 | `봐`, `주워` |
 | 도망수치 | 늘 하나 | `50 설정`, `100 설정`, `150 설정`, `해제` |
 
 - 가려진 방(`obscured`)이거나 방이 없으면 방의 대상은 없다.
+- 이야기 상대는 동작이 다르고 주문의 대상에서 빠진다. 이름을 보이는 차례와 번호는 몬스터와 나누지 않고, 방이 준 `creatures` 전체를 따른다. 아래 입력줄의 표에 적은 몬스터의 순서에는 이야기 상대도 섞여 있다.
 - **부름말**은 입력줄에 채워 그 대상을 고르는 글이다. 이름의 첫 단어와 번호이고, 번호는 같은 종류의 목록에서 그 단어로 시작하는 이름을 센다. 1이면 적지 않는다. 사람은 `이야기`가 번호 없이 정확한 이름을 받으므로 이름 그대로다.
 - 동작의 글은 동작마다 `callableTargetText`로 만든다. 사람의 `봐`와 `따라`는 서버가 본인도 세므로 본인을 포함한 목록에서 센다. 부를 수 없는 동작은 보이지 않고, 동작이 하나도 없는 대상은 추천하지 않는다.
 - 같은 이름의 몬스터는 둘째부터 번호를 붙여 보이고, 소지품과 사물은 같은 이름이면 첫 하나만 보인다.
@@ -326,7 +344,7 @@ Vite 프록시(`vite.config.ts`)는 CSWSH를 브라우저 실제 Origin으로 �
 | 주문 이름 뒤에 글 | 그 글로 시작하는 버튼만. 안내는 같다. 하나도 맞지 않으면 `말`, `잡담` |
 | 주문 이름, 걸 대상이 없음 | 버튼 없이 안내 `걸 수 있는 상대가 없습니다` |
 
-- 대상은 서버가 보낸 주문의 `targets`를 따른다. 차례는 몬스터, 자신, 사람이고, 사람에서 본인은 뺀다. 같은 이름의 몬스터는 둘째부터 번호를 붙인다. 공격 주문은 `targets`에 자신이 없어 `나에게 주문`이 없다. 글로 치면 걸 수 있다.
+- 대상은 서버가 보낸 주문의 `targets`를 따른다. 차례는 몬스터, 자신, 사람이고, 몬스터에서 이야기 상대를, 사람에서 본인을 뺀다. 같은 이름의 몬스터는 둘째부터 번호를 붙인다. 번호는 이야기 상대를 빼기 전의 목록에서 세어 이름 버튼의 번호와 같다. 이야기 상대에게도 글로 치면 걸 수 있고 판정은 서버가 한다. 공격 주문은 `targets`에 자신이 없어 `나에게 주문`이 없다. 글로 치면 걸 수 있다.
 - 몬스터에게도 걸 수 있는 주문(`targets`에 `creature`가 있음)에서는 사람의 버튼을 모두 `<이름>(사람)에게 주문`으로 적는다. 방에 몬스터가 있는지, 이름이 겹치는지는 보지 않는다. 남이 지은 이름으로 몬스터의 버튼처럼 보이지 않게 한다.
 - 몬스터에게 걸 수 없는 주문에서는 이름이 자신(`나`)으로 보이는 사람에게만 `(사람)`을 붙인다. 자모를 풀어 쓴 글자와 앞뒤 공백은 같은 이름으로 견준다.
 - 이어 쓴 글로 거르는 규칙은 표기와 상관없이 같다. `파동 고블린`까지 쓰면 이름이 `고블린`으로 시작하는 몬스터와 사람이 함께 남는다. 사람은 이름 뒤에 `(사람)`이 오므로 `파동 해적왕에게`처럼 조사까지 쓰면 그 버튼은 빠진다.
@@ -349,6 +367,13 @@ Vite 프록시(`vite.config.ts`)는 CSWSH를 브라우저 실제 Origin으로 �
 - 막은 누름은 온 때를 누른 때로 미룬다. 쉬지 않고 두드리는 동안에는 걸리지 않고, 700ms를 쉬고 누르면 걸린다.
 - 못 쓰는 동안과 버튼이 없는 동안의 누름은 줄이 받지 못하지만, 누름이 아니라 온 때로 재므로 그 자리를 두드리고 있었어도 막힌다.
 
+**막 옮겨 온 `수련`과 `잠력격발`** — 두 버튼에도 막 온 대상의 규칙을 쓴다. 입력줄의 글은 그대로인데 새로 나타나거나 자리가 옮겨지면, 그때부터 700ms 안의 누름을 보내지 않고 막은 누름부터 다시 700ms를 잰다. 키보드로 누른 것도 같다.
+
+- 자리는 `도망` 뒤에 그린 것 전체의 차례로 센다. `주문` 버튼, 추천, 안내가 바뀌면 뒤의 두 버튼이 밀린다. 스크롤이 처음으로 돌아가거나 줄어든 때도 옮겨진 것이다.
+- 자리를 지킨 버튼은 밀어 둔 줄에서도 바로 눌린다. `수련`을 이어 누르는 중에 `잠력격발`이 그 뒤에 나타나도 `수련`은 막지 않는다. `수련`이 사라져 그 자리로 온 `잠력격발`은 막는다.
+- 마지막으로 보낸 버튼을 바로 눌리게 하는 예외는 주문 버튼에만 있다.
+- `숨어`와 `도망`은 막지 않는다. `숨어`는 두 버튼보다 앞에 있어 둘이 나타나고 사라져도 밀리지 않는다. 줄 끝까지 밀어 두어 스크롤이 줄어든 때는 화면에서 옮겨지지만 막지 않는다.
+
 **연타 중에 바뀐 대상** — 막 온 대상의 규칙과 따로 보고, 하나라도 막으면 보내지 않는다. 대상이 죽거나 떠나면 버튼이 앞으로 당겨져, 누르던 자리에 다른 대상의 버튼이 온다. 휴대폰의 연속 탭은 탭마다 `event.detail`이 1이라 이어 누른 클릭으로 가릴 수 없으므로 `SuggestionBar`가 따로 거른다.
 
 기억하는 것은 셋이다. 마지막으로 보낸 주문 버튼(주문의 이름과 대상), 마지막으로 주문 버튼을 누른 시각(보낸 누름과 막은 누름을 모두 센다), 마지막으로 보낸 뒤로 줄이 바뀌었는지다. 줄은 주문 버튼들의 주문 이름과 대상의 차례이고, 이름표만 바뀐 것(앞의 몬스터가 떠나 번호가 바뀜)은 세지 않는다. 입력줄의 글이 바뀌면 마지막으로 보낸 주문 버튼을 잊는다. 고쳐 쓴 글을 채운 뒤의 연타로 `InputArea`가 막은 주문은 보낸 것이 아니다(`onCast`가 `false`를 돌려준다). 누른 시각만 세고, 마지막으로 보낸 버튼과 줄이 바뀌었는지는 누르기 전 그대로 둔다. 끊긴 소켓으로 보내지 못한 주문은 사람이 고른 것이므로 보낸 것으로 센다. 주문 버튼을 누르면 위에서부터 처음 맞는 줄을 따른다.
@@ -364,7 +389,7 @@ Vite 프록시(`vite.config.ts`)는 CSWSH를 브라우저 실제 Origin으로 �
 - 막은 누름도 마지막 누름의 시각을 새로 고친다. 700ms보다 짧은 간격으로 두드리는 동안에는 줄이 바뀐 지 오래되어도 새 대상에게 넘어가지 않고, 700ms를 쉬고 누르면 나간다.
 - 마우스, 손가락, 키보드에 같은 규칙을 쓴다. 이어 누른 클릭과 Enter의 규칙을 먼저 보고, 그 규칙이 막은 누름도 시각을 새로 고친다.
 - 누른 시각은 처리한 때가 아니라 이벤트의 시각(`event.timeStamp`)이다. 화면이 밀려 늦게 처리되어도 누른 간격이 그대로다.
-- 두 규칙 모두 막은 누름을 조용히 버린다. 버튼을 못 쓰게 그리지 않는다.
+- 막은 누름은 모두 조용히 버린다. 버튼을 못 쓰게 그리지 않는다.
 
 **주문 서랍** — 모양의 기준은 [`DESIGN.md`](../../DESIGN.md)의 "주문 서랍"이다.
 
@@ -380,8 +405,8 @@ Vite 프록시(`vite.config.ts`)는 CSWSH를 브라우저 실제 Origin으로 �
 - 글쓰기 중(composer가 열려 있음)에는 추천이 없고 `도망`만 남는다.
 - `run` 뒤에는 키보드로 눌렀거나(`event.detail === 0`) 넓은 화면이면 입력란에 초점을 준다. 좁은 화면에서 손가락으로 눌렀으면 옮기지 않는다. 화면 키보드가 올라오지 않게 한다.
 - 이어서 누른 클릭(`event.detail`이 2 이상)은 `run`을 보내지 않는다. 이름을 두 번 누르면 둘째 클릭이 같은 자리로 온 `공격`에 떨어질 수 있다.
-- 추천이 바뀌면 줄의 스크롤을 처음으로 돌린다. 바뀌는 것을 라이브 영역으로 알리지 않는다.
-- 추천 줄과 좁은 화면의 출구 줄이 넘치면 가려진 버튼이 있는 쪽 끝 24px이 흐려지고, 그쪽 끝까지 밀면 흐림이 사라진다. 소수점 폭 때문에 끝에서 1px까지는 끝으로 친다. 처음 그릴 때, 줄의 내용이 바뀐 때(`주문` 버튼만 생기거나 사라진 때도), 스크롤한 때, 칸의 폭이 바뀐 때, 글자 크기를 바꿔 안의 버튼 폭이 바뀐 때, 글꼴을 다 읽은 때 판정한다.
+- 추천이나 안내가 바뀌거나 입력줄이 비었는지가 바뀌면 줄의 스크롤을 처음으로 돌린다. `수련`이나 `잠력격발`만 나타나거나 사라지면 앞의 버튼이 밀리지 않게 스크롤을 그대로 둔다. 줄 끝까지 밀어 둔 채 버튼이 사라지면 브라우저가 짧아진 만큼 스크롤을 줄인다. 바뀌는 것을 라이브 영역으로 알리지 않는다.
+- 추천 줄과 좁은 화면의 출구 줄이 넘치면 가려진 버튼이 있는 쪽 끝 24px이 흐려지고, 그쪽 끝까지 밀면 흐림이 사라진다. 소수점 폭 때문에 끝에서 1px까지는 끝으로 친다. 처음 그릴 때, 줄의 내용이 바뀐 때(`주문`, `수련`, `잠력격발` 버튼만 생기거나 사라진 때도), 스크롤한 때, 칸의 폭이 바뀐 때, 글자 크기를 바꿔 안의 버튼 폭이 바뀐 때, 글꼴을 다 읽은 때 판정한다.
 - 흐림은 `mask-image`라 줄의 폭과 높이를 바꾸지 않고 누르는 것을 막지 않는다. 스크린 리더에는 따로 알리지 않는다. 가려진 버튼도 읽히고 초점이 간다.
 - 키보드로 초점을 옮긴 버튼은 흐린 자리 밖으로 민다. Chromium은 버튼이 조금이라도 보이면 스크롤하지 않으므로 훅이 `:focus-visible`인 버튼에 `scrollIntoView`를 부르고, 흐린 폭은 줄의 `scroll-padding-inline`이 준다. 마우스나 손가락으로 누른 버튼은 움직이지 않는다. 넘치지 않은 줄과 줄 자체의 초점에는 부르지 않는다.
 - 버튼을 모두 못 쓰면 브라우저가 줄 자체에 초점을 둔다. 그동안은 마스크를 빼 초점 테두리가 잘리지 않게 한다.
@@ -399,6 +424,7 @@ Vite 프록시(`vite.config.ts`)는 CSWSH를 브라우저 실제 Origin으로 �
 - 주문 버튼 자리로 온 `말` 같은 다른 추천 버튼은 연타를 거르지 않는다. 이어 누른 클릭의 규칙만 든다.
 - 주문 이름과 같거나 `<주문> `으로 시작하는 출구는 그 주문을 배운 동안 `가` 추천이 없다. 이름을 그대로 치면 간다.
 - 옆으로 민 버튼 줄의 왼쪽 끝에서 고쳐 쓴 글을 두 번 두드리면, 스크롤이 처음으로 돌아가면서 둘째 탭이 `도망`에 떨어질 수 있다.
+- 버튼 줄을 끝까지 밀어 둔 채 `수련`이나 `잠력격발`이 사라지면, 스크롤이 줄어 누르던 자리로 `숨어`가 올 수 있다. `숨어`는 막지 않으므로 이어 누르던 누름이 `숨어`를 보낼 수 있다.
 - 세로 휠만 있는 마우스로는 버튼 줄의 뒤쪽 버튼을 꺼내기 어렵다. 키보드 초점은 버튼을 보이게 한다.
 - 버튼에 초점을 둔 채 추천이나 출구가 바뀌면 줄이 그 버튼을 따라가지 않는다. 초점이 있는 버튼이 흐린 자리나 줄 밖에 놓일 수 있고, 초점을 옮기면 다시 보인다.
 - 이야기 버튼처럼 스크롤하지 않아도 다 보이는 버튼도 줄의 끝에 있고 뒤에 버튼이 더 있으면 끝부분이 흐려진다.
@@ -671,7 +697,7 @@ dev 로그인으로 부팅한 서버는 `buildApp`·listen 전에 시드 캐릭�
 
 Playwright e2e(`e2e/transport.spec.ts`)는 호스트에서 실행하며 compose(server+mongo)를 SUT로 삼는다 — `playwright.config.ts`의 `webServer`는 호스트 Vite(5173)만 실행하고, compose 스택은 caller가 `docker compose up -d --build`로 미리 띄운다. compose는 서버 listen을 기다리지 않으므로 README 절차의 2단계가 `/health`를 폴링해(전체 기한 60초, 요청마다 `--max-time 2`) `status`가 `ok`가 된 뒤에만 `pnpm --filter client e2e`를 실행한다. 시드가 listen 전에 끝나므로 `/health`가 `ok`라는 것은 시드도 끝났다는 뜻이다. 대기는 서브셸 안에서 돌아, 시간 초과(실제 최대 약 63초) 시 사용자의 셸을 닫지 않고 종료 코드 1로 끝나며 e2e는 실행되지 않는다. 각 테스트는 `beforeEach`에서 `/dev/login`으로 쿠키를 먼저 심은 뒤 앱을 로드하고(순서가 바뀌면 쿠키 없는 upgrade가 401이 난다), 캐릭터 목록이 도착하면 시드 캐릭터의 '선택' 버튼을 눌러(autoSelect 스텁 제거 후 진입은 사용자 조작 기반 — [`session-entry.md`](session-entry.md)) `연결 상태`의 `data-status`가 `ready`에 도달함(G1+G2)과 로그(`기록`)에 `"<에코 텍스트>": 이런 명령어는 없네요.`가 나타남(G3), 명령 입력란에 `사과 버려`를 넣으면 `item:drop{target:'사과'}`가 나가 아이템 없는 시드 캐릭터에 대한 서버 거부 문구 "당신은 그런것을 갖고 있지 않습니다."가 오류 배너(`role="alert"`)에 보임(G4, #264)을 web-first assertion(자동 재시도, 고정 sleep 없음)으로 단언한다.
 
-공격 왕복 e2e(`e2e/attack.spec.ts`)와 추천 버튼 e2e(`e2e/suggestions.spec.ts`)는 위 절차와 달리 스택을 스스로 초기화한다. 호스트에 docker CLI가 있어야 하며, `test.beforeAll`이 `stackReset.ts`의 `resetStack()`을 불러 `docker compose -f <저장소 루트>/docker-compose.yml up -d --force-recreate --renew-anon-volumes --wait mongo server`를 `execFileSync`에 인자 배열로 실행한다(셸을 거치지 않는다). `--force-recreate`가 서버의 메모리 월드(방 몬스터·바닥 아이템)를 부팅 상태로 되돌리고, `--renew-anon-volumes`가 mongo 익명 볼륨을 새로 만들어 시드 캐릭터의 저장 위치를 지운다. 그래서 최초·반복·재시도 모두 시작 방 1번의 같은 출발 상태에서 돌고, **dev 스택의 DB가 이때 초기화된다**. server 서비스에는 healthcheck가 없어 컨테이너 시작까지만 보장되므로, 이어서 `http://localhost:3000/dev/login`이 200을 줄 때까지 폴링한다(요청별 2초, 전체 60초, 간격 500ms). `up`에 `--build`가 없으므로 소스를 바꿨다면 먼저 `docker compose up -d --build`로 이미지를 새로 만들어야 하고, 다른 체크아웃의 스택이 3000·27017 포트를 쥐고 있으면 `up`이 실패한다. 경로 통과 가능성(닫힌 문·0~23시 시간 게이트)과 `생쥐`에 `MUNKIL`·`MGUARD`·`MAGGRE`가 없다는 점은 서버 단위 테스트 `packages/server/src/world/e2eAttackRoute.test.ts`가 같은 월드 데이터로 고정한다.
+`resetStack()`을 쓰는 스펙(위 `e2e/stackReset.ts` 줄의 목록)은 위 절차와 달리 스택을 스스로 초기화한다. 호스트에 docker CLI가 있어야 하며, `test.beforeAll`이 `stackReset.ts`의 `resetStack()`을 불러 `docker compose -f <저장소 루트>/docker-compose.yml up -d --force-recreate --renew-anon-volumes --wait mongo server`를 `execFileSync`에 인자 배열로 실행한다(셸을 거치지 않는다). `--force-recreate`가 서버의 메모리 월드(방 몬스터·바닥 아이템)를 부팅 상태로 되돌리고, `--renew-anon-volumes`가 mongo 익명 볼륨을 새로 만들어 시드 캐릭터의 저장 위치를 지운다. 그래서 최초·반복·재시도 모두 각 스펙에서 처음 도는 테스트는 시작 방 1번의 같은 출발 상태에서 돌고, **dev 스택의 DB가 이때 초기화된다**. server 서비스에는 healthcheck가 없어 컨테이너 시작까지만 보장되므로, 이어서 `http://localhost:3000/dev/login`이 200을 줄 때까지 폴링한다(요청별 2초, 전체 60초, 간격 500ms). `up`에 `--build`가 없으므로 소스를 바꿨다면 먼저 `docker compose up -d --build`로 이미지를 새로 만들어야 하고, 다른 체크아웃의 스택이 3000·27017 포트를 쥐고 있으면 `up`이 실패한다. 경로 통과 가능성(닫힌 문·0~23시 시간 게이트)과 `생쥐`에 `MUNKIL`·`MGUARD`·`MAGGRE`가 없다는 점은 서버 단위 테스트 `packages/server/src/world/e2eAttackRoute.test.ts`가 같은 월드 데이터로 고정한다.
 
 compose는 선택적 `test` profile로 `docker compose --profile test run --rm test`가 `shared`·`client`·`server`(mongodb-memory-server 통합 테스트 제외) 유닛 스위트를 클린 컨테이너에서 실행하는 도커 재현 경로를 제공한다. 기본 `up`에는 포함되지 않으며, 커버리지 게이트는 호스트/CI가 담당한다.
 
@@ -697,10 +723,10 @@ e2e는 turbo 태스크로 두지 않는다. 결과가 Docker 스택이라는 외
 | 테스트 본문 최종 실패(재시도 후에도 단언·조작 실패) | red | 실패한 각 시도의 trace(`test-results/**/trace.zip`, 재시도는 `-retry1` 디렉토리), `stack-up.log`, `compose.log` |
 | 준비 스텝 실패 — Checkout·pnpm/Node 설정·install·브라우저 설치(스텝 1~4) | red | `compose.log`만 올라간다. Checkout 실패면 compose 파일이 없어 컨테이너 목록 조회 실패 사유(ps 종료 코드)가, 그 뒤 스텝 실패면 컨테이너 없음 사유가 수집 명령 종료 코드와 함께 기록된다. 원인은 job 로그에 남는다 |
 | 컨테이너 생성 전 실패 — 이미지 빌드·`up` 실패 | red | `stack-up.log`(실패 원인 메시지 포함). `compose.log`에는 컨테이너 로그가 없다는 사유와 수집 명령 종료 코드 |
-| trace 미생성 실패 — `/health` 대기 실패, Vite 부팅 실패, `attack.spec.ts`·`suggestions.spec.ts` `beforeAll`의 스택 재생성 실패 | red | `stack-up.log`, `compose.log`(서버·mongo 로그). Vite·Playwright 오류 출력은 job 로그에 남는다. `test-results/`가 비어도 업로드는 실패하지 않는다 |
+| trace 미생성 실패 — `/health` 대기 실패, Vite 부팅 실패, `resetStack()`을 쓰는 스펙 `beforeAll`의 스택 재생성 실패 | red | `stack-up.log`, `compose.log`(서버·mongo 로그). Vite·Playwright 오류 출력은 job 로그에 남는다. `test-results/`가 비어도 업로드는 실패하지 않는다 |
 | 실행 중 시간 초과 — Playwright `globalTimeout` 또는 스텝 7 상한 | red | `stack-up.log`, `compose.log`는 보장한다. 중단 시점까지 생성된 `test-results/`는 포함하되 trace 생성은 보장하지 않는다 |
 
-job이 취소되거나 job 상한(70분)으로 끊기면 `failure()` 조건인 스텝 8·9의 실행은 보장되지 않는다(스텝 10은 `always()`라 실행될 수 있으나 역시 보장하지 않는다). 시간 초과는 스텝별 `timeout-minutes`로 먼저 끊어 실패 후 스텝이 돌게 한다. `attack.spec.ts`가 재시도하면 스택을 다시 만들므로 `compose.log`에는 마지막으로 만든 컨테이너의 로그만 남는다(첫 실패 시점 로그 보존은 후속 과제).
+job이 취소되거나 job 상한(70분)으로 끊기면 `failure()` 조건인 스텝 8·9의 실행은 보장되지 않는다(스텝 10은 `always()`라 실행될 수 있으나 역시 보장하지 않는다). 시간 초과는 스텝별 `timeout-minutes`로 먼저 끊어 실패 후 스텝이 돌게 한다. `resetStack()`을 쓰는 스펙은 시작하거나 재시도할 때 스택을 다시 만들므로 `compose.log`에는 마지막으로 만든 컨테이너의 로그만 남는다(첫 실패 시점 로그 보존은 후속 과제).
 
 스텝 상한과 실측(2026-12-08, PR #243의 정상 런 [47992967287](https://github.com/smalljiny/muhan/actions/runs/47992967287)·[47997567070](https://github.com/smalljiny/muhan/actions/runs/47997567070), 8·9는 실패 관찰 런의 최대값)은 다음과 같다. 모든 스텝이 상한의 50% 이하라 상한을 조정하지 않았다. job 상한 70분은 스텝 상한 합 56분에 여유 14분을 더한 값이다.
 
@@ -762,6 +788,7 @@ e2e job 전체는 1분 39초~1분 52초, 같은 런의 `verify` job은 2분 3초
 | 줄임말이 펼치는 줄: `보내기`로 둔다(#62) | 펼친 조각마다 결과가 달라 한마디로 적을 수 없다 |
 | 막 온 대상의 판정: 누름을 세지 않고 버튼이 온 때로 정한다(#459) | 빈자리나 못 쓰는 버튼의 누름은 줄이 받지 못한다. 온 때는 늘 안다 |
 | 줄이 바뀐 직후의 첫 누름: 화면의 자리가 바뀐 버튼이면 막는다(#459) | 자리가 바뀐 버튼만 700ms 막으므로 드물고, 읽지 않은 사람에게 걸려 싸움이 되는 피해가 더 크다 |
+| 막 옮겨 온 `수련`과 `잠력격발`: 주문 버튼처럼 700ms 막는다(#560) | `수련`을 이어 누르다 직업이 바뀌면 `잠력격발`이 그 자리로 온다. 한 번 쓰면 다시 기다려야 하는 명령이 뜻하지 않게 나간다 |
 | 막 온 대상의 표시: 버튼을 흐리게 하지 않는다(#459) | 대상이 자주 드나드는 방에서 줄이 깜박인다 |
 | 연타를 막는 기준: 줄이 바뀌었는지와 마지막 누름의 시각을 함께 본다(#459) | 연타만 보면 대상을 바꿔 빠르게 거는 것이 막힌다 |
 | 연타를 푸는 기준: 주문의 이름이 아니라 입력줄의 글이 바뀌었는지를 본다(#459) | 글은 사람만 바꾼다. 같은 주문에서 대상의 이름만 고쳐 쓴 뒤의 누름도 나간다 |
@@ -771,6 +798,18 @@ e2e job 전체는 1분 39초~1분 52초, 같은 런의 `verify` job은 2분 3초
 | 사람만 고르는 주문: `나`만 견준다(#459) | 몬스터의 버튼이 없어 헷갈릴 것이 없다 |
 | `도망`: 글을 쓰는 중에도 늘 맨 앞에 둔다(#459) | 교전 중인지를 클라이언트가 알 수 없다. 급할 때 누르는 버튼은 사라지거나 움직이지 않아야 한다 |
 | `숨어`, `수련`, `잠력격발`: 입력줄이 비었을 때의 끝에 남긴다(#459) | 빼면 있던 버튼을 잃는다. 교전 표시가 생기는 4단계에 다시 정한다 |
+| `수련`과 `잠력격발`: 직업과 방이 맞을 때만 보인다(#560) | 수련장은 방 2341곳 가운데 8곳뿐이고 `잠력격발`은 무적부터 쓴다. 쓸 수 없는 버튼이 늘 자리를 차지했다 |
+| 경험치, 돈, 대기: 버튼을 감추는 조건으로 쓰지 않는다(#560) | 누르면 서버가 무엇이 모자란지 알려 준다. 감추면 수련장에서 왜 수련할 수 없는지 알 수 없다 |
+| 다른 캐릭터로 들어오면 스탯을 비운다(#560) | 방 정보가 스탯보다 먼저 와서, 앞 캐릭터의 직업으로 버튼을 정하게 된다 |
+| 초인의 `수련`: 보이지 않는다(#560) | 원본에서 초인은 어디서도 수련할 수 없다 |
+| `숨어`: 입력줄이 비었을 때 늘 보인다(#560) | 직업 제한이 없고 어디서나 해 볼 수 있다. 실명과 대기는 잠깐이라 서버의 답으로 충분하다 |
+| 버튼의 자격을 정하는 곳: 서버는 사실을 보내고 화면이 맞춰 본다(#560) | 방 정보는 관찰자끼리 나눠 쓰는 투영이다. 서버가 사람마다 쓸 수 있는 버튼을 계산하면 나눠 쓸 수 없고, 직업이 바뀔 때 방 정보도 다시 보내야 한다 |
+| 직업을 알리는 이벤트: `character:stats`에 싣는다(#560) | 진입할 때와 직업이 바뀔 때 이미 온다. 새 이벤트를 만들면 출처와 순서를 따로 맞춰야 한다. 캐릭터 목록의 직업은 접속 중에 바뀌지 않는다 |
+| 해칠 수 없는 몬스터: `이야기 상대`로 따로 묶는다(#557) | 싸울 상대인지 한눈에 보인다. 목록에서 빼면 말을 걸 상대가 있는지 알 수 없다 |
+| 이야기 상대의 버튼: 방 패널에는 `대화` 하나만 둔다(#557) | 배치된 76마리 모두 답할 글이 있고, 대화로 적이 되는 대상이 없다. 상점의 `품목`은 상점 표시가 더 필요하다 |
+| 이야기 상대의 레벨: 방 패널에 보이지 않는다(#557) | 싸울 수 없는 상대의 레벨은 쓸 데가 없다 |
+| `MMGONL`, `MENONL` 몬스터: `몬스터`로 둔다(#557) | 조건을 갖추면 공격할 수 있다 |
+| 이야기 상대와 주문: 주문의 대상 버튼에서 뺀다(#557) | 공격 주문과 디버프 6종 가운데 4종을 서버가 거절한다. `MUNKIL`을 보지 않는 이혼대법과 백치술은 글로 쳐서 쓴다. 두 주문만 남기려면 주문마다 표시가 더 필요하다 |
 | 버튼 줄: 줄을 바꾸지 않고 옆으로 스크롤한다(#459) | 글자마다 높이가 바뀌면 로그가 흔들리고 좁은 화면에서 로그가 줄어든다 |
 | 편지의 표: 편지마다 표를 나누고, 로그 항목은 이벤트 하나로 둔다(#459) | 답장 버튼이 그 편지 바로 아래에 온다. 자동 스크롤, 최근 표, 로그의 상한이 이벤트를 단위로 센다 |
 | 편지의 표: `편지삭제` 버튼을 두지 않는다(#459) | 읽은 편지 하나가 아니라 우편함 전체를 지운다. 잘못 누르면 되돌릴 수 없다 |
@@ -805,7 +844,7 @@ e2e job 전체는 1분 39초~1분 52초, 같은 런의 `verify` job은 2분 3초
 | 이전 명령을 찾는 중이라는 표시: 두지 않는다(#459) | 나온 글이 친 글로 시작해 까닭이 보인다 |
 | 글을 치고 찾을 때 보이는 글이나 쓰던 글과 같은 명령: 건너뛴다(#459) | 화면의 글이 그대로면 키가 듣지 않는 것처럼 보인다. 쓰던 글은 아래쪽 방향키로 돌아온다 |
 | 좁은 화면에서 패널을 여는 버튼의 키보드 누름: 닫힌 뒤 누르면 연다(#459) | 연 패널은 화면 아래의 `방`, `나 · 소지품` 버튼을 덮는다. 초점이 가면 패널이 닫혀야 초점이 보이고, 닫힌 뒤 누르면 여는 것이 `aria-expanded`와 맞는다 |
-| 이름, 직업, 칭호: 이름 자리에 레벨을 둔다(#455) | 상시 스탯(`character:stats`)에 없다 |
+| 이름, 직업, 칭호: 이름 자리에 레벨을 둔다(#455) | 상시 스탯(`character:stats`)에 이름과 칭호가 없다. 직업은 번호로 오지만 화면에 적지 않는다 |
 | 같은 방의 `world:room`: 방 띠를 그리지 않는다(#455) | 몬스터가 죽을 때마다 같은 설명이 쌓인다 |
 | 교전 중 표시: 만들지 않는다(#455) | 방 정보에 교전 상태가 없다. 로그로 추측하면 틀릴 수 있다 |
 | 주문의 대상 지목: 글이 아니라 id로 보낸다(#507) | 공격 주문은 몬스터를 먼저, 일부 디버프는 사람을 먼저 찾는다. 이름의 앞부분이 같은 몬스터와 사람이 있으면 글로는 다른 쪽에 걸릴 수 있다 |
@@ -860,7 +899,7 @@ e2e job 전체는 1분 39초~1분 52초, 같은 런의 `verify` job은 2분 3초
 | 처음 생긴 일의 안내 끄기: 두지 않는다(#518) | 모두 합쳐 다섯 줄이고 저절로 끝난다 |
 | 처음 생긴 일의 종류: 다섯 가지만 둔다(#518) | 할 일이 명령 하나로 답해지는 일이다. 더하려면 표에 한 줄을 더한다 |
 | 사람과의 싸움: `fight`에 넣지 않는다(#518) | 사람에게 맞는 때의 도망은 규칙이 다르고 처음 겪을 일이 드물다 |
-| 수련의 안내: 돈이 모자라도 보이고, 레벨 100부터는 보이지 않는다(#518) | 값은 수련장에서 알려 준다. 100부터는 승급 규칙이 따로 있고, 이벤트에 직업이 없어 가를 수 없다 |
+| 수련의 안내: 돈이 모자라도 보이고, 레벨 100부터는 보이지 않는다(#518) | 값은 수련장에서 알려 준다. 100부터는 승급 규칙이 따로 있고, 이 안내는 레벨과 경험치만 본다 |
 | 경험치 표: `shared/progression` 하위 경로로 가져온다(#518) | 표가 두 곳에 있으면 어긋난다. 서버의 수련과 같은 함수를 쓴다 |
 | 글자 크기의 방법: 비율이 아니라 단계마다 값을 적는다(#459) | 정수 px라 글꼴이 고르게 보이고, 단계마다 배치를 시험할 수 있다 |
 | 글자 크기의 자리: `추가 입력` 안(#459) | 서버의 설정 표는 캐릭터의 값이다. 글자 크기는 채널 표시처럼 이 브라우저의 값이다 |

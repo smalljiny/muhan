@@ -98,13 +98,14 @@ function creatureLabel(names: readonly string[], index: number): string {
   return numbered(name, names.slice(0, index + 1).filter((other) => other === name).length)
 }
 
+/** 몬스터와 이야기 상대(`unkillable`). 서버가 둘을 함께 세므로 번호도 나누지 않은 목록에서 센다. */
 function creatureTargets(creatures: RoomState['creatures']): readonly SuggestionTarget[] {
   const names = namesOf(creatures)
-  return names.map((name, index) => ({
+  return creatures.map(({ name, unkillable }, index) => ({
     kind: 'creature',
     label: creatureLabel(names, index),
     callWord: callWordOf(names, index) ?? name,
-    actions: actionsFor(['공격', '봐'], names, index),
+    actions: actionsFor([unkillable ? '대화' : '공격', '봐'], names, index),
   }))
 }
 
@@ -159,7 +160,7 @@ export function visibleRoom(room: RoomState | null): RoomState | null {
   return room?.obscured === undefined ? room : null
 }
 
-/** 추천할 대상 — 몬스터, 사람, 소지품, 사물, 도망수치의 순서다. */
+/** 추천할 대상 — 몬스터(이야기 상대도 섞여 있다), 사람, 소지품, 사물, 도망수치의 순서다. */
 export function suggestionTargets({
   room,
   inventory,
@@ -188,7 +189,10 @@ function looksLikeSelf(name: string): boolean {
   return name.normalize('NFC').trim() === SELF_NAME
 }
 
-/** 주문을 걸 수 있는 모두 — 몬스터, 자신, 본인을 뺀 사람의 순서다. */
+/**
+ * 주문을 걸 수 있는 모두 — 몬스터, 자신, 본인을 뺀 사람의 순서다. 이야기 상대는 번호를 센 뒤에 뺀다. 그래야 번호가
+ * 그 몬스터의 이름 버튼과 같다.
+ */
 function castReceivers({
   room,
   selfCharacterId,
@@ -196,10 +200,11 @@ function castReceivers({
   const { creatures = [], occupants = [] } = visibleRoom(room) ?? {}
   const names = namesOf(creatures)
   return [
-    ...creatures.map(({ instanceId }, index): CastReceiver => ({
-      name: creatureLabel(names, index),
-      target: { kind: 'creature', instanceId },
-    })),
+    ...creatures.flatMap(({ instanceId, unkillable }, index): readonly CastReceiver[] =>
+      unkillable
+        ? []
+        : [{ name: creatureLabel(names, index), target: { kind: 'creature', instanceId } }],
+    ),
     { name: SELF_NAME, target: { kind: 'self' } },
     ...occupants
       .filter(({ characterId }) => characterId !== selfCharacterId)

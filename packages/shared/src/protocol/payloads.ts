@@ -52,6 +52,21 @@ export const COMMAND_ID_MAX = 64
 export const commandIdSchema = z.string().min(1).max(COMMAND_ID_MAX)
 
 /**
+ * 방 대상 지목 규칙 — 이름(`target`, 선택 `ordinal`)과 개체 id(`instanceId`) 중 **정확히 하나**를 싣는다.
+ * ordinal은 같은 이름 대상의 서수라 target이 있을 때만 뜻이 있다. 같은 지목 형태를 가진 명령(combat:attack,
+ * talk:ask, world:hideItem)이 공유한다(복제 금지). commands.ts가 명령별 모듈을 import하므로 여기 둔다.
+ */
+export type RoomTargetFields = { target?: string; ordinal?: number; instanceId?: string }
+
+export function hasExactlyOneRoomTarget(command: RoomTargetFields): boolean {
+  return (command.target === undefined) !== (command.instanceId === undefined)
+}
+
+export function hasOrdinalOnlyWithTarget(command: RoomTargetFields): boolean {
+  return command.ordinal === undefined || command.target !== undefined
+}
+
+/**
  * 명령의 상관 키 `id`의 길이 상한(문자 수) — UUID(36자)와 ObjectId hex(24자)가 넉넉히 든다. 목적은 입력
  * 위생이다. 라우터는 검증 전에 꺼낸 값에도 이 상한을 걸어, 넘는 값을 거부 응답에 되돌려 싣지 않는다.
  */

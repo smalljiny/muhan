@@ -32,8 +32,10 @@ function collectModules(entry: string): Map<string, string[]> {
 }
 
 describe('shared/progression 하위 경로', () => {
-  it('neededExp 하나만 내보내고 기본 경로의 것과 같은 함수다', () => {
-    expect(Object.keys(progression)).toEqual(['neededExp'])
+  it('화면이 쓰는 세 함수만 내보내고 기본 경로의 것과 같은 함수다', () => {
+    expect(Object.keys(progression).sort()).toEqual(['canTrainHere', 'canUseUpDmg', 'neededExp'])
+    expect(progression.canTrainHere).toBe(root.canTrainHere)
+    expect(progression.canUseUpDmg).toBe(root.canUseUpDmg)
     expect(progression.neededExp).toBe(root.neededExp)
   })
 
@@ -42,7 +44,7 @@ describe('shared/progression 하위 경로', () => {
 
     // 따라가기가 끊기면 아래 단언이 공허해지므로, 표까지 닿았는지 먼저 본다.
     expect([...modules.keys()].map((file) => basename(file))).toEqual(
-      expect.arrayContaining(['index.ts', 'expCurve.ts', 'tables.ts']),
+      expect.arrayContaining(['index.ts', 'eligibility.ts', 'expCurve.ts', 'tables.ts']),
     )
     const nodeImports = [...modules].flatMap(([file, imports]) =>
       imports.filter((name) => isBuiltin(name)).map((name) => `${basename(file)} -> ${name}`),

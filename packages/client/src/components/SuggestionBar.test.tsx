@@ -26,6 +26,8 @@ function makeProps(overrides: Partial<SuggestionBarProps> = {}): SuggestionBarPr
     text: '',
     idle: true,
     spellToggle: null,
+    canTrain: true,
+    canUpDmg: true,
     onFill: vi.fn(),
     onRun: vi.fn(),
     onCast: vi.fn(() => true),
@@ -79,6 +81,16 @@ describe('SuggestionBar의 순서', () => {
 
     expect(labels()).toEqual(['도망', '말'])
     expect(bar().lastElementChild).toHaveTextContent('어디에 말할까요?')
+  })
+
+  it.each<[boolean, boolean, readonly string[]]>([
+    [true, false, ['숨어', '수련']],
+    [false, true, ['숨어', '잠력격발']],
+    [false, false, ['숨어']],
+  ])('수련 %s, 잠력격발 %s이면 끝의 버튼은 %j이다', (canTrain, canUpDmg, tail) => {
+    renderBar({ canTrain, canUpDmg })
+
+    expect(labels()).toEqual(['도망', '봐', '소지품', '늙은 해적', ...tail])
   })
 
   it('안내가 없으면 빈 안내도 그리지 않는다', () => {
@@ -175,13 +187,6 @@ describe('SuggestionBar의 버튼', () => {
     renderBar()
 
     expect(screen.queryByRole('button', { name: '연마' })).not.toBeInTheDocument()
-  })
-
-  // 자격과 대기의 거부는 서버가 error{rule_rejected}로 알린다.
-  it('잠력격발은 직업을 몰라도 쓸 수 있다', () => {
-    renderBar()
-
-    expect(button('잠력격발')).toBeEnabled()
   })
 })
 

@@ -12,6 +12,7 @@ import { interpretCommandLine } from './interpretCommandLine.js'
 const SPELL = '회복'
 const VERBS: readonly CallableVerb[] = [
   '공격',
+  '대화',
   '주워',
   '버려',
   '벗어',

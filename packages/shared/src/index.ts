@@ -83,6 +83,10 @@ export {
   releaseUpDmgIfActive,
 } from './progression/upDmg.js'
 
+// 직업과 방만 보는 자격 규칙 — canUseUpDmg는 서버 판정도 쓴다. canTrainHere는 화면이 쓰고, 서버의 train()과 같은지는
+// 서버 테스트가 고정한다.
+export { canTrainHere, canUseUpDmg } from './progression/eligibility.js'
+
 // 직업 자기 강화 기술(selfBuffs) 규칙 표·활성 판정·지속 식·유효 능력치 — server(명령·투영·만료 정리)와
 // 소비 지점이 함께 읽는다. 활성 판정은 isSelfBuffActive 하나뿐이다.
 export {

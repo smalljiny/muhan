@@ -14,15 +14,17 @@ import {
 } from './test/optionsTable.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import { HEAL, makeSpell, spellsEvent } from './test/spellFixtures.testutil'
+import { invincibleStats, statsEvent } from './test/statsFixtures.testutil'
 import { stubViewport } from './test/viewport.testutil'
 
 // 모르는 명령 뒤의 버튼(web-client-unknown-command 스펙 §3.3) — 언제 나오고 언제 보통의 추천으로 돌아가는지 본다.
 // 어떤 글로 고치는지는 commandCorrections.test.ts가, 버튼의 내용은 suggestions.test.ts가 본다.
 
 const ROOM = makeRoom({
-  creatures: [{ instanceId: 'm1', name: '늑대', level: 3 }],
+  creatures: [{ instanceId: 'm1', name: '늑대', level: 3, unkillable: false }],
   occupants: [{ characterId: 'c1', name: '용사' }],
   items: [],
+  trainingClass: 1,
 })
 const IDLE = ['숨어', '수련', '잠력격발']
 const USUAL = ['도망', '주문', '봐', '소지품', '도움말', '늑대', ...IDLE]
@@ -47,6 +49,7 @@ function renderInRoom(entries: AliasEntry[] = []) {
     { type: 'alias:table', reason: 'sync', entries },
     inventorySnapshotEvent('entry', [makeItemView({ id: 'o1', name: '단검' })]),
     spellsEvent(HEAL),
+    statsEvent(invincibleStats()),
     roomEvent(ROOM),
   )
 }

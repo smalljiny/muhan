@@ -170,6 +170,7 @@ export function GameScreen({
           selfCharacterId={selfCharacterId}
           knownSpells={knownSpells}
           mana={stats?.mpCurrent ?? null}
+          characterClass={stats?.class ?? null}
           actions={actions}
           commandLine={commandLine}
           channelFilter={channelFilter}
@@ -212,6 +213,7 @@ export function GameScreen({
         {...roomProps}
         selfCharacterId={selfCharacterId}
         onAttack={actions.attack}
+        onTalk={actions.talk}
         onGetItem={actions.getItem}
         mapButton={mapButton(roomPanelShown)}
       />

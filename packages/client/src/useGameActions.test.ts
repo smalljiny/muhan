@@ -11,8 +11,11 @@ import { useGameActions, type GameActions } from './useGameActions'
 const ROOM = makeRoom({
   exits: ['북', '낡은 다리'],
   creatures: [
-    { instanceId: 'm1', name: '작은 거미', level: 1 },
-    { instanceId: 'm2', name: '작은 쥐', level: 1 },
+    { instanceId: 'm1', name: '작은 거미', level: 1, unkillable: false },
+    { instanceId: 'm2', name: '작은 쥐', level: 1, unkillable: false },
+    { instanceId: 'm3', name: '계석치무', level: 125, unkillable: false },
+    { instanceId: 'm4', name: '계석치무', level: 25, unkillable: true },
+    { instanceId: 'm5', name: '대장장이', level: 25, unkillable: true },
   ],
   items: [
     { instanceId: 'i1', name: '낡은 방패' },
@@ -74,6 +77,19 @@ const CASES: Readonly<Record<keyof GameActions, readonly Case[]>> = {
       press: (a) => a.attack('m2'),
       frame: { type: 'combat:attack', instanceId: 'm2' },
       text: '작은 2 공격',
+    },
+  ],
+  talk: [
+    {
+      press: (a) => a.talk('m5'),
+      frame: { type: 'talk:ask', instanceId: 'm5' },
+      text: '대장장이 대화',
+    },
+    // 서버는 해칠 수 있는 몬스터도 함께 센다.
+    {
+      press: (a) => a.talk('m4'),
+      frame: { type: 'talk:ask', instanceId: 'm4' },
+      text: '계석치무 2 대화',
     },
   ],
   getItem: [
@@ -150,6 +166,7 @@ const ALL_CASES = Object.values(CASES).flat()
 const MISSING: readonly [string, (actions: GameActions) => boolean][] = [
   ['출구', (a) => a.move('없음')],
   ['공격', (a) => a.attack('없음')],
+  ['대화', (a) => a.talk('없음')],
   ['주워', (a) => a.getItem('없음')],
   ['버려', (a) => a.dropItem('없음')],
   ['벗어', (a) => a.removeItem('없음')],

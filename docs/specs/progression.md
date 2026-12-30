@@ -20,7 +20,8 @@
 |------|------|------|
 | `shared/progression/tables.ts` | shared | `needed_exp[128]`·`level_cycle[13][10]` 오라클에서 옮겨 적은 테이블 |
 | `shared/progression/expCurve.ts` | shared | `neededExp(level)`(테이블+L127 초과 선형)·`expToLevel(exp)`(역함수) |
-| `shared/progression/index.ts` | shared | 브라우저용 하위 경로(`shared/progression`). `neededExp`만 내보내고 Node 전용 모듈을 끌어오지 않는다 |
+| `shared/progression/index.ts` | shared | 브라우저용 하위 경로(`shared/progression`). `neededExp`, `canTrainHere`, `canUseUpDmg`만 내보내고 Node 전용 모듈을 끌어오지 않는다 |
+| `shared/progression/eligibility.ts` | shared | 직업과 방만 보는 자격 규칙. `canTrainHere(cls, trainingClass)`(수련할 수 있는 자리), `canUseUpDmg(cls)`(잠력격발, 무적 이상). `수련`의 서버 판정은 `train()`이 하고, `canTrainHere`와 결과가 같은지는 `server/progression/trainEligibility.test.ts`가 직업 1~12와 방 9종의 조합으로 고정한다 |
 | `shared/progression/maxResolvers.ts` | shared | `resolveHpMax`/`resolveMpMax`(compute-on-read)·`clampVital` |
 | `shared/progression/levelUp.ts` | shared | `upLevel(char)`/`downLevel(char)` 순수 변이(능력치 성장·최대치 재동기화) |
 | `shared/progression/prestige.ts` | shared | `classifyPrestige`·`invinciblePrestige`·`caretakerPrestige` |

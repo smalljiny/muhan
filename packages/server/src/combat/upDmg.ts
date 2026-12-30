@@ -1,11 +1,10 @@
 import { UP_DMG_CHANCE_CAP } from 'shared'
-import { INVINCIBLE } from './constants.js'
 import type { CombatRng } from './dice.js'
 
 /**
  * combat/upDmg — 잠력격발(오라클 `up_dmg()`, `command9.c:196-254`)의 순수 판정.
  *
- * - 자격 `:211` — `class < INVINCIBLE`이면 거부(`:212` 문구).
+ * - 자격 `:211` — `class < INVINCIBLE`이면 거부(`:212` 문구). 판정 자체는 shared `canUseUpDmg`가 맡는다.
  * - 사용 중 `:216` — `F_ISSET(PUPDMG)`이면 거부(`:217` 문구). 판정 자체는 shared `isUpDmgActive`가 맡는다.
  * - 대기 검사 `:224`, 문구 `:225-226` — `%d분 %02d초 기다리세요.`(D9). 공용 대기 문구 헬퍼(초 단위 형식)와
  *   형식이 달라 쓰지 않는다. 대기 소모(성공 1200·실패 240)와 검사 순서(클래스 → 사용 중 → 대기 → 굴림)는 핸들러가
@@ -32,11 +31,6 @@ export interface UpDmgChanceInput {
 
 /** 잠력격발 굴림 seam — 오라클 `mrand(1,100)`. 호출마다 정확히 한 번 굴린다. */
 export type UpDmgRng = () => number
-
-/** 무적(9) 이상이면 사용할 수 있다 — `command9.c:211`. */
-export function canUseUpDmg(cls: number): boolean {
-  return cls >= INVINCIBLE
-}
 
 /** 성공률(%) — `command9.c:230`. 상한 `UP_DMG_CHANCE_CAP`(85), 하한 없음. */
 export function upDmgChance({ level, dexBonus }: UpDmgChanceInput): number {

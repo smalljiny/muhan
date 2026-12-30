@@ -26,6 +26,7 @@ function commandOf(text: string | null): ClientCommand | null {
 
 const TARGET_VERBS: readonly (readonly [TargetVerb, ClientCommand['type']])[] = [
   ['공격', 'combat:attack'],
+  ['대화', 'talk:ask'],
   ['주워', 'item:get'],
   ['버려', 'item:drop'],
   ['벗어', 'item:remove'],
@@ -180,6 +181,16 @@ describe('callsTarget', () => {
     })
     expect(callsTarget('거미 봐', '봐', '거미', 1)).toBe(true)
     expect(callsTarget('거미 상태', '봐', '거미', 1)).toBe(false)
+  })
+
+  it('대화는 이름의 뒷말이 물어볼 말로 읽힌 글을 인정하지 않는다', () => {
+    expect(commandOf('작은 거미 대화')).toStrictEqual({
+      type: 'talk:ask',
+      target: '작은',
+      keyword: '거미',
+    })
+    expect(callsTarget('작은 대화', '대화', '작은', 1)).toBe(true)
+    expect(callsTarget('작은 거미 대화', '대화', '작은', 1)).toBe(false)
   })
 })
 

@@ -4,6 +4,7 @@ import {
   UP_DMG_FAIL_COOLDOWN_SEC,
   UP_DMG_SUCCESS_COOLDOWN_SEC,
   bonusOf,
+  canUseUpDmg,
   effectiveStatsAt,
   isUpDmgActive,
   resolveEffectiveHpMax,
@@ -23,7 +24,6 @@ import type { ResolveCharacterName } from '../../world/roomTargetResolvers.js'
 import {
   UP_DMG_CLASS_REJECT,
   UP_DMG_IN_USE_REJECT,
-  canUseUpDmg,
   upDmgSucceeds,
   upDmgWaitMessage,
   type UpDmgRng,

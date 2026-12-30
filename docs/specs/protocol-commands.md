@@ -6,12 +6,12 @@
 
 ## 명령 인자의 조각
 
-**`payloads.ts`** — 명령 인자 패턴의 building block 4종이다. 무한의 명령 어휘는 인자 구조로 보면 4패턴으로 수렴한다. 이 4패턴을 독립된 `z.strictObject`로 고정해 command 봉투가 재사용한다.
+**`payloads.ts`** — 명령 인자 패턴의 building block 4종이다. 무한의 명령 어휘는 인자 구조로 보면 4패턴으로 수렴한다. 이 4패턴을 독립된 `z.strictObject`로 고정해 command 봉투가 재사용한다. `target`과 `instanceId` 중 정확히 하나를 받는 명령(`combat:attack`·`talk:ask`·`world:hideItem`)이 함께 쓰는 검사 함수 `hasExactlyOneRoomTarget`·`hasOrdinalOnlyWithTarget`도 여기 있다.
 
 | 스키마 | shape | 용도 |
 |------|------|------|
 | `noArgsPayloadSchema` | `{}` | (a) 무인자. 대상이나 텍스트 없이 동작만 한다(예: 둘러보기) |
-| `targetOrdinalPayloadSchema` | `{ target: string(1..32), ordinal?: int(1..99) }` | (b) 대상+서수. 같은 이름의 대상이 여럿일 때 n번째를 지목한다(생략 시 첫 번째). 상한은 모듈 상수 `COMMAND_TARGET_MAX`(32)·`COMMAND_ORDINAL_MAX`(99)가 정하고, `progress:study`가 이 블록을 spread한다. `combat:attack`·`item:get`·`progress:cast`는 `target`이 선택이라 spread하지 않고 `shape.target`·`shape.ordinal`을 필드 단위로 가져와 형태·상한의 단일 출처를 지킨다 |
+| `targetOrdinalPayloadSchema` | `{ target: string(1..32), ordinal?: int(1..99) }` | (b) 대상+서수. 같은 이름의 대상이 여럿일 때 n번째를 지목한다(생략 시 첫 번째). 상한은 모듈 상수 `COMMAND_TARGET_MAX`(32)·`COMMAND_ORDINAL_MAX`(99)가 정하고, `progress:study`가 이 블록을 spread한다. `combat:attack`·`item:get`·`progress:cast`·`talk:ask`는 `target`이 선택이라 spread하지 않고 `shape.target`·`shape.ordinal`을 필드 단위로 가져와 형태·상한의 단일 출처를 지킨다 |
 | `commandIdSchema` | `string(1..64)` | (4패턴 외 보조) 명령이 지목하는 개체·사람 id(`instanceId`·`characterId`). 상한은 `COMMAND_ID_MAX`(64)이고 입력 위생용이다. 완전 일치로 해석한다. 이벤트 쪽 id는 서버가 만드는 값이라 상한을 두지 않는다. 배럴이 `COMMAND_ID_MAX`·`CHAT_TEXT_MAX`·`COMMAND_TARGET_MAX`를 노출해 클라이언트 입력란의 `maxLength`가 같은 값을 쓴다 |
 | `correlationIdFieldSchema` | `string(0..64)`, optional | (4패턴 외 보조) 모든 명령의 상관 키 `id`(아래 `commands.ts` 목록의 `id?: string`). 상한은 `CORRELATION_ID_MAX`(64)이고 입력 위생용이다. 서버가 뜻을 읽지 않고 되돌려 주기만 하는 값이라 빈 문자열도 받으며, 그래서 `commandIdSchema`와 따로 둔다. 새 명령의 `id`도 이 스키마를 쓴다. `correlationId.test.ts`가 `clientCommandSchema`의 모든 갈래를 열거해 강제한다. 객체 수준 검사(`refine`)가 붙은 갈래는 올바른 견본 프레임으로 다시 보며, 견본이 없는 갈래가 있으면 실패한다 |
 | `targetSecondaryPayloadSchema` | `{ target: string, secondary: string }` | (c) 대상+보조대상. 두 대상을 엮는다(예: 상자에 열쇠 사용) |
@@ -39,7 +39,7 @@
   - 서버는 본문 정규화 뒤 빈 본문이면 채널별 원문(`뭘 말하고 싶으세요?`·`무슨말을 외치려구요?`·`무슨말을 표현하시려구요?`)으로, 침묵(PSILNC)이면 채널별 침묵 원문으로 `error{rule_rejected}`(`id` 반향)를 돌려준다. 거부는 은신을 풀지 않는다. 감정표현은 `chat:action`이 맡는다(아래).
 - `{ type: 'chat:global', channel: 'broadcast'|'cheer', text: string(min 1, max 512), id?: string }` — 전역 채널 잡담·환호(#37, v47, 원본 `broadsend`·`broadsend2`). 레벨(20 미만, CARETAKER 미만 클래스)·침묵·체력 비용·목숨 판정은 서버 `handlers/globalChat.ts`가 하고, 거부는 `error{rule_rejected, 원문}`이 `id`를 반향한다(라이브 미등록·화자 이름 미해석은 상태를 바꾸기 전에 `error{internal}`). 비용 곡선은 `chat/globalChatCost.ts`(직전 전역 발화 뒤 경과 시간 기반, 접속 단위 `lastGlobalAt`)이며 SUB_DM 이상은 차감·목숨 판정을 면제받는다. 일일 횟수 제한은 판정하지 않는다. 통과하면 수신 거부 필드(`noBroadcast`·`noCheer`)가 켜지지 않은 라이브 접속자 전원(발화자 포함)에게 가림 없는 `chat:said`를 보내고, 비용을 뺐으면 `character:stats` 1개로 답한다. 잡담·환호는 은신을 풀지 않는다. 기준은 [`freechat-permission-seam.md`](freechat-permission-seam.md)다.
 - `{ type: 'chat:tell', target: string(min 1, max 40), text: string(min 1, max 512), id?: string }` — 이야기(#37, v47, 원본 `sendman`). `target`은 접속자 이름이며 서버가 `findTellTarget`(완전 일치 우선, 없으면 등록 순서의 마지막 접두 일치, [`name-matching.md`](name-matching.md))으로 찾는다. 발신자에게 `chat:tellSent` 1개, 대상에게 `chat:told`를 보낸다. 거부(`error{rule_rejected}`)는 대상 없음·투명 대상(`누구에게 말을 전하시려구요?`), 대상의 이야기 듣기 거부(`<대상>님은 이야기 듣기 거부 상태입니다.`), 대상의 듣기거부 목록(`<대상>님은 이야기 거부중입니다.`), 빈 본문, 발신자 침묵이다(발신자 라이브 미등록·이름 미해석은 `error{internal}`). 대상에게 보내다 예외가 나면 두 캐릭터 id만 실은 로그를 남기고 대상의 `replyTo`를 바꾸지 않으며, 발신자에게는 그대로 `chat:tellSent`를 보낸다. 판정에서 난 예외는 격리하지 않는다. 은신을 풀지 않으며 자기 자신에게도 보낼 수 있다.
-- `{ type: 'chat:reply', text: string(min 1, max 512), id?: string }` — 대답(#37, v47, 원본 `resend`). 연결 단위로 기억한 마지막 이야기 상대에게 답한다(`findWhoTarget` 완전 일치). 기록·대상이 없으면 `누구에게 말을 전하시려구요?`이고, 나머지 판정·응답과 송신 실패의 처리는 `chat:tell`과 같다.
+- `{ type: 'chat:reply', text: string(min 1, max 512), id?: string }` — 대답(#37, v47, 원본 `resend`). 연결 단위로 기억한, 마지막으로 이야기한 사람에게 답한다(`findWhoTarget` 완전 일치). 기록·대상이 없으면 `누구에게 말을 전하시려구요?`이고, 나머지 판정·응답과 송신 실패의 처리는 `chat:tell`과 같다.
 - `{ type: 'chat:ignore', target?: string(min 1, max 40), id?: string }` — 듣기거부(#37, v47, 원본 `ignore`). 연결 단위 목록이라 접속이 끝나면 사라진다. `target`이 없으면 `chat:ignoreList` 1개로 목록을 돌려주고, 있으면 목록에 있으면 빼고(`removed`) 없으면 접속 중인 캐릭터를 찾아 앞에 넣는다(`added`). 접속 중이 아니거나 DM 투명이면 `그 사용자는 접속중이 아닙니다.`로 거부한다. 세션 연결이 없으면 `error{internal}`이다. 목록 크기 상한은 두지 않는다.
 - `{ type: 'chat:action', action: 40개 동사 enum, target?: string(min 1, max 64), ordinal?: int(≥ 1), text?: string(min 1, max 512), id?: string }` — 감정표현(#37, v49, 원본 `action`). `chat:emote`(E3-4)는 v49에서 삭제했다. `target`은 서버가 방에서 해석할 질의이고 `text`는 동사 앞 원문(부사 원문)이다. 침묵(PSILNC)이면 `error{rule_rejected, 한마디도 할수 없습니다!}`다.
 - 결과는 시점별 `chat:acted`(`actor`·`target`·`observer`, 투명 행위자·대상은 이름 null)이고, 전 서버 공지는 `chat:notice{notice: kind 판별 union}`(`arrived`·`departed`·`died`·`levelUp`·`prestige`·`statUpgrade`·`married`·`divorced`·`familyJoined`·`familyLeft`·`warDeclared`·`warCancelled`·`warAccepted`·`warLost`)다. 둘 다 상태 이벤트라 `correlationId`를 싣지 않는다. 판정·와이어 상세는 [`social-chat.md`](social-chat.md)가 담당한다.
@@ -181,5 +181,5 @@
 | `map:view` | [`region-map.md`](region-map.md) |
 | `marriage:*` | [`marriage.md`](marriage.md) |
 | `memo:*`·`progress:statUpgrade` | [`growth-personal-commands.md`](growth-personal-commands.md) |
-| `talk:*` | [`monster-talk.md`](monster-talk.md) |
+| `talk:*`(`talk:ask`의 지목은 `combat:attack`처럼 `target`(+`ordinal`)과 `instanceId` 중 정확히 하나) | [`monster-talk.md`](monster-talk.md) |
 | `vote:*` | [`vote-ballot.md`](vote-ballot.md) |

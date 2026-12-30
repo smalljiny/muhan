@@ -2,7 +2,12 @@
 import { describe, expect, it } from 'vitest'
 
 import { makeItemView } from '../test/inventoryFixtures.testutil.js'
-import { makeEmptyRoom } from '../test/roomFixtures.testutil.js'
+import {
+  makeCreatures,
+  makeEmptyRoom,
+  talkPartner,
+  type CreatureSpec,
+} from '../test/roomFixtures.testutil.js'
 import { BOLT, HEAL, makeSpell } from '../test/spellFixtures.testutil.js'
 import type { KnownSpells } from '../transport/knownSpellsState.js'
 import type { RoomState } from '../transport/roomState.js'
@@ -11,7 +16,7 @@ import { suggestionsFor, type Suggestion, type Suggestions } from './suggestions
 
 interface World {
   readonly spells?: KnownSpells | null
-  readonly creatures?: readonly string[]
+  readonly creatures?: readonly CreatureSpec[]
   /** 본인 `나래`는 늘 맨 앞에 있다. */
   readonly people?: readonly string[]
   readonly carried?: readonly string[]
@@ -23,7 +28,7 @@ function suggest(text: string, world: World = {}): Suggestions {
   return suggestionsFor({
     text,
     room: makeEmptyRoom({
-      creatures: creatures.map((name, i) => ({ instanceId: `m${String(i)}`, name, level: 1 })),
+      creatures: makeCreatures(creatures),
       occupants: ['나래', ...people].map((name) => ({ characterId: `c-${name}`, name })),
       ...(obscured === undefined ? {} : { obscured }),
     }),
@@ -156,6 +161,21 @@ describe('§3.2 3줄: 주문 이름', () => {
     ])
   })
 
+  // 이름이 같은 몬스터와 이야기 상대가 한 방에 섞인 경우를 만든 목록이다.
+  it('이야기 상대는 빼고, 남은 몬스터의 번호는 빼기 전의 목록에서 센다', () => {
+    const world = {
+      spells: [makeSpell({ targets: ['self', 'creature', 'player'] })],
+      creatures: [talkPartner('계석치무'), '계석치무', talkPartner('대장장이'), '해적'],
+      people: ['타이'],
+    }
+    expect(suggest('회복', world).items).toStrictEqual([
+      cast('계석치무 2', '회복', creature(1)),
+      cast('해적', '회복', creature(3)),
+      cast('나', '회복', SELF),
+      cast('타이(사람)', '회복', player('타이')),
+    ])
+  })
+
   // 글로는 부를 수 없는 이름이다. 주문은 id로 건다.
   it('이름에 ;가 있어도 걸 수 있다', () => {
     expect(suggest('삭풍', { creatures: ['불;검 조각'] }).items).toStrictEqual([
@@ -202,6 +222,10 @@ describe('§3.2 5줄: 걸 대상이 없음', () => {
   it('버튼 없이 안내만 보인다. 본인은 사람으로 세지 않는다', () => {
     expect(suggest('삭풍', { people: ['타이'] })).toStrictEqual(none)
     expect(suggest('회복', { spells: [makeSpell({ targets: ['player'] })] })).toStrictEqual(none)
+  })
+
+  it('이야기 상대만 있으면 몬스터에게만 거는 주문은 걸 상대가 없다', () => {
+    expect(suggest('삭풍', { creatures: [talkPartner('계석치무')] })).toStrictEqual(none)
   })
 
   it('가려진 방의 대상에게는 걸 수 없고 자신에게는 걸 수 있다', () => {

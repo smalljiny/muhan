@@ -132,6 +132,8 @@ describe('serverEventSchema (info:result)', () => {
   })
 })
 
+const ROOM_CREATURE = { instanceId: 'm1', name: '노동자', level: 3, unkillable: false }
+
 /**
  * 봐(look) 결과 계약(info-look-target 스펙 §3.3, 계획 P1). action 'look' 안에서 kind(room·item·creature)로
  * 다시 가르는 중첩 판별 유니온이다. creature는 refine 1개 — consider가 null인 것은 subject가 player일 때뿐이다.
@@ -144,7 +146,8 @@ const ROOM_VIEW = {
   exitPlaces: ['분수대', null],
   occupants: [{ characterId: 'c1', name: '홍길동' }],
   items: [{ instanceId: 'i1', name: '장검' }],
-  creatures: [{ instanceId: 'm1', name: '노동자', level: 3 }],
+  creatures: [ROOM_CREATURE],
+  trainingClass: null,
 }
 
 const LOOK_ITEM = {
@@ -192,10 +195,18 @@ const LOOK_VALID: ReadonlyArray<Record<string, unknown>> = [
       occupants: [],
       items: [],
       creatures: [],
+      trainingClass: null,
     },
   },
   { type: 'info:result', action: 'look', kind: 'room', view: { ...ROOM_VIEW, obscured: 'dark' } },
   { type: 'info:result', action: 'look', kind: 'room', view: { ...ROOM_VIEW, obscured: 'blind' } },
+  {
+    type: 'info:result',
+    action: 'look',
+    kind: 'room',
+    view: { ...ROOM_VIEW, creatures: [{ ...ROOM_CREATURE, unkillable: true }] },
+  },
+  { type: 'info:result', action: 'look', kind: 'room', view: { ...ROOM_VIEW, trainingClass: 8 } },
   LOOK_ITEM,
   {
     ...LOOK_ITEM,
@@ -271,6 +282,39 @@ const LOOK_INVALID: ReadonlyArray<readonly [string, Record<string, unknown>]> = 
       [
         `room view exitPlaces ${JSON.stringify(exitPlaces)}`,
         { type: 'info:result', action: 'look', kind: 'room', view: { ...ROOM_VIEW, exitPlaces } },
+      ] as const,
+  ),
+  ...[null, 'true', 1].map(
+    (unkillable) =>
+      [
+        `room view 몬스터 unkillable ${JSON.stringify(unkillable)}`,
+        {
+          type: 'info:result',
+          action: 'look',
+          kind: 'room',
+          view: { ...ROOM_VIEW, creatures: [{ ...ROOM_CREATURE, unkillable }] },
+        },
+      ] as const,
+  ),
+  [
+    'room view 몬스터 unkillable 누락',
+    {
+      type: 'info:result',
+      action: 'look',
+      kind: 'room',
+      view: { ...ROOM_VIEW, creatures: [{ instanceId: 'm1', name: '노동자', level: 3 }] },
+    },
+  ],
+  ...[0, 9, 1.5, undefined].map(
+    (trainingClass) =>
+      [
+        `room view trainingClass ${JSON.stringify(trainingClass)}`,
+        {
+          type: 'info:result',
+          action: 'look',
+          kind: 'room',
+          view: { ...ROOM_VIEW, trainingClass },
+        },
       ] as const,
   ),
   [

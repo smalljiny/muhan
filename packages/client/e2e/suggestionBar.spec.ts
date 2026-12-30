@@ -57,7 +57,7 @@ test('좁은 화면: 밀어 둔 줄이 처음으로 돌아가 손가락 밑에 �
 }) => {
   // 첫 이름의 길이는 처음으로 돌아간 줄에서 손가락이 첫 버튼의 안쪽에 오게 정했다.
   const creatures = ['회색늑대', '호랑이', '멧돼지', '구렁이', '두꺼비', '독수리'].map(
-    (name, index) => ({ instanceId: `m${index + 1}`, name, level: 3 }),
+    (name, index) => ({ instanceId: `m${index + 1}`, name, level: 3, unkillable: false }),
   )
   const roomOf = (count: number) =>
     roomEvent(makeRoom({ creatures: creatures.slice(0, count), occupants: [], items: [] }))

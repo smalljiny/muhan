@@ -136,7 +136,8 @@ describe('GameLog info:result rows', () => {
         exitPlaces: [],
         occupants: [],
         items: [],
-        creatures: [{ instanceId: 'm1', name: '노동자', level: 3 }],
+        creatures: [{ instanceId: 'm1', name: '노동자', level: 3, unkillable: false }],
+        trainingClass: null,
       },
     }
     render(<GameLog events={logged([lookEvent])} />)

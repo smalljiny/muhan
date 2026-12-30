@@ -23,6 +23,7 @@ const crowdedRoom = makeRoom({
     instanceId: `m${index}`,
     name,
     level: 1,
+    unkillable: false,
   })),
 })
 

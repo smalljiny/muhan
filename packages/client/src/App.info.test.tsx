@@ -128,7 +128,8 @@ describe('App 정보 명령', () => {
           { characterId: 'c2', name: '무한도사' },
         ],
         items: [{ instanceId: 'i1', name: '단검' }],
-        creatures: [{ instanceId: 'm1', name: '노동자', level: 3 }],
+        creatures: [{ instanceId: 'm1', name: '노동자', level: 3, unkillable: false }],
+        trainingClass: null,
       },
     })
 

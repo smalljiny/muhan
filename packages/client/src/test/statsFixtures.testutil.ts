@@ -20,8 +20,14 @@ export function makeStats(overrides: Partial<StatsState> = {}): StatsState {
     level: 2,
     stats: [10, 11, 12, 13, 14],
     gold: 50,
+    class: 4,
     ...overrides,
   }
+}
+
+/** 무적의 스탯. 방의 `trainingClass`가 있으면 `수련`과 `잠력격발`이 모두 보인다. */
+export function invincibleStats(): StatsState {
+  return makeStats({ class: 9 })
 }
 
 /** 스탯 스냅샷을 와이어 `character:stats` 이벤트로 감싼다. */

@@ -1,8 +1,10 @@
 // 입력줄 위의 버튼 줄(web-client-suggestions 스펙 §3.3). 어떤 말을 보일지는 부르는 쪽이 정하고, 여기서는 그리고
 // 누른 것을 알린다.
 // - `도망`은 급할 때 누르므로 늘 맨 앞에 있고 자리가 바뀌지 않는다. 교전 중인지는 서버만 알아 늘 쓸 수 있게 두고,
-//   거부는 오류 배너에 보인다. `숨어`, `수련`, `잠력격발`의 자격과 대기도 서버가 가린다.
+//   거부는 오류 배너에 보인다. `숨어`는 입력줄이 비면 늘 있다.
 // - 주문 서랍을 여닫는 `주문`은 그 바로 뒤에 있다. 서랍은 부르는 쪽이 그린다.
+// - `수련`과 `잠력격발`은 부르는 쪽이 직업과 방으로 정한 때만 있다. 경험치, 돈, 대기는 보지 않고 서버가 거부한다.
+//   누르던 자리로 막 옮겨 온 때의 누름은 보내지 않는다.
 // - 글자를 칠 때마다 바뀌므로 라이브 영역으로 알리지 않는다.
 import { useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
 
@@ -24,10 +26,14 @@ export interface SpellToggle {
 
 export interface SuggestionBarProps {
   suggestions: Suggestions
-  /** 입력줄의 글. 바뀌면 앞서 보낸 주문을 잊고, 새로 나온 주문 버튼도 막 온 것으로 보지 않는다. */
+  /** 입력줄의 글. 바뀌면 앞서 보낸 주문을 잊고, 새로 나온 버튼도 막 온 것으로 보지 않는다. */
   text: string
-  /** 입력줄이 비어 있는지. 이때만 `숨어`, `수련`, `잠력격발`을 보인다. */
+  /** 입력줄이 비어 있는지. 이때만 `숨어`를 보이고, `수련`과 `잠력격발`도 보일 수 있다. */
   idle: boolean
+  /** 입력줄이 비었을 때 `수련`을 보일지. */
+  canTrain: boolean
+  /** 입력줄이 비었을 때 `잠력격발`을 보일지. */
+  canUpDmg: boolean
   /** 주문 서랍을 여닫는 버튼. null이면 그리지 않는다. */
   spellToggle: SpellToggle | null
   /** 입력줄을 이 글로 바꾼다. at은 처리한 때가 아니라 누른 때(이벤트의 timeStamp)이고, 아래의 둘도 같다. */
@@ -66,50 +72,98 @@ function keyOf(suggestion: Suggestion): string {
   )
 }
 
+/** 입력줄이 비었을 때 줄 끝에 두는 버튼. */
+interface IdleButton {
+  label: string
+  onPress: () => void
+  /** 막 옮겨 온 자리의 누름을 막을지. */
+  guarded: boolean
+}
+
+type IdleButtonProps = Pick<
+  SuggestionBarProps,
+  'idle' | 'canTrain' | 'canUpDmg' | 'onHide' | 'onTrain' | 'onUpDmg'
+>
+
+/**
+ * `숨어`는 뒤의 둘이 나타나고 사라져도 앞에서 밀리지 않아 막지 않는다. 줄 끝까지 밀어 두어 브라우저가 스크롤을 줄인
+ * 때는 화면에서 옮겨지지만, 그때도 막지 않는다.
+ */
+function idleButtonsOf(props: IdleButtonProps): readonly IdleButton[] {
+  const { idle, canTrain, canUpDmg, onHide, onTrain, onUpDmg } = props
+  if (!idle) return []
+  return [
+    { label: '숨어', onPress: onHide, guarded: false },
+    ...(canTrain ? [{ label: '수련', onPress: onTrain, guarded: true }] : []),
+    ...(canUpDmg ? [{ label: '잠력격발', onPress: onUpDmg, guarded: true }] : []),
+  ]
+}
+
+/** 추천의 키(`keyOf`)는 종류로 시작하므로 겹치지 않는다. */
+const fixedKeyOf = (label: string): string => JSON.stringify(['fixed', label])
+
+/** `도망` 뒤에 그린 것을 차례대로 적은 키. 폭이 달라지면 뒤의 버튼이 밀리는 `주문` 버튼과 안내도 넣는다. */
+function drawnKeys(
+  hasSpellToggle: boolean,
+  { items, hint }: Suggestions,
+  idleButtons: readonly IdleButton[],
+): readonly string[] {
+  return [
+    ...(hasSpellToggle ? [fixedKeyOf('주문')] : []),
+    ...items.map(keyOf),
+    ...(hint === null ? [] : [JSON.stringify(['hint', hint])]),
+    ...idleButtons.map(({ label }) => fixedKeyOf(label)),
+  ]
+}
+
 /** 버튼 줄에 지금 그린 것. */
 interface DrawnLine {
-  items: readonly Suggestion[]
+  /** 그린 것의 키를 차례대로 한 줄에 하나씩 적은 글. JSON에는 줄바꿈이 그대로 들어가지 않는다. */
+  line: string
   text: string
-  /** 그린 것을 모두 적은 글. 바뀌면 줄의 스크롤이 처음으로 돌아간다. */
+  /** 바뀌면 줄의 스크롤이 처음으로 돌아가는 글. */
   content: string
   barRef: RefObject<HTMLElement | null>
-  /** 마지막 스크롤 이벤트가 알린 거리. */
+  /** 마지막으로 안 스크롤 거리. 스크롤 이벤트가 알리거나, 그린 뒤에 읽는다. */
   scrolled: RefObject<number>
 }
 
 /**
  * 글은 그대로인데 화면의 자리에 막 온 버튼을 가린다. 앞의 버튼이 바뀌면 폭이 달라져 뒤의 버튼이 모두 밀리고, 밀어 둔
- * 줄이 처음으로 돌아가면 모든 버튼이 옮겨진다. 빈자리나 못 쓰는 버튼의 누름은 줄이 받지 못하므로 누름이 아니라 온
- * 때로 잰다. 마지막으로 건 버튼(`lastSent`)은 줄에 남아 자리만 옮겼으면 막 온 것이 아니다. 떠났다가 돌아왔으면 막 온
- * 것이다.
+ * 줄이 처음으로 돌아가거나 짧아져 스크롤이 줄면 모든 버튼이 옮겨진다. 빈자리나 못 쓰는 버튼의 누름은 줄이 받지
+ * 못하므로 누름이 아니라 온 때로 잰다. 마지막으로 건 주문 버튼(`lastSent`)은 줄에 남아 자리만 옮겼으면 막 온 것이
+ * 아니다. 떠났다가 돌아왔으면 막 온 것이다.
  */
 function useArrivals(
-  { items, text, content, barRef, scrolled }: DrawnLine,
+  { line, text, content, barRef, scrolled }: DrawnLine,
   lastSent: RefObject<string | null>,
 ) {
-  const drawn = useRef<{ text: string; keys: readonly string[] } | null>(null)
+  const drawn = useRef<{ text: string; content: string; keys: readonly string[] } | null>(null)
   const arrivedAt = useRef<ReadonlyMap<string, number>>(new Map())
 
-  // 방 정보가 올 때마다 새 객체가 오므로 내용으로 견준다. JSON에는 줄바꿈이 그대로 들어가지 않는다.
-  const line = items.map(keyOf).join('\n')
   useLayoutEffect(() => {
     const before = drawn.current
     const keys = line.split('\n')
-    drawn.current = { text, keys }
+    drawn.current = { text, content, keys }
+    // 스크롤 이벤트는 다음 프레임에 오고, 줄이 짧아지면 브라우저가 지금 값을 먼저 줄인다. 그래서 둘 다 본다.
+    const known = scrolled.current
+    const current = barRef.current?.scrollLeft ?? 0
+    // 같은 줄어듦을 다음 그림에서 다시 세지 않는다.
+    scrolled.current = current
     if (before === null || before.text !== text) {
       arrivedAt.current = new Map()
       return
     }
-    const now = performance.now()
-    const known = arrivedAt.current
-    // 스크롤 이벤트는 다음 프레임에 오고, 줄이 짧아지면 브라우저가 지금 값을 먼저 줄인다. 그래서 둘 다 본다.
-    const rewound = Math.max(scrolled.current, barRef.current?.scrollLeft ?? 0) > 0
+    const rewound = before.content !== content && Math.max(known, current) > 0
+    const shifted = rewound || current < known
     const firstChanged = keys.findIndex((key, index) => before.keys[index] !== key)
+    const now = performance.now()
+    const arrivals = arrivedAt.current
     arrivedAt.current = new Map(
       keys.flatMap((key, index) => {
-        const moved = rewound || (firstChanged !== -1 && index >= firstChanged)
+        const moved = shifted || (firstChanged !== -1 && index >= firstChanged)
         const exempt = key === lastSent.current && before.keys.includes(key)
-        const since = moved && !exempt ? now : known.get(key)
+        const since = moved && !exempt ? now : arrivals.get(key)
         return since === undefined ? [] : [[key, since] as const]
       }),
     )
@@ -138,8 +192,8 @@ interface CastPress {
  * 읽지 않은 이름의 대상에게 주문이 걸리는 것을 막는다. 막 온 버튼의 누름과, 연타하는 중에 대상이 떠나 그 자리로 온
  * 다른 대상의 누름이다. 휴대폰의 연속 탭은 탭마다 detail이 1이라 이어 누른 click으로 가릴 수 없다.
  */
-function useCastTapGuard(drawnLine: DrawnLine) {
-  const { items, text } = drawnLine
+function useCastTapGuard(items: readonly Suggestion[], drawnLine: DrawnLine) {
+  const { text } = drawnLine
   const lastSent = useRef<string | null>(null)
   const lastPressedAt = useRef(-Infinity)
   const lineChanged = useRef(false)
@@ -175,15 +229,19 @@ function useCastTapGuard(drawnLine: DrawnLine) {
     lineChanged.current = false
   }
 
-  return { admits, notePress, noteSent }
+  return { admits, notePress, noteSent, pressArrival }
 }
 
 type PressHandlers = Pick<SuggestionBarProps, 'onFill' | 'onRun' | 'onCast'>
 
-/** 추천을 누른 것을 종류에 맞는 콜백으로 넘긴다. */
-function useSuggestionPress(drawnLine: DrawnLine, { onFill, onRun, onCast }: PressHandlers) {
+/** 추천을 누른 것을 종류에 맞는 콜백으로 넘긴다. 막 온 버튼의 누름은 고정 버튼도 가리게 함께 돌려준다. */
+function useSuggestionPress(
+  items: readonly Suggestion[],
+  drawnLine: DrawnLine,
+  { onFill, onRun, onCast }: PressHandlers,
+) {
   const lastPressed = useRef<string | null>(null)
-  const guard = useCastTapGuard(drawnLine)
+  const guard = useCastTapGuard(items, drawnLine)
 
   const press = (suggestion: Suggestion, event: MouseEvent): void => {
     // 이어서 누른 click은 이름을 두 번 누를 때 그 자리로 온 동작에 떨어질 수 있어 보내지 않는다. 주문은 거듭
@@ -206,7 +264,7 @@ function useSuggestionPress(drawnLine: DrawnLine, { onFill, onRun, onCast }: Pre
     if (event.isDefaultPrevented()) guard.notePress(keyOf(suggestion), event.timeStamp)
   }
 
-  return { press, castKeyDown }
+  return { press, castKeyDown, pressArrival: guard.pressArrival }
 }
 
 function SpellToggleButton({ open, disabled, onPress }: SpellToggle) {
@@ -223,10 +281,31 @@ function SpellToggleButton({ open, disabled, onPress }: SpellToggle) {
   )
 }
 
+interface FixedButtonProps {
+  label: string
+  disabled: boolean | undefined
+  onPress: (event: MouseEvent) => void
+}
+
+function FixedButton({ label, disabled, onPress }: FixedButtonProps) {
+  return (
+    <button
+      type="button"
+      className={`${styles.button} ${styles.action}`}
+      disabled={disabled}
+      onClick={onPress}
+    >
+      {label}
+    </button>
+  )
+}
+
 export function SuggestionBar({
-  suggestions: { items, hint },
+  suggestions,
   text,
   idle,
+  canTrain,
+  canUpDmg,
   spellToggle,
   onFlee,
   onHide,
@@ -235,13 +314,18 @@ export function SuggestionBar({
   disabled,
   ...handlers
 }: SuggestionBarProps) {
+  const { items, hint } = suggestions
   const barRef = useRef<HTMLDivElement>(null)
   const scrolled = useRef(0)
-  // 방 정보가 올 때마다 새 객체가 오므로 내용으로 견준다.
+  const idleButtons = idleButtonsOf({ idle, canTrain, canUpDmg, onHide, onTrain, onUpDmg })
+  // 방 정보가 올 때마다 새 객체가 오므로 내용으로 견준다. `수련`과 `잠력격발`만 바뀐 때는 앞의 버튼이 밀리지 않게
+  // 스크롤을 두므로 content에 넣지 않는다.
   const content = JSON.stringify([idle, items, hint])
+  const line = drawnKeys(spellToggle !== null, suggestions, idleButtons).join('\n')
   // 되돌리기 전의 스크롤을 보게 아래의 effect보다 먼저 부른다.
-  const { press, castKeyDown } = useSuggestionPress(
-    { items, text, content, barRef, scrolled },
+  const { press, castKeyDown, pressArrival } = useSuggestionPress(
+    items,
+    { line, text, content, barRef, scrolled },
     handlers,
   )
   useLayoutEffect(() => {
@@ -249,19 +333,7 @@ export function SuggestionBar({
     scrolled.current = 0
   }, [content])
   // 스크롤을 되돌린 뒤의 자리로 판정하게 위의 effect 다음에 부른다.
-  useOverflowFade(barRef, JSON.stringify([content, spellToggle !== null]))
-
-  const fixed = (label: string, onPress: () => void) => (
-    <button
-      key={label}
-      type="button"
-      className={`${styles.button} ${styles.action}`}
-      disabled={disabled}
-      onClick={() => onPress()}
-    >
-      {label}
-    </button>
-  )
+  useOverflowFade(barRef, JSON.stringify([content, line]))
 
   return (
     <div
@@ -273,7 +345,7 @@ export function SuggestionBar({
         scrolled.current = currentTarget.scrollLeft
       }}
     >
-      {fixed('도망', onFlee)}
+      <FixedButton label="도망" disabled={disabled} onPress={() => onFlee()} />
       {spellToggle !== null && <SpellToggleButton {...spellToggle} />}
       {items.map((suggestion) => (
         <button
@@ -292,7 +364,16 @@ export function SuggestionBar({
         </button>
       ))}
       {hint !== null && <span className={styles.hint}>{hint}</span>}
-      {idle && [fixed('숨어', onHide), fixed('수련', onTrain), fixed('잠력격발', onUpDmg)]}
+      {idleButtons.map(({ label, onPress, guarded }) => (
+        <FixedButton
+          key={label}
+          label={label}
+          disabled={disabled}
+          onPress={({ timeStamp }) => {
+            if (!guarded || !pressArrival(fixedKeyOf(label), timeStamp)) onPress()
+          }}
+        />
+      ))}
     </div>
   )
 }

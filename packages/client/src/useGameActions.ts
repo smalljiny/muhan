@@ -99,6 +99,11 @@ function createGameActions(client: WsClient) {
       sendLogged(targetText('공격', pickCreature(client, instanceId)), () =>
         client.attack(instanceId),
       ),
+    // 서버는 해칠 수 있는 몬스터도 함께 세므로 이야기 상대만 추려 세지 않는다.
+    talk: (instanceId: string) =>
+      sendLogged(targetText('대화', pickCreature(client, instanceId)), () =>
+        client.talk(instanceId),
+      ),
     getItem: (instanceId: string) => {
       const items = client.getSnapshot().room?.items
       const picked = pick(items, (it) => it.instanceId === instanceId)

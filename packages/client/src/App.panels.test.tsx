@@ -1,9 +1,15 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { App } from './App'
-import { driveToEntered, driveToResumed, emit, makeFakeSocket } from './test/appHarness.testutil'
+import {
+  driveToEntered,
+  driveToResumed,
+  emit,
+  makeFakeSocket,
+  sentFramesOfType,
+} from './test/appHarness.testutil'
 import { openExtraInputs } from './test/extraInputs.testutil'
 import {
   inventoryAddedEvent,
@@ -11,7 +17,7 @@ import {
   makeItemView,
 } from './test/inventoryFixtures.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
-import { makeStats, statsEvent } from './test/statsFixtures.testutil'
+import { invincibleStats, makeStats, statsEvent } from './test/statsFixtures.testutil'
 
 // App의 진입 분기 패널 배치 테스트 — App.test.tsx가 800줄 상한을 넘어 새 파일에 둔다.
 // 소켓 구동 헬퍼와 스탯·방 픽스처는 testutil을 공유한다.
@@ -227,7 +233,8 @@ describe('App 인벤 패널 배치', () => {
   it('방을 받으면 소지품 → 수련 → 방 순서로 놓는다', () => {
     const socket = renderEntered()
 
-    emit(socket, roomEvent(makeRoom()))
+    emit(socket, statsEvent(invincibleStats()))
+    emit(socket, roomEvent(makeRoom({ trainingClass: 1 })))
 
     const ordered = [
       inventoryRegion(),
@@ -265,5 +272,47 @@ describe('App 인벤 패널 배치', () => {
     expect(log.getByText('무한의 광장')).toBeInTheDocument()
     expect(rowTypes()).toEqual(['world:room'])
     expect(log.queryByText(/^소지품:/)).not.toBeInTheDocument()
+  })
+})
+
+describe('App 방 패널의 이야기 상대', () => {
+  const PLAZA = makeRoom({
+    creatures: [
+      { instanceId: '1:m0', name: '계석치무', level: 125, unkillable: false },
+      { instanceId: '1:m1', name: '계석치무', level: 25, unkillable: true },
+      { instanceId: '1:m2', name: '계석치무', level: 25, unkillable: true },
+    ],
+  })
+
+  function talkButtonAt(index: number): HTMLElement {
+    const list = within(screen.getByRole('list', { name: '이야기 상대' }))
+    const button = list.getAllByRole('button', { name: '대화' })[index]
+    if (button === undefined) throw new Error(`${String(index)}번째 대화 버튼이 없다`)
+    return button
+  }
+
+  it('둘째 행의 대화는 그 대상에게 보내고, 로그에는 몬스터까지 센 번호를 적는다', async () => {
+    const user = userEvent.setup()
+    const socket = renderEntered()
+    emit(socket, roomEvent(PLAZA))
+
+    await user.click(talkButtonAt(1))
+
+    expect(sentFramesOfType(vi.mocked(socket.send), 'talk:ask')).toEqual([
+      { type: 'talk:ask', instanceId: '1:m2' },
+    ])
+    expect(
+      within(screen.getByRole('log', { name: '기록' })).getByText('계석치무 3 대화'),
+    ).toBeInTheDocument()
+  })
+
+  it('연결이 끊기면 대화를 누를 수 없다', () => {
+    const socket = renderEntered()
+    emit(socket, roomEvent(PLAZA))
+    expect(talkButtonAt(0)).toBeEnabled()
+
+    act(() => socket.onclose?.(new CloseEvent('close')))
+
+    expect(talkButtonAt(0)).toBeDisabled()
   })
 })

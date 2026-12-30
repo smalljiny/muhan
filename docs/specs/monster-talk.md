@@ -120,7 +120,7 @@ action = { kind: 'attack' }
 | 단계 | 동작 | 원본 |
 |---|---|---|
 | 0 | `resolveLiveScope`(라이브·방 없으면 `error{internal}`) → 행위자 flags 합성(은신을 풀면 다시 합성) | — |
-| 1 | `resolveRoomCreature` 없음 → `error{rule_rejected, notHere}`. 은신은 그대로다 | K2 |
+| 1 | `resolveTalkTarget` — `target`은 `resolveRoomCreature`(접두·서수), `instanceId`는 `resolveRoomCreatureById`(완전 일치)로 찾는다([`name-matching.md`](name-matching.md) §id 지목). 없으면 어느 쪽이든 `error{rule_rejected, notHere}`이고 은신은 그대로다. 이 단계 뒤는 두 지목 방식이 같다 | K2 |
 | 2 | `releaseStealth` — 은신 중일 때만 풀고 알린다 | K3 |
 | 3 | `judgeTalk` → `base`·`silent`·`reply`·`shrug` | K4~K8 |
 | 4 | `base`·`shrug`에서 MTLKAG면 `registerEnemy`(중복 등록 없음) | K4c·K8 |
@@ -138,7 +138,8 @@ action = { kind: 'attack' }
 메시지 형태는 이 절이 기준이고, 번호 이력은 [`protocol-history.md`](protocol-history.md)에 있다.
 
 ```text
-talk:ask       { target: string(1..32), ordinal?: int(1..99), keyword?: string(1..32), id?: string }
+talk:ask       { target: string(1..32), ordinal?: int(1..99), keyword?: string(1..32), id?: string }   // 이름 지목
+             | { instanceId: string(1..64), keyword?: string(1..32), id?: string }                    // 개체 지목
 talk:replied   { creatureName, reply, action? }                      // 본인
 talk:observed  { actor: OccupantRef, creatureName, keyword|null, reply, action? }  // 관찰자, null = 기본 대화
 
@@ -151,6 +152,7 @@ action  = { kind: 'attack' } | { kind: 'given', itemName }
 ```
 
 - 스키마는 모두 strict다. 결과는 상태 이벤트라 correlationId를 싣지 않고, 거부 `error`만 `id`를 되돌린다.
+- `talk:ask`는 `target`과 `instanceId` 중 정확히 하나를 싣고 `ordinal`은 `target`과만 쓴다. `combat:attack`과 같은 규칙이고, 어기면 `bad_payload`다. 이름과 서수는 방 목록에 없는 숨은 몬스터와 별칭까지 세므로 같은 이름이 여럿이면 다른 몬스터에게 갈 수 있고, `instanceId`는 늘 지목한 몬스터에게 간다.
 - `keyword`는 플레이어가 쓴 글이 방에 보이는 값이라 채팅 본문과 같은 금지 문자를 막는다. 서버는 이어진 결합 문자를 셋까지만 남긴 키워드로 판정하고 방에 보낸다(#304). `creatureName`·`text`는 원본 데이터라 막지 않는다.
 - MTALKS가 없는 몬스터에게 키워드를 물으면 기본 대화이므로 관찰자의 `keyword`는 null이다.
 - `talk:replied`는 transient 오류를 해제하고 `talk:observed`는 해제하지 않는다. 스트림 채널은 둘 다 기본값 `game`이다.
@@ -267,6 +269,8 @@ action  = { kind: 'attack' } | { kind: 'given', itemName }
 
 키워드는 둘째 인자의 단어만 쓴다. 금지 문자를 지우고 32자로 자르며, 남는 글자가 없으면 기본 대화다. 둘째 인자의 서수와 셋째 이후 인자는 버린다.
 
+방 패널의 이야기 상대(`MUNKIL`) 행에 있는 `대화` 버튼은 입력란을 거치지 않고 `talk:ask{instanceId}`를 보내 기본 대화를 한다([`world-view.md`](world-view.md)). 추천의 `대화` 버튼은 `계석치무 대화`를 친 것과 같아 `talk:ask{target, ordinal?}`를 보낸다([`transport-shell.md`](transport-shell.md#추천)).
+
 ## 표시
 
 한 이벤트의 줄들을 한 행에 공백으로 잇는다. 본인 행은 응답 → 행동, 관찰자 행은 `talksWith` 또는 `asks` → 응답 → 행동 순서다. `silent`는 행을 그리지 않는다.
@@ -336,6 +340,7 @@ action  = { kind: 'attack' } | { kind: 'given', itemName }
 | D35 로그 줄(#407): 대답과 행동을 한 줄로 두고 전투 탭에도 그대로 보인다 | 대답이 싸움의 까닭이라 함께 보이는 편이 읽기 쉽다 |
 | D36 이로운 대화 주문(#407): 전투 탭에 보인다 | 다른 사람이 걸어 준 지원과 버프도 전투 탭에 보인다 |
 | D37 주문 거절과 사과(#407): 알림으로 둔다 | 일어난 일이 없다. 다른 주문 거부도 전투 줄이 아니다 |
+| D38 개체 지목(context-aware-buttons): `talk:ask`가 `instanceId`도 받는다 | 이름과 서수로는 숨은 몬스터나 별칭 때문에 다른 대상에게 갈 수 있다. `combat:attack`과 같은 방식이다 |
 | D33 입력란 거부 문구(monster-talk-cast D15): property 테스트의 허용 집합은 모든 해석기의 거부 문구를 담고, 원문 대조 가드가 누락을 잡는다 | 임의 입력이 드물게 뽑는 실패에 기대지 않는다 |
 
 ## 테스트

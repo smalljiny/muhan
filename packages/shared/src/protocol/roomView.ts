@@ -23,12 +23,16 @@ export const roomViewShape = {
       instanceId: z.string().min(1),
       name: z.string(),
       level: z.int().min(0),
+      /** 해칠 수 없는 대상인지. 원본 MUNKIL 비트이며 관찰자와 상관없다. */
+      unkillable: z.boolean(),
     }),
   ),
+  /** 수련장이면 그 수련장의 직업(1~8), 아니면 `null`이다. 관찰자와 상관없지만 가려진 방에서는 `null`이다. */
+  trainingClass: z.int().min(1).max(8).nullable(),
   /**
    * 가림 표지 — 어둠('dark')이나 관찰자 실명('blind')으로 방을 볼 수 없을 때만 싣는다. 있으면 서버가
-   * 내용 필드(name·longDesc·exits·exitPlaces·occupants·items·creatures)를 비운다(이 가림
-   * 불변식은 서버 생성 함수가 보장하며 스키마로 검사하지 않는다). 생략하면 일반 방 표시다.
+   * 내용 필드(name·longDesc·exits·exitPlaces·occupants·items·creatures·trainingClass)를 비운다(trainingClass는
+   * `null`이다. 이 가림 불변식은 서버 생성 함수가 보장하며 스키마로 검사하지 않는다). 생략하면 일반 방 표시다.
    */
   obscured: z.enum(['dark', 'blind']).optional(),
 }

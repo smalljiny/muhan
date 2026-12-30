@@ -9,7 +9,7 @@ import {
   renderWith,
   suggestionLabels,
 } from './test/optionsTable.testutil'
-import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
+import { makeCreatures, makeRoom, roomEvent, talkPartner } from './test/roomFixtures.testutil'
 import { BOLT, HEAL, makeSpell, spellsEvent } from './test/spellFixtures.testutil'
 import { makeStats, statsEvent } from './test/statsFixtures.testutil'
 import { stubViewport } from './test/viewport.testutil'
@@ -23,8 +23,8 @@ const DESKTOP = 1440
 /** 이름의 앞부분이 같은 몬스터와 사람이 함께 있다. */
 const ROOM = makeRoom({
   creatures: [
-    { instanceId: 'm1', name: '해적', level: 3 },
-    { instanceId: 'm2', name: '해적', level: 3 },
+    { instanceId: 'm1', name: '해적', level: 3, unkillable: false },
+    { instanceId: 'm2', name: '해적', level: 3, unkillable: false },
   ],
   occupants: [
     { characterId: 'c1', name: '용사' },
@@ -186,8 +186,8 @@ describe('App 주문의 대상 버튼', () => {
   })
 
   describe('고쳐 쓴 글을 채운 뒤', () => {
-    const PIRATE = { instanceId: 'm1', name: '해적', level: 3 }
-    const WOLF = { instanceId: 'm2', name: '늑대', level: 3 }
+    const PIRATE = { instanceId: 'm1', name: '해적', level: 3, unkillable: false }
+    const WOLF = { instanceId: 'm2', name: '늑대', level: 3, unkillable: false }
     const ON_WOLF = cast('귀환', { instanceId: 'm2' })
 
     beforeEach(() => {
@@ -268,6 +268,48 @@ describe('App 주문의 대상 버튼', () => {
       '파동 해적왕 주문',
       '회복 주문',
     ])
+  })
+
+  describe('이야기 상대가 있는 방', () => {
+    const renderWithCreatures = (...specs: Parameters<typeof makeCreatures>[0]) =>
+      renderWith(
+        roomEvent(makeRoom({ creatures: makeCreatures(specs), occupants: [], items: [] })),
+        spellsEvent(BOLT),
+      )
+
+    // 이름이 같은 몬스터와 이야기 상대가 한 방에 섞인 경우를 만든 목록이다.
+    it('버튼은 몬스터 하나뿐이고, 함께 센 번호를 적고 그 몬스터의 id를 싣는다', async () => {
+      const { user, frames } = renderWithCreatures(talkPartner('계석치무'), '계석치무')
+      write('삭풍')
+      expect(suggestionLabels()).toEqual(['도망', '주문', '계석치무 2에게 주문'])
+
+      await user.click(button('계석치무 2에게 주문'))
+
+      expect(frames()).toEqual([cast('삭풍', { instanceId: 'm1' })])
+      expect(commandTexts()).toEqual(['삭풍 계석치무 2 주문'])
+    })
+
+    it('이야기 상대뿐이면 몬스터에게만 거는 주문은 걸 상대가 없다고 알린다', () => {
+      renderWithCreatures(talkPartner('계석치무'))
+
+      write('삭풍')
+
+      expect(suggestionLabels()).toEqual(['도망', '주문'])
+      expect(bar()).toHaveTextContent(/걸 수 있는 상대가 없습니다$/)
+    })
+
+    // 버튼으로 권하지 않을 뿐 막지 않는다. 거절은 서버가 한다.
+    it.each([
+      ['삭풍 계석치무 주문', cast('삭풍', { target: '계석치무' })],
+      ['계석치무 공격', { type: 'combat:attack', target: '계석치무' }],
+    ])('직접 친 `%s`은(는) 그대로 보낸다', async (line, frame) => {
+      const { user, frames } = renderWithCreatures(talkPartner('계석치무'))
+
+      await user.type(input(), `${line}{Enter}`)
+
+      expect(frames()).toEqual([frame])
+      expect(commandTexts()).toEqual([line])
+    })
   })
 
   // 서버가 거절한다. 여기서는 막지 않는다.

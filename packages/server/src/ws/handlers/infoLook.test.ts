@@ -107,6 +107,7 @@ describe('봐 — ① 인자 없음', () => {
         occupants: [],
         items: [],
         creatures: [],
+        trainingClass: null,
         obscured: 'blind',
       },
     })

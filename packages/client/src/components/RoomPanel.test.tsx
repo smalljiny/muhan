@@ -18,6 +18,7 @@ describe('RoomPanel', () => {
         selfCharacterId={null}
         onMove={vi.fn()}
         onAttack={vi.fn()}
+        onTalk={vi.fn()}
         onGetItem={vi.fn()}
         mapButton={IDLE_MAP_BUTTON}
       />,
@@ -51,6 +52,7 @@ describe('RoomPanel', () => {
         selfCharacterId={null}
         onMove={vi.fn()}
         onAttack={vi.fn()}
+        onTalk={vi.fn()}
         onGetItem={vi.fn()}
         mapButton={IDLE_MAP_BUTTON}
       />,
@@ -99,6 +101,7 @@ describe('RoomPanel', () => {
         selfCharacterId={null}
         onMove={vi.fn()}
         onAttack={vi.fn()}
+        onTalk={vi.fn()}
         onGetItem={vi.fn()}
         mapButton={IDLE_MAP_BUTTON}
       />,
@@ -127,6 +130,7 @@ describe('RoomPanel', () => {
           selfCharacterId={selfCharacterId}
           onMove={vi.fn()}
           onAttack={vi.fn()}
+          onTalk={vi.fn()}
           onGetItem={vi.fn()}
           mapButton={IDLE_MAP_BUTTON}
         />,
@@ -146,6 +150,7 @@ describe('RoomPanel', () => {
         selfCharacterId="c1"
         onMove={vi.fn()}
         onAttack={vi.fn()}
+        onTalk={vi.fn()}
         onGetItem={vi.fn()}
         mapButton={IDLE_MAP_BUTTON}
       />,
@@ -162,6 +167,7 @@ describe('RoomPanel', () => {
         selfCharacterId={null}
         onMove={vi.fn()}
         onAttack={vi.fn()}
+        onTalk={vi.fn()}
         onGetItem={vi.fn()}
         mapButton={IDLE_MAP_BUTTON}
       />,
@@ -169,6 +175,7 @@ describe('RoomPanel', () => {
 
     expect(screen.queryByLabelText('사물')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('몬스터')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('이야기 상대')).not.toBeInTheDocument()
   })
 
   it('calls onMove with the exit name verbatim when an exit button is clicked', async () => {
@@ -180,6 +187,7 @@ describe('RoomPanel', () => {
         selfCharacterId={null}
         onMove={onMove}
         onAttack={vi.fn()}
+        onTalk={vi.fn()}
         onGetItem={vi.fn()}
         mapButton={IDLE_MAP_BUTTON}
       />,
@@ -200,6 +208,7 @@ describe('RoomPanel', () => {
         selfCharacterId={null}
         onMove={onMove}
         onAttack={vi.fn()}
+        onTalk={vi.fn()}
         onGetItem={vi.fn()}
         mapButton={IDLE_MAP_BUTTON}
         disabled
@@ -224,6 +233,7 @@ describe('RoomPanel', () => {
         selfCharacterId={null}
         onMove={vi.fn()}
         onAttack={vi.fn()}
+        onTalk={vi.fn()}
         onGetItem={vi.fn()}
         mapButton={IDLE_MAP_BUTTON}
       />,
@@ -240,6 +250,7 @@ describe('RoomPanel', () => {
         selfCharacterId={null}
         onMove={vi.fn()}
         onAttack={vi.fn()}
+        onTalk={vi.fn()}
         onGetItem={vi.fn()}
         mapButton={IDLE_MAP_BUTTON}
       />,
@@ -258,6 +269,7 @@ describe('RoomPanel', () => {
         selfCharacterId={null}
         onMove={vi.fn()}
         onAttack={vi.fn()}
+        onTalk={vi.fn()}
         onGetItem={vi.fn()}
         mapButton={IDLE_MAP_BUTTON}
       />,
@@ -280,6 +292,7 @@ describe('RoomPanel', () => {
         selfCharacterId="c1"
         onMove={vi.fn()}
         onAttack={vi.fn()}
+        onTalk={vi.fn()}
         onGetItem={vi.fn()}
         mapButton={IDLE_MAP_BUTTON}
       />,
@@ -292,8 +305,8 @@ describe('RoomPanel', () => {
   describe('attack and pickup buttons', () => {
     // 같은 이름 몬스터 두 마리 — 이름이 아니라 instanceId로 지목해야 서수 오지목이 없다(G1·G2).
     const TWIN_RATS = [
-      { instanceId: '64:c0', name: '들쥐', level: 2 },
-      { instanceId: '64:c1', name: '들쥐', level: 2 },
+      { instanceId: '64:c0', name: '들쥐', level: 2, unkillable: false },
+      { instanceId: '64:c1', name: '들쥐', level: 2, unkillable: false },
     ]
     const TWO_ITEMS = [
       { instanceId: '64:i0', name: '37냥' },
@@ -313,6 +326,7 @@ describe('RoomPanel', () => {
           selfCharacterId={null}
           onMove={onMove}
           onAttack={onAttack}
+          onTalk={vi.fn()}
           onGetItem={onGetItem}
           mapButton={IDLE_MAP_BUTTON}
           disabled={disabled}
@@ -403,7 +417,7 @@ describe('RoomPanel', () => {
     it('renders hostile item and creature names as text only next to the buttons', () => {
       const room = makeRoom({
         items: [{ instanceId: 'i9', name: '<img src=x>' }],
-        creatures: [{ instanceId: 'm9', name: '<b>쥐</b>', level: 1 }],
+        creatures: [{ instanceId: 'm9', name: '<b>쥐</b>', level: 1, unkillable: false }],
       })
       const { container } = renderWithHandlers(room)
 
@@ -411,6 +425,99 @@ describe('RoomPanel', () => {
       expect(container.querySelector('b')).toBeNull()
       expect(screen.getByText('<img src=x>')).toBeInTheDocument()
       expect(screen.getByText('<b>쥐</b>')).toBeInTheDocument()
+    })
+  })
+
+  describe('이야기 상대', () => {
+    // 이름이 같은 몬스터와 이야기 상대가 한 방에 섞인 경우를 만든 목록이다.
+    const RAT = { instanceId: '1:m0', name: '들쥐', level: 2, unkillable: false }
+    const FIGHTER = { instanceId: '1:m1', name: '계석치무', level: 125, unkillable: false }
+    const FIRST = { instanceId: '1:m2', name: '계석치무', level: 25, unkillable: true }
+    const SECOND = { instanceId: '1:m3', name: '계석치무', level: 25, unkillable: true }
+
+    function renderCreatures(creatures = [FIRST, RAT, SECOND, FIGHTER], disabled = false) {
+      const onAttack = vi.fn()
+      const onTalk = vi.fn()
+      render(
+        <RoomPanel
+          room={makeRoom({ creatures })}
+          selfCharacterId={null}
+          onMove={vi.fn()}
+          onAttack={onAttack}
+          onTalk={onTalk}
+          onGetItem={vi.fn()}
+          mapButton={IDLE_MAP_BUTTON}
+          disabled={disabled}
+        />,
+      )
+      return { onAttack, onTalk }
+    }
+
+    const headings = () =>
+      screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
+    const rowsOf = (label: string) =>
+      within(screen.getByRole('list', { name: label })).getAllByRole('listitem')
+    const idsOf = (label: string) => rowsOf(label).map((row) => row.dataset.instanceId)
+    const talkButtons = () => screen.getAllByRole('button', { name: '대화' })
+
+    it('몬스터와 사람 사이에 두고, 받은 차례대로 나눈다', () => {
+      renderCreatures()
+
+      expect(headings()).toEqual(['출구', '몬스터', '이야기 상대', '사람', '사물'])
+      expect(idsOf('몬스터')).toEqual(['1:m0', '1:m1'])
+      expect(idsOf('이야기 상대')).toEqual(['1:m2', '1:m3'])
+    })
+
+    it('행에는 이름과 대화만 있다', () => {
+      renderCreatures()
+
+      expect(rowsOf('이야기 상대').map((row) => row.textContent)).toEqual([
+        '계석치무 대화',
+        '계석치무 대화',
+      ])
+      expect(rowsOf('몬스터').map((row) => row.textContent)).toEqual([
+        '들쥐 Lv.2 공격',
+        '계석치무 Lv.125 공격',
+      ])
+    })
+
+    it('이름에 몬스터 색을 쓰지 않는다', () => {
+      renderCreatures([RAT, FIRST])
+
+      expect(screen.getByText('들쥐').className).toContain('monster')
+      expect(screen.getByText('계석치무').className).not.toContain('monster')
+    })
+
+    it.each([
+      ['몬스터', '이야기 상대', [RAT]],
+      ['이야기 상대', '몬스터', [FIRST]],
+    ])('%s만 있으면 %s의 제목과 목록이 없다', (shown, hidden, creatures) => {
+      renderCreatures(creatures)
+
+      expect(headings()).toEqual(['출구', shown, '사람', '사물'])
+      expect(screen.queryByRole('list', { name: hidden })).not.toBeInTheDocument()
+    })
+
+    it('이름이 같아도 누른 행의 instanceId를 넘긴다', async () => {
+      const user = userEvent.setup()
+      const { onAttack, onTalk } = renderCreatures()
+
+      for (const button of talkButtons().reverse()) await user.click(button)
+
+      expect(onTalk.mock.calls).toEqual([['1:m3'], ['1:m2']])
+      expect(onAttack).not.toHaveBeenCalled()
+    })
+
+    it('연결이 준비되지 않았으면 대화를 누를 수 없다', async () => {
+      const user = userEvent.setup()
+      const { onTalk } = renderCreatures(undefined, true)
+
+      expect(talkButtons()).toHaveLength(2)
+      for (const button of talkButtons()) {
+        expect(button).toBeDisabled()
+        await user.click(button)
+      }
+      expect(onTalk).not.toHaveBeenCalled()
     })
   })
 
@@ -439,6 +546,7 @@ describe('RoomPanel', () => {
           selfCharacterId="c1"
           onMove={vi.fn()}
           onAttack={vi.fn()}
+          onTalk={vi.fn()}
           onGetItem={vi.fn()}
           mapButton={IDLE_MAP_BUTTON}
         />,
@@ -457,6 +565,7 @@ describe('RoomPanel', () => {
         selfCharacterId={null}
         onMove={vi.fn()}
         onAttack={vi.fn()}
+        onTalk={vi.fn()}
         onGetItem={vi.fn()}
         mapButton={{ ...IDLE_MAP_BUTTON, onOpen: onOpenMap }}
         disabled={disabled}

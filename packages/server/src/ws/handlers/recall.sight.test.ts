@@ -27,6 +27,7 @@ const obscuredRoom = (obscured: 'blind' | 'dark') => ({
   occupants: [],
   items: [],
   creatures: [],
+  trainingClass: null,
   obscured,
 })
 
