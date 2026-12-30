@@ -42,6 +42,12 @@ describe('characterStatsEvent', () => {
     expect(event.stats).not.toBe(character.stats)
   })
 
+  it.each([4, 9])('class를 캐릭터 문서에서 그대로 싣는다 (직업 %i)', (characterClass) => {
+    expect(characterStatsEvent(makeCharacter({ class: characterClass }), NOW).class).toBe(
+      characterClass,
+    )
+  })
+
   it('hpMax·mpMax를 resolveHpMax·resolveMpMax로 파생한다 (저장값 아님)', () => {
     const character = makeCharacter({ class: 4, level: 12 })
 

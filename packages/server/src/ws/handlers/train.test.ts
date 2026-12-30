@@ -177,9 +177,11 @@ describe('createTrainHandler', () => {
         prestige: 'invincible',
       })
       // 전이 후 상태: class 9·level 1·experience 0. 시작 시점 문서로 변환하면 셋 다 틀린다.
+      expect(before.class).not.toBe(INVINCIBLE_CLASS)
       const promoted = { class: INVINCIBLE_CLASS, level: 1 }
       expect(events[1]).toMatchObject({
         type: 'character:stats',
+        class: INVINCIBLE_CLASS,
         level: 1,
         experience: 0,
         hpMax: resolveHpMax(promoted),

@@ -126,6 +126,9 @@ export const progressTeachObservedEventSchema = z.strictObject({
 // 능력치(stats 5-튜플)·금화(gold)는 characterSchema.stats·gold를 그대로 미러한다(v17). 클라 스탯 패널이
 // 이 이벤트 하나만 보고 수렴하도록 출처를 모은 것이다 — progress:trained·item:gotGold에서 따로 조립하면
 // 출처가 여럿으로 갈리고 진입 직후 값이 없다.
+//
+// class는 지금의 직업 번호로 characterSchema.class를 그대로 미러한다(하한 없는 정수). 접속 중의 직업 변경
+// (직업전환·승급) 뒤에도 이 이벤트가 오므로, 클라는 이 값으로 지금의 직업을 안다.
 export const characterStatsEventSchema = z.strictObject({
   type: z.literal('character:stats'),
   hpCurrent: z.int().min(0),
@@ -136,4 +139,5 @@ export const characterStatsEventSchema = z.strictObject({
   level: z.int().min(1),
   stats: wireStatsSchema,
   gold: z.int().min(0),
+  class: z.int(),
 })

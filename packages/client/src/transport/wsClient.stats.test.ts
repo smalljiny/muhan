@@ -18,6 +18,7 @@ const STATS_B = makeStats({
   level: 3,
   stats: [16, 18, 12, 10, 9],
   gold: 537,
+  class: 2,
 })
 
 const PROGRESS_TRAINED: ServerEvent = {

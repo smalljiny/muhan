@@ -673,6 +673,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
       level: 3,
       stats: [10, 11, 12, 13, 14],
       gold: 537,
+      class: 4,
     }
 
     it('모든 필드가 채워지면 통과한다', () => {
@@ -687,6 +688,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
         expect(parsed.data.level).toBe(3)
         expect(parsed.data.stats).toEqual([10, 11, 12, 13, 14])
         expect(parsed.data.gold).toBe(537)
+        expect(parsed.data.class).toBe(4)
       }
     })
 
@@ -715,6 +717,8 @@ describe('serverEventSchema (server→client 봉투)', () => {
       ['level 비정수', { level: 1.5 }],
       ['gold -1', { gold: -1 }],
       ['gold 비정수', { gold: 1.5 }],
+      ['class 비정수', { class: 4.5 }],
+      ['class 문자열', { class: '4' }],
       ['stats 4원소', { stats: [1, 2, 3, 4] }],
       ['stats 6원소', { stats: [1, 2, 3, 4, 5, 6] }],
       ['stats 원소 비정수', { stats: [1, 2, 3, 4, 1.5] }],
@@ -732,6 +736,8 @@ describe('serverEventSchema (server→client 봉투)', () => {
       expect(serverEventSchema.safeParse(withoutGold).success).toBe(false)
       const { stats: _stats, ...withoutStats } = validStats
       expect(serverEventSchema.safeParse(withoutStats).success).toBe(false)
+      const { class: _class, ...withoutClass } = validStats
+      expect(serverEventSchema.safeParse(withoutClass).success).toBe(false)
     })
 
     /**
@@ -740,12 +746,12 @@ describe('serverEventSchema (server→client 봉투)', () => {
      * 리터럴 0과 대조하는 테스트는 그 약속을 지키지 못한다. 같은 입력을 양쪽에 통과시켜
      * accept/reject가 일치하는지 본다.
      *
-     * `gold`도 같은 약속(`characterSchema.gold` 미러)을 하므로 대상에 포함한다.
+     * `gold`·`class`도 같은 약속(`characterSchema` 미러)을 하므로 대상에 포함한다. `class`는 하한이 없다.
      *
      * `hpMax`·`mpMax`는 대상이 아니다 — `characterSchema`에 대응 필드가 없고(compute-on-read),
      * 미러할 출처가 없어 자원 하한 0만 두기 때문이다.
      */
-    it.each(['hpCurrent', 'mpCurrent', 'experience', 'level', 'gold'] as const)(
+    it.each(['hpCurrent', 'mpCurrent', 'experience', 'level', 'gold', 'class'] as const)(
       '%s 하한이 characterSchema와 일치한다 (드리프트 차단)',
       (field) => {
         const persisted = characterSchema.shape[field]

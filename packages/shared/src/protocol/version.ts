@@ -173,5 +173,8 @@
  * 92 — fumble-weapon-drop: 무기 떨굼 알림 이벤트 combat:weaponDropped와 inventory:updated의 선택 필드 refresh. 판별
  * union variant와 strict 객체 필드 추가로 구버전이 거부한다. 병합 직전 develop 값(91) + 1이며, 앞서면 develop + 1로
  * 다시 매긴다.
+ *
+ * 93 — context-aware-buttons: character:stats의 필수 class. strict 객체의 필수 필드 추가로 구버전과 서로 거부한다. 병합
+ * 직전 develop 값(92) + 1이며, 앞서면 develop + 1로 다시 매긴다.
  */
-export const PROTOCOL_VERSION = 92
+export const PROTOCOL_VERSION = 93
