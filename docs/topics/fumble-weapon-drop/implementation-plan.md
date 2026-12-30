@@ -165,29 +165,30 @@
   처리에 실패하면 오류를 기록하고 무기를 든 채 전투를 계속한다.
   ```
 
-### [ ] Story 5: 명령 공격에서 무기 떨굼을 본인에게 알린다
+### [x] Story 5: 명령 공격에서 무기 떨굼을 본인에게 알린다
 - **Type**: tdd
 - **Goal**: 몬스터 공격과 사람 공격의 응답에 소지품 변경과 떨굼 알림을 정해진 순서로 넣는다(G3, G4).
 - **Tasks**:
-  - [ ] T5.1 — Add failing order tests for monster and player attacks
+  - [x] T5.1 — Add failing order tests for monster and player attacks
     - 폴더: `packages/server/src/ws/handlers/`
     - 파일: `attack.execution.test.ts`, `attack.pvp.test.ts`, `attack.pvpDeath.test.ts`
     - `attack.testutil.ts`의 `SetupOptions`에 선택 필드 `dropWeapon`을 더해 주입한다. 이미 있는 단언은 고치지 않는다.
-  - [ ] T5.2 — Add weaponDropEvents to build the two notices from an outcome
+  - [x] T5.2 — Add weaponDropEvents to build the two notices from an outcome
     - 새 파일: `packages/server/src/ws/weaponDropNotice.ts`, `weaponDropNotice.test.ts`
     - `outcome.droppedWeapon`이 있으면 `[inventory:updated, combat:weaponDropped]`, 없으면 빈 배열을 돌려준다. 물건은 `toInventoryItemView`로 바꾼다.
-  - [ ] T5.3 — Insert the notices after the attack result in all command paths
+  - [x] T5.3 — Insert the notices after the attack result in all command paths
     - `packages/server/src/ws/handlers/attack.ts`의 `finishAttack`: `combat:attacked`와 `character:stats` 사이.
     - `packages/server/src/ws/handlers/attackPlayer.ts`의 `finishSurvivedPvp`, `pushAttackerDeathEvents`: `combat:pvpAttacked`와 `character:stats` 사이. `outcome`을 인자로 넘긴다.
     - 공격자를 다시 읽지 못하는 갈래는 지금처럼 오류만 보낸다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/attack src/ws/weaponDropNotice.test.ts`가 통과한다.
-  - [ ] 몬스터 공격 테스트가 순서 `combat:attacked` → `inventory:updated` → `combat:weaponDropped` → `character:stats`를 정확히 검사한다.
-  - [ ] 사람 공격 테스트가 `combat:pvpAttacked`로 시작하는 같은 순서를 상대가 산 경우와 죽은 경우 모두 검사한다.
-  - [ ] 상대가 죽은 경우 공격자가 이 알림들을 상대의 사망 알림보다 먼저 받는 테스트가 있다. 다중공격에서 먼저 떨어뜨리고 뒤의 타격으로 죽인다.
-  - [ ] 상대와 관찰자가 `inventory:updated`와 `combat:weaponDropped`를 받지 않는 테스트가 있다.
-  - [ ] 떨굼 함수가 `undefined`를 돌려주면 두 알림이 없고 공격 결과와 `character:stats`는 그대로 나가는 테스트가 있다.
-  - [ ] 전체 검사가 통과한다.
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/attack src/ws/weaponDropNotice.test.ts`가 통과한다.
+  - [x] 몬스터 공격 테스트가 순서 `combat:attacked` → `inventory:updated` → `combat:weaponDropped` → `character:stats`를 정확히 검사한다.
+  - [x] 사람 공격 테스트가 `combat:pvpAttacked`로 시작하는 같은 순서를 상대가 산 경우와 죽은 경우 모두 검사한다.
+  - [x] 상대가 죽은 경우 공격자가 이 알림들을 상대의 사망 알림보다 먼저 받는 테스트가 있다. 다중공격에서 먼저 떨어뜨리고 뒤의 타격으로 죽인다.
+  - [x] 상대와 관찰자가 `inventory:updated`와 `combat:weaponDropped`를 받지 않는 테스트가 있다.
+  - [x] 떨굼 함수가 `undefined`를 돌려주면 두 알림이 없고 공격 결과와 `character:stats`는 그대로 나가는 테스트가 있다.
+  - [x] 전체 검사가 통과한다.
+- **Done**: 1414ba2679b6760c3a9d9a71304cf5b7711c504d
 - **Commit**: `feat(server): 공격 명령 응답에 무기 떨굼 알림을 넣는다`
   ```
   공격 결과 뒤에 소지품 변경과 떨굼 알림을 본인에게만 보낸다.

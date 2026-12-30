@@ -41,9 +41,9 @@ import { normalizeHandlerEvents } from './router.js'
 import { combatRngScript } from './scriptedCombatRng.testutil.js'
 
 /**
- * 무기 떨굼 라이브 통합 테스트(스펙 G1~G3) — 실제 조립에서 공격 명령·자동 반격·사람 공격이 무기를 벗기고, 뒤이은
- * 되쓰기·보상·상태 부여·사망이 옛 소지품을 되살리지 않는지 본다. `dropWeapon`은 선택 필드라 배선이 빠져도
- * 컴파일되므로 이 파일이 잡는다.
+ * 무기 떨굼 라이브 통합 테스트(스펙 G1~G4) — 실제 조립에서 공격 명령·자동 반격·사람 공격이 무기를 벗기고, 뒤이은
+ * 되쓰기·보상·상태 부여·사망이 옛 소지품을 되살리지 않는지, 자동 반격이 본인에게 알리는지 본다.
+ * `dropWeapon`은 선택 필드라 배선이 빠져도 컴파일되므로 이 파일이 잡는다.
  */
 
 const A = 'char-a'
@@ -242,5 +242,57 @@ describe('무기 떨굼 — 뒤이은 등록이 되돌리지 않는다', () => {
     expect(h.live(A).currentRoom).toBe(REVIVE)
     expect(h.arena.items).toEqual([])
     expectDropped(h)
+  })
+})
+
+describe('무기 떨굼 — 자동 반격 알림', () => {
+  const NOTICE = ['combat:round', 'inventory:updated', 'combat:weaponDropped']
+  const typesFor = (h: LiveWorldHarness, id: string) => h.eventsFor(id).map((event) => event.type)
+
+  it('맞고 떨어뜨리면 본인만 라운드 결과와 스탯 사이에 벗겨진 무기를 받는다', async () => {
+    const h = await buildWorld({ creature: { enemies: [A] } })
+
+    withRolls([MONSTER_HIT, ...DROP_STRIKE], () => h.runCreatureTick())
+
+    expect(typesFor(h, A)).toEqual([...NOTICE, 'character:stats'])
+    expect(only(h.eventsFor(A), 'inventory:updated').items).toEqual([
+      { id: sword._id, name: sword.name, equipped: false, slot: null },
+    ])
+    expect(h.eventsFor(B)).toEqual([])
+  })
+
+  it('맞지 않고 떨어뜨리면 스탯 없이 두 알림을 받는다', async () => {
+    const h = await buildWorld({ creature: { enemies: [A] } })
+
+    withRolls([MISS, ...DROP_STRIKE], () => h.runCreatureTick())
+
+    expect(typesFor(h, A)).toEqual(NOTICE)
+  })
+
+  it('떨어뜨리고 같은 라운드에 죽으면 사망 알림보다 먼저 받는다', async () => {
+    const h = await buildWorld({ creature: { enemies: [A] }, character: { hpCurrent: 1 } })
+
+    withRolls([MONSTER_HIT, ...DROP_STRIKE], () => h.runCreatureTick())
+
+    expect(typesFor(h, A)).toEqual([
+      ...NOTICE,
+      'character:stats',
+      'chat:notice',
+      'world:room',
+      'inventory:snapshot',
+    ])
+  })
+
+  it('떨굼 처리에 실패하면 두 알림 없이 라운드를 끝까지 진행한다', async () => {
+    const h = await buildWorld({ creature: { enemies: [A] } })
+    // 전투상태만 무기를 들고 있어 떨굼 함수가 든 무기를 찾지 못한다.
+    h.liveRegistry.register({ ...h.liveRegistry.get(A)!, inventory: [] })
+
+    withRolls([MONSTER_HIT, ...DROP_STRIKE], () => h.runCreatureTick())
+
+    expect(typesFor(h, A)).toEqual(['combat:round', 'character:stats'])
+    expect(only(h.eventsFor(A), 'combat:round').counter).toMatchObject({ fumble: true, damage: 0 })
+    expect(h.state(A).weapon).not.toBeNull()
+    expect(h.logger.error).toHaveBeenCalledOnce()
   })
 })
