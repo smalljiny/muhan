@@ -236,6 +236,7 @@ bounded 큐와 비동기 워커가 Mongo write를 게임 틱과 분리해 처리
 | `모두` 버리기·`모두` 넣기 | `모두` 버리기는 `markObjectDeleted`×N(제물 방은 `markCharacterDirty` 먼저). `모두` 넣기는 (들어간 것이 있으면) `markObjectDirty(컨테이너)` 1회 → `markObjectDeleted`×(넣음+소멸) |
 | 착용·무장·쥐기(`모두` 착용 포함) | 착용 상태가 바뀐 문서마다 `markObjectDirty`(`모두` 착용은 소지품 순서) |
 | 벗기(`모두` 포함) | 벗은 문서마다 `markObjectDirty`(`모두` 벗기는 슬롯 순서) |
+| 무기 떨굼(#554) | 착용이 풀린 무기 문서 `markObjectDirty` 1회. 캐릭터 마킹·툼스톤 없음(소지품의 같은 자리에 남는다, [combat.md](combat.md) §무기 떨굼) |
 | 소각(착용·무장) | `markObjectDeleted(아이템)` 1회 |
 | 튕김(무장·쥐기) | `markObjectDeleted(아이템)` 1회(아이템은 비영속 바닥으로 간다). 튕김(착용)은 상태가 그대로라 마킹이 없다 |
 | 착용 장비 조회 | 마킹 없음 |
