@@ -11,6 +11,7 @@ import { notifyPlayerDeath } from '../playerDeathNotice.js'
 import { refreshCombatState } from '../refreshCombatState.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { withLead } from '../invisibilityRelease.js'
+import { weaponDropEvents } from '../weaponDropNotice.js'
 import {
   attackerMissing,
   logAttackResult,
@@ -127,13 +128,14 @@ export function executePlayerAttack(
       victimId,
       victimState,
       attacked,
+      result.outcome,
       result.cooldownIncrement,
     )
   }
 
   // 사망 갈래 — (11) +3 → (12) 공격자 선송신 → 피해자 사망 통지.
   state.nextAttackAt += result.cooldownIncrement
-  pushAttackerDeathEvents(deps, attack, attacked, logError)
+  pushAttackerDeathEvents(deps, attack, attacked, result.outcome, logError)
   const death = recorded
   const deathAt = { state: death.dead, room: death.room, now: death.now }
   notifyPlayerDeath(
@@ -217,6 +219,7 @@ function finishSurvivedPvp(
   victimId: string,
   victimState: PlayerCombatState,
   attacked: PvpAttackedEvent,
+  outcome: AttackOutcome,
   cooldownIncrement: number,
 ): readonly ServerEvent[] | ServerEvent {
   const { now, lead } = attack
@@ -230,7 +233,7 @@ function finishSurvivedPvp(
   attack.state.nextAttackAt += cooldownIncrement
   const character = writeBackAttacker(deps, attack)
   if (character === undefined) return attackerMissing(attack)
-  return [...lead, attacked, characterStatsEvent(character, now)]
+  return [...lead, attacked, ...weaponDropEvents(outcome), characterStatsEvent(character, now)]
 }
 
 /**
@@ -260,6 +263,7 @@ function pushAttackerDeathEvents(
   deps: AttackHandlerDeps,
   attack: RegisteredAttack,
   attacked: PvpAttackedEvent,
+  outcome: AttackOutcome,
   logError: SafeLogError,
 ): void {
   const attackerId = attack.actor.characterId
@@ -281,7 +285,12 @@ function pushAttackerDeathEvents(
       const events: readonly ServerEvent[] =
         character === undefined
           ? toArray(attackerMissing(attack))
-          : [...attack.lead, attacked, characterStatsEvent(character, attack.now)]
+          : [
+              ...attack.lead,
+              attacked,
+              ...weaponDropEvents(outcome),
+              characterStatsEvent(character, attack.now),
+            ]
       for (const event of events) deps.sendToCharacter(attackerId, event)
     },
   )

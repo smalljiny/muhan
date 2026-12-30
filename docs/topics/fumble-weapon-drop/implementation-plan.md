@@ -116,13 +116,13 @@
   타격별 전송 형식은 바꾸지 않는다.
   ```
 
-### [ ] Story 4: 떨어뜨린 무기의 착용을 풀고 세 공격 경로에 연결한다
+### [x] Story 4: 떨어뜨린 무기의 착용을 풀고 세 공격 경로에 연결한다
 - **Type**: tdd
 - **Goal**: 공격 명령, 자동 반격, 사람 공격에서 떨어뜨린 무기가 착용 해제된 채 소지품에 남고 저장된다(G1, G2, G3).
 - **Tasks**:
-  - [ ] T4.1 — Add failing unit tests for the weapon drop function
+  - [x] T4.1 — Add failing unit tests for the weapon drop function
     - 새 파일: `packages/server/src/ws/weaponDrop.test.ts`. 형식은 `weaponGrowth.test.ts`를 참고한다.
-  - [ ] T4.2 — Implement createWeaponDrop in ws/weaponDrop.ts
+  - [x] T4.2 — Implement createWeaponDrop in ws/weaponDrop.ts
     - 새 파일: `packages/server/src/ws/weaponDrop.ts`. 의존: `liveRegistry`(`get`, `register`), `markObjectDirty`, `logger`.
     - 먼저 모두 계산한다. 라이브 문서를 읽고 `findWieldedPair(pairObjects(inventory))`로 든 무기를 찾는다. 같은 자리에 `equipped: false`, `slot: null`인 새 문서를 넣은 소지품을 만든다. `assemblePlayerCombatState({ ...live, inventory: 새 소지품 }, state.flags).thaco`로 명중 수치를 구한다. 이 조립 함수가 살기충전의 −3도 더한다.
     - 그다음 순서대로 반영한다: 라이브 등록 → 넘겨받은 `state`의 `weapon = null`과 `thaco` 대입 → `markObjectDirty(새 문서)`.
@@ -130,33 +130,34 @@
     - 라이브 문서나 무기가 없거나, 계산 또는 등록이 던지면 오류를 기록하고 `undefined`를 돌려준다. 이때 소지품과 전투 상태는 그대로다.
     - `markObjectDirty`가 던지면 오류만 기록하고 새 문서를 돌려준다. 이미 떨어뜨린 상태이기 때문이다.
     - 격리와 로그는 `ws/isolate.ts`의 `isolateCall`, `safeLogError`를 쓴다.
-  - [ ] T4.3 — Pass dropWeapon through the attack command and player attack
+  - [x] T4.3 — Pass dropWeapon through the attack command and player attack
     - 폴더: `packages/server/src/`
     - `ws/handlers/combatHandlerDeps.ts`: `AttackHandlerDeps`에 선택 필드 `dropWeapon`을 더한다.
     - `ws/handlers/attack.ts`의 `executeAttack`, `ws/handlers/attackPlayer.ts`의 `strikeVictim`에서 문맥에 싣는다.
     - `ws/combatCommandDeps.ts`의 `assembleCombatCommands`: `parts.spellWorld.markObjectDirty`로 함수를 만들어 넘긴다.
-  - [ ] T4.4 — Pass dropWeapon through the combat tick
+  - [x] T4.4 — Pass dropWeapon through the combat tick
     - 폴더: `packages/server/src/`
     - `combat/combatTick.ts`: `CombatTickDeps`에 선택 필드를 더하고 `ResolveContext`에 싣는다.
     - `ws/tickHandlerWiring.ts`: `CombatTickParts`에 `markObjectDirty`를 더하고 함수를 만들어 넘긴다.
     - `ws/liveWorldWiring.ts`: 틱 조립에 `itemDeps.markObjectDirty`를 넘긴다.
-  - [ ] T4.5 — Add live world integration tests for all three attack paths
+  - [x] T4.5 — Add live world integration tests for all three attack paths
     - 새 파일: `packages/server/src/ws/weaponDropLiveWorld.integration.test.ts`
     - 하네스와 굴림은 `weaponProficiencyLiveWorld.integration.test.ts`, 사람 공격은 `pvpLiveWorld.integration.test.ts`, 같은 라운드 사망은 `creatureTickLiveWorld.deathDrop.integration.test.ts`를 참고한다.
-  - [ ] T4.6 — Add a reconnect persistence integration test
+  - [x] T4.6 — Add a reconnect persistence integration test
     - 새 파일: `packages/server/src/ws/weaponDropLiveWorld.save.integration.test.ts`
     - `weaponProficiencyLiveWorld.save.integration.test.ts`처럼 실제 소켓과 저장소로 다시 접속한다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run weaponDrop`이 통과한다.
-  - [ ] 단위 테스트: 무기가 소지품의 같은 위치에 `equipped: false`, `slot: null`로 남고 다른 물건은 그대로다. 저장 표시는 새 문서로 한 번 불린다.
-  - [ ] 단위 테스트: 넘긴 전투 상태 객체의 `weapon`이 `null`이고 `thaco`가 맨손으로 새로 조립한 값과 같다. `armor`는 그대로다.
-  - [ ] 단위 테스트: 살기충전(PSLAYE) 중이면 새 `thaco`가 살기충전이 없을 때보다 정확히 3 작다.
-  - [ ] 단위 테스트: 라이브 문서 없음, 든 무기 없음, 조립 예외, 등록 예외에서 각각 오류를 기록하고 `undefined`를 돌려준다. 소지품과 전투 상태는 그대로고 저장 표시는 없다.
-  - [ ] 단위 테스트: 저장 표시가 던져도 함수는 던지지 않고 오류를 기록하며 새 문서를 돌려준다.
-  - [ ] 통합 테스트: 공격 명령, 자동 반격, 사람 공격에서 각각 무기가 착용 해제되고, 다시 무장하지 않은 다음 공격이 맨손 굴림을 쓴다.
-  - [ ] 통합 테스트: 반격에서 무기를 떨어뜨리고 같은 라운드에 죽으면, 부활 뒤 무기가 소지품에 있고 죽은 방 바닥에는 없다.
-  - [ ] 저장 테스트: 다시 접속한 뒤 받은 `inventory:snapshot`에서 무기가 `equipped: false`, `slot: null`이다.
-  - [ ] 전체 검사가 통과한다.
+  - [x] `pnpm --filter server exec vitest run weaponDrop`이 통과한다.
+  - [x] 단위 테스트: 무기가 소지품의 같은 위치에 `equipped: false`, `slot: null`로 남고 다른 물건은 그대로다. 저장 표시는 새 문서로 한 번 불린다.
+  - [x] 단위 테스트: 넘긴 전투 상태 객체의 `weapon`이 `null`이고 `thaco`가 맨손으로 새로 조립한 값과 같다. `armor`는 그대로다.
+  - [x] 단위 테스트: 살기충전(PSLAYE) 중이면 새 `thaco`가 살기충전이 없을 때보다 정확히 3 작다.
+  - [x] 단위 테스트: 라이브 문서 없음, 든 무기 없음, 조립 예외, 등록 예외에서 각각 오류를 기록하고 `undefined`를 돌려준다. 소지품과 전투 상태는 그대로고 저장 표시는 없다.
+  - [x] 단위 테스트: 저장 표시가 던져도 함수는 던지지 않고 오류를 기록하며 새 문서를 돌려준다.
+  - [x] 통합 테스트: 공격 명령, 자동 반격, 사람 공격에서 각각 무기가 착용 해제되고, 다시 무장하지 않은 다음 공격이 맨손 굴림을 쓴다.
+  - [x] 통합 테스트: 반격에서 무기를 떨어뜨리고 같은 라운드에 죽으면, 부활 뒤 무기가 소지품에 있고 죽은 방 바닥에는 없다.
+  - [x] 저장 테스트: 다시 접속한 뒤 받은 `inventory:snapshot`에서 무기가 `equipped: false`, `slot: null`이다.
+  - [x] 전체 검사가 통과한다.
+- **Done**: e3f88e68f3e444835e6fbd7cad03f375e5004bbd
 - **Commit**: `feat(server): 공격 실수로 떨어뜨린 무기의 착용을 푼다`
   ```
   무기는 소지품의 같은 자리에 남고 다음 타격부터 맨손으로 싸운다.

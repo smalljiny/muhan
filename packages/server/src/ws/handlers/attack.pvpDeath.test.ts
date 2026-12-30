@@ -6,8 +6,11 @@ import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
 import { floorInstanceIdOf } from '../../items/toFloorItem.js'
 import { ARMOR, SHARP, WIELD_SLOT } from '../../items/taxonomy.js'
 import {
+  DOUBLE_STRIKER,
   NOW,
+  WEAPON_DROP_NOTICES,
   attackCommand,
+  dropsThenHits,
   receivedBy,
   run,
   setup,
@@ -194,6 +197,66 @@ describe('사람 대상 사망 — 반환과 소켓별 순서(D10·D11)', () => 
       'world:room',
     ])
     expect(toObserver[0]).toMatchObject({ died: true })
+  })
+})
+
+describe('사람 대상 사망 — 무기 떨굼 알림', () => {
+  /** 먼저 떨어뜨리고 뒤의 맨손 타격으로 죽인다. */
+  const dropThenKillSetup = (): AttackHarness =>
+    deathSetup({ ...dropsThenHits(), character: attacker(DOUBLE_STRIKER) })
+
+  it('공격자는 떨굼 알림을 스탯과 피해자의 사망 알림보다 먼저 받는다', () => {
+    const h = dropThenKillSetup()
+
+    const events = run(h.handler, attackCommand('홍길동'))
+
+    // 반환이 비어 있으므로 push 기록이 공격자가 받는 전부이고 그 순서다.
+    expect(events).toEqual([])
+    const toAttacker = receivedBy(h.sendToCharacter, ATTACKER)
+    expect(toAttacker.map((e) => e.type)).toEqual([
+      'combat:pvpAttacked',
+      'inventory:updated',
+      'combat:weaponDropped',
+      'character:stats',
+      'chat:notice',
+      'world:presence',
+      'world:room',
+    ])
+    expect(toAttacker[0]).toMatchObject({ died: true, fumble: true })
+    expect(toAttacker.slice(1, 3)).toEqual(WEAPON_DROP_NOTICES)
+  })
+
+  it('피해자와 관찰자는 떨굼 알림을 받지 않는다', () => {
+    const h = dropThenKillSetup()
+
+    run(h.handler, attackCommand('홍길동'))
+    skipWorldNotices(h.sendToCharacter)
+
+    expect(receivedBy(h.sendToCharacter, VICTIM).map((e) => e.type)).toEqual([
+      'combat:pvpReceived',
+      'world:room',
+      'inventory:snapshot',
+      'character:stats',
+    ])
+    expect(receivedBy(h.sendToCharacter, OBSERVER).map((e) => e.type)).toEqual([
+      'combat:pvpObserved',
+      'world:presence',
+      'world:room',
+    ])
+  })
+
+  it('공격자 재조회가 실패하면 떨굼 알림 없이 오류만 먼저 받는다', () => {
+    const h = dropThenKillSetup()
+    failNthGet(h, ATTACKER, 2)
+
+    run(h.handler, attackCommand('홍길동'))
+    skipWorldNotices(h.sendToCharacter)
+
+    expect(receivedBy(h.sendToCharacter, ATTACKER).map((e) => e.type)).toEqual([
+      'error',
+      'world:presence',
+      'world:room',
+    ])
   })
 })
 
