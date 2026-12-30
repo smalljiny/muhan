@@ -29,8 +29,8 @@ function roomLook(view: Partial<RoomLook['view']> = {}): RoomLook {
         { characterId: 'c3', name: '나그네' },
       ],
       creatures: [
-        { instanceId: 'm1', name: '노동자', level: 3 },
-        { instanceId: 'm2', name: '노동자', level: 3 },
+        { instanceId: 'm1', name: '노동자', level: 3, unkillable: false },
+        { instanceId: 'm2', name: '노동자', level: 3, unkillable: false },
       ],
       items: [
         { instanceId: 'i1', name: '단검' },

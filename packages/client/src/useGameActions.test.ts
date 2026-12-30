@@ -11,8 +11,8 @@ import { useGameActions, type GameActions } from './useGameActions'
 const ROOM = makeRoom({
   exits: ['북', '낡은 다리'],
   creatures: [
-    { instanceId: 'm1', name: '작은 거미', level: 1 },
-    { instanceId: 'm2', name: '작은 쥐', level: 1 },
+    { instanceId: 'm1', name: '작은 거미', level: 1, unkillable: false },
+    { instanceId: 'm2', name: '작은 쥐', level: 1, unkillable: false },
   ],
   items: [
     { instanceId: 'i1', name: '낡은 방패' },

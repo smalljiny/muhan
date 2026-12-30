@@ -17,7 +17,12 @@ const SELF = 'self'
 type Carried = InventoryState[number]
 
 function creatures(...names: readonly string[]): RoomState['creatures'] {
-  return names.map((name, i) => ({ instanceId: `m${String(i)}`, name, level: 1 }))
+  return names.map((name, i) => ({
+    instanceId: `m${String(i)}`,
+    name,
+    level: 1,
+    unkillable: false,
+  }))
 }
 
 function items(...names: readonly string[]): RoomState['items'] {

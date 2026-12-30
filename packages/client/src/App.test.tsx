@@ -314,8 +314,8 @@ describe('App', () => {
     const BATTLE_ROOM = makeRoom({
       roomId: 64,
       creatures: [
-        { instanceId: '64:c0', name: '들쥐', level: 2 },
-        { instanceId: '64:c1', name: '들쥐', level: 2 },
+        { instanceId: '64:c0', name: '들쥐', level: 2, unkillable: false },
+        { instanceId: '64:c1', name: '들쥐', level: 2, unkillable: false },
       ],
       items: [{ instanceId: '64:i0', name: '37냥' }],
     })

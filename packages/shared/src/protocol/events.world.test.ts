@@ -38,7 +38,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
         exitPlaces: ['분수대', null],
         occupants: [{ characterId: 'char-1', name: '타이' }],
         items: [{ instanceId: 'obj-1', name: '단검' }],
-        creatures: [{ instanceId: 'crt-1', name: '쥐', level: 1 }],
+        creatures: [{ instanceId: 'crt-1', name: '쥐', level: 1, unkillable: false }],
       })
       expect(parsed.success).toBe(true)
       if (parsed.success && parsed.data.type === 'world:room') {
@@ -49,7 +49,9 @@ describe('serverEventSchema (server→client 봉투)', () => {
         expect(parsed.data.exitPlaces).toEqual(['분수대', null])
         expect(parsed.data.occupants).toEqual([{ characterId: 'char-1', name: '타이' }])
         expect(parsed.data.items).toEqual([{ instanceId: 'obj-1', name: '단검' }])
-        expect(parsed.data.creatures).toEqual([{ instanceId: 'crt-1', name: '쥐', level: 1 }])
+        expect(parsed.data.creatures).toEqual([
+          { instanceId: 'crt-1', name: '쥐', level: 1, unkillable: false },
+        ])
       }
     })
 
@@ -145,7 +147,10 @@ describe('serverEventSchema (server→client 봉투)', () => {
       ['occupants[].characterId', { occupants: [{ characterId: '', name: '타이' }] }],
       ['occupants[].name', { occupants: [{ characterId: 'char-1', name: '' }] }],
       ['items[].instanceId', { items: [{ instanceId: '', name: '단검' }] }],
-      ['creatures[].instanceId', { creatures: [{ instanceId: '', name: '쥐', level: 1 }] }],
+      [
+        'creatures[].instanceId',
+        { creatures: [{ instanceId: '', name: '쥐', level: 1, unkillable: false }] },
+      ],
     ])('%s가 빈 문자열이면 거부한다', (_label, patch) => {
       expect(serverEventSchema.safeParse({ ...baseRoom, ...patch }).success).toBe(false)
     })
@@ -157,7 +162,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
         serverEventSchema.safeParse({
           ...baseRoom,
           items: [{ instanceId: 'obj-1', name: '' }],
-          creatures: [{ instanceId: 'crt-1', name: '', level: 0 }],
+          creatures: [{ instanceId: 'crt-1', name: '', level: 0, unkillable: false }],
         }).success,
       ).toBe(true)
     })
@@ -166,15 +171,31 @@ describe('serverEventSchema (server→client 봉투)', () => {
       expect(
         serverEventSchema.safeParse({
           ...baseRoom,
-          creatures: [{ instanceId: 'crt-1', name: '쥐', level: -1 }],
+          creatures: [{ instanceId: 'crt-1', name: '쥐', level: -1, unkillable: false }],
         }).success,
       ).toBe(false)
       expect(
         serverEventSchema.safeParse({
           ...baseRoom,
-          creatures: [{ instanceId: 'crt-1', name: '쥐', level: 1.5 }],
+          creatures: [{ instanceId: 'crt-1', name: '쥐', level: 1.5, unkillable: false }],
         }).success,
       ).toBe(false)
+    })
+
+    it.each([true, false])('creatures[].unkillable이 %j이면 값을 보존한다', (unkillable) => {
+      const creatures = [{ instanceId: 'crt-1', name: '쥐', level: 1, unkillable }]
+      const event = { ...baseRoom, creatures }
+      expect(serverEventSchema.parse(event)).toEqual(event)
+    })
+
+    it('creatures[].unkillable이 없으면 거부한다 (required)', () => {
+      const creatures = [{ instanceId: 'crt-1', name: '쥐', level: 1 }]
+      expect(serverEventSchema.safeParse({ ...baseRoom, creatures }).success).toBe(false)
+    })
+
+    it.each([null, 'true', 1])('creatures[].unkillable이 %j이면 거부한다', (unkillable) => {
+      const creatures = [{ instanceId: 'crt-1', name: '쥐', level: 1, unkillable }]
+      expect(serverEventSchema.safeParse({ ...baseRoom, creatures }).success).toBe(false)
     })
 
     it('중첩 객체의 알 수 없는 키를 거부한다 (strict)', () => {

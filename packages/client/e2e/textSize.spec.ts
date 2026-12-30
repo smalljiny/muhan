@@ -51,7 +51,7 @@ const ENTRY: readonly ServerEvent[] = [
       name: '무한의 광장 한가운데',
       exits: ['동', '서', '남', '북', '남서', '북동', '위', '밑', '휴게실'],
       occupants: [{ characterId: 'c2', name: '제갈공명이' }],
-      creatures: [{ instanceId: 'm1', name: '커다란 들쥐', level: 125 }],
+      creatures: [{ instanceId: 'm1', name: '커다란 들쥐', level: 125, unkillable: false }],
     }),
   ),
   statsEvent(makeStats({ ...FULL, gold: 2_147_483_647, stats: [63, 63, 63, 63, 63] })),

@@ -85,7 +85,7 @@ describe('buildRoomSummary', () => {
       exitPlaces: [null, null],
       occupants: [],
       items: [{ instanceId: 'obj-1', name: '단검' }],
-      creatures: [{ instanceId: 'crt-1', name: '쥐', level: 3 }],
+      creatures: [{ instanceId: 'crt-1', name: '쥐', level: 3, unkillable: false }],
     })
   })
 
@@ -132,7 +132,9 @@ describe('buildRoomSummary', () => {
 
     expect(view?.exits).toEqual(['북'])
     expect(view?.items).toEqual([{ instanceId: 'obj-1', name: '보이는 단검' }])
-    expect(view?.creatures).toEqual([{ instanceId: 'crt-1', name: '보이는 쥐', level: 3 }])
+    expect(view?.creatures).toEqual([
+      { instanceId: 'crt-1', name: '보이는 쥐', level: 3, unkillable: false },
+    ])
   })
 
   it('점유자 이름을 resolveCharacterName으로 해석하고 미해석 id는 제외한다', () => {

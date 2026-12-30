@@ -23,8 +23,8 @@ const DESKTOP = 1440
 /** 이름의 앞부분이 같은 몬스터와 사람이 함께 있다. */
 const ROOM = makeRoom({
   creatures: [
-    { instanceId: 'm1', name: '해적', level: 3 },
-    { instanceId: 'm2', name: '해적', level: 3 },
+    { instanceId: 'm1', name: '해적', level: 3, unkillable: false },
+    { instanceId: 'm2', name: '해적', level: 3, unkillable: false },
   ],
   occupants: [
     { characterId: 'c1', name: '용사' },
@@ -186,8 +186,8 @@ describe('App 주문의 대상 버튼', () => {
   })
 
   describe('고쳐 쓴 글을 채운 뒤', () => {
-    const PIRATE = { instanceId: 'm1', name: '해적', level: 3 }
-    const WOLF = { instanceId: 'm2', name: '늑대', level: 3 }
+    const PIRATE = { instanceId: 'm1', name: '해적', level: 3, unkillable: false }
+    const WOLF = { instanceId: 'm2', name: '늑대', level: 3, unkillable: false }
     const ON_WOLF = cast('귀환', { instanceId: 'm2' })
 
     beforeEach(() => {

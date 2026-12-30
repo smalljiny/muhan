@@ -25,7 +25,12 @@ interface World {
 function roomOf({ creatures = [], people = [], items = [], exits = [], obscured }: World) {
   return makeEmptyRoom({
     exits: [...exits],
-    creatures: creatures.map((name, i) => ({ instanceId: `m${String(i)}`, name, level: 1 })),
+    creatures: creatures.map((name, i) => ({
+      instanceId: `m${String(i)}`,
+      name,
+      level: 1,
+      unkillable: false,
+    })),
     occupants: ['나', ...people].map((name) => ({ characterId: `c-${name}`, name })),
     items: items.map((name, i) => ({ instanceId: `i${String(i)}`, name })),
     ...(obscured === undefined ? {} : { obscured }),

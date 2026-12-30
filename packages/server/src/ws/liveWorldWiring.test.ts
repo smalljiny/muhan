@@ -437,7 +437,9 @@ describe('world:room 두 생산자 페이로드 동일성 (진입 vs 이동)', (
     // non-vacuous: 두 페이로드 모두 실제 점유자·아이템·몬스터·출구를 담는다(빈 값 비교가 아니다).
     expect(entrySummary?.occupants).toEqual([{ characterId: 'char-1', name: '테스토스' }])
     expect(entrySummary?.items).toEqual([{ instanceId: 'obj-1', name: '녹슨 검' }])
-    expect(entrySummary?.creatures).toEqual([{ instanceId: 'crt-1', name: '박쥐', level: 2 }])
+    expect(entrySummary?.creatures).toEqual([
+      { instanceId: 'crt-1', name: '박쥐', level: 2, unkillable: false },
+    ])
     expect(entrySummary?.exits).toEqual(['서'])
     expect(moveEvent).toEqual({ type: 'world:room', ...entrySummary })
   })

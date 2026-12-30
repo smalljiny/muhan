@@ -18,8 +18,8 @@ const DESKTOP = 1440
 
 const ROOM = makeRoom({
   creatures: [
-    { instanceId: 'm1', name: '늙은 해적', level: 3 },
-    { instanceId: 'm2', name: '늙은 해적', level: 3 },
+    { instanceId: 'm1', name: '늙은 해적', level: 3, unkillable: false },
+    { instanceId: 'm2', name: '늙은 해적', level: 3, unkillable: false },
   ],
   occupants: [
     { characterId: 'c1', name: '용사' },

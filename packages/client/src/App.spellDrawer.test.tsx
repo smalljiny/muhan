@@ -16,7 +16,7 @@ const PHONE = 390
 const DESKTOP = 1440
 
 const ROOM = makeRoom({
-  creatures: [{ instanceId: 'm1', name: '해적', level: 3 }],
+  creatures: [{ instanceId: 'm1', name: '해적', level: 3, unkillable: false }],
   occupants: [{ characterId: 'c1', name: '용사' }],
   items: [],
 })
@@ -169,7 +169,7 @@ describe('App 서랍에서 고르기', () => {
       const tap = (name: string) => fireEvent.click(target(name), { detail: 1 })
       const { user, socket, frames } = await renderOpen()
       emit(socket, mana(50))
-      const wolf = { instanceId: 'm2', name: '늑대', level: 3 }
+      const wolf = { instanceId: 'm2', name: '늑대', level: 3, unkillable: false }
       emit(socket, roomEvent({ ...ROOM, creatures: [...ROOM.creatures, wolf] }))
       await user.click(spell('삭풍'))
       tap('해적에게 주문')

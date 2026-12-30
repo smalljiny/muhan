@@ -23,7 +23,12 @@ function suggest(text: string, world: World = {}): Suggestions {
   return suggestionsFor({
     text,
     room: makeEmptyRoom({
-      creatures: creatures.map((name, i) => ({ instanceId: `m${String(i)}`, name, level: 1 })),
+      creatures: creatures.map((name, i) => ({
+        instanceId: `m${String(i)}`,
+        name,
+        level: 1,
+        unkillable: false,
+      })),
       occupants: ['나래', ...people].map((name) => ({ characterId: `c-${name}`, name })),
       ...(obscured === undefined ? {} : { obscured }),
     }),

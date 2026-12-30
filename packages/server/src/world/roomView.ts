@@ -3,7 +3,7 @@ import type { ResolveKnownRoom } from '../exploration/knownPlaces.js'
 import { revealExit, type ExitViewer } from '../exploration/revealExit.js'
 import { hasFlag, XINVIS } from './door.js'
 import { isExitHidden } from './exitVisibility.js'
-import { F_ISSET, OHIDDN, OSCENE, OINVIS, MHIDDN, MINVIS, PINVIS } from './hexFlags.js'
+import { F_ISSET, OHIDDN, OSCENE, OINVIS, MHIDDN, MINVIS, MUNKIL, PINVIS } from './hexFlags.js'
 import { orderOccupants } from './nameOrder.js'
 import { memoize } from './memoize.js'
 import { detectsInvisible, isHiddenFrom } from './occupantVisibility.js'
@@ -141,6 +141,7 @@ function projectRoomBase(room: RoomNode, seesInvisible: boolean): RoomBase {
         instanceId: creature.instanceId,
         name: creature.name,
         level: creature.level,
+        unkillable: F_ISSET(creature.flags, MUNKIL),
       })),
   }
   return { view, visibleExits }

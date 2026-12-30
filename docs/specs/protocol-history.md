@@ -4,7 +4,7 @@
 
 새 번호를 맨 위에 더한다. `85 → 86`은 프로토콜 v85를 v86으로 올린 변경이다.
 
-- 92 → 93: #557, #560 쓸 수 없는 버튼을 가리는 데 필요한 사실이다. `character:stats`의 필수 키 `class`(지금의 직업)를 신설했다(`protocol/progressEvents.ts`). strict 스키마에 필수 키를 더하면 구버전과 서로 거부해 올렸고, 번호는 병합 직전 develop(92) + 1이며 상세는 [`protocol-events.md`](protocol-events.md)가 담당한다.
+- 92 → 93: #557, #560 쓸 수 없는 버튼을 가리는 데 필요한 사실이다. `character:stats`의 필수 키 `class`(지금의 직업)를 신설했다(`protocol/progressEvents.ts`). `world:room`과 봐 방 결과의 `creatures`에 필수 키 `unkillable`(해칠 수 없는 대상인지)을 신설했다(`protocol/roomView.ts`). strict 스키마에 필수 키를 더하면 구버전과 서로 거부해 올렸고, 번호는 병합 직전 develop(92) + 1이며 상세는 [`protocol-events.md`](protocol-events.md)가 담당한다.
 - 91 → 92: #554 공격 실수로 떨어뜨린 무기의 착용 해제다. 이벤트 `combat:weaponDropped`와 `inventory:updated`의 선택 키 `refresh`를 신설했다(`protocol/combatEvents.ts`·`protocol/equipEvents.ts`). 판별 union variant와 strict 스키마의 새 키를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(91) + 1이며 상세는 [`combat.md`](combat.md)가 담당한다.
 - 90 → 91: #551 `world:room`과 봐 방 결과의 필수 키 `exitPlaces`, 지역 지도 명령 `map:view`와 이벤트 `map:result` 신설이다(`protocol/roomView.ts`·`protocol/mapEvents.ts`). strict 스키마의 새 키와 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(90) + 1이며 상세는 [`region-map.md`](region-map.md)가 담당한다.
 - 89 → 90: #547 캐릭터를 한 번에 만들고 지우는 명령 `session:createCharacter`·`session:deleteCharacter`와 이벤트 `session:nameRejected` 신설, 단계마다 묻던 이벤트 `session:prompt`와 명령 `session:reply` 삭제다(`protocol/sessionCommands.ts`·`protocol/systemEvents.ts`). 판별 union variant를 더하고 빼면 구버전과 서로 거부해 올렸고, 번호는 병합 직전 develop(89) + 1이며 상세는 [`account-character.md`](account-character.md)가 담당한다.

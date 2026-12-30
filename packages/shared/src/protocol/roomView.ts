@@ -23,6 +23,8 @@ export const roomViewShape = {
       instanceId: z.string().min(1),
       name: z.string(),
       level: z.int().min(0),
+      /** 해칠 수 없는 대상인지. 원본 MUNKIL 비트이며 관찰자와 상관없다. */
+      unkillable: z.boolean(),
     }),
   ),
   /**

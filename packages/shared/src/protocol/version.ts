@@ -174,7 +174,8 @@
  * union variant와 strict 객체 필드 추가로 구버전이 거부한다. 병합 직전 develop 값(91) + 1이며, 앞서면 develop + 1로
  * 다시 매긴다.
  *
- * 93 — context-aware-buttons: character:stats의 필수 class. strict 객체의 필수 필드 추가로 구버전과 서로 거부한다. 병합
- * 직전 develop 값(92) + 1이며, 앞서면 develop + 1로 다시 매긴다.
+ * 93 — context-aware-buttons: character:stats의 필수 class, world:room과 info:result{action:'look', kind:'room'}의
+ * creatures[]에 필수 unkillable. strict 객체의 필수 필드 추가로 구버전과 서로 거부한다. 병합 직전 develop 값(92) + 1이며,
+ * 앞서면 develop + 1로 다시 매긴다.
  */
 export const PROTOCOL_VERSION = 93

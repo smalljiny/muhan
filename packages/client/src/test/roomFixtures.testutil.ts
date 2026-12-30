@@ -23,7 +23,7 @@ export function makeRoom(overrides: Partial<RoomState> = {}): RoomState {
     exitPlaces: exits.map(() => null),
     occupants: [{ characterId: 'c1', name: '타이' }],
     items: [{ instanceId: 'i1', name: '단검' }],
-    creatures: [{ instanceId: 'm1', name: '들쥐', level: 2 }],
+    creatures: [{ instanceId: 'm1', name: '들쥐', level: 2, unkillable: false }],
     ...overrides,
   }
 }

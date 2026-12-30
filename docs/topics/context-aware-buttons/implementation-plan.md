@@ -31,35 +31,36 @@
 
 ## Story List
 
-### [ ] Story 1: 상시 스탯에 직업을 싣는다
+### [x] Story 1: 상시 스탯에 직업을 싣는다
 - **Type**: tdd
 - **Goal**: `character:stats`가 지금의 직업을 실어, 화면이 접속 중의 직업 변경을 알 수 있다.
 - **Tasks**:
-  - [ ] T1.1 — Add required class field to character stats event schema
+  - [x] T1.1 — Add required class field to character stats event schema
     - `packages/shared/src/protocol/progressEvents.ts`의 `characterStatsEventSchema`에 `class`를 더한다. `schema/character.ts`의 `characterSchema.class`와 같은 정수이고, 이벤트의 설명 주석도 고친다.
     - `events.test.ts`에 `class`가 없거나 정수가 아니면 거부하는 테스트를 먼저 쓴다.
-  - [ ] T1.2 — Bump protocol version to 93
+  - [x] T1.2 — Bump protocol version to 93
     - `packages/shared/src/protocol/version.ts`의 값과 버전 주석, `version.test.ts`, `index.test.ts`의 기대값을 고친다.
-  - [ ] T1.3 — Send character class from the single stats producer
+  - [x] T1.3 — Send character class from the single stats producer
     - `packages/server/src/ws/characterStatsEvent.ts`에서 `character.class`를 싣는다. 새 송신 지점은 만들지 않는다.
     - `characterStatsEvent.test.ts`에 값 테스트를 더한다.
-  - [ ] T1.4 — Test stats class after class change and prestige
+  - [x] T1.4 — Test stats class after class change and prestige
     - 직업전환은 `packages/server/src/ws/handlers/classChange.test.ts`, 승급은 `packages/server/src/ws/handlers/train.test.ts`에서 뒤따르는 `character:stats`의 `class`가 새 직업인지 본다.
-  - [ ] T1.5 — Add class to every stats fixture
+  - [x] T1.5 — Add class to every stats fixture
     - 클라이언트는 `packages/client/src/test/statsFixtures.testutil.ts`의 `makeStats`를 고친다.
     - 스탯을 손으로 적은 파일은 `mpMax:`로 찾는다. 약 31개 파일에 나오며, 정보 줄처럼 `character:stats`가 아닌 것은 고치지 않는다.
-  - [ ] T1.6 — Update docs and comments for the class field
+  - [x] T1.6 — Update docs and comments for the class field
     - `docs/specs/protocol-events.md`의 `character:stats`, `docs/specs/protocol-history.md`의 새 항목 `92 → 93`(#557, #560), `docs/specs/transport-protocol.md`의 현재 버전.
     - `packages/shared/src/protocol/classChangeEvents.ts`의 "클라이언트에 직업 라이브 상태가 없다"는 주석(두 줄에 걸쳐 있다). 새 직업은 뒤따르는 `character:stats`로 안다고 적는다.
     - `docs/specs/growth-personal-commands.md`에도 같은 설명이 있어 함께 고친다.
     - `DESIGN.md`의 「지금 데이터와의 차이」 표에서 직업과 칭호 줄. 직업은 번호로 오지만 화면에 적지 않고, 이름과 칭호는 오지 않는다고 적는다.
     - `docs/specs/transport-shell.md` Decisions의 수련 안내 줄에서 "이벤트에 직업이 없어 가를 수 없다"는 근거. 안내의 동작은 바꾸지 않는다.
 - **Completion Criteria**:
-  - [ ] shared 테스트가 `class`가 없는 `character:stats`와 정수가 아닌 `class`를 거부하는 것을 확인한다
-  - [ ] 서버 테스트가 직업전환과 승급 뒤의 `character:stats.class`가 새 직업인 것을 확인한다
-  - [ ] `grep -n 'PROTOCOL_VERSION = 93' packages/shared/src/protocol/version.ts`가 한 줄을 출력한다
-  - [ ] `grep -n '직업 라이브' packages/shared/src/protocol/classChangeEvents.ts docs/specs/growth-personal-commands.md`가 출력 없이 종료 코드 1로 끝난다
-  - [ ] 전체 검사 통과
+  - [x] shared 테스트가 `class`가 없는 `character:stats`와 정수가 아닌 `class`를 거부하는 것을 확인한다
+  - [x] 서버 테스트가 직업전환과 승급 뒤의 `character:stats.class`가 새 직업인 것을 확인한다
+  - [x] `grep -n 'PROTOCOL_VERSION = 93' packages/shared/src/protocol/version.ts`가 한 줄을 출력한다
+  - [x] `grep -n '직업 라이브' packages/shared/src/protocol/classChangeEvents.ts docs/specs/growth-personal-commands.md`가 출력 없이 종료 코드 1로 끝난다
+  - [x] 전체 검사 통과
+- **Done**: c16a94dea29bf4cb766fb301fc33c52ac6922e4c
 - **Commit**: `feat(shared): 상시 스탯에 직업을 싣는다`
   ```
   화면이 접속 중에 바뀐 직업을 알 수 있게 character:stats에 class를 더한다.

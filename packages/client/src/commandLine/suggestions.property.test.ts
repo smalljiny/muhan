@@ -76,7 +76,12 @@ const world: fc.Arbitrary<World> = fc.record({
 function sourcesOf({ creatures, people, carried, items, exits }: World) {
   return {
     room: makeEmptyRoom({
-      creatures: creatures.map((it, i) => ({ instanceId: `m${String(i)}`, name: it, level: 1 })),
+      creatures: creatures.map((it, i) => ({
+        instanceId: `m${String(i)}`,
+        name: it,
+        level: 1,
+        unkillable: false,
+      })),
       occupants: people.map((it, i) => ({ characterId: `c${String(i)}`, name: it })),
       items: items.map((it, i) => ({ instanceId: `i${String(i)}`, name: it })),
       exits: [...exits],

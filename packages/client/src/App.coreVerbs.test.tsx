@@ -97,7 +97,8 @@ describe('App 명령 입력란 이동', () => {
 describe('App 명령 입력란 공격·주문', () => {
   it('`화염 주문` 입력란 송신 프레임은 `나에게 주문` 추천 버튼 송신 프레임과 같다', async () => {
     const { user, send, socket } = renderWithAliases([])
-    emit(socket, roomEvent(makeRoom({ creatures: [{ instanceId: '1:c0', name: '쥐', level: 1 }] })))
+    const rat = { instanceId: '1:c0', name: '쥐', level: 1, unkillable: false }
+    emit(socket, roomEvent(makeRoom({ creatures: [rat] })))
     send.mockClear()
 
     await user.type(screen.getByLabelText('명령'), '화염 주문{Enter}')

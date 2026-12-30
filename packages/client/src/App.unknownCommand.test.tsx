@@ -20,7 +20,7 @@ import { stubViewport } from './test/viewport.testutil'
 // 어떤 글로 고치는지는 commandCorrections.test.ts가, 버튼의 내용은 suggestions.test.ts가 본다.
 
 const ROOM = makeRoom({
-  creatures: [{ instanceId: 'm1', name: '늑대', level: 3 }],
+  creatures: [{ instanceId: 'm1', name: '늑대', level: 3, unkillable: false }],
   occupants: [{ characterId: 'c1', name: '용사' }],
   items: [],
 })

@@ -292,8 +292,8 @@ describe('RoomPanel', () => {
   describe('attack and pickup buttons', () => {
     // 같은 이름 몬스터 두 마리 — 이름이 아니라 instanceId로 지목해야 서수 오지목이 없다(G1·G2).
     const TWIN_RATS = [
-      { instanceId: '64:c0', name: '들쥐', level: 2 },
-      { instanceId: '64:c1', name: '들쥐', level: 2 },
+      { instanceId: '64:c0', name: '들쥐', level: 2, unkillable: false },
+      { instanceId: '64:c1', name: '들쥐', level: 2, unkillable: false },
     ]
     const TWO_ITEMS = [
       { instanceId: '64:i0', name: '37냥' },
@@ -403,7 +403,7 @@ describe('RoomPanel', () => {
     it('renders hostile item and creature names as text only next to the buttons', () => {
       const room = makeRoom({
         items: [{ instanceId: 'i9', name: '<img src=x>' }],
-        creatures: [{ instanceId: 'm9', name: '<b>쥐</b>', level: 1 }],
+        creatures: [{ instanceId: 'm9', name: '<b>쥐</b>', level: 1, unkillable: false }],
       })
       const { container } = renderWithHandlers(room)
 
