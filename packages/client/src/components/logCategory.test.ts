@@ -193,6 +193,7 @@ describe('logCategoryOf 공격', () => {
     ['남을 노린 선공', { ...S['combat:aggro'], target: OTHER }],
     ['남이 당한 경험치 흡수', S['combat:drainObserved']],
     ['도망', S['combat:flee']],
+    ['내 무기 떨굼', S['combat:weaponDropped']],
     ['잠력격발', S['combat:upDmgResult']],
     ['자기 강화 기술', S['skill:selfBuffResult']],
     ['기술 결과', S['skill:meleeResult']],

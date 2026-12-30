@@ -56,6 +56,7 @@ export const LOG_GROUP: Readonly<Record<ServerEvent['type'], LogGroup>> = {
   'combat:upDmgExpired': 'combat',
   'combat:upDmgObserved': 'combat',
   'combat:upDmgResult': 'combat',
+  'combat:weaponDropped': 'combat',
   'magic:buffObserved': 'combat',
   'magic:buffReceived': 'combat',
   'magic:cast': 'combat',

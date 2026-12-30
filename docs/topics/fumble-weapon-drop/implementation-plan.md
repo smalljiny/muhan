@@ -16,26 +16,27 @@
 
 ## Story List
 
-### [ ] Story 1: 플레이어의 명중 수치를 전투 상태에서 읽는다
+### [x] Story 1: 플레이어의 명중 수치를 전투 상태에서 읽는다
 - **Type**: tdd
 - **Goal**: 공격 도중 전투 상태의 명중 수치가 바뀌면 다음 타격의 명중 판정에 바로 쓰이게 한다(G2의 준비).
 - **Tasks**:
-  - [ ] T1.1 — Add failing tests for reading thaco from the live combat state
+  - [x] T1.1 — Add failing tests for reading thaco from the live combat state
     - 파일: `packages/server/src/combat/attackStats.test.ts`
     - `toCombatant(state)`로 공격자를 만든 뒤 `state.thaco`를 바꾸고 `hitThreshold`가 새 값을 쓰는지 본다.
     - 몬스터 공격자의 기존 결과가 그대로인지도 본다.
-  - [ ] T1.2 — Read player thaco from attacker.state in hitThreshold
+  - [x] T1.2 — Read player thaco from attacker.state in hitThreshold
     - 파일: `packages/server/src/combat/attackStats.ts`
     - 공격자가 플레이어면 `attacker.state.thaco`를, 몬스터면 지금처럼 `attacker.thaco`를 쓴다.
     - `toCombatant`가 만드는 `thaco` 필드는 그대로 둔다. `combatant.test.ts`가 이 값을 검사한다.
-  - [ ] T1.3 — Make PlayerCombatState.thaco mutable and update its comments
+  - [x] T1.3 — Make PlayerCombatState.thaco mutable and update its comments
     - 파일: `packages/server/src/combat/playerState.ts`
     - `thaco`의 `readonly`를 빼고, 바뀔 수 있는 필드를 적은 주석에 `thaco`를 더한다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/combat/attackStats.test.ts src/combat/combatant.test.ts`가 통과한다.
-  - [ ] 새 테스트가 `toCombatant` 호출 뒤에 바꾼 `state.thaco`로 명중 기준이 달라짐을 검사한다.
-  - [ ] 몬스터 공격자의 명중 기준이 바뀌지 않음을 검사하는 테스트가 통과한다.
-  - [ ] 전체 검사가 통과한다.
+  - [x] `pnpm --filter server exec vitest run src/combat/attackStats.test.ts src/combat/combatant.test.ts`가 통과한다.
+  - [x] 새 테스트가 `toCombatant` 호출 뒤에 바꾼 `state.thaco`로 명중 기준이 달라짐을 검사한다.
+  - [x] 몬스터 공격자의 명중 기준이 바뀌지 않음을 검사하는 테스트가 통과한다.
+  - [x] 전체 검사가 통과한다.
+- **Done**: 7ef03e3838b5624b8304ac8ed78b4ec7b42852da
 - **Commit**: `refactor(server): 플레이어 명중 수치를 전투 상태에서 읽는다`
   ```
   공격 시작 때의 사본을 쓰면 공격 도중 바뀐 값이 다음 타격에 반영되지 않는다.
