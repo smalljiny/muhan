@@ -90,6 +90,7 @@ describe('projectRoomView — 비필터 방 전량 변환', () => {
         { instanceId: '42:m0', name: '좀도둑', level: 3, unkillable: false },
         { instanceId: '42:m1', name: '들쥐', level: 3, unkillable: false },
       ],
+      trainingClass: null,
     })
   })
 
@@ -528,6 +529,7 @@ describe('createRoomViewProjector — 시야 게이트', () => {
     occupants: [],
     items: [],
     creatures: [],
+    trainingClass: null,
     obscured,
   })
 

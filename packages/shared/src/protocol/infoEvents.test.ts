@@ -147,6 +147,7 @@ const ROOM_VIEW = {
   occupants: [{ characterId: 'c1', name: '홍길동' }],
   items: [{ instanceId: 'i1', name: '장검' }],
   creatures: [ROOM_CREATURE],
+  trainingClass: null,
 }
 
 const LOOK_ITEM = {
@@ -194,6 +195,7 @@ const LOOK_VALID: ReadonlyArray<Record<string, unknown>> = [
       occupants: [],
       items: [],
       creatures: [],
+      trainingClass: null,
     },
   },
   { type: 'info:result', action: 'look', kind: 'room', view: { ...ROOM_VIEW, obscured: 'dark' } },
@@ -204,6 +206,7 @@ const LOOK_VALID: ReadonlyArray<Record<string, unknown>> = [
     kind: 'room',
     view: { ...ROOM_VIEW, creatures: [{ ...ROOM_CREATURE, unkillable: true }] },
   },
+  { type: 'info:result', action: 'look', kind: 'room', view: { ...ROOM_VIEW, trainingClass: 8 } },
   LOOK_ITEM,
   {
     ...LOOK_ITEM,
@@ -302,6 +305,18 @@ const LOOK_INVALID: ReadonlyArray<readonly [string, Record<string, unknown>]> = 
       view: { ...ROOM_VIEW, creatures: [{ instanceId: 'm1', name: '노동자', level: 3 }] },
     },
   ],
+  ...[0, 9, 1.5, undefined].map(
+    (trainingClass) =>
+      [
+        `room view trainingClass ${JSON.stringify(trainingClass)}`,
+        {
+          type: 'info:result',
+          action: 'look',
+          kind: 'room',
+          view: { ...ROOM_VIEW, trainingClass },
+        },
+      ] as const,
+  ),
   [
     'room에 item 필드',
     { type: 'info:result', action: 'look', kind: 'room', view: ROOM_VIEW, name: '광장' },

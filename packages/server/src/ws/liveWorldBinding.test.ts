@@ -86,6 +86,7 @@ describe('buildRoomSummary', () => {
       occupants: [],
       items: [{ instanceId: 'obj-1', name: '단검' }],
       creatures: [{ instanceId: 'crt-1', name: '쥐', level: 3, unkillable: false }],
+      trainingClass: null,
     })
   })
 
@@ -102,6 +103,7 @@ describe('buildRoomSummary', () => {
       occupants: [],
       items: [],
       creatures: [],
+      trainingClass: null,
     })
   })
 
@@ -212,6 +214,7 @@ describe('buildSessionLiveWorld', () => {
       occupants: [{ characterId: 'char-1', name: '타이' }],
       items: [],
       creatures: [],
+      trainingClass: null,
     })
   })
 })

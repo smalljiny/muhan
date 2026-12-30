@@ -43,6 +43,7 @@ describe('emitEntryView', () => {
       occupants: [],
       items: [],
       creatures: [],
+      trainingClass: null,
     }
     const liveWorld = makeLiveWorld(view)
     const events: ServerEvent[] = []

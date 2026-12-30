@@ -1,6 +1,8 @@
 import type { ExitEdge, RoomNode, ServerEventPayload } from 'shared'
 import type { ResolveKnownRoom } from '../exploration/knownPlaces.js'
 import { revealExit, type ExitViewer } from '../exploration/revealExit.js'
+import { trainingRoomClass } from '../progression/classChange.js'
+import { RTRAIN } from '../progression/train.js'
 import { hasFlag, XINVIS } from './door.js'
 import { isExitHidden } from './exitVisibility.js'
 import { F_ISSET, OHIDDN, OSCENE, OINVIS, MHIDDN, MINVIS, MUNKIL, PINVIS } from './hexFlags.js'
@@ -43,7 +45,7 @@ import { createRoomSightJudge, type RoomSightSources } from './roomSightJudge.js
  *    함께 넓혀야 한다.
  * 2. **광원·실명 게이트 — 구현됨** — `room.c:520-547`처럼 관찰자마다 `createRoomSightJudge`
  *    (`world/roomSightJudge.ts`)로 시야를 판정해, 실명(PBLIND)이거나 빛 없는 어두운 방(RDARKR, 밤의
- *    RDARKN)이면 이름·설명·출구·점유자·물건·몬스터를 비운 가려진 뷰(`obscured: 'blind' | 'dark'`)를
+ *    RDARKN)이면 이름·설명·출구·점유자·물건·몬스터·수련장의 직업을 비운 가려진 뷰(`obscured: 'blind' | 'dark'`)를
  *    돌려준다. 순서는 실명 → 밝은 방 → 관찰자의 빛 → 관찰자의 종족(ELF·DWARF)·직업(CARETAKER 이상) → 다른
  *    점유자의 빛(은신·투명 여부와 무관, D9) → 어두움이다.
  *    원본은 다른 점유자의 빛을 종족·직업보다 먼저 보지만 결과는 같다(까닭은 `judgeSight` 주석). 문구는
@@ -122,7 +124,7 @@ interface RoomBase {
   readonly visibleExits: readonly ExitEdge[]
 }
 
-/** 관찰자 무관 부분(출구·아이템·몬스터). 방 노드와 관찰자의 투명체 감지 여부만으로 정해진다. */
+/** 관찰자 무관 부분(출구·아이템·몬스터·수련장의 직업). 방 노드와 관찰자의 투명체 감지 여부만으로 정해진다. */
 function projectRoomBase(room: RoomNode, seesInvisible: boolean): RoomBase {
   const visibleExits = room.exits.filter((exit) => !isExitHidden(exit.flags, seesInvisible))
   const view: RoomBase['view'] = {
@@ -143,6 +145,8 @@ function projectRoomBase(room: RoomNode, seesInvisible: boolean): RoomBase {
         level: creature.level,
         unkillable: F_ISSET(creature.flags, MUNKIL),
       })),
+    // trainingRoomClass는 RTRAIN을 보지 않는다.
+    trainingClass: hasFlag(room.flags, RTRAIN) ? trainingRoomClass(room) : null,
   }
   return { view, visibleExits }
 }
@@ -159,7 +163,7 @@ function exitPlacesOf(exits: readonly ExitEdge[], viewer: ExitViewer): RoomView[
 type ObscuredKind = NonNullable<RoomView['obscured']>
 
 /**
- * 가려진 뷰 — 이름·설명·출구·점유자·물건·몬스터를 비우고 `obscured`를 단다(스펙 §3.3, D5). `roomId`는 남긴다 —
+ * 가려진 뷰 — 이름·설명·출구·점유자·물건·몬스터·수련장의 직업을 비우고 `obscured`를 단다(스펙 §3.3, D5). `roomId`는 남긴다 —
  * 클라이언트의 presence 방 일치 판정과 같은 방 알림 유지가 쓰고, 이동한 본인은 이미 아는 값이다(D11).
  * 내용이 빈다는 와이어 불변식은 이 함수 하나가 만든다(property 테스트가 고정).
  */
@@ -173,6 +177,7 @@ function obscuredView(roomId: number, obscured: ObscuredKind): RoomView {
     occupants: [],
     items: [],
     creatures: [],
+    trainingClass: null,
     obscured,
   }
 }
@@ -180,7 +185,7 @@ function obscuredView(roomId: number, obscured: ObscuredKind): RoomView {
 /**
  * 방 단위 수신자별 전송용 투영기를 만든다. 반환 함수는 관찰자마다 `projectRoomView`와 같은 뷰를 같은 판정
  * 순서로 돌려주되, 관찰자 무관 결과 — 캐릭터별 합성 flags·시야 특성, 점유자별 이름, 방 어둠, 점유자 빛 유무,
- * 투명체 감지 유무별 출구·아이템·몬스터 투영(최대 두 벌), 종류별 가려진 뷰(최대 두 벌) — 를 이 투영기 안에서
+ * 투명체 감지 유무별 출구·아이템·몬스터·수련장의 직업 투영(최대 두 벌), 종류별 가려진 뷰(최대 두 벌) — 를 이 투영기 안에서
  * 캐시해 관찰자끼리 재사용한다. flags는 점유자와 관찰자를 가리지 않고 캐릭터당 1회만 합성하고, 시야 특성도 그
  * 값을 넘겨받아 구한다.
  *

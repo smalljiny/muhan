@@ -429,6 +429,7 @@ function makeRoomView(
     occupants: [],
     items: [],
     creatures: [],
+    trainingClass: null,
   }
 }
 

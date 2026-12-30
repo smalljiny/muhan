@@ -67,26 +67,27 @@
   PROTOCOL_VERSION을 93으로 올린다.
   ```
 
-### [ ] Story 2: 방의 몬스터에 해칠 수 없는 대상인지를 싣는다
+### [x] Story 2: 방의 몬스터에 해칠 수 없는 대상인지를 싣는다
 - **Type**: tdd
 - **Goal**: `world:room`과 방을 본 결과의 `creatures`가 `unkillable`을 실어, 화면이 공격할 수 없는 대상을 가릴 수 있다.
 - **Tasks**:
-  - [ ] T2.1 — Add required unkillable flag to room creatures schema
+  - [x] T2.1 — Add required unkillable flag to room creatures schema
     - `packages/shared/src/protocol/roomView.ts`의 `roomViewShape.creatures[]`에 `unkillable: z.boolean()`을 더한다. `world:room`과 `info:result{action:'look', kind:'room'}`이 함께 바뀐다.
     - 두 이벤트 모두에서 필드가 없으면 거부하는 테스트를 먼저 쓴다.
-  - [ ] T2.2 — Project unkillable from the MUNKIL bit
+  - [x] T2.2 — Project unkillable from the MUNKIL bit
     - `packages/server/src/world/roomView.ts`의 `projectRoomBase`에서 `F_ISSET(creature.flags, MUNKIL)`로 만든다. `MUNKIL`은 `world/hexFlags.ts`에 있다. 관찰자마다 계산하지 않는다.
     - `roomView.test.ts`에 비트가 있는 몬스터와 없는 몬스터, 이름이 같고 비트만 다른 두 몬스터를 더한다.
-  - [ ] T2.3 — Add unkillable to every room creature fixture
+  - [x] T2.3 — Add unkillable to every room creature fixture
     - `packages/client/src/test/roomFixtures.testutil.ts`의 `makeRoom`은 `false`를 쓴다.
     - 몬스터를 손으로 적은 파일은 약 26개이고, `packages/client/e2e/`의 `suggestionBar.spec.ts`, `textSize.spec.ts`, `overflowFade.spec.ts`를 포함한다.
-  - [ ] T2.4 — Document the unkillable field
+  - [x] T2.4 — Document the unkillable field
     - `docs/specs/world-view.md`의 페이로드, `docs/specs/protocol-events.md`의 `world:room`, `docs/specs/protocol-history.md`와 `version.ts`의 93 항목.
     - `DESIGN.md`의 「지금 데이터와의 차이」 표에서 "몬스터에는 이름과 레벨만 있다"는 설명. 해칠 수 없는지는 오지만 교전 중인지는 오지 않는다고 적는다.
 - **Completion Criteria**:
-  - [ ] shared 테스트가 `unkillable`이 없는 몬스터를 `world:room`과 봐 결과에서 모두 거부하는 것을 확인한다
-  - [ ] 서버 테스트가 `MUNKIL` 비트가 있으면 `true`, 없으면 `false`인 것을 확인한다
-  - [ ] 전체 검사 통과
+  - [x] shared 테스트가 `unkillable`이 없는 몬스터를 `world:room`과 봐 결과에서 모두 거부하는 것을 확인한다
+  - [x] 서버 테스트가 `MUNKIL` 비트가 있으면 `true`, 없으면 `false`인 것을 확인한다
+  - [x] 전체 검사 통과
+- **Done**: e0140d6c11b628f8e4f41176e6a966e5a1ec3fa2
 - **Commit**: `feat(server): 방의 몬스터에 해칠 수 없는 대상인지를 싣는다`
   ```
   world:room과 방을 본 결과의 creatures에 unkillable을 더한다.

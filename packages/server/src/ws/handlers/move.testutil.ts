@@ -114,6 +114,7 @@ export const ROOM_200_ARRIVAL_EVENT = {
   occupants: [],
   items: [],
   creatures: [],
+  trainingClass: null,
 } as const
 
 // actor에는 방 필드가 없다(D2) — accountId/characterId만. 핸들러는 currentRoom을 오직 registry에서 읽는다.

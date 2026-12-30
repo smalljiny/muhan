@@ -5,7 +5,7 @@ import type { WsClientSnapshot } from './wsClient.js'
 import { makeRoom, makeEmptyRoom, roomEvent } from '../test/roomFixtures.testutil.js'
 import { makeHarness } from '../test/wsHarness.testutil.js'
 
-// world:room 픽스처 — 확장 8필드를 모두 채운 방(roomA)과, 덮어쓰기를 증명하기 위해
+// world:room 픽스처 — 확장 9필드를 모두 채운 방(roomA)과, 덮어쓰기를 증명하기 위해
 // 목록 필드를 전부 비운 두 번째 방(roomB). 기대값도 이 두 상수를 그대로 재사용한다.
 const roomA = makeRoom()
 const roomB = makeEmptyRoom()
@@ -32,7 +32,7 @@ describe('WsClient room state', () => {
     last().emit(roomEvent(roomA))
     last().emit(roomEvent(roomB))
     // 두 번째 방은 목록이 전부 비어 있다 — 배열 누적(concat) 버그면 이전 방 항목이 남는다.
-    // (얕은 병합은 8필드가 전부 required라 교체와 결과가 같아 이 테스트로 구분되지 않는다.)
+    // (얕은 병합은 9필드가 전부 required라 교체와 결과가 같아 이 테스트로 구분되지 않는다.)
     expect(client.getSnapshot().room).toEqual(roomB)
   })
 

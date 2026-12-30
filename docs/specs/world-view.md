@@ -42,7 +42,8 @@ CP1("걸어볼 수 있는 무한")이 요구하는 "방 설명을 읽고 이동�
 | `occupants` | `{ characterId, name }[]` | **본인 포함** — 제외는 클라 책임 |
 | `items` | `{ instanceId, name }[]` | 바닥 아이템 |
 | `creatures` | `{ instanceId, name, level, unkillable }[]` | 스냅샷. 몬스터가 죽으면 그 방 점유자에게 `world:room`이 다시 온다. `unkillable`은 해칠 수 없는 대상(원본 `MUNKIL` 비트)인지이고, 보는 사람과 상관없이 같다 |
-| `obscured` | `'dark' \| 'blind'`, 선택 | 관찰자가 어둠·실명으로 방을 볼 수 없을 때만 싣는다(#129). 있으면 `roomId`만 남고 나머지 내용 필드는 비었다(아래 §광원·실명 게이트) |
+| `trainingClass` | `int 1~8 \| null` | 수련장(`RTRAIN` 방)이면 그 수련장의 직업, 아니면 `null`이다. 보는 사람과 상관없이 같고, 가려진 방에서는 `null`이다 |
+| `obscured` | `'dark' \| 'blind'`, 선택 | 관찰자가 어둠·실명으로 방을 볼 수 없을 때만 싣는다(#129). 있으면 `roomId`만 남고 나머지 내용 필드는 비었다(`trainingClass`는 `null`. 아래 §광원·실명 게이트) |
 
 `shortDesc`는 싣지 않는다 — 2341방 중 2327방(99.4%)이 빈 문자열이라 정보량이 0이다. 문 상태(`XLOCKD`/`XCLOSD`)도 싣지 않는다 — `exits`는 `string[]`을 유지하고, 잠긴 문은 눌렀을 때 서버가 기존 `error{rule_rejected}`로 답한다.
 
@@ -78,9 +79,9 @@ WsClientSnapshot
 
 **점유자 은신·투명 필터** — `projectRoomView`는 관찰자 본인이 아닌 점유자 중 `isHiddenFrom`(`world/occupantVisibility.ts`)인 사람을 점유자 목록에서 뺀다(그 점유자의 이름은 해석하지 않는다). `isHiddenFrom`은 점유자가 은신(PHIDDN)이거나, 점유자가 투명(PINVIS)이고 관찰자가 은둔감지(PDINVI)를 갖지 않을 때 참이다(오라클 room.c:637). 은신·투명한 본인의 목록에는 본인이 남는다. `resolveActorFlags`(라이브 레지스트리 문서의 `composeCharacterFlags` 합성 P-flag)를 조립에서 1회 만들어 모든 방 뷰 생산자가 같은 참조로 공유하며, 만료된 은신·투명은 비트를 내지 않는다. 같은 판정이 `isInvisibleTo`(투명만)와 나뉘어 있는 이유는 플레이어 지목과 관찰자 이벤트가 은신을 거르지 않기 때문이다(아래 표).
 
-**감지 관찰자의 표시 범위** — 관찰자가 은둔감지(PDINVI)를 갖고 있으면 `world:room`이 MINVIS 몬스터·OINVIS 아이템·XINVIS 출구도 싣는다(room.c:570·672, object.c:190). 방 뷰 변환기는 관찰자의 감지 유무별로 출구·아이템·몬스터 변환 결과를 최대 두 벌 캐시해 같은 감지 상태의 관찰자끼리 공유한다.
+**감지 관찰자의 표시 범위** — 관찰자가 은둔감지(PDINVI)를 갖고 있으면 `world:room`이 MINVIS 몬스터·OINVIS 아이템·XINVIS 출구도 싣는다(room.c:570·672, object.c:190). 방 뷰 변환기는 관찰자의 감지 유무별로 출구·아이템·몬스터·수련장의 직업 변환 결과를 최대 두 벌 캐시해 같은 감지 상태의 관찰자끼리 공유한다.
 
-**수신자별 빌더** — 방 단위 전송(`SendToRoom`, `ws/roomBroadcast.ts`)은 이벤트 대신 `RecipientEventBuilder`(`(recipientId) => ServerEvent`)를 받을 수 있다. 몬스터 사망·방 갱신처럼 방 점유자 전원에게 `world:room`을 보내는 경로가 이 빌더로 수신자마다 다른 뷰를 만든다. 빌더는 전송마다 `createRoomViewProjector(room, sources)`를 1회 만들고 관찰자마다 부른다. 방 뷰 변환기는 출구·아이템·몬스터 변환 결과, 캐릭터별 합성 flags, 점유자별 이름을 캐시해 관찰자끼리 재사용하므로, 관찰자마다 점유자 전원의 플래그를 다시 합성하는 O(N²) 판정이 캐릭터당 1회로 준다. 관찰자 flags는 실명 판정에 쓰므로 관찰자마다 늘 읽는다. 방 뷰 변환기는 한 전송 안에서만 쓰고 보관하지 않는다. 반환 뷰의 출구·아이템·몬스터 배열은 관찰자끼리 공유하므로 변형하지 않는다. `exitPlaces`는 가 본 방이 저마다 달라 관찰자마다 만든다.
+**수신자별 빌더** — 방 단위 전송(`SendToRoom`, `ws/roomBroadcast.ts`)은 이벤트 대신 `RecipientEventBuilder`(`(recipientId) => ServerEvent`)를 받을 수 있다. 몬스터 사망·방 갱신처럼 방 점유자 전원에게 `world:room`을 보내는 경로가 이 빌더로 수신자마다 다른 뷰를 만든다. 빌더는 전송마다 `createRoomViewProjector(room, sources)`를 1회 만들고 관찰자마다 부른다. 방 뷰 변환기는 출구·아이템·몬스터·수련장의 직업 변환 결과, 캐릭터별 합성 flags, 점유자별 이름을 캐시해 관찰자끼리 재사용하므로, 관찰자마다 점유자 전원의 플래그를 다시 합성하는 O(N²) 판정이 캐릭터당 1회로 준다. 관찰자 flags는 실명 판정에 쓰므로 관찰자마다 늘 읽는다. 방 뷰 변환기는 한 전송 안에서만 쓰고 보관하지 않는다. 반환 뷰의 출구·아이템·몬스터 배열은 관찰자끼리 공유하므로 변형하지 않는다. `exitPlaces`는 가 본 방이 저마다 달라 관찰자마다 만든다.
 
 **presence와의 짝** — 점유자 목록은 `world:room` 스냅샷과 `world:presence` 델타가 함께 채우므로, 델타도 같은 은신·투명 규칙을 수신자별로 따른다. 수신자에게 `isHiddenFrom`인 주체의 `moved-in`·`entered`·`exited`는 그 수신자에게 보내지 않는다. 같은 방에서 은신이나 투명이 켜지면 `concealed`, 풀리면 `revealed`를 보내 관찰자 목록에서 빼고 넣는다(둘 다 `announce: false`, 주체 본인에게는 보내지 않는다). 은둔법 적용·투명 해제의 전이는 투명을 못 보던 관찰자에게만 간다. 은신 주체의 `moved-out`은 원본대로 보내고 투명 주체의 `moved-out`은 수신자에게 투명일 때 보내지 않는다. 순수 만료는 전이 델타가 없어, 만료된 은신·투명 점유자는 다음 `world:room`부터 목록에 돌아온다. 수신자별 판정표는 [`protocol-events.md`](protocol-events.md)와 [`movement-rooms.md`](movement-rooms.md)를 따른다.
 
@@ -157,7 +158,7 @@ WsClientSnapshot
 
 관찰자의 시야 특성은 실명이 아니고 방이 어두울 때만 구하고, 점유자 빛 계산은 1~4에서 정해지지 않을 때만 한다. 방 어둠·게임 시각·점유자 빛·캐릭터별 P-flag와 시야 특성은 방 뷰 변환기당 1회 계산한다. 시야 특성 리졸버(`resolveSightTraits(characterId, flags)`)는 P-flag를 직접 합성하지 않고 방 뷰 변환기가 기억해 둔 값을 넘겨받아 `PLIGHT`를 판정한다. 그래서 한 전송 안에서 캐릭터 한 명의 P-flag는 어두운 방에서도 한 번만 합성된다. 전송을 넘겨 기억하지는 않는다(만료된 은신·투명이 남기 때문이다).
 
-`clear`가 아니면 방 뷰 변환기는 점유자의 은신·투명 판정과 이름 해석을 하지 않고(`dark`면 5의 빛 판정에만 점유자 P-flag를 읽는다) **가려진 뷰** `{ roomId, name: '', longDesc: '', exits: [], exitPlaces: [], occupants: [], items: [], creatures: [], obscured }`를 돌려준다. `roomId`는 남긴다 — 클라이언트의 presence 방 일치 판정과 로그의 방 띠 판정이 쓰고, 이동한 본인은 이미 아는 값이다. 내용이 빈다는 불변식은 생성 함수 `obscuredView` 하나가 만들고 property 테스트(`roomView.property.test.ts`)가 고정한다. 클라이언트는 원문 문구만 그린다 — blind면 "당신은 눈이 멀어 아무것도 볼 수 없습니다."와 "너무 어두워서 볼 수가 없습니다." 두 줄, dark면 둘째 줄(`room.c:542,544`). 방 패널·봐 로그·`world:room` 로그 줄이 `obscuredRoomText.ts` 하나를 쓰고, 입퇴장 줄은 방이 가려져도 로그에 보인다.
+`clear`가 아니면 방 뷰 변환기는 점유자의 은신·투명 판정과 이름 해석을 하지 않고(`dark`면 5의 빛 판정에만 점유자 P-flag를 읽는다) **가려진 뷰** `{ roomId, name: '', longDesc: '', exits: [], exitPlaces: [], occupants: [], items: [], creatures: [], trainingClass: null, obscured }`를 돌려준다. `roomId`는 남긴다 — 클라이언트의 presence 방 일치 판정과 로그의 방 띠 판정이 쓰고, 이동한 본인은 이미 아는 값이다. 내용이 빈다는 불변식은 생성 함수 `obscuredView` 하나가 만들고 property 테스트(`roomView.property.test.ts`)가 고정한다. 클라이언트는 원문 문구만 그린다 — blind면 "당신은 눈이 멀어 아무것도 볼 수 없습니다."와 "너무 어두워서 볼 수가 없습니다." 두 줄, dark면 둘째 줄(`room.c:542,544`). 방 패널·봐 로그·`world:room` 로그 줄이 `obscuredRoomText.ts` 하나를 쓰고, 입퇴장 줄은 방이 가려져도 로그에 보인다.
 
 - **재전송 없음** — 시야가 바뀌어도(횃불을 쥠·다른 사람의 입·퇴장·버프 만료·시각 변화·실명 해제) 방 뷰를 따로 다시 보내지 않는다. 원본 `display_rom`도 진입·봐·엿보기에서만 불리는 끌어오기 방식이다. 사용자는 봐로 다시 본다.
 - **연료 감소 없음** — 원본은 주기 작업(`player.c:747-757`)이 LIGHTSOURCE `shotscur`를 줄이고 다 타면 끈다. 이 포트는 아직 옮기지 않아 횃불이 꺼지지 않는다(과소 차단이며 허용한다). 판정이 `shotscur > 0`을 그대로 보므로 연료 감소가 들어오면 추가 작업 없이 맞물린다.

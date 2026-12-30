@@ -12,7 +12,7 @@ import type { RoomState } from '../transport/roomState.js'
  * server `world/roomFixtures.testutil.ts` 선례를 따른다(호출부마다 복사하지 않는다).
  */
 
-/** 확장 8필드를 모두 채운 기본 방. `overrides`로 필요한 필드만 갈아 끼운다. 옆방은 출구 수만큼 모름이다. */
+/** 확장 9필드를 모두 채운 기본 방. `overrides`로 필요한 필드만 갈아 끼운다. 옆방은 출구 수만큼 모름이다. */
 export function makeRoom(overrides: Partial<RoomState> = {}): RoomState {
   const exits = overrides.exits ?? ['북', '동']
   return {
@@ -24,6 +24,7 @@ export function makeRoom(overrides: Partial<RoomState> = {}): RoomState {
     occupants: [{ characterId: 'c1', name: '타이' }],
     items: [{ instanceId: 'i1', name: '단검' }],
     creatures: [{ instanceId: 'm1', name: '들쥐', level: 2, unkillable: false }],
+    trainingClass: null,
     ...overrides,
   }
 }
@@ -38,6 +39,7 @@ export function makeEmptyRoom(overrides: Partial<RoomState> = {}): RoomState {
     occupants: [],
     items: [],
     creatures: [],
+    trainingClass: null,
     ...overrides,
   })
 }
