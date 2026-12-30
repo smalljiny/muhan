@@ -142,7 +142,7 @@ export interface AttackHarness {
   readonly ledgers: CreatureLedgers
   readonly room: ReturnType<typeof makeRoom>
   readonly markCharacterDirty: Mock<MarkCharacterDirty>
-  readonly logger: { error: Mock }
+  readonly logger: { error: Mock; debug: Mock }
   readonly liveGet: Mock<LiveCharacterRegistry['get']>
   readonly now: number
   readonly nowFn: Mock<() => number>
@@ -186,7 +186,7 @@ export function setup(options: SetupOptions = {}): AttackHarness {
   const combatRegistry = createCombatRegistry()
   const ledgers = createCreatureLedgers()
   const markCharacterDirty = vi.fn<MarkCharacterDirty>()
-  const logger = { error: vi.fn() }
+  const logger = { error: vi.fn(), debug: vi.fn() }
   // 오프너 범위 수집기 — wiring처럼 사망 seam 관찰자가 여기에 record한다(OQ3).
   const openerAwards = options.openerAwards ?? createTickAwardCollector()
   const sendToCharacter = vi.fn<(characterId: string, event: ServerEvent) => void>()

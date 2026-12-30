@@ -86,7 +86,7 @@ export interface AttackHandlerDeps extends DeathSeams, RoomViewSources {
    * 투명을 못 보는 관찰자에게 보낼 때 쓴다. wiring의 진입·이동·은신 경로와 같은 인스턴스다(#3).
    */
   readonly presence: Pick<PresenceBroadcaster, 'broadcastVisibility'>
-  readonly logger: Pick<EntryLogger, 'error'>
+  readonly logger: Pick<EntryLogger, 'error' | 'debug'>
   /**
    * PvP 사망 통지 의존(pvp-gate-opening §3.7, D14) — 근접 공격이 사람을 죽였을 때 `notifyPlayerDeath`에만 쓴다.
    * 새 인스턴스가 아니라 이 묶음의 `liveRegistry`·`sendToCharacter`·`sendToRoom`과 기본 이동 묶음의 부활 방

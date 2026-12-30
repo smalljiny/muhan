@@ -30,6 +30,8 @@ import type { AttackHandlerDeps } from './combatHandlerDeps.js'
 import { executePlayerAttack } from './attackPlayer.js'
 import {
   attackerMissing,
+  logAttackResult,
+  logRejected,
   toWireAttack,
   writeBackAttacker,
   TARGET_STATE_MISSING_MESSAGE,
@@ -239,7 +241,12 @@ export function createAttackHandler(deps: AttackHandlerDeps): CommandHandler {
     if (command.type !== 'combat:attack') return undefined
 
     const prepared = prepareAttack(deps, command, actor)
-    if ('type' in prepared) return prepared
+    if ('type' in prepared) {
+      if (prepared.type === 'error') {
+        logRejected(deps, actor.characterId, prepared.code, prepared.message)
+      }
+      return prepared
+    }
     const attack = registerAttack(deps, prepared)
     const { target } = prepared
     // 대상 종류 분기만 여기 둔다 — 사람 대상의 (9')~(12)는 `attackPlayer.ts`가 실행한다(스펙 §3.1).
@@ -410,8 +417,16 @@ function executeAttack(
   if (!result.ok) {
     // 게이트 실패 — 문구는 게이트가 담당한다(여기서 다시 짓지 않는다). hp·경험치는 불변이고
     // 쿨다운은 (9)에서 **이미 소모됐다**(오라클 순서 — 위 참조).
+    logRejected(deps, actor.characterId, 'rule_rejected', result.reason)
     return withLead(lead, makeErrorEvent('rule_rejected', result.reason, command.id))
   }
+
+  logAttackResult(
+    deps,
+    attack,
+    { id: creature.instanceId, name: creature.name, hp: creature.hpcur },
+    result.outcome,
+  )
 
   // 기여자 통지(G5) — 처치는 이미 확정됐고 기여자 경험치는 사망 seam이 등록했다. 공격자 되쓰기와 무관하므로
   // 아래 공격자 재조회 실패 갈래에 묶이지 않게 여기서 보낸다.

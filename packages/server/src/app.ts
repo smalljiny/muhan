@@ -1,6 +1,7 @@
 import Fastify, { type FastifyInstance } from 'fastify'
 import type { ServerOptions as HttpsServerOptions } from 'node:https'
 import type { HealthStatus } from 'shared'
+import type { Env } from './config/env.js'
 import { handleHttpError } from './httpErrorHandler.js'
 import { registerWebsocket } from './ws/plugin.js'
 import type { SessionAuthPort } from './auth/sessionAuthPort.js'
@@ -52,13 +53,16 @@ export function buildApp(deps?: {
   devLoginSeedCookie?: string
   liveWorldDeps?: LiveWorldWiringBundle
   bankWiringInputs?: BankWiringInputs
+  /** 로그 수준. 없으면 info다. */
+  logLevel?: Env['LOG_LEVEL']
 }): FastifyInstance {
   // logger를 활성화해 부팅/에러 경로 진단(index.ts의 listen 실패 처리)이 실제로 출력되게 한다.
   // https를 넘기면 Fastify가 https.Server를 만든다(TLS-ready pass-through). Fastify 타입 오버로드가
   // http 경로에 https 키를 거부하므로 분기가 필요하다. dev는 평문 loopback이라 미주입이 기본.
+  const logger = { level: deps?.logLevel ?? 'info' }
   const app: FastifyInstance = deps?.https
-    ? Fastify({ logger: true, https: deps.https })
-    : Fastify({ logger: true })
+    ? Fastify({ logger, https: deps.https })
+    : Fastify({ logger })
   const pingDb = deps?.pingDb
 
   // 루트에 한 번 걸면 캡슐 안의 라우트(`/game`)도 물려받는다.

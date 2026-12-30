@@ -3,15 +3,17 @@ import { composeCharacterFlags } from '../character/flags.js'
 import { applyVitals } from '../combat/applyVitals.js'
 import type { CombatRegistry } from '../combat/combatRegistry.js'
 import type { CombatRng } from '../combat/dice.js'
-import { resolveHealthPulse } from '../combat/healthPulse.js'
+import { resolveHealthPulse, type HealthPulseResult } from '../combat/healthPulse.js'
 import type { PlayerCombatState } from '../combat/playerState.js'
+import { hasFlag } from '../world/door.js'
+import { RHEALR } from '../world/roomFlags.js'
 import type { HealthPulseHandler } from '../world/healthPulseBinding.js'
 import type { EntryLogger } from '../world/entryLogger.js'
 import type { LiveCharacter, LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import type { DeathSeams } from './assembleDeathSeams.js'
 import { characterStatsEvent } from './characterStatsEvent.js'
-import { safeLogError, type SafeLogError } from './isolate.js'
+import { safeLogDebug, safeLogError, type SafeLogError } from './isolate.js'
 import { refreshCombatState } from './refreshCombatState.js'
 import { notifyPlayerDeath, type PlayerDeathNoticeDeps } from './playerDeathNotice.js'
 import type { SendToRoom } from './roomBroadcast.js'
@@ -185,6 +187,29 @@ function writeBackSurvivor(
   }
 }
 
+/** hp·mp가 바뀐 pulse만 앞뒤 값을 남긴다 — 회복실이 전투 피해를 가리는 상황을 로그로 알 수 있다. */
+function logPulse(
+  ctx: PulseContext,
+  room: RoomNode,
+  before: Character,
+  result: HealthPulseResult,
+): void {
+  const { character: after, intervalSec, died } = result
+  if (after.hpCurrent === before.hpCurrent && after.mpCurrent === before.mpCurrent) return
+  safeLogDebug(ctx.deps.logger)(
+    () => ({
+      characterId: before._id,
+      roomId: room.roomId,
+      healRoom: hasFlag(room.flags, RHEALR),
+      hp: [before.hpCurrent, after.hpCurrent],
+      mp: [before.mpCurrent, after.mpCurrent],
+      intervalSec,
+      died,
+    }),
+    '회복 pulse',
+  )
+}
+
 /** 도래한 플레이어 한 명의 pulse(2~6단계). */
 function pulsePlayer(ctx: PulseContext, id: string): void {
   const { deps, now } = ctx
@@ -222,6 +247,7 @@ function pulsePlayer(ctx: PulseContext, id: string): void {
   }
   state.hpCurrent = result.character.hpCurrent
   state.mpCurrent = result.character.mpCurrent
+  logPulse(ctx, room, input, result)
   if (result.attackCooldownSec !== null) state.nextAttackAt = now + result.attackCooldownSec
   ctx.schedules.set(id, { lastAt: now, interval: result.intervalSec })
 

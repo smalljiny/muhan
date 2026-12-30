@@ -14,7 +14,7 @@ import { sendDeathInventory, sendDeathRoomView } from './deathDropNotice.js'
 import { settleWarDefeat } from './familyWarDeath.js'
 import { killQuestEventsFor } from './killQuestEvents.js'
 import { sendRevivalNotice } from './revivalNotice.js'
-import { safeLogError, type SafeLogError } from './isolate.js'
+import { safeLogDebug, safeLogError, type SafeLogError } from './isolate.js'
 import { broadcastToObservers } from './observerBroadcast.js'
 import type { PresenceBroadcaster } from './presenceBroadcaster.js'
 import type { SendToRoom } from './roomBroadcast.js'
@@ -66,7 +66,7 @@ import { sendDeathNotice } from './worldNotice.js'
  */
 
 /** 통지기 logger seam — presence 방송기와 같은 `EntryLogger['error']`(라이브 월드 묶음 logger와 호환). */
-type CombatRoundNotifierLogger = Pick<EntryLogger, 'error'>
+type CombatRoundNotifierLogger = Pick<EntryLogger, 'error' | 'debug'>
 
 export interface CombatRoundNotifierDeps extends RoomViewSources {
   /** 라이브 캐릭터 단일 출처 — 되쓰기·스탯 변환·이동 알림마다 다시 읽는다. `list`가 없으면 사망 공지 생략(OQ4). */
@@ -239,6 +239,34 @@ function deathInventoryStep(ctx: RoundContext, characterId: string): void {
   sendDeathInventory(ctx.deps, characterId, live)
 }
 
+/**
+ * 라운드 1건의 진단 필드 — `creatureHp`·`targetHp`는 라운드가 끝난 시점 값이다. 표적이 죽은 라운드의
+ * `targetHp`는 부활한 뒤의 체력이므로 `playerDeaths`와 함께 읽는다.
+ */
+function roundLogFields(ctx: RoundContext, report: CombatRoundReport): Record<string, unknown> {
+  const { creature, incoming } = report
+  return {
+    roomId: report.room.roomId,
+    creatureInstanceId: creature.instanceId,
+    creatureName: creature.name,
+    creatureHp: creature.hpcur,
+    targetId: report.targetId,
+    incoming:
+      incoming.kind === 'melee'
+        ? { kind: 'melee', hit: incoming.outcome.hit, damage: incoming.outcome.damage }
+        : incoming,
+    targetHpBefore: report.statsBefore.get(report.targetId)?.hpCurrent,
+    targetHp: ctx.deps.combatRegistry.get(report.targetId)?.hpCurrent,
+    counters: report.counters.map(({ characterId, outcome }) => ({
+      characterId,
+      hit: outcome.hit,
+      damage: outcome.damage,
+    })),
+    monsterDied: report.monsterDied,
+    playerDeaths: report.playerDeaths,
+  }
+}
+
 /** §3.4 0~5단계를 순서대로 실행한다. 단계 안에서는 수신자 단위로 격리한다. */
 function notifyRound(ctx: RoundContext, report: CombatRoundReport): void {
   const { deps } = ctx
@@ -278,9 +306,12 @@ export function createCombatRoundNotifier(
   deps: CombatRoundNotifierDeps,
 ): (report: CombatRoundReport) => void {
   const logError = safeLogError(deps.logger)
+  const logDebug = safeLogDebug(deps.logger)
   return (report) => {
     try {
-      notifyRound({ deps, logError, missingLogged: new Set(), now: deps.now() }, report)
+      const ctx = { deps, logError, missingLogged: new Set<string>(), now: deps.now() }
+      logDebug(() => roundLogFields(ctx, report), '전투 라운드')
+      notifyRound(ctx, report)
     } catch (err) {
       // 최후 방어선 — 집합 계산·수집분 조회 등 수신자 단위 격리 밖에서 난 예외.
       logError(

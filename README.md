@@ -105,6 +105,7 @@ pnpm test         # turbo run test (Vitest, 80%+ 커버리지 게이트)
 
 ```bash
 # .env: MONGODB_URI (필수), MONGODB_DB_NAME (기본 muhan_db_dev), PORT (기본 3000)
+# LOG_LEVEL=debug면 공격·전투 라운드·회복의 진단 로그까지 남긴다 (기본 info)
 pnpm --filter server dev     # tsx watch (개발)
 pnpm --filter server build && pnpm --filter server start   # tsc → node dist/index.js
 ```
