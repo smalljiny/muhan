@@ -534,3 +534,44 @@ describe('사람 대상 — 통과와 피해자 생존(§3.5, D7)', () => {
     expect(h.markCharacterDirty.mock.calls.filter(([id]) => id === VICTIM)).toEqual([])
   })
 })
+
+// ── 디버그 로그 ─────────────────────────────────────────────────────────────
+
+describe('사람 대상 — 디버그 로그', () => {
+  it('공격 결과와 피해자의 남은 체력을 남긴다', () => {
+    const h = pvpSetup()
+
+    const attacked = run(h.handler, attackCommand('홍길동')).find(
+      (event) => event.type === 'combat:pvpAttacked',
+    )
+
+    expect(attacked).toBeDefined()
+    expect(h.logger.debug).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        characterId: ATTACKER,
+        targetId: VICTIM,
+        targetName: '홍길동',
+        targetHp: h.combatRegistry.get(VICTIM)?.hpCurrent,
+        hit: attacked?.hit,
+        damage: attacked?.damage,
+        died: false,
+      }),
+      '공격',
+    )
+  })
+
+  it('안전지대 거부는 사유를 남긴다', () => {
+    const h = pvpSetup({ roomFlags: roomFlags(RNOKIL) })
+
+    const [rejected] = run(h.handler, attackCommand('홍길동'))
+
+    expect(h.logger.debug).toHaveBeenCalledExactlyOnceWith(
+      {
+        characterId: ATTACKER,
+        code: 'rule_rejected',
+        reason: rejected?.type === 'error' ? rejected.message : undefined,
+      },
+      '공격 거부',
+    )
+  })
+})

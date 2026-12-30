@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { isolateCall, safeLogError, type IsolateLogger } from './isolate.js'
+import { isolateCall, safeLogDebug, safeLogError, type IsolateLogger } from './isolate.js'
 
 function makeLogger(impl?: () => void) {
   const error = vi.fn(impl)
@@ -20,6 +20,28 @@ describe('safeLogError', () => {
       throw new Error('logger down')
     })
     expect(() => safeLogError(logger)({}, 'msg')).not.toThrow()
+  })
+})
+
+describe('safeLogDebug', () => {
+  it('조립한 필드와 메시지로 logger.debug를 호출한다', () => {
+    const debug = vi.fn()
+    safeLogDebug({ debug })(() => ({ a: 1 }), 'msg')
+    expect(debug).toHaveBeenCalledExactlyOnceWith({ a: 1 }, 'msg')
+  })
+
+  it('debug가 없으면 필드를 조립하지 않는다', () => {
+    const fields = vi.fn(() => ({}))
+    safeLogDebug({})(fields, 'msg')
+    expect(fields).not.toHaveBeenCalled()
+  })
+
+  it('필드 조립이나 logger.debug가 던져도 밖으로 새지 않는다', () => {
+    const boom = (): never => {
+      throw new Error('boom')
+    }
+    expect(() => safeLogDebug({ debug: vi.fn() })(boom, 'msg')).not.toThrow()
+    expect(() => safeLogDebug({ debug: boom })(() => ({}), 'msg')).not.toThrow()
   })
 })
 

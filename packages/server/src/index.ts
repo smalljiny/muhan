@@ -257,6 +257,7 @@ async function boot(): Promise<void> {
     logger: {
       warn: (context, message) => app.log.warn(context, message),
       error: (context, message) => app.log.error(context, message),
+      debug: (context, message) => app.log.debug(context, message),
     },
   }
 
@@ -290,6 +291,7 @@ async function boot(): Promise<void> {
     ...sessionAuthDeps,
     liveWorldDeps,
     bankWiringInputs,
+    logLevel: config.LOG_LEVEL,
   })
   registerSessionRoutes(app, { ...sessionRoutes, sessionAuth: sessionAuthDeps.sessionAuth })
   const upgradeSockets = trackUpgradeSockets(app)

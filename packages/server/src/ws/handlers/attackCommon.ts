@@ -6,6 +6,7 @@ import { applyVitals } from '../../combat/applyVitals.js'
 import type { PlayerCombatState } from '../../combat/playerState.js'
 import type { initiateAttack } from '../../combat/initiateAttack.js'
 import { withLead } from '../invisibilityRelease.js'
+import { safeLogDebug } from '../isolate.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import type { AttackHandlerDeps } from './combatHandlerDeps.js'
 
@@ -98,5 +99,37 @@ export function attackerMissing(attack: RegisteredAttack): ServerEvent | readonl
   return withLead(
     attack.lead,
     makeErrorEvent('internal', '캐릭터 라이브 상태를 찾을 수 없습니다', attack.command.id),
+  )
+}
+
+/** 거부된 공격의 사유를 진단 로그로 남긴다. */
+export function logRejected(
+  deps: Pick<AttackHandlerDeps, 'logger'>,
+  characterId: string,
+  code: string,
+  reason: string,
+): void {
+  safeLogDebug(deps.logger)(() => ({ characterId, code, reason }), '공격 거부')
+}
+
+/** 게이트를 통과한 공격의 결과를 진단 로그로 남긴다. `target.hp`는 맞은 뒤 체력이다. */
+export function logAttackResult(
+  deps: Pick<AttackHandlerDeps, 'logger'>,
+  attack: RegisteredAttack,
+  target: { readonly id: string; readonly name: string; readonly hp: number },
+  outcome: AttackOutcome,
+): void {
+  safeLogDebug(deps.logger)(
+    () => ({
+      characterId: attack.actor.characterId,
+      roomId: attack.room.roomId,
+      targetId: target.id,
+      targetName: target.name,
+      targetHp: target.hp,
+      hit: outcome.hit,
+      damage: outcome.damage,
+      died: outcome.died,
+    }),
+    '공격',
   )
 }

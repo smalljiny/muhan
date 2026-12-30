@@ -28,6 +28,8 @@ export const EnvSchema = z.object({
     .refine((arr) => arr.length > 0, { message: '최소 하나의 origin이 필요하다' }),
   MONGODB_DB_NAME: z.string().min(1).default('muhan_db_dev'),
   PORT: z.coerce.number().int().min(0).max(65535).default(3000),
+  // 서버 로그 수준. debug면 공격·전투 라운드·회복의 진단 로그까지 남긴다.
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   // 서버 주도 하트비트 튜닝(Story 5). ping 간격마다 직전 라운드 pong 미수신을 세고, 연속 미수신이
   // MAX_MISSED에 도달하면 소켓을 terminate한다. 첫 인터벌은 미스를 세지 않고 ping만 보내므로(초기
   // awaitingPong=false) 종료까지 ≈ PING_INTERVAL × (MAX_MISSED + 1)이다(기본값 25s·3 → ≈ 100s).

@@ -25,6 +25,20 @@ export function safeLogError(logger: IsolateLogger): SafeLogError {
   }
 }
 
+/** 절대 던지지 않는 debug 로거 — `safeLogDebug`가 만든다. 필드는 함수로 받아 조립 실패까지 삼킨다. */
+type SafeLogDebug = (fields: () => Record<string, unknown>, msg: string) => void
+
+/** 절대 던지지 않는 debug 로거를 만든다. `debug`가 없는 로거면 필드도 조립하지 않는다. */
+export function safeLogDebug(logger: Pick<EntryLogger, 'debug'>): SafeLogDebug {
+  return (fields, msg) => {
+    try {
+      logger.debug?.(fields(), msg)
+    } catch {
+      // 의도적으로 무시 — 진단 로그 실패가 게임 진행을 막지 않는다.
+    }
+  }
+}
+
 /**
  * 외부 호출 하나를 격리한다 — 던지면 `{ err, ...fields }` 로그 1건을 남기고 삼켜 호출자의 다음 단계가
  * 계속 실행되게 한다. `logError`가 `safeLogError`로 만든 것이므로 이 함수는 어떤 경우에도 던지지 않는다.

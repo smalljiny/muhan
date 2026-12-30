@@ -13,6 +13,8 @@ import { makeErrorEvent } from '../serverEvent.js'
 import { withLead } from '../invisibilityRelease.js'
 import {
   attackerMissing,
+  logAttackResult,
+  logRejected,
   toWireAttack,
   TARGET_STATE_MISSING_MESSAGE,
   writeBackVitals,
@@ -85,6 +87,7 @@ export function executePlayerAttack(
   // (9') 피해자 전투상태 재조립 — 등록 상태는 (7')에서 확인했으므로 undefined는 불변식 위반이다.
   const victimState = refreshCombatState(deps, victim, now)
   if (victimState === undefined) {
+    logRejected(deps, attackerId, 'internal', TARGET_STATE_MISSING_MESSAGE)
     return withLead(lead, makeErrorEvent('internal', TARGET_STATE_MISSING_MESSAGE, command.id))
   }
 
@@ -92,8 +95,16 @@ export function executePlayerAttack(
   const { result, death: recorded } = strikeVictim(deps, attack, victim, victimState)
   if (!result.ok) {
     // 게이트 거부 — 문구는 게이트가 담당한다. 은신·투명 해제와 기본 쿨다운은 이미 일어났고 +3은 없다(D4).
+    logRejected(deps, attackerId, 'rule_rejected', result.reason)
     return withLead(lead, makeErrorEvent('rule_rejected', result.reason, command.id))
   }
+
+  logAttackResult(
+    deps,
+    attack,
+    { id: victimId, name: victim.character.name, hp: victimState.hpCurrent },
+    result.outcome,
+  )
 
   const judgement = pvpJudgement(result.outcome)
   const logError = safeLogError(deps.logger)
