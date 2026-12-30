@@ -79,36 +79,37 @@
   "당신은 무기를 떨어뜨렸습니다."를 보여 주고, 떠 있는 오류 문구는 지우지 않는다.
   ```
 
-### [ ] Story 3: 타격 판정이 무기 떨굼 함수를 부른다
+### [x] Story 3: 타격 판정이 무기 떨굼 함수를 부른다
 - **Type**: tdd
 - **Goal**: 떨굼 판정이 난 순간 주입받은 함수를 부르고, 떨어뜨린 무기 문서를 공격 결과에 싣는다(G2).
 - **Tasks**:
-  - [ ] T3.1 — Add failing tests for the drop seam and bare-hand follow-up strikes
+  - [x] T3.1 — Add failing tests for the drop seam and bare-hand follow-up strikes
     - 파일: `packages/server/src/combat/resolveAttack.test.ts`
     - 가짜 함수는 넘겨받은 상태의 `weapon`을 `null`로, `thaco`를 다른 값으로 바꾸고 무기 문서를 돌려준다.
     - 다중공격은 PUPDMG가 켜져 있고 직업이 INVINCIBLE보다 높은 공격자로 만든다. 횟수 굴림 `rng(0,3)`, `rng(1,4)`가 타격보다 먼저 온다.
     - 떨굼 타격의 굴림은 명중, 무기 피해, 치명타, 떨굼 순서다. 내구도 굴림은 없다. 이어지는 맨손 타격은 명중, 맨손 피해, 치명타만 굴린다.
-  - [ ] T3.2 — Add dropWeapon to ResolveContext and call it right after a fumble
+  - [x] T3.2 — Add dropWeapon to ResolveContext and call it right after a fumble
     - 파일: `packages/server/src/combat/resolveAttack.ts`
     - 형태: `readonly dropWeapon?: (state: PlayerCombatState) => ObjectInstance | undefined`
     - `performStrike`에서 `computeStrike` 바로 뒤, `strike.weaponDropped`이고 공격자가 플레이어일 때 `attacker.state`를 넘겨 부른다. 던지지 않는 함수라고 주석에 적는다.
     - `resolveCritFumble`은 상태를 바꾸지 않는 판정으로 둔다.
-  - [ ] T3.3 — Return the dropped weapon document in AttackOutcome
+  - [x] T3.3 — Return the dropped weapon document in AttackOutcome
     - `AttackOutcome`에 `readonly droppedWeapon: ObjectInstance | null`을 더한다. 떨구지 않았거나 함수가 없거나 `undefined`를 돌려주면 `null`이다.
     - `AttackDescriptor`에는 넣지 않는다. `performStrike`가 타격 기록과 무기 문서를 함께 돌려주고 `resolveAttack`이 모은다.
     - `DEAD_DEFENDER_NOOP`에도 `null`을 넣는다.
     - 결과를 손으로 만드는 `packages/server/src/` 테스트에 `droppedWeapon: null`을 더한다: `combat/combatTick.test.ts`, `combat/resolveAttack.test.ts`, `ws/combatRoundNotifier.testutil.ts`, `ws/combatRoundProjection.test.ts`, `ws/statusGrant.test.ts`.
-  - [ ] T3.4 — Make PlayerCombatState.weapon mutable and correct outdated comments
+  - [x] T3.4 — Make PlayerCombatState.weapon mutable and correct outdated comments
     - `packages/server/src/combat/playerState.ts`: `weapon` 필드의 `readonly`를 빼고 바뀔 수 있는 필드 주석에 더한다.
     - `resolveAttack.ts` 머리 주석과 `resolveCritFumble` 안의 "낙하·compute_thaco는 범위 밖" 설명을 고친다. 치명타 때 무기 파괴는 계속 이식하지 않는다고 남긴다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/combat`이 통과한다.
-  - [ ] 떨굼 타격에서 함수가 공격자의 전투 상태 객체 그대로(`toBe`) 한 번 불리는 테스트가 있다.
-  - [ ] 다중공격 첫 타격에서 떨어뜨리면 다음 타격이 맨손 피해 주사위와 바뀐 명중 수치를 쓰고 떨굼·내구도 굴림을 하지 않는 테스트가 있다.
-  - [ ] 함수가 없거나 `undefined`를 돌려주면 `droppedWeapon`이 `null`이고 공격이 끝까지 진행되는 테스트가 있다.
-  - [ ] 떨어뜨리지 않은 공격과 OCURSE 무기 공격에서 함수가 불리지 않는 테스트가 있다.
-  - [ ] 타격별 전송 형식이 그대로다. `src/combat/attackDescriptorWire.test.ts`와 `src/ws/handlers/attack.execution.test.ts`를 고치지 않고 `pnpm --filter server exec vitest run attackDescriptorWire attack.execution`이 통과한다.
-  - [ ] 전체 검사가 통과한다.
+  - [x] `pnpm --filter server exec vitest run src/combat`이 통과한다.
+  - [x] 떨굼 타격에서 함수가 공격자의 전투 상태 객체 그대로(`toBe`) 한 번 불리는 테스트가 있다.
+  - [x] 다중공격 첫 타격에서 떨어뜨리면 다음 타격이 맨손 피해 주사위와 바뀐 명중 수치를 쓰고 떨굼·내구도 굴림을 하지 않는 테스트가 있다.
+  - [x] 함수가 없거나 `undefined`를 돌려주면 `droppedWeapon`이 `null`이고 공격이 끝까지 진행되는 테스트가 있다.
+  - [x] 떨어뜨리지 않은 공격과 OCURSE 무기 공격에서 함수가 불리지 않는 테스트가 있다.
+  - [x] 타격별 전송 형식이 그대로다. `src/combat/attackDescriptorWire.test.ts`와 `src/ws/handlers/attack.execution.test.ts`를 고치지 않고 `pnpm --filter server exec vitest run attackDescriptorWire attack.execution`이 통과한다.
+  - [x] 전체 검사가 통과한다.
+- **Done**: f833e31ecb8c77aa2f05b547c000de02372dfc2f
 - **Commit**: `feat(server): 타격 판정이 무기 떨굼 함수를 부르고 결과에 무기를 싣는다`
   ```
   떨어뜨린 순간 불러 다중공격의 남은 타격부터 맨손 값을 쓰게 한다.

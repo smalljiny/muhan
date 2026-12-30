@@ -165,6 +165,7 @@ function strikeVictim(
       death = { dead, room: deathRoom, now: deathNow }
     },
     ledger: createDamageLedger(),
+    dropWeapon: deps.dropWeapon,
     checkWarResult: checkWar(
       attack.attacker.familyId,
       victim.character.family?.id ?? 0,

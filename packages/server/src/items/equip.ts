@@ -164,7 +164,7 @@ export type RemoveResolution =
   | { readonly kind: 'removed'; readonly object: ObjectInstance; readonly target: ObjectInstance }
 
 /** 착용품을 미착용 새 문서로 — 오라클 `F_CLR(OWEARS)`·`ready[i] = 0`을 `equipped`·`slot`으로 대신한다. */
-function unequip(doc: ObjectInstance): ObjectInstance {
+export function unequip(doc: ObjectInstance): ObjectInstance {
   return { ...doc, equipped: false, slot: null }
 }
 

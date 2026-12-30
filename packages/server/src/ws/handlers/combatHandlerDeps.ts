@@ -22,6 +22,7 @@ import type { ReleaseStealth } from '../stealthRelease.js'
 import type { PresenceBroadcaster } from '../presenceBroadcaster.js'
 import type { ReleaseInvisibility } from '../invisibilityRelease.js'
 import type { PvpAttackDeps } from '../pvpWiring.js'
+import type { DropWeapon } from '../weaponDrop.js'
 import type { GrowWeaponProficiency } from '../weaponGrowth.js'
 
 /**
@@ -98,6 +99,8 @@ export interface AttackHandlerDeps extends DeathSeams, RoomViewSources {
   readonly familyWar?: FamilyWar
   /** 몬스터를 무기로 맞힌 타격의 숙련 성장 확정(`ws/weaponGrowth.ts`). 오프너 문맥에 그대로 싣는다. */
   readonly growWeaponProficiency?: GrowWeaponProficiency
+  /** 공격자가 떨어뜨린 무기의 착용 해제(`ws/weaponDrop.ts`). 몬스터·사람 공격 문맥에 그대로 싣는다. */
+  readonly dropWeapon?: DropWeapon
 }
 
 /** 주문이 월드를 바꿀 때 쓰는 묶음(축지법·저주해소) — wiring이 가진 기존 인스턴스의 참조만 싣는다(#3). */
