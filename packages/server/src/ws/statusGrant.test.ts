@@ -42,6 +42,7 @@ function meleeHit(
     fumble: false,
     died: false,
     specialAttack: special === null ? null : { ...NO_SPECIAL, ...special },
+    droppedWeapon: null,
     messageInputs: { attacks: [] },
   }
   return { kind: 'melee', outcome }

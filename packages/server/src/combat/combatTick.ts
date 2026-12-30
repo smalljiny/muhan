@@ -287,6 +287,8 @@ export interface CombatTickDeps {
   readonly autoFlee?: AutoFleeSeam
   /** 반격 타격의 무기 숙련 성장 통지(옵셔널) — 틱 문맥에 그대로 싣는다. 던지지 않는 계약이다. */
   readonly growWeaponProficiency?: ResolveContext['growWeaponProficiency']
+  /** 반격자가 떨어뜨린 무기의 착용 해제(옵셔널) — 틱 문맥에 그대로 싣는다. 던지지 않는 계약이다. */
+  readonly dropWeapon?: ResolveContext['dropWeapon']
   /**
    * 경험치 흡수 seam(옵셔널) — 근접이 굴린 흡수량을 받아 차감하고 실제로 뺀 양을 돌려준다. 반격과 사망보다
    * 먼저 불리므로 같은 라운드의 사망 손실은 줄어든 경험치에서 센다. 던지지 않는 계약이다.
@@ -449,6 +451,7 @@ export function createCombatTick(deps: CombatTickDeps): OnCombatTick {
       firePlayerDeath,
       ledger: deps.ledgers.for(creature.instanceId),
       growWeaponProficiency: deps.growWeaponProficiency,
+      dropWeapon: deps.dropWeapon,
     }
 
     // MMAGIC 주문 분기 — 시전 성공('cast')이면 그 라운드 근접만 스킵한다(update.c:348).

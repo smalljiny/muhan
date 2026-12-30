@@ -3,7 +3,7 @@ import { occupantRefShape } from './occupantRef.js'
 import { wireAttackSchema } from './wireAttack.js'
 
 /**
- * 전투 라운드·관찰·선공·도망·잠력격발 이벤트. events.ts가 상한에 가까워 doorEvents.ts 선례대로 따로 둔다.
+ * 전투 라운드·관찰·선공·도망·무기 떨굼·잠력격발 이벤트. events.ts가 상한에 가까워 doorEvents.ts 선례대로 따로 둔다.
  */
 
 /**
@@ -158,6 +158,13 @@ export const combatFleeEventSchema = z.strictObject({
     z.strictObject({ kind: z.literal('bounced'), reason: z.string().min(1) }),
   ]),
   expLost: z.int().min(0),
+})
+
+// 무기 떨굼 통지 — 공격 실수로 든 무기를 떨어뜨렸을 때 **본인에게만** 1회 발생한다(오라클 "당신은 무기를
+// 떨어뜨렸습니다."). 원본 문구에 인자가 없어 필드가 없다. 착용이 풀린 무기는 앞서 오는 inventory:updated가
+// 알린다. 상태 이벤트라 correlationId를 싣지 않는다.
+export const combatWeaponDroppedEventSchema = z.strictObject({
+  type: z.literal('combat:weaponDropped'),
 })
 
 // 잠력격발 본인 결과 — combat:upDmg 명령이 성공 굴림까지 간 경우 **본인에게만** 1회 발생시킨다(핸들러

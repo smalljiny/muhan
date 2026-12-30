@@ -113,6 +113,7 @@
 // - fled `당신은 줄행랑을 칩니다.` / failed `당신은 겁에 질려 다리가 떨어지지 않습니다!` / bounced는 reason 그대로.
 // - expLost > 0이면 뒤에 공백 하나를 두고 `당신은 도망을 간 댓가로 <expLost> 만큼의 경험치를 잃었습니다.`를 잇는다
 //   (이벤트 하나에 로그 한 행 — item:gotGold 선례).
+// combat:weaponDropped(본인 무기 떨굼)는 오라클(command5.c) 문구 `당신은 무기를 떨어뜨렸습니다.`를 쓴다.
 // world:hid(본인 숨어 결과)는 오라클(command5.c hide()) 문구를 한 줄로 쓴다. 원문은 시도 문장 뒤 성공 문장을
 // 줄바꿈으로 잇지만 로그 한 행이라 공백 하나로 잇는다(item:gotGold 선례).
 // - 성공 `당신은 애써 숨어보려고 합니다. 당신은 성공적으로 숨었습니다.` / 실패 `당신은 애써 숨어보려고 합니다.`
@@ -393,6 +394,9 @@ function describeCombatEvent(
   }
   if (event.type === 'combat:flee') {
     return describeCombatFlee(event)
+  }
+  if (event.type === 'combat:weaponDropped') {
+    return '당신은 무기를 떨어뜨렸습니다.'
   }
   return describePvpEvent(event)
 }

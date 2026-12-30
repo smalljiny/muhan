@@ -44,6 +44,7 @@ export const COMBAT_EVENT_SAMPLES = {
     target: { characterId: 'c1', name: '개발전사' },
   },
   'combat:flee': { type: 'combat:flee', outcome: { kind: 'failed' }, expLost: 0 },
+  'combat:weaponDropped': { type: 'combat:weaponDropped' },
   'combat:upDmgResult': { type: 'combat:upDmgResult', succeeded: true },
   'combat:upDmgObserved': {
     type: 'combat:upDmgObserved',

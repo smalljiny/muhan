@@ -38,9 +38,12 @@ export const WEARFLAG_ONLY_FOR_SINGLE_WEAR = {
 
 // 소지품 갱신 델타 — **본인에게만**. 착용 상태(equipped·slot)가 바뀐 항목을 싣는다. 클라는 같은 id 항목을
 // 제자리 교체하고 모르는 id는 무시한다(inventory:added·inventory:removed의 짝).
+// `refresh`는 본인 명령 없이 바뀐 갱신의 표지다(world:room 선례) — 자동 반격에서 무기를 떨어뜨렸을 때만 `true`를
+// 싣는다. 클라이언트는 이 표지가 있으면 항목은 교체하되 직전 조작의 일시 오류는 지우지 않는다.
 export const inventoryUpdatedEventSchema = z.strictObject({
   type: z.literal('inventory:updated'),
   items: z.array(inventoryItemViewSchema).min(1),
+  refresh: z.literal(true).optional(),
 })
 
 // 착용·무장·쥐기 결과 — **본인에게만**. items는 입은·무장한·쥔 이름이다. wearflag는 단일 착용일 때만 그

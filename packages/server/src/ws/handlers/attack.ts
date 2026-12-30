@@ -25,6 +25,7 @@ import { broadcastToObservers } from '../observerBroadcast.js'
 import { withOpenerAwards } from '../withOpenerAwards.js'
 import { toRoomTargetSelector } from '../targetSelector.js'
 import { unveiledLead, withLead } from '../invisibilityRelease.js'
+import { weaponDropEvents } from '../weaponDropNotice.js'
 import { eucKrByteLength } from '../../world/eucKrByteLength.js'
 import type { AttackHandlerDeps } from './combatHandlerDeps.js'
 import { executePlayerAttack } from './attackPlayer.js'
@@ -210,6 +211,8 @@ function buildObservedEvent(
  *   - 성공 → `[combat:attacked, character:stats]`. 대상이 죽었으면 `world:room`을 마지막에 덧붙인다
  *     (D14 — 이벤트 추가가 아니라 발생 지점 추가. 안 보내면 클라 방 목록에 죽은 몬스터가 남는다).
  *     상태 이벤트라 correlationId를 싣지 않는다(progress:trained 선례).
+ *   - 무기를 떨어뜨렸으면 몬스터·사람 공격 모두 공격 결과와 `character:stats` 사이에 `inventory:updated`,
+ *     `combat:weaponDropped`를 싣는다.
  *   - 공격자가 처치 임무를 받았으면 `character:stats` 바로 뒤, `world:room` 앞에 임무 이벤트를 싣는다. 다른
  *     사람이 받았으면 그 사람의 기여자 통지가 싣는다(monster-kill-quests 스펙 §3.4). 공격자 재조회가 실패해
  *     `error{internal}`로 끝나면 스탯과 함께 임무 이벤트도 빠진다(지금 조립에서는 닿지 않는다).
@@ -412,6 +415,7 @@ function executeAttack(
       firePlayerDeath: deps.firePlayerDeath,
       ledger: deps.ledgers.for(creature.instanceId),
       growWeaponProficiency: deps.growWeaponProficiency,
+      dropWeapon: deps.dropWeapon,
     }),
   )
   if (!result.ok) {
@@ -473,6 +477,7 @@ function finishAttack(
     ...lead,
     // 판정 필드는 관찰자 통지와 같은 함수로 짓고, 공격자 본인 정보인 `fumble`만 덧붙인다.
     { type: 'combat:attacked', ...judgementFields(creature, outcome), fumble: outcome.fumble },
+    ...weaponDropEvents(outcome),
     // 되쓰기 후 문서에서 변환한다 — 공격 시작 스냅샷을 쓰면 사망 보상 경험치가 한 박자 늦는다.
     characterStatsEvent(character, now),
     // 처치 임무 결과는 스탯 바로 뒤, 방 뷰 앞이다(monster-kill-quests 스펙 §3.4).

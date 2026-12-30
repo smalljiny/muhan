@@ -17,13 +17,16 @@ import type { Combatant, PlayerCombatant, CreatureCombatant } from './combatant.
 
 /**
  * 명중 임계 — command5.c:231-236(플레이어) / update.c:373-383(몬스터).
- *   n = attacker.thaco − trunc(defender.armor/8)
+ *   n = thaco − trunc(defender.armor/8)
+ *   thaco는 플레이어면 전투 상태(`attacker.state`)에서 읽어 공격 도중 바뀐 값을 다음 타격에 반영하고,
+ *   몬스터면 어댑트 시점 값(`attacker.thaco`)을 쓴다.
  *   플레이어: PFEARS면 +2, PBLIND면 +5(명중 어려워짐).
  *   몬스터: max(1, n) 하한(PALADIN 성향 보정은 명중이 아니라 피해에 적용 — 여기 없음).
  * 명중 판정은 호출부가 `mrand(1, HIT_ROLL_MAX) >= n`으로 수행한다(임계만 반환).
  */
 export function hitThreshold(attacker: Combatant, defender: Combatant): number {
-  let n = attacker.thaco - Math.trunc(defender.armor / 8)
+  const thaco = attacker.kind === 'player' ? attacker.state.thaco : attacker.thaco
+  let n = thaco - Math.trunc(defender.armor / 8)
   if (attacker.kind === 'player') {
     if (F_ISSET(attacker.flags, PFEARS)) n += 2
     if (F_ISSET(attacker.flags, PBLIND)) n += 5

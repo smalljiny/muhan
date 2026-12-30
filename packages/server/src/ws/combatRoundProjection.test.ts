@@ -21,6 +21,7 @@ function makeOutcome(overrides: Partial<AttackOutcome> = {}): AttackOutcome {
     fumble: false,
     died: false,
     specialAttack: null,
+    droppedWeapon: null,
     messageInputs: { attacks: [] },
     ...overrides,
   }

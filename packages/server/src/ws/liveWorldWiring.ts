@@ -548,6 +548,7 @@ export function createLiveWorldWiring(
     awardCollector,
     resolveActorFlags,
     fleeDeps,
+    markObjectDirty: itemDeps.markObjectDirty,
     notifierDeps: {
       liveRegistry: bundle.liveRegistry,
       combatRegistry,

@@ -12,7 +12,7 @@ import { isCombatLogEvent } from './combatLogFilter'
 type EventType = ServerEvent['type']
 
 // 기대표 — Record<ServerEvent['type'], boolean>이라 shared 프로토콜에 이벤트 타입이 추가되면 분류하지 않은
-// 키가 컴파일 오류로 드러난다. 전투 탭 대상은 전투·주문 타입뿐이다(스펙 G5, combat:flee·잠력격발 3종·자기 강화 기술 3종,
+// 키가 컴파일 오류로 드러난다. 전투 탭 대상은 전투·주문 타입뿐이다(스펙 G5, combat:flee·combat:weaponDropped·잠력격발 3종·자기 강화 기술 3종,
 // #229 버프 통지 2종·투명 해제, pvp-gate-opening PvP 3종, pvp-spell-debuff-opening 주문 PvP 3종 포함).
 const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'combat:attacked': true,
@@ -21,6 +21,7 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'combat:aggro': true,
   'combat:drainObserved': true,
   'combat:flee': true,
+  'combat:weaponDropped': true,
   'combat:upDmgResult': true,
   'combat:upDmgObserved': true,
   'combat:upDmgExpired': true,

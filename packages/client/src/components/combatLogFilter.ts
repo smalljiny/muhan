@@ -1,6 +1,6 @@
 // 전투 줄 판별 — 수신 이벤트가 로그의 전투 탭 대상인지 가리는 순수 함수(스펙 G5).
 // - 대상은 전투·주문 타입(combat:attacked·combat:round·combat:observed·combat:aggro·combat:drainObserved·combat:flee·
-//   combat:upDmgResult·combat:upDmgObserved·combat:upDmgExpired·skill:selfBuffResult·
+//   combat:weaponDropped·combat:upDmgResult·combat:upDmgObserved·combat:upDmgExpired·skill:selfBuffResult·
 //   skill:selfBuffObserved·skill:selfBuffExpired·skill:meleeResult·skill:meleeReceived·
 //   skill:meleeObserved·combat:pvpAttacked·combat:pvpReceived·
 //   combat:pvpObserved·magic:cast·magic:received·magic:observed·magic:debuffObserved·magic:buffReceived·
@@ -30,6 +30,8 @@ const COMBAT_LOG_TYPES: Readonly<Record<Exclude<ServerEvent['type'], TalkEventTy
   'combat:drainObserved': true,
   // 본인 도망 결과.
   'combat:flee': true,
+  // 본인 무기 떨굼.
+  'combat:weaponDropped': true,
   // 본인 잠력격발 결과.
   'combat:upDmgResult': true,
   // 같은 방 다른 플레이어의 잠력격발 관찰.

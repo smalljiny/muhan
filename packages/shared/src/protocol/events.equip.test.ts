@@ -27,7 +27,13 @@ describe('serverEventSchema (착용 이벤트)', () => {
       )
     })
 
+    it('명령 없이 온 갱신의 refresh 표지를 그대로 싣고 통과한다', () => {
+      const refreshed = { ...valid, refresh: true }
+      expect(serverEventSchema.parse(refreshed)).toEqual(refreshed)
+    })
+
     it.each([
+      ['true가 아닌 refresh', { refresh: false }],
       ['빈 items', { items: [] }],
       ['항목 미지 필드', { items: [{ ...ITEM_VIEW, adjustment: 1 }] }],
       ['항목 id 빈 문자열', { items: [{ ...ITEM_VIEW, id: '' }] }],

@@ -12,7 +12,9 @@ import { assemblePlayerCombatState } from '../../combat/assemblePlayerCombatStat
 import { composeCharacterFlags } from '../../character/flags.js'
 import {
   NOW,
+  WEAPON_DROP_NOTICES,
   attackCommand,
+  dropsWeapon,
   receivedBy,
   run,
   setup,
@@ -532,6 +534,41 @@ describe('사람 대상 — 통과와 피해자 생존(§3.5, D7)', () => {
     expect(h.logger.error).toHaveBeenCalledTimes(1)
     expect(receivedBy(h.sendToCharacter, VICTIM).map((e) => e.type)).toEqual(['combat:pvpReceived'])
     expect(h.markCharacterDirty.mock.calls.filter(([id]) => id === VICTIM)).toEqual([])
+  })
+})
+
+// ── 무기 떨굼 ───────────────────────────────────────────────────────────────
+
+describe('사람 대상 — 무기 떨굼 알림', () => {
+  it('공격 결과와 스탯 사이에 소지품 변경과 떨굼 알림을 싣고 피해자·관찰자에게는 보내지 않는다', () => {
+    const h = pvpSetup(dropsWeapon())
+
+    const events = run(h.handler, attackCommand('홍길동'))
+
+    expect(events.map((e) => e.type)).toEqual([
+      'combat:pvpAttacked',
+      'inventory:updated',
+      'combat:weaponDropped',
+      'character:stats',
+    ])
+    expect(events.slice(1, 3)).toEqual(WEAPON_DROP_NOTICES)
+    expect(receivedBy(h.sendToCharacter, ATTACKER)).toEqual([])
+    expect(receivedBy(h.sendToCharacter, VICTIM).map((e) => e.type)).toEqual([
+      'combat:pvpReceived',
+      'character:stats',
+    ])
+    expect(receivedBy(h.sendToCharacter, OBSERVER).map((e) => e.type)).toEqual([
+      'combat:pvpObserved',
+    ])
+  })
+
+  it('떨굼 함수가 undefined를 돌려주면 공격 결과와 스탯만 싣는다', () => {
+    const h = pvpSetup({ ...dropsWeapon(), dropWeapon: () => undefined })
+
+    const events = run(h.handler, attackCommand('홍길동'))
+
+    expect(events.map((e) => e.type)).toEqual(['combat:pvpAttacked', 'character:stats'])
+    expect(events[0]).toMatchObject({ hit: true, fumble: true, damage: 0 })
   })
 })
 

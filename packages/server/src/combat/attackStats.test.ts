@@ -131,6 +131,40 @@ describe('hitThreshold', () => {
     const defender = toCombatant(makeCreature({ armor: -9 }))
     expect(hitThreshold(attacker, defender)).toBe(16)
   })
+
+  it('플레이어는 toCombatant 뒤에 바뀐 state.thaco를 쓴다', () => {
+    const state = makePlayer({ thaco: 15 })
+    const attacker = toCombatant(state)
+    const defender = toCombatant(makeCreature({ armor: 8 }))
+    expect(hitThreshold(attacker, defender)).toBe(14)
+
+    state.thaco = 18
+
+    // 18 − trunc(8/8) = 17
+    expect(hitThreshold(attacker, defender)).toBe(17)
+  })
+
+  it('바뀐 state.thaco에도 PFEARS·PBLIND 보정을 더한다', () => {
+    const state = makePlayer({ thaco: 15, flags: flagsWith(PFEARS, PBLIND) })
+    const attacker = toCombatant(state)
+    const defender = toCombatant(makeCreature({ armor: 8 }))
+
+    state.thaco = 18
+
+    // 18 − 1 + 2 + 5 = 24
+    expect(hitThreshold(attacker, defender)).toBe(24)
+  })
+
+  it('몬스터는 toCombatant 시점의 thaco를 쓴다', () => {
+    const instance = makeCreature({ thaco: 18 })
+    const attacker = toCombatant(instance)
+    const defender = toCombatant(makePlayer({ armor: 8 }))
+
+    instance.thaco = 10
+
+    // 18 − trunc(8/8) = 17
+    expect(hitThreshold(attacker, defender)).toBe(17)
+  })
 })
 
 describe('playerBaseDamage', () => {
