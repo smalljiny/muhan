@@ -17,6 +17,7 @@ import { MAP_COMMAND_TEXT } from './mapCommand.js'
 /** 대상을 받는 동사와, 그 글이 풀려야 하는 명령. */
 const COMMAND_TYPES = {
   공격: 'combat:attack',
+  대화: 'talk:ask',
   주워: 'item:get',
   버려: 'item:drop',
   벗어: 'item:remove',
@@ -65,6 +66,8 @@ export function callsTarget(
   if (result.command.type === 'info:query' && result.command.action !== 'look') return false
   // item:shop은 품목, 팔아 같은 다른 동사도 쓴다.
   if (result.command.type === 'item:shop' && result.command.action !== 'buy') return false
+  // 이름의 뒷말이 물어볼 말로 읽히면 기본 대화가 아니다.
+  if (result.command.type === 'talk:ask' && result.command.keyword !== undefined) return false
   const fields: Readonly<Record<string, unknown>> = result.command
   const [name, number] =
     verb === '가' ? [fields.exit, fields.exitOrdinal] : [fields.target, fields.ordinal]

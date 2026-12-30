@@ -212,6 +212,7 @@ export function GameScreen({
         {...roomProps}
         selfCharacterId={selfCharacterId}
         onAttack={actions.attack}
+        onTalk={actions.talk}
         onGetItem={actions.getItem}
         mapButton={mapButton(roomPanelShown)}
       />

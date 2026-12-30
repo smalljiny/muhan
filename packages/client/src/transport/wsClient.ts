@@ -1,7 +1,7 @@
 // WebSocket 전송 레이어 — 순수 TS(프레임워크 비의존). React UI는 subscribe/getSnapshot을
 // useSyncExternalStore로 소비한다. 송신 전 clientCommandSchema 검증, 수신 후 serverEventSchema parse,
 // hello→ready 버전 협상, 세션 상태(phase·characterList·lastError·본인 characterId)와
-// 방 상태(room) 노출, selectCharacter/createCharacter/deleteCharacter/move 사용자 조작 기반 명령, attack/getItem/dropItem/removeItem/drinkItem/readItem/useItem/cast/train/flee/hide/upDmg
+// 방 상태(room) 노출, selectCharacter/createCharacter/deleteCharacter/move 사용자 조작 기반 명령, attack/talk/getItem/dropItem/removeItem/drinkItem/readItem/useItem/cast/train/flee/hide/upDmg
 // 게임 명령, debug:echo 송신을 제공한다. 송신은 소켓이 OPEN일 때만 하고, 실패는 false + errors 기록으로 알린다.
 // 방 상태는 world:room 스냅샷으로 교체되고, 그 사이 world:presence 델타가 점유자를 고친다.
 // 스탯 상태(stats)는 character:stats 스냅샷으로만 통째로 교체되고, 재연결 중에도 직전 값을 유지한다.
@@ -474,6 +474,11 @@ export class WsClient {
   /** 공격 명령 송신 — 방 몬스터를 instanceId로 지목한다. send 반환값 계약을 따른다. */
   attack(instanceId: string): boolean {
     return this.send({ type: 'combat:attack', instanceId })
+  }
+
+  /** 기본 대화 명령 송신 — 방 몬스터를 instanceId로 지목한다. send 반환값 계약을 따른다. */
+  talk(instanceId: string): boolean {
+    return this.send({ type: 'talk:ask', instanceId })
   }
 
   /** 줍기 명령 송신 — 방 사물을 instanceId로 지목한다. send 반환값 계약을 따른다. */

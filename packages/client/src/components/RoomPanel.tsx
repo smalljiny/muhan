@@ -1,8 +1,8 @@
-// 현재 방을 렌더하는 순수 컴포넌트 — 출구 버튼·몬스터(공격)·사람·사물(주워). WsClient를
+// 현재 방을 렌더하는 순수 컴포넌트 — 출구 버튼·몬스터(공격)·이야기 상대(대화)·사람·사물(주워). WsClient를
 // 참조하지 않고 prop 주입만으로 동작한다. 방 이름은 머리글과 인접 지도가, 이름과 설명은 로그의 방 띠가 보인다.
 //
 // 행 조작 버튼은 이름이 아니라 instanceId로 지목한다 — 같은 이름 몬스터가 여럿이어도 누른 행이 곧 대상이다.
-// 라벨은 오라클 동사(`공격`·`주워`)를 그대로 쓴다. 사람 행에는 버튼을 두지 않는다(PvP 버튼은 Non-goal).
+// 라벨은 오라클 동사(`공격`·`대화`·`주워`)를 그대로 쓴다. 사람 행에는 버튼을 두지 않는다(PvP 버튼은 Non-goal).
 // e2e가 행·방을 집을 수 있도록 행 li에 data-instance-id, section에 data-room-id를 노출한다.
 //
 // 표시 안전: 서버발 문자열(name·exits[]·exitPlaces[]·occupants[].name·items[].name·creatures[].name)은 전부 React 텍스트
@@ -29,11 +29,13 @@ export interface RoomPanelProps {
   onMove: (direction: string) => void
   /** 몬스터 행 `공격` — 그 행의 instanceId를 가공 없이 넘긴다. */
   onAttack: (instanceId: string) => void
+  /** 이야기 상대 행 `대화` — 그 행의 instanceId를 가공 없이 넘긴다. */
+  onTalk: (instanceId: string) => void
   /** 사물 행 `주워` — 그 행의 instanceId를 가공 없이 넘긴다. */
   onGetItem: (instanceId: string) => void
   /** `지도` 버튼에 거는 값. */
   mapButton: Omit<MapButtonProps, 'disabled'>
-  /** 미연결 시 조작 차단 — 참이면 출구·공격·주워·지도 버튼을 모두 비활성화한다. */
+  /** 미연결 시 조작 차단 — 참이면 출구·공격·대화·주워·지도 버튼을 모두 비활성화한다. */
   disabled?: boolean
 }
 
@@ -77,6 +79,27 @@ function Creatures({ creatures, onAttack, disabled }: CreaturesProps) {
             <span className={`${panel.name} ${panel.monster}`}>{name}</span>{' '}
             <span className={panel.note}>Lv.{level}</span>{' '}
             <RowAction label="공격" disabled={disabled} onClick={() => onAttack(instanceId)} />
+          </li>
+        ))}
+      </ul>
+    </RoomSection>
+  )
+}
+
+type TalkPartnersProps = Pick<RoomPanelProps, 'onTalk' | 'disabled'> & {
+  partners: RoomState['creatures']
+}
+
+/** 해칠 수 없는 몬스터. 싸울 상대가 아니라 레벨을 적지 않고 몬스터 색도 쓰지 않는다. */
+function TalkPartners({ partners, onTalk, disabled }: TalkPartnersProps) {
+  if (partners.length === 0) return null
+  return (
+    <RoomSection title="이야기 상대">
+      <ul role="list" aria-label="이야기 상대" className={panel.list}>
+        {partners.map(({ instanceId, name }) => (
+          <li key={instanceId} className={panel.row} data-instance-id={instanceId}>
+            <span className={panel.name}>{name}</span>{' '}
+            <RowAction label="대화" disabled={disabled} onClick={() => onTalk(instanceId)} />
           </li>
         ))}
       </ul>
@@ -162,6 +185,7 @@ export function RoomPanel({
   selfCharacterId,
   onMove,
   onAttack,
+  onTalk,
   onGetItem,
   mapButton,
   disabled,
@@ -171,6 +195,8 @@ export function RoomPanel({
   const visible = room.obscured === undefined
   // 필터 결과의 길이로 분기한다 — 원본 occupants 길이로 판정하면 본인만 있던 방에서 빈 목록이 남는다.
   const others = room.occupants.filter((occupant) => occupant.characterId !== selfCharacterId)
+  const monsters = room.creatures.filter(({ unkillable }) => !unkillable)
+  const talkPartners = room.creatures.filter(({ unkillable }) => unkillable)
 
   return (
     <section aria-label="방" className={styles.room} data-room-id={room.roomId}>
@@ -180,7 +206,8 @@ export function RoomPanel({
       </div>
       {visible && (
         <>
-          <Creatures creatures={room.creatures} onAttack={onAttack} disabled={disabled} />
+          <Creatures creatures={monsters} onAttack={onAttack} disabled={disabled} />
+          <TalkPartners partners={talkPartners} onTalk={onTalk} disabled={disabled} />
           <People people={others} />
           <Items items={room.items} onGetItem={onGetItem} disabled={disabled} />
         </>

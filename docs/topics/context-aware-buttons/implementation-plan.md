@@ -121,31 +121,32 @@
   수련장이면 1~8, 아니면 null이다. 어둡거나 눈이 멀어 가려진 방도 null이다.
   ```
 
-### [ ] Story 4: 대화할 대상을 instanceId로 지목한다
+### [x] Story 4: 대화할 대상을 instanceId로 지목한다
 - **Type**: tdd
 - **Goal**: `talk:ask`가 `instanceId`를 받아, 이름이 같은 대상이 여럿이어도 지목한 대상과 대화한다.
 - **Tasks**:
-  - [ ] T4.1 — Move room target predicates to a module both command files import
+  - [x] T4.1 — Move room target predicates to a module both command files import
     - `packages/shared/src/protocol/commands.ts` 안의 `RoomTargetFields`, `hasExactlyOneRoomTarget`, `hasOrdinalOnlyWithTarget`을 `payloads.ts`로 옮긴다. `commands.ts`가 `talkCommands.ts`를 가져오므로 그대로 두고 쓰면 순환이 된다. 복사하지 않는다.
-  - [ ] T4.2 — Accept instanceId in the talk ask command
+  - [x] T4.2 — Accept instanceId in the talk ask command
     - `packages/shared/src/protocol/talkCommands.ts`에서 `target`을 선택으로 바꾸고 `instanceId`(`commandIdSchema`)를 더한다. `commands.ts`의 `combat:attack`과 같은 두 규칙을 건다. `keyword`는 둘 다와 쓸 수 있다.
     - `talkCommands.test.ts`: 둘 다 있음, 둘 다 없음, `instanceId`와 `ordinal`은 거부하고, `instanceId`만, `instanceId`와 `keyword`, 기존의 이름 지목은 받는다.
-  - [ ] T4.3 — Resolve talk target by instanceId in the server handler
+  - [x] T4.3 — Resolve talk target by instanceId in the server handler
     - `packages/server/src/ws/handlers/talk.ts`에서 대상 찾기를 작은 함수로 뺀다. `toRoomTargetSelector`(`ws/targetSelector.ts`)로 가르고 `instanceId`는 `resolveRoomCreatureById`(`world/roomTargetResolvers.ts`)로 찾는다. 모양은 `handlers/attack.ts`를 따른다.
     - 찾지 못하면 이름으로 찾지 못한 때와 같은 `rule_rejected`와 `TALK_TEXT.notHere`이고 은신을 풀지 않는다. 찾은 뒤의 순서는 고치지 않는다.
-  - [ ] T4.4 — Test instanceId talk against same-named creatures
+  - [x] T4.4 — Test instanceId talk against same-named creatures
     - `talk.test.ts`: 이름이 같고 대답이 다른 두 몬스터 가운데 둘째를 `instanceId`로 지목하면 둘째가 답한다. 없는 id, 다른 방의 몬스터, 보이지 않는 몬스터는 같은 문구로 거부한다. 거부하면 은신이 남고, 성공하면 은신 해제와 관찰자 통지가 이름 지목과 같다.
     - `talk.testutil.ts`의 `ask()`에는 `instanceId`로 묻는 길을 더한다.
-  - [ ] T4.5 — Verify existing name-based talk tests still pass unchanged
+  - [x] T4.5 — Verify existing name-based talk tests still pass unchanged
     - 이름 지목의 기대값은 고치지 않는다.
-  - [ ] T4.6 — Document talk by instanceId
+  - [x] T4.6 — Document talk by instanceId
     - `docs/specs/monster-talk.md`의 서버 흐름과 와이어, `docs/specs/protocol-commands.md`의 `talk:*`, `docs/specs/protocol-history.md`와 `version.ts`의 93 항목.
 - **Completion Criteria**:
-  - [ ] shared 테스트가 "`target`과 `instanceId` 가운데 정확히 하나"와 "`ordinal`은 `target`과만"을 확인한다
-  - [ ] 서버 테스트가 이름이 같은 둘 가운데 지목한 대상이 답하는 것, 찾지 못한 때의 문구와 은신 유지를 확인한다
-  - [ ] 이름 지목을 보는 기존 대화 테스트가 기대값을 고치지 않고 통과한다
-  - [ ] `grep -rn 'function hasExactlyOneRoomTarget' packages/shared/src --include='*.ts'`가 한 줄만 출력한다
-  - [ ] 전체 검사 통과
+  - [x] shared 테스트가 "`target`과 `instanceId` 가운데 정확히 하나"와 "`ordinal`은 `target`과만"을 확인한다
+  - [x] 서버 테스트가 이름이 같은 둘 가운데 지목한 대상이 답하는 것, 찾지 못한 때의 문구와 은신 유지를 확인한다
+  - [x] 이름 지목을 보는 기존 대화 테스트가 기대값을 고치지 않고 통과한다
+  - [x] `grep -rn 'function hasExactlyOneRoomTarget' packages/shared/src --include='*.ts'`가 한 줄만 출력한다
+  - [x] 전체 검사 통과
+- **Done**: 1daf225cd3f5c4eb203b2223bd1c4e118d8b71d7
 - **Commit**: `feat(server): 대화할 대상을 instanceId로 지목할 수 있게 한다`
   ```
   talk:ask가 combat:attack처럼 target과 instanceId 가운데 하나를 받는다.
