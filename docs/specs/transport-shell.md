@@ -97,7 +97,9 @@
 - `e2e/attack.spec.ts` — 몬스터 공격 왕복 검증. 1번 방에서 출구 버튼(`밑`·`나가는길`·`북`·`동`·`동`·`동`)으로 64번 방까지 걸어가 `생쥐` 행의 `공격`을 누르고, 클릭 뒤 로그에 처음 생긴 `combat:attacked` 행의 `data-target-instance-id`가 그 행의 `data-instance-id`와 같은지 단언한다. 클릭 전에는 그런 행이 0건이어야 한다. 진입 직후 `스탯` 영역에 `체력`이 보이는지와, `소지품` 영역에 시드 캐릭터의 빈 상태 문구(`걸치고 있는 것이 없습니다.`·`없음.`)가 보이는지도 단언한다.
 - `e2e/commandLog.spec.ts` — 친 명령의 줄이 결과 줄보다 앞에 오는지, 소지품 버튼이 명령 줄을 남기는지, 방향키와 Esc가 이전 명령을 다루는지 본다.
 - `e2e/layout.spec.ts` — 넓은 화면과 좁은 화면의 배치 검증. 가로 넘침, 명령 입력란의 위치, 외부 요청 0건, 패널을 열고 닫을 때의 초점을 본다.
-- `e2e/suggestions.spec.ts` — 방의 대상 이름을 눌러 `봐`까지 이어 가면 명령 줄과 결과 줄이 보이는지, 390px 폭에서 버튼 줄이 한 줄인지 본다. 1번 방에서 `밑`으로 가면 있는 1001번 방의 `계석치무`를 쓴다.
+- `e2e/suggestions.spec.ts` — 방의 대상 이름을 눌러 `봐`까지 이어 가면 명령 줄과 결과 줄이 보이는지, 390px 폭에서 버튼 줄이 넘쳐도 한 줄인지 본다. 1번 방에서 `밑`으로 가면 있는 1001번 방의 `계석치무`를 쓴다. 1번 방은 대상이 없어 빈 입력줄의 줄이 넘치지 않으므로, 줄의 높이도 1001번 방에서 잰다.
+- `e2e/talkPartner.spec.ts` — 실제 서버의 1001번 방에서 `계석치무`가 `이야기 상대`에 있고 그 행에 `공격`이 없으며 `몬스터`에는 없는지, `대화`를 누르면 명령 줄 `계석치무 대화`와 `talk:replied` 줄이 로그에 나오는지 본다.
+- `e2e/classButtons.spec.ts` — 접속한 채로 직업과 방의 `trainingClass`가 바뀔 때 `수련`과 `잠력격발`이 나타나고 사라지는지, `숨어`는 늘 있는지 본다. 가짜 서버를 쓴다.
 - `e2e/logTables.spec.ts` — 띄어쓰기 없는 긴 글이 있어도 표가 가로로 넘치지 않는지, 좁은 화면에서 버튼이 44px 이상인지, 품목의 줄과 `사`로 사는 프레임이 나가는지, 받은 편지의 `답장 쓰기`로 글쓰기 칸이 열리는지 본다. 게임 소켓을 가짜 서버(`fakeGameServer.ts`)에 이어 compose 스택과 dev 로그인이 필요 없다.
 - `e2e/composeBox.spec.ts` — 화면 크기마다 글쓰기 칸의 버튼이 화면 안에 남는지, 휴대폰 키보드가 올라온 크기에서 세 줄짜리 오류가 떠도 글 칸이 보이고 배너를 끝까지 읽고 닫을 수 있는지(재접속한 뒤 포함), 실제 Enter와 `.`으로 한 번만 보내는지, 막은 곳에 초점이 가지 않는지, 좁은 화면의 열린 패널이 닫히는지, 입력란의 힌트가 연속 공백을 보존하고 긴 글을 넘치지 않게 줄 바꾸는지 본다. `logTables.spec.ts`처럼 가짜 서버를 쓴다.
 - `e2e/chatLine.spec.ts` — 390px 폭에서 넓은 공백으로 줄이 바뀐 말 줄(말, 이야기, 외침의 되울림, 그룹말, 패거리말, 사랑말)과 내 명령 줄의 둘째 줄이 첫 줄보다 `2em` 안쪽에서 시작하는지, 여러 줄 문장은 모든 줄이 같은 자리에서 시작하는지, 공백 없는 긴 대화가 가로로 넘치지 않는지 본다. 가짜 서버를 쓴다.
@@ -119,7 +121,7 @@
 - `e2e/fakeGameServer.ts` — compose 스택 없이 도는 스펙들이 함께 쓰는 가짜 게임 서버. `serveGame(page, events, keep)`이 `page.routeWebSocket`으로 게임 소켓에 붙어 `system:hello`와 받은 이벤트를 차례로 보낸다. 클라이언트가 보낸 프레임 가운데 `keep`이 고른 것을 모으고, 이벤트를 더 보내는 `send`를 돌려준다. `GET /auth/session`에는 로그인한 것으로 답한다.
 - `e2e/sessionGate.spec.ts` — 로그인 화면, 로그아웃, 다시 로그인했을 때 앞 사람의 로그가 없는지와 좁은 화면의 배치를 개발용 로그인으로 본다. 가짜 서버를 쓴다.
 - `e2e/googleLogin.spec.ts` — 구글 로그인 화면과 SDK를 불러오지 못한 때를 본다. 실제 구글에는 접속하지 않는다.
-- `e2e/stackReset.ts` — `attack.spec.ts`, `suggestions.spec.ts`, `exploration.spec.ts`, `family.spec.ts`, `itemUse.spec.ts`가 `beforeAll`에서 부르는 출발 상태 초기화. compose 스택을 재생성하고 서버가 응답할 때까지 기다린다(§G4).
+- `e2e/stackReset.ts` — `attack.spec.ts`, `suggestions.spec.ts`, `talkPartner.spec.ts`, `exploration.spec.ts`, `family.spec.ts`, `itemUse.spec.ts`가 `beforeAll`에서 부르는 출발 상태 초기화. compose 스택을 재생성하고 서버가 응답할 때까지 기다린다(§G4).
 
 ### 서버 dev 연결 (`packages/server/src/auth`, `config/env.ts`, `app.ts`, `index.ts`)
 
@@ -695,7 +697,7 @@ dev 로그인으로 부팅한 서버는 `buildApp`·listen 전에 시드 캐릭�
 
 Playwright e2e(`e2e/transport.spec.ts`)는 호스트에서 실행하며 compose(server+mongo)를 SUT로 삼는다 — `playwright.config.ts`의 `webServer`는 호스트 Vite(5173)만 실행하고, compose 스택은 caller가 `docker compose up -d --build`로 미리 띄운다. compose는 서버 listen을 기다리지 않으므로 README 절차의 2단계가 `/health`를 폴링해(전체 기한 60초, 요청마다 `--max-time 2`) `status`가 `ok`가 된 뒤에만 `pnpm --filter client e2e`를 실행한다. 시드가 listen 전에 끝나므로 `/health`가 `ok`라는 것은 시드도 끝났다는 뜻이다. 대기는 서브셸 안에서 돌아, 시간 초과(실제 최대 약 63초) 시 사용자의 셸을 닫지 않고 종료 코드 1로 끝나며 e2e는 실행되지 않는다. 각 테스트는 `beforeEach`에서 `/dev/login`으로 쿠키를 먼저 심은 뒤 앱을 로드하고(순서가 바뀌면 쿠키 없는 upgrade가 401이 난다), 캐릭터 목록이 도착하면 시드 캐릭터의 '선택' 버튼을 눌러(autoSelect 스텁 제거 후 진입은 사용자 조작 기반 — [`session-entry.md`](session-entry.md)) `연결 상태`의 `data-status`가 `ready`에 도달함(G1+G2)과 로그(`기록`)에 `"<에코 텍스트>": 이런 명령어는 없네요.`가 나타남(G3), 명령 입력란에 `사과 버려`를 넣으면 `item:drop{target:'사과'}`가 나가 아이템 없는 시드 캐릭터에 대한 서버 거부 문구 "당신은 그런것을 갖고 있지 않습니다."가 오류 배너(`role="alert"`)에 보임(G4, #264)을 web-first assertion(자동 재시도, 고정 sleep 없음)으로 단언한다.
 
-공격 왕복 e2e(`e2e/attack.spec.ts`)와 추천 버튼 e2e(`e2e/suggestions.spec.ts`)는 위 절차와 달리 스택을 스스로 초기화한다. 호스트에 docker CLI가 있어야 하며, `test.beforeAll`이 `stackReset.ts`의 `resetStack()`을 불러 `docker compose -f <저장소 루트>/docker-compose.yml up -d --force-recreate --renew-anon-volumes --wait mongo server`를 `execFileSync`에 인자 배열로 실행한다(셸을 거치지 않는다). `--force-recreate`가 서버의 메모리 월드(방 몬스터·바닥 아이템)를 부팅 상태로 되돌리고, `--renew-anon-volumes`가 mongo 익명 볼륨을 새로 만들어 시드 캐릭터의 저장 위치를 지운다. 그래서 최초·반복·재시도 모두 시작 방 1번의 같은 출발 상태에서 돌고, **dev 스택의 DB가 이때 초기화된다**. server 서비스에는 healthcheck가 없어 컨테이너 시작까지만 보장되므로, 이어서 `http://localhost:3000/dev/login`이 200을 줄 때까지 폴링한다(요청별 2초, 전체 60초, 간격 500ms). `up`에 `--build`가 없으므로 소스를 바꿨다면 먼저 `docker compose up -d --build`로 이미지를 새로 만들어야 하고, 다른 체크아웃의 스택이 3000·27017 포트를 쥐고 있으면 `up`이 실패한다. 경로 통과 가능성(닫힌 문·0~23시 시간 게이트)과 `생쥐`에 `MUNKIL`·`MGUARD`·`MAGGRE`가 없다는 점은 서버 단위 테스트 `packages/server/src/world/e2eAttackRoute.test.ts`가 같은 월드 데이터로 고정한다.
+`resetStack()`을 쓰는 스펙(위 `e2e/stackReset.ts` 줄의 목록)은 위 절차와 달리 스택을 스스로 초기화한다. 호스트에 docker CLI가 있어야 하며, `test.beforeAll`이 `stackReset.ts`의 `resetStack()`을 불러 `docker compose -f <저장소 루트>/docker-compose.yml up -d --force-recreate --renew-anon-volumes --wait mongo server`를 `execFileSync`에 인자 배열로 실행한다(셸을 거치지 않는다). `--force-recreate`가 서버의 메모리 월드(방 몬스터·바닥 아이템)를 부팅 상태로 되돌리고, `--renew-anon-volumes`가 mongo 익명 볼륨을 새로 만들어 시드 캐릭터의 저장 위치를 지운다. 그래서 최초·반복·재시도 모두 각 스펙에서 처음 도는 테스트는 시작 방 1번의 같은 출발 상태에서 돌고, **dev 스택의 DB가 이때 초기화된다**. server 서비스에는 healthcheck가 없어 컨테이너 시작까지만 보장되므로, 이어서 `http://localhost:3000/dev/login`이 200을 줄 때까지 폴링한다(요청별 2초, 전체 60초, 간격 500ms). `up`에 `--build`가 없으므로 소스를 바꿨다면 먼저 `docker compose up -d --build`로 이미지를 새로 만들어야 하고, 다른 체크아웃의 스택이 3000·27017 포트를 쥐고 있으면 `up`이 실패한다. 경로 통과 가능성(닫힌 문·0~23시 시간 게이트)과 `생쥐`에 `MUNKIL`·`MGUARD`·`MAGGRE`가 없다는 점은 서버 단위 테스트 `packages/server/src/world/e2eAttackRoute.test.ts`가 같은 월드 데이터로 고정한다.
 
 compose는 선택적 `test` profile로 `docker compose --profile test run --rm test`가 `shared`·`client`·`server`(mongodb-memory-server 통합 테스트 제외) 유닛 스위트를 클린 컨테이너에서 실행하는 도커 재현 경로를 제공한다. 기본 `up`에는 포함되지 않으며, 커버리지 게이트는 호스트/CI가 담당한다.
 
@@ -721,10 +723,10 @@ e2e는 turbo 태스크로 두지 않는다. 결과가 Docker 스택이라는 외
 | 테스트 본문 최종 실패(재시도 후에도 단언·조작 실패) | red | 실패한 각 시도의 trace(`test-results/**/trace.zip`, 재시도는 `-retry1` 디렉토리), `stack-up.log`, `compose.log` |
 | 준비 스텝 실패 — Checkout·pnpm/Node 설정·install·브라우저 설치(스텝 1~4) | red | `compose.log`만 올라간다. Checkout 실패면 compose 파일이 없어 컨테이너 목록 조회 실패 사유(ps 종료 코드)가, 그 뒤 스텝 실패면 컨테이너 없음 사유가 수집 명령 종료 코드와 함께 기록된다. 원인은 job 로그에 남는다 |
 | 컨테이너 생성 전 실패 — 이미지 빌드·`up` 실패 | red | `stack-up.log`(실패 원인 메시지 포함). `compose.log`에는 컨테이너 로그가 없다는 사유와 수집 명령 종료 코드 |
-| trace 미생성 실패 — `/health` 대기 실패, Vite 부팅 실패, `attack.spec.ts`·`suggestions.spec.ts` `beforeAll`의 스택 재생성 실패 | red | `stack-up.log`, `compose.log`(서버·mongo 로그). Vite·Playwright 오류 출력은 job 로그에 남는다. `test-results/`가 비어도 업로드는 실패하지 않는다 |
+| trace 미생성 실패 — `/health` 대기 실패, Vite 부팅 실패, `resetStack()`을 쓰는 스펙 `beforeAll`의 스택 재생성 실패 | red | `stack-up.log`, `compose.log`(서버·mongo 로그). Vite·Playwright 오류 출력은 job 로그에 남는다. `test-results/`가 비어도 업로드는 실패하지 않는다 |
 | 실행 중 시간 초과 — Playwright `globalTimeout` 또는 스텝 7 상한 | red | `stack-up.log`, `compose.log`는 보장한다. 중단 시점까지 생성된 `test-results/`는 포함하되 trace 생성은 보장하지 않는다 |
 
-job이 취소되거나 job 상한(70분)으로 끊기면 `failure()` 조건인 스텝 8·9의 실행은 보장되지 않는다(스텝 10은 `always()`라 실행될 수 있으나 역시 보장하지 않는다). 시간 초과는 스텝별 `timeout-minutes`로 먼저 끊어 실패 후 스텝이 돌게 한다. `attack.spec.ts`가 재시도하면 스택을 다시 만들므로 `compose.log`에는 마지막으로 만든 컨테이너의 로그만 남는다(첫 실패 시점 로그 보존은 후속 과제).
+job이 취소되거나 job 상한(70분)으로 끊기면 `failure()` 조건인 스텝 8·9의 실행은 보장되지 않는다(스텝 10은 `always()`라 실행될 수 있으나 역시 보장하지 않는다). 시간 초과는 스텝별 `timeout-minutes`로 먼저 끊어 실패 후 스텝이 돌게 한다. `resetStack()`을 쓰는 스펙은 시작하거나 재시도할 때 스택을 다시 만들므로 `compose.log`에는 마지막으로 만든 컨테이너의 로그만 남는다(첫 실패 시점 로그 보존은 후속 과제).
 
 스텝 상한과 실측(2026-12-08, PR #243의 정상 런 [47992967287](https://github.com/smalljiny/muhan/actions/runs/47992967287)·[47997567070](https://github.com/smalljiny/muhan/actions/runs/47997567070), 8·9는 실패 관찰 런의 최대값)은 다음과 같다. 모든 스텝이 상한의 50% 이하라 상한을 조정하지 않았다. job 상한 70분은 스텝 상한 합 56분에 여유 14분을 더한 값이다.
 

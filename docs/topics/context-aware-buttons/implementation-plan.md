@@ -295,34 +295,35 @@
   두 버튼만 나타나거나 사라지면 줄의 스크롤을 그대로 둔다.
   ```
 
-### [ ] Story 9: 수련과 잠력격발을 쓸 수 있을 때만 보인다
+### [x] Story 9: 수련과 잠력격발을 쓸 수 있을 때만 보인다
 - **Type**: tdd
 - **Goal**: `수련`은 수련할 수 있는 직업과 방에서만, `잠력격발`은 무적 이상에서만 보이고, 접속 중에 직업이 바뀌면 바로 따라 바뀐다.
 - **Tasks**:
-  - [ ] T9.1 — Show the buttons by class and training room
+  - [x] T9.1 — Show the buttons by class and training room
     - `packages/client/src/components/GameScreen.tsx`가 `stats?.class ?? null`을 `InputArea`에 넘긴다.
     - `InputArea.tsx`는 `shared/progression`의 `canTrainHere`, `canUseUpDmg`와 `room?.trainingClass ?? null`로 정한다. 직업을 모르면 둘 다 보이지 않는다.
-  - [ ] T9.2 — Test button visibility and live class changes
+  - [x] T9.2 — Test button visibility and live class changes
     - 새 파일 `App.classButtons.test.tsx`에 둔다.
     - 맞는 수련장, 다른 직업의 수련장, 수련장이 아닌 방, 무적과 초인, 스탯이 오기 전.
     - 경험치나 돈이 모자라도 `수련`이 보인다.
     - 새 `character:stats`만 와도 두 버튼이 바뀐다.
-  - [ ] T9.3 — Give existing app tests a class and training room
+  - [x] T9.3 — Give existing app tests a class and training room
     - 두 버튼을 누르거나 버튼의 차례를 보는 테스트의 픽스처에 직업과 `trainingClass`를 준다. 후보는 T8.6의 파일과 `App.layout.test.tsx`다.
     - `SuggestionBar.test.tsx`의 `잠력격발은 직업을 몰라도 쓸 수 있다`는 뜻이 없어져 지운다.
-  - [ ] T9.4 — Verify typed commands are sent without the buttons
+  - [x] T9.4 — Verify typed commands are sent without the buttons
     - 버튼이 없는 상태에서 `계석치무 공격`, `수련`, `잠력격발`을 치면 각각 `combat:attack`, `progress:train`, `combat:upDmg`가 나간다.
-  - [ ] T9.5 — Document button conditions
+  - [x] T9.5 — Document button conditions
     - `DESIGN.md` 「추천 버튼」의 표와 설명.
     - `docs/specs/transport-shell.md`의 고정 버튼 설명과 Decisions.
     - `docs/specs/up-damage.md`에서 버튼을 클래스와 무관하게 노출한다는 설명.
     - `SuggestionBar.tsx` 머리 주석 가운데 자격을 서버가 가린다는 설명.
 - **Completion Criteria**:
-  - [ ] `App.classButtons.test.tsx`가 직업과 방의 조건, 스탯이 오기 전의 숨김, 경험치와 돈이 모자란 때의 표시를 확인한다
-  - [ ] 같은 파일이 방을 다시 보내지 않고 `character:stats`만 바꿔도 두 버튼이 바뀌는 것을 확인한다
-  - [ ] 테스트가 버튼이 없을 때 직접 친 세 명령이 전과 같은 형태로 나가는 것을 확인한다
-  - [ ] `grep -n '클래스와 무관하게' docs/specs/up-damage.md`가 출력 없이 종료 코드 1로 끝난다
-  - [ ] 전체 검사 통과
+  - [x] `App.classButtons.test.tsx`가 직업과 방의 조건, 스탯이 오기 전의 숨김, 경험치와 돈이 모자란 때의 표시를 확인한다
+  - [x] 같은 파일이 방을 다시 보내지 않고 `character:stats`만 바꿔도 두 버튼이 바뀌는 것을 확인한다
+  - [x] 테스트가 버튼이 없을 때 직접 친 세 명령이 전과 같은 형태로 나가는 것을 확인한다
+  - [x] `grep -n '클래스와 무관하게' docs/specs/up-damage.md`가 출력 없이 종료 코드 1로 끝난다
+  - [x] 전체 검사 통과
+- **Done**: bcf67d51b6ba5fcc389be651a199f2a00c2c78bb
 - **Commit**: `feat(client): 수련과 잠력격발을 쓸 수 있을 때만 보인다`
   ```
   수련은 직업에 맞는 수련장에서, 잠력격발은 무적 이상에서 보인다.
