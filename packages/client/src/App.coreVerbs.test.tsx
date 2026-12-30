@@ -8,6 +8,7 @@ import { App } from './App'
 import { driveToEntered, emit, makeFakeSocket } from './test/appHarness.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import { makeSpell, spellsEvent } from './test/spellFixtures.testutil'
+import { invincibleStats, statsEvent } from './test/statsFixtures.testutil'
 import type { SocketLike } from './transport/wsClient'
 
 // App 명령 입력란의 핵심 동사 배선(command-line-core-verbs D10·D14) — 입력란 줄이 버튼 경로와 같은 와이어
@@ -125,7 +126,7 @@ describe('App 명령 입력란 공격·주문', () => {
 })
 
 describe('App 명령 입력란 인자 없는 동사', () => {
-  // 버튼 활성 조건은 App.test.tsx의 버튼 케이스와 같다 — 입장(driveToEntered) 뒤 world:room을 받은 상태.
+  // 버튼 활성 조건은 App.test.tsx의 버튼 케이스와 같다 — 입장(driveToEntered) 뒤 무적이 수련장에 있는 상태.
   it.each<[string, string]>([
     ['소지품', 'inventory:list'],
     ['수련', 'progress:train'],
@@ -134,7 +135,8 @@ describe('App 명령 입력란 인자 없는 동사', () => {
     ['잠력격발', 'combat:upDmg'],
   ])('`%s` 입력란 송신 프레임은 버튼 줄 클릭 프레임과 같다', async (verb, type) => {
     const { user, send, socket } = renderWithAliases([])
-    emit(socket, roomEvent(makeRoom()))
+    emit(socket, statsEvent(invincibleStats()))
+    emit(socket, roomEvent(makeRoom({ trainingClass: 1 })))
     send.mockClear()
 
     await user.type(screen.getByLabelText('명령'), `${verb}{Enter}`)

@@ -4,7 +4,7 @@
 // 방 상태(room) 노출, selectCharacter/createCharacter/deleteCharacter/move 사용자 조작 기반 명령, attack/talk/getItem/dropItem/removeItem/drinkItem/readItem/useItem/cast/train/flee/hide/upDmg
 // 게임 명령, debug:echo 송신을 제공한다. 송신은 소켓이 OPEN일 때만 하고, 실패는 false + errors 기록으로 알린다.
 // 방 상태는 world:room 스냅샷으로 교체되고, 그 사이 world:presence 델타가 점유자를 고친다.
-// 스탯 상태(stats)는 character:stats 스냅샷으로만 통째로 교체되고, 재연결 중에도 직전 값을 유지한다.
+// 스탯 상태(stats)는 character:stats 스냅샷으로만 통째로 교체되고, 재연결 중에도 직전 값을 유지하다가 새로 들어오거나 다른 캐릭터로 재개하면 비운다(statsState.ts).
 // 본인 인벤 상태(inventory)는 inventory:snapshot으로 통째로 교체되고, inventory:added가 index 위치에 끼우며
 // progress:studied가 소비 항목을, inventory:removed가 나열한 항목을 빼고, inventory:updated가 같은 id 항목을
 // 제자리 교체한다(inventoryState.ts). 재연결 중에도 직전 값을 유지한다.
@@ -30,7 +30,6 @@ import {
   type ClientCommand,
   type NameRejectReason,
   type ServerEvent,
-  type ServerEventPayload,
 } from 'shared/protocol'
 import { aliasesFromTable } from './aliasState.js'
 import { appendBounded, commandsFrom } from './appendBounded.js'
@@ -62,6 +61,7 @@ import { applyPresence } from './presence.js'
 import type { RoomState } from './roomState.js'
 import { isSessionReply } from './sessionReply.js'
 import type { SocketFactory, SocketLike } from './socketLike.js'
+import { nextStats, type StatsState } from './statsState.js'
 
 /** 스냅샷 events와 commands가 저마다 유지하는 최근 건수 상한. */
 export const EVENT_LOG_LIMIT = 200
@@ -147,13 +147,7 @@ export interface SessionState {
   characterId: string | null
 }
 
-/**
- * 스탯 서브상태 — character:stats 페이로드(`ServerEventPayload`)를 그대로 쓰는 계약 파생 타입이다.
- * 와이어 계약이 바뀌면 패널 쪽 사용처가 함께 타입 에러로 드러난다.
- */
-export type StatsState = ServerEventPayload<'character:stats'>
-
-export type { SocketFactory, SocketLike }
+export type { SocketFactory, SocketLike, StatsState }
 
 /**
  * 시전 대상 — self는 대상 필드 없는 프레임(서버가 주문별 대상 생략 규칙을 적용), creature는 방 몬스터 instanceId,
@@ -209,8 +203,8 @@ export interface WsClientSnapshot {
   /**
    * 마지막으로 통지받은 본인 스탯. 진입 전에는 null이고, character:stats 수신마다 통째로 교체된다.
    * 다른 이벤트(progress:trained·item:gotGold 등)로는 고치지 않는다(출처는 character:stats 하나).
-   * 재연결 구간에는 직전 값을 유지하고 새 진입 스냅샷의 character:stats가 교체한다(room 선례).
-   * 그래서 다른 캐릭터로 재진입하면 진입 뷰의 character:stats가 도착할 때까지 이전 값이 잠깐 남는다.
+   * 재연결 구간에는 직전 값을 유지하고, session:entered·resumed에서 비우는 규칙은 options와 같다. 진입 뷰의
+   * character:stats는 world:room보다 늦게 오므로, 비우지 않으면 앞 캐릭터의 직업으로 새 방의 버튼을 정한다.
    */
   stats: StatsState | null
   /**
@@ -218,7 +212,7 @@ export interface WsClientSnapshot {
    * 그대로 통째로 교체된다. inventory:added는 index 위치에 끼운 새 배열로(길이보다 크면 끝에 붙인다),
    * progress:studied는 consumedObjectId 항목을 뺀 새 배열로, inventory:updated는 같은 id 항목을 제자리 교체한
    * 새 배열로 고친다. null인 동안 델타는 무시한다 —
-   * 진입 스냅샷이 곧 기준을 세운다. 재연결 구간에는 직전 값을 유지하고 새 진입 스냅샷이 교체한다(stats 선례).
+   * 진입 스냅샷이 곧 기준을 세운다. 재연결 구간에는 직전 값을 유지하고 새 진입 스냅샷이 교체한다(room 선례).
    */
   inventory: InventoryState | null
   /**
@@ -625,12 +619,6 @@ export class WsClient {
         this.setRoom(applyPresence(room, event))
         break
       }
-      case 'character:stats': {
-        // 스냅샷이지 델타가 아니다 — 판별자만 떼고 스탯 전체를 통째로 교체한다.
-        const { type: _type, ...stats } = event
-        this.setStats(stats)
-        break
-      }
       case 'inventory:snapshot':
       case 'inventory:added':
       case 'progress:studied':
@@ -712,12 +700,6 @@ export class WsClient {
     this.notify()
   }
 
-  /** 스탯 서브상태를 불변 재할당한다. 페이로드는 매번 새 객체라 동등성 조기 반환은 두지 않는다(setRoom 선례). */
-  private setStats(stats: StatsState): void {
-    this.snapshot = { ...this.snapshot, stats }
-    this.notify()
-  }
-
   /** 인벤 서브상태를 불변 재할당한다. 바뀌었는지는 호출부가 참조로 가린다. */
   private setInventory(inventory: InventoryState | null): void {
     this.snapshot = { ...this.snapshot, inventory }
@@ -743,9 +725,10 @@ export class WsClient {
     return { seq, event }
   }
 
-  /** 이벤트를 로그에 적는다. 설정과 배운 주문은 로그와 어긋난 채 그려지지 않게 같은 스냅샷에서 바꾼다. */
+  /** 이벤트를 로그에 적는다. 스탯, 설정, 배운 주문은 로그와 어긋난 채 그려지지 않게 같은 스냅샷에서 바꾼다. */
   private recordEvent(event: ServerEvent): void {
-    const { events, olderChat, commands, options, knownSpells, session, room } = this.snapshot
+    const { events, olderChat, commands, session, room } = this.snapshot
+    const { stats, options, knownSpells } = this.snapshot
     const { characterId } = session
     const mapState = nextMapState(this.snapshot.mapState, event, {
       characterId,
@@ -765,6 +748,7 @@ export class WsClient {
       olderChat: nextOlderChat(olderChat, dropped),
       commands:
         dropped === undefined ? commands : commandsFrom(commands, nextEvents[0]?.seq ?? logged.seq),
+      stats: nextStats(stats, event, characterId),
       options: nextOptions(options, event, characterId),
       knownSpells: nextKnownSpells(knownSpells, event, characterId),
       mapState,

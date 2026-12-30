@@ -17,7 +17,7 @@ import {
   makeItemView,
 } from './test/inventoryFixtures.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
-import { makeStats, statsEvent } from './test/statsFixtures.testutil'
+import { invincibleStats, makeStats, statsEvent } from './test/statsFixtures.testutil'
 
 // App의 진입 분기 패널 배치 테스트 — App.test.tsx가 800줄 상한을 넘어 새 파일에 둔다.
 // 소켓 구동 헬퍼와 스탯·방 픽스처는 testutil을 공유한다.
@@ -233,7 +233,8 @@ describe('App 인벤 패널 배치', () => {
   it('방을 받으면 소지품 → 수련 → 방 순서로 놓는다', () => {
     const socket = renderEntered()
 
-    emit(socket, roomEvent(makeRoom()))
+    emit(socket, statsEvent(invincibleStats()))
+    emit(socket, roomEvent(makeRoom({ trainingClass: 1 })))
 
     const ordered = [
       inventoryRegion(),

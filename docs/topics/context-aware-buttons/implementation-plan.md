@@ -252,23 +252,23 @@
   더한다. 수련 규칙이 서버 판정과 같은지는 테스트로 고정한다.
   ```
 
-### [ ] Story 8: 막 옮겨 온 수련과 잠력격발의 누름을 막는다
+### [x] Story 8: 막 옮겨 온 수련과 잠력격발의 누름을 막는다
 - **Type**: tdd
 - **Goal**: `수련`과 `잠력격발`을 숨길 수 있게 하고, 둘 가운데 하나가 누르던 자리로 옮겨 온 뒤 700ms 안의 누름은 보내지 않는다.
 - **Tasks**:
-  - [ ] T8.1 — Let the suggestion bar hide train and up-damage buttons
+  - [x] T8.1 — Let the suggestion bar hide train and up-damage buttons
     - `packages/client/src/components/SuggestionBar.tsx`에 두 버튼을 보일지 정하는 필수 속성(예: `canTrain`, `canUpDmg`)을 더한다. `숨어`는 `idle`이면 늘 있다.
     - 이 Story에서 `InputArea.tsx`는 둘 다 `true`를 넘긴다. 실제 조건은 Story 9에서 잇는다. 막는 규칙 없이 버튼이 나타나고 사라지는 커밋을 만들지 않으려는 순서다.
-  - [ ] T8.2 — Track arrivals of the fixed buttons
+  - [x] T8.2 — Track arrivals of the fixed buttons
     - `useArrivals`를 추천의 배열이 아니라 줄에 그린 것의 키 목록을 받게 바꾼다. 고정 버튼 앞의 폭을 바꾸는 것(`주문` 버튼, 추천, 안내)과 `숨어`, `수련`, `잠력격발`을 그린 차례대로 넣는다.
     - 글이 바뀐 때와 처음 그린 때는 막 온 것으로 보지 않는 지금의 규칙을 그대로 쓴다. 주문 버튼은 `idle`이 아닐 때만 있으므로 동작이 바뀌지 않아야 한다.
     - 시각은 `event.timeStamp`를 쓰고, 막힌 누름은 그때부터 700ms를 다시 잰다. `lastSent` 예외는 주문에만 쓴다.
     - `수련`과 `잠력격발`에만 건다. `숨어`와 `도망`에는 걸지 않는다. 막힌 누름은 알리지 않는다.
-  - [ ] T8.3 — Keep scroll when only the fixed buttons change
+  - [x] T8.3 — Keep scroll when only the fixed buttons change
     - 스크롤을 되돌리는 `content`에는 두 버튼을 넣지 않는다. `useOverflowFade`에 넘기는 값에는 넣는다.
     - 지금은 effect가 돌 때 스크롤이 0보다 크면 줄이 되돌아간 것으로 본다. 이제 `content`가 바뀐 때만 그렇게 본다. 고치지 않으면 밀어 둔 줄에서 `잠력격발`이 뒤에 나타날 때 그 자리에 있던 `수련`까지 막힌다.
     - 줄 끝까지 밀어 둔 채 버튼이 사라지면 브라우저가 스크롤을 줄여 남은 버튼이 옮겨진다. 그린 뒤의 `scrollLeft`가 마지막으로 알린 값보다 작으면 옮겨진 것으로 본다.
-  - [ ] T8.4 — Test arrivals and scroll with fake time
+  - [x] T8.4 — Test arrivals and scroll with fake time
     - 새 파일 `SuggestionBar.fixedArrival.test.tsx`에 둔다. 가짜 시각은 `SuggestionBar.arrival.test.tsx`의 방식을 따른다.
     - `수련`이 사라지고 `잠력격발`이 그 자리로 온 직후, 699ms, 700ms의 누름.
     - 막힌 누름 뒤 다시 700ms.
@@ -276,18 +276,19 @@
     - 앞의 이름이나 안내가 바뀐 때, 스크롤이 줄어든 때.
     - `숨어`는 막지 않는다.
     - 둘만 바뀌면 `scrollLeft`가 그대로이고 흐림은 다시 판정한다.
-  - [ ] T8.5 — Preserve cast button arrival behavior
+  - [x] T8.5 — Preserve cast button arrival behavior
     - `SuggestionBar.arrival.test.tsx`의 기대값을 고치지 않는다.
-  - [ ] T8.6 — Fix app tests that press fixed buttons right after a room event
+  - [x] T8.6 — Fix app tests that press fixed buttons right after a room event
     - 방 정보를 보낸 직후 `수련`이나 `잠력격발`을 누르는 테스트는 700ms를 지난 뒤 누르게 고친다. 후보는 `App.coreVerbs`, `App.panels`, `App.suggestions`, `App.unknownCommand`, `App.test.tsx`다. 규칙에 예외를 두어 맞추지 않는다.
-  - [ ] T8.7 — Document the arrival rule for fixed buttons
+  - [x] T8.7 — Document the arrival rule for fixed buttons
     - `docs/specs/transport-shell.md`의 막 온 대상과 스크롤의 규칙, `SuggestionBar` 설명. `DESIGN.md` 「추천 버튼」의 스크롤 규칙.
 - **Completion Criteria**:
-  - [ ] 새 테스트가 옮겨 온 뒤 699ms의 누름은 보내지 않고 700ms의 누름은 보내는 것, 막힌 누름이 시간을 다시 재는 것을 확인한다
-  - [ ] 새 테스트가 같은 자리에 남은 `수련`을 스크롤과 상관없이 이어 누를 수 있는 것을 확인한다
-  - [ ] 새 테스트가 `숨어`를 막지 않는 것, 두 버튼만 바뀌면 스크롤이 그대로이고 흐림을 다시 판정하는 것을 확인한다
-  - [ ] `SuggestionBar.arrival.test.tsx`가 기대값을 고치지 않고 통과한다
-  - [ ] 전체 검사 통과
+  - [x] 새 테스트가 옮겨 온 뒤 699ms의 누름은 보내지 않고 700ms의 누름은 보내는 것, 막힌 누름이 시간을 다시 재는 것을 확인한다
+  - [x] 새 테스트가 같은 자리에 남은 `수련`을 스크롤과 상관없이 이어 누를 수 있는 것을 확인한다
+  - [x] 새 테스트가 `숨어`를 막지 않는 것, 두 버튼만 바뀌면 스크롤이 그대로이고 흐림을 다시 판정하는 것을 확인한다
+  - [x] `SuggestionBar.arrival.test.tsx`가 기대값을 고치지 않고 통과한다
+  - [x] 전체 검사 통과
+- **Done**: 0db08f0429e8807f07ff19b546b01429afd844d7
 - **Commit**: `feat(client): 막 옮겨 온 수련과 잠력격발의 누름을 700ms 동안 막는다`
   ```
   앞의 버튼이 바뀌어 누르던 자리로 온 버튼이 명령을 보내지 않게 한다.

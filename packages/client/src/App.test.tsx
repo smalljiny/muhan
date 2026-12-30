@@ -13,6 +13,7 @@ import {
   makeFakeSocket,
 } from './test/appHarness.testutil'
 import { makeEmptyRoom, makeRoom, roomEvent } from './test/roomFixtures.testutil'
+import { invincibleStats, statsEvent } from './test/statsFixtures.testutil'
 import type { SocketLike } from './transport/wsClient'
 
 // send.mock.calls에서 주어진 type의 프레임을 찾아 반환한다. 못 찾으면 즉시 실패시킨다.
@@ -409,7 +410,8 @@ describe('App', () => {
       const socket: SocketLike = { ...makeFakeSocket(), send }
       render(<App socketFactory={() => socket} />)
       driveToEntered(socket)
-      emit(socket, roomEvent(makeRoom()))
+      emit(socket, statsEvent(invincibleStats()))
+      emit(socket, roomEvent(makeRoom({ trainingClass: 1 })))
       settle()
       return { user, send, socket }
     }
@@ -445,7 +447,7 @@ describe('App', () => {
 
     it('방이 바뀌어 막 옮겨 온 수련은 700ms 뒤에야 보낸다', async () => {
       const { user, send, socket } = renderInRoom()
-      emit(socket, roomEvent(makeEmptyRoom()))
+      emit(socket, roomEvent(makeEmptyRoom({ trainingClass: 1 })))
       send.mockClear()
 
       await user.click(screen.getByRole('button', { name: '수련' }))

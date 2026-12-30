@@ -170,6 +170,7 @@ export function GameScreen({
           selfCharacterId={selfCharacterId}
           knownSpells={knownSpells}
           mana={stats?.mpCurrent ?? null}
+          characterClass={stats?.class ?? null}
           actions={actions}
           commandLine={commandLine}
           channelFilter={channelFilter}

@@ -7,6 +7,7 @@ import { App } from './App'
 import { driveToEntered, emit, makeFakeSocket } from './test/appHarness.testutil'
 import { inventorySnapshotEvent, makeItemView } from './test/inventoryFixtures.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
+import { invincibleStats, statsEvent } from './test/statsFixtures.testutil'
 import { stubViewport } from './test/viewport.testutil'
 import type { SocketLike } from './transport/wsClient'
 
@@ -26,6 +27,7 @@ const ROOM = makeRoom({
     { characterId: 'c2', name: '타이' },
   ],
   items: [],
+  trainingClass: 1,
 })
 
 beforeEach(() => {
@@ -44,6 +46,7 @@ function renderInRoom(entries: AliasEntry[] = []) {
   driveToEntered(socket)
   emit(socket, { type: 'alias:table', reason: 'sync', entries })
   emit(socket, inventorySnapshotEvent('entry', [makeItemView({ id: 'o1', name: '단검' })]))
+  emit(socket, statsEvent(invincibleStats()))
   emit(socket, roomEvent(ROOM))
   send.mockClear()
   const frames = () => send.mock.calls.map(([data]) => JSON.parse(data) as unknown)

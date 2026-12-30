@@ -188,13 +188,6 @@ describe('SuggestionBar의 버튼', () => {
 
     expect(screen.queryByRole('button', { name: '연마' })).not.toBeInTheDocument()
   })
-
-  // 자격과 대기의 거부는 서버가 error{rule_rejected}로 알린다.
-  it('잠력격발은 직업을 몰라도 쓸 수 있다', () => {
-    renderBar()
-
-    expect(button('잠력격발')).toBeEnabled()
-  })
 })
 
 describe('SuggestionBar의 주문 버튼', () => {

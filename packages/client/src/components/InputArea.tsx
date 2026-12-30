@@ -8,6 +8,7 @@
 // 추가 입력에는 채널 표시, 글자 크기, 이야기 소리가 있다.
 // 결과는 로그에, 거부는 오류 배너에 보인다. 방이 없어도 명령은 보낼 수 있어 그대로 그린다.
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { canTrainHere, canUseUpDmg } from 'shared/progression'
 import type { AliasEntry } from 'shared/protocol'
 
 import { typedLine, type InputLine } from '../commandLine/commandHistory'
@@ -73,6 +74,8 @@ export interface InputAreaProps {
   knownSpells: KnownSpells | null
   /** 지금 도력. 서랍에서 모자란 주문을 막는다. 모르면 null이다. */
   mana: number | null
+  /** 지금 직업의 번호. 방과 함께 `수련`과 `잠력격발`을 보일지 정한다. 모르면 null이고 둘 다 보이지 않는다. */
+  characterClass: number | null
   actions: GameActions
   commandLine: CommandLineProps
   channelFilter: ChannelFilterState
@@ -302,6 +305,7 @@ export function InputArea({
   selfCharacterId,
   knownSpells,
   mana,
+  characterClass,
   actions,
   channelFilter,
   textSize,
@@ -348,7 +352,7 @@ export function InputArea({
     actions.cast(spell, target)
     return true
   }
-  // `도망`처럼 늘 있는 버튼은 명령 대기열을 거치지 않아 여기서 물린다.
+  // `도망`과 줄 끝의 버튼은 명령 대기열을 거치지 않아 여기서 물린다.
   const dismissing = (send: () => void) => () => {
     dismiss()
     send()
@@ -365,8 +369,10 @@ export function InputArea({
           suggestions={suggestions}
           text={text}
           idle={!composing && text.trim() === ''}
-          canTrain
-          canUpDmg
+          canTrain={
+            characterClass !== null && canTrainHere(characterClass, room?.trainingClass ?? null)
+          }
+          canUpDmg={characterClass !== null && canUseUpDmg(characterClass)}
           spellToggle={spellToggle}
           onFill={fillFromBar}
           onRun={runFromBar}
