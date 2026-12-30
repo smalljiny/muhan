@@ -87,7 +87,7 @@ upDmg: z
 
 | 파일 | 역할 |
 |---|---|
-| `packages/server/src/combat/upDmg.ts` | 순수 판정. `canUseUpDmg`(class ≥ 9), `upDmgChance`, `upDmgSucceeds`, `upDmgWaitMessage`, 거부 문구 상수, `createUpDmgRng(mrand)`(굴림 seam, 생성 시 굴리지 않음) |
+| `packages/server/src/combat/upDmg.ts` | 순수 판정. `upDmgChance`, `upDmgSucceeds`, `upDmgWaitMessage`, 거부 문구 상수, `createUpDmgRng(mrand)`(굴림 seam, 생성 시 굴리지 않음). 직업 판정 `canUseUpDmg`(class ≥ 9)는 화면과 함께 쓰는 `packages/shared/src/progression/eligibility.ts`에 있다 |
 | `packages/server/src/ws/handlers/upDmg.ts` | `createUpDmgHandler` — `combat:upDmg` 핸들러 |
 | `packages/server/src/ws/upDmgExpiry.ts` | `createUpDmgExpiry` — 플레이어 한 명의 정리 전 만료값을 정리하는 **만료 정리 루틴**. 결과 `'none'`·`'expired'`·`'failed'`. 잠력격발과 직업 자기 강화 기술 다섯 개(`selfBuffs`)를 함께 정리한다(아래 "만료 루틴"). 대상 수집·정리·이벤트 매핑의 순수 함수는 `ws/timedSkillExpiry.ts` |
 | `packages/server/src/ws/upDmgExpiryWiring.ts` | `createUpDmgExpiryHandler` — 1Hz 슬롯 처리기. 틱당 `now`를 1회 읽고 라이브 플레이어를 순회해 루틴을 부른다 |

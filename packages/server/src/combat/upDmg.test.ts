@@ -1,11 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { describe, it, expect, vi } from 'vitest'
 import { approve, goldenFixtureSchema } from 'shared'
-import { CARETAKER, DM, INVINCIBLE, SUB_DM, THIEF } from './constants.js'
 import {
   UP_DMG_CLASS_REJECT,
   UP_DMG_IN_USE_REJECT,
-  canUseUpDmg,
   createUpDmgRng,
   upDmgChance,
   upDmgSucceeds,
@@ -14,20 +12,9 @@ import {
 
 /**
  * 잠력격발 순수 판정 테스트 — 오라클 `up_dmg()`(command9.c:196-254).
- * 자격 `:211`, 사용 중 `:216`, 대기 검사 `:224`(문구 `:225-226`), 성공률 `:230`, 굴림 `:232`.
+ * 사용 중 `:216`, 대기 검사 `:224`(문구 `:225-226`), 성공률 `:230`, 굴림 `:232`. 자격 `:211`은 shared
+ * `progression/eligibility.test.ts`가 본다.
  */
-
-describe('canUseUpDmg — 무적 이상만 사용(command9.c:211)', () => {
-  it('도둑(8)은 사용할 수 없다', () => {
-    expect(canUseUpDmg(THIEF)).toBe(false)
-  })
-
-  it('무적(9)·초인(10)·11·12는 사용할 수 있다', () => {
-    for (const cls of [INVINCIBLE, CARETAKER, SUB_DM, DM]) {
-      expect(canUseUpDmg(cls)).toBe(true)
-    }
-  })
-})
 
 describe('거부 문구 상수 — 오라클 원문', () => {
   it('클래스·사용 중 거부 문구', () => {

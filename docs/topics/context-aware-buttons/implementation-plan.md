@@ -190,29 +190,30 @@
   기본 대화를 하는 버튼을 둔다.
   ```
 
-### [ ] Story 6: 이야기 상대의 추천을 대화와 봐로 바꾼다
+### [x] Story 6: 이야기 상대의 추천을 대화와 봐로 바꾼다
 - **Type**: tdd
 - **Goal**: 추천에서 이야기 상대를 고르면 `대화`, `봐`가 나오고, 주문의 대상 버튼에는 나오지 않는다.
 - **Tasks**:
-  - [ ] T6.1 — Offer talk and look for unkillable creatures
+  - [x] T6.1 — Offer talk and look for unkillable creatures
     - `packages/client/src/commandLine/suggestionTargets.ts`의 `creatureTargets`에서 `unkillable`이면 `['대화', '봐']`, 아니면 `['공격', '봐']`다. 번호는 `creatures` 전체에서 센다.
     - 빈 입력줄에 이름을 셋까지 보이는 규칙과 차례는 고치지 않는다.
-  - [ ] T6.2 — Exclude unkillable creatures from cast receivers
+  - [x] T6.2 — Exclude unkillable creatures from cast receivers
     - 같은 파일의 `castReceivers`에서 이름표와 번호를 전체 목록으로 만든 뒤에 이야기 상대를 뺀다.
-  - [ ] T6.3 — Test suggestions, numbering and cast targets
+  - [x] T6.3 — Test suggestions, numbering and cast targets
     - `suggestionTargets.test.ts`, `suggestions.test.ts`, `suggestions.property.test.ts`, `App.castSuggestions.test.tsx`에 더한다.
     - 차례가 이야기 상대, 같은 이름의 몬스터이면 주문 버튼은 `계석치무 2에게 주문` 하나이고 그 몬스터의 `instanceId`를 쓴다.
     - 이야기 상대만 있는 방에서 몬스터에게만 거는 주문을 고르면 `걸 수 있는 상대가 없습니다`가 나온다.
-  - [ ] T6.4 — Verify typed casts and attacks on talk partners are still sent
+  - [x] T6.4 — Verify typed casts and attacks on talk partners are still sent
     - `<주문> 계석치무 주문`과 `계석치무 공격`을 직접 치면 전과 같은 명령이 나간다.
-  - [ ] T6.5 — Document suggestion changes for talk partners
+  - [x] T6.5 — Document suggestion changes for talk partners
     - `docs/specs/transport-shell.md` §추천의 대상 표와 주문 대상, `DESIGN.md` 「추천 버튼」.
 - **Completion Criteria**:
-  - [ ] 테스트가 이야기 상대의 동작이 `대화`, `봐`의 순서이고 `공격`이 없는 것을 확인한다
-  - [ ] 테스트가 빈 입력줄의 이름 추천에 이야기 상대가 전과 같은 차례로 나오는 것을 확인한다
-  - [ ] 테스트가 주문 대상에서 이야기 상대가 빠지고 남은 몬스터의 번호가 그대로인 것을 확인한다
-  - [ ] 테스트가 직접 친 `<주문> 계석치무 주문`과 `계석치무 공격`이 전과 같은 명령으로 나가는 것을 확인한다
-  - [ ] 전체 검사 통과
+  - [x] 테스트가 이야기 상대의 동작이 `대화`, `봐`의 순서이고 `공격`이 없는 것을 확인한다
+  - [x] 테스트가 빈 입력줄의 이름 추천에 이야기 상대가 전과 같은 차례로 나오는 것을 확인한다
+  - [x] 테스트가 주문 대상에서 이야기 상대가 빠지고 남은 몬스터의 번호가 그대로인 것을 확인한다
+  - [x] 테스트가 직접 친 `<주문> 계석치무 주문`과 `계석치무 공격`이 전과 같은 명령으로 나가는 것을 확인한다
+  - [x] 전체 검사 통과
+- **Done**: d357e443cbf701dcd1ef577aa807137296263102
 - **Commit**: `feat(client): 이야기 상대에게는 대화와 봐만 권한다`
   ```
   공격은 권하지 않고 주문의 대상 버튼에서도 뺀다. 직접 친 명령은 그대로 보낸다.
