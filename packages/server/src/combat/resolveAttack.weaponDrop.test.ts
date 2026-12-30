@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { class_stats, UP_DMG_DICE_BONUS } from 'shared'
+import { class_stats, proficDivisorOf, UP_DMG_DICE_BONUS } from 'shared'
 import { makeObjectInstance } from '../items/objectFixtures.testutil.js'
 import { flagsHex, makeCreature, makeRoom, NO_FLAGS } from '../world/roomFixtures.testutil.js'
 import { OALCRT, OCURSE, PUPDMG } from '../world/hexFlags.js'
@@ -132,6 +132,24 @@ describe('resolveAttack — 무기 떨굼 함수', () => {
     expect(dropWeapon).toHaveBeenCalledTimes(1)
     expect(outcome.droppedWeapon).toBe(DROPPED)
     expect(grow).not.toHaveBeenCalled()
+  })
+
+  it('다중공격의 남은 타격은 맨손 숙련으로 치명타를 판정한다', () => {
+    // 맨손의 치명타 기준은 2, 무기의 기준은 0이라 굴림 2는 맨손일 때만 치명타다.
+    const state = { ...multiAttacker(), bareHandProficiency: 2 * proficDivisorOf(SUB_DM) }
+    const dropWeapon: DropWeapon = (attacker) => {
+      attacker.weapon = null
+      return DROPPED
+    }
+    const bareRolls = new Array<number>(class_stats[SUB_DM]!.ndice).fill(1)
+    const rolls = [...TWO_STRIKES, HIT, DICE, 2, DROP, HIT, ...bareRolls, 2, 3]
+
+    const { outcome } = strike(state, rolls, dropWeapon)
+
+    expect(outcome.messageInputs.attacks).toMatchObject([
+      { critical: false, weaponDropped: true },
+      { critical: true, weaponDropped: false },
+    ])
   })
 
   it.each<[string, DropWeapon | undefined]>([
