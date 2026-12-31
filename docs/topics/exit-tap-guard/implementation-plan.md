@@ -112,28 +112,29 @@
   버린다. 키보드로 누른 것은 그대로 보낸다.
   ```
 
-### [ ] Story 3: 출구를 이어 두드리는 e2e를 더한다
+### [x] Story 3: 출구를 이어 두드리는 e2e를 더한다
 - **Type**: tdd
 - **Goal**: 실제 배치의 같은 자리를 이어 두드려, 다른 출구는 막히고 이름이 같은 출구는 누른 만큼 나가는 것을 본다(G1, G2).
 - **Tasks**:
-  - [ ] T3.1 — 출구 줄을 이어 두드리는 e2e를 쓴다
+  - [x] T3.1 — 출구 줄을 이어 두드리는 e2e를 쓴다
     - 새 파일: `packages/client/e2e/exitTapGuard.spec.ts`. `test.use({ hasTouch: true })`, 390×664, `serveGame`을 쓴다. 프레임은 `world:move`만 담는다.
     - 누를 자리는 첫 방(`exits: ['북', '동']`)의 `북`의 `centerOf`다.
     - 두드리기는 `fightButtons.spec.ts`의 `drum`처럼 페이지 안에서 100ms마다 `detail`이 1인 click을 보낸다. 러너가 느려도 간격이 벌어지지 않는다. 이름이 `이동`인 묶음의 글이 처음과 달라진 뒤 10번을 더 누르면 끝내고, 모두 100번을 넘지 않는다. 바뀌기 전과 뒤에 누른 버튼의 이름을 나눠 돌려준다.
     - 테스트는 두드리기를 기다리지 않고 시작해, 첫 프레임이 온 것을 본 뒤 다음 방을 `send`하고 두드리기가 끝나기를 기다린다.
     - 다른 출구: 다음 방은 `exits: ['동', '남']`이다. 뒤에 누른 10번이 모두 `동`이고, 나간 프레임은 앞에 누른 `북`의 수만큼의 `북`뿐이다. `pause`로 쉰 뒤 `page.touchscreen.tap`으로 같은 자리를 누르면 `동`이 하나 나간다
     - 같은 출구: 다음 방은 `exits: ['북', '남']`이다. 뒤에 누른 10번이 모두 `북`이고, 나간 프레임의 수가 누른 수와 같다
-  - [ ] T3.2 — 막는 속성을 뺀 코드에서 다른 출구의 e2e가 실패하는지 본다
+  - [x] T3.2 — 막는 속성을 뺀 코드에서 다른 출구의 e2e가 실패하는지 본다
     - `GameScreen.tsx`의 `guardsTaps={touch}`를 작업 트리에서만 잠시 빼고 새 스펙을 돌린다. 다른 출구의 테스트는 실패하고 같은 출구의 테스트는 통과해야 한다. 결과를 Story 보고서에 적고 바로 되돌린다.
-  - [ ] T3.3 — 터치 화면의 다른 e2e와 전체 검증을 돌린다
+  - [x] T3.3 — 터치 화면의 다른 e2e와 전체 검증을 돌린다
     - 로컬에서는 `layout.spec.ts`와 `resetStack`을 쓰는 스펙을 돌리지 않는다.
     - 5173에 다른 체크아웃의 Vite가 떠 있으면 Playwright가 그것을 다시 쓴다. 이 작업 트리의 서버인지 먼저 확인한다.
 - **Completion Criteria**:
-  - [ ] 막는 속성을 뺀 코드에서 다른 출구의 e2e가 실패한 기록이 Story 보고서에 있고, `git diff --exit-code HEAD -- packages/client/src`가 0으로 끝난다
-  - [ ] `pnpm --filter client exec playwright test e2e/exitTapGuard.spec.ts --repeat-each=3`이 통과한다
-  - [ ] `pnpm --filter client exec playwright test e2e/phoneKeyboard.spec.ts e2e/fightButtons.spec.ts e2e/suggestionCues.spec.ts e2e/classButtons.spec.ts e2e/gameMenu.spec.ts e2e/overflowFade.spec.ts`가 통과한다
-  - [ ] `pnpm exec prettier --check packages/client/e2e/exitTapGuard.spec.ts`가 통과한다
-  - [ ] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 모두 통과한다
+  - [x] 막는 속성을 뺀 코드에서 다른 출구의 e2e가 실패한 기록이 Story 보고서에 있고, `git diff --exit-code HEAD -- packages/client/src`가 0으로 끝난다
+  - [x] `pnpm --filter client exec playwright test e2e/exitTapGuard.spec.ts --repeat-each=3`이 통과한다
+  - [x] `pnpm --filter client exec playwright test e2e/phoneKeyboard.spec.ts e2e/fightButtons.spec.ts e2e/suggestionCues.spec.ts e2e/classButtons.spec.ts e2e/gameMenu.spec.ts e2e/overflowFade.spec.ts`가 통과한다
+  - [x] `pnpm exec prettier --check packages/client/e2e/exitTapGuard.spec.ts`가 통과한다
+  - [x] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 모두 통과한다
+- **Done**: 2e5aa53fb2759e1b34c1277dc4410f01a68bdc18
 - **Commit**: `test(client): 출구를 이어 두드리는 e2e를 더한다`
   ```
   같은 자리에 다른 출구가 온 방에서는 이동이 더 나가지 않고, 쉰 뒤에
