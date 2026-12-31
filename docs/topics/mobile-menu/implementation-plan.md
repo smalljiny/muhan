@@ -160,33 +160,34 @@ React는 커밋에서 옛 ref를 먼저 떼고, 레이아웃 단계에서 자식
   패널을 닫으면 출구 줄이 다시 보인 뒤에 초점을 메뉴로 옮긴다.
   ```
 
-### [ ] Story 3: 메뉴의 주문
+### [x] Story 3: 메뉴의 주문
 - **Type**: tdd
 - **Goal**: 좁은 화면의 `주문`을 추천 줄에서 메뉴로 옮기고, 서랍에 `닫기`를 둔다.
 - **Tasks**:
-  - [ ] T3.1 — 메뉴의 주문과 서랍 닫기의 실패하는 단위 테스트를 쓴다
+  - [x] T3.1 — 메뉴의 주문과 서랍 닫기의 실패하는 단위 테스트를 쓴다
     - `src/App.gameMenu.test.tsx`와 `src/App.spellDrawer.test.tsx`에 더한다: 여섯 버튼의 차례, `주문`의 `aria-expanded`, 못 쓰는 때 셋(목록을 모름, 비었음, 한 줄 대화 중), 여닫은 뒤의 초점, 폭이 바뀌어도 이어지는 서랍.
-  - [ ] T3.2 — 메뉴에 주문을 더하고 좁은 화면의 추천 줄에서 뺀다
+  - [x] T3.2 — 메뉴에 주문을 더하고 좁은 화면의 추천 줄에서 뺀다
     - 서랍의 상태는 `InputArea`에 둔다. `InputArea`의 `exitRow`를 서랍 토글을 받는 렌더 함수로 바꿔 `GameMenu`까지 넘긴다. `null`(대화 중)이거나, `knownSpells`가 `null`이거나 비었으면 못 쓰는 버튼이다.
     - `주문`은 DOM에서 `방`과 `도움말` 사이다. 두 열에서는 왼쪽 열의 맨 아래다. 추천 줄에는 `narrow`가 아닐 때만 토글을 넘긴다.
-  - [ ] T3.3 — 좁은 화면의 서랍에 닫기를 둔다
+  - [x] T3.3 — 좁은 화면의 서랍에 닫기를 둔다
     - `SpellDrawer`에 선택 prop `onClose`를 더하고, 있을 때만 `닫기`를 그린다. `position: sticky`로 서랍이 스크롤해도 남기고, 바탕을 칠해 뒤의 주문이 비치지 않게 한다. 높이는 44px 이상이다.
     - 누르면 `메뉴`에 초점을 준 뒤 서랍을 닫는다. 메뉴에서 여닫을 때는 T2.4의 차례대로 초점이 `메뉴`에 남는다.
-  - [ ] T3.4 — 폭이 바뀔 때 서랍과 주문의 초점을 옮긴다
+  - [x] T3.4 — 폭이 바뀔 때 서랍과 주문의 초점을 옮긴다
     - `InputArea`에서 `닫기` → 추천 줄 `주문`, 추천 줄 `주문` → `메뉴`. `InputArea`의 효과는 `GameScreen`보다 먼저 돌지만, 자식인 출구 줄과 추천 줄의 ref는 이미 붙어 있다.
-  - [ ] T3.5 — 주문을 추천 줄에서 찾던 테스트를 고친다
+  - [x] T3.5 — 주문을 추천 줄에서 찾던 테스트를 고친다
     - 대상은 "고칠 테스트" 표의 Story 3이다.
-  - [ ] T3.6 — 메뉴의 e2e를 여섯 버튼으로 넓히고 로그의 높이를 마지막으로 잰다
+  - [x] T3.6 — 메뉴의 e2e를 여섯 버튼으로 넓히고 로그의 높이를 마지막으로 잰다
     - `보통`, 390×664에서 첫 버튼과 마지막 버튼의 바깥 끝 사이가 294px이고 여섯의 크기가 같은지. 600px 높이에서 두 열의 차례, 601px에서 한 열인지.
     - 서랍을 스크롤한 뒤에도 `닫기`가 보이고 눌리는지. `더 크게`에서 묶음과 서랍의 글자가 잘리지 않는지.
-  - [ ] T3.7 — 넓은 화면의 주문과 서랍이 그대로인지 확인한다
+  - [x] T3.7 — 넓은 화면의 주문과 서랍이 그대로인지 확인한다
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/App.gameMenu.test.tsx src/App.spellDrawer.test.tsx src/components/SpellDrawer.test.tsx`가 통과하고, 새 사례가 구현하기 전에 실패한 출력을 Story 보고서에 남겼다.
-  - [ ] 좁은 화면의 추천 줄에 `주문`이 없고, 메뉴의 버튼은 `지도`, `소지품`, `방`, `주문`, `도움말`, `설정` 차례다(단위 테스트).
-  - [ ] 넓은 화면의 `주문`과 서랍이 그대로다: `App.spellDrawer`의 넓은 화면 사례를 고치지 않고 통과하고, 넓은 화면의 서랍에 `닫기`가 없다.
-  - [ ] `pnpm turbo run build type-check lint test --filter=client`, `pnpm knip`, `pnpm deps:check`가 통과한다.
-  - [ ] `pnpm --filter client exec playwright test e2e/gameMenu.spec.ts e2e/spellDrawer.spec.ts e2e/suggestionBar.spec.ts e2e/textSize.spec.ts e2e/overflowFade.spec.ts e2e/tightScreens.spec.ts e2e/regionMapPhone.spec.ts`가 통과한다.
-  - [ ] T1.1과 같은 스펙으로 잰 로그의 높이가 고치기 전보다 50px 이상 크고, 전과 후의 값을 PR에 적을 수 있게 `docs/_local/topics/mobile-menu/`에 적었다.
+  - [x] `pnpm --filter client exec vitest run src/App.gameMenu.test.tsx src/App.spellDrawer.test.tsx src/components/SpellDrawer.test.tsx`가 통과하고, 새 사례가 구현하기 전에 실패한 출력을 Story 보고서에 남겼다.
+  - [x] 좁은 화면의 추천 줄에 `주문`이 없고, 메뉴의 버튼은 `지도`, `소지품`, `방`, `주문`, `도움말`, `설정` 차례다(단위 테스트).
+  - [x] 넓은 화면의 `주문`과 서랍이 그대로다: `App.spellDrawer`의 넓은 화면 사례를 고치지 않고 통과하고, 넓은 화면의 서랍에 `닫기`가 없다.
+  - [x] `pnpm turbo run build type-check lint test --filter=client`, `pnpm knip`, `pnpm deps:check`가 통과한다.
+  - [x] `pnpm --filter client exec playwright test e2e/gameMenu.spec.ts e2e/spellDrawer.spec.ts e2e/suggestionBar.spec.ts e2e/textSize.spec.ts e2e/overflowFade.spec.ts e2e/tightScreens.spec.ts e2e/regionMapPhone.spec.ts`가 통과한다.
+  - [x] T1.1과 같은 스펙으로 잰 로그의 높이가 고치기 전보다 50px 이상 크고, 전과 후의 값을 PR에 적을 수 있게 `docs/_local/topics/mobile-menu/`에 적었다.
+- **Done**: 910740542be08978e7d27a2f944c04b597b67b2e
 - **Commit**: `feat(client): 좁은 화면의 주문을 메뉴로 옮긴다`
   ```
   추천 줄에서 주문을 빼고, 서랍에 닫기를 두어 메뉴를 다시 열지 않고 닫는다.
