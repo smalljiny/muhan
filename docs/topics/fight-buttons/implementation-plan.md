@@ -190,29 +190,30 @@
   초점을 잃지 않게 disabled 대신 aria-disabled로 둔다.
   ```
 
-### [ ] Story 4: 터치 화면의 e2e
+### [x] Story 4: 터치 화면의 e2e
 - **Type**: tdd
 - **Goal**: 실제 브라우저의 레이아웃에서 버튼의 자리와 크기, 같은 자리의 연타를 확인한다.
 - **Tasks**:
-  - [ ] T4.1 — 손가락 도우미를 e2e/touchPress.ts로 옮겨 함께 쓴다
+  - [x] T4.1 — 손가락 도우미를 e2e/touchPress.ts로 옮겨 함께 쓴다
     - `e2e/phoneKeyboard.spec.ts`의 `expectTouchable`과 `pressTwice`를 동작을 바꾸지 않고 옮긴다
-  - [ ] T4.2 — e2e/fightButtons.spec.ts에 자리와 크기를 본다
+  - [x] T4.2 — e2e/fightButtons.spec.ts에 자리와 크기를 본다
     - `hasTouch: true`와 `serveGame`을 쓰고, 진입 뒤 `combat:state`를 보낸다
     - 390×664에서 글자 크기 `보통`과 `더 크게`마다: `도망`과 `들쥐 공격`이 스크롤 없이 함께 보이고 44px 이상이며, `도망`의 오른쪽 끝이 `공격`의 왼쪽 끝을 넘지 않는다. `공격`의 오른쪽 끝이 줄의 흐린 24px 밖에 있다
     - 싸우지 않을 때(`fighting: false`)와 싸울 때 `도망`의 상자(`rectOf`)가 같다. 흐린 `도망`을 두드려도 프레임이 없다. Playwright의 `tap()`은 `aria-disabled`인 버튼을 기다리므로 `page.touchscreen.tap`으로 자리를 누른다
-  - [ ] T4.3 — e2e/fightButtons.spec.ts에 같은 자리의 연타를 본다
+  - [x] T4.3 — e2e/fightButtons.spec.ts에 같은 자리의 연타를 본다
     - `공격`의 가운데를 `pressTwice`로 누르면 `{ type: 'combat:attack', instanceId: 'm1' }`이 두 번 나간다
     - 처치: `serveGame`의 `keep`에서 `combat:attack`을 받는 즉시 `들쥐`가 없는 방과 `fighting: false`를 보낸다. 페이지 안의 `page.evaluate` 하나로 같은 자리에 `detail`이 1인 click을 100ms마다 15번 보내, 러너가 느려도 간격이 700ms를 넘지 않게 한다. 싸움 버튼이 사라진 것과 `combat:attack` 말고 나간 프레임이 없는 것을 단언한다
     - 막힌 것임을 확인한다: `RAPID_PRESS_MS + 100`을 쉰 뒤 같은 자리를 누르면 다른 프레임이 하나 나간다
-  - [ ] T4.4 — 새 e2e가 규칙 없이 실패하는지 확인하고 되돌린다
+  - [x] T4.4 — 새 e2e가 규칙 없이 실패하는지 확인하고 되돌린다
     - 앞의 Story가 이미 구현했으므로, `InputArea`가 `fight`를 넘기지 않게 잠시 바꾸면 T4.2가, 싸움 버튼의 `note`를 잠시 빼면 T4.3의 처치 테스트가 실패하는 것을 본다. 두 변경은 되돌린다
-  - [ ] T4.5 — 기존 e2e를 돌려 도망을 쓰는 스펙이 그대로인지 확인한다
+  - [x] T4.5 — 기존 e2e를 돌려 도망을 쓰는 스펙이 그대로인지 확인한다
     - 고칠 스펙은 없다. `hasTouch`를 쓰는 스펙은 `phoneKeyboard`, `connectionPlug`, `regionMapPhone` 셋이고 모두 가짜 서버라 `combat:state`가 오지 않아 `combat`이 `null`이다. compose 스택으로 도는 스펙은 좁은 폭이어도 주된 입력이 마우스라 터치 배치가 아니다
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec playwright test e2e/fightButtons.spec.ts`가 exit 0이다
-  - [ ] T4.4에서 본 실패를 Story 보고서에 적었고, `git diff --exit-code HEAD -- packages/client/src`가 exit 0이다(커밋 전에 확인)
-  - [ ] 이미 있던 동작을 지키는 `pnpm --filter client exec playwright test e2e/phoneKeyboard.spec.ts e2e/connectionPlug.spec.ts e2e/regionMapPhone.spec.ts e2e/suggestionBar.spec.ts e2e/overflowFade.spec.ts e2e/composeBox.spec.ts e2e/spellDrawer.spec.ts e2e/textSize.spec.ts e2e/classButtons.spec.ts`가 exit 0이다
-  - [ ] `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm knip`이 모두 exit 0이다
+  - [x] `pnpm --filter client exec playwright test e2e/fightButtons.spec.ts`가 exit 0이다
+  - [x] T4.4에서 본 실패를 Story 보고서에 적었고, `git diff --exit-code HEAD -- packages/client/src`가 exit 0이다(커밋 전에 확인)
+  - [x] 이미 있던 동작을 지키는 `pnpm --filter client exec playwright test e2e/phoneKeyboard.spec.ts e2e/connectionPlug.spec.ts e2e/regionMapPhone.spec.ts e2e/suggestionBar.spec.ts e2e/overflowFade.spec.ts e2e/composeBox.spec.ts e2e/spellDrawer.spec.ts e2e/textSize.spec.ts e2e/classButtons.spec.ts`가 exit 0이다
+  - [x] `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm knip`이 모두 exit 0이다
+- **Done**: 69dfc90b5af49e4cb011b618afcad2345cff0863
 - **Commit**: `test(client): 터치 화면의 싸움 버튼을 실제 브라우저에서 확인한다`
 
 ### [ ] Story 5: 문서
