@@ -158,60 +158,61 @@
   관련 이슈: #553
   ```
 
-### [ ] Story 3: 명중 결과에 대상의 체력 막대 값을 싣는다
+### [x] Story 3: 명중 결과에 대상의 체력 막대 값을 싣는다
 - **Type**: tdd
 - **Goal**: 공격한 사람이 받는 다섯 이벤트에만 대상의 막대 값을 싣고 프로토콜을 95로 올린다(G1~G5의 와이어와 서버).
 - **Tasks**:
-  - [ ] T3.1 — 스키마가 받을 값과 거부할 값을 테스트로 적는다
+  - [x] T3.1 — 스키마가 받을 값과 거부할 값을 테스트로 적는다
     - 새 파일 `packages/shared/src/protocol/events.targetHealth.test.ts`. 모든 사례를 `serverEventSchema`로 본다.
     - 받음: 다섯 이벤트의 명중 + 막대, 빗나감 + null. 차기가 아닌 기술 성공 + null.
     - 거부: 명중 + null, 빗나감 + 막대, 맹공 성공 + 막대, 차기 실패 + 막대, 필드 없음, `magic:cast` 명중 + null.
     - 거부: `cells`가 -1, 16, 1.5인 것, 모르는 `tier`, 막대 안의 여분 필드(`hpcur`).
     - 거부: `combat:round`의 `received`, `combat:observed`, `combat:pvpReceived`, `combat:pvpObserved`, `skill:meleeReceived`, `skill:meleeObserved`, `magic:observed`, `magic:pvpReceived`, `magic:pvpObserved`에 넣은 `targetHealth`. 같은 값에서 `targetHealth`만 빼면 받는 것을 함께 단정한다.
-  - [ ] T3.2 — 근접 공격의 막대를 테스트로 적는다
+  - [x] T3.2 — 근접 공격의 막대를 테스트로 적는다
     - `packages/server/src/ws/handlers/attack.execution.test.ts`(몬스터), `attack.pvp.test.ts`와 `attack.pvpDeath.test.ts`(사람): 명중은 남은 체력에 맞는 칸과 단계, 빗나감은 null, 처치는 `{ cells: 0, tier: 'red' }`.
     - 사람 처치에서는 되살아난 뒤의 체력이 가득 찬 것도 함께 단정해, 되살아난 값을 읽으면 실패하게 한다.
     - `attack.pvp.test.ts`: 대상이 잠력격발 중이면 최대치에 100이 더해진다. 100을 더한 경우와 아닌 경우의 칸 수가 다른 체력을 고른다.
-  - [ ] T3.3 — 반격의 막대를 테스트로 적는다
+  - [x] T3.3 — 반격의 막대를 테스트로 적는다
     - `combatRoundProjection.test.ts`: 두 사람의 `creatureHpAfter`가 다르고 `creature.hpcur`도 또 다른 값일 때 각자 자기 값의 막대를 받는다. 빗나감은 null, 처치는 0칸 `red`다. `received`에는 필드가 없다.
     - `creatureTickLiveWorld.multiRecipient.integration.test.ts`: 두 사람이 모두 맞히는 라운드를 더해 실제 조립에서 두 막대가 서로 다른 것을 본다.
-  - [ ] T3.4 — 차기의 막대를 테스트로 적는다
+  - [x] T3.4 — 차기의 막대를 테스트로 적는다
     - `meleeSkillCreature.test.ts`, `meleeSkillPlayer.test.ts`: 차기 명중, 실패(null), 처치(0칸 `red`), 사람 대상의 잠력격발 최대치. 기습, 교란, 맹공은 성공해도 null이다.
-  - [ ] T3.5 — 공격 주문의 막대를 테스트로 적는다
+  - [x] T3.5 — 공격 주문의 막대를 테스트로 적는다
     - `cast.test.ts`, `cast.pvp.test.ts`: 명중, 처치, 사람 대상의 잠력격발 최대치. 실패와 자신에게 건 주문에는 필드가 없다.
     - `itemUseRead.test.ts`, `itemUseZap.test.ts`: 두루마리와 지팡이의 명중에도 같은 막대가 있다.
-  - [ ] T3.6 — 피해자와 구경꾼에게 막대가 새지 않는 것을 테스트로 적는다
+  - [x] T3.6 — 피해자와 구경꾼에게 막대가 새지 않는 것을 테스트로 적는다
     - 근접, 차기, 공격 주문을 몬스터와 사람에게 맞힌 뒤, 다른 사람이 받은 이벤트를 모두 직렬화해 `targetHealth`가 없음을 본다. 같은 사례에서 공격자가 막대를 받았고 다른 사람이 받은 이벤트가 1건 이상임을 함께 단정한다. 파일은 `attack.observers.test.ts`, `attack.pvp.test.ts`, `meleeSkillCreature.test.ts`, `meleeSkillPlayer.test.ts`, `cast.test.ts`, `cast.pvp.test.ts`다.
-  - [ ] T3.7 — 고치기 전 코드에서 새 사례가 단정 실패로 끝나는지 확인한다
+  - [x] T3.7 — 고치기 전 코드에서 새 사례가 단정 실패로 끝나는지 확인한다
     - 지금도 거부되거나 통과하는 사례(필드 없는 빗나감, 여분 필드라 거부되는 값)는 보존 사례라 세지 않는다. 다섯 이벤트마다 명중과 처치의 막대, 명중 + null 거부는 실패해야 한다. T3.6은 공격자의 막대를 보는 단정에서 실패한다.
     - refine이 없으면 `명중 + null`은 필드를 모르는 지금도 거부된다. 그래서 거부 사례는 짝이 되는 올바른 값이 받아지는 단정과 한 사례로 묶는다.
-  - [ ] T3.8 — 스키마에 막대를 더하고 프로토콜을 95로 올린다
+  - [x] T3.8 — 스키마에 막대를 더하고 프로토콜을 95로 올린다
     - `healthBar.ts`: `healthBarSchema`(strict, `cells` 0~`HP_BAR_CELLS_MAX` 정수, `tier`)와 타입 `HealthBar`. `protocol/index.ts`에서 내보낸다.
     - `combatEvents.ts`: `combat:attacked`에 필드와 refine을 더한다. `strikeResultShape`는 `received`도 쓰므로 고치지 않고, `counter`만 `z.strictObject({ ...strikeResultShape, targetHealth })`에 refine과 `nullable()`을 차례로 붙인다.
     - `pvpEvents.ts`: `pvpAttackedEventSchema`에만 더한다. 세 이벤트가 쓰는 `pvpJudgementShape`는 고치지 않는다.
     - `skillEvents.ts`: `skill:meleeResult`에 더하고 기존 refine(`circleNeverKills`)은 남긴다. `magicEvents.ts`: 명중 갈래에 null 없는 필수 필드를 더한다.
     - `events.ts`의 등록은 그대로다. refine 붙은 객체가 이미 같은 유니온에 있다.
     - `version.ts`: 95의 주석을 앞 번호의 형식으로 적는다. 토픽 이름, 다섯 이벤트의 `targetHealth`, strict 객체의 필수 필드라 구버전과 서로 거부한다는 것, 병합 직전 develop 값 + 1로 다시 매긴다는 규칙을 담는다.
-  - [ ] T3.9 — 서버의 다섯 경로에서 막대를 조립한다
+  - [x] T3.9 — 서버의 다섯 경로에서 막대를 조립한다
     - `attack.ts`의 `finishAttack`: `fumble` 옆에 더한다. `judgementFields`에는 넣지 않는다.
     - `attackPlayer.ts`: `attacked`에만 더한다. `pvpJudgement`에는 넣지 않는다.
     - `combatRoundProjection.ts`: `toStrike`는 받은 피해와 반격이 함께 쓰므로 반환 타입에서 `targetHealth`를 빼고, `counter`에만 `computeHpBar(counter.creatureHpAfter, report.creature.hpmax)`를 더한다.
     - `meleeSkillEvents.ts`: `buildMeleeResult`가 막대를 인자로 받는다. 피해자와 관찰자도 쓰는 `MeleeOutcome`에는 넣지 않는다. 두 호출부는 차기가 맞았을 때만 막대를 넘긴다.
     - `castEvents.ts`: `CastExecution`의 `creature`에 `hpcur`와 `hpmax`를, `player`에 `targetHealth`를 더하고 `buildMagicCastEvent`의 명중에만 싣는다. `player`의 값은 `offensiveAtPlayer.ts`가 채운다. `buildMagicObservedEvent`는 그대로다.
     - 두루마리와 지팡이는 `itemUseExecute.ts`의 `stampCast`가 이벤트를 펼쳐 `delivery`만 더하므로 따로 고치지 않는다.
-  - [ ] T3.10 — shared, 서버, 클라이언트, e2e의 fixture를 고친다
+  - [x] T3.10 — shared, 서버, 클라이언트, e2e의 fixture를 고친다
     - "기존 테스트에서 바꿀 곳"의 Story 3 표 셋. shared를 고친 뒤 `pnpm --filter shared build`를 먼저 돌린다.
     - 화면은 이 Story에서 바꾸지 않는다.
 - **Completion Criteria**:
-  - [ ] T3.7에서 실패해야 한다고 적은 사례가 고치기 전 코드에서 단정 실패로 끝난 것을 확인했다.
-  - [ ] 통과한다: `pnpm --filter shared exec vitest run src/protocol`
-  - [ ] 통과한다: `pnpm --filter server exec vitest run src/ws src/combat src/info`
-  - [ ] 다섯 이벤트마다 명중, 빗나감(주문은 실패), 처치의 사례가 있다.
-  - [ ] 두 사람이 반격한 라운드에서 막대가 서로 다르고 각자 자기 반격 직후의 값이다.
-  - [ ] 사람 대상의 근접, 차기, 주문 모두 잠력격발의 +100이 최대치에 든다.
-  - [ ] 피해자와 구경꾼이 받은 이벤트에 `targetHealth`가 없다(T3.6).
-  - [ ] `grep -rnE 'toBe\(94\)' packages/shared/src/protocol`이 출력 없이 exit 1이고, `grep -n 'PROTOCOL_VERSION = 95' packages/shared/src/protocol/version.ts`가 한 줄을 낸다.
-  - [ ] 저장소 루트에서 `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 모두 exit 0이다.
+  - [x] T3.7에서 실패해야 한다고 적은 사례가 고치기 전 코드에서 단정 실패로 끝난 것을 확인했다.
+  - [x] 통과한다: `pnpm --filter shared exec vitest run src/protocol`
+  - [x] 통과한다: `pnpm --filter server exec vitest run src/ws src/combat src/info`
+  - [x] 다섯 이벤트마다 명중, 빗나감(주문은 실패), 처치의 사례가 있다.
+  - [x] 두 사람이 반격한 라운드에서 막대가 서로 다르고 각자 자기 반격 직후의 값이다.
+  - [x] 사람 대상의 근접, 차기, 주문 모두 잠력격발의 +100이 최대치에 든다.
+  - [x] 피해자와 구경꾼이 받은 이벤트에 `targetHealth`가 없다(T3.6).
+  - [x] `grep -rnE 'toBe\(94\)' packages/shared/src/protocol`이 출력 없이 exit 1이고, `grep -n 'PROTOCOL_VERSION = 95' packages/shared/src/protocol/version.ts`가 한 줄을 낸다.
+  - [x] 저장소 루트에서 `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 모두 exit 0이다.
+- **Done**: 667fc11c3b27f1c0d240172ff0f9e877a6b2ca7a
 - **Commit**: `feat(server): 명중 결과에 대상의 체력 막대 값을 싣는다`
   ```
   근접 공격, 라운드의 반격, 차기, 공격 주문이 맞으면 공격한 사람의 결과 이벤트에

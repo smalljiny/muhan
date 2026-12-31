@@ -19,12 +19,13 @@
 // 감정(appraise) 결과는 describeAppraise에 위임한다(item-burn-appraise 스펙 §3.5).
 // 도움말(help)·환영(welcome) 결과는 문서 줄 배열을 `\n`으로 이은 한 행이다(help-welcome-commands 스펙 §3.6).
 import { withJosa } from 'shared/naming'
-import { HP_BAR_CELLS_MAX, type ServerEvent } from 'shared/protocol'
+import type { ServerEvent } from 'shared/protocol'
 
 import { describeLookEvent } from './describeLookEvent'
 import { describeAppraise } from './describeAppraise'
 import { describeHealth, describeInfoSheet } from './describeStatusSheet'
 import { describeWho, describeWhois } from './describeWhoEvent'
+import { healthBarParts } from './healthBarParts'
 
 type InfoResultEvent = Extract<ServerEvent, { type: 'info:result' }>
 type CompareResult = Extract<InfoResultEvent, { action: 'compare' }>
@@ -51,7 +52,8 @@ function describeCompare(event: CompareResult): string {
 }
 
 function describeStatus(event: StatusResult): string {
-  return `${event.name} : [${'='.repeat(event.cells)}${' '.repeat(HP_BAR_CELLS_MAX - event.cells)}]`
+  const { filled, empty } = healthBarParts(event.cells)
+  return `${event.name} : [${filled}${empty}]`
 }
 
 function pad2(value: number): string {

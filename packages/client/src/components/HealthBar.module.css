@@ -1,0 +1,5 @@
+/* 빈 칸의 공백이 접히지 않고, 자리가 모자라면 막대가 통째로 다음 줄로 간다. */
+.bar {
+  display: inline-block;
+  white-space: pre;
+}
