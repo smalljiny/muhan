@@ -89,9 +89,9 @@ function useNotice(shape: PlugShape) {
 
 /**
  * 이만큼 누르고 있었으면 뗄 때 바로 누른 것으로 친다. 휴대폰의 브라우저는 길게 누르기로 본 터치에 click을 내지 않을 수
- * 있다. 길게 누르기로 보는 가장 짧은 시간보다 짧게 둔다.
+ * 있다. 화면이 바빠 누른 때를 늦게 알아도 놓치지 않게, 길게 누르기로 보는 시간(0.4초쯤부터)보다 넉넉히 짧게 둔다.
  */
-const LONG_TOUCH_MS = 400
+const LONG_TOUCH_MS = 300
 
 interface Press {
   /** 누르기 시작한 때의 모양. */

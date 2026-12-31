@@ -209,6 +209,20 @@ describe('ConnectionPlug 길게 누르기', () => {
     expect(onDisconnect).not.toHaveBeenCalled()
   })
 
+  // 휴대폰이 길게 누르기로 보는 시간은 짧으면 0.4초이고, 바쁘면 누른 시간을 그보다 짧게 잰다.
+  it.each([
+    [299, 0],
+    [300, 1],
+  ])('끊긴 상태에서 %dms 누르고 떼면 click 없이 %d번 연결한다', (held, times) => {
+    const { onReconnect } = renderPlug('disconnected')
+
+    press()
+    wait(held)
+    lift()
+
+    expect(onReconnect).toHaveBeenCalledTimes(times)
+  })
+
   it.each([
     ['벗어났으면', () => fireEvent.pointerLeave(plug(), PRIMARY)],
     ['취소됐으면', () => fireEvent.pointerCancel(plug(), PRIMARY)],
