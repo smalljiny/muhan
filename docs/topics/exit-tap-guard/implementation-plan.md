@@ -13,11 +13,11 @@
 
 ## Story List
 
-### [ ] Story 1: 출구 줄에서 자리가 바뀐 다른 출구의 누름을 막는다
+### [x] Story 1: 출구 줄에서 자리가 바뀐 다른 출구의 누름을 막는다
 - **Type**: tdd
 - **Goal**: 터치 배치의 출구 줄에서 출구를 누른 뒤 700ms 안에 24px 안의 자리로 온 이름이 다른 출구를 눌러도 보내지 않는다(G1, G2, G4).
 - **Tasks**:
-  - [ ] T1.1 — 출구 줄의 컴포넌트 테스트를 먼저 쓴다
+  - [x] T1.1 — 출구 줄의 컴포넌트 테스트를 먼저 쓴다
     - 새 파일: `packages/client/src/components/ExitRow.test.tsx`
     - 시계는 `alignClocks`, 누름은 `src/test/suggestionBar.testutil.tsx`의 `tapAt`(자리는 넷째 인자)과 `enterAt`을 쓴다. 방은 `makeRoom({ exits })`로 만들고 `rerender`로 바꾼다. 막는 속성은 `guardsTaps`다.
     - 막는다: `북`을 보낸 자리로 온 `동`을 699ms에 누른 것, 23px 떨어진 것, `detail`이 2인 것
@@ -28,17 +28,17 @@
     - 늦게 처리한 누름은 이벤트의 시각으로 잰다. `SuggestionBar.fixedArrival.test.tsx`의 `화면이 밀려 늦게 처리한 누름은 누른 때로 잰다`와 같은 방법을 쓴다
     - `guardsTaps`를 주지 않으면 같은 자리의 `동`이 바로 나간다
     - `메뉴`로 넘긴 버튼은 막는 동안에도 같은 자리에서 눌린다
-  - [ ] T1.2 — 출구를 누르고 방이 바뀐 App 테스트를 쓴다
+  - [x] T1.2 — 출구를 누르고 방이 바뀐 App 테스트를 쓴다
     - 새 파일: `packages/client/src/App.exitTapGuard.test.tsx`
     - `stubViewport(PHONE, { coarse: true })`, `alignClocks(1_000_000)`, `phoneKeyboard.testutil.tsx`의 `renderRoom`과 `tap`을 쓴다. `tap`은 늘 (0, 0)을 눌러 같은 자리다.
     - 터치 배치: `북`을 누르고 `exits: ['동', '남']`인 방을 `emit`한 뒤 `동`을 이어 누르면 나간 프레임이 `{ type: 'world:move', direction: '북' }` 하나다. 마지막 누름에서 700ms를 쉬고 누르면 `동`이 나간다
     - 터치 배치: 옮긴 방에도 `북`이 있으면 누른 만큼 나간다
     - 마우스로 쓰는 좁은 창(`setCoarse(false)`): `동`이 바로 나간다
-  - [ ] T1.3 — 새 테스트가 고치기 전 코드에서 실패하는지 본다
+  - [x] T1.3 — 새 테스트가 고치기 전 코드에서 실패하는지 본다
     - 막는 것을 기대하는 테스트가 단언에서 실패해야 한다. 바로 보내는 것을 기대하는 테스트는 처음부터 통과하는 것이 맞다. 실패한 테스트의 이름을 Story 보고서에 적는다.
-  - [ ] T1.4 — 24px 상수를 pressOnce.ts로 옮긴다
+  - [x] T1.4 — 24px 상수를 pressOnce.ts로 옮긴다
     - `SuggestionBar.tsx`의 `SAME_SPOT_PX`와 그 주석을 `pressOnce.ts`로 옮겨 export하고, `SuggestionBar.tsx`는 import한다. 값과 동작은 그대로다.
-  - [ ] T1.5 — 출구 줄의 판정을 useExitTapGuard 훅으로 만든다
+  - [x] T1.5 — 출구 줄의 판정을 useExitTapGuard 훅으로 만든다
     - 새 파일: `packages/client/src/components/useExitTapGuard.ts`
     - 기억은 `useRef`에 `{ name, x, y, at }`이나 null로 든다. 값을 고치지 않고 새 객체로 바꾼다.
     - 누름마다 이벤트와 출구의 이름을 받아, 버릴 것이면 참을 돌려준다. 위에서부터 처음 맞는 줄을 따른다
@@ -50,19 +50,20 @@
       | 그 밖 | 거짓 | 이번 누름으로 바꾼다 |
 
     - 때는 `event.timeStamp`, 자리는 `clientX`와 `clientY`다. `isRepeatedClick`은 쓰지 않는다.
-  - [ ] T1.6 — ExitRow에 선택 속성을 두고 GameScreen이 touch를 넘긴다
+  - [x] T1.6 — ExitRow에 선택 속성을 두고 GameScreen이 touch를 넘긴다
     - `ExitRowProps`에 `guardsTaps?: boolean`(기본 `false`)을 둔다. 주석에는 누르던 자리로 온 다른 출구의 누름을 버릴지라고 적는다.
     - 출구 버튼의 `onClick`에서만 훅에 묻는다. `메뉴`는 건드리지 않는다.
     - `GameScreen.tsx`의 `<ExitRow>`에 `guardsTaps={touch}`를 넘긴다.
     - `ExitRow.tsx`의 머리 주석에 막는 규칙을 한 문장 더한다.
 - **Completion Criteria**:
-  - [ ] 고치기 전 코드에서 막는 것을 기대하는 새 테스트가 실패한 기록이 Story 보고서에 있다
-  - [ ] `pnpm --filter client exec vitest run src/components/ExitRow.test.tsx src/App.exitTapGuard.test.tsx`가 통과한다
-  - [ ] `pnpm --filter client exec vitest run`이 통과하고, 전부터 있던 테스트 파일은 고치지 않았다
-  - [ ] `메뉴`가 막히지 않고, 속성을 주지 않은 출구 줄이 전과 같은 것을 `ExitRow.test.tsx`가 본다
-  - [ ] `grep -rn 'const SAME_SPOT_PX' packages/client/src`가 `pressOnce.ts`의 한 줄만 낸다
-  - [ ] `pnpm type-check`와 `pnpm lint`가 통과한다
-  - [ ] 이 Story에서 더하거나 고친 파일의 경로를 준 `pnpm exec prettier --check`가 통과한다
+  - [x] 고치기 전 코드에서 막는 것을 기대하는 새 테스트가 실패한 기록이 Story 보고서에 있다
+  - [x] `pnpm --filter client exec vitest run src/components/ExitRow.test.tsx src/App.exitTapGuard.test.tsx`가 통과한다
+  - [x] `pnpm --filter client exec vitest run`이 통과하고, 전부터 있던 테스트 파일은 고치지 않았다
+  - [x] `메뉴`가 막히지 않고, 속성을 주지 않은 출구 줄이 전과 같은 것을 `ExitRow.test.tsx`가 본다
+  - [x] `grep -rn 'const SAME_SPOT_PX' packages/client/src`가 `pressOnce.ts`의 한 줄만 낸다
+  - [x] `pnpm type-check`와 `pnpm lint`가 통과한다
+  - [x] 이 Story에서 더하거나 고친 파일의 경로를 준 `pnpm exec prettier --check`가 통과한다
+- **Done**: 1a9d902662ece31263950dd14d3ff02f7680060f
 - **Commit**: `feat(client): 누르던 자리로 온 다른 출구의 누름을 막는다`
   ```
   휴대폰에서 북을 이어 두드리다 방이 바뀌면 그 자리로 온 동이 나갔다.

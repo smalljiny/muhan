@@ -1,17 +1,20 @@
 import { fireEvent } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
+import type { FightButton } from '../commandLine/fightButtons'
 import type { Suggestion } from '../commandLine/suggestions'
 import { alignClocks } from '../test/alignedClock.testutil'
 import { bar, button, enterAt, renderBar, scrollBar, tapAt } from '../test/suggestionBar.testutil'
 import type { SpellToggle, SuggestionBarProps } from './SuggestionBar'
 
-// 막 옮겨 온 `수련`과 `잠력격발`의 누름을 본다. 주문 버튼은 SuggestionBar.arrival.test.tsx가 본다.
+// 막 옮겨 온 `수련`, `잠력격발`, `숨어`의 누름을 본다. 주문 버튼은 SuggestionBar.arrival.test.tsx가 본다.
 
 const LOOK: Suggestion = { kind: 'run', label: '봐', text: '봐', chat: false }
 const PIRATE: Suggestion = { kind: 'fill', label: '늙은 해적', text: '늙은 ' }
 const WOLF: Suggestion = { kind: 'fill', label: '늑대', text: '늑대 ' }
 const SPELLS: SpellToggle = { open: false, disabled: false, onPress: vi.fn() }
+
+const ATTACK: FightButton = { kind: 'attack', label: '늑대 공격', instanceId: 'm1' }
 
 /** 직업마다 보이는 버튼. 검사는 수련만, 무적은 둘 다, 초인은 잠력격발만 쓴다. */
 const FIGHTER = { canTrain: true, canUpDmg: false }
@@ -237,5 +240,94 @@ describe('SuggestionBar의 고정 버튼과 스크롤', () => {
     expect(bar().scrollLeft).toBe(0)
     tapAt(5699, '수련')
     expect(sent).toEqual([])
+  })
+})
+
+describe('SuggestionBar의 막 옮겨 온 숨어', () => {
+  const GUARDED = { guardsHide: true }
+  const onMore = vi.fn()
+
+  it.each<[string, Partial<SuggestionBarProps>, Partial<SuggestionBarProps>]>([
+    ['앞의 이름이 바뀌면', line(LOOK, PIRATE), line(LOOK, WOLF)],
+    ['더 보기가 생기면', { onMore: null }, { onMore }],
+    ['더 보기가 사라지면', { onMore }, { onMore: null }],
+    [
+      '앞의 안내가 바뀌면',
+      { suggestions: { items: [LOOK], hint: '안내' } },
+      { suggestions: { items: [LOOK], hint: '더 긴 안내' } },
+    ],
+    ['싸움 버튼이 생기면', { fight: null }, { fight: { buttons: [ATTACK], onPress: vi.fn() } }],
+  ])('%s 699ms까지 막고, 막힌 누름에서 700ms를 쉬면 보낸다', (_name, before, after) => {
+    const { updateAt, sent } = renderIdle({ ...GUARDED, ...before })
+    updateAt(5000, after)
+
+    tapAt(5699, '숨어')
+    expect(sent).toEqual([])
+
+    tapAt(5699 + 700, '숨어')
+    expect(sent).toEqual(['숨어'])
+  })
+
+  it('브라우저가 스크롤을 줄여 옮겨지면 699ms까지 막고, 막힌 누름에서 700ms를 쉬면 보낸다', () => {
+    const { updateAt, sent } = renderIdle({ ...GUARDED, ...INVINCIBLE })
+    scrollBar(120)
+    clampBar(80)
+    updateAt(5000, FIGHTER)
+
+    tapAt(5699, '숨어')
+    expect(sent).toEqual([])
+
+    tapAt(5699 + 700, '숨어')
+    expect(sent).toEqual(['숨어'])
+  })
+
+  it('옮겨 온 지 700ms인 첫 누름은 보낸다', () => {
+    const { updateAt, sent } = renderIdle(GUARDED)
+    updateAt(5000, line(LOOK, WOLF))
+
+    tapAt(5700, '숨어')
+
+    expect(sent).toEqual(['숨어'])
+  })
+
+  it('키보드로 누른 숨어는 바로 보내고 수련은 막는다', async () => {
+    const { updateAt, sent } = renderIdle(GUARDED)
+    updateAt(5000, line(LOOK, WOLF))
+
+    await enterAt(5001, '수련')
+    await enterAt(5001, '숨어')
+
+    expect(sent).toEqual(['숨어'])
+  })
+
+  it('처음 그린 줄에서는 바로 보낸다', () => {
+    const { sent } = renderIdle(GUARDED)
+
+    tapAt(0, '숨어')
+
+    expect(sent).toEqual(['숨어'])
+  })
+
+  it.each<[string, Partial<SuggestionBarProps>, Partial<SuggestionBarProps>]>([
+    ['같은 내용으로 다시 그려도', {}, line({ ...LOOK }, { ...PIRATE })],
+    ['뒤의 수련이 나타나도', CARETAKER, INVINCIBLE],
+    ['뒤의 잠력격발이 나타나도', FIGHTER, INVINCIBLE],
+    ['글을 지워 다시 나와도', { text: '늑대', idle: false }, { text: '', idle: true }],
+  ])('%s 바로 보낸다', (_name, before, after) => {
+    const { updateAt, sent } = renderIdle({ ...GUARDED, ...before })
+    updateAt(5000, after)
+
+    tapAt(5001, '숨어')
+
+    expect(sent).toEqual(['숨어'])
+  })
+
+  it('도망은 옮겨진 줄에서도 바로 보낸다', () => {
+    const { updateAt, sent } = renderIdle(GUARDED)
+    updateAt(5000, line(LOOK, WOLF))
+
+    tapAt(5001, '도망')
+
+    expect(sent).toEqual(['도망'])
   })
 })

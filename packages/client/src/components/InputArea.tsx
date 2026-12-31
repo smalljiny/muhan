@@ -442,6 +442,7 @@ export function InputArea({
               pickedWord === '' ? null : { text: pickedWord, onClear: clearPicked, focusHandlers }
             }
             marksNext={touch}
+            guardsHide={touch}
             onMore={moreInRoom ? onOpenRoom : null}
             canTrain={
               characterClass !== null && canTrainHere(characterClass, room?.trainingClass ?? null)
