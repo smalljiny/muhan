@@ -10,6 +10,7 @@
 // - 주문 서랍을 여닫는 `주문`은 그 뒤에 있다. 좁은 화면에서는 `메뉴`에 있어 여기 없다. 서랍은 부르는 쪽이 그린다.
 // - `수련`과 `잠력격발`은 부르는 쪽이 직업과 방으로 정한 때만 있다. 경험치, 돈, 대기는 보지 않고 서버가 거부한다.
 //   누르던 자리로 막 옮겨 온 때의 누름은 보내지 않는다.
+// - 터치 화면에서는 채우기만 하는 버튼(이름, 고쳐 쓴 글)의 끝에 `›`(NextMark)가 있다. 접근 이름과 버튼의 키에는 들지 않는다.
 // - 글자를 칠 때마다 바뀌므로 라이브 영역으로 알리지 않는다.
 import {
   useLayoutEffect,
@@ -24,6 +25,7 @@ import { ATTACK_KEY, fightKeyOf } from '../commandLine/fightButtons'
 import type { Suggestion, Suggestions } from '../commandLine/suggestions'
 import type { CastTarget } from '../transport/wsClient'
 import { FightButtons } from './FightButtons'
+import { NextMark } from './NextMark'
 import { PickedWordButton } from './PickedWordButton'
 import { isPointerClick, isRepeatedClick, preventHeldEnter, RAPID_PRESS_MS } from './pressOnce'
 import styles from './SuggestionBar.module.css'
@@ -69,6 +71,8 @@ export interface SuggestionBarProps {
   fleeOff?: boolean
   /** null이면 그리지 않는다. 물리는 버튼이라 미연결이어도 막지 않는다. */
   picked?: PickedWord | null
+  /** 채우기만 하는 버튼의 끝에 `›`를 붙일지. */
+  marksNext?: boolean
   /** null이면 그리지 않는다. */
   spellToggle: SpellToggle | null
   spellToggleFocus?: SpellToggleFocus
@@ -503,6 +507,7 @@ export function SuggestionBar({
   fight = null,
   fleeOff = false,
   picked = null,
+  marksNext = false,
   spellToggle,
   spellToggleFocus,
   arriving = false,
@@ -550,8 +555,9 @@ export function SuggestionBar({
     if (barRef.current !== null) barRef.current.scrollLeft = 0
     scrolled.current = 0
   }, [content])
-  // 스크롤을 되돌린 뒤의 자리로 판정하게 위의 effect 다음에 부른다.
-  useOverflowFade(barRef, JSON.stringify([content, line, fightLabels]))
+  // 스크롤을 되돌린 뒤의 자리로 판정하게 위의 effect 다음에 부른다. 표시만 바뀌면 버튼은 그대로이고 폭만 달라지므로
+  // 흐림만 다시 정한다.
+  useOverflowFade(barRef, JSON.stringify([content, line, fightLabels, marksNext]))
 
   return (
     <div
@@ -616,6 +622,7 @@ export function SuggestionBar({
           onClick={(event) => press(suggestion, event)}
         >
           {suggestion.label}
+          {marksNext && suggestion.kind === 'fill' && <NextMark />}
         </button>
       ))}
       {hint !== null && <span className={styles.hint}>{hint}</span>}

@@ -183,7 +183,7 @@ describe('App 터치 화면에서 싸우는 동안의 버튼', () => {
     tap('닫기')
     const labels = suggestionLabels()
     // 싸움 버튼과 고쳐 쓴 글의 이름이 같다.
-    expect(labels.slice(0, 4)).toEqual(['도망', ATTACK, ATTACK, '도움말'])
+    expect(labels.slice(0, 4)).toEqual(['도망', ATTACK, `${ATTACK}›`, '도움말'])
     const sent = frames().length
 
     act(() => screen.getAllByRole('button', { name: ATTACK })[0]?.click())

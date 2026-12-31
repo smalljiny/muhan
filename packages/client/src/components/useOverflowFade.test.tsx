@@ -211,6 +211,28 @@ describe('판정하는 때', () => {
     },
   )
 
+  it('채우는 버튼의 표시만 켜고 꺼도 다시 정하고, 스크롤은 그대로 둔다', () => {
+    const suggestions = {
+      items: [{ kind: 'fill', label: '들쥐', text: '들쥐 ' } as const],
+      hint: null,
+    }
+    layout.scrollWidth = 200
+    const { bar, update } = renderBar()
+    update({ suggestions })
+    scrollTo(bar, 100)
+    expect(bar).toHaveAttribute('data-fade', 'start')
+
+    // ResizeObserver에는 알리지 않는다.
+    layout.scrollWidth = 250
+    update({ suggestions, marksNext: true })
+    expect(bar).toHaveAttribute('data-fade', 'both')
+
+    layout.scrollWidth = 200
+    update({ suggestions, marksNext: false })
+    expect(bar).toHaveAttribute('data-fade', 'start')
+    expect(layout.scrollLeft).toBe(100)
+  })
+
   it('출구가 바뀔 때', () => {
     const moveTo = renderExits(makeRoom())
     expect(exitList()).toHaveAttribute('data-fade', 'end')

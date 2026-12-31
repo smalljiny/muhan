@@ -42,10 +42,11 @@
   - [ ] T1.4 — 버튼의 `textContent`를 견주는 기존 테스트의 기대값을 고친다
     - `src/App.phoneKeyboard.test.tsx`의 `blank`: `들쥐`, `타이`, `단검` → `들쥐›`, `타이›`, `단검›`
     - `src/App.fightButtons.test.tsx`의 모르는 명령 테스트: 셋째 이름(고쳐 쓴 글)만 `들쥐 공격›`
+    - `src/App.fleeButton.test.tsx`의 모르는 명령 테스트: 둘째 이름(고쳐 쓴 글)만 `들쥐 공격›` (구현 중에 찾은 곳)
     - 그 밖의 곳은 고치지 않는다. 터치 배치가 아니거나, 앞뒤를 서로 견주거나, `fill`이 아닌 버튼만 본다. 소스에는 추천 버튼을 글로 찾는 곳이 없다. e2e 가운데 `fightButtons.spec.ts`의 `drum`은 `봐`와 `공격`만 읽고, `suggestionBar.spec.ts`와 `overflowFade.spec.ts`는 마우스 배치다. `getByRole`의 이름에는 `aria-hidden`이 들지 않는다
 - **Completion Criteria**:
   - [ ] `pnpm --filter client exec vitest run src/components/SuggestionBar.marks.test.tsx src/components/useOverflowFade.test.tsx src/App.suggestionCues.test.tsx`가 통과하고, T1.1의 새 동작 테스트가 구현 전에 실패한 것을 확인했다
-  - [ ] `src/App.phoneKeyboard.test.tsx`와 `src/App.fightButtons.test.tsx`가 통과하고, 기존 테스트에서 바뀐 기대값은 T1.4의 두 곳뿐이다
+  - [ ] `src/App.phoneKeyboard.test.tsx`와 `src/App.fightButtons.test.tsx`가 통과하고, 기존 테스트에서 바뀐 기대값은 T1.4의 세 곳뿐이다
   - [ ] 전체 검증이 통과한다
 - **Commit**: `feat(client): 터치 화면에서 채우기만 하는 추천 버튼에 표시를 붙인다`
   ```
