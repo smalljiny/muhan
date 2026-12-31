@@ -1,6 +1,6 @@
 // 진입한 뒤의 게임 화면. 페이지는 스크롤하지 않고 로그와 양옆 패널이 각자 스크롤한다.
 // - 넓은 화면: 나, 로그와 입력 영역, 방의 세 칸.
-// - 좁은 화면: 한 단이고 두 패널은 버튼으로 아래에서 연다. 출구 줄과 여는 버튼은 이때만 그린다.
+// - 좁은 화면: 한 단이고 세 패널은 버튼으로 아래에서 연다. `설정` 패널, 출구 줄, 여는 버튼은 이때만 그린다.
 // 품목 표에서 고른 상품과 설정 표가 입력줄에 채울 말은 로그와 입력 영역이 함께 쓰므로 여기서 든다.
 // 폭이 바뀌어도 로그와 입력 영역은 같은 자리에 남아, 쓰던 글과 고른 탭이 사라지지 않는다.
 import { useCallback, useState, type Ref } from 'react'
@@ -18,16 +18,21 @@ import { PanelButtons } from './PanelButtons'
 import { RegionMap } from './RegionMap'
 import { RoomPanel, type RoomPanelProps } from './RoomPanel'
 import { SelfPanel } from './SelfPanel'
+import { SettingsPanel, type SettingsPanelProps } from './SettingsPanel'
 import { SidePanel } from './SidePanel'
 import type { ChannelFilterState } from './useChannelFilter'
 import type { FirstStepsState } from './useFirstSteps'
 import { useMovedButtonFocus } from './useMovedButtonFocus'
-import { useNarrowViewport } from './useNarrowViewport'
-import type { OptionsButtonProps } from './useOptionsButton'
 import { usePanelSheet, type PanelSheet } from './usePanelSheet'
 import type { RegionMapView } from './useRegionMap'
+import type { SettingsFocus } from './useSettingsFocus'
 import type { TellSoundState } from './useTellSound'
 import type { TextSizeState } from './useTextSize'
+
+/** `설정` 패널의 두 버튼과, 폭이 바뀔 때 옮길 초점. */
+interface SettingsControls extends Pick<SettingsPanelProps, 'optionsButton' | 'logoutButton'> {
+  focus: SettingsFocus
+}
 
 export interface GameScreenProps {
   snapshot: WsClientSnapshot
@@ -40,10 +45,10 @@ export interface GameScreenProps {
   regionMap: RegionMapView
   errors: OverlaidErrors
   logRef?: Ref<GameLogHandle>
-  /** 좁은 화면에서만 준다. */
-  optionsButton?: OptionsButtonProps | null
-  /** 좁은 화면에서만 준다. */
-  logoutButton?: OptionsButtonProps | null
+  /** 한 단 배치인지. 사라지는 버튼과 새 버튼이 한 커밋에서 바뀌도록 App이 정한다. */
+  narrow: boolean
+  /** 주지 않으면 `설정` 패널이 없다. */
+  settings?: SettingsControls
 }
 
 /** 품목 표에서 고른 상품. 다른 방의 상점에서는 같은 부름말이 다른 물건을 부를 수 있어, 방이 바뀌면 푼다. */
@@ -68,13 +73,12 @@ export function GameScreen({
   regionMap,
   errors,
   logRef,
-  optionsButton = null,
-  logoutButton = null,
+  narrow,
+  settings,
 }: GameScreenProps) {
   const { room, stats, inventory, options, knownSpells, events, olderChat, commands, session } =
     snapshot
   const selfCharacterId = session.characterId
-  const narrow = useNarrowViewport()
   const [picked, setPicked] = usePickedProduct(room?.roomId ?? null)
   const [fillRequest, setFillRequest] = useState<FillRequest | null>(null)
   // 표를 메모하므로 두 콜백의 참조를 유지한다.
@@ -205,13 +209,12 @@ export function GameScreen({
             narrow && (
               <PanelButtons
                 openerProps={openerProps}
-                dismiss={dismiss}
-                optionsButton={optionsButton}
-                logoutButton={logoutButton}
+                settingsFocus={settings?.focus}
                 inert={boxOpen}
               />
             )
           }
+          settingsFocusHandlers={settings?.focus.handlers}
         />
       </main>
       <RoomSide
@@ -223,6 +226,17 @@ export function GameScreen({
         onGetItem={actions.getItem}
         mapButton={mapButton(roomPanelShown)}
       />
+      {narrow && settings !== undefined && (
+        <SettingsPanel
+          sheet={sheet('settings')}
+          optionsButton={settings.optionsButton}
+          logoutButton={settings.logoutButton}
+          channelFilter={channelFilter}
+          textSize={textSize}
+          tellSound={tellSound}
+          focusHandlers={settings.focus.handlers}
+        />
+      )}
     </div>
   )
 }

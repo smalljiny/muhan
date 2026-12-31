@@ -20,8 +20,10 @@ import { useChannelFilter } from './components/useChannelFilter'
 import { useCharacterDraft } from './components/useCharacterDraft'
 import { useFirstSteps } from './components/useFirstSteps'
 import { useFirstTimeTips } from './components/useFirstTimeTips'
+import { useNarrowViewport } from './components/useNarrowViewport'
 import { useOptionsButton } from './components/useOptionsButton'
 import { useRegionMap } from './components/useRegionMap'
+import { useSettingsFocus } from './components/useSettingsFocus'
 import { useTellSound } from './components/useTellSound'
 import { useTextSize } from './components/useTextSize'
 import { useLogout } from './session/useLogout'
@@ -142,8 +144,14 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
   })
   const logout = useLogout(onLogout)
   // 연결이 끊겨 있어도 나갈 수 있어야 하므로 늘 눌린다.
-  const placedLogout = useOptionsButton({ disabled: false, onClick: () => void logout.logOut() })
-  const logoutButton = onLogout === undefined ? { wide: null, narrow: null } : placedLogout
+  const logoutButton = useOptionsButton({ disabled: false, onClick: () => void logout.logOut() })
+  // 게임 화면이 따로 구독하면 머리글보다 먼저 바뀌어 초점을 옮길 버튼이 아직 없을 수 있으므로 여기서 정해 넘긴다.
+  const narrow = useNarrowViewport()
+  const settingsFocus = useSettingsFocus({
+    narrow,
+    entered,
+    headerButtons: [optionsButton.ref, logoutButton.ref],
+  })
   const actions = useGameActions(client)
   // 만들던 캐릭터. 게임 소켓이 다시 붙어도 남고, 게임에 들어가거나 로그아웃하면 버린다.
   const creation = useCharacterDraft(snapshot, (request) => client.createCharacter(request))
@@ -178,9 +186,17 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
         onReconnect={reconnect}
         onDisconnect={disconnect}
         onBack={creation.creating ? creation.close : null}
-        optionsButton={entered ? optionsButton.wide : null}
-        // 진입하기 전에는 패널 버튼이 없어 좁은 화면에서도 머리글에 둔다.
-        logoutButton={entered ? logoutButton.wide : (logoutButton.wide ?? logoutButton.narrow)}
+        optionsButton={
+          entered && !narrow
+            ? { ...optionsButton.press, ref: optionsButton.ref, ...settingsFocus.handlers }
+            : null
+        }
+        // 진입하기 전에는 `설정` 패널이 없어 좁은 화면에서도 머리글에 둔다.
+        logoutButton={
+          onLogout !== undefined && (!entered || !narrow)
+            ? { ...logoutButton.press, ref: logoutButton.ref, ...settingsFocus.handlers }
+            : null
+        }
         inert={regionMap.fullScreen}
       />
       {entered ? (
@@ -210,8 +226,12 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
           regionMap={regionMap}
           errors={errors}
           logRef={logRef}
-          optionsButton={optionsButton.narrow}
-          logoutButton={logoutButton.narrow}
+          narrow={narrow}
+          settings={{
+            optionsButton: optionsButton.press,
+            logoutButton: onLogout === undefined ? null : logoutButton.press,
+            focus: settingsFocus,
+          }}
         />
       ) : (
         <EntryScreen

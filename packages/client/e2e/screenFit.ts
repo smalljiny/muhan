@@ -3,7 +3,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import type { TextSize } from '../src/components/textSizeStorage'
 import { brokenText } from './brokenText'
 
-// 진입 전 화면이 가로로 넘치지 않고 누를 만큼 큰지 보는 e2e 검사.
+// 화면이 가로로 넘치지 않고 누를 만큼 큰지 보는 e2e 검사와, 여러 스펙이 함께 쓰는 화면 조작.
 
 export const DESKTOP = { width: 1440, height: 900 }
 const PHONE = { width: 360, height: 800 }
@@ -27,6 +27,14 @@ export async function rectOf(locator: Locator) {
   const rect = await locator.boundingBox()
   if (rect === null) throw new Error('보이지 않는 요소다')
   return rect
+}
+
+/** 진입한 뒤 좁은 화면에서 `설정` 패널을 연다. 이름이 `캐릭터 설정`의 일부라 그대로 맞춰 찾는다. */
+export async function openSettings(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: '설정', exact: true }).click()
+  const panel = page.locator('#settings-panel')
+  await expect(panel).toBeFocused()
+  return panel
 }
 
 export async function setScreen(page: Page, [, viewport, size]: Screen): Promise<void> {

@@ -5,6 +5,7 @@ import { makeItemView, inventorySnapshotEvent } from '../src/test/inventoryFixtu
 import { makeRoom, roomEvent } from '../src/test/roomFixtures.testutil'
 import { makeStats, statsEvent } from '../src/test/statsFixtures.testutil'
 import { serveGame } from './fakeGameServer'
+import { openSettings } from './screenFit'
 
 // 로그 안의 표의 배치 e2e — jsdom에는 레이아웃이 없어 단위 테스트가 볼 수 없는 것(긴 글이 넘치는지, 줄의 높이)을 본다.
 // 상점과 게시판이 있는 방까지 걸어가지 않도록 게임 소켓을 가짜 서버로 바꾼다. 그래서 다른 스펙과 달리 compose 스택과
@@ -245,19 +246,28 @@ test('설정의 값은 켜짐과 꺼짐의 색이 다르고, 못 쓰거나 듣�
 const optionsButton = (scope: Page | Locator) =>
   scope.getByRole('button', { name: '설정', exact: true })
 
-for (const [name, viewport, area] of [
-  ['넓은 화면', DESKTOP, 'header'],
-  ['좁은 화면', PHONE, 'main'],
+/** 설정 표를 여는 버튼. 좁은 화면에서는 `설정` 패널을 열어야 보인다. */
+async function showOptionsButton(page: Page, viewport: typeof PHONE): Promise<Locator> {
+  if (viewport === DESKTOP) return optionsButton(page.locator('header'))
+  return (await openSettings(page)).getByRole('button', { name: '캐릭터 설정' })
+}
+
+for (const [name, viewport] of [
+  ['넓은 화면', DESKTOP],
+  ['좁은 화면', PHONE],
 ] as const) {
   test(`${name}: 설정 버튼을 누르면 로그의 바닥에 설정 표가 보인다`, async ({ page }) => {
     const { frames, send } = await serveTables(page)
     await page.setViewportSize(viewport)
     await page.goto('/')
     await expect(tables(page)).toHaveCount(3)
-    const button = optionsButton(page)
-    await expect(button).toHaveCount(1)
-    await expect(optionsButton(page.locator(area))).toBeVisible()
+    await expect(optionsButton(page)).toHaveCount(1)
     await page.getByRole('button', { name: '전투', exact: true }).click()
+    const button = await showOptionsButton(page, viewport)
+    const box = await button.boundingBox()
+    if (box === null) throw new Error('설정 버튼이 보이지 않는다')
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width)
+    if (viewport === PHONE) expect(box.height).toBeGreaterThanOrEqual(MIN_TOUCH_HEIGHT)
 
     await button.click()
     await expect.poll(() => frames).toContainEqual({ type: 'character:setOption' })
@@ -265,10 +275,6 @@ for (const [name, viewport, area] of [
 
     await expect(optionsTable(page).getByRole('button').last()).toBeInViewport({ ratio: 1 })
     expect(await overflowOf(page.locator('html'))).toEqual([0])
-    const box = await button.boundingBox()
-    if (box === null) throw new Error('설정 버튼이 보이지 않는다')
-    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width)
-    if (viewport === PHONE) expect(box.height).toBeGreaterThanOrEqual(MIN_TOUCH_HEIGHT)
   })
 }
 

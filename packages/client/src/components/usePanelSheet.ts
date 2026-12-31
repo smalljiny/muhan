@@ -1,14 +1,18 @@
-// 좁은 화면에서 아래에서 여는 두 패널(나, 방)의 열림과, 닫을 때 돌아갈 초점을 맡는다. 한 번에 하나만 연다.
-// 글쓰기 칸이 열려 있으면(blocked) 두 패널을 막고, 좁은 화면에서는 닫아 둔다.
-// 화면 전체를 덮는 것(covered)이 열려 있으면 두 패널을 막지만, 연 패널은 그대로 둔다.
+// 좁은 화면에서 아래에서 여는 세 패널(나, 방, 설정)의 열림과, 닫을 때 돌아갈 초점을 맡는다. 한 번에 하나만 연다.
+// 글쓰기 칸이 열려 있으면(blocked) 패널을 모두 막고, 좁은 화면에서는 닫아 둔다.
+// 화면 전체를 덮는 것(covered)이 열려 있으면 패널을 모두 막지만, 연 패널은 그대로 둔다.
 import { useCallback, useLayoutEffect, useRef, useState, type FocusEvent } from 'react'
 
 import { focusContainer } from './useFocusKeeper'
 
-export type PanelId = 'self' | 'room'
+export type PanelId = 'self' | 'room' | 'settings'
 
-const ELEMENT_ID: Readonly<Record<PanelId, string>> = { self: 'self-panel', room: 'room-panel' }
-const PANEL_IDS = ['self', 'room'] as const
+export const ELEMENT_ID: Readonly<Record<PanelId, string>> = {
+  self: 'self-panel',
+  room: 'room-panel',
+  settings: 'settings-panel',
+}
+const PANEL_IDS = ['self', 'room', 'settings'] as const
 
 /** 패널(SidePanel)이 받는 상태. */
 export interface PanelSheet {
@@ -23,7 +27,7 @@ export interface PanelSheet {
 export function usePanelSheet(narrow: boolean, blocked: boolean, covered: boolean) {
   const [openPanel, setOpenPanel] = useState<PanelId | null>(null)
   const openers = useRef<Partial<Record<PanelId, HTMLButtonElement | null>>>({})
-  // 좁은 화면에만 있는 조작에 초점이 있으면, 넓은 화면에서 그 일을 맡는 패널.
+  // 좁은 화면에만 있는 조작에 초점이 있으면, 넓은 화면에서 그 일을 맡는 패널. `설정`은 넓은 화면에 패널이 없어 useSettingsFocus가 맡는다.
   const focusedCounterpart = useRef<PanelId | null>(null)
 
   // 넓어지면 열린 상태를 버려, 다시 좁아졌을 때 닫힌 채로 시작한다. 막을 때는 초점을 칸이 가져가므로 옮기지 않는다.

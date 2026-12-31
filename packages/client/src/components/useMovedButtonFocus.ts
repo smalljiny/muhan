@@ -1,4 +1,4 @@
-// 폭에 따라 자리를 옮기는 버튼(`설정`, `로그아웃`, `지도`)의 초점. 폭이 바뀌면 한쪽 버튼이 사라지고 다른 쪽이 나오므로, 초점이
+// 폭에 따라 자리를 옮기는 버튼(`지도`)의 초점. 폭이 바뀌면 한쪽 버튼이 사라지고 다른 쪽이 나오므로, 초점이
 // 있었으면 새 버튼으로 옮긴다. React는 커밋 중의 blur를 알리지 않아, 사라진 버튼에 초점이 있었던 것은 ref에 남아 있다.
 import { useLayoutEffect, useRef, type FocusEvent, type RefObject } from 'react'
 
@@ -10,7 +10,7 @@ interface MovedButton {
 }
 
 /** 요소가 사라져 문서로 돌아갔거나, 감춘 패널 안에 남았는지. */
-const isLost = (element: Element | null): boolean =>
+export const isLost = (element: Element | null): boolean =>
   element === null || element === document.body || element.closest('[hidden]') !== null
 
 /** 돌려받은 값은 두 자리의 버튼에 함께 건다. */

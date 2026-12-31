@@ -58,7 +58,7 @@ const selfSheet = () => screen.getByRole('complementary', { name: '나' })
 const isOpen = (name: '방' | '나 · 소지품') => opener(name).getAttribute('aria-expanded')
 
 describe('App 좁은 화면의 배치', () => {
-  it('머리글의 요약 → 로그 → 출구 → 행동 → 명령 → 추가 입력 → 패널 버튼 순서로 놓는다', () => {
+  it('머리글의 요약 → 로그 → 출구 → 행동 → 명령 → 패널 버튼 순서로 놓는다', () => {
     renderFull()
 
     const vitals = screen.getByRole('group', { name: '체력과 도력' })
@@ -70,7 +70,6 @@ describe('App 좁은 화면의 배치', () => {
       screen.getByRole('list', { name: '출구' }),
       screen.getByRole('group', { name: '이어 쓸 말' }),
       screen.getByRole('textbox', { name: '명령' }),
-      screen.getByText('추가 입력'),
       opener('방'),
       opener('나 · 소지품'),
       screen.getByRole('button', { name: '설정' }),
@@ -452,19 +451,21 @@ describe('App 화면 폭이 바뀔 때', () => {
     expect(screen.queryByRole('complementary', { name: '나' })).not.toBeInTheDocument()
   })
 
-  it('오가도 쓰던 글, 펼친 추가 입력, 고른 탭, 로그가 그대로다', async () => {
+  it('오가도 쓰던 글, 고른 탭, 로그가 그대로고, 펼친 추가 입력은 접힌다', async () => {
     const user = userEvent.setup()
+    viewport.resize(DESKTOP)
     renderFull()
     openExtraInputs()
     await user.type(screen.getByRole('textbox', { name: '명령' }), '북쪽에 누가')
     await user.click(screen.getByRole('button', { name: '대화' }))
     const log = screen.getByRole('log', { name: '기록' })
+    expect(screen.getByRole('group', { name: '채널 표시' })).toBeVisible()
 
-    for (const width of [DESKTOP, PHONE]) {
+    for (const width of [PHONE, DESKTOP]) {
       viewport.resize(width)
 
       expect(screen.getByRole('textbox', { name: '명령' })).toHaveValue('북쪽에 누가')
-      expect(screen.getByRole('group', { name: '채널 표시' })).toBeVisible()
+      expect(screen.getByText('채널 표시')).not.toBeVisible()
       expect(screen.getByRole('button', { name: '대화' })).toHaveAttribute('aria-pressed', 'true')
       expect(screen.getByRole('log', { name: '기록' })).toBe(log)
     }

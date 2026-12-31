@@ -264,7 +264,7 @@ test('게시글은 제목에서 시작하고 Enter로 내용에 가서 `.`으로
 
 for (const [name, viewport, blocked] of [
   ['넓은 화면', DESKTOP, ['#self-panel', '#room-panel', 'details']],
-  ['좁은 화면', PHONE, ['[aria-label="이동"]', 'details', 'div:has(> [aria-controls])']],
+  ['좁은 화면', PHONE, ['[aria-label="이동"]', 'div:has(> [aria-controls])']],
 ] as const) {
   test(`${name}: Tab으로 돌아도 막은 곳에 초점이 가지 않고 눌리지 않는다`, async ({ page }) => {
     const { frames, send } = await enter(page, viewport)

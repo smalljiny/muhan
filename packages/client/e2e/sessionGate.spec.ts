@@ -5,6 +5,7 @@ import { makeRoom, roomEvent } from '../src/test/roomFixtures.testutil'
 import { makeStats, statsEvent } from '../src/test/statsFixtures.testutil'
 import { brokenText } from './brokenText'
 import { serveGame } from './fakeGameServer'
+import { openSettings } from './screenFit'
 
 // 로그인 여부를 먼저 묻는 화면과 로그아웃 e2e — 게임 소켓과 세션 요청을 모두 가짜로 두어 compose 스택이 없어도 된다.
 
@@ -75,6 +76,12 @@ async function expectNothingBroken(page: Page): Promise<void> {
   expect(await brokenText(page.locator('body'))).toEqual([])
 }
 
+/** 진입한 뒤 좁은 화면의 `로그아웃`. `설정` 패널을 열고 끝까지 스크롤한다. */
+async function openLogout(page: Page): Promise<void> {
+  await openSettings(page)
+  await button(page, '로그아웃').scrollIntoViewIfNeeded()
+}
+
 /** 화면 안에 다 들어 있고 다른 것에 덮이지 않으며 손가락으로 누를 만큼 높다. */
 async function expectPressable(page: Page, name: string): Promise<void> {
   await expect(button(page, name)).toBeInViewport({ ratio: 1 })
@@ -118,6 +125,7 @@ for (const [name, viewport] of [
     for (const event of [...ENTERED, PAST]) send(event)
     await expect(gameLog(page)).toBeVisible()
 
+    if (viewport === PHONE) await openLogout(page)
     await button(page, '로그아웃').click()
     await expect(button(page, '개발용으로 들어가기')).toBeVisible()
     await expect(gameLog(page)).toHaveCount(0)
@@ -177,7 +185,16 @@ for (const [name, viewport, size] of [
 
       for (const event of ENTERED) send(event)
       await expect(gameLog(page)).toBeVisible()
+      const panel = await openSettings(page)
+      // 연 패널의 뒤에 있는 글이나, 스크롤해도 남는 `닫기`와 겹친 것은 세지 않게 스크롤하기 전의 패널만 본다.
+      expect(await brokenText(panel)).toEqual([])
+      await button(page, '로그아웃').scrollIntoViewIfNeeded()
       await expectPressable(page, '로그아웃')
+      expect(await brokenText(button(page, '로그아웃'))).toEqual([])
+      expect(await sidewaysOverflows(page)).toEqual([])
+      expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+      await page.keyboard.press('Escape')
+      await expect(panel).toBeHidden()
       await expect(page.getByRole('textbox', { name: '명령' })).toBeInViewport({ ratio: 1 })
       await expectNothingBroken(page)
     })
@@ -198,6 +215,7 @@ for (const [name, viewport, size] of [
       await page.goto('/')
       await expect(gameLog(page)).toBeVisible()
       send(STICKY)
+      await openLogout(page)
       await button(page, '로그아웃').click()
 
       const alerts = page.getByRole('alert')

@@ -13,9 +13,11 @@ import {
   renderWith,
   tables,
 } from './test/optionsTable.testutil'
+import { openSettings } from './test/settingsPanel.testutil'
 import { stubViewport, type FakeViewport } from './test/viewport.testutil'
 
-// `설정` 버튼(web-client-options-table 스펙 §3.4)과 폼이 빠진 추가 입력(§3.5).
+// `설정` 버튼(web-client-options-table 스펙 §3.4)과 폼이 빠진 추가 입력(§3.5). 좁은 화면에서는 `설정` 패널의 `캐릭터 설정`이
+// 같은 일을 한다(mobile-menu 스펙 §3.4).
 
 const PHONE = 390
 const DESKTOP = 1440
@@ -39,7 +41,12 @@ afterEach(() => {
 
 const findButtons = () => screen.queryAllByRole('button', { name: '설정' })
 const optionsButton = () => screen.getByRole('button', { name: '설정' })
-const opener = (name: '방' | '나 · 소지품') => screen.getByRole('button', { name })
+/** 좁은 화면의 `캐릭터 설정`. 패널이 닫혀 있으면 먼저 연다. 글쓰기 칸이 막아 열리지 않아도 찾는다. */
+const sheetOptionsButton = () => {
+  openSettings()
+  return screen.getByRole('button', { name: '캐릭터 설정', hidden: true })
+}
+const opener = (name: '방' | '나 · 소지품' | '설정') => screen.getByRole('button', { name })
 const tab = (name: string) =>
   within(screen.getByRole('group', { name: '보기' })).getByRole('button', { name })
 
@@ -64,12 +71,13 @@ describe('App 설정 버튼의 자리', () => {
     expect(status.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('좁은 화면에는 나 · 소지품 옆에 하나만 있다', () => {
+  it('좁은 화면의 설정은 패널을 여는 것 하나뿐이고 머리글에는 없다', () => {
     viewport.resize(PHONE)
     renderWith()
 
-    expect(findButtons()).toHaveLength(1)
-    expect(opener('나 · 소지품').nextElementSibling).toBe(optionsButton())
+    expect(findButtons()).toEqual([opener('설정')])
+    expect(screen.getByRole('banner')).not.toContainElement(opener('설정'))
+    expect(opener('설정')).toHaveAttribute('aria-controls', 'settings-panel')
   })
 
   it.each(WIDTHS)('%s: 진입하기 전에는 없다', (_name, width) => {
@@ -88,7 +96,10 @@ describe('App 설정 버튼의 자리', () => {
   })
 })
 
-describe.each(WIDTHS)('App 설정 버튼 누르기: %s', (_name, width) => {
+describe.each([
+  ['넓은 화면', DESKTOP, optionsButton],
+  ['좁은 화면', PHONE, sheetOptionsButton],
+] as const)('App 설정 버튼 누르기: %s', (_name, width, optionsButton) => {
   beforeEach(() => {
     viewport.resize(width)
   })
@@ -143,19 +154,6 @@ describe.each(WIDTHS)('App 설정 버튼 누르기: %s', (_name, width) => {
     expect(log.scrollTop).toBe(contentHeight(log))
   })
 
-  it('이어서 누른 클릭과 누르고 있는 Enter는 한 번만 보낸다', async () => {
-    const { user, frames } = renderWith()
-
-    await user.dblClick(optionsButton())
-    expect(frames()).toEqual(SENT)
-    expect(commandTexts()).toEqual(['설정'])
-
-    expect(optionsButton()).toHaveFocus()
-    await user.keyboard('{Enter>3/}')
-    expect(frames()).toEqual([...SENT, ...SENT])
-    expect(commandTexts()).toEqual(['설정', '설정'])
-  })
-
   it('미연결이면 못 쓰고, 다시 이어지면 쓴다', async () => {
     const { user, socket, frames } = renderWith()
     expect(optionsButton()).toBeEnabled()
@@ -185,6 +183,38 @@ describe.each(WIDTHS)('App 설정 버튼 누르기: %s', (_name, width) => {
   })
 })
 
+describe('App 설정 버튼을 이어서 누르기', () => {
+  it('이어서 누른 클릭과 누르고 있는 Enter는 한 번만 보낸다', async () => {
+    const { user, frames } = renderWith()
+
+    await user.dblClick(optionsButton())
+    expect(frames()).toEqual(SENT)
+    expect(commandTexts()).toEqual(['설정'])
+
+    expect(optionsButton()).toHaveFocus()
+    await user.keyboard('{Enter>3/}')
+    expect(frames()).toEqual([...SENT, ...SENT])
+    expect(commandTexts()).toEqual(['설정', '설정'])
+  })
+
+  it('좁은 화면의 캐릭터 설정도 한 번만 보낸다', async () => {
+    viewport.resize(PHONE)
+    const { user, frames } = renderWith()
+
+    await user.dblClick(sheetOptionsButton())
+    expect(frames()).toEqual(SENT)
+
+    const button = sheetOptionsButton()
+    act(() => button.focus())
+    await user.keyboard('{Enter>3/}')
+    expect(frames()).toEqual([...SENT, ...SENT])
+    // 첫 Enter에 패널이 닫혀 이어지는 Enter는 여는 버튼에 간다. 그것이 패널을 다시 열지 않는다.
+    expect(opener('설정')).toHaveAttribute('aria-expanded', 'false')
+    expect(opener('설정')).toHaveFocus()
+    expect(commandTexts()).toEqual(['설정', '설정'])
+  })
+})
+
 describe('App 좁은 화면의 설정 버튼과 패널', () => {
   it.each(['방', '나 · 소지품'] as const)('연 %s 패널을 닫는다', (name) => {
     viewport.resize(PHONE)
@@ -194,8 +224,12 @@ describe('App 좁은 화면의 설정 버튼과 패널', () => {
 
     // 누른 버튼에 초점을 주지 않는 브라우저처럼 초점을 옮기지 않고 누른다.
     fireEvent.click(optionsButton())
-
     expect(opener(name)).toHaveAttribute('aria-expanded', 'false')
+    expect(frames()).toEqual([])
+
+    fireEvent.click(sheetOptionsButton())
+    expect(opener(name)).toHaveAttribute('aria-expanded', 'false')
+    expect(opener('설정')).toHaveAttribute('aria-expanded', 'false')
     expect(frames()).toEqual(SENT)
   })
 })
