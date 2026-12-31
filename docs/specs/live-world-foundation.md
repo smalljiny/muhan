@@ -20,7 +20,7 @@ walking-skeleton 완결 조건은 **입장 → 저장된 방 배치 → 이동 �
 | `server/src/world/liveCharacterEntry.ts` | world | 진입 코어 — `hydrate`(로드) / `place`(방 배치) / `release`(퇴장) / `isFresh`(낡음 판정) / `captureRelease`(종결 엔트리 잡기). |
 | `server/src/ws/liveEntryWiring.ts` | ws | 진입 코어 단일 인스턴스 조립(`assembleLiveEntry(bundle, parts)`). 원시 `(collection, id)` seam인 `peekPending`·`whenUnfenced`를 `characters`로 좁히는 단일 지점이다. 진입 코어의 `place`/`release`에 전투상태 등록·정리를 덧씌우는 `wrapLiveEntryWithCombat(entryCore, parts)`도 여기 있다. |
 | `server/src/ws/handlers/move.ts` | ws | `world:move` → 레지스트리 조회 → `tryMove` → `currentRoom` 갱신 + `markDirty`. |
-| `server/src/ws/liveWorldBinding.ts` | ws | FSM이 소비하는 `SessionLiveWorld`(hydrate/isFresh/captureRelease/place/roomSummary/now) 조립. |
+| `server/src/ws/liveWorldBinding.ts` | ws | FSM이 소비하는 `SessionLiveWorld`(hydrate/isFresh/captureRelease/place/roomSummary/now/combatState) 조립. |
 | `server/src/ws/fsm/liveWorldEntry.ts` | ws | `SessionLiveWorld` 계약(FSM 담당)과 진입 뷰(`world:room`·`inventory:snapshot{entry}`·`character:spells`·`character:stats`·`combat:state`) 발생 `emitEntryView`. |
 | `server/src/ws/liveSessionLifecycleAdapter.ts` | ws | 세션 종결 시 정산·재등록 → `markDirty` → `release` 순으로 정리하는 실 `SessionLifecyclePort`. |
 | `server/src/ws/liveWorldWiring.ts` | ws | 부트 의존 묶음을 진입·이동·수명·방 채널 seam으로 파생하는 조립 팩토리. 조립 순서와 지연 바인딩을 관리하고 명령별 의존성 조립은 하위 모듈에 맡긴다. |
@@ -127,7 +127,7 @@ hydrate가 저장소를 읽는 사이 같은 캐릭터의 다른 세션이 들�
 
 #### FSM의 진입 순서
 
-FSM(`sessionFsm.ts`)은 레지스트리·월드 그래프를 직접 만지지 않고 주입된 `SessionLiveWorld`의 콜백(`hydrate`/`isFresh`/`captureRelease`/`place`/`roomSummary`/`now`)만 호출한다. 인터페이스는 소비자인 FSM이 담당하고(DIP), `liveWorldBinding.ts`가 실 진입 코어·그래프로 연결한다.
+FSM(`sessionFsm.ts`)은 레지스트리·월드 그래프를 직접 만지지 않고 주입된 `SessionLiveWorld`의 콜백(`hydrate`/`isFresh`/`captureRelease`/`place`/`roomSummary`/`now`/`combatState`)만 호출한다. 인터페이스는 소비자인 FSM이 담당하고(DIP), `liveWorldBinding.ts`가 실 진입 코어·그래프로 연결한다.
 
 캐릭터 선택과 생성 완료는 `hydrateAndEnter` 하나를 함께 쓴다.
 
