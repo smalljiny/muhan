@@ -1,7 +1,4 @@
-import type { HpBarTier } from 'shared'
-
-/** 체력 막대 칸 수 상한 — 원본 막대 폭 15칸(creature.c:906). */
-const HP_BAR_CELLS_MAX = 15
+import { HP_BAR_CELLS_MAX, type HpBarTier } from 'shared'
 
 /** 체력 막대 판정 결과 — 칸 수(0~15)와 색 단계. 클라이언트가 그린다. */
 export type HpBar = {
@@ -23,7 +20,7 @@ export function computeHpBar(hpcur: number, hpmax: number): HpBar {
   return { cells, tier: tierOf(st) }
 }
 
-// 색 단계 경계 — 원본 if 사슬(creature.c:906-916) 순서 그대로다.
+// 색 단계 경계 — 원본 if 사슬(creature.c:912-922) 순서 그대로다.
 function tierOf(st: number): HpBarTier {
   if (st > 12) return 'cyan'
   if (st > 10) return 'green'

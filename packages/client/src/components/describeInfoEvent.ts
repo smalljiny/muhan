@@ -19,7 +19,7 @@
 // 감정(appraise) 결과는 describeAppraise에 위임한다(item-burn-appraise 스펙 §3.5).
 // 도움말(help)·환영(welcome) 결과는 문서 줄 배열을 `\n`으로 이은 한 행이다(help-welcome-commands 스펙 §3.6).
 import { withJosa } from 'shared/naming'
-import type { ServerEvent } from 'shared/protocol'
+import { HP_BAR_CELLS_MAX, type ServerEvent } from 'shared/protocol'
 
 import { describeLookEvent } from './describeLookEvent'
 import { describeAppraise } from './describeAppraise'
@@ -30,9 +30,6 @@ type InfoResultEvent = Extract<ServerEvent, { type: 'info:result' }>
 type CompareResult = Extract<InfoResultEvent, { action: 'compare' }>
 type StatusResult = Extract<InfoResultEvent, { action: 'status' }>
 type TimeResult = Extract<InfoResultEvent, { action: 'time' }>
-
-// 원본 체력 막대 폭 15칸.
-const HP_BAR_WIDTH = 15
 
 function describeCompare(event: CompareResult): string {
   const subject = withJosa(event.item, '은/는')
@@ -54,7 +51,7 @@ function describeCompare(event: CompareResult): string {
 }
 
 function describeStatus(event: StatusResult): string {
-  return `${event.name} : [${'='.repeat(event.cells)}${' '.repeat(HP_BAR_WIDTH - event.cells)}]`
+  return `${event.name} : [${'='.repeat(event.cells)}${' '.repeat(HP_BAR_CELLS_MAX - event.cells)}]`
 }
 
 function pad2(value: number): string {
