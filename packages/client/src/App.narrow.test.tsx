@@ -3,7 +3,13 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 
 import { App } from './App'
-import { driveToEntered, emit, makeFakeSocket, sentFramesOfType } from './test/appHarness.testutil'
+import {
+  driveToEntered,
+  driveToResumed,
+  emit,
+  makeFakeSocket,
+  sentFramesOfType,
+} from './test/appHarness.testutil'
 import { openExtraInputs } from './test/extraInputs.testutil'
 import { inventorySnapshotEvent, makeItemView } from './test/inventoryFixtures.testutil'
 import { mapEvent } from './test/mapFixtures.testutil'
@@ -23,6 +29,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -131,6 +138,33 @@ describe('App 좁은 화면의 배치', () => {
     act(() => socket.onclose?.(new CloseEvent('close')))
 
     expect(vitals).toHaveAccessibleDescription('연결이 끊겨 지금 값이 아닙니다')
+  })
+
+  it('아이콘을 1초 눌러 끊고, 다시 눌러 이으면 새 값을 받을 때 체력이 되돌아온다', () => {
+    const socket = renderFull()
+    // 다시 이으면 게임 화면이 새로 만들어지므로 볼 때마다 찾는다.
+    const vitals = () => screen.getByRole('group', { name: '체력과 도력' })
+    const status = screen.getByRole('status', { name: '연결 상태' })
+    const plug = within(screen.getByRole('banner')).getByRole('button')
+    vi.useFakeTimers()
+
+    fireEvent.pointerDown(plug, { isPrimary: true, button: 0 })
+    act(() => {
+      vi.advanceTimersByTime(1000)
+    })
+    expect(socket.close).toHaveBeenCalledTimes(1)
+    expect(status).toHaveAttribute('data-status', 'disconnected')
+    fireEvent.pointerUp(plug, { isPrimary: true, button: 0 })
+    fireEvent.click(plug, { detail: 1 })
+    expect(status).toHaveAttribute('data-status', 'disconnected')
+
+    fireEvent.click(plug)
+    driveToResumed(socket)
+    expect(status).toHaveAttribute('data-status', 'ready')
+    expect(vitals()).toHaveAccessibleDescription('연결이 끊겨 지금 값이 아닙니다')
+
+    emit(socket, statsEvent(makeStats()))
+    expect(vitals()).not.toHaveAccessibleDescription()
   })
 
   it('넓은 화면에는 요약, 출구 줄, 패널 버튼이 없다', () => {

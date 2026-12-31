@@ -117,9 +117,14 @@ function goesSideways({ overflowX, textOverflow, sideRow }: Sideways): boolean {
 function clipLetter(letter: Letter, frames: readonly Frame[], problems: Set<string>): Rect {
   let { l, t, r, b } = letter
   let [checksX, checksY] = [true, true]
+  let floating = false
   for (let box = frames[letter.frame]; box !== undefined; box = frames[box.parent]) {
     // display: contents인 요소는 칸이 없다.
     if (box.display === 'inline' || box.display === 'contents') continue
+    // 겹쳐 띄운 칸은 저를 연 버튼의 칸 밖에 놓인다. 그 위로는 넘친 것을 자르는 조상만 본다.
+    const clips = box.overflowX !== 'visible' || box.overflowY !== 'visible'
+    if (floating && !clips && box.position !== 'fixed') continue
+    floating ||= box.position === 'absolute'
     checksX &&= !goesSideways(box)
     checksY &&= box.overflowY !== 'auto' && !box.clamped
     const outX = letter.l < box.l - SLACK || letter.r > box.r + SLACK

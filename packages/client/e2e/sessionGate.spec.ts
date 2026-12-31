@@ -182,11 +182,11 @@ for (const [name, viewport, size] of [
       await expectNothingBroken(page)
     })
 
-    test('끊긴 접속 화면에서 재연결과 로그아웃이 함께 눌린다', async ({ page }) => {
+    test('끊긴 접속 화면에서 연결 아이콘과 로그아웃이 함께 눌린다', async ({ page }) => {
       await serveSession(page, { authenticated: true })
       await page.routeWebSocket('**/game', (socket) => socket.close())
       await page.goto('/')
-      await expectPressable(page, '재연결')
+      await expectPressable(page, '끊김, 눌러서 다시 연결')
       await expectPressable(page, '로그아웃')
       await expectNothingBroken(page)
     })

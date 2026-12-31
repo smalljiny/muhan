@@ -46,33 +46,34 @@
 
 ## Story List
 
-### [ ] Story 1: 끊긴 뒤의 체력과 도력을 흐리게 보인다
+### [x] Story 1: 끊긴 뒤의 체력과 도력을 흐리게 보인다
 - **Type**: tdd
 - **Goal**: 연결이 끊긴 때부터 새 `character:stats`를 받을 때까지 좁은 화면의 체력과 도력을 마지막 값 그대로 흐리게 보이고 지금 값이 아님을 알린다(G8).
 - **Tasks**:
-  - [ ] T1.1 — shared를 빌드한다
+  - [x] T1.1 — shared를 빌드한다
     - 저장소 루트에서 `pnpm --filter shared build`
-  - [ ] T1.2 — statsStale의 전이를 테스트로 적는다
+  - [x] T1.2 — statsStale의 전이를 테스트로 적는다
     - 파일: `packages/client/src/transport/wsClient.stats.test.ts`. `makeHarness`, `connectedHarness`를 쓴다.
     - 새 사례: 처음은 `false`. `disconnect()`와 서버가 닫은 것(소켓의 `onclose`) 모두 `true`. 다시 연결해 `session:resumed`(같은 캐릭터)를 받고도 `true`이며 `stats`의 참조는 그대로다. `character:stats`를 받으면 `false`이고 그 밖의 이벤트로는 바뀌지 않는다.
     - 새 사례: 구독자가 `status: 'disconnected'`를 처음 본 스냅샷에서 이미 `true`이고, 새 `stats`를 처음 본 스냅샷에서 이미 `false`다.
-  - [ ] T1.3 — 흐린 표시와 설명을 테스트로 적는다
+  - [x] T1.3 — 흐린 표시와 설명을 테스트로 적는다
     - `packages/client/src/components/VitalsSummary.test.tsx`: `stale`이면 두 숫자와 두 막대의 색이 `var(--color-button-disabled-text)`이고, 묶음의 설명이 `연결이 끊겨 지금 값이 아닙니다`이며, 숫자와 `meter`의 값은 그대로다. 보존: `stale`이 아니면 설명이 없고 색은 지금과 같다.
     - `packages/client/src/App.narrow.test.tsx`: 스탯을 받은 뒤 소켓이 닫히면 묶음에 설명이 생긴다.
-  - [ ] T1.4 — 고치기 전 코드에서 새 사례가 단정 실패로 끝나는지 확인한다
+  - [x] T1.4 — 고치기 전 코드에서 새 사례가 단정 실패로 끝나는지 확인한다
     - 완료 기준의 vitest 명령을 돌린다. 보존 사례는 실패 확인으로 세지 않는다.
-  - [ ] T1.5 — WsClientSnapshot에 statsStale을 더한다
+  - [x] T1.5 — WsClientSnapshot에 statsStale을 더한다
     - 파일: `packages/client/src/transport/wsClient.ts`. 필드 주석에 세 전이를 적는다.
     - `markDisconnected`에서 `mapState`를 바꾸는 할당에 `statsStale: true`를 함께 넣어, 끊긴 상태를 알리는 스냅샷과 같게 한다.
     - `recordEvent`의 스냅샷 할당에서 `character:stats`이면 `false`로 둔다.
-  - [ ] T1.6 — VitalsSummary에 stale을 더하고 GameScreen에서 넘긴다
+  - [x] T1.6 — VitalsSummary에 stale을 더하고 GameScreen에서 넘긴다
     - `VitalsSummary.tsx`: `stale?: boolean`. 숫자와 막대의 색을 바꾸고, `useId`로 이은 `visually-hidden` 글을 `aria-describedby`로 묶음에 잇는다. `VitalsSummary.module.css`의 `.summary`를 숨긴 글의 기준 칸(`position: relative`)으로 두고 이름과 최대치의 글자도 같은 색으로 흐리게 한다.
     - `GameScreen.tsx`: `snapshot.statsStale`을 넘긴다. 자리는 Story 3까지 그대로다. `나` 패널은 바꾸지 않는다(G9).
 - **Completion Criteria**:
-  - [ ] T1.2와 T1.3의 새 사례(보존 제외)가 고치기 전 코드에서 단정 실패로 끝난 것을 확인했다.
-  - [ ] 통과한다: `pnpm --filter client exec vitest run src/transport/wsClient.stats.test.ts src/components/VitalsSummary.test.tsx src/App.narrow.test.tsx src/App.panels.test.tsx`
-  - [ ] 값, `meter`, 흐리지 않을 때의 색을 보는 기존 `VitalsSummary` 사례 넷을 고치지 않고 통과한다.
-  - [ ] `pnpm --filter client type-check`, `pnpm --filter client lint`, `pnpm knip`이 모두 exit 0이다.
+  - [x] T1.2와 T1.3의 새 사례(보존 제외)가 고치기 전 코드에서 단정 실패로 끝난 것을 확인했다.
+  - [x] 통과한다: `pnpm --filter client exec vitest run src/transport/wsClient.stats.test.ts src/components/VitalsSummary.test.tsx src/App.narrow.test.tsx src/App.panels.test.tsx`
+  - [x] 값, `meter`, 흐리지 않을 때의 색을 보는 기존 `VitalsSummary` 사례 넷을 고치지 않고 통과한다.
+  - [x] `pnpm --filter client type-check`, `pnpm --filter client lint`, `pnpm knip`이 모두 exit 0이다.
+- **Done**: f60ccd131714c4aca9047771737daf148e8eac70
 - **Commit**: `feat(client): 끊긴 뒤의 체력과 도력을 흐리게 보인다`
   ```
   같은 캐릭터로 다시 이어지면 새 값이 오기 전에 옛 값이 지금 값처럼 보였다.

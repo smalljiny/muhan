@@ -225,7 +225,8 @@ for (const [name, viewport] of VIEWPORTS) {
 
       await page.routeWebSocket('**/game', (socket) => socket.close())
       await page.reload()
-      await expect(button(page, '재연결')).toBeVisible()
+      const reconnect = viewport.width <= 1080 ? '끊김, 눌러서 다시 연결' : '재연결'
+      await expect(button(page, reconnect)).toBeVisible()
       expect(await brokenText(page.locator('body'))).toEqual([])
     })
 
