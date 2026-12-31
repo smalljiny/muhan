@@ -77,7 +77,9 @@ pnpm 버전은 루트 `package.json`의 `packageManager: "pnpm@10.33.0"`가 단�
 
 `pnpm audit`(전체)과 `pnpm audit --prod`가 모두 0건인 상태를 기준으로 한다. 루트 `package.json`에는 `pnpm.overrides`를 두지 않는다. transitive 노드는 부모 패키지의 선언 범위 안에서 수정본으로 해석되며, 해석 결과는 `pnpm-lock.yaml`이 고정한다.
 
-catalog 핀 가운데 `fastify ^5.12.5`·`zod ^4.6.6`·`vite ^7.3.7`·`vitest`·`@vitest/coverage-v8 ^4.1.12`·`mongodb-memory-server ^12.0.0`의 하한은 취약점 기준선이다. 각 하한은 그 패키지에 보고된 권고를 모두 충족하는 최소 버전이다. caret 범위는 권고의 취약 구간과 겹치지 않으므로, lockfile을 다시 만들어도 그 권고에 걸리는 버전은 선택되지 않는다. 하한을 낮추면 이 보장이 깨진다. `@vitest/coverage-v8`은 자체 권고가 없지만 vitest와 같은 버전이어야 해서 함께 맞춘다. `mongodb-memory-server`는 11.x가 `mongodb`를 `~7.5.0`으로 고정해 드라이버 권고(SRV 검증·타임아웃 응답·OIDC)에 걸리므로 드라이버를 `^7.9.0`으로 받는 12를 하한으로 둔다.
+catalog 핀 가운데 `fastify ^5.12.5`·`zod ^4.6.6`·`vite ^7.3.7`·`vitest`·`@vitest/coverage-v8 ^4.1.12`·`mongodb-memory-server ^12.0.0`·`ws ^8.23.4`의 하한은 취약점 기준선이다. 각 하한은 그 패키지에 보고된 권고를 모두 충족하는 최소 버전이다. caret 범위는 권고의 취약 구간과 겹치지 않으므로, 이 범위로 직접 선언한 의존성은 lockfile을 다시 만들어도 그 권고에 걸리는 버전이 선택되지 않는다. 하한을 낮추면 이 보장이 깨진다. `@vitest/coverage-v8`은 자체 권고가 없지만 vitest와 같은 버전이어야 해서 함께 맞춘다. `mongodb-memory-server`는 11.x가 `mongodb`를 `~7.5.0`으로 고정해 드라이버 권고(SRV 검증·타임아웃 응답·OIDC)에 걸리므로 드라이버를 `^7.9.0`으로 받는 12를 하한으로 둔다.
+
+`ws`의 하한은 직접 선언한 `packages/server`의 개발 의존성에만 적용된다. 서버 실행에 쓰는 `ws`는 `@fastify/websocket`이 선언한 `^8.16.0`을 따르므로 이 하한만으로는 보장되지 않고, 버전은 `pnpm-lock.yaml`이 고정한다. `@fastify/websocket ^11.3.8`은 취약점이 아니라 호환 때문에 둔 하한이다. 11.3.7의 테스트용 `injectWS`는 버전 헤더를 숫자로 넣어 `ws` 8.23.4가 400으로 거절한다.
 
 감사는 로컬 `pnpm audit`으로 확인한다. CI에는 `pnpm audit` 게이트가 없다(운영 정책을 먼저 정해야 하는 별도 토픽). 그래서 새 권고나 lockfile 재해석으로 생긴 회귀는 로컬 감사 때 드러난다.
 

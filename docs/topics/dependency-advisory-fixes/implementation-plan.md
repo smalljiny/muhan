@@ -2,7 +2,7 @@
 
 ## Overview
 
-`pnpm audit`이 알리는 취약점 9건을 고친 버전으로 올려 없앤다. 카탈로그의 `ws` 하한을 올리고, 잠금 파일에서 취약한 간접 의존성 세 항목만 지워 다시 해석하고, 기준 문서의 취약점 기준선을 맞춘다. 바뀌는 파일은 `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `docs/specs/monorepo.md` 세 개다. 카탈로그와 잠금 파일은 함께 바뀌어야 `--frozen-lockfile`이 통과하고, 기준 문서는 그 카탈로그 하한을 적는 것이므로 Story 하나, 커밋 하나로 묶는다.
+`pnpm audit`이 알리는 취약점 9건을 고친 버전으로 올려 없앤다. 카탈로그의 `ws`와 `@fastify/websocket` 하한을 올리고, 잠금 파일에서 취약한 간접 의존성 세 항목만 지워 다시 해석하고, 기준 문서의 취약점 기준선을 맞춘다. 바뀌는 파일은 `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `docs/specs/monorepo.md` 세 개다. 카탈로그와 잠금 파일은 함께 바뀌어야 `--frozen-lockfile`이 통과하고, 기준 문서는 그 카탈로그 하한을 적는 것이므로 Story 하나, 커밋 하나로 묶는다.
 
 ## Spec Reference
 > Based on: `docs/topics/dependency-advisory-fixes/spec.md`
@@ -11,10 +11,10 @@
 
 ### [ ] Story 1: 취약한 의존성을 고친 버전으로 올린다
 - **Type**: config
-- **Goal**: 다섯 패키지만 올려 두 감사를 0건으로 만들고, 기준 문서에 `ws` 하한과 근거를 적는다.
+- **Goal**: 여섯 패키지만 올려 두 감사를 0건으로 만들고, 기준 문서에 두 하한과 근거를 적는다.
 - **Tasks**:
-  - [ ] T1.1 — 카탈로그의 ws 하한을 ^8.23.4로 올린다
-    - `pnpm-workspace.yaml`의 `ws: ^8.21.0`만 바꾼다. `package.json`에 `pnpm.overrides`를 두지 않는다.
+  - [ ] T1.1 — 카탈로그의 ws 하한을 ^8.23.4로, @fastify/websocket 하한을 ^11.3.8로 올린다
+    - `pnpm-workspace.yaml`의 `ws: ^8.21.0`과 `'@fastify/websocket': ^11.2.0`만 바꾼다. 뒤의 것은 구현 중 사용자 승인으로 더했다(스펙 §4). `package.json`에 `pnpm.overrides`를 두지 않는다.
   - [ ] T1.2 — 잠금 파일에서 취약한 세 항목을 지우고 다시 해석한다
     - `pnpm-lock.yaml`의 `packages`와 `snapshots` 두 절에서 아래 항목 블록을 하나씩, 모두 여섯 블록 지운다. 줄 번호가 아니라 항목 이름으로 찾는다.
       - `'@isaacs/nonrecursive-glob-match@1.1.0'`
@@ -30,6 +30,7 @@
     - `docs/specs/monorepo.md`의 "의존성 취약점 기준" 절에서 catalog 하한을 나열한 문단에 `ws ^8.23.4`를 더한다.
     - 근거를 함께 적는다. 이 하한은 직접 선언한 범위(`packages/server`의 개발 의존성)에서 취약한 버전을 뺀다. 서버 실행에 쓰는 `ws`는 `@fastify/websocket`이 선언한 `^8.16.0`을 따르므로 하한만으로는 보장되지 않고, 버전은 `pnpm-lock.yaml`이 고정한다.
     - 같은 문단의 "lockfile을 다시 만들어도 그 권고에 걸리는 버전은 선택되지 않는다"는 문장이 서버 실행용 `ws`에도 성립하는 것처럼 읽히지 않게 쓴다.
+    - `@fastify/websocket ^11.3.8`은 취약점이 아니라 호환 때문에 둔 하한이라는 점과 그 이유를 적는다.
     - 다른 절과 다른 하한은 고치지 않는다.
   - [ ] T1.5 — 잠금 파일대로 설치하고 정적 검사와 테스트를 실행한다
     - 실행 순서: `pnpm install --frozen-lockfile` → `pnpm deps:check` → `pnpm knip` → `pnpm build` → `pnpm type-check` → `pnpm lint` → `pnpm test`. `dist`가 있으면 `deps:check`가 일부 import를 보지 못하므로 CI처럼 빌드 전에 돌린다.
@@ -40,20 +41,23 @@
 - **Completion Criteria**:
   - [ ] G1: `pnpm audit`과 `pnpm audit --prod`가 각각 종료 코드 0이고 `No known vulnerabilities found`를 출력한다
   - [ ] G2: `grep -nE '^  ws@' pnpm-lock.yaml`이 정확히 두 줄(`packages`와 `snapshots`)을 출력하고, 두 줄의 버전이 같으며 8.23.4 이상이다
-  - [ ] G3: `git diff HEAD -U0 -- pnpm-lock.yaml | grep -E "^[+-]  '?[^ ]+@[0-9][^ ]*:"`에 나오는 패키지가 `ws`, `js-yaml`, `minimatch`, `@isaacs/nonrecursive-glob-match`, `brace-expansion` 다섯뿐이고, 각각 옛 버전 삭제 두 줄과 새 버전 추가 두 줄이다(모두 20줄). 새 버전은 스펙 §3.1의 "바꿀 버전" 이상이고 메이저는 같다
-  - [ ] G3: `git diff HEAD -- pnpm-lock.yaml`의 나머지 변경은 `ws`의 `specifier`와, 위 다섯 패키지의 버전 참조·`resolution`·`engines`·의존성 줄뿐이다
+  - [ ] G3: `git diff HEAD -U0 -- pnpm-lock.yaml | grep -E "^[+-]  '?[^ ]+@[0-9][^ ]*:"`에 나오는 패키지가 `ws`, `js-yaml`, `minimatch`, `@isaacs/nonrecursive-glob-match`, `brace-expansion`, `@fastify/websocket` 여섯뿐이고, 각각 옛 버전 삭제 두 줄과 새 버전 추가 두 줄이다(모두 24줄). 새 버전은 스펙 §3.1의 "바꿀 버전" 이상이고 메이저는 같다
+  - [ ] G3: `git diff HEAD -- pnpm-lock.yaml`의 나머지 변경은 `ws`와 `@fastify/websocket`의 `specifier`와, 위 여섯 패키지의 버전 참조·`resolution`·`engines`·의존성 줄뿐이다
   - [ ] G3: `grep -cE '^  (minimatch@3\.1\.5|brace-expansion@1\.1\.22):' pnpm-lock.yaml`이 `4`를 출력한다(그대로 둔 두 항목이 두 절에 남아 있다)
   - [ ] G4: `pnpm install --frozen-lockfile`, `pnpm deps:check`, `pnpm knip`, `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`가 모두 종료 코드 0이다
   - [ ] G4: e2e 스택의 서버 컨테이너에서 확인한 `ws` 버전이 G2의 버전과 같다(명령은 "e2e 실행 조건" 3번)
   - [ ] G4: `pnpm --filter client e2e`가 종료 코드 0이고, 출력에 실제로 실행된 테스트의 `passed` 수가 1 이상이며 `failed`가 없다
-  - [ ] G5: `grep -n 'ws ^8.23.4' docs/specs/monorepo.md`가 "의존성 취약점 기준" 절의 줄을 출력하고, 같은 절에 서버 실행용 `ws`는 `@fastify/websocket`의 범위를 따르며 잠금 파일이 고정한다는 설명이 있다
-  - [ ] `git diff --name-only HEAD`가 `docs/specs/monorepo.md`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` 세 줄만 출력한다(소스 코드, 테스트, `package.json`은 바뀌지 않는다)
+  - [ ] G5: `grep -n 'ws ^8.23.4' docs/specs/monorepo.md`가 "의존성 취약점 기준" 절의 줄을 출력하고, 같은 절에 서버 실행용 `ws`는 `@fastify/websocket`의 범위를 따르며 잠금 파일이 고정한다는 설명과 `@fastify/websocket ^11.3.8`이 호환 때문에 둔 하한이라는 설명이 있다
+  - [ ] `git diff --name-only HEAD`가 `docs/specs/monorepo.md`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` 세 줄만 출력한다(범위를 넓히며 고친 토픽 문서 `docs/topics/dependency-advisory-fixes/`는 빼고 본다. 소스 코드, 테스트, `package.json`은 바뀌지 않는다)
 - **Commit**: `fix(deps): 취약점이 알려진 의존성을 고친 버전으로 올린다`
   ```
   카탈로그의 ws 하한을 ^8.23.4로 올리고, 잠금 파일에서 js-yaml, minimatch,
   @isaacs/nonrecursive-glob-match를 다시 해석한다. 새 minimatch의 요구로
   brace-expansion 5.x도 함께 오른다. pnpm audit 9건과
   pnpm audit --prod 4건이 모두 0건이 된다.
+
+  @fastify/websocket 하한도 ^11.3.8로 올린다. 11.3.7의 injectWS는 버전
+  헤더를 숫자로 넣어 새 ws가 400으로 거절하고, 소켓 테스트가 실패한다.
 
   서버 실행에 쓰는 ws는 @fastify/websocket의 범위를 따르고 잠금 파일이
   고정한다는 점을 기준 문서에 적는다.
@@ -84,7 +88,7 @@ e2e를 실행하지 못하면 해당 완료 기준을 통과로 표시하지 않
 |---|---|
 | G1 감사 0건 | Story 1, T1.3 |
 | G2 `ws` 한 버전, 8.23.4 이상 | Story 1, T1.1·T1.3 |
-| G3 다섯 패키지만 변경 | Story 1, T1.2·T1.3 |
+| G3 여섯 패키지만 변경 | Story 1, T1.2·T1.3 |
 | G4 설치·검사·테스트·e2e 통과 | Story 1, T1.5·T1.6 |
 | G5 기준 문서의 기준선과 근거 | Story 1, T1.4 |
 

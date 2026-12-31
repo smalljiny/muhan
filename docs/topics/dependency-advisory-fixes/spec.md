@@ -34,9 +34,9 @@
 
 - **G1**: `pnpm audit`과 `pnpm audit --prod`가 모두 0건이다.
 - **G2**: `pnpm-lock.yaml`에 `ws`가 한 버전만 있고, 그 버전이 8.23.4 이상이다.
-- **G3**: `pnpm-lock.yaml`에서 §3.1 표의 다섯 패키지 말고는 버전이 바뀌지 않는다.
+- **G3**: `pnpm-lock.yaml`에서 §3.1 표의 여섯 패키지 말고는 버전이 바뀌지 않는다.
 - **G4**: `pnpm install --frozen-lockfile`, build, type-check, lint, test, `pnpm deps:check`, `pnpm knip`, 클라이언트 e2e가 통과한다.
-- **G5**: `docs/specs/monorepo.md`의 취약점 기준선에 `ws ^8.23.4`와 그 근거가 있다.
+- **G5**: `docs/specs/monorepo.md`의 취약점 기준선에 `ws ^8.23.4`와 그 근거, `@fastify/websocket ^11.3.8`을 둔 이유가 있다.
 
 ## 3. Architecture
 
@@ -49,6 +49,7 @@
 | `minimatch` | 11.0.12 | 11.0.31 | `typescript-eslint` → `@typescript-eslint/typescript-estree` |
 | `@isaacs/nonrecursive-glob-match` | 1.1.0 | 1.1.14 | `minimatch` |
 | `brace-expansion` | 5.1.0 | 5.1.6 | `minimatch`. 취약점은 없고, 새 `minimatch`가 `^5.1.6`을 요구한다 |
+| `@fastify/websocket` | 11.3.7 | 11.3.8 | `packages/server`의 의존성. 취약점은 없고, 11.3.7의 `injectWS`가 만드는 요청을 새 `ws`가 400으로 거절한다 |
 
 함께 설치된 `minimatch` 3.1.5는 권고 대상이 아니어서 그대로 둔다.
 
@@ -56,20 +57,20 @@
 
 | 파일 | 변경 |
 |---|---|
-| `pnpm-workspace.yaml` | 카탈로그의 `ws`를 `^8.21.0`에서 `^8.23.4`로 올린다 |
+| `pnpm-workspace.yaml` | 카탈로그의 `ws`를 `^8.21.0`에서 `^8.23.4`로, `@fastify/websocket`을 `^11.2.0`에서 `^11.3.8`로 올린다 |
 | `pnpm-lock.yaml` | §3.1 표의 버전으로 다시 해석한다 |
-| `docs/specs/monorepo.md` | 취약점 기준선 목록에 `ws ^8.23.4`를 더한다. 서버 실행에 쓰는 `ws`의 버전은 잠금 파일이 고정한다는 설명을 함께 적는다 |
+| `docs/specs/monorepo.md` | 취약점 기준선 목록에 `ws ^8.23.4`를 더한다. 서버 실행에 쓰는 `ws`의 버전은 잠금 파일이 고정한다는 설명과 `@fastify/websocket ^11.3.8`을 둔 이유를 함께 적는다 |
 
 소스 코드와 `package.json`은 바꾸지 않는다.
 
 ### 3.3 잠금 파일을 다시 해석하는 방법
 
-1. 카탈로그의 `ws` 하한을 올린다.
+1. 카탈로그의 `ws`와 `@fastify/websocket` 하한을 올린다.
 2. `pnpm-lock.yaml`의 `packages`와 `snapshots`에서 `js-yaml@4.3.2`, `minimatch@11.0.12`, `@isaacs/nonrecursive-glob-match@1.1.0` 항목을 지운다.
 3. `pnpm install --lockfile-only`로 다시 해석한다. 지운 항목은 부모가 선언한 범위 안의 최신 버전이 된다.
-4. `git diff`로 다섯 패키지만 바뀌었는지 확인한다.
+4. `git diff`로 여섯 패키지만 바뀌었는지 확인한다.
 
-2026-12-31에 임시 폴더에서 이 순서로 실행해 §3.1 표의 버전이 나왔고, 두 감사가 모두 0건이었다. 그때 build와 테스트는 실행하지 않았다.
+2026-12-31에 임시 폴더에서 `@fastify/websocket`을 뺀 이 순서로 실행해 §3.1 표의 나머지 다섯 패키지 버전이 나왔고, 두 감사가 모두 0건이었다. 그때 build와 테스트는 실행하지 않았다. `@fastify/websocket`은 구현하면서 더했다(§4).
 
 ### 3.4 확인
 
@@ -86,6 +87,7 @@
 | `pnpm.overrides` | 쓰지 않는다 | 고친 버전이 모두 부모가 선언한 범위 안에 있다(`js-yaml ^4.3.2`, `minimatch ^11.0.1`, `ws ^8.16.0`). `monorepo.md`도 두지 않는다고 정했다 |
 | `ws`의 하한 | 카탈로그에서 `^8.23.4`로 올린다 | 직접 선언한 범위에서 취약한 버전을 뺀다. 서버 실행에 쓰는 `ws`는 `@fastify/websocket`의 `^8.16.0`을 따르므로 하한만으로는 보장되지 않고, 잠금 파일이 고정한다 |
 | lint 도구 쪽의 하한 | 올리지 않는다 | 직접 선언한 의존성이 아니다. 간접 의존성은 잠금 파일이 고정한다는 기존 기준을 따른다 |
+| `@fastify/websocket`의 하한 | 카탈로그에서 `^11.3.8`로 올린다(구현 중 추가, 사용자 승인) | `ws` 8.23.4는 버전 헤더를 문자열 `'13'`과 비교한다. 11.3.7의 `injectWS`는 숫자 `13`을 넣어 서버 소켓 테스트 120개가 400으로 실패했다. 11.3.8은 이 값만 문자열로 바꿨다. 직접 의존성이라 잠금 항목만 지우면 11.3.7로 다시 고정되므로 하한을 올린다 |
 
 ## 5. Non-goals
 
