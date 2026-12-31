@@ -1,7 +1,7 @@
 // 버튼으로 한 일을 다시 칠 수 있는 명령 글로 적는다(web-client-command-log 스펙 §3.3). 버튼은 이 글을
 // 로그에만 쓰고 프레임은 id로 지목한다. 추천 버튼은 이 글을 그대로 보낸다(web-client-suggestions 스펙 §3.1).
 //   품목 표에서 고른 상품의 `사`와 받은 편지의 답장도 그렇다(web-client-log-tables 스펙 §3.3, web-client-letter-table
-//   스펙 §3.2).
+//   스펙 §3.2). 싸움 버튼의 기술도 이 글을 보낸다(fight-buttons 스펙 §3.1).
 // - 대상은 이름의 첫 단어와 번호로 적는다. 입력줄은 공백에서 인자를 나누고 서버는 이름의 앞부분이 맞는 대상을
 //   차례로 센다(matchTarget).
 // - 그렇게 부를 수 있는지는 만든 글을 입력줄 해석기로 풀어 본다. 규칙을 여기 따로 두면 해석기와 어긋난다.
@@ -12,6 +12,8 @@
 import type { ClientCommand, ItemUseVerb } from 'shared/protocol'
 
 import { interpretCommandLine } from './interpretCommandLine.js'
+import type { MeleeSkill } from './interpretMeleeSkillCommand.js'
+import type { TurnCooldownSkill } from './interpretTurnCooldownSkillCommand.js'
 import { MAP_COMMAND_TEXT } from './mapCommand.js'
 
 /** 대상을 받는 동사와, 그 글이 풀려야 하는 명령. */
@@ -29,11 +31,44 @@ const COMMAND_TYPES = {
   가: 'world:go',
   주문: 'progress:cast',
   사: 'item:shop',
+  교란: 'skill:melee',
+  차기: 'skill:melee',
+  혈도봉쇄: 'skill:turnCooldown',
+  독살포: 'skill:turnCooldown',
+  방혼술: 'skill:turnCooldown',
+  흡성대법: 'skill:turnCooldown',
 } as const satisfies Readonly<Record<string, ClientCommand['type']>>
 
 export type CallableVerb = keyof typeof COMMAND_TYPES
-/** `<대상> <동사>`로 적는 동사. 출구와 주문은 글의 모양이 달라 따로 만든다. */
-export type TargetVerb = Exclude<CallableVerb, '가' | '주문'>
+
+/**
+ * 싸움을 여는 기술. 이미 나와 싸우는 몬스터에게 쓰면 서버가 늘 거부한다(command7.c:383 `기습`, command8.c:529 `맹공`).
+ */
+type OpeningSkill = 'backstab' | 'bash'
+
+export function isOpeningSkill(skill: MeleeSkill | TurnCooldownSkill): skill is OpeningSkill {
+  return skill === 'backstab' || skill === 'bash'
+}
+
+/** 싸우는 동안 되풀이하는 기술의 와이어 이름마다 쓰는 동사. 싸움을 여는 기술은 없다. */
+export const SKILL_VERBS = {
+  circle: '교란',
+  kick: '차기',
+  magic_stop: '혈도봉쇄',
+  poison_mon: '독살포',
+  turn: '방혼술',
+  absorb: '흡성대법',
+} as const satisfies Readonly<
+  Record<Exclude<MeleeSkill, OpeningSkill> | TurnCooldownSkill, CallableVerb>
+>
+
+export type SkillVerb = (typeof SKILL_VERBS)[keyof typeof SKILL_VERBS]
+
+/**
+ * `<대상> <동사>`로 적는 동사. 출구와 주문은 글의 모양이 달라 따로 만든다. 기술은 부를 수 있을 때만 적으므로 이름
+ * 전체로 물러나는 글(targetCommandText)에 쓰지 않는다.
+ */
+export type TargetVerb = Exclude<CallableVerb, '가' | '주문' | SkillVerb>
 
 /** 소지품의 종류마다 쓰는 동사. */
 export const ITEM_USE_VERBS: Readonly<Record<ItemUseVerb, TargetVerb>> = {
@@ -69,6 +104,11 @@ export function callsTarget(
   if (result.command.type === 'item:shop' && result.command.action !== 'buy') return false
   // 이름의 뒷말이 물어볼 말로 읽히면 기본 대화가 아니다.
   if (result.command.type === 'talk:ask' && result.command.keyword !== undefined) return false
+  // 기술은 여럿이 같은 종류의 명령을 쓴다.
+  if (result.command.type === 'skill:melee' || result.command.type === 'skill:turnCooldown') {
+    const { skill } = result.command
+    if (isOpeningSkill(skill) || SKILL_VERBS[skill] !== verb) return false
+  }
   const fields: Readonly<Record<string, unknown>> = result.command
   const [name, number] =
     verb === '가' ? [fields.exit, fields.exitOrdinal] : [fields.target, fields.ordinal]

@@ -93,7 +93,7 @@ function actionsFor(
 }
 
 /** 몬스터의 이름. 같은 이름은 둘째부터 번호를 붙인다. */
-function creatureLabel(names: readonly string[], index: number): string {
+export function creatureLabel(names: readonly string[], index: number): string {
   const name = names[index] ?? ''
   return numbered(name, names.slice(0, index + 1).filter((other) => other === name).length)
 }

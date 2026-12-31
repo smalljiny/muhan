@@ -2,6 +2,8 @@
 // 좁은 화면에서는 맨 위에 `메뉴`가 든 출구 줄이 온다. `주문`은 그 메뉴에, 추가 입력의 것은 메뉴에서 여는 `설정` 패널에 있다.
 // 로그의 품목 표에서 상품을 고르면 그 부름말을 채우고 `사`만 추천한다. 채운 줄에서 벗어나면 고른 것을 푼다.
 // 모르는 명령을 보낸 뒤에는 글을 치거나 추천 줄로 다른 명령을 보낼 때까지 고쳐 쓴 글과 `도움말`을 추천한다.
+// 터치 화면에서 싸우는 동안에는 빈 입력줄의 추천 줄에 싸움 버튼을 둔다(useFightButtons.ts).
+// 싸우지 않는 것이 확실하면 `도망`이 흐리다.
 // 설정 표의 도망수치를 누르면 이름 버튼처럼 그 이름을 채운다.
 // 편지나 게시글을 쓰는 동안에는 입력란 자리에 글쓰기 칸이 온다. 치던 줄은 여기서 들고 있어 칸을 닫으면 돌아온다.
 // 칸이 닫히면 돌아온 입력줄에 초점을 둔다. 쓰는 동안 좁은 화면에서는 칸이 남은 높이에 맞춰 줄어든다.
@@ -23,6 +25,7 @@ import { canTrainHere, canUseUpDmg } from 'shared/progression'
 import type { AliasEntry } from 'shared/protocol'
 
 import { typedLine, type InputLine } from '../commandLine/commandHistory'
+import { cannotFlee } from '../commandLine/fightButtons'
 import { isRoomSay } from '../commandLine/roomSay'
 import {
   productSuggestions,
@@ -31,11 +34,12 @@ import {
   unknownCommandSuggestions,
   type Suggestions,
 } from '../commandLine/suggestions'
+import type { CombatState } from '../transport/combatState'
 import type { InventoryState } from '../transport/inventoryState'
 import type { KnownSpells } from '../transport/knownSpellsState'
 import type { GameActions } from '../useGameActions'
 import type { RoomState } from '../transport/roomState'
-import type { CastTarget } from '../transport/wsClient'
+import type { CastTarget, LoggedEvent } from '../transport/wsClient'
 import { ChannelFilter } from './ChannelFilter'
 import { CommandInput, type CommandInputProps } from './CommandInput'
 import { ComposeBox, type ComposeBoxProps } from './ComposeBox'
@@ -50,6 +54,7 @@ import { TellSoundCheckbox } from './TellSoundCheckbox'
 import { TextSizePicker } from './TextSizePicker'
 import type { ChannelFilterState } from './useChannelFilter'
 import { useDialogTapGuard } from './useDialogTapGuard'
+import { useFightButtons } from './useFightButtons'
 import { useLostFocus, type FocusHandlers } from './useFocusKeeper'
 import { isLost } from './useMovedButtonFocus'
 import type { TellSoundState } from './useTellSound'
@@ -92,6 +97,10 @@ export interface InputAreaProps {
   knownSpells: KnownSpells | null
   /** 지금 도력. 서랍에서 모자란 주문을 막는다. 모르면 null이다. */
   mana: number | null
+  /** 본인의 싸움 상태. 터치 배치에서 싸움 버튼과 `도망`의 흐림을 정한다. 모르면 null이다. */
+  combat: CombatState | null
+  /** 받은 이벤트. 마지막으로 때린 상대와 마지막에 쓴 기술을 여기서 안다. */
+  events: readonly LoggedEvent[]
   /** 지금 직업의 번호. 방과 함께 `수련`과 `잠력격발`을 보일지 정한다. 모르면 null이고 둘 다 보이지 않는다. */
   characterClass: number | null
   actions: GameActions
@@ -335,6 +344,8 @@ export function InputArea({
   selfCharacterId,
   knownSpells,
   mana,
+  combat,
+  events,
   characterClass,
   actions,
   channelFilter,
@@ -375,6 +386,18 @@ export function InputArea({
   const suggestions = useSuggestions(composing, picked, unknown, source)
   const { onSubmit } = commandLine
   const presses = linePresses({ narrow, focusLine, changeLine, fill, onSubmit })
+  const idle = !composing && text.trim() === ''
+  const fight = useFightButtons({
+    shown: touch && !typing && picked === null && idle,
+    combat,
+    room,
+    knownSpells,
+    mana,
+    events,
+    actions,
+    onSubmit,
+    onBeforeSend: dismiss,
+  })
   // 고쳐 쓴 글을 두드리는 동안 그 자리에 온 동작, 말하기, 주문이 나가는 것을 막는다. 이름 버튼 뒤에는 동작을 이어
   // 누르므로 막지 않는다.
   const tapGuard = useTapGuard()
@@ -433,7 +456,9 @@ export function InputArea({
           <SuggestionBar
             suggestions={suggestions}
             text={text}
-            idle={!composing && text.trim() === ''}
+            idle={idle}
+            fight={fight}
+            fleeOff={touch && cannotFlee(combat)}
             picked={
               pickedWord === '' ? null : { text: pickedWord, onClear: clearPicked, focusHandlers }
             }
