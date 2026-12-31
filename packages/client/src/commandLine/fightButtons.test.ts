@@ -9,7 +9,7 @@ import {
   type CreatureSpec,
 } from '../test/roomFixtures.testutil.js'
 import { SERVER_EVENT_SAMPLES } from '../test/serverEventSamples.testutil.js'
-import { HEAL, makeSpell } from '../test/spellFixtures.testutil.js'
+import { FLAME, HEAL } from '../test/spellFixtures.testutil.js'
 import type { CombatState } from '../transport/combatState.js'
 import type { KnownSpells } from '../transport/knownSpellsState.js'
 import type { RoomState } from '../transport/roomState.js'
@@ -21,8 +21,6 @@ type EventOf<T extends ServerEvent['type']> = Extract<ServerEvent, { type: T }>
 type MeleeResult = EventOf<'skill:meleeResult'>
 type TurnCooldownResult = EventOf<'skill:turnCooldownResult'>
 type CastOf<O extends string> = Extract<EventOf<'magic:cast'>, { outcome: O }>
-
-const FLAME = makeSpell({ name: '화염', group: 'attack', manaCost: 5, targets: ['creature'] })
 
 interface World {
   /** id는 차례대로 `m0`, `m1`이다. */

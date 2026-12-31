@@ -31,13 +31,13 @@
 | 스펙 3.2의 때 | 얹는 곳 | 방법 |
 |---|---|---|
 | 싸움 버튼을 누른 뒤 24px 안에 다른 것이 옴 | `useLinePressGuard` | `LinePress`에 `fightKey: string \| null`을 더하고 `note(event, fightKey = null)`로 적는다. `fightKey`가 있으면 고른 말이 없어도 막는다. 이번에 누른 것이 같은 키의 싸움 버튼이면 막지 않는다. 막은 누름은 지금처럼 때만 새로 고친다 |
-| 같은 때의 `도망` | `blocksFlee` | 고치지 않는다. 앞의 누름에서 줄을 밀어 두었던 때(`scrolled`)만 막는 지금 규칙이 싸움 버튼의 누름에도 그대로 걸린다. 도망은 되돌릴 수 없으므로 두드리던 손가락이 보내지 않게 한다 |
+| 같은 때의 `도망` | `blocksFlee` | 앞의 누름보다 스크롤이 줄어든 때만 막는다. 싸움 버튼은 눌러도 줄이 그대로일 수 있어, 밀어 두었던 것만으로는 막지 않는다. 도망은 되돌릴 수 없으므로 두드리던 손가락이 보내지 않게 한다 |
 | 둘째 버튼이 막 나타남, 종류가 바뀜, 자리가 옮겨짐 | `useArrivals`의 `pressArrival` | `drawnKeys`의 맨 앞에 싸움 버튼의 키를 넣고, 둘째 버튼만 묻는다. `공격`은 묻지 않는다 |
 | 마지막으로 누른 버튼이 남아 자리만 옮김 | `useArrivals`의 예외 | 주문의 `lastSent`와 따로 `lastFight` ref를 두고, 둘 가운데 하나와 키가 같으면 예외다. 줄의 다른 버튼을 누르면 `lastFight`를 비운다(줄의 `onClickCapture`에서 비우고, 싸움 버튼이 보낸 뒤 다시 적는다) |
 | 키보드가 내려가 줄이 돌아옴, 대화나 글쓰기가 열리고 끝남 | `linePresses.blocks`가 이미 묻는 `useReturnGuard`와 `blocksPress` | 싸움 버튼 둘 다 `linePresses.blocks`를 먼저 지난다 |
 
 - `lastSent`를 함께 쓰지 않는다. 주문의 연타 규칙(`admits`)이 그 값에 기대어, 싸움 버튼이나 `도망`에서 고치면 지금의 주문 동작이 바뀐다.
-- 싸움 버튼을 누른 순서는 `linePresses.blocks` → (둘째만) `pressArrival` → 적기(`note`, `lastFight`) → 보내기다. `event.detail`이 2 이상인 것만으로는 막지 않는다. 같은 버튼을 이어 누른 것은 모두 보낸다.
+- 싸움 버튼을 누른 순서는 `linePresses.blocks` → 누른 자리 적기(`note`) → (둘째만) `pressArrival` → `lastFight` 적기 → 보내기다. 막 온 버튼이라 막은 누름의 자리도 적어, 이어 두드리는 동안 그 자리로 온 것이 나가지 않게 한다. 누른 자리는 700ms 안의 싸움 버튼 누름을 모두 들어, `공격`과 둘째 버튼을 번갈아 눌러도 앞 자리를 지킨다. 바로 앞에 누른 것도 `공격`이면 `공격`은 자리가 달라도 막지 않는다. `event.detail`이 2 이상인 것만으로는 막지 않는다. 같은 버튼을 이어 누른 것은 모두 보낸다.
 - 자리로 가리는 규칙은 `공격`에도 건다. 고른 말을 지운 자리나 둘째 버튼을 누른 자리에 `공격`이 오면 700ms 동안 막는다. 스펙의 "`공격`은 막 나타났을 때도 막지 않는다"는 온 때로 가리는 규칙(표의 셋째 줄)에 든다.
 - 이름 버튼(`fill`)은 지금처럼 막지 않는다. 채우기만 하고, 채운 뒤 그 자리에 온 동작은 고른 말의 규칙이 막는다.
 
@@ -46,42 +46,42 @@
 | 값 | 싸움 버튼에서 넣는 것 | 까닭 |
 |---|---|---|
 | `content` | 키의 목록만 | 생기거나 사라지거나 둘째의 종류가 바뀌면 스크롤을 처음으로 돌리고, 상대만 바뀌면 둔다 |
-| `line`(`drawnKeys`) | 키의 목록만, 맨 앞에 | 뒤의 `수련`과 `잠력격발`이 밀린 것을 센다. 상대만 바뀌면 그대로다 |
+| `line`(`drawnKeys`) | 키의 목록만, 맨 앞에 | 뒤의 `수련`과 `잠력격발`이 밀린 것을 센다. 상대만 바뀌면 그대로지만, 이름표가 바뀌면 그 뒤의 버튼은 폭 때문에 옮겨진 것으로 센다 |
 | `useOverflowFade`에 넘기는 글 | `content`, `line`에 이름표를 더한 것 | 상대가 바뀌면 폭이 달라져 넘침이 바뀔 수 있다 |
 
 상대가 죽으면 방의 이름 버튼도 함께 바뀌어 `content`가 달라질 수 있다. 그때 스크롤이 처음으로 돌아가는 것은 지금의 규칙이다. "상대만 바뀐 때"는 추천이 그대로인 때다.
 
 ## Story List
 
-### [ ] Story 1: 싸움 버튼을 정하는 순수 규칙
+### [x] Story 1: 싸움 버튼을 정하는 순수 규칙
 - **Type**: tdd
 - **Goal**: 싸움 상태, 방, 배운 주문, 도력, 최근 이벤트로 `공격`과 마지막에 쓴 기술이나 주문의 버튼을 정하는, React를 모르는 함수를 만든다.
 - **Tasks**:
-  - [ ] T1.1 — 기술 일곱 가지의 글을 callableTargetText로 만드는 실패 테스트를 쓴다
+  - [x] T1.1 — 기술 일곱 가지의 글을 callableTargetText로 만드는 실패 테스트를 쓴다
     - `commandLine/commandText.test.ts`: `교란`, `맹공`, `차기`, `혈도봉쇄`, `독살포`, `방혼술`, `흡성대법`마다 첫 대상과 둘째 대상(`작은 2 차기`)의 글과, 풀었을 때의 명령(`skill:melee`나 `skill:turnCooldown`과 `skill` 값)
     - 부를 수 없는 이름(`30 백금 조각들`, 첫 단어에 `;`)은 `null`
     - `callsTarget('쥐 차기', '맹공', '쥐', 1)`은 거짓이다. 같은 와이어 종류의 다른 기술을 가린다
-  - [ ] T1.2 — commandText.ts에 기술 동사를 더하고 다른 기술을 가린다
+  - [x] T1.2 — commandText.ts에 기술 동사를 더하고 다른 기술을 가린다
     - 기술의 와이어 이름에서 동사로 가는 표 `SKILL_VERBS`(`circle: '교란'`, `bash: '맹공'`, `kick: '차기'`, `magic_stop: '혈도봉쇄'`, `poison_mon: '독살포'`, `turn: '방혼술'`, `absorb: '흡성대법'`)를 두고 내보낸다. `backstab`은 넣지 않는다
     - `COMMAND_TYPES`에 일곱 동사를 더하고, `callsTarget`이 `skill` 값도 견준다
     - `TargetVerb`에서는 뺀다. 이름 전체로 물러나는 `targetCommandText`에는 쓰지 않는다
     - 머리 주석에 싸움 버튼의 기술도 이 글을 보낸다고 적는다
-  - [ ] T1.3 — suggestionTargets.ts의 creatureLabel을 내보낸다
+  - [x] T1.3 — suggestionTargets.ts의 creatureLabel을 내보낸다
     - 동작은 바꾸지 않는다. 번호는 이야기 상대를 빼지 않은 방의 목록에서 센다
-  - [ ] T1.4 — fightButtons.test.ts에 상대 고르기의 실패 테스트를 쓴다
+  - [x] T1.4 — fightButtons.test.ts에 상대 고르기의 실패 테스트를 쓴다
     - 마지막에 때린 것(`combat:attacked`, 몬스터 대상 `skill:meleeResult`, `skill:turnCooldownResult`)이 `opponentIds`의 첫째보다 먼저다. `기습`도 때린 것으로 센다
     - 때린 것이 죽어 후보에 없으면 `opponentIds`의 차례에서 첫 후보. 더 앞에 때린 것으로 거슬러 가지 않는다
     - 방에 없는 식별자와 `unkillable`은 건너뛴다. 빈 목록, 가려진 방(`obscured`), 방이 `null`, `fighting`이 거짓, `combat`이 `null`이면 빈 배열
     - 사람을 때린 `skill:meleeResult`는 상대를 고르는 데 쓰지 않는다
     - 같은 이름의 둘째는 `해적 2 공격`이다. 앞에 이야기 상대가 섞여도 추천의 이름 버튼과 번호가 같다
-  - [ ] T1.5 — fightButtons.test.ts에 둘째 버튼의 실패 테스트를 쓴다
+  - [x] T1.5 — fightButtons.test.ts에 둘째 버튼의 실패 테스트를 쓴다
     - 기술 일곱 가지마다 이름표(`해적 차기`)와 글. 빗나간 것(`succeeded: false`, `resisted`)도 센다
     - 주문은 `hit`, `failed`, `debuffed`마다 `해적에게 화염`과 대상의 `instanceId`
     - 기술과 주문 가운데 나중에 쓴 하나만
     - 세지 않고 그 앞의 것을 찾는 것: `기습`, `delivery`가 있는 `magic:cast`, `self`·`restored`·`buffed`·`mage-only`, 배우지 않은 주문, `group`이 `attack`이 아닌 주문, `targets`에 `creature`가 없는 주문, 배운 주문을 모름(`null`)
     - 버튼을 두지 않고 앞의 것으로 대신하지 않는 것: 도력을 알고 모자란 주문, 부를 수 없는 상대의 기술. 도력이 드는 도력과 같거나 모르면(`null`) 둔다
     - `session:entered`나 `session:resumed` 앞의 것은 상대를 고르는 데도, 둘째 버튼에도 쓰지 않는다
-  - [ ] T1.6 — fightButtons.ts에 fightButtonsFor를 구현한다
+  - [x] T1.6 — fightButtons.ts에 fightButtonsFor를 구현한다
     ```ts
     type FightButton =
       | { readonly kind: 'attack'; readonly label: string; readonly instanceId: string }
@@ -95,11 +95,12 @@
     - `commandLine/`의 다른 모듈처럼 `transport`에서는 타입만 가져온다. 입력을 바꾸지 않는다
     - 머리 주석에 상대와 둘째 버튼의 규칙, 진입 이벤트에서 멈추는 까닭을 적는다
 - **Completion Criteria**:
-  - [ ] T1.1, T1.4, T1.5의 새 테스트가 구현 전에 실패한 것을 Story 보고서에 적었다
-  - [ ] `pnpm --filter client exec vitest run src/commandLine/commandText.test.ts src/commandLine/fightButtons.test.ts`가 exit 0이다
-  - [ ] 이미 있던 동작을 지키는 테스트 `pnpm --filter client exec vitest run src/commandLine`가 exit 0이고, 이 Story에서 기존 기대값을 고치지 않았다
-  - [ ] `grep -nE "from 'react'" packages/client/src/commandLine/fightButtons.ts`가 아무것도 출력하지 않고 exit 1이다
-  - [ ] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 모두 exit 0이다
+  - [x] T1.1, T1.4, T1.5의 새 테스트가 구현 전에 실패한 것을 Story 보고서에 적었다
+  - [x] `pnpm --filter client exec vitest run src/commandLine/commandText.test.ts src/commandLine/fightButtons.test.ts`가 exit 0이다
+  - [x] 이미 있던 동작을 지키는 테스트 `pnpm --filter client exec vitest run src/commandLine`가 exit 0이고, 이 Story에서 기존 기대값을 고치지 않았다
+  - [x] `grep -nE "from 'react'" packages/client/src/commandLine/fightButtons.ts`가 아무것도 출력하지 않고 exit 1이다
+  - [x] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 모두 exit 0이다
+- **Done**: cb4672125d5ade4835d468bfd1989ce5a226595b
 - **Commit**: `feat(client): 싸우는 상대와 되풀이할 기술을 정하는 규칙을 더한다`
   ```
   싸움 상태와 최근 이벤트로 공격 버튼과 마지막에 쓴 기술이나 공격 주문의 버튼을 정한다.

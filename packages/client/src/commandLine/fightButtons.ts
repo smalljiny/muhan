@@ -17,7 +17,7 @@ import type { LoggedEvent } from '../transport/wsClient.js'
 import { callableTargetText, SKILL_VERBS, type SkillVerb } from './commandText.js'
 import { creatureLabel, visibleRoom } from './suggestionTargets.js'
 
-type FightButton =
+export type FightButton =
   /** 이 몬스터를 공격한다. */
   | { readonly kind: 'attack'; readonly label: string; readonly instanceId: string }
   /** 이 글을 친 것과 같다. 기술의 명령은 식별자를 받지 않는다. */
@@ -147,6 +147,23 @@ function repeatButton(
   const { verb } = used
   const text = callableTargetText(verb, names, index)
   return text === null ? null : { kind: 'skill', label: `${label} ${verb}`, verb, text }
+}
+
+/** `공격` 버튼의 키. */
+export const ATTACK_KEY = JSON.stringify(['fight', 'attack'])
+
+/**
+ * 버튼을 가르는 값. 상대는 넣지 않아, 상대만 바뀌면 같은 버튼이다. 추천 줄의 다른 키와 겹치지 않게 앞에 `fight`를 둔다.
+ */
+export function fightKeyOf(button: FightButton): string {
+  switch (button.kind) {
+    case 'attack':
+      return ATTACK_KEY
+    case 'skill':
+      return JSON.stringify(['fight', button.kind, button.verb])
+    case 'spell':
+      return JSON.stringify(['fight', button.kind, button.spell])
+  }
 }
 
 /** 싸움 버튼. 싸우는 중이 아니거나 모르거나 보이는 상대가 없으면 비어 있다. */

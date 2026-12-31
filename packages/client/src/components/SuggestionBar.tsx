@@ -2,7 +2,10 @@
 // 누른 것을 알린다.
 // - `도망`은 급할 때 누르므로 늘 맨 앞에 있고 자리가 바뀌지 않는다. 교전 중인지는 서버만 알아 늘 쓸 수 있게 두고,
 //   거부는 로그에 보인다. `숨어`는 입력줄이 비면 늘 있다.
-// - 터치 화면에서는 그 바로 뒤에 고른 말이 있다. 누르면 물리고, 그 자리를 이어 두드린 명령은 보내지 않는다.
+// - 터치 화면에서 싸우는 동안에는 그 바로 뒤에 싸움 버튼(FightButtons)이 있다. 같은 버튼을 이어 누른 것은 막지 않고, 상대만
+//   바뀌어도 같은 버튼이다. 누르던 자리로 온 다른 명령과, 밀어 둔 줄이 돌아와 그 자리로 온 `도망`은 보내지 않는다. 다른 것을
+//   누르던 자리로 막 옮겨 온 둘째 버튼도 보내지 않는다.
+// - 터치 화면에서 글이 있으면 그 자리에 고른 말이 있다. 누르면 물리고, 그 자리를 이어 두드린 명령은 보내지 않는다.
 // - 주문 서랍을 여닫는 `주문`은 그 뒤에 있다. 좁은 화면에서는 `메뉴`에 있어 여기 없다. 서랍은 부르는 쪽이 그린다.
 // - `수련`과 `잠력격발`은 부르는 쪽이 직업과 방으로 정한 때만 있다. 경험치, 돈, 대기는 보지 않고 서버가 거부한다.
 //   누르던 자리로 막 옮겨 온 때의 누름은 보내지 않는다.
@@ -16,11 +19,14 @@ import {
   type RefObject,
 } from 'react'
 
+import { ATTACK_KEY, fightKeyOf } from '../commandLine/fightButtons'
 import type { Suggestion, Suggestions } from '../commandLine/suggestions'
 import type { CastTarget } from '../transport/wsClient'
+import { FightButtons } from './FightButtons'
 import { PickedWordButton } from './PickedWordButton'
 import { isPointerClick, isRepeatedClick, preventHeldEnter, RAPID_PRESS_MS } from './pressOnce'
 import styles from './SuggestionBar.module.css'
+import type { FightLine } from './useFightButtons'
 import type { FocusHandlers } from './useFocusKeeper'
 import { useOverflowFade } from './useOverflowFade'
 import { useTapGuard } from './useTapGuard'
@@ -56,6 +62,8 @@ export interface SuggestionBarProps {
   canTrain: boolean
   /** 입력줄이 비었을 때 `잠력격발`을 보일지. */
   canUpDmg: boolean
+  /** 싸우는 동안의 버튼. 없으면 그리지 않는다. */
+  fight?: FightLine | null
   /** null이면 그리지 않는다. 물리는 버튼이라 미연결이어도 막지 않는다. */
   picked?: PickedWord | null
   /** null이면 그리지 않는다. */
@@ -141,14 +149,19 @@ const SAME_SPOT_PX = 24
 const fixedKeyOf = (label: string): string => JSON.stringify(['fixed', label])
 const PICKED_KEY = fixedKeyOf('지우기')
 
-/** `도망` 뒤에 그린 것을 차례대로 적은 키. 폭이 달라지면 뒤의 버튼이 밀리는 고른 말, `주문` 버튼, 안내도 넣는다. */
+/**
+ * `도망` 뒤에 그린 것을 차례대로 적은 키. 폭이 달라지면 뒤의 버튼이 밀리는 싸움 버튼, 고른 말, `주문` 버튼, 안내도
+ * 넣는다.
+ */
 function drawnKeys(
+  fightKeys: readonly string[],
   hasPicked: boolean,
   hasSpellToggle: boolean,
   { items, hint }: Suggestions,
   idleButtons: readonly IdleButton[],
 ): readonly string[] {
   return [
+    ...fightKeys,
     ...(hasPicked ? [PICKED_KEY] : []),
     ...(hasSpellToggle ? [fixedKeyOf('주문')] : []),
     ...items.map(keyOf),
@@ -161,31 +174,54 @@ function drawnKeys(
 interface DrawnLine {
   /** 그린 것의 키를 차례대로 한 줄에 하나씩 적은 글. JSON에는 줄바꿈이 그대로 들어가지 않는다. */
   line: string
+  /** 싸움 버튼의 이름표를 `line`과 같은 방법으로 적은 글. 상대만 바뀌어도 폭이 달라져 뒤의 버튼이 옮겨진다. */
+  fightLabels: string
   text: string
   /** 바뀌면 줄의 스크롤이 처음으로 돌아가는 글. */
   content: string
   barRef: RefObject<HTMLElement | null>
   /** 마지막으로 안 스크롤 거리. 스크롤 이벤트가 알리거나, 그린 뒤에 읽는다. */
   scrolled: RefObject<number>
+  /**
+   * 마지막으로 보낸 싸움 버튼의 키. 그 뒤에 줄 안의 다른 것(빈자리도)을 누르거나, 싸움 버튼을 눌렀는데 막혔으면
+   * null이다.
+   */
+  lastFight: RefObject<string | null>
+}
+
+/** 앞서 그린 줄. */
+interface DrawnBefore {
+  readonly text: string
+  readonly content: string
+  readonly keys: readonly string[]
+  readonly labels: readonly string[]
+}
+
+/** 앞의 것과 처음으로 달라진 차례. 달라진 것이 없으면 Infinity다. */
+function firstChange(before: readonly string[], now: readonly string[]): number {
+  const index = now.findIndex((value, at) => before[at] !== value)
+  return index === -1 ? Infinity : index
 }
 
 /**
- * 글은 그대로인데 화면의 자리에 막 온 버튼을 가린다. 앞의 버튼이 바뀌면 폭이 달라져 뒤의 버튼이 모두 밀리고, 밀어 둔
- * 줄이 처음으로 돌아가거나 짧아져 스크롤이 줄면 모든 버튼이 옮겨진다. 빈자리나 못 쓰는 버튼의 누름은 줄이 받지
- * 못하므로 누름이 아니라 온 때로 잰다. 마지막으로 건 주문 버튼(`lastSent`)은 줄에 남아 자리만 옮겼으면 막 온 것이
- * 아니다. 떠났다가 돌아왔으면 막 온 것이다.
+ * 글은 그대로인데 화면의 자리에 막 온 버튼을 가린다. 앞의 버튼이나 싸움 버튼의 이름표가 바뀌면 폭이 달라져 뒤의 버튼이
+ * 모두 밀리고, 밀어 둔 줄이 처음으로 돌아가거나 짧아져 스크롤이 줄면 모든 버튼이 옮겨진다. 빈자리나 못 쓰는 버튼의 누름은 줄이 받지
+ * 못하므로 누름이 아니라 온 때로 잰다. 마지막으로 건 주문 버튼(`lastSent`)과 마지막으로 보낸 싸움 버튼
+ * (`lastFight`)은 줄에 남아 자리만 옮겼으면 막 온 것이 아니다. 떠났다가 돌아왔으면 막 온 것이다.
  */
 function useArrivals(
-  { line, text, content, barRef, scrolled }: DrawnLine,
+  { line, fightLabels, text, content, barRef, scrolled, lastFight }: DrawnLine,
   lastSent: RefObject<string | null>,
 ) {
-  const drawn = useRef<{ text: string; content: string; keys: readonly string[] } | null>(null)
+  const drawn = useRef<DrawnBefore | null>(null)
   const arrivedAt = useRef<ReadonlyMap<string, number>>(new Map())
 
   useLayoutEffect(() => {
     const before = drawn.current
     const keys = line.split('\n')
-    drawn.current = { text, content, keys }
+    // 싸움 버튼은 줄의 맨 앞에 있어 이름표의 차례가 키의 차례와 같다.
+    const labels = fightLabels.split('\n')
+    drawn.current = { text, content, keys, labels }
     // 스크롤 이벤트는 다음 프레임에 오고, 줄이 짧아지면 브라우저가 지금 값을 먼저 줄인다. 그래서 둘 다 본다.
     const known = scrolled.current
     const current = barRef.current?.scrollLeft ?? 0
@@ -198,17 +234,20 @@ function useArrivals(
     }
     const rewound = before.content !== content && Math.max(known, current) > 0
     const shifted = rewound || current < known
-    const firstChanged = keys.findIndex((key, index) => before.keys[index] !== key)
+    // 이름표만 바뀐 버튼은 제자리에 있고, 그 뒤의 것이 옮겨진다.
+    const movedFrom = shifted
+      ? 0
+      : Math.min(firstChange(before.keys, keys), firstChange(before.labels, labels) + 1)
     const arrivals = arrivedAt.current
     arrivedAt.current = new Map(
       keys.flatMap((key, index) => {
-        const moved = shifted || (firstChanged !== -1 && index >= firstChanged)
-        const exempt = key === lastSent.current && before.keys.includes(key)
-        const since = moved && !exempt ? now : arrivals.get(key)
+        const sentLast = key === lastSent.current || key === lastFight.current
+        const exempt = sentLast && before.keys.includes(key)
+        const since = index >= movedFrom && !exempt ? now : arrivals.get(key)
         return since === undefined ? [] : [[key, since] as const]
       }),
     )
-  }, [line, text, content, barRef, scrolled, lastSent])
+  }, [line, fightLabels, text, content, barRef, scrolled, lastSent, lastFight])
 
   /** 막 온 버튼을 눌렀는지. 그러면 온 때를 누른 때로 미뤄, 쉬지 않고 두드리는 동안에는 계속 막 온 것으로 둔다. */
   const pressArrival = (key: string, at: number): boolean => {
@@ -284,50 +323,81 @@ function useReturnGuard(arriving: boolean): (at: number) => boolean {
   return blocks
 }
 
-/** 줄을 바꾼 누름. */
+/** 줄을 바꾼 누름이나 싸움 버튼의 누름. */
 interface LinePress {
   readonly x: number
   readonly y: number
   readonly at: number
   /** 그때 고른 말이 있었다. */
   readonly picked: boolean
-  /** 그때 줄을 옆으로 밀어 두었다. */
-  readonly scrolled: boolean
+  /** 누른 싸움 버튼의 키. 다른 것을 눌렀으면 null이다. */
+  readonly fightKey: string | null
+  /** 그때 줄을 옆으로 밀어 둔 거리. */
+  readonly scrollLeft: number
 }
 
 /**
- * 고른 말이 있는 화면에서, 줄을 바꾼 누름(이름, 고른 말, 보낸 동작)의 자리를 이어 두드려 그 자리로 온 것이 눌리는 것을
- * 가린다. 이름 뒤에는 동작을 이어 누르므로 다른 자리의 누름은 막지 않는다.
+ * 고른 말이 있는 화면에서 줄을 바꾼 누름(이름, 고른 말, 보낸 동작)이나 싸움 버튼을 누른 자리를 이어 두드려, 그 자리로 온
+ * 것이 눌리는 것을 가린다. 이름 뒤에는 동작을 이어 누르므로 다른 자리의 누름은 막지 않는다. 줄을 바꾼 누름은 마지막 하나만,
+ * 싸움 버튼의 누름은 700ms 안의 것을 모두 든다. 두 버튼을 번갈아 누르는 동안에도 두 자리를 함께 지킨다.
  */
 function useLinePressGuard(
   hasPicked: boolean,
   barRef: RefObject<HTMLElement | null>,
   blocksPress: (at: number) => boolean,
 ) {
-  const last = useRef<LinePress | null>(null)
-  const repeated = (event: MouseEvent): LinePress | null => {
-    const press = last.current
-    if (press === null || !isPointerClick(event) || !(press.picked || hasPicked)) return null
-    const near = Math.hypot(event.clientX - press.x, event.clientY - press.y) < SAME_SPOT_PX
-    return near && event.timeStamp - press.at < RAPID_PRESS_MS ? press : null
+  const presses = useRef<readonly LinePress[]>([])
+  /** 줄 끝에서 튕기는 동안의 음수는 밀지 않은 것으로 본다. */
+  const scrollLeft = (): number => Math.max(0, barRef.current?.scrollLeft ?? 0)
+  /** 이번에 누른 자리를 얼마 전에 누른 것들. */
+  const repeated = (event: MouseEvent): readonly LinePress[] => {
+    if (!isPointerClick(event)) return []
+    return presses.current.filter(
+      ({ x, y, at, picked, fightKey }) =>
+        (fightKey !== null || picked || hasPicked) &&
+        event.timeStamp - at < RAPID_PRESS_MS &&
+        Math.hypot(event.clientX - x, event.clientY - y) < SAME_SPOT_PX,
+    )
   }
 
   return {
-    note: (event: MouseEvent): void => {
+    /** 키보드로 누른 것은 자리가 없어 적지 않고, 앞서 줄을 바꾼 누름만 지운다. */
+    note: (event: MouseEvent, fightKey: string | null = null): void => {
       const { clientX: x, clientY: y, timeStamp: at } = event
-      const scrolled = (barRef.current?.scrollLeft ?? 0) > 0
-      last.current = isPointerClick(event) ? { x, y, at, picked: hasPicked, scrolled } : null
+      const byPointer = isPointerClick(event)
+      const kept = presses.current.filter(
+        (press) =>
+          at - press.at < RAPID_PRESS_MS &&
+          (press.fightKey !== null || (byPointer && fightKey !== null)),
+      )
+      const press = { x, y, at, picked: hasPicked, fightKey, scrollLeft: scrollLeft() }
+      presses.current = byPointer ? [...kept, press] : kept
     },
-    /** 이어 두드린 것이거나 부르는 쪽이 막으면 참. 막은 누름부터 다시 재어, 쉬지 않고 두드리는 동안에는 계속 막는다. */
-    blocks: (event: MouseEvent): boolean => {
+    /**
+     * 이어 두드린 것이거나 부르는 쪽이 막으면 참. 막은 누름부터 다시 재어, 쉬지 않고 두드리는 동안에는 계속 막는다.
+     * fightKey는 이번에 누른 싸움 버튼의 키이고, 그 자리에서 같은 버튼을 누른 적이 있으면 막지 않는다. `공격`은 바로
+     * 앞에 누른 것도 `공격`이면 자리가 달라도 막지 않는다.
+     */
+    blocks: (event: MouseEvent, fightKey: string | null = null): boolean => {
       if (isPointerClick(event) && blocksPress(event.timeStamp)) return true
-      const press = repeated(event)
-      if (press === null) return false
-      last.current = { ...press, at: event.timeStamp }
+      const near = repeated(event)
+      if (near.length === 0) return false
+      if (fightKey !== null && near.some((press) => press.fightKey === fightKey)) return false
+      const at = event.timeStamp
+      const latest = presses.current.at(-1)
+      const attacking = latest?.fightKey === ATTACK_KEY && at - latest.at < RAPID_PRESS_MS
+      if (attacking && fightKey === ATTACK_KEY) return false
+      presses.current = presses.current.map((press) =>
+        near.includes(press) ? { ...press, at } : press,
+      )
       return true
     },
-    /** `도망`은 밀어 둔 줄이 돌아올 때만 자리를 옮긴다. 급할 때 누르므로 막은 누름부터 다시 재지 않는다. */
-    blocksFlee: (event: MouseEvent): boolean => repeated(event)?.scrolled === true,
+    /**
+     * `도망`은 누른 뒤에 줄이 처음 쪽으로 돌아왔을 때만 그 자리로 온다. 급할 때 누르므로 막은 누름부터 다시 재지
+     * 않는다.
+     */
+    blocksFlee: (event: MouseEvent): boolean =>
+      repeated(event).some((press) => scrollLeft() < press.scrollLeft),
   }
 }
 
@@ -424,6 +494,7 @@ export function SuggestionBar({
   idle,
   canTrain,
   canUpDmg,
+  fight = null,
   picked = null,
   spellToggle,
   spellToggleFocus,
@@ -439,11 +510,21 @@ export function SuggestionBar({
   const { items, hint } = suggestions
   const barRef = useRef<HTMLDivElement>(null)
   const scrolled = useRef(0)
+  const lastFight = useRef<string | null>(null)
   const idleButtons = idleButtonsOf({ idle, canTrain, canUpDmg, onHide, onTrain, onUpDmg })
   // 방 정보가 올 때마다 새 객체가 오므로 내용으로 견준다. `수련`과 `잠력격발`만 바뀐 때는 앞의 버튼이 밀리지 않게
-  // 스크롤을 두므로 content에 넣지 않는다.
-  const content = JSON.stringify([picked?.text, idle, items, hint])
-  const line = drawnKeys(picked !== null, spellToggle !== null, suggestions, idleButtons).join('\n')
+  // 스크롤을 두므로 content에 넣지 않는다. 싸움 버튼은 키만 넣어, 상대만 바뀐 때에도 스크롤을 둔다.
+  const fightButtons = fight?.buttons ?? []
+  const fightKeys = fightButtons.map(fightKeyOf)
+  const content = JSON.stringify([fightKeys, picked?.text, idle, items, hint])
+  const line = drawnKeys(
+    fightKeys,
+    picked !== null,
+    spellToggle !== null,
+    suggestions,
+    idleButtons,
+  ).join('\n')
+  const fightLabels = fightButtons.map(({ label }) => JSON.stringify(label)).join('\n')
   const blocksReturned = useReturnGuard(arriving)
   const linePresses = useLinePressGuard(
     picked !== null,
@@ -453,7 +534,7 @@ export function SuggestionBar({
   // 되돌리기 전의 스크롤을 보게 아래의 effect보다 먼저 부른다.
   const { press, castKeyDown, pressArrival } = useSuggestionPress(
     items,
-    { line, text, content, barRef, scrolled },
+    { line, fightLabels, text, content, barRef, scrolled, lastFight },
     picked !== null,
     linePresses,
     handlers,
@@ -463,7 +544,7 @@ export function SuggestionBar({
     scrolled.current = 0
   }, [content])
   // 스크롤을 되돌린 뒤의 자리로 판정하게 위의 effect 다음에 부른다.
-  useOverflowFade(barRef, JSON.stringify([content, line]))
+  useOverflowFade(barRef, JSON.stringify([content, line, fightLabels]))
 
   return (
     <div
@@ -474,6 +555,10 @@ export function SuggestionBar({
       onScroll={({ currentTarget }) => {
         scrolled.current = currentTarget.scrollLeft
       }}
+      // 싸움 버튼을 눌러 보냈으면 그 버튼의 onClick이 다시 적는다.
+      onClickCapture={() => {
+        lastFight.current = null
+      }}
     >
       <FixedButton
         label="도망"
@@ -482,6 +567,21 @@ export function SuggestionBar({
           if (!linePresses.blocksFlee(event)) onFlee()
         }}
       />
+      {fight !== null && (
+        <FightButtons
+          buttons={fight.buttons}
+          disabled={disabled}
+          onPress={fight.onPress}
+          guard={{
+            blocks: linePresses.blocks,
+            pressArrival,
+            note: linePresses.note,
+            noteSent: (key) => {
+              lastFight.current = key
+            },
+          }}
+        />
+      )}
       {picked !== null && (
         <PickedWordButton
           text={picked.text}
