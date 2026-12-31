@@ -176,8 +176,9 @@ async function boot(): Promise<void> {
   // `bind`는 라이브 월드 묶음에 싣는다. `world:room` 재전송 핸들러는 createLiveWorldWiring이 공유 방 송신기로 꽂는다
   // (바인딩 전 구간은 세션이 없어 받을 점유자가 없다 — roomChangedBinding.ts 헤더).
   const roomChangedBinding = createRoomChangedBinding()
-  // 배회 통지 지연 바인딩 슬롯 — **1회** 만든다. `onCreatureWandered`는 creatureTick·randomSpawn(worldRuntime)에
-  // 싣는다. 핸들러를 아직 꽂지 않아 통지는 no-op이다.
+  // 배회 통지 지연 바인딩 슬롯 — **1회** 만든다. `onCreatureWandered`는 creatureTick·randomSpawn(worldRuntime)에,
+  // `bind`는 라이브 월드 묶음에 싣는다. `world:wandered` 전송 핸들러는 createLiveWorldWiring이 공유 방 송신기로 꽂는다
+  // (바인딩 전 구간은 세션이 없어 받을 점유자가 없다 — wanderNoticeBinding.ts 헤더).
   const creatureWanderedBinding = createCreatureWanderedBinding()
   // 누적 접속 시간 지연 바인딩 슬롯 — **1회** 만든다. `slot`은 아래 슬롯 등록부에서 맨 뒤에, `bind`는 라이브 월드
   // 묶음에 싣는다(바인딩 전 구간은 세션이 없어 no-op이 안전하다 — playTimeBinding.ts 헤더).
@@ -246,6 +247,8 @@ async function boot(): Promise<void> {
     bindCreatureRemoved: (handler) => creatureRemovedBinding.bind(handler),
     // 위 슬롯의 bind — wiring이 presence 방송기·라운드 통지기와 같은 방 송신기로 조립한 방 뷰 재전송 핸들러를 1회 꽂는다.
     bindRoomChanged: (handler) => roomChangedBinding.bind(handler),
+    // 위 슬롯의 bind — wiring이 방 변화 통지기와 같은 방 송신기로 조립한 배회 알림 핸들러를 1회 꽂는다.
+    bindCreatureWandered: (handler) => creatureWanderedBinding.bind(handler),
     // 위 슬롯의 bind — wiring이 세션 종료 정산과 같은 원장으로 조립한 접속 시간 누적 처리기를 1회 꽂는다.
     bindPlayTime: (handler) => playTimeBinding.bind(handler),
     // 우편 저장소 — 편지 컬렉션과 받는 사람 이름 조회(캐릭터 저장소)를 한 묶음으로 싣는다(post-office-mail D8).

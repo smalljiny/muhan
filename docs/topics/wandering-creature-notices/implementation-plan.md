@@ -71,54 +71,55 @@
   관련 이슈: #555
   ```
 
-### [ ] Story 2: 월드 틱의 배회 통지
+### [x] Story 2: 월드 틱의 배회 통지
 - **Type**: tdd
 - **Goal**: 배회 스폰과 wander-out이 방 표시 변화보다 먼저 통지 슬롯을 부르고, 리스폰과 침공은 부르지 않는다 (G1, G2, G4, G5의 월드 쪽).
 - **Tasks**:
-  - [ ] T2.1 — 배회 통지 슬롯의 타입과 바인딩 테스트를 만든다
+  - [x] T2.1 — 배회 통지 슬롯의 타입과 바인딩 테스트를 만든다
     - 새 파일: `packages/server/src/world/wanderNoticeBinding.ts`. 먼저 타입과, 아무것도 넘기지 않는 빈 `createCreatureWanderedBinding()`만 둔다. 모듈이 없어서 나는 오류가 아니라 단정 실패를 보기 위해서다
     - 타입: `OnCreatureWandered = (room: RoomNode, creature: CreatureInstance, change: WanderChange) => void`. `WanderChange`는 `{ change: 'arrived'; count: number }` 또는 `{ change: 'left' }`다. 다른 파일이 쓰지 않으면 export하지 않는다
     - 새 테스트: `packages/server/src/world/wanderNoticeBinding.test.ts`. `roomChangedBinding.test.ts`와 같은 여섯 가지(바인딩 전 no-op, 위임, 소급 없음, 두 번째 바인딩은 조립 오류, 참조 안정성, 인스턴스끼리 독립)를 본다
-  - [ ] T2.2 — randomSpawn의 등장 통지 테스트를 적는다
+  - [x] T2.2 — randomSpawn의 등장 통지 테스트를 적는다
     - 파일: `packages/server/src/world/randomSpawn.test.ts`
     - 여러 마리가 나타나도 한 번 부르고, 처음 넣은 개체와 넣은 마릿수를 넘긴다
     - 그룹 가운데 일부가 만들어지지 않으면 굴린 크기가 아니라 실제로 넣은 수를 넘긴다. 템플릿 조회가 도중에 `undefined`를 주는 인덱스로 만든다
     - 나타난 몬스터가 없으면(traffic 실패, 빈 후보 슬롯) 부르지 않는다
     - 두 콜백이 같은 배열에 호출을 적게 해 `onRoomChanged`보다 먼저 불렸음을 본다 (G5)
-  - [ ] T2.3 — creatureTick의 퇴장 통지 테스트를 적는다
+  - [x] T2.3 — creatureTick의 퇴장 통지 테스트를 적는다
     - 파일: `packages/server/src/world/creatureTick.test.ts`
     - 한 방에서 두 마리가 떠나면 몬스터마다 한 번, 합해 두 번 부르고 `onRoomChanged`는 그 뒤에 한 번이다 (G2, G5). 부를 때 그 몬스터는 이미 방에 없다
     - scavenge만 있으면 부르지 않는다
     - 이미 방에서 빠진 몬스터의 wander-out은 부르지 않는다. 처치된 몬스터를 떠난 것으로 알리지 않는 근거다 (G4)
-  - [ ] T2.4 — worldRuntime의 배선과 무알림 테스트를 적는다
+  - [x] T2.4 — worldRuntime의 배선과 무알림 테스트를 적는다
     - 파일: `packages/server/src/world/worldRuntime.test.ts`. `onRoomChanged 배선` 묶음과 같은 방식으로 등장과 퇴장이 주입한 콜백에 닿음을 본다
     - 침공 슬롯을 돌려 몬스터가 실제로 생겨도, `onRoomEntered`로 상주 몬스터가 리스폰돼도 콜백이 불리지 않는다 (G4). 두 사례 모두 몬스터가 생겼음을 함께 단정한다
-  - [ ] T2.5 — 고치기 전 동작에서 새 테스트가 실패하는지 확인한다
+  - [x] T2.5 — 고치기 전 동작에서 새 테스트가 실패하는지 확인한다
     - T2.1의 빈 슬롯만 있고 `randomSpawn.ts`, `creatureTick.ts`, `worldRuntime.ts`는 그대로인 상태로 Completion Criteria의 vitest 명령을 돌린다
     - 위임, 두 번째 바인딩, 등장, 퇴장, 배선의 사례는 콜백이 불리지 않았거나 던지지 않았다는 단정 실패여야 한다
     - 부르지 않음을 보는 사례(빈 스폰, scavenge, 처치, 리스폰, 침공)와 바인딩 전 no-op은 이때도 통과한다. 실패 확인으로 세지 않는다
     - 주입 필드가 없어서 나는 타입 오류와 모듈 없음 오류도 실패 확인으로 세지 않는다
     - 실패한 사례 이름과 이유를 Story 보고에 적는다
-  - [ ] T2.6 — createLateBinding으로 배회 통지 슬롯을 완성한다
+  - [x] T2.6 — createLateBinding으로 배회 통지 슬롯을 완성한다
     - 머리 주석에 무엇을 넘기는지, 슬롯이 예외를 막지 않아 꽂는 처리기가 던지지 않아야 한다는 것을 적는다
-  - [ ] T2.7 — randomSpawn과 creatureTick이 배회 통지를 부르게 한다
+  - [x] T2.7 — randomSpawn과 creatureTick이 배회 통지를 부르게 한다
     - `packages/server/src/world/randomSpawn.ts`: 주입 필드 `onCreatureWandered`(선택, 기본 no-op). 처음 넣은 개체를 기억해 두었다가 `onRoomChanged(room)` 바로 앞에서 부른다. `insertCreature`는 이름 순서로 끼우므로 배열의 첫 원소를 처음 넣은 개체로 보지 않는다
     - `packages/server/src/world/creatureTick.ts`: 같은 선택 필드. `applyResult`의 wander-out 분기에서 실제로 뺀 뒤 `onCreatureRemoved` 다음에 부른다. 방 하나를 다 돈 뒤의 `onRoomChanged`보다 앞선다
     - 두 파일의 머리 주석을 새 동작에 맞춘다. `randomSpawn.ts`는 6단계와 점유자가 받는 계기의 설명, `creatureTick.ts`는 2단계와 `onRoomChanged` 단락이다. 예외를 삼키는 책임이 주입하는 쪽에 있다는 것도 적는다
-  - [ ] T2.8 — worldRuntime과 index가 배회 통지 슬롯을 잇게 한다
+  - [x] T2.8 — worldRuntime과 index가 배회 통지 슬롯을 잇게 한다
     - `packages/server/src/world/worldRuntime.ts`: 선택 필드를 더해 `createCreatureTick`과 `createRandomSpawn`에 같은 참조로 넘긴다. `createInvasion`과 상주 리스폰에는 넘기지 않는다. 머리 주석의 seam 목록에 더한다
     - `packages/server/src/index.ts`: 다른 슬롯과 나란히 슬롯을 만들어 `createWorldRuntime`에 넘긴다. 처리기는 Story 3에서 꽂으며, 그때까지 통지는 no-op이다
-  - [ ] T2.9 — 관련 테스트와 패키지 검사를 돌린다
+  - [x] T2.9 — 관련 테스트와 패키지 검사를 돌린다
     - 고친 줄만 정리하고 기존 파일 전체에 포맷터를 돌리지 않는다
 - **Completion Criteria**:
-  - [ ] 구현 전 실행에서 T2.5가 정한 사례가 단정 실패로 끝났고, 그 사례 이름과 이유가 Story 보고에 있다
-  - [ ] 다음 명령이 exit 0으로 끝난다: `pnpm --filter server exec vitest run src/world/wanderNoticeBinding.test.ts src/world/randomSpawn.test.ts src/world/randomSpawn.carry.test.ts src/world/creatureTick.test.ts src/world/worldRuntime.test.ts src/world/worldRuntime.carry.test.ts`
-  - [ ] 여러 마리의 등장이 한 번의 통지이고 실제로 넣은 수를 실으며, 나타난 것이 없으면 통지가 없음을 확인한다 (G1)
-  - [ ] 떠난 몬스터마다 통지가 한 번이고, scavenge만 있으면 없음을 확인한다 (G2)
-  - [ ] 등장과 퇴장 모두 통지가 `onRoomChanged`보다 먼저임을 호출 순서로 확인한다 (G5)
-  - [ ] 이미 방에서 빠진 몬스터, 상주 리스폰, 침공이 통지를 부르지 않음을 확인한다 (G4)
-  - [ ] `randomSpawn.ts`, `creatureTick.ts`, `worldRuntime.ts`의 머리 주석이 새 통지와 어긋나지 않는다
-  - [ ] `pnpm type-check`, `pnpm lint`, `pnpm --filter server test`, `pnpm knip`이 각각 exit 0으로 끝난다
+  - [x] 구현 전 실행에서 T2.5가 정한 사례가 단정 실패로 끝났고, 그 사례 이름과 이유가 Story 보고에 있다
+  - [x] 다음 명령이 exit 0으로 끝난다: `pnpm --filter server exec vitest run src/world/wanderNoticeBinding.test.ts src/world/randomSpawn.test.ts src/world/randomSpawn.carry.test.ts src/world/creatureTick.test.ts src/world/worldRuntime.test.ts src/world/worldRuntime.carry.test.ts`
+  - [x] 여러 마리의 등장이 한 번의 통지이고 실제로 넣은 수를 실으며, 나타난 것이 없으면 통지가 없음을 확인한다 (G1)
+  - [x] 떠난 몬스터마다 통지가 한 번이고, scavenge만 있으면 없음을 확인한다 (G2)
+  - [x] 등장과 퇴장 모두 통지가 `onRoomChanged`보다 먼저임을 호출 순서로 확인한다 (G5)
+  - [x] 이미 방에서 빠진 몬스터, 상주 리스폰, 침공이 통지를 부르지 않음을 확인한다 (G4)
+  - [x] `randomSpawn.ts`, `creatureTick.ts`, `worldRuntime.ts`의 머리 주석이 새 통지와 어긋나지 않는다
+  - [x] `pnpm type-check`, `pnpm lint`, `pnpm --filter server test`, `pnpm knip`이 각각 exit 0으로 끝난다
+- **Done**: dacd930748cb83281070cc793b2945978414be73
 - **Commit**: `feat(server): 배회 몬스터의 등장과 퇴장을 통지 슬롯으로 알린다`
   ```
   배회 스폰과 wander-out은 방이 바뀌었다는 것만 알려, 무엇이 왔고

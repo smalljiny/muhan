@@ -29,6 +29,7 @@ import type { ReleaseStealth } from './stealthRelease.js'
 import { createRoomBroadcast } from './roomBroadcast.js'
 import { createRoomChangedNotifier } from './roomChangedNotifier.js'
 import { createRoomViewSources } from './roomViewSources.js'
+import { createWanderNoticeNotifier } from './wanderNoticeNotifier.js'
 import {
   createCreatureRemovedHandler,
   createReleaseEnmityCleanup,
@@ -98,6 +99,8 @@ import type { FollowRegistry } from '../group/followRegistry.js'
  * 캐릭터의 원장 항목이 남아 다음 처치 보상에 섞인다.
  * 방 표시 변화(wander-out·scavenge·random 배회 진입) 통지기도 같은 방 송신기·이름 리졸버로 1회 만든다 — 갈리면
  * 틱 경로의 방 뷰만 다른 점유자 이름·격리 규칙을 탄다.
+ * 배회 통지기(`world:wandered`)도 같은 방 송신기·flags 리졸버로 1회 만든다 — flags 리졸버가 갈리면 투명 몬스터의
+ * 퇴장 알림을 받는 사람과 `world:room`에서 그 몬스터를 보던 사람이 달라진다.
  *
  * 플레이어 health-pulse(재생·DoT) 처리기도 1회 조립한다. 공격 핸들러·전투 tick과 **같은 인스턴스**를 공유하는
  * 대상은 라이브·전투 레지스트리·사망 seam(firePlayerDeath)·굴림 seam(defaultCombatRng)·시계(bundle.now)이고,
@@ -311,6 +314,11 @@ export function createLiveWorldWiring(
       ...roomViewSources,
       logger: bundle.logger,
     }),
+  )
+
+  // 배회 통지기 — 위 방 송신기·flags 리졸버 인스턴스로 만들어 꽂는다(#3). 통지기는 던지지 않는다.
+  bundle.bindCreatureWandered?.(
+    createWanderNoticeNotifier({ sendToRoom, resolveActorFlags, logger: bundle.logger }),
   )
 
   // 가 본 방 기록기 — 방 뷰와 같은 시야 입력으로 **1회** 만든다(#3).
