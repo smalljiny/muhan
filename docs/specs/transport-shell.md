@@ -852,7 +852,7 @@ compose는 선택적 `test` profile로 `docker compose --profile test run --rm t
 1. Checkout → 2a Setup pnpm(`packageManager` 단일 출처) → 2b Setup Node 24 → 3 `pnpm install --frozen-lockfile` → 4 `playwright install --with-deps chromium`
 5. Start stack — 저장소 루트에서 `docker compose up -d --build`. `set -o pipefail`과 `tee`로 출력을 `<runner.temp>/e2e-logs/stack-up.log`에 남긴다. 로그를 워크스페이스 밖에 두는 것은 `Dockerfile.dev`의 `COPY . .` 빌드 컨텍스트에 쓰는 중인 로그가 섞이지 않게 하기 위해서다. 루트에서 기본 프로젝트 이름으로 띄우므로 `attack.spec.ts`의 `resetStack()`(`-f <루트>/docker-compose.yml`)과 같은 compose 프로젝트·이미지를 쓴다.
 6. Wait for server — README 2단계와 같은 `/health` 폴링(전체 60초, 요청마다 2초).
-7. Run e2e — `pnpm --filter client e2e`. 러너가 `CI=true`를 설정하므로 재시도 1회(재시도에서 통과하면 `flaky`로 보고되고 job은 green), `globalTimeout` 12분(스텝 7 상한 15분보다 먼저 끊어 결과 출력·trace 기록 시간을 남긴다), `trace: 'retain-on-failure'`(실패한 각 시도의 trace 보존)가 적용된다. 로컬은 `globalTimeout` 0(무제한)과 `on-first-retry`를 유지한다.
+7. Run e2e — `pnpm --filter client e2e`. 러너가 `CI=true`를 설정하므로 재시도 1회(재시도에서 통과하면 `flaky`로 보고되고 job은 green), `globalTimeout` 18분(스텝 7 상한 21분보다 먼저 끊어 결과 출력·trace 기록 시간을 남긴다), `trace: 'retain-on-failure'`(실패한 각 시도의 trace 보존)가 적용된다. 로컬은 `globalTimeout` 0(무제한)과 `on-first-retry`를 유지한다.
 8. Collect compose logs(`if: failure()`) — `docker compose ps -a`와 `docker compose logs --no-color --timestamps`를 `compose.log`에 남긴다. 컨테이너가 없거나 목록 조회가 실패하면 그 사유를, logs 명령의 종료 코드를 함께 적고, 스텝 자체는 항상 성공으로 끝난다.
 9. Upload diagnostics(`if: failure()`) — `packages/client/test-results/`와 `<runner.temp>/e2e-logs/`를 `e2e-diagnostics-<run_attempt>` artifact로 올린다. 보존 7일, `if-no-files-found: warn`. 성공 런에서는 올리지 않는다.
 10. Stop stack(`if: always()`, `continue-on-error: true`) — `docker compose down -v`. 정리 실패는 job 결과에 영향을 주지 않는다.
@@ -872,7 +872,7 @@ e2e는 turbo 태스크로 두지 않는다. 결과가 Docker 스택이라는 외
 
 job이 취소되거나 job 상한(70분)으로 끊기면 `failure()` 조건인 스텝 8·9의 실행은 보장되지 않는다(스텝 10은 `always()`라 실행될 수 있으나 역시 보장하지 않는다). 시간 초과는 스텝별 `timeout-minutes`로 먼저 끊어 실패 후 스텝이 돌게 한다. `resetStack()`을 쓰는 스펙은 시작하거나 재시도할 때 스택을 다시 만들므로 `compose.log`에는 마지막으로 만든 컨테이너의 로그만 남는다(첫 실패 시점 로그 보존은 후속 과제).
 
-스텝 상한과 실측(2026-12-08, PR #243의 정상 런 [47992967287](https://github.com/smalljiny/muhan/actions/runs/47992967287)·[47997567070](https://github.com/smalljiny/muhan/actions/runs/47997567070), 8·9는 실패 관찰 런의 최대값)은 다음과 같다. 모든 스텝이 상한의 50% 이하라 상한을 조정하지 않았다. job 상한 70분은 스텝 상한 합 56분에 여유 14분을 더한 값이다.
+스텝 상한과 실측(2026-12-08, PR #243의 정상 런 [47992967287](https://github.com/smalljiny/muhan/actions/runs/47992967287)·[47997567070](https://github.com/smalljiny/muhan/actions/runs/47997567070), 8·9는 실패 관찰 런의 최대값)은 다음과 같다. 모두 상한의 50% 이하다. 7의 실측은 테스트가 적던 때의 값이다. 410개를 돌린 2026-12-31 무렵에는 8.1~11.2분이 걸렸고, 느린 러너에서 12분을 넘겨 상한을 늘렸다. job 상한 70분은 스텝 상한 합 62분에 여유 8분을 더한 값이다.
 
 | # | 스텝 | 상한 | 실측 최대 | 비율 |
 |---|------|------|----------|------|
@@ -883,7 +883,7 @@ job이 취소되거나 job 상한(70분)으로 끊기면 `failure()` 조건인 �
 | 4 | Install Playwright browser | 5분 | 34초 | 11% |
 | 5 | Start stack | 10분 | 58초 | 10% |
 | 6 | Wait for server | 2분 | 2초 | 2% |
-| 7 | Run e2e | 15분 | 13초 | 1% |
+| 7 | Run e2e | 21분 | 13초 | 1% |
 | 8 | Collect compose logs | 2분 | 1초 | 1% |
 | 9 | Upload diagnostics | 3분 | 2초 | 1% |
 | 10 | Stop stack | 3분 | 1초 | 1% |
