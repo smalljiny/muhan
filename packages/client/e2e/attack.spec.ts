@@ -7,6 +7,7 @@ import { COMPOSE_TIMEOUT_MS, READY_TIMEOUT_MS, resetStack } from './stackReset'
 // 클릭 뒤 로그에 새로 그려진 combat:attacked 행의 data-target-instance-id가 그 행의 data-instance-id와
 // 같은지 단언한다. 진입 직후 스탯 패널에 체력이 보이는지도 함께 확인한다(character:stats 진입 송신).
 // 진입 직후 소지품 패널이 빈 상태 문구를 보이는지도 확인한다(inventory:snapshot{entry} 진입 송신, 시드 캐릭터는 아이템 없음).
+// 마지막에는 공격이 맞은 줄에 대상의 체력 막대가 보이는지 확인한다.
 //
 // 사전 조건: 호스트에 docker CLI가 있어야 한다. 이 스펙은 compose 스택(server+mongo, mongo 익명 볼륨 포함)을
 // **매 시도 재생성**한다(`stackReset.ts`) — 생쥐는 처치되면 100틱 뒤에야 돌아오고 시드 캐릭터는 마지막 위치에
@@ -18,7 +19,8 @@ import { COMPOSE_TIMEOUT_MS, READY_TIMEOUT_MS, resetStack } from './stackReset'
 // 경로 통과 가능성(닫힌 문·시간 게이트)과 대상 몬스터 게이트 비트는 서버 단위 테스트
 // `packages/server/src/world/e2eAttackRoute.test.ts`가 같은 월드 데이터로 먼저 고정한다. ROUTE는 그 파일과 같다.
 //
-// 단언은 web-first assertion(자동 재시도)으로 대기한다 — 고정 sleep 금지. combat:round는 타이머 의존이라 쓰지 않는다.
+// 단언은 web-first assertion(자동 재시도)으로 대기한다 — 고정 sleep 금지. combat:round는 타이머 의존이라
+// instanceId 단언에는 쓰지 않는다. 체력 막대 단계만 반격이 맞은 라운드 줄의 막대도 인정한다.
 
 const STEP_TIMEOUT = 10_000
 /** 막대가 보일 때까지 다시 공격하는 상한. 공격은 사이에 기다려야 하고 빗나갈 수 있다. */
