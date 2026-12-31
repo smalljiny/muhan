@@ -12,6 +12,8 @@ import { serveGame } from './fakeGameServer'
 // 줄이 처음으로 되돌아가 손가락 밑에 다른 대상이 온 것도 레이아웃이 있어야 볼 수 있다.
 
 const PHONE = { width: 390, height: 844 }
+/** `따`의 이야기 버튼을 보는 폭. 좁은 화면의 줄에서 `주문`이 빠져 남은 만큼 390px에서 줄였다. */
+const NARROW_PHONE = { width: 360, height: 844 }
 const NAME = '제갈공명이'
 
 const ENTRY: readonly ServerEvent[] = [
@@ -34,7 +36,7 @@ for (const rest of ['안녕하세요', '따']) {
     page,
   }) => {
     await serveGame(page, ENTRY)
-    await page.setViewportSize(PHONE)
+    await page.setViewportSize(NARROW_PHONE)
     await page.goto('/')
     await page.getByRole('textbox', { name: '명령' }).fill(`${NAME} ${rest}`)
     const bar = page.getByRole('group', { name: '이어 쓸 말' })
@@ -48,14 +50,14 @@ for (const rest of ['안녕하세요', '따']) {
     if (barBox === null || tellBox === null) throw new Error('보이지 않는 요소다')
     expect(tellBox.x).toBeGreaterThanOrEqual(barBox.x)
     expect(tellBox.x + tellBox.width).toBeLessThanOrEqual(barBox.x + barBox.width)
-    expect(barBox.x + barBox.width).toBeLessThanOrEqual(PHONE.width)
+    expect(barBox.x + barBox.width).toBeLessThanOrEqual(NARROW_PHONE.width)
   })
 }
 
 test('좁은 화면: 밀어 둔 줄이 처음으로 돌아가 손가락 밑에 온 대상에게는 바로 걸리지 않는다', async ({
   page,
 }) => {
-  // 첫 이름의 길이는 처음으로 돌아간 줄에서 손가락이 첫 버튼의 안쪽에 오게 정했다.
+  // 첫 이름의 길이는 처음으로 돌아간 줄에서 손가락이 둘째 버튼의 안쪽에 오게 정했다.
   const creatures = ['회색늑대', '호랑이', '멧돼지', '구렁이', '두꺼비', '독수리'].map(
     (name, index) => ({ instanceId: `m${index + 1}`, name, level: 3, unkillable: false }),
   )

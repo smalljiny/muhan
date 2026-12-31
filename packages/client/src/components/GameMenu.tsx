@@ -18,6 +18,7 @@ import {
 import styles from './GameMenu.module.css'
 import { swallowHeldEscape } from './heldEscape'
 import { isComposingKey, isRepeatedClick, preventHeldEnter } from './pressOnce'
+import type { SpellToggle } from './SuggestionBar'
 import { isWindowBlur, useLostFocus } from './useFocusKeeper'
 import type { PanelId } from './usePanelSheet'
 
@@ -36,6 +37,8 @@ export interface GameMenuProps {
   disabled: boolean
   onOpenMap: () => void
   onOpenPanel: (panel: PanelId) => void
+  /** 주문 서랍의 여닫음. 한 줄 대화 중이라 못 쓰면 null이다. */
+  spellToggle: SpellToggle | null
   /** 미연결이거나 글쓰기나 한 줄 대화 중이라 못 쓰면 null이다. */
   onHelp: (() => void) | null
   onFocus: () => void
@@ -47,19 +50,31 @@ interface MenuItem {
   /** 묶음 안의 자리. DOM의 차례와 화면의 차례가 다르다. */
   readonly place: string | undefined
   readonly disabled: boolean
+  /** 다른 것을 여닫는 버튼만 알린다. */
+  readonly expanded?: boolean
   readonly run: () => void
 }
 
-type ItemOptions = Pick<GameMenuProps, 'disabled' | 'onOpenMap' | 'onOpenPanel' | 'onHelp'>
+type ItemOptions = Pick<
+  GameMenuProps,
+  'disabled' | 'onOpenMap' | 'onOpenPanel' | 'spellToggle' | 'onHelp'
+>
 
 /** Tab이 엄지에 가까운 것부터 가도록 놓는다. */
 function menuItems(options: ItemOptions): readonly MenuItem[] {
-  const { disabled, onOpenMap, onOpenPanel, onHelp } = options
+  const { disabled, onOpenMap, onOpenPanel, spellToggle, onHelp } = options
   const opens = (panel: PanelId) => ({ disabled: false, run: () => onOpenPanel(panel) })
   return [
     { label: '지도', place: styles.map, disabled, run: onOpenMap },
     { label: '소지품', place: styles.self, ...opens('self') },
     { label: '방', place: styles.room, ...opens('room') },
+    {
+      label: '주문',
+      place: styles.spell,
+      disabled: spellToggle?.disabled ?? true,
+      expanded: spellToggle?.open ?? false,
+      run: () => spellToggle?.onPress(),
+    },
     { label: '도움말', place: styles.help, disabled: onHelp === null, run: () => onHelp?.() },
     { label: '설정', place: styles.settings, ...opens('settings') },
   ]
@@ -186,8 +201,14 @@ export function GameMenu(props: GameMenuProps) {
       </MenuButton>
       {open && (
         <div ref={groupRef} id={GROUP_ID} role="group" aria-label="메뉴" className={styles.group}>
-          {menuItems(props).map(({ label, place, disabled, run }) => (
-            <MenuButton key={label} className={place} disabled={disabled} onPress={pick(run)}>
+          {menuItems(props).map(({ label, place, disabled, expanded, run }) => (
+            <MenuButton
+              key={label}
+              className={place}
+              disabled={disabled}
+              aria-expanded={expanded}
+              onPress={pick(run)}
+            >
               {label}
             </MenuButton>
           ))}

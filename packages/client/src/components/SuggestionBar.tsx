@@ -2,26 +2,40 @@
 // 누른 것을 알린다.
 // - `도망`은 급할 때 누르므로 늘 맨 앞에 있고 자리가 바뀌지 않는다. 교전 중인지는 서버만 알아 늘 쓸 수 있게 두고,
 //   거부는 로그에 보인다. `숨어`는 입력줄이 비면 늘 있다.
-// - 주문 서랍을 여닫는 `주문`은 그 바로 뒤에 있다. 서랍은 부르는 쪽이 그린다.
+// - 주문 서랍을 여닫는 `주문`은 그 바로 뒤에 있다. 좁은 화면에서는 `메뉴`에 있어 여기 없다. 서랍은 부르는 쪽이 그린다.
 // - `수련`과 `잠력격발`은 부르는 쪽이 직업과 방으로 정한 때만 있다. 경험치, 돈, 대기는 보지 않고 서버가 거부한다.
 //   누르던 자리로 막 옮겨 온 때의 누름은 보내지 않는다.
 // - 글자를 칠 때마다 바뀌므로 라이브 영역으로 알리지 않는다.
-import { useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
+import {
+  useLayoutEffect,
+  useRef,
+  type KeyboardEvent,
+  type MouseEvent,
+  type Ref,
+  type RefObject,
+} from 'react'
 
 import type { Suggestion, Suggestions } from '../commandLine/suggestions'
 import type { CastTarget } from '../transport/wsClient'
 import { isPointerClick, isRepeatedClick, preventHeldEnter } from './pressOnce'
 import styles from './SuggestionBar.module.css'
+import type { FocusHandlers } from './useFocusKeeper'
 import { useOverflowFade } from './useOverflowFade'
 
 /** 이보다 짧은 간격으로 누르면 연타로 본다. 바뀐 이름을 읽고 누르는 데는 이보다 오래 걸린다. */
 const RAPID_PRESS_MS = 700
 
+/** 주문 서랍을 여닫는 버튼. 넓은 화면은 이 줄에, 좁은 화면은 `메뉴`에 있다. */
 export interface SpellToggle {
   open: boolean
-  /** 배운 주문의 목록을 아직 모른다. 보내는 버튼이 아니라 미연결이어도 막지 않는다. */
+  /** 배운 주문의 목록을 아직 모르거나, 좁은 화면에서 비었다. 보내는 버튼이 아니라 미연결이어도 막지 않는다. */
   disabled: boolean
   onPress: () => void
+}
+
+/** 폭이 바뀔 때 `주문`의 초점을 옮기려고 거는 것. */
+interface SpellToggleFocus extends FocusHandlers {
+  ref: Ref<HTMLButtonElement>
 }
 
 export interface SuggestionBarProps {
@@ -34,8 +48,9 @@ export interface SuggestionBarProps {
   canTrain: boolean
   /** 입력줄이 비었을 때 `잠력격발`을 보일지. */
   canUpDmg: boolean
-  /** 주문 서랍을 여닫는 버튼. null이면 그리지 않는다. */
+  /** null이면 그리지 않는다. */
   spellToggle: SpellToggle | null
+  spellToggleFocus?: SpellToggleFocus
   /** 입력줄을 이 글로 바꾼다. at은 처리한 때가 아니라 누른 때(이벤트의 timeStamp)이고, 아래의 둘도 같다. */
   onFill: (text: string, at: number) => void
   /** 이 글을 친 것처럼 보낸다. byPointer는 키보드가 아니라 마우스나 손가락으로 눌렀는지다. */
@@ -267,9 +282,15 @@ function useSuggestionPress(
   return { press, castKeyDown, pressArrival: guard.pressArrival }
 }
 
-function SpellToggleButton({ open, disabled, onPress }: SpellToggle) {
+function SpellToggleButton({
+  open,
+  disabled,
+  onPress,
+  ...focus
+}: SpellToggle & Partial<SpellToggleFocus>) {
   return (
     <button
+      {...focus}
       type="button"
       className={`${styles.button} ${styles.toggle}`}
       aria-expanded={open}
@@ -307,6 +328,7 @@ export function SuggestionBar({
   canTrain,
   canUpDmg,
   spellToggle,
+  spellToggleFocus,
   onFlee,
   onHide,
   onTrain,
@@ -346,7 +368,7 @@ export function SuggestionBar({
       }}
     >
       <FixedButton label="도망" disabled={disabled} onPress={() => onFlee()} />
-      {spellToggle !== null && <SpellToggleButton {...spellToggle} />}
+      {spellToggle !== null && <SpellToggleButton {...spellToggle} {...spellToggleFocus} />}
       {items.map((suggestion) => (
         <button
           key={keyOf(suggestion)}

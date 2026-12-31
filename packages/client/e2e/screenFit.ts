@@ -29,6 +29,25 @@ export async function rectOf(locator: Locator) {
   return rect
 }
 
+/** 스크롤해 화면 안에 다 들어오고, 가운데와 네 귀퉁이를 짚으면 그것이 맨 위이며, 실제로 눌린다. */
+export async function expectPressable(target: Locator): Promise<void> {
+  await target.scrollIntoViewIfNeeded()
+  await expect(target).toBeInViewport({ ratio: 1 })
+  const missed = await target.evaluate((it) => {
+    const { left, top, right, bottom } = it.getBoundingClientRect()
+    const spots = [
+      [(left + right) / 2, (top + bottom) / 2],
+      [left + 2, top + 2],
+      [right - 2, top + 2],
+      [left + 2, bottom - 2],
+      [right - 2, bottom - 2],
+    ] as const
+    return spots.filter(([x, y]) => document.elementFromPoint(x, y)?.closest('button') !== it)
+  })
+  expect(missed).toEqual([])
+  await target.click({ trial: true })
+}
+
 /** 좁은 화면의 `메뉴` 버튼. 열린 동안에는 이름이 `닫기`이고, 감춰진 동안에도 찾는다. */
 export const menuButton = (page: Page) => page.locator('[aria-controls="game-menu"]')
 

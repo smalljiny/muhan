@@ -99,59 +99,60 @@ React는 커밋에서 옛 ref를 먼저 떼고, 레이아웃 단계에서 자식
   넓은 화면은 그대로다.
   ```
 
-### [ ] Story 2: 메뉴
+### [x] Story 2: 메뉴
 - **Type**: tdd
 - **Goal**: 좁은 화면의 출구 줄 끝에 `메뉴`를 두어 `지도`, `소지품`, `방`, `도움말`, `설정`을 열고, 패널 버튼의 줄을 없앤다.
 - **Tasks**:
-  - [ ] T2.1 — 메뉴의 실패하는 단위 테스트를 쓴다
+  - [x] T2.1 — 메뉴의 실패하는 단위 테스트를 쓴다
     - 새 파일 `src/App.gameMenu.test.tsx`. 스펙 3.2의 닫는 때마다 하나씩(`닫기`, 고름, 바깥을 누름, Esc, 초점이 벗어남, 글쓰기 칸, 지도, 넓어짐, 게임 화면이 사라짐), 닫지 않는 때(창이 초점을 잃음), 버튼마다 하는 일과 못 쓰는 때, 이어 누른 클릭과 되풀이되는 Enter.
     - 메뉴를 연 동안 추천 줄에도 `소지품`과 `도움말`이 있으므로 `메뉴` 묶음 안에서 찾는다. 여는 도우미는 `src/test/gameMenu.testutil.ts`에 둔다.
-  - [ ] T2.2 — GameMenu를 만들어 출구 줄의 끝에 놓는다
+  - [x] T2.2 — GameMenu를 만들어 출구 줄의 끝에 놓는다
     - `src/components/GameMenu.tsx`, `GameMenu.module.css`. `ExitRow`의 `mapButton` prop을 `menu: ReactNode`로 바꾸고 `MapButton`은 방 패널만 쓴다. 묶음은 `메뉴` 버튼의 바로 뒤이고 DOM의 차례는 `지도`, `소지품`, `방`, `도움말`, `설정`이다.
     - 바깥 누름, 창의 초점, `onMouseDown`의 기본 동작 막기, 누른 버튼에 초점을 주지 않는 브라우저의 처리는 `ConnectionPlug.tsx`를 따른다.
     - Esc는 열린 동안 `window`의 capture로 듣는다. `document`의 capture로 듣는 `useRegionMap`과 입력줄보다 먼저 받는다. 글자를 조합하는 중이면(`isComposingKey`) 무시하고, 아니면 전파를 막고 `swallowHeldEscape`를 부른다. 초점이 묶음 안이었으면 `메뉴`로 옮긴다.
     - 막힌 때(`boxOpen`, `regionMap.fullScreen`)에는 렌더 중에 닫힌 상태로 바꾼다. 넓어지거나 게임 화면이 사라지면 언마운트로 닫힌다.
     - 진입한 화면의 `도움말`은 `App`에서 `설정`과 같은 길로 보낸다: `showLatest()` 뒤에 `submitCommandLine(PLAIN_COMMAND_TEXT.help)`. `src/commandLine/commandText.ts`에 `help: '도움말'`을 더하고 `commandText.test.ts`의 표에 한 줄 더한다.
-  - [ ] T2.3 — 묶음의 자리를 재고 낮은 화면에서 두 열로 놓는다
+  - [x] T2.3 — 묶음의 자리를 재고 낮은 화면에서 두 열로 놓는다
     - 열 때와 창의 `resize`에서 `메뉴`의 `getBoundingClientRect()`로 잰다. 아래쪽 끝은 `메뉴`의 위쪽 끝에서 6px 위, 오른쪽 끝은 `메뉴`의 오른쪽 끝, `max-height`는 남은 위쪽 자리다.
     - 묶음의 왼쪽이 화면 밖으로 나가면 화면 안까지 오른쪽으로 민다. 눕힌 휴대폰에서 출구가 없으면 `메뉴`가 화면의 왼쪽에 온다.
     - `display: grid`로 자리를 적어 DOM의 차례와 화면의 차례를 나눈다. 한 열이면 첫째가 맨 아래다. `@media (max-height: 600px)`에서 오른쪽 열은 아래부터 `지도`, `소지품`, `방`, 왼쪽 열은 `도움말`, `설정`이다. Story 3에서 왼쪽 열의 맨 아래에 `주문`이 들어간다.
     - 버튼은 폭 96px 이상, 높이 `--size-button-height-mobile`, 간격 `--space-button-gap`이고 열의 폭을 같게 한다. 넘치면 안에서 스크롤하고 처음에 `scrollTop = scrollHeight`로 둔다.
     - 묶음의 높이는 버튼과 간격의 합이다. 한 열 여섯 개면 첫 버튼의 위에서 마지막 버튼의 아래까지 294px이다. 테두리와 안쪽 여백은 여기에 넣지 않는다.
-  - [ ] T2.4 — 버튼을 고르면 초점을 메뉴로 옮기고, 메뉴를 닫고, 일을 한다
+  - [x] T2.4 — 버튼을 고르면 초점을 메뉴로 옮기고, 메뉴를 닫고, 일을 한다
     - 차례를 지킨다: `메뉴.focus()` → 닫기 → 일. 초점을 옮기지 않고 닫으면 묶음이 사라진 뒤 `ExitRow`의 `useFocusKeeper`가 초점을 되찾아, 먼저 열린 `나` 패널의 초점을 빼앗고 입력 영역의 `onFocus={dismiss}`가 그 패널을 닫는다. `메뉴.focus()`도 `dismiss()`를 부르므로 `setOpenPanel(panel)`은 그 뒤여야 한다.
     - 초점이 있던 버튼을 못 쓰게 되면 `GameMenu`의 레이아웃 효과가 `메뉴`로 옮긴다. 자식의 효과라 `ExitRow`의 `useFocusKeeper`보다 먼저 돈다. 막힌 때(`inert`)에는 옮기지 않는다.
-  - [ ] T2.5 — regionMap.buttonRef가 보이는 버튼을 가리키게 한다
+  - [x] T2.5 — regionMap.buttonRef가 보이는 버튼을 가리키게 한다
     - 늘 붙어 있는 `menuRef`를 따로 둔다. 좁고 방 패널이 닫혀 있으면 `메뉴`의 ref가 `menuRef`와 `regionMap.buttonRef`를 함께 채우고, 아니면 `menuRef`만 채운다. 방 패널의 `지도`는 지금처럼 `roomPanelShown`일 때만 `buttonRef`를 받는다. 두 ref 콜백은 `useCallback`으로 고정한다.
     - `useMovedButtonFocus`는 지금처럼 `usePanelSheet`보다 먼저 부르고, 초점 처리는 `메뉴`와 묶음에도 건다. `disabled`에는 `disabled && roomPanelShown`을 넘긴다. `메뉴`는 미연결에도 쓸 수 있어 초점을 잊으면 안 된다.
     - 지도를 `메뉴`에서 열었다가 연결이 끊겨 닫히면 초점은 입력줄이 아니라 `메뉴`로 간다. 쓸 수 있는 버튼이 되었기 때문이다.
-  - [ ] T2.6 — 패널을 닫은 뒤의 초점을 커밋 뒤에 메뉴로 옮긴다
+  - [x] T2.6 — 패널을 닫은 뒤의 초점을 커밋 뒤에 메뉴로 옮긴다
     - `usePanelSheet`에서 `openers`와 `openerProps`를 지우고 `menuRef`를 받고 `open(panel)`을 돌려준다. `close()`는 `returnFocus` ref를 켜고 상태만 바꾼다. `[openPanel]` 레이아웃 효과가 ref가 켜져 있으면 끄고 `menuRef.current?.focus()`를 부른다. 이때 출구 줄은 `visibility: hidden`이 풀려 있다.
     - `dismiss()`, 글쓰기 칸이 열려 닫힌 것, 넓어져 닫힌 것은 ref를 켜지 않는다.
     - `메뉴`와 묶음에는 `counterpartProps('room')`을 건다. 좁아질 때 두 패널 안의 초점은 `menuRef`로 간다.
     - `useSettingsFocus`에서 좁아질 때의 도착점을 `regionMap.buttonRef`(이때는 `메뉴`)로 바꾸고, 지운 `설정` 버튼에 걸었던 것을 뺀다.
-  - [ ] T2.7 — 패널 버튼의 줄과 그 CSS를 지운다
+  - [x] T2.7 — 패널 버튼의 줄과 그 CSS를 지운다
     - `PanelButtons.tsx`, `PanelButtons.module.css`, `InputArea`의 `panelButtons`.
     - `InputArea.module.css`의 좁은 화면 규칙 가운데 `.details`와 그 옆의 줄을 나누던 것: `.details:not([open])`, `.summary`의 줄 높이, `.writing .details`, `.writing .details + *`, 높이 700px 이하의 `.writing .details`. 글쓰기 칸의 grid에서 빈 줄이 남지 않게 한다. 넓은 화면이 쓰는 `.details`, `.summary`, `.details[inert]`는 남긴다.
-  - [ ] T2.8 — 옛 버튼을 찾던 단위 테스트와 e2e를 새 길로 고친다
+  - [x] T2.8 — 옛 버튼을 찾던 단위 테스트와 e2e를 새 길로 고친다
     - 대상은 "고칠 테스트" 표의 Story 2다. 없어진 줄의 배치만 보던 검사는 지우고, 패널을 여닫는 동작의 검사는 메뉴를 거쳐 남긴다.
-  - [ ] T2.9 — 메뉴의 e2e를 쓰고 로그의 높이를 다시 잰다
+  - [x] T2.9 — 메뉴의 e2e를 쓰고 로그의 높이를 다시 잰다
     - 새 파일 `e2e/gameMenu.spec.ts`. 가짜 서버, 390×664, 320×568, 844×390, 390×450. 버튼마다 묶음 안에서 스크롤해 화면 안에 다 들어오는지, `elementFromPoint`가 그 버튼인지, `click({ trial: true })`가 되는지. 844×390은 출구가 없는 방에서도 본다.
     - 여닫기 전후로 로그의 상자와 `scrollTop`이 같은지. 맨 아래에 있을 때와 위로 올렸을 때 모두 본다.
     - `더 크게`에서 `brokenText`를 묶음에만 돌린다. `body`에 돌리면 묶음 뒤의 글과 겹친 것으로 나온다.
     - `설정` 패널의 모든 조작에 네 화면에서 닿는지. 오류 배너가 떠 있어도 묶음이 위에 있는지.
-  - [ ] T2.10 — 방 패널을 연 동안 출구 줄을 감추는 규칙이 그대로인지 확인한다
-  - [ ] T2.11 — 넓은 화면의 지도와 두 패널이 그대로인지 확인한다
+  - [x] T2.10 — 방 패널을 연 동안 출구 줄을 감추는 규칙이 그대로인지 확인한다
+  - [x] T2.11 — 넓은 화면의 지도와 두 패널이 그대로인지 확인한다
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/App.gameMenu.test.tsx`가 통과하고, 구현하기 전에 실패한 출력을 Story 보고서에 남겼다.
-  - [ ] 초점의 단위 테스트가 통과한다: 세 패널을 `닫기`와 Esc로 닫으면 `메뉴`에(방 패널은 출구 줄이 다시 보인 뒤), `소지품`으로 연 `나` 패널이 초점을 잃지 않고 열린 채임, 메뉴에서 연 지도를 닫으면 `메뉴`에, 방 패널에서 연 지도를 닫으면 방 패널의 `지도`에, 메뉴를 연 채 연결이 끊겨 못 쓰게 된 버튼에서 `메뉴`에.
-  - [ ] 폭이 바뀔 때의 단위 테스트가 통과한다: `메뉴`와 묶음에서 넓어지면 방 패널의 `지도`, 미연결이면 방 패널. `지도`, 두 패널, 머리글 `설정`과 `로그아웃`에서 좁아지면 `메뉴`.
-  - [ ] 방 패널을 연 동안 출구 줄이 감춰지고 `지도`와 `메뉴`가 함께 보이지 않는 테스트가 통과한다.
-  - [ ] 넓은 화면의 `지도`와 두 패널이 그대로다: `App.layout`과 `App.panels`, `App.map`의 1440px 사례를 고치지 않고 통과한다.
-  - [ ] `grep -rnE 'PanelButtons|panelButtons|나 · 소지품' packages/client/src packages/client/e2e --include='*.ts' --include='*.tsx' --include='*.css'`가 아무것도 출력하지 않고 1로 끝난다. 주석도 함께 고친다.
-  - [ ] `pnpm turbo run build type-check lint test --filter=client`, `pnpm knip`, `pnpm deps:check`가 통과한다.
-  - [ ] `pnpm --filter client exec playwright test e2e/gameMenu.spec.ts e2e/exitMap.spec.ts e2e/composeBox.spec.ts e2e/regionMapPhone.spec.ts e2e/regionMap.spec.ts e2e/textSize.spec.ts e2e/sessionGate.spec.ts e2e/errorOverlay.spec.ts e2e/logTables.spec.ts e2e/tellSound.spec.ts e2e/overflowFade.spec.ts e2e/tightScreens.spec.ts`가 통과한다.
-  - [ ] T1.1과 같은 스펙으로 잰 로그의 높이가 고치기 전보다 50px 이상 크고, 값을 `docs/_local/topics/mobile-menu/`에 적었다.
+  - [x] `pnpm --filter client exec vitest run src/App.gameMenu.test.tsx`가 통과하고, 구현하기 전에 실패한 출력을 Story 보고서에 남겼다.
+  - [x] 초점의 단위 테스트가 통과한다: 세 패널을 `닫기`와 Esc로 닫으면 `메뉴`에(방 패널은 출구 줄이 다시 보인 뒤), `소지품`으로 연 `나` 패널이 초점을 잃지 않고 열린 채임, 메뉴에서 연 지도를 닫으면 `메뉴`에, 방 패널에서 연 지도를 닫으면 방 패널의 `지도`에, 메뉴를 연 채 연결이 끊겨 못 쓰게 된 버튼에서 `메뉴`에.
+  - [x] 폭이 바뀔 때의 단위 테스트가 통과한다: `메뉴`와 묶음에서 넓어지면 방 패널의 `지도`, 미연결이면 방 패널. `지도`, 두 패널, 머리글 `설정`과 `로그아웃`에서 좁아지면 `메뉴`.
+  - [x] 방 패널을 연 동안 출구 줄이 감춰지고 `지도`와 `메뉴`가 함께 보이지 않는 테스트가 통과한다.
+  - [x] 넓은 화면의 `지도`와 두 패널이 그대로다: `App.layout`과 `App.panels`, `App.map`의 1440px 사례를 고치지 않고 통과한다.
+  - [x] `grep -rnE 'PanelButtons|panelButtons|나 · 소지품' packages/client/src packages/client/e2e --include='*.ts' --include='*.tsx' --include='*.css'`가 아무것도 출력하지 않고 1로 끝난다. 주석도 함께 고친다.
+  - [x] `pnpm turbo run build type-check lint test --filter=client`, `pnpm knip`, `pnpm deps:check`가 통과한다.
+  - [x] `pnpm --filter client exec playwright test e2e/gameMenu.spec.ts e2e/exitMap.spec.ts e2e/composeBox.spec.ts e2e/regionMapPhone.spec.ts e2e/regionMap.spec.ts e2e/textSize.spec.ts e2e/sessionGate.spec.ts e2e/errorOverlay.spec.ts e2e/logTables.spec.ts e2e/tellSound.spec.ts e2e/overflowFade.spec.ts e2e/tightScreens.spec.ts`가 통과한다.
+  - [x] T1.1과 같은 스펙으로 잰 로그의 높이가 고치기 전보다 50px 이상 크고, 값을 `docs/_local/topics/mobile-menu/`에 적었다.
+- **Done**: dbb750d554b5634e6565691217d9d7dd5f083709
 - **Commit**: `feat(client): 좁은 화면의 버튼을 메뉴로 모은다`
   ```
   출구 줄 끝의 메뉴에서 지도, 소지품, 방, 도움말, 설정을 연다.

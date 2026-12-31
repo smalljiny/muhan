@@ -213,10 +213,13 @@ for (const [name, viewport] of VIEWPORTS) {
       }
       await button(banner, '닫기').click()
 
-      await button(page, '주문').click()
-      await expect(page.getByRole('group', { name: '주문 고르기' })).toBeVisible()
+      const narrow = viewport.width <= 1080
+      const drawer = page.getByRole('group', { name: '주문 고르기' })
+      await (narrow ? pickMenu(page, '주문') : button(page, '주문').click())
+      await expect(drawer).toBeVisible()
       expect(await brokenText(page.locator('body'))).toEqual([])
-      await button(page, '주문').click()
+      await (narrow ? button(drawer, '닫기') : button(page, '주문')).click()
+      await expect(drawer).toHaveCount(0)
 
       const sizes = await openTextSizes(page, viewport)
       await expect(sizes.getByRole('radio', { name: '더 크게', exact: true })).toBeVisible()

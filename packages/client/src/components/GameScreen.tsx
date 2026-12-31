@@ -195,27 +195,31 @@ export function GameScreen({
           // 연 패널이 이 영역을 덮으므로, 초점이 들어오면 패널을 닫아 가려진 채로 두지 않는다.
           onFocus={dismiss}
           narrow={narrow}
+          menuRef={menuRef}
           exitRow={
-            narrow && (
-              <ExitRow
-                {...roomProps}
-                {...exitRowFocus}
-                menu={
-                  <GameMenu
-                    {...mapButtonFocus}
-                    buttonRef={menuRef}
-                    mapButtonRef={roomPanelShown ? undefined : regionMap.buttonRef}
-                    blocked={boxOpen || covered}
-                    disabled={disabled}
-                    onOpenMap={openMap}
-                    onOpenPanel={open}
-                    onHelp={onHelp}
+            narrow
+              ? (spellToggle) => (
+                  <ExitRow
+                    {...roomProps}
+                    {...exitRowFocus}
+                    menu={
+                      <GameMenu
+                        {...mapButtonFocus}
+                        buttonRef={menuRef}
+                        mapButtonRef={roomPanelShown ? undefined : regionMap.buttonRef}
+                        blocked={boxOpen || covered}
+                        disabled={disabled}
+                        onOpenMap={openMap}
+                        onOpenPanel={open}
+                        spellToggle={spellToggle}
+                        onHelp={onHelp}
+                      />
+                    }
+                    covered={roomPanelShown}
+                    inert={boxOpen}
                   />
-                }
-                covered={roomPanelShown}
-                inert={boxOpen}
-              />
-            )
+                )
+              : null
           }
           settingsFocusHandlers={settings?.focusHandlers}
         />

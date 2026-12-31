@@ -1,7 +1,7 @@
 // 좁은 화면의 `메뉴` 테스트 공용 도우미. 추천 줄에도 `소지품`과 `도움말`이 있으므로 버튼은 묶음 안에서 찾는다.
 import { fireEvent, screen, within } from '@testing-library/react'
 
-export type MenuItemName = '지도' | '소지품' | '방' | '도움말' | '설정'
+export type MenuItemName = '지도' | '소지품' | '방' | '주문' | '도움말' | '설정'
 
 /** `메뉴` 버튼. 열린 동안에는 이름이 `닫기`다. 방 패널을 열어 감춰진 동안에도 찾는다. */
 export function menuButton(): HTMLElement {

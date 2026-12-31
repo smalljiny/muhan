@@ -5,11 +5,13 @@ import type { TextSize } from '../src/components/textSizeStorage'
 import { inventorySnapshotEvent, makeItemView } from '../src/test/inventoryFixtures.testutil'
 import { mapEvent } from '../src/test/mapFixtures.testutil'
 import { makeRoom, roomEvent } from '../src/test/roomFixtures.testutil'
+import { HEAL, spellsEvent } from '../src/test/spellFixtures.testutil'
 import { makeStats, statsEvent } from '../src/test/statsFixtures.testutil'
 import { brokenText } from './brokenText'
 import { serveGame } from './fakeGameServer'
 import {
   DESKTOP,
+  expectPressable,
   menuButton,
   openMenu,
   openSettings,
@@ -31,7 +33,7 @@ const SCREENS = [
   ['눕힌 휴대폰', LANDSCAPE],
   ['키보드가 올라온 휴대폰', { width: 390, height: 450 }],
 ] as const
-const NAMES = ['지도', '소지품', '방', '도움말', '설정'] as const
+const NAMES = ['지도', '소지품', '방', '주문', '도움말', '설정'] as const
 const GAP = 6
 const MIN_WIDTH = 96
 const BUTTON_HEIGHT = 44
@@ -65,6 +67,7 @@ async function enter(
     roomEvent(makeRoom({ exits: ['동', '북', '휴게실'] })),
     statsEvent(makeStats({ gold: 50 })),
     inventorySnapshotEvent('entry', [makeItemView()]),
+    spellsEvent(HEAL),
   ]
   const server = await serveGame(page, [...entry, ...events], ({ type }) => type === 'map:view')
   await page.setViewportSize(viewport)
@@ -72,25 +75,6 @@ async function enter(
   await expect(page.getByRole('button', { name: '도망', exact: true })).toBeEnabled()
   await page.evaluate(() => document.fonts.ready)
   return server
-}
-
-/** 스크롤해 화면 안에 다 들어오고, 가운데와 네 귀퉁이를 짚으면 그것이 맨 위이며, 실제로 눌린다. */
-async function expectPressable(target: Locator): Promise<void> {
-  await target.scrollIntoViewIfNeeded()
-  await expect(target).toBeInViewport({ ratio: 1 })
-  const missed = await target.evaluate((it) => {
-    const { left, top, right, bottom } = it.getBoundingClientRect()
-    const spots = [
-      [(left + right) / 2, (top + bottom) / 2],
-      [left + 2, top + 2],
-      [right - 2, top + 2],
-      [left + 2, bottom - 2],
-      [right - 2, bottom - 2],
-    ] as const
-    return spots.filter(([x, y]) => document.elementFromPoint(x, y)?.closest('button') !== it)
-  })
-  expect(missed).toEqual([])
-  await target.click({ trial: true })
 }
 
 /** 묶음이 화면 안에 있고 `메뉴`의 바로 위에 뜬다. */
@@ -108,7 +92,7 @@ for (const [name, viewport, events] of [
   ...SCREENS.map((screen) => [...screen, []] as const),
   ['눕힌 휴대폰, 출구 없음', LANDSCAPE, [NO_EXITS]],
 ] as const) {
-  test(`${name}: 다섯 버튼이 크기가 같고, 화면 안에 잘리지 않고 떠서 눌린다`, async ({ page }) => {
+  test(`${name}: 여섯 버튼이 크기가 같고, 화면 안에 잘리지 않고 떠서 눌린다`, async ({ page }) => {
     await enter(page, viewport, events)
     const group = await openMenu(page)
     await expect(menuButton(page)).toBeFocused()
@@ -126,7 +110,7 @@ for (const [name, viewport, events] of [
   })
 }
 
-test('한 열은 아래에서부터 지도, 소지품, 방, 도움말, 설정이고 낮은 화면은 두 열이다', async ({
+test('한 열은 아래에서부터 지도, 소지품, 방, 주문, 도움말, 설정이고 낮은 화면은 두 열이다', async ({
   page,
 }) => {
   await enter(page, PHONE)
@@ -141,20 +125,27 @@ test('한 열은 아래에서부터 지도, 소지품, 방, 도움말, 설정이
       Math.round((map.y - y) / (height + GAP)),
     ])
   }
-  expect(await places()).toEqual([0, 1, 2, 3, 4].map((row) => [0, row]))
-  const [first, last] = [await rectOf(itemOf(group, '설정')), await rectOf(itemOf(group, '지도'))]
-  expect(last.y + last.height - first.y).toBe(5 * BUTTON_HEIGHT + 4 * GAP)
-
-  // 연 채로 화면이 낮아지고 좁아져도 메뉴를 따라간다.
-  const low = { width: 320, height: 568 }
-  await page.setViewportSize(low)
-  await expect.poll(places).toEqual([
+  const oneColumn = NAMES.map((_name, row) => [0, row])
+  const twoColumns = [
     [0, 0],
     [0, 1],
     [0, 2],
     [1, 0],
     [1, 1],
-  ])
+    [1, 2],
+  ]
+  expect(await places()).toEqual(oneColumn)
+  const [first, last] = [await rectOf(itemOf(group, '설정')), await rectOf(itemOf(group, '지도'))]
+  expect(last.y + last.height - first.y).toBe(294)
+
+  // 연 채로 화면이 낮아지고 좁아져도 메뉴를 따라간다.
+  await page.setViewportSize({ width: 390, height: 601 })
+  await expect.poll(places).toEqual(oneColumn)
+  await page.setViewportSize({ width: 390, height: 600 })
+  await expect.poll(places).toEqual(twoColumns)
+  const low = { width: 320, height: 568 }
+  await page.setViewportSize(low)
+  await expect.poll(places).toEqual(twoColumns)
   await expect(async () => expectAbove(page, group, low.width)).toPass({ timeout: 3000 })
 })
 

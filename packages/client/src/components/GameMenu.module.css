@@ -14,6 +14,7 @@
   grid-template-areas:
     'settings'
     'help'
+    'spell'
     'room'
     'self'
     'map';
@@ -48,6 +49,10 @@
   grid-area: room;
 }
 
+.spell {
+  grid-area: spell;
+}
+
 .help {
   grid-area: help;
 }
@@ -60,8 +65,8 @@
 @media (max-height: 600px) {
   .group {
     grid-template-areas:
-      '. room'
-      'settings self'
-      'help map';
+      'settings room'
+      'help self'
+      'spell map';
   }
 }

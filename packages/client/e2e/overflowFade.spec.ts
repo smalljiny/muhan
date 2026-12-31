@@ -94,7 +94,7 @@ for (const [name, rowIn] of ROWS) {
     const END = `linear-gradient(to right, rgb(0, 0, 0) calc(100% - ${FADE_PX}px), rgba(0, 0, 0, 0))`
     const BOTH = `${clear}, rgb(0, 0, 0) calc(100% - ${FADE_PX}px), rgba(0, 0, 0, 0))`
 
-    // `봐`에는 이어 쓸 말이 없어 `도망`과 `주문`만 남는다.
+    // `봐`에는 이어 쓸 말이 없어 `도망`만 남는다.
     await input(page).fill('봐')
     await expect.poll(() => hiddenWidth(row)).toBe(0)
     expect(await maskOf(row)).toBe('none')

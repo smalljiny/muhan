@@ -6,6 +6,22 @@ export function isRepeatedClick(event: MouseEvent): boolean {
   return event.detail > 1
 }
 
+/**
+ * 누른 것이 사라져 그 자리로 온 버튼이나 글에, 이어 누른 나머지가 떨어지지 않게 캡처 단계에서 막는다. 초점도 그대로 둔다.
+ * 새로 누르면 그만둔다. 마우스의 더블클릭만 막는다. 휴대폰의 연속 탭은 탭마다 detail이 1일 수 있어 막지 못한다.
+ */
+export function swallowRepeatedPress(): void {
+  const listening = new AbortController()
+  const options = { capture: true, signal: listening.signal }
+  const swallow = (event: globalThis.MouseEvent) => {
+    if (event.detail <= 1) return listening.abort()
+    event.stopPropagation()
+    event.preventDefault()
+  }
+  document.addEventListener('mousedown', swallow, options)
+  document.addEventListener('click', swallow, options)
+}
+
 /** 키보드가 아니라 마우스나 손가락으로 누른 click인지. 키보드로 누른 click은 detail이 0이다. */
 export function isPointerClick(event: MouseEvent): boolean {
   return event.detail !== 0

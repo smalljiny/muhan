@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from './App'
@@ -17,6 +17,7 @@ import { mapEvent } from './test/mapFixtures.testutil'
 import { commandTexts, disconnect, input } from './test/optionsTable.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import { openSettings } from './test/settingsPanel.testutil'
+import { BOLT, spellsEvent } from './test/spellFixtures.testutil'
 import { stubViewport, type FakeViewport } from './test/viewport.testutil'
 import type { SocketLike } from './transport/wsClient'
 
@@ -27,7 +28,7 @@ const PHONE = 390
 const DESKTOP = 1440
 const MAIL = { type: 'mail:composing', recipient: '철수' }
 const DIALOG = { type: 'family:composing', step: 'leave' }
-const NAMES = ['지도', '소지품', '방', '도움말', '설정'] as const
+const NAMES = ['지도', '소지품', '방', '주문', '도움말', '설정'] as const
 
 let viewport: FakeViewport
 
@@ -39,12 +40,20 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function renderEntered(enter = true) {
+interface EnteredOptions {
+  /** 방 정보를 받았는지. */
+  room?: boolean
+  /** 배운 주문. null이면 목록을 아직 모른다. */
+  spells?: Parameters<typeof spellsEvent> | null
+}
+
+function renderEntered({ room = true, spells = [BOLT] }: EnteredOptions = {}) {
   const send = vi.fn<(data: string) => void>()
   const socket: SocketLike = { ...makeFakeSocket(), send }
   render(<App socketFactory={() => socket} onLogout={() => Promise.resolve(false)} />)
   driveToEntered(socket)
-  if (enter) emit(socket, roomEvent(makeRoom({ exits: ['동', '북'] })))
+  if (room) emit(socket, roomEvent(makeRoom({ exits: ['동', '북'] })))
+  if (spells !== null) emit(socket, spellsEvent(...spells))
   send.mockClear()
   const frames = () => send.mock.calls.map(([data]) => JSON.parse(data) as { type: string })
   return { user: userEvent.setup(), socket, frames }
@@ -330,13 +339,13 @@ describe('App 메뉴의 버튼이 하는 일', () => {
   const disabledNames = () => NAMES.filter((name) => (menuItem(name) as HTMLButtonElement).disabled)
 
   it('방 정보가 오기 전에도 모두 쓸 수 있다', () => {
-    renderEntered(false)
+    renderEntered({ room: false })
     expect(disabledNames()).toEqual([])
   })
 
   it.each<[string, (socket: SocketLike) => void, readonly MenuItemName[]]>([
     ['미연결이면 지도와 도움말', disconnect, ['지도', '도움말']],
-    ['한 줄 대화 중이면 도움말', (socket) => emit(socket, DIALOG), ['도움말']],
+    ['한 줄 대화 중이면 주문과 도움말', (socket) => emit(socket, DIALOG), ['주문', '도움말']],
   ])('%s을 못 쓴다', (_name, block, blocked) => {
     const { socket, frames } = renderEntered()
     block(socket)
@@ -350,6 +359,7 @@ describe('App 메뉴의 버튼이 하는 일', () => {
 
   it.each<[MenuItemName, string, (socket: SocketLike) => void]>([
     ['지도', '연결이 끊겨', disconnect],
+    ['주문', '한 줄 대화가 열려', (socket) => emit(socket, DIALOG)],
     ['도움말', '한 줄 대화가 열려', (socket) => emit(socket, DIALOG)],
   ])('초점이 있던 %s을 %s 못 쓰게 되면 초점은 메뉴로 가고 메뉴는 열려 있다', (...args) => {
     const [name, , block] = args
@@ -361,6 +371,73 @@ describe('App 메뉴의 버튼이 하는 일', () => {
     expect(isMenuOpen()).toBe(true)
     expect(menuItem(name)).toBeDisabled()
     expect(menuButton()).toHaveFocus()
+  })
+})
+
+describe('App 메뉴의 주문', () => {
+  const drawer = () => screen.queryByRole('group', { name: '주문 고르기' })
+
+  it('추천 줄에는 없다', () => {
+    renderEntered()
+    const bar = screen.getByRole('group', { name: '이어 쓸 말' })
+    expect(within(bar).queryByRole('button', { name: '주문' })).not.toBeInTheDocument()
+    expect(menuItem('주문')).toBeEnabled()
+  })
+
+  it.each([
+    ['누르면', async (user: UserEvent) => user.click(menuItem('주문'))],
+    [
+      '키보드로 고르면',
+      async (user: UserEvent) => {
+        focus(menuItem('주문'))
+        await user.keyboard('{Enter}')
+      },
+    ],
+  ])('%s 서랍을 여닫고, 초점은 메뉴에 남는다', async (_name, choose) => {
+    const { user, frames } = renderEntered()
+    expect(menuItem('주문')).toHaveAttribute('aria-expanded', 'false')
+
+    await choose(user)
+    expect(isMenuOpen()).toBe(false)
+    expect(drawer()).toBeVisible()
+    expect(menuButton()).toHaveFocus()
+    expect(menuItem('주문')).toHaveAttribute('aria-expanded', 'true')
+
+    await choose(user)
+    expect(drawer()).not.toBeInTheDocument()
+    expect(menuButton()).toHaveFocus()
+    expect(menuItem('주문')).toHaveAttribute('aria-expanded', 'false')
+    expect(frames()).toEqual([])
+  })
+
+  it('여닫음을 알리는 것은 주문뿐이다', () => {
+    renderEntered()
+    openMenu()
+    const told = within(menuGroup())
+      .getAllByRole('button')
+      .filter((it) => it.hasAttribute('aria-expanded'))
+    expect(told).toEqual([menuItem('주문')])
+  })
+
+  it.each([
+    ['목록을 모르면', null],
+    ['배운 주문이 없으면', []],
+  ] as const)('%s 못 쓰고, 주문을 배우면 쓸 수 있다', (_name, spells) => {
+    const { socket } = renderEntered({ spells: spells === null ? null : [...spells] })
+    expect(menuItem('주문')).toBeDisabled()
+    expect(menuItem('주문')).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(menuItem('주문'))
+    expect(drawer()).not.toBeInTheDocument()
+
+    emit(socket, spellsEvent(BOLT))
+    expect(menuItem('주문')).toBeEnabled()
+  })
+
+  it('연결이 끊겨도 열 수 있다', () => {
+    const { socket } = renderEntered()
+    disconnect(socket)
+    pickMenu('주문')
+    expect(drawer()).toBeVisible()
   })
 })
 
