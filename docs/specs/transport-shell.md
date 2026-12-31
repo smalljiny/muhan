@@ -15,7 +15,7 @@
 - `src/transport/wsClient.ts` — 프레임워크 비의존 순수 TS `WsClient`. 연결/해제/수동 재연결, 송신 전 `clientCommandSchema` 검증, 수신 후 `serverEventSchema` parse, hello→ready 버전 협상, `sendEcho(text)` 송신(다른 송신 메서드와 같은 boolean 반환)을 제공한다. 명령 송신의 단일 경로는 `send(cmd): boolean`이다. `true`는 "스키마 검증을 통과했고 `socket.send` 호출이 예외 없이 끝났다"는 뜻이며 서버 도달이나 처리 성공이 아니다(결과·거부는 수신 이벤트로 온다). `false`는 검증 실패(`send-validation`), 소켓이 없거나 `readyState`가 OPEN이 아님(`not-connected`), `socket.send` 예외(`socket`) 중 하나이고 모두 `errors`에 기록한다. 사용자 조작 송신 메서드는 `send`를 재사용해 같은 boolean을 돌려준다 — `attack(instanceId)`·`talk(instanceId)`(`talk:ask`, 키워드 없는 기본 대화)·`getItem(instanceId)`(방 개체를 id로 지목), `dropItem(objectId)`(`item:drop`)·`removeItem(objectId)`(`item:remove`, 본인 소지품·착용품을 id로 지목하며 두 메서드의 프레임 형태가 같다), `cast(spell, CastTarget)`(`CastTarget`은 `self`·`creature{instanceId}`·`player{characterId}`이며 self는 대상 필드를 싣지 않는다), `train()`(인자 없음). 스냅샷에 이 조작을 위한 새 상태는 없다. `SocketFactory`(테스트가 fake `SocketLike`를 주입하는 확장 지점(seam))로 실제 `WebSocket` 생성을 감싸고, 불변 `WsClientSnapshot`을 `subscribe`/`getSnapshot`으로 노출한다(React `useSyncExternalStore` 호환). 세션 진입 서브상태(`session`)와 사용자 조작 기반 명령(`selectCharacter`·`createCharacter`·`deleteCharacter`)은 E10이 확장한다([`session-entry.md`](session-entry.md)). 수신 이벤트 기록 `events`는 `LoggedEvent { seq, event, previousRoom?, optionsDisplay? }`의 최근 `EVENT_LOG_LIMIT`(200)건만 유지한다 — `seq`는 인스턴스 단위로 0부터 단조 증가하며 재연결에도 이어지고(로그도 비우지 않는다), 상한으로 앞 항목이 빠져도 남은 항목의 `seq`·참조는 바뀌지 않는다. `previousRoom`은 `world:room`을 받을 때 적어 두는 직전 방의 `roomId`와 `obscured`이고, 버퍼 앞이 잘려도 방을 옮겼는지 가리는 데 쓴다. `optionsDisplay`는 설정 목록을 받을 때 정한 그리는 방법이다(§로그 안의 표). 스냅샷 `options`는 지금의 설정이고 이벤트를 기록하는 같은 스냅샷에서 바뀐다. 내가 한 명령은 `logCommand(text)`가 `commands`에 `LoggedCommand { seq, text, notice?, rejection?, tip? }`로 적는다(보내지 않는다). 클라이언트의 알림은 `logNotice(text)`가 `notice`를, 클라이언트의 거절은 `rejectLocally(message)`가 `notice`와 `rejection`을, 처음 생긴 일의 안내는 `logTip(kind, text)`가 종류 `tip`을 붙여 같은 곳에 적는다. `seq`는 이벤트와 같은 번호를 이어 써서 번호 순서가 로그의 순서다. `commands`도 최근 `EVENT_LOG_LIMIT`건이고 재연결로 비우지 않으며, `events`가 상한에 차서 앞이 빠지면 남은 첫 이벤트보다 앞선 명령도 뺀다. `events`에서 빠지는 항목이 사람의 말이면 `olderChat`에 최근 `OLDER_CHAT_LIMIT`(100)건까지 따로 둔다. 번호와 참조가 그대로이고, 번호는 모두 `events`의 첫 번호보다 작다. 재연결하거나 다른 캐릭터로 들어와도 비우지 않는다. 전송 오류 `errors`는 최근 `TRANSPORT_ERROR_LIMIT`(50)건만 들어온 순서대로 유지한다. 상태 갱신(`dispatch`)은 원본 `ServerEvent`를 받는다. 본인 인벤 상태 `inventory: readonly InventoryItemView[] | null`은 진입 전 `null`이고, `inventory:snapshot`(entry·list·equipment)이 `items` 순서 그대로 통째로 교체하며, `inventory:added`는 `index` 위치에 끼운 새 배열로(길이보다 크면 끝에), `progress:studied`는 `consumedObjectId` 항목을 뺀 새 배열로, `inventory:updated`는 `items`의 각 항목을 같은 id 자리에서 교체한 새 배열로(`inventoryState.replaceById`, 모르는 id는 무시) 고친다. `null`인 동안 델타는 무시하고, 뺄 항목이 없거나 교체로 달라지는 것이 없으면 같은 참조를 유지해 통지하지 않는다. 재연결 구간에는 직전 값을 유지하고 새 진입 스냅샷이 교체한다(`room` 선례). 상태를 고치는 이벤트의 로그 기록과 transient 오류 해제는 기존과 같다.
 - `src/transport/inventoryState.ts` — 인벤 상태 전이 순수 함수 `insertAt(inventory, item, index)`(clamp)·`removeById(inventory, id)`(일치 없으면 같은 참조)·`replaceById(inventory, item)`(같은 id 자리에서 교체, 일치 없거나 이미 같은 객체면 같은 참조)와 `InventoryState` 타입. `shared/protocol` 타입만 import한다(`wsClient.ts` 순환 회피).
 - `src/transport/optionsState.ts` — 지금의 설정(`nextOptions`)과 설정 목록을 그리는 방법(`optionsDisplayOf`)을 정하는 순수 함수(§로그 안의 표).
-- `src/transport/statsState.ts` — 본인 스탯(`nextStats`)을 정하는 순수 함수와 `StatsState` 타입. 스냅샷의 `stats`는 모르면 `null`이고, `character:stats`가 통째로 바꾸며, 비우는 때는 설정과 같다. 진입할 때 `world:room`이 `character:stats`보다 먼저 오므로, 비우지 않으면 앞 캐릭터의 직업으로 새 방의 `수련`과 `잠력격발`을 정한다.
+- `src/transport/statsState.ts` — 본인 스탯(`nextStats`)을 정하는 순수 함수와 `StatsState` 타입. 스냅샷의 `stats`는 모르면 `null`이고, `character:stats`가 통째로 바꾸며, 비우는 때는 설정과 같다. 스냅샷의 `statsStale`은 끊기면 참, `character:stats`를 받으면 거짓이다. 진입할 때 `world:room`이 `character:stats`보다 먼저 오므로, 비우지 않으면 앞 캐릭터의 직업으로 새 방의 `수련`과 `잠력격발`을 정한다.
 - `src/transport/knownSpellsState.ts` — 배운 주문의 목록(`nextKnownSpells`)을 정하는 순수 함수. 스냅샷의 `knownSpells`는 모르면 `null`이고, `character:spells`가 통째로 바꾸며, `session:entered`와 다른 캐릭터의 `session:resumed`에서 `null`로 비운다. 설정과 같은 규칙이다(§추천의 주문).
 - `src/transport/appendBounded.ts` — 끝에 항목을 덧붙이고 최근 `limit`건만 남긴 새 배열을 돌려주는 순수 헬퍼(입력 불변, `limit`이 1 이상 정수가 아니면 `RangeError`). `events`·`olderChat`·`commands`·`errors` 기록과 이전 명령 목록이 함께 쓴다.
 - `src/transport/olderChat.ts` — `events`에서 밀려난 항목이 사람의 말인지 가려 `olderChat`에 붙이는 순수 함수. 사람의 말은 채팅 채널 가운데 공지를 뺀 열 가지다. `transport`는 `components`를 가져다 쓰지 않으므로 판정을 따로 두고, 테스트가 모든 이벤트 타입과 `chat:said`의 모든 채널에서 `streamChannel.ts`와 같은지 본다.
@@ -28,11 +28,12 @@
 - `src/commandLine/commandHistory.ts`·`useCommandHistory.ts` — 이전 명령의 순수 상태와, 최근 100개의 목록을 `App`에 두는 훅.
 - `src/commandLine/composeDraft.ts` — 글쓰기 칸의 글을 와이어의 줄로 나누고, 보낼 수 없는 까닭과 끝내는 줄을 가리는 순수 함수(§글쓰기 칸).
 - `src/commandLine/composer.ts`·`composerMail.ts`·`composerBoard.ts`·`useComposer.ts` — 글쓰기와 대화의 순수 상태기계와 훅([`mail.md`](mail.md) §composer 계약).
-- `src/components/GameScreen.tsx` — 진입한 뒤의 화면. 왼쪽 `SelfPanel`(스탯·소지품·착용 장비), 가운데 `GameLog`와 `InputArea`, 오른쪽 방 칸(`RoomPanel`)의 세 칸이다. `RoomPanel`은 출구, 몬스터, 이야기 상대, 사람, 사물의 차례로 보이고, `creatures[].unkillable`이 참인 몬스터를 이야기 상대로 나눈다. `SelfPanel`은 방 유무와 무관하게 렌더한다(진입 스냅샷은 방과 별개로 온다). 전송 `status`가 `ready`가 아니면 조작에 `disabled`를 넘긴다. 폭이 1080px 이하이면(`useNarrowViewport.ts`) 한 단이 되어 `VitalsSummary`·`ExitRow`·`PanelButtons`를 더 그리고, 양옆 패널은 `usePanelSheet.ts`와 `SidePanel.tsx`가 아래에서 하나씩 연다. 폭이 바뀌어도 로그와 입력 영역은 다시 마운트되지 않는다. 품목 표에서 고른 상품과 설정 표가 채울 말은 로그와 입력 영역이 함께 쓰므로 여기서 든다(§로그 안의 표). 배치의 기준은 [`DESIGN.md`](../../DESIGN.md)의 "화면별 배치와 모바일"이다.
+- `src/components/GameScreen.tsx` — 진입한 뒤의 화면. 왼쪽 `SelfPanel`(스탯·소지품·착용 장비), 가운데 `GameLog`와 `InputArea`, 오른쪽 방 칸(`RoomPanel`)의 세 칸이다. `RoomPanel`은 출구, 몬스터, 이야기 상대, 사람, 사물의 차례로 보이고, `creatures[].unkillable`이 참인 몬스터를 이야기 상대로 나눈다. `SelfPanel`은 방 유무와 무관하게 렌더한다(진입 스냅샷은 방과 별개로 온다). 전송 `status`가 `ready`가 아니면 조작에 `disabled`를 넘긴다. 폭이 1080px 이하이면(`useNarrowViewport.ts`) 한 단이 되어 `ExitRow`·`PanelButtons`를 더 그리고, 양옆 패널은 `usePanelSheet.ts`와 `SidePanel.tsx`가 아래에서 하나씩 연다. 폭이 바뀌어도 로그와 입력 영역은 다시 마운트되지 않는다. 품목 표에서 고른 상품과 설정 표가 채울 말은 로그와 입력 영역이 함께 쓰므로 여기서 든다(§로그 안의 표). 배치의 기준은 [`DESIGN.md`](../../DESIGN.md)의 "화면별 배치와 모바일"이다.
 - `src/components/RegionMap.tsx`·`useRegionMap.ts`·`src/transport/mapState.ts` — 로그의 자리나 화면 전체에 겹쳐 여는 지역 지도와 그 상태. `map:result`는 로그에 적지 않는다. `지도` 버튼(`MapButton.tsx`)은 넓은 화면의 방 패널과 좁은 화면의 출구 줄 끝에 있다. 기준은 [`region-map.md`](region-map.md)다.
 - `src/components/InputArea.tsx` — 로그 아래의 입력 영역. 연 주문 서랍(`SpellDrawer`), 추천 버튼(`SuggestionBar`), 명령 입력란(`CommandInput`), 접어 둔 `추가 입력`(`<details>`) 순서다. 서랍의 여닫음을 들고 있고 저장하지 않는다. 입력줄의 글을 들고 있어 추천을 정하고 채운다. `App`이 준 줄임말 표로 그 글이 방 말하기로 나가는지도 가려 `CommandInput`에 `saying`으로 넘긴다. 편지나 게시글을 쓰는 동안에는 `CommandInput` 자리에 `ComposeBox`가 온다. `추가 입력`에는 `ChannelFilter`, `TextSizePicker`, `TellSoundCheckbox`가 있다. 좁은 화면에서는 서랍과 추천 버튼 사이에 출구 줄, 맨 아래에 패널을 여는 버튼과 `설정`, `로그아웃` 버튼이 더 온다.
-- `src/components/ComposeBox.tsx` — 편지와 게시글을 쓰는 여러 줄 칸(§글쓰기 칸). 쓰는 글을 들고 있다.
-- `src/components/Header.tsx` — 로고(`<h1>`, 대체 문구 `무한대전`), 지금 있는 방의 이름, `ConnectionStatus`, `설정` 버튼, `로그아웃` 버튼. 방이 없거나 가려졌으면 이름을 보이지 않는다. 좁은 화면에서는 방 이름과 `설정` 버튼을 뺀다.
+- `src/components/ComposeBox.tsx` — 편지와 게시글을 쓰는 여러 줄 칸(§글쓰기 칸). 쓰는 글을 들고 있다. 글 칸이 낮아지면 쓰고 있는 끝줄을 다시 보인다.
+- `src/components/Header.tsx` — 로고(`<h1>`, 대체 문구 `무한대전`), 지금 있는 방의 이름, `ConnectionStatus`, `설정` 버튼, `로그아웃` 버튼. 방이 없거나 가려졌으면 이름을 보이지 않는다. 좁은 화면에서는 방 이름과 `설정` 버튼을 빼고, `ConnectionStatus` 대신 `ConnectionPlug`를, 진입한 뒤에는 그 앞에 `VitalsSummary`를 둔다. `App`은 진입한 뒤에만 `stats`와 `statsStale`을 넘긴다.
+- `src/components/VitalsSummary.tsx` — 좁은 화면의 머리글에 두는 체력과 도력(`role="group"`, 이름 `체력과 도력`). 막대는 `meter`이고 최대치가 감춰져도 `meter`가 전한다. 최대치를 감추는 일과 두 줄로 나누는 일은 CSS의 flex 줄바꿈이 하고 폭을 재는 코드는 없다. `stale`이 참이면 흐리게 그리고 묶음에 `연결이 끊겨 지금 값이 아닙니다`라는 설명을 잇는다.
 - `src/components/useOptionsButton.ts` — `설정` 버튼을 머리글과 패널 버튼 옆 가운데 어느 쪽에 그릴지 정하고, 폭이 바뀌면 초점을 새 자리의 버튼으로 옮긴다(§설정 버튼).
 - `src/components/EntryScreen.tsx` — 진입 전 단계(연결 중·선택·생성)의 화면([`session-entry.md`](session-entry.md)).
 - `src/main.tsx` — React 마운트 엔트리(`#root`). `SessionGate`를 그린다.
@@ -90,7 +91,10 @@
 - `src/components/SuggestionBar.tsx` — 입력줄 위의 버튼 줄(`role="group"`, 이름 `이어 쓸 말`). 맨 앞의 `도망`, 서랍을 여닫는 `주문` 버튼, 추천, 안내, 입력줄이 비었을 때의 `숨어`와 쓸 수 있을 때의 `수련`·`잠력격발`을 그리고 누른 것을 콜백으로 알린다(§추천). 화면의 자리에 막 온 주문 버튼, `수련`, `잠력격발`과 연타 중에 바뀐 대상의 주문 버튼에 떨어진 누름은 알리지 않는다. `수련`과 `잠력격발`을 보일지는 `canTrain`과 `canUpDmg`로 받고, `InputArea`가 직업과 방으로 정한다. 추천의 콜백에는 누른 이벤트의 시각을 함께 넘긴다. `disabled`면 보내는 버튼만 비활성화한다.
 - `src/components/useOverflowFade.ts` — 추천 줄과 좁은 화면의 출구 줄(`ExitRow`)에서 가려진 버튼이 있는 쪽을 스크롤 칸의 `data-fade`(`start`, `end`, `both`)로 다는 훅(§추천의 버튼 줄의 동작). 흐리게 그리는 것은 두 줄의 CSS가 한다.
 - `src/components/SpellDrawer.tsx` — 배운 주문을 고르는 서랍(`role="group"`, 이름 `주문 고르기`). 주문을 `공격`, `회복`, `보조`로 묶어 이름과 쓰는 도력을 버튼으로 그리고, 누른 주문을 콜백으로 알린다(§추천의 주문). 상태를 갖지 않는다.
-- `src/components/ConnectionStatus.tsx` — 연결 상태 문구(`role="status"`, 이름 `연결 상태`)와 수동 재연결 버튼(`onReconnect` 콜백). 문구는 `끊김`·`연결 중`·`연결됨`이고 원래 `status` 값은 `data-status`에 있다. 버튼은 `ready`가 아닐 때만 보인다.
+- `src/components/ConnectionStatus.tsx` — 넓은 화면의 연결 상태 문구(`role="status"`, 이름 `연결 상태`)와 수동 재연결 버튼(`onReconnect` 콜백). 문구는 `끊김`·`연결 중`·`연결됨`이고 원래 `status` 값은 `data-status`에 있다. 버튼은 `ready`가 아닐 때만 보인다.
+- `src/components/ConnectionPlug.tsx`·`PlugIcon.tsx` — 좁은 화면의 연결 상태. 플러그 아이콘 버튼 하나로 상태를 보이고 끊고 잇는다(§연결 아이콘). 옆에 화면에 보이지 않는 `연결 상태`(`role="status"`, `data-status`)를 둔다. 둘째 파일은 세 모양의 SVG다.
+- `src/components/useHold.ts` — 길게 누르기의 시간(`HOLD_MS`, 1초)을 재는 훅.
+- `src/components/connectionStatusText.ts` — 연결 상태의 문구. `ConnectionStatus`와 `ConnectionPlug`가 함께 쓴다.
 - `vite.config.ts` — React 플러그인, dev 프록시(`/game`·`/dev/login`·`/auth/session`), `shared`/`shared/protocol` 소스 alias.
 - `vitest.config.ts` — jsdom + React Testing Library 유닛 하네스, 동일 `shared` 소스 alias, 커버리지 80%+ 게이트.
 - `playwright.config.ts` — 호스트 Playwright e2e 설정. `webServer`는 호스트 Vite(5173)만 실행한다. 모든 스펙은 처음 들어온 사람의 안내를 닫고 처음 생긴 일의 안내를 모두 본 상태(`storageState`)로 시작한다. 단위 테스트에서는 `src/test/appHarness.testutil.ts`가 같은 일을 한다.
@@ -102,6 +106,7 @@
 - `e2e/talkPartner.spec.ts` — 실제 서버의 1001번 방에서 `계석치무`가 `이야기 상대`에 있고 그 행에 `공격`이 없으며 `몬스터`에는 없는지, `대화`를 누르면 명령 줄 `계석치무 대화`와 `talk:replied` 줄이 로그에 나오는지 본다.
 - `e2e/classButtons.spec.ts` — 접속한 채로 직업과 방의 `trainingClass`가 바뀔 때 `수련`과 `잠력격발`이 나타나고 사라지는지, `숨어`는 늘 있는지 본다. 가짜 서버를 쓴다.
 - `e2e/logTables.spec.ts` — 띄어쓰기 없는 긴 글이 있어도 표가 가로로 넘치지 않는지, 좁은 화면에서 버튼이 44px 이상인지, 품목의 줄과 `사`로 사는 프레임이 나가는지, 받은 편지의 `답장 쓰기`로 글쓰기 칸이 열리는지 본다. 게임 소켓을 가짜 서버(`fakeGameServer.ts`)에 이어 compose 스택과 dev 로그인이 필요 없다.
+- `e2e/connectionPlug.spec.ts` — 좁은 화면의 연결 아이콘을 실제 누름으로 본다. 누르는 자리의 크기, 길게 눌러 끊기와 취소, 안내 칸, 다시 연결을 확인한다. 가짜 서버를 쓴다.
 - `e2e/composeBox.spec.ts` — 화면 크기마다 글쓰기 칸의 버튼이 화면 안에 남는지, 휴대폰 키보드가 올라온 크기에서 로그의 칸을 넘치는 긴 오류가 떠도 글 칸이 보이고 배너를 끝까지 읽고 닫을 수 있는지(재접속한 뒤 포함), 실제 Enter와 `.`으로 한 번만 보내는지, 막은 곳에 초점이 가지 않는지, 좁은 화면의 열린 패널이 닫히는지, 입력란의 힌트가 연속 공백을 보존하고 긴 글을 넘치지 않게 줄 바꾸는지 본다. `logTables.spec.ts`처럼 가짜 서버를 쓴다.
 - `e2e/chatLine.spec.ts` — 390px 폭에서 넓은 공백으로 줄이 바뀐 말 줄(말, 이야기, 외침의 되울림, 그룹말, 패거리말, 사랑말)과 내 명령 줄의 둘째 줄이 첫 줄보다 `2em` 안쪽에서 시작하는지, 여러 줄 문장은 모든 줄이 같은 자리에서 시작하는지, 공백 없는 긴 대화가 가로로 넘치지 않는지 본다. 가짜 서버를 쓴다.
 - `e2e/suggestionBar.spec.ts` — 390px 폭에서 다섯 글자 이름의 `<이름>에게 이야기` 버튼이 스크롤하지 않아도 다 보이는지, 밀어 둔 줄이 처음으로 돌아가 손가락 밑에 온 대상에게 주문이 바로 걸리지 않는지 본다. 방에 다른 사람이 있어야 하므로 가짜 서버를 쓴다.
@@ -110,8 +115,8 @@
 - `e2e/exploration.spec.ts` — 실제 서버에서 걷고 다시 접속해 지도를 열고, 받은 모든 프레임에 안 가 본 곳이 실리지 않았는지 본다. compose 스택이 필요하다.
 - `e2e/clientBundle.spec.ts` — 클라이언트 묶음에 월드 데이터가 들어가지 않는지 본다.
 - `e2e/textSize.spec.ts` — 글자를 키운 화면에서 글자가 칸 밖으로 나가거나 겹치지 않고 화면이 가로로 넘치지 않는지 본다. `크게`와 폭 360px, 320×450, 390×450에서는 머리글과 로그만 본다. 가짜 서버를 쓴다.
-- `e2e/tightScreens.spec.ts` — 좁고 낮은 화면을 본다. 오류 배너는 폭 320px, 360px, 390px의 모든 글자 크기에서 안내와 문구가 폭을 함께 쓰는지, 낮은 화면에서 `닫기`에 초점을 두고 아래 화살표로 끝까지 읽은 뒤 Enter로 닫히는지 본다. 글쓰기 칸은 320×450, 360×450, 390×450의 모든 글자 크기에서 쓰고 있는 줄이 가리지 않는지(까닭이 떴을 때, 키보드가 나중에 올라올 때 포함), 까닭이 제목 자리에 뜨고 버튼이 움직이지 않는지 본다. 가짜 서버를 쓴다.
-- `e2e/brokenText.ts` — 글자가 칸 밖으로 나가거나 겹치거나 칸이 가로로 넘친 곳을 찾는 검사. `textSize.spec.ts`와 `tightScreens.spec.ts`가 함께 쓴다.
+- `e2e/tightScreens.spec.ts` — 좁고 낮은 화면을 본다. 오류 배너는 폭 320px, 360px, 390px의 모든 글자 크기에서 안내와 문구가 폭을 함께 쓰는지, 낮은 화면에서 `닫기`에 초점을 두고 아래 화살표로 끝까지 읽은 뒤 Enter로 닫히는지 본다. 글쓰기 칸은 320×450, 360×450, 390×450의 모든 글자 크기에서 쓰고 있는 줄이 가리지 않는지(까닭이 떴을 때, 키보드가 나중에 올라올 때 포함), 까닭이 제목 자리에 뜨고 버튼이 움직이지 않는지 본다. 머리글은 네 자리 체력과 도력의 지금 값이 폭 320px과 390px의 모든 글자 크기에서 잘리지 않는지, 높이 280px에서도 보이는지 본다. 가짜 서버를 쓴다.
+- `e2e/brokenText.ts` — 글자가 칸 밖으로 나가거나 겹치거나 칸이 가로로 넘친 곳을 찾는 검사. 체력과 도력의 감춘 최대치처럼 한 줄 칸의 아래로 통째로 내려간 글자는 정상으로 본다. `textSize.spec.ts`와 `tightScreens.spec.ts`가 함께 쓴다.
 - `e2e/bannerLines.ts` — 오류 배너의 글자를 재어 보이는 줄로 묶고, 마지막 줄이 가려진 높이를 잰다. `tightScreens.spec.ts`, `composeBox.spec.ts`, `errorOverlay.spec.ts`가 함께 쓴다.
 - `e2e/errorOverlay.spec.ts` — 1440×900, 960×800, 390×844, 390×450에서 오류와 거절이 뜨고 닫히기 전후로 다른 요소의 자리와 크기가 같은지, 배너가 로그, 지도의 내용, 진입 화면의 본문 위쪽 끝에 맞는지 본다. 로그아웃 실패와 함께 떠도 둘 다 닫히는지(넓고 낮은 1440×400에서 글을 쓰는 동안 포함), 넓고 낮은 화면에서 게시글의 치는 줄이 버튼에 가리지 않는지, 긴 오류를 키보드로 끝까지 읽는지, 스크롤과 새 글의 수와 초점이 그대로인지, 안내의 색도 본다. 가짜 서버를 쓴다.
 - `e2e/newLines.spec.ts` — 폭 1440px, 390px, 320px에서 새 글 버튼이 탭과 겹치거나 넘치지 않고 생기기 전후로 탭 줄과 로그의 자리와 높이가 같은지, 올려 읽는 중에 줄이 와도 자리가 그대로인지, 누르거나 스스로 내리면 새 줄을 다시 따라가는지, 키보드로 누르면 초점이 로그로 가는지 본다. 가짜 서버를 쓴다.
@@ -185,7 +190,7 @@ Vite 프록시(`vite.config.ts`)는 CSWSH를 브라우저 실제 Origin으로 �
 
 `로그아웃` 버튼은 캐릭터 선택과 생성 화면, 넓은 게임 화면에서는 머리글에 있고, 좁은 게임 화면에서는 `설정` 버튼 옆에 있다. 누르면 쿠키를 지우고 로그인 화면으로 간다. `App`이 떨어지면서 소켓이 닫히고 로그, 밀려난 대화, 명령 기록이 함께 사라진다. 브라우저에 저장한 표시 설정은 남는다. 요청이 실패하면 로그인한 채로 두고 `로그아웃하지 못했습니다. 다시 시도해 주세요.`를 알린다.
 
-소켓이 한 번도 열리지 못하고 닫히면(`WsClient.subscribeUnopened`) 세션을 다시 묻는다. 로그인이 끝났으면 로그인 화면으로 가고, 로그인돼 있거나 묻지 못했으면 `끊김`과 `재연결`을 그대로 보인다. 브라우저는 업그레이드가 401로 끝난 까닭을 스크립트에 알리지 않는다.
+소켓이 한 번도 열리지 못하고 닫히면(`WsClient.subscribeUnopened`) 세션을 다시 묻는다. 로그인이 끝났으면 로그인 화면으로 가고, 로그인돼 있거나 묻지 못했으면 `끊김`과 `재연결`(좁은 화면은 끊긴 모양의 연결 아이콘)을 그대로 보인다. 브라우저는 업그레이드가 401로 끝난 까닭을 스크립트에 알리지 않는다.
 
 ### G2 — 버전 협상
 
@@ -589,6 +594,24 @@ Vite 프록시(`vite.config.ts`)는 CSWSH를 브라우저 실제 Origin으로 �
 - 미연결이거나 글쓰기 중이면 못 쓴다. 이어서 누른 클릭과 되풀이되는 Enter는 보내지 않는다.
 - 초점이 있는 채로 폭이 바뀌면 새 자리의 버튼으로 초점을 옮긴다. 못 쓰게 된 뒤에는 옮기지 않는다.
 
+### 연결 아이콘
+
+폭이 1080px 이하이면 모든 단계의 머리글에서 연결 상태를 `ConnectionPlug` 하나로 보인다. 모양과 색의 기준은 [`DESIGN.md`](../../DESIGN.md)의 "모바일"이다.
+
+| 상태 | 버튼의 이름 | 짧게 누름 | 1초 누름 |
+|---|---|---|---|
+| `ready` | `연결됨, 길게 눌러 끊기` | 안내 칸을 여닫는다 | 끊는다 |
+| `connecting`, `connected`, `negotiating` | `연결 중, 길게 눌러 끊기` | 안내 칸을 여닫는다 | 끊는다 |
+| `disconnected` | `끊김, 눌러서 다시 연결` | 다시 연결한다 | 떼면 다시 연결한다 |
+
+- 끊기는 `WsClient.disconnect()`를 부른다. 스스로 끊은 뒤에도 자동으로 다시 연결하지 않는다.
+- 떼기, 버튼 밖으로 벗어남, 포인터 취소, 창이 초점을 잃음, 문서가 가려짐, 연결 상태가 바뀜에서 길게 누르기를 취소한다. 연결 중의 세 값은 한 상태로 보아 그 사이의 변화로는 취소하지 않는다.
+- 누르기 시작한 때와 상태가 달라졌으면 뒤따르는 click을 버린다. 다 차서 끊긴 뒤나 누르는 사이 서버가 끊은 뒤에 손을 떼도 다시 연결되지 않는다. 키보드의 click은 버리지 않는다.
+- 휴대폰은 길게 누른 터치에 click을 내지 않을 수 있어, 0.3초 이상 누른 것은 뗄 때 바로 처리하고 뒤따르는 click을 버린다.
+- 더블클릭은 한 번으로 본다.
+- 안내 칸에는 `길게 누르면 끊깁니다`(연결 중이면 앞에 `연결하는 중입니다.`)와 `끊기` 버튼이 있다. 글은 스크린 리더에 바로 알리고 초점은 아이콘에 남는다. `끊기`를 누르면 끊고 초점을 아이콘으로 돌린다. 아이콘을 다시 짧게 누름, 칸 밖을 누름, Esc, 초점이 벗어남, 연결 상태가 바뀜에서 닫는다.
+- 체력과 도력은 끊긴 때부터 새 `character:stats`를 받을 때까지 흐리다(스냅샷의 `statsStale`). 다시 연결된 것만으로는 돌아오지 않는다.
+
 ### 글자 크기
 
 `추가 입력`의 `글자 크기`에서 `보통`, `크게`, `더 크게`를 고른다. 이 브라우저의 표시 설정이라 서버로 보내지 않는다.
@@ -665,6 +688,7 @@ Vite 프록시(`vite.config.ts`)는 CSWSH를 브라우저 실제 Origin으로 �
   - 마침표 안내를 화면에서 감추고 스크린 리더에는 남긴다. 아래에는 두 버튼만 한 줄로 붙는다.
   - 까닭은 칸의 제목 대신 그 자리에 보이고, 줄 수는 오른쪽에 그대로 있다. 감춘 제목은 높이를 차지하지 않고 칸의 이름으로는 남는다. 까닭이 없어지면 돌아온다. 까닭이 한 줄이면 두 버튼은 움직이지 않는다.
   - 자리가 모자라면 영역이 스크롤한다. 글 칸이 초점을 받을 때와, 초점을 가진 채 까닭이 바뀌거나 영역의 크기가 바뀔 때(화면 키보드가 올라올 때) 글 칸이 버튼 뒤에 걸치지 않게 스크롤한다. 제목 칸을 쓰는 동안에는 하지 않는다.
+- 글의 끝에 커서를 두고 끝줄을 보며 쓰는 동안 글 칸이 낮아지면(머리글이 두 줄이 되거나 키보드가 올라올 때) 끝줄까지 내린다. 가운데를 고치거나 글을 골랐거나 위로 올려 읽는 동안에는 그대로 둔다.
 - 칸은 제목으로 이름을 갖는 `<section>`이다. 줄 수는 바뀔 때마다 읽지 않고, 보낼 수 없는 까닭은 `role="status"`로 읽는다.
 
 알려진 한계:
@@ -766,7 +790,7 @@ e2e job 전체는 1분 39초~1분 52초, 같은 런의 `verify` job은 2분 3초
 - **dev/test 전용** — `DEV_LOGIN_ENABLED`·시드 인증·`Dockerfile.dev`·compose 스택은 모두 dev/test 하네스다. 프로덕션 배포용 이미지 최적화·멀티스테이지 Dockerfile은 범위 밖이며, 프로덕션 Firebase 인증의 서버 쪽은 [`auth-session.md`](auth-session.md)가 담당한다.
 - **첫 클릭의 팝업이 막힐 수 있다** — 데스크톱에서는 SDK가 첫 클릭 때 `authDomain`의 iframe을 불러오므로 망이 느리면 브라우저가 팝업을 막을 수 있다. 다시 누르면 열릴 것으로 보지만 실제 구글에서는 확인하지 않았다.
 - **배포로 SDK 파일이 없어지면 새로 고쳐야 한다** — 열어 둔 로그인 화면이 옛 파일을 찾으면 `다시 시도`로 풀리지 않는다.
-- **수동 재연결만** — `WsClient.reconnect()`는 사용자가 트리거하는 명시 호출뿐이다. 자동 재연결·백오프·`session:resumed`를 통한 상태 복원 흐름은 이 토픽에 없다.
+- **수동 재연결만** — `WsClient.reconnect()`는 사용자가 트리거하는 명시 호출뿐이다. 스스로 끊는 버튼은 좁은 화면에만 있고, 끊은 뒤에도 사용자가 다시 연결한다. 자동 재연결·백오프·`session:resumed`를 통한 상태 복원 흐름은 이 토픽에 없다.
 - **캐릭터 선택과 게임 화면의 동작은 다루지 않는다** — [`session-entry.md`](session-entry.md)·[`world-view.md`](world-view.md)·[`social-chat-ui.md`](social-chat-ui.md)가 담당한다. E9-1이 두었던 자동 `selectCharacter` 스텁은 E10이 사용자 조작 기반 선택으로 대체했다.
 - **e2e CI는 실행만** — e2e는 CI `e2e` job이 push·PR마다 실행한다. 브라우저·Docker 레이어 캐시와 브랜치 보호 필수 체크 지정은 범위 밖이다.
 - **모양은 이 문서가 정하지 않는다** — 색, 글자, 간격, 배치의 기준은 [`DESIGN.md`](../../DESIGN.md)이고 값은 `packages/client/src/styles/tokens.css`에 있다.
@@ -927,3 +951,12 @@ e2e job 전체는 1분 39초~1분 52초, 같은 런의 `verify` job은 2분 3초
 | 빠듯한 화면의 까닭: 칸의 제목 자리에 둔다(#459) | 새 줄을 만들지 않고 글 칸 가까이에 있다. 무엇을 쓰는지는 연 사람이 안다 |
 | 빠듯한 화면의 기준: 폭과 글자 크기(#459) | 안내가 버튼 옆에 들지 않는 때다. 가장 흔한 390px의 `보통`은 안내가 들어 그대로 둔다 |
 | 눕힌 휴대폰의 `재접속됨`: 숨긴 채로 둔다(#459) | 연결 상태는 머리글에 있다. 줄 하나를 로그에 쓰는 쪽이 낫다 |
+| 머리글의 체력과 연결 아이콘을 쓰는 폭: 좁은 화면의 기준(1080px)과 같다(#559) | 한 단 배치가 이미 이 기준이다. 넓은 화면은 바꾸지 않는다 |
+| 끊기의 확인: 짧게 누르면 누구에게나 `끊기`가 있는 안내 칸을 연다(#559) | 입력 방식을 가려 다르게 움직이면, 스크린 리더가 손가락 누름처럼 보내는 기기에서 끊을 방법이 없다. `끊기`가 다른 자리에 있어 두 번 눌러도 실수로 끊기지 않는다 |
+| 연결 중의 누름: 다시 연결하지 않고, 길게 누르거나 `끊기`로 그만둔다(#559) | 요청이 거듭 나가지 않고, 연결이 멈춘 채 끝나지 않아도 끊었다가 다시 연결할 수 있다 |
+| 끊으려고 누르는 시간: 1초(#559) | 이슈의 제안값이다. 상수 하나라 실기기에서 보고 바꾸기 쉽다 |
+| 체력과 도력을 줄이는 순서: 최대치를 먼저 감추고, 다음에 두 줄로 나눈다(#559) | 싸울 때 필요한 것은 지금 값이다. 최대치의 비율은 막대가 보이고 자세한 값은 `나 · 소지품`에 있다 |
+| 체력과 도력의 폭이 모자란지 정하는 방법: CSS의 flex 줄바꿈(#559) | 내용의 폭으로 정해져 글자 크기나 자릿수가 바뀌어도 바로 맞는다. 컨테이너 쿼리는 내용이 드는지 모르고, `ResizeObserver`는 한 프레임 늦다 |
+| 지금 값이 아닌 체력: 새 값을 받을 때까지 흐리게 둔다(#559) | 연결 상태로만 정하면 재개 직후의 옛 값이 지금 값처럼 보인다 |
+| 움직임 줄이기에서의 고리: 네 단계로 찬다(#559) | 움직임을 모두 끄면 얼마나 남았는지 보이지 않는다 |
+| 안내 칸의 가로 자리: 머리글의 오른쪽 끝(#559) | 진입 화면에서는 아이콘의 오른쪽에 다른 버튼이 있어, 아이콘에 맞추면 폭 320px의 큰 글자에서 왼쪽으로 넘칠 수 있다 |

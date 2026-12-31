@@ -67,7 +67,7 @@ WsClientSnapshot
 
 `RoomState`는 `Omit<Extract<ServerEvent, { type: 'world:room' }>, 'type'>`로 shared 계약에서 파생한다 — 서버의 `RoomView`와 같은 뿌리라 수기 재선언이 없고 스키마-소비자 드리프트가 타입 에러로 즉시 드러난다. `room === null`은 방 상태가 없는 구간을 표현한다(서버가 미해석 방이라 이벤트를 생략한 경우).
 
-`StatsState`는 `ServerEventPayload<'character:stats'>`로 같은 방식으로 파생한다. 진입 전에는 `null`이고 `character:stats`를 받을 때마다 통째로 교체한다. `progress:trained`·`item:gotGold` 등 다른 이벤트로는 고치지 않는다(출처는 `character:stats` 하나). 재연결 구간에는 직전 값을 유지하고, `session:entered`와 다른 캐릭터의 `session:resumed`에서 `null`로 비운다(`statsState.ts`).
+`StatsState`는 `ServerEventPayload<'character:stats'>`로 같은 방식으로 파생한다. 진입 전에는 `null`이고 `character:stats`를 받을 때마다 통째로 교체한다. `progress:trained`·`item:gotGold` 등 다른 이벤트로는 고치지 않는다(출처는 `character:stats` 하나). 재연결 구간에는 직전 값을 유지하고 `statsStale`이 참이 되어(새 `character:stats`를 받으면 거짓) 지금 값이 아님을 알리며, `session:entered`와 다른 캐릭터의 `session:resumed`에서 `null`로 비운다(`statsState.ts`).
 
 ## 동작
 
