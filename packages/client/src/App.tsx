@@ -20,7 +20,7 @@ import { useChannelFilter } from './components/useChannelFilter'
 import { useCharacterDraft } from './components/useCharacterDraft'
 import { useFirstSteps } from './components/useFirstSteps'
 import { useFirstTimeTips } from './components/useFirstTimeTips'
-import { useNarrowViewport } from './components/useNarrowViewport'
+import { useNarrowViewport, useTouchLayout } from './components/useNarrowViewport'
 import { useOptionsButton } from './components/useOptionsButton'
 import { useRegionMap } from './components/useRegionMap'
 import { useSettingsFocus } from './components/useSettingsFocus'
@@ -150,6 +150,7 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
   const logoutButton = useOptionsButton({ disabled: false, onClick: () => void logout.logOut() })
   // 게임 화면이 따로 구독하면 머리글보다 먼저 바뀌어 초점을 옮길 버튼이 아직 없을 수 있으므로 여기서 정해 넘긴다.
   const narrow = useNarrowViewport()
+  const touch = useTouchLayout()
   const settingsFocusHandlers = useSettingsFocus({
     narrow,
     entered,
@@ -237,6 +238,7 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
           errors={errors}
           logRef={logRef}
           narrow={narrow}
+          touch={touch}
           settings={{
             optionsButton: optionsButton.press,
             logoutButton: onLogout === undefined ? null : logoutButton.press,

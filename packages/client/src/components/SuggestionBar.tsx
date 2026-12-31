@@ -17,13 +17,10 @@ import {
 
 import type { Suggestion, Suggestions } from '../commandLine/suggestions'
 import type { CastTarget } from '../transport/wsClient'
-import { isPointerClick, isRepeatedClick, preventHeldEnter } from './pressOnce'
+import { isPointerClick, isRepeatedClick, preventHeldEnter, RAPID_PRESS_MS } from './pressOnce'
 import styles from './SuggestionBar.module.css'
 import type { FocusHandlers } from './useFocusKeeper'
 import { useOverflowFade } from './useOverflowFade'
-
-/** 이보다 짧은 간격으로 누르면 연타로 본다. 바뀐 이름을 읽고 누르는 데는 이보다 오래 걸린다. */
-const RAPID_PRESS_MS = 700
 
 /** 주문 서랍을 여닫는 버튼. 넓은 화면은 이 줄에, 좁은 화면은 `메뉴`에 있다. */
 export interface SpellToggle {

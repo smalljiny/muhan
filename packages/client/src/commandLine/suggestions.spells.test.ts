@@ -278,7 +278,7 @@ describe('이름이 주문과 같은 다른 대상', () => {
     expect(suggest('회복 나', { people: ['회복'] })).toStrictEqual({
       items: [
         cast('나', '회복', SELF),
-        run('회복에게 이야기', '회복 나 이야기'),
+        { ...run('회복에게 이야기', '회복 나 이야기'), tell: true },
         ...speechItems('회복 나'),
       ],
       hint: '도력 2',

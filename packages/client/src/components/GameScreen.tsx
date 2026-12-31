@@ -47,6 +47,8 @@ export interface GameScreenProps {
   logRef?: Ref<GameLogHandle>
   /** 한 단 배치인지. 사라지는 버튼과 새 버튼이 한 커밋에서 바뀌도록 App이 정한다. */
   narrow: boolean
+  /** 한 단 배치를 손가락으로 쓰는지. */
+  touch: boolean
   /** 주지 않으면 `설정` 패널이 없다. */
   settings?: SettingsControls
   /** 메뉴의 `도움말`. 미연결이거나 글쓰기나 한 줄 대화 중이라 못 쓰면 null이다. */
@@ -76,6 +78,7 @@ export function GameScreen({
   errors,
   logRef,
   narrow,
+  touch,
   settings,
   onHelp,
 }: GameScreenProps) {
@@ -195,6 +198,7 @@ export function GameScreen({
           // 연 패널이 이 영역을 덮으므로, 초점이 들어오면 패널을 닫아 가려진 채로 두지 않는다.
           onFocus={dismiss}
           narrow={narrow}
+          touch={touch}
           menuRef={menuRef}
           exitRow={
             narrow

@@ -1,6 +1,9 @@
 // click과 키가 어떻게 눌렸는지 가르는 규칙. 누른 뒤에도 남아 있는 명령 버튼이 한 번 누름에 한 번만 보내게 한다.
 import type { KeyboardEvent, MouseEvent } from 'react'
 
+/** 이보다 짧은 간격으로 누르면 연타로 본다. 바뀐 이름을 읽고 누르는 데는 이보다 오래 걸린다. */
+export const RAPID_PRESS_MS = 700
+
 /** 더블클릭처럼 이어서 누른 click(2 이상)인지. 키보드로 누른 click은 0이다. */
 export function isRepeatedClick(event: MouseEvent): boolean {
   return event.detail > 1

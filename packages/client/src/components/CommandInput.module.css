@@ -53,3 +53,18 @@
 .saying {
   background: var(--color-chat);
 }
+
+/* `닫기`가 함께 있는 터치 화면이다. 좁은 폭에서도 입력란에 자리를 남긴다. */
+.closable {
+  gap: 6px;
+}
+
+.closable .send {
+  padding-inline: 8px;
+}
+
+.close {
+  flex: none;
+  min-width: var(--size-button-height-mobile);
+  padding-inline: 8px;
+}

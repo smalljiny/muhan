@@ -145,29 +145,30 @@ e2e는 가짜 서버를 쓰는 스펙만 로컬에서 돌린다. `layout.spec.ts
 
 ## Story List
 
-### [ ] Story 1: 보이는 높이에 게임 화면 맞추기
+### [x] Story 1: 보이는 높이에 게임 화면 맞추기
 - **Type**: tdd
 - **Goal**: 레이아웃을 줄이지 않는 브라우저에서도 키보드가 열린 동안 머리글과 입력줄이 보이는 화면 안에 있다.
 - **Tasks**:
-  - [ ] T1.1 — 보이는 높이를 계산하는 순수 함수를 테스트부터 작성
+  - [x] T1.1 — 보이는 높이를 계산하는 순수 함수를 테스트부터 작성
     - 새 파일: `useVisibleViewport.ts`, `useVisibleViewport.test.tsx`. D5의 `fit`만 만든다. `size`는 Story 4에서 더한다
     - 경우: 차이 119px과 120px, 글자 칸에 초점 없음, `scale` 1.01과 1.02, `innerHeight`가 함께 줄어듦, 높이는 돌아왔는데 `offsetTop`이 남음, `visualViewport` 없음
     - 글자를 칠 수 있는 요소는 `textarea`와, 체크박스와 라디오가 아닌 `input`이다
-  - [ ] T1.2 — visualViewport를 구독하는 훅과 가짜 visualViewport 도구 작성
+  - [x] T1.2 — visualViewport를 구독하는 훅과 가짜 visualViewport 도구 작성
     - 새 파일: `src/test/visualViewport.testutil.ts`. `EventTarget`을 이어받은 가짜를 `vi.stubGlobal`로 넣고, 값을 바꾼 뒤 `act` 안에서 `resize`나 `scroll`을 보낸다. `innerHeight`도 정한다
     - 사라질 때 구독을 끝내고, 값이 같으면 다시 그리지 않는다
-  - [ ] T1.3 — App의 높이와 위쪽 자리를 보이는 높이에 맞추기
+  - [x] T1.3 — App의 높이와 위쪽 자리를 보이는 높이에 맞추기
     - `src/App.tsx`: `fit`이 있을 때만 `.app`에 `height`와 `top`을 인라인으로 준다
     - `src/App.module.css`: `position: relative`는 맞추는 동안만 붙는 클래스에 둔다. `transform`은 쓰지 않는다
     - 새 테스트 `src/App.visibleHeight.test.tsx`: 게임 화면과 만들기 화면(이름 칸)에서 각각 맞추고 되돌린다
-  - [ ] T1.4 — 보이는 높이만 줄어든 화면의 e2e 작성
+  - [x] T1.4 — 보이는 높이만 줄어든 화면의 e2e 작성
     - 새 파일: `packages/client/e2e/phoneKeyboard.spec.ts`. `hasTouch: true`, `serveGame`을 쓴다
     - `addInitScript`로 가짜 `visualViewport`를 넣고, 390×844에서 입력란에 초점을 준 뒤 높이 450, `offsetTop` 120으로 바꿔 `resize`를 보낸다
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/components/useVisibleViewport.test.tsx src/App.visibleHeight.test.tsx`가 통과하고, T1.1의 경우가 모두 테스트로 있다
-  - [ ] 같은 값으로 `resize`가 와도 다시 그리지 않는 것을 렌더 횟수로 보는 테스트가 통과한다
-  - [ ] `pnpm --filter client e2e phoneKeyboard.spec.ts`가 통과한다. 머리글의 체력과 도력, 입력줄의 상자가 모두 위 120px과 아래 570px 사이에 있고, 높이를 되돌리면 `.app`이 화면 전체로 돌아온다
-  - [ ] 공통 검증이 통과한다
+  - [x] `pnpm --filter client exec vitest run src/components/useVisibleViewport.test.tsx src/App.visibleHeight.test.tsx`가 통과하고, T1.1의 경우가 모두 테스트로 있다
+  - [x] 같은 값으로 `resize`가 와도 다시 그리지 않는 것을 렌더 횟수로 보는 테스트가 통과한다
+  - [x] `pnpm --filter client e2e phoneKeyboard.spec.ts`가 통과한다. 머리글의 체력과 도력, 입력줄의 상자가 모두 위 120px과 아래 570px 사이에 있고, 높이를 되돌리면 `.app`이 화면 전체로 돌아온다
+  - [x] 공통 검증이 통과한다
+- **Done**: 6564461ae6f6d5e43b1bd9add5eb2d9bdaed6e94
 - **Commit**: `feat(client): 화면 키보드가 열리면 게임 화면을 보이는 높이에 맞춘다`
 
 ### [ ] Story 2: 입력줄 여닫기
