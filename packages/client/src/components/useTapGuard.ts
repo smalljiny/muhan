@@ -12,6 +12,10 @@ export function useTapGuard() {
   }
   return {
     note,
+    /** 막던 것을 푼다. */
+    reset: (): void => {
+      last.current = -Infinity
+    },
     /** 연타면 참. 막은 누름부터 다시 재어, 쉬지 않고 두드리는 동안에는 계속 막는다. */
     blocks: (at: number): boolean => {
       if (at - last.current >= RAPID_PRESS_MS) return false

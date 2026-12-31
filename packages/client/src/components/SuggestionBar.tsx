@@ -23,6 +23,7 @@ import { isPointerClick, isRepeatedClick, preventHeldEnter, RAPID_PRESS_MS } fro
 import styles from './SuggestionBar.module.css'
 import type { FocusHandlers } from './useFocusKeeper'
 import { useOverflowFade } from './useOverflowFade'
+import { useTapGuard } from './useTapGuard'
 
 /** 주문 서랍을 여닫는 버튼. 넓은 화면은 이 줄에, 좁은 화면은 `메뉴`에 있다. */
 export interface SpellToggle {
@@ -61,7 +62,8 @@ export interface SuggestionBarProps {
   spellToggle: SpellToggle | null
   spellToggleFocus?: SpellToggleFocus
   /**
-   * 누르지 않았는데 줄이 저절로 나타났는지. 막 온 버튼을 가리는 것(고른 말, 말, 이야기, 주문)은 처음 그린 것도 가린다.
+   * 누르지 않았는데 줄이 저절로 나타났는지. 그 직후에는 손가락이 누른 고른 말과 명령을 막는다. 이름과 `도망`은 막지
+   * 않는다.
    */
   arriving?: boolean
   /**
@@ -165,8 +167,6 @@ interface DrawnLine {
   barRef: RefObject<HTMLElement | null>
   /** 마지막으로 안 스크롤 거리. 스크롤 이벤트가 알리거나, 그린 뒤에 읽는다. */
   scrolled: RefObject<number>
-  /** 처음 그린 버튼도 막 온 것으로 본다. */
-  arriving: boolean
 }
 
 /**
@@ -176,7 +176,7 @@ interface DrawnLine {
  * 아니다. 떠났다가 돌아왔으면 막 온 것이다.
  */
 function useArrivals(
-  { line, text, content, barRef, scrolled, arriving }: DrawnLine,
+  { line, text, content, barRef, scrolled }: DrawnLine,
   lastSent: RefObject<string | null>,
 ) {
   const drawn = useRef<{ text: string; content: string; keys: readonly string[] } | null>(null)
@@ -193,8 +193,7 @@ function useArrivals(
     scrolled.current = current
     const now = performance.now()
     if (before === null || before.text !== text) {
-      const fresh = before === null && arriving
-      arrivedAt.current = new Map(fresh ? keys.map((key) => [key, now]) : [])
+      arrivedAt.current = new Map()
       return
     }
     const rewound = before.content !== content && Math.max(known, current) > 0
@@ -209,7 +208,7 @@ function useArrivals(
         return since === undefined ? [] : [[key, since] as const]
       }),
     )
-  }, [line, text, content, barRef, scrolled, arriving, lastSent])
+  }, [line, text, content, barRef, scrolled, lastSent])
 
   /** 막 온 버튼을 눌렀는지. 그러면 온 때를 누른 때로 미뤄, 쉬지 않고 두드리는 동안에는 계속 막 온 것으로 둔다. */
   const pressArrival = (key: string, at: number): boolean => {
@@ -274,6 +273,17 @@ function useCastTapGuard(items: readonly Suggestion[], drawnLine: DrawnLine) {
   return { admits, notePress, noteSent, pressArrival }
 }
 
+/** 줄이 저절로 나타난 때부터, 다른 것을 두드리던 손가락이 떨어진 것인지 가린다. */
+function useReturnGuard(arriving: boolean): (at: number) => boolean {
+  const wasArriving = useRef(false)
+  const { note, blocks } = useTapGuard()
+  useLayoutEffect(() => {
+    if (arriving && !wasArriving.current) note(performance.now())
+    wasArriving.current = arriving
+  })
+  return blocks
+}
+
 /** 줄을 바꾼 누름. */
 interface LinePress {
   readonly x: number
@@ -292,7 +302,7 @@ interface LinePress {
 function useLinePressGuard(
   hasPicked: boolean,
   barRef: RefObject<HTMLElement | null>,
-  blocksPress: SuggestionBarProps['blocksPress'],
+  blocksPress: (at: number) => boolean,
 ) {
   const last = useRef<LinePress | null>(null)
   const repeated = (event: MouseEvent): LinePress | null => {
@@ -310,7 +320,7 @@ function useLinePressGuard(
     },
     /** 이어 두드린 것이거나 부르는 쪽이 막으면 참. 막은 누름부터 다시 재어, 쉬지 않고 두드리는 동안에는 계속 막는다. */
     blocks: (event: MouseEvent): boolean => {
-      if (isPointerClick(event) && blocksPress?.(event.timeStamp) === true) return true
+      if (isPointerClick(event) && blocksPress(event.timeStamp)) return true
       const press = repeated(event)
       if (press === null) return false
       last.current = { ...press, at: event.timeStamp }
@@ -434,11 +444,16 @@ export function SuggestionBar({
   // 스크롤을 두므로 content에 넣지 않는다.
   const content = JSON.stringify([picked?.text, idle, items, hint])
   const line = drawnKeys(picked !== null, spellToggle !== null, suggestions, idleButtons).join('\n')
-  const linePresses = useLinePressGuard(picked !== null, barRef, blocksPress)
+  const blocksReturned = useReturnGuard(arriving)
+  const linePresses = useLinePressGuard(
+    picked !== null,
+    barRef,
+    (at) => blocksPress?.(at) === true || blocksReturned(at),
+  )
   // 되돌리기 전의 스크롤을 보게 아래의 effect보다 먼저 부른다.
   const { press, castKeyDown, pressArrival } = useSuggestionPress(
     items,
-    { line, text, content, barRef, scrolled, arriving },
+    { line, text, content, barRef, scrolled },
     picked !== null,
     linePresses,
     handlers,
@@ -473,7 +488,6 @@ export function SuggestionBar({
           focusHandlers={picked.focusHandlers}
           onPress={(event) => {
             if (linePresses.blocks(event)) return
-            if (pressArrival(PICKED_KEY, event.timeStamp)) return
             linePresses.note(event)
             picked.onClear()
           }}

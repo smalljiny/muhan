@@ -3,9 +3,10 @@
 import { useLayoutEffect, useRef, type MouseEvent } from 'react'
 
 import type { TellSuggestion } from '../commandLine/suggestions'
-import { isPointerClick, isRepeatedClick, RAPID_PRESS_MS } from './pressOnce'
+import { isPointerClick, isRepeatedClick } from './pressOnce'
 import styles from './TellButton.module.css'
 import type { FocusHandlers } from './useFocusKeeper'
+import { useTapGuard } from './useTapGuard'
 
 export interface TellButtonProps {
   /** null이면 그리지 않는다. 막 온 것을 알 수 있게, 없을 때도 이 컴포넌트는 남겨 둔다. */
@@ -21,21 +22,16 @@ export interface TellButtonProps {
 /** 글은 그대로인데 막 나타났거나 대상이 바뀐 버튼을 눌렀는지 알리는 함수를 돌려준다. label은 없으면 null이다. */
 function useArrival(label: string | null, text: string): (at: number) => boolean {
   const drawn = useRef({ label, text })
-  const arrivedAt = useRef(-Infinity)
+  const { note, reset, blocks } = useTapGuard()
 
   useLayoutEffect(() => {
     const before = drawn.current
     drawn.current = { label, text }
-    if (before.text !== text) arrivedAt.current = -Infinity
-    else if (before.label !== label) arrivedAt.current = performance.now()
-  }, [label, text])
+    if (before.text !== text) reset()
+    else if (before.label !== label) note(performance.now())
+  })
 
-  return (at) => {
-    if (at - arrivedAt.current >= RAPID_PRESS_MS) return false
-    // 쉬지 않고 두드리는 동안에는 계속 막 온 것으로 둔다. 그리기 전에 일어난 누름이 온 때를 앞당기지는 않는다.
-    arrivedAt.current = Math.max(arrivedAt.current, at)
-    return true
-  }
+  return blocks
 }
 
 export function TellButton({ suggestion, text, onRun, disabled, focusHandlers }: TellButtonProps) {

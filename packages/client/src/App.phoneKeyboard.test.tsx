@@ -443,6 +443,21 @@ describe('App 화면 키보드가 내려갈 때', () => {
     expect(frames()).toEqual([{ type: 'chat:tell', target: '타이', text: '안녕' }])
   })
 
+  it('자판을 두드리던 손가락이 막 돌아온 동작에 떨어져도 명령을 보내지 않는다', () => {
+    const { frames } = renderRoom()
+    typeWithKeyboard('')
+
+    vi.setSystemTime(1_005_000)
+    lowerKeyboard()
+    vi.setSystemTime(1_005_699)
+    tap('봐')
+    expect(frames()).toEqual([])
+
+    vi.setSystemTime(1_005_699 + 700)
+    tap('봐')
+    expect(frames()).toHaveLength(1)
+  })
+
   it('닫기로 돌아온 버튼은 바로 눌린다', () => {
     const { frames } = renderRoom()
     typeWithKeyboard('타이 안녕')

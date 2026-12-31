@@ -48,8 +48,11 @@ function isTextField(element: Element | null): boolean {
 /** visualViewport가 없는 브라우저도 있다. */
 const currentViewport = (): VisualViewport | null => window.visualViewport ?? null
 
-const measure = () =>
-  visibleViewportOf(currentViewport(), window.innerHeight, isTextField(document.activeElement))
+function measure(withSize: boolean): VisibleViewport {
+  const focused = isTextField(document.activeElement)
+  const { fit, size } = visibleViewportOf(currentViewport(), window.innerHeight, focused)
+  return { fit, size: withSize ? size : null }
+}
 
 const isSame = (a: VisibleViewport, b: VisibleViewport) =>
   a.fit?.top === b.fit?.top &&
@@ -59,10 +62,11 @@ const isSame = (a: VisibleViewport, b: VisibleViewport) =>
 
 /**
  * 보이는 자리가 바뀔 때만 다시 잰다. 초점이 바뀐 것만으로 재면 버튼을 누르는 도중에 높이가 바뀌어 누르던 자리가 어긋난다.
- * 키보드가 실제로 내려가면 resize가 온다.
+ * 키보드가 실제로 내려가면 resize가 온다. withSize가 거짓이면 크기를 재지 않아, 창의 크기를 끌어 바꾸는 동안 그때마다
+ * 다시 그리지 않는다.
  */
-export function useVisibleViewport(): VisibleViewport {
-  const [visible, setVisible] = useState(measure)
+export function useVisibleViewport(withSize: boolean): VisibleViewport {
+  const [visible, setVisible] = useState(() => measure(withSize))
   // 값이 같을 때 상태를 건드리지 않아야 한 번도 다시 그리지 않는다.
   const last = useRef(visible)
 
@@ -70,7 +74,7 @@ export function useVisibleViewport(): VisibleViewport {
     const viewport = currentViewport()
     if (viewport === null) return
     const update = () => {
-      const next = measure()
+      const next = measure(withSize)
       if (isSame(last.current, next)) return
       last.current = next
       setVisible(next)
@@ -83,7 +87,7 @@ export function useVisibleViewport(): VisibleViewport {
       viewport.removeEventListener('resize', update)
       viewport.removeEventListener('scroll', update)
     }
-  }, [])
+  }, [withSize])
 
   return visible
 }

@@ -427,3 +427,63 @@ describe('SuggestionBar의 바로 걸리는 대상', () => {
     expect(sent()).toEqual(targetsOf(B))
   })
 })
+
+describe('저절로 돌아온 SuggestionBar', () => {
+  const RUN = (label: string, chat = false): Suggestion => ({
+    kind: 'run',
+    label,
+    text: label,
+    chat,
+  })
+
+  /** 5000에 돌아온 줄을 그린다. 어느 버튼이든 나가면 sent가 불린다. */
+  function renderReturned(arriving = true) {
+    const sent = vi.fn()
+    const flee = vi.fn()
+    vi.setSystemTime(5000)
+    renderBar({
+      arriving,
+      suggestions: {
+        items: [NAME, RUN('버려'), RUN('말', true), RUN('잡담', true), B],
+        hint: null,
+      },
+      picked: { text: '물약', onClear: sent },
+      onFill: sent,
+      onRun: sent,
+      onCast: () => {
+        sent()
+        return true
+      },
+      onHide: sent,
+      onTrain: sent,
+      onUpDmg: sent,
+      onFlee: flee,
+    })
+    return { sent, flee }
+  }
+
+  const GUARDED = ['물약 지우기', '버려', '말', '잡담', ON_B, '숨어', '수련', '잠력격발']
+
+  it.each(GUARDED)('%s에 떨어진 손가락은 700ms 동안 막고, 막은 누름부터 다시 잰다', (name) => {
+    const { sent } = renderReturned()
+    tapAt(5699, name)
+    tapAt(6398, name)
+    expect(sent).not.toHaveBeenCalled()
+    tapAt(7098, name)
+    expect(sent).toHaveBeenCalledTimes(1)
+  })
+
+  it('이름과 도망은 막지 않는다', () => {
+    const { sent, flee } = renderReturned()
+    tapAt(5001, NAME.label)
+    tapAt(5002, '도망')
+    expect(sent).toHaveBeenCalledTimes(1)
+    expect(flee).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(GUARDED)('사람이 연 줄의 %s은 바로 눌린다', (name) => {
+    const { sent } = renderReturned(false)
+    tapAt(5001, name)
+    expect(sent).toHaveBeenCalledTimes(1)
+  })
+})

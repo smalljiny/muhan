@@ -183,7 +183,7 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
   const tellSound = useTellSound()
   // 화면 키보드가 열려도 레이아웃이 줄지 않는 브라우저에서, 머리글과 입력줄을 키보드 위의 보이는 자리에 둔다. 입력줄은
   // 보이는 크기로 키보드가 내려간 것을 안다.
-  const { fit, size: visibleSize } = useVisibleViewport()
+  const { fit, size: visibleSize } = useVisibleViewport(touch)
 
   return (
     <div
