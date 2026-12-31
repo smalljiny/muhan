@@ -76,6 +76,7 @@ export const LOG_GROUP: Readonly<Record<ServerEvent['type'], LogGroup>> = {
   'skill:turnCooldownResult': 'combat',
   'world:unveiled': 'combat',
   'world:presence': 'move',
+  'world:wandered': 'move',
   'world:recallObserved': 'move',
   'world:recalled': 'move',
   'world:room': 'move',

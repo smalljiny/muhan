@@ -358,6 +358,40 @@ describe('serverEventSchema (server→client 봉투)', () => {
     })
   })
 
+  describe('world:wandered', () => {
+    /** 최소 유효 페이로드 — 케이스별로 필요한 필드만 덮어쓴다. */
+    const baseWandered = {
+      type: 'world:wandered',
+      roomId: 0,
+      name: '건달',
+      change: { change: 'left' },
+    }
+
+    it.each([
+      ['한 마리 등장', { change: 'arrived', count: 1 }],
+      ['여러 마리 등장', { change: 'arrived', count: 3 }],
+      ['퇴장', { change: 'left' }],
+    ])('%s은 필드를 그대로 싣고 통과한다', (_label, change) => {
+      expect(serverEventSchema.safeParse({ ...baseWandered, change })).toEqual({
+        success: true,
+        data: { ...baseWandered, change },
+      })
+    })
+
+    it.each([
+      ['count가 없는 등장', { change: { change: 'arrived' } }],
+      ['count가 0인 등장', { change: { change: 'arrived', count: 0 } }],
+      ['count가 정수가 아닌 등장', { change: { change: 'arrived', count: 1.5 } }],
+      ['count가 있는 퇴장', { change: { change: 'left', count: 1 } }],
+      ['알 수 없는 change 값', { change: { change: 'moved-in' } }],
+      ['빈 name 값', { name: '' }],
+      ['음수 roomId 값', { roomId: -1 }],
+      ['알 수 없는 필드', { extra: 1 }],
+    ])('%s을 거부한다', (_label, over) => {
+      expect(serverEventSchema.safeParse({ ...baseWandered, ...over }).success).toBe(false)
+    })
+  })
+
   describe('world:hid', () => {
     it.each([true, false])('succeeded %s를 싣고 통과한다', (succeeded) => {
       const event = { type: 'world:hid', succeeded }

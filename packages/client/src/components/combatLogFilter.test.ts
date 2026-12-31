@@ -56,6 +56,7 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'session:resumed': false,
   'world:room': false,
   'world:presence': false,
+  'world:wandered': false,
   'world:hid': false,
   'world:hideObserved': false,
   'world:itemHid': false,
