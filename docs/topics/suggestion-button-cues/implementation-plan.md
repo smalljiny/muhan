@@ -55,30 +55,31 @@
   끝에 `›`를 둔다. 접근 이름과 다른 배치의 모양은 그대로다.
   ```
 
-### [ ] Story 2: 이름이 더 있는지 정하는 규칙과 안내
+### [x] Story 2: 이름이 더 있는지 정하는 규칙과 안내
 - **Type**: tdd
 - **Goal**: 잘린 이름이 있는지를 순수 함수로 정하고, 이름을 치는 중의 추천이 잘렸으면 터치 배치에서 안내한다.
 - **Tasks**:
-  - [ ] T2.1 — 규칙의 실패하는 단위 테스트를 쓴다
+  - [x] T2.1 — 규칙의 실패하는 단위 테스트를 쓴다
     - 새 파일 `src/commandLine/suggestions.more.test.ts`. 함수 이름은 `moreFor`다
     - 빈 줄: 방의 대상이 셋이면 `null`, 넷이면 `room`. 넷이어도 이름과 부름말이 같은 것이 겹쳐 셋이면 `null`. 소지품만 많거나, 가려진 방이거나, 방이 `null`이면 `null`
     - 치는 중: 맞는 이름이 다섯이면 `null`, 여섯이면 `names`. 주문의 이름도 세고, `가`는 세지 않는다
     - 대상을 고른 뒤, `!`로 시작하는 글, 어디에도 맞지 않는 문장은 `null`
     - `suggestions.property.test.ts`에 성질을 더한다: `room`이면 `fill`이 정확히 셋, `names`면 정확히 다섯이고, 둘 다 `hint`가 `null`이다
-  - [ ] T2.2 — `suggestions.ts`에 `moreFor`를 더한다
+  - [x] T2.2 — `suggestions.ts`에 `moreFor`를 더한다
     - 추천과 잘렸는지를 함께 정하는 내부 함수 하나를 두고, `suggestionsFor`와 `moreFor`가 저마다 필요한 쪽만 돌려준다. `nameButtons`가 버튼과 함께 상한을 넘었는지를 알린다. 갈래와 상한을 두 번 적지 않는다
     - `Suggestions`의 모양과 `suggestionsFor`의 결과는 바꾸지 않는다
-  - [ ] T2.3 — `useSuggestions`를 새 파일로 옮기고 안내를 붙인다
+  - [x] T2.3 — `useSuggestions`를 새 파일로 옮기고 안내를 붙인다
     - `InputArea.tsx`의 훅을 `src/components/useSuggestions.ts`로 옮기고 `touch`를 더 받는다
     - 글쓰기나 대화 중, 상품을 고른 동안, 모르는 명령을 보낸 뒤에는 `moreFor`를 부르지 않는다
     - `touch`이고 값이 `names`면 `hint`를 `더 있습니다. 이름을 더 써 주세요`로 바꾼 추천을 돌려준다. 그러면 지금의 규칙대로 안내가 버튼 뒤에 놓이고, `drawnKeys`, `content`, 흐림에도 저절로 든다
     - 해석: 스펙 3.6의 "선택 속성"은 안내에는 따로 두지 않고 이미 있는 `suggestions.hint`를 쓴다. 안내만 나타나거나 사라져도 줄의 스크롤이 처음으로 돌아간다. "추천이나 안내가 바뀌면 처음으로 돌린다"는 지금의 규칙과 같다
-  - [ ] T2.4 — `App.suggestionCues.test.tsx`에 안내의 테스트를 더한다
+  - [x] T2.4 — `App.suggestionCues.test.tsx`에 안내의 테스트를 더한다
     - 터치 배치에서 `입력`으로 열어 이름을 치고 `닫기`를 누른다. 맞는 이름이 여섯이면 안내가 있고, 다섯이면 없다. 마우스로 쓰는 좁은 창과 넓은 화면에는 여섯이어도 없다
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/commandLine/suggestions.more.test.ts src/commandLine/suggestions.property.test.ts src/App.suggestionCues.test.tsx`가 통과하고, T2.1과 T2.4의 새 동작 테스트가 구현 전에 실패한 것을 확인했다
-  - [ ] `suggestions.test.ts`와 `suggestions.spells.test.ts`가 고치지 않은 채 통과한다(`suggestionsFor`의 결과는 그대로다)
-  - [ ] 전체 검증이 통과한다
+  - [x] `pnpm --filter client exec vitest run src/commandLine/suggestions.more.test.ts src/commandLine/suggestions.property.test.ts src/App.suggestionCues.test.tsx`가 통과하고, T2.1과 T2.4의 새 동작 테스트가 구현 전에 실패한 것을 확인했다
+  - [x] `suggestions.test.ts`와 `suggestions.spells.test.ts`가 고치지 않은 채 통과한다(`suggestionsFor`의 결과는 그대로다)
+  - [x] 전체 검증이 통과한다
+- **Done**: 21b1f41b5e98a70003e85cdfe69795fceb782b91
 - **Commit**: `feat(client): 맞는 이름이 더 있으면 더 써 달라고 안내한다`
   ```
   이름을 치는 중에는 버튼을 다섯까지만 보여, 잘린 이름이 있는지 알 수 없었다.
