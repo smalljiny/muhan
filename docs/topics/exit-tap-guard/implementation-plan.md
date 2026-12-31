@@ -71,11 +71,11 @@
   같은 이름의 출구를 이어 누른 것과 키보드로 누른 것은 그대로 보낸다.
   ```
 
-### [ ] Story 2: 막 옮겨 온 `숨어`의 누름을 막는다
+### [x] Story 2: 막 옮겨 온 `숨어`의 누름을 막는다
 - **Type**: tdd
 - **Goal**: 터치 배치에서 글은 그대로인데 `숨어`가 막 옮겨 왔으면 700ms 동안 손가락의 누름을 보내지 않는다(G3, G4).
 - **Tasks**:
-  - [ ] T2.1 — 막 옮겨 온 숨어의 컴포넌트 테스트를 먼저 쓴다
+  - [x] T2.1 — 막 옮겨 온 숨어의 컴포넌트 테스트를 먼저 쓴다
     - `packages/client/src/components/SuggestionBar.fixedArrival.test.tsx`에 describe를 더한다. 있는 테스트는 고치지 않는다. `숨어와 도망은 자리가 옮겨져도 막지 않는다`는 속성을 주지 않은 때의 테스트로 남는다. 막는 속성은 `guardsHide`다.
     - 막는 까닭마다 699ms에는 막고, 막힌 누름에서 700ms를 쉬면 보낸다: 앞의 이름이 바뀜, `더 보기`가 생김, `더 보기`가 사라짐, 안내가 바뀜, 싸움 버튼이 생김, 줄어든 스크롤(`scrollBar`와 `clampBar`)
     - 옮겨 온 지 정확히 700ms인 첫 누름은 보낸다
@@ -83,27 +83,28 @@
     - 옮겨지지 않은 때는 바로 보낸다: 처음 그린 줄, 같은 내용으로 다시 그린 줄, 뒤의 `수련`이나 `잠력격발`만 나타난 줄
     - 글을 지워 다시 나온 `숨어`는 바로 보낸다
     - `guardsHide`여도 `도망`은 옮겨진 줄에서 바로 보낸다
-  - [ ] T2.2 — 숨어가 옮겨진 App 테스트를 쓴다
+  - [x] T2.2 — 숨어가 옮겨진 App 테스트를 쓴다
     - `packages/client/src/App.exitTapGuard.test.tsx`에 더한다. 화면을 그리고 1000ms가 지난 뒤 몬스터가 바뀐 방을 `emit`한다.
     - 터치 배치: 바로 누른 `숨어`는 나가지 않고, 700ms를 쉬고 누르면 `world:hide`가 나간다
     - 마우스로 쓰는 좁은 창: 바로 나간다
-  - [ ] T2.3 — 새 테스트가 고치기 전 코드에서 실패하는지 본다
+  - [x] T2.3 — 새 테스트가 고치기 전 코드에서 실패하는지 본다
     - T1.3과 같은 방법으로 본다. 실패한 테스트의 이름을 Story 보고서에 적는다.
-  - [ ] T2.4 — SuggestionBar가 숨어에도 막 온 버튼의 판정을 쓰게 한다
+  - [x] T2.4 — SuggestionBar가 숨어에도 막 온 버튼의 판정을 쓰게 한다
     - `SuggestionBarProps`에 `guardsHide?: boolean`(기본 `false`)을 둔다. 표시의 뜻인 `marksNext`를 조건으로 쓰지 않는다.
     - `IdleButton`의 `guarded: boolean`을 막지 않음, 손가락과 마우스만 막음, 모두 막음의 세 값으로 바꾼다. `숨어`는 `guardsHide`일 때 둘째이고 아니면 첫째, `수련`과 `잠력격발`은 셋째다.
     - 손가락과 마우스만 막는 버튼은 `isPointerClick`일 때만 `pressArrival`에 묻는다. `linePresses.blocks`를 먼저 보는 차례는 그대로 둔다.
     - `useArrivals`와 `drawnKeys`는 바꾸지 않는다. `숨어`의 키는 이미 들어 있다.
     - `idleButtonsOf`의 주석과 파일의 머리 주석을 새 규칙에 맞춘다. 새 로직을 더하지 말고 파일의 길이를 지금(653줄) 안팎으로 둔다.
-  - [ ] T2.5 — InputArea가 guardsHide에 touch를 넘긴다
+  - [x] T2.5 — InputArea가 guardsHide에 touch를 넘긴다
 - **Completion Criteria**:
-  - [ ] 고치기 전 코드에서 막는 것을 기대하는 새 테스트가 실패한 기록이 Story 보고서에 있다
-  - [ ] `pnpm --filter client exec vitest run src/components/SuggestionBar src/App.exitTapGuard.test.tsx`가 통과한다
-  - [ ] `pnpm --filter client exec vitest run`이 통과하고, 전부터 있던 테스트의 기대값은 고치지 않았다
-  - [ ] 글을 지워 다시 나온 `숨어`, 키보드로 누른 `숨어`, 옮겨진 줄의 `도망`이 바로 나가는 것을 새 테스트가 본다
-  - [ ] `수련`과 `잠력격발`을 키보드로 눌러도 막는 규칙을 보는 테스트가 통과한다
-  - [ ] `pnpm type-check`와 `pnpm lint`가 통과한다
-  - [ ] 이 Story에서 더하거나 고친 파일의 경로를 준 `pnpm exec prettier --check`가 통과한다
+  - [x] 고치기 전 코드에서 막는 것을 기대하는 새 테스트가 실패한 기록이 Story 보고서에 있다
+  - [x] `pnpm --filter client exec vitest run src/components/SuggestionBar src/App.exitTapGuard.test.tsx`가 통과한다
+  - [x] `pnpm --filter client exec vitest run`이 통과하고, 전부터 있던 테스트의 기대값은 고치지 않았다
+  - [x] 글을 지워 다시 나온 `숨어`, 키보드로 누른 `숨어`, 옮겨진 줄의 `도망`이 바로 나가는 것을 새 테스트가 본다
+  - [x] `수련`과 `잠력격발`을 키보드로 눌러도 막는 규칙을 보는 테스트가 통과한다
+  - [x] `pnpm type-check`와 `pnpm lint`가 통과한다
+  - [x] 이 Story에서 더하거나 고친 파일의 경로를 준 `pnpm exec prettier --check`가 통과한다
+- **Done**: 7cb8d232384df24a292837b3c23b24f78047afe8
 - **Commit**: `feat(client): 막 옮겨 온 숨어의 누름을 막는다`
   ```
   방의 대상이 드나들면 숨어가 옮겨져, 다른 버튼을 두드리던 손가락이
