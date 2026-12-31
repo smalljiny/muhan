@@ -30,7 +30,13 @@ import { FightButtons } from './FightButtons'
 import { MoreButton } from './MoreButton'
 import { NextMark } from './NextMark'
 import { PickedWordButton } from './PickedWordButton'
-import { isPointerClick, isRepeatedClick, preventHeldEnter, RAPID_PRESS_MS } from './pressOnce'
+import {
+  isPointerClick,
+  isRepeatedClick,
+  preventHeldEnter,
+  RAPID_PRESS_MS,
+  SAME_SPOT_PX,
+} from './pressOnce'
 import styles from './SuggestionBar.module.css'
 import type { FightLine } from './useFightButtons'
 import type { FocusHandlers } from './useFocusKeeper'
@@ -153,9 +159,6 @@ function idleButtonsOf(props: IdleButtonProps): readonly IdleButton[] {
     ...(canUpDmg ? [{ label: '잠력격발', onPress: onUpDmg, guarded: true }] : []),
   ]
 }
-
-/** 연속 탭의 둘째 탭이 첫 탭에서 이만큼(px)은 벗어나지 않는다. */
-const SAME_SPOT_PX = 24
 
 /** 추천의 키(`keyOf`)는 종류로 시작하므로 겹치지 않는다. */
 const fixedKeyOf = (label: string): string => JSON.stringify(['fixed', label])

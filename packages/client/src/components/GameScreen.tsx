@@ -241,6 +241,7 @@ export function GameScreen({
                     }
                     covered={roomPanelShown}
                     inert={boxOpen}
+                    guardsTaps={touch}
                   />
                 )
               : null
