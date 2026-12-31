@@ -116,40 +116,41 @@
   메뉴로 연 패널과 키보드 누름은 막지 않는다.
   ```
 
-### [ ] Story 4: `더 보기` 버튼
+### [x] Story 4: `더 보기` 버튼
 - **Type**: tdd
 - **Goal**: 터치 배치에서 입력줄이 비었고 방의 대상이 셋보다 많으면 `더 보기 ›`를 두고, 누르면 방 패널을 연다.
 - **Tasks**:
-  - [ ] T4.1 — 줄 안의 자리와 누름을 보는 실패하는 컴포넌트 테스트를 쓴다
+  - [x] T4.1 — 줄 안의 자리와 누름을 보는 실패하는 컴포넌트 테스트를 쓴다
     - 새 파일 `src/components/SuggestionBar.more.test.tsx`(`renderBar`, `tapAt`, `enterAt`, `scrollBar`를 쓴다)
     - 이름 뒤이고 `숨어` 앞에 있다. `›`가 있고 접근 이름은 `더 보기`다. 주지 않으면 없다. `disabled`여도 누를 수 있다
     - 누르면 누른 시각을 한 번 넘긴다. `detail`이 2 이상인 click과 거듭 난 Enter는 버린다
     - 싸움 버튼을 누른 24px 안의 자리로 왔으면 700ms 동안 막고 막은 누름부터 다시 잰다. `detail`이 2인 누름도 막은 누름으로 센다. 줄이 저절로 돌아온 직후(`arriving`)와 `blocksPress`가 참인 때도 막는다. 키보드로 누른 것은 이 셋에 걸리지 않는다
     - 나타나거나 사라지면 `수련`과 `잠력격발`은 700ms 동안 막히고, 옆으로 밀어 둔 스크롤은 그대로다
     - `useOverflowFade.test.tsx`: `더 보기`만 나타나거나 사라져도 흐림을 다시 정하고 스크롤을 둔다
-  - [ ] T4.2 — `MoreButton` 컴포넌트를 새 파일에 만든다
+  - [x] T4.2 — `MoreButton` 컴포넌트를 새 파일에 만든다
     - `src/components/MoreButton.tsx`. 클래스는 `SuggestionBar.module.css`의 `button`과 `name`이고 `NextMark`를 붙인다. `onKeyDown`은 `preventHeldEnter`다
     - 받는 것은 `blocks: (event: MouseEvent) => boolean`과 `onPress: (at: number) => void`다. `blocks`를 먼저 부르고 `isRepeatedClick`을 나중에 본다. 반대로 하면 이어 누른 click이 막는 시각을 새로 고치지 못한다
     - 해석: 스펙에 글자색이 없다. 보내지 않는 버튼이므로 이름 버튼과 같은 `--color-text-heading`을 쓴다
-  - [ ] T4.3 — `SuggestionBar`에 `더 보기`를 놓는다
+  - [x] T4.3 — `SuggestionBar`에 `더 보기`를 놓는다
     - 선택 속성 `onMore?: ((at: number) => void) | null`을 더하고, 있으면 추천 뒤이고 안내와 고정 버튼 앞에 그린다. `blocks`에는 `linePresses.blocks`를 넘긴다
     - `drawnKeys`에서 추천의 키 바로 뒤에 `fixedKeyOf('더 보기')`를 넣고 `content`에는 넣지 않는다. 흐림의 글에는 `line`이 이미 들어 있어 따로 넣지 않는다
     - 해석: `더 보기` 자신에는 막 온 버튼의 규칙(`pressArrival`)을 쓰지 않는다. 스펙 3.3이 드는 막는 때에 없고, 잘못 열려도 닫으면 된다
     - 해석: `더 보기`가 나타나거나 사라지면 `숨어`도 밀리지만, 스펙은 `수련`과 `잠력격발`만 든다. 앞의 이름이 바뀌어 밀리는 때처럼 `숨어`는 막지 않는다. `idleButtonsOf`의 주석을 사실에 맞게 고치고 한계로 문서에 적는다(Story 6)
-  - [ ] T4.4 — `InputArea`와 `GameScreen`을 잇는다
+  - [x] T4.4 — `InputArea`와 `GameScreen`을 잇는다
     - `useSuggestions`가 추천과 함께, 값이 `room`인지도 돌려준다
     - `InputArea`는 `onOpenRoom: (at: number) => void`를 받고, `touch`이고 값이 `room`일 때만 `SuggestionBar`에 `onMore`로 넘긴다. 입력 상태에서는 추천 줄을 그리지 않으므로 따로 보지 않는다
     - `GameScreen`은 `usePanelSheet`의 `openRoomAt`을 넘긴다. 누른 시각은 `MoreButton`의 `event.timeStamp` → `onMore` → `onOpenRoom` → `openRoomAt`으로 간다
-  - [ ] T4.5 — `App.suggestionCues.test.tsx`에 전체 흐름의 테스트를 더한다
+  - [x] T4.5 — `App.suggestionCues.test.tsx`에 전체 흐름의 테스트를 더한다
     - 대상이 셋이면 없고 넷이면 있다. 누르면 `#room-panel`이 열려 초점을 받고 프레임이 나가지 않는다. 닫으면 초점이 `메뉴`로 간다. 미연결이어도 열린다
     - 누른 뒤 699ms에 패널의 `공격`, `주워`, 출구, `닫기`를 `detail: 1`로 눌러도 아무 일이 없고, 마지막 누름에서 700ms를 쉬면 `공격`이 나간다. `메뉴`의 `방`으로 열면 바로 나간다. 키보드로 누른 `공격`은 바로 나간다
     - 키보드가 내려가 줄이 돌아온 직후와 한 줄 대화가 끝난 직후에는 열리지 않고, 700ms를 쉬면 열린다. 싸움 버튼을 누른 자리로 온 때도 같다
     - 마우스로 쓰는 좁은 창과 넓은 화면, 상품을 고른 동안, 모르는 명령을 보낸 뒤, 한 줄 대화와 글쓰기 중에는 없다
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/components/SuggestionBar.more.test.tsx src/components/useOverflowFade.test.tsx src/App.suggestionCues.test.tsx`가 통과하고, T4.1과 T4.5의 새 동작 테스트가 구현 전에 실패한 것을 확인했다
-  - [ ] 기존 `SuggestionBar.*.test.tsx`와 `App.*.test.tsx`가 이 Story에서 기대값을 고치지 않은 채 통과한다
-  - [ ] `wc -l packages/client/src/components/SuggestionBar.tsx packages/client/src/components/InputArea.tsx`에서 두 파일이 저마다 800줄 이하다
-  - [ ] 전체 검증이 통과한다
+  - [x] `pnpm --filter client exec vitest run src/components/SuggestionBar.more.test.tsx src/components/useOverflowFade.test.tsx src/App.suggestionCues.test.tsx`가 통과하고, T4.1과 T4.5의 새 동작 테스트가 구현 전에 실패한 것을 확인했다
+  - [x] 기존 `SuggestionBar.*.test.tsx`와 `App.*.test.tsx`가 이 Story에서 기대값을 고치지 않은 채 통과한다
+  - [x] `wc -l packages/client/src/components/SuggestionBar.tsx packages/client/src/components/InputArea.tsx`에서 두 파일이 저마다 800줄 이하다
+  - [x] 전체 검증이 통과한다
+- **Done**: 16aa4df8d675f82f7b254ab092c7c851d8f54c3a
 - **Commit**: `feat(client): 방에 대상이 더 있으면 더 보기로 방 패널을 연다`
   ```
   빈 입력줄은 이름을 셋까지만 보여, 휴대폰에서는 넷째부터 있는지 알 수 없었다.
