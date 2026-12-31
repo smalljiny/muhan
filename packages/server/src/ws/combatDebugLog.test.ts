@@ -19,7 +19,9 @@ describe('몬스터 라운드 디버그 로그', () => {
     const debug = vi.fn()
     const report = makeReport(fightRoom('t1'), {
       incoming: { kind: 'melee', outcome: makeOutcome({ hit: true, damage: 20 }) },
-      counters: [{ characterId: 't1', outcome: makeOutcome({ hit: true, damage: 3 }) }],
+      counters: [
+        { characterId: 't1', outcome: makeOutcome({ hit: true, damage: 3 }), creatureHpAfter: 97 },
+      ],
     })
 
     createCombatRoundNotifier({ ...h.deps, logger: { ...h.logger, debug } })(report)

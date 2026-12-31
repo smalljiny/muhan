@@ -23,6 +23,7 @@ function counter(characterId: string, droppedWeapon: ObjectInstance | null) {
   return {
     characterId,
     outcome: makeOutcome({ damage: fumble ? 0 : 5, fumble, droppedWeapon }),
+    creatureHpAfter: fumble ? 100 : 95,
   }
 }
 

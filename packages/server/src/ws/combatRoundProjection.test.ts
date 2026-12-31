@@ -149,7 +149,13 @@ describe('projectCombatRound', () => {
 
   it('반격만 한 플레이어는 received가 null이고 counter에 자기 반격 결과를 받는다', () => {
     const report = makeReport({
-      counters: [{ characterId: 'c1', outcome: makeOutcome({ damage: 7, fumble: true }) }],
+      counters: [
+        {
+          characterId: 'c1',
+          outcome: makeOutcome({ damage: 7, fumble: true }),
+          creatureHpAfter: 93,
+        },
+      ],
     })
 
     const event = projectCombatRound(report, 'c1')
@@ -165,7 +171,9 @@ describe('projectCombatRound', () => {
   })
 
   it('반격을 굴리지 않은 수신자는 counter가 null이다', () => {
-    const report = makeReport({ counters: [{ characterId: 'c1', outcome: makeOutcome() }] })
+    const report = makeReport({
+      counters: [{ characterId: 'c1', outcome: makeOutcome(), creatureHpAfter: 95 }],
+    })
 
     expect(projectCombatRound(report, 't1').counter).toBeNull()
   })
@@ -173,8 +181,8 @@ describe('projectCombatRound', () => {
   it('표적이 반격도 굴렸으면 received와 counter를 함께 받는다', () => {
     const report = makeReport({
       counters: [
-        { characterId: 'c1', outcome: makeOutcome({ damage: 3 }) },
-        { characterId: 't1', outcome: makeOutcome({ damage: 9 }) },
+        { characterId: 'c1', outcome: makeOutcome({ damage: 3 }), creatureHpAfter: 97 },
+        { characterId: 't1', outcome: makeOutcome({ damage: 9 }), creatureHpAfter: 88 },
       ],
     })
 
@@ -202,14 +210,20 @@ describe('projectCombatRound', () => {
   })
 
   it('다인 라운드에서 표적과 반격만 한 플레이어의 이벤트가 다르다', () => {
-    const report = makeReport({ counters: [{ characterId: 'c1', outcome: makeOutcome() }] })
+    const report = makeReport({
+      counters: [{ characterId: 'c1', outcome: makeOutcome(), creatureHpAfter: 95 }],
+    })
 
     expect(projectCombatRound(report, 't1')).not.toEqual(projectCombatRound(report, 'c1'))
   })
 
   it.each([
     ['근접 빗맞음 표적', makeReport(), 't1'],
-    ['반격만 한 플레이어', makeReport({ counters: [{ characterId: 'c1', outcome: MISS }] }), 'c1'],
+    [
+      '반격만 한 플레이어',
+      makeReport({ counters: [{ characterId: 'c1', outcome: MISS, creatureHpAfter: 100 }] }),
+      'c1',
+    ],
     [
       '시전 피해 표적',
       makeReport({ incoming: { kind: 'cast', damage: 8 }, playerDeaths: ['t1'] }),
@@ -222,7 +236,9 @@ describe('projectCombatRound', () => {
   })
 
   it('입력 보고서를 변형하지 않는다', () => {
-    const report = makeReport({ counters: [{ characterId: 'c1', outcome: makeOutcome() }] })
+    const report = makeReport({
+      counters: [{ characterId: 'c1', outcome: makeOutcome(), creatureHpAfter: 95 }],
+    })
     const snapshot = structuredClone({ ...report, room: null })
 
     projectCombatRound(report, 't1')
@@ -236,8 +252,8 @@ describe('computeRoundAudience', () => {
   it('라운드 수신자는 표적 ∪ 반격자이며 중복을 제거한다', () => {
     const report = makeReport({
       counters: [
-        { characterId: 'c1', outcome: MISS },
-        { characterId: 't1', outcome: MISS },
+        { characterId: 'c1', outcome: MISS, creatureHpAfter: 100 },
+        { characterId: 't1', outcome: MISS, creatureHpAfter: 100 },
       ],
     })
 
@@ -298,7 +314,9 @@ describe('computeRoundAudience', () => {
   })
 
   it('stats 수신자는 상태 변경자 ∪ 경험치 수령자(라운드 밖 기여자 포함)이며 1인 1건이다', () => {
-    const report = makeReport({ counters: [{ characterId: 'c1', outcome: makeOutcome() }] })
+    const report = makeReport({
+      counters: [{ characterId: 'c1', outcome: makeOutcome(), creatureHpAfter: 95 }],
+    })
     const current = new Map<string, RoundVitals>([
       ['t1', { hpCurrent: 45, mpCurrent: 10 }],
       ['c1', { hpCurrent: 40, mpCurrent: 5 }],
@@ -310,7 +328,9 @@ describe('computeRoundAudience', () => {
   })
 
   it('반격만 하고 피해·경험치가 없는 플레이어는 stats 수신자가 아니다', () => {
-    const report = makeReport({ counters: [{ characterId: 'c1', outcome: makeOutcome() }] })
+    const report = makeReport({
+      counters: [{ characterId: 'c1', outcome: makeOutcome(), creatureHpAfter: 95 }],
+    })
     const current = new Map<string, RoundVitals>([
       ['t1', { hpCurrent: 45, mpCurrent: 10 }],
       ['c1', { hpCurrent: 40, mpCurrent: 5 }],

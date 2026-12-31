@@ -102,21 +102,22 @@
 
 ## Story List
 
-### [ ] Story 1: 체력 막대의 칸 수와 색 단계를 한 모듈로 모은다
+### [x] Story 1: 체력 막대의 칸 수와 색 단계를 한 모듈로 모은다
 - **Type**: refactor
 - **Goal**: 막대의 칸 수와 색 단계를 `healthBar.ts` 한 곳에서 정하고 서버와 클라이언트가 함께 쓰게 하며, 동작은 바꾸지 않는다.
 - **Tasks**:
-  - [ ] T1.1 — healthBar 모듈로 칸 수와 색 단계 스키마를 옮긴다
+  - [x] T1.1 — healthBar 모듈로 칸 수와 색 단계 스키마를 옮긴다
     - 새 파일 `packages/shared/src/protocol/healthBar.ts`: `HP_BAR_CELLS_MAX`, `hpBarTierSchema`, `HpBarTier`. `infoEvents.ts`에서 옮기고 `infoEvents.ts`는 가져다 쓴다.
     - `packages/shared/src/protocol/index.ts`: 세 이름을 `./healthBar.js`에서 내보낸다. 밖에서 가져오는 경로는 그대로다.
-  - [ ] T1.2 — 서버와 클라이언트가 공용 상수를 쓰게 한다
+  - [x] T1.2 — 서버와 클라이언트가 공용 상수를 쓰게 한다
     - `packages/server/src/info/enemyStatus.ts`: 자기 상수를 지우고 `shared`에서 가져온다.
     - `packages/client/src/components/describeInfoEvent.ts`: `HP_BAR_WIDTH`를 지우고 `shared/protocol`에서 가져온다.
-  - [ ] T1.3 — 기존 테스트를 고치지 않고 통과하는지 확인한다
+  - [x] T1.3 — 기존 테스트를 고치지 않고 통과하는지 확인한다
 - **Completion Criteria**:
-  - [ ] 기존 테스트 파일을 하나도 고치지 않았고 `pnpm --filter shared build` 뒤 다음이 통과한다: `pnpm --filter server exec vitest run src/info/enemyStatus.test.ts`, `pnpm --filter client exec vitest run src/components/GameLog.multiline.test.tsx src/App.info.test.tsx`
-  - [ ] `grep -rnE '(HP_BAR_CELLS_MAX|HP_BAR_WIDTH) = ' packages/shared/src packages/server/src packages/client/src`의 출력이 `packages/shared/src/protocol/healthBar.ts` 한 줄뿐이다.
-  - [ ] 저장소 루트에서 `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 모두 exit 0이다.
+  - [x] 기존 테스트 파일을 하나도 고치지 않았고 `pnpm --filter shared build` 뒤 다음이 통과한다: `pnpm --filter server exec vitest run src/info/enemyStatus.test.ts`, `pnpm --filter client exec vitest run src/components/GameLog.multiline.test.tsx src/App.info.test.tsx`
+  - [x] `grep -rnE '(HP_BAR_CELLS_MAX|HP_BAR_WIDTH) = ' packages/shared/src packages/server/src packages/client/src`의 출력이 `packages/shared/src/protocol/healthBar.ts` 한 줄뿐이다.
+  - [x] 저장소 루트에서 `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 모두 exit 0이다.
+- **Done**: d2918ec2f6ea87077297a6adccccefe8129bb72a
 - **Commit**: `refactor(shared): 체력 막대의 칸 수와 색 단계를 한 모듈로 모은다`
   ```
   칸 수 15를 스키마, 서버의 계산, 클라이언트의 문장이 따로 적었다. 전투 이벤트도
