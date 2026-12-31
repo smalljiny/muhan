@@ -205,7 +205,10 @@ export function createFrameProcessor(deps: FrameProcessorDeps) {
             // unknown_type·bad_payload·forbidden·internal)가 flood로 타이머를 무한 연장하지 못하게 한다.
             if (result.outcome === 'handled') ctx.idle?.arm()
             for (const event of result.events) safeSend(socket, event)
-            endSessionOnFarewell(result.events, binding, resolveDisconnect)
+            const ended = endSessionOnFarewell(result.events, binding, resolveDisconnect)
+            // 명령으로 바뀐 싸움 상태를 결과 바로 뒤에 본인에게 알린다. 거부된 명령도 일부를 적용했을 수 있어 가리지
+            // 않는다. sync는 스스로 격리해 던지지 않는다.
+            if (!ended) effectiveLiveWorld?.combatState.sync(actor.characterId)
           } else {
             // handleSessionFrame은 이제 async라 await한다 — 큐가 프레임 완결 뒤에만 다음 프레임을 태워
             // 공유 상태(state) 동시 변이가 없다.

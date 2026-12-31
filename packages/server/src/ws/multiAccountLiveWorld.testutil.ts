@@ -102,10 +102,11 @@ export function collectEvents(ws: WebSocket): ServerEvent[] {
   return events
 }
 
-/** 계정 쿠키로 소켓을 열고 그 계정의 캐릭터를 골라 command 상태까지 진입한다. */
+/** 계정 쿠키로 소켓을 열고 그 계정의 캐릭터를 골라 command 상태까지 진입한다. `lastFrame`은 진입 뷰의 마지막 프레임이다. */
 export async function enterAs(
   app: MultiAccountApp,
   a: LiveAccount,
+  lastFrame: ServerEvent['type'] = 'combat:state',
 ): Promise<{ ws: WebSocket; events: ServerEvent[] }> {
   const ws = await injectAuthedWS(app, { cookie: a.cookie })
   const events = collectEvents(ws)
@@ -114,7 +115,7 @@ export async function enterAs(
   ws.send(JSON.stringify({ type: 'system:ready', protocolVersion: PROTOCOL_VERSION }))
   await reader.next() // session:characterList
   ws.send(JSON.stringify({ type: 'session:selectCharacter', characterId: a.character._id }))
-  await waitFor(() => events.some((e) => e.type === 'combat:state')) // 진입 뷰의 마지막 프레임
+  await waitFor(() => events.some((e) => e.type === lastFrame))
   return { ws, events }
 }
 

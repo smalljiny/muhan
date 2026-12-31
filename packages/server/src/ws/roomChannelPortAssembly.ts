@@ -48,8 +48,8 @@ export interface RoomChannelPortDeps<Socket> {
  * 구현(ws.WebSocket)에 결합하지 않아 fake 소켓으로 단위 테스트된다.
  *
  * 돌려주는 값은 소켓에 넘겼는지다 — 건너뛰었거나 safeSend가 버렸으면(닫히는 소켓·버퍼 상한·동기 전송 오류)
- * false. 넘긴 뒤의 비동기 전송 오류는 알 수 없어 true다. 보낸 뒤 원본을 지우는 메모 전달(`memoNoticeWiring.ts`)만
- * 이 값을 본다.
+ * false. 넘긴 뒤의 비동기 전송 오류는 알 수 없어 true다. 보낸 뒤 원본을 지우는 메모 전달(`memoNoticeWiring.ts`)과
+ * 보낸 값을 기억하는 싸움 상태 통지기(`combatStateNotifier.ts`)만 이 값을 본다.
  */
 export function createSendToCharacter<Socket>(
   deps: Pick<RoomChannelPortDeps<Socket>, 'registry' | 'resolveSocket' | 'safeSend'>,

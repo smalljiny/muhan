@@ -24,8 +24,8 @@ export interface LiveWorldBinding extends RoomViewSources {
   readonly resolveRoom: (roomId: number) => RoomNode | undefined
   /** 현재 절대 틱 — 라이브 월드 묶음 시계(배치 래퍼와 같은 시계). 진입 뷰 `character:stats` 판정 시점이다. */
   readonly now: () => number
-  /** 싸움 상태 통지기 — 진입 뷰의 끝에 실을 값을 만든다. */
-  readonly combatState: Pick<CombatStateNotifier, 'enter'>
+  /** 싸움 상태 통지기 — 진입 뷰의 끝에 실을 값을 만들고(`enter`), 명령 뒤에 바뀐 값을 보낸다(`sync`). */
+  readonly combatState: Pick<CombatStateNotifier, 'enter' | 'sync'>
 }
 
 /**

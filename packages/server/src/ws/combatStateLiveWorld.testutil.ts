@@ -1,5 +1,6 @@
+import { vi, type Mock } from 'vitest'
 import type { WebSocket } from 'ws'
-import type { RoomNode, ServerEvent } from 'shared'
+import type { ClientCommand, RoomNode, ServerEvent } from 'shared'
 import {
   enterAs,
   makeMultiAccountApp,
@@ -28,14 +29,18 @@ interface CombatStateWorldOptions {
 
 export async function createCombatStateWorld({ rooms, accounts, now }: CombatStateWorldOptions) {
   const worldGraph = new Map(rooms.map((room) => [room.roomId, room]))
-  const { app } = makeMultiAccountApp(accounts, { worldGraph, now })
+  const logError: Mock = vi.fn()
+  const logger = { warn: vi.fn(), error: logError }
+  const { app } = makeMultiAccountApp(accounts, { worldGraph, now, logger })
   await app.ready()
   const sockets: WebSocket[] = []
 
   return {
-    /** 새 소켓으로 게임에 들어온다. 유예 중이면 이어진다. */
-    async enter(account: LiveAccount): Promise<CombatStateClient> {
-      const client = await enterAs(app, account)
+    /** 라이브 월드의 error 로그. */
+    logError,
+    /** 새 소켓으로 게임에 들어온다. 유예 중이면 이어진다. `lastFrame`까지 받고 돌려준다. */
+    async enter(account: LiveAccount, lastFrame?: ServerEvent['type']): Promise<CombatStateClient> {
+      const client = await enterAs(app, account, lastFrame)
       sockets.push(client.ws)
       return client
     },
@@ -54,6 +59,21 @@ export async function settle({ ws, events }: CombatStateClient): Promise<void> {
   const before = echoes()
   ws.send(JSON.stringify({ type: 'debug:echo', text: '표지' }))
   await waitFor(() => echoes() > before)
+}
+
+/** 명령 하나를 보내고 그 처리로 받은 프레임을 모두 돌려준다. */
+export async function run(
+  client: CombatStateClient,
+  command: ClientCommand,
+): Promise<readonly ServerEvent[]> {
+  const from = client.events.length
+  client.ws.send(JSON.stringify(command))
+  await settle(client)
+  const received = client.events.slice(from)
+  return received.slice(
+    0,
+    received.findIndex((e) => e.type === 'debug:echo:result'),
+  )
 }
 
 /** 받은 `combat:state` 전부, 받은 차례대로. */

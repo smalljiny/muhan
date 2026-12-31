@@ -198,7 +198,7 @@ describe('buildSessionLiveWorld', () => {
       resolveRoom: (id) => rooms.get(id),
       ...sourcesOf((id) => (id === 'char-1' ? '타이' : undefined), noneHidden),
       now: () => 4321,
-      combatState: { enter },
+      combatState: { enter, sync: vi.fn() },
     })
 
     // 진입 뷰 스탯 시점은 라이브 월드 묶음 시계를 그대로 위임한다.

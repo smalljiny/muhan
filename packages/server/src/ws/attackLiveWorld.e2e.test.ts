@@ -514,6 +514,12 @@ describe('공격 end-to-end (실 소켓 · 실 월드 틱)', () => {
       experience: CHAR_EXPERIENCE, // 생존 = 보상 없음.
       hpCurrent: CHAR_HP, // 몬스터가 반격하지 않으므로 공격자 HP는 불변이다.
     })
+    // 살아남은 몬스터가 공격자를 적으로 두어 싸움 상태가 바뀐다.
+    expect(await s.reader.next()).toEqual({
+      type: 'combat:state',
+      fighting: true,
+      opponentIds: [CREATURE_ID],
+    })
 
     // 몬스터는 살아남았고 실제로 피해를 입었다(라이브 방 노드 관측 — 프레임의 died:false와 일치).
     expect(h.room.creatures).toHaveLength(1)
@@ -650,6 +656,11 @@ describe('공격 end-to-end (실 소켓 · 실 월드 틱)', () => {
     expect(await s.reader.next()).toMatchObject({ type: 'combat:attacked', hit: true, died: false })
     const before = await s.reader.next()
     expect(before).toMatchObject({ type: 'character:stats', hpCurrent: CHAR_HP })
+    expect(await s.reader.next()).toEqual({
+      type: 'combat:state',
+      fighting: true,
+      opponentIds: [CREATURE_ID],
+    })
 
     // ── 2) 월드 틱 진행 — 쿨다운(1초)을 넉넉히 넘긴다. ───────────────────────────
     const ticks = ATTACK_COOLDOWN_INTERVAL + 5

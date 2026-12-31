@@ -156,39 +156,40 @@ if (!ended) effectiveLiveWorld?.combatState.sync(actor.characterId)
   클라이언트는 마지막 값을 스냅샷에 두고 로그에는 보이지 않는다.
   ```
 
-### [ ] Story 2: 진입 뷰의 싸움 상태
+### [x] Story 2: 진입 뷰의 싸움 상태
 
 - **Type**: tdd
 - **Goal**: 새로 들어오거나 이어진 본인이 `character:stats` 다음에 `combat:state`를 늘 한 번 받는다. 보이지 않는 몬스터의 id는 나가지 않는다.
 - **Tasks**:
-  - [ ] T2.1 — 보이는 몬스터 판정을 방 뷰와 함께 쓰도록 나눈다
+  - [x] T2.1 — 보이는 몬스터 판정을 방 뷰와 함께 쓰도록 나눈다
     - `world/roomView.ts`의 `visibleCreaturesIn`과 `visibleCreatureIds`
     - `world/roomView.property.test.ts`에 `visibleCreatureIds`와 `projectRoomView(...).creatures`의 id가 같다는 성질을 더한다. 숨음, 투명, 감지, 죽음, 눈멂, 어두운 방을 섞는다
-  - [ ] T2.2 — 싸움 상태의 순수 판정을 테스트와 함께 만든다
+  - [x] T2.2 — 싸움 상태의 순수 판정을 테스트와 함께 만든다
     - 새 파일 `world/combatState.ts`, `world/combatState.test.ts`
     - 적이 없음, 있음, 여럿의 차례, 숨은 몬스터, 투명 몬스터와 감지, 눈멂과 어두운 방, 다른 방의 적
     - 싸우지 않으면 보이는 몬스터를 계산하지 않는다
-  - [ ] T2.3 — 판정이 도망과 이동의 거부와 같은지 property 테스트를 쓴다
+  - [x] T2.3 — 판정이 도망과 이동의 거부와 같은지 property 테스트를 쓴다
     - 새 파일 `world/combatState.property.test.ts`. 방의 몬스터와 적 목록을 바꿔 가며 `fighting`을 `combatGate`의 거부, `world/flee.ts`의 `not-fighting`과 견준다
-  - [ ] T2.4 — 통지기의 진입 메서드를 테스트와 함께 만든다
+  - [x] T2.4 — 통지기의 진입 메서드를 테스트와 함께 만든다
     - 새 파일 `ws/combatStateNotifier.ts`, `ws/combatStateNotifier.test.ts`
     - 방이 해석되지 않으면 `undefined`, 던지면 `{ err, characterId }`를 남기고 `undefined`
-  - [ ] T2.5 — 통지기를 라이브 월드 바인딩과 진입 뷰의 끝에 잇는다
+  - [x] T2.5 — 통지기를 라이브 월드 바인딩과 진입 뷰의 끝에 잇는다
     - `ws/liveWorldBinding.ts`, `ws/liveWorldWiring.ts`, `ws/fsm/liveWorldEntry.ts`
     - 진입 뷰의 차례를 적은 주석(`liveWorldEntry.ts`, `fsm/worldEntry.ts`)도 고친다
-  - [ ] T2.6 — 진입 프레임을 읽는 기존 테스트와 도우미를 고친다
+  - [x] T2.6 — 진입 프레임을 읽는 기존 테스트와 도우미를 고친다
     - "새 이벤트로 바뀌는 기존 테스트" 표의 Story 2 행
-  - [ ] T2.7 — 실제 소켓으로 진입과 재접속의 싸움 상태를 견준다
+  - [x] T2.7 — 실제 소켓으로 진입과 재접속의 싸움 상태를 견준다
     - 새 파일 `ws/combatStateLiveWorld.testutil.ts`, `ws/combatStateLiveWorld.integration.test.ts`
     - 하네스는 묶음을 직접 조립하고 시계를 밖에서 정한다. 뒤의 두 Story가 함께 쓴다
     - 적으로 둔 몬스터가 있는 방에 들어옴 → 참, 끊었다 이음 → 다시 참, 숨은 적만 있음 → 참과 빈 목록
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/world/roomView.test.ts src/world/roomView.property.test.ts src/world/combatState.test.ts src/world/combatState.property.test.ts`가 통과한다
-  - [ ] `pnpm --filter server exec vitest run src/ws/combatStateNotifier.test.ts src/ws/liveWorldBinding.test.ts src/ws/fsm src/ws/combatStateLiveWorld.integration.test.ts`가 통과한다
-  - [ ] 새 진입과 재접속에서 마지막 프레임이 `combat:state`이고, 방이 해석되지 않으면 `world:room`과 `combat:state`가 모두 없다
-  - [ ] 숨은 몬스터와 감지하지 못한 투명 몬스터의 id가 `opponentIds`에 없다는 테스트가 있다
-  - [ ] `grep -nE "from '\.\./(combat|ws)/" packages/server/src/world/combatState.ts`가 출력 없이 종료 코드 1이다
-  - [ ] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm knip`, `pnpm deps:check`가 모두 종료 코드 0이다
+  - [x] `pnpm --filter server exec vitest run src/world/roomView.test.ts src/world/roomView.property.test.ts src/world/combatState.test.ts src/world/combatState.property.test.ts`가 통과한다
+  - [x] `pnpm --filter server exec vitest run src/ws/combatStateNotifier.test.ts src/ws/liveWorldBinding.test.ts src/ws/fsm src/ws/combatStateLiveWorld.integration.test.ts`가 통과한다
+  - [x] 새 진입과 재접속에서 마지막 프레임이 `combat:state`이고, 방이 해석되지 않으면 `world:room`과 `combat:state`가 모두 없다
+  - [x] 숨은 몬스터와 감지하지 못한 투명 몬스터의 id가 `opponentIds`에 없다는 테스트가 있다
+  - [x] `grep -nE "from '\.\./(combat|ws)/" packages/server/src/world/combatState.ts`가 출력 없이 종료 코드 1이다
+  - [x] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm knip`, `pnpm deps:check`가 모두 종료 코드 0이다
+- **Done**: 3c2aed9120ab0a1439f446f8fd85bb2f583ad0d9
 - **Commit**: `feat(server): 게임에 들어올 때 싸움 상태를 본인에게 알린다`
 
   ```
