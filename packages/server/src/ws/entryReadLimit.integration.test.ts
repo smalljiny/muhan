@@ -196,13 +196,14 @@ const listOf = (...characterIds: readonly string[]) => ({
   characters: characterIds.map((characterId) => ({ characterId })),
 })
 
-/** 진입 프레임 다섯. */
+/** 진입 프레임 여섯. */
 const entryOf = (itemIds: readonly string[], gold: number) => [
   { type: 'session:entered' },
   { type: 'world:room' },
   { type: 'inventory:snapshot', items: itemIds.map((id) => ({ id })) },
   { type: 'character:spells', spells: [] },
   { type: 'character:stats', gold },
+  { type: 'combat:state', fighting: false, opponentIds: [] },
 ]
 
 /** 나가면서 저장까지 마쳐도 DB의 금화가 그대로다. */

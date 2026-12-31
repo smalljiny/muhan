@@ -95,6 +95,28 @@ function isCreatureHidden(flags: string, seesInvisible: boolean): boolean {
   return F_ISSET(flags, MHIDDN) || (!seesInvisible && F_ISSET(flags, MINVIS))
 }
 
+/** 방에 보이는 몬스터 — 감춰지지 않았고 살아 있는 것. 방의 몬스터 차례다. */
+function visibleCreaturesIn(room: RoomNode, seesInvisible: boolean): RoomNode['creatures'] {
+  return room.creatures.filter(
+    (creature) => !isCreatureHidden(creature.flags, seesInvisible) && creature.hpcur > 0,
+  )
+}
+
+/**
+ * 관찰자의 방 뷰가 싣는 몬스터의 id. 시야가 가려졌으면(실명·어둠) 비었다. 뷰와 같은 판정을 쓰므로 뷰에 없는
+ * 몬스터의 id가 나오지 않는다(property 테스트가 고정).
+ */
+export function visibleCreatureIds(
+  room: RoomNode,
+  sources: RoomSightSources,
+  observerId: string,
+): ReadonlySet<string> {
+  const { flagsOf, judge } = createRoomSightJudge(room, sources)
+  if (judge(observerId) !== 'clear') return new Set()
+  const visible = visibleCreaturesIn(room, detectsInvisible(flagsOf(observerId)))
+  return new Set(visible.map((creature) => creature.instanceId))
+}
+
 /** 관찰자의 투명체 감지 여부로 보이는 범위가 달라지는 개체(XINVIS 출구·OINVIS 아이템·MINVIS 몬스터)가 있으면 true. */
 function hasInvisibleContent(room: RoomNode): boolean {
   return (
@@ -137,14 +159,12 @@ function projectRoomBase(room: RoomNode, seesInvisible: boolean): RoomBase {
     items: room.items
       .filter((item) => !isItemHidden(item.flags, seesInvisible))
       .map((item) => ({ instanceId: item.instanceId, name: item.name })),
-    creatures: room.creatures
-      .filter((creature) => !isCreatureHidden(creature.flags, seesInvisible) && creature.hpcur > 0)
-      .map((creature) => ({
-        instanceId: creature.instanceId,
-        name: creature.name,
-        level: creature.level,
-        unkillable: F_ISSET(creature.flags, MUNKIL),
-      })),
+    creatures: visibleCreaturesIn(room, seesInvisible).map((creature) => ({
+      instanceId: creature.instanceId,
+      name: creature.name,
+      level: creature.level,
+      unkillable: F_ISSET(creature.flags, MUNKIL),
+    })),
     // trainingRoomClass는 RTRAIN을 보지 않는다.
     trainingClass: hasFlag(room.flags, RTRAIN) ? trainingRoomClass(room) : null,
   }

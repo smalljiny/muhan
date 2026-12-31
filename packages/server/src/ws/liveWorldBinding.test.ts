@@ -175,7 +175,7 @@ describe('buildRoomSummary', () => {
 })
 
 describe('buildSessionLiveWorld', () => {
-  it('hydrate/place는 진입 코어에 위임하고 roomSummary는 월드 그래프에서 파생하며 now는 묶음 시계다', async () => {
+  it('hydrate/place는 진입 코어에 위임하고 roomSummary는 월드 그래프에서 파생하며 now는 묶음 시계이고 combatState는 통지기에 위임한다', async () => {
     const character = { _id: 'char-1', currentRoom: 12 } as unknown as Character
     const live: LiveCharacter = { character, inventory: [] }
     const hydrate = vi.fn(() => Promise.resolve(live))
@@ -191,15 +191,20 @@ describe('buildSessionLiveWorld', () => {
       [12, makeRoom(12, ['위'], { occupants: new Set(['char-1']) })],
     ])
 
+    const fighting = { type: 'combat:state' as const, fighting: true, opponentIds: ['crt-1'] }
+    const enter = vi.fn(() => fighting)
     const liveWorld = buildSessionLiveWorld({
       entry,
       resolveRoom: (id) => rooms.get(id),
       ...sourcesOf((id) => (id === 'char-1' ? '타이' : undefined), noneHidden),
       now: () => 4321,
+      combatState: { enter },
     })
 
     // 진입 뷰 스탯 시점은 라이브 월드 묶음 시계를 그대로 위임한다.
     expect(liveWorld.now()).toBe(4321)
+    expect(liveWorld.combatState('char-1')).toBe(fighting)
+    expect(enter).toHaveBeenCalledWith('char-1')
     await expect(liveWorld.hydrate('char-1')).resolves.toBe(live)
     expect(hydrate).toHaveBeenCalledWith('char-1')
     expect(liveWorld.place(live)).toBe(live)

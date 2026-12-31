@@ -29,6 +29,7 @@ import type { ReleaseStealth } from './stealthRelease.js'
 import { createRoomBroadcast } from './roomBroadcast.js'
 import { createRoomChangedNotifier } from './roomChangedNotifier.js'
 import { createRoomViewSources } from './roomViewSources.js'
+import { createCombatStateNotifier } from './combatStateNotifier.js'
 import { createWanderNoticeNotifier } from './wanderNoticeNotifier.js'
 import {
   createCreatureRemovedHandler,
@@ -406,6 +407,12 @@ export function createLiveWorldWiring(
     ...roomViewSources,
     // 진입 뷰 `character:stats` 유효 최대치 판정 시계 — 배치 래퍼·핸들러와 같은 묶음 시계다.
     now: bundle.now,
+    // 싸움 상태 통지기 — 방 뷰와 같은 시야 입력으로 **1회** 만든다(#3).
+    combatState: createCombatStateNotifier({
+      resolveRoom,
+      sightSources: roomViewSources,
+      logger: bundle.logger,
+    }),
   }
 
   // 이동 방송 seam — 진입 코어와 같은 presence 방송기 인스턴스를 넣는다(moved-out·moved-in).

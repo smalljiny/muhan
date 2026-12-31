@@ -32,6 +32,7 @@ describe('기다리는 사이 소켓이 닫히면', () => {
       captureRelease: unused,
       roomSummary: unused,
       now: unused,
+      combatState: unused,
     }
     return { hydrate, liveWorld }
   }

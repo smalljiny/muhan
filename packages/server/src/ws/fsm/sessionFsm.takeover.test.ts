@@ -83,7 +83,13 @@ function expectProgressKept(h: TakeoverHarness, b: Client): void {
   })
 }
 
-const ENTRY_VIEW = ['world:room', 'inventory:snapshot', 'character:spells', 'character:stats']
+const ENTRY_VIEW = [
+  'world:room',
+  'inventory:snapshot',
+  'character:spells',
+  'character:stats',
+  'combat:state',
+]
 
 describe('접속 중인 옛 세션의 인계', () => {
   it('함께 읽기 시작한 B는 먼저 들어온 A의 마지막 금화·소지품·방으로 시작한다', async () => {

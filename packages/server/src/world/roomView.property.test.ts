@@ -4,10 +4,15 @@ import type { RoomNode } from 'shared'
 import { intInRangeArb } from 'shared/property/arbitraries.testutil'
 import { RTRAIN } from '../progression/train.js'
 import { XINVIS, XSECRT } from './door.js'
-import { MINVIS, OINVIS, PBLIND, PDINVI, PHIDDN, PINVIS, PLIGHT } from './hexFlags.js'
+import { MHIDDN, MINVIS, OINVIS, PBLIND, PDINVI, PHIDDN, PINVIS, PLIGHT } from './hexFlags.js'
 import { RDARKN, RDARKR } from './roomFlags.js'
 import { isRoomDark, judgeSight, type SightTraits } from './roomSight.js'
-import { createRoomViewProjector, projectRoomView, type RoomViewSources } from './roomView.js'
+import {
+  createRoomViewProjector,
+  projectRoomView,
+  visibleCreatureIds,
+  type RoomViewSources,
+} from './roomView.js'
 import {
   exitFlags,
   flagsHex,
@@ -26,6 +31,7 @@ import {
  * - (b) `judgeSight`가 `clear`인 관찰자의 뷰는 시야 입력을 모두 밝게 둔 투영(낮 12시, 어둠 비트 제거)과 같다.
  *   `clear`가 아니면 `obscured`가 판정 결과와 같다.
  * - (c) PBLIND 관찰자는 늘 `obscured === 'blind'`다.
+ * - (d) `visibleCreatureIds`는 같은 관찰자의 방 뷰가 싣는 몬스터 id와 같다.
  *
  * 비-vacuity: 어둠 비트·PBLIND·빛을 독립적으로 뽑아 clear·dark·blind 세 결과가 모두 나온다. 판정 순서를
  * 일부러 뒤집으면(예: 실명보다 빛을 먼저) (c)가 shrink된 반례를 보고한다.
@@ -167,6 +173,32 @@ describe('createRoomViewProjector — 시야 게이트 (property)', () => {
           blinded.observer,
         )
         expect(view.obscured).toBe('blind')
+      }),
+    )
+  })
+})
+
+/** 숨음·투명·죽음이 섞인 몬스터들. id는 배열 차례로 붙인다. */
+const creaturesArb = fc.array(
+  fc.record({ bits: fc.subarray([MHIDDN, MINVIS]), hpcur: fc.constantFrom(0, 10) }),
+  { maxLength: 5 },
+)
+
+describe('visibleCreatureIds (property)', () => {
+  it('(d) 방 뷰가 싣는 몬스터의 id와 같다', () => {
+    fc.assert(
+      fc.property(scenarioArb, creaturesArb, (s, creatures) => {
+        const room: RoomNode = {
+          ...roomOf(s, s.darkBits),
+          creatures: creatures.map(({ bits, hpcur }, i) =>
+            makeCreature(`7:m${i}`, '들쥐', { flags: flagsHex(...bits), hpcur }),
+          ),
+        }
+        const sources = sourcesOf(s, s.hour)
+        const shown = projectRoomView(room, sources, s.observer).creatures
+        expect([...visibleCreatureIds(room, sources, s.observer)]).toEqual(
+          shown.map((creature) => creature.instanceId),
+        )
       }),
     )
   })

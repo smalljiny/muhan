@@ -1,6 +1,7 @@
 import type { RoomNode } from 'shared'
 import type { LiveCharacterEntry } from '../world/liveCharacterEntry.js'
 import { projectRoomView, type RoomView, type RoomViewSources } from '../world/roomView.js'
+import type { CombatStateNotifier } from './combatStateNotifier.js'
 import type { SessionLiveWorld } from './fsm/sessionFsm.js'
 
 /**
@@ -23,6 +24,8 @@ export interface LiveWorldBinding extends RoomViewSources {
   readonly resolveRoom: (roomId: number) => RoomNode | undefined
   /** 현재 절대 틱 — 라이브 월드 묶음 시계(배치 래퍼와 같은 시계). 진입 뷰 `character:stats` 판정 시점이다. */
   readonly now: () => number
+  /** 싸움 상태 통지기 — 진입 뷰의 끝에 실을 값을 만든다. */
+  readonly combatState: Pick<CombatStateNotifier, 'enter'>
 }
 
 /**
@@ -46,7 +49,8 @@ export function buildRoomSummary(
 
 /**
  * 주입된 `LiveWorldBinding`에서 SessionContext.liveWorld를 조립한다. hydrate/place/isFresh/captureRelease는
- * 진입 코어에 위임하고, roomSummary는 월드 그래프에서 파생한다. now는 묶음 시계를 그대로 위임한다.
+ * 진입 코어에 위임하고, roomSummary는 월드 그래프에서 파생한다. now는 묶음 시계를,
+ * combatState는 싸움 상태 통지기를 그대로 위임한다.
  * FSM은 이 객체의 콜백만 호출해 registry·그래프 접근을 셸에 가둔다.
  */
 export function buildSessionLiveWorld(binding: LiveWorldBinding): SessionLiveWorld {
@@ -57,5 +61,6 @@ export function buildSessionLiveWorld(binding: LiveWorldBinding): SessionLiveWor
     captureRelease: (characterId, run) => binding.entry.captureRelease(characterId, run),
     roomSummary: buildRoomSummary(binding.resolveRoom, binding),
     now: () => binding.now(),
+    combatState: (characterId) => binding.combatState.enter(characterId),
   }
 }

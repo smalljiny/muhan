@@ -116,37 +116,38 @@ if (!ended) effectiveLiveWorld?.combatState.sync(actor.characterId)
 
 ## Story List
 
-### [ ] Story 1: 와이어 이벤트와 클라이언트 스냅샷
+### [x] Story 1: 와이어 이벤트와 클라이언트 스냅샷
 
 - **Type**: tdd
 - **Goal**: `combat:state`가 프로토콜 96으로 정의되고, 클라이언트가 받은 값을 스냅샷에 둔다. 로그에는 아무 줄도 더하지 않는다. 서버는 아직 보내지 않는다.
 - **Tasks**:
-  - [ ] T1.1 — 이벤트 스키마의 통과와 거부 테스트를 쓴다
+  - [x] T1.1 — 이벤트 스키마의 통과와 거부 테스트를 쓴다
     - 새 파일 `packages/shared/src/protocol/combatStateEvents.test.ts`
     - 통과: 거짓과 빈 목록, 참과 여러 상대, 참과 빈 목록
     - 거부: 거짓인데 상대가 있음, 모르는 키, 빠진 필드
     - 판별 union(`serverEventSchema`)으로도 같은 거부를 견준다
-  - [ ] T1.2 — 이벤트 스키마를 만들고 서버 이벤트 union과 index에 더한다
+  - [x] T1.2 — 이벤트 스키마를 만들고 서버 이벤트 union과 index에 더한다
     - 새 파일 `packages/shared/src/protocol/combatStateEvents.ts`, `z.strictObject(...).refine(...)`. `combatEvents.ts`에 같은 모양의 선례가 있다
     - `events.ts`, `index.ts`
-  - [ ] T1.3 — 프로토콜 버전을 96으로 올리고 이력 주석을 더한다
+  - [x] T1.3 — 프로토콜 버전을 96으로 올리고 이력 주석을 더한다
     - `version.ts`, `version.test.ts`, `index.test.ts`
-  - [ ] T1.4 — 클라이언트의 빠짐없는 표 네 곳과 견본에 새 이벤트를 적는다
+  - [x] T1.4 — 클라이언트의 빠짐없는 표 네 곳과 견본에 새 이벤트를 적는다
     - `transport/errorLifetime.ts`, `components/combatLogFilter.ts`, `components/logCategory.ts`, `components/describeEvent.ts`. 값은 `character:spells`와 같게 한다
     - `test/serverEventSamples.world.testutil.ts`와 표를 견주는 테스트(`errorLifetime.test.ts`, `combatLogFilter.test.ts`, `streamChannel.test.ts`, `describeSystemEvent.test.ts`, `describeEvent.summary.test.ts`)
-  - [ ] T1.5 — 싸움 상태의 전이 함수를 테스트와 함께 만든다
+  - [x] T1.5 — 싸움 상태의 전이 함수를 테스트와 함께 만든다
     - 새 파일 `packages/client/src/transport/combatState.ts`, `combatState.test.ts`. `knownSpellsState.ts`의 모양을 따른다
     - 통째로 바꿈, 값이 같으면 앞 객체를 그대로 둠, 상대의 차례만 달라도 바꿈
     - `session:entered`와 다른 캐릭터의 `session:resumed`는 `null`, 무관한 이벤트는 그대로
-  - [ ] T1.6 — 스냅샷에 combat 필드를 더하고 끊김에서 비운다
+  - [x] T1.6 — 스냅샷에 combat 필드를 더하고 끊김에서 비운다
     - `transport/wsClient.ts`의 초기값, `recordEvent`, `markDisconnected`와 그 테스트
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/combatStateEvents.test.ts src/protocol/version.test.ts src/protocol/index.test.ts`가 통과한다
-  - [ ] `pnpm build` 뒤 `pnpm --filter client exec vitest run src/transport src/components`가 통과한다
-  - [ ] `combat:state`를 받으면 `describeEvent`가 `null`을 돌려주는 테스트가 있다
-  - [ ] 연결이 끊기면 스냅샷의 `combat`이 `null`이 되는 테스트가 있다
-  - [ ] `git diff --name-only HEAD -- packages/client/src | grep -E '(App|InputArea|ExitRow|GameScreen)'`이 출력 없이 종료 코드 1이다
-  - [ ] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm knip`, `pnpm deps:check`가 모두 종료 코드 0이다
+  - [x] `pnpm --filter shared exec vitest run src/protocol/combatStateEvents.test.ts src/protocol/version.test.ts src/protocol/index.test.ts`가 통과한다
+  - [x] `pnpm build` 뒤 `pnpm --filter client exec vitest run src/transport src/components`가 통과한다
+  - [x] `combat:state`를 받으면 `describeEvent`가 `null`을 돌려주는 테스트가 있다
+  - [x] 연결이 끊기면 스냅샷의 `combat`이 `null`이 되는 테스트가 있다
+  - [x] `git diff --name-only HEAD -- packages/client/src | grep -E '(App|InputArea|ExitRow|GameScreen)'`이 출력 없이 종료 코드 1이다
+  - [x] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm knip`, `pnpm deps:check`가 모두 종료 코드 0이다
+- **Done**: 00f2e1904f6a1b448664ede23e0260074411c089
 - **Commit**: `feat(shared): 싸움 상태 이벤트를 더하고 클라이언트가 보관한다`
 
   ```

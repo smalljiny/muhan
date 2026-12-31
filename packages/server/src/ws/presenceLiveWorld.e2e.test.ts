@@ -145,7 +145,7 @@ function buildHarness(): PresenceHarness {
 
 /**
  * connect→hello→ready→characterList→selectCharacter→entered→world:room→inventory:snapshot
- * →character:spells→character:stats까지 왕복한다.
+ * →character:spells→character:stats→combat:state까지 왕복한다.
  * 진입 프레임(session:entered 또는 session:resumed)을 함께 돌려줘 호출자가 진입 경로를 단언하게 한다.
  */
 async function enterWorldWithFrame(
@@ -163,6 +163,7 @@ async function enterWorldWithFrame(
   await reader.next() // inventory:snapshot{reason:'entry'}(진입 인벤 동기화)
   await reader.next() // character:spells(배운 주문 목록)
   await reader.next() // character:stats(진입 스탯 스냅샷)
+  await reader.next() // combat:state(진입 싸움 상태)
   return { reader, entered }
 }
 

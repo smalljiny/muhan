@@ -19,7 +19,7 @@ import {
 /*
  * 다계정 라이브 월드 통합 하네스 — 실제 방 그래프(`loadWorldGraph()`)를 `buildApp({ liveWorldDeps })`(plugin 조립)에
  * 싣고, 계정마다 캐릭터 하나를 둔 소켓 여럿으로 관통한다(`pluginLiveWorld.test.ts` 하네스). `enterCommandState`는
- * 시드 캐릭터만 고르므로, 계정별 캐릭터를 고르는 진입 왕복은 `enterAs`가 맡는다. 시계는 고정 `now = 0`이다.
+ * 시드 캐릭터만 고르므로, 계정별 캐릭터를 고르는 진입 왕복은 `enterAs`가 맡는다. 시계는 기본이 고정 `now = 0`이다.
  * 외침(`yellLiveWorld`)·잡담(`globalChatLiveWorld`) 통합 테스트가 공유한다.
  */
 
@@ -44,11 +44,14 @@ export function liveAccount(
   }
 }
 
-/** 계정들의 캐릭터를 저장소·인증 어댑터에 시드한 앱을 만든다. */
-export function makeMultiAccountApp(accounts: readonly LiveAccount[]) {
+/** 계정들의 캐릭터를 저장소·인증 어댑터에 시드한 앱을 만든다. 묶음의 일부는 `overrides`로 바꾼다. */
+export function makeMultiAccountApp(
+  accounts: readonly LiveAccount[],
+  overrides: Partial<LiveWorldWiringBundle> = {},
+) {
   const byId = new Map(accounts.map((a) => [a.character._id, a.character]))
   const bundle: LiveWorldWiringBundle = {
-    worldGraph: loadWorldGraph(),
+    worldGraph: overrides.worldGraph ?? loadWorldGraph(),
     liveRegistry: createLiveCharacterRegistry(),
     characterRepo: {
       findById: (id) => Promise.resolve(byId.get(id) ?? null),
@@ -66,6 +69,7 @@ export function makeMultiAccountApp(accounts: readonly LiveAccount[]) {
     onRoomEntered: vi.fn(),
     onRoomLeft: vi.fn(),
     logger: { warn: vi.fn(), error: vi.fn() },
+    ...overrides,
   }
   const sessionAuth = new InMemorySessionAuthAdapter({
     cookieToAccount: Object.fromEntries(accounts.map((a) => [a.cookie, a.accountId])),
@@ -110,7 +114,7 @@ export async function enterAs(
   ws.send(JSON.stringify({ type: 'system:ready', protocolVersion: PROTOCOL_VERSION }))
   await reader.next() // session:characterList
   ws.send(JSON.stringify({ type: 'session:selectCharacter', characterId: a.character._id }))
-  await waitFor(() => events.some((e) => e.type === 'character:stats'))
+  await waitFor(() => events.some((e) => e.type === 'combat:state')) // 진입 뷰의 마지막 프레임
   return { ws, events }
 }
 
