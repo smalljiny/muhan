@@ -316,8 +316,9 @@ describe('resolveRoomItem', () => {
 })
 
 /**
- * id 리졸버 3종 — 이름 리졸버와 같은 가시성 게이트·후보 자격을 지키면서 id **완전 일치**로 찾는다.
+ * id 리졸버 3종 — 이름 리졸버의 가시성 게이트·후보 자격을 지키면서 id **완전 일치**로 찾는다.
  * id 지목은 대상 해석 단계만 바꾸므로(D3) 게이트에 걸린 개체는 id가 맞아도 찾히지 않아야 한다.
+ * 몬스터의 id 지목은 숨은 몬스터(MHIDDN)도 거른다. 이름 지목은 숨은 몬스터를 찾는다.
  */
 describe('resolveRoomCreatureById', () => {
   it('id가 완전 일치하는 몬스터를 room.creatures 원소 참조 그대로 돌려준다', () => {
@@ -361,11 +362,28 @@ describe('resolveRoomCreatureById', () => {
     expect(resolveRoomCreatureById(room, 'c-invis', flagsHex(PDINVI))?.instanceId).toBe('c-invis')
   })
 
-  it('MHIDDN(숨은) 몬스터도 id로 찾힌다 — 이름 해석과 같은 오라클 비대칭', () => {
-    const room = roomWithCreatures(makeCreature('c-hidden', '고블린', { flags: flagsHex(MHIDDN) }))
+  it.each([
+    { observer: 'PDINVI 없음', observerFlags: NO_FLAGS },
+    { observer: 'PDINVI 있음', observerFlags: flagsHex(PDINVI) },
+  ])(
+    'MHIDDN(숨은) 몬스터는 id로 찾히지 않고 이름으로는 찾힌다 ($observer)',
+    ({ observerFlags }) => {
+      const hidden = makeCreature('c-hidden', '고블린', { flags: flagsHex(MHIDDN) })
+      const room = roomWithCreatures(hidden)
 
-    expect(resolveRoomCreatureById(room, 'c-hidden', NO_FLAGS)?.instanceId).toBe('c-hidden')
-    expect(resolveRoomCreature(room, '고블린', NO_FLAGS)?.instanceId).toBe('c-hidden')
+      expect(resolveRoomCreatureById(room, 'c-hidden', observerFlags)).toBeUndefined()
+      expect(resolveRoomCreature(room, '고블린', observerFlags)).toBe(hidden)
+    },
+  )
+
+  it('같은 이름의 숨은 몬스터가 앞에 있어도 보이는 몬스터가 id로 찾히고 이름 서수는 숨은 쪽부터 센다', () => {
+    const hidden = makeCreature('c-hidden', '고블린', { flags: flagsHex(MHIDDN) })
+    const visible = makeCreature('c-visible', '고블린')
+    const room = roomWithCreatures(hidden, visible)
+
+    expect(resolveRoomCreatureById(room, 'c-visible', NO_FLAGS)).toBe(visible)
+    expect(resolveRoomCreature(room, '고블린', NO_FLAGS, 1)).toBe(hidden)
+    expect(resolveRoomCreature(room, '고블린', NO_FLAGS, 2)).toBe(visible)
   })
 
   it('room과 하위 배열을 변형하지 않는다', () => {

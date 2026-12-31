@@ -1,5 +1,5 @@
 import { matchTarget, type CreatureInstance, type ItemInstance, type RoomNode } from 'shared'
-import { F_ISSET, MINVIS, OINVIS, PDMINV, PDINVI } from './hexFlags.js'
+import { F_ISSET, MHIDDN, MINVIS, OINVIS, PDMINV, PDINVI } from './hexFlags.js'
 import { orderOccupants } from './nameOrder.js'
 import { detectsInvisible, isInvisibleTo, type ResolveActorFlags } from './occupantVisibility.js'
 
@@ -56,7 +56,8 @@ import { detectsInvisible, isInvisibleTo, type ResolveActorFlags } from './occup
  * 생존 게이트(`hpcur > 0`)도 두지 않는다 — `find_crt`에 없고, 사망 개체 제거는 `creatureDeath`가 담당한다
  * (표시 경로 `roomView.ts`가 별도로 거르는 것과 의도된 비대칭이다). 같은 이유로 `MHIDDN`(은신) 게이트도
  * 없다 — `roomView.isCreatureHidden`은 `MHIDDN`을 거르지만 `find_crt`에는 없어서, **숨은 몬스터는 방
- * 목록에 안 보여도 이름으로는 지목된다**. 오라클 그대로이므로 여기서 맞추지 않는다.
+ * 목록에 안 보여도 이름으로는 지목된다**. 오라클 그대로이므로 여기서 맞추지 않는다. id 지목은 다르다
+ * (아래 `id 리졸버` 절).
  *
  * ## 서수 기준 순서 — 오라클 이름 정렬 삽입 리스트
  * 오라클 `first_ply`·`first_mon`은 진입한 차례대로 붙이는 리스트가 아니라 **`strcmp` 이름 정렬 삽입 리스트**다
@@ -73,12 +74,15 @@ import { detectsInvisible, isInvisibleTo, type ResolveActorFlags } from './occup
  * ## id 리졸버 — id 지목은 대상 해석 단계만 바꾼다(D3)
  * `resolveRoomCreatureById`·`resolveRoomItemById`·`createRoomPlayerByIdResolver`는 이름·서수 매칭 대신
  * id **완전 일치**(접두 매칭 없음, 서수 없음)로 대상을 찾는다. 바뀌는 것은 "누구를 가리키는가"를 정하는
- * 해석 단계뿐이고, 후보 자격은 이름 리졸버와 **같은 함수**(`isCreatureTargetable`·`isItemTargetable`·
+ * 해석 단계뿐이고, 후보 자격은 이름 리졸버가 쓰는 함수(`isCreatureTargetable`·`isItemTargetable`·
  * `resolveTargetableOccupantName`)로 거른다 — 그래서 DM 투명·`MINVIS`·`OINVIS`에 걸린 개체는 id를 알아도 찾히지
  * 않고, 이름이 해석되지 않거나 관찰자에게 투명한 점유자도 id로 지목되지 않는다. 명령의 앞 게이트·뒤 판정은 호출부가 이름
- * 경로와 같은 코드·같은 순서로 태운다. `MHIDDN` 비대칭도 그대로 이어진다 — 이름 해석이 숨은 몬스터를
- * 지목하는 오라클 동작(`find_crt`에 은신 게이트 없음)이므로 id 해석도 숨은 몬스터를 찾는다. 방 목록에
- * 안 보이는 개체의 id를 클라이언트가 알 경로는 표시 경로가 막지만, 리졸버가 따로 막지는 않는다.
+ * 경로와 같은 코드·같은 순서로 태운다.
+ *
+ * 몬스터 id 지목에는 이름 지목에 없는 게이트가 하나 더 있다 — 숨은 몬스터(`MHIDDN`)를 거른다. 몬스터의 id는
+ * `<방 번호>:c<순번>`이라 추측할 수 있어서, 거르지 않으면 순번을 차례로 보내 방 목록에 없는 몬스터의 이름을
+ * 알아낼 수 있다. 관찰자가 `PDINVI`여도 거른다 — 방 목록이 `PDINVI` 관찰자에게도 숨은 몬스터를 보내지 않는다.
+ * 은신한 사람(`PHIDDN`)과 숨은 물건(`OHIDDN`)은 id 지목에서도 거르지 않는다.
  */
 
 /**
@@ -132,14 +136,20 @@ export type RoomItemResolver = (
   ordinal?: number,
 ) => ItemInstance | undefined
 
-/** 방 스코프 크리처 id 리졸버 — instanceId 완전 일치로 방 안 몬스터를 고른다(가시성 게이트는 이름 경로와 동일). */
+/**
+ * 방 스코프 크리처 id 리졸버 — instanceId 완전 일치로 방 안 몬스터를 고른다. 이름 경로의 가시성 게이트에 더해
+ * 숨은 몬스터(`MHIDDN`)를 거른다.
+ */
 export type RoomCreatureByIdResolver = (
   room: RoomNode,
   instanceId: string,
   observerFlags: string,
 ) => CreatureInstance | undefined
 
-/** 방 스코프 아이템 id 리졸버 — `RoomCreatureByIdResolver`와 대칭. 반환값은 `room.items` 원소 참조 그대로다. */
+/**
+ * 방 스코프 아이템 id 리졸버 — instanceId 완전 일치로 방 바닥 아이템을 고른다. 가시성 게이트는 이름 경로와 같고,
+ * `RoomCreatureByIdResolver`와 달리 숨은 물건(`OHIDDN`)을 거르지 않는다. 반환값은 `room.items` 원소 참조 그대로다.
+ */
 export type RoomItemByIdResolver = (
   room: RoomNode,
   instanceId: string,
@@ -268,8 +278,9 @@ export const resolveRoomItem: RoomItemResolver = (room, query, observerFlags, or
 }
 
 /**
- * 방 안 몬스터를 instanceId 완전 일치로 해석한다. `resolveRoomCreature`와 같은 `isCreatureTargetable`
- * 게이트를 지나야 후보다 — 게이트에 걸린 개체는 id가 맞아도 `undefined`. `MHIDDN`은 거르지 않는다(헤더 참조).
+ * 방 안 몬스터를 instanceId 완전 일치로 해석한다. 숨은 몬스터(`MHIDDN`)가 아니고 `resolveRoomCreature`와 같은
+ * `isCreatureTargetable` 게이트를 지나야 후보다 — 걸린 개체는 id가 맞아도 `undefined`. `MHIDDN`은 관찰자가
+ * `PDINVI`여도 거른다(헤더 `id 리졸버` 절).
  *
  * 순수 함수다 — 반환값은 `room.creatures`의 원소 참조 그대로다.
  */
@@ -280,7 +291,9 @@ export const resolveRoomCreatureById: RoomCreatureByIdResolver = (
 ) =>
   room.creatures.find(
     (creature) =>
-      creature.instanceId === instanceId && isCreatureTargetable(creature, observerFlags),
+      creature.instanceId === instanceId &&
+      !F_ISSET(creature.flags, MHIDDN) &&
+      isCreatureTargetable(creature, observerFlags),
   )
 
 /**

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { CreatureInstance, RoomNode } from 'shared'
-import { F_SET, MUNKIL, PINVIS } from '../world/hexFlags.js'
+import { F_SET, MHIDDN, MUNKIL, PDINVI, PINVIS } from '../world/hexFlags.js'
 import {
   createRoomPlayerByIdResolver,
   createRoomPlayerResolver,
@@ -214,6 +214,22 @@ describe('resolveCastTarget — id 지목(스펙 §3.2 공격 주문 표)', () =
         instanceId: 'crt-u',
       })
       expect(result).toEqual({ kind: 'rejected', message: '당신은 그것을 공격할 수 없습니다.' })
+    })
+
+    it.each([
+      { name: 'PDINVI 없음', flags: '' },
+      { name: 'PDINVI 있음', flags: F_SET('', PDINVI) },
+    ])('숨은 몬스터(MHIDDN)의 id는 없는 id와 같은 notFound다 ($name)', ({ flags }) => {
+      const hidden = makeCreatureTarget({ instanceId: 'crt-h', flags: F_SET('', MHIDDN) })
+      const room = roomWith([hidden])
+      const resolveById = (instanceId: string) =>
+        resolveCastTarget(realDeps(), room, ACTOR_ID, flags, { kind: 'creature', instanceId })
+
+      expect(resolveById('crt-h')).toEqual({
+        kind: 'rejected',
+        message: '그런 것은 여기에 존재하지 않습니다.',
+      })
+      expect(resolveById('crt-h')).toEqual(resolveById('crt-none'))
     })
 
     it('미해석이면 notFound이고 플레이어 해석으로 넘어가지 않는다(점유자 id여도)', () => {
