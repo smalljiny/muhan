@@ -7,6 +7,7 @@ import { COMPOSE_TIMEOUT_MS, READY_TIMEOUT_MS, resetStack } from './stackReset'
 // 클릭 뒤 로그에 새로 그려진 combat:attacked 행의 data-target-instance-id가 그 행의 data-instance-id와
 // 같은지 단언한다. 진입 직후 스탯 패널에 체력이 보이는지도 함께 확인한다(character:stats 진입 송신).
 // 진입 직후 소지품 패널이 빈 상태 문구를 보이는지도 확인한다(inventory:snapshot{entry} 진입 송신, 시드 캐릭터는 아이템 없음).
+// 마지막에는 공격이 맞은 줄에 대상의 체력 막대가 보이는지 확인한다.
 //
 // 사전 조건: 호스트에 docker CLI가 있어야 한다. 이 스펙은 compose 스택(server+mongo, mongo 익명 볼륨 포함)을
 // **매 시도 재생성**한다(`stackReset.ts`) — 생쥐는 처치되면 100틱 뒤에야 돌아오고 시드 캐릭터는 마지막 위치에
@@ -18,9 +19,14 @@ import { COMPOSE_TIMEOUT_MS, READY_TIMEOUT_MS, resetStack } from './stackReset'
 // 경로 통과 가능성(닫힌 문·시간 게이트)과 대상 몬스터 게이트 비트는 서버 단위 테스트
 // `packages/server/src/world/e2eAttackRoute.test.ts`가 같은 월드 데이터로 먼저 고정한다. ROUTE는 그 파일과 같다.
 //
-// 단언은 web-first assertion(자동 재시도)으로 대기한다 — 고정 sleep 금지. combat:round는 타이머 의존이라 쓰지 않는다.
+// 단언은 web-first assertion(자동 재시도)으로 대기한다 — 고정 sleep 금지. combat:round는 타이머 의존이라
+// instanceId 단언에는 쓰지 않는다. 체력 막대 단계만 반격이 맞은 라운드 줄의 막대도 인정한다.
 
 const STEP_TIMEOUT = 10_000
+/** 막대가 보일 때까지 다시 공격하는 상한. 공격은 사이에 기다려야 하고 빗나갈 수 있다. */
+const HEALTH_BAR_TIMEOUT = 30_000
+/** 이동과 공격에 HEALTH_BAR_TIMEOUT을 더해도 남는 테스트 전체 상한. */
+const FLOW_TIMEOUT = 90_000
 /** 스택 초기화 훅 상한 — 두 대기 예산의 합에 여유를 더해, 예산 초과 시 stackReset의 오류 문구가 먼저 보이게 한다. */
 const STACK_RESET_TIMEOUT = COMPOSE_TIMEOUT_MS + READY_TIMEOUT_MS + 30_000
 
@@ -40,6 +46,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('몬스터 공격 왕복: 64번 방 생쥐 행의 공격이 그 instanceId로 지목된다', async ({ page }) => {
+  test.setTimeout(FLOW_TIMEOUT)
   const roomPanel = page.locator('section[aria-label="방"]')
   // 로그에서 combat:attacked 행 — GameLog는 이 타입 행에만 data-target-instance-id를 단다.
   const attackedRows = page
@@ -91,12 +98,13 @@ test('몬스터 공격 왕복: 64번 방 생쥐 행의 공격이 그 instanceId�
     await expect(roomPanel).toHaveAttribute('data-room-id', TARGET_ROOM_ID)
   })
 
+  const mouseRow = roomPanel
+    .getByRole('list', { name: '몬스터' })
+    .getByRole('listitem')
+    .filter({ hasText: TARGET_CREATURE_NAME })
+    .first()
+
   await test.step('생쥐 행 공격 → 새 combat:attacked가 그 행의 instanceId를 지목', async () => {
-    const mouseRow = roomPanel
-      .getByRole('list', { name: '몬스터' })
-      .getByRole('listitem')
-      .filter({ hasText: TARGET_CREATURE_NAME })
-      .first()
     const instanceId = await mouseRow.getAttribute('data-instance-id')
     // getAttribute는 string | null이라 toBeTruthy로는 타입이 좁혀지지 않는다 — 명시적으로 끊어 좁힌다.
     if (!instanceId) throw new Error('생쥐 행에 data-instance-id가 없다')
@@ -111,5 +119,19 @@ test('몬스터 공격 왕복: 64번 방 생쥐 행의 공격이 그 instanceId�
     // 대상을 단언한다 — 같은 이름 몬스터가 여럿이어도 클릭한 행이 지목됐는지 가린다.
     await expect.poll(() => attackedRows.count(), { timeout: STEP_TIMEOUT }).toBeGreaterThan(before)
     await expect(attackedRows.nth(before)).toHaveAttribute('data-target-instance-id', instanceId)
+  })
+
+  await test.step('공격이 맞으면 대상의 체력 막대가 보인다', async () => {
+    // 내 공격이 맞은 줄이든 반격이 맞은 라운드 줄이든 막대가 하나 보이면 된다.
+    const bar = page
+      .getByRole('log', { name: '기록' })
+      .getByRole('img', { name: /^남은 체력 15칸 중 \d+칸$/ })
+    const attack = mouseRow.getByRole('button', { name: '공격' })
+    await expect(async () => {
+      if ((await bar.count()) === 0 && (await attack.count()) > 0) {
+        await attack.click({ timeout: 1000 })
+      }
+      await expect(bar.first()).toBeVisible({ timeout: 1000 })
+    }).toPass({ timeout: HEALTH_BAR_TIMEOUT })
   })
 })

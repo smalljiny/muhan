@@ -29,14 +29,14 @@ function makeOutcome(overrides: Partial<AttackOutcome> = {}): AttackOutcome {
 
 const MISS = makeOutcome({ hit: false, damage: 0 })
 
-function makeCreature(): CreatureInstance {
+function makeCreature(hpcur = 100): CreatureInstance {
   return {
     instanceId: 'm1',
     templateId: null,
     name: '고블린',
     level: 3,
     hpmax: 100,
-    hpcur: 100,
+    hpcur,
     mpmax: 0,
     mpcur: 0,
     dexterity: 12,
@@ -149,13 +149,25 @@ describe('projectCombatRound', () => {
 
   it('반격만 한 플레이어는 received가 null이고 counter에 자기 반격 결과를 받는다', () => {
     const report = makeReport({
-      counters: [{ characterId: 'c1', outcome: makeOutcome({ damage: 7, fumble: true }) }],
+      counters: [
+        {
+          characterId: 'c1',
+          outcome: makeOutcome({ damage: 7, fumble: true }),
+          creatureHpAfter: 93,
+        },
+      ],
     })
 
     const event = projectCombatRound(report, 'c1')
 
     expect(event.received).toBeNull()
-    expect(event.counter).toEqual({ hit: true, damage: 7, critical: false, fumble: true })
+    expect(event.counter).toEqual({
+      hit: true,
+      damage: 7,
+      critical: false,
+      fumble: true,
+      targetHealth: { cells: 14, tier: 'cyan' },
+    })
   })
 
   it('자기 회복 시전을 받은 표적은 received cast damage:0이다', () => {
@@ -165,7 +177,9 @@ describe('projectCombatRound', () => {
   })
 
   it('반격을 굴리지 않은 수신자는 counter가 null이다', () => {
-    const report = makeReport({ counters: [{ characterId: 'c1', outcome: makeOutcome() }] })
+    const report = makeReport({
+      counters: [{ characterId: 'c1', outcome: makeOutcome(), creatureHpAfter: 95 }],
+    })
 
     expect(projectCombatRound(report, 't1').counter).toBeNull()
   })
@@ -173,15 +187,56 @@ describe('projectCombatRound', () => {
   it('표적이 반격도 굴렸으면 received와 counter를 함께 받는다', () => {
     const report = makeReport({
       counters: [
-        { characterId: 'c1', outcome: makeOutcome({ damage: 3 }) },
-        { characterId: 't1', outcome: makeOutcome({ damage: 9 }) },
+        { characterId: 'c1', outcome: makeOutcome({ damage: 3 }), creatureHpAfter: 97 },
+        { characterId: 't1', outcome: makeOutcome({ damage: 9 }), creatureHpAfter: 88 },
       ],
     })
 
     const event = projectCombatRound(report, 't1')
 
     expect(event.received).toMatchObject({ kind: 'melee' })
-    expect(event.counter).toEqual({ hit: true, damage: 9, critical: false, fumble: false })
+    expect(event.counter).toEqual({
+      hit: true,
+      damage: 9,
+      critical: false,
+      fumble: false,
+      targetHealth: { cells: 14, tier: 'cyan' },
+    })
+  })
+
+  it('반격한 두 사람은 라운드 끝이 아니라 각자 자기 반격 직후의 체력 막대를 받는다', () => {
+    const report = makeReport({
+      creature: makeCreature(20),
+      counters: [
+        { characterId: 'c1', outcome: makeOutcome(), creatureHpAfter: 93 },
+        { characterId: 't1', outcome: makeOutcome(), creatureHpAfter: 58 },
+      ],
+    })
+
+    const forTarget = projectCombatRound(report, 't1')
+    const forCounter = projectCombatRound(report, 'c1')
+
+    expect(forCounter.counter).toMatchObject({ targetHealth: { cells: 14, tier: 'cyan' } })
+    expect(forTarget.counter).toMatchObject({ targetHealth: { cells: 9, tier: 'yellow' } })
+    // 받은 피해는 반격과 모양을 함께 쓰지만 막대는 싣지 않는다.
+    expect(forTarget.received).toMatchObject({ kind: 'melee' })
+    expect(forTarget.received).not.toHaveProperty('targetHealth')
+  })
+
+  it('빗나간 반격의 막대는 null이고 처치한 반격은 빈 막대다', () => {
+    const report = makeReport({
+      creature: makeCreature(-4),
+      counters: [
+        { characterId: 'c1', outcome: MISS, creatureHpAfter: 30 },
+        { characterId: 't1', outcome: makeOutcome({ died: true }), creatureHpAfter: -4 },
+      ],
+      monsterDied: true,
+    })
+
+    expect(projectCombatRound(report, 'c1').counter).toMatchObject({ targetHealth: null })
+    expect(projectCombatRound(report, 't1').counter).toMatchObject({
+      targetHealth: { cells: 0, tier: 'red' },
+    })
   })
 
   it('youDied는 playerDeaths 포함 여부, monsterDied·몬스터 식별은 보고서 값이다', () => {
@@ -202,14 +257,20 @@ describe('projectCombatRound', () => {
   })
 
   it('다인 라운드에서 표적과 반격만 한 플레이어의 이벤트가 다르다', () => {
-    const report = makeReport({ counters: [{ characterId: 'c1', outcome: makeOutcome() }] })
+    const report = makeReport({
+      counters: [{ characterId: 'c1', outcome: makeOutcome(), creatureHpAfter: 95 }],
+    })
 
     expect(projectCombatRound(report, 't1')).not.toEqual(projectCombatRound(report, 'c1'))
   })
 
   it.each([
     ['근접 빗맞음 표적', makeReport(), 't1'],
-    ['반격만 한 플레이어', makeReport({ counters: [{ characterId: 'c1', outcome: MISS }] }), 'c1'],
+    [
+      '반격만 한 플레이어',
+      makeReport({ counters: [{ characterId: 'c1', outcome: MISS, creatureHpAfter: 100 }] }),
+      'c1',
+    ],
     [
       '시전 피해 표적',
       makeReport({ incoming: { kind: 'cast', damage: 8 }, playerDeaths: ['t1'] }),
@@ -222,7 +283,9 @@ describe('projectCombatRound', () => {
   })
 
   it('입력 보고서를 변형하지 않는다', () => {
-    const report = makeReport({ counters: [{ characterId: 'c1', outcome: makeOutcome() }] })
+    const report = makeReport({
+      counters: [{ characterId: 'c1', outcome: makeOutcome(), creatureHpAfter: 95 }],
+    })
     const snapshot = structuredClone({ ...report, room: null })
 
     projectCombatRound(report, 't1')
@@ -236,8 +299,8 @@ describe('computeRoundAudience', () => {
   it('라운드 수신자는 표적 ∪ 반격자이며 중복을 제거한다', () => {
     const report = makeReport({
       counters: [
-        { characterId: 'c1', outcome: MISS },
-        { characterId: 't1', outcome: MISS },
+        { characterId: 'c1', outcome: MISS, creatureHpAfter: 100 },
+        { characterId: 't1', outcome: MISS, creatureHpAfter: 100 },
       ],
     })
 
@@ -298,7 +361,9 @@ describe('computeRoundAudience', () => {
   })
 
   it('stats 수신자는 상태 변경자 ∪ 경험치 수령자(라운드 밖 기여자 포함)이며 1인 1건이다', () => {
-    const report = makeReport({ counters: [{ characterId: 'c1', outcome: makeOutcome() }] })
+    const report = makeReport({
+      counters: [{ characterId: 'c1', outcome: makeOutcome(), creatureHpAfter: 95 }],
+    })
     const current = new Map<string, RoundVitals>([
       ['t1', { hpCurrent: 45, mpCurrent: 10 }],
       ['c1', { hpCurrent: 40, mpCurrent: 5 }],
@@ -310,7 +375,9 @@ describe('computeRoundAudience', () => {
   })
 
   it('반격만 하고 피해·경험치가 없는 플레이어는 stats 수신자가 아니다', () => {
-    const report = makeReport({ counters: [{ characterId: 'c1', outcome: makeOutcome() }] })
+    const report = makeReport({
+      counters: [{ characterId: 'c1', outcome: makeOutcome(), creatureHpAfter: 95 }],
+    })
     const current = new Map<string, RoundVitals>([
       ['t1', { hpCurrent: 45, mpCurrent: 10 }],
       ['c1', { hpCurrent: 40, mpCurrent: 5 }],

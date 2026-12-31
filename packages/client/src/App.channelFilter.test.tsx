@@ -56,6 +56,7 @@ const COMBAT: ServerEvent = {
   fumble: false,
   died: false,
   attacks: [],
+  targetHealth: { cells: 8, tier: 'yellow' },
 }
 const COMBAT_TEXT = '공격 당신 → 생쥐 · 피해 5'
 

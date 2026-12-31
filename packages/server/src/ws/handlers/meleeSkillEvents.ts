@@ -1,4 +1,4 @@
-import type { CreatureInstance, ServerEvent } from 'shared'
+import type { CreatureInstance, HealthBar, ServerEvent } from 'shared'
 import type { MeleeSkill } from '../../combat/meleeSkill.js'
 import type { ActorRef } from '../observerBroadcast.js'
 
@@ -44,11 +44,15 @@ function diedFor(skill: MeleeSkill, outcome: MeleeOutcome): boolean {
   return skill !== 'circle' && outcome.died
 }
 
-/** 본인 결과 — 상태 이벤트라 correlationId를 싣지 않는다. */
+/**
+ * 본인 결과 — 상태 이벤트라 correlationId를 싣지 않는다. 대상의 체력 막대는 차기가 맞았을 때만 있고 본인에게만
+ * 보내므로, 세 이벤트가 함께 쓰는 `MeleeOutcome`이 아니라 인자로 받는다.
+ */
 export function buildMeleeResult(
   skill: MeleeSkill,
   target: MeleeTarget,
   outcome: MeleeOutcome,
+  targetHealth: HealthBar | null,
 ): MeleeResultEvent {
   return {
     type: 'skill:meleeResult',
@@ -57,6 +61,7 @@ export function buildMeleeResult(
     succeeded: outcome.succeeded,
     damage: outcome.damage,
     died: diedFor(skill, outcome),
+    targetHealth,
   }
 }
 

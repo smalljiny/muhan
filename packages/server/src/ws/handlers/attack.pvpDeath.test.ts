@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { SPELL_NO, serverEventSchema, type Character, type ObjectInstance } from 'shared'
+import {
+  SPELL_NO,
+  resolveEffectiveHpMax,
+  serverEventSchema,
+  type Character,
+  type ObjectInstance,
+} from 'shared'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import { makeRoom } from '../../world/roomFixtures.testutil.js'
 import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
@@ -12,6 +18,7 @@ import {
   attackCommand,
   dropsThenHits,
   receivedBy,
+  receivedByOthers,
   run,
   setup,
   type AttackHarness,
@@ -142,6 +149,23 @@ describe('사람 대상 사망 — 반환과 소켓별 순서(D10·D11)', () => 
       died: true,
     })
     expect(toAttacker[2]).toMatchObject({ change: { change: 'exited' } })
+  })
+
+  it('공격자는 빈 막대를 받는다 — 되살아난 뒤의 체력이 아니다', () => {
+    const h = deathSetup()
+
+    run(h.handler, attackCommand('홍길동'))
+
+    const revived = h.liveRegistry.get(VICTIM)?.character
+    if (revived === undefined) throw new Error('피해자 엔트리 없음')
+    expect(revived.hpCurrent).toBe(resolveEffectiveHpMax(revived, NOW))
+    expect(receivedBy(h.sendToCharacter, ATTACKER)[0]).toMatchObject({
+      died: true,
+      targetHealth: { cells: 0, tier: 'red' },
+    })
+    const others = receivedByOthers(h.sendToCharacter, ATTACKER)
+    expect(others.length).toBeGreaterThan(0)
+    expect(JSON.stringify(others)).not.toContain('targetHealth')
   })
 
   it('투명을 풀었으면 공격자 push 선두에 world:unveiled가 온다', () => {

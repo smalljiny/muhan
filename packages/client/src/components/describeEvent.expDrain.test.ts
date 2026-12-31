@@ -47,7 +47,13 @@ describe('combat:round의 흡수 조각', () => {
   it('피격 바로 뒤, 반격·처치·사망 앞에 놓인다', () => {
     const event = round({
       received: { ...MELEE, critical: true, expDrained: 200 },
-      counter: { hit: true, damage: 5, critical: false, fumble: false },
+      counter: {
+        hit: true,
+        damage: 5,
+        critical: false,
+        fumble: false,
+        targetHealth: { cells: 8, tier: 'yellow' },
+      },
       monsterDied: true,
       youDied: true,
     })

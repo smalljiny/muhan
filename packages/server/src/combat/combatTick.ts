@@ -148,6 +148,8 @@ export interface CombatRoundReport {
   readonly counters: ReadonlyArray<{
     readonly characterId: string
     readonly outcome: AttackOutcome
+    /** 이 반격 직후, 사망 처리 전의 몬스터 체력. 뒤에 때린 사람의 피해는 섞이지 않는다. */
+    readonly creatureHpAfter: number
   }>
   /** 이번 라운드 반격으로 몬스터가 죽었는가. */
   readonly monsterDied: boolean
@@ -419,7 +421,7 @@ export function createCombatTick(deps: CombatTickDeps): OnCombatTick {
       playerDeaths.push(dead.characterId)
       deps.firePlayerDeath(dead, deathRoom, deathNow, creature)
     }
-    const counters: { characterId: string; outcome: AttackOutcome }[] = []
+    const counters: { characterId: string; outcome: AttackOutcome; creatureHpAfter: number }[] = []
     const report = (
       incoming: IncomingAction,
       monsterDied: boolean,
@@ -498,9 +500,12 @@ export function createCombatTick(deps: CombatTickDeps): OnCombatTick {
       // LT_ATTCK 쿨다운 미도래 → 이 반격만 스킵.
       if (player.nextAttackAt > now) continue
 
+      // 공격이 끝난 뒤, 아래 사망 처리보다 앞에서 체력을 읽는다.
+      const outcome = resolveAttack(toCombatant(player), toCombatant(creature), ctx)
       counters.push({
         characterId: player.characterId,
-        outcome: resolveAttack(toCombatant(player), toCombatant(creature), ctx),
+        outcome,
+        creatureHpAfter: creature.hpcur,
       })
       // 쿨다운 재설정 — 반격 대상이 몬스터라 PvP +3 미적용(command5.c:131/135).
       player.nextAttackAt =

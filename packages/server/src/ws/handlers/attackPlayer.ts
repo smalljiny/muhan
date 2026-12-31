@@ -17,6 +17,7 @@ import {
   logAttackResult,
   logRejected,
   toWireAttack,
+  victimHealthBar,
   TARGET_STATE_MISSING_MESSAGE,
   writeBackVitals,
   writeBackAttacker,
@@ -119,6 +120,8 @@ export function executePlayerAttack(
     target: victimRef,
     ...judgement,
     fumble: result.outcome.fumble,
+    // 사망 처리가 체력을 되살리기 전에 만든다.
+    targetHealth: result.outcome.hit ? victimHealthBar(victimState, victim.character, now) : null,
   }
 
   if (recorded === undefined) {

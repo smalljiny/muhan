@@ -152,6 +152,7 @@ describe('magic:cast 기존 outcome 회귀', () => {
         targetName: '도깨비',
         damage: 9,
         killed: false,
+        targetHealth: { cells: 8, tier: 'yellow' },
       },
     ],
     [

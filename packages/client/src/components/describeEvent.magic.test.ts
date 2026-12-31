@@ -19,6 +19,7 @@ describe('describeEvent magic events', () => {
       targetName: '고블린',
       damage: 12,
       killed,
+      targetHealth: { cells: 8, tier: 'yellow' },
     }
   }
 

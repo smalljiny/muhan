@@ -210,7 +210,8 @@
 - `{ type: 'alias:table', reason: 'sync'|'list'|'set'|'deleted', entries: {name, body}[] (≤50) }` — 줄임말 표 전체(#206, v50, `protocol/aliasEvents.ts`). `alias:*` 명령 결과로 **본인에게만** 보낸다. `correlationId`를 싣지 않고, transient 오류를 해제하며(`CLEARS_TRANSIENT_ERROR['alias:table'] = true`) 전투 탭 대상이 아니다. 클라는 받을 때마다 스냅샷 `aliases`를 통째로 바꾸고 `sync`는 로그 줄을 그리지 않는다([`command-aliases.md`](command-aliases.md)).
 - `{ type: 'session:farewell' }` — 끝 통과 작별(#206). 필드가 없고 종결 직전 마지막 프레임이다. 클라는 `안녕히 가십시요!`를 그린다. `correlationId`를 싣지 않고 transient 오류를 해제하며(`CLEARS_TRANSIENT_ERROR['session:farewell'] = true`) 전투 탭 대상이 아니다(`combatLogFilter` false).
 - `{ type: 'character:saved' }` — 저장 완료(#206). 필드가 없다. 클라는 `저장하였습니다.`를 그린다. `correlationId`를 싣지 않고 transient 오류를 해제하며(`CLEARS_TRANSIENT_ERROR['character:saved'] = true`) 전투 탭 대상이 아니다(`combatLogFilter` false).
-- `{ type: 'combat:attacked', targetName: string(min 1), targetInstanceId: string(min 1), hit: boolean, damage: int, critical: boolean, fumble: boolean, died: boolean, attacks: {hit, damage, critical, fumble, durabilityHit, weaponDropped}[] }` — 공격 결과 통지(#121). 공격한 본인에게 1회 보낸다.
+- `{ type: 'combat:attacked', targetName: string(min 1), targetInstanceId: string(min 1), hit: boolean, damage: int, critical: boolean, fumble: boolean, died: boolean, attacks: {hit, damage, critical, fumble, durabilityHit, weaponDropped}[], targetHealth: healthBar | null }` — 공격 결과 통지(#121). 공격한 본인에게 1회 보낸다.
+  - `targetHealth`는 맞은 대상의 체력 막대 `{ cells: 0~15 정수, tier: 'cyan' | 'green' | 'yellow' | 'magenta' | 'red' }`(`protocol/healthBar.ts`, strict)다. `hit`이 true일 때만 있고 아니면 `null`이며, 어긋나면 스키마가 거부한다. `combat:pvpAttacked`, `combat:round`의 `counter`, `skill:meleeResult`, `magic:cast{hit}`도 같은 막대를 싣고, 피해자와 관찰자의 이벤트에는 없다. 읽는 때와 경로는 [`combat.md`](combat.md) §대상의 체력 막대가 기준이다(#553).
   - `world:room` 선례를 따라 **`correlationId`를 싣지 않는다**(상태 이벤트).
   - `targetInstanceId`를 이름과 함께 싣는 이유는, 같은 이름의 몬스터가 방에 여럿일 때 클라가 어느 개체를 맞혔는지 짝지어야 하기 때문이다.
   - `attacks`는 타격별 배열이다. 잠력격발(`PUPDMG`) 중인 무적·초인의 다중공격이 성립하면 원소가 둘 이상이고, 그 밖에는 1개다. 배열 형태가 처음부터 고정돼 있어 타수가 늘어도 version bump가 필요 없었고, #61이 타격별 연출을 붙일 때도 같다.
@@ -233,14 +234,14 @@
   - 표적이 투명해 보이지 않는 관찰자에게는 보내지 않고, 몬스터나 표적 이름이 비면 통지를 생략한다.
   - 일시 오류를 해제하지 않는다(본인 조작 결과가 아니다).
 - PvP 이벤트 3종(`protocol/pvpEvents.ts`) — 근접 공격의 사람 대상이 게이트를 통과할 때 수신자별로 나뉜다. 세 variant는 판정 필드 `hit: boolean, damage: int, critical: boolean, died: boolean, attacks: {hit, damage, critical, fumble, durabilityHit, weaponDropped}[]`(원소는 `wireAttackSchema`)를 공유하고 모두 strict다. 상태 이벤트라 **`correlationId`를 싣지 않는다**(거부는 기존 `error{rule_rejected}`가 상관 키를 반향한다). 빗맞음도 보낸다. 기존 `combat:attacked`·`combat:observed`는 몬스터 `instanceId`가 계약이라 바꾸지 않는다.
-  - `{ type: 'combat:pvpAttacked', target: occupantRef, …판정, fumble: boolean }` — 공격자 본인에게 1건(핸들러 반환, 사망 갈래는 push). `fumble`은 본인 정보라 이 이벤트에만 있다. 본인 조작 결과라 transient 오류를 해제한다(`CLEARS_TRANSIENT_ERROR['combat:pvpAttacked'] = true`).
+  - `{ type: 'combat:pvpAttacked', target: occupantRef, …판정, fumble: boolean, targetHealth: healthBar | null }` — 공격자 본인에게 1건(핸들러 반환, 사망 갈래는 push). `fumble`과 `targetHealth`(`hit`이 true일 때만 막대)는 본인 정보라 이 이벤트에만 있다. 본인 조작 결과라 transient 오류를 해제한다(`CLEARS_TRANSIENT_ERROR['combat:pvpAttacked'] = true`).
   - `{ type: 'combat:pvpReceived', attacker: occupantRef | null, …판정 }` — 피해자에게 1건. 공격자가 피해자에게 투명(PINVIS이고 피해자에게 PDINVI 없음)이면 `attacker`는 `null`이다. null을 허용하는 것은 이 이벤트뿐이다. transient 오류를 해제하지 않는다(`false`).
   - `{ type: 'combat:pvpObserved', attacker: occupantRef, target: occupantRef, …판정 }` — 공격자·피해자를 **뺀** 같은 방 점유자 각자에게 1건씩. 공격자나 피해자 중 한쪽이라도 그 관찰자에게 투명이면(PDINVI 없음) 보내지 않는다(null로 가리지 않고 송신을 생략한다). transient 오류를 해제하지 않는다(`false`).
   - 세 이벤트 모두 전투 탭 대상이다(`combatLogFilter` true). 방 상태를 고치지 않는다 — 피해자 퇴장은 뒤이은 presence·`world:room`이 반영한다.
   - 사망 갈래의 소켓별 순서는 공격자 `pvpAttacked{died}` → `character:stats` → 피해자 퇴장 presence → `world:room`, 피해자 `pvpReceived{died}` → 부활 알림 → `inventory:snapshot{death}` → `character:stats`, 관찰자 `pvpObserved{died}` → 피해자 퇴장 presence → `world:room`이다.
   - 기준은 [`combat.md`](combat.md) §근접 공격의 사람 대상이다.
 - `{ type: 'magic:cast', outcome, spellName: string(min 1), ... }` — 주문 시전 본인 결과(#122). `progress:cast`가 시전 판정까지 간 경우 **본인에게만** 1회 보낸다(핸들러 반환). `outcome`으로 판별하는 유니온이며 각 variant는 strict라 해당하지 않는 필드를 거부한다.
-  - `hit`(몬스터 대상): `targetName: string(min 1)`, `damage: int`, `killed: boolean`
+  - `hit`(몬스터나 다른 사람 대상): `targetName: string(min 1)`, `damage: int`, `killed: boolean`, `targetHealth: healthBar`(명중에만 있는 갈래라 `null`이 없다)
   - `self`(자기대상): `damage: int`, `clampedToOne: boolean` — 자기대상은 사망하지 않아 HP가 1에서 멈췄는지만 싣는다.
   - **아이템 경로 필드(#205)**: `hit`·`self`·`failed`·`restored`·`debuffed`·`buffed`는 선택 필드 `delivery: 'scroll' | 'potion' | 'wand'`를 가진다. 생략이 CAST이고 `cast` 명시는 거부한다. `restored`·`buffed`·`debuffed`는 선택 필드 `notice`도 가진다(`delivery`가 있을 때만 허용). `restored`는 `'item' | 'itemAfflicted' | 'silent'`, `buffed`는 `'item' | 'itemAnnounced'`, `debuffed`는 `'silent'`이고 생략이 CAST 문구다. `mage-only`에는 두 필드가 없다. 관찰·대상 통지(`magic:observed`·`magic:received`·`magic:buffReceived`·`magic:buffObserved`·`magic:debuffObserved`·`magic:pvpReceived`·`magic:pvpObserved`·`magic:debuffReceived`)는 경로 필드를 싣지 않는다. 사람 대상이면 `hit`·`debuffed`의 `targetName`은 피해자 이름이다.
   - `failed`: 주문 실패(`spell_fail`). 추가 필드 없음
@@ -382,12 +383,12 @@
   | `equipment:list` | `inventory:snapshot{reason:'equipment'}` | 없음 |
 
   `world:room`은 방 바닥 목록이 바뀌는 무장·쥐기 튕김에서만 보낸다. 판정 기준·문구는 [`items-equipment.md`](items-equipment.md) §착용·벗기·무장·쥐기·장비 명령이 기준이다.
-- `{ type: 'combat:round', creatureInstanceId: string(min 1), creatureName: string(min 1), received: null | { kind: 'melee', hit: boolean, damage: int, critical: boolean, fumble: boolean, expDrained: int(min 0) | null } | { kind: 'cast', damage: int }, counter: { hit: boolean, damage: int, critical: boolean, fumble: boolean } | null, monsterDied: boolean, youDied: boolean }` — 몬스터 tick 라운드 결과 통지. 몬스터가 행동한 라운드마다 라운드 수신자(표적·반격자) 각자에게 1건씩 보낸다.
+- `{ type: 'combat:round', creatureInstanceId: string(min 1), creatureName: string(min 1), received: null | { kind: 'melee', hit: boolean, damage: int, critical: boolean, fumble: boolean, expDrained: int(min 0) | null } | { kind: 'cast', damage: int }, counter: { hit: boolean, damage: int, critical: boolean, fumble: boolean, targetHealth: healthBar | null } | null, monsterDied: boolean, youDied: boolean }` — 몬스터 tick 라운드 결과 통지. 몬스터가 행동한 라운드마다 라운드 수신자(표적·반격자) 각자에게 1건씩 보낸다.
   - 와이어 계약은 **수신자별 변환**이다. 같은 라운드라도 수신자마다 `received`·`counter`·`youDied`가 다르다.
   - `creatureInstanceId`·`creatureName`은 `combat:attacked`의 `targetInstanceId`·`targetName`과 같은 관용구(인스턴스 id와 표시 이름)로 몬스터를 식별한다.
   - `received`는 수신자가 이번 라운드의 표적이 아니면(반격만 한 플레이어) `null`이다. 표적이면 몬스터의 행동을 싣는다. `kind: 'melee'`는 근접 타격 결과이며 빗맞음은 `hit: false`·`damage: 0`이다. 사망 취소 상태 표적이 받는 근접도 `damage: 0`이다. `kind: 'cast'`는 시전이며 표적이 실제로 잃은 HP만 `damage`로 싣는다(피해 없는 시전은 0).
   - `expDrained`는 `melee`에만 있고, 표적이 흡수로 실제로 잃은 경험치다. 발동하지 않았으면 `null`, 발동했지만 가진 경험치가 없었으면 0이다. 1 이상이면 피해가 0이어도 새 경험치를 담은 `character:stats`가 이어진다.
-  - `counter`는 수신자가 이번 라운드에 반격을 굴렸을 때만 채워지고, 굴리지 않았으면 `null`이다. 타격 필드는 `received`의 `melee`와 같고(`strikeResultShape` 공유) `expDrained`는 없다.
+  - `counter`는 수신자가 이번 라운드에 반격을 굴렸을 때만 채워지고, 굴리지 않았으면 `null`이다. 타격 필드 넷은 `received`의 `melee`와 같고(`strikeResultShape` 공유) `expDrained`는 없다. `targetHealth`는 `counter`에만 있고, 자기 반격 직후 몬스터의 체력 막대다(빗나가면 `null`).
   - `monsterDied`는 이번 라운드에 몬스터가 죽었는지, `youDied`는 수신자가 이번 라운드에 사망 seam을 거쳤는지다.
   - `damage`에 하한을 두지 않는 것은 `combat:attacked`와 같다(값 범위 해석은 전투 규칙이 담당).
   - **`correlationId`를 싣지 않는다.** 조작 응답이 아닌 tick 통지(상태 이벤트)다.

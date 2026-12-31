@@ -30,7 +30,7 @@ describe('creatureMeleeTarget', () => {
 
 describe('buildMeleeResult', () => {
   it('skill:meleeResult를 짓고 와이어 계약을 통과한다', () => {
-    const event = buildMeleeResult('bash', creatureMeleeTarget(creature), hit)
+    const event = buildMeleeResult('bash', creatureMeleeTarget(creature), hit, null)
 
     expect(event).toEqual({
       type: 'skill:meleeResult',
@@ -39,28 +39,38 @@ describe('buildMeleeResult', () => {
       succeeded: true,
       damage: 12,
       died: false,
+      targetHealth: null,
     })
     expect(serverEventSchema.safeParse(event).success).toBe(true)
     expect(Object.keys(event).sort()).toEqual(
-      ['damage', 'died', 'skill', 'succeeded', 'target', 'type'].sort(),
+      ['damage', 'died', 'skill', 'succeeded', 'target', 'targetHealth', 'type'].sort(),
     )
   })
 
   it('사람 대상도 와이어 계약을 통과한다', () => {
-    const event = buildMeleeResult('kick', playerTarget, {
-      succeeded: false,
-      damage: 0,
-      died: false,
-    })
+    const event = buildMeleeResult(
+      'kick',
+      playerTarget,
+      { succeeded: false, damage: 0, died: false },
+      null,
+    )
+    expect(serverEventSchema.safeParse(event).success).toBe(true)
+  })
+
+  it('차기가 맞으면 넘겨받은 체력 막대를 싣는다', () => {
+    const bar = { cells: 8, tier: 'yellow' } as const
+    const event = buildMeleeResult('kick', playerTarget, hit, bar)
+    expect(event.targetHealth).toEqual(bar)
     expect(serverEventSchema.safeParse(event).success).toBe(true)
   })
 
   it('교란은 died를 항상 false로 싣는다(스키마 refine)', () => {
-    const event = buildMeleeResult('circle', creatureMeleeTarget(creature), {
-      succeeded: true,
-      damage: 0,
-      died: true,
-    })
+    const event = buildMeleeResult(
+      'circle',
+      creatureMeleeTarget(creature),
+      { succeeded: true, damage: 0, died: true },
+      null,
+    )
     expect(event.died).toBe(false)
     expect(serverEventSchema.safeParse(event).success).toBe(true)
   })

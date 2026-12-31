@@ -17,6 +17,7 @@ import type { PlayerCombatState } from '../../combat/playerState.js'
 import { toCombatant } from '../../combat/combatant.js'
 import { initiateAttack } from '../../combat/initiateAttack.js'
 import { isPlayerCharmRefused, removePlayerCharm } from '../../combat/charmList.js'
+import { computeHpBar } from '../../info/enemyStatus.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { killQuestEventsFor } from '../killQuestEvents.js'
 import { notifyContributors } from '../notifyContributors.js'
@@ -121,7 +122,7 @@ type AttackTarget = { readonly instanceId: string; readonly name: string }
 
 /**
  * 반환 `combat:attacked`와 관찰자 `combat:observed`가 공유하는 판정 필드(스펙 §3.3). 두 이벤트를 이 함수
- * 하나로 지어 필드 드리프트를 구조로 막는다. 공격자 본인 정보인 top-level `fumble`은 여기 없다 — 반환
+ * 하나로 지어 필드 드리프트를 구조로 막는다. 공격자 본인 정보인 top-level `fumble`과 `targetHealth`는 여기 없다 — 반환
  * 이벤트만 덧붙인다. 대상이 죽었어도 그 시점 값을 싣는다 — 조회용 키가 아니라 "방금 지목했던 그 개체"의
  * 식별자다.
  */
@@ -475,8 +476,14 @@ function finishAttack(
   const events: ServerEvent[] = [
     // 투명 해제 문구는 공격 결과보다 먼저다(오라클 출력 순서).
     ...lead,
-    // 판정 필드는 관찰자 통지와 같은 함수로 짓고, 공격자 본인 정보인 `fumble`만 덧붙인다.
-    { type: 'combat:attacked', ...judgementFields(creature, outcome), fumble: outcome.fumble },
+    // 판정 필드는 관찰자 통지와 같은 함수로 짓고, 공격자 본인 정보인 `fumble`과 체력 막대만 덧붙인다.
+    // 몬스터의 사망 처리는 `hpcur`를 바꾸지 않으므로 여기서 읽어도 마지막 타격 직후의 값이다.
+    {
+      type: 'combat:attacked',
+      ...judgementFields(creature, outcome),
+      fumble: outcome.fumble,
+      targetHealth: outcome.hit ? computeHpBar(creature.hpcur, creature.hpmax) : null,
+    },
     ...weaponDropEvents(outcome),
     // 되쓰기 후 문서에서 변환한다 — 공격 시작 스냅샷을 쓰면 사망 보상 경험치가 한 박자 늦는다.
     characterStatsEvent(character, now),

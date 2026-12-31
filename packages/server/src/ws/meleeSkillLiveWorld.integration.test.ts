@@ -109,6 +109,7 @@ describe('직업 전투 기술 라이브 월드 — 몬스터 대상', () => {
       succeeded: true,
       damage,
       died: false,
+      targetHealth: null,
     })
     expect(goblin.enemies).toContain(A)
     expect(goblin.hpcur).toBe(1000 - damage)

@@ -76,13 +76,20 @@ describe('다인 라운드 와이어 값 — 프로덕션 조립 경로', () => 
       fumble: false,
       expDrained: null,
     })
-    expect(tRound.counter).toEqual({ hit: false, damage: 0, critical: false, fumble: false })
+    expect(tRound.counter).toEqual({
+      hit: false,
+      damage: 0,
+      critical: false,
+      fumble: false,
+      targetHealth: null,
+    })
     expect(cRound.received).toBeNull()
     expect(cRound.counter).toEqual({
       hit: true,
       damage: cCounterDamage,
       critical: false,
       fumble: false,
+      targetHealth: { cells: 15, tier: 'cyan' },
     })
     expect(tRound).not.toEqual(cRound)
   })
@@ -104,7 +111,13 @@ describe('다인 라운드 와이어 값 — 프로덕션 조립 경로', () => 
         creatureInstanceId: m.instanceId,
         creatureName: '고블린',
         received: null,
-        counter: { hit: true, damage: cCounterDamage, critical: false, fumble: false },
+        counter: {
+          hit: true,
+          damage: cCounterDamage,
+          critical: false,
+          fumble: false,
+          targetHealth: { cells: 15, tier: 'cyan' },
+        },
         monsterDied: false,
         youDied: false,
       },
@@ -119,6 +132,25 @@ describe('다인 라운드 와이어 값 — 프로덕션 조립 경로', () => 
       expDrained: null,
     })
     expect(h.eventsFor(T).map((e) => e.type)).toEqual(['combat:round', 'character:stats'])
+  })
+
+  it('두 사람이 모두 맞히면 각자 자기 반격 직후의 체력 막대를 받는다', async () => {
+    const m = monster(`${ARENA}:c0`, '고블린', { hpmax: 32, hpcur: 32, enemies: [T, C] })
+    const h = await enterPair(m)
+    // 전제 — 체력은 32에서 C 뒤 28(14칸), T 뒤 24(12칸)가 된다.
+    expect(expectedCounterDamage(h.state(C))).toBe(4)
+    expect(expectedCounterDamage(h.state(T))).toBe(4)
+
+    // 굴림 예산 7: 근접 T 빗맞음 1 + C 반격 명중 3 + T 반격 명중 3.
+    combatRngScript.load([MISS, ...COUNTER_HIT, ...COUNTER_HIT])
+    h.runCreatureTick()
+    expect(combatRngScript.remaining()).toBe(0)
+    expect(h.creatureIn(h.arena, m.instanceId)?.hpcur).toBe(24)
+
+    const cRound = only(h.eventsFor(C), 'combat:round')
+    const tRound = only(h.eventsFor(T), 'combat:round')
+    expect(cRound.counter).toMatchObject({ hit: true, targetHealth: { cells: 14, tier: 'cyan' } })
+    expect(tRound.counter).toMatchObject({ hit: true, targetHealth: { cells: 12, tier: 'green' } })
   })
 
   it('자기 회복 시전을 받은 표적: received cast·damage 0, 반격 전용 플레이어는 received null', async () => {

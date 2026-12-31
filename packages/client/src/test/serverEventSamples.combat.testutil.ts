@@ -12,6 +12,7 @@ export const COMBAT_EVENT_SAMPLES = {
     fumble: false,
     died: false,
     attacks: [],
+    targetHealth: { cells: 8, tier: 'yellow' },
   },
   'combat:round': {
     type: 'combat:round',
@@ -67,6 +68,7 @@ export const COMBAT_EVENT_SAMPLES = {
     succeeded: true,
     damage: 7,
     died: false,
+    targetHealth: null,
   },
   'skill:meleeReceived': {
     type: 'skill:meleeReceived',
@@ -112,6 +114,7 @@ export const COMBAT_EVENT_SAMPLES = {
     died: false,
     attacks: [],
     fumble: false,
+    targetHealth: { cells: 8, tier: 'yellow' },
   },
   'combat:pvpReceived': {
     type: 'combat:pvpReceived',

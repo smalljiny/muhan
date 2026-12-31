@@ -35,6 +35,7 @@ const FIRST_TIMES: readonly ServerEvent[] = [
     fumble: false,
     died: false,
     attacks: [],
+    targetHealth: { cells: 8, tier: 'yellow' },
   },
   { type: 'chat:told', speakerName: '가람', text: '안녕하세요' },
   { type: 'mail:waiting' },

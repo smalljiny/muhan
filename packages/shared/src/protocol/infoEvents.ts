@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { roomViewSchema } from './roomView.js'
+import { HP_BAR_CELLS_MAX, hpBarTierSchema } from './healthBar.js'
 import { healthResultSchema, infoSheetResultSchema } from './infoSheetEvents.js'
 import { appraiseResultSchema } from './appraiseEvents.js'
 import { familyNameSchema } from './familyText.js'
@@ -23,12 +24,6 @@ import { AGE_BASE_YEARS } from '../progression/playTime.js'
  *
  * 상태 이벤트라 correlationId를 싣지 않는다 — 거부만 error가 상관 키를 반향한다.
  */
-
-/** 체력 막대 색 단계 — 원본 display_status의 ANSI 색(creature.c:906-916) 순서대로다. */
-export const hpBarTierSchema = z.enum(['cyan', 'green', 'yellow', 'magenta', 'red'])
-
-/** 체력 막대 칸 수 상한 — 원본 막대 폭 15칸. */
-const HP_BAR_CELLS_MAX = 15
 
 type CompareFields = {
   kind: 'armor' | 'weapon'
@@ -237,6 +232,5 @@ export const infoObservedEventSchema = z
     message: '거울(mirror)이면 target은 null이다',
   })
 
-export type HpBarTier = z.infer<typeof hpBarTierSchema>
 export type InfoResultEvent = z.infer<typeof infoResultEventSchema>
 export type InfoObservedEvent = z.infer<typeof infoObservedEventSchema>

@@ -24,7 +24,7 @@
 | `info/whoList.ts` | server | 누구·사용자검색 순수 판정 — `isListedInWho`·`isFoundByWhois`·`isMarkedInWho`·`whoLayout`·`findWhoTarget` |
 | `info/compare.ts` | server | `judgeCompare` — 방어구·무기 판정(obj_compare) |
 | `info/appraise.ts`·`ws/handlers/infoAppraise.ts` | server | 감정(info_obj) 판정 `judgeAppraise`와 `runAppraise` 위임 — 상세는 [`item-burn-appraise.md`](item-burn-appraise.md) |
-| `info/enemyStatus.ts` | server | `computeHpBar` — 체력 막대 칸 수·색 단계(display_status) |
+| `info/enemyStatus.ts` | server | `computeHpBar` — 체력 막대 칸 수·색 단계(display_status). 공격이 맞은 결과도 쓴다 |
 | `info/lookMessages.ts` | server | 봐 거부 원문 `LOOK_MESSAGES` 다섯 개(계획 P6) |
 | `info/lookItem.ts` | server | `judgeLookItem` — 묘사·광채·내용물·무기 종류·내구도 |
 | `info/lookCreature.ts` | server | 부상·`consider`·거울·광채 판정 순수 함수 |
@@ -229,9 +229,11 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 
 ### 체력 막대 (`computeHpBar`)
 
+`상태` 명령과 공격이 맞은 결과의 `targetHealth`([`combat.md`](combat.md) §대상의 체력 막대)가 함께 쓴다. 칸 수의 상한 `HP_BAR_CELLS_MAX`(15)와 색 단계 `hpBarTierSchema`는 `shared/protocol/healthBar.ts`에 있다.
+
 - `st = hpcur > 0 && hpmax > 0 ? hpcur / hpmax × 15 : 0`. JS 배정밀도로 계산하고 원본 `(float)` 캐스트를 흉내 내지 않는다(계획 P3 — 원본 빌드의 FPU 평가 방식을 정할 수 없다).
 - `cells = clamp(ceil(st), 0, 15)`. 원본 `for(tes=0; tes<st; tes++)`가 실수 `st`를 넘을 때까지 돌므로 올림과 같다.
-- `tier`는 자르기 **전** `st`로 고른다: `> 12` cyan, `> 10` green, `> 7` yellow, `> 4` magenta, 그 밖 red(creature.c:906-916). `st > 15`도 cyan이다.
+- `tier`는 자르기 **전** `st`로 고른다: `> 12` cyan, `> 10` green, `> 7` yellow, `> 4` magenta, 그 밖 red(creature.c:912-922). `st > 15`도 cyan이다.
 
 예: 81/100 → 13칸 cyan, 50/100 → 8칸 yellow, 1/3 → 5칸 magenta, 0/100·hpmax 0 → 0칸 red.
 

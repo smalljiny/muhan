@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { serverEventSchema } from 'shared'
 import { composeCharacterFlags } from '../../character/flags.js'
-import { receivedBy, type AttackHarness } from './attack.testutil.js'
+import { receivedBy, receivedByOthers, type AttackHarness } from './attack.testutil.js'
 import {
   ACTOR,
   CARETAKER,
@@ -138,6 +138,7 @@ describe('생존 — 통지와 되쓰기(스펙 §3.2 수신자별 순서)', () 
       succeeded: true,
       damage: 9,
       died: false,
+      targetHealth: null,
     })
     const victimEvents = receivedBy(r.h.sendToCharacter, VICTIM)
     expect(types(victimEvents)).toEqual(['skill:meleeReceived', 'character:stats'])
@@ -257,4 +258,44 @@ describe('교란 사람 대상 — 혼동 없음(OQ6)', () => {
       )
     },
   )
+})
+
+describe('대상의 체력 막대 — 차기만 싣는다', () => {
+  it.each([
+    ['기본 최대치', {}, 9],
+    ['잠력격발 중이면 최대치 +100', { upDmg: { until: NOW + 600, readyAt: NOW + 1200 } }, 8],
+  ])('차기 명중 — 공격자만 피해를 뺀 체력의 막대를 받는다: %s', (_label, over, cells) => {
+    // 기본 최대 체력 1400, 피해 24: 796은 1400에서 9칸, 1500에서 8칸이다.
+    const r = arrange('kick', {
+      character: barbarian(),
+      victim: victimDoc({ class: CARETAKER, hpMaxBonus: 600, hpCurrent: 820, ...over }),
+      rolls: [1, 20, 1, 1],
+    })
+
+    const events = r.exec() ?? []
+
+    expect(stateOf(r.h, VICTIM).hpCurrent).toBe(796)
+    expect(events[0]).toMatchObject({ succeeded: true, targetHealth: { cells, tier: 'yellow' } })
+    expect(receivedBy(r.h.sendToCharacter, VICTIM).length).toBeGreaterThan(0)
+    expect(receivedBy(r.h.sendToCharacter, OBSERVER).length).toBeGreaterThan(0)
+    expect(JSON.stringify(receivedByOthers(r.h.sendToCharacter, ACTOR))).not.toContain(
+      'targetHealth',
+    )
+  })
+
+  it('차기 실패는 null이다', () => {
+    const r = arrange('kick', { character: barbarian(), rolls: [100] })
+
+    expect(r.exec()?.[0]).toMatchObject({ succeeded: false, targetHealth: null })
+  })
+
+  it.each([
+    ['backstab', thief({ buffs: {} }), [20, 2, 20]],
+    ['circle', barbarian(), [1, 7]],
+    ['bash', barbarian(), [1, 20, 6, 1, 1, 40]],
+  ] as const)('%s는 성공해도 null이다', (skill, character, rolls) => {
+    const r = arrange(skill, { character, withWeapon: skill === 'backstab', rolls })
+
+    expect(r.exec()?.[0]).toMatchObject({ skill, succeeded: true, targetHealth: null })
+  })
 })

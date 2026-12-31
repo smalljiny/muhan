@@ -13,6 +13,7 @@ import {
   makeFragileCreature,
   makeToughCreature,
   receivedBy,
+  receivedByOthers,
   run,
   sentEventType,
   statsCalls,
@@ -68,6 +69,7 @@ describe('createCastHandler — 몬스터 대상 명중', () => {
       targetName: '고블린',
       damage: 500 - hpAfter,
       killed: false,
+      targetHealth: { cells: 15, tier: 'cyan' },
     })
     expect(statsOf(events).mpCurrent).toBe(50 - OSP.mp)
     // 적대 등록은 offensiveSpell 안에서 끝난다 — 살아남은 몬스터가 반격 대상으로 시전자를 안다.
@@ -178,6 +180,52 @@ describe('createCastHandler — 처치', () => {
     expect(events).toEqual([
       expect.objectContaining({ type: 'error', code: 'internal', correlationId: 'z' }),
     ])
+  })
+})
+
+// ── 대상의 체력 막대 ──────────────────────────────────────────────────────────
+
+describe('createCastHandler — 대상의 체력 막대', () => {
+  it('명중하면 시전자만 피해를 뺀 체력의 막대를 받는다', () => {
+    // 최소 피해 1로도 맞기 전 854의 9칸이 8칸이다.
+    const h = castSetup({
+      others: [observer()],
+      creatures: [makeToughCreature({ hpmax: 1600, hpcur: 854 })],
+    })
+
+    const events = run(h.handler, castCommand(SPELL_NAME, { target: '고블린' }))
+
+    expect(h.room.creatures[0]?.hpcur).toBeLessThan(854)
+    expect(magicCastOf(events)).toMatchObject({ targetHealth: { cells: 8, tier: 'yellow' } })
+    const others = receivedByOthers(h.sendToCharacter, actor.characterId)
+    expect(others.length).toBeGreaterThan(0)
+    expect(JSON.stringify(others)).not.toContain('targetHealth')
+  })
+
+  it('처치하면 빈 막대다', () => {
+    const h = castSetup({ creatures: [makeFragileCreature()] })
+
+    const events = run(h.handler, castCommand(SPELL_NAME, { target: '고블린' }))
+
+    expect(magicCastOf(events)).toMatchObject({
+      killed: true,
+      targetHealth: { cells: 0, tier: 'red' },
+    })
+  })
+
+  it('실패와 자신에게 건 주문에는 필드가 없다', () => {
+    const failed = castSetup({ rng: maxRollRng, creatures: [makeToughCreature()] })
+    const self = castSetup()
+
+    const failedCast = magicCastOf(
+      run(failed.handler, castCommand(SPELL_NAME, { target: '고블린' })),
+    )
+    const selfCast = magicCastOf(run(self.handler, castCommand(SPELL_NAME)))
+
+    expect(failedCast.outcome).toBe('failed')
+    expect(failedCast).not.toHaveProperty('targetHealth')
+    expect(selfCast.outcome).toBe('self')
+    expect(selfCast).not.toHaveProperty('targetHealth')
   })
 })
 

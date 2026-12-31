@@ -33,7 +33,7 @@ import { notifyPlayerDeath } from '../playerDeathNotice.js'
 import { refreshCombatState } from '../refreshCombatState.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { liveMissingError } from '../writeBackCaster.js'
-import { TARGET_STATE_MISSING_MESSAGE, writeBackVitals } from './attackCommon.js'
+import { TARGET_STATE_MISSING_MESSAGE, victimHealthBar, writeBackVitals } from './attackCommon.js'
 import type { AttackHandlerDeps } from './combatHandlerDeps.js'
 import {
   buildMeleeObserved,
@@ -235,7 +235,12 @@ export function executePlayerMeleeSkill(
   const victimRef: ActorRef = { characterId: victimId, name: victim.character.name }
   const target = playerMeleeTarget(victimRef)
   notifyVictimAndObservers(deps, attacker, attackerRef, target, outcome, logError)
-  const result = buildMeleeResult(skill, target, outcome)
+  // 막대를 그리는 기술은 차기뿐이다(command8.c:1301). 사망 처리가 체력을 되살리기 전에 만든다.
+  const targetHealth =
+    skill === 'kick' && strike.succeeded
+      ? victimHealthBar(victimState, victim.character, now)
+      : null
+  const result = buildMeleeResult(skill, target, outcome, targetHealth)
 
   if (!died) {
     isolateCall(
