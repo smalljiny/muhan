@@ -124,7 +124,7 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
         break
     }
   }
-  // 입력란 제출과, 글을 그대로 보내는 추천, 표, `설정`의 버튼만 명령 대기열을 거친다 — 줄임말이면 조각을 첫 조각 즉시·이후 100ms 간격으로 넘기고(D12),
+  // 입력란 제출과, 글을 그대로 보내는 추천, 표, `설정`, `도움말`의 버튼만 명령 대기열을 거친다 — 줄임말이면 조각을 첫 조각 즉시·이후 100ms 간격으로 넘기고(D12),
   // 연결 ready·진입 단계를 벗어나거나 composer가 열리면 남은 줄을 버린다. 그 밖의 버튼은 거치지 않는다.
   const submitCommandLine = useCommandQueue({
     aliases: snapshot.aliases,
@@ -133,23 +133,27 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
     onFull: () => client.rejectLocally(COMMAND_QUEUE_FULL_TEXT),
     run: runCommandLine,
   })
-  // 설정 표는 로그의 전체 탭에만 있으므로 그 탭의 바닥을 보이고, `설정`을 친 것처럼 보낸다.
+  // 설정 표와 도움말은 로그의 전체 탭에만 있으므로 그 탭의 바닥을 보이고, 친 것처럼 보낸다.
   const logRef = useRef<GameLogHandle>(null)
+  const submitShown = (text: string) => {
+    logRef.current?.showLatest()
+    submitCommandLine(text)
+  }
+  const cannotSubmit = snapshot.status !== 'ready' || composer.active
   const optionsButton = useOptionsButton({
-    disabled: snapshot.status !== 'ready' || composer.active,
-    onClick: () => {
-      logRef.current?.showLatest()
-      submitCommandLine(PLAIN_COMMAND_TEXT.options)
-    },
+    disabled: cannotSubmit,
+    onClick: () => submitShown(PLAIN_COMMAND_TEXT.options),
   })
   const logout = useLogout(onLogout)
   // 연결이 끊겨 있어도 나갈 수 있어야 하므로 늘 눌린다.
   const logoutButton = useOptionsButton({ disabled: false, onClick: () => void logout.logOut() })
   // 게임 화면이 따로 구독하면 머리글보다 먼저 바뀌어 초점을 옮길 버튼이 아직 없을 수 있으므로 여기서 정해 넘긴다.
   const narrow = useNarrowViewport()
-  const settingsFocus = useSettingsFocus({
+  const settingsFocusHandlers = useSettingsFocus({
     narrow,
     entered,
+    // 좁아질 때 방 패널은 닫혀 있어 `메뉴`를 가리킨다.
+    menuRef: regionMap.buttonRef,
     headerButtons: [optionsButton.ref, logoutButton.ref],
   })
   const actions = useGameActions(client)
@@ -188,13 +192,13 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
         onBack={creation.creating ? creation.close : null}
         optionsButton={
           entered && !narrow
-            ? { ...optionsButton.press, ref: optionsButton.ref, ...settingsFocus.handlers }
+            ? { ...optionsButton.press, ref: optionsButton.ref, ...settingsFocusHandlers }
             : null
         }
         // 진입하기 전에는 `설정` 패널이 없어 좁은 화면에서도 머리글에 둔다.
         logoutButton={
           onLogout !== undefined && (!entered || !narrow)
-            ? { ...logoutButton.press, ref: logoutButton.ref, ...settingsFocus.handlers }
+            ? { ...logoutButton.press, ref: logoutButton.ref, ...settingsFocusHandlers }
             : null
         }
         inert={regionMap.fullScreen}
@@ -230,8 +234,9 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
           settings={{
             optionsButton: optionsButton.press,
             logoutButton: onLogout === undefined ? null : logoutButton.press,
-            focus: settingsFocus,
+            focusHandlers: settingsFocusHandlers,
           }}
+          onHelp={cannotSubmit ? null : () => submitShown(PLAIN_COMMAND_TEXT.help)}
         />
       ) : (
         <EntryScreen

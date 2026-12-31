@@ -57,40 +57,41 @@ React는 커밋에서 옛 ref를 먼저 떼고, 레이아웃 단계에서 자식
 
 ## Story List
 
-### [ ] Story 1: 설정 패널
+### [x] Story 1: 설정 패널
 - **Type**: tdd
 - **Goal**: 좁은 화면에서 `추가 입력`과 `로그아웃`을 `설정` 패널로 옮기고, 지금 있는 줄의 `설정` 버튼으로 연다.
 - **Tasks**:
-  - [ ] T1.1 — 고치기 전의 로그 높이를 잰다
+  - [x] T1.1 — 고치기 전의 로그 높이를 잰다
     - 코드를 고치기 전에 390×664, 글자 `보통`, 가짜 서버로 `role="log"` 이름 `기록`의 상자 높이를 잰다. 들어간 화면은 `e2e/tightScreens.spec.ts`의 `ENTRY`와 같다(출구 `동`, `북`, `휴게실`, 스탯, 소지품 하나).
     - 임시 스펙 `e2e/logHeight.spec.ts`로 재고, 스펙과 잰 값을 `docs/_local/topics/mobile-menu/`(git-ignored)에 옮겨 둔다. 임시 스펙은 커밋하지 않는다. Story 2와 3의 뒤에 같은 스펙으로 다시 잰다.
-  - [ ] T1.2 — 설정 패널의 실패하는 단위 테스트를 쓴다
+  - [x] T1.2 — 설정 패널의 실패하는 단위 테스트를 쓴다
     - 새 파일 `src/App.settingsPanel.test.tsx`. 스펙 3.4의 차례, `캐릭터 설정`이 `설정`을 보내고 로그를 `전체` 탭의 바닥으로 옮기는 것, 미연결·한 줄 대화 중에 못 쓰는 것, 미연결에도 세 설정을 바꿀 수 있는 것, 미연결에도 되는 `로그아웃`, 실패 배너, `onLogout`이 없을 때, 한 번에 하나만 여는 것, `닫기`와 Esc, 글쓰기 칸이 열리면 닫히는 것.
     - 좁은 화면에 `추가 입력`이 없고, 넓은 화면에는 `설정` 패널이 없다. 넓은 화면에서 펼친 `추가 입력`은 좁아졌다 넓어지면 접힌 채이고 고른 값은 남는다.
-  - [ ] T1.3 — SettingsPanel을 만들고 usePanelSheet에 settings를 더한다
+  - [x] T1.3 — SettingsPanel을 만들고 usePanelSheet에 settings를 더한다
     - `src/components/SettingsPanel.tsx`와 `SettingsPanel.module.css`. `SidePanel`을 `role="group"`, 이름 `설정`으로 쓰고 `narrow`일 때만 그린다. DOM에서는 방 패널 뒤다. 안은 `캐릭터 설정`, `ChannelFilter`, `TextSizePicker`, `TellSoundCheckbox`, 선(`--color-divider`), `로그아웃`.
     - `usePanelSheet`의 `PanelId`, `ELEMENT_ID`(`settings-panel`), `PANEL_IDS`에 `settings`를 더한다. `캐릭터 설정`과 `로그아웃`은 `sheet('settings').onClose()`를 부른 뒤 제 일을 한다.
     - 버튼, 체크박스, 라디오의 누르는 높이는 44px 이상이다. `forms.module.css`의 좁은 화면 규칙이 체크박스와 라디오에 이미 있으므로 새로 만들지 않는다.
-  - [ ] T1.4 — 지금의 줄에서 설정은 패널을 열고 로그아웃은 뺀다
+  - [x] T1.4 — 지금의 줄에서 설정은 패널을 열고 로그아웃은 뺀다
     - `PanelButtons`의 `설정`에 `openerProps('settings')`를 걸고, `optionsButton`과 `logoutButton` prop을 지운다. `optionsButton.onClick` 등은 `SettingsPanel`로 간다.
     - `InputArea`는 `narrow`가 아닐 때만 `ExtraInputs`를 그린다.
     - `App`은 진입한 뒤 좁은 화면의 `SettingsPanel`에 두 버튼의 `disabled`, `onClick`, `onKeyDown`을 폭과 상관없이 넘긴다. 진입 전의 머리글 `로그아웃`은 지금처럼 `wide ?? narrow`다.
-  - [ ] T1.5 — narrow를 App에서 넘기고 폭이 바뀔 때의 초점을 옮긴다
+  - [x] T1.5 — narrow를 App에서 넘기고 폭이 바뀔 때의 초점을 옮긴다
     - `GameScreen`에 `narrow` prop을 더하고 안의 `useNarrowViewport()`를 지운다. `GameScreen.commands.test.tsx`와 `GameScreen.olderChat.test.tsx`에 `narrow={false}`를 준다.
     - 새 훅 `src/components/useSettingsFocus.ts`. `설정` 패널과 줄의 `설정` 버튼에 있던 초점은 넓어지면 머리글 `설정`, 못 쓰면 `로그아웃`, 없으면 `focusContainer`로 `나` 패널에 옮긴다. 머리글의 두 버튼과 `추가 입력` 안에 있던 초점은 좁아지면 줄의 `설정`으로 옮긴다(Story 2에서 `메뉴`로 바뀐다). 진입 전에는 아무것도 하지 않는다.
     - 초점의 자리는 `onFocus`/`onBlur`로 기억한다. 효과가 도는 때에는 요소가 이미 없다. `onBlur`에서 `document.activeElement`가 그대로면(창이 초점을 잃음) 잊지 않는다.
-  - [ ] T1.6 — 옛 자리를 찾던 단위 테스트와 e2e를 새 길로 고친다
+  - [x] T1.6 — 옛 자리를 찾던 단위 테스트와 e2e를 새 길로 고친다
     - 대상은 아래 "고칠 테스트" 표의 Story 1이다. e2e에서 패널을 여는 도우미 `openSettings(page)`를 `e2e/screenFit.ts`에 두고 함께 쓴다. `설정`은 `캐릭터 설정`의 일부이므로 `exact: true`로 찾는다.
-  - [ ] T1.7 — 넓은 화면의 설정, 로그아웃, 추가 입력이 그대로인지 확인한다
-  - [ ] T1.8 — 진입 전 화면의 로그아웃이 그대로인지 확인한다
+  - [x] T1.7 — 넓은 화면의 설정, 로그아웃, 추가 입력이 그대로인지 확인한다
+  - [x] T1.8 — 진입 전 화면의 로그아웃이 그대로인지 확인한다
 - **Completion Criteria**:
-  - [ ] `docs/_local/topics/mobile-menu/`에 고치기 전의 로그 높이와 잰 스펙이 있다.
-  - [ ] `pnpm --filter client exec vitest run src/App.settingsPanel.test.tsx`가 통과하고, 구현하기 전에 실패한 출력을 Story 보고서에 남겼다.
-  - [ ] 초점의 단위 테스트가 통과한다: `설정` 패널에서 넓어짐(머리글 `설정`에 / 미연결이면 `로그아웃`에 / 미연결이고 `onLogout`이 없으면 `나` 패널에), 머리글의 두 버튼과 `추가 입력`에서 좁아짐.
-  - [ ] 넓은 화면의 `설정`, `로그아웃`, `추가 입력`이 그대로다: `App.layout`, `App.channelFilter`, `App.tellSound`, `App.textSize` 테스트를 고치지 않고 통과하고, `App.optionsButton`과 `App.logout`의 넓은 화면 사례도 고치지 않고 통과한다.
-  - [ ] 진입 전 화면의 `로그아웃`이 그대로다: `App.logout`의 진입 전 사례를 고치지 않고 통과한다.
-  - [ ] `pnpm turbo run build type-check lint test --filter=client`, `pnpm knip`, `pnpm deps:check`가 통과한다.
-  - [ ] `pnpm --filter client exec playwright test e2e/tellSound.spec.ts e2e/textSize.spec.ts e2e/overflowFade.spec.ts e2e/logTables.spec.ts e2e/sessionGate.spec.ts e2e/errorOverlay.spec.ts e2e/composeBox.spec.ts e2e/tightScreens.spec.ts`가 통과한다.
+  - [x] `docs/_local/topics/mobile-menu/`에 고치기 전의 로그 높이와 잰 스펙이 있다.
+  - [x] `pnpm --filter client exec vitest run src/App.settingsPanel.test.tsx`가 통과하고, 구현하기 전에 실패한 출력을 Story 보고서에 남겼다.
+  - [x] 초점의 단위 테스트가 통과한다: `설정` 패널에서 넓어짐(머리글 `설정`에 / 미연결이면 `로그아웃`에 / 미연결이고 `onLogout`이 없으면 `나` 패널에), 머리글의 두 버튼과 `추가 입력`에서 좁아짐.
+  - [x] 넓은 화면의 `설정`, `로그아웃`, `추가 입력`이 그대로다: `App.layout`, `App.channelFilter`, `App.tellSound`, `App.textSize` 테스트를 고치지 않고 통과하고, `App.optionsButton`과 `App.logout`의 넓은 화면 사례도 고치지 않고 통과한다.
+  - [x] 진입 전 화면의 `로그아웃`이 그대로다: `App.logout`의 진입 전 사례를 고치지 않고 통과한다.
+  - [x] `pnpm turbo run build type-check lint test --filter=client`, `pnpm knip`, `pnpm deps:check`가 통과한다.
+  - [x] `pnpm --filter client exec playwright test e2e/tellSound.spec.ts e2e/textSize.spec.ts e2e/overflowFade.spec.ts e2e/logTables.spec.ts e2e/sessionGate.spec.ts e2e/errorOverlay.spec.ts e2e/composeBox.spec.ts e2e/tightScreens.spec.ts`가 통과한다.
+- **Done**: 7e24a901f75432b93d001bfcc5406c2d767e668b
 - **Commit**: `feat(client): 좁은 화면에 설정 패널을 둔다`
   ```
   추가 입력의 채널 표시, 글자 크기, 이야기 소리와 로그아웃을 옮긴다.

@@ -24,6 +24,7 @@ function Screen({ client }: { client: WsClient }) {
       regionMap={CLOSED_MAP}
       errors={NO_ERRORS}
       narrow={false}
+      onHelp={null}
     />
   )
 }

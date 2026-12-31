@@ -16,7 +16,7 @@ import { noticeTexts } from './test/noticeRows.testutil'
 import { disconnect, gameLog, input } from './test/optionsTable.testutil'
 import {
   map,
-  mapButton,
+  mapOpener,
   mapOverlays,
   openMap,
   overlayDismissals,
@@ -72,15 +72,14 @@ function renderInGame() {
 
 async function renderWithMap() {
   const world = renderInGame()
-  await world.user.click(mapButton())
+  await world.user.click(mapOpener())
   emit(world.socket, mapEvent())
   expect(openMap()).toBeInTheDocument()
   return world
 }
 
 /** 화면의 모든 `닫기`가 든 배너와 안내의 role과 글. 지도를 열지 않은 화면에서만 쓴다. */
-const banners = () =>
-  screen.queryAllByRole('button', { name: '닫기' }).map(overlayOf)
+const banners = () => screen.queryAllByRole('button', { name: '닫기' }).map(overlayOf)
 
 describe('App 거절의 자리', () => {
   it.each([
@@ -263,7 +262,7 @@ describe('App 거절의 수명', () => {
     const { user, socket } = renderInGame()
     emit(socket, REJECTED)
 
-    await user.click(mapButton())
+    await user.click(mapOpener())
     emit(socket, mapEvent())
 
     expect(mapOverlays()).toEqual([])

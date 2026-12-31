@@ -11,7 +11,7 @@ import { TextSizePicker } from './TextSizePicker'
 import type { ChannelFilterState } from './useChannelFilter'
 import type { PressProps } from './useOptionsButton'
 import type { PanelSheet } from './usePanelSheet'
-import type { FocusHandlers } from './useSettingsFocus'
+import type { FocusHandlers } from './useFocusKeeper'
 import type { TellSoundState } from './useTellSound'
 import type { TextSizeState } from './useTextSize'
 
@@ -35,7 +35,7 @@ export function SettingsPanel({
   tellSound,
   focusHandlers,
 }: SettingsPanelProps) {
-  /** 패널을 닫은 뒤 제 일을 한다. 여는 버튼을 이어 누른 두 번째 클릭이 여기에 떨어지면 닫지도 않는다. */
+  /** 패널을 닫은 뒤 제 일을 한다. 메뉴의 `설정`을 이어 누른 두 번째 클릭이 여기에 떨어지면 닫지도 않는다. */
   const closingFirst = (onClick: PressProps['onClick']) => (event: MouseEvent) => {
     if (isRepeatedClick(event)) return
     sheet.onClose()

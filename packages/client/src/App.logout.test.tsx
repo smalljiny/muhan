@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import { driveToEntered, driveToSelecting, emit, makeFakeSocket } from './test/appHarness.testutil'
 import { openCreate } from './test/characterCreate.testutil'
+import { menuButton } from './test/gameMenu.testutil'
 import { disconnect } from './test/optionsTable.testutil'
 import { openSettings } from './test/settingsPanel.testutil'
 import { stubViewport, type FakeViewport } from './test/viewport.testutil'
@@ -100,15 +101,17 @@ describe('App 로그아웃 버튼의 자리', () => {
     expect(logoutButtons()).toEqual([button])
   })
 
-  it('폭이 바뀌면 새 자리로 옮기고 초점은 여는 버튼과 머리글의 설정으로 간다', () => {
+  it('폭이 바뀌면 새 자리로 옮기고 초점은 메뉴로, 패널에서 넓어지면 머리글의 설정으로 간다', () => {
     renderApp()
     act(() => logoutButton().focus())
     const options = () => screen.getByRole('button', { name: '설정' })
 
     viewport.resize(PHONE)
     expect(inHeader()).toBeNull()
-    expect(options()).toHaveFocus()
+    expect(menuButton()).toHaveFocus()
 
+    const button = sheetLogoutButton()
+    act(() => button.focus())
     viewport.resize(DESKTOP)
     expect(inHeader()).toBeInTheDocument()
     expect(options()).toHaveFocus()
@@ -125,7 +128,7 @@ describe('App 로그아웃 버튼의 자리', () => {
     expect(logoutButtons()).toEqual([])
   })
 
-  it('좁은 화면에서 글을 쓰는 동안에는 여는 버튼과 패널이 함께 막힌다', () => {
+  it('좁은 화면에서 글을 쓰는 동안에는 메뉴와 패널이 함께 막힌다', () => {
     viewport.resize(PHONE)
     const { socket } = renderApp()
 
@@ -134,9 +137,7 @@ describe('App 로그아웃 버튼의 자리', () => {
     expect(screen.getByText('로그아웃').closest('[inert]')).toBe(
       document.getElementById('settings-panel'),
     )
-    expect(screen.getByText('설정').closest('[inert]')).toBe(
-      screen.getByText('나 · 소지품').parentElement,
-    )
+    expect(menuButton().closest('[inert]')).toBe(screen.getByRole('group', { name: '이동' }))
   })
 })
 

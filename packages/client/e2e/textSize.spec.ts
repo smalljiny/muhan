@@ -7,7 +7,7 @@ import { makeSpell, spellsEvent } from '../src/test/spellFixtures.testutil'
 import { makeStats, statsEvent } from '../src/test/statsFixtures.testutil'
 import { brokenText } from './brokenText'
 import { serveGame } from './fakeGameServer'
-import { openSettings } from './screenFit'
+import { openSettings, pickMenu } from './screenFit'
 
 // 글자 크기 e2e — 가장 큰 글자에서 글자가 잘리거나 넘치거나 겹치는지는 jsdom이 모른다. 게임 소켓을 가짜 서버로 바꿔
 // compose 스택과 dev 로그인이 없어도 된다.
@@ -168,13 +168,13 @@ for (const [name, viewport] of VIEWPORTS) {
       await enter(page, viewport)
       for (const [opener, content] of [
         ['방', '방'],
-        ['나 · 소지품', '스탯'],
+        ['소지품', '스탯'],
       ] as const) {
-        if (viewport.width <= 1080) await button(page, opener).click()
+        if (viewport.width <= 1080) await pickMenu(page, opener)
         const panel = page.locator(`div:has(> section[aria-label="${content}"])`)
         await expect(panel).toBeVisible()
         expect(await brokenText(panel)).toEqual([])
-        // 좁은 화면에서는 연 패널이 여는 버튼을 가린다.
+        // 좁은 화면에서는 연 패널이 `메뉴`를 가린다.
         if (viewport.width <= 1080 && content === '방') await button(panel, '닫기').click()
       }
     })

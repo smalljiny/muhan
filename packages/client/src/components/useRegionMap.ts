@@ -65,7 +65,7 @@ interface RegionMapOptions {
   readonly refreshMap: (regionId: number) => boolean
 }
 
-/** 어디서 열었는지. 닫으면 `지도` 버튼은 그때 보이는 것으로, 명령은 입력줄로 초점이 돌아간다. */
+/** 어디서 열었는지. 닫으면 버튼은 그때 보이는 `지도`나 `메뉴`로, 명령은 입력줄로 초점이 돌아간다. */
 type MapOpener = 'button' | 'command'
 
 export interface ShownRegionMap {
@@ -84,7 +84,7 @@ export interface RegionMapView {
   /** 열렸고 좁은 화면이라 화면 전체를 덮는지. 이때 뒤의 화면을 모두 막는다. */
   readonly fullScreen: boolean
   readonly frameRef: RefObject<HTMLElement | null>
-  /** 지금 보이는 `지도` 버튼에 건다. */
+  /** 지금 보이는 `지도` 버튼이나, 그것을 담은 `메뉴`에 건다. */
   readonly buttonRef: RefObject<HTMLButtonElement | null>
   /** 지도를 청한다. */
   readonly open: (send: SendRequest, opener: MapOpener) => void

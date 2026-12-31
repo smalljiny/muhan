@@ -4,7 +4,7 @@ import type { ServerEvent } from 'shared/protocol'
 import type { TextSize } from '../src/components/textSizeStorage'
 import { makeRoom, roomEvent } from '../src/test/roomFixtures.testutil'
 import { serveGame } from './fakeGameServer'
-import { DESKTOP, rectOf, saveTextSize } from './screenFit'
+import { DESKTOP, pickMenu, rectOf, saveTextSize } from './screenFit'
 
 // 인접 지도의 배치 e2e — 칸의 높이와 자리, 넘침, 이동 뒤의 초점은 jsdom이 모른다. 게임 소켓을 가짜 서버로 바꾼다.
 
@@ -42,7 +42,7 @@ async function openGame(
   const game = await serveGame(page, entry, ({ type }) => type === 'world:move')
   await page.setViewportSize(viewport)
   await page.goto('/')
-  if (viewport.width <= 1080) await page.getByRole('button', { name: '방', exact: true }).click()
+  if (viewport.width <= 1080) await pickMenu(page, '방')
   await expect(exitList(page)).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
   return game

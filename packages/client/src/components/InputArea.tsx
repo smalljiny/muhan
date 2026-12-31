@@ -1,5 +1,5 @@
 // 로그 아래의 입력 영역 — 추천 버튼, 명령 입력란, 접어 둔 추가 입력. 추천 줄의 `주문`을 누르면 그 위에 서랍이 열린다.
-// 좁은 화면에서는 맨 위에 출구 줄, 맨 아래에 패널을 여는 버튼이 오고, 추가 입력의 것은 `설정` 패널에 있다.
+// 좁은 화면에서는 맨 위에 `메뉴`가 든 출구 줄이 오고, 추가 입력의 것은 메뉴에서 여는 `설정` 패널에 있다.
 // 로그의 품목 표에서 상품을 고르면 그 부름말을 채우고 `사`만 추천한다. 채운 줄에서 벗어나면 고른 것을 푼다.
 // 모르는 명령을 보낸 뒤에는 글을 치거나 추천 줄로 다른 명령을 보낼 때까지 고쳐 쓴 글과 `도움말`을 추천한다.
 // 설정 표의 도망수치를 누르면 이름 버튼처럼 그 이름을 채운다.
@@ -34,7 +34,7 @@ import { SuggestionBar, type SpellToggle } from './SuggestionBar'
 import { TellSoundCheckbox } from './TellSoundCheckbox'
 import { TextSizePicker } from './TextSizePicker'
 import type { ChannelFilterState } from './useChannelFilter'
-import type { FocusHandlers } from './useSettingsFocus'
+import type { FocusHandlers } from './useFocusKeeper'
 import type { TellSoundState } from './useTellSound'
 import type { TextSizeState } from './useTextSize'
 
@@ -97,7 +97,6 @@ export interface InputAreaProps {
   /** 한 단 배치인지. */
   narrow: boolean
   exitRow: ReactNode
-  panelButtons: ReactNode
   /** 좁아지면 사라지는 추가 입력에 건다. */
   settingsFocusHandlers?: FocusHandlers | undefined
 }
@@ -321,7 +320,6 @@ export function InputArea({
   onFocus,
   narrow,
   exitRow,
-  panelButtons,
   settingsFocusHandlers,
 }: InputAreaProps) {
   const { line, filled, focusRequest, focusInput, changeLine, fill } = useInputLine(
@@ -407,7 +405,6 @@ export function InputArea({
             focusHandlers={settingsFocusHandlers}
           />
         )}
-        {panelButtons}
       </div>
     </div>
   )

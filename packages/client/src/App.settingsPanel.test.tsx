@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import { driveToEntered, emit, makeFakeSocket } from './test/appHarness.testutil'
 import { openExtraInputs } from './test/extraInputs.testutil'
+import { isMenuOpen, menuButton, pickMenu } from './test/gameMenu.testutil'
 import { commandTexts, disconnect, input } from './test/optionsTable.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import { openSettings } from './test/settingsPanel.testutil'
@@ -62,12 +63,10 @@ describe('App 설정 패널의 자리', () => {
   it('닫힌 채로 시작하고, 열면 초점을 받는다', () => {
     renderEntered()
     expect(isShown()).toBe(false)
-    expect(button('설정')).toHaveAttribute('aria-expanded', 'false')
-    expect(button('설정')).toHaveAttribute('aria-controls', 'settings-panel')
 
     openSettings()
 
-    expect(button('설정')).toHaveAttribute('aria-expanded', 'true')
+    expect(isMenuOpen()).toBe(false)
     expect(sheet().id).toBe('settings-panel')
     expect(sheet()).toHaveFocus()
   })
@@ -121,7 +120,7 @@ describe('App 설정 패널의 캐릭터 설정', () => {
     await user.click(inSheet('캐릭터 설정'))
 
     expect(isShown()).toBe(false)
-    expect(button('설정')).toHaveFocus()
+    expect(menuButton()).toHaveFocus()
     expect(frames()).toEqual([{ type: 'character:setOption' }])
     expect(commandTexts()).toEqual(['설정'])
     expect(button('전체')).toHaveAttribute('aria-pressed', 'true')
@@ -212,7 +211,7 @@ describe('App 설정 패널의 로그아웃', () => {
     expect(onLogout).toHaveBeenCalledTimes(1)
     expect(isShown()).toBe(false)
     expect(await screen.findByText(FAILED)).toBeInTheDocument()
-    expect(button('설정')).toHaveFocus()
+    expect(menuButton()).toHaveFocus()
   })
 
   it('로그아웃을 받지 않으면 그리지 않는다', () => {
@@ -228,24 +227,24 @@ describe('App 설정 패널의 여닫기', () => {
   it.each([
     ['닫기', () => fireEvent.click(inSheet('닫기'))],
     ['Esc', () => fireEvent.keyDown(sheet(), { key: 'Escape' })],
-  ])('%s로 닫으면 초점이 여는 버튼으로 돌아간다', (_name, close) => {
+  ])('%s로 닫으면 초점이 메뉴로 돌아간다', (_name, close) => {
     renderEntered()
     openSettings()
 
     close()
 
     expect(isShown()).toBe(false)
-    expect(button('설정')).toHaveFocus()
+    expect(menuButton()).toHaveFocus()
   })
 
   it('한 번에 하나만 열린다', () => {
     renderEntered()
-    fireEvent.click(button('방'))
+    pickMenu('소지품')
     openSettings()
     expect(isShown()).toBe(true)
-    expect(document.getElementById('room-panel')).not.toBeVisible()
+    expect(document.getElementById('self-panel')).not.toBeVisible()
 
-    fireEvent.click(button('방'))
+    pickMenu('방')
     expect(isShown()).toBe(false)
     expect(document.getElementById('room-panel')).toBeVisible()
   })
@@ -283,7 +282,6 @@ describe('App 넓어질 때 설정 패널의 초점', () => {
         act(() => larger().focus())
       },
     ],
-    ['여는 버튼', () => act(() => button('설정').focus())],
   ]
 
   it.each(places)('%s에 있었으면 머리글의 설정으로 간다', (_name, place) => {
@@ -328,17 +326,17 @@ describe('App 좁아질 때 설정과 추가 입력의 초점', () => {
         return tellSound()
       },
     ],
-  ])('%s에 있었으면 여는 버튼으로, 다시 넓어지면 머리글의 설정으로 간다', (_name, place) => {
+  ])('%s에 있었으면 메뉴로, 다시 넓어지면 방 패널의 `지도`로 간다', (_name, place) => {
     renderEntered({ width: DESKTOP })
     const element = place()
     act(() => element.focus())
     expect(element).toHaveFocus()
 
     viewport.resize(PHONE)
-    expect(button('설정')).toHaveFocus()
+    expect(menuButton()).toHaveFocus()
 
     viewport.resize(DESKTOP)
-    expect(header().getByRole('button', { name: '설정' })).toHaveFocus()
+    expect(button('지도')).toHaveFocus()
   })
 
   it('다른 곳으로 옮긴 뒤면 가져오지 않는다', () => {
@@ -371,6 +369,6 @@ describe('App 좁아질 때 설정과 추가 입력의 초점', () => {
 
     viewport.resize(PHONE)
 
-    expect(button('설정')).toHaveFocus()
+    expect(menuButton()).toHaveFocus()
   })
 })

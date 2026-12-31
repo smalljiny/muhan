@@ -1,0 +1,67 @@
+/* 넘친 출구를 옆으로 밀어도 줄의 끝에 남는다. */
+.root {
+  flex: none;
+  margin-left: auto;
+}
+
+/* 입력 영역은 스크롤하는 칸이라 그 안에 놓으면 잘린다. 화면을 기준으로 놓고 자리는 GameMenu가 잰다. 조상에 transform, filter,
+   mask, contain이 있으면 기준이 화면이 아니게 된다. z-index는 오류 배너, 옆 패널과 같아 DOM에서 뒤인 것이 위다. */
+.group {
+  position: fixed;
+  z-index: 1;
+  display: grid;
+  grid-auto-columns: minmax(96px, 1fr);
+  grid-template-areas:
+    'settings'
+    'help'
+    'room'
+    'self'
+    'map';
+  gap: var(--space-button-gap);
+  padding: 6px;
+  overflow-y: auto;
+  border: 1px solid var(--color-divider);
+  background: var(--color-surface);
+  overscroll-behavior: contain;
+}
+
+.group button {
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+/* 못 쓰는 버튼을 누른 것은 묶음이 받는다. 버튼이 받으면 초점이 빠져 메뉴가 닫힌다. */
+.group button:disabled {
+  color: var(--color-button-disabled-text);
+  pointer-events: none;
+}
+
+.map {
+  grid-area: map;
+}
+
+.self {
+  grid-area: self;
+}
+
+.room {
+  grid-area: room;
+}
+
+.help {
+  grid-area: help;
+}
+
+.settings {
+  grid-area: settings;
+}
+
+/* 화면 키보드가 올라오거나 눕힌 휴대폰에서는 한 열이 `메뉴` 위에 들지 않는다. */
+@media (max-height: 600px) {
+  .group {
+    grid-template-areas:
+      '. room'
+      'settings self'
+      'help map';
+  }
+}

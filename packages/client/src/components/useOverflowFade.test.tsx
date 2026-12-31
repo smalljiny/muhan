@@ -3,7 +3,6 @@ import { Profiler } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Suggestion } from '../commandLine/suggestions'
-import { IDLE_MAP_BUTTON } from '../test/mapFixtures.testutil'
 import { makeEmptyRoom, makeRoom } from '../test/roomFixtures.testutil'
 import { ExitRow, type ExitRowProps } from './ExitRow'
 import { SuggestionBar, type SpellToggle, type SuggestionBarProps } from './SuggestionBar'
@@ -113,7 +112,7 @@ const EXITS: ExitRowProps = {
   room: makeRoom(),
   onMove: vi.fn(),
   disabled: false,
-  mapButton: IDLE_MAP_BUTTON,
+  menu: null,
   covered: false,
   inert: false,
 }

@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from './App'
 import { driveToEntered, emit, makeFakeSocket } from './test/appHarness.testutil'
+import { menuButton, menuItem } from './test/gameMenu.testutil'
+import { inventorySnapshotEvent, makeItemView } from './test/inventoryFixtures.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import { stubViewport, type FakeViewport } from './test/viewport.testutil'
 
@@ -62,28 +64,64 @@ describe('App 출구 줄의 초점', () => {
 })
 
 describe('App 화면 폭이 바뀔 때의 초점', () => {
-  it('패널 안에 초점을 둔 채 좁아지면 그 패널을 여는 버튼으로 옮긴다', () => {
+  it.each<[string, () => HTMLElement]>([
+    [
+      '방 패널의 출구',
+      () =>
+        within(screen.getByRole('region', { name: '방' })).getByRole('button', { name: /^북,/ }),
+    ],
+    [
+      '나 패널의 버튼',
+      () =>
+        within(screen.getByRole('complementary', { name: '나' })).getByRole('button', {
+          name: '마셔',
+        }),
+    ],
+  ])('%s에 초점을 둔 채 좁아지면 메뉴로 옮긴다', (_name, place) => {
     viewport.resize(DESKTOP)
-    renderRoom()
-    const room = screen.getByRole('region', { name: '방' })
-    act(() => within(room).getByRole('button', { name: /^북,/ }).focus())
+    const socket = renderRoom()
+    emit(
+      socket,
+      inventorySnapshotEvent('entry', [makeItemView({ name: '물약', useVerb: 'drink' })]),
+    )
+    act(() => place().focus())
 
     viewport.resize(PHONE)
 
-    expect(screen.getByRole('button', { name: '방' })).toHaveFocus()
+    expect(menuButton()).toHaveFocus()
   })
 
-  it.each([
-    ['방', 'room-panel'],
-    ['나 · 소지품', 'self-panel'],
-  ])('%s 버튼에 초점을 둔 채 넓어지면 그 패널로 옮긴다', (name, id) => {
+  const focusPlaces: readonly [string, () => HTMLElement][] = [
+    ['메뉴', menuButton],
+    ['묶음의 지도', () => menuItem('지도')],
+    ['묶음의 소지품', () => menuItem('소지품')],
+    ['묶음의 설정', () => menuItem('설정')],
+  ]
+
+  it.each(focusPlaces)('%s에 초점을 둔 채 넓어지면 방 패널의 `지도`로 옮긴다', (_name, place) => {
     renderRoom()
-    act(() => screen.getByRole('button', { name }).focus())
+    const element = place()
+    act(() => element.focus())
 
     viewport.resize(DESKTOP)
 
-    expect(document.activeElement?.id).toBe(id)
+    expect(document.getElementById('room-panel')).toContainElement(mapButton())
+    expect(mapButton()).toHaveFocus()
   })
+
+  it.each([focusPlaces[0]!, focusPlaces[2]!])(
+    '미연결이고 %s에 초점을 둔 채 넓어지면 방 패널로 옮긴다',
+    (_name, place) => {
+      const socket = renderRoom()
+      act(() => socket.onclose?.(new CloseEvent('close')))
+      const element = place()
+      act(() => element.focus())
+
+      viewport.resize(DESKTOP)
+
+      expect(document.activeElement?.id).toBe('room-panel')
+    },
+  )
 
   it('출구 줄에 초점을 둔 채 넓어지면 방 패널로 옮긴다', () => {
     renderRoom()
@@ -96,38 +134,51 @@ describe('App 화면 폭이 바뀔 때의 초점', () => {
 
   const mapButton = () => screen.getByRole('button', { name: '지도' })
 
-  it('출구 줄의 `지도`에 초점을 둔 채 넓어지면 방 패널의 `지도`로, 다시 좁아지면 출구 줄로 옮긴다', () => {
+  it('메뉴에 초점을 둔 채 넓어지면 방 패널의 `지도`로, 다시 좁아지면 메뉴로 옮긴다', () => {
     renderRoom()
-    act(() => mapButton().focus())
+    act(() => menuButton().focus())
 
     viewport.resize(DESKTOP)
     expect(document.getElementById('room-panel')).toContainElement(mapButton())
     expect(mapButton()).toHaveFocus()
 
     viewport.resize(PHONE)
-    expect(exitGroup()).toContainElement(mapButton())
-    expect(mapButton()).toHaveFocus()
+    expect(exitGroup()).toContainElement(menuButton())
+    expect(menuButton()).toHaveFocus()
   })
 
-  it('방 패널의 `지도`에 초점을 둔 채 넓어지면 그대로고, 거기서 좁아지면 출구 줄로 옮긴다', async () => {
+  it('방 패널의 `지도`에 초점을 둔 채 넓어지면 그대로고, 거기서 좁아지면 메뉴로 옮긴다', async () => {
     const user = userEvent.setup()
     renderRoom()
-    await user.click(screen.getByRole('button', { name: '방' }))
+    await user.click(menuItem('방'))
     act(() => mapButton().focus())
 
     viewport.resize(DESKTOP)
     expect(mapButton()).toHaveFocus()
 
     viewport.resize(PHONE)
-    expect(exitGroup()).toContainElement(mapButton())
-    expect(mapButton()).toHaveFocus()
+    expect(exitGroup()).toContainElement(menuButton())
+    expect(menuButton()).toHaveFocus()
   })
 
-  it('초점이 있던 `지도`를 못 쓰게 되면 이동 자리에 두고, 넓어지면 방 패널로 옮긴다', () => {
+  it('초점이 있던 묶음의 `지도`를 못 쓰게 되면 메뉴에 두고, 넓어지면 방 패널로 옮긴다', () => {
+    const socket = renderRoom()
+    const map = menuItem('지도')
+    act(() => map.focus())
+    act(() => socket.onclose?.(new CloseEvent('close')))
+    expect(menuButton()).toHaveFocus()
+
+    viewport.resize(DESKTOP)
+    expect(document.activeElement?.id).toBe('room-panel')
+  })
+
+  it('넓은 화면에서 옮겨 온 메뉴의 초점도, 연결이 끊긴 뒤 넓어지면 방 패널로 옮긴다', () => {
+    viewport.resize(DESKTOP)
     const socket = renderRoom()
     act(() => mapButton().focus())
+    viewport.resize(PHONE)
     act(() => socket.onclose?.(new CloseEvent('close')))
-    expect(exitGroup()).toHaveFocus()
+    expect(menuButton()).toHaveFocus()
 
     viewport.resize(DESKTOP)
     expect(document.activeElement?.id).toBe('room-panel')

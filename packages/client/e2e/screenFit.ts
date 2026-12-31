@@ -29,9 +29,26 @@ export async function rectOf(locator: Locator) {
   return rect
 }
 
-/** 진입한 뒤 좁은 화면에서 `설정` 패널을 연다. 이름이 `캐릭터 설정`의 일부라 그대로 맞춰 찾는다. */
+/** 좁은 화면의 `메뉴` 버튼. 열린 동안에는 이름이 `닫기`이고, 감춰진 동안에도 찾는다. */
+export const menuButton = (page: Page) => page.locator('[aria-controls="game-menu"]')
+
+/** 닫힌 메뉴를 열어 묶음을 돌려준다. 추천 줄에도 `소지품`과 `도움말`이 있어 버튼은 묶음 안에서 찾는다. */
+export async function openMenu(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: '메뉴', exact: true }).click()
+  const group = page.getByRole('group', { name: '메뉴', exact: true })
+  await expect(group).toBeVisible()
+  return group
+}
+
+/** 좁은 화면의 메뉴에서 버튼 하나를 고른다. */
+export async function pickMenu(page: Page, name: string): Promise<void> {
+  const group = await openMenu(page)
+  await group.getByRole('button', { name, exact: true }).click()
+}
+
+/** 진입한 뒤 좁은 화면에서 메뉴를 거쳐 `설정` 패널을 연다. */
 export async function openSettings(page: Page): Promise<Locator> {
-  await page.getByRole('button', { name: '설정', exact: true }).click()
+  await pickMenu(page, '설정')
   const panel = page.locator('#settings-panel')
   await expect(panel).toBeFocused()
   return panel

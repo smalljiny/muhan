@@ -24,6 +24,7 @@ import {
   openMap,
   PHONE,
   picture,
+  pressMap,
   roomInfo,
   roomList,
   roomTile,
@@ -420,7 +421,7 @@ for (const [label, viewport, size] of [
 
     // 목록인 채로 닫았다가 다시 연다.
     await page.keyboard.press('Escape')
-    await page.getByRole('button', { name: '지도', exact: true }).click()
+    await pressMap(page, viewport)
     await answerMap(game, mapEvent({ rooms }, 120), 2)
     await expectCentered('방 20')
   })

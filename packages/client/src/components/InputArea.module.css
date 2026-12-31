@@ -67,7 +67,7 @@
 }
 
 @media (max-width: 1080px) {
-  /* 추가 입력과 패널 버튼은 한 줄에 놓고, 추가 입력을 펼치면 줄을 나눈다. */
+  /* 낮은 화면에서 출구와 추천을 한 줄에 놓을 수 있게 한다. */
   .content {
     flex-flow: row wrap;
   }
@@ -76,14 +76,6 @@
   :where(.content > *) {
     flex: 1 0 100%;
     min-width: 0;
-  }
-
-  .details:not([open]) {
-    flex: none;
-  }
-
-  .summary {
-    line-height: var(--size-button-height-mobile);
   }
 }
 
@@ -128,20 +120,6 @@
     z-index: 1;
     min-height: var(--size-button-height-mobile);
     background: var(--color-surface);
-  }
-
-  .writing .details {
-    grid-column: 1;
-  }
-
-  .writing .details + * {
-    grid-column: 2;
-  }
-}
-
-@media (max-width: 1080px) and (max-height: 700px) {
-  .writing .details {
-    display: none;
   }
 }
 

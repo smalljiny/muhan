@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { SETTLE_MS } from './components/useRegionMap'
 import { emit } from './test/appHarness.testutil'
+import { menuItem } from './test/gameMenu.testutil'
 import { FOUNTAIN, RATE_LIMITED, streetMapEvent } from './test/mapFixtures.testutil'
 import { noticeTexts } from './test/noticeRows.testutil'
 import { commandTexts, disconnect, gameLog, input } from './test/optionsTable.testutil'
@@ -166,7 +167,7 @@ describe('App 지역 지도 열고 닫기', () => {
     vi.unstubAllGlobals()
     stubViewport(390)
     const { user, byButton, answer } = renderGame()
-    await user.click(screen.getByRole('button', { name: '방' }))
+    await user.click(menuItem('방'))
     await byButton()
     answer()
 
@@ -209,7 +210,7 @@ describe('App 지역 지도를 닫은 Esc를 누르고 있을 때', () => {
     vi.unstubAllGlobals()
     stubViewport(390)
     const { user, byButton, answer } = renderGame()
-    await user.click(screen.getByRole('button', { name: '방' }))
+    await user.click(menuItem('방'))
     await byButton()
     answer()
     fireEvent.keyDown(openMap(), { key: 'Escape' })

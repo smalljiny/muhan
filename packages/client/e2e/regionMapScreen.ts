@@ -5,7 +5,7 @@ import type { TextSize } from '../src/components/textSizeStorage'
 import { makeMapRoom, mapEvent, SQUARE } from '../src/test/mapFixtures.testutil'
 import { makeRoom, roomEvent } from '../src/test/roomFixtures.testutil'
 import { serveGame } from './fakeGameServer'
-import { DESKTOP, rectOf, saveTextSize } from './screenFit'
+import { DESKTOP, pickMenu, rectOf, saveTextSize } from './screenFit'
 
 // 지역 지도를 여는 e2e 준비와 자리를 재는 도우미. 게임 소켓을 가짜 서버로 바꾼다.
 
@@ -74,6 +74,12 @@ export async function answerMap(
   send(map)
 }
 
+/** `지도`를 누른다. 좁은 화면이면 메뉴를 거친다. */
+export async function pressMap(page: Page, { width }: Readonly<{ width: number; height: number }>) {
+  if (width <= 1080) await pickMenu(page, '지도')
+  else await page.getByRole('button', { name: '지도', exact: true }).click()
+}
+
 export async function openMap(
   page: Page,
   map: MapResultEvent = mapEvent(),
@@ -83,7 +89,7 @@ export async function openMap(
   const game = await enterGame(page, size, viewport)
   // 탭 줄과 스크롤 칸을 함께 담은 로그 전체다.
   const log = await rectOf(page.locator('div:has(> div > [role="log"])'))
-  await page.getByRole('button', { name: '지도', exact: true }).click()
+  await pressMap(page, viewport)
   await answerMap(game, map)
   await expect(mapFrame(page)).toBeVisible()
   return { game, log }

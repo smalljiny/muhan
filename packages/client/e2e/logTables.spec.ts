@@ -5,7 +5,7 @@ import { makeItemView, inventorySnapshotEvent } from '../src/test/inventoryFixtu
 import { makeRoom, roomEvent } from '../src/test/roomFixtures.testutil'
 import { makeStats, statsEvent } from '../src/test/statsFixtures.testutil'
 import { serveGame } from './fakeGameServer'
-import { openSettings } from './screenFit'
+import { menuButton, openSettings } from './screenFit'
 
 // 로그 안의 표의 배치 e2e — jsdom에는 레이아웃이 없어 단위 테스트가 볼 수 없는 것(긴 글이 넘치는지, 줄의 높이)을 본다.
 // 상점과 게시판이 있는 방까지 걸어가지 않도록 게임 소켓을 가짜 서버로 바꾼다. 그래서 다른 스펙과 달리 compose 스택과
@@ -261,7 +261,8 @@ for (const [name, viewport] of [
     await page.setViewportSize(viewport)
     await page.goto('/')
     await expect(tables(page)).toHaveCount(3)
-    await expect(optionsButton(page)).toHaveCount(1)
+    // 좁은 화면의 것은 메뉴 안에 있다.
+    await expect(optionsButton(page)).toHaveCount(viewport === DESKTOP ? 1 : 0)
     await page.getByRole('button', { name: '전투', exact: true }).click()
     const button = await showOptionsButton(page, viewport)
     const box = await button.boundingBox()
@@ -279,21 +280,24 @@ for (const [name, viewport] of [
 }
 
 // 브라우저는 폭이 바뀐 것을 구독마다 따로 알려, 두 자리의 버튼이 다른 때에 바뀔 수 있다.
-test('폭이 바뀌면 설정 버튼의 초점이 새 자리의 버튼으로 간다', async ({ page }) => {
+test('폭이 바뀌면 설정 버튼의 초점이 메뉴로, 설정 패널의 초점이 머리글의 설정 버튼으로 간다', async ({
+  page,
+}) => {
   await serveTables(page)
   await page.setViewportSize(DESKTOP)
   await page.goto('/')
   await expect(tables(page)).toHaveCount(3)
-  const buttonIn = (area: string) => optionsButton(page.locator(area))
-  await buttonIn('header').focus()
+  const inHeader = optionsButton(page.locator('header'))
+  await inHeader.focus()
 
   await page.setViewportSize(PHONE)
-  await expect(buttonIn('main')).toBeFocused()
-  await expect(buttonIn('header')).toHaveCount(0)
+  await expect(menuButton(page)).toBeFocused()
+  await expect(inHeader).toHaveCount(0)
+  await openSettings(page)
 
   await page.setViewportSize(DESKTOP)
-  await expect(buttonIn('header')).toBeFocused()
-  await expect(buttonIn('main')).toHaveCount(0)
+  await expect(inHeader).toBeFocused()
+  await expect(menuButton(page)).toHaveCount(0)
 })
 
 /** 긴 이름과 띄어쓰기 없는 긴 본문의 편지 뒤에 짧은 편지가 온다. */

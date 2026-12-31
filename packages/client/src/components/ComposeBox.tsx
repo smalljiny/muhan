@@ -45,6 +45,9 @@ const WORDS: Readonly<Record<DraftKind, { readonly send: string; readonly guide:
   board: { send: '올리기', guide: '새 줄에 마침표(.)만 쓰고 Enter를 눌러도 올립니다.' },
 }
 
+/** 글 칸. 폭이 바뀌어 사라진 버튼의 초점을 받을 때 찾는다. */
+export const COMPOSE_BODY_ID = 'compose-body'
+
 const HIDDEN = { visibility: 'hidden' } as const
 
 /** 칸에 쓴 것. */
@@ -222,6 +225,7 @@ export function ComposeBox({
       )}
       <textarea
         ref={bodyRef}
+        id={COMPOSE_BODY_ID}
         className={styles.body}
         aria-label="내용"
         placeholder="내용을 쓰세요"
