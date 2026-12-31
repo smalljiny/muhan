@@ -245,7 +245,8 @@ type TargetResolution =
   | { readonly ok: false; readonly reason: 'not-found' | 'bad-payload' }
 
 /**
- * 단계 1 — 대화할 몬스터를 이름(접두·서수)이나 `instanceId`(완전 일치)로 찾는다. 가시성 게이트는 두 경로가 같다.
+ * 단계 1 — 대화할 몬스터를 이름(접두·서수)이나 `instanceId`(완전 일치)로 찾는다. 숨은 몬스터(`MHIDDN`)는
+ * 이름으로만 찾히고 `instanceId`로는 찾히지 않는다. 그 밖의 가시성 게이트는 두 경로에 똑같이 적용한다.
  * 지목 필드가 없거나 둘 다 있으면 `bad-payload`다(스키마 refine이 막아 라이브 도달 불가).
  */
 function resolveTalkTarget(room: RoomNode, command: TalkCommand, flags: string): TargetResolution {

@@ -120,7 +120,7 @@ action = { kind: 'attack' }
 | 단계 | 동작 | 원본 |
 |---|---|---|
 | 0 | `resolveLiveScope`(라이브·방 없으면 `error{internal}`) → 행위자 flags 합성(은신을 풀면 다시 합성) | — |
-| 1 | `resolveTalkTarget` — `target`은 `resolveRoomCreature`(접두·서수), `instanceId`는 `resolveRoomCreatureById`(완전 일치)로 찾는다([`name-matching.md`](name-matching.md) §id 지목). 없으면 어느 쪽이든 `error{rule_rejected, notHere}`이고 은신은 그대로다. 이 단계 뒤는 두 지목 방식이 같다 | K2 |
+| 1 | `resolveTalkTarget` — `target`은 `resolveRoomCreature`(접두·서수), `instanceId`는 `resolveRoomCreatureById`(완전 일치)로 찾는다([`name-matching.md`](name-matching.md) §id 지목). 숨은 몬스터(`MHIDDN`)는 이름으로만 찾히고, 그 `instanceId`는 없는 id와 같게 처리한다. 없으면 어느 쪽이든 `error{rule_rejected, notHere}`이고 은신은 그대로다. 이 단계 뒤는 두 지목 방식이 같다 | K2 |
 | 2 | `releaseStealth` — 은신 중일 때만 풀고 알린다 | K3 |
 | 3 | `judgeTalk` → `base`·`silent`·`reply`·`shrug` | K4~K8 |
 | 4 | `base`·`shrug`에서 MTLKAG면 `registerEnemy`(중복 등록 없음) | K4c·K8 |

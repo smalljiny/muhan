@@ -225,7 +225,7 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
 | `creature`(`instanceId`) | 몬스터 id 리졸버만 부른다. MUNKIL이면 같은 거부 문구, 미해석이면 "그런 것은 여기에 존재하지 않습니다."이며 플레이어 해석으로 넘어가지 않는다 |
 | `player`(`characterId`) | 사람 id 리졸버만 부른다. 해석 뒤 판정은 `name` 경로의 플레이어 갈래와 같다 |
 
-플레이어가 해석되면 자기 자신 지목은 없음("그런 것은 여기에 존재하지 않습니다.")으로 처리하고(D15), 다른 플레이어는 `{kind: 'player', characterId}`로 돌려 PvP 게이트로 넘긴다(pvp-spell-debuff-opening). 이름 질의는 EUC-KR 바이트 길이가 2 미만이면 사람 후보를 없음으로 처리한다(magic1.c:1035, [name-matching.md](name-matching.md) §주문 대상 이름 질의 길이 경계). id 지목은 길이 검사가 없다. 미해석 사람도 없음이다. 사람 대상의 게이트·실행·통지는 아래 §공격 주문의 사람 대상을 따른다. id 리졸버는 이름 리졸버와 같은 가시성 게이트·후보 자격을 쓴다([name-matching.md](name-matching.md) §id 지목).
+플레이어가 해석되면 자기 자신 지목은 없음("그런 것은 여기에 존재하지 않습니다.")으로 처리하고(D15), 다른 플레이어는 `{kind: 'player', characterId}`로 돌려 PvP 게이트로 넘긴다(pvp-spell-debuff-opening). 이름 질의는 EUC-KR 바이트 길이가 2 미만이면 사람 후보를 없음으로 처리한다(magic1.c:1035, [name-matching.md](name-matching.md) §주문 대상 이름 질의 길이 경계). id 지목은 길이 검사가 없다. 미해석 사람도 없음이다. 사람 대상의 게이트·실행·통지는 아래 §공격 주문의 사람 대상을 따른다. id 리졸버는 이름 리졸버의 가시성 게이트·후보 자격을 쓰고, 몬스터 id 리졸버는 숨은 몬스터(`MHIDDN`)도 거른다([name-matching.md](name-matching.md) §id 지목).
 
 **재시전 대기시간**(`spellCooldownSeconds`): CLERIC·MAGE·CARETAKER 3초, DM·SUB_DM 0초, 그 외(INVINCIBLE 포함) 5초(magic1.c:103-112). **`hit`·`self`·`restored`·`debuffed`(적용)·`buffed`에만** 걸고 `failed`·`mage-only`·반탄·면역·거부에는 걸지 않는다(`restored`는 §지원 주문 경로, `debuffed`는 §디버프 주문 경로, `buffed`는 §버프 주문 경로). 시각은 등록 전투상태의 `nextCastAt`에 두며 **영속하지 않는다**(D6) — 다시 로그인하면 이어지고(#426) 서버를 다시 시작하면 사라진다.
 

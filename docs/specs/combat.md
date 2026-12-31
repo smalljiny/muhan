@@ -525,7 +525,7 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
     간다(자기 지목·EUC-KR 바이트 길이 2 미만 질의는 미해석 거부, 아래). 둘 다 없으면 미해석 거부다.
   - `instance`(`instanceId`): `resolveRoomCreatureById`(완전 일치)만 부른다. 몬스터 지목이므로 플레이어
     해석으로 넘어가지 않는다 — 미해석이면(방에 없음·가시성 게이트에 걸림·점유자 id) "그런 것이 여기에
-    없습니다"로 거부한다. 가시성 게이트는 이름 경로와 같은 함수다
+    없습니다"로 거부한다. 이름 경로의 가시성 게이트를 쓰고, 숨은 몬스터(`MHIDDN`)도 거른다
     ([`name-matching.md`](name-matching.md) §id 지목).
   - 스키마가 막는 조합이 핸들러에 오면(`toRoomTargetSelector`가 `undefined`) 라우터와 같은 문구
     (`BAD_PAYLOAD_MESSAGE`)의 `bad_payload`로 끊는다. `target` 없이 `ordinal`만 실린 입력은 스키마가 거부한다.

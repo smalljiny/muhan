@@ -148,13 +148,33 @@ describe('createTalkHandler — instanceId 지목', () => {
     ])
   })
 
-  it('숨은 몬스터(MHIDDN)도 이름 지목처럼 답한다', () => {
-    const options = { creatures: [mob({ flags: flagsHex(MHIDDN, MTALKS) })] }
-    const byName = runTalk(options, ask())
+  it('숨은 몬스터(MHIDDN)도 이름으로 지목하면 답한다', () => {
+    const creatures = [mob({ flags: flagsHex(MHIDDN, MTALKS) })]
 
-    expect(byName.events).toEqual([replied({ kind: 'said', text: BASE_TALK })])
-    expect(runTalk(options, askById('mon-1')).events).toEqual(byName.events)
+    expect(runTalk({ creatures }, ask()).events).toEqual([
+      replied({ kind: 'said', text: BASE_TALK }),
+    ])
   })
+
+  it.each([
+    { name: 'PDINVI 없음', character: HIDDEN },
+    { name: 'PDINVI 있음', character: { ...HIDDEN, ...DETECT } },
+  ])(
+    '숨은 몬스터(MHIDDN)의 id는 없는 id와 같은 notHere이고 은신이 남는다 ($name)',
+    ({ character }) => {
+      const options = { character, creatures: [mob({ flags: flagsHex(MHIDDN, MTALKS) })] }
+      const hidden = runTalk(options, askById('mon-1'))
+      const missing = runTalk(options, askById('mon-9'))
+
+      expect(hidden.events).toEqual(rejected(TALK_TEXT.notHere))
+      expect(hidden.events).toEqual(missing.events)
+      for (const h of [hidden, missing]) {
+        expect(h.registry.get(ACTOR_ID)).toBe(h.before)
+        expect(h.deps.releaseStealth).not.toHaveBeenCalled()
+        expect(h.sendToRoom).not.toHaveBeenCalled()
+      }
+    },
+  )
 
   it('은신 해제와 관찰자 통지가 이름 지목과 같다', () => {
     const byName = runTalk({ character: HIDDEN }, ask('안녕'))
