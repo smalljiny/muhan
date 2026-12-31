@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { combatStateEventSchema, type RoomNode, type ServerEvent } from 'shared'
 import { MHIDDN, MINVIS, PDINVI } from '../world/hexFlags.js'
+import { makeCharacter } from '../world/characterFixtures.testutil.js'
+import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import {
   flagsHex,
   makeCreature,
@@ -18,13 +20,15 @@ function setup(room: RoomNode | undefined, sources: Partial<RoomSightSources> = 
   const error = vi.fn()
   const resolveRoom = vi.fn((_characterId: string) => room)
   const sendToCharacter = vi.fn((_characterId: string, _event: ServerEvent): unknown => true)
+  const liveRegistry = createLiveCharacterRegistry()
   const notifier = createCombatStateNotifier({
+    liveRegistry,
     resolveRoom,
     sightSources: makeRoomViewSources(sources),
     sendToCharacter,
     logger: { error },
   })
-  return { notifier, resolveRoom, sendToCharacter, error }
+  return { notifier, liveRegistry, resolveRoom, sendToCharacter, error }
 }
 
 function foe(id: string, ...bits: number[]) {
@@ -214,5 +218,79 @@ describe('createCombatStateNotifier — 기억의 수명', () => {
     // 기억이 남아 있으면 같은 값이라 보내지 않는다.
     notifier.sync(ME)
     expect(sendToCharacter).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('createCombatStateNotifier — syncAll', () => {
+  const OTHER = 'char-other'
+  const LAST = 'char-last'
+
+  /** 셋이 라이브이고 거짓을 기억한 채로, 셋을 모두 적으로 둔 몬스터가 나타났다. */
+  function threeAttacked() {
+    const room = makeRoom()
+    const h = setup(room)
+    const ids = [ME, OTHER, LAST]
+    for (const _id of ids) {
+      h.liveRegistry.register({ character: makeCharacter({ _id }), inventory: [] })
+      h.notifier.enter(_id)
+    }
+    room.creatures.push(makeCreature('m1', '들쥐', { enemies: ids }))
+    return { ...h, room }
+  }
+
+  it('라이브 전원을 검사해 바뀐 본인에게만 한 번 보낸다', () => {
+    const { notifier, room, sendToCharacter } = threeAttacked()
+    room.creatures[0]?.enemies.splice(1, 1)
+
+    notifier.syncAll()
+    notifier.syncAll()
+    expect(sendToCharacter.mock.calls).toEqual([
+      [ME, fighting('m1')],
+      [LAST, fighting('m1')],
+    ])
+  })
+
+  it('라이브에 없는 캐릭터는 검사하지 않는다', () => {
+    const { notifier, liveRegistry, sendToCharacter } = threeAttacked()
+    liveRegistry.remove(ME)
+    notifier.syncAll()
+    expect(sendToCharacter.mock.calls.map(([id]) => id)).toEqual([OTHER, LAST])
+  })
+
+  it.each(['계산', '전송'])('한 명의 %s이 던져도 로그를 남기고 다음 사람을 검사한다', (step) => {
+    const err = new Error('실패')
+    const { notifier, room, resolveRoom, sendToCharacter, error } = threeAttacked()
+    const failFor = (characterId: string) => {
+      if (characterId === OTHER) throw err
+    }
+    if (step === '계산') {
+      resolveRoom.mockImplementation((id) => {
+        failFor(id)
+        return room
+      })
+    } else {
+      sendToCharacter.mockImplementation((id) => {
+        failFor(id)
+        return true
+      })
+    }
+
+    expect(() => notifier.syncAll()).not.toThrow()
+    expect(error).toHaveBeenCalledExactlyOnceWith({ err, characterId: OTHER }, expect.any(String))
+    const reached = sendToCharacter.mock.calls.map(([id]) => id)
+    expect(reached.filter((id) => id !== OTHER)).toEqual([ME, LAST])
+  })
+
+  it('끊긴 사람에게 보내지 못한 값은 기억하지 않아, 보낼 수 있게 되면 보낸다', () => {
+    const { notifier, sendToCharacter } = threeAttacked()
+    const linkDead = new Set([OTHER])
+    sendToCharacter.mockImplementation((id) => !linkDead.has(id))
+    notifier.syncAll()
+
+    linkDead.clear()
+    sendToCharacter.mockClear()
+    notifier.syncAll()
+    notifier.syncAll()
+    expect(sendToCharacter.mock.calls).toEqual([[OTHER, fighting('m1')]])
   })
 })

@@ -199,6 +199,7 @@ export function createTakeoverHarness({ creatures }: TakeoverHarnessOptions = {}
     resolveRoom,
     now: () => NOW,
     combatState: createCombatStateNotifier({
+      liveRegistry,
       resolveRoom: (id) => rooms.get(liveRegistry.get(id)?.character.currentRoom ?? -1),
       sightSources: viewSources,
       sendToCharacter: vi.fn(),

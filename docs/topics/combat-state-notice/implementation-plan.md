@@ -197,39 +197,40 @@ if (!ended) effectiveLiveWorld?.combatState.sync(actor.characterId)
   보이는 몬스터는 방 뷰와 같은 판정으로 정해 숨은 몬스터의 식별자가 나가지 않는다.
   ```
 
-### [ ] Story 3: 명령 뒤의 싸움 상태
+### [x] Story 3: 명령 뒤의 싸움 상태
 
 - **Type**: tdd
 - **Goal**: 본인의 명령으로 싸움 상태가 바뀌면 그 명령의 결과 바로 뒤에 `combat:state`를 받는다. 바뀌지 않으면 받지 않는다. 기억은 세션이 끝나면 지워진다.
 - **Tasks**:
-  - [ ] T3.1 — 통지기에 마지막 값의 기억과 sync, forget을 테스트와 함께 더한다
+  - [x] T3.1 — 통지기에 마지막 값의 기억과 sync, forget을 테스트와 함께 더한다
     - 같은 값은 보내지 않음, 상대만 바뀌어도 보냄, 종결 뒤에는 보내지 않음
     - 전송이 `true`가 아니면 기억을 바꾸지 않고 다음에 다시 보냄
     - 같은 값이어도 `enter`는 늘 돌려줌, 방이 해석되지 않은 `enter`는 기억을 남기지 않음
     - 계산이나 전송이 던져도 밖으로 던지지 않음
-  - [ ] T3.2 — 명령의 결과를 보낸 뒤 싸움 상태를 검사한다
+  - [x] T3.2 — 명령의 결과를 보낸 뒤 싸움 상태를 검사한다
     - `ws/gameFrame.ts`의 명령 분기. `session:farewell`로 끝났으면 부르지 않는다
     - `ws/liveWorldBinding.ts`의 필드 타입에 `sync`를 더한다
-  - [ ] T3.3 — 세션 종결에서 기억을 지운다
+  - [x] T3.3 — 세션 종결에서 기억을 지운다
     - `ws/liveWorldWiring.ts`의 수명 어댑터 `release`
-  - [ ] T3.4 — 명령의 결과를 견주는 기존 테스트에 바뀐 상태를 적는다
+  - [x] T3.4 — 명령의 결과를 견주는 기존 테스트에 바뀐 상태를 적는다
     - "새 이벤트로 바뀌는 기존 테스트" 표의 Story 3 행. 이벤트를 거르는 도우미는 만들지 않는다
-  - [ ] T3.5 — 실제 소켓으로 명령에 따른 변화를 견준다
+  - [x] T3.5 — 실제 소켓으로 명령에 따른 변화를 견준다
     - `ws/combatStateLiveWorld.integration.test.ts`
     - 공격 → 결과 이벤트 바로 뒤에 참, 이어서 처치 → 거짓, 도망 → 거짓
     - 도망한 뒤 앞 방 몬스터의 `enemies`에 본인이 남아 있음을 함께 견준다
     - 싸우는 중에 끊었다 이음 → 다시 받음, 같은 캐릭터로 다시 로그인함 → 새 연결이 받음
     - 같은 방 구경꾼은 진입 때의 것 말고 받지 않음
     - 처치에 쓰는 굴림은 `scriptedCombatRng.testutil.ts`로 고정한다
-  - [ ] T3.6 — 검사가 던져도 명령의 결과와 연결이 이어짐을 견준다
+  - [x] T3.6 — 검사가 던져도 명령의 결과와 연결이 이어짐을 견준다
     - 통지기의 의존이 던지게 한 뒤 `error{internal}`이 없고 다음 명령이 처리되는지 본다
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/combatStateNotifier.test.ts src/ws/combatStateLiveWorld.integration.test.ts`가 통과한다
-  - [ ] `pnpm --filter server exec vitest run src/ws/attackLiveWorld.e2e.test.ts src/ws/castLiveWorld.save.integration.test.ts src/ws/talkCast.integration.test.ts src/ws/talkLiveWorld.integration.test.ts src/ws/quitLiveWorld.integration.test.ts`가 통과한다
-  - [ ] 종료 명령의 마지막 프레임이 `session:farewell`이라는 기존 테스트가 고치지 않은 채 통과한다
-  - [ ] 라이브 월드 없이 조립하는 `src/ws/plugin.test.ts`가 고치지 않은 채 통과한다
-  - [ ] 검사가 던져도 명령의 결과가 나가고 연결이 이어지는 테스트가 있다
-  - [ ] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm knip`, `pnpm deps:check`가 모두 종료 코드 0이다
+  - [x] `pnpm --filter server exec vitest run src/ws/combatStateNotifier.test.ts src/ws/combatStateLiveWorld.integration.test.ts`가 통과한다
+  - [x] `pnpm --filter server exec vitest run src/ws/attackLiveWorld.e2e.test.ts src/ws/castLiveWorld.save.integration.test.ts src/ws/talkCast.integration.test.ts src/ws/talkLiveWorld.integration.test.ts src/ws/quitLiveWorld.integration.test.ts`가 통과한다
+  - [x] 종료 명령의 마지막 프레임이 `session:farewell`이라는 기존 테스트가 고치지 않은 채 통과한다
+  - [x] 라이브 월드 없이 조립하는 `src/ws/plugin.test.ts`가 고치지 않은 채 통과한다
+  - [x] 검사가 던져도 명령의 결과가 나가고 연결이 이어지는 테스트가 있다
+  - [x] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm knip`, `pnpm deps:check`가 모두 종료 코드 0이다
+- **Done**: de938b83e71ca1742691eb2cfd598426697ea2c6
 - **Commit**: `feat(server): 명령으로 싸움 상태가 바뀌면 바로 알린다`
 
   ```

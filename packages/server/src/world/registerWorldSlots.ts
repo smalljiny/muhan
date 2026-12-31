@@ -12,6 +12,8 @@ export interface WorldSlotSources {
   readonly healthPulse: WorldTickSlot
   /** 누적 접속 시간(playedSeconds) — 지연 바인딩 슬롯. */
   readonly playTime: WorldTickSlot
+  /** 싸움 상태 검사(`combat:state`) — 지연 바인딩 슬롯. */
+  readonly combatState: WorldTickSlot
 }
 
 /** 슬롯 등록 seam — `WorldClock.register`의 반환값(해제 함수)은 쓰지 않는다. */
@@ -20,7 +22,8 @@ export interface WorldSlotRegistrar {
 }
 
 /**
- * 월드 시계에 부팅 슬롯을 등록한다 — gameTime → upDmgExpiry → runtime 슬롯 → healthPulse.
+ * 월드 시계에 부팅 슬롯을 등록한다 — gameTime → upDmgExpiry → runtime 슬롯 → healthPulse → playTime →
+ * combatState.
  *
  * 출구 자동 재잠금·재닫힘(check_exits)은 슬롯이 아니다. 오라클처럼 방에 들어올 때 그 방만 평가하며
  * `worldRuntime.onRoomEntered` 훅이 맡는다(room.c:20-50).
@@ -30,7 +33,8 @@ export interface WorldSlotRegistrar {
  * 처리기가 전투상태를 먼저 재조립해야 같은 틱 몬스터 자동 반격(등록 전투상태를 그대로 읽는다)이 PUPDMG 없이
  * 판정된다. health-pulse 뒤에 두면 반격이 낡은 PUPDMG(다중공격 굴림·맨손 +5)를 읽는다. 재생·DoT(health-pulse)도
  * 만료 뒤에 돈다. 순서는 `registerWorldSlots.test.ts`가 고정한다.
- * 누적 접속 시간은 다른 슬롯이 읽지 않아 맨 뒤에 둔다.
+ * 누적 접속 시간은 다른 슬롯이 읽지 않아 health-pulse 뒤 어디여도 된다.
+ * 싸움 상태 검사는 맨 뒤여야 한다. 앞 슬롯(몬스터의 선공·배회·사망, 재생·DoT)이 바꾼 결과를 같은 틱에 알린다.
  */
 export function registerWorldSlots(clock: WorldSlotRegistrar, sources: WorldSlotSources): void {
   clock.register(sources.gameTime)
@@ -38,4 +42,5 @@ export function registerWorldSlots(clock: WorldSlotRegistrar, sources: WorldSlot
   for (const slot of sources.runtime) clock.register(slot)
   clock.register(sources.healthPulse)
   clock.register(sources.playTime)
+  clock.register(sources.combatState)
 }

@@ -401,8 +401,9 @@ export function createLiveWorldWiring(
     resolveActorFlags,
   )
 
-  // 싸움 상태 통지기 — 방 뷰와 같은 시야 입력으로 **1회** 만들어 진입 바인딩과 세션 종결이 공유한다(#3).
+  // 싸움 상태 통지기 — 방 뷰와 같은 시야 입력으로 **1회** 만들어 진입 바인딩, 세션 종결, 틱 슬롯이 공유한다(#3).
   const combatState = createCombatStateNotifier({
+    liveRegistry: bundle.liveRegistry,
     resolveRoom,
     sightSources: roomViewSources,
     sendToCharacter,
@@ -625,6 +626,8 @@ export function createLiveWorldWiring(
   })
   // 접속 시간 누적 처리기 — 위 수명 어댑터와 같은 원장이다.
   bundle.bindPlayTime?.(() => playTime.tick())
+  // 틱 끝의 싸움 상태 검사 — 진입·명령 뒤의 검사와 같은 통지기라 같은 기억과 견준다.
+  bundle.bindCombatState?.(() => combatState.syncAll())
 
   return {
     liveWorldBinding,

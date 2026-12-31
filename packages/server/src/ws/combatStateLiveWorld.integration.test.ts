@@ -9,11 +9,13 @@ vi.mock('../combat/dice.js', async (importOriginal) => {
 })
 
 import { combatRngScript } from './scriptedCombatRng.testutil.js'
-import { MHIDDN, MINVIS } from '../world/hexFlags.js'
+import { SEED_DEXTERITY } from '../world/characterFixtures.testutil.js'
+import { MAGGRE, MHIDDN, MINVIS } from '../world/hexFlags.js'
 import { flagsHex, makeCreature, makeExitTo, makeRoom } from '../world/roomFixtures.testutil.js'
 import {
   combatStatesOf,
   createCombatStateWorld,
+  during,
   run,
   settle,
 } from './combatStateLiveWorld.testutil.js'
@@ -63,17 +65,15 @@ const NOT_FIGHTING = { type: 'combat:state', fighting: false, opponentIds: [] }
 
 /** 몬스터가 있는 방에 내 캐릭터와 구경꾼을 둔다. 북쪽에 빈 방이 있다. */
 async function start(creatures: CreatureInstance[], overrides: Partial<Character> = {}) {
-  const clock = { tick: 0 }
   const me = liveAccount(ME, '한별', { currentRoom: ROOM, ...overrides })
   const bystander = liveAccount(BYSTANDER, '나래', { currentRoom: ROOM })
   const room = makeRoom({ roomId: ROOM, creatures, exits: [makeExitTo('북', NORTH_ROOM)] })
   const running = await createCombatStateWorld({
     rooms: [room, makeRoom({ roomId: NORTH_ROOM })],
     accounts: [me, bystander],
-    now: () => clock.tick,
   })
   world = running
-  return { world: running, me, bystander, room, clock }
+  return { world: running, me, bystander, room }
 }
 
 /** 캐릭터를 고른 뒤 받은 프레임의 종류. */
@@ -123,14 +123,14 @@ describe('진입의 싸움 상태 (실제 소켓)', () => {
 
   it('투명체 감지는 이어지는 순간의 월드 시계로 본다', async () => {
     const until = 100
-    const { world, me, clock } = await start([foe('m1', MINVIS)], {
+    const { world, me } = await start([foe('m1', MINVIS)], {
       buffs: { [String(SPELL_NO.SDINVI)]: { until } },
     })
     const first = await world.enter(me)
     expect(combatStatesOf(first)).toEqual([fighting('m1')])
 
     await world.drop(me, first)
-    clock.tick = until + 1
+    world.skipTo(until + 1)
     expect(combatStatesOf(await world.enter(me))).toEqual([fighting()])
   })
 })
@@ -165,7 +165,7 @@ describe('명령 뒤의 싸움 상태 (실제 소켓)', () => {
 
   it('공격의 결과 바로 뒤에 참을, 처치의 결과 바로 뒤에 거짓을 받고 그 사이에는 받지 않는다', async () => {
     const rat = sturdy('m1')
-    const { world, me, clock } = await start([rat])
+    const { world, me } = await start([rat])
     const client = await world.enter(me)
 
     combatRngScript.load(HIT)
@@ -178,7 +178,7 @@ describe('명령 뒤의 싸움 상태 (실제 소켓)', () => {
     expect(rejected).toMatchObject([{ type: 'error', code: 'rule_rejected' }])
 
     rat.hpcur = 1
-    clock.tick = 100
+    world.skipTo(100)
     combatRngScript.load(HIT)
     const killed = await run(client, attack)
     expect(killed).toMatchObject([
@@ -191,12 +191,12 @@ describe('명령 뒤의 싸움 상태 (실제 소켓)', () => {
   })
 
   it('싸우던 상대가 늘면 새 목록을 받는다', async () => {
-    const { world, me, clock } = await start([sturdy('m1'), sturdy('m2', '박쥐')])
+    const { world, me } = await start([sturdy('m1'), sturdy('m2', '박쥐')])
     const client = await world.enter(me)
     combatRngScript.load(HIT)
     await run(client, attack)
 
-    clock.tick = 100
+    world.skipTo(100)
     combatRngScript.load(HIT)
     const second = await run(client, { type: 'combat:attack', target: '박쥐' })
     expect(second.at(-1)).toEqual(fighting('m1', 'm2'))
@@ -275,14 +275,14 @@ describe('명령 뒤의 싸움 상태 (실제 소켓)', () => {
 
   it('같은 방의 구경꾼은 진입 때의 것 말고 받지 않는다', async () => {
     const rat = sturdy('m1')
-    const { world, me, bystander, clock } = await start([rat])
+    const { world, me, bystander } = await start([rat])
     const client = await world.enter(me)
     const watcher = await world.enter(bystander)
 
     combatRngScript.load(HIT)
     await run(client, attack)
     rat.hpcur = 1
-    clock.tick = 100
+    world.skipTo(100)
     combatRngScript.load(HIT)
     await run(client, attack)
     await settle(watcher)
@@ -341,5 +341,97 @@ describe('통지기가 던질 때 (실제 소켓)', () => {
       'debug:echo:result',
     ])
     expect(combatStatesOf(client)).toEqual([fighting('m1')])
+  })
+})
+
+describe('틱 끝의 싸움 상태 (실제 소켓과 월드 틱)', () => {
+  useLiveWorldTestEnv()
+
+  const attack = { type: 'combat:attack', target: '들쥐' } as const
+  /** 근접 명중 굴림이 모두 빗맞는 틱 여러 번의 굴림. */
+  const ALL_MISS = Array.from({ length: 40 }, () => 1)
+
+  it('선공하는 몬스터가 나를 고른 틱에 참을 받고, 구경꾼은 받지 않는다', async () => {
+    const wolf = makeCreature('m1', '늑대', {
+      flags: flagsHex(MAGGRE),
+      dexterity: SEED_DEXTERITY,
+    })
+    const { world, me, bystander } = await start([wolf])
+    const client = await world.enter(me)
+    const watcher = await world.enter(bystander)
+    await settle(client)
+
+    // 표적 선택 굴림 1이 먼저 들어온 나를 고른다.
+    combatRngScript.load([1])
+    const ticked = await during(client, world.tick)
+    expect(combatRngScript.remaining()).toBe(0)
+    expect(ticked).toMatchObject([
+      { type: 'combat:aggro', target: { characterId: ME } },
+      fighting('m1'),
+    ])
+
+    await settle(watcher)
+    expect(watcher.events.filter((e) => e.type === 'combat:aggro')).toHaveLength(1)
+    expect(combatStatesOf(watcher)).toEqual([NOT_FIGHTING])
+    expect(world.logError).not.toHaveBeenCalled()
+  })
+
+  it('동료가 상대를 처치하면 다음 틱에 거짓을 받는다', async () => {
+    const rat = foe('m1')
+    rat.hpcur = 1
+    const { world, me, bystander } = await start([rat])
+    const client = await world.enter(me)
+    const friend = await world.enter(bystander)
+
+    combatRngScript.load(HIT)
+    expect((await run(friend, attack))[0]).toMatchObject({ type: 'combat:attacked', died: true })
+    const ticked = await during(client, world.tick)
+
+    expect(ticked.at(-1)).toEqual(NOT_FIGHTING)
+    expect(combatStatesOf(client)).toEqual([fighting('m1'), NOT_FIGHTING])
+    expect(combatStatesOf(friend)).toEqual([NOT_FIGHTING])
+  })
+
+  it('싸우는 채로 틱을 다섯 번 돌려도 더 받지 않는다', async () => {
+    const rat = Object.assign(sturdy('m1'), { enemies: [ME] })
+    const { world, me, bystander } = await start([rat])
+    const client = await world.enter(me)
+    const watcher = await world.enter(bystander)
+
+    combatRngScript.load(ALL_MISS)
+    const ticked = await during(client, () => {
+      for (let i = 0; i < 5; i += 1) world.tick()
+    })
+    await settle(watcher)
+
+    // 틱이 실제로 돌아 몬스터가 싸웠다.
+    expect(ticked.some((e) => e.type === 'combat:round')).toBe(true)
+    expect(combatStatesOf(client)).toEqual([fighting('m1')])
+    expect(combatStatesOf(watcher)).toEqual([NOT_FIGHTING])
+    expect(world.logError).not.toHaveBeenCalled()
+  })
+
+  it('유예 중에 바뀌면 이어질 때 새 값을 한 번 받고, 그 뒤 틱에는 받지 않는다', async () => {
+    const rat = foe('m1')
+    rat.hpcur = 1
+    const { world, me, bystander } = await start([rat])
+    const first = await world.enter(me)
+    const friend = await world.enter(bystander)
+    await world.drop(me, first)
+
+    combatRngScript.load(HIT)
+    await run(friend, attack)
+    world.tick()
+
+    const second = await world.enter(me)
+    const ticked = await during(second, () => {
+      world.tick()
+      world.tick()
+    })
+    expect(entryTypes(second.events)[0]).toBe('session:resumed')
+    expect(ticked.filter((e) => e.type === 'combat:state')).toEqual([])
+    expect(combatStatesOf(second)).toEqual([NOT_FIGHTING])
+    expect(combatStatesOf(first)).toEqual([fighting('m1')])
+    expect(world.logError).not.toHaveBeenCalled()
   })
 })

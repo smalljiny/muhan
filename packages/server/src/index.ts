@@ -51,6 +51,7 @@ import { defaultCombatRng } from './combat/dice.js'
 import { createCombatTickBinding } from './world/combatTickBinding.js'
 import { createHealthPulseBinding } from './world/healthPulseBinding.js'
 import { createUpDmgExpiryBinding } from './world/upDmgExpiryBinding.js'
+import { createCombatStateBinding } from './world/combatStateBinding.js'
 import { createPlayTimeBinding } from './world/playTimeBinding.js'
 import { createCreatureRemovedBinding } from './world/creatureRemovedBinding.js'
 import { createRoomChangedBinding } from './world/roomChangedBinding.js'
@@ -180,9 +181,12 @@ async function boot(): Promise<void> {
   // `bind`는 라이브 월드 묶음에 싣는다. `world:wandered` 전송 핸들러는 createLiveWorldWiring이 공유 방 송신기로 꽂는다
   // (바인딩 전 구간은 세션이 없어 받을 점유자가 없다 — wanderNoticeBinding.ts 헤더).
   const creatureWanderedBinding = createCreatureWanderedBinding()
-  // 누적 접속 시간 지연 바인딩 슬롯 — **1회** 만든다. `slot`은 아래 슬롯 등록부에서 맨 뒤에, `bind`는 라이브 월드
-  // 묶음에 싣는다(바인딩 전 구간은 세션이 없어 no-op이 안전하다 — playTimeBinding.ts 헤더).
+  // 누적 접속 시간 지연 바인딩 슬롯 — **1회** 만든다. `slot`은 아래 슬롯 등록부에서 health-pulse 뒤에, `bind`는
+  // 라이브 월드 묶음에 싣는다(바인딩 전 구간은 세션이 없어 no-op이 안전하다 — playTimeBinding.ts 헤더).
   const playTimeBinding = createPlayTimeBinding()
+  // 싸움 상태 지연 바인딩 슬롯 — **1회** 만든다. `slot`은 아래 슬롯 등록부에서 맨 뒤에, `bind`는 라이브 월드
+  // 묶음에 싣는다(바인딩 전 구간은 세션이 없어 no-op이 안전하다 — combatStateBinding.ts 헤더).
+  const combatStateBinding = createCombatStateBinding()
   // 월드 확률 seam — mrand 하나(`defaultCombatRng`, Math.random 균등 정수)로 **1회** 만든다. 같은 creatureRng
   // 인스턴스를 worldRuntime(perm·random 스폰 금화)과 라이브 월드 묶음(MSUMMO 소환 금화)에 함께 싣는다.
   // 소지품 굴림기도 같은 mrand와 기준 object 템플릿으로 **1회** 만들어, 같은 인스턴스를 worldRuntime(perm·
@@ -251,6 +255,8 @@ async function boot(): Promise<void> {
     bindCreatureWandered: (handler) => creatureWanderedBinding.bind(handler),
     // 위 슬롯의 bind — wiring이 세션 종료 정산과 같은 원장으로 조립한 접속 시간 누적 처리기를 1회 꽂는다.
     bindPlayTime: (handler) => playTimeBinding.bind(handler),
+    // 위 슬롯의 bind — wiring이 진입·명령 뒤의 검사와 같은 통지기로 조립한 전원 검사를 1회 꽂는다.
+    bindCombatState: (handler) => combatStateBinding.bind(handler),
     // 우편 저장소 — 편지 컬렉션과 받는 사람 이름 조회(캐릭터 저장소)를 한 묶음으로 싣는다(post-office-mail D8).
     mailStore: createMailStore(mails, characters),
     // 게시판 저장소 — 게시물 컬렉션과 번호 카운터를 그대로 싣는다(room-bulletin-boards D11).
@@ -311,15 +317,17 @@ async function boot(): Promise<void> {
   app.log.info(`object templates loaded: ${objectTemplates.size} objects`)
 
   // 저장 스케줄러·월드 틱을 시작한다(구성은 buildApp 전에 끝났고, 여기서는 슬롯 등록·start만 수행한다). 게임시각
-  // 진행(150초마다 Time++)·잠력격발 만료·크리처 tick·스폰·health-pulse 슬롯을 등록한 뒤 start한다.
+  // 진행(150초마다 Time++)·잠력격발 만료·크리처 tick·스폰·health-pulse·접속 시간·싸움 상태 슬롯을 등록한 뒤
+  // start한다.
   saveEngine.start()
-  // 등록 순서(잠력격발 만료 < creatureTick < health-pulse, #249 D19)의 근거·고정은 registerWorldSlots가 소유한다.
+  // 등록 순서(잠력격발 만료 < creatureTick < health-pulse < 싸움 상태, #249 D19)의 근거·고정은 registerWorldSlots가 소유한다.
   registerWorldSlots(worldClock, {
     gameTime: gameTime.slot,
     upDmgExpiry: upDmgExpiryBinding.slot,
     runtime: worldRuntime.slots,
     healthPulse: healthPulseBinding.slot,
     playTime: playTimeBinding.slot,
+    combatState: combatStateBinding.slot,
   })
   worldClock.start()
   const stopFamilyUpkeep = startFamilyUpkeep(
