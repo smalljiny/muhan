@@ -7,6 +7,7 @@
 //   폼을 쓰지 않아 제목 칸의 Enter도 보내지 않는다.
 // - 열리면 처음 쓸 칸에 초점을 둔다. 닫힌 뒤의 초점은 InputArea가 맡는다.
 import {
+  useCallback,
   useId,
   useLayoutEffect,
   useRef,
@@ -91,6 +92,20 @@ function revealBody(body: HTMLTextAreaElement): void {
   body.scrollIntoView({ block: 'nearest' })
 }
 
+/** 끝까지 내린 것으로 보는 여유. 브라우저는 커서만 보이게 내려, 칸의 아래 여백이 남을 수 있다. */
+const END_SLACK_PX = 16
+
+/**
+ * 글 칸의 높이가 before에서 낮아졌을 때 치고 있는 끝줄이 칸의 아래로 잘리지 않게 한다. 브라우저는 다음 글자를 칠 때까지
+ * 칸의 안을 스크롤하지 않는다. 글의 가운데를 고치거나 위로 올려 읽는 중이면 그대로 둔다.
+ */
+function keepLastLineShown(body: HTMLTextAreaElement, before: number): void {
+  const { clientHeight, scrollHeight, scrollTop, selectionStart, value } = body
+  const wasAtEnd = scrollTop + before >= scrollHeight - END_SLACK_PX
+  if (clientHeight >= before || !wasAtEnd || selectionStart !== value.length) return
+  body.scrollTop = scrollHeight
+}
+
 /**
  * 칸을 담고 세로로 스크롤하는 영역. 폭 1080px과 높이 600px을 모두 넘는 화면에는 없어, 거기서 연 칸은 창을 줄여도 크기를
  * 지켜보지 않는다.
@@ -103,25 +118,31 @@ function scrollAreaOf(body: Element): Element | null {
 }
 
 /**
- * 쓰는 동안 자리가 바뀌어도 다음 글자를 칠 때까지 글 칸이 버튼 뒤에 가려 있지 않게 한다. 까닭이 두 줄이 되거나, 까닭이
- * 사라져 두 줄 제목이 돌아오면 글 칸이 내려가고, 화면 키보드가 올라오면 영역이 줄어든다.
+ * 쓰는 동안 자리가 바뀌어도 다음 글자를 칠 때까지 치는 줄이 가려 있지 않게 한다. 까닭이 두 줄이 되거나, 까닭이
+ * 사라져 두 줄 제목이 돌아오면 글 칸이 내려가거나 낮아지고, 화면 키보드가 올라오면 영역이 줄어든다.
  */
 function useBodyShown(bodyRef: RefObject<HTMLTextAreaElement | null>, reason: string | null): void {
+  const heightRef = useRef(0)
+  const keepShown = useCallback((body: HTMLTextAreaElement) => {
+    const before = heightRef.current
+    heightRef.current = body.clientHeight
+    if (body !== document.activeElement) return
+    keepLastLineShown(body, before)
+    revealBody(body)
+  }, [])
+
   useLayoutEffect(() => {
-    const body = bodyRef.current
-    if (body !== null && body === document.activeElement) revealBody(body)
-  }, [bodyRef, reason])
+    if (bodyRef.current !== null) keepShown(bodyRef.current)
+  }, [bodyRef, reason, keepShown])
 
   useLayoutEffect(() => {
     const body = bodyRef.current
     const area = body === null ? null : scrollAreaOf(body)
     if (body === null || area === null || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(() => {
-      if (body === document.activeElement) revealBody(body)
-    })
+    const observer = new ResizeObserver(() => keepShown(body))
     observer.observe(area)
     return () => observer.disconnect()
-  }, [bodyRef])
+  }, [bodyRef, keepShown])
 }
 
 export function ComposeBox({

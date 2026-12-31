@@ -19,6 +19,8 @@ type Frame = Rect &
     position: string
     /** 정한 줄 수에서 줄이는 칸. */
     clamped: boolean
+    /** 한 줄만 보이고, 들지 않는 글을 통째로 그 아래에 감추는 칸. */
+    oneLine: boolean
   }>
 /** 글자 하나. node는 글 노드의 번호, frame은 그 부모의 칸이다. */
 type Letter = Rect & Readonly<{ node: number; text: string; frame: number }>
@@ -47,7 +49,8 @@ function measureLetters(root: Locator) {
       const { display, overflowX, overflowY, textOverflow, position } = css
       const { left: l, top: t, right: r, bottom: b } = el.getBoundingClientRect()
       const clamped = css.webkitLineClamp !== 'none'
-      const style = { display, overflowX, overflowY, textOverflow, position, clamped }
+      const oneLine = el.matches('[data-one-line]')
+      const style = { display, overflowX, overflowY, textOverflow, position, clamped, oneLine }
       const parent = frameOf(el.parentElement)
       frames.push({ l, t, r, b, ...style, sideRow: el.matches(sideRows), parent })
       known.set(el, frames.length - 1)
@@ -117,11 +120,17 @@ function goesSideways({ overflowX, textOverflow, sideRow }: Sideways): boolean {
 function clipLetter(letter: Letter, frames: readonly Frame[], problems: Set<string>): Rect {
   let { l, t, r, b } = letter
   let [checksX, checksY] = [true, true]
+  let floating = false
   for (let box = frames[letter.frame]; box !== undefined; box = frames[box.parent]) {
     // display: contents인 요소는 칸이 없다.
     if (box.display === 'inline' || box.display === 'contents') continue
+    // 겹쳐 띄운 칸은 저를 연 버튼의 칸 밖에 놓인다. 그 위로는 넘친 것을 자르는 조상만 본다.
+    const clips = box.overflowX !== 'visible' || box.overflowY !== 'visible'
+    if (floating && !clips && box.position !== 'fixed') continue
+    floating ||= box.position === 'absolute'
     checksX &&= !goesSideways(box)
-    checksY &&= box.overflowY !== 'auto' && !box.clamped
+    const tuckedAway = box.oneLine && letter.t >= box.b - SLACK
+    checksY &&= box.overflowY !== 'auto' && !box.clamped && !tuckedAway
     const outX = letter.l < box.l - SLACK || letter.r > box.r + SLACK
     const outY = letter.t < box.t - SLACK || letter.b > box.b + SLACK
     if (checksX && outX) problems.add(`가로로 나감: ${letter.text}`)
@@ -179,7 +188,8 @@ function addBoxProblems(boxes: readonly Box[], problems: Set<string>): void {
 /**
  * root 안에서 글자가 제 칸이나 화면 밖으로 나가거나, 다른 글자와 겹치거나, 칸이 가로로 넘친 곳. 스크롤 칸은 세로로
  * 넘치는 것만 정상이다. 옆으로 스크롤하는 추천 줄과 출구 줄, 말줄임하는 방 이름은 가로로 넘쳐도 정상이고,
- * 인접 지도의 방 이름은 두 줄에서 줄이므로 세로로 넘쳐도 정상이다.
+ * 인접 지도의 방 이름은 두 줄에서 줄이고, 머리글의 체력과 도력은 들지 않는 최대치를 한 줄의 아래로 내려 자르므로
+ * (`data-one-line`) 그 아래로 통째로 나가도 정상이다.
  */
 export async function brokenText(root: Locator): Promise<string[]> {
   await root.page().evaluate(() => document.fonts.ready)

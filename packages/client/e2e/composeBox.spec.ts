@@ -174,10 +174,10 @@ for (const [name, events] of [
     expect(overflow).toBeGreaterThan(0)
     await expect(dismiss).toBeInViewport({ ratio: 1 })
 
-    // 로그의 칸을 다 덮는 배너도 연결 상태와 체력, 탭을 가리지 않는다.
+    // 로그의 칸을 다 덮는 배너도 연결 아이콘과 체력, 탭을 가리지 않는다.
     const shown = await rectOf(banner)
     for (const above of [
-      page.getByRole('status', { name: '연결 상태' }),
+      page.getByRole('button', { name: '연결됨, 길게 눌러 끊기' }),
       page.getByRole('group', { name: '체력과 도력' }),
       page.getByRole('group', { name: '보기' }),
     ]) {
@@ -213,7 +213,7 @@ test('재접속 안내는 낮은 화면에서만 숨는다', async ({ page }) =>
   await expect(notice).toBeVisible()
 })
 
-test('키보드가 올라온 휴대폰: 연결되기 전에 뜬 배너는 `재연결`을 가리지 않는다', async ({
+test('키보드가 올라온 휴대폰: 연결되기 전에 뜬 배너는 연결 아이콘을 가리지 않는다', async ({
   page,
 }) => {
   await page.setViewportSize(PHONE_KEYBOARD)
@@ -221,8 +221,8 @@ test('키보드가 올라온 휴대폰: 연결되기 전에 뜬 배너는 `재�
   await page.goto('/')
 
   const banner = await rectOf(page.getByRole('alert'))
-  const reconnect = await rectOf(page.getByRole('button', { name: '재연결' }))
-  expect(reconnect.y + reconnect.height).toBeLessThanOrEqual(banner.y)
+  const plug = await rectOf(page.getByRole('button', { name: '연결 중, 길게 눌러 끊기' }))
+  expect(plug.y + plug.height).toBeLessThanOrEqual(banner.y)
 })
 
 test('편지는 내용에서 시작해 실제 Enter와 `.`으로 한 번 보내고 치던 글로 돌아온다', async ({

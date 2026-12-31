@@ -166,7 +166,8 @@ describe.each(WIDTHS)('App 설정 버튼 누르기: %s', (_name, width) => {
     expect(frames()).toEqual([])
     expect(commandTexts()).toEqual([])
 
-    await user.click(screen.getByRole('button', { name: '재연결' }))
+    const reconnect = width === PHONE ? '끊김, 눌러서 다시 연결' : '재연결'
+    await user.click(screen.getByRole('button', { name: reconnect }))
     driveToEntered(socket)
     expect(optionsButton()).toBeEnabled()
   })

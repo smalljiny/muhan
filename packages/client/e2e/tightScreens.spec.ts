@@ -387,3 +387,210 @@ for (const [name, viewport, size] of CHECKED_SCREENS) {
     }
   })
 }
+
+const FOUR_DIGITS = statsEvent(
+  makeStats({ hpCurrent: 1234, hpMax: 1234, mpCurrent: 1234, mpMax: 1234 }),
+)
+const MIN_TOUCH_SIZE = 44
+/** 체력이 한 줄일 때의 머리글 높이. */
+const HEADER_HEIGHT = 48
+
+/** 좁은 화면의 머리글에 있는 것들. */
+function headerOf(page: Page) {
+  const header = page.getByRole('banner')
+  const vitals = page.getByRole('group', { name: '체력과 도력' })
+  return {
+    header,
+    vitals,
+    logo: header.getByRole('heading', { name: '무한대전' }),
+    plug: header.getByRole('button', { name: /^(연결됨|끊김), / }),
+    health: vitals.getByRole('meter', { name: '체력' }),
+    mana: vitals.getByRole('meter', { name: '도력' }),
+  }
+}
+
+/** 네 자리 체력과 도력을 받은 화면. */
+async function enterWithFourDigits(page: Page, viewport: Viewport, size?: TextSize) {
+  const server = await enter(page, viewport, size)
+  server.send(FOUR_DIGITS)
+  const { health, mana } = headerOf(page)
+  for (const meter of [health, mana]) await expect(meter).toHaveAttribute('max', '1234')
+  return server
+}
+
+/**
+ * 체력과 도력의 칸과, 이름, 지금 값, 최대치의 글자가 조상의 칸과 화면 안에 얼마나 보이는지. 글자는 Range의 상자로
+ * 잰다.
+ */
+function measureVitals(vitals: Locator) {
+  return vitals.evaluate((group) => {
+    const slack = 0.5
+    const lettersOf = (node: Node) =>
+      [...(node.textContent ?? '')].flatMap((letter, index) => {
+        if (letter.trim() === '') return []
+        const range = document.createRange()
+        range.setStart(node, index)
+        range.setEnd(node, index + 1)
+        return [{ letter, rect: range.getBoundingClientRect(), from: node.parentElement }]
+      })
+    const screen = new DOMRect(0, 0, innerWidth, innerHeight)
+    const boxesAbove = (from: Element | null): DOMRect[] => {
+      if (from === null) return [screen]
+      const rest = boxesAbove(from.parentElement)
+      return getComputedStyle(from).display === 'inline'
+        ? rest
+        : [from.getBoundingClientRect(), ...rest]
+    }
+    const shownPart = (letters: ReturnType<typeof lettersOf>) => {
+      const seen = letters.map(({ rect, from }) => {
+        const boxes = boxesAbove(from)
+        const whole = boxes.every(
+          (box) =>
+            rect.left >= box.left - slack &&
+            rect.right <= box.right + slack &&
+            rect.top >= box.top - slack &&
+            rect.bottom <= box.bottom + slack,
+        )
+        const gone = boxes.some(
+          (box) =>
+            rect.right <= box.left + slack ||
+            rect.left >= box.right - slack ||
+            rect.bottom <= box.top + slack ||
+            rect.top >= box.bottom - slack,
+        )
+        return whole ? '다 보임' : gone ? '안 보임' : '잘림'
+      })
+      const [first = '없음'] = seen
+      return seen.every((it) => it === first) ? first : '잘림'
+    }
+    return [...group.querySelectorAll('meter')].map((meter) => {
+      const vital = meter.parentElement ?? group
+      const walker = document.createTreeWalker(vital, NodeFilter.SHOW_TEXT)
+      const letters: ReturnType<typeof lettersOf> = []
+      while (walker.nextNode() !== null) letters.push(...lettersOf(walker.currentNode))
+      const slash = letters.findIndex(({ letter }) => letter === '/')
+      const kept = letters.slice(0, slash)
+      const { x, y, width, height } = vital.getBoundingClientRect()
+      return {
+        text: kept.map(({ letter }) => letter).join(''),
+        now: shownPart(kept),
+        max: shownPart(letters.slice(slash)),
+        box: { x, y, width, height },
+      }
+    })
+  })
+}
+
+/** 이름과 지금 값이 다 보이고 최대치는 다 보이거나 하나도 보이지 않는다. */
+async function expectNowShown(page: Page) {
+  const measured = await measureVitals(headerOf(page).vitals)
+  expect(measured.map(({ text, now }) => [text, now])).toEqual([
+    ['체력1234', '다 보임'],
+    ['도력1234', '다 보임'],
+  ])
+  for (const { max } of measured) expect(max).not.toBe('잘림')
+  const [health, mana] = measured
+  if (health === undefined || mana === undefined) throw new Error('체력이나 도력이 없다')
+  return { health, mana }
+}
+
+for (const width of [390, 320]) {
+  for (const [label, size] of SIZES) {
+    test(`폭 ${width}px, ${label}: 머리글에서 네 자리 체력과 도력의 지금 값이 잘리지 않는다`, async ({
+      page,
+    }) => {
+      await enterWithFourDigits(page, { width, height: 844 }, size)
+      const { header, vitals, logo, plug } = headerOf(page)
+
+      await expectNowShown(page)
+      expect(await header.evaluate((it) => it.scrollWidth - it.clientWidth)).toBeLessThanOrEqual(0)
+      expect(await brokenText(header)).toEqual([])
+      await expect(plug).toBeInViewport({ ratio: 1 })
+      const [whole, icon] = [await rectOf(vitals), await rectOf(plug)]
+      expect(Math.min(icon.width, icon.height)).toBeGreaterThanOrEqual(MIN_TOUCH_SIZE)
+      expect(whole.x).toBeGreaterThanOrEqual((await rectOf(logo)).right)
+      expect(whole.right).toBeLessThanOrEqual(icon.x)
+      expect(whole.bottom).toBeLessThanOrEqual((await rectOf(header)).bottom)
+    })
+  }
+}
+
+for (const [name, width, max] of [
+  ['폭 390px, 보통: 체력과 도력이 최대치까지 한 줄에 보인다', 390, '다 보임'],
+  ['폭 320px, 보통: 최대치만 감추고 한 줄에 보인다', 320, '안 보임'],
+] as const) {
+  test(name, async ({ page }) => {
+    await enterWithFourDigits(page, { width, height: 844 })
+    const { header, vitals } = headerOf(page)
+    const { health, mana } = await expectNowShown(page)
+
+    expect((await rectOf(vitals)).bottom).toBeLessThanOrEqual((await rectOf(header)).bottom)
+    expect([health.max, mana.max]).toEqual([max, max])
+    expect(mana.box.y).toBeCloseTo(health.box.y, 1)
+    expect(Math.abs(mana.box.width - health.box.width)).toBeLessThanOrEqual(1)
+    expect((await rectOf(header)).height).toBe(HEADER_HEIGHT)
+  })
+}
+
+test('폭 320px, 보통: 감춘 최대치로 스크롤해도 지금 값이 밀려 나가지 않는다', async ({ page }) => {
+  await enterWithFourDigits(page, { width: 320, height: 844 })
+  const { vitals } = headerOf(page)
+
+  // 스크린 리더의 초점과 페이지에서 찾기는 감춘 글도 보이게 스크롤한다.
+  for (const max of await vitals.getByText('/1234', { exact: true }).all()) {
+    await max.evaluate((it) => it.scrollIntoView({ block: 'nearest' }))
+  }
+
+  const { health } = await expectNowShown(page)
+  expect(health.max).toBe('안 보임')
+})
+
+test('폭 320px, 더 크게: 도력이 체력의 아래로 내려가고 머리글이 높아진다', async ({ page }) => {
+  await enterWithFourDigits(page, { width: 320, height: 844 }, 'larger')
+  const { health, mana } = await expectNowShown(page)
+
+  expect(mana.box.x).toBeCloseTo(health.box.x, 1)
+  expect(mana.box.y).toBeGreaterThanOrEqual(health.box.y + health.box.height)
+  expect((await rectOf(headerOf(page).header)).height).toBeGreaterThan(HEADER_HEIGHT)
+})
+
+test('폭 320px, 더 크게: 머리글이 두 줄이어도 안내 칸은 연결 아이콘의 바로 아래에 뜬다', async ({
+  page,
+}) => {
+  await enterWithFourDigits(page, { width: 320, height: 844 }, 'larger')
+  const { header, plug } = headerOf(page)
+  expect((await rectOf(header)).height).toBeGreaterThan(HEADER_HEIGHT)
+
+  await plug.click()
+
+  const notice = page.getByText('길게 누르면 끊깁니다').locator('..')
+  await expect(notice).toBeInViewport({ ratio: 1 })
+  expect((await rectOf(notice)).y).toBeCloseTo((await rectOf(plug)).bottom, 0)
+})
+
+for (const [label, size] of SIZES) {
+  test(`폭 320px, ${label}: 끊겨서 흐려져도 체력과 도력의 자리는 그대로다`, async ({ page }) => {
+    const { close } = await enterWithFourDigits(page, { width: 320, height: 844 }, size)
+    const { vitals } = headerOf(page)
+    const before = await measureVitals(vitals)
+
+    await close()
+    await expect(vitals).toHaveAccessibleDescription('연결이 끊겨 지금 값이 아닙니다')
+
+    expect(await measureVitals(vitals)).toEqual(before)
+  })
+}
+
+test('390×280: 체력과 도력이 화면 안에 다 보인다', async ({ page }) => {
+  await enterWithFourDigits(page, { width: 390, height: 280 })
+  await expect(headerOf(page).vitals).toBeInViewport({ ratio: 1 })
+  await expectNowShown(page)
+})
+
+test('키보드가 올라온 휴대폰: 스탯을 받아도 머리글의 바로 아래에 탭 줄이 온다', async ({
+  page,
+}) => {
+  await enterWithFourDigits(page, PHONE_KEYBOARD)
+  const tabs = await rectOf(page.getByRole('group', { name: '보기' }))
+  expect(tabs.y).toBeCloseTo((await rectOf(headerOf(page).header)).bottom, 0)
+})

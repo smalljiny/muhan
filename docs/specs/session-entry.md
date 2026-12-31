@@ -88,7 +88,7 @@
 
 `status`가 `ready`가 아니면 게임 화면의 방 패널, 나 패널, 입력 영역의 조작을 막는다. 입력란은 막지 않는다.
 
-머리글의 `재연결`은 더블클릭해도 한 번만 다시 연결한다.
+머리글의 `재연결`은 더블클릭해도 한 번만 다시 연결한다. 좁은 화면에서는 끊긴 모양의 연결 아이콘이 같은 일을 한다([`transport-shell.md`](transport-shell.md) §연결 아이콘).
 
 ### 에러 표면화
 
@@ -122,7 +122,7 @@
 
 **닫기 조작** — 배너와 안내의 `닫기` 버튼은 `WsClient.dismissError()`를 호출해 코드(transient·sticky)와 무관하게 `lastError`를 지운다. `lastError`가 이미 없으면 구독자에게 알리지 않는다.
 
-**전송 계층 오류를 배너에 띄우지 않는 근거** — 스냅샷의 `errors`(send/receive-validation·parse·not-connected·socket)는 개발 진단 채널이다. 연결 상태는 `ConnectionStatus`가 따로 보여 주며, 배너에 합치려면 서버 `ErrorCode`와 클라이언트 오류 타입을 하나의 표시 모델로 합쳐야 한다. 그래서 배너는 서버 `error` 이벤트와 클라이언트가 만든 거절만 다룬다.
+**전송 계층 오류를 배너에 띄우지 않는 근거** — 스냅샷의 `errors`(send/receive-validation·parse·not-connected·socket)는 개발 진단 채널이다. 연결 상태는 머리글의 `ConnectionStatus`(좁은 화면은 `ConnectionPlug`)가 따로 보여 주며, 배너에 합치려면 서버 `ErrorCode`와 클라이언트 오류 타입을 하나의 표시 모델로 합쳐야 한다. 그래서 배너는 서버 `error` 이벤트와 클라이언트가 만든 거절만 다룬다.
 
 ### 검증
 

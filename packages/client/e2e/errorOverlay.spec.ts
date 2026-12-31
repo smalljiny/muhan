@@ -21,7 +21,7 @@ const SCREENS = [
   ['390×450', PHONE_KEYBOARD],
 ] as const
 type Viewport = Readonly<{ width: number; height: number }>
-/** 이 폭부터 체력 표시와 출구 줄이 로그의 위아래에 있다. */
+/** 이 폭부터 체력 표시가 머리글에, 출구 줄이 로그의 아래에 있다. */
 const NARROW_WIDTH = 1080
 
 const ERROR: ServerEvent = { type: 'error', code: 'internal', message: '잠시 뒤 다시 하세요.' }

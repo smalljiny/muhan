@@ -148,6 +148,7 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
   // 만들던 캐릭터. 게임 소켓이 다시 붙어도 남고, 게임에 들어가거나 로그아웃하면 버린다.
   const creation = useCharacterDraft(snapshot, (request) => client.createCharacter(request))
   const reconnect = useCallback(() => client.reconnect(), [client])
+  const disconnect = useCallback(() => client.disconnect(), [client])
   const errors: OverlaidErrors = {
     error: lastError,
     onDismissError: () => client.dismissError(),
@@ -172,7 +173,10 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
       <Header
         room={entered ? snapshot.room : null}
         status={snapshot.status}
+        stats={entered ? snapshot.stats : null}
+        statsStale={snapshot.statsStale}
         onReconnect={reconnect}
+        onDisconnect={disconnect}
         onBack={creation.creating ? creation.close : null}
         optionsButton={entered ? optionsButton.wide : null}
         // 진입하기 전에는 패널 버튼이 없어 좁은 화면에서도 머리글에 둔다.

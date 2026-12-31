@@ -1,10 +1,12 @@
 // WsClient stats 상태 — character:stats 스냅샷이 snapshot.stats를 통째로 교체하고,
 // 다른 이벤트·재연결로는 바뀌지 않으며, 다른 캐릭터의 값이 남지 않음을 검증한다.
+// 끊긴 때부터 새 값을 받을 때까지 statsStale이 참인지도 본다.
 import { describe, it, expect } from 'vitest'
 import type { ServerEvent } from 'shared'
 import { makeRoom, roomEvent } from '../test/roomFixtures.testutil.js'
 import { makeStats, statsEvent } from '../test/statsFixtures.testutil.js'
 import { connectedHarness, makeHarness } from '../test/wsHarness.testutil.js'
+import type { WsClientSnapshot } from './wsClient.js'
 
 const STATS_A = makeStats()
 
@@ -103,5 +105,65 @@ describe('WsClient stats state', () => {
     expect(client.getSnapshot().stats).toBe(before)
     last().emit({ type: 'session:resumed', characterId: 'c2' })
     expect(client.getSnapshot().stats).toBeNull()
+  })
+})
+
+describe('WsClient statsStale', () => {
+  function enteredHarness() {
+    const harness = connectedHarness()
+    harness.last().emit({ type: 'session:entered', characterId: 'c1' })
+    harness.last().emit(statsEvent(STATS_A))
+    return harness
+  }
+
+  it('처음과 연결된 동안에는 거짓이다', () => {
+    const { client } = makeHarness()
+    expect(client.getSnapshot().statsStale).toBe(false)
+    expect(enteredHarness().client.getSnapshot().statsStale).toBe(false)
+  })
+
+  it.each([
+    ['스스로 끊으면', ({ client }: ReturnType<typeof enteredHarness>) => client.disconnect()],
+    ['서버가 닫으면', ({ last }: ReturnType<typeof enteredHarness>) => last().close()],
+  ])('%s 참이 되고 값은 그대로다', (_name, cut) => {
+    const harness = enteredHarness()
+    const before = harness.client.getSnapshot().stats
+    cut(harness)
+    expect(harness.client.getSnapshot().statsStale).toBe(true)
+    expect(harness.client.getSnapshot().stats).toBe(before)
+  })
+
+  it('같은 캐릭터로 재개해도 새 character:stats를 받을 때까지 참이다', () => {
+    const { client, last } = enteredHarness()
+    const before = client.getSnapshot().stats
+    client.disconnect()
+    client.reconnect()
+    last().fireOpen()
+    last().emit({ type: 'session:resumed', characterId: 'c1' })
+    last().emit(roomEvent(makeRoom()))
+    last().emit(PROGRESS_TRAINED)
+    last().emit(ITEM_GOT_GOLD)
+    expect(client.getSnapshot().statsStale).toBe(true)
+    expect(client.getSnapshot().stats).toBe(before)
+
+    last().emit(statsEvent(STATS_B))
+    expect(client.getSnapshot().statsStale).toBe(false)
+    last().emit(PROGRESS_TRAINED)
+    expect(client.getSnapshot().statsStale).toBe(false)
+  })
+
+  it('구독자가 끊긴 상태와 새 값을 처음 본 스냅샷에서 이미 바뀌어 있다', () => {
+    const { client, last } = enteredHarness()
+    const seen: WsClientSnapshot[] = []
+    client.subscribe(() => seen.push(client.getSnapshot()))
+
+    last().close()
+    expect(seen.find(({ status }) => status === 'disconnected')?.statsStale).toBe(true)
+
+    client.reconnect()
+    last().fireOpen()
+    last().emit({ type: 'session:resumed', characterId: 'c1' })
+    last().emit(statsEvent(STATS_B))
+    expect(seen.find(({ stats }) => stats?.hpCurrent === STATS_B.hpCurrent)?.statsStale).toBe(false)
   })
 })
