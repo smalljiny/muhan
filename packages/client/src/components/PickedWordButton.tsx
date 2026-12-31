@@ -4,16 +4,19 @@ import type { MouseEvent } from 'react'
 
 import { isRepeatedClick } from './pressOnce'
 import styles from './PickedWordButton.module.css'
+import type { FocusHandlers } from './useFocusKeeper'
 
 export interface PickedWordButtonProps {
   /** 앞뒤 공백을 뗀 글. */
   text: string
   onPress: (event: MouseEvent) => void
+  focusHandlers?: FocusHandlers | undefined
 }
 
-export function PickedWordButton({ text, onPress }: PickedWordButtonProps) {
+export function PickedWordButton({ text, onPress, focusHandlers }: PickedWordButtonProps) {
   return (
     <button
+      {...focusHandlers}
       type="button"
       className={styles.picked}
       aria-label={`${text} 지우기`}

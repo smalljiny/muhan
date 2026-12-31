@@ -23,9 +23,11 @@ import {
   type RegionMap,
 } from '../transport/mapState'
 import { swallowHeldEscape } from './heldEscape'
+import { COMMAND_INPUT_ID, OPEN_LINE_ID } from './lineElements'
 import { isComposingKey } from './pressOnce'
 import { focusContainer } from './useFocusKeeper'
-import { useNarrowViewport } from './useNarrowViewport'
+import { useNarrowViewport, useTouchLayout } from './useNarrowViewport'
+import { ELEMENT_ID } from './usePanelSheet'
 
 /** 지도를 청하고, 보냈으면 참을 돌려준다. */
 type SendRequest = () => boolean
@@ -65,7 +67,7 @@ interface RegionMapOptions {
   readonly refreshMap: (regionId: number) => boolean
 }
 
-/** 어디서 열었는지. 닫으면 버튼은 그때 보이는 `지도`나 `메뉴`로, 명령은 입력줄로 초점이 돌아간다. */
+/** 어디서 열었는지. 닫으면 버튼은 그때 보이는 `지도`나 `메뉴`로, 명령은 lineEntry로 초점이 돌아간다. */
 type MapOpener = 'button' | 'command'
 
 export interface ShownRegionMap {
@@ -97,7 +99,16 @@ export interface RegionMapView {
   readonly close: () => void
 }
 
-const commandInput = () => document.getElementById('command-input')
+/**
+ * 명령을 치러 돌아갈 자리. 입력란이나, 입력줄이 없으면 `입력`이다. 터치 화면에서 `메뉴`가 보이는 동안의 입력란은 한 줄
+ * 대화의 것이고, 초점을 주면 화면 키보드가 뜨므로 `메뉴`에 둔다. 방 패널이 `메뉴`를 덮었으면 mapButton은 그 패널의
+ * `지도`다. 버튼 상태의 규칙은 useTypingMode의 focusEntry와 같다.
+ */
+function lineEntry(touch: boolean, mapButton: HTMLElement | null): HTMLElement | null {
+  const openLine = document.getElementById(OPEN_LINE_ID)
+  if (openLine !== null) return openLine
+  return (touch ? mapButton : null) ?? document.getElementById(COMMAND_INPUT_ID)
+}
 
 /** 스냅샷이 바뀐 뒤의 상태. 바뀔 것이 없으면 받은 것을 그대로 돌려준다. */
 function settle(view: View, { mapState: { map, request }, usable }: RegionMapOptions): View {
@@ -187,17 +198,22 @@ function mayTakeFocus(opener: HTMLElement | null, frame: HTMLElement): boolean {
   return activeElement === document.body || activeElement === opener
 }
 
-/** 사라졌거나 못 쓰게 된 요소는 초점을 받지 않으므로, 받지 않았으면 입력줄로 옮긴다. */
-function returnFocus(opener: HTMLElement | null): void {
+/**
+ * 사라졌거나 못 쓰게 된 요소는 초점을 받지 않으므로, 받지 않았으면 entry로 옮긴다. 방 패널의 `지도`가 끊겨 둘 다 받지
+ * 못하면 그 패널에 둔다.
+ */
+function returnFocus(opener: HTMLElement | null, entry: HTMLElement | null): void {
   opener?.focus()
-  if (document.activeElement !== opener) commandInput()?.focus()
+  if (document.activeElement !== opener) entry?.focus()
+  const roomPanel = document.getElementById(ELEMENT_ID.room)
+  if (document.activeElement === document.body && roomPanel !== null) focusContainer(roomPanel)
 }
 
 /**
  * 열리면 지도로, 닫히면 연 곳으로 초점을 옮긴다. 저절로 닫혔으면 초점이 지도와 함께 사라졌을 때만 옮긴다. 화면 전체로 열리거나
  * 연 채로 좁아지면 지도 밖의 모든 것이 막히므로, 초점이 어디에 있었든 지도로 옮긴다.
  */
-function useMapFocus(isOpen: boolean, fullScreen: boolean) {
+function useMapFocus(isOpen: boolean, fullScreen: boolean, touch: boolean) {
   const frameRef = useRef<HTMLElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const opener = useRef<MapOpener>('command')
@@ -206,7 +222,8 @@ function useMapFocus(isOpen: boolean, fullScreen: boolean) {
 
   useLayoutEffect(() => {
     const frame = frameRef.current
-    const from = opener.current === 'button' ? buttonRef.current : commandInput()
+    const entry = lineEntry(touch, buttonRef.current)
+    const from = opener.current === 'button' ? buttonRef.current : entry
     const changed = isOpen !== wasOpen.current
     wasOpen.current = isOpen
     if (isOpen) {
@@ -214,9 +231,9 @@ function useMapFocus(isOpen: boolean, fullScreen: boolean) {
       if (frame === null || frame.contains(document.activeElement)) return
       if (fullScreen || (changed && mayTakeFocus(from, frame))) focusContainer(frame)
     } else if (changed && (closedByUser.current || document.activeElement === document.body)) {
-      returnFocus(from)
+      returnFocus(from, entry)
     }
-  }, [isOpen, fullScreen])
+  }, [isOpen, fullScreen, touch])
 
   return { frameRef, buttonRef, opener, closedByUser }
 }
@@ -250,7 +267,11 @@ export function useRegionMap(options: RegionMapOptions): RegionMapView {
   const isOpen = view.kind === 'open'
   const isActive = view.kind !== 'closed'
   const fullScreen = useNarrowViewport() && isOpen
-  const { frameRef, buttonRef, opener, closedByUser } = useMapFocus(isOpen, fullScreen)
+  const { frameRef, buttonRef, opener, closedByUser } = useMapFocus(
+    isOpen,
+    fullScreen,
+    useTouchLayout(),
+  )
   useScheduledRequest(view, setView, options)
 
   const ask = (regionId: number, delay: number) =>

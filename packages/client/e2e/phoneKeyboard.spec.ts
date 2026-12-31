@@ -8,7 +8,7 @@ import { makeStats, statsEvent } from '../src/test/statsFixtures.testutil'
 import { brokenText } from './brokenText'
 import { serveGame } from './fakeGameServer'
 import { centerOf } from './regionMapScreen'
-import { expectPressable, menuButton, rectOf, saveTextSize } from './screenFit'
+import { DESKTOP, expectPressable, menuButton, rectOf, saveTextSize } from './screenFit'
 
 // 휴대폰의 입력줄 여닫기와 화면 키보드 e2e — 버튼이 어디에 있고 눌리는지, 이어 두드린 손가락이 무엇에 떨어지는지,
 // 무엇이 보이는 화면 안에 있는지는 jsdom이 모른다. Chromium에는 화면 키보드가 없어 가짜 visualViewport로 보이는
@@ -337,6 +337,39 @@ for (const viewport of PHONES) {
     await expectTouchable(buttonOf(page, '입력'))
   })
 }
+
+test('초점이 있던 입력, 입력란, 보내기가 사라지면 그 자리를 대신하는 것에 초점이 있다', async ({
+  page,
+}) => {
+  const phone = { width: 390, height: 664 }
+  const { send } = await enter(page, phone)
+  const input = commandInput(page)
+  const open = buttonOf(page, '입력')
+  await open.focus()
+  await page.setViewportSize(DESKTOP)
+  await expect(input).toBeFocused()
+  await page.setViewportSize(phone)
+  await expect(open).toBeFocused()
+
+  send(DIALOG)
+  await expect(menuButton(page)).toBeFocused()
+  await expect(input).toBeVisible()
+
+  await page.setViewportSize(DESKTOP)
+  // 넓은 배치를 그리기 전에 초점을 주면 입력 상태가 된다.
+  await expect(menuButton(page)).toHaveCount(0)
+  await input.focus()
+  await page.setViewportSize(phone)
+  await expect(menuButton(page)).toBeFocused()
+
+  await input.tap()
+  await input.fill('예')
+  await buttonOf(page, '닫기').tap()
+  await pause(page)
+  await buttonOf(page, '보내기').tap()
+  await expect(input).toHaveCount(0)
+  await expect(open).toBeFocused()
+})
 
 /** 처음에는 레이아웃 전체가 보이는 가짜 visualViewport를 넣는다. */
 const fakeVisualViewport = (page: Page) =>

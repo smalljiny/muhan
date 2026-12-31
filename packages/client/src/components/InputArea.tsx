@@ -40,6 +40,7 @@ import { ChannelFilter } from './ChannelFilter'
 import { CommandInput, type CommandInputProps } from './CommandInput'
 import { ComposeBox, type ComposeBoxProps } from './ComposeBox'
 import styles from './InputArea.module.css'
+import { OPEN_LINE_ID } from './lineElements'
 import type { PickedProduct } from './logTable'
 import { isRepeatedClick, preventHeldEnter } from './pressOnce'
 import { SpellDrawer } from './SpellDrawer'
@@ -301,6 +302,7 @@ type LineEntryProps = Omit<CommandInputProps, 'held' | 'saying' | 'disabled'> & 
   disabled: boolean
   onClose: (() => void) | undefined
   formRef: Ref<HTMLFormElement>
+  focusHandlers: FocusHandlers
   onInputFocus: (() => void) | undefined
   blocksPress: (at: number) => boolean
   onPointerClose: () => void
@@ -353,7 +355,7 @@ export function InputArea({
 }: InputAreaProps) {
   const boxOpen = compose !== null
   const typingMode = useTypingMode({ touch, boxOpen, size: visibleSize, menuRef })
-  const { typing, focusRequest, focusLine } = typingMode
+  const { typing, focusRequest, focusLine, focusHandlers } = typingMode
   const blocksDialogTap = useDialogTapGuard({ touch, typing, composing })
   const { line, filled, changeLine, fill } = useInputLine(fillRequest, onUnpick, focusLine)
   // 폭만 좁은 화면에서 손가락으로 눌렀을 때 입력란에 초점을 두면 화면 키보드가 올라온다. 터치 배치는 `입력`에 둔다.
@@ -432,7 +434,9 @@ export function InputArea({
             suggestions={suggestions}
             text={text}
             idle={!composing && text.trim() === ''}
-            picked={pickedWord === '' ? null : { text: pickedWord, onClear: clearPicked }}
+            picked={
+              pickedWord === '' ? null : { text: pickedWord, onClear: clearPicked, focusHandlers }
+            }
             canTrain={
               characterClass !== null && canTrainHere(characterClass, room?.trainingClass ?? null)
             }
@@ -453,8 +457,9 @@ export function InputArea({
         )}
         {!lineShown && (
           <button
+            {...focusHandlers}
             ref={typingMode.openButtonRef}
-            id="open-line"
+            id={OPEN_LINE_ID}
             type="button"
             className={styles.open}
             onKeyDown={preventHeldEnter}
@@ -471,6 +476,7 @@ export function InputArea({
             text={text}
             onRun={runFromBar}
             disabled={disabled}
+            focusHandlers={focusHandlers}
           />
         )}
         {lineShown && (
@@ -485,6 +491,7 @@ export function InputArea({
             focusRequest={focusRequest}
             onClose={typing ? typingMode.close : undefined}
             formRef={typingMode.lineRef}
+            focusHandlers={focusHandlers}
             onInputFocus={touch ? typingMode.noteInputFocus : undefined}
             blocksPress={blocksDialogTap}
             disabled={disabled}

@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef, type MouseEvent } from 'react'
 import type { TellSuggestion } from '../commandLine/suggestions'
 import { isPointerClick, isRepeatedClick, RAPID_PRESS_MS } from './pressOnce'
 import styles from './TellButton.module.css'
+import type { FocusHandlers } from './useFocusKeeper'
 
 export interface TellButtonProps {
   /** null이면 그리지 않는다. 막 온 것을 알 수 있게, 없을 때도 이 컴포넌트는 남겨 둔다. */
@@ -14,6 +15,7 @@ export interface TellButtonProps {
   /** 이 글을 친 것처럼 보낸다. at은 누른 때(이벤트의 timeStamp)다. */
   onRun: (text: string, byPointer: boolean, at: number) => void
   disabled: boolean
+  focusHandlers?: FocusHandlers | undefined
 }
 
 /** 글은 그대로인데 막 나타났거나 대상이 바뀐 버튼을 눌렀는지 알리는 함수를 돌려준다. label은 없으면 null이다. */
@@ -36,7 +38,7 @@ function useArrival(label: string | null, text: string): (at: number) => boolean
   }
 }
 
-export function TellButton({ suggestion, text, onRun, disabled }: TellButtonProps) {
+export function TellButton({ suggestion, text, onRun, disabled, focusHandlers }: TellButtonProps) {
   const pressArrival = useArrival(suggestion?.label ?? null, text)
   if (suggestion === null) return null
 
@@ -50,6 +52,7 @@ export function TellButton({ suggestion, text, onRun, disabled }: TellButtonProp
     <button
       // 누르는 동안 대상이 바뀌면 다른 버튼이 되어 그 누름을 이어받지 않는다.
       key={suggestion.label}
+      {...focusHandlers}
       type="button"
       className={styles.tell}
       disabled={disabled}

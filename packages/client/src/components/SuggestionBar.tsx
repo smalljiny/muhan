@@ -42,6 +42,7 @@ interface PickedWord {
   /** 앞뒤 공백을 뗀 글. 비어 있지 않다. */
   text: string
   onClear: () => void
+  focusHandlers?: FocusHandlers
 }
 
 export interface SuggestionBarProps {
@@ -469,6 +470,7 @@ export function SuggestionBar({
       {picked !== null && (
         <PickedWordButton
           text={picked.text}
+          focusHandlers={picked.focusHandlers}
           onPress={(event) => {
             if (linePresses.blocks(event)) return
             if (pressArrival(PICKED_KEY, event.timeStamp)) return

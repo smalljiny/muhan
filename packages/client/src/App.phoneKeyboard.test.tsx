@@ -18,6 +18,7 @@ import {
   button,
   expectButtonState,
   expectTypingState,
+  openAndWrite,
   PHONE,
   queryButton,
   queryGroup,
@@ -54,11 +55,6 @@ afterEach(() => {
 
 const queryDrawer = () => queryGroup('주문 고르기')
 const shopRow = () => button('단검 30냥')
-/** 입력줄을 열어 글을 쓴다. */
-const openAndWrite = (text: string) => {
-  tap('입력')
-  write(text)
-}
 
 describe('App 터치 화면에서 입력줄을 여닫기', () => {
   it('처음에는 버튼 두 줄과 입력만 있고, 누르면 바로 입력란에 초점이 간다', () => {

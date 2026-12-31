@@ -6,7 +6,9 @@ import { useLayoutEffect, useRef, type FormEvent, type KeyboardEvent, type Ref }
 
 import { recallNewer, recallOlder, typedLine, type InputLine } from '../commandLine/commandHistory'
 import styles from './CommandInput.module.css'
+import { COMMAND_INPUT_ID } from './lineElements'
 import { isComposingKey, isPointerClick, isRepeatedClick, preventHeldEnter } from './pressOnce'
+import type { FocusHandlers } from './useFocusKeeper'
 
 export interface CommandInputProps {
   /** 입력줄의 글과 불러온 명령의 자리. 입력란 밖에서도 읽고 바꾸므로 부르는 쪽이 든다. */
@@ -30,6 +32,8 @@ export interface CommandInputProps {
   /** 입력줄을 닫는다. 있으면 `닫기`가 있고, `보내기`를 눌러도 입력란의 초점을 가져가지 않는다. */
   onClose?: (() => void) | undefined
   formRef?: Ref<HTMLFormElement>
+  /** 입력줄이 통째로 사라질 때의 초점을 되찾으려고 form에 건다. */
+  focusHandlers?: FocusHandlers
   /** 입력란이 초점을 받을 때마다 부른다. */
   onInputFocus?: (() => void) | undefined
   /** `보내기`를 마우스나 손가락으로 누른 때(이벤트의 timeStamp)를 받아, 보내지 않을 것이면 참이다. */
@@ -58,7 +62,7 @@ function lineAfterKey(
 export function CommandInput(props: CommandInputProps) {
   const { line, onLineChange, onSubmit, disabled, placeholder, history, onClose } = props
   const { allowEmpty = false, held = false, saying = false, hint, focusRequest = 0 } = props
-  const { formRef, onInputFocus, blocksPress } = props
+  const { formRef, focusHandlers, onInputFocus, blocksPress } = props
   const { text } = line
   const inputRef = useRef<HTMLInputElement>(null)
   const caretToEnd = useRef(false)
@@ -112,18 +116,18 @@ export function CommandInput(props: CommandInputProps) {
   }
 
   return (
-    <form ref={formRef} onSubmit={handleSubmit}>
+    <form ref={formRef} onSubmit={handleSubmit} {...focusHandlers}>
       {hint !== undefined && hint !== '' && <p className={styles.hint}>{hint}</p>}
       <div className={onClose === undefined ? styles.box : `${styles.box} ${styles.closable}`}>
         <span className={styles.mark} aria-hidden="true">
           &gt;
         </span>
-        <label htmlFor="command-input" className="visually-hidden">
+        <label htmlFor={COMMAND_INPUT_ID} className="visually-hidden">
           명령
         </label>
         <input
           ref={inputRef}
-          id="command-input"
+          id={COMMAND_INPUT_ID}
           className={styles.input}
           value={text}
           placeholder={placeholder}

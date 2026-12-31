@@ -19,6 +19,11 @@ export const queryInput = () => screen.queryByRole('textbox', { name: '명령' }
 export const queryGroup = (name: string) => screen.queryByRole('group', { name })
 export const tap = (name: string) => fireEvent.click(button(name), { detail: 1 })
 export const write = (text: string) => fireEvent.change(input(), { target: { value: text } })
+/** 입력줄을 열어 글을 쓴다. */
+export const openAndWrite = (text: string) => {
+  tap('입력')
+  write(text)
+}
 
 /** 버튼 상태의 두 줄이 있고 `닫기`가 없다. */
 function expectButtonRows(): void {
