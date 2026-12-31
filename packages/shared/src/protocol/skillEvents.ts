@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { containsForbiddenNameChars } from './chatText.js'
+import { TARGET_HEALTH_MISMATCH, hasBarOnlyWhen, healthBarSchema } from './healthBar.js'
 import { occupantRefShape } from './occupantRef.js'
 import { meleeSkillSchema, selfBuffSkillSchema } from './skillCommands.js'
 import { turnCooldownSkillSchema } from './skillCommands.js'
@@ -16,7 +17,8 @@ import { turnCooldownSkillSchema } from './skillCommands.js'
  * - `skill:selfBuffExpired` — 만료 정리 루틴이 효과를 정리할 때 **본인에게만** 기술 1개마다 1건.
  *
  * 직업 전투 기술(melee-attack-skills 스펙 §3.2) — 굴림까지 간 경우에만 나간다.
- * - `skill:meleeResult` — **본인에게** 1회. target은 몬스터·사람 판별 유니온이다.
+ * - `skill:meleeResult` — **본인에게** 1회. target은 몬스터·사람 판별 유니온이다. targetHealth는 차기가 맞았을
+ *   때만 대상의 체력 막대이고 나머지는 null이다(v95). 원본에서 막대를 그리는 기술이 차기뿐이다(command8.c:1301).
  * - `skill:meleeReceived` — 사람 **피해자에게** 1회. 피해자가 보지 못하는 공격자면 attacker가 null이다.
  * - `skill:meleeObserved` — 공격자(사람 대상이면 피해자도)를 뺀 같은 방 플레이어에게 1건씩. 원본 방 문구에
  *   수치가 없어 damage를 싣지 않는다.
@@ -74,8 +76,13 @@ export const meleeSkillResultEventSchema = z
     target: meleeTargetSchema,
     ...meleeOutcomeShape,
     damage: meleeDamageSchema,
+    targetHealth: healthBarSchema.nullable(),
   })
   .refine(circleNeverKills, { message: CIRCLE_DIED_MESSAGE, path: ['died'] })
+  .refine(
+    (e) => hasBarOnlyWhen(e.skill === 'kick' && e.succeeded, e.targetHealth),
+    TARGET_HEALTH_MISMATCH,
+  )
 
 export const meleeSkillReceivedEventSchema = z
   .strictObject({

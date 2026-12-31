@@ -168,6 +168,7 @@ const MAGIC_CASES: readonly Case[] = [
       targetName: '들쥐',
       damage: 3,
       killed: true,
+      targetHealth: { cells: 8, tier: 'yellow' },
     },
     '당신은 화염 주문을 들쥐에게 걸었습니다. 주문이 3만큼의 피해를 주었습니다. 당신은 들쥐를 죽였습니다.',
   ],

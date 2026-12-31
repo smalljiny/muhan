@@ -6,6 +6,7 @@ import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
 import { ARMOR } from '../../items/taxonomy.js'
 import { PDINVI, PINVIS } from '../../world/hexFlags.js'
 import { RNOKIL, RSUVIV } from '../../world/moveGates.js'
+import { CARETAKER } from '../../combat/constants.js'
 import { minRollRng } from '../../combat/dice.testutil.js'
 import { grantBlind } from '../../combat/statusEffects.js'
 import { assemblePlayerCombatState } from '../../combat/assemblePlayerCombatState.js'
@@ -16,6 +17,7 @@ import {
   attackCommand,
   dropsWeapon,
   receivedBy,
+  receivedByOthers,
   run,
   setup,
   type AttackHarness,
@@ -534,6 +536,50 @@ describe('사람 대상 — 통과와 피해자 생존(§3.5, D7)', () => {
     expect(h.logger.error).toHaveBeenCalledTimes(1)
     expect(receivedBy(h.sendToCharacter, VICTIM).map((e) => e.type)).toEqual(['combat:pvpReceived'])
     expect(h.markCharacterDirty.mock.calls.filter(([id]) => id === VICTIM)).toEqual([])
+  })
+})
+
+// ── 대상의 체력 막대 ────────────────────────────────────────────────────────
+
+describe('사람 대상 — 대상의 체력 막대', () => {
+  /** 기본 최대 체력이 1400인 피해자. 때린 뒤의 체력은 1400에서 9칸, 1500에서 8칸이다. */
+  const sturdy = (over: Partial<Character> = {}): Character =>
+    victim({ class: CARETAKER, hpMaxBonus: 600, hpCurrent: 801, ...over })
+
+  it.each([
+    ['기본 최대치', {}, 9],
+    ['잠력격발 중이면 최대치 +100', { upDmg: { until: NOW + 600, readyAt: NOW + 1200 } }, 8],
+  ])('명중하면 피해를 뺀 체력의 막대를 싣는다 — %s', (_label, over, cells) => {
+    const h = pvpSetup({ others: [sturdy(over), observer()] })
+
+    const events = run(h.handler, attackCommand('홍길동'))
+
+    const hp = h.combatRegistry.get(VICTIM)?.hpCurrent ?? 0
+    // 전제 — 이 범위에서만 두 최대치의 칸 수가 9와 8로 갈린다.
+    expect(hp).toBeGreaterThan(750)
+    expect(hp).toBeLessThan(800)
+    expect(events[0]).toMatchObject({ hit: true, targetHealth: { cells, tier: 'yellow' } })
+  })
+
+  it('빗나가면 null이다', () => {
+    const h = pvpSetup({ rng: minRollRng })
+
+    const events = run(h.handler, attackCommand('홍길동'))
+
+    expect(events[0]).toMatchObject({ hit: false, targetHealth: null })
+  })
+
+  it('공격자만 받고 피해자와 구경꾼에게는 새지 않는다', () => {
+    const h = pvpSetup({ others: [sturdy(), observer()] })
+
+    const events = run(h.handler, attackCommand('홍길동'))
+
+    expect(events[0]).toMatchObject({ targetHealth: { cells: 9, tier: 'yellow' } })
+    expect(receivedBy(h.sendToCharacter, VICTIM).length).toBeGreaterThan(0)
+    expect(receivedBy(h.sendToCharacter, OBSERVER).length).toBeGreaterThan(0)
+    expect(JSON.stringify(receivedByOthers(h.sendToCharacter, ATTACKER))).not.toContain(
+      'targetHealth',
+    )
   })
 })
 

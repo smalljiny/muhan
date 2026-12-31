@@ -74,7 +74,13 @@ describe('WsClient room state', () => {
         fumble: false,
         expDrained: null,
       },
-      counter: { hit: true, damage: 5, critical: false, fumble: false },
+      counter: {
+        hit: true,
+        damage: 5,
+        critical: false,
+        fumble: false,
+        targetHealth: { cells: 8, tier: 'yellow' },
+      },
       monsterDied: true,
       youDied: false,
     }

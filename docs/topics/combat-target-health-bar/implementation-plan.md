@@ -126,29 +126,30 @@
   관련 이슈: #553
   ```
 
-### [ ] Story 2: 라운드 보고서에 반격 직후의 몬스터 체력을 남긴다
+### [x] Story 2: 라운드 보고서에 반격 직후의 몬스터 체력을 남긴다
 - **Type**: tdd
 - **Goal**: `CombatRoundReport.counters`의 원소마다 그 반격 직후의 몬스터 체력을 `creatureHpAfter`로 기록한다.
 - **Tasks**:
-  - [ ] T2.1 — 반격마다 체력이 다르게 남는 것을 테스트로 적는다
+  - [x] T2.1 — 반격마다 체력이 다르게 남는 것을 테스트로 적는다
     - 파일: `packages/server/src/combat/combatTick.test.ts`. "counters는 실제 굴린 반격만 굴린 순서대로 담는다" 사례의 준비를 따른다.
     - 두 사람이 차례로 맞히면 첫 원소는 처음 체력에서 첫 피해만, 둘째 원소는 두 피해를 모두 뺀 값이다. 라운드 끝의 `creature.hpcur`와 첫 원소가 다르다.
     - 빗나간 반격은 앞의 체력 그대로이고, 처치한 반격은 1 미만이다.
-  - [ ] T2.2 — 고치기 전 코드에서 새 사례가 단정 실패로 끝나는지 확인한다
+  - [x] T2.2 — 고치기 전 코드에서 새 사례가 단정 실패로 끝나는지 확인한다
     - 필드가 없어 `undefined`와 견주다 실패하는 것이 맞다.
-  - [ ] T2.3 — 보고서에 creatureHpAfter를 더한다
+  - [x] T2.3 — 보고서에 creatureHpAfter를 더한다
     - `packages/server/src/combat/combatTick.ts`: `CombatRoundReport.counters`와 지역 배열의 타입에 `creatureHpAfter: number`를 더한다. 공격 결과를 먼저 받은 뒤 `creature.hpcur`를 읽어 `fireDeath`보다 앞에서 함께 넣는다.
     - 굴림의 횟수와 순서, 쿨다운, 사망 처리의 순서는 그대로 둔다.
-  - [ ] T2.4 — counters를 적은 서버 fixture에 새 필드를 더한다
+  - [x] T2.4 — counters를 적은 서버 fixture에 새 필드를 더한다
     - "기존 테스트에서 바꿀 곳"의 Story 2 표
-  - [ ] T2.5 — 전투 디버그 로그의 필드가 그대로인지 확인한다
+  - [x] T2.5 — 전투 디버그 로그의 필드가 그대로인지 확인한다
     - `combatRoundNotifier.ts`의 로그에는 체력을 더하지 않는다.
 - **Completion Criteria**:
-  - [ ] T2.1의 새 사례가 고치기 전 코드에서 단정 실패로 끝난 것을 확인했다.
-  - [ ] 통과한다: `pnpm --filter server exec vitest run src/combat src/ws/combatRoundProjection.test.ts src/ws/combatRoundNotifier.test.ts src/ws/combatRoundNotifier.expDrain.test.ts src/ws/combatRoundNotifier.weaponDrop.test.ts src/ws/combatDebugLog.test.ts`
-  - [ ] 굴림과 사망 처리의 순서를 보는 기존 `combatTick*.test.ts` 사례를 고치지 않고 통과한다.
-  - [ ] `combatDebugLog.test.ts`의 로그 기대값을 고치지 않고 통과한다.
-  - [ ] 저장소 루트에서 `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 모두 exit 0이다.
+  - [x] T2.1의 새 사례가 고치기 전 코드에서 단정 실패로 끝난 것을 확인했다.
+  - [x] 통과한다: `pnpm --filter server exec vitest run src/combat src/ws/combatRoundProjection.test.ts src/ws/combatRoundNotifier.test.ts src/ws/combatRoundNotifier.expDrain.test.ts src/ws/combatRoundNotifier.weaponDrop.test.ts src/ws/combatDebugLog.test.ts`
+  - [x] 굴림과 사망 처리의 순서를 보는 기존 `combatTick*.test.ts` 사례를 고치지 않고 통과한다.
+  - [x] `combatDebugLog.test.ts`의 로그 기대값을 고치지 않고 통과한다.
+  - [x] 저장소 루트에서 `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 모두 exit 0이다.
+- **Done**: e4713268c1c8eb783a9b396ae0110c7d8e5d822d
 - **Commit**: `feat(server): 라운드 보고서에 반격 직후의 몬스터 체력을 남긴다`
   ```
   여러 사람이 차례로 반격하면 라운드 끝의 체력에는 뒤에 때린 사람의 피해까지

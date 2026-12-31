@@ -1,10 +1,18 @@
-import type { Character, ClientCommand, RoomNode, ServerEvent } from 'shared'
+import {
+  resolveEffectiveHpMax,
+  type Character,
+  type ClientCommand,
+  type HealthBar,
+  type RoomNode,
+  type ServerEvent,
+} from 'shared'
 import type { ActorContext } from '../actorContext.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { AttackDescriptor } from '../../combat/resolveAttack.js'
 import { applyVitals } from '../../combat/applyVitals.js'
 import type { PlayerCombatState } from '../../combat/playerState.js'
 import type { initiateAttack } from '../../combat/initiateAttack.js'
+import { computeHpBar } from '../../info/enemyStatus.js'
 import { withLead } from '../invisibilityRelease.js'
 import { safeLogDebug } from '../isolate.js'
 import { makeErrorEvent } from '../serverEvent.js'
@@ -62,6 +70,18 @@ export interface RegisteredAttack {
    * 되쓰기는 이 값이 아니라 `writeBackAttacker`의 재조회 문서를 쓴다.
    */
   readonly attacker: { readonly name: string; readonly familyId: number }
+}
+
+/**
+ * 사람 대상의 체력 막대 — 근접, 차기, 공격 주문이 함께 쓴다. 최대치에는 잠력격발의 +100이 든다(원본은 `hpmax`에
+ * 더해 둔다). PvP 사망 처리가 체력을 되살리므로 호출자는 그보다 앞에서 부른다.
+ */
+export function victimHealthBar(
+  state: Pick<PlayerCombatState, 'hpCurrent'>,
+  character: Character,
+  now: number,
+): HealthBar {
+  return computeHpBar(state.hpCurrent, resolveEffectiveHpMax(character, now))
 }
 
 /**

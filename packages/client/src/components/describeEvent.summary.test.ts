@@ -34,6 +34,7 @@ function attacked(overrides: Partial<CombatAttackedEvent> = {}): CombatAttackedE
     fumble: false,
     died: false,
     attacks: [strike()],
+    targetHealth: { cells: 8, tier: 'yellow' },
     ...overrides,
   }
 }
@@ -67,7 +68,12 @@ describe('describeEvent combat:attacked', () => {
   it('전부 빗맞으면 "빗나감"으로 쓴다', () => {
     expect(
       describeEvent(
-        attacked({ hit: false, damage: 0, attacks: [strike({ hit: false, damage: 0 })] }),
+        attacked({
+          hit: false,
+          damage: 0,
+          attacks: [strike({ hit: false, damage: 0 })],
+          targetHealth: null,
+        }),
       ),
     ).toBe('당신 → 생쥐 · 빗나감')
   })

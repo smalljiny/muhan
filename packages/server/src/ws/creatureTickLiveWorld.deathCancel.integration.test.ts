@@ -209,6 +209,7 @@ describe('사망 취소 상태 표적(D8) — 프로덕션 조립 경로', () =>
       damage: qCounterDamage,
       critical: false,
       fumble: false,
+      targetHealth: { cells: 0, tier: 'red' },
     })
     // 사망하지 않았다 — 전투 방에 HP<1인 채 남고 경험치 손실도 없다.
     expect(h.live(P).currentRoom).toBe(ARENA)

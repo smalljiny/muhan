@@ -32,6 +32,7 @@ const attacked = (damage: number): ServerEvent => ({
   fumble: false,
   died: false,
   attacks: [],
+  targetHealth: { cells: 8, tier: 'yellow' },
 })
 const ENTRY: readonly ServerEvent[] = [
   { type: 'session:entered', characterId: 'c1' },

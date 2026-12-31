@@ -221,7 +221,13 @@ export {
   type InfoResultEvent,
   type InfoObservedEvent,
 } from './infoEvents.js'
-export { HP_BAR_CELLS_MAX, hpBarTierSchema, type HpBarTier } from './healthBar.js'
+export {
+  HP_BAR_CELLS_MAX,
+  healthBarSchema,
+  hpBarTierSchema,
+  type HealthBar,
+  type HpBarTier,
+} from './healthBar.js'
 export { roomViewShape, roomViewSchema, type RoomView } from './roomView.js'
 export {
   mapViewCommandSchema,

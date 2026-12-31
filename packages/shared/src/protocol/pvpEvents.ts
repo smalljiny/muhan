@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { TARGET_HEALTH_MISMATCH, hasBarOnlyWhen, healthBarSchema } from './healthBar.js'
 import { occupantRefShape } from './occupantRef.js'
 import { wireAttackSchema } from './wireAttack.js'
 
@@ -7,7 +8,7 @@ import { wireAttackSchema } from './wireAttack.js'
  * fallEvents.ts 선례대로 따로 둔다.
  *
  * - 공격자 본인 → `combat:pvpAttacked` — 사람 대상 공격이 게이트를 통과하면 공격자에게 1건(핸들러 반환).
- *   top-level fumble은 공격자 본인 정보라 이 이벤트에만 싣는다.
+ *   top-level fumble과 대상의 체력 막대 targetHealth(빗나가면 null, v95)는 공격자 본인 정보라 이 이벤트에만 싣는다.
  * - 피해자 → `combat:pvpReceived` — 맞은 플레이어에게 1건. 피해자가 공격자를 보지 못하면(투명 공격자,
  *   isInvisibleTo) attacker를 null로 보낸다. null 허용은 이 이벤트뿐이다.
  * - 관찰자 → `combat:pvpObserved` — 공격자와 피해자를 **뺀** 같은 방 점유자에게 1건씩. 공격자나 피해자를
@@ -29,13 +30,16 @@ const pvpJudgementShape = {
   attacks: z.array(wireAttackSchema),
 }
 
-// 공격자 본인 결과 — 대상 플레이어와 판정, 본인 fumble.
-export const pvpAttackedEventSchema = z.strictObject({
-  type: z.literal('combat:pvpAttacked'),
-  target: z.strictObject(occupantRefShape),
-  ...pvpJudgementShape,
-  fumble: z.boolean(),
-})
+// 공격자 본인 결과 — 대상 플레이어와 판정, 본인 fumble, 대상의 체력 막대.
+export const pvpAttackedEventSchema = z
+  .strictObject({
+    type: z.literal('combat:pvpAttacked'),
+    target: z.strictObject(occupantRefShape),
+    ...pvpJudgementShape,
+    fumble: z.boolean(),
+    targetHealth: healthBarSchema.nullable(),
+  })
+  .refine((e) => hasBarOnlyWhen(e.hit, e.targetHealth), TARGET_HEALTH_MISMATCH)
 
 // 피해자 통지 — 보이지 않는 공격자는 null이다.
 export const pvpReceivedEventSchema = z.strictObject({

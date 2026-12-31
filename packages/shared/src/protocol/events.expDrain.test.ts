@@ -45,7 +45,13 @@ describe('combat:round received의 expDrained', () => {
     expect(accepts(round({ kind: 'cast', damage: 9 }))).toBe(true)
     expect(accepts(round({ kind: 'cast', damage: 9, expDrained: null }))).toBe(false)
 
-    const counter = { hit: true, damage: 5, critical: false, fumble: false }
+    const counter = {
+      hit: true,
+      damage: 5,
+      critical: false,
+      fumble: false,
+      targetHealth: { cells: 8, tier: 'yellow' },
+    }
     expect(accepts({ ...round(MELEE), counter })).toBe(true)
     expect(accepts({ ...round(MELEE), counter: { ...counter, expDrained: null } })).toBe(false)
   })

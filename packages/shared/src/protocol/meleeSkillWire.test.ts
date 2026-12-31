@@ -60,6 +60,7 @@ describe('skill:meleeResult', () => {
     succeeded: true,
     damage: 12,
     died: false,
+    targetHealth: null,
   }
 
   it.each([CREATURE, PLAYER])('target 판별 유니온 %o를 통과시킨다', (target) => {

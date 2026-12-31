@@ -29,6 +29,7 @@ import {
   type SkillTarget,
 } from '../../combat/meleeSkill.js'
 import { MELEE_SKILL_TEXT } from '../../combat/meleeSkillRules.js'
+import { computeHpBar } from '../../info/enemyStatus.js'
 import { applyDebuffToCreature } from '../../magic/castDebuff.js'
 import { realmGrowthAmount } from '../../magic/realmGrowth.js'
 import { broadcastToObservers } from '../observerBroadcast.js'
@@ -297,5 +298,8 @@ export function executeCreatureMeleeSkill(
   const tail: ServerEvent[] = died
     ? [...questEvents, { type: 'world:room', ...projectRoomView(room, deps, actor.characterId) }]
     : []
-  return respondSkill(deps, attacker, buildMeleeResult(skill, target, outcome), tail)
+  // 막대를 그리는 기술은 차기뿐이다(command8.c:1301). 사망 처리는 `hpcur`를 바꾸지 않는다.
+  const targetHealth =
+    skill === 'kick' && strike.succeeded ? computeHpBar(creature.hpcur, creature.hpmax) : null
+  return respondSkill(deps, attacker, buildMeleeResult(skill, target, outcome, targetHealth), tail)
 }

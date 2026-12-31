@@ -29,14 +29,14 @@ function makeOutcome(overrides: Partial<AttackOutcome> = {}): AttackOutcome {
 
 const MISS = makeOutcome({ hit: false, damage: 0 })
 
-function makeCreature(): CreatureInstance {
+function makeCreature(hpcur = 100): CreatureInstance {
   return {
     instanceId: 'm1',
     templateId: null,
     name: '고블린',
     level: 3,
     hpmax: 100,
-    hpcur: 100,
+    hpcur,
     mpmax: 0,
     mpcur: 0,
     dexterity: 12,
@@ -161,7 +161,13 @@ describe('projectCombatRound', () => {
     const event = projectCombatRound(report, 'c1')
 
     expect(event.received).toBeNull()
-    expect(event.counter).toEqual({ hit: true, damage: 7, critical: false, fumble: true })
+    expect(event.counter).toEqual({
+      hit: true,
+      damage: 7,
+      critical: false,
+      fumble: true,
+      targetHealth: { cells: 14, tier: 'cyan' },
+    })
   })
 
   it('자기 회복 시전을 받은 표적은 received cast damage:0이다', () => {
@@ -189,7 +195,48 @@ describe('projectCombatRound', () => {
     const event = projectCombatRound(report, 't1')
 
     expect(event.received).toMatchObject({ kind: 'melee' })
-    expect(event.counter).toEqual({ hit: true, damage: 9, critical: false, fumble: false })
+    expect(event.counter).toEqual({
+      hit: true,
+      damage: 9,
+      critical: false,
+      fumble: false,
+      targetHealth: { cells: 14, tier: 'cyan' },
+    })
+  })
+
+  it('반격한 두 사람은 라운드 끝이 아니라 각자 자기 반격 직후의 체력 막대를 받는다', () => {
+    const report = makeReport({
+      creature: makeCreature(20),
+      counters: [
+        { characterId: 'c1', outcome: makeOutcome(), creatureHpAfter: 93 },
+        { characterId: 't1', outcome: makeOutcome(), creatureHpAfter: 58 },
+      ],
+    })
+
+    const forTarget = projectCombatRound(report, 't1')
+    const forCounter = projectCombatRound(report, 'c1')
+
+    expect(forCounter.counter).toMatchObject({ targetHealth: { cells: 14, tier: 'cyan' } })
+    expect(forTarget.counter).toMatchObject({ targetHealth: { cells: 9, tier: 'yellow' } })
+    // 받은 피해는 반격과 모양을 함께 쓰지만 막대는 싣지 않는다.
+    expect(forTarget.received).toMatchObject({ kind: 'melee' })
+    expect(forTarget.received).not.toHaveProperty('targetHealth')
+  })
+
+  it('빗나간 반격의 막대는 null이고 처치한 반격은 빈 막대다', () => {
+    const report = makeReport({
+      creature: makeCreature(-4),
+      counters: [
+        { characterId: 'c1', outcome: MISS, creatureHpAfter: 30 },
+        { characterId: 't1', outcome: makeOutcome({ died: true }), creatureHpAfter: -4 },
+      ],
+      monsterDied: true,
+    })
+
+    expect(projectCombatRound(report, 'c1').counter).toMatchObject({ targetHealth: null })
+    expect(projectCombatRound(report, 't1').counter).toMatchObject({
+      targetHealth: { cells: 0, tier: 'red' },
+    })
   })
 
   it('youDied는 playerDeaths 포함 여부, monsterDied·몬스터 식별은 보고서 값이다', () => {

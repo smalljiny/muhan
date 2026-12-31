@@ -42,6 +42,7 @@ describe('WsClient lastError lifetime', () => {
     fumble: false,
     died: false,
     attacks: [],
+    targetHealth: { cells: 8, tier: 'yellow' },
   }
 
   // sticky 오류가 남는지 볼 해제 이벤트 6종 — 전부 serverEventSchema를 통과해야 한다(통과하지 않으면

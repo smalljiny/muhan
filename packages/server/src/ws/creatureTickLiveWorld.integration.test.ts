@@ -132,7 +132,13 @@ describe('몬스터 전투 tick 프로덕션 조립 — 피해·사망', () => {
         fumble: false,
         expDrained: null,
       },
-      counter: { hit: false, damage: 0, critical: false, fumble: false },
+      counter: {
+        hit: false,
+        damage: 0,
+        critical: false,
+        fumble: false,
+        targetHealth: null,
+      },
       monsterDied: false,
       youDied: false,
     })
@@ -190,7 +196,13 @@ describe('몬스터 전투 tick 프로덕션 조립 — 피해·사망', () => {
         fumble: false,
         expDrained: null,
       },
-      counter: { hit: true, damage: counterDamage, critical: false, fumble: false },
+      counter: {
+        hit: true,
+        damage: counterDamage,
+        critical: false,
+        fumble: false,
+        targetHealth: { cells: 15, tier: 'cyan' },
+      },
       monsterDied: false,
       youDied: true,
     })

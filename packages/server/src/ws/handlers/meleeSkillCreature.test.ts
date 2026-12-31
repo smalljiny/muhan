@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { serverEventSchema } from 'shared'
 import { flagsHex } from '../../world/roomFixtures.testutil.js'
 import { F_ISSET, MBEFUD, MENONL, MMALES, MMGONL, MUNKIL, PHIDDN } from '../../world/hexFlags.js'
-import { statsCalls } from './attack.testutil.js'
+import { makeFragileCreature, receivedByOthers, statsCalls } from './attack.testutil.js'
 import {
   ACTOR,
   CARETAKER,
@@ -62,6 +62,7 @@ describe('기습(backstab) — command7.c:428-520', () => {
       succeeded: true,
       damage: 12,
       died: false,
+      targetHealth: null,
     })
     for (const e of events) expect(serverEventSchema.safeParse(e).success).toBe(true)
     expect(r.h.releaseInvisibility).toHaveBeenCalledWith(ACTOR, 'skill')
@@ -311,5 +312,53 @@ describe('차기(kick) — command8.c:1240-1332', () => {
     })
     expect(types(caretaker.exec())).toEqual(['skill:meleeResult', 'character:stats'])
     expect(caretaker.creature.enemies).toEqual([ACTOR])
+  })
+})
+
+// ── 대상의 체력 막대 ────────────────────────────────────────────────────────
+
+describe('대상의 체력 막대 — 차기만 싣는다(command8.c:1301)', () => {
+  it('차기 명중 — 공격자만 피해를 뺀 체력의 막대를 받는다', () => {
+    // 피해 56: 500 → 444는 15칸에서 14칸이 된다.
+    const r = arrange('kick', { character: barbarian(), creature: tough(), rolls: [1, 20, 3, 3] })
+
+    const events = r.exec()
+
+    expect(r.creature.hpcur).toBe(444)
+    expect(events[0]).toMatchObject({ damage: 56, targetHealth: { cells: 14, tier: 'cyan' } })
+    const others = receivedByOthers(r.h.sendToCharacter, ACTOR)
+    expect(others.length).toBeGreaterThan(0)
+    expect(JSON.stringify(others)).not.toContain('targetHealth')
+  })
+
+  it('차기 실패는 null이다', () => {
+    const r = arrange('kick', { character: barbarian(), creature: tough(), rolls: [100] })
+
+    expect(r.exec()[0]).toMatchObject({ succeeded: false, targetHealth: null })
+  })
+
+  it('차기로 처치하면 빈 막대다', () => {
+    const r = arrange('kick', {
+      character: barbarian(),
+      creature: makeFragileCreature({ armor: 80 }),
+      rolls: [1, 20, 1, 1],
+    })
+
+    expect(r.exec()[0]).toMatchObject({ died: true, targetHealth: { cells: 0, tier: 'red' } })
+  })
+
+  it.each([
+    ['backstab', thief({ buffs: {} }), [20, 4, 30]],
+    ['circle', barbarian(), [1, 7]],
+    ['bash', barbarian(), [1, 20, 6, 3, 3, 40]],
+  ] as const)('%s는 성공해도 null이다', (skill, character, rolls) => {
+    const r = arrange(skill, {
+      character,
+      creature: tough(),
+      inventory: skill === 'backstab' ? [makeWeapon()] : [],
+      rolls,
+    })
+
+    expect(r.exec()[0]).toMatchObject({ skill, succeeded: true, targetHealth: null })
   })
 })

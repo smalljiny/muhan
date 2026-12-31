@@ -352,6 +352,22 @@ describe('item:zap — 명령 단계 spell_fail·실행·소비(13~17단계)', (
     expect(h.room.creatures[0]?.hpcur).toBe(makeGrowthCreature().hpcur)
   })
 
+  it('공격 막대로 몬스터를 맞히면 주문과 같은 체력 막대가 있다', () => {
+    const h = setupItemUse({
+      inventory: [makeWand()],
+      creatures: [makeToughCreature({ hpmax: 1600, hpcur: 854 })],
+    })
+
+    const events = run(h, zapCommand({ objectId: 'wand-1', castTarget: '고블린' }))
+
+    expect(h.room.creatures[0]?.hpcur).toBeLessThan(854)
+    expect(events[0]).toMatchObject({
+      outcome: 'hit',
+      delivery: 'wand',
+      targetHealth: { cells: 8, tier: 'yellow' },
+    })
+  })
+
   it('16·17단계: 공격 막대로 몬스터를 맞히면 충전 1 → 0이 되어도 소지품에 남는다(:802-807)', () => {
     const h = setupItemUse({
       inventory: [makeWand({ shotscur: 1 })],

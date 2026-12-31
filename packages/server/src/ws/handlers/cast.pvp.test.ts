@@ -1,12 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { SPELL_NO, serverEventSchema, type Character, type ServerEvent } from 'shared'
+import {
+  SPELL_NO,
+  resolveEffectiveHpMax,
+  serverEventSchema,
+  type Character,
+  type ServerEvent,
+} from 'shared'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import { makeRoom, roomFlags } from '../../world/roomFixtures.testutil.js'
 import { RNOKIL } from '../../world/moveGates.js'
 import { composeCharacterFlags } from '../../character/flags.js'
+import { CARETAKER } from '../../combat/constants.js'
 import { maxRollRng } from '../../combat/dice.testutil.js'
 import { SPELL_PVP_RULES } from '../../combat/pvp.js'
-import { NOW, actor, receivedBy, run } from './attack.testutil.js'
+import { NOW, actor, receivedBy, receivedByOthers, run } from './attack.testutil.js'
 import { castCommand } from '../castFixtures.testutil.js'
 import { WALL_NOW, castSetupFor, type CastHarness, type CastSetupOptions } from './cast.testutil.js'
 import { createCastHandler } from './cast.js'
@@ -229,6 +236,25 @@ describe('사람 대상 생존 — 응답·피해자·관찰자 통지와 반영
     expectWire(events)
   })
 
+  it.each([
+    ['기본 최대치', {}, 9],
+    ['잠력격발 중이면 최대치 +100', { upDmg: { until: LONG, readyAt: LONG } }, 8],
+  ])('시전자만 피해를 뺀 체력의 막대를 받는다 — %s', (_label, over, cells) => {
+    // 기본 최대 체력 1400. 맞은 뒤의 체력은 1400에서 9칸, 1500에서 8칸이다.
+    const h = pvpSetup({ victim: { class: CARETAKER, hpMaxBonus: 600, hpCurrent: 800, ...over } })
+
+    const events = run(h.handler, castAtVictim())
+
+    expect(victimHp(h)).toBeGreaterThan(750)
+    expect(victimHp(h)).toBeLessThan(800)
+    expect(events[0]).toMatchObject({ outcome: 'hit', targetHealth: { cells, tier: 'yellow' } })
+    expect(receivedBy(h.sendToCharacter, VICTIM).length).toBeGreaterThan(0)
+    expect(receivedBy(h.sendToCharacter, OBSERVER).length).toBeGreaterThan(0)
+    expect(JSON.stringify(receivedByOthers(h.sendToCharacter, CASTER))).not.toContain(
+      'targetHealth',
+    )
+  })
+
   it('피해자는 magic:pvpReceived → character:stats 순서로 받고 라이브 문서가 마킹된다', () => {
     const h = pvpSetup()
 
@@ -324,6 +350,23 @@ describe('사람 대상 처치 — 지연 사망과 push 순서(D11)', () => {
     ])
     expect(toCaster[0]).toMatchObject({ outcome: 'hit', targetName: VICTIM_NAME, killed: true })
     expect(h.combatRegistry.get(CASTER)?.nextCastAt).toBe(NOW + MAGE_COOLDOWN)
+  })
+
+  it('시전자는 빈 막대를 받는다 — 되살아난 뒤의 체력이 아니다', () => {
+    const h = killSetup()
+
+    run(h.handler, castAtVictim())
+
+    const revived = h.liveRegistry.get(VICTIM)?.character
+    if (revived === undefined) throw new Error('피해자 엔트리 없음')
+    expect(revived.hpCurrent).toBe(resolveEffectiveHpMax(revived, NOW))
+    expect(receivedBy(h.sendToCharacter, CASTER)[0]).toMatchObject({
+      killed: true,
+      targetHealth: { cells: 0, tier: 'red' },
+    })
+    const others = receivedByOthers(h.sendToCharacter, CASTER)
+    expect(others.length).toBeGreaterThan(0)
+    expect(JSON.stringify(others)).not.toContain('targetHealth')
   })
 
   it('firePvpDeath를 처치자 id로 정확히 1회 부르고 피해자는 경험치를 잃지 않고 부활 방으로 간다', () => {

@@ -139,6 +139,38 @@ describe('createAttackHandler — 성공 경로', () => {
   })
 })
 
+// ── 대상의 체력 막대 ──────────────────────────────────────────────────────────
+
+describe('createAttackHandler — 대상의 체력 막대', () => {
+  it('명중하면 피해를 뺀 체력의 막대를 싣는다', () => {
+    // 때리기 전 801은 9칸, 때린 뒤 800 아래는 8칸이다.
+    const { handler, room } = setup({
+      creatures: [makeToughCreature({ hpmax: 1500, hpcur: 801 })],
+    })
+
+    const events = run(handler, attackCommand('고블린'))
+
+    expect(room.creatures[0]?.hpcur).toBeLessThan(800)
+    expect(events[0]).toMatchObject({ hit: true, targetHealth: { cells: 8, tier: 'yellow' } })
+  })
+
+  it('빗나가면 null이다', () => {
+    const { handler } = setup({ creatures: [makeToughCreature()], rng: minRollRng })
+
+    const events = run(handler, attackCommand('고블린'))
+
+    expect(events[0]).toMatchObject({ hit: false, targetHealth: null })
+  })
+
+  it('처치하면 빈 막대다', () => {
+    const { handler } = setup({ creatures: [makeFragileCreature()] })
+
+    const events = run(handler, attackCommand('고블린'))
+
+    expect(events[0]).toMatchObject({ died: true, targetHealth: { cells: 0, tier: 'red' } })
+  })
+})
+
 // ── 되쓰기 ───────────────────────────────────────────────────────────────────
 
 describe('createAttackHandler — hp·mp 되쓰기', () => {

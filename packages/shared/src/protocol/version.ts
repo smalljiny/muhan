@@ -181,5 +181,9 @@
  *
  * 94 — wandering-creature-notices: 배회 몬스터의 등장·퇴장 알림 이벤트 world:wandered. 판별 union variant 추가로 구버전이
  * 거부한다. 병합 직전 develop 값(93) + 1이며, 앞서면 develop + 1로 다시 매긴다.
+ *
+ * 95 — combat-target-health-bar: 공격한 사람의 다섯 결과 combat:attacked, combat:pvpAttacked, combat:round의 counter,
+ * skill:meleeResult, magic:cast{hit}에 대상의 체력 막대 targetHealth. strict 객체의 필수 필드 추가로 구버전과 서로
+ * 거부한다. 병합 직전 develop 값(94) + 1이며, 앞서면 develop + 1로 다시 매긴다.
  */
-export const PROTOCOL_VERSION = 94
+export const PROTOCOL_VERSION = 95

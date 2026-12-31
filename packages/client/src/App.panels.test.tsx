@@ -110,6 +110,7 @@ describe('App 로그 하나', () => {
     fumble: false,
     died: false,
     attacks: [],
+    targetHealth: { cells: 8, tier: 'yellow' },
   }
   const MAGIC_CAST = {
     type: 'magic:cast',

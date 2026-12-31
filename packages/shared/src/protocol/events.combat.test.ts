@@ -34,6 +34,7 @@ describe('serverEventSchema (전투 이벤트)', () => {
       fumble: false,
       died: false,
       attacks: [validAttack],
+      targetHealth: { cells: 8, tier: 'yellow' },
     }
 
     it('전 필드가 채워지면 통과한다', () => {
@@ -230,7 +231,13 @@ describe('serverEventSchema (전투 이벤트)', () => {
     /** 시전 피격 형태의 received. */
     const castReceived = { kind: 'cast', damage: 9 }
     /** 반격 결과. */
-    const validCounter = { hit: true, damage: 5, critical: false, fumble: false }
+    const validCounter = {
+      hit: true,
+      damage: 5,
+      critical: false,
+      fumble: false,
+      targetHealth: { cells: 8, tier: 'yellow' },
+    }
 
     /** 몬스터 tick 라운드 통지의 최소 유효 payload. 각 케이스가 필요한 필드만 덮어쓴다. */
     const validRound = {

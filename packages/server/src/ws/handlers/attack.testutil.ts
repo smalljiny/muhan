@@ -427,6 +427,11 @@ export function receivedBy(spy: SendToCharacterSpy, characterId: string): Server
   return spy.mock.calls.filter(([id]) => id === characterId).map(([, event]) => event)
 }
 
+/** 한 사람을 뺀 나머지가 `sendToCharacter`로 받은 이벤트 전부 — 공격자에게만 싣는 값이 새지 않는지 볼 때 쓴다. */
+export function receivedByOthers(spy: SendToCharacterSpy, characterId: string): ServerEvent[] {
+  return spy.mock.calls.filter(([id]) => id !== characterId).map(([, event]) => event)
+}
+
 /** 핸들러 반환을 라우터와 같은 규칙으로 배열 정규화한다. */
 export function run(
   handler: ReturnType<typeof createAttackHandler>,

@@ -29,7 +29,14 @@ const strike = {
 }
 const judgement = { hit: true, damage: 34, critical: true, died: false, attacks: [strike] }
 
-const attacked = { type: 'combat:pvpAttacked', target, ...judgement, fumble: false }
+const targetHealth = { cells: 8, tier: 'yellow' }
+const attacked = {
+  type: 'combat:pvpAttacked',
+  target,
+  ...judgement,
+  fumble: false,
+  targetHealth,
+}
 const received = { type: 'combat:pvpReceived', attacker, ...judgement }
 const observed = { type: 'combat:pvpObserved', attacker, target, ...judgement }
 
@@ -138,6 +145,7 @@ describe('serverEventSchema (attacks 원소는 combat:attacked와 같은 6필드
         fumble: false,
         died: false,
         attacks: [strike],
+        targetHealth,
       }),
     ).toBe(true)
   })
