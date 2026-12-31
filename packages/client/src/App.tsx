@@ -10,7 +10,7 @@ import { interpretCommandLine } from './commandLine/interpretCommandLine'
 import { useCommandHistory } from './commandLine/useCommandHistory'
 import { useCommandQueue } from './commandLine/useCommandQueue'
 import { useComposer } from './commandLine/useComposer'
-import type { ErrorOverlayProps } from './components/ErrorOverlay'
+import type { OverlaidErrors } from './components/ErrorOverlay'
 import { EntryScreen } from './components/EntryScreen'
 import type { GameLogHandle } from './components/GameLog'
 import { GameScreen } from './components/GameScreen'
@@ -104,7 +104,7 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
     usable: snapshot.status === 'ready' && entered && composer.draft == null,
   })
   const { open: openMap } = regionMap
-  // 명령 입력란 한 줄 — 아이템 명령이면 구조화 명령, 로컬 거부면 오류 배너와 로그, 그 밖은 원문 debug:echo(#264 G4).
+  // 명령 입력란 한 줄 — 아이템 명령이면 구조화 명령, 로컬 거부면 로그의 거절 줄, 그 밖은 원문 debug:echo(#264 G4).
   const runCommandLine = (text: string) => {
     const result = interpretCommandLine(text)
     setUnknownCommand(unknownVerbOf(text) === null ? null : { text })
@@ -148,7 +148,7 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
   // 만들던 캐릭터. 게임 소켓이 다시 붙어도 남고, 게임에 들어가거나 로그아웃하면 버린다.
   const creation = useCharacterDraft(snapshot, (request) => client.createCharacter(request))
   const reconnect = useCallback(() => client.reconnect(), [client])
-  const errors: ErrorOverlayProps = {
+  const errors: OverlaidErrors = {
     error: lastError,
     onDismissError: () => client.dismissError(),
     logoutFailed: logout.failed,

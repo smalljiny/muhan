@@ -92,35 +92,35 @@
   표시가 필요 없다.
   ```
 
-### [ ] Story 3: 오류 배너를 화면을 밀지 않고 겹친다
+### [x] Story 3: 오류 배너를 화면을 밀지 않고 겹친다
 - **Type**: tdd
 - **Goal**: 오류와 로그아웃 실패의 배너를 문서의 흐름에서 빼 진입 화면의 본문, 로그의 스크롤 칸, 넓은 화면의 지도 내용 위에 겹친다. 거절도 이 Story에서는 같은 배너로 보인다.
 - **Tasks**:
-  - [ ] T3.1 — 자리와 크기를 재는 `e2e/errorOverlay.spec.ts`를 쓰고 실패를 확인한다
+  - [x] T3.1 — 자리와 크기를 재는 `e2e/errorOverlay.spec.ts`를 쓰고 실패를 확인한다
     - 가짜 서버(`fakeGameServer.ts`)를 쓴다. 크기는 1440×900, 960×800, 390×844, 390×450이다.
     - 진짜 오류 코드(`internal`, `forbidden`)를 쓴다.
-  - [ ] T3.2 — 두 배너를 쌓는 겹침 컴포넌트를 만든다
+  - [x] T3.2 — 두 배너를 쌓는 겹침 컴포넌트를 만든다
     - 새 파일 `src/components/ErrorOverlay.tsx`와 `.module.css`. `LogoutFailedBanner`가 위, `SessionErrorBanner`가 아래다. 둘 다 없으면 아무것도 그리지 않는다.
     - 겹친 칸을 `position: absolute; inset: 0`으로 덮는 틀 안에 위에서부터 쌓는다. 빈 자리는 누름과 휠을 막지 않게 틀은 `pointer-events: none`, 배너는 `auto`로 둔다.
     - 두 배너의 높이를 합쳐 칸을 넘지 않게 줄이고, 한쪽이 길어도 다른 쪽의 `닫기`가 눌릴 높이를 남긴다. 넘치는 문구는 배너 안에서 스크롤하고 `닫기`는 `position: sticky`로 남긴다.
     - 겹치는 칸에는 `position: relative`와 `isolation: isolate`를 두어 로그의 줄이나 그림이 배너를 덮지 않게 한다.
-  - [ ] T3.3 — `App.tsx`의 배너를 빼고 세 자리에 겹침 컴포넌트를 넣는다
+  - [x] T3.3 — `App.tsx`의 배너를 빼고 세 자리에 겹침 컴포넌트를 넣는다
     - 진입 전: `EntryScreen.tsx`가 세 화면을 감싸는 틀을 하나 두고 그 위쪽 끝에 겹친다. 연결 중, 선택, 만들기를 오가도 틀은 그대로다.
     - 게임: `GameLog.tsx`가 `GameLogScroller`만 감싸는 틀을 두고 겹친다. 탭 줄은 틀 밖이다. 탭을 바꿔도 배너를 다시 만들지 않는다.
     - 게임, 지도가 열렸고 `fullScreen`이 아님: `RegionMap.tsx`의 `Body`(그림이나 목록의 칸)에 겹치고 로그에는 두지 않는다.
     - 게임, `fullScreen`: 로그의 자리에 둔다. `GameLog`의 `inert`에 함께 막히므로 두 배너의 `inert` prop은 지운다.
-  - [ ] T3.4 — 화면을 밀던 것을 메우던 CSS를 지운다
+  - [x] T3.4 — 화면을 밀던 것을 메우던 CSS를 지운다
     - `SessionErrorBanner.module.css`의 `max-height: 30dvh`, 낮은 화면의 높이 규칙, `:has(+ * textarea)` 음수 여백 규칙. `닫기`의 sticky와 안쪽 초점선은 크기와 상관없이 쓴다.
     - `GameLogScroller.tsx`, `ComposeBox.tsx`, `LogoutFailedBanner.tsx`에서 배너가 칸을 줄인다고 적은 주석을 고친다.
-  - [ ] T3.5 — 배너의 자리를 보는 단위, 통합 테스트를 쓰고 고친다
+  - [x] T3.5 — 배너의 자리를 보는 단위, 통합 테스트를 쓰고 고친다
     - `App.logout.test.tsx`, `App.layout.test.tsx`, `App.composeBox.test.tsx`, `App.mapPhone.test.tsx`, `App.test.tsx`에서 배너의 배치와 닫기를 보는 테스트는 `internal` 같은 진짜 오류 코드로 바꾼다.
-  - [ ] T3.6 — 배너의 옛 배치를 재던 e2e를 새 배치에 맞춘다
+  - [x] T3.6 — 배너의 옛 배치를 재던 e2e를 새 배치에 맞춘다
     - `composeBox.spec.ts`, `tightScreens.spec.ts`, `textSize.spec.ts`: `rule_rejected`를 `internal`로 바꾼다. 안내 문구는 같다.
     - 낮은 화면의 배너가 이제 칸의 높이까지 커지므로, 넘치는 것을 보는 테스트의 문구는 칸을 넘을 만큼 길게 한다.
     - `sessionGate.spec.ts`: 음수 여백을 설명하는 주석을 고치고, 두 배너가 겹치지 않는 단언은 둔다.
     - `regionMapScreen.ts`의 `div:has(> [role="log"])`는 스크롤 칸의 부모를 로그 전체로 본다. 틀이 하나 늘면 탭 줄이 빠지므로 로그 전체를 가리키게 고친다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec playwright test e2e/errorOverlay.spec.ts`가 통과하고, 다음을 단언한다
+  - [x] `pnpm --filter client exec playwright test e2e/errorOverlay.spec.ts`가 통과하고, 다음을 단언한다
     - 게임 화면의 네 크기에서 오류가 뜨기 전, 뜬 동안, 닫은 뒤의 머리글, 탭, 로그의 스크롤 칸, 추천 버튼, 입력줄의 자리와 크기가 같다. 960px과 390px에서는 체력 표시와 출구 줄도 같다(G7)
     - 배너의 위쪽 끝과 폭이 로그의 스크롤 칸과 1px 안에서 같고, 위에 적은 요소와 겹치지 않는다(G7, 표의 여섯째 줄)
     - 1440px에서 지도를 연 채 온 오류는 지도의 조작 줄 아래, 내용 칸의 위쪽 끝에 있고 제목 줄과 조작 줄의 버튼을 가리지 않는다. 지도의 크기도 같다(표의 다섯째 줄)
@@ -128,13 +128,14 @@
     - 오류와 로그아웃 실패가 함께 뜨면 로그아웃 실패가 위에 있고, 서로 겹치지 않고, 합친 높이가 칸을 넘지 않으며, 네 크기에서 둘 다 `닫기`로 닫힌다. 한쪽이 긴 문구일 때도 같다
     - 긴 오류를 키보드로 끝까지 읽는 동안 `닫기`가 보이고, Enter로 닫힌다
     - `전투` 탭에서 올려 읽는 중에 오류가 떠도 `scrollTop`, 새 글 버튼, 초점이 그대로다. 바닥을 따라가던 로그는 바닥에 남는다
-  - [ ] `pnpm --filter client exec playwright test e2e/composeBox.spec.ts e2e/tightScreens.spec.ts e2e/textSize.spec.ts e2e/sessionGate.spec.ts e2e/regionMap.spec.ts e2e/regionMapPhone.spec.ts e2e/layout.spec.ts e2e/newLines.spec.ts e2e/characterSelect.spec.ts e2e/characterCreate.spec.ts`가 통과한다
-  - [ ] App 테스트가 다음을 단언한다
+  - [x] `pnpm --filter client exec playwright test e2e/composeBox.spec.ts e2e/tightScreens.spec.ts e2e/textSize.spec.ts e2e/sessionGate.spec.ts e2e/regionMap.spec.ts e2e/regionMapPhone.spec.ts e2e/layout.spec.ts e2e/newLines.spec.ts e2e/characterSelect.spec.ts e2e/characterCreate.spec.ts`가 통과한다
+  - [x] App 테스트가 다음을 단언한다
     - 진짜 오류와 로그아웃 실패는 지금의 안내 문구, `role="alert"`, `닫기`를 지닌다(G6)
     - 진입 전, 로그, 넓은 화면의 지도에서 배너가 정한 칸 안에 하나만 있다
     - 전체 화면 지도를 연 동안 온 오류는 `inert` 안에 있고, 닫으면 로그 위에 보인다(§3.1)
-  - [ ] `grep -nE '@media|:has|dvh' packages/client/src/components/SessionErrorBanner.module.css`가 출력 없이 종료 코드 1이다
-  - [ ] 공통 검사가 통과한다
+  - [x] `grep -nE '@media|:has|dvh' packages/client/src/components/SessionErrorBanner.module.css`가 출력 없이 종료 코드 1이다
+  - [x] 공통 검사가 통과한다
+- **Done**: dc9dd844cd848f77b33477b56b0ddd31f7934f05
 - **Commit**: `fix(client): 오류 배너가 화면을 밀지 않고 겹치게 한다`
   ```
   배너가 뜨면 체력 표시와 탭이 아래로 밀려 다른 버튼을 누르게 됐다.

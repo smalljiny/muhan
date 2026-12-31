@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { App } from './App'
 import { driveToEntered, emit, makeFakeSocket, sentFramesOfType } from './test/appHarness.testutil'
+import { noticeTexts } from './test/noticeRows.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import { HEAL, spellsEvent } from './test/spellFixtures.testutil'
 import type { SocketLike } from './transport/wsClient'
@@ -65,7 +66,7 @@ describe('App 입력줄의 명령 줄', () => {
 
     await user.type(input(), '말{Enter}')
 
-    expect(screen.getByRole('alert')).toHaveTextContent('뭘 말하고 싶으세요?')
+    expect(noticeTexts()).toEqual(['뭘 말하고 싶으세요?'])
     expect(send).not.toHaveBeenCalled()
     expect(commandTexts()).toEqual(['말'])
   })

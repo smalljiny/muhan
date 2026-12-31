@@ -12,6 +12,7 @@ import {
   emit,
   makeFakeSocket,
 } from './test/appHarness.testutil'
+import { noticeTexts } from './test/noticeRows.testutil'
 import { makeEmptyRoom, makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import { invincibleStats, statsEvent } from './test/statsFixtures.testutil'
 import type { SocketLike } from './transport/wsClient'
@@ -311,7 +312,7 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: '보내기' })).toBeInTheDocument()
   })
 
-  // 방 패널 행 조작 — 공격·주워 버튼이 instanceId 프레임을 보내고, 결과·거부가 기존 로그·배너 경로로 보인다.
+  // 방 패널 행 조작 — 공격·주워 버튼이 instanceId 프레임을 보내고, 결과·거부가 로그에 보인다.
   describe('attack and pickup buttons', () => {
     const BATTLE_ROOM = makeRoom({
       roomId: 64,
@@ -369,7 +370,7 @@ describe('App', () => {
       ).toBeInTheDocument()
     })
 
-    it('shows the error banner when the server rejects the command with rule_rejected', async () => {
+    it('logs the reason when the server rejects the command with rule_rejected', async () => {
       const { user, send, socket } = renderInBattleRoom()
 
       const firstAttack = screen.getAllByRole('button', { name: '공격' })[0]
@@ -381,7 +382,7 @@ describe('App', () => {
       })
       emit(socket, { type: 'error', code: 'rule_rejected', message: '그런 것은 없습니다.' })
 
-      expect(screen.getByRole('alert')).toHaveTextContent('그런 것은 없습니다.')
+      expect(noticeTexts()).toEqual(['그런 것은 없습니다.'])
     })
 
     it('disables attack and pickup buttons when the status is not ready', () => {
@@ -458,14 +459,14 @@ describe('App', () => {
       expect(parsedFrame(send, 'progress:train')).toEqual({ type: 'progress:train' })
     })
 
-    it('shows the error banner when the server rejects 수련 with rule_rejected', async () => {
+    it('logs the reason when the server rejects 수련 with rule_rejected', async () => {
       const { user, send, socket } = renderInRoom()
 
       await user.click(screen.getByRole('button', { name: '수련' }))
       expect(parsedFrame(send, 'progress:train')).toEqual({ type: 'progress:train' })
       emit(socket, { type: 'error', code: 'rule_rejected', message: '경험이 부족합니다.' })
 
-      expect(screen.getByRole('alert')).toHaveTextContent('경험이 부족합니다.')
+      expect(noticeTexts()).toEqual(['경험이 부족합니다.'])
     })
 
     it('sends inventory:list when 소지품 is clicked and logs the list summary', async () => {

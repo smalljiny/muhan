@@ -14,7 +14,7 @@ import type { ErrorCode, ServerEvent } from 'shared/protocol'
 
 export type ErrorLifetime = 'transient' | 'sticky'
 
-/** 배너에 보이는 마지막 오류. */
+/** 마지막 오류나 거절. 어디에 어떻게 보일지는 components/errorLook.ts가 정한다. */
 export interface LastError {
   readonly code: ErrorCode
   readonly message: string
@@ -319,6 +319,11 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
 /** 사용자가 닫을 때까지 남아야 하는 오류 코드인지 판정한다. */
 export function isStickyError(code: ErrorCode): boolean {
   return ERROR_LIFETIME[code] === 'sticky'
+}
+
+/** 고장이 아니라 게임 규칙에 따른 거절인 코드인지. 배너에서 빼는 것과 로그의 모든 탭에 남기는 것이 함께 이 판정을 쓴다. */
+export function isRejection(code: ErrorCode): boolean {
+  return code === 'rule_rejected'
 }
 
 /** 이 이벤트 타입 수신이 남아 있는 transient 오류를 해제하는지 판정한다(타입 분류표). */

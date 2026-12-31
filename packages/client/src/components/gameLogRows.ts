@@ -20,6 +20,7 @@
 // - 자동 스크롤은 화면에 그리는 마지막 항목의 번호(lastVisibleSeq)를 따른다.
 import type { ServerEvent } from 'shared/protocol'
 
+import { isRejection } from '../transport/errorLifetime'
 import type { LoggedCommand, LoggedEvent } from '../transport/wsClient'
 import { describeEvent } from './describeEvent'
 import { TIPS } from './firstTimeTips'
@@ -185,7 +186,7 @@ function commandItem({ seq, text, notice, tip }: LoggedCommand): GameLogItem {
 
 /** 게임 규칙에 따른 서버의 거절인지. */
 function isRuleRejection(event: ServerEvent): boolean {
-  return event.type === 'error' && event.code === 'rule_rejected'
+  return event.type === 'error' && isRejection(event.code)
 }
 
 /** 그 탭에 보이는 명령, 알림, 안내를 번호 순서로 끼운다. 이벤트와 명령의 번호는 겹치지 않는다. */

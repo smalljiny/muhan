@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import { driveToEntered, emit, makeFakeSocket } from './test/appHarness.testutil'
 import { inventorySnapshotEvent, makeItemView } from './test/inventoryFixtures.testutil'
+import { noticeTexts } from './test/noticeRows.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import { invincibleStats, statsEvent } from './test/statsFixtures.testutil'
 import { stubViewport } from './test/viewport.testutil'
@@ -228,7 +229,7 @@ describe('App 동작 버튼', () => {
     await user.click(button('말'))
 
     expect(frames()).toEqual([])
-    expect(screen.getByRole('alert')).toHaveTextContent('너무 깁니다.')
+    expect(noticeTexts()).toEqual(['너무 깁니다.'])
     expect(input()).toHaveValue('')
     await user.keyboard('{ArrowUp}')
     expect(input()).toHaveValue(`${long} 말`)

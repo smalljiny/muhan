@@ -19,7 +19,28 @@ export const openMap = () => {
   return frame
 }
 export const mapButton = () => screen.getByRole('button', { name: '지도' })
-export const closeButton = () => within(openMap()).getByRole('button', { name: '닫기' })
+const mapHead = () => {
+  const head = within(openMap()).getByRole('heading', { level: 2 }).parentElement
+  if (head === null) throw new Error('지도의 제목 줄이 없다')
+  return head
+}
+/** 지도를 닫는 버튼. 지도 위에 겹친 배너와 안내에도 `닫기`가 있다. */
+export const closeButton = () => within(mapHead()).getByRole('button', { name: '닫기' })
+/** 지도 위에 겹친 배너와 안내의 `닫기`. 위에서부터다. 방 정보를 열면 그 `닫기`도 든다. */
+export const overlayDismissals = () => {
+  const close = closeButton()
+  return within(openMap())
+    .getAllByRole('button', { name: '닫기' })
+    .filter((it) => it !== close)
+}
+/** 그 `닫기`가 든 배너나 안내의 role과 글. */
+export const overlayOf = ({ parentElement }: HTMLElement) => ({
+  role: parentElement?.getAttribute('role') ?? null,
+  text: parentElement?.firstElementChild?.textContent,
+})
+/** 지도 위에 겹친 배너와 안내의 role과 글. 위에서부터다. */
+export const mapOverlays = () =>
+  overlayDismissals().map(overlayOf)
 export const hereId = () => openMap().querySelector('[data-here]')?.getAttribute('data-room-id')
 
 export function renderGame() {

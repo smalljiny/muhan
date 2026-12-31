@@ -1,4 +1,4 @@
-// WsClient.rejectLocally — 명령 입력란 로컬 해석 거부를 서버 거부와 같은 오류 배너 경로에 싣고(#264 D4) 로그에도 남긴다.
+// WsClient.rejectLocally — 명령 입력란 로컬 해석 거부를 서버 거부와 같은 lastError에 싣고(#264 D4) 로그에도 남긴다.
 // 송신 없이 lastError를 rule_rejected로 두고, sticky 오류는 덮지 않으며, transient 수명으로 지워진다. 로그의 줄은
 // lastError와 상관없이 부를 때마다 하나씩 남는다.
 import { describe, it, expect, vi } from 'vitest'

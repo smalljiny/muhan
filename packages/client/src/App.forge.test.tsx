@@ -6,11 +6,12 @@ import type { Mock } from 'vitest'
 
 import { App } from './App'
 import { driveToEntered, emit, makeFakeSocket } from './test/appHarness.testutil'
+import { noticeTexts } from './test/noticeRows.testutil'
 import type { SocketLike } from './transport/wsClient'
 
 // App 대장간 대화 배선(smithy-forge-commands 계획 Story 6 T6.5, 스펙 §3.4·§3.5) — 쓰기 허락(forge:composing) 뒤
 // 입력란 줄은 명령 해석·줄임말 펼치기·명령 대기열을 거치지 않고 composer 대장간 갈래로 가며, 확인 줄에서
-// forge:make 하나로 나간다. 단계 질문은 입력란 hint, 재질문·취소는 배너(alert)다.
+// forge:make 하나로 나간다. 단계 질문은 입력란 hint, 재질문·취소는 로그의 `알림` 줄이다.
 
 // command7.c:714·:929 — 종류 질문은 로그에만 나온다.
 const KIND_PROMPT = '어떤 종류의 무기를 원하십니까? 1. 도 2. 검 3. 봉 4. 창 5. 궁 ?'
@@ -116,7 +117,7 @@ describe('App 대장간 대화', () => {
     await user.type(input(), 'ㅁ{Enter}')
     advance(1000)
     expect(send).not.toHaveBeenCalled()
-    expect(screen.getByRole('alert')).toHaveTextContent(CHOOSE_ONE)
+    expect(noticeTexts()).toEqual([CHOOSE_ONE])
 
     for (const line of ['1', '3', '2', '아무 이름', '예스'])
       await user.type(input(), `${line}{Enter}`)
@@ -132,31 +133,32 @@ describe('App 대장간 대화', () => {
     ])
   })
 
-  it('재질문 줄은 배너로 보이고 보내지 않으며 hint는 그 단계에 남는다', async () => {
+  it('재질문 줄은 로그에 보이고 보내지 않으며 hint는 그 단계에 남는다', async () => {
     const { user, send, socket } = renderEntered()
     emit(socket, { type: 'forge:composing', variant: 'forge', classBarred: true })
 
     await user.type(input(), '1{Enter}')
     await user.type(input(), '3{Enter}')
-    expect(screen.getByRole('alert')).toHaveTextContent(CLASS_BARRED_RETRY)
+    expect(noticeTexts()).toEqual([CLASS_BARRED_RETRY])
     expect(screen.getByText(MATERIAL_HINT, exact)).toBeInTheDocument()
 
     await user.type(input(), '1{Enter}')
     await user.type(input(), '1{Enter}')
     await user.type(input(), '(검){Enter}')
-    expect(screen.getByRole('alert')).toHaveTextContent(
+    expect(noticeTexts()).toEqual([
+      CLASS_BARRED_RETRY,
       '이름에는 괄호가 들어갈수 없습니다. 이름을 다시 넣으십시요:',
-    )
+    ])
     expect(screen.getByText(NAME_HINT, exact)).toBeInTheDocument()
     expect(send).not.toHaveBeenCalled()
   })
 
-  it('확인 줄이 `예`가 아니면 취소 배너 뒤 명령 해석으로 돌아온다', async () => {
+  it('확인 줄이 `예`가 아니면 취소 줄을 남기고 명령 해석으로 돌아온다', async () => {
     const { user, send, socket } = renderEntered()
     emit(socket, { type: 'forge:composing', variant: 'forge', classBarred: false })
 
     for (const line of ['1', '1', '1', '도검', '아니오']) await user.type(input(), `${line}{Enter}`)
-    expect(screen.getByRole('alert')).toHaveTextContent(CANCELLED)
+    expect(noticeTexts()).toEqual([CANCELLED])
     expect(send).not.toHaveBeenCalled()
 
     await user.type(input(), '사과 버려{Enter}')

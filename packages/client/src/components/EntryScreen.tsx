@@ -5,14 +5,14 @@ import type { ConnectionStatus, WsClientSnapshot } from '../transport/wsClient'
 import { CharacterCreate } from './CharacterCreate'
 import { CharacterSelect } from './CharacterSelect'
 import styles from './EntryScreen.module.css'
-import { ErrorOverlay, type ErrorOverlayProps } from './ErrorOverlay'
+import { ErrorOverlay, type OverlaidErrors } from './ErrorOverlay'
 import { canChooseCharacter, type CharacterCreation } from './useCharacterDraft'
 
 export interface EntryScreenProps {
   status: ConnectionStatus
   session: WsClientSnapshot['session']
   creation: CharacterCreation
-  errors: ErrorOverlayProps
+  errors: OverlaidErrors
   onSelectCharacter: (characterId: string) => void
   onDeleteCharacter: (characterId: string, confirm: string) => void
 }
@@ -41,7 +41,7 @@ function useReturnFocus(creating: boolean, selecting: boolean) {
 export function EntryScreen({ errors, ...props }: EntryScreenProps) {
   return (
     <div className={styles.frame}>
-      <ErrorOverlay {...errors} />
+      <ErrorOverlay {...errors} place="entry" />
       <EntryStep {...props} />
     </div>
   )

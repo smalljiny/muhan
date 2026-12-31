@@ -1,11 +1,15 @@
-import { act, configure, getConfig, render, screen, within } from '@testing-library/react'
+import { act, configure, getConfig, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from './App'
 import { driveToEntered, emit, makeFakeSocket, sentFramesOfType } from './test/appHarness.testutil'
-import { commandTexts, gameLog } from './test/optionsTable.testutil'
+import { mapEvent } from './test/mapFixtures.testutil'
+import { noticeTexts } from './test/noticeRows.testutil'
+import { commandTexts } from './test/optionsTable.testutil'
+import { mapButton, mapOverlays } from './test/regionMapApp.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
+import { stubViewport } from './test/viewport.testutil'
 import type { SocketLike } from './transport/wsClient'
 
 // 명령 대기열이 가득 찼을 때의 화면(alias-followups 스펙 §3.1) — 까닭은 로그의 `알림` 줄로 남고, 넘친 줄은
@@ -15,15 +19,13 @@ const FULL_TEXT = '기다리는 명령이 너무 많습니다. 잠시 후 다시
 
 const input = () => screen.getByLabelText('명령')
 // 대기열이 찼다고 알리는 `알림` 줄.
-const fullNotices = () =>
-  within(gameLog())
-    .queryAllByRole('listitem')
-    .filter((row) => row.textContent === `알림 ${FULL_TEXT}`)
+const fullNotices = () => noticeTexts().filter((text) => text === FULL_TEXT)
 
 // 가짜 시계에서 user-event 대기가 멈추지 않게 하는 설정이다. 까닭은 App.aliases.test.tsx에 있다.
 const defaultAsyncWrapper = getConfig().asyncWrapper
 
 beforeEach(() => {
+  stubViewport(1440)
   vi.useFakeTimers()
   configure({ asyncWrapper: async (cb: () => Promise<unknown>) => cb() })
 })
@@ -31,6 +33,7 @@ beforeEach(() => {
 afterEach(() => {
   configure({ asyncWrapper: defaultAsyncWrapper })
   vi.useRealTimers()
+  vi.unstubAllGlobals()
 })
 
 const advance = (ms: number) =>
@@ -55,8 +58,10 @@ function enterWithAlias() {
 
 // 조각 둘짜리 줄임말이 도는 동안 스무 줄을 기다리게 하고 한 줄을 더 쳐 넘치게 한다.
 // 첫 조각(사과)만 나갔고, 100ms마다 둘째 조각(배), 짐1, 짐2… 순서로 나간다.
-async function overflow() {
-  const { user, send, socket } = enterWithAlias()
+async function overflow(prepare?: (world: ReturnType<typeof enterWithAlias>) => Promise<void>) {
+  const world = enterWithAlias()
+  await prepare?.(world)
+  const { user, send, socket } = world
   await user.type(input(), '사과 배 ㅂ{Enter}')
   for (let index = 1; index <= 20; index += 1) {
     await user.type(input(), `짐${index} 버려{Enter}`)
@@ -96,14 +101,18 @@ describe('App 명령 대기열 상한', () => {
 
 describe('App 명령 대기열의 알림 줄', () => {
   it('앞선 명령이 성공해 오류 상태가 지워지고 새 줄을 받은 뒤에도 남는다', async () => {
-    const { user, socket, dropped } = await overflow()
-    expect(screen.getByRole('alert')).toHaveTextContent(FULL_TEXT)
+    const { user, socket, dropped } = await overflow(async (it) => {
+      emit(it.socket, roomEvent(makeRoom()))
+      await it.user.click(mapButton())
+      emit(it.socket, mapEvent())
+    })
+    // 오류 상태는 연 지도 위의 안내로 드러난다.
+    expect(mapOverlays()).toEqual([{ role: null, text: FULL_TEXT }])
 
     advance(200)
     expect(dropped()).toEqual(['사과', '배', '짐1'])
     emit(socket, { type: 'item:dropped', items: ['짐1'], sacrificed: false, all: false })
-    emit(socket, roomEvent(makeRoom()))
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(mapOverlays()).toEqual([])
     expect(fullNotices()).toHaveLength(1)
 
     await user.type(input(), '새짐 버려{Enter}')

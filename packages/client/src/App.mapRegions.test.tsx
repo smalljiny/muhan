@@ -4,12 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SETTLE_MS } from './components/useRegionMap'
 import { emit } from './test/appHarness.testutil'
 import { FOUNTAIN, RATE_LIMITED, streetMapEvent } from './test/mapFixtures.testutil'
+import { noticeTexts } from './test/noticeRows.testutil'
 import { commandTexts, input } from './test/optionsTable.testutil'
 import {
   REFUSED_TEXT,
   map,
   openMap,
   mapButton,
+  mapOverlays,
   renderGame,
   STREET,
   MARKET,
@@ -118,7 +120,8 @@ describe('App 지역 지도의 지역 바꾸기', () => {
 
     expect(title()).toBe('상가 1층')
     expect(picker().value).toBe(String(MARKET))
-    expect(screen.getByRole('alert')).toHaveTextContent(REFUSED_TEXT)
+    expect(mapOverlays()).toEqual([{ role: null, text: REFUSED_TEXT }])
+    expect(noticeTexts()).toEqual([REFUSED_TEXT])
     choose(STREET)
     expect(regions()).toEqual([undefined, STREET, STREET])
   })

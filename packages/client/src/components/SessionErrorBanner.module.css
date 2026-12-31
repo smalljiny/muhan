@@ -33,6 +33,15 @@
   white-space: pre-line;
 }
 
+/* 게임 규칙에 따른 거절. 오류가 아니라 게임의 답이라 로그의 `알림` 줄과 같은 색이다. */
+.notice {
+  border-bottom-color: var(--color-divider);
+}
+
+.notice .message {
+  color: var(--color-text-notice);
+}
+
 /* 스크롤해도 남긴다. */
 .banner > button {
   position: sticky;

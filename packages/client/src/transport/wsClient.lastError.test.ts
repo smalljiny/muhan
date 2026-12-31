@@ -222,8 +222,8 @@ describe('WsClient lastError lifetime', () => {
     expect(lastErrorCode(client)).toBe('rule_rejected')
   })
 
-  // D9 — combat:observed는 배너를 지우지 않고 방 상태도 고치지 않는다(D12). 처치 뒤 같은 방
-  // world:room이 와야 배너가 지워지고 몬스터 목록이 새 스냅샷으로 바뀐다.
+  // D9 — combat:observed는 lastError를 지우지 않고 방 상태도 고치지 않는다(D12). 처치 뒤 같은 방
+  // world:room이 와야 lastError가 지워지고 몬스터 목록이 새 스냅샷으로 바뀐다.
   it('C8b keeps rule_rejected and creatures on combat:observed, then world:room clears and replaces', () => {
     const h = harnessWithError('rule_rejected')
     const creaturesBefore = h.client.getSnapshot().room?.creatures
@@ -238,7 +238,7 @@ describe('WsClient lastError lifetime', () => {
   })
 
   // 틱 경로 방 갱신(refresh: true) — 이동이 거부된 직후 배회 몬스터가 스폰·퇴장해도 몬스터 목록만 바꾸고
-  // 이동 실패 배너는 남긴다. 표지는 전송 메타라 방 상태에 저장하지 않는다.
+  // 이동 실패의 lastError는 남긴다. 표지는 전송 메타라 방 상태에 저장하지 않는다.
   it('C9 world:room refresh replaces creatures but keeps a transient rule_rejected', () => {
     const h = harnessWithError('rule_rejected')
     const refreshed = roomEvent(makeRoom({ creatures: [] }))
@@ -320,7 +320,7 @@ describe('WsClient lastError lifetime', () => {
     expect(lastErrorCode(client)).toBe(expectedAfterList)
   }
 
-  it('E2 keeps rule_rejected through reconnect until the character list opens the select screen', () => {
+  it('E2 keeps rule_rejected received before entering the game through reconnect until the character list opens the select screen', () => {
     runReconnectSequence('rule_rejected', null)
   })
 
@@ -333,6 +333,58 @@ describe('WsClient lastError lifetime', () => {
     last().emit({ ...COMBAT_ATTACKED, died: true })
     last().emit(roomEvent(makeRoom({ creatures: [] })))
     expect(client.getSnapshot().session.lastError).toBeNull()
+  })
+
+  describe.each(['session:entered', 'session:resumed'] as const)(
+    '%s 뒤에 끊겼다가 이을 때',
+    (type) => {
+      /** 게임 중에 오류를 받고 다시 붙어 hello까지 받는다. */
+      function reconnectInGame(code: Code) {
+        const h = harnessWithError(null)
+        h.last().emit({ type, characterId: 'c1' })
+        h.last().emit(errorEvent(code))
+        h.client.reconnect()
+        h.last().fireOpen()
+        expect(lastErrorCode(h.client)).toBe(code)
+        const seen: (Code | null)[] = []
+        h.client.subscribe(() => {
+          if (h.client.getSnapshot().session.phase === 'negotiating')
+            seen.push(lastErrorCode(h.client))
+        })
+        h.last().emit(SYSTEM_HELLO)
+        return { ...h, seen }
+      }
+
+      it('E5 게임 중의 거절은 협상을 시작하는 그때 지우고 로그의 줄은 남긴다', () => {
+        const { client, seen } = reconnectInGame('rule_rejected')
+        expect(seen).toEqual([null])
+        expect(client.getSnapshot().events.map(({ event }) => event)).toContainEqual(
+          errorEvent('rule_rejected'),
+        )
+      })
+
+      it('E6 다른 일시 오류와 권한 오류는 협상하는 동안 남기고, 이으면 일시 오류만 지운다', () => {
+        for (const [code, after] of [
+          ['internal', null],
+          ['forbidden', 'forbidden'],
+        ] as const) {
+          const { client, last } = reconnectInGame(code)
+          expect(lastErrorCode(client)).toBe(code)
+          last().emit({ type: 'session:resumed', characterId: 'c1' })
+          expect(lastErrorCode(client)).toBe(after)
+        }
+      })
+    },
+  )
+
+  it('E7 선택 화면에서 받은 거절은 다시 협상하는 동안에도 남긴다', () => {
+    const { client, last } = harnessWithError(null)
+    last().emit(CHARACTER_LIST)
+    last().emit(errorEvent('rule_rejected'))
+    client.reconnect()
+    last().fireOpen()
+    last().emit(SYSTEM_HELLO)
+    expect(lastErrorCode(client)).toBe('rule_rejected')
   })
 
   it('F1 does not replace the session object on combat:attacked when lastError is null', () => {
