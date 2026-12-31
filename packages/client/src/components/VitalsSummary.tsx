@@ -1,4 +1,5 @@
-// 좁은 화면의 머리글 아래에 늘 보이는 체력과 도력. 자세한 값은 나 패널에 있다.
+// 좁은 화면의 머리글에 늘 보이는 체력과 도력. 자세한 값은 나 패널에 있다.
+// 폭이 모자라면 최대치가 보이지 않는다. 글에는 남아 있고 meter도 전하므로 스크린 리더는 계속 읽는다.
 import { useId } from 'react'
 
 import type { StatsState } from '../transport/wsClient'
@@ -24,8 +25,11 @@ function fillWidth(current: number, max: number): string {
 function Vital({ label, current, max, color }: VitalProps) {
   return (
     <div className={styles.vital}>
-      <span>
-        {label} <b style={{ color }}>{current}</b>/{max}
+      <span className={styles.numbers} data-one-line>
+        <span>
+          {label} <b style={{ color }}>{current}</b>
+        </span>
+        <span>/{max}</span>
       </span>
       {max > 0 && (
         <meter className="visually-hidden" min={0} max={max} value={current} aria-label={label} />
@@ -45,11 +49,9 @@ export interface VitalsSummaryProps {
   stats: StatsState | null
   /** 연결이 끊긴 뒤 새 값을 받지 못했는지. */
   stale?: boolean
-  /** 화면 전체를 덮는 것에 가려져 있는지. */
-  inert?: boolean
 }
 
-export function VitalsSummary({ stats, stale = false, inert = false }: VitalsSummaryProps) {
+export function VitalsSummary({ stats, stale = false }: VitalsSummaryProps) {
   const staleNoteId = useId()
   if (stats === null) return null
   const { hpCurrent, hpMax, mpCurrent, mpMax } = stats
@@ -61,7 +63,6 @@ export function VitalsSummary({ stats, stale = false, inert = false }: VitalsSum
       aria-label="체력과 도력"
       aria-describedby={stale ? staleNoteId : undefined}
       className={stale ? `${styles.summary} ${styles.stale}` : styles.summary}
-      inert={inert}
     >
       <Vital label="체력" current={hpCurrent} max={hpMax} color={hpColor} />
       <Vital label="도력" current={mpCurrent} max={mpMax} color={mpColor} />

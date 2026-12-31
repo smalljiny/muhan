@@ -536,16 +536,8 @@ describe('ComposeBox 가려진 글 칸', () => {
     expect(scrollIntoView).toHaveBeenCalledTimes(2)
   })
 
-  it('제목을 쓰는 동안 뜬 까닭은 화면을 글 칸으로 옮기지 않는다', () => {
-    renderBox(BOARD)
-    asGrid()
-    title().focus()
-    writeTitle('공지')
-    expect(screen.getByText(EMPTY)).toBeInTheDocument()
-    expect(scrollIntoView).not.toHaveBeenCalled()
-  })
-
-  it('쓰는 동안 영역의 크기가 바뀌면 드러내고, 초점이 없거나 칸이 닫히면 그대로 둔다', () => {
+  /** 세로로 스크롤하는 영역 안에 연다. resize가 영역의 크기가 바뀐 것을 알린다. */
+  function renderInArea() {
     const disconnect = vi.fn()
     const observed: Element[] = []
     let resize = () => {}
@@ -563,6 +555,65 @@ describe('ComposeBox 가려진 글 칸', () => {
     document.body.append(area)
     const props = { onSend: vi.fn(), onCancel: vi.fn(), onPointerClose: vi.fn(), disabled: false }
     const { unmount } = render(<ComposeBox draft={BOARD} {...props} />, { container: area })
+    return { area, observed, disconnect, resize: () => resize(), unmount }
+  }
+
+  /** 글의 높이가 300인 글 칸에서 scrollTop까지 내려 두고 selected를 고른다. setHeight가 칸의 높이를 바꾼다. */
+  function scrolledBody(scrollTop: number, selected: readonly [number, number]) {
+    let height = 100
+    Object.defineProperty(body(), 'clientHeight', { get: () => height })
+    Object.defineProperty(body(), 'scrollHeight', { value: 300 })
+    body().focus()
+    write('가\n나\n다')
+    body().scrollTop = scrollTop
+    body().setSelectionRange(...selected)
+    return (next: number) => {
+      height = next
+    }
+  }
+
+  it.each([
+    ['낮아질 때 끝을 보며 쓰고 있으면 끝줄까지 내린다', 200, [5, 5], 60, 300],
+    ['낮아질 때 글의 가운데에 커서가 있으면 그대로 둔다', 200, [1, 1], 60, 200],
+    ['낮아질 때 글을 골라 두었으면 그대로 둔다', 200, [0, 5], 60, 200],
+    ['낮아질 때 위로 올려 읽고 있으면 그대로 둔다', 40, [5, 5], 60, 40],
+    ['높아질 때는 그대로 둔다', 200, [5, 5], 140, 200],
+  ] as const)('글 칸이 %s', (_name, scrollTop, selected, height, expected) => {
+    const { resize } = renderInArea()
+    const setHeight = scrolledBody(scrollTop, selected)
+    // 칸의 높이를 처음으로 안다.
+    resize()
+    expect(body().scrollTop).toBe(scrollTop)
+
+    setHeight(height)
+    resize()
+
+    expect(body().scrollTop).toBe(expected)
+  })
+
+  it('까닭이 바뀌어 글 칸이 낮아질 때도 끝을 보며 쓰고 있으면 끝줄까지 내린다', () => {
+    const { resize } = renderInArea()
+    const setHeight = scrolledBody(200, [5, 5])
+    resize()
+    setHeight(60)
+
+    writeTitle('공지')
+
+    expect(screen.queryByText('제목을 써야 합니다.')).not.toBeInTheDocument()
+    expect(body().scrollTop).toBe(300)
+  })
+
+  it('제목을 쓰는 동안 뜬 까닭은 화면을 글 칸으로 옮기지 않는다', () => {
+    renderBox(BOARD)
+    asGrid()
+    title().focus()
+    writeTitle('공지')
+    expect(screen.getByText(EMPTY)).toBeInTheDocument()
+    expect(scrollIntoView).not.toHaveBeenCalled()
+  })
+
+  it('쓰는 동안 영역의 크기가 바뀌면 드러내고, 초점이 없거나 칸이 닫히면 그대로 둔다', () => {
+    const { area, observed, disconnect, resize, unmount } = renderInArea()
     asGrid()
     expect(observed).toEqual([area])
 

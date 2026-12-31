@@ -173,6 +173,8 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
       <Header
         room={entered ? snapshot.room : null}
         status={snapshot.status}
+        stats={entered ? snapshot.stats : null}
+        statsStale={snapshot.statsStale}
         onReconnect={reconnect}
         onDisconnect={disconnect}
         onBack={creation.creating ? creation.close : null}

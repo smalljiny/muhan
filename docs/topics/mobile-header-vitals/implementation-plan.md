@@ -83,19 +83,19 @@
   관련 이슈: #559
   ```
 
-### [ ] Story 2: 좁은 화면의 연결 상태를 아이콘 하나로 바꾼다
+### [x] Story 2: 좁은 화면의 연결 상태를 아이콘 하나로 바꾼다
 - **Type**: tdd
 - **Goal**: 좁은 화면의 모든 단계에서 플러그 아이콘 하나로 연결 상태를 보이고, 한 번 눌러 잇고 1초 눌러 끊는다(G3~G7).
 - **Tasks**:
-  - [ ] T2.1 — 단정 실패를 볼 수 있게 빈 껍데기를 만든다
+  - [x] T2.1 — 단정 실패를 볼 수 있게 빈 껍데기를 만든다
     - `packages/client/src/components/ConnectionPlug.tsx`: props는 `status`, `onReconnect`, `onDisconnect`. 이름 없는 버튼 하나만 그린다. 파일이 없어 import에서 실패하는 것은 실패 확인이 아니다.
-  - [ ] T2.2 — 상태별 이름과 짧게 누름을 테스트로 적는다
+  - [x] T2.2 — 상태별 이름과 짧게 누름을 테스트로 적는다
     - 파일: `packages/client/src/components/ConnectionPlug.test.tsx`
     - 다섯 `status` 값의 버튼 이름(스펙 §3.2의 표), 그림의 `aria-hidden`, 상태마다 다른 모양(`data-shape` 셋), `role="status"` 이름 `연결 상태`의 글과 `data-status`
     - 끊김에서 누르면 `onReconnect` 1회. 더블클릭도 1회(둘째 click은 `detail: 2`, 그사이 `status`는 `connecting`)
     - 연결 중(세 값 모두)에 거듭 눌러도 `onReconnect`가 0회
     - 상태를 끊김 → 연결 중 → 연결됨 → 끊김으로 바꿔도 같은 버튼 요소이고 초점이 남는다
-  - [ ] T2.3 — 길게 누르기와 취소를 가짜 타이머로 적는다
+  - [x] T2.3 — 길게 누르기와 취소를 가짜 타이머로 적는다
     - `vi.useFakeTimers()`, `fireEvent`, `act(() => vi.advanceTimersByTime(…))`를 쓰고 `afterEach`에서 `vi.useRealTimers()`로 되돌린다. 실제로 1초를 기다리지 않는다. 시간은 상수를 import하지 않고 999와 1000으로 적어 값을 고정한다.
     - 999ms에는 `onDisconnect` 0회이고 고리(`data-hold-ring`)가 있다. 1000ms에 1회이고 고리가 사라진다. 연결 중에도 끊는다. 끊김에서는 고리가 없고 1000ms가 지나도 `onDisconnect`가 0회이며, 떼면(click) `onReconnect`가 1회다.
     - 다 찬 뒤 `status`가 `disconnected`로 바뀌고 같은 누름의 `pointerup`과 `click`(`detail: 1`)이 와도 `onReconnect`가 0회다. 다음 누름은 1회 부른다. 버튼 밖에서 떼어 click이 오지 않았어도 다음 키보드 누름(`detail: 0`)은 1회 부른다.
@@ -104,18 +104,18 @@
     - 누르는 사이 끊김으로 바뀐 뒤의 click은 `onReconnect`를 부르지 않는다.
     - 주 버튼이 아니거나 둘째 손가락이면 시작하지 않는다.
     - 누르는 중에 언마운트하면 `vi.getTimerCount()`가 0이고 `onDisconnect`가 불리지 않는다. 누르는 동안 난 `contextmenu`는 기본 동작이 막힌다.
-  - [ ] T2.4 — 안내 칸이 열리고 닫히는 것을 테스트로 적는다
+  - [x] T2.4 — 안내 칸이 열리고 닫히는 것을 테스트로 적는다
     - 연결됨에서 짧게 누르면 `길게 누르면 끊깁니다`, 연결 중이면 `연결하는 중입니다. 길게 누르면 끊깁니다`이고 `onDisconnect`는 0회다. 글은 열기 전부터 있던 라이브 영역에 들어간다(같은 요소의 내용만 바뀐다).
     - 초점은 아이콘에 있고 Tab 한 번이면 `끊기`다. Enter와 Space로 열어 `끊기`를 누르면 `onDisconnect` 1회, 칸이 닫히고 초점은 아이콘이다. Enter를 누르고 있어 거듭 난 keydown은 다시 연결하지 않는다.
     - 닫히는 조건을 `it.each`로: 아이콘을 다시 누름, 칸 밖을 누름, Esc, 초점이 밖으로 나감, 보이는 상태가 바뀜. 창만 초점을 잃은 것으로는 닫히지 않는다.
     - 칸 밖의 버튼을 누르면 칸이 닫히고 그 버튼의 `onClick`도 1회 불린다.
     - `끊기`에 초점이 있는 채로 Esc나 상태 변화로 닫히면 초점이 아이콘으로 간다.
     - Esc는 문서에 건 다른 keydown 청자까지 가지 않는다. 누르고 있어 거듭 난 Esc도 같다(아래에서 연 패널이 함께 닫히지 않게).
-  - [ ] T2.5 — 머리글과 App의 테스트를 고치고 더한다
+  - [x] T2.5 — 머리글과 App의 테스트를 고치고 더한다
     - `Header.test.tsx`: `stubViewport(390)`이면 아이콘 버튼이 있고 `재연결`이 없다. 보존: 넓은 화면은 `ConnectionStatus` 그대로이고 아이콘이 없다.
     - `App.narrow.test.tsx`: 1초 눌러 끊으면 `socket.close`가 불리고 상태가 `disconnected`다. 아이콘을 눌러 다시 연결하고 `driveToResumed`까지 가도 체력은 흐린 채이며, 새 `character:stats`를 받으면 되돌아온다.
     - 위의 "기존 테스트에서 바꿀 곳" 표의 Story 2 행을 고친다.
-  - [ ] T2.6 — 실제 브라우저에서 볼 것을 e2e로 적는다
+  - [x] T2.6 — 실제 브라우저에서 볼 것을 e2e로 적는다
     - 새 파일 `packages/client/e2e/connectionPlug.spec.ts`. `serveGame`, `screenFit.ts`의 `rectOf`, `saveTextSize`를 쓴다. 시간은 `page.clock.install()`과 `page.clock.runFor()`로 넘긴다.
     - 누르는 자리가 가로세로 44px 이상이다. 세 상태의 모양이 서로 다른 `data-shape`로 그려진다.
     - 마우스를 누른 채 1초를 넘기면 끊긴다. 떼어도 `opened()`가 그대로이고, 다시 누르면 1 늘어난다.
@@ -123,13 +123,13 @@
     - 폭 320px의 `보통`과 `더 크게`에서, 게임 화면과 만들기 화면(`돌아가기`와 `로그아웃`이 함께 있음) 모두 안내 칸이 화면의 왼쪽과 오른쪽 안에 들고 `brokenText`가 비어 있으며 `끊기`가 44px 이상이다. 연결 중 문구도 폭 320px `더 크게`에서 본다.
     - 안내 칸이 떠도 로그와 탭 줄의 자리는 그대로다. 오류 배너가 떠 있어도 `끊기`가 눌린다. 열린 채 `전투` 탭을 누르면 칸이 닫히고 탭이 골라진다.
     - `page.emulateMedia({ reducedMotion: 'reduce' })`에서 고리의 계산된 `animation-timing-function`이 `steps(4)`이고 `animation-name`이 `none`이 아니다. 켜지 않았으면 `linear`다.
-  - [ ] T2.7 — 고치기 전 코드에서 새 사례가 단정 실패로 끝나는지 확인한다
+  - [x] T2.7 — 고치기 전 코드에서 새 사례가 단정 실패로 끝나는지 확인한다
     - 단위 테스트는 T2.1의 껍데기로, 머리글, App, e2e는 연결하기 전 코드로 돌린다. "불리지 않는다"만 보는 사례는 껍데기에서도 통과하므로 누르기 시작의 고리나 안내 칸처럼 먼저 일어나야 하는 것을 같은 사례에서 함께 단정한다. 보존 사례는 세지 않는다.
-  - [ ] T2.8 — 누르기를 맡는 훅을 만든다
+  - [x] T2.8 — 누르기를 맡는 훅을 만든다
     - 새 파일 `packages/client/src/components/useHold.ts`. 상수 `HOLD_MS = 1000`은 여기 하나만 두고 고리의 시간도 이 값으로 정한다(`ConnectionPlug`가 인라인 변수 `--hold-ms`로 넘긴다).
     - `pointerdown`(`isPrimary`이고 `button === 0`)에서 타이머를 걸고, 저절로 붙잡힌 포인터를 `releasePointerCapture`로 놓아 손가락도 `pointerleave`가 나게 한다. jsdom에는 이 함수가 없고 이미 없는 포인터면 던지므로 `useMapViewport.ts`처럼 `try`로 감싼다.
     - 창의 `blur`와 `visibilitychange`는 누르는 동안에만 듣는다. 보이는 상태가 바뀌거나 언마운트되면 타이머와 청자를 치운다.
-  - [ ] T2.9 — 연결 아이콘과 안내 칸을 구현한다
+  - [x] T2.9 — 연결 아이콘과 안내 칸을 구현한다
     - `ConnectionPlug.tsx`, `ConnectionPlug.module.css`, 그림은 `PlugIcon.tsx`에 나눈다. 상태의 글은 `ConnectionStatus.tsx`의 `STATUS_TEXT`를 `connectionStatusText.ts`로 옮겨 두 곳이 함께 쓴다. 함수는 50줄을 넘기지 않는다.
     - 누르기 시작한 상태를 ref에 두고, 포인터의 click(`isPointerClick`)이 그 상태와 다르거나 이미 다 찬 누름이면 버린다. ref는 click과 다음 `pointerdown`에서 새로 정한다. 둘째 click은 `isRepeatedClick`, 누르고 있는 Enter는 `preventHeldEnter`로 거른다.
     - 칸을 열 때 아이콘에 직접 `focus()`한다. Safari는 누른 버튼에 초점을 주지 않는다. 묶음의 `mousedown`은 기본 동작을 막는다. 막지 않으면 Safari에서 `끊기`나 아이콘을 누르는 순간 초점이 빠져 칸이 먼저 닫히고, `끊기`의 click이 사라지거나 닫힌 칸이 다시 열린다.
@@ -138,17 +138,18 @@
     - 라이브 영역은 이름 없는 `role="status"`로 늘 두고 닫혀 있으면 비운다. `display: none`으로 숨기지 않는다.
     - CSS: 버튼은 `min-width`와 `min-height`가 `--size-button-height-mobile`, `touch-action: none`, `user-select: none`, `-webkit-user-select: none`, `-webkit-touch-callout: none`. 안내 칸은 `position: absolute; right: 16px; max-width: calc(100% - 32px); z-index: 2`이고 `top`은 적지 않아 아이콘 바로 아래에 온다. 묶음에는 `position`을 주지 않는다. 기준 칸은 좁은 화면의 `.header`(`position: relative`)다. 오류 배너와 옆 패널(1)보다 위이고, 뒤에 오는 전체 화면 지도(2)보다는 아래다.
     - 고리: 바탕 고리를 흐리게 늘 그리고 그 위의 고리를 `stroke-dashoffset`으로 채운다. `prefers-reduced-motion: reduce`에서는 `base.css`의 `animation: none !important`를 이기도록 클래스 선택자에 `!important`로 `steps(4)` 애니메이션을 적고 까닭을 주석에 남긴다. 단계는 JS로 나누지 않는다. `stubViewport`의 `matchMedia`는 다른 쿼리에서 던진다.
-  - [ ] T2.10 — 좁은 화면의 머리글에 연결한다
+  - [x] T2.10 — 좁은 화면의 머리글에 연결한다
     - `Header.tsx`: `onDisconnect: () => void`를 더하고 좁으면 `ConnectionPlug`, 넓으면 `ConnectionStatus`를 그린다. `App.tsx`: `client.disconnect()`를 부르는 콜백을 넘긴다.
     - `Header.module.css`: 좁은 화면의 `.header`에 `position: relative`를 더하고, `재연결` 때문이라고 적은 주석을 지금에 맞게 고친다. 진입 화면에서 아이콘이 지금처럼 오른쪽에 붙고 `로그아웃`이 넘치면 아랫줄로 가는 규칙은 남긴다.
 - **Completion Criteria**:
-  - [ ] 새 사례(보존 제외)가 고치기 전 코드에서 단정 실패로 끝난 것을 확인했다.
-  - [ ] 통과한다: `pnpm --filter client exec vitest run src/components/ConnectionPlug.test.tsx src/components/ConnectionStatus.test.tsx src/components/Header.test.tsx src/App.narrow.test.tsx src/App.narrowFocus.test.tsx src/App.optionsButton.test.tsx src/App.logout.test.tsx src/App.layout.test.tsx src/App.mapPhone.test.tsx src/App.composeBox.test.tsx`
-  - [ ] 다음이 사례로 확인된다: 다 차서 끊긴 뒤 같은 누름의 click이 다시 연결하지 않음, 취소 여섯 가지마다 끊기지 않음, 연결 중에 거듭 눌러도 `onReconnect` 0회, 칸 밖을 누르면 닫히면서 그 자리의 동작도 됨, 언마운트 뒤 타이머 0개.
-  - [ ] 5173 포트를 다른 Vite가 쓰지 않는다. `lsof -nP -iTCP:5173 -sTCP:LISTEN`이 출력 없이 exit 1이다. 로컬의 Playwright는 떠 있는 서버를 다시 쓰므로, 다른 worktree의 Vite가 있으면 다른 코드를 확인하게 된다.
-  - [ ] 가짜 서버만 쓰는 e2e가 compose 없이 통과한다: `pnpm --filter client exec playwright test e2e/connectionPlug.spec.ts e2e/composeBox.spec.ts e2e/textSize.spec.ts e2e/sessionGate.spec.ts e2e/characterCreate.spec.ts e2e/characterSelect.spec.ts e2e/errorOverlay.spec.ts`
-  - [ ] 넓은 화면은 그대로다. `ConnectionStatus.test.tsx`와 `characterCreate.spec.ts`를 고치지 않고 통과한다.
-  - [ ] `pnpm --filter client type-check`, `pnpm --filter client lint`, `pnpm knip`이 모두 exit 0이다.
+  - [x] 새 사례(보존 제외)가 고치기 전 코드에서 단정 실패로 끝난 것을 확인했다.
+  - [x] 통과한다: `pnpm --filter client exec vitest run src/components/ConnectionPlug.test.tsx src/components/ConnectionStatus.test.tsx src/components/Header.test.tsx src/App.narrow.test.tsx src/App.narrowFocus.test.tsx src/App.optionsButton.test.tsx src/App.logout.test.tsx src/App.layout.test.tsx src/App.mapPhone.test.tsx src/App.composeBox.test.tsx`
+  - [x] 다음이 사례로 확인된다: 다 차서 끊긴 뒤 같은 누름의 click이 다시 연결하지 않음, 취소 여섯 가지마다 끊기지 않음, 연결 중에 거듭 눌러도 `onReconnect` 0회, 칸 밖을 누르면 닫히면서 그 자리의 동작도 됨, 언마운트 뒤 타이머 0개.
+  - [x] 5173 포트를 다른 Vite가 쓰지 않는다. `lsof -nP -iTCP:5173 -sTCP:LISTEN`이 출력 없이 exit 1이다. 로컬의 Playwright는 떠 있는 서버를 다시 쓰므로, 다른 worktree의 Vite가 있으면 다른 코드를 확인하게 된다.
+  - [x] 가짜 서버만 쓰는 e2e가 compose 없이 통과한다: `pnpm --filter client exec playwright test e2e/connectionPlug.spec.ts e2e/composeBox.spec.ts e2e/textSize.spec.ts e2e/sessionGate.spec.ts e2e/characterCreate.spec.ts e2e/characterSelect.spec.ts e2e/errorOverlay.spec.ts`
+  - [x] 넓은 화면은 그대로다. `ConnectionStatus.test.tsx`와 `characterCreate.spec.ts`를 고치지 않고 통과한다.
+  - [x] `pnpm --filter client type-check`, `pnpm --filter client lint`, `pnpm knip`이 모두 exit 0이다.
+- **Done**: 77c892397a30fac4dc6a7998d1c48d24b70dd555
 - **Commit**: `feat(client): 좁은 화면의 연결 상태를 아이콘 하나로 바꾼다`
   ```
   연결 상태 글자와 재연결 버튼이 휴대폰 머리글의 자리를 차지했다. 플러그 아이콘
@@ -207,6 +208,9 @@
   머리글 아래에 따로 있던 체력 줄을 없애 로그를 한두 줄 더 보인다. 화면이 낮아도
   체력을 늘 볼 수 있다. 폭이 모자라면 최대치를 먼저 감추고, 그래도 모자라면
   도력을 체력의 아래로 내린다. 지금 값은 줄이지 않는다.
+
+  비운 높이만큼 글쓰기 칸이 커져, 까닭이 두 줄로 뜨면 치던 끝줄이 잘렸다. 칸이
+  낮아질 때 끝을 보며 쓰고 있었으면 끝줄까지 내린다.
 
   관련 이슈: #559
   ```

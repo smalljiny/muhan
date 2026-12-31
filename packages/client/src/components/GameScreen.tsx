@@ -1,6 +1,6 @@
 // 진입한 뒤의 게임 화면. 페이지는 스크롤하지 않고 로그와 양옆 패널이 각자 스크롤한다.
 // - 넓은 화면: 나, 로그와 입력 영역, 방의 세 칸.
-// - 좁은 화면: 한 단이고 두 패널은 버튼으로 아래에서 연다. 요약, 출구 줄, 여는 버튼은 이때만 그린다.
+// - 좁은 화면: 한 단이고 두 패널은 버튼으로 아래에서 연다. 출구 줄과 여는 버튼은 이때만 그린다.
 // 품목 표에서 고른 상품과 설정 표가 입력줄에 채울 말은 로그와 입력 영역이 함께 쓰므로 여기서 든다.
 // 폭이 바뀌어도 로그와 입력 영역은 같은 자리에 남아, 쓰던 글과 고른 탭이 사라지지 않는다.
 import { useCallback, useState, type Ref } from 'react'
@@ -28,7 +28,6 @@ import { usePanelSheet, type PanelSheet } from './usePanelSheet'
 import type { RegionMapView } from './useRegionMap'
 import type { TellSoundState } from './useTellSound'
 import type { TextSizeState } from './useTextSize'
-import { VitalsSummary } from './VitalsSummary'
 
 export interface GameScreenProps {
   snapshot: WsClientSnapshot
@@ -136,7 +135,6 @@ export function GameScreen({
             재접속됨
           </p>
         )}
-        {narrow && <VitalsSummary stats={stats} stale={snapshot.statsStale} inert={covered} />}
         <div className={styles.log}>
           <GameLog
             ref={logRef}

@@ -58,12 +58,13 @@ const selfSheet = () => screen.getByRole('complementary', { name: '나' })
 const isOpen = (name: '방' | '나 · 소지품') => opener(name).getAttribute('aria-expanded')
 
 describe('App 좁은 화면의 배치', () => {
-  it('요약 → 로그 → 출구 → 행동 → 명령 → 추가 입력 → 패널 버튼 순서로 놓는다', () => {
+  it('머리글의 요약 → 로그 → 출구 → 행동 → 명령 → 추가 입력 → 패널 버튼 순서로 놓는다', () => {
     renderFull()
 
+    const vitals = screen.getByRole('group', { name: '체력과 도력' })
+    expect(screen.getByRole('banner')).toContainElement(vitals)
     const ordered = [
-      screen.getByRole('banner'),
-      screen.getByRole('group', { name: '체력과 도력' }),
+      vitals,
       screen.getByRole('group', { name: '보기' }),
       screen.getByRole('log', { name: '기록' }),
       screen.getByRole('list', { name: '출구' }),
@@ -130,6 +131,32 @@ describe('App 좁은 화면의 배치', () => {
     expect(screen.getByRole('banner')).not.toHaveTextContent('무한의 광장')
   })
 
+  it('체력과 도력은 게임에 들어가 스탯을 받은 뒤 머리글에 하나만 있다', () => {
+    const socket = makeFakeSocket()
+    render(<App socketFactory={() => socket} />)
+    const vitals = () => screen.queryAllByRole('group', { name: '체력과 도력' })
+    expect(vitals()).toHaveLength(0)
+
+    driveToEntered(socket)
+    expect(vitals()).toHaveLength(0)
+    emit(socket, statsEvent(makeStats()))
+
+    expect(vitals()).toHaveLength(1)
+    expect(screen.getByRole('banner')).toContainElement(vitals()[0] ?? null)
+  })
+
+  it('화면 전체로 연 지도의 뒤에서는 체력과 도력도 머리글과 함께 막힌다', async () => {
+    const user = userEvent.setup()
+    const socket = renderFull()
+    const vitals = screen.getByRole('group', { name: '체력과 도력' })
+    expect(vitals.closest('[inert]')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: '지도' }))
+    emit(socket, mapEvent())
+
+    expect(vitals.closest('[inert]')).toBe(document.querySelector('header'))
+  })
+
   it('연결이 끊기면 체력과 도력이 지금 값이 아님을 알린다', () => {
     const socket = renderFull()
     const vitals = screen.getByRole('group', { name: '체력과 도력' })
@@ -142,7 +169,7 @@ describe('App 좁은 화면의 배치', () => {
 
   it('아이콘을 1초 눌러 끊고, 다시 눌러 이으면 새 값을 받을 때 체력이 되돌아온다', () => {
     const socket = renderFull()
-    // 다시 이으면 게임 화면이 새로 만들어지므로 볼 때마다 찾는다.
+    // 다시 들어갈 때까지는 사라졌다가 새로 만들어지므로 볼 때마다 찾는다.
     const vitals = () => screen.getByRole('group', { name: '체력과 도력' })
     const status = screen.getByRole('status', { name: '연결 상태' })
     const plug = within(screen.getByRole('banner')).getByRole('button')
