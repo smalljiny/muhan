@@ -4,6 +4,7 @@
 
 새 번호를 맨 위에 더한다. `85 → 86`은 프로토콜 v85를 v86으로 올린 변경이다.
 
+- 94 → 95: #553 공격이 맞은 대상의 체력 막대다. `combat:attacked`, `combat:pvpAttacked`, `combat:round`의 `counter`, `skill:meleeResult`에 필수 키 `targetHealth`(막대 또는 `null`)를, `magic:cast`의 `hit`에 `null` 없는 필수 키 `targetHealth`를 신설했다(`protocol/healthBar.ts`). strict 스키마에 필수 키를 더하면 구버전과 서로 거부해 올렸고, 번호는 병합 직전 develop(94) + 1이며 상세는 [`combat.md`](combat.md)가 담당한다.
 - 93 → 94: #555 배회 몬스터의 등장과 퇴장 알림이다. 이벤트 `world:wandered`를 신설했다(`protocol/worldEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(93) + 1이며 상세는 [`protocol-events.md`](protocol-events.md)가 담당한다.
 - 92 → 93: #557, #560 쓸 수 없는 버튼을 가리는 데 필요한 사실이다. `character:stats`의 필수 키 `class`(지금의 직업)를 신설했다(`protocol/progressEvents.ts`). `world:room`과 봐 방 결과의 `creatures`에 필수 키 `unkillable`(해칠 수 없는 대상인지)을, 두 방 정보에 필수 키 `trainingClass`(수련장의 직업, 아니면 `null`)를 신설했다(`protocol/roomView.ts`). 명령 `talk:ask`는 `target`이 선택이 되고 `instanceId`가 더해져 둘 중 정확히 하나를 받는다(`protocol/talkCommands.ts`). strict 스키마에 필수 키를 더하면 구버전과 서로 거부해 올렸다. `talk:ask`의 이름 지목은 그대로 통과하지만 구버전 서버는 `instanceId` 지목을 거부한다. 번호는 병합 직전 develop(92) + 1이다. 이벤트의 상세는 [`protocol-events.md`](protocol-events.md)가, `talk:ask`의 상세는 [`monster-talk.md`](monster-talk.md)가 담당한다.
 - 91 → 92: #554 공격 실수로 떨어뜨린 무기의 착용 해제다. 이벤트 `combat:weaponDropped`와 `inventory:updated`의 선택 키 `refresh`를 신설했다(`protocol/combatEvents.ts`·`protocol/equipEvents.ts`). 판별 union variant와 strict 스키마의 새 키를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(91) + 1이며 상세는 [`combat.md`](combat.md)가 담당한다.

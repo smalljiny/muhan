@@ -360,7 +360,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 | 항목 | 내용 |
 |---|---|
 | 명령 | `skill:melee { skill: 'backstab'\|'circle'\|'bash'\|'kick', target: string, ordinal?: int, id? }` — `target`·`ordinal`은 `targetOrdinalPayloadSchema`를 spread. `instanceId` 지목은 두지 않는다(D14). `meleeSkillSchema`가 키 목록의 단일 출처이고 server `MELEE_SKILLS`와 같은 배열임을 `meleeSkill.wire.test.ts`가 고정한다 |
-| 본인 | `skill:meleeResult { skill, target, succeeded, damage, died }` |
+| 본인 | `skill:meleeResult { skill, target, succeeded, damage, died, targetHealth }` — `targetHealth`는 차기가 맞았을 때만 대상의 체력 막대이고 나머지는 `null`이다([combat.md](combat.md) §대상의 체력 막대) |
 | 사람 피해자 | `skill:meleeReceived { skill, attacker: { characterId, name } \| null, attackerMale, succeeded, damage, died }` — 피해자에게 투명한 공격자면 `attacker`가 null |
 | 관찰자 | `skill:meleeObserved { skill, actor: { characterId, name }, actorMale, target, succeeded, died }` — 피해 수치를 싣지 않는다(원본 방 문구에 수치가 없다) |
 | `target` | `{ kind: 'creature', instanceId, name } \| { kind: 'player', characterId, name }` 판별 union |
@@ -415,7 +415,6 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 | OQ2 | 교란·맹공·차기의 사람 매혹 거부가 **피해자** PCHARM을 본다(`command8.c:407`·`:560`·`:1225`, 원본 오기로 보임) | 그대로 옮긴다(as-shipped). 피해자가 매혹 중 ∧ 피해자 목록에 공격자일 때 거부하고 반대쪽 매혹이면 통과한다. 기습은 공격자 방향 |
 | OQ3 | 기습 빗맞음 대명사는 공격자 PMALES | 서버가 `gender === 1`만 남성으로 보고 미설정은 "그녀가"다(원본 미세팅과 같고 `moveGates.ts` 관례) |
 | D11 | 기습·맹공의 무기 부서짐(`shotscur < 1`), 기습 처치의 `shotscur--` | 옮기지 않는다. 근접 공격도 무기 아이템을 옮기지 않아 마모 모델을 맞춘다. 기습·맹공의 숙련 성장은 #396이 옮겼다([combat.md](combat.md) §무기 숙련) |
-| §1.1.2 | 차기 명중 뒤 본인에게 붙는 대상 체력 막대(`display_status`, `:1301`) | 없다. `combat:attacked`도 체력 막대를 싣지 않는다 |
 | D12 | 기습은 원본이 클래스를 인자보다 먼저 본다 — 비자격자가 인자 없이 치면 클래스 문구 | 인자 없음은 클라이언트가 먼저 "누구를 기습하시려구요?"로 거부한다. 교란은 원본도 인자가 먼저라 같다 |
 | OQ6 | 사람 대상 교란·맹공의 혼동(`LT_BEFUD`) | 원본에도 읽는 곳이 없어 효과가 없고, 포트는 지속 굴림만 하고 상태를 남기지 않는다 |
 | D10 | 대상 HP < 1이면 원본은 굴린 뒤 판정한다 | 피해 기술(기습·맹공·차기)은 굴림 전에 가드해 굴림 없이 빗맞음이다. 사람 대상도 같다 |
@@ -424,7 +423,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 
 ### 제약사항 (전투 기술)
 
-- **비목표**: 토픽 3의 동사(혈도봉쇄·독살포·방혼술·흡성대법), 무기 마모(D11), 차기 체력 막대, 사람 대상 혼동 효과, 피해자 자동 반격·지속 PvP 라운드(근접 공격과 같다), 버튼 줄의 버튼, `instanceId` 지목, DM 투명(PDMINV).
+- **비목표**: 토픽 3의 동사(혈도봉쇄·독살포·방혼술·흡성대법), 무기 마모(D11), 사람 대상 혼동 효과, 피해자 자동 반격·지속 PvP 라운드(근접 공격과 같다), 버튼 줄의 버튼, `instanceId` 지목, DM 투명(PDMINV).
 - **동결**: `attack.ts`·`attackPlayer.ts`·`initiateAttack.ts`·`resolveAttack.ts`·`pvp.ts`·`combatTick.ts`·`combatRoundNotifier.ts`·`playerDeathNotice.ts`·`plugin.ts`·`assembleDeathSeams.ts`·`liveWorldWiring.ts`·`sessionFsm.ts`는 바꾸지 않는다. 근접 공격 와이어(`combat:attacked`·`combat:pvp*`)와 문구도 그대로다.
 - **상태 비저장**: `nextKickAt`은 저장하지 않는다. 다시 로그인하면 이어지고 재부팅하면 0이다. 원본과 달리 나가 있는 동안에도 줄어든다.
 
