@@ -11,6 +11,7 @@ import {
   menuItem,
   openMenu,
   pickMenu,
+  queryMenuButton,
   type MenuItemName,
 } from './test/gameMenu.testutil'
 import { mapEvent } from './test/mapFixtures.testutil'
@@ -79,8 +80,19 @@ describe('App 메뉴의 모양', () => {
 
     expect(menuButton()).toHaveTextContent('닫기')
     expect(menuButton()).toHaveAttribute('aria-expanded', 'true')
-    expect(menuGroup().id).toBe('game-menu')
     expect(menuButton()).toHaveFocus()
+  })
+
+  it('`aria-controls`는 묶음이 있는 동안만 붙어 그 묶음을 가리킨다', async () => {
+    const { user } = renderEntered()
+    expect(menuButton()).not.toHaveAttribute('aria-controls')
+
+    await user.click(menuButton())
+    expect(menuGroup().id).not.toBe('')
+    expect(menuButton()).toHaveAttribute('aria-controls', menuGroup().id)
+
+    await user.click(menuButton())
+    expect(menuButton()).not.toHaveAttribute('aria-controls')
   })
 
   it('묶음은 메뉴 바로 뒤이고 Tab은 지도부터 설정까지 간다', async () => {
@@ -99,7 +111,7 @@ describe('App 메뉴의 모양', () => {
   it('넓은 화면에는 없다', () => {
     viewport.resize(DESKTOP)
     renderEntered()
-    expect(document.querySelector('[aria-controls="game-menu"]')).toBeNull()
+    expect(queryMenuButton()).not.toBeInTheDocument()
   })
 })
 

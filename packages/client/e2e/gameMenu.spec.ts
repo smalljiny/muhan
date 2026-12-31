@@ -271,6 +271,20 @@ for (const [opener, id] of [
   })
 }
 
+test('묶음에 초점이 있을 때 글쓰기 칸이 열리면, 초점은 칸으로 가고 막힌 출구 줄에 tabindex가 남지 않는다', async ({
+  page,
+}) => {
+  const { send } = await enter(page, PHONE)
+  const exitRow = page.locator('[aria-label="이동"]')
+  await itemOf(await openMenu(page), '방').focus()
+
+  send({ type: 'mail:composing', recipient: '나래' })
+
+  await expect(page.getByRole('textbox', { name: '내용' })).toBeFocused()
+  await expect(exitRow).toHaveAttribute('inert')
+  await expect(exitRow).not.toHaveAttribute('tabindex')
+})
+
 test('메뉴에서 연 지도를 닫으면 초점이 메뉴로 간다', async ({ page }) => {
   const { frames, send } = await enter(page, PHONE)
   await pickMenu(page, '지도')

@@ -196,7 +196,13 @@ export function GameMenu(props: GameMenuProps) {
   )
   return (
     <div ref={rootRef} className={styles.root} {...rootHandlers}>
-      <MenuButton ref={attachButton} aria-expanded={open} aria-controls={GROUP_ID} onPress={toggle}>
+      <MenuButton
+        ref={attachButton}
+        aria-expanded={open}
+        // 닫힌 동안에는 가리킬 묶음이 없다.
+        aria-controls={open ? GROUP_ID : undefined}
+        onPress={toggle}
+      >
         {open ? '닫기' : '메뉴'}
       </MenuButton>
       {open && (

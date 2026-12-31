@@ -49,7 +49,8 @@ export async function expectPressable(target: Locator): Promise<void> {
 }
 
 /** 좁은 화면의 `메뉴` 버튼. 열린 동안에는 이름이 `닫기`이고, 감춰진 동안에도 찾는다. */
-export const menuButton = (page: Page) => page.locator('[aria-controls="game-menu"]')
+export const menuButton = (page: Page) =>
+  page.locator('[aria-label="이동"] button').filter({ hasText: /^(메뉴|닫기)$/ })
 
 /** 닫힌 메뉴를 열어 묶음을 돌려준다. 추천 줄에도 `소지품`과 `도움말`이 있어 버튼은 묶음 안에서 찾는다. */
 export async function openMenu(page: Page): Promise<Locator> {

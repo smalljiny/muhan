@@ -16,6 +16,8 @@ export function focusContainer(element: HTMLElement): void {
   element.tabIndex = -1
   element.addEventListener('blur', release)
   element.focus({ preventScroll: true })
+  // 막히거나 감춰진 틀은 초점을 받지 못해 blur도 오지 않는다.
+  release()
 }
 
 /** 창이 초점을 잃은 blur인지. 그때는 초점이 있던 요소가 여전히 activeElement다. */

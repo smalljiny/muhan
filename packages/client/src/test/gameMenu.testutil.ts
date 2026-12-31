@@ -3,12 +3,12 @@ import { fireEvent, screen, within } from '@testing-library/react'
 
 export type MenuItemName = '지도' | '소지품' | '방' | '주문' | '도움말' | '설정'
 
-/** `메뉴` 버튼. 열린 동안에는 이름이 `닫기`다. 방 패널을 열어 감춰진 동안에도 찾는다. */
-export function menuButton(): HTMLElement {
-  const button = document.querySelector<HTMLElement>('[aria-controls="game-menu"]')
-  if (button === null) throw new Error('메뉴 버튼이 없다')
-  return button
-}
+const MENU_BUTTON = [/^(메뉴|닫기)$/, { selector: '[aria-label="이동"] button' }] as const
+
+/** `메뉴` 버튼. 열린 동안에는 이름이 `닫기`다. 방 패널을 열어 감춰진 동안에도 찾으려고 역할이 아니라 글로 찾는다. */
+export const menuButton = () => screen.getByText(...MENU_BUTTON)
+
+export const queryMenuButton = () => screen.queryByText(...MENU_BUTTON)
 
 export const isMenuOpen = () => menuButton().getAttribute('aria-expanded') === 'true'
 
