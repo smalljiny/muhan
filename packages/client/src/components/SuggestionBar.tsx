@@ -1,7 +1,8 @@
 // 입력줄 위의 버튼 줄(web-client-suggestions 스펙 §3.3). 어떤 말을 보일지는 부르는 쪽이 정하고, 여기서는 그리고
 // 누른 것을 알린다.
-// - `도망`은 급할 때 누르므로 늘 맨 앞에 있고 자리가 바뀌지 않는다. 교전 중인지는 서버만 알아 늘 쓸 수 있게 두고,
-//   거부는 로그에 보인다. `숨어`는 입력줄이 비면 늘 있다.
+// - `도망`은 급할 때 누르므로 늘 맨 앞에 있고 자리가 바뀌지 않는다. 터치 화면에서 싸우지 않는 것이 확실하면 흐리게 두고
+//   누름을 버린다. 싸움 상태를 모르거나 터치 화면이 아니면 늘 쓸 수 있고, 거부는 로그에 보인다. `숨어`는 입력줄이 비면
+//   늘 있다.
 // - 터치 화면에서 싸우는 동안에는 그 바로 뒤에 싸움 버튼(FightButtons)이 있다. 같은 버튼을 이어 누른 것은 막지 않고, 상대만
 //   바뀌어도 같은 버튼이다. 누르던 자리로 온 다른 명령과, 밀어 둔 줄이 돌아와 그 자리로 온 `도망`은 보내지 않는다. 다른 것을
 //   누르던 자리로 막 옮겨 온 둘째 버튼도 보내지 않는다.
@@ -64,6 +65,8 @@ export interface SuggestionBarProps {
   canUpDmg: boolean
   /** 싸우는 동안의 버튼. 없으면 그리지 않는다. */
   fight?: FightLine | null
+  /** `도망`을 흐리게 두고 누름을 버릴지. 초점은 받는다. */
+  fleeOff?: boolean
   /** null이면 그리지 않는다. 물리는 버튼이라 미연결이어도 막지 않는다. */
   picked?: PickedWord | null
   /** null이면 그리지 않는다. */
@@ -205,7 +208,7 @@ function firstChange(before: readonly string[], now: readonly string[]): number 
 
 /**
  * 글은 그대로인데 화면의 자리에 막 온 버튼을 가린다. 앞의 버튼이나 싸움 버튼의 이름표가 바뀌면 폭이 달라져 뒤의 버튼이
- * 모두 밀리고, 밀어 둔 줄이 처음으로 돌아가거나 짧아져 스크롤이 줄면 모든 버튼이 옮겨진다. 빈자리나 못 쓰는 버튼의 누름은 줄이 받지
+ * 모두 밀리고, 밀어 둔 줄이 처음으로 돌아가거나 짧아져 스크롤이 줄면 모든 버튼이 옮겨진다. 빈자리나 disabled인 버튼의 누름은 줄이 받지
  * 못하므로 누름이 아니라 온 때로 잰다. 마지막으로 건 주문 버튼(`lastSent`)과 마지막으로 보낸 싸움 버튼
  * (`lastFight`)은 줄에 남아 자리만 옮겼으면 막 온 것이 아니다. 떠났다가 돌아왔으면 막 온 것이다.
  */
@@ -472,16 +475,19 @@ function SpellToggleButton({
 interface FixedButtonProps {
   label: string
   disabled: boolean | undefined
+  /** 못 쓰는 모양으로 두고 누름을 버린다. 쓰던 중에 바뀌어도 초점을 잃지 않게 disabled 대신 aria-disabled로 알린다. */
+  off?: boolean
   onPress: (event: MouseEvent) => void
 }
 
-function FixedButton({ label, disabled, onPress }: FixedButtonProps) {
+function FixedButton({ label, disabled, off = false, onPress }: FixedButtonProps) {
   return (
     <button
       type="button"
       className={`${styles.button} ${styles.action}`}
       disabled={disabled}
-      onClick={onPress}
+      aria-disabled={off || undefined}
+      onClick={off ? undefined : onPress}
     >
       {label}
     </button>
@@ -495,6 +501,7 @@ export function SuggestionBar({
   canTrain,
   canUpDmg,
   fight = null,
+  fleeOff = false,
   picked = null,
   spellToggle,
   spellToggleFocus,
@@ -563,6 +570,7 @@ export function SuggestionBar({
       <FixedButton
         label="도망"
         disabled={disabled}
+        off={fleeOff}
         onPress={(event) => {
           if (!linePresses.blocksFlee(event)) onFlee()
         }}

@@ -3,6 +3,7 @@
 // 로그의 품목 표에서 상품을 고르면 그 부름말을 채우고 `사`만 추천한다. 채운 줄에서 벗어나면 고른 것을 푼다.
 // 모르는 명령을 보낸 뒤에는 글을 치거나 추천 줄로 다른 명령을 보낼 때까지 고쳐 쓴 글과 `도움말`을 추천한다.
 // 터치 화면에서 싸우는 동안에는 빈 입력줄의 추천 줄에 싸움 버튼을 둔다(useFightButtons.ts).
+// 싸우지 않는 것이 확실하면 `도망`이 흐리다.
 // 설정 표의 도망수치를 누르면 이름 버튼처럼 그 이름을 채운다.
 // 편지나 게시글을 쓰는 동안에는 입력란 자리에 글쓰기 칸이 온다. 치던 줄은 여기서 들고 있어 칸을 닫으면 돌아온다.
 // 칸이 닫히면 돌아온 입력줄에 초점을 둔다. 쓰는 동안 좁은 화면에서는 칸이 남은 높이에 맞춰 줄어든다.
@@ -24,6 +25,7 @@ import { canTrainHere, canUseUpDmg } from 'shared/progression'
 import type { AliasEntry } from 'shared/protocol'
 
 import { typedLine, type InputLine } from '../commandLine/commandHistory'
+import { cannotFlee } from '../commandLine/fightButtons'
 import { isRoomSay } from '../commandLine/roomSay'
 import {
   productSuggestions,
@@ -95,7 +97,7 @@ export interface InputAreaProps {
   knownSpells: KnownSpells | null
   /** 지금 도력. 서랍에서 모자란 주문을 막는다. 모르면 null이다. */
   mana: number | null
-  /** 본인의 싸움 상태. 터치 배치에서 싸움 버튼을 정한다. 모르면 null이다. */
+  /** 본인의 싸움 상태. 터치 배치에서 싸움 버튼과 `도망`의 흐림을 정한다. 모르면 null이다. */
   combat: CombatState | null
   /** 받은 이벤트. 마지막으로 때린 상대와 마지막에 쓴 기술을 여기서 안다. */
   events: readonly LoggedEvent[]
@@ -456,6 +458,7 @@ export function InputArea({
             text={text}
             idle={idle}
             fight={fight}
+            fleeOff={touch && cannotFlee(combat)}
             picked={
               pickedWord === '' ? null : { text: pickedWord, onClear: clearPicked, focusHandlers }
             }

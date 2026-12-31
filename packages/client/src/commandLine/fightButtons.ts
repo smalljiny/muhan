@@ -149,6 +149,11 @@ function repeatButton(
   return text === null ? null : { kind: 'skill', label: `${label} ${verb}`, verb, text }
 }
 
+/** 도망할 수 없는 것이 확실한지. 싸움 상태를 모르면 거짓이다. */
+export function cannotFlee(combat: CombatState | null): boolean {
+  return combat !== null && !combat.fighting
+}
+
 /** `공격` 버튼의 키. */
 export const ATTACK_KEY = JSON.stringify(['fight', 'attack'])
 

@@ -67,6 +67,19 @@
   background: var(--color-active);
 }
 
+/* 싸우지 않을 때의 `도망`. 초점이 남도록 disabled가 아니고, 모양은 base.css의 못 쓰는 버튼과 같다. */
+.button[aria-disabled='true'] {
+  border-color: var(--color-divider);
+  background: var(--color-item);
+  color: var(--color-button-disabled-text);
+  cursor: default;
+}
+
+/* base.css의 밝아지는 효과보다 강해야 한다. */
+.button[aria-disabled='true']:hover {
+  filter: none;
+}
+
 .hint {
   align-self: center;
   color: var(--color-text-muted);

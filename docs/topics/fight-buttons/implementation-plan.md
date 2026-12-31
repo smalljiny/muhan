@@ -107,11 +107,11 @@
   상대는 이미 나와 싸우는 몬스터 가운데서만 고른다.
   ```
 
-### [ ] Story 2: 추천 줄의 싸움 버튼과 누름
+### [x] Story 2: 추천 줄의 싸움 버튼과 누름
 - **Type**: tdd
 - **Goal**: 터치 배치의 버튼 상태에서 `도망` 바로 뒤에 싸움 버튼을 그리고, 이어 누르면 거듭 보내며, 두드리던 손가락이 다른 명령을 보내지 않게 한다.
 - **Tasks**:
-  - [ ] T2.1 — SuggestionBar.fight.test.tsx에 누름 규칙의 실패 테스트를 쓴다
+  - [x] T2.1 — SuggestionBar.fight.test.tsx에 누름 규칙의 실패 테스트를 쓴다
     - `test/suggestionBar.testutil.tsx`의 `renderBar`, `tapAt`, `updateAt`, `scrollBar`, `enterAt`과 `alignClocks`를 쓴다. 견본은 `SuggestionBar.picked.test.tsx`와 `SuggestionBar.arrival.test.tsx`다
     - 차례: `도망`, `공격`, 둘째 버튼, 추천
     - 같은 버튼을 100ms 간격으로 이어 누르면 누를 때마다 보낸다. `detail`이 2여도 보낸다. 이름표의 상대만 바뀐 뒤에도 보낸다
@@ -123,16 +123,16 @@
     - `arriving`과 `blocksPress`가 막는 동안에는 두 버튼 모두 막는다
     - 싸움 버튼이 생기거나 사라지거나 둘째의 종류가 바뀌면 `scrollLeft`가 0이 되고, 상대만 바뀌면 그대로다
     - 싸움 버튼이 생겨 밀린 `수련`은 700ms 동안 막는다
-  - [ ] T2.2 — FightButtons.tsx에 버튼과 누름을 구현한다
+  - [x] T2.2 — FightButtons.tsx에 버튼과 누름을 구현한다
     - `button` 요소. 모양은 `SuggestionBar.module.css`의 `button`과 `action`(공격, 기술), `cast`(주문)를 쓴다. `disabled`면 네이티브 `disabled`
     - `onMouseDown`의 기본 동작을 막고, `onKeyDown`은 `preventHeldEnter`
     - React의 `key`와 가드의 키는 `fightButtons.ts`의 `fightKeyOf`다. 종류와 기술이나 주문의 이름만 넣고 상대는 넣지 않는다. 추천의 키, `fixedKeyOf`와 겹치지 않는 머리말을 붙인다
     - 누른 순서는 Design Notes의 "누름 규칙을 얹는 자리"대로다. 가드는 `SuggestionBar`에서 함수로 받는다
-  - [ ] T2.3 — SuggestionBar.tsx의 가드와 줄에 싸움 버튼을 잇는다
+  - [x] T2.3 — SuggestionBar.tsx의 가드와 줄에 싸움 버튼을 잇는다
     - 속성 `fight?: { buttons, onPress } | null`을 더한다. 주지 않으면 지금과 같다
     - `useLinePressGuard`, `useArrivals`, `drawnKeys`, `content`, `useOverflowFade`를 Design Notes대로 고친다
     - 머리 주석에 싸움 버튼의 자리와 막지 않는 것을 적는다
-  - [ ] T2.4 — App.fightButtons.test.tsx에 보이는 조건과 프레임의 실패 테스트를 쓴다
+  - [x] T2.4 — App.fightButtons.test.tsx에 보이는 조건과 프레임의 실패 테스트를 쓴다
     - 견본은 `App.phoneKeyboard.test.tsx`다. `stubViewport(PHONE, { coarse: true })`에서 `combat:state`, `combat:attacked`, `skill:meleeResult`, `magic:cast`, `spellsEvent`, `statsEvent`를 흘린다
     - 프레임: `공격`은 `{ type: 'combat:attack', instanceId }`, 기술은 `skill:melee`나 `skill:turnCooldown`에 부름말, 주문은 `progress:cast`에 `instanceId`. 두 번 누르면 두 번 나간다
     - 기술은 로그에 명령 줄이 한 번 남고 줄임말을 거친다. 친 것과 같은 경로다
@@ -142,18 +142,19 @@
     - 키보드가 내려가 돌아온 줄과 대화가 끝난 직후에는 700ms 동안 막는다
     - 처치 뒤 같은 자리를 이어 눌러도 다른 명령이 나가지 않는다
     - 이미 있던 동작을 지키는 것(고치기 전에도 통과): 주된 입력이 마우스인 좁은 창과 넓은 화면에는 싸우는 중에도 싸움 버튼이 없다
-  - [ ] T2.5 — useFightButtons.ts를 만들어 InputArea와 GameScreen에 잇는다
+  - [x] T2.5 — useFightButtons.ts를 만들어 InputArea와 GameScreen에 잇는다
     - `GameScreen`이 `snapshot.combat`과 `snapshot.events`를 `InputArea`로 넘긴다
     - 보이는 조건은 `touch`, 입력 상태가 아님, `!composing`, `picked === null`, 앞뒤 공백을 뗀 글이 빔이다. 맞지 않으면 규칙을 부르지 않는다. 결과는 `useMemo`로 둔다
     - 보내기: `공격`은 `actions.attack`, 주문은 `actions.cast`, 기술은 `commandLine.onSubmit(text)`. `presses.run`은 글과 초점을 바꾸므로 쓰지 않는다. 보내기 전에 `dismiss`를 부른다
     - `InputArea.tsx`와 `GameScreen.tsx`의 머리 주석에 한 줄씩 더한다
 - **Completion Criteria**:
-  - [ ] T2.1과 T2.4의 새 테스트가 구현 전에 실패한 것을 Story 보고서에 적었다. 고치기 전에도 통과하는 테스트는 그렇다고 구분해 적었다
-  - [ ] `pnpm --filter client exec vitest run src/components/SuggestionBar.fight.test.tsx src/App.fightButtons.test.tsx`가 exit 0이다
-  - [ ] 이미 있던 동작을 지키는 테스트 `pnpm --filter client exec vitest run src/components/SuggestionBar src/App.phoneKeyboard src/App.phoneDialog src/App.castSuggestions src/App.classButtons src/App.unknownCommand`가 exit 0이고, 기존 기대값을 고치지 않았다
-  - [ ] `git diff --exit-code HEAD -- packages/client/src/transport packages/shared packages/server`가 exit 0이다(커밋 전에 확인)
-  - [ ] `wc -l packages/client/src/components/SuggestionBar.tsx packages/client/src/components/InputArea.tsx`에서 두 파일 모두 800줄 이하다
-  - [ ] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 모두 exit 0이다
+  - [x] T2.1과 T2.4의 새 테스트가 구현 전에 실패한 것을 Story 보고서에 적었다. 고치기 전에도 통과하는 테스트는 그렇다고 구분해 적었다
+  - [x] `pnpm --filter client exec vitest run src/components/SuggestionBar.fight.test.tsx src/App.fightButtons.test.tsx`가 exit 0이다
+  - [x] 이미 있던 동작을 지키는 테스트 `pnpm --filter client exec vitest run src/components/SuggestionBar src/App.phoneKeyboard src/App.phoneDialog src/App.castSuggestions src/App.classButtons src/App.unknownCommand`가 exit 0이고, 기존 기대값을 고치지 않았다
+  - [x] `git diff --exit-code HEAD -- packages/client/src/transport packages/shared packages/server`가 exit 0이다(커밋 전에 확인)
+  - [x] `wc -l packages/client/src/components/SuggestionBar.tsx packages/client/src/components/InputArea.tsx`에서 두 파일 모두 800줄 이하다
+  - [x] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 모두 exit 0이다
+- **Done**: 50e87d78392755777a9b4d362d2f288186629ce7
 - **Commit**: `feat(client): 터치 화면에서 싸우는 상대를 한 번에 다시 공격한다`
   ```
   싸우는 동안 도망 바로 뒤에 공격 버튼과 마지막에 쓴 기술이나 주문의 버튼을 둔다.
