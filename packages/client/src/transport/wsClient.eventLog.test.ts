@@ -1,4 +1,5 @@
 // WsClient 이벤트 로그·명령 기록·전송 오류 상한과 seq 수명 회귀 테스트.
+import { PROTOCOL_VERSION, type ServerEvent } from 'shared'
 import { describe, it, expect, vi } from 'vitest'
 import { EVENT_LOG_LIMIT, TRANSPORT_ERROR_LIMIT } from './wsClient.js'
 import { makeRoom, roomEvent } from '../test/roomFixtures.testutil.js'
@@ -102,6 +103,80 @@ describe('WsClient event log bound', () => {
     for (let i = 0; i < 49; i++) expect(errors[i]).toBe(atLimit[i + 1])
     // 51번째 오류는 클라이언트 안에서 만들어져 미리 잡을 참조가 없으므로, 새 객체임만 단정한다.
     expect(atLimit).not.toContain(errors[49])
+  })
+})
+
+describe('WsClient 진입 전에 받은 거절의 표시', () => {
+  const HELLO: ServerEvent = { type: 'system:hello', protocolVersion: PROTOCOL_VERSION }
+  const LIST: ServerEvent = { type: 'session:characterList', characters: [] }
+  const ENTERED: ServerEvent = { type: 'session:entered', characterId: 'c1' }
+  const RESUMED: ServerEvent = { type: 'session:resumed', characterId: 'c1' }
+  const REJECTED: ServerEvent = { type: 'error', code: 'rule_rejected', message: '안 됩니다.' }
+  const FAILED: ServerEvent = { type: 'error', code: 'internal', message: '잠시 뒤 다시 하세요.' }
+
+  type Harness = ReturnType<typeof makeHarness>
+
+  /** 이벤트를 차례로 받고 마지막에 적은 항목을 돌려준다. */
+  function receive(h: Harness, ...events: readonly ServerEvent[]) {
+    for (const event of events) h.last().emit(event)
+    return h.client.getSnapshot().events.at(-1)
+  }
+
+  it.each<[string, readonly ServerEvent[]]>([
+    ['negotiating', [HELLO]],
+    ['selecting', [HELLO, LIST]],
+  ])('%s에서 받은 거절에 붙는다', (phase, before) => {
+    const h = connectedHarness()
+    receive(h, ...before)
+    expect(h.client.getSnapshot().session.phase).toBe(phase)
+
+    expect(receive(h, REJECTED)).toStrictEqual({
+      seq: before.length,
+      event: REJECTED,
+      beforeEntry: true,
+    })
+  })
+
+  it.each<[string, readonly ServerEvent[]]>([
+    ['entered', [HELLO, LIST, ENTERED]],
+    ['resumed', [HELLO, RESUMED]],
+  ])('%s 뒤에 받은 거절에는 없다', (phase, before) => {
+    const h = connectedHarness()
+    receive(h, ...before)
+    expect(h.client.getSnapshot().session.phase).toBe(phase)
+
+    expect(receive(h, REJECTED)).toStrictEqual({ seq: before.length, event: REJECTED })
+  })
+
+  it('거절이 아닌 오류와 다른 이벤트에는 진입 전에 받아도 없다', () => {
+    const h = connectedHarness()
+    receive(h, HELLO, FAILED, LIST, FAILED, { type: 'mail:waiting' })
+
+    const { events } = h.client.getSnapshot()
+    expect(events).toHaveLength(5)
+    for (const logged of events) expect(logged).not.toHaveProperty('beforeEntry')
+  })
+
+  it.each<[string, readonly ServerEvent[], ServerEvent]>([
+    ['negotiating', [HELLO], RESUMED],
+    ['selecting', [HELLO, LIST], ENTERED],
+  ])('재연결한 뒤 %s에서 받은 거절에 붙고 앞서 적은 항목은 그대로다', (phase, before, enter) => {
+    const h = connectedHarness()
+    const inGame = receive(h, HELLO, LIST, ENTERED, REJECTED)
+    h.client.reconnect()
+    h.last().fireOpen()
+    receive(h, ...before)
+    expect(h.client.getSnapshot().session.phase).toBe(phase)
+
+    expect(receive(h, REJECTED)).toHaveProperty('beforeEntry', true)
+
+    const logged = h.client.getSnapshot().events
+    receive(h, enter)
+    const { events } = h.client.getSnapshot()
+    expect(events).toHaveLength(logged.length + 1)
+    logged.forEach((entry, index) => expect(events[index]).toBe(entry))
+    expect(events[3]).toBe(inGame)
+    expect(inGame).not.toHaveProperty('beforeEntry')
   })
 })
 

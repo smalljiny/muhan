@@ -81,6 +81,11 @@ export interface LoggedEvent {
   readonly previousRoom?: Pick<RoomState, 'roomId' | 'obscured'>
   /** character:options를 그리는 방법. 앞의 이벤트가 상한으로 빠져도 이미 그린 것이 바뀌지 않게 받을 때 정한다. */
   readonly optionsDisplay?: OptionsDisplay
+  /**
+   * 게임에 들어가기 전에 받은 거절이면 참이다. 게임 중의 거절과 다른 이벤트에는 없다.
+   * 들어간 이벤트가 상한으로 빠지거나 재연결해도 판정이 바뀌지 않게 받을 때 정한다.
+   */
+  readonly beforeEntry?: true
 }
 
 /** 처음 생긴 일의 안내의 종류. 글과 함께 보일 탭은 components/firstTimeTips.ts가 정한다. */
@@ -705,13 +710,16 @@ export class WsClient {
 
   /** 받기 직전의 상태로만 알 수 있는 것을 이벤트에 붙인다. */
   private loggedEvent(event: ServerEvent): LoggedEvent {
-    const { room, events, options } = this.snapshot
+    const { room, events, options, session } = this.snapshot
     const seq = this.nextSeq++
     if (event.type === 'world:room' && room !== null) {
       return { seq, event, previousRoom: { roomId: room.roomId, obscured: room.obscured } }
     }
     if (event.type === 'character:options') {
       return { seq, event, optionsDisplay: optionsDisplayOf(events.at(-1)?.event, options, event) }
+    }
+    if (event.type === 'error' && isRejection(event.code) && !isInGame(session.phase)) {
+      return { seq, event, beforeEntry: true }
     }
     return { seq, event }
   }

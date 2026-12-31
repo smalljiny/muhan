@@ -321,7 +321,10 @@ export function isStickyError(code: ErrorCode): boolean {
   return ERROR_LIFETIME[code] === 'sticky'
 }
 
-/** 고장이 아니라 게임 규칙에 따른 거절인 코드인지. 배너에서 빼는 것과 로그의 모든 탭에 남기는 것이 함께 이 판정을 쓴다. */
+/**
+ * 고장이 아니라 게임 규칙에 따른 거절인 코드인지. 배너에서 빼는 것과 로그의 모든 탭에 남기는 것이 함께 이 판정을 쓴다.
+ * 게임에 들어가기 전에 받은 거절은 예외로 로그의 전체 탭에만 남는다.
+ */
 export function isRejection(code: ErrorCode): boolean {
   return code === 'rule_rejected'
 }

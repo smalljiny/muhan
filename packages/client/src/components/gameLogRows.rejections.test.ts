@@ -8,7 +8,8 @@ import { logCategoryOf, type LogTab } from './logCategory'
 import { CHAT_STREAM_CHANNELS } from './streamChannel'
 
 // 게임 규칙에 따른 거절 줄이 보이는 탭(quiet-rule-rejections 스펙 §3.3). 서버의 거절과 클라이언트가 만든 거절은
-// 모든 탭에 있고, 다른 오류와 거절이 아닌 알림은 전체 탭에만 있다.
+// 모든 탭에 있고, 다른 오류와 거절이 아닌 알림은 전체 탭에만 있다. 게임에 들어가기 전에 받은 거절은 예외로 전체 탭에만
+// 있다(entry-rejection-tabs 스펙 §3.2).
 
 const TABS: readonly LogTab[] = ['all', 'combat', 'chat']
 const ALL_HIDDEN = new Set(CHAT_STREAM_CHANNELS.map(({ id }) => id))
@@ -86,5 +87,37 @@ describe('gameLogItems 거절', () => {
       seq: 3,
       text: '무엇을 버리실려구요?',
     })
+  })
+})
+
+describe('gameLogItems 진입 전에 받은 거절', () => {
+  const LOG: readonly LoggedEvent[] = [
+    { seq: 0, event: errorEvent('rule_rejected'), beforeEntry: true },
+    { seq: 1, event: S['combat:attacked'] },
+    { seq: 2, event: errorEvent('rule_rejected') },
+    { seq: 3, event: errorEvent('rule_rejected'), beforeEntry: true },
+    { seq: 4, event: S['chat:told'] },
+  ]
+  const itemsIn = (tab: LogTab) =>
+    gameLogItems(LOG, { tab, hidden: new Set(), selfCharacterId: 'c1' })
+
+  it('전체 탭에만 받은 순서대로 둔다', () => {
+    const seqsIn = (tab: LogTab) => itemsIn(tab).map(({ seq }) => seq)
+
+    expect(seqsIn('all')).toEqual([0, 1, 2, 3, 4])
+    expect(seqsIn('combat')).toEqual([1, 2])
+    expect(seqsIn('chat')).toEqual([2, 4])
+  })
+
+  it('전투와 대화 탭의 새 글로 세지 않고 전체 탭에서는 센다', () => {
+    const countIn = (tab: LogTab) => newItemCount(itemsIn(tab), 2, 'c1')
+
+    expect(countIn('all')).toBe(2)
+    expect(countIn('combat')).toBe(0)
+    expect(countIn('chat')).toBe(1)
+  })
+
+  it.each(TABS)('표시가 없는 거절은 함께 있어도 %s 탭에 남는다', (tab) => {
+    expect(itemsIn(tab)).toContainEqual({ kind: 'line', seq: 2, event: LOG[2]?.event })
   })
 })

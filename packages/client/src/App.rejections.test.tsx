@@ -27,7 +27,8 @@ import { stubViewport } from './test/viewport.testutil'
 import type { SocketLike } from './transport/wsClient'
 
 // 거절이 자리마다 어떻게 보이는지(quiet-rule-rejections 스펙 §3.1, §3.3). 진짜 오류가 어느 칸에 있는지는
-// App.errorOverlay.test.tsx가, 로그의 탭은 gameLogRows.rejections.test.ts가 본다.
+// App.errorOverlay.test.tsx가, 로그의 탭은 gameLogRows.rejections.test.ts가 본다. 진입하기 전에 받은 거절이 들어간 뒤
+// 어느 탭에 있는지는 여기서 본다(entry-rejection-tabs 스펙).
 
 const REJECTED_TEXT = '조금 더 기다리세요.'
 const REJECTED = { type: 'error', code: 'rule_rejected', message: REJECTED_TEXT }
@@ -210,6 +211,51 @@ describe('App 거절과 오류가 이어서 날 때', () => {
 
     expect(mapOverlays()).toEqual([LOGOUT_BANNER, NOTICE_ON_MAP])
   })
+})
+
+describe('App 진입 전에 받은 거절의 탭', () => {
+  const ENTRY_TEXT = '이름이 맞지 않습니다.'
+  const ENTRY_REJECTED = { ...REJECTED, message: ENTRY_TEXT }
+  const ENTERED = { type: 'session:entered', characterId: 'c1' }
+  const RESUMED = { type: 'session:resumed', characterId: 'c1' }
+
+  /** 탭을 눌러 그 탭에 보이는 `알림` 줄의 글을 읽는다. */
+  async function noticesIn(user: ReturnType<typeof userEvent.setup>, tab: string) {
+    const tabs = screen.getByRole('group', { name: '보기' })
+    await user.click(within(tabs).getByRole('button', { name: tab }))
+    return noticeTexts()
+  }
+
+  it('선택 화면의 거절은 들어간 뒤 전체 탭에만 있고 게임 중의 거절은 세 탭에 있다', async () => {
+    const { user, socket } = renderAt(driveToSelecting)
+    emit(socket, ENTRY_REJECTED)
+    emit(socket, ENTERED)
+    emit(socket, REJECTED)
+
+    expect(await noticesIn(user, '전체')).toEqual([ENTRY_TEXT, REJECTED_TEXT])
+    expect(await noticesIn(user, '전투')).toEqual([REJECTED_TEXT])
+    expect(await noticesIn(user, '대화')).toEqual([REJECTED_TEXT])
+  })
+
+  it.each([
+    ['다시 골라 들어가도', driveToSelecting, ENTERED],
+    ['이어서 들어가도', hello, RESUMED],
+  ])(
+    '재연결해 %s 앞의 게임 중 거절은 세 탭에, 진입 전 거절은 전체 탭에만 있다',
+    async (_path, drive, enter) => {
+      const { user, socket } = renderInGame()
+      emit(socket, REJECTED)
+      disconnect(socket)
+      await user.click(screen.getByRole('button', { name: '재연결' }))
+      drive(socket)
+      emit(socket, ENTRY_REJECTED)
+      emit(socket, enter)
+
+      expect(await noticesIn(user, '전체')).toEqual([REJECTED_TEXT, ENTRY_TEXT])
+      expect(await noticesIn(user, '전투')).toEqual([REJECTED_TEXT])
+      expect(await noticesIn(user, '대화')).toEqual([REJECTED_TEXT])
+    },
+  )
 })
 
 describe('App 거절의 수명', () => {
