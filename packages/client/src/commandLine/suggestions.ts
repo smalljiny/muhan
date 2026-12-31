@@ -35,8 +35,14 @@ export type Suggestion =
    * 공백으로 끝나지 않는다.
    */
   | { readonly kind: 'fill'; readonly label: string; readonly text: string }
-  /** 이 글을 친 것과 같다. chat은 말과 잡담이다. */
-  | { readonly kind: 'run'; readonly label: string; readonly text: string; readonly chat: boolean }
+  /** 이 글을 친 것과 같다. chat은 말과 잡담이고, tell은 `<이름>에게 이야기`에만 있다. */
+  | {
+      readonly kind: 'run'
+      readonly label: string
+      readonly text: string
+      readonly chat: boolean
+      readonly tell?: true
+    }
   /** 이 대상에게 주문을 건다. 이름의 앞부분이 같은 다른 대상에게 걸리지 않게 id로 지목한다. */
   | {
       readonly kind: 'cast'
@@ -44,6 +50,9 @@ export type Suggestion =
       readonly spell: string
       readonly target: CastTarget
     }
+
+/** 방에 있는 한 사람에게 보내는 이야기. */
+export type TellSuggestion = Extract<Suggestion, { kind: 'run' }> & { readonly tell: true }
 
 export interface Suggestions {
   readonly items: readonly Suggestion[]
@@ -61,7 +70,7 @@ const NO_CAST_TARGET_HINT = '걸 수 있는 상대가 없습니다'
 
 const NOTHING: Suggestions = { items: [], hint: null }
 
-function run(label: string, text: string): Suggestion {
+function run(label: string, text: string): Extract<Suggestion, { kind: 'run' }> {
   return { kind: 'run', label, text, chat: false }
 }
 
@@ -216,7 +225,7 @@ function forPicked({ targets: picked, rest }: Picked, typed: string): Suggestion
     items: [
       ...actions,
       // 쓰던 상대가 나가 다른 사람이 골라졌으면 이름에서 드러난다. 안내는 좁은 화면에서 잘려 이름을 거기 두지 않는다.
-      run(`${receiver}에게 이야기`, `${receiver} ${rest} 이야기`),
+      { ...run(`${receiver}에게 이야기`, `${receiver} ${rest} 이야기`), tell: true },
       ...speech.items,
     ],
     hint: casts?.hint ?? null,
@@ -266,4 +275,11 @@ export function suggestionsFor({ text, ...sources }: SuggestionInput): Suggestio
   const isCommand =
     typed === MAP_COMMAND_TEXT || ORACLE_VERB_TABLE.some(({ verb }) => verb === typed)
   return isCommand ? NOTHING : forSpeech(typed)
+}
+
+/** 추천에 있는 이야기. 하나를 넘지 않고, 없으면 null이다. */
+export function tellSuggestion({ items }: Suggestions): TellSuggestion | null {
+  const isTell = (item: Suggestion): item is TellSuggestion =>
+    item.kind === 'run' && item.tell === true
+  return items.find(isTell) ?? null
 }

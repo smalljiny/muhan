@@ -56,7 +56,7 @@ jobs:
   # verify와 의존이 없어 병렬로 돈다. turbo 태스크로 두지 않는다(스택 기동이 turbo 캐시 대상이 아님).
   # 스텝마다 timeout-minutes를 두어, 어느 스텝이 멈춰도 실패 진단(Collect compose logs·Upload diagnostics)과
   # 정리(Stop stack)가 실행되게 한다.
-  # job 상한 70분 = 스텝 상한 합 56분 + 여유 14분.
+  # job 상한 70분 = 스텝 상한 합 62분 + 여유 8분.
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 70
@@ -112,10 +112,10 @@ jobs:
             sleep 1
           done
 
-      # CI=true는 러너가 자동으로 설정한다(재시도 1회, globalTimeout 12분, 실패 trace 보존).
+      # CI=true는 러너가 자동으로 설정한다(재시도 1회, globalTimeout 18분, 실패 trace 보존).
       - name: Run e2e
         run: pnpm --filter client e2e
-        timeout-minutes: 15
+        timeout-minutes: 21
 
       # 실패 진단용 compose 로그. 수집 자체가 실패해도 사유를 남기고 스텝은 성공으로 끝낸다.
       # Actions 기본 bash가 -e라 모든 명령을 || rc=$? 또는 || true로 감싼다.

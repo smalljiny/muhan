@@ -44,6 +44,9 @@ function renderLine(...items: readonly Suggestion[]) {
     },
     /** 이 시각에 글과 버튼은 그대로 두고 안내만 바꾼다. */
     hintAt: (ms: number, hint: string) => updateAt(ms, { suggestions: { items: shown, hint } }),
+    /** 이 시각에 고른 말을 보인다. text를 주면 글도 함께 바꾼다. */
+    pickAt: (ms: number, text = '삭풍 ') =>
+      updateAt(ms, { text, picked: { text: text.trim(), onClear: vi.fn() } }),
     setDisabled: (disabled: boolean) => update({ disabled }),
     /** 다음 주문 하나를 부르는 쪽이 연타로 보고 보내지 않는다. */
     refuseNext: () => onCast.mockReturnValueOnce(false),
@@ -240,6 +243,17 @@ describe('SuggestionBar에서 화면의 자리만 바뀐 대상', () => {
     expect(sent()).toEqual([])
   })
 
+  it('글은 그대로인데 고른 말이 나타나면 뒤로 밀린 대상을 699ms까지 막는다', () => {
+    const { pickAt, sent } = renderLine(A)
+    pickAt(5000)
+
+    tapAt(5699, ON_A)
+    expect(sent()).toEqual([])
+
+    tapAt(5699 + 700, ON_A)
+    expect(sent()).toEqual(targetsOf(A))
+  })
+
   it('처음으로 돌아간 줄은 다시 밀지 않았으면 다음에 바뀔 때 앞의 대상을 바로 건다', () => {
     const { showAt, sent } = renderLine(A, B, C)
     scrollBar(120)
@@ -328,6 +342,15 @@ describe('SuggestionBar의 바로 걸리는 대상', () => {
     expect(sent()).toEqual(targetsOf(B))
   })
 
+  it('글과 함께 고른 말이 나타나도 바로 건다', () => {
+    const { pickAt, sent } = renderLine(A)
+    pickAt(5000, '삭풍 해')
+
+    tapAt(5001, ON_A)
+
+    expect(sent()).toEqual(targetsOf(A))
+  })
+
   it('막 온 대상도 글을 바꾸면 바로 건다', () => {
     const { showAt, retypeAt, sent } = renderLine(A)
     showAt(5000, B)
@@ -402,5 +425,65 @@ describe('SuggestionBar의 바로 걸리는 대상', () => {
     tapAt(6200, ON_B)
 
     expect(sent()).toEqual(targetsOf(B))
+  })
+})
+
+describe('저절로 돌아온 SuggestionBar', () => {
+  const RUN = (label: string, chat = false): Suggestion => ({
+    kind: 'run',
+    label,
+    text: label,
+    chat,
+  })
+
+  /** 5000에 돌아온 줄을 그린다. 어느 버튼이든 나가면 sent가 불린다. */
+  function renderReturned(arriving = true) {
+    const sent = vi.fn()
+    const flee = vi.fn()
+    vi.setSystemTime(5000)
+    renderBar({
+      arriving,
+      suggestions: {
+        items: [NAME, RUN('버려'), RUN('말', true), RUN('잡담', true), B],
+        hint: null,
+      },
+      picked: { text: '물약', onClear: sent },
+      onFill: sent,
+      onRun: sent,
+      onCast: () => {
+        sent()
+        return true
+      },
+      onHide: sent,
+      onTrain: sent,
+      onUpDmg: sent,
+      onFlee: flee,
+    })
+    return { sent, flee }
+  }
+
+  const GUARDED = ['물약 지우기', '버려', '말', '잡담', ON_B, '숨어', '수련', '잠력격발']
+
+  it.each(GUARDED)('%s에 떨어진 손가락은 700ms 동안 막고, 막은 누름부터 다시 잰다', (name) => {
+    const { sent } = renderReturned()
+    tapAt(5699, name)
+    tapAt(6398, name)
+    expect(sent).not.toHaveBeenCalled()
+    tapAt(7098, name)
+    expect(sent).toHaveBeenCalledTimes(1)
+  })
+
+  it('이름과 도망은 막지 않는다', () => {
+    const { sent, flee } = renderReturned()
+    tapAt(5001, NAME.label)
+    tapAt(5002, '도망')
+    expect(sent).toHaveBeenCalledTimes(1)
+    expect(flee).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(GUARDED)('사람이 연 줄의 %s은 바로 눌린다', (name) => {
+    const { sent } = renderReturned(false)
+    tapAt(5001, name)
+    expect(sent).toHaveBeenCalledTimes(1)
   })
 })

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { RAPID_PRESS_MS } from '../src/components/pressOnce'
 import type { TextSize } from '../src/components/textSizeStorage'
 import { makeMapRoom, mapEvent, SQUARE } from '../src/test/mapFixtures.testutil'
 import { makeRoom, roomEvent } from '../src/test/roomFixtures.testutil'
@@ -277,6 +278,48 @@ test('높이 700px 이하에서 글을 쓰는 동안에는 출구와 `메뉴`가
 
 test.describe('손가락', () => {
   test.use({ hasTouch: true })
+
+  const openLine = (page: Page) => page.getByRole('button', { name: '입력', exact: true })
+
+  /** 입력줄을 열어 `지도`를 치고, 답이 오기 전에 할 일을 한 뒤 답한다. */
+  async function openByCommand(page: Page, beforeAnswer: () => Promise<void>) {
+    const game = await enterGame(page, 'normal', PHONE)
+    await openLine(page).tap()
+    await input(page).fill('지도')
+    await input(page).press('Enter')
+    await beforeAnswer()
+    await answerMap(game)
+    await expect(mapFrame(page)).toBeFocused()
+  }
+
+  for (const [how, close] of [
+    ['닫기', (page: Page) => closeButton(page).tap()],
+    ['Esc', (page: Page) => page.keyboard.press('Escape')],
+  ] as const) {
+    test(`버튼 상태에서 명령으로 연 지도를 ${how}로 닫으면 초점이 \`입력\`에 있고 입력줄은 열리지 않는다`, async ({
+      page,
+    }) => {
+      await openByCommand(page, async () => {
+        // `입력`의 자리에 온 버튼이라 바로 두드리면 두 번째 탭으로 본다.
+        await page.waitForTimeout(RAPID_PRESS_MS + 100)
+        await page.getByRole('button', { name: '닫기', exact: true }).tap()
+        await expect(openLine(page)).toBeFocused()
+      })
+      await close(page)
+      await expect(mapFrame(page)).toHaveCount(0)
+      await expect(openLine(page)).toBeFocused()
+      await expect(input(page)).toHaveCount(0)
+    })
+
+    test(`입력 상태에서 명령으로 연 지도를 ${how}로 닫으면 초점이 입력란에 있다`, async ({
+      page,
+    }) => {
+      await openByCommand(page, async () => {})
+      await close(page)
+      await expect(mapFrame(page)).toHaveCount(0)
+      await expect(input(page)).toBeFocused()
+    })
+  }
 
   test('한 손가락으로 끈 만큼 움직이고, 페이지는 움직이지 않고 방도 골라지지 않는다', async ({
     page,

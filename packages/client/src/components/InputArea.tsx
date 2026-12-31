@@ -6,8 +6,19 @@
 // 편지나 게시글을 쓰는 동안에는 입력란 자리에 글쓰기 칸이 온다. 치던 줄은 여기서 들고 있어 칸을 닫으면 돌아온다.
 // 칸이 닫히면 돌아온 입력줄에 초점을 둔다. 쓰는 동안 좁은 화면에서는 칸이 남은 높이에 맞춰 줄어든다.
 // 추가 입력에는 채널 표시, 글자 크기, 이야기 소리가 있다.
+// 터치 화면에서는 평소에 입력줄이 없고 추천 줄 끝의 `입력`으로 연다. 입력하는 동안에는 출구 줄, 추천 줄, 서랍이 없고
+// `<이름>에게 이야기`만 남는다. 입력줄의 글은 추천 줄이 고른 말로 보인다. 한 줄 대화 중에는 `입력` 대신 답할 입력줄이
+// 늘 있고, 입력란이 초점을 받으면 입력하는 화면이 된다(docs/specs/transport-shell.md의 "터치 화면의 입력줄 여닫기").
 // 결과도 거부도 로그에 보인다. 방이 없어도 명령은 보낼 수 있어 그대로 그린다.
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import {
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+} from 'react'
 import { canTrainHere, canUseUpDmg } from 'shared/progression'
 import type { AliasEntry } from 'shared/protocol'
 
@@ -16,6 +27,7 @@ import { isRoomSay } from '../commandLine/roomSay'
 import {
   productSuggestions,
   suggestionsFor,
+  tellSuggestion,
   unknownCommandSuggestions,
   type Suggestions,
 } from '../commandLine/suggestions'
@@ -28,25 +40,29 @@ import { ChannelFilter } from './ChannelFilter'
 import { CommandInput, type CommandInputProps } from './CommandInput'
 import { ComposeBox, type ComposeBoxProps } from './ComposeBox'
 import styles from './InputArea.module.css'
+import { OPEN_LINE_ID } from './lineElements'
 import type { PickedProduct } from './logTable'
+import { isRepeatedClick, preventHeldEnter } from './pressOnce'
 import { SpellDrawer } from './SpellDrawer'
 import { SuggestionBar, type SpellToggle } from './SuggestionBar'
+import { TellButton } from './TellButton'
 import { TellSoundCheckbox } from './TellSoundCheckbox'
 import { TextSizePicker } from './TextSizePicker'
 import type { ChannelFilterState } from './useChannelFilter'
+import { useDialogTapGuard } from './useDialogTapGuard'
 import { useLostFocus, type FocusHandlers } from './useFocusKeeper'
 import { isLost } from './useMovedButtonFocus'
 import type { TellSoundState } from './useTellSound'
 import type { TextSizeState } from './useTextSize'
+import { useTapGuard } from './useTapGuard'
+import { useTypingMode } from './useTypingMode'
+import type { VisibleSize } from './useVisibleViewport'
 
 const NO_SUGGESTIONS: Suggestions = { items: [], hint: null }
 
-/** 고쳐 쓴 글을 채운 뒤 이보다 짧은 간격으로 누르면 연타로 본다. */
-const RAPID_PRESS_MS = 700
-
-export interface CommandLineProps extends Omit<
+export interface CommandLineProps extends Pick<
   CommandInputProps,
-  'disabled' | 'held' | 'saying' | 'line' | 'onLineChange' | 'focusRequest'
+  'onSubmit' | 'placeholder' | 'allowEmpty' | 'hint' | 'history'
 > {
   /** 글쓰기나 대화 중인지. 이때 입력줄의 글은 명령이 아니라 추천하지 않는다. */
   composing?: boolean
@@ -97,6 +113,10 @@ export interface InputAreaProps {
   onFocus: () => void
   /** 한 단 배치인지. */
   narrow: boolean
+  /** 한 단 배치를 손가락으로 쓰는지. 이때만 입력줄을 여닫는다. */
+  touch: boolean
+  /** 화면 키보드 위의 보이는 크기. 다시 커지면 입력줄을 닫는다. 모르면 null이다. */
+  visibleSize: VisibleSize | null
   /** 좁은 화면의 출구 줄. 줄 끝의 `메뉴`에 놓을 `주문`의 여닫음을 받는다. 넓은 화면에는 없다. */
   exitRow: ((spellToggle: SpellToggle | null) => ReactNode) | null
   /** 좁은 화면의 `메뉴`. 서랍을 닫으면 초점을 둔다. */
@@ -109,13 +129,15 @@ export interface InputAreaProps {
  * 입력줄의 글과 채우기. 추천 버튼이나 표의 줄이 줄을 채우고, 그 밖에 줄을 바꾸는 길은 모두 changeLine을 지나 고른
  * 상품을 푼다. filled는 채운 뒤 고치지 않은 줄인지다. fill은 초점을 옮기지 않는다.
  */
-function useInputLine(fillRequest: FillRequest | null, onUnpick: () => void) {
+function useInputLine(
+  fillRequest: FillRequest | null,
+  onUnpick: () => void,
+  focusLine: () => void,
+) {
   const [line, setLine] = useState(() => typedLine(''))
   // 추천 버튼이나 표의 줄이 채운 줄. 고치면 line이 새 객체가 되어 달라진다.
   const [filledLine, setFilledLine] = useState<InputLine | null>(null)
-  const [focusRequest, setFocusRequest] = useState(0)
   const [lastFillRequest, setLastFillRequest] = useState<FillRequest | null>(null)
-  const focusInput = () => setFocusRequest((count) => count + 1)
 
   function putFilled(next: string): void {
     const filled = typedLine(next)
@@ -128,7 +150,7 @@ function useInputLine(fillRequest: FillRequest | null, onUnpick: () => void) {
     setLastFillRequest(fillRequest)
     if (fillRequest !== null) {
       putFilled(`${fillRequest.callWord} `)
-      focusInput()
+      focusLine()
     }
   }
 
@@ -142,25 +164,29 @@ function useInputLine(fillRequest: FillRequest | null, onUnpick: () => void) {
     onUnpick()
   }
 
-  return { line, filled: line === filledLine, focusRequest, focusInput, changeLine, fill }
+  return { line, filled: line === filledLine, changeLine, fill }
 }
 
 /**
- * 글쓰기 칸이 닫히면 focusInput을 부른다. 입력줄은 만들어질 때 받은 초점 요청을 따르지 않으므로, 다시 만들어진 뒤인
- * layout effect에서 부른다. 돌려받은 함수는 버튼을 손가락으로 눌러 닫기 직전에 부른다.
+ * 글쓰기 칸이 닫히면 focusLine을 부른다. 입력줄은 만들어질 때 받은 초점 요청을 따르지 않으므로, 다시 만들어진 뒤인
+ * layout effect에서 부른다. 돌려받은 함수는 버튼을 손가락으로 눌러 닫기 직전에 부른다. keepOnPointer면 그때는 옮기지
+ * 않는다.
  */
-function useFocusAfterCompose(open: boolean, narrow: boolean, focusInput: () => void): () => void {
+function useFocusAfterCompose(
+  open: boolean,
+  keepOnPointer: boolean,
+  focusLine: () => void,
+): () => void {
   const wasOpen = useRef(open)
   const byPointer = useRef(false)
 
   // 커밋마다 비워, 손가락으로 누른 것이 다음에 닫을 때까지 남지 않게 한다.
   useLayoutEffect(() => {
     const closed = wasOpen.current && !open
-    // 좁은 화면에서 손가락으로 눌렀을 때 초점을 옮기면 화면 키보드가 올라온다.
-    const stay = byPointer.current && narrow
+    const stay = byPointer.current && keepOnPointer
     wasOpen.current = open
     byPointer.current = false
-    if (closed && !stay) focusInput()
+    if (closed && !stay) focusLine()
   })
 
   return () => {
@@ -169,13 +195,14 @@ function useFocusAfterCompose(open: boolean, narrow: boolean, focusInput: () => 
 }
 
 /**
- * 주문 서랍의 여닫음. shownSpells는 열린 서랍에 보일 주문이고 닫혀 있으면 null이다. 글을 쓰거나 대화하는 동안에는 버튼과
- * 서랍을 감추지만 여닫은 상태는 들고 있어, 끝나면 그대로 돌아온다. 배운 주문이 없으면 좁은 화면에서는 열지 못한다.
+ * 주문 서랍의 여닫음. shownSpells는 열린 서랍에 보일 주문이고 닫혀 있으면 null이다. 글을 쓰거나 대화하는 동안과 터치 화면에서
+ * 입력하는 동안에는 버튼과 서랍을 감추지만(hidden) 여닫은 상태는 들고 있어, 끝나면 그대로 돌아온다. 배운 주문이 없으면
+ * 좁은 화면에서는 열지 못한다.
  */
-function useSpellDrawer(knownSpells: KnownSpells | null, composing: boolean, narrow: boolean) {
+function useSpellDrawer(knownSpells: KnownSpells | null, hidden: boolean, narrow: boolean) {
   const [open, setOpen] = useState(false)
-  const shownSpells = open && !composing ? knownSpells : null
-  const spellToggle: SpellToggle | null = composing
+  const shownSpells = open && !hidden ? knownSpells : null
+  const spellToggle: SpellToggle | null = hidden
     ? null
     : {
         open: shownSpells !== null,
@@ -229,46 +256,25 @@ function useSuggestions(
   }, [composing, picked, unknown, text, room, inventory, selfCharacterId, knownSpells])
 }
 
-/**
- * 고쳐 쓴 글을 두드리는 동안 그 자리에 온 동작, 말하기, 주문이 나가는 것을 막는다. 휴대폰의 연속 탭은 탭마다 detail이
- * 1이라 버튼 줄이 이어 누른 click으로 가리지 못한다. 이름 버튼 뒤에는 동작을 이어 누르므로 막지 않는다.
- * at은 이벤트의 시각이다. 화면이 밀려 늦게 처리되어도 누른 간격이 그대로다.
- */
-function useCorrectionTapGuard() {
-  const lastTapAt = useRef(-Infinity)
-  const noteTap = (at: number): void => {
-    lastTapAt.current = at
-  }
-  return {
-    noteTap,
-    /** 연타면 참. 막은 누름도 세어, 쉬지 않고 두드리는 동안에는 나가지 않게 한다. */
-    blocksPress: (at: number): boolean => {
-      if (at - lastTapAt.current >= RAPID_PRESS_MS) return false
-      noteTap(at)
-      return true
-    },
-  }
-}
-
 interface LinePressOptions {
   narrow: boolean
-  focusInput: () => void
+  focusLine: () => void
   changeLine: (next: InputLine) => void
   fill: (next: string) => void
   onSubmit: (command: string) => void
 }
 
 /** 추천 줄과 서랍을 눌렀을 때 입력줄과 초점에 하는 일. */
-function linePresses({ narrow, focusInput, changeLine, fill, onSubmit }: LinePressOptions) {
+function linePresses({ narrow, focusLine, changeLine, fill, onSubmit }: LinePressOptions) {
   function focusAfterPress(byPointer: boolean): void {
     // 손가락으로 눌렀을 때 초점을 옮기면 화면 키보드가 올라온다.
-    if (!byPointer || !narrow) focusInput()
+    if (!byPointer || !narrow) focusLine()
   }
 
   return {
     fillFromBar: (next: string): void => {
       fill(next)
-      focusInput()
+      focusLine()
     },
     fillFromDrawer: (next: string, byPointer: boolean): void => {
       fill(next)
@@ -294,6 +300,11 @@ type LineEntryProps = Omit<CommandInputProps, 'held' | 'saying' | 'disabled'> & 
   held: boolean
   saying: boolean
   disabled: boolean
+  onClose: (() => void) | undefined
+  formRef: Ref<HTMLFormElement>
+  focusHandlers: FocusHandlers
+  onInputFocus: (() => void) | undefined
+  blocksPress: (at: number) => boolean
   onPointerClose: () => void
 }
 
@@ -336,17 +347,24 @@ export function InputArea({
   inert = false,
   onFocus,
   narrow,
+  touch,
+  visibleSize,
   exitRow,
   menuRef,
   settingsFocusHandlers,
 }: InputAreaProps) {
-  const { line, filled, focusRequest, focusInput, changeLine, fill } = useInputLine(
-    fillRequest,
-    onUnpick,
-  )
   const boxOpen = compose !== null
-  const markPointerClose = useFocusAfterCompose(boxOpen, narrow, focusInput)
-  const { shownSpells, spellToggle, closeDrawer } = useSpellDrawer(knownSpells, composing, narrow)
+  const typingMode = useTypingMode({ touch, boxOpen, size: visibleSize, menuRef })
+  const { typing, focusRequest, focusLine, focusHandlers } = typingMode
+  const blocksDialogTap = useDialogTapGuard({ touch, typing, composing })
+  const { line, filled, changeLine, fill } = useInputLine(fillRequest, onUnpick, focusLine)
+  // 폭만 좁은 화면에서 손가락으로 눌렀을 때 입력란에 초점을 두면 화면 키보드가 올라온다. 터치 배치는 `입력`에 둔다.
+  const markPointerClose = useFocusAfterCompose(boxOpen, narrow && !touch, focusLine)
+  const { shownSpells, spellToggle, closeDrawer } = useSpellDrawer(
+    knownSpells,
+    composing || typing,
+    narrow,
+  )
   const spellFocus = useSpellFocus(narrow, menuRef)
   const { text } = line
   // 채운 이름은 공백으로 끝나 그대로 보내면 말하기가 된다. 동작을 고르기 전에는 보내지 않는다.
@@ -356,15 +374,17 @@ export function InputArea({
   const { shown: unknown, dismiss } = useShownUnknown(unknownCommand, text)
   const suggestions = useSuggestions(composing, picked, unknown, source)
   const { onSubmit } = commandLine
-  const presses = linePresses({ narrow, focusInput, changeLine, fill, onSubmit })
-  const tapGuard = useCorrectionTapGuard()
+  const presses = linePresses({ narrow, focusLine, changeLine, fill, onSubmit })
+  // 고쳐 쓴 글을 두드리는 동안 그 자리에 온 동작, 말하기, 주문이 나가는 것을 막는다. 이름 버튼 뒤에는 동작을 이어
+  // 누르므로 막지 않는다.
+  const tapGuard = useTapGuard()
   const fillFromBar = (next: string, at: number): void => {
     // 이때 줄에 있는 채우는 버튼은 고쳐 쓴 글뿐이다.
-    if (unknown !== null) tapGuard.noteTap(at)
+    if (unknown !== null) tapGuard.note(at)
     presses.fillFromBar(next)
   }
   // 채운 글을 보냈거나 고쳤으면 두드리던 자리가 아니므로 막지 않는다.
-  const isRapidTap = (at: number): boolean => filled && tapGuard.blocksPress(at)
+  const isRapidTap = (at: number): boolean => filled && tapGuard.blocks(at)
   const runFromBar = (command: string, byPointer: boolean, at: number): void => {
     if (!isRapidTap(at)) presses.run(command, byPointer)
   }
@@ -378,6 +398,16 @@ export function InputArea({
     dismiss()
     send()
   }
+
+  // 터치 화면에서는 입력줄 대신 추천 줄이 고른 말을 보인다. 대화 중인 글은 답이라 고른 말이 아니다.
+  const pickedWord = touch && !composing ? text.trim() : ''
+  const clearPicked = (): void => {
+    changeLine(typedLine(''))
+    focusLine()
+  }
+
+  // 입력줄이 없는 동안에는 그 대신 `입력`이 있다. 대화 중에는 답할 곳이 보이게 늘 둔다.
+  const lineShown = !touch || typing || composing
 
   // 초점이 있던 `닫기`가 서랍과 함께 사라지므로 먼저 옮긴다.
   const closeToMenu = () => {
@@ -398,37 +428,75 @@ export function InputArea({
         />
       )}
       <div className={styles.content}>
-        {exitRow?.(spellToggle)}
-        <SuggestionBar
-          suggestions={suggestions}
-          text={text}
-          idle={!composing && text.trim() === ''}
-          canTrain={
-            characterClass !== null && canTrainHere(characterClass, room?.trainingClass ?? null)
-          }
-          canUpDmg={characterClass !== null && canUseUpDmg(characterClass)}
-          spellToggle={narrow ? null : spellToggle}
-          spellToggleFocus={{ ref: spellFocus.toggleRef, ...spellFocus.handlers }}
-          onFill={fillFromBar}
-          onRun={runFromBar}
-          onCast={castFromBar}
-          onFlee={dismissing(actions.flee)}
-          onHide={dismissing(actions.hide)}
-          onTrain={dismissing(actions.train)}
-          onUpDmg={dismissing(actions.upDmg)}
-          disabled={disabled}
-        />
-        <LineEntry
-          {...commandLine}
-          compose={compose}
-          onPointerClose={markPointerClose}
-          line={line}
-          onLineChange={changeLine}
-          held={held}
-          saying={saying}
-          focusRequest={focusRequest}
-          disabled={disabled}
-        />
+        {!typing && exitRow?.(spellToggle)}
+        {!typing && (
+          <SuggestionBar
+            suggestions={suggestions}
+            text={text}
+            idle={!composing && text.trim() === ''}
+            picked={
+              pickedWord === '' ? null : { text: pickedWord, onClear: clearPicked, focusHandlers }
+            }
+            canTrain={
+              characterClass !== null && canTrainHere(characterClass, room?.trainingClass ?? null)
+            }
+            canUpDmg={characterClass !== null && canUseUpDmg(characterClass)}
+            spellToggle={narrow ? null : spellToggle}
+            spellToggleFocus={{ ref: spellFocus.toggleRef, ...spellFocus.handlers }}
+            arriving={typingMode.closedByKeyboard}
+            blocksPress={blocksDialogTap}
+            onFill={fillFromBar}
+            onRun={runFromBar}
+            onCast={castFromBar}
+            onFlee={dismissing(actions.flee)}
+            onHide={dismissing(actions.hide)}
+            onTrain={dismissing(actions.train)}
+            onUpDmg={dismissing(actions.upDmg)}
+            disabled={disabled}
+          />
+        )}
+        {!lineShown && (
+          <button
+            {...focusHandlers}
+            ref={typingMode.openButtonRef}
+            id={OPEN_LINE_ID}
+            type="button"
+            className={styles.open}
+            onKeyDown={preventHeldEnter}
+            onClick={(event) => {
+              if (!isRepeatedClick(event)) typingMode.open()
+            }}
+          >
+            입력
+          </button>
+        )}
+        {typing && (
+          <TellButton
+            suggestion={tellSuggestion(suggestions)}
+            text={text}
+            onRun={runFromBar}
+            disabled={disabled}
+            focusHandlers={focusHandlers}
+          />
+        )}
+        {lineShown && (
+          <LineEntry
+            {...commandLine}
+            compose={compose}
+            onPointerClose={markPointerClose}
+            line={line}
+            onLineChange={changeLine}
+            held={held}
+            saying={saying}
+            focusRequest={focusRequest}
+            onClose={typing ? typingMode.close : undefined}
+            formRef={typingMode.lineRef}
+            focusHandlers={focusHandlers}
+            onInputFocus={touch ? typingMode.noteInputFocus : undefined}
+            blocksPress={blocksDialogTap}
+            disabled={disabled}
+          />
+        )}
         {!narrow && (
           <ExtraInputs
             channelFilter={channelFilter}

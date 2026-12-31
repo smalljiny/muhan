@@ -23,6 +23,8 @@ function Screen({ client }: { client: WsClient }) {
       regionMap={CLOSED_MAP}
       errors={NO_ERRORS}
       narrow={false}
+      touch={false}
+      visibleSize={null}
       onHelp={null}
     />
   )

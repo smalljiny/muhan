@@ -21,9 +21,10 @@ import { FIRST_TIME_TIPS_SEEN } from './src/components/firstTimeTipsStorage'
 //
 // CI에서는 .github/workflows/ci.yml의 e2e job이 같은 절차(스택 기동 → /health 대기 → e2e)를 실행한다.
 
-// CI 실행 전체 시간 상한. CI e2e job의 Run e2e 스텝 상한(15분)보다 먼저 끊어,
-// 스텝이 강제 종료되기 전에 Playwright가 결과 출력과 trace 기록을 마치게 한다.
-const CI_GLOBAL_TIMEOUT_MS = 12 * 60_000
+// CI 실행 전체 시간 상한. CI e2e job의 Run e2e 스텝 상한(21분)보다 먼저 끊어,
+// 스텝이 강제 종료되기 전에 Playwright가 결과 출력과 trace 기록을 마치게 한다. 평소에는 8~11분이고, 1.5배쯤 느린
+// 러너에서도 끝나게 둔다.
+const CI_GLOBAL_TIMEOUT_MS = 18 * 60_000
 
 export default defineConfig({
   testDir: 'e2e',

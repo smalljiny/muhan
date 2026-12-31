@@ -20,12 +20,13 @@ import { useChannelFilter } from './components/useChannelFilter'
 import { useCharacterDraft } from './components/useCharacterDraft'
 import { useFirstSteps } from './components/useFirstSteps'
 import { useFirstTimeTips } from './components/useFirstTimeTips'
-import { useNarrowViewport } from './components/useNarrowViewport'
+import { useNarrowViewport, useTouchLayout } from './components/useNarrowViewport'
 import { useOptionsButton } from './components/useOptionsButton'
 import { useRegionMap } from './components/useRegionMap'
 import { useSettingsFocus } from './components/useSettingsFocus'
 import { useTellSound } from './components/useTellSound'
 import { useTextSize } from './components/useTextSize'
+import { useVisibleViewport } from './components/useVisibleViewport'
 import { useLogout } from './session/useLogout'
 import { isInGame, WsClient, type SocketFactory, type TipKind } from './transport/wsClient'
 import { useGameActions } from './useGameActions'
@@ -149,6 +150,7 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
   const logoutButton = useOptionsButton({ disabled: false, onClick: () => void logout.logOut() })
   // 게임 화면이 따로 구독하면 머리글보다 먼저 바뀌어 초점을 옮길 버튼이 아직 없을 수 있으므로 여기서 정해 넘긴다.
   const narrow = useNarrowViewport()
+  const touch = useTouchLayout()
   const settingsFocusHandlers = useSettingsFocus({
     narrow,
     entered,
@@ -179,9 +181,15 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
   const textSize = useTextSize()
   // 이야기 소리를 켰는지도 같은 까닭으로 여기에 둔다.
   const tellSound = useTellSound()
+  // 화면 키보드가 열려도 레이아웃이 줄지 않는 브라우저에서, 머리글과 입력줄을 키보드 위의 보이는 자리에 둔다. 입력줄은
+  // 보이는 크기로 키보드가 내려간 것을 안다.
+  const { fit, size: visibleSize } = useVisibleViewport(touch)
 
   return (
-    <div className={styles.app}>
+    <div
+      className={fit === null ? styles.app : `${styles.app} ${styles.fitted}`}
+      style={fit ?? undefined}
+    >
       <Header
         room={entered ? snapshot.room : null}
         status={snapshot.status}
@@ -231,6 +239,8 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
           errors={errors}
           logRef={logRef}
           narrow={narrow}
+          touch={touch}
+          visibleSize={visibleSize}
           settings={{
             optionsButton: optionsButton.press,
             logoutButton: onLogout === undefined ? null : logoutButton.press,
