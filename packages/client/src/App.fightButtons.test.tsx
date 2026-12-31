@@ -151,13 +151,13 @@ describe('App 터치 화면에서 싸우는 동안의 버튼', () => {
     const { frames } = renderFight(KICKED, {
       type: 'alias:table',
       reason: 'sync',
-      entries: [{ name: '차기', body: '$1 맹공' }],
+      entries: [{ name: '차기', body: '$1 교란' }],
     })
 
     tap(KICK)
 
     expect(commandTexts()).toEqual([KICK])
-    expect(frames()).toEqual([{ ...KICK_FRAME, skill: 'bash' }])
+    expect(frames()).toEqual([{ ...KICK_FRAME, skill: 'circle' }])
   })
 
   it.each([ATTACK, KICK])('%s을 눌러도 입력줄, 고른 말, 초점이 그대로다', async (name) => {

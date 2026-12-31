@@ -32,7 +32,6 @@ const COMMAND_TYPES = {
   주문: 'progress:cast',
   사: 'item:shop',
   교란: 'skill:melee',
-  맹공: 'skill:melee',
   차기: 'skill:melee',
   혈도봉쇄: 'skill:turnCooldown',
   독살포: 'skill:turnCooldown',
@@ -42,17 +41,25 @@ const COMMAND_TYPES = {
 
 export type CallableVerb = keyof typeof COMMAND_TYPES
 
-/** 기술의 와이어 이름마다 쓰는 동사. 숨은 채 거는 `기습`은 되풀이하지 않아 없다. */
+/**
+ * 싸움을 여는 기술. 이미 나와 싸우는 몬스터에게 쓰면 서버가 늘 거부한다(command7.c:383 `기습`, command8.c:529 `맹공`).
+ */
+type OpeningSkill = 'backstab' | 'bash'
+
+export function isOpeningSkill(skill: MeleeSkill | TurnCooldownSkill): skill is OpeningSkill {
+  return skill === 'backstab' || skill === 'bash'
+}
+
+/** 싸우는 동안 되풀이하는 기술의 와이어 이름마다 쓰는 동사. 싸움을 여는 기술은 없다. */
 export const SKILL_VERBS = {
   circle: '교란',
-  bash: '맹공',
   kick: '차기',
   magic_stop: '혈도봉쇄',
   poison_mon: '독살포',
   turn: '방혼술',
   absorb: '흡성대법',
 } as const satisfies Readonly<
-  Record<Exclude<MeleeSkill, 'backstab'> | TurnCooldownSkill, CallableVerb>
+  Record<Exclude<MeleeSkill, OpeningSkill> | TurnCooldownSkill, CallableVerb>
 >
 
 export type SkillVerb = (typeof SKILL_VERBS)[keyof typeof SKILL_VERBS]
@@ -100,7 +107,7 @@ export function callsTarget(
   // 기술은 여럿이 같은 종류의 명령을 쓴다.
   if (result.command.type === 'skill:melee' || result.command.type === 'skill:turnCooldown') {
     const { skill } = result.command
-    if (skill === 'backstab' || SKILL_VERBS[skill] !== verb) return false
+    if (isOpeningSkill(skill) || SKILL_VERBS[skill] !== verb) return false
   }
   const fields: Readonly<Record<string, unknown>> = result.command
   const [name, number] =

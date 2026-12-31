@@ -15,7 +15,7 @@ const attackOf = (name: string): FightButton => ({
   label: `${name} 공격`,
   instanceId: name,
 })
-const skillOf = (name: string, verb: '차기' | '맹공'): FightButton => ({
+const skillOf = (name: string, verb: '차기' | '교란'): FightButton => ({
   kind: 'skill',
   label: `${name} ${verb}`,
   verb,
@@ -29,7 +29,7 @@ const spellOf = (name: string): FightButton => ({
 })
 const ATTACK = attackOf('해적')
 const KICK = skillOf('해적', '차기')
-const BASH = skillOf('해적', '맹공')
+const CIRCLE = skillOf('해적', '교란')
 const FLAME = spellOf('해적')
 
 const LOOK: Suggestion = { kind: 'run', label: '봐', text: '봐', chat: false }
@@ -385,7 +385,7 @@ describe('SuggestionBar의 막 온 둘째 싸움 버튼', () => {
   >([
     ['싸움이 시작되어 나타난', [], [ATTACK, KICK], {}, 0],
     ['공격 뒤에 나타난', [ATTACK], [ATTACK, KICK], {}, 0],
-    ['다른 기술에서 바뀐', [ATTACK, BASH], [ATTACK, KICK], {}, 0],
+    ['다른 기술에서 바뀐', [ATTACK, CIRCLE], [ATTACK, KICK], {}, 0],
     ['주문에서 바뀐', [ATTACK, FLAME], [ATTACK, KICK], {}, 0],
     ['밀어 둔 줄이 돌아가 옮겨진', [ATTACK, KICK], [ATTACK, KICK], line(LOOK), 120],
   ])(

@@ -127,7 +127,6 @@ describe('callableTargetText: 기술', () => {
 
   it.each([
     ['교란', { type: 'skill:melee', skill: 'circle' }],
-    ['맹공', { type: 'skill:melee', skill: 'bash' }],
     ['차기', { type: 'skill:melee', skill: 'kick' }],
     ['혈도봉쇄', { type: 'skill:turnCooldown', skill: 'magic_stop' }],
     ['독살포', { type: 'skill:turnCooldown', skill: 'poison_mon' }],
@@ -220,9 +219,10 @@ describe('callsTarget', () => {
   })
 
   it('기술은 와이어 종류가 같은 다른 기술을 인정하지 않는다', () => {
-    expect(callsTarget('쥐 맹공', '맹공', '쥐', 1)).toBe(true)
-    expect(callsTarget('쥐 차기', '맹공', '쥐', 1)).toBe(false)
-    expect(callsTarget('쥐 기습', '맹공', '쥐', 1)).toBe(false)
+    expect(callsTarget('쥐 교란', '교란', '쥐', 1)).toBe(true)
+    expect(callsTarget('쥐 차기', '교란', '쥐', 1)).toBe(false)
+    expect(callsTarget('쥐 기습', '교란', '쥐', 1)).toBe(false)
+    expect(callsTarget('쥐 맹공', '교란', '쥐', 1)).toBe(false)
     expect(callsTarget('쥐 독살포', '독살포', '쥐', 1)).toBe(true)
     expect(callsTarget('쥐 방혼술', '독살포', '쥐', 1)).toBe(false)
   })

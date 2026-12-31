@@ -131,6 +131,7 @@ describe('상대', () => {
   it.each<[string, ServerEvent]>([
     ['공격', attacked('m1')],
     ['기습', melee('backstab', 'm1')],
+    ['맹공', melee('bash', 'm1')],
     ['차기', melee('kick', 'm1')],
     ['혈도봉쇄', turnCooldown('magic_stop', 'm1')],
   ])('%s(으)로 마지막에 때린 것이 첫째보다 먼저다', (_name, event) => {
@@ -214,7 +215,6 @@ describe('상대', () => {
 describe('마지막에 쓴 기술', () => {
   it.each<[string, ServerEvent]>([
     ['교란', melee('circle')],
-    ['맹공', melee('bash')],
     ['차기', melee('kick')],
     ['혈도봉쇄', turnCooldown('magic_stop')],
     ['독살포', turnCooldown('poison_mon')],
@@ -249,9 +249,14 @@ describe('마지막에 쓴 기술', () => {
     expect(buttons({ events: [meleePlayer('kick')] })).toStrictEqual([ATTACK, KICK])
   })
 
-  it('기습은 세지 않고 그 앞의 것을 찾는다', () => {
-    expect(buttons({ events: [melee('kick'), melee('backstab')] })).toStrictEqual([ATTACK, KICK])
-    expect(buttons({ events: [melee('backstab')] })).toStrictEqual([ATTACK])
+  // 이미 싸우는 몬스터에게는 서버가 늘 거부한다.
+  it.each([
+    ['기습', 'backstab'],
+    ['맹공', 'bash'],
+  ] as const)('싸움을 여는 %s은 세지 않고 그 앞의 것을 찾는다', (_name, skill) => {
+    expect(buttons({ events: [melee('kick'), melee(skill)] })).toStrictEqual([ATTACK, KICK])
+    expect(buttons({ events: [hitCast(), melee(skill)] })).toStrictEqual([ATTACK, CAST])
+    expect(buttons({ events: [melee(skill)] })).toStrictEqual([ATTACK])
   })
 
   it('부를 수 없는 상대면 두지 않고 앞에 쓴 주문으로 대신하지 않는다', () => {
@@ -354,7 +359,7 @@ describe('남이 한 일', () => {
     { ...SERVER_EVENT_SAMPLES['combat:observed'], targetInstanceId: 'm1' },
     {
       ...SERVER_EVENT_SAMPLES['skill:meleeObserved'],
-      skill: 'bash',
+      skill: 'circle',
       target: { kind: 'creature', ...target },
     },
     { ...SERVER_EVENT_SAMPLES['skill:turnCooldownObserved'], target },

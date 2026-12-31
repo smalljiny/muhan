@@ -4,6 +4,7 @@
 //   첫째다. 그래서 상대가 죽어 다음으로 바뀌어도 새 싸움을 걸지 않는다. 다만 기술은 글로 보내므로, 서버가 보이지
 //   않는 몬스터나 별칭까지 번호에 세면 다른 몬스터에게 갈 수 있다. 추천 글과 같은 한계다.
 // - 쓴 것은 결과 이벤트로 안다. 어떤 길로 썼든 같고, 서버가 거부한 것은 결과가 없어 저절로 빠진다.
+// - 싸움을 여는 `기습`과 `맹공`은 이미 싸우는 상대에게 쓸 수 없어 건너뛰고 그 앞의 것을 찾는다. 때린 몬스터로는 센다.
 // - 마지막에 쓴 것을 지금 다시 쓸 수 없으면 둘째 버튼을 두지 않는다. 앞에 쓴 것으로 대신하면 누르던 자리에 다른
 //   기술이 온다.
 // - 이벤트는 최근 것부터 보고 게임에 들어오거나 이어진 때에서 멈춘다. 그 앞은 다른 캐릭터가 한 일일 수 있다.
@@ -14,7 +15,7 @@ import type { CombatState } from '../transport/combatState.js'
 import type { KnownSpells } from '../transport/knownSpellsState.js'
 import type { RoomState } from '../transport/roomState.js'
 import type { LoggedEvent } from '../transport/wsClient.js'
-import { callableTargetText, SKILL_VERBS, type SkillVerb } from './commandText.js'
+import { callableTargetText, isOpeningSkill, SKILL_VERBS, type SkillVerb } from './commandText.js'
 import { creatureLabel, visibleRoom } from './suggestionTargets.js'
 
 export type FightButton =
@@ -115,11 +116,11 @@ function attackSpell(knownSpells: KnownSpells | null, spellName: string): LastUs
   return spell === undefined ? null : { kind: 'spell', spell }
 }
 
-/** 이 이벤트로 알게 된, 다시 쓸 기술이나 주문. 숨은 채 거는 `기습`과 아이템으로 건 주문은 세지 않는다. */
+/** 이 이벤트로 알게 된, 다시 쓸 기술이나 주문. 싸움을 여는 기술과 아이템으로 건 주문은 세지 않는다. */
 function usedIn(event: ServerEvent, knownSpells: KnownSpells | null): LastUsed | null {
   switch (event.type) {
     case 'skill:meleeResult':
-      return event.skill === 'backstab' ? null : { kind: 'skill', verb: SKILL_VERBS[event.skill] }
+      return isOpeningSkill(event.skill) ? null : { kind: 'skill', verb: SKILL_VERBS[event.skill] }
     case 'skill:turnCooldownResult':
       return { kind: 'skill', verb: SKILL_VERBS[event.skill] }
     case 'magic:cast': {
