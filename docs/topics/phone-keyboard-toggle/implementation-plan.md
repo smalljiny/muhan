@@ -281,28 +281,29 @@ e2e는 가짜 서버를 쓰는 스펙만 로컬에서 돌린다. `layout.spec.ts
   글쓰기 칸을 닫은 뒤의 초점은 입력 버튼에 둔다.
   ```
 
-### [ ] Story 6: 지도, 폭, 사라지는 버튼의 초점
+### [x] Story 6: 지도, 폭, 사라지는 버튼의 초점
 - **Type**: tdd
 - **Goal**: 입력줄이나 `입력`이 사라지고 나타나도 초점이 문서 처음으로 돌아가지 않는다.
 - **Tasks**:
-  - [ ] T6.1 — 명령으로 연 지도를 닫을 때 입력란이 없으면 입력 버튼에 초점 두기
+  - [x] T6.1 — 명령으로 연 지도를 닫을 때 입력란이 없으면 입력 버튼에 초점 두기
     - `useRegionMap.ts`의 `commandInput`이 `command-input`을 먼저 찾고 없으면 `open-line`을 찾는다. id 두 개는 상수로 내보내 같이 쓴다
-  - [ ] T6.2 — 사라진 입력줄의 버튼과 고른 말의 초점 되찾기
+  - [x] T6.2 — 사라진 입력줄의 버튼과 고른 말의 초점 되찾기
     - `useTypingMode`에 `useLostFocus` 하나를 두고 입력란의 `form`, `입력`, 고른 말, 이야기 버튼에 건다
     - 되찾을 때 `isLost`가 아니거나 글쓰기 칸이 열려 있으면 두고, 터치 배치가 아니거나 입력 상태면 입력란, 아니면 버튼 자리에 준다
     - 이번 커밋과 앞 커밋이 모두 터치 배치가 아니면 아무것도 하지 않는다. 마우스로 쓰는 화면의 초점은 바뀌지 않는다
-  - [ ] T6.3 — 터치 배치로 바뀔 때 남은 입력란의 초점 옮기기
+  - [x] T6.3 — 터치 배치로 바뀔 때 남은 입력란의 초점 옮기기
     - 한 줄 대화 중에는 입력란이 사라지지 않으므로, 터치 배치가 된 커밋에서 초점이 입력줄 안에 있으면 `메뉴`로 옮긴다
-  - [ ] T6.4 — D4의 표를 App 테스트로 옮기기
+  - [x] T6.4 — D4의 표를 App 테스트로 옮기기
     - 새 파일 `src/App.phoneKeyboardFocus.test.tsx`
 - **Completion Criteria**:
-  - [ ] `App.phoneKeyboardFocus.test.tsx`가 통과한다: 입력란, `닫기`, `입력`, 고른 말에 각각 초점을 둔 채 1440으로 넓히면 입력란에 있고 글이 남음, 폭 390에서 `setCoarse(false)`로 바꿔도 같음, 1440의 입력란에서 390 손가락으로 바꾸면 `입력`에 있고 한 줄 대화 중이면 `메뉴`에 있음, `메뉴`와 `지도`의 짝은 그대로임
-  - [ ] 같은 파일에서 통과한다: 명령으로 연 지도를 닫으면 버튼 상태에서는 `입력`, 입력 상태에서는 입력란에 초점이 있음, 지도가 열린 채 키보드가 내려가도 초점이 지도에 있음, 지도가 열린 채 소켓이 끊기면 초점이 `입력`이나 입력란에 있음
-  - [ ] 같은 파일에서 통과한다: 입력 상태에서 소켓이 끊겨도 입력 상태, 글, 초점이 남음, 입력 상태에서 글쓰기 칸이 열리면 초점이 칸에 있음, 이야기 버튼을 키보드로 누르면 입력란에 있음, `입력`에 초점을 둔 채 한 줄 대화가 열리면 `메뉴`에 있음, 이름 버튼을 키보드로 누르면 `입력`에 있음
-  - [ ] 고치지 않은 `App.narrowFocus.test.tsx`, `App.mapPhone.test.tsx`, `App.map.test.tsx`, `App.gameMenu.test.tsx`, `App.settingsPanel.test.tsx`가 통과한다
-  - [ ] `pnpm --filter client e2e phoneKeyboard.spec.ts regionMapPhone.spec.ts regionMap.spec.ts gameMenu.spec.ts`가 통과한다. 새 e2e는 손가락 화면에서 `지도`를 쳐서 열고 닫은 뒤의 초점을 본다
-  - [ ] `wc -l packages/client/src/components/InputArea.tsx`의 값이 800 이하다
-  - [ ] 공통 검증이 통과한다
+  - [x] `App.phoneKeyboardFocus.test.tsx`가 통과한다: 입력란, `닫기`, `입력`, 고른 말에 각각 초점을 둔 채 1440으로 넓히면 입력란에 있고 글이 남음, 폭 390에서 `setCoarse(false)`로 바꿔도 같음, 1440의 입력란에서 390 손가락으로 바꾸면 `입력`에 있고 한 줄 대화 중이면 `메뉴`에 있음, `메뉴`와 `지도`의 짝은 그대로임
+  - [x] 같은 파일에서 통과한다: 명령으로 연 지도를 닫으면 버튼 상태에서는 `입력`, 입력 상태에서는 입력란에 초점이 있음, 지도가 열린 채 키보드가 내려가도 초점이 지도에 있음, 지도가 열린 채 소켓이 끊기면 초점이 `입력`이나 입력란에 있음
+  - [x] 같은 파일에서 통과한다: 입력 상태에서 소켓이 끊겨도 입력 상태, 글, 초점이 남음, 입력 상태에서 글쓰기 칸이 열리면 초점이 칸에 있음, 이야기 버튼을 키보드로 누르면 입력란에 있음, `입력`에 초점을 둔 채 한 줄 대화가 열리면 `메뉴`에 있음, 이름 버튼을 키보드로 누르면 `입력`에 있음
+  - [x] 고치지 않은 `App.narrowFocus.test.tsx`, `App.mapPhone.test.tsx`, `App.map.test.tsx`, `App.gameMenu.test.tsx`, `App.settingsPanel.test.tsx`가 통과한다
+  - [x] `pnpm --filter client e2e phoneKeyboard.spec.ts regionMapPhone.spec.ts regionMap.spec.ts gameMenu.spec.ts`가 통과한다. 새 e2e는 손가락 화면에서 `지도`를 쳐서 열고 닫은 뒤의 초점을 본다
+  - [x] `wc -l packages/client/src/components/InputArea.tsx`의 값이 800 이하다
+  - [x] 공통 검증이 통과한다
+- **Done**: 91c1488b7a9107885bd741e24963dcb2ba6056e2
 - **Commit**: `fix(client): 입력줄이 사라지거나 돌아와도 초점을 잃지 않게 한다`
 
 ### [ ] Story 7: DESIGN.md 갱신과 전체 확인
