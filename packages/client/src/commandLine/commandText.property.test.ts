@@ -6,7 +6,7 @@ import { matchTarget } from 'shared'
 import { describe, expect, it } from 'vitest'
 
 import { expectAllSeen, resolveSeed } from '../test/property.testutil.js'
-import { callableTargetText, type CallableVerb } from './commandText.js'
+import { callableTargetText, SKILL_VERBS, type CallableVerb } from './commandText.js'
 import { interpretCommandLine } from './interpretCommandLine.js'
 
 const SPELL = '회복'
@@ -23,6 +23,7 @@ const VERBS: readonly CallableVerb[] = [
   '따라',
   '가',
   '주문',
+  ...Object.values(SKILL_VERBS),
 ]
 
 // 접두가 자주 겹치도록 작은 조각만 쓴다.

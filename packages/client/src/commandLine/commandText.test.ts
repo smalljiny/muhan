@@ -121,6 +121,32 @@ describe('callableTargetText: 봐와 따라', () => {
   })
 })
 
+// 싸움 버튼만 쓰는 동사(fight-buttons 스펙 §3.1).
+describe('callableTargetText: 기술', () => {
+  const names = ['작은 거미', '큰 거미', '작은 쥐']
+
+  it.each([
+    ['교란', { type: 'skill:melee', skill: 'circle' }],
+    ['맹공', { type: 'skill:melee', skill: 'bash' }],
+    ['차기', { type: 'skill:melee', skill: 'kick' }],
+    ['혈도봉쇄', { type: 'skill:turnCooldown', skill: 'magic_stop' }],
+    ['독살포', { type: 'skill:turnCooldown', skill: 'poison_mon' }],
+    ['방혼술', { type: 'skill:turnCooldown', skill: 'turn' }],
+    ['흡성대법', { type: 'skill:turnCooldown', skill: 'absorb' }],
+  ] as const)('%s', (verb, command) => {
+    const first = callableTargetText(verb, names, 0)
+    expect(first).toBe(`작은 ${verb}`)
+    expect(commandOf(first)).toStrictEqual({ ...command, target: '작은' })
+
+    const second = callableTargetText(verb, names, 2)
+    expect(second).toBe(`작은 2 ${verb}`)
+    expect(commandOf(second)).toStrictEqual({ ...command, target: '작은', ordinal: 2 })
+
+    expect(callableTargetText(verb, ['30 백금 조각들'], 0)).toBeNull()
+    expect(callableTargetText(verb, ['불;검 조각'], 0)).toBeNull()
+  })
+})
+
 // 줄임말은 본문에 이름을 넣은 뒤 `;`로 명령을 나눈다(expandAlias).
 describe('이름의 ;', () => {
   const SPLIT_NAMES = ['불;검 조각', ';검', '검;'] as const
@@ -191,6 +217,14 @@ describe('callsTarget', () => {
     })
     expect(callsTarget('작은 대화', '대화', '작은', 1)).toBe(true)
     expect(callsTarget('작은 거미 대화', '대화', '작은', 1)).toBe(false)
+  })
+
+  it('기술은 와이어 종류가 같은 다른 기술을 인정하지 않는다', () => {
+    expect(callsTarget('쥐 맹공', '맹공', '쥐', 1)).toBe(true)
+    expect(callsTarget('쥐 차기', '맹공', '쥐', 1)).toBe(false)
+    expect(callsTarget('쥐 기습', '맹공', '쥐', 1)).toBe(false)
+    expect(callsTarget('쥐 독살포', '독살포', '쥐', 1)).toBe(true)
+    expect(callsTarget('쥐 방혼술', '독살포', '쥐', 1)).toBe(false)
   })
 })
 
