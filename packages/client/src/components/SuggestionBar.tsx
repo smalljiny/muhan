@@ -208,9 +208,9 @@ function firstChange(before: readonly string[], now: readonly string[]): number 
 
 /**
  * 글은 그대로인데 화면의 자리에 막 온 버튼을 가린다. 앞의 버튼이나 싸움 버튼의 이름표가 바뀌면 폭이 달라져 뒤의 버튼이
- * 모두 밀리고, 밀어 둔 줄이 처음으로 돌아가거나 짧아져 스크롤이 줄면 모든 버튼이 옮겨진다. 빈자리나 disabled인 버튼의 누름은 줄이 받지
- * 못하므로 누름이 아니라 온 때로 잰다. 마지막으로 건 주문 버튼(`lastSent`)과 마지막으로 보낸 싸움 버튼
- * (`lastFight`)은 줄에 남아 자리만 옮겼으면 막 온 것이 아니다. 떠났다가 돌아왔으면 막 온 것이다.
+ * 모두 밀리고, 밀어 둔 줄이 처음으로 돌아가거나 짧아져 스크롤이 줄면 모든 버튼이 옮겨진다. 빈자리나 disabled인 버튼의
+ * 누름은 줄이 받지 못하므로 누름이 아니라 온 때로 잰다. 마지막으로 건 주문 버튼(`lastSent`)과 마지막으로 보낸 싸움
+ * 버튼(`lastFight`)은 줄에 남아 자리만 옮겼으면 막 온 것이 아니다. 떠났다가 돌아왔으면 막 온 것이다.
  */
 function useArrivals(
   { line, fightLabels, text, content, barRef, scrolled, lastFight }: DrawnLine,
