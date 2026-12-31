@@ -1,7 +1,17 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { RoomNode } from 'shared'
 import { makeCreature, makeItem, makeRoom, flagsHex, NO_FLAGS } from './roomFixtures.testutil.js'
-import { PDMINV, PDINVI, MINVIS, MHIDDN, OINVIS, OHIDDN, PHIDDN, PINVIS } from './hexFlags.js'
+import {
+  PDMINV,
+  PDINVI,
+  MINVIS,
+  MHIDDN,
+  OINVIS,
+  OHIDDN,
+  OSCENE,
+  PHIDDN,
+  PINVIS,
+} from './hexFlags.js'
 import {
   resolveRoomCreature,
   resolveRoomItem,
@@ -318,7 +328,7 @@ describe('resolveRoomItem', () => {
 /**
  * id 리졸버 3종 — 이름 리졸버의 가시성 게이트·후보 자격을 지키면서 id **완전 일치**로 찾는다.
  * id 지목은 대상 해석 단계만 바꾸므로(D3) 게이트에 걸린 개체는 id가 맞아도 찾히지 않아야 한다.
- * 몬스터의 id 지목은 숨은 몬스터(MHIDDN)도 거른다. 이름 지목은 숨은 몬스터를 찾는다.
+ * 몬스터와 물건의 id 지목은 숨은 개체(MHIDDN, OHIDDN)도 거른다. 이름 지목은 숨은 개체를 찾는다.
  */
 describe('resolveRoomCreatureById', () => {
   it('id가 완전 일치하는 몬스터를 room.creatures 원소 참조 그대로 돌려준다', () => {
@@ -425,11 +435,35 @@ describe('resolveRoomItemById', () => {
     expect(resolveRoomItemById(room, 'i-invis', flagsHex(PDINVI))).toBe(invis)
   })
 
-  it('OHIDDN 아이템은 id로 찾힌다(find_obj가 검사하지 않음)', () => {
-    const hidden = makeItem('i-hidden', '동전', flagsHex(OHIDDN))
-    const room = makeRoom({ items: [hidden] })
+  it.each([
+    { observer: 'PDINVI 없음', observerFlags: NO_FLAGS },
+    { observer: 'PDINVI 있음', observerFlags: flagsHex(PDINVI) },
+  ])(
+    'OHIDDN(숨은) 아이템은 id로 찾히지 않고 이름으로는 찾힌다 ($observer)',
+    ({ observerFlags }) => {
+      const hidden = makeItem('i-hidden', '동전', flagsHex(OHIDDN))
+      const room = makeRoom({ items: [hidden] })
 
-    expect(resolveRoomItemById(room, 'i-hidden', NO_FLAGS)).toBe(hidden)
+      expect(resolveRoomItemById(room, 'i-hidden', observerFlags)).toBeUndefined()
+      expect(resolveRoomItem(room, '동전', observerFlags)).toBe(hidden)
+    },
+  )
+
+  it('같은 이름의 숨은 아이템이 앞에 있어도 보이는 아이템이 id로 찾히고 이름 서수는 숨은 쪽부터 센다', () => {
+    const hidden = makeItem('i-hidden', '동전', flagsHex(OHIDDN))
+    const visible = makeItem('i-visible', '동전')
+    const room = makeRoom({ items: [hidden, visible] })
+
+    expect(resolveRoomItemById(room, 'i-visible', NO_FLAGS)).toBe(visible)
+    expect(resolveRoomItem(room, '동전', NO_FLAGS, 1)).toBe(hidden)
+    expect(resolveRoomItem(room, '동전', NO_FLAGS, 2)).toBe(visible)
+  })
+
+  it('장면물(OSCENE)은 id로 찾힌다', () => {
+    const scene = makeItem('i-scene', '표지판', flagsHex(OSCENE))
+    const room = makeRoom({ items: [scene] })
+
+    expect(resolveRoomItemById(room, 'i-scene', NO_FLAGS)).toBe(scene)
   })
 
   it('중첩 contains 안의 아이템은 id로도 찾히지 않는다(방 바닥 목록만)', () => {

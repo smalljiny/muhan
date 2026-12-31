@@ -506,6 +506,25 @@ describe('resolveGet — instanceId 지목', () => {
   })
 
   it.each([
+    { observer: 'PDINVI 없음', observerFlags: NO_FLAGS },
+    { observer: 'PDINVI 있음', observerFlags: flagsHex(PDINVI) },
+  ])(
+    '숨은(OHIDDN) 금화의 id는 없는 id와 같은 not-found이고 이름으로는 줍는다 ($observer)',
+    ({ observerFlags }) => {
+      const coin = makeCoin('i-hidden', { flags: flagsHex(OHIDDN) })
+      const room = makeRoom({ items: [coin] })
+      const get = (selector: RoomTargetSelector) =>
+        resolveGet(baseInput(room, { selector, observerFlags }))
+
+      expect(get(byId('i-hidden'))).toEqual({ kind: 'not-found' })
+      expect(get(byId('i-gone'))).toEqual({ kind: 'not-found' })
+      const named = get(byName('동전'))
+      expect(named).toEqual({ kind: 'money', item: coin })
+      expect(named.kind === 'money' && named.item).toBe(coin)
+    },
+  )
+
+  it.each([
     ['ONOTAK', ONOTAK],
     ['OSCENE', OSCENE],
   ])('id로 지목한 %s 금화는 not-takeable', (_label, bit) => {

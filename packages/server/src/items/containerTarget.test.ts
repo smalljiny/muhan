@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { ObjectInstance } from 'shared'
-import { OCONTN, OINVIS, PDINVI } from '../world/hexFlags.js'
+import { OCONTN, OHIDDN, OINVIS, PDINVI } from '../world/hexFlags.js'
 import { flagsHex, makeItem, makeRoom, NO_FLAGS } from '../world/roomFixtures.testutil.js'
 import { makeObjectInstance } from './objectFixtures.testutil.js'
 import {
@@ -181,6 +181,23 @@ describe('resolveContainer — id 지목', () => {
       container: floor,
     })
   })
+
+  it.each([
+    { observer: 'PDINVI 없음', observerFlags: NO_FLAGS },
+    { observer: 'PDINVI 있음', observerFlags: flagsHex(PDINVI) },
+  ])(
+    '숨은(OHIDDN) 바닥 컨테이너는 containerInstanceId로 찾히지 않고 이름으로는 찾힌다 ($observer)',
+    ({ observerFlags }) => {
+      const floor = makeItem('i-bag', '자루', flagsHex(OCONTN, OHIDDN))
+      const room = makeRoom({ items: [floor] })
+      const selector: ContainerSelector = { kind: 'floor', instanceId: 'i-bag' }
+
+      expect(resolveContainer(input({ room, selector, observerFlags }))).toBeUndefined()
+      const named = resolveContainer(input({ room, selector: BY_NAME, observerFlags }))
+      expect(named).toEqual({ location: 'floor', container: floor })
+      expect(named?.container).toBe(floor)
+    },
+  )
 
   it('없는 id면 undefined', () => {
     expect(
