@@ -29,33 +29,34 @@
 
 ## Story List
 
-### [ ] Story 1: 거절을 모든 탭의 `알림` 줄로 남긴다
+### [x] Story 1: 거절을 모든 탭의 `알림` 줄로 남긴다
 - **Type**: tdd
 - **Goal**: 서버의 거절과 클라이언트가 만든 거절이 로그의 세 탭에 `알림` 줄로 한 번씩 나오게 한다. 배너는 아직 그대로 둔다.
 - **Tasks**:
-  - [ ] T1.1 — 거절 줄의 탭과 새 글의 수를 정하는 실패하는 테스트를 쓴다
+  - [x] T1.1 — 거절 줄의 탭과 새 글의 수를 정하는 실패하는 테스트를 쓴다
     - 새 파일 `src/components/gameLogRows.rejections.test.ts`. 서버의 `error{rule_rejected}`와 로컬 거절이 `all`, `combat`, `chat`에 한 번씩 있고, 모든 채널을 꺼도 남고, `newItemCount`에 드는지 본다.
     - 다른 코드의 `error`와 거절 표시가 없는 `알림`은 `all`에만 있는지도 본다.
-  - [ ] T1.2 — `gameLogRows.ts`가 거절 줄을 모든 탭에 두게 한다
+  - [x] T1.2 — `gameLogRows.ts`가 거절 줄을 모든 탭에 두게 한다
     - 코드가 `rule_rejected`인 `error`는 탭으로 거르지 않는다. `logCategoryOf`의 이름(`알림`)과 색은 바꾸지 않는다.
     - `withCommands`는 거절 표시가 있는 `LoggedCommand`를 모든 탭에 끼운다. 파일 머리의 규칙 주석도 고친다.
-  - [ ] T1.3 — `WsClient.rejectLocally`가 로그에도 거절 표시를 단 줄을 남기게 한다
+  - [x] T1.3 — `WsClient.rejectLocally`가 로그에도 거절 표시를 단 줄을 남기게 한다
     - `LoggedCommand`에 거절 표시를 더한다(예: `rejection?: true`를 `notice: true`와 함께). `logNotice`가 남기는 줄에는 달지 않는다.
     - `applyError`가 sticky 오류 때문에 일찍 돌아와도 로그의 줄은 남긴다.
     - `src/transport/wsClient.rejectLocally.test.ts`에 먼저 테스트를 더한다.
-  - [ ] T1.4 — 거절 문구가 배너와 로그에 함께 있어 깨지는 기존 테스트를 고친다
+  - [x] T1.4 — 거절 문구가 배너와 로그에 함께 있어 깨지는 기존 테스트를 고친다
     - 문구를 화면 전체에서 하나만 찾던 단언을 배너나 로그 안으로 좁힌다.
-  - [ ] T1.5 — `GameLog.notices.test.tsx`에 거절 줄의 모양과 탭을 확인하는 테스트를 더한다
+  - [x] T1.5 — `GameLog.notices.test.tsx`에 거절 줄의 모양과 탭을 확인하는 테스트를 더한다
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/components/gameLogRows.rejections.test.ts src/components/GameLog.notices.test.tsx src/transport/wsClient.rejectLocally.test.ts`가 통과하고, 다음을 단언한다
+  - [x] `pnpm --filter client exec vitest run src/components/gameLogRows.rejections.test.ts src/components/GameLog.notices.test.tsx src/transport/wsClient.rejectLocally.test.ts`가 통과하고, 다음을 단언한다
     - 서버의 거절과 로컬 거절이 세 탭에 한 번씩 있고, 채널을 모두 꺼도 남고, 새 글의 수에 든다(G2)
     - `rejectLocally`는 프레임을 보내지 않고 `lastError`와 거절 줄 하나를 남긴다(G3)
     - `unauthorized`, `forbidden`이 걸린 동안의 `rejectLocally`는 `lastError`를 바꾸지 않고 줄은 남긴다(§3.3)
     - `logNotice`의 줄과 `rule_rejected`가 아닌 `error`의 줄은 `전체` 탭에만 있다(§3.1, §3.3)
     - 두 거절 줄 모두 분류 이름이 `알림`이고 클래스가 `notice`다
-  - [ ] App 테스트에서 투표의 중단 문구(`잘못된 선택입니다. 중단합니다.`)와 해석하다 난 거절이 로그에 한 번씩 나온다(G3)
-  - [ ] `wc -l packages/client/src/transport/wsClient.ts`가 800 이하다
-  - [ ] 공통 검사가 통과한다
+  - [x] App 테스트에서 투표의 중단 문구(`잘못된 선택입니다. 중단합니다.`)와 해석하다 난 거절이 로그에 한 번씩 나온다(G3)
+  - [x] `wc -l packages/client/src/transport/wsClient.ts`가 800 이하다
+  - [x] 공통 검사가 통과한다
+- **Done**: 6a5ff793c35de00dd1db8d59c3445c3a11faa2a9
 - **Commit**: `feat(client): 거절을 로그의 모든 탭에 알림 줄로 남긴다`
   ```
   클라이언트가 스스로 만든 거절은 배너에만 있어 로그에 남지 않았다.

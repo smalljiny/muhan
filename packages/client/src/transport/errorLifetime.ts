@@ -1,7 +1,6 @@
 // 서버 오류 수명 분류표와 일시 오류 해제 이벤트 집합 — 순수 데이터 모듈.
 // transient 오류는 본인 조작 성공을 알리는 이벤트가 오거나 협상 뒤 선택 화면이 열리면 지우고,
 // sticky 오류(권한 계열)는 사용자가 직접 닫을 때까지 남긴다.
-// 예외로 heldOnSuccess 표시가 붙은 로컬 알림은 세션에 새로 들어간 이벤트로만 지운다(clearsLastErrorOn).
 //
 // - 두 표는 Record<ErrorCode, …>·Record<ServerEvent['type'], …>로 선언해, shared 프로토콜에 오류
 //   코드나 이벤트 타입이 추가되면 분류하지 않은 키가 컴파일 오류로 드러나게 한다(스펙 OQ3).
@@ -19,8 +18,6 @@ export type ErrorLifetime = 'transient' | 'sticky'
 export interface LastError {
   readonly code: ErrorCode
   readonly message: string
-  /** 성공 이벤트로 지우지 않는다는 표시. 클라이언트가 만든 알림에만 붙고, 보통의 오류에는 키가 없다. */
-  readonly heldOnSuccess?: true
 }
 
 export const ERROR_LIFETIME: Readonly<Record<ErrorCode, ErrorLifetime>> = {
@@ -342,23 +339,12 @@ export function clearsTransientErrorOn(event: ServerEvent, automaticMap = false)
   return clearsTransientError(event.type)
 }
 
-/**
- * 수신한 이벤트 하나가 걸려 있는 오류를 지우는지 판정한다. sticky 오류는 어떤 이벤트로도 지우지 않는다.
- * heldOnSuccess 알림은 앞선 명령의 성공과 상관없어 세션에 새로 들어갔을 때만 지운다.
- */
+/** 수신한 이벤트 하나가 걸려 있는 오류를 지우는지 판정한다. sticky 오류는 어떤 이벤트로도 지우지 않는다. */
 export function clearsLastErrorOn(
   error: LastError,
   event: ServerEvent,
   automaticMap: boolean,
 ): boolean {
   if (isStickyError(error.code)) return false
-  if (error.heldOnSuccess === true) {
-    return event.type === 'session:entered' || event.type === 'session:resumed'
-  }
   return clearsTransientErrorOn(event, automaticMap)
-}
-
-/** 선택 화면을 새로 열 때 걸려 있는 오류를 지우는지. 아직 들어가기 전이라 heldOnSuccess 알림은 남긴다. */
-export function clearsLastErrorOnSelectOpen(error: LastError): boolean {
-  return !isStickyError(error.code) && error.heldOnSuccess !== true
 }

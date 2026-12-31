@@ -4,7 +4,9 @@ import type { ServerEvent } from 'shared'
 import { PROTOCOL_VERSION, serverEventSchema } from 'shared'
 import type { WsClient } from './wsClient.js'
 import { makeRoom, roomEvent } from '../test/roomFixtures.testutil.js'
+import { SERVER_EVENT_SAMPLES, SERVER_EVENT_TYPES } from '../test/serverEventSamples.testutil.js'
 import { makeHarness } from '../test/wsHarness.testutil.js'
+import { clearsTransientErrorOn } from './errorLifetime.js'
 
 afterEach(() => {
   vi.clearAllMocks()
@@ -24,6 +26,11 @@ const CHARACTER_LIST: ServerEvent = {
   characters: [{ characterId: 'c1', name: '타이', class: 1, race: 1, level: 1 }],
 }
 
+/** 일시 오류를 지우는 이벤트 전부. 어느 타입이 드는지는 errorLifetime.test.ts가 정한다. */
+const TRANSIENT_CLEARING_TYPES = SERVER_EVENT_TYPES.filter((type) =>
+  clearsTransientErrorOn(SERVER_EVENT_SAMPLES[type]),
+)
+
 describe('WsClient lastError lifetime', () => {
   const COMBAT_ATTACKED: Extract<ServerEvent, { type: 'combat:attacked' }> = {
     type: 'combat:attacked',
@@ -37,8 +44,8 @@ describe('WsClient lastError lifetime', () => {
     attacks: [],
   }
 
-  // 해제 이벤트 6종 — 전부 serverEventSchema를 통과해야 한다(통과하지 않으면 receive-validation으로
-  // 빠져 해제가 아닌 이유로 실패한다). 아래 'payload fixtures' 케이스가 이를 단정한다.
+  // sticky 오류가 남는지 볼 해제 이벤트 6종 — 전부 serverEventSchema를 통과해야 한다(통과하지 않으면
+  // receive-validation으로 빠져 해제가 아닌 이유로 남는다). 아래 'payload fixtures' 케이스가 이를 단정한다.
   const CLEARING_EVENTS: readonly [string, ServerEvent][] = [
     ['world:room', roomEvent(makeRoom())],
     ['session:entered', { type: 'session:entered', characterId: 'c1' }],
@@ -177,15 +184,12 @@ describe('WsClient lastError lifetime', () => {
     },
   )
 
-  it.each(CLEARING_EVENTS.map(([t, e], i) => [`A${i + 1}`, t, e] as const))(
-    '%s clears a transient rule_rejected on %s',
-    (_id, _type, event) => {
-      const { client, last } = harnessWithError('rule_rejected')
-      expect(lastErrorCode(client)).toBe('rule_rejected')
-      last().emit(event)
-      expect(client.getSnapshot().session.lastError).toBeNull()
-    },
-  )
+  it.each(TRANSIENT_CLEARING_TYPES)('A clears a transient rule_rejected on %s', (type) => {
+    const { client, last } = harnessWithError('rule_rejected')
+    expect(lastErrorCode(client)).toBe('rule_rejected')
+    last().emit(SERVER_EVENT_SAMPLES[type])
+    expect(client.getSnapshot().session.lastError).toBeNull()
+  })
 
   it.each(CLEARING_EVENTS.map(([t, e], i) => [`B${i + 1}`, t, e] as const))(
     '%s keeps a sticky unauthorized on %s',
@@ -260,6 +264,15 @@ describe('WsClient lastError lifetime', () => {
     expect(client.getSnapshot().session.lastError).toEqual({
       code: 'session_state',
       message: 'bad state',
+    })
+  })
+
+  it('D1b replaces a transient server error with a newer local rejection', () => {
+    const { client } = harnessWithError('internal')
+    client.rejectLocally('새 거절')
+    expect(client.getSnapshot().session.lastError).toEqual({
+      code: 'rule_rejected',
+      message: '새 거절',
     })
   })
 

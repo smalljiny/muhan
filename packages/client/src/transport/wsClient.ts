@@ -11,8 +11,6 @@
 // lastError 수명: transient 오류는 해제 집합 이벤트(errorLifetime.ts의 CLEARS_TRANSIENT_ERROR, refresh 표지가 붙은
 // world:room·inventory:updated 제외) 처리 뒤 지우고,
 // sticky 오류(unauthorized·forbidden)는 새 transient 오류로 덮어쓰지 않고 dismissError()로만 지운다.
-// holdNotice로 건 알림은 transient처럼 새 오류로 바뀌지만 성공 이벤트로는 남고, session:entered·resumed나
-// clearHeldNotice()·dismissError()로 지운다.
 // 본인 설정(options)과 설정 목록을 로그에 그리는 방법은 이벤트를 기록할 때 함께 정한다(optionsState.ts).
 // 배운 주문(knownSpells)도 이벤트를 기록할 때 함께 바꾼다(knownSpellsState.ts).
 // 지역 지도(mapState)도 그때 바꾸고, map:result는 로그에 적지 않는다(mapState.ts).
@@ -33,12 +31,7 @@ import {
 } from 'shared/protocol'
 import { aliasesFromTable } from './aliasState.js'
 import { appendBounded, commandsFrom } from './appendBounded.js'
-import {
-  clearsLastErrorOn,
-  clearsLastErrorOnSelectOpen,
-  isStickyError,
-  type LastError,
-} from './errorLifetime.js'
+import { clearsLastErrorOn, isStickyError, type LastError } from './errorLifetime.js'
 import { nextInventory, type InventoryState } from './inventoryState.js'
 import { nextKnownSpells, type KnownSpells } from './knownSpellsState.js'
 import {
@@ -133,10 +126,9 @@ export interface SessionState {
   phase: SessionPhase
   characterList: readonly CharacterSummary[]
   /**
-   * 마지막 서버 error 이벤트나 로컬 거부·알림. transient 코드는 해제 집합 이벤트(본인 조작 성공)가
+   * 마지막 서버 error 이벤트나 로컬 거부. transient 코드는 해제 집합 이벤트(본인 조작 성공)가
    * 오거나 협상 뒤 첫 목록이 선택 화면을 열면 null로 돌아가고, sticky 코드(unauthorized·forbidden)는 dismissError() 전까지 남는다.
    * sticky가 걸려 있는 동안 새 transient 오류는 무시되고, 새 sticky 오류는 교체된다.
-   * heldOnSuccess 표시가 붙은 로컬 알림(holdNotice)은 transient 코드지만 성공 이벤트로 지워지지 않는다.
    */
   lastError: LastError | null
   /**
@@ -389,27 +381,13 @@ export class WsClient {
   }
 
   /**
-   * 송신 없이 로컬 해석 거부를 서버 거부와 같은 배너에 보이고(#264 D4) 로그에 거절 줄로 남긴다. lastError를
-   * rule_rejected로 두므로 서버 아이템 거부와 같은 transient 수명을 따른다. 걸려 있는 sticky 오류는 덮지 않지만,
-   * 로그의 줄은 그때도 남는다.
+   * 송신 없이 로컬 거부(명령 해석의 거부, 대화의 중단, 가득 찬 대기열)를 서버 거부와 같은 배너에 보이고(#264 D4)
+   * 로그에 거절 줄로 남긴다. lastError를 rule_rejected로 두므로 서버 아이템 거부와 같은 transient 수명을 따른다.
+   * 걸려 있는 sticky 오류는 덮지 않지만, 로그의 줄은 그때도 남는다.
    */
   rejectLocally(message: string): void {
     this.appendCommand({ seq: this.nextSeq++, text: message, notice: true, rejection: true })
     this.applyError({ code: 'rule_rejected', message })
-  }
-
-  /**
-   * 앞선 명령이 성공해도 지우지 않을 로컬 알림을 배너에 보인다. 걸려 있는 sticky 오류는 덮지 않고, 새 오류가
-   * 오면 바뀐다. clearHeldNotice·dismissError나 세션에 새로 들어간 이벤트(session:entered·resumed)로 지워진다.
-   */
-  holdNotice(message: string): void {
-    this.applyError({ code: 'rule_rejected', message, heldOnSuccess: true })
-  }
-
-  /** holdNotice로 건 알림만 지운다. 다른 오류가 걸려 있거나 null이면 그대로 두고 통지하지 않는다. */
-  clearHeldNotice(): void {
-    if (this.snapshot.session.lastError?.heldOnSuccess !== true) return
-    this.setSession({ lastError: null })
   }
 
   /** 내가 한 명령을 로그에 남긴다. 보내지 않고 글을 고치지도 않는다. 무엇을 언제 남길지는 호출자가 정한다. */
@@ -652,10 +630,10 @@ export class WsClient {
     this.setSession({ characterList, phase: 'selecting' })
     // 협상 뒤 첫 목록이면 앞 연결의 일시 오류를 지운다. 선택 화면에서 온 목록은 오류에 뒤이은 것일 수 있다.
     if (phase !== 'negotiating' || lastError === null) return
-    if (clearsLastErrorOnSelectOpen(lastError)) this.setSession({ lastError: null })
+    if (!isStickyError(lastError.code)) this.setSession({ lastError: null })
   }
 
-  /** 새 오류(서버 오류·로컬 거부·알림)를 저장한다 — sticky가 걸려 있으면 transient 오류로 덮어쓰지 않는다. */
+  /** 새 오류(서버 오류·로컬 거부)를 저장한다 — sticky가 걸려 있으면 transient 오류로 덮어쓰지 않는다. */
   private applyError(next: LastError): void {
     const current = this.snapshot.session.lastError
     if (current !== null && isStickyError(current.code) && !isStickyError(next.code)) return
