@@ -8,7 +8,10 @@ import type { ServerEvent, SupportEffect, TalkActorAction, TalkSeenAction } from
 import { isCombatLogEvent } from './combatLogFilter'
 import { CHAT_STREAM_CHANNELS, streamChannelOf, type ChatStreamChannel } from './streamChannel'
 
-/** 줄이 전체 탭 말고 더 보이는 탭. 'all'이면 전체 탭에만 보인다. 거절만 예외로 gameLogRows가 모든 탭에 둔다. */
+/**
+ * 줄이 전체 탭 말고 더 보이는 탭. 'all'이면 전체 탭에만 보인다. 게임 중에 받은 거절만 예외로 gameLogRows가 모든 탭에 둔다.
+ * 게임에 들어가기 전에 받은 거절은 전체 탭에만 보인다.
+ */
 export type LogTab = 'all' | 'combat' | 'chat'
 
 /** 줄의 색 묶음. */
