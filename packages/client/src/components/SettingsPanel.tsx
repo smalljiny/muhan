@@ -3,7 +3,7 @@
 import type { MouseEvent } from 'react'
 
 import { ChannelFilter } from './ChannelFilter'
-import { isRepeatedClick } from './pressOnce'
+import { isRepeatedClick, swallowRepeatedPress } from './pressOnce'
 import styles from './SettingsPanel.module.css'
 import { SidePanel } from './SidePanel'
 import { TellSoundCheckbox } from './TellSoundCheckbox'
@@ -38,6 +38,8 @@ export function SettingsPanel({
   /** 패널을 닫은 뒤 제 일을 한다. 메뉴의 `설정`을 이어 누른 두 번째 클릭이 여기에 떨어지면 닫지도 않는다. */
   const closingFirst = (onClick: PressProps['onClick']) => (event: MouseEvent) => {
     if (isRepeatedClick(event)) return
+    // 패널이 닫히면 그 자리에 로그가 드러난다.
+    swallowRepeatedPress()
     sheet.onClose()
     onClick(event)
   }

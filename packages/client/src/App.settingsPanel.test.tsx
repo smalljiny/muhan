@@ -6,7 +6,7 @@ import { App } from './App'
 import { driveToEntered, emit, makeFakeSocket } from './test/appHarness.testutil'
 import { openExtraInputs } from './test/extraInputs.testutil'
 import { isMenuOpen, menuButton, pickMenu } from './test/gameMenu.testutil'
-import { commandTexts, disconnect, input } from './test/optionsTable.testutil'
+import { commandTexts, disconnect, input, SHOP } from './test/optionsTable.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import { openSettings } from './test/settingsPanel.testutil'
 import { stubViewport, type FakeViewport } from './test/viewport.testutil'
@@ -135,6 +135,22 @@ describe('App 설정 패널의 캐릭터 설정', () => {
 
     expect(isShown()).toBe(true)
     expect(frames()).toEqual([])
+  })
+
+  it('캐릭터 설정을 이어 누른 둘째 클릭은 드러난 로그의 버튼을 누르지 않는다', () => {
+    const { socket } = renderEntered()
+    emit(socket, SHOP)
+    openSettings()
+    fireEvent.click(inSheet('캐릭터 설정'), { detail: 1 })
+    const product = button('단검 30냥')
+
+    // 막지 않으면 누르는 순간 초점도 그리로 간다.
+    expect(fireEvent.mouseDown(product, { detail: 2 })).toBe(false)
+    fireEvent.click(product, { detail: 2 })
+
+    expect(product).toHaveAttribute('aria-pressed', 'false')
+    expect(input()).toHaveValue('')
+    expect(menuButton()).toHaveFocus()
   })
 
   it('한 줄 대화 중에는 못 쓴다', () => {
