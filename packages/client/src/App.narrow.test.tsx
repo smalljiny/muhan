@@ -123,6 +123,16 @@ describe('App 좁은 화면의 배치', () => {
     expect(screen.getByRole('banner')).not.toHaveTextContent('무한의 광장')
   })
 
+  it('연결이 끊기면 체력과 도력이 지금 값이 아님을 알린다', () => {
+    const socket = renderFull()
+    const vitals = screen.getByRole('group', { name: '체력과 도력' })
+    expect(vitals).not.toHaveAccessibleDescription()
+
+    act(() => socket.onclose?.(new CloseEvent('close')))
+
+    expect(vitals).toHaveAccessibleDescription('연결이 끊겨 지금 값이 아닙니다')
+  })
+
   it('넓은 화면에는 요약, 출구 줄, 패널 버튼이 없다', () => {
     viewport.resize(DESKTOP)
     renderFull()

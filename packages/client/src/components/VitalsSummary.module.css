@@ -1,10 +1,17 @@
+/* 숨긴 설명의 기준 칸이기도 하다. */
 .summary {
+  position: relative;
   display: flex;
   flex: none;
   gap: 14px;
   padding: 8px 14px;
   border-bottom: 1px solid var(--color-divider);
   font-size: var(--font-size-small);
+}
+
+/* 이름과 최대치의 색. 지금 값과 막대의 색은 인라인으로 준다. */
+.stale {
+  color: var(--color-button-disabled-text);
 }
 
 /* 숨긴 meter의 기준 칸이기도 하다. */

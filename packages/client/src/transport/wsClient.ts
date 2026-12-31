@@ -4,7 +4,7 @@
 // 방 상태(room) 노출, selectCharacter/createCharacter/deleteCharacter/move 사용자 조작 기반 명령, attack/talk/getItem/dropItem/removeItem/drinkItem/readItem/useItem/cast/train/flee/hide/upDmg
 // 게임 명령, debug:echo 송신을 제공한다. 송신은 소켓이 OPEN일 때만 하고, 실패는 false + errors 기록으로 알린다.
 // 방 상태는 world:room 스냅샷으로 교체되고, 그 사이 world:presence 델타가 점유자를 고친다.
-// 스탯 상태(stats)는 character:stats 스냅샷으로만 통째로 교체되고, 재연결 중에도 직전 값을 유지하다가 새로 들어오거나 다른 캐릭터로 재개하면 비운다(statsState.ts).
+// 스탯 상태(stats)는 character:stats 스냅샷으로만 통째로 교체되고, 재연결 중에도 직전 값을 유지하다가 새로 들어오거나 다른 캐릭터로 재개하면 비운다(statsState.ts). 끊긴 뒤 새 값을 받기 전인지는 statsStale이 알린다.
 // 본인 인벤 상태(inventory)는 inventory:snapshot으로 통째로 교체되고, inventory:added가 index 위치에 끼우며
 // progress:studied가 소비 항목을, inventory:removed가 나열한 항목을 빼고, inventory:updated가 같은 id 항목을
 // 제자리 교체한다(inventoryState.ts). 재연결 중에도 직전 값을 유지한다.
@@ -210,6 +210,11 @@ export interface WsClientSnapshot {
    */
   stats: StatsState | null
   /**
+   * stats가 지금 값이 아닐 수 있는지. 처음은 false이고, 끊기면 true, character:stats를 받으면 false다.
+   * 다시 연결되거나 같은 캐릭터로 재개해도 새 값이 오기 전에는 true다.
+   */
+  statsStale: boolean
+  /**
    * 본인 소지품(착용품 포함). 진입 전에는 null이고, inventory:snapshot(entry·list·equipment·death) 수신마다 items 순서
    * 그대로 통째로 교체된다. inventory:added는 index 위치에 끼운 새 배열로(길이보다 크면 끝에 붙인다),
    * progress:studied는 consumedObjectId 항목을 뺀 새 배열로, inventory:updated는 같은 id 항목을 제자리 교체한
@@ -267,6 +272,7 @@ export class WsClient {
     },
     room: null,
     stats: null,
+    statsStale: false,
     inventory: null,
     options: null,
     knownSpells: null,
@@ -670,7 +676,11 @@ export class WsClient {
   /** 끊기면 답이 오지 않으므로 그만 기다린다. */
   private markDisconnected(): void {
     this.setAwaitingReply(false)
-    this.snapshot = { ...this.snapshot, mapState: mapDisconnected(this.snapshot.mapState) }
+    this.snapshot = {
+      ...this.snapshot,
+      statsStale: true,
+      mapState: mapDisconnected(this.snapshot.mapState),
+    }
     this.setStatus('disconnected')
   }
 
@@ -727,7 +737,7 @@ export class WsClient {
   /** 이벤트를 로그에 적는다. 스탯, 설정, 배운 주문은 로그와 어긋난 채 그려지지 않게 같은 스냅샷에서 바꾼다. */
   private recordEvent(event: ServerEvent): void {
     const { events, olderChat, commands, session, room } = this.snapshot
-    const { stats, options, knownSpells } = this.snapshot
+    const { stats, statsStale, options, knownSpells } = this.snapshot
     const { characterId } = session
     const mapState = nextMapState(this.snapshot.mapState, event, {
       characterId,
@@ -748,6 +758,7 @@ export class WsClient {
       commands:
         dropped === undefined ? commands : commandsFrom(commands, nextEvents[0]?.seq ?? logged.seq),
       stats: nextStats(stats, event, characterId),
+      statsStale: event.type === 'character:stats' ? false : statsStale,
       options: nextOptions(options, event, characterId),
       knownSpells: nextKnownSpells(knownSpells, event, characterId),
       mapState,

@@ -136,7 +136,7 @@ export function GameScreen({
             재접속됨
           </p>
         )}
-        {narrow && <VitalsSummary stats={stats} inert={covered} />}
+        {narrow && <VitalsSummary stats={stats} stale={snapshot.statsStale} inert={covered} />}
         <div className={styles.log}>
           <GameLog
             ref={logRef}
