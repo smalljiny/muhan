@@ -109,15 +109,17 @@ else if(!strncmp(str, spllist[c].splstr, strlen(str))) { match++; splno = c; }
 
 `resolveRoomItem`은 `room.items`의 최상위 아이템만 후보로 삼는다(중첩 `contains`는 후보가 아니다). 오라클 `find_obj`(object.c:143-147)처럼 관찰자가 `PDINVI`가 없으면 `OINVIS` 아이템을 **먼저 걸러** 서수 슬롯을 차지하지 않게 한 뒤 `matchTarget`에 넘긴다. `OHIDDN` 아이템은 후보로 남는다. 서수 기준은 `room.items` 배열 순서이고, 반환값은 그 배열 원소의 참조 그대로다 — 금화 줍기 핸들러가 참조 동일성으로 제거한다. 소비자는 금화 줍기 게이트 `resolveGet`이며 판정 순서는 [`items-equipment.md`](items-equipment.md) §금화 줍기가 기준이다.
 
-`resolveRoomItemById`는 같은 후보(`room.items` 최상위)에서 `instanceId` 완전 일치로 찾고, `OINVIS` 게이트(`isItemTargetable`)를 이름 경로와 같은 함수로 적용한다. 반환값도 `room.items` 원소 참조 그대로다.
+`resolveRoomItemById`는 같은 후보(`room.items` 최상위)에서 `instanceId` 완전 일치로 찾고, `OINVIS` 게이트(`isItemTargetable`)를 이름 경로와 같은 함수로 적용한다. 이름 경로와 달리 숨은 물건(`OHIDDN`)도 거른다(§id 지목). 반환값도 `room.items` 원소 참조 그대로다.
 
 ### id 지목
 
 id 지목은 대상 해석 단계만 이름 지목과 갈린다. `resolveRoomCreatureById`·`resolveRoomItemById`·`createRoomPlayerByIdResolver`는 이름·서수 매칭 대신 id **완전 일치**로 찾고, 후보 자격은 이름 리졸버가 쓰는 함수(`isCreatureTargetable`·`isItemTargetable`·`resolveTargetableOccupantName`)로 거른다. 그래서 DM 투명·`MINVIS`·`OINVIS`에 걸린 개체는 id를 알아도 찾히지 않고, 이름이 해석되지 않거나 관찰자에게 투명한 점유자는 id로도 지목되지 않는다. 사람 id 리졸버는 `room.occupants`에 있는 characterId만 돌려준다. 명령의 앞 게이트와 뒤 판정은 호출부가 이름 경로와 같은 코드·같은 순서로 태운다. 몬스터를 id로 지목하는 명령은 공격(`combat:attack`), 주문(`progress:cast`), 대화(`talk:ask`)와 주문이 든 물건의 사용(`item:read`·`item:zap`·`item:use`)이다.
 
-몬스터의 id 지목에는 이름 지목에 없는 게이트가 하나 더 있다. `resolveRoomCreatureById`는 숨은 몬스터(`MHIDDN`)를 거르며, 관찰자가 투명체를 감지해도(`PDINVI`) 같다. 몬스터의 id는 `<방 번호>:c<순번>` 형식이라 조작한 클라이언트가 추측할 수 있기 때문이다. 위 명령은 모두 이 리졸버를 쓰므로, 숨은 몬스터의 id를 보내면 거부 문구와 은신 해제, 대기 시간 소모, 관찰자 통지가 모두 없는 id를 보냈을 때와 같다. 은신한 사람(`PHIDDN`)과 숨은 물건(`OHIDDN`)은 id 지목에서도 거르지 않는다.
+몬스터와 물건의 id 지목에는 이름 지목에 없는 게이트가 하나 더 있다. `resolveRoomCreatureById`는 숨은 몬스터(`MHIDDN`)를, `resolveRoomItemById`는 숨은 물건(`OHIDDN`)을 거르며, 관찰자가 투명체를 감지해도(`PDINVI`) 같다. 월드가 놓아둔 몬스터와 바닥 물건의 id는 `<방 번호>:c<순번>`, `<방 번호>:<순번>` 형식이라 조작한 클라이언트가 추측할 수 있기 때문이다. 은신한 사람(`PHIDDN`)과 장면물(`OSCENE`)은 id 지목에서도 거르지 않는다.
 
-남는 한계가 있다. 어두운 방이나 실명으로 방 내용이 가려져도 id 지목은 막지 않으므로, 추측한 id로 숨지 않은 보통 몬스터를 지목하면 응답에서 그 이름을 알 수 있다.
+몬스터를 id로 지목하는 위 명령은 모두 `resolveRoomCreatureById`를 쓰므로, 숨은 몬스터의 id를 보내면 거부 문구와 은신 해제, 대기 시간 소모, 관찰자 통지가 모두 없는 id를 보냈을 때와 같다. 바닥 물건을 id로 지목하는 명령은 줍기(`item:get`), 넣기와 꺼내기의 바닥 컨테이너(`containerInstanceId`), 물건 숨기기(`world:hideItem`)이고 모두 `resolveRoomItemById`를 쓴다. 숨은 물건의 id를 보내도 결과가 없는 id와 같고, 물건은 바닥에 숨은 채로 남는다. 보이던 물건이 숨으면 방 목록에서 받아 둔 id도 그때부터 거부된다.
+
+남는 한계가 있다. 어두운 방이나 실명으로 방 내용이 가려져도 id 지목은 막지 않으므로, 추측한 id로 숨지 않은 보통 몬스터를 지목하면 응답에서 그 이름을 알 수 있다. 또 방 목록에 보이는 개체의 순번에 빈자리가 있으면 숨은 개체가 있다고 짐작할 수는 있지만, 그 이름은 알 수 없고 id로 지목할 수도 없다.
 
 ### 연결 (1회 생성 공유)
 
@@ -198,3 +200,9 @@ id 지목은 대상 해석 단계만 이름 지목과 갈린다. `resolveRoomCre
 | 투명체 감지: `PDINVI`여도 숨은 몬스터는 id로 찾지 못한다 | 방 목록이 `PDINVI` 관찰자에게도 숨은 몬스터를 보내지 않는다(`room.c:672-673`). id 지목은 목록에 보인 것을 고르는 수단이다 |
 | 어두운 방과 실명: id 지목을 더 막지 않는다 | 방이 가려지기 전에 받은 id로 싸움을 잇는 것은 정상 사용이다. 원본도 어둠과 실명에서 이름 지목을 막지 않는다 |
 | 숨은 몬스터의 거부 문구: 각 명령의 없음 문구를 그대로 쓴다 | 다른 문구를 주면 그 id에 숨은 몬스터가 있다는 것이 드러난다 |
+| 숨은 물건의 id 지목: 리졸버가 `OHIDDN`을 거른다 | 숨은 몬스터와 같은 방법이다. 한 함수가 줍기, 바닥 컨테이너, 물건 숨기기를 함께 막고 id 형식은 그대로다 |
+| 숨은 물건의 이름 지목: 거르지 않는다 | 원본 `find_obj`가 `OHIDDN`을 보지 않는다(`object.c:134-161`) |
+| 숨은 물건과 투명체 감지: `PDINVI`여도 숨은 물건은 id로 찾지 못한다 | 방 목록이 `PDINVI` 관찰자에게도 숨은 물건을 보내지 않는다. id 지목은 목록에 보인 것을 고르는 수단이다 |
+| 장면물의 id 지목: `OSCENE`을 거르지 않는다 | 월드의 장면물은 모두 `ONOTAK`이 함께 있어 줍기와 숨기기가 이미 거부된다. 누구나 이름으로 쓰는 물건이라 숨은 정보가 아니다. 거르면 장면물 컨테이너를 id로 쓰는 길만 없어진다 |
+| 보이다가 숨은 물건: 목록에서 받은 id여도 숨은 뒤에는 거부한다 | 새 방 목록이 버튼을 없앤다. 그 직전에 누른 요청만 거부되고, 이때의 없음 문구는 화면과 맞다 |
+| 숨은 물건의 거부 문구: 각 명령의 없음 문구를 그대로 쓴다 | 다른 문구를 주면 그 id에 숨은 물건이 있다는 것이 드러난다 |

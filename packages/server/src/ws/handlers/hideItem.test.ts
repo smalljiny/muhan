@@ -210,12 +210,37 @@ describe('world:hideItem — 지목', () => {
     expect(hiddenIds(hideItem('사과', 1), h)).toEqual(['i-2'])
   })
 
-  it.each<ClientCommand>([hideItem('사과'), { type: 'world:hideItem', instanceId: 'i-1' }])(
-    '이미 숨긴 물건도 찾는다',
-    (command) => {
-      const h = makeHideItemHarness({ items: [apple('i-1', OHIDDN)], rolls: [1] })
+  it('이미 숨긴 물건도 이름으로는 찾는다', () => {
+    const h = makeHideItemHarness({ items: [apple('i-1', OHIDDN)], rolls: [1] })
 
-      expect(h.run(command)).toEqual([{ type: 'world:itemHid', succeeded: true }])
+    expect(h.run(hideItem('사과'))).toEqual([{ type: 'world:itemHid', succeeded: true }])
+  })
+
+  it.each([
+    { observer: '투명 감지 없음', buffs: {} },
+    { observer: '투명 감지 있음', buffs: SEE_INVISIBLE },
+  ])(
+    '숨긴 물건의 id는 없는 id와 결과와 대기 소모가 같고 표시가 그대로다 ($observer)',
+    ({ buffs }) => {
+      const attempt = (instanceId: string) => {
+        const h = makeHideItemHarness({
+          character: thief({ buffs }),
+          items: [apple('i-1', OHIDDN)],
+          rolls: [100],
+        })
+        return { h, events: h.run({ type: 'world:hideItem', instanceId, id: 'r1' }) }
+      }
+      const hidden = attempt('i-1')
+      const missing = attempt('i-9')
+
+      expect(hidden.events).toEqual(rejected(NOT_FOUND, 'r1'))
+      expect(hidden.events).toEqual(missing.events)
+      for (const { h } of [hidden, missing]) {
+        expect(h.cooldowns.remaining(ACTOR, NOW)).toBe(5)
+        expect(h.stealthRng).not.toHaveBeenCalled()
+        expect(h.sendToRoom).not.toHaveBeenCalled()
+        expect(h.room?.items[0]?.flags).toBe(flagsHex(OHIDDN))
+      }
     },
   )
 

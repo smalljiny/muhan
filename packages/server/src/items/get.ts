@@ -113,7 +113,10 @@ export function checkGetPreconditions(
   return undefined
 }
 
-/** 4행 대상 해석 — 이름은 접두·서수 매칭, id는 완전 일치. 후보 가시성 게이트는 두 리졸버가 같다. */
+/**
+ * 4행 대상 해석 — 이름은 접두·서수 매칭, id는 완전 일치. OINVIS 게이트는 두 리졸버가 같고, 숨은 물건(OHIDDN)은
+ * id 지목에서만 거른다.
+ */
 function resolveTarget(input: GetInput): ItemInstance | undefined {
   const { room, selector, observerFlags } = input
   if (selector.kind === 'instance') {

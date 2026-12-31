@@ -1,5 +1,5 @@
 import { matchTarget, type CreatureInstance, type ItemInstance, type RoomNode } from 'shared'
-import { F_ISSET, MHIDDN, MINVIS, OINVIS, PDMINV, PDINVI } from './hexFlags.js'
+import { F_ISSET, MHIDDN, MINVIS, OHIDDN, OINVIS, PDMINV, PDINVI } from './hexFlags.js'
 import { orderOccupants } from './nameOrder.js'
 import { detectsInvisible, isInvisibleTo, type ResolveActorFlags } from './occupantVisibility.js'
 
@@ -79,10 +79,11 @@ import { detectsInvisible, isInvisibleTo, type ResolveActorFlags } from './occup
  * 않고, 이름이 해석되지 않거나 관찰자에게 투명한 점유자도 id로 지목되지 않는다. 명령의 앞 게이트·뒤 판정은 호출부가 이름
  * 경로와 같은 코드·같은 순서로 태운다.
  *
- * 몬스터 id 지목에는 이름 지목에 없는 게이트가 하나 더 있다 — 숨은 몬스터(`MHIDDN`)를 거른다. 몬스터의 id는
- * `<방 번호>:c<순번>`이라 추측할 수 있어서, 거르지 않으면 순번을 차례로 보내 방 목록에 없는 몬스터의 이름을
- * 알아낼 수 있다. 관찰자가 `PDINVI`여도 거른다 — 방 목록이 `PDINVI` 관찰자에게도 숨은 몬스터를 보내지 않는다.
- * 은신한 사람(`PHIDDN`)과 숨은 물건(`OHIDDN`)은 id 지목에서도 거르지 않는다.
+ * 몬스터와 물건의 id 지목에는 이름 지목에 없는 게이트가 하나 더 있다 — 숨은 몬스터(`MHIDDN`)와 숨은 물건
+ * (`OHIDDN`)을 거른다. 월드가 놓아둔 몬스터와 바닥 물건의 id는 `<방 번호>:c<순번>`, `<방 번호>:<순번>`이라 추측할
+ * 수 있어서, 거르지 않으면 순번을 차례로 보내 방 목록에 없는 개체의 이름을 알아내거나 물건을 주울 수 있다.
+ * 관찰자가 `PDINVI`여도 거른다 — 방 목록이 `PDINVI` 관찰자에게도 숨은 개체를 보내지 않는다.
+ * 은신한 사람(`PHIDDN`)과 장면물(`OSCENE`)은 id 지목에서도 거르지 않는다.
  */
 
 /**
@@ -147,8 +148,8 @@ export type RoomCreatureByIdResolver = (
 ) => CreatureInstance | undefined
 
 /**
- * 방 스코프 아이템 id 리졸버 — instanceId 완전 일치로 방 바닥 아이템을 고른다. 가시성 게이트는 이름 경로와 같고,
- * `RoomCreatureByIdResolver`와 달리 숨은 물건(`OHIDDN`)을 거르지 않는다. 반환값은 `room.items` 원소 참조 그대로다.
+ * 방 스코프 아이템 id 리졸버 — instanceId 완전 일치로 방 바닥 아이템을 고른다. 이름 경로의 가시성 게이트에 더해
+ * 숨은 물건(`OHIDDN`)을 거른다. 반환값은 `room.items` 원소 참조 그대로다.
  */
 export type RoomItemByIdResolver = (
   room: RoomNode,
@@ -297,13 +298,19 @@ export const resolveRoomCreatureById: RoomCreatureByIdResolver = (
   )
 
 /**
- * 방 바닥 아이템을 instanceId 완전 일치로 해석한다. `resolveRoomItem`과 같은 `isItemTargetable` 게이트를
- * 지나야 후보다. 방 바닥 목록만 보며 중첩 `contains`는 찾지 않는다.
+ * 방 바닥 아이템을 instanceId 완전 일치로 해석한다. 숨은 물건(`OHIDDN`)이 아니고 `resolveRoomItem`과 같은
+ * `isItemTargetable` 게이트를 지나야 후보다. `OHIDDN`은 관찰자가 `PDINVI`여도 거른다(헤더 `id 리졸버` 절).
+ * 방 바닥 목록만 보며 중첩 `contains`는 찾지 않는다.
  *
  * 순수 함수다 — 반환값은 `room.items`의 원소 참조 그대로다(호출부가 `indexOf`로 제거할 수 있도록).
  */
 export const resolveRoomItemById: RoomItemByIdResolver = (room, instanceId, observerFlags) =>
-  room.items.find((item) => item.instanceId === instanceId && isItemTargetable(item, observerFlags))
+  room.items.find(
+    (item) =>
+      item.instanceId === instanceId &&
+      !F_ISSET(item.flags, OHIDDN) &&
+      isItemTargetable(item, observerFlags),
+  )
 
 /**
  * 방 점유자(플레이어) 리졸버를 만든다 — 주입된 이름 리졸버로 표시 이름을 얻어 후보를 세우고

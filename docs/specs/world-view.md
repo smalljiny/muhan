@@ -135,6 +135,7 @@ WsClientSnapshot
 | `MINVIS`(몬스터 투명) | 거름 (관찰자 `PDINVI` 보유 시 표시) | 거름 (관찰자 `PDINVI` 보유 시 통과) |
 | `OINVIS`·`XINVIS`(아이템·출구 투명) | 거름 (관찰자 `PDINVI` 보유 시 표시) | 아이템은 관찰자 `PDINVI`로 통과. 출구는 이름 해석의 `XINVIS` 게이트가 없다(`tryMove`는 `XINVIS` 출구를 항상 통행시키는 기존 차이) |
 | `MHIDDN`(몬스터 은신) | 거름 | 이름 지목은 **거르지 않음**(`find_crt`에 없다). id 지목은 거름(관찰자 `PDINVI` 보유와 무관) |
+| `OHIDDN`(숨은 물건) | 거름 | 이름 지목은 **거르지 않음**(`find_obj`에 없다). id 지목은 거름(관찰자 `PDINVI` 보유와 무관) |
 | 사망(`hpcur <= 0`) | 거름 | 거르지 않음 (제거는 `creatureDeath` 담당) |
 | 플레이어 `PHIDDN` | 거름(관찰자 본인 제외) | **거르지 않음** — `find_crt`에 없다 |
 | 플레이어 `PINVIS` | 거름(`isHiddenFrom`, 관찰자 `PDINVI` 보유 시 표시, #229) | 거름(`isInvisibleTo`, 관찰자 `PDINVI` 보유 시 통과, 서수 슬롯을 쓰지 않음). 본인은 자기 이름·id로 지목된다 |
