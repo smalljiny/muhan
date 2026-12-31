@@ -143,33 +143,33 @@
   열었으면 지도의 내용 위에 겹친다.
   ```
 
-### [ ] Story 4: 게임 중의 거절을 배너에서 빼고 안내로 보인다
+### [x] Story 4: 게임 중의 거절을 배너에서 빼고 안내로 보인다
 - **Type**: tdd
 - **Goal**: 게임 중의 거절은 로그에만 두고, 넓은 화면의 지도와 진입 화면에서는 붉지 않은 안내로 보인다.
 - **Tasks**:
-  - [ ] T4.1 — 코드와 자리로 모양과 `role`을 정하는 순수 함수를 테스트부터 만든다
+  - [x] T4.1 — 코드와 자리로 모양과 `role`을 정하는 순수 함수를 테스트부터 만든다
     - 자리는 진입 전, 로그, 넓은 화면의 지도 셋이다. `rule_rejected`가 로그의 자리면 아무것도 보이지 않는다.
-  - [ ] T4.2 — `SessionErrorBanner`에 안내 모양을 더한다
+  - [x] T4.2 — `SessionErrorBanner`에 안내 모양을 더한다
     - 받은 문구만 쓴다. 글자는 `--color-text-notice`, 아랫선은 `--color-divider`이고 `닫기`가 있다.
     - 진입 전에는 `role="alert"`, 지도 위에서는 `role`이 없다.
-  - [ ] T4.3 — 배너에서 게임 중의 거절을 찾던 App 테스트를 로그에서 찾게 고친다
+  - [x] T4.3 — 배너에서 게임 중의 거절을 찾던 App 테스트를 로그에서 찾게 고친다
     - 로그의 `알림` 줄을 읽는 도우미를 `src/test/`에 하나 둔다.
     - 대상: `App.board`, `castSuggestions`, `chat`, `commandLine`, `commandLog`, `coreVerbs`, `door`, `forge`, `info`, `infoWho`, `mail`, `mailReply`, `map`, `mapPhone`, `mapRegions`, `merchant`, `options`, `say`, `suggestions`, `vote`와 `App.test.tsx`.
     - `App.map`과 `App.mapRegions`에서 지도를 연 채 온 거절은 지도 위의 안내도 본다.
     - `App.merchant`처럼 거절을 일시 오류의 본보기로 쓴 테스트는 `internal`로 바꾼다. 그대로 두면 배너가 없다는 단언이 늘 통과한다.
     - `App.board`와 `App.mail`의 배너가 없다는 단언은 로그에 거절 줄이 없다는 것으로 바꾼다.
     - `App.characterCreate`, `App.characterCreate.keep`, `App.characterSelect`의 거절은 진입 화면이라 `role="alert"`로 남는다.
-  - [ ] T4.4 — 게임 중에 받은 거절이 재연결 때 진입 화면의 배너로 뜨지 않게 한다
+  - [x] T4.4 — 게임 중에 받은 거절이 재연결 때 진입 화면의 배너로 뜨지 않게 한다
     - 게임 중에 `system:hello`를 받아 `phase`가 `negotiating`으로 돌아갈 때, `lastError`가 `rule_rejected`면 함께 지운다. 로그의 줄은 남는다.
     - 다른 코드의 오류와, 진입 화면에서 받은 거절의 수명은 바꾸지 않는다. `wsClient.lastError.test.ts`에 테스트를 먼저 더한다.
-  - [ ] T4.5 — 표시 규칙과 `lastError`의 결과를 보는 `App.rejections.test.tsx`를 쓴다
-  - [ ] T4.6 — `errorOverlay.spec.ts`에 거절의 화면을 더한다
-  - [ ] T4.7 — 실제 서버 e2e가 거절 문구를 로그에서 찾게 고친다
+  - [x] T4.5 — 표시 규칙과 `lastError`의 결과를 보는 `App.rejections.test.tsx`를 쓴다
+  - [x] T4.6 — `errorOverlay.spec.ts`에 거절의 화면을 더한다
+  - [x] T4.7 — 실제 서버 e2e가 거절 문구를 로그에서 찾게 고친다
     - `transport.spec.ts`의 두 단계와 `family.spec.ts`의 마지막 단계다. 단계 이름의 "오류 배너"도 고친다.
-  - [ ] T4.8 — 거절이 배너에 보인다고 적은 코드 주석을 고친다
+  - [x] T4.8 — 거절이 배너에 보인다고 적은 코드 주석을 고친다
     - `App.tsx`, `wsClient.ts`, `errorLifetime.ts`, `composerState.ts`, `InputArea.tsx`, `InventoryPanel.tsx`, `SuggestionBar.tsx`.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/App.rejections.test.tsx src/components/SessionErrorBanner.test.tsx src/transport/wsClient.lastError.test.ts`가 통과하고, 다음을 단언한다
+  - [x] `pnpm --filter client exec vitest run src/App.rejections.test.tsx src/components/SessionErrorBanner.test.tsx src/transport/wsClient.lastError.test.ts`가 통과하고, 다음을 단언한다
     - `entered`와 `resumed`에서 서버의 거절은 `role="alert"`와 `닫기`가 없고, 문구가 로그의 `알림` 줄로 한 번 나온다(G1, 표의 셋째 줄)
     - 넓은 화면에서 지도를 연 채 온 서버의 거절과 로컬 거절은 로그에 남고, 지도 안에 `닫기`가 있고 `role`이 없는 안내로 보인다(G4, 표의 둘째 줄)
     - 진입 화면에서 온 거절은 받은 문구만 보이고 `role="alert"`와 `닫기`를 지닌다(G8, 표의 첫째 줄)
@@ -181,13 +181,14 @@
     - 로그아웃 실패가 뜬 동안 거절이 와도 로그아웃 실패는 남는다. 지도를 연 채면 로그아웃 실패가 위, 거절의 안내가 아래다(§3.1)
     - 게임 중에 거절을 받은 뒤 끊겼다가 다시 이어질 때, `system:hello`부터 `session:resumed`까지 그 거절이 배너로 뜨지 않는다. 같은 때의 다른 일시 오류와 권한 오류는 전과 같다(G1)
     - 전체 화면 지도를 연 동안 온 거절은 지도에 없고, 그사이 방이 바뀌어도 닫으면 로그에 있다(§3.1)
-  - [ ] `pnpm --filter client exec playwright test e2e/errorOverlay.spec.ts`가 통과하고, 다음을 더 단언한다
+  - [x] `pnpm --filter client exec playwright test e2e/errorOverlay.spec.ts`가 통과하고, 다음을 더 단언한다
     - 네 크기에서 거절이 오기 전후로 Story 3의 요소가 같은 자리와 크기에 있다(G7)
     - 지도 위와 진입 화면의 안내는 글자와 아랫선의 계산된 색이 `--color-text-notice`와 `--color-divider`이고, 안에 `--color-danger`를 쓴 글자나 선이 없다(G5)
     - 로그의 `전투`, `대화` 탭에서 올려 읽는 중에 거절이 오면 새 글 버튼이 하나를 센다(G2)
-  - [ ] compose 스택을 띄운 뒤 `pnpm --filter client exec playwright test e2e/transport.spec.ts e2e/family.spec.ts`가 통과한다
-  - [ ] `pnpm --filter client exec playwright test e2e/composeBox.spec.ts e2e/tightScreens.spec.ts e2e/textSize.spec.ts e2e/sessionGate.spec.ts e2e/regionMap.spec.ts e2e/regionMapPhone.spec.ts e2e/leakCheck.spec.ts`가 통과한다
-  - [ ] 공통 검사와 `pnpm build`가 통과한다
+  - [x] compose 스택을 띄운 뒤 `pnpm --filter client exec playwright test e2e/transport.spec.ts e2e/family.spec.ts`가 통과한다
+  - [x] `pnpm --filter client exec playwright test e2e/composeBox.spec.ts e2e/tightScreens.spec.ts e2e/textSize.spec.ts e2e/sessionGate.spec.ts e2e/regionMap.spec.ts e2e/regionMapPhone.spec.ts e2e/leakCheck.spec.ts`가 통과한다
+  - [x] 공통 검사와 `pnpm build`가 통과한다
+- **Done**: b18f91a735a0f0b8bb405ac216e1872c75390d01
 - **Commit**: `feat(client): 게임 중의 거절을 오류가 아니라 로그의 답으로 보인다`
   ```
   평범한 거절에도 붉은 글씨로 "오류가 발생했습니다."가 떠 고장처럼

@@ -210,7 +210,7 @@ SOV — 동사는 마지막 단어다. 로컬 거부는 없고 판정은 모두 
 | `COMPOSER_BRANCHES` | 한 줄씩 받는 갈래 kind → `ComposerBranch`. `forge`·`classChange`·`vote`·`family`이고 초안은 없다 |
 | `ComposerBranch<S>` | `onLine(state, line): ComposerStep`, `prompt(state): string`(입력란 자리표시), `hint(state): string`(상태 힌트) |
 | `ComposerStep` | `{state, effects, consumed}`. `consumed`가 false면 composer가 받지 않았고 상태도 그대로다 |
-| `ComposerEffect` | `{kind:'send', command}`, `{kind:'notice', message}`(배너), `{kind:'log', message}`(로그의 알림 줄). 훅이 차례로 실행한다 |
+| `ComposerEffect` | `{kind:'send', command}`, `{kind:'notice', message}`(거절. 로그의 모든 탭에 `알림` 줄), `{kind:'log', message}`(로그의 `전체` 탭에만 `알림` 줄). 훅이 차례로 실행한다 |
 | `startComposer`·`feedLine`·`composerPrompt`·`composerHint`·`resetComposer` | 순수 함수. 시작 이벤트가 아니면 `startComposer`는 같은 참조를 돌려준다. 초안은 `feedLine`을 받지 않고 자리표시와 힌트가 비어 있다 |
 | `sendDraft`·`cancelDraft`·`isDraftState` | 초안을 보내거나 버리는 순수 함수와 초안인지의 판별. 보낼 수 없는 글, 종류가 다른 글, 열리지 않은 초안은 받지 않는다 |
 
@@ -244,7 +244,7 @@ SOV — 동사는 마지막 단어다. 로컬 거부는 없고 판정은 모두 
 - 인바운드 유량 상한(초당 10, [`ws-rate-limit.md`](ws-rate-limit.md))이 한 보낸이의 반복을 다시 묶는다.
 - **여러 캐릭터**: 보낸이별 상한은 캐릭터 단위다. 한 사람이 캐릭터를 네 개 이상 쓰면 남의 우편함을 채울 수 있다. 한 계정이 캐릭터를 다섯까지 가지므로 계정 하나로도 된다.
 - **지움을 짐작할 수 있다**: 상한까지 보낸 사람은 거부가 풀리는 것으로 받는 사람이 편지를 지웠음을 알 수 있다.
-- **확정 거부 때 초안은 없다**(OQ4). 상한은 시작할 때 미리 알리지만, 쓰는 동안 다른 사람이 우편함을 채우거나 쓰는 사람이 우체국을 벗어나 확정이 거부되면 쓴 글을 버린다. composer는 보내는 것과 동시에 idle이 되고 거부는 오류 배너로만 보인다. 초안 보존은 #62와 함께 정한다. 게시글도 같다.
+- **확정 거부 때 초안은 없다**(OQ4). 상한은 시작할 때 미리 알리지만, 쓰는 동안 다른 사람이 우편함을 채우거나 쓰는 사람이 우체국을 벗어나 확정이 거부되면 쓴 글을 버린다. composer는 보내는 것과 동시에 idle이 되고 거부의 까닭만 로그에 남는다. 초안 보존은 #62와 함께 정한다. 게시글도 같다.
 - **편지에는 그만두는 입력이 없다**(OQ5). 원본 `postedit`는 `.`만 본다(`post.c:91-95`). `!!`는 본문이다. 그만두려면 칸의 `그만두기`를 누른다. `!!`로 그만두는 것은 원본 게시판의 규칙이라 게시글에만 있다.
 - **실시간 알림은 보내지 않는다**(OQ3). 접속 때 알림만 있다.
 - 편지 본문은 로그에 싣지 않는다. 저장소 오류 로그에는 행위자 id와 명령 type만 남는다.
