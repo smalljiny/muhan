@@ -155,6 +155,7 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'item:giveObserved': false,
   'character:stats': false,
   'character:spells': false,
+  'combat:state': false,
   'character:options': false,
   'alias:table': false,
   'character:optionCleared': false,

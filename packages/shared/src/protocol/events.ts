@@ -67,6 +67,7 @@ import * as renameRememberEvents from './renameRememberEvents.js'
 import * as memoEvents from './memoEvents.js'
 import * as statUpgradeEvents from './statUpgradeEvents.js'
 import * as spellListEvents from './spellListEvents.js'
+import { combatStateEventSchema } from './combatStateEvents.js'
 import * as fingerEvents from './fingerEvents.js'
 import * as voteEvents from './voteEvents.js'
 import {
@@ -310,6 +311,8 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   combatUpDmgResultEventSchema,
   combatUpDmgObservedEventSchema,
   combatUpDmgExpiredEventSchema,
+  // 본인의 싸움 상태(combat-state-notice §3.1) — 뜻은 combatStateEvents.ts 머리말.
+  combatStateEventSchema,
   magicCastEventSchema,
   magicReceivedEventSchema,
   magicObservedEventSchema,

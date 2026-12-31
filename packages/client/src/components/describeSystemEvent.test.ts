@@ -127,6 +127,7 @@ describe('describeEvent 전체 표본', () => {
       'character:options',
       'character:spells',
       'character:stats',
+      'combat:state',
       'group:members',
       'inventory:added',
       'inventory:removed',

@@ -324,6 +324,7 @@ export {
 } from './statUpgradeCommands.js'
 export { statUpgradedEventSchema, type StatUpgradedEvent } from './statUpgradeEvents.js'
 export { characterSpellsEventSchema, type CharacterSpellsEvent } from './spellListEvents.js'
+export { combatStateEventSchema, type CombatStateEvent } from './combatStateEvents.js'
 export {
   FINGER_TEXT,
   fingerLookupCommandSchema,
@@ -380,10 +381,7 @@ export {
   type WireBuffNotice,
   type WireDebuffNotice,
 } from './magicEvents.js'
-export {
-  characterSummarySchema,
-  type CharacterSummary,
-} from './session.js'
+export { characterSummarySchema, type CharacterSummary } from './session.js'
 export {
   authSessionResponseSchema,
   createAuthSessionRequestSchema,

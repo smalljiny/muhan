@@ -140,6 +140,7 @@ export const LOG_GROUP: Readonly<Record<ServerEvent['type'], LogGroup>> = {
   'character:title': 'notice',
   'chat:ignoreChanged': 'notice',
   'chat:ignoreList': 'notice',
+  'combat:state': 'notice',
   'debug:echo:result': 'notice',
   error: 'notice',
   'family:composing': 'notice',
