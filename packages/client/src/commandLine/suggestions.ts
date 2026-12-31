@@ -1,6 +1,7 @@
 // 입력줄의 글에 이어서 칠 말을 정한다(web-client-suggestions 스펙 §3.1). 표의 줄을 위에서부터 보아 처음 맞는 것을
 // 쓴다. 배운 주문의 줄은 web-client-spell-drawer 스펙 §3.2의 표다.
 // 모르는 명령을 보낸 뒤에는 표 대신 고쳐 쓴 글과 `도움말`을 보인다(web-client-unknown-command 스펙 §3.3).
+// 이름 버튼은 상한까지만 둔다. 잘린 이름이 있는지는 추천과 함께 정해 moreFor로 알린다(suggestion-button-cues 스펙 §3.2).
 
 import type { InventoryState } from '../transport/inventoryState.js'
 import type { KnownSpells } from '../transport/knownSpellsState.js'
@@ -60,6 +61,16 @@ export interface Suggestions {
   readonly hint: string | null
 }
 
+/** 잘린 이름이 있는 곳. `room`은 빈 입력줄에서 방의 대상이, `names`는 이름을 치는 중에 맞는 이름이 더 있다. */
+type MoreNames = 'room' | 'names'
+
+/** 추천과, 거기서 잘린 이름이 있는지. 둘이 어긋나지 않게 한 갈래에서 함께 정한다. */
+interface Decision {
+  readonly suggestions: Suggestions
+  /** 잘린 이름이 없으면 null이다. */
+  readonly more: MoreNames | null
+}
+
 const BLANK_NAME_LIMIT = 3
 const MATCHED_NAME_LIMIT = 5
 const TELL_HINT = '할 말을 이어 쓰면 이야기로 보냅니다'
@@ -78,28 +89,35 @@ const HELP = run('도움말', '도움말')
 
 type Pickable = SuggestionTarget | SpellTarget
 
-/** 이름 버튼. 이름과 부름말이 모두 같은 것은 하나로 센다. */
-function nameButtons(targets: readonly Pickable[], limit: number): readonly Suggestion[] {
-  return targets
-    .filter(
-      ({ label, callWord }, index) =>
-        targets.findIndex((other) => other.label === label && other.callWord === callWord) ===
-        index,
-    )
-    .slice(0, limit)
-    .map(({ label, callWord }) => ({ kind: 'fill', label, text: `${callWord} ` }))
+interface NameButtons {
+  readonly buttons: readonly Suggestion[]
+  /** 상한을 넘어 잘린 버튼이 있는지. */
+  readonly cut: boolean
 }
 
-function forBlank(targets: readonly SuggestionTarget[]): Suggestions {
-  const inRoom = targets.filter(({ kind }) => kind !== 'carried' && kind !== 'wimpy')
+/** 이름 버튼. 이름과 부름말이 모두 같은 것은 하나로 센다. */
+function nameButtons(targets: readonly Pickable[], limit: number): NameButtons {
+  const distinct = targets.filter(
+    ({ label, callWord }, index) =>
+      targets.findIndex((other) => other.label === label && other.callWord === callWord) === index,
+  )
   return {
-    items: [
-      run('봐', '봐'),
-      run('소지품', '소지품'),
-      HELP,
-      ...nameButtons(inRoom, BLANK_NAME_LIMIT),
-    ],
-    hint: null,
+    buttons: distinct
+      .slice(0, limit)
+      .map(({ label, callWord }) => ({ kind: 'fill', label, text: `${callWord} ` })),
+    cut: distinct.length > limit,
+  }
+}
+
+function forBlank(targets: readonly SuggestionTarget[]): Decision {
+  const inRoom = targets.filter(({ kind }) => kind !== 'carried' && kind !== 'wimpy')
+  const { buttons, cut } = nameButtons(inRoom, BLANK_NAME_LIMIT)
+  return {
+    suggestions: {
+      items: [run('봐', '봐'), run('소지품', '소지품'), HELP, ...buttons],
+      hint: null,
+    },
+    more: cut ? 'room' : null,
   }
 }
 
@@ -237,13 +255,14 @@ function forNames(
   targets: readonly Pickable[],
   exits: readonly string[],
   text: string,
-): Suggestions | null {
+): Decision | null {
   const go = callableExitText(exits, exits.indexOf(text))
   const matched = targets.filter(({ label }) => label.startsWith(text))
   if (go === null && matched.length === 0) return null
+  const { buttons, cut } = nameButtons(matched, MATCHED_NAME_LIMIT)
   return {
-    items: [...(go === null ? [] : [run('가', go)]), ...nameButtons(matched, MATCHED_NAME_LIMIT)],
-    hint: null,
+    suggestions: { items: [...(go === null ? [] : [run('가', go)]), ...buttons], hint: null },
+    more: cut ? 'names' : null,
   }
 }
 
@@ -261,20 +280,34 @@ export function unknownCommandSuggestions(line: string): Suggestions {
   }
 }
 
-export function suggestionsFor({ text, ...sources }: SuggestionInput): Suggestions {
+/** 이름이 잘리지 않는 추천. */
+function whole(suggestions: Suggestions): Decision {
+  return { suggestions, more: null }
+}
+
+function decide({ text, ...sources }: SuggestionInput): Decision {
   const typed = text.trim()
-  if (typed.startsWith('!')) return NOTHING
+  if (typed.startsWith('!')) return whole(NOTHING)
   const others = suggestionTargets(sources)
   if (typed === '') return forBlank(others)
   const targets = [...others, ...spellTargets(sources)]
   const picked = pickTargets(targets, typed)
-  if (picked !== null) return forPicked(picked, typed) ?? forSpeech(typed)
+  if (picked !== null) return whole(forPicked(picked, typed) ?? forSpeech(typed))
   const names = forNames(targets, visibleRoom(sources.room)?.exits ?? [], typed)
   if (names !== null) return names
   // 한 단어의 동사는 그대로 보내면 되는 명령이다. 여러 단어면 동사로 끝나는 문장일 수 있다.
   const isCommand =
     typed === MAP_COMMAND_TEXT || ORACLE_VERB_TABLE.some(({ verb }) => verb === typed)
-  return isCommand ? NOTHING : forSpeech(typed)
+  return whole(isCommand ? NOTHING : forSpeech(typed))
+}
+
+export function suggestionsFor(input: SuggestionInput): Suggestions {
+  return decide(input).suggestions
+}
+
+/** 같은 입력의 추천에서 상한에 잘린 이름이 있는지. 없으면 null이다. */
+export function moreFor(input: SuggestionInput): MoreNames | null {
+  return decide(input).more
 }
 
 /** 추천에 있는 이야기. 하나를 넘지 않고, 없으면 null이다. */

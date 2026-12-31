@@ -1,5 +1,6 @@
 // 추천한 글의 왕복 property(web-client-suggestions 스펙 §3.5). `run`의 글은 늘 명령으로 풀리고, 고른 대상의 동작은
 // 서버의 이름 찾기(matchTarget)로 그 대상을 찾는다. 생성한 말은 짧아 본문과 대상 이름의 상한을 넘지 않는다.
+// 이름이 더 있다는 판정(moreFor)이 보이는 이름 버튼과 맞는지도 본다(suggestion-button-cues 스펙 §3.2).
 import fc from 'fast-check'
 import { matchTarget } from 'shared'
 import { describe, expect, it } from 'vitest'
@@ -10,7 +11,7 @@ import { makeCreatures, makeEmptyRoom } from '../test/roomFixtures.testutil.js'
 import { callableTargetText, numbered, type TargetVerb } from './commandText.js'
 import { interpretCommandLine } from './interpretCommandLine.js'
 import { ORACLE_VERB_TABLE } from './oracleVerbTable.js'
-import { suggestionsFor, type SuggestionInput } from './suggestions.js'
+import { moreFor, suggestionsFor, type SuggestionInput } from './suggestions.js'
 import { suggestionTargets, type SuggestionTargetKind } from './suggestionTargets.js'
 
 const SELF = 'c0'
@@ -65,13 +66,16 @@ interface World {
   readonly exits: readonly string[]
 }
 
-const world: fc.Arbitrary<World> = fc.record({
-  creatures: fc.array(fc.record({ name, unkillable: fc.boolean() }), { maxLength: 4 }),
-  people: fc.uniqueArray(name, { maxLength: 4 }),
-  carried: names,
-  items: names,
-  exits: names,
-})
+/** 출구 말고는 모든 이름을 nameOf에서 뽑는다. */
+const worldOf = (nameOf: fc.Arbitrary<string>): fc.Arbitrary<World> =>
+  fc.record({
+    creatures: fc.array(fc.record({ name: nameOf, unkillable: fc.boolean() }), { maxLength: 4 }),
+    people: fc.uniqueArray(nameOf, { maxLength: 4 }),
+    carried: fc.array(nameOf, { maxLength: 4 }),
+    items: fc.array(nameOf, { maxLength: 4 }),
+    exits: names,
+  })
+const world = worldOf(name)
 
 function sourcesOf({ creatures, people, carried, items, exits }: World) {
   return {
@@ -101,6 +105,12 @@ const typed = world.chain((it) => {
   )
   return fc.tuple(fc.constant(it), text)
 })
+
+/** 모든 이름이 `작`으로 시작하고 `작`인 이름은 없다. 맞는 이름이 상한보다 많은 글이 자주 나온다. */
+const crowdedName = fc
+  .string({ unit: fc.constantFrom('작', '은', '동'), minLength: 1, maxLength: 3 })
+  .map((tail) => `작${tail}`)
+const crowded = fc.tuple(worldOf(crowdedName), fc.constantFrom('', '작'))
 
 const VERBS_OF = {
   creature: ['공격', '봐'],
@@ -254,6 +264,24 @@ describe('suggestionsFor properties', () => {
         }
       }),
       { numRuns: 2000, seed },
+    )
+    expectAllSeen(seen, seed)
+  })
+
+  it('이름이 더 있다고 하면 이름 버튼이 상한만큼 차 있고 안내가 없다', () => {
+    const seed = resolveSeed()
+    const seen = { room: 0, names: 0, none: 0 }
+    fc.assert(
+      fc.property(fc.oneof(typed, crowded), ([it, text]) => {
+        const input = { text, ...sourcesOf(it) }
+        const more = moreFor(input)
+        seen[more ?? 'none']++
+        if (more === null) return
+        const { items, hint } = suggestionsFor(input)
+        expect(items.filter(({ kind }) => kind === 'fill')).toHaveLength(more === 'room' ? 3 : 5)
+        expect(hint).toBeNull()
+      }),
+      { numRuns: 3000, seed },
     )
     expectAllSeen(seen, seed)
   })

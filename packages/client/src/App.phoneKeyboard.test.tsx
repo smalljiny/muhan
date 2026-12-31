@@ -215,7 +215,7 @@ describe('App 터치 화면의 고른 말', () => {
     (_name, pick, word, actions) => {
       const { frames } = renderRoom(spellsEvent(HEAL), SHOP, OPTIONS)
       pickMenu('주문')
-      const blank = ['도망', '봐', '소지품', '도움말', '들쥐', '타이', '단검', '숨어']
+      const blank = ['도망', '봐', '소지품', '도움말', '들쥐›', '타이›', '단검›', '숨어']
       expect(suggestionLabels()).toEqual(blank)
 
       pick()

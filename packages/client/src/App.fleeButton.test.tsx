@@ -65,7 +65,7 @@ describe('App 터치 화면에서 싸우지 않을 때의 도망', () => {
     tap('보내기')
     tap('닫기')
     const labels = suggestionLabels()
-    expect(labels.slice(0, 3)).toEqual(['도망', ATTACK, '도움말'])
+    expect(labels.slice(0, 3)).toEqual(['도망', `${ATTACK}›`, '도움말'])
 
     tap('도망')
 

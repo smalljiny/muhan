@@ -1,7 +1,9 @@
 // 좁은 화면에서 아래에서 여는 세 패널(나, 방, 설정)의 열림과, 닫을 때 돌아갈 초점을 맡는다. 한 번에 하나만 연다.
 // 글쓰기 칸이 열려 있으면(blocked) 패널을 모두 막고, 좁은 화면에서는 닫아 둔다.
 // 화면 전체를 덮는 것(covered)이 열려 있으면 패널을 모두 막지만, 연 패널은 그대로 둔다.
-// 셋 모두 `메뉴`에서 열므로 닫으면 초점은 `메뉴`로 간다.
+// 셋 모두 `메뉴`에서 열므로 닫으면 초점은 `메뉴`로 간다. 방 패널을 추천 줄의 `더 보기`로 열어도 같다.
+// 여는 길은 둘이다. `메뉴`로 연 패널(open)은 바로 눌린다. `더 보기`로 연 방 패널(openRoomAt)은 누른 버튼의 자리를
+// 덮으므로, 이어 두드린 손가락이 안의 버튼에 떨어지지 않게 RAPID_PRESS_MS 동안 막는다. 막은 누름부터 다시 잰다.
 import {
   useCallback,
   useLayoutEffect,
@@ -12,6 +14,7 @@ import {
 } from 'react'
 
 import { focusContainer, isWindowBlur } from './useFocusKeeper'
+import { useTapGuard } from './useTapGuard'
 
 export type PanelId = 'self' | 'room' | 'settings'
 
@@ -31,6 +34,8 @@ export interface PanelSheet {
   /** 누르거나 초점이 갈 수 없는지. */
   readonly inert: boolean
   readonly onClose: () => void
+  /** 이때(이벤트의 timeStamp) 누른 것을 버려야 하는지. 버리면 그 누름부터 다시 잰다. */
+  readonly blocksPress: (at: number) => boolean
 }
 
 interface PanelSheetOptions {
@@ -43,6 +48,7 @@ interface PanelSheetOptions {
 export function usePanelSheet({ narrow, blocked, covered, menuRef }: PanelSheetOptions) {
   const [openPanel, setOpenPanel] = useState<PanelId | null>(null)
   const returnsFocus = useRef(false)
+  const { note, reset, blocks } = useTapGuard()
   // 좁은 화면에만 있는 출구 줄(`메뉴` 포함)에 초점이 있는지. 넓은 화면에서는 방 패널이 그 일을 맡는다.
   const focusedInExitRow = useRef(false)
 
@@ -74,6 +80,19 @@ export function usePanelSheet({ narrow, blocked, covered, menuRef }: PanelSheetO
     if (wasInExitRow && lost && roomPanel !== null) focusContainer(roomPanel)
   }, [narrow, menuRef])
 
+  /** 바로 눌리는 패널을 연다. 앞서 눌러 연 방 패널의 남은 시각은 버린다. */
+  const open = (panel: PanelId) => {
+    reset()
+    setOpenPanel(panel)
+  }
+
+  /** at(click의 timeStamp)에 누른 버튼으로 방 패널을 연다. 이때부터 안의 누름을 막는다. */
+  const openRoomAt = (at: number) => {
+    reset()
+    note(at)
+    setOpenPanel('room')
+  }
+
   /** 초점을 옮기지 않고 닫는다. */
   const dismiss = useCallback(() => setOpenPanel(null), [])
 
@@ -89,6 +108,8 @@ export function usePanelSheet({ narrow, blocked, covered, menuRef }: PanelSheetO
     open: openPanel === panel,
     inert: blocked || covered,
     onClose: close,
+    // 닫거나 넓어지면 연 패널이 없어, 남은 시각이 늘 보이는 방 패널을 막지 않는다.
+    blocksPress: (at) => openPanel === panel && blocks(at),
   })
 
   /** 출구 줄에 건다. 넓어져 줄이 사라지면 초점을 방 패널로 옮긴다. */
@@ -101,5 +122,5 @@ export function usePanelSheet({ narrow, blocked, covered, menuRef }: PanelSheetO
     },
   }
 
-  return { openPanel, open: setOpenPanel, dismiss, sheet, exitRowFocus }
+  return { openPanel, open, openRoomAt, dismiss, sheet, exitRowFocus }
 }
