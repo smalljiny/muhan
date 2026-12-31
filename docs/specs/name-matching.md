@@ -44,13 +44,13 @@ matchTarget(candidates, query, ordinal = 1) → T | undefined
 
 // 방 스코프 리졸버
 resolveRoomCreature(room, query, observerFlags, ordinal = 1) → CreatureInstance | undefined
-createRoomPlayerResolver(resolveCharacterName)(room, query, ordinal = 1) → characterId | undefined
+createRoomPlayerResolver(resolveCharacterName, resolveActorFlags)(room, query, observer, ordinal = 1) → characterId | undefined
 resolveRoomItem(room, query, observerFlags, ordinal = 1) → ItemInstance | undefined
 
 // 방 스코프 id 리졸버 — instanceId·characterId 완전 일치(접두·서수 없음)
 resolveRoomCreatureById(room, instanceId, observerFlags) → CreatureInstance | undefined
 resolveRoomItemById(room, instanceId, observerFlags) → ItemInstance | undefined
-createRoomPlayerByIdResolver(resolveCharacterName)(room, characterId) → characterId | undefined
+createRoomPlayerByIdResolver(resolveCharacterName, resolveActorFlags)(room, characterId, observer) → characterId | undefined
 
 // 지목 selector — 호출부가 kind로 이름 리졸버와 id 리졸버 중 하나를 고른다
 type RoomTargetSelector =
@@ -113,7 +113,11 @@ else if(!strncmp(str, spllist[c].splstr, strlen(str))) { match++; splno = c; }
 
 ### id 지목
 
-id 지목은 대상 해석 단계만 이름 지목과 갈린다. `resolveRoomCreatureById`·`resolveRoomItemById`·`createRoomPlayerByIdResolver`는 이름·서수 매칭 대신 id **완전 일치**로 찾고, 후보 자격은 이름 리졸버와 같은 함수(`isCreatureTargetable`·`isItemTargetable`·`resolveOccupantName`)로 거른다. 그래서 DM 투명·`MINVIS`·`OINVIS`에 걸린 개체는 id를 알아도 찾히지 않고, 이름이 해석되지 않는 점유자는 id로도 지목되지 않는다. 사람 id 리졸버는 `room.occupants`에 있는 characterId만 돌려준다. 명령의 앞 게이트와 뒤 판정은 호출부가 이름 경로와 같은 코드·같은 순서로 태운다. 몬스터를 id로 지목하는 명령은 공격(`combat:attack`), 주문(`progress:cast`), 대화(`talk:ask`)다.
+id 지목은 대상 해석 단계만 이름 지목과 갈린다. `resolveRoomCreatureById`·`resolveRoomItemById`·`createRoomPlayerByIdResolver`는 이름·서수 매칭 대신 id **완전 일치**로 찾고, 후보 자격은 이름 리졸버가 쓰는 함수(`isCreatureTargetable`·`isItemTargetable`·`resolveTargetableOccupantName`)로 거른다. 그래서 DM 투명·`MINVIS`·`OINVIS`에 걸린 개체는 id를 알아도 찾히지 않고, 이름이 해석되지 않거나 관찰자에게 투명한 점유자는 id로도 지목되지 않는다. 사람 id 리졸버는 `room.occupants`에 있는 characterId만 돌려준다. 명령의 앞 게이트와 뒤 판정은 호출부가 이름 경로와 같은 코드·같은 순서로 태운다. 몬스터를 id로 지목하는 명령은 공격(`combat:attack`), 주문(`progress:cast`), 대화(`talk:ask`)와 주문이 든 물건의 사용(`item:read`·`item:zap`·`item:use`)이다.
+
+몬스터의 id 지목에는 이름 지목에 없는 게이트가 하나 더 있다. `resolveRoomCreatureById`는 숨은 몬스터(`MHIDDN`)를 거르며, 관찰자가 투명체를 감지해도(`PDINVI`) 같다. 몬스터의 id는 `<방 번호>:c<순번>` 형식이라 조작한 클라이언트가 추측할 수 있기 때문이다. 위 명령은 모두 이 리졸버를 쓰므로, 숨은 몬스터의 id를 보내면 거부 문구와 은신 해제, 대기 시간 소모, 관찰자 통지가 모두 없는 id를 보냈을 때와 같다. 은신한 사람(`PHIDDN`)과 숨은 물건(`OHIDDN`)은 id 지목에서도 거르지 않는다.
+
+남는 한계가 있다. 어두운 방이나 실명으로 방 내용이 가려져도 id 지목은 막지 않으므로, 추측한 id로 숨지 않은 보통 몬스터를 지목하면 응답에서 그 이름을 알 수 있다.
 
 ### 연결 (1회 생성 공유)
 
@@ -162,7 +166,7 @@ id 지목은 대상 해석 단계만 이름 지목과 갈린다. `resolveRoomCre
 
   자기 지목은 공격 주문·몬스터 먼저 디버프에서 없음이고, 사람 먼저 디버프에서는 "아직 쓸 수 없는 주문입니다."(미연결)다.
 - **질의 전처리** — `command5.c:76`의 첫 바이트 대문자화는 영문 플레이어명 관례이며 한글에 무효라 이식하지 않는다. 서수 토큰 분해·SOV 어순 처리도 입력 계층 담당이다.
-- **생존·은신 게이트** — `hpcur > 0`과 `MHIDDN`은 `find_crt`에 없어 두지 않는다. 결과적으로 **숨은 몬스터는 방 목록에 안 보여도 이름으로는 지목된다** — 표시 경로(`roomView.isCreatureHidden`)와 의도된 비대칭이다. id 경로(`resolveRoomCreatureById`)도 `MHIDDN`을 거르지 않아 숨은 몬스터가 `instanceId`로 찾힌다. 방 목록(`roomView`)은 숨은 몬스터의 id를 싣지 않지만, id가 `<방 번호>:c<순번>` 형식이라 조작한 클라이언트는 추측할 수 있다. 공격·몬스터 대상 주문·대화가 모두 이 리졸버를 쓰므로, 추측한 id로 숨은 몬스터를 지목하면 응답에서 그 이름을 알 수 있다. 리졸버는 이를 막지 않는다.
+- **생존·은신 게이트** — `hpcur > 0`과 `MHIDDN`은 `find_crt`에 없어 두지 않는다. 결과적으로 **숨은 몬스터는 방 목록에 안 보여도 이름으로는 지목된다** — 표시 경로(`roomView.isCreatureHidden`)와 의도된 비대칭이다. id 지목(`resolveRoomCreatureById`)은 `MHIDDN`을 거른다(§id 지목). 생존 게이트는 id 지목에도 없다.
 
 ### 미연결 소비자
 
@@ -189,3 +193,8 @@ id 지목은 대상 해석 단계만 이름 지목과 갈린다. `resolveRoomCre
 | 클라이언트 점유자 삽입: 공용 `compareEucKr`(`shared/naming`)로 제자리 삽입하고 와이어에 위치를 싣지 않는다 | 위치 필드를 더하면 스키마 변경·버전 상향이 필요하다. 표 데이터가 클라이언트 번들에 들어가지만(gzip 약 22KB) 비교 결과가 서버와 같다는 보장이 더 중요하다 |
 | 범위: 방 바닥·컨테이너 내용물도 같은 규칙으로 고친다 | 같은 오라클 삽입 코드와 같은 비교 함수라 함께 고쳐야 기준 문서의 순서 기록이 한 규칙으로 정리된다 |
 | unsigned char: `strcmp`를 unsigned char 비교로 본다 | C89 7.11.4.2가 차이의 부호를 unsigned char 값으로 정한다. 키 바이트를 `Uint8Array`로 비교하는 것이 이와 같다 |
+| 숨은 몬스터의 id 지목: 리졸버가 `MHIDDN`을 거른다 | 한 함수가 몬스터를 id로 지목하는 모든 경로를 함께 막는다. id를 추측할 수 없는 값으로 바꾸면 id 형식에 기대는 소지품 id(`<instanceId>:i<n>`)와 금화 id까지 고쳐야 하고, 정상 버튼이 얻는 것은 같다 |
+| 숨은 몬스터의 이름 지목: 거르지 않는다 | 원본 `find_crt`에 은신 검사가 없다(`creature.c:29-60`) |
+| 투명체 감지: `PDINVI`여도 숨은 몬스터는 id로 찾지 못한다 | 방 목록이 `PDINVI` 관찰자에게도 숨은 몬스터를 보내지 않는다(`room.c:672-673`). id 지목은 목록에 보인 것을 고르는 수단이다 |
+| 어두운 방과 실명: id 지목을 더 막지 않는다 | 방이 가려지기 전에 받은 id로 싸움을 잇는 것은 정상 사용이다. 원본도 어둠과 실명에서 이름 지목을 막지 않는다 |
+| 숨은 몬스터의 거부 문구: 각 명령의 없음 문구를 그대로 쓴다 | 다른 문구를 주면 그 id에 숨은 몬스터가 있다는 것이 드러난다 |
