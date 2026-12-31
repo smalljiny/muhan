@@ -1,8 +1,9 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test'
 import type { ServerEvent } from 'shared/protocol'
 
+import { RAPID_PRESS_MS } from '../src/components/pressOnce'
 import type { TextSize } from '../src/components/textSizeStorage'
-import { makeRoom, roomEvent } from '../src/test/roomFixtures.testutil'
+import { makeCreatures, makeRoom, roomEvent } from '../src/test/roomFixtures.testutil'
 import { makeStats, statsEvent } from '../src/test/statsFixtures.testutil'
 import { brokenText } from './brokenText'
 import { serveGame } from './fakeGameServer'
@@ -65,11 +66,16 @@ async function expectTouchable(target: Locator): Promise<void> {
  * 같은 자리를 두 번 이어 누른다. Chromium은 이어 두드린 탭의 detail을 늘려 버튼이 가리지만, 휴대폰은 탭마다 1일 수 있어
  * 그 자리에 온 것에 detail이 1인 click을 직접 보낸다.
  */
-async function pressTwice(page: Page, target: Locator): Promise<void> {
-  const spot = await centerOf(target)
+async function pressTwice(page: Page, spot: Readonly<{ x: number; y: number }>): Promise<void> {
   for (let press = 0; press < 2; press += 1) {
     await page.evaluate(({ x, y }) => {
-      const click = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })
+      const click = new MouseEvent('click', {
+        bubbles: true,
+        cancelable: true,
+        detail: 1,
+        clientX: x,
+        clientY: y,
+      })
       document.elementFromPoint(x, y)?.dispatchEvent(click)
     }, spot)
   }
@@ -166,19 +172,130 @@ for (const viewport of [
     const before = frames.length
 
     // 둘째 탭은 같은 자리에 온 반대쪽 버튼에 떨어져 제자리로 돌아온다.
-    await pressTwice(page, close)
+    await pressTwice(page, await centerOf(close))
     await expect(input).toBeFocused()
     await close.click()
-    await pressTwice(page, open)
+    await pressTwice(page, await centerOf(open))
     await expect(open).toBeFocused()
     expect(frames).toHaveLength(before)
 
     await open.click()
-    await pressTwice(page, buttonOf(page, `${NAME}에게 이야기`))
+    await pressTwice(page, await centerOf(buttonOf(page, `${NAME}에게 이야기`)))
     await expect(input).toHaveValue('')
     await expect
       .poll(() => frames.slice(before))
       .toEqual([{ type: 'chat:tell', target: NAME, text: '안녕.' }])
+  })
+}
+
+/** 바뀐 버튼을 읽고 누르는 만큼 쉰다. 바로 두드리면 연타로 본다. */
+const pause = (page: Page) => page.waitForTimeout(RAPID_PRESS_MS + 100)
+
+test('키보드를 열지 않고 이동하고, 골라서 공격하고, 줍고, 도망친다', async ({ page }) => {
+  const { frames } = await enter(page, { width: 390, height: 664 })
+  const before = frames.length
+  const steps = [
+    [['동'], { type: 'world:move', direction: '동' }],
+    [['들쥐', '공격'], { type: 'combat:attack', target: '들쥐' }],
+    [['단검', '주워'], { type: 'item:get', target: '단검' }],
+    [['도망'], { type: 'combat:flee' }],
+  ] as const
+
+  for (const [index, [names, frame]] of steps.entries()) {
+    for (const name of names) {
+      await pause(page)
+      await buttonOf(page, name).tap()
+      await expect(commandInput(page)).toHaveCount(0)
+      // 이름을 누른 동안에만 고른 말이 있다.
+      const picked = buttonOf(page, `${names[0]} 지우기`)
+      await expect(picked).toHaveCount(name === names.at(-1) ? 0 : 1)
+    }
+    await expect.poll(() => frames.slice(before + index)).toEqual([frame])
+  }
+})
+
+test('긴 고른 말은 10em에서 줄이고 지우는 표시를 남긴다', async ({ page }) => {
+  await enter(page, { width: 390, height: 664 })
+  await buttonOf(page, '입력').tap()
+  const long = `${NAME} 오늘 저녁에 광장에서 만나 함께 사냥을 가자`
+  await commandInput(page).fill(long)
+  await pause(page)
+  await buttonOf(page, '닫기').tap()
+
+  const picked = buttonOf(page, `${long} 지우기`)
+  await expectTouchable(picked)
+  const { x, width } = await rectOf(picked)
+  const em = await picked.evaluate((it) => parseFloat(getComputedStyle(it).fontSize))
+  expect(width).toBeCloseTo(10 * em, 0)
+  const mark = await rectOf(picked.getByText('✕', { exact: true }))
+  expect(mark.x + mark.width).toBeLessThanOrEqual(x + width)
+  expect(await brokenText(page.locator('body'))).toEqual([])
+})
+
+for (const viewport of [
+  { width: 390, height: 664 },
+  { width: 320, height: 568 },
+  { width: 844, height: 390 },
+]) {
+  test(`${viewport.width}×${viewport.height}: 고른 말을 두 번 두드려도 그 자리에 온 버튼이 명령을 보내지 않는다`, async ({
+    page,
+  }) => {
+    const { frames } = await enter(page, viewport)
+    const before = frames.length
+    await buttonOf(page, '들쥐').tap()
+    const picked = buttonOf(page, '들쥐 지우기')
+    const [bar, word] = [
+      await rectOf(page.getByRole('group', { name: '이어 쓸 말' })),
+      await rectOf(picked),
+    ]
+    // 320px에서는 고른 말이 줄 끝에 걸쳐 앞쪽만 보인다.
+    const right = Math.min(word.x + word.width, bar.x + bar.width)
+    const spot = { x: (word.x + right) / 2, y: word.y + word.height / 2 }
+
+    await pressTwice(page, spot)
+    await expect(picked).toHaveCount(0)
+    expect(frames).toHaveLength(before)
+
+    // 둘째 누름이 빗나간 것이 아니라 막힌 것임을, 쉬었다가 같은 자리를 눌러 확인한다.
+    await pause(page)
+    await page.touchscreen.tap(spot.x, spot.y)
+    await expect.poll(() => frames.slice(before)).toHaveLength(1)
+  })
+}
+
+for (const viewport of [
+  { width: 390, height: 664 },
+  { width: 844, height: 390 },
+]) {
+  test(`${viewport.width}×${viewport.height}: 긴 이름을 두 번 두드려도 그 자리에 온 공격이 나가지 않는다`, async ({
+    page,
+  }) => {
+    const { frames, send } = await enter(page, viewport)
+    const before = frames.length
+    const guard = '무림맹문지기대장'
+    send(roomEvent(makeRoom({ creatures: makeCreatures([guard]) })))
+    const name = await rectOf(buttonOf(page, guard))
+    await buttonOf(page, guard).tap()
+    const attack = await rectOf(buttonOf(page, '공격'))
+    await pause(page)
+    await buttonOf(page, `${guard} 지우기`).tap()
+    await pause(page)
+
+    // 이름의 자리 가운데 `공격`이 오는 곳을 두드린다.
+    const left = Math.max(name.x, attack.x)
+    const right = Math.min(name.x + name.width, attack.x + attack.width)
+    expect(right).toBeGreaterThan(left)
+    const spot = { x: (left + right) / 2, y: name.y + name.height / 2 }
+    await pressTwice(page, spot)
+    await expect(buttonOf(page, `${guard} 지우기`)).toHaveCount(1)
+    expect(frames).toHaveLength(before)
+
+    // 쉬었다가 누르면 나간다.
+    await pause(page)
+    await page.touchscreen.tap(spot.x, spot.y)
+    await expect
+      .poll(() => frames.slice(before))
+      .toEqual([{ type: 'combat:attack', target: guard }])
   })
 }
 

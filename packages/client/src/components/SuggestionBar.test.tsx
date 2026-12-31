@@ -18,6 +18,13 @@ const castAt = (name: string, instanceId: string): Suggestion => ({
   target: { kind: 'creature', instanceId },
 })
 
+const makeToggle = (patch: Partial<SpellToggle> = {}): SpellToggle => ({
+  open: false,
+  disabled: false,
+  onPress: vi.fn(),
+  ...patch,
+})
+
 const suggestions = (...items: readonly Suggestion[]): Suggestions => ({ items, hint: null })
 
 function makeProps(overrides: Partial<SuggestionBarProps> = {}): SuggestionBarProps {
@@ -132,6 +139,37 @@ describe('SuggestionBar의 순서', () => {
     expect(labels()).toEqual(['도망', '봐', '봐', '타이', '타이 왕'])
     expect(errors).not.toHaveBeenCalled()
     errors.mockRestore()
+  })
+})
+
+describe('SuggestionBar의 고른 말', () => {
+  const picked = (text = '해적') => ({ text, onClear: vi.fn() })
+
+  it('도망 바로 뒤에 있고, 이름은 고른 말을 지운다고 알린다', () => {
+    renderBar({ idle: false, picked: picked(), spellToggle: makeToggle() })
+
+    expect(labels()).toEqual(['도망', '해적✕', '주문', '봐', '소지품', '늙은 해적'])
+    expect(bar().children[1]).toBe(button('해적 지우기'))
+  })
+
+  it('미연결이어도 누르면 지우고, 이어 누른 click으로는 지우지 않는다', () => {
+    const word = picked()
+    renderBar({ idle: false, picked: word, disabled: true })
+
+    fireEvent.click(button('해적 지우기'), { detail: 2 })
+    expect(word.onClear).not.toHaveBeenCalled()
+
+    fireEvent.click(button('해적 지우기'), { detail: 1 })
+    expect(word.onClear).toHaveBeenCalledTimes(1)
+  })
+
+  it('나타나면 밀어 둔 줄이 처음으로 돌아가 보인다', () => {
+    const { update } = renderBar({ idle: false })
+    fireEvent.scroll(bar(), { target: { scrollLeft: 120 } })
+
+    update({ picked: picked() })
+
+    expect(bar().scrollLeft).toBe(0)
   })
 })
 
@@ -545,13 +583,6 @@ describe('SuggestionBar의 연타 중에 바뀐 대상', () => {
 })
 
 describe('SuggestionBar의 서랍을 여닫는 버튼', () => {
-  const makeToggle = (patch: Partial<SpellToggle> = {}): SpellToggle => ({
-    open: false,
-    disabled: false,
-    onPress: vi.fn(),
-    ...patch,
-  })
-
   it('도망 바로 뒤에 있고, 여닫음을 알린다', () => {
     const { update } = renderBar({ spellToggle: makeToggle() })
     expect(labels().slice(0, 3)).toEqual(['도망', '주문', '봐'])

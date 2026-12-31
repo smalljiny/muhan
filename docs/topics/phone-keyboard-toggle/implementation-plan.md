@@ -171,42 +171,43 @@ e2e는 가짜 서버를 쓰는 스펙만 로컬에서 돌린다. `layout.spec.ts
 - **Done**: 6564461ae6f6d5e43b1bd9add5eb2d9bdaed6e94
 - **Commit**: `feat(client): 화면 키보드가 열리면 게임 화면을 보이는 높이에 맞춘다`
 
-### [ ] Story 2: 입력줄 여닫기
+### [x] Story 2: 입력줄 여닫기
 - **Type**: tdd
 - **Goal**: 터치 배치에서 입력줄이 평소에 없고, `입력`으로 열고 `닫기`나 빈 줄의 Esc로 닫는다.
 - **Tasks**:
-  - [ ] T2.1 — 가짜 화면 도구가 pointer: coarse를 다루게 확장
+  - [x] T2.1 — 가짜 화면 도구가 pointer: coarse를 다루게 확장
     - `src/test/viewport.testutil.ts`: `stubViewport(width, { coarse = false } = {})`와 `setCoarse(coarse)`. 질의를 ` and `로 나눠 `(max-width: Npx)`와 `(pointer: coarse)`를 알고, 그 밖은 지금처럼 던진다
     - 지금 호출은 고치지 않는다. 모두 터치가 아닌 화면으로 남는다
-  - [ ] T2.2 — 터치 배치 훅을 만들고 GameScreen과 InputArea로 넘기기
+  - [x] T2.2 — 터치 배치 훅을 만들고 GameScreen과 InputArea로 넘기기
     - `useNarrowViewport.ts`: 질의마다 구독과 값을 만드는 내부 함수로 나누고 `useTouchLayout`을 더한다. 질의는 `(max-width: 1080px) and (pointer: coarse)`이고 `matchMedia`가 없으면 거짓이다
     - `App.tsx`에서 `narrow` 옆에 부르고 필수 prop `touch`로 넘긴다. `GameScreen.commands.test.tsx`와 `GameScreen.olderChat.test.tsx`에 `touch={false}`를 더한다
-  - [ ] T2.3 — 입력 상태와 초점 요청을 맡는 useTypingMode 작성
+  - [x] T2.3 — 입력 상태와 초점 요청을 맡는 useTypingMode 작성
     - 새 파일 `useTypingMode.ts`. 돌려주는 것: `typing`, `focusRequest`, `focusLine`, `open`, `close`, `openButtonRef`. 이 Story에서 입력 상태는 참과 거짓이다
     - D3대로 `open`은 `flushSync` 두 번, `close`는 상태를 바꾸고 `entryRequest`를 올린다. 터치 배치가 아니거나 글쓰기 칸이 열리면 렌더 중에 버튼 상태로 맞춘다
     - `useInputLine`의 `focusRequest`와 `focusInput`을 이 훅으로 옮기고, `useFocusAfterCompose`와 `linePresses`는 `focusLine`을 받는다
-  - [ ] T2.4 — CommandInput에 닫기 버튼과 빈 줄의 Esc 추가
+  - [x] T2.4 — CommandInput에 닫기 버튼과 빈 줄의 Esc 추가
     - 선택 prop `onClose`. 있으면 `보내기` 뒤에 `닫기`를 그리고, `보내기`의 `mousedown`을 막고, 빈 줄의 Esc에서 부른다. 없으면 지금과 같다
     - 조합 중의 Esc와 누르고 있어 거듭 난 Esc(`event.repeat`)로는 닫지 않는다. 글을 지운 Esc를 계속 눌러도 닫히지 않는다
     - `닫기`와 `입력`은 `isRepeatedClick`과 `preventHeldEnter`로 이어 누른 것을 가린다
-  - [ ] T2.5 — 이야기 추천에 표시를 달고 입력 상태에서 그 버튼만 보이기
+  - [x] T2.5 — 이야기 추천에 표시를 달고 입력 상태에서 그 버튼만 보이기
     - `src/commandLine/suggestions.ts`: `run`에 선택 필드 `tell?: true`를 더하고 `<이름>에게 이야기`에만 단다. 다른 추천에는 키를 만들지 않는다(테스트가 `toStrictEqual`이다). 이야기 추천을 찾는 함수를 여기에 둔다
     - `suggestions.test.ts`와 `suggestions.spells.test.ts`의 이야기 기대값에 `tell: true`를 더한다
     - 새 파일 `TellButton.tsx`. 입력란 바로 위에 두고 `runFromBar`로 보낸다. `mousedown`을 막고 미연결이면 못 쓴다
-  - [ ] T2.6 — InputArea를 상태에 맞게 그리고 입력 버튼을 추천 줄 밖에 배치
+  - [x] T2.6 — InputArea를 상태에 맞게 그리고 입력 버튼을 추천 줄 밖에 배치
     - D2의 조건을 따르되, 고른 말은 Story 3, 한 줄 대화는 Story 5에서 한다. 이 Story에서는 `입력`을 글쓰기 칸이 열렸을 때만 감춰, 한 줄 대화에도 `입력`으로 답할 수 있게 한다
     - `InputArea.module.css`: D8. `입력`은 `id="open-line"`, 높이와 폭 44px 이상, 좌우 여백 8px
     - `CommandInput.module.css`: `닫기`가 있을 때 상자의 간격은 6px, 두 버튼의 좌우 여백은 8px, `닫기`의 폭과 높이는 44px 이상
-  - [ ] T2.7 — 여닫기의 App 테스트와 배치의 e2e 작성
+  - [x] T2.7 — 여닫기의 App 테스트와 배치의 e2e 작성
     - 새 파일 `src/App.phoneKeyboard.test.tsx`. `phoneKeyboard.spec.ts`에 더하고, Story 1의 e2e는 `입력`을 먼저 누르게 고친다
 - **Completion Criteria**:
-  - [ ] `useNarrowViewport.test.tsx`에 `useTouchLayout`의 경우(390 손가락, 390 마우스, 1080 손가락, 1081 손가락, `matchMedia` 없음)가 있고 통과한다
-  - [ ] `App.phoneKeyboard.test.tsx`가 통과한다: 처음에 `명령` 입력란이 없고 `입력`이 있음, `입력`을 누른 직후 입력란에 초점과 글 끝의 커서, 그동안 `이동`과 `이어 쓸 말` 묶음이 없음, `닫기`와 빈 줄의 Esc로 돌아오면 초점이 `입력`에 있고 글이 남음, 글이 있을 때의 Esc는 글만 지움, 조합 중이거나 거듭 난 Esc는 닫지 않음, 미연결이어도 `입력`이 눌림
-  - [ ] 같은 파일에서 통과한다: `보내기`를 눌러도 입력 상태와 입력란의 초점이 남음, `타이 안녕`에서 `타이에게 이야기`만 보이고 누르면 이야기 프레임이 나가며 글이 비고 초점이 남음, 이름 버튼과 로그의 표를 눌러도 입력란이 생기지 않고 초점이 `입력`에 있음, 연 서랍이 닫은 뒤 다시 보임
-  - [ ] 같은 파일에서 통과한다: 글쓰기 칸이 열리면 버튼 상태가 되고 `입력`이 없음, `setCoarse(false)`와 넓은 폭에서 입력란이 바로 있음, 폭 390이고 터치가 아니면 `입력`이 없음
-  - [ ] 새 e2e가 통과한다: 390×664, 320×568, 844×390의 `보통`과 `더 크게`에서 `도망`, `메뉴`, `입력`이 함께 화면 안에 있고 `expectPressable`을 지나며 44px 이상이고, `도망`이 추천 줄 끝의 흐린 24px 밖에 있음. 320px의 `더 크게`에서 입력란의 폭이 80px 이상이고 `닫기`가 44px 이상임. 390×664에서 `hasTouch`를 끈 화면보다 로그가 50px 이상 높음
-  - [ ] `pnpm --filter client e2e phoneKeyboard.spec.ts gameMenu.spec.ts suggestionBar.spec.ts spellDrawer.spec.ts composeBox.spec.ts tightScreens.spec.ts connectionPlug.spec.ts regionMapPhone.spec.ts overflowFade.spec.ts`가 통과한다
-  - [ ] 공통 검증이 통과한다
+  - [x] `useNarrowViewport.test.tsx`에 `useTouchLayout`의 경우(390 손가락, 390 마우스, 1080 손가락, 1081 손가락, `matchMedia` 없음)가 있고 통과한다
+  - [x] `App.phoneKeyboard.test.tsx`가 통과한다: 처음에 `명령` 입력란이 없고 `입력`이 있음, `입력`을 누른 직후 입력란에 초점과 글 끝의 커서, 그동안 `이동`과 `이어 쓸 말` 묶음이 없음, `닫기`와 빈 줄의 Esc로 돌아오면 초점이 `입력`에 있고 글이 남음, 글이 있을 때의 Esc는 글만 지움, 조합 중이거나 거듭 난 Esc는 닫지 않음, 미연결이어도 `입력`이 눌림
+  - [x] 같은 파일에서 통과한다: `보내기`를 눌러도 입력 상태와 입력란의 초점이 남음, `타이 안녕`에서 `타이에게 이야기`만 보이고 누르면 이야기 프레임이 나가며 글이 비고 초점이 남음, 이름 버튼과 로그의 표를 눌러도 입력란이 생기지 않고 초점이 `입력`에 있음, 연 서랍이 닫은 뒤 다시 보임
+  - [x] 같은 파일에서 통과한다: 글쓰기 칸이 열리면 버튼 상태가 되고 `입력`이 없음, `setCoarse(false)`와 넓은 폭에서 입력란이 바로 있음, 폭 390이고 터치가 아니면 `입력`이 없음
+  - [x] 새 e2e가 통과한다: 390×664, 320×568, 844×390의 `보통`과 `더 크게`에서 `도망`, `메뉴`, `입력`이 함께 화면 안에 있고 `expectPressable`을 지나며 44px 이상이고, `도망`이 추천 줄 끝의 흐린 24px 밖에 있음. 320px의 `더 크게`에서 입력란의 폭이 80px 이상이고 `닫기`가 44px 이상임. 390×664에서 `hasTouch`를 끈 화면보다 로그가 50px 이상 높음
+  - [x] `pnpm --filter client e2e phoneKeyboard.spec.ts gameMenu.spec.ts suggestionBar.spec.ts spellDrawer.spec.ts composeBox.spec.ts tightScreens.spec.ts connectionPlug.spec.ts regionMapPhone.spec.ts overflowFade.spec.ts`가 통과한다
+  - [x] 공통 검증이 통과한다
+- **Done**: 752a4a3bdee4905f8723a8f5d890c6fc5ed5060e
 - **Commit**: `feat(client): 터치 화면에서 입력줄을 감추고 입력 버튼으로 연다`
   ```
   폭 1080px 이하이고 주된 입력이 터치인 화면만 바뀐다.

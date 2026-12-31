@@ -51,6 +51,7 @@ const queryGroup = (name: string) => screen.queryByRole('group', { name })
 const queryDrawer = () => queryGroup('주문 고르기')
 const tap = (name: string) => fireEvent.click(button(name), { detail: 1 })
 const write = (text: string) => fireEvent.change(input(), { target: { value: text } })
+const shopRow = () => button('단검 30냥')
 /** 입력줄을 열어 글을 쓴다. */
 const openAndWrite = (text: string) => {
   tap('입력')
@@ -103,7 +104,7 @@ describe('App 터치 화면에서 입력줄을 여닫기', () => {
     openAndWrite('다들 안녕')
 
     tap('닫기')
-    expect(suggestionLabels()).toEqual(['도망', '말', '잡담'])
+    expect(suggestionLabels()).toEqual(['도망', '다들 안녕✕', '말', '잡담'])
 
     tap('입력')
     expect(input()).toHaveValue('다들 안녕')
@@ -197,6 +198,79 @@ describe('App 터치 화면에서 버튼과 표로 채우기', () => {
 
     expect(frames()).toEqual([])
     expect(input()).toHaveValue('타이 ')
+  })
+})
+
+describe('App 터치 화면의 고른 말', () => {
+  alignClocks(1_000_000)
+
+  const picks = () =>
+    screen.queryAllByRole('button', { name: / 지우기$/ }).map((it) => it.getAttribute('aria-label'))
+
+  it.each<[string, () => void, string, readonly string[]]>([
+    ['이름 버튼', () => tap('들쥐'), '들쥐', ['공격', '봐']],
+    ['서랍의 주문', () => tap('회복 2'), '회복', ['나에게 주문', '타이에게 주문']],
+    ['품목 표의 줄', () => fireEvent.click(shopRow()), '단검', ['사']],
+    [
+      '설정 표의 도망수치',
+      () => fireEvent.click(row('도망수치')),
+      '도망수치',
+      ['50 설정', '100 설정', '150 설정', '해제'],
+    ],
+    [
+      '고쳐 쓴 글',
+      () => {
+        openAndWrite('공격 들쥐')
+        fireEvent.submit(input())
+        tap('닫기')
+        tap('들쥐 공격')
+      },
+      '들쥐 공격',
+      ['공격'],
+    ],
+  ])(
+    '%s(으)로 고른 말이 도망 뒤에 보이고, 누르면 풀려 초점이 입력에 있다',
+    (_name, pick, word, actions) => {
+      const { frames } = renderRoom(spellsEvent(HEAL), SHOP, OPTIONS)
+      pickMenu('주문')
+      const blank = ['도망', '봐', '소지품', '도움말', '들쥐', '타이', '단검', '숨어']
+      expect(suggestionLabels()).toEqual(blank)
+
+      pick()
+
+      expect(suggestionLabels()).toEqual(['도망', `${word}✕`, ...actions])
+      expect(queryInput()).toBeNull()
+      const sent = frames().length
+
+      vi.setSystemTime(1_000_700)
+      tap(`${word} 지우기`)
+
+      expect(suggestionLabels()).toEqual(blank)
+      expect(shopRow()).toHaveAttribute('aria-pressed', 'false')
+      expect(button('입력')).toHaveFocus()
+      expect(frames()).toHaveLength(sent)
+      tap('입력')
+      expect(input()).toHaveValue('')
+    },
+  )
+
+  it('쓰다 닫은 글도 고른 말이고, 공백뿐인 글에는 없다', () => {
+    renderRoom()
+    openAndWrite(' 타이 안녕 ')
+    expect(picks()).toEqual([])
+    tap('닫기')
+    expect(suggestionLabels()).toEqual(['도망', '타이 안녕✕', TELL, '말', '잡담'])
+
+    openAndWrite('  ')
+    tap('닫기')
+    expect(picks()).toEqual([])
+  })
+
+  it('폭이 좁아도 주된 입력이 마우스이면 없다', () => {
+    viewport.setCoarse(false)
+    renderRoom()
+    tap('들쥐')
+    expect(suggestionLabels()).toEqual(['도망', '공격', '봐'])
   })
 })
 

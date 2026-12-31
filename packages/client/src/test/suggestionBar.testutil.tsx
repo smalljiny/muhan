@@ -11,10 +11,10 @@ export const bar = () => screen.getByRole('group', { name: '이어 쓸 말' })
 /** 줄을 옆으로 밀고 스크롤 이벤트까지 보낸다. */
 export const scrollBar = (scrollLeft: number) => fireEvent.scroll(bar(), { target: { scrollLeft } })
 
-/** 이 시각에 버튼을 누른다. 휴대폰의 연속 탭은 탭마다 detail이 1이다. */
-export const tapAt = (ms: number, name: string, detail = 1) => {
+/** 이 시각에 버튼을 누른다. 휴대폰의 연속 탭은 탭마다 detail이 1이다. spot은 누른 자리다. */
+export const tapAt = (ms: number, name: string, detail = 1, spot = { x: 0, y: 0 }) => {
   vi.setSystemTime(ms)
-  fireEvent.click(button(name), { detail })
+  fireEvent.click(button(name), { detail, clientX: spot.x, clientY: spot.y })
 }
 
 export const enterAt = async (ms: number, name: string) => {

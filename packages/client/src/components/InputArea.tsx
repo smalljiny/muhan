@@ -7,7 +7,7 @@
 // 칸이 닫히면 돌아온 입력줄에 초점을 둔다. 쓰는 동안 좁은 화면에서는 칸이 남은 높이에 맞춰 줄어든다.
 // 추가 입력에는 채널 표시, 글자 크기, 이야기 소리가 있다.
 // 터치 화면에서는 평소에 입력줄이 없고 추천 줄 끝의 `입력`으로 연다. 입력하는 동안에는 출구 줄, 추천 줄, 서랍이 없고
-// `<이름>에게 이야기`만 남는다(phone-keyboard-toggle 스펙 §3).
+// `<이름>에게 이야기`만 남는다. 입력줄의 글은 추천 줄이 고른 말로 보인다(phone-keyboard-toggle 스펙 §3).
 // 결과도 거부도 로그에 보인다. 방이 없어도 명령은 보낼 수 있어 그대로 그린다.
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { canTrainHere, canUseUpDmg } from 'shared/progression'
@@ -394,6 +394,13 @@ export function InputArea({
     send()
   }
 
+  // 터치 화면에서는 입력줄 대신 추천 줄이 고른 말을 보인다. 대화 중인 글은 답이라 고른 말이 아니다.
+  const pickedWord = touch && !composing ? text.trim() : ''
+  const clearPicked = (): void => {
+    changeLine(typedLine(''))
+    focusLine()
+  }
+
   // 입력줄이 없는 동안에는 그 대신 `입력`이 있다.
   const lineShown = !touch || typing || boxOpen
 
@@ -422,6 +429,7 @@ export function InputArea({
             suggestions={suggestions}
             text={text}
             idle={!composing && text.trim() === ''}
+            picked={pickedWord === '' ? null : { text: pickedWord, onClear: clearPicked }}
             canTrain={
               characterClass !== null && canTrainHere(characterClass, room?.trainingClass ?? null)
             }
