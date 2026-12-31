@@ -157,25 +157,26 @@
   싸움 버튼을 두드리던 자리로 왔거나 줄이 막 돌아온 때의 누름은 막는다.
   ```
 
-### [ ] Story 5: 표시와 `더 보기`의 e2e
+### [x] Story 5: 표시와 `더 보기`의 e2e
 - **Type**: tdd
 - **Goal**: 버튼의 크기와 줄의 높이, 같은 자리를 이어 두드린 결과를 실제 브라우저에서 확인한다.
 - **Tasks**:
-  - [ ] T5.1 — 버튼의 크기와 줄의 높이를 보는 e2e를 쓴다
+  - [x] T5.1 — 버튼의 크기와 줄의 높이를 보는 e2e를 쓴다
     - 새 파일 `e2e/suggestionCues.spec.ts`. `serveGame`, `hasTouch: true`, 390×664, 글자 크기 `보통`과 `더 크게`. 방에는 몬스터가 넷 이상 있다
     - 이름 버튼과 `더 보기`를 `expectTouchable`로 본다(44px 이상)
     - 줄의 높이는 이름이 없는 방(명령 버튼만 있음)과 이름과 `더 보기`가 있는 방에서 재어 같은지 본다. 한 줄 안의 버튼은 늘어나 높이가 늘 같으므로, 버튼끼리 견주면 아무것도 확인하지 못한다
-  - [ ] T5.2 — 같은 자리를 이어 두드리는 e2e를 쓴다
+  - [x] T5.2 — 같은 자리를 이어 두드리는 e2e를 쓴다
     - `더 보기`를 화면에 들어오게 민 뒤 가운데를 잰다. 누르기부터 이어 두드리기까지 `page.evaluate` 하나 안에서 한다. `더 보기`에 `detail: 1`인 click을 보내고, 열린 패널의 `공격`을 그 자리로 옮기고, 그 자리를 100ms마다 15번 두드린다. 러너가 느려도 간격이 벌어지지 않는다(선례: `fightButtons.spec.ts`의 `drum`)
     - 해석: `공격`은 테스트에서만 인라인 스타일(`position: fixed`)로 옮긴다. 390px에서 `공격`은 패널의 오른쪽 끝, 곧 `입력`의 위에 놓이고 추천 줄의 보이는 폭과 가로로 겹치지 않아, 패널을 스크롤하는 것만으로는 스펙 3.8의 자리에 올 수 없다. 실제로 그 자리에 오는 것은 출구나 `닫기`이고, 막는 길은 같다
     - 두드리는 동안 누른 것이 매번 `공격`이었는지, 패널이 열린 채인지, 프레임이 나가지 않았는지 본다. `pause` 뒤 같은 자리를 `touchscreen.tap`으로 누르면 `{ type: 'combat:attack', instanceId }` 하나가 나간다
     - `SidePanel`의 `onClickCapture`를 잠시 빼고 실행해 이 테스트가 실패하는 것을 확인한 뒤 되돌린다
-  - [ ] T5.3 — 터치 배치와 추천 줄의 기존 e2e를 함께 실행한다
+  - [x] T5.3 — 터치 배치와 추천 줄의 기존 e2e를 함께 실행한다
     - 가짜 서버를 쓰는 스펙이라 compose 스택이 필요 없다. Vite는 Playwright가 띄운다
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client e2e suggestionCues.spec.ts fightButtons.spec.ts phoneKeyboard.spec.ts overflowFade.spec.ts suggestionBar.spec.ts gameMenu.spec.ts`가 종료 코드 0으로 끝난다
-  - [ ] 막는 코드를 뺀 채로 T5.2의 테스트가 실패한 것을 확인했고, `git diff --stat -- packages/client/src`가 비어 있다
-  - [ ] 전체 검증이 통과한다
+  - [x] `pnpm --filter client e2e suggestionCues.spec.ts fightButtons.spec.ts phoneKeyboard.spec.ts overflowFade.spec.ts suggestionBar.spec.ts gameMenu.spec.ts`가 종료 코드 0으로 끝난다
+  - [x] 막는 코드를 뺀 채로 T5.2의 테스트가 실패한 것을 확인했고, `git diff --stat -- packages/client/src`가 비어 있다
+  - [x] 전체 검증이 통과한다
+- **Done**: 6658b7dc3476520b2b1dd5f2114a9e472c86def6
 - **Commit**: `test(client): 추천 버튼의 표시와 더 보기를 브라우저에서 확인한다`
   ```
   버튼의 크기, 줄의 높이, 더 보기를 이어 두드린 자리에 온 공격이 나가지 않는
