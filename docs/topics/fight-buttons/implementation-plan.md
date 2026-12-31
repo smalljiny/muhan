@@ -161,28 +161,29 @@
   버튼이 나타나거나 사라진 자리를 이어 두드려도 다른 명령을 보내지 않는다.
   ```
 
-### [ ] Story 3: 싸우지 않을 때 `도망`을 흐리게 둔다
+### [x] Story 3: 싸우지 않을 때 `도망`을 흐리게 둔다
 - **Type**: tdd
 - **Goal**: 터치 배치에서 싸우지 않는 것이 확실하면 `도망`이 흐리고 누름을 버리며, 초점과 자리는 그대로다.
 - **Tasks**:
-  - [ ] T3.1 — App.fleeButton.test.tsx에 도망의 세 상태의 실패 테스트를 쓴다
+  - [x] T3.1 — App.fleeButton.test.tsx에 도망의 세 상태의 실패 테스트를 쓴다
     - `fighting: false`: `aria-disabled="true"`이고 `disabled` 속성은 없다. 손가락, 마우스, Enter로 눌러도 `combat:flee`가 나가지 않고 모르는 명령의 추천도 물러나지 않는다
     - `도망`에 초점을 둔 채 상태가 참에서 거짓으로 바뀌어도 초점이 남는다. 다시 참이 되면 바로 눌린다
     - 글이 있는 때, 한 줄 대화와 글쓰기 중에도 같다
     - 이미 있던 동작을 지키는 것(고치기 전에도 통과): `null`과 `true`이면 `aria-disabled`가 없고 나간다. 끊기면 네이티브 `disabled`다. 마우스로 쓰는 좁은 창과 넓은 화면은 `fighting: false`여도 나간다. 글로 친 `도망`은 나간다
-  - [ ] T3.2 — cannotFlee와 도망의 흐림을 구현한다
+  - [x] T3.2 — cannotFlee와 도망의 흐림을 구현한다
     - `commandLine/fightButtons.ts`에 `cannotFlee(combat)`를 둔다. `null`이 아니고 `fighting`이 거짓일 때만 참이다
     - `InputArea`가 `touch && cannotFlee(combat)`를 `SuggestionBar`의 선택 속성 `fleeOff`로 넘긴다. `FixedButton`은 `aria-disabled={off || undefined}`로 두고 누름을 버린다
-  - [ ] T3.3 — SuggestionBar.module.css에 흐린 도망의 모양을 더한다
+  - [x] T3.3 — SuggestionBar.module.css에 흐린 도망의 모양을 더한다
     - `.button[aria-disabled='true']`의 테두리, 바탕, 글자색, 커서를 `styles/base.css`의 `button:disabled`와 같은 토큰으로 두고, `:hover`에서 `filter: none`. 폭, 높이, 여백은 바꾸지 않는다
-  - [ ] T3.4 — SuggestionBar.tsx 머리 주석의 도망 설명을 고친다
+  - [x] T3.4 — SuggestionBar.tsx 머리 주석의 도망 설명을 고친다
     - "교전 중인지는 서버만 알아 늘 쓸 수 있게 두고"를 터치 배치의 규칙과 모를 때의 규칙으로 바꾼다
 - **Completion Criteria**:
-  - [ ] T3.1의 `fighting: false` 테스트가 구현 전에 실패한 것을 Story 보고서에 적었다
-  - [ ] `pnpm --filter client exec vitest run src/App.fleeButton.test.tsx`가 exit 0이다
-  - [ ] 이미 있던 동작을 지키는 테스트 `pnpm --filter client exec vitest run src/components/SuggestionBar src/App`이 exit 0이고, 기존 기대값을 고치지 않았다
-  - [ ] `grep -n '교전 중인지는 서버만' packages/client/src/components/SuggestionBar.tsx`가 아무것도 출력하지 않고 exit 1이다
-  - [ ] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 모두 exit 0이다
+  - [x] T3.1의 `fighting: false` 테스트가 구현 전에 실패한 것을 Story 보고서에 적었다
+  - [x] `pnpm --filter client exec vitest run src/App.fleeButton.test.tsx`가 exit 0이다
+  - [x] 이미 있던 동작을 지키는 테스트 `pnpm --filter client exec vitest run src/components/SuggestionBar src/App`이 exit 0이고, 기존 기대값을 고치지 않았다
+  - [x] `grep -n '교전 중인지는 서버만' packages/client/src/components/SuggestionBar.tsx`가 아무것도 출력하지 않고 exit 1이다
+  - [x] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 모두 exit 0이다
+- **Done**: c47a9f45f261f478f1b0d69828b21dbb3169a0cc
 - **Commit**: `feat(client): 터치 화면에서 싸우지 않을 때 도망을 흐리게 둔다`
   ```
   누를 수 없는 도망을 서버에 보내지 않는다. 싸움 상태를 모르면 지금처럼 누를 수 있다.

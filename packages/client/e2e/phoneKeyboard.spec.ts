@@ -1,14 +1,14 @@
-import { expect, test, type Browser, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Browser, type Page } from '@playwright/test'
 import type { ServerEvent } from 'shared/protocol'
 
-import { RAPID_PRESS_MS } from '../src/components/pressOnce'
 import type { TextSize } from '../src/components/textSizeStorage'
 import { makeCreatures, makeRoom, roomEvent } from '../src/test/roomFixtures.testutil'
 import { makeStats, statsEvent } from '../src/test/statsFixtures.testutil'
 import { brokenText } from './brokenText'
 import { serveGame } from './fakeGameServer'
 import { centerOf } from './regionMapScreen'
-import { DESKTOP, expectPressable, menuButton, rectOf, saveTextSize } from './screenFit'
+import { DESKTOP, menuButton, rectOf, saveTextSize } from './screenFit'
+import { expectTouchable, FADE_PX, pause, pressTwice } from './touchPress'
 
 // 휴대폰의 입력줄 여닫기와 화면 키보드 e2e — 버튼이 어디에 있고 눌리는지, 이어 두드린 손가락이 무엇에 떨어지는지,
 // 무엇이 보이는 화면 안에 있는지는 jsdom이 모른다. Chromium에는 화면 키보드가 없어 가짜 visualViewport로 보이는
@@ -17,9 +17,6 @@ import { DESKTOP, expectPressable, menuButton, rectOf, saveTextSize } from './sc
 const PHONE = { width: 390, height: 844 }
 const KEYBOARD = { height: 450, offsetTop: 120 }
 
-const MIN_TOUCH = 44
-/** 추천 줄에서 가려진 버튼이 있는 끝을 흐리는 폭. */
-const FADE_PX = 24
 const NAME = '제갈공명이'
 
 const ENTRY: readonly ServerEvent[] = [
@@ -57,34 +54,6 @@ async function enter(page: Page, viewport: Viewport, size: TextSize = 'normal') 
   await expect(buttonOf(page, '도망')).toBeEnabled()
   await page.evaluate(() => document.fonts.ready)
   return server
-}
-
-/** 손가락으로 누를 만큼 크고 화면 안에서 실제로 눌린다. */
-async function expectTouchable(target: Locator): Promise<void> {
-  await expect(target).toBeInViewport({ ratio: 1 })
-  await expectPressable(target)
-  const { width, height } = await rectOf(target)
-  expect(width).toBeGreaterThanOrEqual(MIN_TOUCH)
-  expect(height).toBeGreaterThanOrEqual(MIN_TOUCH)
-}
-
-/**
- * 같은 자리를 두 번 이어 누른다. Chromium은 이어 두드린 탭의 detail을 늘려 버튼이 가리지만, 휴대폰은 탭마다 1일 수 있어
- * 그 자리에 온 것에 detail이 1인 click을 직접 보낸다.
- */
-async function pressTwice(page: Page, spot: Readonly<{ x: number; y: number }>): Promise<void> {
-  for (let press = 0; press < 2; press += 1) {
-    await page.evaluate(({ x, y }) => {
-      const click = new MouseEvent('click', {
-        bubbles: true,
-        cancelable: true,
-        detail: 1,
-        clientX: x,
-        clientY: y,
-      })
-      document.elementFromPoint(x, y)?.dispatchEvent(click)
-    }, spot)
-  }
 }
 
 for (const viewport of PHONES) {
@@ -189,9 +158,6 @@ for (const viewport of [
       .toEqual([{ type: 'chat:tell', target: NAME, text: '안녕.' }])
   })
 }
-
-/** 바뀐 버튼을 읽고 누르는 만큼 쉰다. 바로 두드리면 연타로 본다. */
-const pause = (page: Page) => page.waitForTimeout(RAPID_PRESS_MS + 100)
 
 test('키보드를 열지 않고 이동하고, 골라서 공격하고, 줍고, 도망친다', async ({ page }) => {
   const { frames } = await enter(page, { width: 390, height: 664 })
