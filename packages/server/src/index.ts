@@ -54,6 +54,7 @@ import { createUpDmgExpiryBinding } from './world/upDmgExpiryBinding.js'
 import { createPlayTimeBinding } from './world/playTimeBinding.js'
 import { createCreatureRemovedBinding } from './world/creatureRemovedBinding.js'
 import { createRoomChangedBinding } from './world/roomChangedBinding.js'
+import { createCreatureWanderedBinding } from './world/wanderNoticeBinding.js'
 import { createLiveCharacterRegistry } from './world/liveCharacterRegistry.js'
 import type { LiveWorldWiringBundle } from './ws/liveWorldWiring.js'
 import { ObjectId } from 'mongodb'
@@ -175,6 +176,9 @@ async function boot(): Promise<void> {
   // `bind`는 라이브 월드 묶음에 싣는다. `world:room` 재전송 핸들러는 createLiveWorldWiring이 공유 방 송신기로 꽂는다
   // (바인딩 전 구간은 세션이 없어 받을 점유자가 없다 — roomChangedBinding.ts 헤더).
   const roomChangedBinding = createRoomChangedBinding()
+  // 배회 통지 지연 바인딩 슬롯 — **1회** 만든다. `onCreatureWandered`는 creatureTick·randomSpawn(worldRuntime)에
+  // 싣는다. 핸들러를 아직 꽂지 않아 통지는 no-op이다.
+  const creatureWanderedBinding = createCreatureWanderedBinding()
   // 누적 접속 시간 지연 바인딩 슬롯 — **1회** 만든다. `slot`은 아래 슬롯 등록부에서 맨 뒤에, `bind`는 라이브 월드
   // 묶음에 싣는다(바인딩 전 구간은 세션이 없어 no-op이 안전하다 — playTimeBinding.ts 헤더).
   const playTimeBinding = createPlayTimeBinding()
@@ -192,6 +196,7 @@ async function boot(): Promise<void> {
     carryRoller,
     onCombatTick: combatTickBinding.onCombatTick,
     onCreatureRemoved: creatureRemovedBinding.onCreatureRemoved,
+    onCreatureWandered: creatureWanderedBinding.onCreatureWandered,
     onRoomChanged: roomChangedBinding.onRoomChanged,
   })
 

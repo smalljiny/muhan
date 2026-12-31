@@ -12,52 +12,53 @@
 
 ## Story List
 
-### [ ] Story 1: 이벤트 `world:wandered`와 로그 문장
+### [x] Story 1: 이벤트 `world:wandered`와 로그 문장
 - **Type**: tdd
 - **Goal**: 공유 프로토콜이 배회 몬스터의 등장과 퇴장을 나타내고, 클라이언트가 그것을 `전체` 탭의 `이동` 줄로 보이며 일시 오류를 지우지 않는다 (G6, 스펙 §3.1, §3.3).
 - **Tasks**:
-  - [ ] T1.1 — 공유 스키마와 버전의 테스트를 적는다
+  - [x] T1.1 — 공유 스키마와 버전의 테스트를 적는다
     - 파일: `packages/shared/src/protocol/events.world.test.ts`. `describe('world:presence')`와 같은 모양으로 `describe('world:wandered')`를 더하고 `serverEventSchema`로 본다
     - 받는 것: `{ change: 'arrived', count: 1 }`, `count`가 2 이상인 등장, `{ change: 'left' }`
     - 거부하는 것: `count`가 없는 등장, `count`가 0인 등장, `count`가 있는 퇴장, 빈 `name`
     - `packages/shared/src/protocol/version.test.ts`와 `packages/shared/src/protocol/index.test.ts`의 기대값을 93에서 94로 바꾼다
-  - [ ] T1.2 — 클라이언트의 문장, 분류, 오류 수명의 테스트를 적는다
+  - [x] T1.2 — 클라이언트의 문장, 분류, 오류 수명의 테스트를 적는다
     - `packages/client/src/test/serverEventSamples.world.testutil.ts`의 `WORLD_EVENT_SAMPLES`에 표본을 더한다
     - `packages/client/src/components/describeSystemEvent.test.ts`: `건달이 도착하였습니다.`, `(x3) 건달이 도착하였습니다.`, `건달이 주위를 방황하다 떠났습니다.`와 받침 없는 이름의 등장, 퇴장(조사 `가`)
     - `packages/client/src/components/logCategory.test.ts`의 `MOVE_TYPES`, `combatLogFilter.test.ts`의 `EXPECTED`(`false`), `streamChannel.test.ts`의 `EXPECTED`(`'game'`)에 더한다
     - `packages/client/src/components/GameLog.rows.test.tsx`에 `이동` 줄로 그려지는 사례를 더한다
     - `packages/client/src/transport/errorLifetime.test.ts`의 `NON_CLEARING_TYPES`와 `wsClient.lastError.test.ts`의 `NON_CLEARING_EVENTS`에 더한다. 뒤의 파일에 이벤트 수를 적은 주석이 있으면 맞춘다
-  - [ ] T1.3 — 고치기 전 코드에서 새 테스트가 실패하는지 확인한다
+  - [x] T1.3 — 고치기 전 코드에서 새 테스트가 실패하는지 확인한다
     - 구현 파일을 고치지 않은 상태로 Completion Criteria의 두 vitest 명령을 돌린다
     - 단정 실패여야 하는 것: 스키마가 받는 사례, 버전 94, 클라이언트의 세 문장, `이동` 분류, 전투 줄 여부, 오류 수명
     - 거부하는 스키마 사례는 모르는 타입이라 이때도 통과한다. 일시 오류 유지와 기본값이 `'game'`인 `streamChannel`도 이때 통과할 수 있다. 실패 확인으로 세지 않는다
     - vitest는 타입을 검사하지 않는다. `pnpm type-check`에서만 나는 타입 오류는 실패 확인으로 세지 않는다
     - 실패한 사례 이름과 이유를 Story 보고에 적는다
-  - [ ] T1.4 — 공유 스키마에 world:wandered를 더하고 버전을 올린다
+  - [x] T1.4 — 공유 스키마에 world:wandered를 더하고 버전을 올린다
     - `packages/shared/src/protocol/worldEvents.ts`: `worldWanderedEventSchema`. `roomId`는 0 이상의 정수, `name`은 빈 문자열 아님, `change`는 `change`로 판별하는 유니온이고 `count`는 1 이상의 정수다. 모든 객체가 `strictObject`다
     - `packages/shared/src/protocol/events.ts`: import와 `serverEventSchema` 유니온에 더한다
     - `packages/shared/src/protocol/version.ts`: `PROTOCOL_VERSION`을 94로 올리고 이유를 관례대로 주석에 적는다. 병합 직전 develop의 값이 93보다 크면 develop + 1로 다시 매기고 두 테스트의 기대값도 맞춘다
-  - [ ] T1.5 — 클라이언트의 이벤트 표에 world:wandered를 더한다
+  - [x] T1.5 — 클라이언트의 이벤트 표에 world:wandered를 더한다
     - `packages/client/src/components/logCategory.ts`의 `LOG_GROUP`: `'move'`
     - `packages/client/src/components/combatLogFilter.ts`의 `COMBAT_LOG_TYPES`: `false`
     - `packages/client/src/transport/errorLifetime.ts`의 `CLEARS_TRANSIENT_ERROR`: `false`
     - 세 파일 모두 표에 한 줄씩만 더한다. `LogTab`과 `isRejection`의 주석은 `entry-rejection-tabs` 토픽이 고치므로 건드리지 않는다
-  - [ ] T1.6 — describeSystemEvent가 등장과 퇴장 문장을 만들게 한다
+  - [x] T1.6 — describeSystemEvent가 등장과 퇴장 문장을 만들게 한다
     - 파일: `packages/client/src/components/describeSystemEvent.ts`. 조사는 `shared/naming`의 `withJosa(name, '이/가')`로 고르고, `count`가 1보다 크면 앞에 `(xN) `을 붙인다
     - 이 파일 머리와 `packages/client/src/components/describeEvent.ts` 머리의 담당 범위 주석에 배회 몬스터의 등장과 퇴장을 더한다
     - 방 목록은 고치지 않는다. `transport/wsClient.ts`에는 분기를 더하지 않는다
-  - [ ] T1.7 — 관련 테스트와 패키지 검사를 돌린다
+  - [x] T1.7 — 관련 테스트와 패키지 검사를 돌린다
     - 고친 줄만 정리하고 기존 파일 전체에 포맷터를 돌리지 않는다
 - **Completion Criteria**:
-  - [ ] 구현 전 실행에서 T1.3이 정한 사례가 단정 실패로 끝났고, 그 사례 이름과 이유가 Story 보고에 있다
-  - [ ] 다음 명령이 exit 0으로 끝난다: `pnpm --filter shared exec vitest run src/protocol/events.world.test.ts src/protocol/version.test.ts src/protocol/index.test.ts`
-  - [ ] 다음 명령이 exit 0으로 끝난다: `pnpm --filter client exec vitest run src/components/describeSystemEvent.test.ts src/components/logCategory.test.ts src/components/combatLogFilter.test.ts src/components/streamChannel.test.ts src/components/GameLog.rows.test.tsx src/transport/errorLifetime.test.ts src/transport/wsClient.lastError.test.ts`
-  - [ ] 등장(한 마리, 여러 마리)과 퇴장을 받고, `count`가 없거나 0인 등장, `count`가 있는 퇴장, 빈 이름을 거부하는 사례가 있다
-  - [ ] 스펙 §3.3의 세 문구와 받침 없는 이름의 조사를 확인하는 사례가 있다
-  - [ ] 분류가 `이동`이고 전투 줄이 아니며, 일시 오류가 떠 있을 때 이 이벤트를 받아도 오류가 남음을 확인한다 (G6)
-  - [ ] `describeSystemEvent.ts`와 `describeEvent.ts`의 머리 주석이 새 문장의 담당과 어긋나지 않는다
-  - [ ] 커밋하기 전에 저장소 루트에서 `git diff HEAD --name-only -- packages/client/src/components/gameLogRows.ts packages/client/src/transport/wsClient.ts packages/client/src/transport/wsClient.eventLog.test.ts packages/client/src/App.rejections.test.tsx`의 출력이 비어 있다
-  - [ ] `pnpm type-check`, `pnpm lint`, `pnpm --filter shared test`, `pnpm --filter client test`가 각각 exit 0으로 끝난다
+  - [x] 구현 전 실행에서 T1.3이 정한 사례가 단정 실패로 끝났고, 그 사례 이름과 이유가 Story 보고에 있다
+  - [x] 다음 명령이 exit 0으로 끝난다: `pnpm --filter shared exec vitest run src/protocol/events.world.test.ts src/protocol/version.test.ts src/protocol/index.test.ts`
+  - [x] 다음 명령이 exit 0으로 끝난다: `pnpm --filter client exec vitest run src/components/describeSystemEvent.test.ts src/components/logCategory.test.ts src/components/combatLogFilter.test.ts src/components/streamChannel.test.ts src/components/GameLog.rows.test.tsx src/transport/errorLifetime.test.ts src/transport/wsClient.lastError.test.ts`
+  - [x] 등장(한 마리, 여러 마리)과 퇴장을 받고, `count`가 없거나 0인 등장, `count`가 있는 퇴장, 빈 이름을 거부하는 사례가 있다
+  - [x] 스펙 §3.3의 세 문구와 받침 없는 이름의 조사를 확인하는 사례가 있다
+  - [x] 분류가 `이동`이고 전투 줄이 아니며, 일시 오류가 떠 있을 때 이 이벤트를 받아도 오류가 남음을 확인한다 (G6)
+  - [x] `describeSystemEvent.ts`와 `describeEvent.ts`의 머리 주석이 새 문장의 담당과 어긋나지 않는다
+  - [x] 커밋하기 전에 저장소 루트에서 `git diff HEAD --name-only -- packages/client/src/components/gameLogRows.ts packages/client/src/transport/wsClient.ts packages/client/src/transport/wsClient.eventLog.test.ts packages/client/src/App.rejections.test.tsx`의 출력이 비어 있다
+  - [x] `pnpm type-check`, `pnpm lint`, `pnpm --filter shared test`, `pnpm --filter client test`가 각각 exit 0으로 끝난다
+- **Done**: beee17c9c912f6cc231cfbe57f4367a602294bfd
 - **Commit**: `feat(shared): 배회 몬스터의 등장과 퇴장 이벤트를 더한다`
   ```
   배회 몬스터가 나타나거나 떠나도 로그에 아무 말이 없어, 이름 버튼을
