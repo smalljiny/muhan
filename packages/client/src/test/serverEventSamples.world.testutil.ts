@@ -165,6 +165,7 @@ export const WORLD_EVENT_SAMPLES = {
     type: 'character:spells',
     spells: [{ name: '회복', group: 'heal', manaCost: 2, targets: ['self', 'player'] }],
   },
+  'combat:state': { type: 'combat:state', fighting: true, opponentIds: ['m1'] },
   'map:result': {
     type: 'map:result',
     region: {

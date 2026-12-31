@@ -9,7 +9,7 @@ export type PlayTimeHandler = (tickSec: number) => void
  * 조립된 누적 처리기로 위임한다. 처리기는 `ws/liveWorldWiring.ts`가 꽂는다. 공통 계약(1회 바인딩·참조
  * 안정성 등)은 `lateBinding.ts`에 있다.
  *
- * boot는 이 슬롯을 맨 뒤에 등록한다(`registerWorldSlots.ts`).
+ * boot는 이 슬롯을 health-pulse 뒤에 등록한다(`registerWorldSlots.ts`).
  *
  * 바인딩 전에는 플레이어 세션이 없어 누적할 대상이 없다.
  */

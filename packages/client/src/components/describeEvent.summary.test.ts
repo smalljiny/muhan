@@ -159,3 +159,12 @@ describe('describeEvent character:spells', () => {
     expect(describeEvent(event)).toBeNull()
   })
 })
+
+describe('describeEvent combat:state', () => {
+  it.each<[string, ServerEvent]>([
+    ['싸우는 중', SERVER_EVENT_SAMPLES['combat:state']],
+    ['싸우지 않음', { type: 'combat:state', fighting: false, opponentIds: [] }],
+  ])('로그 줄을 쓰지 않도록 null을 돌려준다: %s', (_label, event) => {
+    expect(describeEvent(event)).toBeNull()
+  })
+})

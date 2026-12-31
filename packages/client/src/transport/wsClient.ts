@@ -13,7 +13,7 @@
 // sticky 오류(unauthorized·forbidden)는 새 transient 오류로 덮어쓰지 않고 dismissError()로만 지운다.
 // 게임 중에 받은 거절(rule_rejected)은 다시 협상을 시작하는 system:hello에서도 지운다.
 // 본인 설정(options)과 설정 목록을 로그에 그리는 방법은 이벤트를 기록할 때 함께 정한다(optionsState.ts).
-// 배운 주문(knownSpells)도 이벤트를 기록할 때 함께 바꾼다(knownSpellsState.ts).
+// 배운 주문(knownSpells)과 싸움 상태(combat)도 이벤트를 기록할 때 함께 바꾼다(knownSpellsState.ts, combatState.ts).
 // 지역 지도(mapState)도 그때 바꾸고, map:result는 로그에 적지 않는다(mapState.ts).
 // 줄임말 표(aliases)는 진입·재개 때 비운 뒤 alias:list{sync}로 다시 받고, alias:table마다 통째로 교체된다.
 // 명령 기록(commands)은 logCommand가 적은 내 명령, logNotice와 rejectLocally가 적은 클라이언트의 알림, logTip이 적은 처음 생긴 일의 안내다. 보내지 않고 로그에만 남기며, 이벤트와 같은 번호를 이어 써 순서를 잇는다.
@@ -32,6 +32,7 @@ import {
 } from 'shared/protocol'
 import { aliasesFromTable } from './aliasState.js'
 import { appendBounded, commandsFrom } from './appendBounded.js'
+import { nextCombatState, type CombatState } from './combatState.js'
 import { clearsLastErrorOn, isRejection, isStickyError, type LastError } from './errorLifetime.js'
 import { nextInventory, type InventoryState } from './inventoryState.js'
 import { nextKnownSpells, type KnownSpells } from './knownSpellsState.js'
@@ -232,6 +233,8 @@ export interface WsClientSnapshot {
    * session:entered·resumed에서 비우는 규칙은 options와 같다.
    */
   knownSpells: KnownSpells | null
+  /** 본인이 싸우는 중인지와 보이는 상대. 모르면 null이고 끊겨도 null이다. combat:state가 통째로 바꾼다. */
+  combat: CombatState | null
   /** 지역 지도와 그것을 청한 일. 바뀔 때만 새 객체다. */
   mapState: MapState
   /**
@@ -276,6 +279,7 @@ export class WsClient {
     inventory: null,
     options: null,
     knownSpells: null,
+    combat: null,
     aliases: [],
     mapState: NO_MAP,
   }
@@ -679,6 +683,7 @@ export class WsClient {
     this.snapshot = {
       ...this.snapshot,
       statsStale: true,
+      combat: null,
       mapState: mapDisconnected(this.snapshot.mapState),
     }
     this.setStatus('disconnected')
@@ -734,10 +739,10 @@ export class WsClient {
     return { seq, event }
   }
 
-  /** 이벤트를 로그에 적는다. 스탯, 설정, 배운 주문은 로그와 어긋난 채 그려지지 않게 같은 스냅샷에서 바꾼다. */
+  /** 이벤트를 로그에 적는다. 스탯, 설정, 배운 주문, 싸움 상태는 로그와 어긋난 채 그려지지 않게 같은 스냅샷에서 바꾼다. */
   private recordEvent(event: ServerEvent): void {
     const { events, olderChat, commands, session, room } = this.snapshot
-    const { stats, statsStale, options, knownSpells } = this.snapshot
+    const { stats, statsStale, options, knownSpells, combat } = this.snapshot
     const { characterId } = session
     const mapState = nextMapState(this.snapshot.mapState, event, {
       characterId,
@@ -761,6 +766,7 @@ export class WsClient {
       statsStale: event.type === 'character:stats' ? false : statsStale,
       options: nextOptions(options, event, characterId),
       knownSpells: nextKnownSpells(knownSpells, event, characterId),
+      combat: nextCombatState(combat, event, characterId),
       mapState,
     }
     this.notify()

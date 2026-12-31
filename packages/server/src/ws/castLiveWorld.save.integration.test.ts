@@ -163,6 +163,11 @@ describe('주문 시전 → write-behind 저장 (실 소켓 · 실 Mongo)', () =
       killed: false,
     })
     expect(await s.reader.next()).toMatchObject({ type: 'character:stats' })
+    expect(await s.reader.next()).toEqual({
+      type: 'combat:state',
+      fighting: true,
+      opponentIds: [CREATURE_ID],
+    })
     expect(combatRngScript.remaining()).toBe(0)
     // 전제 — 성장량이 피해와 다르다(exp/hpmax 비례가 적용된다).
     expect(EXPECTED_GROWTH).not.toBe(EXPECTED_DAMAGE)

@@ -16,6 +16,7 @@ import type { BoardStore } from '../board/boardStore.js'
 import type { MemoStore } from '../memo/memoStore.js'
 import type { FingerStore } from '../finger/fingerStore.js'
 import type { VoteStore } from '../repo/voteRepository.js'
+import type { CombatStateHandler } from '../world/combatStateBinding.js'
 import type { PlayTimeHandler } from '../world/playTimeBinding.js'
 import type { FamilyStore } from '../family/familyStore.js'
 import type { HouseDirectory } from '../house/houseDirectory.js'
@@ -220,6 +221,11 @@ export interface LiveWorldWiringBundle {
    * `world/playTimeBinding.ts` 헤더. 없으면 누적·정산이 없다.
    */
   readonly bindPlayTime?: (handler: PlayTimeHandler) => void
+  /**
+   * 싸움 상태 지연 바인딩 슬롯의 `bind`(선택) — 2회 바인딩 금지 계약은 `world/lateBinding.ts`, 슬롯은
+   * `world/combatStateBinding.ts` 헤더. 없으면 틱 끝의 검사가 없어 남이 바꾼 상태는 본인의 다음 명령 뒤에 간다.
+   */
+  readonly bindCombatState?: (handler: CombatStateHandler) => void
   /** 누적 접속 시간 벽시계(epoch ms, 테스트 seam). 기본은 `systemWallClockMs`다. */
   readonly wallNowMs?: () => number
 }

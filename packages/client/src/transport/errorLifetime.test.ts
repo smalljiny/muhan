@@ -136,6 +136,7 @@ const NON_CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'chat:notice',
   'character:stats',
   'character:spells',
+  'combat:state',
   'combat:round',
   'combat:observed',
   'combat:pvpReceived',
@@ -238,6 +239,12 @@ describe('clearsTransientErrorOn', () => {
 
   it('배운 주문 목록은 일시 오류를 해제하지 않는다', () => {
     expect(clearsTransientErrorOn({ type: 'character:spells', spells: [] })).toBe(false)
+  })
+
+  it('싸움 상태는 일시 오류를 해제하지 않는다', () => {
+    expect(clearsTransientErrorOn({ type: 'combat:state', fighting: false, opponentIds: [] })).toBe(
+      false,
+    )
   })
 
   it('이미 완료한 임무 안내는 일시 오류를 해제하지 않는다', () => {

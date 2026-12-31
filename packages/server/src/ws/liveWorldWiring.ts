@@ -29,6 +29,7 @@ import type { ReleaseStealth } from './stealthRelease.js'
 import { createRoomBroadcast } from './roomBroadcast.js'
 import { createRoomChangedNotifier } from './roomChangedNotifier.js'
 import { createRoomViewSources } from './roomViewSources.js'
+import { createCombatStateNotifier } from './combatStateNotifier.js'
 import { createWanderNoticeNotifier } from './wanderNoticeNotifier.js'
 import {
   createCreatureRemovedHandler,
@@ -203,7 +204,7 @@ export interface LiveWorldWiring {
    * 세션 종료(되쓰기 후 제거)가 같은 참조를 본다. 세 소비자가 갈리면 hp가 갈래마다 다르게 보인다.
    */
   readonly combatRegistry: CombatRegistry
-  /** 세션 종료 수명 어댑터(전투상태 되쓰기 → markCharacterDirty → release(적대 정리 → 점유 해제 → 남은 대기 기억 → 전투상태 제거)). liveWorldBinding.entry.release와 같은 인스턴스를 배후에 둔다. */
+  /** 세션 종료 수명 어댑터(전투상태 되쓰기 → markCharacterDirty → 싸움 상태 기억 지움 → release(적대 정리 → 점유 해제 → 남은 대기 기억 → 전투상태 제거)). liveWorldBinding.entry.release와 같은 인스턴스를 배후에 둔다. */
   readonly lifecyclePort: SessionLifecyclePort
   /**
    * characters 전체 문서 스냅샷 seam(bundle.markDirty를 1회 감싼 단일 인스턴스). moveDeps·lifecyclePort가
@@ -400,12 +401,22 @@ export function createLiveWorldWiring(
     resolveActorFlags,
   )
 
+  // 싸움 상태 통지기 — 방 뷰와 같은 시야 입력으로 **1회** 만들어 진입 바인딩, 세션 종결, 틱 슬롯이 공유한다(#3).
+  const combatState = createCombatStateNotifier({
+    liveRegistry: bundle.liveRegistry,
+    resolveRoom,
+    sightSources: roomViewSources,
+    sendToCharacter,
+    logger: bundle.logger,
+  })
+
   const liveWorldBinding: LiveWorldBinding = {
     entry,
     resolveRoom: resolveRoomById,
     ...roomViewSources,
     // 진입 뷰 `character:stats` 유효 최대치 판정 시계 — 배치 래퍼·핸들러와 같은 묶음 시계다.
     now: bundle.now,
+    combatState,
   }
 
   // 이동 방송 seam — 진입 코어와 같은 presence 방송기 인스턴스를 넣는다(moved-out·moved-in).
@@ -438,11 +449,15 @@ export function createLiveWorldWiring(
     wallNowMs: bundle.wallNowMs ?? systemWallClockMs,
     logger: bundle.logger,
   })
-  // 세션 종료 수명 어댑터 — release는 진입 코어의 것을 그대로 주입해 같은 레지스트리/방을 정리한다(#3).
+  // 세션 종료 수명 어댑터 — release는 진입 코어의 것을 주입해 같은 레지스트리/방을 정리한다(#3). 싸움 상태의 기억을
+  // 먼저 지워 뒤 단계가 던져도 남지 않는다.
   // combatRegistry도 같은 인스턴스를 주어 종료 시 전투로 깎인 hp·mp가 캐릭터 문서로 되쓰인다.
   const lifecyclePort = createLiveSessionLifecycleAdapter({
     liveRegistry: bundle.liveRegistry,
-    release: (characterId) => entry.release(characterId),
+    release: (characterId) => {
+      combatState.forget(characterId)
+      entry.release(characterId)
+    },
     markCharacterDirty,
     combatRegistry,
     settlePlayTime: playTime.settle,
@@ -611,6 +626,8 @@ export function createLiveWorldWiring(
   })
   // 접속 시간 누적 처리기 — 위 수명 어댑터와 같은 원장이다.
   bundle.bindPlayTime?.(() => playTime.tick())
+  // 틱 끝의 싸움 상태 검사 — 진입·명령 뒤의 검사와 같은 통지기라 같은 기억과 견준다.
+  bundle.bindCombatState?.(() => combatState.syncAll())
 
   return {
     liveWorldBinding,

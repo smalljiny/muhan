@@ -308,8 +308,9 @@ describe('대화 주문 행동 → 본인·관찰자 이벤트·사망·저장 (
     ask(t.a, '포졸', '치료')
 
     const attack = { kind: 'attack' } as const
-    expect(await take(t.a, 2)).toEqual([
+    expect(await take(t.a, 3)).toEqual([
       replied('포졸', '덤벼', attack),
+      { type: 'combat:state', fighting: true, opponentIds: ['mon-guard'] },
       replied('포졸', '치료', { kind: 'castRefused' }),
     ])
     expect(await take(t.b, 2)).toEqual([observed('포졸', '덤벼', attack), observed('포졸', '치료')])

@@ -353,9 +353,13 @@ describe('handleSessionFrame (3층 — handleInput + applyTransition 결합)', (
 
 // ── Story 4: 월드 진입 seam(liveWorld) — hydrate→enterWorld→place→world:room ──────
 
-/** 진입 코어 없이 만든 liveWorld의 기본 답 — 낡지 않았고, 종결된 엔트리가 없다. */
-const FRESH_READ: Pick<SessionLiveWorld, 'isFresh' | 'captureRelease'> = {
+/** 진입 뷰의 끝에 가는 싸움 상태. */
+const AT_PEACE: Extract<ServerEvent, { type: 'combat:state' }> = { type: 'combat:state', fighting: false, opponentIds: [] }
+
+/** 진입 코어 없이 만든 liveWorld의 기본 답 — 낡지 않았고, 종결된 엔트리가 없고, 싸우지 않는다. */
+const FRESH_READ: Pick<SessionLiveWorld, 'isFresh' | 'captureRelease' | 'combatState'> = {
   isFresh: () => true,
+  combatState: () => AT_PEACE,
   captureRelease: (_characterId, run) => ({ result: run(), released: undefined }),
 }
 
@@ -434,7 +438,7 @@ function makeRoomView(
 }
 
 describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', () => {
-  it('배치(entry): enterWorld→place→session:entered→world:room→inventory:snapshot→character:spells→character:stats 순서로 발생시키고 place는 1회, world:room은 exit 이름을 싣는다', async () => {
+  it('배치(entry): enterWorld→place→session:entered→world:room→inventory:snapshot→character:spells→character:stats→combat:state 순서로 발생시키고 place는 1회, world:room은 exit 이름을 싣는다', async () => {
     const R = 501
     const live: LiveCharacter = {
       character: makeLiveCharacter(SEED_CHARACTER_ID, R),
@@ -478,7 +482,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
     expect(hydrate).toHaveBeenCalledWith(SEED_CHARACTER_ID)
     expect(place).toHaveBeenCalledTimes(1)
     // 순서 불변식: register(enterWorld) → place → session:entered → world:room → inventory:snapshot
-    // → character:spells → character:stats(진입 뷰의 마지막 프레임).
+    // → character:spells → character:stats → combat:state(진입 뷰의 마지막 프레임).
     expect(order).toEqual([
       'enterWorld',
       'place',
@@ -487,6 +491,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       'emit:inventory:snapshot',
       'emit:character:spells',
       'emit:character:stats',
+      'emit:combat:state',
     ])
     // 진입 스냅샷은 정확히 1회, 착용품 포함 라이브 인벤 전체를 순서대로 싣는다(#222 §3.5).
     expect(events.filter((e) => e.type === 'inventory:snapshot')).toEqual([
@@ -560,6 +565,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
         place: (l) => entry.place(l),
         isFresh: (l) => entry.isFresh(l),
         captureRelease: (id, run) => entry.captureRelease(id, run),
+        combatState: () => AT_PEACE,
         roomSummary: (roomId) => {
           const r = rooms.get(roomId)
           return r === undefined ? undefined : makeRoomView(r.roomId, r.exits.map((e) => e.name))
@@ -631,6 +637,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
         place: (l) => entry.place(l),
         isFresh: (l) => entry.isFresh(l),
         captureRelease: (id, run) => entry.captureRelease(id, run),
+        combatState: () => AT_PEACE,
         roomSummary: (roomId) => {
           const r = rooms.get(roomId)
           return r === undefined ? undefined : makeRoomView(r.roomId, r.exits.map((e) => e.name))
@@ -651,7 +658,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
     // currentRoom은 라이브 값으로 보존된다(디스크 문서로 덮어쓰지 않음).
     expect(registry.get(SEED_CHARACTER_ID)?.character.currentRoom).toBe(R)
     // resumed + world:room이 여전히 발생한다(재연결 클라도 위치가 필요 — D-C). 그 뒤 기존 라이브 엔트리의
-    // 인벤으로 진입 스냅샷이 정확히 1회 나가고(#222 §3.5), 같은 엔트리의 문서로 스탯 스냅샷이 마지막에 나간다.
+    // 인벤으로 진입 스냅샷이 정확히 1회 나가고(#222 §3.5), 같은 엔트리의 문서로 스탯 스냅샷이, 끝에 싸움 상태가 나간다.
     const resumedEntry = registry.get(SEED_CHARACTER_ID)
     if (resumedEntry === undefined) throw new Error('registry entry missing')
     expect(events).toEqual([
@@ -664,6 +671,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       },
       { type: 'character:spells', spells: [] },
       characterStatsEvent(resumedEntry.character, ENTRY_NOW),
+      AT_PEACE,
     ])
   })
 
@@ -715,6 +723,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
         place: (l) => entry.place(l),
         isFresh: (l) => entry.isFresh(l),
         captureRelease: (id, run) => entry.captureRelease(id, run),
+        combatState: () => AT_PEACE,
         roomSummary: (roomId) => makeRoomView(roomId, ['남']),
       },
     }
@@ -772,8 +781,8 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
         items: [{ id: 'obj-b', name: '횃불', equipped: false, slot: null }],
       },
     ])
-    // 스탯 스냅샷도 실명과 무관하게 진입 뷰의 마지막 프레임으로 나간다.
-    expect(events.at(-1)).toEqual(characterStatsEvent(live.character, ENTRY_NOW))
+    // 스탯 스냅샷과 싸움 상태도 실명과 무관하게 진입 뷰의 끝에 나간다.
+    expect(events.slice(-2)).toEqual([characterStatsEvent(live.character, ENTRY_NOW), AT_PEACE])
   })
 
   it('close-race: hydrate await 뒤 isClosed면 enterWorld·place 없이 bail한다(hydrate는 부수효과 없음)', async () => {
@@ -845,6 +854,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       { type: 'inventory:snapshot', reason: 'entry', items: [] },
       { type: 'character:spells', spells: [] },
       characterStatsEvent(created.character, ENTRY_NOW),
+      AT_PEACE,
     ])
   })
 

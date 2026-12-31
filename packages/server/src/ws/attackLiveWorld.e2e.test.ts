@@ -347,7 +347,7 @@ function buildHarness(creature: CreatureInstance): AttackHarness {
 
 /**
  * 소켓을 connect→hello→ready→characterList→selectCharacter→entered→world:room→inventory:snapshot
- * →character:spells→character:stats까지 왕복시킨다(형제 스위트 `enterWorld` 미러 — 배치가 발생시키는 여분 `world:room`·진입 인벤
+ * →character:spells→character:stats→combat:state까지 왕복시킨다(형제 스위트 `enterWorld` 미러 — 배치가 발생시키는 여분 `world:room`·진입 인벤
  * 스냅샷 `inventory:snapshot{reason:'entry'}`·진입 스탯 스냅샷 `character:stats` 프레임을 명시 소비하고,
  * 두 스냅샷은 `inventory`·`stats`로 돌려준다).
  */
@@ -372,6 +372,7 @@ async function enterWorld(
   const inventory = await reader.next() // inventory:snapshot{reason:'entry'}(진입 인벤 동기화)
   await reader.next() // character:spells(배운 주문 목록)
   const stats = await reader.next() // character:stats(진입 스탯 스냅샷)
+  await reader.next() // combat:state(진입 싸움 상태)
   return { reader, entered, room, inventory, stats }
 }
 
@@ -513,6 +514,12 @@ describe('공격 end-to-end (실 소켓 · 실 월드 틱)', () => {
       experience: CHAR_EXPERIENCE, // 생존 = 보상 없음.
       hpCurrent: CHAR_HP, // 몬스터가 반격하지 않으므로 공격자 HP는 불변이다.
     })
+    // 살아남은 몬스터가 공격자를 적으로 두어 싸움 상태가 바뀐다.
+    expect(await s.reader.next()).toEqual({
+      type: 'combat:state',
+      fighting: true,
+      opponentIds: [CREATURE_ID],
+    })
 
     // 몬스터는 살아남았고 실제로 피해를 입었다(라이브 방 노드 관측 — 프레임의 died:false와 일치).
     expect(h.room.creatures).toHaveLength(1)
@@ -649,6 +656,11 @@ describe('공격 end-to-end (실 소켓 · 실 월드 틱)', () => {
     expect(await s.reader.next()).toMatchObject({ type: 'combat:attacked', hit: true, died: false })
     const before = await s.reader.next()
     expect(before).toMatchObject({ type: 'character:stats', hpCurrent: CHAR_HP })
+    expect(await s.reader.next()).toEqual({
+      type: 'combat:state',
+      fighting: true,
+      opponentIds: [CREATURE_ID],
+    })
 
     // ── 2) 월드 틱 진행 — 쿨다운(1초)을 넉넉히 넘긴다. ───────────────────────────
     const ticks = ATTACK_COOLDOWN_INTERVAL + 5

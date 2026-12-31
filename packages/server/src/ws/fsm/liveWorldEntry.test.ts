@@ -21,7 +21,11 @@ function makePlaced(currentRoom: number): LiveCharacter {
 /** 진입 시점 틱(`SessionLiveWorld.now`) — `character:stats` 유효 최대치 판정 기준. */
 const NOW = 5000
 
-function makeLiveWorld(summary: ReturnType<SessionLiveWorld['roomSummary']>): SessionLiveWorld {
+/** `combatState`는 주지 않으면 해석되지 않은 방처럼 `undefined`다. */
+function makeLiveWorld(
+  summary: ReturnType<SessionLiveWorld['roomSummary']>,
+  combatState?: ReturnType<SessionLiveWorld['combatState']>,
+): SessionLiveWorld {
   return {
     hydrate: vi.fn(),
     place: vi.fn((l: LiveCharacter) => l),
@@ -29,11 +33,12 @@ function makeLiveWorld(summary: ReturnType<SessionLiveWorld['roomSummary']>): Se
     captureRelease: (_characterId, run) => ({ result: run(), released: undefined }),
     roomSummary: vi.fn(() => summary),
     now: vi.fn(() => NOW),
+    combatState: vi.fn(() => combatState),
   }
 }
 
 describe('emitEntryView', () => {
-  it('world:room → inventory:snapshot{entry} → character:spells → character:stats 순서로 유효 엔트리에서 투영해 보낸다', () => {
+  it('world:room → inventory:snapshot{entry} → character:spells → character:stats → combat:state 순서로 유효 엔트리에서 투영해 보낸다', () => {
     const view = {
       roomId: 7,
       name: '방-7',
@@ -45,7 +50,8 @@ describe('emitEntryView', () => {
       creatures: [],
       trainingClass: null,
     }
-    const liveWorld = makeLiveWorld(view)
+    const fighting = { type: 'combat:state' as const, fighting: true, opponentIds: ['7:m0'] }
+    const liveWorld = makeLiveWorld(view, fighting)
     const events: ServerEvent[] = []
     const placed = makePlaced(7)
 
@@ -53,6 +59,7 @@ describe('emitEntryView', () => {
 
     // 관찰자는 진입하는 본인이다 — 숨은 점유자 필터가 본인 기준으로 걸린다(#247).
     expect(liveWorld.roomSummary).toHaveBeenCalledWith(7, 'char-1')
+    expect(liveWorld.combatState).toHaveBeenCalledWith('char-1')
     expect(events).toEqual([
       { type: 'world:room', ...view },
       {
@@ -62,6 +69,7 @@ describe('emitEntryView', () => {
       },
       { type: 'character:spells', spells: [] },
       characterStatsEvent(placed.character, NOW),
+      fighting,
     ])
   })
 
@@ -81,7 +89,7 @@ describe('emitEntryView', () => {
     expect(sent[0]?.spells.map(({ name }) => name)).toEqual(['회복'])
   })
 
-  it('방이 미해석이면 world:room만 생략하고 인벤·주문 목록·스탯 스냅샷을 보낸다', () => {
+  it('방이 미해석이면 world:room과 combat:state를 생략하고 인벤·주문 목록·스탯 스냅샷을 보낸다', () => {
     const events: ServerEvent[] = []
 
     emitEntryView(makeLiveWorld(undefined), makePlaced(404), (e) => void events.push(e))

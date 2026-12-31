@@ -219,7 +219,7 @@ export function connect(url: string, cookie: string): WebSocket {
   return newAuthedClient(url, { cookie })
 }
 
-/** `character:spells`를 뺀 진입 프레임 4종과 이후 프레임 리더. */
+/** `character:spells`와 `combat:state`를 뺀 진입 프레임 4종과 이후 프레임 리더. */
 export interface EnteredSession {
   readonly reader: MessageReader
   readonly entered: ServerEvent
@@ -230,8 +230,8 @@ export interface EnteredSession {
 
 /**
  * 진입 헬퍼 — connect→hello→ready→characterList→selectCharacter 뒤 진입 프레임
- * `session:entered|resumed → world:room → inventory:snapshot{reason:'entry'} → character:spells → character:stats`를
- * 읽고, `character:spells`를 뺀 넷을 돌려준다.
+ * `session:entered|resumed → world:room → inventory:snapshot{reason:'entry'} → character:spells → character:stats →
+ * combat:state`를 읽고, `character:spells`와 `combat:state`를 뺀 넷을 돌려준다.
  * 리더는 소켓 생성 직후(첫 프레임 전) 만들어야 하므로 이 헬퍼를 소켓 생성 직후 부른다.
  */
 export async function enterWorld(client: WebSocket, characterId: string): Promise<EnteredSession> {
@@ -246,6 +246,7 @@ export async function enterWorld(client: WebSocket, characterId: string): Promis
   const inventory = await reader.next()
   await reader.next() // character:spells
   const stats = await reader.next()
+  await reader.next() // combat:state
   return { reader, entered, room, inventory, stats }
 }
 
