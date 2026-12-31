@@ -357,6 +357,55 @@ describe('ConnectionPlug 길게 누르기', () => {
     expect(onDisconnect).not.toHaveBeenCalled()
   })
 
+  describe.each<readonly [string, () => void]>([
+    ['창이 초점을 잃은', () => fireEvent.blur(window)],
+    ['문서가 가려진', () => fireEvent(document, new Event('visibilitychange'))],
+  ])('%s 뒤', (_name, interrupt) => {
+    it.each([
+      ['ready', 100],
+      ['ready', 500],
+      ['connecting', 500],
+      ['disconnected', 100],
+      ['disconnected', 500],
+    ] as const)('%s에서 %dms 누르던 손을 떼도 아무 일도 하지 않는다', (status, held) => {
+      const { onReconnect, onDisconnect } = renderPlug(status)
+
+      press()
+      wait(held)
+      interrupt()
+      wait(500)
+      lift()
+      click()
+
+      expect(cutButton()).not.toBeInTheDocument()
+      expect(onReconnect).not.toHaveBeenCalled()
+      expect(onDisconnect).not.toHaveBeenCalled()
+    })
+
+    it.each(['ready', 'disconnected'] as const)(
+      '%s에서 길게 누르기 메뉴를 막지 않는다',
+      (status) => {
+        renderPlug(status)
+
+        press()
+        interrupt()
+
+        expect(fireEvent.contextMenu(plug())).toBe(true)
+      },
+    )
+
+    it('새로 누르면 다시 듣는다', () => {
+      const { onReconnect } = renderPlug('disconnected')
+
+      press()
+      interrupt()
+      lift()
+      tap()
+
+      expect(onReconnect).toHaveBeenCalledTimes(1)
+    })
+  })
+
   it('누르는 동안에만 길게 누르기 메뉴를 막는다', () => {
     renderPlug('ready')
     // 기본 동작을 막으면 fireEvent가 거짓을 준다.

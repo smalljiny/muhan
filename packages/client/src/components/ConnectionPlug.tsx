@@ -97,7 +97,7 @@ interface Press {
   /** 누르기 시작한 때의 모양. */
   readonly shape: PlugShape
   readonly startedAt: number
-  /** 누르는 중, 떼거나 벗어나서 그만둠, 할 일을 이미 함. */
+  /** 누르는 중, 떼거나 벗어나서 그만둠, 할 일을 이미 했거나 취소되어 뒤따르는 click을 버림. */
   readonly phase: 'down' | 'over' | 'done'
 }
 
@@ -133,6 +133,23 @@ function usePlugPress(shape: PlugShape, onTap: () => void, onHeld: () => void) {
       onHeld()
     },
   })
+
+  // 창이 초점을 잃거나 문서가 가려지면 누름을 취소한다. 돌아와서 손을 떼도 아무 일도 하지 않는다. 고리가 돌지 않는
+  // 끊긴 상태의 누름도 취소해야 하므로 useHold가 아니라 여기서 듣는다.
+  const { cancel } = hold
+  useEffect(() => {
+    const interrupt = () => {
+      if (pressed.current?.phase !== 'down') return
+      pressed.current = { ...pressed.current, phase: 'done' }
+      cancel()
+    }
+    window.addEventListener('blur', interrupt)
+    document.addEventListener('visibilitychange', interrupt)
+    return () => {
+      window.removeEventListener('blur', interrupt)
+      document.removeEventListener('visibilitychange', interrupt)
+    }
+  }, [cancel])
 
   const onPointerDown = (event: PointerEvent) => {
     if (!event.isPrimary || event.button !== 0) return

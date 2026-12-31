@@ -1,5 +1,5 @@
-// 버튼을 정한 시간 동안 누르고 있는지 센다. 창이 초점을 잃음과 문서가 가려짐은 여기서 취소하고, 떼기, 버튼을 벗어남,
-// 포인터 취소는 부르는 쪽이 cancel로 알린다.
+// 버튼을 정한 시간 동안 누르고 있는지 센다. 떼기, 버튼을 벗어남, 창이 초점을 잃음 같은 취소는 부르는
+// 쪽이 cancel로 알린다.
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 
 /** 다 찰 때까지 누르는 시간. */
@@ -29,22 +29,15 @@ export function useHold({ resetKey, onHeld }: HoldOptions) {
 
   const start = () => {
     cancel()
-    const listening = new AbortController()
-    const { signal } = listening
     const timer = setTimeout(() => {
       cancel()
       onHeldRef.current()
     }, HOLD_MS)
-    window.addEventListener('blur', cancel, { signal })
-    document.addEventListener('visibilitychange', cancel, { signal })
-    stopRef.current = () => {
-      clearTimeout(timer)
-      listening.abort()
-    }
+    stopRef.current = () => clearTimeout(timer)
     setHolding(true)
   }
 
-  // resetKey가 바뀔 때와 사라질 때 타이머와 청자를 치운다.
+  // resetKey가 바뀔 때와 사라질 때 타이머를 치운다.
   useLayoutEffect(() => cancel, [resetKey, cancel])
 
   return { holding, start, cancel }

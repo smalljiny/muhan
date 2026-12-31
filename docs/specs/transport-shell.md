@@ -32,7 +32,7 @@
 - `src/components/RegionMap.tsx`·`useRegionMap.ts`·`src/transport/mapState.ts` — 로그의 자리나 화면 전체에 겹쳐 여는 지역 지도와 그 상태. `map:result`는 로그에 적지 않는다. `지도` 버튼(`MapButton.tsx`)은 넓은 화면의 방 패널과 좁은 화면의 출구 줄 끝에 있다. 기준은 [`region-map.md`](region-map.md)다.
 - `src/components/InputArea.tsx` — 로그 아래의 입력 영역. 연 주문 서랍(`SpellDrawer`), 추천 버튼(`SuggestionBar`), 명령 입력란(`CommandInput`), 접어 둔 `추가 입력`(`<details>`) 순서다. 서랍의 여닫음을 들고 있고 저장하지 않는다. 입력줄의 글을 들고 있어 추천을 정하고 채운다. `App`이 준 줄임말 표로 그 글이 방 말하기로 나가는지도 가려 `CommandInput`에 `saying`으로 넘긴다. 편지나 게시글을 쓰는 동안에는 `CommandInput` 자리에 `ComposeBox`가 온다. `추가 입력`에는 `ChannelFilter`, `TextSizePicker`, `TellSoundCheckbox`가 있다. 좁은 화면에서는 서랍과 추천 버튼 사이에 출구 줄, 맨 아래에 패널을 여는 버튼과 `설정`, `로그아웃` 버튼이 더 온다.
 - `src/components/ComposeBox.tsx` — 편지와 게시글을 쓰는 여러 줄 칸(§글쓰기 칸). 쓰는 글을 들고 있다. 글 칸이 낮아지면 쓰고 있는 끝줄을 다시 보인다.
-- `src/components/Header.tsx` — 로고(`<h1>`, 대체 문구 `무한대전`), 지금 있는 방의 이름, `ConnectionStatus`, `설정` 버튼, `로그아웃` 버튼. 방이 없거나 가려졌으면 이름을 보이지 않는다. 좁은 화면에서는 방 이름과 `설정` 버튼을 빼고, `ConnectionStatus` 대신 `ConnectionPlug`를, 진입한 뒤에는 그 앞에 `VitalsSummary`를 둔다. `App`은 진입한 뒤에만 `stats`와 `statsStale`을 넘긴다.
+- `src/components/Header.tsx` — 로고(`<h1>`, 대체 문구 `무한대전`), 지금 있는 방의 이름, `ConnectionStatus`, `설정` 버튼, `로그아웃` 버튼. 방이 없거나 가려졌으면 이름을 보이지 않는다. 좁은 화면에서는 방 이름과 `설정` 버튼을 빼고, `ConnectionStatus` 대신 `ConnectionPlug`를, 진입한 뒤에는 그 앞에 `VitalsSummary`를 둔다. `App`은 `stats`를 진입한 뒤에만 넘기고 그 전에는 `null`을 넘긴다. `statsStale`은 늘 넘기며, `stats`가 `null`이면 `VitalsSummary`는 아무것도 그리지 않는다.
 - `src/components/VitalsSummary.tsx` — 좁은 화면의 머리글에 두는 체력과 도력(`role="group"`, 이름 `체력과 도력`). 막대는 `meter`이고 최대치가 감춰져도 `meter`가 전한다. 최대치를 감추는 일과 두 줄로 나누는 일은 CSS의 flex 줄바꿈이 하고 폭을 재는 코드는 없다. `stale`이 참이면 흐리게 그리고 묶음에 `연결이 끊겨 지금 값이 아닙니다`라는 설명을 잇는다.
 - `src/components/useOptionsButton.ts` — `설정` 버튼을 머리글과 패널 버튼 옆 가운데 어느 쪽에 그릴지 정하고, 폭이 바뀌면 초점을 새 자리의 버튼으로 옮긴다(§설정 버튼).
 - `src/components/EntryScreen.tsx` — 진입 전 단계(연결 중·선택·생성)의 화면([`session-entry.md`](session-entry.md)).
@@ -606,6 +606,7 @@ Vite 프록시(`vite.config.ts`)는 CSWSH를 브라우저 실제 Origin으로 �
 
 - 끊기는 `WsClient.disconnect()`를 부른다. 스스로 끊은 뒤에도 자동으로 다시 연결하지 않는다.
 - 떼기, 버튼 밖으로 벗어남, 포인터 취소, 창이 초점을 잃음, 문서가 가려짐, 연결 상태가 바뀜에서 길게 누르기를 취소한다. 연결 중의 세 값은 한 상태로 보아 그 사이의 변화로는 취소하지 않는다.
+- 창이 초점을 잃거나 문서가 가려져 취소된 누름은 어느 상태에서든 손을 떼도 아무 일도 하지 않는다.
 - 누르기 시작한 때와 상태가 달라졌으면 뒤따르는 click을 버린다. 다 차서 끊긴 뒤나 누르는 사이 서버가 끊은 뒤에 손을 떼도 다시 연결되지 않는다. 키보드의 click은 버리지 않는다.
 - 휴대폰은 길게 누른 터치에 click을 내지 않을 수 있어, 0.3초 이상 누른 것은 뗄 때 바로 처리하고 뒤따르는 click을 버린다.
 - 더블클릭은 한 번으로 본다.
