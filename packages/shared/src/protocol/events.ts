@@ -111,6 +111,7 @@ import {
 import {
   worldRoomEventSchema,
   worldPresenceEventSchema,
+  worldWanderedEventSchema,
   worldHidEventSchema,
   worldHideObservedEventSchema,
   worldUnveiledEventSchema,
@@ -162,6 +163,7 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   sessionResumedEventSchema,
   worldRoomEventSchema,
   worldPresenceEventSchema,
+  worldWanderedEventSchema,
   // 채팅 발화·외침 전파·이야기·듣기거부 통지 — 규칙은 chatEvents.ts 머리말이 담당한다.
   chatEvents.chatSaidEventSchema,
   chatEvents.chatYellEchoedEventSchema,

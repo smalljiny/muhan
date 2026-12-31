@@ -21,6 +21,7 @@ import type { CarryRoller, CreatureRng } from './creatureFactory.js'
 import type { WorldTickSlot } from './worldClock.js'
 import type { MoveActor } from './moveTypes.js'
 import type { OnRoomChanged } from './roomChangedBinding.js'
+import type { OnCreatureWandered } from './wanderNoticeBinding.js'
 import { checkRoomExits } from './checkExits.js'
 
 /**
@@ -47,8 +48,8 @@ import { checkRoomExits } from './checkExits.js'
  * 받는다. 미주입 시 각 슬롯 모듈의 결정적 기본값(defaultSpawnRng·identity·neverFireRng·defaultInvasionRng·
  * 빈손)을 쓴다. boot는 `createWorldRngs(defaultCombatRng)`로 앞의 세 개만 주입하고 `invasionRng`는 주입하지
  * 않는다(침공 꺼짐). `carryRoller`는 perm 리스폰(값 변동 없음)과 random 배회(값 ±10% 변동)에만 넘긴다.
- * 그 밖의 deps는 전투·방송 seam(onCombatTick·onCreatureRemoved·onRoomChanged·broadcast)과 테스트 격리용 주입
- * (templates·events·worldRoot)이다.
+ * 그 밖의 deps는 전투·방송 seam(onCombatTick·onCreatureRemoved·onCreatureWandered·onRoomChanged·
+ * broadcast)과 테스트 격리용 주입(templates·events·worldRoot)이다.
  */
 export interface WorldRuntimeDeps {
   /** 훅 `now` 단일 소스 — index.ts가 `() => worldClock.currentTick()`을 주입한다. */
@@ -90,6 +91,12 @@ export interface WorldRuntimeDeps {
    * 원장 폐기 핸들러는 라이브 월드 조립이 나중에 꽂는다(`creatureRemovedBinding.ts` 헤더).
    */
   readonly onCreatureRemoved?: OnCreatureRemoved
+  /**
+   * 배회 통지(기본 no-op) — creatureTick(wander-out의 퇴장)과 randomSpawn(등장)에 **같은 참조**를 넘긴다.
+   * boot는 `createCreatureWanderedBinding()` 슬롯의 참조를 넘긴다(`wanderNoticeBinding.ts` 헤더). 배회가 아닌
+   * 침공 슬롯과 perm 리스폰(`onRoomEntered`)에는 넘기지 않는다.
+   */
+  readonly onCreatureWandered?: OnCreatureWandered
   /**
    * 방 표시 변화 통지(기본 no-op) — creatureTick(wander-out·scavenge)과 randomSpawn(배회 진입)에 **같은 참조**를
    * 넘긴다. boot는 `createRoomChangedBinding()` 슬롯의 참조를 넘기고, 방 점유자에게 `world:room`을 다시 보내는
@@ -141,6 +148,7 @@ export function createWorldRuntime(
     rng: deps.autonomicRng,
     onCombatTick: deps.onCombatTick,
     onCreatureRemoved: deps.onCreatureRemoved,
+    onCreatureWandered: deps.onCreatureWandered,
     onRoomChanged: deps.onRoomChanged,
   })
   const randomSpawn = createRandomSpawn({
@@ -150,6 +158,7 @@ export function createWorldRuntime(
     rng: deps.spawnRng,
     creatureRng: deps.creatureRng,
     carryRoller: deps.carryRoller,
+    onCreatureWandered: deps.onCreatureWandered,
     onRoomChanged: deps.onRoomChanged,
   })
   const invasionSlots = createInvasion({

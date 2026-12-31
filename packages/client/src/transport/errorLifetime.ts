@@ -198,6 +198,7 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'combat:pvpObserved': false,
   // 몬스터 tick이 일으키는 선공 시작 통지다. 본인 조작 결과가 아니다.
   'combat:aggro': false,
+  'world:wandered': false, // 월드 틱이 일으키는 배회 몬스터의 등장·퇴장 통지다.
   // 몬스터 tick이 일으키는 경험치 흡수 관찰 통지다. 본인 조작 결과가 아니다(combat:aggro 선례).
   'combat:drainObserved': false,
   // 몬스터 tick의 자동 반격에서도 오는 무기 떨굼 통지다. 공격 성공은 함께 오는 combat:attacked·combat:pvpAttacked가 해제를 맡는다.

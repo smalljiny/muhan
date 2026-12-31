@@ -280,7 +280,13 @@ describe('logCategoryOf 대화의 행동', () => {
 })
 
 describe('logCategoryOf 그 밖', () => {
-  const MOVE_TYPES = ['world:room', 'world:presence', 'world:recalled', 'world:recallObserved']
+  const MOVE_TYPES = [
+    'world:room',
+    'world:presence',
+    'world:wandered',
+    'world:recalled',
+    'world:recallObserved',
+  ]
   const ITEM_PREFIX = /^(item|inventory|shop|bank|merchant|forge):/
   const OTHER_TYPES = SERVER_EVENT_TYPES.filter(
     (type) => streamChannelOf(S[type]) === 'game' && !isCombatLogEvent(S[type]),

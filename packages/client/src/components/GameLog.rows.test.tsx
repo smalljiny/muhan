@@ -261,6 +261,7 @@ describe('GameLog 분류 이름과 문장', () => {
     ['이야기', SERVER_EVENT_SAMPLES['chat:told'], 'tell'],
     ['물건', SERVER_EVENT_SAMPLES['item:got'], 'item'],
     ['이동', SERVER_EVENT_SAMPLES['world:presence'], 'move'],
+    ['이동', SERVER_EVENT_SAMPLES['world:wandered'], 'move'],
     ['알림', SERVER_EVENT_SAMPLES['mail:waiting'], 'notice'],
   ])('%s 줄은 분류 이름과 문장을 따로 그리고 분류의 색 클래스를 쓴다', (label, event, tone) => {
     render(<GameLog events={logged([event])} selfCharacterId="c1" />)

@@ -6,7 +6,7 @@
 
 ## 이벤트 목록
 
-**`events.ts`** — `serverEventSchema = z.discriminatedUnion('type', [...])`의 합집합 등록과 재수출만 둔다. 초기 이벤트의 정의는 영역별로 `systemEvents.ts`(`system:*`·`debug:echo:result`·`error`·`session:*`), `worldEvents.ts`(`world:room`·`world:presence`·은신·투명 해제), `progressEvents.ts`(`progress:*`·`character:stats`), `combatEvents.ts`(`combat:*`), `inventoryEvents.ts`(`item:gotGold`·`item:got`·`inventory:snapshot`·`inventory:added`)에 있다. 같은 접두사라도 나중에 더한 이벤트(`session:farewell`·`combat:pvp*`·`progress:classChange*`·`progress:statUpgraded` 등)는 각자의 파일에 있다. `errorCodeSchema`는 `systemEvents.ts`에 정의하고 `events.ts`가 다시 export한다. `magic:*` 이벤트 스키마(`magic:cast`·`magic:observed`·`magic:received`·`magic:debuffObserved`·`magic:buffReceived`·`magic:buffObserved`와 효과 종류 스키마)는 800줄 한도 때문에 `magicEvents.ts`에 두고 `events.ts`가 합친다. PvP 주문·디버프 이벤트 3종(`magic:pvpReceived`·`magic:pvpObserved`·`magic:debuffReceived`)은 `pvpMagicEvents.ts`에 두고 `events.ts`는 import와 유니온 세 줄만 더한다(`pvpEvents.ts` 선례).
+**`events.ts`** — `serverEventSchema = z.discriminatedUnion('type', [...])`의 합집합 등록과 재수출만 둔다. 초기 이벤트의 정의는 영역별로 `systemEvents.ts`(`system:*`·`debug:echo:result`·`error`·`session:*`), `worldEvents.ts`(`world:room`·`world:presence`·은신·투명 해제. 나중에 더한 `world:wandered`도 여기 있다), `progressEvents.ts`(`progress:*`·`character:stats`), `combatEvents.ts`(`combat:*`), `inventoryEvents.ts`(`item:gotGold`·`item:got`·`inventory:snapshot`·`inventory:added`)에 있다. 같은 접두사라도 나중에 더한 이벤트(`session:farewell`·`combat:pvp*`·`progress:classChange*`·`progress:statUpgraded` 등)는 각자의 파일에 있다. `errorCodeSchema`는 `systemEvents.ts`에 정의하고 `events.ts`가 다시 export한다. `magic:*` 이벤트 스키마(`magic:cast`·`magic:observed`·`magic:received`·`magic:debuffObserved`·`magic:buffReceived`·`magic:buffObserved`와 효과 종류 스키마)는 800줄 한도 때문에 `magicEvents.ts`에 두고 `events.ts`가 합친다. PvP 주문·디버프 이벤트 3종(`magic:pvpReceived`·`magic:pvpObserved`·`magic:debuffReceived`)은 `pvpMagicEvents.ts`에 두고 `events.ts`는 import와 유니온 세 줄만 더한다(`pvpEvents.ts` 선례).
 
 - `{ type: 'system:hello', protocolVersion: int }` — 연결 직후 서버가 자기 버전을 push한다.
 - `{ type: 'system:reload', reason: string(min 1) }` — 버전이 맞지 않을 때 재연결과 재동기를 지시한다. `reason`은 사람이 읽는 사유다.
@@ -47,6 +47,11 @@
   - `subject.kind`는 확장용 판별자다(지금은 `'player'`뿐). `subject.name`은 `world:room`의 `occupants[].name`과 같은 출처다. 이름을 해석하지 못하면 서버가 이벤트를 생략한다.
   - `world:room` 선례를 따라 **`correlationId`를 싣지 않는다**(상태 이벤트). 이동자 본인에게는 보내지 않는다.
   - 기준은 [`movement-rooms.md`](movement-rooms.md)·[`live-world-foundation.md`](live-world-foundation.md)다.
+- `{ type: 'world:wandered', roomId: int(min 0), name: string(min 1), change: { change: 'arrived', count: int(min 1) } | { change: 'left' } }` — 배회 몬스터의 등장과 퇴장 알림(#555). 월드 틱이 배회 몬스터를 방에 넣거나 떠나보내면 그 방의 점유자에게 보낸다. 상주 몬스터의 리스폰, 처치, 소환, 침공은 내지 않는다([`creature-spawn.md`](creature-spawn.md)).
+  - 등장은 방마다 1건이고 `count`는 실제로 나타난 마릿수다. 퇴장은 떠난 몬스터마다 1건이고 `count`가 붙으면 거부된다.
+  - 투명(`MINVIS`) 몬스터의 등장은 아무에게도 보내지 않고, 퇴장은 투명체 감지(`PDINVI`)가 있는 사람에게만 보낸다. 상주(`MPERMT`) 몬스터의 등장도 보내지 않는다. 은신(`MHIDDN`), 받는 사람의 실명, 방의 어둠은 보지 않는다.
+  - 문장 전용이라 방의 몬스터 목록은 건드리지 않는다. 목록은 뒤따르는 `world:room`(`refresh: true`)이 바꾼다. 클라는 `이동` 줄로 `X이/가 도착하였습니다.`(여러 마리면 앞에 `(xN) `) 또는 `X이/가 주위를 방황하다 떠났습니다.`를 그린다.
+  - **`correlationId`를 싣지 않고** 일시 오류를 해제하지 않는다(본인 조작 결과가 아니다).
 - `{ type: 'world:hid', succeeded: boolean }` — 숨어 결과 통지(#247). `world:hide`가 은신 굴림까지 간 경우 **본인에게만** 1회 보낸다(핸들러 반환). `succeeded`는 굴림 성공 여부다.
   - 상태 이벤트라 **`correlationId`를 싣지 않는다**. 대기 중 거부는 이 이벤트가 아니라 `error{rule_rejected}`다. 관찰자 목록 변화는 `world:presence`의 `concealed`·`revealed`가 따로 알린다.
   - 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['world:hid'] = true`, 실패도 해제).

@@ -8,6 +8,7 @@ import type { OnCombatTick, OnCreatureRemoved } from '../world/creatureTick.js'
 import type { HealthPulseHandler } from '../world/healthPulseBinding.js'
 import type { UpDmgExpiryHandler } from '../world/upDmgExpiryBinding.js'
 import type { OnRoomChanged } from '../world/roomChangedBinding.js'
+import type { OnCreatureWandered } from '../world/wanderNoticeBinding.js'
 import type { MoveActor } from '../world/moveTypes.js'
 import type { RawMarkDirty } from '../save/markObjectDeleted.js'
 import type { MailStore } from '../mail/mailStore.js'
@@ -207,6 +208,13 @@ export interface LiveWorldWiringBundle {
    * (wander-out·random 스폰 뒤 같은 방 플레이어 화면이 다음 이동 전까지 갱신되지 않는다).
    */
   readonly bindRoomChanged?: (handler: OnRoomChanged) => void
+  /**
+   * 배회 통지 지연 바인딩 슬롯의 `bind`(선택). 팩토리가 공유 방 송신기·flags 리졸버로 조립한 `world:wandered`
+   * 전송 핸들러(`ws/wanderNoticeNotifier.ts`)를 1회 꽂는다 — 2회 바인딩 금지 계약은 `world/lateBinding.ts`,
+   * 슬롯 생성은 `world/wanderNoticeBinding.ts` 헤더. 없으면 핸들러를 꽂지 않는다(배회 몬스터가 오고 떠나도
+   * 로그에 줄이 없다).
+   */
+  readonly bindCreatureWandered?: (handler: OnCreatureWandered) => void
   /**
    * 누적 접속 시간 지연 바인딩 슬롯의 `bind`(선택) — 2회 바인딩 금지 계약은 `world/lateBinding.ts`, 슬롯은
    * `world/playTimeBinding.ts` 헤더. 없으면 누적·정산이 없다.

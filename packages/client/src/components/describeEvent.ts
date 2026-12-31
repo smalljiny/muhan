@@ -37,7 +37,7 @@
 // 모두 bounceMessages.ts 표 하나가 그린다(describeEquipEvent 경유).
 // 아이템 이벤트(item:*·inventory:removed)의 문구는 describeItemEvent.ts가 맡는다(#224 G7). 착용 이벤트
 // (item:equipped 등·inventory:updated)와 inventory:snapshot{equipment}는 describeEquipEvent.ts가 맡는다(v27).
-// 입퇴장·오류·해석하지 못한 입력과 줄을 쓰지 않는 시스템·세션 이벤트는 describeSystemEvent.ts가 맡는다.
+// 입퇴장·배회 몬스터의 등장과 퇴장·오류·해석하지 못한 입력과 줄을 쓰지 않는 시스템·세션 이벤트는 describeSystemEvent.ts가 맡는다.
 // 문 명령 결과·관찰(world:doorResult·world:doorObserved)의 문구는 describeDoorEvent.ts가 맡는다(#272).
 // 직업 기술 결과·관찰·만료(skill:*) 문구는 describeSkillEvent.ts가 맡는다(class-self-buff-skills).
 // 상점의 빈 품목·결과·관찰(shop:list·shop:result·shop:observed)의 문구는 describeShopEvent.ts가 맡는다(shop-commands).

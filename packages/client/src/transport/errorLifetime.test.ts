@@ -128,6 +128,7 @@ const CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
 
 const NON_CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'world:presence',
+  'world:wandered',
   'chat:said',
   'chat:told',
   'chat:yellEchoed',

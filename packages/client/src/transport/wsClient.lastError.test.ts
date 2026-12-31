@@ -113,7 +113,7 @@ describe('WsClient lastError lifetime', () => {
     target: { characterId: 'c1', name: '개발전사' },
   }
 
-  // 해제 집합에서 제외된 비오류 이벤트 9종.
+  // 해제 집합에서 제외된 비오류 이벤트 10종.
   const NON_CLEARING_EVENTS: readonly [string, ServerEvent][] = [
     ['world:presence', WORLD_PRESENCE],
     [
@@ -147,6 +147,7 @@ describe('WsClient lastError lifetime', () => {
     ['session:characterList', CHARACTER_LIST],
     ['combat:observed', COMBAT_OBSERVED],
     ['combat:aggro', COMBAT_AGGRO],
+    ['world:wandered', SERVER_EVENT_SAMPLES['world:wandered']],
   ]
 
   // 연결·open을 마치고, world:room으로 방을 세운 뒤 선행 오류를 받은 하네스.

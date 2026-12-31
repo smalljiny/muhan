@@ -94,6 +94,20 @@ export const worldPresenceEventSchema = z.strictObject({
   ]),
 })
 
+// 배회 몬스터 통지 — 배회 몬스터가 방에 나타나거나 방을 떠날 때 그 방에 있는 사람에게 발생한다(#555). roomId는
+// 통지가 일어난 방, name은 몬스터 이름이다. 등장의 count는 한 번에 실제로 나타난 마릿수이고, 퇴장은 한 마리에
+// 한 건이라 count가 없다. 문장 전용이라 방의 몬스터 목록은 뒤따르는 world:room이 바꾼다.
+// 투명 몬스터의 등장은 아무에게도 알리지 않고, 퇴장은 투명을 감지하는 사람에게만 알린다.
+export const worldWanderedEventSchema = z.strictObject({
+  type: z.literal('world:wandered'),
+  roomId: z.int().min(0),
+  name: z.string().min(1),
+  change: z.discriminatedUnion('change', [
+    z.strictObject({ change: z.literal('arrived'), count: z.int().min(1) }),
+    z.strictObject({ change: z.literal('left') }),
+  ]),
+})
+
 // 숨어 결과 통지 — world:hide 명령의 결과로 **본인에게만** 1회 발생한다(핸들러 반환). succeeded는 은신
 // 굴림 성공 여부다(원본 command5.c hide 자기 은신 분기). 상태 이벤트라 correlationId를 싣지 않는다 —
 // 대기 중 거부는 이 이벤트가 아니라 error{rule_rejected}다. 관찰자 목록 변화는 world:presence

@@ -17,6 +17,7 @@ import { createCreatureRemovedBinding } from '../world/creatureRemovedBinding.js
 import { createHealthPulseBinding } from '../world/healthPulseBinding.js'
 import { createRoomChangedBinding } from '../world/roomChangedBinding.js'
 import { createUpDmgExpiryBinding } from '../world/upDmgExpiryBinding.js'
+import { createCreatureWanderedBinding } from '../world/wanderNoticeBinding.js'
 import { combatRngScript } from './scriptedCombatRng.testutil.js'
 import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import { createWorldRuntime, type WorldRuntime } from '../world/worldRuntime.js'
@@ -44,6 +45,8 @@ import {
  * 비사망 소멸 슬롯도 boot처럼 `createCreatureRemovedBinding()`을 1회 만들어 `onCreatureRemoved`는 worldRuntime에,
  * `bind`는 묶음 `bindCreatureRemoved`에 싣는다. 방 표시 변화 슬롯도 boot처럼 `createRoomChangedBinding()`을 1회
  * 만들어 `onRoomChanged`는 worldRuntime(creatureTick·randomSpawn)에, `bind`는 묶음 `bindRoomChanged`에 싣는다.
+ * 배회 통지 슬롯도 boot처럼 `createCreatureWanderedBinding()`을 1회 만들어 `onCreatureWandered`는 worldRuntime에,
+ * `bind`는 묶음 `bindCreatureWandered`에 싣는다.
  * health-pulse도 boot처럼 `createHealthPulseBinding()`을 1회 만들어 묶음 `bindHealthPulse`에 `bind`를 싣고,
  * 그 슬롯(`slot.run`)을 `runHealthPulse()`로 노출한다. 잠력격발 만료 슬롯도 boot처럼
  * `createUpDmgExpiryBinding()`을 1회 만들어 묶음 `bindUpDmgExpiry`에 `bind`를 싣고 `runUpDmgExpiry()`로 노출한다 —
@@ -267,18 +270,20 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
   let clock = START_TICK
   const now = (): number => clock
 
-  // boot와 같은 조립 순서 — 슬롯 1회 생성 → worldRuntime에 onCombatTick·onCreatureRemoved·onRoomChanged → 묶음에 bind.
+  // boot와 같은 조립 순서 — 슬롯 1회 생성 → worldRuntime에 on* 콜백 → 묶음에 bind.
   const combatTickBinding = createCombatTickBinding()
   const healthPulseBinding = createHealthPulseBinding()
   const upDmgExpiryBinding = createUpDmgExpiryBinding()
   const creatureRemovedBinding = createCreatureRemovedBinding()
   const roomChangedBinding = createRoomChangedBinding()
+  const creatureWanderedBinding = createCreatureWanderedBinding()
   const worldRuntime = createWorldRuntime(worldGraph, {
     now,
     templates: options.templates ?? new Map(),
     events: [],
     onCombatTick: combatTickBinding.onCombatTick,
     onCreatureRemoved: creatureRemovedBinding.onCreatureRemoved,
+    onCreatureWandered: creatureWanderedBinding.onCreatureWandered,
     onRoomChanged: roomChangedBinding.onRoomChanged,
     autonomicRng: options.autonomicRng,
     spawnRng: options.spawnRng,
@@ -313,6 +318,7 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
     bindUpDmgExpiry: (handler) => upDmgExpiryBinding.bind(handler),
     bindCreatureRemoved: (handler) => creatureRemovedBinding.bind(handler),
     bindRoomChanged: (handler) => roomChangedBinding.bind(handler),
+    bindCreatureWandered: (handler) => creatureWanderedBinding.bind(handler),
     familyStore: options.familyStore,
     worldMap: options.worldMap,
     logger,

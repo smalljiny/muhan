@@ -83,6 +83,7 @@ const COMBAT_LOG_TYPES: Readonly<Record<Exclude<ServerEvent['type'], TalkEventTy
   'session:resumed': false,
   'world:room': false,
   'world:presence': false,
+  'world:wandered': false,
   'world:hid': false,
   'world:hideObserved': false,
   // 물건 숨기기 본인 결과·관찰자 통지 — 자기 은신과 같은 비전투 줄이다(world:hid 선례, #206).

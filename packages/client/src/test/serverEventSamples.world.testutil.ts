@@ -19,6 +19,12 @@ export const WORLD_EVENT_SAMPLES = {
     subject: { kind: 'player', characterId: 'c2', name: '개발전사' },
     change: { change: 'moved-in', announce: true },
   },
+  'world:wandered': {
+    type: 'world:wandered',
+    roomId: makeRoom().roomId,
+    name: '건달',
+    change: { change: 'arrived', count: 1 },
+  },
   'world:hid': { type: 'world:hid', succeeded: true },
   'world:hideObserved': {
     type: 'world:hideObserved',
