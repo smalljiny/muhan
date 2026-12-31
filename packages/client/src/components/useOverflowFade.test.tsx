@@ -233,6 +233,22 @@ describe('판정하는 때', () => {
     expect(layout.scrollLeft).toBe(100)
   })
 
+  it('`더 보기`만 나타나거나 사라져도 다시 정하고, 스크롤은 그대로 둔다', () => {
+    layout.scrollWidth = 200
+    const { bar, update } = renderBar()
+    scrollTo(bar, 100)
+    expect(bar).toHaveAttribute('data-fade', 'start')
+
+    layout.scrollWidth = 250
+    update({ onMore: vi.fn() })
+    expect(bar).toHaveAttribute('data-fade', 'both')
+
+    layout.scrollWidth = 200
+    update({ onMore: null })
+    expect(bar).toHaveAttribute('data-fade', 'start')
+    expect(layout.scrollLeft).toBe(100)
+  })
+
   it('출구가 바뀔 때', () => {
     const moveTo = renderExits(makeRoom())
     expect(exitList()).toHaveAttribute('data-fade', 'end')

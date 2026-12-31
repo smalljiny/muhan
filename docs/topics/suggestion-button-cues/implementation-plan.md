@@ -86,28 +86,29 @@
   잘렸는지는 추천을 정하는 갈래에서 함께 정해 둘이 어긋나지 않게 한다.
   ```
 
-### [ ] Story 3: 눌러 연 방 패널의 연타 막기
+### [x] Story 3: 눌러 연 방 패널의 연타 막기
 - **Type**: tdd
 - **Goal**: 누른 시각을 받아 방 패널을 여는 길을 만들고, 그렇게 연 패널 안의 누름을 700ms 동안 버린다.
 - **Tasks**:
-  - [ ] T3.1 — 여는 길과 막는 때의 실패하는 테스트를 쓴다
+  - [x] T3.1 — 여는 길과 막는 때의 실패하는 테스트를 쓴다
     - 새 파일 `src/components/usePanelSheet.test.tsx`: `usePanelSheet`와 `SidePanel`을 함께 쓰는 작은 화면을 그리고 `alignClocks`로 시각을 맞춘다. `SidePanel`은 `닫기`와 안에 넣은 버튼 하나를 갖는다
     - 누른 때부터 699ms의 누름은 `닫기`와 안의 버튼 모두 버리고 700ms에는 받는다. 막은 누름부터 다시 700ms를 잰다. 빈자리를 누른 것도 센다
     - `detail`이 0인 click(키보드와 보조 기술)과 Esc는 막지 않는다
     - 그냥 연 패널은 바로 눌린다. 눌러 연 뒤 700ms 안에 닫고 메뉴의 길로 다시 열어도 바로 눌린다. 다른 패널로 바꿔 열어도 같다
     - 눌러 연 뒤 700ms 안에 넓은 화면이 되면 늘 보이는 방 패널이 바로 눌린다
-  - [ ] T3.2 — `usePanelSheet`에 누른 시각을 받는 `openRoomAt`을 더한다
+  - [x] T3.2 — `usePanelSheet`에 누른 시각을 받는 `openRoomAt`을 더한다
     - `useTapGuard`를 하나 두고 `openRoomAt(at)`은 막던 것을 풀고(`reset`) `note(at)`한 뒤 방 패널을 연다. `at`은 click의 `timeStamp`다
     - 메뉴가 쓰는 `open(panel)`은 `reset`한 뒤 연다. 막던 것을 푸는 때는 이것과, 700ms를 쉰 때다
     - `PanelSheet`에 `blocksPress: (at: number) => boolean`을 더한다. 그 패널이 지금 연 패널일 때만 가드에 묻는다(`openPanel === panel && blocks(at)`). 닫거나, 글쓰기 칸이 열리거나, 넓어지면 `openPanel`이 `null`이라 남은 시각이 쓰이지 않는다. `close`와 `dismiss`는 고치지 않는다
-  - [ ] T3.3 — `SidePanel`의 캡처 단계에서 막는 누름을 버린다
+  - [x] T3.3 — `SidePanel`의 캡처 단계에서 막는 누름을 버린다
     - 패널의 맨 바깥 요소에 `onClickCapture`를 건다. `isPointerClick(event) && sheet.blocksPress(event.timeStamp)`이면 `stopPropagation`과 `preventDefault`를 부른다
     - `닫기`도 이 요소 안에 있어 함께 막힌다
     - 두 파일의 머리 주석에 규칙을 적는다
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/components/usePanelSheet.test.tsx`가 통과하고, 막는 동작의 테스트가 구현 전에 실패한 것을 확인했다
-  - [ ] `src/App.narrow.test.tsx`, `src/App.narrowFocus.test.tsx`, `src/App.gameMenu.test.tsx`, `src/App.settingsPanel.test.tsx`가 고치지 않은 채 통과한다(`메뉴`로 연 패널은 그대로다)
-  - [ ] 전체 검증이 통과한다
+  - [x] `pnpm --filter client exec vitest run src/components/usePanelSheet.test.tsx`가 통과하고, 막는 동작의 테스트가 구현 전에 실패한 것을 확인했다
+  - [x] `src/App.narrow.test.tsx`, `src/App.narrowFocus.test.tsx`, `src/App.gameMenu.test.tsx`, `src/App.settingsPanel.test.tsx`가 고치지 않은 채 통과한다(`메뉴`로 연 패널은 그대로다)
+  - [x] 전체 검증이 통과한다
+- **Done**: dd93d4c7cac649d47b878f64ab67f15f50d0c887
 - **Commit**: `feat(client): 눌러 연 방 패널에 이어 떨어진 누름을 버린다`
   ```
   패널은 누른 버튼의 자리를 덮는다. 휴대폰의 연속 탭은 탭마다 detail이 1이라

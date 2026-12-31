@@ -5,6 +5,7 @@
 // 터치 화면에서 싸우는 동안에는 빈 입력줄의 추천 줄에 싸움 버튼을 둔다(useFightButtons.ts).
 // 싸우지 않는 것이 확실하면 `도망`이 흐리다.
 // 터치 화면에서는 채우기만 하는 추천 버튼의 끝에 `›`가 있다. 맞는 이름이 더 있으면 버튼 뒤에서 알린다(useSuggestions.ts).
+// 입력줄이 비었고 방의 대상이 더 있으면 `더 보기`를 두고, 누르면 부르는 쪽이 방 패널을 연다.
 // 설정 표의 도망수치를 누르면 이름 버튼처럼 그 이름을 채운다.
 // 편지나 게시글을 쓰는 동안에는 입력란 자리에 글쓰기 칸이 온다. 치던 줄은 여기서 들고 있어 칸을 닫으면 돌아온다.
 // 칸이 닫히면 돌아온 입력줄에 초점을 둔다. 쓰는 동안 좁은 화면에서는 칸이 남은 높이에 맞춰 줄어든다.
@@ -114,6 +115,8 @@ export interface InputAreaProps {
   visibleSize: VisibleSize | null
   /** 좁은 화면의 출구 줄. 줄 끝의 `메뉴`에 놓을 `주문`의 여닫음을 받는다. 넓은 화면에는 없다. */
   exitRow: ((spellToggle: SpellToggle | null) => ReactNode) | null
+  /** 터치 배치의 `더 보기`. 누른 때(이벤트의 timeStamp)를 받아 방 패널을 연다. */
+  onOpenRoom: (at: number) => void
   /** 좁은 화면의 `메뉴`. 서랍을 닫으면 초점을 둔다. */
   menuRef: RefObject<HTMLButtonElement | null>
   /** 좁아지면 사라지는 추가 입력에 건다. */
@@ -327,6 +330,7 @@ export function InputArea({
   touch,
   visibleSize,
   exitRow,
+  onOpenRoom,
   menuRef,
   settingsFocusHandlers,
 }: InputAreaProps) {
@@ -348,7 +352,7 @@ export function InputArea({
   const held = !composing && filled && text.endsWith(' ')
   const saying = !composing && !held && isRoomSay(text, aliases)
   const { shown: unknown, dismiss } = useShownUnknown(unknownCommand, text)
-  const suggestions = useSuggestions({
+  const { suggestions, moreInRoom } = useSuggestions({
     composing,
     picked,
     unknown,
@@ -438,6 +442,7 @@ export function InputArea({
               pickedWord === '' ? null : { text: pickedWord, onClear: clearPicked, focusHandlers }
             }
             marksNext={touch}
+            onMore={moreInRoom ? onOpenRoom : null}
             canTrain={
               characterClass !== null && canTrainHere(characterClass, room?.trainingClass ?? null)
             }

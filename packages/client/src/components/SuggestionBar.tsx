@@ -11,6 +11,8 @@
 // - `수련`과 `잠력격발`은 부르는 쪽이 직업과 방으로 정한 때만 있다. 경험치, 돈, 대기는 보지 않고 서버가 거부한다.
 //   누르던 자리로 막 옮겨 온 때의 누름은 보내지 않는다.
 // - 터치 화면에서는 채우기만 하는 버튼(이름, 고쳐 쓴 글)의 끝에 `›`(NextMark)가 있다. 접근 이름과 버튼의 키에는 들지 않는다.
+// - 부르는 쪽이 방에 이름이 더 있다고 하면 이름 뒤이고 `숨어` 앞에 `더 보기`(MoreButton)가 있다. 나타나거나 사라져도 앞의
+//   버튼은 움직이지 않아 스크롤을 두고, 뒤의 `수련`과 `잠력격발`은 막 옮겨 온 것으로 본다.
 // - 글자를 칠 때마다 바뀌므로 라이브 영역으로 알리지 않는다.
 import {
   useLayoutEffect,
@@ -25,6 +27,7 @@ import { ATTACK_KEY, fightKeyOf } from '../commandLine/fightButtons'
 import type { Suggestion, Suggestions } from '../commandLine/suggestions'
 import type { CastTarget } from '../transport/wsClient'
 import { FightButtons } from './FightButtons'
+import { MoreButton } from './MoreButton'
 import { NextMark } from './NextMark'
 import { PickedWordButton } from './PickedWordButton'
 import { isPointerClick, isRepeatedClick, preventHeldEnter, RAPID_PRESS_MS } from './pressOnce'
@@ -73,17 +76,19 @@ export interface SuggestionBarProps {
   picked?: PickedWord | null
   /** 채우기만 하는 버튼의 끝에 `›`를 붙일지. */
   marksNext?: boolean
+  /** `더 보기`를 누른 때(이벤트의 timeStamp)를 받는다. 없으면 그리지 않는다. 미연결이어도 막지 않는다. */
+  onMore?: ((at: number) => void) | null
   /** null이면 그리지 않는다. */
   spellToggle: SpellToggle | null
   spellToggleFocus?: SpellToggleFocus
   /**
-   * 누르지 않았는데 줄이 저절로 나타났는지. 그 직후에는 손가락이 누른 고른 말과 명령을 막는다. 이름과 `도망`은 막지
-   * 않는다.
+   * 누르지 않았는데 줄이 저절로 나타났는지. 그 직후에는 손가락이 누른 고른 말, 명령, `더 보기`를 막는다. 이름과
+   * `도망`은 막지 않는다.
    */
   arriving?: boolean
   /**
-   * 마우스나 손가락으로 누른 때를 받아, 대화와 함께 줄이 막 바뀌어 명령을 보내지 않을 것이면 참이다. `도망`은 급할 때
-   * 누르므로 묻지 않는다.
+   * 마우스나 손가락으로 누른 때를 받아, 대화와 함께 줄이 막 바뀌어 명령을 보내거나 패널을 열지 않을 것이면 참이다.
+   * `도망`은 급할 때 누르므로 묻지 않는다.
    */
   blocksPress?: (at: number) => boolean
   /** 입력줄을 이 글로 바꾼다. at은 처리한 때가 아니라 누른 때(이벤트의 timeStamp)이고, 아래의 둘도 같다. */
@@ -136,8 +141,8 @@ type IdleButtonProps = Pick<
 >
 
 /**
- * `숨어`는 뒤의 둘이 나타나고 사라져도 앞에서 밀리지 않아 막지 않는다. 줄 끝까지 밀어 두어 브라우저가 스크롤을 줄인
- * 때는 화면에서 옮겨지지만, 그때도 막지 않는다.
+ * `숨어`는 막지 않는다. 뒤의 둘이 나타나고 사라져도 밀리지 않는다. 앞의 이름이나 `더 보기`가 바뀌면 밀리고, 줄 끝까지
+ * 밀어 두어 브라우저가 스크롤을 줄이면 화면에서 옮겨지지만, 그때도 막지 않는다.
  */
 function idleButtonsOf(props: IdleButtonProps): readonly IdleButton[] {
   const { idle, canTrain, canUpDmg, onHide, onTrain, onUpDmg } = props
@@ -155,16 +160,18 @@ const SAME_SPOT_PX = 24
 /** 추천의 키(`keyOf`)는 종류로 시작하므로 겹치지 않는다. */
 const fixedKeyOf = (label: string): string => JSON.stringify(['fixed', label])
 const PICKED_KEY = fixedKeyOf('지우기')
+const MORE_KEY = fixedKeyOf('더 보기')
 
 /**
- * `도망` 뒤에 그린 것을 차례대로 적은 키. 폭이 달라지면 뒤의 버튼이 밀리는 싸움 버튼, 고른 말, `주문` 버튼, 안내도
- * 넣는다.
+ * `도망` 뒤에 그린 것을 차례대로 적은 키. 폭이 달라지면 뒤의 버튼이 밀리는 싸움 버튼, 고른 말, `주문` 버튼,
+ * `더 보기`, 안내도 넣는다.
  */
 function drawnKeys(
   fightKeys: readonly string[],
   hasPicked: boolean,
   hasSpellToggle: boolean,
   { items, hint }: Suggestions,
+  hasMore: boolean,
   idleButtons: readonly IdleButton[],
 ): readonly string[] {
   return [
@@ -172,6 +179,7 @@ function drawnKeys(
     ...(hasPicked ? [PICKED_KEY] : []),
     ...(hasSpellToggle ? [fixedKeyOf('주문')] : []),
     ...items.map(keyOf),
+    ...(hasMore ? [MORE_KEY] : []),
     ...(hint === null ? [] : [JSON.stringify(['hint', hint])]),
     ...idleButtons.map(({ label }) => fixedKeyOf(label)),
   ]
@@ -508,6 +516,7 @@ export function SuggestionBar({
   fleeOff = false,
   picked = null,
   marksNext = false,
+  onMore = null,
   spellToggle,
   spellToggleFocus,
   arriving = false,
@@ -524,8 +533,8 @@ export function SuggestionBar({
   const scrolled = useRef(0)
   const lastFight = useRef<string | null>(null)
   const idleButtons = idleButtonsOf({ idle, canTrain, canUpDmg, onHide, onTrain, onUpDmg })
-  // 방 정보가 올 때마다 새 객체가 오므로 내용으로 견준다. `수련`과 `잠력격발`만 바뀐 때는 앞의 버튼이 밀리지 않게
-  // 스크롤을 두므로 content에 넣지 않는다. 싸움 버튼은 키만 넣어, 상대만 바뀐 때에도 스크롤을 둔다.
+  // 방 정보가 올 때마다 새 객체가 오므로 내용으로 견준다. `더 보기`, `수련`, `잠력격발`만 바뀐 때는 앞의 버튼이
+  // 밀리지 않게 스크롤을 두므로 content에 넣지 않는다. 싸움 버튼은 키만 넣어, 상대만 바뀐 때에도 스크롤을 둔다.
   const fightButtons = fight?.buttons ?? []
   const fightKeys = fightButtons.map(fightKeyOf)
   const content = JSON.stringify([fightKeys, picked?.text, idle, items, hint])
@@ -534,6 +543,7 @@ export function SuggestionBar({
     picked !== null,
     spellToggle !== null,
     suggestions,
+    onMore !== null,
     idleButtons,
   ).join('\n')
   const fightLabels = fightButtons.map(({ label }) => JSON.stringify(label)).join('\n')
@@ -625,6 +635,7 @@ export function SuggestionBar({
           {marksNext && suggestion.kind === 'fill' && <NextMark />}
         </button>
       ))}
+      {onMore !== null && <MoreButton blocks={linePresses.blocks} onPress={onMore} />}
       {hint !== null && <span className={styles.hint}>{hint}</span>}
       {idleButtons.map(({ label, onPress, guarded }) => (
         <FixedButton
