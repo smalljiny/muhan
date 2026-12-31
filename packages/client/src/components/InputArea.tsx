@@ -4,7 +4,7 @@
 // 모르는 명령을 보낸 뒤에는 글을 치거나 추천 줄로 다른 명령을 보낼 때까지 고쳐 쓴 글과 `도움말`을 추천한다.
 // 터치 화면에서 싸우는 동안에는 빈 입력줄의 추천 줄에 싸움 버튼을 둔다(useFightButtons.ts).
 // 싸우지 않는 것이 확실하면 `도망`이 흐리다.
-// 터치 화면에서는 채우기만 하는 추천 버튼의 끝에 `›`가 있다.
+// 터치 화면에서는 채우기만 하는 추천 버튼의 끝에 `›`가 있다. 맞는 이름이 더 있으면 버튼 뒤에서 알린다(useSuggestions.ts).
 // 설정 표의 도망수치를 누르면 이름 버튼처럼 그 이름을 채운다.
 // 편지나 게시글을 쓰는 동안에는 입력란 자리에 글쓰기 칸이 온다. 치던 줄은 여기서 들고 있어 칸을 닫으면 돌아온다.
 // 칸이 닫히면 돌아온 입력줄에 초점을 둔다. 쓰는 동안 좁은 화면에서는 칸이 남은 높이에 맞춰 줄어든다.
@@ -13,28 +13,14 @@
 // `<이름>에게 이야기`만 남는다. 입력줄의 글은 추천 줄이 고른 말로 보인다. 한 줄 대화 중에는 `입력` 대신 답할 입력줄이
 // 늘 있고, 입력란이 초점을 받으면 입력하는 화면이 된다(docs/specs/transport-shell.md의 "터치 화면의 입력줄 여닫기").
 // 결과도 거부도 로그에 보인다. 방이 없어도 명령은 보낼 수 있어 그대로 그린다.
-import {
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-  type Ref,
-  type RefObject,
-} from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
 import { canTrainHere, canUseUpDmg } from 'shared/progression'
 import type { AliasEntry } from 'shared/protocol'
 
 import { typedLine, type InputLine } from '../commandLine/commandHistory'
 import { cannotFlee } from '../commandLine/fightButtons'
 import { isRoomSay } from '../commandLine/roomSay'
-import {
-  productSuggestions,
-  suggestionsFor,
-  tellSuggestion,
-  unknownCommandSuggestions,
-  type Suggestions,
-} from '../commandLine/suggestions'
+import { tellSuggestion } from '../commandLine/suggestions'
 import type { CombatState } from '../transport/combatState'
 import type { InventoryState } from '../transport/inventoryState'
 import type { KnownSpells } from '../transport/knownSpellsState'
@@ -58,13 +44,12 @@ import { useDialogTapGuard } from './useDialogTapGuard'
 import { useFightButtons } from './useFightButtons'
 import { useLostFocus, type FocusHandlers } from './useFocusKeeper'
 import { isLost } from './useMovedButtonFocus'
+import { useSuggestions } from './useSuggestions'
 import type { TellSoundState } from './useTellSound'
 import type { TextSizeState } from './useTextSize'
 import { useTapGuard } from './useTapGuard'
 import { useTypingMode } from './useTypingMode'
 import type { VisibleSize } from './useVisibleViewport'
-
-const NO_SUGGESTIONS: Suggestions = { items: [], hint: null }
 
 export interface CommandLineProps extends Pick<
   CommandInputProps,
@@ -246,26 +231,6 @@ function useShownUnknown(unknownCommand: UnknownCommand | null, text: string) {
   return { shown: dismissed === unknownCommand ? null : unknownCommand, dismiss }
 }
 
-type SuggestionSource = Parameters<typeof suggestionsFor>[0]
-
-/**
- * 지금 입력줄에 맞는 추천. 글쓰기나 대화 중이면 없고, 고른 상품이 있으면 그것을 사는 글만 있다. 모르는 명령을 보낸
- * 뒤면 그것을 고쳐 쓴 글과 `도움말`이다.
- */
-function useSuggestions(
-  composing: boolean,
-  picked: PickedProduct | null,
-  unknown: UnknownCommand | null,
-  { text, room, inventory, selfCharacterId, knownSpells }: SuggestionSource,
-): Suggestions {
-  return useMemo(() => {
-    if (composing) return NO_SUGGESTIONS
-    if (picked !== null) return productSuggestions(picked)
-    if (unknown !== null) return unknownCommandSuggestions(unknown.text)
-    return suggestionsFor({ text, room, inventory, selfCharacterId, knownSpells })
-  }, [composing, picked, unknown, text, room, inventory, selfCharacterId, knownSpells])
-}
-
 interface LinePressOptions {
   narrow: boolean
   focusLine: () => void
@@ -382,9 +347,18 @@ export function InputArea({
   // 채운 이름은 공백으로 끝나 그대로 보내면 말하기가 된다. 동작을 고르기 전에는 보내지 않는다.
   const held = !composing && filled && text.endsWith(' ')
   const saying = !composing && !held && isRoomSay(text, aliases)
-  const source = { text, room, inventory, selfCharacterId, knownSpells }
   const { shown: unknown, dismiss } = useShownUnknown(unknownCommand, text)
-  const suggestions = useSuggestions(composing, picked, unknown, source)
+  const suggestions = useSuggestions({
+    composing,
+    picked,
+    unknown,
+    touch,
+    text,
+    room,
+    inventory,
+    selfCharacterId,
+    knownSpells,
+  })
   const { onSubmit } = commandLine
   const presses = linePresses({ narrow, focusLine, changeLine, fill, onSubmit })
   const idle = !composing && text.trim() === ''

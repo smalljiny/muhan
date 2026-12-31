@@ -25,29 +25,30 @@
 
 ## Story List
 
-### [ ] Story 1: 채우는 버튼의 `›` 표시
+### [x] Story 1: 채우는 버튼의 `›` 표시
 - **Type**: tdd
 - **Goal**: 터치 배치의 추천 줄에서 종류가 `fill`인 버튼의 끝에만 `›`를 보인다.
 - **Tasks**:
-  - [ ] T1.1 — 표시의 유무와 접근 이름을 보는 실패하는 테스트를 쓴다
+  - [x] T1.1 — 표시의 유무와 접근 이름을 보는 실패하는 테스트를 쓴다
     - 새 파일 `src/components/SuggestionBar.marks.test.tsx`: 표시를 켜면 `fill`에만 `aria-hidden="true"`인 `›`가 있다. `run`, `cast`, 싸움 버튼, 고른 말, `도망`, `숨어`, `수련`, `잠력격발`에는 없다. 접근 이름은 `›` 없이 그대로다. 속성을 주지 않으면 표시가 없다
     - `src/components/useOverflowFade.test.tsx`: 표시만 켜고 꺼도 흐림을 다시 정하고 스크롤은 그대로다. ResizeObserver의 알림 없이도 판정하는지 본다
     - 새 파일 `src/App.suggestionCues.test.tsx`: 터치 배치에는 이름과 고쳐 쓴 글에 표시가 있고, 마우스로 쓰는 좁은 창과 넓은 화면에는 없다. `viewport.setCoarse(false)`로 배치만 바꾸면 사라진다
-  - [ ] T1.2 — 표시를 그리는 `NextMark` 컴포넌트를 만든다
+  - [x] T1.2 — 표시를 그리는 `NextMark` 컴포넌트를 만든다
     - 새 파일 `src/components/NextMark.tsx`: `<span aria-hidden="true">›</span>`
     - `SuggestionBar.module.css`에 색 `var(--color-text-muted)`, 앞 여백 4px인 클래스를 더한다. 글자 크기와 줄 높이는 버튼의 것을 물려받는다. `.button`과 `.name`은 고치지 않는다
-  - [ ] T1.3 — `SuggestionBar`에 선택 속성을 더하고 `InputArea`가 `touch`를 넘기게 한다
+  - [x] T1.3 — `SuggestionBar`에 선택 속성을 더하고 `InputArea`가 `touch`를 넘기게 한다
     - 이름은 `marksNext?: boolean`, 기본값은 `false`다
     - `keyOf`, `drawnKeys`, `content`에는 넣지 않는다. `useOverflowFade`에 주는 글에만 넣는다(`JSON.stringify([content, line, fightLabels, marksNext])`). 배치가 바뀐 때에 흐림만 다시 정하고 스크롤은 둔다
-  - [ ] T1.4 — 버튼의 `textContent`를 견주는 기존 테스트의 기대값을 고친다
+  - [x] T1.4 — 버튼의 `textContent`를 견주는 기존 테스트의 기대값을 고친다
     - `src/App.phoneKeyboard.test.tsx`의 `blank`: `들쥐`, `타이`, `단검` → `들쥐›`, `타이›`, `단검›`
     - `src/App.fightButtons.test.tsx`의 모르는 명령 테스트: 셋째 이름(고쳐 쓴 글)만 `들쥐 공격›`
     - `src/App.fleeButton.test.tsx`의 모르는 명령 테스트: 둘째 이름(고쳐 쓴 글)만 `들쥐 공격›` (구현 중에 찾은 곳)
     - 그 밖의 곳은 고치지 않는다. 터치 배치가 아니거나, 앞뒤를 서로 견주거나, `fill`이 아닌 버튼만 본다. 소스에는 추천 버튼을 글로 찾는 곳이 없다. e2e 가운데 `fightButtons.spec.ts`의 `drum`은 `봐`와 `공격`만 읽고, `suggestionBar.spec.ts`와 `overflowFade.spec.ts`는 마우스 배치다. `getByRole`의 이름에는 `aria-hidden`이 들지 않는다
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/components/SuggestionBar.marks.test.tsx src/components/useOverflowFade.test.tsx src/App.suggestionCues.test.tsx`가 통과하고, T1.1의 새 동작 테스트가 구현 전에 실패한 것을 확인했다
-  - [ ] `src/App.phoneKeyboard.test.tsx`와 `src/App.fightButtons.test.tsx`가 통과하고, 기존 테스트에서 바뀐 기대값은 T1.4의 세 곳뿐이다
-  - [ ] 전체 검증이 통과한다
+  - [x] `pnpm --filter client exec vitest run src/components/SuggestionBar.marks.test.tsx src/components/useOverflowFade.test.tsx src/App.suggestionCues.test.tsx`가 통과하고, T1.1의 새 동작 테스트가 구현 전에 실패한 것을 확인했다
+  - [x] `src/App.phoneKeyboard.test.tsx`와 `src/App.fightButtons.test.tsx`가 통과하고, 기존 테스트에서 바뀐 기대값은 T1.4의 세 곳뿐이다
+  - [x] 전체 검증이 통과한다
+- **Done**: a638d5a4a9a82538bd8cc722403a207a96c3007b
 - **Commit**: `feat(client): 터치 화면에서 채우기만 하는 추천 버튼에 표시를 붙인다`
   ```
   글자색만으로는 누르면 바로 나가는 버튼인지 알기 어렵다. 이름과 고쳐 쓴 글의
