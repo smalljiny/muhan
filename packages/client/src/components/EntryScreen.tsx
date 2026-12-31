@@ -1,16 +1,18 @@
-// 게임 화면에 들어가기 전 단계 — 연결 중, 캐릭터 선택, 캐릭터 만들기.
+// 게임 화면에 들어가기 전 단계 — 연결 중, 캐릭터 선택, 캐릭터 만들기. 오류 배너는 어느 단계에서나 본문의 위쪽 끝에 겹친다.
 import { useLayoutEffect, useRef } from 'react'
 
 import type { ConnectionStatus, WsClientSnapshot } from '../transport/wsClient'
 import { CharacterCreate } from './CharacterCreate'
 import { CharacterSelect } from './CharacterSelect'
 import styles from './EntryScreen.module.css'
+import { ErrorOverlay, type ErrorOverlayProps } from './ErrorOverlay'
 import { canChooseCharacter, type CharacterCreation } from './useCharacterDraft'
 
 export interface EntryScreenProps {
   status: ConnectionStatus
   session: WsClientSnapshot['session']
   creation: CharacterCreation
+  errors: ErrorOverlayProps
   onSelectCharacter: (characterId: string) => void
   onDeleteCharacter: (characterId: string, confirm: string) => void
 }
@@ -36,13 +38,22 @@ function useReturnFocus(creating: boolean, selecting: boolean) {
   return { titleRef, createRef }
 }
 
-export function EntryScreen({
+export function EntryScreen({ errors, ...props }: EntryScreenProps) {
+  return (
+    <div className={styles.frame}>
+      <ErrorOverlay {...errors} />
+      <EntryStep {...props} />
+    </div>
+  )
+}
+
+function EntryStep({
   status,
   session,
   creation,
   onSelectCharacter,
   onDeleteCharacter,
-}: EntryScreenProps) {
+}: Omit<EntryScreenProps, 'errors'>) {
   const { phase, characterList, awaitingReply } = session
   const returnFocus = useReturnFocus(creation.creating, phase === 'selecting')
   const connected = canChooseCharacter({ status, session })

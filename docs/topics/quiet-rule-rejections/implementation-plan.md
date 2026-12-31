@@ -63,28 +63,29 @@
   서버의 거절은 전체 탭에만 있었다.
   ```
 
-### [ ] Story 2: 대기열이 찬 알림을 거절과 같은 길로 보낸다
+### [x] Story 2: 대기열이 찬 알림을 거절과 같은 길로 보낸다
 - **Type**: tdd
 - **Goal**: 대기열이 찼다는 알림을 `rejectLocally`로 남기고, 성공해도 남는 알림의 예외 규칙을 지운다.
 - **Tasks**:
-  - [ ] T2.1 — `App.commandQueueFull.test.tsx`를 로그의 줄을 보는 테스트로 고친다
+  - [x] T2.1 — `App.commandQueueFull.test.tsx`를 로그의 줄을 보는 테스트로 고친다
     - 앞선 명령이 성공하거나 새 줄을 받아도 `알림` 줄이 남는지, 넘칠 때마다 한 줄이 느는지 본다.
     - 넘친 줄이 명령 줄과 이전 명령에 없고 보내지지 않는다는 단언은 그대로 둔다.
     - 배너가 남거나 지워지는 때를 보던 테스트 가운데 없어진 규칙의 것은 지운다.
-  - [ ] T2.2 — `App.tsx`의 `onFull`이 `rejectLocally`를 부르게 하고 `clearHeldNotice` 호출을 지운다
-  - [ ] T2.3 — `holdNotice`, `clearHeldNotice`, `heldOnSuccess`를 지운다
+  - [x] T2.2 — `App.tsx`의 `onFull`이 `rejectLocally`를 부르게 하고 `clearHeldNotice` 호출을 지운다
+  - [x] T2.3 — `holdNotice`, `clearHeldNotice`, `heldOnSuccess`를 지운다
     - `wsClient.ts`의 두 메서드와 머리말, `SessionState.lastError`의 주석.
     - `errorLifetime.ts`의 `LastError.heldOnSuccess`와 `clearsLastErrorOn`, `clearsLastErrorOnSelectOpen`의 갈래와 주석.
-  - [ ] T2.4 — `wsClient.heldNotice.test.ts`를 지우고, 보통의 오류를 보던 단언을 남긴다
+  - [x] T2.4 — `wsClient.heldNotice.test.ts`를 지우고, 보통의 오류를 보던 단언을 남긴다
     - 해제 이벤트 전부가 일시 오류를 지우는 것(`rejectedHarness`를 쓰는 표)은 `wsClient.lastError.test.ts`로 옮긴다. 이미 같은 단언이 있으면 옮기지 않는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/App.commandQueueFull.test.tsx src/transport/wsClient.lastError.test.ts src/transport/wsClient.selectPhase.test.ts src/transport/errorLifetime.test.ts`가 통과하고, 다음을 단언한다
+  - [x] `pnpm --filter client exec vitest run src/App.commandQueueFull.test.tsx src/transport/wsClient.lastError.test.ts src/transport/wsClient.selectPhase.test.ts src/transport/errorLifetime.test.ts`가 통과하고, 다음을 단언한다
     - 스물한 번째 줄은 `기다리는 명령이 너무 많습니다. 잠시 후 다시 하세요.`를 로그에 한 줄 남긴다(G3)
     - 앞선 명령이 성공하고 새 줄을 받은 뒤에도 그 줄이 로그에 있다(§3.3)
     - 넘친 줄은 명령 줄과 이전 명령에 없고 보내지지 않는다
     - 대기열의 알림이 둔 `lastError`도 성공 이벤트로 지워진다
-  - [ ] `grep -rnE 'holdNotice|clearHeldNotice|heldOnSuccess|heldNotice' packages/client/src`가 출력 없이 종료 코드 1이다
-  - [ ] 공통 검사가 통과한다(지운 뒤에도 `pnpm knip`이 0이다)
+  - [x] `grep -rnE 'holdNotice|clearHeldNotice|heldOnSuccess|heldNotice' packages/client/src`가 출력 없이 종료 코드 1이다
+  - [x] 공통 검사가 통과한다(지운 뒤에도 `pnpm knip`이 0이다)
+- **Done**: c329b64ed3a69d1d9f93f4cb4dc4634ea0119861
 - **Commit**: `refactor(client): 대기열 알림을 로그에 남기고 예외 규칙을 지운다`
   ```
   로그의 줄은 앞선 명령이 성공해도 남으므로 배너를 붙들어 두는

@@ -176,7 +176,7 @@ describe('App', () => {
     render(<App socketFactory={() => socket} />)
 
     driveToEntered(socket)
-    emit(socket, { type: 'error', code: 'rule_rejected', message: '길이 막혔습니다' })
+    emit(socket, { type: 'error', code: 'internal', message: '잠시 뒤 다시 하세요.' })
     expect(screen.getByRole('alert')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: '닫기' }))
@@ -203,7 +203,7 @@ describe('App', () => {
     render(<App socketFactory={() => socket} />)
 
     driveToEntered(socket)
-    emit(socket, { type: 'error', code: 'rule_rejected', message: '길이 막혔습니다' })
+    emit(socket, { type: 'error', code: 'internal', message: '잠시 뒤 다시 하세요.' })
     expect(screen.getByRole('alert')).toBeInTheDocument()
 
     // 성공 이벤트에 의한 자동 해제가 스냅샷을 거쳐 화면까지 도달하는지 확인한다.

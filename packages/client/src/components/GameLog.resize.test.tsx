@@ -84,7 +84,7 @@ describe('GameLog 크기 변화', () => {
   it('새 줄 없이 다시 그린 뒤에 칸이 낮아져도 바닥에 남는다', () => {
     const { rerender } = render(<GameLog events={[farewell(1)]} />)
 
-    // 오류 배너처럼 옆 칸이 같은 커밋에서 자리를 차지한 경우다.
+    // 펼친 추가 입력처럼 옆 칸이 같은 커밋에서 자리를 차지한 경우다.
     layout.clientHeight = 300
     rerender(<GameLog events={[farewell(1)]} />)
     act(() => notifyResize())

@@ -74,6 +74,7 @@
   position: relative;
   flex: 1;
   min-height: 0;
+  isolation: isolate;
 }
 
 /* 그림과 목록을 같은 자리에 겹쳐 둔다. */

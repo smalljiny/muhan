@@ -81,7 +81,8 @@ export async function openMap(
   viewport: Readonly<{ width: number; height: number }> = DESKTOP,
 ) {
   const game = await enterGame(page, size, viewport)
-  const log = await rectOf(page.locator('div:has(> [role="log"])'))
+  // 탭 줄과 스크롤 칸을 함께 담은 로그 전체다.
+  const log = await rectOf(page.locator('div:has(> div > [role="log"])'))
   await page.getByRole('button', { name: '지도', exact: true }).click()
   await answerMap(game, map)
   await expect(mapFrame(page)).toBeVisible()

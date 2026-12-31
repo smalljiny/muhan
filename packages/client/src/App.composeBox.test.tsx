@@ -82,7 +82,7 @@ describe('App 글을 쓰는 동안 막는 영역', () => {
     (width) => {
       const { socket } = renderAt(width)
       emit(socket, MAIL)
-      emit(socket, { type: 'error', code: 'rule_rejected', message: '거절' })
+      emit(socket, { type: 'error', code: 'internal', message: '잠시 뒤 다시 하세요.' })
       expect(inertAreas()).not.toEqual([])
 
       for (const usable of [

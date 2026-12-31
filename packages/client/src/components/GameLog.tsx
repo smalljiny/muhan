@@ -94,6 +94,8 @@ export interface GameLogProps {
   inert?: boolean
   /** 안 보는 사이에 나에게 이야기가 왔다. 한 번에 여럿이 와도 한 번 부른다. */
   onUnseenTell?: () => void
+  /** 스크롤 칸 위에 겹칠 것. 탭 줄은 덮지 않고, 탭을 바꿔도 남는다. */
+  overlay?: ReactNode
 }
 
 function logRow(
@@ -191,6 +193,7 @@ export function GameLog({
   tabbable = true,
   inert = false,
   onUnseenTell,
+  overlay,
 }: GameLogProps) {
   const [tab, setTab] = useState<LogTab>('all')
   /** 바닥을 떠난 때의 마지막 기록 번호. 바닥을 따라가는 중이면 null이다. */
@@ -265,26 +268,33 @@ export function GameLog({
           <NewLinesButton count={newCount} onPress={scrollToLatest} onGone={focusLog} />
         )}
       </div>
-      <GameLogScroller
-        key={tab}
-        ref={scrollerRef}
-        lastSeq={lastSeq}
-        recordSeq={lastRecordSeq(events, commands)}
-        hidden={hidden}
-        tabbable={tabbable}
-        onLeftAtChange={changeLeftAt}
-      >
-        {/* 한 배열에 두어, 안내가 맨 앞에서 방의 뒤로 옮겨 가도 줄을 다시 만들지 않는다. */}
-        <TabbableContext value={tabbable}>
-          {showsFirstSteps
-            ? [
-                ...rows.slice(0, firstStepsIndex),
-                <FirstSteps key="first-steps" ref={firstStepsRef} onDismiss={dismissFirstSteps} />,
-                ...rows.slice(firstStepsIndex),
-              ]
-            : rows}
-        </TabbableContext>
-      </GameLogScroller>
+      <div className={styles.scrollArea}>
+        {overlay}
+        <GameLogScroller
+          key={tab}
+          ref={scrollerRef}
+          lastSeq={lastSeq}
+          recordSeq={lastRecordSeq(events, commands)}
+          hidden={hidden}
+          tabbable={tabbable}
+          onLeftAtChange={changeLeftAt}
+        >
+          {/* 한 배열에 두어, 안내가 맨 앞에서 방의 뒤로 옮겨 가도 줄을 다시 만들지 않는다. */}
+          <TabbableContext value={tabbable}>
+            {showsFirstSteps
+              ? [
+                  ...rows.slice(0, firstStepsIndex),
+                  <FirstSteps
+                    key="first-steps"
+                    ref={firstStepsRef}
+                    onDismiss={dismissFirstSteps}
+                  />,
+                  ...rows.slice(firstStepsIndex),
+                ]
+              : rows}
+          </TabbableContext>
+        </GameLogScroller>
+      </div>
     </div>
   )
 }

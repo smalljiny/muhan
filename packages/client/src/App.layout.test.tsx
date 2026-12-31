@@ -126,7 +126,7 @@ describe('App 게임 화면의 배치', () => {
 
   it('끊기면 재연결이, 오류가 오면 닫기가 보인다', () => {
     const socket = renderFull()
-    emit(socket, { type: 'error', code: 'rule_rejected', message: '길이 막혔습니다' })
+    emit(socket, { type: 'error', code: 'internal', message: '잠시 뒤 다시 하세요.' })
     expect(within(screen.getByRole('alert')).getByRole('button', { name: '닫기' })).toBeEnabled()
     expect(screen.queryByRole('button', { name: '재연결' })).not.toBeInTheDocument()
 

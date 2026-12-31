@@ -10,13 +10,12 @@ import { interpretCommandLine } from './commandLine/interpretCommandLine'
 import { useCommandHistory } from './commandLine/useCommandHistory'
 import { useCommandQueue } from './commandLine/useCommandQueue'
 import { useComposer } from './commandLine/useComposer'
+import type { ErrorOverlayProps } from './components/ErrorOverlay'
 import { EntryScreen } from './components/EntryScreen'
 import type { GameLogHandle } from './components/GameLog'
 import { GameScreen } from './components/GameScreen'
 import { Header } from './components/Header'
-import { LogoutFailedBanner } from './components/LogoutFailedBanner'
 import type { UnknownCommand } from './components/InputArea'
-import { SessionErrorBanner } from './components/SessionErrorBanner'
 import { useChannelFilter } from './components/useChannelFilter'
 import { useCharacterDraft } from './components/useCharacterDraft'
 import { useFirstSteps } from './components/useFirstSteps'
@@ -149,7 +148,12 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
   // 만들던 캐릭터. 게임 소켓이 다시 붙어도 남고, 게임에 들어가거나 로그아웃하면 버린다.
   const creation = useCharacterDraft(snapshot, (request) => client.createCharacter(request))
   const reconnect = useCallback(() => client.reconnect(), [client])
-  const dismissError = useCallback(() => client.dismissError(), [client])
+  const errors: ErrorOverlayProps = {
+    error: lastError,
+    onDismissError: () => client.dismissError(),
+    logoutFailed: logout.failed,
+    onDismissLogoutFailed: logout.dismiss,
+  }
   // 로그에서 끈 채팅 채널 — 서버와 무관한 이 브라우저의 표시 설정이다. 저장소를 못 쓰는 브라우저에서도 재접속 뒤까지
   // 남도록, 재접속 때 사라지는 게임 화면이 아니라 여기에 둔다. composer는 거르지 않은 이벤트를 받는다.
   const channelFilter = useChannelFilter()
@@ -175,10 +179,6 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
         logoutButton={entered ? logoutButton.wide : (logoutButton.wide ?? logoutButton.narrow)}
         inert={regionMap.fullScreen}
       />
-      {logout.failed && (
-        <LogoutFailedBanner onDismiss={logout.dismiss} inert={regionMap.fullScreen} />
-      )}
-      <SessionErrorBanner error={lastError} onDismiss={dismissError} inert={regionMap.fullScreen} />
       {entered ? (
         <GameScreen
           snapshot={snapshot}
@@ -204,6 +204,7 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
           textSize={textSize}
           tellSound={tellSound}
           regionMap={regionMap}
+          errors={errors}
           logRef={logRef}
           optionsButton={optionsButton.narrow}
           logoutButton={logoutButton.narrow}
@@ -213,6 +214,7 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
           status={snapshot.status}
           session={snapshot.session}
           creation={creation}
+          errors={errors}
           onSelectCharacter={(characterId) => client.selectCharacter(characterId)}
           onDeleteCharacter={(characterId, confirm) => client.deleteCharacter(characterId, confirm)}
         />

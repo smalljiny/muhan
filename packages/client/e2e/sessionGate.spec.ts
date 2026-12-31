@@ -208,12 +208,16 @@ for (const [name, viewport, size] of [
       await expect(gameLog(page)).toBeVisible()
       expect(await overlapOf(alerts.nth(0), alerts.nth(1))).toBeLessThanOrEqual(0.5)
 
-      // 화면 키보드가 올라온 높이에서 글을 쓰면 배너가 글 칸의 자리를 남기려고 위로 당겨진다.
+      // 화면 키보드가 올라온 높이에서 글을 쓰면 로그의 칸이 한 줄 남짓이라 두 배너가 나눠 쓴다.
       await page.setViewportSize({ width: viewport.width, height: 450 })
       send({ type: 'mail:composing', recipient: '나래' })
       await expect(page.getByRole('textbox', { name: '내용' })).toBeVisible()
       expect(await overlapOf(alerts.nth(0), alerts.nth(1))).toBeLessThanOrEqual(0.5)
       expect(await sidewaysOverflows(page)).toEqual([])
+      for (const left of [1, 0]) {
+        await alerts.first().getByRole('button', { name: '닫기' }).click()
+        await expect(alerts).toHaveCount(left)
+      }
     })
   })
 }

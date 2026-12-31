@@ -101,7 +101,7 @@ function scrollAreaOf(body: Element): Element | null {
 
 /**
  * 쓰는 동안 자리가 바뀌어도 다음 글자를 칠 때까지 글 칸이 버튼 뒤에 가려 있지 않게 한다. 까닭이 두 줄이 되거나, 까닭이
- * 사라져 두 줄 제목이 돌아오면 글 칸이 내려가고, 화면 키보드가 올라오거나 오류 배너가 뜨면 영역이 줄어든다.
+ * 사라져 두 줄 제목이 돌아오면 글 칸이 내려가고, 화면 키보드가 올라오면 영역이 줄어든다.
  */
 function useBodyShown(bodyRef: RefObject<HTMLTextAreaElement | null>, reason: string | null): void {
   useLayoutEffect(() => {

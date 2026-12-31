@@ -4,6 +4,7 @@ import type { ServerEvent } from 'shared/protocol'
 import { makeItemView, inventorySnapshotEvent } from '../src/test/inventoryFixtures.testutil'
 import { makeRoom, roomEvent } from '../src/test/roomFixtures.testutil'
 import { makeStats, statsEvent } from '../src/test/statsFixtures.testutil'
+import { hiddenLastLine } from './bannerLines'
 import { serveGame } from './fakeGameServer'
 
 // 글쓰기 칸 e2e — jsdom에는 레이아웃과 inert의 동작이 없어 단위 테스트가 볼 수 없는 것(버튼이 화면 안에 있는지, 막은
@@ -21,9 +22,9 @@ const LINE_HEIGHT = 29.75
 
 const MAIL: ServerEvent = { type: 'mail:composing', recipient: '나래' }
 const BOARD: ServerEvent = { type: 'board:composing' }
-const REJECTED: ServerEvent = {
+const ERROR: ServerEvent = {
   type: 'error',
-  code: 'rule_rejected',
+  code: 'internal',
   message: '그 사람의 우편함이 가득 찼습니다.',
 }
 
@@ -40,11 +41,11 @@ const RESUMED: readonly ServerEvent[] = [
   ...ENTRY.slice(1),
 ]
 
-/** 세 줄짜리 오류. */
-const LONG_REJECTED: ServerEvent = {
+/** 낮은 로그의 칸을 넘치는 오류. */
+const LONG_ERROR: ServerEvent = {
   type: 'error',
-  code: 'rule_rejected',
-  message: '못 올렸습니다.\n글이 많습니다.\n다시 올리세요.',
+  code: 'internal',
+  message: Array.from({ length: 12 }, (_, index) => `${index + 1}번째 까닭입니다.`).join('\n'),
 }
 
 /** 들어올 때 클라이언트가 스스로 보내는 프레임. */
@@ -138,7 +139,7 @@ for (const [name, viewport] of [
     await body(page).pressSequentially(lines(40).join('\n'))
     await expectReachable(page)
 
-    send(REJECTED)
+    send(ERROR)
     await expect(page.getByRole('alert')).toBeInViewport({ ratio: 1 })
     await expectReachable(page)
 
@@ -150,24 +151,11 @@ for (const [name, viewport] of [
   })
 }
 
-/** 스크롤한 배너에서 문구의 마지막 줄이 위나 아래로 잘린 높이. */
-function hiddenLastLine(banner: Locator): Promise<number> {
-  return banner.evaluate((it) => {
-    const range = document.createRange()
-    const message = it.querySelector('p:last-of-type')
-    if (message !== null) range.selectNodeContents(message)
-    const last = [...range.getClientRects()].at(-1)
-    if (last === undefined) throw new Error('배너의 문구가 없다')
-    const top = it.getBoundingClientRect().top + it.clientTop
-    return Math.max(top - last.top, last.bottom - (top + it.clientHeight))
-  })
-}
-
 for (const [name, events] of [
   ['들어온 뒤', ENTRY],
   ['재접속한 뒤', RESUMED],
 ] as const) {
-  test(`키보드가 올라온 휴대폰, ${name}: 세 줄짜리 오류가 떠도 글 칸이 보이고 배너를 읽고 닫는다`, async ({
+  test(`키보드가 올라온 휴대폰, ${name}: 긴 오류가 떠도 글 칸이 보이고 배너를 읽고 닫는다`, async ({
     page,
   }) => {
     const { send } = await enter(page, PHONE_KEYBOARD, events)
@@ -175,7 +163,7 @@ for (const [name, events] of [
     await title(page).fill('가'.repeat(20))
     await body(page).pressSequentially(lines(40).join('\n'))
 
-    send(LONG_REJECTED)
+    send(LONG_ERROR)
     const banner = page.getByRole('alert')
     await expect(banner).toBeInViewport({ ratio: 1 })
     await expectReachable(page)
@@ -186,14 +174,16 @@ for (const [name, events] of [
     expect(overflow).toBeGreaterThan(0)
     await expect(dismiss).toBeInViewport({ ratio: 1 })
 
-    // 이웃의 여백에 걸친 배너가 연결 상태와 체력을 가리지 않는다.
+    // 로그의 칸을 다 덮는 배너도 연결 상태와 체력, 탭을 가리지 않는다.
     const shown = await rectOf(banner)
-    const status = await rectOf(page.getByRole('status', { name: '연결 상태' }))
-    const vitals = page.getByRole('group', { name: '체력과 도력' })
-    expect(status.y + status.height).toBeLessThanOrEqual(shown.y)
-    expect((await rectOf(vitals.getByText('체력'))).y).toBeGreaterThanOrEqual(
-      shown.y + shown.height,
-    )
+    for (const above of [
+      page.getByRole('status', { name: '연결 상태' }),
+      page.getByRole('group', { name: '체력과 도력' }),
+      page.getByRole('group', { name: '보기' }),
+    ]) {
+      const { y, height } = await rectOf(above)
+      expect(y + height).toBeLessThanOrEqual(shown.y)
+    }
 
     // scrollTo는 스크롤을 막은 칸도 움직이므로 휠로 내린다.
     await banner.hover()
@@ -227,7 +217,7 @@ test('키보드가 올라온 휴대폰: 연결되기 전에 뜬 배너는 `재�
   page,
 }) => {
   await page.setViewportSize(PHONE_KEYBOARD)
-  await serveGame(page, [LONG_REJECTED])
+  await serveGame(page, [LONG_ERROR])
   await page.goto('/')
 
   const banner = await rectOf(page.getByRole('alert'))

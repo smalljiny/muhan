@@ -17,17 +17,15 @@ export interface SessionErrorBannerProps {
   error: { code: ErrorCode; message: string } | null
   /** 닫기 버튼 클릭 시 호출된다. 코드(transient·sticky)와 무관하게 사용자가 오류를 직접 지운다. */
   onDismiss: () => void
-  /** 화면 전체를 덮는 것에 가려져 있는지. */
-  inert?: boolean
 }
 
-export function SessionErrorBanner({ error, onDismiss, inert = false }: SessionErrorBannerProps) {
+export function SessionErrorBanner({ error, onDismiss }: SessionErrorBannerProps) {
   if (error === null) {
     return null
   }
   const guidance = CODE_GUIDANCE[error.code] ?? FALLBACK_GUIDANCE
   return (
-    <div role="alert" className={styles.banner} inert={inert}>
+    <div role="alert" className={styles.banner}>
       <div className={styles.text}>
         <p className={styles.guidance}>{guidance}</p>{' '}
         <p className={styles.message}>{error.message}</p>

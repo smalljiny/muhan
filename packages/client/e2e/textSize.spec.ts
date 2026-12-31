@@ -193,7 +193,7 @@ for (const [name, viewport] of VIEWPORTS) {
       const { send } = await enter(page, viewport)
       const banner = page.getByRole('alert')
       for (const [code, guidance] of [
-        ['rule_rejected', '오류가 발생했습니다.'],
+        ['internal', '오류가 발생했습니다.'],
         ['session_state', '세션 상태가 올바르지 않습니다.'],
       ] as const) {
         send({ type: 'error', code, message: '우편함이 가득 찼습니다.' })

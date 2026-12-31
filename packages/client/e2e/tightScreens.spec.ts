@@ -50,11 +50,17 @@ const LONG_GUIDANCE: ServerEvent = {
 }
 const LONG_GUIDANCE_TEXT =
   '세션 상태가 올바르지 않습니다. 다시 입력해 주세요. 그 사람은 지금 편지를 받을 수 없습니다'
-const SHORT: ServerEvent = { type: 'error', code: 'rule_rejected', message: '글이 많습니다.' }
+const SHORT: ServerEvent = { type: 'error', code: 'internal', message: '글이 많습니다.' }
 const THREE_LINES: ServerEvent = {
   type: 'error',
-  code: 'rule_rejected',
+  code: 'internal',
   message: '못 올렸습니다.\n글이 많습니다.\n다시 올리세요.',
+}
+/** 낮은 화면의 로그를 넘치는 오류. */
+const TALL: ServerEvent = {
+  type: 'error',
+  code: 'internal',
+  message: Array.from({ length: 20 }, (_, index) => `${index + 1}번째 까닭입니다.`).join('\n'),
 }
 
 const MAIL: ServerEvent = { type: 'mail:composing', recipient: '나래' }
@@ -134,7 +140,7 @@ test('넓은 화면의 짧은 오류는 한 줄이다', async ({ page }) => {
 test('키보드가 올라온 휴대폰: 넘치는 오류를 아래 화살표로 끝까지 읽고 Enter로 닫는다', async ({
   page,
 }) => {
-  const { banner, dismiss } = await showError(page, PHONE_KEYBOARD, THREE_LINES)
+  const { banner, dismiss } = await showError(page, PHONE_KEYBOARD, TALL)
   /** 문구의 마지막 줄이 배너의 아래로 잘린 높이. */
   const hiddenBelow = async () => {
     const bottom = (await measureBanner(banner)).letters.at(-1)?.bottom ?? Infinity
@@ -144,10 +150,13 @@ test('키보드가 올라온 휴대폰: 넘치는 오류를 아래 화살표로 
 
   await dismiss.focus()
   await expect
-    .poll(async () => {
-      await page.keyboard.press('ArrowDown')
-      return hiddenBelow()
-    })
+    .poll(
+      async () => {
+        await page.keyboard.press('ArrowDown')
+        return hiddenBelow()
+      },
+      { intervals: [100] },
+    )
     .toBeLessThanOrEqual(0.5)
   await expect(banner).toBeVisible()
   await expect(dismiss).toBeFocused()
@@ -209,7 +218,7 @@ async function expectLineShown(page: Page, reason: string, scrolled = false): Pr
   await expect(compose.reason).toHaveText(reason)
   await expect(compose.body).toBeFocused()
   const { leading } = await hiddenLineHeight(compose.body)
-  // 화면이나 배너의 크기가 바뀌면 다음 프레임에 스크롤한다.
+  // 화면의 크기가 바뀌면 다음 프레임에 스크롤한다.
   await expect
     .poll(async () => (await hiddenLineHeight(compose.body)).hidden, {
       message: `까닭: ${reason || '없음'}`,
@@ -249,12 +258,9 @@ for (const width of COMPOSE_WIDTHS) {
       )
       await page.setViewportSize({ width, height: 450 })
       await expectLineShown(page, TOO_LONG_TITLE)
-      // 빠듯하지 않은 390px 보통은 배너가 뜨면 다음 글자를 칠 때 스크롤한다.
-      if (width < 390 || size !== 'normal') {
-        send(LONG_GUIDANCE)
-        await expect(page.getByRole('alert')).toBeVisible()
-        await expectLineShown(page, TOO_LONG_TITLE)
-      }
+      send(LONG_GUIDANCE)
+      await expect(page.getByRole('alert')).toBeVisible()
+      await expectLineShown(page, TOO_LONG_TITLE)
       await title.fill('공지')
       await title.press('Enter')
       await expectLineShown(page, '')

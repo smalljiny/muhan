@@ -65,7 +65,7 @@ function frameOf(page: Page) {
       const { top, height } = el.getBoundingClientRect()
       return { top, height }
     }
-    return { bar: boxOf(log.previousElementSibling), log: boxOf(log) }
+    return { bar: boxOf(log.parentElement?.previousElementSibling), log: boxOf(log) }
   })
 }
 

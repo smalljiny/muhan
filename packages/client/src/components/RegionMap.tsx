@@ -1,7 +1,7 @@
 // 로그의 자리에 겹쳐 여는 지역 지도. 여닫음, 초점, 지도를 청하는 일은 useRegionMap이 맡는다.
 // - 넓은 화면: 로그는 지도에 가려도 접근성 트리에 남아, 지도를 보는 동안 온 글을 스크린 리더가 읽는다.
 // - 좁은 화면(fullScreen): 화면 전체를 덮는 모달이다. 뒤의 화면은 GameScreen과 App이 막아 누르거나 읽을 수 없다.
-import { memo, useId, useMemo, useState, type RefObject } from 'react'
+import { memo, useId, useMemo, useState, type ReactNode, type RefObject } from 'react'
 import type { MapRegionRef } from 'shared/protocol'
 
 import styles from './RegionMap.module.css'
@@ -25,6 +25,8 @@ export interface RegionMapProps extends ShownRegionMap {
   onPickRegion: (regionId: number) => void
   /** 그림과 목록을 바꾼다. */
   onToggleList: () => void
+  /** 그림이나 목록의 칸 위에 겹칠 것. 제목 줄과 조작 줄은 덮지 않는다. */
+  overlay?: ReactNode
 }
 
 const UNLOCATED_TEXT = '지금 있는 곳을 알 수 없습니다'
@@ -98,12 +100,12 @@ function useRegionMapView({ map, homeSeq }: Pick<ShownRegionMap, 'map' | 'homeSe
   return { entry, picture, controls, selected, select: setSelectedRoomId }
 }
 
-type BodyProps = Pick<RegionMapProps, 'map' | 'listShown' | 'onViewRegion'> & {
+type BodyProps = Pick<RegionMapProps, 'map' | 'listShown' | 'onViewRegion' | 'overlay'> & {
   view: ReturnType<typeof useRegionMapView>
 }
 
 /** 그림과 누른 방의 정보, 또는 목록. */
-function Body({ map, listShown, view, onViewRegion }: BodyProps) {
+function Body({ map, listShown, view, onViewRegion, overlay }: BodyProps) {
   const { region, currentRoomId } = map
   const { entry, picture, controls, selected, select } = view
   const focusPicture = () => controls.viewRef.current?.focus()
@@ -113,6 +115,7 @@ function Body({ map, listShown, view, onViewRegion }: BodyProps) {
   }
   return (
     <div className={styles.body}>
+      {overlay}
       {/* 그림은 목록을 보는 동안에도 크기를 지닌 채 감춰, 보던 자리와 배율, 고른 방을 잃지 않는다. 감춘 것은 초점을 받지도 읽히지도 않는다. */}
       <div className={styles.pane} style={{ visibility: listShown ? 'hidden' : undefined }}>
         <RegionMapPicture
@@ -162,6 +165,7 @@ export function RegionMap({
   onViewRegion,
   onPickRegion,
   onToggleList,
+  overlay,
 }: RegionMapProps) {
   const id = useId()
   const [titleId, noticeId] = [`${id}title`, `${id}notice`]
@@ -202,7 +206,13 @@ export function RegionMap({
         )}
         {unlocated && UNLOCATED_TEXT}
       </p>
-      <Body map={map} listShown={listShown} view={view} onViewRegion={onViewRegion} />
+      <Body
+        map={map}
+        listShown={listShown}
+        view={view}
+        onViewRegion={onViewRegion}
+        overlay={overlay}
+      />
     </section>
   )
 }

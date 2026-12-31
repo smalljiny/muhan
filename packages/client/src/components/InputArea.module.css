@@ -52,14 +52,16 @@
   overflow-y: auto;
 }
 
-@media (max-width: 1080px) {
-  /* 자리가 모자라면 로그를 밀어내지 않고 안에서 스크롤한다. */
+/* 자리가 모자라면 로그를 밀어내지 않고 안에서 스크롤한다. */
+@media (max-width: 1080px), (max-height: 600px) {
   .area {
     flex: 0 1 auto;
     min-height: 0;
     overflow-y: auto;
   }
+}
 
+@media (max-width: 1080px) {
   /* 추가 입력과 패널 버튼은 한 줄에 놓고, 추가 입력을 펼치면 줄을 나눈다. */
   .content {
     flex-flow: row wrap;

@@ -1,0 +1,21 @@
+/* 놓인 칸의 위쪽 끝에서부터 배너를 쌓는다. 배너가 없는 자리의 누름과 휠은 아래의 칸이 받는다. */
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+
+/* 합쳐서 칸을 넘으면 줄어들어 안에서 스크롤한다. 저마다 `닫기`의 높이는 남기고, 그것도 모자란 칸은 반씩 나눈다. */
+.overlay > * {
+  flex: 0 1 auto;
+  min-height: min(calc(var(--size-button-height) + 1px), 50%);
+  pointer-events: auto;
+}
+
+/* 로그아웃 실패의 문구는 다 보이게 두고, 아래의 오류를 먼저 줄인다. 큰 비율이 그 차례를 만든다. */
+.overlay > * + * {
+  flex-shrink: 9999;
+}

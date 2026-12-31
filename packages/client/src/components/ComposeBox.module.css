@@ -151,7 +151,10 @@
   .body:focus-visible {
     outline-offset: -2px;
   }
+}
 
+/* 입력 영역이 스크롤해도 버튼은 아래에 남는다. */
+@media (max-width: 1080px), (max-height: 600px) {
   .footer {
     position: sticky;
     bottom: 0;

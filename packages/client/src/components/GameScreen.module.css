@@ -38,8 +38,10 @@
   .columns {
     grid-template-columns: minmax(0, 1fr);
   }
+}
 
-  /* 아래 입력 영역이 길어져도 탭과 로그 몇 줄은 남는다. */
+/* 아래 입력 영역이 길어져도 탭과 로그 몇 줄, 그 위에 겹치는 오류 배너의 자리는 남는다. */
+@media (max-width: 1080px), (max-height: 600px) {
   .log {
     min-height: 110px;
   }

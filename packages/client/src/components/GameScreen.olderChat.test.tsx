@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, it } from 'vitest'
 
+import { NO_ERRORS } from '../test/errorFixtures.testutil'
 import { CLOSED_MAP } from '../test/mapFixtures.testutil'
 import { SERVER_EVENT_SAMPLES as S } from '../test/serverEventSamples.testutil'
 import { connectedHarness } from '../test/wsHarness.testutil'
@@ -21,6 +22,7 @@ function Screen({ client }: { client: WsClient }) {
       textSize={useTextSize()}
       tellSound={useTellSound()}
       regionMap={CLOSED_MAP}
+      errors={NO_ERRORS}
     />
   )
 }

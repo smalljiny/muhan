@@ -1,4 +1,15 @@
 /* 게임 화면에 들어가기 전 단계의 틀. 캐릭터 선택은 CharacterSelect.module.css에 있다. */
+
+/* 오류 배너를 겹치는 칸이다. */
+.frame {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  isolation: isolate;
+}
+
 .scroll {
   flex: 1;
   min-height: 0;
