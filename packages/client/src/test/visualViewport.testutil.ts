@@ -1,9 +1,10 @@
 import { act } from '@testing-library/react'
 import { vi } from 'vitest'
 
-type VisibleArea = Pick<VisualViewport, 'height' | 'offsetTop' | 'scale'>
+type VisibleArea = Pick<VisualViewport, 'width' | 'height' | 'offsetTop' | 'scale'>
 
 class FakeVisualViewport extends EventTarget {
+  width = 390
   height: number
   offsetTop = 0
   scale = 1

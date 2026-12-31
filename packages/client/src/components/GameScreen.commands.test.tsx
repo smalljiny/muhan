@@ -24,6 +24,7 @@ function Screen({ client }: { client: WsClient }) {
       errors={NO_ERRORS}
       narrow={false}
       touch={false}
+      visibleSize={null}
       onHelp={null}
     />
   )

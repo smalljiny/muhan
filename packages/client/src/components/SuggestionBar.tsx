@@ -59,6 +59,10 @@ export interface SuggestionBarProps {
   /** null이면 그리지 않는다. */
   spellToggle: SpellToggle | null
   spellToggleFocus?: SpellToggleFocus
+  /**
+   * 누르지 않았는데 줄이 저절로 나타났는지. 막 온 버튼을 가리는 것(고른 말, 말, 이야기, 주문)은 처음 그린 것도 가린다.
+   */
+  arriving?: boolean
   /** 입력줄을 이 글로 바꾼다. at은 처리한 때가 아니라 누른 때(이벤트의 timeStamp)이고, 아래의 둘도 같다. */
   onFill: (text: string, at: number) => void
   /** 이 글을 친 것처럼 보낸다. byPointer는 키보드가 아니라 마우스나 손가락으로 눌렀는지다. */
@@ -127,6 +131,7 @@ const SAME_SPOT_PX = 24
 
 /** 추천의 키(`keyOf`)는 종류로 시작하므로 겹치지 않는다. */
 const fixedKeyOf = (label: string): string => JSON.stringify(['fixed', label])
+const PICKED_KEY = fixedKeyOf('지우기')
 
 /** `도망` 뒤에 그린 것을 차례대로 적은 키. 폭이 달라지면 뒤의 버튼이 밀리는 고른 말, `주문` 버튼, 안내도 넣는다. */
 function drawnKeys(
@@ -136,7 +141,7 @@ function drawnKeys(
   idleButtons: readonly IdleButton[],
 ): readonly string[] {
   return [
-    ...(hasPicked ? [fixedKeyOf('지우기')] : []),
+    ...(hasPicked ? [PICKED_KEY] : []),
     ...(hasSpellToggle ? [fixedKeyOf('주문')] : []),
     ...items.map(keyOf),
     ...(hint === null ? [] : [JSON.stringify(['hint', hint])]),
@@ -154,6 +159,8 @@ interface DrawnLine {
   barRef: RefObject<HTMLElement | null>
   /** 마지막으로 안 스크롤 거리. 스크롤 이벤트가 알리거나, 그린 뒤에 읽는다. */
   scrolled: RefObject<number>
+  /** 처음 그린 버튼도 막 온 것으로 본다. */
+  arriving: boolean
 }
 
 /**
@@ -163,7 +170,7 @@ interface DrawnLine {
  * 아니다. 떠났다가 돌아왔으면 막 온 것이다.
  */
 function useArrivals(
-  { line, text, content, barRef, scrolled }: DrawnLine,
+  { line, text, content, barRef, scrolled, arriving }: DrawnLine,
   lastSent: RefObject<string | null>,
 ) {
   const drawn = useRef<{ text: string; content: string; keys: readonly string[] } | null>(null)
@@ -178,14 +185,15 @@ function useArrivals(
     const current = barRef.current?.scrollLeft ?? 0
     // 같은 줄어듦을 다음 그림에서 다시 세지 않는다.
     scrolled.current = current
+    const now = performance.now()
     if (before === null || before.text !== text) {
-      arrivedAt.current = new Map()
+      const fresh = before === null && arriving
+      arrivedAt.current = new Map(fresh ? keys.map((key) => [key, now]) : [])
       return
     }
     const rewound = before.content !== content && Math.max(known, current) > 0
     const shifted = rewound || current < known
     const firstChanged = keys.findIndex((key, index) => before.keys[index] !== key)
-    const now = performance.now()
     const arrivals = arrivedAt.current
     arrivedAt.current = new Map(
       keys.flatMap((key, index) => {
@@ -195,7 +203,7 @@ function useArrivals(
         return since === undefined ? [] : [[key, since] as const]
       }),
     )
-  }, [line, text, content, barRef, scrolled, lastSent])
+  }, [line, text, content, barRef, scrolled, arriving, lastSent])
 
   /** 막 온 버튼을 눌렀는지. 그러면 온 때를 누른 때로 미뤄, 쉬지 않고 두드리는 동안에는 계속 막 온 것으로 둔다. */
   const pressArrival = (key: string, at: number): boolean => {
@@ -398,6 +406,7 @@ export function SuggestionBar({
   picked = null,
   spellToggle,
   spellToggleFocus,
+  arriving = false,
   onFlee,
   onHide,
   onTrain,
@@ -417,7 +426,7 @@ export function SuggestionBar({
   // 되돌리기 전의 스크롤을 보게 아래의 effect보다 먼저 부른다.
   const { press, castKeyDown, pressArrival } = useSuggestionPress(
     items,
-    { line, text, content, barRef, scrolled },
+    { line, text, content, barRef, scrolled, arriving },
     picked !== null,
     linePresses,
     handlers,
@@ -451,6 +460,7 @@ export function SuggestionBar({
           text={picked.text}
           onPress={(event) => {
             if (linePresses.blocks(event)) return
+            if (pressArrival(PICKED_KEY, event.timeStamp)) return
             linePresses.note(event)
             picked.onClear()
           }}

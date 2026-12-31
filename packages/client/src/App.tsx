@@ -181,8 +181,9 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
   const textSize = useTextSize()
   // 이야기 소리를 켰는지도 같은 까닭으로 여기에 둔다.
   const tellSound = useTellSound()
-  // 화면 키보드가 열려도 레이아웃이 줄지 않는 브라우저에서, 머리글과 입력줄을 키보드 위의 보이는 자리에 둔다.
-  const { fit } = useVisibleViewport()
+  // 화면 키보드가 열려도 레이아웃이 줄지 않는 브라우저에서, 머리글과 입력줄을 키보드 위의 보이는 자리에 둔다. 입력줄은
+  // 보이는 크기로 키보드가 내려간 것을 안다.
+  const { fit, size: visibleSize } = useVisibleViewport()
 
   return (
     <div
@@ -239,6 +240,7 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
           logRef={logRef}
           narrow={narrow}
           touch={touch}
+          visibleSize={visibleSize}
           settings={{
             optionsButton: optionsButton.press,
             logoutButton: onLogout === undefined ? null : logoutButton.press,

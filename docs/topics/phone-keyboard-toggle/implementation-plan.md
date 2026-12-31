@@ -214,26 +214,27 @@ e2e는 가짜 서버를 쓰는 스펙만 로컬에서 돌린다. `layout.spec.ts
   입력하는 동안 출구 줄과 추천 줄을 감추고 이야기 버튼만 남긴다.
   ```
 
-### [ ] Story 3: 고른 말 버튼
+### [x] Story 3: 고른 말 버튼
 - **Type**: tdd
 - **Goal**: 버튼 상태에서 무엇을 골랐는지 추천 줄에 보이고, 눌러 물린다.
 - **Tasks**:
-  - [ ] T3.1 — 고른 말 버튼 컴포넌트 작성
+  - [x] T3.1 — 고른 말 버튼 컴포넌트 작성
     - 새 파일 `PickedWordButton.tsx`, `PickedWordButton.module.css`. 보이는 글은 공백을 뗀 글과 `✕`, 접근성 이름은 `<글> 지우기`
     - 폭은 44px 이상 10em 이하이고 글만 `…`로 줄여 `✕`는 남긴다. 바탕 `--color-selected`, 글자 `--color-text-heading`
     - 미연결이어도 쓸 수 있고, 이어 누른 click은 세지 않는다
-  - [ ] T3.2 — SuggestionBar의 도망 뒤에 두고 그린 차례에 넣기
+  - [x] T3.2 — SuggestionBar의 도망 뒤에 두고 그린 차례에 넣기
     - 선택 prop `picked`(글과 누를 때 부를 것). 기본은 null이라 지금 테스트와 마우스 화면은 그대로다
     - D9대로 `drawnKeys`와 `content`에 넣는다
-  - [ ] T3.3 — InputArea에서 고른 말을 넘기고 누르면 글과 상품 풀기
+  - [x] T3.3 — InputArea에서 고른 말을 넘기고 누르면 글과 상품 풀기
     - `changeLine(typedLine(''))` 뒤에 `focusLine()`
-  - [ ] T3.4 — 키보드를 열지 않는 한 판의 e2e 작성
+  - [x] T3.4 — 키보드를 열지 않는 한 판의 e2e 작성
     - 390×664, 손가락. 이동, 몬스터를 골라 공격, 사물을 골라 `주워`, `도망`을 차례로 두드린다
 - **Completion Criteria**:
-  - [ ] `SuggestionBar.test.tsx`와 `SuggestionBar.arrival.test.tsx`에 더한 테스트가 통과한다: 자리가 `도망` 바로 뒤임, 이름이 `해적 지우기`임, 미연결이어도 눌림, 두 번째 click은 지우지 않음, 글이 그대로인데 고른 말이 나타나면 뒤의 주문 버튼을 바로 누른 것이 걸리지 않음, 글과 함께 나타나면 바로 걸림
-  - [ ] `App.phoneKeyboard.test.tsx`가 통과한다: 이름 버튼, 고쳐 쓴 글, 서랍의 주문, 품목 표, 설정 표의 도망수치마다 고른 말이 보이고 입력란이 생기지 않음, 누르면 글과 고른 상품이 풀리고 초점이 `입력`에 있음, 글을 쓰다 `닫기`를 누르면 그 글이 고른 말이고 맞는 추천이 보임, 공백뿐인 글에는 없음, 마우스로 쓰는 좁은 화면에는 없음
-  - [ ] `pnpm --filter client e2e phoneKeyboard.spec.ts suggestionBar.spec.ts overflowFade.spec.ts`가 통과한다. 한 판의 e2e는 `world:move`, `combat:attack`, `item:get`, `combat:flee` 프레임을 차례로 보고, 단계마다 `명령` 입력란이 0개인지 본다. 긴 이름의 고른 말이 10em을 넘지 않는지도 본다
-  - [ ] 공통 검증이 통과한다
+  - [x] `SuggestionBar.test.tsx`와 `SuggestionBar.arrival.test.tsx`에 더한 테스트가 통과한다: 자리가 `도망` 바로 뒤임, 이름이 `해적 지우기`임, 미연결이어도 눌림, 두 번째 click은 지우지 않음, 글이 그대로인데 고른 말이 나타나면 뒤의 주문 버튼을 바로 누른 것이 걸리지 않음, 글과 함께 나타나면 바로 걸림
+  - [x] `App.phoneKeyboard.test.tsx`가 통과한다: 이름 버튼, 고쳐 쓴 글, 서랍의 주문, 품목 표, 설정 표의 도망수치마다 고른 말이 보이고 입력란이 생기지 않음, 누르면 글과 고른 상품이 풀리고 초점이 `입력`에 있음, 글을 쓰다 `닫기`를 누르면 그 글이 고른 말이고 맞는 추천이 보임, 공백뿐인 글에는 없음, 마우스로 쓰는 좁은 화면에는 없음
+  - [x] `pnpm --filter client e2e phoneKeyboard.spec.ts suggestionBar.spec.ts overflowFade.spec.ts`가 통과한다. 한 판의 e2e는 `world:move`, `combat:attack`, `item:get`, `combat:flee` 프레임을 차례로 보고, 단계마다 `명령` 입력란이 0개인지 본다. 긴 이름의 고른 말이 10em을 넘지 않는지도 본다
+  - [x] 공통 검증이 통과한다
+- **Done**: 5773a1e29b4073ae26ddca38304bfbeaf90037c2
 - **Commit**: `feat(client): 고른 말을 추천 줄에 보이고 눌러서 지운다`
 
 ### [ ] Story 4: 키보드가 내려가면 버튼으로 돌아가기

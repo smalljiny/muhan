@@ -25,7 +25,7 @@ function focusOn(tag: 'input' | 'textarea' | 'button', type?: string): HTMLEleme
 }
 
 describe('visibleViewportOf', () => {
-  const area = (values: object = {}) => ({ ...KEYBOARD, scale: 1, ...values })
+  const area = (values: object = {}) => ({ width: 390, ...KEYBOARD, scale: 1, ...values })
 
   it.each([
     ['119px 작으면 맞추지 않는다', 725, null],
@@ -57,6 +57,23 @@ describe('visibleViewportOf', () => {
 
   it('visualViewport가 없으면 맞추지 않는다', () => {
     expect(visibleViewportOf(null, LAYOUT_HEIGHT, true).fit).toBeNull()
+  })
+
+  it.each([
+    ['초점과 레이아웃의 높이와 무관하게 보이는 그대로다', {}, { width: 390, height: 450 }],
+    [
+      '1% 안의 배율은 폭을 바꾸지 않는다',
+      { width: 386.14, scale: 1.01 },
+      { width: 390, height: 450 },
+    ],
+    ['확대 중에는 없다', { scale: 1.02 }, null],
+  ])('보이는 크기: %s', (_name, values, size) => {
+    expect(visibleViewportOf(area(values), LAYOUT_HEIGHT, false).size).toEqual(size)
+    expect(visibleViewportOf(area(values), KEYBOARD.height, true).size).toEqual(size)
+  })
+
+  it('visualViewport가 없으면 보이는 크기도 없다', () => {
+    expect(visibleViewportOf(null, LAYOUT_HEIGHT, true).size).toBeNull()
   })
 })
 
@@ -111,6 +128,19 @@ describe('useVisibleViewport', () => {
     })
 
     expect(result.current.fit).toEqual(FITTED)
+  })
+
+  it('맞출 것이 없어도 보이는 크기를 따라간다', () => {
+    const viewport = stubVisualViewport(LAYOUT_HEIGHT)
+    const { result } = renderHook(() => useVisibleViewport())
+    expect(result.current.size).toEqual({ width: 390, height: LAYOUT_HEIGHT })
+
+    viewport.change(KEYBOARD)
+    expect(result.current).toEqual({ fit: null, size: { width: 390, height: 450 } })
+    viewport.change({ width: 844 })
+    expect(result.current.size).toEqual({ width: 844, height: 450 })
+    viewport.change({ scale: 2 })
+    expect(result.current.size).toBeNull()
   })
 
   it('초점이 바뀐 것만으로는 다시 재지 않는다', () => {

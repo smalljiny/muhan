@@ -44,6 +44,7 @@ import { isLost } from './useMovedButtonFocus'
 import type { TellSoundState } from './useTellSound'
 import type { TextSizeState } from './useTextSize'
 import { useTypingMode } from './useTypingMode'
+import type { VisibleSize } from './useVisibleViewport'
 
 const NO_SUGGESTIONS: Suggestions = { items: [], hint: null }
 
@@ -102,6 +103,8 @@ export interface InputAreaProps {
   narrow: boolean
   /** 한 단 배치를 손가락으로 쓰는지. 이때만 입력줄을 여닫는다. */
   touch: boolean
+  /** 화면 키보드 위의 보이는 크기. 다시 커지면 입력줄을 닫는다. 모르면 null이다. */
+  visibleSize: VisibleSize | null
   /** 좁은 화면의 출구 줄. 줄 끝의 `메뉴`에 놓을 `주문`의 여닫음을 받는다. 넓은 화면에는 없다. */
   exitRow: ((spellToggle: SpellToggle | null) => ReactNode) | null
   /** 좁은 화면의 `메뉴`. 서랍을 닫으면 초점을 둔다. */
@@ -346,15 +349,14 @@ export function InputArea({
   onFocus,
   narrow,
   touch,
+  visibleSize,
   exitRow,
   menuRef,
   settingsFocusHandlers,
 }: InputAreaProps) {
   const boxOpen = compose !== null
-  const { typing, focusRequest, focusLine, open, close, openButtonRef } = useTypingMode(
-    touch,
-    boxOpen,
-  )
+  const { typing, closedByKeyboard, focusRequest, focusLine, open, close, openButtonRef } =
+    useTypingMode({ touch, boxOpen, size: visibleSize })
   const { line, filled, changeLine, fill } = useInputLine(fillRequest, onUnpick, focusLine)
   const markPointerClose = useFocusAfterCompose(boxOpen, narrow, focusLine)
   const { shownSpells, spellToggle, closeDrawer } = useSpellDrawer(
@@ -436,6 +438,7 @@ export function InputArea({
             canUpDmg={characterClass !== null && canUseUpDmg(characterClass)}
             spellToggle={narrow ? null : spellToggle}
             spellToggleFocus={{ ref: spellFocus.toggleRef, ...spellFocus.handlers }}
+            arriving={closedByKeyboard}
             onFill={fillFromBar}
             onRun={runFromBar}
             onCast={castFromBar}

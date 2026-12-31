@@ -6,6 +6,7 @@ import { emit } from './test/appHarness.testutil'
 import { pickMenu } from './test/gameMenu.testutil'
 import {
   disconnect,
+  gameLog,
   input,
   OPTIONS,
   renderWith,
@@ -17,6 +18,7 @@ import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import { HEAL, spellsEvent } from './test/spellFixtures.testutil'
 import { makeStats, statsEvent } from './test/statsFixtures.testutil'
 import { stubViewport, type FakeViewport } from './test/viewport.testutil'
+import { stubVisualViewport, type FakeVisibleViewport } from './test/visualViewport.testutil'
 
 // 터치 화면의 입력줄 여닫기. 평소에는 버튼 두 줄만 있고, `입력`을 누르면 입력줄만 남는다. 버튼의 자리와 크기는
 // e2e/phoneKeyboard.spec.ts가 본다.
@@ -382,6 +384,144 @@ describe('App 입력 상태가 저절로 끝나는 때', () => {
     viewport.resize(PHONE)
     viewport.setCoarse(true)
     expectButtonState()
+  })
+})
+
+describe('App 화면 키보드가 내려갈 때', () => {
+  alignClocks(1_000_000)
+
+  const SCREEN_HEIGHT = 664
+  let visible: FakeVisibleViewport
+
+  beforeEach(() => {
+    visible = stubVisualViewport(SCREEN_HEIGHT)
+  })
+
+  const raiseKeyboard = () => visible.change({ height: 450 })
+  const lowerKeyboard = () => visible.change({ height: SCREEN_HEIGHT })
+  const typeWithKeyboard = (text: string) => {
+    openAndWrite(text)
+    raiseKeyboard()
+    expectTypingState()
+  }
+
+  it('버튼 두 줄로 돌아오고, 글은 고른 말로 남으며, 초점이 입력에 있다', () => {
+    const { frames } = renderRoom()
+    typeWithKeyboard('다들 안녕')
+    // Android의 뒤로 가기는 초점을 입력란에 둔 채 키보드만 내린다.
+    expect(input()).toHaveFocus()
+
+    lowerKeyboard()
+
+    expectButtonState()
+    expect(button('다들 안녕 지우기')).toBeInTheDocument()
+    expect(button('입력')).toHaveFocus()
+    expect(frames()).toEqual([])
+  })
+
+  it('다시 열면 새로 재어 바로 닫히지 않고, 다시 내려가면 닫힌다', () => {
+    renderRoom()
+    typeWithKeyboard('안녕')
+    lowerKeyboard()
+
+    tap('입력')
+    expectTypingState()
+    expect(input()).toHaveValue('안녕')
+    raiseKeyboard()
+    expectTypingState()
+    lowerKeyboard()
+    expectButtonState()
+  })
+
+  it('초점이 로그에 있었으면 로그에 둔다', () => {
+    renderRoom()
+    typeWithKeyboard('안녕')
+    const log = gameLog()
+    act(() => log.focus())
+    // 초점이 입력란을 벗어난 것만으로는 닫지 않는다.
+    expectTypingState()
+
+    lowerKeyboard()
+
+    expectButtonState()
+    expect(log).toHaveFocus()
+  })
+
+  it('이야기 버튼을 누르려던 손가락이 막 돌아온 말에 떨어져도 방에 말하지 않는다', () => {
+    const { frames } = renderRoom()
+    typeWithKeyboard('타이 안녕')
+
+    vi.setSystemTime(1_005_000)
+    lowerKeyboard()
+    vi.setSystemTime(1_005_699)
+    tap('말')
+    expect(frames()).toEqual([])
+    expect(button('타이 안녕 지우기')).toBeInTheDocument()
+
+    vi.setSystemTime(1_005_699 + 700)
+    tap(TELL)
+    expect(frames()).toEqual([{ type: 'chat:tell', target: '타이', text: '안녕' }])
+  })
+
+  it('닫기로 돌아온 버튼은 바로 눌린다', () => {
+    const { frames } = renderRoom()
+    typeWithKeyboard('타이 안녕')
+    tap('닫기')
+    lowerKeyboard()
+
+    tap(TELL)
+    expect(frames()).toHaveLength(1)
+  })
+
+  it('닫은 뒤 키보드가 내려가는 도중에 다시 열어도 그 키보드 때문에 닫히지 않는다', () => {
+    renderRoom()
+    typeWithKeyboard('안녕')
+    tap('닫기')
+    tap('입력')
+
+    lowerKeyboard()
+    expectTypingState()
+    raiseKeyboard()
+    lowerKeyboard()
+    expectButtonState()
+  })
+
+  it('자판을 두드리던 손가락이 막 온 고른 말에 떨어져도 쓰던 글을 지우지 않는다', () => {
+    renderRoom()
+    typeWithKeyboard('다들 안녕')
+    vi.setSystemTime(1_005_000)
+    lowerKeyboard()
+
+    vi.setSystemTime(1_005_699)
+    tap('다들 안녕 지우기')
+    expect(button('다들 안녕 지우기')).toBeInTheDocument()
+    vi.setSystemTime(1_005_699 + 700)
+    tap('다들 안녕 지우기')
+    expect(queryButton('다들 안녕 지우기')).toBeNull()
+  })
+
+  it('저절로 닫힌 뒤에 다시 열고 닫으면 돌아온 버튼이 바로 눌린다', () => {
+    const { frames } = renderRoom()
+    typeWithKeyboard('타이 안녕')
+    lowerKeyboard()
+    tap('입력')
+    tap('닫기')
+
+    tap(TELL)
+    expect(frames()).toHaveLength(1)
+  })
+
+  it('마우스로 쓰는 좁은 화면에서는 아무것도 바뀌지 않는다', () => {
+    viewport.setCoarse(false)
+    renderRoom()
+    const before = input()
+    act(() => before.focus())
+
+    raiseKeyboard()
+    lowerKeyboard()
+
+    expect(input()).toBe(before)
+    expect(before).toHaveFocus()
   })
 })
 

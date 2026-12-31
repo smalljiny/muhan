@@ -318,6 +318,50 @@ const showArea = (page: Page, area: { readonly height: number; readonly offsetTo
     visualViewport.dispatchEvent(new Event('resize'))
   }, area)
 
+/** 바뀐 화면을 다음 프레임까지 그려, 보이는 높이의 변화를 페이지가 알게 한다. */
+const nextFrame = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => done()))
+      }),
+  )
+
+for (const [name, prepare, resize] of [
+  [
+    '레이아웃도 줄어드는 브라우저',
+    async () => {},
+    (page: Page, height: number) => page.setViewportSize({ width: 390, height }),
+  ],
+  [
+    '보이는 높이만 줄어드는 브라우저',
+    fakeVisualViewport,
+    (page: Page, height: number) => showArea(page, { height, offsetTop: 0 }),
+  ],
+] as const) {
+  test(`${name}: 키보드가 내려가면 쓰던 글을 두고 버튼 두 줄로 돌아온다`, async ({ page }) => {
+    await prepare(page)
+    const { frames } = await enter(page, { width: 390, height: 664 })
+    const before = frames.length
+    const input = commandInput(page)
+    await buttonOf(page, '입력').tap()
+    await input.fill('다들 안녕')
+
+    await resize(page, 450)
+    await nextFrame(page)
+    await expect(input).toBeFocused()
+    await expect(buttonOf(page, '도망')).toHaveCount(0)
+
+    await resize(page, 664)
+    await expect(input).toHaveCount(0)
+    for (const label of ['도망', '입력']) await expectTouchable(buttonOf(page, label))
+    await expect(menuButton(page)).toBeInViewport({ ratio: 1 })
+    await expect(buttonOf(page, '다들 안녕 지우기')).toBeVisible()
+    await expect(buttonOf(page, '입력')).toBeFocused()
+    expect(frames).toHaveLength(before)
+  })
+}
+
 test('보이는 높이만 줄면 머리글과 입력줄이 그 안에 있고, 돌아오면 화면 전체를 쓴다', async ({
   page,
 }) => {

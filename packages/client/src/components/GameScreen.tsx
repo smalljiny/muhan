@@ -28,6 +28,7 @@ import type { RegionMapView } from './useRegionMap'
 import type { FocusHandlers } from './useFocusKeeper'
 import type { TellSoundState } from './useTellSound'
 import type { TextSizeState } from './useTextSize'
+import type { VisibleSize } from './useVisibleViewport'
 
 /** `설정` 패널의 두 버튼과, 폭이 바뀔 때 옮길 초점. */
 interface SettingsControls extends Pick<SettingsPanelProps, 'optionsButton' | 'logoutButton'> {
@@ -49,6 +50,8 @@ export interface GameScreenProps {
   narrow: boolean
   /** 한 단 배치를 손가락으로 쓰는지. */
   touch: boolean
+  /** 화면 키보드 위의 보이는 크기. 모르면 null이다. */
+  visibleSize: VisibleSize | null
   /** 주지 않으면 `설정` 패널이 없다. */
   settings?: SettingsControls
   /** 메뉴의 `도움말`. 미연결이거나 글쓰기나 한 줄 대화 중이라 못 쓰면 null이다. */
@@ -79,6 +82,7 @@ export function GameScreen({
   logRef,
   narrow,
   touch,
+  visibleSize,
   settings,
   onHelp,
 }: GameScreenProps) {
@@ -199,6 +203,7 @@ export function GameScreen({
           onFocus={dismiss}
           narrow={narrow}
           touch={touch}
+          visibleSize={visibleSize}
           menuRef={menuRef}
           exitRow={
             narrow
