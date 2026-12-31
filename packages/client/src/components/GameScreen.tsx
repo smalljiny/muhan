@@ -8,6 +8,7 @@ import { useCallback, useState, type Ref } from 'react'
 import type { GameActions } from '../useGameActions'
 import type { WsClientSnapshot } from '../transport/wsClient'
 import type { RoomState } from '../transport/roomState'
+import { ErrorOverlay, type OverlaidErrors } from './ErrorOverlay'
 import { ExitRow } from './ExitRow'
 import { GameLog, type GameLogHandle } from './GameLog'
 import styles from './GameScreen.module.css'
@@ -38,6 +39,7 @@ export interface GameScreenProps {
   textSize: TextSizeState
   tellSound: TellSoundState
   regionMap: RegionMapView
+  errors: OverlaidErrors
   logRef?: Ref<GameLogHandle>
   /** 좁은 화면에서만 준다. */
   optionsButton?: OptionsButtonProps | null
@@ -65,6 +67,7 @@ export function GameScreen({
   textSize,
   tellSound,
   regionMap,
+  errors,
   logRef,
   optionsButton = null,
   logoutButton = null,
@@ -96,6 +99,9 @@ export function GameScreen({
   const mapOpen = shownMap !== null
   // 화면 전체로 연 지도는 뒤의 것을 모두 막는다.
   const covered = regionMap.fullScreen
+  // 로그가 지도에 가려지면 지도의 내용에 겹친다. 화면 전체로 연 지도의 뒤에서는 로그와 함께 막혀, 닫으면 보인다.
+  const errorsOnMap = mapOpen && !covered
+  const errorOverlay = <ErrorOverlay {...errors} place={errorsOnMap ? 'map' : 'log'} />
   // 닫힌 소켓과 hello 전 새 소켓 구간의 송신을 막는다.
   const disabled = snapshot.status !== 'ready'
   // usePanelSheet도 사라진 초점을 옮기므로 그보다 먼저 부른다.
@@ -151,6 +157,7 @@ export function GameScreen({
             onUnseenTell={tellSound.notify}
             tabbable={!mapOpen}
             inert={covered}
+            overlay={!errorsOnMap && errorOverlay}
           />
           {shownMap !== null && (
             <RegionMap
@@ -161,6 +168,7 @@ export function GameScreen({
               onViewRegion={regionMap.viewRegion}
               onPickRegion={regionMap.pickRegion}
               onToggleList={regionMap.toggleList}
+              overlay={errorsOnMap && errorOverlay}
             />
           )}
         </div>

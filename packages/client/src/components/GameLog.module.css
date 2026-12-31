@@ -61,6 +61,16 @@
   word-break: keep-all;
 }
 
+/* 스크롤 칸과, 그 위에 겹치는 오류 배너의 자리다. */
+.scrollArea {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  isolation: isolate;
+}
+
 .log {
   display: flex;
   flex: 1;

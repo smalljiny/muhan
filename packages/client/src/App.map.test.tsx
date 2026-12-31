@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SETTLE_MS } from './components/useRegionMap'
 import { emit } from './test/appHarness.testutil'
 import { FOUNTAIN, RATE_LIMITED, streetMapEvent } from './test/mapFixtures.testutil'
+import { noticeTexts } from './test/noticeRows.testutil'
 import { commandTexts, disconnect, gameLog, input } from './test/optionsTable.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import {
@@ -11,6 +12,7 @@ import {
   map,
   openMap,
   mapButton,
+  mapOverlays,
   closeButton,
   hereId,
   renderGame,
@@ -241,14 +243,14 @@ describe('App 지역 지도를 닫은 Esc를 누르고 있을 때', () => {
 })
 
 describe('App 지역 지도의 답', () => {
-  it('거부가 오면 열지 않고 배너를 보이고, 다시 청할 수 있다', async () => {
+  it('거부가 오면 열지 않고 로그에 까닭을 남기고, 다시 청할 수 있다', async () => {
     const { byButton, answer, requests, refuse } = renderGame()
     await byButton()
 
     refuse()
 
     expect(map()).toBeNull()
-    expect(screen.getByRole('alert')).toHaveTextContent(REFUSED_TEXT)
+    expect(noticeTexts()).toEqual([REFUSED_TEXT])
 
     // 청하지 않았는데 온 답으로는 열지 않는다.
     answer()
@@ -258,7 +260,7 @@ describe('App 지역 지도의 답', () => {
     expect(requests()).toBe(2)
     answer()
     expect(map()).not.toBeNull()
-    expect(screen.queryByRole('alert')).toBeNull()
+    expect(mapOverlays()).toEqual([])
   })
 
   it('다른 명령이 거부돼도 기다리던 답으로 연다', async () => {
@@ -410,7 +412,8 @@ describe('App 지역 지도의 답', () => {
     refuse()
 
     expect(hereId()).toBe(String(FOUNTAIN))
-    expect(screen.getByRole('alert')).toHaveTextContent(REFUSED_TEXT)
+    expect(mapOverlays()).toEqual([{ role: null, text: REFUSED_TEXT }])
+    expect(noticeTexts()).toEqual([REFUSED_TEXT])
   })
 })
 
@@ -661,16 +664,16 @@ describe('App 지역 지도를 연 사이 방이 바뀔 때', () => {
     expect(regions()).toEqual([undefined, STREET, STREET])
   })
 
-  it('다시 받은 답은 앞의 오류 배너를 지우지 않는다', () => {
+  it('다시 받은 답은 지도 위의 거절 안내를 지우지 않는다', () => {
     const { socket, enterRoom, answer } = renderOpen()
     enterRoom(2)
     emit(socket, { type: 'error', code: 'rule_rejected', message: '문이 잠겨 있습니다.' })
     settle()
     answer()
-    expect(screen.getByRole('alert')).toHaveTextContent('문이 잠겨 있습니다.')
+    expect(mapOverlays()).toEqual([{ role: null, text: '문이 잠겨 있습니다.' }])
   })
 
-  it('저절로 다시 청한 답을 잃어 한 번 더 청해도 앞의 오류 배너를 지우지 않는다', () => {
+  it('저절로 다시 청한 답을 잃어 한 번 더 청해도 지도 위의 거절 안내를 지우지 않는다', () => {
     const { socket, enterRoom, answer, regions } = renderOpen()
     enterRoom(2)
     emit(socket, { type: 'error', code: 'rule_rejected', message: '문이 잠겨 있습니다.' })
@@ -678,7 +681,7 @@ describe('App 지역 지도를 연 사이 방이 바뀔 때', () => {
     wait(MAP_ANSWER_TIMEOUT_MS)
     expect(regions()).toEqual([undefined, MARKET, MARKET])
     answer()
-    expect(screen.getByRole('alert')).toHaveTextContent('문이 잠겨 있습니다.')
+    expect(mapOverlays()).toEqual([{ role: null, text: '문이 잠겨 있습니다.' }])
   })
 
   it('옮긴 뒤 멈추기 전에 끊기면 청하지 않는다', () => {

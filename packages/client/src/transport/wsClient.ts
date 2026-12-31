@@ -11,13 +11,12 @@
 // lastError 수명: transient 오류는 해제 집합 이벤트(errorLifetime.ts의 CLEARS_TRANSIENT_ERROR, refresh 표지가 붙은
 // world:room·inventory:updated 제외) 처리 뒤 지우고,
 // sticky 오류(unauthorized·forbidden)는 새 transient 오류로 덮어쓰지 않고 dismissError()로만 지운다.
-// holdNotice로 건 알림은 transient처럼 새 오류로 바뀌지만 성공 이벤트로는 남고, session:entered·resumed나
-// clearHeldNotice()·dismissError()로 지운다.
+// 게임 중에 받은 거절(rule_rejected)은 다시 협상을 시작하는 system:hello에서도 지운다.
 // 본인 설정(options)과 설정 목록을 로그에 그리는 방법은 이벤트를 기록할 때 함께 정한다(optionsState.ts).
 // 배운 주문(knownSpells)도 이벤트를 기록할 때 함께 바꾼다(knownSpellsState.ts).
 // 지역 지도(mapState)도 그때 바꾸고, map:result는 로그에 적지 않는다(mapState.ts).
 // 줄임말 표(aliases)는 진입·재개 때 비운 뒤 alias:list{sync}로 다시 받고, alias:table마다 통째로 교체된다.
-// 명령 기록(commands)은 logCommand가 적은 내 명령, logNotice가 적은 클라이언트의 알림, logTip이 적은 처음 생긴 일의 안내다. 보내지 않고 로그에만 남기며, 이벤트와 같은 번호를 이어 써 순서를 잇는다.
+// 명령 기록(commands)은 logCommand가 적은 내 명령, logNotice와 rejectLocally가 적은 클라이언트의 알림, logTip이 적은 처음 생긴 일의 안내다. 보내지 않고 로그에만 남기며, 이벤트와 같은 번호를 이어 써 순서를 잇는다.
 // 로그 상한: events와 commands는 seq를 매긴 최근 EVENT_LOG_LIMIT건씩, errors는 최근 TRANSPORT_ERROR_LIMIT건만 유지한다.
 // events에서 밀려난 사람의 말은 olderChat에 최근 OLDER_CHAT_LIMIT건까지 따로 둔다(olderChat.ts).
 
@@ -33,12 +32,7 @@ import {
 } from 'shared/protocol'
 import { aliasesFromTable } from './aliasState.js'
 import { appendBounded, commandsFrom } from './appendBounded.js'
-import {
-  clearsLastErrorOn,
-  clearsLastErrorOnSelectOpen,
-  isStickyError,
-  type LastError,
-} from './errorLifetime.js'
+import { clearsLastErrorOn, isRejection, isStickyError, type LastError } from './errorLifetime.js'
 import { nextInventory, type InventoryState } from './inventoryState.js'
 import { nextKnownSpells, type KnownSpells } from './knownSpellsState.js'
 import {
@@ -100,6 +94,8 @@ export interface LoggedCommand {
   readonly text: string
   /** 친 명령이 아니라 클라이언트가 더한 알림이면 참이다. */
   readonly notice?: true
+  /** 알림 가운데 클라이언트가 만든 거절이면 참이다. 로그의 모든 탭에 보인다. */
+  readonly rejection?: true
   /** 처음 생긴 일의 안내면 그 종류다. */
   readonly tip?: TipKind
 }
@@ -131,10 +127,10 @@ export interface SessionState {
   phase: SessionPhase
   characterList: readonly CharacterSummary[]
   /**
-   * 마지막 서버 error 이벤트나 로컬 거부·알림. transient 코드는 해제 집합 이벤트(본인 조작 성공)가
-   * 오거나 협상 뒤 첫 목록이 선택 화면을 열면 null로 돌아가고, sticky 코드(unauthorized·forbidden)는 dismissError() 전까지 남는다.
+   * 마지막 서버 error 이벤트나 로컬 거부. transient 코드는 해제 집합 이벤트(본인 조작 성공)가
+   * 오거나 협상 뒤 첫 목록이 선택 화면을 열면 null로 돌아간다. 게임 중에 받은 거절은 재연결의
+   * `system:hello`에서도 지워진다. sticky 코드(unauthorized·forbidden)는 dismissError() 전까지 남는다.
    * sticky가 걸려 있는 동안 새 transient 오류는 무시되고, 새 sticky 오류는 교체된다.
-   * heldOnSuccess 표시가 붙은 로컬 알림(holdNotice)은 transient 코드지만 성공 이벤트로 지워지지 않는다.
    */
   lastError: LastError | null
   /**
@@ -188,8 +184,9 @@ export interface WsClientSnapshot {
    */
   olderChat: readonly LoggedEvent[]
   /**
-   * logCommand, logNotice, logTip으로 적은 최근 EVENT_LOG_LIMIT건(적은 순서). events가 상한에 차서 앞이 빠지면 남은 첫 이벤트보다
-   * 앞선 명령도 빠진다. 결과 없는 명령이 로그 앞에 몰리지 않게 한다. events처럼 재연결로 비우지 않는다.
+   * logCommand, logNotice, rejectLocally, logTip으로 적은 최근 EVENT_LOG_LIMIT건(적은 순서). events가 상한에 차서
+   * 앞이 빠지면 남은 첫 이벤트보다 앞선 명령도 빠진다. 결과 없는 명령이 로그 앞에 몰리지 않게 한다. events처럼
+   * 재연결로 비우지 않는다.
    */
   commands: readonly LoggedCommand[]
   /** 최근 TRANSPORT_ERROR_LIMIT건의 전송 오류(들어온 순서). */
@@ -386,25 +383,13 @@ export class WsClient {
   }
 
   /**
-   * 송신 없이 로컬 해석 거부를 서버 거부와 같은 배너에 보인다(#264 D4). lastError를 rule_rejected로 두므로
-   * 서버 아이템 거부와 같은 transient 수명을 따르고, 걸려 있는 sticky 오류는 덮지 않는다.
+   * 송신 없이 로컬 거부(명령 해석의 거부, 대화의 중단, 가득 찬 대기열)를 서버 거부와 같은 길로 보인다(#264 D4).
+   * 로그에 거절 줄로 남기고, lastError를 rule_rejected로 두어 서버 거부와 같은 transient 수명을 따른다.
+   * 걸려 있는 sticky 오류는 덮지 않지만, 로그의 줄은 그때도 남는다.
    */
   rejectLocally(message: string): void {
+    this.appendCommand({ seq: this.nextSeq++, text: message, notice: true, rejection: true })
     this.applyError({ code: 'rule_rejected', message })
-  }
-
-  /**
-   * 앞선 명령이 성공해도 지우지 않을 로컬 알림을 배너에 보인다. 걸려 있는 sticky 오류는 덮지 않고, 새 오류가
-   * 오면 바뀐다. clearHeldNotice·dismissError나 세션에 새로 들어간 이벤트(session:entered·resumed)로 지워진다.
-   */
-  holdNotice(message: string): void {
-    this.applyError({ code: 'rule_rejected', message, heldOnSuccess: true })
-  }
-
-  /** holdNotice로 건 알림만 지운다. 다른 오류가 걸려 있거나 null이면 그대로 두고 통지하지 않는다. */
-  clearHeldNotice(): void {
-    if (this.snapshot.session.lastError?.heldOnSuccess !== true) return
-    this.setSession({ lastError: null })
   }
 
   /** 내가 한 명령을 로그에 남긴다. 보내지 않고 글을 고치지도 않는다. 무엇을 언제 남길지는 호출자가 정한다. */
@@ -454,7 +439,7 @@ export class WsClient {
     return sent
   }
 
-  /** lastError를 코드와 무관하게 지운다(사용자가 배너를 닫는 조작). 이미 null이면 통지하지 않는다. */
+  /** lastError를 코드와 무관하게 지운다(사용자가 배너나 안내를 닫는 조작). 이미 null이면 통지하지 않는다. */
   dismissError(): void {
     if (this.snapshot.session.lastError === null) return
     this.setSession({ lastError: null })
@@ -584,7 +569,7 @@ export class WsClient {
       case 'system:hello':
         this.send({ type: 'system:ready', protocolVersion: PROTOCOL_VERSION })
         this.setStatus('negotiating')
-        this.setSession({ phase: 'negotiating' })
+        this.setSession({ phase: 'negotiating', lastError: this.errorKeptAtHello() })
         break
       case 'session:characterList':
         this.receiveCharacterList(event.characters)
@@ -647,14 +632,20 @@ export class WsClient {
     this.setSession({ characterList, phase: 'selecting' })
     // 협상 뒤 첫 목록이면 앞 연결의 일시 오류를 지운다. 선택 화면에서 온 목록은 오류에 뒤이은 것일 수 있다.
     if (phase !== 'negotiating' || lastError === null) return
-    if (clearsLastErrorOnSelectOpen(lastError)) this.setSession({ lastError: null })
+    if (!isStickyError(lastError.code)) this.setSession({ lastError: null })
   }
 
-  /** 새 오류(서버 오류·로컬 거부·알림)를 저장한다 — sticky가 걸려 있으면 transient 오류로 덮어쓰지 않는다. */
+  /** 새 오류(서버 오류·로컬 거부)를 저장한다 — sticky가 걸려 있으면 transient 오류로 덮어쓰지 않는다. */
   private applyError(next: LastError): void {
     const current = this.snapshot.session.lastError
     if (current !== null && isStickyError(current.code) && !isStickyError(next.code)) return
     this.setSession({ lastError: next })
+  }
+
+  /** 협상하는 동안 남길 오류. 게임 중에 받은 거절은 로그에 있으므로 진입 화면의 배너로 다시 뜨지 않게 지운다. */
+  private errorKeptAtHello(): LastError | null {
+    const { phase, lastError } = this.snapshot.session
+    return isInGame(phase) && lastError && isRejection(lastError.code) ? null : lastError
   }
 
   /** 이 이벤트로 지울 lastError면 지운다. null이거나 남길 오류면 setSession을 호출하지 않아 참조를 보존한다. */

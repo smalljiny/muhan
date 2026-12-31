@@ -70,9 +70,7 @@ test('패거리가입: 목록과 질문이 보이고, 두목이 없으면 이름
 
   await test.step('이름 → 두목이 없다는 문구가 보이고 대화가 끝난다', async () => {
     await submitLine(page, '낭인')
-    await expect(page.getByRole('alert')).toContainText(
-      '패거리의 두목인 부재두목님이 현재 이용중이 아닙니다.',
-    )
+    await expect(log).toContainText('패거리의 두목인 부재두목님이 현재 이용중이 아닙니다.')
     await expect(commandInput).toHaveAttribute('placeholder', '')
   })
 })

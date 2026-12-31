@@ -6,6 +6,7 @@ import type { Mock } from 'vitest'
 
 import { App } from './App'
 import { driveToEntered, emit, makeFakeSocket } from './test/appHarness.testutil'
+import { noticeTexts } from './test/noticeRows.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import { makeSpell, spellsEvent } from './test/spellFixtures.testutil'
 import { invincibleStats, statsEvent } from './test/statsFixtures.testutil'
@@ -115,13 +116,13 @@ describe('App 명령 입력란 공격·주문', () => {
     expect(clicked).toEqual(typed)
   })
 
-  it('`공격` 입력란은 프레임 없이 오류 배너에 원본 문구를 보인다', async () => {
+  it('`공격` 입력란은 프레임 없이 로그에 원본 문구를 보인다', async () => {
     const { user, send } = renderWithAliases([])
 
     await user.type(screen.getByLabelText('명령'), '공격{Enter}')
 
     expect(send).not.toHaveBeenCalled()
-    expect(screen.getByRole('alert')).toHaveTextContent('누구를 공격하시려구요?')
+    expect(noticeTexts()).toEqual(['누구를 공격하시려구요?'])
   })
 })
 
@@ -164,12 +165,12 @@ describe('App 명령 입력란 물건 숨기기', () => {
     expect(sentFrames(send)).toEqual([{ type: 'world:hideItem', target: '사과' }])
   })
 
-  it('`사과 100 숨겨`는 프레임 없이 오류 배너에 원본 문구를 보인다', async () => {
+  it('`사과 100 숨겨`는 프레임 없이 로그에 원본 문구를 보인다', async () => {
     const { user, send } = renderWithAliases([])
 
     await user.type(screen.getByLabelText('명령'), '사과 100 숨겨{Enter}')
 
     expect(send).not.toHaveBeenCalled()
-    expect(screen.getByRole('alert')).toHaveTextContent('그런것은 여기 없어요.')
+    expect(noticeTexts()).toEqual(['그런것은 여기 없어요.'])
   })
 })

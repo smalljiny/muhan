@@ -5,11 +5,12 @@ import type { Mock } from 'vitest'
 
 import { App } from './App'
 import { driveToEntered, emit, makeFakeSocket } from './test/appHarness.testutil'
+import { noticeTexts } from './test/noticeRows.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import type { SocketLike } from './transport/wsClient'
 
 // App 명령 입력란의 채팅 동사 배선 테스트(chat-channels-and-tell Story 9) — App.test.tsx가 800줄 상한을
-// 넘어 새 파일에 둔다(App.options.test.tsx 선례). 해석한 채팅 프레임 송신과 로컬 거부 배너를 본다.
+// 넘어 새 파일에 둔다(App.options.test.tsx 선례). 해석한 채팅 프레임 송신과 로컬 거부의 줄을 본다.
 
 function renderInRoom() {
   const user = userEvent.setup()
@@ -38,12 +39,12 @@ describe('App 명령 입력란 채팅 동사', () => {
     expect(sentFrames(send)).toEqual([expected])
   })
 
-  it('빈 본문 잡담은 프레임 없이 오류 배너에 원본 문구를 보인다', async () => {
+  it('빈 본문 잡담은 프레임 없이 로그에 원본 문구를 보인다', async () => {
     const { user, send } = renderInRoom()
 
     await user.type(screen.getByLabelText('명령'), '잡담{Enter}')
 
     expect(send).not.toHaveBeenCalled()
-    expect(screen.getByRole('alert')).toHaveTextContent('무슨 말을 하시려구요?')
+    expect(noticeTexts()).toEqual(['무슨 말을 하시려구요?'])
   })
 })

@@ -6,6 +6,7 @@ import type { Mock } from 'vitest'
 
 import { App } from './App'
 import { driveToEntered, driveToResumed, emit, makeFakeSocket } from './test/appHarness.testutil'
+import { noticeTexts } from './test/noticeRows.testutil'
 import type { SocketLike } from './transport/wsClient'
 
 // App 편지 쓰기 배선(post-office-mail 계획 Story 9 T9.4, OQ4·OQ6, web-client-compose-box 스펙 §3) — 쓰기 허락이 오면
@@ -214,7 +215,7 @@ describe('App 편지 쓰기', () => {
     expect(body()).toHaveValue('')
   })
 
-  it('확정 뒤 서버가 거부하면 배너만 보이고 composer는 초안 없이 쉰다(OQ4)', async () => {
+  it('확정 뒤 서버가 거부하면 로그에 까닭만 보이고 composer는 초안 없이 쉰다(OQ4)', async () => {
     const { user, send, socket } = renderEntered()
     emit(socket, COMPOSING)
     await user.type(body(), '안녕{Enter}.{Enter}')
@@ -226,7 +227,7 @@ describe('App 편지 쓰기', () => {
       message: '그 사람의 우편함이 가득 찼습니다.',
     })
 
-    expect(screen.getByRole('alert')).toHaveTextContent('그 사람의 우편함이 가득 찼습니다.')
+    expect(noticeTexts()).toEqual(['그 사람의 우편함이 가득 찼습니다.'])
     expect(screen.queryByText(/편지를 쓰는 중/)).not.toBeInTheDocument()
     await user.type(input(), '사과 버려{Enter}')
     expect(sentFrames(send)).toEqual([{ type: 'item:drop', target: '사과' }])
@@ -265,10 +266,10 @@ describe('App 편지 쓰기', () => {
 
     expect(send).not.toHaveBeenCalled()
     expect(closed()).toBe(true)
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    // 거절 줄은 없다.
+    expect(noticeTexts()).toEqual([CANCELLED])
     expect(screen.getAllByText(CANCELLED)).toHaveLength(1)
     const row = screen.getByText(CANCELLED).closest('li')
-    expect(row).toHaveTextContent(`알림 ${CANCELLED}`)
     expect(row).not.toHaveAttribute('data-command')
     expect(log().querySelector('li:last-child')).toBe(row)
 
@@ -283,7 +284,7 @@ describe('App 편지 쓰기', () => {
     expect(input()).toHaveValue('')
   })
 
-  it('쓰기 허락은 로그에 줄을 남기지 않고 배너도 띄우지 않는다', () => {
+  it('쓰기 허락은 로그에 거절 줄도 다른 줄도 남기지 않는다', () => {
     const { socket } = renderEntered()
     const before = log().querySelectorAll('li').length
 
@@ -292,6 +293,6 @@ describe('App 편지 쓰기', () => {
     expect(log().querySelectorAll('li')).toHaveLength(before)
     expect(log()).not.toHaveTextContent('문장처음에')
     expect(log()).not.toHaveTextContent('각 행은 80자')
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(noticeTexts()).toEqual([])
   })
 })

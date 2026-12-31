@@ -10,13 +10,12 @@ import { interpretCommandLine } from './commandLine/interpretCommandLine'
 import { useCommandHistory } from './commandLine/useCommandHistory'
 import { useCommandQueue } from './commandLine/useCommandQueue'
 import { useComposer } from './commandLine/useComposer'
+import type { OverlaidErrors } from './components/ErrorOverlay'
 import { EntryScreen } from './components/EntryScreen'
 import type { GameLogHandle } from './components/GameLog'
 import { GameScreen } from './components/GameScreen'
 import { Header } from './components/Header'
-import { LogoutFailedBanner } from './components/LogoutFailedBanner'
 import type { UnknownCommand } from './components/InputArea'
-import { SessionErrorBanner } from './components/SessionErrorBanner'
 import { useChannelFilter } from './components/useChannelFilter'
 import { useCharacterDraft } from './components/useCharacterDraft'
 import { useFirstSteps } from './components/useFirstSteps'
@@ -73,13 +72,11 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
   // 재접속하면 입력줄이 다시 만들어지므로 이전 명령은 여기에 둔다.
   const { entries: history, remember } = useCommandHistory()
   // 입력줄에서 받은 명령을 친 그대로 로그에 남기고 기억한다. 해석하지 못하거나 거부할 줄도 남기고 빈 줄은 남기지 않는다.
-  // 새 줄을 받았으면 대기열이 찼다는 배너는 할 일을 다 했으므로 지운다.
   const acceptCommandLine = useCallback(
     (text: string) => {
       // 조각이 없는 줄임말은 보내는 줄이 없으므로 여기서도 지운다.
       setUnknownCommand(null)
       if (text.trim() === '') return
-      client.clearHeldNotice()
       client.logCommand(text)
       remember(text)
     },
@@ -107,7 +104,7 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
     usable: snapshot.status === 'ready' && entered && composer.draft == null,
   })
   const { open: openMap } = regionMap
-  // 명령 입력란 한 줄 — 아이템 명령이면 구조화 명령, 로컬 거부면 오류 배너, 그 밖은 원문 debug:echo(#264 G4).
+  // 명령 입력란 한 줄 — 아이템 명령이면 구조화 명령, 로컬 거부면 로그의 거절 줄, 그 밖은 원문 debug:echo(#264 G4).
   const runCommandLine = (text: string) => {
     const result = interpretCommandLine(text)
     setUnknownCommand(unknownVerbOf(text) === null ? null : { text })
@@ -131,7 +128,7 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
     aliases: snapshot.aliases,
     active: queueActive,
     onAccept: acceptCommandLine,
-    onFull: () => client.holdNotice(COMMAND_QUEUE_FULL_TEXT),
+    onFull: () => client.rejectLocally(COMMAND_QUEUE_FULL_TEXT),
     run: runCommandLine,
   })
   // 설정 표는 로그의 전체 탭에만 있으므로 그 탭의 바닥을 보이고, `설정`을 친 것처럼 보낸다.
@@ -151,7 +148,12 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
   // 만들던 캐릭터. 게임 소켓이 다시 붙어도 남고, 게임에 들어가거나 로그아웃하면 버린다.
   const creation = useCharacterDraft(snapshot, (request) => client.createCharacter(request))
   const reconnect = useCallback(() => client.reconnect(), [client])
-  const dismissError = useCallback(() => client.dismissError(), [client])
+  const errors: OverlaidErrors = {
+    error: lastError,
+    onDismissError: () => client.dismissError(),
+    logoutFailed: logout.failed,
+    onDismissLogoutFailed: logout.dismiss,
+  }
   // 로그에서 끈 채팅 채널 — 서버와 무관한 이 브라우저의 표시 설정이다. 저장소를 못 쓰는 브라우저에서도 재접속 뒤까지
   // 남도록, 재접속 때 사라지는 게임 화면이 아니라 여기에 둔다. composer는 거르지 않은 이벤트를 받는다.
   const channelFilter = useChannelFilter()
@@ -177,10 +179,6 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
         logoutButton={entered ? logoutButton.wide : (logoutButton.wide ?? logoutButton.narrow)}
         inert={regionMap.fullScreen}
       />
-      {logout.failed && (
-        <LogoutFailedBanner onDismiss={logout.dismiss} inert={regionMap.fullScreen} />
-      )}
-      <SessionErrorBanner error={lastError} onDismiss={dismissError} inert={regionMap.fullScreen} />
       {entered ? (
         <GameScreen
           snapshot={snapshot}
@@ -206,6 +204,7 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
           textSize={textSize}
           tellSound={tellSound}
           regionMap={regionMap}
+          errors={errors}
           logRef={logRef}
           optionsButton={optionsButton.narrow}
           logoutButton={logoutButton.narrow}
@@ -215,6 +214,7 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
           status={snapshot.status}
           session={snapshot.session}
           creation={creation}
+          errors={errors}
           onSelectCharacter={(characterId) => client.selectCharacter(characterId)}
           onDeleteCharacter={(characterId, confirm) => client.deleteCharacter(characterId, confirm)}
         />

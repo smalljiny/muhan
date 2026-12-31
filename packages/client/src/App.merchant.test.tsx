@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { App } from './App'
 import { driveToEntered, emit, makeFakeSocket, sentFramesOfType } from './test/appHarness.testutil'
+import { noticeTexts } from './test/noticeRows.testutil'
 import type { SocketLike } from './transport/wsClient'
 
 // 명령 입력란 몬스터 상점 명령 → item:merchant 프레임 → 선택 목록·구입 결과·관찰 로그 문구 흐름
@@ -34,7 +35,7 @@ function logRowCode(text: string): HTMLElement {
 }
 
 function emitTransientError(socket: SocketLike): void {
-  emit(socket, { type: 'error', code: 'rule_rejected', message: '그런 사람은 없습니다.' })
+  emit(socket, { type: 'error', code: 'internal', message: '잠시 뒤 다시 하세요.' })
   expect(screen.getByRole('alert')).toBeInTheDocument()
 }
 
@@ -88,7 +89,7 @@ describe('App 몬스터 상점 명령', () => {
     await user.type(commandInput(), '문주 단검 0 구입{Enter}')
 
     expect(sentFramesOfType(send, 'item:merchant')).toEqual([])
-    expect(screen.getByRole('alert')).toHaveTextContent('그것은 여기 없습니다.')
+    expect(noticeTexts()).toEqual(['그것은 여기 없습니다.'])
   })
 
   it('관찰 통지를 받으면 로그에 행위자 문구가 보이고 transient 오류는 남는다', () => {
@@ -106,6 +107,6 @@ describe('App 몬스터 상점 명령', () => {
     expect(
       screen.getByText('무한도사가 문주에게 단검을 구입할 돈 30냥을 줍니다.'),
     ).toBeInTheDocument()
-    expect(screen.getByRole('alert')).toHaveTextContent('그런 사람은 없습니다.')
+    expect(screen.getByRole('alert')).toHaveTextContent('잠시 뒤 다시 하세요.')
   })
 })

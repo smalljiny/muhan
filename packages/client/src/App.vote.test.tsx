@@ -5,6 +5,7 @@ import type { Mock } from 'vitest'
 
 import { App } from './App'
 import { driveToEntered, emit, makeFakeSocket } from './test/appHarness.testutil'
+import { noticeTexts } from './test/noticeRows.testutil'
 import type { SocketLike } from './transport/wsClient'
 
 // App 투표 대화 배선(vote-booth-ballot 스펙 §3.7) — 입력란 `투표`가 vote:open을 보내고, vote:composing 뒤 입력란 줄은
@@ -67,7 +68,7 @@ describe('App 투표 대화', () => {
     expect(input()).not.toHaveAttribute('placeholder', CHOICE_PROMPT)
   })
 
-  it('이미 투표했으면 y/n을 묻고, 빈 줄 선택은 보내지 않고 배너로 중단한다', async () => {
+  it('이미 투표했으면 y/n을 묻고, 빈 줄 선택은 보내지 않고 로그에 남기며 중단한다', async () => {
     const { user, send, socket } = renderEntered()
     emit(socket, { type: 'vote:composing', revision: 3, questions: ['첫째'], alreadyVoted: true })
     expect(screen.getByText('당신은 이미 투표를 했습니다.')).toBeInTheDocument()
@@ -76,7 +77,10 @@ describe('App 투표 대화', () => {
     await user.type(input(), 'y{Enter}')
     expect(input()).toHaveAttribute('placeholder', CHOICE_PROMPT)
     await user.type(input(), '{Enter}')
-    expect(screen.getByRole('alert')).toHaveTextContent('잘못된 선택입니다. 중단합니다.')
+    expect(noticeTexts()).toEqual([
+      '당신은 이미 투표를 했습니다.',
+      '잘못된 선택입니다. 중단합니다.',
+    ])
     expect(send).not.toHaveBeenCalled()
 
     await user.type(input(), '사과 버려{Enter}')

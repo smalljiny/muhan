@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { App } from './App'
 import { driveToEntered, emit, makeFakeSocket, sentFramesOfType } from './test/appHarness.testutil'
+import { noticeTexts } from './test/noticeRows.testutil'
 import type { SocketLike } from './transport/wsClient'
 
 // 명령 입력란 누구·사용자검색 → info:query 프레임 → info:result 로그 행 흐름(info-who-list 스펙 §3.4·T5.5).
@@ -69,6 +70,6 @@ describe('App 누구·사용자검색', () => {
     await user.type(commandInput(), `${'ㄱ'.repeat(41)} 사용자검색{Enter}`)
 
     expect(sentFramesOfType(send, 'info:query')).toEqual([])
-    expect(screen.getByRole('alert')).toHaveTextContent('현재 이용중이 아닙니다.')
+    expect(noticeTexts()).toEqual(['현재 이용중이 아닙니다.'])
   })
 })

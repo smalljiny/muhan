@@ -2,18 +2,19 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
+import type { ErrorLook } from './errorLook'
 import { SessionErrorBanner } from './SessionErrorBanner'
+import styles from './SessionErrorBanner.module.css'
+
+// 어느 자리에서 어떤 모양인지는 errorLook.test.ts가, 자리마다 보이는 것은 App.rejections.test.tsx가 본다.
+
+const ERROR: ErrorLook = { tone: 'error', role: 'alert' }
 
 describe('SessionErrorBanner', () => {
-  it('renders nothing when error is null', () => {
-    const { container } = render(<SessionErrorBanner error={null} onDismiss={vi.fn()} />)
-    expect(container).toBeEmptyDOMElement()
-    expect(screen.queryByRole('button', { name: '닫기' })).not.toBeInTheDocument()
-  })
-
   it('renders a character permission message for unauthorized', () => {
     render(
       <SessionErrorBanner
+        look={ERROR}
         error={{ code: 'unauthorized', message: 'no token' }}
         onDismiss={vi.fn()}
       />,
@@ -24,14 +25,22 @@ describe('SessionErrorBanner', () => {
 
   it('renders a permission message for forbidden', () => {
     render(
-      <SessionErrorBanner error={{ code: 'forbidden', message: 'nope' }} onDismiss={vi.fn()} />,
+      <SessionErrorBanner
+        look={ERROR}
+        error={{ code: 'forbidden', message: 'nope' }}
+        onDismiss={vi.fn()}
+      />,
     )
     expect(screen.getByText(/권한/)).toBeInTheDocument()
   })
 
   it('renders the exact forbidden message distinct from the unauthorized message', () => {
     render(
-      <SessionErrorBanner error={{ code: 'forbidden', message: 'nope' }} onDismiss={vi.fn()} />,
+      <SessionErrorBanner
+        look={ERROR}
+        error={{ code: 'forbidden', message: 'nope' }}
+        onDismiss={vi.fn()}
+      />,
     )
     expect(screen.getByText('권한이 없습니다.')).toBeInTheDocument()
     expect(screen.queryByText('해당 캐릭터에 대한 권한이 없습니다.')).not.toBeInTheDocument()
@@ -40,6 +49,7 @@ describe('SessionErrorBanner', () => {
   it('renders a retry message for session_state', () => {
     render(
       <SessionErrorBanner
+        look={ERROR}
         error={{ code: 'session_state', message: 'bad state' }}
         onDismiss={vi.fn()}
       />,
@@ -48,13 +58,20 @@ describe('SessionErrorBanner', () => {
   })
 
   it('renders a general message for other codes', () => {
-    render(<SessionErrorBanner error={{ code: 'internal', message: 'boom' }} onDismiss={vi.fn()} />)
+    render(
+      <SessionErrorBanner
+        look={ERROR}
+        error={{ code: 'internal', message: 'boom' }}
+        onDismiss={vi.fn()}
+      />,
+    )
     expect(screen.getByText(/오류/)).toBeInTheDocument()
   })
 
   it('also shows the server-provided message', () => {
     render(
       <SessionErrorBanner
+        look={ERROR}
         error={{ code: 'forbidden', message: '접근 거부됨' }}
         onDismiss={vi.fn()}
       />,
@@ -65,6 +82,7 @@ describe('SessionErrorBanner', () => {
   it('keeps the guidance and the message in separate paragraphs with a space between them', () => {
     render(
       <SessionErrorBanner
+        look={ERROR}
         error={{ code: 'forbidden', message: '접근 거부됨' }}
         onDismiss={vi.fn()}
       />,
@@ -78,7 +96,11 @@ describe('SessionErrorBanner', () => {
 
   it('renders a close button of type="button" inside the alert', () => {
     render(
-      <SessionErrorBanner error={{ code: 'forbidden', message: 'nope' }} onDismiss={vi.fn()} />,
+      <SessionErrorBanner
+        look={ERROR}
+        error={{ code: 'forbidden', message: 'nope' }}
+        onDismiss={vi.fn()}
+      />,
     )
     const button = screen.getByRole('button', { name: '닫기' })
     expect(button).toHaveAttribute('type', 'button')
@@ -90,11 +112,39 @@ describe('SessionErrorBanner', () => {
     const onDismiss = vi.fn()
     render(
       <SessionErrorBanner
-        error={{ code: 'rule_rejected', message: '규칙 위반' }}
+        look={ERROR}
+        error={{ code: 'internal', message: '잠시 뒤 다시 하세요.' }}
         onDismiss={onDismiss}
       />,
     )
     await user.click(screen.getByRole('button', { name: '닫기' }))
     expect(onDismiss).toHaveBeenCalledTimes(1)
   })
+
+  it.each([
+    ['alert', 'alert'],
+    [undefined, null],
+  ] as const)(
+    '안내는 role(%s)과 상관없이 받은 문구만 붉지 않게 보이고 닫힌다',
+    async (role, attribute) => {
+      const user = userEvent.setup()
+      const onDismiss = vi.fn()
+      const { container } = render(
+        <SessionErrorBanner
+          look={{ tone: 'notice', role }}
+          error={{ code: 'rule_rejected', message: '조금 더 기다리세요.' }}
+          onDismiss={onDismiss}
+        />,
+      )
+
+      const banner = container.firstElementChild
+      expect(banner).toHaveTextContent(/^조금 더 기다리세요\.닫기$/)
+      expect(banner?.getAttribute('role')).toBe(attribute)
+      expect(banner).toHaveClass(styles.notice!)
+      expect(container.getElementsByClassName(styles.guidance!)).toHaveLength(0)
+
+      await user.click(screen.getByRole('button', { name: '닫기' }))
+      expect(onDismiss).toHaveBeenCalledTimes(1)
+    },
+  )
 })

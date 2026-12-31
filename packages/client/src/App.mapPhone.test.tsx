@@ -52,17 +52,18 @@ describe('App 화면 전체로 연 지역 지도', () => {
     expect(document.querySelectorAll('[inert]')).toHaveLength(0)
   })
 
-  it('연 사이 온 거부도 지도 뒤에 막혀 있다가, 닫으면 배너로 보인다', async () => {
+  it('연 사이 온 오류도 지도 뒤에 막혀 있다가, 닫으면 로그 위의 배너로 보인다', async () => {
     const { user, socket, byButton, answer } = renderGame()
     await byButton()
     answer()
-    emit(socket, { type: 'error', code: 'rule_rejected', message: '그럴 수 없습니다.' })
+    emit(socket, { type: 'error', code: 'internal', message: '잠시 뒤 다시 하세요.' })
 
+    expect(screen.getByRole('alert').closest('[inert]')).toContainElement(gameLog())
+    expect(openMap()).not.toContainElement(screen.getByRole('alert'))
     expect(reachableBehind()).toEqual([])
-    expect(map()).not.toBeNull()
 
     await user.keyboard('{Escape}')
-    expect(screen.getByRole('alert')).toHaveTextContent('그럴 수 없습니다.')
+    expect(screen.getByRole('alert')).toHaveTextContent('잠시 뒤 다시 하세요.')
     expect(screen.getByRole('alert').closest('[inert]')).toBeNull()
   })
 

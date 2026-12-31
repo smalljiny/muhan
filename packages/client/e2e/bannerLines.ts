@@ -52,3 +52,16 @@ export function linesOf(letters: readonly Letter[]) {
   }
   return lines.map((line) => ({ ...line, text: line.text.trim() }))
 }
+
+/** 스크롤한 배너에서 문구의 마지막 줄이 위나 아래로 잘린 높이. */
+export function hiddenLastLine(banner: Locator): Promise<number> {
+  return banner.evaluate((it) => {
+    const range = document.createRange()
+    const message = it.querySelector('p:last-of-type')
+    if (message !== null) range.selectNodeContents(message)
+    const last = [...range.getClientRects()].at(-1)
+    if (last === undefined) throw new Error('배너의 문구가 없다')
+    const top = it.getBoundingClientRect().top + it.clientTop
+    return Math.max(top - last.top, last.bottom - (top + it.clientHeight))
+  })
+}

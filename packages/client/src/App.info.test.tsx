@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { App } from './App'
 import { driveToEntered, emit, makeFakeSocket, sentFramesOfType } from './test/appHarness.testutil'
+import { noticeTexts } from './test/noticeRows.testutil'
 import type { SocketLike } from './transport/wsClient'
 
 // 명령 입력란 정보 명령(비교·상태·시간·봐) → info:query 프레임 → info:result 로그 행 흐름
@@ -93,7 +94,7 @@ describe('App 정보 명령', () => {
 
     emit(socket, { type: 'error', code: 'rule_rejected', message: '무엇을 비교하시려고요?' })
 
-    expect(screen.getByRole('alert')).toHaveTextContent('무엇을 비교하시려고요?')
+    expect(noticeTexts()).toEqual(['무엇을 비교하시려고요?'])
   })
 
   it('서수가 범위 밖인 상태는 보내지 않고 원문으로 로컬 거부한다', async () => {
@@ -102,7 +103,7 @@ describe('App 정보 명령', () => {
     await user.type(commandInput(), '오크 0 상태{Enter}')
 
     expect(sentFramesOfType(send, 'info:query')).toEqual([])
-    expect(screen.getByRole('alert')).toHaveTextContent('그런것은 여기에 없습니다.')
+    expect(noticeTexts()).toEqual(['그런것은 여기에 없습니다.'])
   })
 
   it('봐 입력은 빈 target의 info:query{look}을 보내고, 방 결과를 여러 줄 한 행으로 보인다', async () => {
@@ -154,6 +155,6 @@ describe('App 정보 명령', () => {
     await user.type(commandInput(), '오크 0 봐{Enter}')
 
     expect(sentFramesOfType(send, 'info:query')).toEqual([])
-    expect(screen.getByRole('alert')).toHaveTextContent('그런 건 보이지 않습니다.')
+    expect(noticeTexts()).toEqual(['그런 건 보이지 않습니다.'])
   })
 })

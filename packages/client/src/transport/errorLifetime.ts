@@ -1,7 +1,6 @@
 // 서버 오류 수명 분류표와 일시 오류 해제 이벤트 집합 — 순수 데이터 모듈.
 // transient 오류는 본인 조작 성공을 알리는 이벤트가 오거나 협상 뒤 선택 화면이 열리면 지우고,
 // sticky 오류(권한 계열)는 사용자가 직접 닫을 때까지 남긴다.
-// 예외로 heldOnSuccess 표시가 붙은 로컬 알림은 세션에 새로 들어간 이벤트로만 지운다(clearsLastErrorOn).
 //
 // - 두 표는 Record<ErrorCode, …>·Record<ServerEvent['type'], …>로 선언해, shared 프로토콜에 오류
 //   코드나 이벤트 타입이 추가되면 분류하지 않은 키가 컴파일 오류로 드러나게 한다(스펙 OQ3).
@@ -15,12 +14,10 @@ import type { ErrorCode, ServerEvent } from 'shared/protocol'
 
 export type ErrorLifetime = 'transient' | 'sticky'
 
-/** 배너에 보이는 마지막 오류. */
+/** 마지막 오류나 거절. 어디에 어떻게 보일지는 components/errorLook.ts가 정한다. */
 export interface LastError {
   readonly code: ErrorCode
   readonly message: string
-  /** 성공 이벤트로 지우지 않는다는 표시. 클라이언트가 만든 알림에만 붙고, 보통의 오류에는 키가 없다. */
-  readonly heldOnSuccess?: true
 }
 
 export const ERROR_LIFETIME: Readonly<Record<ErrorCode, ErrorLifetime>> = {
@@ -324,6 +321,11 @@ export function isStickyError(code: ErrorCode): boolean {
   return ERROR_LIFETIME[code] === 'sticky'
 }
 
+/** 고장이 아니라 게임 규칙에 따른 거절인 코드인지. 배너에서 빼는 것과 로그의 모든 탭에 남기는 것이 함께 이 판정을 쓴다. */
+export function isRejection(code: ErrorCode): boolean {
+  return code === 'rule_rejected'
+}
+
 /** 이 이벤트 타입 수신이 남아 있는 transient 오류를 해제하는지 판정한다(타입 분류표). */
 export function clearsTransientError(type: ServerEvent['type']): boolean {
   return CLEARS_TRANSIENT_ERROR[type]
@@ -342,23 +344,12 @@ export function clearsTransientErrorOn(event: ServerEvent, automaticMap = false)
   return clearsTransientError(event.type)
 }
 
-/**
- * 수신한 이벤트 하나가 걸려 있는 오류를 지우는지 판정한다. sticky 오류는 어떤 이벤트로도 지우지 않는다.
- * heldOnSuccess 알림은 앞선 명령의 성공과 상관없어 세션에 새로 들어갔을 때만 지운다.
- */
+/** 수신한 이벤트 하나가 걸려 있는 오류를 지우는지 판정한다. sticky 오류는 어떤 이벤트로도 지우지 않는다. */
 export function clearsLastErrorOn(
   error: LastError,
   event: ServerEvent,
   automaticMap: boolean,
 ): boolean {
   if (isStickyError(error.code)) return false
-  if (error.heldOnSuccess === true) {
-    return event.type === 'session:entered' || event.type === 'session:resumed'
-  }
   return clearsTransientErrorOn(event, automaticMap)
-}
-
-/** 선택 화면을 새로 열 때 걸려 있는 오류를 지우는지. 아직 들어가기 전이라 heldOnSuccess 알림은 남긴다. */
-export function clearsLastErrorOnSelectOpen(error: LastError): boolean {
-  return !isStickyError(error.code) && error.heldOnSuccess !== true
 }

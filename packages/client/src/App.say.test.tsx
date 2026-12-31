@@ -6,6 +6,7 @@ import type { Mock } from 'vitest'
 
 import { App } from './App'
 import { driveToEntered, emit, makeFakeSocket } from './test/appHarness.testutil'
+import { noticeTexts } from './test/noticeRows.testutil'
 import type { SocketLike } from './transport/wsClient'
 
 // App 명령 입력란 말하기 배선(command-line-say Story 3, 스펙 §3.4·D6·D7·D9) — 입력란 말하기 줄이
@@ -67,7 +68,7 @@ describe('App 명령 입력란 말하기', () => {
 
     await user.type(input(), '말{Enter}')
     expect(send).not.toHaveBeenCalled()
-    expect(screen.getByRole('alert')).toHaveTextContent('뭘 말하고 싶으세요?')
+    expect(noticeTexts()).toEqual(['뭘 말하고 싶으세요?'])
   })
 
   it('줄임말 조각의 말하기 줄은 즉시 말하고, 다음 조각은 100ms 뒤에 보낸다(D6)', async () => {

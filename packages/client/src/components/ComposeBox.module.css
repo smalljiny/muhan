@@ -146,16 +146,19 @@
     padding-block: var(--body-padding);
     resize: none;
   }
+}
 
-  /* 버튼 줄이 위에 겹칠 때 바깥선만 삐져나오지 않게 안쪽에 그린다. */
-  .body:focus-visible {
-    outline-offset: -2px;
-  }
-
+/* 입력 영역이 스크롤해도 버튼은 아래에 남는다. */
+@media (max-width: 1080px), (max-height: 600px) {
   .footer {
     position: sticky;
     bottom: 0;
     background: var(--color-surface);
+  }
+
+  /* 버튼 줄이 위에 겹칠 때 바깥선만 삐져나오지 않게 안쪽에 그린다. */
+  .body:focus-visible {
+    outline-offset: -2px;
   }
 }
 

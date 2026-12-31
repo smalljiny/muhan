@@ -52,14 +52,21 @@
   overflow-y: auto;
 }
 
-@media (max-width: 1080px) {
-  /* 자리가 모자라면 로그를 밀어내지 않고 안에서 스크롤한다. */
+/* 자리가 모자라면 로그를 밀어내지 않고 안에서 스크롤한다. */
+@media (max-width: 1080px), (max-height: 600px) {
   .area {
     flex: 0 1 auto;
     min-height: 0;
     overflow-y: auto;
   }
 
+  /* 글쓰기 칸의 버튼은 스크롤해도 아래에 남으므로, 치고 있는 줄이 그 뒤에 가리지 않게 한다. */
+  .writing {
+    scroll-padding-block: calc(var(--size-button-height-mobile) + 12px);
+  }
+}
+
+@media (max-width: 1080px) {
   /* 추가 입력과 패널 버튼은 한 줄에 놓고, 추가 입력을 펼치면 줄을 나눈다. */
   .content {
     flex-flow: row wrap;
@@ -100,7 +107,6 @@
   .writing {
     display: flex;
     flex-direction: column;
-    scroll-padding-block: calc(var(--size-button-height-mobile) + 12px);
   }
 
   .writing .content {
