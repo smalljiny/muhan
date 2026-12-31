@@ -91,7 +91,10 @@ function revealBody(body: HTMLTextAreaElement): void {
   body.scrollIntoView({ block: 'nearest' })
 }
 
-/** 칸을 담고 세로로 스크롤하는 영역. 넓은 화면에는 없어, 거기서 연 칸은 창을 좁혀도 크기를 지켜보지 않는다. */
+/**
+ * 칸을 담고 세로로 스크롤하는 영역. 폭 1080px과 높이 600px을 모두 넘는 화면에는 없어, 거기서 연 칸은 창을 줄여도 크기를
+ * 지켜보지 않는다.
+ */
 function scrollAreaOf(body: Element): Element | null {
   for (let it = body.parentElement; it !== null; it = it.parentElement) {
     if (getComputedStyle(it).overflowY === 'auto') return it

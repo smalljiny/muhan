@@ -59,6 +59,11 @@
     min-height: 0;
     overflow-y: auto;
   }
+
+  /* 글쓰기 칸의 버튼은 스크롤해도 아래에 남으므로, 치고 있는 줄이 그 뒤에 가리지 않게 한다. */
+  .writing {
+    scroll-padding-block: calc(var(--size-button-height-mobile) + 12px);
+  }
 }
 
 @media (max-width: 1080px) {
@@ -102,7 +107,6 @@
   .writing {
     display: flex;
     flex-direction: column;
-    scroll-padding-block: calc(var(--size-button-height-mobile) + 12px);
   }
 
   .writing .content {

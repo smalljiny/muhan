@@ -128,7 +128,8 @@ export interface SessionState {
   characterList: readonly CharacterSummary[]
   /**
    * 마지막 서버 error 이벤트나 로컬 거부. transient 코드는 해제 집합 이벤트(본인 조작 성공)가
-   * 오거나 협상 뒤 첫 목록이 선택 화면을 열면 null로 돌아가고, sticky 코드(unauthorized·forbidden)는 dismissError() 전까지 남는다.
+   * 오거나 협상 뒤 첫 목록이 선택 화면을 열면 null로 돌아간다. 게임 중에 받은 거절은 재연결의
+   * `system:hello`에서도 지워진다. sticky 코드(unauthorized·forbidden)는 dismissError() 전까지 남는다.
    * sticky가 걸려 있는 동안 새 transient 오류는 무시되고, 새 sticky 오류는 교체된다.
    */
   lastError: LastError | null

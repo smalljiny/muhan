@@ -340,6 +340,35 @@ test('넓고 낮은 화면에서 글을 쓰는 동안에도 두 배너가 보이
   }
 })
 
+/** 글 칸의 마지막 줄이 버튼 줄 뒤에 가린 높이. 0 이하이면 다 보인다. */
+async function lastLineBehindButtons(body: Locator, send: Locator): Promise<number> {
+  const bottom = await body.evaluate((el: HTMLTextAreaElement) => {
+    const { borderTopWidth, paddingTop, lineHeight } = getComputedStyle(el)
+    const lines = el.value.split('\n').length * parseFloat(lineHeight)
+    const start = el.getBoundingClientRect().top + parseFloat(borderTopWidth)
+    return start + parseFloat(paddingTop) + lines - el.scrollTop
+  })
+  return bottom - (await rectOf(send)).y
+}
+
+for (const height of [400, 500]) {
+  test(`넓고 낮은 1440×${height}에서 게시글을 길게 써도 치는 줄이 버튼 뒤에 가리지 않는다`, async ({
+    page,
+  }) => {
+    const { send } = await open(page, { width: 1440, height }, ENTRY)
+    send({ type: 'board:composing' })
+    const body = page.getByRole('textbox', { name: '내용' })
+    await body.focus()
+
+    for (let line = 1; line <= 8; line += 1) {
+      await page.keyboard.type(`${line === 1 ? '' : '\n'}${line}번째 줄`)
+      await expect
+        .poll(() => lastLineBehindButtons(body, button(page, '올리기')))
+        .toBeLessThanOrEqual(0.5)
+    }
+  })
+}
+
 const scrollTopOf = (page: Page) => gameLog(page).evaluate((el) => el.scrollTop)
 const bottomDistance = (page: Page) =>
   gameLog(page).evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight)
