@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -59,6 +59,15 @@ describe('App 명령 입력란 해석', () => {
 
     expect(send).not.toHaveBeenCalled()
     expect(screen.getByRole('alert')).toHaveTextContent('무엇을 버리실려구요?')
+  })
+
+  it('해석하다 난 거절은 전투 탭의 로그에도 `알림` 줄로 한 번 남는다', async () => {
+    const { user } = renderEntered()
+    await user.click(screen.getByRole('button', { name: '전투' }))
+    await user.type(commandInput(), '버려{Enter}')
+
+    const text = within(screen.getByRole('log')).getByText('무엇을 버리실려구요?')
+    expect(text.closest('li')).toHaveTextContent('알림 무엇을 버리실려구요?')
   })
 
   it('제출 뒤 입력란을 비운다', async () => {

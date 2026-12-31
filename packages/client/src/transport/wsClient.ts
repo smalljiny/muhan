@@ -17,7 +17,7 @@
 // 배운 주문(knownSpells)도 이벤트를 기록할 때 함께 바꾼다(knownSpellsState.ts).
 // 지역 지도(mapState)도 그때 바꾸고, map:result는 로그에 적지 않는다(mapState.ts).
 // 줄임말 표(aliases)는 진입·재개 때 비운 뒤 alias:list{sync}로 다시 받고, alias:table마다 통째로 교체된다.
-// 명령 기록(commands)은 logCommand가 적은 내 명령, logNotice가 적은 클라이언트의 알림, logTip이 적은 처음 생긴 일의 안내다. 보내지 않고 로그에만 남기며, 이벤트와 같은 번호를 이어 써 순서를 잇는다.
+// 명령 기록(commands)은 logCommand가 적은 내 명령, logNotice와 rejectLocally가 적은 클라이언트의 알림, logTip이 적은 처음 생긴 일의 안내다. 보내지 않고 로그에만 남기며, 이벤트와 같은 번호를 이어 써 순서를 잇는다.
 // 로그 상한: events와 commands는 seq를 매긴 최근 EVENT_LOG_LIMIT건씩, errors는 최근 TRANSPORT_ERROR_LIMIT건만 유지한다.
 // events에서 밀려난 사람의 말은 olderChat에 최근 OLDER_CHAT_LIMIT건까지 따로 둔다(olderChat.ts).
 
@@ -100,6 +100,8 @@ export interface LoggedCommand {
   readonly text: string
   /** 친 명령이 아니라 클라이언트가 더한 알림이면 참이다. */
   readonly notice?: true
+  /** 알림 가운데 클라이언트가 만든 거절이면 참이다. 로그의 모든 탭에 보인다. */
+  readonly rejection?: true
   /** 처음 생긴 일의 안내면 그 종류다. */
   readonly tip?: TipKind
 }
@@ -188,8 +190,9 @@ export interface WsClientSnapshot {
    */
   olderChat: readonly LoggedEvent[]
   /**
-   * logCommand, logNotice, logTip으로 적은 최근 EVENT_LOG_LIMIT건(적은 순서). events가 상한에 차서 앞이 빠지면 남은 첫 이벤트보다
-   * 앞선 명령도 빠진다. 결과 없는 명령이 로그 앞에 몰리지 않게 한다. events처럼 재연결로 비우지 않는다.
+   * logCommand, logNotice, rejectLocally, logTip으로 적은 최근 EVENT_LOG_LIMIT건(적은 순서). events가 상한에 차서
+   * 앞이 빠지면 남은 첫 이벤트보다 앞선 명령도 빠진다. 결과 없는 명령이 로그 앞에 몰리지 않게 한다. events처럼
+   * 재연결로 비우지 않는다.
    */
   commands: readonly LoggedCommand[]
   /** 최근 TRANSPORT_ERROR_LIMIT건의 전송 오류(들어온 순서). */
@@ -386,10 +389,12 @@ export class WsClient {
   }
 
   /**
-   * 송신 없이 로컬 해석 거부를 서버 거부와 같은 배너에 보인다(#264 D4). lastError를 rule_rejected로 두므로
-   * 서버 아이템 거부와 같은 transient 수명을 따르고, 걸려 있는 sticky 오류는 덮지 않는다.
+   * 송신 없이 로컬 해석 거부를 서버 거부와 같은 배너에 보이고(#264 D4) 로그에 거절 줄로 남긴다. lastError를
+   * rule_rejected로 두므로 서버 아이템 거부와 같은 transient 수명을 따른다. 걸려 있는 sticky 오류는 덮지 않지만,
+   * 로그의 줄은 그때도 남는다.
    */
   rejectLocally(message: string): void {
+    this.appendCommand({ seq: this.nextSeq++, text: message, notice: true, rejection: true })
     this.applyError({ code: 'rule_rejected', message })
   }
 

@@ -13,6 +13,8 @@
 //   설정은 방에 붙어 있지 않아 늘 듣고, 가장 최근 표도 방과 상관없이 정한다.
 // - 명령 줄, 클라이언트의 알림 줄, 처음 생긴 일의 안내 줄은 번호 순서로 끼우고 전체 탭에 둔다. 안내는 종류마다 정한 탭에도
 //   둔다. 채널 표시는 이 줄들을 거르지 않는다.
+// - 게임 규칙에 따른 거절은 모든 탭에 둔다. 서버의 error{rule_rejected}와 거절 표시(rejection)가 있는 클라이언트의
+//   알림이다. 명령의 답이므로 어느 탭을 보고 있어도 보여야 한다. 다른 오류와 알림은 전체 탭에만 둔다.
 // - 상한에 밀려난 대화(olderChat)는 `대화` 탭에서만 앞에 잇고, 채널 표시로 똑같이 거른다. 번호가 모두 events보다 작다.
 //   방 띠와 표는 events만으로 정한다.
 // - 자동 스크롤은 화면에 그리는 마지막 항목의 번호(lastVisibleSeq)를 따른다.
@@ -181,6 +183,11 @@ function commandItem({ seq, text, notice, tip }: LoggedCommand): GameLogItem {
   return notice ? { kind: 'notice', seq, text } : { kind: 'command', seq, text }
 }
 
+/** 게임 규칙에 따른 서버의 거절인지. */
+function isRuleRejection(event: ServerEvent): boolean {
+  return event.type === 'error' && event.code === 'rule_rejected'
+}
+
 /** 그 탭에 보이는 명령, 알림, 안내를 번호 순서로 끼운다. 이벤트와 명령의 번호는 겹치지 않는다. */
 function withCommands(
   items: readonly GameLogItem[],
@@ -188,7 +195,8 @@ function withCommands(
   tab: LogTab,
 ): readonly GameLogItem[] {
   const shown = commands.filter(
-    ({ tip }) => tab === 'all' || (tip !== undefined && TIPS[tip].tab === tab),
+    ({ tip, rejection }) =>
+      tab === 'all' || rejection === true || (tip !== undefined && TIPS[tip].tab === tab),
   )
   return [...items, ...shown.map(commandItem)].sort((a, b) => a.seq - b.seq)
 }
@@ -210,7 +218,8 @@ export function gameLogItems(
   const rooms = loggedRoomsOf(events)
   const bands = roomBandsOf(rooms)
   const visible = filterEventStream(events, hidden, selfCharacterId).filter(
-    ({ event }) => tab === 'all' || logCategoryOf(event, selfCharacterId).tab === tab,
+    ({ event }) =>
+      tab === 'all' || isRuleRejection(event) || logCategoryOf(event, selfCharacterId).tab === tab,
   )
   const { roomIds, currentRoomId } = eventRoomsOf(events, rooms)
   const isHere = ({ seq, event }: LoggedEvent) =>

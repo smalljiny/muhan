@@ -17,7 +17,7 @@ export type ComposerState =
 /** 글쓰기 칸을 여는 상태. */
 export type DraftComposerState = MailComposerState | BoardComposerState
 
-/** notice는 배너로 보일 말이고, log는 로그에 남길 말이다. */
+/** notice는 거절로 배너와 로그에 보일 말이고, log는 로그에만 남길 말이다. */
 export type ComposerEffect =
   | { readonly kind: 'send'; readonly command: ClientCommand }
   | { readonly kind: 'notice'; readonly message: string }

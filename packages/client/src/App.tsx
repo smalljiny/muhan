@@ -107,7 +107,7 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
     usable: snapshot.status === 'ready' && entered && composer.draft == null,
   })
   const { open: openMap } = regionMap
-  // 명령 입력란 한 줄 — 아이템 명령이면 구조화 명령, 로컬 거부면 오류 배너, 그 밖은 원문 debug:echo(#264 G4).
+  // 명령 입력란 한 줄 — 아이템 명령이면 구조화 명령, 로컬 거부면 오류 배너와 로그, 그 밖은 원문 debug:echo(#264 G4).
   const runCommandLine = (text: string) => {
     const result = interpretCommandLine(text)
     setUnknownCommand(unknownVerbOf(text) === null ? null : { text })

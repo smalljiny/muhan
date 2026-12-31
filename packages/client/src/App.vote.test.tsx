@@ -1,4 +1,4 @@
-import { configure, getConfig, render, screen } from '@testing-library/react'
+import { configure, getConfig, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Mock } from 'vitest'
@@ -67,7 +67,7 @@ describe('App 투표 대화', () => {
     expect(input()).not.toHaveAttribute('placeholder', CHOICE_PROMPT)
   })
 
-  it('이미 투표했으면 y/n을 묻고, 빈 줄 선택은 보내지 않고 배너로 중단한다', async () => {
+  it('이미 투표했으면 y/n을 묻고, 빈 줄 선택은 보내지 않고 배너와 로그에 남기며 중단한다', async () => {
     const { user, send, socket } = renderEntered()
     emit(socket, { type: 'vote:composing', revision: 3, questions: ['첫째'], alreadyVoted: true })
     expect(screen.getByText('당신은 이미 투표를 했습니다.')).toBeInTheDocument()
@@ -77,6 +77,8 @@ describe('App 투표 대화', () => {
     expect(input()).toHaveAttribute('placeholder', CHOICE_PROMPT)
     await user.type(input(), '{Enter}')
     expect(screen.getByRole('alert')).toHaveTextContent('잘못된 선택입니다. 중단합니다.')
+    const logged = within(screen.getByRole('log')).getByText('잘못된 선택입니다. 중단합니다.')
+    expect(logged.closest('li')).toHaveTextContent('알림 잘못된 선택입니다. 중단합니다.')
     expect(send).not.toHaveBeenCalled()
 
     await user.type(input(), '사과 버려{Enter}')
