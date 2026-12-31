@@ -79,6 +79,7 @@ server에 두고, 순수 공식 하위 모듈로 나눠 테스트하기 쉽게 �
 | `ws/weaponGrowth.ts` | `createWeaponGrowth(deps)`. 타격으로 오른 무기 숙련을 라이브 문서와 등록 전투상태에 확정하고 저장 표시를 한다. 아래 "무기 숙련"에서 설명한다. |
 | `ws/refreshCombatState.ts` | statusEffects 변경 뒤 flags 재합성과 carry 보존 재조립을 하는 공용 헬퍼다(`statusGrant`·`healthPulseWiring`과 착용·벗기·무장·쥐기 핸들러의 공용 조각 `ws/handlers/equipCommon.ts`가 공유). |
 | `ws/healthPulseWiring.ts` | 플레이어별 `LT_HEALS` 스케줄 처리기. 아래 "health-pulse 라이브 연결"에서 설명한다. 1Hz 지연 바인딩 슬롯은 `world/healthPulseBinding.ts`다. |
+| `world/combatState.ts` · `ws/combatStateNotifier.ts` | 본인의 싸움 상태를 정하는 순수 함수 `combatStateOf`와, 바뀐 때 `combat:state`를 보내는 통지기다. 1Hz 지연 바인딩 슬롯은 `world/combatStateBinding.ts`다. 아래 "본인의 싸움 상태 알림"에서 설명한다. |
 | `ws/revivalNotice.ts` | `sendRevivalNotice`. 라운드 통지기와 health-pulse가 공유하는 부활 이동 알림 전송이다(stats 전송은 호출자 책임). |
 | `ws/deathDropNotice.ts` | `sendDeathInventory`·`sendDeathRoomView`. 사망 장비 처리(#226) 결과를 알리는 두 전송이다. 본인에게 최신 라이브 소지품 전체로 `inventory:snapshot{reason:'death'}`를, 사망한 방(출발 방) 점유자 중 사망자를 뺀 전원에게 관찰자별 `world:room`을 보낸다. 라운드 통지기와 health-pulse가 공유하며 호출자가 단계별로 격리한다. |
 | `ws/playerDeathNotice.ts` | `notifyPlayerDeath`. 사망 seam(처치자는 호출자의 클로저가 정한다) → 부활 이동 알림 → death 스냅샷 → 사망한 방 `world:room` → 부활 문서 `character:stats`를 단계별로 격리해 보내는 플레이어 사망 통지 헬퍼다. health-pulse·이동 등반 낙상 사망·PvP 사망·대화 주문 사망이 공유한다(사망 seam 자리에 PvP는 `firePvpDeath`를, 대화 주문은 몬스터 처치자를 넘기는 `firePlayerDeath`를 클로저로 꽂는다). |
@@ -775,6 +776,32 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
 
 로그 줄에 그리는 모양은 [transport-shell.md](transport-shell.md)의 `HealthBar`가 기준이다.
 
+### 본인의 싸움 상태 알림
+
+서버는 본인이 싸우는 중인지와 상대 몬스터를 `combat:state`로 본인에게만 알린다(와이어 계약은 [protocol-events.md](protocol-events.md)).
+
+**판정** — `combatStateOf`(`world/combatState.ts`)가 정한다.
+
+- `fighting`은 도망과 이동을 가르는 `isFightingInRoom`(`world/moveGates.ts`, 원본 `ply_is_attacking`)의 답이다. 사람과의 싸움은 세지 않는다.
+- 상대는 적 목록에 본인이 있고 본인에게 보이는 몬스터다. 보이는지는 방 뷰와 같은 `visibleCreaturesIn`(`world/roomView.ts`)과 같은 입력으로 정한다. 숨었거나 투명한 몬스터의 식별자는 나가지 않고, 눈이 멀었거나 방이 어두우면 상대가 빈다. 이때도 `fighting`은 참이다.
+- 보이는 몬스터는 `fighting`이 참일 때만 계산한다.
+
+**보내는 때** — 통지기(`ws/combatStateNotifier.ts`)가 캐릭터마다 마지막에 보낸 값을 기억한다.
+
+| 때 | 대상 | 동작 |
+|---|---|---|
+| 진입 뷰의 끝(새로 들어옴과 이어짐) | 들어온 본인 | 견주지 않고 늘 보내고 기억한다(`enter`) |
+| 명령의 결과를 보낸 뒤(`ws/gameFrame.ts`) | 명령한 본인 | 다르면 보낸다(`sync`) |
+| 1초 틱의 끝(`combatState` 슬롯) | 라이브 플레이어 전원 | 다르면 보낸다(`syncAll`) |
+| 세션 종결 | 떠난 본인 | 기억을 지운다(`forget`) |
+
+- 슬롯은 등록 순서의 맨 끝이다(`world/registerWorldSlots.ts`). 몬스터 틱과 health-pulse가 같은 틱에 바꾼 결과를 본다.
+- 남이 바꾼 상태(선공, 동료의 처치)와 비동기로 끝나는 명령의 변화는 다음 틱이 알린다. 그래서 최대 1초 늦다.
+- 명령이 `session:farewell`로 세션을 끝냈으면 명령 뒤의 검사를 하지 않는다.
+- 명령 뒤와 틱의 검사는 전송 함수가 `true`를 돌려준 때만 기억을 바꾼다. 연결이 끊겨 유예 중인 사람에게는 보내지 못하므로 기억이 그대로이고, 이어지면 진입 뷰가 새로 보낸다.
+- 통지기는 던지지 않는다. 한 사람의 계산이나 전송이 던지면 `{ err, characterId }`를 로그로 남기고 다음 사람으로 간다.
+- 시야만 바뀌면(실명이 풀림 등) 클라이언트가 가진 방 정보에 없는 식별자가 올 수 있다. 화면은 방 정보에서 찾지 못한 식별자를 건너뛰어야 한다.
+
 ### seam 소비·제공
 
 | 방향 | seam | 계약 |
@@ -1181,3 +1208,10 @@ PvP 게이트 개방(#248, `pvp-gate-opening`)의 결정이다.
 | 처치한 공격의 막대: 빈 막대를 그린다(#553) | 원본은 죽음을 처리하기 전에 그린다. "맞으면 막대가 있다"는 규칙도 예외 없이 지켜진다 |
 | 막대를 읽어 주는 말: 짧은 이름 하나로 읽는다(#553) | 눈으로 보는 것과 같은 정보를 주되 기호를 하나씩 읽지 않게 한다 |
 | `targetHealth`: 선택 필드가 아니라 `null`을 허용하는 필수 필드로 둔다(#553) | 조립에서 빠뜨리면 컴파일과 검증에서 드러난다 |
+| 싸움 상태의 판정: 같은 방 몬스터의 적 목록으로 정한다(#559) | 원본 `ply_is_attacking`과 같다. 도망이 거부되는 때와 버튼이 어긋나지 않는다 |
+| 싸움 상태를 보내는 방법: `world:room`에 싣지 않고 따로 보낸다(#559) | `world:room`은 방의 전원에게 가고 전투마다 오지 않는다. 본인의 상태는 본인에게만 보내는 편이 새지 않는다 |
+| 싸움 상태가 바뀐 것을 아는 방법: 명령 뒤와 틱 끝에 견준다(#559) | 적 목록을 바꾸는 자리가 흩어져 있다. 견주면 앞으로 늘어나는 자리도 빠지지 않는다 |
+| 싸움 상태의 늦어짐: 남이 바꾼 것은 최대 1초다(#559) | 몬스터의 행동도 1초 틱이다. 버튼이 1초 늦게 바뀌어도 잘못 누른 명령은 서버가 거부한다 |
+| 보이지 않는 상대: 식별자를 빼고 `fighting`만 참으로 둔다(#559) | 도망 명령으로도 싸우는 중인지는 알 수 있다. 누구인지는 방 화면이 감추는 것이라 알리지 않는다 |
+| 사람과의 싸움: 싸움 상태로 세지 않는다(#559) | 원본의 도망과 이동이 보지 않는다. 세면 `도망`을 눌러도 거부된다 |
+| 싸움 상태의 상대: 이름 없이 식별자만 싣는다(#559) | 같은 이름의 번호는 화면이 방 정보로 붙인다. 두 곳에서 오면 어긋난다 |
