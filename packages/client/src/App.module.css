@@ -4,3 +4,8 @@
   height: 100dvh;
   overflow: hidden;
 }
+
+/* 높이와 top은 App이 준다. transform으로 옮기면 안의 position: fixed가 화면이 아니라 이 상자를 기준으로 놓인다. */
+.fitted {
+  position: relative;
+}

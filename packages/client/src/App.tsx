@@ -26,6 +26,7 @@ import { useRegionMap } from './components/useRegionMap'
 import { useSettingsFocus } from './components/useSettingsFocus'
 import { useTellSound } from './components/useTellSound'
 import { useTextSize } from './components/useTextSize'
+import { useVisibleViewport } from './components/useVisibleViewport'
 import { useLogout } from './session/useLogout'
 import { isInGame, WsClient, type SocketFactory, type TipKind } from './transport/wsClient'
 import { useGameActions } from './useGameActions'
@@ -179,9 +180,14 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
   const textSize = useTextSize()
   // 이야기 소리를 켰는지도 같은 까닭으로 여기에 둔다.
   const tellSound = useTellSound()
+  // 화면 키보드가 열려도 레이아웃이 줄지 않는 브라우저에서, 머리글과 입력줄을 키보드 위의 보이는 자리에 둔다.
+  const { fit } = useVisibleViewport()
 
   return (
-    <div className={styles.app}>
+    <div
+      className={fit === null ? styles.app : `${styles.app} ${styles.fitted}`}
+      style={fit ?? undefined}
+    >
       <Header
         room={entered ? snapshot.room : null}
         status={snapshot.status}
