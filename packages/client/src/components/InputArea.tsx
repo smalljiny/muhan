@@ -1,5 +1,5 @@
 // 로그 아래의 입력 영역 — 추천 버튼, 명령 입력란, 접어 둔 추가 입력. 추천 줄의 `주문`을 누르면 그 위에 서랍이 열린다.
-// 좁은 화면에서는 맨 위에 출구 줄, 맨 아래에 패널을 여는 버튼이 더 온다.
+// 좁은 화면에서는 맨 위에 `메뉴`가 든 출구 줄이 온다. `주문`은 그 메뉴에, 추가 입력의 것은 메뉴에서 여는 `설정` 패널에 있다.
 // 로그의 품목 표에서 상품을 고르면 그 부름말을 채우고 `사`만 추천한다. 채운 줄에서 벗어나면 고른 것을 푼다.
 // 모르는 명령을 보낸 뒤에는 글을 치거나 추천 줄로 다른 명령을 보낼 때까지 고쳐 쓴 글과 `도움말`을 추천한다.
 // 설정 표의 도망수치를 누르면 이름 버튼처럼 그 이름을 채운다.
@@ -7,7 +7,7 @@
 // 칸이 닫히면 돌아온 입력줄에 초점을 둔다. 쓰는 동안 좁은 화면에서는 칸이 남은 높이에 맞춰 줄어든다.
 // 추가 입력에는 채널 표시, 글자 크기, 이야기 소리가 있다.
 // 결과도 거부도 로그에 보인다. 방이 없어도 명령은 보낼 수 있어 그대로 그린다.
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { canTrainHere, canUseUpDmg } from 'shared/progression'
 import type { AliasEntry } from 'shared/protocol'
 
@@ -34,6 +34,8 @@ import { SuggestionBar, type SpellToggle } from './SuggestionBar'
 import { TellSoundCheckbox } from './TellSoundCheckbox'
 import { TextSizePicker } from './TextSizePicker'
 import type { ChannelFilterState } from './useChannelFilter'
+import { useLostFocus, type FocusHandlers } from './useFocusKeeper'
+import { isLost } from './useMovedButtonFocus'
 import type { TellSoundState } from './useTellSound'
 import type { TextSizeState } from './useTextSize'
 
@@ -95,8 +97,12 @@ export interface InputAreaProps {
   onFocus: () => void
   /** 한 단 배치인지. */
   narrow: boolean
-  exitRow: ReactNode
-  panelButtons: ReactNode
+  /** 좁은 화면의 출구 줄. 줄 끝의 `메뉴`에 놓을 `주문`의 여닫음을 받는다. 넓은 화면에는 없다. */
+  exitRow: ((spellToggle: SpellToggle | null) => ReactNode) | null
+  /** 좁은 화면의 `메뉴`. 서랍을 닫으면 초점을 둔다. */
+  menuRef: RefObject<HTMLButtonElement | null>
+  /** 좁아지면 사라지는 추가 입력에 건다. */
+  settingsFocusHandlers?: FocusHandlers | undefined
 }
 
 /**
@@ -164,19 +170,32 @@ function useFocusAfterCompose(open: boolean, narrow: boolean, focusInput: () => 
 
 /**
  * 주문 서랍의 여닫음. shownSpells는 열린 서랍에 보일 주문이고 닫혀 있으면 null이다. 글을 쓰거나 대화하는 동안에는 버튼과
- * 서랍을 감추지만 여닫은 상태는 들고 있어, 끝나면 그대로 돌아온다.
+ * 서랍을 감추지만 여닫은 상태는 들고 있어, 끝나면 그대로 돌아온다. 배운 주문이 없으면 좁은 화면에서는 열지 못한다.
  */
-function useSpellDrawer(knownSpells: KnownSpells | null, composing: boolean) {
+function useSpellDrawer(knownSpells: KnownSpells | null, composing: boolean, narrow: boolean) {
   const [open, setOpen] = useState(false)
   const shownSpells = open && !composing ? knownSpells : null
   const spellToggle: SpellToggle | null = composing
     ? null
     : {
         open: shownSpells !== null,
-        disabled: knownSpells === null,
+        disabled: knownSpells === null || (narrow && knownSpells.length === 0),
         onPress: () => setOpen((was) => !was),
       }
-  return { shownSpells, spellToggle }
+  return { shownSpells, spellToggle, closeDrawer: () => setOpen(false) }
+}
+
+/**
+ * 폭이 바뀌면 사라지는 서랍의 `닫기`와 추천 줄의 `주문`의 초점. 넓어지면 `주문`으로, 좁아지면 `메뉴`로 옮긴다. 대화가
+ * 시작되어 `닫기`가 사라진 때도 `메뉴`로 옮긴다.
+ */
+function useSpellFocus(narrow: boolean, menuRef: InputAreaProps['menuRef']) {
+  const toggleRef = useRef<HTMLButtonElement>(null)
+  const handlers = useLostFocus(() => {
+    // 글쓰기 칸이 열렸으면 칸이 먼저 가져갔다.
+    if (isLost(document.activeElement)) (narrow ? menuRef : toggleRef).current?.focus()
+  })
+  return { toggleRef, handlers }
 }
 
 /**
@@ -318,7 +337,8 @@ export function InputArea({
   onFocus,
   narrow,
   exitRow,
-  panelButtons,
+  menuRef,
+  settingsFocusHandlers,
 }: InputAreaProps) {
   const { line, filled, focusRequest, focusInput, changeLine, fill } = useInputLine(
     fillRequest,
@@ -326,7 +346,8 @@ export function InputArea({
   )
   const boxOpen = compose !== null
   const markPointerClose = useFocusAfterCompose(boxOpen, narrow, focusInput)
-  const { shownSpells, spellToggle } = useSpellDrawer(knownSpells, composing)
+  const { shownSpells, spellToggle, closeDrawer } = useSpellDrawer(knownSpells, composing, narrow)
+  const spellFocus = useSpellFocus(narrow, menuRef)
   const { text } = line
   // 채운 이름은 공백으로 끝나 그대로 보내면 말하기가 된다. 동작을 고르기 전에는 보내지 않는다.
   const held = !composing && filled && text.endsWith(' ')
@@ -358,13 +379,26 @@ export function InputArea({
     send()
   }
 
+  // 초점이 있던 `닫기`가 서랍과 함께 사라지므로 먼저 옮긴다.
+  const closeToMenu = () => {
+    menuRef.current?.focus()
+    closeDrawer()
+  }
+
   return (
     <div className={areaClassName(boxOpen, shownSpells !== null)} inert={inert} onFocus={onFocus}>
       {shownSpells !== null && (
-        <SpellDrawer spells={shownSpells} mana={mana} text={text} onFill={presses.fillFromDrawer} />
+        <SpellDrawer
+          spells={shownSpells}
+          mana={mana}
+          text={text}
+          onFill={presses.fillFromDrawer}
+          onClose={narrow ? closeToMenu : undefined}
+          closeFocusHandlers={spellFocus.handlers}
+        />
       )}
       <div className={styles.content}>
-        {exitRow}
+        {exitRow?.(spellToggle)}
         <SuggestionBar
           suggestions={suggestions}
           text={text}
@@ -373,7 +407,8 @@ export function InputArea({
             characterClass !== null && canTrainHere(characterClass, room?.trainingClass ?? null)
           }
           canUpDmg={characterClass !== null && canUseUpDmg(characterClass)}
-          spellToggle={spellToggle}
+          spellToggle={narrow ? null : spellToggle}
+          spellToggleFocus={{ ref: spellFocus.toggleRef, ...spellFocus.handlers }}
           onFill={fillFromBar}
           onRun={runFromBar}
           onCast={castFromBar}
@@ -394,13 +429,15 @@ export function InputArea({
           focusRequest={focusRequest}
           disabled={disabled}
         />
-        <ExtraInputs
-          channelFilter={channelFilter}
-          textSize={textSize}
-          tellSound={tellSound}
-          inert={boxOpen}
-        />
-        {panelButtons}
+        {!narrow && (
+          <ExtraInputs
+            channelFilter={channelFilter}
+            textSize={textSize}
+            tellSound={tellSound}
+            inert={boxOpen}
+            focusHandlers={settingsFocusHandlers}
+          />
+        )}
       </div>
     </div>
   )
@@ -411,14 +448,16 @@ function ExtraInputs({
   textSize,
   tellSound,
   inert,
+  focusHandlers,
 }: {
   channelFilter: ChannelFilterState
   textSize: TextSizeState
   tellSound: TellSoundState
   inert: boolean
+  focusHandlers: FocusHandlers | undefined
 }) {
   return (
-    <details className={styles.details} inert={inert}>
+    <details className={styles.details} inert={inert} {...focusHandlers}>
       <summary className={styles.summary}>추가 입력</summary>
       <div className={styles.extra}>
         <ChannelFilter hidden={channelFilter.hidden} onToggle={channelFilter.toggle} />

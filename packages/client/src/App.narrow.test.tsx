@@ -11,6 +11,7 @@ import {
   sentFramesOfType,
 } from './test/appHarness.testutil'
 import { openExtraInputs } from './test/extraInputs.testutil'
+import { isMenuOpen, menuButton, menuItem, pickMenu } from './test/gameMenu.testutil'
 import { inventorySnapshotEvent, makeItemView } from './test/inventoryFixtures.testutil'
 import { mapEvent } from './test/mapFixtures.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
@@ -51,14 +52,15 @@ function renderFull() {
   return socket
 }
 
-const opener = (name: '방' | '나 · 소지품') => screen.getByRole('button', { name })
 const roomSheet = () => screen.getByRole('group', { name: '방' })
 const roomSheetElement = () => document.getElementById('room-panel')
 const selfSheet = () => screen.getByRole('complementary', { name: '나' })
-const isOpen = (name: '방' | '나 · 소지품') => opener(name).getAttribute('aria-expanded')
+const PANEL_IDS = { 방: 'room-panel', 소지품: 'self-panel' } as const
+const isOpen = (name: keyof typeof PANEL_IDS) =>
+  document.getElementById(PANEL_IDS[name])?.hidden === false
 
 describe('App 좁은 화면의 배치', () => {
-  it('머리글의 요약 → 로그 → 출구 → 행동 → 명령 → 추가 입력 → 패널 버튼 순서로 놓는다', () => {
+  it('머리글의 요약 → 로그 → 출구 → 메뉴 → 행동 → 명령 순서로 놓는다', () => {
     renderFull()
 
     const vitals = screen.getByRole('group', { name: '체력과 도력' })
@@ -68,12 +70,9 @@ describe('App 좁은 화면의 배치', () => {
       screen.getByRole('group', { name: '보기' }),
       screen.getByRole('log', { name: '기록' }),
       screen.getByRole('list', { name: '출구' }),
+      menuButton(),
       screen.getByRole('group', { name: '이어 쓸 말' }),
       screen.getByRole('textbox', { name: '명령' }),
-      screen.getByText('추가 입력'),
-      opener('방'),
-      opener('나 · 소지품'),
-      screen.getByRole('button', { name: '설정' }),
     ]
     for (const [index, element] of ordered.slice(1).entries()) {
       const previous = ordered[index]
@@ -96,7 +95,7 @@ describe('App 좁은 화면의 배치', () => {
     const user = userEvent.setup()
     renderFull()
 
-    await user.click(opener('방'))
+    await user.click(menuItem('방'))
 
     expect(screen.getAllByRole('button', { name: /^북/ })).toHaveLength(1)
     expect(within(roomSheet()).getByRole('button', { name: /^북,/ })).toBeInTheDocument()
@@ -151,7 +150,7 @@ describe('App 좁은 화면의 배치', () => {
     const vitals = screen.getByRole('group', { name: '체력과 도력' })
     expect(vitals.closest('[inert]')).toBeNull()
 
-    await user.click(screen.getByRole('button', { name: '지도' }))
+    await user.click(menuItem('지도'))
     emit(socket, mapEvent())
 
     expect(vitals.closest('[inert]')).toBe(document.querySelector('header'))
@@ -194,86 +193,104 @@ describe('App 좁은 화면의 배치', () => {
     expect(vitals()).not.toHaveAccessibleDescription()
   })
 
-  it('넓은 화면에는 요약, 출구 줄, 패널 버튼이 없다', () => {
+  it('넓은 화면에는 요약, 출구 줄, 메뉴가 없다', () => {
     viewport.resize(DESKTOP)
     renderFull()
 
     expect(screen.queryByRole('group', { name: '체력과 도력' })).not.toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /^북/ })).toHaveLength(1)
     expect(screen.queryByRole('button', { name: '방' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '나 · 소지품' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '메뉴' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '닫기' })).not.toBeInTheDocument()
     expect(selfSheet()).toBeInTheDocument()
     expect(screen.getByRole('banner')).toHaveTextContent('무한의 광장')
   })
 })
 
-describe('App 출구 줄의 `지도` 버튼', () => {
-  const mapButtons = () => screen.getAllByRole('button', { name: '지도' })
+describe('App 출구 줄의 `메뉴`와 방 패널의 `지도`', () => {
+  const mapButtons = () => screen.queryAllByRole('button', { name: '지도' })
+  const menus = () => screen.queryAllByRole('button', { name: '메뉴' })
 
   it.each([
     ['출구가 있는 방', makeRoom({ exits: ['동'] })],
     ['출구가 없는 방', makeRoom({ exits: [] })],
     ['어두운 방', makeRoom({ exits: [], obscured: 'dark' })],
     ['눈이 먼 상태', makeRoom({ exits: [], obscured: 'blind' })],
-  ])('%s에 하나 있고 누를 수 있다', (_name, room) => {
+  ])('%s에 메뉴가 하나 있고 지도를 누를 수 있다', (_name, room) => {
     const socket = renderEntered()
     emit(socket, roomEvent(room))
 
+    expect(menus()).toHaveLength(1)
+    expect(menus()[0]).toBeEnabled()
+    expect(screen.getByRole('group', { name: '이동' })).toContainElement(menus()[0] ?? null)
+    expect(mapButtons()).toHaveLength(0)
+    expect(menuItem('지도')).toBeEnabled()
     expect(mapButtons()).toHaveLength(1)
-    expect(mapButtons()[0]).toBeEnabled()
-    expect(screen.getByRole('group', { name: '이동' })).toContainElement(mapButtons()[0] ?? null)
   })
 
   it('방 정보가 오기 전에도 있고, 스크롤하는 출구 목록의 밖에 있다', () => {
     const socket = renderEntered()
-    expect(mapButtons()).toHaveLength(1)
+    expect(menus()).toHaveLength(1)
+    expect(menuItem('지도')).toBeEnabled()
 
     emit(socket, roomEvent(makeRoom({ exits: ['동'] })))
-    expect(screen.getByRole('list', { name: '출구' })).not.toContainElement(mapButtons()[0] ?? null)
+    expect(screen.getByRole('list', { name: '출구' })).not.toContainElement(menuButton())
   })
 
-  it('연결이 끊긴 동안에는 남아 있지만 누를 수 없다', () => {
+  it('연결이 끊긴 동안에는 메뉴를 열 수 있지만 지도는 누를 수 없다', () => {
     const socket = renderFull()
     act(() => socket.onclose?.(new CloseEvent('close')))
-    expect(mapButtons()).toHaveLength(1)
-    expect(mapButtons()[0]).toBeDisabled()
+    expect(menus()[0]).toBeEnabled()
+    expect(menuItem('지도')).toBeDisabled()
   })
 
-  it('방 패널을 열면 보이는 것은 패널의 버튼 하나뿐이고, 나 패널을 열면 출구 줄의 것이다', async () => {
-    const user = userEvent.setup()
+  it('나 패널을 열면 메뉴만 보이고, 방 패널을 열면 패널의 `지도`만 보인다', () => {
     renderFull()
 
-    await user.click(opener('방'))
+    pickMenu('소지품')
+    expect(menus()).toHaveLength(1)
+    expect(mapButtons()).toHaveLength(0)
+    expect(roomSheetElement()).not.toBeVisible()
+
+    pickMenu('방')
+    expect(menus()).toHaveLength(0)
     expect(mapButtons()).toHaveLength(1)
     expect(roomSheet()).toContainElement(mapButtons()[0] ?? null)
-
-    await user.click(opener('나 · 소지품'))
-    expect(mapButtons()).toHaveLength(1)
-    expect(roomSheetElement()).not.toContainElement(mapButtons()[0] ?? null)
   })
 
   it('넓은 화면에는 방 패널의 버튼 하나뿐이다', () => {
     viewport.resize(DESKTOP)
     renderFull()
     expect(mapButtons()).toHaveLength(1)
+    expect(menus()).toHaveLength(0)
   })
 
-  it.each([
-    ['출구 줄', false],
-    ['방 패널', true],
-  ])('%s에서 연 지도를 Esc로 닫으면 초점이 그 버튼에 있다', async (_name, inPanel) => {
+  it('메뉴에서 연 지도를 Esc로 닫으면 초점이 메뉴에 있다', async () => {
     const user = userEvent.setup()
     const socket = renderFull()
-    if (inPanel) await user.click(opener('방'))
-    const [button = null] = mapButtons()
-    await user.click(mapButtons()[0] ?? document.body)
+    await user.click(menuItem('지도'))
+    emit(socket, mapEvent())
+    expect(menuButton()).not.toHaveFocus()
+
+    await user.keyboard('{Escape}')
+
+    expect(isOpen('방')).toBe(false)
+    expect(isMenuOpen()).toBe(false)
+    expect(menuButton()).toHaveFocus()
+  })
+
+  it('방 패널에서 연 지도를 Esc로 닫으면 초점이 그 버튼에 있다', async () => {
+    const user = userEvent.setup()
+    const socket = renderFull()
+    await user.click(menuItem('방'))
+    const button = within(roomSheet()).getByRole('button', { name: '지도' })
+    await user.click(button)
     emit(socket, mapEvent())
     expect(button).not.toHaveFocus()
 
     await user.keyboard('{Escape}')
 
-    expect(isOpen('방')).toBe(String(inPanel))
+    expect(isOpen('방')).toBe(true)
     expect(button).toHaveFocus()
   })
 })
@@ -281,89 +298,77 @@ describe('App 출구 줄의 `지도` 버튼', () => {
 describe('App 아래에서 여는 패널', () => {
   it.each([
     ['방', roomSheet],
-    ['나 · 소지품', selfSheet],
-  ] as const)('%s 버튼은 자기 패널을 열고 초점을 옮긴다', async (name, sheet) => {
+    ['소지품', selfSheet],
+  ] as const)('메뉴의 %s은 자기 패널을 열고 초점을 옮긴다', async (name, sheet) => {
     const user = userEvent.setup()
     renderFull()
-    expect(isOpen(name)).toBe('false')
+    expect(isOpen(name)).toBe(false)
 
-    await user.click(opener(name))
+    await user.click(menuItem(name))
 
-    expect(isOpen(name)).toBe('true')
+    expect(isOpen(name)).toBe(true)
     expect(sheet()).toHaveFocus()
-    expect(opener(name)).toHaveAttribute('aria-controls', sheet().id)
-    expect(sheet().id).not.toBe('')
+    expect(isMenuOpen()).toBe(false)
   })
 
-  it('닫기 버튼으로 닫으면 연 버튼으로 초점이 돌아간다', async () => {
+  it('닫기 버튼으로 닫으면 초점이 메뉴로 돌아간다', async () => {
     const user = userEvent.setup()
     renderFull()
-    await user.click(opener('방'))
+    await user.click(menuItem('방'))
 
     await user.click(within(roomSheet()).getByRole('button', { name: '닫기' }))
 
-    expect(isOpen('방')).toBe('false')
-    expect(opener('방')).toHaveFocus()
+    expect(isOpen('방')).toBe(false)
+    expect(menuButton()).toHaveFocus()
   })
 
-  it('Esc로 닫으면 연 버튼으로 초점이 돌아간다', async () => {
+  it('Esc로 닫으면 초점이 메뉴로 돌아간다', async () => {
     const user = userEvent.setup()
     renderFull()
-    await user.click(opener('나 · 소지품'))
+    await user.click(menuItem('소지품'))
     await user.tab()
 
     await user.keyboard('{Escape}')
 
-    expect(isOpen('나 · 소지품')).toBe('false')
-    expect(opener('나 · 소지품')).toHaveFocus()
+    expect(isOpen('소지품')).toBe(false)
+    expect(menuButton()).toHaveFocus()
   })
 
   it('초점이 로그에 있어도 Esc로 닫힌다', async () => {
     const user = userEvent.setup()
     renderFull()
-    await user.click(opener('방'))
+    await user.click(menuItem('방'))
     act(() => screen.getByRole('log', { name: '기록' }).focus())
-    expect(isOpen('방')).toBe('true')
+    expect(isOpen('방')).toBe(true)
 
     await user.keyboard('{Escape}')
 
-    expect(isOpen('방')).toBe('false')
-    expect(opener('방')).toHaveFocus()
+    expect(isOpen('방')).toBe(false)
+    expect(menuButton()).toHaveFocus()
   })
 
-  it('한 번에 하나만 열리고, 바꿔 열면 초점도 새 패널과 새 버튼을 따른다', () => {
+  it('한 번에 하나만 열리고, 바꿔 열면 초점도 새 패널을 따른다', () => {
     renderFull()
-    // 스크린 리더처럼 초점을 옮기지 않고 누른다.
-    fireEvent.click(opener('방'))
-    fireEvent.click(opener('나 · 소지품'))
+    pickMenu('소지품')
+    pickMenu('방')
 
-    expect(isOpen('방')).toBe('false')
-    expect(isOpen('나 · 소지품')).toBe('true')
-    expect(screen.queryByRole('region', { name: '방' })).not.toBeInTheDocument()
-    expect(selfSheet()).toHaveFocus()
+    expect(isOpen('소지품')).toBe(false)
+    expect(isOpen('방')).toBe(true)
+    expect(screen.queryByRole('complementary', { name: '나' })).not.toBeInTheDocument()
+    expect(roomSheet()).toHaveFocus()
 
-    fireEvent.keyDown(selfSheet(), { key: 'Escape' })
-    expect(opener('나 · 소지품')).toHaveFocus()
-  })
-
-  it('연 버튼을 다시 누르면 닫힌다', () => {
-    renderFull()
-    fireEvent.click(opener('방'))
-
-    fireEvent.click(opener('방'))
-
-    expect(isOpen('방')).toBe('false')
-    expect(opener('방')).toHaveFocus()
+    fireEvent.keyDown(roomSheet(), { key: 'Escape' })
+    expect(menuButton()).toHaveFocus()
   })
 
   it('패널에 가려진 입력 영역으로 초점이 가면 패널이 닫히고 초점은 그대로다', () => {
     renderFull()
-    fireEvent.click(opener('나 · 소지품'))
+    pickMenu('소지품')
     const command = screen.getByRole('textbox', { name: '명령' })
 
     act(() => command.focus())
 
-    expect(isOpen('나 · 소지품')).toBe('false')
+    expect(isOpen('소지품')).toBe(false)
     expect(command).toHaveFocus()
   })
 
@@ -371,7 +376,7 @@ describe('App 아래에서 여는 패널', () => {
     const user = userEvent.setup()
     renderEntered()
 
-    await user.click(opener('방'))
+    await user.click(menuItem('방'))
 
     expect(roomSheet()).toHaveTextContent('방 정보를 기다리는 중…')
     expect(within(roomSheet()).getByRole('button', { name: '닫기' })).toBeEnabled()
@@ -382,12 +387,12 @@ describe('App 패널 안의 초점', () => {
   it('누른 출구가 이동으로 사라지면 출구 목록으로, 출구도 없으면 패널로 초점을 옮긴다', async () => {
     const user = userEvent.setup()
     const socket = renderFull()
-    await user.click(opener('방'))
+    await user.click(menuItem('방'))
     await user.click(within(roomSheet()).getByRole('button', { name: /^북,/ }))
 
     emit(socket, roomEvent(makeRoom({ roomId: 2, name: '좁은 골목', exits: ['남'] })))
 
-    expect(isOpen('방')).toBe('true')
+    expect(isOpen('방')).toBe(true)
     expect(within(roomSheet()).getByRole('list', { name: '출구' })).toHaveFocus()
 
     emit(socket, roomEvent(makeRoom({ roomId: 3, exits: [] })))
@@ -397,20 +402,20 @@ describe('App 패널 안의 초점', () => {
   it('연결이 끊겨 초점이 있던 버튼을 못 쓰게 되면 패널로 옮기고 Esc로 닫힌다', async () => {
     const user = userEvent.setup()
     const socket = renderFull()
-    await user.click(opener('나 · 소지품'))
+    await user.click(menuItem('소지품'))
     act(() => within(selfSheet()).getByRole('button', { name: '마셔' }).focus())
 
     act(() => socket.onclose?.(new CloseEvent('close')))
 
     expect(selfSheet()).toHaveFocus()
     await user.keyboard('{Escape}')
-    expect(opener('나 · 소지품')).toHaveFocus()
+    expect(menuButton()).toHaveFocus()
   })
 
   it('초점이 있던 버튼이 남아 있으면 옮기지 않는다', async () => {
     const user = userEvent.setup()
     const socket = renderFull()
-    await user.click(opener('방'))
+    await user.click(menuItem('방'))
     const close = within(roomSheet()).getByRole('button', { name: '닫기' })
     act(() => close.focus())
 
@@ -422,7 +427,7 @@ describe('App 패널 안의 초점', () => {
   it('패널 밖에 초점이 있으면 패널이 바뀌어도 가져오지 않는다', async () => {
     const user = userEvent.setup()
     const socket = renderFull()
-    await user.click(opener('방'))
+    await user.click(menuItem('방'))
     act(() => within(roomSheet()).getByRole('button', { name: /^북,/ }).focus())
     const log = screen.getByRole('log', { name: '기록' })
     act(() => log.focus())
@@ -437,7 +442,7 @@ describe('App 화면 폭이 바뀔 때', () => {
   it('연 채로 넓어지면 보통 패널이 되고, 다시 좁아지면 닫혀 있다', async () => {
     const user = userEvent.setup()
     renderFull()
-    await user.click(opener('나 · 소지품'))
+    await user.click(menuItem('소지품'))
     act(() => within(selfSheet()).getByRole('button', { name: '닫기' }).focus())
 
     viewport.resize(DESKTOP)
@@ -448,23 +453,25 @@ describe('App 화면 폭이 바뀔 때', () => {
 
     viewport.resize(PHONE)
 
-    expect(isOpen('나 · 소지품')).toBe('false')
+    expect(isOpen('소지품')).toBe(false)
     expect(screen.queryByRole('complementary', { name: '나' })).not.toBeInTheDocument()
   })
 
-  it('오가도 쓰던 글, 펼친 추가 입력, 고른 탭, 로그가 그대로다', async () => {
+  it('오가도 쓰던 글, 고른 탭, 로그가 그대로고, 펼친 추가 입력은 접힌다', async () => {
     const user = userEvent.setup()
+    viewport.resize(DESKTOP)
     renderFull()
     openExtraInputs()
     await user.type(screen.getByRole('textbox', { name: '명령' }), '북쪽에 누가')
     await user.click(screen.getByRole('button', { name: '대화' }))
     const log = screen.getByRole('log', { name: '기록' })
+    expect(screen.getByRole('group', { name: '채널 표시' })).toBeVisible()
 
-    for (const width of [DESKTOP, PHONE]) {
+    for (const width of [PHONE, DESKTOP]) {
       viewport.resize(width)
 
       expect(screen.getByRole('textbox', { name: '명령' })).toHaveValue('북쪽에 누가')
-      expect(screen.getByRole('group', { name: '채널 표시' })).toBeVisible()
+      expect(screen.getByText('채널 표시')).not.toBeVisible()
       expect(screen.getByRole('button', { name: '대화' })).toHaveAttribute('aria-pressed', 'true')
       expect(screen.getByRole('log', { name: '기록' })).toBe(log)
     }

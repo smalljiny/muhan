@@ -20,6 +20,7 @@ import { STATUS_TEXT } from './connectionStatusText'
 import { swallowHeldEscape } from './heldEscape'
 import { PlugIcon, type PlugShape } from './PlugIcon'
 import { isPointerClick, isRepeatedClick, preventHeldEnter } from './pressOnce'
+import { isWindowBlur } from './useFocusKeeper'
 import { HOLD_MS, useHold } from './useHold'
 
 const SHAPES: Readonly<Record<ConnectionStatusValue, PlugShape>> = {
@@ -31,9 +32,6 @@ const SHAPES: Readonly<Record<ConnectionStatusValue, PlugShape>> = {
 }
 const HINT = '길게 누르면 끊깁니다'
 const HOLD_STYLE = { '--hold-ms': `${HOLD_MS}ms` } as CSSProperties
-
-/** 창이 초점을 잃은 blur인지. 그때는 초점이 있던 요소가 여전히 activeElement다. */
-const isWindowBlur = (event: FocusEvent) => document.activeElement === event.target
 
 /** 안내 칸의 여닫힘과 초점. shape가 바뀌면 닫는다. */
 function useNotice(shape: PlugShape) {

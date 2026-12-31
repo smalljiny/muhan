@@ -6,6 +6,7 @@ import { makeRoom, roomEvent } from '../src/test/roomFixtures.testutil'
 import { makeStats, statsEvent } from '../src/test/statsFixtures.testutil'
 import { hiddenLastLine } from './bannerLines'
 import { serveGame } from './fakeGameServer'
+import { pickMenu } from './screenFit'
 
 // 글쓰기 칸 e2e — jsdom에는 레이아웃과 inert의 동작이 없어 단위 테스트가 볼 수 없는 것(버튼이 화면 안에 있는지, 막은
 // 곳에 초점이 가는지)과 실제 Enter 키를 본다. 우체국과 게시판까지 걸어가지 않도록 게임 소켓을 가짜 서버로 바꾼다.
@@ -264,7 +265,7 @@ test('게시글은 제목에서 시작하고 Enter로 내용에 가서 `.`으로
 
 for (const [name, viewport, blocked] of [
   ['넓은 화면', DESKTOP, ['#self-panel', '#room-panel', 'details']],
-  ['좁은 화면', PHONE, ['[aria-label="이동"]', 'details', 'div:has(> [aria-controls])']],
+  ['좁은 화면', PHONE, ['[aria-label="이동"]', '[aria-label="이동"] button[aria-expanded]']],
 ] as const) {
   test(`${name}: Tab으로 돌아도 막은 곳에 초점이 가지 않고 눌리지 않는다`, async ({ page }) => {
     const { frames, send } = await enter(page, viewport)
@@ -303,7 +304,7 @@ for (const [name, viewport, blocked] of [
 
 test('좁은 화면: 칸이 열리면 열린 패널이 닫히고 초점은 칸에 있다', async ({ page }) => {
   const { send } = await enter(page, PHONE)
-  await page.getByRole('button', { name: '방', exact: true }).click()
+  await pickMenu(page, '방')
   await expect(page.locator('#room-panel')).toBeVisible()
 
   send(MAIL)
@@ -311,6 +312,20 @@ test('좁은 화면: 칸이 열리면 열린 패널이 닫히고 초점은 칸�
   await expect(body(page)).toBeFocused()
   await expect(page.locator('#room-panel')).toBeHidden()
   await expectReachable(page)
+})
+
+test('쓰는 동안 머리글의 `로그아웃`에 초점을 둔 채 좁아지면, 메뉴가 막혀 있으므로 글 칸으로 옮긴다', async ({
+  page,
+}) => {
+  const { send } = await enter(page, DESKTOP)
+  send(MAIL)
+  await expect(body(page)).toBeFocused()
+  await page.getByRole('button', { name: '로그아웃' }).focus()
+
+  await page.setViewportSize(PHONE)
+
+  await expect(page.getByRole('button', { name: '로그아웃' })).toHaveCount(0)
+  await expect(body(page)).toBeFocused()
 })
 
 test('넓고 낮은 화면: 추가 입력을 펼쳐 둔 채 써도 로그와 버튼이 남는다', async ({ page }) => {

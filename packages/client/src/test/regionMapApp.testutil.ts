@@ -3,6 +3,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, vi } from 'vitest'
 
 import { emit } from './appHarness.testutil'
+import { menuItem } from './gameMenu.testutil'
 import { mapEvent, MARKET_REGION, STREET_REGION } from './mapFixtures.testutil'
 import { input, renderWith } from './optionsTable.testutil'
 import { makeRoom, roomEvent } from './roomFixtures.testutil'
@@ -18,7 +19,10 @@ export const openMap = () => {
   if (frame === null) throw new Error('지도가 열려 있지 않다')
   return frame
 }
+/** 넓은 화면의 `지도`와, 좁은 화면에서 연 방 패널의 `지도`. */
 export const mapButton = () => screen.getByRole('button', { name: '지도' })
+/** 지도를 여는 버튼. 좁은 화면에서 방 패널을 열지 않았으면 메뉴를 열어 찾는다. */
+export const mapOpener = () => screen.queryByRole('button', { name: '지도' }) ?? menuItem('지도')
 const mapHead = () => {
   const head = within(openMap()).getByRole('heading', { level: 2 }).parentElement
   if (head === null) throw new Error('지도의 제목 줄이 없다')
@@ -39,8 +43,7 @@ export const overlayOf = ({ parentElement }: HTMLElement) => ({
   text: parentElement?.firstElementChild?.textContent,
 })
 /** 지도 위에 겹친 배너와 안내의 role과 글. 위에서부터다. */
-export const mapOverlays = () =>
-  overlayDismissals().map(overlayOf)
+export const mapOverlays = () => overlayDismissals().map(overlayOf)
 export const hereId = () => openMap().querySelector('[data-here]')?.getAttribute('data-room-id')
 
 export function renderGame() {
@@ -57,7 +60,7 @@ export function renderGame() {
   const byCommand = async () => {
     await user.type(input(), '지도{Enter}')
   }
-  const byButton = () => user.click(mapButton())
+  const byButton = () => user.click(mapOpener())
   const answer = (...args: Parameters<typeof mapEvent>) => emit(socket, mapEvent(...args))
   /** 몇 번째 청을 거부한다. 정하지 않으면 마지막 청이다. */
   const refuse = (index = -1) =>

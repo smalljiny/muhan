@@ -80,7 +80,8 @@ describe('App 이름 버튼', () => {
     expect([input().selectionStart, input().selectionEnd]).toEqual([5, 5])
     expect(frames()).toEqual([])
     expect(commandTexts()).toEqual([])
-    expect(labels()).toEqual(['도망', '주문', '공격', '봐'])
+    // 좁은 화면의 `주문`은 메뉴에 있다.
+    expect(labels()).toEqual(['도망', ...(width === PHONE ? [] : ['주문']), '공격', '봐'])
   })
 
   it('같은 이름을 다시 눌러도 초점과 커서를 끝에 둔다', async () => {

@@ -1,11 +1,10 @@
-// 좁은 화면의 출구 버튼 줄. 갈 수 있는 출구만 받은 순서로 놓고, 넘치면 옆으로 스크롤한다. `지도` 버튼은 스크롤하는 목록 밖에
+// 좁은 화면의 출구 버튼 줄. 갈 수 있는 출구만 받은 순서로 놓고, 넘치면 옆으로 스크롤한다. `메뉴`는 스크롤하는 목록 밖에
 // 두어 늘 줄의 끝에 있고, 갈 수 있는 출구가 없거나 방 정보가 아직 없어도 보인다.
-import { useRef, type FocusEvent } from 'react'
+import { useRef, type FocusEvent, type ReactNode } from 'react'
 
 import type { RoomState } from '../transport/roomState'
 import { exitKeys } from './exitLayout'
 import styles from './ExitRow.module.css'
-import { MapButton, type MapButtonProps } from './MapButton'
 import { useFocusKeeper } from './useFocusKeeper'
 import { useOverflowFade } from './useOverflowFade'
 
@@ -14,9 +13,9 @@ export interface ExitRowProps {
   /** 출구 이름을 가공 없이 넘긴다. */
   onMove: (direction: string) => void
   disabled: boolean
-  /** `지도` 버튼에 거는 값. */
-  mapButton: Omit<MapButtonProps, 'disabled'>
-  /** 방 패널이 같은 출구와 `지도` 버튼을 보이는 동안 자리만 남기고 감춘다. */
+  /** 줄의 끝에 두는 `메뉴`. */
+  menu: ReactNode
+  /** 방 패널이 같은 출구를 보이는 동안 자리만 남기고 감춘다. */
   covered: boolean
   /** 글쓰기 칸이 열려 누르거나 초점이 갈 수 없는지. */
   inert: boolean
@@ -30,7 +29,7 @@ export function ExitRow({
   room,
   onMove,
   disabled,
-  mapButton,
+  menu,
   covered,
   inert,
   onFocus,
@@ -76,7 +75,7 @@ export function ExitRow({
           ))}
         </ul>
       )}
-      <MapButton {...mapButton} disabled={disabled} className={styles.map} />
+      {menu}
     </div>
   )
 }

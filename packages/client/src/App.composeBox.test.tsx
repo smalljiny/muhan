@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from './App'
 import { driveToEntered, emit, makeFakeSocket } from './test/appHarness.testutil'
+import { isMenuOpen, menuButton, menuItem } from './test/gameMenu.testutil'
 import { inventorySnapshotEvent, makeItemView } from './test/inventoryFixtures.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import { stubViewport } from './test/viewport.testutil'
@@ -48,15 +49,14 @@ function byId(id: string): HTMLElement {
 const details = () => screen.getByText('추가 입력').closest('details')
 const inertAreas = () => [...document.querySelectorAll('[inert]')]
 
-/** 폭마다 막는 영역. 넓은 화면에는 출구 줄과 패널 버튼이 없다. */
+/** 폭마다 막는 영역. 넓은 화면에는 `메뉴`가 든 출구 줄과 `설정` 패널이 없고 좁은 화면에는 추가 입력이 없다. */
 const BLOCKED = {
   [DESKTOP]: () => [byId('self-panel'), details(), byId('room-panel')],
   [PHONE]: () => [
     byId('self-panel'),
     screen.getByRole('group', { name: '이동' }),
-    details(),
-    button('나 · 소지품').parentElement,
     byId('room-panel'),
+    byId('settings-panel'),
   ],
 }
 
@@ -124,8 +124,9 @@ describe('App 글을 쓰는 동안 막는 영역', () => {
       const { socket, unmount } = renderAt(width)
       emit(socket, event)
 
-      // 한 줄 대화가 열렸다. 이때는 `설정`을 못 쓴다.
-      expect(button('설정')).toBeDisabled()
+      // 한 줄 대화가 열렸다. 이때는 `설정`을, 좁은 화면에서는 닫힌 패널의 `캐릭터 설정`을 못 쓴다.
+      const options = width === PHONE ? '캐릭터 설정' : '설정'
+      expect(screen.getByRole('button', { name: options, hidden: true })).toBeDisabled()
       expect(closed()).toBe(true)
       expect(inertAreas()).toEqual([])
       expect(input()).not.toHaveFocus()
@@ -137,16 +138,16 @@ describe('App 글을 쓰는 동안 막는 영역', () => {
 describe('App 글쓰기와 좁은 화면의 패널', () => {
   it.each([
     ['방', 'room-panel'],
-    ['나 · 소지품', 'self-panel'],
-  ])('열려 있던 %s 패널을 닫고 초점은 칸에 둔다', async (name, id) => {
+    ['소지품', 'self-panel'],
+    ['설정', 'settings-panel'],
+  ] as const)('열려 있던 %s 패널을 닫고 초점은 칸에 둔다', async (name, id) => {
     const { user, socket } = renderAt(PHONE)
-    await user.click(button(name))
+    await user.click(menuItem(name))
     expect(byId(id)).toBeVisible()
 
     emit(socket, MAIL)
 
     expect(byId(id)).not.toBeVisible()
-    expect(button(name)).toHaveAttribute('aria-expanded', 'false')
     expect(body()).toHaveFocus()
 
     // 칸을 닫아도 다시 열리지 않는다.
@@ -154,13 +155,14 @@ describe('App 글쓰기와 좁은 화면의 패널', () => {
     expect(byId(id)).not.toBeVisible()
   })
 
-  it('쓰는 동안에는 여는 버튼을 눌러도 열리지 않는다', () => {
+  it('쓰는 동안에는 메뉴를 눌러도 열리지 않는다', () => {
     const { socket } = renderAt(PHONE)
     emit(socket, MAIL)
 
-    fireEvent.click(button('방'))
+    fireEvent.click(menuButton())
 
-    expect(byId('room-panel')).not.toBeVisible()
+    expect(isMenuOpen()).toBe(false)
+    expect(screen.queryByRole('group', { name: '메뉴' })).not.toBeInTheDocument()
     expect(body()).toHaveFocus()
   })
 })

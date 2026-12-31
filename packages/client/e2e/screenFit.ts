@@ -3,7 +3,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import type { TextSize } from '../src/components/textSizeStorage'
 import { brokenText } from './brokenText'
 
-// 진입 전 화면이 가로로 넘치지 않고 누를 만큼 큰지 보는 e2e 검사.
+// 화면이 가로로 넘치지 않고 누를 만큼 큰지 보는 e2e 검사와, 여러 스펙이 함께 쓰는 화면 조작.
 
 export const DESKTOP = { width: 1440, height: 900 }
 const PHONE = { width: 360, height: 800 }
@@ -27,6 +27,51 @@ export async function rectOf(locator: Locator) {
   const rect = await locator.boundingBox()
   if (rect === null) throw new Error('보이지 않는 요소다')
   return rect
+}
+
+/** 스크롤해 화면 안에 다 들어오고, 가운데와 네 귀퉁이를 짚으면 그것이 맨 위이며, 실제로 눌린다. */
+export async function expectPressable(target: Locator): Promise<void> {
+  await target.scrollIntoViewIfNeeded()
+  await expect(target).toBeInViewport({ ratio: 1 })
+  const missed = await target.evaluate((it) => {
+    const { left, top, right, bottom } = it.getBoundingClientRect()
+    const spots = [
+      [(left + right) / 2, (top + bottom) / 2],
+      [left + 2, top + 2],
+      [right - 2, top + 2],
+      [left + 2, bottom - 2],
+      [right - 2, bottom - 2],
+    ] as const
+    return spots.filter(([x, y]) => document.elementFromPoint(x, y)?.closest('button') !== it)
+  })
+  expect(missed).toEqual([])
+  await target.click({ trial: true })
+}
+
+/** 좁은 화면의 `메뉴` 버튼. 열린 동안에는 이름이 `닫기`이고, 감춰진 동안에도 찾는다. */
+export const menuButton = (page: Page) =>
+  page.locator('[aria-label="이동"] button').filter({ hasText: /^(메뉴|닫기)$/ })
+
+/** 닫힌 메뉴를 열어 묶음을 돌려준다. 추천 줄에도 `소지품`과 `도움말`이 있어 버튼은 묶음 안에서 찾는다. */
+export async function openMenu(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: '메뉴', exact: true }).click()
+  const group = page.getByRole('group', { name: '메뉴', exact: true })
+  await expect(group).toBeVisible()
+  return group
+}
+
+/** 좁은 화면의 메뉴에서 버튼 하나를 고른다. */
+export async function pickMenu(page: Page, name: string): Promise<void> {
+  const group = await openMenu(page)
+  await group.getByRole('button', { name, exact: true }).click()
+}
+
+/** 진입한 뒤 좁은 화면에서 메뉴를 거쳐 `설정` 패널을 연다. */
+export async function openSettings(page: Page): Promise<Locator> {
+  await pickMenu(page, '설정')
+  const panel = page.locator('#settings-panel')
+  await expect(panel).toBeFocused()
+  return panel
 }
 
 export async function setScreen(page: Page, [, viewport, size]: Screen): Promise<void> {

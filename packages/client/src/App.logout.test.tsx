@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import { driveToEntered, driveToSelecting, emit, makeFakeSocket } from './test/appHarness.testutil'
 import { openCreate } from './test/characterCreate.testutil'
+import { menuButton } from './test/gameMenu.testutil'
 import { disconnect } from './test/optionsTable.testutil'
+import { openSettings } from './test/settingsPanel.testutil'
 import { stubViewport, type FakeViewport } from './test/viewport.testutil'
 import type { SocketLike } from './transport/wsClient'
 
@@ -34,6 +36,13 @@ const logoutButtons = () => screen.queryAllByRole('button', { name: '로그아�
 const logoutButton = () => screen.getByRole('button', { name: '로그아웃' })
 const inHeader = () =>
   within(screen.getByRole('banner')).queryByRole('button', { name: '로그아웃' })
+/** 좁은 화면의 `로그아웃`. 패널이 닫혀 있으면 먼저 연다. */
+const sheetLogoutButton = () => {
+  openSettings()
+  return within(screen.getByRole('group', { name: '설정' })).getByRole('button', {
+    name: '로그아웃',
+  })
+}
 const failure = () => screen.queryByText(FAILED)
 
 /** 부를 때마다 답을 기다리는 로그아웃. settle이 마지막 요청에 답한다. */
@@ -82,24 +91,31 @@ describe('App 로그아웃 버튼의 자리', () => {
     expect(logoutButtons()).toHaveLength(1)
   })
 
-  it('좁은 게임 화면에서는 설정 옆에 하나만 있다', () => {
+  it('좁은 게임 화면에서는 설정 패널에 하나만 있다', () => {
     viewport.resize(PHONE)
     renderApp()
+    expect(logoutButtons()).toEqual([])
 
-    expect(screen.getByRole('button', { name: '설정' }).nextElementSibling).toBe(logoutButton())
-    expect(logoutButtons()).toHaveLength(1)
+    const button = sheetLogoutButton()
+    expect(inHeader()).toBeNull()
+    expect(logoutButtons()).toEqual([button])
   })
 
-  it('폭이 바뀌면 새 자리로 옮기고 초점도 따라간다', () => {
+  it('폭이 바뀌면 새 자리로 옮기고 초점은 메뉴로, 패널에서 넓어지면 머리글의 설정으로 간다', () => {
     renderApp()
     act(() => logoutButton().focus())
+    const options = () => screen.getByRole('button', { name: '설정' })
 
     viewport.resize(PHONE)
     expect(inHeader()).toBeNull()
-    expect(logoutButton()).toHaveFocus()
+    expect(menuButton()).toHaveFocus()
 
+    const button = sheetLogoutButton()
+    act(() => button.focus())
     viewport.resize(DESKTOP)
-    expect(inHeader()).toHaveFocus()
+    expect(inHeader()).toBeInTheDocument()
+    expect(options()).toHaveFocus()
+    expect(screen.getByRole('banner')).toContainElement(options())
   })
 
   it('로그아웃을 주지 않으면 어느 화면에도 없다', () => {
@@ -112,19 +128,23 @@ describe('App 로그아웃 버튼의 자리', () => {
     expect(logoutButtons()).toEqual([])
   })
 
-  it('좁은 화면에서 글을 쓰는 동안에는 패널 버튼과 함께 막힌다', () => {
+  it('좁은 화면에서 글을 쓰는 동안에는 메뉴와 패널이 함께 막힌다', () => {
     viewport.resize(PHONE)
     const { socket } = renderApp()
 
     emit(socket, { type: 'board:composing' })
 
     expect(screen.getByText('로그아웃').closest('[inert]')).toBe(
-      screen.getByText('나 · 소지품').parentElement,
+      document.getElementById('settings-panel'),
     )
+    expect(menuButton().closest('[inert]')).toBe(screen.getByRole('group', { name: '이동' }))
   })
 })
 
-describe.each(WIDTHS)('App 로그아웃 누르기: %s', (_name, width) => {
+describe.each([
+  ['넓은 화면', DESKTOP, logoutButton, '설정'],
+  ['좁은 화면', PHONE, sheetLogoutButton, '캐릭터 설정'],
+] as const)('App 로그아웃 누르기: %s', (_name, width, logoutButton, optionsName) => {
   beforeEach(() => {
     viewport.resize(width)
   })
@@ -132,9 +152,10 @@ describe.each(WIDTHS)('App 로그아웃 누르기: %s', (_name, width) => {
   it('연결이 끊겨 있어도 눌린다', async () => {
     const { user, socket, onLogout } = renderApp()
     disconnect(socket)
-    expect(screen.getByRole('button', { name: '설정' })).toBeDisabled()
+    const button = logoutButton()
+    expect(screen.getByRole('button', { name: optionsName })).toBeDisabled()
 
-    await user.click(logoutButton())
+    await user.click(button)
 
     expect(onLogout).toHaveBeenCalledTimes(1)
   })

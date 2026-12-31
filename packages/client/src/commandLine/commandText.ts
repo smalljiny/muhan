@@ -49,6 +49,7 @@ export const PLAIN_COMMAND_TEXT = {
   hide: '숨어',
   upDmg: '잠력격발',
   options: '설정',
+  help: '도움말',
   clearWimpy: '도망수치 해제',
   map: MAP_COMMAND_TEXT,
 } as const

@@ -9,7 +9,7 @@ import { makeStats, statsEvent } from '../src/test/statsFixtures.testutil'
 import { hiddenLastLine } from './bannerLines'
 import { serveGame } from './fakeGameServer'
 import { input, mapFrame, near, openMap, PHONE, picture } from './regionMapScreen'
-import { DESKTOP, rectOf } from './screenFit'
+import { DESKTOP, openSettings, rectOf } from './screenFit'
 
 // 오류 배너와 거절의 안내의 자리 e2e — 화면을 밀지 않고 정한 칸 위에 겹치는지와 안내의 색을 잰다. jsdom에는 레이아웃이 없다.
 
@@ -197,6 +197,8 @@ for (const [name, viewport] of SCREENS) {
           route.request().method() === 'DELETE' ? route.fulfill({ status: 500 }) : route.fallback(),
         )
         send(error)
+        // 좁은 화면에서는 `설정` 패널에 있고, 누르면 패널이 닫혀 배너를 가리지 않는다.
+        if (viewport.width <= NARROW_WIDTH) await openSettings(page)
         await button(page, '로그아웃').click()
         await expect(banners(page)).toHaveCount(2)
         const [logout, failure] = [banners(page).nth(0), banners(page).nth(1)]

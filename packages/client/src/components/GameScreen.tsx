@@ -1,9 +1,9 @@
 // 진입한 뒤의 게임 화면. 페이지는 스크롤하지 않고 로그와 양옆 패널이 각자 스크롤한다.
 // - 넓은 화면: 나, 로그와 입력 영역, 방의 세 칸.
-// - 좁은 화면: 한 단이고 두 패널은 버튼으로 아래에서 연다. 출구 줄과 여는 버튼은 이때만 그린다.
+// - 좁은 화면: 한 단이고 세 패널은 `메뉴`에서 골라 아래에서 연다. `설정` 패널과 `메뉴`가 든 출구 줄은 이때만 그린다.
 // 품목 표에서 고른 상품과 설정 표가 입력줄에 채울 말은 로그와 입력 영역이 함께 쓰므로 여기서 든다.
 // 폭이 바뀌어도 로그와 입력 영역은 같은 자리에 남아, 쓰던 글과 고른 탭이 사라지지 않는다.
-import { useCallback, useState, type Ref } from 'react'
+import { useCallback, useRef, useState, type Ref } from 'react'
 
 import type { GameActions } from '../useGameActions'
 import type { WsClientSnapshot } from '../transport/wsClient'
@@ -11,23 +11,28 @@ import type { RoomState } from '../transport/roomState'
 import { ErrorOverlay, type OverlaidErrors } from './ErrorOverlay'
 import { ExitRow } from './ExitRow'
 import { GameLog, type GameLogHandle } from './GameLog'
+import { GameMenu } from './GameMenu'
 import styles from './GameScreen.module.css'
 import type { PickedProduct } from './logTable'
 import { InputArea, type CommandLineProps, type FillRequest } from './InputArea'
-import { PanelButtons } from './PanelButtons'
 import { RegionMap } from './RegionMap'
 import { RoomPanel, type RoomPanelProps } from './RoomPanel'
 import { SelfPanel } from './SelfPanel'
+import { SettingsPanel, type SettingsPanelProps } from './SettingsPanel'
 import { SidePanel } from './SidePanel'
 import type { ChannelFilterState } from './useChannelFilter'
 import type { FirstStepsState } from './useFirstSteps'
 import { useMovedButtonFocus } from './useMovedButtonFocus'
-import { useNarrowViewport } from './useNarrowViewport'
-import type { OptionsButtonProps } from './useOptionsButton'
 import { usePanelSheet, type PanelSheet } from './usePanelSheet'
 import type { RegionMapView } from './useRegionMap'
+import type { FocusHandlers } from './useFocusKeeper'
 import type { TellSoundState } from './useTellSound'
 import type { TextSizeState } from './useTextSize'
+
+/** `설정` 패널의 두 버튼과, 폭이 바뀔 때 옮길 초점. */
+interface SettingsControls extends Pick<SettingsPanelProps, 'optionsButton' | 'logoutButton'> {
+  focusHandlers: FocusHandlers
+}
 
 export interface GameScreenProps {
   snapshot: WsClientSnapshot
@@ -40,10 +45,12 @@ export interface GameScreenProps {
   regionMap: RegionMapView
   errors: OverlaidErrors
   logRef?: Ref<GameLogHandle>
-  /** 좁은 화면에서만 준다. */
-  optionsButton?: OptionsButtonProps | null
-  /** 좁은 화면에서만 준다. */
-  logoutButton?: OptionsButtonProps | null
+  /** 한 단 배치인지. 사라지는 버튼과 새 버튼이 한 커밋에서 바뀌도록 App이 정한다. */
+  narrow: boolean
+  /** 주지 않으면 `설정` 패널이 없다. */
+  settings?: SettingsControls
+  /** 메뉴의 `도움말`. 미연결이거나 글쓰기나 한 줄 대화 중이라 못 쓰면 null이다. */
+  onHelp: (() => void) | null
 }
 
 /** 품목 표에서 고른 상품. 다른 방의 상점에서는 같은 부름말이 다른 물건을 부를 수 있어, 방이 바뀌면 푼다. */
@@ -68,13 +75,13 @@ export function GameScreen({
   regionMap,
   errors,
   logRef,
-  optionsButton = null,
-  logoutButton = null,
+  narrow,
+  settings,
+  onHelp,
 }: GameScreenProps) {
   const { room, stats, inventory, options, knownSpells, events, olderChat, commands, session } =
     snapshot
   const selfCharacterId = session.characterId
-  const narrow = useNarrowViewport()
   const [picked, setPicked] = usePickedProduct(room?.roomId ?? null)
   const [fillRequest, setFillRequest] = useState<FillRequest | null>(null)
   // 표를 메모하므로 두 콜백의 참조를 유지한다.
@@ -103,20 +110,18 @@ export function GameScreen({
   const errorOverlay = <ErrorOverlay {...errors} place={errorsOnMap ? 'map' : 'log'} />
   // 닫힌 소켓과 hello 전 새 소켓 구간의 송신을 막는다.
   const disabled = snapshot.status !== 'ready'
+  const menuRef = useRef<HTMLButtonElement>(null)
   // usePanelSheet도 사라진 초점을 옮기므로 그보다 먼저 부른다.
   const mapButtonFocus = useMovedButtonFocus({ ref: regionMap.buttonRef, narrow, disabled })
-  const { openPanel, dismiss, sheet, openerProps, counterpartProps } = usePanelSheet(
+  const { openPanel, open, dismiss, sheet, exitRowFocus } = usePanelSheet({
     narrow,
-    boxOpen,
+    blocked: boxOpen,
     covered,
-  )
+    menuRef,
+  })
   // 방 패널이 보이면 `지도`와 출구는 그 안의 것을 쓴다. 출구 줄은 좁은 화면에만 있다.
   const roomPanelShown = !narrow || openPanel === 'room'
-  const mapButton = (shown: boolean) => ({
-    ...mapButtonFocus,
-    ref: shown ? regionMap.buttonRef : undefined,
-    onOpen: () => regionMap.open(actions.viewMap, 'button'),
-  })
+  const openMap = () => regionMap.open(actions.viewMap, 'button')
   const roomProps = { room, onMove: actions.move, disabled }
   return (
     <div className={styles.columns}>
@@ -190,28 +195,33 @@ export function GameScreen({
           // 연 패널이 이 영역을 덮으므로, 초점이 들어오면 패널을 닫아 가려진 채로 두지 않는다.
           onFocus={dismiss}
           narrow={narrow}
+          menuRef={menuRef}
           exitRow={
-            narrow && (
-              <ExitRow
-                {...roomProps}
-                {...counterpartProps('room')}
-                mapButton={mapButton(!roomPanelShown)}
-                covered={roomPanelShown}
-                inert={boxOpen}
-              />
-            )
+            narrow
+              ? (spellToggle) => (
+                  <ExitRow
+                    {...roomProps}
+                    {...exitRowFocus}
+                    menu={
+                      <GameMenu
+                        {...mapButtonFocus}
+                        buttonRef={menuRef}
+                        mapButtonRef={roomPanelShown ? undefined : regionMap.buttonRef}
+                        blocked={boxOpen || covered}
+                        disabled={disabled}
+                        onOpenMap={openMap}
+                        onOpenPanel={open}
+                        spellToggle={spellToggle}
+                        onHelp={onHelp}
+                      />
+                    }
+                    covered={roomPanelShown}
+                    inert={boxOpen}
+                  />
+                )
+              : null
           }
-          panelButtons={
-            narrow && (
-              <PanelButtons
-                openerProps={openerProps}
-                dismiss={dismiss}
-                optionsButton={optionsButton}
-                logoutButton={logoutButton}
-                inert={boxOpen}
-              />
-            )
-          }
+          settingsFocusHandlers={settings?.focusHandlers}
         />
       </main>
       <RoomSide
@@ -221,8 +231,23 @@ export function GameScreen({
         onAttack={actions.attack}
         onTalk={actions.talk}
         onGetItem={actions.getItem}
-        mapButton={mapButton(roomPanelShown)}
+        mapButton={{
+          ...mapButtonFocus,
+          ref: roomPanelShown ? regionMap.buttonRef : undefined,
+          onOpen: openMap,
+        }}
       />
+      {narrow && settings !== undefined && (
+        <SettingsPanel
+          sheet={sheet('settings')}
+          optionsButton={settings.optionsButton}
+          logoutButton={settings.logoutButton}
+          channelFilter={channelFilter}
+          textSize={textSize}
+          tellSound={tellSound}
+          focusHandlers={settings.focusHandlers}
+        />
+      )}
     </div>
   )
 }

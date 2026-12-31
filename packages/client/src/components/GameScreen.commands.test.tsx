@@ -22,6 +22,8 @@ function Screen({ client }: { client: WsClient }) {
       tellSound={useTellSound()}
       regionMap={CLOSED_MAP}
       errors={NO_ERRORS}
+      narrow={false}
+      onHelp={null}
     />
   )
 }

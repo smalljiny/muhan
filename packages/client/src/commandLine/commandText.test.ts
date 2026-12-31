@@ -330,6 +330,7 @@ describe('대상이 없는 글', () => {
     [PLAIN_COMMAND_TEXT.map, '지도', 'map:view'],
     [PLAIN_COMMAND_TEXT.clearWimpy, '도망수치 해제', 'character:clearOption'],
     [PLAIN_COMMAND_TEXT.options, '설정', 'character:setOption'],
+    [PLAIN_COMMAND_TEXT.help, '도움말', 'info:query'],
     [setWimpyCommandText(30), '도망수치 30 설정', 'character:setOption'],
   ])('%s', (text, expected, type) => {
     expect(text).toBe(expected)

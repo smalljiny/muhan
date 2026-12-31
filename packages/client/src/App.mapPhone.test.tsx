@@ -2,6 +2,7 @@ import { act, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { emit } from './test/appHarness.testutil'
+import { isMenuOpen, menuButton, menuItem } from './test/gameMenu.testutil'
 import { disconnect, gameLog, input } from './test/optionsTable.testutil'
 import { map, mapButton, openMap, renderGame } from './test/regionMapApp.testutil'
 import { makeStats, statsEvent } from './test/statsFixtures.testutil'
@@ -23,8 +24,7 @@ afterEach(() => {
 })
 
 const roomPanel = () => document.getElementById('room-panel')
-const openRoomPanel = (user: ReturnType<typeof renderGame>['user']) =>
-  user.click(screen.getByRole('button', { name: '방' }))
+const openRoomPanel = (user: ReturnType<typeof renderGame>['user']) => user.click(menuItem('방'))
 
 /** 지도 밖에서 글이나 조작을 가졌는데 막히지 않은 요소. */
 const reachableBehind = () =>
@@ -76,7 +76,7 @@ describe('App 화면 전체로 연 지역 지도', () => {
 
     expect(map()).toBeNull()
     expect(document.querySelectorAll('[inert]')).toHaveLength(0)
-    expect(input()).toHaveFocus()
+    expect(menuButton()).toHaveFocus()
   })
 
   it('방 패널에서 열면 패널은 연 채로 막히고, Esc는 지도만 닫는다', async () => {
@@ -156,9 +156,9 @@ describe('App 지역 지도를 연 채 폭이 바뀔 때', () => {
   })
 
   it.each([
-    ['좁은 화면의 출구 줄에서 열고 넓어진 뒤', PHONE, DESKTOP],
-    ['넓은 화면의 방 패널에서 열고 좁아진 뒤', DESKTOP, PHONE],
-  ])('%s 닫으면 지금 보이는 `지도` 버튼에 초점이 간다', async (_name, from, to) => {
+    ['좁은 화면의 메뉴에서 열고 넓어진 뒤 닫으면 방 패널의 `지도`', PHONE, DESKTOP, mapButton],
+    ['넓은 화면의 방 패널에서 열고 좁아진 뒤 닫으면 메뉴', DESKTOP, PHONE, menuButton],
+  ])('%s에 초점이 간다', async (_name, from, to, visible) => {
     viewport.resize(from)
     const { user, byButton, answer } = renderGame()
     await byButton()
@@ -167,10 +167,10 @@ describe('App 지역 지도를 연 채 폭이 바뀔 때', () => {
     viewport.resize(to)
     await user.keyboard('{Escape}')
 
-    expect(mapButton()).toHaveFocus()
+    expect(visible()).toHaveFocus()
   })
 
-  it('방 패널에서 열고 폭이 갔다가 돌아오면, 패널은 닫혀 있고 출구 줄의 버튼에 초점이 간다', async () => {
+  it('방 패널에서 열고 폭이 갔다가 돌아오면, 패널은 닫혀 있고 메뉴에 초점이 간다', async () => {
     const { user, byButton, answer } = renderGame()
     await openRoomPanel(user)
     await byButton()
@@ -181,7 +181,8 @@ describe('App 지역 지도를 연 채 폭이 바뀔 때', () => {
     await user.keyboard('{Escape}')
 
     expect(roomPanel()).not.toBeVisible()
-    expect(mapButton()).toHaveFocus()
+    expect(isMenuOpen()).toBe(false)
+    expect(menuButton()).toHaveFocus()
   })
 
   it('명령으로 열었으면 폭이 바뀌어도 입력줄로 돌아간다', async () => {

@@ -23,9 +23,9 @@ import {
   roomList,
   roomTile,
 } from './regionMapScreen'
-import { rectOf } from './screenFit'
+import { menuButton, pickMenu, rectOf } from './screenFit'
 
-// 휴대폰의 지역 지도 e2e — 출구 줄 끝의 버튼, 화면 전체로 여는 지도, 손가락. 덮는지와 제자리에 있는지는 jsdom이 모른다.
+// 휴대폰의 지역 지도 e2e — 출구 줄 끝의 `메뉴`, 화면 전체로 여는 지도, 손가락. 덮는지와 제자리에 있는지는 jsdom이 모른다.
 
 const NARROW_PHONE = { width: 320, height: 640 }
 const LANDSCAPE = { width: 844, height: 390 }
@@ -34,7 +34,9 @@ const TOUCH_SIZE = 44
 
 const MANY_EXITS = ['동', '서', '남', '북', '위', '밑', '휴게실', '대장간', '선착장', '비밀통로']
 
-const mapButton = (page: Page) => page.getByRole('button', { name: '지도', exact: true })
+/** 방 패널의 `지도`. */
+const mapButton = (page: Page) =>
+  page.locator('#room-panel').getByRole('button', { name: '지도', exact: true })
 const exitRow = (page: Page) => page.getByRole('list', { name: '출구', exact: true })
 const closeButton = (page: Page) =>
   mapFrame(page).getByRole('button', { name: '닫기', exact: true })
@@ -57,22 +59,22 @@ for (const [label, viewport, size] of [
   ['320px 더 크게', NARROW_PHONE, 'larger'],
   ['눕힌 휴대폰', LANDSCAPE, 'normal'],
 ] as const) {
-  test(`${label}: 출구 줄을 끝까지 밀어도 \`지도\`는 화면 안의 제자리에 있고 44px 이상이다`, async ({
+  test(`${label}: 출구 줄을 끝까지 밀어도 \`메뉴\`는 화면 안의 제자리에 있고 44px 이상이다`, async ({
     page,
   }) => {
     const game = await enterGame(page, size, viewport)
     game.send(roomEvent(makeRoom({ roomId: 2, exits: MANY_EXITS })))
     const row = exitRow(page)
     await expect(row).toHaveAttribute('data-fade', 'end')
-    const before = await rectOf(mapButton(page))
+    const before = await rectOf(menuButton(page))
     expect(before.height).toBeGreaterThanOrEqual(TOUCH_SIZE)
     expect(before.width).toBeGreaterThanOrEqual(TOUCH_SIZE)
-    await expect(mapButton(page)).toBeInViewport({ ratio: 1 })
+    await expect(menuButton(page)).toBeInViewport({ ratio: 1 })
 
     await row.evaluate((it) => it.scrollTo(it.scrollWidth, 0))
     await expect(row).toHaveAttribute('data-fade', 'start')
 
-    expect(await rectOf(mapButton(page))).toEqual(before)
+    expect(await rectOf(menuButton(page))).toEqual(before)
     const rowRect = await rectOf(row)
     expect(rowRect.x + rowRect.width).toBeLessThan(before.x)
 
@@ -83,7 +85,7 @@ for (const [label, viewport, size] of [
     ]) {
       game.send(roomEvent(room))
       await expect(row).toHaveCount(0)
-      const alone = await rectOf(mapButton(page))
+      const alone = await rectOf(menuButton(page))
       expect([alone.width, alone.height]).toEqual([before.width, before.height])
       if (viewport !== LANDSCAPE) expect(alone.x).toBe(before.x)
     }
@@ -91,13 +93,13 @@ for (const [label, viewport, size] of [
   })
 }
 
-test('눕힌 휴대폰: 출구, `지도`, 추천이 한 줄에 있다', async ({ page }) => {
+test('눕힌 휴대폰: 출구, `메뉴`, 추천이 한 줄에 있다', async ({ page }) => {
   await enterGame(page, 'normal', LANDSCAPE)
   const flee = await rectOf(page.getByRole('button', { name: '도망', exact: true }))
-  const map = await rectOf(mapButton(page))
-  expect(map.y).toBe(flee.y)
+  const menu = await rectOf(menuButton(page))
+  expect(menu.y).toBe(flee.y)
   expect((await rectOf(exitRow(page))).y).toBe(flee.y)
-  expect(map.x + map.width).toBeLessThan(flee.x)
+  expect(menu.x + menu.width).toBeLessThan(flee.x)
 })
 
 for (const [label, viewport, size] of [
@@ -142,7 +144,7 @@ test('320px 더 크게: 닫았을 때도 그림, 방 정보, 목록을 볼 때�
   const width = NARROW_PHONE.width
   const game = await enterGame(page, 'larger', NARROW_PHONE)
   await expectNoPageOverflow(page, width)
-  await mapButton(page).click()
+  await pickMenu(page, '지도')
   await answerMap(game, mapEvent({ rooms: [long], name: LONG }))
   await expect(mapFrame(page)).toBeVisible()
   await expectNoPageOverflow(page, width)
@@ -168,8 +170,9 @@ test('390px: 방 패널에서 열어도 패널까지 덮고, Esc로 닫으면 �
   page,
 }) => {
   const game = await enterGame(page, 'normal', PHONE)
-  await page.getByRole('button', { name: '방', exact: true }).click()
-  await expect(mapButton(page)).toHaveCount(1)
+  await pickMenu(page, '방')
+  await expect(page.getByRole('button', { name: '지도', exact: true })).toHaveCount(1)
+  await expect(menuButton(page)).toBeHidden()
   await mapButton(page).click()
   await answerMap(game)
   await expect(mapFrame(page)).toBeFocused()
@@ -181,7 +184,7 @@ test('390px: 방 패널에서 열어도 패널까지 덮고, Esc로 닫으면 �
   await expect(mapButton(page)).toBeFocused()
 })
 
-test('폭이 1080px을 넘나들어도 초점이 지도나 보이는 `지도`에 남는다', async ({ page }) => {
+test('폭이 1080px을 넘나들어도 초점이 지도나 보이는 `지도`, `메뉴`에 남는다', async ({ page }) => {
   const wide = { width: 1081, height: 800 }
   const narrow = { width: 1080, height: 800 }
   await openMap(page, mapEvent(), 'normal', wide)
@@ -193,15 +196,15 @@ test('폭이 1080px을 넘나들어도 초점이 지도나 보이는 `지도`에
   await expect(mapFrame(page)).toBeFocused()
   expect(await uncoveredSpots(page)).toEqual([])
   await page.keyboard.press('Escape')
-  await expect(mapButton(page)).toBeFocused()
-  await expect(mapButton(page)).toHaveCount(1)
+  await expect(menuButton(page)).toBeFocused()
+  await expect(page.getByRole('button', { name: '지도', exact: true })).toHaveCount(0)
 
   await page.setViewportSize(wide)
   await expect(page.getByRole('region', { name: '방', exact: true }).locator(':focus')).toHaveText(
     '지도',
   )
   await page.setViewportSize(narrow)
-  await expect(page.getByRole('group', { name: '이동' }).locator(':focus')).toHaveText('지도')
+  await expect(page.getByRole('group', { name: '이동' }).locator(':focus')).toHaveText('메뉴')
 })
 
 test('화면 키보드가 올라온 채 명령으로 열고 키보드가 내려가면, 지금 있는 방이 다시 가운데 온다', async ({
@@ -259,18 +262,17 @@ for (const [label, viewport, size, insets] of [
   })
 }
 
-test('높이 700px 이하에서 글을 쓰는 동안에는 출구와 `지도`가 자리를 내준다', async ({ page }) => {
+test('높이 700px 이하에서 글을 쓰는 동안에는 출구와 `메뉴`가 자리를 내준다', async ({ page }) => {
   const game = await enterGame(page, 'normal', { width: 390, height: 700 })
-  await expect(mapButton(page)).toBeVisible()
+  await expect(menuButton(page)).toBeVisible()
   game.send({ type: 'mail:composing', recipient: '나래' })
   await expect(page.getByRole('textbox', { name: '내용' })).toBeFocused()
-  await expect(mapButton(page)).toHaveCount(0)
+  await expect(menuButton(page)).toBeHidden()
 
   // 더 높으면 흐린 채 남지만 누를 수 없다.
   await page.setViewportSize({ width: 390, height: 701 })
-  const covered = page.locator('[aria-label="이동"] button', { hasText: '지도' })
-  await expect(covered).toBeVisible()
-  expect(await covered.evaluate((it) => it.closest('[inert]') !== null)).toBe(true)
+  await expect(menuButton(page)).toBeVisible()
+  expect(await menuButton(page).evaluate((it) => it.closest('[inert]') !== null)).toBe(true)
 })
 
 test.describe('손가락', () => {

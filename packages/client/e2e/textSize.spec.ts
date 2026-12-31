@@ -7,6 +7,7 @@ import { makeSpell, spellsEvent } from '../src/test/spellFixtures.testutil'
 import { makeStats, statsEvent } from '../src/test/statsFixtures.testutil'
 import { brokenText } from './brokenText'
 import { serveGame } from './fakeGameServer'
+import { openSettings, pickMenu } from './screenFit'
 
 // 글자 크기 e2e — 가장 큰 글자에서 글자가 잘리거나 넘치거나 겹치는지는 jsdom이 모른다. 게임 소켓을 가짜 서버로 바꿔
 // compose 스택과 dev 로그인이 없어도 된다.
@@ -105,6 +106,13 @@ async function enter(
   return { send }
 }
 
+/** 글자 크기를 고르는 자리를 연다. 넓은 화면은 `추가 입력`, 좁은 화면은 `설정` 패널이다. */
+async function openTextSizes(page: Page, { width }: Viewport): Promise<Locator> {
+  if (width <= 1080) return openSettings(page)
+  await page.getByText('추가 입력').click()
+  return page.locator('body')
+}
+
 /** 글자가 놓인 양 끝과 줄 수. */
 function lettersOf(locator: Locator) {
   return locator.evaluate((el) => {
@@ -124,7 +132,7 @@ async function rectOf(locator: Locator) {
 
 test('고른 크기마다 글자 변수가 정한 값이고 화면의 글자가 바로 바뀐다', async ({ page }) => {
   await enter(page, PHONE, [], 'normal')
-  await page.getByText('추가 입력').click()
+  await openTextSizes(page, PHONE)
 
   for (const { label, ...sizes } of FONT_SIZES) {
     await page.getByRole('radio', { name: label, exact: true }).check()
@@ -160,13 +168,13 @@ for (const [name, viewport] of VIEWPORTS) {
       await enter(page, viewport)
       for (const [opener, content] of [
         ['방', '방'],
-        ['나 · 소지품', '스탯'],
+        ['소지품', '스탯'],
       ] as const) {
-        if (viewport.width <= 1080) await button(page, opener).click()
+        if (viewport.width <= 1080) await pickMenu(page, opener)
         const panel = page.locator(`div:has(> section[aria-label="${content}"])`)
         await expect(panel).toBeVisible()
         expect(await brokenText(panel)).toEqual([])
-        // 좁은 화면에서는 연 패널이 여는 버튼을 가린다.
+        // 좁은 화면에서는 연 패널이 `메뉴`를 가린다.
         if (viewport.width <= 1080 && content === '방') await button(panel, '닫기').click()
       }
     })
@@ -189,7 +197,9 @@ for (const [name, viewport] of VIEWPORTS) {
       expect((await rectOf(cancel)).y).toBe((await rectOf(post)).y)
     })
 
-    test('오류 배너, 주문 서랍, 추가 입력의 글자가 잘리지 않는다', async ({ page }) => {
+    test('오류 배너, 주문 서랍, 추가 입력이나 설정 패널의 글자가 잘리지 않는다', async ({
+      page,
+    }) => {
       const { send } = await enter(page, viewport)
       const banner = page.getByRole('alert')
       for (const [code, guidance] of [
@@ -203,13 +213,18 @@ for (const [name, viewport] of VIEWPORTS) {
       }
       await button(banner, '닫기').click()
 
-      await button(page, '주문').click()
-      await expect(page.getByRole('group', { name: '주문 고르기' })).toBeVisible()
+      const narrow = viewport.width <= 1080
+      const drawer = page.getByRole('group', { name: '주문 고르기' })
+      await (narrow ? pickMenu(page, '주문') : button(page, '주문').click())
+      await expect(drawer).toBeVisible()
       expect(await brokenText(page.locator('body'))).toEqual([])
-      await button(page, '주문').click()
+      await (narrow ? button(drawer, '닫기') : button(page, '주문')).click()
+      await expect(drawer).toHaveCount(0)
 
-      await page.getByText('추가 입력').click()
-      expect(await brokenText(page.locator('body'))).toEqual([])
+      const sizes = await openTextSizes(page, viewport)
+      await expect(sizes.getByRole('radio', { name: '더 크게', exact: true })).toBeVisible()
+      // 연 패널의 뒤에 있는 글과 겹친 것은 세지 않는다.
+      expect(await brokenText(sizes)).toEqual([])
     })
 
     test('접속 화면과 끊긴 화면의 글자가 잘리지 않는다', async ({ page }) => {
@@ -283,7 +298,7 @@ for (const [name, viewport] of VIEWPORTS) {
 
     test('바닥을 따라가던 로그는 크기를 바꿔도 바닥에 있다', async ({ page }) => {
       await enter(page, viewport, PAST, 'normal')
-      await page.getByText('추가 입력').click()
+      await openTextSizes(page, viewport)
       const last = gameLog(page).getByText('지난 말 79번')
       await expect(last).toBeInViewport({ ratio: 1 })
       const before = await gameLog(page).evaluate((el) => el.scrollHeight)

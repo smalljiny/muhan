@@ -6,6 +6,7 @@ import { makeRoom, roomEvent } from '../src/test/roomFixtures.testutil'
 import { HEAL, spellsEvent } from '../src/test/spellFixtures.testutil'
 import { makeStats, statsEvent } from '../src/test/statsFixtures.testutil'
 import { serveGame } from './fakeGameServer'
+import { openSettings } from './screenFit'
 
 // 넘친 버튼 줄의 흐린 끝 e2e — jsdom에는 레이아웃과 마스크, 초점이 부르는 스크롤이 없다. 넘치는 방으로 옮겨야 하므로
 // 게임 소켓을 가짜 서버로 바꾼다.
@@ -93,7 +94,7 @@ for (const [name, rowIn] of ROWS) {
     const END = `linear-gradient(to right, rgb(0, 0, 0) calc(100% - ${FADE_PX}px), rgba(0, 0, 0, 0))`
     const BOTH = `${clear}, rgb(0, 0, 0) calc(100% - ${FADE_PX}px), rgba(0, 0, 0, 0))`
 
-    // `봐`에는 이어 쓸 말이 없어 `도망`과 `주문`만 남는다.
+    // `봐`에는 이어 쓸 말이 없어 `도망`만 남는다.
     await input(page).fill('봐')
     await expect.poll(() => hiddenWidth(row)).toBe(0)
     expect(await maskOf(row)).toBe('none')
@@ -156,7 +157,7 @@ test('출구 줄: 글자 크기만 바꿔도 넘친 쪽을 다시 정한다', as
   game.send(roomEvent(makeRoom({ ...emptyRoom, exits })))
   const row = exitRow(page)
   await expect(row.getByRole('button')).toHaveCount(5)
-  await page.getByText('추가 입력').click()
+  await openSettings(page)
   const choose = (label: string) => page.getByRole('radio', { name: label, exact: true }).check()
   expect(await hiddenWidth(row)).toBe(0)
   await expect(row).not.toHaveAttribute('data-fade')

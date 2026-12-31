@@ -3,6 +3,7 @@ import type { ServerEvent } from 'shared/protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { emit } from './test/appHarness.testutil'
+import { menuButton, menuItem, pickMenu } from './test/gameMenu.testutil'
 import { disconnect, input, renderWith, SHOP, suggestionLabels } from './test/optionsTable.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import { BOLT, HEAL, makeSpell, spellsEvent } from './test/spellFixtures.testutil'
@@ -56,6 +57,16 @@ async function renderOpen() {
   await rendered.user.click(toggle())
   return rendered
 }
+
+/** 좁은 화면에서는 메뉴에서 연다. */
+function renderOpenNarrow() {
+  const viewport = stubViewport(PHONE)
+  const rendered = renderKnown()
+  pickMenu('주문')
+  return { ...rendered, viewport }
+}
+const closeButton = () =>
+  within(screen.getByRole('group', { name: '주문 고르기' })).getByRole('button', { name: '닫기' })
 
 describe('App 주문 버튼', () => {
   it('글이 있어도 없어도 도망 바로 뒤에 있고 서랍을 여닫는다', async () => {
@@ -252,8 +263,7 @@ describe('App 서랍에서 고른 뒤의 초점', () => {
   })
 
   it('좁은 화면에서 손가락으로 누르면 입력줄에 두지 않는다', async () => {
-    stubViewport(PHONE)
-    const { user } = await renderOpen()
+    const { user } = renderOpenNarrow()
     act(() => input().focus())
 
     await user.click(spell('삭풍'))
@@ -266,13 +276,154 @@ describe('App 서랍에서 고른 뒤의 초점', () => {
   })
 
   it.each([DESKTOP, PHONE])('폭 %i: 키보드로 고르면 입력줄에 둔다', async (width) => {
-    stubViewport(width)
-    const { user } = await renderOpen()
+    const { user } = width === PHONE ? renderOpenNarrow() : await renderOpen()
     act(() => spell('삭풍').focus())
 
     await user.keyboard('{Enter}')
 
     expect(input()).toHaveValue('삭풍 ')
     expect(input()).toHaveFocus()
+  })
+})
+
+describe('App 좁은 화면의 서랍', () => {
+  it('넓은 화면의 서랍에는 닫기가 없다', async () => {
+    await renderOpen()
+    expect(within(drawer()!).queryByRole('button', { name: '닫기' })).not.toBeInTheDocument()
+  })
+
+  it('닫기를 누르면 닫히고 초점은 메뉴로 가며, 쓰던 글은 남는다', async () => {
+    const { user, frames } = renderOpenNarrow()
+    await user.type(input(), '쓰던 글')
+
+    await user.click(closeButton())
+
+    expect(drawer()).not.toBeInTheDocument()
+    expect(menuButton()).toHaveFocus()
+    expect(menuButton()).toHaveAttribute('aria-expanded', 'false')
+    expect(menuItem('주문')).toHaveAttribute('aria-expanded', 'false')
+    expect(input()).toHaveValue('쓰던 글')
+    expect(frames()).toEqual([])
+  })
+
+  it('닫기에서 Enter를 누르고 있어도 메뉴를 열지 않는다', async () => {
+    const { user } = renderOpenNarrow()
+    act(() => closeButton().focus())
+
+    await user.keyboard('{Enter>3/}')
+
+    expect(drawer()).not.toBeInTheDocument()
+    expect(menuButton()).toHaveFocus()
+    expect(menuButton()).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('메뉴의 주문을 이어 누른 둘째 클릭이 닫기에 떨어져도 닫지 않는다', () => {
+    renderOpenNarrow()
+    fireEvent.click(closeButton(), { detail: 2 })
+    expect(drawer()).toBeVisible()
+  })
+
+  it('닫기를 이어 누른 둘째 클릭은 그 자리로 온 로그의 버튼을 누르지 않고, 새로 누르면 듣는다', () => {
+    const { socket } = renderOpenNarrow()
+    emit(socket, SHOP)
+    const product = screen.getByRole('button', { name: '단검 30냥' })
+    fireEvent.click(closeButton(), { detail: 1 })
+
+    // 막지 않으면 누르는 순간 초점도 그리로 간다.
+    expect(fireEvent.mouseDown(product, { detail: 2 })).toBe(false)
+    fireEvent.click(product, { detail: 2 })
+    expect(product).toHaveAttribute('aria-pressed', 'false')
+    expect(input()).toHaveValue('')
+    expect(menuButton()).toHaveFocus()
+
+    expect(fireEvent.mouseDown(product, { detail: 1 })).toBe(true)
+    fireEvent.click(product, { detail: 1 })
+    expect(product).toHaveAttribute('aria-pressed', 'true')
+    // 그 뒤의 이어 누름은 막지 않는다.
+    expect(fireEvent.mouseDown(product, { detail: 2 })).toBe(true)
+  })
+
+  it('주문 목록이 비어도 닫을 수 있다', () => {
+    const { socket } = renderOpenNarrow()
+    emit(socket, spellsEvent())
+    expect(menuItem('주문')).toBeDisabled()
+    expect(drawer()).toHaveTextContent('배운 주문이 없습니다')
+
+    fireEvent.click(closeButton())
+    expect(drawer()).not.toBeInTheDocument()
+  })
+
+  it('대화 중에는 감추고 초점이 닫기에 있었으면 메뉴로 옮기며, 끝나면 돌아온다', () => {
+    const { socket } = renderOpenNarrow()
+    act(() => closeButton().focus())
+
+    emit(socket, LEAVE)
+    expect(drawer()).not.toBeInTheDocument()
+    expect(menuButton()).toHaveFocus()
+
+    write('아니오')
+    fireEvent.submit(input())
+    expect(drawer()).toBeVisible()
+  })
+
+  it('글쓰기 칸이 열려 닫기가 사라지면 초점은 칸에 있다', () => {
+    const { socket } = renderOpenNarrow()
+    act(() => closeButton().focus())
+    emit(socket, MAIL)
+    expect(screen.getByRole('textbox', { name: '내용' })).toHaveFocus()
+  })
+})
+
+describe('App 폭이 바뀔 때의 서랍', () => {
+  it('좁은 화면에서 연 서랍은 넓어져도 열려 있고 고른 주문도 그대로다', async () => {
+    const { user, viewport } = renderOpenNarrow()
+    await user.click(spell('삭풍'))
+
+    viewport.resize(DESKTOP)
+    expect(toggle()).toHaveAttribute('aria-expanded', 'true')
+    expect(pressed()).toEqual(['삭풍 3'])
+    expect(within(drawer()!).queryByRole('button', { name: '닫기' })).not.toBeInTheDocument()
+
+    viewport.resize(PHONE)
+    expect(pressed()).toEqual(['삭풍 3'])
+    expect(closeButton()).toBeVisible()
+    expect(menuItem('주문')).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('닫기의 초점은 추천 줄의 주문으로, 거기서 좁아지면 메뉴로 간다', () => {
+    const { viewport } = renderOpenNarrow()
+    act(() => closeButton().focus())
+
+    viewport.resize(DESKTOP)
+    expect(toggle()).toHaveFocus()
+
+    viewport.resize(PHONE)
+    expect(menuButton()).toHaveFocus()
+    expect(drawer()).toBeVisible()
+
+    // `메뉴`로 옮겨 온 뒤에는 `메뉴`의 규칙을 따른다.
+    viewport.resize(DESKTOP)
+    expect(screen.getByRole('button', { name: '지도' })).toHaveFocus()
+  })
+
+  it('서랍을 닫아 둔 주문의 초점도 좁아지면 메뉴로 간다', () => {
+    const viewport = stubViewport(DESKTOP)
+    renderKnown()
+    act(() => toggle().focus())
+    viewport.resize(PHONE)
+    expect(menuButton()).toHaveFocus()
+  })
+
+  it.each([
+    ['서랍의 주문', () => spell('삭풍')],
+    ['입력줄', input],
+  ])('%s에 있던 초점은 폭이 바뀌어도 그대로다', (_name, place) => {
+    const { viewport } = renderOpenNarrow()
+    act(() => closeButton().focus())
+    act(() => place().focus())
+    viewport.resize(DESKTOP)
+    expect(place()).toHaveFocus()
+    viewport.resize(PHONE)
+    expect(place()).toHaveFocus()
   })
 })
