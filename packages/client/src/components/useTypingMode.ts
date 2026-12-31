@@ -1,8 +1,9 @@
 // 터치 배치의 입력 상태와 초점을 옮기는 요청. 버튼 상태에서는 입력줄이 없고 `입력`이 있으며, 입력 상태에서는 반대다.
 // 요청은 상태라 렌더 중에도 부를 수 있고, 옮기는 것은 그린 뒤의 layout effect가 한다.
+// 한 줄 대화 중에는 버튼 상태에도 입력줄이 있고 `입력`이 없다. 입력란이 초점을 받으면 입력 상태가 된다.
 // 화면 키보드가 내려가면 저절로 버튼 상태가 된다. Android의 뒤로 가기는 초점을 그대로 두고 키보드만 내리므로, 초점이
 // 아니라 보이는 높이로 안다.
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 
 import { isLost } from './useMovedButtonFocus'
@@ -45,13 +46,26 @@ export function settleTyping(
   return freshAt !== null && now - freshAt < SETTLE_MS ? { lowest: size, freshAt } : null
 }
 
-export function useTypingMode(conditions: TypingConditions) {
+interface TypingOptions extends TypingConditions {
+  /** `입력`이 없는 한 줄 대화 중에 초점을 둘 `메뉴`. */
+  readonly menuRef: RefObject<HTMLButtonElement | null>
+}
+
+type ButtonRef = RefObject<HTMLButtonElement | null>
+
+/** 버튼 상태의 `입력`에, 없으면(한 줄 대화) `메뉴`에 초점을 둔다. */
+function focusEntry(open: ButtonRef, menu: ButtonRef): void {
+  ;(open.current ?? menu.current)?.focus()
+}
+
+export function useTypingMode({ menuRef, ...conditions }: TypingOptions) {
   const { touch, boxOpen } = conditions
   const [stored, setStored] = useState<Typing | null>(null)
   const [closedByKeyboard, setClosedByKeyboard] = useState(false)
   const [focusRequest, setFocusRequest] = useState(0)
   const [entryRequest, setEntryRequest] = useState(0)
   const openButtonRef = useRef<HTMLButtonElement>(null)
+  const lineRef = useRef<HTMLFormElement>(null)
   const settled = settleTyping(stored, { ...conditions, now: performance.now() })
   // 조건이 돌아왔을 때 되살아나지 않게, 효과가 아니라 렌더 중에 맞춘다.
   if (settled !== stored) {
@@ -61,13 +75,22 @@ export function useTypingMode(conditions: TypingConditions) {
   const typing = settled !== null
 
   useLayoutEffect(() => {
-    if (entryRequest > 0) openButtonRef.current?.focus()
-  }, [entryRequest])
+    if (entryRequest > 0) focusEntry(openButtonRef, menuRef)
+  }, [entryRequest, menuRef])
 
-  // 저절로 닫혀 초점이 입력줄과 함께 사라졌으면 `입력`에 둔다. 로그나 지도에 있던 초점은 그대로 둔다.
+  // 저절로 닫혀 초점이 입력줄과 함께 사라졌거나 대화 중이라 남은 입력줄에 있으면 버튼으로 옮긴다. 남은 입력란에 두면
+  // 다시 두드려도 초점을 새로 받지 않아 입력 상태가 되지 않는다. 로그나 지도에 있던 초점은 그대로 둔다.
   useLayoutEffect(() => {
-    if (closedByKeyboard && isLost(document.activeElement)) openButtonRef.current?.focus()
-  }, [closedByKeyboard])
+    if (!closedByKeyboard) return
+    const focused = document.activeElement
+    if (!isLost(focused) && lineRef.current?.contains(focused) !== true) return
+    focusEntry(openButtonRef, menuRef)
+  }, [closedByKeyboard, menuRef])
+
+  const startTyping = (): void => {
+    setStored(OPENED)
+    setClosedByKeyboard(false)
+  }
 
   return {
     typing,
@@ -76,7 +99,9 @@ export function useTypingMode(conditions: TypingConditions) {
     /** 바뀔 때마다 입력란이 초점을 받는다. */
     focusRequest,
     openButtonRef,
-    /** 입력줄이 있으면 입력란에, 없으면 `입력`에 초점을 둔다. */
+    /** 입력줄의 form에 건다. */
+    lineRef,
+    /** 입력 상태면 입력란에, 버튼 상태면 `입력`에 초점을 둔다. `입력`이 없으면 `메뉴`다. */
     focusLine: (): void => {
       if (touch && !typing) setEntryRequest(next)
       else setFocusRequest(next)
@@ -86,11 +111,12 @@ export function useTypingMode(conditions: TypingConditions) {
      * 받은 초점 요청을 따르지 않으므로 만든 뒤에 따로 요청한다.
      */
     open: (): void => {
-      flushSync(() => {
-        setStored(OPENED)
-        setClosedByKeyboard(false)
-      })
+      flushSync(startTyping)
       flushSync(() => setFocusRequest(next))
+    },
+    /** 터치 배치에서, 대화 중에 보이는 입력란이 초점을 받았다. */
+    noteInputFocus: (): void => {
+      if (!typing) startTyping()
     },
     close: (): void => {
       setStored(null)

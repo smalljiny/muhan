@@ -2,11 +2,11 @@
 // debug:echo)은 호출자(App)가 한다(#264). 빈 문자열은 UI에서 막는다(콜백 미호출) — allowEmpty일 때만 연다.
 // 위아래 방향키로 치던 글로 시작하는 이전 명령을 부르고 Esc로 비운다. Enter는 폼 제출에 맡긴다 — 직접 처리하면
 // 한글 조합을 끝내는 Enter에서 두 번 보낸다. 터치 화면에서는 끝에 입력줄을 닫는 `닫기`가 있고, 빈 줄의 Esc로도 닫는다.
-import { useLayoutEffect, useRef, type FormEvent, type KeyboardEvent } from 'react'
+import { useLayoutEffect, useRef, type FormEvent, type KeyboardEvent, type Ref } from 'react'
 
 import { recallNewer, recallOlder, typedLine, type InputLine } from '../commandLine/commandHistory'
 import styles from './CommandInput.module.css'
-import { isComposingKey, isRepeatedClick, preventHeldEnter } from './pressOnce'
+import { isComposingKey, isPointerClick, isRepeatedClick, preventHeldEnter } from './pressOnce'
 
 export interface CommandInputProps {
   /** 입력줄의 글과 불러온 명령의 자리. 입력란 밖에서도 읽고 바꾸므로 부르는 쪽이 든다. */
@@ -29,6 +29,11 @@ export interface CommandInputProps {
   history?: readonly string[]
   /** 입력줄을 닫는다. 있으면 `닫기`가 있고, `보내기`를 눌러도 입력란의 초점을 가져가지 않는다. */
   onClose?: (() => void) | undefined
+  formRef?: Ref<HTMLFormElement>
+  /** 입력란이 초점을 받을 때마다 부른다. */
+  onInputFocus?: (() => void) | undefined
+  /** `보내기`를 마우스나 손가락으로 누른 때(이벤트의 timeStamp)를 받아, 보내지 않을 것이면 참이다. */
+  blocksPress?: (at: number) => boolean
 }
 
 /** 조합 중인 글자나 브라우저 단축키에 쓰는 키인지. */
@@ -53,6 +58,7 @@ function lineAfterKey(
 export function CommandInput(props: CommandInputProps) {
   const { line, onLineChange, onSubmit, disabled, placeholder, history, onClose } = props
   const { allowEmpty = false, held = false, saying = false, hint, focusRequest = 0 } = props
+  const { formRef, onInputFocus, blocksPress } = props
   const { text } = line
   const inputRef = useRef<HTMLInputElement>(null)
   const caretToEnd = useRef(false)
@@ -106,7 +112,7 @@ export function CommandInput(props: CommandInputProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit}>
+    <form ref={formRef} onSubmit={handleSubmit}>
       {hint !== undefined && hint !== '' && <p className={styles.hint}>{hint}</p>}
       <div className={onClose === undefined ? styles.box : `${styles.box} ${styles.closable}`}>
         <span className={styles.mark} aria-hidden="true">
@@ -125,6 +131,7 @@ export function CommandInput(props: CommandInputProps) {
           autoComplete="off"
           onChange={(event) => onLineChange(typedLine(event.target.value))}
           onKeyDown={handleKeyDown}
+          onFocus={onInputFocus}
         />
         <button
           type="submit"
@@ -133,7 +140,8 @@ export function CommandInput(props: CommandInputProps) {
           // 입력란이 초점을 잃으면 화면 키보드가 내려간다.
           onMouseDown={onClose && ((event) => event.preventDefault())}
           onClick={(event) => {
-            if (!allowEmpty && isRepeatedClick(event)) event.preventDefault()
+            const blocked = isPointerClick(event) && blocksPress?.(event.timeStamp) === true
+            if (blocked || (!allowEmpty && isRepeatedClick(event))) event.preventDefault()
           }}
         >
           {saying ? '말하기' : '보내기'}

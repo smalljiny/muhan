@@ -14,7 +14,21 @@ import {
   SHOP,
   suggestionLabels,
 } from './test/optionsTable.testutil'
-import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
+import {
+  button,
+  expectButtonState,
+  expectTypingState,
+  PHONE,
+  queryButton,
+  queryGroup,
+  queryInput,
+  renderRoom,
+  roomOf,
+  TAI,
+  tap,
+  TELL,
+  write,
+} from './test/phoneKeyboard.testutil'
 import { HEAL, spellsEvent } from './test/spellFixtures.testutil'
 import { makeStats, statsEvent } from './test/statsFixtures.testutil'
 import { stubViewport, type FakeViewport } from './test/viewport.testutil'
@@ -23,16 +37,10 @@ import { stubVisualViewport, type FakeVisibleViewport } from './test/visualViewp
 // 터치 화면의 입력줄 여닫기. 평소에는 버튼 두 줄만 있고, `입력`을 누르면 입력줄만 남는다. 버튼의 자리와 크기는
 // e2e/phoneKeyboard.spec.ts가 본다.
 
-const PHONE = 390
 const DESKTOP = 1440
-const TELL = '타이에게 이야기'
 
-const SELF = { characterId: 'c1', name: '용사' }
-const TAI = { characterId: 'c2', name: '타이' }
 /** 이야기는 이름에 공백이 있는 사람에게 보내지 못한다. */
 const TAI_SON = { characterId: 'c3', name: '타이 손' }
-const roomOf = (...others: readonly (typeof SELF)[]) =>
-  roomEvent(makeRoom({ occupants: [SELF, ...others] }))
 
 let viewport: FakeViewport
 
@@ -44,36 +52,12 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const renderRoom = (...events: readonly unknown[]) => renderWith(roomOf(TAI), ...events)
-
-const button = (name: string) => screen.getByRole('button', { name })
-const queryButton = (name: string) => screen.queryByRole('button', { name })
-const queryInput = () => screen.queryByRole('textbox', { name: '명령' })
-const queryGroup = (name: string) => screen.queryByRole('group', { name })
 const queryDrawer = () => queryGroup('주문 고르기')
-const tap = (name: string) => fireEvent.click(button(name), { detail: 1 })
-const write = (text: string) => fireEvent.change(input(), { target: { value: text } })
 const shopRow = () => button('단검 30냥')
 /** 입력줄을 열어 글을 쓴다. */
 const openAndWrite = (text: string) => {
   tap('입력')
   write(text)
-}
-
-function expectButtonState(): void {
-  expect(queryInput()).toBeNull()
-  expect(queryButton('닫기')).toBeNull()
-  expect(queryGroup('이동')).toBeInTheDocument()
-  expect(queryGroup('이어 쓸 말')).toBeInTheDocument()
-  expect(button('입력')).toBeInTheDocument()
-}
-
-function expectTypingState(): void {
-  expect(input()).toBeInTheDocument()
-  expect(button('닫기')).toBeInTheDocument()
-  expect(queryGroup('이동')).toBeNull()
-  expect(queryGroup('이어 쓸 말')).toBeNull()
-  expect(queryButton('입력')).toBeNull()
 }
 
 describe('App 터치 화면에서 입력줄을 여닫기', () => {

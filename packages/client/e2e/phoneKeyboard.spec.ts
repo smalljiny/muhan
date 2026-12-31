@@ -38,6 +38,12 @@ const ENTRY: readonly ServerEvent[] = [
 
 test.use({ hasTouch: true })
 
+const PHONES = [
+  { width: 390, height: 664 },
+  { width: 320, height: 568 },
+  { width: 844, height: 390 },
+]
+
 type Viewport = Readonly<{ width: number; height: number }>
 
 const buttonOf = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -81,11 +87,7 @@ async function pressTwice(page: Page, spot: Readonly<{ x: number; y: number }>):
   }
 }
 
-for (const viewport of [
-  { width: 390, height: 664 },
-  { width: 320, height: 568 },
-  { width: 844, height: 390 },
-]) {
+for (const viewport of PHONES) {
   for (const [sizeName, size] of [
     ['보통', 'normal'],
     ['더 크게', 'larger'],
@@ -232,11 +234,7 @@ test('긴 고른 말은 10em에서 줄이고 지우는 표시를 남긴다', asy
   expect(await brokenText(page.locator('body'))).toEqual([])
 })
 
-for (const viewport of [
-  { width: 390, height: 664 },
-  { width: 320, height: 568 },
-  { width: 844, height: 390 },
-]) {
+for (const viewport of PHONES) {
   test(`${viewport.width}×${viewport.height}: 고른 말을 두 번 두드려도 그 자리에 온 버튼이 명령을 보내지 않는다`, async ({
     page,
   }) => {
@@ -296,6 +294,47 @@ for (const viewport of [
     await expect
       .poll(() => frames.slice(before))
       .toEqual([{ type: 'combat:attack', target: guard }])
+  })
+}
+
+/** 답이 `예`이면 `family:leave`를 보내고 끝나는 한 줄 대화. */
+const DIALOG: ServerEvent = { type: 'family:composing', step: 'leave' }
+
+for (const viewport of PHONES) {
+  test(`${viewport.width}×${viewport.height}: 한 줄 대화의 입력란을 두드리면 닫기가 화면 안에 있고, 닫기를 두 번 두드려도 답이 나가지 않는다`, async ({
+    page,
+  }) => {
+    const { frames, send } = await enter(page, viewport)
+    send(DIALOG)
+    const input = commandInput(page)
+    for (const target of [buttonOf(page, '도망'), menuButton(page)]) await expectTouchable(target)
+    await expect(input).toBeInViewport({ ratio: 1 })
+    await expect(input).not.toBeFocused()
+    await expect(buttonOf(page, '입력')).toHaveCount(0)
+    const before = frames.length
+
+    await input.tap()
+    await expect(input).toBeFocused()
+    const close = buttonOf(page, '닫기')
+    for (const target of [buttonOf(page, '보내기'), close]) await expectTouchable(target)
+    await expect(buttonOf(page, '도망')).toHaveCount(0)
+    expect((await rectOf(input)).width).toBeGreaterThanOrEqual(80)
+    expect(await brokenText(page.locator('body'))).toEqual([])
+
+    await input.fill('예')
+    await pause(page)
+    const spot = await centerOf(close)
+    await pressTwice(page, spot)
+    await expect(menuButton(page)).toBeFocused()
+    await expect(input).toHaveValue('예')
+    expect(frames).toHaveLength(before)
+
+    // 둘째 누름이 막힌 것임을, 쉬었다가 같은 자리를 눌러 확인한다.
+    await pause(page)
+    await page.touchscreen.tap(spot.x, spot.y)
+    await expect.poll(() => frames.slice(before)).toEqual([{ type: 'family:leave' }])
+    await expect(input).toHaveCount(0)
+    await expectTouchable(buttonOf(page, '입력'))
   })
 }
 

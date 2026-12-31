@@ -237,22 +237,23 @@ e2e는 가짜 서버를 쓰는 스펙만 로컬에서 돌린다. `layout.spec.ts
 - **Done**: 5773a1e29b4073ae26ddca38304bfbeaf90037c2
 - **Commit**: `feat(client): 고른 말을 추천 줄에 보이고 눌러서 지운다`
 
-### [ ] Story 4: 키보드가 내려가면 버튼으로 돌아가기
+### [x] Story 4: 키보드가 내려가면 버튼으로 돌아가기
 - **Type**: tdd
 - **Goal**: 화면 키보드를 내리면 `닫기`를 누르지 않아도 출구 줄과 추천 줄이 돌아온다.
 - **Tasks**:
-  - [ ] T4.1 — 보이는 크기를 useVisibleViewport에 더하기
+  - [x] T4.1 — 보이는 크기를 useVisibleViewport에 더하기
     - D5의 `size`. `App` → `GameScreen` → `InputArea`로 필수 prop `visibleSize`를 넘기고, `GameScreen`을 직접 그리는 테스트 둘에는 null을 준다
-  - [ ] T4.2 — 키보드가 내려간 것을 판정하는 settleTyping을 테스트부터 작성
+  - [x] T4.2 — 키보드가 내려간 것을 판정하는 settleTyping을 테스트부터 작성
     - `useTypingMode.ts`와 `useTypingMode.test.ts`. D6의 표를 한 행씩 테스트한다. 입력 상태를 참과 거짓에서 `{ lowest }`와 null로 바꾼다
-  - [ ] T4.3 — 저절로 닫힌 뒤의 초점 옮기기
+  - [x] T4.3 — 저절로 닫힌 뒤의 초점 옮기기
     - 입력 상태가 끝난 커밋의 layout effect에서, 터치 배치이고 글쓰기 칸이 없고 `isLost(document.activeElement)`이면 버튼 자리로 옮긴다
-  - [ ] T4.4 — 두 종류의 브라우저를 흉내 낸 e2e 작성
+  - [x] T4.4 — 두 종류의 브라우저를 흉내 낸 e2e 작성
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/components/useTypingMode.test.ts src/components/useVisibleViewport.test.tsx`가 통과하고, 119px과 120px, 회전 뒤 다시 재기, 확대 중에는 재지 않기가 테스트로 있다
-  - [ ] `App.phoneKeyboard.test.tsx`가 통과한다: 입력란에 초점이 있는 채 높이가 돌아오면 버튼 상태이고 초점이 `입력`에 있음, 초점이 로그에 있었으면 로그에 남음, 초점만 입력란을 벗어나면 닫히지 않음, 다시 `입력`을 누르면 새로 재어 바로 닫히지 않음, 글이 남음
-  - [ ] `pnpm --filter client e2e phoneKeyboard.spec.ts`가 통과한다: `입력`을 누르고 390×664 → 390×450 → 390×664로 바꾸면 버튼 상태로 돌아옴, 레이아웃은 그대로이고 가짜 `visualViewport`만 줄었다가 돌아와도 같음
-  - [ ] 공통 검증이 통과한다
+  - [x] `pnpm --filter client exec vitest run src/components/useTypingMode.test.ts src/components/useVisibleViewport.test.tsx`가 통과하고, 119px과 120px, 회전 뒤 다시 재기, 확대 중에는 재지 않기가 테스트로 있다
+  - [x] `App.phoneKeyboard.test.tsx`가 통과한다: 입력란에 초점이 있는 채 높이가 돌아오면 버튼 상태이고 초점이 `입력`에 있음, 초점이 로그에 있었으면 로그에 남음, 초점만 입력란을 벗어나면 닫히지 않음, 다시 `입력`을 누르면 새로 재어 바로 닫히지 않음, 글이 남음
+  - [x] `pnpm --filter client e2e phoneKeyboard.spec.ts`가 통과한다: `입력`을 누르고 390×664 → 390×450 → 390×664로 바꾸면 버튼 상태로 돌아옴, 레이아웃은 그대로이고 가짜 `visualViewport`만 줄었다가 돌아와도 같음
+  - [x] 공통 검증이 통과한다
+- **Done**: ca5a2dd2d71d28804711331d0a7de447e658c885
 - **Commit**: `feat(client): 화면 키보드가 내려가면 출구와 추천 버튼을 되돌린다`
 
 ### [ ] Story 5: 한 줄 대화와 글쓰기 칸

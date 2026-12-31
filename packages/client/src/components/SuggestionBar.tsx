@@ -63,6 +63,11 @@ export interface SuggestionBarProps {
    * 누르지 않았는데 줄이 저절로 나타났는지. 막 온 버튼을 가리는 것(고른 말, 말, 이야기, 주문)은 처음 그린 것도 가린다.
    */
   arriving?: boolean
+  /**
+   * 마우스나 손가락으로 누른 때를 받아, 대화와 함께 줄이 막 바뀌어 명령을 보내지 않을 것이면 참이다. `도망`은 급할 때
+   * 누르므로 묻지 않는다.
+   */
+  blocksPress?: (at: number) => boolean
   /** 입력줄을 이 글로 바꾼다. at은 처리한 때가 아니라 누른 때(이벤트의 timeStamp)이고, 아래의 둘도 같다. */
   onFill: (text: string, at: number) => void
   /** 이 글을 친 것처럼 보낸다. byPointer는 키보드가 아니라 마우스나 손가락으로 눌렀는지다. */
@@ -283,7 +288,11 @@ interface LinePress {
  * 고른 말이 있는 화면에서, 줄을 바꾼 누름(이름, 고른 말, 보낸 동작)의 자리를 이어 두드려 그 자리로 온 것이 눌리는 것을
  * 가린다. 이름 뒤에는 동작을 이어 누르므로 다른 자리의 누름은 막지 않는다.
  */
-function useLinePressGuard(hasPicked: boolean, barRef: RefObject<HTMLElement | null>) {
+function useLinePressGuard(
+  hasPicked: boolean,
+  barRef: RefObject<HTMLElement | null>,
+  blocksPress: SuggestionBarProps['blocksPress'],
+) {
   const last = useRef<LinePress | null>(null)
   const repeated = (event: MouseEvent): LinePress | null => {
     const press = last.current
@@ -298,8 +307,9 @@ function useLinePressGuard(hasPicked: boolean, barRef: RefObject<HTMLElement | n
       const scrolled = (barRef.current?.scrollLeft ?? 0) > 0
       last.current = isPointerClick(event) ? { x, y, at, picked: hasPicked, scrolled } : null
     },
-    /** 이어 두드린 것이면 참. 막은 누름부터 다시 재어, 쉬지 않고 두드리는 동안에는 계속 막는다. */
+    /** 이어 두드린 것이거나 부르는 쪽이 막으면 참. 막은 누름부터 다시 재어, 쉬지 않고 두드리는 동안에는 계속 막는다. */
     blocks: (event: MouseEvent): boolean => {
+      if (isPointerClick(event) && blocksPress?.(event.timeStamp) === true) return true
       const press = repeated(event)
       if (press === null) return false
       last.current = { ...press, at: event.timeStamp }
@@ -407,6 +417,7 @@ export function SuggestionBar({
   spellToggle,
   spellToggleFocus,
   arriving = false,
+  blocksPress,
   onFlee,
   onHide,
   onTrain,
@@ -422,7 +433,7 @@ export function SuggestionBar({
   // 스크롤을 두므로 content에 넣지 않는다.
   const content = JSON.stringify([picked?.text, idle, items, hint])
   const line = drawnKeys(picked !== null, spellToggle !== null, suggestions, idleButtons).join('\n')
-  const linePresses = useLinePressGuard(picked !== null, barRef)
+  const linePresses = useLinePressGuard(picked !== null, barRef, blocksPress)
   // 되돌리기 전의 스크롤을 보게 아래의 effect보다 먼저 부른다.
   const { press, castKeyDown, pressArrival } = useSuggestionPress(
     items,
