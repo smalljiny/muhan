@@ -57,10 +57,11 @@
  *    워커가 reject하지 않는다(장수 서버의 unhandled rejection 방지).
  *
  * 4-1. 포기 시한(`startGiveUpDeadline`) — 서버를 끌 때 DB의 복구를 끝없이 기다리지 않게 한다. 시한이
- *    지난 뒤 시도가 DB에 닿지 못하거나 쉬는 중에 시한이 지나면, 더 시도하지 않고 그 엔트리와 pending,
- *    수락 대기 중인 것을 모두 버린다(`giveUp`). 시도마다 서버 선택 시한을 기다리므로 하나씩 더 시도하면
- *    강제 종료를 넘긴다. DB에 닿는 동안은 시한이 지나도 끝까지 쓴다. 시한과 포기 상태는 `drain()`이
- *    끝날 때 처음으로 돌아간다.
+ *    지난 뒤 끝난 시도가 DB에 닿지 못했으면, 더 시도하지 않고 그 엔트리와 pending, 수락 대기 중인 것을
+ *    모두 버린다(`giveUp`). 쉬는 중에 시한이 지나면 곧바로 깨어 맨 앞을 한 번만 더 시도한다 — 쉬는
+ *    동안에는 DB가 돌아왔는지 모르기 때문이다. 시도마다 서버 선택 시한을 기다리므로 하나씩 더 시도하면
+ *    강제 종료를 넘긴다. 그래서 시한 뒤에 닿지 않는 DB를 기다리는 시도는 어느 경우에도 하나다. DB에
+ *    닿는 동안은 시한이 지나도 끝까지 쓴다. 시한과 포기 상태는 `drain()`이 끝날 때 처음으로 돌아간다.
  *
  * 5. backoff seam — sleep 함수를 주입 가능하게 두어(기본값 실제 setTimeout) 테스트에서 즉시
  *    resolve로 대체한다. 비결정적 타이밍 테스트를 피한다. DB를 기다리는 쉬기는 따로 `now`·
@@ -517,9 +518,9 @@ export class AsyncWriteQueue {
         }
         if (typeof result === 'string') continue
         this.outage.failed(result.unreachable, entry, this.pending.size)
-        if (this.pending.size > 0 && !this.deadlinePassed) await this.outage.pause()
-        // 쉬는 중에 시한이 지났을 수도 있어 쉰 뒤에 본다.
+        // 쉬는 중에 시한이 지나면 깨어나 한 번 더 시도하고, 그것도 닿지 못하면 여기서 포기한다.
         if (this.deadlinePassed) this.giveUp()
+        else if (this.pending.size > 0) await this.outage.pause()
       }
     } catch {
       // 최후 방어 — 도달 불가에 가깝지만 워커가 절대 reject하지 않음을 타입·런타임 양면에서 보장.

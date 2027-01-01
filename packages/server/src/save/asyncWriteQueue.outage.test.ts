@@ -6,134 +6,26 @@ import {
   MongoServerSelectionError,
   type TopologyDescription,
 } from 'mongodb'
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { ZodError } from 'zod'
 import { DocumentNotFoundError } from '../repo/types.js'
-import { AsyncWriteQueue, MAX_RETRIES, type WriteOutcome } from './asyncWriteQueue.js'
-import type { DirtyEntry } from './dirtyTracker.js'
-import type { SaveLogger } from './logger.js'
-import { ManualTimers } from './manualTimers.testutil.js'
+import { MAX_RETRIES } from './asyncWriteQueue.js'
+import {
+  COLLECTION,
+  SNAPSHOT_MARK,
+  flush,
+  makeHarness,
+  type Harness,
+} from './asyncWriteQueueHarness.testutil.js'
 
 /** 기다림이 없는 코드에서 끝나지 않을 수 있는 시험의 시간 상한(ms). */
 const TEST_LIMIT_MS = 5_000
 
-/** 쉬는 간격의 상한(ms) — 이만큼 옮기면 어느 쉬기든 끝난다. */
-const LONGEST_PAUSE_MS = 10_000
-
 /** 포기 시한(ms) — 첫 쉬기(1초)보다 짧아 쉬는 중에 지난다. */
 const DEADLINE_MS = 500
 
-/** 포기한 엔트리마다 남는 로그의 메시지 — 기다림의 로그와 가려 센다. */
-const GIVE_UP_MESSAGE = '종료 시한이 지나도록 DB에 닿지 못해 저장을 버린다'
-
-const COLLECTION = 'characters'
-
-/** 스냅샷에만 들어 있는 글자 — 로그에 게임 내용이 새는지 본다. */
-const SNAPSHOT_MARK = '스냅샷에만-있는-글자'
-
-/** 남은 마이크로태스크를 모두 돌린다(워커 진행 관찰용). */
-const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
-
 const unreachable = (): Error => new MongoNetworkError('연결 끊김')
 const times = <T>(count: number, make: () => T): T[] => Array.from({ length: count }, make)
-
-/** 기록하는 logger. throws면 기록한 뒤 던진다. */
-function recordingLogger(throws = false) {
-  const write = (): void => {
-    if (throws) throw new Error('logger 고장')
-  }
-  return {
-    error: vi.fn<SaveLogger['error']>(write),
-    info: vi.fn<SaveLogger['info']>(write),
-  }
-}
-
-/** 마킹 순번은 1부터다 — 0은 늘 가장 낡은 엔트리다. */
-function makeHarness(
-  options: { capacity?: number; loggerThrows?: boolean; settledThrows?: boolean } = {},
-) {
-  const timers = new ManualTimers()
-  const logger = recordingLogger(options.loggerThrows)
-  const attempts: string[] = []
-  const saved: string[] = []
-  const settled: string[] = []
-  const failures = new Map<string, Error[]>()
-  let gate: Promise<void> | null = null
-  let lastSeq = 0
-
-  const adapter = async (id: string, snapshot: unknown): Promise<void> => {
-    const label = `${id}${(snapshot as { v: number }).v}`
-    attempts.push(label)
-    if (gate !== null) await gate
-    const error = failures.get(id)?.shift()
-    if (error !== undefined) throw error
-    saved.push(label)
-  }
-
-  const queue = new AsyncWriteQueue({ [COLLECTION]: adapter }, logger, {
-    capacity: options.capacity,
-    sleep: () => Promise.resolve(),
-    now: timers.now,
-    startTimer: timers.startTimer,
-    onSettled: (entry: DirtyEntry, outcome: WriteOutcome) => {
-      settled.push(`${entry.id}${(entry.snapshot as { v: number }).v}:${outcome}`)
-      if (options.settledThrows === true) throw new Error('통지 처리기 고장')
-    },
-  })
-
-  const job = (id: string, v: number, seq: number): DirtyEntry => ({
-    collection: COLLECTION,
-    id,
-    snapshot: { v, mark: SNAPSHOT_MARK },
-    seq,
-  })
-
-  return {
-    queue,
-    timers,
-    logger,
-    /** 어댑터가 불린 순서(`<id><v>`). */
-    attempts,
-    /** 쓰기가 성공한 순서. */
-    saved,
-    /** 종결 통지(`<id><v>:<결과>`). */
-    settled,
-    /** 그 id의 다음 시도들을 차례로 실패시킨다. 다 쓰면 성공한다. */
-    fail: (id: string, errors: Error[]): void => {
-      failures.set(id, [...errors])
-    },
-    /** 새 순번을 붙여 넣는다. */
-    put: (id: string, v = 1): { seq: number; accepted: Promise<void> } => {
-      lastSeq += 1
-      return { seq: lastSeq, accepted: queue.enqueue(job(id, v, lastSeq)) }
-    },
-    /** 순번을 정해 넣는다(낡은 엔트리 만들기). */
-    putWithSeq: (id: string, v: number, seq: number): Promise<void> => queue.enqueue(job(id, v, seq)),
-    /** 시도를 붙들어 둔다. 돌려준 함수를 부르면 이어진다. */
-    hold: (): (() => void) => {
-      let release!: () => void
-      gate = new Promise((resolve) => {
-        release = resolve
-      })
-      return () => {
-        gate = null
-        release()
-      }
-    },
-    /** 포기 로그의 내용. */
-    giveUpLogs: (): Record<string, unknown>[] =>
-      logger.error.mock.calls
-        .filter(([, message]) => message === GIVE_UP_MESSAGE)
-        .map(([context]) => context),
-    /** 쉬기 하나를 끝내고 다음 시도까지 돌린다. */
-    rest: async (ms = LONGEST_PAUSE_MS): Promise<void> => {
-      timers.advance(ms)
-      await flush()
-    },
-  }
-}
-
-type Harness = ReturnType<typeof makeHarness>
 
 /** a의 쓰기가 여러 번 닿지 못하다 복구된다. */
 async function recoverAfterFailures(h: Harness): Promise<void> {
@@ -576,14 +468,82 @@ describe('AsyncWriteQueue — 포기 시한', { timeout: TEST_LIMIT_MS }, () => 
     }
   }
 
-  it('16. 쉬는 중 시한이 지나면 곧바로 깨어 더 시도하지 않고 모두 버린다', async () => {
-    const h = makeHarness()
-    await giveUpWhilePausing(h, ['a', 'b', 'c'])
+  describe('16. 쉬는 중 시한이 지나면 곧바로 깨어 맨 앞을 한 번만 더 시도한다', () => {
+    it('닿지 못하면 더 시도하지 않고 모두 버린다', async () => {
+      const h = makeHarness()
+      await giveUpWhilePausing(h, ['a', 'b', 'c'])
 
-    expect(h.timers.now()).toBe(DEADLINE_MS)
-    expect(h.attempts).toEqual(['a1'])
-    expect(h.settled).toEqual(['a1:discarded', 'b1:discarded', 'c1:discarded'])
-    expect(h.timers.activeDelays).toEqual([])
+      expect(h.timers.now()).toBe(DEADLINE_MS)
+      expect(h.attempts).toEqual(['a1', 'a1'])
+      expect(h.settled).toEqual(['a1:discarded', 'b1:discarded', 'c1:discarded'])
+      expect(h.timers.activeDelays).toEqual([])
+    })
+
+    it.each([
+      ['대기자가 없을 때', undefined],
+      ['대기자가 있을 때', 1],
+    ])('쉬는 동안 DB가 돌아왔으면 모두 저장한다 — %s', async (_name, capacity) => {
+      const h = makeHarness({ capacity })
+      h.fail('a', [unreachable()])
+      const accepted = Promise.all(IDS.map((id) => h.put(id).accepted))
+      await flush()
+      h.queue.startGiveUpDeadline(DEADLINE_MS)
+      await h.rest(DEADLINE_MS)
+      await accepted
+      await h.queue.drain()
+
+      expect(h.timers.now()).toBe(DEADLINE_MS)
+      expect(h.settled).toEqual(IDS.map((id) => `${id}1:acked`))
+      expect(h.giveUpLogs()).toEqual([])
+    })
+
+    it('쉬기와 시한이 같은 시각에 끝나도 한 번만 더 시도한다', async () => {
+      const h = makeHarness()
+      h.fail('a', times(20, unreachable))
+      for (const id of ['a', 'b']) void h.put(id)
+      await flush()
+      h.queue.startGiveUpDeadline(1_000)
+      expect(h.timers.activeDelays).toEqual([1_000, 1_000])
+      await h.rest(1_000)
+
+      expect(h.attempts).toEqual(['a1', 'a1'])
+      expect(h.settled).toEqual(['a1:discarded', 'b1:discarded'])
+      expect(h.timers.activeDelays).toEqual([])
+    })
+
+    it('DB가 답한 오류면 남은 것을 이어서 쓰고, 그 뒤 다시 닿지 못하면 버린다', async () => {
+      const h = makeHarness()
+      h.fail('a', [unreachable(), new DocumentNotFoundError(COLLECTION, 'a')])
+      h.fail('c', [unreachable()])
+      for (const id of ['a', 'b', 'c', 'd']) void h.put(id)
+      await flush()
+      h.queue.startGiveUpDeadline(DEADLINE_MS)
+      await h.rest(DEADLINE_MS)
+
+      expect(h.attempts).toEqual(['a1', 'a1', 'b1', 'c1'])
+      expect(h.settled).toEqual(['a1:discarded', 'b1:acked', 'c1:discarded', 'd1:discarded'])
+      expect(h.giveUpLogs()).toEqual(['c', 'd'].map(logOf))
+    })
+
+    it('그 시도 중에 evict가 불려도 옛 내용을 다시 쓰지 않고 drain이 끝난다', async () => {
+      const h = makeHarness()
+      h.fail('a', times(2, unreachable))
+      for (const id of ['a', 'b']) void h.put(id)
+      await flush()
+      h.queue.startGiveUpDeadline(DEADLINE_MS)
+      const release = h.hold()
+      await h.rest(DEADLINE_MS)
+      const evicted = h.queue.evict(COLLECTION, 'a')
+      release()
+      await evicted
+      await h.queue.drain()
+
+      expect(h.attempts).toEqual(['a1', 'a1'])
+      expect(h.saved).toEqual([])
+      expect(h.settled).toEqual(['a1:discarded', 'b1:discarded'])
+      expect(h.giveUpLogs()).toEqual([logOf('b')])
+      expect(h.queue.hasActivity(COLLECTION, 'a')).toBe(false)
+    })
   })
 
   it('17. 시도 중 시한이 지나고 그 시도가 닿지 못하면 더 시도하지 않고 모두 버린다', async () => {
@@ -604,7 +564,7 @@ describe('AsyncWriteQueue — 포기 시한', { timeout: TEST_LIMIT_MS }, () => 
       await accepted
       await h.queue.drain()
 
-      expect(h.attempts).toEqual(['a1'])
+      expect(h.attempts).toEqual(['a1', 'a1'])
       expect(h.settled).toEqual(IDS.map((id) => `${id}1:discarded`))
       expect(h.giveUpLogs()).toEqual(IDS.map(logOf))
       expect(h.queue.pendingSize).toBe(0)
@@ -614,7 +574,7 @@ describe('AsyncWriteQueue — 포기 시한', { timeout: TEST_LIMIT_MS }, () => 
 
     it('깨어난 대기자가 낡은 엔트리면 superseded이고 포기 로그가 없다', async () => {
       const h = makeHarness({ capacity: 1 })
-      h.fail('a', [unreachable()])
+      h.fail('a', times(2, unreachable))
       const puts = ['a', 'b', 'c', 'd'].map((id) => h.put(id))
       await flush()
       h.queue.setFloor(COLLECTION, 'c', puts[2]?.seq)
@@ -697,7 +657,7 @@ describe('AsyncWriteQueue — 포기 시한', { timeout: TEST_LIMIT_MS }, () => 
     await h.put('b').accepted
     await h.queue.drain()
 
-    expect(h.attempts).toEqual(['a1'])
+    expect(h.attempts).toEqual(['a1', 'a1'])
     expect(h.settled).toEqual(['a1:discarded', 'b1:discarded'])
     expect(h.giveUpLogs()).toEqual(['a', 'b'].map(logOf))
     expect(h.queue.hasActivity(COLLECTION, 'b')).toBe(false)

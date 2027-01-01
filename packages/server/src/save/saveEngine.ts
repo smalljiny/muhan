@@ -57,8 +57,8 @@
  *   (1) scheduler.stop() — 이후 주기 tick이 flush를 트리거하지 않는다.
  *   (1.5) 열린 fence가 모두 해제될 때까지 기다린다 — 보류된 registry 엔트리와 조정기의 재마킹이
  *       다음 단계 flush에 실린다. 해제하지 않는 fence 보유자가 있으면 shutdown도 끝나지 않는다.
- *   (1.7) 큐에 포기 시한(30초)을 건다 — DB에 닿지 못한 채 시한이 지나면 큐가 남은 저장을 로그에 남기고
- *       버린다. (2)의 flush가 capacity를 넘는 엔트리의 수락을 기다리므로 flush보다 먼저 건다. fence를
+ *   (1.7) 큐에 포기 시한(30초)을 건다 — 시한이 지난 뒤의 시도가 DB에 닿지 못하면 큐가 남은 저장을
+ *       로그에 남기고 버린다. 쉬던 중이었으면 한 번 더 시도해 보고 정한다. (2)의 flush가 capacity를 넘는 엔트리의 수락을 기다리므로 flush보다 먼저 건다. fence를
  *       기다리는 시간은 시한에 들지 않는다.
  *   (2) scheduler.flush() 직접 호출 — re-entrancy flushing 플래그를 우회하는 계약(SaveScheduler
  *       doc)에 의도적으로 의존해, 진행 중이던 tick flush와 무관하게 잔여 dirty를 즉시 큐로 넘긴다.
@@ -104,7 +104,7 @@ import type { SaveLogger } from './logger.js'
 /**
  * 서버를 끌 때 닿지 않는 DB를 기다리는 시한(ms). `compose.prod.yml`의 `stop_grace_period`(60초)보다
  * 짧아야 한다 — 강제 종료가 먼저 오면 무엇을 버렸는지 로그에 남지 않는다. 소켓 닫기, 진행 중인 명령
- * 대기, 시한이 지날 때 진행 중이던 시도의 시간도 그 안에 들어야 한다. 바꿀 때 두 값을 함께 본다.
+ * 대기, 시한 뒤에 끝나는 시도 하나의 시간도 그 안에 들어야 한다. 바꿀 때 두 값을 함께 본다.
  */
 const GIVE_UP_DEADLINE_MS = 30_000
 
@@ -378,8 +378,8 @@ export class SaveEngine {
 
   /**
    * graceful 종료 — scheduler 정지 → fence 해제 대기 → 포기 시한 → 잔여 dirty 강제 flush → queue drain
-   * 순으로 진행해 종료 전 pending write 유실을 막는다. DB에 닿지 못한 채 시한이 지나면 남은 저장을
-   * 버리고 끝난다(파일 상단 "shutdown 순서" 참조).
+   * 순으로 진행해 종료 전 pending write 유실을 막는다. 시한이 지난 뒤의 시도가 DB에 닿지 못하면
+   * 남은 저장을 버리고 끝난다(파일 상단 "shutdown 순서" 참조).
    */
   async shutdown(): Promise<void> {
     this.shuttingDown = true

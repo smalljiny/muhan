@@ -150,13 +150,14 @@ Story 2까지만 들어가면 DB에 닿지 못한 채 서버를 끌 때 저장�
   1초에서 10초까지 늘어나는 간격으로 다시 시도하고, 멈춘 때와 다시 시작된 때를 로그로 남긴다.
   ```
 
-### [ ] Story 3: 서버를 끌 때 기다리는 시간에 상한을 둔다
+### [x] Story 3: 서버를 끌 때 기다리는 시간에 상한을 둔다
 - **Type**: tdd
 - **Goal**: DB에 닿지 못한 채 서버를 끄면 30초 뒤 남은 저장을 로그에 남기고 버려, 강제 종료 전에 끝난다.
+- **Note**: 쉬는 중에 시한이 지나면 한 번 더 시도하는 동작(스펙 D7)은 `**Done**`의 커밋 뒤에 별도 커밋으로 더했다.
 - **Tasks**:
-  - [ ] T3.1 — 큐의 포기를 고정하는 실패하는 단위 시험을 쓴다
+  - [x] T3.1 — 큐의 포기를 고정하는 실패하는 단위 시험을 쓴다
     - `packages/server/src/save/asyncWriteQueue.outage.test.ts`에 더한다. 시한을 거는 메서드가 없어 실패하는 것을 먼저 확인한다.
-      - 쉬는 중 시한이 지나면 곧바로 깨고, 어댑터를 더 부르지 않고 모두 `discarded`로 끝낸다.
+      - 쉬는 중 시한이 지나면 곧바로 깨어 맨 앞을 한 번만 더 시도한다. 닿지 못하면 모두 `discarded`로 끝내고, 쉬는 동안 DB가 돌아왔으면 모두 저장한다.
       - 시도 중 시한이 지나고 그 시도가 닿지 못하면 더 시도하지 않고 모두 버린다.
       - `capacity` 1에서 대기자가 있을 때 포기하면 `enqueue`의 Promise와 `drain()`이 모두 끝난다. `pendingSize`, `waiterCount`, `awaitingAcceptanceCount`가 0이다.
       - 시한 전에 복구되면 모두 저장되고 `discarded`가 없다.
@@ -165,34 +166,35 @@ Story 2까지만 들어가면 DB에 닿지 못한 채 서버를 끌 때 저장�
       - 시도 중 `evict`되거나 floor가 걸린 엔트리는 포기할 때도 각각 `discarded`, `superseded`이고 포기 로그가 없다.
       - logger가 던져도 모두 `discarded`로 통지되고 `drain()`이 끝난다.
       - `drain()`이 끝나면 살아 있는 타이머가 없다. 포기한 뒤 `hasActivity`가 거짓이고, `drain()` 뒤에 넣은 같은 키는 정상으로 저장된다.
-  - [ ] T3.2 — 큐에 포기 시한을 구현한다
+  - [x] T3.2 — 큐에 포기 시한을 구현한다
     - `packages/server/src/save/asyncWriteQueue.ts`에 `startGiveUpDeadline(ms: number): void`를, `packages/server/src/save/dbOutage.ts`에 쉬기를 깨우는 `wake()`를 더한다. 깨울 때 쉬기 타이머도 지운다.
-    - 시한이 지나면 표시를 세우고 `wake()`한다. 워커는 돌려놓은 뒤와 깬 뒤에 이 표시를 보고, 서 있으면 쉬거나 시도하지 않고 포기한다.
+    - 시한이 지나면 표시를 세우고 `wake()`한다. 워커는 닿지 못한 엔트리를 돌려놓은 뒤에 이 표시를 보고, 서 있으면 쉬지 않고 포기한다. 쉬다가 깨면 맨 앞을 한 번 더 시도하므로 그 실패에서 포기한다.
     - 포기: 포기 상태를 세우고, pending을 모두 비우며 엔트리마다 로그, 활동 닫기, `discarded` 통지를 하고, 대기자를 모두 깨운다. `enqueue`의 대기 루프는 포기 상태면 빠져나오고, 낡은 엔트리가 아니면 같은 방법으로 버린다.
     - `drain()`이 끝나면 타이머를 지우고 시한과 포기 상태를 처음으로 돌린다.
-  - [ ] T3.3 — SaveEngine.shutdown의 실패하는 단위 시험을 쓴다
+  - [x] T3.3 — SaveEngine.shutdown의 실패하는 단위 시험을 쓴다
     - 새 파일 `packages/server/src/save/saveEngine.outage.test.ts`. 저장소 대역, `capacity` 1, `manualTimers`를 쓴다. 앞의 두 항목이 RED다. 뒤의 두 항목은 Story 2의 동작을 엔진에서 확인하는 것이라 처음부터 통과한다.
       - 세 키를 마킹하고 `characters` 쓰기가 늘 닿지 못할 때 `shutdown()`을 부르면, flush가 아직 막혀 있는 동안 30,000ms 타이머가 걸려 있다. 30초를 옮기면 `shutdown()`이 끝나고 세 키의 `peekPending`이 `undefined`다.
       - 열린 fence를 기다리는 동안에는 시한을 걸지 않는다. 해제한 뒤에 걸린다.
       - 기다리는 중 `openFence`가 시계를 옮기지 않아도 열리고, 기다리는 중 `saveNow`가 자기 쓰기로 넘어간다(G3).
       - 기다리는 중 `peekPending`이 돌려놓은 내용을 준다.
-  - [ ] T3.4 — shutdown이 강제 flush 직전에 시한을 걸게 한다
+  - [x] T3.4 — shutdown이 강제 flush 직전에 시한을 걸게 한다
     - `packages/server/src/save/saveEngine.ts`에 상수 30초를 두고, fence 해제를 기다린 뒤 `scheduler.flush()` 바로 앞에서 `startGiveUpDeadline`을 부른다. flush는 `capacity`를 넘는 엔트리의 수락을 기다리므로 뒤에 걸면 끝나지 않는다.
     - 상수의 주석에 `compose.prod.yml`의 `stop_grace_period`(60초)보다 짧아야 한다는 것과, 바꿀 때 함께 본다는 것을 적는다.
     - 파일 상단 "shutdown 순서"와 `shutdown()` 안의 "타임아웃 없음" 주석을 고친다.
-  - [ ] T3.5 — 끊긴 채 종료하는 통합 시험을 더한다
+  - [x] T3.5 — 끊긴 채 종료하는 통합 시험을 더한다
     - `packages/server/src/save/saveEngine.outage.integration.test.ts`에 더한다. `startTimer`를 50분의 1로 줄여 30초를 600ms로 만든다.
     - 끊고 둘을 마킹한 뒤 `shutdown()`이 끝나고, 포기 로그가 두 줄이고, 이은 뒤 DB에 그 내용이 없는지 본다.
-  - [ ] T3.6 — 공통 검사 여섯 가지를 돌린다
+  - [x] T3.6 — 공통 검사 여섯 가지를 돌린다
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/save/asyncWriteQueue.outage.test.ts src/save/saveEngine.outage.test.ts src/save/saveEngine.test.ts src/save/saveEngine.fence.test.ts`가 exit 0이고 `Test Files  4 passed (4)`를 찍는다.
-  - [ ] T3.1과 T3.3의 항목이 모두 시험에 있고, T3.1과 T3.3의 앞 두 항목이 고치기 전 코드에서 실패한 결과가 Story 보고에 있다.
-  - [ ] 시한을 거는 줄을 `scheduler.flush()` 뒤로 잠깐 옮기면 T3.3의 첫 시험이 실패한다. 확인한 뒤 되돌린다.
-  - [ ] `pnpm --filter server exec vitest run --reporter=verbose src/save/saveEngine.outage.integration.test.ts`가 exit 0이고 `Test Files  1 passed (1)`을 찍으며, 시험마다 5초를 넘지 않는다.
-  - [ ] DB에 닿는 동안은 시한이 지나도 끝까지 저장하는 시험이 통과한다.
-  - [ ] `grep -nE '타임아웃은 두지 않는다|타임아웃 없음' packages/server/src/save/saveEngine.ts`가 exit 1이고 아무것도 찍지 않는다.
-  - [ ] `wc -l packages/server/src/save/asyncWriteQueue.ts`가 800줄 이하다.
-  - [ ] 공통 검사 여섯 가지가 모두 exit 0이다.
+  - [x] `pnpm --filter server exec vitest run src/save/asyncWriteQueue.outage.test.ts src/save/saveEngine.outage.test.ts src/save/saveEngine.test.ts src/save/saveEngine.fence.test.ts`가 exit 0이고 `Test Files  4 passed (4)`를 찍는다.
+  - [x] T3.1과 T3.3의 항목이 모두 시험에 있고, T3.1과 T3.3의 앞 두 항목이 고치기 전 코드에서 실패한 결과가 Story 보고에 있다.
+  - [x] 시한을 거는 줄을 `scheduler.flush()` 뒤로 잠깐 옮기면 T3.3의 첫 시험이 실패한다. 확인한 뒤 되돌린다.
+  - [x] `pnpm --filter server exec vitest run --reporter=verbose src/save/saveEngine.outage.integration.test.ts`가 exit 0이고 `Test Files  1 passed (1)`을 찍으며, 시험마다 5초를 넘지 않는다.
+  - [x] DB에 닿는 동안은 시한이 지나도 끝까지 저장하는 시험이 통과한다.
+  - [x] `grep -nE '타임아웃은 두지 않는다|타임아웃 없음' packages/server/src/save/saveEngine.ts`가 exit 1이고 아무것도 찍지 않는다.
+  - [x] `wc -l packages/server/src/save/asyncWriteQueue.ts`가 800줄 이하다.
+  - [x] 공통 검사 여섯 가지가 모두 exit 0이다.
+- **Done**: 5b385c9360a6711b32a13fa778d55ffdc543d73e
 - **Commit**: `feat(server): 서버를 끌 때 닿지 않는 DB를 30초까지만 기다린다`
   ```
   시한이 지나도 DB에 닿지 못하면 남은 저장을 한꺼번에 버리고 무엇을 버렸는지 로그로 남긴다.
@@ -206,7 +208,7 @@ Story 2까지만 들어가면 DB에 닿지 못한 채 서버를 끌 때 저장�
   - [ ] T4.1 — save-policy.md의 큐와 종료 설명을 고친다
     - 구조의 트리와 파일 표: 큐의 설명에 기다림을 더하고 `save/dbOutage.ts`, `db/isDbUnreachable.ts` 두 줄을 더한다.
     - §AsyncWriteQueue: 재시도 분류를 셋(영구 실패, DB에 닿지 못함, 닿았는데 난 일시 실패)으로 나눈다. 돌려놓는 자리와 예외(`evict`, floor), 간격, `capacity + 1`, 로그 네 가지, 통지하지 않는 경우를 적는다.
-    - `evict`와 `drain()` 항목: 기다림 중의 `evict`, 포기 시한을 더한다.
+    - `evict`와 `drain()` 항목: 기다림 중의 `evict`, 포기 시한을 더한다. 쉬는 중에 시한이 지나면 맨 앞을 한 번 더 시도한다는 것도 적는다.
     - §은행/금화 앞의 "두 write가 함께 실패하는 흔한 경우(Mongo 장애)": 이제 서버가 살아 있는 동안은 기다렸다 쓴다고 고친다.
     - §부팅 조립·graceful shutdown: "drain에는 타임아웃이 없다"를 30초 시한의 설명으로 바꾸고, 종료 순서에 시한을 거는 자리를 넣는다. `saveLogger`가 `info`도 넘긴다고 적는다.
     - §제약사항: "write가 영구 실패한 스냅샷은 복구하지 않는다"는 남긴다. 재시도 소진은 DB에 닿았는데 계속 실패한 것이라고 좁히고, 포기한 저장도 복구하지 않는다고 적는다. 문서 하나가 늘 연결을 끊으면 모든 저장을 막는다는 남는 위험(스펙 §6)도 적는다.
