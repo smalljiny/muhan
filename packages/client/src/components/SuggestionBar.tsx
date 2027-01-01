@@ -7,6 +7,8 @@
 //   바뀌어도 같은 버튼이다. `마셔`만은 보낸 뒤 700ms 안에 다시 누른 것을 보내지 않는다. 누르던 자리로 온 다른 명령과, 밀어
 //   둔 줄이 돌아와 그 자리로 온 `도망`은 보내지 않는다. 다른 것을 누르던 자리로 막 옮겨 온 둘째 버튼과 `마셔`도 보내지
 //   않는다.
+// - 터치 화면의 빈 입력줄에는 그 뒤에 자주 쓰는 명령(FavoriteButtons)이 넣은 차례로 있다. 막는 규칙은 싸움 버튼의 둘째
+//   버튼과 같고, 보낸 뒤 700ms 안에 같은 것을 다시 누른 것도 보내지 않는다.
 // - 터치 화면에서 글이 있으면 그 자리에 고른 말이 있다. 누르면 물리고, 그 자리를 이어 두드린 명령은 보내지 않는다.
 // - 주문 서랍을 여닫는 `주문`은 그 뒤에 있다. 좁은 화면에서는 `메뉴`에 있어 여기 없다. 서랍은 부르는 쪽이 그린다.
 // - `수련`과 `잠력격발`은 부르는 쪽이 직업과 방으로 정한 때만 있다. 경험치, 돈, 대기는 보지 않고 서버가 거부한다.
@@ -24,10 +26,12 @@ import {
   type RefObject,
 } from 'react'
 
+import { favoriteKeyOf } from '../commandLine/favoriteCommands'
 import { ATTACK_KEY, fightKeyOf } from '../commandLine/fightButtons'
 import type { Suggestion, Suggestions } from '../commandLine/suggestions'
 import type { CastTarget } from '../transport/wsClient'
-import { FightButtons } from './FightButtons'
+import { FavoriteButtons, type FavoriteLine } from './FavoriteButtons'
+import { FightButtons, type ButtonPressGuard } from './FightButtons'
 import { MoreButton } from './MoreButton'
 import { NextMark } from './NextMark'
 import { PickedWordButton } from './PickedWordButton'
@@ -78,6 +82,8 @@ export interface SuggestionBarProps {
   canUpDmg: boolean
   /** 싸우는 동안의 버튼. 없으면 그리지 않는다. */
   fight?: FightLine | null
+  /** 자주 쓰는 명령. 없거나 비었으면 그리지 않는다. */
+  favorites?: FavoriteLine | null
   /** `도망`을 흐리게 두고 누름을 버릴지. 초점은 받는다. */
   fleeOff?: boolean
   /** null이면 그리지 않는다. 물리는 버튼이라 미연결이어도 막지 않는다. */
@@ -170,11 +176,12 @@ const PICKED_KEY = fixedKeyOf('지우기')
 const MORE_KEY = fixedKeyOf('더 보기')
 
 /**
- * `도망` 뒤에 그린 것을 차례대로 적은 키. 폭이 달라지면 뒤의 버튼이 밀리는 싸움 버튼, 고른 말, `주문` 버튼,
- * `더 보기`, 안내도 넣는다.
+ * `도망` 뒤에 그린 것을 차례대로 적은 키. 폭이 달라지면 뒤의 버튼이 밀리는 싸움 버튼, 자주 쓰는 명령,
+ * 고른 말, `주문` 버튼, `더 보기`, 안내도 넣는다.
  */
 function drawnKeys(
   fightKeys: readonly string[],
+  favorites: readonly string[],
   hasPicked: boolean,
   hasSpellToggle: boolean,
   { items, hint }: Suggestions,
@@ -183,6 +190,7 @@ function drawnKeys(
 ): readonly string[] {
   return [
     ...fightKeys,
+    ...favorites.map(favoriteKeyOf),
     ...(hasPicked ? [PICKED_KEY] : []),
     ...(hasSpellToggle ? [fixedKeyOf('주문')] : []),
     ...items.map(keyOf),
@@ -518,6 +526,7 @@ export function SuggestionBar({
   canTrain,
   canUpDmg,
   fight = null,
+  favorites = null,
   fleeOff = false,
   picked = null,
   marksNext = false,
@@ -551,9 +560,11 @@ export function SuggestionBar({
   // 밀리지 않게 스크롤을 두므로 content에 넣지 않는다. 싸움 버튼은 키만 넣어, 상대만 바뀐 때에도 스크롤을 둔다.
   const fightButtons = fight?.buttons ?? []
   const fightKeys = fightButtons.map(fightKeyOf)
-  const content = JSON.stringify([fightKeys, picked?.text, idle, items, hint])
+  const favoriteTexts = favorites?.commands ?? []
+  const content = JSON.stringify([fightKeys, favoriteTexts, picked?.text, idle, items, hint])
   const line = drawnKeys(
     fightKeys,
+    favoriteTexts,
     picked !== null,
     spellToggle !== null,
     suggestions,
@@ -582,6 +593,13 @@ export function SuggestionBar({
   // 스크롤을 되돌린 뒤의 자리로 판정하게 위의 effect 다음에 부른다. 표시만 바뀌면 버튼은 그대로이고 폭만 달라지므로
   // 흐림만 다시 정한다.
   useOverflowFade(barRef, JSON.stringify([content, line, fightLabels, marksNext]))
+  const buttonGuard: ButtonPressGuard = {
+    blocks: linePresses.blocks,
+    pressArrival,
+    note: linePresses.note,
+    blocksRepeat,
+    noteSent,
+  }
 
   return (
     <div
@@ -608,14 +626,11 @@ export function SuggestionBar({
           buttons={fight.buttons}
           disabled={disabled}
           onPress={fight.onPress}
-          guard={{
-            blocks: linePresses.blocks,
-            pressArrival,
-            note: linePresses.note,
-            blocksRepeat,
-            noteSent,
-          }}
+          guard={buttonGuard}
         />
+      )}
+      {favorites !== null && (
+        <FavoriteButtons {...favorites} disabled={disabled} guard={buttonGuard} />
       )}
       {picked !== null && (
         <PickedWordButton

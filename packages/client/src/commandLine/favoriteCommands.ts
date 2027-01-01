@@ -26,6 +26,9 @@ export function favoriteText(value: string): string | null {
   return text === '' || [...text].length > TEXT_MAX ? null : text
 }
 
+/** 추천 줄에서 버튼을 가르는 값. 종류로 시작해 다른 버튼의 키와 겹치지 않는다. */
+export const favoriteKeyOf = (text: string): string => JSON.stringify(['favorite', text])
+
 /** `암호 북`이나 `암호 비밀!`은 다른 명령으로 풀리므로, `암호`가 든 줄은 풀지 않고 뺀다. */
 const isSafeCommand = (line: string): boolean =>
   !line.includes(PASSWORD_WORD) && interpretCommandLine(line).kind === 'command'

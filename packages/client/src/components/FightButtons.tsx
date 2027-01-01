@@ -11,14 +11,14 @@ import { fightKeyOf, type FightButton } from '../commandLine/fightButtons'
 import { preventHeldEnter } from './pressOnce'
 import styles from './SuggestionBar.module.css'
 
-/** key는 버튼의 키(`fightKeyOf`)다. */
-interface FightPressGuard {
+/** 이어 누르는 버튼의 누름을 거르는 것. 자주 쓰는 명령(FavoriteButtons)도 함께 쓴다. key는 버튼의 키다. */
+export interface ButtonPressGuard {
   /** 다른 것을 두드리던 자리에 온 것이거나, 줄이 저절로 바뀐 직후면 참. */
   blocks: (event: MouseEvent, key: string) => boolean
   /** 막 온 버튼을 눌렀으면 참. */
   pressArrival: (key: string, at: number) => boolean
   /**
-   * 누른 자리를 적는다. 막 온 버튼이거나 거듭 누른 `마셔`라 보내지 않은 누름도 적어, 이어 두드리는 동안 그 자리로 온 것이
+   * 누른 자리를 적는다. 막 온 버튼이거나 거듭 눌러 보내지 않은 누름도 적어, 이어 두드리는 동안 그 자리로 온 것이
    * 나가지 않게 한다.
    */
   note: (event: MouseEvent, key: string) => void
@@ -32,7 +32,7 @@ interface FightPressGuard {
 
 interface FightButtonsProps {
   buttons: readonly FightButton[]
-  guard: FightPressGuard
+  guard: ButtonPressGuard
   onPress: (button: FightButton) => void
   /** 미연결 시 송신 차단. */
   disabled: boolean | undefined

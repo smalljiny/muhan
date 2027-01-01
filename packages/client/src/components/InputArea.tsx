@@ -4,6 +4,7 @@
 // 로그의 품목 표에서 상품을 고르면 그 부름말을 채우고 `사`만 추천한다. 채운 줄에서 벗어나면 고른 것을 푼다.
 // 모르는 명령을 보낸 뒤에는 글을 치거나 추천 줄로 다른 명령을 보낼 때까지 고쳐 쓴 글과 `도움말`을 추천한다.
 // 터치 화면에서 싸우는 동안에는 빈 입력줄의 추천 줄에 싸움 버튼을 둔다(useFightButtons.ts).
+// 그 뒤에는 싸우지 않을 때에도 자주 쓰는 명령을 둔다. 모르는 명령의 추천 중에는 고쳐 쓴 글이 밀려나지 않게 감춘다.
 // 싸우지 않는 것이 확실하면 `도망`이 흐리다. 터치 배치에서는 막 옮겨 온 `숨어`를 손가락이나 마우스로 누른 것을 막는다.
 // 터치 화면에서는 채우기만 하는 추천 버튼의 끝에 `›`가 있다. 맞는 이름이 더 있으면 버튼 뒤에서 알린다(useSuggestions.ts).
 // 입력줄이 비었고 방의 대상이 더 있으면 `더 보기`를 두고, 누르면 부르는 쪽이 방 패널을 연다.
@@ -96,6 +97,8 @@ export interface InputAreaProps {
   channelFilter: ChannelFilterState
   textSize: TextSizeState
   tellSound: TellSoundState
+  /** 터치 배치의 추천 줄에 둘 자주 쓰는 명령. 넣은 차례다. */
+  favoriteCommands?: readonly string[] | undefined
   /** 품목 표에서 고른 상품. 있으면 그 상품을 사는 글만 추천한다. */
   picked: PickedProduct | null
   /** 입력줄이 고른 상품에서 벗어났다. */
@@ -332,6 +335,7 @@ export function InputArea({
   channelFilter,
   textSize,
   tellSound,
+  favoriteCommands = [],
   picked,
   onUnpick,
   fillRequest,
@@ -380,8 +384,9 @@ export function InputArea({
   const { onSubmit } = commandLine
   const presses = linePresses({ narrow, focusLine, changeLine, fill, onSubmit })
   const idle = !composing && text.trim() === ''
+  const sendButtonsShown = touch && !typing && picked === null && idle
   const fight = useFightButtons({
-    shown: touch && !typing && picked === null && idle,
+    shown: sendButtonsShown,
     combat,
     room,
     knownSpells,
@@ -457,6 +462,11 @@ export function InputArea({
             text={text}
             idle={idle}
             fight={fight}
+            favorites={
+              sendButtonsShown && unknown === null
+                ? { commands: favoriteCommands, onPress: onSubmit }
+                : null
+            }
             fleeOff={touch && cannotFlee(combat)}
             picked={
               pickedWord === '' ? null : { text: pickedWord, onClear: clearPicked, focusHandlers }

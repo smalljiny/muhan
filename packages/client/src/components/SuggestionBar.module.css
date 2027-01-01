@@ -46,6 +46,14 @@
   color: var(--color-action);
 }
 
+/* 사람이 넣은 글이라 길 수 있다. 줄이지 않은 글이 접근 이름으로 남는다. */
+.favorite {
+  max-width: 10em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .name {
   color: var(--color-text-heading);
 }

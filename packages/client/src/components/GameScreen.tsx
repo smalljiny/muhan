@@ -3,7 +3,8 @@
 // - 좁은 화면: 한 단이고 세 패널은 `메뉴`에서 골라 아래에서 연다. 터치 화면에서는 추천 줄의 `더 보기`도 방 패널을 연다.
 //   `설정` 패널과 `메뉴`가 든 출구 줄은 이때만 그린다. 터치 배치에서는 출구 줄, 방 패널, 소지품 패널이
 //   누르던 자리로 온 다른 버튼을 막게 하고, 처음 들어온 사람의 안내가 버튼으로 하는 법을 적게 하며, `설정` 패널에
-//   자주 쓰는 명령을 둔다. 전당포와 수리점에서는 소지품 패널이 배치와 상관없이 막는다.
+//   자주 쓰는 명령을 고르는 구역을 둔다. 고른 명령은 입력 영역에도 넘겨 추천 줄의 버튼이 된다. 전당포와 수리점에서는
+//   소지품 패널이 배치와 상관없이 막는다.
 // 품목 표에서 고른 상품과 설정 표가 입력줄에 채울 말은 로그와 입력 영역이 함께 쓰므로 여기서 든다.
 // 싸움 상태와 이벤트는 입력 영역에 넘겨, 윗선의 색과 터치 화면의 싸움 버튼, `도망`의 흐림을 정하게 한다. 싸우는 상대는 방
 // 패널에도 넘겨, 그 몬스터의 행에 `교전 중`을 적게 한다.
@@ -50,7 +51,7 @@ export interface GameScreenProps {
   firstSteps?: FirstStepsState
   textSize: TextSizeState
   tellSound: TellSoundState
-  /** 터치 배치의 `설정` 패널에서 고르는 자주 쓰는 명령. */
+  /** 자주 쓰는 명령. 터치 배치의 `설정` 패널에서 고르고 추천 줄에 버튼으로 둔다. */
   favorites?: FavoriteCommandPickerProps
   regionMap: RegionMapView
   errors: OverlaidErrors
@@ -224,6 +225,7 @@ export function GameScreen({
           channelFilter={channelFilter}
           textSize={textSize}
           tellSound={tellSound}
+          favoriteCommands={favorites?.commands}
           picked={picked}
           onUnpick={() => setPicked(null)}
           fillRequest={fillRequest}

@@ -150,24 +150,25 @@ pnpm knip
   두드린 손가락이 다음 행을 누르지 않게 막는다. (#559)
   ```
 
-### [ ] Story 4: 보낸 버튼을 기억하는 훅을 싸움 버튼 밖에서도 쓰게 한다
+### [x] Story 4: 보낸 버튼을 기억하는 훅을 싸움 버튼 밖에서도 쓰게 한다
 - **Type**: refactor
 - **Goal**: 누른 자리와 보낸 때를 기억하는 코드가 싸움 버튼이 아닌 버튼의 키도 받게 하고, 지금의 동작은 그대로 둔다.
 - **Tasks**:
-  - [ ] T4.1 — useSentFight를 useSentButton으로 바꾸고 시계를 나눈다
+  - [x] T4.1 — useSentFight를 useSentButton으로 바꾸고 시계를 나눈다
     - `packages/client/src/components/useSentFight.ts`를 `useSentButton.ts`로 옮긴다. `lastFight`는 `lastSentKey`로 바꾼다
     - `blocksDrink(key, at)`를 `blocksRepeat(key, clock, at)`로 바꾼다. 보낸 때를 `clock`마다 따로 적는다. 막은 누름부터 다시 재지 않는 것과 `cleared`로 되돌리는 것은 그대로다
     - `FightButtons.tsx`는 `마셔`에 `clock`으로 `'drink'`를 넘긴다. 약의 이름이 달라도 막는 것이 그대로다
-  - [ ] T4.2 — useLinePressGuard와 useArrivals의 이름을 맞춘다
+  - [x] T4.2 — useLinePressGuard와 useArrivals의 이름을 맞춘다
     - `SuggestionBar.tsx`의 `LinePress.fightKey`와 같은 이름의 인자를 `buttonKey`로, `DrawnLine.lastFight`를 `lastSentKey`로 바꾸고 주석을 "이어 누르는 버튼"으로 고친다
     - `ATTACK_KEY`의 예외, `drawnKeys`, `fightLabels`, `content`는 건드리지 않는다
-  - [ ] T4.3 — 시험을 고치지 않고 통과하는지 확인한다
+  - [x] T4.3 — 시험을 고치지 않고 통과하는지 확인한다
 - **Completion Criteria**:
-  - [ ] `git diff --stat HEAD -- 'packages/client/src/*.test.ts' 'packages/client/src/*.test.tsx'`의 출력이 비어 있다(git의 `*`는 하위 폴더까지 맞는다)
-  - [ ] `pnpm --filter client exec vitest run src/components/SuggestionBar. src/App.fightButtons.test.tsx src/commandLine/fightButtons.test.ts`가 통과하고 `Test Files`가 9다(`SuggestionBar.`로 시작하는 것이 7개)
-  - [ ] `grep -rnwE 'useSentFight|lastFight|blocksDrink|fightKey' packages/client/src --include='*.ts' --include='*.tsx'`가 출력 없이 1로 끝난다
-  - [ ] `pnpm exec prettier --check packages/client/src/components/useSentButton.ts packages/client/src/components/FightButtons.tsx packages/client/src/components/SuggestionBar.tsx`가 통과한다
-  - [ ] 전체 검사가 통과한다
+  - [x] `git diff --stat HEAD -- 'packages/client/src/*.test.ts' 'packages/client/src/*.test.tsx'`의 출력이 비어 있다(git의 `*`는 하위 폴더까지 맞는다)
+  - [x] `pnpm --filter client exec vitest run src/components/SuggestionBar. src/App.fightButtons.test.tsx src/commandLine/fightButtons.test.ts`가 통과하고 `Test Files`가 9다(`SuggestionBar.`로 시작하는 것이 7개)
+  - [x] `grep -rnwE 'useSentFight|lastFight|blocksDrink|fightKey' packages/client/src --include='*.ts' --include='*.tsx'`가 출력 없이 1로 끝난다
+  - [x] `pnpm exec prettier --check packages/client/src/components/useSentButton.ts packages/client/src/components/FightButtons.tsx packages/client/src/components/SuggestionBar.tsx`가 통과한다
+  - [x] 전체 검사가 통과한다
+- **Done**: 7d7940d4d6945fd7e2f37ce65fcd5932aef994f5
 - **Commit**: `refactor(client): 보낸 버튼의 기억을 싸움 버튼 밖에서도 쓰게 한다`
   ```
   거듭 누름을 재는 시계를 이름으로 나눈다. 동작은 바뀌지 않는다.
