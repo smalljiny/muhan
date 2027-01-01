@@ -217,6 +217,7 @@ describe('GameLog admin:result rows', () => {
 
     const code = screen.getByRole('listitem').querySelector('code')
     expect(code).toHaveStyle({ whiteSpace: 'pre-wrap' })
-    expect(code?.textContent?.split('\n')).toHaveLength(3)
+    // 머리, 구분선과 한 사람의 세 줄이다.
+    expect(code?.textContent?.split('\n')).toHaveLength(5)
   })
 })

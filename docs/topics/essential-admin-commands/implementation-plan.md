@@ -289,11 +289,11 @@ pnpm knip
   종료를 본다. (#533)
   ```
 
-### [ ] Story 7: 입력줄에서 세 명령을 보낸다
+### [x] Story 7: 입력줄에서 세 명령을 보낸다
 - **Type**: tdd
 - **Goal**: `*방송`, `*누구`, `*제한`과 줄여 친 꼴을 `admin:run`으로 보내고, 권한이 없는 사람의 화면은 지금과 같게 둔다.
 - **Tasks**:
-  - [ ] T7.1 — 해석과 곁가지 동작의 시험을 먼저 쓰고 실패를 확인한다
+  - [x] T7.1 — 해석과 곁가지 동작의 시험을 먼저 쓰고 실패를 확인한다
     - 새 파일 `packages/client/src/commandLine/interpretAdminCommand.test.ts`
     - 명령이 되는 것: `*방송`, `*broad`, `*누구`, `*users`, `*제한`, `*lock`과 줄인 꼴 `*누`, `*제`, `*b`, `*u`, `*loc`
     - 그대로인 것: `*방`(`dm_rmstat`), `*l`(`dm_log`), `*누구든`(`dm_list`), `*활성`, `*정보`
@@ -303,21 +303,22 @@ pnpm knip
     - `interpretCommandLine.tooLong.test.ts`: 512자는 나가고 513자는 지금과 같은 문구로 거부한다
     - `commandCorrections.test.ts`: `*누그`, `*방송 안녕`, `*제힌`에 세 명령이 추천되지 않는다. 다른 추천은 그대로다
     - `App.unknownCommand.test.tsx`: 세 명령을 친 뒤 `debug:echo:result`가 오면 로그 문구, 입력줄, 이전 명령, 추천이 `*활성`을 쳤을 때와 같다
-  - [ ] T7.2 — interpretAdminCommand를 만들어 해석에 잇는다
+  - [x] T7.2 — interpretAdminCommand를 만들어 해석에 잇는다
     - 새 파일 `packages/client/src/commandLine/interpretAdminCommand.ts`. 처리기 이름 `dm_broadecho`, `dm_users`, `dm_loadlockout`만 맡는다
     - `interpretCommandLine.ts`의 `chatHeadOf(line)`을 쓰는 가지 옆에 둔다. 친 줄과 동사 앞의 글을 받고 토크나이저의 결과는 쓰지 않는다
     - 길이 검사는 `interpretCommandLine`에서 `admin:run`도 보게 한다. 문구와 상한은 그대로 쓴다
-  - [ ] T7.3 — 추천에서 관리 명령을 뺀다
+  - [x] T7.3 — 추천에서 관리 명령을 뺀다
     - `commandCorrections.ts`의 `isUsable`이 `admin:run`으로 풀리는 글을 거른다. 까닭을 주석으로 적는다
     - `packages/client/src/commandLine/favoriteCommands.ts`가 이미 병합돼 있으면 거기의 후보에서도 뺀다. 지금은 `passthrough`라 후보에 나오지 않는 글이다. 그 시험 파일에 세 명령을 더한다
-  - [ ] T7.4 — 다른 입력의 해석이 그대로인지 확인한다
+  - [x] T7.4 — 다른 입력의 해석이 그대로인지 확인한다
 - **Completion Criteria**:
-  - [ ] RED 확인: T7.1의 시험 가운데 해석과 긴 줄의 시험이 T7.2 전에 실패한다. 추천의 시험은 T7.2 뒤, T7.3 전에 실패한다
-  - [ ] `pnpm --filter client exec vitest run src/commandLine/interpretAdminCommand.test.ts src/commandLine/interpretCommandLine.test.ts src/commandLine/interpretCommandLine.tooLong.test.ts src/commandLine/interpretCommandLine.say.test.ts src/commandLine/interpretCommandLine.property.test.ts src/commandLine/commandCorrections.test.ts src/commandLine/suggestions.test.ts src/App.unknownCommand.test.tsx`가 통과하고 `Test Files`가 8이다
-  - [ ] 다른 입력의 해석이 그대로다: 기존 시험의 기대값을 고치지 않고 통과한다. 세 동사를 `passthrough`로 적어 둔 기대값이 나오면 그것만 고치고 보고에 적는다
-  - [ ] 권한 없는 화면이 지금과 같다: 로그 문구, 입력줄, 이전 명령, 추천을 `*활성`과 견주는 시험이 있다
-  - [ ] `App.tsx`, `InputArea.tsx`, `SuggestionBar.tsx`를 고치지 않았다
-  - [ ] 바꾼 파일의 서식과 전체 검사가 통과한다
+  - [x] RED 확인: T7.1의 시험 가운데 해석과 긴 줄의 시험이 T7.2 전에 실패한다. 추천의 시험은 T7.2 뒤, T7.3 전에 실패한다
+  - [x] `pnpm --filter client exec vitest run src/commandLine/interpretAdminCommand.test.ts src/commandLine/interpretCommandLine.test.ts src/commandLine/interpretCommandLine.tooLong.test.ts src/commandLine/interpretCommandLine.say.test.ts src/commandLine/interpretCommandLine.property.test.ts src/commandLine/commandCorrections.test.ts src/commandLine/suggestions.test.ts src/App.unknownCommand.test.tsx`가 통과하고 `Test Files`가 8이다
+  - [x] 다른 입력의 해석이 그대로다: 기존 시험의 기대값을 고치지 않고 통과한다. 세 동사를 `passthrough`로 적어 둔 기대값이 나오면 그것만 고치고 보고에 적는다
+  - [x] 권한 없는 화면이 지금과 같다: 로그 문구, 입력줄, 이전 명령, 추천을 `*활성`과 견주는 시험이 있다
+  - [x] `App.tsx`, `InputArea.tsx`, `SuggestionBar.tsx`를 고치지 않았다
+  - [x] 바꾼 파일의 서식과 전체 검사가 통과한다
+- **Done**: dc44442348ebb55349b534b0d8c014b605c3ce1c
 - **Commit**: `feat(client): 입력줄에서 방송, 접속자, 제한 명령을 보낸다`
   ```
   클라이언트는 역할을 모르므로 인자가 틀려도 그대로 보낸다. 명령이
@@ -344,7 +345,7 @@ pnpm knip
 - **Commit**: `test(client): 공지와 접속자 표가 좁은 화면에서 읽히는지 본다`
   ```
   긴 공지와 긴 이름이 320px에서도 잘리거나 넘치지 않는 것을
-  확인한다. (#533)
+  확인한다. 한 줄에 들지 않던 접속자 표는 한 사람을 세 줄로 나눈다. (#533)
   ```
 
 ### [ ] Story 9: 기준 문서
