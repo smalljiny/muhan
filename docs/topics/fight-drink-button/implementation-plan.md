@@ -97,12 +97,12 @@ Story는 셋이고 1 → 2 → 3 순서로 한다. 거듭 누름을 막는 규�
   아직 이 버튼을 내놓는 곳이 없어 화면은 그대로다.
   ```
 
-### [ ] Story 2: 싸우는 동안 마지막에 마신 약의 버튼을 보인다
+### [x] Story 2: 싸우는 동안 마지막에 마신 약의 버튼을 보인다
 
 - **Type**: tdd
 - **Goal**: 스펙 §3.1의 조건이 맞으면 싸움 버튼의 끝에 `<약 이름> 마셔`가 있고, 누르면 소지품 패널의 `마셔`와 같은 것이 나간다. Story 1이 먼저 있어야 한다.
 - **Tasks**:
-  - [ ] T2.1 — fightButtons.test.ts에 보일 약의 실패하는 시험을 쓴다
+  - [x] T2.1 — fightButtons.test.ts에 보일 약의 실패하는 시험을 쓴다
     - `World`에 `inventory`를 더하고 기본값은 `null`로 둔다. 그러면 기존 기대값은 그대로다. `fightButtonsFor`를 직접 부르는 두 곳(`방을 모르면 버튼이 없다`, `이벤트를 훑지 않고 빈 배열이다`)에도 넣는다. 이벤트를 훑지 않는 시험에는 마실 것이 든 소지품을 주어, 싸우지 않으면 소지품이 있어도 비는 것을 본다.
     - 있다: 마신 것과 이름이 같은 마실 것이 있으면 `공격` 뒤, 기술이나 주문이 있으면 그 뒤다. 이름표는 이름 전체다.
     - 고르는 것: 착용한 것, `useVerb`가 `read`이거나 없는 것, 이름의 앞부분만 같은 것은 건너뛰고 첫째를 고른다. 첫 병이 없어지면 같은 이름의 둘째 병의 `objectId`가 되고 `fightKeyOf`는 그대로다.
@@ -110,39 +110,40 @@ Story는 셋이고 1 → 2 → 3 순서로 한다. 거듭 누름을 막는 규�
     - 경계: `session:entered`와 `session:resumed` 앞의 것은 쓰지 않는다. 소지품이 `null`이거나 마신 적이 없으면 없다.
     - 상대가 보이지 않음: `opponents`가 비었을 때, 상대가 방에 없을 때, 가려진 방, `room: null`에서 `마셔` 하나만 있다.
     - 없는 쪽의 단언은 고치기 전에도 통과하는 보존용이다.
-  - [ ] T2.2 — App.fightButtons.test.tsx에 보내기와 없는 때의 시험을 쓴다
+  - [x] T2.2 — App.fightButtons.test.tsx에 보내기와 없는 때의 시험을 쓴다
     - `fightLabels`가 거르는 이름에 `마셔`를 더한다. 약의 이름은 `푸른 회복수`로 하고 `p1`, `p2` 두 병을 둔다. 기존 `renderFight`에 `inventorySnapshotEvent`와 `item:consumed`를 넘기면 막 온 동안이 지난 화면이 된다.
     - 누르면 `{ type: 'item:drink', objectId: 'p1' }`이 나가고 명령 줄은 `푸른 마셔`다. 소지품 패널을 열어 첫 병의 `마셔`를 누른 프레임과 명령 줄도 같은지 견준다. 패널을 여는 법은 `App.selfPanelTapGuard.test.tsx`의 `pickMenu('소지품')`을 따른다.
     - 100ms 뒤에 다시 누르면 나가지 않는다. `p1`이 `inventory:removed`로 빠지고 700ms가 지난 뒤 누르면 `p2`가 나간다. 마지막 병이 빠지면 버튼이 사라진다.
     - 눌러도 입력줄의 글과 초점이 그대로이고, 모르는 명령 뒤의 추천은 물러난다.
     - 보이는 상대가 없는 싸움에서는 `도망` 바로 뒤에 `마셔`가 온다.
     - 글이 있을 때, 품목 표에서 상품을 고른 때, 입력하는 동안, 한 줄 대화와 글쓰기 중, 끊긴 때, 터치 배치가 아닌 세 화면에는 없다. 이 단언은 보존용이므로, 먼저 같은 이벤트로 버튼이 있는 것을 보거나 `봐`가 있는 것을 함께 본다.
-  - [ ] T2.3 — fightButtonsFor가 소지품을 받아 마셔를 끝에 둔다
+  - [x] T2.3 — fightButtonsFor가 소지품을 받아 마셔를 끝에 둔다
     - `packages/client/src/commandLine/fightButtons.ts`: `FightButtonInput`에 필수 필드 `inventory: InventoryState | null`을 더한다. 마신 약의 이름은 `findLatest`로 찾고, `InventoryState`에서 첫 물건을 고르는 함수를 따로 둔다.
     - 상대가 없다고 바로 빈 배열을 돌려주지 않는다. 상대의 버튼(없으면 빈 배열) 뒤에 `마셔`를 붙인다. `combat?.fighting !== true`의 이른 반환은 맨 앞에 남긴다.
     - 머리 주석의 "최대 둘이다"와 `fightButtonsFor` 위의 "보이는 상대가 없으면 비어 있다"를 고치고, 마신 약만 보이는 까닭을 적는다.
-  - [ ] T2.4 — useFightButtons와 InputArea가 소지품을 넘긴다
+  - [x] T2.4 — useFightButtons와 InputArea가 소지품을 넘긴다
     - `useFightButtons.ts`: `inventory`를 받아 `fightButtonsFor`와 `useMemo`의 의존 목록에 넣는다.
     - `InputArea.tsx`: 이미 있는 `inventory` prop을 `useFightButtons`에 넘긴다. `events` prop의 주석에 마지막에 마신 약을 더한다.
     - 필수 필드라 빠뜨린 곳은 `type-check`가 알린다. `fightButtonsFor`를 부르는 곳은 `useFightButtons.ts`와 `fightButtons.test.ts`뿐이고, `useFightButtons`를 부르는 곳은 `InputArea.tsx`뿐이다.
-  - [ ] T2.5 — 가짜 서버 e2e로 자리와 크기, 누름을 확인한다
+  - [x] T2.5 — 가짜 서버 e2e로 자리와 크기, 누름을 확인한다
     - `packages/client/e2e/fightButtons.spec.ts`: `enter`가 화면 크기를 받게 하고 기본값은 `PHONE`으로 둔다. 폭 320px은 `screenFit.ts`의 `NARROW_PHONE`을 쓴다.
     - 폭 320px과 390px마다: `FIGHT`를 보내고 `도망`과 `공격`의 상자를 잰다. 소지품 스냅샷, `차기`의 결과(`COMBAT_EVENT_SAMPLES`의 `skill:meleeResult`를 들쥐와 `kick`으로 바꾼 것), `item:consumed`를 보낸 뒤 두 상자가 그대로이고 둘 다 스크롤 없이 보인다.
     - 320px에서는 `마셔`가 처음에 다 보이지 않는 것(`not.toBeInViewport({ ratio: 1 })`)을 먼저 본다. 두 폭 모두 `expectTouchable`로 밀어서 누를 수 있고 높이가 44px 이상인지 본다.
     - `pause`로 막 온 동안을 보낸 뒤 `pressTwice`로 누르면 `{ type: 'item:drink', objectId }`가 한 번만 나간다.
-  - [ ] T2.6 — 기존 시험에서 버튼이 느는 곳과 낡은 설명을 고친다
+  - [x] T2.6 — 기존 시험에서 버튼이 느는 곳과 낡은 설명을 고친다
     - 찾아본 결과 `item:consumed`와 마실 것을 함께 두고 싸우는 기존 시험은 없다. `App.itemUse.test.tsx`, `e2e/selfPanelTapGuard.spec.ts`, `e2e/textSize.spec.ts`는 싸우지 않고, `App.suggestionCues.test.tsx`, `App.fleeButton.test.tsx`, `App.engagedState.test.tsx`, `e2e/engagedState.spec.ts`는 약을 마시지 않는다. 기존 기대값은 고치지 않는다.
     - `packages/client/e2e/engagedState.spec.ts`의 `UNSEEN_FIGHT` 주석("추천 줄에 싸움 버튼이 더해지지 않는다")에 마신 약이 없어 그렇다고 적는다.
 - **Completion Criteria**:
-  - [ ] T2.1, T2.2, T2.5에서 버튼이 있다고 보는 단언이 구현 전 코드에서 실패하는 것을 확인했고, 없다고 보는 단언은 보존용이라고 적었다
-  - [ ] `pnpm --filter client exec vitest run src/commandLine/fightButtons.test.ts src/App.fightButtons.test.tsx src/App.fleeButton.test.tsx src/App.suggestionCues.test.tsx src/App.engagedState.test.tsx src/App.itemUse.test.tsx src/components/SuggestionBar.fight.test.tsx`가 시험 파일 7개를 돌리고 exit 0이다
-  - [ ] `pnpm --filter client exec playwright test e2e/fightButtons.spec.ts --workers=3`이 exit 0이고 320px과 390px의 새 시험이 실행된다
-  - [ ] `pnpm --filter client exec playwright test e2e/engagedState.spec.ts e2e/phoneKeyboard.spec.ts e2e/suggestionBar.spec.ts e2e/suggestionCues.spec.ts e2e/selfPanelTapGuard.spec.ts --workers=3`이 exit 0이다
-  - [ ] `grep -rn '최대 둘' packages/client/src --include='*.ts' --include='*.tsx'`가 아무것도 내지 않고 exit 1이다
-  - [ ] `git diff --name-only HEAD -- packages/server packages/shared`가 커밋 전에 아무것도 내지 않는다
-  - [ ] `git diff --stat HEAD -- packages/client/src/useGameActions.ts packages/client/src/components/InventoryPanel.tsx`가 커밋 전에 아무것도 내지 않는다(소지품 패널의 `마셔`가 그대로다)
-  - [ ] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 모두 exit 0이다
-  - [ ] `pnpm exec prettier --check <이 Story에서 고친 packages 아래 파일>`이 exit 0이다
+  - [x] T2.1, T2.2, T2.5에서 버튼이 있다고 보는 단언이 구현 전 코드에서 실패하는 것을 확인했고, 없다고 보는 단언은 보존용이라고 적었다
+  - [x] `pnpm --filter client exec vitest run src/commandLine/fightButtons.test.ts src/App.fightButtons.test.tsx src/App.fleeButton.test.tsx src/App.suggestionCues.test.tsx src/App.engagedState.test.tsx src/App.itemUse.test.tsx src/components/SuggestionBar.fight.test.tsx`가 시험 파일 7개를 돌리고 exit 0이다
+  - [x] `pnpm --filter client exec playwright test e2e/fightButtons.spec.ts --workers=3`이 exit 0이고 320px과 390px의 새 시험이 실행된다
+  - [x] `pnpm --filter client exec playwright test e2e/engagedState.spec.ts e2e/phoneKeyboard.spec.ts e2e/suggestionBar.spec.ts e2e/suggestionCues.spec.ts e2e/selfPanelTapGuard.spec.ts --workers=3`이 exit 0이다
+  - [x] `grep -rn '최대 둘' packages/client/src --include='*.ts' --include='*.tsx'`가 아무것도 내지 않고 exit 1이다
+  - [x] `git diff --name-only HEAD -- packages/server packages/shared`가 커밋 전에 아무것도 내지 않는다
+  - [x] `git diff --stat HEAD -- packages/client/src/useGameActions.ts packages/client/src/components/InventoryPanel.tsx`가 커밋 전에 아무것도 내지 않는다(소지품 패널의 `마셔`가 그대로다)
+  - [x] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 모두 exit 0이다
+  - [x] `pnpm exec prettier --check <이 Story에서 고친 packages 아래 파일>`이 exit 0이다
+- **Done**: f90701506619733d152724c03f1ec552a9e03686
 - **Commit**: `feat(client): 싸우는 동안 마지막에 마신 약의 마셔를 추천한다`
   ```
   터치 배치의 싸움 버튼 끝에 마지막에 마신 것과 이름이 같은 약을 둔다.
