@@ -2,7 +2,7 @@
 // - 서버가 보낸 가는 곳만 보인다. 모르는 곳은 점선과 `?`로 가르고 짐작하지 않는다.
 // - 지금 방과 잇는 선은 접근성 트리에서 빠져, 스크린 리더는 갈 수 있는 출구만 읽는다. 지금 방의 이름은 로그의 방 띠가 읽어 준다.
 // - 그 밖의 출구를 한 상자에 모으려고 ul 대신 role을 적는다. ul의 자식은 li뿐이어야 한다.
-import type { CSSProperties } from 'react'
+import type { CSSProperties, MouseEvent } from 'react'
 
 import styles from './ExitMap.module.css'
 import { exitKeys, exitLayout, type ExitLayout, type ExitSpot, type ExitTo } from './exitLayout'
@@ -17,6 +17,8 @@ export interface ExitMapProps {
   exitPlaces: readonly (string | null)[]
   /** 출구 이름을 가공 없이 넘긴다. */
   onMove: (direction: string) => void
+  /** 참을 돌려주면 그 누름을 버린다. */
+  isStrayTap?: (event: MouseEvent, direction: string) => boolean
   disabled?: boolean
 }
 
@@ -70,7 +72,14 @@ function SpotText({ name, place, at }: ExitSpot) {
   )
 }
 
-export function ExitMap({ roomName, exits, exitPlaces, onMove, disabled }: ExitMapProps) {
+export function ExitMap({
+  roomName,
+  exits,
+  exitPlaces,
+  onMove,
+  isStrayTap,
+  disabled,
+}: ExitMapProps) {
   // 누른 버튼이 이동으로 사라져도 초점이 출구에 남게 한다.
   const keeper = useFocusKeeper()
   const layout = exitLayout(exits, exitPlaces)
@@ -82,7 +91,9 @@ export function ExitMap({ roomName, exits, exitPlaces, onMove, disabled }: ExitM
     'aria-label': `${exit.name}, ${placeText(exit.place)}`,
     'data-unknown': exit.place === null ? '' : undefined,
     disabled,
-    onClick: () => onMove(exit.name),
+    onClick: (event: MouseEvent) => {
+      if (!isStrayTap?.(event, exit.name)) onMove(exit.name)
+    },
   })
 
   return (

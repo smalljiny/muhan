@@ -19,22 +19,23 @@
 
 ## Story List
 
-### [ ] Story 1: 출구 줄의 훅에서 출구라는 이름을 뗀다
+### [x] Story 1: 출구 줄의 훅에서 출구라는 이름을 뗀다
 - **Type**: refactor
 - **Goal**: 누르던 자리로 온 다른 버튼을 가리는 훅을 출구 줄과 방 패널이 함께 쓸 수 있는 이름으로 바꾸고, 출구 줄의 동작은 그대로 둔다.
 - **Tasks**:
-  - [ ] T1.1 — useExitTapGuard.ts를 useStrayTapGuard.ts로 옮기고 이름을 바꾼다
+  - [x] T1.1 — useExitTapGuard.ts를 useStrayTapGuard.ts로 옮기고 이름을 바꾼다
     - `packages/client/src/components/useExitTapGuard.ts`를 `git mv`로 옮긴다.
     - 훅, 인터페이스, 필드를 "계획에서 정한 것"의 표대로 바꾼다. 판정과 상수(`RAPID_PRESS_MS`, `SAME_SPOT_PX`)는 건드리지 않는다.
     - 머리 주석과 안의 주석에서 출구만 가리키는 말을 "다른 일의 버튼"으로 고치고, 키가 같으면 같은 일로 본다는 것을 적는다.
-  - [ ] T1.2 — ExitRow.tsx가 새 훅을 쓰게 한다
+  - [x] T1.2 — ExitRow.tsx가 새 훅을 쓰게 한다
     - import와 호출만 바꾼다. 키는 지금처럼 출구 이름이다.
-  - [ ] T1.3 — 전부터 있던 출구 줄의 테스트를 고치지 않고 돌린다
+  - [x] T1.3 — 전부터 있던 출구 줄의 테스트를 고치지 않고 돌린다
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/components/ExitRow.test.tsx src/App.exitTapGuard.test.tsx`가 통과한다
-  - [ ] `git diff HEAD --stat -- 'packages/client/src/*.test.tsx' 'packages/client/e2e/*.ts'`의 출력이 비어 있다(커밋 전에 본다. git의 `*`는 하위 폴더까지 맞는다)
-  - [ ] `grep -rnE 'useExitTapGuard|ExitPress' packages/client/src packages/client/e2e`는 0건이다(출력 없이 종료 코드 1)
-  - [ ] `pnpm --filter client type-check`와 `pnpm --filter client lint`가 통과한다
+  - [x] `pnpm --filter client exec vitest run src/components/ExitRow.test.tsx src/App.exitTapGuard.test.tsx`가 통과한다
+  - [x] `git diff HEAD --stat -- 'packages/client/src/*.test.tsx' 'packages/client/e2e/*.ts'`의 출력이 비어 있다(커밋 전에 본다. git의 `*`는 하위 폴더까지 맞는다)
+  - [x] `grep -rnE 'useExitTapGuard|ExitPress' packages/client/src packages/client/e2e`는 0건이다(출력 없이 종료 코드 1)
+  - [x] `pnpm --filter client type-check`와 `pnpm --filter client lint`가 통과한다
+- **Done**: f7d0acb8ebc53682ebbb04d009690013df2849f1
 - **Commit**: `refactor(client): 누르던 자리의 누름을 가리는 훅에서 출구 이름을 뗀다`
   ```
   방 패널도 같은 규칙을 쓸 수 있게 useStrayTapGuard로 바꾼다. 출구 줄의 동작은
