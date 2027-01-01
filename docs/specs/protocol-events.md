@@ -420,6 +420,7 @@
 
 | 이름 | 기준 문서 |
 |---|---|
+| `admin:result` | [`admin-commands.md`](admin-commands.md) |
 | `board:*` | [`bulletin-boards.md`](bulletin-boards.md) |
 | `chat:acted`·`chat:notice` | [`social-chat.md`](social-chat.md) |
 | `family:*` | [`family-guild.md`](family-guild.md) |

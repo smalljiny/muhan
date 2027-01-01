@@ -326,22 +326,23 @@ pnpm knip
   뺀다. (#533)
   ```
 
-### [ ] Story 8: 휴대폰 폭에서 본 공지와 접속자 표
+### [x] Story 8: 휴대폰 폭에서 본 공지와 접속자 표
 - **Type**: tdd
 - **Goal**: 가짜 서버 e2e로 방송과 접속자 표가 휴대폰 폭에서 읽히는지 확인한다.
 - **Tasks**:
-  - [ ] T8.1 — 방송과 접속자 표의 e2e를 쓴다
+  - [x] T8.1 — 방송과 접속자 표의 e2e를 쓴다
     - 새 파일 `packages/client/e2e/adminCommands.spec.ts`. 견본은 `peopleTables.spec.ts`와 `logTables.spec.ts`이고 `serveGame`과 `screenFit.ts`를 쓴다
     - 320px, 1081px, 1440px에서 본다. 512자 공지, 긴 이름과 긴 방 이름, 투명과 `끊김`이 섞인 여러 사람
     - 화면이 가로로 넘치지 않고 글자가 잘리지 않는다. 사람마다 이름, 방, 쉰 시간을 읽을 수 있다
     - 입력줄에 `안녕 *방송`을 치면 `admin:run`이 나가는 것을 한 번 본다
-  - [ ] T8.2 — 읽히지 않는 폭이 있으면 표의 모양을 고친다
+  - [x] T8.2 — 읽히지 않는 폭이 있으면 표의 모양을 고친다
     - `describeAdminEvent.ts` 안에서 고친다. 지금의 `누구` 표는 바꾸지 않는다
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec playwright test e2e/adminCommands.spec.ts e2e/logTables.spec.ts e2e/peopleTables.spec.ts --workers=3`이 통과한다
-  - [ ] 새 시험이 정말 잡는지 본다: 공지의 줄바꿈 스타일을 잠시 끄거나 표를 일부러 넓혀 실패하는 것을 보고 되돌린다. 결과를 보고에 적는다
-  - [ ] 320px 화면의 그림을 눈으로 확인하고 결과를 보고에 적는다
-  - [ ] 바꾼 파일의 서식과 전체 검사가 통과한다
+  - [x] `pnpm --filter client exec playwright test e2e/adminCommands.spec.ts e2e/logTables.spec.ts e2e/peopleTables.spec.ts --workers=3`이 통과한다
+  - [x] 새 시험이 정말 잡는지 본다: 공지의 줄바꿈 스타일을 잠시 끄거나 표를 일부러 넓혀 실패하는 것을 보고 되돌린다. 결과를 보고에 적는다
+  - [x] 320px 화면의 그림을 눈으로 확인하고 결과를 보고에 적는다
+  - [x] 바꾼 파일의 서식과 전체 검사가 통과한다
+- **Done**: e57a04efb589253ed465a748df24332840849319
 - **Commit**: `test(client): 공지와 접속자 표가 좁은 화면에서 읽히는지 본다`
   ```
   긴 공지와 긴 이름이 320px에서도 잘리거나 넘치지 않는 것을

@@ -39,7 +39,7 @@
 | **E6b** 마법 — 카탈로그·CAST 시전·공격 effect 20종·몬스터 시전(magic, #84) | ✅ 완료 |
 | **E6b** 마법 지속·성장 — spell store·학습/전수·realm 성장·버프/디버프 타이머·비-offensive effect 36종(magic-progression, #85) | ✅ 완료 |
 | **E6d** 경제·은행 — 금화 경제·상점·전당포·수리·소지 한도·은행 물품 보관과 은행 명령(#86·#87·#275) | ✅ 완료 |
-| **명령 연결** — 원본의 플레이어 명령(이동·전투·주문·물건·상점·도둑·대장간·정보·개인 설정, #206) | ✅ 완료 — 관리 명령은 남음(#533) |
+| **명령 연결** — 원본의 플레이어 명령(이동·전투·주문·물건·상점·도둑·대장간·정보·개인 설정, #206) | ✅ 완료 — 관리 명령은 `*방송`·`*누구`·`*제한`이 되고 나머지가 남음(#533) |
 | **E7** 소셜·채널 — 채널·이야기·우편·게시판·추종과 그룹·패거리와 전쟁·결혼·개인 집(#37) | ✅ 완료 |
 | **웹 클라이언트** — 세션 진입·월드 뷰·상태와 물건 패널·명령 입력란·통합 로그·소셜 화면(E9~E13) | ✅ 완료 — 실제 휴대폰과 스크린 리더 확인이 남음(#459·#517·#518) |
 | **테스트 인프라** — 골든 fixture 하네스·property 테스트·전송 왕복 e2e와 CI | ✅ 완료 |
@@ -112,6 +112,13 @@ pnpm --filter server build && pnpm --filter server start   # tsc → node dist/i
 ```
 
 부팅 시퀀스는 `getConfig()` → `connectMongo` → repository 인덱스 `init()` → `loadWorldGraph`(방 2341 인메모리) → Fastify 리슨 순의 fail-fast 체인이다. `/health`는 DB ping 기반 상태를 반환한다.
+
+**관리 명령을 쓸 사람** — 계정의 역할이 `dm` 이상이면 게임 안에서 `*방송`, `*누구`, `*제한`을 쓴다. 역할은 캐릭터 이름으로 찾아 바꾸고, `--yes`가 없으면 미리 보기만 한다. 자세한 것은 [`admin-commands.md`](docs/specs/admin-commands.md)에, 배포한 서버에서 돌리는 방법은 [`docs/deploy.md`](docs/deploy.md#운영-명령)에 있다.
+
+```bash
+pnpm --filter server ops:account show <캐릭터>
+pnpm --filter server ops:account role <캐릭터> dm --yes
+```
 
 **운영용 구성** — 서버 한 대에서 Docker로 웹, 게임 서버, MongoDB를 함께 띄운다(`compose.prod.yml`). 준비, 기동, 갱신, 백업과 복구는 [`docs/deploy.md`](docs/deploy.md)를 따른다. 아래의 개발용 compose와는 다른 구성이다.
 
@@ -275,6 +282,7 @@ docker compose down
 | 문서 | 내용 |
 |------|------|
 | [`account-character.md`](docs/specs/account-character.md) | account 독립 모델·캐릭터 만들기·삭제의 규칙·진입/재개·RBAC seam (E5) |
+| [`admin-commands.md`](docs/specs/admin-commands.md) | 관리 명령 `*방송`·`*누구`·`*제한`의 권한, 기록, 접속 끊기와 운영 명령 `ops:account` (#533) |
 | [`transport-shell.md`](docs/specs/transport-shell.md) | React 클라이언트 WS 인증 접속·프로토콜 왕복·Docker 개발 하네스 (E9-1) |
 | [`session-entry.md`](docs/specs/session-entry.md) | 캐릭터 선택·만들기·삭제 화면과 진입/재개 (E10-1) |
 

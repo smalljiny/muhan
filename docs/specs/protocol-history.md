@@ -4,6 +4,7 @@
 
 새 번호를 맨 위에 더한다. `85 → 86`은 프로토콜 v85를 v86으로 올린 변경이다.
 
+- 103 → 104: #533 관리 명령이다. 명령 `admin:run`(친 줄 `line`과 `action` `broadcast`·`users`·`restrict`), 본인 이벤트 `admin:result`(`users`·`restricted`), `chat:notice`의 종류 `announcement`를 더했다(`protocol/adminCommands.ts`, `adminEvents.ts`, `chatEvents.ts`). 구버전이 새 variant를 거부해 올렸고, 번호는 develop(103) + 1이며 상세는 [`admin-commands.md`](admin-commands.md)가 담당한다.
 - 102 → 103: #459 품목 표의 종류다. `shop:list`의 상품에 필수 키 `kind`(아이템의 종류, 알려 줄 종류가 없으면 `null`)를 더했다(`protocol/shopEvents.ts`). strict 스키마에 필수 키를 더하면 구버전과 서로 거부해 올렸고, 번호는 develop(102) + 1이며 상세는 [`protocol-events.md`](protocol-events.md)가 담당한다.
 - 101 → 102: #459 왼쪽 패널의 이름과 칭호다. `character:stats`에 필수 키 `name`(캐릭터 이름)과 `title`(고른 칭호, 없으면 `null`)을 더했다(`protocol/progressEvents.ts`). strict 스키마에 필수 키를 더하면 구버전과 서로 거부해 올렸고, 번호는 develop(101) + 1이며 상세는 [`protocol-events.md`](protocol-events.md)가 담당한다.
 - 100 → 101: #559 받은 편지의 `편지 지우기`다. `mail:letters`의 편지에 필수 `id`를, `mail:delete`에 선택 키 `letterIds`를 더했다(`protocol/mailEvents.ts`, `mailCommands.ts`). strict 스키마라 구버전이 새 키를 거부하고 새 버전은 `id`가 없는 편지를 거부해 올렸다. 번호는 develop(100) + 1이며 상세는 [`mail.md`](mail.md)가 담당한다.

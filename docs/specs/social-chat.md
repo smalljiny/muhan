@@ -11,7 +11,7 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 | 1 | `chat-channels-and-tell` | 병합(PR #331, v47) |
 | 2 | `social-actions-and-world-notices` (이 문서) | 감정표현 + 전역 공지 + 일일한도 재검토 |
 | 3 | `mail-and-boards` | 후속 |
-| 4 | `family-marriage-follow` | 결혼·이혼 공지는 `chat:notice` kind `married`·`divorced`로 더했다([`marriage.md`](marriage.md)). 패거리 가입·탈퇴 공지는 `familyJoined`·`familyLeft`로 더했다([`family-guild.md`](family-guild.md)). 선전포고와 문주 사망 공지는 `warDeclared`·`warCancelled`·`warAccepted`·`warLost`로 더했다 |
+| 4 | `family-marriage-follow` | 결혼·이혼 공지는 `chat:notice` kind `married`·`divorced`로 더했다([`marriage.md`](marriage.md)). 패거리 가입·탈퇴 공지는 `familyJoined`·`familyLeft`로 더했다([`family-guild.md`](family-guild.md)). 선전포고와 문주 사망 공지는 `warDeclared`·`warCancelled`·`warAccepted`·`warLost`로 더했다. 운영자 공지는 `announcement`로 더했다([`admin-commands.md`](admin-commands.md)) |
 
 이 토픽 안에는 두 묶음이 있고 서로의 코드를 쓰지 않는다. 한 PR로 낸 이유는 와이어 번호를 한 번만 올리고 같은 진입 문서와 표시 파일을 공유하기 때문이다.
 
@@ -92,6 +92,7 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 | `warCancelled` | `family` | `### <family> 패거리에서 선전포고를 취소합니다.` | `special1.c:178-256`, `broadcast` |
 | `warAccepted` | `family` | `### <family> 패거리에서 선전포고를 받아들였습니다.` | `special1.c:178-256`, `broadcast` |
 | `warLost` | `family` | `### [<family>] 패거리의 문주가 죽었습니다.` / `### [<family>] 패거리는 전쟁에서 패했습니다.` (두 줄) | `creature.c:405-517`, `broadcast_all` |
+| `announcement` | `text` | `### <내용>` | `dm4.c:164`, `broadcast_all` |
 
 처치자는 원본 `%1m`이라 플레이어여도 "님"이 없고, 수신자에게 가려지면 `누군가`다. 공지 주인공(입장자·퇴장자·사망자·레벨 상승자) 이름은 가리지 않는다(원본 `%s`).
 
@@ -108,14 +109,15 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 | 패거리 가입·탈퇴 | `ws/handlers/familyCommand.ts`의 `announceFamily` | 가입허가·탈퇴를 확정한 뒤 | 라이브 접속자 전원(본인·`noBroadcast` 포함) |
 | 선전포고 | `ws/handlers/familyWar.ts` | 선포, 취소, 수락으로 상태를 바꾼 뒤 | 선포는 라이브 접속자 전원. 취소와 수락은 `noBroadcast`가 아닌 접속자와, `noBroadcast`여도 명령을 친 본인 |
 | 패전 | `ws/familyWarDeath.ts`의 `settleWarDefeat`. 사망 공지 바로 뒤 | 죽은 사람이 전쟁 중인 패거리의 두목. 원인과 대련장인지는 보지 않는다 | 라이브 접속자 전원 |
+| 운영자 공지 | `ws/handlers/admin.ts`의 `broadcast` | 역할이 `dm` 이상이고 정리한 글이 비지 않음([`admin-commands.md`](admin-commands.md)) | 라이브 접속자 전원(보낸 사람·`noBroadcast` 포함) |
 
 - fan-out은 `ws/worldNotice.ts`의 `broadcastWorldNotice`다. `liveRegistry.list()`를 돌며 `noBroadcast` 필터(`refuseNoBroadcast`)와 `exclude`를 적용하고 수신자마다 `isolateCall`로 예외를 격리한다. 던지지 않는다.
-- 입장·퇴장·이혼·선전포고의 취소와 수락은 잡담듣기 거부(`noBroadcast`)를 따르고(원본 `broadcast`의 PNOBRD), 사망·레벨·초인·향상·결혼·패거리 가입·탈퇴·선포·패전은 거르지 않는다(원본 `broadcast_all`).
+- 입장·퇴장·이혼·선전포고의 취소와 수락은 잡담듣기 거부(`noBroadcast`)를 따르고(원본 `broadcast`의 PNOBRD), 사망·레벨·초인·향상·결혼·패거리 가입·탈퇴·선포·패전·운영자 공지는 거르지 않는다(원본 `broadcast_all`).
 - **입장 공지가 입장자 본인에게 가지 않는 이유**: FSM은 `place`를 `session:entered` emit보다 앞에서 부른다. 본인에게 보내면 본인 소켓의 첫 프레임이 `chat:notice`가 되어 진입 이벤트 순서(`session:* → world:room → inventory:snapshot → character:spells → character:stats`) 계약이 깨진다.
 - **수련 공지는 본인을 응답 배열 끝에 붙인다**: 응답은 `progress:trained → character:stats → chat:notice`다. 핸들러 안에서 `sendToCharacter`로 본인에게 직접 보내면 반환 응답보다 먼저 도착해 순서가 뒤집힌다. `announce(notice, actorId)`는 수련자 본인을 뺀 접속자에게 보낸다.
 - **rebind 무공지**: link-dead 여유 시간 안의 재연결은 엔트리가 남아 있어 새 배치가 아니고 월드를 떠난 적도 없다. 입장·퇴장 공지가 모두 없다.
 - **같은 캐릭터 새 로그인(evict)**: 형제 세션 종결(퇴장 공지) 뒤 새 `place`(입장 공지) 순서로 퇴장 → 입장이 나간다.
-- **서버 종료(`shutdown`)**: 모든 소켓을 닫는 중이라 퇴장 공지를 보내지 않는다. 나머지 종결 사유(`quit`·`graceExpired`·`idleTimeout`·`evictedByNewLogin`)는 공지한다.
+- **서버 종료(`shutdown`)**: 모든 소켓을 닫는 중이라 퇴장 공지를 보내지 않는다. 나머지 종결 사유(`quit`·`graceExpired`·`idleTimeout`·`evictedByNewLogin`·`restricted`)는 공지한다.
 - **통지기 deps**: `CombatRoundNotifierDeps.liveRegistry`·`PlayerDeathNoticeDeps.liveRegistry`의 `list`는 선택이다. 없으면 사망 공지를 건너뛴다(기존 fake와 `move.ts`·`pvpWiring.ts`·`healthPulseWiring.ts`를 바꾸지 않으려는 선택이고, 프로덕션 조립은 모두 전체 레지스트리를 넘긴다).
 - `ws/liveWorldWiring.ts`·`ws/fsm/sessionFsm.ts`·`ws/assembleDeathSeams.ts`·`ws/resolveDisconnect.ts`·`ws/sessionLifecycle.ts`는 바꾸지 않았다. `withWorldNotices`는 입장과 퇴장 공지만 붙이고, 다른 접속 처리와의 순서는 `ws/liveWorldEntryWiring.ts`의 `withEntryWirings`가 정한다.
 
@@ -125,7 +127,7 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 
 원본은 잡담 한도(`dec_daily(DL_BROAD)`)를 PBRSND 보유자(class < SUB_DM)에게만 걸고(`command4.c:516-523`·579-586), 판정 기준 시각 `all_broad_time`(`command4.c:491`)은 잡담이 아니라 공지가 갱신한다. PBRSND(`mtype.h:394`)를 켜는 코드는 전체 소스에 없다(운영자 일반 플래그 명령뿐). `all_broad_time`의 유일한 소비자가 그 판정이라 기록해도 읽는 곳이 없다.
 
-공지는 서버 전역 시각을 기록하지 않는다 — PBRSND 생산자(운영자 플래그 명령)를 이식할 때 공지 송신 지점 다섯 곳(위 표)에서 시각을 기록하고 `globalChat.ts` 판정 2를 더한다.
+공지는 서버 전역 시각을 기록하지 않는다 — PBRSND 생산자(운영자 플래그 명령)를 이식할 때 위 표의 공지 송신 지점마다 시각을 기록하고 `globalChat.ts` 판정 2를 더한다.
 
 ## 와이어
 
@@ -135,7 +137,7 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 |---|---|---|
 | `chat:action` | 명령 | `action`(40개 enum), `target?`(1..`CHAT_TARGET_MAX`), `ordinal?`(int ≥ 1, `target` 없으면 거부), `text?`(1..`CHAT_TEXT_MAX`), `id?` |
 | `chat:acted` | 이벤트 | `action`, `perspective`(`actor`·`target`·`observer`), `actorCharacterId`·`actorName`(함께 null, `actor` 시점은 null 불가), `target?`(`{kind:'player', name: string\|null}` 또는 `{kind:'creature', name}`), `modifier?` |
-| `chat:notice` | 이벤트 | `notice`: `kind`로 갈리는 판별 union(위 표 다섯 종) |
+| `chat:notice` | 이벤트 | `notice`: `kind`로 갈리는 판별 union(위 표의 종류) |
 | `chat:said` | 이벤트 | `channel`에서 `emote` 삭제(`say`·`yell`·`pose`·`broadcast`·`cheer`) |
 
 - 이름 필드에는 `containsForbiddenNameChars`, `modifier`·몬스터 이름에는 `containsForbiddenChatChars` refine을 건다.
