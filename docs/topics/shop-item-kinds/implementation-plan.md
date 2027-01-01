@@ -29,31 +29,31 @@ Story는 셋이고 1 → 2 → 3 순서로 한다. 필수 필드를 shared에만
 
 ## Story List
 
-### [ ] Story 1: 품목의 상품에 종류를 싣는다
+### [x] Story 1: 품목의 상품에 종류를 싣는다
 
 - **Type**: tdd
 - **Goal**: `shop:list`의 상품이 필수 필드 `kind`를 싣고, 서버가 창고 물건의 type으로 그 값을 채운다. 화면은 아직 바뀌지 않는다.
 - **Tasks**:
-  - [ ] T1.1 — shared 스키마와 프로토콜 번호의 실패하는 시험을 쓴다
+  - [x] T1.1 — shared 스키마와 프로토콜 번호의 실패하는 시험을 쓴다
     - `packages/shared/src/protocol/shopEvents.test.ts`의 `shop:list` 묶음: 열두 값(`sharp`, `thrust`, `blunt`, `pole`, `missile`, `armor`, `potion`, `scroll`, `wand`, `container`, `key`, `light`)과 `null`을 받는다. `kind`가 없거나 `weapon`, `misc`, `none`, `''`, 모르는 값이면 거부한다.
     - 기존 상품 리터럴에는 `kind: null`을 더한다. 빈 이름, 음수, 소수, 여분 필드의 거부 사례도 그렇게 해, `kind`가 없어서 거부되는 일이 없게 한다. 머리 주석의 "이름과 사는 값"에 종류를 더한다.
     - `packages/shared/src/protocol/version.test.ts`(시험 이름 포함)와 `packages/shared/src/protocol/index.test.ts`의 기대 번호를 103으로 바꾼다.
-  - [ ] T1.2 — shopListEventSchema에 kind를 더하고 번호를 103으로 올린다
+  - [x] T1.2 — shopListEventSchema에 kind를 더하고 번호를 103으로 올린다
     - `packages/shared/src/protocol/shopEvents.ts`: 상품에 `kind: z.enum([...열두 값]).nullable()`. 값은 `appraiseEvents.ts`의 `weaponClass`와 `category`에서 `weapon`, `misc`, `none`을 뺀 것이다. 머리 주석의 `품목 → shop:list` 줄과 스키마 위의 주석에 종류와 `null`의 뜻을 적는다.
     - `packages/shared/src/protocol/version.ts`: 상수를 103으로 올리고 이력 주석에 `103 — shop-item-kinds` 항목을 더한다.
-  - [ ] T1.3 — 서버의 종류 판정과 품목의 실패하는 시험을 쓴다
+  - [x] T1.3 — 서버의 종류 판정과 품목의 실패하는 시험을 쓴다
     - 새 파일 `packages/server/src/info/appraise.itemKind.test.ts`: type 0~14와 `-1`, `15`, `100`마다 기대값을 스펙 §3.1의 표대로 적는다. 같은 type의 물건을 `judgeAppraise`에 넣은 결과와도 견준다(`weaponClass`가 있으면 그것, `category`가 `misc`나 `none`이면 `null`, 나머지는 `category`).
     - `packages/server/src/ws/handlers/shopCommand.list.test.ts`의 첫 품목 시험: 장검은 `type: THRUST`를 주어 `thrust`, 방패는 `stockItem`의 기본 type 5라 `armor`다. `MISC` 물건 하나를 더해 `null`을 본다. 순서와 값의 기대는 그대로 둔다.
     - `packages/server/src/ws/shopLiveWorld.integration.test.ts`: `단검`은 `rawItem`의 기본 type `MISC`라 기대값에 `kind: null`을 더한다. type은 바꾸지 않는다(무기로 바꾸면 내구도 0이라 뒤의 `팔아`가 거부된다).
-  - [ ] T1.4 — 실 소켓으로 품목의 종류를 보는 통합 시험을 쓴다
+  - [x] T1.4 — 실 소켓으로 품목의 종류를 보는 통합 시험을 쓴다
     - 기존 `shopLiveWorld.integration.test.ts`는 소켓 없이 도므로 새 파일 `packages/server/src/ws/shopListLiveWorld.integration.test.ts`를 둔다. `incinerateLiveWorld.integration.test.ts`처럼 `mongoSocketHarness.testutil.ts`를 쓴다.
     - 방은 `RSHOPP` 상점과 번호 + 1의 창고 둘이다. 창고에는 `makeItem`으로 무기(`MISSILE`), 약(`POTION`), 잡화(`MISC`)를 둔다.
     - `품목`의 프레임이 `missile`, `potion`, `null`을 방 순서대로 싣는지 본다.
     - 도둑(`THIEF`)이 무기와 약을 사서 `감정`하면 `weaponClass: 'missile'`과 `category: 'potion'`이 나와 품목의 `kind`와 같은지 본다.
-  - [ ] T1.5 — appraise.ts에 종류를 정하는 함수를 두고 runList가 싣는다
+  - [x] T1.5 — appraise.ts에 종류를 정하는 함수를 두고 runList가 싣는다
     - `packages/server/src/info/appraise.ts`: 순수 함수 `itemKind(type: number)`를 내보낸다. `WEAPON_CLASS_BY_TYPE`과 `CATEGORY_BY_TYPE`을 그대로 읽고 `misc`, `none`, 없는 type은 `null`이다. 반환 타입은 `AppraiseWeaponClass`와 `AppraiseCategory`에서 만들어, 스키마와 어긋나면 `runList`에서 타입 오류가 나게 한다. 머리 주석에 품목도 이 표를 쓴다고 적는다.
     - `packages/server/src/ws/handlers/shopCommand.ts`의 `runList`: `kind: itemKind(item.type)`을 더하고 위의 주석을 고친다.
-  - [ ] T1.6 — 클라이언트 시험과 픽스처의 상품에 kind를 더한다
+  - [x] T1.6 — 클라이언트 시험과 픽스처의 상품에 kind를 더한다
     - 모두 `kind: null`로 둔다. 그러면 지금의 접근 이름(`단검 30냥` 등)과 그것으로 줄을 고르는 단언이 Story 2 뒤에도 그대로다. 새 도우미는 만들지 않는다.
     - 공용 픽스처 둘: `packages/client/src/test/optionsTable.testutil.tsx`의 `SHOP`, `packages/client/src/test/serverEventSamples.item.testutil.ts`의 `shop:list`. `SHOP`을 쓰는 `App.mapCovered`, `App.settingsPanel`, `App.spellDrawer`, `App.suggestionCues`, `App.fightButtons`, `App.phoneKeyboard` 등은 따로 고치지 않는다.
     - `packages/client/src`의 시험 넷: `App.logTableRooms.test.tsx`, `App.logTables.test.tsx`, `App.shop.test.tsx`, `App.shopTable.test.tsx`.
@@ -61,15 +61,16 @@ Story는 셋이고 1 → 2 → 3 순서로 한다. 필수 필드를 shared에만
     - `packages/client/e2e`의 넷: `logTables.spec.ts`, `textSize.spec.ts`, `regionMap.spec.ts`, `spellDrawer.spec.ts`.
     - `merchant:list`의 상품은 다른 스키마라 고치지 않는다. 빈 `items: []`도 그대로다.
 - **Completion Criteria**:
-  - [ ] T1.1, T1.3, T1.4의 새 단언이 구현 전 코드에서 실패하는 것을 확인했다
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/shopEvents.test.ts src/protocol/version.test.ts src/protocol/index.test.ts`가 시험 파일 3개를 돌리고 exit 0이다
-  - [ ] `pnpm --filter server exec vitest run src/info/appraise src/ws/handlers/shopCommand.list.test.ts src/ws/shopLiveWorld.integration.test.ts src/ws/shopListLiveWorld.integration.test.ts`가 시험 파일 6개(`appraise`로 시작하는 것 3개 포함)를 돌리고 exit 0이며 건너뛴 시험이 0건이다
-  - [ ] `git diff --stat HEAD -- packages/server/src/info/appraise.test.ts packages/server/src/info/appraise.realData.test.ts packages/server/src/ws/handlers/infoCommand.appraise.test.ts`가 커밋 전에 아무것도 내지 않는다(`감정`의 기존 시험을 고치지 않았다)
-  - [ ] `pnpm --filter client exec vitest run`이 exit 0이다
-  - [ ] `pnpm --filter client exec playwright test e2e/logTables.spec.ts e2e/textSize.spec.ts e2e/regionMap.spec.ts e2e/spellDrawer.spec.ts --workers=3`이 exit 0이다
-  - [ ] `grep -rn 'PROTOCOL_VERSION = 103' packages/shared/src --include='version.ts'`가 정확히 한 줄을 낸다
-  - [ ] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 모두 exit 0이다
-  - [ ] `pnpm exec prettier --check <이 Story에서 고친 packages 아래 파일>`이 exit 0이다
+  - [x] T1.1, T1.3, T1.4의 새 단언이 구현 전 코드에서 실패하는 것을 확인했다
+  - [x] `pnpm --filter shared exec vitest run src/protocol/shopEvents.test.ts src/protocol/version.test.ts src/protocol/index.test.ts`가 시험 파일 3개를 돌리고 exit 0이다
+  - [x] `pnpm --filter server exec vitest run src/info/appraise src/ws/handlers/shopCommand.list.test.ts src/ws/shopLiveWorld.integration.test.ts src/ws/shopListLiveWorld.integration.test.ts`가 시험 파일 6개(`appraise`로 시작하는 것 3개 포함)를 돌리고 exit 0이며 건너뛴 시험이 0건이다
+  - [x] `git diff --stat HEAD -- packages/server/src/info/appraise.test.ts packages/server/src/info/appraise.realData.test.ts packages/server/src/ws/handlers/infoCommand.appraise.test.ts`가 커밋 전에 아무것도 내지 않는다(`감정`의 기존 시험을 고치지 않았다)
+  - [x] `pnpm --filter client exec vitest run`이 exit 0이다
+  - [x] `pnpm --filter client exec playwright test e2e/logTables.spec.ts e2e/textSize.spec.ts e2e/regionMap.spec.ts e2e/spellDrawer.spec.ts --workers=3`이 exit 0이다
+  - [x] `grep -rn 'PROTOCOL_VERSION = 103' packages/shared/src --include='version.ts'`가 정확히 한 줄을 낸다
+  - [x] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 모두 exit 0이다
+  - [x] `pnpm exec prettier --check <이 Story에서 고친 packages 아래 파일>`이 exit 0이다
+- **Done**: a4a693d5aa1ef8492b396029cfeb7e3c3c08e189
 - **Commit**: `feat(shared): 품목의 상품에 종류를 싣는다`
   ```
   shop:list의 상품에 필수 필드 kind를 더한다. 서버는 감정이 쓰는 표로

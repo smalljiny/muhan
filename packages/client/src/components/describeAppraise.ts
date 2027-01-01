@@ -12,22 +12,27 @@ import type { AppraiseResult, AppraiseTrait } from 'shared/protocol'
 type AppraiseCategory = AppraiseResult['category']
 type WeaponClass = NonNullable<AppraiseResult['weaponClass']>
 
-const WEAPON_CLASS_NAMES: Record<WeaponClass, string> = {
+/** 무기의 종류와 그 밖 종류의 이름. 품목 표(logTable)도 이 이름을 쓴다. */
+export const ITEM_KIND_NAMES: Readonly<
+  Record<WeaponClass | Exclude<AppraiseCategory, 'weapon' | 'misc' | 'none'>, string>
+> = {
   sharp: '도',
   thrust: '검',
   blunt: '봉',
   pole: '창',
   missile: '궁',
-}
-
-// 무기·방어구 밖 종류 이름 — none은 원본이 이름을 찍지 않는다.
-const CATEGORY_NAMES: Record<Exclude<AppraiseCategory, 'weapon' | 'armor'>, string> = {
+  armor: '방어구',
   potion: '약',
   scroll: '주문서',
   wand: '주문걸린 물건',
   container: '담는 종류',
   key: '열쇠',
   light: '광원',
+}
+
+// 무기 밖 종류 이름. misc와 none은 감정에만 쓴다 — none은 원본이 이름을 찍지 않는다.
+const CATEGORY_NAMES: Readonly<Record<Exclude<AppraiseCategory, 'weapon'>, string>> = {
+  ...ITEM_KIND_NAMES,
   misc: '모르겠음',
   none: '',
 }
@@ -49,7 +54,7 @@ function formatPrecision2(value: number): string {
 
 function describeCategory(event: AppraiseResult): string[] {
   if (event.category === 'weapon') {
-    const kind = WEAPON_CLASS_NAMES[event.weaponClass ?? 'sharp']
+    const kind = ITEM_KIND_NAMES[event.weaponClass ?? 'sharp']
     const dice = event.dice ?? { sdice: 0, ndice: 0, pdice: 0, adjustment: 0 }
     const bonus = dice.adjustment !== 0 ? ` (+${dice.adjustment})` : ''
     return [
@@ -57,10 +62,9 @@ function describeCategory(event: AppraiseResult): string[] {
       `타격치: ${dice.sdice}면${dice.ndice}굴림 더하기 ${dice.pdice}${bonus}`,
     ]
   }
-  if (event.category === 'armor') {
-    return ['종류: 방어구', `방어력: ${formatPrecision2(event.armor ?? 0)}`]
-  }
-  return [`종류: ${CATEGORY_NAMES[event.category]}`]
+  const kind = `종류: ${CATEGORY_NAMES[event.category]}`
+  if (event.category === 'armor') return [kind, `방어력: ${formatPrecision2(event.armor ?? 0)}`]
+  return [kind]
 }
 
 function describeTraits(traits: readonly AppraiseTrait[]): string {

@@ -31,7 +31,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function renderAtShop() {
+function renderAtShop(shop: object = SHOP) {
   const user = userEvent.setup()
   const send = vi.fn<(data: string) => void>()
   const socket: SocketLike = { ...makeFakeSocket(), send }
@@ -41,7 +41,7 @@ function renderAtShop() {
   // 고른 상품과 이름이 같은 소지품이다.
   emit(socket, inventorySnapshotEvent('entry', [makeItemView({ id: 'o1', name: '단검' })]))
   emit(socket, statsEvent(makeStats({ gold: 50 })))
-  emit(socket, SHOP)
+  emit(socket, shop)
   send.mockClear()
   const frames = () => send.mock.calls.map(([data]) => JSON.parse(data) as unknown)
   return { user, socket, frames }
@@ -157,6 +157,19 @@ describe('App 고른 상품 사기', () => {
     })
 
     expect(pressed).toEqual(typed)
+  })
+
+  it('종류가 있는 상품도 이름으로만 부른다', async () => {
+    const { user, frames } = renderAtShop({
+      type: 'shop:list',
+      items: [{ name: '단검', price: 30, kind: 'thrust' }],
+    })
+
+    await user.click(within(table()).getByRole('button', { name: '단검 검 30냥' }))
+    expect(input()).toHaveValue('단검 ')
+    await user.click(buy())
+
+    expect(frames()).toEqual([{ type: 'item:shop', action: 'buy', target: '단검' }])
   })
 
   it('채운 그대로 보내면 보내지 않고 고른 것을 둔다', async () => {

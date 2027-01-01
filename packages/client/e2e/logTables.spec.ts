@@ -35,9 +35,9 @@ const TABLES: readonly ServerEvent[] = [
   {
     type: 'shop:list',
     items: [
-      { name: '단검', price: 30, kind: null },
+      { name: '단검', price: 30, kind: 'thrust' },
       { name: '긴 칼', price: 40, kind: null },
-      { name: '긴 창', price: 1_234_567_890, kind: null },
+      { name: '긴 창', price: 1_234_567_890, kind: 'pole' },
       { name: `${LONG_NAME}${LONG_NAME}`, price: 1_234_567_890, kind: null },
     ],
   },
@@ -158,6 +158,14 @@ test('고른 줄과 다른 방의 표는 글자색이 바뀐다', async ({ page 
     const color = await tokenColor(page, token)
     for (const cell of await row.locator('span').all()) await expect(cell).toHaveCSS('color', color)
   }
+
+  // 살 수 있는 상품은 종류만 고른 바탕에 맞춰 바뀐다.
+  const dagger = gameLog(page).getByRole('button', { name: /^단검 / })
+  const daggerKind = dagger.getByText('검', { exact: true })
+  await expect(daggerKind).toHaveCSS('color', await tokenColor(page, '--color-text-muted'))
+  await dagger.click()
+  await expect(dagger).toHaveAttribute('aria-pressed', 'true')
+  await expect(daggerKind).toHaveCSS('color', await tokenColor(page, '--color-text-notice'))
 
   await expectColor(spear, '--color-text-muted')
   await spear.click()

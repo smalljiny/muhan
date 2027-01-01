@@ -88,6 +88,11 @@ function ProductRow({ row, here, latest, picked, onPick, disabled }: ProductRowP
       onPress={() => onPick?.()}
     >
       <span className={styles.name}>{row.name}</span>{' '}
+      {row.kind !== null && (
+        <>
+          <span className={styles.meta}>{row.kind}</span>{' '}
+        </>
+      )}
       <span className={styles.price}>{row.price}</span>
     </TableButton>
   )

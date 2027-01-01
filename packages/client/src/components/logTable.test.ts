@@ -51,8 +51,26 @@ describe('shopTable', () => {
     expect(shopTable(shop({ name: '단검', price: 300, kind: null }), 12480)).toEqual({
       title: '상품들',
       note: '가진 돈 12,480냥',
-      rows: [{ name: '단검', price: '300냥', affordable: true }],
+      rows: [{ name: '단검', kind: null, price: '300냥', affordable: true }],
     })
+  })
+
+  it.each([
+    ['sharp', '도'],
+    ['thrust', '검'],
+    ['blunt', '봉'],
+    ['pole', '창'],
+    ['missile', '궁'],
+    ['armor', '방어구'],
+    ['potion', '약'],
+    ['scroll', '주문서'],
+    ['wand', '주문걸린 물건'],
+    ['container', '담는 종류'],
+    ['key', '열쇠'],
+    ['light', '광원'],
+    [null, null],
+  ] as const)('names the kind %s as %s', (kind, text) => {
+    expect(shopTable(shop({ name: '물건', price: 1, kind }), 10).rows[0]?.kind).toBe(text)
   })
 
   it('groups price digits by three', () => {
@@ -99,10 +117,10 @@ describe('shopTable', () => {
       250,
     )
     expect(rows).toEqual([
-      { name: '단검', price: '300냥', affordable: false },
-      { name: '갑옷', price: '50냥', affordable: true },
-      { name: '단검', price: '300냥', affordable: false },
-      { name: '단검', price: '200냥', affordable: true },
+      { name: '단검', kind: null, price: '300냥', affordable: false },
+      { name: '갑옷', kind: null, price: '50냥', affordable: true },
+      { name: '단검', kind: null, price: '300냥', affordable: false },
+      { name: '단검', kind: null, price: '200냥', affordable: true },
     ])
   })
 
