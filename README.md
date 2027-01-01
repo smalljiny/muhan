@@ -216,6 +216,7 @@ docker compose down
 |------|------|
 | [`architecture.md`](docs/specs/architecture.md) | 서버·클라이언트 스택과 8개 결정 축의 기준 ADR (이슈 #14) |
 | [`monorepo.md`](docs/specs/monorepo.md) | pnpm + Turborepo 4패키지 스캐폴딩·툴체인 (E1) |
+| [`production-stack.md`](docs/specs/production-stack.md) | 운영용 이미지·compose·웹 서버의 구성과 그 검사 (#209) |
 | [`deploy.md`](docs/deploy.md) | 서버 한 대의 운영용 Docker 구성, 갱신, 백업과 복구 |
 
 **영속화**
