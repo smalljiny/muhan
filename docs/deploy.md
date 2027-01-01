@@ -185,6 +185,28 @@ docker compose -f compose.prod.yml logs -f server
 (umask 077; docker compose -f compose.prod.yml logs --no-color --timestamps server > "/<저장소 밖의 폴더>/server-$(date +%Y%m%d-%H%M%S).log")
 ```
 
+### 서버 상태
+
+`server`는 약 1분마다 자기 상태를 한 줄로 남긴다. 줄에는 수와 시간만 있다. 앞 명령은 모두, 뒤 명령은 월드 틱(게임을 1초마다 한 번 돌리는 일)이 1초 이상 늦거나 걸린 1분만 고른다.
+
+```bash
+docker compose -f compose.prod.yml logs --no-log-prefix server | grep '"event":"server.health"'
+docker compose -f compose.prod.yml logs --no-log-prefix server | grep '"event":"server.health"' | grep '"level":40'
+```
+
+| 볼 것 | 뜻 |
+|---|---|
+| 새 줄이 2분 넘게 생기지 않는다 | 월드가 멈췄거나 서버가 막혔다. 뜬 뒤 첫 줄은 1분쯤 지나 나온다. `월드 틱 재기 콜백 실행 실패`가 대신 남으면 게임은 돌고 기록만 실패한 것이다 |
+| `tickDurationMaxMs`가 1000 이상 | 틱 안의 일이 오래 걸렸다 |
+| `tickLagMaxMs`만 1000 이상 | 틱 밖에서 막혔다. 바로 앞 줄의 `tickDurationMaxMs`가 2000 이상이면 그 틱의 영향일 수 있다 |
+| `savesWaiting`이 몇 분째 0이 아니다 | 저장이 밀린다. DB에 닿는지 본다. 지금 쓰는 하나는 세지 않으므로 0과 1을 오가도 밀리는 것일 수 있고, 0이라고 DB가 멀쩡하다는 뜻은 아니다 |
+| `creatureLedgers`가 사람 수와 상관없이 며칠째 늘기만 한다 | 지우지 않는 원장이 쌓일 수 있다 |
+| `rssMb`, `heapUsedMb`가 며칠째 늘기만 한다 | 메모리가 샐 수 있다 |
+
+`connections`는 열린 게임 소켓의 수, `characters`는 월드에 있는 캐릭터의 수다. 캐릭터를 고르는 사람은 `connections`에만, 끊겨서 다시 붙기를 기다리는 사람은 `characters`에만 들어 둘이 다를 수 있다. `uptimeSec`은 서버가 뜬 뒤의 초다.
+
+`LOG_LEVEL`이 `warn`이면 뒤 명령이 고르는 줄만 남고, 그보다 높으면 남지 않는다.
+
 ## 운영 명령
 
 이미지에는 `tsx`가 없으므로 빌드한 파일을 바로 돌린다. DB 연결 값은 컨테이너에 이미 있다.
@@ -230,6 +252,6 @@ bash deploy/smoke.sh
 - 컨테이너의 권한 축소(`cap_drop`, `no-new-privileges`)
 - 화면이 불러올 수 있는 출처를 제한하는 머리글(CSP)
 - 정적 파일까지 포함한 바깥 요청의 접근 로그
-- 메트릭과 경보
+- 메트릭을 모아 보는 화면과 경보
 - 무중단 배포
 - 배포 뒤 옛 스크립트를 찾는 열린 화면의 처리. 갱신한 뒤 새로 고치지 않은 화면은 오류가 날 수 있다.

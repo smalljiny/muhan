@@ -44,7 +44,7 @@ BankGoldCoordinator (bank/, 프로덕션 인스턴스는 ws/bankDeps.ts)
 | `save/asyncWriteQueue.ts` | bounded 비동기 write 큐(재시도 분류, DB 단절 동안의 기다림, 포기 시한, backpressure, evict, `superseded` 종결, 슬롯 승계, 수락 대기 소진 drain) |
 | `save/dbOutage.ts` | DB에 닿지 못하는 동안의 쉬는 간격, 깨우기, 멈춤과 재개 로그 |
 | `db/isDbUnreachable.ts` | 오류가 DB에 닿지 못한 것인지 판별하는 순수 함수 |
-| `save/saveEngine.ts` | 위 셋을 조립하고 `markDirty`·`markDirtyRelocating`·`peekPending`·`peekPendingObjects`·`saveNow`·`openFence`·`whenUnfenced`·`start`·`shutdown` 확장 지점(seam)을 제공 |
+| `save/saveEngine.ts` | 위 셋을 조립하고 `markDirty`·`markDirtyRelocating`·`peekPending`·`peekPendingObjects`·`waitingCount`·`saveNow`·`openFence`·`whenUnfenced`·`start`·`shutdown` 확장 지점(seam)을 제공. `waitingCount`는 큐에 든 저장과 큐의 자리를 기다리는 저장을 더한 수이고, 다음 주기를 기다리는 변경과 지금 쓰는 하나는 세지 않는다 |
 | `save/keyFence.ts` | 키 단위 fence 집합(`FenceKey`·`FenceHandle`, 해제 대기자, `FenceAlreadyOpenError`·`SaveEngineShuttingDownError`) |
 | `save/markObjectDirty.ts` | objects 문서(upsert) 마킹의 단일 계약 지점. 스키마 검증 출력(새 스냅샷)을 `markDirty('objects', _id, doc)`로 넘긴다 |
 | `save/markObjectDeleted.ts` | objects 툼스톤 마킹의 단일 계약 지점과 라우트 키 `OBJECTS_COLLECTION`. `markDirtyRelocating('objects', id, {_id, deleted: true})`로 넘긴다 |

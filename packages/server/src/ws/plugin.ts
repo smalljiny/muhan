@@ -58,6 +58,8 @@ export const MAX_FRAME_BYTES = 64 * 1024
 declare module 'fastify' {
   interface FastifyInstance {
     wsConnections: Map<WebSocket, ConnectionContext>
+    // 지금 남아 있는 몬스터 원장의 수. 부를 때마다 읽으며, 라이브 월드 묶음이 없으면 0이다.
+    creatureLedgerCount(): number
     wsLifecyclePort: SessionLifecyclePort
     // characterId → SessionBinding 색인. 진단·재연결·테스트 관찰의 단일 출처(wsConnections 관례 미러).
     wsSessionRegistry: SessionRegistry
@@ -239,6 +241,7 @@ export function registerWebsocket(
       }),
   })
   app.decorate('wsConnections', connections)
+  app.decorate('creatureLedgerCount', () => wiring?.attackDeps.ledgers.count() ?? 0)
   app.decorate('wsLifecyclePort', effectiveLifecyclePort)
 
   // 종결 seam·수명주기 조율기는 위에서 hoist한 registry를 공유한다.

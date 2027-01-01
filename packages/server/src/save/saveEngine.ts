@@ -70,7 +70,7 @@
  * Non-goal:
  *   메커니즘만 전달한다 — 게임플레이 호출처(레벨업·거래·로그아웃에서의 markDirty/saveNow)는
  *   여기에 추가하지 않는다. SaveEngine seam(markDirty·markDirtyRelocating·peekPending·
- *   peekPendingObjects·saveNow·openFence·whenUnfenced·start·shutdown)만 노출한다.
+ *   peekPendingObjects·waitingCount·saveNow·openFence·whenUnfenced·start·shutdown)만 노출한다.
  */
 
 import {
@@ -280,6 +280,14 @@ export class SaveEngine {
    */
   peekPendingObjects(): ReadonlyArray<unknown> {
     return this.tracker.peekCollection(OBJECTS_COLLECTION).map((entry) => entry.snapshot)
+  }
+
+  /**
+   * 기다리는 저장의 수 — 큐에 든 것과 큐의 자리를 기다리는 것을 더한다. 조회 전용이며 서버 상태 기록이
+   * 읽는다. 둘은 세지 않는다: 다음 주기 저장을 기다리는 변경(tracker), 지금 쓰고 있는 하나(in-flight).
+   */
+  get waitingCount(): number {
+    return this.queue.pendingSize + this.queue.awaitingAcceptanceCount
   }
 
   /**

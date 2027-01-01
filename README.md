@@ -251,7 +251,7 @@ docker compose down
 
 | 문서 | 내용 |
 |------|------|
-| [`runtime-foundation.md`](docs/specs/runtime-foundation.md) | 1Hz 중앙 월드 틱·타이머 주입 seam·graceful shutdown 일괄 종료 (E4) |
+| [`runtime-foundation.md`](docs/specs/runtime-foundation.md) | 1Hz 중앙 월드 틱·타이머 주입 seam·graceful shutdown 일괄 종료 (E4)·1분마다 남기는 서버 상태 기록 (#209) |
 | [`movement-rooms.md`](docs/specs/movement-rooms.md) | 방 그래프·`tryMove`·문 상태머신·방=채널 방송·출구 자동 재잠금 |
 | [`live-world-foundation.md`](docs/specs/live-world-foundation.md) | 라이브 캐릭터 상태원·저장된 방 배치·`world:move`→`tryMove` 연결·방 채팅 전파·종료 시 위치 저장 (#114) |
 | [`world-view.md`](docs/specs/world-view.md) | `world:room` 방 전체 스냅샷(이름·설명·출구·점유자·아이템·몬스터)·표시 가시성 필터·클라 방 패널과 출구 이동 (E11, #60) |

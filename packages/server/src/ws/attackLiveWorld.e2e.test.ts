@@ -477,6 +477,7 @@ describe('공격 end-to-end (실 소켓 · 실 월드 틱)', () => {
       creatures: [{ instanceId: CREATURE_ID, name: CREATURE_NAME }],
     })
     await waitFor(() => h.room.occupants.has(CHAR))
+    expect(h.app.creatureLedgerCount()).toBe(0)
 
     // ── 2) 타격 — 방 목록에 보인 그 이름으로 지목한다. `id`를 실어 보낸다: 상태 이벤트가 상관 키를
     //      반향하지 **않는다**는 아래 단언은 명령에 id가 있어야 의미를 갖는다(없으면 자동 통과다).
@@ -493,6 +494,8 @@ describe('공격 end-to-end (실 소켓 · 실 월드 틱)', () => {
       critical: false,
       fumble: false,
     })
+    // 공격이 쌓은 원장이 보인다 — app이 전투와 같은 원장을, 부를 때마다 읽는다.
+    expect(h.app.creatureLedgerCount()).toBe(1)
     // 상태 이벤트라 상관 키를 반향하지 않는다(progress:trained·progress:studied 선례).
     // 명령에 id: 'atk-1'을 실었는데도 없어야 한다.
     expect(attacked).not.toHaveProperty('correlationId')
@@ -575,6 +578,8 @@ describe('공격 end-to-end (실 소켓 · 실 월드 틱)', () => {
     // 라이브 방 노드에서도 제거됐다 — 프레임이 비어 있는 이유가 표시 필터가 아니라 실제 제거임을
     // 구분한다(`roomView`는 hpcur<=0도 거르므로 프레임만으로는 둘이 구별되지 않는다).
     expect(h.room.creatures).toHaveLength(0)
+    // 죽은 몬스터의 원장도 지워졌다.
+    expect(h.app.creatureLedgerCount()).toBe(0)
   })
 
   it('같은 방의 두 번째 소켓이 combat:observed → world:room을 받고, 공격자는 combat:observed를 받지 않는다', async () => {

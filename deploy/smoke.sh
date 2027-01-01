@@ -388,6 +388,52 @@ check_ops_command() {
   pass '이미지 안에서 운영 명령이 돈다'
 }
 
+# 서버 로그에서 첫 상태 줄을 찾는다. 없으면 아무것도 찍지 않고, 값이 모두 수이면 ok를, 아니면 수가 아닌
+# 필드의 이름을 찍는다. JSON이 아닌 줄은 건너뛴다.
+READ_HEALTH_LINE='
+  const fields = [
+    "uptimeSec", "tickLagMaxMs", "tickDurationMaxMs", "connections", "characters",
+    "creatureLedgers", "savesWaiting", "rssMb", "heapUsedMb",
+  ]
+  const parse = (line) => {
+    try {
+      return JSON.parse(line)
+    } catch {
+      return null
+    }
+  }
+  const health = require("node:fs")
+    .readFileSync(process.argv[1], "utf8")
+    .split("\n")
+    .map(parse)
+    .find((entry) => entry?.event === "server.health")
+  if (health) {
+    const wrong = fields.filter((name) => typeof health[name] !== "number")
+    console.log(wrong.length === 0 ? "ok" : wrong.join(" "))
+  }
+'
+
+# 소켓 확인 뒤, 서버를 멈추기 전에 부른다. 서버가 여기까지 한 번만 떠서 로그에 기동 한 번의 기록만 있고,
+# 소켓 확인의 15초가 이미 지나 덜 기다린다. 맨 끝에 두면 check_persistence가 컨테이너를 새로 만든 뒤라
+# 거의 1분을 다시 기다린다.
+# 느린 컴퓨터에서는 경고로 남을 수 있어 수준과 값의 크기는 보지 않는다.
+check_health_log() {
+  local deadline=$((SECONDS + 75)) result=''
+  while :; do
+    # 로그를 받지 못한 것과 읽지 못한 것을 나눠 알리려고 파일로 받는다.
+    dc logs --no-color --no-log-prefix server >"$WORK/server.log" ||
+      fail '서버가 상태를 로그에 남긴다' '로그를 받지 못했다'
+    result="$(node -e "$READ_HEALTH_LINE" "$WORK/server.log")" ||
+      fail '서버가 상태를 로그에 남긴다' '로그를 읽지 못했다'
+    [ -z "$result" ] || break
+    if [ "$SECONDS" -ge "$deadline" ]; then
+      fail '서버가 상태를 로그에 남긴다' '75초 안에 남기지 않았다'
+    fi
+    sleep 2
+  done
+  expect_equal '서버 상태 줄의 값이 모두 수다' ok "$result"
+}
+
 check_server_stop() {
   local started elapsed
   started=$SECONDS
@@ -542,6 +588,7 @@ wait_for_web '웹이 HTTPS로 답한다'
 check_static_files
 check_session
 check_sockets
+check_health_log
 check_server_stop
 check_backup
 check_persistence
