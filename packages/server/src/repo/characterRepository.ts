@@ -57,6 +57,10 @@ const FINGER_PROFILE_KEYS = {
 } as const
 const fingerProfileSchema = characterSchema.pick(FINGER_PROFILE_KEYS)
 
+/** 캐릭터에서 계정을 찾는 조회의 경계 스키마 — 아래 조회의 프로젝션과 같은 키를 고른다. */
+const ACCOUNT_REF_KEYS = { _id: true, name: true, accountId: true } as const
+const accountRefSchema = characterSchema.pick(ACCOUNT_REF_KEYS)
+
 /** 패거리 명부 한 줄의 경계 스키마 — 아래 조회의 프로젝션과 같은 키를 고른다. */
 const ROSTER_ENTRY_KEYS = { _id: true, name: true, class: true } as const
 const rosterEntrySchema = characterSchema.pick(ROSTER_ENTRY_KEYS)
@@ -149,10 +153,10 @@ export class CharacterRepository implements IRepository<Character> {
    */
   async findByAccount(accountId: string): Promise<Character[]> {
     const docs = await this.collection
-      .find(
-        { accountId, status: { $ne: 'deleted' } } as Filter<Character>,
-        { batchSize: SINGLE_BATCH_SIZE, ...readLimit(this.readTimeoutMs) },
-      )
+      .find({ accountId, status: { $ne: 'deleted' } } as Filter<Character>, {
+        batchSize: SINGLE_BATCH_SIZE,
+        ...readLimit(this.readTimeoutMs),
+      })
       .toArray()
     return docs.map((doc) => this.parseCharacterDoc(doc))
   }
@@ -181,6 +185,12 @@ export class CharacterRepository implements IRepository<Character> {
   async findFingerProfileByName(name: string): Promise<z.infer<typeof fingerProfileSchema> | null> {
     const hit = await this.findByNameCandidates(name, FINGER_PROFILE_KEYS)
     return hit === null ? null : fingerProfileSchema.parse(hit)
+  }
+
+  /** 캐릭터가 속한 계정을 찾는 조회 — 이름 규칙은 findActiveByName과 같다. */
+  async findAccountRefByName(name: string): Promise<z.infer<typeof accountRefSchema> | null> {
+    const hit = await this.findByNameCandidates(name, ACCOUNT_REF_KEYS)
+    return hit === null ? null : accountRefSchema.parse(hit)
   }
 
   /**

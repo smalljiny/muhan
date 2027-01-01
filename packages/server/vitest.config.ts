@@ -27,6 +27,7 @@ export default defineConfig({
         'src/ops/voteAgendaMain.ts',
         'src/ops/familyMain.ts',
         'src/ops/houseMain.ts',
+        'src/ops/accountMain.ts',
         'src/ops/nameCheckMain.ts',
         'src/auth/firebaseVerifier.ts',
         '**/*.test.ts',
