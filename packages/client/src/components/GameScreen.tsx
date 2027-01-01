@@ -2,7 +2,8 @@
 // - 넓은 화면: 나, 로그와 입력 영역, 방의 세 칸.
 // - 좁은 화면: 한 단이고 세 패널은 `메뉴`에서 골라 아래에서 연다. 터치 화면에서는 추천 줄의 `더 보기`도 방 패널을 연다.
 //   `설정` 패널과 `메뉴`가 든 출구 줄은 이때만 그린다. 터치 배치에서는 출구 줄, 방 패널, 소지품 패널이
-//   누르던 자리로 온 다른 버튼을 막게 하고, 처음 들어온 사람의 안내가 버튼으로 하는 법을 적게 한다.
+//   누르던 자리로 온 다른 버튼을 막게 하고, 처음 들어온 사람의 안내가 버튼으로 하는 법을 적게 한다. 전당포와 수리점에서는
+//   소지품 패널이 배치와 상관없이 막는다.
 // 품목 표에서 고른 상품과 설정 표가 입력줄에 채울 말은 로그와 입력 영역이 함께 쓰므로 여기서 든다.
 // 싸움 상태와 이벤트는 입력 영역에 넘겨, 터치 화면의 싸움 버튼과 `도망`의 흐림을 정하게 한다.
 // 폭이 바뀌어도 로그와 입력 영역은 같은 자리에 남아, 쓰던 글과 고른 탭이 사라지지 않는다.
@@ -25,6 +26,7 @@ import { SettingsPanel, type SettingsPanelProps } from './SettingsPanel'
 import { SidePanel } from './SidePanel'
 import type { ChannelFilterState } from './useChannelFilter'
 import type { FirstStepsState } from './useFirstSteps'
+import { tradeFacilityOf } from './useItemTrade'
 import { useMovedButtonFocus } from './useMovedButtonFocus'
 import { usePanelSheet, type PanelSheet } from './usePanelSheet'
 import type { RegionMapView } from './useRegionMap'
@@ -93,6 +95,7 @@ export function GameScreen({
     room,
     stats,
     inventory,
+    appraisal,
     options,
     knownSpells,
     combat,
@@ -153,6 +156,9 @@ export function GameScreen({
         onRemoveItem={actions.removeItem}
         onEquipItem={actions.equipItem}
         onUseItem={actions.activateItem}
+        facility={tradeFacilityOf(room?.services ?? [])}
+        appraisal={appraisal}
+        onTradeItem={actions.tradeItem}
         disabled={disabled}
         guardsTaps={touch}
       />

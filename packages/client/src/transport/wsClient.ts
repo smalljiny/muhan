@@ -1,7 +1,7 @@
 // WebSocket 전송 레이어 — 순수 TS(프레임워크 비의존). React UI는 subscribe/getSnapshot을
 // useSyncExternalStore로 소비한다. 송신 전 clientCommandSchema 검증, 수신 후 serverEventSchema parse,
 // hello→ready 버전 협상, 세션 상태(phase·characterList·lastError·본인 characterId)와
-// 방 상태(room) 노출, selectCharacter/createCharacter/deleteCharacter/move 사용자 조작 기반 명령, attack/talk/getItem/dropItem/removeItem/equipItem/drinkItem/readItem/useItem/cast/train/flee/hide/upDmg
+// 방 상태(room) 노출, selectCharacter/createCharacter/deleteCharacter/move 사용자 조작 기반 명령, attack/talk/getItem/dropItem/removeItem/equipItem/drinkItem/readItem/useItem/tradeItem/cast/train/flee/hide/upDmg
 // 게임 명령, debug:echo 송신을 제공한다. 송신은 소켓이 OPEN일 때만 하고, 실패는 false + errors 기록으로 알린다.
 // 방 상태는 world:room 스냅샷으로 교체되고, 그 사이 world:presence 델타가 점유자를 고친다.
 // 스탯 상태(stats)는 character:stats 스냅샷으로만 통째로 교체되고, 재연결 중에도 직전 값을 유지하다가 새로 들어오거나 다른 캐릭터로 재개하면 비운다(statsState.ts). 끊긴 뒤 새 값을 받기 전인지는 statsStale이 알린다.
@@ -13,7 +13,8 @@
 // sticky 오류(unauthorized·forbidden)는 새 transient 오류로 덮어쓰지 않고 dismissError()로만 지운다.
 // 게임 중에 받은 거절(rule_rejected)은 다시 협상을 시작하는 system:hello에서도 지운다.
 // 본인 설정(options)과 설정 목록을 로그에 그리는 방법은 이벤트를 기록할 때 함께 정한다(optionsState.ts).
-// 배운 주문(knownSpells)과 싸움 상태(combat)도 이벤트를 기록할 때 함께 바꾼다(knownSpellsState.ts, combatState.ts).
+// 배운 주문(knownSpells), 싸움 상태(combat), 마지막으로 받은 물건 값(appraisal)도 이벤트를 기록할 때 함께 바꾼다
+// (knownSpellsState.ts, combatState.ts, appraisalState.ts).
 // 지역 지도(mapState)도 그때 바꾸고, map:result는 로그에 적지 않는다(mapState.ts).
 // 줄임말 표(aliases)는 진입·재개 때 비운 뒤 alias:list{sync}로 다시 받고, alias:table마다 통째로 교체된다.
 // 명령 기록(commands)은 logCommand가 적은 내 명령, logNotice와 rejectLocally가 적은 클라이언트의 알림, logTip이 적은 처음 생긴 일의 안내다. 보내지 않고 로그에만 남기며, 이벤트와 같은 번호를 이어 써 순서를 잇는다.
@@ -30,13 +31,16 @@ import {
   type ItemEquipVerb,
   type NameRejectReason,
   type ServerEvent,
+  type ShopAction,
 } from 'shared/protocol'
 import { aliasesFromTable } from './aliasState.js'
 import { appendBounded, commandsFrom } from './appendBounded.js'
+import { nextAppraisal, type Appraisal } from './appraisalState.js'
 import { nextCombatState, type CombatState } from './combatState.js'
 import { clearsLastErrorOn, isRejection, isStickyError, type LastError } from './errorLifetime.js'
 import { nextInventory, type InventoryState } from './inventoryState.js'
 import { nextKnownSpells, type KnownSpells } from './knownSpellsState.js'
+import type { LoggedCommand, LoggedEvent, TipKind } from './loggedEntries.js'
 import {
   mapDisconnected,
   mapRequested,
@@ -47,12 +51,7 @@ import {
   type MapState,
 } from './mapState.js'
 import { nextOlderChat } from './olderChat.js'
-import {
-  nextOptions,
-  optionsDisplayOf,
-  type OptionsDisplay,
-  type OptionsState,
-} from './optionsState.js'
+import { nextOptions, optionsDisplayOf, type OptionsState } from './optionsState.js'
 import { applyPresence } from './presence.js'
 import type { RoomState } from './roomState.js'
 import { isSessionReply } from './sessionReply.js'
@@ -67,45 +66,6 @@ export const TRANSPORT_ERROR_LIMIT = 50
 
 /** WebSocket.OPEN과 같은 값 — 이 readyState일 때만 송신한다. */
 const SOCKET_OPEN = 1
-
-/**
- * 기록된 수신 이벤트 — seq는 WsClient 인스턴스 단위로 0부터 단조 증가하며 재연결에도 이어진다.
- * 명령 기록과 번호를 함께 써서 이웃한 이벤트의 번호가 건너뛸 수 있다.
- * 상한으로 앞 항목이 빠져도 남은 항목의 seq·참조는 바뀌지 않아 렌더 키로 쓸 수 있다.
- */
-export interface LoggedEvent {
-  readonly seq: number
-  readonly event: ServerEvent
-  /**
-   * world:room을 받기 직전의 방. 앞의 world:room이 상한으로 빠진 뒤에도 방을 옮긴 것인지 알 수 있다.
-   * 받은 방이 처음이거나 다른 이벤트면 없다.
-   */
-  readonly previousRoom?: Pick<RoomState, 'roomId' | 'obscured'>
-  /** character:options를 그리는 방법. 앞의 이벤트가 상한으로 빠져도 이미 그린 것이 바뀌지 않게 받을 때 정한다. */
-  readonly optionsDisplay?: OptionsDisplay
-  /**
-   * 게임에 들어가기 전에 받은 거절이면 참이다. 게임 중의 거절과 다른 이벤트에는 없다.
-   * 들어간 이벤트가 상한으로 빠지거나 재연결해도 판정이 바뀌지 않게 받을 때 정한다.
-   */
-  readonly beforeEntry?: true
-}
-
-/** 처음 생긴 일의 안내의 종류. 글과 함께 보일 탭은 components/firstTimeTips.ts가 정한다. */
-export type TipKind = 'fight' | 'tell' | 'mail' | 'item' | 'train'
-
-/**
- * 로그에 남긴 내 명령, 클라이언트의 알림이나 안내. seq는 LoggedEvent와 같은 번호를 이어 써서 번호 순서가 곧 로그의 순서다.
- */
-export interface LoggedCommand {
-  readonly seq: number
-  readonly text: string
-  /** 친 명령이 아니라 클라이언트가 더한 알림이면 참이다. */
-  readonly notice?: true
-  /** 알림 가운데 클라이언트가 만든 거절이면 참이다. 로그의 모든 탭에 보인다. */
-  readonly rejection?: true
-  /** 처음 생긴 일의 안내면 그 종류다. */
-  readonly tip?: TipKind
-}
 
 /** 연결 라이프사이클 상태. ready = echo 가능(session:entered/resumed 도달). */
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'negotiating' | 'ready'
@@ -150,7 +110,7 @@ export interface SessionState {
   characterId: string | null
 }
 
-export type { SocketFactory, SocketLike, StatsState }
+export type { LoggedCommand, LoggedEvent, SocketFactory, SocketLike, StatsState, TipKind }
 
 /**
  * 시전 대상 — self는 대상 필드 없는 프레임(서버가 주문별 대상 생략 규칙을 적용), creature는 방 몬스터 instanceId,
@@ -160,6 +120,9 @@ export type CastTarget =
   | { kind: 'self' }
   | { kind: 'creature'; instanceId: string }
   | { kind: 'player'; characterId: string }
+
+/** 고른 소지품의 값을 묻고(value) 팔고(sell) 고치는(repair) 상점 명령의 action. */
+export type TradeAction = Extract<ShopAction, 'value' | 'sell' | 'repair'>
 
 /** 관측 가능한 오류 채널 — throw 대신 스냅샷의 errors에 누적한다. */
 export type WsError =
@@ -234,6 +197,11 @@ export interface WsClientSnapshot {
    * session:entered·resumed에서 비우는 규칙은 options와 같다.
    */
   knownSpells: KnownSpells | null
+  /**
+   * 마지막으로 받은 물건 값. 아직 받지 않았으면 null이다. 가치의 결과(shop:result)마다 새 객체로 바뀐다.
+   * 재연결 구간에는 직전 값을 유지하고, session:entered·resumed에서 비우는 규칙은 options와 같다.
+   */
+  appraisal: Appraisal | null
   /** 본인이 싸우는 중인지와 보이는 상대. 모르면 null이고 끊겨도 null이다. combat:state가 통째로 바꾼다. */
   combat: CombatState | null
   /** 지역 지도와 그것을 청한 일. 바뀔 때만 새 객체다. */
@@ -280,6 +248,7 @@ export class WsClient {
     inventory: null,
     options: null,
     knownSpells: null,
+    appraisal: null,
     combat: null,
     aliases: [],
     mapState: NO_MAP,
@@ -514,6 +483,11 @@ export class WsClient {
     return this.send({ type: 'item:use', objectId })
   }
 
+  /** 가치·팔아·수리 명령 송신 — 착용하지 않은 소지품을 objectId로 지목한다(#559). send 반환값 계약을 따른다. */
+  tradeItem(action: TradeAction, objectId: string): boolean {
+    return this.send({ type: 'item:shop', action, objectId })
+  }
+
   /** 시전 명령 송신. 대상 종류에 맞는 id 필드 하나만 싣고, self면 대상 필드를 싣지 않는다. 빈 spell은 차단된다. */
   cast(spell: string, target: CastTarget): boolean {
     switch (target.kind) {
@@ -745,10 +719,10 @@ export class WsClient {
     return { seq, event }
   }
 
-  /** 이벤트를 로그에 적는다. 스탯, 설정, 배운 주문, 싸움 상태는 로그와 어긋난 채 그려지지 않게 같은 스냅샷에서 바꾼다. */
+  /** 이벤트를 로그에 적는다. 스탯, 설정, 배운 주문, 물건 값, 싸움 상태는 로그와 어긋난 채 그려지지 않게 같은 스냅샷에서 바꾼다. */
   private recordEvent(event: ServerEvent): void {
     const { events, olderChat, commands, session, room } = this.snapshot
-    const { stats, statsStale, options, knownSpells, combat } = this.snapshot
+    const { stats, statsStale, options, knownSpells, appraisal, combat } = this.snapshot
     const { characterId } = session
     const mapState = nextMapState(this.snapshot.mapState, event, {
       characterId,
@@ -772,6 +746,7 @@ export class WsClient {
       statsStale: event.type === 'character:stats' ? false : statsStale,
       options: nextOptions(options, event, characterId),
       knownSpells: nextKnownSpells(knownSpells, event, characterId),
+      appraisal: nextAppraisal(appraisal, event, characterId),
       combat: nextCombatState(combat, event, characterId),
       mapState,
     }

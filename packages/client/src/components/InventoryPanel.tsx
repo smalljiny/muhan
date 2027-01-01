@@ -19,22 +19,29 @@
 //   `무장`(wield), `쥐어`(hold) 가운데 하나를 두어 그 행 묶음 첫 항목의 동사와 objectId를 넘긴다. 결과는 서버의
 //   inventory:updated가 그 항목을 착용 장비 구역으로 옮기고, 거부는 로그에 남는다. 착용한 물건에도 equipVerb가 오지만
 //   착용 장비 행에는 두지 않는다.
-// - #205 T12.2 종류별 사용 버튼: onUseItem을 주면 뷰 useVerb(v29)가 있는 미착용 행마다 맨 끝에 물약 `마셔`
+// - #205 T12.2 종류별 사용 버튼: onUseItem을 주면 뷰 useVerb(v29)가 있는 미착용 행마다 착용 버튼 뒤에 물약 `마셔`
 //   (drink)·두루마리 `읽어`(read)·막대 `사용`(zap — 원본 use가 막대를 zap에 넘긴다, command9.c:540)을 두어 그 행 묶음
 //   첫 항목의 동사와 objectId를 넘긴다. 대상 없는 버튼이다. useVerb가 없는 종류(무기·방어구·열쇠 등)와 착용 장비
 //   행에는 두지 않는다 — 원본 use도 소지품만 찾는다(:501).
-// - 누르던 자리의 막음(#559): guardsTaps가 참이면(터치 배치), 이어 두드리던 손가락이 그 자리로 온 다른 일의 버튼에
-//   떨어진 누름을 버린다. 버튼의 종류와 물건의 이름이 모두 같으면 같은 일이라 이어 눌러도 보낸다. objectId로
-//   비교하지 않는다 — 묶음에서 하나를 쓰면 첫 항목이 바뀐다. 행의 글로도 비교하지 않는다 — 개수가 줄면 글이 바뀌고
-//   착용 행에는 부위가 붙는다. 키보드로 누른 것은 막지 않고 기억하지도 않는다.
-import { Fragment, useId, type MouseEvent } from 'react'
+// - 전당포와 수리점(#559): facility와 onTradeItem을 주면 소지품 행의 맨 끝에 `가치`를 두고, 누르면 행 아래에 값과 `팔아`
+//   또는 `수리`를 묻는 줄을 연다(ItemTrade). 수리점에서는 equipVerb가 있는 행에만 둔다 — 물약이나 열쇠에 수리비를
+//   묻지 않게 하려는 것이고, 정확한 판정은 서버가 한다. 세 명령 모두 착용한 물건을 찾지 않아 착용 장비 행에는 없다.
+// - 누르던 자리의 막음(#559): 터치 배치(guardsTaps)에서, 그리고 전당포와 수리점에서는 마우스로 쓰는 배치에서도, 이어
+//   누르던 자리로 온 다른 일의 버튼에 떨어진 누름을 버린다. 두 곳에서는 묻는 줄이 닫히며 아래 행이 올라온다.
+//   버튼의 종류와 물건의 이름이 모두 같으면 같은 일이라 이어 눌러도 보낸다. objectId로 비교하지 않는다 — 묶음에서
+//   하나를 쓰면 첫 항목이 바뀐다. 행의 글로도 비교하지 않는다 — 개수가 줄면 글이 바뀌고 착용 행에는 부위가 붙는다.
+//   키보드로 누른 것은 막지 않고 기억하지도 않는다.
+import { Fragment, useId, type MouseEvent, type ReactNode } from 'react'
 import type { ItemEquipVerb, ItemUseVerb } from 'shared'
 
 import { ITEM_EQUIP_VERBS, ITEM_USE_VERBS } from '../commandLine/commandText'
+import type { Appraisal } from '../transport/appraisalState'
 import type { InventoryState } from '../transport/inventoryState'
 import { formatNameGroup, groupAdjacentNames } from './groupAdjacentNames'
 import styles from './InventoryPanel.module.css'
+import { ItemTrade } from './ItemTrade'
 import panel from './panel.module.css'
+import { useItemTrade, type TradeFacility, type TradeItem } from './useItemTrade'
 import { useStrayTapGuard } from './useStrayTapGuard'
 import { formatEquippedEntry, orderEquipped } from './wearSlots'
 
@@ -56,9 +63,15 @@ export interface InventoryPanelProps {
   onEquipItem?: (verb: ItemEquipVerb, objectId: string) => void
   /** 소지품 행 종류별 사용 버튼 — 그 행의 사용 동사와 묶음 첫 항목 objectId를 넘긴다. 없으면 버튼을 그리지 않는다. */
   onUseItem?: (verb: ItemUseVerb, objectId: string) => void
-  /** 미연결 시 조작 차단 — 참이면 `버려`·`벗어`·착용·사용 버튼을 모두 비활성화한다. */
+  /** 방에서 소지품의 값을 묻는 시설. 없으면 `가치`를 그리지 않는다. */
+  facility?: TradeFacility | null
+  /** 마지막으로 받은 물건 값. */
+  appraisal?: Appraisal | null
+  /** 소지품 행의 가치·팔아·수리 — 그 행 묶음 첫 항목의 objectId를 넘긴다. 없으면 `가치`를 그리지 않는다. */
+  onTradeItem?: TradeItem
+  /** 미연결 시 조작 차단 — 참이면 묻는 줄의 `그만두기`를 뺀 모든 버튼을 비활성화한다. */
   disabled?: boolean
-  /** 누르던 자리로 온 다른 일의 누름을 버릴지. */
+  /** 누르던 자리로 온 다른 일의 누름을 버릴지. 시설이 있으면 주지 않아도 버린다. */
   guardsTaps?: boolean
 }
 
@@ -68,10 +81,11 @@ interface TapGuardProps {
 }
 
 interface CarriedEntry {
-  /** 묶음 첫 항목 id — React key이자 `버려`·착용·사용 버튼이 넘기는 objectId다. */
+  /** 묶음 첫 항목 id — React key이자 `버려`·착용·사용·가치 버튼이 넘기는 objectId다. */
   readonly id: string
   /** 서버가 보낸 물건 이름 — 개수를 붙이지 않는다. */
   readonly name: string
+  readonly count: number
   readonly text: string
   /** 묶음 첫 항목의 착용 동사 — 없으면 착용 버튼이 없다. */
   readonly equipVerb: ItemEquipVerb | undefined
@@ -92,6 +106,7 @@ function groupCarried(inventory: InventoryState): readonly CarriedEntry[] {
         {
           id: carried[offset]?.id ?? String(offset),
           name: group.name,
+          count: group.count,
           text: formatNameGroup(group),
           equipVerb: carried[offset]?.equipVerb,
           useVerb: carried[offset]?.useVerb,
@@ -118,10 +133,20 @@ interface ItemRowProps extends TapGuardProps {
   readonly objectId: string
   readonly buttons: readonly RowButton[]
   readonly disabled: boolean | undefined
+  /** 버튼 뒤에 그릴 것. */
+  readonly children?: ReactNode
 }
 
 /** 텍스트 + 행동 버튼들 한 행. 그릴 버튼이 없으면 버튼 없는 읽기 전용 행이다. */
-function ItemRow({ className, text, objectId, buttons, isStrayTap, disabled }: ItemRowProps) {
+function ItemRow({
+  className,
+  text,
+  objectId,
+  buttons,
+  isStrayTap,
+  disabled,
+  children,
+}: ItemRowProps) {
   const shown = buttons.flatMap(({ label, tapKey, onAction }) =>
     onAction === undefined ? [] : [{ label, tapKey, onAction }],
   )
@@ -143,6 +168,7 @@ function ItemRow({ className, text, objectId, buttons, isStrayTap, disabled }: I
           </button>
         </Fragment>
       ))}
+      {children}
     </li>
   )
 }
@@ -186,8 +212,11 @@ function EquippedSection({ inventory, onRemoveItem, isStrayTap, disabled }: Equi
 
 type CarriedActions = Pick<InventoryPanelProps, 'onDropItem' | 'onEquipItem' | 'onUseItem'>
 
-interface CarriedSectionProps extends TapGuardProps, CarriedActions {
+interface CarriedSectionProps
+  extends TapGuardProps, CarriedActions, Pick<InventoryPanelProps, 'onTradeItem'> {
   inventory: InventoryState
+  facility: TradeFacility | null
+  appraisal?: Appraisal | null
   disabled: boolean | undefined
 }
 
@@ -216,9 +245,32 @@ function carriedButtons(
   ]
 }
 
-function CarriedSection({ inventory, isStrayTap, disabled, ...actions }: CarriedSectionProps) {
+/** `가치`를 두는 행들의 objectId. */
+function askableIdsOf(
+  entries: readonly CarriedEntry[],
+  facility: TradeFacility | null,
+): readonly string[] {
+  if (facility === null) return []
+  return entries
+    .filter(({ equipVerb }) => facility === 'pawn' || equipVerb !== undefined)
+    .map(({ id }) => id)
+}
+
+function CarriedSection({
+  inventory,
+  facility,
+  appraisal = null,
+  onTradeItem,
+  isStrayTap,
+  disabled,
+  ...actions
+}: CarriedSectionProps) {
   const headingId = useId()
   const entries = groupCarried(inventory)
+  const shop = onTradeItem === undefined ? null : facility
+  const askableIds = askableIdsOf(entries, shop)
+  const asking = { appraisal, trade: useItemTrade(shop, askableIds, onTradeItem) }
+  const common = { isStrayTap, disabled }
   return (
     <div className={panel.section}>
       <h2 id={headingId} className={panel.title}>
@@ -228,17 +280,23 @@ function CarriedSection({ inventory, isStrayTap, disabled, ...actions }: Carried
         <p className={panel.empty}>{NO_CARRIED}</p>
       ) : (
         <ul role="list" aria-labelledby={headingId} className={panel.list}>
-          {entries.map((entry) => (
-            <ItemRow
-              key={entry.id}
-              className={panel.row}
-              text={entry.text}
-              objectId={entry.id}
-              buttons={carriedButtons(entry, actions)}
-              isStrayTap={isStrayTap}
-              disabled={disabled}
-            />
-          ))}
+          {entries.map((entry) => {
+            const place = askableIds.includes(entry.id) ? shop : null
+            return (
+              <ItemRow
+                {...common}
+                key={entry.id}
+                className={place === null ? panel.row : `${panel.row} ${panel.tradeRow}`}
+                text={entry.text}
+                objectId={entry.id}
+                buttons={carriedButtons(entry, actions)}
+              >
+                {place !== null && (
+                  <ItemTrade {...common} {...asking} item={entry} facility={place} />
+                )}
+              </ItemRow>
+            )
+          })}
         </ul>
       )}
     </div>
@@ -247,15 +305,14 @@ function CarriedSection({ inventory, isStrayTap, disabled, ...actions }: Carried
 
 export function InventoryPanel({
   inventory,
-  onDropItem,
   onRemoveItem,
-  onEquipItem,
-  onUseItem,
   disabled,
   guardsTaps = false,
+  facility = null,
+  ...carried
 }: InventoryPanelProps) {
   // 기억이 패널 전체에서 하나라, 소지품을 누른 자리로 온 착용 장비의 `벗어`도 막는다.
-  const isStrayTap = useStrayTapGuard(guardsTaps)
+  const isStrayTap = useStrayTapGuard(guardsTaps || facility !== null)
   return (
     <section aria-label="소지품" className={styles.inventory}>
       {inventory === null ? (
@@ -263,10 +320,9 @@ export function InventoryPanel({
       ) : (
         <>
           <CarriedSection
+            {...carried}
             inventory={inventory}
-            onDropItem={onDropItem}
-            onEquipItem={onEquipItem}
-            onUseItem={onUseItem}
+            facility={facility}
             isStrayTap={isStrayTap}
             disabled={disabled}
           />

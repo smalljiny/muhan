@@ -11,11 +11,12 @@ import {
   ITEM_EQUIP_VERBS,
   ITEM_USE_VERBS,
   PLAIN_COMMAND_TEXT,
+  SHOP_VERBS,
   targetCommandText,
   type TargetVerb,
 } from './commandLine/commandText'
 import { orderEquipped } from './components/wearSlots'
-import type { CastTarget, WsClient } from './transport/wsClient'
+import type { CastTarget, TradeAction, WsClient } from './transport/wsClient'
 
 // 소지품 패널의 종류별 사용 버튼. 막대는 원본 `사용` 명령(item:use)으로 보내 서버가 zap에 넘긴다
 // (command9.c:540 위임).
@@ -123,6 +124,10 @@ function createGameActions(client: WsClient) {
     activateItem: (use: ItemUseVerb, objectId: string) =>
       sendLogged(targetText(ITEM_USE_VERBS[use], pickCarried(client, objectId)), () =>
         ITEM_USES[use](client, objectId),
+      ),
+    tradeItem: (action: TradeAction, objectId: string) =>
+      sendLogged(targetText(SHOP_VERBS[action], pickCarried(client, objectId)), () =>
+        client.tradeItem(action, objectId),
       ),
     train: () => sendLogged(PLAIN_COMMAND_TEXT.train, () => client.train()),
     flee: () => sendLogged(PLAIN_COMMAND_TEXT.flee, () => client.flee()),

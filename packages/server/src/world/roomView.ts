@@ -21,7 +21,7 @@ import {
 import { orderOccupants } from './nameOrder.js'
 import { memoize } from './memoize.js'
 import { detectsInvisible, isHiddenFrom } from './occupantVisibility.js'
-import { RBANK, RPOSTO, RSHOPP } from './roomFlags.js'
+import { RBANK, RPAWNS, RPOSTO, RREPAI, RSHOPP } from './roomFlags.js'
 import { createRoomSightJudge, type RoomSightSources } from './roomSightJudge.js'
 
 /**
@@ -162,26 +162,38 @@ interface RoomBase {
   readonly visibleExits: readonly ExitEdge[]
 }
 
-/** 방 플래그와 시설 값의 짝. `services`는 이 차례로 싣고, 방 바닥의 물건으로 정하는 게시판을 그 뒤에 싣는다. */
-const ROOM_SERVICES: ReadonlyArray<readonly [flag: number, service: RoomView['services'][number]]> =
-  [
-    [RSHOPP, 'shop'],
-    [RBANK, 'bank'],
-    [RPOSTO, 'post'],
-  ]
+type RoomService = RoomView['services'][number]
+
+/** 관찰자의 투명체 감지 여부로 그 방에 시설이 있는지 정한다. */
+type ServiceJudge = (room: RoomNode, seesInvisible: boolean) => boolean
 
 /** 투명체를 감지하는 관찰자를 대신하는 flags. `resolveBoard`는 관찰자 flags에서 PDINVI만 본다. */
 const SEES_INVISIBLE_FLAGS = F_SET('', PDINVI)
 
-/** 방의 시설. 게시판은 `게시판` 명령의 판정을 그대로 써서, 명령이 통하는 관찰자에게만 싣는다. */
-function servicesIn(room: RoomNode, seesInvisible: boolean): RoomView['services'] {
-  // 상점의 창고 방이 있는지는 보지 않는다.
-  const flagged = ROOM_SERVICES.filter(([flag]) => hasFlag(room.flags, flag)).map(
-    ([, service]) => service,
-  )
+/** 방 플래그로 정하는 시설. 관찰자를 보지 않는다. */
+function flagged(bit: number): ServiceJudge {
+  return (room) => hasFlag(room.flags, bit)
+}
+
+/** 게시판은 `게시판` 명령의 판정을 그대로 써서, 명령이 통하는 관찰자에게만 싣는다. */
+function hasBoard(room: RoomNode, seesInvisible: boolean): boolean {
   const observerFlags = seesInvisible ? SEES_INVISIBLE_FLAGS : ''
-  const board = resolveBoard(room, observerFlags, { requireSpecial: false })
-  return board.ok ? [...flagged, 'board'] : flagged
+  return resolveBoard(room, observerFlags, { requireSpecial: false }).ok
+}
+
+/** 시설 값과 그 판정의 짝. 표의 차례가 곧 `services`의 차례다. 상점의 창고 방이 있는지는 보지 않는다. */
+const ROOM_SERVICES: ReadonlyArray<readonly [service: RoomService, judge: ServiceJudge]> = [
+  ['shop', flagged(RSHOPP)],
+  ['bank', flagged(RBANK)],
+  ['post', flagged(RPOSTO)],
+  ['board', hasBoard],
+  ['pawn', flagged(RPAWNS)],
+  ['repair', flagged(RREPAI)],
+]
+
+/** 방의 시설. */
+function servicesIn(room: RoomNode, seesInvisible: boolean): RoomView['services'] {
+  return ROOM_SERVICES.filter(([, judge]) => judge(room, seesInvisible)).map(([service]) => service)
 }
 
 /** 관찰자 무관 부분(출구·아이템·몬스터·수련장의 직업·시설). 방 노드와 관찰자의 투명체 감지 여부만으로 정해진다. */

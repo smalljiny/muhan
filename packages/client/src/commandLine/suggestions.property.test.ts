@@ -68,7 +68,7 @@ interface World {
   readonly services: RoomState['services']
 }
 
-const SERVICES: RoomState['services'] = ['shop', 'bank', 'post', 'board']
+const SERVICES: RoomState['services'] = ['shop', 'bank', 'post', 'board', 'pawn', 'repair']
 
 /** 출구 말고는 모든 이름을 nameOf에서 뽑는다. */
 const worldOf = (nameOf: fc.Arbitrary<string>): fc.Arbitrary<World> =>

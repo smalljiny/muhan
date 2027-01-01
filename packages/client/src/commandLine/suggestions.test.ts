@@ -149,7 +149,7 @@ describe('빈 입력줄', () => {
 })
 
 describe('시설의 명령', () => {
-  const ALL = ['shop', 'bank', 'post', 'board'] as const
+  const ALL = ['shop', 'bank', 'post', 'board', 'pawn', 'repair'] as const
   const GOODS = run('품목', '품목')
   const BALANCE = run('잔액', '잔액')
   const STORED = run('보관물', '보관물')
@@ -162,6 +162,9 @@ describe('시설의 명령', () => {
     ['은행', ['bank'], [BALANCE, STORED]],
     ['우체국', ['post'], [MAIL]],
     ['게시판이 있는 방', ['board'], [POSTS, WRITE]],
+    // 가치, 팔아, 수리는 모두 대상이 있어야 한다
+    ['전당포', ['pawn'], []],
+    ['수리점', ['repair'], []],
     ['모두 가진 방', [...ALL], [GOODS, BALANCE, STORED, MAIL, POSTS, WRITE]],
   ])('%s: 소지품 뒤, 도움말 앞에 둔다', (_name, services, commands) => {
     expect(suggest('', { services, creatures: ['해적'] })).toStrictEqual(

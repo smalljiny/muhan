@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { seqRng } from '../../combat/dice.testutil.js'
 import { OENCHA, ONOFIX } from '../../items/flags.js'
 import { ARMOR, BODY, POTION, SHARP } from '../../items/taxonomy.js'
-import { F_ISSET } from '../../world/hexFlags.js'
+import { F_ISSET, OINVIS } from '../../world/hexFlags.js'
 import { RPAWNS, RREPAI } from '../../world/roomFlags.js'
 import { flagsHex } from '../../world/roomFixtures.testutil.js'
 import { toInventoryItemView } from '../inventoryView.js'
@@ -13,6 +13,7 @@ import {
   OBSERVER,
   ownedItem,
   ruleError,
+  SECOND_ID,
   setupShop,
   SWORD_ID,
 } from './shopCommand.testutil.js'
@@ -148,6 +149,55 @@ describe('수리 repair — 성공', () => {
     expect(h.releaseStealth).toHaveBeenCalledWith(actor.characterId)
     expect(h.live().character.hidden).toBeNull()
     expect(h.live().inventory[0]?.shotscur).toBe(35)
+  })
+})
+
+describe('수리 repair — 물건 id', () => {
+  it.each([
+    ['이름이 같은 물건이', undefined],
+    ['감지하지 못하는 투명한 같은 이름의 물건이', flagsHex(OINVIS)],
+  ])('%s 앞에 있어도 고른 물건만 고친다', (_label, flags) => {
+    const first = wornArmor(flags ? { flags } : {})
+    const h = setupShop({
+      roomBits: [RREPAI],
+      character: { gold: 150 },
+      inventory: [first, wornArmor({ _id: SECOND_ID })],
+      rng: seqRng([50, 7]),
+    })
+
+    const events = h.run({ action: 'repair', objectId: SECOND_ID })
+
+    expect(events[2]).toEqual({ type: 'shop:result', action: 'repair', item: '장검', amount: 100 })
+    expect(h.live().inventory[0]).toEqual(first)
+    expect(h.live().inventory[1]).toMatchObject({ _id: SECOND_ID, shotscur: 35 })
+  })
+
+  it('굴림이 나쁘면 고른 물건만 부서진다', () => {
+    const first = wornArmor({ shotscur: 0 })
+    const h = setupShop({
+      roomBits: [RREPAI],
+      character: { gold: 150 },
+      inventory: [first, wornArmor({ _id: SECOND_ID, shotscur: 0 })],
+      rng: seqRng([1]),
+    })
+
+    const events = h.run({ action: 'repair', objectId: SECOND_ID })
+
+    expect(events[0]).toEqual({ type: 'inventory:removed', ids: [SECOND_ID] })
+    expect(h.live().inventory).toEqual([first])
+  })
+
+  it.each([
+    ['착용 중인', SWORD_ID],
+    ['없는', SECOND_ID],
+  ])('%s id는 은신을 풀지 않고 거부한다', (_label, objectId) => {
+    const item = wornArmor({ equipped: true })
+    const h = setupShop({ roomBits: [RREPAI], hidden: true, inventory: [item] })
+
+    expect(h.run({ action: 'repair', objectId })).toEqual([ruleError(SHOP_MESSAGES.notCarried)])
+    expect(h.releaseStealth).not.toHaveBeenCalled()
+    expect(h.live().character.hidden).not.toBeNull()
+    expect(h.live().inventory).toEqual([item])
   })
 })
 

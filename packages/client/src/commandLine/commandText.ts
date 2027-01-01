@@ -9,7 +9,7 @@
 // - 주문 이름은 확인하지 않는다. 받은 그대로 적는다.
 // - 이름 목록은 부르는 쪽이 서버가 그 동사로 찾는 종류와 순서대로 넘긴다.
 
-import type { ClientCommand, ItemEquipVerb, ItemUseVerb } from 'shared/protocol'
+import type { ClientCommand, ItemEquipVerb, ItemUseVerb, ShopAction } from 'shared/protocol'
 
 import { interpretCommandLine } from './interpretCommandLine.js'
 import type { MeleeSkill } from './interpretMeleeSkillCommand.js'
@@ -34,6 +34,9 @@ const COMMAND_TYPES = {
   가: 'world:go',
   주문: 'progress:cast',
   사: 'item:shop',
+  가치: 'item:shop',
+  팔아: 'item:shop',
+  수리: 'item:shop',
   교란: 'skill:melee',
   차기: 'skill:melee',
   혈도봉쇄: 'skill:turnCooldown',
@@ -87,6 +90,14 @@ export const ITEM_USE_VERBS: Readonly<Record<ItemUseVerb, TargetVerb>> = {
   zap: '사용',
 }
 
+/** 대상을 받는 상점 명령의 action마다 쓰는 동사. */
+export const SHOP_VERBS: Readonly<Record<Exclude<ShopAction, 'list'>, TargetVerb>> = {
+  buy: '사',
+  sell: '팔아',
+  value: '가치',
+  repair: '수리',
+}
+
 /** 대상도 값도 없는 조작의 글. */
 export const PLAIN_COMMAND_TEXT = {
   train: '수련',
@@ -110,8 +121,11 @@ export function callsTarget(
   if (result.kind !== 'command' || result.command.type !== COMMAND_TYPES[verb]) return false
   // info:query는 상태, 비교 같은 다른 동사도 쓴다.
   if (result.command.type === 'info:query' && result.command.action !== 'look') return false
-  // item:shop은 품목, 팔아 같은 다른 동사도 쓴다.
-  if (result.command.type === 'item:shop' && result.command.action !== 'buy') return false
+  // 상점의 동사는 여럿이 같은 종류의 명령을 쓴다. 품목은 대상이 없다.
+  if (result.command.type === 'item:shop') {
+    const { action } = result.command
+    if (action === 'list' || SHOP_VERBS[action] !== verb) return false
+  }
   // 이름의 뒷말이 물어볼 말로 읽히면 기본 대화가 아니다.
   if (result.command.type === 'talk:ask' && result.command.keyword !== undefined) return false
   // 기술은 여럿이 같은 종류의 명령을 쓴다.

@@ -8,6 +8,7 @@ import { shopActionSchema } from '../index.js'
  *
  * 품목·사·팔아·가치·수리가 물건 지목 형태를 공유하므로 variant 하나에 action으로 가른다. 대상이 비면
  * 서버 판정 표가 "무엇을 …" 원문으로 거부하므로 target은 선택이다. list는 target을 받되 서버가 무시한다.
+ * 소지품을 가리키는 sell·value·repair는 이름 대신 objectId로도 지목한다(v100).
  */
 function accepts(command: Record<string, unknown>): boolean {
   return clientCommandSchema.safeParse(command).success
@@ -53,6 +54,32 @@ describe('clientCommandSchema (item:shop)', () => {
   it('target 없이 ordinal만 있으면 거부한다(hasOrdinalOnlyWithTarget)', () => {
     expect(accepts({ type: 'item:shop', action: 'buy', ordinal: 2 })).toBe(false)
     expect(accepts({ type: 'item:shop', action: 'list', ordinal: 2 })).toBe(false)
+  })
+
+  it.each(['sell', 'value', 'repair'] as const)(
+    '%s는 objectId만 실은 지목을 받고 그대로 싣는다',
+    (action) => {
+      const command = { type: 'item:shop', action, objectId: 'obj-1', id: 'c1' }
+      expect(clientCommandSchema.parse(command)).toEqual(command)
+    },
+  )
+
+  // 아래 objectId 거부 셋은 회귀 시험이다. 필드가 없던 때에도 strict라 거부했다.
+  it.each(['list', 'buy'] as const)('%s의 objectId를 거부한다', (action) => {
+    expect(accepts({ type: 'item:shop', action, objectId: 'obj-1' })).toBe(false)
+  })
+
+  it.each([{ target: '검' }, { target: '검', ordinal: 2 }, { ordinal: 2 }])(
+    'objectId와 함께 온 %j를 거부한다',
+    (named) => {
+      for (const action of ['sell', 'value', 'repair'] as const) {
+        expect(accepts({ type: 'item:shop', action, objectId: 'obj-1', ...named })).toBe(false)
+      }
+    },
+  )
+
+  it('빈 objectId를 거부한다', () => {
+    expect(accepts({ type: 'item:shop', action: 'sell', objectId: '' })).toBe(false)
   })
 
   it('여분 필드를 거부한다', () => {

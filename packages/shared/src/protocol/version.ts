@@ -198,5 +198,9 @@
  *
  * 99 — board-room-buttons: world:room과 info:result{action:'look', kind:'room'}의 services에 값 board(게시판). 구버전의
  * strict enum이 새 값을 거부한다. 병합 직전 develop 값(98) + 1이며, 앞서면 develop + 1로 다시 매긴다.
+ *
+ * 100 — pawn-repair-buttons: 같은 services에 값 pawn(전당포)과 repair(수리점), 명령 item:shop의 선택 objectId(sell·value·
+ * repair), shop:result{action:'value'}의 필수 objectId. 구버전은 strict enum의 새 값과 strict 객체의 새 키를 거부하고, 새
+ * 버전은 objectId가 없는 가치 결과를 거부한다. 병합 직전 develop 값(99) + 1이며, 앞서면 develop + 1로 다시 매긴다.
  */
-export const PROTOCOL_VERSION = 99
+export const PROTOCOL_VERSION = 100

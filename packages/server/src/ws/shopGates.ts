@@ -1,6 +1,6 @@
 import type { ItemInstance, ObjectInstance, RoomNode, ShopAction } from 'shared'
 import type { ShopRejectReason } from '../economy/shopService.js'
-import { resolveUnwornObject } from '../items/carriedTargetResolver.js'
+import { resolveUnwornTarget, type DropSelector } from '../items/drop.js'
 import { ONOFIX } from '../items/flags.js'
 import { ARMOR, MISSILE } from '../items/taxonomy.js'
 import { hasFlag } from '../world/door.js'
@@ -37,11 +37,15 @@ import { resolveRoomItem } from '../world/roomTargetResolvers.js'
  * ## 대상 인자 없음
  * 오라클 `cmnd->num < 2`. 와이어는 `target` 생략만 허용하지만(min 1) 직접 호출 방어로 빈 문자열도 같게 본다 —
  * 빈 접두는 `matchTarget`에서 첫 후보에 일치하므로 해석 게이트보다 먼저 거른다. 품목은 대상을 무시한다.
+ * 팔아·가치·수리는 이름 대신 물건 id(`objectId`)로도 대상을 받는다. 와이어가 둘을 함께 보내는 것과 품목·사의
+ * `objectId`를 거부하므로 여기서는 다시 보지 않는다.
  *
  * ## 해석
- * 창고 물건은 `resolveRoomItem`(OINVIS 게이트, PDINVI면 통과), 소지품은 `resolveUnwornObject`(미착용만,
- * 같은 가시성 게이트)로 해석한다 — 오라클 `find_obj(ply_ptr, dep_ptr->first_obj, …)`(c7:193)·
+ * 창고 물건은 `resolveRoomItem`(OINVIS 게이트, PDINVI면 통과), 소지품은 `resolveUnwornTarget`(미착용만,
+ * 이름은 같은 가시성 게이트)으로 해석한다 — 오라클 `find_obj(ply_ptr, dep_ptr->first_obj, …)`(c7:193)·
  * `find_obj(ply_ptr, ply_ptr->first_obj, …)`(c7:245·:313, c8:224).
+ * `objectId`가 있으면 소지품은 그 id로 찾는다(버리기와 같다). 본인 소지품 목록에서 고른 것이고 그
+ * 목록은 투명한 물건도 실으므로 투명 여부는 보지 않는다. 창고 물건은 id로 찾지 않는다.
  */
 
 /**
@@ -132,6 +136,8 @@ export interface ShopGateInput {
   readonly target?: string | undefined
   /** 대상 서수(1-base). 생략하면 1. */
   readonly ordinal?: number | undefined
+  /** 팔아·가치·수리가 고른 소지품의 `_id`. 있으면 이름·서수 대신 이것으로 찾는다. */
+  readonly objectId?: string | undefined
   /** 창고 방(`roomId + 1`). 없으면 `undefined`(오라클 `load_rom` 실패). */
   readonly stockRoom: RoomNode | undefined
   /** 관찰자(행위자) P-flag 16자 hex — 창고 물건·소지품 가시성(PDINVI)이 읽는다. */
@@ -179,6 +185,7 @@ function resolvedStockRoom(state: ShopResolution): RoomNode {
 }
 
 function hasTarget(input: ShopGateInput): boolean {
+  if (input.objectId !== undefined) return true
   return input.target !== undefined && input.target !== ''
 }
 
@@ -212,16 +219,16 @@ function resolveStockItem(message: string): ShopGate {
   }
 }
 
-/** 소지품 해석 — `find_obj(ply_ptr, ply_ptr->first_obj, …)`, 미착용만. */
+/** 소지품 해석 — `find_obj(ply_ptr, ply_ptr->first_obj, …)`, 미착용만. `objectId`가 있으면 이름·서수 대신 쓴다. */
 function resolveCarried(message: string): ShopGate {
   return (input, state) => {
-    const pair = resolveUnwornObject(
-      input.inventory,
-      input.target ?? '',
-      input.actorFlags,
-      input.ordinal ?? 1,
-    )
-    return pair === undefined ? reject(message) : pass({ ...state, object: pair.instance })
+    const { inventory, objectId, target = '', ordinal, actorFlags } = input
+    const selector: DropSelector =
+      objectId === undefined
+        ? { kind: 'name', query: target, ordinal }
+        : { kind: 'object', objectId }
+    const object = resolveUnwornTarget(inventory, selector, actorFlags)
+    return object === undefined ? reject(message) : pass({ ...state, object })
   }
 }
 

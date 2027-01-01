@@ -11,6 +11,7 @@ import { occupantRefShape } from './occupantRef.js'
  * - 본인 결과 → `shop:result` — **행위자 본인에게만** 핸들러 반환으로 1건. amount는 buy=가격, sell=받은
  *   금액(lucky면 두 배), value=판매가 또는 수리비, repair=건넨 수리비다. 판정 거부는 이 이벤트가 아니라
  *   error{rule_rejected, 원문}이다. 수리 파손은 거부가 아니라 금화·소지품이 바뀌는 결과라 broken:true로 싣는다.
+ *   value는 값을 물은 소지품의 objectId도 싣는다. 이름이 같은 물건의 값을 섞지 않게 하며, 이름으로 물었어도 싣는다.
  *   선택 플래그(lucky·broken·downgraded)는 해당 일이 일어났을 때만 true로 싣는다.
  * - 관찰자 통지 → `shop:observed` — 같은 방의 **본인을 뺀** 점유자 전원에게 1건씩(world:doorObserved 선례).
  *   행위자가 투명(PINVIS)이고 관찰자가 그를 보지 못하면 그 관찰자에게는 보내지 않으므로 actor는 항상
@@ -37,7 +38,7 @@ export const shopListEventSchema = z.strictObject({
   ),
 })
 
-// 본인 결과 — item은 해석된 물건 이름이다.
+// 본인 결과 — item은 해석된 물건 이름이고 objectId는 가치를 물은 물건의 id다.
 export const shopResultEventSchema = z
   .strictObject({
     type: z.literal('shop:result'),
@@ -48,6 +49,7 @@ export const shopResultEventSchema = z
     broken: z.boolean().optional(),
     downgraded: z.boolean().optional(),
     valueKind: z.enum(['pawn', 'repair']).optional(),
+    objectId: z.string().min(1).optional(),
   })
   .refine((event) => event.lucky === undefined || event.action === 'sell', {
     message: 'lucky는 sell에서만 허용한다',
@@ -59,6 +61,9 @@ export const shopResultEventSchema = z
   )
   .refine((event) => (event.action === 'value') === (event.valueKind !== undefined), {
     message: 'valueKind는 value에서 필수이고 그 밖의 action에서는 허용하지 않는다',
+  })
+  .refine((event) => (event.action === 'value') === (event.objectId !== undefined), {
+    message: 'objectId는 value에서 필수이고 그 밖의 action에서는 허용하지 않는다',
   })
   .refine((event) => !(event.broken === true && event.downgraded === true), {
     message: 'broken과 downgraded는 동시에 true일 수 없다',
