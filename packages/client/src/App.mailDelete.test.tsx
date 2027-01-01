@@ -273,6 +273,17 @@ describe('App 편지 지우기', () => {
       expect(lines()).toHaveLength(2)
     })
 
+    it('더블클릭으로 버린 누름도 막는 시간을 늘린다', () => {
+      const { above, below, frames } = openBoth()
+      press(above)
+      wait(450)
+      fireEvent.click(below, { detail: 2, ...SPOT })
+      wait(510)
+      tap(below)
+
+      expect(frames()).toEqual([DELETE_ABOVE])
+    })
+
     // 처음부터 통과하는 회귀 시험이다.
     it.each([
       ['700ms가 지나면', 700, SPOT],

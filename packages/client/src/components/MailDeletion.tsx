@@ -114,7 +114,8 @@ export function MailDeletion({
           onReveal={onReveal}
           onDelete={(event) => {
             // 명령을 보내는 다른 표 버튼처럼, 로그가 내려간 뒤 이 자리로 와 떨어진 이어 누른 click은 버린다.
-            if (isRepeatedClick(event) || isStrayTap(event, `${String(seq)}:delete`)) return
+            // 버리는 누름도 막는 시간을 늘리게 막음을 먼저 부른다.
+            if (isStrayTap(event, `${String(seq)}:delete`) || isRepeatedClick(event)) return
             if (onDeleteLetters(letterIds)) close()
           }}
           onCancel={(event) => {
