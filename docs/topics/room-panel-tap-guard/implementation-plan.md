@@ -85,18 +85,18 @@
   같은 몬스터의 공격, 이름이 같은 출구, 주워는 이어 눌러도 보낸다. (#559)
   ```
 
-### [ ] Story 3: 터치 배치의 방 패널에서 막음을 켠다
+### [x] Story 3: 터치 배치의 방 패널에서 막음을 켠다
 - **Type**: tdd
 - **Goal**: `GameScreen`이 터치 배치에서만 방 패널의 막음을 켜고, 화면 전체와 실제 배치에서 다른 대상에게 명령이 나가지 않는 것을 확인한다.
 - **Tasks**:
-  - [ ] T3.1 — App.roomPanelTapGuard.test.tsx에 나간 프레임의 테스트를 쓴다
+  - [x] T3.1 — App.roomPanelTapGuard.test.tsx에 나간 프레임의 테스트를 쓴다
     - 새 파일 `packages/client/src/App.roomPanelTapGuard.test.tsx`다. `App.exitTapGuard.test.tsx`의 준비(`stubViewport(PHONE, { coarse: true })`, `alignClocks(1_000_000)`, `wait`, 이어 누르기)를 따른다.
     - `App.suggestionCues.test.tsx`의 `roomPanel`, `panelButton`, `tapPanel`을 `src/test/phoneKeyboard.testutil.tsx`로 옮겨 두 테스트가 함께 쓴다. `App.suggestionCues.test.tsx`의 기대값은 고치지 않는다. 다른 파일이 가져다 쓰지 않는 도우미는 export하지 않는다.
     - 패널은 `pickMenu('방')`으로 연다. 첫 방의 몬스터는 `makeCreatures(['해적', '상인'])`이고, 사라진 뒤의 방은 그 목록의 `slice(1)`이라 남은 몬스터의 id가 `m1` 그대로다.
     - 터치: `해적`(`m0`)의 `공격`을 누르고 `해적`이 사라진 방을 받은 뒤 100ms마다 10번 눌러도 `m0`의 공격 하나만 나간다. 700ms를 쉬고 누르면 `m1`의 공격이 나간다.
     - 터치: 패널을 닫고 700ms 안에 `메뉴`로 다시 열어도 `m1`의 `공격`은 막힌다.
     - 마우스로 쓰는 좁은 창(`viewport.setCoarse(false)`): `m1`의 공격이 바로 나간다.
-  - [ ] T3.2 — roomPanelTapGuard.spec.ts에 실제 배치로 두드리는 e2e를 쓴다
+  - [x] T3.2 — roomPanelTapGuard.spec.ts에 실제 배치로 두드리는 e2e를 쓴다
     - 새 파일 `packages/client/e2e/roomPanelTapGuard.spec.ts`다. `exitTapGuard.spec.ts`처럼 `serveGame`, `hasTouch: true`, 390×664, `centerOf`, `pause`를 쓰고, `frames`에는 `combat:attack`만 담는다. 패널은 `screenFit.ts`의 `pickMenu(page, '방')`으로 연다.
     - **패널을 넘치게 만든다.** 좁은 화면의 패널은 화면 아래에 붙고 높이가 `72dvh`까지다. 내용이 짧으면 첫 행이 사라질 때 아래 행은 제자리에 있고 위의 것이 내려와, 첫 몬스터의 자리에 다음 몬스터가 오지 않는다. 몬스터를 8마리쯤 두고 스크롤은 맨 위에 둔다. 사라지기 전과 뒤 모두 `#room-panel`의 `scrollHeight`가 `clientHeight`보다 크고 `scrollTop`이 0인지 단언한다.
     - 누르기 전에 첫 몬스터의 `공격`이 화면 안에 있는지 `toBeInViewport({ ratio: 1 })`로 본다. 그 가운데를 누를 자리로 잰다.
@@ -104,25 +104,26 @@
     - 첫 공격이 나가면 가짜 서버가 `roomId`가 같고 `m0`만 빠진 `world:room`을 보낸다.
     - 사라진 뒤에 누른 것이 10번 모두 `m1`의 `공격`인지 단언한다. 같은 점에 `m1`의 버튼이 있었으므로 24px 안으로 왔다는 확인이 된다. 나간 프레임은 `m0`의 공격이 사라지기 전에 누른 수만큼이고 `m1`의 공격은 없다.
     - `pause`로 쉰 뒤 같은 자리를 `page.touchscreen.tap`으로 누르면 `m1`의 공격이 하나 나간다.
-  - [ ] T3.3 — 켜기 전 코드에서 터치 App 테스트와 e2e가 실패하는 것을 보고 기록한다
+  - [x] T3.3 — 켜기 전 코드에서 터치 App 테스트와 e2e가 실패하는 것을 보고 기록한다
     - 마우스 배치의 테스트는 켜기 전에도 통과한다. e2e는 `m1`의 `공격`이 그 자리에 온 것까지 통과하고 나간 프레임에서 실패해야 한다.
-  - [ ] T3.4 — GameScreen이 touch를 방 패널의 guardsTaps로 넘긴다
+  - [x] T3.4 — GameScreen이 touch를 방 패널의 guardsTaps로 넘긴다
     - 출구 줄과 방 패널이 함께 받는 `roomProps`에 `guardsTaps: touch`를 넣고 `ExitRow`의 따로 적은 속성을 뺀다.
     - 머리 주석의 터치 배치 설명에 방 패널을 더한다.
-  - [ ] T3.5 — 전체 검증과 터치 e2e를 돌린다
+  - [x] T3.5 — 전체 검증과 터치 e2e를 돌린다
     - 로컬에서는 아래 기준에 적은 e2e 파일만 지정해 돌린다. `layout.spec.ts`와, `resetStack`을 쓰는 `attack`, `exploration`, `family`, `itemUse`, `suggestions`, `talkPartner`의 스펙은 돌리지 않는다. dev DB가 초기화될 수 있다. 파일을 지정하지 않은 `pnpm --filter client e2e`도 돌리지 않는다. 이것들은 CI가 본다.
     - 5173 포트에 다른 작업 폴더의 Vite가 떠 있으면 Playwright가 그것을 다시 써 다른 코드를 본다. 돌리기 전에 이 작업 폴더의 것인지 확인한다.
 - **Completion Criteria**:
-  - [ ] 터치 App 테스트와 e2e가 켜기 전 코드에서 실패한 출력이 Story 보고서에 있다
-  - [ ] `pnpm --filter client exec vitest run src/App.roomPanelTapGuard.test.tsx src/App.suggestionCues.test.tsx src/App.exitTapGuard.test.tsx`가 통과한다
-  - [ ] 전부터 있던 테스트의 기대값이 그대로다. 커밋 전의 `git diff HEAD -- packages/client/src/App.suggestionCues.test.tsx`에는 도우미를 옮긴 것과 import만 있다
-  - [ ] `pnpm build`가 통과한다
-  - [ ] `pnpm type-check`가 통과한다
-  - [ ] `pnpm lint`가 통과한다
-  - [ ] `pnpm test`가 통과한다
-  - [ ] `pnpm deps:check`가 통과한다
-  - [ ] `pnpm knip`이 통과한다
-  - [ ] `pnpm --filter client exec playwright test roomPanelTapGuard.spec.ts exitTapGuard.spec.ts suggestionCues.spec.ts phoneKeyboard.spec.ts fightButtons.spec.ts connectionPlug.spec.ts regionMapPhone.spec.ts exitMap.spec.ts`가 통과한다
+  - [x] 터치 App 테스트와 e2e가 켜기 전 코드에서 실패한 출력이 Story 보고서에 있다
+  - [x] `pnpm --filter client exec vitest run src/App.roomPanelTapGuard.test.tsx src/App.suggestionCues.test.tsx src/App.exitTapGuard.test.tsx`가 통과한다
+  - [x] 전부터 있던 테스트의 기대값이 그대로다. 커밋 전의 `git diff HEAD -- packages/client/src/App.suggestionCues.test.tsx`에는 도우미를 옮긴 것과 import만 있다
+  - [x] `pnpm build`가 통과한다
+  - [x] `pnpm type-check`가 통과한다
+  - [x] `pnpm lint`가 통과한다
+  - [x] `pnpm test`가 통과한다
+  - [x] `pnpm deps:check`가 통과한다
+  - [x] `pnpm knip`이 통과한다
+  - [x] `pnpm --filter client exec playwright test roomPanelTapGuard.spec.ts exitTapGuard.spec.ts suggestionCues.spec.ts phoneKeyboard.spec.ts fightButtons.spec.ts connectionPlug.spec.ts regionMapPhone.spec.ts exitMap.spec.ts`가 통과한다
+- **Done**: 71d81fac22989e4bce2a41ffa953b1e9ff21c03d
 - **Commit**: `fix(client): 방 패널에서 누르던 자리로 온 다른 버튼을 막는다`
   ```
   공격을 이어 두드리다 몬스터가 쓰러지면 그 자리로 온 다른 몬스터를 공격했다.
