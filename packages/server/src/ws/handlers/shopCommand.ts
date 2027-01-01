@@ -14,6 +14,7 @@ import {
 import { composeCharacterFlags } from '../../character/flags.js'
 import * as shopService from '../../economy/shopService.js'
 import { ShopRejectError, type RepairItem } from '../../economy/shopService.js'
+import { itemKind } from '../../info/appraise.js'
 import { buyInvCount, carryState, toWeightNode } from '../../items/carryState.js'
 import { OENCHA, ONEWEV } from '../../items/flags.js'
 import { hasFlag } from '../../world/door.js'
@@ -147,7 +148,7 @@ function releaseStealth(scene: ShopScene): LiveCharacter {
 
 // ── 품목 ─────────────────────────────────────────────────────────────────────
 
-/** 품목 — 판정 → 창고 바닥 물건 목록(방 순서, 가격 `buyPrice`). 은신 해제·관찰 통지 없음. */
+/** 품목 — 판정 → 창고 바닥 물건 목록(방 순서, 가격 `buyPrice`, 종류 `itemKind`). 은신 해제·관찰 통지 없음. */
 function runList(scene: ShopScene, stockRoom: RoomNode | undefined): HandlerResult {
   const pre = gate(scene, 'pre', gateInput(scene, scene.live.inventory, stockRoom))
   if (!pre.ok) return pre.result
@@ -155,7 +156,11 @@ function runList(scene: ShopScene, stockRoom: RoomNode | undefined): HandlerResu
   if (room === undefined) return missingResolution(scene)
   return {
     type: 'shop:list',
-    items: room.items.map((item) => ({ name: item.name, price: buyPrice(item.value) })),
+    items: room.items.map((item) => ({
+      name: item.name,
+      price: buyPrice(item.value),
+      kind: itemKind(item.type),
+    })),
   }
 }
 

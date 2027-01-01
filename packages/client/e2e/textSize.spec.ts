@@ -66,7 +66,7 @@ const BOARD: ServerEvent = { type: 'board:listing', entries: [POST] }
 const TOGGLES = { tells: true, broadcast: false, cheer: true, familyRecall: false }
 /** 로그의 표와 네 글자 분류. */
 const LOG: readonly ServerEvent[] = [
-  { type: 'shop:list', items: [{ name: '아주 긴 창', price: 1_234_567_890 }] },
+  { type: 'shop:list', items: [{ name: '아주 긴 창', price: 1_234_567_890, kind: null }] },
   BOARD,
   { type: 'board:article', ...POST, lines: ['다'.repeat(127), '짧은 줄'] },
   { type: 'character:options', wimpy: 1_234_567_890, ...TOGGLES },

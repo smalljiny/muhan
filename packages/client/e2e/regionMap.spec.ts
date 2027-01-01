@@ -144,7 +144,7 @@ for (const [label, viewport] of [
     page,
   }) => {
     const { game } = await openMap(page, mapEvent(), 'normal', viewport)
-    const items = [{ name: '단검', price: 30 }]
+    const items = [{ name: '단검', price: 30, kind: null }]
     game.send({ type: 'shop:list', items })
     await expect(page.getByRole('log', { name: '기록' })).toContainText('단검')
 

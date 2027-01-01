@@ -12,7 +12,7 @@ import type { ChatStreamChannel } from './streamChannel'
 const LINE = SERVER_EVENT_SAMPLES['mail:waiting']
 /** 화면에 그리지 않는 이벤트. */
 const STATS = SERVER_EVENT_SAMPLES['character:stats']
-const TABLE: ServerEvent = { type: 'shop:list', items: [{ name: '단검', price: 30 }] }
+const TABLE: ServerEvent = { type: 'shop:list', items: [{ name: '단검', price: 30, kind: null }] }
 const SAID = SERVER_EVENT_SAMPLES['chat:said']
 const VIEW: GameLogView = {
   tab: 'all',

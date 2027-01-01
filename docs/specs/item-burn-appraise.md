@@ -11,14 +11,14 @@
 | 감정 결과 `appraiseResultSchema`·`appraiseTraitSchema` | `packages/shared/src/protocol/appraiseEvents.ts`(유니온 등록은 `infoEvents.ts`) |
 | 비트 상수 `ONOBUN`(48, `mtype.h:524`) | `packages/server/src/items/flags.ts` |
 | 태워 순수 판정 `INCINERATE_TEXT`·`judgeIncinerate`·`rollJackpot`·`applyIncinerateReward` | `packages/server/src/items/incinerate.ts` |
-| 감정 순수 판정 `APPRAISE_MESSAGES`·`isAppraiser`·`judgeAppraise` | `packages/server/src/info/appraise.ts` |
+| 감정 순수 판정 `APPRAISE_MESSAGES`·`isAppraiser`·`judgeAppraise`, 상점 품목의 종류 `itemKind` | `packages/server/src/info/appraise.ts` |
 | deps 조립 `assembleIncinerateDeps(castDeps, itemDeps)` | `packages/server/src/ws/incinerateDeps.ts` |
 | 태워 핸들러 `createIncinerateHandler` | `packages/server/src/ws/handlers/incinerate.ts` |
 | 감정 핸들러 `runAppraise(scene, command)` | `packages/server/src/ws/handlers/infoAppraise.ts`(`infoCommand.ts` switch가 위임) |
 | 등록 | `router.ts`의 `incinerate?` 묶음(있을 때만 `item:incinerate` 등록), `commandRegistryDeps.ts`의 조립 1줄 |
 | 입력란 해석 — 태워 `interpretIncinerateCommand`·`INCINERATE_LOCAL_REJECT` | `packages/client/src/commandLine/interpretIncinerateCommand.ts` |
 | 입력란 해석 — 감정 `info_obj`·`APPRAISE_NOT_CARRIED` | `packages/client/src/commandLine/interpretInfoCommand.ts` |
-| 표시 문구 `describeIncinerateEvent`·`describeAppraise` | `packages/client/src/components/describeIncinerateEvent.ts`·`describeAppraise.ts` |
+| 표시 문구 `describeIncinerateEvent`·`describeAppraise`, 상점 품목 표도 쓰는 종류의 이름 표 `ITEM_KIND_NAMES` | `packages/client/src/components/describeIncinerateEvent.ts`·`describeAppraise.ts` |
 
 ## 원본 판정 표
 
@@ -93,7 +93,7 @@
 | 3 | `composeCharacterFlags` → `resolveUnwornObject(inventory, target, flags, ordinal)` 없음 → 미소지 문구 | :981-987 |
 | 4 | `judgeAppraise(pair)` → 본인에게 `info:result{action:'appraise'}` 1건 | :990-1043 |
 
-`judgeAppraise`는 쌍의 `template`(인스턴스 변환 — 이름·type·주사위·armor·flags는 인스턴스 값)과 `instance.shotscur`를 읽는다. type 0..4는 `weapon`(sharp·thrust·blunt·pole·missile), 5..9는 armor·potion·scroll·wand·container, 10·14와 그 밖의 type은 `none`, 11..13은 key·light·misc다. `dice`는 무기일 때만, `armor`는 방어구일 때만 싣는다.
+`judgeAppraise`는 쌍의 `template`(인스턴스 변환 — 이름·type·주사위·armor·flags는 인스턴스 값)과 `instance.shotscur`를 읽는다. type 0..4는 `weapon`(sharp·thrust·blunt·pole·missile), 5..9는 armor·potion·scroll·wand·container, 10·14와 그 밖의 type은 `none`, 11..13은 key·light·misc다. `dice`는 무기일 때만, `armor`는 방어구일 때만 싣는다. 상점의 품목(`shop:list`)도 같은 type 표로 종류를 정한다. `itemKind(type)`은 무기면 `weaponClass`, 그 밖은 `category`의 값을 주고, `misc`와 `none`은 `null`이다([`shop-commands.md`](shop-commands.md)).
 
 ## 마킹 순서
 

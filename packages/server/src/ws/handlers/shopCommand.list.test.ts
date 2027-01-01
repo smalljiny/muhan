@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { repairCost, sellPrice } from 'shared'
+import { MISC, THRUST } from '../../items/taxonomy.js'
 import { OINVIS } from '../../world/hexFlags.js'
 import { flagsHex } from '../../world/roomFixtures.testutil.js'
 import { RPAWNS, RREPAI, RSHOPP } from '../../world/roomFlags.js'
@@ -60,12 +61,13 @@ describe('createShopHandler — 공통', () => {
 })
 
 describe('품목 list', () => {
-  it('창고 바닥 물건을 방 순서대로 {name, price: buyPrice(value)}로 보여 준다(OINVIS도 원문처럼 싣는다)', () => {
+  it('창고 바닥 물건을 방 순서대로 이름, 사는 값, 종류로 보여 준다(OINVIS도 원문처럼 싣는다)', () => {
     const h = setupShop({
       roomBits: [RSHOPP],
       stock: [
-        stockItem('i-1', '장검', { value: 100 }),
+        stockItem('i-1', '장검', { value: 100, type: THRUST }),
         stockItem('i-2', '방패', { value: 37, flags: flagsHex(OINVIS) }),
+        stockItem('i-3', '보석', { value: 5, type: MISC }),
       ],
     })
 
@@ -75,8 +77,9 @@ describe('품목 list', () => {
       {
         type: 'shop:list',
         items: [
-          { name: '장검', price: 100 },
-          { name: '방패', price: 37 },
+          { name: '장검', price: 100, kind: 'thrust' },
+          { name: '방패', price: 37, kind: 'armor' },
+          { name: '보석', price: 5, kind: null },
         ],
       },
     ])

@@ -25,7 +25,7 @@ import { CHAT_STREAM_CHANNELS, type ChatStreamChannel } from './streamChannel'
 const NOTICE = SERVER_EVENT_SAMPLES['mail:waiting']
 const STATS = SERVER_EVENT_SAMPLES['character:stats']
 
-const SHOP: ShopListEvent = { type: 'shop:list', items: [{ name: '단검', price: 30 }] }
+const SHOP: ShopListEvent = { type: 'shop:list', items: [{ name: '단검', price: 30, kind: null }] }
 const LETTERS: MailLettersEvent = {
   type: 'mail:letters',
   letters: [{ id: 'l1', sender: '나래', sentAt: 0, lines: ['안녕'] }],

@@ -6,7 +6,7 @@
 
 순수 거래 규칙(`economy/shopService.ts`의 buy·sell·repair, 가격 공식)은 [`economy.md`](economy.md)가 기준이다. 이 계층은 그 규칙을 플레이어 명령으로 연결한다.
 
-- **품목**은 RSHOPP 방에서 창고 방(`rom_num+1`)의 바닥 아이템을 이름과 가격으로 나열한다.
+- **품목**은 RSHOPP 방에서 창고 방(`rom_num+1`)의 바닥 아이템을 이름, 종류, 가격으로 나열한다.
 - **사**는 창고 아이템을 이름+서수로 지목해 복제본을 소지품에 넣는다. 창고는 줄지 않는다(복제·무소진).
 - **팔아**는 RPAWNS 방에서 미착용 소지품을 팔아 금화를 받는다. 1/250 확률로 두 배를 받는다.
 - **가치·가격**은 RPAWNS에서는 판매가를, RREPAI에서는 수리비를 알려 준다.
@@ -34,10 +34,12 @@
 | `ws/handlers/shopCommand.ts` | server | `createShopHandler` — action 분기, 명령별 흐름 |
 | `ws/handlers/shopTrade.ts` | server | `applyBuy`·`applySell`·`prepareRepair`·`applyRepair`·`applyRepairBroken` — 상태 변경과 영속 마킹 |
 | `ws/handlers/shopObservers.ts` | server | `notifyShopObservers` — 같은 방 관찰 통지 |
+| `info/appraise.ts` | server | `itemKind` — type을 품목의 종류로 바꾼다. `감정`과 같은 표를 읽는다([`item-burn-appraise.md`](item-burn-appraise.md)) |
 | `protocol/shopEvents.ts` | shared | `shop:list`·`shop:result`·`shop:observed` 스키마 |
 | `commandLine/interpretShopCommand.ts` | client | 입력란 문장 → `item:shop` 또는 로컬 거부 |
 | `components/describeShopEvent.ts` | client | 빈 품목·결과·관찰 이벤트의 로그 문구 |
 | `components/logTable.ts`·`components/LogTableView.tsx` | client | 품목 표의 글과 그리기 |
+| `components/describeAppraise.ts` | client | 종류의 이름 표 `ITEM_KIND_NAMES`. `감정`의 글과 품목 표가 함께 쓴다 |
 
 `liveWorldWiring.ts`에는 `resolveRoomById` 전달만 더하고 조립은 `shopDeps.ts`에 둔다. `ShopHandlerDeps`는 아이템 deps의 구조적 부분집합이라 라우터를 import하지 않는다.
 
@@ -50,7 +52,7 @@
 { type: 'item:shop', action: 'list' | 'buy' | 'sell' | 'value' | 'repair',
   target?: string, ordinal?: number, objectId?: string, id?: string }
 // 품목 — 행위자에게 1건
-{ type: 'shop:list', items: { name: string, price: number }[] }
+{ type: 'shop:list', items: { name: string, price: number, kind: ItemKind | null }[] }
 // 본인 결과 — 행위자에게 1건
 { type: 'shop:result', action: 'buy' | 'sell' | 'value' | 'repair', item: string, amount: number,
   lucky?: boolean, broken?: boolean, downgraded?: boolean, valueKind?: 'pawn' | 'repair',
@@ -60,6 +62,7 @@
   item: string, phase?: 'handover' | 'broken' }
 ```
 
+- `kind`는 아이템의 종류이고 늘 싣는다. 무기는 `sharp`·`thrust`·`blunt`·`pole`·`missile`, 그 밖은 `armor`·`potion`·`scroll`·`wand`·`container`·`key`·`light`다(위의 `ItemKind`). `감정` 결과의 `weaponClass`와 `category`에 있는 값과 같다. 원본의 `감정`이 `모르겠음`으로 적는 type 13과 이름을 적지 않는 10, 14, 그 밖의 type은 `null`이다.
 - `target`은 길이 상한 `COMMAND_TARGET_MAX`, 서수는 1..99이고 `target`이 있을 때만 허용한다. 인자가 비면 서버가 원문 "무엇을 …"으로 거부한다. list는 `target`을 무시한다.
 - `objectId`는 소지품 항목의 id다. sell, value, repair에서만 허용하고 `target`, `ordinal`과 함께 싣지 못한다. 전당포와 수리점의 소지품 버튼이 쓴다([`transport-shell.md`](transport-shell.md#전당포와-수리점의-소지품)).
 - `amount`: buy=가격, sell=받은 금액(lucky면 두 배), value=판매가 또는 수리비, repair=건넨 수리비.
@@ -73,7 +76,7 @@
 
 ### 재고 출처
 
-창고는 상점 방 번호 +1 방(`worldGraph.get(roomId+1)`)의 라이브 바닥 아이템이다. 창고 아이템은 `resolveRoomItem`(OINVIS 게이트)으로, 소지품은 `resolveUnwornTarget`(미착용만)으로 해석한다. 이름과 번호는 오라클 `find_obj`와 같이 찾는다. `objectId`는 그 id의 물건을 찾고, 투명체를 감지하지 못해도 본인의 투명한 물건을 찾는다. 품목은 창고 바닥 아이템을 방 순서대로 싣고 가격은 `buyPrice(value)`다.
+창고는 상점 방 번호 +1 방(`worldGraph.get(roomId+1)`)의 라이브 바닥 아이템이다. 창고 아이템은 `resolveRoomItem`(OINVIS 게이트)으로, 소지품은 `resolveUnwornTarget`(미착용만)으로 해석한다. 이름과 번호는 오라클 `find_obj`와 같이 찾는다. `objectId`는 그 id의 물건을 찾고, 투명체를 감지하지 못해도 본인의 투명한 물건을 찾는다. 품목은 창고 바닥 아이템을 방 순서대로 싣고, 가격은 `buyPrice(value)`, 종류는 창고에 놓인 아이템의 type으로 정한 `itemKind(type)`이다. 산 아이템을 `감정`한 종류와 같다.
 
 ### 명령별 판정 순서
 
@@ -140,7 +143,7 @@
 
 원문을 따르되, 이름 뒤 조사는 원문이 고정 조사로 쓴 자리까지 [이름의 받침으로 고른다](transport-shell.md#이름-뒤-조사). 원문 안쪽 `\n` 조각은 공백 하나로 잇는다.
 
-- 품목: 상품이 있으면 로그 안의 표로 그린다. 제목은 `상품들`, 덧붙이는 말은 `가진 돈 <n>냥`이고, 줄마다 이름과 `<price>냥`을 둔다. 값이 가진 돈보다 큰 상품은 흐리다. 줄을 누르면 부름말이 입력줄에 들어가고 `사`를 눌러 산다. 규칙과 한계는 [`transport-shell.md`](transport-shell.md#로그-안의-표)에 있다. 상품이 없으면 원문의 머리 `상품들:` 한 줄이다.
+- 품목: 상품이 있으면 로그 안의 표로 그린다. 제목은 `상품들`, 덧붙이는 말은 `가진 돈 <n>냥`이고, 줄마다 이름, 종류, `<price>냥`을 둔다. 종류가 `null`이면 그 자리를 비운다. 값이 가진 돈보다 큰 상품은 흐리다. 줄을 누르면 부름말이 입력줄에 들어가고 `사`를 눌러 산다. 규칙과 한계는 [`transport-shell.md`](transport-shell.md#로그-안의-표)에 있다. 상품이 없으면 원문의 머리 `상품들:` 한 줄이다.
 - 사: "당신은 {I}을/를 샀습니다"(원문에 마침표가 없다)
 - 팔아: "제가 {I}을/를 사죠." + (lucky면 "오늘은 기분이 좋으니 두배로 드리죠.") + "전당포주인이 당신에게 {n}냥을 줍니다."
 - 가치·가격: "상점주인이 \"{I}이라면/라면 {n}냥  정도는 드릴 수  있어요.\"라고 말합니다."(두 칸 공백은 원문) / "상점주인이 \"{I}을/를 수리하는데 {n}냥이 듭니다.\"라고 말합니다."
@@ -317,3 +320,5 @@ MPURIT(36) 몬스터가 파는 아이템을 `선택`으로 보고 `구입`으로
 | D24 은행 경계: `BankTransactionService`·은행 명령은 이 순서 규칙의 대상이 아니다 | 은행 금화는 write-behind 밖 직접 트랜잭션 경로라 실패 모델이 다르다. 조정은 `BankGoldCoordinator`가 맡는다([`save-policy.md`](save-policy.md), [`bank-items.md`](bank-items.md)) |
 | D25 프로토콜: 금화 차감 순서 변경은 와이어를 바꾸지 않는다 | 서버 내부 마킹 순서만 바뀌고 이벤트·명령 형태는 같다 |
 | D26 구입 변환 실패 로그 문맥(#290): `ApplyBuyOptions`의 `source`로 방 상점과 몬스터 상점 경로를 가르고, 방 상점 문구 `사 소유 문서 변환 실패`는 그대로 둔다 | `purchaseTransition` 참조로 경로를 추론하면 전이와 로그가 암묵적으로 묶인다. 기존 문구는 운영 검색어라 유지하고 몬스터 상점만 새 문구를 쓴다 |
+| D27 품목에 종류만 싣는다(#459): 타격치, 방어력, 특성은 `감정`에서만 보인다. 이름이 아니라 값으로 보낸다 | 도둑만 쓰는 `감정`의 정보지만, 원본도 무기의 종류는 `봐`로 누구나 본다(command2.c:141-149). 나머지도 산 뒤에 입고 마시고 읽어 보면 안다. 직업과 `감정`처럼 글은 화면이 정한다 |
+| D28 방어구의 부위(몸, 손 등)는 품목에 적지 않는다(#459) | 시안에 없고 대개 이름에 드러난다 |

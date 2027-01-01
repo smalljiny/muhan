@@ -28,8 +28,8 @@ const ARTICLE = { type: 'board:article', ...entry(12, '공지'), lines: ['안녕
 const SHOP = {
   type: 'shop:list',
   items: [
-    { name: '단검', price: 30 },
-    { name: '보검', price: 80 },
+    { name: '단검', price: 30, kind: null },
+    { name: '보검', price: 80, kind: null },
   ],
 }
 

@@ -2,7 +2,7 @@
 import type { ServerEventSampleMap } from './serverEventSampleMap.testutil'
 
 export const ITEM_EVENT_SAMPLES = {
-  'shop:list': { type: 'shop:list', items: [{ name: '단검', price: 10 }] },
+  'shop:list': { type: 'shop:list', items: [{ name: '단검', price: 10, kind: null }] },
   'shop:result': { type: 'shop:result', action: 'buy', item: '단검', amount: 10 },
   'bank:list': { type: 'bank:list', hasAccount: true, items: ['단검'] },
   'bank:result': { type: 'bank:result', action: 'balance', bankGold: 100 },
