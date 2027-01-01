@@ -10,7 +10,7 @@ import type { RoomState } from './transport/roomState'
 
 // 상점, 은행, 우체국, 게시판의 추천 버튼(docs/specs/transport-shell.md 「시설의 명령」)을 누르면 나가는 프레임과 로그에 남는 글.
 // 추천의 차례와 이름의 수는 suggestions.test.ts가, 좁은 화면에서 보이는 자리는 e2e/roomServices.spec.ts가, 글쓰기 칸이
-// 열린 뒤의 동작은 App.board.test.tsx가 본다.
+// 열린 뒤의 동작은 추천의 `써`를 거듭 누른 때를 빼고 App.board.test.tsx가 본다.
 
 type Service = RoomState['services'][number]
 

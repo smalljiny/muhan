@@ -24,7 +24,7 @@
 | shared | `packages/shared/src/protocol/boardEvents.ts` | 목록 행·이벤트 6종 스키마 |
 | server repo | `packages/server/src/repo/boardRepository.ts` | 글 문서 경계 스키마, `init`·`allocateNumber`·`insertPost`·`listPosts`·`findPost`·`readAndCount`·`deletePost` |
 | server domain | `packages/server/src/board/boardStore.ts` | `BoardStore` 계약(타입만) — 부팅은 `BoardRepository`를 그대로 싣는다 |
-| server domain | `packages/server/src/board/boardGates.ts` | 순수 동기 게이트(게시판 아이템 찾기·type 검사·글삭제 사용법·DM 판정) |
+| server domain | `packages/server/src/board/boardGates.ts` | 순수 동기 게이트(게시판 아이템 찾기·type 검사·글삭제 사용법·DM 판정). 방 뷰의 시설(`world/roomView.ts`, [`world-view.md`](world-view.md))도 `resolveBoard`로 `board`를 정하고, 클라이언트는 그것으로 `게시판`과 `써` 버튼을 둔다([`transport-shell.md`](transport-shell.md)의 "시설의 명령") |
 | server domain | `packages/server/src/board/boardService.ts` | 저장소가 필요한 단계(목록·확정·읽기·글삭제)와 송출 정규화 |
 | server ws | `packages/server/src/ws/handlers/board.ts`·`packages/server/src/ws/boardDeps.ts` | 핸들러, 게시판 전용 직렬 레인 조립 |
 | server ws | `packages/server/src/ws/handlers/infoLook.ts`·`packages/server/src/ws/infoDeps.ts` | `봐`의 게시판 분기(`startBoardListing` 호출), `InfoHandlerDeps.board?` |
