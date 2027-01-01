@@ -1,5 +1,6 @@
 // 로그 아래의 입력 영역 — 추천 버튼, 명령 입력란, 접어 둔 추가 입력. 추천 줄의 `주문`을 누르면 그 위에 서랍이 열린다.
 // 좁은 화면에서는 맨 위에 `메뉴`가 든 출구 줄이 온다. `주문`은 그 메뉴에, 추가 입력의 것은 메뉴에서 여는 `설정` 패널에 있다.
+// 싸우는 동안에는 배치와 상관없이 윗선이 붉고, 맨 앞에 스크린 리더만 읽는 `교전 중`이 있다.
 // 로그의 품목 표에서 상품을 고르면 그 부름말을 채우고 `사`만 추천한다. 채운 줄에서 벗어나면 고른 것을 푼다.
 // 모르는 명령을 보낸 뒤에는 글을 치거나 추천 줄로 다른 명령을 보낼 때까지 고쳐 쓴 글과 `도움말`을 추천한다.
 // 터치 화면에서 싸우는 동안에는 빈 입력줄의 추천 줄에 싸움 버튼을 둔다(useFightButtons.ts).
@@ -84,7 +85,7 @@ export interface InputAreaProps {
   knownSpells: KnownSpells | null
   /** 지금 도력. 서랍에서 모자란 주문을 막는다. 모르면 null이다. */
   mana: number | null
-  /** 본인의 싸움 상태. 터치 배치에서 싸움 버튼과 `도망`의 흐림을 정한다. 모르면 null이다. */
+  /** 본인의 싸움 상태. 윗선의 색과, 터치 배치의 싸움 버튼과 `도망`의 흐림을 정한다. 모르면 null이다. */
   combat: CombatState | null
   /** 받은 이벤트. 마지막으로 때린 상대와 마지막에 쓴 기술을 여기서 안다. */
   events: readonly LoggedEvent[]
@@ -266,8 +267,19 @@ function linePresses({ narrow, focusLine, changeLine, fill, onSubmit }: LinePres
   }
 }
 
-function areaClassName(writing: boolean, withDrawer: boolean): string {
-  return [styles.area, writing && styles.writing, withDrawer && styles.withDrawer]
+interface AreaState {
+  fighting: boolean
+  writing: boolean
+  withDrawer: boolean
+}
+
+function areaClassName({ fighting, writing, withDrawer }: AreaState): string {
+  return [
+    styles.area,
+    fighting && styles.fighting,
+    writing && styles.writing,
+    withDrawer && styles.withDrawer,
+  ]
     .filter(Boolean)
     .join(' ')
 }
@@ -335,6 +347,8 @@ export function InputArea({
   settingsFocusHandlers,
 }: InputAreaProps) {
   const boxOpen = compose !== null
+  // 보이지 않는 상대하고만 싸우면 opponentIds가 비어 있으므로 보지 않는다.
+  const fighting = combat?.fighting === true
   const typingMode = useTypingMode({ touch, boxOpen, size: visibleSize, menuRef })
   const { typing, focusRequest, focusLine, focusHandlers } = typingMode
   const blocksDialogTap = useDialogTapGuard({ touch, typing, composing })
@@ -418,7 +432,12 @@ export function InputArea({
   }
 
   return (
-    <div className={areaClassName(boxOpen, shownSpells !== null)} inert={inert} onFocus={onFocus}>
+    <div
+      className={areaClassName({ fighting, writing: boxOpen, withDrawer: shownSpells !== null })}
+      inert={inert}
+      onFocus={onFocus}
+    >
+      {fighting && <p className="visually-hidden">교전 중</p>}
       {shownSpells !== null && (
         <SpellDrawer
           spells={shownSpells}

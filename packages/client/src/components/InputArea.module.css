@@ -1,8 +1,14 @@
+/* 숨은 `교전 중`(.visually-hidden)의 기준 칸이다. */
 .area {
+  position: relative;
   flex: none;
   padding: 10px 16px;
   border-top: 2px solid var(--color-divider);
   background: var(--color-surface);
+}
+
+.fighting {
+  border-top-color: var(--color-danger);
 }
 
 .content {

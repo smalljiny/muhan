@@ -42,28 +42,28 @@
 
 ## Story List
 
-### [ ] Story 1: 방 패널의 몬스터 행에 교전 중을 적는다
+### [x] Story 1: 방 패널의 몬스터 행에 교전 중을 적는다
 
 - **Type**: tdd
 - **Goal**: 나와 싸우는 몬스터의 행에 `교전 중`이 보이고, 표시가 있거나 없거나 행의 높이와 칸의 폭이 같다.
 - **Tasks**:
-  - [ ] T1.1 — 몬스터 행의 교전 표시를 보는 단위 시험을 쓰고 실패를 확인한다
+  - [x] T1.1 — 몬스터 행의 교전 표시를 보는 단위 시험을 쓰고 실패를 확인한다
     - `packages/client/src/components/RoomPanel.test.tsx`에 묶음을 더한다. `opponentIds`를 주고 `몬스터` 목록의 행 글을 본다.
     - 고치기 전 코드에서 실패해야 하는 것: 상대의 행은 `들쥐 Lv.2 교전 중 공격`이고 나머지 행은 `교전 중`이 없다. 이름이 같은 두 몬스터 가운데 id가 맞는 행에만 있다.
     - 처음부터 통과하는 회귀 시험: `opponentIds`를 주지 않거나 비우면 없다. 이야기 상대의 id가 들어 있어도 그 행의 글은 `계석치무 대화`다. 방에 없는 id만 있으면 없다. 가려진 방에는 몬스터 목록이 없다.
-  - [ ] T1.2 — 싸움 상태가 행까지 이어지는지 보는 App 시험을 쓰고 실패를 확인한다
+  - [x] T1.2 — 싸움 상태가 행까지 이어지는지 보는 App 시험을 쓰고 실패를 확인한다
     - 새 파일 `packages/client/src/App.engagedState.test.tsx`. `renderWith`, `disconnect`(`optionsTable.testutil.tsx`), `emit`(`appHarness.testutil.ts`)을 쓴다.
     - `교전 중`은 `몬스터` 목록 안에서만 찾는다. Story 2가 입력 영역에 같은 글을 두어도 깨지지 않는다.
     - 고치기 전 코드에서 실패해야 하는 것: `combat:state`를 받으면 나타난다. 싸움이 끝나면 사라진다. 연결이 끊기면 사라지고 몬스터의 행은 남는다. 사라짐을 보는 시험은 나타난 것을 먼저 확인해 실패하게 한다.
     - 처음부터 통과하는 회귀 시험: 싸움 상태를 모르면 없다. `fighting: false`에 `opponentIds: []`이면 없다. `fighting: true`에 `opponentIds: []`이면 행에는 없다.
-  - [ ] T1.3 — 행의 자리와 크기를 재는 가짜 서버 e2e를 쓰고 실패를 확인한다
+  - [x] T1.3 — 행의 자리와 크기를 재는 가짜 서버 e2e를 쓰고 실패를 확인한다
     - 새 파일 `packages/client/e2e/engagedState.spec.ts`. 글자 크기 셋(`normal`, `large`, `larger`) × 화면 둘(`DESKTOP`, 390×664)의 여섯 시험이다. 390px에서는 `pickMenu(page, '방')`으로 패널을 연다.
     - 방의 몬스터: 레벨 한 자리인 상대, 레벨이 세 자리(`Lv.125`)인 상대, 이름이 두 줄 이상으로 접히는 상대(예: `성문을 지키는 늙은 청동 갑옷 경비 대장`), 싸우지 않는 몬스터. 접히는 이름은 이름 칸의 높이가 한 줄짜리 이름의 칸보다 큰 것을 먼저 확인한다.
     - 재는 것: 방 패널의 모든 `li`와 그 직계 자식(이름, 레벨 칸, 버튼)의 `getBoundingClientRect()`. `공격`은 행의 오른쪽 끝에 붙어 있어 버튼만 재면 칸의 폭이 바뀐 것을 놓친다.
     - 한 줄짜리 이름의 행 높이: 넓은 화면은 38, 42, 47px, 390px은 46, 46, 47px이다.
     - `교전 중`의 색이 `--color-danger`이고 같은 칸의 레벨은 `--color-text-muted`다. 색은 `var()`를 단 임시 요소의 계산값과 견준다.
     - 표시가 보이는 동안 방 패널의 `brokenText`가 비어 있다.
-  - [ ] T1.4 — 방 패널이 상대의 id를 받아 행에 교전 중을 적게 한다
+  - [x] T1.4 — 방 패널이 상대의 id를 받아 행에 교전 중을 적게 한다
     - `RoomPanel.tsx`: `RoomPanelProps`에 `opponentIds?: CombatState['opponentIds'] | undefined`를 더하고 기본값은 모듈 상수인 빈 배열이다. `Creatures`에만 넘긴다. 이야기 상대를 나눈 뒤의 목록이라 `unkillable`에는 적히지 않는다.
     - 행의 구조는 아래와 같다. 이름 뒤와 레벨 뒤의 `{' '}`를 남겨 읽는 순서가 `해적 Lv.5 교전 중 공격`이 되게 한다.
 
@@ -81,7 +81,7 @@
 
     - `GameScreen.tsx`: `RoomSide`에 `opponentIds={combat?.opponentIds}`를 넘긴다. `roomProps`는 `ExitRow`에도 퍼지므로 거기에 넣지 않는다.
     - 두 파일의 머리 주석에 표시의 규칙과 `combat`의 쓰임을 한 줄씩 고친다.
-  - [ ] T1.5 — 몬스터 행의 레벨 칸이 두 줄의 자리를 늘 차지하게 한다
+  - [x] T1.5 — 몬스터 행의 레벨 칸이 두 줄의 자리를 늘 차지하게 한다
     - `RoomPanel.module.css`에 더한다. `panel.module.css`는 고치지 않는다.
 
       ```css
@@ -104,17 +104,18 @@
       ```
 
     - 3.6em은 `교전 중`(한글 셋과 공백, 3.5em)에 조금 더한 값이고 `Lv.125`(3em)도 든다. 오른쪽 맞춤이라 한 줄일 때 레벨이 지금처럼 `공격` 옆에 있다.
-  - [ ] T1.6 — 자리를 잡는 두 선언을 하나씩 지워 e2e가 잡는지 확인하고 되돌린다
+  - [x] T1.6 — 자리를 잡는 두 선언을 하나씩 지워 e2e가 잡는지 확인하고 되돌린다
     - `min-width`를 지우면 이름과 레벨 칸의 폭이, `min-height`를 지우면 `크게`와 `더 크게`의 행 높이가 달라져 실패해야 한다. `보통`에서는 버튼이 더 높아 `min-height`가 없어도 통과한다.
 - **Completion Criteria**:
-  - [ ] T1.1과 T1.2의 "고치기 전 코드에서 실패해야 하는 것"과 T1.3의 여섯 시험이 T1.4 전에 실패했다. 실패한 까닭이 `교전 중`이 없기 때문임을 출력으로 확인했다
-  - [ ] `pnpm --filter client exec vitest run src/components/RoomPanel.test.tsx src/components/RoomPanel.tapGuard.test.tsx src/App.engagedState.test.tsx`가 통과한다
-  - [ ] `pnpm --filter client exec playwright test e2e/engagedState.spec.ts`가 통과한다. 글자 크기 셋 × 넓은 화면과 390px에서 방 패널의 모든 행, 이름, 레벨 칸, `공격` 버튼의 자리와 크기가 싸움 전, 싸우는 동안, 싸움 뒤에 같다
-  - [ ] T1.6에서 두 선언을 하나씩 지웠을 때 위 e2e가 각각 실패했고, 되돌린 뒤 통과한다
-  - [ ] `pnpm --filter client exec playwright test e2e/roomPanelTapGuard.spec.ts e2e/fightButtons.spec.ts e2e/exitMap.spec.ts e2e/textSize.spec.ts`가 시험을 고치지 않고 통과한다
-  - [ ] `git diff --exit-code HEAD -- packages/client/src/components/panel.module.css`가 커밋 전에 0으로 끝난다(이야기 상대, 사람, 사물, 소지품의 행은 그대로다)
-  - [ ] `pnpm type-check`와 `pnpm lint`가 통과한다
-  - [ ] `pnpm exec prettier --check packages/client/src/components/RoomPanel.tsx packages/client/src/components/RoomPanel.test.tsx packages/client/src/components/RoomPanel.module.css packages/client/src/components/GameScreen.tsx packages/client/src/App.engagedState.test.tsx packages/client/e2e/engagedState.spec.ts`가 통과한다
+  - [x] T1.1과 T1.2의 "고치기 전 코드에서 실패해야 하는 것"과 T1.3의 여섯 시험이 T1.4 전에 실패했다. 실패한 까닭이 `교전 중`이 없기 때문임을 출력으로 확인했다
+  - [x] `pnpm --filter client exec vitest run src/components/RoomPanel.test.tsx src/components/RoomPanel.tapGuard.test.tsx src/App.engagedState.test.tsx`가 통과한다
+  - [x] `pnpm --filter client exec playwright test e2e/engagedState.spec.ts`가 통과한다. 글자 크기 셋 × 넓은 화면과 390px에서 방 패널의 모든 행, 이름, 레벨 칸, `공격` 버튼의 자리와 크기가 싸움 전, 싸우는 동안, 싸움 뒤에 같다
+  - [x] T1.6에서 두 선언을 하나씩 지웠을 때 위 e2e가 각각 실패했고, 되돌린 뒤 통과한다
+  - [x] `pnpm --filter client exec playwright test e2e/roomPanelTapGuard.spec.ts e2e/fightButtons.spec.ts e2e/exitMap.spec.ts e2e/textSize.spec.ts`가 시험을 고치지 않고 통과한다
+  - [x] `git diff --exit-code HEAD -- packages/client/src/components/panel.module.css`가 커밋 전에 0으로 끝난다(이야기 상대, 사람, 사물, 소지품의 행은 그대로다)
+  - [x] `pnpm type-check`와 `pnpm lint`가 통과한다
+  - [x] `pnpm exec prettier --check packages/client/src/components/RoomPanel.tsx packages/client/src/components/RoomPanel.test.tsx packages/client/src/components/RoomPanel.module.css packages/client/src/components/GameScreen.tsx packages/client/src/App.engagedState.test.tsx packages/client/e2e/engagedState.spec.ts`가 통과한다
+- **Done**: 4d8d8d2d70a37befb7b03eab0aed39f6d7db3c7f
 - **Commit**: `feat(client): 나와 싸우는 몬스터의 행에 교전 중을 적는다`
   ```
   combat:state의 상대를 방 패널의 몬스터 행에 보인다.
