@@ -1,0 +1,56 @@
+# 서버 한 대에서 게임을 돌리는 운영 구성. 쓰는 방법은 docs/deploy.md에, 확인은 deploy/smoke.sh에 있다.
+
+# 이름을 정하지 않으면 폴더 이름이 되어 개발용 docker-compose.yml의 컨테이너를 바꿔 버린다.
+name: muhan-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '5'
+
+services:
+  # 은행이 트랜잭션을 쓰므로 한 대짜리 복제셋으로 띄운다.
+  # 비밀번호가 없다. 포트를 열지 않고 안쪽 네트워크에만 둔다.
+  mongo:
+    image: mongo:7
+    command: ['mongod', '--replSet', 'rs0', '--bind_ip_all']
+    restart: unless-stopped
+    # 복제셋의 primary는 종료 신호를 받은 뒤 물러나기를 기다려 기본 10초를 넘길 수 있다.
+    stop_grace_period: 60s
+    # 이미지가 두 경로를 모두 볼륨으로 선언한다. 이름을 주지 않으면 만들 때마다 이름 없는 볼륨이 쌓인다.
+    volumes:
+      - mongo_data:/data/db
+      - mongo_config:/data/configdb
+    networks:
+      - data
+    # 처음이면 복제셋을 만들고, 이미 있으면 그대로 두며, 쓰기를 받을 때만 성공한다.
+    # 구성원의 주소가 localhost이면 드라이버가 자기 컨테이너로 붙으므로 서비스 이름을 쓴다.
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - |
+          try {
+            rs.status()
+          } catch (error) {
+            if (error.codeName !== 'NotYetInitialized') throw error
+            rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] })
+          }
+          if (!db.hello().isWritablePrimary) quit(1)
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+    logging: *logging
+
+networks:
+  data:
+    internal: true
+
+volumes:
+  mongo_data:
+  mongo_config:
