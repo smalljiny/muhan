@@ -2,11 +2,13 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { ServerEvent } from 'shared/protocol'
 
 import type { TextSize } from '../src/components/textSizeStorage'
+import { inventorySnapshotEvent, makeItemView } from '../src/test/inventoryFixtures.testutil'
 import { makeRoom, roomEvent } from '../src/test/roomFixtures.testutil'
+import { COMBAT_EVENT_SAMPLES } from '../src/test/serverEventSamples.combat.testutil'
 import { makeStats, statsEvent } from '../src/test/statsFixtures.testutil'
 import { serveGame } from './fakeGameServer'
 import { centerOf } from './regionMapScreen'
-import { rectOf, saveTextSize } from './screenFit'
+import { NARROW_PHONE, rectOf, saveTextSize } from './screenFit'
 import { expectTouchable, FADE_PX, pause, pressTwice } from './touchPress'
 
 // 터치 화면의 싸움 버튼과 `도망` e2e — 두 버튼이 스크롤 없이 함께 보이는지, 이어 두드린 손가락이 무엇에 떨어지는지는
@@ -24,6 +26,19 @@ const PEACE: ServerEvent = { type: 'combat:state', fighting: false, opponentIds:
 /** 들쥐가 죽어 방에서 사라지고 싸움이 끝난다. */
 const KILLED: readonly ServerEvent[] = [roomEvent(makeRoom({ creatures: [] })), PEACE]
 const ATTACK_FRAME = { type: 'combat:attack', instanceId: 'm1' }
+/** 기술을 쓰고 약을 마셔, 싸움 버튼이 셋이 된다. */
+const USED: readonly ServerEvent[] = [
+  inventorySnapshotEvent('entry', [
+    makeItemView({ id: 'p1', name: '푸른 회복수', useVerb: 'drink' }),
+  ]),
+  {
+    ...COMBAT_EVENT_SAMPLES['skill:meleeResult'],
+    skill: 'kick',
+    target: { kind: 'creature', instanceId: 'm1', name: '들쥐' },
+    targetHealth: COMBAT_EVENT_SAMPLES['combat:attacked'].targetHealth,
+  },
+  { type: 'item:consumed', action: 'drink', itemName: '푸른 회복수' },
+]
 /** `봐`가 보내는 것. */
 const LOOK_FRAME = { type: 'info:query', action: 'look', target: '' }
 
@@ -36,7 +51,11 @@ const attackButton = (page: Page) => buttonOf(page, '들쥐 공격')
 /** 싸움 상태를 모르는 채로 들어간다. onAttack은 `combat:attack`을 받는 즉시 보내는 이벤트다. */
 async function enter(
   page: Page,
-  { size = 'normal', onAttack = [] }: { size?: TextSize; onAttack?: readonly ServerEvent[] } = {},
+  {
+    size = 'normal',
+    viewport = PHONE,
+    onAttack = [],
+  }: { size?: TextSize; viewport?: typeof PHONE; onAttack?: readonly ServerEvent[] } = {},
 ) {
   await saveTextSize(page, size)
   const isAttack = ({ type }: { readonly type: string }) => type === 'combat:attack'
@@ -44,7 +63,7 @@ async function enter(
     if (isAttack(frame)) onAttack.forEach((event) => server.send(event))
     return true
   })
-  await page.setViewportSize(PHONE)
+  await page.setViewportSize(viewport)
   await page.goto('/')
   await expect(fleeButton(page)).toBeEnabled()
   await page.evaluate(() => document.fonts.ready)
@@ -119,6 +138,39 @@ test('공격을 두 번 두드리면 두 번 나간다', async ({ page }) => {
   await pressTwice(page, await centerOf(attackButton(page)))
   await expect.poll(() => frames.slice(before)).toEqual([ATTACK_FRAME, ATTACK_FRAME])
 })
+
+for (const viewport of [NARROW_PHONE, PHONE]) {
+  test(`${String(viewport.width)}px: 마신 약의 마셔가 생겨도 도망과 공격이 그대로이고, 밀어서 누르면 한 번만 나간다`, async ({
+    page,
+  }) => {
+    const { frames, send } = await enter(page, { viewport })
+    send(FIGHT)
+    const [flee, attack, drink] = [
+      fleeButton(page),
+      attackButton(page),
+      buttonOf(page, '푸른 회복수 마셔'),
+    ]
+    const before = [await rectOf(flee), await rectOf(attack)]
+
+    USED.forEach(send)
+    await expect(buttonOf(page, '들쥐 차기')).toBeVisible()
+    await expect(drink).toBeVisible()
+    expect([await rectOf(flee), await rectOf(attack)]).toEqual(before)
+    for (const target of [flee, attack]) await expect(target).toBeInViewport({ ratio: 1 })
+
+    if (viewport === NARROW_PHONE) await expect(drink).not.toBeInViewport({ ratio: 1 })
+    await drink.scrollIntoViewIfNeeded()
+    await expectTouchable(drink)
+
+    await pause(page)
+    const sent = frames.length
+    await pressTwice(page, await centerOf(drink))
+    await expect.poll(() => frames.slice(sent)).toEqual([{ type: 'item:drink', objectId: 'p1' }])
+    // 늦게 나가는 둘째 프레임이 없는지 본다.
+    await pause(page)
+    expect(frames).toHaveLength(sent + 1)
+  })
+}
 
 /**
  * 같은 자리에 온 것을 100ms마다 15번 누르고, 누른 버튼의 이름을 차례대로 돌려준다. 러너가 느려도 누른 간격이 벌어지지

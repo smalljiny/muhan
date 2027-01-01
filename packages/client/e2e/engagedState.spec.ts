@@ -46,7 +46,7 @@ const FIGHT: ServerEvent = {
   fighting: true,
   opponentIds: OPPONENTS.map(({ instanceId }) => instanceId),
 }
-/** 보이지 않는 상대하고만 싸운다. 추천 줄에 싸움 버튼이 더해지지 않는다. */
+/** 보이지 않는 상대하고만 싸운다. 마신 약이 없어 추천 줄에 싸움 버튼이 더해지지 않는다. */
 const UNSEEN_FIGHT: ServerEvent = { type: 'combat:state', fighting: true, opponentIds: [] }
 const PEACE: ServerEvent = { type: 'combat:state', fighting: false, opponentIds: [] }
 
