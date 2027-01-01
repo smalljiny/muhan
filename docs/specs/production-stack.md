@@ -39,7 +39,7 @@
 | `mongo` | 없음 | `data`(`internal`) | `mongo_data`, `mongo_config` | 쓰기를 받는 상태(primary) |
 
 - 세 서비스 모두 `restart: unless-stopped`이고 로그 파일은 10MB씩 5개까지만 둔다. `server`와 `mongo`의 `stop_grace_period`는 60초다.
-- `SITE_ADDRESS`, `FIREBASE_PROJECT_ID`, `FIREBASE_WEB_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_KEY_FILE` 가운데 하나라도 비면 compose가 그 이름을 알리고 멈춘다.
+- `SITE_ADDRESS`, `FIREBASE_PROJECT_ID`, `FIREBASE_WEB_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_KEY_FILE` 가운데 하나라도 비면 compose가 그 이름을 알리고 멈춘다. `FIREBASE_AUTH_DOMAIN`은 `web`도 받아 「화면이 불러올 출처」의 정책에 쓴다.
 - Firebase 서비스 계정 키는 compose의 비밀로 붙고 `GOOGLE_APPLICATION_CREDENTIALS`가 그 경로를 가리킨다.
 - `WS_ALLOWED_ORIGINS`는 `https://${SITE_ADDRESS}` 하나다. DB 이름의 기본값은 `muhan`이다.
 - `server`는 `TRUST_PROXY`가 `'true'`다. 포트를 열지 않아 바로 앞이 늘 `web`이기 때문이다. Caddy는 바깥에서 온 `X-Forwarded-For`를 버리고 자기에게 붙은 쪽의 주소로 바꿔 넘긴다.
@@ -56,6 +56,28 @@
 - `/assets/*`에 있는 파일은 1년(`immutable`), `/`와 `/index.html`은 `no-cache`다. 없는 파일의 404에는 캐시 머리글을 붙이지 않는다.
 - `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`을 붙인다.
 - 요청의 머리글과 본문을 읽는 시간은 각각 10초까지다. 이어진 게임 소켓은 끊지 않는다.
+
+#### 화면이 불러올 출처
+
+404와 서버로 넘긴 응답을 포함해 HTTPS로 보내는 모든 응답에 `Content-Security-Policy`를 붙인다. 끼워 넣은 스크립트가 돌지 못하게 하고, 요청과 소켓과 창틀이 정해진 곳에만 닿게 한다. `'unsafe-inline'`과 `'unsafe-eval'`은 쓰지 않는다.
+
+| 지시 | 값 | 까닭 |
+|---|---|---|
+| `default-src` | `'none'` | 아래에 적지 않은 것은 모두 막는다 |
+| `script-src` | `'self' https://apis.google.com` | 빌드한 스크립트와 로그인 SDK가 부르는 구글 스크립트 |
+| `style-src` | `'self'` | 빌드한 CSS |
+| `font-src` | `'self'` | 빌드에 든 글꼴 |
+| `img-src` | `'self' data:` | 빌드가 CSS와 묶음에 넣는 작은 SVG |
+| `connect-src` | `'self' wss://{$SITE_ADDRESS} https://identitytoolkit.googleapis.com https://securetoken.googleapis.com` | 세션 요청, 게임 소켓, 로그인 API |
+| `frame-src` | `https://{$FIREBASE_AUTH_DOMAIN}` | 로그인 SDK의 창틀 |
+| `base-uri` | `'none'` | 상대 주소의 기준을 바꾸지 못하게 한다 |
+| `form-action` | `'none'` | 화면의 폼은 모두 스크립트가 처리하고 어디에도 직접 보내지 않는다 |
+| `frame-ancestors` | `'none'` | `X-Frame-Options: DENY`와 같다 |
+
+- `wss://`를 따로 적는 까닭은 옛 Safari가 `'self'`를 소켓에 적용하지 않기 때문이다.
+- 로그인 팝업은 다른 사이트의 문서라 이 정책의 대상이 아니다.
+- 위반을 모으는 주소(`report-uri`, `report-to`)는 없다. 막힌 것은 브라우저 콘솔에만 나온다.
+- 클라이언트가 밖으로 보내는 주소나 로그인 SDK를 바꾸면 `deploy/Caddyfile`의 정책도 함께 고치고 `packages/client/e2e/contentSecurityPolicy.spec.ts`를 돌린다.
 
 ### 복제셋
 
@@ -78,10 +100,13 @@
 - 필수 값이 비었을 때의 멈춤, 여는 포트, 서버의 사용자, 이미지의 내용
 - 세 컨테이너의 첫 프로세스(`/proc/1/status`)에 Linux 권한이 없고 새로 얻지 못하는 것, `mongo`의 사용자, `mongosh`의 기록이 남는 곳
 - 정적 파일의 상태, 캐시, 머리글, 압축과 HTTPS로 돌리기
+- 출처 제한의 정책이 적지 않은 것을 막는지(`default-src 'none'`), 사이트 주소와 인증 도메인이 채워졌는지, `unsafe-inline`과 `unsafe-eval`이 없는지, 404와 세션 응답에도 같은 정책이 붙는지
 - 웹을 거친 로그인 확인과 게임 소켓(다른 `Origin`의 거부, 15초 쉬어도 이어짐, 머리글 시간 제한)
 - 서버가 로그에 남기는 상태 줄(`server.health`)과 그 값이 모두 수인지. 최대 75초 기다린다
 - 트랜잭션, 서버의 종료 코드와 시간, 백업과 복구, 스택을 내렸다 올린 뒤의 문서, 복제셋, 인증서
 - IP별 요청 제한: 한도를 넘으면 429, `X-Forwarded-For`를 지어내도 막힘, 정적 파일과 주소가 다른 쪽은 막히지 않음
+
+정책이 게임 화면과 구글 로그인을 막지 않는지는 이 검사가 아니라 `packages/client/e2e/contentSecurityPolicy.spec.ts`가 본다. 빌드한 화면을 `deploy/Caddyfile`에서 읽은 정책과 함께 내보내고, 게임 서버와 구글은 가짜로 답한다.
 
 CI의 `deploy-smoke` job이 `verify`, `e2e`와 나란히 이 검사를 돌린다. 저장소의 비밀을 읽지 않는다. 실패하면 검사의 출력과 컨테이너 로그를 artifact로 올린다.
 
@@ -92,7 +117,7 @@ CI의 `deploy-smoke` job이 `verify`, `e2e`와 나란히 이 검사를 돌린다
 - 운영 모드의 기동(실제 Firebase), 실제 도메인의 인증서 발급, 구글 로그인은 검사가 확인하지 못한다. 첫 배포 때 사람이 본다.
 - 검사는 캐릭터를 만들지 않으므로 끌 때 남은 저장이 쓰이는 것은 드러나지 않는다. 백업하는 동안 쓰기가 들어오는 경우와 본문 시간 제한도 검사하지 않는다.
 - Docker의 네트워크 구성에 따라 여러 접속자가 Docker 쪽 주소 하나로 보일 수 있다. 그러면 모두가 요청 한도 하나를 나눠 쓴다. 특히 IPv6가 그렇다. 첫 배포 때 사람이 로그의 주소를 본다.
-- 정적 파일까지 포함한 접근 로그, 메트릭을 모아 보는 화면과 경보, 무중단 배포, HSTS, CSP는 없다.
+- 정적 파일까지 포함한 접근 로그, 메트릭을 모아 보는 화면과 경보, 무중단 배포, HSTS는 없다.
 
 ## Decisions
 
@@ -113,3 +138,9 @@ CI의 `deploy-smoke` job이 `verify`, `e2e`와 나란히 이 검사를 돌린다
 | `mongosh`의 기록: `HOME`을 `/tmp`로 옮긴다 | DB 볼륨에 도구의 기록을 섞지 않는다. 컨테이너를 새로 만들면 사라져도 되는 기록이다 |
 | `web`의 사용자: root 그대로 둔다 | 권한을 모두 빼면 root도 파일 권한을 넘지 못한다. 사용자를 바꾸려면 이미지를 고쳐 인증서 볼륨의 주인을 맞춰야 한다 |
 | 권한을 확인하는 곳: 떠 있는 프로세스의 `/proc/1/status` | compose 파일의 글자만 보면 적용되지 않은 것을 놓친다 |
+| 출처 제한을 붙이는 곳: Caddy | 다른 보안 머리글이 이미 그곳에 있고, 화면을 내보내는 것도 Caddy다 |
+| 출처 제한의 방식: 처음부터 막는다. 알리기만 하는 꼴(`Report-Only`)은 거치지 않는다 | 사용자가 생기기 전에 빌드한 화면으로 시험해 걸리는 것을 찾았다. 알림을 모을 곳도 없다 |
+| 허용하는 인증 도메인: `*.firebaseapp.com`이 아니라 설정한 도메인 하나 | 아무나 Firebase 프로젝트를 만들 수 있어 넓은 꼴은 막는 뜻이 없다 |
+| 구글 스크립트: 출처 `https://apis.google.com`을 허용한다 | SDK가 주소를 정하고 내용이 바뀌므로 해시로 고정할 수 없다 |
+| Zod의 떠보기: `jitless`로 끈다. `'unsafe-eval'`을 열지 않는다 | 해는 없지만 화면을 열 때마다 나는 위반이 진짜 위반을 가린다 |
+| 출처 제한을 시험하는 정책: `deploy/Caddyfile`에서 읽는다 | 베껴 적으면 운영과 어긋난 정책을 시험하게 된다 |

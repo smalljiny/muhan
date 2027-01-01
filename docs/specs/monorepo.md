@@ -71,7 +71,7 @@ muhan/
 | zod | ^4.6.6 |
 | mongodb-memory-server | ^12.0.0 |
 
-런타임 의존성은 소비 패키지의 `dependencies`에 `catalog:`로 참조한다: `zod`는 `shared`(스키마)·`server`, `mongodb`는 `server`, `mongodb-memory-server`는 `server` devDependency(통합 테스트). E2-1 영속화 계층이 추가했다(`docs/specs/persistence.md`).
+런타임 의존성은 소비 패키지의 `dependencies`에 `catalog:`로 참조한다: `zod`는 `shared`(스키마)·`server`·`client`(`new Function` 떠보기를 끄는 설정), `mongodb`는 `server`, `mongodb-memory-server`는 `server` devDependency(통합 테스트). `client`의 `zod`를 뺀 나머지는 E2-1 영속화 계층이 추가했다(`docs/specs/persistence.md`).
 
 pnpm 버전은 루트 `package.json`의 `packageManager: "pnpm@10.33.0"`가 단일 출처다.
 

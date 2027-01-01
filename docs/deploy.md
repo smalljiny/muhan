@@ -79,7 +79,7 @@ docker compose -f compose.prod.yml ps
 `mongo`와 `server`가 `healthy`이고 `web`이 떠 있으면 된다. 첫 배포 때는 사람이 다음을 확인한다.
 
 1. `https://<SITE_ADDRESS>`가 인증서 경고 없이 열린다.
-2. 구글로 로그인된다.
+2. 구글로 로그인된다. 안 되면 브라우저 콘솔에서 `Content Security Policy` 오류를 본다. 막힌 주소가 나오면 `deploy/Caddyfile`의 정책에 더하고 `web`을 다시 빌드한다.
 3. 캐릭터를 만들고 게임에 들어가 움직인다.
 4. `docker compose -f compose.prod.yml stop server`와 `up -d`를 돌리고 다시 들어가, 위치와 물건이 남았는지 본다.
 5. 서로 다른 곳(예: 집의 인터넷과 휴대전화의 통신망)에서 접속해, `server` [로그](#로그)의 `/auth/session`이나 `/game` 요청에 적힌 `remoteAddress`가 실제 접속한 쪽의 주소인지 본다. `/health`의 `127.0.0.1`은 컨테이너의 상태 확인이다. 모두 Docker 쪽 주소 하나로 보이면 모두가 요청 한도 하나를 나눠 쓴다.
@@ -249,7 +249,6 @@ bash deploy/smoke.sh
 ## 아직 없는 것
 
 - 브라우저가 HTTPS로만 붙게 하는 머리글(HSTS). 첫 배포에서 HTTPS가 잘 되는 것을 본 뒤에 켠다. 켜면 브라우저가 정한 기간 동안 기억하므로 바로 되돌릴 수 없다.
-- 화면이 불러올 수 있는 출처를 제한하는 머리글(CSP)
 - 정적 파일까지 포함한 바깥 요청의 접근 로그
 - 메트릭을 모아 보는 화면과 경보
 - 무중단 배포

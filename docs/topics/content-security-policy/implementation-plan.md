@@ -140,12 +140,12 @@ Story는 셋이다. 차례와 나눈 까닭은 다음과 같다.
   구글 로그인이 막히지 않는지 확인한다.
   ```
 
-### [ ] Story 2: 운영 구성 검사가 실제 응답의 정책을 확인한다
+### [x] Story 2: 운영 구성 검사가 실제 응답의 정책을 확인한다
 
 - **Type**: infra
 - **Goal**: 실제 이미지가 보낸 정책에 사이트 주소와 인증 도메인이 채워지지 않으면 `deploy/smoke.sh`가 실패한다.
 - **Tasks**:
-  - [ ] T2.1 — check_static_files에 정책의 확인을 더한다
+  - [x] T2.1 — check_static_files에 정책의 확인을 더한다
     - 파일: `deploy/smoke.sh`. 「보고」 절에 `expect_contains <이름> <들어 있어야 할 글> <실제>`를 더한다. `case`로 견주고, 없으면 실제 값을 찍으며 실패한다. 정책에는 비밀이 없다.
     - `check_static_files`의 `GET /` 머리글 확인들 뒤에서 `content-security-policy`를 지역 변수 `policy`에 담고 차례로 본다.
 
@@ -157,18 +157,19 @@ Story는 셋이다. 차례와 나눈 까닭은 다음과 같다.
       | `GET /의 정책에 unsafe-inline과 unsafe-eval이 없다` | 두 글자가 모두 없다 |
     - 이어서 `/no-such-page`와 `/auth/session`의 정책이 `$policy`와 같은지 `expect_equal`로 본다. 스펙 목표 1의 "모든 응답"을 404와 서버로 넘긴 응답에서 확인한다. `request`가 머리글과 본문을 덮어쓰므로 `GET /`의 본문 확인과 `asset` 찾기보다 뒤에 둔다.
     - bash 3.2에서 도는 문법만 쓰고 `fail`을 `$( … )` 안에서 부르지 않는다.
-  - [ ] T2.2 — compose의 환경 변수를 빼어 새 확인이 실패하는 것을 본다
+  - [x] T2.2 — compose의 환경 변수를 빼어 새 확인이 실패하는 것을 본다
     - `compose.prod.yml`에서 `web`의 `FIREBASE_AUTH_DOMAIN` 줄만 잠시 빼고 돌린다. `not ok - GET /의 정책에 인증 도메인이 있다`로 끝나고 실제 값에 `frame-src https://;`가 보인다. 그 줄을 Story 보고에 그대로 적는다.
     - 되돌린 뒤 `git diff --quiet HEAD -- compose.prod.yml`이 exit 0인지 본다.
-  - [ ] T2.3 — 되돌린 구성으로 전체 검사를 돌린다
+  - [x] T2.3 — 되돌린 구성으로 전체 검사를 돌린다
 - **Completion Criteria**:
-  - [ ] `bash -n deploy/smoke.sh`가 exit 0이다.
-  - [ ] T2.2의 실행이 적은 문구로 실패하고 exit 1이다.
-  - [ ] `bash deploy/smoke.sh`가 exit 0이고 `모두 통과했다.`와 표의 네 이름이 든 `ok - ` 줄을 찍는다.
-  - [ ] `docker ps -a --filter 'name=muhan-smoke-' -q`가 exit 0이고 아무것도 찍지 않는다.
-  - [ ] 첫 실행 전과 마지막 실행 뒤의 `docker ps -a --format '{{.Names}} {{.ID}}' | sort`가 같다. 달라졌으면 이 작업이 한 일인지 확인해 보고에 적는다.
-  - [ ] `git diff --name-only -- . ':!docs/topics'`가 `deploy/smoke.sh`만 찍는다.
-  - [ ] Docker를 쓸 수 없으면 이 Story를 끝낸 것으로 치지 않고 멈춰 알린다.
+  - [x] `bash -n deploy/smoke.sh`가 exit 0이다.
+  - [x] T2.2의 실행이 적은 문구로 실패하고 exit 1이다.
+  - [x] `bash deploy/smoke.sh`가 exit 0이고 `모두 통과했다.`와 표의 네 이름이 든 `ok - ` 줄을 찍는다.
+  - [x] `docker ps -a --filter 'name=muhan-smoke-' -q`가 exit 0이고 아무것도 찍지 않는다.
+  - [x] 첫 실행 전과 마지막 실행 뒤의 `docker ps -a --format '{{.Names}} {{.ID}}' | sort`가 같다. 달라졌으면 이 작업이 한 일인지 확인해 보고에 적는다.
+  - [x] `git diff --name-only -- . ':!docs/topics'`가 `deploy/smoke.sh`만 찍는다.
+  - [x] Docker를 쓸 수 없으면 이 Story를 끝낸 것으로 치지 않고 멈춰 알린다.
+- **Done**: 45dd481f72b5912dbe0fbf22057270c83fed1dfe
 - **Commit**: `test(build): 운영 구성 검사가 화면의 출처 제한을 확인한다`
   ```
   환경 변수가 웹 컨테이너에 닿지 않아도 Caddy는 빈 값으로 뜬다.
