@@ -5,7 +5,7 @@ import type { HandlerRegistry } from './commandHandler.js'
 import type { ActorContext } from './actorContext.js'
 import type { ChannelPort } from './channelPort.js'
 import type { PermissionPort } from './permissionPort.js'
-import type { OptionsHandlerDeps } from './handlers/options.js'
+import type { TitleDescriptionHandlerDeps } from './handlers/titleDescription.js'
 import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 
 /**
@@ -79,11 +79,13 @@ describe('상한 안의 id', () => {
   })
 
   it('칭호 설정이 거부될 때 빈 문자열 id를 correlationId로 그대로 싣는다', () => {
-    const options: OptionsHandlerDeps = {
+    const titleDescription: TitleDescriptionHandlerDeps = {
       liveRegistry: createLiveCharacterRegistry(),
       markCharacterDirty: vi.fn(),
+      now: () => 1000,
+      combatRegistry: { get: () => undefined },
     }
-    const registry = createCommandRegistry(channelPort, { options })
+    const registry = createCommandRegistry(channelPort, { titleDescription })
     // 권한 거부를 쓴다 — payload는 옳아야 스키마가 빈 문자열을 받는다는 것까지 드러난다.
     const deny: PermissionPort = { check: () => false }
     const frame = { type: 'character:setTitle', title: '도사', id: '' }
@@ -91,7 +93,7 @@ describe('상한 안의 id', () => {
     const event = rejectedEvent(dispatch(registry, frame, actor, deny))
 
     expect(event).toMatchObject({ type: 'error', code: 'forbidden', correlationId: '' })
-    expect(options.markCharacterDirty).not.toHaveBeenCalled()
+    expect(titleDescription.markCharacterDirty).not.toHaveBeenCalled()
   })
 })
 

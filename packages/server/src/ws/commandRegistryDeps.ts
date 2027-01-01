@@ -109,6 +109,7 @@ export function buildGameCommandDeps(
     move: createMoveDeps(wiring.moveDeps, wiring.attackDeps),
     train: { ...wiring.trainDeps, announce: createWorldAnnouncer(wiring.castDeps) },
     classChange: wiring.trainDeps,
+    titleDescription: wiring.trainDeps,
     study: wiring.studyDeps,
     teach: assembleTeachDeps(wiring.castDeps),
     attack: wiring.attackDeps,

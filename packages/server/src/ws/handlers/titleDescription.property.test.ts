@@ -23,7 +23,8 @@ import { createTitleDescriptionHandler } from './titleDescription.js'
  *
  * - 보기·거부: register·마킹 0회이고 라이브 문서가 참조까지 그대로다.
  * - 그 밖: 각각 1회이고 같은 문서이며, `title`·`description` 중 하나만 바뀐다.
- * - 응답은 늘 1건이고 `serverEventSchema`를 통과한다.
+ * - 응답은 칭호를 바꾼 명령이면 2건(`character:title` → `character:stats`), 나머지는 1건이고 모두
+ *   `serverEventSchema`를 통과한다.
  */
 
 const ACTOR_ID = 'char-title'
@@ -47,7 +48,8 @@ const characterArb: Arbitrary<Character> = fc
     title: storedArb((text) => storedTitleSchema.safeParse(text).success),
     description: storedArb((text) => storedDescriptionSchema.safeParse(text).success),
     name: fc.constantFrom('무한객', 'Alice'),
-    class: fc.integer({ min: -1, max: 14 }),
+    // 범위 밖 직업은 `character:stats`를 만들 수 없다(입장 때도 같은 함수가 던진다).
+    class: fc.integer({ min: 0, max: 12 }),
     level: fc.integer({ min: 1, max: 200 }),
   })
   .map(({ title, description, ...identity }) =>
@@ -99,18 +101,24 @@ describe('칭호·묘사 핸들러 변경 범위', () => {
         const handler = createTitleDescriptionHandler({
           liveRegistry: { get: (id) => registry.get(id), register },
           markCharacterDirty,
+          now: () => 1000,
+          combatRegistry: { get: () => undefined },
         })
 
         const events = normalizeHandlerEvents(
           handler(command, { accountId: 'a-1', characterId: ACTOR_ID }),
         )
 
-        expect(events).toHaveLength(1)
+        const field = expectedField(command, character)
+        if (field === 'title') {
+          expect(events.map((event) => event.type)).toEqual(['character:title', 'character:stats'])
+        } else {
+          expect(events).toHaveLength(1)
+        }
         for (const event of events) {
           expect(serverEventSchema.safeParse(event).success).toBe(true)
         }
 
-        const field = expectedField(command, character)
         const times = field === null ? 0 : 1
         expect(register).toHaveBeenCalledTimes(times)
         expect(markCharacterDirty).toHaveBeenCalledTimes(times)

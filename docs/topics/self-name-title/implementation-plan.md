@@ -27,38 +27,39 @@ Story는 넷이고 1 → 2 → 3 → 4 순서로 한다. 필수 필드를 shared
 
 ## Story List
 
-### [ ] Story 1: 상시 스탯에 이름과 고른 칭호를 싣는다
+### [x] Story 1: 상시 스탯에 이름과 고른 칭호를 싣는다
 
 - **Type**: tdd
 - **Goal**: `character:stats`가 필수 필드 `name`과 `title`을 싣고, 유일한 생산자 `characterStatsEvent`가 캐릭터 문서에서 두 값을 채운다. 화면은 아직 바뀌지 않는다.
 - **Tasks**:
-  - [ ] T1.1 — shared 스키마와 프로토콜 번호의 실패하는 테스트를 쓴다
+  - [x] T1.1 — shared 스키마와 프로토콜 번호의 실패하는 테스트를 쓴다
     - `packages/shared/src/protocol/events.test.ts`(`character:stats` 묶음, 664-782행): `validStats`에 `name`, `title`을 더한다. 필수 필드 누락 표에 둘을 더한다.
     - 거부: `name`이 `''`, `title`이 없음, 공백뿐, 78바이트 초과. 통과: `title: null`, 색 표지가 든 글(`{빨}용사`), 78바이트 글.
     - `packages/shared/src/protocol/version.test.ts`와 `packages/shared/src/protocol/index.test.ts`의 기대 번호를 102로 바꾼다.
-  - [ ] T1.2 — characterStatsEventSchema에 name과 title을 더하고 번호를 102로 올린다
+  - [x] T1.2 — characterStatsEventSchema에 name과 title을 더하고 번호를 102로 올린다
     - `packages/shared/src/protocol/progressEvents.ts`: `name: z.string().min(1)`, `title: playerTitleTextSchema.nullable()`. `playerTitleTextSchema`는 `infoEvents.ts`처럼 `titleDescriptionCommands.ts`에서 가져온다.
     - 스키마 위의 주석에 두 필드와, 직업과 레벨의 칭호는 싣지 않고 클라이언트가 그린다는 것을 적는다.
     - `packages/shared/src/protocol/version.ts`: 상수를 102로 올리고 이력 주석에 `102 — self-name-title` 항목을 더한다. 병합 직전 develop이 101보다 앞서면 develop + 1로 다시 매긴다.
-  - [ ] T1.3 — 서버 생산자의 실패하는 테스트를 쓴다
+  - [x] T1.3 — 서버 생산자의 실패하는 테스트를 쓴다
     - `packages/server/src/ws/characterStatsEvent.test.ts`: 이름, 고른 칭호, `title` 키가 없을 때와 `''`일 때의 `null`, 금지 문자가 든 저장값을 지운 결과, 금지 문자를 지우면 공백뿐인 저장값의 `null`. 낸 이벤트가 `serverEventSchema`를 통과하는지도 본다. 파일 머리 주석의 필드 설명을 맞춘다.
-  - [ ] T1.4 — characterStatsEvent가 name과 title을 싣는다
+  - [x] T1.4 — characterStatsEvent가 name과 title을 싣는다
     - `packages/server/src/ws/characterStatsEvent.ts`: `name: character.name`, `title: emittedTitle(character) ?? null`(`character/titleDescription.ts`).
     - 22-32행의 「발생 규약」 주석이 드는 문서 필드에 이름과 칭호를 더한다.
-  - [ ] T1.5 — 클라이언트 테스트 fixture에 두 필드를 더한다
+  - [x] T1.5 — 클라이언트 테스트 fixture에 두 필드를 더한다
     - `packages/client/src/test/statsFixtures.testutil.ts`의 `makeStats` 기본값: `name: '나래'`, `title: null`.
     - `packages/client/src/transport/wsClient.stats.test.ts`의 `STATS_B`: 모든 필드가 A와 달라야 하므로 다른 이름과 고른 칭호를 준다.
     - `packages/client/src/transport/wsClient.lastError.test.ts` 131-144행의 직접 쓴 이벤트.
-  - [ ] T1.6 — 전체 테스트를 돌려 객체를 통째로 견주는 나머지 단언을 고친다
+  - [x] T1.6 — 전체 테스트를 돌려 객체를 통째로 견주는 나머지 단언을 고친다
     - 서버의 `character:stats` 단언은 찾아본 범위에서 모두 `toMatchObject`나 `objectContaining`이라 고칠 것이 없을 것으로 본다. 실행 결과로 확정한다.
 - **Completion Criteria**:
-  - [ ] T1.1과 T1.3의 새 단언이 구현 전 코드에서 실패하는 것을 확인했다
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/events.test.ts src/protocol/version.test.ts src/protocol/index.test.ts`가 시험 파일 3개를 돌리고 exit 0이다
-  - [ ] `pnpm --filter server exec vitest run src/ws/characterStatsEvent.test.ts`가 exit 0이다
-  - [ ] `pnpm --filter client exec vitest run src/transport`가 exit 0이다
-  - [ ] `grep -rn 'PROTOCOL_VERSION = 102' packages/shared/src --include='version.ts'`가 정확히 한 줄을 낸다
-  - [ ] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 모두 exit 0이다(`deps:check`로 새 import가 순환을 만들지 않는 것도 본다)
-  - [ ] `pnpm exec prettier --check <이 Story에서 고친 packages 아래 파일>`이 exit 0이다
+  - [x] T1.1과 T1.3의 새 단언이 구현 전 코드에서 실패하는 것을 확인했다
+  - [x] `pnpm --filter shared exec vitest run src/protocol/events.test.ts src/protocol/version.test.ts src/protocol/index.test.ts`가 시험 파일 3개를 돌리고 exit 0이다
+  - [x] `pnpm --filter server exec vitest run src/ws/characterStatsEvent.test.ts`가 exit 0이다
+  - [x] `pnpm --filter client exec vitest run src/transport`가 exit 0이다
+  - [x] `grep -rn 'PROTOCOL_VERSION = 102' packages/shared/src --include='version.ts'`가 정확히 한 줄을 낸다
+  - [x] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 모두 exit 0이다(`deps:check`로 새 import가 순환을 만들지 않는 것도 본다)
+  - [x] `pnpm exec prettier --check <이 Story에서 고친 packages 아래 파일>`이 exit 0이다
+- **Done**: 3dd932cb18b003642a0db47acad1bd2e2fac6b03
 - **Commit**: `feat(shared): 상시 스탯에 이름과 고른 칭호를 싣는다`
   ```
   character:stats에 필수 필드 name과 title을 더한다. 고른 칭호가 없으면

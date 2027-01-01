@@ -92,6 +92,13 @@ describe('buildGameCommandDeps', () => {
     expect(deps?.options).toBe(wiring.optionsDeps)
   })
 
+  it('칭호·묘사 묶음은 연마 deps와 같은 참조이고 설정 묶음은 그대로다', () => {
+    const deps = buildGameCommandDeps(wiring, wiring.liveWorldBinding)
+
+    expect(deps?.options).toBe(wiring.optionsDeps)
+    expect(deps?.titleDescription).toBe(wiring.trainDeps)
+  })
+
   it('자기 강화 기술 묶음은 잠력격발 deps에서 고르고 만료 루틴·굴림이 같은 참조다(D12)', () => {
     const upDmgDeps = { tag: 'upDmg', upDmgExpiry: () => 'none', upDmgRng: () => 1 }
     const deps = buildGameCommandDeps(
