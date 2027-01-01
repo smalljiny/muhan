@@ -12,6 +12,7 @@ import { DocumentNotFoundError } from '../repo/types.js'
 import { MAX_RETRIES } from './asyncWriteQueue.js'
 import {
   COLLECTION,
+  LONGEST_PAUSE_MS,
   SNAPSHOT_MARK,
   flush,
   makeHarness,
@@ -417,6 +418,22 @@ describe('AsyncWriteQueue — DB에 닿지 못하는 동안', { timeout: TEST_LI
     expect(h.attempts).toEqual(['a1'])
     await h.rest()
     expect(h.attempts).toEqual(['a1', 'a2', 'b1'])
+  })
+
+  it('워커가 끝나는 순간에 수락된 엔트리와 남은 대기자도 저장한다', async () => {
+    const h = makeHarness({ capacity: 1 })
+    h.fail('a', [unreachable()])
+    void h.put('a')
+    await flush()
+    for (const id of ['b', 'd']) void h.put(id)
+    // 쉬기가 끝난 워커는 빈 pending을 보고 끝나고, 그 사이 evict가 깨운 b가 수락된다.
+    h.timers.advance(LONGEST_PAUSE_MS)
+    void h.queue.evict(COLLECTION, 'a')
+    await flush()
+
+    expect(h.saved).toEqual(['b1', 'd1'])
+    expect(h.queue.pendingSize).toBe(0)
+    expect(h.queue.waiterCount).toBe(0)
   })
 
   it('일시 실패의 횟수는 엔트리를 다시 꺼낼 때 처음부터 센다', async () => {

@@ -157,8 +157,8 @@ export interface AsyncWriteQueueOptions {
    *   (a) `evict`가 pending에서 취소한 job. saveNow가 `tracker.evict`를 먼저 부르므로 소비자
    *       상태는 이미 정리돼 있다.
    *   (b) 같은 키 재-enqueue로 coalescing에 밀려난 이전 스냅샷. 시도하는 동안 새 엔트리가 들어와
-   *       돌려놓지 못한 것도 같다. 다음 checkout이 inProgress의
-   *       그 키를 새 엔트리로 덮으므로, 밀려난 엔트리의 미통지는 참조 동일성 규칙상 무해하다.
+   *       돌려놓지 못한 것도 같다. 다음 checkout이 inProgress의 그 키를 새 엔트리로 덮으므로,
+   *       밀려난 엔트리의 미통지는 참조 동일성 규칙상 무해하다.
    * 따라서 이 통지는 "enqueue한 엔트리마다 1회"가 아니다 — 통지 수를 세어 미완료 job을 추적하는
    * refcount 용도로 쓰면 두 경로에서 어긋난다.
    *
@@ -481,6 +481,8 @@ export class AsyncWriteQueue {
     if (this.pending.size === 0) return
     this.workerPromise = this.work().finally(() => {
       this.workerPromise = null
+      // 루프가 끝난 뒤 여기까지의 틈에 수락된 엔트리는 schedulePump가 워커가 있다고 보고 지나쳤다.
+      this.ensureWorker()
     })
   }
 

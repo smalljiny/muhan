@@ -9,7 +9,7 @@ import type { SaveLogger } from './logger.js'
 import { ManualTimers } from './manualTimers.testutil.js'
 
 /** 쉬는 간격의 상한(ms) — 이만큼 옮기면 어느 쉬기든 끝난다. */
-const LONGEST_PAUSE_MS = 10_000
+export const LONGEST_PAUSE_MS = 10_000
 
 /** 포기한 엔트리마다 남는 로그의 메시지 — 기다림의 로그와 가려 센다. */
 const GIVE_UP_MESSAGE = '종료 시한이 지나도록 DB에 닿지 못해 저장을 버린다'
