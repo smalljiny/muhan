@@ -12,7 +12,7 @@
 - 패거리 공지(`패거리공지`, 접속 때 패거리 공지) — [`family-guild.md`](family-guild.md)가 맡는다.
 - 사용자정보(`pfinger`)의 편지 줄 — `MailStore`가 아니라 `FingerStore`가 `MailRepository.latestSentAt`을 쓴다([`user-finger.md`](user-finger.md)).
 - DM 메모장(`*메모`)·DM 우편 열람(`dm_view`) — DM·빌더 명령 트랙.
-- 접속 중인 받는 사람에게 실시간 알림, 편지 개별 삭제·읽음 표시, 캐릭터 삭제 때 우편함 정리, 보내지 못한 초안의 보존(#62).
+- 접속 중인 받는 사람에게 실시간 알림, 편지를 골라 지우는 글 명령과 편지마다의 지우기 버튼, 읽음 표시, 캐릭터 삭제 때 우편함 정리, 보내지 못한 초안의 보존(#62).
 - 원본 우편 데이터 변환 — 저장소에 데이터가 없다(`legacy/muhan/post/`에는 `DM_pad`와 `README`뿐). 새 컬렉션은 빈 상태로 시작한다.
 
 ## 구조
@@ -22,7 +22,7 @@
 | shared | `protocol/mailCommands.ts`·`protocol/mailEvents.ts` | 상한 상수, 원문 문구 표 `MAIL_TEXT`, 줄·받는 사람 스키마, 명령 4종, 이벤트 5종 |
 | shared | `protocol/legacyText.ts` | 원본 바이트 폭 스키마. 와이어의 줄은 본문 금지 문자까지 보는 `legacyChatTextSchema`, 저장하는 줄은 폭만 보는 `legacyBytesSchema`를 쓴다. 게시판·메모·패거리 공지도 같고, 칭호·묘사는 `legacyBytesSchema`를 쓴다 |
 | shared | `protocol/chatText.ts` | `stripForbiddenChatChars`(본문)·`stripForbiddenNameChars`(이름) — 앞뒤 공백을 보존하고 금지 문자를 지운다. 본문은 이어진 결합 문자도 셋까지만 남긴다. 이름은 줄이지 않는다(#304, [`protocol-events.md`](protocol-events.md) 이어진 결합 문자) |
-| server repo | `repo/mailRepository.ts` | 편지 문서 경계 스키마, `init`·`insertLetter`·`listForRecipient`·`hasLetters`·`countForRecipient`·`countFromSender`·`deleteAllForRecipient` |
+| server repo | `repo/mailRepository.ts` | 편지 문서 경계 스키마, `init`·`insertLetter`·`listForRecipient`·`hasLetters`·`countForRecipient`·`countFromSender`·`deleteAllForRecipient`·`deleteLetters` |
 | server repo | `repo/mailRepository.ts` | `latestSentAt` — 받는 사람 앞 가장 최근 편지의 보낸 시각. 우편 명령이 아니라 사용자정보가 쓴다([`user-finger.md`](user-finger.md)) |
 | server repo | `repo/characterRepository.ts` | `findActiveByName` |
 | server domain | `mail/mailStore.ts` | `MailStore` 계약과 `createMailStore(mails, characters)` — 우편 저장소와 이름 조회를 한 묶음으로 둔다 |
@@ -64,7 +64,8 @@
 | | 2 | `post.c:152` | 편지 0통 | "받은 편지가 없습니다." | 레인 |
 | | 3 | `post.c:155-161` | — | `mail:letters`. 읽어도 지우지 않는다 | 레인 |
 | `mail:delete` | 1 | `post.c:183` | 방이 RPOSTO 아님 | "이곳은 우체국이 아닙니다." | 동기 게이트 |
-| | 2 | `post.c:189` | — | 우편함을 지운 뒤 항상 `mail:deleted` — "편지가 삭제되었습니다."(편지가 없어도 같다) | 레인 |
+| | 2 | `post.c:189` | `letterIds`가 없음 | 우편함을 모두 지운 뒤 항상 `mail:deleted` — "편지가 삭제되었습니다."(편지가 없어도 같다) | 레인 |
+| | 2 | 포트 | `letterIds`가 있음 | 본인 앞 편지 중 그 id의 것만 지운 뒤 항상 `mail:deleted`. 남의 편지나 이미 지운 편지의 id는 조용히 지나가고, 하나도 지우지 않았어도 같다 | 레인 |
 | 접속 알림 | — | `player.c:253` | 접속 때 우편함이 비어 있지 않음 | `mail:waiting` — "*** 우체국에 편지가 와있습니다." | 비동기 |
 
 - 쓰기 안내는 `post.c:60` 한 print 문의 두 줄이다 — "편지 내용을 입력하십시요. 문장처음에 [.]을 치시면 편지쓰기를 종료합니다." / "각 행은 80자를 넘길 수 없습니다." 원문의 "종료합니다" 뒤 바이트 `0xE4`는 짝이 없는 EUC-KR 선행 바이트(원본 화면의 깨진 글자)라 옮기지 않고 "종료합니다."로 둔다. 문구 표에만 있고 화면에는 내지 않는다(§문구).
@@ -120,12 +121,13 @@
 
 | 컬렉션 | 문서 | 인덱스 | 쓰기 |
 |---|---|---|---|
-| `mails` | `{_id: string, schemaVersion: 1, recipientId, senderId, senderName, sentAt: Date, lines: string[]}` | `{recipientId:1, sentAt:1, _id:1}` | `insertOne`·`deleteMany({recipientId})`, 즉시 await |
+| `mails` | `{_id: string, schemaVersion: 1, recipientId, senderId, senderName, sentAt: Date, lines: string[]}` | `{recipientId:1, sentAt:1, _id:1}` | `insertOne`·`deleteMany({recipientId})`·`deleteMany({recipientId, _id: {$in}})`, 즉시 await |
 
 - `SaveEngine`·`DirtyTracker`·`markCharacterDirty`를 거치지 않는다(즉시 단일 문서 쓰기 — [`save-policy.md`](save-policy.md)). Character 문서는 바뀌지 않고 `schema/character.ts`도 그대로다. `insertLetter`가 풀리면 문서가 이미 컬렉션에 있다.
 - 모든 쓰기는 경계 Zod 스키마(서버 전용 `mailLetterDocSchema`, `mailRepository.ts` 안)로 검증한 뒤 한다(`bankRepository` 관례). 스키마는 strict이고 `lines`는 1~40줄, 줄은 원본 바이트 폭 79 이하, `senderName`은 1~40자(`CHARACTER_NAME_MAX`, 정의는 `shared/src/protocol/payloads.ts` 하나)다.
 - **저장 스키마는 금지 문자를 검사하지 않는다.** 줄·보낸이 이름 모두 구조와 길이만 본다(#338, PR #337 리뷰 권고). 와이어 금지 집합(`containsForbiddenChatChars`·`containsForbiddenNameChars`)을 넓혀도 이미 저장된 문서의 로드가 깨지지 않게 하기 위해서다. 금지 문자 정규화는 송출 단계(`readMail`)가 한다(아래 와이어).
-- 필터에는 서버가 만든 값만 넣는다. 모든 메서드가 `recipientId`를 비지 않은 문자열로 검증한 뒤 `{recipientId}` 필터에 쓰고, `countFromSender(recipientId, senderId)`만 같은 방식으로 검증한 `senderId`를 더한다([`persistence.md`](persistence.md) 제약사항의 operator 주입 경로 없음). 받는 사람 이름은 `findActiveByName`의 정확 일치 값으로만 쓰인다.
+- 필터에는 검증한 값만 넣는다. 모든 메서드가 `recipientId`를 비지 않은 문자열로 검증한 뒤 `{recipientId}` 필터에 쓰고, `countFromSender(recipientId, senderId)`만 같은 방식으로 검증한 `senderId`를 더한다([`persistence.md`](persistence.md) 제약사항의 operator 주입 경로 없음). 받는 사람 이름은 `findActiveByName`의 정확 일치 값으로만 쓰인다.
+- 클라이언트가 준 값으로 필터에 가는 것은 `deleteLetters(recipientId, letterIds)`의 편지 id뿐이다. 저장소가 비지 않은 문자열 1~40개인지 다시 검증해 `_id`의 `$in`에만 쓰고 `recipientId`를 늘 함께 건다. 빈 목록은 던진다. 모두 지우기(`deleteAllForRecipient`)와 메서드를 나눠, 빠진 인자가 모두 지우기가 되지 않는다.
 - `listForRecipient`는 `{sentAt:1, _id:1}` 오름차순으로 최대 `MAILBOX_READ_LIMIT`(40)통을 돌려준다. 읽을 때도 문서마다 경계 스키마를 다시 통과시킨다.
 - `latestSentAt`은 가장 최근 문서의 `sentAt`만 읽어 같은 날짜 규칙에 "1970년 이후" 조건을 더해 검증한다. 어긋나면 던지고, 편지가 없을 때만 `null`이다(실패의 처리는 [`user-finger.md`](user-finger.md) §조회 저장소).
 - 보낸이별 건수에 새 인덱스를 두지 않는다. 받는 사람 앞 편지는 20통 남짓이고 기존 인덱스가 받는 사람으로 좁힌다.
@@ -154,7 +156,8 @@
 |---|---|
 | `mail:compose` | `recipient?: string`(1~64자, 이름 금지 문자 거부) |
 | `mail:send` | `recipient: string`, `lines: string[]`(0~40개, 줄마다 0~79바이트·본문 금지 문자 거부, 빈 줄 허용) |
-| `mail:read`·`mail:delete` | 없음 |
+| `mail:read` | 없음 |
+| `mail:delete` | `letterIds?: string[]`(1~40개, 저마다 1~64자, 같은 id가 거듭 와도 된다). 있으면 그 편지만, 없으면 모두 지운다. 빈 배열은 형식 오류(`bad_payload`)다 |
 
 **이벤트**(상태 통지라 `correlationId`가 없다, strict):
 
@@ -162,9 +165,11 @@
 |---|---|---|
 | `mail:composing` | `recipient`(서버가 찾은 저장 이름) | 글쓰기 칸을 연다. 로그에는 줄을 남기지 않는다 |
 | `mail:sent` | — | "편지를 보냈습니다." |
-| `mail:letters` | `letters: {sender, sentAt(epoch ms), lines}[]`(1~40통) | 문구 없이 편지마다 표로 그린다([`transport-shell.md`](transport-shell.md) §로그 안의 표) |
+| `mail:letters` | `letters: {id, sender, sentAt(epoch ms), lines}[]`(1~40통) | 문구 없이 편지마다 표로 그린다([`transport-shell.md`](transport-shell.md) §로그 안의 표) |
 | `mail:deleted` | — | "편지가 삭제되었습니다." |
 | `mail:waiting` | — | "*** 우체국에 편지가 와있습니다." |
+
+편지의 `id`는 저장된 문서의 `_id`이고 1~64자다. 클라이언트가 `mail:delete`의 `letterIds`로 그대로 돌려보낸다. 명령의 `id`는 상관 키이고 편지의 id가 아니다.
 
 `mail:letters.sender`는 1~64자(코드 포인트)이고 이름 금지 문자가 없어야 한다. 편지 `lines`는 1~40줄이며 줄은 `mailLineSchema`(금지 문자 없음·79바이트 이하)를 통과해야 한다. 그래서 서버는 저장된 값을 그대로 싣지 않고 `readMail`의 송출 정규화를 거친다: 각 줄에서 `stripForbiddenChatChars`로 금지 문자를 지우고(앞뒤 공백 보존) `truncateLegacyBytes`로 79바이트에서 자른다. 보낸이 이름은 `toSenderName`(`mail/senderName.ts`)이 `stripForbiddenNameChars`로 이름 금지 문자를 지우고, 코드 포인트 64자로 자르고, 남은 글자가 없거나 공백뿐이면 "누군가"로 바꾼다(앞뒤 공백은 자르지 않는다). 저장 때는 와이어 위생 규칙을 쓰지 않으므로 이 단계가 이벤트 스키마 통과를 보장한다.
 
@@ -184,13 +189,13 @@ SOV — 동사는 마지막 단어다. 로컬 거부는 없고 판정은 모두 
 |---|---|
 | `철수 편지보내기` | `mail:compose{recipient: '철수'}` |
 | `편지보내기` | `mail:compose{}`(서버가 우체국 → 인자 순서로 거부) |
-| `편지받기` / `편지삭제` | `mail:read` / `mail:delete`(인자 무시) |
+| `편지받기` / `편지삭제` | `mail:read` / `letterIds` 없는 `mail:delete`(인자 무시). `편지삭제`는 모두 지운다 |
 
 받는 사람은 첫 인자만 쓴다(서수·뒤 인자 버림). 이름 금지 문자를 지우고 64자 안에서 코드 포인트 단위로 자른다. 지운 뒤 비면 인자 없이 보내 서버가 "누구한테 편지를 보내시려구요?"로 답한다(정상 입력에서 `bad_payload`가 나지 않게).
 
 ### 문구 (`describeMailEvent`)
 
-원문 그대로 앞뒤 줄바꿈만 버린다. 받은 편지(`mail:letters`)는 줄을 남기지 않고 편지마다 표로 그리며 `답장 쓰기` 버튼을 둔다. 원본 파일의 머리(`---`, `(<ctime>)님에게서의 편지:`)는 화면에 쓰지 않는다. 표의 글과 버튼의 규칙은 [`transport-shell.md`](transport-shell.md) §로그 안의 표가 맡는다. 이 파일의 `formatCtime`은 사용자정보와 메모의 날짜가 쓴다. 쓰기 허락(`mail:composing`)은 줄을 남기지 않는다. 원본의 쓰기 안내 두 줄(`MAIL_TEXT.composePrompt`·`composeLineLimit`)은 칸의 규칙과 맞지 않아 내지 않고, 칸이 안내를 대신한다.
+원문 그대로 앞뒤 줄바꿈만 버린다. 받은 편지(`mail:letters`)는 줄을 남기지 않고 편지마다 표로 그리며 `답장 쓰기` 버튼을 둔다. 마지막 편지 아래에는 그 항목에 보인 편지만 지우는 `편지 지우기`를 둔다. 원본 파일의 머리(`---`, `(<ctime>)님에게서의 편지:`)는 화면에 쓰지 않는다. 표의 글과 버튼의 규칙은 [`transport-shell.md`](transport-shell.md) §로그 안의 표가 맡는다. 이 파일의 `formatCtime`은 사용자정보와 메모의 날짜가 쓴다. 쓰기 허락(`mail:composing`)은 줄을 남기지 않는다. 원본의 쓰기 안내 두 줄(`MAIL_TEXT.composePrompt`·`composeLineLimit`)은 칸의 규칙과 맞지 않아 내지 않고, 칸이 안내를 대신한다.
 
 ### composer 계약
 
@@ -247,6 +252,7 @@ SOV — 동사는 마지막 단어다. 로컬 거부는 없고 판정은 모두 
 - **확정 거부 때 초안은 없다**(OQ4). 상한은 시작할 때 미리 알리지만, 쓰는 동안 다른 사람이 우편함을 채우거나 쓰는 사람이 우체국을 벗어나 확정이 거부되면 쓴 글을 버린다. composer는 보내는 것과 동시에 idle이 되고 거부의 까닭만 로그에 남는다. 초안 보존은 #62와 함께 정한다. 게시글도 같다.
 - **편지에는 그만두는 입력이 없다**(OQ5). 원본 `postedit`는 `.`만 본다(`post.c:91-95`). `!!`는 본문이다. 그만두려면 칸의 `그만두기`를 누른다. `!!`로 그만두는 것은 원본 게시판의 규칙이라 게시글에만 있다.
 - **실시간 알림은 보내지 않는다**(OQ3). 접속 때 알림만 있다.
+- **다른 캐릭터의 편지**: 같은 로그에 남은 다른 캐릭터의 편지에서 `지우기`를 누르면 지워지는 것이 없는데도 "편지가 삭제되었습니다."가 나온다. 지운 편지를 다시 지워도 같다.
 - 편지 본문은 로그에 싣지 않는다. 저장소 오류 로그에는 행위자 id와 명령 type만 남는다.
 - 보낸이 이름은 편지 문서에 복사해 저장한다. 보낸 캐릭터가 지워져도 편지는 읽힌다.
 
@@ -260,6 +266,7 @@ SOV — 동사는 마지막 단어다. 로컬 거부는 없고 판정은 모두 
 - **첫 글자 밖 대문자 이름**: 원본은 소문자화 뒤 첫 글자만 올려 `KIM` 같은 이름 파일을 찾지 못했는데, 포트도 입력란이 ASCII를 소문자화하므로 첫 글자 밖에 대문자가 있는 이름은 찾지 못한다. 원문·소문자 후보를 더해 소문자나 입력 원문 그대로 저장된 이름은 찾는다.
 - **직렬 레인**: 원본은 명령을 하나씩 처리했다. 포트는 비동기 저장소 때문에 캐릭터별 레인으로 같은 순서를 보장하고, 가득 차면 거부한다.
 - **받은 편지의 모양**: 원본은 여러 통을 파일 내용 그대로 이어 보였다. 포트는 편지마다 표로 나누고 답장 버튼을 둔다.
+- **보인 편지만 지우기**: 원본의 `편지삭제`는 파일 전체를 지운다. 포트는 글로 친 `편지삭제`를 그대로 두고, 읽은 편지의 표에서 누르는 `편지 지우기`로 그 항목에 보인 편지만 지운다. 읽은 뒤에 온 편지는 남는다.
 - **그만두기**: 원본은 편지 쓰기를 그만둘 수 없다. 포트는 칸의 `그만두기`로 보내지 않고 끝낼 수 있다.
 - **끝내는 줄**: 원본은 `.`으로 시작하는 줄이면 나머지를 버리고 끝낸다. 포트는 `.`만 있는 마지막 줄에서만 끝내고, `...`로 시작하는 줄은 본문이다. 버튼으로 보내도 마지막 `.` 줄은 나가지 않는다([`transport-shell.md`](transport-shell.md#글쓰기-칸)).
 - **빈 편지**: 원본은 줄 없이 `.`을 치면 저장하지 않고 끝낸다. 포트는 보내지 않고 까닭을 보인다.
@@ -310,4 +317,7 @@ SOV — 동사는 마지막 단어다. 로컬 거부는 없고 판정은 모두 
 | `createLoggedLane`은 `bank/`가 아니라 `ws/`에 둔다(#386) | 부르는 곳이 모두 `ws/`의 조립 파일이고 은행 레인은 로그를 모른다 |
 | 배치 판정은 캐릭터마다 세는 번호가 아니라 배치마다 새로 만드는 토큰으로 한다(#356) | 번호를 캐릭터마다 세면 항목을 지운 뒤 다시 1이 되어 앞 조회와 겹친다. 서버 전체에서 하나로 세는 번호도 되지만, 비교만 하는 값이라 크기나 순서의 뜻이 없는 편이 읽기 쉽다 |
 | 토큰은 접속이 끝날 때가 아니라 메모 전달과 편지 조회가 끝날 때 지운다(#356) | 접속 종료에 걸면 종료 흐름에 연결이 하나 더 생긴다. 조회가 끝나면 이 표가 할 일도 끝난다 |
+| 표의 버튼이 지우는 것: 그 항목에 보인 편지만(#559) | 버튼을 보고 누르는 사람은 보이는 편지를 지운다고 여긴다. 읽지 않은 편지를 잃게 하지 않는다 |
+| 지울 편지를 가리키는 법: id 목록(#559) | 시각이나 통수로 가르면 같은 때에 온 편지나 그 사이에 지운 편지에서 어긋난다 |
+| 글로 친 `편지삭제`: 모두 지운다(#559) | 원본의 명령이다 |
 | 응답하지 않는 메모 지우기의 토큰은 남겨 둔다(#356) | 조회는 30초에 끊기지만 쓰기에는 제한을 걸지 않는다(#411). 남는 것은 응답이 없는 요청의 수를 넘지 않고, 그 요청 자체가 더 큰 자원을 쓴다 |
