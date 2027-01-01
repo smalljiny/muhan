@@ -79,41 +79,49 @@ docker compose -f compose.prod.yml ps
 3. 캐릭터를 만들고 게임에 들어가 움직인다.
 4. `docker compose -f compose.prod.yml stop server`와 `up -d`를 돌리고 다시 들어가, 위치와 물건이 남았는지 본다.
 
+`mongo`만 멈추거나 다시 띄울 일이 있으면 항상 `stop server`로 게임 서버를 먼저 멈춘다. DB가 없는 동안 게임 서버는 저장을 몇 번 다시 해 보고 버린다.
+
 ## 갱신
 
 갱신하면 게임 서버가 다시 떠서 접속이 모두 끊긴다. 서버는 남은 저장을 마친 뒤 끝난다. 클라이언트는 스스로 다시 붙지 않는다. 화면의 버전도 바뀌므로 접속해 있던 사람은 갱신이 끝난 뒤 새로 고쳐야 한다.
 
 1. [백업](#백업)한다.
-2. 남길 로그가 있으면 [파일로 받는다](#로그). 갱신하면 사라진다.
-3. 새 릴리스의 태그로 옮긴다.
-4. 기반 이미지를 새로 받아 빌드하고 띄운다.
+2. 새 릴리스의 태그로 옮긴다.
+3. 기반 이미지를 새로 받아 빌드한다. 이때까지는 게임이 돈다.
+4. 게임 서버를 멈춘다. 새 이미지를 받은 `mongo`가 먼저 다시 만들어지므로, 게임 서버가 떠 있으면 그동안의 저장이 버려질 수 있다.
+5. 남길 로그가 있으면 [파일로 받는다](#로그). 다시 띄우면 사라진다.
+6. 다시 띄운다.
 
 ```bash
 git fetch --tags
 git checkout v<버전>
 docker compose -f compose.prod.yml pull mongo
 docker compose -f compose.prod.yml build --pull
+docker compose -f compose.prod.yml stop server
+# 남길 로그가 있으면 여기서 파일로 받는다.
 docker compose -f compose.prod.yml up -d
 ```
 
-`up -d --build`만으로는 이미 받은 기반 이미지를 계속 쓴다. MongoDB, Caddy, Node.js의 보안 수정을 받으려면 새 릴리스가 없어도 가끔 위의 세 줄을 돌린다.
+`up -d --build`만으로는 이미 받은 기반 이미지를 계속 쓴다. MongoDB, Caddy, Node.js의 보안 수정을 받으려면 새 릴리스가 없어도 가끔 `pull mongo`부터 네 줄을 돌린다.
 
 갱신할 때마다 옛 이미지와 빌드 캐시가 쌓인다. 새 버전이 잘 도는 것을 본 뒤 `docker image prune`과 `docker builder prune`으로 지운다. 이 서버의 다른 프로젝트 것도 함께 지워진다. 볼륨을 지우는 명령(`docker volume prune`, `--volumes`)은 쓰지 않는다.
 
 ### 되돌리기
 
-DB는 앞 버전으로 함께 되돌아가지 않는다. 새 버전이 저장하는 내용의 꼴이 바뀌지 않았으면 앞 릴리스의 태그로 옮겨 같은 명령을 돌린다.
+DB는 앞 버전으로 함께 되돌아가지 않는다. 새 버전이 저장하는 내용의 꼴이 바뀌지 않았으면 앞 릴리스의 태그로 옮겨 다시 빌드하고 띄운다. 갱신할 때와 같은 까닭으로 게임 서버를 먼저 멈춘다.
 
 ```bash
 git checkout v<앞 버전>
-docker compose -f compose.prod.yml up -d --build
+docker compose -f compose.prod.yml build
+docker compose -f compose.prod.yml stop server
+docker compose -f compose.prod.yml up -d
 ```
 
 꼴이 바뀌어 앞 버전이 읽지 못하면 갱신하기 전의 백업도 되돌린다. 앞 버전이 새 내용 위에서 먼저 뜨지 않게 아래 순서를 지킨다. 백업한 뒤의 플레이 기록은 사라진다.
 
-1. [복구](#복구)의 `stop server`와 `mongorestore`까지 돌린다.
+1. [복구](#복구)의 `stop server`와 `mongorestore`까지 돌린다. 게임 서버는 멈춘 채로 둔다.
 2. 앞 릴리스의 태그로 옮긴다.
-3. `docker compose -f compose.prod.yml up -d --build`를 돌린다.
+3. `docker compose -f compose.prod.yml build`와 `up -d`를 차례로 돌린다.
 
 ## 백업
 
@@ -160,7 +168,7 @@ docker compose -f compose.prod.yml logs -f server
 
 `server` 자리에 `web`이나 `mongo`를 쓸 수 있다. 서비스마다 10MB 파일 다섯 개까지만 남고 오래된 것부터 지워진다.
 
-갱신이나 `down`으로 컨테이너를 새로 만들면 앞 컨테이너의 로그는 사라진다. 남길 로그가 있으면 그 전에 파일로 받는다. 접속한 사람의 정보가 들어 있을 수 있으므로 백업처럼 저장소 밖에, 다른 사람이 읽지 못하게 둔다.
+갱신이나 `down`으로 컨테이너를 새로 만들면 앞 컨테이너의 로그는 사라진다. 남길 로그가 있으면 그 전에 파일로 받는다. `stop server`로 멈춘 뒤에 받으면 끌 때의 기록까지 담긴다. 접속한 사람의 정보가 들어 있을 수 있으므로 백업처럼 저장소 밖에, 다른 사람이 읽지 못하게 둔다.
 
 ```bash
 (umask 077; docker compose -f compose.prod.yml logs --no-color --timestamps server > "/<저장소 밖의 폴더>/server-$(date +%Y%m%d-%H%M%S).log")

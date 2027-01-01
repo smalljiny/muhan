@@ -339,7 +339,8 @@ FIND_UNWANTED='
     if [ -e "$path" ]; then echo "$path"; fi
   done
   find /app -name node_modules -prune -o \
-    "(" -name .env -o -name ".env.*" -o -name .secrets ")" -print
+    "(" -name .env -o -name ".env.*" -o -name .secrets \
+      -o -name "*firebase-adminsdk*.json" ")" -print
 '
 
 check_server_image() {
@@ -407,8 +408,10 @@ check_backup() {
     fail '서버를 멈추고 복구한다' 'mongorestore가 실패했다'
   }
   # 일부 문서만 실패하면 종료 코드가 0일 수 있다.
-  grep -q ' 0 document(s) failed to restore' "$WORK/restore.log" ||
+  grep -q ' 0 document(s) failed to restore' "$WORK/restore.log" || {
+    cat "$WORK/restore.log" >&2
     fail '서버를 멈추고 복구한다' '복구하지 못한 문서가 있다'
+  }
   expect_equal '복구하는 동안 서버가 멈춰 있다' false "$(inspect server '{{.State.Running}}')"
   pass '서버를 멈추고 복구한다'
   up || fail '복구한 뒤 서버를 띄운다' 'up --wait가 실패했다'
