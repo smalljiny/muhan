@@ -35,7 +35,7 @@ export const TIPS: Readonly<Record<TipKind, Tip>> = {
   },
   mail: {
     text: "우체국에 가서 '편지받기'를 치면 읽을 수 있습니다",
-    touchText: "우체국에 가서 '입력'을 누르고 '편지받기'를 쓰면 읽을 수 있습니다",
+    touchText: "우체국에 가서 '편지받기' 버튼을 누르면 읽을 수 있습니다",
     tab: 'all',
   },
   item: {

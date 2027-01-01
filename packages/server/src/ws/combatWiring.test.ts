@@ -393,6 +393,7 @@ describe('createLiveWorldWiring — attackDeps 방 송신기', () => {
       items: [],
       creatures: [],
       trainingClass: null,
+      services: [],
     }
     wiring.attackDeps.sendToRoom(room, event, new Set(['char-1']))
 

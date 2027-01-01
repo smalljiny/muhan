@@ -64,6 +64,7 @@ export const arrivedEvent = (name: string): ServerEvent => ({
   items: [],
   creatures: [],
   trainingClass: null,
+  services: [],
 })
 
 /** 투명(PINVIS)·투명 감지(PDINVI) 버프가 켜진 캐릭터 조각. */

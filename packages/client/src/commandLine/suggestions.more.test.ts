@@ -15,6 +15,7 @@ interface World {
   readonly items?: readonly string[]
   readonly exits?: readonly string[]
   readonly spells?: readonly string[]
+  readonly services?: RoomState['services']
   readonly obscured?: RoomState['obscured']
 }
 
@@ -27,6 +28,7 @@ function more(text: string, world: World = {}) {
       creatures: makeCreatures(creatures),
       occupants: ['나', ...people].map((name) => ({ characterId: `c-${name}`, name })),
       items: items.map((name, i) => ({ instanceId: `i${String(i)}`, name })),
+      services: world.services ?? [],
       ...(world.obscured === undefined ? {} : { obscured: world.obscured }),
     }),
     inventory: carried.map((name, i) => makeItemView({ id: `o${String(i)}`, name })),
@@ -44,6 +46,11 @@ describe('빈 입력줄', () => {
 
   it.each(['', '   '])('%j: 방의 대상이 넷이면 room이다', (text) => {
     expect(more(text, four)).toBe('room')
+  })
+
+  it('상점에서도 셋이면 null, 넷이면 room이다', () => {
+    expect(more('', { ...four, items: [], services: ['shop'] })).toBeNull()
+    expect(more('', { ...four, services: ['shop'] })).toBe('room')
   })
 
   it('넷이어도 이름과 부름말이 같은 것이 겹쳐 셋이면 null이다', () => {

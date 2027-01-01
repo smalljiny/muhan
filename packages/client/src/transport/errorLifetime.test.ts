@@ -262,6 +262,7 @@ describe('clearsTransientErrorOn', () => {
     items: [],
     creatures: [],
     trainingClass: null,
+    services: [],
   } as const satisfies ServerEvent
 
   it('일반 world:room 스냅샷(이동·진입 결과)은 일시 오류를 해제한다', () => {

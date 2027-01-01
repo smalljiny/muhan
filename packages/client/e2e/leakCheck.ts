@@ -14,6 +14,7 @@ import {
 // 방 이름은 겹치는 것이 많아 글만으로는 가릴 수 없다. 방 화면의 exitPlaces와 map:result는 방 번호와 출구의 짝으로
 // 월드 데이터에서 셈한 정답(explorationWorld.ts)과 견준다. 덜 보내도 정답과 달라 실패한다. 나머지 프레임에서는
 // 모르는 방의 번호와, 아는 방과 겹치지 않는 이름을 찾는다.
+// 어둡거나 눈이 멀어 가려진 방 화면은 시설과 수련장의 직업까지 비었는지 본다.
 //
 // `봐 <출구>`는 원본 규칙대로 옆방의 이름을 보이므로, 걷는 동안 쓰지 않아야 한다.
 
@@ -90,6 +91,7 @@ function findUnknownPlaces(value: unknown, world: World, known: ReadonlySet<numb
 /** 방 화면 하나를 정답과 견준다. 가려진 방은 비어 있어야 한다. */
 function checkRoomView(view: RoomView, world: World, known: ReadonlySet<number>): string[] {
   const { roomId, name, longDesc, exits, exitPlaces, occupants, items, creatures, obscured } = view
+  const { services, trainingClass } = view
   const room = world.rooms.get(roomId)
   if (room === undefined) return [`없는 ${roomId}번 방의 화면이다`]
   const isShown = obscured === undefined
@@ -101,6 +103,13 @@ function checkRoomView(view: RoomView, world: World, known: ReadonlySet<number>)
     ...compareLists(`${label}의 이름과 설명`, [name, longDesc], wantTexts),
     ...compareLists(`${label}의 exits`, exits, wantExits),
     ...compareLists(`${label}의 exitPlaces`, exitPlaces, wantPlaces),
+    // 보이는 방의 시설은 견주지 않는다.
+    ...(isShown
+      ? []
+      : [
+          ...compareLists(`${label}의 services`, services, []),
+          ...compareLists(`${label}의 trainingClass`, [trainingClass], [null]),
+        ]),
     ...findUnknownPlaces({ occupants, items, creatures }, world, known).map(
       (place) => `${label}의 목록에 모르는 곳이 있다: ${place}`,
     ),

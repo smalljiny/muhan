@@ -206,6 +206,12 @@ test('가려진 방은 비어 있어야 하고, 아는 방에 들지 않는다',
     expect.stringMatching(/2701번 방의 이름과 설명/),
     expect.stringMatching(/currentRoomId/),
   ])
+
+  const equipped = { ...dark, services: ['shop' as const], trainingClass: 1 }
+  expect(inspect([roomEvent(edge), equipped, unlocated]).violations).toEqual([
+    expect.stringMatching(/2701번 방의 services/),
+    expect.stringMatching(/2701번 방의 trainingClass/),
+  ])
 })
 
 test('실패한다: 약속에 없는 칸이나 글이 아닌 프레임', () => {

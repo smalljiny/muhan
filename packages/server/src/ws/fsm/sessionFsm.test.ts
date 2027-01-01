@@ -163,9 +163,7 @@ describe('characterSelect StateHandler.handleInput (2층)', () => {
     })
 
     expect(next).toBe(ConnectionState.characterSelect)
-    expect(events).toEqual([
-      expect.objectContaining({ type: 'error', code: 'unauthorized' }),
-    ])
+    expect(events).toEqual([expect.objectContaining({ type: 'error', code: 'unauthorized' })])
   })
 
   it('현재 상태에서 허용되지 않는 프레임은 session_state error 발생 후 상태를 유지한다', async () => {
@@ -177,9 +175,7 @@ describe('characterSelect StateHandler.handleInput (2층)', () => {
     })
 
     expect(next).toBe(ConnectionState.characterSelect)
-    expect(events).toEqual([
-      expect.objectContaining({ type: 'error', code: 'session_state' }),
-    ])
+    expect(events).toEqual([expect.objectContaining({ type: 'error', code: 'session_state' })])
   })
 
   it('OwnershipError가 아닌 포트 예외는 삼키지 않고 그대로 전파한다 (셸 internal 격리에 위임)', async () => {
@@ -256,10 +252,9 @@ describe('command 스텁 StateHandler (2층 — 라우터 위임 이전)', () =>
   it('command 상태 스텁 입력은 session_state error 발생 후 상태를 유지한다', async () => {
     const { session, events } = makeSession()
 
-    const next = await stateHandlers[ConnectionState.command].handleInput(
-      session,
-      { type: 'anything' },
-    )
+    const next = await stateHandlers[ConnectionState.command].handleInput(session, {
+      type: 'anything',
+    })
 
     expect(next).toBe(ConnectionState.command)
     expect(events).toEqual([expect.objectContaining({ type: 'error', code: 'session_state' })])
@@ -354,7 +349,11 @@ describe('handleSessionFrame (3층 — handleInput + applyTransition 결합)', (
 // ── Story 4: 월드 진입 seam(liveWorld) — hydrate→enterWorld→place→world:room ──────
 
 /** 진입 뷰의 끝에 가는 싸움 상태. */
-const AT_PEACE: Extract<ServerEvent, { type: 'combat:state' }> = { type: 'combat:state', fighting: false, opponentIds: [] }
+const AT_PEACE: Extract<ServerEvent, { type: 'combat:state' }> = {
+  type: 'combat:state',
+  fighting: false,
+  opponentIds: [],
+}
 
 /** 진입 코어 없이 만든 liveWorld의 기본 답 — 낡지 않았고, 종결된 엔트리가 없고, 싸우지 않는다. */
 const FRESH_READ: Pick<SessionLiveWorld, 'isFresh' | 'captureRelease' | 'combatState'> = {
@@ -434,6 +433,7 @@ function makeRoomView(
     items: [],
     creatures: [],
     trainingClass: null,
+    services: [],
   }
 }
 
@@ -568,7 +568,12 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
         combatState: () => AT_PEACE,
         roomSummary: (roomId) => {
           const r = rooms.get(roomId)
-          return r === undefined ? undefined : makeRoomView(r.roomId, r.exits.map((e) => e.name))
+          return r === undefined
+            ? undefined
+            : makeRoomView(
+                r.roomId,
+                r.exits.map((e) => e.name),
+              )
         },
       },
     }
@@ -640,7 +645,12 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
         combatState: () => AT_PEACE,
         roomSummary: (roomId) => {
           const r = rooms.get(roomId)
-          return r === undefined ? undefined : makeRoomView(r.roomId, r.exits.map((e) => e.name))
+          return r === undefined
+            ? undefined
+            : makeRoomView(
+                r.roomId,
+                r.exits.map((e) => e.name),
+              )
         },
       },
     }

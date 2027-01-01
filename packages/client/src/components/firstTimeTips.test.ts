@@ -113,7 +113,7 @@ describe('TIPS', () => {
       },
       mail: {
         text: "우체국에 가서 '편지받기'를 치면 읽을 수 있습니다",
-        touchText: "우체국에 가서 '입력'을 누르고 '편지받기'를 쓰면 읽을 수 있습니다",
+        touchText: "우체국에 가서 '편지받기' 버튼을 누르면 읽을 수 있습니다",
         tab: 'all',
       },
       item: {
@@ -165,7 +165,7 @@ describe('TIPS', () => {
   const TOUCH_BUTTONS: Readonly<Record<TipKind, readonly string[]>> = {
     fight: ['도망'],
     tell: ['입력'],
-    mail: ['입력'],
+    mail: ['편지받기'],
     item: ['메뉴', '소지품', '입어', '무장'],
     train: ['수련'],
   }
@@ -173,7 +173,6 @@ describe('TIPS', () => {
   const TOUCH_COMMANDS: typeof COMMANDS = [
     ['tell', '고마워요 대답', '고마워요 대답', 'chat:reply'],
     ['tell', '대답', '반가워요 대답', 'chat:reply'],
-    ['mail', '편지받기', '편지받기', 'mail:read'],
   ]
 
   it.each(TOUCH_COMMANDS)(

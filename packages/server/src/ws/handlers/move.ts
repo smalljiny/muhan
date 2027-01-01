@@ -110,7 +110,7 @@ export type MoveBaseDeps = Omit<MoveHandlerDeps, 'fall' | 'tryMoveDeps'> & {
  * (전투상태 감소·라이브 되쓰기·마킹·관찰자 통지)은 tryMove가 부르는 `applyFall`이 맡고, 핸들러는 응답만 만든다.
  *
  * 반환:
- *   - 성공 → `world:room{roomId, name, longDesc, exits, occupants, items, creatures}`(상태 이벤트,
+ *   - 성공 → `world:room`(shared `roomViewShape`의 방 뷰. 상태 이벤트,
  *     correlationId 없음). 페이로드는 `projectRoomView`가 도착 방에서 변환하며, 진입 경로
  *     (`enterCommand` → `buildRoomSummary`)와 같은 변환을 공유해 두 경로가 분기하지 않는다.
  *   - 거부 → `error{rule_rejected, message}`(게임 규칙 거부, id 있으면 correlationId 반향 — D-D).

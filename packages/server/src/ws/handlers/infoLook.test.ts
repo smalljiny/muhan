@@ -18,7 +18,7 @@ import {
   PDINVI,
   PINVIS,
 } from '../../world/hexFlags.js'
-import { RONFML, RONMAR } from '../../world/roomFlags.js'
+import { RDARKR, RONFML, RONMAR, RSHOPP } from '../../world/roomFlags.js'
 import {
   exitFlags,
   flagsHex,
@@ -108,6 +108,7 @@ describe('봐 — ① 인자 없음', () => {
         items: [],
         creatures: [],
         trainingClass: null,
+        services: [],
         obscured: 'blind',
       },
     })
@@ -144,6 +145,24 @@ describe('봐 — ③ 출구 엿보기', () => {
       { type: 'info:result', action: 'look', kind: 'room', view: viewOf(h, 2) },
     ])
     expect(viewOf(h, 2).name).toBe('큰 방')
+  })
+
+  it('출구 너머의 상점을 엿보면 시설에 상점을 싣는다', () => {
+    const shop = makeRoom({ roomId: 2, flags: roomFlags(RSHOPP) })
+    const h = setupInfo({ exits: [makeExit('북', exitFlags(), 2)], rooms: [shop] })
+
+    expect(h.run({ action: 'look', target: '북' })).toMatchObject([
+      { kind: 'room', view: { roomId: 2, services: ['shop'] } },
+    ])
+  })
+
+  it('출구 너머의 상점이 어두우면 상점이라고 알리지 않는다', () => {
+    const shop = makeRoom({ roomId: 2, flags: roomFlags(RSHOPP, RDARKR) })
+    const h = setupInfo({ exits: [makeExit('북', exitFlags(), 2)], rooms: [shop] })
+
+    expect(h.run({ action: 'look', target: '북' })).toMatchObject([
+      { kind: 'room', view: { roomId: 2, obscured: 'dark', services: [] } },
+    ])
   })
 
   it('서수로 두 번째 출구를 고른다', () => {
