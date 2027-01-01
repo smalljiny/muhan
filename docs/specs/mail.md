@@ -221,7 +221,7 @@ SOV — 동사는 마지막 단어다. 로컬 거부는 없고 판정은 모두 
 | idle | `mail:composing` 수신 | `mail{recipient}`. 글쓰기 칸이 열린다 |
 | `mail` | 보내기 | `mail:send{recipient, lines}` 송신 effect, 곧바로 idle |
 | `mail` | 그만두기 | log effect "편지 쓰기를 그만두었습니다.", idle |
-| 어느 상태든 | 새 시작 이벤트 | 진행 중인 것을 덮는다(쓰던 글 버림) |
+| 어느 상태든 | 새 시작 이벤트 | 진행 중인 것을 덮는다(쓰던 글 버림). 게시글을 쓰는 중에 또 온 `board:composing`만 무시한다([`bulletin-boards.md`](bulletin-boards.md#게시글-쓰기)) |
 | 어느 상태든 | 연결 끊김·세션 단계·캐릭터 변경 | idle(쓰던 글 버림) |
 
 **훅(`useComposer`)과 연결**:
@@ -229,7 +229,7 @@ SOV — 동사는 마지막 단어다. 로컬 거부는 없고 판정은 모두 
 - 시작 이벤트는 layout effect에서 처리한다. 쓰기 허락이 담긴 화면 갱신 안에서 composer가 활성이 되고 `useCommandQueue`의 `active`가 false가 된다. passive effect로 처리하면 활성으로 바꾸는 렌더가 뒤로 밀린 사이 줄임말의 100ms 타이머가 먼저 돌아 남은 조각이 명령으로 실행될 수 있다. 같은 훅을 쓰는 모든 종류에 적용된다.
 - 시작 이벤트는 `WsClient` 스냅샷의 로그(`LoggedEvent.seq`)에서 읽는다. 커서는 첫 렌더의 최대 seq에서 시작하므로 마운트 전에 이미 로그에 있던 시작 이벤트는 재생하지 않는다. 로그는 seq가 늘어나는 순서라 끝에서 커서까지만 거슬러 읽고, 이미 본 이벤트는 다시 읽지 않는다(#356).
 - `resetKey`(연결 상태·세션 단계·캐릭터)가 바뀌면 idle로 돌아가고, 그 렌더에서는 커서를 로그 끝으로 옮겨 같은 렌더에 묶여 온 이벤트를 넣지 않는다 — 끊기기 전에 온 쓰기 허락이 새 세션의 composer를 열지 않는다. 초기화 뒤에 새 seq로 온 시작 이벤트는 다시 연다. 상태의 단일 출처는 ref라 렌더 사이에 줄이 연달아 들어와도 직전 결과 위에 쌓인다.
-- 초안이 열려 있으면 `draft`가 있고, 그 `key`는 초안을 연 이벤트의 seq다. 쓰는 중에 새 쓰기 허락이 오면 `key`가 달라져 칸을 새로 만들고 쓰던 글을 버린다.
+- 초안이 열려 있으면 `draft`가 있고, 그 `key`는 초안을 연 이벤트의 seq다. 쓰는 중에 새 쓰기 허락이 오면 `key`가 달라져 칸을 새로 만들고 쓰던 글을 버린다. 게시글을 쓰는 중에 또 온 `board:composing`이면 상태가 같은 참조라 `key`와 칸이 그대로다.
 - `App.tsx`는 `composer.draft`가 있으면 글쓰기 칸을 열고, 한 줄씩 받는 갈래면 입력란 `onSubmit`을 `composer.submitLine`으로 고른다. `composer.active`인 동안 `useCommandQueue`의 `active`는 false다. `CommandInput`은 선택 props `placeholder`·`allowEmpty`·`hint`를 받아 갈래가 도는 동안에만 빈 제출을 연다.
 - **OQ6 대기열 규칙**: composer는 시작 이벤트가 화면에 반영된 때부터 입력을 받는다. 그 전에 친 줄은 명령 대기열로 가서 명령으로 해석된다. composer가 시작되면 `useCommandQueue`의 `active`가 false가 되어 대기 중인 사용자 줄·줄임말 조각과 타이머를 버리고, composer가 끝나 `active`가 다시 true가 되어도 되살리지 않는다(대기열 API를 넓히지 않고 기존 입력으로 비우기를 얻는다).
 

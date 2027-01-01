@@ -165,7 +165,7 @@ describe('App 게시판 글쓰기', () => {
     expect(send).not.toHaveBeenCalled()
   })
 
-  it('쓰는 중 새 쓰기 허락이 오면 제목과 글을 버린다', async () => {
+  it('쓰는 중 또 온 쓰기 허락은 제목과 글과 초점을 그대로 둔다', async () => {
     const { user, socket } = renderEntered()
     emit(socket, COMPOSING)
     await user.type(title(), '공지')
@@ -173,9 +173,28 @@ describe('App 게시판 글쓰기', () => {
 
     emit(socket, COMPOSING)
 
-    expect(title()).toHaveValue('')
-    expect(body()).toHaveValue('')
+    expect(title()).toHaveValue('공지')
+    expect(body()).toHaveValue('안녕')
+    expect(body()).toHaveFocus()
   })
+
+  it.each(['그만두기', '올리기'])(
+    '쓰는 중 허락이 또 왔어도 `%s` 뒤의 허락은 빈 칸을 새로 연다',
+    async (finish) => {
+      const { user, socket } = renderEntered()
+      emit(socket, COMPOSING)
+      await user.type(title(), '공지')
+      await user.type(body(), '안녕')
+      emit(socket, COMPOSING)
+      await user.click(button(finish))
+      expect(closed()).toBe(true)
+
+      emit(socket, COMPOSING)
+
+      expect(title()).toHaveValue('')
+      expect(body()).toHaveValue('')
+    },
+  )
 
   it('쓰기 허락은 `제목: ` 줄도 거절 줄도 남기지 않는다', async () => {
     const { user, socket } = renderEntered()

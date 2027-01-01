@@ -1,4 +1,4 @@
-import { cleanup, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { emit } from './test/appHarness.testutil'
@@ -76,6 +76,23 @@ describe.each([
     emit(socket, { type: 'board:composing' })
 
     expect(screen.getByRole('textbox', { name: '내용' })).toBeInTheDocument()
+  })
+
+  // 휴대폰의 연속 탭은 탭마다 detail이 1이라 둘째도 나간다.
+  it('써를 두 번 눌러 허락이 두 번 와도 쓰던 제목과 글이 남는다', async () => {
+    stubViewport(width, { coarse })
+    const { user, socket, frames } = renderWith(roomWith('board'))
+    fireEvent.click(button('써'), { detail: 1 })
+    fireEvent.click(button('써'), { detail: 1 })
+    expect(frames()).toEqual([{ type: 'board:compose' }, { type: 'board:compose' }])
+    emit(socket, { type: 'board:composing' })
+    await user.type(screen.getByRole('textbox', { name: '제목' }), '공지')
+    await user.type(screen.getByRole('textbox', { name: '내용' }), '쓰던 글')
+
+    emit(socket, { type: 'board:composing' })
+
+    expect(screen.getByRole('textbox', { name: '제목' })).toHaveValue('공지')
+    expect(screen.getByRole('textbox', { name: '내용' })).toHaveValue('쓰던 글')
   })
 })
 
