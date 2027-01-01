@@ -160,19 +160,19 @@ pnpm deps:check && pnpm knip && pnpm build && pnpm type-check && pnpm lint && pn
   필수 값이 비면 compose가 그 이름을 알리고 멈춘다.
   ```
 
-### [ ] Story 3: 웹 이미지와 HTTPS
+### [x] Story 3: 웹 이미지와 HTTPS
 
 - **Type**: infra
 - **Goal**: 한 HTTPS 주소에서 정적 파일, 게임 소켓, 로그인 요청이 모두 되게 한다.
 - **Tasks**:
-  - [ ] T3.1 — 소켓과 느린 요청을 확인하는 deploy/smoke-client.mjs를 쓴다
+  - [x] T3.1 — 소켓과 느린 요청을 확인하는 deploy/smoke-client.mjs를 쓴다
     - 웹소켓에는 `packages/server`의 개발 의존성 `ws`를 쓴다. `createRequire`로 `packages/server/package.json`을 기준 삼아 부른다. Node의 내장 `WebSocket`은 `headers` 선택 인자로 `Cookie`와 `Origin`을 싣고 `NODE_EXTRA_CA_CERTS`로 인증서도 받을 수 있지만, 거부된 업그레이드의 상태 코드를 알려 주지 않는다. 403과 다른 실패를 가르지 못하므로 쓰지 않는다.
     - 인자는 하위 명령, 포트, CA 파일이다. 인증서 검증을 끄지 않는다.
     - `hold`: 쿠키 `__session=dev-seed-session-cookie`와 `Origin: https://localhost:<포트>`로 `wss://localhost:<포트>/game`에 붙는다. 10초 안에 `type`이 `system:hello`인 글을 받고, 아무것도 보내지 않고 15초를 둔 뒤에도 열려 있으며, `ping`을 보내면 5초 안에 `pong`이 온다. 서버의 첫 ping은 25초 뒤라 이 15초 동안 오가는 것이 없다.
     - `forbidden`: 같은 쿠키에 `Origin: https://other.example`을 실으면 `unexpected-response`의 상태 코드가 403이다. 쿠키가 맞아야 Origin 때문에 거부된 것을 확인할 수 있다.
     - `slow-header`: `node:tls`로 붙어 머리글을 끝내지 않고 둔다. 8초에서 15초 사이에 연결이 닫힌다. 읽기 시간 제한이 실제로 걸려 있어야 `hold`의 15초가 뜻이 있다.
     - 전역 대신 `node:process`와 `node:timers`에서 들여온다. 지금 ESLint 설정은 `deploy/`에 Node 전역을 주지 않고, 설정은 바꾸지 않는다.
-  - [ ] T3.2 — 웹 확인을 smoke.sh에 더하고 실패하는 것을 본다
+  - [x] T3.2 — 웹 확인을 smoke.sh에 더하고 실패하는 것을 본다
     - 시작할 때 `ws`를 찾지 못하면 `pnpm install`이 필요하다고 알리고 멈춘다.
     - `dc cp web:/data/caddy/pki/authorities/local/root.crt "$WORK/ca.crt"`를 60초 기한으로 되풀이하고, 이후 `curl --cacert "$WORK/ca.crt"`로 `https://localhost:$SMOKE_HTTPS_PORT`에 붙는다. `-k`는 쓰지 않는다.
     - 머리글의 이름은 대소문자를 가리지 않고 견주며 줄 끝의 CR을 지운다.
@@ -190,7 +190,7 @@ pnpm deps:check && pnpm knip && pnpm build && pnpm type-check && pnpm lint && pn
     - `smoke-client.mjs`의 세 하위 명령이 종료 코드 0이다.
     - 포트: 세 컨테이너의 `.HostConfig.PortBindings`에서 `web`만 `80/tcp`와 `443/tcp`를 연다. 검사가 `ports`를 덮으므로, `docker compose --env-file … -f compose.prod.yml config --format json`(겹치지 않은 운영 파일)에서도 `ports`가 있는 서비스는 `web`뿐이고 80과 443 둘인 것을 따로 본다.
     - `web` 이미지의 `/srv`에는 `index.html`과 `assets`만 있다.
-  - [ ] T3.3 — deploy/Caddyfile을 쓴다
+  - [x] T3.3 — deploy/Caddyfile을 쓴다
 
     ```caddyfile
     {
@@ -240,19 +240,20 @@ pnpm deps:check && pnpm knip && pnpm build && pnpm type-check && pnpm lint && pn
     - `@asset`의 `file`: 없는 파일의 404에 1년 캐시가 붙지 않게 한다.
     - 없는 경로: `try_files`를 쓰지 않아 `file_server`가 404를 준다.
     - 로컬 인증서: `SITE_ADDRESS=localhost`이면 Caddy가 스스로 만든 인증서를 쓴다. `tls internal`이나 검사용 Caddyfile을 두지 않아 운영과 같은 파일을 검사한다.
-  - [ ] T3.4 — Dockerfile의 web 단계와 compose의 web 서비스를 더한다
+  - [x] T3.4 — Dockerfile의 web 단계와 compose의 web 서비스를 더한다
     - `build` 단계에 `client` 빌드를 더한다. `web`은 `caddy:2-alpine`에 `packages/client/dist`를 `/srv`로, `deploy/Caddyfile`을 `/etc/caddy/Caddyfile`로 담는다.
     - `web`: `build.target: web`, `ports: ['80:80', '443:443']`, `SITE_ADDRESS`, `depends_on.server.condition: service_healthy`, 네트워크 `edge`, 볼륨 `caddy_data:/data`와 `caddy_config:/config`, `restart: unless-stopped`, `x-logging`.
     - `deploy/compose.smoke.yml`: `web.ports: !override ['127.0.0.1:${SMOKE_HTTP_PORT:?}:80', '127.0.0.1:${SMOKE_HTTPS_PORT:?}:443']`. `!override`가 없으면 목록이 합쳐져 80과 443도 연다. Compose 2.24.4부터 된다.
 - **Completion Criteria**:
-  - [ ] T3.2의 시점에 `bash deploy/smoke.sh`가 실패한 출력이 Story 보고에 있다
-  - [ ] T3.4 뒤 `bash deploy/smoke.sh`가 종료 코드 0이고 T3.2의 표와 항목마다 `ok` 줄이 나온다
-  - [ ] `hold`는 15초 쉰 뒤 통과하고 `slow-header`는 같은 실행에서 8~15초 사이에 닫힌다
-  - [ ] T3.4 뒤 `docker run --rm -e SITE_ADDRESS=localhost -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy adapt --config /etc/caddy/Caddyfile`의 출력에 `"read_timeout":10000000000`과 `"read_header_timeout":10000000000`이 있다
-  - [ ] `pnpm exec eslint deploy`와 `pnpm exec prettier --check compose.prod.yml deploy/compose.smoke.yml deploy/smoke-client.mjs`가 종료 코드 0이다
-  - [ ] `grep -niE 'opener-policy|try_files|/health|/dev/login' deploy/Caddyfile`이 출력 없이 종료 코드 1이다
-  - [ ] 이 Story의 검사를 돌린 전과 후의 컨테이너와 볼륨 목록이 같다
-  - [ ] P1 통과, P2의 출력이 비어 있다
+  - [x] T3.2의 시점에 `bash deploy/smoke.sh`가 실패한 출력이 Story 보고에 있다
+  - [x] T3.4 뒤 `bash deploy/smoke.sh`가 종료 코드 0이고 T3.2의 표와 항목마다 `ok` 줄이 나온다
+  - [x] `hold`는 15초 쉰 뒤 통과하고 `slow-header`는 같은 실행에서 8~15초 사이에 닫힌다
+  - [x] T3.4 뒤 `docker run --rm -e SITE_ADDRESS=localhost -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy adapt --config /etc/caddy/Caddyfile`의 출력에 `"read_timeout":10000000000`과 `"read_header_timeout":10000000000`이 있다
+  - [x] `pnpm exec eslint deploy`와 `pnpm exec prettier --check compose.prod.yml deploy/compose.smoke.yml deploy/smoke-client.mjs`가 종료 코드 0이다
+  - [x] `grep -niE 'opener-policy|try_files|/health|/dev/login' deploy/Caddyfile`이 출력 없이 종료 코드 1이다
+  - [x] 이 Story의 검사를 돌린 전과 후의 컨테이너와 볼륨 목록이 같다
+  - [x] P1 통과, P2의 출력이 비어 있다
+- **Done**: 33cc2d7a4148ace4f5bbda9a14d431801256932f
 - **Commit**: `feat(build): 정적 파일과 게임 소켓을 한 HTTPS 주소로 내보낸다`
   ```
   Caddy가 인증서를 맡고 /game과 /auth/session만 서버로 넘긴다.

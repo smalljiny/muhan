@@ -380,6 +380,41 @@ check_server_stop() {
   check_session
 }
 
+# docs/deploy.md의 백업과 복구 명령을 그대로 돌린다. -T가 없으면 터미널 처리가 이진 내용을 망가뜨린다.
+check_backup() {
+  dc exec -T mongo mongodump --archive --gzip --oplog >"$WORK/backup.archive.gz" </dev/null ||
+    fail '서버를 끄지 않고 백업한다' 'mongodump가 실패했다'
+  [ -s "$WORK/backup.archive.gz" ] || fail '서버를 끄지 않고 백업한다' '파일이 비어 있다'
+  pass '서버를 끄지 않고 백업한다'
+
+  mongo_eval "
+    const checks = db.getSiblingDB('muhan').smoke_check
+    checks.deleteOne({ _id: 'kept' })
+    checks.insertOne({ _id: 'after_backup' })
+  " >/dev/null || fail '백업한 뒤 내용을 바꾼다' 'mongosh가 실패했다'
+  expect_equal '백업한 뒤 문서를 지웠다' 0 "$(has_document kept)"
+  expect_equal '백업한 뒤 문서를 넣었다' 1 "$(has_document after_backup)"
+
+  # 서버의 메모리에 있는 상태가 되돌린 내용을 덮지 않게 먼저 멈춘다.
+  dc stop server || fail '서버를 멈추고 복구한다' 'stop이 실패했다'
+  expect_equal '복구하기 전에 서버가 멈춰 있다' false "$(inspect server '{{.State.Running}}')"
+  dc exec -T mongo mongorestore --archive --gzip --oplogReplay --drop <"$WORK/backup.archive.gz" \
+    2>"$WORK/restore.log" || {
+    cat "$WORK/restore.log" >&2
+    fail '서버를 멈추고 복구한다' 'mongorestore가 실패했다'
+  }
+  # 일부 문서만 실패하면 종료 코드가 0일 수 있다.
+  grep -q ' 0 document(s) failed to restore' "$WORK/restore.log" ||
+    fail '서버를 멈추고 복구한다' '복구하지 못한 문서가 있다'
+  expect_equal '복구하는 동안 서버가 멈춰 있다' false "$(inspect server '{{.State.Running}}')"
+  pass '서버를 멈추고 복구한다'
+  up || fail '복구한 뒤 서버를 띄운다' 'up --wait가 실패했다'
+  expect_equal '복구한 뒤 서버가 준비된다' healthy "$(inspect server '{{.State.Health.Status}}')"
+  check_session
+  expect_equal '지운 문서가 복구된다' 1 "$(has_document kept)"
+  expect_equal '백업한 뒤에 넣은 문서는 없다' 0 "$(has_document after_backup)"
+}
+
 check_persistence() {
   local before
   before="$(replica_set_id)" || fail '복제셋의 식별자를 읽는다' 'mongosh가 실패했다'
@@ -405,6 +440,7 @@ check_static_files
 check_session
 check_sockets
 check_server_stop
+check_backup
 check_persistence
 COMPLETED=1
 echo '모두 통과했다.'
