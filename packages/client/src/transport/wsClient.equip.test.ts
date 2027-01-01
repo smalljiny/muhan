@@ -1,5 +1,5 @@
 // WsClient 착용 반영 — inventory:updated가 같은 id 항목을 제자리 교체하고, removeItem이 item:remove를 보낸다
-// (스펙 §3.4 T-C4·T-C5). 입기·무장·쥐기는 wearItem·wieldItem·holdItem이 보낸다(equip-buttons 스펙 §3.2).
+// (스펙 §3.4 T-C4·T-C5). 입기·무장·쥐기는 equipItem이 보낸다(equip-buttons 스펙 §3.2).
 // 송신 프레임 형태는 모두 dropItem(item:drop{objectId})과 같다.
 import { describe, it, expect } from 'vitest'
 import type { InventoryItemView, ServerEvent } from 'shared'
@@ -88,21 +88,21 @@ describe('WsClient removeItem', () => {
 
 describe('WsClient 착용 송신', () => {
   const CASES = [
-    ['wearItem', 'item:wear'],
-    ['wieldItem', 'item:wield'],
-    ['holdItem', 'item:hold'],
+    ['wear', 'item:wear'],
+    ['wield', 'item:wield'],
+    ['hold', 'item:hold'],
   ] as const
 
-  it.each(CASES)('%s는 objectId만 실은 %s를 보낸다', (method, type) => {
+  it.each(CASES)('equipItem(%s)는 objectId만 실은 %s를 보낸다', (verb, type) => {
     const h = connectedHarness()
-    expect(h.client[method]('obj-1')).toBe(true)
+    expect(h.client.equipItem(verb, 'obj-1')).toBe(true)
     expect(sentFrames(h.last())).toEqual([{ type, objectId: 'obj-1' }])
   })
 
-  it.each(CASES)('%s는 미연결이면 false를 돌려주고 보내지 않는다', (method) => {
+  it.each(CASES)('equipItem(%s)는 미연결이면 false를 돌려주고 보내지 않는다', (verb) => {
     const h = connectedHarness()
     h.last().readyState = SOCKET_CLOSED
-    expect(h.client[method]('obj-1')).toBe(false)
+    expect(h.client.equipItem(verb, 'obj-1')).toBe(false)
     const errors = h.client.getSnapshot().errors
     expect(errors[errors.length - 1]?.kind).toBe('not-connected')
     expect(h.last().sent).toEqual([])

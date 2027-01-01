@@ -25,14 +25,6 @@ const ITEM_USES: Readonly<Record<ItemUseVerb, (client: WsClient, objectId: strin
   zap: (client, objectId) => client.useItem(objectId),
 }
 
-const ITEM_EQUIPS: Readonly<
-  Record<ItemEquipVerb, (client: WsClient, objectId: string) => boolean>
-> = {
-  wear: (client, objectId) => client.wearItem(objectId),
-  wield: (client, objectId) => client.wieldItem(objectId),
-  hold: (client, objectId) => client.holdItem(objectId),
-}
-
 interface Picked {
   readonly names: readonly string[]
   readonly index: number
@@ -126,7 +118,7 @@ function createGameActions(client: WsClient) {
       sendLogged(targetText('벗어', pickWorn(client, objectId)), () => client.removeItem(objectId)),
     equipItem: (verb: ItemEquipVerb, objectId: string) =>
       sendLogged(targetText(ITEM_EQUIP_VERBS[verb], pickCarried(client, objectId)), () =>
-        ITEM_EQUIPS[verb](client, objectId),
+        client.equipItem(verb, objectId),
       ),
     activateItem: (use: ItemUseVerb, objectId: string) =>
       sendLogged(targetText(ITEM_USE_VERBS[use], pickCarried(client, objectId)), () =>
