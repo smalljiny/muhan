@@ -18,7 +18,7 @@ const SPELL_MASK_BYTES = 16
 /**
  * 능력치 5-튜플(strength·dexterity·constitution·intelligence·piety)의 와이어 형태 — progress:trained와
  * character:stats가 이 상수 하나를 참조한다. `characterSchema.stats`와 같은 형태를 따로 선언하고
- * (SPELL_MASK_BYTES와 같은 이유), 형태 일치는 교차 테스트(events.test.ts)가 강제한다.
+ * (SPELL_MASK_BYTES와 같은 이유), 형태 일치는 교차 테스트(events.stats.test.ts)가 강제한다.
  */
 const wireStatsSchema = z.tuple([z.int(), z.int(), z.int(), z.int(), z.int()])
 
