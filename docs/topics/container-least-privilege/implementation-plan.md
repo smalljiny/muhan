@@ -28,12 +28,12 @@ Story는 둘이다. 검사와 구성(1), 문서(2) 순서다. 검사만 먼저 �
 
 ## Story List
 
-### [ ] Story 1: 세 컨테이너의 권한을 모두 빼고 검사로 확인한다
+### [x] Story 1: 세 컨테이너의 권한을 모두 빼고 검사로 확인한다
 
 - **Type**: infra
 - **Goal**: 세 서비스가 권한 없이 돌고 `mongo`가 `mongodb` 사용자로 돌며, 설정이 빠지면 `deploy/smoke.sh`가 실패한다.
 - **Tasks**:
-  - [ ] T1.1 — smoke.sh에 check_privileges를 더한다
+  - [x] T1.1 — smoke.sh에 check_privileges를 더한다
     - 파일: `deploy/smoke.sh`. 함수는 `check_server_image` 뒤에 두고, 맨 아래 차례에서도 `check_server_image` 바로 뒤, `check_ops_command` 앞에서 부른다.
     - 확인의 이름과 차례는 다음과 같다. 사용자를 맨 먼저 보아야 지금 구성에서 그 확인이 실패하는 것을 볼 수 있다. 뒤에 두면 권한의 확인이 먼저 실패해 가린다.
 
@@ -64,9 +64,9 @@ Story는 둘이다. 검사와 구성(1), 문서(2) 순서다. 검사만 먼저 �
       ```
     - 함수 위 주석에 두 가지를 적는다: 설정의 글자가 아니라 떠 있는 프로세스를 보는 까닭(적용되지 않은 설정도 드러난다), 5가 앞에서 `mongosh`를 돌린 준비 검사와 `check_transaction`에 기대는 것.
     - bash 3.2에서 도는 문법만 쓴다. `fail`과 `expect_equal`을 `$( … )` 안에서 부르지 않고, `dc exec`에는 모두 `-T`와 `</dev/null`을 준다.
-  - [ ] T1.2 — 지금 구성에서 새 검사가 실패하는 것을 본다
+  - [x] T1.2 — 지금 구성에서 새 검사가 실패하는 것을 본다
     - `compose.prod.yml`을 고치지 않고 `bash deploy/smoke.sh`를 돌린다. `not ok - mongo에서 돌린 명령의 사용자는 mongodb다: 기대 '999', 실제 '0'`으로 끝나고 exit 1이다. 다른 확인에서 먼저 실패하면 그 까닭부터 찾는다.
-  - [ ] T1.3 — compose.prod.yml에서 권한을 빼고 mongo의 사용자를 정한다
+  - [x] T1.3 — compose.prod.yml에서 권한을 빼고 mongo의 사용자를 정한다
     - 세 서비스 모두에 더한다.
 
       ```yaml
@@ -76,7 +76,7 @@ Story는 둘이다. 검사와 구성(1), 문서(2) 순서다. 검사만 먼저 �
     - `mongo`에는 `user: mongodb`와 `environment`의 `HOME: /tmp`도 더한다. `HOME` 위에 까닭을 주석 한 줄로 적는다: 준비 검사가 돌리는 `mongosh`가 기록을 `$HOME`에 쓰는데, 그대로 두면 DB 볼륨에 쌓인다.
     - `cap_add`는 두지 않는다. 포트, 볼륨, 네트워크, 준비 검사, 실행 명령은 그대로 둔다.
     - `bash deploy/smoke.sh`를 돌려 끝까지 통과하는지 본다.
-  - [ ] T1.4 — 설정을 하나씩 빼어 검사가 저마다 실패하는지 본다
+  - [x] T1.4 — 설정을 하나씩 빼어 검사가 저마다 실패하는지 본다
     - 시작하기 전에 `KEEP="$(mktemp)" && cp compose.prod.yml "$KEEP" && echo "$KEEP"`로 완성본을 남긴다. 아래 표의 차례로 **하나만** 빼고, 돌리고, 완성본을 되돌려 놓은 뒤 다음으로 간다. 셸이 바뀌면 찍힌 경로를 그대로 쓴다.
 
       | 잠시 빼는 것 | 실패하는 확인 | 실제 값 |
@@ -88,21 +88,22 @@ Story는 둘이다. 검사와 구성(1), 문서(2) 순서다. 검사만 먼저 �
     - `mongo`의 `user`만 빼는 시험은 돌리지 않는다. 권한이 없어 사용자를 바꾸지 못하고 기동부터 실패하므로(`failed switching to 'mongodb': operation not permitted`, 스펙 §1.1) `check_privileges`까지 가지 못하고 `not ok - 스택이 준비된다`로 끝난다. 사용자의 확인이 실패할 수 있다는 것은 T1.2에서 본다.
     - 표의 차례 4(첫 프로세스의 사용자)는 지금 구성에서도 999라 실패하는 것을 보지 못한다. Story 보고에 그렇게 적는다.
     - 끝나면 `cmp compose.prod.yml "$KEEP"`이 exit 0인지 보고 `"$KEEP"`을 지운다.
-  - [ ] T1.5 — 되돌린 구성으로 전체 검사를 다시 돌린다
+  - [x] T1.5 — 되돌린 구성으로 전체 검사를 다시 돌린다
     - 걸린 시간을 재어 Story 보고에 적는다. 구성을 고쳐 본 사본에서는 이미지 캐시가 있을 때 48~62초였고, 그 뒤 더해진 `check_health_log`가 더 기다릴 수 있다.
 - **Completion Criteria**:
-  - [ ] `bash -n deploy/smoke.sh`가 exit 0이다.
-  - [ ] T1.2의 실행이 적은 문구로 실패하고 exit 1이다.
-  - [ ] T1.4의 세 실행이 표의 문구로 실패하고 저마다 exit 1이다.
-  - [ ] `bash deploy/smoke.sh`가 exit 0이고 `모두 통과했다.`를 찍는다. 출력에 `ok - mongo에 Linux 권한이 없다`, `ok - server에 Linux 권한이 없다`, `ok - web에 Linux 권한이 없다`와 `ok - mongosh의 기록은 DB 볼륨 밖에 남는다`가 있다.
-  - [ ] 같은 출력에 `ok - 서버를 끄지 않고 백업한다`, `ok - 서버를 멈추고 복구한다`, `ok - 스택을 내렸다 올려도 문서가 남는다`, `ok - 스택을 내렸다 올려도 인증서가 그대로다`가 있다.
-  - [ ] `grep -cF "cap_drop: ['ALL']" compose.prod.yml`과 `grep -cF "security_opt: ['no-new-privileges:true']" compose.prod.yml`이 모두 3을 찍는다.
-  - [ ] `grep -n 'cap_add' compose.prod.yml`이 exit 1이고 아무것도 찍지 않는다.
-  - [ ] `docker ps -a --filter 'name=muhan-smoke-' -q`가 exit 0이고 아무것도 찍지 않는다.
-  - [ ] 첫 실행 전과 마지막 실행 뒤의 `docker ps -a --format '{{.Names}} {{.ID}}' | sort`가 같다. 달라졌으면 이 작업이 한 일인지 확인해 보고에 적는다.
-  - [ ] `git diff --quiet "$(git merge-base develop HEAD)" -- Dockerfile deploy/compose.smoke.yml deploy/Caddyfile .github packages`가 exit 0이다.
-  - [ ] `git diff --name-only -- . ':!docs/topics'`가 `compose.prod.yml`과 `deploy/smoke.sh`만 찍는다.
-  - [ ] Docker를 쓸 수 없으면 이 Story를 끝낸 것으로 치지 않고 멈춰 알린다. 실패를 보는 단계는 CI로 대신할 수 없다.
+  - [x] `bash -n deploy/smoke.sh`가 exit 0이다.
+  - [x] T1.2의 실행이 적은 문구로 실패하고 exit 1이다.
+  - [x] T1.4의 세 실행이 표의 문구로 실패하고 저마다 exit 1이다.
+  - [x] `bash deploy/smoke.sh`가 exit 0이고 `모두 통과했다.`를 찍는다. 출력에 `ok - mongo에 Linux 권한이 없다`, `ok - server에 Linux 권한이 없다`, `ok - web에 Linux 권한이 없다`와 `ok - mongosh의 기록은 DB 볼륨 밖에 남는다`가 있다.
+  - [x] 같은 출력에 `ok - 서버를 끄지 않고 백업한다`, `ok - 서버를 멈추고 복구한다`, `ok - 스택을 내렸다 올려도 문서가 남는다`, `ok - 스택을 내렸다 올려도 인증서가 그대로다`가 있다.
+  - [x] `grep -cF "cap_drop: ['ALL']" compose.prod.yml`과 `grep -cF "security_opt: ['no-new-privileges:true']" compose.prod.yml`이 모두 3을 찍는다.
+  - [x] `grep -n 'cap_add' compose.prod.yml`이 exit 1이고 아무것도 찍지 않는다.
+  - [x] `docker ps -a --filter 'name=muhan-smoke-' -q`가 exit 0이고 아무것도 찍지 않는다.
+  - [x] 첫 실행 전과 마지막 실행 뒤의 `docker ps -a --format '{{.Names}} {{.ID}}' | sort`가 같다. 달라졌으면 이 작업이 한 일인지 확인해 보고에 적는다.
+  - [x] `git diff --quiet "$(git merge-base develop HEAD)" -- Dockerfile deploy/compose.smoke.yml deploy/Caddyfile .github packages`가 exit 0이다.
+  - [x] `git diff --name-only -- . ':!docs/topics'`가 `compose.prod.yml`과 `deploy/smoke.sh`만 찍는다.
+  - [x] Docker를 쓸 수 없으면 이 Story를 끝낸 것으로 치지 않고 멈춰 알린다. 실패를 보는 단계는 CI로 대신할 수 없다.
+- **Done**: 368cbd94fc699219cfb51421ac664074a4b1834c
 - **Commit**: `feat(build): 운영 컨테이너에서 쓰지 않는 권한을 모두 뺀다`
   ```
   한 컨테이너가 뚫려도 그 안에서 할 수 있는 일을 줄인다. mongo는 권한
