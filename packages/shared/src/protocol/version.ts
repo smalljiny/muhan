@@ -195,5 +195,8 @@
  * 98 — room-service-buttons: world:room과 info:result{action:'look', kind:'room'}의 필수 services(상점, 은행, 우체국).
  * strict 객체의 필수 필드 추가로 구버전과 서로 거부한다. 병합 직전 develop 값(97) + 1이며, 앞서면 develop + 1로 다시
  * 매긴다.
+ *
+ * 99 — board-room-buttons: world:room과 info:result{action:'look', kind:'room'}의 services에 값 board(게시판). 구버전의
+ * strict enum이 새 값을 거부한다. 병합 직전 develop 값(98) + 1이며, 앞서면 develop + 1로 다시 매긴다.
  */
-export const PROTOCOL_VERSION = 98
+export const PROTOCOL_VERSION = 99

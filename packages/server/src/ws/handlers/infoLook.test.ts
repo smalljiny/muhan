@@ -14,6 +14,7 @@ import {
   OCONTN,
   OGOODO,
   OINVIS,
+  OSCENE,
   PBLIND,
   PDINVI,
   PINVIS,
@@ -153,6 +154,16 @@ describe('봐 — ③ 출구 엿보기', () => {
 
     expect(h.run({ action: 'look', target: '북' })).toMatchObject([
       { kind: 'room', view: { roomId: 2, services: ['shop'] } },
+    ])
+  })
+
+  it('출구 너머의 게시판 방을 엿보면 시설에 게시판을 싣는다', () => {
+    const board = makeItem('2:0', '게시판', flagsHex(OSCENE), [], { keys: ['게시판'], type: 100 })
+    const boardRoom = makeRoom({ roomId: 2, items: [board] })
+    const h = setupInfo({ exits: [makeExit('북', exitFlags(), 2)], rooms: [boardRoom] })
+
+    expect(h.run({ action: 'look', target: '북' })).toMatchObject([
+      { kind: 'room', view: { roomId: 2, services: ['board'] } },
     ])
   })
 

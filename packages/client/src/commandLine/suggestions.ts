@@ -93,6 +93,7 @@ const SERVICE_COMMANDS: Readonly<Record<RoomState['services'][number], readonly 
   shop: ['품목'],
   bank: ['잔액', '보관물'],
   post: ['편지받기'],
+  board: [],
 }
 
 type Pickable = SuggestionTarget | SpellTarget
