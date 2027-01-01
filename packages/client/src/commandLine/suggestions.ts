@@ -1,7 +1,7 @@
 // 입력줄의 글에 이어서 칠 말을 정한다(web-client-suggestions 스펙 §3.1). 표의 줄을 위에서부터 보아 처음 맞는 것을
 // 쓴다. 배운 주문의 줄은 web-client-spell-drawer 스펙 §3.2의 표다.
 // 모르는 명령을 보낸 뒤에는 표 대신 고쳐 쓴 글과 `도움말`을 보인다(web-client-unknown-command 스펙 §3.3).
-// 상점, 은행, 우체국이면 빈 입력줄에 그 시설의 명령도 둔다(docs/specs/transport-shell.md 「시설의 명령」).
+// 상점, 은행, 우체국, 게시판이 있는 방이면 빈 입력줄에 그 시설의 명령도 둔다(docs/specs/transport-shell.md 「시설의 명령」).
 // 이름 버튼은 상한까지만 둔다. 잘린 이름이 있는지는 추천과 함께 정해 moreFor로 알린다(suggestion-button-cues 스펙 §3.2).
 
 import type { InventoryState } from '../transport/inventoryState.js'
@@ -93,6 +93,7 @@ const SERVICE_COMMANDS: Readonly<Record<RoomState['services'][number], readonly 
   shop: ['품목'],
   bank: ['잔액', '보관물'],
   post: ['편지받기'],
+  board: ['게시판', '써'],
 }
 
 type Pickable = SuggestionTarget | SpellTarget

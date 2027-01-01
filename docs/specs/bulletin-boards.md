@@ -6,7 +6,7 @@
 
 원본은 게시판마다 디렉토리 하나에 256바이트 고정 레코드 색인(`board_index`)과 글마다 본문 파일(`board.<번호>`)을 두고, 글 등록 때 플레이어 이름을 넣은 셸 명령(`system("mv -f …")`)을 실행했다. 포트는 글 하나를 `boardPosts` 문서 하나로 즉시 삽입하고, 번호는 게시판별 원자 카운터로 발급한다. 이름이 파일 경로·셸 명령에 닿지 않는다(전역 불변식 6). 판정 순서·문구·권한(올린이 또는 DM)은 원본 그대로이되, 지운 글은 되살리지 못한다(아래 [§원본과의 알려진 차이](#원본과의-알려진-차이)). 원본에 없던 상한(글 100줄·줄 255바이트·목록 100행)과 직렬 레인을 더했다.
 
-게시판은 기준 월드의 23개 방에 놓인 방 바닥 아이템(`special` 4 = SP_BOARD, `type` 100~120 — 방 3339 하나는 `special` 7)이다. 게시판 키는 아이템 `type`이라 같은 type이면 어느 방이든 같은 게시판이다(`board.c:33-57` `board_dir`: 100 info, 101~115 family1~15, 116 family, 120 user).
+게시판은 방 바닥 아이템(`special` 4 = SP_BOARD, `type` 100~120 — 방 3339 하나는 `special` 7)이다. 기준 월드에는 게시판 23개가 21개 방에 있다(방 3328과 3349에 둘씩). 게시판 키는 아이템 `type`이라 같은 type이면 어느 방이든 같은 게시판이다(`board.c:33-57` `board_dir`: 100 info, 101~115 family1~15, 116 family, 120 user).
 
 **범위 밖**(다른 토픽·후속):
 
@@ -24,7 +24,7 @@
 | shared | `packages/shared/src/protocol/boardEvents.ts` | 목록 행·이벤트 6종 스키마 |
 | server repo | `packages/server/src/repo/boardRepository.ts` | 글 문서 경계 스키마, `init`·`allocateNumber`·`insertPost`·`listPosts`·`findPost`·`readAndCount`·`deletePost` |
 | server domain | `packages/server/src/board/boardStore.ts` | `BoardStore` 계약(타입만) — 부팅은 `BoardRepository`를 그대로 싣는다 |
-| server domain | `packages/server/src/board/boardGates.ts` | 순수 동기 게이트(게시판 아이템 찾기·type 검사·글삭제 사용법·DM 판정) |
+| server domain | `packages/server/src/board/boardGates.ts` | 순수 동기 게이트(게시판 아이템 찾기·type 검사·글삭제 사용법·DM 판정). 방 뷰의 시설(`world/roomView.ts`, [`world-view.md`](world-view.md))도 `resolveBoard`로 `board`를 정하고, 클라이언트는 그것으로 `게시판`과 `써` 버튼을 둔다([`transport-shell.md`](transport-shell.md)의 "시설의 명령") |
 | server domain | `packages/server/src/board/boardService.ts` | 저장소가 필요한 단계(목록·확정·읽기·글삭제)와 송출 정규화 |
 | server ws | `packages/server/src/ws/handlers/board.ts`·`packages/server/src/ws/boardDeps.ts` | 핸들러, 게시판 전용 직렬 레인 조립 |
 | server ws | `packages/server/src/ws/handlers/infoLook.ts`·`packages/server/src/ws/infoDeps.ts` | `봐`의 게시판 분기(`startBoardListing` 호출), `InfoHandlerDeps.board?` |
@@ -73,7 +73,7 @@
 - **DM 판정**은 `class >= DM(12)`이다(SUB_DM 11 제외). 올린이 비교는 이름이 아니라 캐릭터 `_id`다(이름은 unique 인덱스로 재사용되지 않아 같은 결과를 더 단단히 낸다).
 - **번호 1은 읽을 수 없다.** `1 읽어`는 서수가 없는 `읽어`와 같아 `item:read`로 간다(원본도 같다). 비-DM의 `게시판 1 글삭제`는 사용법으로 거부된다. 번호는 2부터 발급되어(아래 저장) 읽을 수 없는 글이 생기지 않는다.
 - 방 3339의 `special` 7 게시판은 목록·쓰기·읽기는 되고 글삭제·`봐` 분기는 되지 않는다(원본 비대칭 그대로).
-- 확정(`board:post`)은 시작과 같은 게시판 해석을 다시 탄다. 원시 클라이언트가 시작을 건너뛰어도, 쓰는 동안 방을 옮겼어도 게이트가 서고 글은 저장되지 않는다. 서버는 줄 편집 상태를 갖지 않는다. 관찰자 통지는 시작 때 한 번뿐이다.
+- 확정(`board:post`)은 시작과 같은 게시판 해석을 다시 탄다. 원시 클라이언트가 시작을 건너뛰어도, 쓰는 동안 방을 옮겼어도 그때 있는 방으로 판정한다. 게시판이 없으면 거부하고 글은 저장되지 않으며, 있으면 그 방의 게시판에 올라간다. 서버는 줄 편집 상태를 갖지 않는다. 관찰자 통지는 `board:compose`를 처리할 때마다 나가고 확정 때는 없다.
 - 원본의 파일 실패 문구("인덱스화일을 읽을수 없습니다."·"화일을 생성할 수 없습니다.")는 파일이 없으므로 옮기지 않는다. 저장소 오류는 아래 핸들러 규칙이 맡는다.
 
 ### 핸들러와 레인
@@ -222,9 +222,12 @@ composer 공통 계약(시작 이벤트 표, 활성 중 별칭·대기열 우회
 | idle | `board:composing` 수신 | `board`. 글쓰기 칸이 열리고 초점은 제목에 있다 |
 | `board` | 올리기 | `board:post{title, lines}` 송신 effect, 곧바로 idle |
 | `board` | 그만두기 버튼, 또는 `!!`만 있는 마지막 줄에서 Enter | log effect "게시물 작성을 취소합니다.", idle(쓰던 글 버림) |
-| 어느 상태든 | 새 시작 이벤트·연결 끊김·세션 단계·캐릭터 변경 | 공통 규칙(mail.md)대로 덮거나 idle |
+| `board` | `board:composing`이 또 옴 | 무시한다. 쓰던 제목과 글, 초점이 그대로다 |
+| 어느 상태든 | 그 밖의 새 시작 이벤트·연결 끊김·세션 단계·캐릭터 변경 | 공통 규칙(mail.md)대로 덮거나 idle |
 
 - 제목과 본문은 금지 문자를 지우고 보내며 앞뒤 공백은 남긴다. 255바이트를 넘는 줄은 다음 줄로 나눈다. 40바이트를 넘는 제목, 빈 제목, 빈 글, 100줄을 넘는 글은 보내지 않고 까닭을 보인다.
+- 글은 `써`를 친 방이 아니라 서버가 `board:post`를 처리할 때 그 사람이 있는 방의 게시판에 올라간다. 쓰는 동안 게시판이 있는 다른 방으로 옮겨졌으면 그 방의 게시판이다. 서버는 `board:compose`를 몇 번 받았는지 기억하지 않는다.
+- 첫 허락이 오기 전에 `써`를 거듭 누르고 열린 칸을 바로 닫으면, 늦게 온 허락이 빈 칸을 다시 연다.
 - 원본의 작성 안내 두 줄(`BOARD_TEXT.composeGuide`·`composeCancelGuide`)은 칸의 규칙과 맞지 않아 내지 않는다.
 
 ## 제약사항
@@ -274,6 +277,7 @@ composer 공통 계약(시작 이벤트 표, 활성 중 별칭·대기열 우회
 | D7 관찰자 통지: 목록·쓰기 시작·읽기에서 행위자를 뺀 방 점유자에게 `board:observed`, 투명 행위자는 감지 못하는 관찰자에게 보내지 않는다. 글삭제는 통지 없음 | 원본 `broadcast_rom` 위치 그대로다. 투명 처리는 포트 관례(#259 D1)다 |
 | D8 `봐` 분기: `infoLook`이 찾은 아이템이 `special == 4`면 그 아이템의 type으로 목록·통지를 보낸다(`info:result` 대신 `board:listing`) | `command2.c:111` 그대로다. L-D3의 "게시판은 #37"을 닫는다 |
 | D9 게시글 쓰기: composer의 시작 이벤트 표에 행을 더한다. `!!`는 로컬 취소, `.`은 `board:post` 송신 | 끝내는 글자가 원본 `write_board`와 같다. composer를 따로 만들면 입력란 모드가 둘이 되어 대기열 앞 자리를 두고 겨룬다 |
+| 게시글을 쓰는 중에 또 온 `board:composing`은 무시한다(#559) | 추천의 `써`는 허락이 올 때까지 제자리에 남아 거듭 눌리기 쉽고, 늦게 온 둘째 허락이 쓰던 글을 지웠다. 게시글의 허락에는 내용이 없어 무시해도 잃는 것이 없다. 편지의 허락은 받는 사람이 다를 수 있어 전처럼 덮는다. 누름을 막는 것으로는 연결이 느려 천천히 다시 누른 것을 막지 못한다 |
 | D10 상한·정규화: 제목 40바이트, 글 100줄, 줄 255바이트, 목록 100행. 제목·줄은 금지 문자를 제거한다. 긴 줄은 바이트 폭에서 나누고, 긴 제목은 보내지 않는다. 빈 줄 허용. 서버는 검증만 한다 | 원본은 제목 `title[40]`만 있다. 글 최대치와 목록 100행은 아웃바운드 상한 안에 든다. `normalizeChatText`는 들여쓰기를 지우므로 쓰지 않는다 |
 | D11 저장소 주입: 묶음 선택 필드 `boardStore?`를 `LiveWorldWiring`으로 그대로 넘긴다. `plugin.ts`·`sessionFsm.ts`는 바꾸지 않는다 | 3a D8·`objectTemplates` 선례다. `registerWebsocket` 인자를 늘리면 `plugin.ts`가 750줄 상한을 넘는다. 필드가 없으면 명령이 등록되지 않아 되돌림이 단순하다 |
 | D12 시각: 저장은 UTC `Date`, 표시는 클라이언트가 `Asia/Seoul`, 연도는 네 자리 | 원본은 서버 현지 시각이다. 고정 시간대는 테스트를 결정적으로 만든다. `"19%d년"`은 값 결함이다 |

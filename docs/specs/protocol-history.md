@@ -4,6 +4,7 @@
 
 새 번호를 맨 위에 더한다. `85 → 86`은 프로토콜 v85를 v86으로 올린 변경이다.
 
+- 98 → 99: #559 게시판이 있는 방이다. `world:room`과 봐 방 결과의 `services`에 값 `board`를 더했다(`protocol/roomView.ts`). 구버전의 strict enum이 새 값을 거부해 올렸고, 번호는 develop(98) + 1이며 상세는 [`protocol-events.md`](protocol-events.md)가 담당한다.
 - 97 → 98: #559 방의 시설이다. `world:room`과 봐 방 결과에 필수 키 `services`(`shop`·`bank`·`post`의 배열)를 신설했다(`protocol/roomView.ts`). strict 스키마에 필수 키를 더하면 구버전과 서로 거부해 올렸고, 번호는 develop(97) + 1이며 상세는 [`protocol-events.md`](protocol-events.md)가 담당한다.
 - 96 → 97: #559 소지품 항목의 착용 명령 종류다. `InventoryItemView`에 선택 키 `equipVerb`(`wear`·`wield`·`hold`)를 신설했다(`protocol/inventoryItemView.ts`). strict 스키마에 새 키를 더하면 구버전이 거부해 올렸고, 번호는 develop(96) + 1이며 상세는 [`items-equipment.md`](items-equipment.md)가 담당한다.
 - 95 → 96: #559 싸움 상태 알림이다. 이벤트 `combat:state`를 신설했다(`protocol/combatStateEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 develop(95) + 1이며 상세는 [`combat.md`](combat.md)가 담당한다.

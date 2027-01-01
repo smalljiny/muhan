@@ -68,7 +68,7 @@ interface World {
   readonly services: RoomState['services']
 }
 
-const SERVICES: RoomState['services'] = ['shop', 'bank', 'post']
+const SERVICES: RoomState['services'] = ['shop', 'bank', 'post', 'board']
 
 /** 출구 말고는 모든 이름을 nameOf에서 뽑는다. */
 const worldOf = (nameOf: fc.Arbitrary<string>): fc.Arbitrary<World> =>
@@ -172,6 +172,7 @@ describe('suggestionsFor properties', () => {
     const seen = {
       blank: 0,
       service: 0,
+      board: 0,
       repeat: 0,
       action: 0,
       tell: 0,
@@ -204,6 +205,7 @@ describe('suggestionsFor properties', () => {
         if (trimmed === '') {
           seen.blank++
           if (has('품목', '잔액', '보관물', '편지받기')) seen.service++
+          if (has('게시판', '써')) seen.board++
         } else if (trimmed.startsWith('!')) seen.repeat++
         else if (has('말')) seen.speech++
         else if (has('0 설정', '70 설정')) seen.wimpyValue++

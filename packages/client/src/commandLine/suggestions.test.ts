@@ -149,17 +149,20 @@ describe('빈 입력줄', () => {
 })
 
 describe('시설의 명령', () => {
-  const ALL = ['shop', 'bank', 'post'] as const
+  const ALL = ['shop', 'bank', 'post', 'board'] as const
   const GOODS = run('품목', '품목')
   const BALANCE = run('잔액', '잔액')
   const STORED = run('보관물', '보관물')
   const MAIL = run('편지받기', '편지받기')
+  const POSTS = run('게시판', '게시판')
+  const WRITE = run('써', '써')
 
   it.each<[string, RoomState['services'], readonly Suggestion[]]>([
     ['상점', ['shop'], [GOODS]],
     ['은행', ['bank'], [BALANCE, STORED]],
     ['우체국', ['post'], [MAIL]],
-    ['셋을 함께 가진 방', [...ALL], [GOODS, BALANCE, STORED, MAIL]],
+    ['게시판이 있는 방', ['board'], [POSTS, WRITE]],
+    ['모두 가진 방', [...ALL], [GOODS, BALANCE, STORED, MAIL, POSTS, WRITE]],
   ])('%s: 소지품 뒤, 도움말 앞에 둔다', (_name, services, commands) => {
     expect(suggest('', { services, creatures: ['해적'] })).toStrictEqual(
       plain(LOOK, INVENTORY, ...commands, HELP, fill('해적', '해적')),

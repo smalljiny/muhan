@@ -68,7 +68,10 @@ export function checkBoardType(
   return { ok: true, board: item.type }
 }
 
-/** 두 단계를 한 번에 — 관찰자 통지가 사이에 없는 경로(확정·글삭제). */
+/**
+ * 두 단계를 한 번에 — 관찰자 통지가 사이에 없는 경로(확정·읽기·글삭제)와 방 뷰의 시설(`world/roomView.ts`).
+ * 방 뷰는 관찰자 flags로 PDINVI만 넘긴다. 여기서 다른 flag를 보게 하면 방 뷰도 함께 고친다.
+ */
 export function resolveBoard(
   room: RoomNode,
   observerFlags: string,

@@ -35,7 +35,7 @@ export interface ComposerHookOptions {
   readonly log?: (message: string) => void
 }
 
-/** 열린 초안. key는 초안을 연 쓰기 허락마다 다르다. */
+/** 열린 초안. key는 초안을 연 쓰기 허락마다 다르다. 게시글을 쓰는 중에 또 온 게시글 허락은 초안을 새로 열지 않는다. */
 export type OpenDraft = DraftComposerState & { readonly key: number }
 
 export interface ComposerHook {

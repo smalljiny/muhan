@@ -1,11 +1,23 @@
 import type { ExitEdge, RoomNode, ServerEventPayload } from 'shared'
+import { resolveBoard } from '../board/boardGates.js'
 import type { ResolveKnownRoom } from '../exploration/knownPlaces.js'
 import { revealExit, type ExitViewer } from '../exploration/revealExit.js'
 import { trainingRoomClass } from '../progression/classChange.js'
 import { RTRAIN } from '../progression/train.js'
 import { hasFlag, XINVIS } from './door.js'
 import { isExitHidden } from './exitVisibility.js'
-import { F_ISSET, OHIDDN, OSCENE, OINVIS, MHIDDN, MINVIS, MUNKIL, PINVIS } from './hexFlags.js'
+import {
+  F_ISSET,
+  F_SET,
+  OHIDDN,
+  OSCENE,
+  OINVIS,
+  MHIDDN,
+  MINVIS,
+  MUNKIL,
+  PDINVI,
+  PINVIS,
+} from './hexFlags.js'
 import { orderOccupants } from './nameOrder.js'
 import { memoize } from './memoize.js'
 import { detectsInvisible, isHiddenFrom } from './occupantVisibility.js'
@@ -28,9 +40,9 @@ import { createRoomSightJudge, type RoomSightSources } from './roomSightJudge.js
  * 먼저 아래 2번 게이트로 관찰자 시야를 판정해 가려지면 내용이 빈 뷰를 낸다. 보이면 두 번째 인자
  * `sources`의 flags 리졸버로 점유자와 관찰자의 P-flag를 읽어, 관찰자 본인이 아닌 점유자 중
  * `isHiddenFrom`(`world/occupantVisibility.ts`)인 점유자를 빼고(아래 1번 게이트, #247·#229), 관찰자 PDINVI로
- * 아이템·몬스터·출구의 투명 개체 포함 여부를 정한다. 본인 제외는 하지 않는다 — 관찰자 본인은 숨거나 투명해도
- * 싣고 본인 필터는 클라이언트가 수행한다(스펙 §4, 숨어 스펙 D8). 출구 너머의 이름(`exitPlaces`)은 관찰자가 아는
- * 방만 싣는다.
+ * 아이템·몬스터·출구의 투명 개체 포함 여부와, 투명한 게시판을 시설(`services`)에 실을지를 정한다. 본인 제외는
+ * 하지 않는다 — 관찰자 본인은 숨거나 투명해도 싣고 본인 필터는 클라이언트가 수행한다(스펙 §4, 숨어 스펙 D8).
+ * 출구 너머의 이름(`exitPlaces`)은 관찰자가 아는 방만 싣는다.
  *
  * ## 오라클 방 표시의 두 게이트 — 1번은 PDMINV만 남았다
  * 오라클 `room.c` 방 표시는 내용 필터 말고 게이트를 둘 더 갖는다. 2번(광원·실명)은 구현됐고, 1번은 DM 투명
@@ -118,7 +130,10 @@ export function visibleCreatureIds(
   return new Set(visible.map((creature) => creature.instanceId))
 }
 
-/** 관찰자의 투명체 감지 여부로 보이는 범위가 달라지는 개체(XINVIS 출구·OINVIS 아이템·MINVIS 몬스터)가 있으면 true. */
+/**
+ * 관찰자의 투명체 감지 여부로 보이는 범위가 달라지는 개체(XINVIS 출구·OINVIS 아이템·MINVIS 몬스터)가 있으면 true.
+ * 목록에 나오지 않는 장면물(OSCENE)도 센다. 투명한 게시판의 시설이 이것으로 갈린다.
+ */
 function hasInvisibleContent(room: RoomNode): boolean {
   return (
     room.exits.some((exit) => hasFlag(exit.flags, XINVIS)) ||
@@ -147,13 +162,27 @@ interface RoomBase {
   readonly visibleExits: readonly ExitEdge[]
 }
 
-/** 방 플래그와 시설 값의 짝. `services`는 이 차례로 싣는다. */
+/** 방 플래그와 시설 값의 짝. `services`는 이 차례로 싣고, 방 바닥의 물건으로 정하는 게시판을 그 뒤에 싣는다. */
 const ROOM_SERVICES: ReadonlyArray<readonly [flag: number, service: RoomView['services'][number]]> =
   [
     [RSHOPP, 'shop'],
     [RBANK, 'bank'],
     [RPOSTO, 'post'],
   ]
+
+/** 투명체를 감지하는 관찰자를 대신하는 flags. `resolveBoard`는 관찰자 flags에서 PDINVI만 본다. */
+const SEES_INVISIBLE_FLAGS = F_SET('', PDINVI)
+
+/** 방의 시설. 게시판은 `게시판` 명령의 판정을 그대로 써서, 명령이 통하는 관찰자에게만 싣는다. */
+function servicesIn(room: RoomNode, seesInvisible: boolean): RoomView['services'] {
+  // 상점의 창고 방이 있는지는 보지 않는다.
+  const flagged = ROOM_SERVICES.filter(([flag]) => hasFlag(room.flags, flag)).map(
+    ([, service]) => service,
+  )
+  const observerFlags = seesInvisible ? SEES_INVISIBLE_FLAGS : ''
+  const board = resolveBoard(room, observerFlags, { requireSpecial: false })
+  return board.ok ? [...flagged, 'board'] : flagged
+}
 
 /** 관찰자 무관 부분(출구·아이템·몬스터·수련장의 직업·시설). 방 노드와 관찰자의 투명체 감지 여부만으로 정해진다. */
 function projectRoomBase(room: RoomNode, seesInvisible: boolean): RoomBase {
@@ -176,10 +205,7 @@ function projectRoomBase(room: RoomNode, seesInvisible: boolean): RoomBase {
     })),
     // trainingRoomClass는 RTRAIN을 보지 않는다.
     trainingClass: hasFlag(room.flags, RTRAIN) ? trainingRoomClass(room) : null,
-    // 상점의 창고 방이 있는지는 보지 않는다.
-    services: ROOM_SERVICES.filter(([flag]) => hasFlag(room.flags, flag)).map(
-      ([, service]) => service,
-    ),
+    services: servicesIn(room, seesInvisible),
   }
   return { view, visibleExits }
 }

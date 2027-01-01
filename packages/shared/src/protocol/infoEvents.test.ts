@@ -213,7 +213,7 @@ const LOOK_VALID: ReadonlyArray<Record<string, unknown>> = [
     type: 'info:result',
     action: 'look',
     kind: 'room',
-    view: { ...ROOM_VIEW, services: ['shop', 'bank', 'post'] },
+    view: { ...ROOM_VIEW, services: ['shop', 'bank', 'post', 'board'] },
   },
   LOOK_ITEM,
   {

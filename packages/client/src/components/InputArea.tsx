@@ -290,7 +290,7 @@ type LineEntryProps = Omit<CommandInputProps, 'held' | 'saying' | 'disabled'> & 
 function LineEntry({ compose = null, onPointerClose, ...commandInput }: LineEntryProps) {
   if (compose === null) return <CommandInput {...commandInput} />
   return (
-    // 쓰기 허락마다 칸을 새로 만들어 쓰던 글을 버린다.
+    // 초안이 새로 열릴 때마다 칸을 새로 만들어 쓰던 글을 버린다.
     <ComposeBox
       key={compose.draft.key}
       {...compose}

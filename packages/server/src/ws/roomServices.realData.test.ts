@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { resolveBoard } from '../board/boardGates.js'
 import { checkPostOffice } from '../mail/mailGates.js'
 import { makeRoomViewSources } from '../world/roomFixtures.testutil.js'
 import { SIGHT_CARETAKER_CLASS } from '../world/roomSight.js'
@@ -8,8 +9,8 @@ import { checkBankGoldGates, checkBankListGates } from './bankGates.js'
 import { checkShopGates } from './shopGates.js'
 
 /**
- * 방 시설 실데이터 가드 — 기준 월드의 모든 방에서 방 뷰의 `services`와 `품목`, `잔액`, `보관물`, `편지받기`의 방 검사가
- * 같은지 본다. 어두운 방이 가려지면 견줄 수 없으므로 어둠을 보는 직업의 관찰자로 투영한다.
+ * 방 시설 실데이터 가드 — 기준 월드의 모든 방에서 방 뷰의 `services`와 `품목`, `잔액`, `보관물`, `편지받기`, `게시판`의
+ * 방 검사가 같은지 본다. 어두운 방이 가려지면 견줄 수 없으므로 어둠을 보는 직업의 관찰자로 투영한다.
  */
 
 type RoomService = RoomView['services'][number]
@@ -36,6 +37,7 @@ const rooms = [...graph.values()].map((room) => {
       balance: checkBankGoldGates({ action: 'balance', roomFlags, gold: 0 }).ok,
       vault: checkBankListGates({ roomFlags }).ok,
       mail: checkPostOffice(roomFlags, 'read').ok,
+      board: resolveBoard(room, '', { requireSpecial: false }).ok,
     },
   }
 })
@@ -57,6 +59,7 @@ describe('방 뷰의 services — 실데이터', () => {
     ['잔액', 'bank', 'balance'],
     ['보관물', 'bank', 'vault'],
     ['편지받기', 'post', 'mail'],
+    ['게시판', 'board', 'board'],
   ])('%s의 방 검사가 통과하는지와 services에 %s 값이 있는지가 같다', (_command, service, gate) => {
     const mismatched = roomIdsWhere(
       ({ view, gates }) => view.services.includes(service) !== gates[gate],
@@ -68,6 +71,7 @@ describe('방 뷰의 services — 실데이터', () => {
     ['shop', 17],
     ['bank', 2],
     ['post', 1],
+    ['board', 21],
   ])('%s인 방은 %i곳이다', (service, count) => {
     expect(roomIdsWhere(({ view }) => view.services.includes(service))).toHaveLength(count)
   })
