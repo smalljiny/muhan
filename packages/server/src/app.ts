@@ -55,14 +55,18 @@ export function buildApp(deps?: {
   bankWiringInputs?: BankWiringInputs
   /** 로그 수준. 없으면 info다. */
   logLevel?: Env['LOG_LEVEL']
+  /** 참이면 바로 앞의 프록시가 적은 접속 주소를 믿는다. 없으면 믿지 않는다. */
+  trustProxy?: boolean
 }): FastifyInstance {
   // logger를 활성화해 부팅/에러 경로 진단(index.ts의 listen 실패 처리)이 실제로 출력되게 한다.
   // https를 넘기면 Fastify가 https.Server를 만든다(TLS-ready pass-through). Fastify 타입 오버로드가
   // http 경로에 https 키를 거부하므로 분기가 필요하다. dev는 평문 loopback이라 미주입이 기본.
   const logger = { level: deps?.logLevel ?? 'info' }
+  // 숫자 1을 주면 Fastify 5.12.8이 머리글을 아예 믿지 않고, true를 주면 지어낸 주소까지 믿는다.
+  const trustProxy = deps?.trustProxy ? (_address: string, hop: number) => hop === 0 : false
   const app: FastifyInstance = deps?.https
-    ? Fastify({ logger, https: deps.https })
-    : Fastify({ logger })
+    ? Fastify({ logger, trustProxy, https: deps.https })
+    : Fastify({ logger, trustProxy })
   const pingDb = deps?.pingDb
 
   // 루트에 한 번 걸면 캡슐 안의 라우트(`/game`)도 물려받는다.

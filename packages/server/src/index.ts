@@ -306,6 +306,7 @@ async function boot(): Promise<void> {
     liveWorldDeps,
     bankWiringInputs,
     logLevel: config.LOG_LEVEL,
+    trustProxy: config.TRUST_PROXY,
   })
   registerSessionRoutes(app, { ...sessionRoutes, sessionAuth: sessionAuthDeps.sessionAuth })
   const upgradeSockets = trackUpgradeSockets(app)

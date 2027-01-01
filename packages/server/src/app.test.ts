@@ -57,6 +57,7 @@ describe('buildApp deps 타입 — 진입 바인딩 인자 제거(#133)', () => 
       | 'liveWorldDeps'
       | 'bankWiringInputs'
       | 'logLevel'
+      | 'trustProxy'
     >()
   })
 
