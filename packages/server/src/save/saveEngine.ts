@@ -275,11 +275,12 @@ export class SaveEngine {
   /**
    * 큐의 job 종결 통지를 tracker 반납으로 옮긴다.
    *
-   * `acked`(write 성공)와 `discarded`(permanent 실패·재시도 소진·어댑터 미발견) 모두 스냅샷의
-   * 소유권을 놓는다는 점에서 같다 — 전자는 저장소가 최신이 됐고, 후자는 그 스냅샷이 복구 없이
-   * 버려졌다. 어느 쪽도 tracker에 남겨두면 hydrate가 실재하지 않는 "미영속 진행도"를 보게 된다.
-   * `superseded`(같은 키의 더 최신 엔트리가 먼저 수락돼 이 엔트리는 write 없이 종결)도 discard로
-   * 반납한다 — 그 시점 inProgress에는 최신 엔트리가 있어 참조가 다르므로 no-op이 되고, 최신
+   * `acked`(write 성공)와 `discarded`(permanent 실패·재시도 소진·어댑터 미발견·DB에 닿지 못한 시도
+   * 중의 evict) 모두 스냅샷의 소유권을 놓는다는 점에서 같다 — 전자는 저장소가 최신이 됐고, 후자는
+   * 그 스냅샷이 복구 없이 버려졌다. 어느 쪽도 tracker에 남겨두면 hydrate가 실재하지 않는 "미영속
+   * 진행도"를 보게 된다.
+   * `superseded`(같은 키의 더 최신 엔트리가 먼저 수락됐거나 fence의 floor에 걸려 종결)도 discard로
+   * 반납한다 — 최신 엔트리가 있으면 그 시점 inProgress의 참조가 다르므로 no-op이 되고, 최신
    * 엔트리의 소유권은 자기 write 종결까지 유지된다.
    * 반납 조건(참조 동일성)은 DirtyTracker.release가 담당하므로 여기서는 분기만 한다.
    */

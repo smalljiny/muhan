@@ -55,32 +55,33 @@ Story 2까지만 들어가면 DB에 닿지 못한 채 서버를 끌 때 저장�
 
 ## Story List
 
-### [ ] Story 1: DB에 닿지 못한 오류의 판별과 SaveLogger.info
+### [x] Story 1: DB에 닿지 못한 오류의 판별과 SaveLogger.info
 - **Type**: tdd
 - **Goal**: 드라이버 오류에서 "DB에 닿지 못했다"를 가려내는 순수 함수와 복구를 알릴 info 로그 자리를 만든다.
 - **Tasks**:
-  - [ ] T1.1 — isDbUnreachable의 실패하는 단위 시험을 쓴다
+  - [x] T1.1 — isDbUnreachable의 실패하는 단위 시험을 쓴다
     - 새 파일 `packages/server/src/db/isDbUnreachable.test.ts`. 모듈이 없어 실패하는 것을 먼저 확인한다.
     - 참: `MongoServerSelectionError`, `MongoNetworkError`, `MongoNetworkTimeoutError`, `RetryableWriteError` 라벨이 있는 `MongoServerError`(code 91)
     - 거짓: 라벨 없는 `MongoServerError`(code 11000), `MongoNotConnectedError`, `MongoTopologyClosedError`, `DocumentNotFoundError`, `ZodError`, 일반 `Error`, `undefined`, `null`, 문자열, `errorLabels`를 흉내 낸 일반 객체
     - `MongoServerSelectionError`의 생성자는 둘째 인자가 `undefined`면 던진다. `{} as unknown as TopologyDescription`을 넘긴다.
-  - [ ] T1.2 — isDbUnreachable을 구현한다
+  - [x] T1.2 — isDbUnreachable을 구현한다
     - 새 파일 `packages/server/src/db/isDbUnreachable.ts`. `isDbUnreachable(error: unknown): boolean` 하나만 export한다.
     - `MongoServerSelectionError`이거나, `MongoNetworkError`이거나, `MongoError`이면서 `hasErrorLabel('RetryableWriteError')`가 참이면 참이다.
     - 우리가 클라이언트를 닫은 뒤의 오류는 기다려도 붙지 않아 거짓이라는 까닭을 주석에 적는다.
-  - [ ] T1.3 — SaveLogger에 info를 더하고 운영 어댑터를 잇는다
+  - [x] T1.3 — SaveLogger에 info를 더하고 운영 어댑터를 잇는다
     - `packages/server/src/save/logger.ts`: `info(context: Record<string, unknown>, message: string): void`, `NOOP_LOGGER`에도 더한다.
     - `packages/server/src/index.ts`의 `saveLogger`에 `info: (context, message) => app.log.info(context, message),` 한 줄을 더하고, 바로 위 주석의 "`app.log.error`에 위임"을 "`app.log`에 위임"으로 고친다. 다른 줄은 고치지 않는다.
-  - [ ] T1.4 — SaveLogger를 쓰는 테스트 대역에 info를 더한다
+  - [x] T1.4 — SaveLogger를 쓰는 테스트 대역에 info를 더한다
     - `pnpm type-check`가 알려 주는 곳을 모두 고친다. `save/`의 `asyncWriteQueue.test.ts`, `asyncWriteQueue.integration.test.ts`, `saveEngine.test.ts`, `saveEngine.integration.test.ts`, `saveScheduler.test.ts`와 `ws/`의 `reconnectRevert.testutil.ts`, `reconnectRevert.settleFailure.regression.test.ts`다.
     - `info: vi.fn()`만 더하고 단정은 바꾸지 않는다.
-  - [ ] T1.5 — 공통 검사 여섯 가지를 돌린다
+  - [x] T1.5 — 공통 검사 여섯 가지를 돌린다
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/db/isDbUnreachable.test.ts`가 exit 0이고 `Test Files  1 passed (1)`을 찍는다.
-  - [ ] T1.1의 참과 거짓 목록이 모두 시험에 있다.
-  - [ ] `grep -n 'info: (context, message) => app.log.info(context, message)' packages/server/src/index.ts`가 한 줄을 찍는다.
-  - [ ] 기존 시험 파일의 변경이 `info`를 더한 것뿐이고 단정은 그대로다(`git diff`로 확인한다).
-  - [ ] 공통 검사 여섯 가지가 모두 exit 0이다.
+  - [x] `pnpm --filter server exec vitest run src/db/isDbUnreachable.test.ts`가 exit 0이고 `Test Files  1 passed (1)`을 찍는다.
+  - [x] T1.1의 참과 거짓 목록이 모두 시험에 있다.
+  - [x] `grep -n 'info: (context, message) => app.log.info(context, message)' packages/server/src/index.ts`가 한 줄을 찍는다.
+  - [x] 기존 시험 파일의 변경이 `info`를 더한 것뿐이고 단정은 그대로다(`git diff`로 확인한다).
+  - [x] 공통 검사 여섯 가지가 모두 exit 0이다.
+- **Done**: ab54fa7bb3e405bbd2c6a45066f6480b38204b28
 - **Commit**: `feat(server): DB에 닿지 못한 오류를 가려내는 함수와 저장 info 로그를 더한다`
 
 ### [ ] Story 2: DB가 돌아올 때까지 저장 큐가 기다린다
