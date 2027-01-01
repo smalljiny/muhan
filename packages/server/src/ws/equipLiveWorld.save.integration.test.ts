@@ -167,7 +167,9 @@ describe('입어·무장 → 저장 → 재로그인 (실 소켓 · 실 Mongo)',
     send(first, { type: 'item:wear', objectId: armorId })
     expect(await first.s.reader.next()).toEqual({
       type: 'inventory:updated',
-      items: [{ id: armorId, name: ARMOR_NAME, equipped: true, slot: BODY_SLOT }],
+      items: [
+        { id: armorId, name: ARMOR_NAME, equipped: true, slot: BODY_SLOT, equipVerb: 'wear' },
+      ],
     })
     expect(await first.s.reader.next()).toEqual({
       type: 'item:equipped',
@@ -178,7 +180,9 @@ describe('입어·무장 → 저장 → 재로그인 (실 소켓 · 실 Mongo)',
     send(first, { type: 'item:wield', objectId: swordId })
     expect(await first.s.reader.next()).toEqual({
       type: 'inventory:updated',
-      items: [{ id: swordId, name: SWORD_NAME, equipped: true, slot: WIELD_SLOT }],
+      items: [
+        { id: swordId, name: SWORD_NAME, equipped: true, slot: WIELD_SLOT, equipVerb: 'wield' },
+      ],
     })
     expect(await first.s.reader.next()).toEqual({
       type: 'item:equipped',

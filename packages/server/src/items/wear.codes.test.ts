@@ -497,6 +497,36 @@ describe('holdGate 거부 코드', () => {
     expect(holdGate(params)).toEqual({ kind: 'bounced', code: 'alignment' })
   })
 
+  // 거부의 차례(command3.c:891-917) — 두 게이트에 함께 걸리는 입력으로 앞선 게이트의 코드가 나오는지 본다.
+  // 이벤트·임무·귀속은 쥔 칸보다 먼저, 주사위 합은 쥔 칸보다 나중에 본다.
+  it('쥔 칸이 차 있고 dice합 101이면 held-occupied다', () => {
+    const params = holdParams({
+      ndice: 1,
+      sdice: 1,
+      pdice: 100,
+      occupiedSlots: new Set([HELD - 1]),
+    })
+    expect(holdGate(params)).toEqual({ kind: 'rejected', code: 'held-occupied' })
+  })
+
+  it.each([
+    ['OEVENT', { flags: withFlags(OEVENT) }],
+    ['questnum 1', { questnum: 1 }],
+    ['ONEWEV', { flags: withFlags(ONEWEV) }],
+  ] as const)('쥔 칸이 차 있고 %s이면 not-holdable이다', (_label, overrides) => {
+    const params = holdParams({ ...overrides, occupiedSlots: new Set([HELD - 1]) })
+    expect(holdGate(params)).toEqual({ kind: 'rejected', code: 'not-holdable' })
+  })
+
+  it('dice합 101이고 OCLSEL 직업도 맞지 않으면 not-holdable이다', () => {
+    const params = holdParams({ ndice: 1, sdice: 1, pdice: 100, flags: withFlags(OCLSEL) })
+    expect(holdGate(params)).toEqual({ kind: 'rejected', code: 'not-holdable' })
+  })
+
+  it('dice합 100은 쥔다', () => {
+    expect(holdGate(holdParams({ ndice: 1, sdice: 1, pdice: 99 })).kind).toBe('equipped')
+  })
+
   it('HOLD_GATE_REJECT_CODES 집합은 거부 행 코드 집합과 같다', () => {
     const codes = HOLD_REJECT_ROWS.map((row) => (row.expected as { code: string }).code)
     expect(new Set(codes)).toEqual(new Set(HOLD_GATE_REJECT_CODES))

@@ -36,7 +36,7 @@
 | `moneyItem.ts` | `makeMoneyItem(amount, instanceId)` — 금화 바닥 아이템(템플릿 0 미러). 처치 금화 드롭과 `냥` 버리기가 공유한다 |
 | `inventoryOrder.ts` | `insertByInventoryOrder` — 라이브 인벤을 `compareInventoryOrder`(이름 → `adjustment` → `_id` 바이트) 순서 위치에 삽입하고 `{ inventory, index }`(새 배열과 삽입 위치)를 돌려준다. 위치 판정의 단일 출처라 호출부가 다시 찾지 않는다. `insertAllByInventoryOrder`는 이를 차례로 접어 항목별 삽입 시점 위치를 돌려준다(`모두` 줍기·꺼내기) |
 | `equipStats.ts` | `projectEquipStats` — 착용 객체 → `EffectiveStatContext` 기여 필드 compute-on-read 변환. **`findWieldedPair`** — 착용 WIELD 무기 선택의 단일 출처 |
-| `wear.ts` | `wearGate`(방어구)·`readyGate`(무기 장착)·`holdGate`(쥠) 다층 게이트 순수 함수. 거부·소각·튕김을 문구 대신 코드로 돌려준다(`WEAR_GATE_REJECT_CODES`·`READY_GATE_REJECT_CODES`·`HOLD_GATE_REJECT_CODES`) |
+| `wear.ts` | `wearGate`(방어구)·`readyGate`(무기 장착)·`holdGate`(쥠) 다층 게이트 순수 함수. 거부·소각·튕김을 문구 대신 코드로 돌려준다(`WEAR_GATE_REJECT_CODES`·`READY_GATE_REJECT_CODES`·`HOLD_GATE_REJECT_CODES`). `isNeverHoldable`은 누가 쥐어도 거부되는 물건을 가린다 |
 | `wearActor.ts` | `toWearActor(character)`(`gender`가 없으면 여성, `married`는 `spouseName`이 문자열이면 true)·`isBoundOwner`(`keys[2] === character.name`) — 게이트 입력 어댑터 |
 | `equip.ts` | 명령 단위 판정: `resolveWear`·`resolveRemove`·`planRemoveAll`·`resolveReady`·`resolveHold`와 명령별 거부 코드 배열(`WEAR_REJECT_CODES`·`REMOVE_REJECT_CODES`·`READY_REJECT_CODES`·`HOLD_REJECT_CODES`). `planWearAll`을 다시 내보낸다 |
 | `equipAll.ts` | `planWearAll`(`모두` 착용 계획)·`isWearAllAcSkip` — 단일 게이트를 재사용하지 않고 건너뛰기 규칙을 술어 배열로 둔다 |
@@ -98,7 +98,7 @@ flags(hex string) 위에서 `world/hexFlags.js`의 `F_ISSET`으로 비트를 판
 
 - **`wearGate`(방어구, `command3.c` wear 52~194)**: 라우팅(WIELD/HELD/미착용·슬롯 범위 1..MAXWEAR 밖 wearflag는 `not-wearable` 거부) → ①ONOMAG(type===ARMOR) → ②성별(type===ARMOR) → ③shots 소각(`>1001`, questnum==0) → ④레벨/AC(`check_ac`=armor×5·BODY armor×2; `>151 && questnum==0`→burned; `<30`→0; `class<INVINCIBLE && questnum==0 && !ONEWEV && level<check_ac`→rejected) → ⑤결혼(type===ARMOR) → ⑥슬롯 점유 → ⑦파손(shotscur<1) → ⑧성향→bounced → ⑨OCLSEL → ⑩OSIZE. AC 소각은 `<30→0` 리셋 이전에 검사하며, ONEWEV는 레벨 거부만 면제하고 소각은 면제하지 않는다.
 - **`readyGate`(무기 장착 WIELD, `command3.c` ready 691~)**: ①WIELD 아님 거부 → ②마법사 무거운 무기 제한(SHARP/THRUST + dice합>14 + questnum==0 + !ONEWEV + MAGE/CLERIC — 플래그 없는 dice 규칙) → ③성별(SHARP/THRUST 조건부) → ④WIELD 슬롯 점유 → ⑤OCLSEL → ⑥성향→bounced → ⑦OSIZE → ⑧dice 소각(`>39`, questnum==0 && !ONEWEV) → ⑨shots 소각(`>600`, !ONEWEV만 — questnum 무관, ⑧과 비대칭) → ⑩ONSHAT+OALCRT 소각 → ⑪레벨(check_dmg=dice합; FIGHTER−7·ASSASSIN/THIEF−3·PALADIN/RANGER−2; `check_dmg>15 && !ONEWEV && level<check_dmg×3 && questnum==0`) → ⑫ONEWEV 귀속(isBoundOwner 불일치 거부).
-- **`holdGate`(쥠 HELD, `command3.c` hold 860~)**: ①HELD/WIELD 아님 거부 → ②이벤트템/임무템(OEVENT‖questnum>0) → ③귀속템/임무템(ONEWEV‖questnum>0) → ④HELD 슬롯 점유 → ⑤강력무기(dice합>100) → ⑥OCLSEL → ⑦성향→bounced. 통과 시 type 무관하게 equipped=true + HELD 슬롯(16)을 무조건 설정한다(오라클 `type<ARMOR` 분기는 drop된 OWHELD 플래그 전용).
+- **`holdGate`(쥠 HELD, `command3.c` hold 860~)**: ①HELD/WIELD 아님 거부 → ②이벤트템/임무템(OEVENT‖questnum>0) → ③귀속템/임무템(ONEWEV‖questnum>0) → ④HELD 슬롯 점유 → ⑤강력무기(dice합>100) → ⑥OCLSEL → ⑦성향→bounced. 통과 시 type 무관하게 equipped=true + HELD 슬롯(16)을 무조건 설정한다(오라클 `type<ARMOR` 분기는 drop된 OWHELD 플래그 전용). ②③과 ⑤는 술어 둘로 나눠 저마다의 자리에서 부른다. ④가 그 사이에 있어 한 번에 보면 쥔 칸이 찼을 때의 거부 코드가 바뀐다.
 
 저주(OCURSE)는 세 착용 게이트가 검사하지 않는다 — 오라클에서 저주는 탈착(remove) 시점에 작용한다. 탈착 판정은 `equip.ts`의 `resolveRemove`(단일 벗기, OCURSE면 `cursed` 거부)와 `planRemoveAll`(`모두` 벗기, 저주품은 안내 없이 남김)이 `isCursed`로 한다(§착용·벗기·무장·쥐기·장비 명령).
 
@@ -383,6 +383,20 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 - **거부** — 게임 규칙 거부는 `error{rule_rejected, 오라클 문구}` 1개이고 `id`를 `correlationId`로 반향한다. 상태·마킹·관찰 전송·전투상태 재조립이 없다. `모두` 착용·벗기의 빈 결과와 저장 전 검증 실패(`error{internal}`)도 같은 반향을 한다. 라이브 엔트리·방을 못 찾으면 `internal`이다.
 - **관찰자** — `item:observed{wear|remove|wield|hold|bounce}`를 본인을 뺀 같은 방 점유자에게 보낸다. 행위자가 투명(PINVIS)이면 PDINVI가 없는 관찰자에게는 생략한다(#259). `character:stats`는 보내지 않는다(AC·THAC0은 그 이벤트에 실리지 않는다).
 - **상태 변경** — 바뀐 문서마다 `{ ...doc, equipped, slot }` 새 객체로 소지품 배열의 같은 위치를 바꾼 새 배열을 만들어 `liveRegistry.register`한다(위치 불변). 저장 전에 문서마다 소지품 소속·유효 슬롯·`objectSchema`를 검사하고 하나라도 실패하면 로그와 `error{internal}`로 끝내며 상태·마킹·통지가 없다. 성공하면 등록된 전투상태를 한 번 재조립하고([combat.md](combat.md)) 문서마다 `markObjectDirty`를 부른다([save-policy.md](save-policy.md)). 캐릭터 문서는 바뀌지 않아 캐릭터 마킹이 없다.
+
+**소지품 항목의 착용 동사 (`equipVerb`, #559)** — 서버는 소지품 항목마다 그 물건을 착용하는 명령의 종류를 싣는다. 모든 소지품 이벤트가 거치는 `toInventoryItemView`(`ws/inventoryView.ts`)가 아래 표를 위에서부터 보고 정한다. 클라이언트가 원본의 부위 표를 다시 갖지 않도록 `wearflag`가 아니라 명령의 종류를 보낸다.
+
+| 조건 (위에서부터) | `equipVerb` |
+|------|------|
+| `wearflag`가 입는 부위(`isWearableFlag`) | `wear` |
+| `wearflag`가 WIELD(20) | `wield` |
+| `wearflag`가 HELD(17)이고, 사용 동사(`useVerb`)가 없고, 늘 거부되는 물건이 아님 | `hold` |
+| 그 밖(`wearflag` 0과 범위 밖 포함) | 생략 |
+
+- **늘 거부되는 물건** — 누가 쥐어도 원본이 거부하는 이벤트(OEVENT)·임무(`questnum > 0`)·귀속(ONEWEV) 물건과 주사위 합이 100을 넘는 물건이다(`command3.c:891-907`). `wear.ts`의 `isNeverHoldable`이 판정하고, 그 안의 두 술어를 `holdGate`도 함께 써서 둘이 어긋나지 않는다.
+- **보지 않는 거부** — 직업, 종족, 성별, 레벨, 결혼, 성향, 이미 찬 칸처럼 사람이나 때에 따라 다른 거부는 보지 않는다. 명령을 보내면 서버가 아래 문구로 알린다.
+- **착용한 물건** — 같은 규칙으로 싣는다.
+- **쥘 수 있지만 `hold`가 아닌 것** — 무기는 `wield`이고, 물약·두루마리·막대는 HELD여도 생략한다. 글로 치는 `쥐어`는 그대로 된다.
 
 **거부 코드와 원문** — 판정은 코드를 돌려주고 핸들러가 명령별 표로 원문을 만든다(핸들러 안에 문구 리터럴이 없다). 표는 명령마다 `satisfies Record<<명령>RejectCode, …>`라 코드가 하나 빠지면 타입 검사가 실패하고, `equipMessages.test.ts`가 코드 집합과 원문을 고정한다. 이름이 들어가는 문구의 조사는 [이름의 받침으로 고른다](transport-shell.md#이름-뒤-조사). `<이름>`은 대상 아이템 이름, `<점유물>`은 그 슬롯에 이미 있는 아이템, `<입력>`은 사용자가 친 첫 인자다.
 

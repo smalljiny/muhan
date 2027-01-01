@@ -257,7 +257,7 @@ describe('무기 떨굼 — 자동 반격 알림', () => {
     expect(typesFor(h, A)).toEqual([...NOTICE, 'character:stats'])
     expect(only(h.eventsFor(A), 'inventory:updated')).toEqual({
       type: 'inventory:updated',
-      items: [{ id: sword._id, name: sword.name, equipped: false, slot: null }],
+      items: [{ id: sword._id, name: sword.name, equipped: false, slot: null, equipVerb: 'wield' }],
       refresh: true,
     })
     expect(h.eventsFor(B)).toEqual([])
