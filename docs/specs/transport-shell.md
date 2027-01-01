@@ -30,9 +30,9 @@
 - `src/commandLine/commandHistory.ts`·`useCommandHistory.ts` — 이전 명령의 순수 상태와, 최근 100개의 목록을 `App`에 두는 훅.
 - `src/commandLine/composeDraft.ts` — 글쓰기 칸의 글을 와이어의 줄로 나누고, 보낼 수 없는 까닭과 끝내는 줄을 가리는 순수 함수(§글쓰기 칸).
 - `src/commandLine/composer.ts`·`composerMail.ts`·`composerBoard.ts`·`useComposer.ts` — 글쓰기와 대화의 순수 상태기계와 훅([`mail.md`](mail.md) §composer 계약).
-- `src/components/GameScreen.tsx` — 진입한 뒤의 화면. 왼쪽 `SelfPanel`(스탯·소지품·착용 장비), 가운데 `GameLog`와 `InputArea`, 오른쪽 방 칸(`RoomPanel`)의 세 칸이다. `RoomPanel`은 출구, 몬스터, 이야기 상대, 사람, 사물의 차례로 보이고, `creatures[].unkillable`이 참인 몬스터를 이야기 상대로 나눈다. `SelfPanel`은 방 유무와 무관하게 렌더한다(진입 스냅샷은 방과 별개로 온다). 전송 `status`가 `ready`가 아니면 조작에 `disabled`를 넘긴다. 폭이 1080px 이하이면(`useNarrowViewport.ts`) 한 단이 되어 `ExitRow`와 그 끝의 `GameMenu`, `SettingsPanel`을 더 그리고, 양옆 패널과 `설정` 패널은 `usePanelSheet.ts`와 `SidePanel.tsx`가 아래에서 하나씩 연다(§좁은 화면의 메뉴와 설정 패널). 터치 배치면 `ExitRow`와 `RoomPanel`에 `guardsTaps`를 넘긴다(§터치 화면의 입력줄 여닫기의 두드리던 손가락). 추천 줄의 `더 보기`도 `usePanelSheet.ts`의 `openRoomAt`으로 방 패널을 열고, 그 뒤 이어 떨어진 누름은 `SidePanel.tsx`가 버린다. 폭이 바뀌어도 로그와 입력 영역은 다시 마운트되지 않는다. 품목 표에서 고른 상품과 설정 표가 채울 말은 로그와 입력 영역이 함께 쓰므로 여기서 든다(§로그 안의 표). 싸움 상태와 이벤트는 `InputArea`에 넘긴다. 배치의 기준은 [`DESIGN.md`](../../DESIGN.md)의 "화면별 배치와 모바일"이다.
+- `src/components/GameScreen.tsx` — 진입한 뒤의 화면. 왼쪽 `SelfPanel`(스탯·소지품·착용 장비), 가운데 `GameLog`와 `InputArea`, 오른쪽 방 칸(`RoomPanel`)의 세 칸이다. `RoomPanel`은 출구, 몬스터, 이야기 상대, 사람, 사물의 차례로 보이고, `creatures[].unkillable`이 참인 몬스터를 이야기 상대로 나눈다. `SelfPanel`은 방 유무와 무관하게 렌더한다(진입 스냅샷은 방과 별개로 온다). 전송 `status`가 `ready`가 아니면 조작에 `disabled`를 넘긴다. 폭이 1080px 이하이면(`useNarrowViewport.ts`) 한 단이 되어 `ExitRow`와 그 끝의 `GameMenu`, `SettingsPanel`을 더 그리고, 양옆 패널과 `설정` 패널은 `usePanelSheet.ts`와 `SidePanel.tsx`가 아래에서 하나씩 연다(§좁은 화면의 메뉴와 설정 패널). 터치 배치면 `ExitRow`, `RoomPanel`, `SelfPanel`에 `guardsTaps`를 넘긴다(§터치 화면의 입력줄 여닫기의 두드리던 손가락). 추천 줄의 `더 보기`도 `usePanelSheet.ts`의 `openRoomAt`으로 방 패널을 열고, 그 뒤 이어 떨어진 누름은 `SidePanel.tsx`가 버린다. 폭이 바뀌어도 로그와 입력 영역은 다시 마운트되지 않는다. 품목 표에서 고른 상품과 설정 표가 채울 말은 로그와 입력 영역이 함께 쓰므로 여기서 든다(§로그 안의 표). 싸움 상태와 이벤트는 `InputArea`에 넘긴다. 배치의 기준은 [`DESIGN.md`](../../DESIGN.md)의 "화면별 배치와 모바일"이다.
 - `src/components/RegionMap.tsx`·`useRegionMap.ts`·`src/transport/mapState.ts` — 로그의 자리나 화면 전체에 겹쳐 여는 지역 지도와 그 상태. `map:result`는 로그에 적지 않는다. `지도` 버튼은 방 패널(`MapButton.tsx`)과 좁은 화면의 메뉴에 있다. 기준은 [`region-map.md`](region-map.md)다.
-- `src/components/ExitRow.tsx`·`useStrayTapGuard.ts` — 좁은 화면의 출구 버튼 줄과, 이어 두드리던 자리로 온 다른 일의 버튼의 누름을 가리는 훅. 훅은 키가 같으면 같은 일로 보며, 출구 줄과 방 패널(`RoomPanel.tsx`)이 따로 부른다. 갈 수 있는 출구를 받은 순서로 놓고 끝에 `메뉴`를 둔다. `GameScreen`이 터치 배치에서만 `guardsTaps`를 넘긴다(§터치 화면의 입력줄 여닫기의 두드리던 손가락).
+- `src/components/ExitRow.tsx`·`useStrayTapGuard.ts` — 좁은 화면의 출구 버튼 줄과, 이어 두드리던 자리로 온 다른 일의 버튼의 누름을 가리는 훅. 훅은 키가 같으면 같은 일로 보며, 출구 줄, 방 패널(`RoomPanel.tsx`), 소지품 패널(`InventoryPanel.tsx`)이 따로 부른다. 갈 수 있는 출구를 받은 순서로 놓고 끝에 `메뉴`를 둔다. `GameScreen`이 터치 배치에서만 `guardsTaps`를 넘긴다(§터치 화면의 입력줄 여닫기의 두드리던 손가락).
 - `src/components/GameMenu.tsx` — 좁은 화면의 출구 줄 끝에 두는 `메뉴` 버튼과, 그 위에 뜨는 버튼 묶음(§좁은 화면의 메뉴와 설정 패널). 묶음의 자리는 `메뉴` 버튼의 자리에서 재어 화면을 기준으로 놓는다.
 - `src/components/SettingsPanel.tsx` — 좁은 화면의 `설정` 패널. `캐릭터 설정`, `ChannelFilter`, `TextSizePicker`, `TellSoundCheckbox`, `로그아웃`을 차례로 둔다.
 - `src/components/useSettingsFocus.ts`·`useMovedButtonFocus.ts` — 폭이 바뀌어 사라지는 버튼의 초점을 새 자리로 옮기는 훅. 앞은 설정과 로그아웃, 뒤는 `지도`와 `메뉴`를 맡는다.
@@ -77,7 +77,7 @@
 - `src/components/StatsPanel.tsx` — `character:stats` 스냅샷(`WsClientSnapshot.stats`)을 그리는 순수 컴포넌트(`<section aria-label="스탯">`). 맨 위 이름 자리에 `레벨 <level>`(`<h2>`)을 두고(스냅샷에 이름은 없고, 직업은 번호로 오지만 적지 않는다), 체력·도력은 `현재/최대` 텍스트와 20칸 막대(`Meter20.tsx`, 값은 화면에 보이지 않는 `<meter>`가 전한다)로 보인다. 최대치가 0이면 막대를 빼고 텍스트만 보인다. 이어서 경험치·돈(`<gold>냥`)과 능력치 5개(`힘`·`민첩`·`맷집`·`지식`·`신앙심`, 원작 `command4.c` 문구, 튜플 순서)를 보인다. `stats`가 `null`이면 `스탯 정보를 기다리는 중…`이다. 라이브 영역이 아니다(`aria-live` 없음).
 - `src/components/groupAdjacentNames.ts` — 이웃한 같은 이름 묶음 `groupAdjacentNames(names)`와 표시 `formatNameGroup`(`이름 N개`, N≥2), 묶은 뒤 쉼표로 잇는 `formatNameList(names)`(`단검 2개, 방패`) 순수 함수. `formatNameList`는 `describeEvent`의 `소지품:` 문구와 `describeItemEvent`·`describeEquipEvent`의 이름 목록이, `formatNameGroup`은 `InventoryPanel` 소지품 구역이 쓴다. import 없음.
 - `src/components/wearSlots.ts` — 오라클 `equip_list`(`legacy/muhan/src/command3.c:637-682`) 표시 순서의 착용 슬롯 표 `WEAR_SLOT_ORDER`(20칸, slot = wearflag − 1: 머리·얼굴·목·목·몸·팔·손·손가락×8·다리·발·쥔물건·방패·무기)와 착용품을 그 순서로 라벨과 짝짓는 `orderEquipped`. slot이 `null`·범위 밖인 착용품은 빠지고, 같은 slot이 여럿이면 인벤 순서대로 모두 나온다.
-- `src/components/InventoryPanel.tsx` — 본인 인벤(`WsClientSnapshot.inventory`)을 그리는 순수 컴포넌트(`<section aria-label="소지품">`). `착용 장비` 구역은 `orderEquipped` 순서로 `wearSlots.ts`의 `formatEquippedEntry`가 만든 `<라벨> <이름>`을, `소지품` 구역은 착용품을 뺀 뒤 `groupAdjacentNames`로 묶은 항목을 각각 `<h2>`와 `aria-labelledby` 네이티브 `<ul>`로 보인다. 선택 prop `onDropItem`이 있으면 소지품 행마다(묶음 행은 첫 항목) `<span>텍스트</span>` + `버려` 버튼을, 선택 prop `onRemoveItem`이 있으면 착용 행마다 `<span>라벨 이름</span>` + `벗어` 버튼을 두고 클릭 시 그 항목 id를 넘긴다. 두 구역은 같은 공용 행 컴포넌트를 쓰며, prop이 없으면 버튼 없는 읽기 전용 행이다. `disabled`면 두 종류의 버튼을 모두 비활성화한다. 비면 `걸치고 있는 것이 없습니다.`·`없음.`, `inventory`가 `null`이면 `소지품 정보를 기다리는 중…`이다. 라이브 영역이 아니다(`aria-live`·`listbox`·`grid` 없음).
+- `src/components/InventoryPanel.tsx` — 본인 인벤(`WsClientSnapshot.inventory`)을 그리는 순수 컴포넌트(`<section aria-label="소지품">`). `착용 장비` 구역은 `orderEquipped` 순서로 `wearSlots.ts`의 `formatEquippedEntry`가 만든 `<라벨> <이름>`을, `소지품` 구역은 착용품을 뺀 뒤 `groupAdjacentNames`로 묶은 항목을 각각 `<h2>`와 `aria-labelledby` 네이티브 `<ul>`로 보인다. 선택 prop `onDropItem`이 있으면 소지품 행마다(묶음 행은 첫 항목) `<span>텍스트</span>` + `버려` 버튼을, 선택 prop `onRemoveItem`이 있으면 착용 행마다 `<span>라벨 이름</span>` + `벗어` 버튼을 두고 클릭 시 그 항목 id를 넘긴다. 선택 prop `onUseItem`이 있으면 `useVerb`가 있는 소지품 행의 `버려` 뒤에 `마셔`, `읽어`, `사용` 가운데 하나를 두고 그 동사와 항목 id를 넘긴다. 두 구역은 같은 공용 행 컴포넌트를 쓰며, prop이 없으면 버튼 없는 읽기 전용 행이다. `disabled`면 버튼을 모두 비활성화한다. 선택 prop `guardsTaps`가 참이면 누르던 자리로 온 다른 일의 누름을 버린다(§터치 화면의 입력줄 여닫기의 두드리던 손가락). 비면 `걸치고 있는 것이 없습니다.`·`없음.`, `inventory`가 `null`이면 `소지품 정보를 기다리는 중…`이다. 라이브 영역이 아니다(`aria-live`·`listbox`·`grid` 없음).
 - `src/components/combatLogFilter.ts` — `isCombatLogEvent(event)` 순수 판별 함수. 로그의 `전투` 탭에 보일 이벤트를 가린다. 분류표가 이벤트 타입 전체를 키로 요구해 새 타입을 분류하지 않으면 컴파일 오류가 난다. 몬스터 대화 두 종만 타입 표에서 빼고 `action` 종류의 표로 가리며, 이 표도 빠진 종류가 컴파일 오류가 된다. 전투 탭 대상은 `combat:attacked`·`combat:round`·`combat:observed`·`combat:aggro`·`combat:drainObserved`·`combat:weaponDropped`를 비롯한 전투·주문·기술 이벤트이며 전체 목록은 분류표에 있다. `combat:drainObserved`와 `combat:weaponDropped`는 `combat:aggro`처럼 일시 오류 표시를 지우지 않는다(`src/transport/errorLifetime.ts`). `refresh`가 붙은 `inventory:updated`도 같다. `shared/protocol` 타입만 import한다(`wsClient.ts` 순환 회피).
 - `src/components/streamChannel.ts` — 이벤트를 채팅 채널 9개와 `game`으로 나누는 `streamChannelOf`, 본인 발화 판정 `isSelfAuthored`, 끈 채널을 거르는 `filterEventStream` 순수 함수([`social-chat-ui.md`](social-chat-ui.md) §채널 스트림 필터).
 - `src/components/channelFilterStorage.ts` — 끈 채널 목록을 `localStorage` 값으로 읽고 쓰는 `loadHiddenChannels`·`saveHiddenChannels`. 모든 실패를 삼키고 읽기 실패는 모두 켬으로 돌려준다.
@@ -130,6 +130,7 @@
 - `e2e/fightButtons.spec.ts` — 터치 화면에서 `도망`과 `공격`이 스크롤 없이 함께 보이고 44px 이상인지, 흐린 `도망`의 상자가 그대로이고 눌러도 나가지 않는지, 같은 자리를 이어 누르면 공격이 거듭 나가는지, 처치한 뒤 같은 자리를 두드려도 다른 명령이 나가지 않는지 본다. 가짜 서버를 쓴다. 자리로 누르는 도우미는 `phoneKeyboard.spec.ts`와 함께 `e2e/touchPress.ts`의 것을 쓴다.
 - `e2e/exitTapGuard.spec.ts` — 390px 폭의 터치 화면에서 `북`을 이어 두드리다 방이 바뀌었을 때, 그 자리에 온 `동`은 나가지 않고 쉬었다 누르면 나가는지, 같은 자리에 `북`이 있으면 누른 만큼 나가는지 본다. 가짜 서버를 쓴다.
 - `e2e/roomPanelTapGuard.spec.ts` — 390px 폭의 터치 화면에서 방 패널의 첫 몬스터의 `공격`을 이어 두드리다 그 몬스터가 사라졌을 때, 그 자리에 온 다음 몬스터의 `공격`은 나가지 않고 쉬었다 누르면 나가는지 본다. 가짜 서버를 쓴다.
+- `e2e/selfPanelTapGuard.spec.ts` — 390px 폭의 터치 화면에서 소지품 패널의 첫 물약의 `마셔`를 이어 두드리다 그 물약이 없어졌을 때, 그 자리에 온 다음 물약의 `마셔`는 나가지 않고 쉬었다 누르면 나가는지 본다. 가짜 서버를 쓴다.
 - `e2e/suggestionCues.spec.ts` — 390px 폭의 터치 화면에서 `›`가 붙은 이름과 `더 보기`가 44px 이상이고 줄의 높이가 명령만 있을 때와 같은지, `더 보기`를 이어 두드린 자리에 온 `공격`이 나가지 않고 쉬었다 누르면 나가는지 본다. `공격`은 실제 배치에서 그 자리에 오지 않아 테스트가 옮긴다. 가짜 서버를 쓴다.
 - `e2e/overflowFade.spec.ts` — 390px 폭에서 추천 줄과 출구 줄의 넘친 쪽에만 마스크가 있고 끝까지 밀면 사라지는지, 줄의 자리와 높이가 넘치기 전과 같은지, Tab으로 옮겨 간 버튼이 흐린 자리 밖에 있는지, 처음 자리에서 `도망`이 흐려지지 않는지, 끊긴 동안 줄이 받은 초점의 테두리가 잘리지 않는지, 글자 크기만 바꿔도 출구 줄의 흐림을 다시 정하는지 본다. 가짜 서버를 쓴다.
 - `e2e/exitMap.spec.ts`·`e2e/regionMap.spec.ts`·`e2e/regionMapPhone.spec.ts` — 인접 지도와 지역 지도의 배치와 조작을 넓은 화면과 휴대폰에서 본다. 가짜 서버를 쓴다([`region-map.md`](region-map.md)).
@@ -540,6 +541,7 @@ Vite 프록시(`vite.config.ts`)는 CSWSH를 브라우저 실제 Origin으로 �
 | `더 보기`로 방 패널을 연 뒤 | `닫기`와 빈자리까지 패널 안의 모든 누름 |
 | 출구 줄의 출구를 눌러 보낸 뒤 | 24px 안의 이름이 다른 출구 |
 | 방 패널의 출구, `공격`, `대화`, `주워`를 눌러 보낸 뒤 | 24px 안의 다른 일의 버튼 |
+| 소지품 패널의 `버려`, `마셔`, `읽어`, `사용`, `벗어`를 눌러 보낸 뒤 | 24px 안의 다른 일의 버튼 |
 | 글은 그대로인데 `숨어`의 자리가 옮겨진 뒤 | `숨어` |
 
 - 같은 싸움 버튼을 이어 누른 것은 누를 때마다 보낸다. `event.detail`이 2 이상이어도 같다. Enter를 누르고 있어 거듭 난 것만 막는다.
@@ -549,6 +551,8 @@ Vite 프록시(`vite.config.ts`)는 CSWSH를 브라우저 실제 Origin으로 �
 - 출구 줄은 마지막으로 보낸 출구의 이름과 자리를 기준으로 삼는다. 막은 누름은 때만 다시 재고 기준을 바꾸지 않는다. 키보드로 누른 것은 기준도 때도 바꾸지 않는다. `메뉴`는 명령을 보내지 않아 막지 않는다.
 - 방 패널에서 같은 일로 보는 것은 이름이 같은 출구(방이 달라도 같다), 같은 몬스터(`instanceId`)의 `공격`, 같은 상대(`instanceId`)의 `대화`, 모든 `주워`(물건이 달라도 같다)다. 이름이 같아도 다른 몬스터의 `공격`은 다른 일이고, 종류가 다른 버튼은 늘 다른 일이다. 같은 일을 이어 누른 것은 누를 때마다 보낸다.
 - 방 패널의 기준도 마지막으로 보낸 일과 자리이고, 막은 누름은 때만 다시 잰다. 기억은 패널 전체에서 하나라 출구를 누른 자리로 온 `공격`도 막으며, 가려진 방을 거치거나 패널을 닫았다 열어도 남는다. 이 규칙은 키보드나 보조 기술로 누른 것, `지도`, `닫기`를 막지도 기억하지도 않는다.
+- 소지품 패널에서는 버튼의 종류와 물건의 이름(`InventoryItemView.name`)이 모두 같으면 같은 일이고, 이어 누를 때마다 보낸다. 이름이 같으면 다른 물건(묶음의 다음 물건, 부위가 다른 장비)이어도 보낸다. `id`로 비교하지 않는다. 묶음 행의 버튼은 묶음의 첫 물건을 넘기고, 하나를 쓰거나 버리면 첫 물건이 바뀐다. 행의 글로도 비교하지 않는다. 개수가 줄면 `단검 2개`가 `단검`이 되고, 착용 행의 글에는 부위가 붙는다.
+- 소지품 패널의 기준과 막은 누름을 다시 재는 것은 방 패널과 같다. 기억은 패널 전체에서 하나라 소지품을 누른 자리로 온 착용 장비의 `벗어`도 막으며, 패널을 닫았다 열어도 남는다. 방 패널의 기억과는 따로다. 이 규칙은 키보드나 보조 기술로 누른 것과 `닫기`를 막지도 기억하지도 않는다.
 - `숨어`는 둘째와 넷째 줄의 버튼과 달리 키보드로 누르면 바로 나간다.
 
 알려진 한계:
@@ -559,16 +563,17 @@ Vite 프록시(`vite.config.ts`)는 CSWSH를 브라우저 실제 Origin으로 �
 - 싸움 버튼의 기술은 글로 보낸다. 서버는 숨은 몬스터와 별칭도 번호에 세므로 드물게 다른 몬스터에게 갈 수 있다(§추천의 알려진 한계).
 - 키보드가 저절로 내려간 직후 출구와 `도망`의 누름은 막지 않는다.
 - 출구 줄은 마지막으로 보낸 출구의 자리만 지킨다. 두 출구를 번갈아 두드리다 방이 바뀌면, 먼저 누른 자리로 온 다른 출구는 막지 않는다.
-- 방 패널도 마지막으로 보낸 자리만 지킨다. 두 버튼을 번갈아 두드리면, 먼저 누른 자리로 온 다른 일의 버튼은 막지 않는다.
-- 방 패널에서 누르기 직전에 행이 옮겨진 첫 누름은 막지 않는다. 이어 두드린 것이 아니라 이 규칙으로는 가릴 수 없다.
+- 방 패널과 소지품 패널도 저마다 마지막으로 보낸 자리만 지킨다. 두 버튼을 번갈아 두드리면, 먼저 누른 자리로 온 다른 일의 버튼은 막지 않는다.
+- 방 패널과 소지품 패널에서 누르기 직전에 행이 옮겨진 첫 누름은 막지 않는다. 이어 두드린 것이 아니라 이 규칙으로는 가릴 수 없다.
 - 키보드 자체가 120px 이상 낮아지면 내려간 것으로 본다. 화면을 돌릴 때 높이가 폭보다 먼저 바뀌어도 닫힐 수 있다.
 - 대화가 저절로 끝난 순간 키보드로 친 Enter는 쓰던 답을 명령이나 방 말하기로 보낸다.
 - 맞춤이 풀린 뒤 높이의 변화 없이 초점만 돌아오면 다시 맞추지 않는다.
-- `더 보기`로 연 방 패널에서 못 쓰는(`disabled`) 버튼을 두드린 것은 브라우저가 click을 내지 않아 막은 누름으로 세지 않는다. 미연결일 때 연 패널의 흐린 `공격`을 700ms 넘게 두드리다 연결이 돌아오면 다음 누름이 나갈 수 있다. 방 패널에서 두드리던 자리로 온 다른 일의 버튼도 같다.
+- `더 보기`로 연 방 패널에서 못 쓰는(`disabled`) 버튼을 두드린 것은 브라우저가 click을 내지 않아 막은 누름으로 세지 않는다. 미연결일 때 연 패널의 흐린 `공격`을 700ms 넘게 두드리다 연결이 돌아오면 다음 누름이 나갈 수 있다. 방 패널과 소지품 패널에서 두드리던 자리로 온 다른 일의 버튼도 같다.
 - 폭 320px에서는 고른 말의 앞부분만 보이고 줄을 밀어야 다 보인다.
 - 싸움 버튼을 빠르게 이어 누를 때의 느낌과 흐린 `도망`을 스크린 리더가 읽는 것은 실기기에서 확인하지 않았다.
 - 방을 옮긴 뒤 같은 자리에 온 다른 방향으로 바로 꺾을 때 700ms가 답답한지는 실기기에서 확인하지 않았다.
 - 이름이 같은 몬스터가 여럿일 때 700ms를 쉬어야 다음을 공격하는 것이 답답한지는 실기기에서 확인하지 않았다.
+- 여러 물건을 이어 버리거나 장비를 이어 벗을 때 700ms를 쉬어야 하는 것이 답답한지는 실기기에서 확인하지 않았다.
 - `›`가 실기기에서 잘 보이는지, `더 보기`가 줄을 밀어야 보이는 것이 불편한지는 확인하지 않았다.
 - iOS와 Android의 실기기에서는 확인하지 않았다. `입력` 한 번에 키보드가 뜨는지, 120px로 내려간 것을 아는지, 한글을 조합하는 중에 `보내기`나 이야기를 누르면 글자가 남는지가 남아 있다.
 
@@ -1177,5 +1182,10 @@ e2e job 전체는 1분 39초~1분 52초, 같은 런의 `verify` job은 2분 3초
 | 방 패널에서 이름이 같은 다른 몬스터의 `공격`: 막는다(#559) | 아직 싸우지 않는 상대라 새 싸움이 시작되고, 체력이 모자란 채 다음 싸움에 들어갈 수 있다. 추천 줄의 싸움 버튼은 이미 싸우는 상대만 골라 막지 않아도 된다 |
 | 방 패널의 `주워`: 물건이 달라도 막지 않는다(#559) | 떨어진 물건을 이어 줍는 것은 흔한 조작이고, 잘못 주워도 버리면 된다. 물건마다 막으면 하나 주울 때마다 쉬어야 한다 |
 | `메뉴`로 연 방 패널: 누르던 자리로 온 버튼을 같은 규칙으로 막는다(#559) | 여는 방법과 상관없이 생기는 문제다. 패널을 연 누름은 기억하지 않아 첫 누름은 바로 나간다 |
-| 누르던 자리로 온 버튼을 가리는 훅: 출구 줄과 방 패널이 함께 쓴다(#559) | 규칙이 같고 비교하는 키만 다르다. 따로 만들면 700ms와 다시 재는 규칙이 두 벌이 된다 |
+| 누르던 자리로 온 버튼을 가리는 훅: 출구 줄, 방 패널, 소지품 패널이 함께 쓴다(#559) | 규칙이 같고 비교하는 키만 다르다. 따로 만들면 700ms와 다시 재는 규칙이 여러 벌이 된다 |
 | 방 패널에서 누르던 자리의 막음: 터치 배치에만 둔다(#559) | 이슈가 휴대폰만 다룬다. 출구 줄과 같다 |
+| 소지품 패널에서 같은 일: 버튼의 종류와 물건의 이름으로 정한다(#559) | 회복 물약을 이어 마시는 것은 급할 때 하는 조작이라 느려지면 안 된다. `id`로 비교하면 한 병을 마실 때마다 0.7초를 쉬어야 한다 |
+| 소지품 패널의 `버려`: 물건이 다르면 막는다(#559) | 방 패널의 `주워`와 달리 잘못 누르면 물건을 잃을 수 있다. 모두 보내면 여러 물건을 이어 버리기 편하지만 두 번 두드린 것과 가를 수 없다 |
+| 소지품 패널의 `벗어`: 물건이 다르면 막는다(#559) | 벗는 데는 한 번이면 되고, 되돌리려면 키보드를 열어 명령을 써야 한다. 모두 보내면 싸우는 중에 방어구를 잃을 수 있다 |
+| 소지품 패널의 기억: 방 패널과 나눈다(#559) | 패널은 한 번에 하나만 열리고, 바꿔 여는 데 `메뉴`를 거친다. 화면 전체에서 하나로 두면 기억을 위로 올려 여러 컴포넌트를 거쳐 넘겨야 한다 |
+| 소지품 패널에서 누르던 자리의 막음: 터치 배치에만 둔다(#559) | 이슈가 휴대폰만 다룬다. 방 패널과 같다 |

@@ -20,13 +20,18 @@
 //   (drink)·두루마리 `읽어`(read)·막대 `사용`(zap — 원본 use가 막대를 zap에 넘긴다, command9.c:540)을 두어 그 행 묶음
 //   첫 항목의 동사와 objectId를 넘긴다. 대상 없는 버튼이다. useVerb가 없는 종류(무기·방어구·열쇠 등)와 착용 장비
 //   행에는 두지 않는다 — 원본 use도 소지품만 찾는다(:501).
-import { Fragment, useId } from 'react'
+// - 누르던 자리의 막음(#559): guardsTaps가 참이면(터치 배치), 이어 두드리던 손가락이 그 자리로 온 다른 일의 버튼에
+//   떨어진 누름을 버린다. 버튼의 종류와 물건의 이름이 모두 같으면 같은 일이라 이어 눌러도 보낸다. objectId로
+//   비교하지 않는다 — 묶음에서 하나를 쓰면 첫 항목이 바뀐다. 행의 글로도 비교하지 않는다 — 개수가 줄면 글이 바뀌고
+//   착용 행에는 부위가 붙는다. 키보드로 누른 것은 막지 않고 기억하지도 않는다.
+import { Fragment, useId, type MouseEvent } from 'react'
 import type { ItemUseVerb } from 'shared'
 
 import type { InventoryState } from '../transport/inventoryState'
 import { formatNameGroup, groupAdjacentNames } from './groupAdjacentNames'
 import styles from './InventoryPanel.module.css'
 import panel from './panel.module.css'
+import { useStrayTapGuard } from './useStrayTapGuard'
 import { formatEquippedEntry, orderEquipped } from './wearSlots'
 
 /** 첫 `inventory:snapshot`을 받기 전(진입 직후)의 대체 문구. */
@@ -47,6 +52,13 @@ export interface InventoryPanelProps {
   onUseItem?: (verb: ItemUseVerb, objectId: string) => void
   /** 미연결 시 조작 차단 — 참이면 `버려`·`벗어`·사용 버튼을 모두 비활성화한다. */
   disabled?: boolean
+  /** 누르던 자리로 온 다른 일의 누름을 버릴지. */
+  guardsTaps?: boolean
+}
+
+interface TapGuardProps {
+  /** 버릴 누름이면 참이다. key가 같으면 같은 일로 본다. */
+  readonly isStrayTap: (event: MouseEvent, key: string) => boolean
 }
 
 /** 사용 동사별 버튼 라벨 — 막대는 원본 `사용` 명령으로 보낸다(플랜 T12.2). */
@@ -59,6 +71,8 @@ const USE_LABEL: Readonly<Record<ItemUseVerb, string>> = {
 interface CarriedEntry {
   /** 묶음 첫 항목 id — React key이자 `버려`·사용 버튼이 넘기는 objectId다. */
   readonly id: string
+  /** 서버가 보낸 물건 이름 — 개수를 붙이지 않는다. */
+  readonly name: string
   readonly text: string
   /** 묶음 첫 항목의 사용 동사 — 없으면 사용 버튼이 없다. */
   readonly useVerb: ItemUseVerb | undefined
@@ -76,6 +90,7 @@ function groupCarried(inventory: InventoryState): readonly CarriedEntry[] {
         // `?.`·`??`는 noUncheckedIndexedAccess를 위한 것이며 빈 갈래는 실행되지 않는다.
         {
           id: carried[offset]?.id ?? String(offset),
+          name: group.name,
           text: formatNameGroup(group),
           useVerb: carried[offset]?.useVerb,
         },
@@ -88,13 +103,14 @@ function groupCarried(inventory: InventoryState): readonly CarriedEntry[] {
 
 type ItemAction = ((objectId: string) => void) | undefined
 
-/** 행 버튼 하나 — 라벨과 누를 때 부를 동작. 동작이 없으면 그 버튼을 그리지 않는다. */
+/** 행 버튼 하나 — 라벨, 같은 일을 가리는 키, 누를 때 부를 동작. 동작이 없으면 그 버튼을 그리지 않는다. */
 interface RowButton {
   readonly label: string
+  readonly tapKey: string
   readonly onAction: ItemAction
 }
 
-interface ItemRowProps {
+interface ItemRowProps extends TapGuardProps {
   readonly className: string | undefined
   readonly text: string
   readonly objectId: string
@@ -103,21 +119,23 @@ interface ItemRowProps {
 }
 
 /** 텍스트 + 행동 버튼들 한 행. 그릴 버튼이 없으면 버튼 없는 읽기 전용 행이다. */
-function ItemRow({ className, text, objectId, buttons, disabled }: ItemRowProps) {
-  const shown = buttons.flatMap(({ label, onAction }) =>
-    onAction === undefined ? [] : [{ label, onAction }],
+function ItemRow({ className, text, objectId, buttons, isStrayTap, disabled }: ItemRowProps) {
+  const shown = buttons.flatMap(({ label, tapKey, onAction }) =>
+    onAction === undefined ? [] : [{ label, tapKey, onAction }],
   )
   return (
     <li className={className}>
       <span className={panel.name}>{text}</span>
-      {shown.map(({ label, onAction }) => (
+      {shown.map(({ label, tapKey, onAction }) => (
         <Fragment key={label}>
           {' '}
           <button
             type="button"
             className={panel.action}
             disabled={disabled}
-            onClick={() => onAction(objectId)}
+            onClick={(event) => {
+              if (!isStrayTap(event, tapKey)) onAction(objectId)
+            }}
           >
             {label}
           </button>
@@ -127,13 +145,13 @@ function ItemRow({ className, text, objectId, buttons, disabled }: ItemRowProps)
   )
 }
 
-interface EquippedSectionProps {
+interface EquippedSectionProps extends TapGuardProps {
   inventory: InventoryState
   onRemoveItem: ItemAction
   disabled: boolean | undefined
 }
 
-function EquippedSection({ inventory, onRemoveItem, disabled }: EquippedSectionProps) {
+function EquippedSection({ inventory, onRemoveItem, isStrayTap, disabled }: EquippedSectionProps) {
   const headingId = useId()
   const entries = orderEquipped(inventory)
   return (
@@ -151,7 +169,10 @@ function EquippedSection({ inventory, onRemoveItem, disabled }: EquippedSectionP
               className={panel.plainRow}
               text={formatEquippedEntry(entry)}
               objectId={entry.item.id}
-              buttons={[{ label: '벗어', onAction: onRemoveItem }]}
+              buttons={[
+                { label: '벗어', tapKey: `remove:${entry.item.name}`, onAction: onRemoveItem },
+              ]}
+              isStrayTap={isStrayTap}
               disabled={disabled}
             />
           ))}
@@ -163,7 +184,7 @@ function EquippedSection({ inventory, onRemoveItem, disabled }: EquippedSectionP
 
 type UseAction = InventoryPanelProps['onUseItem']
 
-interface CarriedSectionProps {
+interface CarriedSectionProps extends TapGuardProps {
   inventory: InventoryState
   onDropItem: ItemAction
   onUseItem: UseAction
@@ -176,13 +197,26 @@ function carriedButtons(
   onDropItem: ItemAction,
   onUseItem: UseAction,
 ): readonly RowButton[] {
-  const drop = { label: '버려', onAction: onDropItem }
+  const drop = { label: '버려', tapKey: `drop:${entry.name}`, onAction: onDropItem }
   const verb = entry.useVerb
   if (verb === undefined || onUseItem === undefined) return [drop]
-  return [drop, { label: USE_LABEL[verb], onAction: (id: string) => onUseItem(verb, id) }]
+  return [
+    drop,
+    {
+      label: USE_LABEL[verb],
+      tapKey: `${verb}:${entry.name}`,
+      onAction: (id: string) => onUseItem(verb, id),
+    },
+  ]
 }
 
-function CarriedSection({ inventory, onDropItem, onUseItem, disabled }: CarriedSectionProps) {
+function CarriedSection({
+  inventory,
+  onDropItem,
+  onUseItem,
+  isStrayTap,
+  disabled,
+}: CarriedSectionProps) {
   const headingId = useId()
   const entries = groupCarried(inventory)
   return (
@@ -201,6 +235,7 @@ function CarriedSection({ inventory, onDropItem, onUseItem, disabled }: CarriedS
               text={entry.text}
               objectId={entry.id}
               buttons={carriedButtons(entry, onDropItem, onUseItem)}
+              isStrayTap={isStrayTap}
               disabled={disabled}
             />
           ))}
@@ -216,7 +251,10 @@ export function InventoryPanel({
   onRemoveItem,
   onUseItem,
   disabled,
+  guardsTaps = false,
 }: InventoryPanelProps) {
+  // 기억이 패널 전체에서 하나라, 소지품을 누른 자리로 온 착용 장비의 `벗어`도 막는다.
+  const isStrayTap = useStrayTapGuard(guardsTaps)
   return (
     <section aria-label="소지품" className={styles.inventory}>
       {inventory === null ? (
@@ -227,9 +265,15 @@ export function InventoryPanel({
             inventory={inventory}
             onDropItem={onDropItem}
             onUseItem={onUseItem}
+            isStrayTap={isStrayTap}
             disabled={disabled}
           />
-          <EquippedSection inventory={inventory} onRemoveItem={onRemoveItem} disabled={disabled} />
+          <EquippedSection
+            inventory={inventory}
+            onRemoveItem={onRemoveItem}
+            isStrayTap={isStrayTap}
+            disabled={disabled}
+          />
         </>
       )}
     </section>
