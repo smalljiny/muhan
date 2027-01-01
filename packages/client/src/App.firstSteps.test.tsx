@@ -4,6 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from './App'
 import { driveToEntered, driveToResumed, emit, makeFakeSocket } from './test/appHarness.testutil'
+import { menuButton, menuItem, type MenuItemName } from './test/gameMenu.testutil'
+import { button, PHONE } from './test/phoneKeyboard.testutil'
+import { makeCreatures, makeRoom, roomEvent } from './test/roomFixtures.testutil'
+import { stubViewport } from './test/viewport.testutil'
 import { EVENT_LOG_LIMIT, type SocketLike } from './transport/wsClient'
 
 // 처음 들어온 사람의 안내(docs/specs/transport-shell.md 「처음 들어온 사람의 안내」) — 처음 보이고, 닫으면 다시 나오지 않는지 본다.
@@ -12,6 +16,7 @@ import { EVENT_LOG_LIMIT, type SocketLike } from './transport/wsClient'
 beforeEach(() => localStorage.clear())
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 function renderEntered() {
@@ -107,5 +112,76 @@ describe('App 처음 들어온 사람의 안내', () => {
 
     expect(steps()).toBeNull()
     expect(screen.getByRole('textbox', { name: '내용' })).toHaveValue('안부')
+  })
+})
+
+describe('App 처음 들어온 사람의 안내 — 터치 배치', () => {
+  const MENU_NAMES: readonly MenuItemName[] = ['지도', '소지품', '도움말']
+
+  /** 늑대가 있는 방에 들어온 좁은 화면. */
+  function renderPhone({ coarse }: { coarse: boolean }) {
+    const viewport = stubViewport(PHONE, { coarse })
+    const entered = renderEntered()
+    emit(entered.latest(), roomEvent(makeRoom({ creatures: makeCreatures(['늑대']) })))
+    return { ...entered, ...viewport }
+  }
+
+  const guide = () => within(screen.getByRole('region', { name: '처음 오셨나요?' }))
+  const guideLabels = () =>
+    guide()
+      .getAllByRole('term')
+      .map((term) => term.textContent)
+  const expectTypedGuide = () =>
+    expect(guideLabels()).toEqual(['봐', '동 서 남 북', '늑대 공격', '안녕하세요 말', '도움말'])
+  const expectTouchGuide = () =>
+    expect(guideLabels()).toEqual(['봐', '동 서 남 북', '늑대›', '입력', '메뉴'])
+
+  it('안내의 앞 칸에 적힌 글자가 실제 버튼에 있다', () => {
+    renderPhone({ coarse: true })
+
+    expect(guideLabels()).toEqual(
+      expect.arrayContaining([
+        button('봐').textContent,
+        button('늑대').textContent,
+        button('입력').textContent,
+        menuButton().textContent,
+      ]),
+    )
+    expectTouchGuide()
+  })
+
+  it('안내의 마지막 줄에 적힌 이름이 `메뉴` 안에 있다', () => {
+    renderPhone({ coarse: true })
+
+    const last = guide().getAllByRole('definition').at(-1)?.textContent ?? ''
+    expect(last.replace(/을 엽니다$/, '').split(', ')).toEqual(MENU_NAMES)
+    for (const name of MENU_NAMES) expect(menuItem(name)).toBeInTheDocument()
+  })
+
+  it('터치 배치인지가 바뀌면 글도 바로 바뀐다', () => {
+    const { setCoarse } = renderPhone({ coarse: true })
+    expectTouchGuide()
+
+    setCoarse(false)
+    expectTypedGuide()
+
+    setCoarse(true)
+    expectTouchGuide()
+  })
+
+  it('마우스로 쓰는 좁은 창에서는 칠 글을 적는다', () => {
+    renderPhone({ coarse: false })
+
+    expectTypedGuide()
+  })
+
+  it('터치 배치에서 닫은 안내는 터치 배치가 아니게 되어도 나오지 않는다', async () => {
+    const { user, setCoarse } = renderPhone({ coarse: true })
+    await user.click(dismissButton())
+
+    setCoarse(false)
+
+    expect(gameLog()).toBeInTheDocument()
+    expect(steps()).toBeNull()
   })
 })

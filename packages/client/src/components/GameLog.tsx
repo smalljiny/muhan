@@ -88,6 +88,8 @@ export interface GameLogProps {
   composing?: boolean
   /** 처음 들어온 사람의 안내를 닫았는지와 닫는 함수. 없으면 안내를 보이지 않는다. */
   firstSteps?: FirstStepsState
+  /** 터치 배치인지. 처음 들어온 사람의 안내가 버튼으로 하는 법을 적는다. */
+  touch?: boolean
   /** Tab으로 탭과 로그, 그 안의 버튼에 갈 수 있는지. 거짓이어도 새로 붙는 줄은 스크린 리더가 읽는다. */
   tabbable?: boolean
   /** 화면 전체를 덮는 것에 가려져 누를 수도 읽을 수도 없는지. */
@@ -190,6 +192,7 @@ export function GameLog({
   disabled = false,
   composing = false,
   firstSteps,
+  touch = false,
   tabbable = true,
   inert = false,
   onUnseenTell,
@@ -287,6 +290,7 @@ export function GameLog({
                   <FirstSteps
                     key="first-steps"
                     ref={firstStepsRef}
+                    touch={touch}
                     onDismiss={dismissFirstSteps}
                   />,
                   ...rows.slice(firstStepsIndex),
