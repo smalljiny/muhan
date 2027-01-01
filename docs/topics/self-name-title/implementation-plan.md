@@ -118,43 +118,44 @@ Story는 넷이고 1 → 2 → 3 → 4 순서로 한다. 필수 필드를 shared
   문서와 전투 상태는 바꾸지 않는다.
   ```
 
-### [ ] Story 3: 왼쪽 패널 맨 위에 이름과 직업, 칭호를 보인다
+### [x] Story 3: 왼쪽 패널 맨 위에 이름과 직업, 칭호를 보인다
 
 - **Type**: tdd
 - **Goal**: 패널의 제목이 캐릭터 이름이고 그 아래에 `레벨 2`와 `검사 · 백정`가 보인다. 긴 이름과 칭호가 패널을 옆으로 넘기지 않는다. Story 1과 2가 먼저 있어야 한다.
 - **Tasks**:
-  - [ ] T3.1 — StatsPanel의 실패하는 단위 테스트를 쓴다
+  - [x] T3.1 — StatsPanel의 실패하는 단위 테스트를 쓴다
     - `packages/client/src/components/StatsPanel.test.tsx`: 47-54행의 제목 기대를 이름으로 바꾼다. 제목은 이름, 아래에 `레벨 2`와 `검사 · 백정`.
     - 고른 칭호, 색 표지를 지운 칭호, 35바이트에서 자른 칭호.
     - 칭호를 적지 않는 때: 색 표지만 고른 칭호, 칭호표에 없는 직업(제작 `0`), 칭호가 직업과 같음(무적 `9`, 초인 `10`, 앞뒤 공백이 붙은 고른 칭호 ` 검사 `). 이때 `·`도 없다.
     - 범위 밖 직업 번호(`-1`, `13`)는 `?`만 적는다.
-  - [ ] T3.2 — App의 실패하는 테스트를 쓴다
+  - [x] T3.2 — App의 실패하는 테스트를 쓴다
     - `packages/client/src/App.panels.test.tsx`: `character:stats`가 다시 오면 이름과 칭호가 바뀐다. 다른 캐릭터로 들어오면 새 스탯이 오기 전에 앞 이름이 없고 대기 문구가 보인다(지금의 비우는 규칙을 고정하는 단언).
     - `packages/client/src/App.layout.test.tsx` 64-75행: 제목 목록의 `레벨 2`를 이름으로, 테스트 이름도 맞게 고친다.
-  - [ ] T3.3 — StatsPanel이 이름, 레벨, 직업과 칭호를 그린다
+  - [x] T3.3 — StatsPanel이 이름, 레벨, 직업과 칭호를 그린다
     - `packages/client/src/components/StatsPanel.tsx`: `<h2>`에 이름, 그 아래 한 묶음에 레벨과 직업·칭호를 둔다. `classLabel(class)`와 `displayTitle(title, class, level, true)`를 `shared/protocol`에서 가져와 `·`로 잇는다.
     - 그린 칭호를 `trim()`한 값이 비거나 직업 이름과 같으면 직업만 적는다.
     - 머리 주석의 "레벨이 맨 위 이름 자리에 온다 …"를 고친다.
-  - [ ] T3.4 — StatsPanel.module.css에 이름과 둘째 줄의 모양을 정한다
+  - [x] T3.4 — StatsPanel.module.css에 이름과 둘째 줄의 모양을 정한다
     - 이름: 지금 `.level`의 `--font-size-name`과 줄 높이 1.3을 그대로 쓰고 `overflow-wrap: anywhere`를 더한다.
     - 레벨: `--color-action`. 직업·칭호: 본문색, `min-width: 0`, `overflow-wrap: anywhere`.
     - 둘째 줄은 `flex-wrap: wrap`으로 두어, 모자라면 직업·칭호가 통째로 내려가고 그래도 길면 그 안에서 줄을 바꾼다.
-  - [ ] T3.5 — 대기 문구와 라이브 영역이 아닌 것을 유지한다
+  - [x] T3.5 — 대기 문구와 라이브 영역이 아닌 것을 유지한다
     - `stats`가 `null`일 때의 문구와 `aria-live`가 없다는 기존 단언을 그대로 통과시킨다. `Header.tsx`는 고치지 않는다.
-  - [ ] T3.6 — 가짜 서버 e2e로 줄과 넘침을 확인한다
+  - [x] T3.6 — 가짜 서버 e2e로 줄과 넘침을 확인한다
     - 새 파일 `packages/client/e2e/selfName.spec.ts`. `serveGame`, `screenFit.ts`의 `saveTextSize`, `pickMenu`, `rectOf`, `DESKTOP`과 `brokenText`, `makeStats`/`statsEvent`를 쓴다.
     - 화면 둘(넓은 화면, 폭 320px에서 `메뉴`의 `소지품`으로 연 `#self-panel`)과 글자 크기 셋(`normal`, `large`, `larger`)의 여섯 조합을 돈다.
     - 긴 값: 공백 없는 40자 이름, 공백 없는 35바이트 칭호(`가` 17자 + `a`). `brokenText(패널)`이 빈 배열이고 패널의 `scrollWidth`가 `clientWidth`를 넘지 않는다. 이름과 칭호의 글자가 모두 있다.
     - 보통 값(`나래`, 검사 2레벨): 이름이 한 줄이고, 레벨과 직업·칭호의 세로 자리가 같은 한 줄이다.
     - 긴 이름의 사례가 CSS 줄바꿈을 정말 보는지, `overflow-wrap`을 잠시 빼고 실패하는 것을 확인한 뒤 되돌린다.
 - **Completion Criteria**:
-  - [ ] T3.1과 T3.6, T3.2의 이름·칭호 갱신과 제목 목록의 단언이 구현 전 코드에서 실패하는 것을 확인했다
-  - [ ] `pnpm --filter client exec vitest run src/components/StatsPanel.test.tsx src/App.panels.test.tsx src/App.layout.test.tsx`가 exit 0이다
-  - [ ] `pnpm --filter client exec playwright test e2e/selfName.spec.ts --workers=3`이 exit 0이고 여섯 조합이 모두 실행된다
-  - [ ] `pnpm --filter client exec playwright test e2e/textSize.spec.ts e2e/tightScreens.spec.ts e2e/gameMenu.spec.ts e2e/healthBar.spec.ts e2e/classButtons.spec.ts --workers=3`이 exit 0이다(같은 패널을 쓰는 기존 화면)
-  - [ ] 대기 문구와 `aria-live`가 없다는 기존 단언이 수정 없이 통과하고, `git diff --stat HEAD -- packages/client/src/components/Header.tsx`가 커밋 전에 아무것도 내지 않는다
-  - [ ] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 모두 exit 0이다
-  - [ ] `pnpm exec prettier --check <이 Story에서 고친 packages 아래 파일>`이 exit 0이다
+  - [x] T3.1과 T3.6, T3.2의 이름·칭호 갱신과 제목 목록의 단언이 구현 전 코드에서 실패하는 것을 확인했다
+  - [x] `pnpm --filter client exec vitest run src/components/StatsPanel.test.tsx src/App.panels.test.tsx src/App.layout.test.tsx`가 exit 0이다
+  - [x] `pnpm --filter client exec playwright test e2e/selfName.spec.ts --workers=3`이 exit 0이고 여섯 조합이 모두 실행된다
+  - [x] `pnpm --filter client exec playwright test e2e/textSize.spec.ts e2e/tightScreens.spec.ts e2e/gameMenu.spec.ts e2e/healthBar.spec.ts e2e/classButtons.spec.ts --workers=3`이 exit 0이다(같은 패널을 쓰는 기존 화면)
+  - [x] 대기 문구와 `aria-live`가 없다는 기존 단언이 수정 없이 통과하고, `git diff --stat HEAD -- packages/client/src/components/Header.tsx`가 커밋 전에 아무것도 내지 않는다
+  - [x] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 모두 exit 0이다
+  - [x] `pnpm exec prettier --check <이 Story에서 고친 packages 아래 파일>`이 exit 0이다
+- **Done**: d002c778ce8ac1b8b7c6927424f8a69ce4347f81
 - **Commit**: `feat(client): 왼쪽 패널 맨 위에 이름과 직업, 칭호를 보인다`
   ```
   이름 자리에 있던 레벨을 이름 아래로 내리고 직업과 칭호를 곁에 적는다.

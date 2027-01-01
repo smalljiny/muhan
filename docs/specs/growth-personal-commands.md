@@ -493,7 +493,7 @@ deps `ClassChangeHandlerDeps`는 `liveRegistry`·`resolveRoom`·`combatRegistry`
 
 ## 칭호·묘사
 
-칭호는 직업·레벨로 정해지는 칭호(`lev_title`)를 사용자가 고른 문자열로 덮어쓴다(원본 `set_title` `alias.c:322-351`, `clear_title` `alias.c:353-370`). 묘사는 "당신은 ○○서 있습니다."의 ○○ 자리에 들어가는 짧은 문구다(원본 `description` `command12.c:463-498`). 원본은 칭호를 줄임말 파일의 둘째 구획에, 묘사를 캐릭터 구조체에 두었다. 포트는 둘 다 캐릭터 문서의 선택 필드로 두고, 원본이 칭호·묘사를 그리던 화면(누구·사용자검색·건강·정보·봐)에 싣는다.
+칭호는 직업·레벨로 정해지는 칭호(`lev_title`)를 사용자가 고른 문자열로 덮어쓴다(원본 `set_title` `alias.c:322-351`, `clear_title` `alias.c:353-370`). 묘사는 "당신은 ○○서 있습니다."의 ○○ 자리에 들어가는 짧은 문구다(원본 `description` `command12.c:463-498`). 원본은 칭호를 줄임말 파일의 둘째 구획에, 묘사를 캐릭터 구조체에 두었다. 포트는 둘 다 캐릭터 문서의 선택 필드로 두고, 원본이 칭호·묘사를 그리던 화면(누구·사용자검색·건강·정보·봐)에 싣고, 칭호는 왼쪽 패널이 보는 `character:stats`에도 싣는다(#459).
 
 ### 구성 요소
 
@@ -505,8 +505,8 @@ deps `ClassChangeHandlerDeps`는 `liveRegistry`·`resolveRoom`·`combatRegistry`
 | 저장 필드 `title`·`description` | `packages/shared/src/schema/character.ts` |
 | 순수 적용·송출 정규화 `setTitle`·`clearTitle`·`setDescription`·`emittedTitle`·`emittedDescription`·`titleField` | `packages/server/src/character/titleDescription.ts` |
 | 핸들러 `createTitleDescriptionHandler` — 네 타입을 한 팩토리가 가른다 | `packages/server/src/ws/handlers/titleDescription.ts` |
-| 등록 | `router.ts` — 설정 명령의 `options` 묶음이 있을 때 네 타입 등록(새 deps 필드 없음) |
-| 표시 채우기 | `infoWhoCommand.ts`(누구·사용자검색)·`infoSheetCommand.ts`(건강·정보)·`infoLook.ts`(봐 자신·사람) |
+| 등록 | `router.ts`의 `titleDescription?` 묶음(있을 때만 네 타입 등록), `commandRegistryDeps.ts`의 `titleDescription: wiring.trainDeps` 1줄(수련 deps를 참조 그대로) |
+| 표시 채우기 | `infoWhoCommand.ts`(누구·사용자검색)·`infoSheetCommand.ts`(건강·정보)·`infoLook.ts`(봐 자신·사람)·`characterStatsEvent.ts`(왼쪽 패널) |
 | 입력란 `isTitleDescriptionHandler`·`interpretTitleDescription(handler, parsed, line)` | `packages/client/src/commandLine/interpretTitleDescriptionCommand.ts` |
 | 표시 `describeTitleDescriptionEvent`, 칭호 열 | `packages/client/src/components/describeTitleDescriptionEvent.ts`, `describeWhoEvent.ts`·`describeStatusSheet.ts` |
 
@@ -559,6 +559,7 @@ deps `ClassChangeHandlerDeps`는 `liveRegistry`·`resolveRoom`·`combatRegistry`
 | 건강 첫 줄 | command4.c:50-51 | 칭호 | 없음 |
 | 정보 `[칭  호]` | command4.c:262 | 칭호 | 없음 |
 | 칭호 보기·설정 확인 / 칭호삭제 확인 | alias.c:331·344 / alias.c:368 | 칭호 | 35바이트 / 없음 |
+| 왼쪽 패널의 직업 옆(`StatsPanel.tsx`) | 없음 — 포트의 화면이다(#459) | 칭호 | 35바이트 |
 | 봐(사람·자신) | command2.c:189-192·250-253 | 묘사 | — |
 | 건강 마지막 줄 | command4.c:106 | 묘사 | — |
 
@@ -575,19 +576,21 @@ info:result 누구 접속자·사용자검색·건강·정보의 title?   // 고
 ```
 
 - 폭은 와이어와 저장 모두 `legacyBytesSchema`(`packages/shared/src/protocol/legacyText.ts`)가 본다. `playerTitleTextSchema`는 폭 ≤ 78, 이름 금지 문자 없음, 공백 아닌 글자 하나 이상이다. 묘사 몸통은 `''` 또는 같은 규칙의 폭 ≤ 28이다. 28은 줄 상한 31에서 가장 짧은 동사 `묘`(2)와 공백(1)을 뺀 값이다.
-- 결과는 본인에게만 1건 가는 상태 이벤트라 `correlationId`가 없다. 거부는 `error{rule_rejected, 원문, correlationId: id}` 1건이다.
+- 결과는 본인에게만 가는 상태 이벤트라 `correlationId`가 없다. 명령마다 위 둘 가운데 1건이고, 칭호를 바꾼 명령은 그 뒤에 `character:stats`가 따라간다. 거부는 `error{rule_rejected, 원문, correlationId: id}` 1건이다.
 - 클라이언트 분류: `CLEARS_TRANSIENT_ERROR`는 두 이벤트 true, `COMBAT_LOG_TYPES`는 둘 다 false, 채널 분류는 `game`이다. 프로토콜 번호는 [`transport-protocol.md`](transport-protocol.md)가 담당한다.
 
 ### 서버 흐름
 
-deps는 설정 명령의 `OptionsHandlerDeps`(`liveRegistry`·`markCharacterDirty`) 그대로다. 라이브가 없으면 `error{internal}`이다.
+deps는 `TitleDescriptionHandlerDeps`로, 설정 명령의 `OptionsHandlerDeps`(`liveRegistry`·`markCharacterDirty`)에 시각 `now`와 읽기만 하는 전투상태 조회 `combatRegistry.get`을 더한 것이다. 라이브가 없으면 `error{internal}`이다.
 
 | 명령 | 동작 | 원본 |
 |---|---|---|
 | `showTitle` | `character:title{change:'current'}`. register·마킹 없음 | alias.c:329-334 |
-| `setTitle` | 새 문서 register → `markCharacterDirty` 1회 → `change:'set'` | alias.c:339-345 |
-| `clearTitle` | 칭호가 없으면 거부(확정 없음). 있으면 `''` 대입 → register → 마킹 1회 → `change:'cleared'` | alias.c:359-368 |
+| `setTitle` | 새 문서 register → `markCharacterDirty` 1회 → `change:'set'` → `character:stats` | alias.c:339-345 |
+| `clearTitle` | 칭호가 없으면 거부(확정 없음). 있으면 `''` 대입 → register → 마킹 1회 → `change:'cleared'` → `character:stats` | alias.c:359-368 |
 | `setDescription` | `''`는 지우기, 그 밖은 몸통 + `' '` → register → 마킹 1회 → `character:described`. 값이 같아도 확정한다 | command12.c:480-496 |
+
+**뒤따르는 `character:stats`**(#459) — 왼쪽 패널은 이 이벤트만 보므로 칭호를 바꾼 응답에 바뀐 칭호를 실어 덧붙인다. 접속 중인 체력·도력의 기준은 전투상태라, 등록돼 있으면 `applyVitals`로 얹은 사본으로 이벤트를 만든다. 확정하는 문서와 전투상태는 바꾸지 않는다. 보기, 거부, 묘사에는 붙이지 않는다.
 
 **송출 정규화** — 저장값에는 금지 문자가 있을 수 있으므로 이벤트를 만들 때 `emittedTitle`·`emittedDescription`이 한 번 더 지우고, 이어진 결합 문자를 셋까지만 남긴다(#304). 칭호는 화면이 색 표지와 `}`를 지우고 그리므로 이들을 건너뛰며 센다. 지운 뒤 공백뿐인 칭호는 없는 것으로 본다. 정보 결과는 `titleField`로 펼쳐 칭호가 없으면 `title` 키를 만들지 않는다. 몬스터 묘사는 바뀌지 않는다.
 
@@ -635,11 +638,12 @@ db.characters.updateMany(
 | 길이 재는 때 | 금지 문자를 지우기 전 원문 폭으로 잰다. 동사 폭은 서버가 모르므로 묘사 와이어 상한은 닿을 수 있는 최대 몸통 28이다 | 원본 T2·D3이 원문 줄로 잰다 |
 | 공백만 남는 값 | 입력란이 칭호는 보기, 묘사는 지우기로 바꿔 보낸다 | 정상 입력이 `bad_payload`가 되지 않게 한다(#378과 같은 구멍을 막는다) |
 | 색 코드 | 저장은 코드 포함 원문, 표시에서만 지운다 | 색을 나중에 그려도 데이터가 남는다 |
-| 표시 범위 | 원본 표시 자리 중 포트에 화면이 있는 곳만 잇는다. 방 목록 묘사는 넣지 않는다 | 묘사보기는 원본 기본값이 미설정이고, 넣으면 방 이벤트 계약이 바뀐다 |
-| 영속·deps | 값이 같아도 확정하고, 설정 명령의 deps를 그대로 쓴다. [`save-policy.md`](save-policy.md) 마킹 순서 표에 행을 두지 않는다 | 줄임말·설정과 같은 캐릭터 한 문서 경로다 |
+| 표시 범위 | 원본 표시 자리 중 포트에 화면이 있는 곳과 포트의 왼쪽 패널(#459)에 잇는다. 방 목록 묘사는 넣지 않는다 | 묘사보기는 원본 기본값이 미설정이고, 넣으면 방 이벤트 계약이 바뀐다 |
+| 영속·deps | 값이 같아도 확정한다. 확정에 쓰는 deps는 설정 명령과 같고, `character:stats`를 만들 시각과 전투상태 조회는 `OptionsHandlerDeps`가 아니라 따로 둔 묶음에 더한다(#459). 설정 명령은 전투상태를 모르는 것이 보장이다. [`save-policy.md`](save-policy.md) 마킹 순서 표에 행을 두지 않는다 | 줄임말·설정과 같은 캐릭터 한 문서 경로다 |
 | 연속 공백 | 칭호의 앞·안쪽·끝 연속 공백을 줄이지 않고 원본처럼 그대로 저장한다(#384) | 원본이 원문을 그대로 저장한다. 누구 목록은 칭호를 35바이트에서 자르고 줄바꿈은 금지 문자라 다른 사람의 행을 흉내 낼 수 없다 |
 | 확인 줄의 공백 | 칭호·묘사 확인 줄은 `EventLog`의 `MULTILINE_EVENT_TYPES`에 넣어 연속 공백을 보존한다 | 원본이 그대로 찍고(alias.c:344, command12.c:496) 누구·건강·정보·봐 표시도 보존한다 |
-| 색 표지만 넣은 칭호 | 막지 않고 빈칸으로 보여 준다 | 원본과 같은 동작이다 |
+| 칭호를 바꾼 뒤의 패널 | 서버가 `character:stats`를 덧붙인다(#459) | 클라이언트가 `character:title`로 패널을 고치면 출처가 둘이 된다 |
+| 색 표지만 넣은 칭호 | 막지 않고 빈칸으로 보여 준다. 왼쪽 패널은 직업만 적는다 | 원본과 같은 동작이다 |
 
 ### 칭호·묘사 테스트 위치
 
@@ -649,11 +653,12 @@ db.characters.updateMany(
 | `packages/shared/src/schema/character.titleDescription.test.ts` | 선택 필드, 길이만 검사 |
 | `packages/shared/src/naming/playerTitle.test.ts`·`.property.test.ts` | R1~R6 대조 표, 접두·폭 상한(property) |
 | `packages/server/src/character/titleDescription.test.ts` | 적용·송출 정규화, 입력 문서 불변 |
-| `packages/server/src/ws/handlers/titleDescription.test.ts`·`.property.test.ts`·`.markOrder.test.ts` | 응답·거부·확정 횟수, 바뀐 필드 한정(property), register → 마킹 순서 |
+| `packages/server/src/ws/handlers/titleDescription.test.ts`·`.property.test.ts`·`.markOrder.test.ts` | 응답·거부·확정 횟수, 뒤따르는 `character:stats`의 칭호·시각·전투 중 체력과 도력, 바뀐 필드 한정(property), register → 마킹 순서 |
 | `packages/server/src/ws/handlers/infoCommand.titleDescription.test.ts` | 누구·사용자검색·건강·정보·봐의 칭호·묘사 값과 키 없음 |
-| `packages/server/src/ws/router.titleDescription.test.ts`·`titleDescriptionLiveWorld.integration.test.ts` | 조건부 등록, 실소켓 설정·조회·저장·재접속·삭제 |
+| `packages/server/src/ws/router.titleDescription.test.ts`·`titleDescriptionLiveWorld.integration.test.ts` | `titleDescription` 묶음의 조건부 등록, 실소켓 설정·조회·저장·재접속·삭제와 `character:stats`의 칭호 |
 | `packages/client/src/commandLine/interpretTitleDescriptionCommand.test.ts`·`.property.test.ts` | 판정 순서·폭 경계, `bad_payload` 없음(property) |
 | `packages/client/src/components/describeTitleDescriptionEvent.test.ts`·`describeWhoEvent.title.test.ts`·`describeStatusSheet.title.test.ts` | 다섯 문구, 칭호 열과 잘라내기 |
+| `packages/client/src/components/StatsPanel.test.tsx`·`packages/client/e2e/selfName.spec.ts` | 왼쪽 패널의 칭호, 적지 않는 때, 자르기와 줄바꿈 |
 | `packages/client/src/components/GameLog.title.test.tsx` | 칭호·묘사 확인 줄의 연속 공백 보존 |
 
 ## 향상
