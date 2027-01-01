@@ -217,6 +217,9 @@ export function createFrameProcessor(deps: FrameProcessorDeps) {
             // 않는다. sync는 스스로 격리해 던지지 않는다.
             if (!ended) effectiveLiveWorld?.combatState.sync(actor.characterId)
           } else {
+            // 계정을 막으면 `ctx.closed`부터 세운다. 그 전에 줄 선 프레임이 막힌 계정의 캐릭터를 만들거나 지우지
+            // 못하게 한다.
+            if (ctx.closed) break
             // handleSessionFrame은 이제 async라 await한다 — 큐가 프레임 완결 뒤에만 다음 프레임을 태워
             // 공유 상태(state) 동시 변이가 없다.
             await handleSessionFrame(

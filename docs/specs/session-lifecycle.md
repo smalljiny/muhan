@@ -138,7 +138,7 @@ stale 판별의 불변식은 **객체 identity** `registry.get(characterId) === 
 
 관리 명령 `*제한`은 계정의 정지를 저장한 뒤 `ws/adminSessions.ts`의 `disconnect(accountId)`로 그 계정의 접속을 모두 끊는다.
 
-1. 그 계정의 열린 접속 모두에 `ctx.closed`를 먼저 세운다. DB를 기다리던 진입이 깨어나도 `isClosed()` 가드에 걸려 등록되지 않는다. `gameSocket.ts`는 `closed`인 접속에 온 프레임을 버린다.
+1. 그 계정의 열린 접속 모두에 `ctx.closed`를 먼저 세운다. DB를 기다리던 진입이 깨어나도 `isClosed()` 가드에 걸려 등록되지 않는다. `gameSocket.ts`는 `closed`인 접속에 온 프레임을 버리고, `gameFrame.ts`는 그 전에 줄 서 있던 프레임(명령, 캐릭터 만들기와 지우기)을 버린다.
 2. 그 계정의 바인딩마다 `resolveDisconnect(binding, 'restricted')`를 부른다. 끝 명령처럼 grace가 없고, 저장과 점유 정리는 기존 종결 경로가 한다. link-dead 바인딩도 끝난다.
 3. 바인딩이 없던 소켓(캐릭터를 고르거나 들어가는 중)을 정리하고 닫는다.
 

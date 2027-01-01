@@ -170,7 +170,7 @@ docker compose -f compose.prod.yml logs -f server
 
 갱신이나 `down`으로 컨테이너를 새로 만들면 앞 컨테이너의 로그는 사라진다. 남길 로그가 있으면 그 전에 파일로 받는다. `stop server`로 멈춘 뒤에 받으면 끌 때의 기록까지 담긴다. 접속한 사람의 정보가 들어 있을 수 있으므로 백업처럼 저장소 밖에, 다른 사람이 읽지 못하게 둔다.
 
-관리 명령(`*방송`, `*누구`, `*제한`)을 친 기록도 `server` 로그에만 있다. 누가 누구를 제한했는지 나중에 볼 것이면 함께 받아 둔다. `LOG_LEVEL`을 `info`보다 높이면 권한이 없는 시도만 남는다.
+관리 명령(`*방송`, `*누구`, `*제한`)을 친 기록도 `server` 로그에만 있다. 누가 누구를 제한했는지 나중에 볼 것이면 함께 받아 둔다. `LOG_LEVEL`이 `warn`이면 권한이 없는 시도만 남고, 그보다 높으면 아무것도 남지 않는다.
 
 ```bash
 (umask 077; docker compose -f compose.prod.yml logs --no-color --timestamps server > "/<저장소 밖의 폴더>/server-$(date +%Y%m%d-%H%M%S).log")
