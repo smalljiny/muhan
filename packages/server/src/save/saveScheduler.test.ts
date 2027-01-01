@@ -189,7 +189,7 @@ describe('SaveScheduler', () => {
       const enqueue = vi.fn<(job: DirtyEntry) => Promise<void>>(() =>
         Promise.reject(new Error('enqueue 실패')),
       )
-      const logger = { error: vi.fn() }
+      const logger = { error: vi.fn(), info: vi.fn() }
       const scheduler = new SaveScheduler(tracker, { enqueue }, { clock, logger })
 
       tracker.markDirty('characters', 'c1', { v: 1 })
@@ -217,6 +217,7 @@ describe('SaveScheduler', () => {
         error: vi.fn(() => {
           throw new Error('logger 실패')
         }),
+        info: vi.fn(),
       }
       const scheduler = new SaveScheduler(tracker, { enqueue }, { clock, logger })
 
@@ -301,7 +302,7 @@ describe('SaveScheduler', () => {
     /** tracker·queue·scheduler를 프로덕션과 같은 형태로 조립한다(onSettled → ack/discard). */
     function compose(
       adapter: WriteAdapter,
-      options: { logger?: { error: Mock<SaveLogger['error']> }; onSettled?: (entry: DirtyEntry, outcome: WriteOutcome) => void } = {},
+      options: { logger?: { error: Mock<SaveLogger['error']>; info: Mock<SaveLogger['info']> }; onSettled?: (entry: DirtyEntry, outcome: WriteOutcome) => void } = {},
     ): Composed {
       const tracker = new DirtyTracker()
       const settle = vi.fn<(entry: DirtyEntry, outcome: WriteOutcome) => void>((entry, outcome) => {
@@ -379,7 +380,7 @@ describe('SaveScheduler', () => {
       const adapter = vi.fn<WriteAdapter>(() =>
         Promise.reject(new DocumentNotFoundError('characters', 'c1')),
       )
-      const logger = { error: vi.fn<SaveLogger['error']>() }
+      const logger = { error: vi.fn<SaveLogger['error']>(), info: vi.fn<SaveLogger['info']>() }
       const { tracker, queue, scheduler, settle } = compose(adapter, { logger })
       tracker.markDirty('characters', 'c1', { gold: 10 })
 

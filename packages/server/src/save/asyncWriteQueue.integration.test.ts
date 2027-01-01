@@ -174,7 +174,7 @@ describe('AsyncWriteQueue (integration)', () => {
     const spy = vi.fn<WriteAdapter>((id, snapshot) =>
       charRepo.updateById(id, snapshot as Partial<Omit<Character, '_id'>>),
     )
-    const logger = { error: vi.fn() }
+    const logger = { error: vi.fn(), info: vi.fn() }
     const queue = new AsyncWriteQueue({ characters: spy }, logger, { sleep: immediate })
 
     await queue.enqueue(job('characters', 'ghost', { gold: 5 }))
@@ -191,7 +191,7 @@ describe('AsyncWriteQueue (integration)', () => {
     const adapter = vi.fn<WriteAdapter>((id, snapshot) =>
       charRepo.updateById(id, snapshot as Partial<Omit<Character, '_id'>>),
     )
-    const logger = { error: vi.fn() }
+    const logger = { error: vi.fn(), info: vi.fn() }
     const queue = new AsyncWriteQueue({ characters: adapter }, logger, { sleep: immediate })
 
     // 스키마에 없는 키 — strictObject.partial()이 거부해 DB 접근 전에 ZodError를 던진다.
@@ -226,7 +226,7 @@ describe('AsyncWriteQueue (integration)', () => {
   it('transient 에러가 계속되면 1+MAX_RETRIES=4회 호출 후 최종 실패로 폐기하고, Mongo는 미변경', async () => {
     await charRepo.insert(makeCharacter({ _id: 'char-1', gold: 7 }))
     const adapter = vi.fn<WriteAdapter>(() => Promise.reject(new Error('일시적 write 실패')))
-    const logger = { error: vi.fn() }
+    const logger = { error: vi.fn(), info: vi.fn() }
     const queue = new AsyncWriteQueue({ characters: adapter }, logger, { sleep: immediate })
 
     await queue.enqueue(job('characters', 'char-1', { gold: 500 }))

@@ -132,9 +132,10 @@ async function boot(): Promise<void> {
   // 조립한다. 두 인스턴스가 의존하는 app.log는 buildApp이 세우지만, 위임 클로저(saveLogger·worldTickLogger·묶음
   // logger)는 호출 시점(save flush·틱·orphan 폴백, 모두 listen 이후)에만 app.log를 읽으므로 buildApp 전 조립이
   // 안전하다 — 로거를 지연 위임하고 인스턴스는 const로 앞당긴다. 슬롯 register·start·shutdown 순서는 불변이다.
-  // console 금지 — SaveLogger를 app.log.error에 위임하는 어댑터로 구성한다.
+  // console 금지 — SaveLogger를 app.log에 위임하는 어댑터로 구성한다.
   const saveLogger: SaveLogger = {
     error: (context, message) => app.log.error(context, message),
+    info: (context, message) => app.log.info(context, message),
   }
   const saveEngine = new SaveEngine(characters, bank, world, objects, saveLogger)
 
