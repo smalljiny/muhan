@@ -26,8 +26,8 @@ const NOTICE = SERVER_EVENT_SAMPLES['mail:waiting']
 const SHOP: ShopListEvent = {
   type: 'shop:list',
   items: [
-    { name: '단검', price: 300 },
-    { name: '보검', price: 12480 },
+    { name: '단검', price: 300, kind: null },
+    { name: '보검', price: 12480, kind: null },
   ],
 }
 const entry = (

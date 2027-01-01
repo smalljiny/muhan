@@ -16,8 +16,8 @@ describe('describeShopEvent 품목(shop:list)', () => {
     const event: ShopListEvent = {
       type: 'shop:list',
       items: [
-        { name: 'long sword', price: 120 },
-        { name: '단검', price: 30 },
+        { name: 'long sword', price: 120, kind: null },
+        { name: '단검', price: 30, kind: null },
       ],
     }
 
@@ -32,7 +32,7 @@ describe('describeShopEvent 품목(shop:list)', () => {
 
   it('원문의 30칸을 넘는 이름도 자르지 않고 그대로 싣는다(원문 %-30s)', () => {
     const name = '가'.repeat(16)
-    const event: ShopListEvent = { type: 'shop:list', items: [{ name, price: 1 }] }
+    const event: ShopListEvent = { type: 'shop:list', items: [{ name, price: 1, kind: null }] }
 
     expect(describeShopEvent(event)).toBeNull()
     expect(shopTable(event, null).rows[0]?.name).toBe(name)
@@ -182,7 +182,7 @@ describe('describeEvent 상점 위임', () => {
     { type: 'shop:result', action: 'buy', item: '단검', amount: 30 },
     { type: 'shop:observed', action: 'buy', actor: ACTOR, item: '단검' },
     { type: 'shop:list', items: [] },
-    { type: 'shop:list', items: [{ name: '단검', price: 30 }] },
+    { type: 'shop:list', items: [{ name: '단검', price: 30, kind: null }] },
   ])('$type은 describeShopEvent 문구로 그린다', (event) => {
     expect(describeEvent(event)).toBe(describeShopEvent(event))
   })

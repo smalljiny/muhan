@@ -16,10 +16,10 @@ import type { SocketLike } from './transport/wsClient'
 const SHOP = {
   type: 'shop:list',
   items: [
-    { name: '단검', price: 30 },
-    { name: '긴 칼', price: 40 },
-    { name: '긴 창', price: 80 },
-    { name: '30 백금 조각들', price: 10 },
+    { name: '단검', price: 30, kind: null },
+    { name: '긴 칼', price: 40, kind: null },
+    { name: '긴 창', price: 80, kind: null },
+    { name: '30 백금 조각들', price: 10, kind: null },
   ],
 }
 

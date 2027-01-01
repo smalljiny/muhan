@@ -41,7 +41,7 @@ describe('App 상점 명령', () => {
     await user.type(commandInput(), '품목{Enter}')
     expect(sentFramesOfType(send, 'item:shop')).toEqual([{ type: 'item:shop', action: 'list' }])
 
-    emit(socket, { type: 'shop:list', items: [{ name: '단검', price: 30 }] })
+    emit(socket, { type: 'shop:list', items: [{ name: '단검', price: 30, kind: null }] })
 
     const table = screen.getByRole('region', { name: '상품들' })
     const rows = within(table).getAllByRole('listitem')

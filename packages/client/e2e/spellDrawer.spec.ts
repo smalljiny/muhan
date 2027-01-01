@@ -182,7 +182,11 @@ test('닫기를 이어서 두 번 눌러도 그 자리의 다른 것을 누르�
   // 서랍이 닫히면 로그가 내려온다. 줄마다 누를 수 있는 표로 채운다.
   send({
     type: 'shop:list',
-    items: Array.from({ length: 40 }, (_, index) => ({ name: `물건${index}`, price: index + 1 })),
+    items: Array.from({ length: 40 }, (_, index) => ({
+      name: `물건${index}`,
+      price: index + 1,
+      kind: null,
+    })),
   })
   await expect(page.getByRole('log').getByText('물건39')).toBeInViewport()
   await pickMenu(page, '주문')

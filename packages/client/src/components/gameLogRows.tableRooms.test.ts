@@ -11,7 +11,7 @@ import { CHAT_STREAM_CHANNELS, type ChatStreamChannel } from './streamChannel'
 // 표를 받은 방(docs/specs/transport-shell.md 「로그 안의 표」) — 지금 방의 표인지, Tab이 가는 가장 최근 표, 다음 글.
 
 const NOTICE = SERVER_EVENT_SAMPLES['mail:waiting']
-const SHOP: ShopListEvent = { type: 'shop:list', items: [{ name: '단검', price: 30 }] }
+const SHOP: ShopListEvent = { type: 'shop:list', items: [{ name: '단검', price: 30, kind: null }] }
 const EMPTY_LISTING: BoardListingEvent = { type: 'board:listing', entries: [] }
 
 const entry = (number: number): BoardListingEvent['entries'][number] => ({

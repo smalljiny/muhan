@@ -35,10 +35,10 @@ const TABLES: readonly ServerEvent[] = [
   {
     type: 'shop:list',
     items: [
-      { name: '단검', price: 30 },
-      { name: '긴 칼', price: 40 },
-      { name: '긴 창', price: 1_234_567_890 },
-      { name: `${LONG_NAME}${LONG_NAME}`, price: 1_234_567_890 },
+      { name: '단검', price: 30, kind: null },
+      { name: '긴 칼', price: 40, kind: null },
+      { name: '긴 창', price: 1_234_567_890, kind: null },
+      { name: `${LONG_NAME}${LONG_NAME}`, price: 1_234_567_890, kind: null },
     ],
   },
   {

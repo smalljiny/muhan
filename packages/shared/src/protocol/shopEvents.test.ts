@@ -4,7 +4,7 @@ import { shopListEventSchema, shopObservedEventSchema, shopResultEventSchema } f
 
 /**
  * 상점 결과·관찰 이벤트 와이어 계약 테스트(shop-commands 스펙 §3.2 D2, 계획 P2, v32).
- * - shop:list — 창고 물건 이름과 사는 값.
+ * - shop:list — 창고 물건 이름과 사는 값, 종류(v103). 알려 줄 종류가 없으면 null이고 필드는 늘 있다.
  * - shop:result — 본인 결과. lucky는 sell만, broken·downgraded는 repair만, valueKind와 objectId는
  *   value에서 필수이고 다른 action에서는 불허한다(objectId는 v100).
  * - shop:observed — 관찰자 통지. actor는 occupantRef, phase는 repair에서만 필수다.
@@ -17,6 +17,21 @@ const NON_REPAIR = ['buy', 'sell', 'value'] as const
 /** 가치 결과에만 있는 필수 필드. 다른 규칙을 볼 때 이것이 없어서 거부되지 않게 채운다. */
 const VALUE_FIELDS = { valueKind: 'pawn', objectId: 'obj-1' } as const
 const actor = { characterId: 'c1', name: '홍길동' }
+/** 품목의 종류 — 감정 결과의 weaponClass와 category에서 weapon, misc, none을 뺀 값이다. */
+const ITEM_KINDS = [
+  'sharp',
+  'thrust',
+  'blunt',
+  'pole',
+  'missile',
+  'armor',
+  'potion',
+  'scroll',
+  'wand',
+  'container',
+  'key',
+  'light',
+] as const
 
 describe('serverEventSchema (shop:list)', () => {
   it('품목 목록을 받는다(빈 목록 포함)', () => {
@@ -24,8 +39,8 @@ describe('serverEventSchema (shop:list)', () => {
       accepts({
         type: 'shop:list',
         items: [
-          { name: '단검', price: 0 },
-          { name: '갑옷', price: 300 },
+          { name: '단검', price: 0, kind: null },
+          { name: '갑옷', price: 300, kind: null },
         ],
       }),
     ).toBe(true)
@@ -33,12 +48,32 @@ describe('serverEventSchema (shop:list)', () => {
   })
 
   it('빈 이름·음수·소수 가격과 여분 필드, items 누락을 거부한다', () => {
-    expect(accepts({ type: 'shop:list', items: [{ name: '', price: 1 }] })).toBe(false)
-    expect(accepts({ type: 'shop:list', items: [{ name: '단검', price: -1 }] })).toBe(false)
-    expect(accepts({ type: 'shop:list', items: [{ name: '단검', price: 1.5 }] })).toBe(false)
-    expect(accepts({ type: 'shop:list', items: [{ name: '단검', price: 1, x: 1 }] })).toBe(false)
+    expect(accepts({ type: 'shop:list', items: [{ name: '', price: 1, kind: null }] })).toBe(false)
+    expect(accepts({ type: 'shop:list', items: [{ name: '단검', price: -1, kind: null }] })).toBe(
+      false,
+    )
+    expect(accepts({ type: 'shop:list', items: [{ name: '단검', price: 1.5, kind: null }] })).toBe(
+      false,
+    )
+    expect(
+      accepts({ type: 'shop:list', items: [{ name: '단검', price: 1, kind: null, x: 1 }] }),
+    ).toBe(false)
     expect(accepts({ type: 'shop:list', items: [], x: 1 })).toBe(false)
     expect(accepts({ type: 'shop:list' })).toBe(false)
+  })
+
+  it.each([...ITEM_KINDS, null])('종류 %s를 그대로 싣는다', (kind) => {
+    const event = { type: 'shop:list', items: [{ name: '물건', price: 1, kind }] }
+    expect(serverEventSchema.parse(event)).toEqual(event)
+  })
+
+  it('종류가 없으면 거부한다', () => {
+    expect(accepts({ type: 'shop:list', items: [{ name: '물건', price: 1 }] })).toBe(false)
+  })
+
+  // 회귀 시험이다. 필드가 없던 때에도 strict라 거부했다.
+  it.each(['weapon', 'misc', 'none', '', 'sword'])('종류 "%s"를 거부한다', (kind) => {
+    expect(accepts({ type: 'shop:list', items: [{ name: '물건', price: 1, kind }] })).toBe(false)
   })
 
   it('스키마를 index에서 export한다', () => {

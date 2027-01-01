@@ -18,7 +18,7 @@ const OPTIONS: CharacterOptionsEvent = {
   wimpy: 50,
   familyRecall: false,
 }
-const SHOP: ShopListEvent = { type: 'shop:list', items: [{ name: '단검', price: 30 }] }
+const SHOP: ShopListEvent = { type: 'shop:list', items: [{ name: '단검', price: 30, kind: null }] }
 const room = (roomId: number) => roomEvent(makeRoom({ roomId }))
 
 const HIDDEN: OptionsDisplay = { kind: 'hidden' }
