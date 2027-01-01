@@ -317,6 +317,43 @@ for (const [name, viewport] of VIEWPORTS) {
   })
 }
 
+test('320px, 더 크게: 소지품 행의 착용 버튼이 화면 안에 들고 행이 넘치지 않는다', async ({
+  page,
+}) => {
+  const viewport = { width: 320, height: 640 }
+  // 마지막 행이 가장 좁다. 버튼이 셋이고 이름에 띄어 쓴 곳이 없다.
+  const items = inventorySnapshotEvent('entry', [
+    makeItemView({ id: 'e1', name: '낡은 가죽갑옷', equipVerb: 'wear' }),
+    makeItemView({ id: 'e2', name: '작은 등불', equipVerb: 'hold' }),
+    makeItemView({ id: 'e3', name: '만년한철보검자루', equipVerb: 'wield', useVerb: 'drink' }),
+  ])
+  await enter(page, viewport, [items])
+  await pickMenu(page, '소지품')
+  const panel = page.locator('#self-panel')
+  for (const name of ['입어', '쥐어', '무장']) await expect(button(panel, name)).toBeVisible()
+
+  expect(await brokenText(panel)).toEqual([])
+  const rows = panel.getByRole('list', { name: '소지품' }).getByRole('listitem')
+  const sizes = await rows.evaluateAll((all) =>
+    all.map((row) => ({
+      extra: row.scrollWidth - row.clientWidth,
+      labels: [...row.querySelectorAll('button')].map((it) => it.textContent),
+      right: Math.max(
+        ...[...row.querySelectorAll('button')].map((it) => it.getBoundingClientRect().right),
+      ),
+    })),
+  )
+  expect(sizes.map(({ labels }) => labels)).toEqual([
+    ['버려', '입어'],
+    ['버려', '쥐어'],
+    ['버려', '무장', '마셔'],
+  ])
+  for (const { extra, right } of sizes) {
+    expect(extra).toBeLessThanOrEqual(0)
+    expect(right).toBeLessThanOrEqual(viewport.width)
+  }
+})
+
 // 더한 크기에서는 그 크기에서 달라지는 것만 본다.
 for (const [name, viewport, size] of [
   ['390px, 크게', PHONE, 'large'],

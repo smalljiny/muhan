@@ -118,7 +118,9 @@ describe('결혼 — 청혼부터 이혼까지 (실 소켓 · 실 Mongo)', { tim
     const worn = await world.act(A, { type: 'item:wear', objectId: ringIdOf(A) })
     expect(worn.a).toContainEqual({
       type: 'inventory:updated',
-      items: [{ id: ringIdOf(A), name: RING_NAME, equipped: true, slot: RING_SLOT }],
+      items: [
+        { id: ringIdOf(A), name: RING_NAME, equipped: true, slot: RING_SLOT, equipVerb: 'wear' },
+      ],
     })
     const refused = await world.act(D, { type: 'item:wear', objectId: ringIdOf(D), id: 'w1' })
     expect(marriageFrames(refused.d ?? [])).toEqual([

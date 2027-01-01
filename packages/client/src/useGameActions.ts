@@ -3,11 +3,12 @@
 // 보내기에 성공하면 같은 일을 하는 명령 글을 로그에 남긴다. 프레임은 id로 지목하고, 글은 누른 순간의 목록에서 만든다.
 // 목록에서 찾지 못한 대상은 보내기만 한다.
 import { useMemo } from 'react'
-import type { ItemUseVerb } from 'shared'
+import type { ItemEquipVerb, ItemUseVerb } from 'shared'
 
 import {
   castCommandText,
   exitCommandText,
+  ITEM_EQUIP_VERBS,
   ITEM_USE_VERBS,
   PLAIN_COMMAND_TEXT,
   targetCommandText,
@@ -115,6 +116,10 @@ function createGameActions(client: WsClient) {
       ),
     removeItem: (objectId: string) =>
       sendLogged(targetText('벗어', pickWorn(client, objectId)), () => client.removeItem(objectId)),
+    equipItem: (verb: ItemEquipVerb, objectId: string) =>
+      sendLogged(targetText(ITEM_EQUIP_VERBS[verb], pickCarried(client, objectId)), () =>
+        client.equipItem(verb, objectId),
+      ),
     activateItem: (use: ItemUseVerb, objectId: string) =>
       sendLogged(targetText(ITEM_USE_VERBS[use], pickCarried(client, objectId)), () =>
         ITEM_USES[use](client, objectId),

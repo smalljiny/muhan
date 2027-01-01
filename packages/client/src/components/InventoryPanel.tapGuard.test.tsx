@@ -1,8 +1,8 @@
 import { render } from '@testing-library/react'
-import type { InventoryItemView, ItemUseVerb } from 'shared'
+import type { InventoryItemView, ItemEquipVerb, ItemUseVerb } from 'shared'
 import { describe, expect, it } from 'vitest'
 
-import { ITEM_USE_VERBS } from '../commandLine/commandText'
+import { ITEM_EQUIP_VERBS, ITEM_USE_VERBS } from '../commandLine/commandText'
 import { alignClocks } from '../test/alignedClock.testutil'
 import { makeItemView } from '../test/inventoryFixtures.testutil'
 import { enterAt, tapAt } from '../test/suggestionBar.testutil'
@@ -17,6 +17,8 @@ const at = (x: number, y = 0) => ({ x, y })
 
 const carried = (name: string, ids: readonly string[], useVerb?: ItemUseVerb): Items =>
   ids.map((id) => makeItemView({ id, name, useVerb }))
+const wearable = (name: string, ids: readonly string[], equipVerb: ItemEquipVerb): Items =>
+  ids.map((id) => makeItemView({ id, name, equipVerb }))
 const worn = (name: string, id: string, slot: number): Items => [
   makeItemView({ id, name, equipped: true, slot }),
 ]
@@ -25,6 +27,9 @@ const RED = carried('빨간 물약', ['p1'], 'drink')
 const BLUE = carried('파란 물약', ['p2'], 'drink')
 const DAGGER = carried('단검', ['d1'])
 const SHIELD = carried('방패', ['s1'])
+const RING = wearable('금반지', ['e1'], 'wear')
+const SWORD = wearable('장검', ['e2'], 'wield')
+const LAMP = wearable('등불', ['e3'], 'hold')
 const HELMET = worn('투구', 'h1', 6)
 const ARMOR = worn('갑옷', 'a1', 0)
 
@@ -37,6 +42,7 @@ function renderPanel(first: Items, guardsTaps?: boolean) {
       inventory={inventory}
       onDropItem={send('버려')}
       onRemoveItem={send('벗어')}
+      onEquipItem={(verb, id) => send(ITEM_EQUIP_VERBS[verb])(id)}
       onUseItem={(verb, id) => send(ITEM_USE_VERBS[verb])(id)}
       guardsTaps={guardsTaps}
     />
@@ -75,6 +81,33 @@ describe('InventoryPanel의 누르던 자리로 온 다른 일', () => {
       '사용 z1',
     ],
     ['버려 뒤 착용 장비의 벗어', [DAGGER, '버려'], [HELMET, '벗어'], '버려 d1'],
+    [
+      '입어 뒤 다른 물건의 입어',
+      [RING, '입어'],
+      [wearable('은반지', ['e4'], 'wear'), '입어'],
+      '입어 e1',
+    ],
+    [
+      '무장 뒤 다른 무기의 무장',
+      [SWORD, '무장'],
+      [wearable('도끼', ['e5'], 'wield'), '무장'],
+      '무장 e2',
+    ],
+    [
+      '쥐어 뒤 다른 물건의 쥐어',
+      [LAMP, '쥐어'],
+      [wearable('횃불', ['e6'], 'hold'), '쥐어'],
+      '쥐어 e3',
+    ],
+    ['입어 뒤 다른 물건의 버려', [RING, '입어'], [SHIELD, '버려'], '입어 e1'],
+    ['무장 뒤 다른 물건의 버려', [SWORD, '무장'], [SHIELD, '버려'], '무장 e2'],
+    ['쥐어 뒤 다른 물건의 버려', [LAMP, '쥐어'], [SHIELD, '버려'], '쥐어 e3'],
+    ['입어 뒤 물약의 마셔', [RING, '입어'], [RED, '마셔'], '입어 e1'],
+    ['무장 뒤 물약의 마셔', [SWORD, '무장'], [RED, '마셔'], '무장 e2'],
+    ['쥐어 뒤 물약의 마셔', [LAMP, '쥐어'], [RED, '마셔'], '쥐어 e3'],
+    ['입어 뒤 같은 물건의 버려', [RING, '입어'], [RING, '버려'], '입어 e1'],
+    ['입어 뒤 착용 장비의 벗어', [RING, '입어'], [HELMET, '벗어'], '입어 e1'],
+    ['버려 뒤 다른 물건의 입어', [DAGGER, '버려'], [RING, '입어'], '버려 d1'],
   ])('막는다: %s', (_name, [before, pressed], [after, arrived], expected) => {
     const { sent, show } = renderPanel(before, true)
     tapAt(5000, pressed)
@@ -135,6 +168,24 @@ describe('InventoryPanel의 막지 않는 누름', () => {
       '버려',
       [['d1', 'd2'], ['d2']].map((ids) => carried('단검', ids)),
       ['버려 d1', '버려 d2'],
+    ],
+    [
+      '묶음의 입어',
+      '입어',
+      [['e1', 'e2'], ['e2']].map((ids) => wearable('금반지', ids, 'wear')),
+      ['입어 e1', '입어 e2'],
+    ],
+    [
+      '묶음의 무장',
+      '무장',
+      [['e1', 'e2'], ['e2']].map((ids) => wearable('장검', ids, 'wield')),
+      ['무장 e1', '무장 e2'],
+    ],
+    [
+      '묶음의 쥐어',
+      '쥐어',
+      [['e1', 'e2'], ['e2']].map((ids) => wearable('등불', ids, 'hold')),
+      ['쥐어 e1', '쥐어 e2'],
     ],
     [
       '이름은 같고 부위가 다른 장비의 벗어',

@@ -28,7 +28,7 @@ const ROOM = makeRoom({
   ],
 })
 
-// 착용한 것은 버리고 쓰는 동사의 번호에 들지 않고, 벗어는 받은 순서가 아니라 슬롯 순서로 센다.
+// 착용한 것은 버리고 쓰고 입는 동사의 번호에 들지 않고, 벗어는 받은 순서가 아니라 슬롯 순서로 센다.
 const INVENTORY = [
   makeItemView({ id: 'w19', name: '붉은 검', equipped: true, slot: 19 }),
   makeItemView({ id: 'w6', name: '붉은 투구', equipped: true, slot: 6 }),
@@ -135,6 +135,23 @@ const CASES: Readonly<Record<keyof GameActions, readonly Case[]>> = {
       text: '붉은 3 사용',
     },
   ],
+  equipItem: [
+    {
+      press: (a) => a.equipItem('wear', 'o1'),
+      frame: { type: 'item:wear', objectId: 'o1' },
+      text: '붉은 입어',
+    },
+    {
+      press: (a) => a.equipItem('wield', 'o2'),
+      frame: { type: 'item:wield', objectId: 'o2' },
+      text: '붉은 2 무장',
+    },
+    {
+      press: (a) => a.equipItem('hold', 'o3'),
+      frame: { type: 'item:hold', objectId: 'o3' },
+      text: '붉은 3 쥐어',
+    },
+  ],
   train: [{ press: (a) => a.train(), frame: { type: 'progress:train' }, text: '수련' }],
   flee: [{ press: (a) => a.flee(), frame: { type: 'combat:flee' }, text: '도망' }],
   hide: [{ press: (a) => a.hide(), frame: { type: 'world:hide' }, text: '숨어' }],
@@ -173,6 +190,9 @@ const MISSING: readonly [string, (actions: GameActions) => boolean][] = [
   ['마셔', (a) => a.activateItem('drink', '없음')],
   ['읽어', (a) => a.activateItem('read', '없음')],
   ['사용', (a) => a.activateItem('zap', '없음')],
+  ['입어', (a) => a.equipItem('wear', '없음')],
+  ['무장', (a) => a.equipItem('wield', '없음')],
+  ['쥐어', (a) => a.equipItem('hold', '없음')],
   ['몬스터에게 주문', (a) => a.cast('화염', { kind: 'creature', instanceId: '없음' })],
   ['사람에게 주문', (a) => a.cast('화염', { kind: 'player', characterId: '없음' })],
 ]

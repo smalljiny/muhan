@@ -8,7 +8,7 @@ import type { PanelSheet } from './usePanelSheet'
 
 export interface SelfPanelProps extends Pick<
   InventoryPanelProps,
-  'onDropItem' | 'onRemoveItem' | 'onUseItem' | 'disabled' | 'guardsTaps'
+  'onDropItem' | 'onRemoveItem' | 'onEquipItem' | 'onUseItem' | 'disabled' | 'guardsTaps'
 > {
   sheet: PanelSheet
   stats: StatsState | null

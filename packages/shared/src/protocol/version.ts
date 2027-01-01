@@ -188,5 +188,8 @@
  *
  * 96 — combat-state-notice: 본인의 싸움 상태 이벤트 combat:state. 판별 union variant 추가로 구버전이 거부한다. 병합 직전
  * develop 값(95) + 1이며, 앞서면 develop + 1로 다시 매긴다.
+ *
+ * 97 — equip-buttons: 소지품 항목(InventoryItemView)에 착용 명령의 종류 equipVerb. 선택 필드지만 strict 객체라 구버전이
+ * 모르는 키로 거부한다. 병합 직전 develop 값(96) + 1이며, 앞서면 develop + 1로 다시 매긴다.
  */
-export const PROTOCOL_VERSION = 96
+export const PROTOCOL_VERSION = 97

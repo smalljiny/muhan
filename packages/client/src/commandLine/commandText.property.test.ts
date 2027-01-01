@@ -16,6 +16,9 @@ const VERBS: readonly CallableVerb[] = [
   '주워',
   '버려',
   '벗어',
+  '입어',
+  '무장',
+  '쥐어',
   '마셔',
   '읽어',
   '사용',
@@ -63,7 +66,7 @@ function hasReason(verb: CallableVerb, first: string): boolean {
   if (/^-?\d+$/.test(first) || /[A-Z#;]/.test(first)) return true
   // 주문은 주문 이름이 줄 앞에 온다.
   if (first.startsWith('!')) return verb !== '주문'
-  if (first === '모두') return ['주워', '버려', '벗어', '사용'].includes(verb)
+  if (first === '모두') return ['주워', '버려', '벗어', '입어', '사용'].includes(verb)
   if (first.startsWith('모든')) return ['주워', '버려'].includes(verb)
   return first === '백냥' && verb === '버려'
 }

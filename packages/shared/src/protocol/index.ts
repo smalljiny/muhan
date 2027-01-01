@@ -238,7 +238,12 @@ export {
   type MapRoom,
   type MapExit,
 } from './mapEvents.js'
-export { itemUseVerbSchema, type ItemUseVerb } from './inventoryItemView.js'
+export {
+  itemUseVerbSchema,
+  itemEquipVerbSchema,
+  type ItemUseVerb,
+  type ItemEquipVerb,
+} from './inventoryItemView.js'
 export { itemIncinerateCommandSchema, type ItemIncinerateCommand } from './incinerateCommands.js'
 export {
   itemIncineratedEventSchema,

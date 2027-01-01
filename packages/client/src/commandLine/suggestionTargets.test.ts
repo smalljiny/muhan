@@ -116,7 +116,7 @@ describe('종류마다의 동작', () => {
     ])
   })
 
-  it('사용 동사가 없는 소지품은 봐, 버려', () => {
+  it('착용 동사와 사용 동사가 없는 소지품은 봐, 버려', () => {
     expect(ofKind('carried', { inventory: [carried('녹슨 검')] })).toStrictEqual([
       {
         kind: 'carried',
@@ -139,6 +139,29 @@ describe('종류마다의 동작', () => {
     expect(target?.actions).toStrictEqual([
       { label: '봐', text: '붉은 봐' },
       { label: verb, text: `붉은 ${verb}` },
+      { label: '버려', text: '붉은 버려' },
+    ])
+  })
+
+  it.each([
+    ['wear', '입어'],
+    ['wield', '무장'],
+    ['hold', '쥐어'],
+  ] as const)('착용 동사가 %s인 소지품은 봐와 버려 사이에 %s', (equipVerb, verb) => {
+    const [target] = ofKind('carried', { inventory: [carried('붉은 것', { equipVerb })] })
+    expect(target?.actions).toStrictEqual([
+      { label: '봐', text: '붉은 봐' },
+      { label: verb, text: `붉은 ${verb}` },
+      { label: '버려', text: '붉은 버려' },
+    ])
+  })
+
+  it('착용 동사와 사용 동사가 모두 있으면 착용 동사가 먼저다', () => {
+    const inventory = [carried('붉은 것', { equipVerb: 'wield', useVerb: 'drink' })]
+    expect(ofKind('carried', { inventory })[0]?.actions).toStrictEqual([
+      { label: '봐', text: '붉은 봐' },
+      { label: '무장', text: '붉은 무장' },
+      { label: '마셔', text: '붉은 마셔' },
       { label: '버려', text: '붉은 버려' },
     ])
   })
@@ -324,6 +347,13 @@ describe('부를 수 없는 이름', () => {
       ['백냥 주머니', [{ label: '봐', text: '백냥 봐' }]],
       ['모두 검', [{ label: '봐', text: '모두 봐' }]],
       ['도망수치', WIMPY.actions],
+    ])
+  })
+
+  it('모두로 시작하는 이름에는 입어가 없다. 전체를 입는 명령이 된다', () => {
+    const inventory = [carried('모두 갑옷', { equipVerb: 'wear' })]
+    expect(ofKind('carried', { inventory })[0]?.actions).toStrictEqual([
+      { label: '봐', text: '모두 봐' },
     ])
   })
 
