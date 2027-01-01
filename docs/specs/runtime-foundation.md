@@ -1,6 +1,6 @@
 # 런타임 기반 (월드 틱·타이머 확장 지점(seam)·shutdown 정리)
 
-> 무한 월드 상태 엔진(E4)의 기반이 되는 순수 런타임 인프라다. 1Hz 중앙 월드 틱, 타이머 주입 seam 단일화(`util/clock.ts`), graceful shutdown 때의 세션 일괄 종료로 이루어진다. 이동·방 채널(#69)과 스폰·몬스터 AI(#68)는 이 기반에 register로 등록된다.
+> 무한 월드 상태 엔진(E4)의 기반이 되는 순수 런타임 인프라다. 1Hz 중앙 월드 틱, 타이머 주입 seam 단일화(`util/clock.ts`), graceful shutdown 때의 세션 일괄 종료로 이루어진다. 월드 틱이 늦었는지를 재어 1분마다 서버 상태를 로그 한 줄로 남긴다. 이동·방 채널(#69)과 스폰·몬스터 AI(#68)는 이 기반에 register로 등록된다.
 
 ## 개요
 
@@ -9,6 +9,7 @@ E3(전송·세션 계층)는 WS 핸드셰이크, 세션 FSM, 재연결 레지스
 - **1Hz 중앙 월드 틱** (`world/worldClock.ts`)
   - 원본 무한의 `update_game` 1Hz 게이트와 `update_*` modulo 서브시스템 구조를 재현한다(ADR D1).
   - 서버 곳곳에 개별 `setInterval`을 흩어 두지 않는다. 단일 `WorldClock`이 1초 케이던스로 단조 tick 카운터를 올리고, 등록된 슬롯을 각자의 `intervalSec`로 modulo 게이트해 호출한다.
+  - 틱마다 지연과 걸린 시간을 재고, `health/serverHealthLog.ts`가 60틱마다 [서버 상태](#서버-상태-기록-healthserverhealthlogts)를 로그로 남긴다(#209).
 - **타이머 seam 단일화** (`util/clock.ts`)
   - `SchedulerClock`/`IntervalHandle`/`defaultClock`을 단일 출처로 떼어 낸다(#50).
   - `save/saveScheduler`, `ws/heartbeat`, `world/worldClock`이 같은 주입 관용구와 테스트 FakeClock을 공유한다.
@@ -58,10 +59,16 @@ export interface WorldTickSlot {
 export interface WorldTickLogger {
   error(ctx: Record<string, unknown>, msg: string): void
 }
+export interface TickTiming {
+  readonly lagMs: number             // 앞 틱과의 간격에서 1초를 뺀 값(음수면 0)
+  readonly durationMs: number        // 이 틱의 슬롯을 모두 부르는 데 걸린 시간
+}
 export interface WorldClockOptions {
   readonly clock?: SchedulerClock    // 기본 defaultClock
-  readonly logger?: WorldTickLogger  // 슬롯 실패 logger(기본 no-op)
+  readonly logger?: WorldTickLogger  // 슬롯과 재기 콜백의 실패 logger(기본 no-op)
   readonly initialTick?: number      // 카운터 시작값(초, 기본 0). 첫 tick = initialTick + 1
+  readonly nowMs?: () => number      // 재기용 단조 시계(기본 performance.now)
+  readonly onTickMeasured?: (timing: TickTiming) => void  // 틱마다 슬롯을 모두 부른 뒤 한 번
 }
 export function bootTickFromEpochMs(epochMs: number): number  // epoch ms → epoch 초(내림)
 class WorldClock {
@@ -74,10 +81,38 @@ class WorldClock {
 ```
 
 - **케이던스**: 1초(`1000ms`)짜리 `setInterval` 1개를 쓴다. `onTick`은 단조 tick 카운터를 pre-increment(`++tickCounter`)한다. 카운터는 `initialTick`(0 이상 정수, 기본 0)에서 시작하므로 첫 tick은 `initialTick + 1`이다. 정수가 아니거나 음수인 `initialTick`은 생성자가 `RangeError`로 거부한다.
-- **틱 기준**: 운영 부트(`index.ts`)는 `initialTick: bootTickFromEpochMs(Date.now())`를 넘겨 카운터를 epoch 초로 시드한다(`bootTickFromEpochMs(epochMs) = floor(epochMs / 1000)`, 순수 함수). 재시작한 프로세스의 틱이 이전 프로세스의 틱 이상이 되므로, 저장된 `until`과 같은 기준이 재시작을 건너 이어진다. 실제 시각은 부팅 때 한 번만 읽고 매 tick에는 읽지 않는다. 이후에는 1초마다 1씩 단조 증가한다. 매 tick에 시각을 읽으면 이벤트 루프가 늦어질 때 초가 건너뛰어 `tickSec % intervalSec === 0` 슬롯이 실행되지 않을 수 있기 때문이다. `setInterval`은 늦을 수만 있으므로 카운터는 실제 시각 이하로 남는다. 테스트는 `initialTick`을 생략해 0부터 결정적으로 돈다.
+- **틱 기준**: 운영 부트(`index.ts`)는 `initialTick: bootTickFromEpochMs(Date.now())`를 넘겨 카운터를 epoch 초로 시드한다(`bootTickFromEpochMs(epochMs) = floor(epochMs / 1000)`, 순수 함수). 재시작한 프로세스의 틱이 이전 프로세스의 틱 이상이 되므로, 저장된 `until`과 같은 기준이 재시작을 건너 이어진다. 카운터는 실제 시각을 부팅 때 한 번만 읽고 매 tick에는 읽지 않는다. 틱 재기는 단조 시계를 따로 읽으며 카운터를 바꾸지 않는다. 이후 카운터는 1초마다 1씩 단조 증가한다. 매 tick에 시각을 읽으면 이벤트 루프가 늦어질 때 초가 건너뛰어 `tickSec % intervalSec === 0` 슬롯이 실행되지 않을 수 있기 때문이다. `setInterval`은 늦을 수만 있으므로 카운터는 실제 시각 이하로 남는다. 테스트는 `initialTick`을 생략해 0부터 결정적으로 돈다.
 - **슬롯 첫 실행 위상**: 주기 슬롯은 `tickSec % intervalSec === 0`인 틱에 실행되므로 첫 실행이 부팅 뒤 `intervalSec`초가 아니라 epoch 배수 시각이다. 주기가 1초보다 긴 등록 슬롯은 `gameTime`(150초)과 `randomSpawn`(20초)이며, 주기는 그대로이고 첫 실행 위상만 달라진다.
 - **슬롯 컬렉션**: `Set<WorldTickSlot>`. `register`는 slot을 추가하고, 그 slot만 제거하는 해제 함수를 반환한다. 해제 함수는 여러 번 호출해도 안전하다.
-- **logger seam**: 슬롯 실패는 주입받은 `WorldTickLogger.error`로 기록한다. `console`은 쓰지 않는다(`save/logger.ts` 관례를 따름). 기본값은 no-op logger다.
+- **틱 재기**: `onTickMeasured`를 주면 틱마다 `{ lagMs, durationMs }`를 넘긴다. 콜백이 없으면 시계를 읽지 않는다.
+  - `lagMs`는 앞 틱이 시작한 때부터 이 틱이 시작할 때까지의 시간에서 1,000ms를 뺀 값이고, 음수면 0이다. `start()` 뒤의 첫 틱은 0이라 멈춰 있던 시간이 지연으로 잡히지 않는다.
+  - `durationMs`는 슬롯을 모두 부르는 데 걸린 시간이다. 1초보다 짧은 틱 안의 일은 지연에 드러나지 않고, 틱 밖에서 막힌 것은 걸린 시간에 드러나지 않아 둘 다 잰다.
+  - 콜백이 던지면 슬롯의 실패처럼 logger로 기록하고 다음 틱을 계속한다.
+  - 슬롯은 자기가 도는 틱의 걸린 시간을 잴 수 없어 재기를 슬롯으로 만들지 않았다.
+- **logger seam**: 슬롯과 재기 콜백의 실패는 주입받은 `WorldTickLogger.error`로 기록한다. `console`은 쓰지 않는다(`save/logger.ts` 관례를 따름). 기본값은 no-op logger다.
+
+### 서버 상태 기록 (`health/serverHealthLog.ts`)
+
+`createServerHealthLog(deps)`가 `onTickMeasured`에 줄 함수를 돌려준다. 60번 불릴 때마다(약 1분) `서버 상태`라는 문구로 로그 한 줄을 남긴다. 줄에는 수와 시간만 있고 이름, 계정, 주소는 없다.
+
+| 필드 | 값 |
+|---|---|
+| `event` | `server.health` |
+| `uptimeSec` | 프로세스가 뜬 뒤의 초(내림) |
+| `tickLagMaxMs` | 지난 60틱의 가장 큰 `lagMs`(반올림) |
+| `tickDurationMaxMs` | 지난 60틱의 가장 큰 `durationMs`(반올림) |
+| `connections` | 열린 게임 소켓의 수. 로그인 뒤 캐릭터를 고르는 사람도 든다 |
+| `characters` | 월드에 있는 캐릭터의 수. 끊겨서 다시 붙기를 기다리는 사람도 든다 |
+| `creatureLedgers` | 몬스터별 데미지 원장의 수([`combat.md`](./combat.md)) |
+| `savesWaiting` | 저장 큐에 든 저장과 큐의 자리를 기다리는 저장의 수. 다음 주기를 기다리는 변경과 지금 쓰는 하나는 세지 않는다([`save-policy.md`](./save-policy.md)) |
+| `rssMb`, `heapUsedMb` | `process.memoryUsage()`의 `rss`와 `heapUsed`(MiB, 반올림) |
+
+- **수준**: 반올림하기 전의 `lagMs`나 `durationMs`의 최댓값이 1,000 이상이면 `warn`, 아니면 `info`다. `LOG_LEVEL`이 `warn`이면 늦은 1분의 줄만 남고, 더 높으면 남지 않는다.
+- **읽는 때**: 최댓값 둘은 틱마다 모으고, 나머지는 줄을 남길 때 한 번 읽는다.
+- **던질 때**: 값을 읽거나 로그를 남기다 난 오류는 그대로 나가 `WorldClock`이 받는다. 모은 값을 먼저 비우므로 다음 1분은 새로 시작한다.
+- **멈출 때**: 타이머를 따로 두지 않는다. 월드 시계가 멈추면 기록도 멈춘다.
+
+줄을 골라 보는 법과 이상하게 볼 값은 [`deploy.md`](../deploy.md#서버-상태)에 있다.
 
 ### `ShutdownConverger` — shutdown 세션 일괄 종료 헬퍼
 
@@ -140,9 +175,9 @@ SIGTERM/SIGINT를 받으면 `index.ts`의 `gracefulShutdown`이 각 단계를 �
 
 ### 연결 (`index.ts` `boot`)
 
-`boot`는 `new WorldClock({ logger })`를 만든다. 이어서 `registerWorldSlots`로 실제 슬롯(게임시각 `createGameTime().slot` 등)을 `register`하고, `start()`로 1Hz 틱을 시작한다. 슬롯 실패를 격리해 기록하는 logger는 `app.log.error`에 위임한다(`console` 금지). `gracefulShutdown` 클로저는 `worldClock`, `app.wsShutdown`, `app.commandLanes`를 캡처한다.
+`boot`는 `new WorldClock({ logger, initialTick, onTickMeasured })`를 만든다. `onTickMeasured`는 `createServerHealthLog`이고, `WorldClock`이 `buildApp`보다 먼저 만들어지므로 로거와 값을 모두 불릴 때 읽는다. 이 조립은 단위 시험이 덮지 않아 `deploy/smoke.sh`가 상태 줄로 확인한다. 이어서 `registerWorldSlots`로 실제 슬롯(게임시각 `createGameTime().slot` 등)을 `register`하고, `start()`로 1Hz 틱을 시작한다. 슬롯 실패를 격리해 기록하는 logger는 `app.log.error`에 위임한다(`console` 금지). `gracefulShutdown` 클로저는 `worldClock`, `app.wsShutdown`, `app.commandLanes`를 캡처한다.
 
-연결 코드는 기존 관례대로 커버리지에서 제외한다. 정리·정지 로직과 슬롯은 테스트할 수 있는 모듈(`worldClock.ts`·`shutdownConvergence.ts`·`shutdownSequence.ts`·`closeWithDeadline.ts`·`commandLanes.ts`·`gameTime.ts`)에 두고, 등록 순서는 `registerWorldSlots.test.ts`가 검증한다. `SchedulerClock`, `WorldClock`, `ShutdownConverger` 모듈은 각각 단위 커버리지 100%다. 이동·방 서브시스템이 슬롯을 어떻게 쓰는지는 [`movement-rooms.md`](./movement-rooms.md)를 참조한다.
+연결 코드는 기존 관례대로 커버리지에서 제외한다. 정리·정지 로직과 슬롯은 테스트할 수 있는 모듈(`worldClock.ts`·`shutdownConvergence.ts`·`shutdownSequence.ts`·`closeWithDeadline.ts`·`commandLanes.ts`·`gameTime.ts`·`serverHealthLog.ts`)에 두고, 등록 순서는 `registerWorldSlots.test.ts`가 검증한다. `SchedulerClock`, `WorldClock`, `ShutdownConverger` 모듈은 각각 단위 커버리지 100%다. 이동·방 서브시스템이 슬롯을 어떻게 쓰는지는 [`movement-rooms.md`](./movement-rooms.md)를 참조한다.
 
 ## 제약사항
 
@@ -159,7 +194,7 @@ SIGTERM/SIGINT를 받으면 `index.ts`의 `gracefulShutdown`이 각 단계를 �
 - ADR: [`architecture.md`](./architecture.md) §3.3 (D1 런타임 모델 — 1Hz heartbeat + modulo 서브시스템)
 - 세션 일괄 종료 seam: [`session-lifecycle.md`](./session-lifecycle.md) (`resolveDisconnect`·`DisconnectReason`·`listBindings`)
 - 타이머 seam 소비자: [`save-policy.md`](./save-policy.md)(saveScheduler) · [`transport-protocol.md`](./transport-protocol.md)(heartbeat)
-- 이슈: #50(타이머 seam 통일), #56(shutdown 정리), #411(명령 대기, 닫히지 않는 연결 끊기), #34(부모 에픽 E4), #67(본 토픽)
+- 이슈: #50(타이머 seam 통일), #56(shutdown 정리), #411(명령 대기, 닫히지 않는 연결 끊기), #209(틱 재기와 서버 상태 기록), #34(부모 에픽 E4), #67(본 토픽)
 - 후속: #69(E4-1b 이동·방 — 첫 실 슬롯 소비자), #68(E4-2 스폰·AI)
 
 ## Decisions

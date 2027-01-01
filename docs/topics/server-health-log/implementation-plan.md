@@ -184,16 +184,16 @@ Story는 다섯이다. 재기(1), 값 내보이기(2), 모아 남기기와 조�
   경고로 남긴다. 기록하다 난 오류는 월드 시계가 받아 게임은 계속 돈다.
   ```
 
-### [ ] Story 4: 운영 구성 검사가 상태 줄을 확인한다
+### [x] Story 4: 운영 구성 검사가 상태 줄을 확인한다
 
 - **Type**: infra
 - **Goal**: 실제 이미지와 compose로 띄운 서버가 상태 줄을 남기고 값이 모두 수인지 `deploy/smoke.sh`가 본다.
 - **Tasks**:
-  - [ ] T4.1 — smoke.sh에 check_health_log를 더하고 부를 곳을 정한다
+  - [x] T4.1 — smoke.sh에 check_health_log를 더하고 부를 곳을 정한다
     - 파일: `deploy/smoke.sh`. 맨 아래 차례에서 `check_sockets` 바로 뒤, `check_server_stop` 바로 앞에서 부른다.
     - 이 자리의 까닭을 함수 위 주석에 적는다. 서버는 여기까지 한 번만 떴고 소켓 확인의 15초가 이미 지나 덜 기다린다. 맨 끝에 두면 `check_persistence`가 컨테이너를 새로 만든 뒤라 거의 1분을 다시 기다린다.
     - 이 자리에서는 로그에 기동 한 번의 기록만 있다. 마지막으로 뜬 때를 가려내는 `--since`나 시각 견주기를 두지 않는다.
-  - [ ] T4.2 — 서비스 이름 앞머리를 떼고 한 줄 JSON을 읽는다
+  - [x] T4.2 — 서비스 이름 앞머리를 떼고 한 줄 JSON을 읽는다
     - `dc logs --no-color --no-log-prefix server >"$WORK/server.log"`로 받는다. `--no-log-prefix`가 `server-1  | `를 떼어 pino의 한 줄 JSON만 남긴다. `--timestamps`는 시각이 앞에 붙으므로 쓰지 않는다.
     - 로그를 `node`에 바로 잇지 않고 파일로 받는다. 읽는 쪽이 먼저 끝나면 `pipefail` 때문에 검사가 까닭 없이 실패할 수 있다.
     - 읽는 코드는 `FIND_UNWANTED`처럼 작은따옴표 변수에 두고 `node -e "$변수" "$WORK/server.log"`로 돌린다. 줄마다 `JSON.parse`하고 JSON이 아닌 줄은 건너뛴다. `event`가 정확히 `server.health`인 첫 줄에서 아홉 필드(`uptimeSec`, `tickLagMaxMs`, `tickDurationMaxMs`, `connections`, `characters`, `creatureLedgers`, `savesWaiting`, `rssMb`, `heapUsedMb`)의 `typeof`가 `number`인지 본다.
@@ -201,17 +201,18 @@ Story는 다섯이다. 재기(1), 값 내보이기(2), 모아 남기기와 조�
     - `SECONDS`로 75초 기한을 두고 2초마다 다시 본다. 빈 값이면 계속 기다리고, 값이 나오면 `expect_equal '서버 상태 줄의 값이 모두 수다' ok "$result"`로 판정한다. 기한이 지나면 `fail '서버가 상태를 로그에 남긴다' '75초 안에 남기지 않았다'`로 끝낸다.
     - 수준(`info`, `warn`)과 값의 크기는 보지 않는다. CI가 느리면 `warn`이 될 수 있다.
     - bash 3.2에서 도는 문법만 쓴다. `fail`을 `$( … )` 안에서 부르지 않는다.
-  - [ ] T4.3 — 검사가 실패할 수 있는지 두 가지로 확인한다
+  - [x] T4.3 — 검사가 실패할 수 있는지 두 가지로 확인한다
     - `serverHealthLog.ts`의 `event` 값을 잠시 다른 글자로 바꾸고 돌리면 75초 뒤 `not ok - 서버가 상태를 로그에 남긴다`로 끝난다.
     - 읽는 코드의 필드 이름 하나를 잠시 없는 이름으로 바꾸고 돌리면 그 이름을 적은 `not ok`로 끝난다.
     - 둘 다 되돌린 뒤 `git diff --name-only -- packages deploy`가 `deploy/smoke.sh`만 찍는지 본다.
 - **Completion Criteria**:
-  - [ ] `bash -n deploy/smoke.sh`가 exit 0이다.
-  - [ ] T4.3의 두 실행이 적은 문구로 실패하고 exit 1이다.
-  - [ ] `bash deploy/smoke.sh`가 exit 0이고 `ok - 서버 상태 줄의 값이 모두 수다`와 `모두 통과했다.`를 찍는다. 늘어난 시간을 재어 Story 보고에 적는다(기다림은 길어도 75초쯤이다).
-  - [ ] 끝난 뒤 `docker ps -a --filter 'name=muhan-smoke-' -q`가 아무것도 찍지 않는다.
-  - [ ] `git diff --quiet develop -- compose.prod.yml deploy/compose.smoke.yml .github`가 exit 0이다.
-  - [ ] Docker를 쓸 수 없어 로컬에서 돌리지 못했으면 그렇게 보고하고, PR의 `deploy-smoke` job이 통과한 것을 대신 확인한다.
+  - [x] `bash -n deploy/smoke.sh`가 exit 0이다.
+  - [x] T4.3의 두 실행이 적은 문구로 실패하고 exit 1이다.
+  - [x] `bash deploy/smoke.sh`가 exit 0이고 `ok - 서버 상태 줄의 값이 모두 수다`와 `모두 통과했다.`를 찍는다. 늘어난 시간을 재어 Story 보고에 적는다(기다림은 길어도 75초쯤이다).
+  - [x] 끝난 뒤 `docker ps -a --filter 'name=muhan-smoke-' -q`가 아무것도 찍지 않는다.
+  - [x] `git diff --quiet develop -- compose.prod.yml deploy/compose.smoke.yml .github`가 exit 0이다.
+  - [x] Docker를 쓸 수 없어 로컬에서 돌리지 못했으면 그렇게 보고하고, PR의 `deploy-smoke` job이 통과한 것을 대신 확인한다.
+- **Done**: 8a912e15935d20a11157a1b1f71cc6965fcde77c
 - **Commit**: `test(build): 운영 구성 검사가 서버 상태 줄을 확인한다`
   ```
   부팅의 조립은 단위 시험이 덮지 않는다. 실제 이미지로 띄운 서버의
