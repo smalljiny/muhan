@@ -264,7 +264,7 @@ async function boot(): Promise<void> {
     boardStore: boards,
     memoStore: createMemoStore(memos, characters),
     fingerStore: createFingerStore(characters, mails),
-    adminStore: createAdminStore(accounts, {
+    adminStore: createAdminStore(accounts, characters, {
       info: (fields, message) => app.log.info(fields, message),
       warn: (fields, message) => app.log.warn(fields, message),
     }),

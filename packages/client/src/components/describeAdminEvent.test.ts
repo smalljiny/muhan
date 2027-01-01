@@ -8,7 +8,7 @@ import { describeEvent } from './describeEvent'
 // 주소와 마지막 명령을 뺀 것이다. 기대 문자열은 형식을 고정하려고 리터럴로 적는다(열 폭은 EUC-KR 바이트).
 
 type AdminResult = Extract<ServerEvent, { type: 'admin:result' }>
-type AdminUser = AdminResult['users'][number]
+type AdminUser = Extract<AdminResult, { kind: 'users' }>['users'][number]
 
 const HONG: AdminUser = {
   name: '홍길동',
@@ -91,5 +91,17 @@ describe('describeAdminEvent — 접속자 표', () => {
   it('describeEvent가 이 글을 쓰고, 다른 이벤트는 맡지 않는다', () => {
     expect(describeEvent(users(HONG), null)).toBe(describeAdminEvent(users(HONG)))
     expect(describeAdminEvent({ type: 'memo:written' })).toBeUndefined()
+  })
+})
+
+describe('describeAdminEvent — 계정 제한', () => {
+  it.each([
+    [false, '철수님의 계정을 제한했습니다.'],
+    [true, '철수님의 계정 제한을 풀었습니다.'],
+  ])('released가 %s면 "%s"다', (released, text) => {
+    const event: AdminResult = { type: 'admin:result', kind: 'restricted', name: '철수', released }
+
+    expect(describeAdminEvent(event)).toBe(text)
+    expect(describeEvent(event, null)).toBe(text)
   })
 })

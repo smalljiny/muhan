@@ -6,11 +6,11 @@ import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
 import { createLoggedLane } from './loggedLane.js'
 
 /**
- * 관리 명령 의존 묶음(essential-admin-commands 스펙 §3.2·§3.4).
+ * 관리 명령 의존 묶음(essential-admin-commands 스펙 §3.2·§3.4·§3.5).
  *
  * - 라이브 registry·송신기·로거·월드 시계(`now`)는 시전 deps 인스턴스다(#3). 비동기 결과는 `sendToCharacter`로 보낸다.
  * - `store`는 라이브 월드 묶음의 `adminStore` 그대로다.
- * - `sessions`는 접속 목록이다. 이름과 방은 여기 없고 라이브 registry와 `resolveRoomById`로 찾는다.
+ * - `sessions`는 접속 목록과 한 계정의 접속 끊기다. 이름과 방은 여기 없고 라이브 registry와 `resolveRoomById`로 찾는다.
  * - `lane`은 조립 때 한 번 만든 관리 명령 전용 직렬 레인이다. 열쇠는 친 사람의 캐릭터 id다.
  *
  * 라우터 모듈을 import하지 않는다(순환 방지, `fingerDeps.ts` 선례).

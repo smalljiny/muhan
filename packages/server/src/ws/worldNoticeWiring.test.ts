@@ -123,20 +123,23 @@ describe('withWorldNotices — 퇴장(세션 종결)', () => {
     expect(received).toEqual([])
   })
 
-  it.each<DisconnectReason>(['quit', 'graceExpired', 'idleTimeout', 'evictedByNewLogin'])(
-    '사유 %s는 퇴장 공지 1건을 남은 접속자에게 보낸다',
-    (reason) => {
-      const { wrapped, received, innerEnd } = setup([
-        ch('a'),
-        ch('deaf', { noBroadcast: true }),
-        ch('x'),
-      ])
-      const ctx = end('x', reason)
-      wrapped.lifecyclePort.onSessionEnd(ctx)
-      expect(innerEnd).toHaveBeenCalledWith(ctx)
-      expect(notices(received)).toEqual([{ id: 'a', event: departedNotice('이름x') }])
-    },
-  )
+  it.each<DisconnectReason>([
+    'quit',
+    'graceExpired',
+    'idleTimeout',
+    'evictedByNewLogin',
+    'restricted',
+  ])('사유 %s는 퇴장 공지 1건을 남은 접속자에게 보낸다', (reason) => {
+    const { wrapped, received, innerEnd } = setup([
+      ch('a'),
+      ch('deaf', { noBroadcast: true }),
+      ch('x'),
+    ])
+    const ctx = end('x', reason)
+    wrapped.lifecyclePort.onSessionEnd(ctx)
+    expect(innerEnd).toHaveBeenCalledWith(ctx)
+    expect(notices(received)).toEqual([{ id: 'a', event: departedNotice('이름x') }])
+  })
 
   it('SUB_DM은 공지하고 DM·dmInvisible은 공지하지 않는다', () => {
     const { wrapped, received } = setup([

@@ -54,3 +54,33 @@ describe('admin:result users', () => {
     },
   )
 })
+
+describe('admin:result restricted', () => {
+  const restricted = (over: Record<string, unknown> = {}) => ({
+    type: 'admin:result',
+    kind: 'restricted',
+    name: '철수',
+    released: false,
+    ...over,
+  })
+
+  it.each([
+    ['막음', restricted()],
+    ['풂', restricted({ released: true })],
+  ])('%s — 스키마와 serverEventSchema가 그대로 받는다', (_name, event) => {
+    expect(adminResultEventSchema.parse(event)).toEqual(event)
+    expect(serverEventSchema.parse(event)).toEqual(event)
+  })
+
+  it.each([
+    ['빈 이름', restricted({ name: '' })],
+    ['이름 누락', restricted({ name: undefined })],
+    ['released 누락', restricted({ released: undefined })],
+    ['계정 id', restricted({ accountId: 'acc-1' })],
+    ['상관 키', restricted({ correlationId: 'cmd-1' })],
+    ['다른 종류의 필드', restricted({ users: [] })],
+  ])('거부한다: %s', (_name, event) => {
+    expect(adminResultEventSchema.safeParse(event).success).toBe(false)
+    expect(serverEventSchema.safeParse(event).success).toBe(false)
+  })
+})

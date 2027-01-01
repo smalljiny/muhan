@@ -78,7 +78,7 @@ function buildSession(
     clearDeadline: () => deadline.clear(),
     enterWorld: (characterId) => lifecycle.enterWorld(ctx, account.accountId, characterId),
     // close-race 가드 seam — FSM이 포트 await 재개 후 이 콜백으로 죽은 연결을 감지해 등록·상태 대입을 건너뛴다.
-    // 'close' 핸들러가 ctx.closed를 세운다(frameTail 큐와 별개 리스너라 프레임 직렬화로는 못 막는 경로).
+    // 'close' 핸들러와 계정 제한이 ctx.closed를 세운다(frameTail 큐와 별개라 프레임 직렬화로는 못 막는 경로).
     isClosed: () => ctx.closed,
     // 주입된 라이브 월드 의존이 있을 때만 진입 seam을 조립한다. 미주입이면 undefined(T4.5).
     liveWorld: liveWorld === undefined ? undefined : buildSessionLiveWorld(liveWorld),

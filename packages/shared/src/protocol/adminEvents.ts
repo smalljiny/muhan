@@ -1,12 +1,13 @@
 import { z } from 'zod'
 
 /**
- * 관리 명령의 결과 와이어(essential-admin-commands 스펙 §3.4). 친 사람에게만 보내는 상태 통지라 correlationId를
+ * 관리 명령의 결과 와이어(essential-admin-commands 스펙 §3.4·§3.5). 친 사람에게만 보내는 상태 통지라 correlationId를
  * 받지 않는다(strict). 문구는 클라이언트가 그린다.
  *
  * - `users` — 접속자 목록. 차례는 들어온 차례이고, 숨거나 투명한 사람과 끊겨 기다리는 사람도 싣는다.
  *   원본(dm1.c:234)이 보이던 접속 주소와 마지막 명령은 싣지 않는다. 주소는 개인정보이고, 마지막 명령에는 귓속말이
  *   들어간다.
+ * - `restricted` — 계정을 막았거나(`released` false) 풀었다(true). `name`은 친 글자가 아니라 저장된 이름이다.
  */
 const adminUserSchema = z.strictObject({
   name: z.string().min(1),
@@ -22,9 +23,17 @@ const adminUserSchema = z.strictObject({
   disconnected: z.boolean(),
 })
 
-export const adminResultEventSchema = z.strictObject({
-  type: z.literal('admin:result'),
-  kind: z.literal('users'),
-  users: z.array(adminUserSchema),
-})
+export const adminResultEventSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    type: z.literal('admin:result'),
+    kind: z.literal('users'),
+    users: z.array(adminUserSchema),
+  }),
+  z.strictObject({
+    type: z.literal('admin:result'),
+    kind: z.literal('restricted'),
+    name: z.string().min(1),
+    released: z.boolean(),
+  }),
+])
 export type AdminResultEvent = z.infer<typeof adminResultEventSchema>

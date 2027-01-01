@@ -101,6 +101,7 @@ const REASONS: readonly DisconnectReason[] = [
   'idleTimeout',
   'shutdown',
   'quit',
+  'restricted',
 ]
 
 describe('createLiveSessionLifecycleAdapter', () => {

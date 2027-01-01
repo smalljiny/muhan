@@ -444,7 +444,11 @@ describe('관리 명령 — 묶음', () => {
       createdAt: new Date(0),
     }
     const findById = vi.fn((id: string) => Promise.resolve(id === 'acc-1' ? account : null))
-    const store = createAdminStore({ findById }, { info: vi.fn(), warn: vi.fn() })
+    const store = createAdminStore(
+      { findById, setStatus: vi.fn() },
+      { findAccountRefByName: vi.fn() },
+      { info: vi.fn(), warn: vi.fn() },
+    )
 
     expect(await store.findAccount('acc-1')).toEqual({ role: 'dm', status: 'active' })
     expect(await store.findAccount('acc-9')).toBeNull()

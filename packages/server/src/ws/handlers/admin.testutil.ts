@@ -8,7 +8,7 @@ import {
   type RoomNode,
   type ServerEvent,
 } from 'shared'
-import type { AdminAccount, AdminStore } from '../../admin/adminStore.js'
+import type { AdminAccount, AdminStore, AdminTarget } from '../../admin/adminStore.js'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import {
   createLiveCharacterRegistry,
@@ -29,14 +29,40 @@ import { CHAR_ID, actor } from './mail.testutil.js'
 
 export interface FakeAdminStore extends AdminStore {
   readonly findAccount: Mock<AdminStore['findAccount']>
+  readonly findTarget: Mock<AdminStore['findTarget']>
+  readonly setStatus: Mock<AdminStore['setStatus']>
   readonly auditLogger: { readonly info: Mock; readonly warn: Mock }
 }
 
-export function fakeAdminStore(role: Account['role'] = 'dm'): FakeAdminStore {
+/** 제한할 상대 — 기본은 막히지 않은 보통 사람 Kim이다. */
+export function adminTarget(over: Partial<AdminTarget> = {}): AdminTarget {
+  return { name: 'Kim', accountId: 'acc-kim', role: 'player', status: 'active', ...over }
+}
+
+export function fakeAdminStore(
+  role: Account['role'] = 'dm',
+  target: AdminTarget | null = null,
+): FakeAdminStore {
   const account: AdminAccount = { role, status: 'active' }
   return {
     findAccount: vi.fn<AdminStore['findAccount']>(() => Promise.resolve(account)),
+    findTarget: vi.fn<AdminStore['findTarget']>(() => Promise.resolve(target)),
+    setStatus: vi.fn<AdminStore['setStatus']>(() => Promise.resolve()),
     auditLogger: { info: vi.fn(), warn: vi.fn() },
+  }
+}
+
+type FakeAdminSessions = { readonly [K in keyof AdminSessions]: Mock<AdminSessions[K]> }
+
+/** 접속 묶음 — 기본은 아무도 없다. */
+export function fakeAdminSessions(
+  list: AdminSessions['list'] = () => [],
+  connected = false,
+): FakeAdminSessions {
+  return {
+    list: vi.fn<AdminSessions['list']>(list),
+    isConnected: vi.fn<AdminSessions['isConnected']>(() => connected),
+    disconnect: vi.fn<AdminSessions['disconnect']>(),
   }
 }
 
@@ -59,6 +85,10 @@ export interface AdminSetupOptions {
   readonly others?: readonly Partial<Character>[]
   /** 접속 목록. 기본은 라이브 전부가 방금 명령을 친 접속이다. */
   readonly sessions?: readonly AdminSession[]
+  /** 이름으로 찾은 제한할 상대. 기본은 없음. */
+  readonly target?: AdminTarget
+  /** 상대의 계정에 남은 접속이 있는지. 기본 false. */
+  readonly connected?: boolean
   /** 있는 방. 기본은 1번 광장 하나다. */
   readonly rooms?: readonly RoomNode[]
 }
@@ -73,7 +103,7 @@ export interface AdminHarness {
   readonly deps: AdminHandlerDeps
   readonly registry: LiveCharacterRegistry
   readonly store: FakeAdminStore
-  readonly sessions: { readonly list: Mock<AdminSessions['list']> }
+  readonly sessions: FakeAdminSessions
   readonly resolveRoomById: Mock<AdminHandlerDeps['resolveRoomById']>
   readonly sendToCharacter: Mock<AdminHandlerDeps['sendToCharacter']>
   readonly logger: { readonly error: Mock }
@@ -93,14 +123,13 @@ export function setupAdmin(options: AdminSetupOptions = {}): AdminHarness {
   for (const other of options.others ?? []) {
     registry.register({ character: makeCharacter(other), inventory: [] })
   }
-  const store = fakeAdminStore(options.role)
+  const store = fakeAdminStore(options.role, options.target)
   const logger = { error: vi.fn() }
   const sendToCharacter = vi.fn<AdminHandlerDeps['sendToCharacter']>()
-  const sessions = {
-    list: vi.fn<AdminSessions['list']>(
-      () => options.sessions ?? registry.list().map(({ character }) => adminSession(character._id)),
-    ),
-  }
+  const sessions = fakeAdminSessions(
+    () => options.sessions ?? registry.list().map(({ character }) => adminSession(character._id)),
+    options.connected,
+  )
   const rooms = new Map(
     (options.rooms ?? [makeRoom({ roomId: 1, name: '광장' })]).map((room) => [room.roomId, room]),
   )
@@ -145,6 +174,16 @@ export function usersCommand(id?: string): ClientCommand {
     type: 'admin:run',
     line: '*누구',
     action: { kind: 'users' },
+    ...(id === undefined ? {} : { id }),
+  }
+}
+
+/** `<단어들> *제한`을 친 명령. `id`를 주지 않으면 키도 없다. */
+export function restrictCommand(args: readonly string[], id?: string): ClientCommand {
+  return {
+    type: 'admin:run',
+    line: [...args, '*제한'].join(' '),
+    action: { kind: 'restrict', args: [...args] },
     ...(id === undefined ? {} : { id }),
   }
 }

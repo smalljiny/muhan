@@ -12,7 +12,7 @@ import {
   waitForCommandLanes,
   type CommandLane,
 } from './commandLanes.js'
-import { fakeAdminStore } from './handlers/admin.testutil.js'
+import { fakeAdminSessions, fakeAdminStore } from './handlers/admin.testutil.js'
 import { fakeFingerStore } from './handlers/finger.testutil.js'
 import { setupMail } from './handlers/mail.testutil.js'
 import { fakeMemoStore } from './handlers/memo.testutil.js'
@@ -66,9 +66,8 @@ function buildDeps(stores: Partial<AllStores>, bank?: BankWiringInputs) {
   const character = makeCharacter('char-1', 7)
   const { bundle } = makeBundle(new Map([[7, makeRoom(7)]]), character, stores)
   const wiring = createLiveWorldWiring(bundle)
-  return buildGameCommandDeps(wiring, wiring.liveWorldBinding, bank, undefined, {
-    list: () => [],
-  })
+  const sessions = fakeAdminSessions()
+  return buildGameCommandDeps(wiring, wiring.liveWorldBinding, bank, undefined, sessions)
 }
 
 function isLane(value: object): value is BankLane {

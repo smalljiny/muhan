@@ -7,6 +7,7 @@ import {
 } from 'shared'
 import type { AdminAccount } from '../../admin/adminStore.js'
 import { ADMIN_MESSAGES } from '../../admin/messages.js'
+import { restrictAccount, type RestrictActor } from '../../admin/restrictAccount.js'
 import { RoleError, assertRole } from '../../auth/assertRole.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { isMarkedInWho } from '../../info/whoList.js'
@@ -22,7 +23,7 @@ import { ruleRejected } from './itemUseCommon.js'
 import { settleToSelf, submitOrReject } from './laneSteps.js'
 
 /**
- * 관리 명령 핸들러 — `admin:run`(essential-admin-commands 스펙 §3.2·§3.3·§3.4).
+ * 관리 명령 핸들러 — `admin:run`(essential-admin-commands 스펙 §3.2~§3.5).
  *
  * 친 사람마다 직렬 레인에서 라이브 확인 → 계정 읽기 → 역할 → 명령의 판정 → 기록 → 답의 차례로 한다.
  *
@@ -34,7 +35,7 @@ import { settleToSelf, submitOrReject } from './laneSteps.js'
  * 라우터 모듈을 import하지 않는다(순환 방지) — 시그니처는 라우터 `CommandHandler`와 구조적으로 맞는다.
  */
 
-type AdminUser = AdminResultEvent['users'][number]
+type AdminUser = Extract<AdminResultEvent, { kind: 'users' }>['users'][number]
 
 type AttemptResult = 'ok' | 'rejected' | 'forbidden' | 'failed'
 
@@ -144,13 +145,33 @@ function listUsers(deps: AdminHandlerDeps): Outcome {
   return { result: 'ok', reply: { type: 'admin:result', kind: 'users', users } }
 }
 
+/** `*제한` — 판정은 `restrictAccount`가 한다. */
+async function restrict(
+  deps: AdminHandlerDeps,
+  actor: RestrictActor,
+  args: readonly string[],
+  id: string | undefined,
+): Promise<Outcome> {
+  const { store, sessions } = deps
+  const outcome = await restrictAccount({ store, connections: sessions }, actor, args)
+  if (!outcome.ok) return { result: 'rejected', reply: ruleRejected(outcome.message, id) }
+  const { name, released } = outcome
+  return { result: 'ok', reply: { type: 'admin:result', kind: 'restricted', name, released } }
+}
+
 /** 역할을 통과한 명령을 처리한다. */
-function runAction(deps: AdminHandlerDeps, { action, id }: AdminRunCommand): Outcome {
+function runAction(
+  deps: AdminHandlerDeps,
+  actor: RestrictActor,
+  { action, id }: AdminRunCommand,
+): Outcome | Promise<Outcome> {
   switch (action.kind) {
     case 'broadcast':
       return broadcast(deps, action.text, id)
     case 'users':
       return listUsers(deps)
+    case 'restrict':
+      return restrict(deps, actor, action.args, id)
   }
 }
 
@@ -161,7 +182,7 @@ async function judge(deps: AdminHandlerDeps, { command, actor }: Attempt): Promi
   if (!isPermitted(account)) {
     return { result: 'forbidden', reply: echoResult(command.line, command.id) }
   }
-  return runAction(deps, command)
+  return runAction(deps, { accountId: actor.accountId, role: account.role }, command)
 }
 
 /** 레인 차례 — 판정하고 기록한 다음 답한다. */

@@ -36,6 +36,11 @@ export class RoleError extends Error {
   }
 }
 
+/** actor의 등급이 target보다 높은지. 같으면 거짓이고, 모르는 role이 섞여도 거짓이다(default-deny). */
+export function outranks(actor: Pick<Account, 'role'>, target: Pick<Account, 'role'>): boolean {
+  return ROLE_RANK[actor.role] > ROLE_RANK[target.role]
+}
+
 /**
  * 계정 role이 요구 role 이상인지 계층적으로 확인한다(순수 함수, 전역 상태 없음).
  * rank가 요구 rank 이상이면 void 반환, 미만이면 RoleError를 던진다. account는 role만 참조하므로

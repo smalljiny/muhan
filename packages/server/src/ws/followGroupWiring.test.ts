@@ -154,20 +154,23 @@ describe('withFollowGroups — 사유', () => {
     expect(followRegistry.leaderOf(F1)).toBeUndefined()
   })
 
-  it.each<DisconnectReason>(['quit', 'graceExpired', 'idleTimeout', 'evictedByNewLogin'])(
-    '(f) %s는 정리하고 통지한다',
-    (reason) => {
-      const { wrapped, followRegistry, log, innerEnd } = setup()
-      const ctx = end(LEADER, reason)
+  it.each<DisconnectReason>([
+    'quit',
+    'graceExpired',
+    'idleTimeout',
+    'evictedByNewLogin',
+    'restricted',
+  ])('(f) %s는 정리하고 통지한다', (reason) => {
+    const { wrapped, followRegistry, log, innerEnd } = setup()
+    const ctx = end(LEADER, reason)
 
-      wrapped.lifecyclePort.onSessionEnd(ctx)
+    wrapped.lifecyclePort.onSessionEnd(ctx)
 
-      expect(innerEnd.mock.calls).toEqual([[ctx]])
-      expect(log).toEqual(['inner', notice(F2, LEADER_LEFT), notice(F1, LEADER_LEFT)])
-      expect(followRegistry.leaderOf(F1)).toBeUndefined()
-      expect(followRegistry.leaderOf(F2)).toBeUndefined()
-    },
-  )
+    expect(innerEnd.mock.calls).toEqual([[ctx]])
+    expect(log).toEqual(['inner', notice(F2, LEADER_LEFT), notice(F1, LEADER_LEFT)])
+    expect(followRegistry.leaderOf(F1)).toBeUndefined()
+    expect(followRegistry.leaderOf(F2)).toBeUndefined()
+  })
 })
 
 describe('withFollowGroups — 누가 떠나는가', () => {

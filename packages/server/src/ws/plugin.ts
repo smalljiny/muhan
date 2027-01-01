@@ -195,6 +195,21 @@ export function registerWebsocket(
   // 진입 바인딩은 묶음 파생 하나다(채널·수명 포트의 3단계 우선순위와 다르다). 묶음이 없으면 undefined(T4.5).
   const effectiveLiveWorld = wiring?.liveWorldBinding
 
+  // 등록된 바인딩의 단일 종결 함수. teardown은 종결 대상 바인딩의 ctx로 소켓을 역참조해 transport를 정리하고
+  // 소켓을 닫는다 — 소켓은 registry가 아니라 셸의 connections(WebSocket→ctx)에만 있으므로 역방향으로 찾는다.
+  // 소켓을 못 찾으면(이미 drop된 grace 경로) no-op으로 스킵한다(포트 호출은 resolveDisconnect가 이미 완료).
+  const resolveDisconnect = createResolveDisconnect({
+    registry,
+    port: effectiveLifecyclePort,
+    teardown: (binding) => {
+      const sock = socketForContext(connections, binding.connection)
+      if (sock === undefined) return
+      cleanupConnection(connections, sock)
+      sock.close()
+    },
+    logPortFailure: (err) => app.log.error({ err }, 'session lifecycle port onSessionEnd failed'),
+  })
+
   // 명령 레지스트리는 무상태 핸들러의 연결표라 연결 간 공유 안전하다 — 채널 포트·명령 deps 번들을
   // 클로저 주입해 1회 조립한다. 진입·이동·명령 seam은 모두 같은 `wiring`에서 파생된다(단일 출처) —
   // buildGameCommandDeps에는 `wiring?.liveWorldBinding`(effectiveLiveWorld)만 넘긴다. 묶음이 있으면 규칙 명령이
@@ -205,7 +220,13 @@ export function registerWebsocket(
     effectiveLiveWorld,
     bankWiringInputs,
     createResolveLiveConnection(registry),
-    createAdminSessions({ registry, now }),
+    createAdminSessions({
+      registry,
+      connections,
+      resolveDisconnect,
+      now,
+      logFailure: (err) => app.log.error({ err }, '제한한 계정의 접속을 끊지 못했다'),
+    }),
   )
   const commandRegistry = createCommandRegistry(effectiveChannelPort, commandDeps)
   // 레지스트리와 같은 묶음의 레인을 기다린다.
@@ -222,21 +243,6 @@ export function registerWebsocket(
 
   // 종결 seam·수명주기 조율기는 위에서 hoist한 registry를 공유한다.
   app.decorate('wsSessionRegistry', registry)
-
-  // 등록된 바인딩의 단일 종결 함수. teardown은 종결 대상 바인딩의 ctx로 소켓을 역참조해 transport를 정리하고
-  // 소켓을 닫는다 — 소켓은 registry가 아니라 셸의 connections(WebSocket→ctx)에만 있으므로 역방향으로 찾는다.
-  // 소켓을 못 찾으면(이미 drop된 grace 경로) no-op으로 스킵한다(포트 호출은 resolveDisconnect가 이미 완료).
-  const resolveDisconnect = createResolveDisconnect({
-    registry,
-    port: effectiveLifecyclePort,
-    teardown: (binding) => {
-      const sock = socketForContext(connections, binding.connection)
-      if (sock === undefined) return
-      cleanupConnection(connections, sock)
-      sock.close()
-    },
-    logPortFailure: (err) => app.log.error({ err }, 'session lifecycle port onSessionEnd failed'),
-  })
 
   // 서버 주도 일괄 종료 조율기. registry.listBindings 스냅샷을 resolveDisconnect(reason:'shutdown')로 일괄
   // 종결한다. registerWebsocket 1회에 조립해 app.wsShutdown으로 노출한다 — index.ts 신호 핸들러가 종료 시퀀스

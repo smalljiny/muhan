@@ -177,37 +177,38 @@ pnpm knip
   명령과 같은 답을 주고, 모든 시도를 로그 한 줄로 남긴다. (#533)
   ```
 
-### [ ] Story 4: `*누구`의 결과와 표
+### [x] Story 4: `*누구`의 결과와 표
 - **Type**: tdd
 - **Goal**: `users`에 접속자마다 레벨, 직업, 이름, 투명 여부, 방, 쉰 시간, 끊김을 답하고, 지금의 `누구` 표와 같은 방식으로 그린다.
 - **Tasks**:
-  - [ ] T4.1 — 시각, 목록, 결과, 표의 시험을 먼저 쓰고 실패를 확인한다
+  - [x] T4.1 — 시각, 목록, 결과, 표의 시험을 먼저 쓰고 실패를 확인한다
     - 새 파일 `packages/shared/src/protocol/adminEvents.test.ts`: 음수나 소수인 초, 모르는 종류, 남는 필드를 거부한다. 접속 주소나 마지막 명령을 실을 자리가 없다
     - `packages/server/src/ws/sessionLifecycle.test.ts`와 새 파일 `packages/server/src/ws/gameFrame.lastCommand.test.ts`: 진입과 재개, 처리된 명령에서 시각이 바뀐다. 잘못된 프레임, 유량 제한에 걸린 프레임, ping에서는 바뀌지 않는다. idle 타이머를 다시 거는 때와 같은지 함께 본다
     - 새 파일 `packages/server/src/ws/adminSessions.test.ts`: 들어온 차례, 끊겨 기다리는 사람, 가짜 시계로 잰 초(내림)
     - `packages/server/src/ws/handlers/admin.test.ts`: 숨은 사람, 투명한 사람, `dmInvisible`인 사람이 모두 나온다. 운영자가 눈이 멀어도 나온다. 권한이 없으면 목록을 만들지 않는다. 방을 찾지 못한 사람이 있어도 나머지가 나온다
     - 새 파일 `packages/client/src/components/describeAdminEvent.test.ts`: 머리, 구분선, 투명 표시, `끊김`, 쉰 시간, 긴 이름, 한 명일 때. 견본은 `describeWhoEvent.test.ts`다
     - 타입이 강제하는 표의 기대값: `combatLogFilter.test.ts:148`, `streamChannel.test.ts:68`, `errorLifetime.test.ts:67`, `test/serverEventSamples.social.testutil.ts:42`
-  - [ ] T4.2 — users 동작과 admin:result의 users 종류를 더한다
+  - [x] T4.2 — users 동작과 admin:result의 users 종류를 더한다
     - `adminCommands.ts`, 새 파일 `packages/shared/src/protocol/adminEvents.ts`, `events.ts`(298행 옆), 배럴
     - 사람마다 레벨, 직업, 이름, 투명 여부, 방(번호와 이름), 쉰 초, 끊김. 방을 찾지 못하면 방은 `null`이다
-  - [ ] T4.3 — 접속에 마지막 명령의 시각을 둔다
+  - [x] T4.3 — 접속에 마지막 명령의 시각을 둔다
     - `packages/server/src/ws/connection.ts`의 `createConnectionContext()`에 자리를 더한다. `sessionLifecycle.ts`의 `armIdle`과 `gameFrame.ts:206`에서 적는다. 단조 시계(`performance.now()`)를 쓰고 시험에서 바꿀 수 있게 한다
     - 연결을 정리해도 지우지 않는다. 끊겨 기다리는 사람의 쉰 시간도 이 값으로 잰다
-  - [ ] T4.4 — 접속 목록을 만들어 처리기에 잇는다
+  - [x] T4.4 — 접속 목록을 만들어 처리기에 잇는다
     - 새 파일 `packages/server/src/ws/adminSessions.ts`. `registry.listBindings()`에서 캐릭터 id, 끊김, 쉰 초를 만든다. 이름, 레벨, 직업, 방은 라이브 레지스트리에서 읽는다
     - `plugin.ts`에서 만들어 `buildGameCommandDeps`의 새 인자로 넘긴다. `commandLanes.test.ts`의 `buildDeps`(63-68행)도 넘기게 고친다
     - 투명은 `PINVIS` 또는 `PDMINV`다. 판정은 `infoWhoCommand.ts`의 `isMarkedInWho`를 함께 쓴다
-  - [ ] T4.5 — 접속자 표를 그린다
+  - [x] T4.5 — 접속자 표를 그린다
     - 새 파일 `packages/client/src/components/describeAdminEvent.ts`. `describeWhoEvent.ts`처럼 고정폭 글로 만들고 `padLegacy`와 `classLabel`을 쓴다. 쉰 시간은 원본처럼 `분:초`다
     - `describeEvent.ts`의 연결, `GameLogRow.tsx`의 `MULTILINE_EVENT_TYPES`, `combatLogFilter.ts`(183행 근처), `logCategory.ts`(151행 근처), `transport/errorLifetime.ts`(109행 근처). 분류와 오류 수명은 `info:result`의 `누구`와 같게 한다
 - **Completion Criteria**:
-  - [ ] RED 확인: T4.1의 시험이 T4.2~T4.5 전에 실패한다
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/adminCommands.test.ts src/protocol/adminEvents.test.ts src/protocol/events.test.ts`가 통과하고 `Test Files`가 3이다
-  - [ ] `pnpm --filter server exec vitest run src/ws/adminSessions.test.ts src/ws/gameFrame.lastCommand.test.ts src/ws/handlers/admin.test.ts src/ws/sessionLifecycle.test.ts src/ws/connection.test.ts src/ws/idleTimer.test.ts src/ws/commandLanes.test.ts src/ws/plugin.test.ts`가 통과하고 `Test Files`가 8이다
-  - [ ] `pnpm --filter client exec vitest run src/components/describeAdminEvent.test.ts src/components/describeWhoEvent.test.ts src/components/combatLogFilter.test.ts src/components/logCategory.test.ts src/components/streamChannel.test.ts src/components/GameLog.multiline.test.tsx src/transport/errorLifetime.test.ts`가 통과하고 `Test Files`가 7이다
-  - [ ] 결과의 스키마에 접속 주소와 마지막 명령이 없다
-  - [ ] 바꾼 파일의 서식과 전체 검사가 통과한다
+  - [x] RED 확인: T4.1의 시험이 T4.2~T4.5 전에 실패한다
+  - [x] `pnpm --filter shared exec vitest run src/protocol/adminCommands.test.ts src/protocol/adminEvents.test.ts src/protocol/events.test.ts`가 통과하고 `Test Files`가 3이다
+  - [x] `pnpm --filter server exec vitest run src/ws/adminSessions.test.ts src/ws/gameFrame.lastCommand.test.ts src/ws/handlers/admin.test.ts src/ws/sessionLifecycle.test.ts src/ws/connection.test.ts src/ws/idleTimer.test.ts src/ws/commandLanes.test.ts src/ws/plugin.test.ts`가 통과하고 `Test Files`가 8이다
+  - [x] `pnpm --filter client exec vitest run src/components/describeAdminEvent.test.ts src/components/describeWhoEvent.test.ts src/components/combatLogFilter.test.ts src/components/logCategory.test.ts src/components/streamChannel.test.ts src/components/GameLog.multiline.test.tsx src/transport/errorLifetime.test.ts`가 통과하고 `Test Files`가 7이다
+  - [x] 결과의 스키마에 접속 주소와 마지막 명령이 없다
+  - [x] 바꾼 파일의 서식과 전체 검사가 통과한다
+- **Done**: 8f62101abfae027aded207a8ad3bc90591d765e3
 - **Commit**: `feat(server): 운영자에게 접속자의 방과 쉰 시간을 보인다`
   ```
   숨거나 투명한 사람과 끊겨 기다리는 사람도 모두 싣는다. 접속 주소와

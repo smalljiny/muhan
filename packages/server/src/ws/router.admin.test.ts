@@ -5,7 +5,12 @@ import type { AdminSessions } from './adminSessions.js'
 import type { ChannelPort } from './channelPort.js'
 import { makeBundle, makeCharacter, makeRoom } from './combatWiring.testutil.js'
 import { buildGameCommandDeps } from './commandRegistryDeps.js'
-import { broadcastCommand, fakeAdminStore, setupAdmin } from './handlers/admin.testutil.js'
+import {
+  broadcastCommand,
+  fakeAdminSessions,
+  fakeAdminStore,
+  setupAdmin,
+} from './handlers/admin.testutil.js'
 import { actor, settle } from './handlers/mail.testutil.js'
 import { createLiveWorldWiring } from './liveWorldWiring.js'
 import type { PermissionPort } from './permissionPort.js'
@@ -43,7 +48,7 @@ describe('createCommandRegistry — admin:run', () => {
 })
 
 describe('라이브 월드 묶음 → 명령 deps — adminStore', () => {
-  const sessions: AdminSessions = { list: () => [] }
+  const sessions = fakeAdminSessions()
 
   function adminDepsOf(adminStore?: AdminStore, adminSessions?: AdminSessions) {
     const world = new Map<number, RoomNode>([[7, makeRoom(7)]])

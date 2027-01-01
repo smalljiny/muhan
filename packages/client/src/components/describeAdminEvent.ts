@@ -1,4 +1,4 @@
-// 관리 명령의 결과 admin:result의 로그 한 행 문구를 만드는 순수 함수(essential-admin-commands 스펙 §3.4).
+// 관리 명령의 결과 admin:result의 로그 한 행 문구를 만드는 순수 함수(essential-admin-commands 스펙 §3.4·§3.5).
 //
 // 접속자 표의 원문은 legacy/muhan/src/dm1.c(dm1) dm_users의 printf다.
 // - 행(dm1:267-296): `[%2d] ` + `%-4.4s ` + `%s%-10.10s `(투명하면 앞에 `*`) + `%5hd: ` + `%-12.12s ` + `%02ld:%02ld`.
@@ -13,7 +13,7 @@ import type { ServerEvent } from 'shared/protocol'
 import { fixedWidth, padLegacy, padLegacyStart } from './legacyPad'
 
 type AdminResultEvent = Extract<ServerEvent, { type: 'admin:result' }>
-type AdminUser = AdminResultEvent['users'][number]
+type AdminUser = Extract<AdminResultEvent, { kind: 'users' }>['users'][number]
 
 const NAME_WIDTH = 12
 const ROOM_ID_WIDTH = 5
@@ -49,5 +49,8 @@ function userRow(user: AdminUser): string {
 /** 관리 명령 결과 한 행의 표시 문자열. undefined면 admin:result가 아니다(호출자가 다른 규칙으로 그린다). */
 export function describeAdminEvent(event: ServerEvent): string | undefined {
   if (event.type !== 'admin:result') return undefined
+  if (event.kind === 'restricted') {
+    return `${event.name}님의 ${event.released ? '계정 제한을 풀었습니다.' : '계정을 제한했습니다.'}`
+  }
   return [HEADER, '-'.repeat(RULE_WIDTH), ...event.users.map(userRow)].join('\n')
 }
