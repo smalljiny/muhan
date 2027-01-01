@@ -6,9 +6,9 @@ import { useRef, type FocusEvent, type ReactNode } from 'react'
 import type { RoomState } from '../transport/roomState'
 import { exitKeys } from './exitLayout'
 import styles from './ExitRow.module.css'
-import { useExitTapGuard } from './useExitTapGuard'
 import { useFocusKeeper } from './useFocusKeeper'
 import { useOverflowFade } from './useOverflowFade'
+import { useStrayTapGuard } from './useStrayTapGuard'
 
 export interface ExitRowProps {
   room: RoomState | null
@@ -41,7 +41,7 @@ export function ExitRow({
   onBlur,
 }: ExitRowProps) {
   const keeper = useFocusKeeper()
-  const isStrayTap = useExitTapGuard(guardsTaps)
+  const isStrayTap = useStrayTapGuard(guardsTaps)
   // 가려진 방에서는 출구를 알리지 않는다.
   const exits = room === null || room.obscured !== undefined ? [] : room.exits
   const keys = exitKeys(exits)
