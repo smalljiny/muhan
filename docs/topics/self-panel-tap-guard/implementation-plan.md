@@ -90,11 +90,11 @@
   (#559)
   ```
 
-### [ ] Story 2: 터치 배치의 소지품 패널에서 막음을 켠다
+### [x] Story 2: 터치 배치의 소지품 패널에서 막음을 켠다
 - **Type**: tdd
 - **Goal**: 터치 배치에서만 소지품 패널의 막음이 켜지고, 실제 배치에서 다음 물약의 `마셔`가 나가지 않는다.
 - **Tasks**:
-  - [ ] T2.1 — App.selfPanelTapGuard.test.tsx에 나간 프레임의 테스트를 쓴다
+  - [x] T2.1 — App.selfPanelTapGuard.test.tsx에 나간 프레임의 테스트를 쓴다
     - 새 파일 `packages/client/src/App.selfPanelTapGuard.test.tsx`. 모양은 `App.roomPanelTapGuard.test.tsx`를 따른다: `stubViewport(PHONE, { coarse: true })`, `alignClocks(1_000_000)`, `renderRoom(...)`, `pickMenu('소지품')`
     - `phoneKeyboard.testutil.tsx`의 `tapPanel`은 방 패널만 찾는다. `#self-panel` 안의 첫 버튼을 `detail: 1`로 누르는 함수를 이 파일에 둔다
     - 물약은 `useVerb: 'drink'`인 `빨간 물약`(`p1`)과 `파란 물약`(`p2`)이다. `마셔`를 누른 뒤 `emit(socket, { type: 'inventory:removed', ids: ['p1'] })`로 없앤다
@@ -107,7 +107,7 @@
       | 터치: 방 패널에서 `공격`을 누르고 `닫기`로 닫은 뒤(방 패널이 열린 동안에는 `메뉴`가 감춰진다) 700ms 안에 소지품 패널을 열어 `마셔`를 누르면 바로 나간다 | 통과 |
       | 마우스로 쓰는 좁은 창(`viewport.setCoarse(false)`): `p2`가 바로 나간다 | 통과 |
 
-  - [ ] T2.2 — selfPanelTapGuard.spec.ts에 실제 배치에서 이어 두드리는 e2e를 쓴다
+  - [x] T2.2 — selfPanelTapGuard.spec.ts에 실제 배치에서 이어 두드리는 e2e를 쓴다
     - 새 파일 `packages/client/e2e/selfPanelTapGuard.spec.ts`. 모양은 `roomPanelTapGuard.spec.ts`를 따른다: `hasTouch`, 390×664, `serveGame(page, ENTRY, ({ type }) => type === 'item:drink')`, `pickMenu(page, '소지품')`, `centerOf`, `pause`
     - `ENTRY`는 `session:entered`, `roomEvent(makeRoom())`, `inventorySnapshotEvent('entry', 물약들)`이다. `character:stats`는 보내지 않는다. 스탯이 한 줄의 대기 문구로 남아 첫 행이 스크롤 없이 보인다
     - 물약은 이름이 모두 다른 열 개(`p1`~`p10`)로 둔다. 길이가 같은 짧은 이름이라 행의 높이가 같다. 누르기 전과 첫 물약이 없어진 뒤에 모두 `#self-panel`의 내용이 패널보다 길고 `scrollTop`이 0인지 단언한다
@@ -116,23 +116,24 @@
     - 행에는 물건을 가릴 data 속성이 없고 더하지도 않는다. 첫 물약이 남았는지는 `#self-panel`의 `li` 글에 `빨간 물약`이 있는지로, 누른 것은 `closest('button')`의 글과 `closest('li')`의 글로 가린다
     - 없어진 뒤의 누름이 모두 글이 `마셔`이고 행의 글이 `파란 물약 버려 마셔`인지 단언한다. 같은 좌표를 누르므로 이 단언이 다음 행의 버튼이 24px 안으로 왔다는 확인이다. 다른 것이 왔는데 프레임이 없어서 통과하는 일을 막는다
     - 나간 프레임은 없어지기 전에 누른 수만큼의 `{ type: 'item:drink', objectId: 'p1' }`뿐이다. `pause`로 쉰 뒤 `page.touchscreen.tap`으로 같은 자리를 누르면 `p2`가 하나 더 나간다
-  - [ ] T2.3 — 배선하기 전에 App 테스트와 e2e의 막는 테스트가 실패하는 것을 본다
+  - [x] T2.3 — 배선하기 전에 App 테스트와 e2e의 막는 테스트가 실패하는 것을 본다
     - App 테스트는 위 표의 "실패" 둘, e2e는 `p2`의 프레임이 나가서 실패해야 한다. 행의 글 단언에서 실패하면 배치를 잘못 짠 것이므로 테스트를 고친다
-  - [ ] T2.4 — SelfPanel과 GameScreen을 거쳐 터치 배치에서 guardsTaps를 켠다
+  - [x] T2.4 — SelfPanel과 GameScreen을 거쳐 터치 배치에서 guardsTaps를 켠다
     - `SelfPanelProps`의 `Pick`에 `'guardsTaps'`를 더한다. 나머지 속성은 이미 `InventoryPanel`로 펼쳐 넘긴다
     - `GameScreen`의 `<SelfPanel>`에 `guardsTaps={touch}`를 넘긴다
     - 주석을 맞춘다: `GameScreen.tsx` 머리의 "출구 줄과 방 패널이 누르던 자리로 온 다른 버튼을 막게 한다"에 소지품 패널을, `usePanelSheet.ts` 머리의 "`RoomPanel`이 막는다"에 `InventoryPanel`을 더한다
-  - [ ] T2.5 — 지정한 e2e와 전체 검증을 돌린다
+  - [x] T2.5 — 지정한 e2e와 전체 검증을 돌린다
     - 5173 포트에 다른 작업 폴더의 Vite가 떠 있으면 Playwright가 그것을 다시 써서 다른 코드를 본다. 먼저 `lsof -nP -iTCP:5173 -sTCP:LISTEN`으로 보고, 있으면 `lsof -a -p <pid> -d cwd`로 이 작업 폴더의 것인지 확인한다. 아니면 그것을 끄지 말고 알린 뒤 포트가 빌 때 돌린다
     - 파일을 지정하지 않고 e2e를 돌리지 않는다. `layout.spec.ts`와, `resetStack`을 쓰는 `attack`, `exploration`, `family`, `itemUse`, `suggestions`, `talkPartner`는 dev DB를 초기화하므로 로컬에서 돌리지 않고 CI에 맡긴다
     - `gameMenu`와 `textSize`는 가짜 서버로 소지품 패널을 여는 스펙이라 함께 돌린다
 - **Completion Criteria**:
-  - [ ] 배선 전에 T2.3의 실패한 출력을 확인했다
-  - [ ] `pnpm --filter client exec vitest run src/App.selfPanelTapGuard.test.tsx src/App.roomPanelTapGuard.test.tsx src/App.itemUse.test.tsx src/App.gameMenu.test.tsx`가 통과한다
-  - [ ] `pnpm --filter client exec playwright test e2e/selfPanelTapGuard.spec.ts e2e/roomPanelTapGuard.spec.ts e2e/exitTapGuard.spec.ts e2e/suggestionCues.spec.ts e2e/phoneKeyboard.spec.ts e2e/gameMenu.spec.ts e2e/textSize.spec.ts`가 통과한다
-  - [ ] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 모두 통과한다
-  - [ ] `pnpm exec prettier --check packages/client/src/App.selfPanelTapGuard.test.tsx packages/client/e2e/selfPanelTapGuard.spec.ts packages/client/src/components/SelfPanel.tsx packages/client/src/components/GameScreen.tsx packages/client/src/components/usePanelSheet.ts`가 통과한다
-  - [ ] 커밋 전에 `git diff HEAD --stat --diff-filter=MD -- 'packages/client/*.test.ts' 'packages/client/*.test.tsx' 'packages/client/*.spec.ts'`의 출력이 비어 있다(지금 있는 테스트를 고치지 않았다)
+  - [x] 배선 전에 T2.3의 실패한 출력을 확인했다
+  - [x] `pnpm --filter client exec vitest run src/App.selfPanelTapGuard.test.tsx src/App.roomPanelTapGuard.test.tsx src/App.itemUse.test.tsx src/App.gameMenu.test.tsx`가 통과한다
+  - [x] `pnpm --filter client exec playwright test e2e/selfPanelTapGuard.spec.ts e2e/roomPanelTapGuard.spec.ts e2e/exitTapGuard.spec.ts e2e/suggestionCues.spec.ts e2e/phoneKeyboard.spec.ts e2e/gameMenu.spec.ts e2e/textSize.spec.ts`가 통과한다
+  - [x] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 모두 통과한다
+  - [x] `pnpm exec prettier --check packages/client/src/App.selfPanelTapGuard.test.tsx packages/client/e2e/selfPanelTapGuard.spec.ts packages/client/src/components/SelfPanel.tsx packages/client/src/components/GameScreen.tsx packages/client/src/components/usePanelSheet.ts`가 통과한다
+  - [x] 커밋 전에 `git diff HEAD --stat --diff-filter=MD -- 'packages/client/*.test.ts' 'packages/client/*.test.tsx' 'packages/client/*.spec.ts'`의 출력이 비어 있다(지금 있는 테스트를 고치지 않았다)
+- **Done**: 4dbc70c553467cc7eb536a6a3ecba94cc8f595cd
 - **Commit**: `fix(client): 소지품 패널에서 누르던 자리로 온 다른 버튼을 막는다`
   ```
   물약의 마셔를 이어 두드리다 그 물약이 없어지면, 그 자리로 온 다른 물약을
