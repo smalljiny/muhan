@@ -12,7 +12,7 @@
 **/*.log
 .DS_Store
 
-# 워크트리 하네스 주입물 — 컨텍스트 밖(/Users/mario/Workspace/muhan)을 가리키는 심볼릭 링크.
+# 워크트리 하네스 주입물 — 컨텍스트 밖을 가리키는 심볼릭 링크.
 # COPY 시 dangling으로 실패하므로 제외한다. 서버 런타임과 무관.
 .claude
 .codex
@@ -23,9 +23,10 @@ AGENTS.md
 CLAUDE.md
 
 # 시크릿·환경설정(이미지에 넣지 않음 — env는 compose가 주입)
-.secrets
-.env
-.env.*
+**/.secrets
+**/.env
+**/.env.*
+**/*firebase-adminsdk*.json
 
 # 서버 런타임에 불필요한 대용량·문서 자산
 legacy

@@ -179,7 +179,7 @@
 ### 하네스 (레포 루트)
 
 - `docker-compose.yml` — `mongo`(로컬 DB, healthcheck) + `server`(`Dockerfile.dev`로 빌드, `mongo` 헬시 대기 후 시작, dev 로그인·시드 env 주입) + 선택적 `test` profile(유닛 스위트를 도커에서 재현, 기본 `up` 미포함).
-- `Dockerfile.dev` — `node:24-slim` 기반, 워크스페이스 전체를 install하고 `shared`만 빌드한 뒤 `tsx`로 서버 소스를 직접 실행. 프로덕션 멀티스테이지 최적화는 다루지 않는다.
+- `Dockerfile.dev` — `node:24-slim` 기반, 워크스페이스 전체를 install하고 `shared`만 빌드한 뒤 `tsx`로 서버 소스를 직접 실행. 운영용 이미지는 [`production-stack.md`](production-stack.md)에 있다.
 - `.dockerignore` — `node_modules`/`dist`/워크트리 하네스 심볼릭 링크(`.claude`·`.codex` 등)·시크릿·`docs`·`legacy`를 빌드 컨텍스트에서 제외한다.
 - `packages/shared/package.json` — `./protocol` subpath export(`dist/protocol/index.js`)로 클라이언트가 `shared/protocol`을 패키지 진입점으로 import할 수 있게 한다(Vite/Vitest는 이를 소스로 alias-override한다 — 아래 참조).
 
@@ -1083,7 +1083,7 @@ e2e job 전체는 1분 39초~1분 52초, 같은 런의 `verify` job은 2분 3초
 
 ## 제약사항
 
-- **dev/test 전용** — `DEV_LOGIN_ENABLED`·시드 인증·`Dockerfile.dev`·compose 스택은 모두 dev/test 하네스다. 프로덕션 배포용 이미지 최적화·멀티스테이지 Dockerfile은 범위 밖이며, 프로덕션 Firebase 인증의 서버 쪽은 [`auth-session.md`](auth-session.md)가 담당한다.
+- **dev/test 전용** — `DEV_LOGIN_ENABLED`·시드 인증·`Dockerfile.dev`·compose 스택은 모두 dev/test 하네스다. 운영용 이미지와 compose 구성은 [`production-stack.md`](production-stack.md)가, 프로덕션 Firebase 인증의 서버 쪽은 [`auth-session.md`](auth-session.md)가 담당한다.
 - **첫 클릭의 팝업이 막힐 수 있다** — 데스크톱에서는 SDK가 첫 클릭 때 `authDomain`의 iframe을 불러오므로 망이 느리면 브라우저가 팝업을 막을 수 있다. 다시 누르면 열릴 것으로 보지만 실제 구글에서는 확인하지 않았다.
 - **배포로 SDK 파일이 없어지면 새로 고쳐야 한다** — 열어 둔 로그인 화면이 옛 파일을 찾으면 `다시 시도`로 풀리지 않는다.
 - **수동 재연결만** — `WsClient.reconnect()`는 사용자가 트리거하는 명시 호출뿐이다. 스스로 끊는 버튼은 좁은 화면에만 있고, 끊은 뒤에도 사용자가 다시 연결한다. 자동 재연결·백오프·`session:resumed`를 통한 상태 복원 흐름은 이 토픽에 없다.

@@ -1,0 +1,43 @@
+# 운영용 웹 서버. 실제 도메인이면 인증서를 스스로 받고 80을 443으로 돌린다.
+{
+	servers {
+		# HTTP/3은 UDP 443이 필요하다. 열지 않으므로 브라우저에 알리지도 않는다.
+		protocols h1 h2
+		# 이어진 게임 소켓에는 걸리지 않는다(deploy/smoke.sh가 확인한다).
+		timeouts {
+			read_header 10s
+			read_body 10s
+		}
+	}
+}
+
+{$SITE_ADDRESS} {
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+
+	# 게임 서버로 넘기는 경로는 이 둘뿐이다.
+	@server path /game /auth/session
+	handle @server {
+		reverse_proxy server:3000
+	}
+
+	handle {
+		root * /srv
+		encode zstd gzip
+
+		@index path / /index.html
+		header @index Cache-Control no-cache
+
+		# 이름에 해시가 든 파일. 없는 파일의 404에는 붙이지 않는다.
+		@asset {
+			path /assets/*.*
+			file
+		}
+		header @asset Cache-Control "public, max-age=31536000, immutable"
+
+		file_server
+	}
+}
