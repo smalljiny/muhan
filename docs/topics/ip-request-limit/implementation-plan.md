@@ -69,11 +69,11 @@
   운영 구성에서는 바로 앞이 늘 Caddy이므로 켠다.
   ```
 
-### [ ] Story 2: IP마다 요청 횟수를 제한한다
+### [x] Story 2: IP마다 요청 횟수를 제한한다
 - **Type**: tdd
 - **Goal**: 한도를 넘은 요청과 게임 소켓의 업그레이드를 쿠키, Origin, 본문을 보기 전에 429로 끝낸다.
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for the client key
+  - [x] T2.1 — Write failing tests for the client key
     - 새 파일 `packages/server/src/http/clientKey.test.ts`
 
       | 입력 | 확인할 것 |
@@ -85,7 +85,7 @@
       | `::1` | 오류 없이 열쇠가 나오고 IPv4의 열쇠와 다르다 |
       | `fe80::1%en0` | `fe80::1`과 같은 열쇠 |
       | `undefined`, 빈 글자, `unknown`, `1.2.3.4:5678` | 모두 같은 열쇠 하나이고, 위의 어느 열쇠와도 다르다 |
-  - [ ] T2.2 — Write failing tests for the token bucket limiter
+  - [x] T2.2 — Write failing tests for the token bucket limiter
     - 새 파일 `packages/server/src/http/requestRateLimiter.test.ts`. 시각은 바꿔 넣은 시계로만 움직인다.
       - 한도만큼 받고 그다음을 막는다. 열쇠가 다르면 서로 영향이 없다.
       - 시간이 지난 만큼 차고, 오래 쉬어도 한도를 넘게 차지 않는다.
@@ -93,7 +93,7 @@
       - 기다릴 초는 올림하고 1 이상이다. 1초에 2개면 1이다. 시험용 값 여럿(예: 1초에 1개에서 방금 다 씀, 반쯤 참)으로 경계를 본다.
       - 가득 찰 만큼 쉰 버킷은 다음 요청 때 지워진다(`bucketCount()`로 본다).
       - 상한(시험에서는 2)을 넘으면 가장 오래 쓰지 않은 것이 지워진다. 막힌 요청도 쓴 것으로 쳐서, 방금 막힌 열쇠가 먼저 지워지지 않는다.
-  - [ ] T2.3 — Write failing tests for the hook and the rejected upgrade
+  - [x] T2.3 — Write failing tests for the hook and the rejected upgrade
     - 새 파일 `packages/server/src/http/rateLimitHook.test.ts`. `buildApp`에 작은 한도와 멈춘 시계를 주고 `app.inject`로 본다.
       - 넘으면 상태 429, 본문 `{"error":"too_many_requests"}`, `Retry-After`, `Cache-Control: no-store`다. 시계를 움직이면 다시 받는다.
       - `/health`와 `/health?x=1`은 세지도 막지도 않는다. 한도를 다 쓴 뒤에도 200이고, 여러 번 불러도 다른 요청의 토큰이 줄지 않는다.
@@ -106,11 +106,11 @@
     - 새 파일 `packages/server/src/http/upgradeRateLimit.test.ts`. 실제 서버(`startTestServer`)와 실제 `ws` 클라이언트를 쓴다. `ws/wsTestClient.testutil.ts`의 도우미를 고치지 않고 불러 쓰고, 환경 변수의 준비와 되돌리기는 `ws/upgradeError.gate.test.ts`를 따른다.
       - 한도 1에서 유효한 첫 업그레이드는 열린다. 둘째는 `readRejectedUpgrade`로 읽어 429, 본문, `retry-after`를 본다.
       - 첫 연결만 남아 `app.wsConnections.size`가 1이고, 둘째의 쿠키는 검증하지 않는다.
-  - [ ] T2.4 — Write failing tests for the limit env values
+  - [x] T2.4 — Write failing tests for the limit env values
     - `envHttp.test.ts`에 더한다. 기본은 120과 2다. 둘 다 `'0'`, `'-1'`, `'1.5'`, `'abc'`, 빈 글자를 거부한다.
     - `app.test.ts`의 deps 키 타입 시험에 `'httpRateLimit'`을 더한다.
     - T2.1~T2.4를 구현하기 전에 돌려 실패하는 것을 확인한다.
-  - [ ] T2.5 — Implement the client key and the limiter
+  - [x] T2.5 — Implement the client key and the limiter
     - `packages/server/src/http/clientKey.ts`: `clientKey(ip: string | undefined): string`
       - `node:net`의 `isIPv4`, `isIPv6`로 가른다. IPv6는 `%` 뒤를 떼고 `new URL('http://[…]/').hostname`으로 꼴을 맞춘 뒤 여덟 묶음으로 펼친다.
       - IPv4를 담은 것이면 마지막 두 묶음에서 IPv4를 만들고, 아니면 앞 네 묶음을 쓴다.
@@ -119,7 +119,7 @@
       - `check(key)`는 `{ allowed: true }`나 `{ allowed: false, retryAfterSec }`를 돌려준다. `bucketCount()`는 시험용이다.
       - 버킷은 남은 토큰과 마지막으로 쓴 시각이다. 쓸 때마다(막힐 때도) `Map`에서 지우고 새 객체를 다시 넣어 앞쪽이 가장 오래 쓰지 않은 것이 되게 한다.
       - 앞에서부터, 쉰 시간이 `capacity / refillPerSec`초 이상인 버킷을 지우고 아닌 것을 만나면 멈춘다. 그만큼 쉬면 토큰이 얼마였든 가득 차므로 차례가 맞고, 모두 훑지 않아도 빠뜨리지 않는다. 그 뒤 상한을 넘는 만큼 앞에서 지운다.
-  - [ ] T2.6 — Register the limit hook in buildApp and pass the limits at boot
+  - [x] T2.6 — Register the limit hook in buildApp and pass the limits at boot
     - `packages/server/src/http/rateLimitHook.ts`: `registerRateLimit(app, limits)`가 앱 루트에 `onRequest` 훅을 건다.
       - `request.routeOptions.url`이 `/health`이면 세지 않는다. 주소의 글자를 견주지 않아 물음표 뒤가 붙어도 같다.
       - `limits`는 `{ capacity, refillPerSec, now? }`이고 `now`의 기본은 `performance.now()`다.
@@ -127,11 +127,12 @@
     - `env.ts`에 `HTTP_RATE_CAPACITY`(기본 120)와 `HTTP_RATE_REFILL_PER_SEC`(기본 2)를 `z.coerce.number().int().min(1).default(...)`로 더한다.
     - `index.ts`의 `buildApp` 호출에 `httpRateLimit`을 늘 준다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/http/clientKey.test.ts src/http/requestRateLimiter.test.ts src/http/rateLimitHook.test.ts src/http/upgradeRateLimit.test.ts src/config/envHttp.test.ts src/app.test.ts`가 exit 0이고 `Test Files  6 passed (6)`을 찍는다.
-  - [ ] T2.1~T2.4의 시험이 구현하기 전에 실패한 출력을 Story 보고에 남겼다.
-  - [ ] `grep -nE 'HTTP_RATE_(CAPACITY|REFILL_PER_SEC)' packages/server/src/index.ts`가 두 이름을 모두 찍는다.
-  - [ ] `git diff --stat HEAD -- packages/server/src/ws packages/server/src/auth packages/shared packages/client`가 커밋하기 전에 아무것도 찍지 않는다.
-  - [ ] 전체 검사가 exit 0이다.
+  - [x] `pnpm --filter server exec vitest run src/http/clientKey.test.ts src/http/requestRateLimiter.test.ts src/http/rateLimitHook.test.ts src/http/upgradeRateLimit.test.ts src/config/envHttp.test.ts src/app.test.ts`가 exit 0이고 `Test Files  6 passed (6)`을 찍는다.
+  - [x] T2.1~T2.4의 시험이 구현하기 전에 실패한 출력을 Story 보고에 남겼다.
+  - [x] `grep -nE 'HTTP_RATE_(CAPACITY|REFILL_PER_SEC)' packages/server/src/index.ts`가 두 이름을 모두 찍는다.
+  - [x] `git diff --stat HEAD -- packages/server/src/ws packages/server/src/auth packages/shared packages/client`가 커밋하기 전에 아무것도 찍지 않는다.
+  - [x] 전체 검사가 exit 0이다.
+- **Done**: 55af990ee4087322f89f1bbb810cc7efb3bb9e80
 - **Commit**: `feat(server): IP마다 HTTP 요청 횟수를 제한한다`
   ```
   한 주소에서 한꺼번에 120개, 그 뒤로 1초에 2개까지 받는다. 넘으면 쿠키, Origin,

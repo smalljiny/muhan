@@ -66,6 +66,8 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       # 이 서비스는 포트를 열지 않아 바로 앞이 늘 web이다.
       TRUST_PROXY: 'true'
+      HTTP_RATE_CAPACITY: ${HTTP_RATE_CAPACITY:-120}
+      HTTP_RATE_REFILL_PER_SEC: ${HTTP_RATE_REFILL_PER_SEC:-2}
       WS_ALLOWED_ORIGINS: https://${SITE_ADDRESS:?.env에 게임의 주소를 채우세요}
       FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:?.env에 Firebase 프로젝트 ID를 채우세요}
       FIREBASE_WEB_API_KEY: ${FIREBASE_WEB_API_KEY:?.env에 Firebase 웹 API 키를 채우세요}
