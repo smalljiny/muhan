@@ -27,10 +27,17 @@ const spellOf = (name: string): FightButton => ({
   spell: '화염',
   instanceId: name,
 })
+const drinkOf = (name: string): FightButton => ({
+  kind: 'drink',
+  label: `${name} 마셔`,
+  name,
+  objectId: 'p1',
+})
 const ATTACK = attackOf('해적')
 const KICK = skillOf('해적', '차기')
 const CIRCLE = skillOf('해적', '교란')
 const FLAME = spellOf('해적')
+const DRINK = drinkOf('회복수')
 
 const LOOK: Suggestion = { kind: 'run', label: '봐', text: '봐', chat: false }
 const PIRATE: Suggestion = { kind: 'fill', label: '해적', text: '해적 ' }
@@ -562,7 +569,7 @@ describe('SuggestionBar에서 싸움 버튼이 바뀐 줄', () => {
   it('이름표가 같으면 다시 그려도 뒤의 버튼을 막지 않는다', () => {
     const { sent, fightAt } = renderFight()
     const again = (button: FightButton): FightButton =>
-      button.kind === 'skill' ? button : { ...button, instanceId: 'm9' }
+      button.kind === 'attack' || button.kind === 'spell' ? { ...button, instanceId: 'm9' } : button
     fightAt(5000, [again(ATTACK), again(KICK)])
     tapAt(5001, '해적 차기', 1, SPOT)
     tapAt(5002, '수련', 1, FAR)
@@ -593,5 +600,132 @@ describe('SuggestionBar에서 싸움 버튼이 바뀐 줄', () => {
     tapAt(5001, '늑대에게 주문', 1, FAR)
 
     expect(onCast).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('SuggestionBar에서 마셔를 보낸 뒤 700ms 안에 다시 누른 때', () => {
+  it('보내지 않고, 막은 누름부터 다시 재지 않는다', () => {
+    const { sent } = renderFight([ATTACK, DRINK])
+    for (const ms of [5000, 5100, 5699]) tapAt(ms, '회복수 마셔', 1, SPOT)
+    expect(sent).toEqual(['회복수 마셔'])
+    tapAt(5700, '회복수 마셔', 1, SPOT)
+    expect(sent).toEqual(['회복수 마셔', '회복수 마셔'])
+  })
+
+  it('쉬지 않고 두드리면 700ms마다 한 번 보낸다', () => {
+    const { sent } = renderFight([ATTACK, DRINK])
+    const sentAt: number[] = []
+    for (let ms = 5000; ms <= 6400; ms += 100) {
+      const before = sent.length
+      tapAt(ms, '회복수 마셔', 1, SPOT)
+      if (sent.length > before) sentAt.push(ms)
+    }
+    expect(sentAt).toEqual([5000, 5700, 6400])
+  })
+
+  it('키보드로 이어 누른 것도 보내지 않는다', async () => {
+    const { sent } = renderFight([ATTACK, DRINK])
+    for (const ms of [5000, 5100, 5699]) await enterAt(ms, '회복수 마셔')
+    expect(sent).toEqual(['회복수 마셔'])
+    await enterAt(5700, '회복수 마셔')
+    expect(sent).toEqual(['회복수 마셔', '회복수 마셔'])
+  })
+
+  it.each(['회복수', '환단'])(
+    '버튼이 사라졌다가 %s 마셔로 돌아와도, 처음 보낸 때부터 잰다',
+    (name) => {
+      const { sent, fightAt } = renderFight([ATTACK, DRINK])
+      tapAt(5000, '회복수 마셔', 1, SPOT)
+      // 글이 바뀌면 막 온 것으로 보지 않으므로, 이 규칙만 누름을 막는다.
+      fightAt(5100, [], { text: '봐' })
+      fightAt(5200, [ATTACK, drinkOf(name)], { text: '' })
+
+      tapAt(5300, `${name} 마셔`, 1, FAR)
+      expect(sent).toEqual(['회복수 마셔'])
+      tapAt(5700, `${name} 마셔`, 1, FAR)
+      expect(sent).toEqual(['회복수 마셔', `${name} 마셔`])
+    },
+  )
+
+  it('막힌 뒤 상대의 이름이 바뀌어 밀려도 700ms부터 보낸다', () => {
+    const { sent, fightAt } = renderFight([ATTACK, DRINK])
+    tapAt(5000, '회복수 마셔', 1, SPOT)
+    tapAt(5100, '회복수 마셔', 1, SPOT)
+    fightAt(5150, [attackOf('늙은 해적'), DRINK])
+    expect(sent).toEqual(['회복수 마셔'])
+    tapAt(5700, '회복수 마셔', 1, SPOT)
+    expect(sent).toEqual(['회복수 마셔', '회복수 마셔'])
+  })
+
+  it('사이에 봐를 눌렀으면, 막힌 뒤에 밀린 마셔를 막 온 것으로 본다', () => {
+    const { sent, fightAt } = renderFight([ATTACK, DRINK])
+    tapAt(5000, '회복수 마셔', 1, SPOT)
+    tapAt(5100, '봐', 1, FAR)
+    tapAt(5200, '회복수 마셔', 1, SPOT)
+    fightAt(5250, [attackOf('늙은 해적'), DRINK])
+    tapAt(5710, '회복수 마셔', 1, SPOT)
+    expect(sent).toEqual(['회복수 마셔', '봐'])
+  })
+
+  it('막은 누름의 자리도 적어, 싸움 버튼이 사라져 그 자리로 온 봐를 막는다', () => {
+    const { sent, fightAt } = renderFight([ATTACK, DRINK])
+    tapAt(5000, '회복수 마셔', 1, SPOT)
+    tapAt(5600, '회복수 마셔', 1, SPOT)
+    fightAt(5650, [])
+    // 첫 누름에서는 700ms가 지났다.
+    tapAt(5750, '봐', 1, SPOT)
+    expect(sent).toEqual(['회복수 마셔'])
+  })
+
+  it('그동안에도 공격은 누를 때마다 보낸다', () => {
+    const { sent } = renderFight([ATTACK, DRINK])
+    tapAt(5000, '회복수 마셔', 1, FAR)
+    tapAt(5100, '해적 공격', 1, SPOT)
+    tapAt(5200, '회복수 마셔', 1, FAR)
+    for (const ms of [5300, 5400]) tapAt(ms, '해적 공격', 1, SPOT)
+    expect(sent).toEqual(['회복수 마셔', ...Array<string>(3).fill('해적 공격')])
+  })
+})
+
+// 다른 싸움 버튼의 규칙이 마셔에도 걸리는지 본다. 종류와 키만 더하면, 거듭 누름을 막기 전에도 통과하는 회귀 시험이다.
+describe('SuggestionBar의 마셔에도 걸리는 싸움 버튼의 규칙', () => {
+  it.each<[string, readonly FightButton[], readonly FightButton[]]>([
+    ['막 나타난', [ATTACK], [ATTACK, DRINK]],
+    ['둘째 버튼이 생겨 밀린', [ATTACK, DRINK], [ATTACK, KICK, DRINK]],
+  ])('%s 것은 700ms를 쉰 뒤에 보낸다', (_name, before, after) => {
+    const { sent, fightAt } = renderFight(before)
+    fightAt(5000, after)
+    tapAt(5699, '회복수 마셔', 1, FAR)
+    tapAt(5699 + 699, '회복수 마셔', 1, FAR)
+    expect(sent).toEqual([])
+    tapAt(5699 + 699 + 700, '회복수 마셔', 1, FAR)
+    expect(sent).toEqual(['회복수 마셔'])
+  })
+
+  it.each([
+    ['해적 공격', '회복수 마셔'],
+    ['회복수 마셔', '해적 공격'],
+  ])('%s을(를) 누른 자리로 온 %s은(는) 700ms를 쉰 뒤에 보낸다', (pressed, name) => {
+    const { sent } = renderFight([ATTACK, DRINK])
+    tapAt(5000, pressed, 1, SPOT)
+    tapAt(5699, name, 1, NEAR)
+    expect(sent).toEqual([pressed])
+    tapAt(5699 + 700, name, 1, NEAR)
+    expect(sent).toEqual([pressed, name])
+  })
+
+  it('상대가 사라져, 공격을 두드리던 자리로 온 것을 막는다', () => {
+    const { sent, fightAt } = renderFight([ATTACK, DRINK])
+    for (const ms of [5000, 5100]) tapAt(ms, '해적 공격', 1, SPOT)
+    fightAt(5150, [DRINK])
+    for (let ms = 5200; ms <= 6200; ms += 100) tapAt(ms, '회복수 마셔', 1, SPOT)
+    expect(sent).toEqual(['해적 공격', '해적 공격'])
+  })
+
+  it('미연결이면 못 쓰고, 눌러도 보내지 않는다', () => {
+    const { sent } = renderFight([ATTACK, DRINK], { disabled: true })
+    expect(button('회복수 마셔')).toBeDisabled()
+    tapAt(5000, '회복수 마셔')
+    expect(sent).toEqual([])
   })
 })

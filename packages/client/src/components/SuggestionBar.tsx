@@ -4,8 +4,9 @@
 //   누름을 버린다. 싸움 상태를 모르거나 터치 화면이 아니면 늘 쓸 수 있고, 거부는 로그에 보인다.
 // - `숨어`는 입력줄이 비면 늘 있다. 터치 화면에서는 막 옮겨 온 때에 손가락이나 마우스로 누른 것을 보내지 않는다.
 // - 터치 화면에서 싸우는 동안에는 그 바로 뒤에 싸움 버튼(FightButtons)이 있다. 같은 버튼을 이어 누른 것은 막지 않고, 상대만
-//   바뀌어도 같은 버튼이다. 누르던 자리로 온 다른 명령과, 밀어 둔 줄이 돌아와 그 자리로 온 `도망`은 보내지 않는다. 다른 것을
-//   누르던 자리로 막 옮겨 온 둘째 버튼도 보내지 않는다.
+//   바뀌어도 같은 버튼이다. `마셔`만은 보낸 뒤 700ms 안에 다시 누른 것을 보내지 않는다. 누르던 자리로 온 다른 명령과, 밀어
+//   둔 줄이 돌아와 그 자리로 온 `도망`은 보내지 않는다. 다른 것을 누르던 자리로 막 옮겨 온 둘째 버튼과 `마셔`도 보내지
+//   않는다.
 // - 터치 화면에서 글이 있으면 그 자리에 고른 말이 있다. 누르면 물리고, 그 자리를 이어 두드린 명령은 보내지 않는다.
 // - 주문 서랍을 여닫는 `주문`은 그 뒤에 있다. 좁은 화면에서는 `메뉴`에 있어 여기 없다. 서랍은 부르는 쪽이 그린다.
 // - `수련`과 `잠력격발`은 부르는 쪽이 직업과 방으로 정한 때만 있다. 경험치, 돈, 대기는 보지 않고 서버가 거부한다.
@@ -41,6 +42,7 @@ import styles from './SuggestionBar.module.css'
 import type { FightLine } from './useFightButtons'
 import type { FocusHandlers } from './useFocusKeeper'
 import { useOverflowFade } from './useOverflowFade'
+import { useSentFight } from './useSentFight'
 import { useTapGuard } from './useTapGuard'
 
 /** 주문 서랍을 여닫는 버튼. 넓은 화면은 이 줄에, 좁은 화면은 `메뉴`에 있다. */
@@ -202,10 +204,7 @@ interface DrawnLine {
   barRef: RefObject<HTMLElement | null>
   /** 마지막으로 안 스크롤 거리. 스크롤 이벤트가 알리거나, 그린 뒤에 읽는다. */
   scrolled: RefObject<number>
-  /**
-   * 마지막으로 보낸 싸움 버튼의 키. 그 뒤에 줄 안의 다른 것(빈자리도)을 누르거나, 싸움 버튼을 눌렀는데 막혔으면
-   * null이다.
-   */
+  /** 마지막으로 보낸 싸움 버튼의 키. 언제 잊는지는 `useSentFight`가 정한다. */
   lastFight: RefObject<string | null>
 }
 
@@ -537,7 +536,7 @@ export function SuggestionBar({
   const { items, hint } = suggestions
   const barRef = useRef<HTMLDivElement>(null)
   const scrolled = useRef(0)
-  const lastFight = useRef<string | null>(null)
+  const { lastFight, forget, noteSent, blocksDrink } = useSentFight()
   const idleButtons = idleButtonsOf({
     idle,
     canTrain,
@@ -592,10 +591,8 @@ export function SuggestionBar({
       onScroll={({ currentTarget }) => {
         scrolled.current = currentTarget.scrollLeft
       }}
-      // 싸움 버튼을 눌러 보냈으면 그 버튼의 onClick이 다시 적는다.
-      onClickCapture={() => {
-        lastFight.current = null
-      }}
+      // 싸움 버튼을 눌러 보냈거나 거듭 누른 `마셔`를 막았으면 그 버튼의 onClick이 다시 적는다.
+      onClickCapture={forget}
     >
       <FixedButton
         label="도망"
@@ -614,9 +611,8 @@ export function SuggestionBar({
             blocks: linePresses.blocks,
             pressArrival,
             note: linePresses.note,
-            noteSent: (key) => {
-              lastFight.current = key
-            },
+            blocksDrink,
+            noteSent,
           }}
         />
       )}

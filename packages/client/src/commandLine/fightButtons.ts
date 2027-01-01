@@ -35,6 +35,13 @@ export type FightButton =
       readonly spell: string
       readonly instanceId: string
     }
+  /** 이 소지품을 마신다. */
+  | {
+      readonly kind: 'drink'
+      readonly label: string
+      readonly name: string
+      readonly objectId: string
+    }
 
 interface FightButtonInput {
   /** 본인의 싸움 상태. 모르면 null이다. */
@@ -159,7 +166,8 @@ export function cannotFlee(combat: CombatState | null): boolean {
 export const ATTACK_KEY = JSON.stringify(['fight', 'attack'])
 
 /**
- * 버튼을 가르는 값. 상대는 넣지 않아, 상대만 바뀌면 같은 버튼이다. 추천 줄의 다른 키와 겹치지 않게 앞에 `fight`를 둔다.
+ * 버튼을 가르는 값. 상대는 넣지 않아, 상대만 바뀌면 같은 버튼이다. 약도 이름만 넣어, 이름이 같은 다음 병으로 넘어가도
+ * 같은 버튼이다. 추천 줄의 다른 키와 겹치지 않게 앞에 `fight`를 둔다.
  */
 export function fightKeyOf(button: FightButton): string {
   switch (button.kind) {
@@ -169,6 +177,8 @@ export function fightKeyOf(button: FightButton): string {
       return JSON.stringify(['fight', button.kind, button.verb])
     case 'spell':
       return JSON.stringify(['fight', button.kind, button.spell])
+    case 'drink':
+      return JSON.stringify(['fight', button.kind, button.name])
   }
 }
 
