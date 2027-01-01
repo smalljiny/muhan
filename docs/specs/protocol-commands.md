@@ -121,8 +121,9 @@
   - `exit`·`key`는 빈 문자열을 허용한다. 인자가 모자라면 서버가 명령별 원문("무엇을 열고 싶으세요?"·"뭘 가지고 열려구요?" 등)으로 거부한다. 서수는 1..99다.
   - `refine` 두 개가 "`keyOrdinal`은 `key`가 있을 때만"과 "`key`·`keyOrdinal`은 `lock`·`unlock`에서만"을 강제한다.
   - 거부는 `error{rule_rejected, 원문}`이고 `id`를 `correlationId`로 반향한다. 결과는 상관 키 없는 상태 이벤트(`world:doorResult`)다. 기준은 [`door-commands.md`](door-commands.md)다.
-- `{ type: 'item:shop', action: 'list'|'buy'|'sell'|'value'|'repair', target?: string(max COMMAND_TARGET_MAX), ordinal?, id?: string }` — 방 상점 명령 품목·사·팔아·가치(가격)·수리(#203). 다섯 명령이 물건 지목 형태를 공유해 variant 하나에 `action`으로 가른다(`world:door` 선례). action 목록은 `shopActionSchema` 하나가 명령과 이벤트에 공통이다.
+- `{ type: 'item:shop', action: 'list'|'buy'|'sell'|'value'|'repair', target?: string(max COMMAND_TARGET_MAX), ordinal?, objectId?: string(1~64자), id?: string }` — 방 상점 명령 품목·사·팔아·가치(가격)·수리(#203). 다섯 명령이 물건 지목 형태를 공유해 variant 하나에 `action`으로 가른다(`world:door` 선례). action 목록은 `shopActionSchema` 하나가 명령과 이벤트에 공통이다.
   - 서수는 1..99이고 `target`이 있을 때만 허용한다(`refine`). 인자가 비면 서버가 명령별 원문("무엇을 사시려구요?" 등)으로 거부한다. list는 `target`을 무시한다.
+  - `objectId`는 본인 소지품 항목의 id다(#559). `refine` 두 개가 "`target`·`ordinal`과 함께 싣지 못한다"와 "`sell`·`value`·`repair`에서만"을 강제한다.
   - 거부는 `error{rule_rejected, 원문}`이고 `id`를 `correlationId`로 반향한다. 결과는 상관 키 없는 상태 이벤트다. 기준은 [`shop-commands.md`](shop-commands.md)다.
 - `{ type: 'item:merchant', action: 'list'|'buy', merchant?: string(max COMMAND_TARGET_MAX), merchantOrdinal?: int(min 1, max 99), target?: string(max COMMAND_TARGET_MAX), ordinal?: int(min 1, max 99), id?: string }` — 몬스터 상점 명령 선택·구입(#277, 오라클 `command10.c`). 몬스터 지목·매진 칸·문구가 방 상점과 달라 `item:shop`을 넓히지 않고 별도 variant로 두며, action 목록은 `merchantActionSchema` 하나가 명령과 서버 판정 표에 공통이다. `merchant`는 몬스터 이름, `target`은 물건 이름이다.
   - `merchantOrdinal`은 `merchant`가 있을 때만, `ordinal`은 `target`이 있을 때만 허용한다(`refine` 둘). 인자가 비면 서버가 명령별 원문("누구의 물건을 봅니까?"·"무엇을 구입하시려구요?"·"사용법: <괴물이름> <물건> 구입")으로 거부한다. list는 `target`·`ordinal`을 무시한다.

@@ -48,20 +48,22 @@
 ```ts
 // 명령
 { type: 'item:shop', action: 'list' | 'buy' | 'sell' | 'value' | 'repair',
-  target?: string, ordinal?: number, id?: string }
+  target?: string, ordinal?: number, objectId?: string, id?: string }
 // 품목 — 행위자에게 1건
 { type: 'shop:list', items: { name: string, price: number }[] }
 // 본인 결과 — 행위자에게 1건
 { type: 'shop:result', action: 'buy' | 'sell' | 'value' | 'repair', item: string, amount: number,
-  lucky?: boolean, broken?: boolean, downgraded?: boolean, valueKind?: 'pawn' | 'repair' }
+  lucky?: boolean, broken?: boolean, downgraded?: boolean, valueKind?: 'pawn' | 'repair',
+  objectId?: string }
 // 관찰 — 본인을 뺀 같은 방 점유자에게 1건씩
 { type: 'shop:observed', action: 'buy' | 'sell' | 'value' | 'repair', actor: OccupantRef,
   item: string, phase?: 'handover' | 'broken' }
 ```
 
 - `target`은 길이 상한 `COMMAND_TARGET_MAX`, 서수는 1..99이고 `target`이 있을 때만 허용한다. 인자가 비면 서버가 원문 "무엇을 …"으로 거부한다. list는 `target`을 무시한다.
+- `objectId`는 소지품 항목의 id다. sell, value, repair에서만 허용하고 `target`, `ordinal`과 함께 싣지 못한다. 전당포와 수리점의 소지품 버튼이 쓴다([`transport-shell.md`](transport-shell.md#전당포와-수리점의-소지품)).
 - `amount`: buy=가격, sell=받은 금액(lucky면 두 배), value=판매가 또는 수리비, repair=건넨 수리비.
-- 선택 플래그는 그 일이 일어났을 때만 `true`로 싣는다. `lucky`는 sell에서만, `broken`·`downgraded`는 repair에서만 허용한다. `broken`과 `downgraded`는 동시에 `true`일 수 없다(하향 굴림은 파손 판정 뒤에만 있다). `valueKind`는 value에서 필수이고 다른 action에서는 허용하지 않는다.
+- 선택 플래그는 그 일이 일어났을 때만 `true`로 싣는다. `lucky`는 sell에서만, `broken`·`downgraded`는 repair에서만 허용한다. `broken`과 `downgraded`는 동시에 `true`일 수 없다(하향 굴림은 파손 판정 뒤에만 있다). `valueKind`와 `objectId`는 value에서 필수이고 다른 action에서는 허용하지 않는다. `objectId`는 값을 매긴 물건의 id이고, 이름이나 번호로 물었을 때도 싣는다.
 - `downgraded`는 인챈트 하향이 일어난 수리에서 수리점 주인 대사(c8:278)를 그리기 위한 필드다.
 - `phase`는 repair 관찰에서 필수이고 다른 action에서는 허용하지 않는다.
 - 판정 거부는 모두 `error{rule_rejected, 원문}`이고 `id`를 `correlationId`로 반향한다. 수리 파손은 거부가 아니라 `shop:result{repair, broken:true}`다.
@@ -71,7 +73,7 @@
 
 ### 재고 출처
 
-창고는 상점 방 번호 +1 방(`worldGraph.get(roomId+1)`)의 라이브 바닥 아이템이다. 창고 아이템은 `resolveRoomItem`(OINVIS 게이트)으로, 소지품은 `resolveUnwornObject`(미착용만)로 해석한다. 오라클 `find_obj`와 같다. 품목은 창고 바닥 아이템을 방 순서대로 싣고 가격은 `buyPrice(value)`다.
+창고는 상점 방 번호 +1 방(`worldGraph.get(roomId+1)`)의 라이브 바닥 아이템이다. 창고 아이템은 `resolveRoomItem`(OINVIS 게이트)으로, 소지품은 `resolveUnwornTarget`(미착용만)으로 해석한다. 이름과 번호는 오라클 `find_obj`와 같이 찾는다. `objectId`는 그 id의 물건을 찾고, 투명체를 감지하지 못해도 본인의 투명한 물건을 찾는다. 품목은 창고 바닥 아이템을 방 순서대로 싣고 가격은 `buyPrice(value)`다.
 
 ### 명령별 판정 순서
 
@@ -84,6 +86,7 @@
 | 수리 c8:202 | 대상 없음 "무엇을 수리하시려구요?" → RREPAI 아님 "여기서는 수리할 수 없습니다." → 미해석 "당신은 그런 물건을 갖고 있지 않습니다." → 은신 해제 → ONOFIX "그것은 수리할수 없는 물건입니다." → 무기·방어구 아님 "수리점 주인이 \"무기나 방호구만 수리할 수 있네.\"…" → `shotscur > max(3, trunc(shotsmax/10))` "…\"그건 아직 멀쩡한데...\"…" → 금화 부족 "…\"공짜로는 수리해줄 수 없네. 돈을 더 벌어오게나..\"…" | 수리 굴림(아래) |
 
 - 판정 순서는 원본 그대로다. 수리만 대상 검사가 방 검사보다 먼저다.
+- `objectId`로 불러도 순서, 문구, 은신을 푸는 때가 같다. 대상 검사는 통과하고, 소지품에 없거나 착용 중인 물건의 id면 미해석 문구로 거부한다.
 - 은신 해제 위치가 명령마다 달라, 판정 표를 "해제 전 단계"와 "해제 후 단계"로 나눈다. 핸들러는 두 단계 사이에서 `deps.releaseStealth`를 부르고 이후 단계에는 반환된 엔트리를 쓴다.
 - 사의 개수는 오라클 `count_inv(0)`대로 `착용 수 + min(200, 미착용 수)`이고(보따리 내용물 제외) `> 200`이면 거부한다. 줍기용 `carryState`(`count_inv(-1)`)와 달라 `buyInvCount`를 따로 둔다.
 - 사의 무게는 `weight_ply + 무게(복제본) > maxWeight`이면 거부한다. 복제본은 내용물이 없으므로 그 무게에 창고 원본의 내용물은 들어가지 않는다(제약사항 참고).

@@ -28,7 +28,7 @@
 | `containedConversion.ts` | `toContainedObject`(소유 문서 → 내장 내용물)·`toOwnedFromContained`(내장 내용물 → 소유 문서, 새 `_id`와 꺼내기 전이) |
 | `containerTarget.ts` | `resolveContainer` — 컨테이너 지목 해석(소지품 미착용 → 방 바닥 → 착용 순, 소지품 id·바닥 id·이름). OCONTN 판정은 호출부 몫이다 |
 | `containerContents.ts` | `addToOwnedContainer`·`removeFromOwnedContainer`·`replaceById` — 소유 컨테이너 문서를 불변으로 갱신하고 `shotscur`를 맞춘다 |
-| `drop.ts` | `resolveDrop`(버리기 판정)·`resolveDropGold`(`냥` 버리기 판정)·`resolveUnwornTarget`(미착용 소지품 해석, 넣기 공용)·제물 보상 상수와 `addCapped` |
+| `drop.ts` | `resolveDrop`(버리기 판정)·`resolveDropGold`(`냥` 버리기 판정)·`resolveUnwornTarget`(미착용 소지품 해석. 넣기와 상점의 팔아, 가치, 수리도 쓴다)·제물 보상 상수와 `addCapped` |
 | `put.ts` | `resolvePut`(단일 넣기 판정)·`resolvePutContainer`(컨테이너 게이트, 단일·`모두` 공용) |
 | `take.ts` | `resolveTake`(단일 꺼내기 판정)·`resolveTakeContainer`(컨테이너 게이트, 단일·`모두` 공용) |
 | `all.ts` | `planGetAll`(`모두` 줍기)·`planDropAll`(`모두` 버리기) 판정 |
@@ -217,7 +217,7 @@ v2 인스턴스는 자기기술이라 결합이 템플릿 인덱스를 조회하
 - **#224 단일 넣기 컨테이너 중첩(D5)** — 원본은 문구만 내고 넣는 return 누락 버그이고, 포트는 `모두` 경로처럼 거부한다. 거부(8행)가 OCNDES 소멸(9행)보다 앞이라 OCONTN 아이템은 OCNDES 컨테이너에도 들어가지 못한다(원본은 소멸시킨다).
 - **#224 OCNDES 소멸 알림(D10)** — 원본 `모두` 넣기는 소멸을 `full++`로 세어 "더이상 물건을 넣을 수 없습니다."를 내고, 전부 소멸이면 "…아무것도 갖고 있지 않습니다."를 낸다. 포트는 소멸을 실패로 세지 않고 결과 이벤트 `item:put.destroyed`로 알린다. 단일 넣기의 관찰 문구도 원본(1419 "…에 넣습니다")과 달리 관찰 페이로드에 소멸 여부가 없어 일반 넣기 관찰 문구를 쓴다.
 - **#224 `모두` 넣기 전부 실패 문구** — 원본 `drop_all_obj`는 넣은 물건이 하나도 없으면(`last_obj == NULL`) `full > 0`이어도 "당신은 그것 안에 넣을 물건을 아무것도 갖고 있지 않습니다."를 내고 바로 끝낸다(`command2.c:1657-1661`이 1664-1665의 "%I안에 더이상 물건을 넣을 수 없습니다."보다 앞). 포트는 넣거나 없앤 것이 없을 때 OCONTN·용량 실패가 하나라도 있으면 `all-failed`("`<컨테이너 이름>`안에 더이상 물건을 넣을 수 없습니다.")를 내고, 실패가 없을 때만 `empty`를 낸다(`allContainer.ts` `planPutAll`).
-- **#224 소지품 id 지목의 OINVIS (#222 D14 연장)** — 이름 지목(`resolveUnwornObject`·`resolveRoomItem`)과 바닥 id 지목(`containerInstanceId`, `resolveRoomItemById`)은 PDINVI가 없으면 OINVIS 아이템을 거른다(원본 `find_obj`, `object.c:145-147`). 바닥 id 지목은 OHIDDN 아이템도 PDINVI와 무관하게 거른다([`name-matching.md`](name-matching.md) §id 지목). 소지품 id 지목(버리기·넣기 `objectId`의 `resolveUnwornObjectById`, 컨테이너 `containerObjectId`의 `resolveContainer` `object` 분기)은 가시성 게이트가 없어 PDINVI 없이도 OINVIS 소지품을 버리거나 컨테이너로 지목할 수 있다. id는 OINVIS를 거르지 않는 클라이언트 소지품 목록(#222 D14)에서 오는 본인 소지품이라 가리지 않는다. 또 `containerObjectId`는 `equipped`만 보고 착용 여부를 가르므로 slot이 무효인 비정상 착용 문서도 `worn` 컨테이너로 찾는다(이름 지목의 `resolveWornObject`는 `isSlotted`로 뺀다). 이런 문서는 진입 진단(`diagnoseInventory`) 경고 대상이다.
+- **#224 소지품 id 지목의 OINVIS (#222 D14 연장)** — 이름 지목(`resolveUnwornObject`·`resolveRoomItem`)과 바닥 id 지목(`containerInstanceId`, `resolveRoomItemById`)은 PDINVI가 없으면 OINVIS 아이템을 거른다(원본 `find_obj`, `object.c:145-147`). 바닥 id 지목은 OHIDDN 아이템도 PDINVI와 무관하게 거른다([`name-matching.md`](name-matching.md) §id 지목). 소지품 id 지목(버리기·넣기와 상점의 팔아·가치·수리 `objectId`의 `resolveUnwornObjectById`, 컨테이너 `containerObjectId`의 `resolveContainer` `object` 분기)은 가시성 게이트가 없어 PDINVI 없이도 OINVIS 소지품을 버리거나 팔거나 컨테이너로 지목할 수 있다. id는 OINVIS를 거르지 않는 클라이언트 소지품 목록(#222 D14)에서 오는 본인 소지품이라 가리지 않는다. 또 `containerObjectId`는 `equipped`만 보고 착용 여부를 가르므로 slot이 무효인 비정상 착용 문서도 `worn` 컨테이너로 찾는다(이름 지목의 `resolveWornObject`는 `isSlotted`로 뺀다). 이런 문서는 진입 진단(`diagnoseInventory`) 경고 대상이다.
 - **#224 금화 무게·개수** — 원본 `모두` 줍기·`모두` 꺼내기·단일 꺼내기는 MONEY에도 무게·150개를 본다(954·1084·866). 포트는 #196 D5대로 금화에 무게·개수를 보지 않는다. 금화 overflow(#196 D12)는 단일이면 거부하고 `모두`면 안내 없이 건너뛴다.
 - **#224 버린 아이템의 방 위치** — 원본처럼 `room.items`의 (이름, adjustment) 순서 자리에 넣는다(`insertFloorItem`).
 - **#224 바닥 영속** — 원본은 OPERMT 컨테이너에서 꺼내거나(881·1138 `모두`) 넣은 뒤(1432 단일은 RBANK 방 한정·1676 `모두`) 방을 저장한다(`resave_rom`). 포트는 방 바닥이 비영속이라(#196 D9) 저장하지 않는다.

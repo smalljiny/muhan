@@ -4,6 +4,7 @@
 
 새 번호를 맨 위에 더한다. `85 → 86`은 프로토콜 v85를 v86으로 올린 변경이다.
 
+- 99 → 100: #559 전당포와 수리점의 소지품 버튼이다. `services`에 값 `pawn`과 `repair`를, `item:shop`에 선택 키 `objectId`를, `shop:result`에 value에서 필수인 `objectId`를 더했다(`protocol/roomView.ts`, `commands.ts`, `shopEvents.ts`). 구버전의 strict 스키마가 새 값과 키를 거부해 올렸고, 번호는 develop(99) + 1이며 상세는 [`protocol-commands.md`](protocol-commands.md)와 [`protocol-events.md`](protocol-events.md)가 담당한다.
 - 98 → 99: #559 게시판이 있는 방이다. `world:room`과 봐 방 결과의 `services`에 값 `board`를 더했다(`protocol/roomView.ts`). 구버전의 strict enum이 새 값을 거부해 올렸고, 번호는 develop(98) + 1이며 상세는 [`protocol-events.md`](protocol-events.md)가 담당한다.
 - 97 → 98: #559 방의 시설이다. `world:room`과 봐 방 결과에 필수 키 `services`(`shop`·`bank`·`post`의 배열)를 신설했다(`protocol/roomView.ts`). strict 스키마에 필수 키를 더하면 구버전과 서로 거부해 올렸고, 번호는 develop(97) + 1이며 상세는 [`protocol-events.md`](protocol-events.md)가 담당한다.
 - 96 → 97: #559 소지품 항목의 착용 명령 종류다. `InventoryItemView`에 선택 키 `equipVerb`(`wear`·`wield`·`hold`)를 신설했다(`protocol/inventoryItemView.ts`). strict 스키마에 새 키를 더하면 구버전이 거부해 올렸고, 번호는 develop(96) + 1이며 상세는 [`items-equipment.md`](items-equipment.md)가 담당한다.
