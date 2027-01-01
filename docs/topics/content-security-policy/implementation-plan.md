@@ -32,12 +32,12 @@ Story는 셋이다. 차례와 나눈 까닭은 다음과 같다.
 
 ## Story List
 
-### [ ] Story 1: 화면이 불러올 출처를 제한하고 빌드한 화면으로 확인한다
+### [x] Story 1: 화면이 불러올 출처를 제한하고 빌드한 화면으로 확인한다
 
 - **Type**: tdd
 - **Goal**: Caddy가 스펙 §3.1의 정책을 붙이고, 빌드한 화면이 그 정책 아래에서 위반 없이 게임과 구글 로그인까지 간다.
 - **Tasks**:
-  - [ ] T1.1 — 정책을 읽고 빌드한 화면을 내보내는 도우미를 만든다
+  - [x] T1.1 — 정책을 읽고 빌드한 화면을 내보내는 도우미를 만든다
     - 새 파일: `packages/client/e2e/servedClient.ts`. 둘만 내보낸다.
     - `readPolicy(caddyfile: string, values: Readonly<Record<string, string>>): string`. 규칙은 이것뿐이다.
       1. 줄의 앞 공백을 떼었을 때 `Content-Security-Policy "`로 시작하는 줄이 정확히 하나여야 한다. 없거나 둘 이상이면 그 수를 적어 던진다.
@@ -47,7 +47,7 @@ Story는 셋이다. 차례와 나눈 까닭은 다음과 같다.
       - 모든 응답(404 포함)에 정책을 붙인다.
       - 시작할 때 `outDir`의 파일 목록을 만들어 그 안에 있는 경로만 내보내고, `/`는 `index.html`이다. 글꼴은 이진 파일이므로 `buildClient`가 준 글이 아니라 디스크의 `Buffer`를 보낸다.
       - `Content-Type`은 확장자로 정한다(`.html`, `.js`, `.css`, `.svg`, `.woff2`, `.txt`. 나머지는 `application/octet-stream`).
-  - [ ] T1.2 — contentSecurityPolicy.spec.ts에 시험을 쓴다
+  - [x] T1.2 — contentSecurityPolicy.spec.ts에 시험을 쓴다
     - 새 파일: `packages/client/e2e/contentSecurityPolicy.spec.ts`. 가짜 서버만 쓴다.
     - **준비**: `beforeAll`에서 `mkdtemp`로 만든 폴더에 `buildClient`로 한 번 빌드하고 `serveClient`로 연다. `afterAll`에서 서버를 닫고 폴더를 지운다. 정책은 `deploy/Caddyfile`을 `readPolicy`로 읽고 `SITE_ADDRESS`는 `game.example.test`, `FIREBASE_AUTH_DOMAIN`은 `login.example.test`로 바꾼다.
     - **주소**: `page.goto`에는 `serveClient`가 준 절대 주소를 쓴다. 설정의 `storageState`는 5173 출처에만 걸리므로 `FIRST_STEPS_DISMISSED`와 `FIRST_TIME_TIPS_SEEN`을 `addInitScript`로 넣는다.
@@ -66,7 +66,7 @@ Story는 셋이다. 차례와 나눈 까닭은 다음과 같다.
       2. `ws://<서버 주소>/game`과 `wss://game.example.test/game`에 진짜 `WebSocket`을 열고 닫힐 때까지 기다린다. 연결은 실패하지만 위반은 여전히 `[]`다. `serveGame`은 `WebSocket`을 가짜로 바꿔 소켓의 정책을 보지 못하므로 여기서만 따로 본다.
       3. 글이 든 `<script>`를 붙인다. 스크립트가 세운 표시가 없고 `script-src-elem`, `inline` 위반이 잡힌다.
       4. `https://elsewhere.example.test/`로 `fetch`, `wss://elsewhere.example.test/`로 소켓, 같은 곳의 `<iframe>`을 연다. `connect-src` 위반 둘과 `frame-src` 위반 하나가 잡히고, 밖으로 가는 요청의 처리 함수에는 아무것도 닿지 않는다.
-  - [ ] T1.3 — 구글 로그인 시험에 작은 gapi 대역을 둔다
+  - [x] T1.3 — 구글 로그인 시험에 작은 gapi 대역을 둔다
     - 기본 경로는 실제 SDK가 대역을 거쳐 창틀을 여는 것이다. SDK 소스(`@firebase/auth` 1.13.13의 `loadGapi`, `_openIframe`, `PopupOperation.onExecution`)의 차례는 다음과 같다.
 
       | 차례 | SDK가 하는 일 | 가짜 응답 |
@@ -98,19 +98,19 @@ Story는 셋이다. 차례와 나눈 까닭은 다음과 같다.
       })()
       ```
     - 이 대역으로 SDK가 창틀을 열지 못할 때만 직접 요청으로 바꾼다. 그때는 로그인 화면에서 `<script src>`, `<iframe>`, `fetch`로 세 출처를 직접 열어 모두 처리 함수에 닿고 위반이 없는지 보고, 시험의 이름에서 팝업을 뺀다. 어느 쪽을 썼는지와, 바꿨다면 SDK가 멈춘 곳을 Story 보고에 적는다.
-  - [ ] T1.4 — 정책이 없을 때 새 시험이 실패하는 것을 본다
+  - [x] T1.4 — 정책이 없을 때 새 시험이 실패하는 것을 본다
     - `Caddyfile`을 고치기 전에 새 스펙을 돌린다. 정책을 읽는 `beforeAll`이 줄이 0개라는 까닭으로 실패한다.
-  - [ ] T1.5 — Caddyfile에 정책을, compose에 환경 변수를 더한다
+  - [x] T1.5 — Caddyfile에 정책을, compose에 환경 변수를 더한다
     - `deploy/Caddyfile`의 사이트 블록 `header`에 스펙 §3.1의 열 지시를 표의 차례대로 한 줄로 더한다. 꼴은 `Content-Security-Policy "default-src 'none'; …; frame-ancestors 'none'"`이다. 나머지 머리글은 그대로 둔다.
     - 위에 주석 두 줄을 둔다: 화면의 밖으로 나가는 주소나 로그인 SDK를 바꾸면 여기도 고친다는 것, `e2e/contentSecurityPolicy.spec.ts`가 이 줄을 읽으므로 한 줄로 둔다는 것.
     - `compose.prod.yml`의 `web`의 `environment`에 `FIREBASE_AUTH_DOMAIN`을 `server`와 똑같은 `${FIREBASE_AUTH_DOMAIN:?…}`로 더한다.
     - 새 스펙을 다시 돌린다. 화면을 여는 세 시험이 `script-src`, `eval` 위반으로 실패한다. 다른 위반이 있으면 그 까닭부터 찾는다. 정책을 넓혀 넘기지 않는다.
-  - [ ] T1.6 — Zod의 떠보기를 끄고 첫 import로 둔다
+  - [x] T1.6 — Zod의 떠보기를 끄고 첫 import로 둔다
     - `packages/client/package.json`의 `dependencies`에 `"zod": "catalog:"`를 더하고 `pnpm install`을 돌린다. `pnpm-lock.yaml`에는 `packages/client`의 `zod` 항목만 늘어야 한다.
     - 새 파일 `packages/client/src/zodConfig.ts`: `import { z } from 'zod'`와 `z.config({ jitless: true })`. 까닭을 주석으로 적는다(정책이 막는 `new Function`을 떠보지 않게 한다. 객체 스키마는 만들어질 때 이 값을 읽는다).
     - `packages/client/src/main.tsx`의 첫 import를 `import './zodConfig'`로 한다. react보다도 앞이며, `shared`의 스키마보다 먼저 불려야 한다는 주석을 단다.
     - 새 스펙이 모두 통과하는지 본다.
-  - [ ] T1.7 — 셋을 하나씩 빼어 어느 시험이 실패하는지 적는다
+  - [x] T1.7 — 셋을 하나씩 빼어 어느 시험이 실패하는지 적는다
     - 하나만 빼고, 돌리고, 완성본으로 되돌린 뒤 다음으로 간다. 세 실행에서 실패한 시험의 이름과 위반을 Story 보고에 적는다. 표와 다르면 까닭을 밝힌다.
 
       | 잠시 빼는 것 | 실패할 시험 | 나올 것 |
@@ -119,17 +119,18 @@ Story는 셋이다. 차례와 나눈 까닭은 다음과 같다.
       | `img-src`의 `data:` | 화면을 여는 세 시험 | `img-src`, `data` 위반(묶음에 든 `logo.svg`) |
       | `main.tsx`의 `import './zodConfig'` | 화면을 여는 세 시험 | `script-src`, `eval` 위반 |
 - **Completion Criteria**:
-  - [ ] T1.4와 T1.5의 실행이 적은 까닭으로 실패했고, T1.7의 세 실행이 저마다 exit 1이며 실패한 시험과 위반을 보고에 적었다.
-  - [ ] `pnpm --filter client exec playwright test e2e/contentSecurityPolicy.spec.ts`가 exit 0이고 실패와 건너뛴 시험이 없다.
-  - [ ] `pnpm --filter client exec playwright test e2e/googleLogin.spec.ts e2e/regionMap.spec.ts e2e/sayLabel.spec.ts e2e/sessionGate.spec.ts`가 exit 0이다.
-  - [ ] `pnpm install --frozen-lockfile`, `pnpm deps:check`, `pnpm knip`, `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm --filter client test`가 모두 exit 0이다.
-  - [ ] `git diff --numstat "$(git merge-base develop HEAD)" -- pnpm-lock.yaml`이 더한 줄 3, 지운 줄 0을 찍는다.
-  - [ ] `grep -m 1 '^import' packages/client/src/main.tsx`가 `import './zodConfig'`를 찍는다.
-  - [ ] `grep -c 'Content-Security-Policy "' deploy/Caddyfile`이 1을 찍고, `grep -n 'unsafe-' deploy/Caddyfile`이 exit 1이고 아무것도 찍지 않는다.
-  - [ ] `grep -c 'FIREBASE_AUTH_DOMAIN: ' compose.prod.yml`이 2를 찍는다.
-  - [ ] `bash deploy/smoke.sh`가 exit 0이고 `모두 통과했다.`를 찍는다(새 확인을 더하기 전의 스모크로 Caddy가 이 설정을 읽는지 본다).
-  - [ ] `docker ps -a --filter 'name=muhan-smoke-' -q`가 exit 0이고 아무것도 찍지 않는다.
-  - [ ] `git diff --quiet "$(git merge-base develop HEAD)" -- packages/server packages/shared packages/port .github Dockerfile deploy/compose.smoke.yml`이 exit 0이다. `PROTOCOL_VERSION`은 `packages/shared`에 있다.
+  - [x] T1.4와 T1.5의 실행이 적은 까닭으로 실패했고, T1.7의 세 실행이 저마다 exit 1이며 실패한 시험과 위반을 보고에 적었다.
+  - [x] `pnpm --filter client exec playwright test e2e/contentSecurityPolicy.spec.ts`가 exit 0이고 실패와 건너뛴 시험이 없다.
+  - [x] `pnpm --filter client exec playwright test e2e/googleLogin.spec.ts e2e/regionMap.spec.ts e2e/sayLabel.spec.ts e2e/sessionGate.spec.ts`가 exit 0이다.
+  - [x] `pnpm install --frozen-lockfile`, `pnpm deps:check`, `pnpm knip`, `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm --filter client test`가 모두 exit 0이다.
+  - [x] `git diff --numstat "$(git merge-base develop HEAD)" -- pnpm-lock.yaml`이 더한 줄 3, 지운 줄 0을 찍는다.
+  - [x] `grep -m 1 '^import' packages/client/src/main.tsx`가 `import './zodConfig'`를 찍는다.
+  - [x] `grep -c 'Content-Security-Policy "' deploy/Caddyfile`이 1을 찍고, `grep -n 'unsafe-' deploy/Caddyfile`이 exit 1이고 아무것도 찍지 않는다.
+  - [x] `grep -c 'FIREBASE_AUTH_DOMAIN: ' compose.prod.yml`이 2를 찍는다.
+  - [x] `bash deploy/smoke.sh`가 exit 0이고 `모두 통과했다.`를 찍는다(새 확인을 더하기 전의 스모크로 Caddy가 이 설정을 읽는지 본다).
+  - [x] `docker ps -a --filter 'name=muhan-smoke-' -q`가 exit 0이고 아무것도 찍지 않는다.
+  - [x] `git diff --quiet "$(git merge-base develop HEAD)" -- packages/server packages/shared packages/port .github Dockerfile deploy/compose.smoke.yml`이 exit 0이다. `PROTOCOL_VERSION`은 `packages/shared`에 있다.
+- **Done**: 42f731f49a8b12fe6ab925ae7b2ea70bc0ee5d1b
 - **Commit**: `feat(build): 화면이 스크립트와 데이터를 받을 출처를 제한한다`
   ```
   다른 사람이 쓴 글을 그리는 화면이라, 끼워 넣은 스크립트가 돌거나
