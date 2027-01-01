@@ -27,6 +27,7 @@ import { MemoRepository } from './repo/memoRepository.js'
 import { createMailStore } from './mail/mailStore.js'
 import { createMemoStore } from './memo/memoStore.js'
 import { createFingerStore } from './finger/fingerStore.js'
+import { createAdminStore } from './admin/adminStore.js'
 import { VoteRepository } from './repo/voteRepository.js'
 import { FamilyRepository } from './repo/familyRepository.js'
 import { createFamilyStore } from './family/familyStore.js'
@@ -263,6 +264,10 @@ async function boot(): Promise<void> {
     boardStore: boards,
     memoStore: createMemoStore(memos, characters),
     fingerStore: createFingerStore(characters, mails),
+    adminStore: createAdminStore(accounts, {
+      info: (fields, message) => app.log.info(fields, message),
+      warn: (fields, message) => app.log.warn(fields, message),
+    }),
     voteStore: votes,
     familyStore,
     houseDirectory,

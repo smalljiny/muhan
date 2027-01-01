@@ -104,25 +104,26 @@ pnpm knip
   찍지 않는다. (#533)
   ```
 
-### [ ] Story 2: 운영자 공지의 와이어와 화면
+### [x] Story 2: 운영자 공지의 와이어와 화면
 - **Type**: tdd
 - **Goal**: `chat:notice`에 종류 `announcement{text}`를 더하고 `### 내용`으로 그린다. 프로토콜은 104가 된다.
 - **Tasks**:
-  - [ ] T2.1 — 스키마와 문구의 시험을 먼저 쓰고 실패를 확인한다
+  - [x] T2.1 — 스키마와 문구의 시험을 먼저 쓰고 실패를 확인한다
     - `packages/shared/src/protocol/chatNotice.test.ts`: 1자와 512자는 통과하고 빈 글, 513자, 금지 문자, 남는 필드는 거부한다
     - `packages/client/src/components/describeSocialEvent.test.ts`: `### <내용>`이고 이름이 붙지 않는다
     - 버전 기대값: `packages/shared/src/protocol/version.test.ts:6`, `packages/shared/src/protocol/index.test.ts:93`
-  - [ ] T2.2 — announcement 종류를 더하고 PROTOCOL_VERSION을 104로 올린다
+  - [x] T2.2 — announcement 종류를 더하고 PROTOCOL_VERSION을 104로 올린다
     - `packages/shared/src/protocol/chatEvents.ts`의 공지 유니온(157-229행)에 `chatTextSchema`를 써서 더한다
     - `packages/shared/src/protocol/version.ts` 212-215행 옆에 104의 설명을 적는다
-  - [ ] T2.3 — describeNotice에 문구를 더한다
+  - [x] T2.3 — describeNotice에 문구를 더한다
     - `packages/client/src/components/describeSocialEvent.ts`. 종류를 빠뜨리면 컴파일이 막는다. 로그의 분류는 지금의 `chat:notice`와 같다
 - **Completion Criteria**:
-  - [ ] RED 확인: T2.1의 시험이 T2.2와 T2.3 전에 실패한다
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/chatNotice.test.ts src/protocol/chatNotice.family.test.ts src/protocol/version.test.ts src/protocol/index.test.ts`가 통과하고 `Test Files`가 4다
-  - [ ] `pnpm --filter client exec vitest run src/components/describeSocialEvent.test.ts src/components/GameLog.notices.test.tsx src/components/logCategory.test.ts`가 통과하고 `Test Files`가 3이다
-  - [ ] `grep -rnE 'PROTOCOL_VERSION = 103|PROTOCOL_VERSION\)\.toBe\(103\)' packages --include='*.ts' --exclude-dir=node_modules --exclude-dir=dist`가 출력 없이 1로 끝난다
-  - [ ] 바꾼 파일의 서식과 전체 검사가 통과한다
+  - [x] RED 확인: T2.1의 시험이 T2.2와 T2.3 전에 실패한다
+  - [x] `pnpm --filter shared exec vitest run src/protocol/chatNotice.test.ts src/protocol/chatNotice.family.test.ts src/protocol/version.test.ts src/protocol/index.test.ts`가 통과하고 `Test Files`가 4다
+  - [x] `pnpm --filter client exec vitest run src/components/describeSocialEvent.test.ts src/components/GameLog.notices.test.tsx src/components/logCategory.test.ts`가 통과하고 `Test Files`가 3이다
+  - [x] `grep -rnE 'PROTOCOL_VERSION = 103|PROTOCOL_VERSION\)\.toBe\(103\)' packages --include='*.ts' --exclude-dir=node_modules --exclude-dir=dist`가 출력 없이 1로 끝난다
+  - [x] 바꾼 파일의 서식과 전체 검사가 통과한다
+- **Done**: 0243bf0914ba662f9e40e3d646685db6e07169c2
 - **Commit**: `feat(shared): 운영자 공지를 전 서버 공지의 종류로 더한다`
   ```
   보낸 사람의 이름은 싣지 않고 화면에는 내용만 보인다.

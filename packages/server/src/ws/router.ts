@@ -68,6 +68,8 @@ import type { MemoHandlerDeps } from './memoDeps.js'
 import { createStatUpgradeHandler, type StatUpgradeHandlerDeps } from './handlers/statUpgrade.js'
 import { createFingerHandler } from './handlers/finger.js'
 import type { FingerHandlerDeps } from './fingerDeps.js'
+import { createAdminHandler } from './handlers/admin.js'
+import type { AdminHandlerDeps } from './adminDeps.js'
 import { createVoteCastHandler, createVoteOpenHandler } from './handlers/vote.js'
 import type { VoteHandlerDeps } from './voteDeps.js'
 import { createBankHandler } from './handlers/bankCommand.js'
@@ -205,6 +207,8 @@ export interface GameCommandDeps {
   readonly statUpgrade?: StatUpgradeHandlerDeps
   /** 사용자정보 명령 묶음(#347) — 사용자정보(finger:lookup)가 쓴다. 묶음에 조회 저장소가 있을 때만 실린다. */
   readonly finger?: FingerHandlerDeps
+  /** 관리 명령 묶음(#533) — admin:run이 쓴다. 묶음에 관리 저장소가 있을 때만 실린다. */
+  readonly admin?: AdminHandlerDeps
   /** 투표 명령 묶음(#347) — 투표 열기·확정(vote:open·vote:cast)이 쓴다. 묶음에 투표 저장소가 있을 때만 실린다. */
   readonly vote?: VoteHandlerDeps
   /** 은행 명령 묶음 — 잔액·입금·출금·보관물·받아(item:bank 하나에 action으로 가른다)가 쓴다. 은행 입력이 있을 때만 실린다. */
@@ -409,6 +413,9 @@ export function createCommandRegistry(
   }
   if (deps?.finger !== undefined) {
     registry.set('finger:lookup', createFingerHandler(deps.finger))
+  }
+  if (deps?.admin !== undefined) {
+    registry.set('admin:run', createAdminHandler(deps.admin))
   }
   if (deps?.vote !== undefined) {
     registry.set('vote:open', createVoteOpenHandler(deps.vote))

@@ -13,6 +13,7 @@ import { assembleForgeDeps } from './forgeDeps.js'
 import { assembleRenameRememberDeps } from './renameRememberDeps.js'
 import { assembleMemoDeps } from './memoDeps.js'
 import { assembleFingerDeps } from './fingerDeps.js'
+import { assembleAdminDeps } from './adminDeps.js'
 import { assembleVoteDeps } from './voteDeps.js'
 import { assembleStatUpgradeDeps } from './statUpgradeDeps.js'
 import { assembleTeachDeps } from './teachDeps.js'
@@ -62,6 +63,7 @@ export type CommandDepsWiring = Pick<
   | 'boardStore'
   | 'memoStore'
   | 'fingerStore'
+  | 'adminStore'
   | 'voteStore'
   | 'familyStore'
   | 'houseDirectory'
@@ -137,6 +139,7 @@ export function buildGameCommandDeps(
     memo: assembleMemoDeps(wiring.castDeps, wiring.memoStore),
     statUpgrade: assembleStatUpgradeDeps(wiring.trainDeps, wiring.castDeps),
     finger: assembleFingerDeps(wiring.castDeps, wiring.fingerStore),
+    admin: assembleAdminDeps(wiring.castDeps, wiring.adminStore),
     vote: assembleVoteDeps(wiring.castDeps, wiring.voteStore, wiring.resolveRoomById),
     info: assembleInfoDeps(
       wiring.castDeps,

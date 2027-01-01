@@ -3,6 +3,7 @@ import { chatNoticeEventSchema, type Character, type ServerEvent } from 'shared'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import {
+  announcementNotice,
   arrivedNotice,
   broadcastWorldNotice,
   createWorldAnnouncer,
@@ -94,7 +95,7 @@ describe('broadcastWorldNotice', () => {
 })
 
 describe('공지 빌더', () => {
-  it('다섯 빌더가 chatNoticeEventSchema를 통과하고 기대 형태다', () => {
+  it('여섯 빌더가 chatNoticeEventSchema를 통과하고 기대 형태다', () => {
     const cases: [ChatNoticeEvent, ChatNoticeEvent['notice']][] = [
       [
         arrivedNotice(makeCharacter({ name: '타이', class: 3 })),
@@ -108,6 +109,7 @@ describe('공지 빌더', () => {
       ],
       [levelUpNotice('타이', 5, 2), { kind: 'levelUp', name: '타이', level: 5, levelsGained: 2 }],
       [prestigeNotice('타이'), { kind: 'prestige', name: '타이' }],
+      [announcementNotice('점검합니다'), { kind: 'announcement', text: '점검합니다' }],
     ]
     for (const [event, expected] of cases) {
       expect(chatNoticeEventSchema.parse(event)).toEqual(event)

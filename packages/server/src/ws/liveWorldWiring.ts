@@ -172,6 +172,8 @@ export interface LiveWorldWiring {
   readonly memoStore?: LiveWorldWiringBundle['memoStore']
   /** 사용자정보 저장소(`fingerStore`) — 묶음 값 그대로(없으면 사용자정보 명령 미등록). */
   readonly fingerStore?: LiveWorldWiringBundle['fingerStore']
+  /** 관리 명령 저장소(`adminStore`) — 묶음 값 그대로(없으면 관리 명령 미등록). */
+  readonly adminStore?: LiveWorldWiringBundle['adminStore']
   /** 투표 저장소(`voteStore`) — 묶음 값 그대로(없으면 투표 명령 미등록). */
   readonly voteStore?: LiveWorldWiringBundle['voteStore']
   /** 패거리 저장소(`familyStore`) — 묶음 값 그대로(없으면 패거리 명령 미등록). */
@@ -647,6 +649,7 @@ export function createLiveWorldWiring(
     boardStore: bundle.boardStore,
     memoStore: bundle.memoStore,
     fingerStore: bundle.fingerStore,
+    adminStore: bundle.adminStore,
     voteStore: bundle.voteStore,
     familyStore: bundle.familyStore,
     houseDirectory: bundle.houseDirectory,

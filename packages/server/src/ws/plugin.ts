@@ -114,8 +114,8 @@ function socketForContext(
  *
  * `permissionPort`는 검증된 명령을 어느 actor가 실행할 자격이 있는지 판정하는 포트다. 미주입 시 항상
  * allow하는 permissive 어댑터를 기본으로 세우며, 프로덕션도 이 기본값을 쓴다(`buildApp`이 넘기지 않음).
- * 실 RBAC 어댑터는 DM·빌더 명령 연결(A13 트랙, 담당 이슈 미등록) 때 이 자리에 주입한다 — E5는 인가 seam
- * (`assertRole`)만 두었다. dispatch가 payload 검증 성공 후·핸들러 전에 이 포트로 권한을 검사한다.
+ * 관리 명령의 권한은 이 포트가 아니라 처리기(`handlers/admin.ts`)가 `assertRole`로 본다 — 이 포트의 거부는
+ * `forbidden`으로 나가 명령이 있다는 것을 드러낸다. dispatch가 payload 검증 성공 후·핸들러 전에 이 포트를 부른다.
  *
  * `liveWorldDeps`(Story 7)는 라이브 월드 의존 묶음이다 — 주입 시 `createLiveWorldWiring`이 진입 seam·이동
  * seam·세션 수명 어댑터·방 리졸버를 파생한다. 파생 결과로 (a) `channelPort`를 실 방 채널 어댑터로,

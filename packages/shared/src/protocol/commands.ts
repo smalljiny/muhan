@@ -42,6 +42,7 @@ import { itemRememberCommandSchema, itemRenameCommandSchema } from './renameReme
 import { memoWriteCommandSchema } from './memoCommands.js'
 import { statUpgradeCommandSchema } from './statUpgradeCommands.js'
 import { fingerLookupCommandSchema } from './fingerCommands.js'
+import { adminRunCommandSchema } from './adminCommands.js'
 import * as sessionCommands from './sessionCommands.js'
 import { voteCastCommandSchema, voteOpenCommandSchema } from './voteCommands.js'
 
@@ -586,6 +587,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   statUpgradeCommandSchema,
   // 사용자정보(user-finger-lookup §3.6) — 판정 분담은 fingerCommands.ts 머리말.
   fingerLookupCommandSchema,
+  adminRunCommandSchema, // 관리 명령(essential-admin-commands §3.1)
   // 투표(vote-booth-ballot §3.6) — 판정 분담은 voteCommands.ts 머리말.
   voteOpenCommandSchema,
   voteCastCommandSchema,
