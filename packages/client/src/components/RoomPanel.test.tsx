@@ -521,6 +521,69 @@ describe('RoomPanel', () => {
     })
   })
 
+  describe('교전 중', () => {
+    const RAT = { instanceId: '1:m0', name: '들쥐', level: 2, unkillable: false }
+    const TWIN = { ...RAT, instanceId: '1:m1' }
+    const PARTNER = { instanceId: '1:m2', name: '계석치무', level: 25, unkillable: true }
+
+    function renderEngaged(
+      opponentIds: string[] | undefined,
+      overrides: Parameters<typeof makeRoom>[0] = {},
+    ) {
+      render(
+        <RoomPanel
+          room={makeRoom({ creatures: [RAT, TWIN, PARTNER], ...overrides })}
+          selfCharacterId={null}
+          onMove={vi.fn()}
+          onAttack={vi.fn()}
+          onTalk={vi.fn()}
+          onGetItem={vi.fn()}
+          mapButton={IDLE_MAP_BUTTON}
+          opponentIds={opponentIds}
+        />,
+      )
+    }
+
+    const rowTexts = (label: string) =>
+      within(screen.getByRole('list', { name: label }))
+        .getAllByRole('listitem')
+        .map((row) => row.textContent)
+
+    it.each([
+      ['첫째', RAT, ['들쥐 Lv.2 교전 중 공격', '들쥐 Lv.2 공격']],
+      ['둘째', TWIN, ['들쥐 Lv.2 공격', '들쥐 Lv.2 교전 중 공격']],
+    ])('이름이 같아도 id가 맞는 %s 행에만 적는다', (_name, { instanceId }, expected) => {
+      renderEngaged([instanceId])
+
+      expect(rowTexts('몬스터')).toEqual(expected)
+    })
+
+    it('상대가 여럿이면 모두 적는다', () => {
+      renderEngaged([RAT.instanceId, TWIN.instanceId])
+
+      expect(rowTexts('몬스터')).toEqual(['들쥐 Lv.2 교전 중 공격', '들쥐 Lv.2 교전 중 공격'])
+    })
+
+    it.each([
+      ['상대를 주지 않으면', undefined],
+      ['상대가 없으면', []],
+      ['방에 없는 상대뿐이면', ['1:m9']],
+      ['이야기 상대의 id만 있으면', [PARTNER.instanceId]],
+    ])('%s 어느 행에도 없다', (_name, opponentIds) => {
+      renderEngaged(opponentIds)
+
+      expect(rowTexts('몬스터')).toEqual(['들쥐 Lv.2 공격', '들쥐 Lv.2 공격'])
+      expect(rowTexts('이야기 상대')).toEqual(['계석치무 대화'])
+    })
+
+    it('가려진 방에는 상대가 있어도 몬스터 목록이 없다', () => {
+      renderEngaged([RAT.instanceId], { obscured: 'dark' })
+
+      expect(screen.queryByRole('list', { name: '몬스터' })).not.toBeInTheDocument()
+      expect(screen.queryByText('교전 중')).not.toBeInTheDocument()
+    })
+  })
+
   describe('presence', () => {
     // world:presence 픽스처 — 대상은 makeRoom() 점유자(c1)와 다른 c2다.
     function presence(change: PresenceEvent['change'], name = '개발전사'): PresenceEvent {

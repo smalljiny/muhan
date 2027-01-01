@@ -19,3 +19,20 @@
 .map {
   flex: none;
 }
+
+/* 몬스터 행의 레벨 칸. 싸움은 아무 때나 시작되므로, `교전 중`이 없을 때도 두 줄의 높이와 그 글의 폭을 둔다.
+   폭에는 .note의 오른쪽 여백 10px이 든다. */
+.level {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: calc(3.6em + 10px);
+  min-height: 2.5em;
+  line-height: 1.25;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.engaged {
+  color: var(--color-danger);
+}

@@ -5,7 +5,7 @@ import { FIRST_STEPS_DISMISSED } from '../src/components/firstStepsStorage'
 import { makeRoom, roomEvent } from '../src/test/roomFixtures.testutil'
 import { makeStats, statsEvent } from '../src/test/statsFixtures.testutil'
 import { serveGame } from './fakeGameServer'
-import { saveTextSize } from './screenFit'
+import { saveTextSize, tokenColor } from './screenFit'
 
 // 처음 생긴 일의 안내 e2e — jsdom에는 레이아웃이 없어 단위 테스트가 볼 수 없는 가로 넘침과 색, 그리고 새로 고친 뒤를 본다.
 // 게임 소켓을 가짜 서버로 바꿔 compose 스택과 dev 로그인이 없어도 된다.
@@ -115,21 +115,15 @@ test('새로 고친 뒤에는 같은 일이 생겨도 다시 나오지 않는다
 test('분류 이름과 문장은 정한 색으로 게임의 글과 가린다', async ({ page }) => {
   await enter(page)
   const tip = tips(page).first()
-  const tokenColor = (token: string) =>
-    page.evaluate((name) => {
-      const probe = document.createElement('span')
-      probe.style.color = `var(${name})`
-      document.body.append(probe)
-      const { color } = getComputedStyle(probe)
-      probe.remove()
-      return color
-    }, token)
 
   await expect(tip.getByText('도움', { exact: true })).toHaveCSS(
     'color',
-    await tokenColor('--color-text-heading'),
+    await tokenColor(page, '--color-text-heading'),
   )
-  await expect(tip.locator('code')).toHaveCSS('color', await tokenColor('--color-text-notice'))
+  await expect(tip.locator('code')).toHaveCSS(
+    'color',
+    await tokenColor(page, '--color-text-notice'),
+  )
 })
 
 test.describe('터치 배치', () => {
