@@ -137,4 +137,30 @@ describe('SaveEngine — DB에 닿지 못하는 동안', { timeout: TEST_LIMIT_M
     await stallOnC1()
     expect(engine.peekPending('characters', 'c1')).toEqual({ gold: 1 })
   })
+
+  it('waitingCount는 큐에 든 저장과 자리를 기다리는 저장을 더하고, DB가 살아나면 0이 된다', async () => {
+    for (const id of ['c1', 'c2', 'c3']) engine.markDirty('characters', id, { gold: 1 })
+    // 다음 주기를 기다리는 변경은 세지 않는다.
+    expect(engine.waitingCount).toBe(0)
+
+    clock.tick()
+    await barrier()
+    // capacity가 1이라 한쪽만 세면 셋이 되지 않는다.
+    expect(engine.waitingCount).toBe(3)
+
+    charUpdate.mockResolvedValue(undefined)
+    timers.advance(1_000)
+    await barrier()
+    expect(engine.waitingCount).toBe(0)
+  })
+
+  it('waitingCount는 지금 쓰고 있는 저장을 세지 않는다', async () => {
+    charUpdate.mockReturnValue(new Promise<void>(() => undefined))
+    engine.markDirty('characters', 'c1', { gold: 1 })
+    clock.tick()
+    await barrier()
+
+    expect(charUpdate).toHaveBeenCalledTimes(1)
+    expect(engine.waitingCount).toBe(0)
+  })
 })

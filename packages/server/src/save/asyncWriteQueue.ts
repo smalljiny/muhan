@@ -241,7 +241,7 @@ export class AsyncWriteQueue {
     this.outage = new DbOutage(logger, options.now ?? Date.now, this.startTimer)
   }
 
-  /** 현재 pending job 개수(테스트·검사용). */
+  /** 현재 pending job 개수. `SaveEngine.waitingCount`도 쓴다. */
   get pendingSize(): number {
     return this.pending.size
   }
@@ -251,7 +251,7 @@ export class AsyncWriteQueue {
     return this.waiters.length
   }
 
-  /** 수락 대기 중인 enqueue 수 — 깨우기 신호를 받고 아직 실행되지 않은 것 포함(테스트·검사용). */
+  /** 수락 대기 중인 enqueue 수 — 깨우기 신호를 받고 아직 실행되지 않은 것 포함. `SaveEngine.waitingCount`도 쓴다. */
   get awaitingAcceptanceCount(): number {
     return this.awaitingAcceptance
   }

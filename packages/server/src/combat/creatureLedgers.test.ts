@@ -95,6 +95,33 @@ describe('createCreatureLedgers', () => {
     })
   })
 
+  describe('count — 조회 전용(상태 기록용)', () => {
+    it('만든 원장을 한 번씩만 세고, 버리거나 비워진 원장은 빠진다', () => {
+      const ledgers = createCreatureLedgers()
+      expect(ledgers.count()).toBe(0)
+
+      ledgers.for('a')
+      accumulateDamage(ledgers.for('b'), 'player-1', 3)
+      expect(ledgers.count()).toBe(2)
+
+      ledgers.for('a')
+      expect(ledgers.count()).toBe(2)
+
+      ledgers.discard('a')
+      expect(ledgers.count()).toBe(1)
+
+      ledgers.forget('b', 'player-1')
+      expect(ledgers.count()).toBe(0)
+    })
+
+    it('has()와 count()를 불러도 수가 늘지 않는다', () => {
+      const ledgers = createCreatureLedgers()
+      ledgers.has('a')
+      ledgers.count()
+      expect(ledgers.count()).toBe(0)
+    })
+  })
+
   describe('forget — 항목 단위 제거(D8)', () => {
     it('원장이 없는 id에 forget해도 원장을 만들지 않는다', () => {
       const ledgers = createCreatureLedgers()

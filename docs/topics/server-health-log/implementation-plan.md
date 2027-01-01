@@ -30,12 +30,12 @@ Story는 다섯이다. 재기(1), 값 내보이기(2), 모아 남기기와 조�
 
 ## Story List
 
-### [ ] Story 1: 월드 틱의 지연과 걸린 시간을 잰다
+### [x] Story 1: 월드 틱의 지연과 걸린 시간을 잰다
 
 - **Type**: tdd
 - **Goal**: `WorldClock`이 틱마다 지연과 걸린 시간을 재어 선택 콜백으로 넘긴다.
 - **Tasks**:
-  - [ ] T1.1 — 틱 재기의 실패하는 시험을 쓴다
+  - [x] T1.1 — 틱 재기의 실패하는 시험을 쓴다
     - 파일: `packages/server/src/world/worldClock.test.ts`에 `describe('틱 재기')`를 더한다.
     - `FakeClock`은 시각을 갖지 않는다. 시험이 `let now = 0`을 두고 `nowMs: () => now`를 넘긴 뒤, `now`를 옮기고 `clock.tick()`을 부른다. 틱 안에서 걸린 시간은 슬롯의 `run`이 `now`를 늘려 흉내 낸다.
     - 받은 값은 `const timings: TickTiming[] = []`에 모아 배열 전체를 견준다(`TickTiming`을 가져다 쓴다).
@@ -54,7 +54,7 @@ Story는 다섯이다. 재기(1), 값 내보이기(2), 모아 남기기와 조�
     | 콜백이 던짐 | 첫 틱의 콜백만 던짐 | `logger.error`가 그 오류를 `err`로 담아 한 번. 다음 틱의 슬롯과 콜백이 모두 불린다 |
     | `nowMs`를 주지 않음 | 콜백만 줌 | 두 값이 0 이상의 유한한 수 |
     | 콜백을 주지 않음(회귀 방지) | `nowMs`만 줌 | 슬롯이 전과 같이 불리고 `nowMs`는 불리지 않는다 |
-  - [ ] T1.2 — WorldClock에 nowMs와 onTickMeasured를 더한다
+  - [x] T1.2 — WorldClock에 nowMs와 onTickMeasured를 더한다
     - 파일: `packages/server/src/world/worldClock.ts`
     - `export interface TickTiming { readonly lagMs: number; readonly durationMs: number }`를 더하고, `WorldClockOptions`에 선택 항목 `nowMs`(기본 `() => performance.now()`)와 `onTickMeasured`를 더한다.
     - 앞 틱이 시작한 때를 담는 칸(없으면 `null`)을 둔다. **슬롯을 부르기 전에** 이번 틱의 시각으로 바꾼다. 슬롯이 `stop()`과 `start()`를 부르면 `start()`가 비운 값이 남아야 하기 때문이다.
@@ -62,14 +62,15 @@ Story는 다섯이다. 재기(1), 값 내보이기(2), 모아 남기기와 조�
     - `durationMs`는 콜백을 부르기 전에 잰다. 콜백은 `try/catch`로 감싸고, 던지면 `logger.error({ err }, '월드 틱 재기 콜백 실행 실패')`를 남긴다.
     - `onTickMeasured`가 없으면 시계를 읽지 않는다.
     - 슬롯을 도는 부분은 메서드로 떼어 내되 카운터, 스냅샷 순회, modulo 게이트, 오류 문구를 그대로 둔다.
-  - [ ] T1.3 — 파일 머리의 시각 설명을 새 동작에 맞춘다
+  - [x] T1.3 — 파일 머리의 시각 설명을 새 동작에 맞춘다
     - "실제 시각은 부팅 때 한 번만 읽고 매 tick에는 읽지 않는다"는 카운터의 이야기로 남기고, 재기용 단조 시계는 콜백이 있을 때 틱마다 읽으며 카운터에는 쓰지 않는다고 적는다.
     - 재기를 슬롯으로 만들지 않은 까닭(슬롯은 자기가 도는 틱의 걸린 시간을 잴 수 없다)을 한 문장으로 적는다.
 - **Completion Criteria**:
-  - [ ] 구현 전에 돌린 `pnpm --filter server exec vitest run src/world/worldClock.test.ts`에서 회귀 방지를 뺀 새 시험이 모두 실패한다.
-  - [ ] 구현 뒤 같은 명령이 exit 0이고 `Test Files  1 passed (1)`을 찍는다.
-  - [ ] 전부터 있던 `worldClock.test.ts`의 시험을 고치지 않았다: `git diff develop -- packages/server/src/world/worldClock.test.ts`에 지운 줄은 import 줄뿐이다.
-  - [ ] 전체 검사가 통과한다.
+  - [x] 구현 전에 돌린 `pnpm --filter server exec vitest run src/world/worldClock.test.ts`에서 회귀 방지를 뺀 새 시험이 모두 실패한다.
+  - [x] 구현 뒤 같은 명령이 exit 0이고 `Test Files  1 passed (1)`을 찍는다.
+  - [x] 전부터 있던 `worldClock.test.ts`의 시험을 고치지 않았다: `git diff develop -- packages/server/src/world/worldClock.test.ts`에 지운 줄은 import 줄뿐이다.
+  - [x] 전체 검사가 통과한다.
+- **Done**: c5ec6192b4f250394c8a1991c86fe961a195fa52
 - **Commit**: `feat(server): 월드 틱의 지연과 걸린 시간을 잰다`
   ```
   틱 사이의 간격만 재면 1초보다 짧은 틱 안의 일이 드러나지 않고,
