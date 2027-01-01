@@ -140,6 +140,8 @@ describe('WsClient lastError lifetime', () => {
         stats: [10, 11, 12, 13, 14],
         gold: 50,
         class: 4,
+        name: '나래',
+        title: null,
       },
     ],
     ['system:hello', SYSTEM_HELLO],

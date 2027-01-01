@@ -5,6 +5,7 @@ import {
   type Character,
   type ServerEvent,
 } from 'shared'
+import { emittedTitle } from '../character/titleDescription.js'
 
 /** `character:stats` 이벤트 — 와이어 계약에서 파생한다(수기 재선언 금지, `RoomView` 선례). */
 export type CharacterStatsEvent = Extract<ServerEvent, { type: 'character:stats' }>
@@ -20,15 +21,16 @@ export type CharacterStatsEvent = Extract<ServerEvent, { type: 'character:stats'
  * 금화 줍기(`handlers/get.ts`)도 같은 생산자를 쓴다.
  *
  * ## 발생 규약 — 금화·능력치를 바꾸는 경로
- * 클라이언트 스탯 패널은 이 이벤트 **하나만** 보고 체력·도력·레벨·경험치·능력치·금화를 갱신하고,
+ * 클라이언트 스탯 패널은 이 이벤트 **하나만** 보고 이름·칭호·체력·도력·레벨·경험치·능력치·금화를 갱신하고,
  * 클라이언트는 지금의 직업도 이 이벤트로 안다. 따라서
  * 금화나 능력치(또는 이 이벤트가 싣는 다른 값)를 바꾸는 경로를 새로 더하면(예: 사망 시 금화 손실, 상점
  * 거래), 그 경로는 **같은 응답에 이 함수로 만든 `character:stats`를 덧붙여야 한다** — 갱신 이후 문서로.
  * 빠뜨리면 다른 통지(예: `item:gotGold.gold`)는 새 값을 싣는데 패널만 다음 스탯 통지까지 옛 값에 머문다.
  *
  * ## 문서 값과 파생 값
- * `hpCurrent`·`mpCurrent`·`experience`·`level`·`gold`·`class`는 캐릭터 문서에서 그대로
- * 옮긴다. `stats`는 통지 시점 `now`의 유효 능력치(`effectiveStatsAt` — base + 활성 자기 강화 기술의 가산)다
+ * `hpCurrent`·`mpCurrent`·`experience`·`level`·`gold`·`class`·`name`은 캐릭터 문서에서
+ * 그대로 옮긴다. `title`은 고른 칭호를 `emittedTitle`로 거른 값이고, 없으면 `null`이다.
+ * `stats`는 통지 시점 `now`의 유효 능력치(`effectiveStatsAt` — base + 활성 자기 강화 기술의 가산)다
  * (class-self-buff-skills D4). 원본 점수 화면이 가산된 능력치 필드를 보이는 것과 같다. 반면 `hpMax`·`mpMax`는 문서에 없다 — `progression/maxResolvers`의 compute-on-read
  * 계약대로 `class`·`level`에서 매번 파생한다(저장하지 않는다). 닫힌 식과 CARETAKER 오버라이드는
  * 그 모듈이 단독으로 담당하므로 여기서 산술을 재구현하지 않는다. 활성 잠력격발(`isUpDmgActive`)이면
@@ -53,5 +55,7 @@ export function characterStatsEvent(character: Character, now: number): Characte
     stats: effectiveStatsAt(character, now),
     gold: character.gold,
     class: character.class,
+    name: character.name,
+    title: emittedTitle(character) ?? null,
   }
 }

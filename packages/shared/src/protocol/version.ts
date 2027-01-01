@@ -205,5 +205,8 @@
  *
  * 101 — mail-delete-button: mail:letters의 편지에 필수 id, mail:delete에 선택 letterIds. strict 객체의 필드 추가로
  * 구버전과 서로 거부한다. 병합 직전 develop 값(100) + 1이며, 앞서면 develop + 1로 다시 매긴다.
+ *
+ * 102 — self-name-title: character:stats에 필수 name(캐릭터 이름)과 title(고른 칭호, 없으면 null). strict 객체의 필수
+ * 필드 추가로 구버전과 서로 거부한다. 병합 직전 develop 값(101) + 1이며, 앞서면 develop + 1로 다시 매긴다.
  */
-export const PROTOCOL_VERSION = 101
+export const PROTOCOL_VERSION = 102

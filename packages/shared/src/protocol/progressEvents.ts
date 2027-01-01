@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { playerTitleTextSchema } from './titleDescriptionCommands.js'
 
 /**
  * 연마·학습·전수 결과와 스탯 스냅샷 이벤트. events.ts가 상한에 가까워 doorEvents.ts 선례대로 따로 둔다.
@@ -129,6 +130,9 @@ export const progressTeachObservedEventSchema = z.strictObject({
 //
 // class는 지금의 직업 번호로 characterSchema.class를 그대로 미러한다(하한 없는 정수). 접속 중의 직업 변경
 // (직업전환·승급) 뒤에도 이 이벤트가 오므로, 클라는 이 값으로 지금의 직업을 안다.
+//
+// name은 캐릭터 이름, title은 고른 칭호의 원문(색 코드 포함)이고 고르지 않았으면 null이다(character:title과 같다).
+// 직업과 레벨의 칭호는 싣지 않는다 — class와 level로 정해지므로 클라가 그린다.
 export const characterStatsEventSchema = z.strictObject({
   type: z.literal('character:stats'),
   hpCurrent: z.int().min(0),
@@ -140,4 +144,6 @@ export const characterStatsEventSchema = z.strictObject({
   stats: wireStatsSchema,
   gold: z.int().min(0),
   class: z.int(),
+  name: z.string().min(1),
+  title: playerTitleTextSchema.nullable(),
 })

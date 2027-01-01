@@ -674,6 +674,8 @@ describe('serverEventSchema (server→client 봉투)', () => {
       stats: [10, 11, 12, 13, 14],
       gold: 537,
       class: 4,
+      name: '나래',
+      title: '용사',
     }
 
     it('모든 필드가 채워지면 통과한다', () => {
@@ -689,6 +691,8 @@ describe('serverEventSchema (server→client 봉투)', () => {
         expect(parsed.data.stats).toEqual([10, 11, 12, 13, 14])
         expect(parsed.data.gold).toBe(537)
         expect(parsed.data.class).toBe(4)
+        expect(parsed.data.name).toBe('나래')
+        expect(parsed.data.title).toBe('용사')
       }
     })
 
@@ -719,6 +723,11 @@ describe('serverEventSchema (server→client 봉투)', () => {
       ['gold 비정수', { gold: 1.5 }],
       ['class 비정수', { class: 4.5 }],
       ['class 문자열', { class: '4' }],
+      ['name 빈 문자열', { name: '' }],
+      ['name null', { name: null }],
+      ['title 빈 문자열', { title: '' }],
+      ['title 공백뿐', { title: '  ' }],
+      ['title 78바이트 초과', { title: `${'가'.repeat(39)}a` }],
       ['stats 4원소', { stats: [1, 2, 3, 4] }],
       ['stats 6원소', { stats: [1, 2, 3, 4, 5, 6] }],
       ['stats 원소 비정수', { stats: [1, 2, 3, 4, 1.5] }],
@@ -727,6 +736,16 @@ describe('serverEventSchema (server→client 봉투)', () => {
       ['알 수 없는 키', { extra: true }],
     ])('%s이면 거부한다', (_label, patch) => {
       expect(serverEventSchema.safeParse({ ...validStats, ...patch }).success).toBe(false)
+    })
+
+    it.each([
+      ['고르지 않음(null)', null],
+      ['색 표지가 든 글', '{빨}용사'],
+      ['78바이트 글', '가'.repeat(39)],
+    ])('title이 %s이면 받은 그대로 통과한다', (_label, title) => {
+      const parsed = serverEventSchema.safeParse({ ...validStats, title })
+      expect(parsed.success).toBe(true)
+      expect(parsed.data).toMatchObject({ title })
     })
 
     it('필수 필드가 빠지면 거부한다', () => {
@@ -738,6 +757,10 @@ describe('serverEventSchema (server→client 봉투)', () => {
       expect(serverEventSchema.safeParse(withoutStats).success).toBe(false)
       const { class: _class, ...withoutClass } = validStats
       expect(serverEventSchema.safeParse(withoutClass).success).toBe(false)
+      const { name: _name, ...withoutName } = validStats
+      expect(serverEventSchema.safeParse(withoutName).success).toBe(false)
+      const { title: _title, ...withoutTitle } = validStats
+      expect(serverEventSchema.safeParse(withoutTitle).success).toBe(false)
     })
 
     /**
