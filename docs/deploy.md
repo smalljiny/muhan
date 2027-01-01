@@ -2,6 +2,8 @@
 
 운영 구성(`compose.prod.yml`)으로 게임을 띄우고, 갱신하고, 백업하고, 되돌리는 방법이다. 명령은 모두 서버에 받은 저장소의 루트에서 돌린다.
 
+> 운영 서버에서는 `-f compose.prod.yml` 없이 `docker compose`를 돌리지 않는다. 빠뜨리면 개발용 구성이 떠서 누구나 들어올 수 있는 개발용 로그인이 열린다.
+
 ## 구성
 
 ```
@@ -30,6 +32,7 @@
 - 바깥에서 닿는 TCP 포트 80과 443
 - Docker Engine 25 이상과 Compose 플러그인 2.24.4 이상
 - 서버에 받은 저장소. 이 구성이 들어간 릴리스의 태그로 옮겨 쓴다(`v0.3.0`까지는 없다). 파일은 기본 권한(`umask 022`)으로 받는다.
+- x86 서버라면 AVX를 지원하는 CPU. 없으면 MongoDB 7이 뜨지 않는다. 이미지를 서버에서 빌드하므로 그만큼의 메모리와 디스크도 필요하다. 권장값은 아직 재지 않았다.
 - Firebase 프로젝트와 서비스 계정 키 파일. 콘솔에서 할 일은 [README의 구글 로그인 설정](../README.md#시작하기)을 따른다.
 
 Firebase 콘솔의 승인된 도메인에 게임의 주소(`SITE_ADDRESS`와 같은 값)를 더한다. 운영에 쓰는 프로젝트에서는 `localhost`를 지운다.
@@ -54,7 +57,7 @@ chmod 600 .env
 
 | 변수 | 필수 | 값의 꼴 | 설명 |
 |---|---|---|---|
-| `SITE_ADDRESS` | 예 | `game.example.com` | 게임의 주소. `https://`와 포트는 적지 않는다 |
+| `SITE_ADDRESS` | 예 | `game.example.com` | 게임의 주소 하나. `https://`와 포트는 적지 않는다. 소문자로, 한글 도메인은 `xn--` 꼴로 적는다. 브라우저가 보내는 꼴과 다르면 로그인과 접속이 거부된다 |
 | `FIREBASE_PROJECT_ID` | 예 | `<프로젝트 ID>` | 웹 앱의 `projectId` |
 | `FIREBASE_WEB_API_KEY` | 예 | `<웹 API 키>` | 웹 앱의 `apiKey` |
 | `FIREBASE_AUTH_DOMAIN` | 예 | `<인증 도메인>` | 웹 앱의 `authDomain`. `https://`는 적지 않는다 |
@@ -74,6 +77,7 @@ docker compose -f compose.prod.yml ps
 1. `https://<SITE_ADDRESS>`가 인증서 경고 없이 열린다.
 2. 구글로 로그인된다.
 3. 캐릭터를 만들고 게임에 들어가 움직인다.
+4. `docker compose -f compose.prod.yml stop server`와 `up -d`를 돌리고 다시 들어가, 위치와 물건이 남았는지 본다.
 
 ## 갱신
 
@@ -82,13 +86,19 @@ docker compose -f compose.prod.yml ps
 1. [백업](#백업)한다.
 2. 남길 로그가 있으면 [파일로 받는다](#로그). 갱신하면 사라진다.
 3. 새 릴리스의 태그로 옮긴다.
-4. 기동할 때와 같은 명령을 돌린다.
+4. 기반 이미지를 새로 받아 빌드하고 띄운다.
 
 ```bash
 git fetch --tags
 git checkout v<버전>
-docker compose -f compose.prod.yml up -d --build
+docker compose -f compose.prod.yml pull mongo
+docker compose -f compose.prod.yml build --pull
+docker compose -f compose.prod.yml up -d
 ```
+
+`up -d --build`만으로는 이미 받은 기반 이미지를 계속 쓴다. MongoDB, Caddy, Node.js의 보안 수정을 받으려면 새 릴리스가 없어도 가끔 위의 세 줄을 돌린다.
+
+갱신할 때마다 옛 이미지와 빌드 캐시가 쌓인다. 새 버전이 잘 도는 것을 본 뒤 `docker image prune`과 `docker builder prune`으로 지운다. 이 서버의 다른 프로젝트 것도 함께 지워진다. 볼륨을 지우는 명령(`docker volume prune`, `--volumes`)은 쓰지 않는다.
 
 ### 되돌리기
 
@@ -131,6 +141,16 @@ docker compose -f compose.prod.yml up -d
 `--drop`은 백업에 있는 컬렉션을 지우고 백업의 내용으로 다시 만든다. 백업한 뒤의 기록은 사라지므로, 지금의 내용이 필요하면 먼저 한 번 더 백업한다. 백업에 없는 컬렉션은 그대로 남는다.
 
 `mongorestore`의 마지막 줄에 `0 document(s) failed to restore`가 나왔는지 확인한다.
+
+### 새 서버에서 복구
+
+서버를 새로 마련했으면 [준비물](#준비물)과 [값 채우기](#값-채우기)를 마친 뒤, 게임을 열기 전에 DB만 띄워 복구한다.
+
+```bash
+docker compose -f compose.prod.yml up -d --wait mongo
+docker compose -f compose.prod.yml exec -T mongo mongorestore --archive --gzip --oplogReplay --drop < <백업 파일>
+docker compose -f compose.prod.yml up -d --build
+```
 
 ## 로그
 
@@ -187,6 +207,7 @@ bash deploy/smoke.sh
 ## 아직 없는 것
 
 - IP별 요청 횟수 제한
+- 바깥 요청의 IP를 남기는 접근 로그
 - 메트릭과 경보
 - 무중단 배포
 - 배포 뒤 옛 스크립트를 찾는 열린 화면의 처리. 갱신한 뒤 새로 고치지 않은 화면은 오류가 날 수 있다.

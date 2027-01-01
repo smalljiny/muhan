@@ -354,6 +354,9 @@ check_server_image() {
   expect_equal '서버 이미지에 소스, 개발 의존성, 비밀 값이 없다' '' "$unwanted"
   image_env="$(docker image inspect --format '{{range .Config.Env}}{{println .}}{{end}}' \
     "$(inspect server '{{.Image}}')")" || fail '서버 이미지에 로그인 설정이 없다' 'inspect가 실패했다'
+  # 검사는 NODE_ENV를 덮어쓰므로 이미지의 값을 따로 본다.
+  expect_equal '서버 이미지는 운영 모드다' NODE_ENV=production \
+    "$(printf '%s\n' "$image_env" | grep '^NODE_ENV=')"
   # 값은 찍지 않고 이름만 견준다.
   expect_equal '서버 이미지에 로그인 설정이 없다' '' \
     "$(printf '%s\n' "$image_env" | sed -n 's/^\(FIREBASE[^=]*\)=.*/\1/p; s/^\(GOOGLE[^=]*\)=.*/\1/p')"
