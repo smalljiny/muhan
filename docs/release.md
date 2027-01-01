@@ -36,6 +36,8 @@ CP2부터는 체크포인트마다 GitHub 마일스톤 `v<버전> (CP<n>)`을 �
 5. GitHub 릴리스를 만든다: `gh release create v<버전> --generate-notes`. 자동 노트 위에 체크포인트 요약, 프로토콜 버전, 알려진 제약을 덧붙인다.
 6. `main`을 `develop`에 역병합한다.
 
+릴리스를 내도 배포가 저절로 되지는 않는다. 운영 서버에 올리는 방법은 [`docs/deploy.md`의 갱신](deploy.md#갱신)을 따른다.
+
 ### 핫픽스
 
 1. `main`에서 `hotfix/<버전>` 브랜치를 만든다.

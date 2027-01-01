@@ -193,7 +193,7 @@ prettier는 포맷 전용으로 분리(`.prettierrc.json` + `.prettierignore`).
 
 ### CI
 
-`.github/workflows/ci.yml` 단일 워크플로우. `push`(develop·main)·`pull_request` 트리거, `permissions: contents: read`(최소 권한). 스텝: checkout → `pnpm/action-setup@v4`(버전은 `packageManager` 핀 단일 출처) → `setup-node@v4`(node 24, `cache: pnpm`) → `pnpm install --frozen-lockfile` → `node scripts/verify-turbo-hash.mjs` → `pnpm deps:check` → `pnpm knip` → `pnpm turbo run build type-check lint test`. Turborepo 로컬 캐시로 미변경 태스크를 스킵한다.
+`.github/workflows/ci.yml` 단일 워크플로우. `push`(develop·main)·`pull_request` 트리거, `permissions: contents: read`(최소 권한). 스텝: checkout → `pnpm/action-setup@v4`(버전은 `packageManager` 핀 단일 출처) → `setup-node@v4`(node 24, `cache: pnpm`) → `pnpm install --frozen-lockfile` → `node scripts/verify-turbo-hash.mjs` → `pnpm deps:check` → `pnpm knip` → `pnpm turbo run build type-check lint test`. Turborepo 로컬 캐시로 미변경 태스크를 스킵한다. 이 `verify` job과 나란히 `e2e`([`transport-shell.md`](transport-shell.md))와 `deploy-smoke`([`production-stack.md`](production-stack.md))가 돈다.
 
 해시 계약 검증은 전체 검증보다 **먼저** 돌고 blocking이다(`continue-on-error` 미사용). 근거 두 가지 — 스크립트가 추적 파일을 변조했다 복원하므로 복원 실패 시 오염된 트리에서 build가 도는 것을 막아야 하고, 계약이 깨진 런에 전체 빌드 시간을 쓸 이유가 없다. 현재 job은 런 간 turbo 캐시를 유지하지 않아 콜드로 시작하므로 "계약 파손 → 잘못된 cache hit → 태스크 미실행" 경로는 CI에 아직 없다 — 이 게이트가 닫는 것은 **로컬 검증의 신뢰성**이다. CI에 캐시를 들이면 그 근거가 추가된다.
 
@@ -207,7 +207,7 @@ prettier는 포맷 전용으로 분리(`.prettierrc.json` + `.prettierignore`).
 - 서버는 `/health` 최소 엔드포인트 + 부팅만 제공한다. 실제 Fastify 라우트·플러그인·`@fastify/websocket` 연결은 E3.
 - `client`는 빈 앱 스켈레톤이며 UI·상태관리는 별도 프론트엔드 토픽이다.
 - `port`는 순수 JS를 유지한다(TS 전환 안 함).
-- Turborepo 원격 캐시·Redis·배포/Docker/prod 인프라는 범위 밖이다. CI에 turbo 캐시를 도입하지 않는다 — fresh 체크아웃 전량 실행을 유지한다.
+- Turborepo 원격 캐시·Redis는 범위 밖이다. 운영용 이미지와 compose 구성은 [`production-stack.md`](production-stack.md)가 다룬다. CI에 turbo 캐시를 도입하지 않는다 — fresh 체크아웃 전량 실행을 유지한다.
 - worktree 간 캐시 공유는 `cacheDir` 격리로 차단하지 않는다. 공유 차단은 오탐을 고치는 게 아니라 가리는 것이고, 병렬 worktree가 표준인 이 저장소에서 재실행 비용만 남는다. 해시가 정확해진 뒤에도 오탐이 관측되면 그때 별도 이슈로 다룬다.
 - `TURBO_FORCE=1` 강제 실행·replay 경로 검출은 쓰지 않는다. 해시가 정확하면 cache hit은 정당한 통과이고, 다른 worktree 경로의 replay는 정상 동작이라 상시 경고가 오경보가 된다.
 - `inputs` 세밀화로 캐시 적중률을 높이는 것은 다루지 않는다 — 해시 정확성 주제이지 성능 주제가 아니다.
