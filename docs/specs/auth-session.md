@@ -18,7 +18,7 @@
 
 ### 인증 게이트 (`packages/server/src/ws/gameAuthPreValidation.ts`, `cookies.ts`)
 
-`gameAuthPreValidation(sessionAuth, quota)`가 `/game` 라우트 옵션의 `preValidation` 훅을 만든다. 다층 guard 순서:
+`gameAuthPreValidation(sessionAuth, quota)`가 `/game` 라우트 옵션의 `preValidation` 훅을 만든다. 이 훅보다 먼저 IP별 제한이 `429 too_many_requests`로 끝낼 수 있다(「IP별 요청 제한」). 아래 3의 계정별 `429 too_many_connections`와 다르다. 다층 guard 순서:
 
 1. **Origin 게이트** — `req.headers.origin`을 `config.WS_ALLOWED_ORIGINS`와 대조한다. 없음·불일치 모두 `403 forbidden_origin`(fail-closed). 중복 Origin 헤더는 배열로 정규화돼 `includes(array)`가 항상 false를 반환하므로 fail-closed로 떨어진다.
 2. **세션 쿠키 게이트** — `extractSessionCookie(req.headers.cookie, sessionAuth.cookieName)`로 세션 쿠키의 값을 추출해 `sessionAuth.validateSessionCookie`로 검증한다. 없음·무효·취소된 세션·정지된 계정 모두 `401 unauthenticated`. 이름은 실 로그인이 `__Host-session`, 개발용이 `__session`이다(「로그인과 로그아웃」).
@@ -34,8 +34,24 @@
 
 - 상태 400~499를 단 `Error`는 Fastify 기본 응답을 그대로 보낸다.
 - 그 밖의 오류와 `Error`가 아닌 값은 모두 상태 500과 고정 본문 `{ "error": "internal_error" }`로 답한다. 원래 오류의 문구·코드·스택은 응답에 없고 요청 로그에 error 수준으로만 남는다.
-- 그 로그 한 줄에는 요청의 메서드와 주소도 `req`로 남는다. Fastify의 기본 직렬화를 쓰므로 들어온 요청의 기본 로그와 내용이 같다. 호스트와 접속한 쪽의 주소도 함께 적히고, 쿠키와 `authorization` 헤더의 값은 적히지 않는다.
+- 그 로그 한 줄에는 요청의 메서드와 주소도 `req`로 남는다. Fastify의 기본 직렬화를 쓰므로 들어온 요청의 기본 로그와 내용이 같다. 호스트와 접속한 쪽의 주소도 함께 적히고(`TRUST_PROXY`가 참이면 프록시에 붙은 쪽의 주소다), 쿠키와 `authorization` 헤더의 값은 적히지 않는다.
 - 이 오류는 정원을 차지하기 전에 나므로 반납할 자리가 없고, 원인이 사라지면 다음 접속이 성공한다.
+
+### IP별 요청 제한 (`packages/server/src/http/`)
+
+이 절이 IP별 요청 제한의 기준이다. `buildApp`이 `httpRateLimit`을 받으면 앱 루트에 `onRequest` 훅(`rateLimitHook.ts`)을 걸어, 쿠키, Origin, 본문을 보기 전에 요청을 센다. 부팅은 늘 준다. 없는 경로와 게임 소켓의 업그레이드도 센다. `/health`는 상태 확인이 막히면 안 되므로 세지 않는다.
+
+주소마다 토큰 버킷(`requestRateLimiter.ts`)을 하나 둔다. 한꺼번에 `HTTP_RATE_CAPACITY`개를 받고 1초에 `HTTP_RATE_REFILL_PER_SEC`개씩 다시 찬다. 막힌 요청은 토큰을 쓰지 않는다. 막으면 상태 429, 본문 `{ "error": "too_many_requests" }`, `Retry-After`(토큰 하나가 찰 때까지의 초, 1 이상), `Cache-Control: no-store`로 답한다. 막은 것이 업그레이드면 `Connection: close`로 알리고 소켓을 끊는다. `@fastify/websocket`은 자기 훅을 지난 업그레이드만 정리하므로, 끊지 않으면 상대가 닫을 때까지 소켓이 남는다.
+
+세는 단위는 `request.ip`를 바꾼 열쇠다(`clientKey.ts`). `request.ip`는 `TRUST_PROXY`를 따른다(「Env config」).
+
+| 주소 | 열쇠 |
+|---|---|
+| IPv4, IPv4를 담은 IPv6(`::ffff:a.b.c.d`) | 그 IPv4 |
+| 그 밖의 IPv6 | 앞 64비트 |
+| IP가 아닌 값이거나 없음 | 모두 같은 열쇠 하나 |
+
+가득 찰 만큼 쉰 버킷은 지운다. 그래도 10,000개를 넘으면 가장 오래 쓰지 않은 것부터 지운다.
 
 ### 로그인과 로그아웃 (`packages/server/src/auth/sessionRoutes.ts`)
 
@@ -48,6 +64,7 @@
 | `DELETE /auth/session` | 쿠키를 지운다. 쿠키가 없거나 무효여도 같다 | 204와 `Set-Cookie` |
 
 - `login`은 `{ kind: 'google', apiKey, authDomain, projectId }`나 `{ kind: 'dev' }`다. 앞의 세 값은 브라우저에 공개되는 웹 설정이다.
+- 세 라우트 모두 IP별 제한을 받는다(「IP별 요청 제한」).
 - 모든 응답에 `Cache-Control: no-store`를 단다.
 - `POST`와 `DELETE`는 본문을 읽기 전에 Origin을 본다. 판정 함수(`allowedOrigin.ts`)는 `/game`과 같다. 없거나 `WS_ALLOWED_ORIGINS`에 없으면 403 `forbidden_origin`이다.
 
@@ -55,6 +72,7 @@
 
 | 조건 | 응답 |
 |---|---|
+| IP별 한도를 넘었다 | 429 `too_many_requests` |
 | Origin 불허 | 403 `forbidden_origin` |
 | 본문이 스키마에 맞지 않거나 16KiB를 넘는다 | 400 또는 413(Fastify 기본 응답) |
 | ID 토큰이 무효다. 사용자가 취소, 중지, 삭제된 때도 같다 | 401 `invalid_token` |
@@ -141,17 +159,20 @@ E3-1 컨텍스트에 `account: AccountIdentity | null`(게이트 확정 신원)�
 
 ### Env config (`packages/server/src/config/env.ts`)
 
-`EnvSchema`에 세션 계층 3필드를 둔다.
+`EnvSchema`에 세션 계층 3필드와 IP별 요청 제한 3필드를 둔다.
 
 - `WS_ALLOWED_ORIGINS` — **default 없이 fail-fast**(미설정 부팅 거부, CSWSH 방어 정책을 명시 설정으로 강제). 콤마 구분 문자열을 trim·빈 항목 제거로 origin 배열로 transform하고 `.refine`으로 최소 1개를 보장한다.
 - `WS_SESSION_DEADLINE_MS`(기본 60000, `.int().min(1)`) — 버전 협상을 마칠 때까지의 진행 제한. 0이면 열자마자 닫혀 무의미하므로 최소 1을 강제한다.
 - `WS_ENTRY_DEADLINE_MS`(기본 1800000, `.int().min(1)`) — 협상을 마치고 게임에 들어가기 전(선택, 만들기, 삭제)의 진행 제한.
+- `TRUST_PROXY`(`'true'`나 `'false'`, 기본 `'false'`) — 참이면 바로 앞의 연결 하나만 프록시로 믿어, 그 프록시가 `X-Forwarded-For`에 적은 주소를 `request.ip`로 쓴다. 프록시 없이 켜면 지어낸 주소로 제한을 피할 수 있다.
+- `HTTP_RATE_CAPACITY`(기본 120, `.int().min(1)`) — 한 주소에서 한꺼번에 받는 요청 수.
+- `HTTP_RATE_REFILL_PER_SEC`(기본 2, `.int().min(1)`) — 그 뒤로 한 주소에서 1초에 더 받는 수.
 
 ## 동작
 
 ### upgrade 인증 흐름
 
-브라우저가 `wss + 세션 쿠키 + Origin`으로 upgrade를 요청하면, `preValidation` 훅이 (1) Origin allowlist 대조(없음·불일치 403), (2) 세션 쿠키 검증(없음·무효·취소·정지 401, 검증의 장애 500), (3) 정원 reserve(전역 초과 503·계정별 초과 429, E3 하드닝 #54)를 순서대로 돈다. 통과 시 `req.account`에 신원을 실어 소켓 핸들러가 `ctx.account`로 확정한다. `auth.gate.test.ts`가 거부 시 `wsConnections.size === 0`(HTTP status뿐 아니라 소켓 미개방)을 단언한다. 검사 중 난 오류의 응답은 `upgradeError.gate.test.ts`가 실제 서버로 확인한다.
+브라우저가 `wss + 세션 쿠키 + Origin`으로 upgrade를 요청하면, 먼저 IP별 한도를 넘었는지 본다(429 `too_many_requests`). 그다음 `preValidation` 훅이 (1) Origin allowlist 대조(없음·불일치 403), (2) 세션 쿠키 검증(없음·무효·취소·정지 401, 검증의 장애 500), (3) 정원 reserve(전역 초과 503·계정별 초과 429, E3 하드닝 #54)를 순서대로 돈다. 통과 시 `req.account`에 신원을 실어 소켓 핸들러가 `ctx.account`로 확정한다. `auth.gate.test.ts`가 거부 시 `wsConnections.size === 0`(HTTP status뿐 아니라 소켓 미개방)을 단언한다. 검사 중 난 오류의 응답은 `upgradeError.gate.test.ts`가 실제 서버로 확인한다.
 
 ### 세션 FSM 흐름
 
@@ -194,7 +215,7 @@ message 핸들러는 JSON 파싱 실패를 `bad_payload`로 우선 응답하고,
 - **prototype pollution**: 쿠키 파서 예약 키 차단 + `Object.hasOwn` 가드.
 - **정보 미노출**: 에러 경로가 내부 상세를 노출하지 않음. 처리하지 못한 HTTP 오류는 앱의 오류 처리기가 고정 문구로 바꾼다. 시드 자격증명은 프로덕션 빌드 제외.
 - **프레임 상한**: E3-1 `maxPayload`(64KB)가 인바운드 프레임 크기를 서버 측 강제.
-- **자원 고갈 방어**: E3 하드닝(#54)이 연결 정원(전역·계정별)과 아웃바운드 backpressure로 유효 쿠키 1개의 무제한 연결·무제한 송신 버퍼 누적을 차단([`ws-resource-guard.md`](ws-resource-guard.md)).
+- **자원 고갈 방어**: 신원을 확인하기 전의 요청은 IP별 제한이 막는다(「IP별 요청 제한」). E3 하드닝(#54)이 연결 정원(전역·계정별)과 아웃바운드 backpressure로 유효 쿠키 1개의 무제한 연결·무제한 송신 버퍼 누적을 차단([`ws-resource-guard.md`](ws-resource-guard.md)).
 
 ### 테스트 전략
 
@@ -204,7 +225,7 @@ E3-1 `wsTestClient.testutil.ts`(실서버 포트 0 + 실 `ws` + `injectWS`)를 �
 
 - **실 firebase-admin 어댑터·`accountId` Mongo 영구화는 E5(#35, [`account-character.md`](account-character.md) 구현 완료)** — E3-2는 세션 쿠키 **검증**만 하고 `validateSessionCookie`는 인메모리 `Map` 조회였다. E5가 firebase-admin `verifySessionCookie` 기반 실 어댑터(주입 verifier seam)·account 승급·Mongo character 영구화로 교체했다. 취소 검사와 발급은 「로그인과 로그아웃」에 있다.
 - **이미 들어와 있는 연결은 끊지 않는다** — 취소와 정지는 새 접속과 `GET /auth/session`에서만 본다. 로그아웃해도 다른 탭의 연결은 남는다. 계정을 정지하는 명령은 #533이다.
-- **IP별 요청 제한은 없다** — `POST`의 제한은 토큰이 검증된 계정마다 세고 서버의 메모리에만 있다. IP별 제한은 #209에 남아 있다.
+- **요청 제한의 상태는 서버의 메모리에만 있다** — IP별 제한과 `POST`의 계정별 발급 제한 모두 서버를 다시 띄우면 처음부터 센다. 여러 주소를 쓰는 공격은 막지 않는다.
 - **실제 구글 로그인은 자동으로 검증하지 않는다** — 테스트는 Firebase를 가짜로 바꾼다.
 - **라이브 캐릭터 월드 인스턴스화(`WorldEntryPort`)는 E4(#34)** — 포트는 신원·소유권·요약까지만.
 - **세션 레지스트리·중복 로그인 방어·재연결·상태 복원은 E3-3(#47)**.
@@ -236,3 +257,10 @@ E3-1 `wsTestClient.testutil.ts`(실서버 포트 0 + 실 `ws` + `injectWS`)를 �
 | `Secure`: 실 로그인 쿠키에는 늘 붙인다 (#208) | Chromium은 `http://localhost`에서도 받는다. 로컬의 Safari는 받지 않는다 |
 | 로그아웃의 범위: 이 브라우저만 (#208) | 모든 기기를 끊으면 다른 기기의 게임이 다음 접속 때 끊긴다 |
 | Firebase 에뮬레이터: 쓰지 않는다 (#208) | CI에 도구를 더 들여야 하고, 가짜 seam으로 같은 분기를 볼 수 있다 |
+| IP별 요청 제한: 웹 서버가 아니라 게임 서버에 둔다 (#209) | 기본 Caddy 이미지에는 모듈이 없어 직접 빌드하고 갱신해야 한다. 서버에 두면 단위 시험으로도 확인할 수 있다 |
+| 프록시: 바로 앞 하나만 믿는 함수를 쓴다 (#209) | Fastify 5.12.8은 숫자를 주면 머리글을 믿지 않아 모두가 프록시의 주소로 묶이고, `true`를 주면 지어낸 주소까지 믿는다. 컨테이너의 주소는 바뀔 수 있어 적어 둘 수 없다 |
+| 프록시를 믿지 않는 것이 기본이다 (#209) | 프록시 없이 띄운 서버가 지어낸 주소를 믿으면 제한을 피할 수 있다 |
+| IP별 한도의 크기: 120개, 1초에 2개 (#209) | 학교, PC방, 통신사처럼 여럿이 주소 하나를 쓰는 곳을 막지 않는다. 부족하면 환경 변수로 늘린다 |
+| 경로마다 나누지 않고 한 주소에 버킷 하나를 둔다 (#209) | 바깥에서 닿는 경로가 둘뿐이고 둘 다 세션 검증을 일으킨다 |
+| IP별 제한에 패키지를 더하지 않고 작은 모듈을 쓴다 (#209) | 프로세스가 하나라 공유 저장소가 필요 없고, IPv6를 묶는 규칙과 메모리 상한을 직접 정한다 |
+| 막힌 요청은 세지 않는다 (#209) | 계속 시도해도 시간이 지나면 풀린다. 계정별 발급 제한과 같다 |

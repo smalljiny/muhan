@@ -42,6 +42,8 @@
 - `SITE_ADDRESS`, `FIREBASE_PROJECT_ID`, `FIREBASE_WEB_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_KEY_FILE` 가운데 하나라도 비면 compose가 그 이름을 알리고 멈춘다.
 - Firebase 서비스 계정 키는 compose의 비밀로 붙고 `GOOGLE_APPLICATION_CREDENTIALS`가 그 경로를 가리킨다.
 - `WS_ALLOWED_ORIGINS`는 `https://${SITE_ADDRESS}` 하나다. DB 이름의 기본값은 `muhan`이다.
+- `server`는 `TRUST_PROXY`가 `'true'`다. 포트를 열지 않아 바로 앞이 늘 `web`이기 때문이다. Caddy는 바깥에서 온 `X-Forwarded-For`를 버리고 자기에게 붙은 쪽의 주소로 바꿔 넘긴다.
+- IP별 요청 제한의 한도 `HTTP_RATE_CAPACITY`와 `HTTP_RATE_REFILL_PER_SEC`는 `.env`에서 받고, 비면 120과 2다. 제한의 규칙은 [`auth-session.md`](auth-session.md)의 「IP별 요청 제한」이 기준이다.
 
 ## Behavior
 
@@ -75,6 +77,7 @@
 - 정적 파일의 상태, 캐시, 머리글, 압축과 HTTPS로 돌리기
 - 웹을 거친 로그인 확인과 게임 소켓(다른 `Origin`의 거부, 15초 쉬어도 이어짐, 머리글 시간 제한)
 - 트랜잭션, 서버의 종료 코드와 시간, 백업과 복구, 스택을 내렸다 올린 뒤의 문서, 복제셋, 인증서
+- IP별 요청 제한: 한도를 넘으면 429, `X-Forwarded-For`를 지어내도 막힘, 정적 파일과 주소가 다른 쪽은 막히지 않음
 
 CI의 `deploy-smoke` job이 `verify`, `e2e`와 나란히 이 검사를 돌린다. 저장소의 비밀을 읽지 않는다. 실패하면 검사의 출력과 컨테이너 로그를 artifact로 올린다.
 
@@ -84,7 +87,8 @@ CI의 `deploy-smoke` job이 `verify`, `e2e`와 나란히 이 검사를 돌린다
 - `mongo`가 혼자 죽었다 다시 뜨면 그동안의 저장이 버려질 수 있다. 서버의 저장 큐(`asyncWriteQueue.ts`)는 일시적인 쓰기 실패를 세 번 다시 시도한 뒤 그 내용을 버리고 로그에 남긴다.
 - 운영 모드의 기동(실제 Firebase), 실제 도메인의 인증서 발급, 구글 로그인은 검사가 확인하지 못한다. 첫 배포 때 사람이 본다.
 - 검사는 캐릭터를 만들지 않으므로 끌 때 남은 저장이 쓰이는 것은 드러나지 않는다. 백업하는 동안 쓰기가 들어오는 경우와 본문 시간 제한도 검사하지 않는다.
-- IP별 요청 제한, 접근 로그, 메트릭과 경보, 무중단 배포, HSTS, CSP, 컨테이너의 권한 축소는 없다.
+- Docker의 네트워크 구성에 따라 여러 접속자가 Docker 쪽 주소 하나로 보일 수 있다. 그러면 모두가 요청 한도 하나를 나눠 쓴다. 특히 IPv6가 그렇다. 첫 배포 때 사람이 로그의 주소를 본다.
+- 정적 파일까지 포함한 접근 로그, 메트릭과 경보, 무중단 배포, HSTS, CSP, 컨테이너의 권한 축소는 없다.
 
 ## Decisions
 
@@ -97,5 +101,6 @@ CI의 `deploy-smoke` job이 `verify`, `e2e`와 나란히 이 검사를 돌린다
 | MongoDB의 비밀번호: 두지 않고 안쪽 네트워크에만 둔다 | 포트를 열지 않는다. 복제셋에서 비밀번호를 쓰려면 키 파일도 관리해야 한다 |
 | 이미지를 만드는 곳: 그 서버에서 바로 빌드한다 | 이미지 저장소와 그 자격증명이 필요 없다 |
 | 요청 시간 제한: 웹 서버에서 | 바깥의 요청은 모두 그곳을 지난다 |
+| 요청 횟수 제한: 게임 서버에서 | 기본 Caddy 이미지에는 요청 횟수를 제한하는 모듈이 없다 |
 | 검사의 로그인: 개발용 로그인을 겹쳐 켠다 | 비밀 값 없이 CI에서 돈다. 운영 파일에는 그 설정이 없다 |
 | `Cross-Origin-Opener-Policy`: 두지 않는다 | Google 로그인 창과의 연결을 끊는다 |
