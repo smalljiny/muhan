@@ -140,11 +140,11 @@
   IPv6는 앞 64비트로 묶는다.
   ```
 
-### [ ] Story 3: 운영 구성에서 한도를 바꾸고 확인한다
+### [x] Story 3: 운영 구성에서 한도를 바꾸고 확인한다
 - **Type**: infra
 - **Goal**: `.env`로 한도를 바꿀 수 있게 하고, Caddy를 거친 요청이 접속한 쪽마다 막히는지 스모크로 확인한다.
 - **Tasks**:
-  - [ ] T3.1 — Add the limit check to deploy/smoke.sh
+  - [x] T3.1 — Add the limit check to deploy/smoke.sh
     - 앞머리의 `unset` 목록에 `HTTP_RATE_CAPACITY`와 `HTTP_RATE_REFILL_PER_SEC`를 더한다.
     - `check_rate_limit`을 만들어 `check_persistence` 뒤, `COMPLETED=1` 앞에서 부른다. bash 3.2에서 돌아야 한다.
     - 확인은 아래 차례로 한다.
@@ -159,23 +159,24 @@
     - 2와 3에서 한 번만 보내지 않는 까닭: 0.5초마다 토큰이 하나 차서, 한도를 다 쓴 직후에도 한 번은 200일 수 있다.
     - 5가 필요한 까닭: `TRUST_PROXY`가 빠져 모두가 Caddy의 주소로 묶여도 1~4는 통과한다. 30번을 보내는 것은 컨테이너에서 명령이 뜨는 동안 찬 토큰 몇 개로 헛되이 통과하지 않게 하려는 것이다.
     - 5는 `dc exec -T server node -e`로 `node:https`를 쓴다. `host: 'web'`, `servername: 'localhost'`, `Host: localhost`를 주고 `$WORK/ca.crt`는 표준 입력으로 넘긴다. 인증서 검증을 끄지 않는다.
-  - [ ] T3.2 — Run the smoke check before the compose change and record the result
+  - [x] T3.2 — Run the smoke check before the compose change and record the result
     - 1~5가 통과해야 한다. 기본 한도와 `TRUST_PROXY`는 앞의 Story에 있다.
     - `compose.prod.yml`의 `TRUST_PROXY`를 잠시 `'false'`로 바꿔 돌려 5가 실패하는 것을 본 뒤 되돌린다.
-  - [ ] T3.3 — Read both limits from .env in compose.prod.yml
+  - [x] T3.3 — Read both limits from .env in compose.prod.yml
     - `server.environment`에 `HTTP_RATE_CAPACITY: ${HTTP_RATE_CAPACITY:-120}`과 `HTTP_RATE_REFILL_PER_SEC: ${HTTP_RATE_REFILL_PER_SEC:-2}`를 더한다.
     - `deploy/env.example`의 "비워 두면 기본값을 쓴다" 아래에 두 값을 뜻과 함께 주석으로 적는다.
 - **Completion Criteria**:
-  - [ ] `bash -n deploy/smoke.sh`가 exit 0이다.
-  - [ ] `bash deploy/smoke.sh`가 exit 0이고 마지막 줄이 `모두 통과했다.`다. 출력에 T3.1의 다섯 확인이 모두 `ok - `로 나온다.
-  - [ ] `TRUST_PROXY`를 `'false'`로 바꾸면 T3.1의 5가 `not ok - `로 끝난다. 확인한 뒤 되돌려 `grep -n "TRUST_PROXY: 'true'" compose.prod.yml`이 한 줄을 찍는다.
-  - [ ] 아래 명령이 `HTTP_RATE_CAPACITY: "120"`과 `HTTP_RATE_REFILL_PER_SEC: "2"`를 찍는다(비어 있으면 기본값).
+  - [x] `bash -n deploy/smoke.sh`가 exit 0이다.
+  - [x] `bash deploy/smoke.sh`가 exit 0이고 마지막 줄이 `모두 통과했다.`다. 출력에 T3.1의 다섯 확인이 모두 `ok - `로 나온다.
+  - [x] `TRUST_PROXY`를 `'false'`로 바꾸면 T3.1의 5가 `not ok - `로 끝난다. 확인한 뒤 되돌려 `grep -n "TRUST_PROXY: 'true'" compose.prod.yml`이 한 줄을 찍는다.
+  - [x] 아래 명령이 `HTTP_RATE_CAPACITY: "120"`과 `HTTP_RATE_REFILL_PER_SEC: "2"`를 찍는다(비어 있으면 기본값).
     ```bash
     SITE_ADDRESS=x FIREBASE_PROJECT_ID=x FIREBASE_WEB_API_KEY=x FIREBASE_AUTH_DOMAIN=x FIREBASE_KEY_FILE=/dev/null HTTP_RATE_CAPACITY= HTTP_RATE_REFILL_PER_SEC= docker compose --env-file /dev/null -f compose.prod.yml config | grep 'HTTP_RATE_'
     ```
-  - [ ] 위의 명령에서 두 값을 `7`과 `3`으로 바꾸면 `"7"`과 `"3"`을 찍는다.
-  - [ ] `grep -cE '^# HTTP_RATE_(CAPACITY=120|REFILL_PER_SEC=2)$' deploy/env.example`이 `2`를 찍는다.
-  - [ ] 전체 검사가 exit 0이다.
+  - [x] 위의 명령에서 두 값을 `7`과 `3`으로 바꾸면 `"7"`과 `"3"`을 찍는다.
+  - [x] `grep -cE '^# HTTP_RATE_(CAPACITY=120|REFILL_PER_SEC=2)$' deploy/env.example`이 `2`를 찍는다.
+  - [x] 전체 검사가 exit 0이다.
+- **Done**: 01fddd55987c022ae78e4530ab87946a6dd427e3
 - **Commit**: `feat(build): 운영 구성에서 요청 한도를 바꾸고 확인한다`
   ```
   두 한도를 .env에서 받고 비어 있으면 기본값을 쓴다. 스모크는 Caddy를 거쳐 429가
