@@ -16,7 +16,7 @@ import {
   PINVIS,
   PLIGHT,
 } from './hexFlags.js'
-import { RBANK, RDARKN, RDARKR, RPOSTO, RSHOPP } from './roomFlags.js'
+import { RBANK, RDARKN, RDARKR, RPAWNS, RPOSTO, RREPAI, RSHOPP } from './roomFlags.js'
 import { isRoomDark, judgeSight, type SightTraits } from './roomSight.js'
 import {
   createRoomViewProjector,
@@ -69,8 +69,8 @@ const scenarioArb = fc.record({
   darkBits: fc.subarray([RDARKR, RDARKN]),
   /** 수련장 비트와 직업 비트 셋. 가려진 방이 수련장의 직업을 흘리지 않는지 본다. */
   trainingBits: fc.subarray([RTRAIN, RTRAIN + 1, RTRAIN + 2, RTRAIN + 3]),
-  /** 상점·은행·우체국 비트. 가려진 방이 시설을 흘리지 않는지 본다. */
-  serviceBits: fc.subarray([RSHOPP, RBANK, RPOSTO]),
+  /** 방 플래그로 정하는 다섯 시설의 비트. 가려진 방이 시설을 흘리지 않는지 본다. */
+  serviceBits: fc.subarray([RSHOPP, RBANK, RPOSTO, RPAWNS, RREPAI]),
   hour: intInRangeArb(0, 23),
   occupants: fc.subarray([...IDS]),
   characters: fc.record({

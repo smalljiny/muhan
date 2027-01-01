@@ -27,37 +27,38 @@
 
 ## Story List
 
-### [ ] Story 1: 와이어에 전당포, 수리점과 물건의 id를 더한다
+### [x] Story 1: 와이어에 전당포, 수리점과 물건의 id를 더한다
 - **Type**: tdd
 - **Goal**: 프로토콜 100에서 `services`가 `pawn`과 `repair`를, `item:shop`이 `objectId`를 받고, 가치의 결과가 물어본 물건의 `objectId`를 늘 싣는다.
 - **Tasks**:
-  - [ ] T1.1 — 시설의 새 값과 상점 명령, 가치 결과의 계약 시험을 먼저 쓴다
+  - [x] T1.1 — 시설의 새 값과 상점 명령, 가치 결과의 계약 시험을 먼저 쓴다
     - `packages/shared/src/protocol/events.world.test.ts`(220행 부근)와 `infoEvents.test.ts`(212행 부근): `['pawn']`, `['repair']`, 여섯 값을 스펙의 차례로 담은 배열을 받는다.
     - `commands.shop.test.ts`: `sell`, `value`, `repair`에서 `objectId`만 실은 것을 받고 파싱 뒤에도 남는다. `list`, `buy`의 `objectId`, `objectId`와 `target`, `objectId`와 `target`과 `ordinal`, `objectId`와 `ordinal`, 빈 `objectId`는 거부한다. 셋 다 없는 것은 지금처럼 받는다(기존 시험).
     - `shopEvents.test.ts`: `value`에서 `objectId`가 없거나 비면 거부하고, `buy`, `sell`, `repair`에 있으면 거부한다.
     - `version.test.ts`, `index.test.ts`: 기대값 100.
-  - [ ] T1.2 — 시설, 상점 명령, 가치 결과의 스키마를 넓히고 프로토콜을 100으로 올린다
+  - [x] T1.2 — 시설, 상점 명령, 가치 결과의 스키마를 넓히고 프로토콜을 100으로 올린다
     - `roomView.ts`: enum의 차례는 `shop`, `bank`, `post`, `board`, `pawn`, `repair`. 주석의 시설 목록도 고친다.
     - `commands.ts`의 `item:shop`: `objectId: commandIdSchema.optional()`. 기존 `hasOrdinalOnlyWithTarget`은 두고, `atMostOne(objectId, target)`과 "`objectId`는 `sell`, `value`, `repair`에서만"의 refine을 더한다. `ordinal`만 함께 온 것은 기존 refine이 거부한다. 위의 주석에 id 지목을 적는다.
     - `shopEvents.ts`의 `shop:result`: `objectId: z.string().min(1).optional()`과 `valueKind`와 같은 꼴의 refine. 머리말에도 적는다.
     - `version.ts`: 이력에 100을 더한다(services의 두 값, `item:shop`의 `objectId`, `value` 결과의 필수 `objectId`, 구버전과 서로 거부하는 까닭, 병합 직전 develop 값 + 1).
-  - [ ] T1.3 — 필수가 된 objectId 때문에 깨지는 가치 결과의 시험과 견본을 고친다
+  - [x] T1.3 — 필수가 된 objectId 때문에 깨지는 가치 결과의 시험과 견본을 고친다
     - `shopEvents.test.ts`의 가치 결과. 특히 `lucky`, `broken`, `downgraded`, 미지 `valueKind`의 거부 시험은 `objectId`를 채워, 보려는 규칙 때문에 거부되게 한다. `valueKind` 누락 시험도 `objectId`는 싣는다.
     - `packages/client/src/components/describeShopEvent.test.ts`(69, 75행). refine은 타입에 나오지 않아 타입 검사가 잡지 않는다.
     - `packages/server/src/ws/handlers/shopCommand.list.test.ts`의 가치 결과 셋은 `SWORD_ID`, `packages/server/src/ws/shopLiveWorld.integration.test.ts`(342행)는 산 단검의 `_id`.
     - 그 밖에 빠진 것이 없는지 `valueKind`로 `packages/*/src`와 `packages/client/e2e`를 찾는다.
-  - [ ] T1.4 — 서버의 가치 결과에 해석한 물건의 id를 싣는다
+  - [x] T1.4 — 서버의 가치 결과에 해석한 물건의 id를 싣는다
     - `packages/server/src/ws/handlers/shopCommand.ts`의 `runValue`에 `objectId: object._id`. 이름이나 번호로 물었을 때도 싣는다. 이것이 없으면 이 커밋의 서버가 스스로 정한 계약을 어긴다.
-  - [ ] T1.5 — 추천의 시설 명령 표에 전당포와 수리점을 빈 배열로 더한다
+  - [x] T1.5 — 추천의 시설 명령 표에 전당포와 수리점을 빈 배열로 더한다
     - `packages/client/src/commandLine/suggestions.ts`의 `SERVICE_COMMANDS`. 모든 값을 키로 요구하므로 enum과 같은 커밋이어야 타입 검사가 통과한다.
     - `suggestions.test.ts`의 「시설의 명령」: `ALL`을 여섯 값으로 늘리고, `['pawn']`과 `['repair']`에서 더하는 명령이 없는 것을 본다. `suggestions.property.test.ts`의 `SERVICES`도 늘린다.
 - **Completion Criteria**:
-  - [ ] T1.1의 새 시험이 스키마를 고치기 전에 실패한 것을 확인했다
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/commands.shop.test.ts src/protocol/shopEvents.test.ts src/protocol/events.world.test.ts src/protocol/infoEvents.test.ts src/protocol/version.test.ts src/protocol/index.test.ts` 통과
-  - [ ] `pnpm --filter shared build && pnpm --filter server exec vitest run src/ws/handlers/shopCommand.list.test.ts src/ws/shopLiveWorld.integration.test.ts` 통과하고, 이름으로 물은 가치의 결과에 `objectId`가 있다
-  - [ ] `pnpm --filter client exec vitest run src/commandLine/suggestions.test.ts src/commandLine/suggestions.property.test.ts src/components/describeShopEvent.test.ts` 통과
-  - [ ] `pnpm turbo run build type-check lint test` 통과
-  - [ ] `pnpm exec prettier --check packages/shared/src/protocol/roomView.ts packages/shared/src/protocol/commands.ts packages/shared/src/protocol/shopEvents.ts packages/shared/src/protocol/version.ts packages/shared/src/protocol/events.world.test.ts packages/shared/src/protocol/infoEvents.test.ts packages/shared/src/protocol/commands.shop.test.ts packages/shared/src/protocol/shopEvents.test.ts packages/shared/src/protocol/version.test.ts packages/shared/src/protocol/index.test.ts packages/server/src/ws/handlers/shopCommand.ts packages/server/src/ws/handlers/shopCommand.list.test.ts packages/server/src/ws/shopLiveWorld.integration.test.ts packages/client/src/commandLine/suggestions.ts packages/client/src/commandLine/suggestions.test.ts packages/client/src/commandLine/suggestions.property.test.ts packages/client/src/components/describeShopEvent.test.ts` 통과
+  - [x] T1.1의 새 시험이 스키마를 고치기 전에 실패한 것을 확인했다
+  - [x] `pnpm --filter shared exec vitest run src/protocol/commands.shop.test.ts src/protocol/shopEvents.test.ts src/protocol/events.world.test.ts src/protocol/infoEvents.test.ts src/protocol/version.test.ts src/protocol/index.test.ts` 통과
+  - [x] `pnpm --filter shared build && pnpm --filter server exec vitest run src/ws/handlers/shopCommand.list.test.ts src/ws/shopLiveWorld.integration.test.ts` 통과하고, 이름으로 물은 가치의 결과에 `objectId`가 있다
+  - [x] `pnpm --filter client exec vitest run src/commandLine/suggestions.test.ts src/commandLine/suggestions.property.test.ts src/components/describeShopEvent.test.ts` 통과
+  - [x] `pnpm turbo run build type-check lint test` 통과
+  - [x] `pnpm exec prettier --check packages/shared/src/protocol/roomView.ts packages/shared/src/protocol/commands.ts packages/shared/src/protocol/shopEvents.ts packages/shared/src/protocol/version.ts packages/shared/src/protocol/events.world.test.ts packages/shared/src/protocol/infoEvents.test.ts packages/shared/src/protocol/commands.shop.test.ts packages/shared/src/protocol/shopEvents.test.ts packages/shared/src/protocol/version.test.ts packages/shared/src/protocol/index.test.ts packages/server/src/ws/handlers/shopCommand.ts packages/server/src/ws/handlers/shopCommand.list.test.ts packages/server/src/ws/shopLiveWorld.integration.test.ts packages/client/src/commandLine/suggestions.ts packages/client/src/commandLine/suggestions.test.ts packages/client/src/commandLine/suggestions.property.test.ts packages/client/src/components/describeShopEvent.test.ts` 통과
+- **Done**: 1f3899d86b1b4a44e38442a465dcfb3b81d054dd
 - **Commit**: `feat(shared): 방 시설에 전당포와 수리점을, 상점 명령에 물건 id를 더한다`
   ```
   item:shop의 sell, value, repair가 objectId를 받고 value의 결과가 objectId를 싣는다.

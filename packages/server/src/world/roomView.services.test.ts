@@ -13,13 +13,13 @@ import {
 import { createRoomViewProjector, projectRoomView } from './roomView.js'
 
 /**
- * 방 뷰의 `services` — 상점, 은행, 우체국, 게시판의 차례로 그 방의 시설을 싣고, 없거나 가려졌으면 빈 배열이다.
- * 앞의 셋은 방 플래그로, 게시판은 방 바닥의 물건으로 정한다. 게시판은 그 관찰자에게 `게시판` 명령이 통할 때만 있다.
+ * 방 뷰의 `services` — 상점, 은행, 우체국, 게시판, 전당포, 수리점의 차례로 그 방의 시설을 싣고, 없거나 가려졌으면 빈
+ * 배열이다. 게시판은 방 바닥의 물건으로, 나머지 다섯은 방 플래그로 정한다. 게시판은 그 관찰자에게 `게시판` 명령이 통할 때만 있다.
  */
 
 const OBSERVER = 'me'
-/** 값의 차례와 다르게 둔 세 시설의 비트. */
-const ALL_SERVICES = [RPOSTO, RBANK, RSHOPP]
+/** 값의 차례와 다르게 둔, 방 플래그로 정하는 다섯 시설의 비트. */
+const ALL_SERVICES = [RREPAI, RPOSTO, RPAWNS, RBANK, RSHOPP]
 
 /** 기준 월드의 게시판처럼 배경으로 그린 물건. */
 function makeBoard(
@@ -46,6 +46,8 @@ describe('projectRoomView — 시설', () => {
     ['상점', RSHOPP, 'shop'],
     ['은행', RBANK, 'bank'],
     ['우체국', RPOSTO, 'post'],
+    ['전당포', RPAWNS, 'pawn'],
+    ['수리점', RREPAI, 'repair'],
   ])('%s이면 그 값 하나를 싣는다', (_name, bit, service) => {
     expect(servicesOf(bit)).toEqual([service])
   })
@@ -54,12 +56,8 @@ describe('projectRoomView — 시설', () => {
     expect(servicesOf()).toEqual([])
   })
 
-  it('셋을 함께 가진 방은 상점, 은행, 우체국의 차례다', () => {
-    expect(servicesOf(...ALL_SERVICES)).toEqual(['shop', 'bank', 'post'])
-  })
-
-  it('전당포와 수리점은 싣지 않는다', () => {
-    expect(servicesOf(RPAWNS, RREPAI)).toEqual([])
+  it('다섯을 함께 가진 방은 상점, 은행, 우체국, 전당포, 수리점의 차례다', () => {
+    expect(servicesOf(...ALL_SERVICES)).toEqual(['shop', 'bank', 'post', 'pawn', 'repair'])
   })
 
   it('방 플래그의 시설은 투명체를 감지하는 관찰자와 아닌 관찰자에게 같은 값을 싣는다', () => {
@@ -87,8 +85,9 @@ describe('projectRoomView — 게시판', () => {
 
   it.each([
     ['상점', [RSHOPP], ['shop', 'board']],
-    ['상점, 은행, 우체국', ALL_SERVICES, ['shop', 'bank', 'post', 'board']],
-  ])('%s이면서 게시판이 있으면 게시판이 마지막이다', (_name, bits, services) => {
+    ['전당포, 수리점', [RPAWNS, RREPAI], ['board', 'pawn', 'repair']],
+    ['다섯 시설의 방', ALL_SERVICES, ['shop', 'bank', 'post', 'board', 'pawn', 'repair']],
+  ])('%s에 게시판도 있으면 게시판은 우체국 뒤, 전당포 앞이다', (_name, bits, services) => {
     const room = makeRoom({ flags: roomFlags(...bits), items: [makeBoard('1:0')] })
 
     expect(projectRoomView(room, makeRoomViewSources(), OBSERVER).services).toEqual(services)
@@ -122,6 +121,7 @@ describe('projectRoomView — 게시판', () => {
   })
 })
 
+// 시설을 더하기 전에도 통과하는 회귀 시험이다.
 describe('projectRoomView — 가려진 시설', () => {
   it('어두우면 게시판이 있는 방도 빈 배열이다', () => {
     const room = makeRoom({ flags: roomFlags(RDARKR), items: [makeBoard('1:0')] })
@@ -142,7 +142,7 @@ describe('projectRoomView — 가려진 시설', () => {
     })
   })
 
-  it('어두우면 셋을 함께 가진 방도 빈 배열이다', () => {
+  it('어두우면 다섯을 함께 가진 방도 빈 배열이다', () => {
     const room = makeRoom({ flags: roomFlags(...ALL_SERVICES, RDARKR) })
 
     expect(projectRoomView(room, makeRoomViewSources(), OBSERVER)).toMatchObject({
@@ -151,7 +151,7 @@ describe('projectRoomView — 가려진 시설', () => {
     })
   })
 
-  it('실명한 관찰자에게는 셋을 함께 가진 방도 빈 배열이다', () => {
+  it('실명한 관찰자에게는 다섯을 함께 가진 방도 빈 배열이다', () => {
     const room = makeRoom({ flags: roomFlags(...ALL_SERVICES) })
     const sources = makeRoomViewSources({ resolveActorFlags: () => flagsHex(PBLIND) })
 

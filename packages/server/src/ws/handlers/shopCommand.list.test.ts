@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { repairCost, sellPrice } from 'shared'
-import { F_SET, OINVIS } from '../../world/hexFlags.js'
+import { OINVIS } from '../../world/hexFlags.js'
+import { flagsHex } from '../../world/roomFixtures.testutil.js'
 import { RPAWNS, RREPAI, RSHOPP } from '../../world/roomFlags.js'
 import { SHOP_MESSAGES } from '../shopGates.js'
 import {
@@ -10,6 +11,7 @@ import {
   OBSERVER,
   ownedItem,
   ruleError,
+  SECOND_ID,
   setupShop,
   stockItem,
   SWORD_ID,
@@ -25,8 +27,6 @@ vi.mock('../../character/flags.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../character/flags.js')>()
   return { ...actual, composeCharacterFlags: vi.fn(actual.composeCharacterFlags) }
 })
-
-const SECOND_SWORD_ID = '650000000000000000000dde'
 
 describe('createShopHandler — 공통', () => {
   it('item:shop이 아닌 명령에는 undefined를 돌려준다', () => {
@@ -65,7 +65,7 @@ describe('품목 list', () => {
       roomBits: [RSHOPP],
       stock: [
         stockItem('i-1', '장검', { value: 100 }),
-        stockItem('i-2', '방패', { value: 37, flags: F_SET('0'.repeat(16), OINVIS) }),
+        stockItem('i-2', '방패', { value: 37, flags: flagsHex(OINVIS) }),
       ],
     })
 
@@ -170,7 +170,7 @@ describe('가치 value', () => {
   })
 
   it('이름이 같은 물건을 번호로 물으면 그 번호 물건의 objectId를 싣는다', () => {
-    const second = ownedItem({ _id: SECOND_SWORD_ID, value: 100 })
+    const second = ownedItem({ _id: SECOND_ID, value: 100 })
     const h = setupShop({ roomBits: [RPAWNS], inventory: [ownedItem(), second] })
 
     expect(h.run({ action: 'value', target: '장검', ordinal: 2 })).toEqual([
@@ -180,7 +180,7 @@ describe('가치 value', () => {
         item: '장검',
         amount: 50,
         valueKind: 'pawn',
-        objectId: SECOND_SWORD_ID,
+        objectId: SECOND_ID,
       },
     ])
   })
@@ -245,5 +245,42 @@ describe('가치 value', () => {
     expect(h.run({ action: 'value', target: '장검' })).toEqual([
       ruleError(SHOP_MESSAGES.notCarried),
     ])
+  })
+})
+
+describe('가치 value — 물건 id', () => {
+  it.each([
+    ['이름이 같은 물건이', undefined],
+    ['감지하지 못하는 투명한 같은 이름의 물건이', flagsHex(OINVIS)],
+  ])('%s 앞에 있어도 고른 물건의 값과 objectId를 돌려준다', (_label, flags) => {
+    const first = ownedItem({ value: 1000, ...(flags ? { flags } : {}) })
+    const second = ownedItem({ _id: SECOND_ID, value: 100 })
+    const h = setupShop({ roomBits: [RPAWNS], inventory: [first, second] })
+
+    expect(h.run({ action: 'value', objectId: SECOND_ID })).toEqual([
+      {
+        type: 'shop:result',
+        action: 'value',
+        item: '장검',
+        amount: 50,
+        valueKind: 'pawn',
+        objectId: SECOND_ID,
+      },
+    ])
+  })
+
+  it.each([
+    ['착용 중인', SWORD_ID],
+    ['없는', SECOND_ID],
+  ])('%s id는 거부하지만 은신은 이미 풀렸다', (_label, objectId) => {
+    const h = setupShop({
+      roomBits: [RPAWNS],
+      hidden: true,
+      inventory: [ownedItem({ equipped: true })],
+    })
+
+    expect(h.run({ action: 'value', objectId })).toEqual([ruleError(SHOP_MESSAGES.notCarried)])
+    expect(h.live().character.hidden).toBeNull()
+    expect(h.observedBy(OBSERVER)).toEqual([])
   })
 })
