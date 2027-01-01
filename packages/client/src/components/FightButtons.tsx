@@ -1,7 +1,8 @@
 // 싸우는 동안 `도망` 바로 뒤에 두는 버튼. `공격`이 먼저고, 마지막에 쓴 기술이나 주문이 있으면 그 뒤에 있다. 약의 `마셔`는
 // 끝에 있다.
 // - 누른 뒤에도 남아 이어 누르는 버튼이라, 이어 누른 click도 누를 때마다 보낸다. Enter를 누르고 있는 것만 막는다.
-// - `마셔`는 누를 때마다 약이 줄어, 보낸 뒤 700ms 안에 다시 누른 것을 보내지 않는다. 키보드로 누른 것도 같다.
+// - `마셔`는 누를 때마다 약이 줄어, 보낸 뒤 700ms 안에 다시 누른 것을 보내지 않는다. 키보드로 눌러도, 약의 이름이
+//   달라도 같다.
 // - `공격`이 아닌 버튼은 막 온 때의 누름을 보내지 않는다. `공격`은 이미 싸우는 상대에게 하는 것이라 막 온 때에도 보낸다.
 // - 누른 자리와 막 온 때는 줄 전체에서 세므로 SuggestionBar가 가드로 넘긴다.
 import type { MouseEvent } from 'react'
@@ -21,8 +22,10 @@ interface FightPressGuard {
    * 나가지 않게 한다.
    */
   note: (event: MouseEvent, key: string) => void
-  /** 약을 보낸 지 얼마 지나지 않았으면 참. 아니면 이때를 보낸 때로 적으므로, 다른 것이 막지 않은 뒤에만 부른다. */
-  blocksDrink: (key: string, at: number) => boolean
+  /**
+   * 이 시계로 보낸 지 얼마 지나지 않았으면 참. 아니면 이때를 보낸 때로 적으므로, 다른 것이 막지 않은 뒤에만 부른다.
+   */
+  blocksRepeat: (key: string, clock: string, at: number) => boolean
   /** 보낸 버튼을 적는다. */
   noteSent: (key: string) => void
 }
@@ -41,7 +44,7 @@ export function FightButtons({ buttons, guard, onPress, disabled }: FightButtons
     if (guard.blocks(event, key)) return
     guard.note(event, key)
     if (button.kind !== 'attack' && guard.pressArrival(key, event.timeStamp)) return
-    if (button.kind === 'drink' && guard.blocksDrink(key, event.timeStamp)) return
+    if (button.kind === 'drink' && guard.blocksRepeat(key, 'drink', event.timeStamp)) return
     guard.noteSent(key)
     onPress(button)
   }

@@ -110,11 +110,11 @@ pnpm knip
   이번 접속 동안은 메모리의 값으로 돈다. (#559)
   ```
 
-### [ ] Story 3: `설정` 패널에서 고르는 구역
+### [x] Story 3: `설정` 패널에서 고르는 구역
 - **Type**: tdd
 - **Goal**: 터치 배치의 `설정` 패널에서 최근에 쓴 명령을 자주 쓰는 명령으로 넣고 뺀다.
 - **Tasks**:
-  - [ ] T3.1 — 구역의 시험을 먼저 쓰고 실패를 확인한다
+  - [x] T3.1 — 구역의 시험을 먼저 쓰고 실패를 확인한다
     - 새 파일 `packages/client/src/App.favoriteSettings.test.tsx`. `App`을 통째로 그리고 `stubViewport(PHONE, { coarse: true })`와 `test/settingsPanel.testutil.ts`의 `openSettings`를 쓴다. 저장값은 시험마다 지운다
     - 자리: `이야기가 오면 소리 내기`의 뒤, `로그아웃`의 앞
     - 명령을 친 뒤 `<글> 넣기`를 누르면 넣은 목록의 끝에 가고 후보에서 빠진다. `<글> 빼기`는 그것만 뺀다. 저장값도 본다. 보낸 프레임은 늘지 않는다
@@ -124,25 +124,26 @@ pnpm knip
     - 초점: `넣기`와 `빼기`를 키보드로 누른 뒤, 다섯째를 넣어 남은 `넣기`가 모두 못 쓰게 된 뒤에도 초점이 `#settings-panel` 안이고 패널이 열려 있다
     - 미연결이어도 넣고 뺀다. 한 줄 대화 중에도 후보가 그대로다
     - 암호: `비밀 암호`와 `암호 비밀`, 본문이 `$* 암호`인 줄임말로 `비밀 <줄임말>`을 친 뒤 후보에 없고, 저장소의 어느 값에도 그 글이 없다
-  - [ ] T3.2 — 고르는 구역의 컴포넌트를 만든다
+  - [x] T3.2 — 고르는 구역의 컴포넌트를 만든다
     - 새 파일 `packages/client/src/components/FavoriteCommandPicker.tsx`와 `FavoriteCommandPicker.module.css`. 제목, 목록, 빈 글의 모양은 `panel.module.css`의 것을 쓴다
     - 글과 접근 이름은 스펙 §3.3의 표를 글자 그대로 쓴다. 접근 이름은 `<글> 넣기`와 `<글> 빼기`다
     - 긴 글은 줄을 바꾼다. 공백 없는 80자도 넘치지 않게 `overflow-wrap: anywhere`를 쓴다. 버튼은 줄지 않고 높이 44px 이상이다
     - `useStrayTapGuard(true)` 하나를 두 목록이 함께 쓴다. 키는 동작과 글이다. 예) `add:모두 주워`
     - 초점을 옮기는 코드는 두지 않는다. `SidePanel`의 `useFocusKeeper`가 맡는다
-  - [ ] T3.3 — App, GameScreen, SettingsPanel을 잇는다
+  - [x] T3.3 — App, GameScreen, SettingsPanel을 잇는다
     - `App.tsx`: `useFavoriteCommands(snapshot.session.characterId)`를 `useTellSound` 가까이에 두고, 후보는 `useCommandHistory`의 `history`와 `snapshot.aliases`로 정한다. `commandLine.history`는 대화 중에 없어지므로 쓰지 않는다. 이전 명령, 줄임말, 넣은 명령이 바뀔 때만 다시 센다
     - `GameScreen.tsx`: 선택 prop으로 받아 `touch`일 때만 `SettingsPanel`에 넘긴다
     - `SettingsPanel.tsx`: 받았을 때만 `TellSoundCheckbox`와 `로그아웃` 사이에 그린다
     - `useFavoriteCommands.ts`의 상태 타입을 내보낸다
     - 세 파일의 까닭 주석을 고친다. `SettingsPanel.tsx`의 머리말은 차례를 적고 있다
 - **Completion Criteria**:
-  - [ ] RED 확인: T3.1의 시험이 T3.2와 T3.3 전에 실패한다. 구역이 없다고 보는 시험은 같은 저장값으로 터치 배치에서 구역이 있는 것을 먼저 본다
-  - [ ] `useStrayTapGuard`를 잠시 꺼 두고 돌리면 이어 두드린 누름의 시험이 실패한다
-  - [ ] `pnpm --filter client exec vitest run src/App.favoriteSettings.test.tsx src/App.settingsPanel.test.tsx src/App.gameMenu.test.tsx src/App.composeBox.test.tsx src/App.logout.test.tsx src/components/GameScreen.commands.test.tsx src/components/GameScreen.olderChat.test.tsx`가 통과하고 `Test Files`가 7이다
-  - [ ] 누른 버튼이 사라진 뒤 초점이 패널 안에 남는 시험이 통과한다
-  - [ ] `pnpm exec prettier --check packages/client/src/App.tsx packages/client/src/App.favoriteSettings.test.tsx packages/client/src/components/GameScreen.tsx packages/client/src/components/SettingsPanel.tsx packages/client/src/components/FavoriteCommandPicker.tsx packages/client/src/components/FavoriteCommandPicker.module.css packages/client/src/components/useFavoriteCommands.ts`가 통과한다
-  - [ ] 전체 검사가 통과한다
+  - [x] RED 확인: T3.1의 시험이 T3.2와 T3.3 전에 실패한다. 구역이 없다고 보는 시험은 같은 저장값으로 터치 배치에서 구역이 있는 것을 먼저 본다
+  - [x] `useStrayTapGuard`를 잠시 꺼 두고 돌리면 이어 두드린 누름의 시험이 실패한다
+  - [x] `pnpm --filter client exec vitest run src/App.favoriteSettings.test.tsx src/App.settingsPanel.test.tsx src/App.gameMenu.test.tsx src/App.composeBox.test.tsx src/App.logout.test.tsx src/components/GameScreen.commands.test.tsx src/components/GameScreen.olderChat.test.tsx`가 통과하고 `Test Files`가 7이다
+  - [x] 누른 버튼이 사라진 뒤 초점이 패널 안에 남는 시험이 통과한다
+  - [x] `pnpm exec prettier --check packages/client/src/App.tsx packages/client/src/App.favoriteSettings.test.tsx packages/client/src/components/GameScreen.tsx packages/client/src/components/SettingsPanel.tsx packages/client/src/components/FavoriteCommandPicker.tsx packages/client/src/components/FavoriteCommandPicker.module.css packages/client/src/components/useFavoriteCommands.ts`가 통과한다
+  - [x] 전체 검사가 통과한다
+- **Done**: dd7cc77c2b47e4dc622c213933922ffee7081f21
 - **Commit**: `feat(client): 설정 패널에서 자주 쓰는 명령을 넣고 뺀다`
   ```
   터치 배치에서만 최근에 쓴 명령을 보이고 다섯 개까지 넣는다. 이어
