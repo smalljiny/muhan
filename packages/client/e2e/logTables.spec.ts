@@ -5,7 +5,7 @@ import { makeItemView, inventorySnapshotEvent } from '../src/test/inventoryFixtu
 import { makeRoom, roomEvent } from '../src/test/roomFixtures.testutil'
 import { makeStats, statsEvent } from '../src/test/statsFixtures.testutil'
 import { serveGame } from './fakeGameServer'
-import { menuButton, openSettings } from './screenFit'
+import { menuButton, openSettings, tokenColor } from './screenFit'
 
 // 로그 안의 표의 배치 e2e — jsdom에는 레이아웃이 없어 단위 테스트가 볼 수 없는 것(긴 글이 넘치는지, 줄의 높이)을 본다.
 // 상점과 게시판이 있는 방까지 걸어가지 않도록 게임 소켓을 가짜 서버로 바꾼다. 그래서 다른 스펙과 달리 compose 스택과
@@ -148,17 +148,6 @@ test('좁은 화면: 품목의 줄을 누르고 `사`를 누르면 그 상품을
     .poll(() => frames)
     .toContainEqual({ type: 'item:shop', action: 'buy', target: '긴', ordinal: 2 })
 })
-
-/** 디자인 토큰의 값을 계산된 색과 같은 모양으로 읽는다. */
-function tokenColor(page: Page, token: string): Promise<string> {
-  return page.evaluate((name) => {
-    const probe = document.body.appendChild(document.createElement('i'))
-    probe.style.color = `var(${name})`
-    const { color } = getComputedStyle(probe)
-    probe.remove()
-    return color
-  }, token)
-}
 
 // 글자색은 규칙의 강도와 순서로만 정해져 단위 테스트가 볼 수 없다.
 test('고른 줄과 다른 방의 표는 글자색이 바뀐다', async ({ page }) => {

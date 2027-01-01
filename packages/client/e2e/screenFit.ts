@@ -29,6 +29,16 @@ export async function rectOf(locator: Locator) {
   return rect
 }
 
+/** 디자인 토큰의 값을 계산된 색과 같은 모양으로 읽는다. */
+export const tokenColor = (page: Page, token: string) =>
+  page.evaluate((name) => {
+    const probe = document.body.appendChild(document.createElement('i'))
+    probe.style.color = `var(${name})`
+    const { color } = getComputedStyle(probe)
+    probe.remove()
+    return color
+  }, token)
+
 /** 스크롤해 화면 안에 다 들어오고, 가운데와 네 귀퉁이를 짚으면 그것이 맨 위이며, 실제로 눌린다. */
 export async function expectPressable(target: Locator): Promise<void> {
   await target.scrollIntoViewIfNeeded()

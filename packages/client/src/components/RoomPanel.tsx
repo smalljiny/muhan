@@ -3,6 +3,7 @@
 //
 // 행 조작 버튼은 이름이 아니라 instanceId로 지목한다 — 같은 이름 몬스터가 여럿이어도 누른 행이 곧 대상이다.
 // 라벨은 오라클 동사(`공격`·`대화`·`주워`)를 그대로 쓴다. 사람 행에는 버튼을 두지 않는다(PvP 버튼은 Non-goal).
+// 나와 싸우는 몬스터의 행에는 레벨 아래에 `교전 중`을 적는다. 이야기 상대에는 적지 않는다.
 // e2e가 행·방을 집을 수 있도록 행 li에 data-instance-id, section에 data-room-id를 노출한다.
 //
 // guardsTaps가 참이면(터치 배치), 이어 두드리던 손가락이 그 자리로 온 다른 일의 버튼에 떨어진 누름을 버린다.
@@ -17,6 +18,7 @@
 // 보내며 occupants에 본인을 포함시킨다(스펙 §4).
 import type { MouseEvent, ReactNode } from 'react'
 
+import type { CombatState } from '../transport/combatState'
 import type { RoomState } from '../transport/roomState'
 import { ExitMap } from './ExitMap'
 import { MapButton, type MapButtonProps } from './MapButton'
@@ -44,7 +46,11 @@ export interface RoomPanelProps {
   disabled?: boolean
   /** 누르던 자리로 온 다른 일의 누름을 버릴지. */
   guardsTaps?: boolean
+  /** 나와 싸우는 몬스터의 instanceId. 싸움 상태를 모르면 주지 않는다. 방에 없는 id는 무시한다. */
+  opponentIds?: CombatState['opponentIds'] | undefined
 }
+
+const NO_OPPONENTS: CombatState['opponentIds'] = []
 
 interface TapGuardProps {
   /** 버릴 누름이면 참이다. key가 같으면 같은 일로 본다. */
@@ -90,9 +96,10 @@ function RowAction({ label, tapKey, isStrayTap, onClick, disabled }: RowActionPr
 
 type CreaturesProps = Pick<RoomPanelProps, 'onAttack' | 'disabled'> &
   Pick<RoomState, 'creatures'> &
+  Pick<CombatState, 'opponentIds'> &
   TapGuardProps
 
-function Creatures({ creatures, onAttack, isStrayTap, disabled }: CreaturesProps) {
+function Creatures({ creatures, opponentIds, onAttack, isStrayTap, disabled }: CreaturesProps) {
   if (creatures.length === 0) return null
   return (
     <RoomSection title="몬스터">
@@ -100,7 +107,15 @@ function Creatures({ creatures, onAttack, isStrayTap, disabled }: CreaturesProps
         {creatures.map(({ instanceId, name, level }) => (
           <li key={instanceId} className={panel.row} data-instance-id={instanceId}>
             <span className={`${panel.name} ${panel.monster}`}>{name}</span>{' '}
-            <span className={panel.note}>Lv.{level}</span>{' '}
+            <span className={`${panel.note} ${styles.level}`}>
+              <span>Lv.{level}</span>
+              {opponentIds.includes(instanceId) && (
+                <>
+                  {' '}
+                  <span className={styles.engaged}>교전 중</span>
+                </>
+              )}
+            </span>{' '}
             <RowAction
               label="공격"
               tapKey={`attack:${instanceId}`}
@@ -235,6 +250,7 @@ export function RoomPanel({
   mapButton,
   disabled,
   guardsTaps = false,
+  opponentIds = NO_OPPONENTS,
 }: RoomPanelProps) {
   // 기억이 패널 전체에서 하나라, 출구를 누른 자리로 온 `공격`도 막고 가려진 방을 거쳐도 남는다.
   const isStrayTap = useStrayTapGuard(guardsTaps)
@@ -258,6 +274,7 @@ export function RoomPanel({
         <>
           <Creatures
             creatures={monsters}
+            opponentIds={opponentIds}
             onAttack={onAttack}
             isStrayTap={isStrayTap}
             disabled={disabled}
