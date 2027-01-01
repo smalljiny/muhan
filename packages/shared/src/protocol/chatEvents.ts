@@ -13,7 +13,7 @@ import { socialActionSchema } from './socialActions.js'
  * - `chat:tellSent`·`chat:told` — 이야기·대답의 발신자 확인과 대상 수신(D8 가림).
  * - `chat:ignoreList`·`chat:ignoreChanged` — 듣기거부 목록 조회와 토글 결과.
  * - `chat:acted` — 감정표현 결과의 시점별 통지(social-actions-and-world-notices §3.2).
- * - `chat:notice` — 전 서버 공지(입장·퇴장·사망·레벨 상승·초인 승급, 같은 스펙 §3.2·D10).
+ * - `chat:notice` — 전 서버 공지(같은 스펙 §3.2·D10). 종류는 아래 union에 있다.
  *
  * 모두 상태 통지라 correlationId를 싣지 않는다(거부만 error로 상관 키를 반향한다).
  */
@@ -226,5 +226,10 @@ export const chatNoticeEventSchema = z.strictObject({
     z.strictObject({ kind: z.literal('warCancelled'), family: familyNameSchema }),
     z.strictObject({ kind: z.literal('warAccepted'), family: familyNameSchema }),
     z.strictObject({ kind: z.literal('warLost'), family: familyNameSchema }),
+    // 운영자 공지(essential-admin-commands 스펙 §3.3). 보낸 사람의 이름은 싣지 않는다.
+    z.strictObject({
+      kind: z.literal('announcement'),
+      text: chatTextSchema('chat:notice.text'),
+    }),
   ]),
 })

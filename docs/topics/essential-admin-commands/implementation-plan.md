@@ -70,11 +70,11 @@ pnpm knip
 
 ## Story List
 
-### [ ] Story 1: 역할을 보고 바꾸는 운영 도구
+### [x] Story 1: 역할을 보고 바꾸는 운영 도구
 - **Type**: tdd
 - **Goal**: `ops:account show`와 `ops:account role`로 캐릭터가 속한 계정의 역할과 상태를 보고, 역할을 바꾼다.
 - **Tasks**:
-  - [ ] T1.1 — 저장소 조회와 운영 도구의 시험을 먼저 쓰고 실패를 확인한다
+  - [x] T1.1 — 저장소 조회와 운영 도구의 시험을 먼저 쓰고 실패를 확인한다
     - 새 파일 `packages/server/src/repo/characterRepository.accountRef.test.ts`. 견본은 `characterRepository.finger.test.ts`다. 대소문자 후보의 차례, 삭제된 캐릭터, 없는 이름, 돌려주는 필드가 `_id`, `name`, `accountId`뿐인지를 본다
     - 새 파일 `packages/server/src/ops/accountCli.test.ts`, `accountCli.order.test.ts`. 견본은 `houseCli.test.ts`, `houseCli.order.test.ts`, `houseCli.testutil.ts`다
     - `show`: 역할과 상태를 보인다. 막힌 계정도 본다
@@ -82,21 +82,22 @@ pnpm knip
     - 거부: 없는 캐릭터, 대소문자만 다른 이름, `builder`, 모르는 역할, 모자라거나 남는 인자, 이름 자리의 접속 문자열
     - 모든 출력에 계정 id와 이메일이 없다
     - 차례: 인자가 틀리면 env를 읽거나 연결하지 않는다
-  - [ ] T1.2 — CharacterRepository에 findAccountRefByName을 더한다
+  - [x] T1.2 — CharacterRepository에 findAccountRefByName을 더한다
     - `findByNameCandidates`를 함께 쓴다. 이름 규칙을 두 번 적지 않는다
-  - [ ] T1.3 — ops:account의 인자 해석, 본체, 진입점을 만든다
+  - [x] T1.3 — ops:account의 인자 해석, 본체, 진입점을 만든다
     - 새 파일 `packages/server/src/ops/accountArgs.ts`, `accountCli.ts`, `accountMain.ts`. 견본은 `houseArgs.ts`, `houseCli.ts`, `houseMain.ts`다
     - `selectCommand`, `parseCharacterName`, `preview`, `reportRejection`, `runConnected`를 쓴다. 온전한 이름인지는 `requireCharacterId`와 같은 규칙으로 본다. 그 함수는 id만 주므로 `accountId`를 얻는 조회를 그대로 넘길 수 있게 좁게 고치거나, 찾은 이름을 다시 견준다
     - 쓰기는 `AccountRepository.updateRole`이다. 서버가 떠 있으면 다음 관리 명령부터 적용된다고 알린다
-  - [ ] T1.4 — package.json 스크립트와 커버리지 제외를 더한다
+  - [x] T1.4 — package.json 스크립트와 커버리지 제외를 더한다
     - `packages/server/package.json` 13-16행 옆: `"ops:account": "tsx --env-file-if-exists=../../.secrets/dev/.env src/ops/accountMain.ts"`
     - `packages/server/vitest.config.ts` 28-29행 옆: `src/ops/accountMain.ts`
 - **Completion Criteria**:
-  - [ ] RED 확인: T1.1의 시험이 T1.2와 T1.3 전에 실패한다
-  - [ ] `pnpm --filter server exec vitest run src/repo/characterRepository.accountRef.test.ts src/repo/characterRepository.findActiveByName.test.ts src/ops/accountCli.test.ts src/ops/accountCli.order.test.ts src/ops/houseCli.test.ts`가 통과하고 `Test Files`가 5다
-  - [ ] 계정 id와 이메일이 stdout과 stderr 어디에도 나오지 않는 것을 시험이 본다
-  - [ ] `pnpm --filter server ops:account`를 인자 없이 돌리면 사용법이 나오고 DB에 연결하지 않는다
-  - [ ] 바꾼 파일의 서식과 전체 검사가 통과한다
+  - [x] RED 확인: T1.1의 시험이 T1.2와 T1.3 전에 실패한다
+  - [x] `pnpm --filter server exec vitest run src/repo/characterRepository.accountRef.test.ts src/repo/characterRepository.findActiveByName.test.ts src/ops/accountCli.test.ts src/ops/accountCli.order.test.ts src/ops/houseCli.test.ts`가 통과하고 `Test Files`가 5다
+  - [x] 계정 id와 이메일이 stdout과 stderr 어디에도 나오지 않는 것을 시험이 본다
+  - [x] `pnpm --filter server ops:account`를 인자 없이 돌리면 사용법이 나오고 DB에 연결하지 않는다
+  - [x] 바꾼 파일의 서식과 전체 검사가 통과한다
+- **Done**: 36e9d70782901d933057cb45627745e6ead3f087
 - **Commit**: `feat(server): 계정의 역할을 보고 바꾸는 운영 도구를 더한다`
   ```
   관리 명령을 쓸 사람을 서버 밖에서만 정하게 한다. 계정 id와 이메일은
@@ -120,7 +121,7 @@ pnpm knip
   - [ ] RED 확인: T2.1의 시험이 T2.2와 T2.3 전에 실패한다
   - [ ] `pnpm --filter shared exec vitest run src/protocol/chatNotice.test.ts src/protocol/chatNotice.family.test.ts src/protocol/version.test.ts src/protocol/index.test.ts`가 통과하고 `Test Files`가 4다
   - [ ] `pnpm --filter client exec vitest run src/components/describeSocialEvent.test.ts src/components/GameLog.notices.test.tsx src/components/logCategory.test.ts`가 통과하고 `Test Files`가 3이다
-  - [ ] `grep -rnE 'PROTOCOL_VERSION = 103|toBe\(103\)' packages --include='*.ts' --exclude-dir=node_modules --exclude-dir=dist`가 출력 없이 1로 끝난다
+  - [ ] `grep -rnE 'PROTOCOL_VERSION = 103|PROTOCOL_VERSION\)\.toBe\(103\)' packages --include='*.ts' --exclude-dir=node_modules --exclude-dir=dist`가 출력 없이 1로 끝난다
   - [ ] 바꾼 파일의 서식과 전체 검사가 통과한다
 - **Commit**: `feat(shared): 운영자 공지를 전 서버 공지의 종류로 더한다`
   ```

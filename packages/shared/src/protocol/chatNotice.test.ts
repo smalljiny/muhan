@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { serverEventSchema } from './events.js'
-import { chatNoticeEventSchema } from './index.js'
+import { CHAT_TEXT_MAX, chatNoticeEventSchema } from './index.js'
 
 /**
  * 전 서버 공지 chat:notice(social-actions-and-world-notices 스펙 §3.2·D10·D19).
@@ -75,5 +75,30 @@ describe('chat:notice — 거부', () => {
 
   it('notice가 없으면 거부한다', () => {
     expect(serverEventSchema.safeParse({ type: 'chat:notice' }).success).toBe(false)
+  })
+})
+
+describe('chat:notice — 운영자 공지(announcement)', () => {
+  const announcement = (text: unknown, over: object = {}) =>
+    notice({ kind: 'announcement', text, ...over })
+
+  it.each([
+    ['1자', '가'],
+    ['상한 길이', '가'.repeat(CHAT_TEXT_MAX)],
+  ])('%s 본문을 그대로 받는다', (_label, text) => {
+    expect(chatNoticeEventSchema.parse(announcement(text))).toEqual(announcement(text))
+    expect(serverEventSchema.safeParse(announcement(text)).success).toBe(true)
+  })
+
+  it.each([
+    ['빈 본문', announcement('')],
+    ['상한보다 한 자 긴 본문', announcement('가'.repeat(CHAT_TEXT_MAX + 1))],
+    ['금지 문자(제어문자)', announcement('점검\u0007합니다')],
+    ['금지 문자(줄바꿈)', announcement('점검\n합니다')],
+    ['금지 문자(양방향 서식)', announcement('점검\u202e합니다')],
+    ['본문 없음', notice({ kind: 'announcement' })],
+    ['보낸 사람 이름', announcement('점검합니다', { name: '철수' })],
+  ])('거부한다: %s', (_label, event) => {
+    expect(serverEventSchema.safeParse(event).success).toBe(false)
   })
 })
