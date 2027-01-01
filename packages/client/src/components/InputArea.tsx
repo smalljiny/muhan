@@ -87,7 +87,7 @@ export interface InputAreaProps {
   mana: number | null
   /** 본인의 싸움 상태. 윗선의 색과, 터치 배치의 싸움 버튼과 `도망`의 흐림을 정한다. 모르면 null이다. */
   combat: CombatState | null
-  /** 받은 이벤트. 마지막으로 때린 상대와 마지막에 쓴 기술을 여기서 안다. */
+  /** 받은 이벤트. 마지막으로 때린 상대, 마지막에 쓴 기술, 마지막에 마신 약을 여기서 안다. */
   events: readonly LoggedEvent[]
   /** 지금 직업의 번호. 방과 함께 `수련`과 `잠력격발`을 보일지 정한다. 모르면 null이고 둘 다 보이지 않는다. */
   characterClass: number | null
@@ -386,6 +386,7 @@ export function InputArea({
     room,
     knownSpells,
     mana,
+    inventory,
     events,
     actions,
     onSubmit,

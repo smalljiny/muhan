@@ -1,5 +1,5 @@
-// 싸우는 동안 한 번 눌러 보내는 버튼을 정한다(fight-buttons 스펙 §3.1). `<상대> 공격`과, 마지막에 쓴 기술이나 공격
-// 주문을 같은 상대에게 다시 쓰는 것으로 최대 둘이다.
+// 싸우는 동안 한 번 눌러 보내는 버튼을 정한다(fight-buttons 스펙 §3.1, fight-drink-button 스펙 §3.1). `<상대> 공격`,
+// 마지막에 쓴 기술이나 공격 주문을 같은 상대에게 다시 쓰는 것, 마지막에 마신 약을 다시 마시는 것으로 최대 셋이다.
 // - 상대는 이미 나와 싸우는 몬스터 가운데 방에 보이는 것이다. 마지막으로 때린 것이 먼저고, 없으면 받은 차례의
 //   첫째다. 그래서 상대가 죽어 다음으로 바뀌어도 새 싸움을 걸지 않는다. 다만 기술은 글로 보내므로, 서버가 보이지
 //   않는 몬스터나 별칭까지 번호에 세면 다른 몬스터에게 갈 수 있다. 추천 글과 같은 한계다.
@@ -7,15 +7,24 @@
 // - 싸움을 여는 `기습`과 `맹공`은 이미 싸우는 상대에게 쓸 수 없어 건너뛰고 그 앞의 것을 찾는다. 때린 몬스터로는 센다.
 // - 마지막에 쓴 것을 지금 다시 쓸 수 없으면 둘째 버튼을 두지 않는다. 앞에 쓴 것으로 대신하면 누르던 자리에 다른
 //   기술이 온다.
+// - 약은 마지막에 마신 것과 이름이 같은 것만 둔다. 클라이언트는 약의 효과를 모르고, 마실 것에는 해롭거나 자리를 옮기거나
+//   아주 비싼 것도 있어, 사람이 고른 적 없는 약은 내놓지 않는다. 그 약이 없으면 앞에 마신 약으로 대신하지 않는다.
 // - 이벤트는 최근 것부터 보고 게임에 들어오거나 이어진 때에서 멈춘다. 그 앞은 다른 캐릭터가 한 일일 수 있다.
 
 import type { ServerEvent } from 'shared/protocol'
 
 import type { CombatState } from '../transport/combatState.js'
+import type { InventoryState } from '../transport/inventoryState.js'
 import type { KnownSpells } from '../transport/knownSpellsState.js'
 import type { RoomState } from '../transport/roomState.js'
 import type { LoggedEvent } from '../transport/wsClient.js'
-import { callableTargetText, isOpeningSkill, SKILL_VERBS, type SkillVerb } from './commandText.js'
+import {
+  callableTargetText,
+  isOpeningSkill,
+  ITEM_USE_VERBS,
+  SKILL_VERBS,
+  type SkillVerb,
+} from './commandText.js'
 import { creatureLabel, visibleRoom } from './suggestionTargets.js'
 
 export type FightButton =
@@ -51,6 +60,8 @@ interface FightButtonInput {
   readonly knownSpells: KnownSpells | null
   /** 지금 도력. 모르면 null이다. */
   readonly mana: number | null
+  /** 본인의 소지품. 모르면 null이다. */
+  readonly inventory: InventoryState | null
   readonly events: readonly LoggedEvent[]
 }
 
@@ -157,6 +168,33 @@ function repeatButton(
   return text === null ? null : { kind: 'skill', label: `${label} ${verb}`, verb, text }
 }
 
+/** 상대에게 쓰는 버튼. `공격`과, 있으면 마지막에 쓴 기술이나 주문이다. */
+function opponentButtons(
+  opponent: Opponent,
+  { knownSpells, mana, events }: Pick<FightButtonInput, 'knownSpells' | 'mana' | 'events'>,
+): readonly FightButton[] {
+  const { instanceId, label } = opponent
+  const attack: FightButton = { kind: 'attack', label: `${label} 공격`, instanceId }
+  const used = findLatest(events, (event) => usedIn(event, knownSpells))
+  const repeat = used === null ? null : repeatButton(used, opponent, mana)
+  return repeat === null ? [attack] : [attack, repeat]
+}
+
+/** 내가 마신 약의 이름. 두루마리를 읽은 것은 세지 않는다. */
+function drunkName(event: ServerEvent): string | null {
+  return event.type === 'item:consumed' && event.action === 'drink' ? event.itemName : null
+}
+
+/** 이 이름의 마실 것 가운데 첫째를 마시는 버튼. 착용한 것은 뺀다. */
+function drinkButton(inventory: InventoryState | null, name: string): FightButton | null {
+  const item = inventory?.find(
+    (each) => !each.equipped && each.useVerb === 'drink' && each.name === name,
+  )
+  return item === undefined
+    ? null
+    : { kind: 'drink', label: `${name} ${ITEM_USE_VERBS.drink}`, name, objectId: item.id }
+}
+
 /** 도망할 수 없는 것이 확실한지. 싸움 상태를 모르면 거짓이다. */
 export function cannotFlee(combat: CombatState | null): boolean {
   return combat !== null && !combat.fighting
@@ -182,20 +220,19 @@ export function fightKeyOf(button: FightButton): string {
   }
 }
 
-/** 싸움 버튼. 싸우는 중이 아니거나 모르거나 보이는 상대가 없으면 비어 있다. */
+/** 싸움 버튼. 싸우는 중이 아니거나 모르면 비어 있다. 보이는 상대가 없으면 `마셔`만 있을 수 있다. */
 export function fightButtonsFor({
   combat,
   room,
   knownSpells,
   mana,
+  inventory,
   events,
 }: FightButtonInput): readonly FightButton[] {
   if (combat?.fighting !== true) return []
   const opponent = opponentOf(combat, room, events)
-  if (opponent === null) return []
-  const { instanceId, label } = opponent
-  const attack: FightButton = { kind: 'attack', label: `${label} 공격`, instanceId }
-  const used = findLatest(events, (event) => usedIn(event, knownSpells))
-  const repeat = used === null ? null : repeatButton(used, opponent, mana)
-  return repeat === null ? [attack] : [attack, repeat]
+  const attacks = opponent === null ? [] : opponentButtons(opponent, { knownSpells, mana, events })
+  const drunk = findLatest(events, drunkName)
+  const drink = drunk === null ? null : drinkButton(inventory, drunk)
+  return drink === null ? attacks : [...attacks, drink]
 }

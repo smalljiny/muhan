@@ -27,14 +27,15 @@ export function useFightButtons({
   room,
   knownSpells,
   mana,
+  inventory,
   events,
   actions,
   onSubmit,
   onBeforeSend,
 }: FightButtonsOptions): FightLine {
   const buttons = useMemo(
-    () => (shown ? fightButtonsFor({ combat, room, knownSpells, mana, events }) : []),
-    [shown, combat, room, knownSpells, mana, events],
+    () => (shown ? fightButtonsFor({ combat, room, knownSpells, mana, inventory, events }) : []),
+    [shown, combat, room, knownSpells, mana, inventory, events],
   )
 
   const send = (button: FightButton): void => {

@@ -1,7 +1,8 @@
-// 싸우는 동안의 버튼(fight-buttons 스펙 §3.1). 기대값은 리터럴로 적는다.
+// 싸우는 동안의 버튼(fight-buttons 스펙 §3.1, fight-drink-button 스펙 §3.1). 기대값은 리터럴로 적는다.
 import type { ServerEvent } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'
 
+import { makeItemView } from '../test/inventoryFixtures.testutil.js'
 import {
   makeCreatures,
   makeEmptyRoom,
@@ -11,10 +12,11 @@ import {
 import { SERVER_EVENT_SAMPLES } from '../test/serverEventSamples.testutil.js'
 import { FLAME, HEAL } from '../test/spellFixtures.testutil.js'
 import type { CombatState } from '../transport/combatState.js'
+import type { InventoryState } from '../transport/inventoryState.js'
 import type { KnownSpells } from '../transport/knownSpellsState.js'
 import type { RoomState } from '../transport/roomState.js'
 import type { LoggedEvent } from '../transport/wsClient.js'
-import { fightButtonsFor } from './fightButtons.js'
+import { fightButtonsFor, fightKeyOf } from './fightButtons.js'
 import { suggestionTargets } from './suggestionTargets.js'
 
 type EventOf<T extends ServerEvent['type']> = Extract<ServerEvent, { type: T }>
@@ -29,6 +31,8 @@ interface World {
   readonly obscured?: RoomState['obscured']
   readonly spells?: KnownSpells | null
   readonly mana?: number | null
+  /** 정하지 않으면 모르는 것(null)이다. */
+  readonly inventory?: InventoryState | null
   /** 받은 차례다. 뒤의 것이 나중이다. */
   readonly events?: readonly ServerEvent[]
 }
@@ -45,12 +49,19 @@ function roomOf({ creatures = ['해적', '들쥐'], obscured }: World): RoomStat
 }
 
 function buttons(world: World = {}): ReturnType<typeof fightButtonsFor> {
-  const { opponents = ['m0', 'm1'], spells = [FLAME, HEAL], mana = 100, events = [] } = world
+  const {
+    opponents = ['m0', 'm1'],
+    spells = [FLAME, HEAL],
+    mana = 100,
+    inventory = null,
+    events = [],
+  } = world
   return fightButtonsFor({
     combat: { fighting: true, opponentIds: [...opponents] },
     room: roomOf(world),
     knownSpells: spells,
     mana,
+    inventory,
     events: logged(events),
   })
 }
@@ -117,6 +128,22 @@ const DEBUFFED_CAST: CastOf<'debuffed'> = {
   resisted: true,
 }
 
+const potion = (id: string, patch: Partial<InventoryState[number]> = {}) =>
+  makeItemView({ id, name: '푸른 회복수', useVerb: 'drink', ...patch })
+const consumed = (itemName: string, action: 'drink' | 'read' = 'drink'): ServerEvent => ({
+  type: 'item:consumed',
+  action,
+  itemName,
+})
+const DRANK = consumed('푸른 회복수')
+const drinkOf = (objectId: string) => ({
+  kind: 'drink',
+  label: '푸른 회복수 마셔',
+  name: '푸른 회복수',
+  objectId,
+})
+const DRINK = drinkOf('p1')
+
 const ATTACK = { kind: 'attack', label: '해적 공격', instanceId: 'm0' } as const
 const ATTACK_SECOND = { kind: 'attack', label: '들쥐 공격', instanceId: 'm1' } as const
 const KICK = { kind: 'skill', label: '해적 차기', verb: '차기', text: '해적 차기' } as const
@@ -177,6 +204,7 @@ describe('상대', () => {
         room: null,
         knownSpells: [FLAME],
         mana: 100,
+        inventory: null,
         events: logged([attacked('m0')]),
       }),
     ).toStrictEqual([])
@@ -194,7 +222,15 @@ describe('상대', () => {
       },
     })
     expect(
-      fightButtonsFor({ combat, room: roomOf({}), knownSpells: [FLAME], mana: 100, events }),
+      fightButtonsFor({
+        combat,
+        room: roomOf({}),
+        knownSpells: [FLAME],
+        mana: 100,
+        // 마실 것이 있어도 싸우지 않으면 비어 있다.
+        inventory: [potion('p1')],
+        events,
+      }),
     ).toStrictEqual([])
   })
 
@@ -377,5 +413,102 @@ describe('게임에 들어온 때', () => {
       ATTACK,
       KICK,
     ])
+  })
+})
+
+// 버튼이 없다고 보는 줄은 구현 전에도 통과하는 회귀 시험이다. 다른 까닭으로 없는 것이 아님을, 조건 하나만 다른 때에
+// 버튼이 있는 것으로 함께 본다.
+describe('마지막에 마신 약', () => {
+  const inventory = [potion('p1')]
+
+  it.each<[string, readonly ServerEvent[], readonly unknown[]]>([
+    ['공격', [], [ATTACK]],
+    ['기술', [melee('kick')], [ATTACK, KICK]],
+    ['주문', [hitCast()], [ATTACK, CAST]],
+  ])('%s 뒤에 있다', (_name, events, before) => {
+    expect(buttons({ inventory, events: [DRANK, ...events] })).toStrictEqual([...before, DRINK])
+    expect(buttons({ inventory, events: [...events, DRANK] })).toStrictEqual([...before, DRINK])
+  })
+
+  it.each<[string, Parameters<typeof potion>[1]]>([
+    ['착용한 것', { equipped: true }],
+    ['읽는 것', { useVerb: 'read' }],
+    ['쓸 수 없는 것', { useVerb: undefined }],
+    ['이름의 앞부분만 같은 것', { name: '푸른 회복수 조각' }],
+    ['이름이 앞부분인 것', { name: '푸른' }],
+  ])('%s은 건너뛰고 첫째를 고른다', (_name, patch) => {
+    const skipped = potion('p0', patch)
+    const events = [DRANK]
+    const found = buttons({ inventory: [skipped, potion('p1'), potion('p2')], events })
+    expect(found).toStrictEqual([ATTACK, DRINK])
+    expect(buttons({ inventory: [skipped], events })).toStrictEqual([ATTACK])
+  })
+
+  it('첫 병이 없어지면 둘째 병이고 키는 그대로다', () => {
+    const last = (items: InventoryState) => buttons({ inventory: items, events: [DRANK] }).at(-1)
+    const [first, second] = [last([potion('p1'), potion('p2')]), last([potion('p2')])]
+    expect(first).toStrictEqual(DRINK)
+    expect(second).toStrictEqual(drinkOf('p2'))
+    if (first === undefined || second === undefined) throw new Error('버튼이 없다')
+    expect(fightKeyOf(second)).toBe(fightKeyOf(first))
+  })
+
+  it('읽은 것은 세지 않고 그 앞에 마신 것을 찾는다', () => {
+    // 읽은 것과 이름이 같은 마실 것도 있어, 읽은 것을 세면 그것이 나온다.
+    const items = [potion('p0', { name: '귀환서' }), potion('p1')]
+    const read = consumed('귀환서', 'read')
+    expect(buttons({ inventory: items, events: [DRANK, read] })).toStrictEqual([ATTACK, DRINK])
+    expect(buttons({ inventory: items, events: [read] })).toStrictEqual([ATTACK])
+  })
+
+  it('나중에 마신 것이 없으면, 그 앞에 마신 것이 있어도 두지 않는다', () => {
+    const other = consumed('환단')
+    expect(buttons({ inventory, events: [other, DRANK] })).toStrictEqual([ATTACK, DRINK])
+    expect(buttons({ inventory, events: [DRANK, other] })).toStrictEqual([ATTACK])
+  })
+
+  it('남이 마신 것은 세지 않는다', () => {
+    const items = [potion('p0', { name: '환단' }), potion('p1')]
+    const observed: ServerEvent = {
+      ...SERVER_EVENT_SAMPLES['item:observed'],
+      action: 'drink',
+      itemNames: ['환단'],
+    }
+    expect(buttons({ inventory: items, events: [DRANK, observed] })).toStrictEqual([ATTACK, DRINK])
+    expect(buttons({ inventory: items, events: [observed] })).toStrictEqual([ATTACK])
+  })
+
+  it.each(['session:entered', 'session:resumed'] as const)('%s 앞의 것은 쓰지 않는다', (type) => {
+    const entry: ServerEvent = { type, characterId: 'c1' }
+    expect(buttons({ inventory, events: [entry, DRANK] })).toStrictEqual([ATTACK, DRINK])
+    expect(buttons({ inventory, events: [DRANK, entry] })).toStrictEqual([ATTACK])
+  })
+
+  it('소지품을 모르거나 마신 적이 없으면 두지 않는다', () => {
+    expect(buttons({ inventory, events: [DRANK] })).toStrictEqual([ATTACK, DRINK])
+    expect(buttons({ inventory: null, events: [DRANK] })).toStrictEqual([ATTACK])
+    expect(buttons({ inventory })).toStrictEqual([ATTACK])
+  })
+
+  it.each<[string, World]>([
+    ['상대의 목록이 빔', { opponents: [] }],
+    ['상대가 모두 방에 없음', { opponents: ['없는 것'] }],
+    ['가려진 방', { obscured: 'dark' }],
+  ])('보이는 상대가 없어도 하나만 있다: %s', (_name, world) => {
+    const events = [attacked('m0'), melee('kick'), DRANK]
+    expect(buttons({ ...world, inventory, events })).toStrictEqual([DRINK])
+  })
+
+  it('방을 몰라도 하나만 있다', () => {
+    expect(
+      fightButtonsFor({
+        combat: { fighting: true, opponentIds: ['m0'] },
+        room: null,
+        knownSpells: [FLAME],
+        mana: 100,
+        inventory,
+        events: logged([attacked('m0'), DRANK]),
+      }),
+    ).toStrictEqual([DRINK])
   })
 })

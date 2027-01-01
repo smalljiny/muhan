@@ -1,9 +1,11 @@
-import { act, screen } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import type { ServerEvent } from 'shared/protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { alignClocks } from './test/alignedClock.testutil'
 import { emit } from './test/appHarness.testutil'
+import { pickMenu } from './test/gameMenu.testutil'
+import { inventorySnapshotEvent, makeItemView } from './test/inventoryFixtures.testutil'
 import {
   commandTexts,
   disconnect,
@@ -31,12 +33,14 @@ import { makeStats, statsEvent } from './test/statsFixtures.testutil'
 import { stubViewport, type FakeViewport } from './test/viewport.testutil'
 import { stubVisualViewport } from './test/visualViewport.testutil'
 
-// 터치 화면의 추천 줄에서 싸우는 동안의 버튼(fight-buttons 스펙 §3.1, §3.2) — 언제 있고 무엇을 보내는지 본다. 버튼을
-// 정하는 규칙은 fightButtons.test.ts가, 연타를 가리는 규칙은 SuggestionBar.fight.test.tsx가 본다.
+// 터치 화면의 추천 줄에서 싸우는 동안의 버튼(fight-buttons 스펙 §3.1, §3.2, fight-drink-button 스펙 §3.1, §3.2) —
+// 언제 있고 무엇을 보내는지 본다. 버튼을 정하는 규칙은 fightButtons.test.ts가, 연타를 가리는 규칙은
+// SuggestionBar.fight.test.tsx가 본다.
 
 const ATTACK = '들쥐 공격'
 const KICK = '들쥐 차기'
 const FLAME = '들쥐에게 화염'
+const DRINK = '푸른 회복수 마셔'
 
 const fighting = (...opponentIds: readonly string[]): ServerEvent => ({
   type: 'combat:state',
@@ -60,9 +64,17 @@ const TURNED: ServerEvent = {
 }
 const LEARNED = spellsEvent(FLAME_SPELL)
 const DIALOG = S['family:composing']
+/** 이름이 같은 약 두 병이 있고, 하나를 이미 마셨다. */
+const POTIONS = inventorySnapshotEvent(
+  'entry',
+  ['p1', 'p2'].map((id) => makeItemView({ id, name: '푸른 회복수', useVerb: 'drink' })),
+)
+const DRANK: ServerEvent = { type: 'item:consumed', action: 'drink', itemName: '푸른 회복수' }
+const removed = (id: string): ServerEvent => ({ type: 'inventory:removed', ids: [id] })
 
 const ATTACK_FRAME = { type: 'combat:attack', instanceId: 'm1' }
 const KICK_FRAME = { type: 'skill:melee', skill: 'kick', target: '들쥐' }
+const drinkFrame = (objectId: string) => ({ type: 'item:drink', objectId })
 const FLAME_FRAME = { type: 'progress:cast', spell: '화염', instanceId: 'm1' }
 
 const roomWith = (...creatures: readonly { instanceId: string; name: string }[]) =>
@@ -93,7 +105,7 @@ const renderFight = (...events: readonly unknown[]) => {
   return world
 }
 const fightLabels = () =>
-  suggestionLabels().filter((label) => [ATTACK, KICK, FLAME].includes(label ?? ''))
+  suggestionLabels().filter((label) => [ATTACK, KICK, FLAME, DRINK].includes(label ?? ''))
 
 describe('App 터치 화면에서 싸우는 동안의 버튼', () => {
   it('도망 바로 뒤에 공격이 있고, 싸움이 끝나면 사라진다', () => {
@@ -193,18 +205,31 @@ describe('App 터치 화면에서 싸우는 동안의 버튼', () => {
   })
 })
 
+/** 입력줄에 글이 생기는 일. */
+const FILLS: readonly (readonly [string, () => void])[] = [
+  [
+    '글이 있으면',
+    () => {
+      openAndWrite('들쥐 ')
+      tap('닫기')
+    },
+  ],
+  ['이름을 고르면', () => tap('들쥐')],
+  ['품목 표에서 상품을 고르면', () => tap('단검 30냥')],
+]
+const COMPOSING: readonly (readonly [string, unknown])[] = [
+  ['한 줄 대화', DIALOG],
+  ['글쓰기 칸', { type: 'mail:composing', recipient: '나래' }],
+]
+/** 터치 배치가 아닌 화면. */
+const OTHER_SCREENS: readonly (readonly [string, () => void])[] = [
+  ['주된 입력이 마우스인 좁은 창', () => viewport.setCoarse(false)],
+  ['넓은 화면', () => viewport.resize(1440)],
+  ['마우스로 쓰는 넓은 화면', () => (viewport.setCoarse(false), viewport.resize(1440))],
+]
+
 describe('App 터치 화면에서 싸움 버튼이 없는 때', () => {
-  it.each<[string, () => void]>([
-    [
-      '글이 있으면',
-      () => {
-        openAndWrite('들쥐 ')
-        tap('닫기')
-      },
-    ],
-    ['이름을 고르면', () => tap('들쥐')],
-    ['품목 표에서 상품을 고르면', () => tap('단검 30냥')],
-  ])('%s 없고, 지우면 돌아온다', (_name, fill) => {
+  it.each(FILLS)('%s 없고, 지우면 돌아온다', (_name, fill) => {
     renderFight(KICKED, SHOP)
     expect(fightLabels()).toEqual([ATTACK, KICK])
 
@@ -225,10 +250,7 @@ describe('App 터치 화면에서 싸움 버튼이 없는 때', () => {
     expect(fightLabels()).toEqual([ATTACK])
   })
 
-  it.each([
-    ['한 줄 대화', DIALOG],
-    ['글쓰기 칸', { type: 'mail:composing', recipient: '나래' }],
-  ])('%s 중에는 없다', (_name, event) => {
+  it.each(COMPOSING)('%s 중에는 없다', (_name, event) => {
     const { socket } = renderFight()
     expect(fightLabels()).toEqual([ATTACK])
     emit(socket, event)
@@ -242,11 +264,7 @@ describe('App 터치 화면에서 싸움 버튼이 없는 때', () => {
     expect(fightLabels()).toEqual([])
   })
 
-  it.each<[string, () => void]>([
-    ['주된 입력이 마우스인 좁은 창', () => viewport.setCoarse(false)],
-    ['넓은 화면', () => viewport.resize(1440)],
-    ['마우스로 쓰는 넓은 화면', () => (viewport.setCoarse(false), viewport.resize(1440))],
-  ])('%s에는 싸우는 중에도 없다', (_name, change) => {
+  it.each(OTHER_SCREENS)('%s에는 싸우는 중에도 없다', (_name, change) => {
     change()
     renderFight(KICKED)
     expect(suggestionLabels()).toContain('봐')
@@ -313,4 +331,123 @@ describe('App 터치 화면에서 두드리던 손가락과 싸움 버튼', () =
       expect(frames()).toHaveLength(3)
     },
   )
+})
+
+describe('App 터치 화면에서 마지막에 마신 약', () => {
+  it('누르면 소지품 패널의 마셔와 같은 프레임과 명령 줄이 나간다', () => {
+    const { frames } = renderFight(POTIONS, DRANK)
+    expect(suggestionLabels().slice(0, 4)).toEqual(['도망', ATTACK, DRINK, '봐'])
+
+    tap(DRINK)
+    expect(frames()).toEqual([drinkFrame('p1')])
+    expect(commandTexts()).toEqual(['푸른 마셔'])
+
+    wait(1000)
+    pickMenu('소지품')
+    const panel = document.getElementById('self-panel')
+    if (panel === null) throw new Error('소지품 패널이 없다')
+    const [first] = within(panel).getAllByRole('button', { name: '마셔' })
+    if (first === undefined) throw new Error('소지품 패널에 마셔가 없다')
+    fireEvent.click(first, { detail: 1 })
+    expect(frames()).toEqual([drinkFrame('p1'), drinkFrame('p1')])
+    expect(commandTexts()).toEqual(['푸른 마셔', '푸른 마셔'])
+  })
+
+  it('이어 누르면 한 번만 나가고, 다 마시면 다음 병을 마시며, 마지막 병이 없어지면 사라진다', () => {
+    const { socket, frames } = renderFight(POTIONS, DRANK)
+    tap(DRINK)
+    wait(100)
+    tap(DRINK)
+    expect(frames()).toEqual([drinkFrame('p1')])
+
+    emit(socket, DRANK)
+    emit(socket, removed('p1'))
+    wait(700)
+    tap(DRINK)
+    expect(frames()).toEqual([drinkFrame('p1'), drinkFrame('p2')])
+
+    emit(socket, DRANK)
+    emit(socket, removed('p2'))
+    expect(fightLabels()).toEqual([ATTACK])
+  })
+
+  it('눌러도 입력줄, 고른 말, 초점이 그대로다', async () => {
+    const { user, frames } = renderFight(POTIONS, DRANK)
+    const focused = button('메뉴')
+    act(() => focused.focus())
+    const before = suggestionLabels()
+
+    await user.click(button(DRINK))
+
+    expect(frames()).toEqual([drinkFrame('p1')])
+    expect(suggestionLabels()).toEqual(before)
+    expect(focused).toHaveFocus()
+    expectButtonState()
+    tap('입력')
+    expect(input()).toHaveValue('')
+  })
+
+  it('모르는 명령 뒤에 누르면 그 추천이 물러난다', () => {
+    renderFight(POTIONS, DRANK)
+    openAndWrite('공격 들쥐')
+    tap('보내기')
+    tap('닫기')
+    wait(1000)
+    expect(suggestionLabels().slice(0, 5)).toEqual(['도망', ATTACK, DRINK, `${ATTACK}›`, '도움말'])
+
+    tap(DRINK)
+
+    expect(suggestionLabels().slice(0, 4)).toEqual(['도망', ATTACK, DRINK, '봐'])
+  })
+
+  it('보이는 상대가 없는 싸움에서는 도망 바로 뒤에 있다', () => {
+    const { frames } = renderFight(fighting(), POTIONS, DRANK)
+    expect(suggestionLabels().slice(0, 3)).toEqual(['도망', DRINK, '봐'])
+    tap(DRINK)
+    expect(frames()).toEqual([drinkFrame('p1')])
+  })
+})
+
+// 없다고 보는 줄은 구현 전에도 통과하는 회귀 시험이다. 같은 이벤트로 버튼이 있는 것을 먼저 본다.
+describe('App 터치 화면에서 마지막에 마신 약의 버튼이 없는 때', () => {
+  it.each(FILLS)('%s 없고, 지우면 돌아온다', (_name, fill) => {
+    renderFight(POTIONS, DRANK, SHOP)
+    expect(fightLabels()).toEqual([ATTACK, DRINK])
+
+    fill()
+    expect(fightLabels()).toEqual([])
+
+    wait(1000)
+    act(() => screen.getByRole('button', { name: / 지우기$/ }).click())
+    expect(fightLabels()).toEqual([ATTACK, DRINK])
+  })
+
+  it('입력하는 동안에는 없다', () => {
+    renderFight(POTIONS, DRANK)
+    expect(fightLabels()).toEqual([ATTACK, DRINK])
+    tap('입력')
+    expect(queryButton(DRINK)).toBeNull()
+  })
+
+  it.each(COMPOSING)('%s 중에는 없다', (_name, event) => {
+    const { socket } = renderFight(POTIONS, DRANK)
+    expect(fightLabels()).toEqual([ATTACK, DRINK])
+    emit(socket, event)
+    expect(fightLabels()).toEqual([])
+  })
+
+  it('끊기면 없다', () => {
+    const { socket } = renderFight(POTIONS, DRANK)
+    expect(fightLabels()).toEqual([ATTACK, DRINK])
+    disconnect(socket)
+    expect(fightLabels()).toEqual([])
+  })
+
+  it.each(OTHER_SCREENS)('%s에는 없다', (_name, change) => {
+    renderFight(POTIONS, DRANK)
+    expect(fightLabels()).toEqual([ATTACK, DRINK])
+    act(change)
+    expect(suggestionLabels()).toContain('봐')
+    expect(fightLabels()).toEqual([])
+  })
 })

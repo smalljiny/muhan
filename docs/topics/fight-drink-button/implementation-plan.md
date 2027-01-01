@@ -29,12 +29,12 @@ Story는 셋이고 1 → 2 → 3 순서로 한다. 거듭 누름을 막는 규�
 
 ## Story List
 
-### [ ] Story 1: 마셔 버튼의 종류와 거듭 누름을 막는 규칙을 둔다
+### [x] Story 1: 마셔 버튼의 종류와 거듭 누름을 막는 규칙을 둔다
 
 - **Type**: tdd
 - **Goal**: 추천 줄이 `마셔` 버튼을 받으면 그리고, 보낸 뒤 700ms 안의 누름을 버린다. `fightButtonsFor`는 아직 이 버튼을 내지 않아 화면은 바뀌지 않는다.
 - **Tasks**:
-  - [ ] T1.1 — SuggestionBar.fight.test.tsx에 마셔의 실패하는 시험을 쓴다
+  - [x] T1.1 — SuggestionBar.fight.test.tsx에 마셔의 실패하는 시험을 쓴다
     - 버튼 객체를 직접 넘긴다. `{ kind: 'drink', label: '회복수 마셔', name: '회복수', objectId: 'p1' }`. `renderFight`의 기본 버튼은 바꾸지 않는다. 파일은 지금 598줄이고 800줄을 넘기지 않는다.
     - 거듭 누름: 5000ms에 보내고 5100ms와 5699ms에는 나가지 않으며 5700ms에는 나간다. 5000ms부터 100ms마다 6400ms까지 두드리면 세 번(5000, 5700, 6400) 나간다. 막은 누름부터 다시 재지 않는 것을 이것으로 본다.
     - 키보드(`enterAt`)로 이어 누른 것도 같다.
@@ -43,10 +43,10 @@ Story는 셋이고 1 → 2 → 3 순서로 한다. 거듭 누름을 막는 규�
     - 그 반대: 5000ms에 `마셔`, 5100ms에 `FAR`의 `봐`, 5200ms에 막힌 `마셔`, 5250ms에 자리가 밀리면 5710ms의 `마셔`는 나가지 않는다.
     - 막은 누름의 자리: 5000ms에 보내고 5600ms에 막힌 뒤 5650ms에 싸움 버튼이 모두 사라지면, 같은 자리의 `봐`는 5750ms에 나가지 않는다. 첫 누름에서 700ms가 지난 때라 막은 누름을 적어야만 막힌다.
     - 보존용: 막 나타난 것과 둘째 버튼이 생겨 밀린 것을 700ms 막음, `공격`과 `마셔`가 24px 안에서 서로 막힘, 상대가 사라져 `공격`을 두드리던 자리로 온 `마셔`를 막음, `마셔`가 막히는 동안에도 `공격`은 누를 때마다 나감, 미연결이면 `disabled`이고 눌러도 나가지 않음.
-  - [ ] T1.2 — FightButton에 drink 종류와 키를 더한다
+  - [x] T1.2 — FightButton에 drink 종류와 키를 더한다
     - `packages/client/src/commandLine/fightButtons.ts`: 스펙 §3.1의 형식을 더하고, `fightKeyOf`는 `JSON.stringify(['fight', 'drink', 이름])`을 돌려준다. `objectId`는 키에 넣지 않는다.
     - 기존 시험의 도우미 `again`(`SuggestionBar.fight.test.tsx`)은 기술이 아닌 버튼에 `instanceId`를 더한다. 종류가 늘어 타입 오류가 나면 `공격`과 주문에만 더하게 좁힌다. 글자색을 가르는 `FightButtons.tsx`의 `button.kind === 'spell'`은 그대로 두면 `마셔`가 `--color-action`이 된다.
-  - [ ] T1.3 — 보낸 싸움 버튼의 기억을 훅 하나로 모은다
+  - [x] T1.3 — 보낸 싸움 버튼의 기억을 훅 하나로 모은다
     - 새 파일 `packages/client/src/components/useSentFight.ts`. `SuggestionBar`의 `lastFight`를 옮기고 아래를 더한다. `SuggestionBar`에서 부르므로 `FightButtons`가 그리는 것이 없어도 남는다.
       ```ts
       /** 줄의 onClickCapture가 부른다. */
@@ -61,7 +61,7 @@ Story는 셋이고 1 → 2 → 3 순서로 한다. 거듭 누름을 막는 규�
       ```
     - `drankAt`의 처음 값은 `-Infinity`다.
     - **막힌 거듭 누름에서는 `lastFight`를 누르기 전 값으로 되돌린다. 단 그 값이 이 버튼의 키일 때만이다.** 비운 채로 두면 두드리는 동안 자리만 밀린 `마셔`가 막 온 것이 되고, 그 규칙은 막은 누름부터 다시 재므로 쉬지 않고 두드리면 영영 나가지 않는다. 스펙 §3.3의 예외와 "700ms마다 한 번 나간다"에 어긋난다. 반대로 늘 이 키를 적으면 `봐`를 사이에 누른 뒤에도 예외를 받아, 다른 것을 두드리던 자리로 밀려온 `마셔`가 나갈 수 있다.
-  - [ ] T1.4 — FightButtons의 판정 순서에 거듭 누름을 넣는다
+  - [x] T1.4 — FightButtons의 판정 순서에 거듭 누름을 넣는다
     - `packages/client/src/components/FightButtons.tsx`: `FightPressGuard`에 `blocksDrink: (key: string, at: number) => boolean`을 더한다. 이 객체를 만드는 곳은 `SuggestionBar.tsx` 하나다.
     - 순서는 다음과 같다. 앞의 것이 막으면 뒤의 것은 하지 않는다.
 
@@ -74,19 +74,20 @@ Story는 셋이고 1 → 2 → 3 순서로 한다. 거듭 누름을 막는 규�
       | 5 | `noteSent`, `onPress` | |
 
     - 시각은 `event.timeStamp`를 쓴다.
-  - [ ] T1.5 — useFightButtons가 누른 약을 activateItem으로 보낸다
+  - [x] T1.5 — useFightButtons가 누른 약을 activateItem으로 보낸다
     - `packages/client/src/components/useFightButtons.ts`: `actions`의 `Pick`에 `'activateItem'`을 더하고, `send`의 `switch`에 `drink`를 더해 `actions.activateItem('drink', button.objectId)`를 부른다.
     - `send`는 돌려주는 값이 없어 `drink`를 빠뜨려도 `type-check`가 잡지 못한다. 나가는 프레임은 Story 2의 `App` 시험이 본다.
-  - [ ] T1.6 — 규칙이 달라진 주석을 고친다
+  - [x] T1.6 — 규칙이 달라진 주석을 고친다
     - `FightButtons.tsx`의 머리 주석(이어 누른 click도 누를 때마다 보낸다, 둘째 버튼은 막 온 때의 누름을 보내지 않는다), `SuggestionBar.tsx`의 머리 주석(같은 버튼을 이어 누른 것은 막지 않고, 둘째 버튼도 보내지 않는다)과 `lastFight`를 설명하는 주석, `useFightButtons.ts`의 머리 주석(무엇을 식별자로 보내는지).
 - **Completion Criteria**:
-  - [ ] T1.1의 거듭 누름, 키보드, 기억, 옮겨짐 둘, 막은 누름의 자리 가운데 구현 전 코드에서 실패한 것을 확인했고, 구현 전에도 통과한 것은 보존용이라고 적었다
-  - [ ] 구현한 뒤 다음을 하나씩 잠시 바꾸면 해당 시험이 실패하는 것을 확인하고 되돌렸다: 막을 때 `lastFight`를 되돌리지 않음, 막을 때 늘 `noteSent`를 부름, `blocksDrink`를 `note`보다 먼저 부름, 막을 때 `drankAt`을 다시 적음
-  - [ ] `pnpm --filter client exec vitest run src/components/SuggestionBar.fight.test.tsx src/components/SuggestionBar.fixedArrival.test.tsx src/components/SuggestionBar.marks.test.tsx src/components/SuggestionBar.more.test.tsx src/commandLine/fightButtons.test.ts src/App.fightButtons.test.tsx`가 시험 파일 6개를 돌리고 exit 0이다
-  - [ ] `git diff --stat HEAD -- packages/client/src/commandLine/fightButtons.test.ts packages/client/src/App.fightButtons.test.tsx packages/client/src/components/pressOnce.ts`가 커밋 전에 아무것도 내지 않는다(보이는 버튼과 간격이 그대로다)
-  - [ ] `wc -l packages/client/src/components/SuggestionBar.tsx packages/client/src/components/SuggestionBar.fight.test.tsx`의 두 파일이 각각 800줄 이하다
-  - [ ] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 모두 exit 0이다
-  - [ ] `pnpm exec prettier --check <이 Story에서 고친 packages 아래 파일>`이 exit 0이다
+  - [x] T1.1의 거듭 누름, 키보드, 기억, 옮겨짐 둘, 막은 누름의 자리 가운데 구현 전 코드에서 실패한 것을 확인했고, 구현 전에도 통과한 것은 보존용이라고 적었다
+  - [x] 구현한 뒤 다음을 하나씩 잠시 바꾸면 해당 시험이 실패하는 것을 확인하고 되돌렸다: 막을 때 `lastFight`를 되돌리지 않음, 막을 때 늘 `noteSent`를 부름, `blocksDrink`를 `note`보다 먼저 부름, 막을 때 `drankAt`을 다시 적음
+  - [x] `pnpm --filter client exec vitest run src/components/SuggestionBar.fight.test.tsx src/components/SuggestionBar.fixedArrival.test.tsx src/components/SuggestionBar.marks.test.tsx src/components/SuggestionBar.more.test.tsx src/commandLine/fightButtons.test.ts src/App.fightButtons.test.tsx`가 시험 파일 6개를 돌리고 exit 0이다
+  - [x] `git diff --stat HEAD -- packages/client/src/commandLine/fightButtons.test.ts packages/client/src/App.fightButtons.test.tsx packages/client/src/components/pressOnce.ts`가 커밋 전에 아무것도 내지 않는다(보이는 버튼과 간격이 그대로다)
+  - [x] `wc -l packages/client/src/components/SuggestionBar.tsx packages/client/src/components/SuggestionBar.fight.test.tsx`의 두 파일이 각각 800줄 이하다
+  - [x] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 모두 exit 0이다
+  - [x] `pnpm exec prettier --check <이 Story에서 고친 packages 아래 파일>`이 exit 0이다
+- **Done**: 6afa441fa8c6228b633463e39dc5b4e74676d022
 - **Commit**: `feat(client): 추천 줄의 마셔를 700ms에 한 번만 보내게 한다`
   ```
   싸움 버튼에 약을 마시는 종류를 더하고, 보낸 뒤 700ms 안의 누름을
