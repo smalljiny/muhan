@@ -25,7 +25,7 @@ CP1("걸어볼 수 있는 무한")이 요구하는 "방 설명을 읽고 이동�
 | `server/src/ws/liveWorldWiring.ts` | server | `resolveCharacterName` 단일 인스턴스 파생 |
 | `server/src/ws/liveWorldBinding.ts` | server | `buildRoomSummary` → 변환 위임 |
 | `client/src/transport/wsClient.ts` | client | `room` 스냅샷 서브상태 · `characterId` 보관 · 송신 메서드 `move()`·`attack(instanceId)`·`talk(instanceId)`·`getItem(instanceId)`(모두 송신 호출까지 간 경우에만 `true`를 돌려준다 — [`transport-shell.md`](transport-shell.md)) |
-| `client/src/components/RoomPanel.tsx` | client | 방 패널 렌더 — 인접 지도로 보이는 출구 버튼(`ExitMap.tsx`·`exitLayout.ts`)과 `지도` 버튼([`region-map.md`](region-map.md)), 사물 행 `주워`·몬스터 행 `공격`·이야기 상대 행 `대화` 버튼(사람 행에는 버튼이 없다), e2e 선택자용 `data-room-id`·`data-instance-id`. 방 이름은 머리글과 로그의 방 띠가, 설명은 방 띠가 보인다 |
+| `client/src/components/RoomPanel.tsx` | client | 방 패널 렌더 — 인접 지도로 보이는 출구 버튼(`ExitMap.tsx`·`exitLayout.ts`)과 `지도` 버튼([`region-map.md`](region-map.md)), 사물 행 `주워`·몬스터 행 `공격`·이야기 상대 행 `대화` 버튼(사람 행에는 버튼이 없다), e2e 선택자용 `data-room-id`·`data-instance-id`. 방 이름은 머리글과 로그의 방 띠가, 설명은 방 띠가 보인다. `guardsTaps`가 참이면(터치 배치) 누르던 자리로 온 다른 일의 버튼의 누름을 버린다([`transport-shell.md`](transport-shell.md) §터치 화면의 입력줄 여닫기의 두드리던 손가락) |
 | `client/src/components/RoomBand.tsx`·`gameLogRows.ts` | client | 로그의 방 띠 렌더와 띠를 그릴지의 판정(아래 [로그의 방 띠](#로그의-방-띠)) |
 
 기준 분담 — 와이어 계약은 [`protocol-events.md`](protocol-events.md), 가시성 필터 규칙은 [`movement-rooms.md`](movement-rooms.md) §방 표시 가시성 필터, 서버 연결은 [`live-world-foundation.md`](live-world-foundation.md), 클라 스냅샷 층 경계는 [`session-entry.md`](session-entry.md). 이 문서는 E11이 세 계층을 어떻게 잇는지를 담당한다.

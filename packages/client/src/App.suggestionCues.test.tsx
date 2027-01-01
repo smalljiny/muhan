@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { alignClocks } from './test/alignedClock.testutil'
@@ -8,14 +8,17 @@ import { disconnect, input, SHOP, suggestionLabels } from './test/optionsTable.t
 import {
   button,
   openAndWrite,
+  panelButton,
   PHONE,
   queryButton,
   queryGroup,
   queryInput,
   renderRoom,
+  roomPanel,
   SELF,
   TAI,
   tap,
+  tapPanel,
   write,
 } from './test/phoneKeyboard.testutil'
 import { makeCreatures, makeRoom, roomEvent } from './test/roomFixtures.testutil'
@@ -167,20 +170,6 @@ const renderFour = (...events: readonly unknown[]) => {
   wait(1000)
   return world
 }
-
-const roomPanel = () => {
-  const panel = document.getElementById('room-panel')
-  if (panel === null) throw new Error('방 패널이 없다')
-  return panel
-}
-/** 방 패널의 버튼. 같은 이름이 여럿이면 첫째다. */
-const panelButton = (name: string | RegExp) => {
-  const [first] = within(roomPanel()).getAllByRole('button', { name })
-  if (first === undefined) throw new Error('방 패널에 버튼이 없다')
-  return first
-}
-/** 휴대폰의 연속 탭은 탭마다 detail이 1이다. */
-const tapPanel = (name: string | RegExp) => fireEvent.click(panelButton(name), { detail: 1 })
 
 const NORTH = /^북, /
 const ATTACK_FRAME = { type: 'combat:attack', instanceId: 'm0' }

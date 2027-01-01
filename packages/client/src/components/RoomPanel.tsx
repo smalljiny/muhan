@@ -5,13 +5,17 @@
 // 라벨은 오라클 동사(`공격`·`대화`·`주워`)를 그대로 쓴다. 사람 행에는 버튼을 두지 않는다(PvP 버튼은 Non-goal).
 // e2e가 행·방을 집을 수 있도록 행 li에 data-instance-id, section에 data-room-id를 노출한다.
 //
+// guardsTaps가 참이면(터치 배치), 이어 두드리던 손가락이 그 자리로 온 다른 일의 버튼에 떨어진 누름을 버린다.
+// 이름이 같은 출구, instanceId가 같은 `공격`이나 `대화`, 모든 `주워`는 같은 일이라 이어 눌러도 보낸다. 종류가 다르면
+// 늘 다른 일이다. 키보드로 누른 것과 `지도`는 막지 않고 기억하지도 않는다.
+//
 // 표시 안전: 서버발 문자열(name·exits[]·exitPlaces[]·occupants[].name·items[].name·creatures[].name)은 전부 React 텍스트
 // 노드로만 렌더한다. occupants[].name은 플레이어가 캐릭터 생성 시 정한 사용자 입력이라 신뢰 경계 밖이고,
 // 나머지도 1993년 월드 데이터에서 온 문자열이라 같은 규칙을 적용한다(스펙 §3.3).
 //
 // 본인 제외는 클라 책임이다 — 서버는 방 단위 fan-out 캐시를 유지하려고 수신자와 무관한 같은 페이로드를
 // 보내며 occupants에 본인을 포함시킨다(스펙 §4).
-import type { ReactNode } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 
 import type { RoomState } from '../transport/roomState'
 import { ExitMap } from './ExitMap'
@@ -20,6 +24,7 @@ import { obscuredRoomLines } from './obscuredRoomText'
 import panel from './panel.module.css'
 import { NO_EXIT } from './roomFallbackText'
 import styles from './RoomPanel.module.css'
+import { useStrayTapGuard } from './useStrayTapGuard'
 
 export interface RoomPanelProps {
   room: RoomState
@@ -37,6 +42,13 @@ export interface RoomPanelProps {
   mapButton: Omit<MapButtonProps, 'disabled'>
   /** 미연결 시 조작 차단 — 참이면 출구·공격·대화·주워·지도 버튼을 모두 비활성화한다. */
   disabled?: boolean
+  /** 누르던 자리로 온 다른 일의 누름을 버릴지. */
+  guardsTaps?: boolean
+}
+
+interface TapGuardProps {
+  /** 버릴 누름이면 참이다. key가 같으면 같은 일로 본다. */
+  isStrayTap: (event: MouseEvent, key: string) => boolean
 }
 
 interface RoomSectionProps {
@@ -53,23 +65,34 @@ function RoomSection({ title, children }: RoomSectionProps) {
   )
 }
 
-interface RowActionProps {
+interface RowActionProps extends TapGuardProps {
   label: string
+  /** 같은 일을 가리는 키. */
+  tapKey: string
   onClick: () => void
   disabled: boolean | undefined
 }
 
-function RowAction({ label, onClick, disabled }: RowActionProps) {
+function RowAction({ label, tapKey, isStrayTap, onClick, disabled }: RowActionProps) {
   return (
-    <button type="button" className={panel.action} disabled={disabled} onClick={onClick}>
+    <button
+      type="button"
+      className={panel.action}
+      disabled={disabled}
+      onClick={(event) => {
+        if (!isStrayTap(event, tapKey)) onClick()
+      }}
+    >
       {label}
     </button>
   )
 }
 
-type CreaturesProps = Pick<RoomPanelProps, 'onAttack' | 'disabled'> & Pick<RoomState, 'creatures'>
+type CreaturesProps = Pick<RoomPanelProps, 'onAttack' | 'disabled'> &
+  Pick<RoomState, 'creatures'> &
+  TapGuardProps
 
-function Creatures({ creatures, onAttack, disabled }: CreaturesProps) {
+function Creatures({ creatures, onAttack, isStrayTap, disabled }: CreaturesProps) {
   if (creatures.length === 0) return null
   return (
     <RoomSection title="몬스터">
@@ -78,7 +101,13 @@ function Creatures({ creatures, onAttack, disabled }: CreaturesProps) {
           <li key={instanceId} className={panel.row} data-instance-id={instanceId}>
             <span className={`${panel.name} ${panel.monster}`}>{name}</span>{' '}
             <span className={panel.note}>Lv.{level}</span>{' '}
-            <RowAction label="공격" disabled={disabled} onClick={() => onAttack(instanceId)} />
+            <RowAction
+              label="공격"
+              tapKey={`attack:${instanceId}`}
+              isStrayTap={isStrayTap}
+              disabled={disabled}
+              onClick={() => onAttack(instanceId)}
+            />
           </li>
         ))}
       </ul>
@@ -86,12 +115,13 @@ function Creatures({ creatures, onAttack, disabled }: CreaturesProps) {
   )
 }
 
-type TalkPartnersProps = Pick<RoomPanelProps, 'onTalk' | 'disabled'> & {
-  partners: RoomState['creatures']
-}
+type TalkPartnersProps = Pick<RoomPanelProps, 'onTalk' | 'disabled'> &
+  TapGuardProps & {
+    partners: RoomState['creatures']
+  }
 
 /** 해칠 수 없는 몬스터. 싸울 상대가 아니라 레벨을 적지 않고 몬스터 색도 쓰지 않는다. */
-function TalkPartners({ partners, onTalk, disabled }: TalkPartnersProps) {
+function TalkPartners({ partners, onTalk, isStrayTap, disabled }: TalkPartnersProps) {
   if (partners.length === 0) return null
   return (
     <RoomSection title="이야기 상대">
@@ -99,7 +129,13 @@ function TalkPartners({ partners, onTalk, disabled }: TalkPartnersProps) {
         {partners.map(({ instanceId, name }) => (
           <li key={instanceId} className={panel.row} data-instance-id={instanceId}>
             <span className={panel.name}>{name}</span>{' '}
-            <RowAction label="대화" disabled={disabled} onClick={() => onTalk(instanceId)} />
+            <RowAction
+              label="대화"
+              tapKey={`talk:${instanceId}`}
+              isStrayTap={isStrayTap}
+              disabled={disabled}
+              onClick={() => onTalk(instanceId)}
+            />
           </li>
         ))}
       </ul>
@@ -122,9 +158,11 @@ function People({ people }: { people: RoomState['occupants'] }) {
   )
 }
 
-type ItemsProps = Pick<RoomPanelProps, 'onGetItem' | 'disabled'> & Pick<RoomState, 'items'>
+type ItemsProps = Pick<RoomPanelProps, 'onGetItem' | 'disabled'> &
+  Pick<RoomState, 'items'> &
+  TapGuardProps
 
-function Items({ items, onGetItem, disabled }: ItemsProps) {
+function Items({ items, onGetItem, isStrayTap, disabled }: ItemsProps) {
   if (items.length === 0) return null
   return (
     <RoomSection title="사물">
@@ -132,7 +170,13 @@ function Items({ items, onGetItem, disabled }: ItemsProps) {
         {items.map(({ instanceId, name }) => (
           <li key={instanceId} className={panel.row} data-instance-id={instanceId}>
             <span className={panel.name}>{name}</span>{' '}
-            <RowAction label="주워" disabled={disabled} onClick={() => onGetItem(instanceId)} />
+            <RowAction
+              label="주워"
+              tapKey="get"
+              isStrayTap={isStrayTap}
+              disabled={disabled}
+              onClick={() => onGetItem(instanceId)}
+            />
           </li>
         ))}
       </ul>
@@ -165,9 +209,9 @@ function Head({ room, mapButton, disabled }: HeadProps) {
   )
 }
 
-type ExitsProps = Pick<RoomPanelProps, 'room' | 'onMove' | 'disabled'>
+type ExitsProps = Pick<RoomPanelProps, 'room' | 'onMove' | 'disabled'> & TapGuardProps
 
-function Exits({ room, onMove, disabled }: ExitsProps) {
+function Exits({ room, onMove, isStrayTap, disabled }: ExitsProps) {
   if (room.exits.length === 0) return <p className={panel.empty}>{NO_EXIT}</p>
   return (
     <ExitMap
@@ -175,6 +219,7 @@ function Exits({ room, onMove, disabled }: ExitsProps) {
       exits={room.exits}
       exitPlaces={room.exitPlaces}
       onMove={onMove}
+      isStrayTap={(event, direction) => isStrayTap(event, `exit:${direction}`)}
       disabled={disabled}
     />
   )
@@ -189,7 +234,10 @@ export function RoomPanel({
   onGetItem,
   mapButton,
   disabled,
+  guardsTaps = false,
 }: RoomPanelProps) {
+  // 기억이 패널 전체에서 하나라, 출구를 누른 자리로 온 `공격`도 막고 가려진 방을 거쳐도 남는다.
+  const isStrayTap = useStrayTapGuard(guardsTaps)
   // 가려진 방(obscured, 스펙 §3.5·D10) — 원문 문구 줄과 `지도`만 그리고 나머지는 건너뛴다.
   // 가려진 동안 presence가 고친 occupants도 그리지 않는다(다음 world:room이 목록을 바꾼다).
   const visible = room.obscured === undefined
@@ -202,14 +250,31 @@ export function RoomPanel({
     <section aria-label="방" className={styles.room} data-room-id={room.roomId}>
       <div className={panel.section}>
         <Head room={room} mapButton={mapButton} disabled={disabled} />
-        {visible && <Exits room={room} onMove={onMove} disabled={disabled} />}
+        {visible && (
+          <Exits room={room} onMove={onMove} isStrayTap={isStrayTap} disabled={disabled} />
+        )}
       </div>
       {visible && (
         <>
-          <Creatures creatures={monsters} onAttack={onAttack} disabled={disabled} />
-          <TalkPartners partners={talkPartners} onTalk={onTalk} disabled={disabled} />
+          <Creatures
+            creatures={monsters}
+            onAttack={onAttack}
+            isStrayTap={isStrayTap}
+            disabled={disabled}
+          />
+          <TalkPartners
+            partners={talkPartners}
+            onTalk={onTalk}
+            isStrayTap={isStrayTap}
+            disabled={disabled}
+          />
           <People people={others} />
-          <Items items={room.items} onGetItem={onGetItem} disabled={disabled} />
+          <Items
+            items={room.items}
+            onGetItem={onGetItem}
+            isStrayTap={isStrayTap}
+            disabled={disabled}
+          />
         </>
       )}
     </section>
