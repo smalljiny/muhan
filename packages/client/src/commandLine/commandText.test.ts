@@ -33,6 +33,9 @@ const TARGET_VERBS: readonly (readonly [TargetVerb, ClientCommand['type']])[] = 
   ['마셔', 'item:drink'],
   ['읽어', 'item:read'],
   ['사용', 'item:use'],
+  ['입어', 'item:wear'],
+  ['무장', 'item:wield'],
+  ['쥐어', 'item:hold'],
 ]
 const VERBS = TARGET_VERBS.map(([verb]) => verb)
 
@@ -82,7 +85,7 @@ describe('targetCommandText', () => {
 
   // 전체 지목과 돈은 그렇게 읽는 동사에서만 이름 전체가 남는다.
   it.each<[string, string, readonly TargetVerb[]]>([
-    ['모두 검', '모두', ['주워', '버려', '벗어', '사용']],
+    ['모두 검', '모두', ['주워', '버려', '벗어', '사용', '입어']],
     ['모든 검', '모든', ['주워', '버려']],
     ['모든것의 검', '모든것의', ['주워', '버려']],
     ['백냥 주머니', '백냥', ['버려']],

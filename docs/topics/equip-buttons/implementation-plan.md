@@ -31,24 +31,24 @@
 
 ## Story List
 
-### [ ] Story 1: 소지품 항목의 착용 명령 종류
+### [x] Story 1: 소지품 항목의 착용 명령 종류
 - **Type**: tdd
 - **Goal**: 서버가 보내는 모든 소지품 항목에 스펙 §3.1의 규칙대로 `equipVerb`가 실린다.
 - **Tasks**:
-  - [ ] T1.1 — 와이어 스키마와 프로토콜 번호의 시험을 쓰고 실패를 확인한다
+  - [x] T1.1 — 와이어 스키마와 프로토콜 번호의 시험을 쓰고 실패를 확인한다
     - `packages/shared/src/protocol/inventoryItemView.test.ts`: `wear`, `wield`, `hold`가 그대로 통과하고, `useVerb`와 함께 있어도 통과한다. 고치기 전에는 strict 객체가 모르는 키로 거부해 실패한다. 열거의 값 셋도 `useVerb`의 시험처럼 견준다.
     - 회귀 시험(고치기 전에도 통과한다): 생략한 항목이 통과하고 결과에 `equipVerb` 키가 없다. `null`과 모르는 값(`remove`)은 거부된다.
     - 번호를 글자로 적은 두 시험의 기대값을 97로 고친다: `packages/shared/src/protocol/version.test.ts`(제목과 값), `packages/shared/src/protocol/index.test.ts`.
-  - [ ] T1.2 — 스키마에 착용 동사를 더하고 번호를 올린다
+  - [x] T1.2 — 스키마에 착용 동사를 더하고 번호를 올린다
     - `packages/shared/src/protocol/inventoryItemView.ts`: `itemUseVerbSchema` 옆에 `itemEquipVerbSchema = z.enum(['wear', 'wield', 'hold'])`와 타입 `ItemEquipVerb`를 두고, `equipVerb`를 선택 필드로 더한다. 필드 설명에 생략하는 때를 적는다.
     - `packages/shared/src/protocol/index.ts`: 사용 동사를 내보내는 자리에 함께 더한다.
     - `packages/shared/src/protocol/version.ts`: 값을 97로 올리고 주석에 97의 문단을 더한다.
-  - [ ] T1.3 — 쥐기 거부의 차례를 고정하는 회귀 시험을 더한다
+  - [x] T1.3 — 쥐기 거부의 차례를 고정하는 회귀 시험을 더한다
     - `packages/server/src/items/wear.codes.test.ts`의 `holdGate 거부 코드`. 모두 고치기 전에도 통과하며, T1.5에서 판정을 함수로 뽑을 때 차례가 바뀌지 않는지 지킨다.
     - 쥔 칸이 차 있고 주사위 합이 101이면 `held-occupied`다.
     - 쥔 칸이 차 있고 OEVENT, `questnum` 1, ONEWEV 가운데 하나이면 `not-holdable`이다.
     - 주사위 합이 101이고 OCLSEL로 직업도 맞지 않으면 `not-holdable`이다. 주사위 합이 100이면 `equipped`다.
-  - [ ] T1.4 — 항목을 만드는 규칙의 시험을 쓰고 실패를 확인한다
+  - [x] T1.4 — 항목을 만드는 규칙의 시험을 쓰고 실패를 확인한다
     - `packages/server/src/ws/inventoryView.test.ts`: 스펙 §3.1의 표를 줄마다 본다. 결과를 항목 전체로 견준다.
 
       | 물건 | `equipVerb` |
@@ -65,10 +65,10 @@
 
     - 생략하는 줄은 고치기 전에도 통과하는 회귀 시험이다. 값이 `undefined`인 키도 없는지 `Object.hasOwn`으로 본다.
     - `packages/server/src/ws/inventoryView.realData.test.ts`(새 파일): `loadObjectTemplates()`의 모든 템플릿으로 `makeObjectInstance`를 만들어 항목으로 바꾼다. 방식은 `packages/server/src/info/appraise.realData.test.ts`를 따른다. 템플릿이 600개를 넘고, 세 동사가 저마다 하나 이상 나오는지 먼저 본다(고치기 전에는 여기서 실패한다). 그다음 빈 칸에서 `hold`인 물건의 `holdGate`가 `not-holdable`이 아니고, `wear`인 물건의 `wearGate`가 `not-wearable`이 아니고, `wield`인 물건의 `readyGate`가 `not-wieldable`이 아닌지 본다. 어긋난 물건의 번호를 모아 빈 배열과 견준다.
-  - [ ] T1.5 — 늘 거부되는 물건의 판정을 뽑고 항목에 착용 동사를 싣는다
+  - [x] T1.5 — 늘 거부되는 물건의 판정을 뽑고 항목에 착용 동사를 싣는다
     - `packages/server/src/items/wear.ts`: 늘 거부되는 물건의 판정을 순수 함수로 뽑는다. `holdGate`는 플래그와 임무를 쥔 칸보다 먼저, 주사위 합을 쥔 칸보다 나중에 본다. 그래서 술어를 둘(플래그와 임무 / 주사위 합)로 나눠 `holdGate`의 지금 자리에서 저마다 부르고, 둘을 합친 함수를 내보내 항목을 만드는 쪽이 쓴다. `holdGate`의 차례와 코드, 원본의 행을 적은 주석은 그대로 둔다.
     - `packages/server/src/ws/inventoryView.ts`: 표의 차례대로 동사를 정하고 없으면 키를 넣지 않는다. `isWearableFlag`, `WIELD`, `HELD`와 위의 함수를 쓴다. `taxonomy.ts`의 `routeWearCommand`는 쓰지 않는다. `wearflag` 0과 범위 밖에도 `wear`를 준다. 머리 주석에 규칙을 더한다.
-  - [ ] T1.6 — 항목 전체를 견주는 서버 시험의 기대값에 착용 동사를 더한다
+  - [x] T1.6 — 항목 전체를 견주는 서버 시험의 기대값에 착용 동사를 더한다
     - `wearflag`가 있는 물건을 글자로 적어 견주는 곳이다. 기대값에 필드 하나만 더하고 다른 단언은 고치지 않는다.
 
       | 파일(`packages/server/src/ws/`) | 줄과 값 |
@@ -79,21 +79,22 @@
       | `marriageLiveWorld.integration.test.ts` | 121은 `wear` |
 
     - 이 밖에 서버 전체 시험에서 깨지는 곳이 있으면, 물건의 `wearflag`로 보아 규칙에 맞는 값일 때만 같은 방법으로 고치고 Story 보고에 적는다.
-  - [ ] T1.7 — 문서에 새 필드와 규칙과 번호를 적는다
+  - [x] T1.7 — 문서에 새 필드와 규칙과 번호를 적는다
     - `docs/specs/protocol-events.md`: `InventoryItemView`의 모양과 설명에 `equipVerb`(v97)를 더한다.
     - `docs/specs/items-equipment.md` §착용·벗기·무장·쥐기·장비 명령: `equipVerb`의 규칙 표, 늘 거부되는 물건의 판정을 `holdGate`와 함께 쓴다는 것, 사람이나 때에 따라 다른 거부는 보지 않는다는 것.
     - `docs/specs/transport-protocol.md`: `version.ts` 문단의 번호를 97로 고친다.
     - `docs/specs/protocol-history.md`: 맨 위에 `96 → 97` 항목을 더한다.
 - **Completion Criteria**:
-  - [ ] T1.1과 T1.4에서 회귀 시험이라고 밝힌 것을 뺀 새 시험이 구현 전에 실패했다. T1.3은 `holdGate`를 고치기 전에 통과했고 고친 뒤에도 그대로 통과한다(Story 보고에 적는다).
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/inventoryItemView.test.ts src/protocol/version.test.ts src/protocol/index.test.ts`가 종료 코드 0이다.
-  - [ ] `pnpm --filter shared build` 뒤에 `pnpm --filter server exec vitest run src/items/wear.test.ts src/items/wear.codes.test.ts src/ws/inventoryView.test.ts src/ws/inventoryView.realData.test.ts src/ws/equipLiveWorld.integration.test.ts src/ws/equipLiveWorld.save.integration.test.ts src/ws/weaponDropLiveWorld.integration.test.ts src/ws/marriageLiveWorld.integration.test.ts`가 종료 코드 0이다.
-  - [ ] `git diff HEAD -- packages/server/src/items/wear.test.ts packages/server/src/items/wear.codes.test.ts | grep '^-[^-]'`가 출력 없이 종료 코드 1이다(커밋 전에 본다. 지금 있는 판정의 단언을 지우거나 고치지 않았다).
-  - [ ] `pnpm turbo run build type-check lint test`가 종료 코드 0이다. 세 패키지를 모두 본다.
-  - [ ] `pnpm knip`과 `pnpm deps:check`가 종료 코드 0이다.
-  - [ ] `grep -rn 'PROTOCOL_VERSION = 96' packages/shared/src docs/specs`가 출력 없이 종료 코드 1이고, `grep -n '96 → 97' docs/specs/protocol-history.md`가 한 줄을 보인다.
-  - [ ] `grep -l 'equipVerb' docs/specs/protocol-events.md docs/specs/items-equipment.md`가 두 파일을 모두 보인다.
-  - [ ] 고치거나 더한 `.ts` 파일마다 `pnpm exec prettier --check <파일>`이 종료 코드 0이다.
+  - [x] T1.1과 T1.4에서 회귀 시험이라고 밝힌 것을 뺀 새 시험이 구현 전에 실패했다. T1.3은 `holdGate`를 고치기 전에 통과했고 고친 뒤에도 그대로 통과한다(Story 보고에 적는다).
+  - [x] `pnpm --filter shared exec vitest run src/protocol/inventoryItemView.test.ts src/protocol/version.test.ts src/protocol/index.test.ts`가 종료 코드 0이다.
+  - [x] `pnpm --filter shared build` 뒤에 `pnpm --filter server exec vitest run src/items/wear.test.ts src/items/wear.codes.test.ts src/ws/inventoryView.test.ts src/ws/inventoryView.realData.test.ts src/ws/equipLiveWorld.integration.test.ts src/ws/equipLiveWorld.save.integration.test.ts src/ws/weaponDropLiveWorld.integration.test.ts src/ws/marriageLiveWorld.integration.test.ts`가 종료 코드 0이다.
+  - [x] `git diff HEAD -- packages/server/src/items/wear.test.ts packages/server/src/items/wear.codes.test.ts | grep '^-[^-]'`가 출력 없이 종료 코드 1이다(커밋 전에 본다. 지금 있는 판정의 단언을 지우거나 고치지 않았다).
+  - [x] `pnpm turbo run build type-check lint test`가 종료 코드 0이다. 세 패키지를 모두 본다.
+  - [x] `pnpm knip`과 `pnpm deps:check`가 종료 코드 0이다.
+  - [x] `grep -rn 'PROTOCOL_VERSION = 96' packages/shared/src docs/specs`가 출력 없이 종료 코드 1이고, `grep -n '96 → 97' docs/specs/protocol-history.md`가 한 줄을 보인다.
+  - [x] `grep -l 'equipVerb' docs/specs/protocol-events.md docs/specs/items-equipment.md`가 두 파일을 모두 보인다.
+  - [x] 고치거나 더한 `.ts` 파일마다 `pnpm exec prettier --check <파일>`이 종료 코드 0이다.
+- **Done**: 11943af794c47882690e34e273f664af1cbed2c7
 - **Commit**: `feat(server): 소지품 항목에 착용 명령의 종류를 싣는다`
   ```
   클라이언트는 어느 물건을 입고 무장하고 쥘 수 있는지 몰랐다.

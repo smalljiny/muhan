@@ -151,6 +151,7 @@ export function GameScreen({
         inventory={inventory}
         onDropItem={actions.dropItem}
         onRemoveItem={actions.removeItem}
+        onEquipItem={actions.equipItem}
         onUseItem={actions.activateItem}
         disabled={disabled}
         guardsTaps={touch}

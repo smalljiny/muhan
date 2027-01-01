@@ -1,7 +1,7 @@
 // WebSocket 전송 레이어 — 순수 TS(프레임워크 비의존). React UI는 subscribe/getSnapshot을
 // useSyncExternalStore로 소비한다. 송신 전 clientCommandSchema 검증, 수신 후 serverEventSchema parse,
 // hello→ready 버전 협상, 세션 상태(phase·characterList·lastError·본인 characterId)와
-// 방 상태(room) 노출, selectCharacter/createCharacter/deleteCharacter/move 사용자 조작 기반 명령, attack/talk/getItem/dropItem/removeItem/drinkItem/readItem/useItem/cast/train/flee/hide/upDmg
+// 방 상태(room) 노출, selectCharacter/createCharacter/deleteCharacter/move 사용자 조작 기반 명령, attack/talk/getItem/dropItem/removeItem/wearItem/wieldItem/holdItem/drinkItem/readItem/useItem/cast/train/flee/hide/upDmg
 // 게임 명령, debug:echo 송신을 제공한다. 송신은 소켓이 OPEN일 때만 하고, 실패는 false + errors 기록으로 알린다.
 // 방 상태는 world:room 스냅샷으로 교체되고, 그 사이 world:presence 델타가 점유자를 고친다.
 // 스탯 상태(stats)는 character:stats 스냅샷으로만 통째로 교체되고, 재연결 중에도 직전 값을 유지하다가 새로 들어오거나 다른 캐릭터로 재개하면 비운다(statsState.ts). 끊긴 뒤 새 값을 받기 전인지는 statsStale이 알린다.
@@ -488,6 +488,21 @@ export class WsClient {
   /** 벗기 명령 송신 — 본인 착용품을 objectId로 지목한다(D16). 프레임 형태는 dropItem과 같다. send 반환값 계약을 따른다. */
   removeItem(objectId: string): boolean {
     return this.send({ type: 'item:remove', objectId })
+  }
+
+  /** 입기 명령 송신 — 착용하지 않은 소지품을 objectId로 지목한다(#559). 프레임 형태는 removeItem과 같다. */
+  wearItem(objectId: string): boolean {
+    return this.send({ type: 'item:wear', objectId })
+  }
+
+  /** 무장 명령 송신 — 착용하지 않은 소지품을 objectId로 지목한다(#559). 프레임 형태는 removeItem과 같다. */
+  wieldItem(objectId: string): boolean {
+    return this.send({ type: 'item:wield', objectId })
+  }
+
+  /** 쥐기 명령 송신 — 착용하지 않은 소지품을 objectId로 지목한다(#559). 프레임 형태는 removeItem과 같다. */
+  holdItem(objectId: string): boolean {
+    return this.send({ type: 'item:hold', objectId })
   }
 
   /** 마시기 명령 송신 — 소지품 물약을 objectId로 지목한다(#205 T12.2). 프레임 형태는 removeItem과 같다. */

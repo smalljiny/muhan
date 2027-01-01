@@ -9,7 +9,7 @@
 // - 주문 이름은 확인하지 않는다. 받은 그대로 적는다.
 // - 이름 목록은 부르는 쪽이 서버가 그 동사로 찾는 종류와 순서대로 넘긴다.
 
-import type { ClientCommand, ItemUseVerb } from 'shared/protocol'
+import type { ClientCommand, ItemEquipVerb, ItemUseVerb } from 'shared/protocol'
 
 import { interpretCommandLine } from './interpretCommandLine.js'
 import type { MeleeSkill } from './interpretMeleeSkillCommand.js'
@@ -23,6 +23,9 @@ const COMMAND_TYPES = {
   주워: 'item:get',
   버려: 'item:drop',
   벗어: 'item:remove',
+  입어: 'item:wear',
+  무장: 'item:wield',
+  쥐어: 'item:hold',
   마셔: 'item:drink',
   읽어: 'item:read',
   사용: 'item:use',
@@ -69,6 +72,13 @@ export type SkillVerb = (typeof SKILL_VERBS)[keyof typeof SKILL_VERBS]
  * 전체로 물러나는 글(targetCommandText)에 쓰지 않는다.
  */
 export type TargetVerb = Exclude<CallableVerb, '가' | '주문' | SkillVerb>
+
+/** 착용하는 명령의 종류마다 쓰는 동사. */
+export const ITEM_EQUIP_VERBS: Readonly<Record<ItemEquipVerb, TargetVerb>> = {
+  wear: '입어',
+  wield: '무장',
+  hold: '쥐어',
+}
 
 /** 소지품의 종류마다 쓰는 동사. */
 export const ITEM_USE_VERBS: Readonly<Record<ItemUseVerb, TargetVerb>> = {
