@@ -508,7 +508,7 @@ deps `ClassChangeHandlerDeps`는 `liveRegistry`·`resolveRoom`·`combatRegistry`
 | 등록 | `router.ts`의 `titleDescription?` 묶음(있을 때만 네 타입 등록), `commandRegistryDeps.ts`의 `titleDescription: wiring.trainDeps` 1줄(수련 deps를 참조 그대로) |
 | 표시 채우기 | `infoWhoCommand.ts`(누구·사용자검색)·`infoSheetCommand.ts`(건강·정보)·`infoLook.ts`(봐 자신·사람)·`characterStatsEvent.ts`(왼쪽 패널) |
 | 입력란 `isTitleDescriptionHandler`·`interpretTitleDescription(handler, parsed, line)` | `packages/client/src/commandLine/interpretTitleDescriptionCommand.ts` |
-| 표시 `describeTitleDescriptionEvent`, 칭호 열 | `packages/client/src/components/describeTitleDescriptionEvent.ts`, `describeWhoEvent.ts`·`describeStatusSheet.ts` |
+| 표시 `describeTitleDescriptionEvent`, 칭호 열, 왼쪽 패널 | `packages/client/src/components/describeTitleDescriptionEvent.ts`, `describeWhoEvent.ts`·`describeStatusSheet.ts`, `StatsPanel.tsx` |
 
 ### 원본 판정 표
 

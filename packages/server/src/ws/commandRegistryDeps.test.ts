@@ -92,7 +92,7 @@ describe('buildGameCommandDeps', () => {
     expect(deps?.options).toBe(wiring.optionsDeps)
   })
 
-  it('칭호·묘사 묶음은 연마 deps와 같은 참조이고 설정 묶음은 그대로다', () => {
+  it('칭호·묘사 묶음은 수련 deps와 같은 참조이고 설정 묶음은 그대로다', () => {
     const deps = buildGameCommandDeps(wiring, wiring.liveWorldBinding)
 
     expect(deps?.options).toBe(wiring.optionsDeps)
