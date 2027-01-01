@@ -92,6 +92,24 @@ describe('ExitRow의 누르던 자리로 온 다른 출구', () => {
     expect(sent).toEqual(['북', '동'])
   })
 
+  it('이어 누른 마지막 누름부터 잰다', () => {
+    const { sent, moveTo } = renderRow()
+    for (const ms of [5000, 5400, 5800]) tapAt(ms, '북')
+    moveTo('동', '남')
+    tapAt(6499, '동')
+    expect(sent).toEqual(['북', '북', '북'])
+  })
+
+  it('떨어진 자리의 다른 출구를 보내면 그 출구와 자리가 기준이 된다', () => {
+    const { sent, moveTo } = renderRow()
+    tapAt(5000, '북')
+    tapAt(5100, '동', 1, at(60))
+    moveTo('북', '남')
+    tapAt(5200, '남', 1, at(60))
+    tapAt(5300, '북', 1, at(60))
+    expect(sent).toEqual(['북', '동'])
+  })
+
   it('막은 뒤에도 보낸 출구와 이름이 같은 것은 보낸다', () => {
     const { sent, moveTo } = renderMoved()
     tapAt(5100, '동')
