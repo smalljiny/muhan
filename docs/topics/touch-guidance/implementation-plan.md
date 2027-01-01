@@ -27,48 +27,49 @@ Story 1과 2는 서로 기대지 않는다. Story 3은 Story 2와 같은 훅(`us
 
 ## Story List
 
-### [ ] Story 1: 처음 들어온 사람의 안내의 터치 글
+### [x] Story 1: 처음 들어온 사람의 안내의 터치 글
 - **Type**: tdd
 - **Goal**: 터치 배치에서 `처음 들어온 사람의 안내`가 화면에 보이는 버튼의 글자로 다섯 줄을 보인다.
 - **Tasks**:
-  - [ ] T1.1 — 첫 안내의 터치 글 단위 시험을 쓰고 실패를 확인한다
+  - [x] T1.1 — 첫 안내의 터치 글 단위 시험을 쓰고 실패를 확인한다
     - 파일: `packages/client/src/components/FirstSteps.test.tsx`
     - `renderSteps`가 `touch`를 받게 한다. 기본은 주지 않는 것이고, 지금 있는 세 시험은 그대로 통과한다.
     - 터치의 다섯 줄(앞 칸과 하는 일)을 스펙 §3.1의 표대로 글자 그대로 적어 견준다. 앞 칸의 `code`는 차례로 `봐`, `동`, `서`, `남`, `북`, `늑대›`, `입력`, `메뉴`다. `늑대`와 `›`의 사이는 글자가 아니라 CSS의 여백이다.
     - `›`가 `aria-hidden="true"`인 요소 안에 있는지 본다.
     - 칠 글을 시험이 아는 목록이 아니라 그린 글에서 모은다. 앞 칸에서 버튼의 이름(`늑대›`, `입력`, `메뉴`)을 뺀 것과, 하는 일의 작은따옴표 안의 말이다. 모은 것이 `봐`, `동`, `서`, `남`, `북`, `안녕하세요 말`과 같고, 모두 `interpretCommandLine`에서 `command`이고 `unknownVerbOf`가 `null`인지 본다.
     - 터치에서도 버튼이 `다시 보지 않기` 하나인지 본다. 이 시험은 고치기 전에도 통과하는 회귀 시험이다.
-  - [ ] T1.2 — App의 터치 배치 시험을 쓰고 실패를 확인한다
+  - [x] T1.2 — App의 터치 배치 시험을 쓰고 실패를 확인한다
     - 파일: `packages/client/src/App.firstSteps.test.tsx`. `stubViewport`와 `PHONE`을 쓰고, `afterEach`에 `vi.unstubAllGlobals()`를 더한다.
     - 몬스터가 `늑대`인 방(`makeRoom({ creatures: makeCreatures(['늑대']) })`)을 받은 터치 배치에서, 안내의 앞 칸에 적힌 `봐`, `입력`, `메뉴`가 저마다 실제 버튼으로 있다. `메뉴`는 `menuButton()`으로 찾는다. `늑대` 버튼의 글이 안내의 앞 칸(`늑대›`)과 같다.
     - 안내의 마지막 줄에 적힌 `지도`, `소지품`, `도움말`이 `메뉴`를 열었을 때의 묶음에 있다(`menuItem`). 안내의 글에서 세 이름을 모아 쓴다.
     - `setCoarse(false)`로 터치 배치가 아니게 되면 `늑대 공격`이 든 글로, `setCoarse(true)`면 터치 글로 바로 바뀐다.
     - 회귀 시험(고치기 전에도 통과한다): 마우스로 쓰는 좁은 창(`coarse`가 거짓)은 지금의 글이다. 터치 배치에서 닫은 안내는 `setCoarse(false)` 뒤에도 나오지 않는다.
-  - [ ] T1.3 — 터치 배치의 e2e를 더하고 실패를 확인한다
+  - [x] T1.3 — 터치 배치의 e2e를 더하고 실패를 확인한다
     - 파일: `packages/client/e2e/firstSteps.spec.ts`. 파일 끝에 `test.describe`를 두고 그 안에서 `test.use({ hasTouch: true })`를 쓴다. 파일의 `enter`, `insets`, `sidewaysOverflows`를 그대로 쓴다.
     - 390×664(`SHORT_PHONE`): 막 들어온 화면에서 `insets`의 위와 아래가 모두 0 이상이다.
     - 320×568(`SMALL_PHONE`): 마지막 줄의 `지도, 소지품, 도움말을 엽니다`가 `toBeInViewport({ ratio: 1 })`이고 `insets`의 아래가 0 이상이다.
     - 320×640(`NARROW_PHONE`)의 `더 크게`: `sidewaysOverflows`가 빈 배열이다.
     - 세 시험 모두 재기 전에 터치 글이 보이는지 먼저 단언한다. 고치기 전에는 이 단언에서 실패한다.
-  - [ ] T1.4 — 터치 배치인지를 첫 안내까지 넘겨 터치 글을 그린다
+  - [x] T1.4 — 터치 배치인지를 첫 안내까지 넘겨 터치 글을 그린다
     - `FirstSteps.tsx`: 선택 값 `touch`(기본 거짓)를 받아 두 표 가운데 하나를 그린다. `늑대` 뒤의 `›`는 `NextMark`를 `code` 안에 쓴다. 제목, 닫는 버튼, 앞 칸의 `code`, CSS는 그대로 둔다. 머리 주석과 `Step`의 주석을 두 배치에 맞춘다.
     - `GameLog.tsx`: 선택 값 `touch`(기본 거짓)를 받아 `FirstSteps`에 넘긴다.
     - `GameScreen.tsx`: 가진 `touch`를 `GameLog`에 넘긴다.
-  - [ ] T1.5 — 문서에 터치 글과 고르는 규칙을 적는다
+  - [x] T1.5 — 문서에 터치 글과 고르는 규칙을 적는다
     - `docs/specs/transport-shell.md` §처음 들어온 사람의 안내: 터치 글의 표, 터치 배치인지로 글을 고르고 바뀌면 바로 바뀐다는 것, 두 배치가 닫은 상태를 함께 쓴다는 것, 앞 칸이 버튼이 아니고 `›`가 읽히지 않는다는 것, 버튼의 이름이 실제로 있는지 시험이 본다는 것.
     - 같은 문서의 요약 줄: `FirstSteps.tsx`, `NextMark.tsx`(안내에서도 쓴다), `GameScreen.tsx`(`GameLog`에도 터치 배치인지를 넘긴다), `e2e/firstSteps.spec.ts`.
     - `DESIGN.md` "처음 들어온 사람의 안내": 앞 칸이 터치 배치에서는 칠 글이 아니라 화면의 버튼과 같은 글자이고, 그래도 누르는 버튼이 아니라는 것.
     - `transport-shell.md`의 Decisions에서 안내의 명령을 누르는 버튼으로 만들지 않는다는 결정의 까닭("여기서는 치는 법을 보인다")을 두 배치에 맞춘다. 결정은 그대로다.
 - **Completion Criteria**:
-  - [ ] T1.1, T1.2, T1.3에서 회귀 시험이라고 밝힌 것을 뺀 새 시험이 T1.4 전에 실패했고, 그 실패가 터치 글이 없다는 단언에서 났다(Story 보고에 적는다).
-  - [ ] `pnpm --filter client exec vitest run src/components/FirstSteps.test.tsx src/App.firstSteps.test.tsx src/components/GameLog.firstSteps.test.tsx src/components/GameLog.firstStepsRenders.test.tsx`가 종료 코드 0이다.
-  - [ ] `pnpm --filter client exec playwright test e2e/firstSteps.spec.ts`가 종료 코드 0이다. 지금 있는 시험과 터치 배치의 세 시험이 모두 통과한다.
-  - [ ] `git diff HEAD -- packages/client/e2e | grep '^-[^-]'`가 출력 없이 종료 코드 1이다(커밋 전에 본다. 지금 있는 e2e의 줄을 지우거나 고치지 않았다).
-  - [ ] `pnpm turbo run build type-check lint test --filter=client`가 종료 코드 0이다.
-  - [ ] `pnpm knip`과 `pnpm deps:check`가 종료 코드 0이다.
-  - [ ] `pnpm exec prettier --check packages/client/src/components/FirstSteps.tsx packages/client/src/components/FirstSteps.test.tsx packages/client/src/components/GameLog.tsx packages/client/src/components/GameScreen.tsx packages/client/src/App.firstSteps.test.tsx packages/client/e2e/firstSteps.spec.ts`가 종료 코드 0이다.
-  - [ ] `grep -n '이름을 누르면 할 일이 나옵니다' docs/specs/transport-shell.md`가 터치 글의 표의 줄을 보이고, `DESIGN.md`의 "처음 들어온 사람의 안내"에 터치 배치의 앞 칸에 대한 글이 있다.
-  - [ ] `git status --porcelain -- packages/shared packages/server`의 출력이 비어 있다.
+  - [x] T1.1, T1.2, T1.3에서 회귀 시험이라고 밝힌 것을 뺀 새 시험이 T1.4 전에 실패했고, 그 실패가 터치 글이 없다는 단언에서 났다(Story 보고에 적는다).
+  - [x] `pnpm --filter client exec vitest run src/components/FirstSteps.test.tsx src/App.firstSteps.test.tsx src/components/GameLog.firstSteps.test.tsx src/components/GameLog.firstStepsRenders.test.tsx`가 종료 코드 0이다.
+  - [x] `pnpm --filter client exec playwright test e2e/firstSteps.spec.ts`가 종료 코드 0이다. 지금 있는 시험과 터치 배치의 세 시험이 모두 통과한다.
+  - [x] `git diff HEAD -- packages/client/e2e | grep '^-[^-]'`가 출력 없이 종료 코드 1이다(커밋 전에 본다. 지금 있는 e2e의 줄을 지우거나 고치지 않았다).
+  - [x] `pnpm turbo run build type-check lint test --filter=client`가 종료 코드 0이다.
+  - [x] `pnpm knip`과 `pnpm deps:check`가 종료 코드 0이다.
+  - [x] `pnpm exec prettier --check packages/client/src/components/FirstSteps.tsx packages/client/src/components/FirstSteps.test.tsx packages/client/src/components/GameLog.tsx packages/client/src/components/GameScreen.tsx packages/client/src/App.firstSteps.test.tsx packages/client/e2e/firstSteps.spec.ts`가 종료 코드 0이다.
+  - [x] `grep -n '이름을 누르면 할 일이 나옵니다' docs/specs/transport-shell.md`가 터치 글의 표의 줄을 보이고, `DESIGN.md`의 "처음 들어온 사람의 안내"에 터치 배치의 앞 칸에 대한 글이 있다.
+  - [x] `git status --porcelain -- packages/shared packages/server`의 출력이 비어 있다.
+- **Done**: 9a4fbcba61a33b8bc25133bf3cf117201992a45e
 - **Commit**: `feat(client): 터치 화면의 첫 안내가 버튼으로 하는 법을 알린다`
   ```
   터치 화면은 입력줄 없이 시작하는데 안내는 명령을 치라고 했다.

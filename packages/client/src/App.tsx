@@ -176,7 +176,7 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
   const firstSteps = useFirstSteps()
   // 처음 생긴 일의 안내도 같은 까닭으로 여기에 둔다. 재접속해도 이미 판정한 이벤트를 다시 보지 않는다.
   const logTip = useCallback((kind: TipKind, text: string) => client.logTip(kind, text), [client])
-  useFirstTimeTips({ events: snapshot.events, hidden: channelFilter.hidden, log: logTip })
+  useFirstTimeTips({ events: snapshot.events, hidden: channelFilter.hidden, touch, log: logTip })
   // 글자 크기도 같은 까닭으로 여기에 둔다. 접속 화면의 글자도 같은 크기다.
   const textSize = useTextSize()
   // 이야기 소리를 켰는지도 같은 까닭으로 여기에 둔다.

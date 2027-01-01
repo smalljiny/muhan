@@ -35,6 +35,7 @@ function fakeStorage(initial: string | null = null) {
 interface Props {
   readonly events: readonly LoggedEvent[]
   readonly hidden?: ReadonlySet<ChatStreamChannel>
+  readonly touch?: boolean
 }
 
 const SHOW_ALL = hiding()
@@ -42,7 +43,8 @@ const SHOW_ALL = hiding()
 function renderTips(initial: Props, storage?: BrowserStorage, wrapper?: typeof StrictMode) {
   const log = vi.fn<(kind: TipKind, text: string) => void>()
   const view = renderHook(
-    ({ events, hidden = SHOW_ALL }: Props) => useFirstTimeTips({ events, hidden, log }, storage),
+    ({ events, hidden = SHOW_ALL, touch = false }: Props) =>
+      useFirstTimeTips({ events, hidden, touch, log }, storage),
     { initialProps: initial, wrapper },
   )
   return { ...view, log, kinds: () => log.mock.calls.map(([kind]) => kind) }
@@ -108,6 +110,7 @@ describe('useFirstTimeTips — 판정', () => {
           {
             events: items,
             hidden: SHOW_ALL,
+            touch: false,
             log: (kind) => {
               kinds.push(kind)
               if (kinds.length < 5) view.rerender({ items: [...items] })
@@ -133,6 +136,30 @@ describe('useFirstTimeTips — 판정', () => {
 
     rerender({ events: [...old, at(1, TELL)], hidden: SHOW_ALL })
     expect(kinds()).toEqual(['tell'])
+  })
+})
+
+describe('useFirstTimeTips — 터치 배치', () => {
+  it('터치 배치의 글을 적는다', () => {
+    const { log } = renderTips({ events: [at(0, FIGHT), at(1, MAIL)], touch: true }, fakeStorage())
+
+    expect(log.mock.calls).toEqual([
+      ['fight', TIPS.fight.touchText],
+      ['mail', TIPS.mail.touchText],
+    ])
+  })
+
+  it('배치만 바뀌면 더 적지 않고, 그 뒤에 처음 생긴 일은 바뀐 배치의 글로 적는다', () => {
+    const old = [at(0, FIGHT)]
+    const { log, rerender } = renderTips({ events: old, touch: true }, fakeStorage())
+    const first = ['fight', TIPS.fight.touchText]
+    expect(log.mock.calls).toEqual([first])
+
+    rerender({ events: old, touch: false })
+    expect(log.mock.calls).toEqual([first])
+
+    rerender({ events: [...old, at(2, MAIL)], touch: false })
+    expect(log.mock.calls).toEqual([first, ['mail', TIPS.mail.text]])
   })
 })
 
