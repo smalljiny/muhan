@@ -44,6 +44,7 @@ import { loadWorldGraph } from './world/worldGraph.js'
 import { loadWorldMap } from './world/worldMap.js'
 import { assertReviveRoom } from './progression/death.js'
 import { WorldClock, bootTickFromEpochMs, type WorldTickLogger } from './world/worldClock.js'
+import { createServerHealthLog } from './health/serverHealthLog.js'
 import { createGameTime } from './world/gameTime.js'
 import { createWorldRuntime } from './world/worldRuntime.js'
 import { registerWorldSlots } from './world/registerWorldSlots.js'
@@ -147,7 +148,8 @@ async function boot(): Promise<void> {
   // spawnRng·스폰 금화 creatureRng·wander-out/scavenge autonomicRng)와 소지품 굴림기 carryRoller(perm·random
   // 스폰 소지품)를 주입한다. invasionRng는 주입하지 않아 invasion 슬롯은 register 대상에서 제외된 채 꺼져
   // 있다 — 상한 없는 누적과 전역 방송 seam 부재 때문이며, 켜는 일은 상한·전역 방송과 함께 후속 이슈로 다룬다.
-  // console 금지 — 슬롯 실패 격리 logger를 app.log.error에 위임한다.
+  // console 금지 — 슬롯 실패 격리 logger를 app.log.error에 위임한다. app은 buildApp 뒤에야
+  // 있으므로 아래 상태 기록(onTickMeasured)의 로거와 읽기 함수도 마찬가지로 불릴 때 app을 읽는다.
   const worldTickLogger: WorldTickLogger = {
     error: (context, message) => app.log.error(context, message),
   }
@@ -156,6 +158,18 @@ async function boot(): Promise<void> {
   const worldClock = new WorldClock({
     logger: worldTickLogger,
     initialTick: bootTickFromEpochMs(Date.now()),
+    onTickMeasured: createServerHealthLog({
+      logger: {
+        info: (fields, message) => app.log.info(fields, message),
+        warn: (fields, message) => app.log.warn(fields, message),
+      },
+      uptimeSec: () => process.uptime(),
+      connections: () => app.wsConnections.size,
+      characters: () => liveRegistry.list().length,
+      creatureLedgers: () => app.creatureLedgerCount(),
+      savesWaiting: () => saveEngine.waitingCount,
+      memoryUsage: () => process.memoryUsage(),
+    }),
   })
   // 절대 틱 seam — **1회 생성해 공유**한다(liveWorldWiring #3 불변식의 boot 쪽 적용). worldRuntime 훅
   // (활성화·리스폰)과 P-flag 합성이 같은 기준선을 봐야 만료 판정이 갈리지 않는데, 두 번 만들면 나중에

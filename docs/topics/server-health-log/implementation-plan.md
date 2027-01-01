@@ -78,35 +78,36 @@ Story는 다섯이다. 재기(1), 값 내보이기(2), 모아 남기기와 조�
   콜백을 주지 않으면 전과 똑같이 동작한다.
   ```
 
-### [ ] Story 2: 몬스터 원장과 기다리는 저장의 수를 내보인다
+### [x] Story 2: 몬스터 원장과 기다리는 저장의 수를 내보인다
 
 - **Type**: tdd
 - **Goal**: 상태 기록이 읽을 원장 수와 기다리는 저장 수를 조회 전용으로 내보인다.
 - **Tasks**:
-  - [ ] T2.1 — 손으로 흉내 낸 대역이 깨지지 않는지 찾는다
+  - [x] T2.1 — 손으로 흉내 낸 대역이 깨지지 않는지 찾는다
     - `grep -rnE 'as( unknown as)? (SaveEngine|CreatureLedgers|FastifyInstance)\b|ledgers(: | = )\{' packages/server/src --include='*.ts'`
     - 계획을 쓸 때 본 것은 `ledgers: { for: … }` 꼴뿐이고, 받는 쪽이 `Pick<CreatureLedgers, 'for'>`라 `count()`를 더해도 깨지지 않는다. 병합 뒤에 새로 생긴 대역이 있으면 이 Story에서 `count`를 더한다. 놓친 것은 `pnpm type-check`가 잡는다.
-  - [ ] T2.2 — 세 값의 실패하는 시험을 쓴다
+  - [x] T2.2 — 세 값의 실패하는 시험을 쓴다
     - `packages/server/src/combat/creatureLedgers.test.ts`: `count()`가 처음에 0, `for('a')`와 `for('b')` 뒤에 2, 같은 id를 다시 불러도 2, `discard('a')` 뒤에 1, 마지막 공격자를 `forget`한 뒤에 0이다. `has`와 `count`를 불러도 수가 늘지 않는다.
     - `packages/server/src/save/saveEngine.outage.test.ts`: `capacity`가 1인 지금의 준비를 쓴다. `c1`, `c2`, `c3`을 마킹한 직후 `waitingCount`가 0이다(다음 주기를 기다리는 변경은 세지 않는다). `clock.tick()`과 `barrier()` 뒤에 3이다. 큐에 든 수나 자리를 기다리는 수 하나만으로는 3이 되지 않는다. `charUpdate.mockResolvedValue(undefined)`로 DB를 살리고 `timers.advance(1_000)`과 `barrier()` 뒤에 0이다.
     - `packages/server/src/ws/pluginLiveWorld.test.ts`: 묶음 없이 만든 `buildApp()`에서 `app.creatureLedgerCount()`가 0이다.
     - `packages/server/src/ws/attackLiveWorld.e2e.test.ts`: 살아남는 몬스터를 때리는 시험에 "때리기 전 0, `combat:attacked`를 받은 뒤 1"을, 처치하는 시험에 "죽은 몬스터가 빠진 `world:room`을 받은 뒤 0"을 더한다. 원장은 플러그인이 조립한 묶음 안에 있어, 같은 원장을 읽는지는 실제 공격으로만 볼 수 있다.
-  - [ ] T2.3 — CreatureLedgers에 count()를 더한다
+  - [x] T2.3 — CreatureLedgers에 count()를 더한다
     - 파일: `packages/server/src/combat/creatureLedgers.ts`. 안의 `Map`의 `size`를 돌려준다.
     - `has`의 주석에서 "크기·목록 같은 메트릭은 노출하지 않는다(#209 운영 트랙)"를 지운다. `count`의 주석에 조회 전용이며 상태 기록이 읽는다는 것과, 이 수가 늘기만 하면 원장을 지우는 길이 빠진 것일 수 있다는 것을 적는다. 몬스터의 목록은 여전히 내보이지 않는다.
-  - [ ] T2.4 — SaveEngine에 waitingCount getter를 더한다
+  - [x] T2.4 — SaveEngine에 waitingCount getter를 더한다
     - 파일: `packages/server/src/save/saveEngine.ts`. `queue.pendingSize + queue.awaitingAcceptanceCount`를 돌려준다.
     - 주석에 세지 않는 것 둘을 적는다: 다음 주기 저장을 기다리는 변경, 지금 쓰고 있는 하나(in-flight).
     - 파일 머리의 "SaveEngine seam(…)만 노출한다" 목록에 `waitingCount`를 더한다.
     - `packages/server/src/save/asyncWriteQueue.ts`의 `pendingSize`와 `awaitingAcceptanceCount` 주석에 있는 "(테스트·검사용)"을 `SaveEngine.waitingCount`도 쓴다는 말로 고친다. 동작은 고치지 않는다.
-  - [ ] T2.5 — plugin.ts가 creatureLedgerCount를 내보인다
+  - [x] T2.5 — plugin.ts가 creatureLedgerCount를 내보인다
     - 파일: `packages/server/src/ws/plugin.ts`. `declare module 'fastify'`의 `FastifyInstance`에 `creatureLedgerCount(): number`를 더하고, `app.decorate('wsConnections', …)` 가까이에서 `app.decorate('creatureLedgerCount', () => wiring?.attackDeps.ledgers.count() ?? 0)`을 부른다.
     - 부를 때마다 읽는다. 조립할 때의 수를 담아 두지 않는다.
 - **Completion Criteria**:
-  - [ ] 구현 전에 돌린 `pnpm --filter server exec vitest run src/combat/creatureLedgers.test.ts src/save/saveEngine.outage.test.ts src/ws/pluginLiveWorld.test.ts src/ws/attackLiveWorld.e2e.test.ts`에서 네 파일이 모두 새 단언 때문에 실패한다.
-  - [ ] 구현 뒤 같은 명령이 exit 0이고 `Test Files  4 passed (4)`를 찍는다.
-  - [ ] `grep -n '메트릭은' packages/server/src/combat/creatureLedgers.ts`가 exit 1이고 아무것도 찍지 않는다.
-  - [ ] 전체 검사가 통과한다.
+  - [x] 구현 전에 돌린 `pnpm --filter server exec vitest run src/combat/creatureLedgers.test.ts src/save/saveEngine.outage.test.ts src/ws/pluginLiveWorld.test.ts src/ws/attackLiveWorld.e2e.test.ts`에서 네 파일이 모두 새 단언 때문에 실패한다.
+  - [x] 구현 뒤 같은 명령이 exit 0이고 `Test Files  4 passed (4)`를 찍는다.
+  - [x] `grep -n '메트릭은' packages/server/src/combat/creatureLedgers.ts`가 exit 1이고 아무것도 찍지 않는다.
+  - [x] 전체 검사가 통과한다.
+- **Done**: 42ea1017fc95718398c8ece5db9c53ebdf3045c9
 - **Commit**: `feat(server): 몬스터 원장과 기다리는 저장의 수를 내보인다`
   ```
   서버 상태를 로그에 남기려고 조회 전용으로 연다. 기다리는 저장은
