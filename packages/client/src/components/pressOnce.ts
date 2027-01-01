@@ -4,6 +4,9 @@ import type { KeyboardEvent, MouseEvent } from 'react'
 /** 이보다 짧은 간격으로 누르면 연타로 본다. 바뀐 이름을 읽고 누르는 데는 이보다 오래 걸린다. */
 export const RAPID_PRESS_MS = 700
 
+/** 연속 탭의 둘째 탭이 첫 탭에서 이만큼(px)은 벗어나지 않는다. */
+export const SAME_SPOT_PX = 24
+
 /** 더블클릭처럼 이어서 누른 click(2 이상)인지. 키보드로 누른 click은 0이다. */
 export function isRepeatedClick(event: MouseEvent): boolean {
   return event.detail > 1

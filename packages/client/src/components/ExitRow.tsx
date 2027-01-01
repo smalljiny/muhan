@@ -1,10 +1,12 @@
 // 좁은 화면의 출구 버튼 줄. 갈 수 있는 출구만 받은 순서로 놓고, 넘치면 옆으로 스크롤한다. `메뉴`는 스크롤하는 목록 밖에
-// 두어 늘 줄의 끝에 있고, 갈 수 있는 출구가 없거나 방 정보가 아직 없어도 보인다.
+// 두어 늘 줄의 끝에 있고, 갈 수 있는 출구가 없거나 방 정보가 아직 없어도 보인다. 터치 배치에서는 출구를
+// 누른 뒤 그 자리로 온 다른 출구를 이어 누른 것을 버린다.
 import { useRef, type FocusEvent, type ReactNode } from 'react'
 
 import type { RoomState } from '../transport/roomState'
 import { exitKeys } from './exitLayout'
 import styles from './ExitRow.module.css'
+import { useExitTapGuard } from './useExitTapGuard'
 import { useFocusKeeper } from './useFocusKeeper'
 import { useOverflowFade } from './useOverflowFade'
 
@@ -19,6 +21,8 @@ export interface ExitRowProps {
   covered: boolean
   /** 글쓰기 칸이 열려 누르거나 초점이 갈 수 없는지. */
   inert: boolean
+  /** 누르던 자리로 온 다른 출구의 누름을 버릴지. */
+  guardsTaps?: boolean
   onFocus?: () => void
   onBlur?: (event: FocusEvent) => void
 }
@@ -32,10 +36,12 @@ export function ExitRow({
   menu,
   covered,
   inert,
+  guardsTaps = false,
   onFocus,
   onBlur,
 }: ExitRowProps) {
   const keeper = useFocusKeeper()
+  const isStrayTap = useExitTapGuard(guardsTaps)
   // 가려진 방에서는 출구를 알리지 않는다.
   const exits = room === null || room.obscured !== undefined ? [] : room.exits
   const keys = exitKeys(exits)
@@ -67,7 +73,9 @@ export function ExitRow({
                 type="button"
                 className={styles.exit}
                 disabled={disabled}
-                onClick={() => onMove(name)}
+                onClick={(event) => {
+                  if (!isStrayTap(event, name)) onMove(name)
+                }}
               >
                 {name}
               </button>

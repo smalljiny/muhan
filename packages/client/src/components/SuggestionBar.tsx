@@ -1,8 +1,8 @@
 // 입력줄 위의 버튼 줄(web-client-suggestions 스펙 §3.3). 어떤 말을 보일지는 부르는 쪽이 정하고, 여기서는 그리고
 // 누른 것을 알린다.
 // - `도망`은 급할 때 누르므로 늘 맨 앞에 있고 자리가 바뀌지 않는다. 터치 화면에서 싸우지 않는 것이 확실하면 흐리게 두고
-//   누름을 버린다. 싸움 상태를 모르거나 터치 화면이 아니면 늘 쓸 수 있고, 거부는 로그에 보인다. `숨어`는 입력줄이 비면
-//   늘 있다.
+//   누름을 버린다. 싸움 상태를 모르거나 터치 화면이 아니면 늘 쓸 수 있고, 거부는 로그에 보인다.
+// - `숨어`는 입력줄이 비면 늘 있다. 터치 화면에서는 막 옮겨 온 때에 손가락이나 마우스로 누른 것을 보내지 않는다.
 // - 터치 화면에서 싸우는 동안에는 그 바로 뒤에 싸움 버튼(FightButtons)이 있다. 같은 버튼을 이어 누른 것은 막지 않고, 상대만
 //   바뀌어도 같은 버튼이다. 누르던 자리로 온 다른 명령과, 밀어 둔 줄이 돌아와 그 자리로 온 `도망`은 보내지 않는다. 다른 것을
 //   누르던 자리로 막 옮겨 온 둘째 버튼도 보내지 않는다.
@@ -12,7 +12,7 @@
 //   누르던 자리로 막 옮겨 온 때의 누름은 보내지 않는다.
 // - 터치 화면에서는 채우기만 하는 버튼(이름, 고쳐 쓴 글)의 끝에 `›`(NextMark)가 있다. 접근 이름과 버튼의 키에는 들지 않는다.
 // - 부르는 쪽이 방에 이름이 더 있다고 하면 이름 뒤이고 `숨어` 앞에 `더 보기`(MoreButton)가 있다. 나타나거나 사라져도 앞의
-//   버튼은 움직이지 않아 스크롤을 두고, 뒤의 `수련`과 `잠력격발`은 막 옮겨 온 것으로 본다.
+//   버튼은 움직이지 않아 스크롤을 두고, 뒤의 `숨어`, `수련`, `잠력격발`은 막 옮겨 온 것으로 본다.
 // - 글자를 칠 때마다 바뀌므로 라이브 영역으로 알리지 않는다.
 import {
   useLayoutEffect,
@@ -30,7 +30,13 @@ import { FightButtons } from './FightButtons'
 import { MoreButton } from './MoreButton'
 import { NextMark } from './NextMark'
 import { PickedWordButton } from './PickedWordButton'
-import { isPointerClick, isRepeatedClick, preventHeldEnter, RAPID_PRESS_MS } from './pressOnce'
+import {
+  isPointerClick,
+  isRepeatedClick,
+  preventHeldEnter,
+  RAPID_PRESS_MS,
+  SAME_SPOT_PX,
+} from './pressOnce'
 import styles from './SuggestionBar.module.css'
 import type { FightLine } from './useFightButtons'
 import type { FocusHandlers } from './useFocusKeeper'
@@ -76,6 +82,8 @@ export interface SuggestionBarProps {
   picked?: PickedWord | null
   /** 채우기만 하는 버튼의 끝에 `›`를 붙일지. */
   marksNext?: boolean
+  /** 막 옮겨 온 `숨어`를 손가락이나 마우스로 누른 것을 버릴지. */
+  guardsHide?: boolean
   /** `더 보기`를 누른 때(이벤트의 timeStamp)를 받는다. 없으면 그리지 않는다. 미연결이어도 막지 않는다. */
   onMore?: ((at: number) => void) | null
   /** null이면 그리지 않는다. */
@@ -131,31 +139,28 @@ function keyOf(suggestion: Suggestion): string {
 interface IdleButton {
   label: string
   onPress: () => void
-  /** 막 옮겨 온 자리의 누름을 막을지. */
-  guarded: boolean
+  /** 막 옮겨 온 때에 막을 누름. pointer는 손가락과 마우스, all은 키보드까지다. */
+  guard: 'none' | 'pointer' | 'all'
 }
 
 type IdleButtonProps = Pick<
   SuggestionBarProps,
-  'idle' | 'canTrain' | 'canUpDmg' | 'onHide' | 'onTrain' | 'onUpDmg'
+  'idle' | 'canTrain' | 'canUpDmg' | 'guardsHide' | 'onHide' | 'onTrain' | 'onUpDmg'
 >
 
 /**
- * `숨어`는 막지 않는다. 뒤의 둘이 나타나고 사라져도 밀리지 않는다. 앞의 이름이나 `더 보기`가 바뀌면 밀리고, 줄 끝까지
- * 밀어 두어 브라우저가 스크롤을 줄이면 화면에서 옮겨지지만, 그때도 막지 않는다.
+ * `숨어`는 뒤의 둘이 나타나고 사라져도 밀리지 않는다. 앞의 것이 바뀌거나 브라우저가 스크롤을 줄이면 옮겨지고,
+ * `guardsHide`면 그때 손가락과 마우스의 누름을 막는다. 키보드의 초점은 버튼을 따라가므로 막지 않는다.
  */
 function idleButtonsOf(props: IdleButtonProps): readonly IdleButton[] {
-  const { idle, canTrain, canUpDmg, onHide, onTrain, onUpDmg } = props
+  const { idle, canTrain, canUpDmg, guardsHide, onHide, onTrain, onUpDmg } = props
   if (!idle) return []
   return [
-    { label: '숨어', onPress: onHide, guarded: false },
-    ...(canTrain ? [{ label: '수련', onPress: onTrain, guarded: true }] : []),
-    ...(canUpDmg ? [{ label: '잠력격발', onPress: onUpDmg, guarded: true }] : []),
+    { label: '숨어', onPress: onHide, guard: guardsHide ? 'pointer' : 'none' },
+    ...(canTrain ? [{ label: '수련', onPress: onTrain, guard: 'all' as const }] : []),
+    ...(canUpDmg ? [{ label: '잠력격발', onPress: onUpDmg, guard: 'all' as const }] : []),
   ]
 }
-
-/** 연속 탭의 둘째 탭이 첫 탭에서 이만큼(px)은 벗어나지 않는다. */
-const SAME_SPOT_PX = 24
 
 /** 추천의 키(`keyOf`)는 종류로 시작하므로 겹치지 않는다. */
 const fixedKeyOf = (label: string): string => JSON.stringify(['fixed', label])
@@ -516,6 +521,7 @@ export function SuggestionBar({
   fleeOff = false,
   picked = null,
   marksNext = false,
+  guardsHide = false,
   onMore = null,
   spellToggle,
   spellToggleFocus,
@@ -532,7 +538,15 @@ export function SuggestionBar({
   const barRef = useRef<HTMLDivElement>(null)
   const scrolled = useRef(0)
   const lastFight = useRef<string | null>(null)
-  const idleButtons = idleButtonsOf({ idle, canTrain, canUpDmg, onHide, onTrain, onUpDmg })
+  const idleButtons = idleButtonsOf({
+    idle,
+    canTrain,
+    canUpDmg,
+    guardsHide,
+    onHide,
+    onTrain,
+    onUpDmg,
+  })
   // 방 정보가 올 때마다 새 객체가 오므로 내용으로 견준다. `더 보기`, `수련`, `잠력격발`만 바뀐 때는 앞의 버튼이
   // 밀리지 않게 스크롤을 두므로 content에 넣지 않는다. 싸움 버튼은 키만 넣어, 상대만 바뀐 때에도 스크롤을 둔다.
   const fightButtons = fight?.buttons ?? []
@@ -637,14 +651,15 @@ export function SuggestionBar({
       ))}
       {onMore !== null && <MoreButton blocks={linePresses.blocks} onPress={onMore} />}
       {hint !== null && <span className={styles.hint}>{hint}</span>}
-      {idleButtons.map(({ label, onPress, guarded }) => (
+      {idleButtons.map(({ label, onPress, guard }) => (
         <FixedButton
           key={label}
           label={label}
           disabled={disabled}
           onPress={(event) => {
             if (linePresses.blocks(event)) return
-            if (!guarded || !pressArrival(fixedKeyOf(label), event.timeStamp)) onPress()
+            const asks = guard === 'all' || (guard === 'pointer' && isPointerClick(event))
+            if (!asks || !pressArrival(fixedKeyOf(label), event.timeStamp)) onPress()
           }}
         />
       ))}
