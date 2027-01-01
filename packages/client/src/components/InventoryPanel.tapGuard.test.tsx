@@ -1,12 +1,12 @@
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import type { InventoryItemView, ItemEquipVerb, ItemUseVerb } from 'shared'
 import { describe, expect, it } from 'vitest'
 
-import { ITEM_EQUIP_VERBS, ITEM_USE_VERBS } from '../commandLine/commandText'
+import { ITEM_EQUIP_VERBS, ITEM_USE_VERBS, SHOP_VERBS } from '../commandLine/commandText'
 import { alignClocks } from '../test/alignedClock.testutil'
 import { makeItemView } from '../test/inventoryFixtures.testutil'
 import { enterAt, tapAt } from '../test/suggestionBar.testutil'
-import { InventoryPanel } from './InventoryPanel'
+import { InventoryPanel, type InventoryPanelProps } from './InventoryPanel'
 
 // 누르던 자리로 온 다른 일의 버튼을 누른 것을 본다. 자리를 재는 기준은 ExitRow.test.tsx가 더 본다.
 // 한 화면에 이름이 같은 버튼이 하나뿐이게 소지품을 준다.
@@ -34,7 +34,11 @@ const HELMET = worn('투구', 'h1', 6)
 const ARMOR = worn('갑옷', 'a1', 0)
 
 /** 소지품 패널을 그린다. sent는 보낸 일이다. */
-function renderPanel(first: Items, guardsTaps?: boolean) {
+function renderPanel(
+  first: Items,
+  guardsTaps?: boolean,
+  place: Pick<InventoryPanelProps, 'facility' | 'appraisal'> = {},
+) {
   const sent: string[] = []
   const send = (kind: string) => (id: string) => void sent.push(`${kind} ${id}`)
   const panel = (inventory: Items) => (
@@ -44,7 +48,12 @@ function renderPanel(first: Items, guardsTaps?: boolean) {
       onRemoveItem={send('벗어')}
       onEquipItem={(verb, id) => send(ITEM_EQUIP_VERBS[verb])(id)}
       onUseItem={(verb, id) => send(ITEM_USE_VERBS[verb])(id)}
+      onTradeItem={(action, id) => {
+        sent.push(`${SHOP_VERBS[action]} ${id}`)
+        return true
+      }}
       guardsTaps={guardsTaps}
+      {...place}
     />
   )
   const { rerender } = render(panel(first))
@@ -216,5 +225,71 @@ describe('InventoryPanel의 막지 않는 누름', () => {
     const { sent } = renderDrunk()
     tapAt(5100, '마셔')
     expect(sent).toEqual(['마셔 p1', '마셔 p2'])
+  })
+})
+
+// 마우스로 쓰는 화면이라 막으라고 하지 않아도(guardsTaps가 거짓) 전당포와 수리점에서는 막는다. 줄이 닫히며 아래 행이
+// 누르던 자리로 올라온다.
+describe('InventoryPanel의 전당포와 수리점에서 누르던 자리로 온 다른 일', () => {
+  /** 5000에 `가치`를 눌러, 이미 받은 값으로 묻는 줄을 연다. */
+  const renderAsked = (facility: 'pawn' | 'repair' = 'pawn') => {
+    const appraisal = { objectId: 'e2', kind: facility, amount: 50 }
+    const view = renderPanel(SWORD, false, { facility, appraisal })
+    tapAt(5000, '가치')
+    expect(view.sent).toEqual(['가치 e2'])
+    return view
+  }
+
+  it.each<['pawn' | 'repair', string, string[]]>([
+    ['pawn', '팔아', ['가치 e2', '팔아 e2']],
+    ['repair', '수리', ['가치 e2', '수리 e2']],
+    ['pawn', '그만두기', ['가치 e2']],
+  ])('%s: %s 뒤 다음 행의 버려를 막고, 700ms를 쉬면 보낸다', (facility, pressed, expected) => {
+    const { sent, show } = renderAsked(facility)
+    tapAt(6000, pressed)
+    expect(sent).toEqual(expected)
+    show(SHIELD)
+
+    tapAt(6100, '버려')
+    expect(sent).toEqual(expected)
+
+    tapAt(6800, '버려')
+    expect(sent).toEqual([...expected, '버려 s1'])
+  })
+
+  it('가치 뒤 같은 자리로 온 그만두기를 막고, 700ms를 쉬면 닫는다', () => {
+    renderAsked()
+    tapAt(5100, '그만두기')
+    expect(screen.getByRole('group', { name: '장검' })).toBeInTheDocument()
+
+    tapAt(5800, '그만두기')
+    expect(screen.queryByRole('group', { name: '장검' })).toBeNull()
+  })
+
+  it.each<['pawn' | 'repair', string]>([
+    ['pawn', '팔아'],
+    ['repair', '수리'],
+  ])('%s: 가치 뒤 같은 자리로 온 %s를 막는다', (facility, label) => {
+    const { sent } = renderAsked(facility)
+    tapAt(5100, label)
+
+    expect(sent).toEqual(['가치 e2'])
+  })
+
+  it('같은 행의 가치는 이어 눌러도 보낸다', () => {
+    const { sent } = renderAsked()
+    tapAt(5100, '가치')
+
+    expect(sent).toEqual(['가치 e2', '가치 e2'])
+  })
+
+  // 처음부터 통과하는 회귀 시험이다.
+  it('시설이 없으면 막으라고 하지 않은 패널은 막지 않는다', () => {
+    const { sent, show } = renderPanel(DAGGER, false, { facility: null, appraisal: null })
+    tapAt(5000, '버려')
+    show(SHIELD)
+    tapAt(5100, '버려')
+
+    expect(sent).toEqual(['버려 d1', '버려 s1'])
   })
 })

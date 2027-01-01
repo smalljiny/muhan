@@ -100,33 +100,34 @@
   본인 소지품 목록에서 고른 것이라 투명 여부는 보지 않는다.
   ```
 
-### [ ] Story 3: 클라이언트가 마지막 값을 들고 물건 id로 값을 묻고 팔고 고친다
+### [x] Story 3: 클라이언트가 마지막 값을 들고 물건 id로 값을 묻고 팔고 고친다
 - **Type**: tdd
 - **Goal**: `WsClientSnapshot.appraisal`이 마지막으로 받은 값을 들고, `useGameActions`의 `tradeItem`이 `objectId`로 보내며 다시 칠 수 있는 글을 로그에 남긴다.
 - **Tasks**:
-  - [ ] T3.1 — 로그 항목의 타입을 새 파일로 옮겨 전송 클라이언트의 줄 수를 줄인다
+  - [x] T3.1 — 로그 항목의 타입을 새 파일로 옮겨 전송 클라이언트의 줄 수를 줄인다
     - `packages/client/src/transport/wsClient.ts`는 지금 792줄이라 그대로 더하면 800줄을 넘는다. `LoggedEvent`, `TipKind`, `LoggedCommand`를 `transport/loggedEntries.ts`로 옮기고, `wsClient.ts`가 지금의 `export type { SocketFactory, … }`처럼 다시 내보낸다. 쓰는 쪽의 import는 바꾸지 않는다.
     - 새 파일은 `wsClient.ts`를 import하지 않는다(순환 금지). 동작은 바꾸지 않는다.
-  - [ ] T3.2 — 마지막 값의 상태 전이 시험을 먼저 쓴다
+  - [x] T3.2 — 마지막 값의 상태 전이 시험을 먼저 쓴다
     - 새 파일 `transport/appraisalState.test.ts`와 `transport/wsClient.appraisal.test.ts`. 본보기는 `knownSpellsState.test.ts`와 `wsClient.stats.test.ts`다.
     - 처음은 null, 가치의 결과마다 `{ objectId, kind, amount }`로 바뀜, 팔아와 수리와 사의 결과와 다른 이벤트에는 참조가 그대로, `session:entered`에서 비움, `session:resumed`는 같은 캐릭터면 두고 다르면 비움, 끊긴 동안 유지, 로그가 상한을 넘겨 그 결과가 밀려나도 유지.
-  - [ ] T3.3 — 가치의 결과로 바꾸는 마지막 값을 스냅샷에 둔다
+  - [x] T3.3 — 가치의 결과로 바꾸는 마지막 값을 스냅샷에 둔다
     - 새 파일 `transport/appraisalState.ts`: `Appraisal`(`{ objectId, kind: 'pawn' | 'repair', amount }`)과 `nextAppraisal(appraisal, event, characterId)`. 스키마의 refine이 타입에 나오지 않으므로 `objectId`와 `valueKind`가 undefined가 아닌지 좁혀서 읽는다. `as`는 쓰지 않는다.
     - `wsClient.ts`의 `recordEvent`가 `options`, `stats`와 같은 스냅샷에서 바꾼다. 타입, 처음 값, 머리말도 더한다.
-  - [ ] T3.4 — 가치, 팔아, 수리의 글과 보내는 프레임의 시험을 먼저 쓴다
+  - [x] T3.4 — 가치, 팔아, 수리의 글과 보내는 프레임의 시험을 먼저 쓴다
     - `commandLine/commandText.test.ts`: 세 동사의 글이 그 action의 `item:shop`으로 풀린다. 첫 단어와 번호, 부를 수 없는 이름은 이름 전체, `;`가 든 이름. `callsTarget`이 `사`, `가치`, `팔아`, `수리`를 서로 인정하지 않는다. 기존 `TARGET_VERBS` 표는 명령에 action이 없어 따로 묶는다.
     - `useGameActions.test.ts`: `CASES`와 `MISSING`에 `tradeItem`의 셋을 더한다. 타입이 빠진 콜백을 요구한다.
     - `transport/wsClient.trade.test.ts`: 셋의 프레임은 `{ type: 'item:shop', action, objectId }`이고, 미연결이면 false이고 보내지 않는다.
-  - [ ] T3.5 — 세 동사를 표에 더하고 물건 id로 보내는 동작을 만든다
+  - [x] T3.5 — 세 동사를 표에 더하고 물건 id로 보내는 동작을 만든다
     - `commandText.ts`: `COMMAND_TYPES`에 `가치`, `팔아`, `수리`를 `item:shop`으로 더한다. action마다 동사를 적은 표(`buy`는 `사`)를 두고, `callsTarget`의 `item:shop` 검사를 `buy`만 인정하던 것에서 그 동사의 action인지로 바꾼다. `SKILL_VERBS`의 검사와 같은 꼴이다.
     - `wsClient.ts`: `tradeItem(action, objectId)`. action은 `'value' | 'sell' | 'repair'`이고 `shared`의 `ShopAction`에서 좁힌다.
     - `useGameActions.ts`: `tradeItem`은 `pickCarried`로 글을 만들고 `sendLogged`로 보내며 보냈는지를 돌려준다.
 - **Completion Criteria**:
-  - [ ] T3.2와 T3.4의 새 시험이 구현 전에 실패한 것을 확인했다
-  - [ ] `pnpm --filter client exec vitest run src/transport src/commandLine/commandText.test.ts src/useGameActions.test.ts src/App.shop.test.tsx src/App.shopTable.test.tsx` 통과
-  - [ ] `wc -l packages/client/src/transport/wsClient.ts`가 800 이하이고, 로그 항목의 타입을 쓰는 다른 파일의 import는 그대로다
-  - [ ] `pnpm turbo run build type-check lint test`, `pnpm deps:check`, `pnpm knip` 통과
-  - [ ] `pnpm exec prettier --check packages/client/src/transport/loggedEntries.ts packages/client/src/transport/wsClient.ts packages/client/src/transport/appraisalState.ts packages/client/src/transport/appraisalState.test.ts packages/client/src/transport/wsClient.appraisal.test.ts packages/client/src/transport/wsClient.trade.test.ts packages/client/src/commandLine/commandText.ts packages/client/src/commandLine/commandText.test.ts packages/client/src/useGameActions.ts packages/client/src/useGameActions.test.ts` 통과
+  - [x] T3.2와 T3.4의 새 시험이 구현 전에 실패한 것을 확인했다
+  - [x] `pnpm --filter client exec vitest run src/transport src/commandLine/commandText.test.ts src/useGameActions.test.ts src/App.shop.test.tsx src/App.shopTable.test.tsx` 통과
+  - [x] `wc -l packages/client/src/transport/wsClient.ts`가 800 이하이고, 로그 항목의 타입을 쓰는 다른 파일의 import는 그대로다
+  - [x] `pnpm turbo run build type-check lint test`, `pnpm deps:check`, `pnpm knip` 통과
+  - [x] `pnpm exec prettier --check packages/client/src/transport/loggedEntries.ts packages/client/src/transport/wsClient.ts packages/client/src/transport/appraisalState.ts packages/client/src/transport/appraisalState.test.ts packages/client/src/transport/wsClient.appraisal.test.ts packages/client/src/transport/wsClient.trade.test.ts packages/client/src/commandLine/commandText.ts packages/client/src/commandLine/commandText.test.ts packages/client/src/useGameActions.ts packages/client/src/useGameActions.test.ts` 통과
+- **Done**: 05d9270a7c286974787a0841496b424937ddc99b
 - **Commit**: `feat(client): 마지막으로 받은 물건 값을 들고 id로 팔고 고치게 한다`
   ```
   로그는 줄 수에 상한이 있어 값을 로그에서 찾지 않고 스냅샷에 둔다.
