@@ -175,11 +175,11 @@ pnpm knip
   (#559)
   ```
 
-### [ ] Story 5: 추천 줄의 자주 쓰는 명령 버튼
+### [x] Story 5: 추천 줄의 자주 쓰는 명령 버튼
 - **Type**: tdd
 - **Goal**: 넣은 명령을 추천 줄의 싸움 버튼 뒤에 버튼으로 두고, 누르면 친 것처럼 보내며 잘못 누름을 막는다.
 - **Tasks**:
-  - [ ] T5.1 — 줄의 시험을 먼저 쓰고 실패를 확인한다
+  - [x] T5.1 — 줄의 시험을 먼저 쓰고 실패를 확인한다
     - 새 파일 `packages/client/src/components/SuggestionBar.favorite.test.tsx`. `test/suggestionBar.testutil.tsx`와 `alignClocks`를 쓴다. 견본은 `SuggestionBar.fight.test.tsx`
     - 차례: `도망`, 싸움 버튼, 자주 쓰는 명령(넣은 차례), `봐`. 싸우지 않으면 `도망` 바로 뒤다. 빈 목록이면 주지 않은 때와 같다
     - 이름: 긴 글도 접근 이름은 전체 글이다. 미연결이면 못 쓴다. 눌러도 초점을 가져가지 않고, 누르고 있는 Enter는 막는다
@@ -191,7 +191,7 @@ pnpm knip
     - `arriving`과 `blocksPress`가 막는 동안 보내지 않는다
     - 스크롤: 나타나거나 사라지거나 목록이 바뀌면 처음으로 돌아간다. 같은 목록의 새 배열이면 그대로다
     - 사라지거나 나타나 밀린 `수련`과 `숨어`(`guardsHide`)를 막는다
-  - [ ] T5.2 — App의 시험을 먼저 쓰고 실패를 확인한다
+  - [x] T5.2 — App의 시험을 먼저 쓰고 실패를 확인한다
     - 새 파일 `packages/client/src/App.favoriteButtons.test.tsx`. 저장값을 먼저 넣고 그린다. 견본은 `App.fightButtons.test.tsx`
     - 누르면 나가는 프레임, 로그의 명령 줄, 위쪽 방향키로 나오는 이전 명령이 같은 글을 친 것과 같다. 줄임말은 표대로 펼쳐지고 로그에는 펼치기 전의 글이 한 번 남는다
     - 누른 뒤 입력줄의 글, 고른 말, 초점이 그대로다
@@ -199,24 +199,25 @@ pnpm knip
     - 모르는 명령의 추천 중에도 싸움 버튼은 지금처럼 있다
     - 끊기면 못 쓰고, 재접속한 뒤에도 있다. 다른 캐릭터로 들어가면 그 캐릭터의 것이다
     - `설정` 패널에서 넣고 닫으면 줄에 있고, 빼면 사라진다
-  - [ ] T5.3 — 버튼의 키와 컴포넌트를 만든다
+  - [x] T5.3 — 버튼의 키와 컴포넌트를 만든다
     - `commandLine/favoriteCommands.ts`에 `favoriteKeyOf(text)`를 더한다. 값은 `JSON.stringify(['favorite', text])`
     - 새 파일 `packages/client/src/components/FavoriteButtons.tsx`. 누름을 거르는 차례는 `FightButtons.tsx`와 같다: `blocks`, `note`, `pressArrival`, `blocksRepeat(key, key, at)`, `noteSent`, 보내기. 막은 누름의 자리도 적힌다
     - 가드의 타입은 `FightButtons.tsx`의 것을 내보내 함께 쓰고 이름을 싸움에 묶이지 않게 바꾼다
     - `SuggestionBar.module.css`에 폭의 상한 `10em`과 끝을 줄이는 모양을 더한다. 글자색은 `.action`이다. 높이와 최소 폭은 `.button`의 것을 쓴다
-  - [ ] T5.4 — SuggestionBar와 InputArea에 잇는다
+  - [x] T5.4 — SuggestionBar와 InputArea에 잇는다
     - `SuggestionBar.tsx`: 선택 prop으로 글의 목록과 누른 것을 받는 함수를 받는다. `FightButtons` 바로 뒤, 고른 말 앞에 그린다. `drawnKeys`에서는 `fightKeys` 바로 뒤에 넣고, `content`에 목록을 더하고, `fightLabels`에는 넣지 않는다. 두 버튼 컴포넌트에 같은 가드 객체를 넘긴다
     - `InputArea.tsx`: 싸움 버튼의 `shown`을 변수로 빼고 `unknown === null`을 더해 자주 쓰는 명령을 넘긴다. 누르면 `commandLine.onSubmit`에 글을 그대로 넘긴다. `runFromBar`는 글을 비우고 초점을 옮기므로 쓰지 않는다
     - `GameScreen.tsx`: 넣은 명령을 `InputArea`에도 넘긴다
     - 세 파일의 머리말 주석을 고친다
 - **Completion Criteria**:
-  - [ ] RED 확인: T5.1과 T5.2의 시험이 T5.3과 T5.4 전에 실패한다. 없다고 보는 시험은 같은 저장값으로 버튼이 있는 것을 먼저 본다
-  - [ ] 버튼이 없어서만 실패한 것이 아님을 본다. 가드를 부르지 않는 `FavoriteButtons`로 먼저 그려 막 옴, 같은 자리, 거듭 누름의 시험이 실패하는 것을 확인하고, 그 뒤에 가드를 넣는다
-  - [ ] `pnpm --filter client exec vitest run src/components/SuggestionBar. src/App.favoriteButtons.test.tsx src/App.fightButtons.test.tsx src/App.fleeButton.test.tsx src/App.phoneKeyboard.test.tsx src/App.suggestionCues.test.tsx src/App.suggestions.test.tsx src/App.unknownCommand.test.tsx`가 통과하고 `Test Files`가 15다(`SuggestionBar.`로 시작하는 것이 8개)
-  - [ ] 이미 있던 시험 파일을 고치지 않았다: `git diff --name-only --diff-filter=M HEAD -- 'packages/client/src/*.test.ts' 'packages/client/src/*.test.tsx'`의 출력이 비어 있다
-  - [ ] `wc -l packages/client/src/components/SuggestionBar.tsx packages/client/src/components/InputArea.tsx`에서 두 파일이 모두 800줄 이하다
-  - [ ] `pnpm exec prettier --check packages/client/src/commandLine/favoriteCommands.ts packages/client/src/components/FavoriteButtons.tsx packages/client/src/components/FightButtons.tsx packages/client/src/components/SuggestionBar.tsx packages/client/src/components/SuggestionBar.module.css packages/client/src/components/SuggestionBar.favorite.test.tsx packages/client/src/components/InputArea.tsx packages/client/src/components/GameScreen.tsx packages/client/src/App.favoriteButtons.test.tsx`가 통과한다
-  - [ ] 전체 검사가 통과한다
+  - [x] RED 확인: T5.1과 T5.2의 시험이 T5.3과 T5.4 전에 실패한다. 없다고 보는 시험은 같은 저장값으로 버튼이 있는 것을 먼저 본다
+  - [x] 버튼이 없어서만 실패한 것이 아님을 본다. 가드를 부르지 않는 `FavoriteButtons`로 먼저 그려 막 옴, 같은 자리, 거듭 누름의 시험이 실패하는 것을 확인하고, 그 뒤에 가드를 넣는다
+  - [x] `pnpm --filter client exec vitest run src/components/SuggestionBar. src/App.favoriteButtons.test.tsx src/App.fightButtons.test.tsx src/App.fleeButton.test.tsx src/App.phoneKeyboard.test.tsx src/App.suggestionCues.test.tsx src/App.suggestions.test.tsx src/App.unknownCommand.test.tsx`가 통과하고 `Test Files`가 15다(`SuggestionBar.`로 시작하는 것이 8개)
+  - [x] 이미 있던 시험 파일을 고치지 않았다: `git diff --name-only --diff-filter=M HEAD -- 'packages/client/src/*.test.ts' 'packages/client/src/*.test.tsx'`의 출력이 비어 있다
+  - [x] `wc -l packages/client/src/components/SuggestionBar.tsx packages/client/src/components/InputArea.tsx`에서 두 파일이 모두 800줄 이하다
+  - [x] `pnpm exec prettier --check packages/client/src/commandLine/favoriteCommands.ts packages/client/src/components/FavoriteButtons.tsx packages/client/src/components/FightButtons.tsx packages/client/src/components/SuggestionBar.tsx packages/client/src/components/SuggestionBar.module.css packages/client/src/components/SuggestionBar.favorite.test.tsx packages/client/src/components/InputArea.tsx packages/client/src/components/GameScreen.tsx packages/client/src/App.favoriteButtons.test.tsx`가 통과한다
+  - [x] 전체 검사가 통과한다
+- **Done**: 715d3bf5ffd248160164ff1c23bf1384a3b8c5c5
 - **Commit**: `feat(client): 자주 쓰는 명령을 추천 줄의 버튼으로 꺼내 쓴다`
   ```
   싸움 버튼 뒤에 넣은 차례대로 두고, 누르면 친 것처럼 보낸다. 같은
