@@ -49,6 +49,7 @@ fi
 # 셸에 있는 값은 --env-file보다 우선하므로 먼저 지운다.
 unset SITE_ADDRESS FIREBASE_PROJECT_ID FIREBASE_WEB_API_KEY FIREBASE_AUTH_DOMAIN FIREBASE_KEY_FILE
 unset MONGODB_DB_NAME LOG_LEVEL SMOKE_HTTP_PORT SMOKE_HTTPS_PORT
+unset HTTP_RATE_CAPACITY HTTP_RATE_REFILL_PER_SEC
 unset COMPOSE_FILE COMPOSE_PROFILES COMPOSE_PROJECT_NAME COMPOSE_ENV_FILES
 
 WORK="$(mktemp -d)"
@@ -210,6 +211,24 @@ check_required_values() {
     grep -q "$name" "$WORK/blank.err" || fail "필수 값이 비면 멈춘다 ($name)" '오류에 이름이 없다'
     pass "필수 값이 비면 이름을 알리고 멈춘다 ($name)"
   done
+}
+
+# 서버의 기본값이 compose와 같아, 이름이 어긋나도 기본 한도로는 드러나지 않는다.
+check_rate_limit_values() {
+  local values
+  {
+    cat "$WORK/smoke.env"
+    echo 'HTTP_RATE_CAPACITY=7'
+    echo 'HTTP_RATE_REFILL_PER_SEC=3'
+  } >"$WORK/rate.env"
+  prod_config "$WORK/rate.env" --format json >"$WORK/rate.json" ||
+    fail '한도를 .env에서 받는다' 'config가 실패했다'
+  values="$(node -e "
+    const { services } = JSON.parse(require('node:fs').readFileSync(process.argv[1], 'utf8'))
+    const { HTTP_RATE_CAPACITY, HTTP_RATE_REFILL_PER_SEC } = services.server.environment
+    console.log(HTTP_RATE_CAPACITY, HTTP_RATE_REFILL_PER_SEC)
+  " "$WORK/rate.json")"
+  expect_equal '한도를 .env에서 받는다' '7 3' "$values"
 }
 
 check_ports() {
@@ -434,7 +453,85 @@ check_persistence() {
   check_session
 }
 
+# expect_limited <이름> [curl 인자…]: 쉬는 동안 토큰이 차므로 429가 나올 때까지 잇달아 보낸다.
+expect_limited() {
+  local name="$1" attempt=0
+  shift
+  STATUS=''
+  while [ "$STATUS" != 429 ] && [ "$attempt" -lt 10 ]; do
+    request /auth/session "$@"
+    attempt=$((attempt + 1))
+  done
+  expect_equal "$name" 429 "$STATUS"
+}
+
+# 서버 컨테이너에서 웹으로 한꺼번에 보내고 상태를 모아 찍는다. 인증서는 표준 입력으로 받는다.
+REQUEST_FROM_SERVER='
+  const { get } = require("node:https")
+  const ca = require("node:fs").readFileSync(0)
+  const send = () =>
+    new Promise((resolve, reject) => {
+      get(
+        {
+          host: "web",
+          servername: "localhost",
+          path: "/auth/session",
+          headers: { Host: "localhost" },
+          ca,
+          agent: false,
+          timeout: 10000,
+        },
+        (response) => {
+          response.resume()
+          response.on("end", () => resolve(response.statusCode))
+        },
+      )
+        .on("timeout", function () { this.destroy(new Error("10초 안에 답하지 않았다")) })
+        .on("error", reject)
+    })
+  Promise.all(Array.from({ length: 30 }, send)).then(
+    (statuses) => console.log([...new Set(statuses)].sort().join(" ")),
+    (error) => {
+      console.error(error.message)
+      process.exit(1)
+    },
+  )
+'
+
+# 이 컴퓨터의 한도를 다 쓰므로 맨 끝에 부른다.
+check_rate_limit() {
+  local counts accepted limited statuses
+  curl -sS -Z --parallel-max 50 --max-time 60 --noproxy '*' --cacert "$WORK/ca.crt" \
+    -o /dev/null -w '%{http_code}\n' \
+    "https://localhost:$SMOKE_HTTPS_PORT/auth/session?n=[1-300]" >"$WORK/statuses" ||
+    fail '한도를 넘은 요청만 막는다' 'curl이 실패했다'
+  counts="$(sort "$WORK/statuses" | uniq -c | awk '{ printf "%s:%s ", $2, $1 }')"
+  accepted="$(grep -c '^200$' "$WORK/statuses" || true)"
+  limited="$(grep -c '^429$' "$WORK/statuses" || true)"
+  if [ "$((accepted + limited))" -ne 300 ] || [ "$accepted" -lt 100 ] || [ "$limited" -lt 1 ]; then
+    fail '한도를 넘은 요청만 막는다' "300개의 상태가 $counts"
+  fi
+  pass '한도를 넘은 요청만 막는다'
+
+  expect_limited '한도를 다 쓰면 429다'
+  expect_equal '429의 Retry-After' 1 "$(header retry-after)"
+  expect_equal '429의 캐시' no-store "$(header cache-control)"
+  grep -q too_many_requests "$WORK/body" || fail '429의 본문' 'too_many_requests가 없다'
+  pass '429의 본문'
+  expect_limited '주소를 지어내도 막힌다' -H 'X-Forwarded-For: 203.0.113.7'
+
+  request /
+  expect_equal '막힌 동안에도 정적 파일은 받는다' 200 "$STATUS"
+
+  # 모두가 웹 컨테이너의 주소 하나로 묶이면 여기서 막힌다.
+  # 30개를 보내 명령이 뜨는 동안 찬 토큰 몇 개로는 통과하지 못하게 한다.
+  statuses="$(dc exec -T server node -e "$REQUEST_FROM_SERVER" <"$WORK/ca.crt")" ||
+    fail '주소가 다른 쪽은 막히지 않는다' '서버 컨테이너에서 웹으로 보내지 못했다'
+  expect_equal '주소가 다른 쪽은 막히지 않는다' 200 "$statuses"
+}
+
 check_required_values
+check_rate_limit_values
 up --build || fail '스택이 준비된다' 'up --wait가 실패했다'
 expect_equal '스택이 준비된다' healthy "$(inspect server '{{.State.Health.Status}}')"
 check_transaction
@@ -448,5 +545,6 @@ check_sockets
 check_server_stop
 check_backup
 check_persistence
+check_rate_limit
 COMPLETED=1
 echo '모두 통과했다.'

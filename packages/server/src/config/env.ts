@@ -28,6 +28,17 @@ export const EnvSchema = z.object({
     .refine((arr) => arr.length > 0, { message: '최소 하나의 origin이 필요하다' }),
   MONGODB_DB_NAME: z.string().min(1).default('muhan_db_dev'),
   PORT: z.coerce.number().int().min(0).max(65535).default(3000),
+  // 바로 앞의 프록시가 적은 X-Forwarded-For로 접속한 쪽의 주소를 읽는다.
+  // 프록시 없이 켜면 지어낸 주소로 IP별 제한을 피할 수 있다.
+  TRUST_PROXY: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((s) => s === 'true'),
+  // 접속한 쪽의 IP마다 한꺼번에 받는 HTTP 요청 수. 게임 소켓의 업그레이드도 센다.
+  // 여럿이 주소 하나를 쓰는 곳에서 막히면 늘린다.
+  HTTP_RATE_CAPACITY: z.coerce.number().int().min(1).default(120),
+  // 그 뒤로 IP마다 1초에 더 받는 수.
+  HTTP_RATE_REFILL_PER_SEC: z.coerce.number().int().min(1).default(2),
   // 서버 로그 수준. debug면 공격·전투 라운드·회복의 진단 로그까지 남긴다.
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   // 서버 주도 하트비트 튜닝(Story 5). ping 간격마다 직전 라운드 pong 미수신을 세고, 연속 미수신이
