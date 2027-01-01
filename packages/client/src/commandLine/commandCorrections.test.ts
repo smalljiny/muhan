@@ -111,6 +111,29 @@ describe('commandCorrections 글자', () => {
   })
 })
 
+describe('commandCorrections 관리 명령', () => {
+  it.each(['*누그', '*방송 늑대', '*제힌', '늑대 *brod', '*lock 철수', '*users 철수'])(
+    '%s: 관리 명령을 권하지 않는다',
+    (line) => {
+      expect(unknownVerbOf(line)).not.toBeNull()
+      expect(commandCorrections(line)).toEqual([])
+    },
+  )
+
+  // `안녕`은 감정표현이라 그대로 명령이다.
+  it('*방송 안녕: 고쳐 쓴 글이 없다', () => {
+    expect(commandCorrections('*방송 안녕')).toEqual([])
+  })
+
+  it('함께 나올 다른 글은 그대로 권한다', () => {
+    expect(commandCorrections('*방송 소지푸')).toEqual(['*방송 소지품'])
+  })
+
+  it.each(['안녕 *방송', '*누구', '*제'])('%s은 모르는 명령이 아니다', (line) => {
+    expect(unknownVerbOf(line)).toBeNull()
+  })
+})
+
 describe('commandCorrections', () => {
   it('순서를 고친 글이 글자를 고친 글보다 먼저다', () => {
     expect(commandCorrections('공격 소지푸')).toEqual(['소지푸 공격', '공격 소지품'])

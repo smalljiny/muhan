@@ -9,6 +9,7 @@
 
 import { CHAT_TEXT_MAX } from 'shared/protocol'
 import { interpretAccountCommand } from './interpretAccountCommand.js'
+import { interpretAdminCommand, isAdminRun } from './interpretAdminCommand.js'
 import { interpretAliasCommand } from './interpretAliasCommand.js'
 import { interpretBankCommand } from './interpretBankCommand.js'
 import {
@@ -179,12 +180,12 @@ function chatHeadOf(line: string): string {
 
 /**
  * 줄 한 개를 아이템 명령·로컬 거부·passthrough 중 하나로 푼다. 던지지 않는다.
- * passthrough는 원문 그대로 debug:echo에 실리므로, 그 상한을 넘으면 송신 검증이 말없이 버리기 전에 거부한다.
+ * passthrough와 관리 명령은 원문을 그대로 실으므로, 그 상한을 넘으면 송신 검증이 말없이 버리기 전에 거부한다.
  */
 export function interpretCommandLine(line: string): CommandLineInterpretation {
   const result = interpretLine(line)
-  const isTooLong = result.kind === 'passthrough' && line.length > CHAT_TEXT_MAX
-  return isTooLong ? reject(COMMAND_LINE_TOO_LONG_TEXT) : result
+  const carriesLine = result.kind === 'passthrough' || isAdminRun(result)
+  return carriesLine && line.length > CHAT_TEXT_MAX ? reject(COMMAND_LINE_TOO_LONG_TEXT) : result
 }
 
 function interpretLine(line: string): CommandLineInterpretation {
@@ -208,6 +209,8 @@ function interpretLine(line: string): CommandLineInterpretation {
   if (handlerName === 'memo') return interpretMemoCommand(parsed, chatHeadOf(line))
   if (handlerName === 'pfinger') return interpretFingerCommand(parsed)
   if (isChatHandler(handlerName)) return interpretChatCommand(handlerName, chatHeadOf(line))
+  const admin = interpretAdminCommand(handlerName, line, chatHeadOf(line))
+  if (admin !== null) return admin
   const handler = handlerName === null ? undefined : HANDLERS.get(handlerName)
   return handler ? handler(parsed) : PASSTHROUGH
 }

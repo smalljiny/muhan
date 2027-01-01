@@ -2,6 +2,7 @@
 import type { AliasEntry } from 'shared/protocol'
 
 import { expandAlias } from './expandAlias.js'
+import { isAdminRun } from './interpretAdminCommand.js'
 import { interpretCommandLine } from './interpretCommandLine.js'
 import { isRoomSay } from './roomSay.js'
 
@@ -33,9 +34,15 @@ export const favoriteKeyOf = (text: string): string => JSON.stringify(['favorite
 /** 붙여 넣은 글은 자모로 풀려 있을 수 있어 모아서 본다. */
 const mentionsPassword = (line: string): boolean => PASSWORD_WORD.test(line.normalize('NFC'))
 
-/** `암호 북`이나 `암호 비밀!`은 다른 명령으로 풀리므로, `암호`가 든 줄은 풀지 않고 뺀다. */
-const isSafeCommand = (line: string): boolean =>
-  !mentionsPassword(line) && interpretCommandLine(line).kind === 'command'
+/**
+ * `암호 북`이나 `암호 비밀!`은 다른 명령으로 풀리므로, `암호`가 든 줄은 풀지 않고 뺀다.
+ * 관리 명령은 권한이 없는 사람에게 명령이 있다는 것이 드러나지 않게 뺀다.
+ */
+function isSafeCommand(line: string): boolean {
+  if (mentionsPassword(line)) return false
+  const result = interpretCommandLine(line)
+  return result.kind === 'command' && !isAdminRun(result)
+}
 
 function isFavorable(text: string, aliases: readonly AliasEntry[]): boolean {
   // 인자를 버리는 줄임말이면 친 암호가 펼친 조각에 나타나지 않는다.

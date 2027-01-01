@@ -260,28 +260,29 @@ pnpm knip
   먼저 표시해, 막은 뒤에 등록되지 않게 한다. (#533)
   ```
 
-### [ ] Story 6: 실제 소켓과 DB로 본 계정 제한
+### [x] Story 6: 실제 소켓과 DB로 본 계정 제한
 - **Type**: tdd
 - **Goal**: 실제 소켓, 저장소, 로그인 판정을 이어 막힌 계정이 끊기고 다시 붙지 못하며 진행이 남는 것을 확인한다.
 - **Tasks**:
-  - [ ] T6.1 — 한 계정의 두 접속이 끊기는 통합 시험을 쓴다
+  - [x] T6.1 — 한 계정의 두 접속이 끊기는 통합 시험을 쓴다
     - 새 파일 `packages/server/src/ws/adminLiveWorld.integration.test.ts`. 견본은 `sessionAuthFlow.integration.test.ts`(실제 계정 저장소와 `FirebaseSessionAuthAdapter`, 가짜 검증기)와 `quitLiveWorld.integration.test.ts`(라이브 월드)다
     - 한 계정으로 하나는 게임 안, 하나는 캐릭터 고르는 중에 둔다. 운영자가 막으면 둘 다 닫히고, 같은 쿠키로 다시 붙으면 업그레이드가 거절된다. 풀면 다시 붙는다
     - 게임 안에서 바뀐 진행이 DB에 있다. 재접속을 기다리는 시간 없이 끝난다
     - 남들은 퇴장 공지만 받고 `admin:result`를 받지 않는다
     - 방송이 두 접속자에게 가고, `users`에 둘이 나온다. 권한 없는 사람은 `debug:echo:result`만 받는다
-  - [ ] T6.2 — 게임에 들어가는 중에 막는 시험을 쓴다
+  - [x] T6.2 — 게임에 들어가는 중에 막는 시험을 쓴다
     - 캐릭터를 읽는 저장소를 붙잡아 진입을 멈춘 뒤 막고 풀어 준다. 세션이 등록되지 않고 라이브 월드에도 남지 않으며 입장 공지가 나가지 않는다
-  - [ ] T6.3 — 서버가 꺼질 때 막는 일이 끝나는 시험을 쓴다
+  - [x] T6.3 — 서버가 꺼질 때 막는 일이 끝나는 시험을 쓴다
     - `setStatus`를 붙잡은 채 종료를 시작하고 풀어 준다. 상태가 DB에 남는다. 견본은 `shutdownLanes.integration.test.ts`다
-  - [ ] T6.4 — 시험이 정말 잡는지 확인한다
+  - [x] T6.4 — 시험이 정말 잡는지 확인한다
     - 앞 Story에서 이미 만든 동작이라 처음부터 통과한다. `closed`를 먼저 세우는 줄과 `commandLanes.ts`의 `admin`을 하나씩 잠시 빼 T6.2와 T6.3이 실패하는 것을 보고 되돌린다
-  - [ ] T6.5 — 시험에서 드러난 결함이 있으면 고친다
+  - [x] T6.5 — 시험에서 드러난 결함이 있으면 고친다
 - **Completion Criteria**:
-  - [ ] T6.4에서 실패한 시험의 이름과 까닭이 Story 보고에 있고, 뺐던 줄은 모두 되돌아와 있다
-  - [ ] `pnpm --filter server exec vitest run src/ws/adminLiveWorld.integration.test.ts src/ws/sessionAuthFlow.integration.test.ts src/auth/firebaseSessionAuthAdapter.banned.test.ts`가 통과하고 `Test Files`가 3이다
-  - [ ] 같은 명령을 다섯 번 이어 돌려 모두 통과한다
-  - [ ] 바꾼 파일의 서식과 전체 검사가 통과한다
+  - [x] T6.4에서 실패한 시험의 이름과 까닭이 Story 보고에 있고, 뺐던 줄은 모두 되돌아와 있다
+  - [x] `pnpm --filter server exec vitest run src/ws/adminLiveWorld.integration.test.ts src/ws/sessionAuthFlow.integration.test.ts src/auth/firebaseSessionAuthAdapter.banned.test.ts`가 통과하고 `Test Files`가 3이다
+  - [x] 같은 명령을 다섯 번 이어 돌려 모두 통과한다
+  - [x] 바꾼 파일의 서식과 전체 검사가 통과한다
+- **Done**: e51bb0857faab915e81b7b9ce2c620ae46326ae7
 - **Commit**: `test(server): 막힌 계정이 끊기고 다시 붙지 못하는 것을 확인한다`
   ```
   실제 소켓과 DB로 게임 안, 캐릭터 고르기, 들어가는 중인 접속과 서버
@@ -320,7 +321,8 @@ pnpm knip
 - **Commit**: `feat(client): 입력줄에서 방송, 접속자, 제한 명령을 보낸다`
   ```
   클라이언트는 역할을 모르므로 인자가 틀려도 그대로 보낸다. 명령이
-  있다는 것이 드러나지 않게 고쳐 쓴 글의 추천에서는 뺀다. (#533)
+  있다는 것이 드러나지 않게 고쳐 쓴 글의 추천과 자주 쓰는 명령의 후보에서는
+  뺀다. (#533)
   ```
 
 ### [ ] Story 8: 휴대폰 폭에서 본 공지와 접속자 표
