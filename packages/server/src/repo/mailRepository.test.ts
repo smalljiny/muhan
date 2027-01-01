@@ -223,6 +223,66 @@ describe('MailRepository (integration)', () => {
     })
   })
 
+  describe('deleteLetters', () => {
+    /** a에게 온 세 통(a-1~a-3)과 b에게 온 한 통(b-1)을 넣는다. */
+    beforeEach(async () => {
+      const seeded = new MailRepository(db, queuedIds(['a-1', 'a-2', 'a-3', 'b-1']))
+      for (const [i, recipientId] of ['a', 'a', 'a', 'b'].entries()) {
+        await seeded.insertLetter(makeLetter({ recipientId, sentAt: minutesAfterBase(i) }))
+      }
+    })
+
+    /** 남은 편지의 id 전부. */
+    async function remaining(): Promise<string[]> {
+      const docs = await db.collection<{ _id: string }>('mails').find().sort({ _id: 1 }).toArray()
+      return docs.map((doc) => doc._id)
+    }
+
+    it('그 id의 편지만 지우고 나머지는 남긴다', async () => {
+      await expect(repo.deleteLetters('a', ['a-1', 'a-3'])).resolves.toBeUndefined()
+      expect(await remaining()).toEqual(['a-2', 'b-1'])
+    })
+
+    it('남이 받은 편지의 id와 없는 id는 오류 없이 지나가고 남의 편지가 남는다', async () => {
+      await expect(repo.deleteLetters('a', ['b-1', '없는-id'])).resolves.toBeUndefined()
+      expect(await remaining()).toEqual(['a-1', 'a-2', 'a-3', 'b-1'])
+
+      await repo.deleteLetters('a', ['b-1', 'a-2'])
+      expect(await remaining()).toEqual(['a-1', 'a-3', 'b-1'])
+    })
+
+    it('중복 id와 40개를 받는다', async () => {
+      await repo.deleteLetters('a', ['a-1', 'a-1'])
+      await repo.deleteLetters('a', ['a-2', ...Array.from({ length: 39 }, (_, i) => `x-${i}`)])
+      expect(await remaining()).toEqual(['a-3', 'b-1'])
+    })
+
+    const invalidLetterIds: ReadonlyArray<{ name: string; value: unknown }> = [
+      { name: '빈 배열', value: [] },
+      { name: '41개', value: ['a-1', ...Array.from({ length: 40 }, (_, i) => `x-${i}`)] },
+      { name: '빈 문자열', value: ['a-1', ''] },
+      { name: '{ $ne: null } 원소', value: ['a-1', { $ne: null }] },
+      { name: '숫자 원소', value: ['a-1', 1] },
+      { name: '정규식 원소', value: [/a/] },
+      { name: '배열 대신 { $ne: null }', value: { $ne: null } },
+      { name: 'null', value: null },
+      { name: 'undefined', value: undefined },
+    ]
+
+    it.each(invalidLetterIds)('letterIds가 $name이면 reject되고 편지가 모두 남는다', async (c) => {
+      await expect(repo.deleteLetters('a', c.value as string[])).rejects.toThrow(ZodError)
+      expect(await remaining()).toEqual(['a-1', 'a-2', 'a-3', 'b-1'])
+    })
+
+    it.each([
+      { name: '{ $ne: null }', value: { $ne: null } },
+      { name: '빈 문자열', value: '' },
+    ])('recipientId가 $name이면 reject되고 편지가 모두 남는다', async ({ value }) => {
+      await expect(repo.deleteLetters(value as string, ['a-1'])).rejects.toThrow(ZodError)
+      expect(await remaining()).toEqual(['a-1', 'a-2', 'a-3', 'b-1'])
+    })
+  })
+
   describe('스키마 위반 거부 — 삽입 전 throw, 컬렉션 0건', () => {
     const rejected: ReadonlyArray<{ name: string; letter: MailLetterInsert }> = [
       { name: 'lines: []', letter: makeLetter({ lines: [] }) },

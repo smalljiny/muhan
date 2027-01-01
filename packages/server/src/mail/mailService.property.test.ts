@@ -31,6 +31,7 @@ function yieldingStore(letters: MailLetterInput[], delays: readonly number[]): M
     listForRecipient: () => Promise.resolve([]),
     hasLetters: () => Promise.resolve(false),
     deleteAllForRecipient: () => Promise.resolve(),
+    deleteLetters: () => Promise.resolve(),
   }
 }
 

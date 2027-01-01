@@ -27,6 +27,7 @@ function storeWith(senderNames: readonly string[]): MailStore {
     countForRecipient: unused,
     countFromSender: unused,
     deleteAllForRecipient: unused,
+    deleteLetters: unused,
   }
 }
 

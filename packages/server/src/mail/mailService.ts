@@ -132,11 +132,16 @@ export async function readMail(store: MailStore, characterId: string): Promise<M
   return { ok: true, event: { type: 'mail:letters', letters: letters.map(toLetterView) } }
 }
 
-/** 지우기 — 편지가 없어도 같은 결과다(post.c:189). */
+/**
+ * 지우기 — `letterIds`가 없으면 모두(post.c:171-194), 있으면 그 편지만 지운다. 지운 편지가 없어도 같은 결과다
+ * (post.c:189). 가르는 조건은 `undefined` 하나다 — 빈 배열이 모두 지우기가 되지 않고 저장소에서 거부된다.
+ */
 export async function deleteMail(
   store: MailStore,
   characterId: string,
+  letterIds?: readonly string[],
 ): Promise<MailServiceResult> {
-  await store.deleteAllForRecipient(characterId)
+  if (letterIds === undefined) await store.deleteAllForRecipient(characterId)
+  else await store.deleteLetters(characterId, letterIds)
   return { ok: true, event: { type: 'mail:deleted' } }
 }

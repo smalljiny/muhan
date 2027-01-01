@@ -226,3 +226,41 @@ describe.each([
     expect(parses({ type, recipient: '철수' })).toBe(false)
   })
 })
+
+describe('mail:delete의 letterIds — 지울 편지의 id', () => {
+  const parse = (letterIds: unknown) =>
+    mailDeleteCommandSchema.safeParse({ type: 'mail:delete', letterIds })
+  const ids = (length: number) => Array.from({ length }, (_, i) => `letter-${i}`)
+
+  it.each([
+    ['1개', ['a']],
+    ['40개', ids(40)],
+    ['64자 id', ['a'.repeat(64)]],
+    ['중복 id', ['a', 'a']],
+  ])('받아 그대로 싣는다 — %s', (_name, letterIds) => {
+    expect(parse(letterIds).data).toEqual({ type: 'mail:delete', letterIds })
+  })
+
+  it.each([
+    ['빈 배열', []],
+    ['41개', ids(41)],
+    ['빈 문자열', ['a', '']],
+    ['65자 id', ['a'.repeat(65)]],
+    ['문자열이 아닌 원소', [1]],
+    ['객체 원소', [{ $ne: null }]],
+    ['null', null],
+    ['배열이 아닌 문자열', 'a'],
+  ])('letterIds의 오류로 거부한다 — %s', (_name, letterIds) => {
+    const result = parse(letterIds)
+    expect(result.success).toBe(false)
+    // 모르는 키라서가 아니라 letterIds의 값 때문에 거부된다.
+    expect(result.error?.issues.map((issue) => issue.path[0])).toEqual(['letterIds'])
+  })
+
+  // 처음부터 통과하는 회귀 시험이다.
+  it('mail:read는 letterIds를 거부한다', () => {
+    expect(mailReadCommandSchema.safeParse({ type: 'mail:read', letterIds: ['a'] }).success).toBe(
+      false,
+    )
+  })
+})

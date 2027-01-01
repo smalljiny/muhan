@@ -28,6 +28,8 @@ export interface MailStore {
   /** 한 보낸이가 그 받는 사람 앞에 보낸 편지 수. */
   countFromSender(recipientId: string, senderId: string): Promise<number>
   deleteAllForRecipient(recipientId: string): Promise<void>
+  /** 그 받는 사람의 편지 중 목록의 id만 지운다. 빈 목록은 throw한다. */
+  deleteLetters(recipientId: string, letterIds: readonly string[]): Promise<void>
 }
 
 /** createMailStore가 우편 저장소에서 쓰는 메서드. */
@@ -39,6 +41,7 @@ export type MailStoreMails = Pick<
   | 'countForRecipient'
   | 'countFromSender'
   | 'deleteAllForRecipient'
+  | 'deleteLetters'
 >
 
 /** createMailStore가 캐릭터 저장소에서 쓰는 메서드. */
@@ -54,5 +57,6 @@ export function createMailStore(mails: MailStoreMails, characters: MailStoreChar
     countForRecipient: (recipientId) => mails.countForRecipient(recipientId),
     countFromSender: (recipientId, senderId) => mails.countFromSender(recipientId, senderId),
     deleteAllForRecipient: (recipientId) => mails.deleteAllForRecipient(recipientId),
+    deleteLetters: (recipientId, letterIds) => mails.deleteLetters(recipientId, letterIds),
   }
 }

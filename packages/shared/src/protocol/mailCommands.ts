@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { containsForbiddenNameChars } from './chatText.js'
 import { legacyChatTextSchema } from './legacyText.js'
-import { CHAT_TARGET_MAX, correlationIdFieldSchema } from './payloads.js'
+import { CHAT_TARGET_MAX, commandIdSchema, correlationIdFieldSchema } from './payloads.js'
 
 /**
  * 우편 명령 와이어(post-office-mail 스펙 §3.2·D3·D4·D7). 원본 위치: 동사 `편지보내기`·`편지삭제`·
@@ -9,7 +9,10 @@ import { CHAT_TARGET_MAX, correlationIdFieldSchema } from './payloads.js'
  *
  * - `mail:compose` — 보내기 시작. 받는 사람은 선택이다(없으면 서버가 원문으로 거부).
  * - `mail:send` — 보내기 확정. 모은 줄 전체를 한 번에 싣는다(시작과 같은 게이트를 다시 탄다, D4).
- * - `mail:read`·`mail:delete` — 읽기·지우기. 인자가 없다.
+ * - `mail:read` — 읽기. 인자가 없다.
+ * - `mail:delete` — 지우기. `letterIds`가 있으면 그 편지만, 없으면 모두 지운다. 빈 배열은 형식 오류다.
+ *
+ * 명령의 `id`는 상관 키이며 편지의 id가 아니다. 편지의 id는 `letterIds`에만 싣는다.
  *
  * 판정 분담: 스키마는 형식(줄 바이트 폭·줄 수·금지 문자·이름 길이)만 본다. 우체국·받는 사람·
  * 우편함 상한은 서버가, 줄 금지 문자 제거와 79바이트 절단은 클라이언트가 맡는다(D3·D7).
@@ -90,5 +93,7 @@ export const mailReadCommandSchema = z.strictObject({
 
 export const mailDeleteCommandSchema = z.strictObject({
   type: z.literal('mail:delete'),
+  /** 지울 편지의 id(`mail:letters`가 실은 값). 한 번에 읽는 통수까지 받고, 같은 id가 거듭 와도 된다. */
+  letterIds: z.array(commandIdSchema).min(1).max(MAILBOX_READ_LIMIT).optional(),
   id: correlationIdFieldSchema,
 })

@@ -77,6 +77,16 @@ function fakeStore(
       }
       return Promise.resolve()
     },
+    deleteLetters: (recipientId, letterIds) => {
+      record('deleteLetters', [recipientId, letterIds])
+      for (let i = letters.length - 1; i >= 0; i -= 1) {
+        const letter = letters[i]
+        if (letter?.recipientId === recipientId && letterIds.includes(letter._id)) {
+          letters.splice(i, 1)
+        }
+      }
+      return Promise.resolve()
+    },
   }
 }
 
@@ -469,6 +479,35 @@ describe('deleteMail — 편지 지우기', () => {
     expect(await deleteMail(store, KIM._id)).toEqual({ ok: true, event: { type: 'mail:deleted' } })
     expect(store.count('deleteAllForRecipient')).toBe(1)
     expect(store.letters).toHaveLength(0)
+  })
+
+  // 처음부터 통과하는 회귀 시험이다.
+  it('letterIds가 undefined이면 deleteAllForRecipient만 부른다', async () => {
+    const store = fakeStore([KIM], lettersFor(KIM._id, 3))
+    await deleteMail(store, KIM._id, undefined)
+    expect(store.calls).toEqual([{ method: 'deleteAllForRecipient', args: [KIM._id] }])
+  })
+
+  it('letterIds가 있으면 deleteLetters만 부르고 나머지 편지는 남는다', async () => {
+    const store = fakeStore([KIM], lettersFor(KIM._id, 3))
+    expect(await deleteMail(store, KIM._id, ['seed0', 'seed2'])).toEqual({
+      ok: true,
+      event: { type: 'mail:deleted' },
+    })
+    expect(store.calls).toEqual([{ method: 'deleteLetters', args: [KIM._id, ['seed0', 'seed2']] }])
+    expect(store.letters.map((letter) => letter._id)).toEqual(['seed1'])
+  })
+
+  it.each([
+    { name: '빈 배열', letterIds: [] },
+    { name: 'null', letterIds: null as unknown as string[] },
+  ])('$name을 직접 넘겨도 모두 지우지 않고 저장소의 검증에 맡긴다', async ({ letterIds }) => {
+    const boom = new Error('invalid ids')
+    const store = fakeStore([KIM], lettersFor(KIM._id, 3))
+    store.deleteLetters = () => Promise.reject(boom)
+    await expect(deleteMail(store, KIM._id, letterIds)).rejects.toBe(boom)
+    expect(store.count('deleteAllForRecipient')).toBe(0)
+    expect(store.letters).toHaveLength(3)
   })
 })
 

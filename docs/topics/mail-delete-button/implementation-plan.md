@@ -28,33 +28,34 @@
 
 ## Story List
 
-### [ ] Story 1: 받은 편지마다 id를 싣는다
+### [x] Story 1: 받은 편지마다 id를 싣는다
 
 - **Type**: tdd
 - **Goal**: `mail:letters`의 편지마다 필수 `id`가 실리고 프로토콜 번호가 101이 된다. 화면의 동작은 바뀌지 않는다.
 - **Tasks**:
-  - [ ] T1.1 — 편지 id의 와이어 시험을 쓰고 실패를 확인한다
+  - [x] T1.1 — 편지 id의 와이어 시험을 쓰고 실패를 확인한다
     - `packages/shared/src/protocol/mailEvents.test.ts`: `id`가 없는 편지, 빈 `id`, 65자 `id`를 거부하고 1자와 64자를 받는다. `letter` 헬퍼에 `id`를 더한다.
     - `packages/shared/src/protocol/version.test.ts`(제목과 값)와 `index.test.ts:93`을 101로 고친다. 번호를 글자로 적은 시험은 이 둘뿐이다.
-  - [ ] T1.2 — 편지 스키마에 필수 id를 더하고 번호를 101로 올린다
+  - [x] T1.2 — 편지 스키마에 필수 id를 더하고 번호를 101로 올린다
     - `packages/shared/src/protocol/mailEvents.ts`: `mailLetterViewSchema`에 `id: commandIdSchema`(`payloads.ts`의 1~64자). 서버의 id는 ObjectId hex 24자이고, 클라이언트가 `mail:delete`에 그대로 돌려보내므로 명령 쪽과 같은 규칙을 쓴다고 주석에 적는다.
     - `packages/shared/src/protocol/version.ts`: `PROTOCOL_VERSION = 101`. 기존 형식대로 `101 — mail-delete-button:` 항목을 더한다. 이 Story에서는 편지의 `id`만 적는다. 병합 직전 develop 값(100) + 1이며, 앞서면 develop + 1로 다시 매긴다고 적는다.
-  - [ ] T1.3 — 서버가 저장된 편지의 id를 싣게 한다
+  - [x] T1.3 — 서버가 저장된 편지의 id를 싣게 한다
     - 시험 먼저: `packages/server/src/mail/mailService.test.ts`의 `readMail` 기대값에 `id`(`'a'`, `'b'`), `ws/handlers/mail.test.ts`의 기대값에 `id`(`'l-첫째'`, `'l-둘째'`), `ws/handlers/mail.timeout.test.ts`에 `id: expect.any(String)`을 더한다.
     - 구현: `packages/server/src/mail/mailService.ts`의 `toLetterView`에 `id: letter._id`를 더한다.
-  - [ ] T1.4 — 나머지 편지 시험 자료에 id를 더한다
+  - [x] T1.4 — 나머지 편지 시험 자료에 id를 더한다
     - shared: `mailWire.test.ts`, `marriageWire.test.ts`
     - client: `src/App.mailReply.test.tsx`, `src/components/GameLog.mail.test.tsx`, `src/components/logTable.mail.test.ts`, `src/components/gameLogRows.table.test.ts`, `src/components/describeMailEvent.test.ts`, `src/test/serverEventSamples.social.testutil.ts`
     - client e2e: `e2e/logTables.spec.ts`, `e2e/textSize.spec.ts`
     - 한 이벤트에 편지가 여럿이면 `id`를 서로 다르게 둔다.
-  - [ ] T1.5 — 편지를 그리는 기존 e2e가 그대로 통과하는지 확인한다
+  - [x] T1.5 — 편지를 그리는 기존 e2e가 그대로 통과하는지 확인한다
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared test`가 통과하고, `id`가 없거나 비었거나 65자인 편지를 거부하는 시험이 있다
-  - [ ] `pnpm --filter server test`가 통과하고, `readMail`과 `mail:read` 핸들러의 시험이 저장된 `_id`와 같은 `id`를 확인한다
-  - [ ] `grep -rnE 'toBe\(100\)' packages/shared/src/protocol/version.test.ts packages/shared/src/protocol/index.test.ts`가 출력 없이 종료 코드 1로 끝난다
-  - [ ] `pnpm build && pnpm type-check && pnpm lint && pnpm test`가 통과한다
-  - [ ] 편지를 그리는 기존 e2e가 그대로 통과한다: `pnpm --filter client e2e logTables.spec.ts textSize.spec.ts`
-  - [ ] 이 Story에서 고친 `.ts`·`.tsx` 파일만 인자로 준 `pnpm exec prettier --check <고친 파일들>`이 통과한다
+  - [x] `pnpm --filter shared test`가 통과하고, `id`가 없거나 비었거나 65자인 편지를 거부하는 시험이 있다
+  - [x] `pnpm --filter server test`가 통과하고, `readMail`과 `mail:read` 핸들러의 시험이 저장된 `_id`와 같은 `id`를 확인한다
+  - [x] `grep -rnE 'toBe\(100\)' packages/shared/src/protocol/version.test.ts packages/shared/src/protocol/index.test.ts`가 출력 없이 종료 코드 1로 끝난다
+  - [x] `pnpm build && pnpm type-check && pnpm lint && pnpm test`가 통과한다
+  - [x] 편지를 그리는 기존 e2e가 그대로 통과한다: `pnpm --filter client e2e logTables.spec.ts textSize.spec.ts`
+  - [x] 이 Story에서 고친 `.ts`·`.tsx` 파일만 인자로 준 `pnpm exec prettier --check <고친 파일들>`이 통과한다
+- **Done**: e4a7c8c1707d013452873e5c0deaf7d8961848bc
 - **Commit**: `feat(shared): 받은 편지마다 id를 싣고 프로토콜을 101로 올린다`
 
   ```

@@ -25,6 +25,7 @@ describe('createMailStore', () => {
       countForRecipient: rec('mails', 'countForRecipient', 7),
       countFromSender: rec('mails', 'countFromSender', 3),
       deleteAllForRecipient: rec('mails', 'deleteAllForRecipient', undefined),
+      deleteLetters: rec('mails', 'deleteLetters', undefined),
     }
     const characters = {
       findActiveByName: rec('characters', 'findActiveByName', { _id: 'c1', name: 'Kim' }),
@@ -65,5 +66,13 @@ describe('createMailStore', () => {
     const { calls, store } = setup()
     expect(await store.countFromSender('r1', 's1')).toBe(3)
     expect(calls).toEqual([{ target: 'mails', method: 'countFromSender', args: ['r1', 's1'] }])
+  })
+
+  it('deleteLetters는 우편 저장소의 deleteLetters로 받는 사람과 id 목록을 그대로 넘긴다', async () => {
+    const { calls, store } = setup()
+    await store.deleteLetters('r1', ['m1', 'm2'])
+    expect(calls).toEqual([
+      { target: 'mails', method: 'deleteLetters', args: ['r1', ['m1', 'm2']] },
+    ])
   })
 })

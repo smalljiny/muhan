@@ -189,6 +189,47 @@ describe('우편 — 오프라인 받는 사람 흐름 (실 소켓 · 실 Mongo)
     await expect(untilType(again.s.reader, 'mail:waiting', 200)).rejects.toThrow()
   })
 
+  it('letterIds로 지우면 읽은 편지만 사라지고 읽은 뒤에 온 편지와 남의 편지는 남는다', async () => {
+    await seed(B, B_NAME, B_ACCOUNT, POST_ROOM)
+    /** 편지 한 통을 저장소에 심는다. */
+    const plant = (recipientId: string, line: string) =>
+      repos.mails.insertLetter({
+        recipientId,
+        senderId: 'mail-live-sender',
+        senderName: A_NAME,
+        sentAt: new Date(),
+        lines: [line],
+      })
+    const linesOf = async (recipientId: string) =>
+      (await repos.mails.listForRecipient(recipientId)).map((letter) => letter.lines[0]).sort()
+    await plant(B, '읽은 편지 1')
+    await plant(B, '읽은 편지 2')
+    await plant(A, '남의 편지')
+    const [others] = await repos.mails.listForRecipient(A)
+    if (others === undefined) throw new Error('남의 편지가 심기지 않았다')
+    const { url } = await startApp()
+    const b = await enter(url, B_COOKIE, B)
+
+    send(b.client, { type: 'mail:read', id: 'r1' })
+    const { frame } = await untilType(b.s.reader, 'mail:letters')
+    const readIds = frame.letters.map((letter) => letter.id)
+    expect(readIds).toHaveLength(2)
+    await plant(B, '새 편지')
+
+    // 빈 배열은 형식 오류다 — 모두 지우기가 되지 않는다.
+    send(b.client, { type: 'mail:delete', letterIds: [], id: 'd0' })
+    expect((await untilType(b.s.reader, 'error')).frame).toMatchObject({
+      code: 'bad_payload',
+      correlationId: 'd0',
+    })
+    expect(await linesOf(B)).toEqual(['새 편지', '읽은 편지 1', '읽은 편지 2'])
+
+    send(b.client, { type: 'mail:delete', letterIds: [...readIds, others._id], id: 'd1' })
+    await untilType(b.s.reader, 'mail:deleted')
+    expect(await linesOf(B)).toEqual(['새 편지'])
+    expect(await linesOf(A)).toEqual(['남의 편지'])
+  })
+
   it('일반 방의 mail:read는 "이곳은 우체국이 아닙니다."로 거부된다', async () => {
     await seed(B, B_NAME, B_ACCOUNT, PLAIN_ROOM)
     const { url } = await startApp()
