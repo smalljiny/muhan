@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# 운영용 이미지. compose.prod.yml이 server 단계를 빌드한다. 개발용은 Dockerfile.dev다.
+# 운영용 이미지. compose.prod.yml이 server와 web 단계를 빌드한다. 개발용은 Dockerfile.dev다.
 # pnpm이 만드는 링크는 상대 경로라 모든 단계의 작업 폴더가 /app으로 같아야 한다.
 
 FROM node:24-slim AS base
@@ -18,7 +18,7 @@ FROM base AS build
 RUN pnpm install --frozen-lockfile
 COPY tsconfig.base.json ./
 COPY packages/ packages/
-RUN pnpm --filter shared build && pnpm --filter server build
+RUN pnpm --filter shared build && pnpm --filter server build && pnpm --filter client build
 
 # server와 그것이 쓰는 shared의 운영 의존성만 설치한다.
 FROM base AS prod-deps
@@ -39,3 +39,7 @@ USER node
 EXPOSE 3000
 # 셸이나 pnpm을 거치지 않아 종료 신호가 서버에 바로 닿는다.
 CMD ["node", "packages/server/dist/index.js"]
+
+FROM caddy:2-alpine AS web
+COPY deploy/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /app/packages/client/dist /srv

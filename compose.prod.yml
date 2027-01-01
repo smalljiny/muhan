@@ -92,6 +92,28 @@ services:
       start_interval: 2s
     logging: *logging
 
+  # 바깥에 포트를 여는 것은 이 서비스뿐이다. 정적 파일을 내보내고 게임의 요청만 서버로 넘긴다.
+  web:
+    build:
+      context: .
+      target: web
+    depends_on:
+      server:
+        condition: service_healthy
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?.env에 게임의 주소를 채우세요}
+    # caddy_data에 인증서가 있다. 지우면 다시 발급받아야 한다.
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - edge
+    logging: *logging
+
 networks:
   data:
     internal: true
@@ -105,3 +127,5 @@ secrets:
 volumes:
   mongo_data:
   mongo_config:
+  caddy_data:
+  caddy_config:

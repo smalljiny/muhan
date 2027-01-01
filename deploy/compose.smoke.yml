@@ -9,3 +9,8 @@ services:
       DEV_SEED_COOKIE: dev-seed-session-cookie
       DEV_SEED_ACCOUNT_ID: dev-account-1
       WS_ALLOWED_ORIGINS: https://localhost:${SMOKE_HTTPS_PORT:?}
+  web:
+    # !override가 없으면 목록이 합쳐져 80과 443도 연다.
+    ports: !override
+      - '127.0.0.1:${SMOKE_HTTP_PORT:?}:80'
+      - '127.0.0.1:${SMOKE_HTTPS_PORT:?}:443'

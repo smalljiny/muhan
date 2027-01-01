@@ -110,17 +110,17 @@ pnpm deps:check && pnpm knip && pnpm build && pnpm type-check && pnpm lint && pn
   검사는 자기 프로젝트 이름으로 띄우고 자기가 만든 것만 지운다.
   ```
 
-### [ ] Story 2: 게임 서버 이미지와 서비스
+### [x] Story 2: 게임 서버 이미지와 서비스
 
 - **Type**: infra
 - **Goal**: 소스와 개발 의존성 없이 root가 아닌 사용자로 도는 게임 서버를 운영 구성에 더한다.
 - **Tasks**:
-  - [ ] T2.1 — 검사용으로 겹치는 deploy/compose.smoke.yml을 쓴다
+  - [x] T2.1 — 검사용으로 겹치는 deploy/compose.smoke.yml을 쓴다
     - `server.environment`만 덮는다: `NODE_ENV: test`, `DEV_LOGIN_ENABLED: 'true'`, `DEV_SEED_COOKIE: dev-seed-session-cookie`, `DEV_SEED_ACCOUNT_ID: dev-account-1`, `WS_ALLOWED_ORIGINS: https://localhost:${SMOKE_HTTPS_PORT:?}`. 시드 값은 개발용 compose와 같으며 비밀이 아니다.
     - `smoke.sh`의 `dc`에 `-f "$ROOT/deploy/compose.smoke.yml"`을 더한다.
     - `smoke.env`에 `SITE_ADDRESS=localhost`, 가짜 Firebase 세 값, `FIREBASE_KEY_FILE=$WORK/firebase-key.json`(내용 `{}`, 권한 644), `SMOKE_HTTP_PORT`, `SMOKE_HTTPS_PORT`를 더한다.
     - 빈 포트 둘은 `node -e`로 `127.0.0.1`의 0번 포트 둘을 동시에 열어 번호를 받은 뒤 닫아 얻는다.
-  - [ ] T2.2 — 서버 확인을 smoke.sh에 더하고 실패하는 것을 본다
+  - [x] T2.2 — 서버 확인을 smoke.sh에 더하고 실패하는 것을 본다
     - 필수 값: `SITE_ADDRESS`, `FIREBASE_PROJECT_ID`, `FIREBASE_WEB_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_KEY_FILE`을 하나씩 비운 env 파일로 `docker compose --env-file <파일> -f compose.prod.yml config -q`를 돌린다. 다섯 번 모두 0이 아닌 코드이고 표준 오류에 그 이름이 있다. 스택을 띄우기 전에 한다.
     - 준비: `up --wait`가 끝나면 `server`의 상태가 `healthy`다.
     - 포트: `server`의 `.HostConfig.PortBindings`가 비어 있다.
@@ -128,31 +128,32 @@ pnpm deps:check && pnpm knip && pnpm build && pnpm type-check && pnpm lint && pn
     - 이미지: 컨테이너에서 `/app/packages/*/src`가 없다. `/app/node_modules/.pnpm`에 `tsx@*`, `vitest@*`, `typescript@*`, `vite@*`가 없다. `node_modules`를 뺀 `/app`에 `.env`, `.env.*`, `.secrets`가 없다. 이미지의 `.Config.Env`에 `FIREBASE`와 `GOOGLE`로 시작하는 이름이 없다.
     - 운영 명령: `dc exec -T server node packages/server/dist/ops/nameCheckMain.js check`가 종료 코드 0이다.
     - 종료: `dc stop server`에 걸린 시간이 60초보다 짧고 컨테이너의 `.State.ExitCode`가 0이다. 다시 띄우면 `healthy`가 된다.
-  - [ ] T2.3 — Dockerfile의 build, prod-deps, server 단계를 쓴다
+  - [x] T2.3 — Dockerfile의 build, prod-deps, server 단계를 쓴다
     - 공통: `node:24-slim`, `WORKDIR /app`, `ENV CI=true COREPACK_ENABLE_DOWNLOAD_PROMPT=0`. 루트 `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, 네 패키지의 `package.json`을 먼저 복사하고 `corepack enable && corepack install`을 돌린다. pnpm의 버전은 `packageManager`에서 읽고 Dockerfile에 적지 않는다.
     - `build`: `pnpm install --frozen-lockfile` 뒤 소스를 복사하고 `shared`, `server`를 차례로 빌드한다. `client`는 Story 3에서 더한다.
     - `prod-deps`: `pnpm install --frozen-lockfile --prod --filter 'server...'`. `server...`는 `server`와 그것이 쓰는 `shared`다.
     - `server`: `ENV NODE_ENV=production`. `prod-deps`에서 `node_modules`, `packages/server/node_modules`, `packages/shared/node_modules`, 두 패키지의 `package.json`을 같은 경로로 가져온다. `build`에서 두 `dist`를, 컨텍스트에서 `data/`를 가져온다. 파일의 주인은 root로 두어 서버가 자기 코드를 고치지 못하게 한다.
     - `USER node`, `EXPOSE 3000`, `CMD ["node", "packages/server/dist/index.js"]`. 셸을 거치지 않는 배열 꼴이다.
     - pnpm의 링크는 상대 경로라 단계마다 `/app`이 같아야 한다.
-  - [ ] T2.4 — compose.prod.yml에 server 서비스와 비밀을 더한다
+  - [x] T2.4 — compose.prod.yml에 server 서비스와 비밀을 더한다
     - `build: { context: ., target: server }`, `depends_on.mongo.condition: service_healthy`, `restart: unless-stopped`, `stop_grace_period: 60s`, `ports` 없음, 로그는 `x-logging`.
     - 네트워크: `data`와 `edge`. Firebase에 나가야 하므로 `edge`는 `internal`이 아니다.
     - 환경 변수: `MONGODB_URI: mongodb://mongo:27017/?replicaSet=rs0`, `MONGODB_DB_NAME: ${MONGODB_DB_NAME:-muhan}`, `PORT: '3000'`, `LOG_LEVEL: ${LOG_LEVEL:-info}`, `WS_ALLOWED_ORIGINS: https://${SITE_ADDRESS:?…}`, Firebase 세 값(`${…:?…}`), `GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/firebase_key`. `DEV_*`는 적지 않는다.
     - `:?`를 쓴다. `?`만 쓰면 빈 값이 통과한다.
     - 비밀: 맨 위 `secrets.firebase_key.file: ${FIREBASE_KEY_FILE:?…}`이고 `server`에 붙인다.
     - 준비 검사: `['CMD', 'node', '-e', …]`로 `http://127.0.0.1:3000/health`를 `fetch`해 `status`가 `ok`이면 0, 그 밖과 오류는 1. `interval: 30s`, `timeout: 5s`, `retries: 3`, `start_period: 60s`, `start_interval: 2s`.
-  - [ ] T2.5 — deploy/env.example을 쓴다
+  - [x] T2.5 — deploy/env.example을 쓴다
     - 필수 다섯(`SITE_ADDRESS`, Firebase 셋, `FIREBASE_KEY_FILE`)과 선택 둘(`MONGODB_DB_NAME`, `LOG_LEVEL`)의 이름과 설명. 필수 값은 비워 두고 선택 값은 주석으로 둔다.
     - 저장소 루트의 `.env`로 복사한다고 적는다. compose가 읽는 자리이고 `.gitignore`와 `.dockerignore`가 뺀다. `SITE_ADDRESS`에는 `https://`와 포트를 적지 않는다. `FIREBASE_KEY_FILE`은 저장소 밖의 절대 경로다.
 - **Completion Criteria**:
-  - [ ] T2.2의 시점에 `bash deploy/smoke.sh`가 실패한 출력이 Story 보고에 있다
-  - [ ] T2.5 뒤 `bash deploy/smoke.sh`가 종료 코드 0이고 T2.2의 항목마다 `ok` 줄이 나온다
-  - [ ] `grep -rn 'DEV_' compose.prod.yml Dockerfile deploy/env.example`이 출력 없이 종료 코드 1이다
-  - [ ] `grep -n 'pnpm@' Dockerfile`이 출력 없이 종료 코드 1이다
-  - [ ] `git check-ignore .env`가 `.env`를 찍고, `git check-ignore deploy/env.example`은 출력 없이 종료 코드 1이다
-  - [ ] 이 Story의 검사를 돌린 전과 후의 컨테이너와 볼륨 목록이 같다
-  - [ ] P1 통과, P2의 출력이 비어 있다
+  - [x] T2.2의 시점에 `bash deploy/smoke.sh`가 실패한 출력이 Story 보고에 있다
+  - [x] T2.5 뒤 `bash deploy/smoke.sh`가 종료 코드 0이고 T2.2의 항목마다 `ok` 줄이 나온다
+  - [x] `grep -rn 'DEV_' compose.prod.yml Dockerfile deploy/env.example`이 출력 없이 종료 코드 1이다
+  - [x] `grep -n 'pnpm@' Dockerfile`이 출력 없이 종료 코드 1이다
+  - [x] `git check-ignore .env`가 `.env`를 찍고, `git check-ignore deploy/env.example`은 출력 없이 종료 코드 1이다
+  - [x] 이 Story의 검사를 돌린 전과 후의 컨테이너와 볼륨 목록이 같다
+  - [x] P1 통과, P2의 출력이 비어 있다
+- **Done**: d11c7eb8abe5eed75c5e43b3f602efcc08b2bf91
 - **Commit**: `feat(build): 운영용 게임 서버 이미지와 서비스를 더한다`
   ```
   빌드한 서버와 운영 의존성만 담고 node 사용자로 돌린다.
