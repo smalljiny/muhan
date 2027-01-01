@@ -119,8 +119,8 @@ export function mailActions(room: RoomState | null, name: string): readonly Targ
 }
 
 /**
- * 서버는 봐와 따라에서 본인도 번호에 세므로, 본인은 글을 만든 뒤에 뺀다. 우체국이면 그 뒤에 편지보내기를 둔다. 영문
- * 이름은 봐와 따라로 부를 수 없어 우체국에서만 대상이 된다.
+ * 서버는 봐와 따라에서 본인도 번호에 세므로, 본인은 글을 만든 뒤에 뺀다. 우체국이면 그 뒤에 편지보내기를 둔다.
+ * `Narae`처럼 영문 대문자가 든 이름은 봐와 따라로 부를 수 없어 우체국에서만 대상이 된다.
  */
 function personTargets(
   room: RoomState | null,

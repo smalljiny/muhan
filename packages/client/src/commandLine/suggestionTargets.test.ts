@@ -360,7 +360,7 @@ describe('우체국에 있는 사람', () => {
     ])
   })
 
-  it('영문 이름은 봐와 따라로 부를 수 없어 편지보내기만 있다', () => {
+  it('영문 대문자가 든 이름은 봐와 따라로 부를 수 없어 편지보내기만 있다', () => {
     const room = postOffice({ occupants: occupants('Narae') })
     expect(ofKind('person', { room })).toStrictEqual([
       {
@@ -375,10 +375,20 @@ describe('우체국에 있는 사람', () => {
   it.each<[string, RoomState['services']]>([
     ['시설이 없는 방', []],
     ['다른 시설만 있는 방', ['shop', 'bank', 'board', 'pawn', 'repair']],
-  ])('%s에는 편지보내기가 없고 영문 이름은 대상이 아니다', (_name, services) => {
+  ])('%s에는 편지보내기가 없고 영문 대문자가 든 이름은 대상이 아니다', (_name, services) => {
     const room = makeEmptyRoom({ services, occupants: occupants('타이', 'Narae') })
     expect(ofKind('person', { room }).map(({ label, actions }) => [label, actions])).toStrictEqual([
       ['타이', [LOOK, FOLLOW]],
+    ])
+  })
+
+  it.each<[string, RoomState['services'], readonly string[]]>([
+    ['우체국이면 봐, 따라, 편지보내기다', ['post'], ['봐', '따라', '편지보내기']],
+    ['우체국이 아니면 봐, 따라다', [], ['봐', '따라']],
+  ])('영문 소문자만 쓴 이름은 %s', (_name, services, verbs) => {
+    const room = makeEmptyRoom({ services, occupants: occupants('narae') })
+    expect(ofKind('person', { room }).map(({ actions }) => actions)).toStrictEqual([
+      verbs.map((verb) => ({ label: verb, text: `narae ${verb}` })),
     ])
   })
 
