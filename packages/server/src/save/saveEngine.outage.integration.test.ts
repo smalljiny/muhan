@@ -20,8 +20,11 @@ const DB_NAME = 'muhan_save_outage_test'
  */
 const SERVER_SELECTION_TIMEOUT_MS = 700
 
-/** 큐가 다시 시도하기 전에 쉬는 시간(ms) — 실제 간격(1~10초)을 줄인다. */
-const SHORT_PAUSE_MS = 20
+/** 큐의 타이머를 줄이는 배수 — 첫 쉬기 1초가 20ms, 종료 시한 30초가 600ms가 된다. */
+const TIMER_SPEEDUP = 50
+
+/** 포기한 엔트리마다 남는 로그의 메시지 — 기다림의 로그와 가려 센다. */
+const GIVE_UP_MESSAGE = '종료 시한이 지나도록 DB에 닿지 못해 저장을 버린다'
 
 /** 조건이 이루어지기를 기다리는 상한(ms). 부하가 큰 CI를 견디되 시험의 상한(20초)보다 짧다. */
 const WAIT = { timeout: 8_000, interval: 10 }
@@ -73,8 +76,8 @@ describe('SaveEngine — 실제 드라이버의 DB 단절 (integration)', () => 
           // 재시도가 없으면 기다리지 않는 코드는 첫 실패에서 버린다 — 짧은 단절로도 차이가 드러난다.
           maxRetries: 0,
           sleep: () => Promise.resolve(),
-          startTimer: (_ms, onFire) => {
-            const timer = setTimeout(onFire, SHORT_PAUSE_MS)
+          startTimer: (ms, onFire) => {
+            const timer = setTimeout(onFire, ms / TIMER_SPEEDUP)
             return () => clearTimeout(timer)
           },
         },
@@ -117,5 +120,30 @@ describe('SaveEngine — 실제 드라이버의 DB 단절 (integration)', () => 
     expect(engine.peekPending('roomStates', '1')).toBeUndefined()
     // 끊긴 동안 맺다 만 연결의 오류가 늦게 와 한 번 더 멈출 수 있어 횟수는 보지 않는다(단위 시험이 본다).
     expect(logger.info).toHaveBeenCalled()
+  })
+
+  it('끊긴 채 종료하면 시한 뒤 남은 저장을 로그에 남기고 버린 채 끝난다', async () => {
+    const logger = { error: vi.fn<SaveLogger['error']>(), info: vi.fn<SaveLogger['info']>() }
+    const world = new WorldRepository(connection.db)
+    const engine = makeEngine(world, logger, new FakeClock())
+
+    proxy.cut()
+    engine.markDirty('roomStates', '3', makeRoomState(3, '서'))
+    engine.markDirty('roomStates', '4', makeRoomState(4, '위'))
+    await engine.shutdown()
+
+    const givenUp = logger.error.mock.calls.filter(([, message]) => message === GIVE_UP_MESSAGE)
+    expect(givenUp.map(([context]) => context)).toEqual([
+      { collection: 'roomStates', id: '3' },
+      { collection: 'roomStates', id: '4' },
+    ])
+    expect(engine.peekPending('roomStates', '3')).toBeUndefined()
+    expect(engine.peekPending('roomStates', '4')).toBeUndefined()
+
+    // 같은 연결로 다른 방이 저장될 때까지 기다려, 드라이버가 다시 붙은 뒤에도 쓰이지 않았음을 본다.
+    proxy.restore()
+    await vi.waitFor(() => world.upsert(makeRoomState(5, '아래')), WAIT)
+    expect(await savedExit(5)).toBe('아래')
+    expect([await savedExit(3), await savedExit(4)]).toEqual([undefined, undefined])
   })
 })

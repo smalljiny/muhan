@@ -20,6 +20,12 @@ const TEST_LIMIT_MS = 5_000
 /** 쉬는 간격의 상한(ms) — 이만큼 옮기면 어느 쉬기든 끝난다. */
 const LONGEST_PAUSE_MS = 10_000
 
+/** 포기 시한(ms) — 첫 쉬기(1초)보다 짧아 쉬는 중에 지난다. */
+const DEADLINE_MS = 500
+
+/** 포기한 엔트리마다 남는 로그의 메시지 — 기다림의 로그와 가려 센다. */
+const GIVE_UP_MESSAGE = '종료 시한이 지나도록 DB에 닿지 못해 저장을 버린다'
+
 const COLLECTION = 'characters'
 
 /** 스냅샷에만 들어 있는 글자 — 로그에 게임 내용이 새는지 본다. */
@@ -43,7 +49,9 @@ function recordingLogger(throws = false) {
 }
 
 /** 마킹 순번은 1부터다 — 0은 늘 가장 낡은 엔트리다. */
-function makeHarness(options: { capacity?: number; loggerThrows?: boolean } = {}) {
+function makeHarness(
+  options: { capacity?: number; loggerThrows?: boolean; settledThrows?: boolean } = {},
+) {
   const timers = new ManualTimers()
   const logger = recordingLogger(options.loggerThrows)
   const attempts: string[] = []
@@ -69,6 +77,7 @@ function makeHarness(options: { capacity?: number; loggerThrows?: boolean } = {}
     startTimer: timers.startTimer,
     onSettled: (entry: DirtyEntry, outcome: WriteOutcome) => {
       settled.push(`${entry.id}${(entry.snapshot as { v: number }).v}:${outcome}`)
+      if (options.settledThrows === true) throw new Error('통지 처리기 고장')
     },
   })
 
@@ -111,6 +120,11 @@ function makeHarness(options: { capacity?: number; loggerThrows?: boolean } = {}
         release()
       }
     },
+    /** 포기 로그의 내용. */
+    giveUpLogs: (): Record<string, unknown>[] =>
+      logger.error.mock.calls
+        .filter(([, message]) => message === GIVE_UP_MESSAGE)
+        .map(([context]) => context),
     /** 쉬기 하나를 끝내고 다음 시도까지 돌린다. */
     rest: async (ms = LONGEST_PAUSE_MS): Promise<void> => {
       timers.advance(ms)
@@ -526,5 +540,236 @@ describe('AsyncWriteQueue — DB에 닿지 못하는 동안', { timeout: TEST_LI
     await h.rest()
 
     expect(h.settled).toEqual(['a1:acked'])
+  })
+})
+
+describe('AsyncWriteQueue — 포기 시한', { timeout: TEST_LIMIT_MS }, () => {
+  const IDS = ['a', 'b', 'c', 'd', 'e']
+  const logOf = (id: string): Record<string, unknown> => ({ collection: COLLECTION, id })
+
+  /** a는 늘 닿지 못한다. ids를 넣고, 쉬는 중이거나 대기자가 있는 채로 시한을 넘긴다. */
+  async function giveUpWhilePausing(
+    h: Harness,
+    ids: string[],
+  ): Promise<{ accepted: Promise<void[]> }> {
+    h.fail('a', times(20, unreachable))
+    const accepted = Promise.all(ids.map((id) => h.put(id).accepted))
+    await flush()
+    h.queue.startGiveUpDeadline(DEADLINE_MS)
+    expect(h.timers.activeDelays).toEqual([1_000, DEADLINE_MS])
+    await h.rest(DEADLINE_MS)
+    return { accepted }
+  }
+
+  /** ids를 넣고 a의 시도 중에 시한을 넘긴다. 돌려준 함수가 그 시도를 끝낸다. */
+  async function passDuringAttempt(h: Harness, ids: string[]): Promise<() => Promise<void>> {
+    const release = h.hold()
+    for (const id of ids) void h.put(id)
+    await flush()
+    h.queue.startGiveUpDeadline(DEADLINE_MS)
+    await h.rest(DEADLINE_MS)
+    expect(h.attempts).toEqual(['a1'])
+    expect(h.settled).toEqual([])
+    return async () => {
+      release()
+      await flush()
+    }
+  }
+
+  it('16. 쉬는 중 시한이 지나면 곧바로 깨어 더 시도하지 않고 모두 버린다', async () => {
+    const h = makeHarness()
+    await giveUpWhilePausing(h, ['a', 'b', 'c'])
+
+    expect(h.timers.now()).toBe(DEADLINE_MS)
+    expect(h.attempts).toEqual(['a1'])
+    expect(h.settled).toEqual(['a1:discarded', 'b1:discarded', 'c1:discarded'])
+    expect(h.timers.activeDelays).toEqual([])
+  })
+
+  it('17. 시도 중 시한이 지나고 그 시도가 닿지 못하면 더 시도하지 않고 모두 버린다', async () => {
+    const h = makeHarness()
+    h.fail('a', [unreachable()])
+    const finish = await passDuringAttempt(h, ['a', 'b', 'c'])
+    await finish()
+
+    expect(h.attempts).toEqual(['a1'])
+    expect(h.settled).toEqual(['a1:discarded', 'b1:discarded', 'c1:discarded'])
+    expect(h.timers.activeDelays).toEqual([])
+  })
+
+  describe('18. capacity 1에서 대기자가 있을 때 포기한다', () => {
+    it('enqueue와 drain이 모두 끝나고 아무것도 남지 않는다', async () => {
+      const h = makeHarness({ capacity: 1 })
+      const { accepted } = await giveUpWhilePausing(h, IDS)
+      await accepted
+      await h.queue.drain()
+
+      expect(h.attempts).toEqual(['a1'])
+      expect(h.settled).toEqual(IDS.map((id) => `${id}1:discarded`))
+      expect(h.giveUpLogs()).toEqual(IDS.map(logOf))
+      expect(h.queue.pendingSize).toBe(0)
+      expect(h.queue.waiterCount).toBe(0)
+      expect(h.queue.awaitingAcceptanceCount).toBe(0)
+    })
+
+    it('깨어난 대기자가 낡은 엔트리면 superseded이고 포기 로그가 없다', async () => {
+      const h = makeHarness({ capacity: 1 })
+      h.fail('a', [unreachable()])
+      const puts = ['a', 'b', 'c', 'd'].map((id) => h.put(id))
+      await flush()
+      h.queue.setFloor(COLLECTION, 'c', puts[2]?.seq)
+      h.queue.startGiveUpDeadline(DEADLINE_MS)
+      await h.rest(DEADLINE_MS)
+      await Promise.all(puts.map((put) => put.accepted))
+      await h.queue.drain()
+
+      expect(h.settled).toEqual(['a1:discarded', 'b1:discarded', 'c1:superseded', 'd1:discarded'])
+      expect(h.giveUpLogs()).toEqual(['a', 'b', 'd'].map(logOf))
+    })
+  })
+
+  it('19. 시한 전에 복구되면 모두 저장하고 버리지 않는다', async () => {
+    const h = makeHarness()
+    h.fail('a', times(2, unreachable))
+    for (const id of ['a', 'b']) void h.put(id)
+    await flush()
+    h.queue.startGiveUpDeadline(30_000)
+    await h.rest(1_000)
+    await h.rest(2_000)
+    await h.queue.drain()
+
+    expect(h.settled).toEqual(['a1:acked', 'b1:acked'])
+    expect(h.giveUpLogs()).toEqual([])
+    expect(h.timers.activeDelays).toEqual([])
+  })
+
+  describe('20. DB에 닿는 동안은 시한이 지나도 버리지 않는다', () => {
+    it('남은 것을 끝까지 저장하고 일시 실패의 재시도와 폐기도 그대로다', async () => {
+      const h = makeHarness()
+      const transient = (): Error => new Error('일시 실패')
+      h.fail('b', times(MAX_RETRIES, transient))
+      h.fail('c', times(MAX_RETRIES + 1, transient))
+      const finish = await passDuringAttempt(h, ['a', 'b', 'c', 'd'])
+      await finish()
+      await h.queue.drain()
+
+      expect(h.saved).toEqual(['a1', 'b1', 'd1'])
+      expect(h.settled).toEqual(['a1:acked', 'b1:acked', 'c1:discarded', 'd1:acked'])
+      expect(h.attempts.filter((label) => label === 'b1')).toHaveLength(MAX_RETRIES + 1)
+      expect(h.attempts.filter((label) => label === 'c1')).toHaveLength(MAX_RETRIES + 1)
+      expect(h.giveUpLogs()).toEqual([])
+    })
+
+    it('시한이 지난 뒤 저장되다가 다시 닿지 못하면 그때 곧바로 버린다', async () => {
+      const h = makeHarness()
+      h.fail('b', [unreachable()])
+      const finish = await passDuringAttempt(h, ['a', 'b', 'c'])
+      await finish()
+
+      expect(h.attempts).toEqual(['a1', 'b1'])
+      expect(h.settled).toEqual(['a1:acked', 'b1:discarded', 'c1:discarded'])
+      expect(h.timers.activeDelays).toEqual([])
+    })
+  })
+
+  it('21. 버린 엔트리마다 collection과 id만 담은 error 로그가 한 줄 남는다', async () => {
+    const h = makeHarness()
+    await giveUpWhilePausing(h, ['a', 'b', 'c'])
+
+    expect(h.giveUpLogs()).toEqual(['a', 'b', 'c'].map(logOf))
+    expect(inspect(h.logger.error.mock.calls, { depth: null })).not.toContain(SNAPSHOT_MARK)
+  })
+
+  it('21-1. 시한이 지난 뒤 일시 실패의 재시도가 닿지 못해도 곧바로 버린다', async () => {
+    const h = makeHarness()
+    h.fail('a', [new Error('일시 실패'), unreachable()])
+    const finish = await passDuringAttempt(h, ['a', 'b'])
+    await finish()
+
+    expect(h.attempts).toEqual(['a1', 'a1'])
+    expect(h.settled).toEqual(['a1:discarded', 'b1:discarded'])
+    expect(h.timers.activeDelays).toEqual([])
+  })
+
+  it('21-2. 포기한 뒤 drain이 끝나기 전에 들어온 엔트리도 로그를 남기고 버린다', async () => {
+    const h = makeHarness()
+    await giveUpWhilePausing(h, ['a'])
+    await h.put('b').accepted
+    await h.queue.drain()
+
+    expect(h.attempts).toEqual(['a1'])
+    expect(h.settled).toEqual(['a1:discarded', 'b1:discarded'])
+    expect(h.giveUpLogs()).toEqual(['a', 'b'].map(logOf))
+    expect(h.queue.hasActivity(COLLECTION, 'b')).toBe(false)
+  })
+
+  it.each([
+    ['evict되면 discarded', true, false, 'a1:discarded'],
+    ['floor가 걸리면 superseded', false, true, 'a1:superseded'],
+    ['둘 다면 superseded', true, true, 'a1:superseded'],
+  ])('22. 시도 중 %s이고 포기 로그가 없다', async (_name, evicts, floors, expected) => {
+    const h = makeHarness()
+    h.fail('a', [unreachable()])
+    const finish = await passDuringAttempt(h, ['a', 'b'])
+    // 이 시험의 첫 엔트리 a의 순번은 1이다.
+    if (floors) h.queue.setFloor(COLLECTION, 'a', 1)
+    if (evicts) void h.queue.evict(COLLECTION, 'a')
+    await finish()
+
+    expect(h.settled).toEqual([expected, 'b1:discarded'])
+    expect(h.giveUpLogs()).toEqual([logOf('b')])
+    expect(h.queue.hasActivity(COLLECTION, 'a')).toBe(false)
+  })
+
+  it.each([
+    ['logger가', { loggerThrows: true }],
+    ['통지 처리기가', { settledThrows: true }],
+    ['둘 다', { loggerThrows: true, settledThrows: true }],
+  ])('23. %s 던져도 모두 discarded로 통지하고 drain이 끝난다', async (_name, options) => {
+    const h = makeHarness({ capacity: 1, ...options })
+    const { accepted } = await giveUpWhilePausing(h, IDS)
+    await accepted
+    await h.queue.drain()
+
+    expect(h.settled).toEqual(IDS.map((id) => `${id}1:discarded`))
+    for (const id of IDS) expect(h.queue.hasActivity(COLLECTION, id)).toBe(false)
+  })
+
+  it('24. drain이 끝나면 타이머와 활동이 없고 시한과 포기 상태가 처음으로 돌아간다', async () => {
+    const h = makeHarness({ capacity: 1 })
+    await giveUpWhilePausing(h, IDS)
+    await h.queue.drain()
+    expect(h.timers.activeDelays).toEqual([])
+    for (const id of IDS) expect(h.queue.hasActivity(COLLECTION, id)).toBe(false)
+
+    // 순번이 더 낮아도 저장된다 — 앞 엔트리의 seq 기록이 남지 않았다.
+    h.fail('a', [])
+    await h.putWithSeq('a', 9, 0)
+    await flush()
+    expect(h.saved).toEqual(['a9'])
+
+    // 시한이 남아 있지 않으므로 다시 닿지 못하면 버리지 않고 기다린다.
+    h.fail('a', [unreachable()])
+    void h.put('a', 10)
+    await flush()
+    expect(h.timers.activeDelays).toEqual([1_000])
+    await h.rest()
+    expect(h.saved).toEqual(['a9', 'a10'])
+  })
+
+  it('25. 시한이 이미 걸려 있으면 다시 걸어도 처음 시한을 지킨다', async () => {
+    const h = makeHarness()
+    h.fail('a', times(20, unreachable))
+    void h.put('a')
+    await flush()
+    h.queue.startGiveUpDeadline(DEADLINE_MS)
+    h.queue.startGiveUpDeadline(30_000)
+
+    expect(h.timers.activeDelays).toEqual([1_000, DEADLINE_MS])
+    await h.rest(DEADLINE_MS)
+    h.queue.startGiveUpDeadline(30_000)
+    await h.queue.drain()
+    expect(h.settled).toEqual(['a1:discarded'])
+    expect(h.timers.activeDelays).toEqual([])
   })
 })

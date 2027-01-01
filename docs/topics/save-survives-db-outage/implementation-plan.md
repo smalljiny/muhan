@@ -84,13 +84,13 @@ Story 2까지만 들어가면 DB에 닿지 못한 채 서버를 끌 때 저장�
 - **Done**: ab54fa7bb3e405bbd2c6a45066f6480b38204b28
 - **Commit**: `feat(server): DB에 닿지 못한 오류를 가려내는 함수와 저장 info 로그를 더한다`
 
-### [ ] Story 2: DB가 돌아올 때까지 저장 큐가 기다린다
+### [x] Story 2: DB가 돌아올 때까지 저장 큐가 기다린다
 - **Type**: tdd
 - **Goal**: DB에 닿지 못해 실패한 쓰기를 버리지 않고 맨 앞에 돌려놓았다가, 다시 붙으면 키마다 최신 내용을 순서대로 쓴다.
 - **Tasks**:
-  - [ ] T2.1 — 손으로 돌리는 시계와 타이머 대역을 만든다
+  - [x] T2.1 — 손으로 돌리는 시계와 타이머 대역을 만든다
     - 새 파일 `packages/server/src/save/manualTimers.testutil.ts`. `now`, `startTimer`, `advance(ms)`(시각을 옮기고 때가 된 타이머를 시각 순서로 부른다), 살아 있는 타이머의 ms 목록을 준다.
-  - [ ] T2.2 — 큐의 기다림을 고정하는 실패하는 단위 시험을 쓴다
+  - [x] T2.2 — 큐의 기다림을 고정하는 실패하는 단위 시험을 쓴다
     - 새 파일 `packages/server/src/save/asyncWriteQueue.outage.test.ts`. 실제로 기다리지 않는다. 기존 `sleep`에는 즉시 끝나는 함수를 준다.
     - 아래 표에서 RED는 고치기 전 코드에서 실패하는 것을 확인한다. 보호는 구현한 뒤 해당 판정을 잠깐 빼서 실패하는 것을 확인하고 되돌린다.
 
@@ -112,37 +112,38 @@ Story 2까지만 들어가면 DB에 닿지 못한 채 서버를 끌 때 저장�
       | 14 | `error`와 `info`가 모두 던져도 엔트리가 저장되고 통지는 `acked`이며 뒤 엔트리도 저장된다 | RED |
       | 15 | 쉬는 동안 들어온 새 엔트리가 두 번째 워커를 만들지 않는다(쉬는 동안 어댑터가 불리지 않는다) | 보호 |
 
-  - [ ] T2.3 — 기다림의 상태를 dbOutage.ts에 구현한다
+  - [x] T2.3 — 기다림의 상태를 dbOutage.ts에 구현한다
     - 새 파일 `packages/server/src/save/dbOutage.ts`. 클래스 `DbOutage`에 `failed(error, entry, pending)`, `reached()`, `pause()`를 둔다. 간격, 시작 시각, 마지막 로그 시각을 이 클래스만 안다.
     - 상수: 첫 간격 1초, 최대 10초, 되풀이 로그 60초. 시험이 쓰지 않으면 export하지 않는다(knip).
     - 로그의 `throw`를 이 클래스 안에서 삼킨다. `reached()`가 던지면 성공한 쓰기가 `discarded`로 바뀌기 때문이다.
     - 단위 시험은 T2.2가 큐를 거쳐 모두 지나므로 따로 두지 않는다.
-  - [ ] T2.4 — 큐가 닿지 못한 엔트리를 맨 앞에 돌려놓고 쉬게 한다
+  - [x] T2.4 — 큐가 닿지 못한 엔트리를 맨 앞에 돌려놓고 쉬게 한다
     - `packages/server/src/save/asyncWriteQueue.ts`. 옵션에 `now`와 `startTimer`를 더한다.
     - `writeWithRetry`의 `catch`에서 `isDbUnreachable`을 가장 먼저 본다. 참이면 횟수를 세지 않고 그 사실을 돌려준다. 거짓이면 지금의 분류로 가고, DB가 답한 오류(`DocumentNotFoundError`나 `MongoServerError`)일 때만 그 앞에서 `reached()`를 부른다. 어댑터가 성공하면 `reached()`를 부른다.
     - `evict`는 in-flight 키와 같으면 "시도 중 evict됨"을 표시한 뒤 기다린다. 표시는 엔트리를 꺼낼 때 지운다.
     - 돌려놓기는 "큐가 지킬 규칙"을 따르는 메서드로 뺀다. `work()`가 50줄을 넘지 않게 한다.
     - in-flight를 닫은 뒤 `failed()`로 로그를 남기고, pending이 남아 있으면 `pause()`한다.
     - 파일 상단 설계 결정 3, 4와 `onSettled`, `evict`의 주석을 새 동작에 맞게 고친다.
-  - [ ] T2.5 — 끊었다 이을 수 있는 TCP 프록시 대역을 만든다
+  - [x] T2.5 — 끊었다 이을 수 있는 TCP 프록시 대역을 만든다
     - 새 파일 `packages/server/src/db/tcpProxy.testutil.ts`. `node:net`으로 127.0.0.1의 빈 포트(0)에 붙고 `port`, `cut()`, `restore()`, `close()`를 준다.
     - `cut()`은 이어진 소켓 쌍을 모두 끊고, 그 뒤의 새 연결은 받자마자 끊는다. 듣는 포트를 닫지 않아 다시 열 때 포트를 빼앗기지 않는다.
     - 양쪽 소켓의 `error`를 받아 넘긴다. `close()`는 소켓을 모두 끊고 서버가 닫힐 때까지 기다린다.
-  - [ ] T2.6 — 실제 드라이버로 단절과 복구를 확인하는 통합 시험을 쓴다
+  - [x] T2.6 — 실제 드라이버로 단절과 복구를 확인하는 통합 시험을 쓴다
     - 새 파일 `packages/server/src/save/saveEngine.outage.integration.test.ts`. `createMongoTestDb`를 쓰고 mongod의 포트는 `harness.client.options.hosts[0]`에서 읽는다. 공용 testutil은 고치지 않는다.
     - `connectMongo('mongodb://127.0.0.1:<프록시 포트>/?directConnection=true', <DB 이름>, { serverSelectionTimeoutMS: 700 })`로 붙인 DB로 저장소와 `SaveEngine`을 만든다. 700ms로 두는 까닭은 드라이버가 서버를 다시 확인하는 최소 간격(500ms)보다 길어야 복구 뒤의 첫 시도가 붙기 때문이다.
     - 차례: 끊는다 → `roomStates` 둘을 마킹하고 주기 tick → 시작 error 로그를 기다린다 → 첫 방을 새 내용으로 다시 마킹하고 tick → 잇는다 → 프록시를 거치지 않는 `harness.db`에서 첫 방은 새 내용, 둘째 방은 그 내용인지 본다.
     - `queueOptions`에 `maxRetries: 0`, 즉시 끝나는 `sleep`, 20ms로 줄인 `startTimer`를 준다. `maxRetries: 0`이면 고치기 전 코드가 첫 실패에서 버리므로 짧은 단절로도 RED가 된다.
     - T2.4 전의 코드에서 실패하는 것을 확인한다. `afterAll`에서 연결, 프록시, 하네스 순서로 닫는다.
-  - [ ] T2.7 — 공통 검사 여섯 가지를 돌린다
+  - [x] T2.7 — 공통 검사 여섯 가지를 돌린다
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/save/asyncWriteQueue.outage.test.ts src/save/asyncWriteQueue.test.ts`가 exit 0이고 `Test Files  2 passed (2)`를 찍는다.
-  - [ ] T2.2 표의 15가지가 모두 시험에 있고, RED와 보호의 확인 결과가 Story 보고에 있다. T2.6의 통합 시험이 T2.4 전의 코드에서 실패한 결과도 함께 적는다.
-  - [ ] `pnpm --filter server exec vitest run --reporter=verbose src/save/saveEngine.outage.integration.test.ts`가 exit 0이고 `Test Files  1 passed (1)`을 찍으며, 시험 하나의 시간이 5초를 넘지 않는다.
-  - [ ] 위 명령이 끝난 뒤 스스로 셸로 돌아온다(열린 소켓이나 mongod 때문에 멈추지 않는다).
-  - [ ] 영구 실패와 일시 실패의 기존 시험(`asyncWriteQueue.test.ts`, `asyncWriteQueue.integration.test.ts`)이 단정을 바꾸지 않고 통과한다.
-  - [ ] `wc -l packages/server/src/save/asyncWriteQueue.ts packages/server/src/save/dbOutage.ts`의 두 파일이 모두 800줄 이하다.
-  - [ ] 공통 검사 여섯 가지가 모두 exit 0이다.
+  - [x] `pnpm --filter server exec vitest run src/save/asyncWriteQueue.outage.test.ts src/save/asyncWriteQueue.test.ts`가 exit 0이고 `Test Files  2 passed (2)`를 찍는다.
+  - [x] T2.2 표의 15가지가 모두 시험에 있고, RED와 보호의 확인 결과가 Story 보고에 있다. T2.6의 통합 시험이 T2.4 전의 코드에서 실패한 결과도 함께 적는다.
+  - [x] `pnpm --filter server exec vitest run --reporter=verbose src/save/saveEngine.outage.integration.test.ts`가 exit 0이고 `Test Files  1 passed (1)`을 찍으며, 시험 하나의 시간이 5초를 넘지 않는다.
+  - [x] 위 명령이 끝난 뒤 스스로 셸로 돌아온다(열린 소켓이나 mongod 때문에 멈추지 않는다).
+  - [x] 영구 실패와 일시 실패의 기존 시험(`asyncWriteQueue.test.ts`, `asyncWriteQueue.integration.test.ts`)이 단정을 바꾸지 않고 통과한다.
+  - [x] `wc -l packages/server/src/save/asyncWriteQueue.ts packages/server/src/save/dbOutage.ts`의 두 파일이 모두 800줄 이하다.
+  - [x] 공통 검사 여섯 가지가 모두 exit 0이다.
+- **Done**: 4b198d62a1684de8e3f31735e317e8a82929d822
 - **Commit**: `feat(server): DB가 돌아올 때까지 저장을 버리지 않고 기다린다`
   ```
   DB에 닿지 못해 실패한 쓰기는 횟수로 버리지 않고 pending 맨 앞에 돌려놓는다.

@@ -2,7 +2,8 @@
  * DB에 닿지 못하는 동안의 기다림 — AsyncWriteQueue가 언제 다시 시도할지와 그동안의 로그를 맡는다.
  *
  * 큐는 쓰기의 결과만 알린다. 닿지 못했으면 `failed`, 쓰기가 성공했거나 DB가 답한 오류가 났으면
- * `reached`, 다시 시도하기 전에 `pause`를 부른다. 간격, 멈춘 시각, 마지막 로그 시각은 이 클래스만 안다.
+ * `reached`, 다시 시도하기 전에 `pause`를 부른다. 쉬기를 끝까지 기다리지 않으려면 `wake`를 부른다.
+ * 간격, 멈춘 시각, 마지막 로그 시각은 이 클래스만 안다.
  *
  * logger의 throw는 여기서 삼킨다. `reached`는 쓰기가 성공한 직후에 불리므로, 밖으로 던지면 저장된
  * 엔트리가 폐기로 통지된다.
@@ -32,6 +33,8 @@ interface Stall {
 export class DbOutage {
   private stall: Stall | null = null
   private nextPauseMs = FIRST_PAUSE_MS
+  /** 쉬는 중이면 그 쉬기를 바로 끝내는 함수, 아니면 null. */
+  private endPause: (() => void) | null = null
 
   constructor(
     private readonly logger: SaveLogger,
@@ -71,8 +74,21 @@ export class DbOutage {
     const ms = this.nextPauseMs
     this.nextPauseMs = Math.min(ms * 2, MAX_PAUSE_MS)
     return new Promise((resolve) => {
-      this.startTimer(ms, resolve)
+      const cancelTimer = this.startTimer(ms, () => {
+        this.endPause = null
+        resolve()
+      })
+      this.endPause = () => {
+        this.endPause = null
+        cancelTimer()
+        resolve()
+      }
     })
+  }
+
+  /** 쉬는 중이면 타이머를 지우고 곧바로 끝낸다. 쉬는 중이 아니면 아무것도 하지 않는다. */
+  wake(): void {
+    this.endPause?.()
   }
 
   private log(level: keyof SaveLogger, context: Record<string, unknown>, message: string): void {

@@ -17,8 +17,8 @@
  *   따라서 서로 다른 컬렉션에 걸친 두 write의 상대 순서를 호출처가 정할 수 있다. 예: 주문 학습
  *   (`characters`)을 먼저, 비법서 툼스톤(`objects`)을 나중에 마킹하면 시도 순서도 그렇게 된다.
  *   **보장 범위**: 이것은 시도 순서일 뿐 원자성이 아니다. 앞 write가 성공하고 뒤 write가 재시도
- *   소진으로 폐기되면 한쪽만 영속된다. 컬렉션 간 트랜잭션은 이 계층이 제공하지 않으므로, 호출처는
- *   손실 방향이 덜 해로운 쪽을 뒤에 두는 방식으로 순서를 정한다.
+ *   소진이나 종료 시한 뒤의 포기로 폐기되면 한쪽만 영속된다. 컬렉션 간 트랜잭션은 이 계층이 제공하지
+ *   않으므로, 호출처는 손실 방향이 덜 해로운 쪽을 뒤에 두는 방식으로 순서를 정한다.
  *   **적용 조건**: 이 보장은 두 키가 **모두 해당 flush에서 처음 마킹될 때**만 성립한다. 코얼레싱은
  *   같은 키 재-mark 시 값만 갱신하고 **최초 삽입 위치**를 유지하므로(Map 시맨틱), 한쪽 키가 이전
  *   flush부터 pending이면 나중에 마킹된 키가 뒤로 간다. 큐 capacity 포화로 `enqueue`가 블록되는
@@ -57,12 +57,15 @@
  *   (1) scheduler.stop() — 이후 주기 tick이 flush를 트리거하지 않는다.
  *   (1.5) 열린 fence가 모두 해제될 때까지 기다린다 — 보류된 registry 엔트리와 조정기의 재마킹이
  *       다음 단계 flush에 실린다. 해제하지 않는 fence 보유자가 있으면 shutdown도 끝나지 않는다.
+ *   (1.7) 큐에 포기 시한(30초)을 건다 — DB에 닿지 못한 채 시한이 지나면 큐가 남은 저장을 로그에 남기고
+ *       버린다. (2)의 flush가 capacity를 넘는 엔트리의 수락을 기다리므로 flush보다 먼저 건다. fence를
+ *       기다리는 시간은 시한에 들지 않는다.
  *   (2) scheduler.flush() 직접 호출 — re-entrancy flushing 플래그를 우회하는 계약(SaveScheduler
  *       doc)에 의도적으로 의존해, 진행 중이던 tick flush와 무관하게 잔여 dirty를 즉시 큐로 넘긴다.
  *   (3) queue.drain() — 수락 대기·pending·in-flight write 완료를 대기해 종료 전 유실을 봉쇄한다.
  *       진행 중이던 tick flush가 backpressure로 아직 수락받지 못한 엔트리도 drain이 소진한다.
- *   drain 타임아웃은 두지 않는다 — 큐는 capacity로 bounded돼 무한 성장이 없고, 부분 유실보다
- *   완주를 우선한다(Open Q 5). 시그널 핸들러가 무한 대기하지 않도록 상한이 필요해지면 후속 확장.
+ *   DB에 닿는 동안은 시한이 지나도 버리지 않고 끝까지 쓴다 — 큐는 capacity로 bounded돼 무한 성장이
+ *   없고, 부분 유실보다 완주를 우선한다. 시한은 닿지 않는 DB를 기다리는 시간만 묶는다.
  *
  * Non-goal:
  *   메커니즘만 전달한다 — 게임플레이 호출처(레벨업·거래·로그아웃에서의 markDirty/saveNow)는
@@ -97,6 +100,13 @@ import {
 } from './keyFence.js'
 import { OBJECTS_COLLECTION } from './markObjectDeleted.js'
 import type { SaveLogger } from './logger.js'
+
+/**
+ * 서버를 끌 때 닿지 않는 DB를 기다리는 시한(ms). `compose.prod.yml`의 `stop_grace_period`(60초)보다
+ * 짧아야 한다 — 강제 종료가 먼저 오면 무엇을 버렸는지 로그에 남지 않는다. 소켓 닫기, 진행 중인 명령
+ * 대기, 시한이 지날 때 진행 중이던 시도의 시간도 그 안에 들어야 한다. 바꿀 때 두 값을 함께 본다.
+ */
+const GIVE_UP_DEADLINE_MS = 30_000
 
 /**
  * id가 비어 있지 않은 문자열인지 검증한다 — repo 어댑터가 id를 Mongo `_id` 필터에 그대로 싣기
@@ -276,9 +286,9 @@ export class SaveEngine {
    * 큐의 job 종결 통지를 tracker 반납으로 옮긴다.
    *
    * `acked`(write 성공)와 `discarded`(permanent 실패·재시도 소진·어댑터 미발견·DB에 닿지 못한 시도
-   * 중의 evict) 모두 스냅샷의 소유권을 놓는다는 점에서 같다 — 전자는 저장소가 최신이 됐고, 후자는
-   * 그 스냅샷이 복구 없이 버려졌다. 어느 쪽도 tracker에 남겨두면 hydrate가 실재하지 않는 "미영속
-   * 진행도"를 보게 된다.
+   * 중의 evict·종료 시한 뒤의 포기) 모두 스냅샷의 소유권을 놓는다는 점에서 같다 — 전자는 저장소가
+   * 최신이 됐고, 후자는 그 스냅샷이 복구 없이 버려졌다. 어느 쪽도 tracker에 남겨두면 hydrate가
+   * 실재하지 않는 "미영속 진행도"를 보게 된다.
    * `superseded`(같은 키의 더 최신 엔트리가 먼저 수락됐거나 fence의 floor에 걸려 종결)도 discard로
    * 반납한다 — 최신 엔트리가 있으면 그 시점 inProgress의 참조가 다르므로 no-op이 되고, 최신
    * 엔트리의 소유권은 자기 write 종결까지 유지된다.
@@ -367,8 +377,9 @@ export class SaveEngine {
   }
 
   /**
-   * graceful 종료 — scheduler 정지 → fence 해제 대기 → 잔여 dirty 강제 flush → queue drain 순으로
-   * 진행해 종료 전 pending write 유실을 막는다(파일 상단 "shutdown 순서" 참조).
+   * graceful 종료 — scheduler 정지 → fence 해제 대기 → 포기 시한 → 잔여 dirty 강제 flush → queue drain
+   * 순으로 진행해 종료 전 pending write 유실을 막는다. DB에 닿지 못한 채 시한이 지나면 남은 저장을
+   * 버리고 끝난다(파일 상단 "shutdown 순서" 참조).
    */
   async shutdown(): Promise<void> {
     this.shuttingDown = true
@@ -376,10 +387,13 @@ export class SaveEngine {
     // 열린 fence의 해제를 기다린 뒤 flush한다 — 보류 엔트리와 조정기 재마킹이 최종 flush에 실린다.
     // fence가 없으면 await하지 않아 기존 flush 시점(동기 진입)을 유지한다.
     if (this.fence.openCount > 0) await this.fence.whenAllReleased()
+    // flush보다 먼저 건다 — flush는 capacity를 넘는 엔트리의 수락을 기다리므로, DB에 닿지 못하면 시한
+    // 없이는 끝나지 않는다.
+    this.queue.startGiveUpDeadline(GIVE_UP_DEADLINE_MS)
     // 직접 flush()는 flushing 플래그를 우회한다(SaveScheduler 계약) — 진행 중 tick flush와
     // 무관하게 잔여 dirty를 즉시 큐로 넘긴다.
     await this.scheduler.flush()
-    // bounded 큐라 무제한 대기로 시작한다(타임아웃 없음) — 부분 유실보다 완주를 우선한다.
+    // DB에 닿는 동안은 끝까지 쓴다 — 부분 유실보다 완주를 우선한다. 끝나면 시한도 지워진다.
     await this.queue.drain()
   }
 }

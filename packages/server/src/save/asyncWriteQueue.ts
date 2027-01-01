@@ -40,14 +40,14 @@
  *    깨우면 다시 잠들며 대기열 뒤로 가 키 사이의 순서가 바뀐다.
  *    깨어난 대기자가 수락하지 않고 끝나면(superseded) 받은 깨우기를 다음 대기자에게 넘긴다(슬롯
  *    승계) — 넘기지 않으면 남은 대기자를 깨울 경로가 없다. 깨어났는데 슬롯이 이미 찬 대기자는
- *    while 재확인으로 다시 잠든다.
+ *    while 재확인으로 다시 잠든다. 포기할 때(설계 결정 4-1)는 빈자리와 상관없이 모두 깨워 끝낸다.
  *
  * 4. 재시도 분류 — 쓰기 실패를 셋으로 나눈다.
- *    - DB에 닿지 못함(`isDbUnreachable`): 횟수를 세지 않고 버리지도 않는다. 엔트리를 pending **맨 앞**에
- *      돌려놓고 in-flight를 닫은 뒤, 쉬었다가(`DbOutage`, 1초에서 10초까지) 맨 앞부터 다시 시도한다.
- *      쉬는 동안 다른 키를 먼저 시도하지 않으므로 키 사이의 시도 순서가 유지된다. in-flight로 붙들지
- *      않는 까닭은 evict가 DB의 복구까지 기다리지 않게 하려는 것이다. 돌려놓지 않는 경우는
- *      `settleOrRequeue`가 정한다.
+ *    - DB에 닿지 못함(`isDbUnreachable`): 횟수를 세지 않고, 포기 시한(4-1)이 지나기 전에는 버리지도
+ *      않는다. 엔트리를 pending **맨 앞**에 돌려놓고 in-flight를 닫은 뒤, 쉬었다가(`DbOutage`, 1초에서
+ *      10초까지) 맨 앞부터 다시 시도한다. 쉬는 동안 다른 키를 먼저 시도하지 않으므로 키 사이의 시도
+ *      순서가 유지된다. in-flight로 붙들지 않는 까닭은 evict가 DB의 복구까지 기다리지 않게 하려는
+ *      것이다. 돌려놓지 않는 경우는 `settleOrRequeue`가 정한다.
  *    - permanent: DocumentNotFoundError(matched=0)와 ZodError(스키마 검증 실패)는 재시도 없이 logger로
  *      기록하고 폐기한다(stale id·malformed snapshot은 재시도해도 성공 못 함 — snapshot 구성 버그).
  *    - transient: 그 외 에러(DB에 닿았는데 난 일시 write 실패 등)는 MAX_RETRIES회 backoff 재시도 후
@@ -56,10 +56,17 @@
  *    죽이지 않는다. 나아가 work()가 per-job try/catch로 감싸 주입된 logger·sleep이 throw해도
  *    워커가 reject하지 않는다(장수 서버의 unhandled rejection 방지).
  *
+ * 4-1. 포기 시한(`startGiveUpDeadline`) — 서버를 끌 때 DB의 복구를 끝없이 기다리지 않게 한다. 시한이
+ *    지난 뒤 시도가 DB에 닿지 못하거나 쉬는 중에 시한이 지나면, 더 시도하지 않고 그 엔트리와 pending,
+ *    수락 대기 중인 것을 모두 버린다(`giveUp`). 시도마다 서버 선택 시한을 기다리므로 하나씩 더 시도하면
+ *    강제 종료를 넘긴다. DB에 닿는 동안은 시한이 지나도 끝까지 쓴다. 시한과 포기 상태는 `drain()`이
+ *    끝날 때 처음으로 돌아간다.
+ *
  * 5. backoff seam — sleep 함수를 주입 가능하게 두어(기본값 실제 setTimeout) 테스트에서 즉시
  *    resolve로 대체한다. 비결정적 타이밍 테스트를 피한다. DB를 기다리는 쉬기는 따로 `now`·
- *    `startTimer`로 주입한다. 워커는 지속 타이머를 쓰지 않으므로(setTimeout은 backoff와 쉬기 동안만
- *    존재하고 resolve됨) 할 일이 없으면 프로세스를 살려두지 않는다 — unref 불필요.
+ *    `startTimer`로 주입한다(포기 시한도 같다). 워커는 지속 타이머를 쓰지 않고(setTimeout은 backoff와
+ *    쉬기 동안만 존재하고 resolve됨) 포기 시한은 `drain()`이 지우므로, 할 일이 없으면 프로세스를
+ *    살려두지 않는다 — unref 불필요.
  *
  * 6. 완료 프로토콜 (onSettled) — 워커가 dispatch한 job의 종결을 소비자에게 통지한다. "write가
  *    언제 끝났는가"는 큐만 알기 때문에, 이 통지 없이는 소비자의 스냅샷 수명 계약이 성립하지
@@ -111,9 +118,10 @@ export type DispatchMap = Record<string, WriteAdapter>
  * 건드리지 않는다).
  *
  * 폐기는 permanent 실패(DocumentNotFoundError·ZodError)·재시도 소진·어댑터 미발견과, DB에 닿지 못한
- * 시도 중에 evict된 것을 모두 포함하며, 결과를 확정하지 못한 경로(주입 logger·sleep이 throw)도
- * 보수적으로 여기 속한다 — write 성공을 확인하지 못했는데 `acked`로 통지하면 아직 영속되지 않은
- * 스냅샷이 소유자에게서 사라진다. DB에 닿지 못한 것만으로는 폐기하지 않는다.
+ * 시도 중에 evict된 것, 포기 시한 뒤에 버린 것을 모두 포함하며, 결과를 확정하지 못한 경로(주입
+ * logger·sleep이 throw)도 보수적으로 여기 속한다 — write 성공을 확인하지 못했는데 `acked`로 통지하면
+ * 아직 영속되지 않은 스냅샷이 소유자에게서 사라진다. 포기 시한이 지나기 전에는 DB에 닿지 못한
+ * 것만으로 폐기하지 않는다.
  */
 export type WriteOutcome = 'acked' | 'discarded' | 'superseded'
 
@@ -135,14 +143,14 @@ export interface AsyncWriteQueueOptions {
   readonly baseDelayMs?: number
   /** DB에 닿지 못한 시간을 재는 시계(기본 Date.now). */
   readonly now?: () => number
-  /** DB를 기다리며 쉬는 타이머 seam(기본 실제 setTimeout). 돌려준 함수로 지운다. */
+  /** DB를 기다리며 쉬는 시간과 포기 시한의 타이머 seam(기본 실제 setTimeout). 돌려준 함수로 지운다. */
   readonly startTimer?: StartTimer
   /**
    * job 종결 통지(기본 없음). **워커가 dispatch한** job은 어느 경로로 끝나도 정확히 1회 통지된다.
    * DB에 닿지 못해 pending으로 돌아간 job은 아직 끝나지 않았으므로 통지하지 않고, 다시 시도해 끝날 때
    * 통지한다(그 뒤로는 아래 두 경로도 그대로 적용된다). 수락 시점에 더 높은 seq에 밀려 pending에
    * 들어가지 못한 job은 `superseded`로 정확히 1회 통지된다(enqueue 안에서, 같은 키의 최신 엔트리가
-   * 수락된 뒤).
+   * 수락된 뒤). 포기할 때 버린 job은 수락 전이었어도 `discarded`로 정확히 1회 통지된다.
    *
    * pending에서 사라지는 두 경로는 통지가 **없다**(설계상 의도) —
    *   (a) `evict`가 pending에서 취소한 job. saveNow가 `tracker.evict`를 먼저 부르므로 소비자
@@ -180,6 +188,7 @@ export class AsyncWriteQueue {
   private readonly onSettled?: OnWriteSettled
   /** DB에 닿지 못하는 동안의 쉬는 간격과 로그. */
   private readonly outage: DbOutage
+  private readonly startTimer: StartTimer
 
   /** pending job — 키(collection:id)당 최신 스냅샷 1건(coalescing + FIFO). */
   private readonly pending = new Map<string, DirtyEntry>()
@@ -208,6 +217,12 @@ export class AsyncWriteQueue {
   private workerPromise: Promise<void> | null = null
   /** 워커 시작이 microtask로 예약됐는지 여부(중복 예약 방지). */
   private pumpScheduled = false
+  /** 걸려 있는 포기 시한을 지우는 함수(없으면 null). */
+  private cancelDeadline: (() => void) | null = null
+  /** 포기 시한이 지났는지 — 참이면 DB에 닿지 못하는 순간 포기한다. */
+  private deadlinePassed = false
+  /** 포기했는지 — 참이면 수락 대기 중인 enqueue도 수락하지 않고 버린다. */
+  private gaveUp = false
 
   constructor(
     dispatch: DispatchMap,
@@ -221,11 +236,8 @@ export class AsyncWriteQueue {
     this.sleep = options.sleep ?? realSleep
     this.baseDelayMs = options.baseDelayMs ?? DEFAULT_BASE_DELAY_MS
     this.onSettled = options.onSettled
-    this.outage = new DbOutage(
-      logger,
-      options.now ?? Date.now,
-      options.startTimer ?? realStartTimer,
-    )
+    this.startTimer = options.startTimer ?? realStartTimer
+    this.outage = new DbOutage(logger, options.now ?? Date.now, this.startTimer)
   }
 
   /** 현재 pending job 개수(테스트·검사용). */
@@ -250,7 +262,7 @@ export class AsyncWriteQueue {
    *
    * 수락 시점(대기에서 깨어난 뒤 포함)에 같은 키로 더 높은 seq가 이미 수락돼 있으면 pending에
    * 넣지 않고 `superseded`로 통지한 뒤 반환한다(파일 상단 설계 결정 2-1). 깨어난 대기자가 그렇게
-   * 끝나면 깨우기를 다음 대기자에게 넘긴다(설계 결정 3).
+   * 끝나면 깨우기를 다음 대기자에게 넘긴다(설계 결정 3). 포기한 뒤라면 수락하지 않고 버린다(4-1).
    */
   async enqueue(job: DirtyEntry): Promise<void> {
     const key = dirtyKey(job.collection, job.id)
@@ -261,6 +273,7 @@ export class AsyncWriteQueue {
       // coalescing으로 흡수되지 않는(새 키) 경우에만 capacity를 강제한다. 이미 낡은 엔트리는
       // 슬롯을 기다릴 이유가 없으므로 바로 빠져나와 superseded로 끝낸다.
       while (
+        !this.gaveUp &&
         !this.isSuperseded(key, job) &&
         this.pending.size >= this.capacity &&
         !this.pending.has(key)
@@ -277,6 +290,10 @@ export class AsyncWriteQueue {
       if (woken) this.releaseWaiter()
       this.endActivity(key)
       this.notifySettled(job, 'superseded')
+      return
+    }
+    if (this.gaveUp) {
+      this.discardUnwritten(key, job)
       return
     }
     this.accept(key, job)
@@ -302,8 +319,27 @@ export class AsyncWriteQueue {
   }
 
   /**
+   * 포기 시한을 건다. ms가 지난 뒤 DB에 닿지 못하면 남은 저장을 모두 버린다(설계 결정 4-1). 시한은
+   * `drain()`이 끝날 때 지워진다. 이미 걸렸거나 지난 시한이 있으면 그대로 둔다 — 다시 걸어 늦출 수 없다.
+   *
+   * 수락 대기 중인 enqueue도 시한이 있어야 끝나므로, 그것을 기다리는 쪽(`SaveScheduler.flush`)보다
+   * 먼저 불러야 한다.
+   */
+  startGiveUpDeadline(ms: number): void {
+    if (this.cancelDeadline !== null || this.deadlinePassed) return
+    this.cancelDeadline = this.startTimer(ms, () => {
+      this.cancelDeadline = null
+      this.deadlinePassed = true
+      this.outage.wake()
+    })
+  }
+
+  /**
    * 현재 pending·in-flight write가 모두 완료될 때까지 await한다. 반환 후 큐가 빈다.
    * SaveEngine.shutdown이 소비한다. 새 enqueue 발사가 멈춘 상태(셧다운)를 전제한다.
+   *
+   * DB에 닿지 못하는 동안은 복구까지 기다린다. 기다림에 끝을 두려면 먼저 `startGiveUpDeadline`을
+   * 부른다. 끝나면 시한의 타이머를 지우고 시한과 포기 상태를 처음으로 되돌린다.
    *
    * 수락 대기 중인 enqueue(깨우기 신호를 받고 아직 실행되지 않은 것 포함)도 소진 대상이다 —
    * 그 창을 빈 큐로 오판해 반환하면 셧다운 뒤에 수락된 write가 유실된다. 워커가 놀고 슬롯이
@@ -327,6 +363,10 @@ export class AsyncWriteQueue {
       }
       await Promise.resolve()
     }
+    this.cancelDeadline?.()
+    this.cancelDeadline = null
+    this.deadlinePassed = false
+    this.gaveUp = false
   }
 
   /**
@@ -406,9 +446,9 @@ export class AsyncWriteQueue {
   }
 
   /**
-   * 키의 미종결 작업 하나를 닫는다(superseded·coalescing 밀림·evict·write 종결). pending으로 돌려놓은
-   * 엔트리는 in-flight의 활동을 그대로 이어 쓰므로 닫지 않는다. 0이 되면 그 키의
-   * seq 기록과 floor를 지운다 — 비교할 낡은 엔트리가 더 이상 큐 안에 없으므로 기록을 남길 이유가 없다.
+   * 키의 미종결 작업 하나를 닫는다(superseded·coalescing 밀림·evict·write 종결·포기). pending으로
+   * 돌려놓은 엔트리는 in-flight의 활동을 그대로 이어 쓰므로 닫지 않는다. 0이 되면 그 키의 seq 기록과
+   * floor를 지운다 — 비교할 낡은 엔트리가 더 이상 큐 안에 없으므로 기록을 남길 이유가 없다.
    */
   private endActivity(key: string): void {
     const remaining = (this.keyActivity.get(key) ?? 0) - 1
@@ -445,9 +485,9 @@ export class AsyncWriteQueue {
 
   /**
    * pending이 빌 때까지 순차로 항목을 가져가 write한다. DB에 닿지 못했으면 쉬었다가 맨 앞부터 다시
-   * 시도한다(설계 결정 4). writeWithRetry는 원칙적으로 throw하지 않지만, 주입된 logger·sleep이
-   * throw하면 여기서 최후 방어한다. per-job try/catch로 삼켜 워커 루프가 reject하지 않게 해
-   * 백그라운드 경로의 unhandled rejection을 막는다(장수 서버 안전).
+   * 시도하고, 포기 시한이 지났으면 모두 버린다(설계 결정 4, 4-1). writeWithRetry는 원칙적으로
+   * throw하지 않지만, 주입된 logger·sleep이 throw하면 여기서 최후 방어한다. per-job try/catch로 삼켜
+   * 워커 루프가 reject하지 않게 해 백그라운드 경로의 unhandled rejection을 막는다(장수 서버 안전).
    */
   private async work(): Promise<void> {
     // 바깥 방어 — 루프 스캐폴딩(entries·delete·releaseWaiter 등)의 예기치 못한 throw까지 삼켜
@@ -477,7 +517,9 @@ export class AsyncWriteQueue {
         }
         if (typeof result === 'string') continue
         this.outage.failed(result.unreachable, entry, this.pending.size)
-        if (this.pending.size > 0) await this.outage.pause()
+        if (this.pending.size > 0 && !this.deadlinePassed) await this.outage.pause()
+        // 쉬는 중에 시한이 지났을 수도 있어 쉰 뒤에 본다.
+        if (this.deadlinePassed) this.giveUp()
       }
     } catch {
       // 최후 방어 — 도달 불가에 가깝지만 워커가 절대 reject하지 않음을 타입·런타임 양면에서 보장.
@@ -532,6 +574,32 @@ export class AsyncWriteQueue {
     const newer = this.pending.get(key)
     this.putFirst(key, newer ?? entry)
     if (newer !== undefined) this.endActivity(key)
+  }
+
+  /**
+   * 더 시도하지 않고 pending을 모두 버리고 수락 대기자를 모두 깨운다. 깨어난 대기자는 `enqueue`가
+   * 버린다(낡은 엔트리면 superseded). 방금 실패한 엔트리는 `settleOrRequeue`가 pending에 돌려놨거나
+   * 이미 끝냈다.
+   */
+  private giveUp(): void {
+    this.gaveUp = true
+    const abandoned = [...this.pending]
+    this.pending.clear()
+    for (const [key, entry] of abandoned) this.discardUnwritten(key, entry)
+    for (const wakeWaiter of this.waiters.splice(0)) wakeWaiter()
+  }
+
+  /** 포기한 job 하나를 로그에 남기고 discarded로 끝낸다. 게임 내용(스냅샷)은 로그에 담지 않는다. */
+  private discardUnwritten(key: string, entry: DirtyEntry): void {
+    try {
+      this.logger.error(
+        { collection: entry.collection, id: entry.id },
+        '종료 시한이 지나도록 DB에 닿지 못해 저장을 버린다',
+      )
+    } catch {
+      // logger가 고장 나도 남은 job을 모두 끝내야 종료가 멈추지 않는다.
+    }
+    this.settle(key, entry, 'discarded')
   }
 
   /** job을 통지하고 그 활동을 닫는다. */
