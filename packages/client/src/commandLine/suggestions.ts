@@ -2,6 +2,8 @@
 // 쓴다. 배운 주문의 줄은 web-client-spell-drawer 스펙 §3.2의 표다.
 // 모르는 명령을 보낸 뒤에는 표 대신 고쳐 쓴 글과 `도움말`을 보인다(web-client-unknown-command 스펙 §3.3).
 // 상점, 은행, 우체국, 게시판이 있는 방이면 빈 입력줄에 그 시설의 명령도 둔다(docs/specs/transport-shell.md 「시설의 명령」).
+// 우체국에서 다른 줄에 맞지 않는 한 단어를 쓰면 받는 사람의 이름으로 보고 `말`, `잡담` 앞에 `편지보내기`를 둔다. 그런
+// 사람이 있는지는 서버가 답한다.
 // 이름 버튼은 상한까지만 둔다. 잘린 이름이 있는지는 추천과 함께 정해 moreFor로 알린다(suggestion-button-cues 스펙 §3.2).
 
 import type { InventoryState } from '../transport/inventoryState.js'
@@ -14,6 +16,7 @@ import { interpretCommandLine } from './interpretCommandLine.js'
 import { MAP_COMMAND_TEXT } from './mapCommand.js'
 import { ORACLE_VERB_TABLE } from './oracleVerbTable.js'
 import {
+  mailActions,
   spellTargets,
   suggestionTargets,
   visibleRoom,
@@ -318,7 +321,13 @@ function decide({ text, ...sources }: SuggestionInput): Decision {
   // 한 단어의 동사는 그대로 보내면 되는 명령이다. 여러 단어면 동사로 끝나는 문장일 수 있다.
   const isCommand =
     typed === MAP_COMMAND_TEXT || ORACLE_VERB_TABLE.some(({ verb }) => verb === typed)
-  return whole(isCommand ? NOTHING : forSpeech(typed))
+  if (isCommand) return whole(NOTHING)
+  const speech = forSpeech(typed)
+  // 해석기는 일반 공백에서만 나누므로, 전각 공백 등이 든 두 단어는 여기서 거른다.
+  const mails = /\s/.test(typed)
+    ? []
+    : mailActions(room, typed).map(({ label, text: line }) => run(label, line))
+  return whole({ ...speech, items: [...mails, ...speech.items] })
 }
 
 export function suggestionsFor(input: SuggestionInput): Suggestions {

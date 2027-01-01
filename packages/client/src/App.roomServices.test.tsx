@@ -1,14 +1,24 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { alignClocks } from './test/alignedClock.testutil'
 import { emit } from './test/appHarness.testutil'
 import { commandTexts, input, renderWith, suggestionLabels } from './test/optionsTable.testutil'
-import { button, PHONE, queryButton } from './test/phoneKeyboard.testutil'
+import {
+  button,
+  openAndWrite,
+  PHONE,
+  queryButton,
+  queryInput,
+  tap,
+  write,
+} from './test/phoneKeyboard.testutil'
 import { makeCreatures, makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import { stubViewport } from './test/viewport.testutil'
 import type { RoomState } from './transport/roomState'
 
 // 상점, 은행, 우체국, 게시판의 추천 버튼(docs/specs/transport-shell.md 「시설의 명령」)을 누르면 나가는 프레임과 로그에 남는 글.
+// 우체국에서 이름을 쓴 때의 `편지보내기`도 본다. 터치 배치에서는 입력줄을 닫아야 추천 줄이 돌아온다.
 // 추천의 차례와 이름의 수는 suggestions.test.ts가, 좁은 화면에서 보이는 자리는 e2e/roomServices.spec.ts가, 글쓰기 칸이
 // 열린 뒤의 동작은 추천의 `써`를 거듭 누른 때를 빼고 App.board.test.tsx가 본다.
 
@@ -128,5 +138,90 @@ describe('App 시설의 명령 버튼', () => {
       ...['도망', '봐', '소지품', '품목', '도움말'],
       ...['들쥐›', '늑대›', '토끼›', '더 보기›', '숨어'],
     ])
+  })
+})
+
+const MAIL = '편지보내기'
+const MAIL_TEXT = '철수 편지보내기'
+const COMPOSE = { type: 'mail:compose', recipient: '철수' }
+
+/** 터치 배치에서 글을 쓰고 입력줄을 닫아 추천 줄을 되돌린다. */
+const writeAndClose = (text: string) => {
+  openAndWrite(text)
+  tap('닫기')
+}
+
+describe.each([
+  ['넓은 화면', DESKTOP, false, write],
+  ['터치 배치', PHONE, true, writeAndClose],
+] as const)('App 우체국에서 이름을 쓴 편지보내기 — %s', (_name, width, coarse, writeName) => {
+  it('누르면 그 이름으로 한 번 나가고, 글이 로그에 남으며, 입력줄이 빈다', async () => {
+    stubViewport(width, { coarse })
+    const { user, socket, frames } = renderWith(roomWith('post'))
+    writeName('철수')
+
+    await user.click(button(MAIL))
+
+    expect(frames()).toEqual([COMPOSE])
+    expect(commandTexts()).toEqual([MAIL_TEXT])
+    if (queryInput() === null) tap('입력')
+    expect(input()).toHaveValue('')
+
+    emit(socket, { type: 'mail:composing', recipient: '철수' })
+    expect(screen.getByText('철수에게 편지를 쓰는 중')).toBeInTheDocument()
+  })
+})
+
+describe('App 우체국에서 이름을 쓴 편지보내기', () => {
+  it('넓은 화면에서 글을 친 것과 프레임과 명령 줄이 같다', async () => {
+    stubViewport(DESKTOP)
+    const typed = renderWith(roomWith('post'))
+    await typed.user.type(input(), `${MAIL_TEXT}{Enter}`)
+    const typedTrace = { frames: typed.frames(), commands: commandTexts() }
+    expect(typedTrace.frames).toHaveLength(1)
+    cleanup()
+
+    const pressed = renderWith(roomWith('post'))
+    write('철수')
+    await pressed.user.click(button(MAIL))
+
+    expect({ frames: pressed.frames(), commands: commandTexts() }).toEqual(typedTrace)
+  })
+})
+
+describe('App 터치 배치에서 이름을 쓴 채 우체국을 드나듦', () => {
+  alignClocks(1_000_000)
+
+  it('떠난 직후 편지보내기의 자리로 온 말은 나가지 않고, 쉬고 누르면 나간다', () => {
+    stubViewport(PHONE, { coarse: true })
+    const { socket, frames } = renderWith(roomWith('post'))
+    writeAndClose('철수')
+    expect(button(MAIL)).toBeInTheDocument()
+
+    vi.setSystemTime(1_005_000)
+    emit(socket, roomWith())
+    expect(queryButton(MAIL)).toBeNull()
+    vi.setSystemTime(1_005_699)
+    tap('말')
+    expect(frames()).toEqual([])
+    expect(button('철수 지우기')).toBeInTheDocument()
+
+    vi.setSystemTime(1_005_699 + 700)
+    tap('말')
+    expect(frames()).toEqual([{ type: 'chat:message', channel: 'say', text: '철수' }])
+  })
+
+  // 글쓰기 칸을 열 뿐이고 `그만두기`로 닫을 수 있다.
+  it('들어온 직후 말의 자리로 온 편지보내기는 바로 나간다', () => {
+    stubViewport(PHONE, { coarse: true })
+    const { socket, frames } = renderWith(roomWith())
+    writeAndClose('철수')
+    expect(queryButton(MAIL)).toBeNull()
+
+    vi.setSystemTime(1_005_000)
+    emit(socket, roomWith('post'))
+    tap(MAIL)
+
+    expect(frames()).toEqual([COMPOSE])
   })
 })

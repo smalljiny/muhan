@@ -5,7 +5,7 @@
 // - 빈 목록도 줄 없는 표로 만든다. 그때 한 줄 문구를 쓰는 일은 부르는 쪽이 가른다.
 import type { FamilyListingView, ServerEvent } from 'shared/protocol'
 
-import { replyCommandText, type ProductCall } from '../commandLine/commandText'
+import { mailCommandText, type ProductCall } from '../commandLine/commandText'
 import {
   OPTION_STATE_KEYS,
   type OptionsState,
@@ -221,7 +221,7 @@ export function letterTable({
   sentAt,
   lines,
 }: MailLettersEvent['letters'][number]): LetterTable {
-  const command = replyCommandText(sender)
+  const command = mailCommandText(sender)
   return {
     title: `${sender}에게서 온 편지`,
     note: dateTimeText(sentAt),

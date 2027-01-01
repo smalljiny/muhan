@@ -325,6 +325,78 @@ describe('이름과 부름말', () => {
   })
 })
 
+describe('우체국에 있는 사람', () => {
+  const LOOK = { label: '봐', text: '타이 봐' }
+  const FOLLOW = { label: '따라', text: '타이 따라' }
+  const postOffice = (overrides: Partial<RoomState>) =>
+    makeEmptyRoom({ services: ['post'], ...overrides })
+
+  it('봐, 따라 뒤에 편지보내기가 있다', () => {
+    const room = postOffice({ occupants: occupants('나', '타이') })
+    expect(ofKind('person', { room })).toStrictEqual([
+      {
+        kind: 'person',
+        label: '타이',
+        callWord: '타이',
+        actions: [LOOK, FOLLOW, { label: '편지보내기', text: '타이 편지보내기' }],
+      },
+    ])
+  })
+
+  // 받는 사람은 이름 전체로 찾는다.
+  it('봐와 따라에 번호가 붙는 사람도 편지의 글에는 번호가 없다', () => {
+    const room = postOffice({
+      occupants: [
+        { characterId: SELF, name: '타이거' },
+        { characterId: 'c1', name: '타이' },
+      ],
+    })
+    expect(ofKind('person', { room }).map(({ actions }) => actions)).toStrictEqual([
+      [
+        { label: '봐', text: '타이 2 봐' },
+        { label: '따라', text: '타이 2 따라' },
+        { label: '편지보내기', text: '타이 편지보내기' },
+      ],
+    ])
+  })
+
+  it('영문 이름은 봐와 따라로 부를 수 없어 편지보내기만 있다', () => {
+    const room = postOffice({ occupants: occupants('Narae') })
+    expect(ofKind('person', { room })).toStrictEqual([
+      {
+        kind: 'person',
+        label: 'Narae',
+        callWord: 'Narae',
+        actions: [{ label: '편지보내기', text: 'Narae 편지보내기' }],
+      },
+    ])
+  })
+
+  it.each<[string, RoomState['services']]>([
+    ['시설이 없는 방', []],
+    ['다른 시설만 있는 방', ['shop', 'bank', 'board', 'pawn', 'repair']],
+  ])('%s에는 편지보내기가 없고 영문 이름은 대상이 아니다', (_name, services) => {
+    const room = makeEmptyRoom({ services, occupants: occupants('타이', 'Narae') })
+    expect(ofKind('person', { room }).map(({ label, actions }) => [label, actions])).toStrictEqual([
+      ['타이', [LOOK, FOLLOW]],
+    ])
+  })
+
+  it('이름에 공백이 있으면 봐, 따라뿐이다', () => {
+    const room = postOffice({ occupants: occupants('타이 손') })
+    expect(ofKind('person', { room }).map(({ actions }) => actions)).toStrictEqual([[LOOK, FOLLOW]])
+  })
+
+  it.each(['타;이', '30'])('글로 부를 수 없는 이름(%s)과 본인은 대상이 아니다', (name) => {
+    expect(ofKind('person', { room: postOffice({ occupants: occupants('나', name) }) })).toEqual([])
+  })
+
+  it.each(['dark', 'blind'] as const)('%s: 가려진 우체국에는 사람이 없다', (obscured) => {
+    const room = postOffice({ occupants: occupants('타이', 'Narae'), obscured })
+    expect(ofKind('person', { room })).toEqual([])
+  })
+})
+
 describe('부를 수 없는 이름', () => {
   it.each(['30 백금 조각들', ' '])('부를 수 있는 동작이 없는 대상(%j)은 뺀다', (name) => {
     const room = makeEmptyRoom({

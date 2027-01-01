@@ -9,9 +9,9 @@ import {
   callsTarget,
   castCommandText,
   exitCommandText,
+  mailCommandText,
   PLAIN_COMMAND_TEXT,
   productCall,
-  replyCommandText,
   setWimpyCommandText,
   targetCommandText,
   type TargetVerb,
@@ -372,14 +372,14 @@ describe('castCommandText', () => {
   })
 })
 
-describe('replyCommandText', () => {
+describe('mailCommandText', () => {
   it.each<[string, string]>([
     ['나래', '나래'],
     ['Narae', 'narae'],
     ['나래2', '나래2'],
     ['가'.repeat(MAIL_RECIPIENT_MAX), '가'.repeat(MAIL_RECIPIENT_MAX)],
   ])('%s에게 쓰는 글은 받는 사람이 %s(으)로 풀린다', (sender, recipient) => {
-    const text = replyCommandText(sender)
+    const text = mailCommandText(sender)
     expect(text).toBe(`${sender} 편지보내기`)
     expect(commandOf(text)).toStrictEqual({ type: 'mail:compose', recipient })
   })
@@ -397,7 +397,7 @@ describe('replyCommandText', () => {
     ['금지 문자가 든', '나\u200b래'],
     ['빈', ''],
   ])('%s 이름이면 null이다', (_name, sender) => {
-    expect(replyCommandText(sender)).toBeNull()
+    expect(mailCommandText(sender)).toBeNull()
   })
 })
 
