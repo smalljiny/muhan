@@ -284,12 +284,12 @@ pnpm deps:check && pnpm knip && pnpm build && pnpm type-check && pnpm lint && pn
 - **Done**: 0ab489eb45ac12b63a5e0bfd593e3e49ba0e6610
 - **Commit**: `test(build): 운영 DB의 백업과 복구를 검사한다`
 
-### [ ] Story 5: CI job deploy-smoke
+### [x] Story 5: CI job deploy-smoke
 
 - **Type**: infra
 - **Goal**: 운영 구성의 검사를 CI에서 `verify`, `e2e`와 나란히 돌린다.
 - **Tasks**:
-  - [ ] T5.1 — ci.yml에 job deploy-smoke를 더한다
+  - [x] T5.1 — ci.yml에 job deploy-smoke를 더한다
     - `needs`를 두지 않는다. `verify`와 `e2e`는 바꾸지 않는다.
     - 단계와 시간 제한. job의 제한은 45분으로, 단계의 합 39분에 여유 6분을 더한 값이다.
 
@@ -309,11 +309,12 @@ pnpm deps:check && pnpm knip && pnpm build && pnpm type-check && pnpm lint && pn
     - 정리는 `smoke.sh`가 하므로 따로 단계를 두지 않는다.
   - [ ] T5.2 — PR에서 job이 도는 것을 확인한다
 - **Completion Criteria**:
-  - [ ] `git diff develop -- .github/workflows/ci.yml`에 지운 줄이 없다
-  - [ ] `grep -nE 'secrets\.' .github/workflows/ci.yml`이 출력 없이 종료 코드 1이다
-  - [ ] `SMOKE_LOG_DIR="$(mktemp -d)" bash deploy/smoke.sh`가 로컬에서 종료 코드 0이다
-  - [ ] P1 통과(`knip`이 워크플로 파일도 읽는다), P2의 출력이 비어 있다
+  - [x] `git diff develop -- .github/workflows/ci.yml`에 지운 줄이 없다
+  - [x] `grep -nE 'secrets\.' .github/workflows/ci.yml`이 출력 없이 종료 코드 1이다
+  - [x] `SMOKE_LOG_DIR="$(mktemp -d)" bash deploy/smoke.sh`가 로컬에서 종료 코드 0이다
+  - [x] P1 통과(`knip`이 워크플로 파일도 읽는다), P2의 출력이 비어 있다
   - [ ] push한 뒤 확인: PR의 `deploy-smoke`가 성공하고 `verify`, `e2e`와 동시에 시작한다. 커밋 전에는 확인할 수 없으므로 PR을 병합하기 전에 본다
+- **Done**: b470c6e5e6cdb54ba75b1342c924525a3dcbf6f3
 - **Commit**: `ci(build): 운영 구성의 검사를 job으로 돌린다`
 
 ### [ ] Story 6: 배포 문서

@@ -43,7 +43,7 @@
 | **E7** 소셜·채널 — 채널·이야기·우편·게시판·추종과 그룹·패거리와 전쟁·결혼·개인 집(#37) | ✅ 완료 |
 | **웹 클라이언트** — 세션 진입·월드 뷰·상태와 물건 패널·명령 입력란·통합 로그·소셜 화면(E9~E13) | ✅ 완료 — 실제 휴대폰과 스크린 리더 확인이 남음(#459·#517·#518) |
 | **테스트 인프라** — 골든 fixture 하네스·property 테스트·전송 왕복 e2e와 CI | ✅ 완료 |
-| **운영** — 실 로그인(#208)·배포(#209)·세션 강제 종료(#89) | ⏳ 예정 |
+| **운영** — 실 로그인(#208)·배포(#209)·세션 강제 종료(#89) | ⏳ 예정 — 배포는 구성과 검사가 있고([`docs/deploy.md`](docs/deploy.md)) 실제 배포가 남음 |
 
 체크포인트를 통과할 때마다 릴리스를 낸다(버전 정책은 [`docs/release.md`](docs/release.md)). **CP1 "걸어볼 수 있는 무한"**은 `v0.1.0`(2026-11-27), **CP2 "싸울 수 있는 무한"**은 `v0.2.0`(2026-12-09), **CP3 "as-shipped 무한"**은 [`v0.3.0`](https://github.com/smalljiny/muhan/releases/tag/v0.3.0)(2026-12-25)이다. 로그인은 아직 개발용뿐이라 릴리스는 개발자 로컬에서 실행하는 것을 전제로 한다. 체크포인트별 세부와 진행 현황은 GitHub 마일스톤과 이슈에서 추적한다.
 
@@ -73,6 +73,7 @@ muhan/
 │   ├── client/   # React 웹 클라이언트 (전송 셸·세션 진입 플로우)
 │   └── port/     # 1993 디스크 포맷 파서·변환기 (순수 JS)
 ├── data/world/   # port/로 변환된 JSON 월드 데이터 (산출물, 기준 데이터)
+├── deploy/       # 운영 구성의 웹 서버 설정·환경 변수 예시·검사 (구성은 루트 compose.prod.yml)
 ├── legacy/muhan/ # 원본 C 소스·월드·세이브 (읽기 전용 오라클, EUC-KR)
 └── docs/
     ├── specs/    # 기준 스펙 30종 (아키텍처·영속화·전송/세션·월드/게임규칙·아이템/마법·경제·클라이언트·테스트 인프라)
@@ -111,6 +112,8 @@ pnpm --filter server build && pnpm --filter server start   # tsc → node dist/i
 ```
 
 부팅 시퀀스는 `getConfig()` → `connectMongo` → repository 인덱스 `init()` → `loadWorldGraph`(방 2341 인메모리) → Fastify 리슨 순의 fail-fast 체인이다. `/health`는 DB ping 기반 상태를 반환한다.
+
+**운영용 구성** — 서버 한 대에서 Docker로 웹, 게임 서버, MongoDB를 함께 띄운다(`compose.prod.yml`). 준비, 기동, 갱신, 백업과 복구는 [`docs/deploy.md`](docs/deploy.md)를 따른다. 아래의 개발용 compose와는 다른 구성이다.
 
 **구글 로그인 설정** — `DEV_LOGIN_ENABLED`가 `true`가 아니면 서버는 구글 로그인을 쓴다. 아래 값이 모자라거나 키 파일이 맞지 않으면 까닭을 적고 뜨지 않는다. 개발용 로그인에는 필요 없다.
 
@@ -213,6 +216,7 @@ docker compose down
 |------|------|
 | [`architecture.md`](docs/specs/architecture.md) | 서버·클라이언트 스택과 8개 결정 축의 기준 ADR (이슈 #14) |
 | [`monorepo.md`](docs/specs/monorepo.md) | pnpm + Turborepo 4패키지 스캐폴딩·툴체인 (E1) |
+| [`deploy.md`](docs/deploy.md) | 서버 한 대의 운영용 Docker 구성, 갱신, 백업과 복구 |
 
 **영속화**
 
