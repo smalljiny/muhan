@@ -115,12 +115,12 @@ Story는 다섯이다. 재기(1), 값 내보이기(2), 모아 남기기와 조�
   다음 주기를 기다리는 변경은 세지 않는다.
   ```
 
-### [ ] Story 3: 1분마다 서버 상태를 로그 한 줄로 남긴다
+### [x] Story 3: 1분마다 서버 상태를 로그 한 줄로 남긴다
 
 - **Type**: tdd
 - **Goal**: 60틱마다 스펙 §3.2의 열 필드를 담은 로그 한 줄을 남기고, 부팅이 그것을 월드 시계에 잇는다.
 - **Tasks**:
-  - [ ] T3.1 — 모으고 남기는 규칙의 실패하는 시험을 쓴다
+  - [x] T3.1 — 모으고 남기는 규칙의 실패하는 시험을 쓴다
     - 새 파일: `packages/server/src/health/serverHealthLog.test.ts`. `deps`를 만드는 도우미를 두고 경우마다 필요한 값만 바꾼다.
     - **필드**: 60번째에 남긴 줄의 첫 인자를 아래와 `toStrictEqual`로 견준다. 이름이 틀리거나 필드가 더 있어도 실패해야 한다. 둘째 인자는 `'서버 상태'`다.
 
@@ -150,13 +150,13 @@ Story는 다섯이다. 재기(1), 값 내보이기(2), 모아 남기기와 조�
       | 1,700 | `warn` | 1700 |
     - **던질 때**: 값을 읽는 함수가 던지는 경우, `info`가 던지는 경우, `warn`이 던지는 경우마다 60번째 호출이 그 오류를 그대로 던진다. 이어서 59번은 아무것도 남기지 않고 60번째에 한 줄이 남으며, 그 줄에 앞 창의 최댓값이 없다.
     - **월드 시계와 함께**: `FakeClock`을 준 `WorldClock`에 잇고 첫 줄을 남길 때 값 읽기가 던지게 한다. `worldClock`의 `logger.error`가 한 번 불리고, 매초 도는 슬롯은 120번 모두 불리며, 120번째 틱에 한 줄이 남는다.
-  - [ ] T3.2 — createServerHealthLog를 만든다
+  - [x] T3.2 — createServerHealthLog를 만든다
     - 새 파일: `packages/server/src/health/serverHealthLog.ts`. `createServerHealthLog(deps): (timing: TickTiming) => void`만 `export`한다.
     - `deps`: `logger`(`info`, `warn`), `uptimeSec`, `connections`, `characters`, `creatureLedgers`, `savesWaiting`(모두 `() => number`), `memoryUsage`(`() => { rss: number; heapUsed: number }`). 이 모듈은 `process`나 `performance`를 직접 읽지 않는다.
     - 60과 1,000은 이름 붙인 상수다.
     - 60번째에는 모은 최댓값을 지역 변수로 옮기고 **먼저 비운 뒤** 값을 읽고 남긴다. 그래야 읽기나 로그가 던져도 다음 창이 새로 시작한다. 여기서 오류를 잡지 않는다.
     - 수준은 반올림하기 전의 최댓값으로 정한다.
-  - [ ] T3.3 — index.ts가 상태 기록을 월드 시계에 잇는다
+  - [x] T3.3 — index.ts가 상태 기록을 월드 시계에 잇는다
     - 파일: `packages/server/src/index.ts`. `new WorldClock({ … })`에 `onTickMeasured: createServerHealthLog({ … })`를 더한다.
 
       | 항목 | 값 |
@@ -170,12 +170,13 @@ Story는 다섯이다. 재기(1), 값 내보이기(2), 모아 남기기와 조�
       | `memoryUsage` | `() => process.memoryUsage()` |
     - `WorldClock`이 `buildApp`보다 먼저 만들어지므로 모두 부를 때 읽는 함수다. 기존 로거 위임의 주석에 상태 기록도 같다는 것을 한 구절로 더한다. 슬롯 등록, 시작, 종료의 차례는 그대로 둔다.
 - **Completion Criteria**:
-  - [ ] 구현 전에 돌린 `pnpm --filter server exec vitest run src/health/serverHealthLog.test.ts`가 실패한다. 모듈이 없어 실패하는 것만으로 끝내지 않고, 아무것도 하지 않는 함수를 둔 상태에서 단언으로 실패하는 것도 본다.
-  - [ ] 구현 뒤 같은 명령이 exit 0이고 `Test Files  1 passed (1)`을 찍는다.
-  - [ ] 최댓값을 비우는 줄을 로그를 남긴 뒤로 잠시 옮기면 「던질 때」의 시험이 실패한다. 확인하고 되돌린다.
-  - [ ] `grep -nE 'process\.|performance\.' packages/server/src/health/serverHealthLog.ts`가 exit 1이고 아무것도 찍지 않는다.
-  - [ ] `grep -c 'onTickMeasured: createServerHealthLog(' packages/server/src/index.ts`가 1을 찍는다.
-  - [ ] `pnpm build`가 exit 0이고 전체 검사가 통과한다.
+  - [x] 구현 전에 돌린 `pnpm --filter server exec vitest run src/health/serverHealthLog.test.ts`가 실패한다. 모듈이 없어 실패하는 것만으로 끝내지 않고, 아무것도 하지 않는 함수를 둔 상태에서 단언으로 실패하는 것도 본다.
+  - [x] 구현 뒤 같은 명령이 exit 0이고 `Test Files  1 passed (1)`을 찍는다.
+  - [x] 최댓값을 비우는 줄을 로그를 남긴 뒤로 잠시 옮기면 「던질 때」의 시험이 실패한다. 확인하고 되돌린다.
+  - [x] `grep -nE 'process\.|performance\.' packages/server/src/health/serverHealthLog.ts`가 exit 1이고 아무것도 찍지 않는다.
+  - [x] `grep -c 'onTickMeasured: createServerHealthLog(' packages/server/src/index.ts`가 1을 찍는다.
+  - [x] `pnpm build`가 exit 0이고 전체 검사가 통과한다.
+- **Done**: dfa9da9dd1434a0448de24ba911359c062e59067
 - **Commit**: `feat(server): 1분마다 서버 상태를 로그 한 줄로 남긴다`
   ```
   틱의 지연과 걸린 시간의 최댓값, 접속 수, 캐릭터 수, 몬스터 원장 수,
