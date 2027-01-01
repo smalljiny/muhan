@@ -2,8 +2,9 @@
 // 글쓰기 칸이 열려 있으면(blocked) 패널을 모두 막고, 좁은 화면에서는 닫아 둔다.
 // 화면 전체를 덮는 것(covered)이 열려 있으면 패널을 모두 막지만, 연 패널은 그대로 둔다.
 // 셋 모두 `메뉴`에서 열므로 닫으면 초점은 `메뉴`로 간다. 방 패널을 추천 줄의 `더 보기`로 열어도 같다.
-// 여는 길은 둘이다. `메뉴`로 연 패널(open)은 바로 눌린다. `더 보기`로 연 방 패널(openRoomAt)은 누른 버튼의 자리를
-// 덮으므로, 이어 두드린 손가락이 안의 버튼에 떨어지지 않게 RAPID_PRESS_MS 동안 막는다. 막은 누름부터 다시 잰다.
+// 여는 길은 둘이다. `메뉴`로 연 패널(open)은 여기서 막지 않는다. `더 보기`로 연 방 패널(openRoomAt)은 누른 버튼의
+// 자리를 덮으므로, 이어 두드린 손가락이 안의 버튼에 떨어지지 않게 RAPID_PRESS_MS 동안 막는다. 막은 누름부터 다시 잰다.
+// 패널 안에서 두드리던 자리로 온 버튼은 RoomPanel이 막는다.
 import {
   useCallback,
   useLayoutEffect,
@@ -80,7 +81,7 @@ export function usePanelSheet({ narrow, blocked, covered, menuRef }: PanelSheetO
     if (wasInExitRow && lost && roomPanel !== null) focusContainer(roomPanel)
   }, [narrow, menuRef])
 
-  /** 바로 눌리는 패널을 연다. 앞서 눌러 연 방 패널의 남은 시각은 버린다. */
+  /** 누름을 막지 않고 패널을 연다. 앞서 눌러 연 방 패널의 남은 시각은 버린다. */
   const open = (panel: PanelId) => {
     reset()
     setOpenPanel(panel)

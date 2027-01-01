@@ -42,11 +42,11 @@
   그대로다. (#559)
   ```
 
-### [ ] Story 2: 방 패널이 누르던 자리로 온 다른 일의 버튼을 막을 수 있게 한다
+### [x] Story 2: 방 패널이 누르던 자리로 온 다른 일의 버튼을 막을 수 있게 한다
 - **Type**: tdd
 - **Goal**: `RoomPanel`에 선택 속성 `guardsTaps`를 두어, 참이면 누르던 자리로 온 다른 일의 출구, `공격`, `대화`, `주워`를 버린다.
 - **Tasks**:
-  - [ ] T2.1 — RoomPanel.tapGuard.test.tsx에 막는 누름과 보내는 누름의 테스트를 쓴다
+  - [x] T2.1 — RoomPanel.tapGuard.test.tsx에 막는 누름과 보내는 누름의 테스트를 쓴다
     - 새 파일 `packages/client/src/components/RoomPanel.tapGuard.test.tsx`다. `RoomPanel.test.tsx`는 이미 600줄이 넘어 나눈다.
     - `ExitRow.test.tsx`의 방식을 따른다. `alignClocks(0)`, `tapAt`, `enterAt`, `makeRoom`, `makeCreatures`, `talkPartner`, `IDLE_MAP_BUTTON`을 쓰고, 보낸 일을 배열 하나에 차례대로 모은다.
     - `tapAt`은 이름으로 버튼 하나를 찾는다. 방마다 누를 이름의 버튼이 하나만 있게 만들고 `rerender`로 방을 바꾼다. 출구의 접근 이름은 `북, 안 가 본 곳`이다.
@@ -63,21 +63,22 @@
       - 키보드로 누른 것. 그 뒤의 손가락 누름은 그대로 막는다
       - `guardsTaps`를 주지 않은 때
       - `지도`. 막는 동안에도 열리고, `지도`를 누른 뒤에도 앞의 기억이 남아 다른 `공격`을 막는다
-  - [ ] T2.2 — 고치기 전 코드에서 막는 테스트가 실패하는 것을 보고 기록한다
+  - [x] T2.2 — 고치기 전 코드에서 막는 테스트가 실패하는 것을 보고 기록한다
     - 실패해야 하는 것은 누름이 막히는 것을 단언하는 테스트다. 키보드와 `지도`의 테스트도 뒤의 손가락 누름이 막히는 단언에서 실패한다. 보내기만 단언하는 테스트는 고치기 전에도 통과한다.
-  - [ ] T2.3 — ExitMap에 선택 속성 isStrayTap을 더한다
+  - [x] T2.3 — ExitMap에 선택 속성 isStrayTap을 더한다
     - `buttonProps`의 `onClick`이 이벤트를 받아 `isStrayTap?.(event, exit.name)`이 참이면 `onMove`를 부르지 않는다. 방향 칸과 그 밖의 출구가 같은 `buttonProps`를 쓰므로 한 곳만 고친다.
-  - [ ] T2.4 — RoomPanel에 guardsTaps를 더하고 모든 대상 버튼에 판정을 건다
+  - [x] T2.4 — RoomPanel에 guardsTaps를 더하고 모든 대상 버튼에 판정을 건다
     - `useStrayTapGuard(guardsTaps)`를 `RoomPanel`에서 한 번 부른다. 가려진 방을 거쳐도 같은 훅이 남는다.
     - 키는 "계획에서 정한 것"의 표대로 만든다. `RowAction`이 click 이벤트와 키로 판정하게 하고, 몬스터, 이야기 상대, 사물의 목록에 판정 함수를 넘긴다.
     - `onMove`, `onAttack`, `onTalk`, `onGetItem`의 모양은 바꾸지 않는다. `MapButton`에는 걸지 않는다.
     - 머리 주석에 막는 규칙과 같은 일의 기준을 적는다.
 - **Completion Criteria**:
-  - [ ] T2.1의 막는 테스트가 고치기 전 코드에서 실패한 출력이 Story 보고서에 있다
-  - [ ] `pnpm --filter client exec vitest run src/components/RoomPanel.tapGuard.test.tsx src/components/RoomPanel.test.tsx src/components/ExitMap.test.tsx src/components/ExitRow.test.tsx`가 통과한다
-  - [ ] `git diff HEAD --stat -- packages/client/src/components/RoomPanel.test.tsx packages/client/src/components/ExitMap.test.tsx packages/client/src/components/ExitRow.test.tsx`의 출력이 비어 있다(커밋 전에 본다)
-  - [ ] `git diff HEAD --stat -- 'packages/client/src/*.css'`의 출력이 비어 있다(커밋 전에 본다)
-  - [ ] `pnpm --filter client type-check`와 `pnpm --filter client lint`가 통과한다
+  - [x] T2.1의 막는 테스트가 고치기 전 코드에서 실패한 출력이 Story 보고서에 있다
+  - [x] `pnpm --filter client exec vitest run src/components/RoomPanel.tapGuard.test.tsx src/components/RoomPanel.test.tsx src/components/ExitMap.test.tsx src/components/ExitRow.test.tsx`가 통과한다
+  - [x] `git diff HEAD --stat -- packages/client/src/components/RoomPanel.test.tsx packages/client/src/components/ExitMap.test.tsx packages/client/src/components/ExitRow.test.tsx`의 출력이 비어 있다(커밋 전에 본다)
+  - [x] `git diff HEAD --stat -- 'packages/client/src/*.css'`의 출력이 비어 있다(커밋 전에 본다)
+  - [x] `pnpm --filter client type-check`와 `pnpm --filter client lint`가 통과한다
+- **Done**: e0c4ff86f5c44c5e5eb2091e2959cd1d70e9491c
 - **Commit**: `feat(client): 방 패널에 누르던 자리로 온 다른 버튼을 막는 속성을 둔다`
   ```
   guardsTaps가 참이면 700ms 안에 24px 안의 자리로 온 다른 일의 버튼을 버린다.

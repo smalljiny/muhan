@@ -1,5 +1,5 @@
-// 터치 화면의 입력줄 여닫기를 보는 App 테스트가 함께 쓰는 도우미.
-import { fireEvent, screen } from '@testing-library/react'
+// 터치 화면의 입력줄 여닫기와 방 패널을 보는 App 테스트가 함께 쓰는 도우미.
+import { fireEvent, screen, within } from '@testing-library/react'
 import { expect } from 'vitest'
 
 import { input, renderWith } from './optionsTable.testutil'
@@ -24,6 +24,20 @@ export const openAndWrite = (text: string) => {
   tap('입력')
   write(text)
 }
+
+export const roomPanel = () => {
+  const panel = document.getElementById('room-panel')
+  if (panel === null) throw new Error('방 패널이 없다')
+  return panel
+}
+/** 방 패널의 버튼. 같은 이름이 여럿이면 첫째다. */
+export const panelButton = (name: string | RegExp) => {
+  const [first] = within(roomPanel()).getAllByRole('button', { name })
+  if (first === undefined) throw new Error('방 패널에 버튼이 없다')
+  return first
+}
+/** 휴대폰의 연속 탭은 탭마다 detail이 1이다. */
+export const tapPanel = (name: string | RegExp) => fireEvent.click(panelButton(name), { detail: 1 })
 
 /** 버튼 상태의 두 줄이 있고 `닫기`가 없다. */
 function expectButtonRows(): void {
