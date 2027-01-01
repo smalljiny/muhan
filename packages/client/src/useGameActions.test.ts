@@ -169,6 +169,14 @@ const CASES: Readonly<Record<keyof GameActions, readonly Case[]>> = {
       text: '붉은 3 수리',
     },
   ],
+  // 로그의 글을 그대로 치면 모두 지우지만, 버튼은 고른 편지의 id를 늘 싣는다.
+  deleteLetters: [
+    {
+      press: (a) => a.deleteLetters(['l1', 'l2']),
+      frame: { type: 'mail:delete', letterIds: ['l1', 'l2'] },
+      text: '편지삭제',
+    },
+  ],
   train: [{ press: (a) => a.train(), frame: { type: 'progress:train' }, text: '수련' }],
   flee: [{ press: (a) => a.flee(), frame: { type: 'combat:flee' }, text: '도망' }],
   hide: [{ press: (a) => a.hide(), frame: { type: 'world:hide' }, text: '숨어' }],

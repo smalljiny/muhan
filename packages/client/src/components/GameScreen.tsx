@@ -182,6 +182,7 @@ export function GameScreen({
             onPick={pickProduct}
             options={options}
             onFill={fillFromTable}
+            onDeleteLetters={actions.deleteLetters}
             disabled={disabled}
             composing={commandLine.composing}
             firstSteps={firstSteps}

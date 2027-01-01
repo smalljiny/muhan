@@ -164,4 +164,30 @@ describe('GameLog 편지의 표', () => {
     expect(screen.getByText('봐')).toBeInTheDocument()
     expect(letterTable).toHaveBeenCalledTimes(2)
   })
+
+  it('지우기를 묻는 줄을 여닫거나 지우는 콜백이 새로 와도 편지를 다시 그리지 않는다', () => {
+    const events = logged([letters(['나래', '하나'], ['철수', '둘'])])
+    const { rerender } = render(<GameLog events={events} onDeleteLetters={() => true} />)
+    expect(letterTable).toHaveBeenCalledTimes(2)
+
+    fireEvent.click(screen.getByRole('button', { name: '편지 지우기' }))
+    expect(screen.getByRole('group', { name: '편지 지우기' })).toBeInTheDocument()
+    const onDeleteLetters = vi.fn<(letterIds: readonly string[]) => boolean>(() => true)
+    rerender(<GameLog events={events} onDeleteLetters={onDeleteLetters} />)
+    expect(screen.getByRole('group', { name: '편지 지우기' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '지우기' }))
+
+    expect(screen.queryByRole('group', { name: '편지 지우기' })).toBeNull()
+    expect(onDeleteLetters.mock.calls).toEqual([[['l0', 'l1']]])
+    expect(letterTable).toHaveBeenCalledTimes(2)
+  })
+
+  it('지우는 콜백이 없으면 지우기를 눌러도 줄이 남는다', () => {
+    render(<GameLog events={logged([letters(['나래', '하나'])])} />)
+
+    fireEvent.click(screen.getByRole('button', { name: '편지 지우기' }))
+    fireEvent.click(screen.getByRole('button', { name: '지우기' }))
+
+    expect(screen.getByRole('group', { name: '편지 지우기' })).toBeInTheDocument()
+  })
 })

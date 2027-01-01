@@ -10,7 +10,9 @@
 // 자동 스크롤의 규칙은 GameLogScroller에 있다. 여기서는 바닥으로 내리는 조작을 정한다.
 // - 표에서 명령을 보내는 버튼을 누르면 거리와 상관없이 먼저 바닥으로 내린다. 이어서 붙는 명령 줄과 결과는
 //   자동 스크롤로 따라간다. 입력줄만 채우는 줄과 듣지 않는 표는 이어 붙는 것이 없어 내리지 않는다.
+//   편지를 지우는 `지우기`는 먼저 보내고, 보냈을 때만 내린다. 못 보냈으면 묻는 줄과 읽던 자리를 둔다.
 //   설정을 켜고 끄는 줄도 먼저 내리지 않는다. 바뀐 값이 누른 자리에 보인다. 바닥 근처였으면 붙는 줄을 따라간다.
+// - 편지를 지울지 묻는 줄이 열리면 그 줄이 다 보일 만큼만 내린다.
 // - 밖에서는 showLatest로 `전체` 탭의 바닥을 보인다. 표는 전체 탭에만 있어 `설정` 버튼이 쓴다.
 //
 // 새 글 버튼 — 스크롤 칸이 바닥을 떠났다고 알리면 그때의 마지막 기록 번호를 적어 두고, 그 뒤에 온 보이는 항목을 센다.
@@ -39,6 +41,7 @@ import type { LogTab } from './logCategory'
 import type { PickedProduct } from './logTable'
 import { LogTabs } from './LogTabs'
 import { LogTableView, type LogTableViewContext } from './LogTableView'
+import type { MailDeletionCallbacks } from './MailDeletion'
 import { NewLinesButton } from './NewLinesButton'
 import { NoticeRow } from './NoticeRow'
 import { RoomBand } from './RoomBand'
@@ -46,6 +49,7 @@ import type { ChatStreamChannel } from './streamChannel'
 import { TabbableContext } from './tabbable'
 import { TipRow } from './TipRow'
 import type { FirstStepsState } from './useFirstSteps'
+import { useStrayTapGuard } from './useStrayTapGuard'
 import { useUnseenTells } from './useUnseenTells'
 
 const NO_COMMANDS: readonly LoggedCommand[] = []
@@ -82,6 +86,8 @@ export interface GameLogProps {
   options?: OptionsState | null
   /** 설정 표의 도망수치를 눌러 입력줄에 부름말을 채운다. 표를 메모하므로 참조가 바뀌지 않아야 한다. */
   onFill?: (callWord: string) => void
+  /** 편지 표에서 그 id의 편지를 지우라고 보낸다. 보냈으면 참이다. */
+  onDeleteLetters?: (letterIds: readonly string[]) => boolean
   /** 미연결 시 송신 차단. 입력줄만 채우는 줄은 막지 않는다. */
   disabled?: boolean
   /** 글을 쓰는 중이면 표의 버튼을 모두 막는다. 이때 표의 버튼이 보낼 글은 명령으로 가지 않는다. */
@@ -156,6 +162,35 @@ function useTableRunners(
 }
 
 /**
+ * 편지 표가 지우기를 보내고 묻는 줄을 보이는 콜백. useTableRunners처럼 참조를 유지한다. 보냈을 때만 바닥으로 내려,
+ * 못 보냈으면 읽던 자리가 그대로다. 내린 뒤의 커밋에서 붙는 명령 줄은 자동 스크롤이 따라간다.
+ * 로그가 내려가면 다른 편지 항목의 `지우기`가 누르던 자리로 올 수 있어, 이어 누름의 막음은 여기서 하나만 둔다.
+ */
+function useMailDeletion(
+  scrollerRef: RefObject<GameLogScroller | null>,
+  onDeleteLetters: GameLogProps['onDeleteLetters'],
+): MailDeletionCallbacks {
+  const isStrayTap = useStrayTapGuard(true)
+  const onDeleteRef = useRef(onDeleteLetters)
+  useLayoutEffect(() => {
+    onDeleteRef.current = onDeleteLetters
+  }, [onDeleteLetters])
+  const deleteFromTable = useCallback(
+    (letterIds: readonly string[]) => {
+      const sent = onDeleteRef.current?.(letterIds) ?? false
+      if (sent) scrollerRef.current?.scrollToBottom()
+      return sent
+    },
+    [scrollerRef],
+  )
+  const revealInLog = useCallback(
+    (element: HTMLElement) => scrollerRef.current?.revealBottomOf(element),
+    [scrollerRef],
+  )
+  return { onDeleteLetters: deleteFromTable, onReveal: revealInLog, isStrayTap }
+}
+
+/**
  * 안내를 끼울 자리. 처음 본 방의 띠나 가려진 방의 문구 바로 뒤이고, 방이 없거나 그 항목이 상한으로 빠졌으면 맨 앞이다.
  * 처음 그릴 때 이미 여러 방이 있으면(재접속) 바닥에 가장 가까운 방으로 정한다. 한번 정한 방은 바꾸지 않는다.
  * 안내를 보이지 않으면 찾지 않아, 첫 방이 와도 자리 때문에 한 번 더 그리지 않는다. 방은 `전체` 탭에만 있어 다른
@@ -189,6 +224,7 @@ export function GameLog({
   onPick = IGNORE,
   options = null,
   onFill = IGNORE,
+  onDeleteLetters,
   disabled = false,
   composing = false,
   firstSteps,
@@ -228,6 +264,7 @@ export function GameLog({
     [],
   )
   const { runFromTable, runInPlace } = useTableRunners(scrollerRef, onRun)
+  const mailDeletion = useMailDeletion(scrollerRef, onDeleteLetters)
   const scrollToLatest = useCallback(() => scrollerRef.current?.scrollToBottom(), [])
   const focusLog = useCallback(() => scrollerRef.current?.focus(), [])
   const firstStepsRef = useRef<HTMLLIElement>(null)
@@ -250,6 +287,7 @@ export function GameLog({
     options,
     onRunInPlace: runInPlace,
     onFill,
+    ...mailDeletion,
   }
   const items = useMemo(
     () => gameLogItems(events, { tab, hidden, selfCharacterId }, commands, olderChat),

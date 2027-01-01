@@ -14,6 +14,7 @@
 //   짧아지면 브라우저가 scrollTop을 끌어내리므로, 위치는 마지막 scroll 이벤트 때 적어 둔 값을 쓴다.
 // - 첫 마운트는 거리와 상관없이 바닥으로 내린다. 탭을 바꾸면 스크롤 칸을 새로 마운트해 바닥에서 시작하고,
 //   바뀐 줄 전부가 새로 온 줄로 읽히지 않게 한다.
+// - 로그 안에서 연 줄은 가려진 만큼만 내려 보인다(revealBottomOf). 바닥 근처에서 열었으면 바닥으로 내린다.
 //
 // 바닥을 떠났는지 — 바닥 거리가 40px을 넘으면 떠난 것이고, 떠난 때의 마지막 기록 번호를 밖에 알린다(새 글 버튼의 기준).
 // - 스크롤, 칸의 크기 변화, 커밋 뒤에 판정하고 바뀔 때만 알린다. 커밋으로 내용이 줄거나 칸이 커져 바닥에 닿으면
@@ -161,6 +162,24 @@ export class GameLogScroller extends Component<GameLogScrollerProps> {
     if (covered <= 0) return
     el.scrollTop -= covered
     this.scrollTop = el.scrollTop
+  }
+
+  /**
+   * 막 열린 항목의 아래쪽이 가려졌으면 다 보일 만큼만 내린다. 칸보다 높은 항목은 위쪽이 칸의 맨 위에 올 때까지만 내린다.
+   *
+   * 열리며 바뀐 크기를 먼저 처리한다. 바닥 근처였으면 여기서 바닥으로 내려간다. 건너뛰면 뒤이은 ResizeObserver 알림이
+   * 옮긴 위치를 열리기 전 크기로 재어 바닥 근처로 잘못 보고 끝까지 내린다. 크기를 적어 두면 그 알림은 할 일이 없다.
+   */
+  revealBottomOf(item: HTMLElement): void {
+    const el = this.listRef.current
+    if (el === null) return
+    this.handleResize()
+    const view = el.getBoundingClientRect()
+    const { top, bottom } = item.getBoundingClientRect()
+    const covered = Math.min(bottom - view.bottom, top - view.top)
+    if (covered <= 0) return
+    el.scrollTop += covered
+    this.handleScroll()
   }
 
   /** 지금 위치와 상관없이 바닥으로 내린다. 바닥으로 가는 길은 모두 이곳을 지나 떠난 기준도 여기서 지운다. */

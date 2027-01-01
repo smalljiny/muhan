@@ -63,45 +63,46 @@
   mail:letters의 편지에 저장된 편지의 id를 싣는다.
   ```
 
-### [ ] Story 2: 고른 편지만 지운다
+### [x] Story 2: 고른 편지만 지운다
 
 - **Type**: tdd
 - **Goal**: `mail:delete`에 `letterIds`가 있으면 본인이 받은 편지 가운데 그 id의 편지만 지운다. 없으면 지금처럼 모두 지운다. 빈 배열은 어느 층에서도 모두 지우기가 되지 않는다.
 - **Tasks**:
-  - [ ] T2.1 — letterIds의 와이어 시험을 쓰고 스키마를 더한다
+  - [x] T2.1 — letterIds의 와이어 시험을 쓰고 스키마를 더한다
     - `packages/shared/src/protocol/mailCommands.test.ts`: 1개, 40개, 중복 id를 받는다. 빈 배열, 41개, 빈 문자열, 65자, 문자열이 아닌 원소, `null`을 거부한다. `mail:read`에 `letterIds`를 실으면 거부한다(회귀).
     - `packages/shared/src/protocol/mailCommands.ts`: `letterIds: z.array(commandIdSchema).min(1).max(MAILBOX_READ_LIMIT).optional()`. 머리말의 "인자가 없다"를 고치고, 명령의 `id`는 상관 키이며 편지의 id가 아니라고 적는다.
     - `version.ts`의 101 항목에 `mail:delete`의 선택 `letterIds`를 더한다. 번호는 그대로 101이다.
-  - [ ] T2.2 — 저장소에 고른 편지를 지우는 메서드를 더한다
+  - [x] T2.2 — 저장소에 고른 편지를 지우는 메서드를 더한다
     - 시험 먼저, `packages/server/src/repo/mailRepository.test.ts`: 그 id의 편지만 지운다. 남이 받은 편지의 id와 없는 id는 오류 없이 지나가고 남의 편지가 남는다. 중복 id를 받는다. 빈 배열, 41개, 빈 문자열, 문자열 아닌 원소(`{ $ne: null }` 등)는 거부하고 편지가 하나도 지워지지 않는다.
     - `packages/server/src/repo/mailRepository.ts`: `deleteLetters(recipientId, letterIds)`는 `deleteMany({ ...this.filterFor(recipientId), _id: { $in: <검증한 letterIds> } })`다. 검증은 `memoRepository.ts`의 `deliveredIdsSchema`처럼 1~40개의 비지 않은 문자열로 한다.
     - 클래스 주석의 "사용자 문자열은 필터로 가지 않는다"를 고친다. 편지 id는 검증한 문자열로만 필터에 들어가고, 받는 사람 조건이 늘 함께 걸린다.
     - `packages/server/src/repo/mailboxRepositories.timeout.test.ts`의 쓰기 목록에 새 메서드를 더한다. 같은 목록의 모두 지우기와 편지가 겹치지 않게 없는 id나 따로 심은 편지를 쓴다.
-  - [ ] T2.3 — MailStore와 deleteMail이 고른 편지를 지우게 한다
+  - [x] T2.3 — MailStore와 deleteMail이 고른 편지를 지우게 한다
     - 시험 먼저, `packages/server/src/mail/mailService.test.ts`: `letterIds`가 있으면 `deleteLetters`만, `undefined`이면 `deleteAllForRecipient`만 부른다. 빈 배열을 직접 넘겨도 `deleteAllForRecipient`를 부르지 않는다.
     - `packages/server/src/mail/mailStore.ts`: `MailStore`, `MailStoreMails`, `createMailStore`에 `deleteLetters`를 더한다.
     - `packages/server/src/mail/mailService.ts`: `deleteMail(store, characterId, letterIds?: readonly string[])`. 가르는 조건은 `letterIds === undefined` 하나다. 길이나 참·거짓으로 가르지 않는다.
     - `MailStore`를 온전히 흉내 내는 자료에 메서드를 더한다: `mail/mailService.test.ts`, `mail/mailService.senderName.test.ts`, `mail/mailService.property.test.ts`, `mail/mailStore.test.ts`, `ws/handlers/mail.testutil.ts`.
-  - [ ] T2.4 — 핸들러가 letterIds를 넘기게 한다
+  - [x] T2.4 — 핸들러가 letterIds를 넘기게 한다
     - 시험 먼저, `packages/server/src/ws/handlers/mail.test.ts`: `letterIds`가 저장소까지 그대로 가고, 0통이 지워져도 답은 `mail:deleted`다.
     - `packages/server/src/ws/handlers/mail.ts`: `deleteMail(store, characterId, command.letterIds)`. 주석도 고친다.
-  - [ ] T2.5 — letterIds가 있어도 우체국, 처리 중, 저장 실패의 답이 그대로인지 확인한다
+  - [x] T2.5 — letterIds가 있어도 우체국, 처리 중, 저장 실패의 답이 그대로인지 확인한다
     - 우체국 밖이면 거절하고 저장소를 부르지 않는다. 앞 편지 명령이 끝나지 않았으면 기존의 처리 중 답이 나간다. 저장소가 실패하면 기존의 오류 답이 나간다.
     - 처음부터 통과하는 경우는 회귀 시험으로 표시한다.
-  - [ ] T2.6 — letterIds가 없는 편지삭제가 모두 지우는지 확인한다
+  - [x] T2.6 — letterIds가 없는 편지삭제가 모두 지우는지 확인한다
     - 저장소, 서비스, 핸들러의 기존 모두 지우기 시험을 고치지 않고 통과시킨다.
-  - [ ] T2.7 — 실제 소켓과 저장소로 읽은 뒤에 온 편지가 남는지 시험한다
+  - [x] T2.7 — 실제 소켓과 저장소로 읽은 뒤에 온 편지가 남는지 시험한다
     - `packages/server/src/ws/mailLiveWorld.integration.test.ts`: 편지를 읽고, 새 편지를 심은 뒤, 읽은 id로 지운다. 읽은 편지는 없고 새 편지는 남는다. 남이 받은 편지의 id를 섞어도 그 편지는 남는다. `letterIds: []`는 형식 오류이고 편지가 모두 남는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared test`가 통과하고, 빈 배열과 41개를 거부하는 시험이 있다
-  - [ ] `pnpm --filter server test`가 통과하고, 저장소의 `deleteLetters`가 빈 배열과 문자열 아닌 원소를 거부하며 편지를 지우지 않는 시험이 있다
-  - [ ] `deleteMail`에 빈 배열을 넘겨도 `deleteAllForRecipient`가 불리지 않는 시험이 통과한다
-  - [ ] 남이 받은 편지의 id와 없는 id를 넘겨도 답이 `mail:deleted`이고 남의 편지가 남는 시험이 통과한다
-  - [ ] `letterIds`가 있어도 우체국, 처리 중, 저장 실패의 답이 그대로임을 보는 시험이 통과한다
-  - [ ] `letterIds`가 없으면 받은 편지를 모두 지우는 기존 시험이 고치지 않은 채 통과한다
-  - [ ] 통합 시험에서 읽은 뒤에 온 편지가 남는다
-  - [ ] `pnpm build && pnpm type-check && pnpm lint && pnpm test && pnpm deps:check && pnpm knip`이 통과한다
-  - [ ] 이 Story에서 고친 `.ts` 파일만 인자로 준 `pnpm exec prettier --check <고친 파일들>`이 통과한다
+  - [x] `pnpm --filter shared test`가 통과하고, 빈 배열과 41개를 거부하는 시험이 있다
+  - [x] `pnpm --filter server test`가 통과하고, 저장소의 `deleteLetters`가 빈 배열과 문자열 아닌 원소를 거부하며 편지를 지우지 않는 시험이 있다
+  - [x] `deleteMail`에 빈 배열을 넘겨도 `deleteAllForRecipient`가 불리지 않는 시험이 통과한다
+  - [x] 남이 받은 편지의 id와 없는 id를 넘겨도 답이 `mail:deleted`이고 남의 편지가 남는 시험이 통과한다
+  - [x] `letterIds`가 있어도 우체국, 처리 중, 저장 실패의 답이 그대로임을 보는 시험이 통과한다
+  - [x] `letterIds`가 없으면 받은 편지를 모두 지우는 기존 시험이 고치지 않은 채 통과한다
+  - [x] 통합 시험에서 읽은 뒤에 온 편지가 남는다
+  - [x] `pnpm build && pnpm type-check && pnpm lint && pnpm test && pnpm deps:check && pnpm knip`이 통과한다
+  - [x] 이 Story에서 고친 `.ts` 파일만 인자로 준 `pnpm exec prettier --check <고친 파일들>`이 통과한다
+- **Done**: 9b327744a9b8f465530f44dd08b4784a804c56f9
 - **Commit**: `feat(server): 편지의 id를 받으면 그 편지만 지운다`
 
   ```
