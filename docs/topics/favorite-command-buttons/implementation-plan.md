@@ -224,29 +224,30 @@ pnpm knip
   버튼은 700ms에 한 번만 보내고, 두드리던 자리로 온 것은 막는다. (#559)
   ```
 
-### [ ] Story 6: 실제 배치를 보는 e2e
+### [x] Story 6: 실제 배치를 보는 e2e
 - **Type**: tdd
 - **Goal**: 휴대폰 폭에서 버튼의 자리와 크기, 넣고 누르고 새로 고치는 흐름, 패널의 끝까지 닿는지를 브라우저로 확인한다.
 - **Tasks**:
-  - [ ] T6.1 — 가짜 서버로 보는 시험 파일을 만든다
+  - [x] T6.1 — 가짜 서버로 보는 시험 파일을 만든다
     - 새 파일 `packages/client/e2e/favoriteCommands.spec.ts`. `hasTouch: true`이고 `fakeGameServer.ts`, `touchPress.ts`, `screenFit.ts`의 도우미를 쓴다. 견본은 `fightButtons.spec.ts`와 `gameMenu.spec.ts`
-  - [ ] T6.2 — 폭 320px과 390px에서 줄의 자리와 크기를 본다
+  - [x] T6.2 — 폭 320px과 390px에서 줄의 자리와 크기를 본다
     - 싸우는 중에 `도망`과 `공격`의 상자를 잰 뒤, 다섯 개를 저장하고 새로 고쳐 다시 싸우게 해 상자가 같은지 본다. 두 버튼이 스크롤 없이 다 보인다
     - 다섯 개 가운데 하나는 10em을 넘는 글이다. 폭이 글자 크기의 10배를 넘지 않고 접근 이름은 전체 글이다
     - 다섯 개를 하나씩 밀어 `expectTouchable`로 보고, `pause`로 쉰 뒤 눌러 프레임이 하나씩 나가는지 본다. 그중 하나는 `pressTwice`로 눌러 한 번만 나가는지 본다
-  - [ ] T6.3 — 넣고 누르고 새로 고치는 흐름을 본다
+  - [x] T6.3 — 넣고 누르고 새로 고치는 흐름을 본다
     - `입력`으로 명령을 보내고, `설정` 패널에서 `넣기`를 누르고, 패널을 닫고, 줄의 버튼을 눌러 처음과 같은 프레임이 나가는지 본다. 새로 고친 뒤에도 버튼이 있다
     - 새로 고칠 때마다 도는 `addInitScript`로 저장값을 넣지 않는다. 지워진 것을 못 본다
-  - [ ] T6.4 — 설정 패널의 끝까지 닿는지 본다
+  - [x] T6.4 — 설정 패널의 끝까지 닿는지 본다
     - 폭 320px과 390px에서 네 개를 넣고 후보 열 개를 만든 화면에서, 모든 `넣기`와 `빼기`가 높이 44px 이상이고 `넣기`, `빼기`, `로그아웃`, `닫기`가 `expectPressable`을 통과한다
     - 다섯째를 넣은 뒤 `다섯 개까지 넣을 수 있습니다`가 보이고 `로그아웃`에 여전히 닿는다
     - 공백 없는 긴 글이 있어도 패널이 가로로 넘치지 않는다
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec playwright test e2e/favoriteCommands.spec.ts --workers=3`이 통과한다(파일 1개)
-  - [ ] RED 확인: 자주 쓰는 명령을 `FightButtons` 앞에 그리게 잠시 바꾸면 `공격`의 상자를 견주는 시험이, 폭의 상한을 잠시 빼면 폭의 시험이 실패한다. 되돌린 뒤 `git diff --stat HEAD -- packages/client/src`의 출력이 비어 있다
-  - [ ] `pnpm --filter client exec playwright test e2e/fightButtons.spec.ts e2e/gameMenu.spec.ts e2e/suggestionCues.spec.ts e2e/suggestionBar.spec.ts e2e/phoneKeyboard.spec.ts e2e/overflowFade.spec.ts e2e/roomServices.spec.ts --workers=3`이 통과한다(파일 7개)
-  - [ ] `pnpm exec prettier --check packages/client/e2e/favoriteCommands.spec.ts`가 통과한다
-  - [ ] 전체 검사가 통과한다
+  - [x] `pnpm --filter client exec playwright test e2e/favoriteCommands.spec.ts --workers=3`이 통과한다(파일 1개)
+  - [x] RED 확인: 자주 쓰는 명령을 `FightButtons` 앞에 그리게 잠시 바꾸면 `공격`의 상자를 견주는 시험이, 폭의 상한을 잠시 빼면 폭의 시험이 실패한다. 되돌린 뒤 `git diff --stat HEAD -- packages/client/src`의 출력이 비어 있다
+  - [x] `pnpm --filter client exec playwright test e2e/fightButtons.spec.ts e2e/gameMenu.spec.ts e2e/suggestionCues.spec.ts e2e/suggestionBar.spec.ts e2e/phoneKeyboard.spec.ts e2e/overflowFade.spec.ts e2e/roomServices.spec.ts --workers=3`이 통과한다(파일 7개)
+  - [x] `pnpm exec prettier --check packages/client/e2e/favoriteCommands.spec.ts`가 통과한다
+  - [x] 전체 검사가 통과한다
+- **Done**: b11e55dcce96a3eaaec9c6122d6b431c88c2ff04
 - **Commit**: `test(client): 자주 쓰는 명령 버튼을 휴대폰 폭에서 확인한다`
   ```
   도망과 공격의 자리, 누르는 크기, 넣고 누르고 새로 고치는 흐름,
