@@ -1,3 +1,6 @@
+// shared의 스키마가 만들어지기 전에 불려야 하므로 react보다도 앞에 둔다.
+import './zodConfig'
+
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 

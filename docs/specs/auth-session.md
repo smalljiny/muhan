@@ -226,7 +226,7 @@ E3-1 `wsTestClient.testutil.ts`(실서버 포트 0 + 실 `ws` + `injectWS`)를 �
 - **실 firebase-admin 어댑터·`accountId` Mongo 영구화는 E5(#35, [`account-character.md`](account-character.md) 구현 완료)** — E3-2는 세션 쿠키 **검증**만 하고 `validateSessionCookie`는 인메모리 `Map` 조회였다. E5가 firebase-admin `verifySessionCookie` 기반 실 어댑터(주입 verifier seam)·account 승급·Mongo character 영구화로 교체했다. 취소 검사와 발급은 「로그인과 로그아웃」에 있다.
 - **이미 들어와 있는 연결은 끊지 않는다** — 구글 쪽 취소와 정지된 상태는 새 접속과 `GET /auth/session`에서만 본다. 로그아웃해도 다른 탭의 연결은 남는다. 관리 명령 `*제한`만 정지를 저장한 뒤 그 계정의 연결을 모두 끊는다([`admin-commands.md`](admin-commands.md)).
 - **요청 제한의 상태는 서버의 메모리에만 있다** — IP별 제한과 `POST`의 계정별 발급 제한 모두 서버를 다시 띄우면 처음부터 센다. 여러 주소를 쓰는 공격은 막지 않는다.
-- **실제 구글 로그인은 자동으로 검증하지 않는다** — 테스트는 Firebase를 가짜로 바꾼다.
+- **실제 구글 로그인은 자동으로 검증하지 않는다** — 실제 웹 SDK가 가짜 구글 응답으로 인증 도메인의 창틀과 팝업을 여는 데까지는 e2e(`packages/client/e2e/contentSecurityPolicy.spec.ts`)가 본다. 다른 테스트는 Firebase를 가짜로 바꾸거나 부르지 않는다. 계정을 고른 뒤 토큰을 받는 것은 보지 않는다.
 - **라이브 캐릭터 월드 인스턴스화(`WorldEntryPort`)는 E4(#34)** — 포트는 신원·소유권·요약까지만.
 - **세션 레지스트리·중복 로그인 방어·재연결·상태 복원은 E3-3(#47)**.
 - **만들 때 고를 수 있는 직업과 종족은 1~8뿐이다** — 직업 9 이상은 무적·초인·운영자·관리자다(원작 `create_ply`와 같다). 범위는 명령 스키마가 막는다.

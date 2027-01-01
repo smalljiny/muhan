@@ -46,7 +46,8 @@
 - `src/components/VitalsSummary.tsx` — 좁은 화면의 머리글에 두는 체력과 도력(`role="group"`, 이름 `체력과 도력`). 막대는 `meter`이고 최대치가 감춰져도 `meter`가 전한다. 최대치를 감추는 일과 두 줄로 나누는 일은 CSS의 flex 줄바꿈이 하고 폭을 재는 코드는 없다. `stale`이 참이면 흐리게 그리고 묶음에 `연결이 끊겨 지금 값이 아닙니다`라는 설명을 잇는다.
 - `src/components/useOptionsButton.ts` — `설정`과 `로그아웃` 버튼에 거는 값을 만드는 훅. 이어서 누른 클릭과 되풀이되는 Enter를 막는 `press`와, 머리글의 버튼에만 거는 `ref`를 준다. 어느 자리에 그릴지는 `App`이 정하고, 폭이 바뀔 때의 초점은 `useSettingsFocus`가 옮긴다(§설정 버튼).
 - `src/components/EntryScreen.tsx` — 진입 전 단계(연결 중·선택·생성)의 화면([`session-entry.md`](session-entry.md)).
-- `src/main.tsx` — React 마운트 엔트리(`#root`). `SessionGate`를 그린다.
+- `src/main.tsx` — React 마운트 엔트리(`#app`). `SessionGate`를 그린다. 첫 import는 `zodConfig`다.
+- `src/zodConfig.ts` — Zod가 `new Function`을 떠보지 않게 `jitless`로 둔다. 운영의 정책([`production-stack.md`](production-stack.md)의 「화면이 불러올 출처」)이 그것을 막아 위반이 남기 때문이다. `shared`의 스키마가 만들어지기 전에 불려야 한다.
 - `src/session/SessionGate.tsx` — 최상위 구성 요소. 로그인했는지를 먼저 묻고 로그인 화면이나 `App`을 그린다(§로그인 화면).
 - `src/session/GoogleLogin.tsx` — `구글로 로그인` 버튼과 실패의 문구.
 - `src/session/googleSdk.ts`·`loadGoogleSdk.ts` — Firebase 웹 SDK를 감싼 모듈과, 그 모듈을 동적으로 불러오는 함수. `firebase`를 import하는 파일은 `googleSdk.ts` 하나다.
@@ -166,6 +167,8 @@
 - `e2e/fakeGameServer.ts` — compose 스택 없이 도는 스펙들이 함께 쓰는 가짜 게임 서버. `serveGame(page, events, keep)`이 `page.routeWebSocket`으로 게임 소켓에 붙어 `system:hello`와 받은 이벤트를 차례로 보낸다. 클라이언트가 보낸 프레임 가운데 `keep`이 고른 것을 모으고, 이벤트를 더 보내는 `send`를 돌려준다. `GET /auth/session`에는 로그인한 것으로 답한다.
 - `e2e/sessionGate.spec.ts` — 로그인 화면, 로그아웃, 다시 로그인했을 때 앞 사람의 로그가 없는지와 좁은 화면의 배치를 개발용 로그인으로 본다. 가짜 서버를 쓴다.
 - `e2e/googleLogin.spec.ts` — 구글 로그인 화면과 SDK를 불러오지 못한 때를 본다. 실제 구글에는 접속하지 않는다.
+- `e2e/contentSecurityPolicy.spec.ts` — 빌드한 화면을 운영의 정책과 함께 내보내, 게임 화면과 구글 로그인이 막히지 않고 끼워 넣은 스크립트와 다른 출처는 막히는지 본다. 게임 서버와 구글은 가짜로 답한다.
+- `e2e/servedClient.ts` — 위 스펙이 쓰는 준비. `deploy/Caddyfile`에서 정책을 읽고, 빌드한 화면을 그 정책과 함께 빈 포트로 내보낸다.
 - `e2e/stackReset.ts` — `attack.spec.ts`, `suggestions.spec.ts`, `talkPartner.spec.ts`, `exploration.spec.ts`, `family.spec.ts`, `itemUse.spec.ts`가 `beforeAll`에서 부르는 출발 상태 초기화. compose 스택을 재생성하고 서버가 응답할 때까지 기다린다(§G4).
 
 ### 서버 dev 연결 (`packages/server/src/auth`, `config/env.ts`, `app.ts`, `index.ts`)

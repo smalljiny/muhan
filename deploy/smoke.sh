@@ -29,6 +29,14 @@ expect_equal() {
   fi
 }
 
+# expect_contains <이름> <들어 있어야 할 글> <실제>
+expect_contains() {
+  case "$3" in
+    *"$2"*) pass "$1" ;;
+    *) fail "$1" "'$2'이 없다. 실제 '$3'" ;;
+  esac
+}
+
 # ---- 준비 ----
 
 if ! docker compose version >/dev/null 2>&1; then
@@ -281,7 +289,7 @@ wait_for_web() {
 }
 
 check_static_files() {
-  local asset path location
+  local asset path location policy
   request /
   expect_equal 'GET /의 상태' 200 "$STATUS"
   expect_equal 'GET /의 캐시' no-cache "$(header cache-control)"
@@ -290,6 +298,18 @@ check_static_files() {
   expect_equal 'GET /의 Referrer-Policy' strict-origin-when-cross-origin "$(header referrer-policy)"
   expect_equal 'GET /에 Cross-Origin-Opener-Policy가 없다' '' "$(header cross-origin-opener-policy)"
   expect_equal 'GET /에 Alt-Svc가 없다' '' "$(header alt-svc)"
+  # 환경 변수가 web에 닿지 않아도 Caddy는 빈 값으로 뜨므로, 채워진 값을 본다.
+  policy="$(header content-security-policy)"
+  expect_contains 'GET /의 정책은 적지 않은 것을 막는다' "default-src 'none';" "$policy"
+  expect_contains 'GET /의 정책에 게임 소켓의 주소가 있다' "connect-src 'self' wss://localhost " "$policy"
+  expect_contains 'GET /의 정책에 인증 도메인이 있다' \
+    'frame-src https://smoke-project.example.com;' "$policy"
+  case "$policy" in
+    *unsafe-inline* | *unsafe-eval*)
+      fail 'GET /의 정책에 unsafe-inline과 unsafe-eval이 없다' "실제 '$policy'"
+      ;;
+    *) pass 'GET /의 정책에 unsafe-inline과 unsafe-eval이 없다' ;;
+  esac
   grep -q '<div id="app">' "$WORK/body" || fail 'GET /의 본문' '게임 화면이 아니다'
 
   asset="$(sed -n 's/.*"\(\/assets\/[^"]*\.js\)".*/\1/p' "$WORK/body" | head -n 1)"
@@ -310,6 +330,12 @@ check_static_files() {
   request /assets/no-such-file.js
   expect_equal '없는 해시 파일의 상태' 404 "$STATUS"
   expect_equal '없는 해시 파일을 캐시하지 않는다' '' "$(header cache-control)"
+
+  # Caddy가 스스로 답한 404와 서버로 넘긴 응답에도 같은 정책이 붙는다.
+  for path in /no-such-page /auth/session; do
+    request "$path"
+    expect_equal "${path}의 정책이 GET /와 같다" "$policy" "$(header content-security-policy)"
+  done
 
   STATUS="$(curl -sS --max-time 10 --noproxy '*' -D "$WORK/headers" -o /dev/null -w '%{http_code}' \
     "http://localhost:$SMOKE_HTTP_PORT/")" || fail 'HTTP를 HTTPS로 돌린다' 'curl이 실패했다'

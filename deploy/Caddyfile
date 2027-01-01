@@ -16,6 +16,9 @@
 		X-Content-Type-Options nosniff
 		X-Frame-Options DENY
 		Referrer-Policy strict-origin-when-cross-origin
+		# 화면에서 밖으로 나가는 주소나 로그인 SDK를 바꾸면 여기도 고친다.
+		# packages/client/e2e/contentSecurityPolicy.spec.ts가 이 줄을 읽으므로 한 줄로 둔다.
+		Content-Security-Policy "default-src 'none'; script-src 'self' https://apis.google.com; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' wss://{$SITE_ADDRESS} https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src https://{$FIREBASE_AUTH_DOMAIN}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 	}
 
 	# 게임 서버로 넘기는 경로는 이 둘뿐이다.
