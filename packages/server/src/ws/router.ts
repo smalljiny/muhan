@@ -6,7 +6,10 @@ import { createMoveHandler, type MoveHandlerDeps } from './handlers/move.js'
 import { createGoHandler } from './handlers/go.js'
 import { createTrainHandler, type TrainHandlerDeps } from './handlers/train.js'
 import { createClassChangeHandler, type ClassChangeHandlerDeps } from './handlers/classChange.js'
-import { createTitleDescriptionHandler } from './handlers/titleDescription.js'
+import {
+  createTitleDescriptionHandler,
+  type TitleDescriptionHandlerDeps,
+} from './handlers/titleDescription.js'
 import { createStudyHandler, type StudyHandlerDeps } from './handlers/study.js'
 import { createTeachHandler } from './handlers/teach.js'
 import type { TeachHandlerDeps } from './teachDeps.js'
@@ -161,6 +164,8 @@ export interface GameCommandDeps {
   readonly train?: TrainHandlerDeps
   /** 직업전환 명령 묶음(#346) — 열기·확정(progress:classChangeOpen·progress:classChange)이 한 핸들러를 쓴다. */
   readonly classChange?: ClassChangeHandlerDeps
+  /** 칭호·묘사 명령 묶음 — 네 타입(character:showTitle·setTitle·clearTitle·setDescription)이 한 핸들러를 쓴다. */
+  readonly titleDescription?: TitleDescriptionHandlerDeps
   readonly study?: StudyHandlerDeps
   /** 전수 명령 묶음 — 같은 방 사람에게 주문을 전수한다(progress:teach). 시전 deps의 부분집합이다. */
   readonly teach?: TeachHandlerDeps
@@ -303,8 +308,8 @@ export function createCommandRegistry(
     registry.set('progress:classChangeOpen', classChange)
     registry.set('progress:classChange', classChange)
   }
-  if (deps?.options !== undefined) {
-    const titleDescription = createTitleDescriptionHandler(deps.options)
+  if (deps?.titleDescription !== undefined) {
+    const titleDescription = createTitleDescriptionHandler(deps.titleDescription)
     registry.set('character:showTitle', titleDescription)
     registry.set('character:setTitle', titleDescription)
     registry.set('character:clearTitle', titleDescription)

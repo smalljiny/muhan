@@ -1,10 +1,12 @@
-// 캐릭터 스탯을 렌더하는 순수 컴포넌트 — 레벨, 체력·도력(20칸 막대 + 현재/최대), 경험치·돈, 능력치 5개.
+// 캐릭터 스탯을 렌더하는 순수 컴포넌트 — 이름, 레벨, 직업과 칭호, 체력·도력(20칸 막대 + 현재/최대), 경험치·돈, 능력치 5개.
 // WsClient를 참조하지 않고 prop 주입만으로 동작한다(RoomPanel 관례). 출처는 `character:stats` 스냅샷 하나다.
 //
-// 레벨이 맨 위 이름 자리에 온다. 스냅샷에 이름은 없고, 직업은 번호로 오지만 적지 않는다.
+// 맨 위 제목이 이름이고 그 아래에 레벨과 직업, 칭호가 온다. 고른 칭호가 없으면 직업과 레벨의 칭호를 그린다.
 // 체력·도력은 진행률이 아니라 범위 안의 측정값이라 `<meter>`를 쓰고, 색만으로 값을 전하지 않도록 숫자
 // 텍스트를 함께 둔다. 최대치가 0이면 meter가 의미 없는 범위가 되므로 그리지 않고 텍스트만 보인다.
 // 패널은 라이브 영역이 아니다 — 매 라운드 바뀌는 수치를 스크린 리더가 낭독하면 넘친다(스펙 D7).
+import { classLabel, displayTitle } from 'shared/protocol'
+
 import type { StatsState } from '../transport/wsClient'
 import { HEALTH_TIER_COLOR, healthTierOf } from './healthTier'
 import { Meter20 } from './Meter20'
@@ -46,12 +48,25 @@ function ResourceRow({ label, current, max, color }: ResourceRowProps) {
   )
 }
 
+/** 직업과 칭호. 칭호는 35바이트에서 자르고, 비었거나 직업과 같으면 적지 않는다. */
+function classWithTitle({ class: classCode, level, title }: StatsState): string {
+  const label = classLabel(classCode)
+  const shown = displayTitle(title, classCode, level, true).trim()
+  return shown === '' || shown === label ? label : `${label} · ${shown}`
+}
+
 function StatsBody({ stats }: { stats: StatsState }) {
   const { hpCurrent, hpMax, mpCurrent, mpMax } = stats
   const hpColor = HEALTH_TIER_COLOR[healthTierOf(hpCurrent, hpMax)]
   return (
     <>
-      <h2 className={styles.level}>{`레벨 ${stats.level}`}</h2>
+      <div>
+        <h2 className={styles.name}>{stats.name}</h2>
+        <p className={styles.rank}>
+          <span className={styles.level}>{`레벨 ${stats.level}`}</span>{' '}
+          <span className={styles.classTitle}>{classWithTitle(stats)}</span>
+        </p>
+      </div>
       <dl aria-label="상태" className={styles.status}>
         <ResourceRow label="체력" current={hpCurrent} max={hpMax} color={hpColor} />
         <ResourceRow label="도력" current={mpCurrent} max={mpMax} color="var(--color-magic)" />

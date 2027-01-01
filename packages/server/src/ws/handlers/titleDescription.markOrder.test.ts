@@ -30,6 +30,8 @@ function tracked(command: ClientCommand, stored: Partial<Character>) {
   const handler = createTitleDescriptionHandler({
     liveRegistry: { get: (id) => registry.get(id), register },
     markCharacterDirty,
+    now: () => 1000,
+    combatRegistry: { get: () => undefined },
   })
   const events: readonly ServerEvent[] = normalizeHandlerEvents(
     handler(command, { accountId: 'a-1', characterId: ACTOR_ID }),

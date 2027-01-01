@@ -61,12 +61,12 @@ describe('App 게임 화면의 배치', () => {
     }
   })
 
-  it('왼쪽에 스탯과 소지품이 있고 이름 자리에 레벨이 온다', () => {
+  it('왼쪽에 스탯과 소지품이 있고 맨 위 제목은 이름이다', () => {
     renderFull()
 
     const self = within(screen.getByRole('complementary', { name: '나' }))
     expect(self.getAllByRole('heading').map((heading) => heading.textContent)).toEqual([
-      '레벨 2',
+      '나래',
       '소지품',
       '착용 장비',
     ])

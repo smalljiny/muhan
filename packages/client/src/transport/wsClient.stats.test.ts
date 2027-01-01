@@ -21,6 +21,8 @@ const STATS_B = makeStats({
   stats: [16, 18, 12, 10, 9],
   gold: 537,
   class: 2,
+  name: '가람',
+  title: '{빨}용사',
 })
 
 const PROGRESS_TRAINED: ServerEvent = {

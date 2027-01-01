@@ -4,6 +4,7 @@
 
 새 번호를 맨 위에 더한다. `85 → 86`은 프로토콜 v85를 v86으로 올린 변경이다.
 
+- 101 → 102: #459 왼쪽 패널의 이름과 칭호다. `character:stats`에 필수 키 `name`(캐릭터 이름)과 `title`(고른 칭호, 없으면 `null`)을 더했다(`protocol/progressEvents.ts`). strict 스키마에 필수 키를 더하면 구버전과 서로 거부해 올렸고, 번호는 develop(101) + 1이며 상세는 [`protocol-events.md`](protocol-events.md)가 담당한다.
 - 100 → 101: #559 받은 편지의 `편지 지우기`다. `mail:letters`의 편지에 필수 `id`를, `mail:delete`에 선택 키 `letterIds`를 더했다(`protocol/mailEvents.ts`, `mailCommands.ts`). strict 스키마라 구버전이 새 키를 거부하고 새 버전은 `id`가 없는 편지를 거부해 올렸다. 번호는 develop(100) + 1이며 상세는 [`mail.md`](mail.md)가 담당한다.
 - 99 → 100: #559 전당포와 수리점의 소지품 버튼이다. `services`에 값 `pawn`과 `repair`를, `item:shop`에 선택 키 `objectId`를, `shop:result`에 value에서 필수인 `objectId`를 더했다(`protocol/roomView.ts`, `commands.ts`, `shopEvents.ts`). 구버전의 strict 스키마가 새 값과 키를 거부해 올렸고, 번호는 develop(99) + 1이며 상세는 [`protocol-commands.md`](protocol-commands.md)와 [`protocol-events.md`](protocol-events.md)가 담당한다.
 - 98 → 99: #559 게시판이 있는 방이다. `world:room`과 봐 방 결과의 `services`에 값 `board`를 더했다(`protocol/roomView.ts`). 구버전의 strict enum이 새 값을 거부해 올렸고, 번호는 develop(98) + 1이며 상세는 [`protocol-events.md`](protocol-events.md)가 담당한다.

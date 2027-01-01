@@ -57,6 +57,32 @@ describe('App 스탯 패널 배치', () => {
     expect(within(panel).getByText('537냥')).toBeInTheDocument()
   })
 
+  it('character:stats가 다시 오면 이름과 칭호가 바뀐다', () => {
+    const socket = renderEntered()
+    const panel = within(screen.getByRole('region', { name: '스탯' }))
+
+    emit(socket, statsEvent(makeStats()))
+    expect(panel.getByRole('heading', { name: '나래' })).toBeInTheDocument()
+    expect(panel.getByText('검사 · 백정')).toBeInTheDocument()
+
+    emit(socket, statsEvent(makeStats({ name: '가람', title: '떠돌이' })))
+    expect(panel.getByRole('heading', { name: '가람' })).toBeInTheDocument()
+    expect(panel.getByText('검사 · 떠돌이')).toBeInTheDocument()
+    expect(panel.queryByText('나래')).not.toBeInTheDocument()
+  })
+
+  it('다른 캐릭터로 들어오면 새 스탯이 오기 전에 앞 이름이 없고 대기 문구를 보인다', () => {
+    const socket = renderEntered()
+    const panel = within(screen.getByRole('region', { name: '스탯' }))
+    emit(socket, statsEvent(makeStats()))
+    expect(panel.getByRole('heading', { name: '나래' })).toBeInTheDocument()
+
+    emit(socket, { type: 'session:entered', characterId: 'c2' })
+
+    expect(screen.queryByText('나래')).not.toBeInTheDocument()
+    expect(panel.getByText('스탯 정보를 기다리는 중…')).toBeInTheDocument()
+  })
+
   it('resumed 경로에서도 스탯 패널을 렌더한다', () => {
     const socket = makeFakeSocket()
     render(<App socketFactory={() => socket} />)

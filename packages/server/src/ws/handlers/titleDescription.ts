@@ -14,6 +14,9 @@ import {
   setDescription,
   setTitle,
 } from '../../character/titleDescription.js'
+import { applyVitals } from '../../combat/applyVitals.js'
+import type { CombatRegistry } from '../../combat/combatRegistry.js'
+import { characterStatsEvent } from '../characterStatsEvent.js'
 import { commitLiveCharacter } from '../commitLiveCharacter.js'
 import { makeErrorEvent } from '../serverEvent.js'
 
@@ -29,8 +32,22 @@ import { makeErrorEvent } from '../serverEvent.js'
  *
  * ## 확정
  * 새 문서를 라이브 `register` → `markCharacterDirty` 1회 순서로 확정한다(설정 명령 선례). 보기와 거부는 상태를
- * 바꾸지 않는다. 원본에 방 통지가 없어 결과는 본인에게만 1건 간다(D12).
+ * 바꾸지 않는다. 원본에 방 통지가 없어 결과는 본인에게만 간다(D12).
+ *
+ * ## 응답
+ * 칭호를 바꾼 명령은 `[character:title, character:stats]`, 나머지는 1건이다(`characterStatsEvent`의 발생 규약 —
+ * 묘사는 그 이벤트에 없다). 세션 중 체력·도력의 진실은 전투상태라 `character:stats`에 쓸 문서에만 얹는다.
+ * 확정하는 문서와 전투상태는 바꾸지 않는다.
  */
+
+/**
+ * 칭호·묘사 핸들러 의존 — 문서 확정은 설정 명령과 같고, `character:stats`를 만들 시각과 전투상태 조회를 더한다.
+ * 전투 레지스트리는 읽기만 한다.
+ */
+export interface TitleDescriptionHandlerDeps extends OptionsHandlerDeps {
+  readonly now: () => number
+  readonly combatRegistry: Pick<CombatRegistry, 'get'>
+}
 
 const LIVE_MISSING = '캐릭터 라이브 상태를 찾을 수 없습니다'
 
@@ -47,8 +64,14 @@ function titleEvent(change: TitleChange, c: Character): ServerEvent {
   }
 }
 
-/** 네 명령을 한 핸들러가 `command.type`으로 나눠 처리한다. deps는 설정 명령과 같다. */
-export function createTitleDescriptionHandler(deps: OptionsHandlerDeps): CommandHandler {
+/** 갱신 뒤 문서의 `character:stats`. 전투상태가 등록돼 있으면 그 체력·도력을 얹은 사본으로 만든다. */
+function statsEvent(deps: TitleDescriptionHandlerDeps, c: Character): ServerEvent {
+  const state = deps.combatRegistry.get(c._id)
+  return characterStatsEvent(state === undefined ? c : applyVitals(c, state), deps.now())
+}
+
+/** 네 명령을 한 핸들러가 `command.type`으로 나눠 처리한다. */
+export function createTitleDescriptionHandler(deps: TitleDescriptionHandlerDeps): CommandHandler {
   return (
     command: ClientCommand,
     actor: ActorContext,
@@ -71,7 +94,7 @@ export function createTitleDescriptionHandler(deps: OptionsHandlerDeps): Command
       case 'character:setTitle': {
         const updated = setTitle(live.character, command.title)
         commitLiveCharacter(deps, live, updated)
-        return [titleEvent('set', updated)]
+        return [titleEvent('set', updated), statsEvent(deps, updated)]
       }
       case 'character:clearTitle': {
         const result = clearTitle(live.character)
@@ -79,7 +102,7 @@ export function createTitleDescriptionHandler(deps: OptionsHandlerDeps): Command
           return makeErrorEvent('rule_rejected', TITLE_DESCRIPTION_TEXT.titleNotSet, command.id)
         }
         commitLiveCharacter(deps, live, result.character)
-        return [titleEvent('cleared', result.character)]
+        return [titleEvent('cleared', result.character), statsEvent(deps, result.character)]
       }
       case 'character:setDescription': {
         const updated = setDescription(live.character, command.description)
