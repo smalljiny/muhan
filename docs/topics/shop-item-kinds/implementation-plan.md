@@ -80,25 +80,25 @@ Story는 셋이고 1 → 2 → 3 순서로 한다. 필수 필드를 shared에만
   번호를 103으로 올린다.
   ```
 
-### [ ] Story 2: 품목 표의 이름과 값 사이에 종류를 보인다
+### [x] Story 2: 품목 표의 이름과 값 사이에 종류를 보인다
 
 - **Type**: tdd
 - **Goal**: 품목 표의 줄이 이름, 종류, 값의 차례로 보이고, 종류가 없는 줄은 지금과 같게 보인다. 줄을 눌러 사는 동작은 그대로다. Story 1이 먼저 있어야 한다.
 - **Tasks**:
-  - [ ] T2.1 — shopTable의 실패하는 시험을 쓴다
+  - [x] T2.1 — shopTable의 실패하는 시험을 쓴다
     - `packages/client/src/components/logTable.test.ts`: 열두 값마다 스펙 §3.1의 글을, `null`이면 `kind: null`을 낸다. 줄을 통째로 견주는 기존 단언 둘(제목과 한 줄, 이름이 같은 상품)에 `kind: null`을 더한다.
-  - [ ] T2.2 — 줄의 차례와 접근 이름, 사는 동작의 시험을 쓴다
+  - [x] T2.2 — 줄의 차례와 접근 이름, 사는 동작의 시험을 쓴다
     - `packages/client/src/components/GameLog.table.test.tsx`: 종류가 있는 상품의 줄은 `['단검', '검', '300냥']`이고 버튼의 접근 이름은 `단검 검 300냥`이다. 종류가 없는 상품의 줄은 요소가 둘이고 이름이 `보석 12,480냥`이다. 기존 시험의 기대값은 고치지 않는다.
     - `packages/client/src/App.shopTable.test.tsx`: `{ name: '단검', price: 30, kind: 'thrust' }`를 `단검 검 30냥`으로 찾아 누르면 입력줄이 `단검 `이고, `사`를 누르면 `{ type: 'item:shop', action: 'buy', target: '단검' }`이 나간다. 입력줄과 프레임은 보존용 단언이고, 구현 전에는 접근 이름에서 실패한다.
-  - [ ] T2.3 — 종류의 이름을 한 표로 모아 감정과 품목이 함께 쓴다
+  - [x] T2.3 — 종류의 이름을 한 표로 모아 감정과 품목이 함께 쓴다
     - `packages/client/src/components/describeAppraise.ts`: 열두 값의 이름을 담은 상수 `ITEM_KIND_NAMES`를 내보낸다. 분기 안에 직접 적힌 `방어구`도 여기로 옮긴다. `misc`의 `모르겠음`과 `none`의 빈 글은 `감정`에만 쓰이므로 이 파일 안에 남긴다. `감정`이 내는 글은 바뀌지 않는다.
     - `packages/client/src/components/logTable.ts`: `ShopTableRow`에 `kind: string | null`을 더하고 `shopTable`이 채운다.
-  - [ ] T2.4 — ProductRow가 종류를 그리고 격자를 세 칸으로 바꾼다
+  - [x] T2.4 — ProductRow가 종류를 그리고 격자를 세 칸으로 바꾼다
     - `packages/client/src/components/LogTableView.tsx`: 종류가 있을 때만 이름과 값 사이에 `<span className={styles.meta}>`와 공백 하나를 둔다. 빈 요소는 두지 않는다. `span`은 버튼의 바로 아래 자식이라야 흐린 줄, 고른 줄, 다른 방의 색 규칙(`> *`)이 걸린다.
     - `packages/client/src/components/LogTableView.module.css`: `.shop`을 이름, 종류, 값의 세 칸으로 한다(`minmax(calc(3em + 14px), 1fr) auto auto`. 이름의 최소 폭은 `.listing`과 같다). `.price`에 `grid-column: 3`을 주어 종류가 없어도 값이 가운데 칸으로 당겨지지 않게 한다. `.price`는 품목 줄만 쓴다.
     - 1080px 이하에서는 지금의 flex 규칙이 이름 아래에 종류와 값을 왼쪽부터 놓는다. 새 규칙을 더하지 않는다. 두 글이 폭에 다 들지 않으면 값이 다음 줄로 내려간다.
     - 새 색과 토큰을 만들지 않는다.
-  - [ ] T2.5 — 가짜 서버 e2e로 칸의 맞춤과 넘침을 확인한다
+  - [x] T2.5 — 가짜 서버 e2e로 칸의 맞춤과 넘침을 확인한다
     - 새 파일 `packages/client/e2e/shopKinds.spec.ts`. `serveGame`, `brokenText`, `screenFit.ts`의 `saveTextSize`, `rectOf`, `DESKTOP`을 쓴다.
     - 상품 넷: 띄어쓰기 없는 80자 이름의 `wand`(`주문걸린 물건`)와 값 1,234,567,890, `단검`의 `thrust`와 값 30, 종류가 없는 `보석`과 값 1,234,567,890, 종류가 없는 `돌`과 값 5.
     - 화면 둘(`DESKTOP`, 320×640)과 글자 크기 셋(`normal`, `large`, `larger`)의 여섯 조합에, 세 칸이 가장 좁은 1100×800 `larger`를 더한 일곱 조합을 돈다.
@@ -106,18 +106,19 @@ Story는 셋이고 1 → 2 → 3 순서로 한다. 필수 필드를 shared에만
     - 넓은 화면: 네 줄에서 값 글자의 오른쪽 끝이 같고(오차 1px), 종류가 있는 두 줄에서 종류의 왼쪽 끝이 같다.
     - 320px: 네 줄의 높이가 44px 이상이다. `단검`의 종류와 값은 이름 아래의 같은 줄에 있다. `보석`과 `돌`의 값은 이름과 왼쪽 끝이 같다.
     - 구현한 뒤 `.price`의 `grid-column`을 잠시 빼고 넓은 화면의 오른쪽 끝 단언이 실패하는 것을 확인한 다음 되돌린다.
-  - [ ] T2.6 — 기존 e2e의 색 시험이 종류도 보게 한다
+  - [x] T2.6 — 기존 e2e의 색 시험이 종류도 보게 한다
     - `packages/client/e2e/logTables.spec.ts`: `긴 창`의 `kind`를 `pole`로 바꾼다. `고른 줄과 다른 방의 표는 글자색이 바뀐다`가 줄의 모든 `span`을 보므로 흐린 줄, 고른 줄, 다른 방의 줄에서 종류의 색까지 확인한다. 줄을 고르는 `/^긴 창 /`은 그대로 맞는다.
 - **Completion Criteria**:
-  - [ ] T2.1, T2.2, T2.5의 새 단언이 구현 전 코드에서 실패하는 것을 확인했다
-  - [ ] `.price`의 `grid-column`을 빼면 넓은 화면의 값의 오른쪽 끝 단언이 실패하는 것을 확인하고 되돌렸다
-  - [ ] `pnpm --filter client exec vitest run src/components/logTable.test.ts src/components/describeAppraise.test.ts src/components/GameLog.table.test.tsx src/components/GameLog.shopTable.test.tsx src/App.shopTable.test.tsx`가 시험 파일 5개를 돌리고 exit 0이다
-  - [ ] `git diff --stat HEAD -- packages/client/src/components/describeAppraise.test.ts packages/client/src/commandLine/commandText.ts`가 커밋 전에 아무것도 내지 않는다(`감정`의 글과 부름말을 만드는 함수가 그대로다)
-  - [ ] `grep -rn '주문걸린 물건' packages/client/src --include='*.ts' --include='*.tsx' --exclude='*.test.*'`가 `describeAppraise.ts`의 한 줄만 낸다(이름의 표가 하나다)
-  - [ ] `pnpm --filter client exec playwright test e2e/shopKinds.spec.ts --workers=3`이 exit 0이고 일곱 조합이 모두 실행된다
-  - [ ] `pnpm --filter client exec playwright test e2e/logTables.spec.ts e2e/textSize.spec.ts e2e/peopleTables.spec.ts e2e/regionMap.spec.ts e2e/spellDrawer.spec.ts --workers=3`이 exit 0이다(같은 CSS나 품목 표를 쓰는 기존 화면)
-  - [ ] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 모두 exit 0이다
-  - [ ] `pnpm exec prettier --check <이 Story에서 고친 packages 아래 파일>`이 exit 0이다
+  - [x] T2.1, T2.2, T2.5의 새 단언이 구현 전 코드에서 실패하는 것을 확인했다
+  - [x] `.price`의 `grid-column`을 빼면 넓은 화면의 값의 오른쪽 끝 단언이 실패하는 것을 확인하고 되돌렸다
+  - [x] `pnpm --filter client exec vitest run src/components/logTable.test.ts src/components/describeAppraise.test.ts src/components/GameLog.table.test.tsx src/components/GameLog.shopTable.test.tsx src/App.shopTable.test.tsx`가 시험 파일 5개를 돌리고 exit 0이다
+  - [x] `git diff --stat HEAD -- packages/client/src/components/describeAppraise.test.ts packages/client/src/commandLine/commandText.ts`가 커밋 전에 아무것도 내지 않는다(`감정`의 글과 부름말을 만드는 함수가 그대로다)
+  - [x] `grep -rn '주문걸린 물건' packages/client/src --include='*.ts' --include='*.tsx' --exclude='*.test.*'`가 `describeAppraise.ts`의 한 줄만 낸다(이름의 표가 하나다)
+  - [x] `pnpm --filter client exec playwright test e2e/shopKinds.spec.ts --workers=3`이 exit 0이고 일곱 조합이 모두 실행된다
+  - [x] `pnpm --filter client exec playwright test e2e/logTables.spec.ts e2e/textSize.spec.ts e2e/peopleTables.spec.ts e2e/regionMap.spec.ts e2e/spellDrawer.spec.ts --workers=3`이 exit 0이다(같은 CSS나 품목 표를 쓰는 기존 화면)
+  - [x] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 모두 exit 0이다
+  - [x] `pnpm exec prettier --check <이 Story에서 고친 packages 아래 파일>`이 exit 0이다
+- **Done**: 0e8cc461fad9026b7884c2844bc82dac86375766
 - **Commit**: `feat(client): 품목 표의 이름과 값 사이에 종류를 보인다`
   ```
   감정과 같은 말로 종류를 적는다. 종류가 없는 상품은 그 자리를 비우고
