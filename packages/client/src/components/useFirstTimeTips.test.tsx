@@ -164,7 +164,7 @@ describe('useFirstTimeTips — 터치 배치', () => {
 })
 
 describe('useFirstTimeTips — 기억', () => {
-  it('저장된 종류는 적지 않고, 저장소는 마운트할 때 한 번만 읽는다', () => {
+  it('저장된 종류는 적지 않고, 새로 생긴 종류가 없으면 저장소를 다시 읽지 않는다', () => {
     const storage = fakeStorage('["fight"]')
     const { kinds, rerender } = renderTips({ events: [at(0, FIGHT)] }, storage)
     rerender({ events: [at(0, FIGHT), at(1, FIGHT)] })
@@ -181,6 +181,45 @@ describe('useFirstTimeTips — 기억', () => {
     rerender({ events: [at(0, FIGHT)] })
 
     expect(storage.setItem).toHaveBeenLastCalledWith(KEY, '["mail","fight"]')
+  })
+
+  it('시작한 뒤 다른 창이 보인 종류는 적지 않고 나머지만 적는다', () => {
+    const storage = fakeStorage()
+    const { kinds, rerender } = renderTips({ events: [] }, storage)
+    storage.setItem(KEY, '["mail"]')
+
+    rerender({ events: [at(0, FIGHT), at(1, MAIL)] })
+
+    expect(kinds()).toEqual(['fight'])
+  })
+
+  it('온 종류를 모두 다른 창이 보였으면 적지도 저장하지도 않는다', () => {
+    const storage = fakeStorage()
+    const { kinds, rerender } = renderTips({ events: [] }, storage)
+    storage.setItem(KEY, '["fight","mail"]')
+    storage.setItem.mockClear()
+
+    rerender({ events: [at(0, FIGHT), at(1, MAIL)] })
+
+    expect(kinds()).toEqual([])
+    expect(storage.setItem).not.toHaveBeenCalled()
+
+    // 적은 것이 없어도 기억한다.
+    storage.setItem(KEY, '[]')
+    rerender({ events: [at(0, FIGHT), at(1, MAIL), at(2, FIGHT)] })
+    expect(kinds()).toEqual([])
+  })
+
+  it('다른 창이 보인 종류는 저장소에서 사라져도 기억한다', () => {
+    const storage = fakeStorage()
+    const { kinds, rerender } = renderTips({ events: [] }, storage)
+    storage.setItem(KEY, '["mail","item"]')
+    rerender({ events: [at(0, FIGHT)] })
+    storage.setItem(KEY, '[]')
+
+    rerender({ events: [at(0, FIGHT), at(2, ITEM)] })
+
+    expect(kinds()).toEqual(['fight'])
   })
 
   it('저장소를 주입하지 않으면 localStorage에 남아 다시 마운트해도 적지 않는다', () => {

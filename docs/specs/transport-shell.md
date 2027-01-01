@@ -86,7 +86,7 @@
 - `src/components/FirstSteps.tsx` — 처음 들어온 사람에게 기본 명령을 치는 법을, 터치 배치에서는 버튼으로 하는 법을 보이는 안내(§처음 들어온 사람의 안내). 상자와 머리는 로그 안의 표의 것을 쓴다.
 - `src/components/firstStepsStorage.ts`·`useFirstSteps.ts` — 안내를 닫았다는 것을 저장하고 읽는 함수와, 그 상태와 `dismiss`를 주는 훅.
 - `src/components/firstTimeTips.ts` — 처음 생긴 일의 안내의 글, 터치 배치의 글, 함께 보일 탭(`TIPS`), 새로 온 이벤트에서 처음 생긴 일의 종류를 고르는 순수 함수 `newTipKinds`(§처음 생긴 일의 안내).
-- `src/components/firstTimeTipsStorage.ts`·`useFirstTimeTips.ts` — 보인 종류를 저장하고 읽는 함수와, 새 이벤트를 한 번씩 판정해 그때의 배치에 맞는 글을 로그에 적는 훅. 저장 모듈은 `playwright.config.ts`가 Node에서 읽으므로 다른 모듈에서 타입만 가져온다.
+- `src/components/firstTimeTipsStorage.ts`·`useFirstTimeTips.ts` — 보인 종류를 저장하고 읽는 함수와, 새 이벤트를 한 번씩 판정해 그때의 배치에 맞는 글을 로그에 적는 훅. 새로 생긴 종류가 있으면 저장소를 다시 읽어 다른 창이 보인 종류를 뺀다. 저장 모듈은 `playwright.config.ts`가 Node에서 읽으므로 다른 모듈에서 타입만 가져온다.
 - `src/components/ChannelFilter.tsx` — `채널 표시` 체크박스 묶음(`<fieldset>`) 순수 컴포넌트. 체크가 보임이며 연결 상태와 무관하게 조작된다.
 - `src/components/textSizeStorage.ts` — 글자 크기의 종류(`TEXT_SIZES`)와, 고른 크기를 `localStorage` 값으로 읽고 쓰는 `loadTextSize`·`saveTextSize`(§글자 크기).
 - `src/components/useTextSize.ts` — 고른 크기와 `choose`를 주는 상태 훅. 크기를 `<html>`의 `data-text-size`에 단다.
@@ -740,11 +740,12 @@ Vite 프록시(`vite.config.ts`)는 CSWSH를 브라우저 실제 Origin으로 �
 - 이벤트가 그려진 뒤 `useFirstTimeTips`의 effect가 새로 온 것만 한 번씩 판정한다. 판정한 자리는 `seq`로 기억하므로, 상한으로 앞이 빠지거나 재접속해도 지난 이벤트를 다시 보지 않는다. 한 번에 여러 이벤트가 와도 종류마다 한 줄이다.
 - 채널 표시에서 `이야기`를 끈 동안 온 이야기는 세지 않는다. 켠 뒤에 온 이야기에서 안내가 나온다.
 - 보인 종류는 `localStorage`의 `muhan:firstTimeTips:seen:v1`에 JSON 배열(예: `["fight","mail"]`)로 저장한다. 모르는 종류는 버리고, 값이 깨졌으면 아무것도 보이지 않은 것으로 본다. 저장할 때는 저장소의 지금 값과 합친다. 저장소를 못 쓰면 새로 고칠 때까지만 기억한다.
+- 저장소는 시작할 때 읽고, 그 뒤에는 새로 생긴 종류가 있을 때만 다시 읽어 이 창의 기억과 합친다. 다른 창이 이미 보인 종류는 남기지 않는다.
 - 처음 들어온 사람의 안내를 닫았는지와 상관없다.
 
 알려진 한계:
 
-- 보인 종류는 시작할 때 한 번 읽는다. 두 창을 함께 열어 두면 같은 안내가 창마다 한 번씩 보일 수 있다.
+- 두 창에 같은 이벤트가 거의 함께 오면 두 창이 모두 같은 안내를 남길 수 있다. 저장소를 잠그지 않는다.
 - 터치 배치에서 입력줄을 연 동안에는 `도망`, `메뉴`, `수련` 버튼이 없다. 그때 나온 안내가 적은 버튼은 입력줄을 닫아야 보인다.
 - 폭 320px, 높이 640px의 `더 크게`에서는 긴 안내가 로그의 칸보다 높아 스크롤해서 읽는다.
 

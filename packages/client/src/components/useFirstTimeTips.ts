@@ -3,6 +3,7 @@
 //   안내를 적어 다시 그리거나 채널 표시나 배치를 바꿔도 지난 이벤트를 다시 판정하지 않는다.
 // - 글은 적을 때의 배치로 고른다. 적은 글은 기록이라 뒤에 배치가 바뀌어도 그대로다.
 // - 본 종류는 저장소와 따로 메모리에도 둔다. 저장소를 못 쓰면 새로 고칠 때까지만 기억한다.
+// - 저장소는 시작할 때와 새로 생긴 종류가 있을 때만 읽는다. 그 사이 다른 창이 보인 종류는 적지 않고 기억만 한다.
 import { useEffect, useRef, useState } from 'react'
 
 import type { LoggedEvent, TipKind } from '../transport/wsClient'
@@ -42,11 +43,14 @@ export function useFirstTimeTips(
   const judgedSeqRef = useRef(-1)
 
   useEffect(() => {
-    const kinds = newTipKinds(eventsAfter(events, judgedSeqRef.current), seenRef.current, hidden)
+    const unseen = newTipKinds(eventsAfter(events, judgedSeqRef.current), seenRef.current, hidden)
     judgedSeqRef.current = events.at(-1)?.seq ?? judgedSeqRef.current
-    if (kinds.length === 0) return
+    if (unseen.length === 0) return
+    const stored = storage === null ? [] : loadSeenTips(storage)
+    const kinds = unseen.filter((kind) => !stored.includes(kind))
     // log가 바로 다시 그리게 하므로 먼저 기억한다.
-    seenRef.current = new Set([...seenRef.current, ...kinds])
+    seenRef.current = new Set([...seenRef.current, ...stored, ...kinds])
+    if (kinds.length === 0) return
     if (storage !== null) saveSeenTips(storage, kinds)
     for (const kind of kinds) log(kind, touch ? TIPS[kind].touchText : TIPS[kind].text)
   }, [events, hidden, touch, log, storage])

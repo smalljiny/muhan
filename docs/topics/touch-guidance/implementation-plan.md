@@ -77,11 +77,11 @@ Story 1과 2는 서로 기대지 않는다. Story 3은 Story 2와 같은 훅(`us
   다른 화면의 글과 닫은 상태의 저장은 그대로다.
   ```
 
-### [ ] Story 2: 처음 생긴 일의 안내의 터치 글
+### [x] Story 2: 처음 생긴 일의 안내의 터치 글
 - **Type**: tdd
 - **Goal**: 터치 배치에서 처음 생긴 일의 안내가 버튼과 `입력`으로 하는 법을 남긴다.
 - **Tasks**:
-  - [ ] T2.1 — 안내 표의 터치 글 단위 시험을 쓰고 실패를 확인한다
+  - [x] T2.1 — 안내 표의 터치 글 단위 시험을 쓰고 실패를 확인한다
     - 파일: `packages/client/src/components/firstTimeTips.test.ts`의 `describe('TIPS')`
     - 표의 시험에 종류마다 터치 글(`touchText`)을 스펙 §3.2의 표대로 글자 그대로 더한다. 지금의 글(`text`)과 탭은 그대로 둔다.
     - 터치 글의 작은따옴표 안의 말을 버튼의 이름과 명령으로 나눠 적는다.
@@ -96,33 +96,34 @@ Story 1과 2는 서로 기대지 않는다. Story 3은 Story 2와 같은 훅(`us
 
     - 명령은 지금의 `COMMANDS`처럼 따라 친 줄(`반가워요 대답`, `가죽갑옷 입어`, `단검 무장` 등)로 아는 명령인지 본다. 지금 시험이 같은 줄을 이미 보므로 이 부분은 처음부터 통과한다.
     - 터치 글에서 모은 따옴표 안의 말이 두 목록을 합친 것과 종류마다 같은지 본다. 차례는 견주지 않는다.
-  - [ ] T2.2 — 훅과 App의 터치 배치 시험을 쓰고 실패를 확인한다
+  - [x] T2.2 — 훅과 App의 터치 배치 시험을 쓰고 실패를 확인한다
     - `packages/client/src/components/useFirstTimeTips.test.tsx`: `Props`에 `touch`(기본 거짓)를 더한다. 참이면 `touchText`를 적는다. 첫 안내를 터치 글로 적은 뒤 `touch`만 거짓으로 바꿔 다시 그리면 더 적지 않고, 그 뒤 새로 온 다른 종류는 `text`로 적는다.
     - `packages/client/src/App.firstTimeTips.test.tsx`: 터치 배치에서 다섯 일이 생기면 다섯 줄이 터치 글이다. 나온 뒤 `setCoarse(false)`로 바꿔도 줄의 글과 수가 그대로다. `afterEach`에 `vi.unstubAllGlobals()`를 더한다.
     - 회귀 시험(고치기 전에도 통과한다): 마우스로 쓰는 좁은 창에서는 지금의 글이다.
-  - [ ] T2.3 — 터치 배치의 e2e를 더하고 실패를 확인한다
+  - [x] T2.3 — 터치 배치의 e2e를 더하고 실패를 확인한다
     - 파일: `packages/client/e2e/firstTimeTips.spec.ts`. 파일 끝의 `test.describe`에서 `test.use({ hasTouch: true })`를 쓴다.
     - 320×640의 `더 크게`에서 다섯 줄이 터치 글과 같고(글자 그대로 적은 새 목록), `sidewaysOverflows`가 빈 배열이다. 고치기 전에는 글의 단언에서 실패한다.
-  - [ ] T2.4 — 안내 표에 터치 글을 더하고 남길 때의 배치로 고른다
+  - [x] T2.4 — 안내 표에 터치 글을 더하고 남길 때의 배치로 고른다
     - `firstTimeTips.ts`: `Tip`에 `touchText`를 더한다. 종류, 판정, 탭은 그대로다. `gameLogRows.ts`는 탭만 읽으므로 고치지 않는다.
     - `useFirstTimeTips.ts`: 입력에 `touch`를 더하고, 적을 때 글을 고른다. `touch`가 effect의 의존성에 들어가 배치가 바뀌면 다시 돌지만, 판정한 번호(`judgedSeqRef`) 뒤의 이벤트가 없어 적지 않는다.
     - `App.tsx`: 이미 있는 `touch`를 훅에 넘긴다.
     - 두 파일의 머리 주석에서 명령만 알린다는 말을 맞춘다.
-  - [ ] T2.5 — 문서에 터치 글과 고르는 규칙을 적는다
+  - [x] T2.5 — 문서에 터치 글과 고르는 규칙을 적는다
     - `docs/specs/transport-shell.md` §처음 생긴 일의 안내: 종류별 터치 글의 표, 남길 때의 배치로 고른다는 것, 남긴 글은 배치가 바뀌어도 그대로이고 새로 남기지도 않는다는 것, 시험이 버튼의 이름과 명령을 나눠 본다는 것. 첫 문장의 "다음에 칠 명령"도 두 배치에 맞춘다.
     - 같은 문서의 요약 줄: `firstTimeTips.ts`, `useFirstTimeTips.ts`, `e2e/firstTimeTips.spec.ts`.
     - `DESIGN.md`에서 `도움` 줄의 안에 적은 명령을 작은따옴표로 묶는다는 글에, 터치 배치에서는 버튼의 이름도 그렇게 묶는다는 것을 더한다.
 - **Completion Criteria**:
-  - [ ] 터치 글의 표, 따옴표 안의 말, 훅, App, e2e의 새 시험이 T2.4 전에 실패했다. 처음부터 통과한 것은 T2.1의 명령 판정과 T2.2의 회귀 시험뿐이다(Story 보고에 적는다).
-  - [ ] `pnpm --filter client exec vitest run src/components/firstTimeTips.test.ts src/components/useFirstTimeTips.test.tsx src/components/firstTimeTipsStorage.test.ts src/components/gameLogRows.tips.test.ts src/App.firstTimeTips.test.tsx`가 종료 코드 0이다.
-  - [ ] `pnpm --filter client exec playwright test e2e/firstTimeTips.spec.ts`가 종료 코드 0이다. 지금 있는 세 시험과 터치 배치의 시험이 모두 통과한다.
-  - [ ] `git diff HEAD -- packages/client/e2e | grep '^-[^-]'`가 출력 없이 종료 코드 1이다(커밋 전에 본다).
-  - [ ] `pnpm turbo run build type-check lint test --filter=client`가 종료 코드 0이다.
-  - [ ] `pnpm knip`과 `pnpm deps:check`가 종료 코드 0이다.
-  - [ ] `pnpm exec prettier --check packages/client/src/components/firstTimeTips.ts packages/client/src/components/firstTimeTips.test.ts packages/client/src/components/useFirstTimeTips.ts packages/client/src/components/useFirstTimeTips.test.tsx packages/client/src/App.tsx packages/client/src/App.firstTimeTips.test.tsx packages/client/e2e/firstTimeTips.spec.ts`가 종료 코드 0이다.
-  - [ ] `grep -n "위험하면 '도망' 버튼을 누르세요" docs/specs/transport-shell.md`가 터치 글의 표의 줄을 보인다.
-  - [ ] `git diff HEAD -- DESIGN.md`에 `도움` 줄이 터치 배치에서 버튼의 이름도 작은따옴표로 묶는다는 글이 있다(커밋 전에 본다).
-  - [ ] `git status --porcelain -- packages/shared packages/server`의 출력이 비어 있다.
+  - [x] 터치 글의 표, 따옴표 안의 말, 훅, App, e2e의 새 시험이 T2.4 전에 실패했다. 처음부터 통과한 것은 T2.1의 명령 판정과 T2.2의 회귀 시험뿐이다(Story 보고에 적는다).
+  - [x] `pnpm --filter client exec vitest run src/components/firstTimeTips.test.ts src/components/useFirstTimeTips.test.tsx src/components/firstTimeTipsStorage.test.ts src/components/gameLogRows.tips.test.ts src/App.firstTimeTips.test.tsx`가 종료 코드 0이다.
+  - [x] `pnpm --filter client exec playwright test e2e/firstTimeTips.spec.ts`가 종료 코드 0이다. 지금 있는 세 시험과 터치 배치의 시험이 모두 통과한다.
+  - [x] `git diff HEAD -- packages/client/e2e | grep '^-[^-]'`가 출력 없이 종료 코드 1이다(커밋 전에 본다).
+  - [x] `pnpm turbo run build type-check lint test --filter=client`가 종료 코드 0이다.
+  - [x] `pnpm knip`과 `pnpm deps:check`가 종료 코드 0이다.
+  - [x] `pnpm exec prettier --check packages/client/src/components/firstTimeTips.ts packages/client/src/components/firstTimeTips.test.ts packages/client/src/components/useFirstTimeTips.ts packages/client/src/components/useFirstTimeTips.test.tsx packages/client/src/App.tsx packages/client/src/App.firstTimeTips.test.tsx packages/client/e2e/firstTimeTips.spec.ts`가 종료 코드 0이다.
+  - [x] `grep -n "위험하면 '도망' 버튼을 누르세요" docs/specs/transport-shell.md`가 터치 글의 표의 줄을 보인다.
+  - [x] `git diff HEAD -- DESIGN.md`에 `도움` 줄이 터치 배치에서 버튼의 이름도 작은따옴표로 묶는다는 글이 있다(커밋 전에 본다).
+  - [x] `git status --porcelain -- packages/shared packages/server`의 출력이 비어 있다.
+- **Done**: abf07a91ea44efd15f6e50127bf7a7eb88fbc218
 - **Commit**: `feat(client): 터치 화면의 도움 줄이 버튼으로 하는 법을 알린다`
   ```
   처음 생긴 일의 안내가 입력줄이 없는 화면에서도 명령을 치라고 했다.
