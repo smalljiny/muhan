@@ -237,6 +237,11 @@ test('정해진 소켓과 토큰 요청은 막지 않고, 끼워 넣은 스크�
   expect(await page.evaluate(() => window.injected)).toBeUndefined()
 
   const elsewhere = 'elsewhere.example.test'
+  await page.evaluate((url) => {
+    const script = document.createElement('script')
+    script.src = url
+    document.head.append(script)
+  }, `https://${elsewhere}/x.js`)
   await sendRequest(page, `https://${elsewhere}/`)
   await openSocket(page, `wss://${elsewhere}/`)
   await page.evaluate((url) => {
@@ -248,6 +253,7 @@ test('정해진 소켓과 토큰 요청은 막지 않고, 끼워 넣은 스크�
     .poll(() => violationsOf(page))
     .toEqual([
       inline,
+      { directive: 'script-src-elem', blocked: `https://${elsewhere}/x.js` },
       { directive: 'connect-src', blocked: `https://${elsewhere}/` },
       { directive: 'connect-src', blocked: `wss://${elsewhere}/` },
       // 창틀의 위반에는 출처만 적힌다.
