@@ -103,45 +103,46 @@
   쥐기 판정의 차례와 거부 코드는 그대로다.
   ```
 
-### [ ] Story 2: 소지품 패널의 버튼
+### [x] Story 2: 소지품 패널의 버튼
 - **Type**: tdd
 - **Goal**: 소지품 행에서 종류에 맞는 `입어`, `무장`, `쥐어`를 누르면 그 물건의 id로 명령이 나간다.
 - **Tasks**:
-  - [ ] T2.1 — 송신과 명령 글과 동작의 단위 시험을 쓰고 실패를 확인한다
+  - [x] T2.1 — 송신과 명령 글과 동작의 단위 시험을 쓰고 실패를 확인한다
     - `packages/client/src/transport/wsClient.equip.test.ts`: 세 메서드가 저마다 `{ type: 'item:wear' | 'item:wield' | 'item:hold', objectId }`를 보낸다. 형식은 `wsClient.itemUse.test.ts`의 표를 따른다.
     - `packages/client/src/commandLine/commandText.test.ts`: `TARGET_VERBS`에 `입어`(`item:wear`), `무장`(`item:wield`), `쥐어`(`item:hold`)를 더한다. 이름의 첫 단어가 `모두`이면 `입어`는 전체 지목으로 풀리므로 그 줄의 목록에 `입어`를 더한다. `무장`과 `쥐어`는 이름으로 읽으므로 더하지 않는다.
     - `packages/client/src/useGameActions.test.ts`: `CASES`와 `MISSING`에 새 동작을 종류마다 더한다. 보내는 프레임, 로그의 글(`<물건> 입어`, `<물건> 무장`, `<물건> 쥐어`), 착용하지 않은 같은 단어의 물건을 센 번호, 목록에 없는 물건이면 글을 남기지 않고 보내기만 하는 것을 본다.
-  - [ ] T2.2 — 패널의 버튼과 막음과 화면의 시험을 쓰고 실패를 확인한다
+  - [x] T2.2 — 패널의 버튼과 막음과 화면의 시험을 쓰고 실패를 확인한다
     - `packages/client/src/components/InventoryPanel.equip.test.tsx`(새 파일, `InventoryPanel.use.test.tsx`의 형식): 종류마다 버튼이 하나이고 누르면 동사와 id를 넘긴다. 사용 동사도 있으면 버튼이 `버려`, `무장`, `마셔`의 차례다. 묶음 행은 첫 항목의 id를 넘긴다. `disabled`면 못 누른다.
     - 같은 파일의 회귀 시험(고치기 전에도 통과한다): `equipVerb`가 없거나, 동작을 주지 않았거나, 이미 착용한 물건이면 세 버튼이 없다.
     - `packages/client/src/components/InventoryPanel.tapGuard.test.tsx`: 물건을 입은 자리로 온 다른 이름의 물건의 `입어`, `버려`, 사용 버튼을 0.7초 막는다. 이름이 같은 물건의 `입어`는 이어 보낸다. 세 종류를 모두 본다.
     - `packages/client/src/App.equipItem.test.tsx`(새 파일, `App.itemUse.test.tsx`의 형식): 종류마다 행의 버튼을 누르면 프레임 하나와 명령 줄이 나오고, `inventory:updated`를 받으면 그 행이 착용 장비로 옮겨 간다.
-  - [ ] T2.3 — 좁은 화면의 e2e를 더하고 실패를 확인한다
+  - [x] T2.3 — 좁은 화면의 e2e를 더하고 실패를 확인한다
     - 파일: `packages/client/e2e/textSize.spec.ts`. 지금 있는 `ENTRY`와 단언은 고치지 않고 시험을 하나 더한다.
     - 320×640의 `더 크게`에서 소지품 스냅샷을 하나 더 보내 행을 바꾼다. 행은 `입어`가 있는 갑옷, `쥐어`가 있는 물건, `무장`과 `마셔`가 함께 있어 버튼이 셋인 물건이고, 이름에는 공백 없는 여덟 글자가 하나 있다.
     - `소지품` 패널을 열어 세 버튼이 보이는지 먼저 단언한다(고치기 전에는 여기서 실패한다). 그다음 `brokenText(panel)`이 빈 배열이고, 소지품 행마다 `scrollWidth`가 `clientWidth`보다 크지 않고, 모든 버튼의 오른쪽 끝이 320 안인지 본다.
-  - [ ] T2.4 — 착용 명령을 보내는 동작을 더한다
+  - [x] T2.4 — 착용 명령을 보내는 동작을 더한다
     - `packages/client/src/transport/wsClient.ts`: `dropItem`, `removeItem` 옆에 `wearItem`, `wieldItem`, `holdItem`을 둔다. 머리 주석의 메서드 목록도 맞춘다.
     - `packages/client/src/commandLine/commandText.ts`: `COMMAND_TYPES`에 세 동사를 더하고, `ITEM_USE_VERBS`처럼 종류마다 쓰는 동사의 표(`ITEM_EQUIP_VERBS`)를 둔다.
     - `packages/client/src/useGameActions.ts`: 종류와 id를 받는 동작을 하나 더한다. 사용 동작처럼 착용하지 않은 소지품에서 찾아 글을 만든다.
-  - [ ] T2.5 — 소지품 행에 착용 버튼을 두고 화면에 잇는다
+  - [x] T2.5 — 소지품 행에 착용 버튼을 두고 화면에 잇는다
     - `packages/client/src/components/InventoryPanel.tsx`: 묶음의 첫 항목에서 `equipVerb`를 가져오고, 선택 prop `onEquipItem(verb, objectId)`가 있으면 `버려` 다음, 사용 버튼 앞에 둔다. 막음의 키는 `wear:`, `wield:`, `hold:`와 물건 이름이다. `useStrayTapGuard.ts`는 고치지 않는다. 입기와 무장과 쥐기를 버튼으로 두지 않는다고 적은 머리 주석을 고친다.
     - `packages/client/src/components/SelfPanel.tsx`와 `packages/client/src/components/GameScreen.tsx`: 새 prop을 넘긴다.
-  - [ ] T2.6 — 문서에 버튼과 막음을 적는다
+  - [x] T2.6 — 문서에 버튼과 막음을 적는다
     - `docs/specs/transport-shell.md`: `InventoryPanel.tsx`와 `e2e/textSize.spec.ts`의 요약 줄, §명령 줄과 이전 명령의 버튼의 글 표와 목록(착용하지 않은 소지품에서 센다), §터치 화면의 입력줄 여닫기의 막음 표에서 소지품 패널의 줄.
     - `docs/specs/items-equipment.md`: 착용 명령 절에 버튼과 보내는 명령, 무기에 `쥐어` 버튼을 두지 않는 까닭. 웹 클라이언트의 송신 경로를 적은 줄에 세 버튼을 더한다.
     - `DESIGN.md`: 터치 배치의 소지품 패널에서 막는 버튼의 목록에 `입어`, `무장`, `쥐어`를 더한다.
 - **Completion Criteria**:
-  - [ ] T2.1, T2.2, T2.3에서 회귀 시험이라고 밝힌 것을 뺀 새 시험이 T2.4와 T2.5 전에 실패했다. 메서드나 동사가 없어 타입 검사에서 걸린 것도 시험을 돌려 실패를 확인했다(Story 보고에 적는다).
-  - [ ] `pnpm --filter client exec vitest run src/transport/wsClient.equip.test.ts src/commandLine/commandText.test.ts src/useGameActions.test.ts src/components/InventoryPanel.test.tsx src/components/InventoryPanel.use.test.tsx src/components/InventoryPanel.remove.test.tsx src/components/InventoryPanel.equip.test.tsx src/components/InventoryPanel.tapGuard.test.tsx src/App.equipItem.test.tsx src/App.selfPanelTapGuard.test.tsx`가 종료 코드 0이다.
-  - [ ] `pnpm --filter client exec playwright test e2e/textSize.spec.ts e2e/selfPanelTapGuard.spec.ts`가 종료 코드 0이다.
-  - [ ] `git diff HEAD -- packages/client/e2e | grep '^-[^-]'`가 출력 없이 종료 코드 1이다(커밋 전에 본다. 지금 있는 e2e의 줄을 지우거나 고치지 않았다).
-  - [ ] `pnpm turbo run build type-check lint test --filter=client`가 종료 코드 0이다.
-  - [ ] `pnpm knip`과 `pnpm deps:check`가 종료 코드 0이다.
-  - [ ] 고치거나 더한 `.ts`, `.tsx` 파일마다 `pnpm exec prettier --check <파일>`이 종료 코드 0이다.
-  - [ ] `grep -n 'wearflag가 없어 버튼으로 두지 않는다' packages/client/src/components/InventoryPanel.tsx`가 출력 없이 종료 코드 1이다.
-  - [ ] `git diff HEAD -- docs/specs/transport-shell.md docs/specs/items-equipment.md DESIGN.md`에서 세 파일 모두 `입어`, `무장`, `쥐어` 버튼을 적은 줄이 더해졌다(커밋 전에 본다).
-  - [ ] `git status --porcelain -- packages/shared packages/server`의 출력이 비어 있다.
+  - [x] T2.1, T2.2, T2.3에서 회귀 시험이라고 밝힌 것을 뺀 새 시험이 T2.4와 T2.5 전에 실패했다. 메서드나 동사가 없어 타입 검사에서 걸린 것도 시험을 돌려 실패를 확인했다(Story 보고에 적는다).
+  - [x] `pnpm --filter client exec vitest run src/transport/wsClient.equip.test.ts src/commandLine/commandText.test.ts src/useGameActions.test.ts src/components/InventoryPanel.test.tsx src/components/InventoryPanel.use.test.tsx src/components/InventoryPanel.remove.test.tsx src/components/InventoryPanel.equip.test.tsx src/components/InventoryPanel.tapGuard.test.tsx src/App.equipItem.test.tsx src/App.selfPanelTapGuard.test.tsx`가 종료 코드 0이다.
+  - [x] `pnpm --filter client exec playwright test e2e/textSize.spec.ts e2e/selfPanelTapGuard.spec.ts`가 종료 코드 0이다.
+  - [x] `git diff HEAD -- packages/client/e2e | grep '^-[^-]'`가 출력 없이 종료 코드 1이다(커밋 전에 본다. 지금 있는 e2e의 줄을 지우거나 고치지 않았다).
+  - [x] `pnpm turbo run build type-check lint test --filter=client`가 종료 코드 0이다.
+  - [x] `pnpm knip`과 `pnpm deps:check`가 종료 코드 0이다.
+  - [x] 고치거나 더한 `.ts`, `.tsx` 파일마다 `pnpm exec prettier --check <파일>`이 종료 코드 0이다.
+  - [x] `grep -n 'wearflag가 없어 버튼으로 두지 않는다' packages/client/src/components/InventoryPanel.tsx`가 출력 없이 종료 코드 1이다.
+  - [x] `git diff HEAD -- docs/specs/transport-shell.md docs/specs/items-equipment.md DESIGN.md`에서 세 파일 모두 `입어`, `무장`, `쥐어` 버튼을 적은 줄이 더해졌다(커밋 전에 본다).
+  - [x] `git status --porcelain -- packages/shared packages/server`의 출력이 비어 있다.
+- **Done**: c168a53697170a4b9ca40d2fb2c3b9910bd38a7d
 - **Commit**: `feat(client): 소지품 패널에 입어, 무장, 쥐어 버튼을 둔다`
   ```
   휴대폰에서도 장비를 쓰려면 입력줄을 열어 이름과 명령을 쳐야 했다.

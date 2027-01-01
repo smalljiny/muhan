@@ -69,9 +69,10 @@ async function enter(page: Page): Promise<void> {
   await page.goto('/')
 }
 
-/** 화면, 로그, 안내 줄과 그 안의 것 가운데 가로로 넘친 것. */
+/** 화면, 로그, 안내 줄과 그 안의 것 가운데 가로로 넘친 것. 글꼴이 준비된 뒤에 잰다. */
 const sidewaysOverflows = (page: Page) =>
-  gameLog(page).evaluate((log) => {
+  gameLog(page).evaluate(async (log) => {
+    await document.fonts.ready
     const rows = [...log.querySelectorAll('li')].filter(
       (row) => row.firstElementChild?.textContent === '도움',
     )
@@ -138,7 +139,7 @@ test.describe('터치 배치', () => {
     "위험하면 '도망' 버튼을 누르세요",
     "'입력'을 누르고 '고마워요 대답'처럼 할 말 뒤에 '대답'을 쓰면 답장이 갑니다",
     "우체국에 가서 '입력'을 누르고 '편지받기'를 쓰면 읽을 수 있습니다",
-    "가진 물건은 '메뉴'의 '소지품'에 있습니다. '입력'을 누르고 물건 이름 뒤에 옷은 '입어', 무기는 '무장'을 쓰세요",
+    "가진 물건은 '메뉴'의 '소지품'에 있습니다. 물건 옆의 '입어'나 '무장'을 누르면 장비를 씁니다",
     "경험치가 찼습니다. 직업에 맞는 수련장에서 '수련' 버튼을 누르면 레벨이 오릅니다. 돈이 듭니다",
   ]
 

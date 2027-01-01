@@ -8,6 +8,7 @@ import type { CastTarget } from '../transport/wsClient.js'
 import {
   callableTargetText,
   callWordOf,
+  ITEM_EQUIP_VERBS,
   ITEM_USE_VERBS,
   numbered,
   PLAIN_COMMAND_TEXT,
@@ -151,8 +152,13 @@ function objectTargets<T extends { readonly name: string }>(
   )
 }
 
-function carriedVerbs({ useVerb }: InventoryState[number]): readonly TargetVerb[] {
-  return useVerb === undefined ? ['봐', '버려'] : ['봐', ITEM_USE_VERBS[useVerb], '버려']
+function carriedVerbs({ equipVerb, useVerb }: InventoryState[number]): readonly TargetVerb[] {
+  return [
+    '봐',
+    ...(equipVerb === undefined ? [] : [ITEM_EQUIP_VERBS[equipVerb]]),
+    ...(useVerb === undefined ? [] : [ITEM_USE_VERBS[useVerb]]),
+    '버려',
+  ]
 }
 
 /** 가려진 방은 없는 것으로 본다. */
