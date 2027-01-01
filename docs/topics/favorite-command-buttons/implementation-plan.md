@@ -254,11 +254,11 @@ pnpm knip
   설정 패널의 끝까지 닿는지를 가짜 서버로 본다. (#559)
   ```
 
-### [ ] Story 7: 기준 문서
+### [x] Story 7: 기준 문서
 - **Type**: config
 - **Goal**: `DESIGN.md`와 `docs/specs/transport-shell.md`가 자주 쓰는 명령의 자리, 규칙, 저장, 한계를 적게 한다.
 - **Tasks**:
-  - [ ] T7.1 — DESIGN.md의 추천 버튼과 설정 패널을 고친다
+  - [x] T7.1 — DESIGN.md의 추천 버튼과 설정 패널을 고친다
     - 줄 번호는 이 계획을 쓸 때의 것이다. 고치기 전에 글로 다시 찾는다
 
     | 줄 | 고칠 것 |
@@ -272,7 +272,7 @@ pnpm knip
     | 300 | `도망`을 막는 앞선 누름에 더한다 |
     | 302 | 이 브라우저의 설정에 더한다. 터치 배치의 `설정` 패널에만 있다 |
     | 383 | `설정` 패널의 차례와 구역의 구성, 이어 두드린 누름을 적는다 |
-  - [ ] T7.2 — transport-shell.md의 파일 목록과 시험 목록을 고친다
+  - [x] T7.2 — transport-shell.md의 파일 목록과 시험 목록을 고친다
 
     | 줄 | 고칠 것 |
     |---|---|
@@ -285,7 +285,7 @@ pnpm knip
     | 103 | `SuggestionBar`의 차례와 알리지 않는 누름 |
     | 106 | `useSentFight.ts`를 `useSentButton.ts`로 고치고 `FavoriteButtons.tsx` 항목을 더한다 |
     | 138 뒤 | `e2e/favoriteCommands.spec.ts` 항목을 더한다 |
-  - [ ] T7.3 — transport-shell.md의 명령, 추천, 두드리던 손가락을 고친다
+  - [x] T7.3 — transport-shell.md의 명령, 추천, 두드리던 손가락을 고친다
 
     | 줄 | 고칠 것 |
     |---|---|
@@ -301,13 +301,13 @@ pnpm knip
     | 573~575 | 표의 세 줄에 더한다. 고르는 구역에서 `넣기`와 `빼기`를 누른 뒤의 줄도 더한다 |
     | 584~587, 594 | 이어 누름, 재는 법, 자리를 기억하는 법. 594의 줄 번호를 맞춘다 |
     | 878 | `설정` 패널의 차례, 구역이 있는 때, 미연결 |
-  - [ ] T7.4 — transport-shell.md의 알려진 한계와 결정을 고친다
+  - [x] T7.4 — transport-shell.md의 알려진 한계와 결정을 고친다
     - 508~531의 한계에 스펙 §6의 것을 더한다: 적힌 이름 그대로 나감, 새로 고치면 후보가 빔, 다른 캐릭터로 쓴 명령도 후보에 나옴, 지운 줄임말의 이름, 다섯 개면 이름 버튼이 멀어짐
     - 529의 끝 문장처럼 시설의 명령도 자주 쓰는 명령만큼 밀린다
     - 602에 입력줄을 여닫으면 자주 쓰는 명령을 보낸 때도 잊는 것을, 613에 실기기에서 누르는 느낌을 확인하지 않은 것을 더한다
     - 1303 뒤에 결정을 더한다: 누가 고르나, 고르는 방법, 줄임말 표, 저장하는 곳, 개수, 놓는 곳, 줄을 하나 더 두는 안, 거듭 누름, 배치. 근거는 스펙 §4를 쓴다
     - 1330의 가드를 함께 쓰는 곳에 고르는 구역을 더한다
-  - [ ] T7.5 — 같은 규칙을 적은 곳이 남았는지 찾는다
+  - [x] T7.5 — 같은 규칙을 적은 곳이 남았는지 찾는다
     - 아래의 결과를 하나씩 보고, 고치지 않은 줄의 까닭을 Story 보고에 적는다
 
     ```bash
@@ -315,12 +315,13 @@ pnpm knip
     grep -rnE '설정` 패널|추천 줄|싸움 버튼' docs/specs docs/glossary.md --include='*.md' --exclude='transport-shell.md'
     ```
 - **Completion Criteria**:
-  - [ ] T7.1~T7.4의 표와 목록에 적은 곳과 T7.5에서 찾은 곳을 모두 고쳤거나, 고치지 않은 까닭이 Story 보고에 있다
-  - [ ] `grep -rn 'useSentFight' docs/specs DESIGN.md --include='*.md'`가 출력 없이 1로 끝난다
-  - [ ] `grep -c '자주 쓰는 명령' DESIGN.md docs/specs/transport-shell.md`가 두 파일 모두 1 이상이다
-  - [ ] `for f in src/commandLine/favoriteCommands.ts src/components/favoriteCommandsStorage.ts src/components/useFavoriteCommands.ts src/components/FavoriteCommandPicker.tsx src/components/FavoriteButtons.tsx src/components/useSentButton.ts e2e/favoriteCommands.spec.ts; do test -f "packages/client/$f" && grep -qF "$(basename "$f")" docs/specs/transport-shell.md || echo "없음: $f"; done`의 출력이 비어 있다
-  - [ ] 문서에 적은 열쇠 `muhan:favoriteCommands:<characterId>:v1`, 상한 다섯 개, 후보 열 개, 80자가 코드와 같다
-  - [ ] 전체 검사가 통과한다
+  - [x] T7.1~T7.4의 표와 목록에 적은 곳과 T7.5에서 찾은 곳을 모두 고쳤거나, 고치지 않은 까닭이 Story 보고에 있다
+  - [x] `grep -rn 'useSentFight' docs/specs DESIGN.md --include='*.md'`가 출력 없이 1로 끝난다
+  - [x] `grep -c '자주 쓰는 명령' DESIGN.md docs/specs/transport-shell.md`가 두 파일 모두 1 이상이다
+  - [x] `for f in src/commandLine/favoriteCommands.ts src/components/favoriteCommandsStorage.ts src/components/useFavoriteCommands.ts src/components/FavoriteCommandPicker.tsx src/components/FavoriteButtons.tsx src/components/useSentButton.ts e2e/favoriteCommands.spec.ts; do test -f "packages/client/$f" && grep -qF "$(basename "$f")" docs/specs/transport-shell.md || echo "없음: $f"; done`의 출력이 비어 있다
+  - [x] 문서에 적은 열쇠 `muhan:favoriteCommands:<characterId>:v1`, 상한 다섯 개, 후보 열 개, 80자가 코드와 같다
+  - [x] 전체 검사가 통과한다
+- **Done**: 0b3cfcd1edc75b8b6537cd479288a86e7abdfcf2
 - **Commit**: `docs(specs): 자주 쓰는 명령 버튼을 기준 문서에 적는다`
   ```
   추천 줄의 차례와 막는 규칙, 설정 패널의 구역, 저장, 결정, 알려진

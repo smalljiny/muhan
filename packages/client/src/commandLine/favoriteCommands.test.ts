@@ -86,6 +86,13 @@ describe('favoriteCandidates', () => {
       expect(candidates(['안녕 인사'], [alias('인사', '$* 말')])).toEqual(['안녕 인사'])
     })
 
+    it.each([
+      ['이름이 `암호`인 것', alias('암호', '모두 주워'), '비밀 암호'],
+      ['인자를 버리는 것', alias('줍기', '모두 주워'), '비밀 암호 줍기'],
+    ])('%s으로 펼쳐 조각에 암호가 없어도 친 글에 있으면 빠진다', (_reason, entry, text) => {
+      expect(candidates(['도움말', text, '소지품'], [entry])).toEqual(['소지품', '도움말'])
+    })
+
     it('그대로는 명령인 글도 줄임말이 암호로 펼치면 빠진다', () => {
       expect(candidates(['비밀 마셔'])).toEqual(['비밀 마셔'])
       expect(candidates(['비밀 마셔'], [alias('마셔', '$* 암호')])).toEqual([])

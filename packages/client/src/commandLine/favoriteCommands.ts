@@ -34,6 +34,8 @@ const isSafeCommand = (line: string): boolean =>
   !line.includes(PASSWORD_WORD) && interpretCommandLine(line).kind === 'command'
 
 function isFavorable(text: string, aliases: readonly AliasEntry[]): boolean {
+  // 인자를 버리는 줄임말이면 친 암호가 펼친 조각에 나타나지 않는다.
+  if (text.includes(PASSWORD_WORD)) return false
   const segments = expandAlias(aliases, text)
   // 친 글만 보면 본문이 `$* 암호`인 줄임말로 친 암호가 나온다.
   if (segments !== null) return segments.length > 0 && segments.every(isSafeCommand)
