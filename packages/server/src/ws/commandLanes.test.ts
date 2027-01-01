@@ -66,7 +66,9 @@ function buildDeps(stores: Partial<AllStores>, bank?: BankWiringInputs) {
   const character = makeCharacter('char-1', 7)
   const { bundle } = makeBundle(new Map([[7, makeRoom(7)]]), character, stores)
   const wiring = createLiveWorldWiring(bundle)
-  return buildGameCommandDeps(wiring, wiring.liveWorldBinding, bank)
+  return buildGameCommandDeps(wiring, wiring.liveWorldBinding, bank, undefined, {
+    list: () => [],
+  })
 }
 
 function isLane(value: object): value is BankLane {

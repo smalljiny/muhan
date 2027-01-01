@@ -20,6 +20,7 @@ describe('admin:run', () => {
     ['line 상한', run({ line: '가'.repeat(CHAT_TEXT_MAX) })],
     ['빈 text(서버가 거부한다)', broadcast('')],
     ['text 상한', broadcast('가'.repeat(CHAT_TEXT_MAX))],
+    ['접속자 목록', run({ line: '*누구', action: { kind: 'users' } })],
     ['공백과 제어 문자가 든 text(서버가 정리한다)', broadcast('  점검\n합니다 ')],
   ])('%s — 스키마와 clientCommandSchema가 그대로 받는다', (_name, command) => {
     expect(adminRunCommandSchema.parse(command)).toEqual(command)
@@ -38,6 +39,7 @@ describe('admin:run', () => {
     ['text 상한 초과', broadcast('가'.repeat(CHAT_TEXT_MAX + 1))],
     ['명령의 남는 필드', run({ role: 'dm' })],
     ['action의 남는 필드', broadcast('안녕하세요', { name: '철수' })],
+    ['접속자 목록의 남는 필드', run({ action: { kind: 'users', full: true } })],
     ['문자열이 아닌 id', run({ id: 1 })],
   ])('거부한다: %s', (_name, command) => {
     expect(adminRunCommandSchema.safeParse(command).success).toBe(false)

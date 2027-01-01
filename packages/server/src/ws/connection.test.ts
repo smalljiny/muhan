@@ -168,4 +168,15 @@ describe('createConnectionContext', () => {
   it('신규 연결은 항상 characterSelect로 시작한다', () => {
     expect(createConnectionContext().state).toBe(ConnectionState.characterSelect)
   })
+
+  it('마지막 명령의 시각은 비어 있고, 정리해도 적은 값이 남는다', () => {
+    const ctx = createConnectionContext()
+    expect(ctx.lastCommandAt).toBeNull()
+
+    const socket = fakeSocket()
+    ctx.lastCommandAt = 1_000
+    cleanupConnection(new Map([[socket, ctx]]), socket)
+
+    expect(ctx.lastCommandAt).toBe(1_000)
+  })
 })

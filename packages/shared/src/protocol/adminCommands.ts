@@ -13,6 +13,8 @@ import { CHAT_TEXT_MAX, correlationIdFieldSchema } from './payloads.js'
 const adminActionSchema = z.discriminatedUnion('kind', [
   // 전 서버 공지 — text는 동사 앞의 글이다.
   z.strictObject({ kind: z.literal('broadcast'), text: z.string().max(CHAT_TEXT_MAX) }),
+  // 접속자 목록 — 결과는 admin:result의 users다.
+  z.strictObject({ kind: z.literal('users') }),
 ])
 
 export const adminRunCommandSchema = z.strictObject({

@@ -212,8 +212,8 @@
  * 103 — shop-item-kinds: shop:list의 상품에 필수 kind(물건의 종류, 알려 줄 종류가 없으면 null). strict 객체의 필수
  * 필드 추가로 구버전과 서로 거부한다. 병합 직전 develop 값(102) + 1이며, 앞서면 develop + 1로 다시 매긴다.
  *
- * 104 — essential-admin-commands: chat:notice에 종류 announcement(운영자 공지)와 관리 명령 admin:run(친 줄 line과
- * action broadcast). 판별 union variant 추가로 구버전이 거부한다. 병합 직전 develop 값(103) + 1이며, 앞서면
- * develop + 1로 다시 매긴다.
+ * 104 — essential-admin-commands: chat:notice에 종류 announcement(운영자 공지), 관리 명령 admin:run(친 줄 line과
+ * action broadcast·users)과 본인 결과 admin:result(users). 판별 union variant 추가로 구버전이 거부한다. 병합 직전
+ * develop 값(103) + 1이며, 앞서면 develop + 1로 다시 매긴다.
  */
 export const PROTOCOL_VERSION = 104

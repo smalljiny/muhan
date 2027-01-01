@@ -181,6 +181,8 @@ const COMBAT_LOG_TYPES: Readonly<Record<Exclude<ServerEvent['type'], TalkEventTy
   'progress:statUpgraded': false,
   // 사용자정보(user-finger-lookup) — 본인 조회 결과라 비전투다.
   'finger:result': false,
+  // 관리 명령의 결과(essential-admin-commands) — 본인 조회 결과라 비전투다.
+  'admin:result': false,
   // 투표(vote-booth-ballot) — 본인 투표 문항·기록이라 비전투다.
   'vote:composing': false,
   'vote:recorded': false,

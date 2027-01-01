@@ -130,11 +130,11 @@ pnpm knip
   프로토콜은 104다. (#533)
   ```
 
-### [ ] Story 3: 관리 명령의 권한, 기록과 `*방송`
+### [x] Story 3: 관리 명령의 권한, 기록과 `*방송`
 - **Type**: tdd
 - **Goal**: 서버가 `admin:run`을 받아 명령마다 역할을 확인하고, 모든 시도를 기록하고, `broadcast`를 접속자 모두에게 보낸다.
 - **Tasks**:
-  - [ ] T3.1 — 스키마, 처리기, 라우터, 레인의 시험을 먼저 쓰고 실패를 확인한다
+  - [x] T3.1 — 스키마, 처리기, 라우터, 레인의 시험을 먼저 쓰고 실패를 확인한다
     - 새 파일 `packages/shared/src/protocol/adminCommands.test.ts`: `line`의 1자와 512자, 빈 `text`, 모르는 `action`, 남는 필드
     - 새 파일 `packages/server/src/ws/handlers/admin.test.ts`와 `admin.testutil.ts`. 견본은 `finger.test.ts`, `finger.lane.test.ts`, `finger.testutil.ts`다
     - 역할 넷: `player`와 `builder`는 막히고 `dm`과 `admin`은 지난다. 계정은 명령마다 다시 읽는다. 역할을 거둔 다음 명령은 막힌다
@@ -144,32 +144,33 @@ pnpm knip
     - 실패: 계정 읽기가 던지거나 문서가 없으면 `error{internal}`과 `failed`다. 가득 찬 레인과 이미 나간 사람은 "정한 것"의 표대로다
     - 새 파일 `packages/server/src/ws/router.admin.test.ts`(견본 `router.finger.test.ts`): 저장소가 없으면 등록되지 않는다
     - `packages/server/src/ws/commandLanes.test.ts`: 레인 수 10 → 11(106행), 이름 시험(125-140행)에 `admin`, `allStores()`(33-47행)
-  - [ ] T3.2 — admin:run의 스키마를 broadcast 하나로 만든다
+  - [x] T3.2 — admin:run의 스키마를 broadcast 하나로 만든다
     - 새 파일 `packages/shared/src/protocol/adminCommands.ts`. `line`은 1자부터 `CHAT_TEXT_MAX`까지, `action`은 `kind`로 갈리는 유니온, `id`는 `correlationIdFieldSchema`다. `text`는 빈 글도 받고 `CHAT_TEXT_MAX`까지다
     - `commands.ts`의 유니온(588행 옆)과 배럴 `index.ts`(333-338행 옆)에 더한다
-  - [ ] T3.3 — echo의 답 만드는 함수를 뽑아 함께 쓴다
+  - [x] T3.3 — echo의 답 만드는 함수를 뽑아 함께 쓴다
     - `packages/server/src/ws/handlers/echo.ts`. 지금 `debug:echo`의 답은 바뀌지 않는다
-  - [ ] T3.4 — 관리 명령의 처리기와 저장소 묶음을 만든다
+  - [x] T3.4 — 관리 명령의 처리기와 저장소 묶음을 만든다
     - 새 파일 `packages/server/src/admin/adminStore.ts`(계정의 역할과 상태 읽기), `packages/server/src/admin/messages.ts`(서버 문구), `packages/server/src/ws/handlers/admin.ts`, `packages/server/src/ws/adminDeps.ts`
     - 레인은 `createLoggedLane`이고 열쇠는 친 사람의 캐릭터 id다. 차례가 오면 라이브 확인, 계정 읽기, `assertRole(account, 'dm')`, 명령의 판정, 기록, 답의 차례로 한다
     - `RoleError`만 권한 없음으로 바꾼다. 다른 오류를 권한 없음으로 삼키지 않는다
     - 기록에는 `event: 'admin.command'`를 넣는다. 필드 이름은 상수로 두지 않고 처리기 한 곳에서만 만든다
     - 방송은 `worldNotice.ts`에 더한 `announcementNotice(text)`를 `broadcastWorldNotice`에 `refuseNoBroadcast: false`로, `exclude` 없이 넘긴다
-  - [ ] T3.5 — adminStore와 처리기를 조립에 잇는다
+  - [x] T3.5 — adminStore와 처리기를 조립에 잇는다
     - `index.ts`(265행 옆, 계정 저장소는 87행) → `liveWorldWiringBundle.ts`(112행) → `liveWorldWiring.ts`(173, 649행) → `commandRegistryDeps.ts`(64, 139행) → `router.ts`(`GameCommandDeps`는 206행 근처, 등록은 411행 근처)
     - `commandLanes.ts`의 후보에 `admin`을 더한다
     - `mongoSocketHarness.testutil.ts` 114행의 옵션에 `adminStore`를 더한다. Story 3의 시험이 쓰지 않으면 Story 6에서 더한다
-  - [ ] T3.6 — 낡는 주석을 고친다
+  - [x] T3.6 — 낡는 주석을 고친다
     - `auth/assertRole.ts` 3-13행과 27-31행(부르는 곳이 없다는 설명), `ws/plugin.ts` 109-118행(실제 권한 어댑터는 나중이라는 설명). 권한은 처리기가 보고 `PermissionPort`는 그대로 모두 허용한다고 적는다
-  - [ ] T3.7 — 없는 명령의 답이 바뀌지 않았는지 확인한다
+  - [x] T3.7 — 없는 명령의 답이 바뀌지 않았는지 확인한다
 - **Completion Criteria**:
-  - [ ] RED 확인: T3.1의 시험이 T3.2~T3.5 전에 실패한다
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/adminCommands.test.ts src/protocol/commands.test.ts`가 통과하고 `Test Files`가 2다
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/admin.test.ts src/ws/router.admin.test.ts src/ws/router.test.ts src/ws/router.correlationId.test.ts src/ws/commandLanes.test.ts src/ws/commandRegistryDeps.test.ts src/ws/worldNotice.test.ts src/auth/assertRole.test.ts`가 통과하고 `Test Files`가 8이다
-  - [ ] 없는 명령의 답이 그대로다: `router.test.ts`와 `router.correlationId.test.ts`의 `debug:echo` 기대값을 고치지 않고 통과한다
-  - [ ] 권한 없는 답을 `echoHandler`의 결과와 견주는 시험이 `id`가 있을 때와 없을 때 모두 있다
-  - [ ] `ok`, `rejected`, `forbidden`, `failed`마다 로그의 수준과 필드를 보는 시험이 있다
-  - [ ] 바꾼 파일의 서식과 전체 검사가 통과한다
+  - [x] RED 확인: T3.1의 시험이 T3.2~T3.5 전에 실패한다
+  - [x] `pnpm --filter shared exec vitest run src/protocol/adminCommands.test.ts src/protocol/commands.test.ts`가 통과하고 `Test Files`가 2다
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/admin.test.ts src/ws/router.admin.test.ts src/ws/router.test.ts src/ws/router.correlationId.test.ts src/ws/commandLanes.test.ts src/ws/commandRegistryDeps.test.ts src/ws/worldNotice.test.ts src/auth/assertRole.test.ts`가 통과하고 `Test Files`가 8이다
+  - [x] 없는 명령의 답이 그대로다: `router.test.ts`와 `router.correlationId.test.ts`의 `debug:echo` 기대값을 고치지 않고 통과한다
+  - [x] 권한 없는 답을 `echoHandler`의 결과와 견주는 시험이 `id`가 있을 때와 없을 때 모두 있다
+  - [x] `ok`, `rejected`, `forbidden`, `failed`마다 로그의 수준과 필드를 보는 시험이 있다
+  - [x] 바꾼 파일의 서식과 전체 검사가 통과한다
+- **Done**: d930fcd9f1088605ef39c1c9fa9c0633e7a8fd9e
 - **Commit**: `feat(server): 관리 명령의 권한과 기록을 두고 전원 공지를 보낸다`
   ```
   명령마다 계정의 역할을 읽어 dm 이상만 처리한다. 권한이 없으면 없는

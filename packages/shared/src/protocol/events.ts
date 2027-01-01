@@ -69,6 +69,7 @@ import * as statUpgradeEvents from './statUpgradeEvents.js'
 import * as spellListEvents from './spellListEvents.js'
 import { combatStateEventSchema } from './combatStateEvents.js'
 import * as fingerEvents from './fingerEvents.js'
+import { adminResultEventSchema } from './adminEvents.js'
 import * as voteEvents from './voteEvents.js'
 import {
   pvpAttackedEventSchema,
@@ -296,6 +297,8 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   statUpgradeEvents.statUpgradedEventSchema,
   // 사용자정보 결과(user-finger-lookup §3.6) — 뜻은 fingerEvents.ts 머리말.
   fingerEvents.fingerResultEventSchema,
+  // 관리 명령의 결과(essential-admin-commands §3.4) — 뜻은 adminEvents.ts 머리말.
+  adminResultEventSchema,
   // 투표 문항·기록(vote-booth-ballot §3.6) — 뜻은 voteEvents.ts 머리말.
   voteEvents.voteComposingEventSchema,
   voteEvents.voteRecordedEventSchema,

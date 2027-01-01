@@ -5,6 +5,7 @@ import {
   type Account,
   type Character,
   type ClientCommand,
+  type RoomNode,
   type ServerEvent,
 } from 'shared'
 import type { AdminAccount, AdminStore } from '../../admin/adminStore.js'
@@ -13,7 +14,9 @@ import {
   createLiveCharacterRegistry,
   type LiveCharacterRegistry,
 } from '../../world/liveCharacterRegistry.js'
+import { makeRoom } from '../../world/roomFixtures.testutil.js'
 import { assembleAdminDeps, type AdminHandlerDeps } from '../adminDeps.js'
+import type { AdminSession, AdminSessions } from '../adminSessions.js'
 import { createAdminHandler } from './admin.js'
 import { CHAR_ID, actor } from './mail.testutil.js'
 
@@ -37,13 +40,27 @@ export function fakeAdminStore(role: Account['role'] = 'dm'): FakeAdminStore {
   }
 }
 
+/** 월드 시계의 지금(초). */
+export const NOW_TICK = 1_000
+
+/** 접속 하나 — 기본은 방금 명령을 쳤고 끊기지 않았다. */
+export function adminSession(characterId: string, over: Partial<AdminSession> = {}): AdminSession {
+  return { characterId, idleSeconds: 0, disconnected: false, ...over }
+}
+
 export interface AdminSetupOptions {
   /** 친 사람의 계정 역할. 기본 dm. */
   readonly role?: Account['role']
   /** 친 사람의 라이브 등록 여부. 기본 true. */
   readonly live?: boolean
+  /** 친 사람의 캐릭터에서 바꿀 값. */
+  readonly self?: Partial<Character>
   /** 함께 접속한 사람. */
   readonly others?: readonly Partial<Character>[]
+  /** 접속 목록. 기본은 라이브 전부가 방금 명령을 친 접속이다. */
+  readonly sessions?: readonly AdminSession[]
+  /** 있는 방. 기본은 1번 광장 하나다. */
+  readonly rooms?: readonly RoomNode[]
 }
 
 /** 기록 한 줄 — 수준과 필드. */
@@ -56,6 +73,8 @@ export interface AdminHarness {
   readonly deps: AdminHandlerDeps
   readonly registry: LiveCharacterRegistry
   readonly store: FakeAdminStore
+  readonly sessions: { readonly list: Mock<AdminSessions['list']> }
+  readonly resolveRoomById: Mock<AdminHandlerDeps['resolveRoomById']>
   readonly sendToCharacter: Mock<AdminHandlerDeps['sendToCharacter']>
   readonly logger: { readonly error: Mock }
   readonly run: (command: ClientCommand) => unknown
@@ -68,7 +87,8 @@ export interface AdminHarness {
 export function setupAdmin(options: AdminSetupOptions = {}): AdminHarness {
   const registry = createLiveCharacterRegistry()
   if (options.live !== false) {
-    registry.register({ character: makeCharacter({ _id: CHAR_ID, name: '철수' }), inventory: [] })
+    const character = makeCharacter({ _id: CHAR_ID, name: '철수', ...options.self })
+    registry.register({ character, inventory: [] })
   }
   for (const other of options.others ?? []) {
     registry.register({ character: makeCharacter(other), inventory: [] })
@@ -76,7 +96,17 @@ export function setupAdmin(options: AdminSetupOptions = {}): AdminHarness {
   const store = fakeAdminStore(options.role)
   const logger = { error: vi.fn() }
   const sendToCharacter = vi.fn<AdminHandlerDeps['sendToCharacter']>()
-  const deps = assembleAdminDeps({ liveRegistry: registry, sendToCharacter, logger }, store)
+  const sessions = {
+    list: vi.fn<AdminSessions['list']>(
+      () => options.sessions ?? registry.list().map(({ character }) => adminSession(character._id)),
+    ),
+  }
+  const rooms = new Map(
+    (options.rooms ?? [makeRoom({ roomId: 1, name: '광장' })]).map((room) => [room.roomId, room]),
+  )
+  const resolveRoomById = vi.fn<AdminHandlerDeps['resolveRoomById']>((id) => rooms.get(id))
+  const castDeps = { liveRegistry: registry, sendToCharacter, logger, now: () => NOW_TICK }
+  const deps = assembleAdminDeps(castDeps, store, sessions, resolveRoomById)
   if (deps === undefined) throw new Error('저장소를 줬는데 묶음이 없다')
   const handler = createAdminHandler(deps)
   const linesOf = (level: AuditLine['level']): AuditLine[] =>
@@ -85,6 +115,8 @@ export function setupAdmin(options: AdminSetupOptions = {}): AdminHarness {
     deps,
     registry,
     store,
+    sessions,
+    resolveRoomById,
     sendToCharacter,
     logger,
     run: (command) => handler(clientCommandSchema.parse(command), actor),
@@ -103,6 +135,16 @@ export function broadcastCommand(text: string, id?: string): ClientCommand {
     type: 'admin:run',
     line: `${text} *방송`,
     action: { kind: 'broadcast', text },
+    ...(id === undefined ? {} : { id }),
+  }
+}
+
+/** `*누구`를 친 명령. `id`를 주지 않으면 키도 없다. */
+export function usersCommand(id?: string): ClientCommand {
+  return {
+    type: 'admin:run',
+    line: '*누구',
+    action: { kind: 'users' },
     ...(id === undefined ? {} : { id }),
   }
 }

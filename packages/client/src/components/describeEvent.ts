@@ -162,6 +162,7 @@ import { describeChatEvent } from './describeChatEvent'
 import { describeAccountEvent } from './describeAccountEvent'
 import { describeClassChangeEvent } from './describeClassChangeEvent'
 import { describeTitleDescriptionEvent } from './describeTitleDescriptionEvent'
+import { describeAdminEvent } from './describeAdminEvent'
 import { describeAliasEvent } from './describeAliasEvent'
 import { describeBankEvent } from './describeBankEvent'
 import { describeDoorEvent } from './describeDoorEvent'
@@ -310,6 +311,8 @@ export function describeEvent(
   if (statUpgradeText !== undefined) return statUpgradeText
   const fingerText = describeFingerEvent(event)
   if (fingerText !== undefined) return fingerText
+  const adminText = describeAdminEvent(event)
+  if (adminText !== undefined) return adminText
   const voteText = describeVoteEvent(event)
   if (voteText !== undefined) return voteText
   const doorText = describeDoorEvent(event)

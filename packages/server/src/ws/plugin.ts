@@ -7,6 +7,7 @@ import { gameAuthPreValidation } from './gameAuthPreValidation.js'
 import { createCommandRegistry } from './router.js'
 import { buildGameCommandDeps } from './commandRegistryDeps.js'
 import { COMMAND_LANE_WAIT_MS, collectCommandLanes, waitForCommandLanes } from './commandLanes.js'
+import { createAdminSessions } from './adminSessions.js'
 import { createResolveLiveConnection } from './chatSessionState.js'
 import type { BankWiringInputs } from './bankDeps.js'
 import { getConfig } from '../config/env.js'
@@ -149,6 +150,8 @@ export function registerWebsocket(
   // 캡처해 멤버 소켓을 역참조하므로, createCommandRegistry가 채널 포트를 받기 전에 존재해야 한다. per-connection이
   // 아니라 registerWebsocket 1회 인스턴스다(재연결이 이전 소켓의 바인딩을 찾으려면 하나의 색인이어야 한다).
   const registry = createSessionRegistry()
+  // 마지막 명령의 시각을 적는 두 곳과 쉰 시간을 재는 곳이 함께 쓰는 단조 시계.
+  const now = (): number => performance.now()
   // presence 전송과 방 채팅 포트가 같은 소켓 역참조를 공유한다(하나의 결합 지점).
   const resolveSocket = (connection: ConnectionContext): WebSocket | undefined =>
     socketForContext(connections, connection)
@@ -202,6 +205,7 @@ export function registerWebsocket(
     effectiveLiveWorld,
     bankWiringInputs,
     createResolveLiveConnection(registry),
+    createAdminSessions({ registry, now }),
   )
   const commandRegistry = createCommandRegistry(effectiveChannelPort, commandDeps)
   // 레지스트리와 같은 묶음의 레인을 기다린다.
@@ -257,6 +261,7 @@ export function registerWebsocket(
     resolveDisconnect,
     graceMs: () => getConfig().WS_RECONNECT_GRACE_MS,
     idleMs: () => getConfig().WS_IDLE_TIMEOUT_MS,
+    now,
   })
 
   // 동시 접속 정원. lifecycle/registry 관례처럼 registerWebsocket 1회에 인스턴스화해 연결 간 공유한다
@@ -300,6 +305,7 @@ export function registerWebsocket(
     permissionPort,
     liveWorld: effectiveLiveWorld,
     safeSend,
+    now,
     log: app.log,
   })
   const handleGameSocket = createGameSocketHandler({

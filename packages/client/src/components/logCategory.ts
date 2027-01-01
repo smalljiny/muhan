@@ -123,6 +123,7 @@ export const LOG_GROUP: Readonly<Record<ServerEvent['type'], LogGroup>> = {
   'shop:list': 'item',
   'shop:observed': 'item',
   'shop:result': 'item',
+  'admin:result': 'notice',
   'alias:table': 'notice',
   'board:article': 'notice',
   'board:composing': 'notice',

@@ -1,19 +1,26 @@
 import { describe, it, expect, vi } from 'vitest'
-import type { Account } from 'shared'
+import { SPELL_NO, type Account } from 'shared'
 import { BANK_LANE_MAX_QUEUED } from '../../bank/bankLane.js'
-import { createAdminStore } from '../../admin/adminStore.js'
+import { createAdminStore, type AdminStore } from '../../admin/adminStore.js'
+import { composeCharacterFlags } from '../../character/flags.js'
+import { F_ISSET, PBLIND } from '../../world/hexFlags.js'
+import { makeRoom } from '../../world/roomFixtures.testutil.js'
 import { assembleAdminDeps } from '../adminDeps.js'
+import type { AdminSessions } from '../adminSessions.js'
 import {
+  NOW_TICK,
+  adminSession,
   broadcastCommand,
   fakeAdminStore,
   setupAdmin,
+  usersCommand,
   type AdminHarness,
   type AdminSetupOptions,
 } from './admin.testutil.js'
 import { echoHandler } from './echo.js'
 import { CHAR_ID, KIM_ID, actor, ruleError, settle } from './mail.testutil.js'
 
-/** 관리 명령 `admin:run`의 권한·기록·방송(essential-admin-commands 스펙 §3.2·§3.3). */
+/** 관리 명령 `admin:run`의 권한·기록·방송·접속자(essential-admin-commands 스펙 §3.2·§3.3·§3.4). */
 
 const TEXT = '잠시 뒤 서버를 다시 띄웁니다.'
 const LINE = `${TEXT} *방송`
@@ -171,6 +178,128 @@ describe('관리 명령 — 방송', () => {
   })
 })
 
+describe('관리 명령 — 접속자', () => {
+  const until = NOW_TICK + 100
+  const row = (over: object = {}) => ({
+    name: '철수',
+    level: 7,
+    class: 4,
+    invisible: false,
+    room: { roomId: 1, name: '광장' },
+    idleSeconds: 0,
+    disconnected: false,
+    ...over,
+  })
+  const usersResult = (...users: object[]) => ({ type: 'admin:result', kind: 'users', users })
+
+  async function runUsers(options: AdminSetupOptions): Promise<AdminHarness> {
+    const h = setupAdmin(options)
+    expect(h.run(usersCommand())).toBeUndefined()
+    await settle()
+    return h
+  }
+
+  it('친 사람에게만 접속 목록의 차례로 레벨, 직업, 방, 쉰 시간, 끊김을 답한다', async () => {
+    const h = await runUsers({
+      others: [{ _id: KIM_ID, name: 'Kim', level: 30, class: 2, currentRoom: 9 }],
+      rooms: [makeRoom({ roomId: 1, name: '광장' }), makeRoom({ roomId: 9, name: '우체국' })],
+      sessions: [
+        adminSession(KIM_ID, { idleSeconds: 75, disconnected: true }),
+        adminSession(CHAR_ID),
+      ],
+    })
+
+    const kim = {
+      name: 'Kim',
+      level: 30,
+      class: 2,
+      room: { roomId: 9, name: '우체국' },
+      idleSeconds: 75,
+      disconnected: true,
+    }
+    expect(h.sent()).toEqual([{ id: CHAR_ID, event: usersResult(row(kim), row()) }])
+    expect(h.audit()).toEqual([auditLine('info', 'ok', { line: '*누구' })])
+  })
+
+  it('숨은 사람, 투명한 사람, 운영자 투명인 사람이 모두 나온다', async () => {
+    const h = await runUsers({
+      others: [
+        { _id: 'hidden', name: '숨은이', hidden: { until } },
+        { _id: 'invisible', name: '투명이', buffs: { [String(SPELL_NO.SINVIS)]: { until } } },
+        { _id: 'dm', name: '운영자', dmInvisible: true },
+      ],
+    })
+
+    expect(h.sent()).toEqual([
+      {
+        id: CHAR_ID,
+        event: usersResult(
+          row(),
+          row({ name: '숨은이' }),
+          row({ name: '투명이', invisible: true }),
+          row({ name: '운영자', invisible: true }),
+        ),
+      },
+    ])
+  })
+
+  it('운영자가 눈이 멀어도 나온다', async () => {
+    const h = await runUsers({ self: { statusEffects: { blind: { until } } } })
+    const live = h.registry.get(CHAR_ID)
+    if (live === undefined) throw new Error('라이브가 없다')
+    expect(F_ISSET(composeCharacterFlags(live.character, NOW_TICK), PBLIND)).toBe(true)
+
+    expect(h.sent()).toEqual([{ id: CHAR_ID, event: usersResult(row()) }])
+  })
+
+  it('방을 찾지 못하면 그 사람의 방만 비운다', async () => {
+    const h = await runUsers({ others: [{ _id: KIM_ID, name: 'Kim', currentRoom: 404 }] })
+
+    expect(h.sent()).toEqual([
+      { id: CHAR_ID, event: usersResult(row(), row({ name: 'Kim', room: null })) },
+    ])
+    expect(h.logger.error).not.toHaveBeenCalled()
+  })
+
+  it('한 사람의 정보를 만들다 던지면 그 사람만 빠지고 기록은 ok다', async () => {
+    const h = setupAdmin({ others: [{ _id: KIM_ID, name: 'Kim' }] })
+    h.resolveRoomById.mockImplementationOnce(() => {
+      throw new Error('방 찾기 실패')
+    })
+
+    h.run(usersCommand())
+    await settle()
+
+    expect(h.sent()).toEqual([{ id: CHAR_ID, event: usersResult(row({ name: 'Kim' })) }])
+    expect(h.audit()).toEqual([auditLine('info', 'ok', { line: '*누구' })])
+    expect(h.logger.error).toHaveBeenCalledExactlyOnceWith(
+      { err: expect.any(Error) as Error, characterId: CHAR_ID },
+      expect.any(String),
+    )
+  })
+
+  it('접속은 있는데 라이브가 없는 사람은 빠진다', async () => {
+    const h = await runUsers({ sessions: [adminSession('gone'), adminSession(CHAR_ID)] })
+
+    expect(h.sent()).toEqual([{ id: CHAR_ID, event: usersResult(row()) }])
+  })
+
+  it.each<Account['role']>(['player', 'builder'])(
+    '권한이 없으면 목록을 만들지 않고 없는 명령의 답을 준다 — %s',
+    async (role) => {
+      const h = setupAdmin({ role, others: [{ _id: KIM_ID, name: 'Kim' }] })
+
+      h.run(usersCommand('cmd-1'))
+      await settle()
+
+      expect(h.sent()).toEqual([{ id: CHAR_ID, event: unknownCommandAnswer('*누구', 'cmd-1') }])
+      expect(h.audit()).toEqual([auditLine('warn', 'forbidden', { line: '*누구' })])
+      expect(h.sessions.list).not.toHaveBeenCalled()
+      expect(h.resolveRoomById).not.toHaveBeenCalled()
+    },
+  )
+})
+
 describe('관리 명령 — 실패', () => {
   it.each([
     ['거부', () => Promise.reject(new Error('저장소 끊김'))],
@@ -290,16 +419,20 @@ describe('관리 명령 — 기록', () => {
 })
 
 describe('관리 명령 — 묶음', () => {
-  it('저장소가 없으면 묶음이 없고, 묶음마다 레인이 따로다', () => {
+  it('저장소나 접속 목록이 없으면 묶음이 없고, 묶음마다 레인이 따로다', () => {
     const h = setupAdmin()
     const castDeps = {
       liveRegistry: h.registry,
       sendToCharacter: h.sendToCharacter,
       logger: h.logger,
+      now: h.deps.now,
     }
+    const assemble = (store?: AdminStore, sessions?: AdminSessions) =>
+      assembleAdminDeps(castDeps, store, sessions, h.resolveRoomById)
 
-    expect(assembleAdminDeps(castDeps, undefined)).toBeUndefined()
-    expect(assembleAdminDeps(castDeps, fakeAdminStore())?.lane).not.toBe(h.deps.lane)
+    expect(assemble(undefined, h.sessions)).toBeUndefined()
+    expect(assemble(fakeAdminStore(), undefined)).toBeUndefined()
+    expect(assemble(fakeAdminStore(), h.sessions)?.lane).not.toBe(h.deps.lane)
   })
 
   it('계정에서 역할과 상태만 꺼내고 이메일은 넘기지 않는다', async () => {

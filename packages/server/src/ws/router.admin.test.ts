@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { RoomNode } from 'shared'
 import type { AdminStore } from '../admin/adminStore.js'
+import type { AdminSessions } from './adminSessions.js'
 import type { ChannelPort } from './channelPort.js'
 import { makeBundle, makeCharacter, makeRoom } from './combatWiring.testutil.js'
 import { buildGameCommandDeps } from './commandRegistryDeps.js'
@@ -12,7 +13,7 @@ import { createCommandRegistry, dispatch } from './router.js'
 
 /**
  * 라우터 등록 — 관리 명령 묶음(`deps.admin`)이 있을 때만 `admin:run`이 등록되고, 묶음은 라이브 월드 묶음의
- * `adminStore`가 있을 때만 실린다(essential-admin-commands 스펙 §3.2). 핸들러 동작은
+ * `adminStore`와 접속 목록이 모두 있을 때만 실린다(essential-admin-commands 스펙 §3.2). 핸들러 동작은
  * `handlers/admin.test.ts`가 고정한다.
  */
 
@@ -42,24 +43,31 @@ describe('createCommandRegistry — admin:run', () => {
 })
 
 describe('라이브 월드 묶음 → 명령 deps — adminStore', () => {
-  function adminDepsOf(adminStore?: AdminStore) {
+  const sessions: AdminSessions = { list: () => [] }
+
+  function adminDepsOf(adminStore?: AdminStore, adminSessions?: AdminSessions) {
     const world = new Map<number, RoomNode>([[7, makeRoom(7)]])
     const { bundle } = makeBundle(world, makeCharacter('char-1', 7), { adminStore })
     const wiring = createLiveWorldWiring(bundle)
-    return { wiring, admin: buildGameCommandDeps(wiring, undefined)?.admin }
+    const deps = buildGameCommandDeps(wiring, undefined, undefined, undefined, adminSessions)
+    return { wiring, admin: deps?.admin }
   }
 
-  it('묶음에 adminStore가 없으면 admin이 undefined다', () => {
-    expect(adminDepsOf().admin).toBeUndefined()
+  it('adminStore나 접속 목록이 없으면 admin이 undefined다', () => {
+    expect(adminDepsOf(undefined, sessions).admin).toBeUndefined()
+    expect(adminDepsOf(fakeAdminStore()).admin).toBeUndefined()
   })
 
-  it('묶음의 adminStore와 시전 deps를 참조 그대로 admin에 싣는다', () => {
+  it('묶음의 adminStore, 접속 목록, 시전 deps와 방 찾기를 참조 그대로 admin에 싣는다', () => {
     const store = fakeAdminStore()
 
-    const { wiring, admin } = adminDepsOf(store)
+    const { wiring, admin } = adminDepsOf(store, sessions)
 
     expect(wiring.adminStore).toBe(store)
     expect(admin?.store).toBe(store)
+    expect(admin?.sessions).toBe(sessions)
+    expect(admin?.resolveRoomById).toBe(wiring.resolveRoomById)
+    expect(admin?.now).toBe(wiring.castDeps.now)
     expect(admin?.liveRegistry).toBe(wiring.castDeps.liveRegistry)
     expect(admin?.sendToCharacter).toBe(wiring.castDeps.sendToCharacter)
     expect(admin?.logger).toBe(wiring.castDeps.logger)

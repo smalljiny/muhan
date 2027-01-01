@@ -337,6 +337,7 @@ export {
 } from './fingerCommands.js'
 export { fingerResultEventSchema, type FingerResultEvent } from './fingerEvents.js'
 export { adminRunCommandSchema, type AdminRunCommand } from './adminCommands.js'
+export { adminResultEventSchema, type AdminResultEvent } from './adminEvents.js'
 export {
   VOTE_TEXT,
   VOTE_CHOICES,

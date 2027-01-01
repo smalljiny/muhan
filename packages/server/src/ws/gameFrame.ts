@@ -95,6 +95,8 @@ export interface FrameProcessorDeps {
   permissionPort: PermissionPort
   liveWorld: LiveWorldBinding | undefined
   safeSend: (socket: WebSocket, event: ServerEvent) => void
+  /** 마지막 명령의 시각을 적는 단조 시계(ms). `SessionLifecycleDeps.now`와 같은 시계다. */
+  now: () => number
   log: Pick<FastifyBaseLogger, 'error'>
 }
 
@@ -120,6 +122,7 @@ export function createFrameProcessor(deps: FrameProcessorDeps) {
     permissionPort,
     liveWorld: effectiveLiveWorld,
     safeSend,
+    now,
     log,
   } = deps
 
@@ -203,7 +206,11 @@ export function createFrameProcessor(deps: FrameProcessorDeps) {
             const result = dispatch(commandRegistry, parsed, actor, permissionPort)
             // 유효 명령 처리 성공(handled)만 무입력 타이머를 재-arm한다 — 거부(rejected:
             // unknown_type·bad_payload·forbidden·internal)가 flood로 타이머를 무한 연장하지 못하게 한다.
-            if (result.outcome === 'handled') ctx.idle?.arm()
+            // 쉰 시간을 재는 시각도 같은 때에만 적는다.
+            if (result.outcome === 'handled') {
+              ctx.idle?.arm()
+              ctx.lastCommandAt = now()
+            }
             for (const event of result.events) safeSend(socket, event)
             const ended = endSessionOnFarewell(result.events, binding, resolveDisconnect)
             // 명령으로 바뀐 싸움 상태를 결과 바로 뒤에 본인에게 알린다. 거부된 명령도 일부를 적용했을 수 있어 가리지
