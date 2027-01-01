@@ -70,6 +70,8 @@ describe('게임 소켓 업그레이드의 IP별 제한', () => {
     expect(rejected.status).toBe(429)
     expect(rejected.body).toBe('{"error":"too_many_requests"}')
     expect(rejected.headers['retry-after']).toBe('1')
+    // 끊을 연결을 프록시가 다시 쓰지 않게 알린다.
+    expect(rejected.headers.connection).toBe('close')
     await waitFor(() => server.wsConnections.size === 1)
     expect(validate).toHaveBeenCalledTimes(1)
   })

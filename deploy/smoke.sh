@@ -213,6 +213,24 @@ check_required_values() {
   done
 }
 
+# 서버의 기본값이 compose와 같아, 이름이 어긋나도 기본 한도로는 드러나지 않는다.
+check_rate_limit_values() {
+  local values
+  {
+    cat "$WORK/smoke.env"
+    echo 'HTTP_RATE_CAPACITY=7'
+    echo 'HTTP_RATE_REFILL_PER_SEC=3'
+  } >"$WORK/rate.env"
+  prod_config "$WORK/rate.env" --format json >"$WORK/rate.json" ||
+    fail '한도를 .env에서 받는다' 'config가 실패했다'
+  values="$(node -e "
+    const { services } = JSON.parse(require('node:fs').readFileSync(process.argv[1], 'utf8'))
+    const { HTTP_RATE_CAPACITY, HTTP_RATE_REFILL_PER_SEC } = services.server.environment
+    console.log(HTTP_RATE_CAPACITY, HTTP_RATE_REFILL_PER_SEC)
+  " "$WORK/rate.json")"
+  expect_equal '한도를 .env에서 받는다' '7 3' "$values"
+}
+
 check_ports() {
   local service published
   for service in mongo server; do
@@ -513,6 +531,7 @@ check_rate_limit() {
 }
 
 check_required_values
+check_rate_limit_values
 up --build || fail '스택이 준비된다' 'up --wait가 실패했다'
 expect_equal '스택이 준비된다' healthy "$(inspect server '{{.State.Health.Status}}')"
 check_transaction

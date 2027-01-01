@@ -41,7 +41,7 @@
 
 이 절이 IP별 요청 제한의 기준이다. `buildApp`이 `httpRateLimit`을 받으면 앱 루트에 `onRequest` 훅(`rateLimitHook.ts`)을 걸어, 쿠키, Origin, 본문을 보기 전에 요청을 센다. 부팅은 늘 준다. 없는 경로와 게임 소켓의 업그레이드도 센다. `/health`는 상태 확인이 막히면 안 되므로 세지 않는다.
 
-주소마다 토큰 버킷(`requestRateLimiter.ts`)을 하나 둔다. 한꺼번에 `HTTP_RATE_CAPACITY`개를 받고 1초에 `HTTP_RATE_REFILL_PER_SEC`개씩 다시 찬다. 막힌 요청은 토큰을 쓰지 않는다. 막으면 상태 429, 본문 `{ "error": "too_many_requests" }`, `Retry-After`(토큰 하나가 찰 때까지의 초, 1 이상), `Cache-Control: no-store`로 답한다. 막은 것이 업그레이드면 답한 뒤 소켓을 끊는다. `@fastify/websocket`은 자기 훅을 지난 업그레이드만 정리하므로, 끊지 않으면 상대가 닫을 때까지 소켓이 남는다.
+주소마다 토큰 버킷(`requestRateLimiter.ts`)을 하나 둔다. 한꺼번에 `HTTP_RATE_CAPACITY`개를 받고 1초에 `HTTP_RATE_REFILL_PER_SEC`개씩 다시 찬다. 막힌 요청은 토큰을 쓰지 않는다. 막으면 상태 429, 본문 `{ "error": "too_many_requests" }`, `Retry-After`(토큰 하나가 찰 때까지의 초, 1 이상), `Cache-Control: no-store`로 답한다. 막은 것이 업그레이드면 `Connection: close`로 알리고 소켓을 끊는다. `@fastify/websocket`은 자기 훅을 지난 업그레이드만 정리하므로, 끊지 않으면 상대가 닫을 때까지 소켓이 남는다.
 
 세는 단위는 `request.ip`를 바꾼 열쇠다(`clientKey.ts`). `request.ip`는 `TRUST_PROXY`를 따른다(「Env config」).
 

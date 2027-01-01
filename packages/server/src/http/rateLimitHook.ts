@@ -38,6 +38,7 @@ export function registerRateLimit(app: FastifyInstance, limits: HttpRateLimit): 
     }
     // 웹소켓 플러그인은 자기 훅을 지난 업그레이드만 정리한다. 그보다 먼저 끝내므로 소켓을 직접 끊는다.
     if (request.headers.upgrade !== undefined) {
+      reply.header('connection', 'close')
       reply.raw.once('finish', () => request.raw.socket.destroy())
     }
     reply
