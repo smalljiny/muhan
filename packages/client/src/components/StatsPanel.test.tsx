@@ -44,11 +44,54 @@ describe('StatsPanel', () => {
     expect(screen.getByText('7/12')).toBeInTheDocument()
   })
 
-  it('레벨·경험치·돈(<gold>냥)을 보인다', () => {
-    render(<StatsPanel stats={makeStats({ level: 4, experience: 1234, gold: 537 })} />)
+  it('제목은 이름이고 그 아래에 레벨과 직업, 칭호가 온다', () => {
+    render(<StatsPanel stats={makeStats()} />)
+
+    const panel = within(screen.getByRole('region', { name: '스탯' }))
+    expect(panel.getAllByRole('heading').map((heading) => heading.textContent)).toEqual(['나래'])
+    const ordered = [
+      panel.getByRole('heading'),
+      panel.getByText('레벨 2'),
+      panel.getByText('검사 · 백정'),
+      panel.getByLabelText('상태'),
+    ]
+    for (const [index, element] of ordered.slice(1).entries()) {
+      const previous = ordered[index]
+      expect(
+        previous && previous.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+    }
+  })
+
+  it.each([
+    ['고른 칭호', '떠돌이 무사', '검사 · 떠돌이 무사'],
+    ['색 표지를 지운 칭호', '{빨}용사', '검사 · 용사'],
+    ['35바이트에서 자른 칭호', `${'가'.repeat(17)}ab`, `검사 · ${'가'.repeat(17)}a`],
+  ])('%s를 직업 뒤에 적는다', (_name, title, expected) => {
+    render(<StatsPanel stats={makeStats({ title })} />)
+
+    expect(screen.getByText(expected)).toBeInTheDocument()
+  })
+
+  it.each([
+    ['색 표지만 고른 칭호', { title: '{빨}' }, '검사'],
+    ['칭호표에 없는 직업', { class: 0 }, '제작'],
+    ['무적', { class: 9 }, '무적'],
+    ['초인', { class: 10 }, '초인'],
+    ['직업 이름에 공백만 붙인 칭호', { title: ' 검사 ' }, '검사'],
+    ['범위보다 작은 직업 번호', { class: -1 }, '?'],
+    ['범위보다 큰 직업 번호', { class: 13 }, '?'],
+  ])('%s: 직업만 적는다', (_name, overrides, label) => {
+    render(<StatsPanel stats={makeStats(overrides)} />)
+
+    expect(screen.getByText(label)).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '스탯' })).not.toHaveTextContent('·')
+  })
+
+  it('경험치·돈(<gold>냥)을 보인다', () => {
+    render(<StatsPanel stats={makeStats({ experience: 1234, gold: 537 })} />)
 
     const panel = screen.getByRole('region', { name: '스탯' })
-    expect(within(panel).getByRole('heading', { name: '레벨 4' })).toBeInTheDocument()
     expect(valueOf(panel, '경험치')).toBe('1,234')
     expect(valueOf(panel, '돈')).toBe('537냥')
   })

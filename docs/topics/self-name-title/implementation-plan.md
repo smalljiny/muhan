@@ -69,45 +69,46 @@ Story는 넷이고 1 → 2 → 3 → 4 순서로 한다. 필수 필드를 shared
   번호를 102로 올린다.
   ```
 
-### [ ] Story 2: 칭호를 바꾸면 상시 스탯도 보낸다
+### [x] Story 2: 칭호를 바꾸면 상시 스탯도 보낸다
 
 - **Type**: tdd
 - **Goal**: `setTitle`과 칭호가 있을 때의 `clearTitle`이 `character:title` 뒤에 바뀐 칭호가 든 `character:stats`를 보낸다. 전투 중에는 전투 상태의 체력과 도력을 싣는다. Story 1이 먼저 있어야 한다.
 - **Tasks**:
-  - [ ] T2.1 — 칭호 핸들러의 실패하는 단위 테스트를 쓴다
+  - [x] T2.1 — 칭호 핸들러의 실패하는 단위 테스트를 쓴다
     - `packages/server/src/ws/handlers/titleDescription.test.ts`: deps에 고정 시각 `now`와 `combatRegistry.get`을 더한다.
     - 순서와 개수: `setTitle` → `[character:title{set}, character:stats]`, 칭호가 있는 `clearTitle` → `[character:title{cleared}, character:stats]`. 뒤 이벤트의 `title`은 각각 새 칭호와 `null`이다.
     - 전투 중: 캐릭터 문서와 체력, 도력이 다른 전투 상태를 두고, 이벤트에는 전투 상태의 값이 실리는지 본다.
     - `character:stats`의 시각은 `now()`가 준 값이다(그 시각에만 켜진 자기 강화로 값이 달라지는 사례).
-  - [ ] T2.2 — 바뀌지 않아야 하는 동작을 테스트로 고정한다
+  - [x] T2.2 — 바뀌지 않아야 하는 동작을 테스트로 고정한다
     - 칭호가 없는 `clearTitle`은 `error` 1건, `showTitle`은 `character:title{current}` 1건, `setDescription`은 `character:described` 1건으로 유지한다.
     - 전투 중에 칭호를 바꿔도 전투 상태 객체, 등록한 라이브 문서와 `markCharacterDirty`에 넘긴 문서의 `hpCurrent`, `mpCurrent`를 유지한다.
     - `titleDescription.markOrder.test.ts`: register → 마킹 1회 순서를 유지한다.
     - `titleDescription.property.test.ts`: 늘 이벤트 1건이라는 단언과 머리 주석을, 칭호를 바꾼 명령은 2건이고 나머지는 1건으로 고친다.
-  - [ ] T2.3 — TitleDescriptionHandlerDeps를 만들고 character:stats를 덧붙인다
+  - [x] T2.3 — TitleDescriptionHandlerDeps를 만들고 character:stats를 덧붙인다
     - `packages/server/src/ws/handlers/titleDescription.ts`: `OptionsHandlerDeps`를 확장해 `now: () => number`와 읽기 전용 `combatRegistry: Pick<CombatRegistry, 'get'>`를 더한 인터페이스를 내보낸다.
     - 확정은 지금처럼 `commitLiveCharacter`로 하고, 이벤트에 쓸 문서에만 전투 상태를 `applyVitals`로 얹는다(`handlers/globalChat.ts`와 같은 모양).
     - "본인에게만 1건 간다"와 "deps는 설정 명령과 같다" 주석을 고친다. `packages/shared/src/protocol/titleDescriptionEvents.ts` 머리 주석의 "1건"도 고친다.
     - `handlers/options.ts`의 `OptionsHandlerDeps`는 고치지 않는다.
-  - [ ] T2.4 — 네 명령을 새 묶음 titleDescription으로 등록하고 연결한다
+  - [x] T2.4 — 네 명령을 새 묶음 titleDescription으로 등록하고 연결한다
     - `packages/server/src/ws/router.ts`: `GameCommandDeps`에 `titleDescription?: TitleDescriptionHandlerDeps`를 더하고, 네 명령의 등록을 `deps.options` 블록에서 옮긴다. `options` 필드의 주석도 고친다.
     - `packages/server/src/ws/commandRegistryDeps.ts`: `titleDescription: wiring.trainDeps`. 같은 라이브와 전투 레지스트리, 마킹, 시계를 이미 갖고 있고 `classChange`가 같은 방식이다. `liveWorldWiring.ts`는 고치지 않는다.
-  - [ ] T2.5 — 등록과 연결의 테스트를 고친다
+  - [x] T2.5 — 등록과 연결의 테스트를 고친다
     - `router.titleDescription.test.ts`: `titleDescription`이 있을 때만 네 타입을 등록하고, `options`만 있으면 `unknown_type`이다. 이벤트 수도 맞춘다.
     - `router.correlationId.test.ts` 81-95행: `character:setTitle`을 `{ options }`만으로 등록해 `forbidden`을 기대한다. 그대로 두면 `unknown_type`이 되므로 `titleDescription` deps로 바꾼다.
     - `commandRegistryDeps.test.ts`: `titleDescription`이 `wiring.trainDeps`와 같은 참조이고 `options`는 `optionsDeps` 그대로인지 본다.
-  - [ ] T2.6 — 실 소켓 통합 테스트에 두 이벤트와 재접속을 더한다
+  - [x] T2.6 — 실 소켓 통합 테스트에 두 이벤트와 재접속을 더한다
     - `packages/server/src/ws/titleDescriptionLiveWorld.integration.test.ts`: 설정과 삭제 뒤 `character:title`, `character:stats`를 차례로 읽는다. 다시 들어왔을 때의 `character:stats`에 고른 칭호가 있는지 본다. `deps.options`를 말하는 머리 주석을 고친다.
 - **Completion Criteria**:
-  - [ ] T2.1, T2.5, T2.6의 새 단언이 구현 전 코드에서 실패하는 것을 확인했다
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/titleDescription src/ws/router.titleDescription.test.ts src/ws/router.correlationId.test.ts src/ws/commandRegistryDeps.test.ts`가 exit 0이다
-  - [ ] `pnpm --filter server exec vitest run src/ws/titleDescriptionLiveWorld.integration.test.ts`가 exit 0이고 건너뛴 테스트가 0건이다
-  - [ ] 칭호가 없는 `clearTitle`, `showTitle`, `setDescription`의 응답이 전과 같은 1건임을 테스트가 확인한다
-  - [ ] 전투 중에 칭호를 바꿔도 전투 상태와 저장하는 문서의 체력, 도력이 그대로임을 테스트가 확인한다
-  - [ ] register → 마킹 1회 순서가 그대로임을 `titleDescription.markOrder.test.ts`가 확인한다
-  - [ ] `git diff --stat HEAD -- packages/server/src/ws/handlers/options.ts packages/server/src/ws/liveWorldWiring.ts`가 커밋 전에 아무것도 내지 않는다
-  - [ ] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 모두 exit 0이다
-  - [ ] `pnpm exec prettier --check <이 Story에서 고친 packages 아래 파일>`이 exit 0이다
+  - [x] T2.1, T2.5, T2.6의 새 단언이 구현 전 코드에서 실패하는 것을 확인했다
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/titleDescription src/ws/router.titleDescription.test.ts src/ws/router.correlationId.test.ts src/ws/commandRegistryDeps.test.ts`가 exit 0이다
+  - [x] `pnpm --filter server exec vitest run src/ws/titleDescriptionLiveWorld.integration.test.ts`가 exit 0이고 건너뛴 테스트가 0건이다
+  - [x] 칭호가 없는 `clearTitle`, `showTitle`, `setDescription`의 응답이 전과 같은 1건임을 테스트가 확인한다
+  - [x] 전투 중에 칭호를 바꿔도 전투 상태와 저장하는 문서의 체력, 도력이 그대로임을 테스트가 확인한다
+  - [x] register → 마킹 1회 순서가 그대로임을 `titleDescription.markOrder.test.ts`가 확인한다
+  - [x] `git diff --stat HEAD -- packages/server/src/ws/handlers/options.ts packages/server/src/ws/liveWorldWiring.ts`가 커밋 전에 아무것도 내지 않는다
+  - [x] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 모두 exit 0이다
+  - [x] `pnpm exec prettier --check <이 Story에서 고친 packages 아래 파일>`이 exit 0이다
+- **Done**: 247af8768316dfb22812dfaf20b8cf6125acfdec
 - **Commit**: `feat(server): 칭호를 바꾸면 상시 스탯도 보낸다`
   ```
   칭호를 정하거나 지운 응답의 끝에 character:stats를 덧붙여, 이 이벤트만

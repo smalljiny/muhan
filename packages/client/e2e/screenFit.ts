@@ -7,7 +7,7 @@ import { brokenText } from './brokenText'
 
 export const DESKTOP = { width: 1440, height: 900 }
 const PHONE = { width: 360, height: 800 }
-const NARROW_PHONE = { width: 320, height: 640 }
+export const NARROW_PHONE = { width: 320, height: 640 }
 const MIN_TOUCH_HEIGHT = 44
 
 /** 볼 화면의 이름, 크기, 글자 크기 설정. */
