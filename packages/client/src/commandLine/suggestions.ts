@@ -1,6 +1,7 @@
 // 입력줄의 글에 이어서 칠 말을 정한다(web-client-suggestions 스펙 §3.1). 표의 줄을 위에서부터 보아 처음 맞는 것을
 // 쓴다. 배운 주문의 줄은 web-client-spell-drawer 스펙 §3.2의 표다.
 // 모르는 명령을 보낸 뒤에는 표 대신 고쳐 쓴 글과 `도움말`을 보인다(web-client-unknown-command 스펙 §3.3).
+// 상점, 은행, 우체국이면 빈 입력줄에 그 시설의 명령도 둔다(docs/specs/transport-shell.md 「시설의 명령」).
 // 이름 버튼은 상한까지만 둔다. 잘린 이름이 있는지는 추천과 함께 정해 moreFor로 알린다(suggestion-button-cues 스펙 §3.2).
 
 import type { InventoryState } from '../transport/inventoryState.js'
@@ -87,6 +88,13 @@ function run(label: string, text: string): Extract<Suggestion, { kind: 'run' }> 
 
 const HELP = run('도움말', '도움말')
 
+/** 시설마다 대상 없이 쓰는 명령. */
+const SERVICE_COMMANDS: Readonly<Record<RoomState['services'][number], readonly string[]>> = {
+  shop: ['품목'],
+  bank: ['잔액', '보관물'],
+  post: ['편지받기'],
+}
+
 type Pickable = SuggestionTarget | SpellTarget
 
 interface NameButtons {
@@ -109,12 +117,20 @@ function nameButtons(targets: readonly Pickable[], limit: number): NameButtons {
   }
 }
 
-function forBlank(targets: readonly SuggestionTarget[]): Decision {
+/** 시설의 명령은 `도움말` 앞에 둔다. 뒤에 두면 좁은 화면에서 줄 끝에 걸려 잘린다. */
+function forBlank(targets: readonly SuggestionTarget[], services: RoomState['services']): Decision {
+  const commands = services.flatMap((service) => SERVICE_COMMANDS[service])
   const inRoom = targets.filter(({ kind }) => kind !== 'carried' && kind !== 'wimpy')
   const { buttons, cut } = nameButtons(inRoom, BLANK_NAME_LIMIT)
   return {
     suggestions: {
-      items: [run('봐', '봐'), run('소지품', '소지품'), HELP, ...buttons],
+      items: [
+        run('봐', '봐'),
+        run('소지품', '소지품'),
+        ...commands.map((text) => run(text, text)),
+        HELP,
+        ...buttons,
+      ],
       hint: null,
     },
     more: cut ? 'room' : null,
@@ -289,11 +305,12 @@ function decide({ text, ...sources }: SuggestionInput): Decision {
   const typed = text.trim()
   if (typed.startsWith('!')) return whole(NOTHING)
   const others = suggestionTargets(sources)
-  if (typed === '') return forBlank(others)
+  const room = visibleRoom(sources.room)
+  if (typed === '') return forBlank(others, room?.services ?? [])
   const targets = [...others, ...spellTargets(sources)]
   const picked = pickTargets(targets, typed)
   if (picked !== null) return whole(forPicked(picked, typed) ?? forSpeech(typed))
-  const names = forNames(targets, visibleRoom(sources.room)?.exits ?? [], typed)
+  const names = forNames(targets, room?.exits ?? [], typed)
   if (names !== null) return names
   // 한 단어의 동사는 그대로 보내면 되는 명령이다. 여러 단어면 동사로 끝나는 문장일 수 있다.
   const isCommand =

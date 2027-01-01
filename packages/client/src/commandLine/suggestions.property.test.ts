@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { makeItemView } from '../test/inventoryFixtures.testutil.js'
 import { expectAllSeen, resolveSeed } from '../test/property.testutil.js'
 import { makeCreatures, makeEmptyRoom } from '../test/roomFixtures.testutil.js'
+import type { RoomState } from '../transport/roomState.js'
 import { callableTargetText, numbered, type TargetVerb } from './commandText.js'
 import { interpretCommandLine } from './interpretCommandLine.js'
 import { ORACLE_VERB_TABLE } from './oracleVerbTable.js'
@@ -64,7 +65,10 @@ interface World {
   readonly carried: readonly string[]
   readonly items: readonly string[]
   readonly exits: readonly string[]
+  readonly services: RoomState['services']
 }
+
+const SERVICES: RoomState['services'] = ['shop', 'bank', 'post']
 
 /** 출구 말고는 모든 이름을 nameOf에서 뽑는다. */
 const worldOf = (nameOf: fc.Arbitrary<string>): fc.Arbitrary<World> =>
@@ -74,16 +78,18 @@ const worldOf = (nameOf: fc.Arbitrary<string>): fc.Arbitrary<World> =>
     carried: fc.array(nameOf, { maxLength: 4 }),
     items: fc.array(nameOf, { maxLength: 4 }),
     exits: names,
+    services: fc.subarray(SERVICES),
   })
 const world = worldOf(name)
 
-function sourcesOf({ creatures, people, carried, items, exits }: World) {
+function sourcesOf({ creatures, people, carried, items, exits, services }: World) {
   return {
     room: makeEmptyRoom({
       creatures: makeCreatures(creatures),
       occupants: people.map((it, i) => ({ characterId: `c${String(i)}`, name: it })),
       items: items.map((it, i) => ({ instanceId: `i${String(i)}`, name: it })),
       exits: [...exits],
+      services: [...services],
     }),
     inventory: carried.map((it, i) => makeItemView({ id: `o${String(i)}`, name: it })),
     selfCharacterId: SELF,
@@ -165,6 +171,7 @@ describe('suggestionsFor properties', () => {
     const seed = resolveSeed()
     const seen = {
       blank: 0,
+      service: 0,
       repeat: 0,
       action: 0,
       tell: 0,
@@ -194,8 +201,10 @@ describe('suggestionsFor properties', () => {
         const trimmed = text.trim()
         const labels = items.flatMap(({ kind, label }) => (kind === 'run' ? [label] : []))
         const has = (...wanted: readonly string[]) => wanted.some((label) => labels.includes(label))
-        if (trimmed === '') seen.blank++
-        else if (trimmed.startsWith('!')) seen.repeat++
+        if (trimmed === '') {
+          seen.blank++
+          if (has('품목', '잔액', '보관물', '편지받기')) seen.service++
+        } else if (trimmed.startsWith('!')) seen.repeat++
         else if (has('말')) seen.speech++
         else if (has('0 설정', '70 설정')) seen.wimpyValue++
         else if (has('가')) seen.exit++

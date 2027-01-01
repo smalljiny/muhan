@@ -212,15 +212,14 @@ describe('App 처음 생긴 일의 안내 — 터치 배치', () => {
         makeItemView({ id: 'w1', name: '단검', equipVerb: 'wield' }),
       ]),
     )
-    // 직업에 맞는 수련장에서만 `수련`이 나온다.
-    emit(latest(), roomEvent(makeRoom({ trainingClass: makeStats().class })))
+    // `수련`은 직업에 맞는 수련장에서만, `편지받기`는 우체국에서만 나온다.
+    emit(latest(), roomEvent(makeRoom({ trainingClass: makeStats().class, services: ['post'] })))
     const quoted = (element: HTMLElement) => `'${element.textContent}'`
 
     expect(TIPS.fight.touchText).toContain(quoted(button('도망')))
     expect(TIPS.train.touchText).toContain(quoted(button('수련')))
-    for (const kind of ['tell', 'mail'] as const) {
-      expect(TIPS[kind].touchText).toContain(quoted(button('입력')))
-    }
+    expect(TIPS.tell.touchText).toContain(quoted(button('입력')))
+    expect(TIPS.mail.touchText).toContain(quoted(button('편지받기')))
     expect(TIPS.item.touchText).toContain(quoted(menuButton()))
     const carried = menuItem('소지품')
     expect(TIPS.item.touchText).toContain(quoted(carried))

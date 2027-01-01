@@ -90,6 +90,7 @@ function findUnknownPlaces(value: unknown, world: World, known: ReadonlySet<numb
 /** 방 화면 하나를 정답과 견준다. 가려진 방은 비어 있어야 한다. */
 function checkRoomView(view: RoomView, world: World, known: ReadonlySet<number>): string[] {
   const { roomId, name, longDesc, exits, exitPlaces, occupants, items, creatures, obscured } = view
+  const { services, trainingClass } = view
   const room = world.rooms.get(roomId)
   if (room === undefined) return [`없는 ${roomId}번 방의 화면이다`]
   const isShown = obscured === undefined
@@ -101,6 +102,13 @@ function checkRoomView(view: RoomView, world: World, known: ReadonlySet<number>)
     ...compareLists(`${label}의 이름과 설명`, [name, longDesc], wantTexts),
     ...compareLists(`${label}의 exits`, exits, wantExits),
     ...compareLists(`${label}의 exitPlaces`, exitPlaces, wantPlaces),
+    // 보이는 방의 시설은 견주지 않는다.
+    ...(isShown
+      ? []
+      : [
+          ...compareLists(`${label}의 services`, services, []),
+          ...compareLists(`${label}의 trainingClass`, [trainingClass], [null]),
+        ]),
     ...findUnknownPlaces({ occupants, items, creatures }, world, known).map(
       (place) => `${label}의 목록에 모르는 곳이 있다: ${place}`,
     ),

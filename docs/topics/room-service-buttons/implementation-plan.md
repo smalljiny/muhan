@@ -11,22 +11,22 @@ Story는 둘이다. `services`는 strict 스키마의 필수 필드라 shared, s
 
 ## Story List
 
-### [ ] Story 1: 방 정보에 시설의 목록을 싣는다
+### [x] Story 1: 방 정보에 시설의 목록을 싣는다
 - **Type**: tdd
 - **Goal**: 두 방 정보에 필수 필드 `services`가 스펙 §3.1의 규칙대로 있고, 그 값이 서버 명령의 방 검사와 기준 월드의 모든 방에서 같다.
 - **Tasks**:
-  - [ ] T1.1 — Write failing shared schema tests for services
+  - [x] T1.1 — Write failing shared schema tests for services
     - `packages/shared/src/protocol/events.world.test.ts`: `baseRoom`과 전체 필드 사례에 `services: []`를 더한다. 필수 필드의 목록에 `services`를 더하고 주석의 `9필드`를 10으로 고친다. `[]`, `['shop']`, `['bank']`, `['post']`, `['shop', 'bank', 'post']`가 값을 보존하는 사례와, `['inn']`, `[null]`, `'shop'`, `null`을 거부하는 사례를 더한다
     - `packages/shared/src/protocol/infoEvents.test.ts`: `ROOM_VIEW`와 빈 방 사례에 `services: []`를 더한다. `LOOK_VALID`에 세 값을 실은 방을, `LOOK_INVALID`에 모르는 값과 `undefined`를 더한다
     - `packages/shared/src/protocol/version.test.ts`, `index.test.ts`: 기대값을 98로 고친다
-  - [ ] T1.2 — Write failing server tests for room view services
+  - [x] T1.2 — Write failing server tests for room view services
     - 새 파일 `packages/server/src/world/roomView.services.test.ts`. 형식은 `roomView.trainingClass.test.ts`를 따른다
     - 플래그마다 값 하나, 시설이 없는 방은 `[]`, 셋을 함께 가진 방은 `['shop', 'bank', 'post']`, `RPAWNS`와 `RREPAI`만 있는 방은 `[]`
     - 투명체를 감지하는 관찰자와 아닌 관찰자에게 같은 값
     - 셋을 함께 가진 방이 어두울 때(`RDARKR`)와 관찰자가 실명일 때(`PBLIND`) 모두 `[]`
     - `packages/server/src/world/roomView.property.test.ts`: 시나리오에 시설 비트 셋의 부분집합을 더해 `roomOf`의 flags에 넣고, (a)의 기대값에 `services: []`를 더한다. 파일 머리의 내용 필드 설명도 고친다
     - `packages/server/src/ws/handlers/infoLook.test.ts`: 출구 너머의 상점(`RSHOPP`)을 엿본 결과의 `view.services`가 리터럴 `['shop']`인 사례를 더한다. 기대값을 `viewOf`로 만들면 투영기의 잘못을 찾지 못한다
-  - [ ] T1.3 — Write a failing real-data test against the command gates
+  - [x] T1.3 — Write a failing real-data test against the command gates
     - 새 파일 `packages/server/src/ws/roomServices.realData.test.ts`. `loadWorldGraph()`의 모든 방을 한 번씩 본다
     - `shop`이 있는지 = `checkShopGates('pre', { action: 'list', roomFlags, stockRoom: graph.get(roomId + 1), actorFlags: '', inventory: [] }).ok`
     - `bank`가 있는지 = `checkBankGoldGates({ action: 'balance', roomFlags, gold: 0 }).ok` = `checkBankListGates({ roomFlags }).ok`
@@ -34,36 +34,37 @@ Story는 둘이다. `services`는 strict 스키마의 필수 필드라 shared, s
     - 어두운 방이 가려지면 대조가 어긋난다. `makeRoomViewSources`의 `resolveSightTraits`에 `charClass: SIGHT_CARETAKER_CLASS`(`world/roomSight.ts`)를 주어 모든 방을 보는 관찰자로 투영하고, 모든 뷰의 `obscured`가 없는 것도 단언한다
     - 빈 비교로 통과하지 않게 시설마다 방의 수가 17, 2, 1인 것을 단언한다. 시설을 둘 이상 가진 방이 없는 것도 단언한다
     - 어긋난 방의 번호를 배열로 모아 `[]`와 견준다. 방마다 `it`을 만들지 않는다
-  - [ ] T1.4 — Run the new tests and confirm they fail before the change
+  - [x] T1.4 — Run the new tests and confirm they fail before the change
     - 아래 완료 기준의 shared와 server 시험 명령을 제품 코드를 고치기 전에 돌리고, 실패한 시험의 이름과 까닭을 Story 보고에 적는다
-  - [ ] T1.5 — Add services to roomViewShape and raise the protocol version
+  - [x] T1.5 — Add services to roomViewShape and raise the protocol version
     - `packages/shared/src/protocol/roomView.ts`: `services: z.array(z.enum(['shop', 'bank', 'post']))`를 `trainingClass` 뒤에 둔다. 차례, 거듭 없음, 가려진 방에서 빈 배열이라는 규칙을 주석에 적고 `obscured` 주석의 내용 필드에 더한다. 차례와 중복은 서버가 지키고 스키마로 검사하지 않는다
     - `packages/shared/src/protocol/version.ts`: 98과 이력 주석. 병합 직전에 develop의 값이 97이 아니면 develop + 1로 다시 매긴다
     - `packages/shared/src/protocol/worldEvents.ts`: 방 통지 주석의 싣는 것에 시설을 더한다
-  - [ ] T1.6 — Project services in projectRoomBase and obscuredView
+  - [x] T1.6 — Project services in projectRoomBase and obscuredView
     - `packages/server/src/world/roomView.ts`: 플래그와 값의 짝을 스펙의 표 차례로 둔 상수 하나와 `hasFlag`로 정한다. 플래그는 `world/roomFlags.ts`의 `RSHOPP`, `RBANK`, `RPOSTO`다
     - `obscuredView`는 `services: []`다. 창고 방이 있는지는 보지 않는다
     - 내용 필드를 나열한 같은 파일의 주석(게이트 설명, `projectRoomBase`, `obscuredView`, `createRoomViewProjector`)에 시설을 더한다
-  - [ ] T1.7 — Add services: [] to every existing room fixture and expectation
+  - [x] T1.7 — Add services: [] to every existing room fixture and expectation
     - server: `world/roomView.test.ts`(2곳), `ws/combatWiring.test.ts`, `ws/fsm/liveWorldEntry.test.ts`, `ws/fsm/sessionFsm.test.ts`, `ws/handlers/follow.testutil.ts`, `ws/handlers/go.response.test.ts`, `ws/handlers/infoLook.test.ts`, `ws/handlers/move.sight.test.ts`, `ws/handlers/move.testutil.ts`, `ws/handlers/recall.sight.test.ts`, `ws/liveWorldBinding.test.ts`(3곳), `ws/roomChangedNotifier.test.ts`. 모두 `packages/server/src/` 아래다
     - client: `test/roomFixtures.testutil.ts`(`makeRoom`, `makeEmptyRoom`), `App.info.test.tsx`, `components/GameLog.multiline.test.tsx`, `components/describeInfoEvent.test.ts`, `transport/errorLifetime.test.ts`. 모두 `packages/client/src/` 아래다
     - `test/roomFixtures.testutil.ts`와 `transport/wsClient.room.test.ts`의 주석에 적은 `9필드`를 10으로 고친다
     - 더하는 것은 이 필드뿐이다. 다른 단언은 그대로 둔다
-  - [ ] T1.8 — Update the protocol and world view documents
+  - [x] T1.8 — Update the protocol and world view documents
     - `docs/specs/protocol-events.md`: `world:room`의 모양, `trainingClass` 아래에 `services`(v98, #559) 설명, `obscured`의 빈 값 설명, 봐 방 결과의 `roomViewShape` 필드 목록
     - `docs/specs/protocol-history.md`: 맨 위에 `97 → 98`
     - `docs/specs/transport-protocol.md`: `PROTOCOL_VERSION = 97`을 98로 고친다. 이 문서가 번호를 올릴 때 함께 고치라고 정한다
     - `docs/specs/world-view.md`: 페이로드 표의 `services` 행과 `obscured` 행, 감지 관찰자와 수신자별 빌더 문단의 캐시 대상, §광원·실명 게이트의 가려진 뷰
 - **Completion Criteria**:
-  - [ ] T1.4에서 새 시험이 고치기 전 코드에서 실패한 것을 Story 보고에 적었다
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/events.world.test.ts src/protocol/infoEvents.test.ts src/protocol/version.test.ts src/protocol/index.test.ts`가 통과한다
-  - [ ] `pnpm --filter shared build` 뒤에 `pnpm --filter server exec vitest run src/world/roomView.services.test.ts src/world/roomView.property.test.ts src/world/roomView.test.ts src/ws/roomServices.realData.test.ts src/ws/handlers/infoLook.test.ts`가 통과한다(server 시험은 `shared`를 `dist`에서 읽는다)
-  - [ ] 기준 월드의 모든 방에서 `shop`, `bank`, `post`가 있는지와 `품목`, `잔액`, `보관물`, `편지받기`의 방 검사가 통과하는지가 같다(`roomServices.realData.test.ts`)
-  - [ ] `pnpm turbo run build type-check lint test`가 통과한다
-  - [ ] `pnpm deps:check`와 `pnpm knip`이 통과한다
-  - [ ] `grep -n 'PROTOCOL_VERSION = 98' packages/shared/src/protocol/version.ts docs/specs/transport-protocol.md`가 두 파일에서 한 줄씩 나온다
-  - [ ] `grep -n '^- 97 → 98' docs/specs/protocol-history.md`가 한 줄 나오고, `grep -c 'services' docs/specs/protocol-events.md docs/specs/world-view.md`의 두 수가 모두 1 이상이다
-  - [ ] `{ git diff --name-only HEAD -- '*.ts' '*.tsx'; git ls-files --others --exclude-standard -- '*.ts' '*.tsx'; } | xargs pnpm exec prettier --check`가 커밋하기 전에 통과한다
+  - [x] T1.4에서 새 시험이 고치기 전 코드에서 실패한 것을 Story 보고에 적었다
+  - [x] `pnpm --filter shared exec vitest run src/protocol/events.world.test.ts src/protocol/infoEvents.test.ts src/protocol/version.test.ts src/protocol/index.test.ts`가 통과한다
+  - [x] `pnpm --filter shared build` 뒤에 `pnpm --filter server exec vitest run src/world/roomView.services.test.ts src/world/roomView.property.test.ts src/world/roomView.test.ts src/ws/roomServices.realData.test.ts src/ws/handlers/infoLook.test.ts`가 통과한다(server 시험은 `shared`를 `dist`에서 읽는다)
+  - [x] 기준 월드의 모든 방에서 `shop`, `bank`, `post`가 있는지와 `품목`, `잔액`, `보관물`, `편지받기`의 방 검사가 통과하는지가 같다(`roomServices.realData.test.ts`)
+  - [x] `pnpm turbo run build type-check lint test`가 통과한다
+  - [x] `pnpm deps:check`와 `pnpm knip`이 통과한다
+  - [x] `grep -n 'PROTOCOL_VERSION = 98' packages/shared/src/protocol/version.ts docs/specs/transport-protocol.md`가 두 파일에서 한 줄씩 나온다
+  - [x] `grep -n '^- 97 → 98' docs/specs/protocol-history.md`가 한 줄 나오고, `grep -c 'services' docs/specs/protocol-events.md docs/specs/world-view.md`의 두 수가 모두 1 이상이다
+  - [x] `{ git diff --name-only HEAD -- '*.ts' '*.tsx'; git ls-files --others --exclude-standard -- '*.ts' '*.tsx'; } | xargs pnpm exec prettier --check`가 커밋하기 전에 통과한다
+- **Done**: b3a8f660b66edde1b49080a44166b19cb0a24196
 - **Commit**: `feat(server): 방 정보에 상점, 은행, 우체국인지를 싣는다`
   ```
   클라이언트는 방이 상점인지 몰라 그 방의 명령을 버튼으로 보일 수 없었다.
@@ -80,7 +81,7 @@ Story는 둘이다. `services`는 strict 스키마의 필수 필드라 shared, s
 - **Goal**: 상점, 은행, 우체국에서 빈 입력줄의 추천에 그 시설의 명령이 있어 누르면 그 글을 친 것과 같고, `mail` 안내의 터치 글이 그 버튼을 알린다.
 - **Tasks**:
   - [ ] T2.1 — Write failing suggestion rule tests for room services
-    - `packages/client/src/commandLine/suggestions.test.ts`: `World`에 선택 필드 `services`를 더한다. 시설마다 `봐`, `소지품`, `도움말`, 시설의 명령, 이름의 차례인지 `toStrictEqual`로 본다. 은행은 `잔액`, `보관물`의 차례다. 셋을 함께 가진 방은 `품목`, `잔액`, `보관물`, `편지받기`의 차례다
+    - `packages/client/src/commandLine/suggestions.test.ts`: `World`에 선택 필드 `services`를 더한다. 시설마다 `봐`, `소지품`, 시설의 명령, `도움말`, 이름의 차례인지 `toStrictEqual`로 본다. 은행은 `잔액`, `보관물`의 차례다. 셋을 함께 가진 방은 `품목`, `잔액`, `보관물`, `편지받기`의 차례다
     - 같은 파일: 시설이 있는 방에서도 이름이 셋까지 나온다. 글이 있으면(이름을 고른 글, 문장, `!`로 시작하는 글) 시설의 명령이 없다
     - `packages/client/src/commandLine/suggestions.more.test.ts`: `World`에 `services`를 더하고, 상점에서 대상이 셋이면 `null`, 넷이면 `room`인지 본다
     - `packages/client/src/commandLine/suggestions.property.test.ts`: 생성하는 방에 `services`의 부분집합을 더한다. `run의 글은 늘 명령으로 풀린다`가 시설의 명령도 보게 되며, 시설이 있는 빈 입력줄이 나왔는지를 `seen`으로 센다
@@ -103,7 +104,7 @@ Story는 둘이다. `services`는 strict 스키마의 필수 필드라 shared, s
   - [ ] T2.5 — Run the new tests and confirm they fail before the change
     - 아래 완료 기준의 client 시험과 e2e 명령을 제품 코드를 고치기 전에 돌리고, 실패한 시험의 이름과 까닭을 Story 보고에 적는다
   - [ ] T2.6 — Add service commands to the blank-line suggestions
-    - `packages/client/src/commandLine/suggestions.ts`: 시설의 종류마다 명령의 글을 둔 상수 하나를 더하고, `forBlank`가 `HELP` 뒤, 이름 앞에 `run(글, 글)`로 넣는다. 상수의 키는 `RoomState['services'][number]`로 묶어 종류가 늘면 타입 검사가 빠진 것을 잡게 한다
+    - `packages/client/src/commandLine/suggestions.ts`: 시설의 종류마다 명령의 글을 둔 상수 하나를 더하고, `forBlank`가 `소지품` 뒤, `HELP` 앞에 `run(글, 글)`로 넣는다. 상수의 키는 `RoomState['services'][number]`로 묶어 종류가 늘면 타입 검사가 빠진 것을 잡게 한다
     - 방이 없으면 시설도 없다. 새 콜백, 버튼 종류, `SuggestionBar`의 변경은 없다
   - [ ] T2.7 — Change the mail touch tip text
     - `packages/client/src/components/firstTimeTips.ts`: `우체국에 가서 '편지받기' 버튼을 누르면 읽을 수 있습니다`. `text`는 그대로 둔다
@@ -111,7 +112,7 @@ Story는 둘이다. `services`는 strict 스키마의 필수 필드라 shared, s
     - `docs/specs/transport-shell.md` §추천: 입력줄에 따른 추천 표의 `비어 있음` 줄, 시설마다의 버튼 표, 가려진 방에는 없고 글로 치면 지금처럼 된다는 것
     - 같은 문서 §처음 생긴 일의 안내: `mail`의 터치 글, 시험이 보는 버튼 이름의 목록에 `편지받기`, 알려진 한계의 입력줄을 연 동안 없는 버튼에 `편지받기`
     - 같은 문서의 e2e 목록에 `e2e/roomServices.spec.ts`
-    - 같은 문서의 결정 표: 시설의 명령을 `도움말` 뒤, 이름 앞에 둔 것과 이름을 남긴 까닭을 더한다. `DESIGN.md`의 예전 구상은 맨 앞에 두고 이름을 빼는 것이었다. 늘 있는 셋의 자리가 방마다 바뀌지 않게 하고, 시설이 있는 방에도 말을 걸거나 싸울 대상이 있기 때문이다
+    - 같은 문서의 결정 표: 시설의 명령을 `소지품` 뒤, `도움말` 앞에 둔 것과 이름을 남긴 까닭을 더한다. `DESIGN.md`의 예전 구상은 맨 앞에 두고 이름을 빼는 것이었다. 스펙의 자리(`도움말` 뒤)에서는 390px에서 `품목`이 잘리는 것을 쟀다. `봐`와 `소지품`의 자리는 그대로이고 `도움말`만 시설 방에서 밀리며, 시설이 있는 방에도 말을 걸거나 싸울 대상이 있기 때문이다
     - 같은 표의 `이야기 상대의 버튼` 줄에서 `상점의 품목은 상점 표시가 더 필요하다`는 까닭이 이제 맞지 않으므로, `품목`은 추천 줄에 있다고 고친다
     - `DESIGN.md` §추천 버튼의 표: `비어 있음` 줄에 시설의 명령과 그 자리
     - `DESIGN.md`의 `아직 만들지 않은 추천`과 `지금 데이터와의 차이`: 만든 `품목`과 `편지받기`를 뺀다. 상점과 우체국이라는 표시가 없다는 까닭도 고친다. 게시판 표시는 여전히 없다. `게시판`, `써`, `편지삭제`, `편지보내기`, 친 상품 이름의 `사`는 만들지 않은 것으로 남긴다
@@ -131,10 +132,11 @@ Story는 둘이다. `services`는 strict 스키마의 필수 필드라 shared, s
 - **Commit**: `feat(client): 상점, 은행, 우체국의 첫 명령을 버튼으로 보인다`
   ```
   휴대폰에서 상점에 들어가도 입력줄을 열어 품목을 쳐야 했다. 빈 입력줄의
-  추천에서 도움말 뒤에 품목, 잔액과 보관물, 편지받기를 시설에 맞게 둔다.
+  추천에서 소지품 뒤에 품목, 잔액과 보관물, 편지받기를 시설에 맞게 둔다.
   누르면 그 글을 친 것과 같다.
 
-  편지가 왔다는 안내의 터치 글도 편지받기 버튼을 알린다.
+  편지가 왔다는 안내의 터치 글도 편지받기 버튼을 알린다. e2e의 누출 검사는
+  가려진 방의 시설과 수련장의 직업이 비었는지도 본다.
 
   Refs #559
   ```

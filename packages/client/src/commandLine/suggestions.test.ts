@@ -25,12 +25,21 @@ interface World {
   readonly carried?: readonly string[]
   readonly items?: readonly string[]
   readonly exits?: readonly string[]
+  readonly services?: RoomState['services']
   readonly obscured?: RoomState['obscured']
 }
 
-function roomOf({ creatures = [], people = [], items = [], exits = [], obscured }: World) {
+function roomOf({
+  creatures = [],
+  people = [],
+  items = [],
+  exits = [],
+  services = [],
+  obscured,
+}: World) {
   return makeEmptyRoom({
     exits: [...exits],
+    services: [...services],
     creatures: makeCreatures(creatures),
     occupants: ['나', ...people].map((name) => ({ characterId: `c-${name}`, name })),
     items: items.map((name, i) => ({ instanceId: `i${String(i)}`, name })),
@@ -134,6 +143,55 @@ describe('빈 입력줄', () => {
   it('방과 소지품을 아직 받지 않아도 봐, 소지품, 도움말이 있다', () => {
     const input = { text: '', room: null, inventory: null, selfCharacterId: null }
     expect(suggestionsFor({ ...input, knownSpells: null })).toStrictEqual(
+      plain(LOOK, INVENTORY, HELP),
+    )
+  })
+})
+
+describe('시설의 명령', () => {
+  const ALL = ['shop', 'bank', 'post'] as const
+  const GOODS = run('품목', '품목')
+  const BALANCE = run('잔액', '잔액')
+  const STORED = run('보관물', '보관물')
+  const MAIL = run('편지받기', '편지받기')
+
+  it.each<[string, RoomState['services'], readonly Suggestion[]]>([
+    ['상점', ['shop'], [GOODS]],
+    ['은행', ['bank'], [BALANCE, STORED]],
+    ['우체국', ['post'], [MAIL]],
+    ['셋을 함께 가진 방', [...ALL], [GOODS, BALANCE, STORED, MAIL]],
+  ])('%s: 소지품 뒤, 도움말 앞에 둔다', (_name, services, commands) => {
+    expect(suggest('', { services, creatures: ['해적'] })).toStrictEqual(
+      plain(LOOK, INVENTORY, ...commands, HELP, fill('해적', '해적')),
+    )
+  })
+
+  it('이름은 그대로 셋까지 보인다', () => {
+    const world = {
+      services: [...ALL],
+      creatures: ['해적', '들쥐'],
+      people: ['타이'],
+      items: ['돌'],
+    }
+    expect(suggest('', world).items.filter(({ kind }) => kind === 'fill')).toStrictEqual([
+      fill('해적', '해적'),
+      fill('들쥐', '들쥐'),
+      fill('타이', '타이'),
+    ])
+  })
+
+  it('글이 있으면 없다', () => {
+    const world = { services: [...ALL], creatures: ['해적'] }
+    expect(suggest('해적', world)).toStrictEqual(
+      plain(run('공격', '해적 공격'), run('봐', '해적 봐')),
+    )
+    expect(suggest('다들 안녕', world)).toStrictEqual(speech('다들 안녕'))
+    expect(suggest('!', world)).toStrictEqual(plain())
+  })
+
+  // 서버는 가려진 방에 빈 배열을 보낸다. 값이 와도 다른 방 내용처럼 쓰지 않는다.
+  it.each(['dark', 'blind'] as const)('%s: 가려진 방이면 없다', (obscured) => {
+    expect(suggest('', { services: [...ALL], obscured })).toStrictEqual(
       plain(LOOK, INVENTORY, HELP),
     )
   })
