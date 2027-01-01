@@ -411,6 +411,7 @@ describe('대상이 없는 글', () => {
     [PLAIN_COMMAND_TEXT.clearWimpy, '도망수치 해제', 'character:clearOption'],
     [PLAIN_COMMAND_TEXT.options, '설정', 'character:setOption'],
     [PLAIN_COMMAND_TEXT.help, '도움말', 'info:query'],
+    [PLAIN_COMMAND_TEXT.deleteLetters, '편지삭제', 'mail:delete'],
     [setWimpyCommandText(30), '도망수치 30 설정', 'character:setOption'],
   ])('%s', (text, expected, type) => {
     expect(text).toBe(expected)

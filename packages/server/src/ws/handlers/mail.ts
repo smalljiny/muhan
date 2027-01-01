@@ -28,6 +28,8 @@ import { settleToSelf, submitOrReject } from './laneSteps.js'
  * - 대기열이 차면 포트 문구를 동기로 돌려준다(`MAIL_TEXT.busy`).
  * - 레인은 보낸이별이다. 확정은 그 안에서 받는 사람별 차례(`deps.perRecipient`)를 기다려 우편함 상한을 지킨다.
  *
+ * `mail:delete`의 `letterIds`는 있든 없든 그대로 넘긴다 — 모두 지울지는 `deleteMail`이 정한다.
+ *
  * 저장소 오류는 error 로그 + `error{internal}`로 답한다. 로그에는 편지 본문(`lines`)을 넣지 않는다.
  *
  * 라우터 모듈을 import하지 않는다(순환 방지) — 시그니처는 라우터 `CommandHandler`와 구조적으로 맞는다.
@@ -95,7 +97,7 @@ function prepare(deps: MailHandlerDeps, command: MailCommand, characterId: strin
       return gated(checkPostOffice(room.flags, 'read'), command, () => readMail(store, characterId))
     case 'mail:delete':
       return gated(checkPostOffice(room.flags, 'delete'), command, () =>
-        deleteMail(store, characterId),
+        deleteMail(store, characterId, command.letterIds),
       )
   }
 }

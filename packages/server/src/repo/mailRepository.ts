@@ -59,18 +59,22 @@ export interface MailLetter {
 /** 필터에 들어갈 캐릭터 id(받는 사람·보낸이) — 문자열만 통과시켜 operator 객체가 필터로 가지 않게 한다. */
 const characterIdSchema = z.string().min(1)
 
+/** 삭제 필터에 들어갈 편지 id 목록 — 비지 않은 문자열만, 한 번에 읽는 최대 통수까지만 받는다. */
+const letterIdsSchema = z.array(z.string().min(1)).min(1).max(MAILBOX_READ_LIMIT)
+
 /**
  * 우편 영속 저장소 — 편지 한 통 = `mails` 문서 하나(post-office-mail D2·D3).
  *
  * 원본은 받는 사람 이름 파일(`POSTPATH/<이름>`)에 편지를 이어 썼다(`post.c:28-194`). 포트는
- * 이어 쓰기 대신 통마다 문서를 넣고, 받는 사람별로 보낸 시각 순 조회·개수·일괄 삭제를 한다.
+ * 이어 쓰기 대신 통마다 문서를 넣고, 받는 사람별로 보낸 시각 순 조회·개수·일괄 삭제·고른 편지 삭제를 한다.
  *
  * 쓰기는 SaveEngine 밖에서 즉시 한다 — `insertLetter`가 풀리면 문서가 이미 컬렉션에 있다.
  * 넣기 전에 경계 스키마로 검증해 잘못된 문서는 쓰기 전에 throw한다(`bankRepository` 관례).
  *
- * 필터에는 서버가 만든 값만 넣는다(`persistence.md` 제약사항): 모든 메서드가 `recipientId`를,
- * `countFromSender`는 `senderId`도 비지 않은 문자열로 검증한 뒤 필터에 쓴다. 사용자 문자열은
- * 필터로 가지 않는다.
+ * 필터에는 검증한 값만 넣는다(`persistence.md` 제약사항): 모든 메서드가 `recipientId`를,
+ * `countFromSender`는 `senderId`도 비지 않은 문자열로 검증한 뒤 필터에 쓴다. 사용자가 준 값은
+ * `deleteLetters`의 편지 id뿐이다. 검증한 문자열로만 `_id`의 `$in`에 들어가고, 받는 사람 조건이 늘 함께
+ * 걸려 남의 편지에 닿지 않는다.
  *
  * 인덱스 수명주기는 이 저장소가 담당한다 — init()이 `{ recipientId, sentAt, _id }` 인덱스를 보장한다.
  */
@@ -167,5 +171,16 @@ export class MailRepository {
   /** 받는 사람의 편지를 모두 지운다. 0통이어도 성공한다. */
   async deleteAllForRecipient(recipientId: string): Promise<void> {
     await this.collection.deleteMany(this.filterFor(recipientId))
+  }
+
+  /**
+   * 받는 사람의 편지 중 `letterIds`의 편지만 지운다. 남의 편지나 없는 편지의 id는 조용히 지나간다.
+   * 빈 목록은 throw한다 — 모두 지우기(`deleteAllForRecipient`)와 메서드를 나눠, 빠진 인자가 모두 지우기가 되지 않는다.
+   */
+  async deleteLetters(recipientId: string, letterIds: readonly string[]): Promise<void> {
+    await this.collection.deleteMany({
+      ...this.filterFor(recipientId),
+      _id: { $in: letterIdsSchema.parse(letterIds) },
+    })
   }
 }

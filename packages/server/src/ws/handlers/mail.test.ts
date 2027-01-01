@@ -33,6 +33,11 @@ const send = (recipient: string, lines: string[], id = 'm1'): ClientCommand => (
 })
 const read = (id = 'm1'): ClientCommand => ({ type: 'mail:read', id })
 const del = (id = 'm1'): ClientCommand => ({ type: 'mail:delete', id })
+const delLetters = (letterIds: string[], id = 'm1'): ClientCommand => ({
+  type: 'mail:delete',
+  letterIds,
+  id,
+})
 
 describe('createMailHandler — 동기 거부', () => {
   const cases = [
@@ -171,8 +176,8 @@ describe('createMailHandler — 레인 결과', () => {
       {
         type: 'mail:letters',
         letters: [
-          { sender: 'Kim', sentAt: 1000, lines: ['첫째'] },
-          { sender: 'Kim', sentAt: 2000, lines: ['둘째'] },
+          { id: 'l-첫째', sender: 'Kim', sentAt: 1000, lines: ['첫째'] },
+          { id: 'l-둘째', sender: 'Kim', sentAt: 2000, lines: ['둘째'] },
         ],
       },
     ])
@@ -186,6 +191,89 @@ describe('createMailHandler — 레인 결과', () => {
 
     expect(h.sentTo()).toEqual([{ type: 'mail:deleted' }])
     expect(h.store.deleteAllForRecipient).toHaveBeenCalledWith(CHAR_ID)
+  })
+})
+
+describe('createMailHandler — 고른 편지만 지우기(letterIds)', () => {
+  const two = () => [storedLetter(['첫째']), storedLetter(['둘째'])]
+
+  it('letterIds를 저장소까지 그대로 넘기고 나머지 편지는 남긴다', async () => {
+    const h = setupMail({ ownLetters: two() })
+
+    expect(h.run(delLetters(['l-첫째']))).toBeUndefined()
+    await settle()
+
+    expect(h.sentTo()).toEqual([{ type: 'mail:deleted' }])
+    expect(h.store.deleteLetters.mock.calls).toEqual([[CHAR_ID, ['l-첫째']]])
+    expect(h.store.deleteAllForRecipient).not.toHaveBeenCalled()
+    expect(h.lettersOf(CHAR_ID).map((letter) => letter._id)).toEqual(['l-둘째'])
+  })
+
+  it('남이 받은 편지의 id와 없는 id뿐이라 0통이 지워져도 답은 mail:deleted다', async () => {
+    const h = setupMail({ ownLetters: two(), kimLetters: 1 })
+
+    h.run(delLetters(['l-old 0', '없는-id']))
+    await settle()
+
+    expect(h.sentTo()).toEqual([{ type: 'mail:deleted' }])
+    expect(h.lettersOf(CHAR_ID)).toHaveLength(2)
+    expect(h.lettersOf(KIM_ID)).toHaveLength(1)
+  })
+
+  it('대기열을 거쳐도 letterIds가 남아 그 편지만 지운다', async () => {
+    const h = setupMail({ ownLetters: two() })
+    const release = h.hold('listForRecipient')
+
+    h.run(read('r'))
+    expect(h.run(delLetters(['l-첫째'], 'd'))).toBeUndefined()
+    release()
+    await settle()
+
+    expect(h.sentTo().map((event) => event.type)).toEqual(['mail:letters', 'mail:deleted'])
+    expect(h.store.deleteAllForRecipient).not.toHaveBeenCalled()
+    expect(h.lettersOf(CHAR_ID).map((letter) => letter._id)).toEqual(['l-둘째'])
+  })
+
+  it('저장소가 실패하면 error{internal}로 답하고 편지가 모두 남는다', async () => {
+    const h = setupMail({ ownLetters: two() })
+    h.store.deleteLetters.mockRejectedValueOnce(new Error('mongo down'))
+
+    h.run(delLetters(['l-첫째']))
+    await settle()
+
+    expect(h.sentTo()).toEqual([
+      {
+        type: 'error',
+        code: 'internal',
+        message: '우편 일을 처리할 수 없습니다',
+        correlationId: 'm1',
+      },
+    ])
+    expect(h.store.deleteAllForRecipient).not.toHaveBeenCalled()
+    expect(h.lettersOf(CHAR_ID)).toHaveLength(2)
+  })
+
+  // 처음부터 통과하는 회귀 시험이다.
+  it('우체국 밖이면 거절하고 저장소를 부르지 않는다', async () => {
+    const h = setupMail({ postOffice: false, ownLetters: two() })
+
+    expect(h.run(delLetters(['l-첫째']))).toEqual(ruleError('이곳은 우체국이 아닙니다.'))
+    await settle()
+
+    expect(storeCalls(h)).toBe(0)
+  })
+
+  // 처음부터 통과하는 회귀 시험이다.
+  it('앞 명령이 끝나지 않고 대기열이 찼으면 처리 중 답을 동기로 돌려준다', () => {
+    const h = setupMail({ ownLetters: two() })
+    h.hold('listForRecipient')
+    h.run(read())
+    for (let i = 0; i < BANK_LANE_MAX_QUEUED; i += 1) expect(h.run(read())).toBeUndefined()
+
+    expect(h.run(delLetters(['l-첫째'], 'full'))).toEqual(
+      ruleError('우편 일을 보고 있습니다. 잠시 후 다시 하세요.', 'full'),
+    )
+    expect(h.store.deleteLetters).not.toHaveBeenCalled()
   })
 })
 

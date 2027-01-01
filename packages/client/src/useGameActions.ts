@@ -1,7 +1,7 @@
 // 화면의 조작을 WsClient 송신으로 잇는 콜백 묶음. client가 같으면 같은 객체다.
 // 모든 콜백이 송신 성공 여부를 돌려준다. 실패는 WsClient가 스냅샷 errors에 기록한다.
 // 보내기에 성공하면 같은 일을 하는 명령 글을 로그에 남긴다. 프레임은 id로 지목하고, 글은 누른 순간의 목록에서 만든다.
-// 목록에서 찾지 못한 대상은 보내기만 한다.
+// 목록에서 찾지 못한 대상은 보내기만 한다. 편지 지우기의 글만은 고른 편지가 아니라 모두 지우는 명령이다.
 import { useMemo } from 'react'
 import type { ItemEquipVerb, ItemUseVerb } from 'shared'
 
@@ -129,6 +129,8 @@ function createGameActions(client: WsClient) {
       sendLogged(targetText(SHOP_VERBS[action], pickCarried(client, objectId)), () =>
         client.tradeItem(action, objectId),
       ),
+    deleteLetters: (letterIds: readonly string[]) =>
+      sendLogged(PLAIN_COMMAND_TEXT.deleteLetters, () => client.deleteLetters(letterIds)),
     train: () => sendLogged(PLAIN_COMMAND_TEXT.train, () => client.train()),
     flee: () => sendLogged(PLAIN_COMMAND_TEXT.flee, () => client.flee()),
     hide: () => sendLogged(PLAIN_COMMAND_TEXT.hide, () => client.hide()),

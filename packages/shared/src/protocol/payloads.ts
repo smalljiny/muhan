@@ -44,7 +44,8 @@ export const targetOrdinalPayloadSchema = z.strictObject({
  * (초과 입력은 지목 의도가 아니라 입력 사고다).
  *
  * 명령 쪽에만 적용한다. 이벤트 쪽(world:room 등)의 id는 서버가 만드는 값이라 좁히지 않는다 — 좁히면
- * 클라이언트의 strict 파싱이 프레임 전체를 버리는 위험만 생긴다.
+ * 클라이언트의 strict 파싱이 프레임 전체를 버리는 위험만 생긴다. 예외는 `mail:letters`의 편지 `id`다 —
+ * 클라이언트가 `mail:delete`의 `letterIds`로 그대로 돌려보내므로 같은 규칙을 쓴다.
  */
 export const COMMAND_ID_MAX = 64
 

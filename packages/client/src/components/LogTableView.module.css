@@ -205,6 +205,37 @@
   color: var(--color-action);
 }
 
+/* 마지막 편지 아래의 `편지 지우기`와 묻는 줄. 편지의 표와 같은 테두리와 바탕, 같은 간격이다. */
+.deletion {
+  margin-top: 4px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.deletionButton {
+  padding: 8px 14px;
+}
+
+/* 묻는 줄. 글만 줄을 바꾸고 버튼은 줄지 않는다. 마지막 버튼은 늘 오른쪽 끝이다. */
+.ask {
+  display: flex;
+  align-items: center;
+  gap: var(--space-button-gap);
+  padding: 8px 14px;
+  border-top: 1px solid var(--color-rule);
+}
+
+.askText {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+.ask > .action {
+  flex: none;
+}
+
 /* 표와 스크롤 칸의 가장자리가 바깥선을 자르지 않게 안쪽에 그린다. */
 .row:focus-visible,
 .action:focus-visible {
@@ -212,6 +243,11 @@
 }
 
 @media (max-width: 1080px) {
+  /* 폭 390px에서 글자를 가장 크게 해도 `지우기`가 위의 `편지 지우기`와 가로로 겹치지 않는 여백이다. */
+  .ask {
+    padding-inline: 8px;
+  }
+
   .rows,
   .item {
     display: block;

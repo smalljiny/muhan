@@ -58,7 +58,7 @@ export const SOCIAL_EVENT_SAMPLES = {
   'mail:sent': { type: 'mail:sent' },
   'mail:letters': {
     type: 'mail:letters',
-    letters: [{ sender: '철수', sentAt: 0, lines: ['안녕'] }],
+    letters: [{ id: 'l1', sender: '철수', sentAt: 0, lines: ['안녕'] }],
   },
   'mail:deleted': { type: 'mail:deleted' },
   'mail:waiting': { type: 'mail:waiting' },

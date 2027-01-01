@@ -30,6 +30,8 @@ const WRITE_COMMANDS = ['insert', 'update', 'delete', 'findAndModify']
 const BOARD = 100
 const TO = 'char-to'
 const FROM = 'char-from'
+/** 고른 편지만 지우는 쓰기의 받는 사람. TO의 편지를 모두 지우는 쓰기와 겹치지 않는다. */
+const PICK = 'char-pick'
 
 const COLLECTIONS = [
   'mails',
@@ -104,6 +106,7 @@ const READS: readonly Call[] = [
 const WRITES: readonly (readonly [...Call, unknown])[] = [
   ['mail.insertLetter', ({ mail }) => mail.insertLetter(letter('char-new')), undefined],
   ['mail.deleteAllForRecipient', ({ mail }) => mail.deleteAllForRecipient(TO), undefined],
+  ['mail.deleteLetters', ({ mail }) => mail.deleteLetters(PICK, ['mail-1']), undefined],
   ['memo.insertMemo', ({ memo }) => memo.insertMemo(memoInput('char-new')), undefined],
   ['memo.deleteDelivered', ({ memo }) => memo.deleteDelivered(TO, ['memo-1']), undefined],
   ['board.allocateNumber', ({ board }) => board.allocateNumber(BOARD), 2],
@@ -156,6 +159,7 @@ describe('우편·메모·게시판·투표·집 저장소의 읽기 제한 (int
     await repos.vote.replaceAgenda(['첫째'])
     await Promise.all([
       repos.mail.insertLetter(letter(TO)),
+      new MailRepository(db, () => 'mail-1').insertLetter(letter(PICK)),
       new MemoRepository(db, () => 'memo-1').insertMemo(memoInput(TO)),
       repos.board.insertPost(post(2)),
       repos.board.insertPost(post(3)),
@@ -278,6 +282,7 @@ describe('우편·메모·게시판·투표·집 저장소의 읽기 제한 (int
       const { mail, memo, board, vote, house } = repos
       expect(await mail.countForRecipient('char-new')).toBe(1)
       expect(await mail.countForRecipient(TO)).toBe(0)
+      expect(await mail.countForRecipient(PICK)).toBe(0)
       expect(await memo.countForRecipient('char-new')).toBe(1)
       expect(await memo.countForRecipient(TO)).toBe(0)
       const posts = await board.listPosts(BOARD, { includeDeleted: true, limit: 20 })

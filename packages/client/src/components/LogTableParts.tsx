@@ -1,5 +1,5 @@
 // 로그 안의 표가 함께 쓰는 조각 — 표의 테두리와 머리, 명령을 보내는 버튼.
-import { useId, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { useId, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref } from 'react'
 
 import type { LogTableEvent } from './logTable'
 import styles from './LogTableView.module.css'
@@ -18,11 +18,14 @@ export interface TableButtonProps {
 }
 
 interface TableButtonShellProps extends Omit<TableButtonProps, 'onRun'> {
+  ref?: Ref<HTMLButtonElement>
   className: string | undefined
   /** 보이는 글만으로 모자랄 때의 접근 이름. */
   label?: string
   /** 눌린 상태로 알릴 값. 고르는 버튼이 아니면 없다. */
   pressed?: boolean
+  /** 펼친 상태로 알릴 값. 아래에 무엇을 펴는 버튼이 아니면 없다. */
+  expanded?: boolean
   /** 듣는 표에서만 부른다. */
   onPress: (event: MouseEvent) => void
   onKeyDown?: (event: KeyboardEvent) => void
@@ -31,12 +34,14 @@ interface TableButtonShellProps extends Omit<TableButtonProps, 'onRun'> {
 
 /** 표의 버튼. 듣지 않는 표에서는 초점을 잃지 않게 disabled 대신 aria-disabled로 알린다. */
 export function TableButton({
+  ref,
   className,
   label,
   here,
   latest,
   disabled,
   pressed,
+  expanded,
   onPress,
   onKeyDown,
   children,
@@ -44,11 +49,13 @@ export function TableButton({
   const tabIndex = useTabIndex(latest)
   return (
     <button
+      ref={ref}
       type="button"
       className={className}
       tabIndex={tabIndex}
       aria-label={label}
       aria-pressed={pressed}
+      aria-expanded={expanded}
       aria-disabled={here ? undefined : true}
       disabled={disabled}
       onClick={here ? onPress : undefined}
@@ -63,15 +70,18 @@ interface CommandButtonProps extends TableButtonProps {
   command: string
   className: string | undefined
   label?: string
+  /** 다른 버튼을 누르던 자리로 와 떨어진 누름인지. 참이면 보내지 않는다. */
+  isStray?: (event: MouseEvent) => boolean
   children: ReactNode
 }
 
 /** 명령을 보내는 버튼. */
-export function CommandButton({ command, onRun, ...button }: CommandButtonProps) {
+export function CommandButton({ command, onRun, isStray, ...button }: CommandButtonProps) {
   // 이어서 누른 click은 보내지 않는다. 앞 누름으로 로그가 내려간 뒤 그 자리로 온 버튼에 떨어지거나, 켠 설정을
-  // 도로 끌 수 있다.
+  // 도로 끌 수 있다. 버리는 누름도 막는 시간을 늘리게 막음을 먼저 부른다.
   function press(event: MouseEvent): void {
-    if (!isRepeatedClick(event)) onRun(command)
+    if (isStray?.(event) || isRepeatedClick(event)) return
+    onRun(command)
   }
   return <TableButton {...button} onPress={press} onKeyDown={preventHeldEnter} />
 }

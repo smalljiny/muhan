@@ -108,6 +108,8 @@ export const PLAIN_COMMAND_TEXT = {
   help: '도움말',
   clearWimpy: '도망수치 해제',
   map: MAP_COMMAND_TEXT,
+  /** 버튼은 고른 편지만 지우지만, 이 글을 치면 받은 편지를 모두 지운다. */
+  deleteLetters: '편지삭제',
 } as const
 
 /** 글을 풀면 그 동사의 명령이 같은 이름과 번호로 나오는지. */
