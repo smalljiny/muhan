@@ -633,3 +633,14 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 
 - 오라클: `docs/notes/game-analysis-20260625/a8-items-economy.md` §1~6, `legacy/muhan/src/`(`command3.c`·`object.c`·`magic1.c`·`mtype.h`·`player.c`)
 - 의존 스펙: `docs/specs/stats-core.md`(EffectiveStatContext 소비) · `docs/specs/magic.md`(`delivery`·아이템 경로 분기, §아이템 경로 (delivery) 분기) · `docs/specs/creature-spawn.md`(SpawnTemplateIndex 선례)
+
+## Decisions
+
+| Decision | Rationale |
+|---|---|
+| 착용 버튼을 위해 와이어에 싣는 것: 부위 번호가 아니라 명령의 종류 | `useVerb`와 같다. 클라이언트가 원본의 부위 표를 다시 갖지 않는다 |
+| 착용 동사와 사용 동사: 필드를 `equipVerb`와 `useVerb`로 따로 둔다 | 쓰임이 다르고, 한 물건에 둘 다 있을 수 있다(WIELD인 물약이 데이터에 있다) |
+| 늘 거부되는 `쥐어`: 버튼을 두지 않는다 | 눌러서 될 일이 없는 버튼이다. 데이터에서는 임무 물건 7종이 해당한다 |
+| 사람마다 다른 거부: 버튼을 두고 서버가 까닭을 알린다 | 미리 막으면 소지품 항목이 레벨과 장비가 바뀔 때마다 달라져야 한다 |
+| 무장하면 사라지는 무기: `무장` 버튼이 막거나 묻지 않는다 | 글로 쳐도 같은 원본의 규칙이다(`command3.c:800-815`). 버튼은 명령의 결과를 바꾸지 않는다 |
+| `모두 입어` 버튼: 소지품 패널에 두지 않는다 | 행의 버튼은 물건 하나의 명령이다. 자주 쓰는 명령의 버튼(#559)에서 따로 다룬다 |
