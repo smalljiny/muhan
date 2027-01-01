@@ -23,9 +23,9 @@ AGENTS.md
 CLAUDE.md
 
 # 시크릿·환경설정(이미지에 넣지 않음 — env는 compose가 주입)
-.secrets
-.env
-.env.*
+**/.secrets
+**/.env
+**/.env.*
 
 # 서버 런타임에 불필요한 대용량·문서 자산
 legacy

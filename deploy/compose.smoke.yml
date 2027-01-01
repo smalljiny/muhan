@@ -1,0 +1,11 @@
+# deploy/smoke.sh만 겹쳐 쓰는 설정. 운영에는 쓰지 않는다.
+# Firebase 값 없이 로그인을 확인하도록 개발용 로그인을 켠다. 시드 값은 docker-compose.yml과 같고 비밀이 아니다.
+services:
+  server:
+    environment:
+      # 서버는 이 값이 development나 test일 때만 개발용 로그인을 켠다.
+      NODE_ENV: test
+      DEV_LOGIN_ENABLED: 'true'
+      DEV_SEED_COOKIE: dev-seed-session-cookie
+      DEV_SEED_ACCOUNT_ID: dev-account-1
+      WS_ALLOWED_ORIGINS: https://localhost:${SMOKE_HTTPS_PORT:?}

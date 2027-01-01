@@ -44,12 +44,12 @@ pnpm deps:check && pnpm knip && pnpm build && pnpm type-check && pnpm lint && pn
 
 ## Story List
 
-### [ ] Story 1: 복제셋 MongoDB와 검사의 뼈대
+### [x] Story 1: 복제셋 MongoDB와 검사의 뼈대
 
 - **Type**: infra
 - **Goal**: 트랜잭션이 되는 한 대짜리 복제셋을 `compose.prod.yml`에 두고, 자기 것만 만들고 지우는 검사 스크립트로 확인한다.
 - **Tasks**:
-  - [ ] T1.1 — deploy/smoke.sh의 뼈대를 쓴다
+  - [x] T1.1 — deploy/smoke.sh의 뼈대를 쓴다
     - 첫머리: `#!/usr/bin/env bash`, `set -euo pipefail`. 저장소 루트는 `cd "$(dirname "$0")/.." && pwd`로 구한다.
     - 시작할 때 `docker compose version`과 `node`가 되는지 보고, 안 되면 필요한 것을 알리고 멈춘다.
     - 셸에 있는 값은 `--env-file`보다 우선하므로 먼저 지운다: `SITE_ADDRESS`, `FIREBASE_PROJECT_ID`, `FIREBASE_WEB_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_KEY_FILE`, `MONGODB_DB_NAME`, `LOG_LEVEL`, `COMPOSE_FILE`, `COMPOSE_PROFILES`, `COMPOSE_PROJECT_NAME`, `COMPOSE_ENV_FILES`.
@@ -57,13 +57,13 @@ pnpm deps:check && pnpm knip && pnpm build && pnpm type-check && pnpm lint && pn
     - 확인 함수는 `ok - <이름>`이나 `not ok - <이름>: <기대와 실제>`를 찍고, 어긋나면 바로 끝낸다.
     - `trap cleanup EXIT`와 `trap 'exit 130' INT`, `trap 'exit 143' TERM`을 둔다. `cleanup`은 종료 코드를 먼저 담고, 실패했으면 로그를 남기고, `dc down -v --rmi local` 뒤 `$WORK`를 지우고, 담아 둔 코드로 끝낸다. 정리에 실패하면 프로젝트 이름을 찍고 0이 아닌 코드로 끝낸다.
     - 실패 로그는 `dc ps -a`와 `dc logs --no-color --timestamps`다. `SMOKE_LOG_DIR`이 있으면 그 폴더의 `compose.log`에, 없으면 서비스마다 마지막 50줄을 표준 오류에 쓴다. `docker inspect` 전체와 `compose config` 전체는 환경 변수가 들어 있으므로 찍지 않는다.
-  - [ ] T1.2 — MongoDB 확인을 smoke.sh에 쓰고 실패하는 것을 본다
+  - [x] T1.2 — MongoDB 확인을 smoke.sh에 쓰고 실패하는 것을 본다
     - `dc up -d --build --wait --wait-timeout 300`이 성공한다.
     - 트랜잭션: `mongo` 컨테이너의 `mongosh 'mongodb://mongo:27017/?replicaSet=rs0'`로 `muhan.smoke_check`에 `{ _id: 'kept' }`를 트랜잭션 안에서 넣고 커밋한 뒤, 세션 밖에서 읽는다. 게임 서버와 같은 URI라 구성원 주소도 함께 확인한다.
     - 포트: `mongo` 컨테이너의 `.HostConfig.PortBindings`가 비어 있다.
     - 지속: `rs.conf().settings.replicaSetId`를 적어 두고 `dc stop`, `dc down`, `dc up`을 한다. 멈춘 `mongo`의 종료 코드가 0이고(137이면 강제 종료다), 문서가 남아 있고, `replicaSetId`가 같다.
     - 이 시점에는 `compose.prod.yml`이 없으므로 `bash deploy/smoke.sh`가 실패한다. 실패 출력을 Story 보고에 적는다.
-  - [ ] T1.3 — compose.prod.yml에 mongo 서비스를 쓴다
+  - [x] T1.3 — compose.prod.yml에 mongo 서비스를 쓴다
     - `image: mongo:7`, `command: ['mongod', '--replSet', 'rs0', '--bind_ip_all']`, `restart: unless-stopped`, `ports` 없음.
     - 볼륨: `mongo_data:/data/db`, `mongo_config:/data/configdb`. 이미지가 둘을 모두 볼륨으로 선언하므로 이름을 주지 않으면 만들 때마다 이름 없는 볼륨이 쌓인다.
     - 네트워크: `data`(`internal: true`)에만 둔다.
@@ -94,15 +94,16 @@ pnpm deps:check && pnpm knip && pnpm build && pnpm type-check && pnpm lint && pn
       ```
 
     - 구성원 주소를 `localhost`로 두면 드라이버가 복제셋을 찾은 뒤 자기 컨테이너로 붙어 실패한다. 서비스 이름 `mongo`를 쓴다.
-  - [ ] T1.4 — 검사가 통과하고 자기 것만 지우는 것을 확인한다
+  - [x] T1.4 — 검사가 통과하고 자기 것만 지우는 것을 확인한다
 - **Completion Criteria**:
-  - [ ] `/bin/bash -n deploy/smoke.sh`가 macOS에서 종료 코드 0이다
-  - [ ] T1.2의 시점에 `bash deploy/smoke.sh`가 0이 아닌 코드로 끝난 출력이 Story 보고에 있다
-  - [ ] T1.3 뒤 `bash deploy/smoke.sh`가 종료 코드 0이고, 트랜잭션, 포트, 지속, `mongo`의 종료 코드 0, 같은 `replicaSetId`의 `ok` 줄이 나온다
-  - [ ] `docker compose -f compose.prod.yml config --format json`에서 `name`이 `muhan-prod`이고 `services.mongo`에 `ports`가 없다
-  - [ ] 검사를 돌리기 전과 후의 `docker ps -a --format '{{.Names}}' | sort`, `docker volume ls -q | sort`가 같다
-  - [ ] `SMOKE_LOG_DIR`을 주고 트랜잭션 확인의 기대 값을 잠깐 틀리게 바꿔 돌리면 0이 아닌 코드로 끝나고, `compose.log`가 생기고, `docker ps -aq --filter name=muhan-smoke-`와 `docker volume ls -q --filter name=muhan-smoke-`의 출력이 비어 있다. 바꾼 값은 되돌린다
-  - [ ] P1 통과, P2의 출력이 비어 있다
+  - [x] `/bin/bash -n deploy/smoke.sh`가 macOS에서 종료 코드 0이다
+  - [x] T1.2의 시점에 `bash deploy/smoke.sh`가 0이 아닌 코드로 끝난 출력이 Story 보고에 있다
+  - [x] T1.3 뒤 `bash deploy/smoke.sh`가 종료 코드 0이고, 트랜잭션, 포트, 지속, `mongo`의 종료 코드 0, 같은 `replicaSetId`의 `ok` 줄이 나온다
+  - [x] `docker compose -f compose.prod.yml config --format json`에서 `name`이 `muhan-prod`이고 `services.mongo`에 `ports`가 없다
+  - [x] 검사를 돌리기 전과 후의 `docker ps -a --format '{{.Names}}' | sort`, `docker volume ls -q | sort`가 같다
+  - [x] `SMOKE_LOG_DIR`을 주고 트랜잭션 확인의 기대 값을 잠깐 틀리게 바꿔 돌리면 0이 아닌 코드로 끝나고, `compose.log`가 생기고, `docker ps -aq --filter name=muhan-smoke-`와 `docker volume ls -q --filter name=muhan-smoke-`의 출력이 비어 있다. 바꾼 값은 되돌린다
+  - [x] P1 통과, P2의 출력이 비어 있다
+- **Done**: 119a4d0143d24981df5d403ea7e78d2b7ccab9e7
 - **Commit**: `feat(build): 운영용 MongoDB 복제셋과 그 검사를 더한다`
   ```
   은행이 트랜잭션을 쓰므로 한 대짜리 복제셋으로 띄운다.
