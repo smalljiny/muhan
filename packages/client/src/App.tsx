@@ -1,11 +1,12 @@
 // 전송 셸 최상위 — WsClient를 유일하게 인스턴스화하고, 스냅샷을 useSyncExternalStore로 구독해
 // 경량 컴포넌트에 데이터/콜백을 주입한다. socketFactory는 테스트 주입용 seam(미주입 시 실제 WebSocket).
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
 import styles from './App.module.css'
 import { unknownVerbOf } from './commandLine/commandCorrections'
 import { COMMAND_QUEUE_FULL_TEXT } from './commandLine/commandQueue'
 import { PLAIN_COMMAND_TEXT } from './commandLine/commandText'
+import { favoriteCandidates } from './commandLine/favoriteCommands'
 import { interpretCommandLine } from './commandLine/interpretCommandLine'
 import { useCommandHistory } from './commandLine/useCommandHistory'
 import { useCommandQueue } from './commandLine/useCommandQueue'
@@ -18,6 +19,7 @@ import { Header } from './components/Header'
 import type { UnknownCommand } from './components/InputArea'
 import { useChannelFilter } from './components/useChannelFilter'
 import { useCharacterDraft } from './components/useCharacterDraft'
+import { useFavoriteCommands } from './components/useFavoriteCommands'
 import { useFirstSteps } from './components/useFirstSteps'
 import { useFirstTimeTips } from './components/useFirstTimeTips'
 import { useNarrowViewport, useTouchLayout } from './components/useNarrowViewport'
@@ -181,6 +183,15 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
   const textSize = useTextSize()
   // 이야기 소리를 켰는지도 같은 까닭으로 여기에 둔다.
   const tellSound = useTellSound()
+  // 자주 쓰는 명령도 같은 까닭으로 여기에 둔다.
+  const favorites = useFavoriteCommands(snapshot.session.characterId)
+  // 이전 명령을 모두 해석할 수 있어, 로그가 바뀔 때마다 다시 세지 않는다.
+  const { aliases } = snapshot
+  const { commands: favoriteTexts } = favorites
+  const candidates = useMemo(
+    () => favoriteCandidates({ history, aliases, favorites: favoriteTexts }),
+    [history, aliases, favoriteTexts],
+  )
   // 화면 키보드가 열려도 레이아웃이 줄지 않는 브라우저에서, 머리글과 입력줄을 키보드 위의 보이는 자리에 둔다. 입력줄은
   // 보이는 크기로 키보드가 내려간 것을 안다.
   const { fit, size: visibleSize } = useVisibleViewport(touch)
@@ -235,6 +246,7 @@ export function App({ socketFactory, onLogout, onSocketUnopened }: AppProps = {}
           firstSteps={firstSteps}
           textSize={textSize}
           tellSound={tellSound}
+          favorites={{ ...favorites, candidates }}
           regionMap={regionMap}
           errors={errors}
           logRef={logRef}

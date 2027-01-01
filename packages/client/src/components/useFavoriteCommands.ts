@@ -6,7 +6,7 @@ import { FAVORITES_MAX, favoriteText } from '../commandLine/favoriteCommands'
 import { browserStorage, type BrowserStorage } from './browserStorage'
 import { loadFavoriteCommands, saveFavoriteCommands } from './favoriteCommandsStorage'
 
-interface FavoriteCommandsState {
+export interface FavoriteCommandsState {
   /** 넣은 차례. */
   readonly commands: readonly string[]
   readonly add: (text: string) => void

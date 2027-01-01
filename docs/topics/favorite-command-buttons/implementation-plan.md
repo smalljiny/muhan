@@ -78,31 +78,32 @@ pnpm knip
   후보에 나오지 않게 한다. (#559)
   ```
 
-### [ ] Story 2: 캐릭터마다 저장하는 훅
+### [x] Story 2: 캐릭터마다 저장하는 훅
 - **Type**: tdd
 - **Goal**: 자주 쓰는 명령을 캐릭터마다 이 브라우저에 저장하고, 넣고 빼는 훅을 만든다.
 - **Tasks**:
-  - [ ] T2.1 — 저장과 훅의 시험을 먼저 쓰고 실패를 확인한다
+  - [x] T2.1 — 저장과 훅의 시험을 먼저 쓰고 실패를 확인한다
     - 새 파일 `packages/client/src/components/favoriteCommandsStorage.test.ts`. 깨진 JSON, `null`, 배열, `commands`가 배열이 아님, 문자열이 아닌 항목, 빈 글, 81자, 겹친 글이 섞인 목록, 6개인 목록, 앞뒤 공백, 던지는 `getItem`과 `setItem`, 정확한 열쇠와 값의 모양
     - 버리는 항목은 5개에 세지 않는다. 예) 앞의 둘이 깨지고 뒤의 다섯이 맞으면 다섯이 모두 남는다
     - 새 파일 `packages/client/src/components/useFavoriteCommands.test.tsx`. 마운트 때 읽기, 끝에 넣기, 그 명령만 빼기, 5개가 차면 넣지 않기, 겹친 글은 넣지 않기, 한 번에 이어 넣어도 잃지 않기, `StrictMode`
     - 캐릭터: 바뀌면 그 캐릭터의 것을 읽는다. 바뀌기만 해서는 어느 열쇠에도 쓰지 않는다. 바뀐 바로 뒤에 넣어도 앞 캐릭터의 목록이 새 열쇠에 섞이지 않는다. `null`이면 빈 목록이고 넣어도 아무것도 쓰지 않는다
     - 저장소가 없거나 던져도 넣은 것이 메모리에 남는다
-  - [ ] T2.2 — 읽고 쓰는 함수를 만든다
+  - [x] T2.2 — 읽고 쓰는 함수를 만든다
     - 새 파일 `packages/client/src/components/favoriteCommandsStorage.ts`. 견본은 `channelFilterStorage.ts`
     - 열쇠 `muhan:favoriteCommands:<characterId>:v1`, 값 `{ "commands": string[] }`
     - `commandLine/favoriteCommands.ts`에서 글을 다듬는 함수와 상한 5를 내보내 함께 쓴다. 80자와 공백의 규칙을 두 번 적지 않는다
-  - [ ] T2.3 — useFavoriteCommands를 만든다
+  - [x] T2.3 — useFavoriteCommands를 만든다
     - 새 파일 `packages/client/src/components/useFavoriteCommands.ts`. `useFavoriteCommands(characterId, injected?)`가 `{ commands, add, remove }`를 준다. 저장소는 `useChannelFilter.ts`처럼 마운트할 때 한 번 정한다
     - 목록은 늘 어느 캐릭터의 것인지와 함께 든다. 이번 접속에서 바꾼 목록을 캐릭터 id로 나눠 들고, 없으면 그 캐릭터의 저장값을 읽는 방식을 쓴다. 렌더 중에 ref를 쓰거나 effect로 저장하지 않는다
     - 쓰기는 `add`와 `remove` 안에서만 한다
     - 상태의 타입은 Story 3에서 처음 쓰므로 그때 내보낸다
 - **Completion Criteria**:
-  - [ ] RED 확인: T2.1의 시험이 T2.2와 T2.3 전에 실패한다
-  - [ ] `pnpm --filter client exec vitest run src/commandLine/favoriteCommands.test.ts src/components/favoriteCommandsStorage.test.ts src/components/useFavoriteCommands.test.tsx`가 통과하고 `Test Files`가 3이다
-  - [ ] 캐릭터를 바꾸는 시험이 두 열쇠의 저장값을 모두 견준다
-  - [ ] `pnpm exec prettier --check packages/client/src/commandLine/favoriteCommands.ts packages/client/src/components/favoriteCommandsStorage.ts packages/client/src/components/favoriteCommandsStorage.test.ts packages/client/src/components/useFavoriteCommands.ts packages/client/src/components/useFavoriteCommands.test.tsx`가 통과한다
-  - [ ] 전체 검사가 통과한다
+  - [x] RED 확인: T2.1의 시험이 T2.2와 T2.3 전에 실패한다
+  - [x] `pnpm --filter client exec vitest run src/commandLine/favoriteCommands.test.ts src/components/favoriteCommandsStorage.test.ts src/components/useFavoriteCommands.test.tsx`가 통과하고 `Test Files`가 3이다
+  - [x] 캐릭터를 바꾸는 시험이 두 열쇠의 저장값을 모두 견준다
+  - [x] `pnpm exec prettier --check packages/client/src/commandLine/favoriteCommands.ts packages/client/src/components/favoriteCommandsStorage.ts packages/client/src/components/favoriteCommandsStorage.test.ts packages/client/src/components/useFavoriteCommands.ts packages/client/src/components/useFavoriteCommands.test.tsx`가 통과한다
+  - [x] 전체 검사가 통과한다
+- **Done**: 6ee067352324930a0faeda1ffcbecff97a6b0e67
 - **Commit**: `feat(client): 자주 쓰는 명령을 캐릭터마다 브라우저에 저장한다`
   ```
   깨진 값은 그 항목만 버리고 다섯 개까지 쓴다. 저장소를 못 써도
