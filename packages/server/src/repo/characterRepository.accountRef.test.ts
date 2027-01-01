@@ -38,12 +38,40 @@ describe('CharacterRepository.findAccountRefByName (integration)', () => {
     })
   })
 
-  it('삭제된 캐릭터와 없는 이름은 null이다', async () => {
-    await repo.insert(makeCharacter({ name: '철수', status: 'deleted' }))
-
-    expect(await repo.findAccountRefByName('철수')).toBeNull()
+  it('없는 이름은 null이다', async () => {
     expect(await repo.findAccountRefByName('아무도')).toBeNull()
   })
+
+  it('지운 캐릭터의 이름으로도 계정을 찾는다. 다른 이름 조회는 지운 이름을 찾지 못한다', async () => {
+    await repo.insert(makeCharacter({ name: '철수', accountId: 'acct-7' }))
+    await repo.softDelete('char-1')
+
+    expect(await repo.findAccountRefByName('철수')).toStrictEqual({
+      _id: 'char-1',
+      name: '철수',
+      accountId: 'acct-7',
+    })
+    expect(await repo.findFingerProfileByName('철수')).toBeNull()
+    expect(await repo.findActiveByName('철수')).toBeNull()
+  })
+
+  it.each([
+    { deleted: 'Kim', living: 'kim', input: 'kim' },
+    { deleted: 'kIm', living: 'Kim', input: 'kIm' },
+  ])(
+    '지운 $deleted이 앞 순위여도 살아 있는 $living을 고른다',
+    async ({ deleted, living, input }) => {
+      const characters = db.collection<{ _id: string }>('characters')
+      await characters.insertOne(
+        makeCharacter({ _id: 'c-old', name: deleted, accountId: 'acct-old', status: 'deleted' }),
+      )
+      await characters.insertOne(
+        makeCharacter({ _id: 'c-new', name: living, accountId: 'acct-new' }),
+      )
+
+      expect(await repo.findAccountRefByName(input)).toMatchObject({ _id: 'c-new', name: living })
+    },
+  )
 
   it('저장값이 스키마를 어기면 reject한다', async () => {
     await db

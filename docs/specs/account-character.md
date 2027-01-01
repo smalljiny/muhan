@@ -55,7 +55,7 @@ E2-1 저장소에 계정 조회·soft-delete를 더한다:
 
 - `findByAccount(accountId)` — `find({ accountId, status: { $ne: 'deleted' } })`. graveyard 캐릭터를 목록에서 배제한다(재로그인 차단 불변식). name unique 인덱스는 보존.
 - `countByAccount(accountId)` — 같은 조건으로 문서를 받지 않고 개수만 센다. 캐릭터 수 상한이 쓴다(아래 「캐릭터 수 상한」).
-- `findAccountRefByName(name)` — 살아 있는 캐릭터의 이름으로 저장된 이름과 계정 id를 찾는다. 이름 규칙은 `findActiveByName`과 같다. `*제한`과 `ops:account`가 쓴다.
+- `findAccountRefByName(name)` — 캐릭터의 이름으로 저장된 이름과 계정 id를 찾는다. 이름 규칙은 `findActiveByName`과 같고, 살아 있는 캐릭터가 없으면 지운 캐릭터에서 찾는다. `*제한`과 `ops:account`가 쓴다.
 - 이름 유일성 — 새 캐릭터는 영문 대소문자만 다른 이름과도 겹칠 수 없다. 저장 필드 `nameKey`, 인덱스, `insert`·`isNameTaken`·`listNameOverlaps`의 규칙과 되돌리기 절차는 [`persistence.md`](persistence.md) 「캐릭터 이름의 유일성」이 기준이다.
 - `init() += createIndex({ accountId: 1 })`(non-unique — 한 계정이 여러 캐릭터 소유). 기존 name unique 인덱스 생성은 보존.
 - `softDelete(id)` — `updateById(id, { status: 'deleted', deletedAt })`. 물리 `deleteById` 미사용. `findById`는 여전히 문서를 돌려줘 감사·복원 여지를 남긴다(하드 삭제와 구별). matchedCount===0이면 `DocumentNotFoundError`.

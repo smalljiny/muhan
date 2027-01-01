@@ -248,6 +248,33 @@ describe('계정 제한', () => {
     expect(h.liveRegistry.get(TARGET.id)?.character.gold).toBe(GOLD + 777)
   })
 
+  it('지운 캐릭터의 이름으로도 그 계정을 막고 풀며, 다른 캐릭터로 들어온 접속을 끊는다', async () => {
+    const other = { id: 'admin-other', name: '새이름', account: TARGET.account }
+    await repos.characters.insert(
+      makeCharacter({
+        _id: other.id,
+        name: other.name,
+        accountId: other.account,
+        currentRoom: ROOM.roomId,
+      }),
+    )
+    await repos.characters.softDelete(TARGET.id)
+    const operator = await enter(OPERATOR)
+    const playing = await enter(other)
+    const closed = waitForClose(playing.client, CLOSE_MS)
+
+    send(operator, restrict(TARGET.name))
+
+    expect(await nextOfType(operator.reader, 'admin:result')).toEqual(restricted(false))
+    expect(await closed).toBe(1005)
+    expect(isInWorld(other)).toBe(false)
+    expect(await waitForUnexpectedResponse(connect(url, TARGET.account))).toBe(401)
+
+    send(operator, restrict(TARGET.name, '해제'))
+    expect(await nextOfType(operator.reader, 'admin:result')).toEqual(restricted(true))
+    expect((await enter(other)).entered.type).toBe('session:entered')
+  })
+
   it('게임에 들어가는 중인 접속은 읽기가 끝나도 들어오지 못한다', async () => {
     const operator = await enter(OPERATOR)
     const entering = await openSelect(TARGET)

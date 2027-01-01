@@ -20,8 +20,8 @@ export interface AdminStore {
   /** 계정의 역할과 상태. 문서가 없으면 null이고 저장소 오류는 그대로 던진다. 저장해 두지 않고 부를 때마다 읽는다. */
   findAccount(accountId: string): Promise<AdminAccount | null>
   /**
-   * 살아 있는 캐릭터의 이름으로 그 계정을 찾는다. 이름 규칙은 `findActiveByName`과 같다. 그런 캐릭터가 없으면 null이고,
-   * 캐릭터는 있는데 계정 문서가 없으면 던진다.
+   * 캐릭터의 이름으로 그 계정을 찾는다. 이름 규칙은 `findActiveByName`과 같고, 살아 있는 캐릭터가 없으면 지운
+   * 캐릭터에서 찾는다. 그런 캐릭터가 없으면 null이고, 캐릭터는 있는데 계정 문서가 없으면 던진다.
    */
   findTarget(name: string): Promise<AdminTarget | null>
   /** 계정의 상태를 저장한다. 저장소 오류는 그대로 던진다. */

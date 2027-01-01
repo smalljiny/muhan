@@ -127,18 +127,20 @@ describe('runAccountCli (integration)', () => {
     })
   })
 
+  it('지운 캐릭터의 이름으로도 계정을 보고 바꾼다', async () => {
+    await characters.softDelete('c-가람')
+
+    expect(await run('show', '가람')).toMatchObject({ code: 0, err: [] })
+    expect(await run('role', '가람', 'dm', '--yes')).toMatchObject({ code: 0, err: [] })
+    expect(await accounts.findById('uid-가람')).toMatchObject({ role: 'dm' })
+  })
+
   describe.each([
     { command: 'show', rest: [] },
     { command: 'role', rest: ['dm', '--yes'] },
   ])('$command이 캐릭터를 찾지 못할 때', ({ command, rest }) => {
     it.each(['없는이', ''])('없는 캐릭터(%j)는 거부한다', async (name) => {
       expect(await run(command, name, ...rest)).toEqual(rejected(`캐릭터가 없습니다: ${name}`))
-    })
-
-    it('삭제된 캐릭터는 거부한다', async () => {
-      await characters.softDelete('c-가람')
-
-      expect(await run(command, '가람', ...rest)).toEqual(rejected('캐릭터가 없습니다: 가람'))
     })
 
     it('대소문자만 다른 이름은 그 이름을 알리고 쓰지 않는다', async () => {
