@@ -12,6 +12,7 @@ import {
   ruleError,
   setupShop,
   stockItem,
+  SWORD_ID,
 } from './shopCommand.testutil.js'
 import { createShopHandler } from './shopCommand.js'
 
@@ -24,6 +25,8 @@ vi.mock('../../character/flags.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../character/flags.js')>()
   return { ...actual, composeCharacterFlags: vi.fn(actual.composeCharacterFlags) }
 })
+
+const SECOND_SWORD_ID = '650000000000000000000dde'
 
 describe('createShopHandler — 공통', () => {
   it('item:shop이 아닌 명령에는 undefined를 돌려준다', () => {
@@ -125,6 +128,7 @@ describe('가치 value', () => {
         item: '장검',
         amount: sellPrice(401),
         valueKind: 'pawn',
+        objectId: SWORD_ID,
       },
     ])
     expect(sellPrice(401)).toBe(200)
@@ -142,6 +146,7 @@ describe('가치 value', () => {
         item: '장검',
         amount: repairCost(401),
         valueKind: 'repair',
+        objectId: SWORD_ID,
       },
     ])
     expect(repairCost(401)).toBe(100)
@@ -153,7 +158,30 @@ describe('가치 value', () => {
     const events = h.run({ action: 'value', target: '장검' })
 
     expect(events).toEqual([
-      { type: 'shop:result', action: 'value', item: '장검', amount: 200, valueKind: 'pawn' },
+      {
+        type: 'shop:result',
+        action: 'value',
+        item: '장검',
+        amount: 200,
+        valueKind: 'pawn',
+        objectId: SWORD_ID,
+      },
+    ])
+  })
+
+  it('이름이 같은 물건을 번호로 물으면 그 번호 물건의 objectId를 싣는다', () => {
+    const second = ownedItem({ _id: SECOND_SWORD_ID, value: 100 })
+    const h = setupShop({ roomBits: [RPAWNS], inventory: [ownedItem(), second] })
+
+    expect(h.run({ action: 'value', target: '장검', ordinal: 2 })).toEqual([
+      {
+        type: 'shop:result',
+        action: 'value',
+        item: '장검',
+        amount: 50,
+        valueKind: 'pawn',
+        objectId: SECOND_SWORD_ID,
+      },
     ])
   })
 

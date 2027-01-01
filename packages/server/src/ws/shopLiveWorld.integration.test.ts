@@ -346,6 +346,7 @@ describe('상점 명령 라이브 월드 — 품목 → 사 → 가치 → 팔�
         item: '단검',
         amount: sellPrice(DAGGER_VALUE),
         valueKind: 'pawn',
+        objectId: dagger._id,
       },
     ])
     expect(world.markDirty).not.toHaveBeenCalled()

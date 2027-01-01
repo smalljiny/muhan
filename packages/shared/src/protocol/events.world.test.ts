@@ -223,7 +223,9 @@ describe('serverEventSchema (server→client 봉투)', () => {
       { services: ['post'] },
       { services: ['board'] },
       { services: ['shop', 'bank', 'post'] },
-      { services: ['shop', 'bank', 'post', 'board'] },
+      { services: ['pawn'] },
+      { services: ['repair'] },
+      { services: ['shop', 'bank', 'post', 'board', 'pawn', 'repair'] },
     ])('services가 $services이면 값을 보존한다', ({ services }) => {
       const event = { ...baseRoom, services }
       expect(serverEventSchema.parse(event)).toEqual(event)

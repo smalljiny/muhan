@@ -5,7 +5,8 @@ import { shopListEventSchema, shopObservedEventSchema, shopResultEventSchema } f
 /**
  * 상점 결과·관찰 이벤트 와이어 계약 테스트(shop-commands 스펙 §3.2 D2, 계획 P2, v32).
  * - shop:list — 창고 물건 이름과 사는 값.
- * - shop:result — 본인 결과. lucky는 sell만, broken·downgraded는 repair만, valueKind는 value에서 필수다.
+ * - shop:result — 본인 결과. lucky는 sell만, broken·downgraded는 repair만, valueKind와 objectId는
+ *   value에서 필수이고 다른 action에서는 불허한다(objectId는 v100).
  * - shop:observed — 관찰자 통지. actor는 occupantRef, phase는 repair에서만 필수다.
  */
 function accepts(event: Record<string, unknown>): boolean {
@@ -13,6 +14,8 @@ function accepts(event: Record<string, unknown>): boolean {
 }
 
 const NON_REPAIR = ['buy', 'sell', 'value'] as const
+/** 가치 결과에만 있는 필수 필드. 다른 규칙을 볼 때 이것이 없어서 거부되지 않게 채운다. */
+const VALUE_FIELDS = { valueKind: 'pawn', objectId: 'obj-1' } as const
 const actor = { characterId: 'c1', name: '홍길동' }
 
 describe('serverEventSchema (shop:list)', () => {
@@ -56,9 +59,42 @@ describe('serverEventSchema (shop:result)', () => {
   })
 
   it.each(['pawn', 'repair'] as const)('가치 결과를 valueKind %s로 받는다', (valueKind) => {
+    const event = {
+      type: 'shop:result',
+      action: 'value',
+      item: '단검',
+      amount: 5,
+      valueKind,
+      objectId: 'obj-1',
+    }
+    expect(serverEventSchema.parse(event)).toEqual(event)
+  })
+
+  // 빈 값의 거부는 회귀 시험이다. 필드가 없던 때에도 strict라 거부했다.
+  it.each([{}, { objectId: '' }])('value에 objectId가 없거나 비면 거부한다(%j)', (fields) => {
     expect(
-      accepts({ type: 'shop:result', action: 'value', item: '단검', amount: 5, valueKind }),
-    ).toBe(true)
+      shopResultEventSchema.safeParse({
+        type: 'shop:result',
+        action: 'value',
+        item: '단검',
+        amount: 5,
+        valueKind: 'pawn',
+        ...fields,
+      }).success,
+    ).toBe(false)
+  })
+
+  // 회귀 시험이다. 필드가 없던 때에도 strict라 거부했다.
+  it.each(['buy', 'sell', 'repair'] as const)('%s의 objectId를 거부한다', (action) => {
+    expect(
+      shopResultEventSchema.safeParse({
+        type: 'shop:result',
+        action,
+        item: '단검',
+        amount: 5,
+        objectId: 'obj-1',
+      }).success,
+    ).toBe(false)
   })
 
   it('수리 결과를 broken·downgraded 각각과 함께 받는다', () => {
@@ -72,7 +108,7 @@ describe('serverEventSchema (shop:result)', () => {
   })
 
   it.each(['buy', 'value', 'repair'] as const)('%s의 lucky를 거부한다', (action) => {
-    const base = action === 'value' ? { valueKind: 'pawn' } : {}
+    const base = action === 'value' ? VALUE_FIELDS : {}
     expect(
       shopResultEventSchema.safeParse({
         type: 'shop:result',
@@ -86,7 +122,7 @@ describe('serverEventSchema (shop:result)', () => {
   })
 
   it.each(NON_REPAIR)('%s의 broken·downgraded를 거부한다', (action) => {
-    const base = action === 'value' ? { valueKind: 'pawn' } : {}
+    const base = action === 'value' ? VALUE_FIELDS : {}
     for (const flag of ['broken', 'downgraded'] as const) {
       expect(
         shopResultEventSchema.safeParse({
@@ -108,6 +144,7 @@ describe('serverEventSchema (shop:result)', () => {
         action: 'value',
         item: '단검',
         amount: 5,
+        objectId: 'obj-1',
       }).success,
     ).toBe(false)
   })
@@ -143,7 +180,14 @@ describe('serverEventSchema (shop:result)', () => {
     expect(accepts({ type: 'shop:result', action: 'buy', item: '단검', amount: -1 })).toBe(false)
     expect(accepts({ type: 'shop:result', action: 'buy', item: '단검', amount: 1.5 })).toBe(false)
     expect(
-      accepts({ type: 'shop:result', action: 'value', item: '단검', amount: 5, valueKind: 'x' }),
+      accepts({
+        type: 'shop:result',
+        action: 'value',
+        item: '단검',
+        amount: 5,
+        ...VALUE_FIELDS,
+        valueKind: 'x',
+      }),
     ).toBe(false)
     expect(accepts({ type: 'shop:result', action: 'buy', item: '단검', amount: 5, x: 1 })).toBe(
       false,

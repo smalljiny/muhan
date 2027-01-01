@@ -62,6 +62,13 @@ export const doorActionSchema = z.enum(['open', 'close', 'lock', 'unlock', 'pick
  */
 export const shopActionSchema = z.enum(['list', 'buy', 'sell', 'value', 'repair'])
 
+/** 본인 소지품을 가리키는 상점 명령 — 이 action만 objectId를 받는다. */
+const CARRIED_SHOP_ACTIONS: ReadonlySet<ShopAction> = new Set<ShopAction>([
+  'sell',
+  'value',
+  'repair',
+])
+
 /**
  * 몬스터 상점 명령 종류 — 선택(list)·구입(buy)(원본 command10.c:597-653·:492-588). 방 상점 item:shop과
  * 별도 명령 item:merchant가 쓴다(monster-shop-purchase 스펙 D3).
@@ -370,18 +377,20 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     .refine(hasKeyOnlyForKeyedAction, { message: 'key·keyOrdinal은 lock·unlock에서만 허용한다' }),
   // 상점 명령(v32, shop-commands D2) — 다섯 명령이 물건 지목 형태를 공유하므로 variant 하나에 action으로 가른다.
   // target은 선택이다 — 대상이 비면 서버 판정 표가 "무엇을 사시려구요?" 같은 원문으로 거부한다. 형태·상한·서수
-  // (1..99)는 기존 지목 필드(itemNameShape)를 그대로 쓰고, ordinal은 target이 있을 때만 받는다. list는 target을 받되 서버가 무시한다.
+  // (1..99)는 기존 지목 필드(usedItemShape)를 그대로 쓰고, ordinal은 target이 있을 때만 받는다. list는 target을 받되 서버가 무시한다.
+  // 소지품을 가리키는 sell·value·repair는 이름 대신 소지품 항목 id(objectId, v100)로도 지목한다. 둘을 함께 싣지 못한다.
   // 결과는 상관 키 없는 상태 이벤트(shop:list·shop:result)이고 거부만 error가 이 id를 반향한다.
   z
     .strictObject({
       type: z.literal('item:shop'),
       action: shopActionSchema,
-      ...itemNameShape,
+      ...usedItemShape,
       id: correlationIdFieldSchema,
     })
-    .refine(hasOrdinalOnlyWithTarget, {
-      path: ['ordinal'],
-      message: 'ordinal은 target이 있을 때만 허용한다',
+    .refine(hasAtMostOneUsedItem, { message: USED_ITEM_MESSAGE })
+    .refine(({ action, objectId }) => objectId === undefined || CARRIED_SHOP_ACTIONS.has(action), {
+      path: ['objectId'],
+      message: 'objectId는 sell·value·repair에서만 허용한다',
     }),
   // 몬스터 상점 명령(v34, monster-shop-purchase D3) — 몬스터 지목·매진 칸·문구가 방 상점과 달라 item:shop을
   // 넓히지 않고 별도 명령으로 둔다. merchant(몬스터)·target(물건)은 선택이다 — 비면 서버가 원문으로 거부한다.

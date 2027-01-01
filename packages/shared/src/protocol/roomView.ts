@@ -30,11 +30,11 @@ export const roomViewShape = {
   /** 수련장이면 그 수련장의 직업(1~8), 아니면 `null`이다. 관찰자와 상관없지만 가려진 방에서는 `null`이다. */
   trainingClass: z.int().min(1).max(8).nullable(),
   /**
-   * 방에서 쓸 수 있는 시설 — 상점, 은행, 우체국, 게시판. 이 차례로 싣고 거듭 싣지 않으며, 없으면 빈 배열이다(서버가
-   * 지키고 스키마로 검사하지 않는다). 게시판은 `게시판` 명령이 통하는 관찰자에게만 있어, 투명한 게시판이면 같은 방의
-   * 두 사람도 값이 다를 수 있다. 나머지는 관찰자와 상관없다. 가려진 방에서는 빈 배열이다.
+   * 방에서 쓸 수 있는 시설 — 상점, 은행, 우체국, 게시판, 전당포, 수리점. 이 차례로 싣고 거듭 싣지 않으며, 없으면 빈
+   * 배열이다(서버가 지키고 스키마로 검사하지 않는다). 게시판은 `게시판` 명령이 통하는 관찰자에게만 있어, 투명한
+   * 게시판이면 같은 방의 두 사람도 값이 다를 수 있다. 나머지는 관찰자와 상관없다. 가려진 방에서는 빈 배열이다.
    */
-  services: z.array(z.enum(['shop', 'bank', 'post', 'board'])),
+  services: z.array(z.enum(['shop', 'bank', 'post', 'board', 'pawn', 'repair'])),
   /**
    * 가림 표지 — 어둠('dark')이나 관찰자 실명('blind')으로 방을 볼 수 없을 때만 싣는다. 있으면 서버가
    * 내용 필드(name·longDesc·exits·exitPlaces·occupants·items·creatures·trainingClass·services)를

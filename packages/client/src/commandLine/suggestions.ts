@@ -88,12 +88,14 @@ function run(label: string, text: string): Extract<Suggestion, { kind: 'run' }> 
 
 const HELP = run('도움말', '도움말')
 
-/** 시설마다 대상 없이 쓰는 명령. */
+/** 시설마다 대상 없이 쓰는 명령. 전당포와 수리점의 명령은 모두 대상이 있어야 해서 없다. */
 const SERVICE_COMMANDS: Readonly<Record<RoomState['services'][number], readonly string[]>> = {
   shop: ['품목'],
   bank: ['잔액', '보관물'],
   post: ['편지받기'],
   board: ['게시판', '써'],
+  pawn: [],
+  repair: [],
 }
 
 type Pickable = SuggestionTarget | SpellTarget

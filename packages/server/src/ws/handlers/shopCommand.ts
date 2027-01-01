@@ -266,6 +266,7 @@ function runValue(scene: ShopScene): HandlerResult {
     item: object.name,
     amount: pawn ? sellPrice(object.value) : repairCost(object.value),
     valueKind: pawn ? 'pawn' : 'repair',
+    objectId: object._id,
   }
 }
 
