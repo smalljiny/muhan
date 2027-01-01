@@ -1,4 +1,5 @@
 // 입력줄에 따른 추천의 표(web-client-suggestions 스펙 §3.1). 기대값은 리터럴로 적는다.
+import { MAIL_RECIPIENT_MAX } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'
 
 import { makeItemView } from '../test/inventoryFixtures.testutil.js'
@@ -199,6 +200,95 @@ describe('시설의 명령', () => {
   it.each(['dark', 'blind'] as const)('%s: 가려진 방이면 없다', (obscured) => {
     expect(suggest('', { services: [...ALL], obscured })).toStrictEqual(
       plain(LOOK, INVENTORY, HELP),
+    )
+  })
+})
+
+describe('우체국에서 이름을 씀', () => {
+  const MAX_NAME = '가'.repeat(MAIL_RECIPIENT_MAX)
+  const post = (world: World = {}): World => ({ services: ['post'], ...world })
+  const mail = (name: string) => run('편지보내기', `${name} 편지보내기`)
+
+  it.each<[string, string, string, World]>([
+    ['방에 없는 이름', '철수', '철수', {}],
+    ['앞뒤에 공백이 있는 이름', ' 철수 ', '철수', {}],
+    ['영문 이름', 'Narae', 'Narae', {}],
+    ['받는 사람의 상한과 길이가 같은 이름', MAX_NAME, MAX_NAME, {}],
+    ['출구 이름의 앞부분', '승강', '승강', { exits: ['승강기'] }],
+  ])('%s이면 말, 잡담 앞에 편지보내기가 있다', (_name, text, name, world) => {
+    expect(suggest(text, post(world))).toStrictEqual({
+      items: [mail(name), ...speech(name).items],
+      hint: '이 문장을 어디에 말할까요?',
+    })
+  })
+
+  it('방에 있는 사람이면 봐, 따라 뒤에 있다', () => {
+    expect(suggest('타이', post({ people: ['타이'] }))).toStrictEqual({
+      items: [run('봐', '타이 봐'), run('따라', '타이 따라'), mail('타이')],
+      hint: TELL_HINT,
+    })
+  })
+
+  it('방에 있는 사람 뒤에 편지보내기를 치는 중이면 이야기, 말, 잡담 앞에 있다', () => {
+    expect(suggest('타이 편', post({ people: ['타이'] }))).toStrictEqual(
+      withSpeech('타이 편', mail('타이'), tell('타이', '타이 편 이야기')),
+    )
+  })
+
+  it('방에 있는 사람 뒤에 편지보내기를 다 쳤으면 그것만 있다', () => {
+    expect(suggest('타이 편지보내기', post({ people: ['타이'] }))).toStrictEqual(
+      plain(mail('타이')),
+    )
+  })
+
+  it.each<[string, World]>([
+    ['시설이 없는 방', {}],
+    ['다른 시설만 있는 방', { services: ['shop', 'bank', 'board', 'pawn', 'repair'] }],
+    ['어두운 우체국', post({ obscured: 'dark' })],
+    ['눈이 먼 우체국', post({ obscured: 'blind' })],
+  ])('%s에서는 말, 잡담이다', (_name, world) => {
+    expect(suggest('철수', world)).toStrictEqual(speech('철수'))
+  })
+
+  it('방이 없으면 말, 잡담이다', () => {
+    const input = { text: '철수', room: null, inventory: null, selfCharacterId: null }
+    expect(suggestionsFor({ ...input, knownSpells: null })).toStrictEqual(speech('철수'))
+  })
+
+  it.each([
+    '철수 안녕',
+    '철수\u00a0안녕',
+    '철수\u3000안녕',
+    '철수 2',
+    '30',
+    '철;수',
+    `${MAX_NAME}가`,
+  ])('받는 사람의 이름이 아닌 %j이면 말, 잡담이다', (text) => {
+    expect(suggest(text, post())).toStrictEqual(speech(text))
+  })
+
+  it.each(['!철수', '봐', '지도'])('%s에는 추천이 없다', (text) => {
+    expect(suggest(text, post())).toStrictEqual(plain())
+  })
+
+  it('대상의 이름을 치는 중이면 이름 버튼만 있다', () => {
+    expect(suggest('타', post({ people: ['타이'] }))).toStrictEqual(plain(fill('타이', '타이')))
+  })
+
+  it('소지품, 사물, 출구의 이름이면 그것의 동작만 있다', () => {
+    const world = post({ carried: ['단검'], items: ['상자'], exits: ['승강기'] })
+    expect(suggest('단검', world)).toStrictEqual(
+      plain(run('봐', '단검 봐'), run('버려', '단검 버려')),
+    )
+    expect(suggest('상자', world)).toStrictEqual(
+      plain(run('봐', '상자 봐'), run('주워', '상자 주워')),
+    )
+    expect(suggest('승강기', world)).toStrictEqual(plain(run('가', '승강기 가')))
+  })
+
+  it('고른 대상에 보일 것이 없으면 말, 잡담이다', () => {
+    expect(suggest('검 어디서 샀어요', post({ carried: ['검'] }))).toStrictEqual(
+      speech('검 어디서 샀어요'),
     )
   })
 })

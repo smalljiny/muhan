@@ -251,15 +251,15 @@ export function castCommandText(
 }
 
 /**
- * 편지를 보낸 사람에게 답장하는 글. 풀었을 때 받는 사람이 그 사람이 아니면 null이다. 해석기가 영문을 소문자로 바꾸고
- * 서버가 되돌려 찾으므로 대소문자의 차이는 같은 이름으로 본다.
+ * 이 사람에게 편지를 쓰는 글. 받은 편지의 `답장 쓰기`와 우체국의 추천 `편지보내기`가 쓴다. 풀었을 때 받는 사람이 그
+ * 사람이 아니면 null이다. 해석기가 영문을 소문자로 바꾸고 서버가 되돌려 찾으므로 대소문자의 차이는 같은 이름으로 본다.
  */
-export function replyCommandText(sender: string): string | null {
-  if (sender.includes(';')) return null
-  const text = `${sender} 편지보내기`
+export function mailCommandText(name: string): string | null {
+  if (name.includes(';')) return null
+  const text = `${name} 편지보내기`
   const result = interpretCommandLine(text)
   if (result.kind !== 'command' || result.command.type !== 'mail:compose') return null
-  return result.command.recipient?.toLowerCase() === sender.toLowerCase() ? text : null
+  return result.command.recipient?.toLowerCase() === name.toLowerCase() ? text : null
 }
 
 /** 도망수치를 값으로 설정하는 글. */

@@ -1,5 +1,6 @@
 // 추천한 글의 왕복 property(web-client-suggestions 스펙 §3.5). `run`의 글은 늘 명령으로 풀리고, 고른 대상의 동작은
 // 서버의 이름 찾기(matchTarget)로 그 대상을 찾는다. 생성한 말은 짧아 본문과 대상 이름의 상한을 넘지 않는다.
+// 우체국의 `편지보내기`는 이름 전체로 받는 사람을 찾으므로 번호 대신 푼 받는 사람을 본다.
 // 이름이 더 있다는 판정(moreFor)이 보이는 이름 버튼과 맞는지도 본다(suggestion-button-cues 스펙 §3.2).
 import fc from 'fast-check'
 import { matchTarget } from 'shared'
@@ -9,7 +10,7 @@ import { makeItemView } from '../test/inventoryFixtures.testutil.js'
 import { expectAllSeen, resolveSeed } from '../test/property.testutil.js'
 import { makeCreatures, makeEmptyRoom } from '../test/roomFixtures.testutil.js'
 import type { RoomState } from '../transport/roomState.js'
-import { callableTargetText, numbered, type TargetVerb } from './commandText.js'
+import { callableTargetText, mailCommandText, numbered, type TargetVerb } from './commandText.js'
 import { interpretCommandLine } from './interpretCommandLine.js'
 import { ORACLE_VERB_TABLE } from './oracleVerbTable.js'
 import { moreFor, suggestionsFor, type SuggestionInput } from './suggestions.js'
@@ -166,6 +167,17 @@ function targetOf(text: string): { target: string; ordinal: number } {
   return { target, ordinal }
 }
 
+const MAIL = '편지보내기'
+
+/** 푼 편지의 받는 사람. 해석기가 영문을 소문자로 바꾼다. */
+function recipientOf(text: string): string | undefined {
+  const result = interpretCommandLine(text)
+  if (result.kind !== 'command' || result.command.type !== 'mail:compose') {
+    throw new Error(`편지가 아니다: ${text}`)
+  }
+  return result.command.recipient
+}
+
 describe('suggestionsFor properties', () => {
   it('run의 글은 늘 명령으로 풀린다', () => {
     const seed = resolveSeed()
@@ -181,6 +193,8 @@ describe('suggestionsFor properties', () => {
       names: 0,
       verb: 0,
       speech: 0,
+      mailPicked: 0,
+      mailWord: 0,
     }
     fc.assert(
       fc.property(typed, ([it, text]) => {
@@ -190,6 +204,11 @@ describe('suggestionsFor properties', () => {
           if (item.kind !== 'run') continue
           const result = interpretCommandLine(item.text)
           expect(result.kind).toBe('command')
+          if (item.label === MAIL) {
+            expect(it.services).toContain('post')
+            const shown = [...it.people, text.trim()].map((who) => who.toLowerCase())
+            expect(shown).toContain(recipientOf(item.text))
+          }
           // 이야기는 방에 있는 사람의 온전한 이름으로만 간다.
           if (!item.label.endsWith('에게 이야기')) continue
           const { target } = targetOf(item.text)
@@ -216,6 +235,7 @@ describe('suggestionsFor properties', () => {
           seen.verb++
         }
         if (told) seen.tell++
+        if (has(MAIL)) seen[labels[labels.indexOf(MAIL) + 1] === '말' ? 'mailWord' : 'mailPicked']++
       }),
       { numRuns: 3000, seed },
     )
@@ -232,6 +252,7 @@ describe('suggestionsFor properties', () => {
       roomItem: 0,
       ordinal: 0,
       merged: 0,
+      mail: 0,
     }
     fc.assert(
       fc.property(picked, ([it, { kind, index }]) => {
@@ -249,16 +270,21 @@ describe('suggestionsFor properties', () => {
             candidate.label === label &&
             candidate.actions.some(
               ({ label: verb, text }) =>
-                callableTargetText(verb as TargetVerb, list, index) === text,
+                (verb === MAIL
+                  ? mailCommandText(own)
+                  : callableTargetText(verb as TargetVerb, list, index)) === text,
             ),
         )
         const partner = isTalkPartner(it, kind, index)
         const verbs: readonly TargetVerb[] = partner ? TALK_PARTNER_VERBS : VERBS_OF[kind]
         const callable = verbs.filter((verb) => callableTargetText(verb, list, index) !== null)
-        expect(target === undefined).toBe(callable.length === 0)
+        const mails =
+          kind === 'person' && it.services.includes('post') && mailCommandText(own) !== null
+        const expected = [...callable, ...(mails ? [MAIL] : [])]
+        expect(target === undefined).toBe(expected.length === 0)
         if (target === undefined) return
         seen[partner ? 'talkPartner' : kind]++
-        expect(target.actions.map((action) => action.label)).toStrictEqual(callable)
+        expect(target.actions.map((action) => action.label)).toStrictEqual(expected)
 
         const { items } = suggestionsFor({ text: `${target.callWord} `, ...sources })
         const candidates = list.map((candidate) => ({ name: candidate }))
@@ -273,6 +299,12 @@ describe('suggestionsFor properties', () => {
           expect(found.some((candidate) => candidate === candidates[index])).toBe(true)
           if (calls.some(({ ordinal }) => ordinal >= 2)) seen.ordinal++
         }
+        if (!mails) return
+        seen.mail++
+        const recipients = items.flatMap((item) =>
+          item.kind === 'run' && item.label === MAIL ? [recipientOf(item.text)] : [],
+        )
+        expect(recipients).toStrictEqual([own.toLowerCase()])
       }),
       { numRuns: 2000, seed },
     )

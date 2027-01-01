@@ -1,5 +1,6 @@
 // 추천할 대상과 그 부름말(web-client-suggestions 스펙 §3.1 「대상」). 동작의 글은 고른 대상을 부를 수 있을 때만
-// 둔다. 배운 주문은 글이 아니라 id로 걸므로 따로 만든다(web-client-spell-drawer 스펙 §3.2).
+// 둔다. 우체국에서는 사람에게 `편지보내기`도 둔다. 받는 사람은 이름 전체로 찾으므로 글에 번호가 없다.
+// 배운 주문은 글이 아니라 id로 걸므로 따로 만든다(web-client-spell-drawer 스펙 §3.2).
 
 import type { InventoryState } from '../transport/inventoryState.js'
 import type { KnownSpells } from '../transport/knownSpellsState.js'
@@ -10,6 +11,7 @@ import {
   callWordOf,
   ITEM_EQUIP_VERBS,
   ITEM_USE_VERBS,
+  mailCommandText,
   numbered,
   PLAIN_COMMAND_TEXT,
   setWimpyCommandText,
@@ -110,11 +112,21 @@ function creatureTargets(creatures: RoomState['creatures']): readonly Suggestion
   }))
 }
 
-/** 서버는 봐와 따라에서 본인도 번호에 세므로, 본인은 글을 만든 뒤에 뺀다. */
+/** 우체국이면 이 이름에게 편지를 쓰는 동작. 글로 부를 수 없는 이름이면 없다. 가려진 방은 null로 넘긴다. */
+export function mailActions(room: RoomState | null, name: string): readonly TargetAction[] {
+  const text = room?.services.includes('post') ? mailCommandText(name) : null
+  return text === null ? [] : [{ label: '편지보내기', text }]
+}
+
+/**
+ * 서버는 봐와 따라에서 본인도 번호에 세므로, 본인은 글을 만든 뒤에 뺀다. 우체국이면 그 뒤에 편지보내기를 둔다.
+ * `Narae`처럼 영문 대문자가 든 이름은 봐와 따라로 부를 수 없어 우체국에서만 대상이 된다.
+ */
 function personTargets(
-  occupants: RoomState['occupants'],
+  room: RoomState | null,
   selfCharacterId: string | null,
 ): readonly SuggestionTarget[] {
+  const occupants = room?.occupants ?? []
   const names = namesOf(occupants)
   return occupants.flatMap(({ characterId, name }, index) =>
     characterId === selfCharacterId
@@ -125,7 +137,7 @@ function personTargets(
             label: name,
             // 이야기는 번호 없이 정확한 이름을 받는다.
             callWord: name,
-            actions: actionsFor(['봐', '따라'], names, index),
+            actions: [...actionsFor(['봐', '따라'], names, index), ...mailActions(room, name)],
           },
         ],
   )
@@ -176,7 +188,7 @@ export function suggestionTargets({
   const carried = (inventory ?? []).filter(({ equipped }) => !equipped)
   return [
     ...creatureTargets(visible?.creatures ?? []),
-    ...personTargets(visible?.occupants ?? [], selfCharacterId),
+    ...personTargets(visible, selfCharacterId),
     ...objectTargets('carried', carried, carriedVerbs),
     ...objectTargets('roomItem', visible?.items ?? [], () => ['봐', '주워']),
     WIMPY_TARGET,

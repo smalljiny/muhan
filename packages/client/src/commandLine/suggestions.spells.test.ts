@@ -20,16 +20,25 @@ interface World {
   /** 본인 `나래`는 늘 맨 앞에 있다. */
   readonly people?: readonly string[]
   readonly carried?: readonly string[]
+  readonly services?: RoomState['services']
   readonly obscured?: RoomState['obscured']
 }
 
 function suggest(text: string, world: World = {}): Suggestions {
-  const { spells = [HEAL, BOLT], creatures = [], people = [], carried = [], obscured } = world
+  const {
+    spells = [HEAL, BOLT],
+    creatures = [],
+    people = [],
+    carried = [],
+    services = [],
+    obscured,
+  } = world
   return suggestionsFor({
     text,
     room: makeEmptyRoom({
       creatures: makeCreatures(creatures),
       occupants: ['나래', ...people].map((name) => ({ characterId: `c-${name}`, name })),
+      services: [...services],
       ...(obscured === undefined ? {} : { obscured }),
     }),
     inventory: carried.map((name, i) => makeItemView({ id: `o${String(i)}`, name })),
@@ -251,6 +260,19 @@ describe('이름이 주문과 같은 다른 대상', () => {
   it('사람이면 두 동작이 함께 나오고 안내는 주문의 것이다', () => {
     expect(suggest('회복', { people: ['회복'] })).toStrictEqual({
       items: [LOOK, FOLLOW, cast('나', '회복', SELF), cast('회복', '회복', player('회복'))],
+      hint: '도력 2',
+    })
+  })
+
+  it('우체국이면 편지보내기가 따라 뒤, 주문 앞에 있다', () => {
+    expect(suggest('회복', { people: ['회복'], services: ['post'] })).toStrictEqual({
+      items: [
+        LOOK,
+        FOLLOW,
+        run('편지보내기', '회복 편지보내기'),
+        cast('나', '회복', SELF),
+        cast('회복', '회복', player('회복')),
+      ],
       hint: '도력 2',
     })
   })
