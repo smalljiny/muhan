@@ -260,27 +260,28 @@ pnpm deps:check && pnpm knip && pnpm build && pnpm type-check && pnpm lint && pn
   머리글과 본문을 읽는 시간은 제한하고 이어진 소켓은 끊지 않는다.
   ```
 
-### [ ] Story 4: 백업과 복구의 검사
+### [x] Story 4: 백업과 복구의 검사
 
 - **Type**: infra
 - **Goal**: 문서에 적을 백업과 복구 명령을 검사가 실제로 돌려 내용이 돌아오는 것을 확인한다.
 - **Tasks**:
-  - [ ] T4.1 — 백업 뒤 문서를 지우고 돌아왔는지 보는 확인을 더해 실패를 본다
+  - [x] T4.1 — 백업 뒤 문서를 지우고 돌아왔는지 보는 확인을 더해 실패를 본다
     - 백업은 서버가 떠 있는 채로 한다: `dc exec -T mongo mongodump --archive --gzip --oplog > "$WORK/backup.archive.gz"`. 종료 코드 0이고 파일이 비어 있지 않다.
     - `muhan.smoke_check`의 `kept`를 지우고, 백업에 없는 `after_backup`을 넣는다.
     - 기대: `kept`가 있고 `after_backup`이 없다. 아직 복구가 없으므로 실패한다.
-  - [ ] T4.2 — 서버를 멈추고 복구한 뒤 다시 띄우는 단계를 더한다
+  - [x] T4.2 — 서버를 멈추고 복구한 뒤 다시 띄우는 단계를 더한다
     - `dc stop server` → `dc exec -T mongo mongorestore --archive --gzip --oplogReplay --drop < "$WORK/backup.archive.gz"` → `dc up -d --wait --wait-timeout 300`.
     - 복구가 도는 동안 `server`가 멈춰 있는 것을 확인한다.
     - 복구 뒤 `server`가 `healthy`이고 웹을 거친 `GET /auth/session`이 200이다.
     - `exec`에 `-T`를 붙인다. 없으면 터미널 처리가 이진 내용을 망가뜨린다.
     - `mongorestore`가 시스템 컬렉션에서 오류를 내면 선택 인자를 더하거나 오류를 삼키지 않는다. 스펙 §3.5가 명령을 정했으므로 멈추고 보고한다.
 - **Completion Criteria**:
-  - [ ] T4.1의 시점에 `bash deploy/smoke.sh`가 `kept` 확인에서 실패한 출력이 Story 보고에 있다
-  - [ ] T4.2 뒤 `bash deploy/smoke.sh`가 종료 코드 0이고, 백업, 복구, `kept`가 있음, `after_backup`이 없음, 복구 뒤 서버 준비의 `ok` 줄이 나온다
-  - [ ] T4.2 뒤 검사가 트랜잭션, 소켓, 종료 코드, 지속을 포함한 Story 1~3의 `ok` 줄도 모두 낸다
-  - [ ] `/bin/bash -n deploy/smoke.sh`가 macOS에서 종료 코드 0이다
-  - [ ] P1 통과, P2의 출력이 비어 있다
+  - [x] T4.1의 시점에 `bash deploy/smoke.sh`가 `kept` 확인에서 실패한 출력이 Story 보고에 있다
+  - [x] T4.2 뒤 `bash deploy/smoke.sh`가 종료 코드 0이고, 백업, 복구, `kept`가 있음, `after_backup`이 없음, 복구 뒤 서버 준비의 `ok` 줄이 나온다
+  - [x] T4.2 뒤 검사가 트랜잭션, 소켓, 종료 코드, 지속을 포함한 Story 1~3의 `ok` 줄도 모두 낸다
+  - [x] `/bin/bash -n deploy/smoke.sh`가 macOS에서 종료 코드 0이다
+  - [x] P1 통과, P2의 출력이 비어 있다
+- **Done**: 0ab489eb45ac12b63a5e0bfd593e3e49ba0e6610
 - **Commit**: `test(build): 운영 DB의 백업과 복구를 검사한다`
 
 ### [ ] Story 5: CI job deploy-smoke
