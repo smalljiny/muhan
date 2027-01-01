@@ -186,6 +186,9 @@ header() {
   ' "$WORK/headers"
 }
 
+# process_status <항목>: 받아 둔 /proc/1/status에서 그 항목의 첫 값을 찍는다.
+process_status() { awk -v name="$1:" '$1 == name { print $2 }' "$WORK/status"; }
+
 # ---- 확인 ----
 
 check_transaction() {
@@ -380,6 +383,28 @@ check_server_image() {
   # 값은 찍지 않고 이름만 견준다.
   expect_equal '서버 이미지에 로그인 설정이 없다' '' \
     "$(printf '%s\n' "$image_env" | sed -n 's/^\(FIREBASE[^=]*\)=.*/\1/p; s/^\(GOOGLE[^=]*\)=.*/\1/p')"
+}
+
+# 설정의 글자가 아니라 떠 있는 프로세스를 본다. 설정이 있어도 적용되지 않은 경우까지 드러난다.
+# 기록의 자리는 앞에서 준비 검사와 check_transaction이 mongosh를 돌렸기에 볼 수 있다.
+check_privileges() {
+  local service none=0000000000000000
+  expect_equal 'mongo에서 돌린 명령의 사용자는 mongodb다' 999 "$(dc exec -T mongo id -u </dev/null)"
+  for service in mongo server web; do
+    dc exec -T "$service" cat /proc/1/status </dev/null >"$WORK/status" ||
+      fail "${service}의 권한을 읽는다" '/proc/1/status를 읽지 못했다'
+    expect_equal "${service}에 Linux 권한이 없다" "$none $none $none" \
+      "$(process_status CapPrm) $(process_status CapEff) $(process_status CapBnd)"
+    expect_equal "${service}는 권한을 새로 얻지 못한다" 1 "$(process_status NoNewPrivs)"
+    if [ "$service" = mongo ]; then
+      expect_equal 'mongo의 첫 프로세스는 mongodb로 돈다' 999 "$(process_status Uid)"
+    fi
+  done
+  # 있는 경로를 찍게 해, 명령이 실패하거나 기록이 아예 없을 때에도 통과하지 않게 한다.
+  expect_equal 'mongosh의 기록은 DB 볼륨 밖에 남는다' /tmp/.mongodb \
+    "$(dc exec -T mongo sh -c \
+      'for path in /tmp/.mongodb /data/db/.mongodb; do if [ -e "$path" ]; then echo "$path"; fi; done' \
+      </dev/null)"
 }
 
 check_ops_command() {
@@ -583,6 +608,7 @@ expect_equal '스택이 준비된다' healthy "$(inspect server '{{.State.Health
 check_transaction
 check_ports
 check_server_image
+check_privileges
 check_ops_command
 wait_for_web '웹이 HTTPS로 답한다'
 check_static_files
