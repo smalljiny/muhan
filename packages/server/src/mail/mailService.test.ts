@@ -426,8 +426,8 @@ describe('readMail — 편지 읽기', () => {
       event: {
         type: 'mail:letters',
         letters: [
-          { sender: '영희', sentAt: first.getTime(), lines: ['하나'] },
-          { sender: '철수', sentAt: second.getTime(), lines: ['둘', ''] },
+          { id: 'a', sender: '영희', sentAt: first.getTime(), lines: ['하나'] },
+          { id: 'b', sender: '철수', sentAt: second.getTime(), lines: ['둘', ''] },
         ],
       },
     })
@@ -453,7 +453,7 @@ describe('readMail — 편지 읽기', () => {
     if (!result.ok) throw new Error('읽기가 거부됐다')
     expect(result.event).toEqual({
       type: 'mail:letters',
-      letters: [{ sender: '영희', sentAt: NOW.getTime(), lines: ['  벨소리 ', '정상'] }],
+      letters: [{ id: 'a', sender: '영희', sentAt: NOW.getTime(), lines: ['  벨소리 ', '정상'] }],
     })
     expect(serverEventSchema.safeParse(result.event).success).toBe(true)
     expect(mailLettersEventSchema.safeParse(result.event).success).toBe(true)

@@ -29,7 +29,7 @@ const ORIGINAL_ROWS: readonly Row[] = [
     line: 'post.c:155-161',
     event: {
       type: 'mail:letters',
-      letters: [{ sender: '철수', sentAt: 1797814923000, lines: ['안녕'] }],
+      letters: [{ id: 'l1', sender: '철수', sentAt: 1797814923000, lines: ['안녕'] }],
     },
     expected: null,
   },

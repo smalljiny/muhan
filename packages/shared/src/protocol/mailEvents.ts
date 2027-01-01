@@ -7,6 +7,7 @@ import {
   mailLineSchema,
   mailRecipientSchema,
 } from './mailCommands.js'
+import { commandIdSchema } from './payloads.js'
 
 /**
  * 우편 이벤트(post-office-mail 스펙 §3.2·D3·D5). 모두 상태 이벤트라 correlationId를 받지
@@ -18,8 +19,14 @@ import {
  * - `mail:waiting` — 접속 때 편지 알림(`player.c:251-253`).
  */
 
-/** 편지 한 통의 표시 뷰 — 보낸이 이름(이름 금지 문자 없음), 보낸 시각(epoch ms), 본문 1~40줄. */
+/**
+ * 편지 한 통의 표시 뷰 — 편지 id, 보낸이 이름(이름 금지 문자 없음), 보낸 시각(epoch ms), 본문 1~40줄.
+ *
+ * `id`는 저장된 편지의 id(ObjectId hex 24자)다. 클라이언트가 `mail:delete`에 그대로 돌려보내므로 명령 쪽과 같은
+ * 규칙(1~64자)을 쓴다.
+ */
 export const mailLetterViewSchema = z.strictObject({
+  id: commandIdSchema,
   sender: z
     .string()
     .min(1)

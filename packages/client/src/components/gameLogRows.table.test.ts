@@ -28,7 +28,7 @@ const STATS = SERVER_EVENT_SAMPLES['character:stats']
 const SHOP: ShopListEvent = { type: 'shop:list', items: [{ name: '단검', price: 30 }] }
 const LETTERS: MailLettersEvent = {
   type: 'mail:letters',
-  letters: [{ sender: '나래', sentAt: 0, lines: ['안녕'] }],
+  letters: [{ id: 'l1', sender: '나래', sentAt: 0, lines: ['안녕'] }],
 }
 const GROUP = SERVER_EVENT_SAMPLES['group:members']
 const family = (view: FamilyListingView): ServerEvent => ({ type: 'family:listing', view })

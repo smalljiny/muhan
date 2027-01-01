@@ -113,9 +113,10 @@ export async function sendMail(
   })
 }
 
-/** 저장된 편지 한 통을 송출 뷰로 바꾼다 — 이름 정규화, 줄의 금지 문자 제거·바이트 절단(#338). */
+/** 저장된 편지 한 통을 송출 뷰로 바꾼다 — 저장된 id, 이름 정규화, 줄의 금지 문자 제거·바이트 절단(#338). */
 function toLetterView(letter: StoredLetter): MailLetterView {
   return {
+    id: letter._id,
     sender: toSenderName(letter.senderName),
     sentAt: letter.sentAt.getTime(),
     lines: letter.lines.map((line) =>

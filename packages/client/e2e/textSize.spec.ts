@@ -70,7 +70,10 @@ const LOG: readonly ServerEvent[] = [
   BOARD,
   { type: 'board:article', ...POST, lines: ['다'.repeat(127), '짧은 줄'] },
   { type: 'character:options', wimpy: 1_234_567_890, ...TOGGLES },
-  { type: 'mail:letters', letters: [{ sender: '나래', sentAt: POSTED_AT, lines: ['안녕'] }] },
+  {
+    type: 'mail:letters',
+    letters: [{ id: 'l1', sender: '나래', sentAt: POSTED_AT, lines: ['안녕'] }],
+  },
   ACTED,
   FAMILY,
 ]

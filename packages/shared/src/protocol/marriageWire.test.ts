@@ -116,7 +116,7 @@ describe('serverEventSchema — 우편·게시판 구성원 보존', () => {
   it.each([
     { type: 'mail:composing', recipient: '가람' },
     { type: 'mail:sent' },
-    { type: 'mail:letters', letters: [{ sender: '가람', sentAt: 0, lines: ['안녕'] }] },
+    { type: 'mail:letters', letters: [{ id: 'l1', sender: '가람', sentAt: 0, lines: ['안녕'] }] },
     { type: 'mail:deleted' },
     { type: 'mail:waiting' },
     { type: 'board:listing', entries: [BOARD_ENTRY] },

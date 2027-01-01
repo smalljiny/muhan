@@ -10,6 +10,7 @@ type Letter = MailLettersEvent['letters'][number]
 const DEC_22_2140 = Date.UTC(2026, 11, 22, 12, 40)
 
 const letter = (overrides: Partial<Letter> = {}): Letter => ({
+  id: 'l1',
   sender: '나래',
   sentAt: DEC_22_2140,
   lines: ['안녕'],

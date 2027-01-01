@@ -11,7 +11,7 @@ import type { SocketLike } from './transport/wsClient'
 
 // 받은 편지의 `답장 쓰기`(web-client-letter-table 스펙 §3.2) — 나가는 프레임, 로그에 남는 명령, 못 쓰는 때.
 
-const letter = (sender: string) => ({ sender, sentAt: 0, lines: ['안녕'] })
+const letter = (sender: string) => ({ id: `l-${sender}`, sender, sentAt: 0, lines: ['안녕'] })
 const LETTERS = { type: 'mail:letters', letters: [letter('철수'), letter('나래')] }
 const OFFICE = 1
 const ELSEWHERE = 2

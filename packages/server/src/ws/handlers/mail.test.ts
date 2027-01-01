@@ -171,8 +171,8 @@ describe('createMailHandler — 레인 결과', () => {
       {
         type: 'mail:letters',
         letters: [
-          { sender: 'Kim', sentAt: 1000, lines: ['첫째'] },
-          { sender: 'Kim', sentAt: 2000, lines: ['둘째'] },
+          { id: 'l-첫째', sender: 'Kim', sentAt: 1000, lines: ['첫째'] },
+          { id: 'l-둘째', sender: 'Kim', sentAt: 2000, lines: ['둘째'] },
         ],
       },
     ])

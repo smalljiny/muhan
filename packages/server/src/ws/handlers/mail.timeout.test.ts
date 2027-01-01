@@ -65,7 +65,14 @@ describe('우편 명령의 읽기가 끊길 때 (integration)', () => {
       },
       {
         type: 'mail:letters',
-        letters: [{ sender: 'Kim', sentAt: NOW.getTime(), lines: ['안녕'] }],
+        letters: [
+          {
+            id: expect.any(String) as unknown,
+            sender: 'Kim',
+            sentAt: NOW.getTime(),
+            lines: ['안녕'],
+          },
+        ],
       },
     ])
     expect(h.logger.error).toHaveBeenCalledTimes(1)

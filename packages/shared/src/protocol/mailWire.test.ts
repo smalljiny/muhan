@@ -37,7 +37,7 @@ describe('serverEventSchema — 우편 이벤트', () => {
   it.each([
     { type: 'mail:composing', recipient: '철수' },
     { type: 'mail:sent' },
-    { type: 'mail:letters', letters: [{ sender: '철수', sentAt: 0, lines: ['안녕'] }] },
+    { type: 'mail:letters', letters: [{ id: 'l1', sender: '철수', sentAt: 0, lines: ['안녕'] }] },
     { type: 'mail:deleted' },
     { type: 'mail:waiting' },
   ])('$type 이벤트를 통과시킨다', (event) => {

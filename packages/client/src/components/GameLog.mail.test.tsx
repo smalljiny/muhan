@@ -19,6 +19,7 @@ function letters(...list: readonly (readonly [string, ...string[]])[]): MailLett
   return {
     type: 'mail:letters',
     letters: list.map(([sender, ...lines], index) => ({
+      id: `l${index}`,
       sender,
       sentAt: DEC_22_2140 + index * MINUTE,
       lines,

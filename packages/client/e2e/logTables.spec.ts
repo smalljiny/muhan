@@ -304,9 +304,9 @@ test('폭이 바뀌면 설정 버튼의 초점이 메뉴로, 설정 패널의 �
 const LETTERS: ServerEvent = {
   type: 'mail:letters',
   letters: [
-    { sender: LONG_NAME, sentAt: POSTED_AT, lines: ['다'.repeat(39), 'W'.repeat(79)] },
-    { sender: 'W'.repeat(40), sentAt: POSTED_AT, lines: ['W'.repeat(79)] },
-    { sender: '나래', sentAt: POSTED_AT, lines: ['안녕', '', '  들여쓰기'] },
+    { id: 'l1', sender: LONG_NAME, sentAt: POSTED_AT, lines: ['다'.repeat(39), 'W'.repeat(79)] },
+    { id: 'l2', sender: 'W'.repeat(40), sentAt: POSTED_AT, lines: ['W'.repeat(79)] },
+    { id: 'l3', sender: '나래', sentAt: POSTED_AT, lines: ['안녕', '', '  들여쓰기'] },
   ],
 }
 
