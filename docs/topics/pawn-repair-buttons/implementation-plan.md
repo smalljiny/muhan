@@ -66,33 +66,34 @@
   PROTOCOL_VERSION을 100으로 올린다.
   ```
 
-### [ ] Story 2: 서버가 두 시설을 싣고 고른 물건을 id로 찾는다
+### [x] Story 2: 서버가 두 시설을 싣고 고른 물건을 id로 찾는다
 - **Type**: tdd
 - **Goal**: 전당포와 수리점의 방 정보에 시설이 있고, `팔아`, `가치`, `수리`가 `objectId`로 고른 바로 그 물건에 통한다.
 - **Tasks**:
-  - [ ] T2.1 — 전당포와 수리점의 시설, 차례, 가려진 방의 시험을 먼저 쓴다
+  - [x] T2.1 — 전당포와 수리점의 시설, 차례, 가려진 방의 시험을 먼저 쓴다
     - `packages/server/src/world/roomView.services.test.ts`: 「전당포와 수리점은 싣지 않는다」를 지우고 `RPAWNS`는 `pawn`, `RREPAI`는 `repair`를 싣는 경우로 바꾼다. `ALL_SERVICES`에 둘을 더하고, 게시판까지 있는 방은 `shop`, `bank`, `post`, `board`, `pawn`, `repair`의 차례다. 「게시판이 마지막이다」라는 이름과 기대값, 파일 머리말도 고친다. 어둡거나 실명이면 다섯 플래그를 켜도 빈 배열이다.
     - `packages/server/src/ws/roomServices.realData.test.ts`: `팔아`의 방 검사와 `pawn`, `수리`의 방 검사와 `repair`가 모든 방에서 같다. 수는 하나씩이고 번호는 1004와 1025다. `수리`의 전 단계는 소지품 해석까지 하므로 게이트 입력에 미착용 물건 하나와 그것을 가리키는 `target`을 준다. 「시설을 둘 이상 가진 방이 없다」는 그대로 둔다.
-  - [ ] T2.2 — 시설마다 판정 함수를 짝지은 표로 방의 시설을 정한다
+  - [x] T2.2 — 시설마다 판정 함수를 짝지은 표로 방의 시설을 정한다
     - `packages/server/src/world/roomView.ts`의 `ROOM_SERVICES`를 `[플래그, 값]`에서 `[값, (room, seesInvisible) => boolean]`의 표로 바꾼다. 플래그 시설은 비트를 받아 판정을 돌려주는 작은 함수로, `board`는 지금의 `resolveBoard` 호출로 만든다. 표의 차례가 곧 와이어의 차례다.
     - `servicesIn`은 표를 거르고 값만 뽑는다. 게시판을 뒤에 붙이는 갈래는 없앤다. 게시판의 판정은 바꾸지 않는다.
     - 표의 주석과 `world/roomFlags.ts`(12행)의 주석을 고친다.
-  - [ ] T2.3 — 물건 id로 팔고 묻고 고치는 시험을 먼저 쓴다
+  - [x] T2.3 — 물건 id로 팔고 묻고 고치는 시험을 먼저 쓴다
     - `packages/server/src/ws/shopGates.test.ts`: `objectId`만 있으면 대상 검사를 통과하고 그 물건이 해석된다. 이름으로는 거부되는 `OINVIS` 소지품도 id로는 해석된다. 착용 중이거나 없는 id는 `SHOP_MESSAGES.notCarried`이고, 거부가 나는 단계는 `sell`과 `value`가 후 단계, `repair`가 전 단계다. `objectId`가 있어도 방 검사의 거부는 그대로다.
     - `shopCommand.sell.test.ts`, `shopCommand.list.test.ts`, `shopCommand.repair.test.ts`: `objectId`로 셋 다 성공한다. 이름이 같은 물건 둘에서 둘째 id를 팔면 둘째만 없어진다. 감지하지 못하는 투명한 같은 이름의 물건이 앞에 있어도 고른 물건이 팔린다. 착용 중이거나 없는 id의 거부와 그때의 은신(팔아와 가치는 풀림, 수리는 그대로)을 본다.
-  - [ ] T2.4 — 상점 판정이 물건 id를 받아 착용하지 않은 소지품에서 찾게 한다
+  - [x] T2.4 — 상점 판정이 물건 id를 받아 착용하지 않은 소지품에서 찾게 한다
     - `packages/server/src/ws/shopGates.ts`: `ShopGateInput`에 `objectId?: string | undefined`. `hasTarget`은 `objectId`가 있으면 참이다. `resolveCarried`는 `objectId`가 있으면 `resolveUnwornObjectById(input.inventory, input.objectId)`, 없으면 지금의 `resolveUnwornObject`를 쓴다.
     - `사`도 `requireTarget`을 쓰지만 `buy`의 `objectId`는 와이어가 거부한다. 창고 물건의 해석은 바꾸지 않는다.
     - `packages/server/src/ws/handlers/shopCommand.ts`의 `gateInput`이 `scene.command.objectId`를 넘긴다.
     - 두 파일의 머리말에서 대상 인자와 해석의 설명을 고친다. id 지목은 투명 여부를 보지 않는다는 것과 까닭(본인 소지품 목록에서 고른다)을 적는다.
-  - [ ] T2.5 — 이름으로 부르는 상점 명령과 기존 판정 순서의 보존을 확인한다
+  - [x] T2.5 — 이름으로 부르는 상점 명령과 기존 판정 순서의 보존을 확인한다
 - **Completion Criteria**:
-  - [ ] T2.1과 T2.3의 새 시험이 구현 전에 실패한 것을 확인했다
-  - [ ] `pnpm --filter shared build && pnpm --filter server exec vitest run src/world/roomView.services.test.ts src/world/roomView.test.ts src/world/roomView.property.test.ts src/ws/roomServices.realData.test.ts` 통과
-  - [ ] `pnpm --filter server exec vitest run src/ws/shopGates.test.ts src/ws/handlers/shopCommand.list.test.ts src/ws/handlers/shopCommand.sell.test.ts src/ws/handlers/shopCommand.repair.test.ts src/ws/shopLiveWorld.integration.test.ts` 통과
-  - [ ] 이름과 번호로 부르는 기존 상점 시험의 기대값을 이 Story에서 바꾸지 않았다(판정 순서, 은신을 푸는 때, 값, 굴림, 관찰 통지 보존)
-  - [ ] `pnpm turbo run build type-check lint test` 통과
-  - [ ] `pnpm exec prettier --check packages/server/src/world/roomView.ts packages/server/src/world/roomFlags.ts packages/server/src/world/roomView.services.test.ts packages/server/src/ws/roomServices.realData.test.ts packages/server/src/ws/shopGates.ts packages/server/src/ws/shopGates.test.ts packages/server/src/ws/handlers/shopCommand.ts packages/server/src/ws/handlers/shopCommand.list.test.ts packages/server/src/ws/handlers/shopCommand.sell.test.ts packages/server/src/ws/handlers/shopCommand.repair.test.ts` 통과
+  - [x] T2.1과 T2.3의 새 시험이 구현 전에 실패한 것을 확인했다
+  - [x] `pnpm --filter shared build && pnpm --filter server exec vitest run src/world/roomView.services.test.ts src/world/roomView.test.ts src/world/roomView.property.test.ts src/ws/roomServices.realData.test.ts` 통과
+  - [x] `pnpm --filter server exec vitest run src/ws/shopGates.test.ts src/ws/handlers/shopCommand.list.test.ts src/ws/handlers/shopCommand.sell.test.ts src/ws/handlers/shopCommand.repair.test.ts src/ws/shopLiveWorld.integration.test.ts` 통과
+  - [x] 이름과 번호로 부르는 기존 상점 시험의 기대값을 이 Story에서 바꾸지 않았다(판정 순서, 은신을 푸는 때, 값, 굴림, 관찰 통지 보존)
+  - [x] `pnpm turbo run build type-check lint test` 통과
+  - [x] `pnpm exec prettier --check packages/server/src/world/roomView.ts packages/server/src/world/roomFlags.ts packages/server/src/world/roomView.services.test.ts packages/server/src/ws/roomServices.realData.test.ts packages/server/src/ws/shopGates.ts packages/server/src/ws/shopGates.test.ts packages/server/src/ws/handlers/shopCommand.ts packages/server/src/ws/handlers/shopCommand.list.test.ts packages/server/src/ws/handlers/shopCommand.sell.test.ts packages/server/src/ws/handlers/shopCommand.repair.test.ts` 통과
+- **Done**: 6970af45c28d8fb08653d7be6810c5421565f869
 - **Commit**: `feat(server): 전당포와 수리점을 방 시설로 싣고 물건을 id로 찾는다`
   ```
   팔아, 가치, 수리가 objectId를 받으면 착용하지 않은 소지품에서 그 물건을 찾는다.

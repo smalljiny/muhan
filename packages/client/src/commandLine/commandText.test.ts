@@ -99,6 +99,40 @@ describe('targetCommandText', () => {
   })
 })
 
+// 소지품 패널의 가치, 팔아, 수리(pawn-repair-buttons 스펙 §3.3). 명령에 action이 있어 위의 표와 따로 둔다.
+describe('targetCommandText: 상점', () => {
+  describe.each([
+    ['가치', 'value'],
+    ['팔아', 'sell'],
+    ['수리', 'repair'],
+  ] as const)('%s', (verb, action) => {
+    const names = ['붉은 검', '푸른 검', '붉은 방패']
+
+    it('첫 단어와 번호로 적고, 그 글이 같은 action으로 풀린다', () => {
+      const first = targetCommandText(verb, names, 0)
+      expect(first).toBe(`붉은 ${verb}`)
+      expect(commandOf(first)).toStrictEqual({ type: 'item:shop', action, target: '붉은' })
+
+      const second = targetCommandText(verb, names, 2)
+      expect(second).toBe(`붉은 2 ${verb}`)
+      expect(commandOf(second)).toStrictEqual({
+        type: 'item:shop',
+        action,
+        target: '붉은',
+        ordinal: 2,
+      })
+    })
+
+    // 글로 부를 수 없어도 적는다. 구현 전에도 통과하는 회귀 시험이다.
+    it.each(['30 백금 조각들', '!표식', 'Old 검', `${'가'.repeat(33)} 검`, '불;검 조각'])(
+      '%s은(는) 이름 전체를 적는다',
+      (name) => {
+        expect(targetCommandText(verb, [name], 0)).toBe(`${name} ${verb}`)
+      },
+    )
+  })
+})
+
 // 추천 버튼만 쓰는 동사(web-client-suggestions 스펙 §3.1).
 describe('callableTargetText: 봐와 따라', () => {
   const names = ['작은 거미', '큰 거미', '작은 쥐']
@@ -152,9 +186,10 @@ describe('callableTargetText: 기술', () => {
 // 줄임말은 본문에 이름을 넣은 뒤 `;`로 명령을 나눈다(expandAlias).
 describe('이름의 ;', () => {
   const SPLIT_NAMES = ['불;검 조각', ';검', '검;'] as const
-  const ALL_VERBS = [...VERBS, '봐', '따라', '가', '사'] as const
+  const ALL_VERBS = [...VERBS, '봐', '따라', '가', '사', '가치', '팔아', '수리'] as const
 
   describe.each(SPLIT_NAMES)('첫 단어에 있는 %j', (name) => {
+    // 가치, 팔아, 수리는 구현 전에도 통과하는 회귀 시험이다.
     it.each(ALL_VERBS)('%s의 대상으로 부를 수 없다', (verb) => {
       expect(callableTargetText(verb, [name], 0)).toBeNull()
     })
@@ -199,6 +234,14 @@ describe('callsTarget', () => {
     })
     expect(callsTarget('단검 사', '사', '단검', 1)).toBe(true)
     expect(callsTarget('단검 팔아', '사', '단검', 1)).toBe(false)
+  })
+
+  const SHOP_VERBS = ['사', '가치', '팔아', '수리'] as const
+
+  // `사`는 구현 전에도 통과하는 회귀 시험이다.
+  it.each(SHOP_VERBS)('%s는 상점의 동사 가운데 자기 글만 인정한다', (verb) => {
+    const called = SHOP_VERBS.filter((written) => callsTarget(`단검 ${written}`, verb, '단검', 1))
+    expect(called).toStrictEqual([verb])
   })
 
   it('봐는 같은 info:query라도 뜻이 다른 상태를 인정하지 않는다', () => {

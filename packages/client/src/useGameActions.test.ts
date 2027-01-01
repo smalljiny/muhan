@@ -152,6 +152,23 @@ const CASES: Readonly<Record<keyof GameActions, readonly Case[]>> = {
       text: '붉은 3 쥐어',
     },
   ],
+  tradeItem: [
+    {
+      press: (a) => a.tradeItem('value', 'o1'),
+      frame: { type: 'item:shop', action: 'value', objectId: 'o1' },
+      text: '붉은 가치',
+    },
+    {
+      press: (a) => a.tradeItem('sell', 'o2'),
+      frame: { type: 'item:shop', action: 'sell', objectId: 'o2' },
+      text: '붉은 2 팔아',
+    },
+    {
+      press: (a) => a.tradeItem('repair', 'o3'),
+      frame: { type: 'item:shop', action: 'repair', objectId: 'o3' },
+      text: '붉은 3 수리',
+    },
+  ],
   train: [{ press: (a) => a.train(), frame: { type: 'progress:train' }, text: '수련' }],
   flee: [{ press: (a) => a.flee(), frame: { type: 'combat:flee' }, text: '도망' }],
   hide: [{ press: (a) => a.hide(), frame: { type: 'world:hide' }, text: '숨어' }],
@@ -193,6 +210,9 @@ const MISSING: readonly [string, (actions: GameActions) => boolean][] = [
   ['입어', (a) => a.equipItem('wear', '없음')],
   ['무장', (a) => a.equipItem('wield', '없음')],
   ['쥐어', (a) => a.equipItem('hold', '없음')],
+  ['가치', (a) => a.tradeItem('value', '없음')],
+  ['팔아', (a) => a.tradeItem('sell', '없음')],
+  ['수리', (a) => a.tradeItem('repair', '없음')],
   ['몬스터에게 주문', (a) => a.cast('화염', { kind: 'creature', instanceId: '없음' })],
   ['사람에게 주문', (a) => a.cast('화염', { kind: 'player', characterId: '없음' })],
 ]
