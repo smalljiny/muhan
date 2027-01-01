@@ -78,9 +78,9 @@ interface CommandButtonProps extends TableButtonProps {
 /** 명령을 보내는 버튼. */
 export function CommandButton({ command, onRun, isStray, ...button }: CommandButtonProps) {
   // 이어서 누른 click은 보내지 않는다. 앞 누름으로 로그가 내려간 뒤 그 자리로 온 버튼에 떨어지거나, 켠 설정을
-  // 도로 끌 수 있다.
+  // 도로 끌 수 있다. 버리는 누름도 막는 시간을 늘리게 막음을 먼저 부른다.
   function press(event: MouseEvent): void {
-    if (isRepeatedClick(event) || isStray?.(event)) return
+    if (isStray?.(event) || isRepeatedClick(event)) return
     onRun(command)
   }
   return <TableButton {...button} onPress={press} onKeyDown={preventHeldEnter} />

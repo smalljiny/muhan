@@ -284,6 +284,21 @@ describe('App 편지 지우기', () => {
       expect(frames()).toEqual([DELETE_ABOVE])
     })
 
+    it.each([
+      ['같은 답장 쓰기', 0],
+      ['그 자리로 온 아래의 답장 쓰기', 1],
+    ])('더블클릭으로 버린 %s의 누름도 막는 시간을 늘린다', (_name, index) => {
+      const { reply, below, frames } = openBoth()
+      const second = within(gameLog()).getAllByRole('button', { name: '나래에게 답장 쓰기' })[index]
+      press(reply)
+      wait(450)
+      fireEvent.click(second as HTMLElement, { detail: 2, ...SPOT })
+      wait(510)
+      tap(below)
+
+      expect(frames()).toEqual([{ type: 'mail:compose', recipient: '나래' }])
+    })
+
     // 처음부터 통과하는 회귀 시험이다.
     it.each([
       ['700ms가 지나면', 700, SPOT],
