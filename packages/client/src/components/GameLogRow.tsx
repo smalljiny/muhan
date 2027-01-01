@@ -41,6 +41,8 @@ const MULTILINE_EVENT_TYPES: ReadonlySet<ServerEvent['type']> = new Set([
   // 가려진 방(obscured)의 실명·어둠 두 줄(describeEvent).
   'world:room',
   'finger:result',
+  // 접속자 표(describeAdminEvent). 계정 제한의 결과는 한 줄이라 보존할 것이 없다.
+  'admin:result',
   'vote:composing',
   // 여러 줄인 거부 문구(패거리 탈퇴 등).
   'error',

@@ -181,7 +181,7 @@ fan-out 대상 결정은 `createRoomChannelAdapter`(발화자 현재 방의 occu
 
 이 `markDirty`는 이동 핸들러의 write-through와 중복이 아니다. **한 번도 이동하지 않고 종료한 경로에서는 유일한 영속 경로**이며, 특히 hydrate가 orphan `currentRoom`을 폴백으로 교정한 경우 그 교정은 이 지점에서만 영속된다. 비-이동 `currentRoom` 변이(귀환·축지법·부활)는 스스로 markDirty하며, 앞으로 생길 변이가 자기-markDirty를 빠뜨려도 여기서 최종 값이 잡힌다.
 
-종료 사유(`evictedByNewLogin`·`graceExpired`·`idleTimeout`·`shutdown`)는 읽지 않는다 — 네 경우 모두 "위치를 저장하고 점유를 푼다"는 동일 후처리를 요구한다. 미등록 characterId는 no-op으로 흡수해 중복 종료 통지를 안전하게 흘린다.
+종료 사유(`evictedByNewLogin`·`graceExpired`·`idleTimeout`·`shutdown`·`quit`·`restricted`)는 읽지 않는다 — 모든 경우가 "위치를 저장하고 점유를 푼다"는 동일 후처리를 요구한다. 미등록 characterId는 no-op으로 흡수해 중복 종료 통지를 안전하게 흘린다.
 
 포트 계약대로 **동기**다. 인메모리 변이와 `markDirty`(동기 side registry 기록)만 하고 실 DB write는 저장 스케줄러의 비동기 flush가 담당한다 — 신규 영속 인프라는 0이다.
 

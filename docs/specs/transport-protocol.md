@@ -28,7 +28,7 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 103`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다. 다른 기준 문서는 와이어 설명에 번호를 붙이지 않는다. 병합 이력을 적을 때만 예외다. 올린 기록은 [`protocol-history.md`](protocol-history.md)에 적는다. Decisions의 `프로토콜: N → M` 행은 예전 결정의 기록이고 새로 더하지 않는다. 번호를 올릴 때는 `version.ts`의 값과 주석, `version.test.ts`·`index.test.ts`의 기대값, 이 문단의 번호를 고치고 이력 문서의 맨 위에 항목을 더한다.
+**`version.ts`** — `PROTOCOL_VERSION = 104`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다. 다른 기준 문서는 와이어 설명에 번호를 붙이지 않는다. 병합 이력을 적을 때만 예외다. 올린 기록은 [`protocol-history.md`](protocol-history.md)에 적는다. Decisions의 `프로토콜: N → M` 행은 예전 결정의 기록이고 새로 더하지 않는다. 번호를 올릴 때는 `version.ts`의 값과 주석, `version.test.ts`·`index.test.ts`의 기대값, 이 문단의 번호를 고치고 이력 문서의 맨 위에 항목을 더한다.
 
 명령과 이벤트의 목록, 버전 이력은 따로 둔다.
 
@@ -54,7 +54,7 @@
 
 1. 정원 점유(`reserve`)부터 반납 연결과 `destroyed` 확인까지 `await`가 없다.
 2. 소켓이 열리면 컨텍스트 등록 → 정원 반납 연결 → 유량 제한기 → 하트비트 → 데드라인 → `pong` → `system:hello` 예약 → `message` → `close` 순서로 붙는다. `close` 리스너 셋도 이 순서로 돈다.
-3. 유량 검사는 파싱과 줄 세우기보다 먼저, 동기로 한다.
+3. 유량 검사는 파싱과 줄 세우기보다 먼저, 동기로 한다. 닫기로 한 연결(`ctx.closed`)의 프레임은 유량 검사보다도 먼저 버린다.
 4. `close`는 `ctx.closed`를 가장 먼저 세운다.
 5. `getConfig()`는 쓰는 시점에 읽는다. 앱을 만들 때 미리 읽지 않는다.
 
@@ -118,7 +118,7 @@
 
 **바인딩 신원 가드 (dispatch 직전)** — `ctx.state === command`만 확인해서는 부족하다.
 
-- 서버가 주도하는 종료(같은 캐릭터 재로그인 evict, grace 만료, shutdown 정리)의 teardown은 transport만 정리한다(`cleanupConnection` + `socket.close`). 옛 `ctx`의 `state`·`boundCharacterId`는 되돌리지 않는다. `ctx.closed`도 소켓 `'close'` 이벤트(별개 리스너, 다음 tick)가 와야 `true`가 된다.
+- 서버가 주도하는 종료(같은 캐릭터 재로그인 evict, grace 만료, shutdown 정리)의 teardown은 transport만 정리한다(`cleanupConnection` + `socket.close`). 옛 `ctx`의 `state`·`boundCharacterId`는 되돌리지 않는다. `ctx.closed`도 소켓 `'close'` 이벤트(별개 리스너, 다음 tick)가 와야 `true`가 된다. 계정 제한(`restricted`)만 닫기 전에 먼저 세운다.
 - 그 사이에 이미 버퍼된 프레임의 `'message'`가 발생할 수 있다. 그러면 밀려난 옛 소켓이 `command` 상태와 바인딩 키를 그대로 가진 채 dispatch에 도달한다.
 - 라이브 레지스트리는 `characterId`를 키로 쓰므로, 그 명령은 **새 세션의** 엔트리를 변경한다(이동, gold 소비). 세션 신뢰 경계를 침범하는 것이다.
 
@@ -142,7 +142,7 @@ if (!isCurrentBinding || ctx.closed) break   // 조용히 무시, idle 재-arm �
 1. `readStringField(parsed, 'type')`이 없으면 `error{unknown_type}`(상관 키 없음).
 2. `registry.get(type)`이 실패하면 `error{unknown_type}`. 등록되지 않았거나 알 수 없는 type을 막는 **allowlist 가드**다. 받은 `type`이 64자(`CORRELATION_ID_MAX`) 이하면 오류 문구에 그 이름을 싣고, 넘으면 이름을 뺀 `등록되지 않은 명령 type이다`만 보낸다. 레지스트리가 plain object가 아니라 실제 `Map`이라 `get('__proto__')`가 prototype 속성에 닿지 않고 undefined를 반환한다. 그래서 prototype-pollution 우회가 원천적으로 막힌다.
 3. `clientCommandSchema.safeParse`가 실패하면 `error{bad_payload}`. 등록된 type이지만 payload가 잘못된 경우다. discriminator가 등록된 type인지 확인한 뒤 파싱하므로 정확히 그 variant를 검증한다(shared 계약이 단일 출처).
-4. `permission.check(command, actor)`가 false이면 `error{forbidden}`(E3-4). 검증을 통과한 명령(`parseResult.data`)만 권한 판정에 넘긴다. 순서는 payload 검증 다음, 핸들러 이전이다. E3 permissive 어댑터는 항상 allow하므로 지금 이 레이어는 inert다(회귀 없음).
+4. `permission.check(command, actor)`가 false이면 `error{forbidden}`(E3-4). 검증을 통과한 명령(`parseResult.data`)만 권한 판정에 넘긴다. 순서는 payload 검증 다음, 핸들러 이전이다. E3 permissive 어댑터는 항상 allow하므로 지금 이 레이어는 inert다(회귀 없음). 관리 명령의 권한은 처리기가 본다([`admin-commands.md`](admin-commands.md)).
 5. `permission.check`나 `handler(command, actor)`가 throw하면 `error{internal}`. 권한 판정과 핸들러의 예외를 같은 try/catch 격리 경계에서 잡아 소켓을 살려 둔다. `check`가 false를 반환하면 `forbidden`, throw하면 `internal`로 구분한다. throw하는 실제 어댑터(E5)의 예외가 dispatch 밖으로 빠져나가 correlationId를 잃지 않게 하려는 격리다.
 
 상관 키 `id`는 type 판별 직후, payload 검증 전에 `readEchoableId`로 꺼낸다(빈 문자열도 유효하므로 `typeof`로 판별). 그래서 `bad_payload`·`forbidden`·`internal` 응답에도 상관 키를 실어, 클라이언트가 어느 요청이 실패했는지 짝지을 수 있다. `unknown_type`은 type 판별 이전 단계라 상관 키를 싣지 않는다. `makeErrorEvent()`는 `correlationId`가 있을 때만 키를 넣는다(undefined 키 금지).
@@ -322,7 +322,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 | 표현: `chat:message{channel: 'pose'}`로 방 채널을 타고 가림·은신 해제는 말과 같다 (#37) | 원본 `emote`는 방 방송 하나다. 기존 방 채널 seam을 쓰면 투명 가림이 그대로 적용된다. 감정표현은 `chat:action`(v49)이라 섞지 않는다 |
 | 표시와 가림: `chat:said`는 `화자: 본문` 행으로 그리고 채널은 분류 이름(말·외침·표현·잡담·환호)으로 보인다. 전역 채널은 가리지 않고, `chat:told`는 발신자가 대상에게 투명이면 이름을 null로 보내 "누군가"로 그린다 (#37) | 화자를 본문과 다른 요소로 그리는 규칙(#237)을 지킨다. 원본 잡담은 `%s`라 가림이 없고(c4:550), 이야기 수신 문구는 `%M`이라 가림이 있다(c4:466) |
 | 접속 단위 상태: 거부 목록·대답 상대·마지막 전역 발화 시각을 `WeakMap<ConnectionContext, …>`에 두고 `resolveConnection(characterId)`로 찾는다 (#37) | 원본 세 값은 접속 구조체·fd 배열에 있어 접속이 끝나면 사라진다. 연결 객체에 묶으면 종료 훅 없이 수명이 맞고, 저장 대상이 되지 않는다 |
-| 운영자 도청: 이식하지 않는다 (#37) | 수신자 조건(PEAVES)을 켜는 설정이 운영자용으로 빠졌고 포트에 운영자 도구가 없다 |
+| 운영자 도청: 이식하지 않는다 (#37) | 수신자 조건(PEAVES)을 켜는 설정이 운영자용으로 빠졌다. 포트의 관리 명령([`admin-commands.md`](admin-commands.md))에도 도청은 없다 |
 | 수신 거부 저장: 캐릭터 문서 optional `noTells`·`noBroadcast`·`noCheer`, 키 없음 = 꺼짐 (#37) | 원본 비트는 플레이어 파일에 저장된다. 비트 의미(켜면 안 들음)를 이름에 그대로 둔다 |
 | 설정·해제 의미: 설정은 토글, 해제는 끄기. 해제 키는 이야기·잡담 듣기거부 둘뿐이고 환호 해제는 미지정 키다 (#37) | 원본 c5:926-935·993-996·1045-1048·1062 그대로다 |
 | 채팅 와이어·표시는 `chatCommands.ts`·`chatEvents.ts`·`describeChatEvent.ts`에 두고 원래 파일에는 union 등록·재노출·위임만 남긴다 (#37) | 상한 근접 파일에 새 스키마를 넣지 않는다(#206 선례) |

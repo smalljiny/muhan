@@ -57,6 +57,10 @@ const FINGER_PROFILE_KEYS = {
 } as const
 const fingerProfileSchema = characterSchema.pick(FINGER_PROFILE_KEYS)
 
+/** 캐릭터에서 계정을 찾는 조회의 경계 스키마 — 아래 조회의 프로젝션과 같은 키를 고른다. */
+const ACCOUNT_REF_KEYS = { _id: true, name: true, accountId: true } as const
+const accountRefSchema = characterSchema.pick(ACCOUNT_REF_KEYS)
+
 /** 패거리 명부 한 줄의 경계 스키마 — 아래 조회의 프로젝션과 같은 키를 고른다. */
 const ROSTER_ENTRY_KEYS = { _id: true, name: true, class: true } as const
 const rosterEntrySchema = characterSchema.pick(ROSTER_ENTRY_KEYS)
@@ -149,10 +153,10 @@ export class CharacterRepository implements IRepository<Character> {
    */
   async findByAccount(accountId: string): Promise<Character[]> {
     const docs = await this.collection
-      .find(
-        { accountId, status: { $ne: 'deleted' } } as Filter<Character>,
-        { batchSize: SINGLE_BATCH_SIZE, ...readLimit(this.readTimeoutMs) },
-      )
+      .find({ accountId, status: { $ne: 'deleted' } } as Filter<Character>, {
+        batchSize: SINGLE_BATCH_SIZE,
+        ...readLimit(this.readTimeoutMs),
+      })
       .toArray()
     return docs.map((doc) => this.parseCharacterDoc(doc))
   }
@@ -184,6 +188,17 @@ export class CharacterRepository implements IRepository<Character> {
   }
 
   /**
+   * 캐릭터가 속한 계정을 찾는 조회 — 이름 규칙은 findActiveByName과 같다. 살아 있는 캐릭터가 없으면 지운 캐릭터에서
+   * 찾는다. 캐릭터를 지워 계정 제한을 피하지 못하게 하려는 것이라 관리 명령과 운영 도구만 쓴다.
+   */
+  async findAccountRefByName(name: string): Promise<z.infer<typeof accountRefSchema> | null> {
+    const hit =
+      (await this.findByNameCandidates(name, ACCOUNT_REF_KEYS)) ??
+      (await this.findByNameCandidates(name, ACCOUNT_REF_KEYS, 'deleted'))
+    return hit === null ? null : accountRefSchema.parse(hit)
+  }
+
+  /**
    * 패거리 명부용 일괄 조회 — 삭제되지 않은 캐릭터만 싣고 없는 id는 빠진다. 돌려주는 순서는 약속하지 않는다.
    * 세 필드는 첫 스키마부터 있어 backfill을 거치지 않는다.
    */
@@ -202,16 +217,20 @@ export class CharacterRepository implements IRepository<Character> {
   }
 
   /**
-   * 이름 후보 중 앞 순위로 맞는 삭제되지 않은 문서(후보 규칙은 findActiveByName 주석 참조). 후보가 많아야 셋이고
-   * name이 유일해 묶음 크기를 정하지 않아도 한 번의 응답으로 끝난다.
+   * 이름 후보 중 앞 순위로 맞는 문서(후보 규칙은 findActiveByName 주석 참조). `status`를 주지 않으면 삭제되지 않은
+   * 문서만 본다. 후보가 많아야 셋이고 name이 유일해 묶음 크기를 정하지 않아도 한 번의 응답으로 끝난다.
    */
-  private async findByNameCandidates(name: string, projection: Readonly<Record<string, true>>) {
+  private async findByNameCandidates(
+    name: string,
+    projection: Readonly<Record<string, true>>,
+    status: 'deleted' | { readonly $ne: 'deleted' } = { $ne: 'deleted' },
+  ) {
     const raw = z.string().min(1).parse(name)
     const lower = raw.replace(/[A-Z]/g, (ch) => ch.toLowerCase())
     const upFirst = lower.replace(/^[a-z]/, (ch) => ch.toUpperCase())
     const candidates = [...new Set([upFirst, raw, lower])]
     const docs = await this.collection
-      .find({ name: { $in: candidates }, status: { $ne: 'deleted' } } as Filter<Character>, {
+      .find({ name: { $in: candidates }, status } as Filter<Character>, {
         projection,
         ...readLimit(this.readTimeoutMs),
       })

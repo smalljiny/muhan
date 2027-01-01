@@ -43,9 +43,13 @@ export interface ConnectionContext {
   account: AccountIdentity | null
   state: ConnectionState
   boundCharacterId: string | null
+  // 마지막 명령의 시각(단조 시계 ms). 월드에 들어오기 전엔 null이다. idle 타이머를 거는 곳에서 함께 적는다. 연결을
+  // 정리해도 지우지 않는다 — 끊겨 기다리는 사람의 쉰 시간도 이 값으로 잰다. 무엇을 쳤는지는 두지 않는다.
+  lastCommandAt: number | null
   // 소켓 close 발생 여부. 포트 호출이 async가 된 뒤(Story 4) FSM이 포트 await로 멈춘 사이 소켓이 닫히면
   // 'close' 핸들러(frameTail 큐와 별개 리스너)가 이 플래그를 세운다. await 재개 후 FSM은 이 플래그로 죽은 연결에
   // 대한 월드 등록(register)·command 상태 대입·데드라인 rearm 같은 부수효과를 건너뛴다(좀비 바인딩·형제 evict 방지).
+  // 계정을 막을 때는 소켓을 닫기 전에 먼저 세운다(`adminSessions.ts`).
   closed: boolean
   // per-connection 프레임 직렬화 큐의 tail promise. message 핸들러가 이제 async 경로(FSM·핸드셰이크 accept)를
   // 태울 수 있어, ws가 리스너를 await하지 않는 이상 프레임 2의 'message'가 프레임 1의 await 도중 시작돼 공유
@@ -80,6 +84,7 @@ export function createConnectionContext(): ConnectionContext {
     account: null,
     state: ConnectionState.characterSelect,
     boundCharacterId: null,
+    lastCommandAt: null,
     closed: false,
     frameTail: Promise.resolve(),
   }

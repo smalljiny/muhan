@@ -48,6 +48,9 @@
 | `memo` (메모) — 아홉 동사 밖, #346 | `global.c:437` | `command12.c:84-149` | 2+ (원문 재해석) | 인자 2개 미만은 로컬 거부 "누구에게 어떤 메모를 남기시려고요?", 이름 금지 문자를 지운 받는 사람이 비면 "그런 사용자는 없습니다.". 그 밖은 원문 줄의 첫 공백 뒤를 채팅 정규화·80바이트 절단해 `memo:write{recipient, text}`(빈 본문도 송신, 기준은 [`growth-personal-commands.md`](growth-personal-commands.md)) |
 | `pfinger` (사용자정보) — 아홉 동사 밖, #347 | `global.c:364` | `command11.c:394-468` | 0 / 1+ (첫 인자만) | 인자 없음도 `finger:lookup{name: ''}`(거부 문구는 서버), 이름 금지 문자를 지운 이름이 비거나 40자를 넘으면 로컬 거부 "그런 사용자는 없습니다.", 그 밖은 `finger:lookup{name}`(기준은 [`user-finger.md`](user-finger.md)) |
 | `vote` (투표) — 아홉 동사 밖, #347 | `global.c:363` | `command11.c:184-388` | 무시 | `vote:open`. 이어지는 바꾸기 확인·문항 선택은 composer `vote` 갈래가 묻는다(기준은 [`vote-ballot.md`](vote-ballot.md)) |
+| `dm_broadecho` (*방송·*broad) — 아홉 동사 밖, #533 | `global.c:516-517` | `dm4.c:127-168` | 동사 앞 원문 | `admin:run{line, action: broadcast{text}}`. 빈 글도 보낸다(기준은 [`admin-commands.md`](admin-commands.md)) |
+| `dm_users` (*누구·*누·*users) — 아홉 동사 밖, #533 | `global.c:477-479` | `dm1.c:234` | 무시 | `admin:run{line, action: users}` |
+| `dm_loadlockout` (*제한·*lock) — 아홉 동사 밖, #533 | `global.c:504-505` | `dm3.c:729-738` | 동사 앞 원문을 공백으로 나눈 단어 | `admin:run{line, action: restrict{args}}`. 단어가 없거나 많아도 보낸다. 원본과 뜻이 다르다 |
 | `attack` (공격·공·쳐·때려) | `global.c:285-288` | `command5.c:36-87` | 0 | reject `attackMissingTarget` |
 | | | | 1+ (첫 인자만) | 서수 1~99 → `combat:attack{target, ordinal?}`, 밖 → reject `attackNotFound` |
 | `cast` (주문) | `global.c:307` | `magic1.c:23-115` | 0 | reject `castMissingSpell` |
@@ -166,7 +169,7 @@
 
 | 배정 | handler (동사) |
 |---|---|
-| DM·빌더 명령 트랙 | `*`로 시작하는 `dm_*` 계열 전부, `notepad`, `list_act`, `list_enm`, `list_charm` |
+| DM·빌더 명령 트랙 | `*`로 시작하는 `dm_*` 계열에서 `dm_broadecho`·`dm_users`·`dm_loadlockout`을 뺀 전부, `notepad`, `list_act`, `list_enm`, `list_charm` |
 
 목록은 동사를 옮길 때마다 줄어든다. 진행 대조는 #206에서 한다.
 

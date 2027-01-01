@@ -1,6 +1,6 @@
 # 계정·캐릭터 라이프사이클 (E5)
 
-> [`auth-session.md`](auth-session.md)(E3-2)가 세운 `SessionAuthPort` DIP 확장 지점(seam)·세션 FSM의 **실 구현**. account 독립 모델(accounts 컬렉션 + accountRepository)·character↔account 링크·firebase 세션 쿠키 실 어댑터(주입 verifier seam)·캐릭터 만들기와 삭제의 규칙·선택/진입/재개 연결·soft-delete(자살)·RBAC `assertRole` seam을 얹고, 포트 계약을 sync→async로 마이그레이션한다. 게임 규칙(E6)·DM 권한 명령(A13)·파생 스탯(#80)은 범위 밖이다.
+> [`auth-session.md`](auth-session.md)(E3-2)가 세운 `SessionAuthPort` DIP 확장 지점(seam)·세션 FSM의 **실 구현**. account 독립 모델(accounts 컬렉션 + accountRepository)·character↔account 링크·firebase 세션 쿠키 실 어댑터(주입 verifier seam)·캐릭터 만들기와 삭제의 규칙·선택/진입/재개 연결·soft-delete(자살)·RBAC `assertRole` seam을 얹고, 포트 계약을 sync→async로 마이그레이션한다. 게임 규칙(E6)·파생 스탯(#80)은 범위 밖이다. `assertRole`을 쓰는 관리 명령은 [`admin-commands.md`](admin-commands.md)가 기준이다.
 
 ## 개요
 
@@ -55,6 +55,7 @@ E2-1 저장소에 계정 조회·soft-delete를 더한다:
 
 - `findByAccount(accountId)` — `find({ accountId, status: { $ne: 'deleted' } })`. graveyard 캐릭터를 목록에서 배제한다(재로그인 차단 불변식). name unique 인덱스는 보존.
 - `countByAccount(accountId)` — 같은 조건으로 문서를 받지 않고 개수만 센다. 캐릭터 수 상한이 쓴다(아래 「캐릭터 수 상한」).
+- `findAccountRefByName(name)` — 캐릭터의 이름으로 저장된 이름과 계정 id를 찾는다. 이름 규칙은 `findActiveByName`과 같고, 살아 있는 캐릭터가 없으면 지운 캐릭터에서 찾는다. `*제한`과 `ops:account`가 쓴다.
 - 이름 유일성 — 새 캐릭터는 영문 대소문자만 다른 이름과도 겹칠 수 없다. 저장 필드 `nameKey`, 인덱스, `insert`·`isNameTaken`·`listNameOverlaps`의 규칙과 되돌리기 절차는 [`persistence.md`](persistence.md) 「캐릭터 이름의 유일성」이 기준이다.
 - `init() += createIndex({ accountId: 1 })`(non-unique — 한 계정이 여러 캐릭터 소유). 기존 name unique 인덱스 생성은 보존.
 - `softDelete(id)` — `updateById(id, { status: 'deleted', deletedAt })`. 물리 `deleteById` 미사용. `findById`는 여전히 문서를 돌려줘 감사·복원 여지를 남긴다(하드 삭제와 구별). matchedCount===0이면 `DocumentNotFoundError`.
@@ -65,7 +66,7 @@ E2-1 저장소에 계정 조회·soft-delete를 더한다:
 - `sessionCookieVerifier.ts` — `SessionCookieVerifier = (cookie: string) => Promise<{ uid: string } | null>` 주입 seam 타입. `null`은 인증 실패(무효, 만료, 취소, 중지되거나 지워진 사용자)이고 장애는 throw다. 어댑터는 이 함수만 주입받고 firebase-admin을 import하지 않는다.
 - `firebaseSessionAuthAdapter.ts` — `SessionAuthPort` 실 구현. 생성자 주입(verifier, accountRepository, characterRepository, 전역 싱글턴 미조회). 매핑 규약: `CharacterSummary.characterId = Character._id`, 요약 `level`은 파생 미존재라 dev 기본값 1(#80과 일치시키기 전).
 - `firebaseVerifier.ts` — `createFirebaseVerifier(projectId)`가 `verifySessionCookie(cookie, true)`를 `SessionCookieVerifier`로, `createFirebaseIssuer(projectId)`가 `verifyIdToken(idToken, true)`와 `createSessionCookie`를 발급 seam `SessionIssuer`(`sessionIssuer.ts`)로 감싼다. 두 검증 모두 취소까지 본다. `getApps().length` 가드로 애플리케이션 기본 자격증명을 써서 1회 초기화한다. 오류를 거부와 장애로 가르는 판단은 `firebaseAuthError.ts`에 있다. **firebase-admin import는 이 파일과 index.ts로만 국한**(어댑터는 firebase-agnostic). 연결 코드라 커버리지에서 제외하고, `firebaseVerifier.test.ts`가 SDK를 바꿔 넣어 넘기는 인자와 오류의 구분을 본다.
-- `assertRole.ts` — `assertRole(account, requiredRole)` 순수 함수. `ROLE_RANK` 맵(player=0<builder<dm<admin)으로 `rank(account.role) >= rank(requiredRole)`면 void, 미달이면 `RoleError`. 위계 비교(정확 일치 아님 — dm은 builder 게이트 통과). 비-enum role 누출 시 `undefined >= n`이 false라 fail-closed.
+- `assertRole.ts` — `assertRole(account, requiredRole)` 순수 함수. `ROLE_RANK` 맵(player=0<builder<dm<admin)으로 `rank(account.role) >= rank(requiredRole)`면 void, 미달이면 `RoleError`. 위계 비교(정확 일치 아님 — dm은 builder 게이트 통과). 비-enum role 누출 시 `undefined >= n`이 false라 fail-closed. 같은 파일의 `outranks(actor, target)`은 역할이 더 높은지를 보고 `*제한`이 쓴다.
 - 종족 스탯 보정 `applyRaceModifiers`는 `shared`의 `protocol/raceModifiers.ts`에 있다(a7 §7 테이블). 화면의 보정한 값과 저장하는 값이 같은 표에서 나온다. stats 순서는 [str,dex,con,int,piety]이고 새 튜플을 돌려준다.
 
 ### 만들기와 삭제의 처리 (`packages/server/src/ws/fsm/characterRequests.ts`)
@@ -184,16 +185,16 @@ DB가 답하지 않으면 조회는 저마다 30초에 끊긴다([`persistence.m
 
 ### RBAC seam
 
-`assertRole`은 role 위계 판정 함수만 제공한다 — 실제 권한 게이트 명령은 소비자(A13 DM·모더레이션)로 defer한다. `plugin.ts`의 `permissivePermissionAdapter`는 permissive 기본값을 유지한다(실 RBAC 어댑터 미연결).
+`assertRole`은 role 위계 판정 함수만 제공한다. 쓰는 곳은 관리 명령의 처리기 하나다([`admin-commands.md`](admin-commands.md)). `plugin.ts`의 `permissivePermissionAdapter`는 permissive 기본값을 유지한다(실 RBAC 어댑터 미연결). 역할은 운영 명령 `ops:account`로만 바꾼다.
 
 ## 제약사항
 
 - **캐릭터 수 상한은 단일 프로세스를 전제로 정확하다** — 생성의 차례가 어댑터 안에만 있다. 배포할 때 옛 서버와 새 서버가 잠시 함께 돌면 그동안은 다섯을 넘을 수 있다. 서버를 둘 이상 돌리게 되면 저장 계층에서 막아야 한다. 삽입이 오류로 끝났는데 DB에는 뒤늦게 반영되면, 그 사이 개수를 센 다음 생성 때문에 다섯을 넘을 수도 있다.
 - **만들고 지우기는 제한하지 않는다** — 하루에 만드는 수에 상한이 없고 삭제한 캐릭터의 이름은 풀리지 않는다. 만들고 지우기를 되풀이하면 이름을 계속 차지할 수 있고, 지운 문서도 DB에 쌓인다.
-- **취소와 정지는 새 접속에서만 막는다** — 이미 들어와 있는 연결은 끊지 않는다. 계정을 정지하는 게임 안 명령은 없고(#533) `setStatus` 저장 경로만 있다.
+- **구글 쪽 취소와 DB에서 직접 바꾼 정지는 새 접속에서만 막는다** — 이미 들어와 있는 연결은 끊지 않는다. 게임 안의 `*제한`은 정지를 저장한 뒤 그 계정의 접속도 끊는다([`admin-commands.md`](admin-commands.md)).
 - **게임 비밀번호 없음** — 인증은 Firebase 세션 쿠키가 담당(ADR D6). account/character 스키마·repository·로그·프로토콜 어디에도 게임 비밀번호를 저장·노출하지 않는다. 게임 안 `암호` 입력도 와이어 명령이 없고, 클라이언트가 송신 없이 `암호가 변경되지 않았습니다. 암호는 로그인 계정에서 바꾸십시요.`로 로컬 거부한다(원본 c11:124-135 "암호가 변경되지 않았습니다."로 시작하는 안내, account-environment-commands D11·OQ3). 클라이언트 상수는 `ACCOUNT_LOCAL_REJECT.passwdGuide`·`suicideGuide`다.
 - **파생 스탯·HP/MP 계산은 #80 stats-core** — 생성은 base 스탯(종족 보정 포함)만 채우고, up_level·HP/MP 파생과 read-time clamp는 병렬 토픽이 담당한다. 요약 `level`은 dev 기본값 1.
-- **DM/빌더 권한 명령은 A13** — E5는 `role` 필드 + `assertRole` seam만 제공하고 실제 권한 게이트 명령(*delete 등)·모더레이션 도구는 별도 에픽이다.
+- **관리 명령은 셋뿐이다** — `*방송`·`*누구`·`*제한`만 있다([`admin-commands.md`](admin-commands.md)). 나머지 DM·빌더 명령은 #533에 남아 있고 `builder` 역할을 쓰는 곳은 없다.
 - **Mongo 런타임 마이그레이션 없음** — 영속 프로덕션 character 문서가 없고(legacy 타이/테스토스는 디스크 포맷 fixture이지 Mongo 문서 아님) `accountId` required 전환은 스키마 개정만으로 충분하다.
 - **저레벨 자동 퍼지 cron 없음** — 원작 세션 계층에 자동 퍼지 코드가 없다(DM 수동), YAGNI.
 

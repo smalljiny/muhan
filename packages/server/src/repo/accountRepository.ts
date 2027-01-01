@@ -87,7 +87,7 @@ export class AccountRepository {
   }
 
   // banned는 다음 접속부터 막는다 — validateSessionCookie가 검증마다 status를 읽어 거부한다. 이미 열린
-  // 연결은 끊지 않는다. banned를 세팅하는 admin 명령은 A13(RBAC 명령 연결)으로 보류돼 아직 없다.
+  // 연결은 여기서 끊지 않는다. `*제한`(`admin/restrictAccount.ts`)이 저장한 뒤 끊는다.
   async setStatus(id: string, status: Account['status']): Promise<void> {
     const patch = { status: statusSchema.parse(status) }
     const result = await this.collection.updateOne({ _id: id }, { $set: patch })

@@ -81,17 +81,27 @@ export function reportRejection(error: unknown, err: (line: string) => void): nu
 }
 
 /**
- * 이름이 완전히 같은 캐릭터의 id를 찾는다. `findActiveByName`은 대소문자 후보까지 찾으므로 다시 견준다.
- * 첫 글자만 대소문자가 다른 두 캐릭터가 있으면 대문자 쪽이 먼저 잡혀 소문자 쪽은 지정할 수 없다.
+ * `find`가 찾은 캐릭터의 이름이 완전히 같을 때만 돌려준다. 저장소의 이름 조회는 대소문자 후보까지 찾으므로
+ * 다시 견준다. 첫 글자만 대소문자가 다른 두 캐릭터가 있으면 대문자 쪽이 먼저 잡혀 소문자 쪽은 지정할 수 없다.
  * `missing`은 없을 때 이름 앞에 찍는 말이다.
  */
+export async function requireExactCharacter<Found extends { readonly name: string }>(
+  name: string,
+  find: (name: string) => Promise<Found | null>,
+  missing: string,
+): Promise<Found> {
+  const found = name === '' ? null : await find(name)
+  if (found?.name === name) return found
+  const similar = found === null ? '' : ` (대소문자만 다른 이름: ${nameText(found.name)})`
+  return reject(`${missing}: ${nameText(name)}${similar}`)
+}
+
+/** 이름이 완전히 같은 캐릭터의 id를 찾는다. */
 export async function requireCharacterId(
   name: string,
   characters: Pick<CharacterRepository, 'findActiveByName'>,
   missing: string,
 ): Promise<string> {
-  const found = name === '' ? null : await characters.findActiveByName(name)
-  if (found?.name === name) return found._id
-  const similar = found === null ? '' : ` (대소문자만 다른 이름: ${nameText(found.name)})`
-  return reject(`${missing}: ${nameText(name)}${similar}`)
+  const find = (wanted: string) => characters.findActiveByName(wanted)
+  return (await requireExactCharacter(name, find, missing))._id
 }

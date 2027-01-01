@@ -98,6 +98,9 @@ export function createGameSocketHandler(
     })
 
     socket.on('message', (data: RawData) => {
+      // 서버가 닫기로 한 연결은 상대가 close에 답할 때까지 프레임을 더 낼 수 있다. 유량 제한기는 정리 때 이미
+      // 비워졌으므로 여기서 버린다.
+      if (ctx.closed) return
       // 인바운드 유량 gate — JSON.parse·enqueue보다 먼저 둔다(동기, 큐 밖). flood 방어의 핵심 목적이 "정상
       // read + 고속 프레임 투입으로 파싱·dispatch CPU를 소진시키는 공격 차단"이므로, 파싱 비용을 치르기 전에
       // 초과분을 버려야 방어가 성립한다. 큐 이전에 두는 것이 특히 중요하다 — accept를 큐에 태우기 전에

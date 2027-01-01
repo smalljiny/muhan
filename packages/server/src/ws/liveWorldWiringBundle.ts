@@ -15,6 +15,7 @@ import type { MailStore } from '../mail/mailStore.js'
 import type { BoardStore } from '../board/boardStore.js'
 import type { MemoStore } from '../memo/memoStore.js'
 import type { FingerStore } from '../finger/fingerStore.js'
+import type { AdminStore } from '../admin/adminStore.js'
 import type { VoteStore } from '../repo/voteRepository.js'
 import type { CombatStateHandler } from '../world/combatStateBinding.js'
 import type { PlayTimeHandler } from '../world/playTimeBinding.js'
@@ -110,6 +111,8 @@ export interface LiveWorldWiringBundle {
   readonly memoStore?: MemoStore
   /** 사용자정보 저장소 — 캐릭터 프로필·최근 편지 시각 조회 묶음(user-finger-lookup D6). 없으면 명령 미등록. */
   readonly fingerStore?: FingerStore
+  /** 관리 명령 저장소 — 계정의 역할 조회와 기록 로거(essential-admin-commands §3.2). 없으면 명령 미등록. */
+  readonly adminStore?: AdminStore
   /** 투표 저장소 — 안건 읽기와 투표 읽기·쓰기(vote-booth-ballot §3.3). 없으면 투표 명령 미등록. */
   readonly voteStore?: VoteStore
   /** 패거리 저장소 — 패거리·소속 문서와 표 캐시(family-guild-membership §3.1). 없으면 명령 미등록, 접속 정리 없음. */

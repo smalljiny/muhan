@@ -78,7 +78,7 @@ function buildSession(
     clearDeadline: () => deadline.clear(),
     enterWorld: (characterId) => lifecycle.enterWorld(ctx, account.accountId, characterId),
     // close-race 가드 seam — FSM이 포트 await 재개 후 이 콜백으로 죽은 연결을 감지해 등록·상태 대입을 건너뛴다.
-    // 'close' 핸들러가 ctx.closed를 세운다(frameTail 큐와 별개 리스너라 프레임 직렬화로는 못 막는 경로).
+    // 'close' 핸들러와 계정 제한이 ctx.closed를 세운다(frameTail 큐와 별개라 프레임 직렬화로는 못 막는 경로).
     isClosed: () => ctx.closed,
     // 주입된 라이브 월드 의존이 있을 때만 진입 seam을 조립한다. 미주입이면 undefined(T4.5).
     liveWorld: liveWorld === undefined ? undefined : buildSessionLiveWorld(liveWorld),
@@ -95,6 +95,8 @@ export interface FrameProcessorDeps {
   permissionPort: PermissionPort
   liveWorld: LiveWorldBinding | undefined
   safeSend: (socket: WebSocket, event: ServerEvent) => void
+  /** 마지막 명령의 시각을 적는 단조 시계(ms). `SessionLifecycleDeps.now`와 같은 시계다. */
+  now: () => number
   log: Pick<FastifyBaseLogger, 'error'>
 }
 
@@ -120,6 +122,7 @@ export function createFrameProcessor(deps: FrameProcessorDeps) {
     permissionPort,
     liveWorld: effectiveLiveWorld,
     safeSend,
+    now,
     log,
   } = deps
 
@@ -203,13 +206,20 @@ export function createFrameProcessor(deps: FrameProcessorDeps) {
             const result = dispatch(commandRegistry, parsed, actor, permissionPort)
             // 유효 명령 처리 성공(handled)만 무입력 타이머를 재-arm한다 — 거부(rejected:
             // unknown_type·bad_payload·forbidden·internal)가 flood로 타이머를 무한 연장하지 못하게 한다.
-            if (result.outcome === 'handled') ctx.idle?.arm()
+            // 쉰 시간을 재는 시각도 같은 때에만 적는다.
+            if (result.outcome === 'handled') {
+              ctx.idle?.arm()
+              ctx.lastCommandAt = now()
+            }
             for (const event of result.events) safeSend(socket, event)
             const ended = endSessionOnFarewell(result.events, binding, resolveDisconnect)
             // 명령으로 바뀐 싸움 상태를 결과 바로 뒤에 본인에게 알린다. 거부된 명령도 일부를 적용했을 수 있어 가리지
             // 않는다. sync는 스스로 격리해 던지지 않는다.
             if (!ended) effectiveLiveWorld?.combatState.sync(actor.characterId)
           } else {
+            // 계정을 막으면 `ctx.closed`부터 세운다. 그 전에 줄 선 프레임이 막힌 계정의 캐릭터를 만들거나 지우지
+            // 못하게 한다.
+            if (ctx.closed) break
             // handleSessionFrame은 이제 async라 await한다 — 큐가 프레임 완결 뒤에만 다음 프레임을 태워
             // 공유 상태(state) 동시 변이가 없다.
             await handleSessionFrame(

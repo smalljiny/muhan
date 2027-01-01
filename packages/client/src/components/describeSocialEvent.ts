@@ -95,6 +95,8 @@ function describeNotice(notice: Notice): string {
         FAMILY_TEXT.warBossDiedNotice(notice.family),
         FAMILY_TEXT.warLostNotice(notice.family),
       ].join('\n')
+    case 'announcement':
+      return `### ${notice.text}`
   }
 }
 

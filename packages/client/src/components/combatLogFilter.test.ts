@@ -146,6 +146,7 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   // 향상(stat-upgrade-purchase) — 본인 성장 결과라 비전투다.
   'progress:statUpgraded': false,
   'finger:result': false,
+  'admin:result': false,
   'vote:composing': false,
   'vote:recorded': false,
   'item:bounced': false,

@@ -1,6 +1,7 @@
 // 모르는 명령의 판정과, 모르는 명령을 고쳐 쓴 글(web-client-unknown-command 스펙 §3.1·§3.2).
 // 이 게임은 명령을 줄의 끝에 쓴다. 명령을 앞에 쓴 줄은 순서를, 명령을 잘못 친 줄은 글자를 고친다.
 // 고친 글은 입력줄에 채우기만 하므로 대상이 빠져 거부될 글도 둔다.
+import { isAdminRun } from './interpretAdminCommand.js'
 import { interpretCommandLine } from './interpretCommandLine.js'
 import { ORACLE_VERB_TABLE } from './oracleVerbTable.js'
 import { resolveVerb } from './resolveVerb.js'
@@ -72,10 +73,15 @@ function respelled(line: string, typedVerb: string): readonly string[] {
     .map(({ text }) => text)
 }
 
-/** 명령으로 풀리고 방 말하기가 아닌 글. 말하기 줄(공백·문장부호로 끝나는 글)도 say로 풀린다. */
+/**
+ * 명령으로 풀리고 방 말하기가 아닌 글. 말하기 줄(공백·문장부호로 끝나는 글)도 say로 풀린다.
+ * 클라이언트는 역할을 모르므로 관리 명령을 권하면 권한이 없는 사람에게 명령이 있다는 것이 드러난다.
+ */
 function isUsable(text: string): boolean {
+  const result = interpretCommandLine(text)
   return (
-    interpretCommandLine(text).kind !== 'passthrough' &&
+    result.kind !== 'passthrough' &&
+    !isAdminRun(result) &&
     resolveVerb(tokenizeCommandLine(text).verb) !== 'say'
   )
 }

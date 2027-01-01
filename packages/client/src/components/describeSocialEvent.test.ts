@@ -304,6 +304,11 @@ describe('describeSocialEvent — chat:notice 공지', () => {
       '### 철수님이 12레벨로 3단계 올랐습니다!',
     ],
     ['초인 승급', { kind: 'prestige', name: '철수' }, '### 철수님께서 초인이 되셨습니다!!'],
+    [
+      '운영자 공지',
+      { kind: 'announcement', text: '잠시 뒤 서버를 다시 띄웁니다.' },
+      '### 잠시 뒤 서버를 다시 띄웁니다.',
+    ],
   ])('%s', (_label, n, expected) => {
     expect(describeSocialEvent(noticeOf(n))).toBe(expected)
   })

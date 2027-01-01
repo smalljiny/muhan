@@ -14,16 +14,10 @@
 // 열 폭은 EUC-KR 바이트(legacyPad)로 세고, `%-4.4s` 자르기는 truncateLegacyBytes가 맡는다. 원본 ANSI 색은
 // 재현하지 않는다. 줄 배열을 `\n`으로 이어 한 행으로 만들고(계획 P7), 원본의 줄 끝 공백(`]  `·`%-32s` 채움)은
 // 지우지 않는다.
-import {
-  classLabel,
-  displayTitle,
-  FAMILY_TEXT,
-  raceLabel,
-  truncateLegacyBytes,
-} from 'shared/protocol'
+import { classLabel, displayTitle, FAMILY_TEXT, raceLabel } from 'shared/protocol'
 import type { ServerEvent } from 'shared/protocol'
 
-import { padLegacy } from './legacyPad'
+import { fixedWidth, padLegacy } from './legacyPad'
 
 type InfoResultEvent = Extract<ServerEvent, { type: 'info:result' }>
 type WhoResult = Extract<InfoResultEvent, { action: 'who' }>
@@ -40,11 +34,6 @@ const NO_MARK = '   '
 // `%02d`
 function pad2(value: number): string {
   return String(value).padStart(2, '0')
-}
-
-// `%-N.Ns`
-function fixedWidth(text: string, width: number): string {
-  return padLegacy(truncateLegacyBytes(text, width), width)
 }
 
 // 레벨 100 미만이면 앞에 공백 하나(`%s%02d`, c5:405·445)

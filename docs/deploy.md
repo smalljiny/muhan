@@ -177,6 +177,8 @@ docker compose -f compose.prod.yml logs -f server
 
 갱신이나 `down`으로 컨테이너를 새로 만들면 앞 컨테이너의 로그는 사라진다. 남길 로그가 있으면 그 전에 파일로 받는다. `stop server`로 멈춘 뒤에 받으면 끌 때의 기록까지 담긴다. 접속한 사람의 정보가 들어 있을 수 있으므로 백업처럼 저장소 밖에, 다른 사람이 읽지 못하게 둔다.
 
+관리 명령(`*방송`, `*누구`, `*제한`)을 친 기록도 `server` 로그에만 있다. 누가 누구를 제한했는지 나중에 볼 것이면 함께 받아 둔다. `LOG_LEVEL`이 `warn`이면 권한이 없는 시도만 남고, 그보다 높으면 아무것도 남지 않는다.
+
 ```bash
 (umask 077; docker compose -f compose.prod.yml logs --no-color --timestamps server > "/<저장소 밖의 폴더>/server-$(date +%Y%m%d-%H%M%S).log")
 ```
@@ -194,6 +196,7 @@ docker compose -f compose.prod.yml exec server node packages/server/dist/ops/fam
 | `ops:vote` | `voteAgendaMain.js` | 투표 안건을 올리고 센다([`vote-ballot.md`](specs/vote-ballot.md)) |
 | `ops:family` | `familyMain.js` | 패거리를 만들고 두목을 정한다([`family-guild.md`](specs/family-guild.md)) |
 | `ops:house` | `houseMain.js` | 집 번호를 준다([`private-house.md`](specs/private-house.md)) |
+| `ops:account` | `accountMain.js` | 계정의 역할을 보고 바꾼다. 게임 안의 관리 명령을 쓸 사람을 여기서 정한다([`admin-commands.md`](specs/admin-commands.md#운영-명령-opsaccount)) |
 | `ops:names` | `nameCheckMain.js` | 겹치는 캐릭터 이름을 찾는다 |
 
 인자 없이 돌리면 사용법이 나온다. 사용법이나 미리 보기만 찍고 끝나면 종료 코드가 1이며 실패가 아니다.

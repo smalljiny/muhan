@@ -209,3 +209,15 @@ describe('GameLog error rows', () => {
     expect(code?.textContent).toBe('첫 줄\n둘째 줄')
   })
 })
+
+// 운영자의 접속자 표도 줄바꿈과 정렬 공백을 보존한다(essential-admin-commands 스펙 §3.4).
+describe('GameLog admin:result rows', () => {
+  it('applies pre-wrap to the users table and keeps its rows', () => {
+    render(<GameLog events={logged([SERVER_EVENT_SAMPLES['admin:result']])} />)
+
+    const code = screen.getByRole('listitem').querySelector('code')
+    expect(code).toHaveStyle({ whiteSpace: 'pre-wrap' })
+    // 머리, 구분선과 한 사람의 세 줄이다.
+    expect(code?.textContent?.split('\n')).toHaveLength(5)
+  })
+})

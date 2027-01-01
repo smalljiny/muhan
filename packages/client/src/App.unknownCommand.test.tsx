@@ -436,3 +436,61 @@ describe('App 줄임말의 조각', () => {
     expect(labels()).toEqual(WOLF)
   })
 })
+
+// 역할은 서버만 안다. 권한이 없으면 모르는 명령과 같은 답이 오고, 화면에서도 명령이 있다는 것이 드러나지 않아야 한다.
+describe('App 권한 없이 친 관리 명령', () => {
+  const HIDDEN = '*활성'
+
+  /** 글을 쓰는 동안, 보낸 뒤, 답이 온 뒤, 이전 명령을 부른 뒤의 화면. 동사는 `<동사>`로 적는다. */
+  function traceOf(verb: string, lineOf: (verb: string) => string, entries: AliasEntry[] = []) {
+    const masked = (text: string | null) => text?.replaceAll(verb, '<동사>')
+    const { socket, frames } = renderInRoom(entries)
+    const typed = lineOf(verb)
+    const view = () => ({
+      line: masked(input().value),
+      log: masked(gameLog().textContent),
+      bar: masked(bar().textContent),
+      alerts: screen.queryAllByRole('alert').map((it) => masked(it.textContent)),
+    })
+
+    write(typed)
+    const writing = view()
+    fireEvent.submit(input())
+    const sent = view()
+    const sentFrames = frames()
+    emit(socket, { type: 'debug:echo:result', text: typed })
+    const answered = view()
+    fireEvent.keyDown(input(), { key: 'ArrowUp' })
+    const recalled = view()
+    cleanup()
+    return { screens: { writing, sent, answered, recalled }, sentFrames }
+  }
+
+  it.each([
+    ['*방송', (verb: string) => verb],
+    ['*방송', (verb: string) => `안녕  여러분 ${verb}`],
+    ['*누구', (verb: string) => verb],
+    ['*누', (verb: string) => verb],
+    ['*제한', (verb: string) => verb],
+    ['*제한', (verb: string) => `늑대 해제 ${verb}`],
+  ])('%s: 로그, 입력줄, 이전 명령, 추천이 옮기지 않은 명령과 같다', (verb, lineOf) => {
+    const hidden = traceOf(HIDDEN, lineOf)
+    const admin = traceOf(verb, lineOf)
+
+    expect(admin.sentFrames).toEqual([
+      expect.objectContaining({ type: 'admin:run', line: lineOf(verb) }),
+    ])
+    expect(hidden.sentFrames).toEqual([echo(lineOf(HIDDEN))])
+    expect(admin.screens).toEqual(hidden.screens)
+    expect(admin.screens.answered.log).toContain('해석하지 못한 명령: ')
+    expect(admin.screens.recalled.line).toBe(lineOf('<동사>'))
+  })
+
+  it.each(['*방송', '*활성'])('모르는 명령의 추천이 보이던 화면도 같게 돌아간다: %s', (verb) => {
+    renderAfterUnknown()
+
+    submit(`안녕 ${verb}`)
+
+    expectUsual()
+  })
+})

@@ -36,6 +36,7 @@ export function collectCommandLanes(deps: GameCommandDeps | undefined): readonly
     { name: 'board', lane: deps?.board?.lane },
     { name: 'vote', lane: deps?.vote?.lane },
     { name: 'finger', lane: deps?.finger?.lane },
+    { name: 'admin', lane: deps?.admin?.lane },
     { name: 'familyPerson', lane: deps?.family?.personLane },
     { name: 'family', lane: deps?.family?.lane },
     { name: 'marriageLookup', lane: deps?.marriage?.lookupLane },

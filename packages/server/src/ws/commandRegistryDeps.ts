@@ -13,6 +13,8 @@ import { assembleForgeDeps } from './forgeDeps.js'
 import { assembleRenameRememberDeps } from './renameRememberDeps.js'
 import { assembleMemoDeps } from './memoDeps.js'
 import { assembleFingerDeps } from './fingerDeps.js'
+import { assembleAdminDeps } from './adminDeps.js'
+import type { AdminSessions } from './adminSessions.js'
 import { assembleVoteDeps } from './voteDeps.js'
 import { assembleStatUpgradeDeps } from './statUpgradeDeps.js'
 import { assembleTeachDeps } from './teachDeps.js'
@@ -62,6 +64,7 @@ export type CommandDepsWiring = Pick<
   | 'boardStore'
   | 'memoStore'
   | 'fingerStore'
+  | 'adminStore'
   | 'voteStore'
   | 'familyStore'
   | 'houseDirectory'
@@ -82,12 +85,14 @@ export type CommandDepsWiring = Pick<
  * 은행 명령은 묶음과 별도 인자 `bankInputs`가 둘 다 있을 때만 싣는다(스펙 D13) — 없으면 `item:bank` 미등록이다.
  * 소셜 채팅(잡담·환호)은 묶음의 시전 deps와 세션 연결 리졸버 `resolveConnection`(D9)으로 조립한다. 리졸버가
  * 없으면 `noConnection`이라 접속 단위 상태(비용 기준 시각)를 기록하지 않는다.
+ * 관리 명령은 묶음의 저장소와 접속 목록 `adminSessions`가 둘 다 있을 때만 싣는다 — 없으면 `admin:run` 미등록이다.
  */
 export function buildGameCommandDeps(
   wiring: CommandDepsWiring | undefined,
   liveWorld: Pick<LiveWorldBinding, 'resolveCharacterName'> | undefined,
   bankInputs?: BankWiringInputs,
   resolveConnection: ResolveConnection = noConnection,
+  adminSessions?: AdminSessions,
 ): GameCommandDeps | undefined {
   if (wiring === undefined) {
     return liveWorld === undefined
@@ -137,6 +142,12 @@ export function buildGameCommandDeps(
     memo: assembleMemoDeps(wiring.castDeps, wiring.memoStore),
     statUpgrade: assembleStatUpgradeDeps(wiring.trainDeps, wiring.castDeps),
     finger: assembleFingerDeps(wiring.castDeps, wiring.fingerStore),
+    admin: assembleAdminDeps(
+      wiring.castDeps,
+      wiring.adminStore,
+      adminSessions,
+      wiring.resolveRoomById,
+    ),
     vote: assembleVoteDeps(wiring.castDeps, wiring.voteStore, wiring.resolveRoomById),
     info: assembleInfoDeps(
       wiring.castDeps,

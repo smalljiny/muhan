@@ -107,6 +107,8 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'progress:statUpgraded': true,
   // 사용자정보(user-finger-lookup) — 본인 명령의 성공 결과라 해제한다(progress:statUpgraded 선례).
   'finger:result': true,
+  // 관리 명령의 결과(essential-admin-commands) — 본인 명령의 성공 결과라 해제한다(finger:result 선례).
+  'admin:result': true,
   // 투표(vote-booth-ballot) — 둘 다 본인 명령의 성공 결과라 해제한다(forge:composing·finger:result 선례).
   'vote:composing': true,
   'vote:recorded': true,

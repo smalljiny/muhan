@@ -47,6 +47,21 @@ export const SOCIAL_EVENT_SAMPLES = {
     presence: { kind: 'online' },
     mail: { kind: 'none' },
   },
+  'admin:result': {
+    type: 'admin:result',
+    kind: 'users',
+    users: [
+      {
+        name: '철수',
+        level: 7,
+        class: 4,
+        invisible: false,
+        room: { roomId: 1, name: '광장' },
+        idleSeconds: 0,
+        disconnected: false,
+      },
+    ],
+  },
   'vote:composing': {
     type: 'vote:composing',
     revision: 1,

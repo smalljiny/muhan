@@ -49,7 +49,7 @@ function setup(settlePlayTime?: (characterId: string, character: Character) => C
 }
 
 describe('createLiveSessionLifecycleAdapter — 누적 접속 시간 정산', () => {
-  it.each<DisconnectReason>(['shutdown', 'quit', 'graceExpired'])(
+  it.each<DisconnectReason>(['shutdown', 'quit', 'graceExpired', 'restricted'])(
     'reason=%s: 되쓴 문서를 정산하고 그 문서를 등록·마킹한 뒤 release한다(player.c:325)',
     (reason) => {
       const h = setup((_id, doc) => ({ ...doc, playedSeconds: 45 }))
