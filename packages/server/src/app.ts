@@ -2,6 +2,7 @@ import Fastify, { type FastifyInstance } from 'fastify'
 import type { ServerOptions as HttpsServerOptions } from 'node:https'
 import type { HealthStatus } from 'shared'
 import type { Env } from './config/env.js'
+import { registerRateLimit, type HttpRateLimit } from './http/rateLimitHook.js'
 import { handleHttpError } from './httpErrorHandler.js'
 import { registerWebsocket } from './ws/plugin.js'
 import type { SessionAuthPort } from './auth/sessionAuthPort.js'
@@ -57,6 +58,8 @@ export function buildApp(deps?: {
   logLevel?: Env['LOG_LEVEL']
   /** 참이면 바로 앞의 프록시가 적은 접속 주소를 믿는다. 없으면 믿지 않는다. */
   trustProxy?: boolean
+  /** IP마다 요청을 세는 한도. 없으면 막지 않는다. */
+  httpRateLimit?: HttpRateLimit
 }): FastifyInstance {
   // logger를 활성화해 부팅/에러 경로 진단(index.ts의 listen 실패 처리)이 실제로 출력되게 한다.
   // https를 넘기면 Fastify가 https.Server를 만든다(TLS-ready pass-through). Fastify 타입 오버로드가
@@ -71,6 +74,8 @@ export function buildApp(deps?: {
 
   // 루트에 한 번 걸면 캡슐 안의 라우트(`/game`)도 물려받는다.
   app.setErrorHandler(handleHttpError)
+
+  if (deps?.httpRateLimit) registerRateLimit(app, deps.httpRateLimit)
 
   app.get('/health', async (): Promise<HealthStatus> => {
     if (!pingDb) return { status: 'degraded', db: 'down' }

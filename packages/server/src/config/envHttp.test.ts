@@ -22,3 +22,20 @@ describe('EnvSchema — TRUST_PROXY', () => {
     expect(EnvSchema.safeParse({ ...REQUIRED, TRUST_PROXY: value }).success).toBe(false)
   })
 })
+
+describe.each([
+  ['HTTP_RATE_CAPACITY', 120],
+  ['HTTP_RATE_REFILL_PER_SEC', 2],
+] as const)('EnvSchema — %s', (name, fallback) => {
+  it('없으면 기본값이다', () => {
+    expect(EnvSchema.parse(REQUIRED)[name]).toBe(fallback)
+  })
+
+  it('글자를 숫자로 바꾼다', () => {
+    expect(EnvSchema.parse({ ...REQUIRED, [name]: '7' })[name]).toBe(7)
+  })
+
+  it.each(['0', '-1', '1.5', 'abc', ''])('"%s"는 거부한다', (value) => {
+    expect(EnvSchema.safeParse({ ...REQUIRED, [name]: value }).success).toBe(false)
+  })
+})

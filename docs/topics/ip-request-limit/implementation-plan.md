@@ -28,11 +28,11 @@
 
 ## Story List
 
-### [ ] Story 1: 프록시 뒤에서 접속한 쪽의 주소를 읽는다
+### [x] Story 1: 프록시 뒤에서 접속한 쪽의 주소를 읽는다
 - **Type**: tdd
 - **Goal**: `TRUST_PROXY`가 참일 때만 바로 앞의 연결 하나를 믿어 `request.ip`가 접속한 쪽의 주소가 되게 한다.
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for TRUST_PROXY parsing and request.ip
+  - [x] T1.1 — Write failing tests for TRUST_PROXY parsing and request.ip
     - 새 파일 `packages/server/src/config/envHttp.test.ts`. `envFirebase.test.ts`처럼 `EnvSchema`를 바로 부른다.
       - 없으면 `false`, `'true'`면 `true`, `'false'`면 `false`다.
       - `'yes'`, `'1'`, 빈 글자는 거부한다.
@@ -46,22 +46,23 @@
       | 주지 않음 | `9.9.9.9` | `10.0.0.5` |
     - `packages/server/src/app.test.ts`의 `buildApp` deps 키 타입 시험에 `'trustProxy'`를 더한다.
     - 구현하기 전에 돌려 실패하는 것을 확인한다.
-  - [ ] T1.2 — Add TRUST_PROXY to the env schema
+  - [x] T1.2 — Add TRUST_PROXY to the env schema
     - `packages/server/src/config/env.ts`. `DEV_LOGIN_ENABLED`와 같이 `z.enum(['true', 'false']).default('false').transform(...)`를 쓴다.
     - 프록시 없이 켜면 지어낸 주소로 제한을 피할 수 있다고 주석에 적는다.
-  - [ ] T1.3 — Pass the one-hop trust function from buildApp to Fastify
+  - [x] T1.3 — Pass the one-hop trust function from buildApp to Fastify
     - `packages/server/src/app.ts`의 deps에 `trustProxy?: boolean`을 더한다.
     - 참이면 `(_address, hop) => hop === 0`, 아니면 `false`를 http와 https 두 갈래에 모두 준다.
     - 숫자를 쓰지 않는 까닭(Fastify 5.12.8이 머리글을 믿지 않는다)을 주석에 적는다.
-  - [ ] T1.4 — Wire TRUST_PROXY in index.ts and compose.prod.yml
+  - [x] T1.4 — Wire TRUST_PROXY in index.ts and compose.prod.yml
     - `packages/server/src/index.ts`의 `buildApp` 호출에 `trustProxy: config.TRUST_PROXY` 한 줄을 더한다.
     - `compose.prod.yml`의 `server.environment`에 `TRUST_PROXY: 'true'`를 더하고, 포트를 열지 않아 바로 앞이 늘 `web`이라는 까닭을 한 줄 주석으로 적는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/config/envHttp.test.ts src/app.trustProxy.test.ts src/app.test.ts`가 exit 0이고 `Test Files  3 passed (3)`을 찍는다.
-  - [ ] T1.1의 시험이 구현하기 전에 실패한 출력을 Story 보고에 남겼다.
-  - [ ] `grep -n 'trustProxy: config.TRUST_PROXY' packages/server/src/index.ts`가 한 줄을 찍는다.
-  - [ ] `grep -n "TRUST_PROXY: 'true'" compose.prod.yml`이 한 줄을 찍는다.
-  - [ ] 전체 검사가 exit 0이다.
+  - [x] `pnpm --filter server exec vitest run src/config/envHttp.test.ts src/app.trustProxy.test.ts src/app.test.ts`가 exit 0이고 `Test Files  3 passed (3)`을 찍는다.
+  - [x] T1.1의 시험이 구현하기 전에 실패한 출력을 Story 보고에 남겼다.
+  - [x] `grep -n 'trustProxy: config.TRUST_PROXY' packages/server/src/index.ts`가 한 줄을 찍는다.
+  - [x] `grep -n "TRUST_PROXY: 'true'" compose.prod.yml`이 한 줄을 찍는다.
+  - [x] 전체 검사가 exit 0이다.
+- **Done**: fd027a1dfe78900a08f149b20283ce705d495da5
 - **Commit**: `feat(server): 프록시 뒤에서 접속한 쪽의 주소를 읽는다`
   ```
   TRUST_PROXY가 true일 때만 바로 앞의 연결 하나를 믿는다. 기본은 믿지 않는다.

@@ -307,6 +307,10 @@ async function boot(): Promise<void> {
     bankWiringInputs,
     logLevel: config.LOG_LEVEL,
     trustProxy: config.TRUST_PROXY,
+    httpRateLimit: {
+      capacity: config.HTTP_RATE_CAPACITY,
+      refillPerSec: config.HTTP_RATE_REFILL_PER_SEC,
+    },
   })
   registerSessionRoutes(app, { ...sessionRoutes, sessionAuth: sessionAuthDeps.sessionAuth })
   const upgradeSockets = trackUpgradeSockets(app)
