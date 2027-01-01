@@ -57,7 +57,7 @@ describe('CharacterRepository.findAccountRefByName (integration)', () => {
 
   it.each([
     { deleted: 'Kim', living: 'kim', input: 'kim' },
-    { deleted: 'kIm', living: 'Kim', input: 'kIm' },
+    { deleted: 'kIm', living: 'kim', input: 'kIm' },
   ])(
     '지운 $deleted이 앞 순위여도 살아 있는 $living을 고른다',
     async ({ deleted, living, input }) => {
