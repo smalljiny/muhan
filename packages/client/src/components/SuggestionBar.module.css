@@ -50,7 +50,7 @@
   color: var(--color-text-heading);
 }
 
-/* 채우기만 하는 버튼 끝의 `›`. 글자 크기와 줄 높이는 버튼의 것을 물려받는다. */
+/* 채우기만 하는 버튼 끝의 `›`. 처음 들어온 사람의 안내의 앞 칸에도 쓴다. 글자 크기와 줄 높이는 놓인 자리의 것을 물려받는다. */
 .next {
   margin-left: 4px;
   color: var(--color-text-muted);

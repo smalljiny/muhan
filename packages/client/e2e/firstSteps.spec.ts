@@ -4,6 +4,7 @@ import type { ServerEvent } from 'shared/protocol'
 import { makeRoom, roomEvent } from '../src/test/roomFixtures.testutil'
 import { makeStats, statsEvent } from '../src/test/statsFixtures.testutil'
 import { serveGame } from './fakeGameServer'
+import { saveTextSize } from './screenFit'
 
 // 처음 들어온 사람의 안내 e2e — jsdom에는 레이아웃이 없어 단위 테스트가 볼 수 없는 스크롤 자리와 넘침, 그리고 새로 고친
 // 뒤를 본다. 게임 소켓을 가짜 서버로 바꿔 compose 스택과 dev 로그인이 없어도 된다.
@@ -214,4 +215,37 @@ test('폭 320px의 `더 크게`: 가로로 넘치지 않고 닫는 버튼이 잘
 
   await dismissButton(page).click()
   await expect(steps(page)).toHaveCount(0)
+})
+
+test.describe('터치 배치', () => {
+  test.use({ hasTouch: true })
+
+  /** 터치 글의 마지막 줄. 재기 전에 터치 글로 그려졌는지도 이것으로 본다. */
+  const lastEffect = (page: Page) => steps(page).getByText('지도, 소지품, 도움말을 엽니다')
+
+  test('390×664: 막 들어온 화면에서 안내가 다 보인다', async ({ page }) => {
+    await enter(page, SHORT_PHONE, 0)
+    await expect(lastEffect(page)).toBeVisible()
+
+    const { top, bottom } = await insets(page)
+    expect(top).toBeGreaterThanOrEqual(0)
+    expect(bottom).toBeGreaterThanOrEqual(0)
+  })
+
+  test('320×568: 로그가 낮아도 막 들어온 화면에 안내의 아래쪽 끝이 보인다', async ({ page }) => {
+    await enter(page, SMALL_PHONE, 0)
+    await expect(lastEffect(page)).toBeVisible()
+
+    await expect(lastEffect(page)).toBeInViewport({ ratio: 1 })
+    expect((await insets(page)).bottom).toBeGreaterThanOrEqual(0)
+  })
+
+  test('폭 320px의 `더 크게`: 가로로 넘치지 않는다', async ({ page }) => {
+    await saveTextSize(page, 'larger')
+    await enter(page, NARROW_PHONE, 0)
+    await expect(dismissButton(page)).toHaveCSS('font-size', '20px')
+    await expect(lastEffect(page)).toBeVisible()
+
+    expect(await sidewaysOverflows(page)).toEqual([])
+  })
 })
