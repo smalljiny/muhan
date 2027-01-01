@@ -215,11 +215,11 @@ pnpm knip
   마지막 명령은 개인정보라 싣지 않는다. (#533)
   ```
 
-### [ ] Story 5: `*제한`으로 계정을 막고 푼다
+### [x] Story 5: `*제한`으로 계정을 막고 푼다
 - **Type**: tdd
 - **Goal**: `restrict`가 계정의 상태를 저장한 뒤 그 계정의 접속을 모두 끊고, `해제`로 푼다.
 - **Tasks**:
-  - [ ] T5.1 — 판정, 끊기, 문구의 시험을 먼저 쓰고 실패를 확인한다
+  - [x] T5.1 — 판정, 끊기, 문구의 시험을 먼저 쓰고 실패를 확인한다
     - `packages/server/src/auth/assertRole.test.ts`: `outranks`의 역할 16쌍. 모르는 역할이 섞이면 거짓이다
     - 새 파일 `packages/server/src/ws/handlers/admin.restrict.test.ts`. 스펙 §3.5의 거부 표 여섯 줄을 모두 본다. 문법은 단어 0개, 3개, 둘째가 `해제`가 아닌 것을 따로 본다
     - 차례: 상태 저장이 끝나기 전에는 끊지 않는다. 저장이 던지면 아무도 끊지 않고 `error{internal}`, `failed`다
@@ -229,30 +229,31 @@ pnpm knip
     - `packages/server/src/ws/adminSessions.test.ts`: 게임 안, 끊겨 기다리는 중, 캐릭터 고르는 중, 들어가는 중인 접속이 모두 끊긴다. 다른 계정은 그대로다. 접속 하나를 끊다가 던져도 나머지를 끊는다. 모든 접속에 `closed`가 먼저 선다
     - 사유 목록: `liveSessionLifecycleAdapter.test.ts:98`, `liveSessionLifecycleAdapter.playTime.test.ts:52`, `worldNoticeWiring.test.ts:126`, `followGroupWiring.test.ts:157`에 `restricted`
     - `packages/client/src/components/describeAdminEvent.test.ts`: 막은 문구와 푼 문구
-  - [ ] T5.2 — restrict 동작과 restricted 결과를 더한다
+  - [x] T5.2 — restrict 동작과 restricted 결과를 더한다
     - `adminCommands.ts`의 `args`는 빈 글이 아닌 단어의 목록이고 비어도 된다. `adminEvents.ts`에 `restricted{name, released}`, `describeAdminEvent.ts`에 두 문구를 더한다
     - `GameLogRow.tsx`의 여러 줄 표시에 한 줄 문구가 들어가도 보기 흉하지 않은지 확인한다
-  - [ ] T5.3 — outranks를 더하고 adminStore에 대상 찾기와 상태 쓰기를 더한다
+  - [x] T5.3 — outranks를 더하고 adminStore에 대상 찾기와 상태 쓰기를 더한다
     - `outranks(actor, target)`은 등급이 더 높을 때만 참이다
     - 대상은 `findAccountRefByName`으로 찾고 계정을 읽어 역할과 상태를 얻는다
-  - [ ] T5.4 — 제한의 판정을 만든다
+  - [x] T5.4 — 제한의 판정을 만든다
     - 새 파일 `packages/server/src/admin/restrictAccount.ts`. 저장소와 접속 묶음을 주입받고 소켓을 모른다
-  - [ ] T5.5 — 한 계정의 접속을 모두 끊는 함수를 만든다
+  - [x] T5.5 — 한 계정의 접속을 모두 끊는 함수를 만든다
     - `adminSessions.ts`. ① 그 계정의 모든 접속에 `closed`를 세운다 ② 등록된 세션은 `resolveDisconnect(binding, 'restricted')` ③ 남은 접속은 `cleanupConnection`과 `close`
     - 기다리는 접속이 있는지는 등록된 세션과 `connections`를 함께 본다. 이미 `closed`인 접속은 세지 않는다
     - `plugin.ts`에서 `resolveDisconnect`를 명령 묶음보다 앞으로 옮긴다. 옮기는 것 말고는 바꾸지 않는다
-  - [ ] T5.6 — 종결 사유를 더하고 낡는 주석을 고친다
+  - [x] T5.6 — 종결 사유를 더하고 낡는 주석을 고친다
     - `ws/sessionRegistry.ts` 28-29행. 사유로 갈리는 곳이 `shutdown`뿐인지 grep으로 다시 확인한다
     - `repo/accountRepository.ts`의 `setStatus` 위 주석(막는 명령이 없고 열린 연결은 끊지 않는다는 설명)
-  - [ ] T5.7 — 평소의 종결과 서버 종료가 그대로인지 확인한다
+  - [x] T5.7 — 평소의 종결과 서버 종료가 그대로인지 확인한다
 - **Completion Criteria**:
-  - [ ] RED 확인: T5.1의 시험이 T5.2~T5.6 전에 실패한다
-  - [ ] `pnpm --filter server exec vitest run src/auth/assertRole.test.ts src/ws/handlers/admin.test.ts src/ws/handlers/admin.restrict.test.ts src/ws/adminSessions.test.ts src/ws/liveSessionLifecycleAdapter.test.ts src/ws/liveSessionLifecycleAdapter.playTime.test.ts src/ws/worldNoticeWiring.test.ts src/ws/followGroupWiring.test.ts`가 통과하고 `Test Files`가 8이다
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/adminCommands.test.ts src/protocol/adminEvents.test.ts`가 통과하고 `Test Files`가 2다
-  - [ ] `pnpm --filter client exec vitest run src/components/describeAdminEvent.test.ts`가 통과하고 `Test Files`가 1이다
-  - [ ] 평소의 종결과 서버 종료가 그대로다: `pnpm --filter server exec vitest run src/ws/resolveDisconnect.test.ts src/ws/sessionQuit.test.ts src/ws/quitLiveWorld.integration.test.ts src/ws/pluginTakeover.integration.test.ts src/ws/shutdown.integration.test.ts src/ws/shutdownLanes.integration.test.ts`가 기대값을 고치지 않고 통과하고 `Test Files`가 6이다
-  - [ ] 거부 문구 여섯 가지가 스펙 §3.5의 표와 글자까지 같다
-  - [ ] 바꾼 파일의 서식과 전체 검사가 통과한다
+  - [x] RED 확인: T5.1의 시험이 T5.2~T5.6 전에 실패한다
+  - [x] `pnpm --filter server exec vitest run src/auth/assertRole.test.ts src/ws/handlers/admin.test.ts src/ws/handlers/admin.restrict.test.ts src/ws/adminSessions.test.ts src/ws/liveSessionLifecycleAdapter.test.ts src/ws/liveSessionLifecycleAdapter.playTime.test.ts src/ws/worldNoticeWiring.test.ts src/ws/followGroupWiring.test.ts`가 통과하고 `Test Files`가 8이다
+  - [x] `pnpm --filter shared exec vitest run src/protocol/adminCommands.test.ts src/protocol/adminEvents.test.ts`가 통과하고 `Test Files`가 2다
+  - [x] `pnpm --filter client exec vitest run src/components/describeAdminEvent.test.ts`가 통과하고 `Test Files`가 1이다
+  - [x] 평소의 종결과 서버 종료가 그대로다: `pnpm --filter server exec vitest run src/ws/resolveDisconnect.test.ts src/ws/sessionQuit.test.ts src/ws/quitLiveWorld.integration.test.ts src/ws/pluginTakeover.integration.test.ts src/ws/shutdown.integration.test.ts src/ws/shutdownLanes.integration.test.ts`가 기대값을 고치지 않고 통과하고 `Test Files`가 6이다
+  - [x] 거부 문구 여섯 가지가 스펙 §3.5의 표와 글자까지 같다
+  - [x] 바꾼 파일의 서식과 전체 검사가 통과한다
+- **Done**: 847b888fc089792062c26cd89a23c20a9a89ae16
 - **Commit**: `feat(server): 계정을 막고 그 계정의 접속을 바로 끊는다`
   ```
   상태를 먼저 저장하고 끊는다. 게임에 들어가는 중인 접속도 닫힌 것으로

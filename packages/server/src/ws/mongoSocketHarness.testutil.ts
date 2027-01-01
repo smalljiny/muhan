@@ -114,6 +114,7 @@ type MongoSocketAppOptions = Pick<
   | 'fingerStore'
   | 'voteStore'
   | 'familyStore'
+  | 'adminStore'
   | 'houseDirectory'
   | 'houseInviteStore'
   | 'worldMap'
