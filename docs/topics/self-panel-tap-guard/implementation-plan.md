@@ -29,11 +29,11 @@
 
 ## Story List
 
-### [ ] Story 1: 소지품 구역에 누르던 자리의 막음을 둔다
+### [x] Story 1: 소지품 구역에 누르던 자리의 막음을 둔다
 - **Type**: tdd
 - **Goal**: `InventoryPanel`이 선택 속성 `guardsTaps`를 받으면, 누르던 자리로 온 다른 일의 버튼의 누름을 버린다.
 - **Tasks**:
-  - [ ] T1.1 — InventoryPanel.tapGuard.test.tsx에 막는 누름과 보내는 누름의 테스트를 쓴다
+  - [x] T1.1 — InventoryPanel.tapGuard.test.tsx에 막는 누름과 보내는 누름의 테스트를 쓴다
     - 새 파일 `packages/client/src/components/InventoryPanel.tapGuard.test.tsx`. 모양은 `RoomPanel.tapGuard.test.tsx`를 따른다: `alignClocks(0)`, `tapAt`·`enterAt`(`suggestionBar.testutil.tsx`), `makeItemView`(`inventoryFixtures.testutil.ts`), 보낸 일을 `마셔 p1`처럼 모으는 `renderPanel(first, guardsTaps?)`와 `show(next)`
     - `tapAt`은 이름으로 버튼 하나를 찾으므로, 한 화면에 이름이 같은 버튼이 하나뿐이게 소지품을 준다
     - 막는다(5000에 누르고 소지품을 바꿔 5100에 같은 자리를 누른다)
@@ -57,29 +57,30 @@
       - 키보드로 누른 것. 그 뒤의 손가락 누름은 그대로 막는다
       - `guardsTaps`를 주지 않은 때
     - 경계: 699ms, 옆과 아래로 23px, `detail`이 2인 것은 막는다. 막은 누름부터 다시 잰다(5699, 6398에 막고 7098에 보낸다)
-  - [ ] T1.2 — 고치기 전 코드에서 막는 테스트가 실패하는 것을 본다
+  - [x] T1.2 — 고치기 전 코드에서 막는 테스트가 실패하는 것을 본다
     - 실패해야 하는 것: "막는다"의 모든 줄, 막는 경계, 다시 재기, 키보드 테스트의 뒷부분. 모두 기대보다 더 많이 보내서 실패해야 한다
     - 전에도 통과하는 것: "보낸다"의 나머지. 지금 동작을 지키는 테스트라 RED의 근거로 세지 않는다
     - Vitest는 타입을 보지 않으므로 속성을 만들기 전에도 돌아간다
-  - [ ] T1.3 — InventoryPanel에 guardsTaps를 더하고 모든 행 버튼의 누름을 거른다
+  - [x] T1.3 — InventoryPanel에 guardsTaps를 더하고 모든 행 버튼의 누름을 거른다
     - `InventoryPanelProps`에 `guardsTaps?: boolean`을 두고 기본값은 `false`로 한다
     - `useStrayTapGuard(guardsTaps)`는 `InventoryPanel`에서 한 번만 부르고 `CarriedSection`, `EquippedSection`, `ItemRow`로 내려 준다. 구역마다 부르면 기억이 나뉜다
     - `CarriedEntry`에 `name`을 더하고 `groupCarried`에서 `group.name`으로 채운다
     - `RowButton`에 `tapKey`를 더하고 `carriedButtons`와 `EquippedSection`이 위 표대로 만든다. `ItemRow`는 `isStrayTap(event, tapKey)`가 거짓일 때만 `onAction(objectId)`를 부른다
     - 콜백이 받는 값, 버튼의 차례와 이름, 클래스, DOM은 바꾸지 않는다
     - `useStrayTapGuard.ts`는 고치지 않는다
-  - [ ] T1.4 — 키를 잘못 만들면 테스트가 잡는지 확인하고 되돌린다
+  - [x] T1.4 — 키를 잘못 만들면 테스트가 잡는지 확인하고 되돌린다
     - 키의 이름 자리를 잠깐 `entry.id`로, 다음에는 `entry.text`로 바꿔 묶음 이어 쓰기가 실패하는지 본다
-  - [ ] T1.5 — InventoryPanel.tsx의 머리 주석에 막음과 같은 일의 기준을 적는다
+  - [x] T1.5 — InventoryPanel.tsx의 머리 주석에 막음과 같은 일의 기준을 적는다
     - `RoomPanel.tsx`의 머리 주석처럼 쓴다. 터치 배치에서 켠다는 것, 종류와 이름이 같으면 같은 일이라는 것, `objectId`와 행의 글로 비교하지 않는 까닭, 키보드는 막지도 기억하지도 않는다는 것
 - **Completion Criteria**:
-  - [ ] 구현 전에 T1.2의 막는 테스트가 실패한 출력을 확인했다
-  - [ ] T1.4에서 키를 `id`와 행의 글로 바꿨을 때 묶음 이어 쓰기 테스트가 실패한 것을 확인하고 되돌렸다
-  - [ ] `pnpm --filter client exec vitest run src/components/InventoryPanel`이 통과한다(새 파일과 지금 있는 세 파일)
-  - [ ] `pnpm --filter client type-check`와 `pnpm --filter client lint`가 통과한다
-  - [ ] `pnpm exec prettier --check packages/client/src/components/InventoryPanel.tsx packages/client/src/components/InventoryPanel.tapGuard.test.tsx`가 통과한다
-  - [ ] 커밋 전에 `git diff HEAD --stat --diff-filter=MD -- 'packages/client/*.test.ts' 'packages/client/*.test.tsx' 'packages/client/*.spec.ts'`의 출력이 비어 있다(지금 있는 테스트를 고치지 않았다)
-  - [ ] `git diff HEAD --stat -- packages/client/src/components/useStrayTapGuard.ts`의 출력이 비어 있다
+  - [x] 구현 전에 T1.2의 막는 테스트가 실패한 출력을 확인했다
+  - [x] T1.4에서 키를 `id`와 행의 글로 바꿨을 때 묶음 이어 쓰기 테스트가 실패한 것을 확인하고 되돌렸다
+  - [x] `pnpm --filter client exec vitest run src/components/InventoryPanel`이 통과한다(새 파일과 지금 있는 세 파일)
+  - [x] `pnpm --filter client type-check`와 `pnpm --filter client lint`가 통과한다
+  - [x] `pnpm exec prettier --check packages/client/src/components/InventoryPanel.tsx packages/client/src/components/InventoryPanel.tapGuard.test.tsx`가 통과한다
+  - [x] 커밋 전에 `git diff HEAD --stat --diff-filter=MD -- 'packages/client/*.test.ts' 'packages/client/*.test.tsx' 'packages/client/*.spec.ts'`의 출력이 비어 있다(지금 있는 테스트를 고치지 않았다)
+  - [x] `git diff HEAD --stat -- packages/client/src/components/useStrayTapGuard.ts`의 출력이 비어 있다
+- **Done**: b5bef2aea342ffaee6d83dab0c750d82c9167656
 - **Commit**: `feat(client): 소지품 구역에 누르던 자리로 온 버튼의 막음을 둔다`
   ```
   선택 속성 guardsTaps가 참이면, 이어 두드리던 자리로 온 다른 일의 누름을 버린다.
