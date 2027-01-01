@@ -3,7 +3,7 @@ import { serverEventSchema } from './events.js'
 
 describe('serverEventSchema (server→client 봉투)', () => {
   describe('world:room', () => {
-    /** 확장 계약(9필드)의 최소 유효 페이로드 — 케이스별로 필요한 필드만 덮어쓴다. */
+    /** 확장 계약(10필드)의 최소 유효 페이로드 — 케이스별로 필요한 필드만 덮어쓴다. */
     const baseRoom = {
       type: 'world:room',
       roomId: 0,
@@ -15,6 +15,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
       items: [],
       creatures: [],
       trainingClass: null,
+      services: [],
     }
 
     it('roomId 0 + 빈 문자열 name·longDesc + 빈 배열 3종이 있으면 통과한다', () => {
@@ -41,6 +42,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
         items: [{ instanceId: 'obj-1', name: '단검' }],
         creatures: [{ instanceId: 'crt-1', name: '쥐', level: 1, unkillable: false }],
         trainingClass: null,
+        services: [],
       })
       expect(parsed.success).toBe(true)
       if (parsed.success && parsed.data.type === 'world:room') {
@@ -110,7 +112,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
       expect(serverEventSchema.safeParse({ ...baseRoom, obscured }).success).toBe(false)
     })
 
-    // 9필드 전량이 required다 — 하나라도 빠지면 거부한다.
+    // 10필드 전량이 required다 — 하나라도 빠지면 거부한다.
     it.each([
       'roomId',
       'name',
@@ -121,6 +123,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
       'items',
       'creatures',
       'trainingClass',
+      'services',
     ] as const)('%s가 없으면 거부한다 (required)', (key) => {
       const { [key]: _omitted, ...without } = baseRoom
       expect(serverEventSchema.safeParse(without).success).toBe(false)
@@ -211,6 +214,26 @@ describe('serverEventSchema (server→client 봉투)', () => {
 
     it.each([0, 9, -1, 1.5, '1', true])('trainingClass가 %j이면 거부한다', (trainingClass) => {
       expect(serverEventSchema.safeParse({ ...baseRoom, trainingClass }).success).toBe(false)
+    })
+
+    it.each([
+      { services: [] },
+      { services: ['shop'] },
+      { services: ['bank'] },
+      { services: ['post'] },
+      { services: ['shop', 'bank', 'post'] },
+    ])('services가 $services이면 값을 보존한다', ({ services }) => {
+      const event = { ...baseRoom, services }
+      expect(serverEventSchema.parse(event)).toEqual(event)
+    })
+
+    it.each([
+      { services: ['inn'] },
+      { services: [null] },
+      { services: 'shop' },
+      { services: null },
+    ])('services가 $services이면 거부한다', ({ services }) => {
+      expect(serverEventSchema.safeParse({ ...baseRoom, services }).success).toBe(false)
     })
 
     it('중첩 객체의 알 수 없는 키를 거부한다 (strict)', () => {

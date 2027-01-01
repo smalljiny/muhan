@@ -191,5 +191,9 @@
  *
  * 97 — equip-buttons: 소지품 항목(InventoryItemView)에 착용 명령의 종류 equipVerb. 선택 필드지만 strict 객체라 구버전이
  * 모르는 키로 거부한다. 병합 직전 develop 값(96) + 1이며, 앞서면 develop + 1로 다시 매긴다.
+ *
+ * 98 — room-service-buttons: world:room과 info:result{action:'look', kind:'room'}의 필수 services(상점, 은행, 우체국).
+ * strict 객체의 필수 필드 추가로 구버전과 서로 거부한다. 병합 직전 develop 값(97) + 1이며, 앞서면 develop + 1로 다시
+ * 매긴다.
  */
-export const PROTOCOL_VERSION = 97
+export const PROTOCOL_VERSION = 98

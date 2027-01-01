@@ -148,6 +148,7 @@ const ROOM_VIEW = {
   items: [{ instanceId: 'i1', name: '장검' }],
   creatures: [ROOM_CREATURE],
   trainingClass: null,
+  services: [],
 }
 
 const LOOK_ITEM = {
@@ -196,6 +197,7 @@ const LOOK_VALID: ReadonlyArray<Record<string, unknown>> = [
       items: [],
       creatures: [],
       trainingClass: null,
+      services: [],
     },
   },
   { type: 'info:result', action: 'look', kind: 'room', view: { ...ROOM_VIEW, obscured: 'dark' } },
@@ -207,6 +209,12 @@ const LOOK_VALID: ReadonlyArray<Record<string, unknown>> = [
     view: { ...ROOM_VIEW, creatures: [{ ...ROOM_CREATURE, unkillable: true }] },
   },
   { type: 'info:result', action: 'look', kind: 'room', view: { ...ROOM_VIEW, trainingClass: 8 } },
+  {
+    type: 'info:result',
+    action: 'look',
+    kind: 'room',
+    view: { ...ROOM_VIEW, services: ['shop', 'bank', 'post'] },
+  },
   LOOK_ITEM,
   {
     ...LOOK_ITEM,
@@ -317,6 +325,13 @@ const LOOK_INVALID: ReadonlyArray<readonly [string, Record<string, unknown>]> = 
         },
       ] as const,
   ),
+  ...[['inn'], undefined].map(
+    (services) =>
+      [
+        `room view services ${JSON.stringify(services)}`,
+        { type: 'info:result', action: 'look', kind: 'room', view: { ...ROOM_VIEW, services } },
+      ] as const,
+  ),
   [
     'room에 item 필드',
     { type: 'info:result', action: 'look', kind: 'room', view: ROOM_VIEW, name: '광장' },
@@ -360,8 +375,24 @@ describe('infoResultEventSchema (look)', () => {
  * 누구(who)·사용자검색(whois) 결과(info-who-list 스펙 §3.3). 서버는 정수 코드만 싣고 문구·열 배치는
  * 클라이언트가 그린다. familyId 0("패거리 없음")은 null로, 모르는 familyName도 null로 싣는다.
  */
-const WHO_PLAYER = { name: 'Alice', marked: false, level: 7, class: 4, race: 1, familyId: 3, familyName: '낭인' }
-const WHOIS_BASE = { type: 'info:result', action: 'whois', name: 'Alice', level: 7, class: 4, race: 1, age: 18 }
+const WHO_PLAYER = {
+  name: 'Alice',
+  marked: false,
+  level: 7,
+  class: 4,
+  race: 1,
+  familyId: 3,
+  familyName: '낭인',
+}
+const WHOIS_BASE = {
+  type: 'info:result',
+  action: 'whois',
+  name: 'Alice',
+  level: 7,
+  class: 4,
+  race: 1,
+  age: 18,
+}
 
 const WHO_VALID: ReadonlyArray<Record<string, unknown>> = [
   { type: 'info:result', action: 'who', layout: 'wide', players: [WHO_PLAYER] },

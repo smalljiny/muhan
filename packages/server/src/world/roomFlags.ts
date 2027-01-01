@@ -9,6 +9,7 @@
  * 상점 방 3종(RSHOPP·RPAWNS·RREPAI)은 상점 명령 판정이 쓴다. RDUMPR와 비트가 겹치지 않는다(mtype.h:304-308 순서 그대로).
  * moveGates.ts의 RNOKIL(11)·RSUVIV(36)·RONEPL(14)·RTWOPL(15)·RTHREE(16)와 비트 충돌 없음
  * (RNOMAG 17은 RTHREE 16 바로 위 — mtype.h 방 플래그 표 순서 그대로).
+ * 상점(RSHOPP)·은행(RBANK)·우체국(RPOSTO)은 world/roomView.ts가 방 뷰의 시설(`services`)로도 싣는다.
  * 어둠 방 2종(RDARKR 8·RDARKN 9)은 RREPAI 7과 RPOSTO 10 사이라 위 비트들과 겹치지 않는다(mtype.h:309-310).
  * world/roomSight.ts의 방 어둠 판정이 쓴다.
  */

@@ -49,6 +49,7 @@ describe('emitEntryView', () => {
       items: [],
       creatures: [],
       trainingClass: null,
+      services: [],
     }
     const fighting = { type: 'combat:state' as const, fighting: true, opponentIds: ['7:m0'] }
     const liveWorld = makeLiveWorld(view, fighting)

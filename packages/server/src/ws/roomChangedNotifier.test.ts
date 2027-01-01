@@ -145,6 +145,7 @@ describe('createRoomChangedNotifier', () => {
       items: [],
       creatures: [],
       trainingClass: null,
+      services: [],
       obscured: 'blind',
       refresh: true,
     })

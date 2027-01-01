@@ -203,6 +203,7 @@ describe('createGoHandler — 성공 응답', () => {
       items: [],
       creatures: [],
       trainingClass: null,
+      services: [],
     })
     expect(h.doc()).toMatchObject({ currentRoom: TARGET, trapPrepare: { active: false } })
     expect(h.order).toEqual([`mark:${TARGET}:false`])

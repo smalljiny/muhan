@@ -27,7 +27,7 @@ export interface SessionLiveWorld {
     run: () => T,
   ): { readonly result: T; readonly released: LiveCharacter | undefined }
   /**
-   * 방 뷰 파생 — world:room이 싣는 필드 전량(id·이름·설명·출구·점유자·아이템·몬스터)을 돌려준다.
+   * 방 뷰 파생 — world:room이 싣는 필드 전량(shared `roomViewShape`)을 돌려준다.
    * 반환 타입을 shared 와이어 계약에서 파생해 FSM이 셸 모듈 타입(`world/roomView.ts`)에 의존하지 않는다
    * (3층 경계 유지). 셸측 구현(`buildRoomSummary`)이 같은 계약에서 파생한 `RoomView`를 돌려 구조적으로 맞물린다.
    * `observerId`는 뷰를 받는 캐릭터다 — 숨은(PHIDDN) 다른 점유자를 그 관찰자 기준으로 뺀다(#247).
