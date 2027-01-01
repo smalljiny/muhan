@@ -5,6 +5,8 @@ import { expandAlias } from './expandAlias.js'
 import { interpretCommandLine } from './interpretCommandLine.js'
 import { isRoomSay } from './roomSay.js'
 
+/** 한 캐릭터가 둘 수 있는 버튼의 수. */
+export const FAVORITES_MAX = 5
 const CANDIDATES_MAX = 10
 /** 코드 포인트로 센다. */
 const TEXT_MAX = 80
@@ -18,12 +20,17 @@ interface FavoriteCandidatesInput {
   readonly favorites: readonly string[]
 }
 
+/** 앞뒤 공백을 뗀 글. 비었거나 너무 길어 버튼으로 둘 수 없으면 null이다. */
+export function favoriteText(value: string): string | null {
+  const text = value.trim()
+  return text === '' || [...text].length > TEXT_MAX ? null : text
+}
+
 /** `암호 북`이나 `암호 비밀!`은 다른 명령으로 풀리므로, `암호`가 든 줄은 풀지 않고 뺀다. */
 const isSafeCommand = (line: string): boolean =>
   !line.includes(PASSWORD_WORD) && interpretCommandLine(line).kind === 'command'
 
 function isFavorable(text: string, aliases: readonly AliasEntry[]): boolean {
-  if (text === '' || [...text].length > TEXT_MAX) return false
   const segments = expandAlias(aliases, text)
   // 친 글만 보면 본문이 `$* 암호`인 줄임말로 친 암호가 나온다.
   if (segments !== null) return segments.length > 0 && segments.every(isSafeCommand)
@@ -40,8 +47,8 @@ export function favoriteCandidates({
   const found: string[] = []
   for (const entry of [...history].reverse()) {
     if (found.length === CANDIDATES_MAX) break
-    const text = entry.trim()
-    if (seen.has(text)) continue
+    const text = favoriteText(entry)
+    if (text === null || seen.has(text)) continue
     seen.add(text)
     if (isFavorable(text, aliases)) found.push(text)
   }

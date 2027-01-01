@@ -48,11 +48,11 @@ pnpm knip
 
 ## Story List
 
-### [ ] Story 1: 최근에 쓴 명령에서 후보를 고르는 함수
+### [x] Story 1: 최근에 쓴 명령에서 후보를 고르는 함수
 - **Type**: tdd
 - **Goal**: 이전 명령, 줄임말 표, 이미 넣은 명령을 받아 고를 수 있는 글을 최근 것부터 10개까지 주는 순수 함수를 만든다.
 - **Tasks**:
-  - [ ] T1.1 — 후보 함수의 시험을 먼저 쓰고 실패를 확인한다
+  - [x] T1.1 — 후보 함수의 시험을 먼저 쓰고 실패를 확인한다
     - 새 파일 `packages/client/src/commandLine/favoriteCommands.test.ts`
     - 빠지는 것: `비밀 암호`와 `암호`(`reject`), `암호 비밀`과 모르는 명령(`passthrough`), `안녕 말`과 `안녕.`(방 말하기), 빈 글과 공백뿐인 글, 이미 넣은 글
     - 줄임말에서 빠지는 것: 본문이 `$* 암호`인 것, `암호 $*`인 것, `봐;$* 암호`처럼 조각 하나만 그런 것, 모르는 명령이 섞인 것, 펼친 조각이 없는 것
@@ -60,17 +60,18 @@ pnpm knip
     - 앞뒤 공백만 다른 글은 하나로 치고, 뗀 글을 준다. 이미 넣은 글과도 뗀 글로 견준다
     - 경계: 80자는 나오고 81자는 빠진다. 코드 포인트로 센다(BMP 밖의 글자를 넣은 줄임말 줄로 본다). 후보가 11개면 최근 10개다. 빠지는 글은 10개에 세지 않는다
     - 차례: 최근 것이 먼저이고, 겹친 글은 최근 자리다
-  - [ ] T1.2 — favoriteCandidates를 만든다
+  - [x] T1.2 — favoriteCandidates를 만든다
     - 새 파일 `packages/client/src/commandLine/favoriteCommands.ts`. 입력은 `{ history, aliases, favorites }`, `history`는 `useCommandHistory`의 `entries`처럼 오래된 것부터다
     - `expandAlias(aliases, text)`가 null이 아니면 펼친 조각이 하나 이상이고 모두 `interpretCommandLine(조각).kind === 'command'`일 때 통과한다. null이면 `interpretCommandLine(text).kind === 'command'`이고 `isRoomSay(text, aliases)`가 거짓일 때 통과한다. 모두 앞뒤 공백을 뗀 글로 판정한다
     - 10개를 채우면 더 해석하지 않는다. 입력을 바꾸지 않는다
     - 글을 다듬는 함수와 개수 상수는 아직 이 파일 안에서만 쓰므로 내보내지 않는다
 - **Completion Criteria**:
-  - [ ] RED 확인: T1.1의 시험이 T1.2 전에 실패한다
-  - [ ] `pnpm --filter client exec vitest run src/commandLine/favoriteCommands.test.ts src/commandLine/expandAlias.test.ts src/commandLine/roomSay.test.ts`가 통과하고 `Test Files`가 3이다
-  - [ ] 스펙 §3.1의 네 조건과 10개, 80자의 경계마다 시험이 하나 이상 있다
-  - [ ] `pnpm exec prettier --check packages/client/src/commandLine/favoriteCommands.ts packages/client/src/commandLine/favoriteCommands.test.ts`가 통과한다
-  - [ ] 전체 검사가 통과한다
+  - [x] RED 확인: T1.1의 시험이 T1.2 전에 실패한다
+  - [x] `pnpm --filter client exec vitest run src/commandLine/favoriteCommands.test.ts src/commandLine/expandAlias.test.ts src/commandLine/roomSay.test.ts`가 통과하고 `Test Files`가 3이다
+  - [x] 스펙 §3.1의 네 조건과 10개, 80자의 경계마다 시험이 하나 이상 있다
+  - [x] `pnpm exec prettier --check packages/client/src/commandLine/favoriteCommands.ts packages/client/src/commandLine/favoriteCommands.test.ts`가 통과한다
+  - [x] 전체 검사가 통과한다
+- **Done**: 4ba28f8e58d7cf798565771f757a69a00d703bcb
 - **Commit**: `feat(client): 최근에 쓴 명령에서 버튼으로 둘 후보를 고른다`
   ```
   모르는 명령, 로컬에서 거부하는 줄, 방 말하기를 빼 암호를 적은 글이
