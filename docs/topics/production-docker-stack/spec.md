@@ -51,7 +51,7 @@
 | `compose.prod.yml` | 세 서비스, 볼륨, 네트워크, 비밀 |
 | `deploy/Caddyfile` | HTTPS, 정적 파일, 넘기는 경로, 머리글, 시간 제한 |
 | `deploy/env.example` | 채울 환경 변수의 이름과 설명. 실제 값은 없다 |
-| `deploy/smoke.sh`, `deploy/compose.smoke.yml` | 검사와 그때만 겹치는 설정 |
+| `deploy/smoke.sh`, `deploy/smoke-client.mjs`, `deploy/compose.smoke.yml` | 검사, 소켓을 확인하는 보조 파일, 그때만 겹치는 설정 |
 | `docs/deploy.md` | 준비, 기동, 갱신, 백업, 복구, 운영 명령 |
 
 개발용 `Dockerfile.dev`와 `docker-compose.yml`은 바꾸지 않는다. e2e가 그것을 쓴다.
@@ -70,7 +70,7 @@
 - 나머지는 정적 파일이다. 없는 경로는 404이고 `index.html`로 돌리지 않는다. 클라이언트에 주소마다 다른 화면이 없다.
 - 캐시: 이름에 해시가 든 `/assets/*`는 1년(`immutable`), `index.html`은 `no-cache`다.
 - 머리글: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`. Google 로그인 창과의 연결을 끊는 `Cross-Origin-Opener-Policy`는 두지 않는다.
-- 시간 제한: 요청의 머리글과 본문을 읽는 시간은 각각 10초다. 이어진 게임 소켓은 끊지 않는다. 서버에 직접 닿는 길이 없으므로 서버의 `requestTimeout`은 그대로 둔다.
+- 시간 제한: 요청의 머리글은 10초, 본문까지 모두 읽는 시간도 10초다. 이어진 게임 소켓은 끊지 않는다. 서버에 직접 닿는 길이 없으므로 서버의 `requestTimeout`은 그대로 둔다.
 - 글 파일은 압축해 보낸다.
 
 ### 3.4 compose (G1, G2, G3)
@@ -91,7 +91,7 @@
 
 ### 3.6 검사 (G5)
 
-`deploy/smoke.sh`는 자기만의 compose 프로젝트 이름과 빈 포트로 스택을 띄우고, 끝나면 실패했을 때도 자기가 만든 컨테이너와 볼륨만 지운다. Firebase 값이 없으므로 `deploy/compose.smoke.yml`이 개발용 로그인을 켜고 주소를 `localhost`로 바꾼다. 개발용 로그인은 `NODE_ENV`가 `development`나 `test`일 때만 켜지므로 `NODE_ENV`, 시드 값(`DEV_SEED_COOKIE`, `DEV_SEED_ACCOUNT_ID`), 빈 포트를 담은 `WS_ALLOWED_ORIGINS`를 함께 덮어쓴다. compose가 요구하는 Firebase 값과 키 파일에는 가짜 값을 준다. 인증서는 Caddy가 스스로 만든 것을 쓴다.
+`deploy/smoke.sh`는 자기만의 compose 프로젝트 이름과 빈 포트로 스택을 띄우고, 끝나면 실패했을 때도 자기가 만든 컨테이너, 볼륨, 네트워크, 이미지만 지운다. Firebase 값이 없으므로 `deploy/compose.smoke.yml`이 개발용 로그인을 켜고 주소를 `localhost`로 바꾼다. 개발용 로그인은 `NODE_ENV`가 `development`나 `test`일 때만 켜지므로 `NODE_ENV`, 시드 값(`DEV_SEED_COOKIE`, `DEV_SEED_ACCOUNT_ID`), 빈 포트를 담은 `WS_ALLOWED_ORIGINS`를 함께 덮어쓴다. compose가 요구하는 Firebase 값과 키 파일에는 가짜 값을 준다. 인증서는 Caddy가 스스로 만든 것을 쓴다.
 
 | 확인 | 목표 |
 |---|---|
