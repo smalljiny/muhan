@@ -9,7 +9,9 @@ import { FIRST_STEPS_DISMISSED } from './components/firstStepsStorage'
 import { TIPS } from './components/firstTimeTips'
 import { driveToEntered, driveToResumed, emit, makeFakeSocket } from './test/appHarness.testutil'
 import { openExtraInputs } from './test/extraInputs.testutil'
+import { menuButton, menuItem } from './test/gameMenu.testutil'
 import { button, PHONE, queryButton } from './test/phoneKeyboard.testutil'
+import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import { SERVER_EVENT_SAMPLES as S } from './test/serverEventSamples.testutil'
 import { makeStats, statsEvent } from './test/statsFixtures.testutil'
 import { stubViewport } from './test/viewport.testutil'
@@ -191,13 +193,28 @@ describe('App 처음 생긴 일의 안내 — 터치 배치', () => {
     const viewport = stubViewport(PHONE, { coarse })
     const { latest } = renderEntered()
     for (const kind of KINDS) emit(latest(), EVENTS[kind])
-    return viewport
+    return { ...viewport, latest }
   }
 
   it('버튼으로 하는 법을 적는다', () => {
     renderPhone({ coarse: true })
 
     expect(tipTexts()).toEqual(KINDS.map(touchTipText))
+  })
+
+  it('안내에 적은 버튼이 실제로 있다', () => {
+    const { latest } = renderPhone({ coarse: true })
+    // 직업에 맞는 수련장에서만 `수련`이 나온다.
+    emit(latest(), roomEvent(makeRoom({ trainingClass: makeStats().class })))
+    const quoted = (element: HTMLElement) => `'${element.textContent}'`
+
+    expect(TIPS.fight.touchText).toContain(quoted(button('도망')))
+    expect(TIPS.train.touchText).toContain(quoted(button('수련')))
+    for (const kind of ['tell', 'mail', 'item'] as const) {
+      expect(TIPS[kind].touchText).toContain(quoted(button('입력')))
+    }
+    expect(TIPS.item.touchText).toContain(quoted(menuButton()))
+    expect(TIPS.item.touchText).toContain(quoted(menuItem('소지품')))
   })
 
   it('나온 안내는 터치 배치가 아니게 되어도 글과 수가 그대로다', () => {
