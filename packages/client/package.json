@@ -15,7 +15,8 @@
     "firebase": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "shared": "workspace:*"
+    "shared": "workspace:*",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@playwright/test": "catalog:",

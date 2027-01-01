@@ -120,6 +120,7 @@ services:
       - '443:443'
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:?.env에 게임의 주소를 채우세요}
+      FIREBASE_AUTH_DOMAIN: ${FIREBASE_AUTH_DOMAIN:?.env에 Firebase 인증 도메인을 채우세요}
     # caddy_data에 인증서가 있다. 지우면 다시 발급받아야 한다.
     volumes:
       - caddy_data:/data
