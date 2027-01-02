@@ -88,7 +88,7 @@
 
 import { MongoServerError } from 'mongodb'
 import { ZodError } from 'zod'
-import { DbOutage, type StartTimer } from './dbOutage.js'
+import { DbOutage, realStartTimer, type StartTimer } from './dbOutage.js'
 import { dirtyKey, type DirtyEntry } from './dirtyTracker.js'
 import type { SaveLogger } from './logger.js'
 import { isDbUnreachable } from '../db/isDbUnreachable.js'
@@ -172,12 +172,6 @@ export interface AsyncWriteQueueOptions {
 /** 기본 backoff sleep — 실제 setTimeout. */
 const realSleep = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms))
-
-/** 기본 쉬기 타이머 — 실제 setTimeout. */
-const realStartTimer: StartTimer = (ms, onFire) => {
-  const timer = setTimeout(onFire, ms)
-  return () => clearTimeout(timer)
-}
 
 export class AsyncWriteQueue {
   private readonly dispatch: DispatchMap

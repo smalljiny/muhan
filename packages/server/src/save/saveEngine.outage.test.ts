@@ -5,7 +5,7 @@ import type { CharacterRepository } from '../repo/characterRepository.js'
 import type { ObjectRepository } from '../repo/objectRepository.js'
 import type { WorldRepository } from '../repo/worldRepository.js'
 import { FakeClock } from '../util/clock.testutil.js'
-import { NOOP_LOGGER } from './logger.js'
+import { NOOP_LOGGER, type SaveLogger } from './logger.js'
 import { ManualTimers } from './manualTimers.testutil.js'
 import { SaveEngine } from './saveEngine.js'
 
@@ -15,7 +15,13 @@ const TEST_LIMIT_MS = 5_000
 /** shutdown이 거는 포기 시한(ms). */
 const DEADLINE_MS = 30_000
 
+/** shutdown이 열린 fence의 해제를 기다리는 상한(ms). */
+const FENCE_WAIT_MS = 5_000
+
 const C1 = { collection: 'characters', id: 'c1' } as const
+/** id에 구분자가 든 키 — 로그의 두 값이 `collection:id` 문자열을 쪼갠 값이 아님을 본다. */
+const C2_COLON = { collection: 'characters', id: 'c:2' } as const
+const B1 = { collection: 'bankAccounts', id: 'b1' } as const
 
 /** 백그라운드 워커가 진행하도록 남은 microtask/macrotask를 비운다. */
 const barrier = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
@@ -36,18 +42,13 @@ describe('SaveEngine — DB에 닿지 못하는 동안', { timeout: TEST_LIMIT_M
   let charUpdate: Mock<(id: string, patch: unknown) => Promise<void>>
   let engine: SaveEngine
 
-  beforeEach(() => {
-    clock = new FakeClock()
-    timers = new ManualTimers()
-    charUpdate = vi.fn((_id: string, _patch: unknown) =>
-      Promise.reject(new MongoNetworkError('연결 끊김')),
-    )
-    engine = new SaveEngine(
+  function makeEngine(logger: SaveLogger): SaveEngine {
+    const created = new SaveEngine(
       { updateById: charUpdate } as unknown as CharacterRepository,
       {} as unknown as BankRepository,
       {} as unknown as WorldRepository,
       {} as unknown as ObjectRepository,
-      NOOP_LOGGER,
+      logger,
       {
         clock,
         queueOptions: {
@@ -58,7 +59,17 @@ describe('SaveEngine — DB에 닿지 못하는 동안', { timeout: TEST_LIMIT_M
         },
       },
     )
-    engine.start()
+    created.start()
+    return created
+  }
+
+  beforeEach(() => {
+    clock = new FakeClock()
+    timers = new ManualTimers()
+    charUpdate = vi.fn((_id: string, _patch: unknown) =>
+      Promise.reject(new MongoNetworkError('연결 끊김')),
+    )
+    engine = makeEngine(NOOP_LOGGER)
   })
 
   /** c1을 주기 flush로 내보내 첫 시도가 실패하고 쉬는 데까지 간다. */
@@ -99,7 +110,7 @@ describe('SaveEngine — DB에 닿지 못하는 동안', { timeout: TEST_LIMIT_M
     engine.markDirty('characters', 'c1', { gold: 1 })
     const shutdown = engine.shutdown()
     await barrier()
-    expect(timers.activeDelays).toEqual([])
+    expect(timers.activeDelays).not.toContain(DEADLINE_MS)
 
     handle.release()
     await barrier()
@@ -107,6 +118,95 @@ describe('SaveEngine — DB에 닿지 못하는 동안', { timeout: TEST_LIMIT_M
     timers.advance(DEADLINE_MS)
     await shutdown
     expect(engine.peekPending('characters', 'c1')).toBeUndefined()
+  })
+
+  describe('fence 해제를 기다리는 상한', () => {
+    let logError: Mock<SaveLogger['error']>
+
+    beforeEach(() => {
+      charUpdate.mockResolvedValue(undefined)
+      logError = vi.fn<SaveLogger['error']>()
+      engine = makeEngine({ error: logError, info: () => undefined })
+    })
+
+    /** 로그마다 담긴 내용(남긴 순서). */
+    const loggedKeys = (): unknown[] => logError.mock.calls.map(([context]) => context)
+
+    it('5초가 지나면 열린 키를 로그에 남기고, 그 키를 쓰지 않은 채 다른 키를 쓰고 끝난다', async () => {
+      await engine.openFence([C1])
+      engine.markDirty('characters', 'c1', { gold: 1 })
+      engine.markDirty('characters', 'c3', { gold: 3 })
+      const shutdown = engine.shutdown()
+      const state = track(shutdown)
+      expect(timers.activeDelays).toEqual([FENCE_WAIT_MS])
+
+      timers.advance(FENCE_WAIT_MS - 1)
+      await barrier()
+      expect(state.done).toBe(false)
+      expect(logError).not.toHaveBeenCalled()
+      expect(charUpdate).not.toHaveBeenCalled()
+      expect(timers.activeDelays).not.toContain(DEADLINE_MS)
+
+      timers.advance(1)
+      expect(loggedKeys()).toEqual([C1])
+      expect(logError.mock.calls[0]?.[1]).toContain('은행 작업이 끝나지 않아')
+      await shutdown
+      expect(charUpdate.mock.calls).toEqual([['c3', { gold: 3 }]])
+      expect(engine.peekPending('characters', 'c1')).toEqual({ gold: 1 })
+      expect(timers.activeDelays).toEqual([])
+    })
+
+    it('그때 열려 있는 키마다 한 줄씩 남기고, 먼저 풀린 키는 남기지 않는다', async () => {
+      const released = await engine.openFence([{ collection: 'characters', id: 'c3' }])
+      await engine.openFence([C2_COLON, B1])
+      const state = track(engine.shutdown())
+      timers.advance(FENCE_WAIT_MS - 1)
+      released.release()
+      await barrier()
+      expect(state.done).toBe(false)
+
+      timers.advance(1)
+      await barrier()
+      expect(loggedKeys()).toEqual([C2_COLON, B1])
+      expect(state.done).toBe(true)
+    })
+
+    it('5초 전에 모두 풀리면 타이머를 지우고, 로그 없이 보류했던 변경을 쓴다', async () => {
+      const handle = await engine.openFence([C1])
+      engine.markDirty('characters', 'c1', { gold: 1 })
+      const shutdown = engine.shutdown()
+      timers.advance(FENCE_WAIT_MS - 1)
+      expect(timers.activeDelays).toEqual([FENCE_WAIT_MS])
+
+      handle.release()
+      await shutdown
+      expect(timers.activeDelays).toEqual([])
+      expect(charUpdate.mock.calls).toEqual([['c1', { gold: 1 }]])
+      expect(logError).not.toHaveBeenCalled()
+    })
+
+    it('열린 fence가 없으면 5초 타이머 없이 flush에 동기로 들어간다', async () => {
+      engine.markDirty('characters', 'c1', { gold: 1 })
+      const shutdown = engine.shutdown()
+      // await 전인데 포기 시한만 걸려 있고 변경은 이미 큐로 넘어갔다.
+      expect(timers.activeDelays).toEqual([DEADLINE_MS])
+      expect(engine.waitingCount + charUpdate.mock.calls.length).toBe(1)
+      await shutdown
+      expect(timers.activeDelays).toEqual([])
+    })
+
+    it('logger가 던져도 남은 키의 로그를 시도하고 끝난다', async () => {
+      logError.mockImplementation(() => {
+        throw new Error('logger 고장')
+      })
+      await engine.openFence([C1, B1])
+      const state = track(engine.shutdown())
+      timers.advance(FENCE_WAIT_MS)
+      await barrier()
+
+      expect(loggedKeys()).toEqual([C1, B1])
+      expect(state.done).toBe(true)
+    })
   })
 
   it('기다리는 중 openFence가 시계를 옮기지 않아도 열린다', async () => {

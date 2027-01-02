@@ -55,8 +55,10 @@
  * shutdown 순서:
  *   (0) shuttingDown 표시 — 이후 openFence는 SaveEngineShuttingDownError로 동기 throw한다.
  *   (1) scheduler.stop() — 이후 주기 tick이 flush를 트리거하지 않는다.
- *   (1.5) 열린 fence가 모두 해제될 때까지 기다린다 — 보류된 registry 엔트리와 조정기의 재마킹이
- *       다음 단계 flush에 실린다. 해제하지 않는 fence 보유자가 있으면 shutdown도 끝나지 않는다.
+ *   (1.5) 열린 fence가 모두 해제되기를 5초까지만 기다린다 — 보류된 registry 엔트리와 조정기의
+ *       재마킹이 다음 단계 flush에 실린다. 5초가 지나면 열린 키를 로그에 남기고 이어 간다. 그 뒤의
+ *       flush도 fence가 열린 키는 쓰지 않는다 — 입금은 트랜잭션 전에 라이브 금화를 먼저 줄이므로,
+ *       결과를 모르는 채 캐릭터 문서를 쓰면 은행과 캐릭터의 금화가 어긋날 수 있다.
  *   (1.7) 큐에 포기 시한(30초)을 건다 — 시한이 지난 뒤의 시도가 DB에 닿지 못하면 큐가 남은 저장을
  *       로그에 남기고 버린다. 쉬던 중이었으면 한 번 더 시도해 보고 정한다. (2)의 flush가 capacity를
  *       넘는 엔트리의 수락을 기다리므로 flush보다 먼저 건다. fence를 기다리는 시간은 시한에 들지 않는다.
@@ -91,6 +93,7 @@ import {
   type DispatchMap,
   type WriteOutcome,
 } from './asyncWriteQueue.js'
+import { realStartTimer, type StartTimer } from './dbOutage.js'
 import { SaveScheduler, type SchedulerClock } from './saveScheduler.js'
 import {
   KeyFence,
@@ -107,6 +110,9 @@ import type { SaveLogger } from './logger.js'
  * 대기, 시한 뒤에 끝나는 시도 하나의 시간도 그 안에 들어야 한다. 바꿀 때 두 값을 함께 본다.
  */
 const GIVE_UP_DEADLINE_MS = 30_000
+
+/** 서버를 끌 때 열린 fence의 해제를 기다리는 상한(ms). 포기 시한 앞에 더해지며 같은 60초 안에 든다. */
+const FENCE_WAIT_MS = 5_000
 
 /**
  * id가 비어 있지 않은 문자열인지 검증한다 — repo 어댑터가 id를 Mongo `_id` 필터에 그대로 싣기
@@ -141,7 +147,8 @@ export interface SaveEngineOptions {
   /** tick seam(기본 전역 setInterval/clearInterval). 테스트는 FakeClock을 주입한다. */
   readonly clock?: SchedulerClock
   /**
-   * AsyncWriteQueue 옵션(capacity·재시도·backoff sleep seam).
+   * AsyncWriteQueue 옵션(capacity·재시도·backoff sleep seam). `startTimer`는 엔진의 fence 대기 상한에도
+   * 쓴다.
    *
    * `onSettled`는 제외한다 — 엔진이 그 seam으로 DirtyTracker 반납을 연결하므로 호출자 값이
    * 들어오면 반납이 실행되지 않아 스냅샷이 inProgress에 영구 잔류한다. 그 고장은 예외도 로그도
@@ -157,6 +164,8 @@ export class SaveEngine {
   private readonly dispatch: DispatchMap
   private readonly logger: SaveLogger
   private readonly fence = new KeyFence()
+  /** fence 대기 상한의 타이머 — 큐와 같은 seam을 쓴다. */
+  private readonly startTimer: StartTimer
   /** shutdown 시작 여부 — 이후 openFence는 동기 throw한다. */
   private shuttingDown = false
 
@@ -169,6 +178,7 @@ export class SaveEngine {
     options: SaveEngineOptions = {},
   ) {
     this.logger = logger
+    this.startTimer = options.queueOptions?.startTimer ?? realStartTimer
     // collection별 write 어댑터 — 즉시(saveNow)·주기(queue) 경로가 공유하는 단일 dispatch 맵.
     // roomStates는 upsert가 snapshot.roomId로 키를 결정하므로 id 인자를 무시한다.
     //
@@ -385,16 +395,16 @@ export class SaveEngine {
   }
 
   /**
-   * graceful 종료 — scheduler 정지 → fence 해제 대기 → 포기 시한 → 잔여 dirty 강제 flush → queue drain
-   * 순으로 진행해 종료 전 pending write 유실을 막는다. 시한이 지난 뒤의 시도가 DB에 닿지 못하면
-   * 남은 저장을 버리고 끝난다(파일 상단 "shutdown 순서" 참조).
+   * graceful 종료 — scheduler 정지 → fence 해제 대기(5초까지) → 포기 시한 → 잔여 dirty 강제 flush →
+   * queue drain 순으로 진행해 종료 전 pending write 유실을 막는다. 시한이 지난 뒤의 시도가 DB에 닿지
+   * 못하면 남은 저장을 버리고 끝난다(파일 상단 "shutdown 순서" 참조).
    */
   async shutdown(): Promise<void> {
     this.shuttingDown = true
     this.scheduler.stop()
     // 열린 fence의 해제를 기다린 뒤 flush한다 — 보류 엔트리와 조정기 재마킹이 최종 flush에 실린다.
     // fence가 없으면 await하지 않아 기존 flush 시점(동기 진입)을 유지한다.
-    if (this.fence.openCount > 0) await this.fence.whenAllReleased()
+    if (this.fence.openCount > 0) await this.waitForFences()
     // flush보다 먼저 건다 — flush는 capacity를 넘는 엔트리의 수락을 기다리므로, DB에 닿지 못하면 시한
     // 없이는 끝나지 않는다.
     this.queue.startGiveUpDeadline(GIVE_UP_DEADLINE_MS)
@@ -403,5 +413,33 @@ export class SaveEngine {
     await this.scheduler.flush()
     // DB에 닿는 동안은 끝까지 쓴다 — 부분 유실보다 완주를 우선한다. 끝나면 시한도 지워진다.
     await this.queue.drain()
+  }
+
+  /** 열린 fence가 모두 해제되거나 상한이 지날 때까지 기다린다. 상한이 지나면 열린 키를 로그에 남긴다. */
+  private waitForFences(): Promise<void> {
+    return new Promise((resolve) => {
+      const cancelTimer = this.startTimer(FENCE_WAIT_MS, () => {
+        this.logOpenFences()
+        resolve()
+      })
+      void this.fence.whenAllReleased().then(() => {
+        cancelTimer()
+        resolve()
+      })
+    })
+  }
+
+  /** 열린 키마다 error 한 줄을 남긴다. 게임 내용(스냅샷)은 담지 않는다. */
+  private logOpenFences(): void {
+    for (const { collection, id } of this.fence.openKeys) {
+      try {
+        this.logger.error(
+          { collection, id },
+          '은행 작업이 끝나지 않아 이 키의 저장하지 않은 변경을 쓰지 않는다',
+        )
+      } catch {
+        // 타이머 콜백에서 던지면 프로세스가 죽는다. 남은 키의 로그와 종료는 이어져야 한다.
+      }
+    }
   }
 }

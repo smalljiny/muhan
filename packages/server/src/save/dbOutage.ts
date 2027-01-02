@@ -24,6 +24,12 @@ const STALLED_LOG_INTERVAL_MS = 60_000
 /** 타이머 seam — ms 뒤 onFire를 부르고, 그 타이머를 지우는 함수를 돌려준다. */
 export type StartTimer = (ms: number, onFire: () => void) => () => void
 
+/** 기본 타이머 — 실제 setTimeout. */
+export const realStartTimer: StartTimer = (ms, onFire) => {
+  const timer = setTimeout(onFire, ms)
+  return () => clearTimeout(timer)
+}
+
 /** 이어지고 있는 기다림의 시각들. */
 interface Stall {
   readonly startedAt: number
