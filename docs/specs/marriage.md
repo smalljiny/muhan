@@ -17,6 +17,7 @@
 | 핸들러 | `packages/server/src/ws/handlers/marriageMarry.ts`·`marriageDivorce.ts`·`marriageSay.ts` |
 | 배우자 반영 `commitSpouse`, 배우자 찾기 `findLiveSpouse`, 통지 `notifyMarriage` | 같은 폴더의 `marriageCommit.ts`·`marriageSpouse.ts`·`marriageNotify.ts` |
 | deps 조립 `assembleMarriageDeps`, 등록 `registerMarriageHandlers` | `packages/server/src/ws/marriageDeps.ts`·`marriageRegistration.ts` |
+| 전체 공지의 대기시간 표 `createWorldNoticeCooldown`, 확인과 기록 `claimWorldNotice` | `packages/server/src/ws/worldNoticeCooldown.ts`·`handlers/worldNoticeGate.ts` |
 | 입력란 해석 `interpretMarriageCommand`·`interpretMarriageSay`·`MARRIAGE_LOCAL_REJECT` | `packages/client/src/commandLine/interpretMarriageCommand.ts` |
 | 표시 문구 `describeMarriageEvent` | `packages/client/src/components/describeMarriageEvent.ts` |
 
@@ -94,13 +95,13 @@
 
 1. **대상 찾기**: 라이브 전체(끊긴 뒤 연결 여유 기간 중인 사람 포함)에서 ASCII 대소문자를 접어 이름이 같은 사람을 찾는다. 본인이 아닌 일치가 하나면 그 사람, 둘 이상이면 찾지 못한 것으로 본다. 다른 일치가 없으면 본인이다. 입력란이 이름을 소문자로 바꿔 보내 `Kim`과 `kim`을 구분할 수 없고, 첫 사람을 고르면 의도하지 않은 사람의 청혼을 받아들일 수 있기 때문이다.
 2. **청혼(M11)**: 원장에 적고 상대에게 `proposalReceived`, 본인에게 `proposed`.
-3. **성혼(M12)**: 두 사람의 원장을 지우고 `spouseName`을 서로에게 맞춘다. 상대에게 `proposalAccepted`, 본인을 뺀 접속자 전원에게 공지 `married`를 보낸다. 본인은 응답으로 `accepted`와 `married`를 차례로 받는다.
+3. **성혼(M12)**: 원장을 지우기 바로 앞에서 받는 사람의 공지 대기시간(아래 「공지 송신」)을 확인한다. 남았으면 거부하고 청혼과 배우자는 그대로다. 아니면 두 사람의 원장을 지우고 `spouseName`을 서로에게 맞춘다. 상대에게 `proposalAccepted`, 본인을 뺀 접속자 전원에게 공지 `married`를 보낸다. 본인은 응답으로 `accepted`와 `married`를 차례로 받는다.
 
 ### 이혼 `marriage:divorce`
 
 1. **배우자 찾기**: 저장된 `spouseName`과 정확히 같은 이름의 라이브 캐릭터만 배우자다. 가시성은 보지 않는다.
-2. **배우자가 접속 중**: 한 동기 구간에서 신청(V6)하거나 수락(V7)한다. 상대의 `spouseName`이 내 이름이 아니면 V4처럼 본인만 해제한다.
-3. **배우자가 접속하지 않음**: `findActiveByName`으로 존재하는지 조회한다. 답이 오면 라이브를 새로 읽어 V1부터 다시 판정한다. 없으면 본인만 해제(V4)하고, 있으면 거부(V5)한다. 조회하는 사이 배우자 이름이 바뀌었으면 그 답을 쓰지 않고 거부한다.
+2. **배우자가 접속 중**: 한 동기 구간에서 신청(V6)하거나 수락(V7)한다. 수락은 배우자를 바꾸기 바로 앞에서 공지 대기시간을 확인하고, 남았으면 거부한다. 신청과 배우자는 그대로다. 상대의 `spouseName`이 내 이름이 아니면 V4처럼 본인만 해제한다.
+3. **배우자가 접속하지 않음**: `findActiveByName`으로 존재하는지 조회한다. 답이 오면 라이브를 새로 읽어 V1부터 다시 판정한다. 그 사이 배우자가 접속해 수락(V7)이 되면 대기시간도 똑같이 확인한다. 그 이름의 캐릭터가 없으면 본인만 해제(V4)하고, 있으면 거부(V5)한다. 조회하는 사이 배우자 이름이 바뀌었으면 그 답을 쓰지 않고 거부한다.
 4. **조회 레인**: 조회는 캐릭터별 직렬 레인(진행 1, 대기 4)에서 돌고 결과는 `sendToCharacter`로 보낸다. 조회 중에 온 이혼은 차례를 기다렸다가 그때 상태로 판정한다. 레인에 넣기는 `ws/handlers/laneSteps.ts`의 `submitOrReject`를 쓴다.
 5. **수락(V7) 송신**: 신청자에게 `divorceAccepted`, 본인을 뺀 접속자 중 잡담 듣기 거부(`noBroadcast`)가 아닌 사람에게 공지 `divorced`를 보낸다. 본인은 응답으로 `divorced` 결과를 받고, 듣기 거부가 아니면 공지도 이어서 받는다.
 
@@ -146,6 +147,8 @@ info:result 봐    creature.spouse?: 이름
 |---|---|---|
 | `married` | `first` 청혼한 사람, `second` 받아들인 사람 | 접속자 전원. 잡담 듣기 거부를 보지 않는다 |
 | `divorced` | `first` 받아들인 사람, `second` 신청한 사람 | 잡담 듣기 거부가 아닌 접속자 |
+
+두 공지는 선전포고와 한 사람당 60초의 대기시간 하나를 나눠 쓴다. 받아들인 사람의 시각만 보고 적는다. 공지가 나가지 않는 청혼, 청혼 취소, 이혼 신청과 취소, 본인만의 해제(V4)는 대기시간을 보지도 시작하지도 않는다. 규칙의 본문은 [`family-guild.md`](family-guild.md) 「선전포고」의 공지의 대기시간이다.
 
 ## 문구
 
@@ -206,6 +209,7 @@ info:result 봐    creature.spouse?: 이름
 | 사랑말 발신 확인 | PLECHO면 반향, 아니면 전달 확인 | 반향으로 고정 |
 | 사랑말 길이 | 255바이트 절단 | 상한을 넘으면 로컬 거부 |
 | 공지의 본인 몫 | 전체 방송에 포함 | 응답에 실어 결과 뒤에 받는다 |
+| 공지의 되풀이 | 제한 없음 | 한 사람당 60초에 한 번. 선전포고의 공지와 함께 센다 |
 | 끊긴 배우자 | 접속 목록에서 찾는다 | 연결 여유 기간 중인 사람도 찾고 송신은 사라진다 |
 | 색과 끝 줄바꿈 | 청록·파랑, 수락 문구 뒤 빈 줄 | 옮기지 않는다 |
 
@@ -216,7 +220,7 @@ info:result 봐    creature.spouse?: 이름
   - `Kim`이 접속하지 않았고 `kim`이 내게 청혼해 둔 상태에서 `Kim 결혼`을 입력하면 `kim`과 성혼한다.
   - 배우자가 삭제됐는데 대소문자만 다른 이름이 살아 있으면 존재한다고 보아, 해제(V4) 대신 거부(V5)한다. 존재 조회가 이름의 대소문자 후보를 함께 찾기 때문이다.
 - **두 문서 저장**: 두 사람의 문서는 따로 flush된다. 한쪽만 저장된 채 서버가 죽으면 배우자가 어긋난다. 이혼은 본인만 해제해 이 상태를 풀고, 사랑말은 거부한다.
-- **반복 통지**: 청혼과 취소, 결혼과 이혼을 반복하면 통지와 공지가 그만큼 간다. 원본과 같고 프레임 유량 제한만 적용된다.
+- **반복 통지**: 청혼이나 이혼 신청을 넣고 취소하기를 반복하면 상대 한 사람에게 통지가 그만큼 간다. 이 통지에는 프레임 유량 제한만 걸린다. 모두에게 가는 성혼과 이혼 공지는 대기시간이 제한한다.
 
 ## 범위 밖
 
@@ -262,6 +266,7 @@ info:result 봐    creature.spouse?: 이름
 | 사랑말 필터: 침묵과 듣기 거부를 보지 않되 서로 배우자일 때만 보낸다 | 배우자 전용 통로라 원본에 검사가 없다. 받는 쪽에 거부 수단이 없으므로 배우자가 아닌 사람에게는 보내지 않는다 |
 | 이름 조회 출처: 우편 저장소의 `findActiveByName`을 좁혀 쓴다 | 같은 조회가 이미 있어 새 조립 필드가 필요 없다 |
 | 공지 필터: 성혼은 필터가 없고 이혼은 잡담 듣기 거부를 따른다 | 원본이 `broadcast_all`과 `broadcast`로 나눠 쓴다 |
+| 공지 대기시간: 성혼과 이혼 성립에만 건다. 청혼과 이혼 신청의 개인 통지에는 걸지 않는다 (#411) | 막으려는 것은 접속자 모두에게 가는 공지의 되풀이다. 개인 통지는 상대 한 사람에게만 간다 |
 | 봐 기혼자 줄: 선택 키 `spouse` | 미혼과 몬스터의 와이어가 바뀌지 않는다 |
 | 와이어 등록: 명령과 이벤트를 묶음 튜플로 내보내 한 줄로 펼친다 | `commands.ts`·`events.ts`가 800줄 상한에 가깝다 |
 | 채널: 사랑말을 따로 둔다 | 이야기와 묶으면 한쪽만 끌 수 없다 |
@@ -272,7 +277,7 @@ info:result 봐    creature.spouse?: 이름
 - 판정·원장: `marriage/marriageRules.test.ts`(원본 줄 번호 대조 표)·`.property.test.ts`, `marriageLedger.test.ts`
 - 핸들러: `ws/handlers/marriageMarry.test.ts`·`marriageDivorce.test.ts`·`marriageSay.test.ts`·`marriageSpouse.test.ts`·`marriageCommit.test.ts`
 - 순서: `ws/handlers/marriageSequence.property.test.ts`(모델과 비교하는 명령·접속 순서)
-- 조립: `ws/marriageDeps.test.ts`·`router.marriage.test.ts`
+- 조립: `ws/marriageDeps.test.ts`·`router.marriage.test.ts`, `ws/worldNoticeSharing.test.ts`(선전포고와 나눠 쓰는 대기시간)
 - 실소켓·Mongo 통합: `ws/marriageLiveWorld.integration.test.ts`, `ws/marriageDivorceGone.integration.test.ts`
 - 소비처: `items/wearActor.test.ts`·`equip.wear.test.ts`, `ws/handlers/infoLook.marriage.test.ts`
 - 와이어: `protocol/marriageCommands.test.ts`·`marriageEvents.test.ts`·`marriageWire.test.ts`·`marriageText.test.ts`, `schema/character.spouseName.test.ts`

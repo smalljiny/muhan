@@ -112,44 +112,45 @@ export function claimWorldNotice(
   남은 초를 알려 준다. 원래의 거부 문구가 먼저 나간다.
   ```
 
-### [ ] Story 2: 결혼과 이혼, 두 묶음의 공유
+### [x] Story 2: 결혼과 이혼, 두 묶음의 공유
 - **Type**: tdd
 - **Goal**: 성혼과 이혼 성립도 선전포고와 같은 표로 60초에 한 번만 된다.
 - **Tasks**:
-  - [ ] T2.1 — 결혼 묶음에 패거리 묶음과 같은 대기시간 표를 싣는다
+  - [x] T2.1 — 결혼 묶음에 패거리 묶음과 같은 대기시간 표를 싣는다
     - `marriageDeps.ts`: `MarriageHandlerDeps`에 `noticeCooldown`을 더하고 `assembleMarriageDeps`의 넷째 인자로 받는다
     - `commandRegistryDeps.ts`: Story 1에서 만든 인스턴스를 넘긴다
     - `handlers/marriage.testutil.ts`: `setupMarriage`마다 새 표를 싣는다. 시계는 이미 있는 `h.now`를 `mockReturnValue`로 옮긴다
     - `marriageDeps.test.ts`: 호출 여섯 곳에 표를 넘기고 참조 동일성을 확인한다
-  - [ ] T2.2 — 성혼과 이혼의 대기시간 시험을 쓰고 핸들러를 고치기 전에 실패를 확인한다
+  - [x] T2.2 — 성혼과 이혼의 대기시간 시험을 쓰고 핸들러를 고치기 전에 실패를 확인한다
     - `marriageMarry.test.ts`: 대기 중인 신랑의 성혼은 거부되고 두 사람의 배우자와 신부의 청혼이 그대로이며 송신과 저장 마킹이 없다. 60초에는 성혼한다. 대기 중에도 청혼과 청혼 취소가 되고 `notFound`가 먼저 나간다. 청혼은 대기시간을 시작하지 않는다
     - `marriageDivorce.test.ts`: 신랑이 성혼을 받은 뒤 신부가 이혼을 신청하고 신랑이 59초에 받으면 거부되며 배우자와 신청이 그대로다. 60초에는 이혼한다
     - 〃: 성혼 직후 신랑이 신청하고 신부가 받으면 바로 이혼한다. 상대의 시각은 바뀌지 않는다
     - 〃: 대기 중에도 신청, 신청 취소, 어긋난 배우자의 해제, 삭제된 배우자의 해제(조회 경로)가 된다
     - 〃: 이름을 조회하는 사이 신청해 둔 배우자가 접속한 길도 대기 중이면 `sendToCharacter`로 거부만 간다
-  - [ ] T2.3 — 두 묶음이 표 하나를 나누는지 조립 경로로 확인하는 시험을 쓴다
+  - [x] T2.3 — 두 묶음이 표 하나를 나누는지 조립 경로로 확인하는 시험을 쓴다
     - 새 파일: `packages/server/src/ws/worldNoticeSharing.test.ts`
     - 조립: `makeBundle`에 `familyStore`(`createFakeFamilyStore`), `mailStore`(`setupMail().store`), 옮길 수 있는 `now`를 주고 `createLiveWorldWiring` → `buildGameCommandDeps` → `createCommandRegistry`로 잇는다
     - 참조: `deps.family.noticeCooldown`이 있고 `deps.marriage.noticeCooldown`과 `toBe`로 같다
     - 동작: 예식장(`RMARRI`)의 두목이 청혼을 받아 둔 채 선포하고 `settle()` 뒤 성혼을 받으려 하면 `60초동안 기다리세요.`로 거부되고 두 사람이 미혼이다. 60초 뒤에는 성혼한다
     - T2.1만 끝난 상태에서 동작 시험이 실패하는지 확인한다
-  - [ ] T2.4 — 성혼과 이혼 성립이 원장과 배우자를 바꾸기 앞에서 대기시간을 확인한다
+  - [x] T2.4 — 성혼과 이혼 성립이 원장과 배우자를 바꾸기 앞에서 대기시간을 확인한다
     - `marriageMarry.ts`: 대상 확인 뒤 성혼 길에서만 `claimWorldNotice`를 부른다. 이미 읽은 `now`를 써서 시계는 명령당 한 번만 읽는다
     - `marriageDivorce.ts`: `step` 안에서 배우자 확인 뒤 `divorced`일 때만 부른다. 바로 판정하는 길과 조회 뒤 다시 판정하는 길에 함께 적용된다
-  - [ ] T2.5 — 결혼 순서 성질 시험의 시계를 명령마다 60초 옮긴다
+  - [x] T2.5 — 결혼 순서 성질 시험의 시계를 명령마다 60초 옮긴다
     - 옮기기 전에 `numRuns: EXAMPLES.length`로 잠깐 바꿔 돌려 `divorced`가 0이 되는 것을 확인하고 되돌린다
     - `createWorld`의 `send`가 명령을 실행하기 전에 `h.now`의 값을 `WORLD_NOTICE_INTERVAL_SEC`만큼 늘린다. 불변식 다섯과 카운터 여섯, 예시, 횟수는 그대로 둔다
-  - [ ] T2.6 — 실소켓 결혼 시험에서 시계를 옮기고 대기 중의 거부를 확인한다
+  - [x] T2.6 — 실소켓 결혼 시험에서 시계를 옮기고 대기 중의 거부를 확인한다
     - `mongoSocketHarness.testutil.ts`: 선택 입력 `now`를 더하고 기본값은 지금처럼 0이다. 묶음에서 `now`는 필수 필드라 `Partial<Pick<LiveWorldWiringBundle, 'now'>>`로 더한다. `createWorldRuntime`과 묶음이 같은 함수를 쓴다
     - `marriageLiveWorld.testutil.ts`: `start`가 옮길 수 있는 시계를 넘기고 `MarriageWorld`가 `advance(seconds)`를 내놓는다. 저장 시계 `h.clock`과는 다른 것이다
     - `marriageLiveWorld.integration.test.ts`: 이혼 수락 앞에서 B가 먼저 `60초동안 기다리세요.`를 혼자 받고, 60초를 옮긴 뒤 지금의 이혼 단언이 그대로 통과한다
 - **Completion Criteria**:
-  - [ ] T2.2와 T2.3의 대기시간 거부 시험이 핸들러를 고치기 전에 단언 실패로 끝난 출력을 확인했다
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/marriageMarry.test.ts src/ws/handlers/marriageDivorce.test.ts src/ws/handlers/marriageSequence.property.test.ts src/ws/marriageDeps.test.ts src/ws/router.marriage.test.ts src/ws/worldNoticeSharing.test.ts`가 통과한다
-  - [ ] `pnpm --filter server exec vitest run src/ws/marriageLiveWorld.integration.test.ts src/ws/marriageDivorceGone.integration.test.ts`가 통과한다
-  - [ ] T2.5와 T2.6이 고친 시험의 단언이 그대로다(`git diff`에서 지워진 `expect` 줄이 없다)
-  - [ ] `git diff --name-only develop -- packages/shared packages/client`의 출력이 없다
-  - [ ] 다음이 모두 종료 코드 0이다: `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`
+  - [x] T2.2와 T2.3의 대기시간 거부 시험이 핸들러를 고치기 전에 단언 실패로 끝난 출력을 확인했다
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/marriageMarry.test.ts src/ws/handlers/marriageDivorce.test.ts src/ws/handlers/marriageSequence.property.test.ts src/ws/marriageDeps.test.ts src/ws/router.marriage.test.ts src/ws/worldNoticeSharing.test.ts`가 통과한다
+  - [x] `pnpm --filter server exec vitest run src/ws/marriageLiveWorld.integration.test.ts src/ws/marriageDivorceGone.integration.test.ts`가 통과한다
+  - [x] T2.5와 T2.6이 고친 시험의 단언이 그대로다(`git diff`에서 지워진 `expect` 줄이 없다)
+  - [x] `git diff --name-only develop -- packages/shared packages/client`의 출력이 없다
+  - [x] 다음이 모두 종료 코드 0이다: `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`
+- **Done**: 6bd50c2628d83f3158c8d72f6ae9736a2ef0bd06
 - **Commit**: `feat(server): 성혼과 이혼 공지도 한 사람당 1분에 한 번으로 제한한다`
   ```
   두 사람이 결혼과 이혼을 되풀이해 모두에게 공지를 계속 보낼 수 있었다(#409).
