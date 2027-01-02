@@ -3,8 +3,8 @@
  * 스펙 §3.2).
  *
  * fence가 열린 키는 주기 flush의 checkout이 건너뛰어 registry에 보류되고, `saveNow`·`shutdown`은
- * 해제를 기다린다. 이 클래스는 "어느 키가 열려 있는가"와 해제 대기자만 다룬다 — floor 기록·큐 evict
- * 같은 저장 계층 연동은 SaveEngine이 맡는다.
+ * 해제를 기다린다(`shutdown`은 상한까지만). 이 클래스는 "어느 키가 열려 있는가"와 해제 대기자만
+ * 다룬다 — floor 기록·큐 evict 같은 저장 계층 연동과 기다리는 상한은 SaveEngine이 맡는다.
  *
  * 키는 내부적으로 `dirtyKey(collection, id)` 문자열로 보관한다. `DirtyTracker.checkout(isFenced)`의
  * 술어가 같은 형식을 받으므로 `isFenced`는 그 문자열을 그대로 받는다.
@@ -37,8 +37,8 @@ export class SaveEngineShuttingDownError extends Error {
 }
 
 export class KeyFence {
-  /** 열린 fence 키(`dirtyKey` 형식). */
-  private readonly fenced = new Set<string>()
+  /** 열린 fence 키 — `dirtyKey` 형식 문자열에서 원래 두 성분으로. */
+  private readonly fenced = new Map<string, FenceKey>()
   /** 키별 `whenUnfenced` 대기자. */
   private readonly keyWaiters = new Map<string, Array<() => void>>()
   /** 모든 fence가 해제되길 기다리는 대기자(shutdown). */
@@ -47,6 +47,11 @@ export class KeyFence {
   /** 열린 fence 키 수. */
   get openCount(): number {
     return this.fenced.size
+  }
+
+  /** 지금 열린 fence 키의 복사본(연 순서). */
+  get openKeys(): readonly FenceKey[] {
+    return [...this.fenced.values()]
   }
 
   /** `dirtyKey` 형식 키에 fence가 열려 있는지. checkout 술어로 그대로 넘긴다. */
@@ -76,7 +81,7 @@ export class KeyFence {
    * 그것을 풀지 않는다.
    */
   register(keys: readonly FenceKey[]): FenceHandle {
-    for (const key of keys) this.fenced.add(dirtyKey(key.collection, key.id))
+    for (const key of keys) this.fenced.set(dirtyKey(key.collection, key.id), key)
     let released = false
     return {
       release: () => {

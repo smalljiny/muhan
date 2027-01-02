@@ -165,7 +165,7 @@ SIGTERM/SIGINT를 받으면 `index.ts`의 `gracefulShutdown`이 각 단계를 �
    - 한 레인의 작업이 다른 레인에 작업을 넣을 수 있으므로, 모든 레인이 함께 빈 것을 볼 때까지 되풀이한다.
    - 제한은 5초(`COMMAND_LANE_WAIT_MS`)다. 넘으면 남은 레인의 이름과 작업이 있는 키 수를 경고 한 번에 남기고 다음 단계로 간다.
    - 세션이 이미 종결됐으므로 남은 명령은 접속을 끊은 사람의 명령과 같은 길로 끝난다. 이미 쓰기를 시작한 명령은 그 쓰기와 되돌리기를 마친다. 쓰기 전에 라이브 캐릭터를 다시 확인하는 명령은 쓰지 않고 끝난다. 차례를 기다리던 명령은 라이브 캐릭터가 없어 아무것도 쓰지 않고 끝난다.
-7. **`saveEngine.shutdown()` → `conn.close()` → `process.exit(0)`** — 남은 dirty를 force-flush하고 DB 연결을 닫는다. 6에서 명령이 마킹한 변경도 여기에 실린다. 4의 2초와 6의 5초를 더해, 저장은 늦어도 7초 남짓에 시작한다. DB에 닿지 못하면 30초까지만 기다리고 남은 저장을 로그에 남기고 버린다([`save-policy.md`](./save-policy.md) §AsyncWriteQueue). 시한 뒤에 끝나는 시도 하나(서버 선택 5초)까지 더해도 42초라 60초 강제 종료 전에 끝난다. 은행 작업의 fence가 열려 있으면 그 해제를 기다리는 시간은 따로 더해진다. 그 시간이 길거나 mongod가 연결은 받고 답하지 않아 시도 하나가 길어지면 강제 종료가 먼저 올 수 있고, 그때는 버린 목록이 남지 않는다.
+7. **`saveEngine.shutdown()` → `conn.close()` → `process.exit(0)`** — 남은 dirty를 force-flush하고 DB 연결을 닫는다. 6에서 명령이 마킹한 변경도 여기에 실린다. 4의 2초와 6의 5초를 더해, 저장은 늦어도 7초 남짓에 시작한다. DB에 닿지 못하면 30초까지만 기다리고 남은 저장을 로그에 남기고 버린다([`save-policy.md`](./save-policy.md) §AsyncWriteQueue). 은행 작업의 fence 해제는 5초까지, 포기 시한 뒤의 쓰기 하나는 10초까지, DB 연결 닫기(`closeDbWithDeadline.ts`)는 3초까지 기다린다. 연결 닫기가 3초를 넘으면 경고를 남기고 `process.exit(0)`으로 간다. 그래서 DB가 답하지 않아도 합은 55초(2+5+5+30+10+3)라 60초 강제 종료 전에 끝난다. DB가 느려도 쓰기가 저마다 10초 안에 끝나면 계속 쓰므로, 저장이 많이 남았으면 강제 종료가 먼저 올 수 있고 그때는 잃은 목록이 남지 않는다.
 
 1~5가 throw해도 6을 실행하고, 7의 flush와 close는 `finally`에 둔다. 그래서 converge나 `app.close`, 레인 대기가 throw해도 `saveEngine.shutdown()` force-flush는 반드시 실행된다. 오류는 호출자에게 전달되고, 앞 단계와 레인 대기가 모두 던지면 앞 단계의 오류를 고른다. 저장이 던지면 연결을 닫지 않고 저장 오류를 전달한다. `converge`는 바인딩마다 try/catch로 격리한다(`logConvergeFailure`). 바인딩 하나의 종결이 실패해도 나머지 종료 처리나 상위 flush는 멈추지 않는다. finally와 바인딩별 격리라는 이 이중 방어가 #56 유형의 결함, 곧 shutdown 연결 코드가 flush를 건너뛰는 경로가 다시 생기지 않게 막는다.
 
@@ -177,7 +177,7 @@ SIGTERM/SIGINT를 받으면 `index.ts`의 `gracefulShutdown`이 각 단계를 �
 
 `boot`는 `new WorldClock({ logger, initialTick, onTickMeasured })`를 만든다. `onTickMeasured`는 `createServerHealthLog`이고, `WorldClock`이 `buildApp`보다 먼저 만들어지므로 로거와 값을 모두 불릴 때 읽는다. 이 조립은 단위 시험이 덮지 않아 `deploy/smoke.sh`가 상태 줄로 확인한다. 이어서 `registerWorldSlots`로 실제 슬롯(게임시각 `createGameTime().slot` 등)을 `register`하고, `start()`로 1Hz 틱을 시작한다. 슬롯 실패를 격리해 기록하는 logger는 `app.log.error`에 위임한다(`console` 금지). `gracefulShutdown` 클로저는 `worldClock`, `app.wsShutdown`, `app.commandLanes`를 캡처한다.
 
-연결 코드는 기존 관례대로 커버리지에서 제외한다. 정리·정지 로직과 슬롯은 테스트할 수 있는 모듈(`worldClock.ts`·`shutdownConvergence.ts`·`shutdownSequence.ts`·`closeWithDeadline.ts`·`commandLanes.ts`·`gameTime.ts`·`serverHealthLog.ts`)에 두고, 등록 순서는 `registerWorldSlots.test.ts`가 검증한다. `SchedulerClock`, `WorldClock`, `ShutdownConverger` 모듈은 각각 단위 커버리지 100%다. 이동·방 서브시스템이 슬롯을 어떻게 쓰는지는 [`movement-rooms.md`](./movement-rooms.md)를 참조한다.
+연결 코드는 기존 관례대로 커버리지에서 제외한다. 정리·정지 로직과 슬롯은 테스트할 수 있는 모듈(`worldClock.ts`·`shutdownConvergence.ts`·`shutdownSequence.ts`·`closeWithDeadline.ts`·`closeDbWithDeadline.ts`·`commandLanes.ts`·`gameTime.ts`·`serverHealthLog.ts`)에 두고, 등록 순서는 `registerWorldSlots.test.ts`가 검증한다. `SchedulerClock`, `WorldClock`, `ShutdownConverger` 모듈은 각각 단위 커버리지 100%다. 이동·방 서브시스템이 슬롯을 어떻게 쓰는지는 [`movement-rooms.md`](./movement-rooms.md)를 참조한다.
 
 ## 제약사항
 
@@ -187,7 +187,7 @@ SIGTERM/SIGINT를 받으면 `index.ts`의 `gracefulShutdown`이 각 단계를 �
   - 나머지 실제 슬롯은 후속 소비 토픽이 붙인다. 몬스터 큐·스폰(#68), 저빈도 `update_*` 게임시간 주야, moonstone 등이 여기에 해당한다.
 - **소켓 ping/pong 정책 불변** — `ws/heartbeat`는 타이머 주입 seam만 `clock`으로 통일한다. 생존 판정 로직(미스 카운터, `maxMissed`, `terminate`)은 E3에서 확정한 그대로다.
 - **#51(ctx.heartbeat 타이머 단일 소유권) 범위 밖** — 이 토픽은 타이머 *주입 seam*만 통일했다. 소유권 리팩터는 별도 작업에서 끝났다. 이제 `ctx.heartbeat`는 하트비트 매니저를 담고, `cleanupConnection`은 `stop()`을 부른다([`transport-protocol.md`](./transport-protocol.md) §전송 연결·§하트비트).
-- **레인 대기가 보호하지 않는 것** — 강제 종료(SIGKILL)와 크래시, 레인을 쓰지 않는 비동기 작업(로그인, 캐릭터 생성, 접속 때의 메모 전달과 패거리 소속 정리, 진행 중이던 소속 점검 등), 5초 안에 끝나지 않은 명령은 중간에서 끊길 수 있다. 5초는 6단계에만 걸린다. 4단계는 2초 뒤에 남은 연결을 끊는다. `saveEngine.shutdown()`은 닿지 못한 DB를 기다리는 시간에만 30초 제한이 있다. fence 해제를 기다리는 시간과 DB에 닿는 동안의 쓰기에는 제한이 없다.
+- **레인 대기가 보호하지 않는 것** — 강제 종료(SIGKILL)와 크래시, 레인을 쓰지 않는 비동기 작업(로그인, 캐릭터 생성, 접속 때의 메모 전달과 패거리 소속 정리, 진행 중이던 소속 점검 등), 5초 안에 끝나지 않은 명령은 중간에서 끊길 수 있다. 5초는 6단계에만 걸린다. 4단계는 2초 뒤에 남은 연결을 끊는다. `saveEngine.shutdown()`은 fence 해제를 5초까지 기다리고, 끝나지 않은 은행 작업의 키는 쓰지 않는다. 쓰기에는 포기 시한 30초가 지난 뒤에만 하나에 10초의 제한이 있고, 전체의 제한은 없다.
 
 ## 관련 문서
 

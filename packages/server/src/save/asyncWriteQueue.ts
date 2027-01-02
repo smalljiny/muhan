@@ -60,14 +60,18 @@
  *    지난 뒤 끝난 시도가 DB에 닿지 못했으면, 더 시도하지 않고 그 엔트리와 pending, 수락 대기 중인 것을
  *    모두 버린다(`giveUp`). 쉬는 중에 시한이 지나면 곧바로 깨어 맨 앞을 한 번만 더 시도한다 — 쉬는
  *    동안에는 DB가 돌아왔는지 모르기 때문이다. 시도마다 서버 선택 시한을 기다리므로 하나씩 더 시도하면
- *    강제 종료를 넘긴다. 그래서 시한 뒤에 닿지 않는 DB를 기다리는 시도는 어느 경우에도 하나다. DB에
- *    닿는 동안은 시한이 지나도 끝까지 쓴다. 시한과 포기 상태는 `drain()`이 끝날 때 처음으로 돌아간다.
+ *    강제 종료를 넘긴다. 그래서 시한 뒤에 닿지 않는 DB를 기다리는 시도는 어느 경우에도 하나다.
+ *    DB가 연결은 받고 답하지 않으면 시도가 끝나지 않으므로, 시한 뒤의 쓰기에는 저마다 상한(10초,
+ *    `WriteLimit`)을 건다. 쓰고 있던 것은 시한이 지난 때부터, 새로 꺼낸 것은 꺼낸 때부터 잰다. 상한을
+ *    넘기면 그 엔트리를 버리고 이어서 포기한다. 저마다 상한 안에 끝나는 동안은 시한이 지나도 끝까지
+ *    쓴다. 시한 전에는 상한을 두지 않는다 — 손을 놓은 쓰기가 늦게 반영되면 새 값을 덮는다.
+ *    시한과 포기 상태는 `drain()`이 끝날 때 처음으로 돌아간다.
  *
  * 5. backoff seam — sleep 함수를 주입 가능하게 두어(기본값 실제 setTimeout) 테스트에서 즉시
  *    resolve로 대체한다. 비결정적 타이밍 테스트를 피한다. DB를 기다리는 쉬기는 따로 `now`·
  *    `startTimer`로 주입한다(포기 시한도 같다). 워커는 지속 타이머를 쓰지 않고(setTimeout은 backoff와
- *    쉬기 동안만 존재하고 resolve됨) 포기 시한은 `drain()`이 지우므로, 할 일이 없으면 프로세스를
- *    살려두지 않는다 — unref 불필요.
+ *    쉬기 동안만 존재하고 resolve됨) 쓰기 상한은 시도가 끝날 때, 포기 시한은 `drain()`이 지우므로, 할
+ *    일이 없으면 프로세스를 살려두지 않는다 — unref 불필요.
  *
  * 6. 완료 프로토콜 (onSettled) — 워커가 dispatch한 job의 종결을 소비자에게 통지한다. "write가
  *    언제 끝났는가"는 큐만 알기 때문에, 이 통지 없이는 소비자의 스냅샷 수명 계약이 성립하지
@@ -88,11 +92,12 @@
 
 import { MongoServerError } from 'mongodb'
 import { ZodError } from 'zod'
-import { DbOutage, type StartTimer } from './dbOutage.js'
+import { DbOutage, realStartTimer, type StartTimer } from './dbOutage.js'
 import { dirtyKey, type DirtyEntry } from './dirtyTracker.js'
 import type { SaveLogger } from './logger.js'
 import { isDbUnreachable } from '../db/isDbUnreachable.js'
 import { DocumentNotFoundError } from '../repo/types.js'
+import { UNANSWERED, WriteLimit, type WriteHandle } from './writeLimit.js'
 
 /** 기본 pending 상한. capacity를 초과하면 enqueue가 backpressure로 block한다. */
 export const DEFAULT_CAPACITY = 1024
@@ -119,15 +124,15 @@ export type DispatchMap = Record<string, WriteAdapter>
  * 건드리지 않는다).
  *
  * 폐기는 permanent 실패(DocumentNotFoundError·ZodError)·재시도 소진·어댑터 미발견과, DB에 닿지 못한
- * 시도 중에 evict된 것, 포기 시한 뒤에 버린 것을 모두 포함하며, 결과를 확정하지 못한 경로(주입
- * logger·sleep이 throw)도 보수적으로 여기 속한다 — write 성공을 확인하지 못했는데 `acked`로 통지하면
- * 아직 영속되지 않은 스냅샷이 소유자에게서 사라진다. 포기 시한이 지나기 전에는 DB에 닿지 못한
- * 것만으로 폐기하지 않는다.
+ * 시도 중에 evict된 것, 포기 시한 뒤에 버린 것(답이 없어 저장됐는지 모르는 것 포함)을 모두 포함하며,
+ * 결과를 확정하지 못한 경로(주입 logger·sleep이 throw)도 보수적으로 여기 속한다 — write 성공을
+ * 확인하지 못했는데 `acked`로 통지하면 아직 영속되지 않은 스냅샷이 소유자에게서 사라진다. 포기 시한이
+ * 지나기 전에는 DB에 닿지 못한 것만으로 폐기하지 않는다.
  */
 export type WriteOutcome = 'acked' | 'discarded' | 'superseded'
 
-/** 시도의 결과 — 종결됐거나, DB에 닿지 못해 아직 끝나지 않았다. */
-type WriteResult = WriteOutcome | { readonly unreachable: unknown }
+/** 시도의 결과 — 종결됐거나, 답이 없어 손을 놓았거나, DB에 닿지 못해 아직 끝나지 않았다. */
+type WriteResult = WriteOutcome | typeof UNANSWERED | { readonly unreachable: unknown }
 
 /** job 종결 통지 seam — 계약은 `AsyncWriteQueueOptions.onSettled` 선언부 참조. */
 export type OnWriteSettled = (entry: DirtyEntry, outcome: WriteOutcome) => void
@@ -144,7 +149,10 @@ export interface AsyncWriteQueueOptions {
   readonly baseDelayMs?: number
   /** DB에 닿지 못한 시간을 재는 시계(기본 Date.now). */
   readonly now?: () => number
-  /** DB를 기다리며 쉬는 시간과 포기 시한의 타이머 seam(기본 실제 setTimeout). 돌려준 함수로 지운다. */
+  /**
+   * DB를 기다리며 쉬는 시간, 포기 시한, 쓰기 상한의 타이머 seam(기본 실제 setTimeout). 돌려준 함수로
+   * 지운다.
+   */
   readonly startTimer?: StartTimer
   /**
    * job 종결 통지(기본 없음). **워커가 dispatch한** job은 어느 경로로 끝나도 정확히 1회 통지된다.
@@ -173,12 +181,6 @@ export interface AsyncWriteQueueOptions {
 const realSleep = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms))
 
-/** 기본 쉬기 타이머 — 실제 setTimeout. */
-const realStartTimer: StartTimer = (ms, onFire) => {
-  const timer = setTimeout(onFire, ms)
-  return () => clearTimeout(timer)
-}
-
 export class AsyncWriteQueue {
   private readonly dispatch: DispatchMap
   public readonly capacity: number
@@ -189,6 +191,8 @@ export class AsyncWriteQueue {
   private readonly onSettled?: OnWriteSettled
   /** DB에 닿지 못하는 동안의 쉬는 간격과 로그. */
   private readonly outage: DbOutage
+  /** 포기 시한이 지난 뒤 쓰기 하나를 기다리는 상한. */
+  private readonly writeLimit: WriteLimit
   private readonly startTimer: StartTimer
 
   /** pending job — 키(collection:id)당 최신 스냅샷 1건(coalescing + FIFO). */
@@ -220,7 +224,7 @@ export class AsyncWriteQueue {
   private pumpScheduled = false
   /** 걸려 있는 포기 시한을 지우는 함수(없으면 null). */
   private cancelDeadline: (() => void) | null = null
-  /** 포기 시한이 지났는지 — 참이면 DB에 닿지 못하는 순간 포기한다. */
+  /** 포기 시한이 지났는지 — 참이면 새로 꺼낸 쓰기에 상한을 걸고, DB에 닿지 못하는 순간 포기한다. */
   private deadlinePassed = false
   /** 포기했는지 — 참이면 수락 대기 중인 enqueue도 수락하지 않고 버린다. */
   private gaveUp = false
@@ -239,6 +243,7 @@ export class AsyncWriteQueue {
     this.onSettled = options.onSettled
     this.startTimer = options.startTimer ?? realStartTimer
     this.outage = new DbOutage(logger, options.now ?? Date.now, this.startTimer)
+    this.writeLimit = new WriteLimit(this.startTimer)
   }
 
   /** 현재 pending job 개수. `SaveEngine.waitingCount`도 쓴다. */
@@ -320,8 +325,9 @@ export class AsyncWriteQueue {
   }
 
   /**
-   * 포기 시한을 건다. ms가 지난 뒤 DB에 닿지 못하면 남은 저장을 모두 버린다(설계 결정 4-1). 시한은
-   * `drain()`이 끝날 때 지워진다. 이미 걸렸거나 지난 시한이 있으면 그대로 둔다 — 다시 걸어 늦출 수 없다.
+   * 포기 시한을 건다. ms가 지난 뒤 DB에 닿지 못하거나 쓰기 하나가 상한을 넘기면 남은 저장을 모두
+   * 버린다(설계 결정 4-1). 시한은 `drain()`이 끝날 때 지워진다. 이미 걸렸거나 지난 시한이 있으면 그대로
+   * 둔다 — 다시 걸어 늦출 수 없다.
    *
    * 수락 대기 중인 enqueue도 시한이 있어야 끝나므로, 그것을 기다리는 쪽(`SaveScheduler.flush`)보다
    * 먼저 불러야 한다.
@@ -332,6 +338,7 @@ export class AsyncWriteQueue {
       this.cancelDeadline = null
       this.deadlinePassed = true
       this.outage.wake()
+      this.writeLimit.start()
     })
   }
 
@@ -339,8 +346,8 @@ export class AsyncWriteQueue {
    * 현재 pending·in-flight write가 모두 완료될 때까지 await한다. 반환 후 큐가 빈다.
    * SaveEngine.shutdown이 소비한다. 새 enqueue 발사가 멈춘 상태(셧다운)를 전제한다.
    *
-   * DB에 닿지 못하는 동안은 복구까지 기다린다. 기다림에 끝을 두려면 먼저 `startGiveUpDeadline`을
-   * 부른다. 끝나면 시한의 타이머를 지우고 시한과 포기 상태를 처음으로 되돌린다.
+   * DB에 닿지 못하거나 DB가 답하지 않는 동안은 끝없이 기다린다. 기다림에 끝을 두려면 먼저
+   * `startGiveUpDeadline`을 부른다. 끝나면 시한의 타이머를 지우고 시한과 포기 상태를 처음으로 되돌린다.
    *
    * 수락 대기 중인 enqueue(깨우기 신호를 받고 아직 실행되지 않은 것 포함)도 소진 대상이다 —
    * 그 창을 빈 큐로 오판해 반환하면 셧다운 뒤에 수락된 write가 유실된다. 워커가 놀고 슬롯이
@@ -378,7 +385,10 @@ export class AsyncWriteQueue {
    * 덮어쓰는 것을 pending·in-flight 양쪽에서 봉쇄한다.
    *
    * 반환 후 **큐가 보유한** 이 키의 미완료 write는 남지 않는다 — coalescing으로 키당 pending 1건,
-   * 단일 워커로 in-flight 1건뿐이므로 pending 삭제 + in-flight await로 둘 다 소진된다.
+   * 단일 워커로 in-flight 1건뿐이므로 pending 삭제 + in-flight await로 둘 다 소진된다. 포기 시한 뒤
+   * 상한을 넘긴 시도만 예외다 — 끝나지 않았어도 evict가 풀리고, 그 쓰기는 나중에 반영될 수 있다. 이때
+   * 깨어난 은행 작업이 금화를 어긋내려면 그 커밋보다 옛 쓰기가 늦어야 한다. 곧 DB 연결을 닫고 프로세스가
+   * 끝나며, 은행 작업은 옛 쓰기보다 여러 번 더 왕복하므로 일어나기 어렵다.
    *
    * ⚠ 큐가 볼 수 없는 세 번째 상태가 있다. `SaveScheduler.flush()`는 `checkout()` 후 `enqueue`에서
    * capacity backpressure로 블록될 수 있고, 그 창의 엔트리는 tracker의 inProgress에는 있지만 큐의
@@ -488,9 +498,9 @@ export class AsyncWriteQueue {
 
   /**
    * pending이 빌 때까지 순차로 항목을 가져가 write한다. DB에 닿지 못했으면 쉬었다가 맨 앞부터 다시
-   * 시도하고, 포기 시한이 지났으면 모두 버린다(설계 결정 4, 4-1). writeWithRetry는 원칙적으로
-   * throw하지 않지만, 주입된 logger·sleep이 throw하면 여기서 최후 방어한다. per-job try/catch로 삼켜
-   * 워커 루프가 reject하지 않게 해 백그라운드 경로의 unhandled rejection을 막는다(장수 서버 안전).
+   * 시도하고, 포기 시한이 지났거나 답이 없었으면 모두 버린다(설계 결정 4, 4-1). writeWithRetry는
+   * 원칙적으로 throw하지 않지만, 주입된 logger·sleep이 throw하면 여기서 최후 방어한다. per-job
+   * try/catch로 삼켜 워커 루프가 reject하지 않게 해 백그라운드 경로의 unhandled rejection을 막는다(장수 서버 안전).
    */
   private async work(): Promise<void> {
     // 바깥 방어 — 루프 스캐폴딩(entries·delete·releaseWaiter 등)의 예기치 못한 throw까지 삼켜
@@ -509,7 +519,9 @@ export class AsyncWriteQueue {
         // 오인되지 않게 한다.
         let result: WriteResult = 'discarded'
         try {
-          result = await this.writeWithRetry(entry)
+          const write = this.writeLimit.run((handle) => this.writeWithRetry(entry, handle))
+          if (this.deadlinePassed) this.writeLimit.start()
+          result = await write
         } catch {
           // 안쪽 방어(load-bearing) — writeWithRetry 내부의 logger·sleep이 throw해도 삼켜 루프가
           // 다음 job으로 진행하게 한다. 바깥 catch만 두면 여기서 루프를 이탈해 후속 job이 유실된다.
@@ -518,6 +530,7 @@ export class AsyncWriteQueue {
           this.settleOrRequeue(key, entry, result)
           closeInFlight()
         }
+        if (result === UNANSWERED) this.giveUp()
         if (typeof result === 'string') continue
         this.outage.failed(result.unreachable, entry, this.pending.size)
         // 쉬는 중에 시한이 지나면 깨어나 한 번 더 시도하고, 그것도 닿지 못하면 여기서 포기한다.
@@ -551,6 +564,7 @@ export class AsyncWriteQueue {
 
   /**
    * 시도가 끝난 엔트리를 종결하거나, DB에 닿지 못했으면 pending 맨 앞에 돌려놓는다. 동기 메서드다.
+   * 답이 없었던 엔트리는 아래와 상관없이 로그를 남기고 `discarded`로 끝낸다.
    *
    * 닿지 못한 엔트리라도 다음은 돌려놓지 않는다. 앞의 것이 우선한다.
    * 1. floor 이하 — `superseded`. 돌려놓으면 fence를 연 쪽이 쓴 값을 낡은 값이 덮는다.
@@ -562,6 +576,10 @@ export class AsyncWriteQueue {
    * 1에 `isSuperseded`를 쓰지 않는다. 그 함수는 수락한 최대 seq도 보므로 3을 superseded로 통지한다.
    */
   private settleOrRequeue(key: string, entry: DirtyEntry, result: WriteResult): void {
+    if (result === UNANSWERED) {
+      this.discard(key, entry, 'DB가 답하지 않아 기다림을 그만둔다 — 저장됐는지 알 수 없다')
+      return
+    }
     if (typeof result === 'string') {
       this.settle(key, entry, result)
       return
@@ -581,7 +599,7 @@ export class AsyncWriteQueue {
 
   /**
    * 더 시도하지 않고 pending을 모두 버리고 수락 대기자를 모두 깨운다. 깨어난 대기자는 `enqueue`가
-   * 버린다(낡은 엔트리면 superseded). 방금 실패한 엔트리는 `settleOrRequeue`가 pending에 돌려놨거나
+   * 버린다(낡은 엔트리면 superseded). 방금 시도한 엔트리는 `settleOrRequeue`가 pending에 돌려놨거나
    * 이미 끝냈다.
    */
   private giveUp(): void {
@@ -592,13 +610,15 @@ export class AsyncWriteQueue {
     for (const wakeWaiter of this.waiters.splice(0)) wakeWaiter()
   }
 
-  /** 포기한 job 하나를 로그에 남기고 discarded로 끝낸다. 게임 내용(스냅샷)은 로그에 담지 않는다. */
+  /** 포기해서 더 시도하지 않는 job 하나를 버린다. */
   private discardUnwritten(key: string, entry: DirtyEntry): void {
+    this.discard(key, entry, '종료 시한이 지나도록 DB에 닿지 못해 저장을 버린다')
+  }
+
+  /** job 하나를 로그에 남기고 discarded로 끝낸다. 게임 내용(스냅샷)은 로그에 담지 않는다. */
+  private discard(key: string, entry: DirtyEntry, message: string): void {
     try {
-      this.logger.error(
-        { collection: entry.collection, id: entry.id },
-        '종료 시한이 지나도록 DB에 닿지 못해 저장을 버린다',
-      )
+      this.logger.error({ collection: entry.collection, id: entry.id }, message)
     } catch {
       // logger가 고장 나도 남은 job을 모두 끝내야 종료가 멈추지 않는다.
     }
@@ -665,8 +685,11 @@ export class AsyncWriteQueue {
    *
    * 반환값은 시도의 결과다 — 어댑터 정상 반환만 `acked`이고, DB에 닿지 못했으면 재시도 횟수와 상관없이
    * 곧바로 그 오류를 돌려준다. 나머지 return 경로는 모두 `discarded`다.
+   *
+   * 기다린 뒤에는 늘 `handle.abandoned`를 먼저 본다 — 손을 놓은 엔트리는 큐가 이미 끝냈으므로 로그,
+   * 재시도, `outage` 어느 것에도 닿지 않아야 한다.
    */
-  private async writeWithRetry(entry: DirtyEntry): Promise<WriteResult> {
+  private async writeWithRetry(entry: DirtyEntry, handle: WriteHandle): Promise<WriteResult> {
     // hasOwn 가드 — collection은 unconstrained string이므로 '__proto__' 등 prototype 키가
     // Object.prototype 멤버로 해석돼 undefined 가드를 우회하는 것을 막는다(security.md 동적 키 접근).
     const adapter = Object.hasOwn(this.dispatch, entry.collection)
@@ -683,9 +706,11 @@ export class AsyncWriteQueue {
     for (;;) {
       try {
         await adapter(entry.id, entry.snapshot)
+        if (handle.abandoned) return UNANSWERED
         this.outage.reached()
         return 'acked'
       } catch (error) {
+        if (handle.abandoned) return UNANSWERED
         if (isDbUnreachable(error)) return { unreachable: error }
         // DB가 답한 오류만 기다림을 끝낸다. DB에 가기 전에 나는 ZodError나 클라이언트를 닫은 뒤의
         // 오류로는 다시 닿았는지 알 수 없다.
@@ -710,6 +735,7 @@ export class AsyncWriteQueue {
           return 'discarded'
         }
         await this.sleep(this.backoffMs(attempt))
+        if (handle.abandoned) return UNANSWERED
       }
     }
   }
