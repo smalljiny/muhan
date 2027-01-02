@@ -26,10 +26,10 @@
 SaveEngine (부팅 조립, index.ts)
 ├── DirtyTracker         2단 소유: registry(미착수) + inProgress(write 진행 중), 마킹 순번 seq, peek·peekCollection 조회 seam
 ├── SaveScheduler        주입 clock, 주기 flush(기본 120s) → tracker checkout → queue enqueue
-├── AsyncWriteQueue      bounded, coalescing, seq 기반 낡은 엔트리 대체(superseded), 슬롯 승계, 재시도 분류, DB 단절 동안의 기다림과 포기 시한, in-flight evict seam, 종결 통지(onSettled), 비동기 워커
+├── AsyncWriteQueue      bounded, coalescing, seq 기반 낡은 엔트리 대체(superseded), 슬롯 승계, 재시도 분류, DB 단절 동안의 기다림과 포기 시한, 시한 뒤의 쓰기 상한, in-flight evict seam, 종결 통지(onSettled), 비동기 워커
 ├── dispatch adapter     collection별 write 매핑(characters·bankAccounts→updateById, roomStates→upsert, objects→문서면 upsert·툼스톤이면 deleteIfExists)
 ├── KeyFence             키 단위 fence(openFence·whenUnfenced) — fence 키는 checkout에서 건너뛰고 큐 seq floor로 옛 엔트리 차단
-└── shutdown()           scheduler 정지 → fence 해제 대기 → 포기 시한 30초 → 강제 flush → queue drain(수락 대기 소진 포함)
+└── shutdown()           scheduler 정지 → fence 해제 대기(5초까지) → 포기 시한 30초 → 강제 flush → queue drain(수락 대기 소진 포함)
 
 BankTransactionService (bank/, index.ts와 독립 조립)
                         withTransaction 2-문서 입출금: 은행 쪽 CAS + 캐릭터 쪽 공급 값 $set
@@ -42,10 +42,11 @@ BankGoldCoordinator (bank/, 프로덕션 인스턴스는 ws/bankDeps.ts)
 | `save/dirtyTracker.ts` | 변경된 엔티티를 담는 side registry(coalescing, 마킹 순번 `seq`, checkout/ack/discard/peek/peekCollection/evict, `markDirtyRelocating`)와 공용 `dirtyKey` |
 | `save/saveScheduler.ts` | 주입받은 clock으로 주기 flush, re-entrancy 방어 |
 | `save/asyncWriteQueue.ts` | bounded 비동기 write 큐(재시도 분류, DB 단절 동안의 기다림, 포기 시한, backpressure, evict, `superseded` 종결, 슬롯 승계, 수락 대기 소진 drain) |
+| `save/writeLimit.ts` | 포기 시한 뒤의 쓰기 하나를 기다리는 상한(10초). 시도와 타이머 중 먼저 끝나는 것을 기다리고, 손을 놓은 시도의 늦은 결과를 삼킨다 |
 | `save/dbOutage.ts` | DB에 닿지 못하는 동안의 쉬는 간격, 깨우기, 멈춤과 재개 로그 |
 | `db/isDbUnreachable.ts` | 오류가 DB에 닿지 못한 것인지 판별하는 순수 함수 |
 | `save/saveEngine.ts` | 위 셋을 조립하고 `markDirty`·`markDirtyRelocating`·`peekPending`·`peekPendingObjects`·`waitingCount`·`saveNow`·`openFence`·`whenUnfenced`·`start`·`shutdown` 확장 지점(seam)을 제공. `waitingCount`는 큐에 든 저장과 큐의 자리를 기다리는 저장을 더한 수이고, 다음 주기를 기다리는 변경과 지금 쓰는 하나는 세지 않는다 |
-| `save/keyFence.ts` | 키 단위 fence 집합(`FenceKey`·`FenceHandle`, 해제 대기자, `FenceAlreadyOpenError`·`SaveEngineShuttingDownError`) |
+| `save/keyFence.ts` | 키 단위 fence 집합(`FenceKey`·`FenceHandle`, 해제 대기자, 열린 키의 목록, `FenceAlreadyOpenError`·`SaveEngineShuttingDownError`) |
 | `save/markObjectDirty.ts` | objects 문서(upsert) 마킹의 단일 계약 지점. 스키마 검증 출력(새 스냅샷)을 `markDirty('objects', _id, doc)`로 넘긴다 |
 | `save/markObjectDeleted.ts` | objects 툼스톤 마킹의 단일 계약 지점과 라우트 키 `OBJECTS_COLLECTION`. `markDirtyRelocating('objects', id, {_id, deleted: true})`로 넘긴다 |
 | `save/logger.ts` | 공용 `SaveLogger` seam(console 금지)과 `NOOP_LOGGER` |
@@ -61,7 +62,7 @@ BankGoldCoordinator (bank/, 프로덕션 인스턴스는 ws/bankDeps.ts)
 `markDirty(collection, id, snapshot)`는 side registry `Map<"collection:id", {collection, id, snapshot, seq}>`에 최신 스냅샷을 기록한다. 엔트리마다 tracker 안에서 단조 증가하는 **마킹 순번 `seq`**(첫 마킹이 1)를 붙이므로 재마킹된 엔트리는 이전 엔트리보다 큰 `seq`를 갖는다. 큐가 이 값으로 같은 키의 낡은 엔트리를 판별한다(§AsyncWriteQueue). 서로 다른 tracker 인스턴스의 `seq`끼리는 비교 의미가 없다. 같은 키로 다시 호출하면 이전 스냅샷을 덮어써서 **coalescing(last-write-wins)**이 된다. 예를 들어 한 flush 주기 안에 HP가 10번 바뀌어도 upsert는 1회다. 도메인 객체에 `.dirty` 필드를 넣지 않고 외부 레지스트리로 분리해 불변성 규칙(coding-style.md)을 지킨다.
 
 - `checkout(isFenced?)`: registry의 엔트리를 배열로 반환하고, **같은 엔트리를 `inProgress`로 옮긴 뒤** registry에서 뺀다. `isFenced`(`dirtyKey` 형식 키를 받는 술어)가 참인 키는 건너뛰어 registry에 그대로 남긴다(seq 불변). 옮긴 키마다 그 엔트리 seq를 `checkedOutSeq`로 기록하므로 언제나 "registry 엔트리 seq > checkedOutSeq ≥ 큐 경로의 같은 키 엔트리 seq"가 성립한다(키 fence의 floor 기준). 인자가 없으면 registry를 모두 비운다. registry에 대해 파괴적이고 원자적이다(Node 단일 스레드). 그래서 flush가 동시에 겹쳐도 서로 겹치지 않는 집합을 가져간다. 스케줄러와 shutdown이 쓴다.
-- `ack(entry)` / `discard(entry)`: write가 끝났음을 알려 `inProgress`에서 소유권을 반납한다. 전자는 write 성공, 후자는 폐기(permanent 실패, 재시도 소진, 어댑터 없음, 시도 중 `evict`된 뒤의 실패, 종료 시한 뒤의 포기)다.
+- `ack(entry)` / `discard(entry)`: write가 끝났음을 알려 `inProgress`에서 소유권을 반납한다. 전자는 write 성공, 후자는 폐기(permanent 실패, 재시도 소진, 어댑터 없음, 시도 중 `evict`된 뒤의 실패, 종료 시한 뒤의 포기, 시한 뒤의 쓰기 상한을 넘긴 것)다.
 - `peek(collection, id)`: 아직 영속되지 않은 스냅샷을 비파괴적으로 조회한다. `registry`를 먼저 보고, 없을 때만 `inProgress`를 본다.
 - `peekCollection(collection)`: 한 컬렉션의 미영속 엔트리를 **id당 1건씩** 비파괴적으로 조회한다. 같은 id가 registry와 inProgress에 모두 있으면 registry(checkout 뒤 재마킹된 최신)가 이긴다(단건 `peek`와 같은 우선순위). 순서는 계약이 아니다. 재적재 hydrate의 objects 겹치기가 쓴다(§미영속 objects 조회).
 - `markDirtyRelocating(collection, id, snapshot)`: `markDirty`와 같되 같은 키가 **registry에 대기 중이면 꼬리로 옮긴다**(registry에서 지운 뒤 다시 마킹). 일반 `markDirty`의 코얼레싱은 최초 삽입 위치를 유지하므로 먼저 대기하던 키는 나중에 마킹한 다른 키보다 먼저 write된다 — 이 메서드는 그 키를 호출 시점 순서로 옮긴다(objects 툼스톤이 같은 flush의 캐릭터 write 뒤에 오게 하는 용도). `inProgress`는 건드리지 않는다. 이미 checkout된 엔트리는 큐가 순서를 정하므로 옮길 수 없고, 지우면 진행 중 write가 끝나기 전 `peek`이 그 스냅샷을 잃기 때문이다(`evict`를 쓰지 않는 이유).
@@ -149,15 +150,16 @@ bounded 큐와 비동기 워커가 Mongo write를 게임 틱과 분리해 처리
   - **들고 있는 양**: 돌려놓는 순간 대기자 하나가 이미 들어와 있을 수 있어 pending은 `capacity + 1`까지 된다. 그때는 하나를 꺼내도 빈자리가 없으므로 대기자를 깨우지 않는다.
   - **통지**: 돌려놓은 엔트리는 끝나지 않았으므로 통지하지 않는다. tracker의 `inProgress`에 남아 재접속한 사람이 `peekPending`으로 그 내용을 본다.
   - **로그**: 기다림이 시작될 때 error 한 번, 이어지는 동안 60초 이상 지날 때마다 다음 실패에서 error 한 번, 끝날 때 info 한 번을 남긴다. 포기할 때는 엔트리마다 error 한 줄(`collection`, `id`)을 남긴다. 스냅샷은 넣지 않는다.
-- **포기 시한(`startGiveUpDeadline`)**: 서버를 끌 때만 건다. 시한이 지난 뒤 끝난 시도가 DB에 닿지 못했으면 그 엔트리와 pending, 수락 대기 중인 것을 더 시도하지 않고 모두 `discarded`로 끝낸다. 쉬는 중에 시한이 지나면 곧바로 깨어 맨 앞을 한 번만 더 시도하므로, 쉬는 동안 DB가 돌아왔으면 모두 쓴다. DB에 닿는 동안은 시한이 지나도 끝까지 쓴다. 시한은 `drain()`이 끝날 때 지워진다.
+- **포기 시한(`startGiveUpDeadline`)**: 서버를 끌 때만 건다. 시한이 지난 뒤 끝난 시도가 DB에 닿지 못했으면 그 엔트리와 pending, 수락 대기 중인 것을 더 시도하지 않고 모두 `discarded`로 끝낸다. 쉬는 중에 시한이 지나면 곧바로 깨어 맨 앞을 한 번만 더 시도하므로, 쉬는 동안 DB가 돌아왔으면 모두 쓴다. DB에 닿는 동안은 시한이 지나도 쓰기가 저마다 아래 상한 안에 끝나면 끝까지 쓴다. 시한은 `drain()`이 끝날 때 지워진다.
+- **시한 뒤의 쓰기 상한(`WriteLimit`, 10초)**: 포기 시한이 지난 뒤에만 쓰기 하나를 10초까지 기다린다. 시한이 지나는 순간 쓰고 있던 엔트리는 그때부터, 그 뒤에 꺼낸 엔트리는 꺼낸 때부터 재고, 재시도와 그 사이의 쉬기를 모두 더한다. 넘으면 그 엔트리를 `discarded`로 끝내고 pending과 수락 대기 중인 것도 버린다. 그 엔트리의 로그는 저장됐는지 알 수 없다고 적는다. 손을 놓은 시도가 나중에 끝나도 통지, 로그, 재시도, 단절 판정에 닿지 않는다. 시한 전에는 쓰기에 상한이 없다.
 - **collection dispatch**: `Object.hasOwn` 가드로 어댑터를 찾는다(prototype 키를 어댑터로 착각하는 것을 막음). 어댑터가 없는 collection은 폐기하고 기록한다.
-- **`evict(collection, id)`**: 지정한 키를 write 경로에서 뺀다. pending에 있으면 지우고, 빈자리가 있으면 capacity 대기자 하나를 깨운다(그대로 두면 deadlock이 생길 수 있다). 이미 in-flight면 그 write가 끝날 때까지 await한다. DB를 기다리며 쉬는 동안에는 in-flight가 없으므로 pending 취소로 곧바로 끝나고, 길어야 시도 한 번(보통 서버 선택 5초)만 기다린다. `SaveEngine.saveNow`가 즉시 write 직전에, `SaveEngine.openFence`가 fence 등록 직후 호출한다. 그래서 큐에 남은 stale write가 최신 저장을 덮어쓰는 일을 pending과 in-flight 양쪽에서 막는다.
+- **`evict(collection, id)`**: 지정한 키를 write 경로에서 뺀다. pending에 있으면 지우고, 빈자리가 있으면 capacity 대기자 하나를 깨운다(그대로 두면 deadlock이 생길 수 있다). 이미 in-flight면 그 write가 끝날 때까지 await한다. 시한 뒤의 쓰기 상한을 넘긴 시도만 예외라, 끝나지 않았어도 풀린다. DB를 기다리며 쉬는 동안에는 in-flight가 없으므로 pending 취소로 곧바로 끝나고, 길어야 시도 한 번(보통 서버 선택 5초)만 기다린다. `SaveEngine.saveNow`가 즉시 write 직전에, `SaveEngine.openFence`가 fence 등록 직후 호출한다. 그래서 큐에 남은 stale write가 최신 저장을 덮어쓰는 일을 pending과 in-flight 양쪽에서 막는다.
 - **종결 통지(`onSettled`)**: **워커가 dispatch한** job은 성공(`acked`)이든 폐기(`discarded`)든 끝나면 정확히 1회 통지된다. DB에 닿지 못해 pending으로 돌아온 job은 아직 끝난 것이 아니다. 수락 시점에 더 높은 `seq`에 밀려 pending에 들어가지 못한 job은 write 없이 `superseded`로 1회 통지된다(위 항목). "write가 언제 끝났는가"는 큐만 알기 때문에, 이 통지가 없으면 tracker의 스냅샷 수명 계약이 성립하지 않는다. `SaveEngine`이 이 seam을 `tracker.ack`/`discard`에 연결한다.
   - 결과를 확정하지 못한 경로(주입한 `logger`·`sleep`이 throw)는 보수적으로 `discarded`로 처리한다. 성공을 확인하지 못했는데 `acked`로 통지하면, 아직 영속되지 않은 스냅샷이 소유자에게서 사라지기 때문이다.
   - 포기 시한으로 버린 job은 dispatch 여부와 상관없이 `discarded`로 1회 통지된다(낡은 수락 대기 엔트리는 `superseded`).
   - pending에서 사라지는 두 경로는 통지가 **없다**(의도한 설계). DB에 닿지 못해 pending으로 돌아온 job도 같다. 하나는 `evict`가 pending에서 취소한 job이다. 호출자가 `tracker.evict`를 먼저 부르므로 소비자 상태는 이미 정리돼 있다. 다른 하나는 같은 키의 더 새 엔트리에 밀려난 이전 스냅샷이다(coalescing, 또는 돌려놓을 때). 다음 `checkout`이 그 키를 새 엔트리로 덮으므로 참조 동일성 규칙상 문제가 없다. 따라서 통지 수를 세어 끝나지 않은 job을 추적하는 refcount 용도로는 쓸 수 없다.
   - 통지 처리기가 throw하면 워커 루프를 지키기 위해 삼키지만, **logger에는 남긴다**(흔적 없이 버리지 않음). 통지가 실패한 엔트리는 반납되지 않고 `inProgress`에 남는다. 이것은 안전한 실패다. 남은 스냅샷이 방금 write된 값과 같아 hydrate 결과가 DB와 일치하고, 같은 키의 다음 `checkout`이 덮어쓰면서 해소되기 때문이다.
-- `drain()`: pending, in-flight, 활성 워커에 더해 **수락 대기 중인 enqueue가 0이 될 때까지** await한다(shutdown이 사용). 수락 대기 수는 대기열(waiters) 길이가 아니라 **별도 카운터**(`awaitingAcceptanceCount`)로 센다 — 깨우기 신호를 받고 아직 실행되지 않은 enqueue는 대기열에서 이미 빠졌지만 수락 전이라, 대기열 길이로 판정하면 그 창을 빈 큐로 오판해 반환하고 종료 뒤에 수락된 write가 유실된다. 워커가 놀고 슬롯이 비었는데 잠든 대기자가 남아 있으면 하나를 깨워 무한 대기를 막는다(방어 — 정상 경로에서는 take·evict·슬롯 승계가 이미 깨운다). 새 enqueue 발사가 멈춘 상태(종료)를 전제한다. DB에 닿지 못하면 포기 시한이 걸려 있어야 끝난다.
+- `drain()`: pending, in-flight, 활성 워커에 더해 **수락 대기 중인 enqueue가 0이 될 때까지** await한다(shutdown이 사용). 수락 대기 수는 대기열(waiters) 길이가 아니라 **별도 카운터**(`awaitingAcceptanceCount`)로 센다 — 깨우기 신호를 받고 아직 실행되지 않은 enqueue는 대기열에서 이미 빠졌지만 수락 전이라, 대기열 길이로 판정하면 그 창을 빈 큐로 오판해 반환하고 종료 뒤에 수락된 write가 유실된다. 워커가 놀고 슬롯이 비었는데 잠든 대기자가 남아 있으면 하나를 깨워 무한 대기를 막는다(방어 — 정상 경로에서는 take·evict·슬롯 승계가 이미 깨운다). 새 enqueue 발사가 멈춘 상태(종료)를 전제한다. DB에 닿지 못하거나 DB가 답하지 않으면 포기 시한이 걸려 있어야 끝난다.
 
 ### 이벤트 즉시 저장 (SaveEngine.saveNow)
 
@@ -306,14 +308,14 @@ bounded 큐와 비동기 워커가 Mongo write를 게임 틱과 분리해 처리
 
 ### 부팅 조립·graceful shutdown (index.ts)
 
-부팅 시 `SaveEngine(characters, bank, world, saveLogger)`를 조립하고 `start()`한다. `saveLogger`는 fastify `app.log.error`와 `app.log.info`에 위임하는 어댑터다(console 금지). `SIGTERM`/`SIGINT` 핸들러는 세션과 소켓을 닫고 직렬 레인의 명령을 최대 5초 기다린 뒤 `saveEngine.shutdown()` → `conn.close()` 순으로 실행하며([`runtime-foundation.md`](runtime-foundation.md)), Promise를 캐시해 두므로 시그널이 중복돼도 결과가 같다(idempotent). `shutdown()`은 다음 순서로 종료 전 유실을 막는다: (0) shutdown 시작 표시(이후 `openFence`는 `SaveEngineShuttingDownError`), (1) scheduler 정지, (2) 열린 키 fence가 모두 해제될 때까지 대기, (3) 큐에 포기 시한 30초(flush도 수락을 기다리므로 그보다 먼저 건다), (4) 남은 dirty 강제 flush, (5) queue drain. drain은 pending·in-flight뿐 아니라 **수락 대기 중인 enqueue**까지 소진하므로, 반환 시점에 큐 pending·enqueue 대기자·tracker `inProgress`가 모두 비어 있다(수락됐다가 영구 실패로 폐기된 항목은 기존 규칙대로 discard된다). 진행 중이던 tick flush가 backpressure로 아직 수락받지 못한 엔트리도 이 소진 대상이다. DB에 닿는 동안 drain에는 시간 제한이 없다. bounded 큐라 언젠가 끝나고, 일부를 잃는 것보다 끝까지 처리하는 것이 우선이기 때문이다. DB에 닿지 못하면 30초까지만 기다리고, 남은 저장을 로그에 남기고 버린다(§AsyncWriteQueue 포기 시한). 강제 종료(60초)에 걸리면 무엇을 잃었는지도 남지 않기 때문이다.
+부팅 시 `SaveEngine(characters, bank, world, saveLogger)`를 조립하고 `start()`한다. `saveLogger`는 fastify `app.log.error`와 `app.log.info`에 위임하는 어댑터다(console 금지). `SIGTERM`/`SIGINT` 핸들러는 세션과 소켓을 닫고 직렬 레인의 명령을 최대 5초 기다린 뒤 `saveEngine.shutdown()` → `conn.close()`(3초까지) 순으로 실행하며([`runtime-foundation.md`](runtime-foundation.md)), Promise를 캐시해 두므로 시그널이 중복돼도 결과가 같다(idempotent). `shutdown()`은 다음 순서로 종료 전 유실을 막는다: (0) shutdown 시작 표시(이후 `openFence`는 `SaveEngineShuttingDownError`), (1) scheduler 정지, (2) 열린 키 fence가 모두 해제될 때까지 5초까지 대기(넘으면 열린 키마다 error 한 줄(`collection`, `id`)을 남기고 다음으로 간다. 이어지는 flush는 그 키를 건너뛴다), (3) 큐에 포기 시한 30초(flush도 수락을 기다리므로 그보다 먼저 건다), (4) 남은 dirty 강제 flush, (5) queue drain. drain은 pending·in-flight뿐 아니라 **수락 대기 중인 enqueue**까지 소진하므로, 반환 시점에 큐 pending·enqueue 대기자·tracker `inProgress`가 모두 비어 있다(수락됐다가 영구 실패로 폐기된 항목은 기존 규칙대로 discard된다). 진행 중이던 tick flush가 backpressure로 아직 수락받지 못한 엔트리도 이 소진 대상이다. DB가 답하는 동안 drain 전체에는 시간 제한이 없다. bounded 큐라 언젠가 끝나고, 일부를 잃는 것보다 끝까지 처리하는 것이 우선이기 때문이다. DB에 닿지 못하면 30초까지만 기다리고, 남은 저장을 로그에 남기고 버린다(§AsyncWriteQueue 포기 시한). DB가 답하지 않으면 시한 뒤에 쓰기 하나를 10초까지 기다린 뒤 버린다. 강제 종료(60초)에 걸리면 무엇을 잃었는지도 남지 않기 때문이다.
 
 ## 제약사항
 
 - **세이브 호출처는 일부만 연결됐다**: 라이브 이동, 연마, 세션 종료는 `markCharacterDirty`를 거쳐 실제로 dirty를 마킹한다. 나머지(거래, 전투 등 E6의 남은 부분)에서 `markDirty`/`saveNow`를 부르는 일은 각 연결 토픽이 담당한다.
 - **은행 명령은 `BankGoldCoordinator`를 통해서만 트랜잭션을 호출한다(#43 해소)**:
   - `BankTransactionService`는 `gold`를 트랜잭션으로 직접 쓰고, `SaveEngine`은 같은 `characters` 문서를 write-behind로 쓴다. 조정기가 두 경로를 키 단위로 조정하므로, 은행 명령은 서비스를 직접 부르지 않고 조정기를 거친다. 조정기의 프로덕션 인스턴스는 `ws/bankDeps.ts`의 `assembleBankDeps`가 만들고, 은행 명령(`item:bank`)은 캐릭터별 직렬 레인(`bank/bankLane.ts`)을 거쳐 조정기를 부른다.
-  - **키 fence**: `SaveEngine.openFence([characters:<id>, bankAccounts:<bid>])`가 트랜잭션 동안 두 키의 write-behind write를 막는다. registry에 대기 중인 마킹은 checkout에서 건너뛰어 보류하고(해제 뒤 평소대로 flush), 큐 pending은 취소하고, in-flight는 완료를 기다리고, checkout 뒤 수락 대기 중인 옛 엔트리는 open 시점의 `checkedOutSeq`를 floor로 삼아 `superseded`로 끝낸다. `release()`는 동기·멱등이다. `saveNow`는 같은 키의 fence 해제를, `shutdown`은 모든 fence의 해제를 기다린다.
+  - **키 fence**: `SaveEngine.openFence([characters:<id>, bankAccounts:<bid>])`가 트랜잭션 동안 두 키의 write-behind write를 막는다. registry에 대기 중인 마킹은 checkout에서 건너뛰어 보류하고(해제 뒤 평소대로 flush), 큐 pending은 취소하고, in-flight는 완료를 기다리고, checkout 뒤 수락 대기 중인 옛 엔트리는 open 시점의 `checkedOutSeq`를 floor로 삼아 `superseded`로 끝낸다. `release()`는 동기·멱등이다. `saveNow`는 같은 키의 fence 해제를, `shutdown`은 모든 fence의 해제를 5초까지 기다린다.
   - **캐릭터 금화는 라이브가 기준이다**: 입금 잔액 판정은 라이브 금화로 하고(DB는 최대 한 저장 주기 늦다), 입금은 fence 등록 직후 라이브 금화를 예약 차감한다. 트랜잭션은 캐릭터 쪽에 공급 함수 값으로 `$set {gold}`만 하고, 은행 쪽은 DB CAS(출금 `$gte amt`, 입금 `$lte MAX_BANK_GOLD−amt`)를 유지한다.
   - **해제 직전 재마킹**: 커밋·abort 반영(입금 커밋 재마킹, 입금 abort 환불, 출금 커밋 크레딧, 출금 abort 라이브 재마킹)과 `release()`를 같은 동기 블록에서 한다. fence 중 세션이 종료돼 라이브가 없으면 기준 문서는 보류 스냅샷이다. 입금 abort 환불과 출금 커밋 크레딧은 그 스냅샷의 `gold`만 바꿔 다시 마킹하고(`rebaseCharacterSnapshotGold`), 입금 커밋은 보류 스냅샷을 그대로 둔다(예약이 이미 반영돼 있다). 보류 스냅샷의 `gold`를 읽지 못했거나 rebase 검증이 실패하면 스냅샷은 그대로 두고 조정기 logger에 error(characterId·방향·amt)를 남긴다. 출금 abort 재마킹은 금화를 바꾸지 않고, `openFence`가 통지 없이 취소한 큐 pending 스냅샷의 내용을 라이브로 다시 저장 경로에 올린다.
   - **재진입 대기**: hydrate는 저장소 조회 선형화 지점 전에 `whenUnfenced('characters', id)`를 기다린다. 그래서 트랜잭션 도중 release 뒤 재진입해도 커밋 결과를 읽는다.
@@ -322,10 +324,13 @@ bounded 큐와 비동기 워커가 Mongo write를 게임 틱과 분리해 처리
   - **은행 소유 아이템의 writer**: 은행 소유 아이템(`owner.type='bank'`)은 그 계좌 주인의 은행 명령만 쓰고, 캐릭터별 직렬 레인이 그 명령을 하나씩 실행한다. 보관·인출은 `markObjectDirty`(owner 교체)로 소유를 옮기며 objects 키 fence를 쓰지 않는다. 옛 pending 스냅샷은 키별 LWW 교체와 seq 대체가 밀어낸다([`bank-items.md`](bank-items.md)).
 - **재접속 pending revert는 `characters`와 `objects`에서 해결됐다(#124, #222)**: hydrate가 `peekPending('characters', id)`를 DB 문서 위에 덮어쓰고(overlay), 같은 선형화 지점에서 `peekPendingObjects()`를 저장소 인벤 위에 겹친다(§재적재 시 미영속 objects 반영). 보장 문장은 "pending이 `DirtyTracker`에 살아 있는 동안 hydrate가 그것을 채택한다"이고, 수명 계약이 그 "살아 있는 동안"을 정의한다. 이전에는 objects pending을 합성하지 않아 삭제 마킹된 비법서가 재접속 인벤에 유령처럼 남았다. 은행 보관 조회(`bank` owner)도 명령마다 `peekPendingObjects()`를 겹쳐 읽는다(`overlayPendingBankHoldings`). `bankAccounts`·`roomStates` pending의 반영은 여전히 없다.
 - **키 간 write 시도 순서는 tracker 대기 단계에서만 보장한다(#222 D16)**: 학습의 "캐릭터 먼저, 비법서 삭제 나중"은 최선 노력이다. 기존 비법서 upsert가 큐에 들어간 뒤(큐 대기·수락 대기·진행 중)에는 보장하지 않으며, 그 사이 중단되면 비법서가 사라지고 학습 결과가 저장되지 않을 수 있다(§collection dispatch 어댑터의 D16 표). 같은 키의 최종 상태(`seq` 규칙)와는 별개다.
-- **write가 영구 실패한 스냅샷은 복구하지 않는다**: permanent 실패나 재시도 소진(DB에 닿았는데 계속 실패한 것), 종료 시한이 지나 포기한 저장은 `discard`로 버린다. 그 뒤 그 키의 `peekPending`은 `undefined`가 되어 hydrate가 저장소 값을 쓴다(진행도 손실). 복구하려면 WAL 수준의 영속 큐가 필요하므로, write-behind 손실 모델(아래 Durable WAL 없음)이 이미 받아들인 범위다. 실패는 logger로 확인할 수 있다.
+- **write가 영구 실패한 스냅샷은 복구하지 않는다**: permanent 실패나 재시도 소진(DB에 닿았는데 계속 실패한 것), 종료 시한이 지나 포기한 저장과 시한 뒤의 쓰기 상한을 넘긴 저장은 `discard`로 버린다. 그 뒤 그 키의 `peekPending`은 `undefined`가 되어 hydrate가 저장소 값을 쓴다(진행도 손실). 복구하려면 WAL 수준의 영속 큐가 필요하므로, write-behind 손실 모델(아래 Durable WAL 없음)이 이미 받아들인 범위다. 실패는 logger로 확인할 수 있다.
 - **문서 하나가 늘 연결을 끊으면 모든 저장이 막힌다**: DB에 닿지 못한 것과 구별할 수 없어 맨 앞에서 끝없이 기다린다. 큐는 늘 맨 앞 키만 다시 시도하므로 보통의 단절에서도 멈춤 로그의 `collection`과 `id`는 거의 같다. DB가 정상이고 로그인 같은 다른 DB 작업은 되는데 같은 `collection`과 `id`로 멈춤 로그가 이어지면 이 경우를 의심한다.
 - **종료 시한 뒤에는 연결 오류 한 번에 남은 저장을 모두 버린다**: 시도마다 서버 선택 5초가 걸려 하나씩 더 시도하면 강제 종료를 넘긴다.
-- **응답하지 않는 쓰기 하나에는 시간 제한이 없다**: mongod가 연결은 받고 답하지 않으면 드라이버의 감시가 연결을 끊을 때까지 그 시도가 이어져 5초를 넘는다. 종료 중이면 60초 강제 종료가 먼저 올 수 있고, 그때는 무엇을 버렸는지 로그에 남지 않는다.
+- **서버가 도는 동안 응답하지 않는 쓰기에는 시간 제한이 없다**: mongod가 연결은 받고 답하지 않으면 드라이버의 감시가 연결을 끊을 때까지(잰 값으로 약 45초) 그 시도가 이어진다. 그 뒤에는 DB 단절의 기다림을 따른다.
+- **느린 DB에서는 종료가 60초를 넘을 수 있다**: 시한 뒤의 상한은 쓰기마다 10초다. 쓰기가 저마다 10초 안에 끝나면 버리지 않고 계속 쓰므로, 저장이 많이 남았으면 합이 60초를 넘어 강제로 꺼질 수 있다. 그때는 무엇을 잃었는지 로그에 남지 않는다.
+- **fence 대기가 5초를 넘긴 키는 한쪽만 저장될 수 있다**: 그 캐릭터와 은행 계좌의 저장하지 않은 변경은 쓰지 않지만, 다른 캐릭터와 물건은 쓴다. 은행 작업이 멈춘 동안 그 캐릭터가 금화나 물건을 주고받거나 사고팔았고 트랜잭션이 커밋되지 않으면, 상대 쪽이나 물건만 저장돼 복제되거나 사라질 수 있다. 로그에 나온 캐릭터를 확인한다.
+- **손을 놓은 쓰기는 늦게 반영될 수 있다**: 상한을 넘기면 그 쓰기를 기다리던 `evict`가 풀려, 막 시작한 은행 작업이 종료 막바지에 이어질 수 있다. 그 커밋보다 옛 쓰기가 늦게 반영되면 금화가 어긋난다. 곧 DB 연결을 닫고 프로세스가 끝나고, 은행 작업은 옛 쓰기보다 여러 번 더 왕복하므로 일어나기 어렵다.
 - **종료의 강제 flush 뒤에 마킹된 변경은 저장되지 않고 로그도 없다**: flush가 마지막 checkout이다. 명령 대기(5초) 안에 끝나지 않은 명령이 flush 뒤에 마킹하면 여기에 든다.
 - **`character.gold`에는 상한이 없다**: 은행 gold는 3억 상한(불변식 6)이 있지만 출금으로 늘어나는 `character.gold`에는 상한을 두지 않는다. 원작 오라클에 소지 gold 상한이 있는지 다시 확인해 확정되면 이 seam에 같은 가드를 추가한다(persistence.md §제약사항의 미결 항목과 연동).
 - **flush 트리거는 interval만 쓴다**: 시간 간격만 쓰고, dirty 건수 임계값으로 함께 트리거하는 방식은 두지 않는다. 기본 120초로 시작하며 정확한 값은 후속 부하 테스트로 정한다.
@@ -349,7 +354,9 @@ bounded 큐와 비동기 워커가 Mongo write를 게임 틱과 분리해 처리
 | 트랜잭션 중 캐릭터 write: `gold` 필드만 `$set`한다 | 트랜잭션이 스냅샷 형태에 묶이지 않고 나머지 필드는 해제 직전 재마킹이 영속한다. 값은 조정기가 비음수 정수로 보장한다 |
 | 동시 은행 작업: 같은 캐릭터에 fence가 열려 있으면 `BankOperationInProgressError`로 거부하고 다른 캐릭터는 독립이다 | fence 중첩과 대기열을 만들지 않고 진행 중 여부의 출처를 fence 집합 하나로 둔다. 1인 1계좌라 키가 겹치지 않는다 |
 | fence 대상 키: `characters:<id>`와 `bankAccounts:<bid>` 둘 다 | `bankAccounts`에는 write-behind writer가 없지만 dispatch 경로는 열려 있어 비용이 작은 방어다 |
-| fence 시간 상한: 따로 두지 않는다 | 길이는 `withTransaction` 재시도 상한이 정한다. 그동안 보류되는 것은 그 캐릭터 한 명의 write뿐이고 shutdown은 해제를 기다린다 |
+| fence 시간 상한: 서버가 도는 동안에는 두지 않는다 | 길이는 `withTransaction` 재시도 상한이 정한다. 그동안 보류되는 것은 그 캐릭터 한 명의 write뿐이다 |
+| 종료 때의 fence 대기: 5초 | 은행 명령은 앞 단계의 명령 대기에서 이미 5초를 받았다 |
+| 종료 때 fence가 풀리지 않은 키: 쓰지 않고 로그만 남긴다 | 입금은 트랜잭션 전에 라이브 금화를 먼저 줄인다. 결과를 모르는 금화를 덮어쓰는 것보다 마지막 저장 뒤의 진행을 잃는 편이 안전하다 |
 | 최소 호출자: #43은 은행 명령·핸들러를 만들지 않는다 | seam은 실제 MongoDB 통합 테스트로 단독 증명된다. 동기 핸들러에서 async 결과를 내보내는 방식은 은행 명령 연결이 정했다(동기 거부는 반환값, 비동기 결과는 정착 시점 `sendToCharacter`) |
 | 프로토콜: 변경하지 않는다 | 서버 내부 영속 경로만 바뀐다 |
 | `openFence` 형태: `async`가 아닌 함수, 키는 `FenceKey {collection, id}` 배열, 전부 검증 후 전부 등록, 실패는 동기 throw | 뒤쪽 키 실패 때 앞쪽 키가 남으면 그 키의 write가 영구 보류된다. 동기 throw라야 호출자가 같은 동기 블록에서 등록 성공을 확인하고 입금 예약으로 갈 수 있다 |
@@ -361,3 +368,7 @@ bounded 큐와 비동기 워커가 Mongo write를 게임 틱과 분리해 처리
 | 단절 중 쉬는 간격: 1초에서 두 배씩, 최대 10초 | 시도 하나가 이미 서버 선택 5초를 기다린다. 복구된 뒤 늦어도 10초 안팎에 저장이 이어진다 |
 | 종료 시한: 30초이고 환경 변수로 빼지 않는다 | 강제 종료(60초)보다 짧아야 무엇을 버렸는지 로그에 남는다. 바꿀 때는 `compose.prod.yml`의 `stop_grace_period`와 함께 바꾼다 |
 | 종료 시한 뒤의 처리: 쉬던 중이면 맨 앞을 한 번만 더 시도하고, 닿지 못하면 한꺼번에 버린다 | 시도마다 5초라 문서가 열 개만 남아도 강제 종료를 넘긴다. 한 번은 시도해야 쉬는 동안 돌아온 DB를 두고 버리지 않는다 |
+| 평소의 쓰기: 시간 제한을 두지 않는다 | 끊은 쓰기가 DB에 늦게 반영되면 그 사이 쓴 새 값을 덮을 수 있다. 종료 때는 뒤따르는 쓰기가 없다 |
+| 시한 뒤의 쓰기 상한: 10초 | 서버 선택 5초와 재시도를 담고, 종료의 합이 60초 안에 든다 |
+| 상한을 거는 단위: 시한 뒤의 쓰기마다 | 전체에 걸면 느리지만 답하는 DB에 쓰던 저장까지 버린다 |
+| 종료의 상한들: 상수로 둔다 | `stop_grace_period`와 함께 바꿔야 하므로 환경 변수로 빼지 않는다 |
