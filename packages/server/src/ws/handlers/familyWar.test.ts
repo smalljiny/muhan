@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { FAMILY_TEXT, type ClientCommand, type ServerEvent } from 'shared'
 import { makeFamily } from '../../family/fakeFamilyStore.testutil.js'
 import type { WarStatus } from '../../family/familyWar.js'
+import { WORLD_NOTICE_INTERVAL_SEC } from '../worldNoticeCooldown.js'
 import { failFirstSend, membershipOf, SELF_NAME, setupFamily } from './family.testutil.js'
 import { SELF } from './follow.testutil.js'
 import { ruleError, settle } from './mail.testutil.js'
@@ -36,7 +37,7 @@ const war = (target: string): ClientCommand => ({ type: 'family:war', id: 'm1', 
 type Notice = Extract<ServerEvent, { type: 'chat:notice' }>['notice']
 const DECLARED: Notice = { kind: 'warDeclared', family: '낭인', target: '사악' }
 
-/** 두목들이 차례로 명령을 낸다. */
+/** 두목들이 차례로 명령을 낸다. 명령마다 공지의 대기시간이 지난다. */
 async function play(
   options: Parameters<typeof setupFamily>[0],
   ...turns: readonly (readonly [string, string])[]
@@ -46,6 +47,7 @@ async function play(
     h.sent.length = 0
     expect(h.run(war(target), actor)).toEqual([])
     await settle()
+    h.advance(WORLD_NOTICE_INTERVAL_SEC)
   }
   return h
 }
@@ -110,6 +112,7 @@ describe('family:war — 상태를 바꾸는 길', () => {
     h.run(war('사악'))
     await settle()
     h.sent.length = 0
+    h.advance(WORLD_NOTICE_INTERVAL_SEC)
     failFirstSend(h)
 
     h.run(war('사악'))
@@ -132,6 +135,118 @@ describe('family:war — 상태를 바꾸는 길', () => {
     expect(lane).not.toHaveBeenCalled()
     expect([...h.memberships.values()]).toEqual(PEACE.memberships)
     expect(h.news.size).toBe(0)
+  })
+})
+
+describe('family:war — 공지의 대기시간', () => {
+  /** 시계를 옮기지 않고 명령 하나를 낸다. `sent`에는 이 명령의 송신만 남는다. */
+  async function call(h: Played, target: string, actor = SELF): Promise<void> {
+    h.sent.length = 0
+    h.run(war(target), actor)
+    await settle()
+  }
+
+  it('선포하고 59초 뒤의 취소는 본인에게만 거부를 알리고 선포를 남긴다', async () => {
+    const h = setupFamily(PEACE)
+    await call(h, '사악')
+
+    h.advance(59)
+    await call(h, '사악')
+
+    expectRejected(h, SELF, '1초만 기다리세요.')
+    expect(h.store.war.current()).toEqual({ kind: 'declared', challenger: OWN, target: ENEMY })
+  })
+
+  it('선포하고 60초 뒤에는 취소된다', async () => {
+    const h = setupFamily(PEACE)
+    await call(h, '사악')
+
+    h.advance(60)
+    await call(h, '사악')
+
+    expectNoticed(h, { kind: 'warCancelled', family: '낭인' }, LISTENERS)
+    expect(h.store.war.current()).toEqual(NONE)
+  })
+
+  it('취소한 직후에는 다시 선포하지 못한다', async () => {
+    const h = setupFamily(PEACE)
+    await call(h, '사악')
+    h.advance(60)
+    await call(h, '사악')
+
+    await call(h, '사악')
+
+    expectRejected(h, SELF, '60초동안 기다리세요.')
+    expect(h.store.war.current()).toEqual(NONE)
+  })
+
+  it('방금 공지를 낸 두목은 받은 선포를 수락하지 못한다', async () => {
+    const h = setupFamily(PEACE)
+    await call(h, '낭인', 'narae')
+    h.advance(60)
+    await call(h, '낭인', 'narae')
+    await call(h, '사악')
+
+    await call(h, '낭인', 'narae')
+
+    expectRejected(h, 'narae', '60초동안 기다리세요.')
+    expect(h.store.war.current()).toEqual({ kind: 'declared', challenger: OWN, target: ENEMY })
+  })
+
+  it('수락한 두목은 전쟁이 바로 끝나도 곧장 선포하지 못한다', async () => {
+    const h = setupFamily(PEACE)
+    await call(h, '사악')
+    await call(h, '낭인', 'narae')
+    h.store.war.change({ kind: 'none' })
+
+    await call(h, '낭인', 'narae')
+
+    expectRejected(h, 'narae', '60초동안 기다리세요.')
+    expect(h.store.war.current()).toEqual(NONE)
+  })
+
+  it('다른 두목의 선포는 수락을 막지 않는다', async () => {
+    const h = setupFamily(PEACE)
+    await call(h, '사악')
+
+    await call(h, '낭인', 'narae')
+
+    expectNoticed(h, { kind: 'warAccepted', family: '사악' }, LISTENERS)
+  })
+
+  it.each([
+    ['빈 대상', '', FAMILY_TEXT.warNoTarget],
+    ['없는 이름', '없는파', FAMILY_TEXT.warNoSuchFamily],
+  ])('대기 중에도 %s의 거부 문구가 먼저다', async (_label, target, message) => {
+    const h = setupFamily(PEACE)
+    await call(h, '사악')
+
+    await call(h, target)
+
+    expectRejected(h, SELF, message)
+  })
+
+  it('대기시간으로 거부된 시도는 대기시간을 늘리지 않는다', async () => {
+    const h = setupFamily(PEACE)
+    await call(h, '사악')
+    h.advance(30)
+    await call(h, '사악')
+    expectRejected(h, SELF, '30초동안 기다리세요.')
+
+    h.advance(30)
+    await call(h, '사악')
+
+    expect(h.store.war.current()).toEqual(NONE)
+  })
+
+  it('원래 판정으로 거부된 시도는 대기시간을 시작하지 않는다', async () => {
+    const h = setupFamily(PEACE)
+    await call(h, '낭인')
+    expectRejected(h, SELF, FAMILY_TEXT.warSelf)
+
+    await call(h, '사악')
+
+    expectNoticed(h, DECLARED, EVERYONE)
   })
 })
 
