@@ -1,10 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import { StrictMode } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { Suggestion } from '../commandLine/suggestions'
-import { SuggestionBar, type SuggestionBarProps } from './SuggestionBar'
+import { alignClocks } from '../test/alignedClock.testutil'
+import { bar, button, enterAt, renderBar, scrollBar, tapAt } from '../test/suggestionBar.testutil'
+import type { SuggestionBarProps } from './SuggestionBar'
 
 const castAt = (name: string, instanceId: string): Suggestion => ({
   kind: 'cast',
@@ -22,48 +22,31 @@ const ON_A = '해적에게 주문'
 const ON_B = '늑대에게 주문'
 const ON_C = '곰에게 주문'
 
-const button = (name: string) => screen.getByRole('button', { name })
-const bar = () => screen.getByRole('group', { name: '이어 쓸 말' })
-/** 줄을 옆으로 민다. */
-const scrollBar = (scrollLeft: number) => fireEvent.scroll(bar(), { target: { scrollLeft } })
-
 function renderLine(...items: readonly Suggestion[]) {
   const onCast = vi.fn<SuggestionBarProps['onCast']>(() => true)
-  let props: SuggestionBarProps = {
+  let shown = items
+  const { update, updateAt } = renderBar({
     suggestions: { items, hint: null },
     text: '삭풍 ',
     idle: false,
-    spellToggle: null,
-    onFill: vi.fn(),
-    onRun: vi.fn(),
     onCast,
-    onFlee: vi.fn(),
-    onHide: vi.fn(),
-    onTrain: vi.fn(),
-    onUpDmg: vi.fn(),
-  }
-  // 개발 모드에서는 effect가 두 번 돈다. 처음 그린 줄이 막 온 것이 되지 않는지도 함께 본다.
-  const { rerender } = render(<SuggestionBar {...props} />, { wrapper: StrictMode })
-  const update = (next: Partial<SuggestionBarProps>) => {
-    props = { ...props, ...next }
-    rerender(<SuggestionBar {...props} />)
-  }
+  })
   return {
     /** 이 시각에 글은 그대로 두고 줄을 이 버튼들로 바꾼다. */
     showAt: (ms: number, ...next: readonly Suggestion[]) => {
-      vi.setSystemTime(ms)
-      update({ suggestions: { items: next, hint: null } })
+      shown = next
+      updateAt(ms, { suggestions: { items: next, hint: null } })
     },
     /** 이 시각에 글과 줄을 한 번에 바꾼다. */
     retypeAt: (ms: number, text: string, ...next: readonly Suggestion[]) => {
-      vi.setSystemTime(ms)
-      update({ text, suggestions: { items: next, hint: null } })
+      shown = next
+      updateAt(ms, { text, suggestions: { items: next, hint: null } })
     },
     /** 이 시각에 글과 버튼은 그대로 두고 안내만 바꾼다. */
-    hintAt: (ms: number, hint: string) => {
-      vi.setSystemTime(ms)
-      update({ suggestions: { items: props.suggestions.items, hint } })
-    },
+    hintAt: (ms: number, hint: string) => updateAt(ms, { suggestions: { items: shown, hint } }),
+    /** 이 시각에 고른 말을 보인다. text를 주면 글도 함께 바꾼다. */
+    pickAt: (ms: number, text = '삭풍 ') =>
+      updateAt(ms, { text, picked: { text: text.trim(), onClear: vi.fn() } }),
     setDisabled: (disabled: boolean) => update({ disabled }),
     /** 다음 주문 하나를 부르는 쪽이 연타로 보고 보내지 않는다. */
     refuseNext: () => onCast.mockReturnValueOnce(false),
@@ -75,31 +58,10 @@ function renderLine(...items: readonly Suggestion[]) {
   }
 }
 
-/** 이 시각에 버튼을 누른다. 휴대폰의 연속 탭은 탭마다 detail이 1이다. */
-const tapAt = (ms: number, name: string, detail = 1) => {
-  vi.setSystemTime(ms)
-  fireEvent.click(button(name), { detail })
-}
-
-const enterAt = async (ms: number, name: string) => {
-  vi.setSystemTime(ms)
-  button(name).focus()
-  await userEvent.keyboard('{Enter}')
-}
-
 const targetsOf = (...items: readonly Suggestion[]) =>
   items.map((item) => (item.kind === 'cast' ? item.target : null))
 
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'], now: 0 })
-  // jsdom의 event.timeStamp는 Date.now()다. 브라우저처럼 두 시각이 같은 시계를 따르게 한다.
-  vi.spyOn(performance, 'now').mockImplementation(() => Date.now())
-})
-
-afterEach(() => {
-  vi.restoreAllMocks()
-  vi.useRealTimers()
-})
+alignClocks(0)
 
 describe('SuggestionBar의 막 온 대상', () => {
   const ARRIVALS: readonly [string, readonly Suggestion[], readonly Suggestion[]][] = [
@@ -281,6 +243,17 @@ describe('SuggestionBar에서 화면의 자리만 바뀐 대상', () => {
     expect(sent()).toEqual([])
   })
 
+  it('글은 그대로인데 고른 말이 나타나면 뒤로 밀린 대상을 699ms까지 막는다', () => {
+    const { pickAt, sent } = renderLine(A)
+    pickAt(5000)
+
+    tapAt(5699, ON_A)
+    expect(sent()).toEqual([])
+
+    tapAt(5699 + 700, ON_A)
+    expect(sent()).toEqual(targetsOf(A))
+  })
+
   it('처음으로 돌아간 줄은 다시 밀지 않았으면 다음에 바뀔 때 앞의 대상을 바로 건다', () => {
     const { showAt, sent } = renderLine(A, B, C)
     scrollBar(120)
@@ -369,6 +342,15 @@ describe('SuggestionBar의 바로 걸리는 대상', () => {
     expect(sent()).toEqual(targetsOf(B))
   })
 
+  it('글과 함께 고른 말이 나타나도 바로 건다', () => {
+    const { pickAt, sent } = renderLine(A)
+    pickAt(5000, '삭풍 해')
+
+    tapAt(5001, ON_A)
+
+    expect(sent()).toEqual(targetsOf(A))
+  })
+
   it('막 온 대상도 글을 바꾸면 바로 건다', () => {
     const { showAt, retypeAt, sent } = renderLine(A)
     showAt(5000, B)
@@ -443,5 +425,65 @@ describe('SuggestionBar의 바로 걸리는 대상', () => {
     tapAt(6200, ON_B)
 
     expect(sent()).toEqual(targetsOf(B))
+  })
+})
+
+describe('저절로 돌아온 SuggestionBar', () => {
+  const RUN = (label: string, chat = false): Suggestion => ({
+    kind: 'run',
+    label,
+    text: label,
+    chat,
+  })
+
+  /** 5000에 돌아온 줄을 그린다. 어느 버튼이든 나가면 sent가 불린다. */
+  function renderReturned(arriving = true) {
+    const sent = vi.fn()
+    const flee = vi.fn()
+    vi.setSystemTime(5000)
+    renderBar({
+      arriving,
+      suggestions: {
+        items: [NAME, RUN('버려'), RUN('말', true), RUN('잡담', true), B],
+        hint: null,
+      },
+      picked: { text: '물약', onClear: sent },
+      onFill: sent,
+      onRun: sent,
+      onCast: () => {
+        sent()
+        return true
+      },
+      onHide: sent,
+      onTrain: sent,
+      onUpDmg: sent,
+      onFlee: flee,
+    })
+    return { sent, flee }
+  }
+
+  const GUARDED = ['물약 지우기', '버려', '말', '잡담', ON_B, '숨어', '수련', '잠력격발']
+
+  it.each(GUARDED)('%s에 떨어진 손가락은 700ms 동안 막고, 막은 누름부터 다시 잰다', (name) => {
+    const { sent } = renderReturned()
+    tapAt(5699, name)
+    tapAt(6398, name)
+    expect(sent).not.toHaveBeenCalled()
+    tapAt(7098, name)
+    expect(sent).toHaveBeenCalledTimes(1)
+  })
+
+  it('이름과 도망은 막지 않는다', () => {
+    const { sent, flee } = renderReturned()
+    tapAt(5001, NAME.label)
+    tapAt(5002, '도망')
+    expect(sent).toHaveBeenCalledTimes(1)
+    expect(flee).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(GUARDED)('사람이 연 줄의 %s은 바로 눌린다', (name) => {
+    const { sent } = renderReturned(false)
+    tapAt(5001, name)
+    expect(sent).toHaveBeenCalledTimes(1)
   })
 })

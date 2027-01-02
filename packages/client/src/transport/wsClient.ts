@@ -1,22 +1,23 @@
 // WebSocket 전송 레이어 — 순수 TS(프레임워크 비의존). React UI는 subscribe/getSnapshot을
 // useSyncExternalStore로 소비한다. 송신 전 clientCommandSchema 검증, 수신 후 serverEventSchema parse,
-// hello→ready 버전 협상, 세션 상태(phase·characterList·activePrompt·lastError·본인 characterId)와
-// 방 상태(room) 노출, selectCharacter/replyPrompt/move 사용자 조작 기반 명령, attack/getItem/dropItem/removeItem/drinkItem/readItem/useItem/cast/train/flee/hide/upDmg
+// hello→ready 버전 협상, 세션 상태(phase·characterList·lastError·본인 characterId)와
+// 방 상태(room) 노출, selectCharacter/createCharacter/deleteCharacter/move 사용자 조작 기반 명령, attack/talk/getItem/dropItem/removeItem/equipItem/drinkItem/readItem/useItem/tradeItem/deleteLetters/cast/train/flee/hide/upDmg
 // 게임 명령, debug:echo 송신을 제공한다. 송신은 소켓이 OPEN일 때만 하고, 실패는 false + errors 기록으로 알린다.
 // 방 상태는 world:room 스냅샷으로 교체되고, 그 사이 world:presence 델타가 점유자를 고친다.
-// 스탯 상태(stats)는 character:stats 스냅샷으로만 통째로 교체되고, 재연결 중에도 직전 값을 유지한다.
+// 스탯 상태(stats)는 character:stats 스냅샷으로만 통째로 교체되고, 재연결 중에도 직전 값을 유지하다가 새로 들어오거나 다른 캐릭터로 재개하면 비운다(statsState.ts). 끊긴 뒤 새 값을 받기 전인지는 statsStale이 알린다.
 // 본인 인벤 상태(inventory)는 inventory:snapshot으로 통째로 교체되고, inventory:added가 index 위치에 끼우며
 // progress:studied가 소비 항목을, inventory:removed가 나열한 항목을 빼고, inventory:updated가 같은 id 항목을
 // 제자리 교체한다(inventoryState.ts). 재연결 중에도 직전 값을 유지한다.
 // lastError 수명: transient 오류는 해제 집합 이벤트(errorLifetime.ts의 CLEARS_TRANSIENT_ERROR, refresh 표지가 붙은
-// world:room 제외) 처리 뒤 지우고,
+// world:room·inventory:updated 제외) 처리 뒤 지우고,
 // sticky 오류(unauthorized·forbidden)는 새 transient 오류로 덮어쓰지 않고 dismissError()로만 지운다.
-// holdNotice로 건 알림은 transient처럼 새 오류로 바뀌지만 성공 이벤트로는 남고, session:entered·resumed나
-// clearHeldNotice()·dismissError()로 지운다.
+// 게임 중에 받은 거절(rule_rejected)은 다시 협상을 시작하는 system:hello에서도 지운다.
 // 본인 설정(options)과 설정 목록을 로그에 그리는 방법은 이벤트를 기록할 때 함께 정한다(optionsState.ts).
-// 배운 주문(knownSpells)도 이벤트를 기록할 때 함께 바꾼다(knownSpellsState.ts).
+// 배운 주문(knownSpells), 싸움 상태(combat), 마지막으로 받은 물건 값(appraisal)도 이벤트를 기록할 때 함께 바꾼다
+// (knownSpellsState.ts, combatState.ts, appraisalState.ts).
+// 지역 지도(mapState)도 그때 바꾸고, map:result는 로그에 적지 않는다(mapState.ts).
 // 줄임말 표(aliases)는 진입·재개 때 비운 뒤 alias:list{sync}로 다시 받고, alias:table마다 통째로 교체된다.
-// 명령 기록(commands)은 logCommand가 적은 내 명령, logNotice가 적은 클라이언트의 알림, logTip이 적은 처음 생긴 일의 안내다. 보내지 않고 로그에만 남기며, 이벤트와 같은 번호를 이어 써 순서를 잇는다.
+// 명령 기록(commands)은 logCommand가 적은 내 명령, logNotice와 rejectLocally가 적은 클라이언트의 알림, logTip이 적은 처음 생긴 일의 안내다. 보내지 않고 로그에만 남기며, 이벤트와 같은 번호를 이어 써 순서를 잇는다.
 // 로그 상한: events와 commands는 seq를 매긴 최근 EVENT_LOG_LIMIT건씩, errors는 최근 TRANSPORT_ERROR_LIMIT건만 유지한다.
 // events에서 밀려난 사람의 말은 olderChat에 최근 OLDER_CHAT_LIMIT건까지 따로 둔다(olderChat.ts).
 
@@ -27,25 +28,35 @@ import {
   PROTOCOL_VERSION,
   type CharacterSummary,
   type ClientCommand,
-  type PromptKind,
-  type PromptOption,
+  type ItemEquipVerb,
+  type NameRejectReason,
   type ServerEvent,
-  type ServerEventPayload,
+  type ShopAction,
 } from 'shared/protocol'
 import { aliasesFromTable } from './aliasState.js'
-import { appendBounded } from './appendBounded.js'
-import { clearsLastErrorOn, isStickyError, type LastError } from './errorLifetime.js'
-import { insertAt, removeById, replaceById, type InventoryState } from './inventoryState.js'
+import { appendBounded, commandsFrom } from './appendBounded.js'
+import { nextAppraisal, type Appraisal } from './appraisalState.js'
+import { nextCombatState, type CombatState } from './combatState.js'
+import { clearsLastErrorOn, isRejection, isStickyError, type LastError } from './errorLifetime.js'
+import { nextInventory, type InventoryState } from './inventoryState.js'
 import { nextKnownSpells, type KnownSpells } from './knownSpellsState.js'
-import { nextOlderChat } from './olderChat.js'
+import type { LoggedCommand, LoggedEvent, TipKind } from './loggedEntries.js'
 import {
-  nextOptions,
-  optionsDisplayOf,
-  type OptionsDisplay,
-  type OptionsState,
-} from './optionsState.js'
+  mapDisconnected,
+  mapRequested,
+  mapRequestWait,
+  mapViewCommand,
+  nextMapState,
+  NO_MAP,
+  type MapState,
+} from './mapState.js'
+import { nextOlderChat } from './olderChat.js'
+import { nextOptions, optionsDisplayOf, type OptionsState } from './optionsState.js'
 import { applyPresence } from './presence.js'
 import type { RoomState } from './roomState.js'
+import { isSessionReply } from './sessionReply.js'
+import type { SocketFactory, SocketLike } from './socketLike.js'
+import { nextStats, type StatsState } from './statsState.js'
 
 /** 스냅샷 events와 commands가 저마다 유지하는 최근 건수 상한. */
 export const EVENT_LOG_LIMIT = 200
@@ -56,87 +67,50 @@ export const TRANSPORT_ERROR_LIMIT = 50
 /** WebSocket.OPEN과 같은 값 — 이 readyState일 때만 송신한다. */
 const SOCKET_OPEN = 1
 
-/**
- * 기록된 수신 이벤트 — seq는 WsClient 인스턴스 단위로 0부터 단조 증가하며 재연결에도 이어진다.
- * 명령 기록과 번호를 함께 써서 이웃한 이벤트의 번호가 건너뛸 수 있다.
- * 상한으로 앞 항목이 빠져도 남은 항목의 seq·참조는 바뀌지 않아 렌더 키로 쓸 수 있다.
- */
-export interface LoggedEvent {
-  readonly seq: number
-  readonly event: ServerEvent
-  /**
-   * world:room을 받기 직전의 방. 앞의 world:room이 상한으로 빠진 뒤에도 방을 옮긴 것인지 알 수 있다.
-   * 받은 방이 처음이거나 다른 이벤트면 없다.
-   */
-  readonly previousRoom?: Pick<RoomState, 'roomId' | 'obscured'>
-  /** character:options를 그리는 방법. 앞의 이벤트가 상한으로 빠져도 이미 그린 것이 바뀌지 않게 받을 때 정한다. */
-  readonly optionsDisplay?: OptionsDisplay
-}
-
-/** 처음 생긴 일의 안내의 종류. 글과 함께 보일 탭은 components/firstTimeTips.ts가 정한다. */
-export type TipKind = 'fight' | 'tell' | 'mail' | 'item' | 'train'
-
-/**
- * 로그에 남긴 내 명령, 클라이언트의 알림이나 안내. seq는 LoggedEvent와 같은 번호를 이어 써서 번호 순서가 곧 로그의 순서다.
- */
-export interface LoggedCommand {
-  readonly seq: number
-  readonly text: string
-  /** 친 명령이 아니라 클라이언트가 더한 알림이면 참이다. */
-  readonly notice?: true
-  /** 처음 생긴 일의 안내면 그 종류다. */
-  readonly tip?: TipKind
-}
-
 /** 연결 라이프사이클 상태. ready = echo 가능(session:entered/resumed 도달). */
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'negotiating' | 'ready'
 
 /** 세션 진입 단계 — status(전송 라이프사이클)와 독립적으로 갱신되는 파생 필드. */
-type SessionPhase =
-  'connecting' | 'negotiating' | 'selecting' | 'creating' | 'entered' | 'resumed'
+type SessionPhase = 'connecting' | 'negotiating' | 'selecting' | 'entered' | 'resumed'
 
-/** 진행 중 prompt 요약 — 캐릭터 선택·생성 필드 입력 대화의 활성 질문. */
-interface ActivePrompt {
-  promptId: string
-  kind: PromptKind
-  options?: readonly PromptOption[]
+/** 게임에 들어간 단계인지. */
+export function isInGame(phase: SessionPhase): boolean {
+  return phase === 'entered' || phase === 'resumed'
 }
 
-/** 세션 진입 서브상태 — phase·characterList·activePrompt·lastError·본인 characterId. */
+/** 만들기 명령에 싣는 내용. */
+export type CreateCharacterRequest = Omit<
+  Extract<ClientCommand, { type: 'session:createCharacter' }>,
+  'type' | 'id'
+>
+
+/** 서버가 이름을 거부한 까닭. 같은 까닭이어도 거부마다 새 객체다. */
+export interface NameRejection {
+  readonly reason: NameRejectReason
+}
+
+/** 세션 진입 서브상태 — phase·characterList·lastError·본인 characterId. */
 export interface SessionState {
   phase: SessionPhase
   characterList: readonly CharacterSummary[]
-  activePrompt: ActivePrompt | null
   /**
-   * 마지막 서버 error 이벤트나 로컬 거부·알림. transient 코드는 해제 집합 이벤트(본인 조작 성공·진입 대화의 새 단계)가
-   * 오면 null로 돌아가고, sticky 코드(unauthorized·forbidden)는 dismissError() 전까지 남는다.
+   * 마지막 서버 error 이벤트나 로컬 거부. transient 코드는 해제 집합 이벤트(본인 조작 성공)가
+   * 오거나 협상 뒤 첫 목록이 선택 화면을 열면 null로 돌아간다. 게임 중에 받은 거절은 재연결의
+   * `system:hello`에서도 지워진다. sticky 코드(unauthorized·forbidden)는 dismissError() 전까지 남는다.
    * sticky가 걸려 있는 동안 새 transient 오류는 무시되고, 새 sticky 오류는 교체된다.
-   * heldOnSuccess 표시가 붙은 로컬 알림(holdNotice)은 transient 코드지만 성공 이벤트로 지워지지 않는다.
    */
   lastError: LastError | null
+  /**
+   * 들어가기, 만들기, 삭제의 답을 기다리는 중인지. 한 번에 하나만 보내므로 상관 키를 싣지 않고, 어떤 오류든 답으로 본다.
+   */
+  awaitingReply: boolean
+  /** 마지막 만들기의 이름 거부. 다시 보내거나 게임에 들어가면 null이고, 재연결해도 남는다. */
+  nameRejection: NameRejection | null
   /** 본인 캐릭터 id — session:entered·resumed로 확정된다. 진입 전에는 null. */
   characterId: string | null
 }
 
-/**
- * 스탯 서브상태 — character:stats 페이로드(`ServerEventPayload`)를 그대로 쓰는 계약 파생 타입이다.
- * 와이어 계약이 바뀌면 패널 쪽 사용처가 함께 타입 에러로 드러난다.
- */
-export type StatsState = ServerEventPayload<'character:stats'>
-
-/** 브라우저 WebSocket과 호환되는 최소 인터페이스 — 테스트가 fake를 주입할 수 있게 한다. */
-export interface SocketLike {
-  /** WebSocket readyState — 0 CONNECTING, 1 OPEN, 2 CLOSING, 3 CLOSED. */
-  readonly readyState: number
-  send(data: string): void
-  close(): void
-  onopen: ((ev: Event) => void) | null
-  onclose: ((ev: CloseEvent) => void) | null
-  onmessage: ((ev: MessageEvent) => void) | null
-  onerror: ((ev: Event) => void) | null
-}
-
-export type SocketFactory = (url: string) => SocketLike
+export type { LoggedCommand, LoggedEvent, SocketFactory, SocketLike, StatsState, TipKind }
 
 /**
  * 시전 대상 — self는 대상 필드 없는 프레임(서버가 주문별 대상 생략 규칙을 적용), creature는 방 몬스터 instanceId,
@@ -146,6 +120,9 @@ export type CastTarget =
   | { kind: 'self' }
   | { kind: 'creature'; instanceId: string }
   | { kind: 'player'; characterId: string }
+
+/** 고른 소지품의 값을 묻고(value) 팔고(sell) 고치는(repair) 상점 명령의 action. */
+export type TradeAction = Extract<ShopAction, 'value' | 'sell' | 'repair'>
 
 /** 관측 가능한 오류 채널 — throw 대신 스냅샷의 errors에 누적한다. */
 export type WsError =
@@ -159,10 +136,10 @@ export type WsError =
  * 불변 스냅샷 — 변경이 있을 때만 새 객체로 재할당해 참조 안정성을 보장한다.
  *
  * 층 경계: **최상위**는 전송 라이프사이클(`status`·`events`·`olderChat`·`errors`), 내 명령 기록(`commands`), 서버가 확정해 준
- * 월드 스냅샷(`room`)이고, **`session`**은 command 상태 도달까지의 진입 대화 서브상태다(`phase`·
- * `characterList`·`activePrompt`·`lastError`·`characterId` — 전부 핸드셰이크 산출물).
+ * 월드 스냅샷(`room`)이고, **`session`**은 command 상태 도달까지의 진입 서브상태다(`phase`·
+ * `characterList`·`lastError`·`characterId` — 전부 핸드셰이크 산출물).
  * 후속 월드 상태(스탯·인벤·채팅)는 `session`이 아니라 최상위에 놓거나 최상위 `world` 그룹으로
- * 묶는다 — 진입 대화가 아니라 서버가 기준인 상태이기 때문이다.
+ * 묶는다 — 진입 상태가 아니라 서버가 기준인 상태이기 때문이다.
  */
 export interface WsClientSnapshot {
   status: ConnectionStatus
@@ -177,8 +154,9 @@ export interface WsClientSnapshot {
    */
   olderChat: readonly LoggedEvent[]
   /**
-   * logCommand, logNotice, logTip으로 적은 최근 EVENT_LOG_LIMIT건(적은 순서). events가 상한에 차서 앞이 빠지면 남은 첫 이벤트보다
-   * 앞선 명령도 빠진다. 결과 없는 명령이 로그 앞에 몰리지 않게 한다. events처럼 재연결로 비우지 않는다.
+   * logCommand, logNotice, rejectLocally, logTip으로 적은 최근 EVENT_LOG_LIMIT건(적은 순서). events가 상한에 차서
+   * 앞이 빠지면 남은 첫 이벤트보다 앞선 명령도 빠진다. 결과 없는 명령이 로그 앞에 몰리지 않게 한다. events처럼
+   * 재연결로 비우지 않는다.
    */
   commands: readonly LoggedCommand[]
   /** 최근 TRANSPORT_ERROR_LIMIT건의 전송 오류(들어온 순서). */
@@ -192,16 +170,21 @@ export interface WsClientSnapshot {
   /**
    * 마지막으로 통지받은 본인 스탯. 진입 전에는 null이고, character:stats 수신마다 통째로 교체된다.
    * 다른 이벤트(progress:trained·item:gotGold 등)로는 고치지 않는다(출처는 character:stats 하나).
-   * 재연결 구간에는 직전 값을 유지하고 새 진입 스냅샷의 character:stats가 교체한다(room 선례).
-   * 그래서 다른 캐릭터로 재진입하면 진입 뷰의 character:stats가 도착할 때까지 이전 값이 잠깐 남는다.
+   * 재연결 구간에는 직전 값을 유지하고, session:entered·resumed에서 비우는 규칙은 options와 같다. 진입 뷰의
+   * character:stats는 world:room보다 늦게 오므로, 비우지 않으면 앞 캐릭터의 직업으로 새 방의 버튼을 정한다.
    */
   stats: StatsState | null
+  /**
+   * stats가 지금 값이 아닐 수 있는지. 처음은 false이고, 끊기면 true, character:stats를 받으면 false다.
+   * 다시 연결되거나 같은 캐릭터로 재개해도 새 값이 오기 전에는 true다.
+   */
+  statsStale: boolean
   /**
    * 본인 소지품(착용품 포함). 진입 전에는 null이고, inventory:snapshot(entry·list·equipment·death) 수신마다 items 순서
    * 그대로 통째로 교체된다. inventory:added는 index 위치에 끼운 새 배열로(길이보다 크면 끝에 붙인다),
    * progress:studied는 consumedObjectId 항목을 뺀 새 배열로, inventory:updated는 같은 id 항목을 제자리 교체한
    * 새 배열로 고친다. null인 동안 델타는 무시한다 —
-   * 진입 스냅샷이 곧 기준을 세운다. 재연결 구간에는 직전 값을 유지하고 새 진입 스냅샷이 교체한다(stats 선례).
+   * 진입 스냅샷이 곧 기준을 세운다. 재연결 구간에는 직전 값을 유지하고 새 진입 스냅샷이 교체한다(room 선례).
    */
   inventory: InventoryState | null
   /**
@@ -214,6 +197,15 @@ export interface WsClientSnapshot {
    * session:entered·resumed에서 비우는 규칙은 options와 같다.
    */
   knownSpells: KnownSpells | null
+  /**
+   * 마지막으로 받은 물건 값. 아직 받지 않았으면 null이다. 가치의 결과(shop:result)마다 새 객체로 바뀐다.
+   * 재연결 구간에는 직전 값을 유지하고, session:entered·resumed에서 비우는 규칙은 options와 같다.
+   */
+  appraisal: Appraisal | null
+  /** 본인이 싸우는 중인지와 보이는 상대. 모르면 null이고 끊겨도 null이다. combat:state가 통째로 바꾼다. */
+  combat: CombatState | null
+  /** 지역 지도와 그것을 청한 일. 바뀔 때만 새 객체다. */
+  mapState: MapState
   /**
    * 본인 줄임말 표(등록 순서). 처음에는 []이고, session:entered·resumed 때 []로 비운 뒤 alias:list{sync}를 보내며,
    * alias:table(sync·list·set·deleted) 수신마다 entries의 새 배열로 통째로 교체된다. 다른 캐릭터 표가 남지 않는다.
@@ -228,21 +220,12 @@ export interface WsClientOptions {
 
 const defaultSocketFactory: SocketFactory = (url) => new WebSocket(url)
 
-/** firstSeq보다 앞선 명령을 뺀다. 뺄 것이 없으면 같은 참조를 돌려줘 로그를 다시 계산하지 않게 한다. */
-function commandsFrom(
-  commands: readonly LoggedCommand[],
-  firstSeq: number,
-): readonly LoggedCommand[] {
-  const first = commands[0]
-  if (first === undefined || first.seq > firstSeq) return commands
-  return commands.filter(({ seq }) => seq > firstSeq)
-}
-
 export class WsClient {
   private readonly url: string
   private readonly socketFactory: SocketFactory
   private socket: SocketLike | null = null
   private listeners: readonly (() => void)[] = []
+  private unopenedListeners: readonly (() => void)[] = []
   /** 다음에 기록할 이벤트나 명령에 매길 seq — 인스턴스 수명 동안 단조 증가한다. */
   private nextSeq = 0
   private snapshot: WsClientSnapshot = {
@@ -254,16 +237,21 @@ export class WsClient {
     session: {
       phase: 'connecting',
       characterList: [],
-      activePrompt: null,
       lastError: null,
+      awaitingReply: false,
+      nameRejection: null,
       characterId: null,
     },
     room: null,
     stats: null,
+    statsStale: false,
     inventory: null,
     options: null,
     knownSpells: null,
+    appraisal: null,
+    combat: null,
     aliases: [],
+    mapState: NO_MAP,
   }
 
   constructor(options: WsClientOptions) {
@@ -287,14 +275,31 @@ export class WsClient {
     }
   }
 
+  /**
+   * 소켓이 한 번도 열리지 못하고 닫힌 것의 구독. 해지 함수를 돌려준다. 소켓마다 판단하므로 재연결한 소켓이 열리지
+   * 못한 때도 알린다. 열렸다가 끊긴 것과 disconnect·reconnect로 스스로 닫은 것은 알리지 않는다.
+   * 서버가 업그레이드를 거부했는지, 닿지 못했는지는 브라우저가 알려 주지 않는다.
+   */
+  subscribeUnopened(listener: () => void): () => void {
+    this.unopenedListeners = [...this.unopenedListeners, listener]
+    return () => {
+      this.unopenedListeners = this.unopenedListeners.filter((l) => l !== listener)
+    }
+  }
+
   connect(): void {
     this.setStatus('connecting')
     const socket = this.socketFactory(this.url)
     this.socket = socket
-    socket.onopen = () => this.setStatus('connected')
+    let opened = false
+    socket.onopen = () => {
+      opened = true
+      this.setStatus('connected')
+    }
     socket.onclose = () => {
       this.socket = null
-      this.setStatus('disconnected')
+      this.markDisconnected()
+      if (!opened) for (const listener of this.unopenedListeners) listener()
     }
     socket.onerror = () => this.pushError({ kind: 'socket', message: 'socket error' })
     socket.onmessage = (ev) => this.handleMessage(ev)
@@ -307,7 +312,7 @@ export class WsClient {
       this.detachHandlers(socket)
       socket.close()
     }
-    this.setStatus('disconnected')
+    this.markDisconnected()
   }
 
   /**
@@ -363,25 +368,13 @@ export class WsClient {
   }
 
   /**
-   * 송신 없이 로컬 해석 거부를 서버 거부와 같은 배너에 보인다(#264 D4). lastError를 rule_rejected로 두므로
-   * 서버 아이템 거부와 같은 transient 수명을 따르고, 걸려 있는 sticky 오류는 덮지 않는다.
+   * 송신 없이 로컬 거부(명령 해석의 거부, 대화의 중단, 가득 찬 대기열)를 서버 거부와 같은 길로 보인다(#264 D4).
+   * 로그에 거절 줄로 남기고, lastError를 rule_rejected로 두어 서버 거부와 같은 transient 수명을 따른다.
+   * 걸려 있는 sticky 오류는 덮지 않지만, 로그의 줄은 그때도 남는다.
    */
   rejectLocally(message: string): void {
+    this.appendCommand({ seq: this.nextSeq++, text: message, notice: true, rejection: true })
     this.applyError({ code: 'rule_rejected', message })
-  }
-
-  /**
-   * 앞선 명령이 성공해도 지우지 않을 로컬 알림을 배너에 보인다. 걸려 있는 sticky 오류는 덮지 않고, 새 오류가
-   * 오면 바뀐다. clearHeldNotice·dismissError나 세션에 새로 들어간 이벤트(session:entered·resumed)로 지워진다.
-   */
-  holdNotice(message: string): void {
-    this.applyError({ code: 'rule_rejected', message, heldOnSuccess: true })
-  }
-
-  /** holdNotice로 건 알림만 지운다. 다른 오류가 걸려 있거나 null이면 그대로 두고 통지하지 않는다. */
-  clearHeldNotice(): void {
-    if (this.snapshot.session.lastError?.heldOnSuccess !== true) return
-    this.setSession({ lastError: null })
   }
 
   /** 내가 한 명령을 로그에 남긴다. 보내지 않고 글을 고치지도 않는다. 무엇을 언제 남길지는 호출자가 정한다. */
@@ -409,15 +402,29 @@ export class WsClient {
 
   /** 캐릭터 선택 명령 송신. send 검증 경로를 재사용하며, characterId min(1) 위반은 차단된다. */
   selectCharacter(characterId: string): boolean {
-    return this.send({ type: 'session:selectCharacter', characterId })
+    return this.request({ type: 'session:selectCharacter', characterId })
   }
 
-  /** prompt 응답 송신. value는 호출자가 넘긴 그대로 전달한다(sentinel·confirm 값 하드코딩 없음). */
-  replyPrompt(promptId: string, value: string): boolean {
-    return this.send({ type: 'session:reply', promptId, value })
+  /** 캐릭터 만들기 명령 송신. 보냈으면 앞의 이름 거부를 지운다. */
+  createCharacter(request: CreateCharacterRequest): boolean {
+    const sent = this.request({ type: 'session:createCharacter', ...request })
+    if (sent) this.setSession({ nameRejection: null })
+    return sent
   }
 
-  /** lastError를 코드와 무관하게 지운다(사용자가 배너를 닫는 조작). 이미 null이면 통지하지 않는다. */
+  /** 캐릭터 삭제 명령 송신. 확인하는 글은 서버가 견주므로 받은 그대로 싣는다. */
+  deleteCharacter(characterId: string, confirm: string): boolean {
+    return this.request({ type: 'session:deleteCharacter', characterId, confirm })
+  }
+
+  /** 답을 기다리는 명령을 보낸다. 보내지 못했으면 기다리지 않는다. */
+  private request(command: ClientCommand): boolean {
+    const sent = this.send(command)
+    if (sent) this.setAwaitingReply(true)
+    return sent
+  }
+
+  /** lastError를 코드와 무관하게 지운다(사용자가 배너나 안내를 닫는 조작). 이미 null이면 통지하지 않는다. */
   dismissError(): void {
     if (this.snapshot.session.lastError === null) return
     this.setSession({ lastError: null })
@@ -433,6 +440,11 @@ export class WsClient {
     return this.send({ type: 'combat:attack', instanceId })
   }
 
+  /** 기본 대화 명령 송신 — 방 몬스터를 instanceId로 지목한다. send 반환값 계약을 따른다. */
+  talk(instanceId: string): boolean {
+    return this.send({ type: 'talk:ask', instanceId })
+  }
+
   /** 줍기 명령 송신 — 방 사물을 instanceId로 지목한다. send 반환값 계약을 따른다. */
   getItem(instanceId: string): boolean {
     return this.send({ type: 'item:get', instanceId })
@@ -446,6 +458,11 @@ export class WsClient {
   /** 벗기 명령 송신 — 본인 착용품을 objectId로 지목한다(D16). 프레임 형태는 dropItem과 같다. send 반환값 계약을 따른다. */
   removeItem(objectId: string): boolean {
     return this.send({ type: 'item:remove', objectId })
+  }
+
+  /** 입기·무장·쥐기 명령 송신 — 착용하지 않은 소지품을 objectId로 지목한다(#559). 프레임 형태는 removeItem과 같다. */
+  equipItem(verb: ItemEquipVerb, objectId: string): boolean {
+    return this.send({ type: `item:${verb}`, objectId })
   }
 
   /** 마시기 명령 송신 — 소지품 물약을 objectId로 지목한다(#205 T12.2). 프레임 형태는 removeItem과 같다. */
@@ -464,6 +481,16 @@ export class WsClient {
    */
   useItem(objectId: string): boolean {
     return this.send({ type: 'item:use', objectId })
+  }
+
+  /** 가치·팔아·수리 명령 송신 — 착용하지 않은 소지품을 objectId로 지목한다(#559). send 반환값 계약을 따른다. */
+  tradeItem(action: TradeAction, objectId: string): boolean {
+    return this.send({ type: 'item:shop', action, objectId })
+  }
+
+  /** 고른 편지만 지운다. letterIds가 빠지면 모두 지우는 명령이 되므로 늘 싣고, 빈 배열은 send의 검증이 막는다. */
+  deleteLetters(letterIds: readonly string[]): boolean {
+    return this.send({ type: 'mail:delete', letterIds: [...letterIds] })
   }
 
   /** 시전 명령 송신. 대상 종류에 맞는 id 필드 하나만 싣고, self면 대상 필드를 싣지 않는다. 빈 spell은 차단된다. */
@@ -498,6 +525,20 @@ export class WsClient {
     return this.send({ type: 'combat:upDmg' })
   }
 
+  /**
+   * 지역의 지도를 청한다. 정하지 않으면 지금 있는 지역이다. 아직 청할 수 없으면(mapRequestWait) 보내지 않고 false다.
+   * automatic은 있는 방이 바뀌어 저절로 다시 청하는 것이다.
+   */
+  viewMap(regionId?: number, { automatic } = { automatic: false }): boolean {
+    const now = performance.now()
+    if (mapRequestWait(this.snapshot.mapState.request, now) > 0) return false
+    const mapState = mapRequested(this.snapshot.mapState, { regionId, automatic }, now)
+    if (!this.send(mapViewCommand(mapState.request))) return false
+    this.snapshot = { ...this.snapshot, mapState }
+    this.notify()
+    return true
+  }
+
   private handleMessage(ev: MessageEvent): void {
     if (typeof ev.data !== 'string') {
       this.pushError({ kind: 'parse', message: 'frame data is not a string' })
@@ -515,7 +556,11 @@ export class WsClient {
       this.pushError({ kind: 'receive-validation', message: result.error.message })
       return
     }
+    const { mapState } = this.snapshot
     this.recordEvent(result.data)
+    // 앞의 청의 늦은 답은 버렸으므로 오류도 지우지 않는다.
+    if (result.data.type === 'map:result' && this.snapshot.mapState === mapState) return
+    if (isSessionReply(result.data)) this.setAwaitingReply(false)
     this.dispatch(result.data)
   }
 
@@ -524,26 +569,24 @@ export class WsClient {
       case 'system:hello':
         this.send({ type: 'system:ready', protocolVersion: PROTOCOL_VERSION })
         this.setStatus('negotiating')
-        this.setSession({ phase: 'negotiating' })
+        this.setSession({ phase: 'negotiating', lastError: this.errorKeptAtHello() })
         break
       case 'session:characterList':
-        this.setSession({ characterList: event.characters })
+        this.receiveCharacterList(event.characters)
         break
-      case 'session:prompt':
-        this.setSession({
-          phase: event.kind === 'selectCharacter' ? 'selecting' : 'creating',
-          activePrompt: { promptId: event.promptId, kind: event.kind, options: event.options },
-        })
+      case 'session:nameRejected':
+        if (this.snapshot.status === 'ready') break
+        this.setSession({ nameRejection: { reason: event.reason } })
         break
       case 'session:entered':
         this.setStatus('ready')
-        this.setSession({ phase: 'entered', characterId: event.characterId })
+        this.setSession({ phase: 'entered', characterId: event.characterId, nameRejection: null })
         this.setAliases([])
         this.send({ type: 'alias:list', purpose: 'sync' })
         break
       case 'session:resumed':
         this.setStatus('ready')
-        this.setSession({ phase: 'resumed', characterId: event.characterId })
+        this.setSession({ phase: 'resumed', characterId: event.characterId, nameRejection: null })
         this.setAliases([])
         this.send({ type: 'alias:list', purpose: 'sync' })
         break
@@ -561,45 +604,13 @@ export class WsClient {
         this.setRoom(applyPresence(room, event))
         break
       }
-      case 'character:stats': {
-        // 스냅샷이지 델타가 아니다 — 판별자만 떼고 스탯 전체를 통째로 교체한다.
-        const { type: _type, ...stats } = event
-        this.setStats(stats)
-        break
-      }
       case 'inventory:snapshot':
-        // 스냅샷이지 델타가 아니다 — items 순서 그대로 통째로 교체한다.
-        this.setInventory(event.items)
-        break
-      case 'inventory:added': {
-        // 기준 상태가 없으면 무시한다 — 곧 올 진입 스냅샷이 기준을 세운다.
-        const inventory = this.snapshot.inventory
-        if (inventory === null) break
-        this.setInventory(insertAt(inventory, event.item, event.index))
-        break
-      }
-      case 'progress:studied': {
-        // 소비 항목이 없으면 removeById가 같은 참조를 돌려준다 — 변화가 없으니 통지하지 않는다.
-        const inventory = this.snapshot.inventory
-        if (inventory === null) break
-        const next = removeById(inventory, event.consumedObjectId)
-        if (next !== inventory) this.setInventory(next)
-        break
-      }
-      case 'inventory:removed': {
-        // 나열한 id를 차례로 뺀다. 하나도 맞지 않으면 같은 참조라 통지하지 않는다(progress:studied 선례).
-        const inventory = this.snapshot.inventory
-        if (inventory === null) break
-        const next = event.ids.reduce(removeById, inventory)
-        if (next !== inventory) this.setInventory(next)
-        break
-      }
+      case 'inventory:added':
+      case 'progress:studied':
+      case 'inventory:removed':
       case 'inventory:updated': {
-        // 같은 id 항목을 제자리 교체한다. 모르는 id는 건너뛰고, 하나도 맞지 않으면 같은 참조라 통지하지 않는다.
-        const inventory = this.snapshot.inventory
-        if (inventory === null) break
-        const next = event.items.reduce(replaceById, inventory)
-        if (next !== inventory) this.setInventory(next)
+        const inventory = nextInventory(this.snapshot.inventory, event)
+        if (inventory !== this.snapshot.inventory) this.setInventory(inventory)
         break
       }
       case 'alias:table':
@@ -614,17 +625,34 @@ export class WsClient {
     this.clearErrorOn(event)
   }
 
-  /** 새 오류(서버 오류·로컬 거부·알림)를 저장한다 — sticky가 걸려 있으면 transient 오류로 덮어쓰지 않는다. */
+  /** 목록을 받으면 선택 화면이다. 게임에 들어간 뒤에는 단계를 바꾸지 않는다. */
+  private receiveCharacterList(characterList: readonly CharacterSummary[]): void {
+    const { phase, lastError } = this.snapshot.session
+    if (isInGame(phase)) return this.setSession({ characterList })
+    this.setSession({ characterList, phase: 'selecting' })
+    // 협상 뒤 첫 목록이면 앞 연결의 일시 오류를 지운다. 선택 화면에서 온 목록은 오류에 뒤이은 것일 수 있다.
+    if (phase !== 'negotiating' || lastError === null) return
+    if (!isStickyError(lastError.code)) this.setSession({ lastError: null })
+  }
+
+  /** 새 오류(서버 오류·로컬 거부)를 저장한다 — sticky가 걸려 있으면 transient 오류로 덮어쓰지 않는다. */
   private applyError(next: LastError): void {
     const current = this.snapshot.session.lastError
     if (current !== null && isStickyError(current.code) && !isStickyError(next.code)) return
     this.setSession({ lastError: next })
   }
 
+  /** 협상하는 동안 남길 오류. 게임 중에 받은 거절은 로그에 있으므로 진입 화면의 배너로 다시 뜨지 않게 지운다. */
+  private errorKeptAtHello(): LastError | null {
+    const { phase, lastError } = this.snapshot.session
+    return isInGame(phase) && lastError && isRejection(lastError.code) ? null : lastError
+  }
+
   /** 이 이벤트로 지울 lastError면 지운다. null이거나 남길 오류면 setSession을 호출하지 않아 참조를 보존한다. */
   private clearErrorOn(event: ServerEvent): void {
     const current = this.snapshot.session.lastError
-    if (current === null || !clearsLastErrorOn(current, event)) return
+    const { automatic } = this.snapshot.mapState.request
+    if (current === null || !clearsLastErrorOn(current, event, automatic)) return
     this.setSession({ lastError: null })
   }
 
@@ -632,6 +660,22 @@ export class WsClient {
     if (this.snapshot.status === status) return
     this.snapshot = { ...this.snapshot, status }
     this.notify()
+  }
+
+  /** 끊기면 답이 오지 않으므로 그만 기다린다. */
+  private markDisconnected(): void {
+    this.setAwaitingReply(false)
+    this.snapshot = {
+      ...this.snapshot,
+      statsStale: true,
+      combat: null,
+      mapState: mapDisconnected(this.snapshot.mapState),
+    }
+    this.setStatus('disconnected')
+  }
+
+  private setAwaitingReply(awaitingReply: boolean): void {
+    if (this.snapshot.session.awaitingReply !== awaitingReply) this.setSession({ awaitingReply })
   }
 
   /** 세션 서브상태를 불변 재할당한다 — 변경된 키만 새 session 객체로 교체하고 나머지는 보존한다. */
@@ -652,14 +696,8 @@ export class WsClient {
     this.notify()
   }
 
-  /** 스탯 서브상태를 불변 재할당한다. 페이로드는 매번 새 객체라 동등성 조기 반환은 두지 않는다(setRoom 선례). */
-  private setStats(stats: StatsState): void {
-    this.snapshot = { ...this.snapshot, stats }
-    this.notify()
-  }
-
-  /** 인벤 서브상태를 불변 재할당한다. 호출부가 매번 새 배열을 넘기므로 동등성 조기 반환은 두지 않는다(setStats 선례). */
-  private setInventory(inventory: InventoryState): void {
+  /** 인벤 서브상태를 불변 재할당한다. 바뀌었는지는 호출부가 참조로 가린다. */
+  private setInventory(inventory: InventoryState | null): void {
     this.snapshot = { ...this.snapshot, inventory }
     this.notify()
   }
@@ -672,7 +710,7 @@ export class WsClient {
 
   /** 받기 직전의 상태로만 알 수 있는 것을 이벤트에 붙인다. */
   private loggedEvent(event: ServerEvent): LoggedEvent {
-    const { room, events, options } = this.snapshot
+    const { room, events, options, session } = this.snapshot
     const seq = this.nextSeq++
     if (event.type === 'world:room' && room !== null) {
       return { seq, event, previousRoom: { roomId: room.roomId, obscured: room.obscured } }
@@ -680,12 +718,26 @@ export class WsClient {
     if (event.type === 'character:options') {
       return { seq, event, optionsDisplay: optionsDisplayOf(events.at(-1)?.event, options, event) }
     }
+    if (event.type === 'error' && isRejection(event.code) && !isInGame(session.phase)) {
+      return { seq, event, beforeEntry: true }
+    }
     return { seq, event }
   }
 
-  /** 이벤트를 로그에 적는다. 설정과 배운 주문은 로그와 어긋난 채 그려지지 않게 같은 스냅샷에서 바꾼다. */
+  /** 이벤트를 로그에 적는다. 스탯, 설정, 배운 주문, 물건 값, 싸움 상태는 로그와 어긋난 채 그려지지 않게 같은 스냅샷에서 바꾼다. */
   private recordEvent(event: ServerEvent): void {
-    const { events, olderChat, commands, options, knownSpells, session } = this.snapshot
+    const { events, olderChat, commands, session, room } = this.snapshot
+    const { stats, statsStale, options, knownSpells, appraisal, combat } = this.snapshot
+    const { characterId } = session
+    const mapState = nextMapState(this.snapshot.mapState, event, {
+      characterId,
+      roomId: room?.roomId ?? null,
+    })
+    if (event.type === 'map:result') {
+      if (mapState === this.snapshot.mapState) return
+      this.snapshot = { ...this.snapshot, mapState }
+      return this.notify()
+    }
     const logged = this.loggedEvent(event)
     const nextEvents = appendBounded(events, logged, EVENT_LOG_LIMIT)
     const dropped = events.length === EVENT_LOG_LIMIT ? events[0] : undefined
@@ -695,8 +747,13 @@ export class WsClient {
       olderChat: nextOlderChat(olderChat, dropped),
       commands:
         dropped === undefined ? commands : commandsFrom(commands, nextEvents[0]?.seq ?? logged.seq),
-      options: nextOptions(options, event, session.characterId),
-      knownSpells: nextKnownSpells(knownSpells, event, session.characterId),
+      stats: nextStats(stats, event, characterId),
+      statsStale: event.type === 'character:stats' ? false : statsStale,
+      options: nextOptions(options, event, characterId),
+      knownSpells: nextKnownSpells(knownSpells, event, characterId),
+      appraisal: nextAppraisal(appraisal, event, characterId),
+      combat: nextCombatState(combat, event, characterId),
+      mapState,
     }
     this.notify()
   }

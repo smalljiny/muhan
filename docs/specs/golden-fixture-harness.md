@@ -8,7 +8,7 @@
 
 이 하네스는 E6(게임 규칙 엔진: 전투·마법·진행·경제)의 선행 조건이다. E6가 각 공식을 골든 fixture로 TDD하려면 포맷·러너·생성기 규약이 먼저 존재해야 한다. 대표 공식 `compute_ac`(방어도) 하나로 생성기→fixture→러너 루프를 end-to-end 증명한다.
 
-공개 API는 `packages/shared`의 배럴(`src/index.ts`)에서 `goldenFixtureSchema`·`GoldenFixture`·`approve` 셋을 노출한다. 생성기(`*Fixture.ts`)와 그 공유 I/O(`fixtureIo.ts`)는 비공개로 두어 blast radius를 oracle 서브트리로 한정한다. 자기검증용 SUT였던 `computeAc`는 E6 stats-core(#80)가 런타임 공개 API `stats/derived.ts`로 정착시켜, `oracle/computeAc.ts`는 검증 참조로 남고 런타임 resolver가 이를 얇게 wrap한다(`docs/specs/stats-core.md`).
+공개 API는 `packages/shared`의 배럴(`src/index.ts`)에서 `goldenFixtureSchema`·`GoldenFixture`·`approve` 셋을 노출한다. 생성기(`*Fixture.ts`)와 그 공유 I/O(`fixtureIo.ts`)는 비공개로 두어 blast radius를 oracle 서브트리로 한정한다. 자기검증용 SUT였던 `computeAc`는 E6 stats-core(#80)가 런타임 공개 API `stats/derived.ts`로 정착시켜, `oracle/computeAc.ts`는 검증 참조로 남고 런타임 리졸버가 이를 얇게 wrap한다(`docs/specs/stats-core.md`).
 
 ## 구조
 
@@ -54,7 +54,7 @@ packages/shared/src/oracle/
 - `cases`는 `.min(1)` — 빈 cases는 러너가 무조건 통과하는 vacuous-pass 구멍이므로 스키마 층에서 거부한다.
 - case의 `input`·`expected`는 `z.unknown()`(키는 필수, 값은 임의). payload 타입은 per-fixture 제네릭 캐스트(`GoldenFixture<I, O>`)로 지연한다. `note`는 선택(`string().min(1).optional()`) — 케이스 의도·검증 주의를 데이터로 표기.
 
-`GoldenFixture<I = unknown, O = unknown>`는 손수 제네릭 wrapper다. base(`fn`·`oracle`)는 `z.infer`로 파생하고 `cases`만 `{ input: I; expected: O; note?: string }[]`로 오버라이드한다 — z.infer는 제네릭 파라미터화가 불가능하므로, 하네스 인프라 타입에 한해 정당한 예외다(도메인 타입은 z.infer-only 규칙 유지).
+`GoldenFixture<I = unknown, O = unknown>`는 직접 작성한 제네릭 wrapper다. base(`fn`·`oracle`)는 `z.infer`로 파생하고 `cases`만 `{ input: I; expected: O; note?: string }[]`로 오버라이드한다 — z.infer는 제네릭 파라미터화가 불가능하므로, 하네스 인프라 타입에 한해 정당한 예외다(도메인 타입은 z.infer-only 규칙 유지).
 
 ### frozen 규약
 
@@ -78,7 +78,7 @@ export function approve<I, O>(fixture: GoldenFixture<I, O>, sut: (input: I) => O
 
 ### manual 생성기 (`generators/computeAcFixture.ts`)
 
-순수 TS 스크립트가 공식을 참조 구현(`referenceComputeAc`)하고, 선택 입력에 대해 기대값을 산출해 fixture로 기록한다. `method: "manual"`, `source`에 C 라인을 명시한다. 참조 구현은 fixture 생성 전용이며 러너의 SUT(`computeAc`)와 **독립 표현**이다 — 같은 공식의 두 독립 구현이 교차 검증 역할을 해 transcription 리스크를 방어한다.
+순수 TS 스크립트가 공식을 참조 구현(`referenceComputeAc`)하고, 선택 입력에 대해 기댓값을 산출해 fixture로 기록한다. `method: "manual"`, `source`에 C 라인을 명시한다. 참조 구현은 fixture 생성 전용이며 러너의 SUT(`computeAc`)와 **독립 표현**이다 — 같은 공식의 두 독립 구현이 교차 검증 역할을 해 transcription 리스크를 방어한다.
 
 주요 export: `bonus`(원본 상수 테이블), `ComputeAcInput` 타입, `referenceComputeAc`(참조 구현), `buildCases`·`buildFixture(clock)`(fixture 조립), `writeFixtureFile(path, fixture)`(디스크 기록 — 공용 `fixtureIo.ts`에서 정의, 재생성 명령 호환을 위해 re-export). 재생성은 문서화된 수동 명령으로 `buildFixture`에 고정 시각 clock을 주입해 실행한다.
 
@@ -86,13 +86,13 @@ export function approve<I, O>(fixture: GoldenFixture<I, O>, sut: (input: I) => O
 
 `compute_ac`는 하네스가 실제로 도는지 시연하는 SUT다(E6 전투 엔진 편입 여부는 E6 결정, self-test 참조일 뿐).
 
-공식: `ac = 100 - 5·bonus[MIN(dexterity, 63)] - equipArmor - (protection ? 10 : 0)`, 최종 `[-127, 127]`로 clamp. 원본 `player.c:971` 정공식이다. SUT `computeAc`는 참조 구현과 **의도적으로 다른 표현**(명시적 clamp 헬퍼 + 직접 산술 체이닝)으로 작성해 우연한 문장 일치(tautology)를 피한다. `bonus` 테이블은 원본 상수라 재정의하지 않고 생성기의 것을 재사용한다.
+공식: `ac = 100 - 5·bonus[MIN(dexterity, 63)] - equipArmor - (protection ? 10 : 0)`, 최종 `[-127, 127]`로 clamp. 원본 `player.c:971`의 공식이다. SUT `computeAc`는 참조 구현과 **의도적으로 다른 표현**(명시적 clamp 헬퍼 + 직접 산술 체이닝)으로 작성해 우연한 문장 일치(tautology)를 피한다. `bonus` 테이블은 원본 상수라 재정의하지 않고 생성기의 것을 재사용한다.
 
 end-to-end 데모는 (a) 체크인 fixture 전 케이스가 `computeAc`를 throw 없이 통과, (b) post-clamp `+1` 버그를 주입한 변형에는 `approve`가 throw(negative control — 러너가 실제 차이를 잡아냄 = 데모가 tautology 아님), (c) clamp 하한(-127)·상한(127) 경계 케이스가 통과 집합에 포함됨을 검증한다.
 
 ## 제약사항
 
-- **E8-1은 manual 경로만 실체화한다**. fixture 포맷의 `method` enum은 `'manual'|'c-compile'`을 후확장 여지로 보존하되, E8-1의 값은 항상 `'manual'`이다. c-compile 생성기(격리 i386 드라이버·Dockerfile·예시)는 첫 소비자 E6 서브 토픽으로 전면 이연한다.
+- **E8-1은 manual 경로만 실체화한다**. fixture 포맷의 `method` enum은 `'manual'|'c-compile'`을 향후 확장 여지로 보존하되, E8-1의 값은 항상 `'manual'`이다. c-compile 생성기(격리 i386 드라이버·Dockerfile·예시)는 첫 소비자 E6 서브 토픽으로 전면 이연한다.
 - **CI 불변식**: 생성 방법과 무관하게 CI는 체크인 JSON을 순수 TS로 로드·대조만 한다. i386 툴체인은 생성 시점(개발자 로컬)에만 필요하다.
 - **범위**: 하네스 + 대표 공식 1개(`compute_ac`) 데모만. 실 게임 규칙 공식 구현(전투·마법·진행·경제 엔진)은 E6, property 테스트(RNG 시드 고정·불변식)는 E8-2다. 각 공식의 fixture는 해당 E6 서브 토픽이 그 공식을 구현할 때 생성한다.
 - **as-shipped 정책(P1)**: as-shipped 버그는 fixture에 '선택된 동작'으로 assert한다. 버그별 재현/수정 개별 태깅은 각 E6 서브 토픽이 담당한다.

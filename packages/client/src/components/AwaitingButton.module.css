@@ -1,0 +1,10 @@
+/* 답을 기다리는 동안. 초점이 남도록 disabled가 아니다. */
+.button[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* base.css의 밝아지는 효과보다 강해야 한다. */
+.button[aria-disabled='true']:hover {
+  filter: none;
+}

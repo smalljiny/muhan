@@ -31,7 +31,10 @@ interface SpyIdle extends IdleTimer {
   onExpire: () => void
 }
 
-function makeHarness(graceMs = 30000, idleMs = 300000): {
+function makeHarness(
+  graceMs = 30000,
+  idleMs = 300000,
+): {
   registry: SessionRegistry
   port: SessionLifecyclePort & { onSessionEnd: ReturnType<typeof vi.fn> }
   teardown: ReturnType<typeof vi.fn>
@@ -40,12 +43,16 @@ function makeHarness(graceMs = 30000, idleMs = 300000): {
   createIdle: ReturnType<typeof vi.fn>
   idleMsThunk: ReturnType<typeof vi.fn>
   idleTimers: SpyIdle[]
+  /** 쉰 시간의 시계가 돌려줄 값(ms). */
+  setNow(ms: number): void
   fireGrace(): void
   fireIdle(index?: number): void
   graceMs: number
   idleMs: number
 } {
-  const registry = createSessionRegistry({ clearTimeoutFn: vi.fn() as unknown as typeof clearTimeout })
+  const registry = createSessionRegistry({
+    clearTimeoutFn: vi.fn() as unknown as typeof clearTimeout,
+  })
   const port = makePort()
   const teardown = vi.fn()
   const resolveDisconnect = createResolveDisconnect({
@@ -74,6 +81,7 @@ function makeHarness(graceMs = 30000, idleMs = 300000): {
 
   // env 지연 조회를 흉내내는 thunk — 호출 여부로 "값을 env에서 읽는다"를 관측한다(하드코딩 없음).
   const idleMsThunk = vi.fn(() => idleMs)
+  let nowMs = 0
 
   const lifecycle = createSessionLifecycle({
     registry,
@@ -81,6 +89,7 @@ function makeHarness(graceMs = 30000, idleMs = 300000): {
     graceMs: () => graceMs,
     idleMs: idleMsThunk,
     createIdle,
+    now: () => nowMs,
     setTimeoutFn: setTimeoutFn as unknown as typeof setTimeout,
   })
 
@@ -93,6 +102,9 @@ function makeHarness(graceMs = 30000, idleMs = 300000): {
     createIdle,
     idleMsThunk,
     idleTimers,
+    setNow(ms) {
+      nowMs = ms
+    },
     graceMs,
     idleMs,
     fireGrace() {
@@ -265,18 +277,6 @@ describe('createSessionLifecycle', () => {
       expect(h.port.onSessionEnd).not.toHaveBeenCalled()
     })
 
-    it('create 상태(미등록)의 close도 markLinkDead·grace 스케줄·포트 호출을 하지 않는다', () => {
-      // §3.4: 월드 미진입 상태(characterSelect·create)는 레지스트리에 없어 도메인 종결 대상이 아니다.
-      const h = makeHarness()
-      const ctx = createConnectionContext()
-      ctx.state = ConnectionState.create
-
-      h.lifecycle.handleClose(ctx)
-
-      expect(h.setTimeoutFn).not.toHaveBeenCalled()
-      expect(h.port.onSessionEnd).not.toHaveBeenCalled()
-    })
-
     it('stale 소켓 close(binding.connection !== thisCtx)는 markLinkDead하지 않는다 (서버 주도 종료 후 옛 소켓)', () => {
       const h = makeHarness()
       const ctxLive = commandCtx()
@@ -334,6 +334,38 @@ describe('createSessionLifecycle', () => {
       expect(h.teardown).toHaveBeenCalledWith(bindingB)
       // 마지막 C가 map을 차지한다.
       expect(h.registry.get('char-1')?.connection).toBe(ctxC)
+    })
+  })
+
+  describe('마지막 명령의 시각(essential-admin-commands 스펙 §3.4)', () => {
+    it('진입과 재개에서 idle 타이머를 거는 때와 함께 적는다', () => {
+      const h = makeHarness()
+      const first = commandCtx()
+      expect(first.lastCommandAt).toBeNull()
+
+      h.setNow(1_000)
+      h.lifecycle.enterWorld(first, 'acc-1', 'char-1')
+      expect(first.lastCommandAt).toBe(1_000)
+      expect(h.idleTimers[0]?.arm).toHaveBeenCalledTimes(1)
+
+      h.lifecycle.handleClose(first)
+      h.setNow(5_000)
+      const second = commandCtx()
+      expect(h.lifecycle.enterWorld(second, 'acc-1', 'char-1')).toBe('resumed')
+      expect(second.lastCommandAt).toBe(5_000)
+      expect(h.idleTimers[1]?.arm).toHaveBeenCalledTimes(1)
+    })
+
+    it('끊겨도 지우지 않는다', () => {
+      const h = makeHarness()
+      const ctx = commandCtx()
+      h.setNow(1_000)
+      h.lifecycle.enterWorld(ctx, 'acc-1', 'char-1')
+
+      h.setNow(9_000)
+      h.lifecycle.handleClose(ctx)
+
+      expect(ctx.lastCommandAt).toBe(1_000)
     })
   })
 
@@ -441,6 +473,7 @@ describe('createSessionLifecycle', () => {
         }),
         graceMs: () => 30000,
         idleMs: () => 44444,
+        now: () => 0,
         setTimeoutFn: idleSetTimeout as unknown as typeof setTimeout,
       })
 

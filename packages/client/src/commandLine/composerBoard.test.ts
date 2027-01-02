@@ -38,6 +38,12 @@ describe('composer 게시글 시작', () => {
       to: MAIL,
     },
     {
+      name: 'board + family:composing → 한 줄 대화가 덮는다',
+      from: BOARD,
+      event: { type: 'family:composing', step: 'leave' },
+      to: { kind: 'family', step: 'leaveConfirm' },
+    },
+    {
       name: 'mail + board:composing → 게시글이 덮는다',
       from: MAIL,
       event: { type: 'board:composing' },
@@ -53,9 +59,9 @@ describe('composer 게시글 시작', () => {
     expect(startComposer(from, event)).toEqual(to)
   })
 
-  it('쓰던 중에 다시 허락이 오면 새 초안이다', () => {
+  it('쓰던 중에 다시 허락이 오면 쓰던 초안 그대로다', () => {
     const first = startComposer(IDLE, { type: 'board:composing' })
-    expect(startComposer(first, { type: 'board:composing' })).not.toBe(first)
+    expect(startComposer(first, { type: 'board:composing' })).toBe(first)
   })
 })
 

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { playerTitleTextSchema } from './titleDescriptionCommands.js'
 
 /**
  * 연마·학습·전수 결과와 스탯 스냅샷 이벤트. events.ts가 상한에 가까워 doorEvents.ts 선례대로 따로 둔다.
@@ -17,7 +18,7 @@ const SPELL_MASK_BYTES = 16
 /**
  * 능력치 5-튜플(strength·dexterity·constitution·intelligence·piety)의 와이어 형태 — progress:trained와
  * character:stats가 이 상수 하나를 참조한다. `characterSchema.stats`와 같은 형태를 따로 선언하고
- * (SPELL_MASK_BYTES와 같은 이유), 형태 일치는 교차 테스트(events.test.ts)가 강제한다.
+ * (SPELL_MASK_BYTES와 같은 이유), 형태 일치는 교차 테스트(events.stats.test.ts)가 강제한다.
  */
 const wireStatsSchema = z.tuple([z.int(), z.int(), z.int(), z.int(), z.int()])
 
@@ -126,6 +127,12 @@ export const progressTeachObservedEventSchema = z.strictObject({
 // 능력치(stats 5-튜플)·금화(gold)는 characterSchema.stats·gold를 그대로 미러한다(v17). 클라 스탯 패널이
 // 이 이벤트 하나만 보고 수렴하도록 출처를 모은 것이다 — progress:trained·item:gotGold에서 따로 조립하면
 // 출처가 여럿으로 갈리고 진입 직후 값이 없다.
+//
+// class는 지금의 직업 번호로 characterSchema.class를 그대로 미러한다(하한 없는 정수). 접속 중의 직업 변경
+// (직업전환·승급) 뒤에도 이 이벤트가 오므로, 클라는 이 값으로 지금의 직업을 안다.
+//
+// name은 캐릭터 이름, title은 고른 칭호의 원문(색 코드 포함)이고 고르지 않았으면 null이다(character:title과 같다).
+// 직업과 레벨의 칭호는 싣지 않는다 — class와 level로 정해지므로 클라가 그린다.
 export const characterStatsEventSchema = z.strictObject({
   type: z.literal('character:stats'),
   hpCurrent: z.int().min(0),
@@ -136,4 +143,7 @@ export const characterStatsEventSchema = z.strictObject({
   level: z.int().min(1),
   stats: wireStatsSchema,
   gold: z.int().min(0),
+  class: z.int(),
+  name: z.string().min(1),
+  title: playerTitleTextSchema.nullable(),
 })

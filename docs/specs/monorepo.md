@@ -62,6 +62,8 @@ muhan/
 | prettier | ^3.4.0 |
 | turbo | ^2.3.0 |
 | fastify | ^5.12.5 |
+| @fastify/websocket | ^11.3.8 |
+| ws | ^8.23.4 |
 | vite | ^7.3.7 |
 | tsx | ^4.19.0 |
 | @types/node | ^22.10.0 |
@@ -69,7 +71,7 @@ muhan/
 | zod | ^4.6.6 |
 | mongodb-memory-server | ^12.0.0 |
 
-런타임 의존성은 소비 패키지의 `dependencies`에 `catalog:`로 참조한다: `zod`는 `shared`(스키마)·`server`, `mongodb`는 `server`, `mongodb-memory-server`는 `server` devDependency(통합 테스트). E2-1 영속화 계층이 추가했다(`docs/specs/persistence.md`).
+런타임 의존성은 소비 패키지의 `dependencies`에 `catalog:`로 참조한다: `zod`는 `shared`(스키마)·`server`·`client`(`new Function` 떠보기를 끄는 설정), `mongodb`는 `server`, `mongodb-memory-server`는 `server` devDependency(통합 테스트). `client`의 `zod`를 뺀 나머지는 E2-1 영속화 계층이 추가했다(`docs/specs/persistence.md`).
 
 pnpm 버전은 루트 `package.json`의 `packageManager: "pnpm@10.33.0"`가 단일 출처다.
 
@@ -77,7 +79,9 @@ pnpm 버전은 루트 `package.json`의 `packageManager: "pnpm@10.33.0"`가 단�
 
 `pnpm audit`(전체)과 `pnpm audit --prod`가 모두 0건인 상태를 기준으로 한다. 루트 `package.json`에는 `pnpm.overrides`를 두지 않는다. transitive 노드는 부모 패키지의 선언 범위 안에서 수정본으로 해석되며, 해석 결과는 `pnpm-lock.yaml`이 고정한다.
 
-catalog 핀 가운데 `fastify ^5.12.5`·`zod ^4.6.6`·`vite ^7.3.7`·`vitest`·`@vitest/coverage-v8 ^4.1.12`·`mongodb-memory-server ^12.0.0`의 하한은 취약점 기준선이다. 각 하한은 그 패키지에 보고된 권고를 모두 충족하는 최소 버전이다. caret 범위는 권고의 취약 구간과 겹치지 않으므로, lockfile을 다시 만들어도 그 권고에 걸리는 버전은 선택되지 않는다. 하한을 낮추면 이 보장이 깨진다. `@vitest/coverage-v8`은 자체 권고가 없지만 vitest와 같은 버전이어야 해서 함께 맞춘다. `mongodb-memory-server`는 11.x가 `mongodb`를 `~7.5.0`으로 고정해 드라이버 권고(SRV 검증·타임아웃 응답·OIDC)에 걸리므로 드라이버를 `^7.9.0`으로 받는 12를 하한으로 둔다.
+catalog 핀 가운데 `fastify ^5.12.5`·`zod ^4.6.6`·`vite ^7.3.7`·`vitest`·`@vitest/coverage-v8 ^4.1.12`·`mongodb-memory-server ^12.0.0`·`ws ^8.23.4`의 하한은 취약점 기준선이다. 각 하한은 그 패키지에 보고된 권고를 모두 충족하는 최소 버전이다. caret 범위는 권고의 취약 구간과 겹치지 않으므로, 이 범위로 직접 선언한 의존성은 lockfile을 다시 만들어도 그 권고에 걸리는 버전이 선택되지 않는다. 하한을 낮추면 이 보장이 깨진다. `@vitest/coverage-v8`은 자체 권고가 없지만 vitest와 같은 버전이어야 해서 함께 맞춘다. `mongodb-memory-server`는 11.x가 `mongodb`를 `~7.5.0`으로 고정해 드라이버 권고(SRV 검증·타임아웃 응답·OIDC)에 걸리므로 드라이버를 `^7.9.0`으로 받는 12를 하한으로 둔다.
+
+`ws`의 하한은 직접 선언한 `packages/server`의 개발 의존성에만 적용된다. 서버 실행에 쓰는 `ws`는 `@fastify/websocket`이 선언한 `^8.16.0`을 따르므로 이 하한만으로는 보장되지 않고, 버전은 `pnpm-lock.yaml`이 고정한다. `@fastify/websocket ^11.3.8`은 취약점이 아니라 호환 때문에 둔 하한이다. 11.3.7의 테스트용 `injectWS`는 버전 헤더를 숫자로 넣어 `ws` 8.23.4가 400으로 거절한다.
 
 감사는 로컬 `pnpm audit`으로 확인한다. CI에는 `pnpm audit` 게이트가 없다(운영 정책을 먼저 정해야 하는 별도 토픽). 그래서 새 권고나 lockfile 재해석으로 생긴 회귀는 로컬 감사 때 드러난다.
 
@@ -189,7 +193,7 @@ prettier는 포맷 전용으로 분리(`.prettierrc.json` + `.prettierignore`).
 
 ### CI
 
-`.github/workflows/ci.yml` 단일 워크플로우. `push`(develop·main)·`pull_request` 트리거, `permissions: contents: read`(최소 권한). 스텝: checkout → `pnpm/action-setup@v4`(버전은 `packageManager` 핀 단일 출처) → `setup-node@v4`(node 24, `cache: pnpm`) → `pnpm install --frozen-lockfile` → `node scripts/verify-turbo-hash.mjs` → `pnpm deps:check` → `pnpm knip` → `pnpm turbo run build type-check lint test`. Turborepo 로컬 캐시로 미변경 태스크를 스킵한다.
+`.github/workflows/ci.yml` 단일 워크플로우. `push`(develop·main)·`pull_request` 트리거, `permissions: contents: read`(최소 권한). 스텝: checkout → `pnpm/action-setup@v4`(버전은 `packageManager` 핀 단일 출처) → `setup-node@v4`(node 24, `cache: pnpm`) → `pnpm install --frozen-lockfile` → `node scripts/verify-turbo-hash.mjs` → `pnpm deps:check` → `pnpm knip` → `pnpm turbo run build type-check lint test`. Turborepo 로컬 캐시로 미변경 태스크를 스킵한다. 이 `verify` job과 나란히 `e2e`([`transport-shell.md`](transport-shell.md))와 `deploy-smoke`([`production-stack.md`](production-stack.md))가 돈다.
 
 해시 계약 검증은 전체 검증보다 **먼저** 돌고 blocking이다(`continue-on-error` 미사용). 근거 두 가지 — 스크립트가 추적 파일을 변조했다 복원하므로 복원 실패 시 오염된 트리에서 build가 도는 것을 막아야 하고, 계약이 깨진 런에 전체 빌드 시간을 쓸 이유가 없다. 현재 job은 런 간 turbo 캐시를 유지하지 않아 콜드로 시작하므로 "계약 파손 → 잘못된 cache hit → 태스크 미실행" 경로는 CI에 아직 없다 — 이 게이트가 닫는 것은 **로컬 검증의 신뢰성**이다. CI에 캐시를 들이면 그 근거가 추가된다.
 
@@ -203,7 +207,7 @@ prettier는 포맷 전용으로 분리(`.prettierrc.json` + `.prettierignore`).
 - 서버는 `/health` 최소 엔드포인트 + 부팅만 제공한다. 실제 Fastify 라우트·플러그인·`@fastify/websocket` 연결은 E3.
 - `client`는 빈 앱 스켈레톤이며 UI·상태관리는 별도 프론트엔드 토픽이다.
 - `port`는 순수 JS를 유지한다(TS 전환 안 함).
-- Turborepo 원격 캐시·Redis·배포/Docker/prod 인프라는 범위 밖이다. CI에 turbo 캐시를 도입하지 않는다 — fresh 체크아웃 전량 실행을 유지한다.
+- Turborepo 원격 캐시·Redis는 범위 밖이다. 운영용 이미지와 compose 구성은 [`production-stack.md`](production-stack.md)가 다룬다. CI에 turbo 캐시를 도입하지 않는다 — fresh 체크아웃 전량 실행을 유지한다.
 - worktree 간 캐시 공유는 `cacheDir` 격리로 차단하지 않는다. 공유 차단은 오탐을 고치는 게 아니라 가리는 것이고, 병렬 worktree가 표준인 이 저장소에서 재실행 비용만 남는다. 해시가 정확해진 뒤에도 오탐이 관측되면 그때 별도 이슈로 다룬다.
 - `TURBO_FORCE=1` 강제 실행·replay 경로 검출은 쓰지 않는다. 해시가 정확하면 cache hit은 정당한 통과이고, 다른 worktree 경로의 replay는 정상 동작이라 상시 경고가 오경보가 된다.
 - `inputs` 세밀화로 캐시 적중률을 높이는 것은 다루지 않는다 — 해시 정확성 주제이지 성능 주제가 아니다.
@@ -219,3 +223,8 @@ prettier는 포맷 전용으로 분리(`.prettierrc.json` + `.prettierignore`).
 | 자기 파일에서 쓰는 이름을 봐주는 `knip` 선택지: 켜지 않는다 | 켜면 쌓이던 것의 절반이 넘게 검사에서 빠진다 |
 | `knip` 기준선 파일: 두지 않는다 | `deps:check`와 같다. 위반은 고친다 |
 | 로컬 훅: 두지 않는다 | CI가 막고, 몇 초면 손으로 돌릴 수 있다 |
+| 취약한 간접 의존성을 올리는 방법: 잠금 파일에서 해당 항목만 지우고 다시 해석한다 | `pnpm update --depth Infinity`는 관계없는 패키지까지 올리고 일부 취약점을 남긴다 |
+| `pnpm.overrides`: 쓰지 않는다 | 고친 버전이 부모가 선언한 범위 안에 있으면 잠금 파일만으로 고정된다 |
+| `ws`의 하한: 카탈로그에서 `^8.23.4`로 둔다 | 직접 선언한 범위에서 취약한 버전을 뺀다. 서버 실행에 쓰는 `ws`는 `@fastify/websocket`의 범위를 따르고 잠금 파일이 고정한다 |
+| `@fastify/websocket`의 하한: 카탈로그에서 `^11.3.8`로 둔다 | 11.3.7의 `injectWS`가 만드는 요청을 `ws` 8.23.4가 400으로 거절해 서버 소켓 테스트가 실패한다. 직접 의존성은 잠금 항목만 지우면 같은 버전으로 다시 고정된다 |
+| lint 도구 쪽 간접 의존성의 하한: 올리지 않는다 | 직접 선언한 의존성이 아니다. 간접 의존성은 잠금 파일이 고정한다 |

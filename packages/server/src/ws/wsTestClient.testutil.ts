@@ -1,14 +1,8 @@
 import type { IncomingHttpHeaders } from 'node:http'
-import { serverEventSchema, PROTOCOL_VERSION, type ServerEvent } from 'shared'
+import { serverEventSchema, PROTOCOL_VERSION, type ClientCommand, type ServerEvent } from 'shared'
 import type { FastifyInstance } from 'fastify'
 import { WebSocket } from 'ws'
 import { GAME_SOCKET_PATH } from './plugin.js'
-import {
-  SELECT_CHARACTER_PROMPT_ID,
-  CREATE_SENTINEL,
-  CREATE_CONFIRM_VALUE,
-  CREATE_PROMPT_IDS,
-} from './fsm/sessionFsm.js'
 import { buildApp } from '../app.js'
 import {
   SEED_VALID_COOKIE,
@@ -91,7 +85,7 @@ export interface MessageReader {
  * 소켓에 영구 `message` 리스너 하나를 걸어 도착 프레임을 버퍼링하는 리더를 만든다.
  *
  * `waitForMessage`는 `once`라 프레임당 리스너 하나만 대기시킨다 — 서버가 같은 턴에 2프레임 이상을
- * 동기 발생하면(핸드셰이크 accept의 characterList+prompt) 배치 도착분이 유실되거나 두 `once`가 같은
+ * 동기 발생하면(진입의 entered와 world:room) 배치 도착분이 유실되거나 두 `once`가 같은
  * 프레임을 중복 소비한다. 이 리더는 영구 리스너로 모든 프레임을 큐에 쌓아 `next()`가 순서대로 꺼내게
  * 한다(유실 없음). 파싱 실패(계약 밖 이벤트)는 리스너에서 throw하지 않고 다음 `next()`에 표면화한다
  * (공유 유틸의 unhandled rejection 방지). 소켓당 리더는 하나만 쓴다 — `waitForMessage`와 혼용하면 두
@@ -194,7 +188,8 @@ export interface AuthHeaderOptions {
 function buildAuthHeaders(opts?: AuthHeaderOptions): Record<string, string> {
   const headers: Record<string, string> = {}
   const cookie = opts?.cookie === undefined ? SEED_VALID_COOKIE : opts.cookie
-  if (cookie !== null) headers.cookie = `__session=${cookie}`
+  // 어댑터마다 받는 이름이 달라 둘 다 싣는다.
+  if (cookie !== null) headers.cookie = `__session=${cookie}; __Host-session=${cookie}`
   const origin = opts?.origin === undefined ? DEFAULT_TEST_ORIGIN : opts.origin
   if (origin !== null) headers.origin = origin
   return headers
@@ -269,10 +264,10 @@ export function readRejectedUpgrade(ws: WebSocket, timeoutMs = 2000): Promise<Re
 // ── 세션 FSM(Story 4) 종단 연결 헬퍼 ──────────────────────────────────────────
 
 /**
- * 소켓을 connect→hello→ready→characterList→prompt→selectCharacter→entered→command 경로로 왕복시켜
+ * 소켓을 connect→hello→ready→characterList→selectCharacter→entered→command 경로로 왕복시켜
  * command 상태에 도달시킨다(Lock B — Story 4·5·7이 공유하는 단일 traversal).
  *
- * 유실 없는 `createMessageReader`로 핸드셰이크 accept가 동기 발생시키는 2프레임(characterList+prompt)을
+ * 유실 없는 `createMessageReader`로 핸드셰이크 accept가 동기 발생시키는 characterList를
  * 안전히 소비한다. injectWS 소켓은 이미 OPEN이라 open 대기를 건너뛰고, 실 `ws` 소켓은 open을 먼저
  * 기다린 뒤 send한다(send-before-open throw 회피). 반환된 리더로 호출자가 이후 프레임(예: echo:result)을
  * 이어서 읽는다 — 같은 소켓에 `waitForMessage`를 섞지 않는다(이중 소비).
@@ -281,8 +276,8 @@ export function readRejectedUpgrade(ws: WebSocket, timeoutMs = 2000): Promise<Re
  * 호출한다.
  *
  * `session:entered`까지만 소비한다 — 라이브 월드 묶음이 없는 앱 전용이다. 묶음을 주입한 앱에서는 그 뒤
- * `world:room` → `inventory:snapshot{reason:'entry'}` → `character:spells` → `character:stats`가 이어지므로,
- * 반환된 리더로 다음 응답을 읽으려면 네 프레임을 먼저 소비해야 한다(현재 묶음 주입 호출부는 리더로 이후 프레임을 읽지 않는다).
+ * `world:room` → `inventory:snapshot{reason:'entry'}` → `character:spells` → `character:stats` →
+ * `combat:state`가 이어지므로, 반환된 리더로 다음 응답을 읽으려면 다섯 프레임을 먼저 소비해야 한다(현재 묶음 주입 호출부는 리더로 이후 프레임을 읽지 않는다).
  */
 export async function enterCommandState(ws: WebSocket, timeoutMs = 1000): Promise<MessageReader> {
   const reader = createMessageReader(ws)
@@ -291,74 +286,45 @@ export async function enterCommandState(ws: WebSocket, timeoutMs = 1000): Promis
   await reader.next(timeoutMs) // system:hello
   ws.send(JSON.stringify({ type: 'system:ready', protocolVersion: PROTOCOL_VERSION }))
   await reader.next(timeoutMs) // session:characterList
-  await reader.next(timeoutMs) // session:prompt(selectCharacter)
   ws.send(JSON.stringify({ type: 'session:selectCharacter', characterId: SEED_CHARACTER_ID }))
   await reader.next(timeoutMs) // session:entered
   return reader
 }
 
-/**
- * enterCreateFlow가 각 create 필드에 답할 값(생략 시 유효 기본값). 모두 문자열로 실린다(reply.value).
- * stats는 공백 구분 포인트바이 "## ## ## ## ##"(합 ≤54, 각 3~18) 문자열이다.
- */
-export interface CreateFlowFields {
-  name?: string
-  gender?: string
-  class?: string
-  stats?: string
-  weapon?: string
-  alignment?: string
-  race?: string
-}
+/** enterCreateFlow가 만들기 명령에 싣는 값 가운데 테스트가 고르는 것. */
+export type CreateFlowFields = Partial<
+  Omit<Extract<ClientCommand, { type: 'session:createCharacter' }>, 'type' | 'id'>
+>
 
 /**
- * 소켓을 connect→hello→ready→characterList→prompt→create 신호→8단계 인터뷰→entered 경로로 왕복시켜
- * create 다단 대화를 완주하고 command 상태에 도달시킨다(Story 5·7이 공유하는 단일 create traversal).
- *
- * select prompt에 `session:reply{value: CREATE_SENTINEL}`로 답해 create로 전이시킨 뒤, 서버가 발생시키는 각
- * create prompt(name→gender→class→stats→weapon→alignment→race→confirm)에 상관된 promptId로 순차
- * 응답한다. `enterCommandState`와 같은 유실 없는 리더 규약을 따르며(소켓 생성 직후 첫 send·open 전 호출),
- * entered를 소비한 리더를 돌려줘 호출자가 이후 프레임을 이어 읽게 한다. Story 7 T7.2가 이 헬퍼를 재사용한다.
+ * 소켓을 connect→hello→ready→characterList→createCharacter→entered 경로로 왕복시켜 캐릭터를 만들고 command 상태에
+ * 도달시킨다. `enterCommandState`와 같은 유실 없는 리더 규약을 따르며(소켓 생성 직후 첫 send·open 전 호출), entered를
+ * 소비한 리더를 돌려줘 호출자가 이후 프레임을 이어 읽게 한다.
  */
 export async function enterCreateFlow(
   ws: WebSocket,
   fields: CreateFlowFields = {},
   timeoutMs = 1000,
 ): Promise<MessageReader> {
-  const name = fields.name ?? '아무개'
-  const gender = fields.gender ?? '1'
-  const characterClass = fields.class ?? '2'
-  const stats = fields.stats ?? '10 10 10 10 10'
-  const weapon = fields.weapon ?? '2'
-  const alignment = fields.alignment ?? '1'
-  const race = fields.race ?? '3'
-
   const reader = createMessageReader(ws)
   if (ws.readyState !== ws.OPEN) await waitForOpen(ws, timeoutMs)
 
   await reader.next(timeoutMs) // system:hello
   ws.send(JSON.stringify({ type: 'system:ready', protocolVersion: PROTOCOL_VERSION }))
   await reader.next(timeoutMs) // session:characterList
-  await reader.next(timeoutMs) // session:prompt(selectCharacter)
 
-  // select prompt에 create sentinel로 답해 create로 전이시킨다.
-  ws.send(JSON.stringify({ type: 'session:reply', promptId: SELECT_CHARACTER_PROMPT_ID, value: CREATE_SENTINEL }))
-  await reader.next(timeoutMs) // session:prompt(create:name)
-  ws.send(JSON.stringify({ type: 'session:reply', promptId: CREATE_PROMPT_IDS.name, value: name }))
-  await reader.next(timeoutMs) // session:prompt(create:gender)
-  ws.send(JSON.stringify({ type: 'session:reply', promptId: CREATE_PROMPT_IDS.gender, value: gender }))
-  await reader.next(timeoutMs) // session:prompt(create:class)
-  ws.send(JSON.stringify({ type: 'session:reply', promptId: CREATE_PROMPT_IDS.class, value: characterClass }))
-  await reader.next(timeoutMs) // session:prompt(create:stats)
-  ws.send(JSON.stringify({ type: 'session:reply', promptId: CREATE_PROMPT_IDS.stats, value: stats }))
-  await reader.next(timeoutMs) // session:prompt(create:weapon)
-  ws.send(JSON.stringify({ type: 'session:reply', promptId: CREATE_PROMPT_IDS.weapon, value: weapon }))
-  await reader.next(timeoutMs) // session:prompt(create:alignment)
-  ws.send(JSON.stringify({ type: 'session:reply', promptId: CREATE_PROMPT_IDS.alignment, value: alignment }))
-  await reader.next(timeoutMs) // session:prompt(create:race)
-  ws.send(JSON.stringify({ type: 'session:reply', promptId: CREATE_PROMPT_IDS.race, value: race }))
-  await reader.next(timeoutMs) // session:prompt(create:confirm)
-  ws.send(JSON.stringify({ type: 'session:reply', promptId: CREATE_PROMPT_IDS.confirm, value: CREATE_CONFIRM_VALUE }))
+  const command: ClientCommand = {
+    type: 'session:createCharacter',
+    name: '아무개',
+    gender: 1,
+    class: 2,
+    race: 3,
+    stats: [10, 10, 10, 10, 10],
+    weapon: 2,
+    alignment: 1,
+    ...fields,
+  }
+  ws.send(JSON.stringify(command))
   await reader.next(timeoutMs) // session:entered
   return reader
 }

@@ -7,11 +7,12 @@ describe('판별 유니온 등록', () => {
   it.each([
     { type: 'talk:ask', target: '포졸' },
     { type: 'talk:ask', target: '포졸', ordinal: 2, keyword: '임무', id: 't1' },
+    { type: 'talk:ask', instanceId: '64:c0', keyword: '임무' },
   ])('clientCommandSchema가 $type 명령을 받아 같은 값으로 돌려준다', (command) => {
     expect(clientCommandSchema.parse(command)).toEqual(command)
   })
 
-  it('clientCommandSchema가 target 없는 talk:ask를 거부한다', () => {
+  it('clientCommandSchema가 대상 지목이 없는 talk:ask를 거부한다', () => {
     expect(clientCommandSchema.safeParse({ type: 'talk:ask' }).success).toBe(false)
   })
 

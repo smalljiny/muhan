@@ -9,6 +9,7 @@ import { WorldClock } from './worldClock.js'
 import { FakeClock } from '../util/clock.testutil.js'
 import { F_ISSET, MPERMT, MSCAVE } from './hexFlags.js'
 import { alwaysFireRng } from './autonomic.js'
+import type { OnCreatureWandered } from './wanderNoticeBinding.js'
 import { flagsHex, makeCreature, makeItem } from './roomFixtures.testutil.js'
 import {
   tryMove,
@@ -624,5 +625,102 @@ describe('createWorldRuntime — onRoomChanged 배선', () => {
 
     expect(onRoomChanged).toHaveBeenCalledTimes(1)
     expect(onRoomChanged).toHaveBeenCalledWith(room)
+  })
+})
+
+describe('createWorldRuntime — onCreatureWandered 배선', () => {
+  const PAST_IDLE_GATE = 21
+  const actor: MoveActor = { characterId: 'p1', currentRoomId: 50 }
+
+  function slotNamed(runtime: ReturnType<typeof createWorldRuntime>, name: string) {
+    const slot = runtime.slots.find((s) => s.name === name)
+    if (slot === undefined) throw new Error(`${name} 슬롯이 조립되지 않았다`)
+    return slot
+  }
+
+  it('creatureTick의 wander-out이 주입한 콜백에 퇴장으로 닿는다', () => {
+    const leaver = makeCreature('50:c0', '들쥐', { enemies: [] })
+    const room = makeRoom({ occupants: new Set(['p1']), traffic: 100, creatures: [leaver] })
+    const onCreatureWandered = vi.fn<OnCreatureWandered>()
+    const runtime = createWorldRuntime(graphOf(room), {
+      now: () => 0,
+      templates: templates(),
+      events: noEvents,
+      autonomicRng: alwaysFireRng,
+      onCreatureWandered,
+    })
+    runtime.onRoomEntered(room, actor)
+    slotNamed(runtime, 'creatureTick').run(PAST_IDLE_GATE)
+
+    expect(onCreatureWandered).toHaveBeenCalledTimes(1)
+    expect(onCreatureWandered).toHaveBeenCalledWith(room, leaver, { change: 'left' })
+  })
+
+  it('randomSpawn의 스폰이 주입한 콜백에 등장으로 닿는다', () => {
+    const room = makeRoom({
+      occupants: new Set(['p1']),
+      random: [123, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      traffic: 50,
+    })
+    const onCreatureWandered = vi.fn<OnCreatureWandered>()
+    const runtime = createWorldRuntime(graphOf(room), {
+      now: () => 0,
+      templates: templates(),
+      events: noEvents,
+      spawnRng: { roll100: () => 1, pickIndex: () => 0, groupSize: (max) => max },
+      onCreatureWandered,
+    })
+    runtime.onRoomEntered(room, actor)
+    slotNamed(runtime, 'randomSpawn').run(20)
+
+    expect(onCreatureWandered).toHaveBeenCalledTimes(1)
+    expect(onCreatureWandered).toHaveBeenCalledWith(room, room.creatures[0], {
+      change: 'arrived',
+      count: 1,
+    })
+  })
+
+  it('침공으로 몬스터가 생겨도 콜백을 부르지 않는다', () => {
+    const room = makeRoom({ roomId: 8000 })
+    const events: InvasionEvent[] = [
+      {
+        id: 'e1',
+        periodSec: 1,
+        roomRange: { min: 8000, max: 8000 },
+        mobRange: { min: 123, max: 123 },
+        count: 1,
+        broadcast: '침공!',
+      },
+    ]
+    const onCreatureWandered = vi.fn<OnCreatureWandered>()
+    const runtime = createWorldRuntime(graphOf(room), {
+      now: () => 0,
+      templates: templates(),
+      events,
+      invasionRng: minInvasionRng,
+      onCreatureWandered,
+    })
+    slotNamed(runtime, 'invasion:e1').run(1)
+
+    expect(room.creatures).toHaveLength(1)
+    expect(onCreatureWandered).not.toHaveBeenCalled()
+  })
+
+  it('입장으로 상주 몬스터가 리스폰돼도 콜백을 부르지 않는다', () => {
+    const room = makeRoom({
+      occupants: new Set(['p1']),
+      permMon: [permSlot({ ltime: 0, interval: 100 })],
+    })
+    const onCreatureWandered = vi.fn<OnCreatureWandered>()
+    const runtime = createWorldRuntime(graphOf(room), {
+      now: () => 200,
+      templates: templates(),
+      events: noEvents,
+      onCreatureWandered,
+    })
+    runtime.onRoomEntered(room, actor)
+
+    expect(room.creatures).toHaveLength(1)
+    expect(onCreatureWandered).not.toHaveBeenCalled()
   })
 })

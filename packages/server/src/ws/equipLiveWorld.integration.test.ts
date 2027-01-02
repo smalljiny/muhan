@@ -247,7 +247,7 @@ describe('착용 명령 라이브 왕복 (줍기 → 입어 → 장비 → 벗�
     expect(run(A, { type: 'item:wear', target: ARMOR_NAME })).toEqual([
       {
         type: 'inventory:updated',
-        items: [{ id: armorId, name: ARMOR_NAME, equipped: true, slot: 0 }],
+        items: [{ id: armorId, name: ARMOR_NAME, equipped: true, slot: 0, equipVerb: 'wear' }],
       },
       { type: 'item:equipped', action: 'wear', items: [ARMOR_NAME], wearflag: BODY },
     ])
@@ -264,8 +264,8 @@ describe('착용 명령 라이브 왕복 (줍기 → 입어 → 장비 → 벗�
         type: 'inventory:snapshot',
         reason: 'equipment',
         items: [
-          { id: armorId, name: ARMOR_NAME, equipped: true, slot: 0 },
-          { id: swordId, name: SWORD_NAME, equipped: false, slot: null },
+          { id: armorId, name: ARMOR_NAME, equipped: true, slot: 0, equipVerb: 'wear' },
+          { id: swordId, name: SWORD_NAME, equipped: false, slot: null, equipVerb: 'wield' },
         ],
       },
     ])
@@ -274,7 +274,7 @@ describe('착용 명령 라이브 왕복 (줍기 → 입어 → 장비 → 벗�
     expect(run(A, { type: 'item:remove', target: ARMOR_NAME })).toEqual([
       {
         type: 'inventory:updated',
-        items: [{ id: armorId, name: ARMOR_NAME, equipped: false, slot: null }],
+        items: [{ id: armorId, name: ARMOR_NAME, equipped: false, slot: null, equipVerb: 'wear' }],
       },
       { type: 'item:unequipped', items: [ARMOR_NAME] },
     ])
@@ -284,7 +284,7 @@ describe('착용 명령 라이브 왕복 (줍기 → 입어 → 장비 → 벗�
     expect(run(A, { type: 'item:wield', target: SWORD_NAME })).toEqual([
       {
         type: 'inventory:updated',
-        items: [{ id: swordId, name: SWORD_NAME, equipped: true, slot: 19 }],
+        items: [{ id: swordId, name: SWORD_NAME, equipped: true, slot: 19, equipVerb: 'wield' }],
       },
       { type: 'item:equipped', action: 'wield', items: [SWORD_NAME], wearflag: null },
     ])
@@ -322,7 +322,7 @@ describe('착용 명령 라이브 왕복 (줍기 → 입어 → 장비 → 벗�
     expect(run(A, { type: 'item:remove', all: true })).toEqual([
       {
         type: 'inventory:updated',
-        items: [{ id: swordId, name: SWORD_NAME, equipped: false, slot: null }],
+        items: [{ id: swordId, name: SWORD_NAME, equipped: false, slot: null, equipVerb: 'wield' }],
       },
       { type: 'item:unequipped', items: [SWORD_NAME] },
     ])
@@ -353,7 +353,9 @@ describe('저주 착용품 (진입 소지품 주입)', () => {
     expect(run(A, { type: 'item:remove', all: true })).toEqual([
       {
         type: 'inventory:updated',
-        items: [{ id: plainArmor._id, name: '무명갑옷', equipped: false, slot: null }],
+        items: [
+          { id: plainArmor._id, name: '무명갑옷', equipped: false, slot: null, equipVerb: 'wear' },
+        ],
       },
       { type: 'item:unequipped', items: ['무명갑옷'] },
     ])

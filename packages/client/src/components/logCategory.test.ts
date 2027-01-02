@@ -29,6 +29,8 @@ const round = (overrides: Partial<EventOf<'combat:round'>>): ServerEvent => ({
   ...overrides,
 })
 const STRIKE = { hit: true, damage: 3, critical: false, fumble: false }
+/** 반격에만 대상의 체력 막대가 있다. */
+const COUNTER = { ...STRIKE, targetHealth: { cells: 8, tier: 'yellow' } } as const
 const RECEIVED = { kind: 'melee', ...STRIKE, expDrained: null } as const
 
 const restored = (effect: EventOf<'magic:received'>['effect']): ServerEvent => ({
@@ -49,6 +51,7 @@ const HIT = {
   targetName: '들쥐',
   damage: 5,
   killed: false,
+  targetHealth: { cells: 8, tier: 'yellow' },
 } as const
 
 describe('물건 숨기기의 분류', () => {
@@ -105,8 +108,8 @@ describe('logCategoryOf 처치', () => {
     ['남의 공격', { ...S['combat:observed'], ...DIED }],
     ['내 사람 공격', { ...S['combat:pvpAttacked'], ...DIED }],
     ['남의 사람 공격', { ...S['combat:pvpObserved'], ...DIED }],
-    ['반격', round({ counter: STRIKE, monsterDied: true })],
-    ['맞고 나서 반격', round({ received: RECEIVED, counter: STRIKE, monsterDied: true })],
+    ['반격', round({ counter: COUNTER, monsterDied: true })],
+    ['맞고 나서 반격', round({ received: RECEIVED, counter: COUNTER, monsterDied: true })],
     ['함께 죽음', round({ received: RECEIVED, monsterDied: true, youDied: true })],
     ['내 기술', { ...S['skill:meleeResult'], ...DIED }],
     ['남의 기술', { ...S['skill:meleeObserved'], skill: 'bash', ...DIED }],
@@ -132,7 +135,7 @@ describe('logCategoryOf 피격', () => {
     ['몬스터의 공격', round({ received: RECEIVED })],
     ['몬스터의 빗나간 공격', round({ received: { ...RECEIVED, hit: false, damage: 0 } })],
     ['몬스터의 주문', round({ received: { kind: 'cast', damage: 4 } })],
-    ['맞고 되받아침', round({ received: RECEIVED, counter: STRIKE })],
+    ['맞고 되받아침', round({ received: RECEIVED, counter: COUNTER })],
     ['맞고 죽음', round({ received: RECEIVED, youDied: true })],
     ['선공', { ...S['combat:aggro'], target: ME }],
     ['사람의 공격', S['combat:pvpReceived']],
@@ -189,10 +192,11 @@ describe('logCategoryOf 공격', () => {
   it.each<Case>([
     ['내 공격', S['combat:attacked']],
     ['남의 공격', S['combat:observed']],
-    ['반격만 있는 라운드', round({ counter: STRIKE })],
+    ['반격만 있는 라운드', round({ counter: COUNTER })],
     ['남을 노린 선공', { ...S['combat:aggro'], target: OTHER }],
     ['남이 당한 경험치 흡수', S['combat:drainObserved']],
     ['도망', S['combat:flee']],
+    ['내 무기 떨굼', S['combat:weaponDropped']],
     ['잠력격발', S['combat:upDmgResult']],
     ['자기 강화 기술', S['skill:selfBuffResult']],
     ['기술 결과', S['skill:meleeResult']],
@@ -279,7 +283,13 @@ describe('logCategoryOf 대화의 행동', () => {
 })
 
 describe('logCategoryOf 그 밖', () => {
-  const MOVE_TYPES = ['world:room', 'world:presence', 'world:recalled', 'world:recallObserved']
+  const MOVE_TYPES = [
+    'world:room',
+    'world:presence',
+    'world:wandered',
+    'world:recalled',
+    'world:recallObserved',
+  ]
   const ITEM_PREFIX = /^(item|inventory|shop|bank|merchant|forge):/
   const OTHER_TYPES = SERVER_EVENT_TYPES.filter(
     (type) => streamChannelOf(S[type]) === 'game' && !isCombatLogEvent(S[type]),
@@ -303,7 +313,7 @@ describe('isEmphasized', () => {
     ['처치', { ...S['combat:attacked'], died: true }],
     ['내 치명타', { ...S['combat:attacked'], critical: true }],
     ['남의 치명타', { ...S['combat:observed'], critical: true }],
-    ['반격의 치명타', round({ counter: { ...STRIKE, critical: true } })],
+    ['반격의 치명타', round({ counter: { ...COUNTER, critical: true } })],
     ['사람에게 낸 치명타', { ...S['combat:pvpAttacked'], critical: true }],
   ])('%s는 굵다', (_name, event) => {
     expect(emphasized(event)).toBe(true)

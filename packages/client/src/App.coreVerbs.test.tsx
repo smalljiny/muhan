@@ -6,8 +6,10 @@ import type { Mock } from 'vitest'
 
 import { App } from './App'
 import { driveToEntered, emit, makeFakeSocket } from './test/appHarness.testutil'
+import { noticeTexts } from './test/noticeRows.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import { makeSpell, spellsEvent } from './test/spellFixtures.testutil'
+import { invincibleStats, statsEvent } from './test/statsFixtures.testutil'
 import type { SocketLike } from './transport/wsClient'
 
 // App 명령 입력란의 핵심 동사 배선(command-line-core-verbs D10·D14) — 입력란 줄이 버튼 경로와 같은 와이어
@@ -57,7 +59,7 @@ describe('App 명령 입력란 이동', () => {
     const typed = sentFrames(send)
     send.mockClear()
 
-    await user.click(within(screen.getByLabelText('방')).getByRole('button', { name: '북' }))
+    await user.click(within(screen.getByLabelText('방')).getByRole('button', { name: /^북,/ }))
     const clicked = sentFrames(send)
 
     expect(typed).toEqual([{ type: 'world:move', direction: '북' }])
@@ -97,7 +99,8 @@ describe('App 명령 입력란 이동', () => {
 describe('App 명령 입력란 공격·주문', () => {
   it('`화염 주문` 입력란 송신 프레임은 `나에게 주문` 추천 버튼 송신 프레임과 같다', async () => {
     const { user, send, socket } = renderWithAliases([])
-    emit(socket, roomEvent(makeRoom({ creatures: [{ instanceId: '1:c0', name: '쥐', level: 1 }] })))
+    const rat = { instanceId: '1:c0', name: '쥐', level: 1, unkillable: false }
+    emit(socket, roomEvent(makeRoom({ creatures: [rat] })))
     send.mockClear()
 
     await user.type(screen.getByLabelText('명령'), '화염 주문{Enter}')
@@ -113,18 +116,18 @@ describe('App 명령 입력란 공격·주문', () => {
     expect(clicked).toEqual(typed)
   })
 
-  it('`공격` 입력란은 프레임 없이 오류 배너에 원본 문구를 보인다', async () => {
+  it('`공격` 입력란은 프레임 없이 로그에 원본 문구를 보인다', async () => {
     const { user, send } = renderWithAliases([])
 
     await user.type(screen.getByLabelText('명령'), '공격{Enter}')
 
     expect(send).not.toHaveBeenCalled()
-    expect(screen.getByRole('alert')).toHaveTextContent('누구를 공격하시려구요?')
+    expect(noticeTexts()).toEqual(['누구를 공격하시려구요?'])
   })
 })
 
 describe('App 명령 입력란 인자 없는 동사', () => {
-  // 버튼 활성 조건은 App.test.tsx의 버튼 케이스와 같다 — 입장(driveToEntered) 뒤 world:room을 받은 상태.
+  // 버튼 활성 조건은 App.test.tsx의 버튼 케이스와 같다 — 입장(driveToEntered) 뒤 무적이 수련장에 있는 상태.
   it.each<[string, string]>([
     ['소지품', 'inventory:list'],
     ['수련', 'progress:train'],
@@ -133,7 +136,8 @@ describe('App 명령 입력란 인자 없는 동사', () => {
     ['잠력격발', 'combat:upDmg'],
   ])('`%s` 입력란 송신 프레임은 버튼 줄 클릭 프레임과 같다', async (verb, type) => {
     const { user, send, socket } = renderWithAliases([])
-    emit(socket, roomEvent(makeRoom()))
+    emit(socket, statsEvent(invincibleStats()))
+    emit(socket, roomEvent(makeRoom({ trainingClass: 1 })))
     send.mockClear()
 
     await user.type(screen.getByLabelText('명령'), `${verb}{Enter}`)
@@ -161,12 +165,12 @@ describe('App 명령 입력란 물건 숨기기', () => {
     expect(sentFrames(send)).toEqual([{ type: 'world:hideItem', target: '사과' }])
   })
 
-  it('`사과 100 숨겨`는 프레임 없이 오류 배너에 원본 문구를 보인다', async () => {
+  it('`사과 100 숨겨`는 프레임 없이 로그에 원본 문구를 보인다', async () => {
     const { user, send } = renderWithAliases([])
 
     await user.type(screen.getByLabelText('명령'), '사과 100 숨겨{Enter}')
 
     expect(send).not.toHaveBeenCalled()
-    expect(screen.getByRole('alert')).toHaveTextContent('그런것은 여기 없어요.')
+    expect(noticeTexts()).toEqual(['그런것은 여기 없어요.'])
   })
 })

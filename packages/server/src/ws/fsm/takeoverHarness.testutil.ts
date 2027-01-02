@@ -19,6 +19,7 @@ import {
 } from '../../world/liveCharacterRegistry.js'
 import { CHARACTERS_COLLECTION, createMarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import { makeRoom, makeRoomViewSources } from '../../world/roomFixtures.testutil.js'
+import { createCombatStateNotifier } from '../combatStateNotifier.js'
 import { createConnectionContext, type ConnectionContext } from '../connection.js'
 import { createReleaseEnmityCleanup } from '../enmityLifecycleWiring.js'
 import { assembleLiveEntry, wrapLiveEntryWithCombat } from '../liveEntryWiring.js'
@@ -108,7 +109,8 @@ export function createTakeoverHarness({ creatures }: TakeoverHarnessOptions = {}
   const saves = new Map<string, unknown>()
   let characterSaveFails = false
   const enqueue = (collection: string, id: string, snapshot: unknown): void => {
-    if (characterSaveFails && collection === CHARACTERS_COLLECTION) throw new Error('저장 표시 실패')
+    if (characterSaveFails && collection === CHARACTERS_COLLECTION)
+      throw new Error('저장 표시 실패')
     saves.set(`${collection}:${id}`, snapshot)
   }
   const markCharacterDirty = createMarkCharacterDirty(enqueue, () => NOW)
@@ -129,9 +131,8 @@ export function createTakeoverHarness({ creatures }: TakeoverHarnessOptions = {}
       playedSeconds: 100,
     })
   })
-  const hydrateInventory = vi.fn(
-    (_id: string): Promise<ObjectInstance[]> =>
-      Promise.resolve([ownedItem(KEPT, '단검'), ownedItem(DROPPED, '방패')]),
+  const hydrateInventory = vi.fn((_id: string): Promise<ObjectInstance[]> =>
+    Promise.resolve([ownedItem(KEPT, '단검'), ownedItem(DROPPED, '방패')]),
   )
 
   const broadcastJoin = vi.fn()
@@ -188,14 +189,23 @@ export function createTakeoverHarness({ creatures }: TakeoverHarnessOptions = {}
     resolveDisconnect,
     graceMs: () => 60_000,
     idleMs: () => 60_000,
+    now: () => 0,
     createIdle: () => ({ arm: vi.fn(), clear: vi.fn() }),
     setTimeoutFn: vi.fn(() => ({})) as unknown as typeof setTimeout,
   })
+  const viewSources = makeRoomViewSources()
   const liveWorld = buildSessionLiveWorld({
-    ...makeRoomViewSources(),
+    ...viewSources,
     entry,
     resolveRoom,
     now: () => NOW,
+    combatState: createCombatStateNotifier({
+      liveRegistry,
+      resolveRoom: (id) => rooms.get(liveRegistry.get(id)?.character.currentRoom ?? -1),
+      sightSources: viewSources,
+      sendToCharacter: vi.fn(),
+      logger,
+    }),
   })
 
   const live = (): LiveCharacter => {

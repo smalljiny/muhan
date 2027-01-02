@@ -1,6 +1,10 @@
 // 입력줄의 글에 이어서 칠 말을 정한다(web-client-suggestions 스펙 §3.1). 표의 줄을 위에서부터 보아 처음 맞는 것을
 // 쓴다. 배운 주문의 줄은 web-client-spell-drawer 스펙 §3.2의 표다.
 // 모르는 명령을 보낸 뒤에는 표 대신 고쳐 쓴 글과 `도움말`을 보인다(web-client-unknown-command 스펙 §3.3).
+// 상점, 은행, 우체국, 게시판이 있는 방이면 빈 입력줄에 그 시설의 명령도 둔다(docs/specs/transport-shell.md 「시설의 명령」).
+// 우체국에서 다른 줄에 맞지 않는 한 단어를 쓰면 받는 사람의 이름으로 보고 `말`, `잡담` 앞에 `편지보내기`를 둔다. 그런
+// 사람이 있는지는 서버가 답한다.
+// 이름 버튼은 상한까지만 둔다. 잘린 이름이 있는지는 추천과 함께 정해 moreFor로 알린다(suggestion-button-cues 스펙 §3.2).
 
 import type { InventoryState } from '../transport/inventoryState.js'
 import type { KnownSpells } from '../transport/knownSpellsState.js'
@@ -9,8 +13,10 @@ import type { CastTarget } from '../transport/wsClient.js'
 import { commandCorrections } from './commandCorrections.js'
 import { callableExitText, setWimpyCommandText, type ProductCall } from './commandText.js'
 import { interpretCommandLine } from './interpretCommandLine.js'
+import { MAP_COMMAND_TEXT } from './mapCommand.js'
 import { ORACLE_VERB_TABLE } from './oracleVerbTable.js'
 import {
+  mailActions,
   spellTargets,
   suggestionTargets,
   visibleRoom,
@@ -34,8 +40,14 @@ export type Suggestion =
    * 공백으로 끝나지 않는다.
    */
   | { readonly kind: 'fill'; readonly label: string; readonly text: string }
-  /** 이 글을 친 것과 같다. chat은 말과 잡담이다. */
-  | { readonly kind: 'run'; readonly label: string; readonly text: string; readonly chat: boolean }
+  /** 이 글을 친 것과 같다. chat은 말과 잡담이고, tell은 `<이름>에게 이야기`에만 있다. */
+  | {
+      readonly kind: 'run'
+      readonly label: string
+      readonly text: string
+      readonly chat: boolean
+      readonly tell?: true
+    }
   /** 이 대상에게 주문을 건다. 이름의 앞부분이 같은 다른 대상에게 걸리지 않게 id로 지목한다. */
   | {
       readonly kind: 'cast'
@@ -44,10 +56,23 @@ export type Suggestion =
       readonly target: CastTarget
     }
 
+/** 방에 있는 한 사람에게 보내는 이야기. */
+export type TellSuggestion = Extract<Suggestion, { kind: 'run' }> & { readonly tell: true }
+
 export interface Suggestions {
   readonly items: readonly Suggestion[]
   /** 버튼 뒤의 짧은 안내. */
   readonly hint: string | null
+}
+
+/** 잘린 이름이 있는 곳. `room`은 빈 입력줄에서 방의 대상이, `names`는 이름을 치는 중에 맞는 이름이 더 있다. */
+type MoreNames = 'room' | 'names'
+
+/** 추천과, 거기서 잘린 이름이 있는지. 둘이 어긋나지 않게 한 갈래에서 함께 정한다. */
+interface Decision {
+  readonly suggestions: Suggestions
+  /** 잘린 이름이 없으면 null이다. */
+  readonly more: MoreNames | null
 }
 
 const BLANK_NAME_LIMIT = 3
@@ -60,36 +85,61 @@ const NO_CAST_TARGET_HINT = '걸 수 있는 상대가 없습니다'
 
 const NOTHING: Suggestions = { items: [], hint: null }
 
-function run(label: string, text: string): Suggestion {
+function run(label: string, text: string): Extract<Suggestion, { kind: 'run' }> {
   return { kind: 'run', label, text, chat: false }
 }
 
 const HELP = run('도움말', '도움말')
 
-type Pickable = SuggestionTarget | SpellTarget
-
-/** 이름 버튼. 이름과 부름말이 모두 같은 것은 하나로 센다. */
-function nameButtons(targets: readonly Pickable[], limit: number): readonly Suggestion[] {
-  return targets
-    .filter(
-      ({ label, callWord }, index) =>
-        targets.findIndex((other) => other.label === label && other.callWord === callWord) ===
-        index,
-    )
-    .slice(0, limit)
-    .map(({ label, callWord }) => ({ kind: 'fill', label, text: `${callWord} ` }))
+/** 시설마다 대상 없이 쓰는 명령. 전당포와 수리점의 명령은 모두 대상이 있어야 해서 없다. */
+const SERVICE_COMMANDS: Readonly<Record<RoomState['services'][number], readonly string[]>> = {
+  shop: ['품목'],
+  bank: ['잔액', '보관물'],
+  post: ['편지받기'],
+  board: ['게시판', '써'],
+  pawn: [],
+  repair: [],
 }
 
-function forBlank(targets: readonly SuggestionTarget[]): Suggestions {
-  const inRoom = targets.filter(({ kind }) => kind !== 'carried' && kind !== 'wimpy')
+type Pickable = SuggestionTarget | SpellTarget
+
+interface NameButtons {
+  readonly buttons: readonly Suggestion[]
+  /** 상한을 넘어 잘린 버튼이 있는지. */
+  readonly cut: boolean
+}
+
+/** 이름 버튼. 이름과 부름말이 모두 같은 것은 하나로 센다. */
+function nameButtons(targets: readonly Pickable[], limit: number): NameButtons {
+  const distinct = targets.filter(
+    ({ label, callWord }, index) =>
+      targets.findIndex((other) => other.label === label && other.callWord === callWord) === index,
+  )
   return {
-    items: [
-      run('봐', '봐'),
-      run('소지품', '소지품'),
-      HELP,
-      ...nameButtons(inRoom, BLANK_NAME_LIMIT),
-    ],
-    hint: null,
+    buttons: distinct
+      .slice(0, limit)
+      .map(({ label, callWord }) => ({ kind: 'fill', label, text: `${callWord} ` })),
+    cut: distinct.length > limit,
+  }
+}
+
+/** 시설의 명령은 `도움말` 앞에 둔다. 뒤에 두면 좁은 화면에서 줄 끝에 걸려 잘린다. */
+function forBlank(targets: readonly SuggestionTarget[], services: RoomState['services']): Decision {
+  const commands = services.flatMap((service) => SERVICE_COMMANDS[service])
+  const inRoom = targets.filter(({ kind }) => kind !== 'carried' && kind !== 'wimpy')
+  const { buttons, cut } = nameButtons(inRoom, BLANK_NAME_LIMIT)
+  return {
+    suggestions: {
+      items: [
+        run('봐', '봐'),
+        run('소지품', '소지품'),
+        ...commands.map((text) => run(text, text)),
+        HELP,
+        ...buttons,
+      ],
+      hint: null,
+    },
+    more: cut ? 'room' : null,
   }
 }
 
@@ -215,7 +265,7 @@ function forPicked({ targets: picked, rest }: Picked, typed: string): Suggestion
     items: [
       ...actions,
       // 쓰던 상대가 나가 다른 사람이 골라졌으면 이름에서 드러난다. 안내는 좁은 화면에서 잘려 이름을 거기 두지 않는다.
-      run(`${receiver}에게 이야기`, `${receiver} ${rest} 이야기`),
+      { ...run(`${receiver}에게 이야기`, `${receiver} ${rest} 이야기`), tell: true },
       ...speech.items,
     ],
     hint: casts?.hint ?? null,
@@ -227,13 +277,14 @@ function forNames(
   targets: readonly Pickable[],
   exits: readonly string[],
   text: string,
-): Suggestions | null {
+): Decision | null {
   const go = callableExitText(exits, exits.indexOf(text))
   const matched = targets.filter(({ label }) => label.startsWith(text))
   if (go === null && matched.length === 0) return null
+  const { buttons, cut } = nameButtons(matched, MATCHED_NAME_LIMIT)
   return {
-    items: [...(go === null ? [] : [run('가', go)]), ...nameButtons(matched, MATCHED_NAME_LIMIT)],
-    hint: null,
+    suggestions: { items: [...(go === null ? [] : [run('가', go)]), ...buttons], hint: null },
+    more: cut ? 'names' : null,
   }
 }
 
@@ -251,16 +302,46 @@ export function unknownCommandSuggestions(line: string): Suggestions {
   }
 }
 
-export function suggestionsFor({ text, ...sources }: SuggestionInput): Suggestions {
+/** 이름이 잘리지 않는 추천. */
+function whole(suggestions: Suggestions): Decision {
+  return { suggestions, more: null }
+}
+
+function decide({ text, ...sources }: SuggestionInput): Decision {
   const typed = text.trim()
-  if (typed.startsWith('!')) return NOTHING
+  if (typed.startsWith('!')) return whole(NOTHING)
   const others = suggestionTargets(sources)
-  if (typed === '') return forBlank(others)
+  const room = visibleRoom(sources.room)
+  if (typed === '') return forBlank(others, room?.services ?? [])
   const targets = [...others, ...spellTargets(sources)]
   const picked = pickTargets(targets, typed)
-  if (picked !== null) return forPicked(picked, typed) ?? forSpeech(typed)
-  const names = forNames(targets, visibleRoom(sources.room)?.exits ?? [], typed)
+  if (picked !== null) return whole(forPicked(picked, typed) ?? forSpeech(typed))
+  const names = forNames(targets, room?.exits ?? [], typed)
   if (names !== null) return names
   // 한 단어의 동사는 그대로 보내면 되는 명령이다. 여러 단어면 동사로 끝나는 문장일 수 있다.
-  return ORACLE_VERB_TABLE.some(({ verb }) => verb === typed) ? NOTHING : forSpeech(typed)
+  const isCommand =
+    typed === MAP_COMMAND_TEXT || ORACLE_VERB_TABLE.some(({ verb }) => verb === typed)
+  if (isCommand) return whole(NOTHING)
+  const speech = forSpeech(typed)
+  // 해석기는 일반 공백에서만 나누므로, 전각 공백 등이 든 두 단어는 여기서 거른다.
+  const mails = /\s/.test(typed)
+    ? []
+    : mailActions(room, typed).map(({ label, text: line }) => run(label, line))
+  return whole({ ...speech, items: [...mails, ...speech.items] })
+}
+
+export function suggestionsFor(input: SuggestionInput): Suggestions {
+  return decide(input).suggestions
+}
+
+/** 같은 입력의 추천에서 상한에 잘린 이름이 있는지. 없으면 null이다. */
+export function moreFor(input: SuggestionInput): MoreNames | null {
+  return decide(input).more
+}
+
+/** 추천에 있는 이야기. 하나를 넘지 않고, 없으면 null이다. */
+export function tellSuggestion({ items }: Suggestions): TellSuggestion | null {
+  const isTell = (item: Suggestion): item is TellSuggestion =>
+    item.kind === 'run' && item.tell === true
+  return items.find(isTell) ?? null
 }

@@ -148,6 +148,8 @@ export interface CombatRoundReport {
   readonly counters: ReadonlyArray<{
     readonly characterId: string
     readonly outcome: AttackOutcome
+    /** 이 반격 직후, 사망 처리 전의 몬스터 체력. 뒤에 때린 사람의 피해는 섞이지 않는다. */
+    readonly creatureHpAfter: number
   }>
   /** 이번 라운드 반격으로 몬스터가 죽었는가. */
   readonly monsterDied: boolean
@@ -287,6 +289,8 @@ export interface CombatTickDeps {
   readonly autoFlee?: AutoFleeSeam
   /** 반격 타격의 무기 숙련 성장 통지(옵셔널) — 틱 문맥에 그대로 싣는다. 던지지 않는 계약이다. */
   readonly growWeaponProficiency?: ResolveContext['growWeaponProficiency']
+  /** 반격자가 떨어뜨린 무기의 착용 해제(옵셔널) — 틱 문맥에 그대로 싣는다. 던지지 않는 계약이다. */
+  readonly dropWeapon?: ResolveContext['dropWeapon']
   /**
    * 경험치 흡수 seam(옵셔널) — 근접이 굴린 흡수량을 받아 차감하고 실제로 뺀 양을 돌려준다. 반격과 사망보다
    * 먼저 불리므로 같은 라운드의 사망 손실은 줄어든 경험치에서 센다. 던지지 않는 계약이다.
@@ -417,7 +421,7 @@ export function createCombatTick(deps: CombatTickDeps): OnCombatTick {
       playerDeaths.push(dead.characterId)
       deps.firePlayerDeath(dead, deathRoom, deathNow, creature)
     }
-    const counters: { characterId: string; outcome: AttackOutcome }[] = []
+    const counters: { characterId: string; outcome: AttackOutcome; creatureHpAfter: number }[] = []
     const report = (
       incoming: IncomingAction,
       monsterDied: boolean,
@@ -449,6 +453,7 @@ export function createCombatTick(deps: CombatTickDeps): OnCombatTick {
       firePlayerDeath,
       ledger: deps.ledgers.for(creature.instanceId),
       growWeaponProficiency: deps.growWeaponProficiency,
+      dropWeapon: deps.dropWeapon,
     }
 
     // MMAGIC 주문 분기 — 시전 성공('cast')이면 그 라운드 근접만 스킵한다(update.c:348).
@@ -495,9 +500,12 @@ export function createCombatTick(deps: CombatTickDeps): OnCombatTick {
       // LT_ATTCK 쿨다운 미도래 → 이 반격만 스킵.
       if (player.nextAttackAt > now) continue
 
+      // 공격이 끝난 뒤, 아래 사망 처리보다 앞에서 체력을 읽는다.
+      const outcome = resolveAttack(toCombatant(player), toCombatant(creature), ctx)
       counters.push({
         characterId: player.characterId,
-        outcome: resolveAttack(toCombatant(player), toCombatant(creature), ctx),
+        outcome,
+        creatureHpAfter: creature.hpcur,
       })
       // 쿨다운 재설정 — 반격 대상이 몬스터라 PvP +3 미적용(command5.c:131/135).
       player.nextAttackAt =

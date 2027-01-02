@@ -1,6 +1,6 @@
 # 직업 기술 (자기 강화 기술 다섯 개 · 전투 기술 네 개 · 대기 공유 기술 네 개)
 
-> 클래스별로 쓰는 시간제 자기 강화 기술 다섯 개(활보법·신원법·기공집결·살기충전·참선, 오라클 `command9.c` `haste`·`pray`·`power`·`accurate`·`meditate`)의 판정·효과·유효 능력치 투영·만료·와이어를 한곳에서 안내하는 진입점. 대상을 지목하는 전투 기술 네 개(기습·교란·맹공·차기)는 아래 "직업 전투 기술" 절이 받는다. 몬스터 한 마리를 지목하고 대기 슬롯 LT_TURNS를 공유하는 대기 공유 기술 네 개(혈도봉쇄·독살포·방혼술·흡성대법)는 "직업 대기 공유 기술" 절이 받는다. 세 토픽 모두 같은 `skill:` 네임스페이스를 쓴다.
+> 클래스별로 쓰는 시간제 자기 강화 기술 다섯 개(활보법·신원법·기공집결·살기충전·참선, 오라클 `command9.c` `haste`·`pray`·`power`·`accurate`·`meditate`)의 판정·효과·유효 능력치 변환·만료·와이어를 한곳에서 안내하는 진입점. 대상을 지목하는 전투 기술 네 개(기습·교란·맹공·차기)는 아래 "직업 전투 기술" 절이 받는다. 몬스터 한 마리를 지목하고 대기 슬롯 LT_TURNS를 공유하는 대기 공유 기술 네 개(혈도봉쇄·독살포·방혼술·흡성대법)는 "직업 대기 공유 기술" 절이 받는다. 세 토픽 모두 같은 `skill:` 네임스페이스를 쓴다.
 
 ## 개요
 
@@ -12,7 +12,7 @@
 | 2 | `melee-attack-skills` | 기습·교란·맹공·차기 | 이식됨(아래 "직업 전투 기술" 절). 대상 지목·PvP 게이트·대기 슬롯(LT_ATTCK/LT_KICK) |
 | 3 | `turn-cooldown-skills` | 혈도봉쇄·독살포·방혼술·흡성대법 | 이식됨(아래 "직업 대기 공유 기술" 절). 네 기술이 LT_TURNS 한 슬롯을 공유, 몬스터만 대상 |
 
-다섯 기술은 잠력격발([up-damage](up-damage.md))과 같은 뼈대(클래스 → 사용 중 → 대기 → 굴림 → 시간제 효과 → 만료 통지)를 쓴다. 대상이 없고 전투와 무관하며(전투 중에도 쓴다) 마나·실명·침묵 검사와 은신 해제가 없다. 효과는 능력치(민첩·신앙심·힘·지식)와 THAC0를 바꾼다. 포트에는 능력치 수정 항이 없었으므로 이 토픽이 **유효 능력치 투영**(영속 base + 활성 기술의 가산)을 처음 들였고, 뒤 토픽이 그대로 읽는다.
+다섯 기술은 잠력격발([up-damage](up-damage.md))과 같은 뼈대(클래스 → 사용 중 → 대기 → 굴림 → 시간제 효과 → 만료 통지)를 쓴다. 대상이 없고 전투와 무관하며(전투 중에도 쓴다) 마나·실명·침묵 검사와 은신 해제가 없다. 효과는 능력치(민첩·신앙심·힘·지식)와 THAC0를 바꾼다. 포트에는 능력치 수정 항이 없었으므로 이 토픽이 **유효 능력치 변환**(영속 base + 활성 기술의 가산)을 처음 들였고, 뒤 토픽이 그대로 읽는다.
 
 | 주제 | 문서 |
 |---|---|
@@ -60,7 +60,7 @@ selfBuffs: z
 ```
 
 - 엔트리 모양과 규칙은 `upDmg`와 같다. 한 슬롯이 겸하는 두 의미(효과 만료 `ltime + interval`, 재사용 대기 `ltime + 쿨다운`)를 `{ until, readyAt }`에 나눠 담는다. 둘 다 절대 틱이다.
-- 키·엔트리 부재 = 사용 이력 없음(꺼짐, 대기 없음). `.default`·backfill·`schemaVersion` bump가 없다.
+- 키·엔트리 없음 = 사용 이력 없음(꺼짐, 대기 없음). `.default`·backfill·`schemaVersion` bump가 없다.
 - 끄기는 키 삭제가 아니라 `until: null` 대입이다(flush가 `$set`만 쓴다). `readyAt`은 정리·만료 뒤에도 남는다.
 - `buffs`는 `SPELL_CATALOG` 주문번호만 키로 받으므로 다섯 기술을 담지 않는다. 키 하나로 모은 것은 최상위 필드 다섯보다 스키마·보정·복사 코드가 한 곳에 모이기 때문이다.
 - 활성 판정은 `isSelfBuffActive(character, skill, now) = selfBuffs?.[skill]?.until != null && now <= until` 하나다(`isUpDmgActive`와 같다). **정리 전 만료값**(`until != null && until < now`)은 모든 소비처에서 비활성과 같게 읽는다. `activeSelfBuffs(character, now)`는 활성 기술을 `SELF_BUFF_EXPIRY_ORDER` 순서로 돌려준다.
@@ -75,7 +75,7 @@ selfBuffs: z
 | `isSelfBuffActive`·`activeSelfBuffs` | 활성 판정 |
 | `selfBuffDuration(skill, level)` | `baseSec + perFiveCirclesSec * trunc(circle/5)` |
 | `selfBuffStatModifiers(skills)` | 능력치 가산을 `StatModifier`(`source: 'selfBuff:<skill>'`)로 만든다. 살기충전은 건너뛴다 |
-| `effectiveStatsAt(character, now)` | 유효 능력치 5-튜플(아래 "유효 능력치 투영") |
+| `effectiveStatsAt(character, now)` | 유효 능력치 5-튜플(아래 "유효 능력치 변환") |
 | `selfBuffEffectOff({ readyAt })` | `{ until: null, readyAt }` 값(`TimedSkillOff`, 잠력격발과 함께 쓰는 타입)을 만든다(`upDmgEffectOff`와 같다). 입력은 변이하지 않는다 |
 
 ### 서버 모듈 지도
@@ -127,7 +127,7 @@ selfBuffs: z
 
 살기충전의 무기 없음 거부는 "장비하고 있는 무기가 없습니다!"다. 신원법은 성공·실패 관찰 문구가 같다(`command9.c:180·188`).
 
-### 유효 능력치 투영
+### 유효 능력치 변환
 
 원본은 능력치 필드에 직접 `+=`하고 만료 때 `-=`한다. 포트는 잠력격발처럼 저장하지 않고 읽을 때 파생한다: `effective = base + Σ(활성 기술의 가산)`. 영속 `stats`는 base만 담고(D3), 능력치 성장(레벨업·승급·약병 +1)도 base에 쓴다. 가산 표는 `SELF_BUFF_RULES` 하나이고 진입점은 둘이다.
 
@@ -160,7 +160,7 @@ selfBuffs: z
 
 ### 비트
 
-PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·397-399`)를 `projectBuffFlags`가 활성 기술마다 세운다. 다른 writer가 없어 소유권이 서로소다([character-flags](character-flags.md)). 비트 번호는 server `world/hexFlags.ts`가 소유하고 기술 ↔ 비트 매핑 `SELF_BUFF_FLAG`는 `combat/selfBuffModifiers.ts`에 있다(`buffEffects.ts`가 이를 import하므로 반대 방향이 생기면 순환). 원본 소비처 중 공격 대기의 PHASTE 분기(`command5.c:139-142`)는 두 갈래가 같아 효과가 없으므로 옮기지 않았다.
+PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·397-399`)를 `projectBuffFlags`가 활성 기술마다 세운다. 다른 writer가 없어 소유권이 서로소다([character-flags](character-flags.md)). 비트 번호는 server `world/hexFlags.ts`가 담당하고 기술 ↔ 비트 매핑 `SELF_BUFF_FLAG`는 `combat/selfBuffModifiers.ts`에 있다(`buffEffects.ts`가 이를 import하므로 반대 방향이 생기면 순환). 원본 소비처 중 공격 대기의 PHASTE 분기(`command5.c:139-142`)는 두 갈래가 같아 효과가 없으므로 옮기지 않았다.
 
 ### 만료
 
@@ -230,19 +230,19 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 
 | 항목 | 결정 | 근거 |
 |---|---|---|
-| D1 분할 | 남은 13개를 세 토픽으로 나누고 이 문서는 첫 토픽 | 설계 면이 다르다(대상 없음 / 대상 지목+PvP / LT_TURNS 공유). 첫 토픽이 유효 능력치 투영을 만들어 뒤 토픽이 쓴다 |
+| D1 분할 | 남은 13개를 세 토픽으로 나누고 이 문서는 첫 토픽 | 설계 면이 다르다(대상 없음 / 대상 지목+PvP / LT_TURNS 공유). 첫 토픽이 유효 능력치 변환을 만들어 뒤 토픽이 쓴다 |
 | D2 영속 형태 | `selfBuffs` 한 필드, 엔트리 `{ until, readyAt }` | 잠력격발 `upDmg` 엔트리와 같은 모양이라 만료·보정·스냅샷 규칙을 그대로 쓴다 |
-| D3 투영 | 능력치·THAC0를 저장하지 않고 읽을 때 파생. 영속 `stats`는 base만 | 원본의 필드 직접 변형은 구현 방식이다. 만료·해제가 값 되돌리기 없이 `until = null` 하나로 끝난다 |
+| D3 변환 | 능력치·THAC0를 저장하지 않고 읽을 때 파생. 영속 `stats`는 base만 | 원본의 필드 직접 변형은 구현 방식이다. 만료·해제가 값 되돌리기 없이 `until = null` 하나로 끝난다 |
 | D4 와이어 `stats` | `character:stats.stats`·`progress:trained.stats`에 유효 능력치 | 원본은 능력치 필드 자체가 바뀌어 모든 표시가 가산된 값을 보인다. 한 응답 안의 두 `stats`가 서로 다르지 않게 한다 |
 | D5 원본 THAC0 버그 | 재현하지 않는다. 활성 동안 −3, 만료 뒤 0 | 필드 직접 변형 모델의 부작용이다 |
 | D6 규칙 표 | 다섯 기술의 차이를 `SELF_BUFF_RULES` 한 표에 두고 핸들러 하나가 쓴다 | 다섯 함수가 같은 틀이다. 기술별 핸들러는 같은 코드의 다섯 사본이 된다 |
 | D7 성공률 | `min(85, circle*20 + bonus[유효 능력치])`. 잠력격발도 민첩을 유효값으로 읽는다 | 원본이 그 시점 필드를 읽는다(as-shipped). 식이 `upDmgChance`와 같아 함수를 공유한다 |
 | D8 대기 문구·값 | `upDmgWaitMessage` 재사용. 성공 대기 = 쿨다운, 실패 대기 = 쿨다운 − 590 | 원본 `t - ltime < 쿨다운` 검사와 실패 `ltime = t - 590`의 결과다 |
-| D9 만료 | 잠력격발 만료 루틴·슬롯을 넓혀 여섯 효과를 한 최종 문서·재조립 1회로 정리. 이름·결과 타입·슬롯 유지 | 원본 `update_ply` 한 함수와 같다. 별도 슬롯은 부팅·배선을 고쳐야 하고 같은 틱에 재조립이 두 번 일어난다 |
+| D9 만료 | 잠력격발 만료 루틴·슬롯을 넓혀 여섯 효과를 한 최종 문서·재조립 1회로 정리. 이름·결과 타입·슬롯 유지 | 원본 `update_ply` 한 함수와 같다. 별도 슬롯은 부팅·연결을 고쳐야 하고 같은 틱에 재조립이 두 번 일어난다 |
 | D10 특수 물약 | `pstat` = 유효 능력치 합, `total_st` += 활성 기술 상한 가산 | 이렇게 해야 원본 판정과 동치다 |
 | D11 오프라인 보정 | 엔트리별 `until`·`readyAt`을 `delta`만큼 민다. `MIN(t, ltime)` 미이식 | 잠력격발 선례 |
 | D12 deps 조립 | `assembleSelfBuffDeps(wiring.upDmgDeps)`로 참조를 그대로 고른다 | `liveWorldWiring.ts`를 고치지 않는다. 만료 루틴이 같은 참조여야 두 경로가 같은 만료를 따로 처리하지 않는다 |
-| D13 비트 투영 | PHASTE·PPRAYD·PPOWER·PSLAYE·PMEDIT를 `projectBuffFlags`가 세운다 | 시각을 읽지 않는 전투 조립 경로가 flags로 가산을 고른다. 다른 writer가 없다 |
+| D13 비트 변환 | PHASTE·PPRAYD·PPOWER·PSLAYE·PMEDIT를 `projectBuffFlags`가 세운다 | 시각을 읽지 않는 전투 조립 경로가 flags로 가산을 고른다. 다른 writer가 없다 |
 | D14 와이어 번호 | 브랜치 기준 develop + 1, 병합 시 다시 매긴다 | 병행 토픽끼리 번호 충돌을 병합 순서로 푼다 |
 | D15 문서 | 진입 문서 `class-skills.md`를 두고 `transport-protocol.md`에는 버전·이력·요약·링크만 | `transport-protocol.md`가 이미 크다(잠력격발 `up-damage.md` 선례) |
 | D16 입력 | 다섯 동사는 인자를 받지 않고 버린다. 버튼 줄의 버튼 없음 | 원본 함수가 `cmnd`를 읽지 않는다. 클래스별 기술이라 버튼 다섯 개는 맞지 않다 |
@@ -250,13 +250,13 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 | OQ1 스탯 패널 | `character:stats.stats`는 유효값만 싣고 base·가산 분리 표시와 효과 표시는 비목표 | 원본 점수 화면도 가산된 필드를 보인다. 별도 와이어 필드가 없다 |
 | OQ4 `now` 인자 | 유효값 전환 11지점 중 `move.ts` `buildMoveActor`와 `itemUseSpecialPotion.ts` `raisedStats`에만 `now` 인자를 더했다 | 나머지는 그 함수가 이미 `now`를 가졌다. 둘 다 export되지 않은 내부 함수다 |
 | OQ5 실패 vitals | 전투 중 실패 확정은 `live.character`에 `selfBuffs[skill]`만 얹고 `applyVitals`를 적용하지 않는다 | `upDmg` 선례. 현재치 되쓰기 지점이 갈리지 않게 한다 |
-| 투영 캐시 없음 | `effectiveStatsAt`과 `composeCharacterFlags`는 부를 때마다 다시 계산한다 | 느리다는 측정이 없다. 캐시는 만료 경계에서 옛 값을 돌려줄 수 있다 |
+| 변환 캐시 없음 | `effectiveStatsAt`과 `composeCharacterFlags`는 부를 때마다 다시 계산한다 | 느리다는 측정이 없다. 캐시는 만료 경계에서 옛 값을 돌려줄 수 있다 |
 | 만료 파일 이름 | `upDmgExpiry*`를 유지하고 로그 문구만 넓힌다 | 부르는 곳이 많다 |
 
 ## 원본과의 알려진 차이
 
-- **만료 해상도**: 원본 `update_ply`는 20초 주기(`update.c:49`)라 효과가 지속 + 0~20초 유지된다. 포트는 1Hz와 `now <= until` 투영이라 정확히 `until + 1`초째에 꺼진다. 퇴장 직전 만료 통지(원본 `uninit_ply` → `update_ply`)도 하지 않고 접속 뒤 첫 슬롯이 통지한다.
-- **필드 직접 변형 대신 투영**: 원본은 능력치를 직접 바꿔 살기충전 중 무기 교체 THAC0 버그가 있다. 포트는 재현하지 않는다(D5).
+- **만료 해상도**: 원본 `update_ply`는 20초 주기(`update.c:49`)라 효과가 지속 + 0~20초 유지된다. 포트는 1Hz로 돌고 `now <= until`을 읽을 때 계산하는 방식이라 정확히 `until + 1`초째에 꺼진다. 퇴장 직전 만료 통지(원본 `uninit_ply` → `update_ply`)도 하지 않고 접속 뒤 첫 슬롯이 통지한다.
+- **필드를 직접 바꾸지 않고 읽을 때 계산**: 원본은 능력치를 직접 바꿔 살기충전 중 무기 교체 THAC0 버그가 있다. 포트는 재현하지 않는다(D5).
 - **약병 판정**: 원본과 동치로 만들었다. 활보법은 상쇄, 신원법은 +5 대 +3의 2 차이가 남는다(원본 그대로).
 - **관찰 문구**: 조사는 이름의 받침으로 고르고, 색상은 클라이언트 표시 규칙에 맡긴다.
 - **공격 대기의 PHASTE 분기**(`command5.c:139-142`): 두 갈래가 같아 효과가 없으므로 옮기지 않는다.
@@ -269,9 +269,9 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
   - 토픽 2·3의 동사(기습·교란·맹공·차기·혈도봉쇄·독살포·방혼술·흡성대법).
   - 잠력격발 와이어를 `skill:` 네임스페이스로 옮기는 일, 잠력격발 판정·문구 변경(D7의 민첩 유효값 제외).
   - 활성 기술의 상태 표시(스탯 패널의 효과 표시, base·가산 분리 표시). `character:stats`의 능력치 값 변화만 범위 안이다.
-  - 다른 주문·장비의 능력치 수정 항(저주 장비 등). 투영 구조는 그것들을 받을 수 있게 두지만 다섯 기술만 넣었다.
+  - 다른 주문·장비의 능력치 수정 항(저주 장비 등). 변환 구조는 그것들을 받을 수 있게 두지만 다섯 기술만 넣었다.
   - 만료 감지 주기를 원본 20초에 맞추는 일, 클래스 이름 표시나 도움말(`help/`) 연결.
-- **전달 보장 없음**: 만료 이벤트의 보장은 "만료 1건당 서버 통지 시도 1회"까지이고 소켓 부재·송신 실패로 누락될 수 있다. 재전송·수신 확인은 없다([up-damage](up-damage.md) 제약과 같다).
+- **전달 보장 없음**: 만료 이벤트의 보장은 "만료 1건당 서버 통지 시도 1회"까지이고 소켓 없음·송신 실패로 누락될 수 있다. 재전송·수신 확인은 없다([up-damage](up-damage.md) 제약과 같다).
 - **정리 전 만료값 지연**: 진입 경로와 세션 종료 경로에서 미리 정리하지 않는다. 다음 만료 슬롯이 정리하고, 그 사이 명령은 비활성으로 읽는다(`skill:selfBuff`·`combat:upDmg` 명령만 판정 전에 먼저 정리한다).
 - **재조립 실패 틱의 반격**: 만료 재조립이 실패한 틱의 자동 반격은 낡은 비트로 판정될 수 있다. 다음 틱 재시도에 맡긴다.
 - **현재치 > 최대치 구간**: 잠력격발이 함께 만료되면 hpCurrent·mpCurrent가 줄어든 최대치를 넘은 채 남을 수 있다. 다음 재생·DoT 클램프가 깎는다.
@@ -322,7 +322,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 - 실행 단계 거부는 `[...lead, error{rule_rejected}]` 하나다(`lead` = 투명 해제 `world:unveiled`). 관찰자 통지와 `character:stats`는 없다(OQ7). `MELEE_SKILL_STEPS`는 사전 단계 순서만 담고, 실행 순서는 실행 모듈의 기술별 함수 표 `CREATURE_FLOWS`·`PLAYER_FLOWS`가 가진다(D3 적용 범위).
 - 투명 해제는 `releaseInvisibility(id, 'skill')`이고 해제 문구가 근접 공격("드러났습니다")과 시제가 달라 `world:unveiled.cause`에 `'skill'`을 더했다(D9). 은신·투명 해제가 엔트리를 바꾸면 flags를 다시 합성하고 이미 등록했으면 다시 조립·등록한다(소모한 대기는 carry로 이어받는다).
 - 피해 기술(기습·맹공·차기)은 대상 HP가 이미 1 미만(사망 취소 상태)이면 굴림·피해·원장·사망 없이 빗맞음이다(D10). 교란에는 이 가드가 없다.
-- 재조립 carry의 `nextKickAt`은 부재면 키를 만들지 않는다(조건부 spread).
+- 재조립 carry의 `nextKickAt`은 없으면 키를 만들지 않는다(조건부 spread).
 
 ### 성공률·임계·피해·지속
 
@@ -347,7 +347,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 | 원본 | 포트 | writer |
 |---|---|---|
 | LT_ATTCK | `PlayerCombatState.nextAttackAt`(기존) | 기습(1/2, 빗맞음 ×3)·교란(2/3)·맹공(1). 근접 공격·자동 반격(`combatTick`)과 같은 필드라 기술 뒤 반격 박자와 `끝` 게이트(`world/quitGate.ts`)가 그대로 따라온다 |
-| LT_KICK | `PlayerCombatState.nextKickAt?`(신규, 선택, 부재 = 0, D17) | 차기(2, 명중 3)만. 저장하지 않고 `toCarry`로 재조립을, `combatTimerMemory`로 세션 종결을 넘긴다(`nextCastAt`과 같다, #426). 차기는 `nextAttackAt`을 건드리지 않아 일반 공격과 서로 독립이다 |
+| LT_KICK | `PlayerCombatState.nextKickAt?`(신규, 선택, 없음 = 0, D17) | 차기(2, 명중 3)만. 저장하지 않고 `toCarry`로 재조립을, `combatTimerMemory`로 세션 종결을 넘긴다(`nextCastAt`과 같다, #426). 차기는 `nextAttackAt`을 건드리지 않아 일반 공격과 서로 독립이다 |
 
 대기 판정은 사전 단계 `wait`가 `castWaitMessage`(= 원본 `please_wait`, 남은 초 올림)로 한다. 등록 전투상태가 없으면(첫 사용) 대기가 없다.
 
@@ -360,7 +360,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 | 항목 | 내용 |
 |---|---|
 | 명령 | `skill:melee { skill: 'backstab'\|'circle'\|'bash'\|'kick', target: string, ordinal?: int, id? }` — `target`·`ordinal`은 `targetOrdinalPayloadSchema`를 spread. `instanceId` 지목은 두지 않는다(D14). `meleeSkillSchema`가 키 목록의 단일 출처이고 server `MELEE_SKILLS`와 같은 배열임을 `meleeSkill.wire.test.ts`가 고정한다 |
-| 본인 | `skill:meleeResult { skill, target, succeeded, damage, died }` |
+| 본인 | `skill:meleeResult { skill, target, succeeded, damage, died, targetHealth }` — `targetHealth`는 차기가 맞았을 때만 대상의 체력 막대이고 나머지는 `null`이다([combat.md](combat.md) §대상의 체력 막대) |
 | 사람 피해자 | `skill:meleeReceived { skill, attacker: { characterId, name } \| null, attackerMale, succeeded, damage, died }` — 피해자에게 투명한 공격자면 `attacker`가 null |
 | 관찰자 | `skill:meleeObserved { skill, actor: { characterId, name }, actorMale, target, succeeded, died }` — 피해 수치를 싣지 않는다(원본 방 문구에 수치가 없다) |
 | `target` | `{ kind: 'creature', instanceId, name } \| { kind: 'player', characterId, name }` 판별 union |
@@ -412,10 +412,9 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 | 번호 | 차이 | 포트 동작 |
 |---|---|---|
 | OQ1 | 기습 몬스터 MMGONL/MENONL 거부 앞의 찌르기 문구(본인·방, `command7.c:441-447`) | `[...lead, error{rule_rejected}]` 하나만 낸다. 찌르기 문구·관찰 통지 없음. 적대 등록·대기 소모·은신 유지는 원본대로 |
-| OQ2 | 교란·맹공·차기의 사람 매혹 거부가 **피해자** PCHARM을 본다(`command8.c:407`·`:560`·`:1225`, 원본 오기로 보임) | 그대로 옮긴다(as-shipped). 피해자가 매혹 중 ∧ 피해자 목록에 공격자일 때 거부하고 반대 쪽 매혹이면 통과한다. 기습은 공격자 방향 |
+| OQ2 | 교란·맹공·차기의 사람 매혹 거부가 **피해자** PCHARM을 본다(`command8.c:407`·`:560`·`:1225`, 원본 오기로 보임) | 그대로 옮긴다(as-shipped). 피해자가 매혹 중 ∧ 피해자 목록에 공격자일 때 거부하고 반대쪽 매혹이면 통과한다. 기습은 공격자 방향 |
 | OQ3 | 기습 빗맞음 대명사는 공격자 PMALES | 서버가 `gender === 1`만 남성으로 보고 미설정은 "그녀가"다(원본 미세팅과 같고 `moveGates.ts` 관례) |
 | D11 | 기습·맹공의 무기 부서짐(`shotscur < 1`), 기습 처치의 `shotscur--` | 옮기지 않는다. 근접 공격도 무기 아이템을 옮기지 않아 마모 모델을 맞춘다. 기습·맹공의 숙련 성장은 #396이 옮겼다([combat.md](combat.md) §무기 숙련) |
-| §1.1.2 | 차기 명중 뒤 본인에게 붙는 대상 체력 막대(`display_status`, `:1301`) | 없다. `combat:attacked`도 체력 막대를 싣지 않는다 |
 | D12 | 기습은 원본이 클래스를 인자보다 먼저 본다 — 비자격자가 인자 없이 치면 클래스 문구 | 인자 없음은 클라이언트가 먼저 "누구를 기습하시려구요?"로 거부한다. 교란은 원본도 인자가 먼저라 같다 |
 | OQ6 | 사람 대상 교란·맹공의 혼동(`LT_BEFUD`) | 원본에도 읽는 곳이 없어 효과가 없고, 포트는 지속 굴림만 하고 상태를 남기지 않는다 |
 | D10 | 대상 HP < 1이면 원본은 굴린 뒤 판정한다 | 피해 기술(기습·맹공·차기)은 굴림 전에 가드해 굴림 없이 빗맞음이다. 사람 대상도 같다 |
@@ -424,7 +423,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 
 ### 제약사항 (전투 기술)
 
-- **비목표**: 토픽 3의 동사(혈도봉쇄·독살포·방혼술·흡성대법), 무기 마모(D11), 차기 체력 막대, 사람 대상 혼동 효과, 피해자 자동 반격·지속 PvP 라운드(근접 공격과 같다), 버튼 줄의 버튼, `instanceId` 지목, DM 투명(PDMINV).
+- **비목표**: 토픽 3의 동사(혈도봉쇄·독살포·방혼술·흡성대법), 무기 마모(D11), 사람 대상 혼동 효과, 피해자 자동 반격·지속 PvP 라운드(근접 공격과 같다), 버튼 줄의 버튼, `instanceId` 지목, DM 투명(PDMINV).
 - **동결**: `attack.ts`·`attackPlayer.ts`·`initiateAttack.ts`·`resolveAttack.ts`·`pvp.ts`·`combatTick.ts`·`combatRoundNotifier.ts`·`playerDeathNotice.ts`·`plugin.ts`·`assembleDeathSeams.ts`·`liveWorldWiring.ts`·`sessionFsm.ts`는 바꾸지 않는다. 근접 공격 와이어(`combat:attacked`·`combat:pvp*`)와 문구도 그대로다.
 - **상태 비저장**: `nextKickAt`은 저장하지 않는다. 다시 로그인하면 이어지고 재부팅하면 0이다. 원본과 달리 나가 있는 동안에도 줄어든다.
 
@@ -528,7 +527,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 
 | 원본 | 포트 | writer |
 |---|---|---|
-| LT_TURNS | `PlayerCombatState.nextTurnAt?`(신규, 선택, 부재 = 0, D8) | 네 기술 공유 — 혈도봉쇄 20·독살포 15·방혼술 30·흡성대법 30초. 한 기술을 쓰면 네 기술 모두 기다린다. 저장하지 않고 `toCarry`(조건부 spread)로 재조립을, `combatTimerMemory`로 세션 종결을 넘긴다(`nextKickAt`과 같다, #426) |
+| LT_TURNS | `PlayerCombatState.nextTurnAt?`(신규, 선택, 없음 = 0, D8) | 네 기술 공유 — 혈도봉쇄 20·독살포 15·방혼술 30·흡성대법 30초. 한 기술을 쓰면 네 기술 모두 기다린다. 저장하지 않고 `toCarry`(조건부 spread)로 재조립을, `combatTimerMemory`로 세션 종결을 넘긴다(`nextKickAt`과 같다, #426) |
 | LT_ATTCK | `nextAttackAt`(기존) | 네 기술 — `max(현재, now + 1)`(D9). 근접 공격·자동 반격(`combatTick`)과 `끝` 게이트(`quitGate.ts`)가 그대로 따라온다 |
 
 ### 결정 (이 토픽 스펙의 번호)
@@ -595,4 +594,4 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 | `packages/server/src/ws/router.ts`·`commandRegistryDeps.ts` | `skill:turnCooldown` 등록, `turnCooldownSkill: wiring.attackDeps` |
 | `packages/shared/src/protocol/skillCommands.ts`·`skillEvents.ts`·`version.ts` | 명령·이벤트 스키마·refine, 버전 53 |
 | `packages/client/src/commandLine/interpretTurnCooldownSkillCommand.ts`·`components/describeTurnCooldownSkillEvent.ts` | 입력 해석, 문구 표 |
-| 테스트 | 각 파일 옆 `*.test.ts` — `combat/turnCooldownSkill.{test,rolls.test,spellRolls.test,property.test,wire.test}.ts`·`turnCooldownSkillText.test.ts`·`assemblePlayerCombatState.turn.test.ts`, `ws/handlers/skillExecCommon.test.ts`, `ws/handlers/turnCooldownSkill.{test,flow.test,outcome.test}.ts`·`turnCooldownSkillEvents.test.ts`, `ws/router.turnCooldownSkill.test.ts`·`commandRegistryDeps.turnCooldown.test.ts`, 실소켓 `ws/turnCooldownSkillLiveWorld.integration.test.ts`, shared `protocol/turnCooldownSkillWire.test.ts`·`turnCooldownSkillUnion.test.ts`, client `interpretTurnCooldownSkillCommand.test.ts`·`interpretCommandLine.turnCooldown.test.ts`·`describeTurnCooldownSkillEvent.test.ts`·`describeTurnCooldownSkillEvent.spell.test.ts`·`describeEvent.unveiledTurnCooldown.test.ts` |
+| 테스트 | 각 파일 옆 `*.test.ts` — `combat/turnCooldownSkill.{test,rolls.test,spellRolls.test,property.test,wire.test}.ts`·`turnCooldownSkillText.test.ts`·`assemblePlayerCombatState.turn.test.ts`, `ws/handlers/skillExecCommon.test.ts`, `ws/handlers/turnCooldownSkill.{test,flow.test,outcome.test}.ts`·`turnCooldownSkillEvents.test.ts`, `ws/router.turnCooldownSkill.test.ts`·`commandRegistryDeps.turnCooldown.test.ts`, 실 소켓 `ws/turnCooldownSkillLiveWorld.integration.test.ts`, shared `protocol/turnCooldownSkillWire.test.ts`·`turnCooldownSkillUnion.test.ts`, client `interpretTurnCooldownSkillCommand.test.ts`·`interpretCommandLine.turnCooldown.test.ts`·`describeTurnCooldownSkillEvent.test.ts`·`describeTurnCooldownSkillEvent.spell.test.ts`·`describeEvent.unveiledTurnCooldown.test.ts` |

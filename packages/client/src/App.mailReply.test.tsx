@@ -4,13 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from './App'
 import { driveToEntered, emit, makeFakeSocket } from './test/appHarness.testutil'
+import { noticeTexts } from './test/noticeRows.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import { stubViewport } from './test/viewport.testutil'
 import type { SocketLike } from './transport/wsClient'
 
 // 받은 편지의 `답장 쓰기`(web-client-letter-table 스펙 §3.2) — 나가는 프레임, 로그에 남는 명령, 못 쓰는 때.
 
-const letter = (sender: string) => ({ sender, sentAt: 0, lines: ['안녕'] })
+const letter = (sender: string) => ({ id: `l-${sender}`, sender, sentAt: 0, lines: ['안녕'] })
 const LETTERS = { type: 'mail:letters', letters: [letter('철수'), letter('나래')] }
 const OFFICE = 1
 const ELSEWHERE = 2
@@ -73,13 +74,13 @@ describe('App 답장 쓰기', () => {
     expect(screen.getByRole('textbox', { name: '명령' })).toHaveFocus()
   })
 
-  it('서버가 거부하면 배너에 보이고 칸은 열리지 않는다', async () => {
+  it('서버가 거부하면 로그에 보이고 칸은 열리지 않는다', async () => {
     const { user, socket } = renderInOffice(LETTERS)
     await user.click(reply('나래'))
 
     emit(socket, { type: 'error', code: 'rule_rejected', message: '그런 사람은 없습니다.' })
 
-    expect(screen.getByRole('alert')).toHaveTextContent('그런 사람은 없습니다.')
+    expect(noticeTexts()).toEqual(['그런 사람은 없습니다.'])
     expect(screen.queryByText(/편지를 쓰는 중/)).toBeNull()
   })
 

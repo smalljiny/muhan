@@ -93,10 +93,11 @@ describe('FirebaseSessionAuthAdapter (integration)', () => {
       expect(identity).toBeNull()
     })
 
-    it('verifier가 throw하면 → null을 반환한다(throw를 삼킨다)', async () => {
-      verifierImpl = () => Promise.reject(new Error('만료된 세션 쿠키'))
-      const identity = await adapter.validateSessionCookie('good-cookie')
-      expect(identity).toBeNull()
+    it('verifier가 throw하면 → 삼키지 않고 그대로 전파한다(장애는 인증 실패가 아니다)', async () => {
+      const outage = new Error('Firebase에 닿지 못함')
+      verifierImpl = () => Promise.reject(outage)
+      await expect(adapter.validateSessionCookie('good-cookie')).rejects.toBe(outage)
+      expect(upsertSpy).not.toHaveBeenCalled()
     })
 
     it('최초 validate는 accounts.upsert로 계정을 생성한다', async () => {

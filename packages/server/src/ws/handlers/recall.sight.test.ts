@@ -23,9 +23,12 @@ const obscuredRoom = (obscured: 'blind' | 'dark') => ({
   name: '',
   longDesc: '',
   exits: [],
+  exitPlaces: [],
   occupants: [],
   items: [],
   creatures: [],
+  trainingClass: null,
+  services: [],
   obscured,
 })
 

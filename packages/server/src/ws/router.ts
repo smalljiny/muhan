@@ -6,7 +6,10 @@ import { createMoveHandler, type MoveHandlerDeps } from './handlers/move.js'
 import { createGoHandler } from './handlers/go.js'
 import { createTrainHandler, type TrainHandlerDeps } from './handlers/train.js'
 import { createClassChangeHandler, type ClassChangeHandlerDeps } from './handlers/classChange.js'
-import { createTitleDescriptionHandler } from './handlers/titleDescription.js'
+import {
+  createTitleDescriptionHandler,
+  type TitleDescriptionHandlerDeps,
+} from './handlers/titleDescription.js'
 import { createStudyHandler, type StudyHandlerDeps } from './handlers/study.js'
 import { createTeachHandler } from './handlers/teach.js'
 import type { TeachHandlerDeps } from './teachDeps.js'
@@ -65,6 +68,8 @@ import type { MemoHandlerDeps } from './memoDeps.js'
 import { createStatUpgradeHandler, type StatUpgradeHandlerDeps } from './handlers/statUpgrade.js'
 import { createFingerHandler } from './handlers/finger.js'
 import type { FingerHandlerDeps } from './fingerDeps.js'
+import { createAdminHandler } from './handlers/admin.js'
+import type { AdminHandlerDeps } from './adminDeps.js'
 import { createVoteCastHandler, createVoteOpenHandler } from './handlers/vote.js'
 import type { VoteHandlerDeps } from './voteDeps.js'
 import { createBankHandler } from './handlers/bankCommand.js'
@@ -79,6 +84,8 @@ import { registerFamilyHandlers } from './familyRegistration.js'
 import { registerMarriageHandlers } from './marriageRegistration.js'
 import type { HouseHandlerDeps } from './houseDeps.js'
 import { registerHouseHandlers } from './houseRegistration.js'
+import { createMapViewHandler } from './handlers/mapView.js'
+import type { MapHandlerDeps } from './mapDeps.js'
 import type { MarriageHandlerDeps } from './marriageDeps.js'
 import { withFollowers } from './followMovement.js'
 import { createBoardHandler } from './handlers/board.js'
@@ -109,7 +116,7 @@ import type {
 import { createQuitHandler } from './handlers/quit.js'
 import { createSaveHandler } from './handlers/save.js'
 import type { QuitHandlerDeps, SaveHandlerDeps } from './accountCommandDeps.js'
-import { readStringField } from './frame.js'
+import { readEchoableId, readStringField } from './frame.js'
 import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from './serverEvent.js'
 import type { ActorContext } from './actorContext.js'
 import type { CommandHandler, HandlerRegistry } from './commandHandler.js'
@@ -159,6 +166,8 @@ export interface GameCommandDeps {
   readonly train?: TrainHandlerDeps
   /** 직업전환 명령 묶음(#346) — 열기·확정(progress:classChangeOpen·progress:classChange)이 한 핸들러를 쓴다. */
   readonly classChange?: ClassChangeHandlerDeps
+  /** 칭호·묘사 명령 묶음 — 네 타입(character:showTitle·setTitle·clearTitle·setDescription)이 한 핸들러를 쓴다. */
+  readonly titleDescription?: TitleDescriptionHandlerDeps
   readonly study?: StudyHandlerDeps
   /** 전수 명령 묶음 — 같은 방 사람에게 주문을 전수한다(progress:teach). 시전 deps의 부분집합이다. */
   readonly teach?: TeachHandlerDeps
@@ -198,6 +207,8 @@ export interface GameCommandDeps {
   readonly statUpgrade?: StatUpgradeHandlerDeps
   /** 사용자정보 명령 묶음(#347) — 사용자정보(finger:lookup)가 쓴다. 묶음에 조회 저장소가 있을 때만 실린다. */
   readonly finger?: FingerHandlerDeps
+  /** 관리 명령 묶음(#533) — admin:run이 쓴다. 묶음에 관리 저장소가 있을 때만 실린다. */
+  readonly admin?: AdminHandlerDeps
   /** 투표 명령 묶음(#347) — 투표 열기·확정(vote:open·vote:cast)이 쓴다. 묶음에 투표 저장소가 있을 때만 실린다. */
   readonly vote?: VoteHandlerDeps
   /** 은행 명령 묶음 — 잔액·입금·출금·보관물·받아(item:bank 하나에 action으로 가른다)가 쓴다. 은행 입력이 있을 때만 실린다. */
@@ -237,6 +248,8 @@ export interface GameCommandDeps {
   readonly marriage?: MarriageHandlerDeps
   /** 초대 명령 묶음 — `house:invite`가 쓴다. 집 표와 명단 저장소가 모두 있을 때만 실린다. */
   readonly house?: HouseHandlerDeps
+  /** 지역 지도 명령 묶음 — `map:view`가 쓴다. 지역 배치가 있을 때만 실린다. */
+  readonly map?: MapHandlerDeps
   /** 게시판 명령 묶음 — 목록·쓰기 시작·확정·읽기·글삭제(board:*)가 쓴다. 게시판 저장소가 있을 때만 실린다(D11). */
   readonly board?: BoardHandlerDeps
 }
@@ -299,8 +312,8 @@ export function createCommandRegistry(
     registry.set('progress:classChangeOpen', classChange)
     registry.set('progress:classChange', classChange)
   }
-  if (deps?.options !== undefined) {
-    const titleDescription = createTitleDescriptionHandler(deps.options)
+  if (deps?.titleDescription !== undefined) {
+    const titleDescription = createTitleDescriptionHandler(deps.titleDescription)
     registry.set('character:showTitle', titleDescription)
     registry.set('character:setTitle', titleDescription)
     registry.set('character:clearTitle', titleDescription)
@@ -401,6 +414,9 @@ export function createCommandRegistry(
   if (deps?.finger !== undefined) {
     registry.set('finger:lookup', createFingerHandler(deps.finger))
   }
+  if (deps?.admin !== undefined) {
+    registry.set('admin:run', createAdminHandler(deps.admin))
+  }
   if (deps?.vote !== undefined) {
     registry.set('vote:open', createVoteOpenHandler(deps.vote))
     registry.set('vote:cast', createVoteCastHandler(deps.vote))
@@ -469,6 +485,9 @@ export function createCommandRegistry(
   if (deps?.family !== undefined) registerFamilyHandlers(registry, deps.family)
   if (deps !== undefined) registerMarriageHandlers(registry, deps.marriage)
   registerHouseHandlers(registry, deps?.house)
+  if (deps?.map !== undefined) {
+    registry.set('map:view', createMapViewHandler(deps.map))
+  }
   if (deps?.board !== undefined) {
     const boardHandler = createBoardHandler(deps.board)
     registry.set('board:list', boardHandler)
@@ -519,15 +538,6 @@ export function normalizeHandlerEvents(
 ): readonly ServerEvent[] {
   if (result === undefined) return []
   return isEventArray(result) ? result : [result]
-}
-
-/**
- * 응답에 되돌려 실을 상관 키를 꺼낸다. 상한을 넘으면 없는 것으로 본다 — 잘라 실으면 보낸 쪽의 어떤 요청과도
- * 맞지 않는 키가 된다. 빈 문자열은 유효한 키다.
- */
-function readEchoableId(parsed: unknown): string | undefined {
-  const id = readStringField(parsed, 'id')
-  return id !== undefined && id.length <= CORRELATION_ID_MAX ? id : undefined
 }
 
 /** 미등록 type의 거부 문구 — 상한 안의 이름만 싣고, 넘으면 이름을 뺀다. */

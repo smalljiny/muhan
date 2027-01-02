@@ -8,7 +8,7 @@ import { driveToEntered, driveToSelecting, emit, makeFakeSocket } from './test/a
 import { openExtraInputs } from './test/extraInputs.testutil'
 import { inventorySnapshotEvent, makeItemView } from './test/inventoryFixtures.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
-import { makeStats, statsEvent } from './test/statsFixtures.testutil'
+import { invincibleStats, statsEvent } from './test/statsFixtures.testutil'
 
 function renderEntered() {
   const socket = makeFakeSocket()
@@ -19,7 +19,7 @@ function renderEntered() {
 
 function renderFull() {
   const socket = renderEntered()
-  emit(socket, statsEvent(makeStats()))
+  emit(socket, statsEvent(invincibleStats()))
   emit(
     socket,
     inventorySnapshotEvent('entry', [
@@ -29,7 +29,7 @@ function renderFull() {
       makeItemView({ id: 'z', name: '막대', useVerb: 'zap' }),
     ]),
   )
-  emit(socket, roomEvent(makeRoom()))
+  emit(socket, roomEvent(makeRoom({ trainingClass: 1 })))
   return socket
 }
 
@@ -61,12 +61,12 @@ describe('App 게임 화면의 배치', () => {
     }
   })
 
-  it('왼쪽에 스탯과 소지품이 있고 이름 자리에 레벨이 온다', () => {
+  it('왼쪽에 스탯과 소지품이 있고 맨 위 제목은 이름이다', () => {
     renderFull()
 
     const self = within(screen.getByRole('complementary', { name: '나' }))
     expect(self.getAllByRole('heading').map((heading) => heading.textContent)).toEqual([
-      '레벨 2',
+      '나래',
       '소지품',
       '착용 장비',
     ])
@@ -98,8 +98,9 @@ describe('App 게임 화면의 배치', () => {
     openExtraInputs()
 
     expect(buttonNames(screen.getByRole('region', { name: '방' }))).toEqual([
-      '북',
-      '동',
+      '지도',
+      '북?',
+      '동?',
       '공격',
       '주워',
     ])
@@ -125,7 +126,7 @@ describe('App 게임 화면의 배치', () => {
 
   it('끊기면 재연결이, 오류가 오면 닫기가 보인다', () => {
     const socket = renderFull()
-    emit(socket, { type: 'error', code: 'rule_rejected', message: '길이 막혔습니다' })
+    emit(socket, { type: 'error', code: 'internal', message: '잠시 뒤 다시 하세요.' })
     expect(within(screen.getByRole('alert')).getByRole('button', { name: '닫기' })).toBeEnabled()
     expect(screen.queryByRole('button', { name: '재연결' })).not.toBeInTheDocument()
 
@@ -166,9 +167,9 @@ describe('App 머리글의 방 이름', () => {
     driveToSelecting(socket)
 
     expect(header().getByRole('heading', { name: '무한대전' })).toBeInTheDocument()
-    expect(within(screen.getByRole('main')).getByRole('button', { name: '선택' })).toBeEnabled()
+    expect(within(screen.getByRole('main')).getByRole('button', { name: /^용사 Lv/ })).toBeEnabled()
     expect(
-      within(screen.getByRole('main')).getByRole('button', { name: '새 캐릭터 생성' }),
+      within(screen.getByRole('main')).getByRole('button', { name: '새 캐릭터 만들기' }),
     ).toBeEnabled()
   })
 })

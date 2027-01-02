@@ -5,13 +5,14 @@ import type { Caster } from '../magic/caster.js'
 import { DEBUFF_CAST_RULES, type DebuffCastRule } from '../magic/debuffSpells.js'
 import { makeCaster, makeCreatureTarget, makeRoom } from '../magic/offensiveSpell.testutil.js'
 import { setFlag } from '../world/door.js'
-import { F_SET, MMALES, MUNKIL } from '../world/hexFlags.js'
+import { F_SET, MHIDDN, MMALES, MUNKIL, PDINVI } from '../world/hexFlags.js'
 import { RSUVIV } from '../world/moveGates.js'
-import type {
-  RoomCreatureByIdResolver,
-  RoomCreatureResolver,
-  RoomPlayerByIdResolver,
-  RoomPlayerResolver,
+import {
+  resolveRoomCreatureById,
+  type RoomCreatureByIdResolver,
+  type RoomCreatureResolver,
+  type RoomPlayerByIdResolver,
+  type RoomPlayerResolver,
 } from '../world/roomTargetResolvers.js'
 import {
   SPELL_NOT_WIRED_MESSAGE,
@@ -492,6 +493,30 @@ describe('resolveDebuffTarget — creature(id)', () => {
       creature,
     })
     expect(playerCalls(deps)).toBe(0)
+  })
+
+  describe.each([
+    { observer: 'PDINVI 없음', observerFlags: '' },
+    { observer: 'PDINVI 있음', observerFlags: F_SET('', PDINVI) },
+  ])('실제 id 리졸버와 숨은 몬스터 ($observer)', ({ observerFlags }) => {
+    /** 그 몬스터만 있는 새 방에서 id로 지목한 결과. */
+    const resolveById = (rule: DebuffCastRule, creature: CreatureInstance, instanceId: string) => {
+      const ownRoom = makeRoom()
+      ownRoom.creatures.push(creature)
+      const deps = { ...fakeDeps({ player: OTHER_ID }), resolveRoomCreatureById }
+      const selector: CastTargetSelector = { kind: 'creature', instanceId }
+      return resolveDebuffTarget(deps, ownRoom, CASTER_ID, observerFlags, rule, selector)
+    }
+
+    it.each(ALL)('%s: MHIDDN 몬스터의 id는 없는 id와 같은 없음 문구', (_, rule, notFound) => {
+      const visible = plainCreature()
+      const hidden = { ...visible, flags: F_SET(visible.flags, MHIDDN) }
+
+      expect(resolveById(rule, hidden, 'crt-1')).toEqual(rejectedTarget(notFound))
+      expect(resolveById(rule, hidden, 'crt-1')).toEqual(resolveById(rule, hidden, 'crt-none'))
+      // 같은 구성에서 MHIDDN만 빼면 해석된다 — 거부의 원인은 은신이다.
+      expect(resolveById(rule, visible, 'crt-1')).toEqual({ kind: 'creature', creature: visible })
+    })
   })
 
   it('creatureFirst: MUNKIL이면 거부한다', () => {

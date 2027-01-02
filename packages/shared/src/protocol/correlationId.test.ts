@@ -62,6 +62,7 @@ const REFINED_SAMPLES: readonly CommandSample[] = [
   { type: 'item:shop', action: 'buy', target: '검', ordinal: 2 },
   { type: 'item:merchant', action: 'buy', merchant: '상인', merchantOrdinal: 2, target: '검' },
   { type: 'combat:attack', target: '토끼', ordinal: 2 },
+  { type: 'talk:ask', target: '포졸', ordinal: 2 },
   { type: 'item:get', target: '검', ordinal: 2 },
   { type: 'item:drop', target: '검', ordinal: 2 },
   { type: 'item:put', target: '검', containerTarget: '상자', containerOrdinal: 2 },

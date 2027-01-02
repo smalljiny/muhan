@@ -77,6 +77,7 @@ describe('assembleTalkDeps', () => {
         'presence',
         'pvp',
         'resolveSightTraits',
+        'resolveKnownRoom',
         'currentHour',
         'spellWorld',
         'markObjectDirty',

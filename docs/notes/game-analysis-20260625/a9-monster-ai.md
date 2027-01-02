@@ -51,14 +51,14 @@
 - **콘텐츠**(충실히 이식):
   - 공격성 3종(MAGGRE/MGAGGR/MEAGGR)
   - piety 역가중 타깃, 성향 필터와 레벨 필터
-  - 재생율(60초마다 HP hpmax/10, MP mpmax/6)
+  - 재생률(60초마다 HP hpmax/10, MP mpmax/6)
   - 공격 주기(민첩에 따라 2~3초)
   - scavenge(15%, 20초)
   - 배회 확률(=traffic)
   - 리스폰 주기(사망 게이트), 스폰 그룹 크기
-  - breath, 드레인, 상태이상의 발동율
+  - breath, 드레인, 상태이상의 발동률
   - 어그로 리스트 회전
-  - 대화 응답, charm과 소환 규칙
+  - 대화 응답, 이혼대법과 소환 규칙
 - **구현 방식**(재설계):
   - first_active 단일 리스트, add/del 때의 malloc
   - time(0) 초 단위 폴링
@@ -86,8 +86,8 @@
 | 12 | **특수 공격.** breath(MBRETH, ~13%, 침/악취·독/냉기/화염의 4변종), 경험치 드레인(MENEDR 10%), 독(MPOISS 15%), 질병(MDISEA 10%), 실명(MBLNDR 10%), 아이템 용해(MDISIT 15%) | 콘텐츠(행동) |
 | 13 | **아이템 파괴 (피격 시).** `choose_item`이 착용 아이템(WIELD·HELD 제외) 하나를 무작위로 골라 `shotscur--`한다. 0이 되면 "산산히 부서져"와 함께 제거하고 `compute_ac`를 호출한다 | 콘텐츠(규칙) |
 | 14 | **몬스터 도주 = 완전히 꺼져 있음.** `check_for_flee`는 첫 줄이 `return;`이라 아무 일도 하지 않는다(데드). MFLEER는 이 데드 함수 안과 DM 표시 문자열에만 나온다. 도주는 **플레이어만** 한다(PWIMPY hpcur≤WIMPYVALUE / PFEARS 확률) | 이식(as-shipped)/재설계(데드) |
-| 15 | **대화 = 대화형은 동작, 주기 발화는 데드.** `talk` 명령은 정적 `talk[80]` 또는 MTALKS 키워드 파일(first_tlk)로 응답하고 `talk_action`(공격/소셜/시전/퀘스트 지급)을 실행한다. MTLKAG는 대화 후 적대한다. **MSAYTLK/LT_SAYTLK(주기 발화)는 연결되지 않은 데드 코드다** | 이식(규칙)/재설계(데드) |
-| 16 | **사망 트리거.** 플레이어는 hpcur<1이면 `die()`. 몬스터 사망은 `attack_crt`의 반환값으로 판단한다. `die()`가 경험치 분배, gold 드롭([[a5-combat]]/[[a8-items-economy]]), 인벤토리 드롭, 퀘스트, 리스폰 타이머 리셋, MSUMMO 소환을 처리한다 | 콘텐츠(→a5/a8) |
+| 15 | **대화 = 대화형은 동작, 주기 발화는 데드.** `talk` 명령은 정적 `talk[80]` 또는 MTALKS 키워드 파일(first_tlk)로 응답하고 `talk_action`(공격/소셜/시전/임무 지급)을 실행한다. MTLKAG는 대화 후 적대한다. **MSAYTLK/LT_SAYTLK(주기 발화)는 연결되지 않은 데드 코드다** | 이식(규칙)/재설계(데드) |
+| 16 | **사망 트리거.** 플레이어는 hpcur<1이면 `die()`. 몬스터 사망은 `attack_crt`의 반환값으로 판단한다. `die()`가 경험치 분배, gold 드롭([[a5-combat]]/[[a8-items-economy]]), 인벤토리 드롭, 임무, 리스폰 타이머 리셋, MSUMMO 소환을 처리한다 | 콘텐츠(→a5/a8) |
 | 17 | **소지 아이템 랜덤화 (스폰 시).** `carry[10]` objnum 템플릿 중 1~3개(90/6/4%)를 복제하고, `value`를 ±10% 흔들고, ORENCH면 무작위로 인챈트한다. gold는 MNRGLD면 고정, 아니면 mrand(gold/10, gold) | 이식(경제)/재설계(랜덤) |
 
 ---
@@ -140,7 +140,7 @@
 1. **플레이어가 있는 방을 중복 없이** 순회한다(`check[]` 배열로 같은 방은 1회만).
 2. `mrand(1,100) > traffic`이면 건너뛴다. 즉 **traffic이 곧 진입 확률**(%)이다.
 3. `random[mrand(0,9)]` 후보 중 하나를 고르고, 비어 있으면 건너뛴다. 그다음 `load_crt`.
-4. **그룹 크기**: `RPLWAN`(방 플래그 23)이 설정돼 있으면 `mrand(1, 방 플레이어수)`, 아니면 몬스터의 `numwander>1`일 때 `mrand(1, numwander)`, 둘 다 아니면 1이다.
+4. **그룹 크기**: `RPLWAN`(방 플래그 23)이 설정돼 있으면 `mrand(1, 방 플레이어 수)`, 아니면 몬스터의 `numwander>1`일 때 `mrand(1, numwander)`, 둘 다 아니면 1이다.
 5. 한 마리마다 공격/scavenge/wander 타이머를 현재 시각으로 초기화하고(민첩<20이면 interval 3, 아니면 2), `carry[]` 아이템 랜덤화(핵심 발견 #17)와 gold 랜덤화를 한 뒤 `add_crt_rom` + `add_active`한다.
 
 배회 몬스터는 §3.4의 wander-out으로 자연스럽게 퇴장한다. 따라서 traffic은 진입 확률과 퇴장 확률 양쪽에 쓰이며, 방에 몬스터가 얼마나 자주 드나드는지를 나타낸다.
@@ -167,8 +167,8 @@
 - `if(!rom_ptr->first_ply){ del_active; continue; }`: 방이 비면 비활성으로 만든다(§1).
 - **공격 타이머**(update.c:280): `atime = LT(crt_ptr, LT_ATTCK)`. `atime > t`이면 아직 행동할 수 없으므로 다음 몬스터로 넘어간다. 때가 됐으면 타이머를 리셋한다. 민첩<20이면 interval 3초, 아니면 2초다. **루프는 매 초 돌지만 몬스터 하나하나의 행동은 2~3초 간격이다**(폴링은 재설계, 민첩 연동 주기는 이식).
 
-**3.1 상태이상·charm 해제** (update.c:259~278)
-- MBEFUD(혼동)와 MCHARM(매혹, LT_CHRMD)이 만료됐는지 검사한다.
+**3.1 상태이상·이혼대법 해제** (update.c:259~278)
+- MBEFUD(혼동)와 MCHARM(이혼대법, LT_CHRMD)이 만료됐는지 검사한다.
 
 **3.2 재생** (update.c:264~276) — 콘텐츠(율)
 ```
@@ -230,7 +230,7 @@ while 루프이므로 밀린 시간만큼 한꺼번에 적용된다. 방을 오�
 명중(`thaco − att armor/8`, min 1), 데미지(`mdice`), 피격 판정(`mrand(1,20) ≥ n`)의 **수치 유도는 [[a5-combat]]**에 있다. 여기서는 몬스터 AI가 *언제 무엇을 발동하는지*만 기록한다.
 
 **5.1 주문 시전** (update.c:350~376, `crt_spell` update.c:654)
-- `MMAGIC`이고 `mrand(1,100) ≤ n`일 때 시전한다. `n=20`이 기본이고, `MMAGIO`면 `proficiency[0]`(설정된 시전 확률%)을 쓴다. charm으로 조종당하는 몬스터는 시전하지 않는다.
+- `MMAGIC`이고 `mrand(1,100) ≤ n`일 때 시전한다. `n=20`이 기본이고, `MMAGIO`면 `proficiency[0]`(설정된 시전 확률%)을 쓴다. 이혼대법으로 조종당하는 몬스터는 시전하지 않는다.
 - `crt_spell`은 `spells[16]` 비트맵에서 아는 스펠을 최대 10개 모아 무작위로 1개를 고른다. 공격 스펠은 `offensive_spell`로, 힐·버프(SVIGOR·SMENDW·SFHEAL)는 자신에게 시전한다([[a6-magic]] spllist). 반환값 2는 플레이어 사망 또는 방 이탈, 1은 적중이다.
 
 **5.2 breath weapon (MBRETH)** (update.c:387~423): `mrand(1,30)<5`(약 13%)일 때 발동한다. MBRWP1과 MBRWP2의 조합으로 4변종이 있고, 데미지는 `dice((level+3)/4, N, …)`다.
@@ -254,7 +254,7 @@ while 루프이므로 밀린 시간만큼 한꺼번에 적용된다. 방을 오�
 **5.7 플레이어 사망·도주** (update.c:525~552):
 - hpcur<1이면 `die(att_ptr, crt_ptr)`([[a5-combat]]).
 - **PWIMPY**: hpcur ≤ `WIMPYVALUE`(carry[0]를 재정의한 값)이면 자동으로 `flee`.
-- **PFEARS**: 확률적으로 도주한다. `ff = 40 + (1 − hpcur/hpmax)×40 + 체질보너스×3 (팔라딘 −10)`이고, `ff < mrand(1,100)`이면 도주한다.
+- **PFEARS**: 확률적으로 도주한다. `ff = 40 + (1 − hpcur/hpmax)×40 + 체질 보너스×3 (팔라딘 −10)`이고, `ff < mrand(1,100)`이면 도주한다.
 
 ## 6. 도주: 몬스터 도주는 비활성, 플레이어 전용 (콘텐츠 as-shipped)
 
@@ -279,7 +279,7 @@ while 루프이므로 밀린 시간만큼 한꺼번에 적용된다. 방을 오�
 - **1 = attack**: `add_enm_crt`하고 공격을 방송한다.
 - **2 = action**: 몬스터가 소셜 명령(`tt->action`)을 실행한다. 대상이 `PLAYER`면 그 플레이어를 지정한다.
 - **3 = cast**: `tt->action`의 스펠명을 spllist에서 찾아 시전한다. 공격 스펠이면 offensive_spell을 쓰고, 이미 적이면 시전을 거부한다.
-- **4 = give**: `tt->action`의 objnum 아이템을 준다. 무게, 150개 한도, 퀘스트를 검사한다([[a8-items-economy]]).
+- **4 = give**: `tt->action`의 objnum 아이템을 준다. 무게, 150개 한도, 임무를 검사한다([[a8-items-economy]]).
 
 즉 대화는 **데이터 기반 상태 기계**(키워드→응답+부수효과)다. 신규 스택에서 대화 파일을 JSON(키워드→{응답, action 타입, 파라미터})으로 옮기면 그대로 이식된다.
 
@@ -287,16 +287,16 @@ while 루프이므로 밀린 시간만큼 한꺼번에 적용된다. 방을 오�
 
 `MSAYTLK`("말하는 몹", mtype.h:471)와 `LT_SAYTLK`(mtype.h:201)는 몬스터가 **주기적으로 스스로 말하는** 기능을 위해 정의됐다. 그러나 전체 `.c`를 grep하면 MSAYTLK는 DM 상태 표시(dm2.c:449 `"continue talk, "`)에만 나오고, LT_SAYTLK는 어디에서도 읽지 않는다. `update_active`에서 쓰지 않는 `talkbuf[32][256]` 스캐폴드(§3)가 이 기능을 만들다 만 흔적이다. 그래서 **설정만 할 수 있고 동작은 없는 데드 코드**로 분류한다. 이식할 때는 §6의 MFLEER와 마찬가지로 "재현=무시 / 재설계=신규 구현"을 결정 게이트에서 정한다.
 
-## 8. 사망·charm·소환 (콘텐츠 → 수치는 a5/a8)
+## 8. 사망·이혼대법·소환 (콘텐츠 → 수치는 a5/a8)
 
 - **die** (creature.c:262): 몬스터가 죽으면 다음을 처리한다.
   - 적 리스트의 damage에 비례해 경험치를 분배한다([[a5-combat]]).
   - 인벤토리와 gold를 바닥에 떨어뜨린다([[a8-items-economy]]).
   - MPERMT면 `die_perm_crt`로 리스폰 타이머를 리셋한다(§2.1).
-  - charm을 해제하고 `del_active`+`del_crt_rom`+`free_crt`를 호출한다.
+  - 이혼대법을 해제하고 `del_active`+`del_crt_rom`+`free_crt`를 호출한다.
   - 플레이어 사망 분기(경험치 감소, 레벨 강등, 1008호(사망 방)로 이동 등)는 [[a7-player-progression]]과 [[a5-combat]]가 담당한다.
-- **charm** (MCHARM, creature.c:721~812): `is_charm_crt`/`add_charm_crt`/`del_charm_crt`가 플레이어별 매혹 몬스터 리스트(`Ply[fd].extr->first_charm`)를 관리한다. 매혹된 몬스터는 시전자를 공격하지 않는다(update.c:345, `p=1`). LT_CHRMD가 만료되면 풀린다.
-- **die_perm_crt의 부수효과**: 퀘스트 몬스터(`questnum`)면 퀘스트를 완료하고 경험치를 준다. MDEATH면 `ddesc/` 파일의 사후 묘사를 방송한다. MSUMMO면 `summon_crt`로 부하를 소환한다(§2.4).
+- **이혼대법** (MCHARM, creature.c:721~812): `is_charm_crt`/`add_charm_crt`/`del_charm_crt`가 플레이어별 이혼대법 몬스터 리스트(`Ply[fd].extr->first_charm`)를 관리한다. 이혼대법에 걸린 몬스터는 시전자를 공격하지 않는다(update.c:345, `p=1`). LT_CHRMD가 만료되면 풀린다.
+- **die_perm_crt의 부수효과**: 임무 몬스터(`questnum`)면 임무를 완료하고 경험치를 준다. MDEATH면 `ddesc/` 파일의 사후 묘사를 방송한다. MSUMMO면 `summon_crt`로 부하를 소환한다(§2.4).
 
 ## 콘텐츠(이식) vs 구현 방식(재설계) 분류
 
@@ -312,13 +312,13 @@ while 루프이므로 밀린 시간만큼 한꺼번에 적용된다. 방을 오�
 | wander-out | 배회 몬스터의 확률 퇴장(=traffic) | free_crt로 즉시 메모리 회수 |
 | 어그로 | piety 역가중 랜덤, 성향·레벨 필터, 민첩 30% 회피 | lowest_piety/low_piety_alg 2회 순회 |
 | 공격성 3종 | MAGGRE/MGAGGR/MEAGGR의 의미 | 비트 플래그 인덱스 |
-| 적 리스트 | FIFO 큐, damage 누적, 타깃 이탈 시 회전, 다중 자동반격 | etag 리스트, **주석과 코드 불일치**(add_enm_crt) |
-| 특수 공격 | breath 4변종·드레인·독·질병·실명·용해의 발동율 | dice() 호출, F_ISSET 분기 |
+| 적 리스트 | FIFO 큐, damage 누적, 타깃 이탈 시 회전, 다중 자동 반격 | etag 리스트, **주석과 코드 불일치**(add_enm_crt) |
+| 특수 공격 | breath 4변종·드레인·독·질병·실명·용해의 발동률 | dice() 호출, F_ISSET 분기 |
 | 아이템 파괴 | 피격 시 착용품 소모, 파괴 시 AC 재계산 | choose_item checklist |
 | 도주 | 플레이어 PWIMPY/PFEARS 임계 | **몬스터 도주 = 데드(check_for_flee `return;`)** |
 | 대화 | 대화형 키워드→응답+action(공격/소셜/시전/지급), MTLKAG | 대화 파일 ttag 리스트, **주기 발화(MSAYTLK) = 데드 스캐폴드** |
 | 소지 랜덤화 | carry[] 1~3개(90/6/4%), value ±10%, ORENCH 인챈트, MNRGLD gold | mrand 호출 위치 |
-| 사망 | die() 트리거, 리스폰 리셋, 퀘스트, MSUMMO 소환 | free_crt/링크드 리스트 정리, goto crt_died |
+| 사망 | die() 트리거, 리스폰 리셋, 임무, MSUMMO 소환 | free_crt/링크드 리스트 정리, goto crt_died |
 
 ## 아키텍처 시사점
 
@@ -338,7 +338,7 @@ while 루프이므로 밀린 시간만큼 한꺼번에 적용된다. 방을 오�
 5. **어그로 타깃은 piety 역가중 랜덤 공식을 그대로 이식한다.** `MAX(1, 25−piety)` / `MAX(1, 30−piety)` 가중치, 성향 필터(±100), 레벨 티어 필터, 민첩 30% 회피는 게임 밸런스의 일부이므로 수치까지 보존한다.
    - 단 `low_piety_alg`의 레벨 필터는 두 루프 중 첫 번째(가중치 합산)에만 있고 선택 루프에는 없다. 이것은 **원본의 비대칭**이다. 신규 구현이 "저렙은 완전히 제외"로 정리하면 밸런스가 미묘하게 달라진다.
    - as-shipped 재현이 기본이라면 이 비대칭까지 재현할지, 의도를 살려 정리할지 명시적으로 결정한다.
-   - 적 리스트는 FIFO 큐, 이탈 시 회전, 다중 자동반격의 의미를 재현한다. 다만 add_enm_crt의 주석은 무시하고 코드 동작(끝에 추가)을 따른다.
+   - 적 리스트는 FIFO 큐, 이탈 시 회전, 다중 자동 반격의 의미를 재현한다. 다만 add_enm_crt의 주석은 무시하고 코드 동작(끝에 추가)을 따른다.
 
 6. **대화는 데이터 기반 상태 기계로 만든다.** 몬스터 대화 파일을 JSON(키워드→{응답, action: attack/social/cast/give, 파라미터})으로 이식하면 talk_action 분기가 그대로 대응된다. 정적 talk 문자열과 MTLKAG(대화 후 적대)도 몬스터 데이터 필드로 유지한다.
 

@@ -16,11 +16,20 @@ export function focusContainer(element: HTMLElement): void {
   element.tabIndex = -1
   element.addEventListener('blur', release)
   element.focus({ preventScroll: true })
+  // 막히거나 감춰진 틀은 초점을 받지 못해 blur도 오지 않는다.
+  release()
 }
 
-/** 돌려받은 값을 틀 요소에 건다. */
-export function useFocusKeeper() {
-  const ref = useRef<HTMLDivElement>(null)
+/** 창이 초점을 잃은 blur인지. 그때는 초점이 있던 요소가 여전히 activeElement다. */
+export const isWindowBlur = (event: FocusEvent): boolean => document.activeElement === event.target
+
+export interface FocusHandlers {
+  readonly onFocus: (event: FocusEvent) => void
+  readonly onBlur: (event: FocusEvent) => void
+}
+
+/** 초점이 있던 요소가 사라지거나 못 쓰게 되면 그 커밋의 레이아웃 효과에서 recover를 한 번 부른다. */
+export function useLostFocus(recover: () => void): FocusHandlers {
   const focused = useRef<Element | null>(null)
 
   // 무엇이 사라지는지 알 수 없어 커밋마다 본다.
@@ -28,16 +37,24 @@ export function useFocusKeeper() {
     const last = focused.current
     if (last === null || (last.isConnected && !last.matches(':disabled'))) return
     focused.current = null
-    if (ref.current !== null) focusContainer(ref.current)
+    recover()
   })
 
   return {
-    ref,
-    onFocus: (event: FocusEvent) => {
+    onFocus: (event) => {
       focused.current = event.target
     },
-    onBlur: (event: FocusEvent) => {
-      if (document.activeElement !== event.target) focused.current = null
+    onBlur: (event) => {
+      if (!isWindowBlur(event)) focused.current = null
     },
   }
+}
+
+/** 돌려받은 값을 틀 요소에 건다. */
+export function useFocusKeeper() {
+  const ref = useRef<HTMLDivElement>(null)
+  const handlers = useLostFocus(() => {
+    if (ref.current !== null) focusContainer(ref.current)
+  })
+  return { ref, ...handlers }
 }

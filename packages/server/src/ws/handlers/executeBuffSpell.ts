@@ -130,6 +130,7 @@ export type ExecuteBuffSpellDeps = Pick<
   | 'resolveCharacterName'
   | 'resolveActorFlags'
   | 'resolveSightTraits'
+  | 'resolveKnownRoom'
   | 'currentHour'
   | 'presence'
   | 'logger'

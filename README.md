@@ -34,18 +34,18 @@
 | **E2** 영속화 — 기반(E2-1)·세이브 정책 엔진(E2-2) | ✅ 완료 |
 | **E3** 전송·세션 — 프로토콜(E3-1)·인증세션 FSM(E3-2)·연결 수명주기(E3-3)·자유채팅권한 확장 지점(seam, E3-4)·WS 하드닝(유량 제한·자원 가드) | ✅ 완료 |
 | **E4** 월드 상태 엔진 — 런타임 기반(1Hz 틱)·이동·방·몬스터 스폰/AI·라이브 상태원(live-world-foundation)·방 입·퇴장 통지(#116) | ✅ 완료 |
-| **E5** 계정·캐릭터 라이프사이클 (account 독립 모델·생성 인터뷰·진입/재개·soft-delete) | ✅ 완료 |
+| **E5** 계정·캐릭터 라이프사이클 (account 독립 모델·생성·진입/재개·soft-delete) | ✅ 완료 |
 | **E6** 게임 규칙 엔진 — 파생 스탯(stats-core)·전투(근접 + 특수공격·DoT·사망 분배·전투 AI)·진행 루프(progression)·아이템/장비(items) | ✅ 완료 |
 | **E6b** 마법 — 카탈로그·CAST 시전·공격 effect 20종·몬스터 시전(magic, #84) | ✅ 완료 |
 | **E6b** 마법 지속·성장 — spell store·학습/전수·realm 성장·버프/디버프 타이머·비-offensive effect 36종(magic-progression, #85) | ✅ 완료 |
 | **E6d** 경제·은행 — 금화 경제·상점·전당포·수리·소지 한도·은행 물품 보관과 은행 명령(#86·#87·#275) | ✅ 완료 |
-| **명령 연결** — 원본의 플레이어 명령(이동·전투·주문·물건·상점·도둑·대장간·정보·개인 설정, #206) | ✅ 완료 — 관리 명령은 남음(#533) |
+| **명령 연결** — 원본의 플레이어 명령(이동·전투·주문·물건·상점·도둑·대장간·정보·개인 설정, #206) | ✅ 완료 — 관리 명령은 `*방송`·`*누구`·`*제한`이 되고 나머지가 남음(#533) |
 | **E7** 소셜·채널 — 채널·이야기·우편·게시판·추종과 그룹·패거리와 전쟁·결혼·개인 집(#37) | ✅ 완료 |
 | **웹 클라이언트** — 세션 진입·월드 뷰·상태와 물건 패널·명령 입력란·통합 로그·소셜 화면(E9~E13) | ✅ 완료 — 실제 휴대폰과 스크린 리더 확인이 남음(#459·#517·#518) |
 | **테스트 인프라** — 골든 fixture 하네스·property 테스트·전송 왕복 e2e와 CI | ✅ 완료 |
-| **운영** — 실 로그인(#208)·배포(#209)·세션 강제 종료(#89) | ⏳ 예정 |
+| **운영** — 구글 로그인(#208)·세션 강제 종료(#89)·배포(#209) | ⏳ 진행 중 — 로그인과 강제 종료는 완료. 배포는 구성과 검사가 있고([`docs/deploy.md`](docs/deploy.md)) 실제 배포가 남음 |
 
-체크포인트를 통과할 때마다 릴리스를 낸다(버전 정책은 [`docs/release.md`](docs/release.md)). **CP1 "걸어볼 수 있는 무한"**은 `v0.1.0`(2026-11-27), **CP2 "싸울 수 있는 무한"**은 `v0.2.0`(2026-12-09), **CP3 "as-shipped 무한"**은 [`v0.3.0`](https://github.com/smalljiny/muhan/releases/tag/v0.3.0)(2026-12-25)이다. 로그인은 아직 개발용뿐이라 릴리스는 개발자 로컬에서 실행하는 것을 전제로 한다. 체크포인트별 세부와 이슈 의존 관계는 [`docs/roadmap/roadmap.html`](docs/roadmap/roadmap.html)을 참조한다.
+체크포인트를 통과하거나 쌓인 기능을 묶어 배포할 때 릴리스를 낸다(버전 정책은 [`docs/release.md`](docs/release.md)). **CP1 "걸어볼 수 있는 무한"**은 `v0.1.0`(2026-11-27), **CP2 "싸울 수 있는 무한"**은 `v0.2.0`(2026-12-09), **CP3 "as-shipped 무한"**은 [`v0.3.0`](https://github.com/smalljiny/muhan/releases/tag/v0.3.0)(2026-12-25)이다. `v0.4.0`(2027-01-02)은 체크포인트가 아니라 구글 로그인과 운영 구성을 담은 첫 릴리스다. 서버에 올리는 방법은 [`docs/deploy.md`](docs/deploy.md)에 있고 실제 배포는 아직 하지 않았다. 체크포인트별 세부와 진행 현황은 GitHub 마일스톤과 이슈에서 추적한다.
 
 ---
 
@@ -73,6 +73,7 @@ muhan/
 │   ├── client/   # React 웹 클라이언트 (전송 셸·세션 진입 플로우)
 │   └── port/     # 1993 디스크 포맷 파서·변환기 (순수 JS)
 ├── data/world/   # port/로 변환된 JSON 월드 데이터 (산출물, 기준 데이터)
+├── deploy/       # 운영 구성의 웹 서버 설정·환경 변수 예시·검사 (구성은 루트 compose.prod.yml)
 ├── legacy/muhan/ # 원본 C 소스·월드·세이브 (읽기 전용 오라클, EUC-KR)
 └── docs/
     ├── specs/    # 기준 스펙 30종 (아키텍처·영속화·전송/세션·월드/게임규칙·아이템/마법·경제·클라이언트·테스트 인프라)
@@ -105,11 +106,46 @@ pnpm test         # turbo run test (Vitest, 80%+ 커버리지 게이트)
 
 ```bash
 # .env: MONGODB_URI (필수), MONGODB_DB_NAME (기본 muhan_db_dev), PORT (기본 3000)
+# LOG_LEVEL=debug면 공격·전투 라운드·회복의 진단 로그까지 남긴다 (기본 info)
 pnpm --filter server dev     # tsx watch (개발)
 pnpm --filter server build && pnpm --filter server start   # tsc → node dist/index.js
 ```
 
 부팅 시퀀스는 `getConfig()` → `connectMongo` → repository 인덱스 `init()` → `loadWorldGraph`(방 2341 인메모리) → Fastify 리슨 순의 fail-fast 체인이다. `/health`는 DB ping 기반 상태를 반환한다.
+
+**관리 명령을 쓸 사람** — 계정의 역할이 `dm` 이상이면 게임 안에서 `*방송`, `*누구`, `*제한`을 쓴다. 역할은 캐릭터 이름으로 찾아 바꾸고, `--yes`가 없으면 미리 보기만 한다. 자세한 것은 [`admin-commands.md`](docs/specs/admin-commands.md)에, 배포한 서버에서 돌리는 방법은 [`docs/deploy.md`](docs/deploy.md#운영-명령)에 있다.
+
+```bash
+pnpm --filter server ops:account show <캐릭터>
+pnpm --filter server ops:account role <캐릭터> dm --yes
+```
+
+**운영용 구성** — 서버 한 대에서 Docker로 웹, 게임 서버, MongoDB를 함께 띄운다(`compose.prod.yml`). 준비, 기동, 갱신, 백업과 복구는 [`docs/deploy.md`](docs/deploy.md)를 따른다. 아래의 개발용 compose와는 다른 구성이다.
+
+**구글 로그인 설정** — `DEV_LOGIN_ENABLED`가 `true`가 아니면 서버는 구글 로그인을 쓴다. 아래 값이 모자라거나 키 파일이 맞지 않으면 까닭을 적고 뜨지 않는다. 개발용 로그인에는 필요 없다.
+
+[Firebase 콘솔](https://console.firebase.google.com)에서 할 일:
+
+1. Authentication의 로그인 방법에서 Google을 켠다.
+2. 프로젝트 설정의 일반에서 웹 앱을 등록한다. 여기서 나온 `projectId`, `apiKey`, `authDomain`을 아래에 쓴다.
+3. 프로젝트 설정의 서비스 계정에서 새 비공개 키를 만들어 받는다. 키 파일은 저장소 밖에 둔다. 비밀이므로 커밋하지 않는다. 새어 나갔으면 콘솔에서 그 키를 바로 지운다.
+4. Authentication 설정의 승인된 도메인에 접속할 도메인을 더한다. 로컬에서 확인하려면 `localhost`가 있어야 한다. 운영에 쓰는 프로젝트에서는 `localhost`를 지운다.
+
+| 환경 변수 | 값의 꼴 | 설명 |
+|---|---|---|
+| `FIREBASE_PROJECT_ID` | `<프로젝트 ID>` | 웹 앱의 `projectId` |
+| `FIREBASE_WEB_API_KEY` | `<웹 API 키>` | 웹 앱의 `apiKey`. 브라우저에 공개되는 값이다 |
+| `FIREBASE_AUTH_DOMAIN` | `<프로젝트 ID>.firebaseapp.com` | 웹 앱의 `authDomain`. 브라우저에 공개되는 값이다 |
+| `GOOGLE_APPLICATION_CREDENTIALS` | `/<저장소 밖의 폴더>/<키 파일>.json` | 서비스 계정 키 파일의 절대 경로 |
+
+자동 테스트는 실제 구글에 접속하지 않으므로, 설정한 뒤 사람이 한 번 확인한다. 브라우저는 Chrome이나 Firefox를 쓴다. `http://localhost`에서 로그인 쿠키를 받는지는 Chromium에서만 확인했다. Firefox에서 계정을 골라도 로그인 화면으로 돌아오면 Chrome을 쓴다. Safari는 이 주소에서 로그인 쿠키를 받지 않는다.
+
+1. `WS_ALLOWED_ORIGINS`에 `http://localhost:5173`을 넣고 `DEV_LOGIN_ENABLED`는 지운다. `pnpm --filter server dev`와 `pnpm --filter client dev`를 띄운다. compose의 서버는 개발용 로그인이라 쓰지 않는다.
+2. `http://localhost:5173`에서 `구글로 로그인`을 누르고 계정을 고른다. 캐릭터 선택 화면이 나온다.
+3. 새로 고친다. 로그인이 남아 있다.
+4. `로그아웃`을 누른다. 로그인 화면이 나오고, 새로 고쳐도 그대로다.
+5. 같은 탭에서 다른 구글 계정으로 로그인한다. 앞 계정의 캐릭터와 로그가 보이지 않는다.
+6. 콘솔의 Authentication에서 그 사용자를 사용 중지하고 새로 고친다. 로그인 화면이 나온다. 확인한 뒤 다시 켠다.
 
 **디스크 포맷 변환기** (`packages/port`, 무빌드 · Node 직접 실행):
 
@@ -124,7 +160,7 @@ node packages/port/templates.js obj legacy/muhan/objmon/o05
 node packages/port/convertWorld.js legacy/muhan data/world
 ```
 
-**전송 왕복 e2e** (`packages/client/e2e`, Playwright 실브라우저) — compose 스택(server+mongo)을 SUT로 삼아 인증 접속(G1)·버전 협상(G2)·`debug:echo` 왕복(G3)을 end-to-end 검증한다. compose는 e2e 실행 전 외부에서 미리 부팅하고(server:3000+mongo), Playwright는 호스트 Vite(5173)만 실행한다 — Vite가 `/game`·`/dev/login`을 서버로 프록시해 브라우저가 same-origin으로만 통신한다. compose는 서버 listen을 기다리지 않으므로 2단계는 `/health`가 `ok`일 때까지 대기한 뒤 e2e를 실행한다.
+**전송 왕복 e2e** (`packages/client/e2e`, Playwright 실브라우저) — compose 스택(server+mongo)을 SUT로 삼아 인증 접속(G1)·버전 협상(G2)·`debug:echo` 왕복(G3)을 end-to-end 검증한다. compose는 e2e 실행 전 외부에서 미리 부팅하고(server:3000+mongo), Playwright는 호스트 Vite(5173)만 실행한다 — Vite가 `/game`·`/dev/login`·`/auth/session`을 서버로 프록시해 브라우저가 same-origin으로만 통신한다. compose는 서버 listen을 기다리지 않으므로 2단계는 `/health`가 `ok`일 때까지 대기한 뒤 e2e를 실행한다.
 
 ```bash
 # 최초 1회: chromium 브라우저 설치
@@ -175,7 +211,7 @@ docker compose down
 
 용어 위계: **에픽**(서브시스템 단위 작업 묶음) → **토픽**(spec 1개·PR 1개 단위) → **Story**(단일 커밋 단위). 
 
-토픽은 `/flow-*` 하네스로 진행한다. 스펙은 주 worktree에서 확정하고, 계획부터 PR까지는 토픽별 git worktree에서 진행한다. 절차는 [`docs/workflow.md`](docs/workflow.md)를 따른다.
+토픽은 `/flow-*` 하네스로 진행한다. 스펙과 계획은 주 worktree에서 확정하고, 구현부터 PR까지는 토픽별 git worktree에서 진행한다. 절차는 [`docs/workflow.md`](docs/workflow.md)를 따른다.
 
 ---
 
@@ -187,6 +223,8 @@ docker compose down
 |------|------|
 | [`architecture.md`](docs/specs/architecture.md) | 서버·클라이언트 스택과 8개 결정 축의 기준 ADR (이슈 #14) |
 | [`monorepo.md`](docs/specs/monorepo.md) | pnpm + Turborepo 4패키지 스캐폴딩·툴체인 (E1) |
+| [`production-stack.md`](docs/specs/production-stack.md) | 운영용 이미지·compose·웹 서버의 구성과 그 검사 (#209) |
+| [`deploy.md`](docs/deploy.md) | 서버 한 대의 운영용 Docker 구성, 갱신, 백업과 복구 |
 
 **영속화**
 
@@ -203,7 +241,7 @@ docker compose down
 | [`protocol-commands.md`](docs/specs/protocol-commands.md) | 클라이언트 명령 목록과 명령 인자·세션 이벤트의 조각 |
 | [`protocol-events.md`](docs/specs/protocol-events.md) | 서버 이벤트 목록과 소켓별 응답 순서, 오류 코드 |
 | [`protocol-history.md`](docs/specs/protocol-history.md) | `PROTOCOL_VERSION`을 올린 기록 |
-| [`auth-session.md`](docs/specs/auth-session.md) | 인증 게이트·세션 FSM(select→create→command)·SessionAuthPort DIP seam (E3-2) |
+| [`auth-session.md`](docs/specs/auth-session.md) | 인증 게이트·세션 FSM(select→command)·SessionAuthPort DIP seam (E3-2) |
 | [`session-lifecycle.md`](docs/specs/session-lifecycle.md) | 세션 레지스트리·link-dead grace 재연결·idle timeout·disconnect 일괄 정리 seam (E3-3) |
 | [`freechat-permission-seam.md`](docs/specs/freechat-permission-seam.md) | actor-context threading·ChannelPort·PermissionPort seam+skeleton (E3-4) |
 | [`ws-rate-limit.md`](docs/specs/ws-rate-limit.md) | 인바운드 프레임 토큰 버킷 유량 제한 (WS 하드닝) |
@@ -213,7 +251,7 @@ docker compose down
 
 | 문서 | 내용 |
 |------|------|
-| [`runtime-foundation.md`](docs/specs/runtime-foundation.md) | 1Hz 중앙 월드 틱·타이머 주입 seam·graceful shutdown 일괄 종료 (E4) |
+| [`runtime-foundation.md`](docs/specs/runtime-foundation.md) | 1Hz 중앙 월드 틱·타이머 주입 seam·graceful shutdown 일괄 종료 (E4)·1분마다 남기는 서버 상태 기록 (#209) |
 | [`movement-rooms.md`](docs/specs/movement-rooms.md) | 방 그래프·`tryMove`·문 상태머신·방=채널 방송·출구 자동 재잠금 |
 | [`live-world-foundation.md`](docs/specs/live-world-foundation.md) | 라이브 캐릭터 상태원·저장된 방 배치·`world:move`→`tryMove` 연결·방 채팅 전파·종료 시 위치 저장 (#114) |
 | [`world-view.md`](docs/specs/world-view.md) | `world:room` 방 전체 스냅샷(이름·설명·출구·점유자·아이템·몬스터)·표시 가시성 필터·클라 방 패널과 출구 이동 (E11, #60) |
@@ -243,9 +281,10 @@ docker compose down
 
 | 문서 | 내용 |
 |------|------|
-| [`account-character.md`](docs/specs/account-character.md) | account 독립 모델·캐릭터 생성 인터뷰·진입/재개·soft-delete FSM·RBAC seam (E5) |
+| [`account-character.md`](docs/specs/account-character.md) | account 독립 모델·캐릭터 만들기·삭제의 규칙·진입/재개·RBAC seam (E5) |
+| [`admin-commands.md`](docs/specs/admin-commands.md) | 관리 명령 `*방송`·`*누구`·`*제한`의 권한, 기록, 접속 끊기와 운영 명령 `ops:account` (#533) |
 | [`transport-shell.md`](docs/specs/transport-shell.md) | React 클라이언트 WS 인증 접속·프로토콜 왕복·Docker 개발 하네스 (E9-1) |
-| [`session-entry.md`](docs/specs/session-entry.md) | 캐릭터 목록·선택·생성·진입/재개 사용자 조작 기반 UI 진입 계층 (E10-1) |
+| [`session-entry.md`](docs/specs/session-entry.md) | 캐릭터 선택·만들기·삭제 화면과 진입/재개 (E10-1) |
 
 **테스트 인프라**
 

@@ -114,9 +114,13 @@ type MongoSocketAppOptions = Pick<
   | 'fingerStore'
   | 'voteStore'
   | 'familyStore'
+  | 'adminStore'
   | 'houseDirectory'
   | 'houseInviteStore'
+  | 'worldMap'
 > &
+  // 월드 시계(초). 주지 않으면 0에 멈춰 있다.
+  Partial<Pick<LiveWorldWiringBundle, 'now'>> &
   MongoSocketPlayTimeOptions & { readonly bank?: MongoSocketBankOptions }
 
 /**
@@ -125,7 +129,7 @@ type MongoSocketAppOptions = Pick<
  * 위임하고, 사망 seam 원재료(`spawnTemplates`·`alloc`)와 방 훅은 `worldRuntime`의 인스턴스를 그대로 싣는다.
  * 월드 시계 슬롯은 등록하지 않는다(틱이 돌지 않는다).
  *
- * `options`의 `bank`를 뺀 필드는 받은 그대로 묶음에 싣는다 — 주지 않은 필드는 묶음에 키가 없다.
+ * `options`의 `bank`를 뺀 필드는 받은 그대로 묶음에 싣는다 — 주지 않은 필드는 `now`(기본값 0) 말고는 묶음에 키가 없다.
  *
  * `bank`를 주면 `index.ts`의 `bankWiringInputs` 조립을 미러해 은행 명령(`item:bank`)을 켠다 — 계좌 저장소는
  * `repos.bank`, fence·보류 조회·원시 마킹은 이 앱의 SaveEngine 위임, 계좌 `_id`는 ObjectId 16진 문자열이다.
@@ -137,7 +141,7 @@ export function buildMongoSocketApp(
   logger: LiveWorldLogger,
   options: MongoSocketAppOptions = {},
 ): MongoSocketApp {
-  const { bank, ...wiring } = options
+  const { bank, now = (): number => 0, ...wiring } = options
   const worldGraph = new Map<number, RoomNode>(rooms.map((room) => [room.roomId, room]))
   const clock = new FakeClock()
   const saveEngine = new SaveEngine(
@@ -150,7 +154,6 @@ export function buildMongoSocketApp(
   )
   saveEngine.start()
 
-  const now = (): number => 0
   const worldRuntime = createWorldRuntime(worldGraph, { now, templates: new Map(), events: [] })
   const liveRegistry = createLiveCharacterRegistry()
   const bundle: LiveWorldWiringBundle = {
@@ -218,7 +221,7 @@ export function connect(url: string, cookie: string): WebSocket {
   return newAuthedClient(url, { cookie })
 }
 
-/** `character:spells`를 뺀 진입 프레임 4종과 이후 프레임 리더. */
+/** `character:spells`와 `combat:state`를 뺀 진입 프레임 4종과 이후 프레임 리더. */
 export interface EnteredSession {
   readonly reader: MessageReader
   readonly entered: ServerEvent
@@ -228,9 +231,9 @@ export interface EnteredSession {
 }
 
 /**
- * 진입 헬퍼 — connect→hello→ready→characterList→prompt→selectCharacter 뒤 진입 프레임
- * `session:entered|resumed → world:room → inventory:snapshot{reason:'entry'} → character:spells → character:stats`를
- * 읽고, `character:spells`를 뺀 넷을 돌려준다.
+ * 진입 헬퍼 — connect→hello→ready→characterList→selectCharacter 뒤 진입 프레임
+ * `session:entered|resumed → world:room → inventory:snapshot{reason:'entry'} → character:spells → character:stats →
+ * combat:state`를 읽고, `character:spells`와 `combat:state`를 뺀 넷을 돌려준다.
  * 리더는 소켓 생성 직후(첫 프레임 전) 만들어야 하므로 이 헬퍼를 소켓 생성 직후 부른다.
  */
 export async function enterWorld(client: WebSocket, characterId: string): Promise<EnteredSession> {
@@ -239,13 +242,13 @@ export async function enterWorld(client: WebSocket, characterId: string): Promis
   await reader.next() // system:hello
   client.send(JSON.stringify({ type: 'system:ready', protocolVersion: PROTOCOL_VERSION }))
   await reader.next() // session:characterList
-  await reader.next() // session:prompt(selectCharacter)
   client.send(JSON.stringify({ type: 'session:selectCharacter', characterId }))
   const entered = await reader.next()
   const room = await reader.next()
   const inventory = await reader.next()
   await reader.next() // character:spells
   const stats = await reader.next()
+  await reader.next() // combat:state
   return { reader, entered, room, inventory, stats }
 }
 

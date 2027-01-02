@@ -161,5 +161,59 @@
  * 89 — family-war: 명령 family:war, chat:notice의 kind warDeclared·warCancelled·warAccepted·warLost, info:result
  * {action:'who'}의 선택 키 war. 판별 union variant와 strict 새 키 추가로 구버전이 거부한다. 병합 직전 develop 값(88) +
  * 1이며, 앞서면 develop + 1로 다시 매긴다.
+ *
+ * 90 — character-create-screen: 명령 session:createCharacter·session:deleteCharacter, 이벤트 session:nameRejected를
+ * 더하고, 단계마다 묻던 대화의 이벤트 session:prompt와 명령 session:reply를 없앤다. 판별 union variant의 추가와
+ * 제거로 구버전과 서로의 프레임을 거부한다. 병합 직전 develop 값(89) + 1이며, 앞서면 develop + 1로 다시 매긴다.
+ *
+ * 91 — region-map-exploration: world:room과 info:result{action:'look', kind:'room'}의 필수 exitPlaces, 지역 지도 명령
+ * map:view와 이벤트 map:result. strict 새 키·판별 union variant 추가로 구버전이 거부한다. 병합 직전 develop 값(90) +
+ * 1이며, 앞서면 develop + 1로 다시 매긴다.
+ *
+ * 92 — fumble-weapon-drop: 무기 떨굼 알림 이벤트 combat:weaponDropped와 inventory:updated의 선택 필드 refresh. 판별
+ * union variant와 strict 객체 필드 추가로 구버전이 거부한다. 병합 직전 develop 값(91) + 1이며, 앞서면 develop + 1로
+ * 다시 매긴다.
+ *
+ * 93 — context-aware-buttons: character:stats의 필수 class, world:room과 info:result{action:'look', kind:'room'}의
+ * creatures[]에 필수 unkillable, 같은 두 방 정보에 필수 trainingClass. strict 객체의 필수 필드 추가로 구버전과 서로
+ * 거부한다. 명령 talk:ask는 target이 선택이 되고 instanceId를 받는다(둘 중 정확히 하나). 이름 지목은 그대로지만
+ * 구버전 서버가 instanceId 지목을 거부한다. 병합 직전 develop 값(92) + 1이며, 앞서면 develop + 1로 다시 매긴다.
+ *
+ * 94 — wandering-creature-notices: 배회 몬스터의 등장·퇴장 알림 이벤트 world:wandered. 판별 union variant 추가로 구버전이
+ * 거부한다. 병합 직전 develop 값(93) + 1이며, 앞서면 develop + 1로 다시 매긴다.
+ *
+ * 95 — combat-target-health-bar: 공격한 사람의 다섯 결과 combat:attacked, combat:pvpAttacked, combat:round의 counter,
+ * skill:meleeResult, magic:cast{hit}에 대상의 체력 막대 targetHealth. strict 객체의 필수 필드 추가로 구버전과 서로
+ * 거부한다. 병합 직전 develop 값(94) + 1이며, 앞서면 develop + 1로 다시 매긴다.
+ *
+ * 96 — combat-state-notice: 본인의 싸움 상태 이벤트 combat:state. 판별 union variant 추가로 구버전이 거부한다. 병합 직전
+ * develop 값(95) + 1이며, 앞서면 develop + 1로 다시 매긴다.
+ *
+ * 97 — equip-buttons: 소지품 항목(InventoryItemView)에 착용 명령의 종류 equipVerb. 선택 필드지만 strict 객체라 구버전이
+ * 모르는 키로 거부한다. 병합 직전 develop 값(96) + 1이며, 앞서면 develop + 1로 다시 매긴다.
+ *
+ * 98 — room-service-buttons: world:room과 info:result{action:'look', kind:'room'}의 필수 services(상점, 은행, 우체국).
+ * strict 객체의 필수 필드 추가로 구버전과 서로 거부한다. 병합 직전 develop 값(97) + 1이며, 앞서면 develop + 1로 다시
+ * 매긴다.
+ *
+ * 99 — board-room-buttons: world:room과 info:result{action:'look', kind:'room'}의 services에 값 board(게시판). 구버전의
+ * strict enum이 새 값을 거부한다. 병합 직전 develop 값(98) + 1이며, 앞서면 develop + 1로 다시 매긴다.
+ *
+ * 100 — pawn-repair-buttons: 같은 services에 값 pawn(전당포)과 repair(수리점), 명령 item:shop의 선택 objectId(sell·value·
+ * repair), shop:result{action:'value'}의 필수 objectId. 구버전은 strict enum의 새 값과 strict 객체의 새 키를 거부하고, 새
+ * 버전은 objectId가 없는 가치 결과를 거부한다. 병합 직전 develop 값(99) + 1이며, 앞서면 develop + 1로 다시 매긴다.
+ *
+ * 101 — mail-delete-button: mail:letters의 편지에 필수 id, mail:delete에 선택 letterIds. strict 객체의 필드 추가로
+ * 구버전과 서로 거부한다. 병합 직전 develop 값(100) + 1이며, 앞서면 develop + 1로 다시 매긴다.
+ *
+ * 102 — self-name-title: character:stats에 필수 name(캐릭터 이름)과 title(고른 칭호, 없으면 null). strict 객체의 필수
+ * 필드 추가로 구버전과 서로 거부한다. 병합 직전 develop 값(101) + 1이며, 앞서면 develop + 1로 다시 매긴다.
+ *
+ * 103 — shop-item-kinds: shop:list의 상품에 필수 kind(물건의 종류, 알려 줄 종류가 없으면 null). strict 객체의 필수
+ * 필드 추가로 구버전과 서로 거부한다. 병합 직전 develop 값(102) + 1이며, 앞서면 develop + 1로 다시 매긴다.
+ *
+ * 104 — essential-admin-commands: chat:notice에 종류 announcement(운영자 공지), 관리 명령 admin:run(친 줄 line과
+ * action broadcast·users·restrict)과 본인 결과 admin:result(users·restricted). 판별 union variant 추가로 구버전이
+ * 거부한다. 병합 직전 develop 값(103) + 1이며, 앞서면 develop + 1로 다시 매긴다.
  */
-export const PROTOCOL_VERSION = 89
+export const PROTOCOL_VERSION = 104

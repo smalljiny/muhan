@@ -103,6 +103,7 @@ export function createHideWiring(parts: HideWiringParts): HideWiring {
     resolveCharacterName: parts.resolveCharacterName,
     resolveActorFlags: parts.resolveActorFlags,
     resolveSightTraits: parts.resolveSightTraits,
+    resolveKnownRoom: parts.resolveKnownRoom,
     currentHour: parts.currentHour,
     sendToRoom: parts.sendToRoom,
     logger: parts.logger,

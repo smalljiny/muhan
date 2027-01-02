@@ -10,7 +10,7 @@ WebSocket 서버를 커맨드라인에서 테스트하는 도구는 **목적별�
 
 두 도구 모두 **대화형 클라이언트**로 설계됐으며 assertion 프레임워크가 아니다. 자동화는 제한적으로 가능하지만 "테스트 통과/실패 판정"은 외부 스크립트가 떠맡아야 한다.
 
-- **`wscat`** (Node.js, `npm i -g wscat`): `ws` 라이브러리 공식 CLI. `-c`(connect)/`-L`(listen), 헤더(`-H`), 인증(`--auth`), 서브프로토콜(`-s`), TLS 옵션(`--ca/--cert/--key`), 그리고 **연결 후 명령 실행(`-x`)·대기(`-w`)** 를 지원한다. `-x`+`-w` 조합으로 "연결→메시지 전송→N초 대기→응답 출력"까지 스크립트화되지만 응답 검증은 별도 처리다 ([wscat README](https://github.com/websockets/wscat/blob/master/README.md)).
+- **`wscat`** (Node.js, `npm i -g wscat`): `ws` 라이브러리 공식 CLI. `-c`(connect)/`-L`(listen), 헤더(`-H`), 인증(`--auth`), 서브프로토콜(`-s`), TLS 옵션(`--ca/--cert/--key`), 그리고 **연결 후 명령 실행**(`-x`)과 **대기**(`-w`)를 지원한다. `-x`+`-w` 조합으로 "연결→메시지 전송→N초 대기→응답 출력"까지 스크립트화되지만 응답 검증은 별도 처리다 ([wscat README](https://github.com/websockets/wscat/blob/master/README.md)).
 - **`websocat`** (Rust, netcat/socat의 ws판): `wscat`의 상위 호환. **stdin/stdout 파이핑**으로 로컬 프로세스와 WebSocket을 연결, `--jsonrpc` 프레이밍, **자동 재연결**, `--oneshot`/`--exit-on-eof`, `log:` 필터 트래픽 디버깅, 지속 연결 세션 등 자동화·CI 파이프라인에 유리한 기능이 많다 ([vi/websocat](https://github.com/vi/websocat), [Baeldung](https://www.baeldung.com/linux/shell-read-websocket-response)).
 
 **판정**: `domain:action` JSON 래퍼를 손으로 찔러보는 스모크 테스트엔 `websocat`(파이핑·재연결·JSON-RPC) 권장. 회귀 테스트 스위트로는 부적합.
@@ -50,7 +50,7 @@ RFC 6455 **프로토콜 적합성·견고성** 전용. 500+ 케이스(프레이�
 
 ## 핵심 결론 (Key Takeaways)
 
-- **자동화 E2E 전용 "CLI 도구"는 없다.** 이 스택(TS+`ws`+Zod)에선 **실제 `ws` 서버(포트 0) + 실제 `ws` 클라이언트 + Vitest(`vitest run`)** 가 CLI 진입점이자 최적 조합이다 — 세션 FSM·프로토콜 래퍼·파서·권한 골격의 서버 계약을 그대로 검증.
+- **자동화 E2E 전용 "CLI 도구"는 없다.** 이 스택(TS+`ws`+Zod)에선 **실제 `ws` 서버(포트 0) + 실제 `ws` 클라이언트 + Vitest**(`vitest run`)가 CLI 진입점이자 최적 조합이다 — 세션 FSM·프로토콜 래퍼·파서·권한 골격의 서버 계약을 그대로 검증.
 - **`waitForMessage`류 프로미스 헬퍼를 자체 유틸로 두라.** 이벤트 기반 `ws`를 assertion 가능하게 만드는 얇은 래퍼가 핵심(라이브러리 교체에도 강건). `ITenthusiasm/testing-websockets`가 복붙 가능한 레퍼런스.
 - **목 매처 라이브러리(`*-websocket-mock`)는 서버를 가짜로 만든다** — E3 서버 검증엔 부적합, 프론트엔드 클라이언트 테스트에서만 재활용.
 - **수동 프로빙은 `websocat`** (파이핑·재연결·JSON-RPC·`log:` 디버깅). `wscat`은 `ws` 공식이지만 기능이 더 좁다.

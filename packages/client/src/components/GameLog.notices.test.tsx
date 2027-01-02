@@ -27,6 +27,15 @@ const attacked = (seq: number): LoggedEvent => ({
   event: SERVER_EVENT_SAMPLES['combat:attacked'],
 })
 const notice = (seq: number): LoggedCommand => ({ seq, text: TEXT, notice: true })
+const SERVER_REJECTION = '조금 더 기다리세요.'
+const LOCAL_REJECTION = '무엇을 버리실려구요?'
+const REJECTION_EVENTS: readonly LoggedEvent[] = [
+  attacked(0),
+  { seq: 1, event: { type: 'error', code: 'rule_rejected', message: SERVER_REJECTION } },
+]
+const REJECTION_COMMANDS: readonly LoggedCommand[] = [
+  { seq: 2, text: LOCAL_REJECTION, notice: true, rejection: true },
+]
 
 beforeEach(() => {
   noticeRow.renders = 0
@@ -80,4 +89,21 @@ describe('GameLog 클라이언트 알림 줄', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(3)
     expect(noticeRow.renders).toBe(1)
   })
+})
+
+describe('GameLog 거절 줄', () => {
+  it.each(['전체', '전투', '대화'])(
+    '%s 탭에서 서버의 거절과 로컬 거절이 한 번씩 `알림` 줄로 보인다',
+    async (tab) => {
+      const user = userEvent.setup()
+      render(<GameLog events={REJECTION_EVENTS} commands={REJECTION_COMMANDS} />)
+      await user.click(screen.getByRole('button', { name: tab }))
+
+      for (const text of [SERVER_REJECTION, LOCAL_REJECTION]) {
+        const row = screen.getByText(text).closest('li')!
+        expect(row).toHaveClass('row', 'notice')
+        expect(within(row).getByText('알림')).toHaveClass('label')
+      }
+    },
+  )
 })

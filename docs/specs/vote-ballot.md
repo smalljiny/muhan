@@ -22,7 +22,7 @@
 | `vote/agendaText.ts` | server | 안건 파일 해석 `parseAgendaText` |
 | `ops/voteAgendaCli.ts`·`ops/voteAgendaMain.ts`·`ops/opsEnv.ts` | server | 운영 명령 본체, 진입점, 운영용 env |
 | `ops/opsConnection.ts` | server | `ops:*` 공용 env 읽기 `readOpsEnv`, 연결 절차 `runConnected` |
-| `ops/opsCommand.ts` | server | `ops:*` 공용 명령 처리. 종료 코드, `--yes`, 줄 찍기는 `ops:vote`, `ops:family`, `ops:house`가, 거부, 하위 명령 고르기, 미리 보기, 캐릭터 찾기는 뒤의 둘이 쓴다 |
+| `ops/opsCommand.ts` | server | `ops:*` 공용 명령 처리. 종료 코드, `--yes`, 줄 찍기는 `ops:vote`, `ops:family`, `ops:house`, `ops:account`가, 거부, 하위 명령 고르기, 미리 보기, 캐릭터 찾기는 뒤의 셋이 쓴다 |
 | `ops/opsOutput.ts` | server | `ops:*` 공용 출력. 접속 문자열을 가리고 숨은 문자를 드러낸 줄 `maskedMessage`·`dbErrorLine`, 숨은 문자 드러내기 `nameText`·`escapeHiddenChars`, 접속 문자열 찾기 `containsConnectionScheme` |
 | `commandLine/interpretVoteCommand.ts` | client | 입력란 해석 |
 | `commandLine/composerVote.ts` | client | composer `vote` 갈래 |
@@ -97,7 +97,7 @@
 | 이벤트 | `vote:composing` | `revision`, `questions`(1~79개, 각 1~500자, 길이만 검증), `alreadyVoted` |
 | 이벤트 | `vote:recorded` | 없음 |
 
-`VOTE_TEXT`에는 원문 문구와 포트 문구 셋(`agendaChanged`, `busy` "투표를 처리하고 있습니다. 잠시 후 다시 하세요.", `internal` "투표를 처리할 수 없습니다")이 있다. 두 프롬프트는 원문의 끝 공백까지 갖는다. 프로토콜 번호는 [`transport-protocol.md`](transport-protocol.md)가 소유한다.
+`VOTE_TEXT`에는 원문 문구와 포트 문구 셋(`agendaChanged`, `busy` "투표를 처리하고 있습니다. 잠시 후 다시 하세요.", `internal` "투표를 처리할 수 없습니다")이 있다. 두 프롬프트는 원문의 끝 공백까지 갖는다. 프로토콜 번호는 [`transport-protocol.md`](transport-protocol.md)가 담당한다.
 
 ## 입력란·composer·표시
 
@@ -110,7 +110,7 @@
 | 문항 선택(`alreadyVoted: false`에서 시작) | 첫 글자가 a~g(대소문자 무관) | 대문자로 모으고 다음 문항으로. 마지막이면 `vote:cast` 송신 |
 | | 그 밖(빈 줄·앞 공백·전각 포함) | "잘못된 선택입니다. 중단합니다."로 끝남 |
 
-- 자리표시는 원문 프롬프트이고, 힌트는 지금 묻는 문항이다. 중단 문구는 배너로 나온다.
+- 자리표시는 원문 프롬프트이고, 힌트는 지금 묻는 문항이다. 중단 문구는 로그의 모든 탭에 `알림` 줄로 남는다.
 - 로그에는 `vote:composing`이 1번 문항 또는 "당신은 이미 투표를 했습니다."로, `vote:recorded`가 "투표를 하였습니다."로 나온다.
 - 이벤트는 전투 탭 대상이 아니고, 본인 명령의 성공 결과라 일시 오류를 해제한다.
 - 연결·세션이 바뀔 때의 초기화 같은 공통 규칙은 [`mail.md`](mail.md) §composer 계약을 따른다.
@@ -142,8 +142,8 @@
 
 가리는 줄은 넷이고 모두 `opsOutput.ts`의 `maskedMessage`를 거친다. 새 운영 명령도 접속 문자열이나 숨은 문자가 섞일 수 있는 오류나 설정값은 이 함수로 찍는다.
 
-- `DB 오류:` 줄(`ops:vote`, `ops:family`, `ops:house`, `ops:names`). `dbErrorLine`이 만든다.
-- `대상 DB:` 줄(네 명령). 공용 연결 절차 `runConnected`가 가리므로 진입점은 값을 그대로 넘긴다.
+- `DB 오류:` 줄(`ops:vote`, `ops:family`, `ops:house`, `ops:account`, `ops:names`). `dbErrorLine`이 만든다.
+- `대상 DB:` 줄(다섯 명령). 공용 연결 절차 `runConnected`가 가리므로 진입점은 값을 그대로 넘긴다.
 - `ops:vote set <파일>`의 `파일을 읽을 수 없습니다:` 줄.
 - `ops:house`의 `월드 파일을 읽지 못했습니다:` 줄.
 
@@ -168,7 +168,7 @@
 - `@` 없이 스킴 바로 뒤에서 줄이 바뀌거나 공백이 오면 안내 문구로 보아 그 뒤를 가리지 않는다.
 - 이름 인자를 거부하는 `containsConnectionScheme`도 같은 방법으로 스킴을 찾는다. 사람이 보기에만 비슷한 글자(전각, 키릴 문자)로 쓴 스킴과, 글자 사이에 보통 공백(U+0020)이 낀 스킴은 찾지 못한다. 보통 공백이 다른 공백이나 숨은 문자와 섞여 끼어도 같다.
 - **비밀번호의 특수문자는 퍼센트 인코딩한다**(`@`는 `%40`, `/`는 `%2F`, `:`는 `%3A`, `?`는 `%3F`, `#`은 `%23`, `[`는 `%5B`, `]`는 `%5D`, `%`는 `%25`). 인코딩하지 않은 `@` 뒤에 `/`나 `?`가 있으면 드라이버가 그 사이의 비밀번호 조각을 호스트로 읽을 수 있고, 그 조각이 오류 줄이나 `대상 DB:` 줄의 호스트 자리에 나올 수 있다. 스킴이 없는 조각은 평범한 호스트와 구분할 수 없어 가리지 못한다.
-- 가려서 찍는 것은 위 네 줄뿐이다. `pnpm`은 실행한 명령과 인자를 스스로 화면에 찍으므로 인자에 넣은 접속 문자열은 그대로 나온다(`pnpm -s`면 찍지 않는다). `ops:family`와 `ops:house`는 이름 인자에 접속 문자열이 있으면 되비추지 않고 거부한다([`family-guild.md`](family-guild.md) §운영 명령). `ops:family`, `ops:house`, `ops:names`가 찍는 DB의 이름은 가리지 않는다.
+- 가려서 찍는 것은 위 네 줄뿐이다. `pnpm`은 실행한 명령과 인자를 스스로 화면에 찍으므로 인자에 넣은 접속 문자열은 그대로 나온다(`pnpm -s`면 찍지 않는다). `ops:family`, `ops:house`, `ops:account`는 이름 인자에 접속 문자열이 있으면 되비추지 않고 거부한다([`family-guild.md`](family-guild.md) §운영 명령). `ops:family`, `ops:house`, `ops:names`가 찍는 DB의 이름은 가리지 않는다.
 
 ### 안건 파일
 
@@ -222,7 +222,7 @@
 | D11 안건 없음과 마감을 나눈다 | 마감은 투표를 보존해 집계할 수 있다 |
 | D12 운영은 게임 밖 명령으로 하고, 지우는 명령은 `--yes`가 없으면 미리 보기만 한다 | 원본에도 게임 안 명령이 없다. 서버 패키지 안에 두어 저장소·스키마를 그대로 쓴다 |
 | `ops:vote`의 인덱스는 등록할 때만 만든다 | 읽기 명령과 미리 보기가 DDL을 실행하지 않는다. 서버가 켤 때 만든다 |
-| `ops:vote`, `ops:family`, `ops:house`, `ops:names`가 같은 순서와 공용 연결 절차를 쓴다 | 사용법만 틀려도 운영 DB에 연결하던 같은 결함이 있었다. 공용 함수를 쓰면 진입점은 주입만 한다 |
+| `ops:vote`, `ops:family`, `ops:house`, `ops:account`, `ops:names`가 같은 순서와 공용 연결 절차를 쓴다 | 사용법만 틀려도 운영 DB에 연결하던 같은 결함이 있었다. 공용 함수를 쓰면 진입점은 주입만 한다 |
 | `ops:family`의 두목이 실제로 있는지는 연결한 뒤에 확인한다 | DB에서 찾아야만 맞는지 알 수 있다 |
 | 호스트로 잘못 읽힌 비밀번호 조각은 코드로 가리지 않는다 | 스킴이 없어 평범한 호스트와 구분할 수 없다. 모든 호스트를 가리면 어느 DB인지 알 수 없다 |
 | 접속 문자열은 뒤에 오는 다른 `@`까지 넓게 가린다 | 오류 줄은 운영자가 복사해 공유한다. 문구를 조금 잃는 편이 안전하다 |
@@ -259,7 +259,7 @@
 | `packages/server/src/world/roomFlags.relect.data.test.ts` | 실데이터의 투표소 방 |
 | `packages/server/src/ws/voteLiveWorld.integration.test.ts` | 실소켓·실 Mongo: 열기 → 확정 → 다시 열기 → 안건 교체 |
 | `packages/client/src/commandLine/composerVote.test.ts`·`.property.test.ts`·`interpretVoteCommand.test.ts`·`interpretCommandLine.vote.property.test.ts` | composer 갈래, 입력란 해석 |
-| `packages/client/src/components/describeVoteEvent.test.ts`·`GameLog.vote.test.tsx`·`packages/client/src/App.vote.test.tsx` | 문구, 공백 보존, 화면 배선 |
+| `packages/client/src/components/describeVoteEvent.test.ts`·`GameLog.vote.test.tsx`·`packages/client/src/App.vote.test.tsx` | 문구, 공백 보존, 화면 연결 |
 
 ## 범위 밖
 

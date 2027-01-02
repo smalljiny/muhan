@@ -22,7 +22,7 @@ export const OPTIONS: OptionsEvent = {
 export const RECALL_SET = { type: 'character:optionSet', option: 'familyRecall', outcome: 'set' }
 export const cleared = (option: string) => ({ type: 'character:optionCleared', option })
 
-export const SHOP = { type: 'shop:list', items: [{ name: '단검', price: 30 }] }
+export const SHOP = { type: 'shop:list', items: [{ name: '단검', price: 30, kind: null }] }
 
 export function renderWith(...events: readonly unknown[]) {
   const user = userEvent.setup()

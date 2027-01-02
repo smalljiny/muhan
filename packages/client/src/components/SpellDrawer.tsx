@@ -1,12 +1,14 @@
 // 배운 주문을 고르는 서랍(web-client-spell-drawer 스펙 §3.3). 주문을 누르면 입력줄에 이름을 채우고, 대상은 추천 버튼이
 // 맡는다. 고른 주문은 따로 들지 않고 입력줄의 글로 정하므로 이름을 직접 쳐도 고른 것이다.
+// 좁은 화면에서는 여는 버튼이 메뉴 안에 있어, 서랍에 스크롤해도 남는 `닫기`를 둔다.
 // 서버가 받지 않을 주문만 막는다. 보내는 버튼이 아니라 연결이 끊긴 동안에도 고를 수 있다.
 import { useId } from 'react'
 
 import { longestCalled } from '../commandLine/suggestions'
 import type { KnownSpells } from '../transport/knownSpellsState'
-import { isPointerClick, isRepeatedClick } from './pressOnce'
+import { isPointerClick, isRepeatedClick, swallowRepeatedPress } from './pressOnce'
 import styles from './SpellDrawer.module.css'
+import type { FocusHandlers } from './useFocusKeeper'
 
 type KnownSpell = KnownSpells[number]
 
@@ -18,6 +20,10 @@ export interface SpellDrawerProps {
   text: string
   /** 입력줄을 이 글로 바꾼다. 고른 주문을 다시 누르면 빈 글이다. byPointer는 마우스나 손가락으로 눌렀는지다. */
   onFill: (text: string, byPointer: boolean) => void
+  /** 있을 때만 `닫기`를 그린다. */
+  onClose?: (() => void) | undefined
+  /** `닫기`에 건다. */
+  closeFocusHandlers?: FocusHandlers
 }
 
 const GROUPS = [
@@ -75,7 +81,14 @@ function SpellGroup({ label, spells, mana, picked, onFill }: SpellGroupProps) {
   )
 }
 
-export function SpellDrawer({ spells, mana, text, onFill }: SpellDrawerProps) {
+export function SpellDrawer({
+  spells,
+  mana,
+  text,
+  onFill,
+  onClose,
+  closeFocusHandlers,
+}: SpellDrawerProps) {
   const picked = pickedSpell(spells, text)
   const groups = GROUPS.map(({ group, label }) => ({
     label,
@@ -83,6 +96,22 @@ export function SpellDrawer({ spells, mana, text, onFill }: SpellDrawerProps) {
   })).filter((it) => it.spells.length > 0)
   return (
     <div role="group" aria-label="주문 고르기" className={styles.drawer}>
+      {onClose !== undefined && (
+        <button
+          {...closeFocusHandlers}
+          type="button"
+          className={styles.close}
+          // 메뉴의 `주문`을 이어 누른 둘째 click이 방금 연 서랍을 도로 닫지 않게 한다.
+          onClick={(event) => {
+            if (isRepeatedClick(event)) return
+            // 서랍이 닫히면 그 자리로 로그가 내려온다.
+            swallowRepeatedPress()
+            onClose()
+          }}
+        >
+          닫기
+        </button>
+      )}
       {groups.map((it) => (
         <SpellGroup key={it.label} {...it} mana={mana} picked={picked} onFill={onFill} />
       ))}

@@ -161,10 +161,10 @@ offensive effect는 **명중 굴림을 하지 않는다**(주문은 auto-hit). �
 
 **데미지 적용 순서**(`applySpellDamage`, magic1.c:1096-1170 원본):
 
-1. `dmg = max(1, dice(ndice, sdice, pdice+bns))` — `max(1)`은 저항 前.
+1. `dmg = max(1, dice(ndice, sdice, pdice+bns))` — `max(1)`은 저항 전.
 2. **마법저항 감산** — 대상이 마법저항(몬스터 MRMAGI, 사람 PRMAGI)을 가졌을 때만: `dmg -= trunc(dmg*2*min(50, piety+int)/100)`. `piety+int≥50`이면 완전 무효(dmg 0). 재-clamp 금지(0 데미지 보존). 사람 대상은 `PlayerCombatState.piety + effectiveIntelligence`를 쓴다(magic1.c:1117-1121, pvp-spell-debuff-opening D4). 자기 대상은 감산이 없다.
 3. no-op 가드 — `hpBefore < 1`(이미 사망)이면 차감·death·ledger 없이 반환(재진입 death 재실행 방지).
-4. 오버킬 캡 `m = min(hpBefore, dmg)`(저항 後·차감 前).
+4. 오버킬 캡 `m = min(hpBefore, dmg)`(저항 후·차감 전).
 5. ledger 누적 `accumulateDamage(casterId, m)` — creature 대상만.
 6. `hp -= dmg`(원본 참조 in-place — 스냅샷이 아니라 `instance.hpcur`/`state.hpCurrent`).
 7. `hp < 1`이면 death seam(`fireDeath`) **정확히 1회** — combat 근접과 공유하는 death seam을 재사용해 사망 경로가 갈라지는 것을 막는다.
@@ -180,7 +180,7 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
 3. **시전 게이트**: `evaluateGate`(mana → knowledge, `requiredClasses` 없음)만 평가한다. 실패는 곧 `'none'`(오라클 `return 0`과 동치). tier5 공격주문 4종(SICEBL·STHUND·SEQUAK·SFLFIL)의 도술사 전용 검사("도술사만 쓸 수 있는 마법", magic1.c:900)는 게이트가 아니라 `offensiveSpell`이 주사위 직후에 한다(아래 §공통 시전 코어). 비-MAGE·비-INVINCIBLE 몬스터(88종이 오탑재)는 마나·`spell_fail`·주사위를 소비한 뒤 피해 없이 `'none'`(근접 진행)으로 끝난다.
 4. **공통 코어 위임**: 게이트 통과 시 `castOffensiveAt`이 마나 소비 → `spell_fail`(클래스 필터 없음, magic1.c:1086-1091 — MAGE·CLERIC 몬스터도 실패 가능) → `offensiveSpell`을 수행한다. `failed`·`mage-only`는 마나 소비를 유지한 채 `'none'`이고, `hit`이면 `'cast'`다.
 
-몬스터 시전 경로는 전투 AI `crtSpell`과 대화 주문 행동 `ws/handlers/talkCast.ts` 둘이다. 대화 경로는 같은 코어를 `toCaster(creature)`로 부르며 상세는 [`monster-talk.md`](monster-talk.md) §주문 행동이 소유한다.
+몬스터 시전 경로는 전투 AI `crtSpell`과 대화 주문 행동 `ws/handlers/talkCast.ts` 둘이다. 대화 경로는 같은 코어를 `toCaster(creature)`로 부르며 상세는 [`monster-talk.md`](monster-talk.md) §주문 행동이 담당한다.
 
 ### 공통 시전 코어 (`castOffensive`)
 
@@ -188,12 +188,12 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
 
 **`castOffensiveAt(caster, casterId, target, spellNo, osp, ctx)`** — 순서가 계약이다(magic1.c:1086-1132).
 
-1. 불변식 검사(`osp.spellNo === spellNo`, 핸들러 존재)를 부수효과 前에 끝낸다. 위반이면 마나·난수를 건드리지 않고 throw한다.
+1. 불변식 검사(`osp.spellNo === spellNo`, 핸들러 존재)를 부수효과 전에 끝낸다. 위반이면 마나·난수를 건드리지 않고 throw한다.
 2. 마나 소비 `mpCurrent -= osp.mp`(write-through). `delivery`가 `cast`일 때만 한다.
 3. `spellFail` 굴림. 실패하면 `{kind:'failed'}`(마나 소비 유지).
 4. `offensiveSpell` — 피해 주사위 → tier5 도술사 검사(gated 한정) → 마법저항 → 오버킬 캡 → 장부 누적(`accumulateDamage`) → 적대 등록(`registerEnemy`) → HP 차감 → 사망 seam. 도술사 검사에 걸리면 `{kind:'mage-only'}`, 아니면 `{kind:'hit', outcome}`이다.
 
-`registerEnemy`는 creature 대상 명중에서 장부 누적 직후·HP 차감과 사망 seam 前에 시전자를 적대 리스트에 올린다.
+`registerEnemy`는 creature 대상 명중에서 장부 누적 직후·HP 차감과 사망 seam 전에 시전자를 적대 리스트에 올린다.
 
 **`castOffensiveSelf(caster, spellNo, osp, selfState, ctx)`** — 플레이어 자기대상(magic1.c:894-1015). 대상 경로와 같은 `computeBns`(방 상성 포함)·도술사 판정을 쓰되 `spell_fail`·마법저항·장부·성장·사망이 없다. 순서는 피해 주사위(`max(1)`) → 도술사 검사(걸리면 `{kind:'mage-only'}`, HP·MP 불변) → HP 차감 → **마나 소비(피해 뒤)** → HP가 1 미만이면 1로 클램프(`{kind:'self', dmg, clampedToOne}`)다. 자기대상은 사망하지 않는다.
 
@@ -225,7 +225,7 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
 | `creature`(`instanceId`) | 몬스터 id 리졸버만 부른다. MUNKIL이면 같은 거부 문구, 미해석이면 "그런 것은 여기에 존재하지 않습니다."이며 플레이어 해석으로 넘어가지 않는다 |
 | `player`(`characterId`) | 사람 id 리졸버만 부른다. 해석 뒤 판정은 `name` 경로의 플레이어 갈래와 같다 |
 
-플레이어가 해석되면 자기 자신 지목은 없음("그런 것은 여기에 존재하지 않습니다.")으로 처리하고(D15), 다른 플레이어는 `{kind: 'player', characterId}`로 돌려 PvP 게이트로 넘긴다(pvp-spell-debuff-opening). 이름 질의는 EUC-KR 바이트 길이가 2 미만이면 사람 후보를 없음으로 처리한다(magic1.c:1035, [name-matching.md](name-matching.md) §주문 대상 이름 질의 길이 경계). id 지목은 길이 검사가 없다. 미해석 사람도 없음이다. 사람 대상의 게이트·실행·통지는 아래 §공격 주문의 사람 대상을 따른다. id 리졸버는 이름 리졸버와 같은 가시성 게이트·후보 자격을 쓴다([name-matching.md](name-matching.md) §id 지목).
+플레이어가 해석되면 자기 자신 지목은 없음("그런 것은 여기에 존재하지 않습니다.")으로 처리하고(D15), 다른 플레이어는 `{kind: 'player', characterId}`로 돌려 PvP 게이트로 넘긴다(pvp-spell-debuff-opening). 이름 질의는 EUC-KR 바이트 길이가 2 미만이면 사람 후보를 없음으로 처리한다(magic1.c:1035, [name-matching.md](name-matching.md) §주문 대상 이름 질의 길이 경계). id 지목은 길이 검사가 없다. 미해석 사람도 없음이다. 사람 대상의 게이트·실행·통지는 아래 §공격 주문의 사람 대상을 따른다. id 리졸버는 이름 리졸버의 가시성 게이트·후보 자격을 쓰고, 몬스터 id 리졸버는 숨은 몬스터(`MHIDDN`)도 거른다([name-matching.md](name-matching.md) §id 지목).
 
 **재시전 대기시간**(`spellCooldownSeconds`): CLERIC·MAGE·CARETAKER 3초, DM·SUB_DM 0초, 그 외(INVINCIBLE 포함) 5초(magic1.c:103-112). **`hit`·`self`·`restored`·`debuffed`(적용)·`buffed`에만** 걸고 `failed`·`mage-only`·반탄·면역·거부에는 걸지 않는다(`restored`는 §지원 주문 경로, `debuffed`는 §디버프 주문 경로, `buffed`는 §버프 주문 경로). 시각은 등록 전투상태의 `nextCastAt`에 두며 **영속하지 않는다**(D6) — 다시 로그인하면 이어지고(#426) 서버를 다시 시작하면 사라진다.
 
@@ -292,7 +292,7 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
   - 사람 지목은 이름(`target`)이든 id(`characterId`)든 같은 단계를 탄다. `resolveNamedPlayer`는 첫 단계(후보 characterId 찾기)만 selector에 따라 이름 리졸버와 id 리졸버 중 하나를 고르고, 이후 자기 판정 → 라이브 → 이름 해석 단계는 같은 코드를 탄다. 방을 떠난 사람의 id는 후보로 찾히지 않아 대상 없음으로 거부한다. 몬스터 id(`instanceId`)는 `room`을 뺀 모든 종류에서 대상 없음이다(자기 시전으로 바뀌지 않는다).
   - `single`: 대상이 없으면 자기 시전. 이름 또는 id를 주면 같은 방 플레이어 리졸버로 찾고, 찾은 id가 시전자면 자기 시전, 다른 플레이어면 타인 시전이다. 못 찾으면(몬스터 이름·몬스터 id 포함) 주문별 대상 없음 문구로 거부한다.
   - `room`(전회복): 대상 인자를 무시하고(떠난 사람의 id나 몬스터 id여도) 방 점유자 중 라이브 플레이어 전원(시전자 포함, 도착 순서)을 대상으로 한다. HP 0 점유자는 목록에서 뺀다(아래 HP 0 대상).
-  - `restore`(도력반): 대상이 없으면 class ≥ CARETAKER(10)만 자기 시전을 허용하고 그보다 낮으면 "자신에게 외울수 없습니다."(`selfForbidden`)로 거부한다. 도력반의 클래스 게이트가 INVINCIBLE(9) 이상만 통과시키므로 이 거부에 실제로 닿는 클래스는 INVINCIBLE뿐이다. 대상을 주면 다른 플레이어만 허용하고 자기 자신(이름이든 id든)·부재는 대상 없음으로 거부한다.
+  - `restore`(도력반): 대상이 없으면 class ≥ CARETAKER(10)만 자기 시전을 허용하고 그보다 낮으면 "자신에게 외울수 없습니다."(`selfForbidden`)로 거부한다. 도력반의 클래스 게이트가 INVINCIBLE(9) 이상만 통과시키므로 이 거부에 실제로 닿는 클래스는 INVINCIBLE뿐이다. 대상을 주면 다른 플레이어만 허용하고 자기 자신(이름이든 id든)이나 찾지 못한 경우는 대상 없음으로 거부한다.
   - **HP 0 대상(#234)**: 시전 시점에 실효 HP가 0 이하인 라이브 플레이어는 지원 주문 10종(해제 3종 포함) 모두에서 지목할 수 없는 상태로 다룬다. 사망 처리 중인 대상을 회복·해제하지 않기 위해서다. 실효 HP는 등록된 전투상태의 `hpCurrent`가 있으면 그것, 없으면 라이브 문서 `hpCurrent`다(D10, `applySupportEffect` 기준값과 같은 출처). 판정은 `SupportTargetDeps.hasPositiveHp(characterId)`가 맡고 `isLive`와 분리한다.
     - `single`: 자기 시전(대상 없음·자기 지목)에서 시전자 HP가 0이거나, 타인 지목에서 대상 HP가 0이면(`isLive` 검사 바로 뒤) 주문별 `noTarget` 문구로 거부한다.
     - `restore`: 대상 없음 + class < CARETAKER는 기존대로 `selfForbidden`이 우선한다. 대상 없음 + class ≥ CARETAKER에서 시전자 HP가 0이면 `noTarget`으로 거부한다. 자기 지목은 기존대로 `noTarget`이다.
@@ -305,12 +305,12 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
   - 기준값은 등록된 전투상태의 HP·MP가 있으면 그것, 없으면 라이브 문서 값이다(D14). 상한은 `resolveHpMax`·`resolveMpMax`다. `heal`·`restore`는 가산 뒤 상한으로 자르고, `fullHeal`은 `hp = hpMax`, `restore`의 `manaRestored`는 `mp = mpMax`, `cure`는 `clearPoison`·`clearDisease`·`clearBlind`(자원 불변)다.
   - 쓰기 순서는 (전투상태 in-place 갱신) → `applyVitals`로 새 문서 → `liveRegistry.register` → `refreshCombatState`(플래그 재합성 — 개안술이면 PBLIND가 꺼진다, D15) → (대상 ≠ 시전자) `markCharacterDirty` 1회 → 대상 `character:stats` 송신이다. 시전자가 대상이면 마킹·stats는 시전자 응답 단계가 1회씩 맡는다.
   - 반환값은 반영 여부 boolean이다. 라이브 미등록 대상(시전 사이 이탈)은 아무것도 쓰지 않고 로그만 남기고 `false`를 돌려준다. 호출부는 `true`인 대상(시전자 제외)만 `magic:received` 수신자 목록으로 삼는다.
-- **핸들러 순서**(`createCastSupport`): ① 전투상태 순수 조립 → `checkSupportGates` → `resolveSupportTarget`(거부 갈래는 부작용 없이 `error{rule_rejected}`, id 반향) → 일일 판정(`spell.dailyLimit`이 있고 class < CARETAKER일 때만, 거부면 부작용 없이 `error{rule_rejected}`) → ② `combatRegistry.register` → `castSupport` → ③ 시전자 마나·일일 카운터를 문서에 되쓰기(`applyVitals` → 같은 `register` 호출에 `dailyUses` 포함) → ④ `restored`이면 대상 반영 → ⑤ 시전자 재조회·`refreshCombatState`·`markCharacterDirty` 1회 → ⑥ 송신. ②~⑥은 `executeSupportSpell`이 `delivery`와 함께 맡고 `{ succeeded, events }`를 돌려준다. 대기시간은 실행기 밖이다 — CAST 래퍼(`createCastSupport`)가 `succeeded`일 때 `stampSpellCooldown`으로 쓴다(공격·버프·디버프 래퍼도 같다). 시전자 = 대상일 때 ③이 ④보다 먼저라 마나 차감 위에 회복이 얹힌다.
+- **핸들러 순서**(`createCastSupport`): ① 전투상태 순수 조립 → `checkSupportGates` → `resolveSupportTarget`(거부 갈래는 부작용 없이 `error{rule_rejected}`, id 반향) → 일일 판정(`spell.dailyLimit`이 있고 class < CARETAKER일 때만, 거부면 부작용 없이 `error{rule_rejected}`) → ② `combatRegistry.register` → `castSupport` → ③ 시전자 마나·일일 카운터를 문서에 되쓰기(`applyVitals` → 같은 `register` 호출에 `dailyUses` 포함) → ④ `restored`이면 대상 반영 → ⑤ 시전자 재조회·`refreshCombatState`·`markCharacterDirty` 1회 → ⑥ 송신. ②~⑥은 `executeSupportSpell`이 `delivery`와 함께 맡고 `{ succeeded, events }`를 돌려준다. 대기시간은 실행기 밖이다 — CAST 래퍼(`createCastSupport`)가 `succeeded`일 때 `stampSpellCooldown`으로 쓴다(공격·버프·디버프 래퍼도 같다). 시전자 = 대상일 때 ③이 ④보다 먼저라 마나 차감 뒤에 회복이 적용된다.
 - **재시전 대기시간**: `restored`일 때만 걸고, ④의 `refreshCombatState`가 등록 객체를 교체했을 수 있어 `combatRegistry`에서 **다시 읽은** 상태에 `nextCastAt = now + spellCooldownSeconds(class)`를 쓴다. `failed`와 모든 거부는 걸지 않는다(D11). 효과가 반영됐어도 ⑤의 시전자 재조회가 실패하면(`error{internal}`) `succeeded`가 거짓이라 대기시간을 걸지 않는다. 도력반의 "아무 반응 없음"(`manaRestored: false`)도 성공이라 건다.
 - **송신과 응답**: 시전자는 `[magic:cast, character:stats]`를 핸들러 반환으로 받는다(`failed`면 `magic:cast failed`가 첫 항목). 대상 플레이어는 **`character:stats` → `magic:received`** 순서로 받는다(④의 stats가 ⑥의 received보다 먼저). `magic:observed`는 `broadcastToObservers`로 보내되 `alsoExclude`에 received 수신자를 넣어 중복을 막는다. 자기 시전은 시전자 외 방 전원에게 target self, 타인 시전은 시전자·대상을 뺀 방 전원에게 target player, 전회복은 보내지 않는다(시전자 외 전원이 `magic:received`를 받는다). `failed`는 시전자에게만 알린다. 와이어 형태는 [protocol-events.md](protocol-events.md)를 따른다.
 - **송신 격리**: 대상 stats 송신(`applySupportEffect`)과 `magic:received`(수신자별)는 `isolateCall`로 감싸고, `magic:observed`는 `broadcastToObservers`가 하위 단계별로 격리한다. 어느 송신이 던져도 남은 대상 반영·대기시간·응답은 이어진다.
 - **완치 일일 제한(#232)**: 오라클 `dec_daily(DL_FHEAL)`(misc.c:495)를 `magic/dailyLimit.ts`가 순수 이식한다. `SUPPORT_SPELLS`의 완치 행이 `dailyLimit: 'fullHeal'`과 `messages.daily`를 싣는다(표가 규칙의 단일 출처).
-  - **함수**: `fullHealDailyMax(level) = max(10, 10 + trunc((trunc((level+3)/4) - 5)/3))`(C 정수 나눗셈 = 0 쪽 절삭). `seoulDayKey(epochSec)`는 Asia/Seoul `YYYY-MM-DD` 키다(D1). `consumeDaily(counter, max, nowEpochSec)`는 날짜 키가 다르면 `{cur: max, lastReset: now}`로 리셋하고, `cur == 0`이면 `allowed: false`, 아니면 `cur - 1`로 `allowed: true`를 돌려준다. 입력 객체를 변형하지 않고 새 객체를 `next`로 돌려준다.
+  - **함수**: `fullHealDailyMax(level) = max(10, 10 + trunc((trunc((level+3)/4) - 5)/3))`(C 정수 나눗셈 = 0 쪽 버림). `seoulDayKey(epochSec)`는 Asia/Seoul `YYYY-MM-DD` 키다(D1). `consumeDaily(counter, max, nowEpochSec)`는 날짜 키가 다르면 `{cur: max, lastReset: now}`로 리셋하고, `cur == 0`이면 `allowed: false`, 아니면 `cur - 1`로 `allowed: true`를 돌려준다. 입력 객체를 변형하지 않고 새 객체를 `next`로 돌려준다.
   - **아이템 경로**: 원본이 `dec_daily`를 `how`와 무관하게 먼저 부르고 거부만 CAST에 걸므로, 아이템 경로(마셔·읽어·zap)는 거부 없이 실행기가 시전자 반영 단계에서 카운터를 1 줄인다(`allowed`와 무관하게 `next`를 쓴다). CARETAKER↑는 줄이지 않는다.
   - **판정 위치**: 대상 해석 뒤·마나 차감 전이다(D5). 대상 없음이 일일 거부보다 먼저이고, 일일 거부면 마나·대기시간·카운터가 불변이다. class < CARETAKER에만 적용한다. CARETAKER↑는 판정도 차감도 하지 않는다(D6).
   - **거부 문구**: `당신의 몸이 너무 피곤해 이 주술을 더 이상 펼칠 수 없습니다.`(오라클 원문, `error{rule_rejected}`). 프로토콜 변경은 없다.
@@ -447,7 +447,7 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
 - **실행**(`castBuff(caster, rule, target, ctx)`, 순수 — 유일한 부작용은 시전자 `mpCurrent` write-through): ① `failRoll`이면 spell_fail을 굴리고 실패면 마나를 차감한 뒤 `failed` ② `inCombatReject`가 있고(은둔법) 전투 중이면 마나 불변으로 `rejected` ③ 마나를 차감 ④ 효과 핸들러가 `until = now + dur`을 기록한 새 `Character`를 만들어 `applied`(`dur`, 시전 방 RPMEXT 여부 `extended` 포함). 은둔법의 전투 중 검사는 spell_fail 뒤라 spell_fail이 실패하면 전투 중이어도 `failed`다. 전투 중 여부(`inCombat`)는 핸들러가 방 몬스터의 `enemies`에 시전자가 있는지(`isFightingInRoom`)로 미리 계산한다. 같은 버프를 다시 걸면 `until`을 새 값으로 덮어쓴다. 굴림 순서·차감 위치는 골든 fixture `buff_cast.json`이 고정한다.
 - **지속시간**: `computeBuffDur`(표준 11종)와 `computeSpecialBuffDur`(발광·은둔법·부양술)를 그대로 쓴다. 특수 3종은 오라클 식이 아니라 A6 §11 복원값이다(아래 차이 목록, [magic-progression.md](magic-progression.md) §G7).
 - **결과별 마나·대기시간**: 마나는 `failed`에서도 잃고 `rejected`·모든 거부에서는 그대로다. 재시전 대기시간은 `applied`에만 건다(오라클 `cast()`가 1을 돌려받을 때만 건다, magic1.c:104-112). `failed`와 은둔법 전투 중 거부는 걸지 않는다.
-- **대상 반영**(`applyBuffEffect(deps, targetId, next, now, casterId)`): 라이브 문서를 재조회해 `buffs`만 옮겨 쓴다(핸들러 입력은 해석 시점 스냅샷이라 다른 필드를 덮지 않는다). 쓰기 순서는 `liveRegistry.register` → `refreshCombatState`(전투상태 flags와 AC 재합성 — 수호진을 받은 전투 중 대상은 다음 판정부터 AC가 바뀐다) → 등록 전투상태의 HP·MP를 `applyVitals`로 얹어 다시 등록 → (대상 ≠ 시전자) `markCharacterDirty` 1회다. `character:stats`는 보내지 않는다. 버프가 스탯 스냅샷 필드(HP·MP·경험치·레벨·스탯·금)를 바꾸지 않기 때문이다. 라이브 미등록 대상(시전 사이 이탈)은 쓰지 않고 로그만 남기고 `false`를 돌려준다.
+- **대상 반영**(`applyBuffEffect(deps, targetId, next, now, casterId)`): 라이브 문서를 재조회해 `buffs`만 옮겨 쓴다(핸들러 입력은 해석 시점 스냅샷이라 다른 필드를 덮지 않는다). 쓰기 순서는 `liveRegistry.register` → `refreshCombatState`(전투상태 flags와 AC 재합성 — 수호진을 받은 전투 중 대상은 다음 판정부터 AC가 바뀐다) → 등록 전투상태의 HP·MP를 `applyVitals`로 반영해 다시 등록 → (대상 ≠ 시전자) `markCharacterDirty` 1회다. `character:stats`는 보내지 않는다. 버프가 스탯 스냅샷 필드(HP·MP·경험치·레벨·스탯·금화)를 바꾸지 않기 때문이다. 라이브 미등록 대상(시전 사이 이탈)은 쓰지 않고 로그만 남기고 `false`를 돌려준다.
 - **핸들러 순서**(`createCastBuff`): ① 전투상태 순수 조립(등록 상태 carry) → `checkBuffGates` → 주문명 조회 → ② `resolveBuffTarget`(거부는 부작용 없이 `error{rule_rejected}`, id 반향) → ③ `combatRegistry.register` → `castBuff` → ④ `rejected`면 `error{rule_rejected}` → ⑤ `applied`면 통지(**효과 반영 전**) → ⑥ `applyBuffEffect` → (은둔법) `concealed` → ⑦ 라이브 엔트리 재조회 → `applyVitals`(MP) → (`applied`) 등록 상태에서 다시 읽어 `nextCastAt = now + spellCooldownSeconds(class)` → `liveRegistry.register` → `refreshCombatState` → `markCharacterDirty` 1회 → ⑧ `[magic:cast(buffed 또는 failed), character:stats]` 반환. 영역 성장·적대 등록·`world:room`은 없다. 시전자 = 대상이면 ⑥과 ⑦이 같은 엔트리를 차례로 갱신한다(⑦이 ⑥ 결과를 재조회해 그 위에 MP를 쓴다). 버프 시전은 시전자의 투명을 풀지 않는다(D9).
 - **통지**: 반영 전에 보내는 이유는 오라클 은둔법이 문구를 낸 뒤 PINVIS를 켜기 때문이다(magic3.c:472→480, :528→531). 이 시점의 시전자·대상은 아직 투명이 아니라 은둔법 자신의 시전 통지는 걸러지지 않는다. 수신자는 [protocol-events.md](protocol-events.md)의 버프 수신자 표를 따른다.
   - 관찰자 `magic:buffObserved`는 `broadcastToObservers`로 시전자 외 점유자에게 보내되, 시전자 또는 플레이어 대상이 그 관찰자에게 투명(`isInvisibleTo`)이면 그 관찰자를 뺀다. 타인 시전의 대상은 `alsoExclude`로 빼고 따로 받는다.
@@ -459,7 +459,7 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
 - **범위 밖(미이식·후속)**: 비행 출구(XFLYSP)·부양 낙하·등반(#199), 주문감지·선악감지의 표시, 보마진의 플레이어 대상 주문 반감(PvP #248), 만료 통지와 DM 만료 예외. 아이템(scroll·wand·potion) 경로는 #205가 연결했다. 투명의 관찰자 이름 가리기("누군가")는 대상 통지(`actor: null`)와 채팅 화자(`chat:said` null 쌍)에만 있고 관찰자 이벤트·presence에는 노출 차단만 한다. 아이템 줍기 관찰 통지 `item:observed`와 잠력격발 관찰 통지 `combat:upDmgObserved`도 같은 필터를 지나 행위자가 투명이면 PDINVI 없는 관찰자에게 보내지 않는다(#259). 방 채팅 `chat:said`의 say·yell·pose 채널은 화자가 수신자에게 투명이면 `speakerCharacterId`·`speakerName`을 둘 다 `null`로 보내고 클라이언트가 `[채널] 누군가: 본문`으로 그린다(#259, 프로토콜 v25). 판정 실패 시에는 가림 쪽으로 처리한다.
   - **바꾸지 않는 경로(#259)**: 잡담 `broadcast` 채널은 원본 command4.c:550이 이름을 `%s`로 찍어 가리지 않는다. 몬스터 선공 `combat:aggro`는 원본 update.c:611-613이 표적을 `%S`로 찍어 이름을 가리지 않으며(io.c:669-671) MDINVI 게이트가 이미 있다(aggro.ts:78). `combat:round`는 플레이어 이름을 싣지 않는다.
   - **원본과 다른 점(#259)**: 줍기·잠력격발은 원본이 "누군가가 …"로 알리지만 포트는 송신을 생략한다(#229 D13과 같음). 채팅은 원본 문장형 대신 `[채널] 누군가: 본문` 한 줄이다.
-  - DM 투명(PDMINV)과 감지 관찰자에게 붙이는 "(*)" 표식은 이 경로 범위 밖으로 남는다. 광원·실명 게이트는 방 표시 투영기에 구현됐고(#129, [world-view.md](world-view.md) §광원·실명 게이트) 이 경로의 관찰 이벤트는 거르지 않는다.
+  - DM 투명(PDMINV)과 감지 관찰자에게 붙이는 "(*)" 표식은 이 경로 범위 밖으로 남는다. 광원·실명 게이트는 방 뷰 변환기에 구현됐고(#129, [world-view.md](world-view.md) §광원·실명 게이트) 이 경로의 관찰 이벤트는 거르지 않는다.
 
 **후속 이슈**: 공격·지원·디버프·버프 어느 표에도 없는 주문(빙의·귀환·소환·추적·천리안·전송)은 이 경로에서 ⑥으로 거부한다. 축지법·저주해소는 **#405 완료**(위 §저주해소·축지법)다. 회복·치유 8종(해독·개안술=영구 실명 해제 포함)은 **#228 완료**(위 §지원 주문 경로), 완치 일일 제한과 HP 0 대상 거부는 **#232·#234 완료**, 디버프 6종은 **#230 완료**(위 §디버프 주문 경로), 버프 14종과 투명 해제·가시성 필터는 **#229 완료**(위 §버프 주문 경로).
 
@@ -504,8 +504,9 @@ combat `createCombatTick`의 `castSpell?` 의존에 `crtSpell`을 주입한다. 
 
 ### 오라클과 다른 구현 (as-built)
 
-- **tier5 MAGE 전용 검사 시점(D5) — #221 해소**: 과거 포트는 `applyCastGate`가 마나 소비 前에 class로 막아 마나·굴림 소비가 오라클과 달랐다. 이제 몬스터·플레이어 모두 공통 코어 `castOffensiveAt`에서 오라클 순서(마나 소비 → `spell_fail` → 피해량 주사위(magic1.c:1093) → `class != MAGE && class < INVINCIBLE`이면 차단(1096-1115))를 따른다. 구 `applyCastGate` 기반 class 게이트는 공격 주문 경로에서 쓰지 않는다. #221은 이 변경으로 종결된다.
-- **적대 등록 순서(D5 표현 주의)**: 오라클은 적을 등록한 뒤 피해 장부를 누적하고, 포트는 장부 누적 뒤 `registerEnemy`한다. 둘 다 HP 차감·사망 前이고 서로 독립이라 관찰상 동등하다.
+- **tier5 MAGE 전용 검사 시점(D5) — #221 해소**: 과거 포트는 `applyCastGate`가 마나 소비 전에 class로 막아 마나·굴림 소비가 오라클과 달랐다. 이제 몬스터·플레이어 모두 공통 코어 `castOffensiveAt`에서 오라클 순서(마나 소비 → `spell_fail` → 피해량 주사위(magic1.c:1093) → `class != MAGE && class < INVINCIBLE`이면 차단(1096-1115))를 따른다. 구 `applyCastGate` 기반 class 게이트는 공격 주문 경로에서 쓰지 않는다. #221은 이 변경으로 종결된다.
+- **적대 등록 순서(D5 표현 주의)**: 오라클은 적을 등록한 뒤 피해 장부를 누적하고, 포트는 장부 누적 뒤 `registerEnemy`한다. 둘 다 HP 차감·사망 전이고 서로 독립이라 관찰상 동등하다.
+- **명중한 대상의 체력 막대(#553)**: 남에게 건 공격 주문이 맞으면 원본(magic1.c:1252)처럼 시전자에게만 막대를 보인다. `magic:cast{hit}`의 `targetHealth`이고 두루마리와 지팡이도 같다. 자신에게 건 공격 주문과 독약의 막대(magic1.c:1000, :1006)는 그리지 않는다. 기준은 [combat.md](combat.md) §대상의 체력 막대다.
 - **주문별 묘사 미이식(D9)**: 오라클은 주문별로 다른 시전·피격 묘사를 출력하나, 포트는 `magic:cast`·`magic:observed` 공통 구조 이벤트 하나로 표현하고 문구는 클라이언트 `describeEvent`가 만든다.
 - **대명사(D12)**: 성별 플래그(MMALES·PMALES)가 없어 공격 경로 MUNKIL 거부 문구의 대상은 "그것"(근접 공격과 같은 결), 관찰자에게 보이는 자기대상 문구는 "자신에게"로 고정한다. 디버프 경로는 다르다(아래 #230 대명사 항목).
 - **MMGONL·MENONL 미적용(D14)**: 마법/비마법 한정 몬스터 플래그를 공격 주문 경로에서 검사하지 않는다. 오라클 `offensive_spell`도 검사하지 않으며, 마법만 통하는 몬스터에 주문이 통하는 것이 원 의도다.
@@ -519,7 +520,7 @@ combat `createCombatTick`의 `castSpell?` 의존에 `crtSpell`을 주입한다. 
 - **지원 주문: 자기 이름 지목은 자기 시전(#228 D3)**: 오라클은 자기 이름을 타인 분기로 보내 시전자 본인에게 "자신에게"와 "당신에게" 두 문구를 모두 출력한다. 포트는 `single` 주문에서 자기 이름을 자기 시전으로 처리해 같은 결과를 구조화 이벤트 하나(`magic:cast restored` target self)로 표현한다. 도력반만 오라클이 자기 지목을 명시적으로 거부하므로 자기 이름을 대상 없음으로 처리한다. 대상 탐색은 플레이어만 대상으로 하고 몬스터 이름은 대상 없음 거부다(오라클 개안술은 몬스터에 걸면 MBLIND(49) 대신 MMAGIO(42)를 지우는 버그가 있다, magic8.c:158). 이 처리는 D12와 겹쳐 의도한 편차를 하나 만든다. INVINCIBLE이 원기회복에 자기 이름을 지목하면 오라클은 타인 공식(INVINCIBLE 항 없음)으로 굴리지만 포트는 자기 시전 공식(`2*L4 + mrand` 보너스 포함)으로 굴려 회복량이 더 크다. 영향은 INVINCIBLE 한 클래스의 원기회복 한 주문뿐이다.
 - **지원 주문: 묘사 문구 미이식(#228 D5)**: 오라클의 주문별 시전·수신 묘사문은 이식하지 않고, 클라이언트 `describeEvent`가 효과별 공통 한 줄(`heal`·`fullHeal`·`restore`·`cure`·`uncurse`·`teleport`)만 만든다. 거부 문구는 주문별 원문을 쓴다(D6).
 - **지원 주문: spell_fail과 대상 해석의 순서(#228 D10)**: 오라클은 원기회복·해독 등에서 대상 해석 전에 spell_fail을 굴리나, 포트는 대상 해석(부작용 없음)을 먼저 하고 실행 단계에서 굴린다. 포트 핸들러는 거부 갈래에 부작용을 두지 않는 불변식을 지킨다. 그래서 대상 없음으로 거부되는 시전은 마나·rng를 소비하지 않는다.
-- **지원 주문: 재시전 대기시간 거부 갈래(#228 D11)**: 대기시간은 `restored`에만 건다. 오라클은 반환값이 0이 아닐 때 건다(magic1.c:103-112)라 전회복의 클래스 거부(PROMPT 반환)에도 걸리지만, 포트는 거부 갈래에 부작용이 없어 걸지 않는다. 도력반의 "아무 반응 없음"(마나 미회복)은 성공이라 건다.
+- **지원 주문: 재시전 대기시간 거부 갈래(#228 D11)**: 대기시간은 `restored`에만 건다. 오라클은 반환값이 0이 아닐 때 걸어서(magic1.c:103-112) 전회복의 클래스 거부(PROMPT 반환)에도 걸리지만, 포트는 거부 갈래에 부작용이 없어 걸지 않는다. 도력반의 "아무 반응 없음"(마나 미회복)은 성공이라 건다.
 - **지원 주문: 전회복 회복량 하한(#228 D13)**: 오라클 room_vigor에는 `MAX(1)`이 없어 신앙 보너스가 음수면 HP가 줄지만, 포트는 `amount = max(0, 굴림)`으로 HP가 줄지 않게 한다.
 - **지원 주문: 원기회복 INVINCIBLE 보너스(#228 D12)**: 자기 시전에만 붙인다(`mendHeal`의 `selfCast`). 오라클 타인 시전 공식에는 `class >= INVINCIBLE` 항이 없다. 몬스터 자기치유는 `selfCast`가 미지정(= true)이라 동작이 바뀌지 않는다.
 - **지원 주문: PINVIS 해제 없음(#228 D16)**: 지원 시전은 투명을 해제하지 않는다. 오라클 지원 10종 함수에도 `F_CLR(ply_ptr, PINVIS)`가 없어 같다. 은신(PHIDDN)은 공격 주문과 같이 대기시간 통과 뒤 해제한다(#247). 지원 대상 거부여도 풀린다.
@@ -530,9 +531,9 @@ combat `createCombatTick`의 `castSpell?` 의존에 `crtSpell`을 주입한다. 
 - **디버프 주문: 대상 해석이 먼저(#230, #228 D10 승계)**: 오라클 혼동·실명·공포·봉합구는 모두 대상 탐색 전에 spell_fail을 굴린다(magic3.c:699-703, magic8.c:215-219·337-339·475-477). 실명·공포·봉합구는 마나도 탐색 전에 잃고(magic8.c:215-223·328-330·466-468), 혼동은 spell_fail 실패 때만 탐색 전에 잃는다. 공포는 dur까지 탐색 전에 굴린다(magic8.c:328-336). 이혼대법·백치술은 탐색 전에 dur·loss를 굴린다(magic8.c:688-690, magic7.c:483-484). 포트는 부작용 없는 대상 해석을 먼저 하므로 대상 거부는 마나·rng를 쓰지 않고, 이혼대법 dur·백치술 loss도 대상 해석 뒤에 굴린다. 대상이 정해진 뒤의 굴림 순서는 오라클과 같다.
 - **디버프 주문: 백치술 몬스터 탐색 버그 수정(#230 D5, loud divergence)**: 오라클 백치술은 몬스터 탐색에서 `find_crt(…, cmnd->str[2], cmnd->str[2])`로 서수 인자 자리에 문자열 포인터를 넘긴다(magic7.c:497-498). `find_crt`는 `match == val`일 때만 찾으므로 as-shipped 백치술은 몬스터를 찾지 못하고 항상 "그런 사람이 존재하지 않습니다 ."를 낸다. 포트는 형제 함수 다섯 곳(`cmnd->val[2]`)처럼 서수를 넘겨 몬스터를 찾는다. DM 전용 주문이라 일반 플레이어에게 영향이 없다.
 - **디버프 주문: 자기 시전 미연결(#230 D3)**: 오라클은 대상 없이 시전하면 6종 모두 자기에게 건다(`cmnd->num == 2`). 포트는 자기 시전을 다루지 않아 "아직 쓸 수 없는 주문입니다."로 거부한다. 이 거부는 대상 해석 단계라 은신은 풀리고 마나·대기시간은 불변이다. 이혼대법·백치술에서 자기 이름·id 지목도 같은 문구로 거부한다(오라클은 자기 검사 없이 자신에게 건다, pvp-spell-debuff-opening D9).
-- **디버프 주문: 안전지대의 사람 대상 거부(#319)**: 오라클 여섯 함수에는 안전지대 판정이 없어 근접 공격과 공격 주문이 막히는 방에서도 디버프는 걸린다. 포트는 운영 정책(2026-12-25)에 따라 RNOKIL 방에서 다른 사람에게 거는 여섯 종을 CAST와 아이템 모두 거부한다. 운영자도 예외가 아니다. 거부하면 도력·대기시간·아이템·대상이 그대로이고 대상과 관찰자에게 알리지 않는다. CAST는 대상 해석 전에 은신을 풀고 혼동·실명·공포·봉합구는 투명도 풀므로 거부돼도 풀린 채다(다른 대상 거부와 같다). 아이템 경로는 대상 해석이 사전 게이트보다 먼저라 직업·대련장·백치술 두루마리 거부보다 안전지대 문구가 먼저 나온다. 몬스터가 거는 대화 주문은 그대로다.
+- **디버프 주문: 안전지대의 사람 대상 거부(#319)**: 오라클 여섯 함수에는 안전지대 판정이 없어 근접 공격과 공격 주문이 막히는 방에서도 디버프는 걸린다. 포트는 운영 정책(2026-12-25)에 따라 RNOKIL 방에서 다른 사람에게 거는 여섯 종을 CAST와 아이템 모두 거부한다. 운영자도 예외가 아니다. 거부하면 도력·대기시간·아이템·대상이 그대로이고 대상과 관찰자에게 알리지 않는다. CAST는 대상 해석 전에 은신을 풀고 혼동·실명·공포·봉합구는 투명도 푸므로 거부돼도 풀린 채다(다른 대상 거부와 같다). 아이템 경로는 대상 해석이 사전 게이트보다 먼저라 직업·대련장·백치술 두루마리 거부보다 안전지대 문구가 먼저 나온다. 몬스터가 거는 대화 주문은 그대로다.
 - **디버프 주문: PINVIS 해제(#230 → #229)**: 오라클 혼동·실명·공포·봉합구는 탐색 전에 시전자 투명을 풀고, 이 경로도 ⑧ 통과 직후 대상 해석 전에 푼다(위 §투명 해제). 이혼대법·백치술은 오라클도 풀지 않는다. 은신(PHIDDN)은 ⑥을 통과한 모든 시전에서 대기시간 통과 뒤 푼다.
-- **디버프 주문: 매혹 목록(#257, #230 OQ3 해소)**: 오라클 이혼대법은 시전자의 매혹 목록에 몬스터를 넣고(`add_charm_crt`), 그 몬스터는 시전자를 표적으로 할 때 시전·근접을 모두 하지 않는다. 포트는 `PlayerCombatState.charmList`로 이식한다. 목록은 세션 단위이고 저장하지 않으며(재조립 이월 `toCarry`로 유지, 사망 부활에도 이어짐), 몬스터 이름을 키로 쓴다. 이혼대법 적용 시(CAST·SCROLL·WAND) 추가하고, 몬스터가 처치되면 처치자 목록에서 그 이름 하나를 지운다. 정리는 사망 seam을 넓히지 않고 처치자를 쥔 세 처치 지점(반격·오프너·공격 주문)에서 `forgetCharmOnKill`로 한다([combat](combat.md) §MMAGIC 분기). MCHARM 만료 때는 지우지 않는다(오라클과 같다). 플레이어 대상 매혹(PCHARM)은 별도 필드(`charmedPlayers`·`charmedUntil`)로 이식했다(위 §사람 대상 효과). DM 매혹 목록 조회(`*charm`)는 범위 밖이다.
+- **디버프 주문: 매혹 목록(#257, #230 OQ3 해소)**: 오라클 이혼대법은 시전자의 매혹 목록에 몬스터를 넣고(`add_charm_crt`), 그 몬스터는 시전자를 표적으로 할 때 시전·근접을 모두 하지 않는다. 포트는 `PlayerCombatState.charmList`로 이식한다. 목록은 세션 단위이고 저장하지 않으며(재조립 넘김 `toCarry`로 유지, 사망 부활에도 이어짐), 몬스터 이름을 키로 쓴다. 이혼대법 적용 시(CAST·SCROLL·WAND) 추가하고, 몬스터가 처치되면 처치자 목록에서 그 이름 하나를 지운다. 정리는 사망 seam을 넓히지 않고 처치자를 쥔 세 처치 지점(반격·오프너·공격 주문)에서 `forgetCharmOnKill`로 한다([combat](combat.md) §MMAGIC 분기). MCHARM 만료 때는 지우지 않는다(오라클과 같다). 플레이어 대상 매혹(PCHARM)은 별도 필드(`charmedPlayers`·`charmedUntil`)로 이식했다(위 §사람 대상 효과). DM 매혹 목록 조회(`*charm`)는 범위 밖이다.
 - **디버프 주문: 대명사(#230 D7)**: 공격 경로는 "그것"으로 고정하지만(위 D12), 디버프 MUNKIL 문구는 몬스터 `flags`의 MMALES 비트로 "그"/"그녀"를 고른다. 인스턴스 `flags`가 디스크 hex를 그대로 싣고, "그것를"로는 문장이 깨지기 때문이다.
 - **디버프 주문: 혼동 "혼비백산합니다." 문구 없음(#230)**: MBEFUD 몬스터 근접의 피해 `/3`은 이미 있지만 라운드 통지에 오라클의 문구가 없다. 이 토픽은 추가하지 않는다.
 - **디버프 주문: 묘사 문구(#230 D13)**: 거부 문구는 서버 표의 오라클 원문이고, 적용·반탄·면역 묘사는 클라이언트 `describeEvent`가 주문별 오라클 원문으로 그린다. 백치술 손실량은 오라클도 대상에게만 출력하므로 시전자 문구에 싣지 않는다.
@@ -551,7 +552,7 @@ combat `createCombatTick`의 `castSpell?` 의존에 `crtSpell`을 주입한다. 
 | 스펙 | 구현 | 이유 |
 |---|---|---|
 | 와이어 변경은 공유 패키지와 클라이언트만 바꾼다 | 서버 `applySupportEffect.ts`의 `nextVitals`에도 두 kind 갈래를 함께 넣었다 | 빠짐없는 switch라 union만 넓히면 서버 타입 검사가 깨진다 |
-| 고칠 테스트 표에 없던 전수 단언 | `events.magic.test.ts`의 kind 정확 일치, `monsterCast.gates.test.ts`의 주문 수(31·24), `talkDeps.test.ts`의 키 목록, `talk.cast.test.ts`의 주문 상수와 의존 픽스처를 고쳤다 | 전체 목록을 고정하는 테스트라 두 주문이 들어오면 바뀐다 |
+| 고칠 테스트 표에 없던 전수 단언 | `events.magic.test.ts`의 kind 정확 일치, `monsterCast.gates.test.ts`의 주문 수(31·24), `talkDeps.test.ts`의 키 목록, `talk.cast.test.ts`의 주문 상수와 의존 fixture를 고쳤다 | 전체 목록을 고정하는 테스트라 두 주문이 들어오면 바뀐다 |
 | 대화 `afterResponse`는 HP가 1보다 작을 때만 있다고 보는 property 테스트를 언급하지 않음 | 축지법 성공도 허용하도록 고쳤다 | 대화 축지법은 응답 뒤에 이동한다 |
 | 실데이터 대화 분류의 `nothing`을 0으로 단언한다 | 그 줄을 지웠다 | 집계 함수가 없는 갈래의 키를 만들지 않는다 |
 | `TalkHandlerDeps`의 `spellWorld`는 대화 시전과 함께 넣는다 | 이동 의존을 만들 때 먼저 조립했다 | 대화 실행기도 `applySupportEffect`를 부르고 그 함수가 `spellWorld`를 요구한다 |
@@ -576,7 +577,7 @@ combat `createCombatTick`의 `castSpell?` 의존에 `crtSpell`을 주입한다. 
 |---|---|
 | 매혹 목록 키: 몬스터 이름(문자열) | 원본 조회(`is_charm_crt`)가 `strcmp`로 이름을 비교한다. 같은 이름의 다른 개체도 MCHARM이면 억제된다. 원본 삭제(`del_charm_crt`)는 포인터 일치 노드를 지우는데, 이름 키에서는 같은 이름 항목 하나를 지우는 것으로 근사한다. 포인터를 담지 않으므로 댕글링 노드는 생기지 않는다 |
 | 매혹 목록 저장: 저장하지 않음(라이브 전투상태) | 원본 목록은 `Ply[fd].extr`(접속 단위 부가 구조)에 있고 플레이어 파일에 쓰지 않는다 |
-| 매혹 목록 위치: `PlayerCombatState.charmList` + 재조립 이월 | 소비 지점(몬스터 라운드)의 표적 타입이고, 세션 동안 유지되는 다른 라이브 전투값과 같은 이월 경로를 쓴다 |
+| 매혹 목록 위치: `PlayerCombatState.charmList` + 재조립 넘김 | 소비 지점(몬스터 라운드)의 표적 타입이고, 세션 동안 유지되는 다른 라이브 전투값과 같은 넘김 경로를 쓴다 |
 | 굴림 소비: 시전 확률·근접 명중 굴림은 억제 여부와 무관하게 한다 | 원본은 굴림 뒤 `!p`로 막는다. 굴림 순서가 같아야 같은 시드에서 이후 굴림 결과가 원본과 맞는다 |
 | 근사 제거: MCHARM blanket no-cast 삭제 | 원본은 매혹한 사람이 아닌 표적에게는 MCHARM이어도 시전한다 |
 | 정리 범위: 처치자 목록에서만 삭제하고 만료 때는 삭제하지 않음 | 원본은 `die()`에서 처치자 목록만 지우고, MCHARM 만료(`update.c:277`)는 플래그만 지운다. 억제는 MCHARM을 함께 요구하므로 남은 이름은 MCHARM이 없으면 효과가 없다 |

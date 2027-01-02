@@ -27,6 +27,7 @@ import { F_ISSET } from '../world/hexFlags.js'
  * - 거부 문구(1~3행)는 `APPRAISE_MESSAGES`, 직업 게이트(1행)는 `isAppraiser`, 값(4~7행)은 `judgeAppraise`다.
  * - 서버는 값만 싣는다. 종류 이름·방어력 0 채움·특성 줄은 클라이언트가 그린다(D10).
  * - 원본 특성 판정 `strlen(str) > 11`(EUC-KR 바이트)은 "항목이 하나 이상"과 같아 traits 배열로 싣는다(D11).
+ * - 상점의 품목(`shop:list`)도 여기의 type 표로 상품의 종류를 정한다(`itemKind`).
  */
 
 /** 감정 거부 원문(끝 마침표 보존). */
@@ -66,7 +67,7 @@ const WEAPON_CLASS_BY_TYPE: Readonly<Record<number, AppraiseWeaponClass>> = {
 }
 
 // 무기 밖 type → 분류(command3.c:1014-1024). MONEY·CONTAINER2는 원본이 이름을 찍지 않는다.
-const CATEGORY_BY_TYPE: Readonly<Record<number, AppraiseCategory>> = {
+const CATEGORY_BY_TYPE: Readonly<Record<number, Exclude<AppraiseCategory, 'weapon'>>> = {
   [ARMOR]: 'armor',
   [POTION]: 'potion',
   [SCROLL]: 'scroll',
@@ -77,6 +78,17 @@ const CATEGORY_BY_TYPE: Readonly<Record<number, AppraiseCategory>> = {
   [LIGHTSOURCE]: 'light',
   [MISC]: 'misc',
   [CONTAINER2]: 'none',
+}
+
+/** 품목에 싣는 종류 — 이름을 적을 수 있는 분류만이다. 무기는 `weapon` 대신 무기 종류로 적는다. */
+type ItemKind = AppraiseWeaponClass | Exclude<AppraiseCategory, 'weapon' | 'misc' | 'none'>
+
+/** 물건 type의 종류. 감정이 `모르겠음`으로 적거나 아무것도 적지 않는 type과 표에 없는 수는 null이다. */
+export function itemKind(type: number): ItemKind | null {
+  const weaponClass = WEAPON_CLASS_BY_TYPE[type]
+  if (weaponClass !== undefined) return weaponClass
+  const category = CATEGORY_BY_TYPE[type]
+  return category === undefined || category === 'misc' || category === 'none' ? null : category
 }
 
 // 특성 비트 — 원본 strcat 순서(command3.c:1029-1034).

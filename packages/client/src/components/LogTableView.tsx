@@ -4,6 +4,7 @@
 // - 표마다 따로 메모하고 바뀌는 값은 쓰는 표에만 넘긴다. 가진 돈은 때마다 바뀌므로 품목 표만 받고, 고른 상품은 그
 //   상품이 있는 표만 받는다. 지금의 설정은 설정 표만 받는다.
 // - 글 목록과 글, 편지의 버튼은 명령을 보내고, 품목의 줄은 고른 상품을 알리기만 한다. 그래서 품목의 줄은 미연결이어도 쓴다.
+// - 편지를 지우는 콜백과 이어 누름의 막음은 편지 표에만 넘긴다. 글로 보내는 다른 버튼과 달리 편지의 id로 보내고, 먼저 묻는다(MailDeletion).
 // - 다른 방에서 받은 표의 버튼은 듣지 않는다. 지금 방의 다른 상점이나 게시판에 작용하고, 편지는 우체국에서만
 //   쓰기 때문이다. 초점을 둔 채 방을 옮겨도 초점을 잃지 않게 disabled 대신 aria-disabled로 알린다
 //   (docs/specs/transport-shell.md 「로그 안의 표」).
@@ -29,12 +30,14 @@ import {
 } from './logTable'
 import { CommandButton, TableButton, TableFrame, type TableButtonProps } from './LogTableParts'
 import styles from './LogTableView.module.css'
+import type { MailDeletionCallbacks } from './MailDeletion'
 import { MailLogTable } from './MailLogTable'
 import { OptionsLogTable } from './OptionsLogTable'
 import { PeopleLogTable } from './PeopleLogTable'
 
 /** 모든 표에 공통으로 넘기는 값. */
-export interface LogTableViewContext extends Omit<TableButtonProps, 'here' | 'latest'> {
+export interface LogTableViewContext
+  extends Omit<TableButtonProps, 'here' | 'latest'>, MailDeletionCallbacks {
   gold: number | null
   /** 글을 쓰는 중인지. 품목의 줄은 이때만 못 쓴다. */
   composing: boolean
@@ -85,6 +88,11 @@ function ProductRow({ row, here, latest, picked, onPick, disabled }: ProductRowP
       onPress={() => onPick?.()}
     >
       <span className={styles.name}>{row.name}</span>{' '}
+      {row.kind !== null && (
+        <>
+          <span className={styles.meta}>{row.kind}</span>{' '}
+        </>
+      )}
       <span className={styles.price}>{row.price}</span>
     </TableButton>
   )
@@ -211,6 +219,9 @@ export function LogTableView({
   onRun,
   onRunInPlace,
   onFill,
+  onDeleteLetters,
+  onReveal,
+  isStrayTap,
   disabled,
 }: LogTableViewProps) {
   const { seq, event, here, latest, nextNumber } = item
@@ -234,7 +245,16 @@ export function LogTableView({
     case 'board:article':
       return <BoardArticleLogTable event={event} nextNumber={nextNumber} {...button} />
     case 'mail:letters':
-      return <MailLogTable event={event} {...button} />
+      return (
+        <MailLogTable
+          seq={seq}
+          event={event}
+          {...button}
+          onDeleteLetters={onDeleteLetters}
+          onReveal={onReveal}
+          isStrayTap={isStrayTap}
+        />
+      )
     case 'group:members':
     case 'family:listing':
     case 'family:composing':

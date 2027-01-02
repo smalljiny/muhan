@@ -20,7 +20,7 @@ import { resolveUnwornObject, resolveWornObject } from './carriedTargetResolver.
  *   서수 0(`!val` 갈래)은 와이어 스키마(`containerOrdinal >= 1`)가 막아 다루지 않는다.
  * - 소지품 id 지목(`containerObjectId`): 착용 포함 전 소지품에서 `_id` 일치. 착용 여부로 `carried`·`worn`을 가른다.
  *   가시성 게이트가 없다(클라 소지품 목록에서 온 본인 소지품 id — `resolveUnwornObjectById`와 같은 근거).
- * - 바닥 id 지목(`containerInstanceId`): `resolveRoomItemById`(OINVIS 게이트).
+ * - 바닥 id 지목(`containerInstanceId`): `resolveRoomItemById`(OINVIS 게이트, 숨은 물건(OHIDDN)은 PDINVI여도 거름).
  *
  * OCONTN 여부는 보지 않는다 — 그 판정(`not-container`)은 호출부 게이트 순서에 속한다. 순수 함수다 — 반환하는
  * `container`는 입력 소지품·`room.items` 원소 참조 그대로다(호출부가 참조로 교체·제자리 변경한다).

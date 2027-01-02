@@ -78,7 +78,7 @@ describe('라운드 통지기 — 경험치 흡수', () => {
   it('본인 요약에 잃은 양을 싣고, 반격만 한 사람의 요약에는 싣지 않는다', () => {
     const h = notify({
       occupants: ['t1', 'c1'],
-      report: { counters: [{ characterId: 'c1', outcome: makeOutcome() }] },
+      report: { counters: [{ characterId: 'c1', outcome: makeOutcome(), creatureHpAfter: 95 }] },
     })
     expect(eventsOf(h, 'combat:round', 't1')[0]?.received).toMatchObject({ expDrained: 200 })
     const counterOnly = eventsOf(h, 'combat:round', 'c1')

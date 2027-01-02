@@ -9,7 +9,8 @@
 //   새 갈래는 `ComposerState`(composerState.ts)에 상태를, `COMPOSER_START_TABLE`과 `COMPOSER_BRANCHES`에 행
 //   하나씩을 더하고 처리기는 저마다의 파일에 둔다.
 // 공통 규칙:
-// - 새 시작 이벤트는 진행 중인 상태를 덮는다(쓰던 것은 버린다).
+// - 새 시작 이벤트는 진행 중인 상태를 덮는다(쓰던 것은 버린다). 게시글을 쓰는 중에 또 온 `board:composing`만 무시한다.
+//   `써`를 거듭 눌러 늦게 온 허락이 쓰던 글을 지우지 않게 한다.
 // - 확정 명령을 보내는 순간 idle이 된다. 서버 거부 때 초안은 되살리지 않는다(OQ4).
 // - 세션 단계·연결 변화에 따른 초기화(`resetComposer`), 별칭 확장·명령 대기열 우회는 훅이 맡는다.
 
@@ -82,9 +83,10 @@ function branchOf(state: LineComposerState): ComposerBranch<LineComposerState> {
   return COMPOSER_BRANCHES[state.kind]
 }
 
-/** 시작 이벤트면 새 갈래 상태를, 아니면 같은 참조를 돌려준다. */
+/** 시작 이벤트면 새 갈래 상태를, 아니면 같은 참조를 돌려준다. 게시글을 쓰는 중에 또 온 게시글 허락도 같은 참조다. */
 export function startComposer(state: ComposerState, event: ServerEvent): ComposerState {
   if (!isStartType(event.type)) return state
+  if (state.kind === 'board' && event.type === 'board:composing') return state
   const start = COMPOSER_START_TABLE[event.type] as (event: ServerEvent) => ComposerState
   return start(event)
 }

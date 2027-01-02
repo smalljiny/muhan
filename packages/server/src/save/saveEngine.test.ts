@@ -149,7 +149,7 @@ describe('SaveEngine', () => {
 
     it('실 logger를 queue에 주입한다 — permanent 실패 시 logger.error로 기록한다(무흔적 폐기 방지)', async () => {
       spies.charUpdate.mockRejectedValue(new DocumentNotFoundError('characters', 'c1'))
-      const logger = { error: vi.fn() }
+      const logger = { error: vi.fn(), info: vi.fn() }
       const engine = makeEngine(spies, clock, logger)
 
       engine.markDirty('characters', 'c1', { gold: 10 })
@@ -274,7 +274,7 @@ describe('SaveEngine', () => {
 
     it('saveNow write 실패 시 rethrow한다(fail-loud, 재-mark 없음) + reason을 실패 로그에 담는다', async () => {
       spies.charUpdate.mockRejectedValue(new DocumentNotFoundError('characters', 'c1'))
-      const logger = { error: vi.fn() }
+      const logger = { error: vi.fn(), info: vi.fn() }
       const engine = makeEngine(spies, clock, logger)
 
       await expect(engine.saveNow('characters', 'c1', { gold: 5 }, 'logout')).rejects.toThrow(
@@ -289,7 +289,7 @@ describe('SaveEngine', () => {
     })
 
     it('알 수 없는 collection saveNow는 logger.error 기록 후 no-op(throw 없음)', async () => {
-      const logger = { error: vi.fn() }
+      const logger = { error: vi.fn(), info: vi.fn() }
       const engine = makeEngine(spies, clock, logger)
 
       await expect(engine.saveNow('unknownColl', 'x', {}, 'test')).resolves.toBeUndefined()
@@ -307,7 +307,7 @@ describe('SaveEngine', () => {
     })
 
     it('prototype 키(__proto__) collection saveNow는 hasOwn 가드로 no-op(어댑터 오인 없음)', async () => {
-      const logger = { error: vi.fn() }
+      const logger = { error: vi.fn(), info: vi.fn() }
       const engine = makeEngine(spies, clock, logger)
 
       await expect(engine.saveNow('__proto__', 'x', {}, 'test')).resolves.toBeUndefined()
@@ -350,7 +350,7 @@ describe('SaveEngine', () => {
       const discardSpy = vi.spyOn(DirtyTracker.prototype, 'discard')
       const checkoutSpy = vi.spyOn(DirtyTracker.prototype, 'checkout')
       spies.charUpdate.mockRejectedValue(new DocumentNotFoundError('characters', 'c1'))
-      const engine = makeEngine(spies, clock, { error: vi.fn() })
+      const engine = makeEngine(spies, clock, { error: vi.fn(), info: vi.fn() })
       engine.markDirty('characters', 'c1', { gold: 10 })
 
       engine.start()
@@ -677,7 +677,7 @@ describe('SaveEngine', () => {
       const discardSpy = vi.spyOn(DirtyTracker.prototype, 'discard')
       const checkoutSpy = vi.spyOn(DirtyTracker.prototype, 'checkout')
       spies.charUpdate.mockRejectedValue(new Error('일시 장애'))
-      const engine = makeEngine(spies, clock, { error: vi.fn() })
+      const engine = makeEngine(spies, clock, { error: vi.fn(), info: vi.fn() })
       engine.markDirty('characters', 'c1', { gold: 10 })
 
       await engine.shutdown()
@@ -785,7 +785,7 @@ describe('SaveEngine', () => {
 
     it('upsert→delete(미영속)는 문서 없이 오류 없이 끝난다', async () => {
       const store = wireObjectStore()
-      const logger = { error: vi.fn() }
+      const logger = { error: vi.fn(), info: vi.fn() }
       const engine = makeEngine(spies, clock, logger)
       engine.markDirty('objects', 'obj-1', bookDoc('obj-1'))
       engine.markDirtyRelocating('objects', 'obj-1', tombstone('obj-1'))
@@ -851,7 +851,7 @@ describe('SaveEngine', () => {
 
     it('실패 격리: 삭제가 재시도 소진돼도 characters write는 커밋되고 워커가 살아 다음 job을 처리한다', async () => {
       spies.objectDelete.mockRejectedValue(new Error('네트워크 일시 실패'))
-      const logger = { error: vi.fn() }
+      const logger = { error: vi.fn(), info: vi.fn() }
       const engine = makeEngine(spies, clock, logger)
 
       engine.markDirty('characters', 'char-1', { spells: [1] })
@@ -883,7 +883,7 @@ describe('SaveEngine', () => {
 
     it('saveNow(objects) 실패는 rethrow하고 reason을 실패 로그에 담는다(fail-loud)', async () => {
       spies.objectUpsert.mockRejectedValue(new Error('쓰기 실패'))
-      const logger = { error: vi.fn() }
+      const logger = { error: vi.fn(), info: vi.fn() }
       const engine = makeEngine(spies, clock, logger)
 
       await expect(engine.saveNow('objects', 'obj-1', bookDoc('obj-1'), 'pickup')).rejects.toThrow(

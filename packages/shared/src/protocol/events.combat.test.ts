@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { serverEventSchema } from './events.js'
 
 /**
- * 전투 이벤트(`combat:attacked`·`combat:observed`·`combat:aggro`·`combat:round`) 계약 테스트.
+ * 전투 이벤트(`combat:attacked`·`combat:observed`·`combat:aggro`·`combat:round`·`combat:flee`·
+ * `combat:weaponDropped`) 계약 테스트.
  *
  * events.test.ts에서 떼어 낸 파일이다 — 이 이벤트를 더하자 그 파일이 프로젝트 상한(800줄)을
  * 넘겼고, 후속 토픽(#37 채널 이벤트·#122 cast)이 이벤트를 더 붙일 예정이라 갈랐다. 분리 축은
@@ -33,6 +34,7 @@ describe('serverEventSchema (전투 이벤트)', () => {
       fumble: false,
       died: false,
       attacks: [validAttack],
+      targetHealth: { cells: 8, tier: 'yellow' },
     }
 
     it('전 필드가 채워지면 통과한다', () => {
@@ -229,7 +231,13 @@ describe('serverEventSchema (전투 이벤트)', () => {
     /** 시전 피격 형태의 received. */
     const castReceived = { kind: 'cast', damage: 9 }
     /** 반격 결과. */
-    const validCounter = { hit: true, damage: 5, critical: false, fumble: false }
+    const validCounter = {
+      hit: true,
+      damage: 5,
+      critical: false,
+      fumble: false,
+      targetHealth: { cells: 8, tier: 'yellow' },
+    }
 
     /** 몬스터 tick 라운드 통지의 최소 유효 payload. 각 케이스가 필요한 필드만 덮어쓴다. */
     const validRound = {
@@ -345,6 +353,22 @@ describe('serverEventSchema (전투 이벤트)', () => {
       ['알 수 없는 키', { extra: true }],
     ])('%s이면 거부한다', (_label, patch) => {
       expect(serverEventSchema.safeParse({ ...validFlee, ...patch }).success).toBe(false)
+    })
+  })
+
+  describe('combat:weaponDropped', () => {
+    it('필드 없이 통과한다', () => {
+      const event = { type: 'combat:weaponDropped' }
+      expect(serverEventSchema.parse(event)).toEqual(event)
+    })
+
+    it.each([
+      ['correlationId', { correlationId: 'c1' }],
+      ['무기 이름', { weaponName: '검' }],
+    ])('%s이 붙으면 거부한다', (_label, extra) => {
+      expect(serverEventSchema.safeParse({ type: 'combat:weaponDropped', ...extra }).success).toBe(
+        false,
+      )
     })
   })
 })

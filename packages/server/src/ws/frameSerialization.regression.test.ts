@@ -63,7 +63,6 @@ describe('Story 4 회귀: 프레임 직렬화 + async-gap liveness', () => {
       validateSessionCookie: (cookie) =>
         Promise.resolve(cookie === SEED_VALID_COOKIE ? { accountId: 'acc-1' } : null),
       listCharacters: () => listGate,
-      isCharacterNameTaken: () => Promise.resolve(false),
       createCharacter: () => Promise.reject(new Error('이 테스트에서 미사용')),
       assertOwnership: () => Promise.resolve(),
       deleteCharacter: () => Promise.resolve(),
@@ -94,21 +93,17 @@ describe('Story 4 회귀: 프레임 직렬화 + async-gap liveness', () => {
     // 1 뒤로 미뤄 bad_payload도 나오지 않는다 — 이 구간에 새 프레임이 하나도 도착하지 않아야 한다(큐 제거 시 실패).
     expect(received.length).toBe(base)
 
-    // 프레임 1을 완결시킨다 → characterList + prompt emit → 그제서야 큐가 프레임 2(bad_payload)를 처리한다.
+    // 프레임 1을 완결시킨다 → characterList emit → 그제서야 큐가 프레임 2(bad_payload)를 처리한다.
     resolveList?.([])
-    await waitFor(() => received.length >= base + 3)
+    await waitFor(() => received.length >= base + 2)
 
-    // emit 순서 단언: 프레임 1의 두 emit이 프레임 2의 emit보다 앞선다(재진입이면 bad_payload가 앞섰다).
-    expect(received.slice(base, base + 2).map((e) => e.type)).toEqual([
-      'session:characterList',
-      'session:prompt',
-    ])
-    expect(received[base + 2]).toMatchObject({ type: 'error', code: 'bad_payload' })
+    // emit 순서 단언: 프레임 1의 emit이 프레임 2의 emit보다 앞선다(재진입이면 bad_payload가 앞섰다).
+    expect(received.slice(base, base + 1).map((e) => e.type)).toEqual(['session:characterList'])
+    expect(received[base + 1]).toMatchObject({ type: 'error', code: 'bad_payload' })
 
-    // 공유 상태 무결성: 재진입이 없었으므로 상태는 characterSelect, createProgress는 null로 온전하다.
+    // 공유 상태 무결성: 재진입이 없었으므로 상태는 characterSelect, 온전하다.
     const ctx = [...app.wsConnections.values()][0]
     expect(ctx?.state).toBe('characterSelect')
-    expect(ctx?.createProgress).toBeNull()
 
     ws.terminate()
     await app.close()
@@ -125,7 +120,6 @@ describe('Story 4 회귀: 프레임 직렬화 + async-gap liveness', () => {
         Promise.resolve([
           { characterId: SEED_CHARACTER_ID, name: '무한전사', class: 1, race: 1, level: 5 },
         ]),
-      isCharacterNameTaken: () => Promise.resolve(false),
       createCharacter: () => Promise.reject(new Error('이 테스트에서 미사용')),
       assertOwnership: () => Promise.reject(new Error('어댑터 내부 오류(비-Ownership)')),
       deleteCharacter: () => Promise.resolve(),
@@ -139,7 +133,6 @@ describe('Story 4 회귀: 프레임 직렬화 + async-gap liveness', () => {
     await reader.next() // system:hello
     ws.send(JSON.stringify({ type: 'system:ready', protocolVersion: PROTOCOL_VERSION }))
     await reader.next() // session:characterList
-    await reader.next() // session:prompt
 
     // 프레임 A: 소유 캐릭터 선택 → assertOwnership이 일반 오류로 reject → internal 오류로 격리.
     ws.send(JSON.stringify({ type: 'session:selectCharacter', characterId: SEED_CHARACTER_ID }))
@@ -175,7 +168,6 @@ describe('Story 4 회귀: 프레임 직렬화 + async-gap liveness', () => {
       validateSessionCookie: (cookie) =>
         Promise.resolve(cookie === SEED_VALID_COOKIE ? { accountId: 'acc-1' } : null),
       listCharacters: () => listGate,
-      isCharacterNameTaken: () => Promise.resolve(false),
       createCharacter: () => Promise.reject(new Error('이 테스트에서 미사용')),
       assertOwnership: () => Promise.resolve(),
       deleteCharacter: () => Promise.resolve(),
@@ -202,15 +194,14 @@ describe('Story 4 회귀: 프레임 직렬화 + async-gap liveness', () => {
     expect(received.length).toBe(base)
 
     resolveList?.([])
-    await waitFor(() => received.length >= base + 3)
+    await waitFor(() => received.length >= base + 2)
 
-    // 순서: 프레임 1의 characterList·prompt가 프레임 2의 rate_limited보다 앞선다.
+    // 순서: 프레임 1의 characterList가 프레임 2의 rate_limited보다 앞선다.
     expect(received.slice(base).map((e) => e.type)).toEqual([
       'session:characterList',
-      'session:prompt',
       'error',
     ])
-    expect(received[base + 2]).toMatchObject({ type: 'error', code: 'rate_limited' })
+    expect(received[base + 1]).toMatchObject({ type: 'error', code: 'rate_limited' })
 
     ws.terminate()
     await app.close()
@@ -231,7 +222,6 @@ describe('Story 4 회귀: 프레임 직렬화 + async-gap liveness', () => {
         Promise.resolve([
           { characterId: SEED_CHARACTER_ID, name: '무한전사', class: 1, race: 1, level: 5 },
         ]),
-      isCharacterNameTaken: () => Promise.resolve(false),
       createCharacter: () => Promise.reject(new Error('이 테스트에서 미사용')),
       assertOwnership: () => ownershipGate,
       deleteCharacter: () => Promise.resolve(),
@@ -245,7 +235,6 @@ describe('Story 4 회귀: 프레임 직렬화 + async-gap liveness', () => {
     await reader.next() // system:hello
     ws.send(JSON.stringify({ type: 'system:ready', protocolVersion: PROTOCOL_VERSION }))
     await reader.next() // session:characterList
-    await reader.next() // session:prompt(selectCharacter)
 
     // 캐릭터 선택 → assertOwnership(deferred) await에서 멈춘다.
     ws.send(JSON.stringify({ type: 'session:selectCharacter', characterId: SEED_CHARACTER_ID }))

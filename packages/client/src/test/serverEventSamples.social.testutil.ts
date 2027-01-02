@@ -47,6 +47,21 @@ export const SOCIAL_EVENT_SAMPLES = {
     presence: { kind: 'online' },
     mail: { kind: 'none' },
   },
+  'admin:result': {
+    type: 'admin:result',
+    kind: 'users',
+    users: [
+      {
+        name: '철수',
+        level: 7,
+        class: 4,
+        invisible: false,
+        room: { roomId: 1, name: '광장' },
+        idleSeconds: 0,
+        disconnected: false,
+      },
+    ],
+  },
   'vote:composing': {
     type: 'vote:composing',
     revision: 1,
@@ -58,7 +73,7 @@ export const SOCIAL_EVENT_SAMPLES = {
   'mail:sent': { type: 'mail:sent' },
   'mail:letters': {
     type: 'mail:letters',
-    letters: [{ sender: '철수', sentAt: 0, lines: ['안녕'] }],
+    letters: [{ id: 'l1', sender: '철수', sentAt: 0, lines: ['안녕'] }],
   },
   'mail:deleted': { type: 'mail:deleted' },
   'mail:waiting': { type: 'mail:waiting' },

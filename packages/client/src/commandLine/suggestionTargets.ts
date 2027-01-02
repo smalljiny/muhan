@@ -1,5 +1,6 @@
 // 추천할 대상과 그 부름말(web-client-suggestions 스펙 §3.1 「대상」). 동작의 글은 고른 대상을 부를 수 있을 때만
-// 둔다. 배운 주문은 글이 아니라 id로 걸므로 따로 만든다(web-client-spell-drawer 스펙 §3.2).
+// 둔다. 우체국에서는 사람에게 `편지보내기`도 둔다. 받는 사람은 이름 전체로 찾으므로 글에 번호가 없다.
+// 배운 주문은 글이 아니라 id로 걸므로 따로 만든다(web-client-spell-drawer 스펙 §3.2).
 
 import type { InventoryState } from '../transport/inventoryState.js'
 import type { KnownSpells } from '../transport/knownSpellsState.js'
@@ -8,7 +9,9 @@ import type { CastTarget } from '../transport/wsClient.js'
 import {
   callableTargetText,
   callWordOf,
+  ITEM_EQUIP_VERBS,
   ITEM_USE_VERBS,
+  mailCommandText,
   numbered,
   PLAIN_COMMAND_TEXT,
   setWimpyCommandText,
@@ -93,26 +96,37 @@ function actionsFor(
 }
 
 /** 몬스터의 이름. 같은 이름은 둘째부터 번호를 붙인다. */
-function creatureLabel(names: readonly string[], index: number): string {
+export function creatureLabel(names: readonly string[], index: number): string {
   const name = names[index] ?? ''
   return numbered(name, names.slice(0, index + 1).filter((other) => other === name).length)
 }
 
+/** 몬스터와 이야기 상대(`unkillable`). 서버가 둘을 함께 세므로 번호도 나누지 않은 목록에서 센다. */
 function creatureTargets(creatures: RoomState['creatures']): readonly SuggestionTarget[] {
   const names = namesOf(creatures)
-  return names.map((name, index) => ({
+  return creatures.map(({ name, unkillable }, index) => ({
     kind: 'creature',
     label: creatureLabel(names, index),
     callWord: callWordOf(names, index) ?? name,
-    actions: actionsFor(['공격', '봐'], names, index),
+    actions: actionsFor([unkillable ? '대화' : '공격', '봐'], names, index),
   }))
 }
 
-/** 서버는 봐와 따라에서 본인도 번호에 세므로, 본인은 글을 만든 뒤에 뺀다. */
+/** 우체국이면 이 이름에게 편지를 쓰는 동작. 글로 부를 수 없는 이름이면 없다. 가려진 방은 null로 넘긴다. */
+export function mailActions(room: RoomState | null, name: string): readonly TargetAction[] {
+  const text = room?.services.includes('post') ? mailCommandText(name) : null
+  return text === null ? [] : [{ label: '편지보내기', text }]
+}
+
+/**
+ * 서버는 봐와 따라에서 본인도 번호에 세므로, 본인은 글을 만든 뒤에 뺀다. 우체국이면 그 뒤에 편지보내기를 둔다.
+ * `Narae`처럼 영문 대문자가 든 이름은 봐와 따라로 부를 수 없어 우체국에서만 대상이 된다.
+ */
 function personTargets(
-  occupants: RoomState['occupants'],
+  room: RoomState | null,
   selfCharacterId: string | null,
 ): readonly SuggestionTarget[] {
+  const occupants = room?.occupants ?? []
   const names = namesOf(occupants)
   return occupants.flatMap(({ characterId, name }, index) =>
     characterId === selfCharacterId
@@ -123,7 +137,7 @@ function personTargets(
             label: name,
             // 이야기는 번호 없이 정확한 이름을 받는다.
             callWord: name,
-            actions: actionsFor(['봐', '따라'], names, index),
+            actions: [...actionsFor(['봐', '따라'], names, index), ...mailActions(room, name)],
           },
         ],
   )
@@ -150,8 +164,13 @@ function objectTargets<T extends { readonly name: string }>(
   )
 }
 
-function carriedVerbs({ useVerb }: InventoryState[number]): readonly TargetVerb[] {
-  return useVerb === undefined ? ['봐', '버려'] : ['봐', ITEM_USE_VERBS[useVerb], '버려']
+function carriedVerbs({ equipVerb, useVerb }: InventoryState[number]): readonly TargetVerb[] {
+  return [
+    '봐',
+    ...(equipVerb === undefined ? [] : [ITEM_EQUIP_VERBS[equipVerb]]),
+    ...(useVerb === undefined ? [] : [ITEM_USE_VERBS[useVerb]]),
+    '버려',
+  ]
 }
 
 /** 가려진 방은 없는 것으로 본다. */
@@ -159,7 +178,7 @@ export function visibleRoom(room: RoomState | null): RoomState | null {
   return room?.obscured === undefined ? room : null
 }
 
-/** 추천할 대상 — 몬스터, 사람, 소지품, 사물, 도망수치의 순서다. */
+/** 추천할 대상 — 몬스터(이야기 상대도 섞여 있다), 사람, 소지품, 사물, 도망수치의 순서다. */
 export function suggestionTargets({
   room,
   inventory,
@@ -169,7 +188,7 @@ export function suggestionTargets({
   const carried = (inventory ?? []).filter(({ equipped }) => !equipped)
   return [
     ...creatureTargets(visible?.creatures ?? []),
-    ...personTargets(visible?.occupants ?? [], selfCharacterId),
+    ...personTargets(visible, selfCharacterId),
     ...objectTargets('carried', carried, carriedVerbs),
     ...objectTargets('roomItem', visible?.items ?? [], () => ['봐', '주워']),
     WIMPY_TARGET,
@@ -188,7 +207,10 @@ function looksLikeSelf(name: string): boolean {
   return name.normalize('NFC').trim() === SELF_NAME
 }
 
-/** 주문을 걸 수 있는 모두 — 몬스터, 자신, 본인을 뺀 사람의 순서다. */
+/**
+ * 주문을 걸 수 있는 모두 — 몬스터, 자신, 본인을 뺀 사람의 순서다. 이야기 상대는 번호를 센 뒤에 뺀다. 그래야 번호가
+ * 그 몬스터의 이름 버튼과 같다.
+ */
 function castReceivers({
   room,
   selfCharacterId,
@@ -196,10 +218,11 @@ function castReceivers({
   const { creatures = [], occupants = [] } = visibleRoom(room) ?? {}
   const names = namesOf(creatures)
   return [
-    ...creatures.map(({ instanceId }, index): CastReceiver => ({
-      name: creatureLabel(names, index),
-      target: { kind: 'creature', instanceId },
-    })),
+    ...creatures.flatMap(({ instanceId, unkillable }, index): readonly CastReceiver[] =>
+      unkillable
+        ? []
+        : [{ name: creatureLabel(names, index), target: { kind: 'creature', instanceId } }],
+    ),
     { name: SELF_NAME, target: { kind: 'self' } },
     ...occupants
       .filter(({ characterId }) => characterId !== selfCharacterId)

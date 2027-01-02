@@ -122,7 +122,7 @@ describe('createCombatRoundNotifier', () => {
       h.combatRegistry.register(makeState('c1', 40, 5))
       const report = makeReport(fightRoom('t1', 'c1'), {
         incoming: { kind: 'melee', outcome: makeOutcome({ hit: false, damage: 0 }) },
-        counters: [{ characterId: 'c1', outcome: makeOutcome() }],
+        counters: [{ characterId: 'c1', outcome: makeOutcome(), creatureHpAfter: 95 }],
         statsBefore: new Map([
           ['t1', { hpCurrent: 50, mpCurrent: 10 }],
           ['c1', { hpCurrent: 40, mpCurrent: 5 }],
@@ -147,7 +147,7 @@ describe('createCombatRoundNotifier', () => {
       h.combatRegistry.register(makeState('c1', 40, 5))
       h.awarded.ids = new Set(['c1', 'x1'])
       const report = makeReport(room, {
-        counters: [{ characterId: 'c1', outcome: makeOutcome({ died: true }) }],
+        counters: [{ characterId: 'c1', outcome: makeOutcome({ died: true }), creatureHpAfter: 0 }],
         monsterDied: true,
         statsBefore: new Map([
           ['t1', { hpCurrent: 50, mpCurrent: 10 }],
@@ -196,7 +196,7 @@ describe('createCombatRoundNotifier', () => {
 
       createCombatRoundNotifier(h.deps)(
         makeReport(fightRoom('t1', 'c1'), {
-          counters: [{ characterId: 'c1', outcome: makeOutcome() }],
+          counters: [{ characterId: 'c1', outcome: makeOutcome(), creatureHpAfter: 95 }],
           statsBefore: new Map([
             ['t1', { hpCurrent: 50, mpCurrent: 10 }],
             ['c1', { hpCurrent: 40, mpCurrent: 5 }],
@@ -303,7 +303,9 @@ describe('createCombatRoundNotifier', () => {
 
       createCombatRoundNotifier(h.deps)(
         makeReport(room, {
-          counters: [{ characterId: 'c1', outcome: makeOutcome({ died: true }) }],
+          counters: [
+            { characterId: 'c1', outcome: makeOutcome({ died: true }), creatureHpAfter: 0 },
+          ],
           monsterDied: true,
         }),
       )
@@ -423,7 +425,9 @@ describe('createCombatRoundNotifier', () => {
 
       createCombatRoundNotifier(h.deps)(
         makeReport(from, {
-          counters: [{ characterId: 'c1', outcome: makeOutcome({ died: true }) }],
+          counters: [
+            { characterId: 'c1', outcome: makeOutcome({ died: true }), creatureHpAfter: 0 },
+          ],
           monsterDied: true,
           playerDeaths: ['t1'],
         }),
@@ -578,7 +582,7 @@ describe('createCombatRoundNotifier', () => {
         h.sent.push({ to, event })
       })
       const report = makeReport(room, {
-        counters: [{ characterId: 'c1', outcome: makeOutcome({ died: true }) }],
+        counters: [{ characterId: 'c1', outcome: makeOutcome({ died: true }), creatureHpAfter: 0 }],
         monsterDied: true,
         statsBefore: new Map([
           ['t1', { hpCurrent: 50, mpCurrent: 10 }],
@@ -616,7 +620,9 @@ describe('createCombatRoundNotifier', () => {
       expect(() =>
         createCombatRoundNotifier(deps)(
           makeReport(from, {
-            counters: [{ characterId: 'c1', outcome: makeOutcome({ died: true }) }],
+            counters: [
+              { characterId: 'c1', outcome: makeOutcome({ died: true }), creatureHpAfter: 0 },
+            ],
             monsterDied: true,
             playerDeaths: ['t1'],
           }),
@@ -676,7 +682,7 @@ describe('createCombatRoundNotifier', () => {
       h.combatRegistry.register(makeState('t1', 30, 10))
       h.combatRegistry.register(makeState('c1', 35, 5))
       const report = makeReport(fightRoom('t1', 'c1'), {
-        counters: [{ characterId: 'c1', outcome: makeOutcome() }],
+        counters: [{ characterId: 'c1', outcome: makeOutcome(), creatureHpAfter: 95 }],
         statsBefore: new Map([
           ['t1', { hpCurrent: 50, mpCurrent: 10 }],
           ['c1', { hpCurrent: 40, mpCurrent: 5 }],
@@ -703,7 +709,7 @@ describe('createCombatRoundNotifier', () => {
 
     createCombatRoundNotifier(h.deps)(
       makeReport(from, {
-        counters: [{ characterId: 'c1', outcome: makeOutcome({ died: true }) }],
+        counters: [{ characterId: 'c1', outcome: makeOutcome({ died: true }), creatureHpAfter: 0 }],
         monsterDied: true,
         playerDeaths: ['t1'],
         statsBefore: new Map([

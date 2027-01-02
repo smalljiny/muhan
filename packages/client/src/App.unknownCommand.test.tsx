@@ -14,15 +14,17 @@ import {
 } from './test/optionsTable.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import { HEAL, makeSpell, spellsEvent } from './test/spellFixtures.testutil'
+import { invincibleStats, statsEvent } from './test/statsFixtures.testutil'
 import { stubViewport } from './test/viewport.testutil'
 
 // 모르는 명령 뒤의 버튼(web-client-unknown-command 스펙 §3.3) — 언제 나오고 언제 보통의 추천으로 돌아가는지 본다.
 // 어떤 글로 고치는지는 commandCorrections.test.ts가, 버튼의 내용은 suggestions.test.ts가 본다.
 
 const ROOM = makeRoom({
-  creatures: [{ instanceId: 'm1', name: '늑대', level: 3 }],
+  creatures: [{ instanceId: 'm1', name: '늑대', level: 3, unkillable: false }],
   occupants: [{ characterId: 'c1', name: '용사' }],
   items: [],
+  trainingClass: 1,
 })
 const IDLE = ['숨어', '수련', '잠력격발']
 const USUAL = ['도망', '주문', '봐', '소지품', '도움말', '늑대', ...IDLE]
@@ -47,6 +49,7 @@ function renderInRoom(entries: AliasEntry[] = []) {
     { type: 'alias:table', reason: 'sync', entries },
     inventorySnapshotEvent('entry', [makeItemView({ id: 'o1', name: '단검' })]),
     spellsEvent(HEAL),
+    statsEvent(invincibleStats()),
     roomEvent(ROOM),
   )
 }
@@ -348,7 +351,7 @@ describe('App 모르는 명령의 버튼이 남음', () => {
     const room = within(screen.getByRole('region', { name: '방' }))
 
     await user.click(room.getByRole('button', { name: '공격' }))
-    await user.click(room.getByRole('button', { name: '동' }))
+    await user.click(room.getByRole('button', { name: /^동,/ }))
 
     expect(frames()).toHaveLength(3)
     expect(labels()).toEqual(WOLF)
@@ -431,5 +434,63 @@ describe('App 줄임말의 조각', () => {
     nextSegment()
 
     expect(labels()).toEqual(WOLF)
+  })
+})
+
+// 역할은 서버만 안다. 권한이 없으면 모르는 명령과 같은 답이 오고, 화면에서도 명령이 있다는 것이 드러나지 않아야 한다.
+describe('App 권한 없이 친 관리 명령', () => {
+  const HIDDEN = '*활성'
+
+  /** 글을 쓰는 동안, 보낸 뒤, 답이 온 뒤, 이전 명령을 부른 뒤의 화면. 동사는 `<동사>`로 적는다. */
+  function traceOf(verb: string, lineOf: (verb: string) => string, entries: AliasEntry[] = []) {
+    const masked = (text: string | null) => text?.replaceAll(verb, '<동사>')
+    const { socket, frames } = renderInRoom(entries)
+    const typed = lineOf(verb)
+    const view = () => ({
+      line: masked(input().value),
+      log: masked(gameLog().textContent),
+      bar: masked(bar().textContent),
+      alerts: screen.queryAllByRole('alert').map((it) => masked(it.textContent)),
+    })
+
+    write(typed)
+    const writing = view()
+    fireEvent.submit(input())
+    const sent = view()
+    const sentFrames = frames()
+    emit(socket, { type: 'debug:echo:result', text: typed })
+    const answered = view()
+    fireEvent.keyDown(input(), { key: 'ArrowUp' })
+    const recalled = view()
+    cleanup()
+    return { screens: { writing, sent, answered, recalled }, sentFrames }
+  }
+
+  it.each([
+    ['*방송', (verb: string) => verb],
+    ['*방송', (verb: string) => `안녕  여러분 ${verb}`],
+    ['*누구', (verb: string) => verb],
+    ['*누', (verb: string) => verb],
+    ['*제한', (verb: string) => verb],
+    ['*제한', (verb: string) => `늑대 해제 ${verb}`],
+  ])('%s: 로그, 입력줄, 이전 명령, 추천이 옮기지 않은 명령과 같다', (verb, lineOf) => {
+    const hidden = traceOf(HIDDEN, lineOf)
+    const admin = traceOf(verb, lineOf)
+
+    expect(admin.sentFrames).toEqual([
+      expect.objectContaining({ type: 'admin:run', line: lineOf(verb) }),
+    ])
+    expect(hidden.sentFrames).toEqual([echo(lineOf(HIDDEN))])
+    expect(admin.screens).toEqual(hidden.screens)
+    expect(admin.screens.answered.log).toContain('해석하지 못한 명령: ')
+    expect(admin.screens.recalled.line).toBe(lineOf('<동사>'))
+  })
+
+  it.each(['*방송', '*활성'])('모르는 명령의 추천이 보이던 화면도 같게 돌아간다: %s', (verb) => {
+    renderAfterUnknown()
+
+    submit(`안녕 ${verb}`)
+
+    expectUsual()
   })
 })

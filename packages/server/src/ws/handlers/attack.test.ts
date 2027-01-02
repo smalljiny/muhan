@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { type Character } from 'shared'
+import { SPELL_NO, type Character } from 'shared'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import { flagsHex } from '../../world/roomFixtures.testutil.js'
 import { F_ISSET, MHIDDN, MINVIS, MUNKIL, PHIDDN } from '../../world/hexFlags.js'
@@ -241,6 +241,53 @@ describe('createAttackHandler — id 지목', () => {
     const events = run(handler, attackCommand('고블린'))
 
     expect(events[0]).toMatchObject({ type: 'combat:attacked', targetInstanceId: '1:c0' })
+  })
+
+  it.each([
+    { name: 'PDINVI 없음', buffs: {} },
+    { name: 'PDINVI 있음', buffs: { [String(SPELL_NO.SDINVI)]: { until: NOW + 100 } } },
+  ])('숨은 몬스터의 id는 없는 id와 같은 거부이고 뒤따르는 변화가 없다 ($name)', ({ buffs }) => {
+    const stealth = { until: NOW + 100 }
+    const attackById = (instanceId: string) => {
+      const h = setup({
+        character: makeCharacter({ _id: 'char-1', hidden: stealth, buffs }),
+        others: [makeCharacter({ _id: 'char-2', name: '타이' })],
+        creatures: hiddenThenVisible(),
+        carry: {
+          hpCurrent: 42,
+          mpCurrent: 15,
+          nextAttackAt: NOW,
+          nextCastAt: 0,
+          charmList: [],
+          charmedPlayers: [],
+          charmedUntil: 0,
+        },
+      })
+      return { ...h, events: run(h.handler, attackByIdCommand(instanceId, { id: 'a1' })) }
+    }
+
+    const hidden = attackById('1:c0')
+    const missing = attackById('1:c9')
+
+    expect(hidden.events).toEqual([
+      {
+        type: 'error',
+        code: 'rule_rejected',
+        message: '그런 것이 여기에 없습니다',
+        correlationId: 'a1',
+      },
+    ])
+    expect(hidden.events).toEqual(missing.events)
+    expect(vi.mocked(initiateAttack)).not.toHaveBeenCalled()
+    for (const h of [hidden, missing]) {
+      expect(h.releaseStealth).not.toHaveBeenCalled()
+      expect(h.releaseInvisibility).not.toHaveBeenCalled()
+      expect(h.broadcastVisibility).not.toHaveBeenCalled()
+      expect(h.markCharacterDirty).not.toHaveBeenCalled()
+      expect(h.sendToCharacter).not.toHaveBeenCalled()
+      expect(h.liveRegistry.get('char-1')?.character.hidden).toEqual(stealth)
+      expect(h.combatRegistry.get('char-1')?.nextAttackAt).toBe(NOW)
+    }
   })
 
   it('미해석 id는 미해석 거부 메시지를 내고 initiateAttack을 부르지 않는다', () => {
@@ -604,5 +651,60 @@ describe('createAttackHandler — 은신 해제', () => {
     expect(h.releaseStealth).toHaveBeenCalledTimes(1)
     expect(h.markCharacterDirty).toHaveBeenCalledTimes(1)
     expect(h.broadcastVisibility).not.toHaveBeenCalled()
+  })
+})
+
+// ── 디버그 로그 ──────────────────────────────────────────────────────────────
+
+describe('공격 명령 디버그 로그', () => {
+  it('공격 결과와 대상의 남은 체력을 남긴다', () => {
+    const creature = makeToughCreature()
+    const { handler, logger } = setup({ creatures: [creature] })
+
+    const [attacked] = run(handler, attackCommand('고블린'))
+
+    if (attacked?.type !== 'combat:attacked') throw new Error('공격 결과 이벤트가 없다')
+    expect(attacked.hit).toBe(true)
+    expect(logger.debug).toHaveBeenCalledExactlyOnceWith(
+      {
+        characterId: 'char-1',
+        roomId: expect.any(Number) as number,
+        targetId: creature.instanceId,
+        targetName: creature.name,
+        targetHp: creature.hpcur,
+        hit: true,
+        damage: attacked.damage,
+        died: false,
+      },
+      '공격',
+    )
+  })
+
+  it('무적 게이트에 막힌 공격도 사유를 남긴다', () => {
+    const { handler, logger } = setup({
+      creatures: [makeToughCreature({ flags: flagsHex(MUNKIL) })],
+    })
+
+    const [rejected] = run(handler, attackCommand('고블린'))
+
+    expect(logger.debug).toHaveBeenCalledExactlyOnceWith(
+      {
+        characterId: 'char-1',
+        code: 'rule_rejected',
+        reason: rejected?.type === 'error' ? rejected.message : undefined,
+      },
+      '공격 거부',
+    )
+  })
+
+  it('거부된 공격은 사유를 남긴다', () => {
+    const { handler, logger } = setup()
+
+    run(handler, attackCommand('고블린'))
+
+    expect(logger.debug).toHaveBeenCalledExactlyOnceWith(
+      { characterId: 'char-1', code: 'rule_rejected', reason: '그런 것이 여기에 없습니다' },
+      '공격 거부',
+    )
   })
 })

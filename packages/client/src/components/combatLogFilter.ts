@@ -1,6 +1,6 @@
 // 전투 줄 판별 — 수신 이벤트가 로그의 전투 탭 대상인지 가리는 순수 함수(스펙 G5).
 // - 대상은 전투·주문 타입(combat:attacked·combat:round·combat:observed·combat:aggro·combat:drainObserved·combat:flee·
-//   combat:upDmgResult·combat:upDmgObserved·combat:upDmgExpired·skill:selfBuffResult·
+//   combat:weaponDropped·combat:upDmgResult·combat:upDmgObserved·combat:upDmgExpired·skill:selfBuffResult·
 //   skill:selfBuffObserved·skill:selfBuffExpired·skill:meleeResult·skill:meleeReceived·
 //   skill:meleeObserved·combat:pvpAttacked·combat:pvpReceived·
 //   combat:pvpObserved·magic:cast·magic:received·magic:observed·magic:debuffObserved·magic:buffReceived·
@@ -30,6 +30,8 @@ const COMBAT_LOG_TYPES: Readonly<Record<Exclude<ServerEvent['type'], TalkEventTy
   'combat:drainObserved': true,
   // 본인 도망 결과.
   'combat:flee': true,
+  // 본인 무기 떨굼.
+  'combat:weaponDropped': true,
   // 본인 잠력격발 결과.
   'combat:upDmgResult': true,
   // 같은 방 다른 플레이어의 잠력격발 관찰.
@@ -75,12 +77,13 @@ const COMBAT_LOG_TYPES: Readonly<Record<Exclude<ServerEvent['type'], TalkEventTy
   'system:reload': false,
   'debug:echo:result': false,
   error: false,
-  'session:prompt': false,
   'session:characterList': false,
+  'session:nameRejected': false,
   'session:entered': false,
   'session:resumed': false,
   'world:room': false,
   'world:presence': false,
+  'world:wandered': false,
   'world:hid': false,
   'world:hideObserved': false,
   // 물건 숨기기 본인 결과·관찰자 통지 — 자기 은신과 같은 비전투 줄이다(world:hid 선례, #206).
@@ -178,6 +181,8 @@ const COMBAT_LOG_TYPES: Readonly<Record<Exclude<ServerEvent['type'], TalkEventTy
   'progress:statUpgraded': false,
   // 사용자정보(user-finger-lookup) — 본인 조회 결과라 비전투다.
   'finger:result': false,
+  // 관리 명령의 결과(essential-admin-commands) — 본인 조회 결과라 비전투다.
+  'admin:result': false,
   // 투표(vote-booth-ballot) — 본인 투표 문항·기록이라 비전투다.
   'vote:composing': false,
   'vote:recorded': false,
@@ -192,6 +197,8 @@ const COMBAT_LOG_TYPES: Readonly<Record<Exclude<ServerEvent['type'], TalkEventTy
   'character:stats': false,
   // 배운 주문 목록은 상태 동기화다(로그 줄 없음).
   'character:spells': false,
+  // 싸움 상태도 상태 동기화다(로그 줄 없음).
+  'combat:state': false,
   // 본인 설정 목록·해제 결과 — 비전투 본인 조작 결과라 전투 탭에 넣지 않는다(world:hid 선례, #198).
   'character:options': false,
   'alias:table': false,
@@ -225,6 +232,8 @@ const COMBAT_LOG_TYPES: Readonly<Record<Exclude<ServerEvent['type'], TalkEventTy
   // 초대 명단과 그 변경은 전투가 아니라 전투 탭에 넣지 않는다.
   'house:inviteList': false,
   'house:inviteChanged': false,
+  // 지역 지도는 지도 화면이 그린다(로그 줄 없음).
+  'map:result': false,
   // 임무 완료와 이미 완료한 임무 안내는 처치에서 와도 전투가 아니라 전투 탭에 넣지 않는다.
   'quest:completed': false,
   'quest:alreadyCompleted': false,

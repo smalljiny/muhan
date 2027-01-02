@@ -256,6 +256,11 @@ describe('대화 명령 → 본인·관찰자 이벤트·write-behind (실 소�
     const attack = { kind: 'attack' } as const
     const fight = said('덤벼 응답')
     await expectNext(replied('포졸', fight, attack), observed('포졸', '덤벼', fight, attack))
+    expect(await a.s.reader.next()).toEqual({
+      type: 'combat:state',
+      fighting: true,
+      opponentIds: ['mon-guard'],
+    })
     expect(enemiesOf('포졸')).toEqual([PA.id])
 
     // ④ 사회 행동 — A가 대상이다.

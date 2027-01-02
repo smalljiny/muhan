@@ -57,6 +57,11 @@ export function prestigeNotice(name: string): ChatNoticeEvent {
   return { type: 'chat:notice', notice: { kind: 'prestige', name } }
 }
 
+/** 운영자 공지 — 보낸 사람을 받지 않는다. `text`는 정리를 마친 빈 글이 아닌 본문이다. */
+export function announcementNotice(text: string): ChatNoticeEvent {
+  return { type: 'chat:notice', notice: { kind: 'announcement', text } }
+}
+
 /**
  * 전 서버 공지 fan-out(스펙 §3.5, D11). `globalChatBroadcast.ts`와 같은 순회·격리 형태다.
  *
@@ -149,7 +154,10 @@ function playerKillerFor(
     )
     return { kind: 'player', name: hidden ? null : (deps.resolveCharacterName(killerId) ?? null) }
   } catch (err) {
-    deps.logError({ err, killerId, characterId: recipientId }, '사망 공지 처치자 가림 판정 실패 — 가린다')
+    deps.logError(
+      { err, killerId, characterId: recipientId },
+      '사망 공지 처치자 가림 판정 실패 — 가린다',
+    )
     return { kind: 'player', name: null }
   }
 }

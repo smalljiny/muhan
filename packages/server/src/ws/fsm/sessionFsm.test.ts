@@ -1,6 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { Character, RoomNode, ServerEvent } from 'shared'
-import { CHARACTER_NAME_MAX, promptKindSchema } from 'shared'
 import {
   createSeededAuthAdapter,
   SEED_ACCOUNT_ID,
@@ -14,21 +13,10 @@ import { createLiveCharacterEntry } from '../../world/liveCharacterEntry.js'
 import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
 import { noopBroadcastJoin, noopBroadcastLeave } from '../../world/presence.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
+import { CREATE } from './characterRequests.testutil.js'
 import {
   ConnectionState,
-  SELECT_CHARACTER_PROMPT_ID,
-  CREATE_SENTINEL,
-  CREATE_CONFIRM_VALUE,
-  CREATE_PROMPT_IDS,
-  DELETE_SENTINEL,
-  DELETE_SELECT_PROMPT_ID,
-  DELETE_CONFIRM_PROMPT_ID,
-  DELETE_CONFIRM_VALUE,
   decideCharacterSelectInput,
-  decideCreateInput,
-  decideDeleteTargetInput,
-  decideDeleteConfirmInput,
-  advanceCreate,
   stateHandlers,
   applyTransition,
   enterInitialState,
@@ -36,7 +24,6 @@ import {
   type FsmContext,
   type SessionContext,
   type SessionLiveWorld,
-  type CreateProgress,
 } from './sessionFsm.js'
 
 /**
@@ -44,7 +31,7 @@ import {
  *
  * 1층(순수 decider): plain data 입력→결정 단언(포트·emit·소켓 없음, 동기 유지).
  * 2층(StateHandler): 시드 인메모리 어댑터 + 배열 수집 emit으로 포트 호출·이벤트 발생을 소켓 없이 관찰.
- * 3층 연결(applyTransition·enterInitialState·handleSessionFrame): ctx.state 변이 단일화·enter/exit 콜백 실행.
+ * 3층 연결(applyTransition·enterInitialState·handleSessionFrame): ctx.state 변이 단일화·onEnter 콜백 실행.
  *
  * 포트가 async(Promise 반환)라 2·3층 연결 함수도 async다 — 각 테스트는 호출을 await한다. 1층 decider는
  * 포트를 부르지 않아 동기로 유지한다.
@@ -83,23 +70,8 @@ function makeSession(): {
   return { session, events, rearmDeadline, clearDeadline, enterWorld, isClosed }
 }
 
-/** create 대화 상태를 담는 FsmContext를 만든다. 무상태 핸들러 테스트도 이 ctx를 넘긴다(사용하지 않아도 무해). */
 function makeCtx(state: ConnectionState = ConnectionState.characterSelect): FsmContext {
-  return { state, createProgress: null, deleteProgress: null }
-}
-
-/** 유효 포인트바이 입력 문자열(합 50 ≤ 54, 각 3~18) — [힘,민첩,맷집,지식,신앙심]. */
-const VALID_POINT_BUY = '10 10 10 10 10'
-
-/** confirm 단계에 도달한 완성 collected — 8단계 인터뷰가 전부 채운 상태(dto와 동형). */
-const FULL_COLLECTED = {
-  name: '아무개',
-  gender: 1,
-  class: 2,
-  stats: [10, 10, 10, 10, 10] as [number, number, number, number, number],
-  weapon: 2,
-  alignment: 1,
-  race: 3,
+  return { state }
 }
 
 describe('decideCharacterSelectInput (1층 순수 decider)', () => {
@@ -138,28 +110,19 @@ describe('decideCharacterSelectInput (1층 순수 decider)', () => {
 })
 
 describe('characterSelect StateHandler.onEnter (2층)', () => {
-  it('계정 캐릭터 목록을 characterList로, 선택 prompt를 함께 발생시킨다', async () => {
+  it('session:characterList 하나만 발생시킨다', async () => {
     const { session, events } = makeSession()
 
-    await stateHandlers[ConnectionState.characterSelect].onEnter?.(makeCtx(), session)
+    await stateHandlers[ConnectionState.characterSelect].onEnter?.(session)
 
-    expect(events).toHaveLength(2)
-    expect(events[0]).toEqual({
-      type: 'session:characterList',
-      characters: [{ characterId: SEED_CHARACTER_ID, name: '무한전사', class: 1, race: 1, level: 5 }],
-    })
-    expect(events[1]).toMatchObject({
-      type: 'session:prompt',
-      promptId: SELECT_CHARACTER_PROMPT_ID,
-      kind: 'selectCharacter',
-    })
-    // select prompt는 create·delete 진입 옵션을 실어, 클라가 매직값 하드코딩 없이 option.value를 되돌려 진입한다.
-    expect(events[1]).toMatchObject({
-      options: [
-        { value: CREATE_SENTINEL, label: '새 캐릭터 생성' },
-        { value: DELETE_SENTINEL, label: '캐릭터 삭제' },
-      ],
-    })
+    expect(events).toEqual([
+      {
+        type: 'session:characterList',
+        characters: [
+          { characterId: SEED_CHARACTER_ID, name: '무한전사', class: 1, race: 1, level: 5 },
+        ],
+      },
+    ])
   })
 })
 
@@ -167,7 +130,7 @@ describe('characterSelect StateHandler.handleInput (2층)', () => {
   it('소유 캐릭터 선택 시 enterWorld 등록 후 session:entered 발생 후 command로 전이한다', async () => {
     const { session, events, enterWorld } = makeSession()
 
-    const next = await stateHandlers[ConnectionState.characterSelect].handleInput(makeCtx(), session, {
+    const next = await stateHandlers[ConnectionState.characterSelect].handleInput(session, {
       type: 'session:selectCharacter',
       characterId: SEED_CHARACTER_ID,
     })
@@ -182,7 +145,7 @@ describe('characterSelect StateHandler.handleInput (2층)', () => {
     const { session, events, enterWorld } = makeSession()
     enterWorld.mockReturnValue('resumed')
 
-    const next = await stateHandlers[ConnectionState.characterSelect].handleInput(makeCtx(), session, {
+    const next = await stateHandlers[ConnectionState.characterSelect].handleInput(session, {
       type: 'session:selectCharacter',
       characterId: SEED_CHARACTER_ID,
     })
@@ -191,46 +154,28 @@ describe('characterSelect StateHandler.handleInput (2층)', () => {
     expect(events).toEqual([{ type: 'session:resumed', characterId: SEED_CHARACTER_ID }])
   })
 
-  it('select prompt에 CREATE_SENTINEL로 답하면 create로 전이한다 (이벤트 없이 전이만 요청)', async () => {
-    const { session, events } = makeSession()
-
-    const next = await stateHandlers[ConnectionState.characterSelect].handleInput(makeCtx(), session, {
-      type: 'session:reply',
-      promptId: SELECT_CHARACTER_PROMPT_ID,
-      value: CREATE_SENTINEL,
-    })
-
-    expect(next).toBe(ConnectionState.create)
-    // 전이 부수효과(createProgress 초기화·첫 prompt)는 create.onEnter가 낸다 — handleInput은 이벤트 없음.
-    expect(events).toEqual([])
-  })
-
   it('소유하지 않은 캐릭터 선택은 unauthorized error 발생 후 상태를 유지한다', async () => {
     const { session, events } = makeSession()
 
-    const next = await stateHandlers[ConnectionState.characterSelect].handleInput(makeCtx(), session, {
+    const next = await stateHandlers[ConnectionState.characterSelect].handleInput(session, {
       type: 'session:selectCharacter',
       characterId: 'not-owned',
     })
 
     expect(next).toBe(ConnectionState.characterSelect)
-    expect(events).toEqual([
-      expect.objectContaining({ type: 'error', code: 'unauthorized' }),
-    ])
+    expect(events).toEqual([expect.objectContaining({ type: 'error', code: 'unauthorized' })])
   })
 
   it('현재 상태에서 허용되지 않는 프레임은 session_state error 발생 후 상태를 유지한다', async () => {
     const { session, events } = makeSession()
 
-    const next = await stateHandlers[ConnectionState.characterSelect].handleInput(makeCtx(), session, {
+    const next = await stateHandlers[ConnectionState.characterSelect].handleInput(session, {
       type: 'debug:echo',
       text: '핑',
     })
 
     expect(next).toBe(ConnectionState.characterSelect)
-    expect(events).toEqual([
-      expect.objectContaining({ type: 'error', code: 'session_state' }),
-    ])
+    expect(events).toEqual([expect.objectContaining({ type: 'error', code: 'session_state' })])
   })
 
   it('OwnershipError가 아닌 포트 예외는 삼키지 않고 그대로 전파한다 (셸 internal 격리에 위임)', async () => {
@@ -243,7 +188,6 @@ describe('characterSelect StateHandler.handleInput (2층)', () => {
       sessionAuth: {
         validateSessionCookie: () => Promise.resolve(null),
         listCharacters: () => Promise.resolve([]),
-        isCharacterNameTaken: () => Promise.reject(boom),
         createCharacter: () => Promise.reject(boom),
         assertOwnership: () => Promise.reject(boom),
         deleteCharacter: () => Promise.reject(boom),
@@ -258,7 +202,7 @@ describe('characterSelect StateHandler.handleInput (2층)', () => {
     }
 
     await expect(
-      stateHandlers[ConnectionState.characterSelect].handleInput(makeCtx(), faultySession, {
+      stateHandlers[ConnectionState.characterSelect].handleInput(faultySession, {
         type: 'session:selectCharacter',
         characterId: SEED_CHARACTER_ID,
       }),
@@ -268,127 +212,13 @@ describe('characterSelect StateHandler.handleInput (2층)', () => {
   })
 })
 
-describe('create StateHandler (2층 — 생성 다단 대화)', () => {
-  it('onEnter는 createProgress를 name 단계로 초기화하고 create:name prompt를 발생시킨다', async () => {
-    const { session, events } = makeSession()
-    const ctx = makeCtx(ConnectionState.create)
-
-    await stateHandlers[ConnectionState.create].onEnter?.(ctx, session)
-
-    expect(ctx.createProgress).toEqual({ step: 'name', collected: {} })
-    expect(events).toEqual([
-      { type: 'session:prompt', promptId: CREATE_PROMPT_IDS.name, kind: 'createField' },
-    ])
-  })
-
-  it('name 응답은 createProgress를 gender 단계로 전진하고 create:gender prompt를 발생시킨다 (create 유지)', async () => {
-    const { session, events } = makeSession()
-    const ctx: FsmContext = { state: ConnectionState.create, createProgress: { step: 'name', collected: {} }, deleteProgress: null }
-
-    const next = await stateHandlers[ConnectionState.create].handleInput(ctx, session, {
-      type: 'session:reply',
-      promptId: CREATE_PROMPT_IDS.name,
-      value: '아무개',
-    })
-
-    expect(next).toBe(ConnectionState.create)
-    expect(ctx.createProgress).toEqual({ step: 'gender', collected: { name: '아무개' } })
-    expect(events).toEqual([
-      { type: 'session:prompt', promptId: CREATE_PROMPT_IDS.gender, kind: 'createField' },
-    ])
-  })
-
-  it('confirm 승인은 검증된 dto로 캐릭터를 생성하고 entered 발생 후 command로 전이한다', async () => {
-    const { session, events } = makeSession()
-    const ctx: FsmContext = {
-      state: ConnectionState.create,
-      createProgress: { step: 'confirm', collected: FULL_COLLECTED },
-      deleteProgress: null,
-    }
-
-    const next = await stateHandlers[ConnectionState.create].handleInput(ctx, session, {
-      type: 'session:reply',
-      promptId: CREATE_PROMPT_IDS.confirm,
-      value: CREATE_CONFIRM_VALUE,
-    })
-
-    expect(next).toBe(ConnectionState.command)
-    // 시드 어댑터(fresh)는 첫 생성 캐릭터에 char-1을 부여한다(nextCharacterSeq=1부터).
-    expect(events).toEqual([{ type: 'session:entered', characterId: 'char-1' }])
-  })
-
-  it('현재 단계와 다른 promptId 응답(미해결)은 session_state error 발생 후 단계를 유지한다', async () => {
-    const { session, events } = makeSession()
-    const ctx: FsmContext = {
-      state: ConnectionState.create,
-      createProgress: { step: 'class', collected: { name: '아무개', gender: 1 } },
-      deleteProgress: null,
-    }
-
-    const next = await stateHandlers[ConnectionState.create].handleInput(ctx, session, {
-      type: 'session:reply',
-      promptId: CREATE_PROMPT_IDS.name,
-      value: '2',
-    })
-
-    expect(next).toBe(ConnectionState.create)
-    expect(ctx.createProgress).toEqual({ step: 'class', collected: { name: '아무개', gender: 1 } })
-    expect(events).toEqual([expect.objectContaining({ type: 'error', code: 'session_state' })])
-  })
-
-  it('무효 값(포인트바이 합 초과)은 session_state error 발생 후 현재 단계를 유지한다', async () => {
-    const { session, events } = makeSession()
-    const ctx: FsmContext = {
-      state: ConnectionState.create,
-      createProgress: { step: 'stats', collected: { name: '아무개', gender: 1, class: 2 } },
-      deleteProgress: null,
-    }
-
-    const next = await stateHandlers[ConnectionState.create].handleInput(ctx, session, {
-      type: 'session:reply',
-      promptId: CREATE_PROMPT_IDS.stats,
-      value: '18 18 18 18 18', // 합 90 > 54
-    })
-
-    expect(next).toBe(ConnectionState.create)
-    expect(ctx.createProgress).toEqual({ step: 'stats', collected: { name: '아무개', gender: 1, class: 2 } })
-    expect(events).toEqual([expect.objectContaining({ type: 'error', code: 'session_state' })])
-  })
-
-  it('createProgress가 null인데 프레임이 오면(불변식 위반) session_state error를 발생시킨다', async () => {
-    const { session, events } = makeSession()
-    const ctx: FsmContext = { state: ConnectionState.create, createProgress: null, deleteProgress: null }
-
-    const next = await stateHandlers[ConnectionState.create].handleInput(ctx, session, {
-      type: 'session:reply',
-      promptId: CREATE_PROMPT_IDS.name,
-      value: '아무개',
-    })
-
-    expect(next).toBe(ConnectionState.create)
-    expect(events).toEqual([expect.objectContaining({ type: 'error', code: 'session_state' })])
-  })
-
-  it('onExit는 createProgress를 null로 정리한다 (create 밖에선 null 불변식)', async () => {
-    const ctx: FsmContext = {
-      state: ConnectionState.create,
-      createProgress: { step: 'name', collected: {} },
-      deleteProgress: null,
-    }
-
-    await stateHandlers[ConnectionState.create].onExit?.(ctx, makeSession().session)
-
-    expect(ctx.createProgress).toBeNull()
-  })
-})
-
 describe('close-race 가드 (Story 4 — 포트 await 도중 소켓 close)', () => {
   it('characterSelect: assertOwnership await 도중 닫히면 enterWorld·entered 없이 현재 상태로 bail한다', async () => {
     const { session, events, enterWorld, isClosed } = makeSession()
     // 포트 await가 끝난 시점엔 연결이 닫혀 있다(await 도중 close를 시뮬레이션).
     isClosed.mockReturnValue(true)
 
-    const next = await stateHandlers[ConnectionState.characterSelect].handleInput(makeCtx(), session, {
+    const next = await stateHandlers[ConnectionState.characterSelect].handleInput(session, {
       type: 'session:selectCharacter',
       characterId: SEED_CHARACTER_ID,
     })
@@ -401,30 +231,10 @@ describe('close-race 가드 (Story 4 — 포트 await 도중 소켓 close)', () 
     expect(events).toEqual([])
   })
 
-  it('create: createCharacter await 도중 닫히면 enterWorld·entered 없이 create로 bail한다', async () => {
-    const { session, events, enterWorld, isClosed } = makeSession()
-    isClosed.mockReturnValue(true)
-    const ctx: FsmContext = {
-      state: ConnectionState.create,
-      createProgress: { step: 'confirm', collected: FULL_COLLECTED },
-      deleteProgress: null,
-    }
-
-    const next = await stateHandlers[ConnectionState.create].handleInput(ctx, session, {
-      type: 'session:reply',
-      promptId: CREATE_PROMPT_IDS.confirm,
-      value: CREATE_CONFIRM_VALUE,
-    })
-
-    expect(next).toBe(ConnectionState.create)
-    expect(enterWorld).not.toHaveBeenCalled()
-    expect(events).toEqual([])
-  })
-
   it('handleSessionFrame: isClosed면 ctx.state가 command로 전이하지 않는다(상태 대입 스킵)', async () => {
     const { session, enterWorld, clearDeadline, isClosed } = makeSession()
     isClosed.mockReturnValue(true)
-    const ctx: FsmContext = { state: ConnectionState.characterSelect, createProgress: null, deleteProgress: null }
+    const ctx: FsmContext = { state: ConnectionState.characterSelect }
 
     await handleSessionFrame(ctx, session, {
       type: 'session:selectCharacter',
@@ -442,41 +252,19 @@ describe('command 스텁 StateHandler (2층 — 라우터 위임 이전)', () =>
   it('command 상태 스텁 입력은 session_state error 발생 후 상태를 유지한다', async () => {
     const { session, events } = makeSession()
 
-    const next = await stateHandlers[ConnectionState.command].handleInput(
-      makeCtx(ConnectionState.command),
-      session,
-      { type: 'anything' },
-    )
+    const next = await stateHandlers[ConnectionState.command].handleInput(session, {
+      type: 'anything',
+    })
 
     expect(next).toBe(ConnectionState.command)
     expect(events).toEqual([expect.objectContaining({ type: 'error', code: 'session_state' })])
   })
 })
 
-describe('advanceCreate (서브스텝 진행 단일 지점 — BLOCKER 1 / Story 6 seam)', () => {
-  it('ctx.createProgress를 다음 단계·누적 필드로 교체한다', async () => {
-    const { session } = makeSession()
-    const ctx: FsmContext = { state: ConnectionState.create, createProgress: { step: 'name', collected: {} }, deleteProgress: null }
-
-    await advanceCreate(ctx, session, 'class', { name: '아무개' })
-
-    expect(ctx.createProgress).toEqual({ step: 'class', collected: { name: '아무개' } })
-  })
-
-  it('progress 변이 후 rearmDeadline을 호출한다 (create 서브상태 전진 seam)', async () => {
-    const { session, rearmDeadline } = makeSession()
-    const ctx: FsmContext = { state: ConnectionState.create, createProgress: { step: 'name', collected: {} }, deleteProgress: null }
-
-    await advanceCreate(ctx, session, 'class', { name: '아무개' })
-
-    expect(rearmDeadline).toHaveBeenCalledTimes(1)
-  })
-})
-
 describe('데드라인 seam (Story 6 — 진행 시 rearm, command 도달 시 clear)', () => {
   it('characterSelect 진입 시 rearmDeadline을 호출한다 (미진행 연결 설정)', async () => {
     const { session, rearmDeadline, clearDeadline } = makeSession()
-    const ctx: FsmContext = { state: ConnectionState.characterSelect, createProgress: null, deleteProgress: null }
+    const ctx: FsmContext = { state: ConnectionState.characterSelect }
 
     await enterInitialState(ctx, session)
 
@@ -484,35 +272,9 @@ describe('데드라인 seam (Story 6 — 진행 시 rearm, command 도달 시 cl
     expect(clearDeadline).not.toHaveBeenCalled()
   })
 
-  it('create 서브상태를 매 단계 전진할 때마다 rearmDeadline을 호출한다', async () => {
-    const { session, rearmDeadline } = makeSession()
-    const ctx: FsmContext = { state: ConnectionState.characterSelect, createProgress: null, deleteProgress: null }
-
-    // characterSelect 진입(rearm 1) → create 신호(create.onEnter의 advanceCreate rearm + enterState rearm).
-    await enterInitialState(ctx, session)
-    const afterEnter = rearmDeadline.mock.calls.length
-
-    await handleSessionFrame(ctx, session, {
-      type: 'session:reply',
-      promptId: SELECT_CHARACTER_PROMPT_ID,
-      value: CREATE_SENTINEL,
-    })
-    // create 진입으로 rearm이 추가 발생한다(enterState + onEnter advanceCreate).
-    expect(rearmDeadline.mock.calls.length).toBeGreaterThan(afterEnter)
-
-    const beforeName = rearmDeadline.mock.calls.length
-    await handleSessionFrame(ctx, session, {
-      type: 'session:reply',
-      promptId: CREATE_PROMPT_IDS.name,
-      value: '아무개',
-    })
-    // name→class 서브상태 전진(advanceCreate)마다 rearm이 늘어난다.
-    expect(rearmDeadline.mock.calls.length).toBeGreaterThan(beforeName)
-  })
-
   it('command 도달 시 clearDeadline을 호출한다 (in-world 도달점 — 진행 데드라인 해제)', async () => {
     const { session, clearDeadline } = makeSession()
-    const ctx: FsmContext = { state: ConnectionState.characterSelect, createProgress: null, deleteProgress: null }
+    const ctx: FsmContext = { state: ConnectionState.characterSelect }
 
     await handleSessionFrame(ctx, session, {
       type: 'session:selectCharacter',
@@ -527,7 +289,7 @@ describe('데드라인 seam (Story 6 — 진행 시 rearm, command 도달 시 cl
 describe('applyTransition (3층 — ctx.state 변이 단일화)', () => {
   it('상태가 바뀌면 목적 상태의 onEnter를 실행하고 ctx.state를 대입한다', async () => {
     const { session, events } = makeSession()
-    const ctx: FsmContext = { state: ConnectionState.characterSelect, createProgress: null, deleteProgress: null }
+    const ctx: FsmContext = { state: ConnectionState.characterSelect }
 
     await applyTransition(ctx, session, ConnectionState.command)
 
@@ -538,7 +300,7 @@ describe('applyTransition (3층 — ctx.state 변이 단일화)', () => {
 
   it('동일 상태로의 전이는 no-op이며 onEnter를 다시 실행하지 않는다 (재발생 없음)', async () => {
     const { session, events } = makeSession()
-    const ctx: FsmContext = { state: ConnectionState.characterSelect, createProgress: null, deleteProgress: null }
+    const ctx: FsmContext = { state: ConnectionState.characterSelect }
 
     await applyTransition(ctx, session, ConnectionState.characterSelect)
 
@@ -548,82 +310,21 @@ describe('applyTransition (3층 — ctx.state 변이 단일화)', () => {
 })
 
 describe('enterInitialState (3층 — accept 시 characterSelect 진입)', () => {
-  it('characterSelect onEnter를 실행해 characterList+prompt를 발생시킨다', async () => {
+  it('characterSelect onEnter를 실행해 session:characterList 하나만 발생시킨다', async () => {
     const { session, events } = makeSession()
-    const ctx: FsmContext = { state: ConnectionState.characterSelect, createProgress: null, deleteProgress: null }
+    const ctx: FsmContext = makeCtx()
 
     await enterInitialState(ctx, session)
 
     expect(ctx.state).toBe(ConnectionState.characterSelect)
-    expect(events.map((e) => e.type)).toEqual(['session:characterList', 'session:prompt'])
+    expect(events.map((e) => e.type)).toEqual(['session:characterList'])
   })
 })
-
-describe('회귀: emit 순서 보존 (async 마이그레이션 불변식)', () => {
-  // 이 블록은 async 마이그레이션(포트 Promise화 + await 삽입)이 관찰 가능한 emit 순서를 재정렬하거나
-  // 프레임을 누락하지 않음을 고정한다. characterSelect 진입은 항상 characterList → select prompt 순서로
-  // 정확히 2개를 발생시켜야 하고, create 왕복은 매 단계 prompt가 순서대로 나온 뒤 마지막에 entered가 와야 한다.
-  it('characterSelect 진입은 characterList를 select prompt보다 먼저 정확히 2개 발생시킨다', async () => {
-    const { session, events } = makeSession()
-    const ctx: FsmContext = { state: ConnectionState.characterSelect, createProgress: null, deleteProgress: null }
-
-    await enterInitialState(ctx, session)
-
-    expect(events.map((e) => e.type)).toEqual(['session:characterList', 'session:prompt'])
-    const listIdx = events.findIndex((e) => e.type === 'session:characterList')
-    const promptIdx = events.findIndex((e) => e.type === 'session:prompt')
-    expect(listIdx).toBeLessThan(promptIdx)
-  })
-
-  it('create 왕복은 8단계 prompt 순서 뒤 마지막에 entered를 발생시킨다', async () => {
-    const { session, events } = makeSession()
-    const ctx: FsmContext = { state: ConnectionState.characterSelect, createProgress: null, deleteProgress: null }
-
-    await enterInitialState(ctx, session)
-    await driveFullCreate(ctx, session)
-
-    const promptIds = events
-      .filter((e): e is Extract<ServerEvent, { type: 'session:prompt' }> => e.type === 'session:prompt')
-      .map((e) => e.promptId)
-    expect(promptIds).toEqual([
-      SELECT_CHARACTER_PROMPT_ID,
-      CREATE_PROMPT_IDS.name,
-      CREATE_PROMPT_IDS.gender,
-      CREATE_PROMPT_IDS.class,
-      CREATE_PROMPT_IDS.stats,
-      CREATE_PROMPT_IDS.weapon,
-      CREATE_PROMPT_IDS.alignment,
-      CREATE_PROMPT_IDS.race,
-      CREATE_PROMPT_IDS.confirm,
-    ])
-    expect(events.at(-1)).toEqual({ type: 'session:entered', characterId: 'char-1' })
-  })
-})
-
-/**
- * characterSelect에서 create 신호부터 confirm 승인까지 8단계 인터뷰 전체를 실행한다(happy path 헬퍼).
- * enterInitialState가 이미 호출된 ctx를 받는다. 각 단계 유효 값을 순서대로 답한다.
- */
-async function driveFullCreate(ctx: FsmContext, session: SessionContext): Promise<void> {
-  await handleSessionFrame(ctx, session, {
-    type: 'session:reply',
-    promptId: SELECT_CHARACTER_PROMPT_ID,
-    value: CREATE_SENTINEL,
-  })
-  await handleSessionFrame(ctx, session, reply(CREATE_PROMPT_IDS.name, '아무개'))
-  await handleSessionFrame(ctx, session, reply(CREATE_PROMPT_IDS.gender, '1'))
-  await handleSessionFrame(ctx, session, reply(CREATE_PROMPT_IDS.class, '2'))
-  await handleSessionFrame(ctx, session, reply(CREATE_PROMPT_IDS.stats, VALID_POINT_BUY))
-  await handleSessionFrame(ctx, session, reply(CREATE_PROMPT_IDS.weapon, '2'))
-  await handleSessionFrame(ctx, session, reply(CREATE_PROMPT_IDS.alignment, '1'))
-  await handleSessionFrame(ctx, session, reply(CREATE_PROMPT_IDS.race, '3'))
-  await handleSessionFrame(ctx, session, reply(CREATE_PROMPT_IDS.confirm, CREATE_CONFIRM_VALUE))
-}
 
 describe('handleSessionFrame (3층 — handleInput + applyTransition 결합)', () => {
   it('유효 선택 프레임으로 entered 발생 후 ctx.state를 command로 전이한다', async () => {
     const { session, events } = makeSession()
-    const ctx: FsmContext = { state: ConnectionState.characterSelect, createProgress: null, deleteProgress: null }
+    const ctx: FsmContext = { state: ConnectionState.characterSelect }
 
     await handleSessionFrame(ctx, session, {
       type: 'session:selectCharacter',
@@ -636,822 +337,28 @@ describe('handleSessionFrame (3층 — handleInput + applyTransition 결합)', (
 
   it('거부 프레임은 error만 발생시키고 상태를 유지한다', async () => {
     const { session, events } = makeSession()
-    const ctx: FsmContext = { state: ConnectionState.characterSelect, createProgress: null, deleteProgress: null }
+    const ctx: FsmContext = { state: ConnectionState.characterSelect }
 
     await handleSessionFrame(ctx, session, { type: 'debug:echo', text: '핑' })
 
     expect(ctx.state).toBe(ConnectionState.characterSelect)
     expect(events).toEqual([expect.objectContaining({ type: 'error', code: 'session_state' })])
   })
-
-  it('create 신호→8단계 왕복으로 command에 도달하고 create.onExit가 progress를 정리한다', async () => {
-    const { session, events } = makeSession()
-    const ctx: FsmContext = { state: ConnectionState.characterSelect, createProgress: null, deleteProgress: null }
-
-    // characterSelect에서 create 신호 → create 진입(첫 prompt는 create.onEnter가 발생시킴).
-    await handleSessionFrame(ctx, session, {
-      type: 'session:reply',
-      promptId: SELECT_CHARACTER_PROMPT_ID,
-      value: CREATE_SENTINEL,
-    })
-    expect(ctx.state).toBe(ConnectionState.create)
-    expect(ctx.createProgress).toEqual({ step: 'name', collected: {} })
-
-    await handleSessionFrame(ctx, session, reply(CREATE_PROMPT_IDS.name, '아무개'))
-    await handleSessionFrame(ctx, session, reply(CREATE_PROMPT_IDS.gender, '1'))
-    await handleSessionFrame(ctx, session, reply(CREATE_PROMPT_IDS.class, '2'))
-    await handleSessionFrame(ctx, session, reply(CREATE_PROMPT_IDS.stats, VALID_POINT_BUY))
-    await handleSessionFrame(ctx, session, reply(CREATE_PROMPT_IDS.weapon, '2'))
-    await handleSessionFrame(ctx, session, reply(CREATE_PROMPT_IDS.alignment, '1'))
-    await handleSessionFrame(ctx, session, reply(CREATE_PROMPT_IDS.race, '3'))
-    // 확인 전까지는 create 유지(서브스텝 전진은 no-op 전이).
-    expect(ctx.state).toBe(ConnectionState.create)
-    expect(ctx.createProgress).toEqual({ step: 'confirm', collected: FULL_COLLECTED })
-
-    await handleSessionFrame(ctx, session, reply(CREATE_PROMPT_IDS.confirm, CREATE_CONFIRM_VALUE))
-
-    expect(ctx.state).toBe(ConnectionState.command)
-    // create.onExit가 createProgress를 정리했다(create 밖에선 null).
-    expect(ctx.createProgress).toBeNull()
-    // 마지막 이벤트는 session:entered(시드 어댑터의 첫 생성 캐릭터 char-1).
-    expect(events.at(-1)).toEqual({ type: 'session:entered', characterId: 'char-1' })
-  })
-})
-
-/** promptId가 지목한 create 단계에 value로 답하는 session:reply 프레임을 만든다. */
-function reply(promptId: string, value: string): unknown {
-  return { type: 'session:reply', promptId, value }
-}
-
-describe('decideCreateInput (1층 순수 create reducer — 8단계 인터뷰)', () => {
-  it('name 단계 유효 이름을 gender 단계로 advance한다', () => {
-    const progress: CreateProgress = { step: 'name', collected: {} }
-    const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.name, '아무개'))
-    expect(decision).toEqual({ kind: 'advance', nextStep: 'gender', collected: { name: '아무개' } })
-  })
-
-  it('gender 단계 1(남)을 class 단계로 advance한다', () => {
-    const progress: CreateProgress = { step: 'gender', collected: { name: '아무개' } }
-    const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.gender, '1'))
-    expect(decision).toEqual({
-      kind: 'advance',
-      nextStep: 'class',
-      collected: { name: '아무개', gender: 1 },
-    })
-  })
-
-  it('class 단계 정수 문자열을 stats 단계로 advance한다 (임의 정수 허용 — 클래스 테이블 미확정)', () => {
-    const progress: CreateProgress = { step: 'class', collected: { name: '아무개', gender: 1 } }
-    const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.class, '2'))
-    expect(decision).toEqual({
-      kind: 'advance',
-      nextStep: 'stats',
-      collected: { name: '아무개', gender: 1, class: 2 },
-    })
-  })
-
-  it('stats 단계 유효 포인트바이를 weapon 단계로 advance한다 ([힘,민첩,맷집,지식,신앙심] 튜플 누적)', () => {
-    const progress: CreateProgress = { step: 'stats', collected: { name: '아무개', gender: 1, class: 2 } }
-    const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.stats, '12 10 11 13 4'))
-    expect(decision).toEqual({
-      kind: 'advance',
-      nextStep: 'weapon',
-      collected: { name: '아무개', gender: 1, class: 2, stats: [12, 10, 11, 13, 4] },
-    })
-  })
-
-  it('weapon 단계 1~5를 alignment 단계로 advance한다', () => {
-    const progress: CreateProgress = {
-      step: 'weapon',
-      collected: { name: '아무개', gender: 1, class: 2, stats: [10, 10, 10, 10, 10] },
-    }
-    const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.weapon, '3'))
-    expect(decision).toEqual({
-      kind: 'advance',
-      nextStep: 'alignment',
-      collected: { name: '아무개', gender: 1, class: 2, stats: [10, 10, 10, 10, 10], weapon: 3 },
-    })
-  })
-
-  it('alignment 단계 2(악)를 race 단계로 advance한다', () => {
-    const progress: CreateProgress = {
-      step: 'alignment',
-      collected: { name: '아무개', gender: 1, class: 2, stats: [10, 10, 10, 10, 10], weapon: 3 },
-    }
-    const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.alignment, '2'))
-    expect(decision).toEqual({
-      kind: 'advance',
-      nextStep: 'race',
-      collected: {
-        name: '아무개',
-        gender: 1,
-        class: 2,
-        stats: [10, 10, 10, 10, 10],
-        weapon: 3,
-        alignment: 2,
-      },
-    })
-  })
-
-  it('race 단계 1~8을 confirm 단계로 advance한다', () => {
-    const progress: CreateProgress = {
-      step: 'race',
-      collected: {
-        name: '아무개',
-        gender: 1,
-        class: 2,
-        stats: [10, 10, 10, 10, 10],
-        weapon: 3,
-        alignment: 2,
-      },
-    }
-    const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.race, '3'))
-    expect(decision).toEqual({
-      kind: 'advance',
-      nextStep: 'confirm',
-      collected: {
-        name: '아무개',
-        gender: 1,
-        class: 2,
-        stats: [10, 10, 10, 10, 10],
-        weapon: 3,
-        alignment: 2,
-        race: 3,
-      },
-    })
-  })
-
-  it('confirm 단계 승인 값에서 완성 dto로 complete한다', () => {
-    const progress: CreateProgress = { step: 'confirm', collected: FULL_COLLECTED }
-    const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.confirm, CREATE_CONFIRM_VALUE))
-    expect(decision).toEqual({ kind: 'complete', dto: FULL_COLLECTED })
-  })
-
-  it('세션 응답이 아닌 프레임(session:selectCharacter)은 session_state reject다', () => {
-    const progress: CreateProgress = { step: 'name', collected: {} }
-    const decision = decideCreateInput(progress, {
-      type: 'session:selectCharacter',
-      characterId: 'x',
-    })
-    expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
-  })
-
-  it('현재 단계와 다른 promptId(미일치)로 답하면 reject한다 (상관 강제)', () => {
-    const progress: CreateProgress = { step: 'class', collected: { name: '아무개', gender: 1 } }
-    const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.name, '2'))
-    expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
-  })
-
-  it('CHARACTER_NAME_MAX(40)자 이름은 advance하고 41자는 reject한다 (생성 이름 상한)', () => {
-    const progress: CreateProgress = { step: 'name', collected: {} }
-    const atMax = '가'.repeat(CHARACTER_NAME_MAX)
-    expect(CHARACTER_NAME_MAX).toBe(40)
-    expect(decideCreateInput(progress, reply(CREATE_PROMPT_IDS.name, atMax))).toEqual({
-      kind: 'advance',
-      nextStep: 'gender',
-      collected: { name: atMax },
-    })
-    expect(
-      decideCreateInput(
-        progress,
-        reply(CREATE_PROMPT_IDS.name, '가'.repeat(CHARACTER_NAME_MAX + 1)),
-      ),
-    ).toEqual({ kind: 'reject', code: 'session_state' })
-  })
-
-  it('앞뒤 공백을 포함한 40자 이름은 trim 뒤 상한 안이라 advance한다', () => {
-    const progress: CreateProgress = { step: 'name', collected: {} }
-    const atMax = '가'.repeat(CHARACTER_NAME_MAX)
-    expect(decideCreateInput(progress, reply(CREATE_PROMPT_IDS.name, `  ${atMax}  `))).toEqual({
-      kind: 'advance',
-      nextStep: 'gender',
-      collected: { name: atMax },
-    })
-  })
-
-  it('공백만 있는 이름은 reject한다 (trim 후 빈 이름 검증)', () => {
-    const progress: CreateProgress = { step: 'name', collected: {} }
-    const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.name, '   '))
-    expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
-  })
-
-  it.each([
-    ['가운데 줄바꿈', '가\n람'],
-    ['RLO(U+202E)', '가\u202E람'],
-    ['ZWSP(U+200B)', '가\u200B람'],
-    ['ZWNJ(U+200C)', '가\u200C람'],
-    ['ZWJ(U+200D)', '가\u200D람'],
-    ['NUL(U+0000)', '가\u0000람'],
-  ])('금지 문자(%s)가 든 이름은 reject한다', (_label, name) => {
-    const progress: CreateProgress = { step: 'name', collected: {} }
-    const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.name, name))
-    expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
-  })
-
-  it.each([
-    ['앞 BOM(U+FEFF)', '\uFEFF가람'],
-    ['뒤 BOM(U+FEFF)', '가람\uFEFF'],
-    ['뒤 줄바꿈', '가람\n'],
-    ['앞 줄 구분자(U+2028)', '\u2028가람'],
-  ])('trim이 지우는 금지 문자(%s)도 trim 전에 reject한다', (_label, name) => {
-    const progress: CreateProgress = { step: 'name', collected: {} }
-    const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.name, name))
-    expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
-  })
-
-  it.each([
-    ['채움 문자 1개', '\u3164'],
-    ['채움 문자 2개', '\u3164\u3164'],
-  ])('한글 채움 문자만 있는 이름(%s)은 reject한다', (_label, name) => {
-    const progress: CreateProgress = { step: 'name', collected: {} }
-    const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.name, name))
-    expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
-  })
-
-  it('범위 밖 gender(3)는 reject한다 (1|2만 허용)', () => {
-    const progress: CreateProgress = { step: 'gender', collected: { name: '아무개' } }
-    const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.gender, '3'))
-    expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
-  })
-
-  it('비정수 class 값은 reject한다', () => {
-    const progress: CreateProgress = { step: 'class', collected: { name: '아무개', gender: 1 } }
-    const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.class, '어림수'))
-    expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
-  })
-
-  it('범위 밖 weapon(6)은 reject한다 (1~5만 허용)', () => {
-    const progress: CreateProgress = {
-      step: 'weapon',
-      collected: { name: '아무개', gender: 1, class: 2, stats: [10, 10, 10, 10, 10] },
-    }
-    const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.weapon, '6'))
-    expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
-  })
-
-  it('범위 밖 alignment(0)는 reject한다 (1|2만 허용)', () => {
-    const progress: CreateProgress = {
-      step: 'alignment',
-      collected: { name: '아무개', gender: 1, class: 2, stats: [10, 10, 10, 10, 10], weapon: 3 },
-    }
-    const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.alignment, '0'))
-    expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
-  })
-
-  // 응답 계약 회귀(D5) — 선악 선택 응답 도메인은 1|2 그대로다. 1·2는 race로, 그 밖은 거부(단계 유지).
-  it.each(['1', '2'])(
-    'alignment 단계 %s는 race 단계로 advance한다 (응답 도메인 1|2 불변)',
-    (value) => {
-      const progress: CreateProgress = {
-        step: 'alignment',
-        collected: { name: '아무개', gender: 1, class: 2, stats: [10, 10, 10, 10, 10], weapon: 3 },
-      }
-      const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.alignment, value))
-      expect(decision).toMatchObject({ kind: 'advance', nextStep: 'race' })
-    },
-  )
-
-  it.each(['0', '3'])('alignment 단계 %s는 reject한다 (응답 도메인 1|2 불변)', (value) => {
-    const progress: CreateProgress = {
-      step: 'alignment',
-      collected: { name: '아무개', gender: 1, class: 2, stats: [10, 10, 10, 10, 10], weapon: 3 },
-    }
-    const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.alignment, value))
-    expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
-  })
-
-  it('범위 밖 race(9)는 reject한다 (1~8만 허용)', () => {
-    const progress: CreateProgress = {
-      step: 'race',
-      collected: {
-        name: '아무개',
-        gender: 1,
-        class: 2,
-        stats: [10, 10, 10, 10, 10],
-        weapon: 3,
-        alignment: 2,
-      },
-    }
-    const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.race, '9'))
-    expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
-  })
-
-  it('confirm 단계에서 승인 값이 아니면 reject한다 (현재 단계 유지)', () => {
-    const progress: CreateProgress = { step: 'confirm', collected: FULL_COLLECTED }
-    const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.confirm, '아니오'))
-    expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
-  })
-
-  it('confirm 단계에서 collected가 불완전하면(방어) reject한다', () => {
-    const progress: CreateProgress = { step: 'confirm', collected: { name: '아무개', gender: 1, class: 2 } }
-    const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.confirm, CREATE_CONFIRM_VALUE))
-    expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
-  })
-})
-
-describe('decideCreateInput 포인트바이 54점 검증 (stats 단계 — T6.3)', () => {
-  const statsProgress: CreateProgress = {
-    step: 'stats',
-    collected: { name: '아무개', gender: 1, class: 2 },
-  }
-
-  it('5개 정수·각 3~18·합 ≤54를 만족하면 튜플로 accept한다', () => {
-    const decision = decideCreateInput(statsProgress, reply(CREATE_PROMPT_IDS.stats, '3 3 3 3 3'))
-    expect(decision).toEqual({
-      kind: 'advance',
-      nextStep: 'weapon',
-      collected: { name: '아무개', gender: 1, class: 2, stats: [3, 3, 3, 3, 3] },
-    })
-  })
-
-  it('정확히 합 54(경계)를 accept한다', () => {
-    const decision = decideCreateInput(statsProgress, reply(CREATE_PROMPT_IDS.stats, '18 18 6 6 6'))
-    expect(decision).toEqual({
-      kind: 'advance',
-      nextStep: 'weapon',
-      collected: { name: '아무개', gender: 1, class: 2, stats: [18, 18, 6, 6, 6] },
-    })
-  })
-
-  it('정수가 4개면 reject한다 (정확히 5개 요구)', () => {
-    const decision = decideCreateInput(statsProgress, reply(CREATE_PROMPT_IDS.stats, '10 10 10 10'))
-    expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
-  })
-
-  it('정수가 6개면 reject한다', () => {
-    const decision = decideCreateInput(statsProgress, reply(CREATE_PROMPT_IDS.stats, '10 10 10 10 10 10'))
-    expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
-  })
-
-  it('비정수 원소가 있으면 reject한다', () => {
-    const decision = decideCreateInput(statsProgress, reply(CREATE_PROMPT_IDS.stats, '10 10 10 10 나쁨'))
-    expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
-  })
-
-  it('소수 원소가 있으면 reject한다', () => {
-    const decision = decideCreateInput(statsProgress, reply(CREATE_PROMPT_IDS.stats, '10 10 10 10 1.5'))
-    expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
-  })
-
-  it('원소가 3 미만이면 reject한다 (하한 경계 미달)', () => {
-    const decision = decideCreateInput(statsProgress, reply(CREATE_PROMPT_IDS.stats, '2 10 10 10 10'))
-    expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
-  })
-
-  it('원소가 18 초과면 reject한다 (상한 경계 초과)', () => {
-    const decision = decideCreateInput(statsProgress, reply(CREATE_PROMPT_IDS.stats, '19 3 3 3 3'))
-    expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
-  })
-
-  it('각 값 범위 안이면서 합만 54 초과면 reject한다 (합 경계 격리)', () => {
-    // 12*5 = 60 > 54, 각 12는 3~18 범위 안 — 합 초과만 단독 검증.
-    const decision = decideCreateInput(statsProgress, reply(CREATE_PROMPT_IDS.stats, '12 12 12 12 12'))
-    expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
-  })
-})
-
-describe('와이어 계약 보존 (신규 메시지 타입·프로토콜 미변경 잠금 — T6.7)', () => {
-  it('promptKindSchema는 정확히 [selectCharacter, createField] 두 종류만 갖는다 (신규 kind 없음)', () => {
-    expect(promptKindSchema.options).toEqual(['selectCharacter', 'createField'])
-  })
-
-  it('8단계 인터뷰가 발생시키는 create prompt는 모두 kind=createField다 (신규 wire 타입 미도입)', async () => {
-    const { session, events } = makeSession()
-    const ctx: FsmContext = { state: ConnectionState.characterSelect, createProgress: null, deleteProgress: null }
-
-    await enterInitialState(ctx, session)
-    await driveFullCreate(ctx, session)
-
-    const createPrompts = events.filter(
-      (e): e is Extract<ServerEvent, { type: 'session:prompt' }> =>
-        e.type === 'session:prompt' && e.promptId !== SELECT_CHARACTER_PROMPT_ID,
-    )
-    // name~confirm 8개 create prompt가 모두 createField kind로 나온다.
-    expect(createPrompts).toHaveLength(8)
-    for (const p of createPrompts) {
-      expect(p.kind).toBe('createField')
-    }
-  })
-
-  it('인터뷰는 session:prompt·session:reply·session:entered 밖의 신규 session:* 타입을 쓰지 않는다', async () => {
-    const { session, events } = makeSession()
-    const ctx: FsmContext = { state: ConnectionState.characterSelect, createProgress: null, deleteProgress: null }
-
-    await enterInitialState(ctx, session)
-    await driveFullCreate(ctx, session)
-
-    const allowed = new Set([
-      'session:characterList',
-      'session:prompt',
-      'session:entered',
-      'session:resumed',
-    ])
-    for (const e of events) {
-      expect(allowed.has(e.type)).toBe(true)
-    }
-  })
-})
-
-describe('decideCharacterSelectInput — delete 진입 신호 (T8.2)', () => {
-  it('select prompt에 DELETE_SENTINEL로 답하면 delete 결정으로 해석한다', () => {
-    const decision = decideCharacterSelectInput({
-      type: 'session:reply',
-      promptId: SELECT_CHARACTER_PROMPT_ID,
-      value: DELETE_SENTINEL,
-    })
-    expect(decision).toEqual({ kind: 'delete', nextState: ConnectionState.delete })
-  })
-})
-
-describe('decideDeleteTargetInput (1층 순수 decider — 삭제 대상 선택)', () => {
-  it('session:selectCharacter를 target 결정으로 해석한다', () => {
-    const decision = decideDeleteTargetInput({
-      type: 'session:selectCharacter',
-      characterId: SEED_CHARACTER_ID,
-    })
-    expect(decision).toEqual({ kind: 'target', characterId: SEED_CHARACTER_ID })
-  })
-
-  it('session:selectCharacter가 아닌 프레임은 reject한다', () => {
-    expect(decideDeleteTargetInput({ type: 'debug:echo', text: '핑' })).toEqual({
-      kind: 'reject',
-      code: 'session_state',
-    })
-    expect(decideDeleteTargetInput(null)).toEqual({ kind: 'reject', code: 'session_state' })
-  })
-})
-
-describe('decideDeleteConfirmInput (1층 순수 decider — 「찐짜로」 정확 일치 게이트, T8.3)', () => {
-  const confirm = (value: string): unknown => reply(DELETE_CONFIRM_PROMPT_ID, value)
-
-  it('정확히 「찐짜로」이면 confirm으로 해석한다', () => {
-    expect(decideDeleteConfirmInput(confirm(DELETE_CONFIRM_VALUE))).toEqual({ kind: 'confirm' })
-  })
-
-  it('「뻥으로」는 cancel로 해석한다 (재시도 아님)', () => {
-    expect(decideDeleteConfirmInput(confirm('뻥으로'))).toEqual({ kind: 'cancel' })
-  })
-
-  it('「찐짜로 」(뒤 공백)는 cancel로 해석한다 (no-trim 정확 일치 증거 — trim이면 삭제됐을 것)', () => {
-    expect(decideDeleteConfirmInput(confirm('찐짜로 '))).toEqual({ kind: 'cancel' })
-  })
-
-  it('「찐짜」(부분 문자열)는 cancel로 해석한다', () => {
-    expect(decideDeleteConfirmInput(confirm('찐짜'))).toEqual({ kind: 'cancel' })
-  })
-
-  it('현재 confirm promptId와 다른 promptId 응답은 reject한다 (stale — 단계 유지)', () => {
-    expect(decideDeleteConfirmInput(reply('session:some-other', DELETE_CONFIRM_VALUE))).toEqual({
-      kind: 'reject',
-      code: 'session_state',
-    })
-  })
-
-  it('session:reply가 아닌 프레임은 reject한다', () => {
-    expect(
-      decideDeleteConfirmInput({ type: 'session:selectCharacter', characterId: 'x' }),
-    ).toEqual({ kind: 'reject', code: 'session_state' })
-  })
-})
-
-describe('delete StateHandler (2층 — 자살 서브플로우, T8.2/T8.3)', () => {
-  it('onEnter는 characterList와 삭제 대상 선택 prompt(selectCharacter)를 발생시킨다', async () => {
-    const { session, events } = makeSession()
-
-    await stateHandlers[ConnectionState.delete].onEnter?.(makeCtx(ConnectionState.delete), session)
-
-    expect(events[0]).toMatchObject({ type: 'session:characterList' })
-    expect(events.at(-1)).toMatchObject({
-      type: 'session:prompt',
-      promptId: DELETE_SELECT_PROMPT_ID,
-      kind: 'selectCharacter',
-    })
-  })
-
-  it('1단계: 소유 대상 선택 시 deleteProgress에 target을 저장하고 confirm prompt(createField)를 발생시킨다 (delete 유지)', async () => {
-    const { session, events } = makeSession()
-    const ctx = makeCtx(ConnectionState.delete)
-
-    const next = await stateHandlers[ConnectionState.delete].handleInput(ctx, session, {
-      type: 'session:selectCharacter',
-      characterId: SEED_CHARACTER_ID,
-    })
-
-    expect(next).toBe(ConnectionState.delete)
-    expect(ctx.deleteProgress).toEqual({ targetId: SEED_CHARACTER_ID })
-    expect(events).toEqual([
-      { type: 'session:prompt', promptId: DELETE_CONFIRM_PROMPT_ID, kind: 'createField' },
-    ])
-  })
-
-  it('1단계: 소유하지 않은 대상 선택은 unauthorized error 발생 후 characterSelect로 복귀한다', async () => {
-    const { session, events } = makeSession()
-    const ctx = makeCtx(ConnectionState.delete)
-
-    const next = await stateHandlers[ConnectionState.delete].handleInput(ctx, session, {
-      type: 'session:selectCharacter',
-      characterId: 'not-owned',
-    })
-
-    expect(next).toBe(ConnectionState.characterSelect)
-    expect(ctx.deleteProgress).toBeNull()
-    expect(events).toEqual([expect.objectContaining({ type: 'error', code: 'unauthorized' })])
-  })
-
-  it('1단계: session:selectCharacter가 아닌 프레임은 session_state error 발생 후 delete를 유지한다', async () => {
-    const { session, events } = makeSession()
-    const ctx = makeCtx(ConnectionState.delete)
-
-    const next = await stateHandlers[ConnectionState.delete].handleInput(ctx, session, {
-      type: 'debug:echo',
-      text: '핑',
-    })
-
-    expect(next).toBe(ConnectionState.delete)
-    expect(ctx.deleteProgress).toBeNull()
-    expect(events).toEqual([expect.objectContaining({ type: 'error', code: 'session_state' })])
-  })
-
-  it('1단계: OwnershipError가 아닌 포트 예외는 삼키지 않고 그대로 전파한다 (셸 격리에 위임)', async () => {
-    const boom = new Error('어댑터 내부 오류')
-    const { session } = makeSession()
-    const faulty: SessionContext = {
-      ...session,
-      sessionAuth: { ...session.sessionAuth, assertOwnership: () => Promise.reject(boom) },
-    }
-
-    await expect(
-      stateHandlers[ConnectionState.delete].handleInput(makeCtx(ConnectionState.delete), faulty, {
-        type: 'session:selectCharacter',
-        characterId: SEED_CHARACTER_ID,
-      }),
-    ).rejects.toThrow(boom)
-  })
-
-  it('2단계: 정확히 「찐짜로」면 deleteCharacter 호출 후 characterSelect로 복귀한다', async () => {
-    const { session } = makeSession()
-    const deleteSpy = vi.spyOn(session.sessionAuth, 'deleteCharacter')
-    const ctx: FsmContext = {
-      state: ConnectionState.delete,
-      createProgress: null,
-      deleteProgress: { targetId: SEED_CHARACTER_ID },
-    }
-
-    const next = await stateHandlers[ConnectionState.delete].handleInput(
-      ctx,
-      session,
-      reply(DELETE_CONFIRM_PROMPT_ID, DELETE_CONFIRM_VALUE),
-    )
-
-    expect(next).toBe(ConnectionState.characterSelect)
-    expect(deleteSpy).toHaveBeenCalledWith(SEED_ACCOUNT_ID, SEED_CHARACTER_ID)
-  })
-
-  it('2단계: 「뻥으로」는 삭제 없이 취소하고 characterSelect로 복귀한다 (cancel-not-retry)', async () => {
-    const { session } = makeSession()
-    const deleteSpy = vi.spyOn(session.sessionAuth, 'deleteCharacter')
-    const ctx: FsmContext = {
-      state: ConnectionState.delete,
-      createProgress: null,
-      deleteProgress: { targetId: SEED_CHARACTER_ID },
-    }
-
-    const next = await stateHandlers[ConnectionState.delete].handleInput(
-      ctx,
-      session,
-      reply(DELETE_CONFIRM_PROMPT_ID, '뻥으로'),
-    )
-
-    expect(next).toBe(ConnectionState.characterSelect)
-    expect(deleteSpy).not.toHaveBeenCalled()
-  })
-
-  it('2단계: 「찐짜로 」(뒤 공백)은 삭제 없이 취소한다 (no-trim 정확 일치)', async () => {
-    const { session } = makeSession()
-    const deleteSpy = vi.spyOn(session.sessionAuth, 'deleteCharacter')
-    const ctx: FsmContext = {
-      state: ConnectionState.delete,
-      createProgress: null,
-      deleteProgress: { targetId: SEED_CHARACTER_ID },
-    }
-
-    const next = await stateHandlers[ConnectionState.delete].handleInput(
-      ctx,
-      session,
-      reply(DELETE_CONFIRM_PROMPT_ID, '찐짜로 '),
-    )
-
-    expect(next).toBe(ConnectionState.characterSelect)
-    expect(deleteSpy).not.toHaveBeenCalled()
-  })
-
-  it('2단계: 미일치 promptId(stale) 응답은 session_state error 발생 후 delete를 유지한다', async () => {
-    const { session } = makeSession()
-    const deleteSpy = vi.spyOn(session.sessionAuth, 'deleteCharacter')
-    const ctx: FsmContext = {
-      state: ConnectionState.delete,
-      createProgress: null,
-      deleteProgress: { targetId: SEED_CHARACTER_ID },
-    }
-    const events: ServerEvent[] = []
-    const sessionWithEvents: SessionContext = { ...session, emit: (e) => void events.push(e) }
-
-    const next = await stateHandlers[ConnectionState.delete].handleInput(
-      ctx,
-      sessionWithEvents,
-      reply('session:stale', DELETE_CONFIRM_VALUE),
-    )
-
-    expect(next).toBe(ConnectionState.delete)
-    expect(deleteSpy).not.toHaveBeenCalled()
-    expect(events).toEqual([expect.objectContaining({ type: 'error', code: 'session_state' })])
-  })
-
-  it('onExit는 deleteProgress를 null로 정리한다 (delete 밖에선 null 불변식)', async () => {
-    const ctx: FsmContext = {
-      state: ConnectionState.delete,
-      createProgress: null,
-      deleteProgress: { targetId: SEED_CHARACTER_ID },
-    }
-
-    await stateHandlers[ConnectionState.delete].onExit?.(ctx, makeSession().session)
-
-    expect(ctx.deleteProgress).toBeNull()
-  })
-})
-
-describe('delete close-race 가드 (Story 4 프레임-vs-close 패턴, T8.2)', () => {
-  it('1단계: assertOwnership await 도중 닫히면 target 저장·confirm prompt 없이 delete로 bail한다', async () => {
-    const { session, events, isClosed } = makeSession()
-    isClosed.mockReturnValue(true)
-    const ctx = makeCtx(ConnectionState.delete)
-
-    const next = await stateHandlers[ConnectionState.delete].handleInput(ctx, session, {
-      type: 'session:selectCharacter',
-      characterId: SEED_CHARACTER_ID,
-    })
-
-    // 현재 상태(delete) 반환 → applyTransition no-op. target 미저장·confirm prompt 미발생.
-    expect(next).toBe(ConnectionState.delete)
-    expect(ctx.deleteProgress).toBeNull()
-    expect(events).toEqual([])
-  })
-
-  it('2단계: deleteCharacter await 도중 닫히면 상태 전이·부수효과 없이 delete로 bail한다', async () => {
-    const { session, events, isClosed } = makeSession()
-    isClosed.mockReturnValue(true)
-    const ctx: FsmContext = {
-      state: ConnectionState.delete,
-      createProgress: null,
-      deleteProgress: { targetId: SEED_CHARACTER_ID },
-    }
-
-    const next = await stateHandlers[ConnectionState.delete].handleInput(
-      ctx,
-      session,
-      reply(DELETE_CONFIRM_PROMPT_ID, DELETE_CONFIRM_VALUE),
-    )
-
-    // 죽은 연결에서 characterSelect로 전이하지 않는다(현재 상태 반환 → no-op). emit 없음.
-    expect(next).toBe(ConnectionState.delete)
-    expect(events).toEqual([])
-  })
-
-  it('handleSessionFrame: 2단계 confirm 중 isClosed면 ctx.state가 characterSelect로 전이하지 않는다', async () => {
-    const { session, isClosed } = makeSession()
-    isClosed.mockReturnValue(true)
-    const ctx: FsmContext = {
-      state: ConnectionState.delete,
-      createProgress: null,
-      deleteProgress: { targetId: SEED_CHARACTER_ID },
-    }
-
-    await handleSessionFrame(ctx, session, reply(DELETE_CONFIRM_PROMPT_ID, DELETE_CONFIRM_VALUE))
-
-    // 상태 대입이 일어나지 않아 delete로 유지되고, deleteProgress도 정리되지 않는다(onExit 미실행).
-    expect(ctx.state).toBe(ConnectionState.delete)
-  })
-})
-
-describe('delete 전체 흐름 (T8.5 — handleSessionFrame 통합)', () => {
-  it('characterSelect → DELETE_SENTINEL → 대상 선택 → 「찐짜로」 → 캐릭터가 삭제되고 재조회 목록에서 사라진다', async () => {
-    const { session, events } = makeSession()
-    const ctx: FsmContext = {
-      state: ConnectionState.characterSelect,
-      createProgress: null,
-      deleteProgress: null,
-    }
-
-    await enterInitialState(ctx, session)
-    // delete 진입 신호.
-    await handleSessionFrame(ctx, session, {
-      type: 'session:reply',
-      promptId: SELECT_CHARACTER_PROMPT_ID,
-      value: DELETE_SENTINEL,
-    })
-    expect(ctx.state).toBe(ConnectionState.delete)
-    // 대상 선택.
-    await handleSessionFrame(ctx, session, {
-      type: 'session:selectCharacter',
-      characterId: SEED_CHARACTER_ID,
-    })
-    expect(ctx.deleteProgress).toEqual({ targetId: SEED_CHARACTER_ID })
-    // 정확 확인 → 삭제 → characterSelect 복귀.
-    await handleSessionFrame(ctx, session, reply(DELETE_CONFIRM_PROMPT_ID, DELETE_CONFIRM_VALUE))
-
-    expect(ctx.state).toBe(ConnectionState.characterSelect)
-    // onExit가 deleteProgress를 정리했다.
-    expect(ctx.deleteProgress).toBeNull()
-    // characterSelect.onEnter가 재조회한 마지막 characterList에는 삭제된 캐릭터가 없다.
-    const lastList = [...events].reverse().find(
-      (e): e is Extract<ServerEvent, { type: 'session:characterList' }> =>
-        e.type === 'session:characterList',
-    )
-    expect(lastList?.characters.some((c) => c.characterId === SEED_CHARACTER_ID)).toBe(false)
-  })
-
-  it('mid-abort 폐기: delete 도중 연결이 끊기면 deleteProgress는 per-ctx라 폐기되고, 재연결(새 ctx)은 characterSelect에서 시작한다', async () => {
-    const shared = makeSession()
-    // 첫 연결: delete 1단계까지 진행(대상 선택, 확인 전).
-    const ctx1: FsmContext = {
-      state: ConnectionState.characterSelect,
-      createProgress: null,
-      deleteProgress: null,
-    }
-    await enterInitialState(ctx1, shared.session)
-    await handleSessionFrame(ctx1, shared.session, {
-      type: 'session:reply',
-      promptId: SELECT_CHARACTER_PROMPT_ID,
-      value: DELETE_SENTINEL,
-    })
-    await handleSessionFrame(ctx1, shared.session, {
-      type: 'session:selectCharacter',
-      characterId: SEED_CHARACTER_ID,
-    })
-    expect(ctx1.deleteProgress).toEqual({ targetId: SEED_CHARACTER_ID })
-
-    // 연결 종료 = ctx1 폐기(cleanupConnection). 재연결은 완전히 새 ctx로 시작한다.
-    const ctx2: FsmContext = {
-      state: ConnectionState.characterSelect,
-      createProgress: null,
-      deleteProgress: null,
-    }
-    await enterInitialState(ctx2, shared.session)
-
-    expect(ctx2.state).toBe(ConnectionState.characterSelect)
-    expect(ctx2.deleteProgress).toBeNull()
-    // 확인을 안 했으므로 캐릭터는 여전히 존재한다(삭제 미확정).
-    const list = await shared.session.sessionAuth.listCharacters(SEED_ACCOUNT_ID)
-    expect(list.some((c) => c.characterId === SEED_CHARACTER_ID)).toBe(true)
-  })
-})
-
-describe('delete 와이어 계약 보존 (T8.5 — 신규 메시지 타입 없음)', () => {
-  it('delete 서브플로우는 selectCharacter·createField 밖의 prompt kind를 쓰지 않는다', async () => {
-    const { session, events } = makeSession()
-    const ctx: FsmContext = {
-      state: ConnectionState.characterSelect,
-      createProgress: null,
-      deleteProgress: null,
-    }
-
-    await enterInitialState(ctx, session)
-    await handleSessionFrame(ctx, session, {
-      type: 'session:reply',
-      promptId: SELECT_CHARACTER_PROMPT_ID,
-      value: DELETE_SENTINEL,
-    })
-    await handleSessionFrame(ctx, session, {
-      type: 'session:selectCharacter',
-      characterId: SEED_CHARACTER_ID,
-    })
-    await handleSessionFrame(ctx, session, reply(DELETE_CONFIRM_PROMPT_ID, DELETE_CONFIRM_VALUE))
-
-    const prompts = events.filter(
-      (e): e is Extract<ServerEvent, { type: 'session:prompt' }> => e.type === 'session:prompt',
-    )
-    for (const p of prompts) {
-      expect(promptKindSchema.options).toContain(p.kind)
-    }
-    // 신규 session:* 타입도 없다.
-    const allowed = new Set([
-      'session:characterList',
-      'session:prompt',
-      'session:entered',
-      'session:resumed',
-      'error',
-    ])
-    for (const e of events) {
-      expect(allowed.has(e.type)).toBe(true)
-    }
-  })
 })
 
 // ── Story 4: 월드 진입 seam(liveWorld) — hydrate→enterWorld→place→world:room ──────
 
-/** 진입 코어 없이 만든 liveWorld의 기본 답 — 낡지 않았고, 종결된 엔트리가 없다. */
-const FRESH_READ: Pick<SessionLiveWorld, 'isFresh' | 'captureRelease'> = {
+/** 진입 뷰의 끝에 가는 싸움 상태. */
+const AT_PEACE: Extract<ServerEvent, { type: 'combat:state' }> = {
+  type: 'combat:state',
+  fighting: false,
+  opponentIds: [],
+}
+
+/** 진입 코어 없이 만든 liveWorld의 기본 답 — 낡지 않았고, 종결된 엔트리가 없고, 싸우지 않는다. */
+const FRESH_READ: Pick<SessionLiveWorld, 'isFresh' | 'captureRelease' | 'combatState'> = {
   isFresh: () => true,
+  combatState: () => AT_PEACE,
   captureRelease: (_characterId, run) => ({ result: run(), released: undefined }),
 }
 
@@ -1521,14 +428,17 @@ function makeRoomView(
     name: `방-${roomId}`,
     longDesc: '',
     exits,
+    exitPlaces: exits.map(() => null),
     occupants: [],
     items: [],
     creatures: [],
+    trainingClass: null,
+    services: [],
   }
 }
 
 describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', () => {
-  it('배치(entry): enterWorld→place→session:entered→world:room→inventory:snapshot→character:spells→character:stats 순서로 발생시키고 place는 1회, world:room은 exit 이름을 싣는다', async () => {
+  it('배치(entry): enterWorld→place→session:entered→world:room→inventory:snapshot→character:spells→character:stats→combat:state 순서로 발생시키고 place는 1회, world:room은 exit 이름을 싣는다', async () => {
     const R = 501
     const live: LiveCharacter = {
       character: makeLiveCharacter(SEED_CHARACTER_ID, R),
@@ -1563,7 +473,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       liveWorld: { hydrate, place, roomSummary, now: () => ENTRY_NOW, ...FRESH_READ },
     }
 
-    const next = await stateHandlers[ConnectionState.characterSelect].handleInput(makeCtx(), session, {
+    const next = await stateHandlers[ConnectionState.characterSelect].handleInput(session, {
       type: 'session:selectCharacter',
       characterId: SEED_CHARACTER_ID,
     })
@@ -1572,7 +482,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
     expect(hydrate).toHaveBeenCalledWith(SEED_CHARACTER_ID)
     expect(place).toHaveBeenCalledTimes(1)
     // 순서 불변식: register(enterWorld) → place → session:entered → world:room → inventory:snapshot
-    // → character:spells → character:stats(진입 뷰의 마지막 프레임).
+    // → character:spells → character:stats → combat:state(진입 뷰의 마지막 프레임).
     expect(order).toEqual([
       'enterWorld',
       'place',
@@ -1581,6 +491,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       'emit:inventory:snapshot',
       'emit:character:spells',
       'emit:character:stats',
+      'emit:combat:state',
     ])
     // 진입 스냅샷은 정확히 1회, 착용품 포함 라이브 인벤 전체를 순서대로 싣는다(#222 §3.5).
     expect(events.filter((e) => e.type === 'inventory:snapshot')).toEqual([
@@ -1654,14 +565,20 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
         place: (l) => entry.place(l),
         isFresh: (l) => entry.isFresh(l),
         captureRelease: (id, run) => entry.captureRelease(id, run),
+        combatState: () => AT_PEACE,
         roomSummary: (roomId) => {
           const r = rooms.get(roomId)
-          return r === undefined ? undefined : makeRoomView(r.roomId, r.exits.map((e) => e.name))
+          return r === undefined
+            ? undefined
+            : makeRoomView(
+                r.roomId,
+                r.exits.map((e) => e.name),
+              )
         },
       },
     }
 
-    await stateHandlers[ConnectionState.characterSelect].handleInput(makeCtx(), session, {
+    await stateHandlers[ConnectionState.characterSelect].handleInput(session, {
       type: 'session:selectCharacter',
       characterId: SEED_CHARACTER_ID,
     })
@@ -1725,14 +642,20 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
         place: (l) => entry.place(l),
         isFresh: (l) => entry.isFresh(l),
         captureRelease: (id, run) => entry.captureRelease(id, run),
+        combatState: () => AT_PEACE,
         roomSummary: (roomId) => {
           const r = rooms.get(roomId)
-          return r === undefined ? undefined : makeRoomView(r.roomId, r.exits.map((e) => e.name))
+          return r === undefined
+            ? undefined
+            : makeRoomView(
+                r.roomId,
+                r.exits.map((e) => e.name),
+              )
         },
       },
     }
 
-    await stateHandlers[ConnectionState.characterSelect].handleInput(makeCtx(), session, {
+    await stateHandlers[ConnectionState.characterSelect].handleInput(session, {
       type: 'session:selectCharacter',
       characterId: SEED_CHARACTER_ID,
     })
@@ -1745,7 +668,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
     // currentRoom은 라이브 값으로 보존된다(디스크 문서로 덮어쓰지 않음).
     expect(registry.get(SEED_CHARACTER_ID)?.character.currentRoom).toBe(R)
     // resumed + world:room이 여전히 발생한다(재연결 클라도 위치가 필요 — D-C). 그 뒤 기존 라이브 엔트리의
-    // 인벤으로 진입 스냅샷이 정확히 1회 나가고(#222 §3.5), 같은 엔트리의 문서로 스탯 스냅샷이 마지막에 나간다.
+    // 인벤으로 진입 스냅샷이 정확히 1회 나가고(#222 §3.5), 같은 엔트리의 문서로 스탯 스냅샷이, 끝에 싸움 상태가 나간다.
     const resumedEntry = registry.get(SEED_CHARACTER_ID)
     if (resumedEntry === undefined) throw new Error('registry entry missing')
     expect(events).toEqual([
@@ -1758,6 +681,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       },
       { type: 'character:spells', spells: [] },
       characterStatsEvent(resumedEntry.character, ENTRY_NOW),
+      AT_PEACE,
     ])
   })
 
@@ -1809,11 +733,12 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
         place: (l) => entry.place(l),
         isFresh: (l) => entry.isFresh(l),
         captureRelease: (id, run) => entry.captureRelease(id, run),
+        combatState: () => AT_PEACE,
         roomSummary: (roomId) => makeRoomView(roomId, ['남']),
       },
     }
 
-    await stateHandlers[ConnectionState.characterSelect].handleInput(makeCtx(), session, {
+    await stateHandlers[ConnectionState.characterSelect].handleInput(session, {
       type: 'session:selectCharacter',
       characterId: SEED_CHARACTER_ID,
     })
@@ -1854,7 +779,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       },
     }
 
-    await stateHandlers[ConnectionState.characterSelect].handleInput(makeCtx(), session, {
+    await stateHandlers[ConnectionState.characterSelect].handleInput(session, {
       type: 'session:selectCharacter',
       characterId: SEED_CHARACTER_ID,
     })
@@ -1866,8 +791,8 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
         items: [{ id: 'obj-b', name: '횃불', equipped: false, slot: null }],
       },
     ])
-    // 스탯 스냅샷도 실명과 무관하게 진입 뷰의 마지막 프레임으로 나간다.
-    expect(events.at(-1)).toEqual(characterStatsEvent(live.character, ENTRY_NOW))
+    // 스탯 스냅샷과 싸움 상태도 실명과 무관하게 진입 뷰의 끝에 나간다.
+    expect(events.slice(-2)).toEqual([characterStatsEvent(live.character, ENTRY_NOW), AT_PEACE])
   })
 
   it('close-race: hydrate await 뒤 isClosed면 enterWorld·place 없이 bail한다(hydrate는 부수효과 없음)', async () => {
@@ -1891,7 +816,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       liveWorld: { hydrate, place, roomSummary: vi.fn(), now: () => ENTRY_NOW, ...FRESH_READ },
     }
 
-    const next = await stateHandlers[ConnectionState.characterSelect].handleInput(makeCtx(), session, {
+    const next = await stateHandlers[ConnectionState.characterSelect].handleInput(session, {
       type: 'session:selectCharacter',
       characterId: SEED_CHARACTER_ID,
     })
@@ -1905,7 +830,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
     expect(events).toEqual([])
   })
 
-  it('create 완주 경로도 hydrate→place→world:room을 연결한다(양 진입점 대칭)', async () => {
+  it('만들기 경로도 hydrate→place→world:room을 연결한다(양 진입점 대칭)', async () => {
     const R = 601
     const created: LiveCharacter = { character: makeLiveCharacter('char-1', R), inventory: [] }
     const events: ServerEvent[] = []
@@ -1927,17 +852,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
         now: () => ENTRY_NOW,
       },
     }
-    const ctx: FsmContext = {
-      state: ConnectionState.create,
-      createProgress: { step: 'confirm', collected: FULL_COLLECTED },
-      deleteProgress: null,
-    }
-
-    const next = await stateHandlers[ConnectionState.create].handleInput(ctx, session, {
-      type: 'session:reply',
-      promptId: CREATE_PROMPT_IDS.confirm,
-      value: CREATE_CONFIRM_VALUE,
-    })
+    const next = await stateHandlers[ConnectionState.characterSelect].handleInput(session, CREATE)
 
     expect(next).toBe(ConnectionState.command)
     // 시드 어댑터(fresh)의 첫 생성 캐릭터 id로 hydrate한다.
@@ -1949,13 +864,14 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       { type: 'inventory:snapshot', reason: 'entry', items: [] },
       { type: 'character:spells', spells: [] },
       characterStatsEvent(created.character, ENTRY_NOW),
+      AT_PEACE,
     ])
   })
 
   it('liveWorld 미주입(absent): hydrate/place 없이 기존 동작대로 entered만 발생시킨다(T4.5)', async () => {
     const { session, events, enterWorld } = makeSession() // liveWorld 없음
 
-    const next = await stateHandlers[ConnectionState.characterSelect].handleInput(makeCtx(), session, {
+    const next = await stateHandlers[ConnectionState.characterSelect].handleInput(session, {
       type: 'session:selectCharacter',
       characterId: SEED_CHARACTER_ID,
     })

@@ -1,12 +1,16 @@
 import { vi, type Mock } from 'vitest'
-import type {
-  Character,
-  ClientCommand,
-  CreatureInstance,
-  ObjectInstance,
-  RoomNode,
-  ServerEvent,
+import {
+  class_stats,
+  type Character,
+  type ClientCommand,
+  type CreatureInstance,
+  type ObjectInstance,
+  type RoomNode,
+  type ServerEvent,
 } from 'shared'
+import { unequip } from '../../items/equip.js'
+import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
+import { SHARP, WIELD_SLOT } from '../../items/taxonomy.js'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import { makeCreature, makeRoom, makeRoomViewSources } from '../../world/roomFixtures.testutil.js'
 import {
@@ -27,8 +31,9 @@ import {
   assemblePlayerCombatState,
   type CombatStateCarry,
 } from '../../combat/assemblePlayerCombatState.js'
+import { SUB_DM } from '../../combat/constants.js'
 import type { CombatRng } from '../../combat/dice.js'
-import { maxRollRng } from '../../combat/dice.testutil.js'
+import { maxRollRng, seqRng } from '../../combat/dice.testutil.js'
 import { assembleDeathSeams } from '../assembleDeathSeams.js'
 import { createTickAwardCollector, type TickAwardCollector } from '../tickAwardCollector.js'
 import { normalizeHandlerEvents } from '../router.js'
@@ -43,6 +48,7 @@ import {
 } from '../invisibilityRelease.js'
 import { createPresenceBroadcaster, type BroadcastVisibility } from '../presenceBroadcaster.js'
 import { createPvpAttackDeps } from '../pvpWiring.js'
+import type { DropWeapon } from '../weaponDrop.js'
 import { createAttackHandler } from './attack.js'
 import type { AttackHandlerDeps } from './combatHandlerDeps.js'
 
@@ -90,6 +96,57 @@ export function makeToughCreature(overrides: Partial<CreatureInstance> = {}): Cr
   return makeCreature('1:c0', '고블린', { hpmax: 500, hpcur: 500, experience: 100, ...overrides })
 }
 
+/** 공격자가 든 장검. 숙련이 0이라 불발 굴림 5 이하에서 떨어뜨린다. */
+const WIELDED_SWORD = makeObjectInstance({
+  _id: 'obj-wielded',
+  name: '장검',
+  type: SHARP,
+  equipped: true,
+  slot: WIELD_SLOT,
+  ndice: 1,
+  sdice: 6,
+  shotsmax: 10,
+  shotscur: 10,
+})
+
+/** 명중 → 무기 주사위 → 치명타 아님 → 불발. */
+const DROP_STRIKE = [30, 4, 100, 1]
+
+/** 첫 타격에서 장검을 떨어뜨리는 `setup` 옵션. 떨굼 함수는 전투상태의 무기를 비우고 벗긴 문서를 돌려준다. */
+export const dropsWeapon = (): Pick<SetupOptions, 'inventory' | 'rng' | 'dropWeapon'> => ({
+  inventory: [WIELDED_SWORD],
+  rng: seqRng(DROP_STRIKE),
+  dropWeapon: (state) => {
+    state.weapon = null
+    return unequip(WIELDED_SWORD)
+  },
+})
+
+/** 타격이 둘인 공격자 문서 필드 — {@link dropsThenHits}와 함께 쓴다. */
+export const DOUBLE_STRIKER: Partial<Character> = {
+  class: SUB_DM,
+  upDmg: { until: NOW + 600, readyAt: NOW + 1200 },
+}
+
+/** 첫 타격에서 떨어뜨리고 둘째 맨손 타격을 맞히는 `setup` 옵션. */
+export const dropsThenHits = (): ReturnType<typeof dropsWeapon> => ({
+  ...dropsWeapon(),
+  rng: seqRng([
+    ...[0, 1], // 횟수 굴림 — 둘째 값 1이 타격을 하나 더한다.
+    ...DROP_STRIKE,
+    ...[30, ...new Array<number>(class_stats[SUB_DM]!.ndice).fill(1), 100],
+  ]),
+})
+
+/** {@link dropsWeapon}이 떨어뜨린 무기를 본인에게 알리는 이벤트. */
+export const WEAPON_DROP_NOTICES: readonly ServerEvent[] = [
+  {
+    type: 'inventory:updated',
+    items: [{ id: WIELDED_SWORD._id, name: '장검', equipped: false, slot: null }],
+  },
+  { type: 'combat:weaponDropped' },
+]
+
 export interface SetupOptions {
   readonly character?: Character
   readonly inventory?: readonly ObjectInstance[]
@@ -131,6 +188,8 @@ export interface SetupOptions {
   readonly otherInventories?: Readonly<Record<string, readonly ObjectInstance[]>>
   /** 공격 방 flags(`RoomNode.flags`, 예: `roomFlags(RNOKIL)`). 미지정이면 makeRoom 기본값이다. */
   readonly roomFlags?: readonly number[]
+  /** 떨굼 함수. 미지정이면 연결하지 않는다. */
+  readonly dropWeapon?: DropWeapon
 }
 
 /** `setup`이 돌려주는 하네스 — 반환 타입을 명시해 vitest 내부 타입이 선언 추론에 새지 않게 한다. */
@@ -142,7 +201,7 @@ export interface AttackHarness {
   readonly ledgers: CreatureLedgers
   readonly room: ReturnType<typeof makeRoom>
   readonly markCharacterDirty: Mock<MarkCharacterDirty>
-  readonly logger: { error: Mock }
+  readonly logger: { error: Mock; debug: Mock }
   readonly liveGet: Mock<LiveCharacterRegistry['get']>
   readonly now: number
   readonly nowFn: Mock<() => number>
@@ -186,7 +245,7 @@ export function setup(options: SetupOptions = {}): AttackHarness {
   const combatRegistry = createCombatRegistry()
   const ledgers = createCreatureLedgers()
   const markCharacterDirty = vi.fn<MarkCharacterDirty>()
-  const logger = { error: vi.fn() }
+  const logger = { error: vi.fn(), debug: vi.fn() }
   // 오프너 범위 수집기 — wiring처럼 사망 seam 관찰자가 여기에 record한다(OQ3).
   const openerAwards = options.openerAwards ?? createTickAwardCollector()
   const sendToCharacter = vi.fn<(characterId: string, event: ServerEvent) => void>()
@@ -297,6 +356,7 @@ export function setup(options: SetupOptions = {}): AttackHarness {
     presence: { broadcastVisibility },
     logger,
     pvp,
+    ...(options.dropWeapon !== undefined && { dropWeapon: options.dropWeapon }),
   }
 
   if (options.carry !== undefined) {
@@ -365,6 +425,11 @@ export function sentEventType(event: Parameters<SendToRoom>[1]): ServerEvent['ty
 /** 한 캐릭터가 `sendToCharacter`로 받은 이벤트를 순서대로. */
 export function receivedBy(spy: SendToCharacterSpy, characterId: string): ServerEvent[] {
   return spy.mock.calls.filter(([id]) => id === characterId).map(([, event]) => event)
+}
+
+/** 한 사람을 뺀 나머지가 `sendToCharacter`로 받은 이벤트 전부 — 공격자에게만 싣는 값이 새지 않는지 볼 때 쓴다. */
+export function receivedByOthers(spy: SendToCharacterSpy, characterId: string): ServerEvent[] {
+  return spy.mock.calls.filter(([id]) => id !== characterId).map(([, event]) => event)
 }
 
 /** 핸들러 반환을 라우터와 같은 규칙으로 배열 정규화한다. */

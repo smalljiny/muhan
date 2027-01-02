@@ -35,6 +35,7 @@ export type TalkHandlerDeps = Pick<
   | 'presence'
   | 'pvp'
   | 'resolveSightTraits'
+  | 'resolveKnownRoom'
   | 'currentHour'
   | 'spellWorld'
 > &
@@ -74,6 +75,7 @@ export function assembleTalkDeps(
     presence: castDeps.presence,
     pvp: castDeps.pvp,
     resolveSightTraits: castDeps.resolveSightTraits,
+    resolveKnownRoom: castDeps.resolveKnownRoom,
     currentHour: castDeps.currentHour,
     spellWorld: castDeps.spellWorld,
     markObjectDirty: itemDeps.markObjectDirty,

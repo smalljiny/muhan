@@ -11,7 +11,7 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 | 1 | `chat-channels-and-tell` | 병합(PR #331, v47) |
 | 2 | `social-actions-and-world-notices` (이 문서) | 감정표현 + 전역 공지 + 일일한도 재검토 |
 | 3 | `mail-and-boards` | 후속 |
-| 4 | `family-marriage-follow` | 결혼·이혼 공지는 `chat:notice` kind `married`·`divorced`로 얹었다([`marriage.md`](marriage.md)). 패거리 가입·탈퇴 공지는 `familyJoined`·`familyLeft`로 얹었다([`family-guild.md`](family-guild.md)). 선전포고와 문주 사망 공지는 `warDeclared`·`warCancelled`·`warAccepted`·`warLost`로 얹었다 |
+| 4 | `family-marriage-follow` | 결혼·이혼 공지는 `chat:notice` kind `married`·`divorced`로 더했다([`marriage.md`](marriage.md)). 패거리 가입·탈퇴 공지는 `familyJoined`·`familyLeft`로 더했다([`family-guild.md`](family-guild.md)). 선전포고와 문주 사망 공지는 `warDeclared`·`warCancelled`·`warAccepted`·`warLost`로 더했다. 운영자 공지는 `announcement`로 더했다([`admin-commands.md`](admin-commands.md)) |
 
 이 토픽 안에는 두 묶음이 있고 서로의 코드를 쓰지 않는다. 한 PR로 낸 이유는 와이어 번호를 한 번만 올리고 같은 진입 문서와 표시 파일을 공유하기 때문이다.
 
@@ -41,7 +41,7 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 | 부사를 쓰지 않는 갈래 | `NO_MODIFIER_GROUPS` = `감정표현` |
 | 부사에서 대상 단어를 떼지 않는 갈래 | `NEVER_TARGET_GROUPS` = `생각`. 대상은 해석하지만 대상 문구가 없어(`TARGETED_GROUPS` 밖) 결과는 무대상이다 |
 
-시점별 문구(행위자·대상·관찰자, 기본 부사, 조사 코드)는 client `components/socialActionPhrases.ts`에 원문 전사 데이터로 있고 `describeSocialEvent.ts`가 그린다.
+시점별 문구(행위자·대상·관찰자, 기본 부사, 조사 코드)는 client `components/socialActionPhrases.ts`에 원문을 옮겨 적은 데이터로 있고 `describeSocialEvent.ts`가 그린다.
 
 ### 판정 흐름
 
@@ -92,6 +92,7 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 | `warCancelled` | `family` | `### <family> 패거리에서 선전포고를 취소합니다.` | `special1.c:178-256`, `broadcast` |
 | `warAccepted` | `family` | `### <family> 패거리에서 선전포고를 받아들였습니다.` | `special1.c:178-256`, `broadcast` |
 | `warLost` | `family` | `### [<family>] 패거리의 문주가 죽었습니다.` / `### [<family>] 패거리는 전쟁에서 패했습니다.` (두 줄) | `creature.c:405-517`, `broadcast_all` |
+| `announcement` | `text` | `### <내용>` | `dm4.c:164`, `broadcast_all` |
 
 처치자는 원본 `%1m`이라 플레이어여도 "님"이 없고, 수신자에게 가려지면 `누군가`다. 공지 주인공(입장자·퇴장자·사망자·레벨 상승자) 이름은 가리지 않는다(원본 `%s`).
 
@@ -108,14 +109,15 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 | 패거리 가입·탈퇴 | `ws/handlers/familyCommand.ts`의 `announceFamily` | 가입허가·탈퇴를 확정한 뒤 | 라이브 접속자 전원(본인·`noBroadcast` 포함) |
 | 선전포고 | `ws/handlers/familyWar.ts` | 선포, 취소, 수락으로 상태를 바꾼 뒤 | 선포는 라이브 접속자 전원. 취소와 수락은 `noBroadcast`가 아닌 접속자와, `noBroadcast`여도 명령을 친 본인 |
 | 패전 | `ws/familyWarDeath.ts`의 `settleWarDefeat`. 사망 공지 바로 뒤 | 죽은 사람이 전쟁 중인 패거리의 두목. 원인과 대련장인지는 보지 않는다 | 라이브 접속자 전원 |
+| 운영자 공지 | `ws/handlers/admin.ts`의 `broadcast` | 역할이 `dm` 이상이고 정리한 글이 비지 않음([`admin-commands.md`](admin-commands.md)) | 라이브 접속자 전원(보낸 사람·`noBroadcast` 포함) |
 
 - fan-out은 `ws/worldNotice.ts`의 `broadcastWorldNotice`다. `liveRegistry.list()`를 돌며 `noBroadcast` 필터(`refuseNoBroadcast`)와 `exclude`를 적용하고 수신자마다 `isolateCall`로 예외를 격리한다. 던지지 않는다.
-- 입장·퇴장·이혼·선전포고의 취소와 수락은 잡담듣기 거부(`noBroadcast`)를 따르고(원본 `broadcast`의 PNOBRD), 사망·레벨·초인·향상·결혼·패거리 가입·탈퇴·선포·패전은 거르지 않는다(원본 `broadcast_all`).
+- 입장·퇴장·이혼·선전포고의 취소와 수락은 잡담듣기 거부(`noBroadcast`)를 따르고(원본 `broadcast`의 PNOBRD), 사망·레벨·초인·향상·결혼·패거리 가입·탈퇴·선포·패전·운영자 공지는 거르지 않는다(원본 `broadcast_all`).
 - **입장 공지가 입장자 본인에게 가지 않는 이유**: FSM은 `place`를 `session:entered` emit보다 앞에서 부른다. 본인에게 보내면 본인 소켓의 첫 프레임이 `chat:notice`가 되어 진입 이벤트 순서(`session:* → world:room → inventory:snapshot → character:spells → character:stats`) 계약이 깨진다.
 - **수련 공지는 본인을 응답 배열 끝에 붙인다**: 응답은 `progress:trained → character:stats → chat:notice`다. 핸들러 안에서 `sendToCharacter`로 본인에게 직접 보내면 반환 응답보다 먼저 도착해 순서가 뒤집힌다. `announce(notice, actorId)`는 수련자 본인을 뺀 접속자에게 보낸다.
-- **rebind 무공지**: link-dead 유예 안 재연결은 엔트리가 남아 있어 새 배치가 아니고 월드를 떠난 적도 없다. 입장·퇴장 공지가 모두 없다.
+- **rebind 무공지**: link-dead 여유 시간 안의 재연결은 엔트리가 남아 있어 새 배치가 아니고 월드를 떠난 적도 없다. 입장·퇴장 공지가 모두 없다.
 - **같은 캐릭터 새 로그인(evict)**: 형제 세션 종결(퇴장 공지) 뒤 새 `place`(입장 공지) 순서로 퇴장 → 입장이 나간다.
-- **서버 종료(`shutdown`)**: 모든 소켓을 닫는 중이라 퇴장 공지를 보내지 않는다. 나머지 종결 사유(`quit`·`graceExpired`·`idleTimeout`·`evictedByNewLogin`)는 공지한다.
+- **서버 종료(`shutdown`)**: 모든 소켓을 닫는 중이라 퇴장 공지를 보내지 않는다. 나머지 종결 사유(`quit`·`graceExpired`·`idleTimeout`·`evictedByNewLogin`·`restricted`)는 공지한다.
 - **통지기 deps**: `CombatRoundNotifierDeps.liveRegistry`·`PlayerDeathNoticeDeps.liveRegistry`의 `list`는 선택이다. 없으면 사망 공지를 건너뛴다(기존 fake와 `move.ts`·`pvpWiring.ts`·`healthPulseWiring.ts`를 바꾸지 않으려는 선택이고, 프로덕션 조립은 모두 전체 레지스트리를 넘긴다).
 - `ws/liveWorldWiring.ts`·`ws/fsm/sessionFsm.ts`·`ws/assembleDeathSeams.ts`·`ws/resolveDisconnect.ts`·`ws/sessionLifecycle.ts`는 바꾸지 않았다. `withWorldNotices`는 입장과 퇴장 공지만 붙이고, 다른 접속 처리와의 순서는 `ws/liveWorldEntryWiring.ts`의 `withEntryWirings`가 정한다.
 
@@ -125,7 +127,7 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 
 원본은 잡담 한도(`dec_daily(DL_BROAD)`)를 PBRSND 보유자(class < SUB_DM)에게만 걸고(`command4.c:516-523`·579-586), 판정 기준 시각 `all_broad_time`(`command4.c:491`)은 잡담이 아니라 공지가 갱신한다. PBRSND(`mtype.h:394`)를 켜는 코드는 전체 소스에 없다(운영자 일반 플래그 명령뿐). `all_broad_time`의 유일한 소비자가 그 판정이라 기록해도 읽는 곳이 없다.
 
-공지는 서버 전역 시각을 기록하지 않는다 — PBRSND 생산자(운영자 플래그 명령)를 이식할 때 공지 송신 지점 다섯 곳(위 표)에서 시각을 기록하고 `globalChat.ts` 판정 2를 더한다.
+공지는 서버 전역 시각을 기록하지 않는다 — PBRSND 생산자(운영자 플래그 명령)를 이식할 때 위 표의 공지 송신 지점마다 시각을 기록하고 `globalChat.ts` 판정 2를 더한다.
 
 ## 와이어
 
@@ -135,7 +137,7 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 |---|---|---|
 | `chat:action` | 명령 | `action`(40개 enum), `target?`(1..`CHAT_TARGET_MAX`), `ordinal?`(int ≥ 1, `target` 없으면 거부), `text?`(1..`CHAT_TEXT_MAX`), `id?` |
 | `chat:acted` | 이벤트 | `action`, `perspective`(`actor`·`target`·`observer`), `actorCharacterId`·`actorName`(함께 null, `actor` 시점은 null 불가), `target?`(`{kind:'player', name: string\|null}` 또는 `{kind:'creature', name}`), `modifier?` |
-| `chat:notice` | 이벤트 | `notice`: `kind`로 갈리는 판별 union(위 표 다섯 종) |
+| `chat:notice` | 이벤트 | `notice`: `kind`로 갈리는 판별 union(위 표의 종류) |
 | `chat:said` | 이벤트 | `channel`에서 `emote` 삭제(`say`·`yell`·`pose`·`broadcast`·`cheer`) |
 
 - 이름 필드에는 `containsForbiddenNameChars`, `modifier`·몬스터 이름에는 `containsForbiddenChatChars` refine을 건다.
@@ -146,7 +148,7 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 
 | # | 결정 | 근거 |
 |---|---|---|
-| D1 | 동사 목록·갈래는 shared 데이터, 문구는 client 원문 전사 데이터. 서버는 문구를 갖지 않는다 | 서버는 허용 목록·대상 갈래 여부·부사 규칙만 쓴다 |
+| D1 | 동사 목록·갈래는 shared 데이터, 문구는 client에 원문을 옮겨 적은 데이터로 둔다. 서버는 문구를 갖지 않는다 | 서버는 허용 목록·대상 갈래 여부·부사 규칙만 쓴다 |
 | D2 | `chat:emote` → `chat:action`·`chat:acted`, `chat:said.channel`에서 `emote` 삭제 | 원본 함수 이름과 맞추고 오라클 handler `emote`(표현 `pose`)와의 이름 겹침을 없앤다 |
 | D3 | `target`은 서버가 해석할 질의. 이벤트 대상 이름은 해석된 표시 이름만 싣는다 | 자유 문자열 사칭 경로 제거. 원본도 `find_crt` 성공 뒤에만 `%M`으로 그린다 |
 | D4 | 대상은 몬스터 → 플레이어 순, 기존 리졸버 | 지목 가시성·서수 규칙을 새로 만들지 않는다 |
@@ -157,7 +159,7 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 | D9 | 상한 초과 대상 단어는 대상 생략, 상한 초과 본문은 로컬 거부 | 서버 결과가 같거나(대상) 절단이 의도와 다른 말을 남에게 전하기 때문(본문) |
 | D10 | 공지는 `chat:notice` 하나에 `kind` 판별 union, 문구는 클라이언트가 그린다 | 공지마다 이벤트를 두면 분류표·문서가 공지 수만큼 는다. 토픽 4가 kind를 더한다 |
 | D11 | 입장·퇴장은 `noBroadcast`를 따르고 사망·레벨·초인·향상은 거르지 않는다 | 원본 `broadcast`·`broadcast_all` |
-| D12 | 입장 = 새 배치, 퇴장 = 종결(`shutdown` 제외), rebind 무공지, evict는 퇴장 → 입장 | 원본은 접속 = 월드 진입이고 유예가 없다. 유예 안 재연결은 월드를 떠난 적이 없다 |
+| D12 | 입장 = 새 배치, 퇴장 = 종결(`shutdown` 제외), rebind 무공지, evict는 퇴장 → 입장 | 원본은 접속 = 월드 진입이고 여유 시간이 없다. 여유 시간 안의 재연결은 월드를 떠난 적이 없다 |
 | D13 | 입장·퇴장 훅은 `withWorldNotices(wiring)` 한 지점 | `liveWorldWiring.ts`·`sessionFsm.ts` 등을 바꾸지 않는다 |
 | D14 | 사망 공지는 통지 지점 두 곳에서 부활 알림 앞에 보낸다. RSUVIV 방은 공지 안 한다 | 사망 seam은 전송하지 않는다. 원본은 공지를 부활 이동보다 먼저 낸다 |
 | D15 | 레벨·초인 공지는 수련 deps의 선택 `announce` | 수련은 포트에 연결돼 있고 원본이 같은 `broadcast_all`로 알린다 |
@@ -178,14 +180,14 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 | OQ5 | 문구 결함은 원문 그대로 유지한다 |
 | OQ6 | `assembleDeathSeams.ts` 헤더(:199-202)의 "알려진 차이" 문장은 파일 동결로 그대로 두고 해결은 이 문서·`combat.md`에만 적는다 |
 | OQ7 | PvP 처치자 가림 코드는 그대로 둔다. 공격 전 투명 해제 때문에 실제로는 거의 일어나지 않는다 |
-| OQ8 | 퇴장 공지가 link-dead 유예(`WS_RECONNECT_GRACE_MS` 기본 30초) 뒤에 나가는 차이를 유지한다 |
+| OQ8 | 퇴장 공지가 link-dead 여유 시간(`WS_RECONNECT_GRACE_MS` 기본 30초) 뒤에 나가는 차이를 유지한다 |
 
 ## 원본과의 알려진 차이
 
 - **문구 결함 유지**: 위 §클라이언트의 네 종류를 원문 그대로 옮겼다.
 - **"(*)" 미표기, PDMINV 가림 없음**: PDINVI 수신자에게 붙이는 "(*)"는 싣지 않는다. PDMINV(DMF) 가림은 포트에 없다(#325, #332).
 - **무적 전환 공지 없음**: 원본은 무적 전환 뒤 레벨 상승 루프로 떨어져 "2레벨로 올랐습니다!"를 낸다. 포트는 level 1에서 끝나므로 공지하지 않는다([`progression.md`](progression.md)).
-- **퇴장 공지 시점**: 끊김은 link-dead 유예(기본 30초)가 끝난 뒤, `끝`(quit)은 즉시다. 원본은 끊기는 즉시다.
+- **퇴장 공지 시점**: 끊김은 link-dead 여유 시간(기본 30초)이 끝난 뒤, `끝`(quit)은 즉시다. 원본은 끊기는 즉시다.
 - **입장자 본인 미수신**: 원본은 입장 공지를 입장자 본인도 받는다. 포트는 진입 이벤트 순서 계약 때문에 본인에게 보내지 않는다.
 - **퇴장자 본인 제외**: 떠나는 사람은 자기 퇴장 공지를 받지 않는다(원본 `FD_CLR` 선행과 같다).
 - **수련 공지 위치**: 수련자 본인은 별도 송신이 아니라 응답 배열 끝에서 받는다.

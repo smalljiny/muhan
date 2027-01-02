@@ -301,7 +301,7 @@ describe('상점 명령 라이브 월드 — 품목 → 사 → 가치 → 팔�
 
     // 품목 — 창고 방(SHOP + 1)을 방 번호 리졸버로 찾는다. 상태·마킹·관찰 통지가 없다.
     expect(world.run(A, shop('list'))).toEqual([
-      { type: 'shop:list', items: [{ name: '단검', price: buyPrice(DAGGER_VALUE) }] },
+      { type: 'shop:list', items: [{ name: '단검', price: buyPrice(DAGGER_VALUE), kind: null }] },
     ])
     expect(world.markDirty).not.toHaveBeenCalled()
     expect(world.observedBy(B)).toEqual([])
@@ -346,6 +346,7 @@ describe('상점 명령 라이브 월드 — 품목 → 사 → 가치 → 팔�
         item: '단검',
         amount: sellPrice(DAGGER_VALUE),
         valueKind: 'pawn',
+        objectId: dagger._id,
       },
     ])
     expect(world.markDirty).not.toHaveBeenCalled()

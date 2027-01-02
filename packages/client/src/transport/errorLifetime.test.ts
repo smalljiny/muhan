@@ -5,6 +5,7 @@ import {
   type ErrorCode,
   type ServerEvent,
 } from 'shared/protocol'
+import { mapEvent } from '../test/mapFixtures.testutil.js'
 import {
   CLEARS_TRANSIENT_ERROR,
   ERROR_LIFETIME,
@@ -28,7 +29,7 @@ const EXPECTED_LIFETIMES: ReadonlyArray<readonly [ErrorCode, ErrorLifetime]> = [
 
 const CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'world:room',
-  'session:prompt',
+  'session:nameRejected',
   'session:entered',
   'session:resumed',
   'progress:trained',
@@ -64,6 +65,7 @@ const CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'memo:written',
   'progress:statUpgraded',
   'finger:result',
+  'admin:result',
   'vote:composing',
   'vote:recorded',
   'item:bounced',
@@ -116,6 +118,7 @@ const CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'marriage:result',
   'house:inviteList',
   'house:inviteChanged',
+  'map:result',
   'quest:completed',
   'board:listing',
   'board:composing',
@@ -126,6 +129,7 @@ const CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
 
 const NON_CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'world:presence',
+  'world:wandered',
   'chat:said',
   'chat:told',
   'chat:yellEchoed',
@@ -133,12 +137,14 @@ const NON_CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'chat:notice',
   'character:stats',
   'character:spells',
+  'combat:state',
   'combat:round',
   'combat:observed',
   'combat:pvpReceived',
   'combat:pvpObserved',
   'combat:aggro',
   'combat:drainObserved',
+  'combat:weaponDropped',
   'combat:upDmgObserved',
   'combat:upDmgExpired',
   'skill:selfBuffObserved',
@@ -236,6 +242,12 @@ describe('clearsTransientErrorOn', () => {
     expect(clearsTransientErrorOn({ type: 'character:spells', spells: [] })).toBe(false)
   })
 
+  it('싸움 상태는 일시 오류를 해제하지 않는다', () => {
+    expect(clearsTransientErrorOn({ type: 'combat:state', fighting: false, opponentIds: [] })).toBe(
+      false,
+    )
+  })
+
   it('이미 완료한 임무 안내는 일시 오류를 해제하지 않는다', () => {
     expect(clearsTransientErrorOn({ type: 'quest:alreadyCompleted' })).toBe(false)
   })
@@ -246,9 +258,12 @@ describe('clearsTransientErrorOn', () => {
     name: '',
     longDesc: '',
     exits: [],
+    exitPlaces: [],
     occupants: [],
     items: [],
     creatures: [],
+    trainingClass: null,
+    services: [],
   } as const satisfies ServerEvent
 
   it('일반 world:room 스냅샷(이동·진입 결과)은 일시 오류를 해제한다', () => {
@@ -259,7 +274,25 @@ describe('clearsTransientErrorOn', () => {
     expect(clearsTransientErrorOn({ ...ROOM, refresh: true })).toBe(false)
   })
 
-  it('world:room 밖의 이벤트는 타입 분류표를 따른다', () => {
+  it('명령의 결과인 inventory:updated는 일시 오류를 해제하고, 자동 반격의 떨굼 알림 두 건은 남긴다', () => {
+    const updated = {
+      type: 'inventory:updated',
+      items: [{ id: 'obj-1', name: '장검', equipped: false, slot: null }],
+    } as const satisfies ServerEvent
+
+    expect(clearsTransientErrorOn(updated)).toBe(true)
+    expect(clearsTransientErrorOn({ ...updated, refresh: true })).toBe(false)
+    expect(clearsTransientErrorOn({ type: 'combat:weaponDropped' })).toBe(false)
+  })
+
+  it('지역 지도는 사람이 청한 답이면 해제하고, 저절로 다시 청한 답이면 해제하지 않는다', () => {
+    const answer = mapEvent()
+    expect(clearsTransientErrorOn(answer)).toBe(true)
+    expect(clearsTransientErrorOn(answer, true)).toBe(false)
+    expect(clearsTransientErrorOn(ROOM, true)).toBe(true)
+  })
+
+  it('표지가 없는 이벤트는 타입 분류표를 따른다', () => {
     expect(clearsTransientErrorOn({ type: 'session:entered', characterId: 'c1' })).toBe(true)
     expect(clearsTransientErrorOn({ type: 'system:reload', reason: 'r' })).toBe(false)
   })

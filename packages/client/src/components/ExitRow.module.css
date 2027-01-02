@@ -1,6 +1,6 @@
-/* 출구가 없으면 줄 간격도 차지하지 않는다. */
-.root:empty {
-  position: absolute;
+.root {
+  display: flex;
+  gap: var(--space-button-gap);
 }
 
 /* 글쓰기 칸이 열려 막힌 동안 흐리다. */
@@ -10,6 +10,7 @@
 
 .row {
   display: flex;
+  flex: 1;
   gap: var(--space-button-gap);
   min-width: 0;
   padding: 0;
@@ -60,8 +61,14 @@
 }
 
 @media (max-width: 1080px) and (max-height: 600px) {
+  /* 추천 줄과 나눠 쓴다. `메뉴`의 폭과 간격을 먼저 빼서, 출구와 추천이 같은 폭을 갖게 한다. */
   .root {
-    flex: 1 1 0;
+    flex: 1 1 calc(2em + 26px + var(--space-button-gap));
+  }
+
+  /* 출구가 없으면 추천 줄에 자리를 내준다. */
+  .root:not(:has(> .row)) {
+    flex: none;
   }
 }
 

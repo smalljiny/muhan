@@ -61,6 +61,16 @@
   word-break: keep-all;
 }
 
+/* 스크롤 칸과, 그 위에 겹치는 오류 배너의 자리다. */
+.scrollArea {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  isolation: isolate;
+}
+
 .log {
   display: flex;
   flex: 1;
@@ -110,8 +120,11 @@
   word-break: keep-all;
 }
 
-/* 여러 줄 문장은 들이지 않는다. 들이면 첫 줄만 앞으로 나와 목록의 정렬이 깨진다. */
-.text.multiline {
+/* 여러 줄 문장은 들이지 않는다. 들이면 첫 줄만 앞으로 나와 목록의 정렬이 깨진다.
+   체력 막대가 있는 줄도 들이지 않는다. 들이면 막대가 음수 text-indent를 물려받아 앞 글자와 겹친다. 막대만 0으로
+   되돌리면 폭 320px의 `더 크게`에서 막대(170px)가 남은 자리(152px)를 넘는다. 이런 줄에는 이름 말고는 다른 사람이
+   쓴 글이 없어 대화로 꾸밀 수 없다. */
+.text.flush {
   padding-left: 0;
   text-indent: 0;
 }
@@ -245,11 +258,6 @@
 }
 
 @media (max-width: 1080px) {
-  /* 아래 입력 영역이 길어져도 탭과 로그 몇 줄은 남는다. */
-  .root {
-    min-height: 110px;
-  }
-
   .tab {
     min-height: var(--size-button-height-mobile);
   }

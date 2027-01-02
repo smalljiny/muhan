@@ -1,0 +1,146 @@
+# 서버 한 대에서 게임을 돌리는 운영 구성. 쓰는 방법은 docs/deploy.md에, 확인은 deploy/smoke.sh에 있다.
+
+# 이름을 정하지 않으면 폴더 이름이 되어 개발용 docker-compose.yml의 컨테이너를 바꿔 버린다.
+name: muhan-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '5'
+
+services:
+  # 은행이 트랜잭션을 쓰므로 한 대짜리 복제셋으로 띄운다.
+  # 비밀번호가 없다. 포트를 열지 않고 안쪽 네트워크에만 둔다.
+  mongo:
+    image: mongo:7
+    command: ['mongod', '--replSet', 'rs0', '--bind_ip_all']
+    restart: unless-stopped
+    user: mongodb
+    security_opt: ['no-new-privileges:true']
+    cap_drop: ['ALL']
+    environment:
+      # 준비 검사의 mongosh가 기록을 $HOME에 쓴다. 그대로 두면 DB 볼륨에 쌓인다.
+      HOME: /tmp
+    # 복제셋의 primary는 종료 신호를 받은 뒤 물러나기를 기다려 기본 10초를 넘길 수 있다.
+    stop_grace_period: 60s
+    # 이미지가 두 경로를 모두 볼륨으로 선언한다. 이름을 주지 않으면 만들 때마다 이름 없는 볼륨이 쌓인다.
+    volumes:
+      - mongo_data:/data/db
+      - mongo_config:/data/configdb
+    networks:
+      - data
+    # 처음이면 복제셋을 만들고, 이미 있으면 그대로 두며, 쓰기를 받을 때만 성공한다.
+    # 구성원의 주소가 localhost이면 드라이버가 자기 컨테이너로 붙으므로 서비스 이름을 쓴다.
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - |
+          try {
+            rs.status()
+          } catch (error) {
+            if (error.codeName !== 'NotYetInitialized') throw error
+            rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] })
+          }
+          if (!db.hello().isWritablePrimary) quit(1)
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+    logging: *logging
+
+  # 게임 상태가 이 프로세스의 메모리에 있으므로 하나만 띄운다. 바깥의 요청은 웹을 거쳐 온다.
+  # 이미지의 이름을 정하지 않는다. 정하면 deploy/smoke.sh가 운영 이미지를 덮어쓴다.
+  server:
+    build:
+      context: .
+      target: server
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt: ['no-new-privileges:true']
+    cap_drop: ['ALL']
+    # 남은 저장을 모두 쓴 뒤 끝난다. 그 전에 강제로 끄면 저장이 사라진다.
+    stop_grace_period: 60s
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/?replicaSet=rs0
+      MONGODB_DB_NAME: ${MONGODB_DB_NAME:-muhan}
+      PORT: '3000'
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # 이 서비스는 포트를 열지 않아 바로 앞이 늘 web이다.
+      TRUST_PROXY: 'true'
+      HTTP_RATE_CAPACITY: ${HTTP_RATE_CAPACITY:-120}
+      HTTP_RATE_REFILL_PER_SEC: ${HTTP_RATE_REFILL_PER_SEC:-2}
+      WS_ALLOWED_ORIGINS: https://${SITE_ADDRESS:?.env에 게임의 주소를 채우세요}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:?.env에 Firebase 프로젝트 ID를 채우세요}
+      FIREBASE_WEB_API_KEY: ${FIREBASE_WEB_API_KEY:?.env에 Firebase 웹 API 키를 채우세요}
+      FIREBASE_AUTH_DOMAIN: ${FIREBASE_AUTH_DOMAIN:?.env에 Firebase 인증 도메인을 채우세요}
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/firebase_key
+    secrets:
+      - firebase_key
+    networks:
+      - data
+      - edge
+    # 이미지에 curl이 없어 node로 본다.
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - |
+          fetch('http://127.0.0.1:3000/health')
+            .then((response) => response.json())
+            .then((body) => process.exit(body.status === 'ok' ? 0 : 1))
+            .catch(() => process.exit(1))
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+    logging: *logging
+
+  # 바깥에 포트를 여는 것은 이 서비스뿐이다. 정적 파일을 내보내고 게임의 요청만 서버로 넘긴다.
+  web:
+    build:
+      context: .
+      target: web
+    depends_on:
+      server:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt: ['no-new-privileges:true']
+    cap_drop: ['ALL']
+    ports:
+      - '80:80'
+      - '443:443'
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?.env에 게임의 주소를 채우세요}
+      FIREBASE_AUTH_DOMAIN: ${FIREBASE_AUTH_DOMAIN:?.env에 Firebase 인증 도메인을 채우세요}
+    # caddy_data에 인증서가 있다. 지우면 다시 발급받아야 한다.
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - edge
+    logging: *logging
+
+networks:
+  data:
+    internal: true
+  # 서버가 Firebase에 나가야 하므로 internal이 아니다.
+  edge:
+
+secrets:
+  firebase_key:
+    file: ${FIREBASE_KEY_FILE:?.env에 Firebase 키 파일의 경로를 채우세요}
+
+volumes:
+  mongo_data:
+  mongo_config:
+  caddy_data:
+  caddy_config:

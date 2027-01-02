@@ -1,0 +1,111 @@
+/* 넓은 화면에서는 로그의 자리(GameScreen의 .log)를 덮는다. */
+.frame {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg);
+}
+
+/* 틀의 바깥선은 겹쳐 놓은 그림과 목록에 가려지므로 맨 위에 따로 그린다. */
+.frame:focus-visible {
+  outline: none;
+}
+
+.frame:focus-visible::after {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--color-action);
+  content: '';
+  pointer-events: none;
+}
+
+.head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--color-divider);
+  background: var(--color-surface);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+.close {
+  flex: none;
+  color: var(--color-text);
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  flex: none;
+  gap: var(--space-button-gap);
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--color-divider);
+  background: var(--color-surface);
+}
+
+/* 지역 이름이 여섯 자쯤 보일 폭이 안 남으면 버튼을 다음 줄로 내린다. */
+.picker {
+  flex: 1 0 8em;
+  min-width: 0;
+  max-width: 360px;
+  min-height: var(--size-button-height);
+  margin-right: auto;
+  background: var(--color-button);
+  color: var(--color-text);
+  font-size: var(--font-size-body);
+}
+
+.listToggle[aria-pressed='true'] {
+  border-color: var(--color-button-on-border);
+  background: var(--color-active);
+  color: var(--color-button-on-text);
+}
+
+.body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  isolation: isolate;
+}
+
+/* 그림과 목록을 같은 자리에 겹쳐 둔다. */
+.pane {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+.notice {
+  flex: none;
+  padding: 6px 12px;
+  background: var(--color-surface);
+  color: var(--color-text-notice);
+  font-size: var(--font-size-small);
+}
+
+/* 좁은 화면에서는 화면 전체를 덮는다. 옆 패널(z-index 1)보다 위다. 뒤의 화면은 useRegionMap의 fullScreen으로 막는다. */
+@media (max-width: 1080px) {
+  .frame {
+    position: fixed;
+    z-index: 2;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+      env(safe-area-inset-left);
+  }
+}
+
+/* 방 정보를 그림의 아래에 둔다. 눕힌 휴대폰(폭 600px 이상, 높이 600px 이하)에서는 그림이 낮아지지 않게 넓은 화면처럼 옆에 둔다.
+   RegionMapRoomInfo.module.css와 조건이 같다. */
+@media (max-width: 599.98px), (max-width: 1080px) and (min-height: 600.02px) {
+  .pane {
+    flex-direction: column;
+  }
+}

@@ -30,7 +30,7 @@
 | 10 | **spell_fail = 클래스별 `chance=(L4+B)*배수+보정`, `mrand(1,100)>chance`면 실패.** MAGE+75 최고, BARBARIAN+0 최저. cap 없어 고레벨 사실상 무실패 | 이식(공식) |
 | 11 | **주문 학습 = 비법서(SCROLL obj) 연마 `study` → `S_SET(magicpower-1)`.** 레벨 제한 obj->ndice. `teach`는 CARETAKER/MAGE/CLERIC이 전수(spllv 등급별 권한) | 이식(획득 규칙) |
 | 12 | **마나 회복 = LT_HEALS 5초 틱 공용**(hp와 동일 슬롯). `mpcur += MAX(4, 5+(int>17)+메이지2)`. RPHARM·중독·질병 방해, RHEALR 방 +100·틱÷3 | 이식(자원) |
-| 13 | **몬스터 마법 = 동일 주문 함수 재사용.** `crt_spell`이 spells[16] 비트에서 랜덤 선택, 치유는 자기·나머지는 공격자 대상. MMAGIC 플래그 + 확률(기본20%/MMAGIO면 prof[0]%). 674중 294가 주문 보유 | 이식(AI) / 재설계(공유 함수) |
+| 13 | **몬스터 마법 = 동일 주문 함수 재사용.** `crt_spell`이 spells[16] 비트에서 랜덤 선택, 치유는 자기·나머지는 공격자 대상. MMAGIC 플래그 + 확률(기본20%/MMAGIO면 prof[0]%). 674 중 294가 주문 보유 | 이식(AI) / 재설계(공유 함수) |
 | 14 | **구현 버그 다수.** light 연산자우선순위로 600초 고정·magicrealm dead 필드·rm_blindness가 SRMDIS 슬롯 재사용·curse/rm_blindness 미완성·summon 51% 선굴림 클래스무관 mp차감 | 재설계(비재현 후보) |
 
 ---
@@ -41,7 +41,7 @@
 
 | 명령(함수) | how | 주문번호 소스 | 쿨다운 slot·초 | 소모 | 게이트 |
 |---|---|---|---|---|---|
-| `cast` (magic1.c:23) | CAST | `spllist` 한글명 접두 매칭 | LT_SPELL — CLERIC/MAGE/CARETAKER **3**, DM/SUB_DM **0**, 그외 **5** | 마나 | 마나·클래스·knowledge (각 fn 내부) |
+| `cast` (magic1.c:23) | CAST | `spllist` 한글명 접두 매칭 | LT_SPELL — CLERIC/MAGE/CARETAKER **3**, DM/SUB_DM **0**, 그 외 **5** | 마나 | 마나·클래스·knowledge (각 fn 내부) |
 | `read` (magic1.c:352) | SCROLL | `obj->magicpower-1` | LT_READS **3** | 두루마리 소멸(`free_obj`) | spell_fail, 아이템 성향·클래스·레벨(ndice) |
 | `drink` (magic1.c:496) | POTION | `obj->magicpower-1` | LT_SPELL **3** | 물약 `shotscur--` | spell_fail, POTION은 self 전용 |
 | `zap`/`zap_obj` (magic1.c:673/776) | WAND | `obj->magicpower-1` | LT_SPELL **3** | 지팡이 `shotscur--` | spell_fail, `ODDICE`면 obj도 fn에 전달 |
@@ -76,7 +76,7 @@ if(!S_ISSET(ply_ptr, SVIGOR) && how == CAST) { 미터득; return 0; } // knowled
 | 해독·치료 | curepoison(해독)6·rm_disease(치료)12·rm_blind(개안)12·rm_blindness·remove_curse(저주해소)18 | 6~18 | self/타/몬스터 | 상태 플래그 F_CLR |
 | 버프(자기강화) | bless(성현진)10·protection(수호진)10·invisibility(은둔법)15·levitate(부양술)10·fly(비상술)15·light(발광)5 | 5~15 | self/타 | §6 타이머 |
 | 저항 버프 | resist_fire(방열진)12·resist_cold(방한진)12·resist_magic(보마진)12·breathe_water(수생술)12·earth_shield(지방호)12 | 12 | self/타 | 브레스·속성 방어 |
-| 감지 | detectinvis(은둔감지)10·detectmagic(주문감지)10·know_alignment(선악감지)6 | 6~10 | self/타 | PDINVI/PDMAGI/PKNOWA |
+| 감지 | detectinvis(은둔감지술)10·detectmagic(주문감지술)10·know_alignment(선악감지)6 | 6~10 | self/타 | PDINVI/PDMAGI/PKNOWA |
 | 이동·수송 | teleport(축지법)20·recall(귀환)30·summon(소환)50·magictrack(추적)13·object_send(전송)·room_vigor | 13~50 | self/전역플레이어 | [[a4-movement-rooms]] 연계 |
 | 디버프 | befuddle(혼동)10·fear(공포)15·blind(실명)15·silence(봉합구)12·charm(이혼대법)15·curse(저주)25 | 10~25 | 몬스터/타 | §7 저항 |
 | 대(對)언데드 | turn(방혼술)·absorb(흡성대법) | — | 몬스터(언데드) | how 없는 순수 CAST 명령 |
@@ -127,7 +127,7 @@ if(!S_ISSET(ply_ptr, SVIGOR) && how == CAST) { 미터득; return 0; } // knowled
 | FIGHTER | `(L4+B)*5 + 10` | ✓ |
 | BARBARIAN | `(L4+B)*5 + 0` | ✓ 최저 |
 | BARD·MONK | (주석 처리) | ✗ default로 낙하 |
-| 그외/관리자 | `return 0` (무조건 성공) | ✓ |
+| 그 외/관리자 | `return 0` (무조건 성공) | ✓ |
 
 `chance`에 상한이 없어 고레벨·고지능은 100을 초과 → 사실상 실패 불가. **주문 시전 자체는 실패 굴림이 이 함수에만 의존**하며, CLERIC/MAGE 같은 정규 캐스터는 애초에 spell_fail을 타지 않는다(개별 fn이 BARBARIAN/FIGHTER 등만 굴림 호출). 실패 시 CAST면 마나는 대부분 소모된다(주문별 차감 순서 상이 — §11).
 
@@ -137,7 +137,7 @@ if(!S_ISSET(ply_ptr, SVIGOR) && how == CAST) { 미터득; return 0; } // knowled
 
 `offensive_spell()`(magic1.c:820–1269)이 20개 공격 주문 전부의 단일 핸들러다. 데미지 계산 순서:
 
-1. **게이트**: `mpcur < osp->mp && how==CAST`(마나), `!S_ISSET(ply, osp->splno) && how==CAST`(knowledge). 시전 시 `PINVIS` 해제(공격하면 은신 풀림).
+1. **게이트**: `mpcur < osp->mp && how==CAST`(마나), `!S_ISSET(ply, osp->splno) && how==CAST`(knowledge). 시전 시 `PINVIS` 해제(공격하면 투명 풀림).
 2. **realm 보너스**(CAST 한정, bonus_type별): `bns = bonus[int] + mprofic(ply, osp->realm) / K`, `K = {1→10, 2→6, 3→4}`. **realm 숙련이 높을수록 데미지↑**.
 3. **방 상성**: 방 플래그로 realm 보정 —
 
@@ -229,7 +229,7 @@ B=`bonus[int]`, L4=`(level+3)/4`. `MAX(300,…)` 하한은 지능 페널티(bonu
 
 **주문 지식 = `spells[16]` 비트마스크**(mstruct.h:196, 128비트=최대 128주문). `S_ISSET(p,f) = spells[f/8] & 1<<(f%8)`(mtype.h:570). 획득 두 경로:
 
-- **study(연마)**(magic1.c:259): 비법서(type==SCROLL 아이템)을 연마 → `S_SET(ply, obj->magicpower-1)`로 주문 비트 영구 획득, 비법서 소멸. 게이트: PBLIND 거부, `obj->ndice > level`이면 레벨 부족, 성향(OGOODO/OEVILO), 클래스(OCLSEL + class 비트). **같은 SCROLL 아이템이 `study`(영구 학습)와 `read`(1회 시전) 두 용도** — ndice=레벨제한, magicpower=주문번호로 공유.
+- **study(연마)**(magic1.c:259): 비법서(type==SCROLL 아이템)를 연마 → `S_SET(ply, obj->magicpower-1)`로 주문 비트 영구 획득, 비법서 소멸. 게이트: PBLIND 거부, `obj->ndice > level`이면 레벨 부족, 성향(OGOODO/OEVILO), 클래스(OCLSEL + class 비트). **같은 SCROLL 아이템이 `study`(영구 학습)와 `read`(1회 시전) 두 용도** — ndice=레벨제한, magicpower=주문번호로 공유.
 - **teach(전수)**(magic1.c:125): CARETAKER/MAGE/CLERIC이 방의 다른 플레이어에게 `S_SET(대상, 주문번호)`. 시전자가 그 주문을 알아야(S_ISSET). **`spllist`의 `spllv`(전수등급)가 여기서만 쓰인다** — spllv 1(CLERIC↑)·2(MAGE↑)·3(INVINCIBLE↑)·4(CARETAKER↑)·5(SUB_DM↑)만 전수 가능. cast에는 spllv가 관여하지 않는다(레벨 게이트는 study의 obj->ndice가 담당).
 
 ---

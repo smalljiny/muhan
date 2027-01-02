@@ -41,10 +41,38 @@ describe('talkAskCommandSchema', () => {
     expect(parses({ ...ASK, keyword })).toBe(false)
   })
 
-  it('target이 없거나 null 필드·여분 키가 있으면 거부한다', () => {
-    expect(parses({ type: 'talk:ask' })).toBe(false)
+  it('null 필드·여분 키가 있으면 거부한다', () => {
     expect(parses({ ...ASK, keyword: null })).toBe(false)
-    expect(parses({ ...ASK, instanceId: 'r1:c0' })).toBe(false)
+    expect(parses({ ...ASK, characterId: 'char-1' })).toBe(false)
+  })
+})
+
+describe('talkAskCommandSchema — 대상 지목(combat:attack과 같은 두 규칙)', () => {
+  const ASK_BY_ID = { type: 'talk:ask', instanceId: 'r1:c0' }
+
+  it.each([
+    ['instanceId만', ASK_BY_ID],
+    ['instanceId와 keyword', { ...ASK_BY_ID, keyword: '임무', id: 't1' }],
+    ['target만', ASK],
+    ['target과 ordinal, keyword', { ...ASK, ordinal: 2, keyword: '임무' }],
+  ])('%s — 같은 값으로 돌려준다', (_name, command) => {
+    expect(talkAskCommandSchema.parse(command)).toEqual(command)
+  })
+
+  it.each([
+    ['target과 instanceId가 둘 다 있음', { ...ASK, instanceId: 'r1:c0' }, []],
+    ['둘 다 없음', { type: 'talk:ask' }, []],
+    ['둘 다 없고 keyword만 있음', { type: 'talk:ask', keyword: '임무' }, []],
+    ['instanceId와 ordinal', { ...ASK_BY_ID, ordinal: 2 }, ['ordinal']],
+  ])('%s — 거부한다', (_name, command, path) => {
+    const issues = talkAskCommandSchema.safeParse(command).error?.issues
+    expect(issues).toEqual([expect.objectContaining({ code: 'custom', path })])
+  })
+
+  it('instanceId는 1..64자다', () => {
+    expect(parses({ ...ASK_BY_ID, instanceId: '' })).toBe(false)
+    expect(parses({ ...ASK_BY_ID, instanceId: 'a'.repeat(64) })).toBe(true)
+    expect(parses({ ...ASK_BY_ID, instanceId: 'a'.repeat(65) })).toBe(false)
   })
 })
 

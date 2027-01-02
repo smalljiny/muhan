@@ -348,7 +348,7 @@ const FIGHTER_DMG_RELIEF = 7
 const ASSASSIN_THIEF_DMG_RELIEF = 3
 /** PALADIN/RANGER check_dmg 완화(command3.c:812-813 `check_dmg -= 2`). */
 const PALADIN_RANGER_DMG_RELIEF = 2
-/** hold 강력무기 dice합 임계 — 초과 시 거부(command3.c:906 `> 100`). */
+/** hold 강력무기 dice합 임계 — 초과 시 거부(command3.c:904 `> 100`). */
 const HELD_DICE_LIMIT = 100
 
 /**
@@ -474,14 +474,35 @@ export function readyGate(params: ReadyParams): ReadyOutcome {
   return { kind: 'equipped', object: { ...instance, equipped: true, slot } }
 }
 
+/** 쥐기에서 누구에게나 거부되는지 보는 데 쓰는 아이템 필드. */
+type HoldBarItem = Pick<HoldParams, 'flags' | 'questnum' | 'ndice' | 'sdice' | 'pdice'>
+
+/** 이벤트(OEVENT)·임무(questnum>0)·귀속(ONEWEV) 물건 — `holdGate` ②③(command3.c:891-898). */
+function isHoldBarredByFlagOrQuest(item: Pick<HoldBarItem, 'flags' | 'questnum'>): boolean {
+  return F_ISSET(item.flags, OEVENT) || F_ISSET(item.flags, ONEWEV) || item.questnum > 0
+}
+
+/** 주사위 합이 100을 넘는 물건 — `holdGate` ⑤(command3.c:904). */
+function isHoldBarredByDice(item: Pick<HoldBarItem, 'ndice' | 'sdice' | 'pdice'>): boolean {
+  return item.ndice * item.sdice + item.pdice > HELD_DICE_LIMIT
+}
+
+/**
+ * 누가 쥐어도 거부되는 물건 — 소지품 항목의 착용 동사(`ws/inventoryView.ts`)가 쥐어를 싣지 않을 물건을 가린다.
+ * `holdGate`는 두 술어 사이에서 쥔 칸을 보므로 이 함수를 쓰지 않고 술어를 저마다의 자리에서 부른다. 한 번에 보면
+ * 쥔 칸이 찼을 때의 거부 코드가 바뀐다. wearflag(①)와 사람에 따라 다른 거부(⑥⑦)는 보지 않는다.
+ */
+export function isNeverHoldable(item: HoldBarItem): boolean {
+  return isHoldBarredByFlagOrQuest(item) || isHoldBarredByDice(item)
+}
+
 /**
  * 쥠(hold) 다층 게이트 — 오라클 command3.c hold()(라인 860~950)의 순서를 글자 그대로 이식한다.
  * 게이트는 첫 실패에서 즉시 반환한다. 통과 시 type과 무관하게 equipped+HELD 슬롯을 무조건 설정한다
  * (오라클 `ready[HELD-1]=obj`는 무조건이며, `type<ARMOR` 조건은 포트가 drop한 OWHELD 플래그 전용이다).
  */
 export function holdGate(params: HoldParams): HoldOutcome {
-  const { flags, wearflag, ndice, sdice, pdice, questnum, instance, occupiedSlots, actor } = params
-  const dmg = ndice * sdice + pdice
+  const { flags, wearflag, instance, occupiedSlots, actor } = params
 
   // ① HELD/WIELD 아님 — 쥘 수 있는 대상이 아니면 거부(command3.c:887).
   if (wearflag !== HELD && wearflag !== WIELD) {
@@ -489,12 +510,8 @@ export function holdGate(params: HoldParams): HoldOutcome {
   }
 
   // ② 이벤트템/임무템 — OEVENT || questnum>0이면 거부(command3.c:891-894).
-  if (F_ISSET(flags, OEVENT) || questnum > 0) {
-    return { kind: 'rejected', code: 'not-holdable' }
-  }
-
-  // ③ 귀속템/임무템 — ONEWEV || questnum>0이면 거부(command3.c:895-898). questnum>0은 ②와 중복이나 오라클 충실.
-  if (F_ISSET(flags, ONEWEV) || questnum > 0) {
+  // ③ 귀속템/임무템 — ONEWEV || questnum>0이면 거부(command3.c:895-898). ②와 붙어 있고 코드가 같아 함께 본다.
+  if (isHoldBarredByFlagOrQuest(params)) {
     return { kind: 'rejected', code: 'not-holdable' }
   }
 
@@ -504,8 +521,8 @@ export function holdGate(params: HoldParams): HoldOutcome {
     return { kind: 'rejected', code: 'held-occupied' }
   }
 
-  // ⑤ 강력무기 — dice합>100이면 거부(command3.c:906).
-  if (dmg > HELD_DICE_LIMIT) {
+  // ⑤ 강력무기 — dice합>100이면 거부(command3.c:904).
+  if (isHoldBarredByDice(params)) {
     return { kind: 'rejected', code: 'not-holdable' }
   }
 

@@ -8,7 +8,12 @@ import { runShutdownSequence } from './shutdownSequence.js'
 import { getConfig } from './config/env.js'
 import { DEV_SEED_CHARACTER } from './auth/devSeedSessionAuth.js'
 import { assembleSessionAuth } from './auth/sessionAuthAssembly.js'
-import { createFirebaseVerifier } from './auth/firebaseVerifier.js'
+import { registerSessionRoutes } from './auth/sessionRoutes.js'
+import {
+  checkFirebaseAccessToken,
+  createFirebaseIssuer,
+  createFirebaseVerifier,
+} from './auth/firebaseVerifier.js'
 import { connectMongo } from './db/connection.js'
 import { pingDb } from './db/health.js'
 import { ObjectRepository } from './repo/objectRepository.js'
@@ -22,6 +27,7 @@ import { MemoRepository } from './repo/memoRepository.js'
 import { createMailStore } from './mail/mailStore.js'
 import { createMemoStore } from './memo/memoStore.js'
 import { createFingerStore } from './finger/fingerStore.js'
+import { createAdminStore } from './admin/adminStore.js'
 import { VoteRepository } from './repo/voteRepository.js'
 import { FamilyRepository } from './repo/familyRepository.js'
 import { createFamilyStore } from './family/familyStore.js'
@@ -35,8 +41,10 @@ import type { SaveLogger } from './save/logger.js'
 import { loadObjectTemplates } from './items/objectTemplate.js'
 import { createCarryRoller } from './items/carryRoll.js'
 import { loadWorldGraph } from './world/worldGraph.js'
+import { loadWorldMap } from './world/worldMap.js'
 import { assertReviveRoom } from './progression/death.js'
 import { WorldClock, bootTickFromEpochMs, type WorldTickLogger } from './world/worldClock.js'
+import { createServerHealthLog } from './health/serverHealthLog.js'
 import { createGameTime } from './world/gameTime.js'
 import { createWorldRuntime } from './world/worldRuntime.js'
 import { registerWorldSlots } from './world/registerWorldSlots.js'
@@ -45,9 +53,11 @@ import { defaultCombatRng } from './combat/dice.js'
 import { createCombatTickBinding } from './world/combatTickBinding.js'
 import { createHealthPulseBinding } from './world/healthPulseBinding.js'
 import { createUpDmgExpiryBinding } from './world/upDmgExpiryBinding.js'
+import { createCombatStateBinding } from './world/combatStateBinding.js'
 import { createPlayTimeBinding } from './world/playTimeBinding.js'
 import { createCreatureRemovedBinding } from './world/creatureRemovedBinding.js'
 import { createRoomChangedBinding } from './world/roomChangedBinding.js'
+import { createCreatureWanderedBinding } from './world/wanderNoticeBinding.js'
 import { createLiveCharacterRegistry } from './world/liveCharacterRegistry.js'
 import type { LiveWorldWiringBundle } from './ws/liveWorldWiring.js'
 import { ObjectId } from 'mongodb'
@@ -112,6 +122,8 @@ async function boot(): Promise<void> {
   // 부활 방(1008)이 없으면 throw해 boot().catch fail-fast로 부팅을 중단한다(D9).
   const worldGraph = loadWorldGraph()
   assertReviveRoom(worldGraph)
+  // 지역 배치. 파일이 없거나 형식이 틀리면 throw해 부팅을 멈춘다.
+  const worldMap = loadWorldMap()
 
   // 라이브 캐릭터 레지스트리·게임시각을 만든다 — 라이브 월드 의존 묶음(Story 7)의 원재료다. 레지스트리는
   // 단일 인스턴스로 진입 코어·이동·수명 어댑터·발화자 방 리졸버가 공유한다(#3).
@@ -122,9 +134,10 @@ async function boot(): Promise<void> {
   // 조립한다. 두 인스턴스가 의존하는 app.log는 buildApp이 세우지만, 위임 클로저(saveLogger·worldTickLogger·묶음
   // logger)는 호출 시점(save flush·틱·orphan 폴백, 모두 listen 이후)에만 app.log를 읽으므로 buildApp 전 조립이
   // 안전하다 — 로거를 지연 위임하고 인스턴스는 const로 앞당긴다. 슬롯 register·start·shutdown 순서는 불변이다.
-  // console 금지 — SaveLogger를 app.log.error에 위임하는 어댑터로 구성한다.
+  // console 금지 — SaveLogger를 app.log에 위임하는 어댑터로 구성한다.
   const saveLogger: SaveLogger = {
     error: (context, message) => app.log.error(context, message),
+    info: (context, message) => app.log.info(context, message),
   }
   const saveEngine = new SaveEngine(characters, bank, world, objects, saveLogger)
 
@@ -135,7 +148,8 @@ async function boot(): Promise<void> {
   // spawnRng·스폰 금화 creatureRng·wander-out/scavenge autonomicRng)와 소지품 굴림기 carryRoller(perm·random
   // 스폰 소지품)를 주입한다. invasionRng는 주입하지 않아 invasion 슬롯은 register 대상에서 제외된 채 꺼져
   // 있다 — 상한 없는 누적과 전역 방송 seam 부재 때문이며, 켜는 일은 상한·전역 방송과 함께 후속 이슈로 다룬다.
-  // console 금지 — 슬롯 실패 격리 logger를 app.log.error에 위임한다.
+  // console 금지 — 슬롯 실패 격리 logger를 app.log.error에 위임한다. app은 buildApp 뒤에야
+  // 있으므로 아래 상태 기록(onTickMeasured)의 로거와 읽기 함수도 마찬가지로 불릴 때 app을 읽는다.
   const worldTickLogger: WorldTickLogger = {
     error: (context, message) => app.log.error(context, message),
   }
@@ -144,6 +158,18 @@ async function boot(): Promise<void> {
   const worldClock = new WorldClock({
     logger: worldTickLogger,
     initialTick: bootTickFromEpochMs(Date.now()),
+    onTickMeasured: createServerHealthLog({
+      logger: {
+        info: (fields, message) => app.log.info(fields, message),
+        warn: (fields, message) => app.log.warn(fields, message),
+      },
+      uptimeSec: () => process.uptime(),
+      connections: () => app.wsConnections.size,
+      characters: () => liveRegistry.list().length,
+      creatureLedgers: () => app.creatureLedgerCount(),
+      savesWaiting: () => saveEngine.waitingCount,
+      memoryUsage: () => process.memoryUsage(),
+    }),
   })
   // 절대 틱 seam — **1회 생성해 공유**한다(liveWorldWiring #3 불변식의 boot 쪽 적용). worldRuntime 훅
   // (활성화·리스폰)과 P-flag 합성이 같은 기준선을 봐야 만료 판정이 갈리지 않는데, 두 번 만들면 나중에
@@ -167,9 +193,16 @@ async function boot(): Promise<void> {
   // `bind`는 라이브 월드 묶음에 싣는다. `world:room` 재전송 핸들러는 createLiveWorldWiring이 공유 방 송신기로 꽂는다
   // (바인딩 전 구간은 세션이 없어 받을 점유자가 없다 — roomChangedBinding.ts 헤더).
   const roomChangedBinding = createRoomChangedBinding()
-  // 누적 접속 시간 지연 바인딩 슬롯 — **1회** 만든다. `slot`은 아래 슬롯 등록부에서 맨 뒤에, `bind`는 라이브 월드
-  // 묶음에 싣는다(바인딩 전 구간은 세션이 없어 no-op이 안전하다 — playTimeBinding.ts 헤더).
+  // 배회 통지 지연 바인딩 슬롯 — **1회** 만든다. `onCreatureWandered`는 creatureTick·randomSpawn(worldRuntime)에,
+  // `bind`는 라이브 월드 묶음에 싣는다. `world:wandered` 전송 핸들러는 createLiveWorldWiring이 공유 방 송신기로 꽂는다
+  // (바인딩 전 구간은 세션이 없어 받을 점유자가 없다 — wanderNoticeBinding.ts 헤더).
+  const creatureWanderedBinding = createCreatureWanderedBinding()
+  // 누적 접속 시간 지연 바인딩 슬롯 — **1회** 만든다. `slot`은 아래 슬롯 등록부에서 health-pulse 뒤에, `bind`는
+  // 라이브 월드 묶음에 싣는다(바인딩 전 구간은 세션이 없어 no-op이 안전하다 — playTimeBinding.ts 헤더).
   const playTimeBinding = createPlayTimeBinding()
+  // 싸움 상태 지연 바인딩 슬롯 — **1회** 만든다. `slot`은 아래 슬롯 등록부에서 맨 뒤에, `bind`는 라이브 월드
+  // 묶음에 싣는다(바인딩 전 구간은 세션이 없어 no-op이 안전하다 — combatStateBinding.ts 헤더).
+  const combatStateBinding = createCombatStateBinding()
   // 월드 확률 seam — mrand 하나(`defaultCombatRng`, Math.random 균등 정수)로 **1회** 만든다. 같은 creatureRng
   // 인스턴스를 worldRuntime(perm·random 스폰 금화)과 라이브 월드 묶음(MSUMMO 소환 금화)에 함께 싣는다.
   // 소지품 굴림기도 같은 mrand와 기준 object 템플릿으로 **1회** 만들어, 같은 인스턴스를 worldRuntime(perm·
@@ -184,6 +217,7 @@ async function boot(): Promise<void> {
     carryRoller,
     onCombatTick: combatTickBinding.onCombatTick,
     onCreatureRemoved: creatureRemovedBinding.onCreatureRemoved,
+    onCreatureWandered: creatureWanderedBinding.onCreatureWandered,
     onRoomChanged: roomChangedBinding.onRoomChanged,
   })
 
@@ -233,21 +267,31 @@ async function boot(): Promise<void> {
     bindCreatureRemoved: (handler) => creatureRemovedBinding.bind(handler),
     // 위 슬롯의 bind — wiring이 presence 방송기·라운드 통지기와 같은 방 송신기로 조립한 방 뷰 재전송 핸들러를 1회 꽂는다.
     bindRoomChanged: (handler) => roomChangedBinding.bind(handler),
+    // 위 슬롯의 bind — wiring이 방 변화 통지기와 같은 방 송신기로 조립한 배회 알림 핸들러를 1회 꽂는다.
+    bindCreatureWandered: (handler) => creatureWanderedBinding.bind(handler),
     // 위 슬롯의 bind — wiring이 세션 종료 정산과 같은 원장으로 조립한 접속 시간 누적 처리기를 1회 꽂는다.
     bindPlayTime: (handler) => playTimeBinding.bind(handler),
+    // 위 슬롯의 bind — wiring이 진입·명령 뒤의 검사와 같은 통지기로 조립한 전원 검사를 1회 꽂는다.
+    bindCombatState: (handler) => combatStateBinding.bind(handler),
     // 우편 저장소 — 편지 컬렉션과 받는 사람 이름 조회(캐릭터 저장소)를 한 묶음으로 싣는다(post-office-mail D8).
     mailStore: createMailStore(mails, characters),
     // 게시판 저장소 — 게시물 컬렉션과 번호 카운터를 그대로 싣는다(room-bulletin-boards D11).
     boardStore: boards,
     memoStore: createMemoStore(memos, characters),
     fingerStore: createFingerStore(characters, mails),
+    adminStore: createAdminStore(accounts, characters, {
+      info: (fields, message) => app.log.info(fields, message),
+      warn: (fields, message) => app.log.warn(fields, message),
+    }),
     voteStore: votes,
     familyStore,
     houseDirectory,
     houseInviteStore: houses,
+    worldMap,
     logger: {
       warn: (context, message) => app.log.warn(context, message),
       error: (context, message) => app.log.error(context, message),
+      debug: (context, message) => app.log.debug(context, message),
     },
   }
 
@@ -269,34 +313,46 @@ async function boot(): Promise<void> {
 
   // ping을 /health의 진실 원천으로 주입한다. 세션 인증 분기와 dev 시드 보장은 assembleSessionAuth가 맡는다.
   // 시드는 buildApp·listen 전에 끝나므로 /health가 ok이면 시드도 끝났다. 실패는 boot().catch로 fail-fast한다.
-  const { devSeedResult, ...sessionAuthDeps } = await assembleSessionAuth(config, {
+  const { devSeedResult, sessionRoutes, ...sessionAuthDeps } = await assembleSessionAuth(config, {
     accounts,
     characters,
     createVerifier: createFirebaseVerifier,
+    createIssuer: createFirebaseIssuer,
+    checkAccessToken: checkFirebaseAccessToken,
   })
   const app = buildApp({
     pingDb: () => pingDb(conn.db),
     ...sessionAuthDeps,
     liveWorldDeps,
     bankWiringInputs,
+    logLevel: config.LOG_LEVEL,
+    trustProxy: config.TRUST_PROXY,
+    httpRateLimit: {
+      capacity: config.HTTP_RATE_CAPACITY,
+      refillPerSec: config.HTTP_RATE_REFILL_PER_SEC,
+    },
   })
+  registerSessionRoutes(app, { ...sessionRoutes, sessionAuth: sessionAuthDeps.sessionAuth })
   const upgradeSockets = trackUpgradeSockets(app)
   if (devSeedResult !== undefined) {
     app.log.info(`dev seed character ${DEV_SEED_CHARACTER.characterId}: ${devSeedResult}`)
   }
   app.log.info(`world graph loaded: ${worldGraph.size} rooms`)
+  app.log.info(`world map loaded: ${worldMap.regions.size} regions`)
   app.log.info(`object templates loaded: ${objectTemplates.size} objects`)
 
   // 저장 스케줄러·월드 틱을 시작한다(구성은 buildApp 전에 끝났고, 여기서는 슬롯 등록·start만 수행한다). 게임시각
-  // 진행(150초마다 Time++)·잠력격발 만료·크리처 tick·스폰·health-pulse 슬롯을 등록한 뒤 start한다.
+  // 진행(150초마다 Time++)·잠력격발 만료·크리처 tick·스폰·health-pulse·접속 시간·싸움 상태 슬롯을 등록한 뒤
+  // start한다.
   saveEngine.start()
-  // 등록 순서(잠력격발 만료 < creatureTick < health-pulse, #249 D19)의 근거·고정은 registerWorldSlots가 소유한다.
+  // 등록 순서(잠력격발 만료 < creatureTick < health-pulse < 싸움 상태, #249 D19)의 근거·고정은 registerWorldSlots가 소유한다.
   registerWorldSlots(worldClock, {
     gameTime: gameTime.slot,
     upDmgExpiry: upDmgExpiryBinding.slot,
     runtime: worldRuntime.slots,
     healthPulse: healthPulseBinding.slot,
     playTime: playTimeBinding.slot,
+    combatState: combatStateBinding.slot,
   })
   worldClock.start()
   const stopFamilyUpkeep = startFamilyUpkeep(

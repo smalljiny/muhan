@@ -5,6 +5,7 @@ import { makeItemView, inventorySnapshotEvent } from '../src/test/inventoryFixtu
 import { makeRoom, roomEvent } from '../src/test/roomFixtures.testutil'
 import { makeStats, statsEvent } from '../src/test/statsFixtures.testutil'
 import { serveGame } from './fakeGameServer'
+import { menuButton, openSettings, tokenColor } from './screenFit'
 
 // 로그 안의 표의 배치 e2e — jsdom에는 레이아웃이 없어 단위 테스트가 볼 수 없는 것(긴 글이 넘치는지, 줄의 높이)을 본다.
 // 상점과 게시판이 있는 방까지 걸어가지 않도록 게임 소켓을 가짜 서버로 바꾼다. 그래서 다른 스펙과 달리 compose 스택과
@@ -34,10 +35,10 @@ const TABLES: readonly ServerEvent[] = [
   {
     type: 'shop:list',
     items: [
-      { name: '단검', price: 30 },
-      { name: '긴 칼', price: 40 },
-      { name: '긴 창', price: 1_234_567_890 },
-      { name: `${LONG_NAME}${LONG_NAME}`, price: 1_234_567_890 },
+      { name: '단검', price: 30, kind: 'thrust' },
+      { name: '긴 칼', price: 40, kind: null },
+      { name: '긴 창', price: 1_234_567_890, kind: 'pole' },
+      { name: `${LONG_NAME}${LONG_NAME}`, price: 1_234_567_890, kind: null },
     ],
   },
   {
@@ -148,17 +149,6 @@ test('좁은 화면: 품목의 줄을 누르고 `사`를 누르면 그 상품을
     .toContainEqual({ type: 'item:shop', action: 'buy', target: '긴', ordinal: 2 })
 })
 
-/** 디자인 토큰의 값을 계산된 색과 같은 모양으로 읽는다. */
-function tokenColor(page: Page, token: string): Promise<string> {
-  return page.evaluate((name) => {
-    const probe = document.body.appendChild(document.createElement('i'))
-    probe.style.color = `var(${name})`
-    const { color } = getComputedStyle(probe)
-    probe.remove()
-    return color
-  }, token)
-}
-
 // 글자색은 규칙의 강도와 순서로만 정해져 단위 테스트가 볼 수 없다.
 test('고른 줄과 다른 방의 표는 글자색이 바뀐다', async ({ page }) => {
   const { send } = await serveTables(page)
@@ -168,6 +158,14 @@ test('고른 줄과 다른 방의 표는 글자색이 바뀐다', async ({ page 
     const color = await tokenColor(page, token)
     for (const cell of await row.locator('span').all()) await expect(cell).toHaveCSS('color', color)
   }
+
+  // 살 수 있는 상품은 종류만 고른 바탕에 맞춰 바뀐다.
+  const dagger = gameLog(page).getByRole('button', { name: /^단검 / })
+  const daggerKind = dagger.getByText('검', { exact: true })
+  await expect(daggerKind).toHaveCSS('color', await tokenColor(page, '--color-text-muted'))
+  await dagger.click()
+  await expect(dagger).toHaveAttribute('aria-pressed', 'true')
+  await expect(daggerKind).toHaveCSS('color', await tokenColor(page, '--color-text-notice'))
 
   await expectColor(spear, '--color-text-muted')
   await spear.click()
@@ -245,19 +243,29 @@ test('설정의 값은 켜짐과 꺼짐의 색이 다르고, 못 쓰거나 듣�
 const optionsButton = (scope: Page | Locator) =>
   scope.getByRole('button', { name: '설정', exact: true })
 
-for (const [name, viewport, area] of [
-  ['넓은 화면', DESKTOP, 'header'],
-  ['좁은 화면', PHONE, 'main'],
+/** 설정 표를 여는 버튼. 좁은 화면에서는 `설정` 패널을 열어야 보인다. */
+async function showOptionsButton(page: Page, viewport: typeof PHONE): Promise<Locator> {
+  if (viewport === DESKTOP) return optionsButton(page.locator('header'))
+  return (await openSettings(page)).getByRole('button', { name: '캐릭터 설정' })
+}
+
+for (const [name, viewport] of [
+  ['넓은 화면', DESKTOP],
+  ['좁은 화면', PHONE],
 ] as const) {
   test(`${name}: 설정 버튼을 누르면 로그의 바닥에 설정 표가 보인다`, async ({ page }) => {
     const { frames, send } = await serveTables(page)
     await page.setViewportSize(viewport)
     await page.goto('/')
     await expect(tables(page)).toHaveCount(3)
-    const button = optionsButton(page)
-    await expect(button).toHaveCount(1)
-    await expect(optionsButton(page.locator(area))).toBeVisible()
+    // 좁은 화면의 것은 메뉴 안에 있다.
+    await expect(optionsButton(page)).toHaveCount(viewport === DESKTOP ? 1 : 0)
     await page.getByRole('button', { name: '전투', exact: true }).click()
+    const button = await showOptionsButton(page, viewport)
+    const box = await button.boundingBox()
+    if (box === null) throw new Error('설정 버튼이 보이지 않는다')
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width)
+    if (viewport === PHONE) expect(box.height).toBeGreaterThanOrEqual(MIN_TOUCH_HEIGHT)
 
     await button.click()
     await expect.poll(() => frames).toContainEqual({ type: 'character:setOption' })
@@ -265,38 +273,37 @@ for (const [name, viewport, area] of [
 
     await expect(optionsTable(page).getByRole('button').last()).toBeInViewport({ ratio: 1 })
     expect(await overflowOf(page.locator('html'))).toEqual([0])
-    const box = await button.boundingBox()
-    if (box === null) throw new Error('설정 버튼이 보이지 않는다')
-    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width)
-    if (viewport === PHONE) expect(box.height).toBeGreaterThanOrEqual(MIN_TOUCH_HEIGHT)
   })
 }
 
 // 브라우저는 폭이 바뀐 것을 구독마다 따로 알려, 두 자리의 버튼이 다른 때에 바뀔 수 있다.
-test('폭이 바뀌면 설정 버튼의 초점이 새 자리의 버튼으로 간다', async ({ page }) => {
+test('폭이 바뀌면 설정 버튼의 초점이 메뉴로, 설정 패널의 초점이 머리글의 설정 버튼으로 간다', async ({
+  page,
+}) => {
   await serveTables(page)
   await page.setViewportSize(DESKTOP)
   await page.goto('/')
   await expect(tables(page)).toHaveCount(3)
-  const buttonIn = (area: string) => optionsButton(page.locator(area))
-  await buttonIn('header').focus()
+  const inHeader = optionsButton(page.locator('header'))
+  await inHeader.focus()
 
   await page.setViewportSize(PHONE)
-  await expect(buttonIn('main')).toBeFocused()
-  await expect(buttonIn('header')).toHaveCount(0)
+  await expect(menuButton(page)).toBeFocused()
+  await expect(inHeader).toHaveCount(0)
+  await openSettings(page)
 
   await page.setViewportSize(DESKTOP)
-  await expect(buttonIn('header')).toBeFocused()
-  await expect(buttonIn('main')).toHaveCount(0)
+  await expect(inHeader).toBeFocused()
+  await expect(menuButton(page)).toHaveCount(0)
 })
 
 /** 긴 이름과 띄어쓰기 없는 긴 본문의 편지 뒤에 짧은 편지가 온다. */
 const LETTERS: ServerEvent = {
   type: 'mail:letters',
   letters: [
-    { sender: LONG_NAME, sentAt: POSTED_AT, lines: ['다'.repeat(39), 'W'.repeat(79)] },
-    { sender: 'W'.repeat(40), sentAt: POSTED_AT, lines: ['W'.repeat(79)] },
-    { sender: '나래', sentAt: POSTED_AT, lines: ['안녕', '', '  들여쓰기'] },
+    { id: 'l1', sender: LONG_NAME, sentAt: POSTED_AT, lines: ['다'.repeat(39), 'W'.repeat(79)] },
+    { id: 'l2', sender: 'W'.repeat(40), sentAt: POSTED_AT, lines: ['W'.repeat(79)] },
+    { id: 'l3', sender: '나래', sentAt: POSTED_AT, lines: ['안녕', '', '  들여쓰기'] },
   ],
 }
 

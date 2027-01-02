@@ -5,7 +5,7 @@
 // - 빈 목록도 줄 없는 표로 만든다. 그때 한 줄 문구를 쓰는 일은 부르는 쪽이 가른다.
 import type { FamilyListingView, ServerEvent } from 'shared/protocol'
 
-import { replyCommandText, type ProductCall } from '../commandLine/commandText'
+import { mailCommandText, type ProductCall } from '../commandLine/commandText'
 import {
   OPTION_STATE_KEYS,
   type OptionsState,
@@ -13,6 +13,7 @@ import {
 } from '../transport/optionsState'
 import type { LoggedEvent } from '../transport/wsClient'
 
+import { ITEM_KIND_NAMES } from './describeAppraise'
 import { seoulDate } from './seoulDate'
 
 export type ShopListEvent = Extract<ServerEvent, { type: 'shop:list' }>
@@ -42,6 +43,8 @@ type BoardEntry = BoardListingEvent['entries'][number]
 
 export interface ShopTableRow {
   readonly name: string
+  /** `감정`과 같은 말로 적은 종류. 알려 줄 종류가 없으면 null이다. */
+  readonly kind: string | null
   readonly price: string
   /** 가진 돈으로 살 수 있는지. 가진 돈을 모르면 참이다. */
   readonly affordable: boolean
@@ -164,8 +167,9 @@ export function shopTable(event: ShopListEvent, gold: number | null): ShopTable 
   return {
     title: '상품들',
     note: gold === null ? null : `가진 돈 ${numberText(gold)}냥`,
-    rows: event.items.map(({ name, price }) => ({
+    rows: event.items.map(({ name, price, kind }) => ({
       name,
+      kind: kind === null ? null : ITEM_KIND_NAMES[kind],
       price: `${numberText(price)}냥`,
       affordable: gold === null || price <= gold,
     })),
@@ -221,7 +225,7 @@ export function letterTable({
   sentAt,
   lines,
 }: MailLettersEvent['letters'][number]): LetterTable {
-  const command = replyCommandText(sender)
+  const command = mailCommandText(sender)
   return {
     title: `${sender}에게서 온 편지`,
     note: dateTimeText(sentAt),

@@ -1,10 +1,12 @@
 import type {
   BuffEffectKind,
   CreatureInstance,
+  HealthBar,
   MagicObservedEvent,
   ServerEvent,
   SupportEffect,
 } from 'shared'
+import { computeHpBar } from '../../info/enemyStatus.js'
 import type { BuffCastResult } from '../../magic/castBuff.js'
 import type { BuffCastRule } from '../../magic/buffSpells.js'
 import type { DebuffCastResult } from '../../magic/castDebuff.js'
@@ -28,14 +30,15 @@ import type { ActorRef } from '../observerBroadcast.js'
 export type CastExecution =
   | {
       readonly kind: 'creature'
-      readonly creature: Pick<CreatureInstance, 'instanceId' | 'name'>
+      readonly creature: Pick<CreatureInstance, 'instanceId' | 'name' | 'hpcur' | 'hpmax'>
       readonly result: CastOffensiveResult
     }
   | { readonly kind: 'self'; readonly result: CastOffensiveSelfResult }
   | {
-      /** 다른 사람 대상(pvp-spell-debuff-opening §3.2) — 피해자 id·이름과 실행 코어 결과. */
+      /** 다른 사람 대상(pvp-spell-debuff-opening §3.2) — 피해자 id·이름과 실행 코어 결과, 실행 직후의 체력 막대. */
       readonly kind: 'player'
       readonly victim: ActorRef
+      readonly targetHealth: HealthBar
       readonly result: CastOffensiveResult
     }
 
@@ -44,7 +47,7 @@ export type MagicCastEvent = Extract<ServerEvent, { type: 'magic:cast' }>
 
 /**
  * 본인 결과 `magic:cast`를 짓는다(스펙 §3.1 outcome 4종).
- *   - 몬스터·사람 명중 → hit{targetName, damage, killed}. damage는 저항 뒤 적용 피해(`outcome.dmg`)다. 사람이면
+ *   - 몬스터·사람 명중 → hit{targetName, damage, killed, targetHealth}. damage는 저항 뒤 적용 피해(`outcome.dmg`)다. 사람이면
  *     targetName은 피해자 이름이다(magic1.c:1134 "당신은 %s 주문을 %s에게 걸었습니다.").
  *   - 자기대상 → self{damage, clampedToOne}. damage는 HP 1 클램프 前 굴린 피해다.
  *   - spell_fail → failed, tier5 도술사 차단 → mage-only.
@@ -71,6 +74,11 @@ export function buildMagicCastEvent(spellName: string, execution: CastExecution)
     targetName: execution.kind === 'player' ? execution.victim.name : execution.creature.name,
     damage: result.outcome.dmg,
     killed: result.outcome.died,
+    // 몬스터의 사망 처리는 `hpcur`를 바꾸지 않는다. 사람은 되살아나므로 실행 직후에 만든 막대를 받는다.
+    targetHealth:
+      execution.kind === 'player'
+        ? execution.targetHealth
+        : computeHpBar(execution.creature.hpcur, execution.creature.hpmax),
   }
 }
 

@@ -3,16 +3,19 @@ import { serverEventSchema } from './events.js'
 
 describe('serverEventSchema (server→client 봉투)', () => {
   describe('world:room', () => {
-    /** 확장 계약(7필드)의 최소 유효 페이로드 — 케이스별로 필요한 필드만 덮어쓴다. */
+    /** 확장 계약(10필드)의 최소 유효 페이로드 — 케이스별로 필요한 필드만 덮어쓴다. */
     const baseRoom = {
       type: 'world:room',
       roomId: 0,
       name: '',
       longDesc: '',
       exits: [],
+      exitPlaces: [],
       occupants: [],
       items: [],
       creatures: [],
+      trainingClass: null,
+      services: [],
     }
 
     it('roomId 0 + 빈 문자열 name·longDesc + 빈 배열 3종이 있으면 통과한다', () => {
@@ -34,9 +37,12 @@ describe('serverEventSchema (server→client 봉투)', () => {
         name: '무한의 광장',
         longDesc: '넓은 광장이다.',
         exits: ['북', '남'],
+        exitPlaces: ['분수대', null],
         occupants: [{ characterId: 'char-1', name: '타이' }],
         items: [{ instanceId: 'obj-1', name: '단검' }],
-        creatures: [{ instanceId: 'crt-1', name: '쥐', level: 1 }],
+        creatures: [{ instanceId: 'crt-1', name: '쥐', level: 1, unkillable: false }],
+        trainingClass: null,
+        services: [],
       })
       expect(parsed.success).toBe(true)
       if (parsed.success && parsed.data.type === 'world:room') {
@@ -44,9 +50,12 @@ describe('serverEventSchema (server→client 봉투)', () => {
         expect(parsed.data.name).toBe('무한의 광장')
         expect(parsed.data.longDesc).toBe('넓은 광장이다.')
         expect(parsed.data.exits).toEqual(['북', '남'])
+        expect(parsed.data.exitPlaces).toEqual(['분수대', null])
         expect(parsed.data.occupants).toEqual([{ characterId: 'char-1', name: '타이' }])
         expect(parsed.data.items).toEqual([{ instanceId: 'obj-1', name: '단검' }])
-        expect(parsed.data.creatures).toEqual([{ instanceId: 'crt-1', name: '쥐', level: 1 }])
+        expect(parsed.data.creatures).toEqual([
+          { instanceId: 'crt-1', name: '쥐', level: 1, unkillable: false },
+        ])
       }
     })
 
@@ -103,14 +112,40 @@ describe('serverEventSchema (server→client 봉투)', () => {
       expect(serverEventSchema.safeParse({ ...baseRoom, obscured }).success).toBe(false)
     })
 
-    // 7필드 전량이 required다 — 하나라도 빠지면 거부한다.
-    it.each(['roomId', 'name', 'longDesc', 'exits', 'occupants', 'items', 'creatures'] as const)(
-      '%s가 없으면 거부한다 (required)',
-      (key) => {
-        const { [key]: _omitted, ...without } = baseRoom
-        expect(serverEventSchema.safeParse(without).success).toBe(false)
-      },
-    )
+    // 10필드 전량이 required다 — 하나라도 빠지면 거부한다.
+    it.each([
+      'roomId',
+      'name',
+      'longDesc',
+      'exits',
+      'exitPlaces',
+      'occupants',
+      'items',
+      'creatures',
+      'trainingClass',
+      'services',
+    ] as const)('%s가 없으면 거부한다 (required)', (key) => {
+      const { [key]: _omitted, ...without } = baseRoom
+      expect(serverEventSchema.safeParse(without).success).toBe(false)
+    })
+
+    it('exitPlaces는 이름, 모름(null), 이름 없는 방(빈 문자열)을 받는다', () => {
+      const event = { ...baseRoom, exits: ['북', '남', '동'], exitPlaces: ['분수대', null, ''] }
+      expect(serverEventSchema.parse(event)).toEqual(event)
+    })
+
+    it.each([
+      ['짧으면', ['분수대']],
+      ['길면', ['분수대', null, null]],
+    ])('exitPlaces가 exits보다 %s 거부한다', (_label, exitPlaces) => {
+      const event = { ...baseRoom, exits: ['북', '남'], exitPlaces }
+      expect(serverEventSchema.safeParse(event).success).toBe(false)
+    })
+
+    it('exitPlaces에 방 번호를 실으면 거부한다', () => {
+      const event = { ...baseRoom, exits: ['북'], exitPlaces: [200] }
+      expect(serverEventSchema.safeParse(event).success).toBe(false)
+    })
 
     // 표시 이름은 최소 1자다 — 빈 문자열은 "미해석 점유자" 신호라 와이어에 오르면 안 된다.
     // 식별자(characterId·instanceId)도 빈 문자열을 거부한다.
@@ -118,7 +153,10 @@ describe('serverEventSchema (server→client 봉투)', () => {
       ['occupants[].characterId', { occupants: [{ characterId: '', name: '타이' }] }],
       ['occupants[].name', { occupants: [{ characterId: 'char-1', name: '' }] }],
       ['items[].instanceId', { items: [{ instanceId: '', name: '단검' }] }],
-      ['creatures[].instanceId', { creatures: [{ instanceId: '', name: '쥐', level: 1 }] }],
+      [
+        'creatures[].instanceId',
+        { creatures: [{ instanceId: '', name: '쥐', level: 1, unkillable: false }] },
+      ],
     ])('%s가 빈 문자열이면 거부한다', (_label, patch) => {
       expect(serverEventSchema.safeParse({ ...baseRoom, ...patch }).success).toBe(false)
     })
@@ -130,7 +168,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
         serverEventSchema.safeParse({
           ...baseRoom,
           items: [{ instanceId: 'obj-1', name: '' }],
-          creatures: [{ instanceId: 'crt-1', name: '', level: 0 }],
+          creatures: [{ instanceId: 'crt-1', name: '', level: 0, unkillable: false }],
         }).success,
       ).toBe(true)
     })
@@ -139,15 +177,67 @@ describe('serverEventSchema (server→client 봉투)', () => {
       expect(
         serverEventSchema.safeParse({
           ...baseRoom,
-          creatures: [{ instanceId: 'crt-1', name: '쥐', level: -1 }],
+          creatures: [{ instanceId: 'crt-1', name: '쥐', level: -1, unkillable: false }],
         }).success,
       ).toBe(false)
       expect(
         serverEventSchema.safeParse({
           ...baseRoom,
-          creatures: [{ instanceId: 'crt-1', name: '쥐', level: 1.5 }],
+          creatures: [{ instanceId: 'crt-1', name: '쥐', level: 1.5, unkillable: false }],
         }).success,
       ).toBe(false)
+    })
+
+    it.each([true, false])('creatures[].unkillable이 %j이면 값을 보존한다', (unkillable) => {
+      const creatures = [{ instanceId: 'crt-1', name: '쥐', level: 1, unkillable }]
+      const event = { ...baseRoom, creatures }
+      expect(serverEventSchema.parse(event)).toEqual(event)
+    })
+
+    it('creatures[].unkillable이 없으면 거부한다 (required)', () => {
+      const creatures = [{ instanceId: 'crt-1', name: '쥐', level: 1 }]
+      expect(serverEventSchema.safeParse({ ...baseRoom, creatures }).success).toBe(false)
+    })
+
+    it.each([null, 'true', 1])('creatures[].unkillable이 %j이면 거부한다', (unkillable) => {
+      const creatures = [{ instanceId: 'crt-1', name: '쥐', level: 1, unkillable }]
+      expect(serverEventSchema.safeParse({ ...baseRoom, creatures }).success).toBe(false)
+    })
+
+    it.each([null, 1, 2, 3, 4, 5, 6, 7, 8])(
+      'trainingClass가 %j이면 값을 보존한다',
+      (trainingClass) => {
+        const event = { ...baseRoom, trainingClass }
+        expect(serverEventSchema.parse(event)).toEqual(event)
+      },
+    )
+
+    it.each([0, 9, -1, 1.5, '1', true])('trainingClass가 %j이면 거부한다', (trainingClass) => {
+      expect(serverEventSchema.safeParse({ ...baseRoom, trainingClass }).success).toBe(false)
+    })
+
+    it.each([
+      { services: [] },
+      { services: ['shop'] },
+      { services: ['bank'] },
+      { services: ['post'] },
+      { services: ['board'] },
+      { services: ['shop', 'bank', 'post'] },
+      { services: ['pawn'] },
+      { services: ['repair'] },
+      { services: ['shop', 'bank', 'post', 'board', 'pawn', 'repair'] },
+    ])('services가 $services이면 값을 보존한다', ({ services }) => {
+      const event = { ...baseRoom, services }
+      expect(serverEventSchema.parse(event)).toEqual(event)
+    })
+
+    it.each([
+      { services: ['inn'] },
+      { services: [null] },
+      { services: 'shop' },
+      { services: null },
+    ])('services가 $services이면 거부한다', ({ services }) => {
+      expect(serverEventSchema.safeParse({ ...baseRoom, services }).success).toBe(false)
     })
 
     it('중첩 객체의 알 수 없는 키를 거부한다 (strict)', () => {
@@ -292,6 +382,40 @@ describe('serverEventSchema (server→client 봉투)', () => {
     it.each(['roomId', 'subject', 'change'] as const)('%s가 없으면 거부한다 (required)', (key) => {
       const { [key]: _omitted, ...without } = basePresence
       expect(serverEventSchema.safeParse(without).success).toBe(false)
+    })
+  })
+
+  describe('world:wandered', () => {
+    /** 최소 유효 페이로드 — 케이스별로 필요한 필드만 덮어쓴다. */
+    const baseWandered = {
+      type: 'world:wandered',
+      roomId: 0,
+      name: '건달',
+      change: { change: 'left' },
+    }
+
+    it.each([
+      ['한 마리 등장', { change: 'arrived', count: 1 }],
+      ['여러 마리 등장', { change: 'arrived', count: 3 }],
+      ['퇴장', { change: 'left' }],
+    ])('%s은 필드를 그대로 싣고 통과한다', (_label, change) => {
+      expect(serverEventSchema.safeParse({ ...baseWandered, change })).toEqual({
+        success: true,
+        data: { ...baseWandered, change },
+      })
+    })
+
+    it.each([
+      ['count가 없는 등장', { change: { change: 'arrived' } }],
+      ['count가 0인 등장', { change: { change: 'arrived', count: 0 } }],
+      ['count가 정수가 아닌 등장', { change: { change: 'arrived', count: 1.5 } }],
+      ['count가 있는 퇴장', { change: { change: 'left', count: 1 } }],
+      ['알 수 없는 change 값', { change: { change: 'moved-in' } }],
+      ['빈 name 값', { name: '' }],
+      ['음수 roomId 값', { roomId: -1 }],
+      ['알 수 없는 필드', { extra: 1 }],
+    ])('%s을 거부한다', (_label, over) => {
+      expect(serverEventSchema.safeParse({ ...baseWandered, ...over }).success).toBe(false)
     })
   })
 

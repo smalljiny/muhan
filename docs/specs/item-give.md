@@ -1,4 +1,4 @@
-# 줘 — 물건·금화 주기 (item-give)
+# 줘 — 아이템·금화 주기 (item-give)
 
 입력란 `<물건> <사람> 줘`·`<금액>냥 <사람|몬스터> 줘`를 원본 `give`·`give_money`(`legacy/muhan/src/command8.c:28-193`)의 판정 순서·문구대로 처리하는 기준 문서(#343 일부). 같은 방 사람에게 미착용 소지품 하나를, 같은 방 사람이나 몬스터에게 금화를 건넨다. `교환`은 [`item-trade.md`](item-trade.md), `태워`·`소각`·`감정`은 [`item-burn-appraise.md`](item-burn-appraise.md)가 기준이다.
 
@@ -17,7 +17,7 @@
 
 ## 원본 판정 표
 
-### 물건 — `give`(command8.c:28-134)
+### 아이템 — `give`(command8.c:28-134)
 
 | # | 단계 | 줄 | 원문(거부·결과) |
 |---|---|---|---|
@@ -34,7 +34,7 @@
 | 11 | 받는 사람 무게 초과 또는 개수 > 150 | :110-117 | "<이름>은/는 더이상 가질 수 없습니다." |
 | 12~14 | 이동, 본인·받는 사람·관찰자 통지 | :119-130 | §표시 문구 |
 
-8~10행은 DM(12) 이상이면 통과하고 SUB_DM(11)은 막힌다. 11행은 DM도 막힌다. 무게·개수는 `carryState(받는 사람, 받는 사람 flags)` + `canCarry(…, toWeightNode(object), 'give')`이고(둘 다 strict `>`), 최상위 OWTLES 물건도 자기 무게를 센다.
+8~10행은 DM(12) 이상이면 통과하고 SUB_DM(11)은 막힌다. 11행은 DM도 막힌다. 무게·개수는 `carryState(받는 사람, 받는 사람 flags)` + `canCarry(…, toWeightNode(object), 'give')`이고(둘 다 strict `>`), 최상위 OWTLES 아이템도 자기 무게를 센다.
 
 ### 금화 — `give_money`(command8.c:143-193)
 
@@ -92,7 +92,7 @@
 
 ## 마킹 순서
 
-- **물건(D7)**: objects 문서 한 건의 owner 교체 `markObjectDirty` 1회다. 캐릭터 문서는 소지품을 저장하지 않고(인벤은 `object.owner`에서 파생) 문서 한 건 write라 저장소에 중간 상태(사라짐·복제)가 없다. 툼스톤·캐릭터 마킹이 없다(은신 해제 헬퍼의 캐릭터 마킹은 별개). 같은 키의 옛 스냅샷은 키별 LWW가 밀어낸다(은행 보관·받아 선례).
+- **아이템(D7)**: objects 문서 한 건의 owner 교체 `markObjectDirty` 1회다. 캐릭터 문서는 소지품을 저장하지 않고(인벤은 `object.owner`에서 파생) 문서 한 건 write라 저장소에 중간 상태(사라짐·복제)가 없다. 툼스톤·캐릭터 마킹이 없다(은신 해제 헬퍼의 캐릭터 마킹은 별개). 같은 키의 옛 스냅샷은 키별 LWW가 밀어낸다(은행 보관·받아 선례).
 - **금화(D8)**: [save-policy.md](save-policy.md) #224 D8 "더하는 쪽 먼저, 빠지는 쪽 꼬리 이동"을 따른다 — `markCharacterDirty(받는 쪽)` → `markCharacterDirtyRelocating(주는 쪽)`. 앞 명령이 같은 키를 대기시켜도 받는 쪽 write가 먼저다. 두 write 사이 중단은 복제 창(받은 금화만 저장)이고 트랜잭션은 쓰지 않는다.
 - **잔여 위험(은행 fence)**: 받는 쪽에 은행 fence가 열려 있으면 그 마킹이 해제 때까지 보류돼 주는 쪽 차감이 먼저 써질 수 있다. 그 사이 중단 시 금화가 사라진다. fence 구간(은행 트랜잭션 수 ms)과 중단이 겹쳐야 해 받아들인다.
 - 회귀 테스트: `ws/handlers/giveMarkOrder.test.ts`(실 `DirtyTracker`).
@@ -104,7 +104,7 @@
 ## 와이어
 
 - 명령: `item:give{target, ordinal?, recipient, recipientOrdinal?, id?}`, `item:giveGold{amount(1..MAX_SAFE_INTEGER), recipient, recipientOrdinal?, id?}`. 이름은 `targetOrdinalPayloadSchema`와 같은 1..32자, 서수 1..99.
-- 이벤트: `item:given{recipientName, recipientKind, itemName, amount}`(본인), `item:received{giverName|null, itemName, amount}`(받는 사람, null = 못 보는 투명한 주는 사람), `item:giveObserved{giverName, recipientName, recipientKind, itemName, amount}`(관찰자). `itemName`과 `amount` 중 정확히 하나가 null이 아니고, 물건이면 `recipientKind`는 `player`만이다(refine). 상태 이벤트라 correlationId가 없다.
+- 이벤트: `item:given{recipientName, recipientKind, itemName, amount}`(본인), `item:received{giverName|null, itemName, amount}`(받는 사람, null = 못 보는 투명한 주는 사람), `item:giveObserved{giverName, recipientName, recipientKind, itemName, amount}`(관찰자). `itemName`과 `amount` 중 정확히 하나가 null이 아니고, 아이템이면 `recipientKind`는 `player`만이다(refine). 상태 이벤트라 correlationId가 없다.
 - 클라이언트 분류: `CLEARS_TRANSIENT_ERROR`는 `item:given`만 true, 세 이벤트 모두 전투 탭 대상이 아니다.
 - **번호**: 프로토콜 v57(병합 직전 develop 56 + 1, status-health-info-commands가 56을 먼저 썼다). develop이 다시 앞서면 develop을 병합한 뒤 develop 값 + 1로 다시 매기고 `version.ts`·`version.test.ts`·`index.test.ts`·[transport-protocol.md](transport-protocol.md)·이 문서를 고친다.
 
@@ -116,14 +116,14 @@
 | 첫 인자 냥, 금액 < 1 / > MAX_SAFE_INTEGER | 로컬 거부 "돈의 단위는 음수가 될수 없습니다." / "당신은 그만큼의 돈을 가지고 있지 않습니다." |
 | 금화 + 받는 쪽 서수 범위 밖 | 로컬 거부 "그런 사람은 여기 없어요!" |
 | 금화 정상 | `item:giveGold{amount, recipient, recipientOrdinal?}` |
-| 물건 서수 범위 밖 / 받는 사람 서수 범위 밖 | 로컬 거부 "당신은 그런것을 갖고 있지 않습니다." / "그런 사람은 여기 없어요!" |
-| 물건 정상 | `item:give{target, ordinal?, recipient, recipientOrdinal?}` |
+| 아이템 서수 범위 밖 / 받는 사람 서수 범위 밖 | 로컬 거부 "당신은 그런것을 갖고 있지 않습니다." / "그런 사람은 여기 없어요!" |
+| 아이템 정상 | `item:give{target, ordinal?, recipient, recipientOrdinal?}` |
 
 두 인자 모두 `toArgNameForm`(32자 절단·서수 1 생략)으로 접고, 냥 판정은 잘린 첫 인자로 한다. `모두`·`모든X`는 이름으로 그대로 보낸다(원본 `give`에 전체 지목이 없다). 셋째 이후 인자와 동사 값은 버린다.
 
 ## 표시 문구
 
-| 이벤트 | 물건 | 금화 |
+| 이벤트 | 아이템 | 금화 |
 |---|---|---|
 | `item:given` | `당신은 <받는이>에게 <물건>을/를 줍니다.` | `당신은 <받는이>에게 <N>냥을 주었습니다.` |
 | `item:received` | `<주는이>님이 당신에게 <물건>을/를 줍니다.` | `<주는이>님이 당신에게 <N>냥을 주었습니다.` |
@@ -136,7 +136,7 @@
 | 차이 | 원본 | 포트 |
 |---|---|---|
 | 즉시 저장 | `NODUPLE`이면 두 사람 즉시 저장(:122-125·:182-185) | write-behind(§마킹 순서) |
-| 물건을 몬스터에게 | 몬스터를 찾은 뒤 같은 문구로 거부 | 몬스터 탐색 없이 같은 문구 |
+| 아이템을 몬스터에게 | 몬스터를 찾은 뒤 같은 문구로 거부 | 몬스터 탐색 없이 같은 문구 |
 | 투명 당사자 관찰 | 못 보는 사람에게 `누군가` | 두 당사자 중 하나라도 못 보는 관찰자는 건너뛴다. 받는 사람에게는 `giverName: null` |
 | 투명 표지 | 볼 수 있는 투명 사람은 `이름(*)님` | `(*)` 표지 없음 |
 | 받는 쪽 금화 넘침 | 검사 없음(`long` 넘침) | 가산 범위 밖이면 소지 한도 문구로 거부 |
@@ -149,20 +149,20 @@
 ## 범위 밖
 
 - `태워`·`소각`·`감정`은 [`item-burn-appraise.md`](item-burn-appraise.md), `교환`은 [`item-trade.md`](item-trade.md). 남는 passthrough는 [command-line-verbs.md](command-line-verbs.md) §남는 passthrough 동사.
-- 물건을 몬스터에게 주기(원본도 거부), UI 버튼·id 지목(입력란 전용), DM 투명(`PDMINV`).
+- 아이템을 몬스터에게 주기(원본도 거부), UI 버튼·id 지목(입력란 전용), DM 투명(`PDMINV`).
 
 ## 유효한 결정
 
 | 결정 | 근거 |
 |---|---|
-| D1 범위·분할: `줘`(물건·금화)만 이 문서, `태워`·`소각`·`감정`·`교환`은 후속 | 네 동사가 독립 배포 가능하다. 두 갈래는 같은 동사라 함께 둔다 |
+| D1 범위·분할: `줘`(아이템·금화)만 이 문서, `태워`·`소각`·`감정`·`교환`은 후속 | 네 동사가 독립 배포 가능하다. 두 갈래는 같은 동사라 함께 둔다 |
 | D11 deps·핸들러 배치: `giveDeps.ts` 조립, 라우터 `give?` 묶음, 핸들러 `give.ts`·`giveGold.ts`, 순수 판정 `items/give.ts` | 은행·몬스터 상점 조립 선례. 필요한 seam이 이미 있어 `liveWorldWiring.ts`·`plugin.ts`·`itemCommandDeps.ts`를 고치지 않는다 |
 | D12 입력란: `['give', …]`를 `['drop', …]` 뒤에, 와이어가 못 받는 형태와 인자 부족만 로컬 거부, `모두`는 이름 | #264 D6·`interpretDropMoney` 선례, 원본 `give`에 전체 지목이 없다 |
 | D13 응답·관찰: §서버 흐름 표의 순서, `world:room`은 보내지 않는다 | 바닥·방 목록이 바뀌지 않는다. `item:drop`·`item:dropGold`·은행 받아 순서 선례 |
 | D2·D3 와이어: 명령 2개·시점별 이벤트 3개, `item:observed`를 확장하지 않는다 | `item:drop`·`item:dropGold` 분리와 teach·board 시점별 이벤트 선례. `item:observed`에는 받는 사람 필드가 없다 |
-| D4 문구: 원문 그대로, 사람 이름에 `님`, 물건·몬스터 조사는 [받침으로 고른다](transport-shell.md#이름-뒤-조사), 한도 문구는 `<이름>은/는` | 원본 `%M`(crt_str) 출력과 `%S`(님 없음) |
-| D5 받는 사람 해석: 물건은 사람만, 금화는 사람(본인 제외) → 몬스터 | 원본 :63-84·:165-177. 리졸버는 시전·teach와 같은 인스턴스 |
-| D6 은신: 물건은 물건을 찾은 뒤 해제, 금화는 유지 | 원본 :61 위치와 `give_money`의 부재 |
+| D4 문구: 원문 그대로, 사람 이름에 `님`, 아이템·몬스터 조사는 [받침으로 고른다](transport-shell.md#이름-뒤-조사), 한도 문구는 `<이름>은/는` | 원본 `%M`(crt_str) 출력과 `%S`(님 없음) |
+| D5 받는 사람 해석: 아이템은 사람만, 금화는 사람(본인 제외) → 몬스터 | 원본 :63-84·:165-177. 리졸버는 시전·teach와 같은 인스턴스 |
+| D6 은신: 아이템은 아이템을 찾은 뒤 해제, 금화는 유지 | 원본 :61 위치와 `give_money`에 없음 |
 | D7·D8 원자성: §마킹 순서 | 단일 스레드 동기 블록 + 문서 한 건 write / save-policy #224 D8 |
 | D9 소지 한도: `canCarry(…, 'give')`, 금화 넘침은 같은 문구로 거부 | 상한 절단은 금화를 없애 보존 법칙을 깬다 |
 | D10 몬스터 금화: in-place 가산, 비영속 | 참조 유지, 처치 드롭으로 회수 |

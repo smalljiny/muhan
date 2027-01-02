@@ -45,7 +45,7 @@ compose 스택(백엔드+DB)을 띄운 뒤 호스트에서 Playwright를 실행�
 9. [WordPress/press-this #102](https://github.com/WordPress/press-this/pull/102) — 브라우저 캐시 + install-deps
 10. [Playwright — Trace viewer intro](https://playwright.dev/docs/trace-viewer-intro) — on-first-retry 동작
 11. [currents — reporting best practices](https://github.com/currents-dev/playwright-best-practices-skill/blob/main/playwright-best-practices/infrastructure-ci-cd/reporting.md) — trace 옵션 비교
-12. [slauth e2e.yml](https://github.com/thecybersailor/slauth/blob/main/.github/workflows/e2e.yml) — compose 서비스 기동 후 e2e
+12. [slauth e2e.yml](https://github.com/thecybersailor/slauth/blob/main/.github/workflows/e2e.yml) — compose 서비스 시작 후 e2e
 13. [legalise e2e.yml](https://github.com/b1rdmania/legalise/blob/1733b5fc0d14f4c97428ec801328cac161c05b80/.github/workflows/e2e.yml) — 단일 워커, 실패 시 trace 업로드
 14. [Nx — flaky Playwright tests](https://nx.dev/docs/technologies/test-tools/playwright/guides/flaky-tests) — 재시도 한계와 재현
 

@@ -49,6 +49,7 @@ const CAST_EVENTS: ReadonlyArray<readonly [string, DeliverableCast]> = [
       targetName: '고블린',
       damage: 12,
       killed: false,
+      targetHealth: { cells: 8, tier: 'yellow' },
     },
   ],
   ['self', SELF_HIT],

@@ -168,7 +168,7 @@ describe('AsyncWriteQueue (unit)', () => {
       const adapter = vi.fn<WriteAdapter>(() =>
         Promise.reject(new DocumentNotFoundError('characters', 'c1')),
       )
-      const logger = { error: vi.fn() }
+      const logger = { error: vi.fn(), info: vi.fn() }
       const queue = new AsyncWriteQueue({ characters: adapter }, logger, { sleep: immediate })
 
       await queue.enqueue(job('characters', 'c1', {}))
@@ -183,7 +183,7 @@ describe('AsyncWriteQueue (unit)', () => {
     it('스키마 검증 실패는 재시도 없이 1회만 호출하고 logger로 기록한다', async () => {
       const zodError = new ZodError([])
       const adapter = vi.fn<WriteAdapter>(() => Promise.reject(zodError))
-      const logger = { error: vi.fn() }
+      const logger = { error: vi.fn(), info: vi.fn() }
       const queue = new AsyncWriteQueue({ characters: adapter }, logger, { sleep: immediate })
 
       await queue.enqueue(job('characters', 'c1', { gold: 'malformed' }))
@@ -207,6 +207,7 @@ describe('AsyncWriteQueue (unit)', () => {
         error: vi.fn(() => {
           throw new Error('logger 자체가 터진다')
         }),
+        info: vi.fn(),
       }
       const queue = new AsyncWriteQueue({ characters: adapter }, logger, { sleep: immediate })
 
@@ -239,7 +240,7 @@ describe('AsyncWriteQueue (unit)', () => {
       const adapter = vi.fn<WriteAdapter>(() =>
         Promise.reject(new Error('일시적 네트워크 오류')),
       )
-      const logger = { error: vi.fn() }
+      const logger = { error: vi.fn(), info: vi.fn() }
       const queue = new AsyncWriteQueue({ characters: adapter }, logger, { sleep: immediate })
 
       await queue.enqueue(job('characters', 'c1', {}))
@@ -269,7 +270,7 @@ describe('AsyncWriteQueue (unit)', () => {
 
   describe('알 수 없는 collection', () => {
     it('어댑터가 없는 collection job은 재시도 없이 기록하고 폐기한다', async () => {
-      const logger = { error: vi.fn() }
+      const logger = { error: vi.fn(), info: vi.fn() }
       const queue = new AsyncWriteQueue({}, logger, { sleep: immediate })
 
       await queue.enqueue(job('unknownColl', 'x', {}))
@@ -280,7 +281,7 @@ describe('AsyncWriteQueue (unit)', () => {
     })
 
     it('prototype 키(__proto__) collection은 hasOwn 가드로 폐기된다(어댑터 오인 없음)', async () => {
-      const logger = { error: vi.fn() }
+      const logger = { error: vi.fn(), info: vi.fn() }
       const queue = new AsyncWriteQueue({}, logger, { sleep: immediate })
 
       await queue.enqueue(job('__proto__', 'x', {}))
@@ -432,7 +433,7 @@ describe('AsyncWriteQueue (unit)', () => {
         Promise.reject(new DocumentNotFoundError('characters', 'c1')),
       )
       const onSettled = settleSpy()
-      const queue = new AsyncWriteQueue({ characters: adapter }, { error: vi.fn() }, {
+      const queue = new AsyncWriteQueue({ characters: adapter }, { error: vi.fn(), info: vi.fn() }, {
         sleep: immediate,
         onSettled,
       })
@@ -447,7 +448,7 @@ describe('AsyncWriteQueue (unit)', () => {
     it('permanent 에러(ZodError)는 discarded로 통지한다', async () => {
       const adapter = vi.fn<WriteAdapter>(() => Promise.reject(new ZodError([])))
       const onSettled = settleSpy()
-      const queue = new AsyncWriteQueue({ characters: adapter }, { error: vi.fn() }, {
+      const queue = new AsyncWriteQueue({ characters: adapter }, { error: vi.fn(), info: vi.fn() }, {
         sleep: immediate,
         onSettled,
       })
@@ -462,7 +463,7 @@ describe('AsyncWriteQueue (unit)', () => {
     it('transient 재시도 소진은 discarded로 통지한다', async () => {
       const adapter = vi.fn<WriteAdapter>(() => Promise.reject(new Error('일시적 네트워크 오류')))
       const onSettled = settleSpy()
-      const queue = new AsyncWriteQueue({ characters: adapter }, { error: vi.fn() }, {
+      const queue = new AsyncWriteQueue({ characters: adapter }, { error: vi.fn(), info: vi.fn() }, {
         sleep: immediate,
         onSettled,
       })
@@ -477,7 +478,7 @@ describe('AsyncWriteQueue (unit)', () => {
 
     it('어댑터 미발견 job도 discarded로 통지한다', async () => {
       const onSettled = settleSpy()
-      const queue = new AsyncWriteQueue({}, { error: vi.fn() }, { sleep: immediate, onSettled })
+      const queue = new AsyncWriteQueue({}, { error: vi.fn(), info: vi.fn() }, { sleep: immediate, onSettled })
 
       await queue.enqueue(job('unknownColl', 'x', {}))
       await queue.drain()
@@ -494,6 +495,7 @@ describe('AsyncWriteQueue (unit)', () => {
         error: vi.fn(() => {
           throw new Error('logger 자체가 터진다')
         }),
+        info: vi.fn(),
       }
       const onSettled = settleSpy()
       const queue = new AsyncWriteQueue({ characters: adapter }, logger, {
@@ -542,7 +544,7 @@ describe('AsyncWriteQueue (unit)', () => {
       const adapter = vi.fn<WriteAdapter>(() => Promise.resolve())
       const error = vi.fn()
       const cause = new Error('통지 처리기가 터진다')
-      const queue = new AsyncWriteQueue({ characters: adapter }, { error }, {
+      const queue = new AsyncWriteQueue({ characters: adapter }, { error, info: vi.fn() }, {
         sleep: immediate,
         onSettled: () => {
           throw cause
@@ -577,7 +579,7 @@ describe('AsyncWriteQueue (unit)', () => {
       const error = vi.fn(() => {
         throw new Error('logger도 터진다')
       })
-      const queue = new AsyncWriteQueue({ characters: adapter }, { error }, {
+      const queue = new AsyncWriteQueue({ characters: adapter }, { error, info: vi.fn() }, {
         sleep: immediate,
         onSettled: (entry) => {
           if (entry.id === 'bad') throw new Error('통지 처리기가 터진다')

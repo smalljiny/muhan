@@ -23,7 +23,13 @@
       "project": ["src/**/*.ts"]
     },
     "packages/port": {
-      "entry": ["convertWorld.js", "parseRoom.js", "templates.js", "ksx1001Table.js"],
+      "entry": [
+        "convertWorld.js",
+        "buildWorldMap.js",
+        "parseRoom.js",
+        "templates.js",
+        "ksx1001Table.js"
+      ],
       "project": ["*.js"]
     }
   }

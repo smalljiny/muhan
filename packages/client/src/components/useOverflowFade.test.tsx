@@ -89,6 +89,8 @@ const BAR: SuggestionBarProps = {
   text: '',
   idle: true,
   spellToggle: null,
+  canTrain: true,
+  canUpDmg: true,
   onFill: vi.fn(),
   onRun: vi.fn(),
   onCast: vi.fn(),
@@ -110,6 +112,7 @@ const EXITS: ExitRowProps = {
   room: makeRoom(),
   onMove: vi.fn(),
   disabled: false,
+  menu: null,
   covered: false,
   inert: false,
 }
@@ -185,6 +188,63 @@ describe('판정하는 때', () => {
 
     layout.scrollWidth = 200
     update({ spellToggle: null })
+    expect(bar).toHaveAttribute('data-fade', 'start')
+    expect(layout.scrollLeft).toBe(100)
+  })
+
+  it.each(['canTrain', 'canUpDmg'] as const)(
+    '%s만 바뀌어도 다시 정하고, 스크롤은 그대로 둔다',
+    (shown) => {
+      layout.scrollWidth = 250
+      const { bar, update } = renderBar()
+      scrollTo(bar, 100)
+      expect(bar).toHaveAttribute('data-fade', 'both')
+
+      layout.scrollWidth = 200
+      update({ [shown]: false })
+      expect(bar).toHaveAttribute('data-fade', 'start')
+
+      layout.scrollWidth = 250
+      update({ [shown]: true })
+      expect(bar).toHaveAttribute('data-fade', 'both')
+      expect(layout.scrollLeft).toBe(100)
+    },
+  )
+
+  it('채우는 버튼의 표시만 켜고 꺼도 다시 정하고, 스크롤은 그대로 둔다', () => {
+    const suggestions = {
+      items: [{ kind: 'fill', label: '들쥐', text: '들쥐 ' } as const],
+      hint: null,
+    }
+    layout.scrollWidth = 200
+    const { bar, update } = renderBar()
+    update({ suggestions })
+    scrollTo(bar, 100)
+    expect(bar).toHaveAttribute('data-fade', 'start')
+
+    // ResizeObserver에는 알리지 않는다.
+    layout.scrollWidth = 250
+    update({ suggestions, marksNext: true })
+    expect(bar).toHaveAttribute('data-fade', 'both')
+
+    layout.scrollWidth = 200
+    update({ suggestions, marksNext: false })
+    expect(bar).toHaveAttribute('data-fade', 'start')
+    expect(layout.scrollLeft).toBe(100)
+  })
+
+  it('`더 보기`만 나타나거나 사라져도 다시 정하고, 스크롤은 그대로 둔다', () => {
+    layout.scrollWidth = 200
+    const { bar, update } = renderBar()
+    scrollTo(bar, 100)
+    expect(bar).toHaveAttribute('data-fade', 'start')
+
+    layout.scrollWidth = 250
+    update({ onMore: vi.fn() })
+    expect(bar).toHaveAttribute('data-fade', 'both')
+
+    layout.scrollWidth = 200
+    update({ onMore: null })
     expect(bar).toHaveAttribute('data-fade', 'start')
     expect(layout.scrollLeft).toBe(100)
   })

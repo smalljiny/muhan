@@ -173,3 +173,33 @@ describe('SpellDrawer를 이어 누르기', () => {
     expect(props.onFill).toHaveBeenCalledWith('삭풍 ', true)
   })
 })
+
+describe('SpellDrawer의 닫기', () => {
+  const close = () => within(drawer()).queryByRole('button', { name: '닫기' })
+
+  it('onClose를 주지 않으면 없다', () => {
+    renderDrawer()
+    expect(close()).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['주문이 있으면', [BOLT, HEAL]],
+    ['주문이 없어도', []],
+  ])('%s 맨 앞에 있고, 누르면 알린다', async (_name, spells) => {
+    const onClose = vi.fn()
+    const { props } = renderDrawer({ spells, onClose })
+    expect(within(drawer()).getAllByRole('button')[0]).toBe(close())
+
+    await userEvent.click(close()!)
+
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(props.onFill).not.toHaveBeenCalled()
+  })
+
+  it('이어 누른 클릭은 세지 않는다', () => {
+    const onClose = vi.fn()
+    renderDrawer({ onClose })
+    fireEvent.click(close()!, { detail: 2 })
+    expect(onClose).not.toHaveBeenCalled()
+  })
+})

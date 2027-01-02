@@ -95,6 +95,12 @@ describe('WsClient game command methods', () => {
     expect(sentFrames(h.last())).toEqual([{ type: 'combat:attack', instanceId: '64:c0' }])
   })
 
+  it('talk은 instanceId를 실은 talk:ask를 보낸다', () => {
+    const h = openHarness()
+    expect(h.client.talk('1:m0')).toBe(true)
+    expect(sentFrames(h.last())).toEqual([{ type: 'talk:ask', instanceId: '1:m0' }])
+  })
+
   it('getItem sends item:get with the instanceId', () => {
     const h = openHarness()
     expect(h.client.getItem('64:i1')).toBe(true)
@@ -172,6 +178,14 @@ describe('WsClient game command methods', () => {
     const h = openHarness()
     h.last().readyState = SOCKET_CLOSING
     expect(h.client.attack('64:c0')).toBe(false)
+    expect(lastErrorKind(h)).toBe('not-connected')
+    expect(h.last().sent).toEqual([])
+  })
+
+  it('연결되지 않았으면 talk은 보내지 않고 false를 돌려준다', () => {
+    const h = openHarness()
+    h.last().readyState = SOCKET_CLOSING
+    expect(h.client.talk('1:m0')).toBe(false)
     expect(lastErrorKind(h)).toBe('not-connected')
     expect(h.last().sent).toEqual([])
   })

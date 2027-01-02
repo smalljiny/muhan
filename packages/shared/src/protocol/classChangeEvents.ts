@@ -7,8 +7,7 @@ import { z } from 'zod'
  * 응답 순서
  * - `progress:classChangeOpen`: 진입 판정을 통과하면 본인에게 `progress:classChangeComposing` 1건.
  * - `progress:classChange`: 게이트를 다시 통과해 적용하면 본인에게 `progress:classChanged` → `character:stats`.
- *   바뀐 레벨·경험치·최대치는 character:stats가 싣고, 직업 값은 싣지 않는다 — 클라이언트에 직업 라이브
- *   상태가 없다.
+ *   바뀐 직업·레벨·경험치·최대치는 뒤따르는 character:stats가 싣는다. classChanged에는 직업 값을 두지 않는다.
  * - 거부는 원문 error{rule_rejected} 1건이고 상태를 바꾸지 않는다. 관찰자 통지는 없다.
  *
  * 상태 이벤트라 correlationId를 싣지 않는다 — 판정 거부는 error가 상관 키를 반향한다.

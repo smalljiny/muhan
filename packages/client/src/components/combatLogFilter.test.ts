@@ -12,7 +12,7 @@ import { isCombatLogEvent } from './combatLogFilter'
 type EventType = ServerEvent['type']
 
 // 기대표 — Record<ServerEvent['type'], boolean>이라 shared 프로토콜에 이벤트 타입이 추가되면 분류하지 않은
-// 키가 컴파일 오류로 드러난다. 전투 탭 대상은 전투·주문 타입뿐이다(스펙 G5, combat:flee·잠력격발 3종·자기 강화 기술 3종,
+// 키가 컴파일 오류로 드러난다. 전투 탭 대상은 전투·주문 타입뿐이다(스펙 G5, combat:flee·combat:weaponDropped·잠력격발 3종·자기 강화 기술 3종,
 // #229 버프 통지 2종·투명 해제, pvp-gate-opening PvP 3종, pvp-spell-debuff-opening 주문 PvP 3종 포함).
 const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'combat:attacked': true,
@@ -21,6 +21,7 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'combat:aggro': true,
   'combat:drainObserved': true,
   'combat:flee': true,
+  'combat:weaponDropped': true,
   'combat:upDmgResult': true,
   'combat:upDmgObserved': true,
   'combat:upDmgExpired': true,
@@ -49,12 +50,13 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'system:reload': false,
   'debug:echo:result': false,
   error: false,
-  'session:prompt': false,
   'session:characterList': false,
+  'session:nameRejected': false,
   'session:entered': false,
   'session:resumed': false,
   'world:room': false,
   'world:presence': false,
+  'world:wandered': false,
   'world:hid': false,
   'world:hideObserved': false,
   'world:itemHid': false,
@@ -144,6 +146,7 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   // 향상(stat-upgrade-purchase) — 본인 성장 결과라 비전투다.
   'progress:statUpgraded': false,
   'finger:result': false,
+  'admin:result': false,
   'vote:composing': false,
   'vote:recorded': false,
   'item:bounced': false,
@@ -153,6 +156,7 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'item:giveObserved': false,
   'character:stats': false,
   'character:spells': false,
+  'combat:state': false,
   'character:options': false,
   'alias:table': false,
   'character:optionCleared': false,
@@ -182,6 +186,7 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'marriage:said': false,
   'house:inviteList': false,
   'house:inviteChanged': false,
+  'map:result': false,
   'quest:completed': false,
   'quest:alreadyCompleted': false,
   'board:listing': false,

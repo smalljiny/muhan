@@ -8,17 +8,21 @@ import type { OnCombatTick, OnCreatureRemoved } from '../world/creatureTick.js'
 import type { HealthPulseHandler } from '../world/healthPulseBinding.js'
 import type { UpDmgExpiryHandler } from '../world/upDmgExpiryBinding.js'
 import type { OnRoomChanged } from '../world/roomChangedBinding.js'
+import type { OnCreatureWandered } from '../world/wanderNoticeBinding.js'
 import type { MoveActor } from '../world/moveTypes.js'
 import type { RawMarkDirty } from '../save/markObjectDeleted.js'
 import type { MailStore } from '../mail/mailStore.js'
 import type { BoardStore } from '../board/boardStore.js'
 import type { MemoStore } from '../memo/memoStore.js'
 import type { FingerStore } from '../finger/fingerStore.js'
+import type { AdminStore } from '../admin/adminStore.js'
 import type { VoteStore } from '../repo/voteRepository.js'
+import type { CombatStateHandler } from '../world/combatStateBinding.js'
 import type { PlayTimeHandler } from '../world/playTimeBinding.js'
 import type { FamilyStore } from '../family/familyStore.js'
 import type { HouseDirectory } from '../house/houseDirectory.js'
 import type { HouseInviteStore } from '../repo/houseRepository.js'
+import type { WorldMap } from '../world/worldMap.js'
 
 /**
  * 라이브 월드 부트 원재료 계약 — index.ts boot가 조립하는 `LiveWorldWiringBundle`과 그 logger seam.
@@ -107,6 +111,8 @@ export interface LiveWorldWiringBundle {
   readonly memoStore?: MemoStore
   /** 사용자정보 저장소 — 캐릭터 프로필·최근 편지 시각 조회 묶음(user-finger-lookup D6). 없으면 명령 미등록. */
   readonly fingerStore?: FingerStore
+  /** 관리 명령 저장소 — 계정의 역할 조회와 기록 로거(essential-admin-commands §3.2). 없으면 명령 미등록. */
+  readonly adminStore?: AdminStore
   /** 투표 저장소 — 안건 읽기와 투표 읽기·쓰기(vote-booth-ballot §3.3). 없으면 투표 명령 미등록. */
   readonly voteStore?: VoteStore
   /** 패거리 저장소 — 패거리·소속 문서와 표 캐시(family-guild-membership §3.1). 없으면 명령 미등록, 접속 정리 없음. */
@@ -121,6 +127,8 @@ export interface LiveWorldWiringBundle {
   >
   /** 초대 명단 저장소. 없으면 초대 명령 미등록. */
   readonly houseInviteStore?: HouseInviteStore
+  /** 지역 배치(region-map-exploration 스펙 §3.1). 없으면 가 본 방을 기록하지 않고 옆방 이름도 싣지 않는다. */
+  readonly worldMap?: WorldMap
   /** 변경 엔티티 side registry 기록 — 이동 write-behind·종료 정리가 소비한다(실 flush는 저장 스케줄러). */
   readonly markDirty: (collection: string, id: string, snapshot: unknown) => void
   /**
@@ -205,10 +213,22 @@ export interface LiveWorldWiringBundle {
    */
   readonly bindRoomChanged?: (handler: OnRoomChanged) => void
   /**
+   * 배회 통지 지연 바인딩 슬롯의 `bind`(선택). 팩토리가 공유 방 송신기·flags 리졸버로 조립한 `world:wandered`
+   * 전송 핸들러(`ws/wanderNoticeNotifier.ts`)를 1회 꽂는다 — 2회 바인딩 금지 계약은 `world/lateBinding.ts`,
+   * 슬롯 생성은 `world/wanderNoticeBinding.ts` 헤더. 없으면 핸들러를 꽂지 않는다(배회 몬스터가 오고 떠나도
+   * 로그에 줄이 없다).
+   */
+  readonly bindCreatureWandered?: (handler: OnCreatureWandered) => void
+  /**
    * 누적 접속 시간 지연 바인딩 슬롯의 `bind`(선택) — 2회 바인딩 금지 계약은 `world/lateBinding.ts`, 슬롯은
    * `world/playTimeBinding.ts` 헤더. 없으면 누적·정산이 없다.
    */
   readonly bindPlayTime?: (handler: PlayTimeHandler) => void
+  /**
+   * 싸움 상태 지연 바인딩 슬롯의 `bind`(선택) — 2회 바인딩 금지 계약은 `world/lateBinding.ts`, 슬롯은
+   * `world/combatStateBinding.ts` 헤더. 없으면 틱 끝의 검사가 없어 남이 바꾼 상태는 본인의 다음 명령 뒤에 간다.
+   */
+  readonly bindCombatState?: (handler: CombatStateHandler) => void
   /** 누적 접속 시간 벽시계(epoch ms, 테스트 seam). 기본은 `systemWallClockMs`다. */
   readonly wallNowMs?: () => number
 }

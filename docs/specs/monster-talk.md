@@ -72,7 +72,7 @@
 `node packages/port/convertTalk.js [talkDir] [outFile]`. 기본값은 저장소 루트 기준 `legacy/muhan/objmon/talk` → `data/talk/talk.json`이다.
 
 - 내용에 한글 음절이 하나라도 있는 파일만 옮긴다. 91개 가운데 61개다(D2).
-- 바이트 단위로 원본 적재를 흉내 낸다. 너무 긴 줄, CR, LF로 끝나지 않는 파일, 잘못된 EUC-KR 바이트는 변환 실패다. `아파트_수위_아저씨-127`의 6번째 줄만 예외 목록에 두고 잘못된 바이트를 지운다.
+- 바이트 단위로 원본 로드를 흉내 낸다. 너무 긴 줄, CR, LF로 끝나지 않는 파일, 잘못된 EUC-KR 바이트는 변환 실패다. `아파트_수위_아저씨-127`의 6번째 줄만 예외 목록에 두고 잘못된 바이트를 지운다.
 - 파일 키는 코드 포인트 오름차순, 항목은 파일 안 순서다. 다시 만든 결과가 커밋본과 같은지 테스트가 지킨다.
 
 ### 형식
@@ -120,7 +120,7 @@ action = { kind: 'attack' }
 | 단계 | 동작 | 원본 |
 |---|---|---|
 | 0 | `resolveLiveScope`(라이브·방 없으면 `error{internal}`) → 행위자 flags 합성(은신을 풀면 다시 합성) | — |
-| 1 | `resolveRoomCreature` 없음 → `error{rule_rejected, notHere}`. 은신은 그대로다 | K2 |
+| 1 | `resolveTalkTarget` — `target`은 `resolveRoomCreature`(접두·서수), `instanceId`는 `resolveRoomCreatureById`(완전 일치)로 찾는다([`name-matching.md`](name-matching.md) §id 지목). 숨은 몬스터(`MHIDDN`)는 이름으로만 찾히고, 그 `instanceId`는 없는 id와 같게 처리한다. 없으면 어느 쪽이든 `error{rule_rejected, notHere}`이고 은신은 그대로다. 이 단계 뒤는 두 지목 방식이 같다 | K2 |
 | 2 | `releaseStealth` — 은신 중일 때만 풀고 알린다 | K3 |
 | 3 | `judgeTalk` → `base`·`silent`·`reply`·`shrug` | K4~K8 |
 | 4 | `base`·`shrug`에서 MTLKAG면 `registerEnemy`(중복 등록 없음) | K4c·K8 |
@@ -138,7 +138,8 @@ action = { kind: 'attack' }
 메시지 형태는 이 절이 기준이고, 번호 이력은 [`protocol-history.md`](protocol-history.md)에 있다.
 
 ```text
-talk:ask       { target: string(1..32), ordinal?: int(1..99), keyword?: string(1..32), id?: string }
+talk:ask       { target: string(1..32), ordinal?: int(1..99), keyword?: string(1..32), id?: string }   // 이름 지목
+             | { instanceId: string(1..64), keyword?: string(1..32), id?: string }                    // 개체 지목
 talk:replied   { creatureName, reply, action? }                      // 본인
 talk:observed  { actor: OccupantRef, creatureName, keyword|null, reply, action? }  // 관찰자, null = 기본 대화
 
@@ -151,6 +152,7 @@ action  = { kind: 'attack' } | { kind: 'given', itemName }
 ```
 
 - 스키마는 모두 strict다. 결과는 상태 이벤트라 correlationId를 싣지 않고, 거부 `error`만 `id`를 되돌린다.
+- `talk:ask`는 `target`과 `instanceId` 중 정확히 하나를 싣고 `ordinal`은 `target`과만 쓴다. `combat:attack`과 같은 규칙이고, 어기면 `bad_payload`다. 이름과 서수는 방 목록에 없는 숨은 몬스터와 별칭까지 세므로 같은 이름이 여럿이면 다른 몬스터에게 갈 수 있고, `instanceId`는 늘 지목한 몬스터에게 간다.
 - `keyword`는 플레이어가 쓴 글이 방에 보이는 값이라 채팅 본문과 같은 금지 문자를 막는다. 서버는 이어진 결합 문자를 셋까지만 남긴 키워드로 판정하고 방에 보낸다(#304). `creatureName`·`text`는 원본 데이터라 막지 않는다.
 - MTALKS가 없는 몬스터에게 키워드를 물으면 기본 대화이므로 관찰자의 `keyword`는 null이다.
 - `talk:replied`는 transient 오류를 해제하고 `talk:observed`는 해제하지 않는다. 스트림 채널은 둘 다 기본값 `game`이다.
@@ -267,11 +269,13 @@ action  = { kind: 'attack' } | { kind: 'given', itemName }
 
 키워드는 둘째 인자의 단어만 쓴다. 금지 문자를 지우고 32자로 자르며, 남는 글자가 없으면 기본 대화다. 둘째 인자의 서수와 셋째 이후 인자는 버린다.
 
+방 패널의 이야기 상대(`MUNKIL`) 행에 있는 `대화` 버튼은 입력란을 거치지 않고 `talk:ask{instanceId}`를 보내 기본 대화를 한다([`world-view.md`](world-view.md)). 추천의 `대화` 버튼은 `계석치무 대화`를 친 것과 같아 `talk:ask{target, ordinal?}`를 보낸다([`transport-shell.md`](transport-shell.md#추천)).
+
 ## 표시
 
 한 이벤트의 줄들을 한 행에 공백으로 잇는다. 본인 행은 응답 → 행동, 관찰자 행은 `talksWith` 또는 `asks` → 응답 → 행동 순서다. `silent`는 행을 그리지 않는다.
 
-몬스터 이름·대사·물건 이름은 `cleanLegacyText`로 푼다. ANSI 제어열과 제어 문자를 지우고, 백스페이스는 원본 터미널처럼 앞 글자를 덮어쓴다. 원본 대사 일부가 백스페이스로 오타를 가렸기 때문에 지우기만 하면 가려진 글자가 되살아난다. 한글은 2칸이고, 반쪽만 덮인 글자의 나머지 칸은 공백이 된다. 월드 데이터의 글은 변환기가 같은 규칙으로 이미 풀어 둔다([`creature-spawn.md`](creature-spawn.md) §원본 글 정리). 클라이언트 함수는 대화 자원(`talk.json`)의 색 코드 때문에 남는다.
+몬스터 이름·대사·아이템 이름은 `cleanLegacyText`로 푼다. ANSI 제어열과 제어 문자를 지우고, 백스페이스는 원본 터미널처럼 앞 글자를 덮어쓴다. 원본 대사 일부가 백스페이스로 오타를 가렸기 때문에 지우기만 하면 가려진 글자가 되살아난다. 한글은 2칸이고, 반쪽만 덮인 글자의 나머지 칸은 공백이 된다. 월드 데이터의 글은 변환기가 같은 규칙으로 이미 풀어 둔다([`creature-spawn.md`](creature-spawn.md) §원본 글 정리). 클라이언트 함수는 대화 자원(`talk.json`)의 색 코드 때문에 남는다.
 
 ## 원본과의 알려진 차이
 
@@ -285,7 +289,7 @@ action  = { kind: 'attack' } | { kind: 'given', itemName }
 | 주문별 묘사 줄 | 있음 | 없음([`magic.md`](magic.md)와 같다) |
 | 전투 탭 | 해당 없음(포트 전용) | 대화 끝의 공격과 걸린 주문은 대답까지 담은 한 줄로 전투 탭에도 보인다. 거절·사과와 나머지 행동은 전체 탭에만 보인다(§와이어의 분류표) |
 | 임무 아이템 주기 | 완수면 거부, 아니면 임무 완수·경험치·숙련 | 같다. 완수면 `questItem`으로 거부하고 상태를 바꾸지 않는다. 숙련은 마법 영역과 무기를 함께 올리고, 완료 통지가 "줍니다" 뒤에 온다([`quests.md`](quests.md)) |
-| 적재 시점 | 몬스터마다 처음 물을 때 | 서버 조립 때 1회(D6) |
+| 로드 시점 | 몬스터마다 처음 물을 때 | 서버 조립 때 1회(D6) |
 | 유령·빈 키 항목 | 목록에 있음 | 없음. 도달할 수 없어 결과가 같다(D5) |
 | K5 무응답 | 출력 없음 | 행을 그리지 않는 `silent` 이벤트 1건(D8) |
 | 사회 행동의 대상 탐색 | 플레이어 이름으로 몬스터를 먼저 찾는다 | 늘 말을 건 플레이어다. 플레이어 이름이 같은 방 몬스터 이름의 접두일 때만 다르다 |
@@ -306,8 +310,8 @@ action  = { kind: 'attack' } | { kind: 'given', itemName }
 | D2 변환 대상: 내용에 한글 음절이 있는 파일 61개만 옮긴다 | 영문 파일 30개는 배치된 몬스터와 맞는 것이 없다 |
 | D3 주문 행동: 자원에는 `cast`로 옮기고 #401에서 실행한다 | 원본도 응답이 행동보다 먼저라 나눠 옮겨도 줄 순서가 같다 |
 | D4 자원 위치: `data/talk/talk.json`, 생성물 커밋, 재생성 일치 테스트 | `convertWorld.js`의 산출물과 결정성 테스트를 건드리지 않는다. 도움말 자원 선례 |
-| D5 적재 충실도: 원본 분해를 바이트 단위로 옮기되 유령·빈 키 항목은 버린다 | 전수 조사에서 도달할 수 없었고, 깨진 반쪽 바이트를 자원에 남기지 않는다 |
-| D6 시동 적재: 조립 때 1회 읽고 실패하면 기동 실패 | 파일이 실행 중 바뀌지 않아 결과가 같고, 잘못된 자원을 첫 요청이 아니라 기동 때 잡는다 |
+| D5 로드 충실도: 원본 분해를 바이트 단위로 옮기되 유령·빈 키 항목은 버린다 | 전수 조사에서 도달할 수 없었고, 깨진 반쪽 바이트를 자원에 남기지 않는다 |
+| D6 시작 로드: 조립 때 1회 읽고 실패하면 시작 실패 | 파일이 실행 중 바뀌지 않아 결과가 같고, 잘못된 자원을 첫 요청이 아니라 시작 때 잡는다 |
 | D7 문구: 원문 그대로, 이름 뒤 조사는 [받침으로 고른다](transport-shell.md#이름-뒤-조사), 사람 이름에 `님` | 교환·몬스터 상점과 같은 규칙. 관찰자도 "당신을"로 보는 `stares`도 그대로 둔다 |
 | D8 무응답: 줄을 그리지 않는 `silent` 1건, 관찰 없음 | 화면은 원본과 같고 요청은 응답을 받는다. MTALKS 몬스터 71마리의 정상 경로다 |
 | D9 매칭: 이름·레벨로 만든 파일 이름의 완전 일치 | 방 내장 몬스터는 템플릿 번호가 없다 |
@@ -316,7 +320,7 @@ action  = { kind: 'attack' } | { kind: 'given', itemName }
 | D12 영속: 문서 검증 → `register` → `markObjectDirty` 1회 | 더하는 아이템 하나뿐이라 중간 상태가 없다 |
 | D13 와이어: 새 `talk` 네임스페이스의 명령 1개·이벤트 2개 | 아이템·채팅 묶음 어느 쪽에도 맞지 않는다 |
 | D14 deps: 시전·아이템 deps의 부분집합에 템플릿과 말뭉치를 더한다 | 필요한 seam이 모두 있다. 교환 조립 선례 |
-| D15 기본 대화 필드: 선택 필드로 두고 팩토리가 늘 채운다 | 묘사 `description` 선례. 필수면 픽스처가 깨진다 |
+| D15 기본 대화 필드: 선택 필드로 두고 팩토리가 늘 채운다 | 묘사 `description` 선례. 필수면 fixture가 깨진다 |
 | D16 입력란: 인자 0개와 몬스터 서수 밖만 로컬 거부한다 | 원본이 둘째 인자의 서수를 쓰지 않는다 |
 | D17 관찰: 본인을 뺀 방 사람에게 1건, 투명 행위자를 못 보는 관찰자는 건너뛴다 | 원본 `broadcast_rom(fd, …)`과 교환 선례 |
 | D20 골든 fixture를 두지 않는다 | 새 수식이 없다. 원본 줄 번호 표와 실데이터 전수로 고정한다 |
@@ -336,6 +340,7 @@ action  = { kind: 'attack' } | { kind: 'given', itemName }
 | D35 로그 줄(#407): 대답과 행동을 한 줄로 두고 전투 탭에도 그대로 보인다 | 대답이 싸움의 까닭이라 함께 보이는 편이 읽기 쉽다 |
 | D36 이로운 대화 주문(#407): 전투 탭에 보인다 | 다른 사람이 걸어 준 지원과 버프도 전투 탭에 보인다 |
 | D37 주문 거절과 사과(#407): 알림으로 둔다 | 일어난 일이 없다. 다른 주문 거부도 전투 줄이 아니다 |
+| D38 개체 지목(context-aware-buttons): `talk:ask`가 `instanceId`도 받는다 | 이름과 서수로는 숨은 몬스터나 별칭 때문에 다른 대상에게 갈 수 있다. `combat:attack`과 같은 방식이다 |
 | D33 입력란 거부 문구(monster-talk-cast D15): property 테스트의 허용 집합은 모든 해석기의 거부 문구를 담고, 원문 대조 가드가 누락을 잡는다 | 임의 입력이 드물게 뽑는 실패에 기대지 않는다 |
 
 ## 테스트

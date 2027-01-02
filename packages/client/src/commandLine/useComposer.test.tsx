@@ -127,6 +127,23 @@ describe('useComposer', () => {
     expect(result.current.draft?.key).not.toBe(first)
   })
 
+  it('게시글을 쓰는 중에 또 온 쓰기 허락은 key를 바꾸지 않고, 그만둔 뒤에 온 것은 새로 연다', () => {
+    const { result, rerender } = setup({ events: [], resetKey: 'a' })
+    rerender({ events: [logged(0, BOARD)], resetKey: 'a' })
+    const first = result.current.draft
+    expect(first).toMatchObject({ kind: 'board' })
+
+    rerender({ events: [logged(0, BOARD), logged(1, BOARD)], resetKey: 'a' })
+    expect(result.current.draft).toEqual(first)
+
+    act(() => result.current.cancelDraft())
+    expect(result.current.draft).toBeNull()
+
+    rerender({ events: [logged(0, BOARD), logged(1, BOARD), logged(2, BOARD)], resetKey: 'a' })
+    expect(result.current.draft).toMatchObject({ kind: 'board' })
+    expect(result.current.draft?.key).not.toBe(first?.key)
+  })
+
   it('한 번에 온 이벤트에서는 마지막 쓰기 허락이 남는다', () => {
     const { result, rerender } = setup({ events: [], resetKey: 'a' })
 

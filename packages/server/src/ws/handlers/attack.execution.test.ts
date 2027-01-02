@@ -11,10 +11,15 @@ import { createTickAwardCollector, type TickAwardCollector } from '../tickAwardC
 import { composeCharacterFlags } from '../../character/flags.js'
 import { initiateAttack } from '../../combat/initiateAttack.js'
 import {
+  DOUBLE_STRIKER,
   NOW,
+  WEAPON_DROP_NOTICES,
   attackCommand,
+  dropsThenHits,
+  dropsWeapon,
   makeFragileCreature,
   makeToughCreature,
+  receivedBy,
   run,
   setup,
   staticNames,
@@ -131,6 +136,38 @@ describe('createAttackHandler — 성공 경로', () => {
     run(handler, attackCommand('고블린'))
 
     expect(vi.mocked(composeCharacterFlags)).toHaveBeenCalledTimes(1)
+  })
+})
+
+// ── 대상의 체력 막대 ──────────────────────────────────────────────────────────
+
+describe('createAttackHandler — 대상의 체력 막대', () => {
+  it('명중하면 피해를 뺀 체력의 막대를 싣는다', () => {
+    // 때리기 전 801은 9칸, 때린 뒤 800 아래는 8칸이다.
+    const { handler, room } = setup({
+      creatures: [makeToughCreature({ hpmax: 1500, hpcur: 801 })],
+    })
+
+    const events = run(handler, attackCommand('고블린'))
+
+    expect(room.creatures[0]?.hpcur).toBeLessThan(800)
+    expect(events[0]).toMatchObject({ hit: true, targetHealth: { cells: 8, tier: 'yellow' } })
+  })
+
+  it('빗나가면 null이다', () => {
+    const { handler } = setup({ creatures: [makeToughCreature()], rng: minRollRng })
+
+    const events = run(handler, attackCommand('고블린'))
+
+    expect(events[0]).toMatchObject({ hit: false, targetHealth: null })
+  })
+
+  it('처치하면 빈 막대다', () => {
+    const { handler } = setup({ creatures: [makeFragileCreature()] })
+
+    const events = run(handler, attackCommand('고블린'))
+
+    expect(events[0]).toMatchObject({ died: true, targetHealth: { cells: 0, tier: 'red' } })
   })
 })
 
@@ -398,6 +435,66 @@ describe('createAttackHandler — 오프너 처치 기여자 통지', () => {
       end.mock.invocationCallOrder[0] ?? Number.NEGATIVE_INFINITY,
     )
     expect(sendToCharacter).not.toHaveBeenCalled()
+  })
+})
+
+// ── 무기 떨굼 ────────────────────────────────────────────────────────────────
+
+describe('createAttackHandler — 무기 떨굼 알림', () => {
+  const observer = (): Character =>
+    makeCharacter({ _id: 'char-2', name: '조력자', accountId: 'acc-2' })
+
+  it('공격 결과와 스탯 사이에 소지품 변경과 떨굼 알림을 싣고 관찰자에게는 보내지 않는다', () => {
+    const { handler, sendToCharacter } = setup({
+      ...dropsWeapon(),
+      creatures: [makeToughCreature()],
+      others: [observer()],
+    })
+
+    const events = run(handler, attackCommand('고블린'))
+
+    expect(events.map((e) => e.type)).toEqual([
+      'combat:attacked',
+      'inventory:updated',
+      'combat:weaponDropped',
+      'character:stats',
+    ])
+    expect(events.slice(1, 3)).toEqual(WEAPON_DROP_NOTICES)
+    for (const event of events) expect(serverEventSchema.safeParse(event).success).toBe(true)
+    expect(receivedBy(sendToCharacter, 'char-1')).toEqual([])
+    expect(receivedBy(sendToCharacter, 'char-2').map((e) => e.type)).toEqual(['combat:observed'])
+  })
+
+  it('떨어뜨린 뒤 다음 타격으로 처치해도 스탯과 방 뷰보다 먼저 싣는다', () => {
+    const { handler } = setup({
+      ...dropsThenHits(),
+      character: makeCharacter({ _id: 'char-1', ...DOUBLE_STRIKER }),
+      creatures: [makeFragileCreature()],
+    })
+
+    const events = run(handler, attackCommand('고블린'))
+
+    expect(events[0]).toMatchObject({ died: true })
+    expect(events.map((e) => e.type)).toEqual([
+      'combat:attacked',
+      'inventory:updated',
+      'combat:weaponDropped',
+      'character:stats',
+      'world:room',
+    ])
+  })
+
+  it('떨굼 함수가 undefined를 돌려주면 공격 결과와 스탯만 싣는다', () => {
+    const { handler } = setup({
+      ...dropsWeapon(),
+      dropWeapon: () => undefined,
+      creatures: [makeToughCreature()],
+    })
+
+    const events = run(handler, attackCommand('고블린'))
+
+    expect(events.map((e) => e.type)).toEqual(['combat:attacked', 'character:stats'])
+    expect(events[0]).toMatchObject({ hit: true, fumble: true, damage: 0 })
   })
 })
 

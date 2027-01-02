@@ -96,9 +96,12 @@ describe('createMoveHandler — 도착 방 시야 게이트', () => {
       name: '',
       longDesc: '',
       exits: [],
+      exitPlaces: [],
       occupants: [],
       items: [],
       creatures: [],
+      trainingClass: null,
+      services: [],
       obscured: 'blind',
     })
     expect(resolveCharacterName).not.toHaveBeenCalled()

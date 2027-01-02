@@ -1,6 +1,8 @@
 import { describe, it, expect, vi } from 'vitest'
 import { repairCost, sellPrice } from 'shared'
-import { F_SET, OINVIS } from '../../world/hexFlags.js'
+import { MISC, THRUST } from '../../items/taxonomy.js'
+import { OINVIS } from '../../world/hexFlags.js'
+import { flagsHex } from '../../world/roomFixtures.testutil.js'
 import { RPAWNS, RREPAI, RSHOPP } from '../../world/roomFlags.js'
 import { SHOP_MESSAGES } from '../shopGates.js'
 import {
@@ -10,8 +12,10 @@ import {
   OBSERVER,
   ownedItem,
   ruleError,
+  SECOND_ID,
   setupShop,
   stockItem,
+  SWORD_ID,
 } from './shopCommand.testutil.js'
 import { createShopHandler } from './shopCommand.js'
 
@@ -57,12 +61,13 @@ describe('createShopHandler — 공통', () => {
 })
 
 describe('품목 list', () => {
-  it('창고 바닥 물건을 방 순서대로 {name, price: buyPrice(value)}로 보여 준다(OINVIS도 원문처럼 싣는다)', () => {
+  it('창고 바닥 물건을 방 순서대로 이름, 사는 값, 종류로 보여 준다(OINVIS도 원문처럼 싣는다)', () => {
     const h = setupShop({
       roomBits: [RSHOPP],
       stock: [
-        stockItem('i-1', '장검', { value: 100 }),
-        stockItem('i-2', '방패', { value: 37, flags: F_SET('0'.repeat(16), OINVIS) }),
+        stockItem('i-1', '장검', { value: 100, type: THRUST }),
+        stockItem('i-2', '방패', { value: 37, flags: flagsHex(OINVIS) }),
+        stockItem('i-3', '보석', { value: 5, type: MISC }),
       ],
     })
 
@@ -72,8 +77,9 @@ describe('품목 list', () => {
       {
         type: 'shop:list',
         items: [
-          { name: '장검', price: 100 },
-          { name: '방패', price: 37 },
+          { name: '장검', price: 100, kind: 'thrust' },
+          { name: '방패', price: 37, kind: 'armor' },
+          { name: '보석', price: 5, kind: null },
         ],
       },
     ])
@@ -125,6 +131,7 @@ describe('가치 value', () => {
         item: '장검',
         amount: sellPrice(401),
         valueKind: 'pawn',
+        objectId: SWORD_ID,
       },
     ])
     expect(sellPrice(401)).toBe(200)
@@ -142,6 +149,7 @@ describe('가치 value', () => {
         item: '장검',
         amount: repairCost(401),
         valueKind: 'repair',
+        objectId: SWORD_ID,
       },
     ])
     expect(repairCost(401)).toBe(100)
@@ -153,7 +161,30 @@ describe('가치 value', () => {
     const events = h.run({ action: 'value', target: '장검' })
 
     expect(events).toEqual([
-      { type: 'shop:result', action: 'value', item: '장검', amount: 200, valueKind: 'pawn' },
+      {
+        type: 'shop:result',
+        action: 'value',
+        item: '장검',
+        amount: 200,
+        valueKind: 'pawn',
+        objectId: SWORD_ID,
+      },
+    ])
+  })
+
+  it('이름이 같은 물건을 번호로 물으면 그 번호 물건의 objectId를 싣는다', () => {
+    const second = ownedItem({ _id: SECOND_ID, value: 100 })
+    const h = setupShop({ roomBits: [RPAWNS], inventory: [ownedItem(), second] })
+
+    expect(h.run({ action: 'value', target: '장검', ordinal: 2 })).toEqual([
+      {
+        type: 'shop:result',
+        action: 'value',
+        item: '장검',
+        amount: 50,
+        valueKind: 'pawn',
+        objectId: SECOND_ID,
+      },
     ])
   })
 
@@ -217,5 +248,42 @@ describe('가치 value', () => {
     expect(h.run({ action: 'value', target: '장검' })).toEqual([
       ruleError(SHOP_MESSAGES.notCarried),
     ])
+  })
+})
+
+describe('가치 value — 물건 id', () => {
+  it.each([
+    ['이름이 같은 물건이', undefined],
+    ['감지하지 못하는 투명한 같은 이름의 물건이', flagsHex(OINVIS)],
+  ])('%s 앞에 있어도 고른 물건의 값과 objectId를 돌려준다', (_label, flags) => {
+    const first = ownedItem({ value: 1000, ...(flags ? { flags } : {}) })
+    const second = ownedItem({ _id: SECOND_ID, value: 100 })
+    const h = setupShop({ roomBits: [RPAWNS], inventory: [first, second] })
+
+    expect(h.run({ action: 'value', objectId: SECOND_ID })).toEqual([
+      {
+        type: 'shop:result',
+        action: 'value',
+        item: '장검',
+        amount: 50,
+        valueKind: 'pawn',
+        objectId: SECOND_ID,
+      },
+    ])
+  })
+
+  it.each([
+    ['착용 중인', SWORD_ID],
+    ['없는', SECOND_ID],
+  ])('%s id는 거부하지만 은신은 이미 풀렸다', (_label, objectId) => {
+    const h = setupShop({
+      roomBits: [RPAWNS],
+      hidden: true,
+      inventory: [ownedItem({ equipped: true })],
+    })
+
+    expect(h.run({ action: 'value', objectId })).toEqual([ruleError(SHOP_MESSAGES.notCarried)])
+    expect(h.live().character.hidden).toBeNull()
+    expect(h.observedBy(OBSERVER)).toEqual([])
   })
 })

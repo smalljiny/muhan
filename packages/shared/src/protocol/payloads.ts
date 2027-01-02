@@ -4,7 +4,7 @@ import { z } from 'zod'
  * 명령 인자 패턴 building block — 와이어 명령 payload의 단일 출처.
  *
  * 무한의 명령 어휘는 인자 구조로 4가지 패턴에 수렴한다. 각 패턴을 독립 스키마로 못박아
- * command 봉투가 재사용하게 한다. 다단 대화(prompt/response) payload는 T2 경계이므로 여기 두지 않는다.
+ * command 봉투가 재사용하게 한다.
  */
 
 /** (a) 무인자 — 대상·텍스트 없이 동작만 발동하는 명령(예: 둘러보기). */
@@ -44,12 +44,28 @@ export const targetOrdinalPayloadSchema = z.strictObject({
  * (초과 입력은 지목 의도가 아니라 입력 사고다).
  *
  * 명령 쪽에만 적용한다. 이벤트 쪽(world:room 등)의 id는 서버가 만드는 값이라 좁히지 않는다 — 좁히면
- * 클라이언트의 strict 파싱이 프레임 전체를 버리는 위험만 생긴다.
+ * 클라이언트의 strict 파싱이 프레임 전체를 버리는 위험만 생긴다. 예외는 `mail:letters`의 편지 `id`다 —
+ * 클라이언트가 `mail:delete`의 `letterIds`로 그대로 돌려보내므로 같은 규칙을 쓴다.
  */
 export const COMMAND_ID_MAX = 64
 
 /** 명령이 지목하는 개체·사람 id — 비어 있지 않고 COMMAND_ID_MAX 이하. 완전 일치로 해석된다. */
 export const commandIdSchema = z.string().min(1).max(COMMAND_ID_MAX)
+
+/**
+ * 방 대상 지목 규칙 — 이름(`target`, 선택 `ordinal`)과 개체 id(`instanceId`) 중 **정확히 하나**를 싣는다.
+ * ordinal은 같은 이름 대상의 서수라 target이 있을 때만 뜻이 있다. 같은 지목 형태를 가진 명령(combat:attack,
+ * talk:ask, world:hideItem)이 공유한다(복제 금지). commands.ts가 명령별 모듈을 import하므로 여기 둔다.
+ */
+export type RoomTargetFields = { target?: string; ordinal?: number; instanceId?: string }
+
+export function hasExactlyOneRoomTarget(command: RoomTargetFields): boolean {
+  return (command.target === undefined) !== (command.instanceId === undefined)
+}
+
+export function hasOrdinalOnlyWithTarget(command: RoomTargetFields): boolean {
+  return command.ordinal === undefined || command.target !== undefined
+}
 
 /**
  * 명령의 상관 키 `id`의 길이 상한(문자 수) — UUID(36자)와 ObjectId hex(24자)가 넉넉히 든다. 목적은 입력

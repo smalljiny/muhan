@@ -368,7 +368,7 @@ export function buildHarness(options: { capacity?: number } = {}): Harness {
   ])
 
   const clock = new FakeClock()
-  const saveLogger = { error: vi.fn() }
+  const saveLogger = { error: vi.fn(), info: vi.fn() }
   const saveEngine = new SaveEngine(
     characterRepo as unknown as CharacterRepository,
     {} as unknown as BankRepository,

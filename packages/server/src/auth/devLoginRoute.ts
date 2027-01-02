@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify'
+import { devSessionCookie } from './sessionCookie.js'
 
 /**
  * dev 전용 로그인 라우트 등록(Story 4, G1 서버측). DEV_LOGIN_ENABLED가 true일 때만 buildApp이 호출한다.
@@ -12,7 +13,7 @@ import type { FastifyInstance } from 'fastify'
  */
 export function registerDevLoginRoute(app: FastifyInstance, seedCookie: string): void {
   app.get('/dev/login', async (_request, reply) => {
-    reply.header('set-cookie', `__session=${seedCookie}; Path=/; HttpOnly`)
+    reply.header('set-cookie', devSessionCookie(seedCookie))
     return { ok: true }
   })
 }

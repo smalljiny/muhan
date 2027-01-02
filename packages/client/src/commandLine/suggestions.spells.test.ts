@@ -2,7 +2,12 @@
 import { describe, expect, it } from 'vitest'
 
 import { makeItemView } from '../test/inventoryFixtures.testutil.js'
-import { makeEmptyRoom } from '../test/roomFixtures.testutil.js'
+import {
+  makeCreatures,
+  makeEmptyRoom,
+  talkPartner,
+  type CreatureSpec,
+} from '../test/roomFixtures.testutil.js'
 import { BOLT, HEAL, makeSpell } from '../test/spellFixtures.testutil.js'
 import type { KnownSpells } from '../transport/knownSpellsState.js'
 import type { RoomState } from '../transport/roomState.js'
@@ -11,20 +16,29 @@ import { suggestionsFor, type Suggestion, type Suggestions } from './suggestions
 
 interface World {
   readonly spells?: KnownSpells | null
-  readonly creatures?: readonly string[]
+  readonly creatures?: readonly CreatureSpec[]
   /** 본인 `나래`는 늘 맨 앞에 있다. */
   readonly people?: readonly string[]
   readonly carried?: readonly string[]
+  readonly services?: RoomState['services']
   readonly obscured?: RoomState['obscured']
 }
 
 function suggest(text: string, world: World = {}): Suggestions {
-  const { spells = [HEAL, BOLT], creatures = [], people = [], carried = [], obscured } = world
+  const {
+    spells = [HEAL, BOLT],
+    creatures = [],
+    people = [],
+    carried = [],
+    services = [],
+    obscured,
+  } = world
   return suggestionsFor({
     text,
     room: makeEmptyRoom({
-      creatures: creatures.map((name, i) => ({ instanceId: `m${String(i)}`, name, level: 1 })),
+      creatures: makeCreatures(creatures),
       occupants: ['나래', ...people].map((name) => ({ characterId: `c-${name}`, name })),
+      services: [...services],
       ...(obscured === undefined ? {} : { obscured }),
     }),
     inventory: carried.map((name, i) => makeItemView({ id: `o${String(i)}`, name })),
@@ -156,6 +170,21 @@ describe('§3.2 3줄: 주문 이름', () => {
     ])
   })
 
+  // 이름이 같은 몬스터와 이야기 상대가 한 방에 섞인 경우를 만든 목록이다.
+  it('이야기 상대는 빼고, 남은 몬스터의 번호는 빼기 전의 목록에서 센다', () => {
+    const world = {
+      spells: [makeSpell({ targets: ['self', 'creature', 'player'] })],
+      creatures: [talkPartner('계석치무'), '계석치무', talkPartner('대장장이'), '해적'],
+      people: ['타이'],
+    }
+    expect(suggest('회복', world).items).toStrictEqual([
+      cast('계석치무 2', '회복', creature(1)),
+      cast('해적', '회복', creature(3)),
+      cast('나', '회복', SELF),
+      cast('타이(사람)', '회복', player('타이')),
+    ])
+  })
+
   // 글로는 부를 수 없는 이름이다. 주문은 id로 건다.
   it('이름에 ;가 있어도 걸 수 있다', () => {
     expect(suggest('삭풍', { creatures: ['불;검 조각'] }).items).toStrictEqual([
@@ -204,6 +233,10 @@ describe('§3.2 5줄: 걸 대상이 없음', () => {
     expect(suggest('회복', { spells: [makeSpell({ targets: ['player'] })] })).toStrictEqual(none)
   })
 
+  it('이야기 상대만 있으면 몬스터에게만 거는 주문은 걸 상대가 없다', () => {
+    expect(suggest('삭풍', { creatures: [talkPartner('계석치무')] })).toStrictEqual(none)
+  })
+
   it('가려진 방의 대상에게는 걸 수 없고 자신에게는 걸 수 있다', () => {
     const world = { creatures: ['해적'], people: ['타이'], obscured: 'dark' as const }
     expect(suggest('삭풍', world)).toStrictEqual(none)
@@ -231,6 +264,19 @@ describe('이름이 주문과 같은 다른 대상', () => {
     })
   })
 
+  it('우체국이면 편지보내기가 따라 뒤, 주문 앞에 있다', () => {
+    expect(suggest('회복', { people: ['회복'], services: ['post'] })).toStrictEqual({
+      items: [
+        LOOK,
+        FOLLOW,
+        run('편지보내기', '회복 편지보내기'),
+        cast('나', '회복', SELF),
+        cast('회복', '회복', player('회복')),
+      ],
+      hint: '도력 2',
+    })
+  })
+
   it('걸 대상이 없어도 안내는 주문의 것이다', () => {
     const spells = [makeSpell({ targets: ['creature'] })]
     expect(suggest('회복', { spells, people: ['회복'] })).toStrictEqual({
@@ -254,7 +300,7 @@ describe('이름이 주문과 같은 다른 대상', () => {
     expect(suggest('회복 나', { people: ['회복'] })).toStrictEqual({
       items: [
         cast('나', '회복', SELF),
-        run('회복에게 이야기', '회복 나 이야기'),
+        { ...run('회복에게 이야기', '회복 나 이야기'), tell: true },
         ...speechItems('회복 나'),
       ],
       hint: '도력 2',

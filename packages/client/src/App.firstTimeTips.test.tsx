@@ -9,8 +9,13 @@ import { FIRST_STEPS_DISMISSED } from './components/firstStepsStorage'
 import { TIPS } from './components/firstTimeTips'
 import { driveToEntered, driveToResumed, emit, makeFakeSocket } from './test/appHarness.testutil'
 import { openExtraInputs } from './test/extraInputs.testutil'
+import { menuButton, menuItem } from './test/gameMenu.testutil'
+import { inventorySnapshotEvent, makeItemView } from './test/inventoryFixtures.testutil'
+import { button, PHONE, queryButton } from './test/phoneKeyboard.testutil'
+import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import { SERVER_EVENT_SAMPLES as S } from './test/serverEventSamples.testutil'
 import { makeStats, statsEvent } from './test/statsFixtures.testutil'
+import { stubViewport } from './test/viewport.testutil'
 import { EVENT_LOG_LIMIT, type SocketLike, type TipKind } from './transport/wsClient'
 
 // 처음 생긴 일의 한 줄 안내(web-client-first-time-tips 스펙) — 그 일의 줄 뒤에 한 번만 나오는지 본다.
@@ -19,6 +24,7 @@ import { EVENT_LOG_LIMIT, type SocketLike, type TipKind } from './transport/wsCl
 beforeEach(() => localStorage.clear())
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 const EVENTS: Readonly<Record<TipKind, ServerEvent>> = {
@@ -177,5 +183,65 @@ describe('App 처음 생긴 일의 안내', () => {
     emit(latest(), EVENTS.fight)
 
     expect(tipTexts()).toEqual([tipText('fight')])
+  })
+})
+
+describe('App 처음 생긴 일의 안내 — 터치 배치', () => {
+  const touchTipText = (kind: TipKind) => `도움 ${TIPS[kind].touchText}`
+
+  /** 좁은 화면에서 다섯 일이 차례로 생긴다. */
+  function renderPhone({ coarse }: { coarse: boolean }) {
+    const viewport = stubViewport(PHONE, { coarse })
+    const { user, latest } = renderEntered()
+    for (const kind of KINDS) emit(latest(), EVENTS[kind])
+    return { ...viewport, user, latest }
+  }
+
+  it('버튼으로 하는 법을 적는다', () => {
+    renderPhone({ coarse: true })
+
+    expect(tipTexts()).toEqual(KINDS.map(touchTipText))
+  })
+
+  it('안내에 적은 버튼이 실제로 있다', async () => {
+    const { user, latest } = renderPhone({ coarse: true })
+    emit(
+      latest(),
+      inventorySnapshotEvent('entry', [
+        makeItemView({ id: 'a1', name: '가죽갑옷', equipVerb: 'wear' }),
+        makeItemView({ id: 'w1', name: '단검', equipVerb: 'wield' }),
+      ]),
+    )
+    // `수련`은 직업에 맞는 수련장에서만, `편지받기`는 우체국에서만 나온다.
+    emit(latest(), roomEvent(makeRoom({ trainingClass: makeStats().class, services: ['post'] })))
+    const quoted = (element: HTMLElement) => `'${element.textContent}'`
+
+    expect(TIPS.fight.touchText).toContain(quoted(button('도망')))
+    expect(TIPS.train.touchText).toContain(quoted(button('수련')))
+    expect(TIPS.tell.touchText).toContain(quoted(button('입력')))
+    expect(TIPS.mail.touchText).toContain(quoted(button('편지받기')))
+    expect(TIPS.item.touchText).toContain(quoted(menuButton()))
+    const carried = menuItem('소지품')
+    expect(TIPS.item.touchText).toContain(quoted(carried))
+    await user.click(carried)
+    for (const name of ['입어', '무장']) {
+      expect(TIPS.item.touchText).toContain(quoted(button(name)))
+    }
+  })
+
+  it('나온 안내는 터치 배치가 아니게 되어도 글과 수가 그대로다', () => {
+    const { setCoarse } = renderPhone({ coarse: true })
+    expect(button('입력')).toBeInTheDocument()
+
+    setCoarse(false)
+
+    expect(queryButton('입력')).toBeNull()
+    expect(tipTexts()).toEqual(KINDS.map(touchTipText))
+  })
+
+  it('마우스로 쓰는 좁은 창에서는 명령을 치는 법을 적는다', () => {
+    renderPhone({ coarse: false })
+
+    expect(tipTexts()).toEqual(KINDS.map(tipText))
   })
 })

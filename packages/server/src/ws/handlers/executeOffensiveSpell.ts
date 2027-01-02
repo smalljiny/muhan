@@ -93,6 +93,7 @@ export type ExecuteOffensiveSpellDeps = Pick<
   | 'resolveCharacterName'
   | 'resolveActorFlags'
   | 'resolveSightTraits'
+  | 'resolveKnownRoom'
   | 'currentHour'
   | 'logger'
   | 'releaseInvisibility'

@@ -113,7 +113,7 @@ async function connect(app: ReturnType<typeof buildSeededApp>): Promise<Client> 
   const send = (command: Record<string, unknown>): void => ws.send(JSON.stringify(command))
   await nextOf(reader, 'system:hello')
   send({ type: 'system:ready', protocolVersion: PROTOCOL_VERSION })
-  await nextOf(reader, 'session:prompt')
+  await nextOf(reader, 'session:characterList')
   return { ws, reader, send }
 }
 

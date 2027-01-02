@@ -12,16 +12,20 @@ import type { RoomState } from '../transport/roomState.js'
  * server `world/roomFixtures.testutil.ts` 선례를 따른다(호출부마다 복사하지 않는다).
  */
 
-/** 확장 7필드를 모두 채운 기본 방. `overrides`로 필요한 필드만 갈아 끼운다. */
+/** 확장 10필드를 모두 채운 기본 방. `overrides`로 필요한 필드만 갈아 끼운다. 옆방은 출구 수만큼 모름이다. */
 export function makeRoom(overrides: Partial<RoomState> = {}): RoomState {
+  const exits = overrides.exits ?? ['북', '동']
   return {
     roomId: 1,
     name: '무한의 광장',
     longDesc: '넓은 광장이 펼쳐져 있다.',
-    exits: ['북', '동'],
+    exits,
+    exitPlaces: exits.map(() => null),
     occupants: [{ characterId: 'c1', name: '타이' }],
     items: [{ instanceId: 'i1', name: '단검' }],
-    creatures: [{ instanceId: 'm1', name: '들쥐', level: 2 }],
+    creatures: [{ instanceId: 'm1', name: '들쥐', level: 2, unkillable: false }],
+    trainingClass: null,
+    services: [],
     ...overrides,
   }
 }
@@ -36,8 +40,26 @@ export function makeEmptyRoom(overrides: Partial<RoomState> = {}): RoomState {
     occupants: [],
     items: [],
     creatures: [],
+    trainingClass: null,
+    services: [],
     ...overrides,
   })
+}
+
+/** 이름만 주면 해칠 수 있는 몬스터다. 이야기 상대는 `talkPartner`로 만든다. */
+export type CreatureSpec = string | { readonly name: string; readonly unkillable: boolean }
+
+export function talkPartner(name: string): CreatureSpec {
+  return { name, unkillable: true }
+}
+
+/** 방의 몬스터 목록. id는 차례대로 `m0`, `m1`이다. */
+export function makeCreatures(specs: readonly CreatureSpec[]): RoomState['creatures'] {
+  return specs.map((spec, i) => ({
+    instanceId: `m${String(i)}`,
+    level: 1,
+    ...(typeof spec === 'string' ? { name: spec, unkillable: false } : spec),
+  }))
 }
 
 /**

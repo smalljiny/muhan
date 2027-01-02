@@ -1,11 +1,20 @@
-import type { Character, ClientCommand, RoomNode, ServerEvent } from 'shared'
+import {
+  resolveEffectiveHpMax,
+  type Character,
+  type ClientCommand,
+  type HealthBar,
+  type RoomNode,
+  type ServerEvent,
+} from 'shared'
 import type { ActorContext } from '../actorContext.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { AttackDescriptor } from '../../combat/resolveAttack.js'
 import { applyVitals } from '../../combat/applyVitals.js'
 import type { PlayerCombatState } from '../../combat/playerState.js'
 import type { initiateAttack } from '../../combat/initiateAttack.js'
+import { computeHpBar } from '../../info/enemyStatus.js'
 import { withLead } from '../invisibilityRelease.js'
+import { safeLogDebug } from '../isolate.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import type { AttackHandlerDeps } from './combatHandlerDeps.js'
 
@@ -64,6 +73,18 @@ export interface RegisteredAttack {
 }
 
 /**
+ * 사람 대상의 체력 막대 — 근접, 차기, 공격 주문이 함께 쓴다. 최대치에는 잠력격발의 +100이 든다(원본은 `hpmax`에
+ * 더해 둔다). PvP 사망 처리가 체력을 되살리므로 호출자는 그보다 앞에서 부른다.
+ */
+export function victimHealthBar(
+  state: Pick<PlayerCombatState, 'hpCurrent'>,
+  character: Character,
+  now: number,
+): HealthBar {
+  return computeHpBar(state.hpCurrent, resolveEffectiveHpMax(character, now))
+}
+
+/**
  * 재조회 → 전투상태 hp·mp 되쓰기 → 등록 → 영속 마킹 — 공격자·피해자 되쓰기(근접·공격 주문 PvP)가 공유하는 절차다.
  * 최신 문서에 hp·mp만 얹고 `{ ...relive }`로 나머지(인벤토리)를 그대로 옮긴다 — 새 엔트리를 통째로 지으면
  * 진입에서 1회 로드한 인벤이 조용히 사라지고 되돌릴 경로가 없다. 하한 0 클램프의 근거는
@@ -98,5 +119,37 @@ export function attackerMissing(attack: RegisteredAttack): ServerEvent | readonl
   return withLead(
     attack.lead,
     makeErrorEvent('internal', '캐릭터 라이브 상태를 찾을 수 없습니다', attack.command.id),
+  )
+}
+
+/** 거부된 공격의 사유를 진단 로그로 남긴다. */
+export function logRejected(
+  deps: Pick<AttackHandlerDeps, 'logger'>,
+  characterId: string,
+  code: string,
+  reason: string,
+): void {
+  safeLogDebug(deps.logger)(() => ({ characterId, code, reason }), '공격 거부')
+}
+
+/** 게이트를 통과한 공격의 결과를 진단 로그로 남긴다. `target.hp`는 맞은 뒤 체력이다. */
+export function logAttackResult(
+  deps: Pick<AttackHandlerDeps, 'logger'>,
+  attack: RegisteredAttack,
+  target: { readonly id: string; readonly name: string; readonly hp: number },
+  outcome: AttackOutcome,
+): void {
+  safeLogDebug(deps.logger)(
+    () => ({
+      characterId: attack.actor.characterId,
+      roomId: attack.room.roomId,
+      targetId: target.id,
+      targetName: target.name,
+      targetHp: target.hp,
+      hit: outcome.hit,
+      damage: outcome.damage,
+      died: outcome.died,
+    }),
+    '공격',
   )
 }

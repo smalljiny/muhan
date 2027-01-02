@@ -11,9 +11,13 @@ import { notifyPlayerDeath } from '../playerDeathNotice.js'
 import { refreshCombatState } from '../refreshCombatState.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { withLead } from '../invisibilityRelease.js'
+import { weaponDropEvents } from '../weaponDropNotice.js'
 import {
   attackerMissing,
+  logAttackResult,
+  logRejected,
   toWireAttack,
+  victimHealthBar,
   TARGET_STATE_MISSING_MESSAGE,
   writeBackVitals,
   writeBackAttacker,
@@ -85,6 +89,7 @@ export function executePlayerAttack(
   // (9') 피해자 전투상태 재조립 — 등록 상태는 (7')에서 확인했으므로 undefined는 불변식 위반이다.
   const victimState = refreshCombatState(deps, victim, now)
   if (victimState === undefined) {
+    logRejected(deps, attackerId, 'internal', TARGET_STATE_MISSING_MESSAGE)
     return withLead(lead, makeErrorEvent('internal', TARGET_STATE_MISSING_MESSAGE, command.id))
   }
 
@@ -92,8 +97,16 @@ export function executePlayerAttack(
   const { result, death: recorded } = strikeVictim(deps, attack, victim, victimState)
   if (!result.ok) {
     // 게이트 거부 — 문구는 게이트가 담당한다. 은신·투명 해제와 기본 쿨다운은 이미 일어났고 +3은 없다(D4).
+    logRejected(deps, attackerId, 'rule_rejected', result.reason)
     return withLead(lead, makeErrorEvent('rule_rejected', result.reason, command.id))
   }
+
+  logAttackResult(
+    deps,
+    attack,
+    { id: victimId, name: victim.character.name, hp: victimState.hpCurrent },
+    result.outcome,
+  )
 
   const judgement = pvpJudgement(result.outcome)
   const logError = safeLogError(deps.logger)
@@ -107,6 +120,8 @@ export function executePlayerAttack(
     target: victimRef,
     ...judgement,
     fumble: result.outcome.fumble,
+    // 사망 처리가 체력을 되살리기 전에 만든다.
+    targetHealth: result.outcome.hit ? victimHealthBar(victimState, victim.character, now) : null,
   }
 
   if (recorded === undefined) {
@@ -116,13 +131,14 @@ export function executePlayerAttack(
       victimId,
       victimState,
       attacked,
+      result.outcome,
       result.cooldownIncrement,
     )
   }
 
   // 사망 갈래 — (11) +3 → (12) 공격자 선송신 → 피해자 사망 통지.
   state.nextAttackAt += result.cooldownIncrement
-  pushAttackerDeathEvents(deps, attack, attacked, logError)
+  pushAttackerDeathEvents(deps, attack, attacked, result.outcome, logError)
   const death = recorded
   const deathAt = { state: death.dead, room: death.room, now: death.now }
   notifyPlayerDeath(
@@ -154,6 +170,7 @@ function strikeVictim(
       death = { dead, room: deathRoom, now: deathNow }
     },
     ledger: createDamageLedger(),
+    dropWeapon: deps.dropWeapon,
     checkWarResult: checkWar(
       attack.attacker.familyId,
       victim.character.family?.id ?? 0,
@@ -205,6 +222,7 @@ function finishSurvivedPvp(
   victimId: string,
   victimState: PlayerCombatState,
   attacked: PvpAttackedEvent,
+  outcome: AttackOutcome,
   cooldownIncrement: number,
 ): readonly ServerEvent[] | ServerEvent {
   const { now, lead } = attack
@@ -218,7 +236,7 @@ function finishSurvivedPvp(
   attack.state.nextAttackAt += cooldownIncrement
   const character = writeBackAttacker(deps, attack)
   if (character === undefined) return attackerMissing(attack)
-  return [...lead, attacked, characterStatsEvent(character, now)]
+  return [...lead, attacked, ...weaponDropEvents(outcome), characterStatsEvent(character, now)]
 }
 
 /**
@@ -248,6 +266,7 @@ function pushAttackerDeathEvents(
   deps: AttackHandlerDeps,
   attack: RegisteredAttack,
   attacked: PvpAttackedEvent,
+  outcome: AttackOutcome,
   logError: SafeLogError,
 ): void {
   const attackerId = attack.actor.characterId
@@ -269,7 +288,12 @@ function pushAttackerDeathEvents(
       const events: readonly ServerEvent[] =
         character === undefined
           ? toArray(attackerMissing(attack))
-          : [...attack.lead, attacked, characterStatsEvent(character, attack.now)]
+          : [
+              ...attack.lead,
+              attacked,
+              ...weaponDropEvents(outcome),
+              characterStatsEvent(character, attack.now),
+            ]
       for (const event of events) deps.sendToCharacter(attackerId, event)
     },
   )

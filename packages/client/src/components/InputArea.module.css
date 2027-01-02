@@ -1,8 +1,14 @@
+/* 숨은 `교전 중`(.visually-hidden)의 기준 칸이다. */
 .area {
+  position: relative;
   flex: none;
   padding: 10px 16px;
   border-top: 2px solid var(--color-divider);
   background: var(--color-surface);
+}
+
+.fighting {
+  border-top-color: var(--color-danger);
 }
 
 .content {
@@ -52,15 +58,22 @@
   overflow-y: auto;
 }
 
-@media (max-width: 1080px) {
-  /* 자리가 모자라면 로그를 밀어내지 않고 안에서 스크롤한다. */
+/* 자리가 모자라면 로그를 밀어내지 않고 안에서 스크롤한다. */
+@media (max-width: 1080px), (max-height: 600px) {
   .area {
     flex: 0 1 auto;
     min-height: 0;
     overflow-y: auto;
   }
 
-  /* 추가 입력과 패널 버튼은 한 줄에 놓고, 추가 입력을 펼치면 줄을 나눈다. */
+  /* 글쓰기 칸의 버튼은 스크롤해도 아래에 남으므로, 치고 있는 줄이 그 뒤에 가리지 않게 한다. */
+  .writing {
+    scroll-padding-block: calc(var(--size-button-height-mobile) + 12px);
+  }
+}
+
+@media (max-width: 1080px) {
+  /* 낮은 화면에서 출구와 추천을 한 줄에 놓을 수 있게 한다. */
   .content {
     flex-flow: row wrap;
   }
@@ -70,14 +83,19 @@
     flex: 1 0 100%;
     min-width: 0;
   }
+}
 
-  .details:not([open]) {
-    flex: none;
-  }
+/* 터치 화면의 추천 줄 끝에 오는 `입력`. 스크롤하는 추천 줄 밖에 있어 늘 같은 자리다. */
+.open {
+  flex: none;
+  min-width: var(--size-button-height-mobile);
+  padding-inline: 8px;
+}
 
-  .summary {
-    line-height: var(--size-button-height-mobile);
-  }
+/* 폭은 `도망`이 줄 끝의 흐린 자리에 들지 않을 만큼 남긴다. */
+.content > :has(+ .open) {
+  flex: 1 1 0;
+  min-width: calc(2em + 42px);
 }
 
 /* 화면 키보드가 올라오거나 눕힌 휴대폰이다. 출구와 추천을 한 줄에 놓고 각자 옆으로 스크롤한다. */
@@ -100,7 +118,6 @@
   .writing {
     display: flex;
     flex-direction: column;
-    scroll-padding-block: calc(var(--size-button-height-mobile) + 12px);
   }
 
   .writing .content {
@@ -122,20 +139,6 @@
     z-index: 1;
     min-height: var(--size-button-height-mobile);
     background: var(--color-surface);
-  }
-
-  .writing .details {
-    grid-column: 1;
-  }
-
-  .writing .details + * {
-    grid-column: 2;
-  }
-}
-
-@media (max-width: 1080px) and (max-height: 700px) {
-  .writing .details {
-    display: none;
   }
 }
 

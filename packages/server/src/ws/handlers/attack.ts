@@ -17,6 +17,7 @@ import type { PlayerCombatState } from '../../combat/playerState.js'
 import { toCombatant } from '../../combat/combatant.js'
 import { initiateAttack } from '../../combat/initiateAttack.js'
 import { isPlayerCharmRefused, removePlayerCharm } from '../../combat/charmList.js'
+import { computeHpBar } from '../../info/enemyStatus.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { killQuestEventsFor } from '../killQuestEvents.js'
 import { notifyContributors } from '../notifyContributors.js'
@@ -25,11 +26,14 @@ import { broadcastToObservers } from '../observerBroadcast.js'
 import { withOpenerAwards } from '../withOpenerAwards.js'
 import { toRoomTargetSelector } from '../targetSelector.js'
 import { unveiledLead, withLead } from '../invisibilityRelease.js'
+import { weaponDropEvents } from '../weaponDropNotice.js'
 import { eucKrByteLength } from '../../world/eucKrByteLength.js'
 import type { AttackHandlerDeps } from './combatHandlerDeps.js'
 import { executePlayerAttack } from './attackPlayer.js'
 import {
   attackerMissing,
+  logAttackResult,
+  logRejected,
   toWireAttack,
   writeBackAttacker,
   TARGET_STATE_MISSING_MESSAGE,
@@ -118,7 +122,7 @@ type AttackTarget = { readonly instanceId: string; readonly name: string }
 
 /**
  * 반환 `combat:attacked`와 관찰자 `combat:observed`가 공유하는 판정 필드(스펙 §3.3). 두 이벤트를 이 함수
- * 하나로 지어 필드 드리프트를 구조로 막는다. 공격자 본인 정보인 top-level `fumble`은 여기 없다 — 반환
+ * 하나로 지어 필드 드리프트를 구조로 막는다. 공격자 본인 정보인 top-level `fumble`과 `targetHealth`는 여기 없다 — 반환
  * 이벤트만 덧붙인다. 대상이 죽었어도 그 시점 값을 싣는다 — 조회용 키가 아니라 "방금 지목했던 그 개체"의
  * 식별자다.
  */
@@ -208,6 +212,8 @@ function buildObservedEvent(
  *   - 성공 → `[combat:attacked, character:stats]`. 대상이 죽었으면 `world:room`을 마지막에 덧붙인다
  *     (D14 — 이벤트 추가가 아니라 발생 지점 추가. 안 보내면 클라 방 목록에 죽은 몬스터가 남는다).
  *     상태 이벤트라 correlationId를 싣지 않는다(progress:trained 선례).
+ *   - 무기를 떨어뜨렸으면 몬스터·사람 공격 모두 공격 결과와 `character:stats` 사이에 `inventory:updated`,
+ *     `combat:weaponDropped`를 싣는다.
  *   - 공격자가 처치 임무를 받았으면 `character:stats` 바로 뒤, `world:room` 앞에 임무 이벤트를 싣는다. 다른
  *     사람이 받았으면 그 사람의 기여자 통지가 싣는다(monster-kill-quests 스펙 §3.4). 공격자 재조회가 실패해
  *     `error{internal}`로 끝나면 스탯과 함께 임무 이벤트도 빠진다(지금 조립에서는 닿지 않는다).
@@ -239,7 +245,12 @@ export function createAttackHandler(deps: AttackHandlerDeps): CommandHandler {
     if (command.type !== 'combat:attack') return undefined
 
     const prepared = prepareAttack(deps, command, actor)
-    if ('type' in prepared) return prepared
+    if ('type' in prepared) {
+      if (prepared.type === 'error') {
+        logRejected(deps, actor.characterId, prepared.code, prepared.message)
+      }
+      return prepared
+    }
     const attack = registerAttack(deps, prepared)
     const { target } = prepared
     // 대상 종류 분기만 여기 둔다 — 사람 대상의 (9')~(12)는 `attackPlayer.ts`가 실행한다(스펙 §3.1).
@@ -405,13 +416,22 @@ function executeAttack(
       firePlayerDeath: deps.firePlayerDeath,
       ledger: deps.ledgers.for(creature.instanceId),
       growWeaponProficiency: deps.growWeaponProficiency,
+      dropWeapon: deps.dropWeapon,
     }),
   )
   if (!result.ok) {
     // 게이트 실패 — 문구는 게이트가 담당한다(여기서 다시 짓지 않는다). hp·경험치는 불변이고
     // 쿨다운은 (9)에서 **이미 소모됐다**(오라클 순서 — 위 참조).
+    logRejected(deps, actor.characterId, 'rule_rejected', result.reason)
     return withLead(lead, makeErrorEvent('rule_rejected', result.reason, command.id))
   }
+
+  logAttackResult(
+    deps,
+    attack,
+    { id: creature.instanceId, name: creature.name, hp: creature.hpcur },
+    result.outcome,
+  )
 
   // 기여자 통지(G5) — 처치는 이미 확정됐고 기여자 경험치는 사망 seam이 등록했다. 공격자 되쓰기와 무관하므로
   // 아래 공격자 재조회 실패 갈래에 묶이지 않게 여기서 보낸다.
@@ -456,8 +476,15 @@ function finishAttack(
   const events: ServerEvent[] = [
     // 투명 해제 문구는 공격 결과보다 먼저다(오라클 출력 순서).
     ...lead,
-    // 판정 필드는 관찰자 통지와 같은 함수로 짓고, 공격자 본인 정보인 `fumble`만 덧붙인다.
-    { type: 'combat:attacked', ...judgementFields(creature, outcome), fumble: outcome.fumble },
+    // 판정 필드는 관찰자 통지와 같은 함수로 짓고, 공격자 본인 정보인 `fumble`과 체력 막대만 덧붙인다.
+    // 몬스터의 사망 처리는 `hpcur`를 바꾸지 않으므로 여기서 읽어도 마지막 타격 직후의 값이다.
+    {
+      type: 'combat:attacked',
+      ...judgementFields(creature, outcome),
+      fumble: outcome.fumble,
+      targetHealth: outcome.hit ? computeHpBar(creature.hpcur, creature.hpmax) : null,
+    },
+    ...weaponDropEvents(outcome),
     // 되쓰기 후 문서에서 변환한다 — 공격 시작 스냅샷을 쓰면 사망 보상 경험치가 한 박자 늦는다.
     characterStatsEvent(character, now),
     // 처치 임무 결과는 스탯 바로 뒤, 방 뷰 앞이다(monster-kill-quests 스펙 §3.4).

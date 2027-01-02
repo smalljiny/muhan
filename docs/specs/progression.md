@@ -4,7 +4,7 @@
 
 ## 개요
 
-무한의 플레이어 진행은 자동이 아니다. 경험치는 몬스터 처치·퀘스트로 누적되지만 **레벨업은 `수련`(train) 명령으로만** 발생한다 — 수련장(`RTRAIN` 방)에서 직업 매칭·경험치 임계·gold를 모두 충족해야 승급한다. 능력치는 4레벨 주기로만 성장하고, HP/MP는 5초 틱으로 재생하며, 사망은 exp를 깎되 레벨은 유지한다. 최상위는 승급(무적 L100 리셋·초인 L127 고정)으로 이어진다.
+무한의 플레이어 진행은 자동이 아니다. 경험치는 몬스터 처치·임무로 누적되지만 **레벨업은 `수련`(train) 명령으로만** 발생한다 — 수련장(`RTRAIN` 방)에서 직업 매칭·경험치 임계·gold를 모두 충족해야 승급한다. 능력치는 4레벨 주기로만 성장하고, HP/MP는 5초 틱으로 재생하며, 사망은 exp를 깎되 레벨은 유지한다. 최상위는 승급(무적 L100 리셋·초인 L127 고정)으로 이어진다.
 
 이 도메인은 stats-core(#80) 파생 스탯 닫힌 식 resolver의 첫 진행-측 소비자이자, runtime-foundation(#67) WorldClock `register` 확장 지점(seam)의 첫 실소비자(재생 5초 슬롯)다. 새 스케줄러·새 스탯 공식을 만들지 않고 확정된 seam에 얹는다.
 
@@ -20,7 +20,8 @@
 |------|------|------|
 | `shared/progression/tables.ts` | shared | `needed_exp[128]`·`level_cycle[13][10]` 오라클에서 옮겨 적은 테이블 |
 | `shared/progression/expCurve.ts` | shared | `neededExp(level)`(테이블+L127 초과 선형)·`expToLevel(exp)`(역함수) |
-| `shared/progression/index.ts` | shared | 브라우저용 하위 경로(`shared/progression`). `neededExp`만 내보내고 Node 전용 모듈을 끌어오지 않는다 |
+| `shared/progression/index.ts` | shared | 브라우저용 하위 경로(`shared/progression`). `neededExp`, `canTrainHere`, `canUseUpDmg`만 내보내고 Node 전용 모듈을 끌어오지 않는다 |
+| `shared/progression/eligibility.ts` | shared | 직업과 방만 보는 자격 규칙. `canTrainHere(cls, trainingClass)`(수련할 수 있는 자리), `canUseUpDmg(cls)`(잠력격발, 무적 이상). `수련`의 서버 판정은 `train()`이 하고, `canTrainHere`와 결과가 같은지는 `server/progression/trainEligibility.test.ts`가 직업 1~12와 방 9종의 조합으로 고정한다 |
 | `shared/progression/maxResolvers.ts` | shared | `resolveHpMax`/`resolveMpMax`(compute-on-read)·`clampVital` |
 | `shared/progression/levelUp.ts` | shared | `upLevel(char)`/`downLevel(char)` 순수 변이(능력치 성장·최대치 재동기화) |
 | `shared/progression/prestige.ts` | shared | `classifyPrestige`·`invinciblePrestige`·`caretakerPrestige` |
@@ -90,7 +91,7 @@ backfill 시딩은 level과 일치: `level<=1 ? 0 : neededExp(level-1)`(그 레�
 - `mpCurrent += MAX(4, 5 + (int>17 ? 1 : 0) + (class===도술사(5) ? 2 : 0))`
 - 각각 `resolveHpMax`/`resolveMpMax`로 클램프. con=stats[2], int=stats[3].
 
-`RHEALR`(회복실, 비트 13) 방은 정상 재생 후 hp/mp 각 **+100 가산** 적용 후 최종 클램프(순서: 정상재생 → RHEALR +100 → 클램프 1회). `RHEALR` 상수는 `world/roomFlags.ts`에 있다. 처리기는 전투상태 hp·mp를 결과로 갱신하고 라이브 문서에 `applyVitals`로 되써 등록·`markCharacterDirty`로 영속한다(생존 경로당 최대 1회 — pulse 전 문서 대비 hp·mp·statusEffects가 바뀌었을 때만). 첫 pulse는 `INITIAL_HEAL_INTERVAL_SEC=5`로 최초 관측 후 6초에 실행된다(1Hz 평가, `now > lastAt + interval` 엄격 비교). 오라클은 신규 캐릭터가 `LT_HEALS={ltime:t, interval:0}`(command1.c `zero()` → player.c `init_ply`)으로, 기존 캐릭터는 저장된 잔여 대기로 시작하고, 진입 시 `update_ply`·`update_users` 20초 정기 호출(update.c:49-50)·종료 경로에서 평가해 포트와 다르다. 첫 간격은 서버를 시작한 뒤 처음 보는 캐릭터에게만 쓰이고, 다시 로그인하면 남은 일정을 잇는다(#429). 상수는 그대로 두며 초기값·평가 주기 정합은 담당 이슈 미등록이다(OQ1, [combat.md](combat.md) 알려진 차이·후속). 사망 취소 상태(hp 0)도 분기 A 재생으로 회복된다.
+`RHEALR`(회복실, 비트 13) 방은 정상 재생 후 hp/mp 각 **+100 가산** 적용 후 최종 클램프(순서: 정상 재생 → RHEALR +100 → 클램프 1회). `RHEALR` 상수는 `world/roomFlags.ts`에 있다. 처리기는 전투상태 hp·mp를 결과로 갱신하고 라이브 문서에 `applyVitals`로 되써 등록·`markCharacterDirty`로 영속한다(생존 경로당 최대 1회 — pulse 전 문서 대비 hp·mp·statusEffects가 바뀌었을 때만). 첫 pulse는 `INITIAL_HEAL_INTERVAL_SEC=5`로 최초 관측 후 6초에 실행된다(1Hz 평가, `now > lastAt + interval` 엄격 비교). 오라클은 신규 캐릭터가 `LT_HEALS={ltime:t, interval:0}`(command1.c `zero()` → player.c `init_ply`)으로, 기존 캐릭터는 저장된 잔여 대기로 시작하고, 진입 시 `update_ply`·`update_users` 20초 정기 호출(update.c:49-50)·종료 경로에서 평가해 포트와 다르다. 첫 간격은 서버를 시작한 뒤 처음 보는 캐릭터에게만 쓰이고, 다시 로그인하면 남은 일정을 잇는다(#429). 상수는 그대로 두며 초깃값·평가 주기 일치는 담당 이슈 미등록이다(OQ1, [combat.md](combat.md) 알려진 차이·후속). 사망 취소 상태(hp 0)도 분기 A 재생으로 회복된다.
 
 ### PvE 사망 페널티
 

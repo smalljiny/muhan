@@ -10,6 +10,7 @@ import {
   makeFragileCreature,
   makeToughCreature,
   receivedBy,
+  receivedByOthers,
   run,
   sentEventType,
   setup,
@@ -93,6 +94,21 @@ describe('createAttackHandler — 관찰자 전송', () => {
     expect('correlationId' in observed).toBe(false)
     // 공격자 본인에게는 전송 0건 — 반환 이벤트로만 받는다.
     expect(receivedBy(sendToCharacter, 'char-1')).toEqual([])
+  })
+
+  it('대상의 체력 막대는 공격자만 받고 구경꾼에게는 새지 않는다', () => {
+    const { handler, sendToCharacter } = setup({
+      creatures: [makeToughCreature()],
+      others: [observer()],
+      resolveCharacterName: staticNames,
+    })
+
+    const events = run(handler, attackCommand('고블린'))
+
+    expect(events[0]).toMatchObject({ targetHealth: { cells: 15, tier: 'cyan' } })
+    const others = receivedByOthers(sendToCharacter, 'char-1')
+    expect(others.length).toBeGreaterThan(0)
+    expect(JSON.stringify(others)).not.toContain('targetHealth')
   })
 
   it('빗맞음도 hit:false인 combat:observed를 보낸다 (D4)', () => {

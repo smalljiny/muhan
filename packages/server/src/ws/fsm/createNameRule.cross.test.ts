@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import { CHARACTER_NAME_MAX, serverEventSchema } from 'shared'
-import { CREATE_PROMPT_IDS, decideCreateInput, type CreateProgress } from './sessionFsm.js'
+import { CREATE, openSelect } from './characterRequests.testutil.js'
 
 /**
- * 생성 이름 규칙 교차 검증 — 캐릭터 생성(createNameSchema)과 chat:said.speakerName이 같은 이름에
+ * 생성 이름 규칙 교차 검증 — 캐릭터 생성(checkCharacterName)과 chat:said.speakerName이 같은 이름에
  * 같은 판정을 내는지 강제한다. 생성에서 통과한 이름이 채팅 화자 이름 계약에서 거부되거나 그 반대면
  * 저장된 캐릭터가 말할 때 아웃바운드 계약을 깬다. 모든 입력은 앞뒤 일반 공백이 없다(trim 차이 배제).
  *
@@ -74,14 +74,10 @@ const CASES: readonly (readonly [string, string])[] = [
   ['41자 이름', '가'.repeat(CHARACTER_NAME_MAX + 1)],
 ]
 
-function createAdvances(name: string): boolean {
-  const progress: CreateProgress = { step: 'name', collected: {} }
-  const decision = decideCreateInput(progress, {
-    type: 'session:reply',
-    promptId: CREATE_PROMPT_IDS.name,
-    value: name,
-  })
-  return decision.kind === 'advance'
+async function createAccepts(name: string): Promise<boolean> {
+  const s = openSelect()
+  await s.send({ ...CREATE, name })
+  return s.auth.createCharacter.mock.calls.length === 1
 }
 
 function speakerNameAccepted(name: string): boolean {
@@ -95,13 +91,13 @@ function speakerNameAccepted(name: string): boolean {
 }
 
 describe('생성 이름·chat:said.speakerName 판정 일치(안쪽 공백·이어진 결합 문자 제외)', () => {
-  it('입력 표는 정상·거부 판정을 모두 포함한다', () => {
-    const verdicts = CASES.map(([, name]) => createAdvances(name))
+  it('입력 표는 정상·거부 판정을 모두 포함한다', async () => {
+    const verdicts = await Promise.all(CASES.map(([, name]) => createAccepts(name)))
     expect(verdicts).toContain(true)
     expect(verdicts).toContain(false)
   })
 
-  it.each(CASES)('%s: 생성 advance 여부와 speakerName 통과 여부가 같다', (_label, name) => {
-    expect(createAdvances(name)).toBe(speakerNameAccepted(name))
+  it.each(CASES)('%s: 생성 수락 여부와 speakerName 통과 여부가 같다', async (_label, name) => {
+    expect(await createAccepts(name)).toBe(speakerNameAccepted(name))
   })
 })

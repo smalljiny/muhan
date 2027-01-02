@@ -37,7 +37,7 @@
 // 모두 bounceMessages.ts 표 하나가 그린다(describeEquipEvent 경유).
 // 아이템 이벤트(item:*·inventory:removed)의 문구는 describeItemEvent.ts가 맡는다(#224 G7). 착용 이벤트
 // (item:equipped 등·inventory:updated)와 inventory:snapshot{equipment}는 describeEquipEvent.ts가 맡는다(v27).
-// 입퇴장·오류·해석하지 못한 입력과 줄을 쓰지 않는 시스템·세션 이벤트는 describeSystemEvent.ts가 맡는다.
+// 입퇴장·배회 몬스터의 등장과 퇴장·오류·해석하지 못한 입력과 줄을 쓰지 않는 시스템·세션 이벤트는 describeSystemEvent.ts가 맡는다.
 // 문 명령 결과·관찰(world:doorResult·world:doorObserved)의 문구는 describeDoorEvent.ts가 맡는다(#272).
 // 직업 기술 결과·관찰·만료(skill:*) 문구는 describeSkillEvent.ts가 맡는다(class-self-buff-skills).
 // 상점의 빈 품목·결과·관찰(shop:list·shop:result·shop:observed)의 문구는 describeShopEvent.ts가 맡는다(shop-commands).
@@ -113,6 +113,7 @@
 // - fled `당신은 줄행랑을 칩니다.` / failed `당신은 겁에 질려 다리가 떨어지지 않습니다!` / bounced는 reason 그대로.
 // - expLost > 0이면 뒤에 공백 하나를 두고 `당신은 도망을 간 댓가로 <expLost> 만큼의 경험치를 잃었습니다.`를 잇는다
 //   (이벤트 하나에 로그 한 행 — item:gotGold 선례).
+// combat:weaponDropped(본인 무기 떨굼)는 오라클(command5.c) 문구 `당신은 무기를 떨어뜨렸습니다.`를 쓴다.
 // world:hid(본인 숨어 결과)는 오라클(command5.c hide()) 문구를 한 줄로 쓴다. 원문은 시도 문장 뒤 성공 문장을
 // 줄바꿈으로 잇지만 로그 한 행이라 공백 하나로 잇는다(item:gotGold 선례).
 // - 성공 `당신은 애써 숨어보려고 합니다. 당신은 성공적으로 숨었습니다.` / 실패 `당신은 애써 숨어보려고 합니다.`
@@ -136,7 +137,9 @@
 // - 성공 `<actor>이/가 자신의 혈도를 짚으며 힘을 끌어들입니다.` / 실패 `<actor>이/가 잠력격발을 시도합니다.`
 // combat:upDmgExpired(잠력격발 만료)는 오라클 만료 문구 `당신의 기가 빠져나갑니다.`를 쓴다.
 // character:stats(스탯 스냅샷)는 로그 줄을 쓰지 않는다 — null을 돌려준다. 값은 스탯 패널이 보여 준다
-// (inventory:snapshot{entry} 선례). character:spells(배운 주문 목록)도 상태 동기화라 null이다.
+// (inventory:snapshot{entry} 선례). character:spells(배운 주문 목록)와 combat:state(싸움 상태)도 상태
+// 동기화라 null이다.
+// map:result(지역 지도)도 null이다. 지도 화면이 그린다.
 // 채팅 발화·채널 결과 문구는 describeChatEvent.ts가 맡는다.
 // character:options(설정 목록)도 null이다. 표와 바뀐 것만 적은 줄은 gameLogRows.ts와 logTable.ts가 만든다.
 // 계정 명령 결과 문구(설정/해제 결과·작별·저장 완료)는 describeAccountEvent.ts가 맡는다.
@@ -159,6 +162,7 @@ import { describeChatEvent } from './describeChatEvent'
 import { describeAccountEvent } from './describeAccountEvent'
 import { describeClassChangeEvent } from './describeClassChangeEvent'
 import { describeTitleDescriptionEvent } from './describeTitleDescriptionEvent'
+import { describeAdminEvent } from './describeAdminEvent'
 import { describeAliasEvent } from './describeAliasEvent'
 import { describeBankEvent } from './describeBankEvent'
 import { describeDoorEvent } from './describeDoorEvent'
@@ -260,7 +264,9 @@ export function describeEvent(
   if (
     event.type === 'character:stats' ||
     event.type === 'character:spells' ||
-    event.type === 'character:options'
+    event.type === 'combat:state' ||
+    event.type === 'character:options' ||
+    event.type === 'map:result'
   ) {
     return null
   }
@@ -305,6 +311,8 @@ export function describeEvent(
   if (statUpgradeText !== undefined) return statUpgradeText
   const fingerText = describeFingerEvent(event)
   if (fingerText !== undefined) return fingerText
+  const adminText = describeAdminEvent(event)
+  if (adminText !== undefined) return adminText
   const voteText = describeVoteEvent(event)
   if (voteText !== undefined) return voteText
   const doorText = describeDoorEvent(event)
@@ -391,6 +399,9 @@ function describeCombatEvent(
   }
   if (event.type === 'combat:flee') {
     return describeCombatFlee(event)
+  }
+  if (event.type === 'combat:weaponDropped') {
+    return '당신은 무기를 떨어뜨렸습니다.'
   }
   return describePvpEvent(event)
 }

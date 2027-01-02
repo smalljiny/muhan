@@ -56,7 +56,7 @@ describe('§8.8 완료 통지 실패로 잔류한 스냅샷의 hydrate 측 귀�
     docs.set(FILLER_A, makeCharacter({ _id: FILLER_A }))
 
     const clock = new FakeClock()
-    const saveLogger = { error: vi.fn() }
+    const saveLogger = { error: vi.fn(), info: vi.fn() }
     const tracker = new DirtyTracker()
     const queue = new AsyncWriteQueue(
       {

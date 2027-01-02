@@ -14,7 +14,7 @@
 
 **범위 밖**(후속 토픽):
 
-- 세션 쿠키 검증, 세션 FSM(`characterSelect→create→command`), prompt/response 다단 대화: **T2로 구현됨**([`auth-session.md`](auth-session.md))
+- 세션 쿠키 검증, 세션 FSM(`characterSelect→command`): **T2로 구현됨**([`auth-session.md`](auth-session.md))
 - 재연결, 세션 레지스트리, 상태 복원: T3
 - 실제 124 게임 명령 핸들러: 후속 명령 구현 토픽
 - 브로드캐스트 채널: 월드 상태 엔진 에픽
@@ -28,7 +28,7 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 89`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다. 다른 기준 문서는 와이어 설명에 번호를 붙이지 않는다. 병합 이력을 적을 때만 예외다. 올린 기록은 [`protocol-history.md`](protocol-history.md)에 적는다. Decisions의 `프로토콜: N → M` 행은 예전 결정의 기록이고 새로 더하지 않는다. 번호를 올릴 때는 `version.ts`의 값과 주석, `version.test.ts`·`index.test.ts`의 기대값, 이 문단의 번호를 고치고 이력 문서의 맨 위에 항목을 더한다.
+**`version.ts`** — `PROTOCOL_VERSION = 104`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다. 다른 기준 문서는 와이어 설명에 번호를 붙이지 않는다. 병합 이력을 적을 때만 예외다. 올린 기록은 [`protocol-history.md`](protocol-history.md)에 적는다. Decisions의 `프로토콜: N → M` 행은 예전 결정의 기록이고 새로 더하지 않는다. 번호를 올릴 때는 `version.ts`의 값과 주석, `version.test.ts`·`index.test.ts`의 기대값, 이 문단의 번호를 고치고 이력 문서의 맨 위에 항목을 더한다.
 
 명령과 이벤트의 목록, 버전 이력은 따로 둔다.
 
@@ -54,7 +54,7 @@
 
 1. 정원 점유(`reserve`)부터 반납 연결과 `destroyed` 확인까지 `await`가 없다.
 2. 소켓이 열리면 컨텍스트 등록 → 정원 반납 연결 → 유량 제한기 → 하트비트 → 데드라인 → `pong` → `system:hello` 예약 → `message` → `close` 순서로 붙는다. `close` 리스너 셋도 이 순서로 돈다.
-3. 유량 검사는 파싱과 줄 세우기보다 먼저, 동기로 한다.
+3. 유량 검사는 파싱과 줄 세우기보다 먼저, 동기로 한다. 닫기로 한 연결(`ctx.closed`)의 프레임은 유량 검사보다도 먼저 버린다.
 4. `close`는 `ctx.closed`를 가장 먼저 세운다.
 5. `getConfig()`는 쓰는 시점에 읽는다. 앱을 만들 때 미리 읽지 않는다.
 
@@ -77,7 +77,7 @@
 
 ### 앱 연결 (`packages/server/src/app.ts`)
 
-`buildApp(deps?)`는 `/health` REST 다음에 `registerWebsocket(app)`을 무조건 호출한다. `deps.https`(`node:https` `ServerOptions`)를 넘기면 Fastify가 https 서버를 만들어 `wss` 종단을 지원한다(TLS-ready pass-through). Fastify 타입 오버로드가 http 경로에서 https 키를 거부하므로 두 경우를 분기한다. dev는 평문 loopback을 쓰므로 기본은 미주입이다.
+`buildApp(deps?)`는 `/health` REST 다음에 `registerWebsocket(app)`을 무조건 호출한다. `deps.https`(`node:https` `ServerOptions`)를 넘기면 Fastify가 https 서버를 만들어 `wss` 종단을 지원한다(TLS-ready pass-through). Fastify 타입 오버로드가 http 경로에서 https 키를 거부하므로 두 경우를 분기한다. dev는 평문 loopback을 쓰므로 기본은 미주입이다. `deps.trustProxy`가 참이면 바로 앞의 프록시가 적은 접속 주소를 믿고, `deps.httpRateLimit`을 주면 `/game`의 업그레이드를 포함한 HTTP 요청을 IP마다 세어 막는다. 둘의 기준은 [`auth-session.md`](auth-session.md)의 「IP별 요청 제한」이다.
 
 `registerWebsocket(app)`은 먼저 `@fastify/websocket`을 `{ options: { maxPayload: MAX_FRAME_BYTES } }`로 등록한다. 그다음 별도의 encapsulated 플러그인에서 `/game` 라우트를 `{ websocket: true }`로 마운트한다. 이렇게 하면 "라우트보다 먼저 플러그인 등록" 관례를 top-level await 없이 지킬 수 있다. `verifyClient`는 쓰지 않는다(transport-only). `MAX_FRAME_BYTES`는 프로토콜 레이어(`maxPayload`)에서 강제하므로, 버퍼가 다 차기 전에 초과 프레임을 1009 close로 거부한다. 핸들러 안에서 크기를 재면 이미 버퍼링된 뒤라 방어가 되지 않는다. 등록 옵션에 `errorHandler`를 주지 않으므로, 연결된 소켓의 `'error'`(maxPayload 초과, 잘못된 프레임, 피어 ECONNRESET 등)는 `@fastify/websocket` 기본 핸들러가 받는다. 기본 핸들러는 요청 로거로 기록한 뒤 `socket.terminate()`를 호출한다. 이 경우 `ws`가 close 프레임(1009 등)을 먼저 쓰고 `'error'`를 내므로 close 코드는 terminate 전에 전송된다. 다만 실제 TCP에서 쓰기가 끝나기 전에 소켓이 끊기면 클라이언트는 1006을 받을 수 있다.
 
@@ -118,7 +118,7 @@
 
 **바인딩 신원 가드 (dispatch 직전)** — `ctx.state === command`만 확인해서는 부족하다.
 
-- 서버가 주도하는 종료(같은 캐릭터 재로그인 evict, grace 만료, shutdown 정리)의 teardown은 transport만 정리한다(`cleanupConnection` + `socket.close`). 옛 `ctx`의 `state`·`boundCharacterId`는 되돌리지 않는다. `ctx.closed`도 소켓 `'close'` 이벤트(별개 리스너, 다음 tick)가 와야 `true`가 된다.
+- 서버가 주도하는 종료(같은 캐릭터 재로그인 evict, grace 만료, shutdown 정리)의 teardown은 transport만 정리한다(`cleanupConnection` + `socket.close`). 옛 `ctx`의 `state`·`boundCharacterId`는 되돌리지 않는다. `ctx.closed`도 소켓 `'close'` 이벤트(별개 리스너, 다음 tick)가 와야 `true`가 된다. 계정 제한(`restricted`)만 닫기 전에 먼저 세운다.
 - 그 사이에 이미 버퍼된 프레임의 `'message'`가 발생할 수 있다. 그러면 밀려난 옛 소켓이 `command` 상태와 바인딩 키를 그대로 가진 채 dispatch에 도달한다.
 - 라이브 레지스트리는 `characterId`를 키로 쓰므로, 그 명령은 **새 세션의** 엔트리를 변경한다(이동, gold 소비). 세션 신뢰 경계를 침범하는 것이다.
 
@@ -142,12 +142,12 @@ if (!isCurrentBinding || ctx.closed) break   // 조용히 무시, idle 재-arm �
 1. `readStringField(parsed, 'type')`이 없으면 `error{unknown_type}`(상관 키 없음).
 2. `registry.get(type)`이 실패하면 `error{unknown_type}`. 등록되지 않았거나 알 수 없는 type을 막는 **allowlist 가드**다. 받은 `type`이 64자(`CORRELATION_ID_MAX`) 이하면 오류 문구에 그 이름을 싣고, 넘으면 이름을 뺀 `등록되지 않은 명령 type이다`만 보낸다. 레지스트리가 plain object가 아니라 실제 `Map`이라 `get('__proto__')`가 prototype 속성에 닿지 않고 undefined를 반환한다. 그래서 prototype-pollution 우회가 원천적으로 막힌다.
 3. `clientCommandSchema.safeParse`가 실패하면 `error{bad_payload}`. 등록된 type이지만 payload가 잘못된 경우다. discriminator가 등록된 type인지 확인한 뒤 파싱하므로 정확히 그 variant를 검증한다(shared 계약이 단일 출처).
-4. `permission.check(command, actor)`가 false이면 `error{forbidden}`(E3-4). 검증을 통과한 명령(`parseResult.data`)만 권한 판정에 넘긴다. 순서는 payload 검증 다음, 핸들러 이전이다. E3 permissive 어댑터는 항상 allow하므로 지금 이 레이어는 inert다(회귀 없음).
+4. `permission.check(command, actor)`가 false이면 `error{forbidden}`(E3-4). 검증을 통과한 명령(`parseResult.data`)만 권한 판정에 넘긴다. 순서는 payload 검증 다음, 핸들러 이전이다. E3 permissive 어댑터는 항상 allow하므로 지금 이 레이어는 inert다(회귀 없음). 관리 명령의 권한은 처리기가 본다([`admin-commands.md`](admin-commands.md)).
 5. `permission.check`나 `handler(command, actor)`가 throw하면 `error{internal}`. 권한 판정과 핸들러의 예외를 같은 try/catch 격리 경계에서 잡아 소켓을 살려 둔다. `check`가 false를 반환하면 `forbidden`, throw하면 `internal`로 구분한다. throw하는 실제 어댑터(E5)의 예외가 dispatch 밖으로 빠져나가 correlationId를 잃지 않게 하려는 격리다.
 
 상관 키 `id`는 type 판별 직후, payload 검증 전에 `readEchoableId`로 꺼낸다(빈 문자열도 유효하므로 `typeof`로 판별). 그래서 `bad_payload`·`forbidden`·`internal` 응답에도 상관 키를 실어, 클라이언트가 어느 요청이 실패했는지 짝지을 수 있다. `unknown_type`은 type 판별 이전 단계라 상관 키를 싣지 않는다. `makeErrorEvent()`는 `correlationId`가 있을 때만 키를 넣는다(undefined 키 금지).
 
-**상관 키의 상한** (#338) — `id`는 64자까지 받는다. 넘으면 스키마가 거부하고, 라우터도 검증 전에 꺼낸 값을 없는 것으로 보므로 응답은 `correlationId` 없는 `error{bad_payload}` 하나다. 핸들러는 부르지 않는다. 캐릭터를 고르기 전 단계의 명령(`session:reply`·`session:selectCharacter`)은 라우터 대신 세션 FSM이 검증하므로 `correlationId` 없는 `error{session_state}`로 거부된다. 64자를 넘는 `id`를 보낸 쪽은 실패를 요청과 짝지을 수 없다.
+**상관 키의 상한** (#338) — `id`는 64자까지 받는다. 넘으면 스키마가 거부하고, 라우터도 검증 전에 꺼낸 값을 없는 것으로 보므로 응답은 `correlationId` 없는 `error{bad_payload}` 하나다. 핸들러는 부르지 않는다. 캐릭터를 고르는 상태의 명령은 라우터 대신 세션 FSM이 검증한다. `session:selectCharacter`는 `correlationId` 없는 `error{session_state}`로, `session:createCharacter`와 `session:deleteCharacter`는 `correlationId` 없는 `error{bad_payload}`로 거부된다. 64자를 넘는 `id`를 보낸 쪽은 실패를 요청과 짝지을 수 없다.
 
 `createCommandRegistry(channelPort, deps?)`는 무인증 `debug:echo`와 자유채팅 `chat:message`(→ `createChatHandler(channelPort, resolveSpeakerName)` 클로저)를 무조건 연결한다. 화자 이름 출처는 `deps.chat.resolveSpeakerName`이고, `chat` 미주입이면 항상 미해석 리졸버를 써서 chat 명령은 handled로 끝나되 발화는 전달되지 않는다. `plugin.ts`는 묶음 파생 바인딩 하나(`wiring.liveWorldBinding`)인 라이브 월드의 `resolveCharacterName`을 주입한다(`ws/commandRegistryDeps.ts` `buildGameCommandDeps`). 라이브 월드가 없으면 `chat`을 싣지 않는다. E3-4부터 `channelPort`는 필수 파라미터다. 레지스트리 팩토리가 어댑터를 소유하지 않고, `registerWebsocket`이 default를 주입한다. 또 모듈 싱글턴이던 레지스트리를 `registerWebsocket` 스코프로 옮겼다. 레지스트리는 의도적으로 `clientCommandSchema`보다 좁은 런타임 디스패치 집합이다. `system:ready`는 스키마에 있지만 핸드셰이크가 `pass` 전에 소비하므로 등록하지 않는다. 새 핸들러를 넣으면 반드시 `clientCommandSchema`에도 variant를 추가해야 한다. 스키마에 없는 type의 핸들러는 `safeParse`가 매칭하지 못해 언제나 `bad_payload`로 떨어진다.
 
@@ -159,6 +159,7 @@ export interface GameCommandDeps {
   readonly social?: SocialChatDeps // chat:global·chat:tell·chat:reply·chat:ignore
   readonly move?: MoveHandlerDeps
   readonly train?: TrainHandlerDeps
+  readonly titleDescription?: TitleDescriptionHandlerDeps // character:showTitle·setTitle·clearTitle·setDescription
   readonly study?: StudyHandlerDeps
   readonly teach?: TeachHandlerDeps
   readonly attack?: AttackHandlerDeps
@@ -249,10 +250,10 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 
 ## 제약사항
 
-- **인증·세션은 T2에서 구현됨** — E3-1 handshake 자체는 transport-only다. 세션 쿠키 검증, Origin 체크, `SessionAuthPort`, `preValidation` 훅, 세션 FSM(`characterSelect→create→command`), prompt/response 다단 대화는 T2([`auth-session.md`](auth-session.md))가 이 계층에 더했다. 평문→해시 비밀번호 교체는 Firebase Auth에 위임해(발급은 E5) 해소했다. checkdouble 동시접속 방어는 T3 세션 레지스트리 경계다.
+- **인증·세션은 T2에서 구현됨** — E3-1 handshake 자체는 transport-only다. 세션 쿠키 검증, Origin 체크, `SessionAuthPort`, `preValidation` 훅, 세션 FSM(`characterSelect→command`)은 T2([`auth-session.md`](auth-session.md))가 이 계층에 더했다. 평문→해시 비밀번호 교체는 Firebase Auth에 위임해(발급은 E5) 해소했다. checkdouble 동시접속 방어는 T3 세션 레지스트리 경계다.
 - **재연결은 T3** — 세션 레지스트리와 상태 복원(onReconnect)은 이 토픽에 없다.
-- **실 게임 명령 핸들러는 후속 토픽** — 이 계층은 5 인자 패턴 스키마와 무인증 `debug:echo` 하나만 연결한다. 실제 124 게임 명령(이동, 전투, 마법, 아이템, 소셜, DM) 핸들러와 명령→구조화 이벤트 매핑은 후속 명령 구현 토픽에서 한다. 어떤 실게임 command가 "직접 응답 있음(질의형)"이라 correlationId를 돌려줘야 하는지도 그때 정한다.
-- **다단 대화 payload 없음** — `payloads.ts`는 4패턴(무인자/대상+서수/대상+보조대상/자유텍스트)만 정의한다. 5번째인 prompt/response 다단 payload는 T2 경계다.
+- **실 게임 명령 핸들러는 후속 토픽** — 이 계층은 5 인자 패턴 스키마와 무인증 `debug:echo` 하나만 연결한다. 실제 124 게임 명령(이동, 전투, 마법, 아이템, 소셜, DM) 핸들러와 명령→구조화 이벤트 매핑은 후속 명령 구현 토픽에서 한다. 어떤 실 게임 command가 "직접 응답 있음(질의형)"이라 correlationId를 돌려줘야 하는지도 그때 정한다.
+- **다단 대화 payload 없음** — `payloads.ts`는 4패턴(무인자/대상+서수/대상+보조대상/자유텍스트)만 정의한다. 여러 값을 묻는 일은 화면이 모아 한 명령으로 보낸다(캐릭터 만들기).
 - **`debug:echo`는 무권한 노출** — 진단과 파이프라인 검증 전용이다. 프로덕션 빌드에서 제거할지, 플래그로 게이트할지는 후속 하드닝에서 다시 검토한다.
 - **`WS_HEARTBEAT_PONG_TIMEOUT_MS`는 미소비 예약 seam** — 현재 단일 인터벌 모델에서 pong별 실질 마감은 `PING_INTERVAL`이다. 이 필드를 낮춰도 종료 타이밍은 바뀌지 않는다.
 - **TLS는 TLS-ready pass-through만** — `buildApp`이 `https` 서버 옵션을 Fastify로 그대로 넘겨 `wss`를 지원한다. dev는 평문 loopback `ws`를 쓴다. 프로덕션 TLS 종단 지점(Fastify https vs 리버스 프록시)과 하트비트 인터벌 확정값(프록시 idle timeout 75% 규칙)은 배포/인프라 토픽에서 다시 조정한다.
@@ -300,12 +301,12 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 | 프로토콜: 48 → 49 (#37 감정표현과 전 서버 공지) | `chat:emote` 삭제, `chat:action` 명령, `chat:acted`·`chat:notice` 이벤트 variant와 `chat:said` 채널 축소를 모르는 클라이언트를 핸드셰이크에서 막는다. 병행 토픽 class-self-buff-skills가 먼저 48을 써서 develop + 1로 다시 매겼다 |
 | 끝의 게이트: 방 안 몬스터와 전투 중이고 `now < nextAttackAt + 20`이면 남은 초(올림)로 대기 문구를 낸다 (#206) | 원본 c5:1085-1091 그대로다. `nextAttackAt`이 원본 `LT(LT_ATTCK)`에 해당한다 |
 | 끝의 종결: 핸들러는 `[session:farewell]`만 돌려주고 plugin이 송신 뒤 `resolveDisconnect(binding, 'quit')`로 grace 없이 끝낸다 (#206) | 종결의 단일 수렴점과 저장·점유 해제 어댑터를 그대로 쓰고 plugin 변경을 두 줄로 줄인다. 송신 뒤 종결이라 farewell이 close보다 먼저 간다 |
-| 저장: 전투상태 hp·mp를 얹은 라이브 문서를 register·마킹하고 `saveNow`(동기 쓰기)를 쓰지 않는다 (#206) | 동기 쓰기는 수락 대기 엔트리를 막지 못하는 틈이 있다. 원본도 실패 때 같은 문구를 내므로 관찰 결과가 같다 |
+| 저장: 전투상태 hp·mp를 반영한 라이브 문서를 register·마킹하고 `saveNow`(동기 쓰기)를 쓰지 않는다 (#206) | 동기 쓰기는 수락 대기 엔트리를 막지 못하는 틈이 있다. 원본도 실패 때 같은 문구를 내므로 관찰 결과가 같다 |
 | 설정 무인자·미지정 키는 서버가 목록만 돌려주고, 해제 무인자·미지정 키는 클라이언트가 원문으로 로컬 거부한다 (#206) | 원본 분기 그대로다. 해제의 두 문구는 상태를 보지 않는 고정 문구다 |
 | 패거리귀환: optional `familyRecall`, 패거리원일 때만 켜고 해체 때 끄지 않는다. 귀환 목적지는 `3300 + (family?.id ?? 0)`, "이미 광장" 판정이 먼저다 (#206) | 원본 PFRTUN(58)·c1:782-815 순서다. 원본은 해체 때 PFAMIL만 끈다 |
 | 수동공격: 설정·해제 모두 원문만 내고 상태를 남기지 않는다 (#206) | 원본에서 PNOAAT를 읽는 곳이 주석 처리돼 효과가 없다 |
 | 나머지 설정 키와 설정 도움말 줄은 이식하지 않는다 (#206) | 소비자가 없거나 웹 UI가 대체했다. 효과 없는 원문은 사용자를 속인다 |
-| 암호·목매달기: 와이어 없이 클라이언트가 계정·캐릭터 선택 화면 안내 문구로 로컬 거부한다 (#206) | 게임 비밀번호가 없고, 게임 안 삭제 대화는 FSM 전이를 새로 만들어야 한다 |
+| 암호·목매달기: 와이어 없이 클라이언트가 계정·캐릭터 선택 화면 안내 문구로 로컬 거부한다 (#206) | 게임 비밀번호가 없고, 삭제는 캐릭터를 고르는 상태에서만 받는다 |
 | 계정 와이어·표시는 `accountCommands.ts`·`accountEvents.ts`·`describeAccountEvent.ts`에 두고 원래 파일에는 union 등록만 남긴다 (#206) | `events.ts`·`commands.ts`·`describeEvent.ts`가 800줄 상한에 가깝다 |
 | 이벤트 정의는 이벤트 이름의 영역별 파일에 두고 `events.ts`에는 합집합 등록과 재수출만 둔다. 예외로 `character:stats`는 `progressEvents.ts`에 둔다 (#396) | `events.ts`가 800줄 상한에 닿으면 이벤트를 더할 수 없다. 기존 영역별 파일과 같은 기준이라 찾기 쉽고, `character:stats`는 `progress:trained`와 능력치 튜플 `wireStatsSchema`를 함께 쓴다 |
 | 초기 이벤트는 합집합에 스키마 이름을 한 줄씩 등록하고 묶음 튜플을 만들지 않는다 (#396) | 합집합 순서를 그대로 둘 수 있고 여유 줄이 충분하다 |
@@ -314,15 +315,15 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 | 줄임말·줄은 하위 토픽으로 나눈다 (#206) | 영속 필드·확장 엔진·연쇄 실행을 함께 정해야 하고 다른 동사와 공유하는 코드가 거의 없다. 하위 토픽 command-aliases가 v50에서 이식했다([`command-aliases.md`](command-aliases.md)) |
 | 전역 채널 명령: 새 명령 `chat:global{channel}`로 받고 `chat:message.channel`에서 `broadcast`를 뺀다 (#37) | 전역 채널은 게이트·비용·응답(거부·stats)이 있어 fire-and-forget인 `ChannelPort`와 성격이 다르다. 옛 경로를 남기면 게이트 없는 우회로가 된다. `chat:said`는 그대로 써서 표시·가림 계약을 하나로 둔다 |
 | 전역 fan-out 위치: `ChannelPort`를 거치지 않고 `ws/globalChatBroadcast.ts`가 `liveRegistry.list()` + `sendToCharacter`로 보낸다 (#37) | 방 어댑터는 방 점유자 집합이 단위다. 전역은 접속자 전원이 단위이고 수신 필터가 다르다. `sendToCharacter`가 미등록·정리된 소켓을 건너뛰므로 link-dead 처리가 따로 필요 없다 |
-| 비용 곡선과 hp: `dc_table`·초인 가중·SUB_DM 면제를 그대로 이식하고, hp는 전투상태 권위값에서 빼고 `commitRefreshedCharacter`로 확정한다 (#37) | 콘텐츠다. 세션 중 hp 권위가 전투상태라 문서만 고치면 다음 되쓰기가 덮는다. 차감 뒤 hp ≥ 1이라 사망 경로가 없다 |
+| 비용 곡선과 hp: `dc_table`·초인 가중·SUB_DM 면제를 그대로 이식하고, hp는 전투상태 기준값에서 빼고 `commitRefreshedCharacter`로 확정한다 (#37) | 콘텐츠다. 세션 중 hp 기준 상태가 전투상태라 문서만 고치면 다음 되쓰기가 덮는다. 차감 뒤 hp ≥ 1이라 사망 경로가 없다 |
 | 일일한도: 판정하지 않고 `CHANNEL_METADATA`의 `dailyLimit: 10` 선언도 지운다 (#37) | 원본은 PBRSND 보유자에게만 걸고 PBRSND를 켜는 게임 경로가 없다. 기준 시각 `all_broad_time`은 전역 공지를 들일 때 다시 봤고 계속 판정하지 않는다([`social-chat.md`](social-chat.md), v49) |
 | 비용 기준 시각: 세션 연결 단위 `lastGlobalAt`(잡담·환호 공유, 처음은 null → 비용 2) (#37) | 원본 `broad_time[fd]`는 fd 배열이고 두 함수가 공유한다. 재접속하면 새 fd라 초기화된다 |
 | 외침 인접 전파: 출구의 목적 방을 중복 없이 모으고 현재 방을 뺀다. 닫힌 문도 포함하고 본문은 동사를 뗀 텍스트다 (#37) | 1홉 익명 전파는 콘텐츠다. 중복 송신·되돌이 출구·동사 섞임은 원본 구현 결함이다. 문 상태를 보지 않는 것은 원본 규칙이다 |
 | 표현: `chat:message{channel: 'pose'}`로 방 채널을 타고 가림·은신 해제는 말과 같다 (#37) | 원본 `emote`는 방 방송 하나다. 기존 방 채널 seam을 쓰면 투명 가림이 그대로 적용된다. 감정표현은 `chat:action`(v49)이라 섞지 않는다 |
 | 표시와 가림: `chat:said`는 `화자: 본문` 행으로 그리고 채널은 분류 이름(말·외침·표현·잡담·환호)으로 보인다. 전역 채널은 가리지 않고, `chat:told`는 발신자가 대상에게 투명이면 이름을 null로 보내 "누군가"로 그린다 (#37) | 화자를 본문과 다른 요소로 그리는 규칙(#237)을 지킨다. 원본 잡담은 `%s`라 가림이 없고(c4:550), 이야기 수신 문구는 `%M`이라 가림이 있다(c4:466) |
 | 접속 단위 상태: 거부 목록·대답 상대·마지막 전역 발화 시각을 `WeakMap<ConnectionContext, …>`에 두고 `resolveConnection(characterId)`로 찾는다 (#37) | 원본 세 값은 접속 구조체·fd 배열에 있어 접속이 끝나면 사라진다. 연결 객체에 묶으면 종료 훅 없이 수명이 맞고, 저장 대상이 되지 않는다 |
-| 운영자 도청: 이식하지 않는다 (#37) | 수신자 조건(PEAVES)을 켜는 설정이 운영자용으로 빠졌고 포트에 운영자 도구가 없다 |
-| 수신 거부 저장: 캐릭터 문서 optional `noTells`·`noBroadcast`·`noCheer`, 키 부재 = 꺼짐 (#37) | 원본 비트는 플레이어 파일에 저장된다. 비트 의미(켜면 안 들음)를 이름에 그대로 둔다 |
+| 운영자 도청: 이식하지 않는다 (#37) | 수신자 조건(PEAVES)을 켜는 설정이 운영자용으로 빠졌다. 포트의 관리 명령([`admin-commands.md`](admin-commands.md))에도 도청은 없다 |
+| 수신 거부 저장: 캐릭터 문서 optional `noTells`·`noBroadcast`·`noCheer`, 키 없음 = 꺼짐 (#37) | 원본 비트는 플레이어 파일에 저장된다. 비트 의미(켜면 안 들음)를 이름에 그대로 둔다 |
 | 설정·해제 의미: 설정은 토글, 해제는 끄기. 해제 키는 이야기·잡담 듣기거부 둘뿐이고 환호 해제는 미지정 키다 (#37) | 원본 c5:926-935·993-996·1045-1048·1062 그대로다 |
 | 채팅 와이어·표시는 `chatCommands.ts`·`chatEvents.ts`·`describeChatEvent.ts`에 두고 원래 파일에는 union 등록·재노출·위임만 남긴다 (#37) | 상한 근접 파일에 새 스키마를 넣지 않는다(#206 선례) |
 | 이야기 대상 찾기: 완전 일치(ASCII 대소문자 무시) 우선, 없으면 라이브 등록 순서의 마지막 접두 일치. class < DM 발신자에게서 `dmInvisible` 대상을 뺀다 (#37) | 원본 c4:409-420의 fd 순서를 등록 순서로 옮긴다. 대상·주문명 규칙과 다른 세 번째 규칙이라 따로 둔다 |
@@ -338,7 +339,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 | 본문: 제거 대상·금지 집합은 그대로 두고 빈 판정만 Default_Ignorable 전체와 `U+2800`으로 넓힌다 (#304) | 변이 선택자·ZWJ·태그 문자는 정상 이모지에 쓰여 지우면 깨진다. 남은 위험은 보이는 글자가 없는 빈 줄이고 빈 판정이 막는다 |
 | 저장된 캐릭터 이름: 마이그레이션이나 송출 때 재검증을 두지 않는다 (#304). 우편·메모의 보낸이, 게시판의 올린이, 패거리 목록의 두목 이름은 송출 때 정리한다 | 운영 배포 전이라 실데이터가 없다. 저장 이름을 거부할지 정규화할지는 운영 배포 절차와 함께 정한다. 그 전까지는 새 집합에 걸리는 이름이 저장돼 있으면 그 이름을 실은 프레임을 클라이언트가 버린다 |
 | 월드 데이터 이름: `worldNames.forbidden.test.ts`가 제어문자를 포함한 이름 금지 문자 0건을 고정한다 (#304·#388) | 원본 이름의 백스페이스와 색 코드는 변환기가 푼다([`creature-spawn.md`](creature-spawn.md) §원본 글 정리). 제어문자가 든 이름이 데이터에 다시 들어오면 그 생물이 대상·살해자인 `chat:acted`·`chat:notice`가 본문 금지 문자 규칙에 걸려 받는 쪽에서 버려진다 |
-| 제련 이름: 이름 금지 집합이 아니라 본문 금지 집합을 쓴다 (#304) | 물건 이름은 사람을 가리는 판정에 쓰이지 않아 사칭 경로가 없다 |
+| 제련 이름: 이름 금지 집합이 아니라 본문 금지 집합을 쓴다 (#304) | 아이템 이름은 사람을 가리는 판정에 쓰이지 않아 사칭 경로가 없다 |
 | 프로토콜: 67 → 68 (#304·#378·#384) | 이름 refine과 `item:rename` 이름은 좁아지고 `alias:table` 이름은 넓어져, 구버전과 섞이면 프레임 거부가 생긴다 |
 | 거의 보이지 않는 문자: 글자 모양이 없거나 거의 없는 문자만 이름 금지 집합에 더하고, 점자 빈칸처럼 본문에서는 빈 판정에만 쓴다 (#392) | 이 문자로도 겉보기가 같은 이름이나 빈 말을 만들 수 있다. 아랍 숫자 기호(`U+0600` 등)는 서식 문자로 분류되지만 화면에 보이므로 막지 않는다 |
 | 프로토콜: 80 → 81 (#392) | 이름 refine과 `memo:delivered.sender`는 좁아지고 `alias:delete` 이름은 넓어져, 구버전과 섞이면 프레임 거부가 생긴다 |
@@ -353,7 +354,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 | 상한을 넘는 상관 키: 잘라 싣지 않고 뺀다 (#338) | 잘린 키는 보낸 쪽의 어떤 요청과도 맞지 않는다 |
 | 상관 키의 빈 문자열: 모든 명령이 받는다 (#338) | 라우터와 `makeErrorEvent`가 빈 문자열을 유효한 키로 다룬다. 칭호·묘사 명령 네 개만 `commandIdSchema`를 써서 거부하던 것을 공통 스키마로 맞췄다. 당시 계획에는 없던 변경이다 |
 | 프로토콜: 상관 키 상한으로는 올리지 않는다 (#338) | 클라이언트가 `id`를 보내지 않아 옛 클라이언트와 새 서버가 섞여도 거부되는 프레임이 없고, 이벤트의 모양도 그대로다 |
-| 문서 나누기: 영역(전투, 물건, 채팅)이 아니라 방향(명령, 이벤트)으로 나눈다 (#325) | 코드의 두 유니온과 같은 모양이다. 영역별 규칙은 이미 `combat.md`, `social-chat.md` 같은 문서가 갖고 있어, 영역으로 나누면 같은 주제의 문서가 둘씩 생긴다 |
+| 문서 나누기: 영역(전투, 아이템, 채팅)이 아니라 방향(명령, 이벤트)으로 나눈다 (#325) | 코드의 두 유니온과 같은 모양이다. 영역별 규칙은 이미 `combat.md`, `social-chat.md` 같은 문서가 갖고 있어, 영역으로 나누면 같은 주제의 문서가 둘씩 생긴다 |
 | 이 문서의 이름을 바꾸지 않고 목차 역할을 겸한다 (#325) | 다른 문서와 코드 주석 47개 파일의 링크를 지킨다 |
 | 버전 이력은 까닭까지 적은 설명 하나로 둔다 (#325) | 까닭이 있어야 다음에 번호를 올릴지 판단할 수 있다 |
 | Decisions 표는 나누지 않고 이 문서에 둔다 (#325) | 결정이 명령과 이벤트에 함께 걸려 있어 나누면 근거가 갈린다 |
@@ -361,4 +362,4 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 | 프레임 처리와 연결 수명을 두 파일로 나눈다: `gameFrame.ts`, `gameSocket.ts` (#329) | 합치면 주석까지 400줄에 닿아 같은 문제가 다시 생긴다. 프레임 처리는 소켓 이벤트를 몰라도 읽힌다 |
 | 옮긴 함수를 `plugin.ts`에서 다시 내보내지 않는다 (#329) | 옛 경로를 남기면 코드가 어디에 있는지 헷갈린다 |
 | 접속 처리의 순서는 그대로 두고 `withEntryWirings` 한 함수에 드러낸다 (#329, #356) | 원본의 접속 순서(메모 → 편지)와 이벤트 순서 계약이 걸려 있다 |
-| 조립 함수 `registerWebsocket`은 더 나누지 않는다 (#329) | 남은 것은 한 번 도는 배선이다. 나누면 인자만 늘어난다 |
+| 조립 함수 `registerWebsocket`은 더 나누지 않는다 (#329) | 남은 것은 한 번 도는 연결이다. 나누면 인자만 늘어난다 |

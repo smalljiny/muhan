@@ -14,9 +14,26 @@
   font-size: var(--font-size-small);
 }
 
-.level {
+.name {
   font-size: var(--font-size-name);
   line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+/* 자리가 모자라면 직업과 칭호가 통째로 다음 줄로 내려간다. */
+.rank {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+}
+
+.level {
+  color: var(--color-action);
+}
+
+.classTitle {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .status {

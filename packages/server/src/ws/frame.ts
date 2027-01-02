@@ -1,3 +1,5 @@
+import { CORRELATION_ID_MAX } from 'shared'
+
 /**
  * 파싱된 WS 프레임(unknown)에서 필드를 안전하게 읽는 공용 primitive.
  *
@@ -16,4 +18,13 @@ export function readField(parsed: unknown, key: string): unknown {
 export function readStringField(parsed: unknown, key: string): string | undefined {
   const value = readField(parsed, key)
   return typeof value === 'string' ? value : undefined
+}
+
+/**
+ * 응답에 되돌려 실을 상관 키를 꺼낸다. 상한을 넘으면 없는 것으로 본다 — 잘라 실으면 보낸 쪽의 어떤 요청과도
+ * 맞지 않는 키가 된다. 빈 문자열은 유효한 키다.
+ */
+export function readEchoableId(parsed: unknown): string | undefined {
+  const id = readStringField(parsed, 'id')
+  return id !== undefined && id.length <= CORRELATION_ID_MAX ? id : undefined
 }

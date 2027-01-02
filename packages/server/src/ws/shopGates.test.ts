@@ -127,6 +127,7 @@ interface Scenario {
   readonly roomBits?: readonly number[]
   readonly target?: string | undefined
   readonly ordinal?: number
+  readonly objectId?: string
   readonly stockRoom?: RoomNode | undefined
   readonly actorFlags?: string
   readonly dagger?: Partial<ObjectInstance>
@@ -147,6 +148,7 @@ function inputFor(action: ShopAction, scenario: Scenario = {}): ShopGateInput {
     roomFlags: roomFlags(...(scenario.roomBits ?? PASSING_ROOM_BITS[action])),
     target: 'target' in scenario ? scenario.target : DEFAULT_TARGET[action],
     ...(scenario.ordinal === undefined ? {} : { ordinal: scenario.ordinal }),
+    ...(scenario.objectId === undefined ? {} : { objectId: scenario.objectId }),
     stockRoom: 'stockRoom' in scenario ? scenario.stockRoom : makeStockRoom(),
     actorFlags: scenario.actorFlags ?? NO_FLAGS,
     inventory: scenario.inventory ?? [
@@ -351,6 +353,70 @@ describe('checkShopGates — 은신 해제 전·후 단계 경계(P4)', () => {
     ['repair', { dagger: { shotscur: 50 } }, 'post'],
   ] as const)('%s 거부 %o는 %s 단계에서 난다', (action, scenario, phase) => {
     expect(rejectingPhase(inputFor(action, scenario))).toBe(phase)
+  })
+})
+
+describe('checkShopGates — 물건 id 지목(팔아·가치·수리)', () => {
+  /** 이름 없이 id만 준 시나리오. */
+  const byId = (objectId: string, scenario: Scenario = {}): Scenario => ({
+    ...scenario,
+    target: undefined,
+    objectId,
+  })
+
+  /** 두 단계를 돌려 해석한 물건. 거부면 던진다. */
+  function objectOf(input: ShopGateInput): ObjectInstance | undefined {
+    const pre = checkShopGates('pre', input)
+    if (!pre.ok) throw new Error(pre.message)
+    const post = checkShopGates('post', input, pre.resolution)
+    if (!post.ok) throw new Error(post.message)
+    return post.resolution.object
+  }
+
+  it.each(['sell', 'value', 'repair'] as const)(
+    '%s는 id만 있어도 대상 검사를 통과하고 이름이 같은 물건 가운데 그 물건을 해석한다',
+    (action) => {
+      const second = makeDagger({ _id: 'dagger-2' })
+      const input = inputFor(action, byId('dagger-2', { inventory: [makeDagger(), second] }))
+
+      expect(objectOf(input)).toBe(second)
+    },
+  )
+
+  it.each(['sell', 'value', 'repair'] as const)(
+    '%s는 이름으로는 거부되는 OINVIS 소지품도 id로는 해석한다',
+    (action) => {
+      const ghost = makeDagger({ flags: flagsHex(OINVIS) })
+
+      expect(rejectionOf(inputFor(action, { inventory: [ghost] }))).toBe(SHOP_MESSAGES.notCarried)
+      expect(objectOf(inputFor(action, byId('dagger', { inventory: [ghost] })))).toBe(ghost)
+    },
+  )
+
+  it.each([
+    ['sell', '착용 중인', 'armor', 'post'],
+    ['sell', '없는', 'nothing', 'post'],
+    ['value', '착용 중인', 'armor', 'post'],
+    ['value', '없는', 'nothing', 'post'],
+    ['repair', '착용 중인', 'armor', 'pre'],
+    ['repair', '없는', 'nothing', 'pre'],
+  ] as const)('%s는 %s id(%s)를 %s 단계에서 거부한다', (action, _label, objectId, phase) => {
+    const input = inputFor(action, byId(objectId))
+
+    expect(rejectionOf(input)).toBe(SHOP_MESSAGES.notCarried)
+    expect(rejectingPhase(input)).toBe(phase)
+  })
+
+  // 팔아와 가치는 방 검사가 먼저라 고치기 전에도 통과하는 회귀 시험이다. 수리는 대상 검사가 먼저라 아니다.
+  it.each([
+    ['sell', SHOP_MESSAGES.notPawnShop],
+    ['value', SHOP_MESSAGES.valueNotHere],
+    ['repair', SHOP_MESSAGES.repairNotHere],
+  ] as const)('%s는 id가 있어도 방 검사의 거부가 그대로다', (action, message) => {
+    const input = inputFor(action, byId('dagger', { roomBits: [] }))
+
+    expect(rejectionOf(input)).toBe(message)
+    expect(rejectingPhase(input)).toBe('pre')
   })
 })
 

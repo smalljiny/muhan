@@ -6,15 +6,19 @@ import { matchTarget } from 'shared'
 import { describe, expect, it } from 'vitest'
 
 import { expectAllSeen, resolveSeed } from '../test/property.testutil.js'
-import { callableTargetText, type CallableVerb } from './commandText.js'
+import { callableTargetText, SKILL_VERBS, type CallableVerb } from './commandText.js'
 import { interpretCommandLine } from './interpretCommandLine.js'
 
 const SPELL = '회복'
 const VERBS: readonly CallableVerb[] = [
   '공격',
+  '대화',
   '주워',
   '버려',
   '벗어',
+  '입어',
+  '무장',
+  '쥐어',
   '마셔',
   '읽어',
   '사용',
@@ -22,6 +26,7 @@ const VERBS: readonly CallableVerb[] = [
   '따라',
   '가',
   '주문',
+  ...Object.values(SKILL_VERBS),
 ]
 
 // 접두가 자주 겹치도록 작은 조각만 쓴다.
@@ -61,7 +66,7 @@ function hasReason(verb: CallableVerb, first: string): boolean {
   if (/^-?\d+$/.test(first) || /[A-Z#;]/.test(first)) return true
   // 주문은 주문 이름이 줄 앞에 온다.
   if (first.startsWith('!')) return verb !== '주문'
-  if (first === '모두') return ['주워', '버려', '벗어', '사용'].includes(verb)
+  if (first === '모두') return ['주워', '버려', '벗어', '입어', '사용'].includes(verb)
   if (first.startsWith('모든')) return ['주워', '버려'].includes(verb)
   return first === '백냥' && verb === '버려'
 }

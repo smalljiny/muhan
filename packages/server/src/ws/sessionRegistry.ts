@@ -24,9 +24,10 @@ type LinkState = 'live' | 'link-dead'
  * grace 만료·idle 종료 사유. `shutdown`은 Story 5/6의 서버 종료 일괄 정리가 전체 바인딩을 종결할 때 쓴다.
  * Story 3의 `register`는 `evictedByNewLogin`만 발생시킨다.
  * `quit`은 끝 명령이 작별 이벤트 뒤 grace 없이 끝내는 서버 주도 종결이다(account-environment-commands D2·D3).
+ * `restricted`는 운영자가 계정을 막아 끝내는 종결이다. 저장과 퇴장 공지는 `quit`과 같다.
  */
 export type DisconnectReason =
-  'evictedByNewLogin' | 'graceExpired' | 'idleTimeout' | 'shutdown' | 'quit'
+  'evictedByNewLogin' | 'graceExpired' | 'idleTimeout' | 'shutdown' | 'quit' | 'restricted'
 
 /** 등록된 기존 엔트리를 종결하는 주입 콜백. Story 4의 `resolveDisconnect`가 이 형태로 연결된다. */
 export type TerminateCallback = (existing: SessionBinding, reason: DisconnectReason) => void

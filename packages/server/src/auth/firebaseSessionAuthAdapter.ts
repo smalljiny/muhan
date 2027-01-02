@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto'
-import type { Character, CharacterSummary } from 'shared'
+import {
+  applyRaceModifiers,
+  MAX_CHARACTERS_PER_ACCOUNT,
+  type Character,
+  type CharacterSummary,
+} from 'shared'
 import type { AccountRepository } from '../repo/accountRepository.js'
 import type { CharacterRepository } from '../repo/characterRepository.js'
 import { DuplicateCharacterNameError } from '../repo/types.js'
@@ -17,12 +22,11 @@ import type {
 import {
   CharacterLimitError,
   CharacterNameTakenError,
-  MAX_CHARACTERS_PER_ACCOUNT,
   OwnershipError,
 } from './sessionAuthPort.js'
 import { createKeyedSerial } from '../util/keyedSerial.js'
 import { START_ROOM, STARTING_GOLD } from './characterStartDefaults.js'
-import { applyRaceModifiers } from './raceModifiers.js'
+import { SESSION_COOKIE_NAMES } from './sessionCookie.js'
 import type { SessionCookieVerifier } from './sessionCookieVerifier.js'
 
 /**
@@ -44,6 +48,8 @@ const STARTING_LEVEL = 1
  * 요약의 level은 문서 값을 그대로 변환한다(생성 시 seedVitals와 함께 1레벨로 시딩).
  */
 export class FirebaseSessionAuthAdapter implements SessionAuthPort {
+  readonly cookieName = SESSION_COOKIE_NAMES.google
+
   // 최초 validate에서 upsert를 이미 수행한 accountId 집합(중복 write 방지용 dedup 캐시).
   private readonly upsertedAccounts = new Set<string>()
 
@@ -57,29 +63,22 @@ export class FirebaseSessionAuthAdapter implements SessionAuthPort {
   ) {}
 
   async validateSessionCookie(cookie: string): Promise<AccountIdentity | null> {
-    // verify 실패는 두 형태(null resolve 또는 throw)로 온다 — firebase-admin은 만료·위조 시
-    // throw한다. 둘 다 인증 실패로 동일 취급하고 throw를 삼켜 호출부로 누출하지 않는다.
-    let verified: { uid: string } | null
-    try {
-      verified = await this.verifier(cookie)
-    } catch {
-      return null
-    }
+    // null만 인증 실패다. verifier의 throw는 장애이므로 삼키지 않고 호출부로 전파한다.
+    const verified = await this.verifier(cookie)
     if (verified === null) return null
 
     const accountId = verified.uid
     await this.ensureAccountUpserted(accountId)
-    // account.status='banned' 강제는 여기 없다 — ban을 세팅하는 admin 명령이 A13으로 보류됐고,
-    // 즉시 세션 차단은 쿠키 revocation(checkRevoked) 결정과 얽힌다. A13에서 ban 명령을 붙일 때
-    // 이 지점에 접속 시 banned 거부를 추가한다(accountRepository.setStatus 주석 참조).
+    // 정지는 매 검증마다 읽는다. 위 upsert는 캐시로 건너뛰므로 그 결과로 판정하면 안 된다.
+    const account = await this.accounts.findById(accountId)
+    if (account?.status === 'banned') return null
     return { accountId }
   }
 
   // verify RESULT는 캐싱하지 않는다 — verify는 연결/업그레이드당 1회 실행이지 프레임당 실행이
   // 아니므로 결과 캐시가 불필요하다. dedup은 오직 멱등 upsert WRITE의 반복만 막는다(Open Q #1/#3).
-  // A13 주의: banned-status 강제를 붙일 때 이 dedup 경로에 status 검사를 얹지 말 것 — 캐시 hit면
-  // upsert가 skip돼 재검증에서 status 검사도 함께 건너뛴다. 강제는 validateSessionCookie 본체(매 검증
-  // 실행)에 두고, dedup은 insert-write 회피 용도로만 한정한다.
+  // status 검사를 이 dedup 경로에 얹지 말 것 — 캐시 hit면 upsert가 skip돼 검사도 함께 건너뛴다.
+  // 검사는 validateSessionCookie 본체(매 검증 실행)에 있다.
   private async ensureAccountUpserted(accountId: string): Promise<void> {
     if (this.upsertedAccounts.has(accountId)) return
     await this.accounts.upsert({ _id: accountId })
@@ -92,12 +91,8 @@ export class FirebaseSessionAuthAdapter implements SessionAuthPort {
     return docs.map((doc) => this.toSummary(doc))
   }
 
-  isCharacterNameTaken(name: string): Promise<boolean> {
-    return this.characters.isNameTaken(name)
-  }
-
   async createCharacter(accountId: string, dto: CreateCharacterInput): Promise<CharacterSummary> {
-    // 종족 보정을 포인트바이 raw 스탯에 적용한 값을 저장한다(종족 수학은 server E5 코드 담당, 재클램프 없음).
+    // 종족 보정을 포인트바이 raw 스탯에 적용한 값을 저장한다(재클램프 없음).
     const doc: Character = {
       _id: randomUUID(),
       name: dto.name,
@@ -119,7 +114,7 @@ export class FirebaseSessionAuthAdapter implements SessionAuthPort {
       schemaVersion: CHARACTER_SCHEMA_VERSION,
       accountId,
       status: 'active',
-      // gender·weapon은 생성 인터뷰가 고른 선택 스칼라. 선악 생성 선택은 PCHAOS 동의(command1.c:302-316,
+      // gender·weapon은 만들 때 고른 선택 스칼라. 선악 생성 선택은 PCHAOS 동의(command1.c:302-316,
       // 악 F_SET·선 F_CLR)이고 성향 스칼라는 원본처럼 0에서 출발한다(command1.c:217). 선(1)도 chaos 키를
       // false로 명시한다. 신규 문서 생성이라 기존 Character가 없어 setChaos 대신 문서 리터럴에 싣는다.
       gender: dto.gender,

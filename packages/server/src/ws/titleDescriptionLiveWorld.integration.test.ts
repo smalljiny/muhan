@@ -25,7 +25,7 @@ import {
 
 /**
  * 칭호·묘사 라이브 월드 통합 테스트(title-description-commands 스펙 §3.10 "실소켓 통합", #346) — 실 소켓·실 Mongo
- * 하네스 위에서 프로덕션 조립 경로(`buildApp` → `buildGameCommandDeps` → `deps.options`)로 명령을 보낸다.
+ * 하네스 위에서 프로덕션 조립 경로(`buildApp` → `buildGameCommandDeps` → `deps.titleDescription`)로 명령을 보낸다.
  *
  * - 프레임이 오지 않음은 고정 대기로 보지 않는다. 다음 명령을 보내고 `reader.next()`로 읽은 **바로 다음** 프레임이
  *   그 명령의 결과인지 본다 — 사이에 다른 프레임이 끼면 실패한다.
@@ -158,6 +158,11 @@ describe('칭호·묘사 → 본인 응답·다른 사람 조회·write-behind (
       level: 7,
       title: TITLE,
     })
+    expect(await a.s.reader.next()).toMatchObject({
+      type: 'character:stats',
+      name: PA.name,
+      title: TITLE,
+    })
     send(a, { type: 'character:setDescription', description: '웃으며', id: 't2' })
     expect(await a.s.reader.next()).toEqual({
       type: 'character:described',
@@ -196,7 +201,7 @@ describe('칭호·묘사 → 본인 응답·다른 사람 조회·write-behind (
       description: DESCRIPTION,
     })
 
-    // ④ 저장 문서와 재접속 뒤 칭호 보기.
+    // ④ 저장 문서와 재접속 뒤의 상시 스탯·칭호 보기.
     expect(await closeAndSave(h, [a, b])).toMatchObject({
       title: TITLE,
       description: DESCRIPTION,
@@ -204,6 +209,7 @@ describe('칭호·묘사 → 본인 응답·다른 사람 조회·write-behind (
     })
     const second = await startApp()
     const again = await join(second.url, PA)
+    expect(again.s.stats).toMatchObject({ type: 'character:stats', name: PA.name, title: TITLE })
     send(again, { type: 'character:showTitle', id: 't3' })
     expect(await again.s.reader.next()).toMatchObject({
       type: 'character:title',
@@ -212,7 +218,7 @@ describe('칭호·묘사 → 본인 응답·다른 사람 조회·write-behind (
     })
   })
 
-  it('⑤ 칭호를 지우면 cleared가 오고, 다시 지우면 원문으로 거부한다', async () => {
+  it('⑤ 칭호를 지우면 cleared와 칭호 없는 stats가 오고, 다시 지우면 원문으로 거부한다', async () => {
     await seed(PA, { title: TITLE })
     const { url } = await startApp()
     const a = await join(url, PA)
@@ -223,6 +229,7 @@ describe('칭호·묘사 → 본인 응답·다른 사람 조회·write-behind (
       change: 'cleared',
       title: null,
     })
+    expect(await a.s.reader.next()).toMatchObject({ type: 'character:stats', title: null })
 
     send(a, { type: 'character:clearTitle', id: 'c2' })
     expect(await a.s.reader.next()).toEqual({

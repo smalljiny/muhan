@@ -1,7 +1,6 @@
 // 서버 오류 수명 분류표와 일시 오류 해제 이벤트 집합 — 순수 데이터 모듈.
-// transient 오류는 본인 조작 성공·진입 대화의 새 단계를 알리는 이벤트가 오면 지우고,
+// transient 오류는 본인 조작 성공을 알리는 이벤트가 오거나 협상 뒤 선택 화면이 열리면 지우고,
 // sticky 오류(권한 계열)는 사용자가 직접 닫을 때까지 남긴다.
-// 예외로 heldOnSuccess 표시가 붙은 로컬 알림은 세션에 새로 들어간 이벤트로만 지운다(clearsLastErrorOn).
 //
 // - 두 표는 Record<ErrorCode, …>·Record<ServerEvent['type'], …>로 선언해, shared 프로토콜에 오류
 //   코드나 이벤트 타입이 추가되면 분류하지 않은 키가 컴파일 오류로 드러나게 한다(스펙 OQ3).
@@ -15,12 +14,10 @@ import type { ErrorCode, ServerEvent } from 'shared/protocol'
 
 export type ErrorLifetime = 'transient' | 'sticky'
 
-/** 배너에 보이는 마지막 오류. */
+/** 마지막 오류나 거절. 어디에 어떻게 보일지는 components/errorLook.ts가 정한다. */
 export interface LastError {
   readonly code: ErrorCode
   readonly message: string
-  /** 성공 이벤트로 지우지 않는다는 표시. 클라이언트가 만든 알림에만 붙고, 보통의 오류에는 키가 없다. */
-  readonly heldOnSuccess?: true
 }
 
 export const ERROR_LIFETIME: Readonly<Record<ErrorCode, ErrorLifetime>> = {
@@ -40,8 +37,8 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   // 출처를 가리지 않고 해제한다 — 방 상태가 새로 확정됐다는 신호로 본다(D9, docs/specs/session-entry.md).
   // 단 `refresh` 표지가 붙은 틱 경로 갱신은 예외다(clearsTransientErrorOn).
   'world:room': true,
-  // 진입 대화의 새 단계 시작(생성 진행·재연결 직후 선택 프롬프트 모두).
-  'session:prompt': true,
+  // 만들기에 대한 새 답이다. 까닭은 배너가 아니라 이름 칸 옆에 보인다.
+  'session:nameRejected': true,
   // 진입 성공.
   'session:entered': true,
   // 재개 성공.
@@ -80,6 +77,7 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'item:taken': true,
   'item:gotAll': true,
   // 착용·벗기·무장·쥐기 결과(v27) — 본인 조작의 결과라 일시 오류를 해제한다(item:dropped 선례).
+  // 단 `refresh` 표지가 붙은 inventory:updated는 예외다(clearsTransientErrorOn).
   'inventory:updated': true,
   'item:equipped': true,
   'item:unequipped': true,
@@ -109,6 +107,8 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'progress:statUpgraded': true,
   // 사용자정보(user-finger-lookup) — 본인 명령의 성공 결과라 해제한다(progress:statUpgraded 선례).
   'finger:result': true,
+  // 관리 명령의 결과(essential-admin-commands) — 본인 명령의 성공 결과라 해제한다(finger:result 선례).
+  'admin:result': true,
   // 투표(vote-booth-ballot) — 둘 다 본인 명령의 성공 결과라 해제한다(forge:composing·finger:result 선례).
   'vote:composing': true,
   'vote:recorded': true,
@@ -190,6 +190,8 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'character:stats': false,
   // 입장할 때와 남에게 전수받을 때도 오는 상태 동기화다. 연마 성공은 함께 오는 progress:studied가 해제를 맡는다.
   'character:spells': false,
+  // 입장할 때와 남이 상대를 처치했을 때도 오는 상태 동기화다. 공격 성공은 함께 오는 combat:attacked가 해제를 맡는다.
+  'combat:state': false,
   // 몬스터 tick이 일으키는 라운드 결과 통지다. 자신의 조작에 대한 응답이 아니다.
   'combat:round': false,
   // 다른 플레이어의 공격 통지라 본인 조작 결과가 아니다(D9). 처치 뒤 함께 오는 world:room은 해제한다.
@@ -200,8 +202,11 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'combat:pvpObserved': false,
   // 몬스터 tick이 일으키는 선공 시작 통지다. 본인 조작 결과가 아니다.
   'combat:aggro': false,
+  'world:wandered': false, // 월드 틱이 일으키는 배회 몬스터의 등장·퇴장 통지다.
   // 몬스터 tick이 일으키는 경험치 흡수 관찰 통지다. 본인 조작 결과가 아니다(combat:aggro 선례).
   'combat:drainObserved': false,
+  // 몬스터 tick의 자동 반격에서도 오는 무기 떨굼 통지다. 공격 성공은 함께 오는 combat:attacked·combat:pvpAttacked가 해제를 맡는다.
+  'combat:weaponDropped': false,
   // 다른 플레이어의 줍기·버리기·넣기·꺼내기·착용 계열(#201) 통지라 본인 조작 결과가 아니다(world:presence 선례). 함께 오는 world:room은 해제한다.
   'item:observed': false,
   // 다른 플레이어의 봐(생물) 통지라 본인 조작 결과가 아니다(item:observed 선례, info-look-target 계획 P2).
@@ -302,6 +307,8 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   // 초대 명단과 그 변경은 본인 요청의 성공이다.
   'house:inviteList': true,
   'house:inviteChanged': true,
+  // 지역 지도는 본인에게만 온다. 화면이 저절로 다시 청한 답은 예외다(clearsTransientErrorOn).
+  'map:result': true,
   // 임무 완료는 본인 조작의 결과로 보고, 이미 완료한 임무 안내는 처치에 딸려 오는 통지라 해제하지 않는다.
   'quest:completed': true,
   'quest:alreadyCompleted': false,
@@ -319,6 +326,14 @@ export function isStickyError(code: ErrorCode): boolean {
   return ERROR_LIFETIME[code] === 'sticky'
 }
 
+/**
+ * 고장이 아니라 게임 규칙에 따른 거절인 코드인지. 배너에서 빼는 것과 로그의 모든 탭에 남기는 것이 함께 이 판정을 쓴다.
+ * 게임에 들어가기 전에 받은 거절은 예외로 로그의 전체 탭에만 남는다.
+ */
+export function isRejection(code: ErrorCode): boolean {
+  return code === 'rule_rejected'
+}
+
 /** 이 이벤트 타입 수신이 남아 있는 transient 오류를 해제하는지 판정한다(타입 분류표). */
 export function clearsTransientError(type: ServerEvent['type']): boolean {
   return CLEARS_TRANSIENT_ERROR[type]
@@ -327,22 +342,22 @@ export function clearsTransientError(type: ServerEvent['type']): boolean {
 /**
  * 수신한 이벤트 하나가 transient 오류를 해제하는지 판정한다. 타입 분류표를 따르되, `refresh` 표지가 붙은
  * `world:room`은 틱 처리가 보낸 같은 방 갱신(배회 몬스터 등장·퇴장 등)이라 본인 조작 결과가 아니므로 해제하지
- * 않는다.
+ * 않는다. 표지가 붙은 `inventory:updated`(자동 반격의 무기 떨굼)와, 있는 방이 바뀌어 화면이 저절로 다시 청한 지역
+ * 지도의 답(automaticMap)도 같은 까닭으로 해제하지 않는다.
  */
-export function clearsTransientErrorOn(event: ServerEvent): boolean {
+export function clearsTransientErrorOn(event: ServerEvent, automaticMap = false): boolean {
   if (event.type === 'world:room' && event.refresh === true) return false
+  if (event.type === 'inventory:updated' && event.refresh === true) return false
+  if (event.type === 'map:result' && automaticMap) return false
   return clearsTransientError(event.type)
 }
 
-/**
- * 수신한 이벤트 하나가 걸려 있는 오류를 지우는지 판정한다. sticky 오류는 어떤 이벤트로도 지우지 않는다.
- * heldOnSuccess 알림은 앞선 명령의 성공과 상관없어 세션에 새로 들어갔을 때만 지운다. `session:prompt`는 아직
- * 들어가기 전이라 남긴다.
- */
-export function clearsLastErrorOn(error: LastError, event: ServerEvent): boolean {
+/** 수신한 이벤트 하나가 걸려 있는 오류를 지우는지 판정한다. sticky 오류는 어떤 이벤트로도 지우지 않는다. */
+export function clearsLastErrorOn(
+  error: LastError,
+  event: ServerEvent,
+  automaticMap: boolean,
+): boolean {
   if (isStickyError(error.code)) return false
-  if (error.heldOnSuccess === true) {
-    return event.type === 'session:entered' || event.type === 'session:resumed'
-  }
-  return clearsTransientErrorOn(event)
+  return clearsTransientErrorOn(event, automaticMap)
 }

@@ -48,6 +48,7 @@ describe('assembleRecallDeps', () => {
         'now',
         'resolveActorFlags',
         'resolveCharacterName',
+        'resolveKnownRoom',
         'resolveSightTraits',
         'sendToRoom',
         'tryMoveDeps',

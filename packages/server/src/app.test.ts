@@ -2,6 +2,18 @@ import { describe, it, expect, expectTypeOf } from 'vitest'
 import { buildApp } from './app.js'
 import type { LiveWorldBinding } from './ws/liveWorldBinding.js'
 
+describe('buildApp 로그 수준', () => {
+  it('기본은 info이고 logLevel을 주면 그 수준으로 남긴다', async () => {
+    const normal = buildApp()
+    const verbose = buildApp({ logLevel: 'debug' })
+
+    expect(normal.log.level).toBe('info')
+    expect(verbose.log.level).toBe('debug')
+
+    await Promise.all([normal.close(), verbose.close()])
+  })
+})
+
 describe('buildApp /health', () => {
   it('ping이 true면 200과 {status:"ok", db:"up"}를 반환한다', async () => {
     const app = buildApp({ pingDb: () => Promise.resolve(true) })
@@ -44,6 +56,9 @@ describe('buildApp deps 타입 — 진입 바인딩 인자 제거(#133)', () => 
       | 'devLoginSeedCookie'
       | 'liveWorldDeps'
       | 'bankWiringInputs'
+      | 'logLevel'
+      | 'trustProxy'
+      | 'httpRateLimit'
     >()
   })
 

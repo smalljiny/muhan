@@ -4,6 +4,7 @@ import { toContainedObject } from '../../items/containedConversion.js'
 import { ONEWEV } from '../../items/flags.js'
 import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
 import { ARMOR, SCROLL } from '../../items/taxonomy.js'
+import { OINVIS } from '../../world/hexFlags.js'
 import { RPAWNS, RSHOPP } from '../../world/roomFlags.js'
 import { flagsHex } from '../../world/roomFixtures.testutil.js'
 import { SHOP_MESSAGES } from '../shopGates.js'
@@ -13,6 +14,7 @@ import {
   OBSERVER,
   ownedItem,
   ruleError,
+  SECOND_ID,
   setupShop,
   SWORD_ID,
 } from './shopCommand.testutil.js'
@@ -108,6 +110,57 @@ describe('팔아 sell — 성공', () => {
 
     expect(events[0]).toEqual({ type: 'inventory:removed', ids: [second._id] })
     expect(h.live().inventory).toEqual([first])
+  })
+})
+
+describe('팔아 sell — 물건 id', () => {
+  it.each([
+    ['이름이 같은 물건이', undefined],
+    ['감지하지 못하는 투명한 같은 이름의 물건이', flagsHex(OINVIS)],
+  ])('%s 앞에 있어도 고른 물건만 팔린다', (_label, flags) => {
+    const first = ownedItem({ value: 1000, ...(flags ? { flags } : {}) })
+    const second = ownedItem({ _id: SECOND_ID, value: 400 })
+    const h = setupShop({
+      roomBits: [RPAWNS],
+      character: { gold: 10 },
+      inventory: [first, second],
+      rng: seqRng([1]),
+    })
+
+    const events = h.run({ action: 'sell', objectId: SECOND_ID })
+
+    expect(events[0]).toEqual({ type: 'inventory:removed', ids: [SECOND_ID] })
+    expect(events[2]).toEqual({ type: 'shop:result', action: 'sell', item: '장검', amount: 200 })
+    expect(h.live().inventory).toEqual([first])
+    expect(h.live().character.gold).toBe(210)
+    expect(h.marks).toContainEqual(['objectDeleted', SECOND_ID])
+    expect(h.marks).not.toContainEqual(['objectDeleted', SWORD_ID])
+  })
+
+  it('감지하지 못하는 투명한 물건도 고르면 팔린다', () => {
+    const h = setupShop({
+      roomBits: [RPAWNS],
+      inventory: [ownedItem({ flags: flagsHex(OINVIS) })],
+    })
+
+    expect(h.run({ action: 'sell', objectId: SWORD_ID })[0]).toEqual({
+      type: 'inventory:removed',
+      ids: [SWORD_ID],
+    })
+  })
+
+  it.each([
+    ['착용 중인', SWORD_ID],
+    ['없는', SECOND_ID],
+  ])('%s id는 거부하지만 은신은 이미 풀렸다', (_label, objectId) => {
+    const item = ownedItem({ equipped: true })
+    const h = setupShop({ roomBits: [RPAWNS], hidden: true, inventory: [item] })
+
+    expect(h.run({ action: 'sell', objectId })).toEqual([ruleError(SHOP_MESSAGES.notCarried)])
+    expect(h.live().character.hidden).toBeNull()
+    expect(h.live().inventory).toEqual([item])
+    expect(h.rngSpy).not.toHaveBeenCalled()
+    expect(h.observedBy(OBSERVER)).toEqual([])
   })
 })
 

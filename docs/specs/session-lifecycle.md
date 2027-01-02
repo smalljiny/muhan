@@ -1,10 +1,10 @@
 # 연결 수명주기 (세션 레지스트리·재연결·수렴 확장 지점(seam))
 
-> E3-2 세션 FSM 위에 연결 수명주기를 얹는다 — characterId 색인 세션 레지스트리(1캐릭터 1세션), link-dead grace 재연결, idle timeout, 그리고 이 셋과 중복 로그인 evict가 모두 수렴하는 단일 disconnect 수렴 seam.
+> E3-2 세션 FSM에 연결 수명주기를 더한다 — characterId 색인 세션 레지스트리(1캐릭터 1세션), link-dead grace 재연결, idle timeout, 그리고 이 셋과 중복 로그인 evict가 모두 수렴하는 단일 disconnect 수렴 seam.
 
 ## 개요
 
-E3-1([`transport-protocol.md`](./transport-protocol.md))은 transport-only WS(핸드셰이크·라우터·하트비트)를, E3-2([`auth-session.md`](./auth-session.md))는 인증 게이트 + 3층 세션 FSM(`characterSelect → create → command`)을 확립한다. 두 계층은 **단일 소켓의 수명**만 다룬다 — 소켓이 끊기면 곧 끝이고, 같은 캐릭터의 이전/다음 연결을 잇는 개념이 없다.
+E3-1([`transport-protocol.md`](./transport-protocol.md))은 transport-only WS(핸드셰이크·라우터·하트비트)를, E3-2([`auth-session.md`](./auth-session.md))는 인증 게이트 + 세션 FSM(`characterSelect → command`)을 확립한다. 두 계층은 **단일 소켓의 수명**만 다룬다 — 소켓이 끊기면 곧 끝이고, 같은 캐릭터의 이전/다음 연결을 잇는 개념이 없다.
 
 이 계층은 **연결과 캐릭터의 관계**를 도입한다:
 
@@ -38,12 +38,13 @@ E3-1([`transport-protocol.md`](./transport-protocol.md))은 transport-only WS(�
 | `link` | `LinkState = 'live' \| 'link-dead'` |
 | `graceTimer` | link-dead 진입 시 건 grace 타이머 핸들(live면 null) |
 
-`DisconnectReason = 'evictedByNewLogin' | 'graceExpired' | 'idleTimeout' | 'shutdown' | 'quit'` — 종결 사유의 단일 출처(`sessionRegistry.ts`). `SessionLifecyclePort`·`resolveDisconnect`가 이를 import한다. `'shutdown'`은 서버 주도 종료 시 전체 live 바인딩을 일괄 종료할 때 쓴다([`runtime-foundation.md`](./runtime-foundation.md) shutdown 정리). `'quit'`은 끝 명령(`session:quit`)이 작별 이벤트 뒤 grace 없이 세션을 끝낼 때 쓴다(아래 "끝 명령 종결").
+`DisconnectReason = 'evictedByNewLogin' | 'graceExpired' | 'idleTimeout' | 'shutdown' | 'quit' | 'restricted'` — 종결 사유의 단일 출처(`sessionRegistry.ts`). `SessionLifecyclePort`·`resolveDisconnect`가 이를 import한다. `'shutdown'`은 서버 주도 종료 시 전체 live 바인딩을 일괄 종료할 때 쓴다([`runtime-foundation.md`](./runtime-foundation.md) shutdown 정리). `'quit'`은 끝 명령(`session:quit`)이 작별 이벤트 뒤 grace 없이 세션을 끝낼 때 쓴다(아래 "끝 명령 종결"). `'restricted'`는 관리 명령 `*제한`이 막은 계정의 세션을 끝낼 때 쓴다(아래 "계정 제한 종결").
 
-### `ConnectionContext` 확장 (E3-2 슬롯에 2개 추가)
+### `ConnectionContext` 확장 (E3-2 슬롯에 3개 추가)
 
 - `boundCharacterId: string | null` — `command` 진입 시 대입(등록 seam). close 핸들러가 이 값으로 바인딩을 역참조한다.
 - `idle: IdleTimer | null` — idle 타이머의 단일 소유 슬롯. heartbeat·deadline과 나란한 별도 슬롯.
+- `lastCommandAt: number | null` — 마지막 명령의 단조 시각(ms). `*누구`의 쉰 시간에 쓴다(아래 「타이머 인벤토리」).
 
 ### `SessionRegistry` 인터페이스 (순수 자료구조 + 조작 함수)
 
@@ -119,7 +120,7 @@ stale 판별의 불변식은 **객체 identity** `registry.get(characterId) === 
 |---|---|---|
 | `command` + 바인딩 등록됨 + `binding.connection===thisCtx` | **markLinkDead + grace 타이머** | 클라 주도 순간 단절 복원 |
 | `characterSelect`/`create`(레지스트리 미등록) | **transport 정리만** — 포트 미호출 | 월드 미진입, 종결 대상 아님 |
-| 서버 주도 종료(evict/idle/grace만료/quit) | `resolveDisconnect` **선행** → identity 불일치 → close는 transport 정리만 | 단일 수렴점 재진입 금지 |
+| 서버 주도 종료(evict/idle/grace만료/quit/restricted) | `resolveDisconnect` **선행** → identity 불일치 → close는 transport 정리만 | 단일 수렴점 재진입 금지 |
 | stale/evicted 소켓 close(`binding.connection!==thisCtx`) | transport 정리만 | 옛 바인딩 소켓 |
 
 `binding.connection === ctx` 가드가 load-bearing이다 — 서버 주도 종료 후 옛 소켓의 뒤늦은 close가 새 세션을 markLinkDead하는 재진입을 막는다. 결과적으로 `resolveDisconnect`(및 lifecycle 포트)는 등록된 command 바인딩의 종결에만 호출되며, `normalClose` reason은 존재하지 않는다.
@@ -132,11 +133,20 @@ stale 판별의 불변식은 **객체 identity** `registry.get(characterId) === 
 - **저장·점유 정리는 기존 종결 경로** — 전투상태 hp·mp 되쓰기, 저장 마킹, 방 점유 해제, 관찰자 `exited` 통지는 라이브 수명 어댑터가 사유와 무관하게 한다.
 - **재접속은 신규 진입** — 같은 계정이 다시 접속해 선택하면 `session:resumed`가 아니라 `session:entered`다.
 - **밀려난 소켓의 `session:quit`** — 바인딩 신원 가드(아래)에서 무시되어 새 세션을 끝내지 못한다. `endSessionOnFarewell`은 가드를 통과한 binding으로만 부른다.
-- **어댑터 주석** — `liveSessionLifecycleAdapter.ts` 머리 주석의 사유 목록이 넷으로 남은 것은 그 파일이 동결(account-environment-commands D14)이기 때문이다. 어댑터가 사유를 읽지 않아 동작에는 영향이 없다.
+
+### 계정 제한 종결 (`restricted`)
+
+관리 명령 `*제한`은 계정의 정지를 저장한 뒤 `ws/adminSessions.ts`의 `disconnect(accountId)`로 그 계정의 접속을 모두 끊는다.
+
+1. 그 계정의 열린 접속 모두에 `ctx.closed`를 먼저 세운다. DB를 기다리던 진입이 깨어나도 `isClosed()` 가드에 걸려 등록되지 않는다. `gameSocket.ts`는 `closed`인 접속에 온 프레임을 버리고, `gameFrame.ts`는 그 전에 줄 서 있던 프레임(명령, 캐릭터 만들기와 지우기)을 버린다.
+2. 그 계정의 바인딩마다 `resolveDisconnect(binding, 'restricted')`를 부른다. 끝 명령처럼 grace가 없고, 저장과 점유 정리는 기존 종결 경로가 한다. link-dead 바인딩도 끝난다.
+3. 바인딩이 없던 소켓(캐릭터를 고르거나 들어가는 중)을 정리하고 닫는다.
+
+하나가 실패해도 나머지를 계속 끊는다. 명령의 판정과 문구는 [`admin-commands.md`](admin-commands.md)가 기준이다.
 
 ### 밀려난 소켓의 잔여 프레임 (명령 디스패치 경계)
 
-서버 주도 종료의 teardown은 **transport만** 정리한다(`cleanupConnection` + `socket.close`). 옛 `ConnectionContext`의 `state`·`boundCharacterId`는 되돌리지 않고, `ctx.closed`도 소켓 `'close'` 이벤트(별개 리스너, 다음 tick)에서야 `true`가 된다. 그 창에서 이미 버퍼된 프레임의 `'message'`가 발생하면 밀려난 옛 소켓이 `command` 상태·바인딩 키를 그대로 쥔 채 명령 디스패치에 도달한다. 라이브 캐릭터 레지스트리는 `characterId` 키이므로, 그 명령은 **새 세션의** 엔트리를 변이한다(이동·gold 소비 — 세션 신뢰 경계 침범).
+서버 주도 종료의 teardown은 **transport만** 정리한다(`cleanupConnection` + `socket.close`). 옛 `ConnectionContext`의 `state`·`boundCharacterId`는 되돌리지 않고, `ctx.closed`도 소켓 `'close'` 이벤트(별개 리스너, 다음 tick)에서야 `true`가 된다. 계정 제한만 소켓을 닫기 전에 먼저 세운다(위 「계정 제한 종결」). 그 창에서 이미 버퍼된 프레임의 `'message'`가 발생하면 밀려난 옛 소켓이 `command` 상태·바인딩 키를 그대로 쥔 채 명령 디스패치에 도달한다. 라이브 캐릭터 레지스트리는 `characterId` 키이므로, 그 명령은 **새 세션의** 엔트리를 변이한다(이동·gold 소비 — 세션 신뢰 경계 침범).
 
 따라서 dispatch 직전에 **바인딩 신원 가드**를 둔다 — `registry.get(actor.characterId)`가 이 `ctx`를 `connection`으로 갖고 `link === 'live'`이며 `!ctx.closed`일 때만 명령을 실행하고, 아니면 조용히 무시한다(응답 없음, idle 재-arm 없음). close 판정표의 `binding.connection === ctx` 가드와 같은 identity 불변식을 **명령 경로에도** 적용하는 것이다: close 가드는 뒤늦은 종결이 새 세션을 markLinkDead하는 것을 막고, 이 가드는 뒤늦은 **명령**이 새 세션의 상태를 변이하는 것을 막는다. 배치·코드 형태는 [`transport-protocol.md`](transport-protocol.md) §메시지 처리 파이프라인이 기준이다.
 
@@ -184,18 +194,20 @@ per-connection 타이머는 총 4종이다:
 | 타이머 | 계층 | 활성 구간 | 만료 동작 | rearm |
 |--------|------|----------|----------|-------|
 | heartbeat | 물리 생존 (E3-1) | 연결 전체 | `terminate` | pong 수신 |
-| 진행 데드라인 | 논리 진행 (E3-2) | open→command 진입 전 | graceful `close` | 상태 전이·create 전진 |
+| 진행 데드라인 | 논리 진행 (E3-2) | open→command 진입 전 | graceful `close` | 상태 전이·create 진행 |
 | idle timeout | 무활동 | `command`(live) | `resolveDisconnect(idleTimeout)` | `dispatch` 결과 `handled` |
 | grace | 재연결 창 | link-dead 구간 | `resolveDisconnect(graceExpired)` | (단발) |
 
 idle 타이머는 `ctx.idle` 슬롯이 단독 소유한다(`createIdleTimer` / `IdleTimer.arm`·`clear`). 진행 데드라인은 `command` 진입 시 clear되고 idle이 그 자리를 이어받는다(시간축 미중첩). idle의 종결은 3층 경계상 셸이 담당하므로, 만료 시 socket.close가 아니라 주입 `onExpire`(캡처한 바인딩으로 `resolveDisconnect(idleTimeout)` 호출)로 종결을 위임한다.
+
+`ctx.lastCommandAt`은 idle 타이머를 거는 때와 같은 때(월드 진입, `handled` 명령)의 단조 시각이다. 관리 명령 `*누구`가 쉰 시간을 이 값으로 잰다.
 
 ### 입장·퇴장 공지 (`chat:notice`)
 
 `ws/worldNoticeWiring.ts`의 `withWorldNotices`가 라이브 묶음의 `entry.place`와 `lifecyclePort.onSessionEnd`를 감싸 전 서버 공지를 보낸다(`plugin.ts`가 `createLiveWorldWiring` 결과를 `ws/liveWorldEntryWiring.ts`의 `withEntryWirings`에 넘기고, 이 함수가 추종과 그룹 → 공지 → 패거리 → 메모와 편지 순서로 안쪽부터 감싼다). 이 계층의 FSM·`resolveDisconnect`는 바뀌지 않았다.
 
 - **입장**: `place` 호출 전 라이브 레지스트리에 없던 캐릭터가 배치될 때(새 배치) 공지한다. link-dead 재연결(rebind)은 엔트리가 남아 있어 공지하지 않는다. 같은 캐릭터 새 로그인(evict)은 형제 종결(퇴장) 뒤 새로 배치되어 퇴장 → 입장이 나간다. 입장자 본인은 받지 않는다(`place`가 `session:entered`보다 앞서 불려 진입 이벤트 순서를 지키려는 것).
-- **퇴장**: 종결 사유가 `shutdown`이 아닐 때 공지한다(`quit`·`graceExpired`·`idleTimeout`·`evictedByNewLogin`). 라이브 엔트리가 해제되기 전에 이름·class를 읽는다. 끊김은 grace(기본 30초)가 끝난 뒤, `끝`은 즉시 나간다. 서버 종료는 공지하지 않는다.
+- **퇴장**: 종결 사유가 `shutdown`이 아닐 때 공지한다(`quit`·`graceExpired`·`idleTimeout`·`evictedByNewLogin`·`restricted`). 라이브 엔트리가 해제되기 전에 이름·class를 읽는다. 끊김은 grace(기본 30초)가 끝난 뒤, `끝`과 계정 제한은 즉시 나간다. 서버 종료는 공지하지 않는다.
 - 입장·퇴장 모두 class < DM(12)이고 DM 투명이 아닌 캐릭터만 공지한다(SUB_DM(11)·CARETAKER(10)는 공지한다). 수신자는 잡담듣기 거부(`noBroadcast`)가 아닌 라이브 접속자다. 상세는 [`social-chat.md`](social-chat.md)가 기준이다.
 
 ### 환경 변수
@@ -210,7 +222,7 @@ grace·idle 창은 env로 튜닝하며 스키마는 `z.coerce.number().int().min
 ## 제약사항
 
 - **종결 때 저장하는 것은 캐릭터 문서다** — 실 어댑터가 hp·mp와 접속 시간을 정산한 전체 문서를 저장 표시한다. 소지품은 바꾼 명령이 그때 `objects`에 저장 표시하며 종결이 따로 싣지 않는다([`save-policy.md`](save-policy.md)). 포트 시그니처(async 반환·world snapshot 핸들·write-ahead) 확장도 필요 시점에 한다.
-- **월드측 link-dead 동작은 범위 밖** — 세션 계층 rebind만 한다. link-dead 캐릭터는 grace 동안 라이브 레지스트리와 방 점유에 그대로 남으며(종결 시점에만 해제), 피격 가능한지·전투가 지속되는지는 후속 규칙 토픽이 결정한다.
+- **월드 측 link-dead 동작은 범위 밖** — 세션 계층 rebind만 한다. link-dead 캐릭터는 grace 동안 라이브 레지스트리와 방 점유에 그대로 남으며(종결 시점에만 해제), 피격 가능한지·전투가 지속되는지는 후속 규칙 토픽이 결정한다.
 - **놓친 이벤트 리플레이 없음** — rebind는 `command` 복원 + `session:resumed` + 현재 위치 `world:room`까지다. 단절 중 놓친 이벤트(채팅·전투 로그) 재전송은 없다.
 - **로그아웃은 `끝` 명령뿐** — `끝`(`session:quit`) → 핸들러가 `session:farewell` 반환 → `gameFrame.ts`의 `endSessionOnFarewell` → `resolveDisconnect(binding, 'quit')`. grace 없이 종결하고 재접속은 `session:entered`다(위 "끝 명령 종결").
 - **연결 정원·상한·backpressure 없음** — 레지스트리는 중복/정원 정책이 소비할 seam을 제공할 뿐, 동시 접속 상한·계정별 연결 상한·rate limiting·아웃바운드 backpressure는 별도 하드닝 토픽(#54) 담당이다.

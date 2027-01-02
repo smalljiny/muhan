@@ -599,6 +599,70 @@ describe('createCombatTick — 라운드 보고 seam(§3.2) 보고 조건', () =
     expect(counters.map((c) => c.characterId)).toEqual(['p2', 'p1'])
     expect(counters.map((c) => c.outcome.damage)).toEqual([6, 3])
   })
+
+  it('creatureHpAfter는 그 반격 직후의 몬스터 체력이다 — 뒤에 때린 사람의 피해가 섞이지 않는다', () => {
+    const p1 = makePlayer({ characterId: 'p1', hpCurrent: 50, nextAttackAt: 0 }) // target
+    const p2 = makePlayer({ characterId: 'p2', hpCurrent: 50, nextAttackAt: 0 }) // OTHER
+    const creature = makeCreature({ hpcur: 100, armor: 0, enemies: ['p1', 'p2'] })
+    const room = makeRoom(['p1', 'p2'])
+    const { reports, onRoundResolved } = collectReports()
+    // 근접 p1 [15,5]. 반격 역순: p2 [20,6,50,50,2]=6, p1 [20,3,50,50,2]=3.
+    const { deps, registry } = makeDeps([15, 5, 20, 6, 50, 50, 2, 20, 3, 50, 50, 2], {
+      now: 1000,
+      onRoundResolved,
+    })
+    for (const p of [p1, p2]) registry.register(p)
+
+    createCombatTick(deps)(creature, room)
+
+    const counters = reports[0]!.counters
+    expect(counters.map((c) => [c.characterId, c.creatureHpAfter])).toEqual([
+      ['p2', 94],
+      ['p1', 91],
+    ])
+    expect(creature.hpcur).toBe(91) // 라운드 끝의 체력은 첫 반격의 값과 다르다
+  })
+
+  it('빗나간 반격의 creatureHpAfter는 앞의 체력 그대로다', () => {
+    const p1 = makePlayer({ characterId: 'p1', hpCurrent: 50, nextAttackAt: 0 }) // target
+    const p2 = makePlayer({ characterId: 'p2', hpCurrent: 50, nextAttackAt: 0 }) // OTHER
+    const p3 = makePlayer({ characterId: 'p3', hpCurrent: 50, nextAttackAt: 0 }) // OTHER, 빗나감
+    const creature = makeCreature({ hpcur: 100, armor: 0, enemies: ['p1', 'p2', 'p3'] })
+    const room = makeRoom(['p1', 'p2', 'p3'])
+    const { reports, onRoundResolved } = collectReports()
+    // 근접 p1 [15,5]. 반격 역순: p2 [20,6,50,50,2]=6, p3 [1] 빗나감, p1 [20,3,50,50,2]=3.
+    const { deps, registry } = makeDeps([15, 5, 20, 6, 50, 50, 2, 1, 20, 3, 50, 50, 2], {
+      now: 1000,
+      onRoundResolved,
+    })
+    for (const p of [p1, p2, p3]) registry.register(p)
+
+    createCombatTick(deps)(creature, room)
+
+    const counters = reports[0]!.counters
+    expect(counters.map((c) => c.outcome.hit)).toEqual([true, false, true])
+    expect(counters.map((c) => c.creatureHpAfter)).toEqual([94, 94, 91])
+  })
+
+  it('처치한 반격의 creatureHpAfter는 사망 처리 전의 1 미만 값이다', () => {
+    const player = makePlayer({ characterId: 'p1', hpCurrent: 50, nextAttackAt: 0 })
+    const creature = makeCreature({ hpcur: 3, enemies: ['p1'] })
+    const room = makeRoom(['p1'])
+    const { reports, onRoundResolved } = collectReports()
+    // 근접 [15,5]. 반격 [20,5,50,50,2]=5 → 3-5=-2.
+    const { deps, registry } = makeDeps([15, 5, 20, 5, 50, 50, 2], { now: 1000, onRoundResolved })
+    registry.register(player)
+    // 사망 seam이 체력을 바꿔도 기록은 처리 전 값이어야 한다.
+    const fireCreatureDeath = vi.fn((dead: CreatureInstance) => {
+      dead.hpcur = 100
+    })
+
+    createCombatTick({ ...deps, fireCreatureDeath })(creature, room)
+
+    expect(fireCreatureDeath).toHaveBeenCalledTimes(1)
+    expect(reports[0]!.monsterDied).toBe(true)
+    expect(reports[0]!.counters.map((c) => c.creatureHpAfter)).toEqual([-2])
+  })
 })
 
 describe('createCombatTick — 시전 incoming(D5)과 시전 치사 라운드 종료(D7)', () => {
@@ -798,6 +862,7 @@ describe('createCombatTick — 사망 취소 상태 표적(D8)', () => {
     fumble: false,
     died: false,
     specialAttack: null,
+    droppedWeapon: null,
     messageInputs: { attacks: [] },
   }
 

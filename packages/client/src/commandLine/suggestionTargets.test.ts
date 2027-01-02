@@ -2,7 +2,12 @@
 import { describe, expect, it } from 'vitest'
 
 import { makeItemView } from '../test/inventoryFixtures.testutil.js'
-import { makeEmptyRoom } from '../test/roomFixtures.testutil.js'
+import {
+  makeCreatures,
+  makeEmptyRoom,
+  talkPartner,
+  type CreatureSpec,
+} from '../test/roomFixtures.testutil.js'
 import type { InventoryState } from '../transport/inventoryState.js'
 import type { RoomState } from '../transport/roomState.js'
 import {
@@ -16,8 +21,8 @@ const SELF = 'self'
 
 type Carried = InventoryState[number]
 
-function creatures(...names: readonly string[]): RoomState['creatures'] {
-  return names.map((name, i) => ({ instanceId: `m${String(i)}`, name, level: 1 }))
+function creatures(...specs: readonly CreatureSpec[]): RoomState['creatures'] {
+  return makeCreatures(specs)
 }
 
 function items(...names: readonly string[]): RoomState['items'] {
@@ -77,6 +82,24 @@ describe('종류마다의 동작', () => {
     ])
   })
 
+  it('이야기 상대는 대화, 봐', () => {
+    expect(
+      ofKind('creature', {
+        room: makeEmptyRoom({ creatures: creatures(talkPartner('계석치무')) }),
+      }),
+    ).toStrictEqual([
+      {
+        kind: 'creature',
+        label: '계석치무',
+        callWord: '계석치무',
+        actions: [
+          { label: '대화', text: '계석치무 대화' },
+          { label: '봐', text: '계석치무 봐' },
+        ],
+      },
+    ])
+  })
+
   it('사람은 봐, 따라', () => {
     expect(
       ofKind('person', { room: makeEmptyRoom({ occupants: occupants('타이') }) }),
@@ -93,7 +116,7 @@ describe('종류마다의 동작', () => {
     ])
   })
 
-  it('사용 동사가 없는 소지품은 봐, 버려', () => {
+  it('착용 동사와 사용 동사가 없는 소지품은 봐, 버려', () => {
     expect(ofKind('carried', { inventory: [carried('녹슨 검')] })).toStrictEqual([
       {
         kind: 'carried',
@@ -116,6 +139,29 @@ describe('종류마다의 동작', () => {
     expect(target?.actions).toStrictEqual([
       { label: '봐', text: '붉은 봐' },
       { label: verb, text: `붉은 ${verb}` },
+      { label: '버려', text: '붉은 버려' },
+    ])
+  })
+
+  it.each([
+    ['wear', '입어'],
+    ['wield', '무장'],
+    ['hold', '쥐어'],
+  ] as const)('착용 동사가 %s인 소지품은 봐와 버려 사이에 %s', (equipVerb, verb) => {
+    const [target] = ofKind('carried', { inventory: [carried('붉은 것', { equipVerb })] })
+    expect(target?.actions).toStrictEqual([
+      { label: '봐', text: '붉은 봐' },
+      { label: verb, text: `붉은 ${verb}` },
+      { label: '버려', text: '붉은 버려' },
+    ])
+  })
+
+  it('착용 동사와 사용 동사가 모두 있으면 착용 동사가 먼저다', () => {
+    const inventory = [carried('붉은 것', { equipVerb: 'wield', useVerb: 'drink' })]
+    expect(ofKind('carried', { inventory })[0]?.actions).toStrictEqual([
+      { label: '봐', text: '붉은 봐' },
+      { label: '무장', text: '붉은 무장' },
+      { label: '마셔', text: '붉은 마셔' },
       { label: '버려', text: '붉은 버려' },
     ])
   })
@@ -172,6 +218,38 @@ describe('이름과 부름말', () => {
     expect(targets[1]?.actions).toStrictEqual([
       { label: '공격', text: '늙은 2 공격' },
       { label: '봐', text: '늙은 2 봐' },
+    ])
+  })
+
+  // 이름이 같은 몬스터와 이야기 상대가 한 방에 섞인 경우를 만든 목록이다.
+  it('이야기 상대와 몬스터를 받은 차례대로 두고 번호를 함께 센다', () => {
+    const targets = ofKind('creature', {
+      room: makeEmptyRoom({
+        creatures: creatures(talkPartner('계석치무'), '계석치무', talkPartner('계석치무')),
+      }),
+    })
+    expect(targets.map(({ label, actions }) => [label, actions])).toStrictEqual([
+      [
+        '계석치무',
+        [
+          { label: '대화', text: '계석치무 대화' },
+          { label: '봐', text: '계석치무 봐' },
+        ],
+      ],
+      [
+        '계석치무 2',
+        [
+          { label: '공격', text: '계석치무 2 공격' },
+          { label: '봐', text: '계석치무 2 봐' },
+        ],
+      ],
+      [
+        '계석치무 3',
+        [
+          { label: '대화', text: '계석치무 3 대화' },
+          { label: '봐', text: '계석치무 3 봐' },
+        ],
+      ],
     ])
   })
 
@@ -247,6 +325,88 @@ describe('이름과 부름말', () => {
   })
 })
 
+describe('우체국에 있는 사람', () => {
+  const LOOK = { label: '봐', text: '타이 봐' }
+  const FOLLOW = { label: '따라', text: '타이 따라' }
+  const postOffice = (overrides: Partial<RoomState>) =>
+    makeEmptyRoom({ services: ['post'], ...overrides })
+
+  it('봐, 따라 뒤에 편지보내기가 있다', () => {
+    const room = postOffice({ occupants: occupants('나', '타이') })
+    expect(ofKind('person', { room })).toStrictEqual([
+      {
+        kind: 'person',
+        label: '타이',
+        callWord: '타이',
+        actions: [LOOK, FOLLOW, { label: '편지보내기', text: '타이 편지보내기' }],
+      },
+    ])
+  })
+
+  // 받는 사람은 이름 전체로 찾는다.
+  it('봐와 따라에 번호가 붙는 사람도 편지의 글에는 번호가 없다', () => {
+    const room = postOffice({
+      occupants: [
+        { characterId: SELF, name: '타이거' },
+        { characterId: 'c1', name: '타이' },
+      ],
+    })
+    expect(ofKind('person', { room }).map(({ actions }) => actions)).toStrictEqual([
+      [
+        { label: '봐', text: '타이 2 봐' },
+        { label: '따라', text: '타이 2 따라' },
+        { label: '편지보내기', text: '타이 편지보내기' },
+      ],
+    ])
+  })
+
+  it('영문 대문자가 든 이름은 봐와 따라로 부를 수 없어 편지보내기만 있다', () => {
+    const room = postOffice({ occupants: occupants('Narae') })
+    expect(ofKind('person', { room })).toStrictEqual([
+      {
+        kind: 'person',
+        label: 'Narae',
+        callWord: 'Narae',
+        actions: [{ label: '편지보내기', text: 'Narae 편지보내기' }],
+      },
+    ])
+  })
+
+  it.each<[string, RoomState['services']]>([
+    ['시설이 없는 방', []],
+    ['다른 시설만 있는 방', ['shop', 'bank', 'board', 'pawn', 'repair']],
+  ])('%s에는 편지보내기가 없고 영문 대문자가 든 이름은 대상이 아니다', (_name, services) => {
+    const room = makeEmptyRoom({ services, occupants: occupants('타이', 'Narae') })
+    expect(ofKind('person', { room }).map(({ label, actions }) => [label, actions])).toStrictEqual([
+      ['타이', [LOOK, FOLLOW]],
+    ])
+  })
+
+  it.each<[string, RoomState['services'], readonly string[]]>([
+    ['우체국이면 봐, 따라, 편지보내기다', ['post'], ['봐', '따라', '편지보내기']],
+    ['우체국이 아니면 봐, 따라다', [], ['봐', '따라']],
+  ])('영문 소문자만 쓴 이름은 %s', (_name, services, verbs) => {
+    const room = makeEmptyRoom({ services, occupants: occupants('narae') })
+    expect(ofKind('person', { room }).map(({ actions }) => actions)).toStrictEqual([
+      verbs.map((verb) => ({ label: verb, text: `narae ${verb}` })),
+    ])
+  })
+
+  it('이름에 공백이 있으면 봐, 따라뿐이다', () => {
+    const room = postOffice({ occupants: occupants('타이 손') })
+    expect(ofKind('person', { room }).map(({ actions }) => actions)).toStrictEqual([[LOOK, FOLLOW]])
+  })
+
+  it.each(['타;이', '30'])('글로 부를 수 없는 이름(%s)과 본인은 대상이 아니다', (name) => {
+    expect(ofKind('person', { room: postOffice({ occupants: occupants('나', name) }) })).toEqual([])
+  })
+
+  it.each(['dark', 'blind'] as const)('%s: 가려진 우체국에는 사람이 없다', (obscured) => {
+    const room = postOffice({ occupants: occupants('타이', 'Narae'), obscured })
+    expect(ofKind('person', { room })).toEqual([])
+  })
+})
+
 describe('부를 수 없는 이름', () => {
   it.each(['30 백금 조각들', ' '])('부를 수 있는 동작이 없는 대상(%j)은 뺀다', (name) => {
     const room = makeEmptyRoom({
@@ -269,6 +429,13 @@ describe('부를 수 없는 이름', () => {
       ['백냥 주머니', [{ label: '봐', text: '백냥 봐' }]],
       ['모두 검', [{ label: '봐', text: '모두 봐' }]],
       ['도망수치', WIMPY.actions],
+    ])
+  })
+
+  it('모두로 시작하는 이름에는 입어가 없다. 전체를 입는 명령이 된다', () => {
+    const inventory = [carried('모두 갑옷', { equipVerb: 'wear' })]
+    expect(ofKind('carried', { inventory })[0]?.actions).toStrictEqual([
+      { label: '봐', text: '모두 봐' },
     ])
   })
 

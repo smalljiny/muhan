@@ -18,6 +18,7 @@ import {
   type LiveWorldHarness,
 } from './creatureTickLiveWorld.testutil.js'
 import { RANGER, THIEF } from '../combat/constants.js'
+import { F_ISSET, OHIDDN } from '../world/hexFlags.js'
 import { makeItem } from '../world/roomFixtures.testutil.js'
 import { buildGameCommandDeps } from './commandRegistryDeps.js'
 import { createNoopChannelAdapter } from './noopChannelAdapter.js'
@@ -127,6 +128,32 @@ describe('물건 숨기기 — 프로덕션 조립 경로', () => {
     expect(only(got, 'item:got').itemName).toBe('사과')
     expect(h.arena.items).toEqual([])
     expect(h.logger.error).not.toHaveBeenCalled()
+  })
+
+  it('숨긴 물건의 id로 줍기를 보내면 없는 id와 같은 거부가 오고 바닥에 남으며, 이름으로는 줍는다', async () => {
+    const { h, run } = await buildWorld()
+    run(A, { type: 'world:hideItem', target: '사과' }, [PASS])
+    h.clearSent()
+
+    const missing = run(B, { type: 'item:get', instanceId: 'i-none', id: 'r1' })
+    const hidden = run(B, { type: 'item:get', instanceId: APPLE, id: 'r1' })
+
+    expect(missing).toEqual([
+      {
+        type: 'error',
+        code: 'rule_rejected',
+        message: '그런건 여기 없어요.',
+        correlationId: 'r1',
+      },
+    ])
+    expect(hidden).toEqual(missing)
+    expect(h.eventsFor(A)).toEqual([])
+    const apple = h.arena.items.find((item) => item.instanceId === APPLE)
+    expect(apple !== undefined && F_ISSET(apple.flags, OHIDDN)).toBe(true)
+
+    const got = run(B, { type: 'item:get', target: '사과' })
+    expect(only(got, 'item:got').itemName).toBe('사과')
+    expect(h.arena.items.map((item) => item.instanceId)).toEqual([PEAR])
   })
 
   it('자기 은신 뒤의 물건 숨기기가 은신의 대기에 걸린다', async () => {

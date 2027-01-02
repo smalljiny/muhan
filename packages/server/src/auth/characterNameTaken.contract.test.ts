@@ -62,23 +62,17 @@ describe('캐릭터 이름 중복 계약 (integration)', () => {
       await port.createCharacter('acc-1', dtoNamed('Kim'))
     })
 
-    it.each([
-      { name: 'Kim', taken: true },
-      { name: 'kim', taken: true },
-      { name: 'KIM', taken: true },
-      { name: 'Lee', taken: false },
-    ])('isCharacterNameTaken($name)은 $taken이다', async ({ name, taken }) => {
-      expect(await port.isCharacterNameTaken(name)).toBe(taken)
-    })
+    it.each(['Kim', 'kim', 'KIM'])(
+      '%s 생성을 CharacterNameTakenError로 거부하고 목록을 늘리지 않는다',
+      async (name) => {
+        await expect(port.createCharacter('acc-2', dtoNamed(name))).rejects.toBeInstanceOf(
+          CharacterNameTakenError,
+        )
 
-    it('kim 생성을 CharacterNameTakenError로 거부하고 목록을 늘리지 않는다', async () => {
-      await expect(port.createCharacter('acc-2', dtoNamed('kim'))).rejects.toBeInstanceOf(
-        CharacterNameTakenError,
-      )
-
-      expect(await port.listCharacters('acc-2')).toEqual([])
-      expect(await port.listCharacters('acc-1')).toHaveLength(1)
-    })
+        expect(await port.listCharacters('acc-2')).toEqual([])
+        expect(await port.listCharacters('acc-1')).toHaveLength(1)
+      },
+    )
 
     it('이름을 입력한 대소문자로 저장한다', async () => {
       await port.createCharacter('acc-2', dtoNamed('lEe'))
@@ -94,7 +88,6 @@ describe('캐릭터 이름 중복 계약 (integration)', () => {
       const { characterId } = await port.createCharacter('acc-1', dtoNamed('Kim'))
       await port.deleteCharacter('acc-1', characterId)
 
-      expect(await port.isCharacterNameTaken('kim')).toBe(true)
       await expect(port.createCharacter('acc-1', dtoNamed('kim'))).rejects.toBeInstanceOf(
         CharacterNameTakenError,
       )

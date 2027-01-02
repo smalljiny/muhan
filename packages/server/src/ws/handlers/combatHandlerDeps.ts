@@ -22,6 +22,7 @@ import type { ReleaseStealth } from '../stealthRelease.js'
 import type { PresenceBroadcaster } from '../presenceBroadcaster.js'
 import type { ReleaseInvisibility } from '../invisibilityRelease.js'
 import type { PvpAttackDeps } from '../pvpWiring.js'
+import type { DropWeapon } from '../weaponDrop.js'
 import type { GrowWeaponProficiency } from '../weaponGrowth.js'
 
 /**
@@ -35,7 +36,8 @@ import type { GrowWeaponProficiency } from '../weaponGrowth.js'
  * 읽으려고 이 묶음에서 파생한 `InfoHandlerDeps`로 쓴다. `combatRegistry`는
  * 라이브 전투상태(hp·mp·쿨다운)의 단일 출처다. `resolveRoom`은 actor가 있는 방 노드 해석 seam이고,
  * `resolveRoomCreature`·`resolveRoomPlayer`는 방 스코프 대상 지목자다(질의 전처리·서수 규칙은 그들이 담당).
- * `resolveRoomCreatureById`는 `instanceId` 지목 경로의 몬스터 리졸버로, 이름 리졸버와 같은 가시성 게이트를 탄다.
+ * `resolveRoomCreatureById`는 `instanceId` 지목 경로의 몬스터 리졸버로, 이름 리졸버의 가시성 게이트에 더해
+ * 숨은 몬스터(`MHIDDN`)를 거른다.
  * `resolveRoomPlayerById`는 `characterId` 지목 경로의 사람 리졸버로, 근접 공격은 쓰지 않고 시전 핸들러
  * (`CastHandlerDeps` = 이 seam 집합)가 쓴다. wiring이 `resolveCharacterName`으로 1회 만든 인스턴스다(불변식 #3).
  * `resolveCharacterName`은 방 뷰 변환과 플레이어 해석이 **같은 인스턴스**를 공유해야 한다
@@ -86,7 +88,7 @@ export interface AttackHandlerDeps extends DeathSeams, RoomViewSources {
    * 투명을 못 보는 관찰자에게 보낼 때 쓴다. wiring의 진입·이동·은신 경로와 같은 인스턴스다(#3).
    */
   readonly presence: Pick<PresenceBroadcaster, 'broadcastVisibility'>
-  readonly logger: Pick<EntryLogger, 'error'>
+  readonly logger: Pick<EntryLogger, 'error' | 'debug'>
   /**
    * PvP 사망 통지 의존(pvp-gate-opening §3.7, D14) — 근접 공격이 사람을 죽였을 때 `notifyPlayerDeath`에만 쓴다.
    * 새 인스턴스가 아니라 이 묶음의 `liveRegistry`·`sendToCharacter`·`sendToRoom`과 기본 이동 묶음의 부활 방
@@ -98,6 +100,8 @@ export interface AttackHandlerDeps extends DeathSeams, RoomViewSources {
   readonly familyWar?: FamilyWar
   /** 몬스터를 무기로 맞힌 타격의 숙련 성장 확정(`ws/weaponGrowth.ts`). 오프너 문맥에 그대로 싣는다. */
   readonly growWeaponProficiency?: GrowWeaponProficiency
+  /** 공격자가 떨어뜨린 무기의 착용 해제(`ws/weaponDrop.ts`). 몬스터·사람 공격 문맥에 그대로 싣는다. */
+  readonly dropWeapon?: DropWeapon
 }
 
 /** 주문이 월드를 바꿀 때 쓰는 묶음(축지법·저주해소) — wiring이 가진 기존 인스턴스의 참조만 싣는다(#3). */

@@ -13,6 +13,7 @@
   --color-rule: #232a35; /* 표 안의 줄, 막대의 빈 칸 */
   --color-divider: #2a323e; /* 구역을 나누는 선, 목록 항목과 못 쓰는 버튼의 테두리 */
   --color-border: #3a4554; /* 버튼과 입력칸 테두리 */
+  --color-border-strong: #56637a; /* 캐릭터 선택과 만들기의 입력칸과 점선 테두리, 지도의 가는 선 */
 
   /* 글자 */
   --color-text-heading: #f4f6fa; /* 제목, 입력한 글, 이름 */
@@ -35,10 +36,8 @@
   --color-button-disabled-text: #7c8798;
 
   /* 출구 */
-  --color-exit-border: #3f55b5; /* 갈 수 있는 출구 */
+  --color-exit-border: #5a72d6; /* 갈 수 있는 출구와 지도의 방, 그 사이의 선 */
   --color-exit-band-text: #c3cef5; /* 지금 있는 방의 띠에 적는 출구 */
-  --color-exit-none-text: #5b6676; /* 없는 방위 */
-  --color-exit-none-border: #1d242e;
 
   /* 체력. 비율은 healthTierOf의 기준이다. 로그의 체력 막대 줄은 서버가 준 단계를 쓰고 경계가 다르다. */
   --health-cyan: #7fd4dc; /* 80% 초과 */
@@ -49,6 +48,8 @@
 
   /* 글자 */
   --font-family: 'Nanum Gothic Coding', 'D2Coding', Menlo, monospace;
+  --font-size-chosen-name: 24px; /* 만들기에서 정한 이름 */
+  --font-size-heading: 22px; /* 화면 제목과 고를 캐릭터 이름 */
   --font-size-name: 20px; /* 캐릭터 이름 */
   --font-size-title: 18px; /* 방 이름 */
   --font-size-input: 17px; /* 입력칸 */
@@ -71,6 +72,8 @@
 
 /* 고른 글자 크기 `크게`. 속성은 useTextSize가 달고 보통이면 없다. 글자 변수만 덮어쓴다. */
 :root[data-text-size='large'] {
+  --font-size-chosen-name: 26px;
+  --font-size-heading: 24px;
   --font-size-name: 22px;
   --font-size-title: 20px;
   --font-size-input: 19px;
@@ -80,6 +83,8 @@
 
 /* `더 크게` */
 :root[data-text-size='larger'] {
+  --font-size-chosen-name: 28px;
+  --font-size-heading: 26px;
   --font-size-name: 24px;
   --font-size-title: 22px;
   --font-size-input: 21px;

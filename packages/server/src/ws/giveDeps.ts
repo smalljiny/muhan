@@ -58,6 +58,7 @@ export function assembleGiveDeps(
     resolveCharacterName: itemDeps.resolveCharacterName,
     resolveActorFlags: itemDeps.resolveActorFlags,
     resolveSightTraits: itemDeps.resolveSightTraits,
+    resolveKnownRoom: itemDeps.resolveKnownRoom,
     currentHour: itemDeps.currentHour,
     sendToRoom: itemDeps.sendToRoom,
     releaseStealth: itemDeps.releaseStealth,

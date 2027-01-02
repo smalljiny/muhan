@@ -34,6 +34,7 @@ function attacked(overrides: Partial<CombatAttackedEvent> = {}): CombatAttackedE
     fumble: false,
     died: false,
     attacks: [strike()],
+    targetHealth: { cells: 8, tier: 'yellow' },
     ...overrides,
   }
 }
@@ -67,7 +68,12 @@ describe('describeEvent combat:attacked', () => {
   it('전부 빗맞으면 "빗나감"으로 쓴다', () => {
     expect(
       describeEvent(
-        attacked({ hit: false, damage: 0, attacks: [strike({ hit: false, damage: 0 })] }),
+        attacked({
+          hit: false,
+          damage: 0,
+          attacks: [strike({ hit: false, damage: 0 })],
+          targetHealth: null,
+        }),
       ),
     ).toBe('당신 → 생쥐 · 빗나감')
   })
@@ -139,10 +145,25 @@ describe('describeEvent character:stats', () => {
   })
 })
 
+describe('describeEvent map:result', () => {
+  it('로그 줄을 쓰지 않도록 null을 돌려준다', () => {
+    expect(describeEvent(SERVER_EVENT_SAMPLES['map:result'])).toBeNull()
+  })
+})
+
 describe('describeEvent character:spells', () => {
   it.each<[string, ServerEvent]>([
     ['주문이 있는 목록', SERVER_EVENT_SAMPLES['character:spells']],
     ['빈 목록', { type: 'character:spells', spells: [] }],
+  ])('로그 줄을 쓰지 않도록 null을 돌려준다: %s', (_label, event) => {
+    expect(describeEvent(event)).toBeNull()
+  })
+})
+
+describe('describeEvent combat:state', () => {
+  it.each<[string, ServerEvent]>([
+    ['싸우는 중', SERVER_EVENT_SAMPLES['combat:state']],
+    ['싸우지 않음', { type: 'combat:state', fighting: false, opponentIds: [] }],
   ])('로그 줄을 쓰지 않도록 null을 돌려준다: %s', (_label, event) => {
     expect(describeEvent(event)).toBeNull()
   })

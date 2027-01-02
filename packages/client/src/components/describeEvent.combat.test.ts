@@ -30,7 +30,14 @@ describe('describeEvent combat:round', () => {
     fumble: false,
     expDrained: null,
   } as const
-  const COUNTER = { hit: true, damage: 5, critical: false, fumble: false } as const
+  const COUNTER = {
+    hit: true,
+    damage: 5,
+    critical: false,
+    fumble: false,
+    targetHealth: { cells: 8, tier: 'yellow' },
+  } as const
+  const COUNTER_MISS = { ...COUNTER, hit: false, damage: 0, targetHealth: null } as const
 
   afterEach(() => {
     vi.restoreAllMocks()
@@ -58,8 +65,8 @@ describe('describeEvent combat:round', () => {
 
   it.each([
     ['hit', COUNTER, '고블린 · 반격 5'],
-    ['fumble', { ...COUNTER, hit: false, damage: 0, fumble: true }, '고블린 · 반격 불발'],
-    ['miss', { ...COUNTER, hit: false, damage: 0 }, '고블린 · 반격 빗나감'],
+    ['fumble', { ...COUNTER_MISS, fumble: true }, '고블린 · 반격 불발'],
+    ['miss', COUNTER_MISS, '고블린 · 반격 빗나감'],
   ] as const)('renders counter %s', (_label, counter, expected) => {
     expect(describeEvent(roundEvent({ counter }))).toBe(expected)
   })
@@ -315,7 +322,8 @@ describe('describeEvent PvP events', () => {
   const LIM = { characterId: 'c-lim', name: '임꺽정' }
 
   function attacked(judgement: typeof CRITICAL, fumble = false): PvpAttackedEvent {
-    return { type: 'combat:pvpAttacked', target: HONG, ...judgement, fumble }
+    const targetHealth = judgement.hit ? ({ cells: 8, tier: 'yellow' } as const) : null
+    return { type: 'combat:pvpAttacked', target: HONG, ...judgement, fumble, targetHealth }
   }
   function received(
     judgement: typeof CRITICAL,

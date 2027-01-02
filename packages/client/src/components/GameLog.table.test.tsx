@@ -26,8 +26,8 @@ const NOTICE = SERVER_EVENT_SAMPLES['mail:waiting']
 const SHOP: ShopListEvent = {
   type: 'shop:list',
   items: [
-    { name: '단검', price: 300 },
-    { name: '보검', price: 12480 },
+    { name: '단검', price: 300, kind: null },
+    { name: '보검', price: 12480, kind: null },
   ],
 }
 const entry = (
@@ -140,6 +140,27 @@ describe('GameLog 품목 표', () => {
     ])
     const buttons = rowsOf(region).map((row) => within(row).getByRole('button'))
     expect(buttons.map((button) => button.textContent)).toEqual(['단검 300냥', '보검 12,480냥'])
+  })
+
+  it('종류가 있으면 이름과 값 사이에 그리고, 없으면 자리도 두지 않는다', () => {
+    const event: ShopListEvent = {
+      type: 'shop:list',
+      items: [
+        { name: '단검', price: 300, kind: 'thrust' },
+        { name: '보석', price: 12480, kind: null },
+      ],
+    }
+    render(<GameLog events={logged([event])} />)
+
+    const rows = rowsOf(table('상품들'))
+    expect(rows.map(textsOf)).toEqual([
+      ['단검', '검', '300냥'],
+      ['보석', '12,480냥'],
+    ])
+    const [dagger, gem] = rows.map((row) => within(row).getByRole('button'))
+    expect(dagger).toHaveAccessibleName('단검 검 300냥')
+    expect(gem).toHaveAccessibleName('보석 12,480냥')
+    expect(gem?.childElementCount).toBe(2)
   })
 
   it('가진 돈을 알림에서 뺀 자리에 적고, 받지 않았으면 비운다', () => {

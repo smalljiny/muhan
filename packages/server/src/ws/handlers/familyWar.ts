@@ -1,6 +1,6 @@
 import { FAMILY_TEXT, type ClientCommand, type ServerEvent } from 'shared'
 import { toShownFamilyName } from '../../family/familyName.js'
-import { findWarTarget, judgeWar } from '../../family/familyWarRules.js'
+import { findWarTarget, judgeWar, type WarDecision } from '../../family/familyWarRules.js'
 import type { Family } from '../../repo/familyRepository.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { ActorContext } from '../actorContext.js'
@@ -16,10 +16,13 @@ import {
 } from './familyCommand.js'
 import type { HandlerResult } from './itemHandlerCommon.js'
 import { ruleRejected } from './itemUseCommon.js'
+import { claimWorldNotice } from './worldNoticeGate.js'
 
 /** 선전포고(`family:war`) 핸들러 — 원본 `call_war`(special1.c:178-256), family-war 스펙 §3.2. */
 
 type WarCommand = Extract<FamilyCommand, { type: 'family:war' }>
+/** 상태를 바꾸고 모두에게 알리는 판정. */
+type WarAction = Extract<WarDecision, { kind: 'declare' | 'cancel' | 'accept' }>
 
 /** 새로 읽은 표에서 이 사람이 두목인 패거리. 두목이 아니면 null이다. 소속은 정리를 마친 거울로 본다. */
 function bossedFamily(families: readonly Family[], live: LiveCharacter): Family | null {
@@ -44,7 +47,30 @@ function announceToListeners(
   )
 }
 
-/** 선포, 취소, 수락(W1~W11). 표를 읽은 뒤부터 공지까지는 한 동기 구간이다. */
+/** 선포, 취소, 수락의 상태를 바꾸고 알린다(W7~W9). */
+function applyWar(deps: FamilyHandlerDeps, actorId: string, action: WarAction): void {
+  const { war } = deps.store
+  const family = toShownFamilyName(action.family.name)
+  switch (action.kind) {
+    case 'declare':
+      war.change({ kind: 'declared', challenger: action.family, target: action.target })
+      announceFamily(deps, {
+        kind: 'warDeclared',
+        family,
+        target: toShownFamilyName(action.target.name),
+      })
+      return
+    case 'cancel':
+      war.change({ kind: 'none' })
+      announceToListeners(deps, actorId, { kind: 'warCancelled', family })
+      return
+    case 'accept':
+      war.change({ kind: 'war', accepter: action.family, challenger: action.challenger })
+      announceToListeners(deps, actorId, { kind: 'warAccepted', family })
+  }
+}
+
+/** 선전포고 한 번(W1~W11). 표를 읽은 뒤부터 공지까지는 한 동기 구간이다. */
 async function runWar(
   deps: FamilyHandlerDeps,
   command: WarCommand,
@@ -64,31 +90,12 @@ async function runWar(
     status: store.war.current(),
   })
   switch (decision.kind) {
-    case 'declare': {
-      const { family, target: enemy } = decision
-      store.war.change({ kind: 'declared', challenger: family, target: enemy })
-      announceFamily(deps, {
-        kind: 'warDeclared',
-        family: toShownFamilyName(family.name),
-        target: toShownFamilyName(enemy.name),
-      })
-      return undefined
-    }
+    case 'declare':
     case 'cancel':
-      store.war.change({ kind: 'none' })
-      announceToListeners(deps, actorId, {
-        kind: 'warCancelled',
-        family: toShownFamilyName(decision.family.name),
-      })
-      return undefined
     case 'accept': {
-      const { family, challenger } = decision
-      store.war.change({ kind: 'war', accepter: family, challenger })
-      announceToListeners(deps, actorId, {
-        kind: 'warAccepted',
-        family: toShownFamilyName(family.name),
-      })
-      return undefined
+      const waiting = claimWorldNotice(deps, actorId, deps.now(), command.id)
+      if (waiting === undefined) applyWar(deps, actorId, decision)
+      return waiting
     }
     case 'warBossOffline':
       return ruleRejected(FAMILY_TEXT.warBossOffline(decision.bossName), command.id)

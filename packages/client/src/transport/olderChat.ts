@@ -28,7 +28,7 @@ export function isPersonChatType(type: ServerEvent['type']): boolean {
 /**
  * 로그에서 빠진 항목(없으면 undefined)이 사람의 말이면 끝에 붙이고 최근 OLDER_CHAT_LIMIT건만 둔다.
  * 붙일 것이 없으면 같은 참조를 돌려줘 화면을 다시 계산하지 않게 한다.
- * 항목은 LoggedEvent다. wsClient가 이 파일을 쓰므로 타입을 가져오면 순환이 되어 event만 요구한다.
+ * 항목은 LoggedEvent다. 판정에 쓰는 event만 요구한다.
  */
 export function nextOlderChat<T extends { readonly event: ServerEvent }>(
   olderChat: readonly T[],

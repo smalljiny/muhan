@@ -1,20 +1,22 @@
 // 화면의 조작을 WsClient 송신으로 잇는 콜백 묶음. client가 같으면 같은 객체다.
 // 모든 콜백이 송신 성공 여부를 돌려준다. 실패는 WsClient가 스냅샷 errors에 기록한다.
 // 보내기에 성공하면 같은 일을 하는 명령 글을 로그에 남긴다. 프레임은 id로 지목하고, 글은 누른 순간의 목록에서 만든다.
-// 목록에서 찾지 못한 대상은 보내기만 한다.
+// 목록에서 찾지 못한 대상은 보내기만 한다. 편지 지우기의 글만은 고른 편지가 아니라 모두 지우는 명령이다.
 import { useMemo } from 'react'
-import type { ItemUseVerb } from 'shared'
+import type { ItemEquipVerb, ItemUseVerb } from 'shared'
 
 import {
   castCommandText,
   exitCommandText,
+  ITEM_EQUIP_VERBS,
   ITEM_USE_VERBS,
   PLAIN_COMMAND_TEXT,
+  SHOP_VERBS,
   targetCommandText,
   type TargetVerb,
 } from './commandLine/commandText'
 import { orderEquipped } from './components/wearSlots'
-import type { CastTarget, WsClient } from './transport/wsClient'
+import type { CastTarget, TradeAction, WsClient } from './transport/wsClient'
 
 // 소지품 패널의 종류별 사용 버튼. 막대는 원본 `사용` 명령(item:use)으로 보내 서버가 zap에 넘긴다
 // (command9.c:540 위임).
@@ -99,6 +101,11 @@ function createGameActions(client: WsClient) {
       sendLogged(targetText('공격', pickCreature(client, instanceId)), () =>
         client.attack(instanceId),
       ),
+    // 서버는 해칠 수 있는 몬스터도 함께 세므로 이야기 상대만 추려 세지 않는다.
+    talk: (instanceId: string) =>
+      sendLogged(targetText('대화', pickCreature(client, instanceId)), () =>
+        client.talk(instanceId),
+      ),
     getItem: (instanceId: string) => {
       const items = client.getSnapshot().room?.items
       const picked = pick(items, (it) => it.instanceId === instanceId)
@@ -110,14 +117,25 @@ function createGameActions(client: WsClient) {
       ),
     removeItem: (objectId: string) =>
       sendLogged(targetText('벗어', pickWorn(client, objectId)), () => client.removeItem(objectId)),
+    equipItem: (verb: ItemEquipVerb, objectId: string) =>
+      sendLogged(targetText(ITEM_EQUIP_VERBS[verb], pickCarried(client, objectId)), () =>
+        client.equipItem(verb, objectId),
+      ),
     activateItem: (use: ItemUseVerb, objectId: string) =>
       sendLogged(targetText(ITEM_USE_VERBS[use], pickCarried(client, objectId)), () =>
         ITEM_USES[use](client, objectId),
       ),
+    tradeItem: (action: TradeAction, objectId: string) =>
+      sendLogged(targetText(SHOP_VERBS[action], pickCarried(client, objectId)), () =>
+        client.tradeItem(action, objectId),
+      ),
+    deleteLetters: (letterIds: readonly string[]) =>
+      sendLogged(PLAIN_COMMAND_TEXT.deleteLetters, () => client.deleteLetters(letterIds)),
     train: () => sendLogged(PLAIN_COMMAND_TEXT.train, () => client.train()),
     flee: () => sendLogged(PLAIN_COMMAND_TEXT.flee, () => client.flee()),
     hide: () => sendLogged(PLAIN_COMMAND_TEXT.hide, () => client.hide()),
     upDmg: () => sendLogged(PLAIN_COMMAND_TEXT.upDmg, () => client.upDmg()),
+    viewMap: () => sendLogged(PLAIN_COMMAND_TEXT.map, () => client.viewMap()),
     cast: (spell: string, target: CastTarget) =>
       sendLogged(castText(client, spell, target), () => client.cast(spell, target)),
   }

@@ -1,8 +1,8 @@
 /**
  * per-connection 진행 데드라인 매니저 — 소켓 하나의 논리 진행을 감시한다.
  *
- * 단발 setTimeout 모델: `rearm`이 데드라인 타이머를 (재)설정하고, `deadlineMs` 안에 진행(상태 전이 또는
- * create 서브상태 전진)이 없으면 타이머가 실행돼 소켓을 graceful `close`한다(하트비트의 terminate와 달리
+ * 단발 setTimeout 모델: `rearm`이 데드라인 타이머를 (재)설정하고, `deadlineMs` 안에 진행(상태 전이,
+ * 만들기와 삭제의 응답)이 없으면 타이머가 실행돼 소켓을 graceful `close`한다(하트비트의 terminate와 달리
  * 정상 종료 프레임을 보낸다). 진행이 있을 때마다 셸/FSM이 `rearm`을 불러 타이머를 새로 설정한다. 하트비트가
  * 물리 생존(setInterval·terminate)을 관할하는 것과 별도 슬롯으로 논리 진행(setTimeout·close)을 관할한다.
  * 타이머는 주입 가능(`setTimeoutFn`/`clearTimeoutFn`)이라 fake clock으로 결정적 단위 테스트가 가능하고,
@@ -22,9 +22,12 @@ export interface DeadlineOptions {
   readonly onExpire?: () => void
 }
 
-/** per-connection 데드라인 핸들. `rearm`은 데드라인을 (재)설정하고, `clear`는 idempotent 해제다. */
+/**
+ * per-connection 데드라인 핸들. `rearm`은 데드라인을 (재)설정하고, `clear`는 idempotent 해제다.
+ * 단계마다 기다리는 시간이 다르면 `rearm`에 그 시간을 준다. 주지 않으면 `deadlineMs`다.
+ */
 export interface Deadline {
-  rearm(): void
+  rearm(ms?: number): void
   clear(): void
 }
 
@@ -54,9 +57,9 @@ export function createDeadline(socket: DeadlineSocket, opts: DeadlineOptions): D
     opts.onExpire?.()
   }
 
-  function rearm(): void {
+  function rearm(ms = opts.deadlineMs): void {
     clear()
-    timer = setTimeoutFn(expire, opts.deadlineMs)
+    timer = setTimeoutFn(expire, ms)
   }
 
   return { rearm, clear }

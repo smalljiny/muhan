@@ -11,7 +11,7 @@ import { RSUVIV } from '../../world/moveGates.js'
 import { RNOMAG } from '../../world/roomFlags.js'
 import { SPELL_NOT_WIRED_MESSAGE } from '../castGates.js'
 import { expectWireValid, knownSpells, nameOf } from '../castFixtures.testutil.js'
-import { NOW } from './attack.testutil.js'
+import { NOW, makeToughCreature } from './attack.testutil.js'
 import { makeGrowthCreature, observer } from './castHandler.testutil.js'
 import {
   actor,
@@ -294,6 +294,22 @@ describe('item:read — 대기·명령 단계 spell_fail·실행·소비(13~17�
     expect(liveOf(h).character.hidden).toBeNull()
     expect(h.readCooldowns.remaining(actor.characterId, NOW)).toBe(3)
     expect(h.room.creatures[0]?.hpcur).toBe(makeGrowthCreature().hpcur)
+  })
+
+  it('공격 두루마리로 몬스터를 맞히면 주문과 같은 체력 막대가 있다', () => {
+    const h = setupItemUse({
+      inventory: [makeScroll()],
+      creatures: [makeToughCreature({ hpmax: 1600, hpcur: 854 })],
+    })
+
+    const events = run(h, readCommand({ objectId: 'scr-1', castTarget: '고블린' }))
+
+    expect(h.room.creatures[0]?.hpcur).toBeLessThan(854)
+    expect(events[0]).toMatchObject({
+      outcome: 'hit',
+      delivery: 'scroll',
+      targetHealth: { cells: 8, tier: 'yellow' },
+    })
   })
 
   it('16·17단계: 공격 두루마리로 몬스터를 맞히면 영역이 자라고 두루마리가 사라진다(:476-483)', () => {

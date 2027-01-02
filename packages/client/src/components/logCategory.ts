@@ -8,7 +8,10 @@ import type { ServerEvent, SupportEffect, TalkActorAction, TalkSeenAction } from
 import { isCombatLogEvent } from './combatLogFilter'
 import { CHAT_STREAM_CHANNELS, streamChannelOf, type ChatStreamChannel } from './streamChannel'
 
-/** 줄이 전체 탭 말고 더 보이는 탭. 'all'이면 전체 탭에만 보인다. */
+/**
+ * 줄이 전체 탭 말고 더 보이는 탭. 'all'이면 전체 탭에만 보인다. 게임 중에 받은 거절만 예외로 gameLogRows가 모든 탭에 둔다.
+ * 게임에 들어가기 전에 받은 거절은 전체 탭에만 보인다.
+ */
 export type LogTab = 'all' | 'combat' | 'chat'
 
 /** 줄의 색 묶음. */
@@ -56,6 +59,7 @@ export const LOG_GROUP: Readonly<Record<ServerEvent['type'], LogGroup>> = {
   'combat:upDmgExpired': 'combat',
   'combat:upDmgObserved': 'combat',
   'combat:upDmgResult': 'combat',
+  'combat:weaponDropped': 'combat',
   'magic:buffObserved': 'combat',
   'magic:buffReceived': 'combat',
   'magic:cast': 'combat',
@@ -75,6 +79,7 @@ export const LOG_GROUP: Readonly<Record<ServerEvent['type'], LogGroup>> = {
   'skill:turnCooldownResult': 'combat',
   'world:unveiled': 'combat',
   'world:presence': 'move',
+  'world:wandered': 'move',
   'world:recallObserved': 'move',
   'world:recalled': 'move',
   'world:room': 'move',
@@ -118,6 +123,7 @@ export const LOG_GROUP: Readonly<Record<ServerEvent['type'], LogGroup>> = {
   'shop:list': 'item',
   'shop:observed': 'item',
   'shop:result': 'item',
+  'admin:result': 'notice',
   'alias:table': 'notice',
   'board:article': 'notice',
   'board:composing': 'notice',
@@ -135,6 +141,7 @@ export const LOG_GROUP: Readonly<Record<ServerEvent['type'], LogGroup>> = {
   'character:title': 'notice',
   'chat:ignoreChanged': 'notice',
   'chat:ignoreList': 'notice',
+  'combat:state': 'notice',
   'debug:echo:result': 'notice',
   error: 'notice',
   'family:composing': 'notice',
@@ -156,6 +163,7 @@ export const LOG_GROUP: Readonly<Record<ServerEvent['type'], LogGroup>> = {
   'mail:letters': 'notice',
   'mail:sent': 'notice',
   'mail:waiting': 'notice',
+  'map:result': 'notice',
   'marriage:notice': 'notice',
   'marriage:result': 'notice',
   'memo:delivered': 'notice',
@@ -173,7 +181,7 @@ export const LOG_GROUP: Readonly<Record<ServerEvent['type'], LogGroup>> = {
   'session:characterList': 'notice',
   'session:entered': 'notice',
   'session:farewell': 'notice',
-  'session:prompt': 'notice',
+  'session:nameRejected': 'notice',
   'session:resumed': 'notice',
   'system:hello': 'notice',
   'system:reload': 'notice',

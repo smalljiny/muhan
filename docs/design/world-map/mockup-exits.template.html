@@ -1,0 +1,43 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>출구 칸 시안</title><style>
+@font-face{font-family:"Nanum Gothic Coding";src:url(../../../packages/client/src/assets/fonts/NanumGothicCoding-Regular.woff2)}
+@font-face{font-family:"Nanum Gothic Coding";font-weight:700;src:url(../../../packages/client/src/assets/fonts/NanumGothicCoding-Bold.woff2)}
+*{box-sizing:border-box}body{margin:0;background:#0b0e13;color:#cdd3dc;font:16px/1.5 "Nanum Gothic Coding",D2Coding,Menlo,monospace;padding:24px}
+main{max-width:980px;margin:auto}h1{font-size:18px;color:#f4f6fa;margin:0 0 4px}h2{font-size:16px;color:#f4f6fa;margin:0 0 10px;font-weight:400}p{margin:0 0 12px}.muted{color:#8f99a8;font-size:14px}
+.cols{display:flex;flex-wrap:wrap;gap:32px;margin:20px 0}.panel{width:300px;background:#10141b;border:1px solid #2a323e;padding:16px;min-height:340px}
+button{font:inherit;color:#f4f6fa;background:#1b2a6b;border:1px solid #3f55b5;cursor:pointer;min-height:44px;padding:4px}button:hover{border-color:#a9c4ff}:focus-visible{outline:2px solid #f2d35e;outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.grid .none{display:grid;place-items:center;border:1px solid #1d242e;color:#5b6676;min-height:44px}
+.others{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}.others button{padding:4px 12px;max-width:100%}
+.map{position:relative;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,64px);gap:18px 14px}
+.map svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.map button,.here{position:relative;display:flex;align-items:center;justify-content:center;text-align:center;font-size:14px;line-height:1.25;overflow:hidden;min-width:0;padding:3px;word-break:break-all}
+.name{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.here{background:#f2d35e;color:#0b0e13;font-weight:700}button.new{background:#161c25;border-style:dashed;color:#aeb6c2}
+.floor{display:flex;gap:4px;margin-top:12px}.floor button{flex:1;font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.bar button{background:#1b222c;border-color:#3a4554;color:#cdd3dc;padding:4px 12px;min-height:36px}
+.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.head button{background:#1b222c;border-color:#3a4554;color:#cdd3dc;padding:4px 12px;min-height:44px}
+.map.flat{grid-template-rows:64px}.dir{display:block;font-size:12px;color:#a9c4ff;line-height:1.2}.map button{flex-direction:column}
+dialog{width:min(1280px,96vw);height:92vh;padding:0;border:1px solid #3a4554;background:#10141b;color:#cdd3dc}dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:rgba(0,0,0,.6)}dialog .head{margin:0;padding:8px 12px;border-bottom:1px solid #2a323e}iframe{flex:1;border:0;width:100%;min-height:0}
+</style></head><body><main><h1>출구 칸 시안</h1><p class="muted">출구를 누르면 옮겨 갑니다. 양쪽이 함께 움직입니다. 상가와 마을 거리는 처음부터 이름이 보이고, 나머지는 가 봐야 보입니다.</p>
+<div class="bar" id="jump"></div>
+<div class="cols"><section><h2>지금</h2><div class="panel" id="old"></div></section><section><h2>인접 지도</h2><div class="panel" id="new"></div></section></div>
+<h2 id="name"></h2><p id="desc" class="muted" style="white-space:pre-wrap"></p></main><dialog id="big" aria-label="전체 지도"><div class="head"><span id="bigName"></span><button id="close">닫기</button></div><iframe id="frame" title="지역 지도"></iframe></dialog><script>
+const R=new Map(/*DATA*/null.map(r=>[r[0],r])),seen=new Set();let cur=49;const $=i=>document.getElementById(i);
+const P={'북서':[0,0],'북':[1,0],'북동':[2,0],'서':[0,1],'동':[2,1],'남서':[0,2],'남':[1,2],'남동':[2,2]};
+const nm=r=>r[1]||'이름 없는 곳',known=r=>r[2]||seen.has(r[0]);
+function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function go(id,box,dir){cur=id;draw();const b=box&&$(box).querySelector(`[data-d="${dir}"]`);(b||(box&&$(box).querySelector('[data-d]')))?.focus({preventScroll:true})}
+function btn(box,[d,to],text,cls){const t=R.get(to),k=known(t),b=el('button',cls);b.dataset.d=d;b.append(el('span','name',text??d));b.title=b.ariaLabel=k?`${d}, ${nm(t)}`:`${d}, 안 가 본 곳`;b.onclick=()=>go(to,box,d);return b}
+function openMap(){const ids=[...R.values()].filter(known).map(r=>r[0]);$('bigName').textContent='지금 있는 방: '+nm(R.get(cur));const f=document.createElement('iframe');f.id='frame';f.title='지역 지도';f.src='mockup-bigmap.html#me='+cur+'&seen='+ids.join('.');$('frame').replaceWith(f);$('big').showModal()}
+function draw(){seen.add(cur);const r=R.get(cur),ex=r[3],by=new Map(ex.map(e=>[e[0],e]));
+ const g=el('div','grid');for(const d of ['북서','북','북동','위','서',null,'동',null,'남서','남','남동','밑'])g.append(d===null?el('span'):by.has(d)?btn('old',by.get(d)):el('span','none',d));
+ const others=()=>ex.filter(e=>!P[e[0]]&&e[0]!=='위'&&e[0]!=='밑'),row=box=>{const o=el('div','others');for(const e of others())o.append(btn(box,e,null,box==='new'&&!known(R.get(e[1]))?'new':''));return o};
+ $('old').replaceChildren(el('div','muted','출구'),g,row('old'));
+ const flat=!ex.some(e=>P[e[0]]),m=el('div','map'+(flat?' flat':'')),ns='http://www.w3.org/2000/svg',s=document.createElementNS(ns,'svg');m.append(s);
+ for(const d in P){if(!by.has(d))continue;const e=by.get(d),t=R.get(e[1]),k=known(t),[x,y]=P[d];
+  const l=document.createElementNS(ns,'line');for(const [a,v] of Object.entries({x1:'50%',y1:'50%',x2:16.67+x*33.33+'%',y2:16.67+y*33.33+'%',stroke:'#7288e8','stroke-width':3}))l.setAttribute(a,v);if(!k)l.setAttribute('stroke-dasharray','5 4');s.append(l);
+  const b=btn('new',e,k?nm(t):'?',k?'':'new');b.prepend(el('span','dir',d));b.style.gridArea=`${y+1}/${x+1}`;m.append(b)}
+ const h=el('div','here');h.style.gridArea=flat?'1/2':'2/2';h.append(el('span','name',nm(r)));h.title=nm(r);m.append(h);
+ const f=el('div','floor');for(const d of ['위','밑'])if(by.has(d)){const e=by.get(d),t=R.get(e[1]),k=known(t);f.append(btn('new',e,d+(k?' '+nm(t):' ?'),k?'':'new'))}
+ const hd=el('div','head'),mb=el('button','','전체 지도');mb.id='open';mb.onclick=openMap;hd.append(el('span','muted','출구'),mb);$('new').replaceChildren(hd,m,f,row('new'));$('name').textContent=nm(r);$('desc').textContent=r[4].trim()}
+$('close').onclick=()=>$('big').close();$('big').addEventListener('close',()=>$('open').focus());addEventListener('message',e=>{if(e.data==='close-map')$('big').close()});
+for(const [t,id] of [['마을 거리',49],['상가 1층',1001],['상가 2층',1014],['훈련장 앞',86],['출구가 많은 곳',[...R.values()].sort((a,b)=>b[3].length-a[3].length)[0][0]],['방향이 많은 곳',[...R.values()].sort((a,b)=>b[3].filter(e=>P[e[0]]).length-a[3].filter(e=>P[e[0]]).length)[0][0]]]){const b=el('button','',t);b.onclick=()=>go(id);$('jump').append(b)}
+draw()</script></body></html>

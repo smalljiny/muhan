@@ -98,6 +98,9 @@ export function createGameSocketHandler(
     })
 
     socket.on('message', (data: RawData) => {
+      // 서버가 닫기로 한 연결은 상대가 close에 답할 때까지 프레임을 더 낼 수 있다. 유량 제한기는 정리 때 이미
+      // 비워졌으므로 여기서 버린다.
+      if (ctx.closed) return
       // 인바운드 유량 gate — JSON.parse·enqueue보다 먼저 둔다(동기, 큐 밖). flood 방어의 핵심 목적이 "정상
       // read + 고속 프레임 투입으로 파싱·dispatch CPU를 소진시키는 공격 차단"이므로, 파싱 비용을 치르기 전에
       // 초과분을 버려야 방어가 성립한다. 큐 이전에 두는 것이 특히 중요하다 — accept를 큐에 태우기 전에
@@ -161,7 +164,7 @@ export function createGameSocketHandler(
       heartbeat.stop()
       deadline.clear()
       // 도메인 판정(§3.4): command + 등록 + binding.connection===ctx면 markLinkDead로 grace 창을 연다.
-      // 미등록(characterSelect·create)·stale(옛 소켓)·비-command는 no-op이라 도메인 종결·포트 호출이 없다.
+      // 미등록(characterSelect)·stale(옛 소켓)·비-command는 no-op이라 도메인 종결·포트 호출이 없다.
       // binding.connection===ctx 가드가 load-bearing: 서버 주도 종료(evict/grace) 후 옛 소켓의 뒤늦은
       // close가 새 세션을 markLinkDead하는 재진입을 막는다.
       // 서버 주도 종료 시(isShuttingDown) markLinkDead(grace)를 건너뛴다 — 이미 converge가 등록 바인딩을

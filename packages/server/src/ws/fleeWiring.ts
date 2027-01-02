@@ -24,6 +24,7 @@ export function createFleeDeps(
     resolveCharacterName: moveDeps.resolveCharacterName,
     resolveActorFlags: moveDeps.resolveActorFlags,
     resolveSightTraits: moveDeps.resolveSightTraits,
+    resolveKnownRoom: moveDeps.resolveKnownRoom,
     currentHour: moveDeps.currentHour,
     releaseStealth: attackDeps.releaseStealth,
   }

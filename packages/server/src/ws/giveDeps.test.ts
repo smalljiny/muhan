@@ -74,6 +74,7 @@ describe('assembleGiveDeps', () => {
         'resolveCharacterName',
         'resolveActorFlags',
         'resolveSightTraits',
+        'resolveKnownRoom',
         'currentHour',
         'sendToRoom',
         'releaseStealth',

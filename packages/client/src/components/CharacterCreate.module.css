@@ -1,0 +1,256 @@
+/* 캐릭터를 만드는 화면. 넓으면 왼쪽에서 고르고 오른쪽에서 확인하며, 좁으면 확인하는 칸이 아래다. */
+.content {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 24px;
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 32px 20px 48px;
+}
+
+.title {
+  grid-column: 1 / -1;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-section-gap);
+  min-width: 0;
+}
+
+.field {
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.nameField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.name {
+  width: 100%;
+  min-height: 48px;
+  border-color: var(--color-border-strong);
+}
+
+.name[aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+
+.reason {
+  color: var(--color-danger);
+  word-break: keep-all;
+}
+
+.choices,
+.notedChoices {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+/* 가장 긴 이름(다섯 글자)이 들고, 넓은 화면에서는 넷씩 놓인다. */
+.choices {
+  grid-template-columns: repeat(auto-fill, minmax(max(7.4em, 22%), 1fr));
+}
+
+.notedChoices {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18em), 1fr));
+}
+
+.choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.choice:hover {
+  filter: brightness(1.25);
+}
+
+.choice:has(:checked) {
+  border-color: var(--color-action);
+  background: var(--color-selected);
+  color: var(--color-action);
+  font-weight: 700;
+}
+
+.choice:has(:focus-visible) {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
+
+/* 칸에 초점 표시와 고른 모양이 있다. */
+.radio {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.note {
+  color: var(--color-text-notice);
+  font-size: var(--font-size-small);
+  font-weight: 400;
+  word-break: keep-all;
+}
+
+.points {
+  margin: 2px 0 6px;
+  color: var(--color-action);
+}
+
+.stat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 6px 14px;
+  border: 1px solid var(--color-divider);
+  background: var(--color-surface);
+}
+
+.stat + .stat {
+  border-top: 0;
+}
+
+.statName {
+  flex: 1 0 3em;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+}
+
+.step {
+  width: 44px;
+  padding: 0;
+}
+
+.step[aria-disabled='true'] {
+  border-color: var(--color-divider);
+  background: var(--color-item);
+  color: var(--color-button-disabled-text);
+  cursor: default;
+}
+
+.step[aria-disabled='true']:hover {
+  filter: none;
+}
+
+.statValue {
+  width: 2.6em;
+  color: var(--color-text-heading);
+  text-align: center;
+}
+
+.adjusted {
+  flex: 0 0 5.2em;
+  color: var(--color-text-muted);
+  text-align: right;
+}
+
+/* 고르는 동안 오른쪽에 남는다. */
+.summary {
+  position: sticky;
+  top: 24px;
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px 20px 20px;
+  border: 1px solid var(--color-divider);
+  background: var(--color-surface);
+}
+
+.chosenName {
+  color: var(--color-text-heading);
+  font-size: var(--font-size-chosen-name);
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.chosen {
+  margin: 0;
+}
+
+.chosenRow {
+  display: flex;
+  gap: 16px;
+}
+
+.chosenRow dt {
+  color: var(--color-text-muted);
+}
+
+.chosenRow dd {
+  margin: 0;
+}
+
+.titles {
+  padding-top: 12px;
+  border-top: 1px solid var(--color-rule);
+}
+
+.titleSteps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9em, 1fr));
+  gap: 0 12px;
+  padding: 0;
+  font-size: var(--font-size-small);
+  list-style: none;
+}
+
+.level {
+  color: var(--color-text-muted);
+}
+
+.missing {
+  color: var(--color-action);
+  word-break: keep-all;
+}
+
+.start {
+  min-height: 48px;
+  background: var(--color-action);
+  color: var(--color-bg);
+  font-weight: 700;
+}
+
+@media (max-width: 1080px) {
+  .content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 599.98px) {
+  .content {
+    padding: 28px 16px;
+  }
+
+  .summary {
+    padding-inline: 14px;
+  }
+}

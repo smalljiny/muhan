@@ -31,7 +31,7 @@
 | 9 | **HP/MP 재생 = LT_HEALS 5초 공용 틱.** 정상 방: hp `MAX(4,5+bonus[con]+바바리안2)`, mp `MAX(4,5+지능>17?1+메이지2)`, **틱 고정 5초**. RHEALR 방 +100·÷3. 클램프 hpmax/mpmax | 이식(자원) |
 | 10 | **사망 페널티 = exp 손실만.** L<20: exp/20(5%), L≥20: exp/15(최대 10만 캡). 레벨은 클램프로 **유지**(플레이어 die는 down_level 미호출) | 이식(페널티) |
 | 11 | **파생 스탯: AC=`100−5·bonus[dex]−Σ방어구−보호10`(내림차순, 낮을수록 강).** thaco=`thaco_list[class][circle]−무기−mod_profic−bonus[str]`. circle=`(level+3)/4` | 이식(공식) |
-| 12 | **base/유효 스탯 미분리.** 가속(dex−15)·완력(str−3)·참선(int−3)·잠력격발(hpmax/mpmax−100) 버프가 필드를 직접 가감, 만료 시 역가감. 이중 만료·순서 의존 취약 | 재설계 |
+| 12 | **base/유효 스탯 미분리.** 활보법(dex−15)·기공집결(str−3)·참선(int−3)·잠력격발(hpmax/mpmax−100) 같은 자기 강화 기술이 필드를 직접 가감, 만료 시 역가감. 이중 만료·순서 의존 취약 | 재설계 |
 | 13 | **데드코드 다수.** piety 재생 가속(595 주석), PBLESS thaco−3(대입 후라 무효), up_level 홀짝 증분(`level%4≠0`에서 잔존·닫힌 식과 어긋나나 구현 버그로 비재현), bonus[35] 구표 주석 | 재설계(비재현) |
 
 ---
@@ -44,7 +44,7 @@
 |---|---|---|
 | `strength` | 힘 | 명중(thaco −bonus[str]), 근접 데미지(+bonus[str]), 최대 소지량(`20+str*10`) |
 | `dexterity` | 민첩 | 방어(AC −5·bonus[dex]), 은신·도둑질·함정 등 기술 확률, 추적 틱 |
-| `constitution` | 맷집 | hp 재생량(+bonus[con]), 독·질병 저항(피해 −bonus[con]), 원소방 피해 감쇄 |
+| `constitution` | 맷집 | hp 재생량(+bonus[con]), 독·질병 저항(피해 −bonus[con]), 원소방 피해 감쇠 |
 | `intelligence` | 지식 | mp 재생(>17이면 +1), 주문 지속시간(bonus[int], [[a6-magic]] §8), 주문 학습 |
 | `piety` | 신앙심 | 치유 계열·기도·강령 확률(5·bonus[piety]), 마법저항(piety+int, [[a6-magic]] §6) |
 
@@ -96,7 +96,7 @@ hpcur = hpmax;  mpcur = mpmax           (레벨업 시 완전 회복)
 
 예시(검사 hp6/mp1, start 56/50): **L1** 56/50 → **L10** 83/54 → **L50** 203/74 → **L100** 353/99. 도술사(mage hp4/mp3): **L50** 152hp/**123mp**. 권법가(barbarian hp7/mp1): **L50** 228hp/64mp. → hp는 권법가·검사가, mp는 불제자·도술사가 앞선다.
 
-> **구현 잔재(#3) — 정정(2026-07-16 리뷰)**: `up_level`은 닫힌 식 재계산(805–808) 이전에 **홀짝 증분**(779–780: 홀수레벨 `hpmax+=hp`, 짝수 `mpmax+=mp`)을 먼저 수행한다. 닫힌 식 재계산은 **`level==1` 또는 `level%4==0`에서만** 도달한다 — `level%4≠0`에서는 791행 조기 `return`이 닫힌 식을 건너뛰므로 그 레벨의 `hpmax`/`mpmax`는 **증분 누적값 그대로 유지**된다. 이 증분값은 4의 배수 레벨에서만 닫힌 식으로 재동기화된다.
+> **구현 잔재(#3) — 정정(2026-07-16 리뷰)**: `up_level`은 닫힌 식 재계산(805–808) 이전에 **홀짝 증분**(779–780: 홀수 레벨 `hpmax+=hp`, 짝수 `mpmax+=mp`)을 먼저 수행한다. 닫힌 식 재계산은 **`level==1` 또는 `level%4==0`에서만** 도달한다 — `level%4≠0`에서는 791행 조기 `return`이 닫힌 식을 건너뛰므로 그 레벨의 `hpmax`/`mpmax`는 **증분 누적값 그대로 유지**된다. 이 증분값은 4의 배수 레벨에서만 닫힌 식으로 재동기화된다.
 >
 > 이전 서술("증분 합 = 닫힌 식과 수학적으로 일치")은 **틀렸다**. 조기 return 때문에 증분값과 닫힌 식은 절반가량 레벨에서 어긋난다. 전사(hpstart=56, hp=6) `hpmax` 검산: **L2** 게임56/닫힌 식59, **L5** 게임71/닫힌 식68, **L7** 77/74, **L9** 83/80(L1·L3·L4·L6·L8 등에서는 우연히 일치). `hpmax`는 `up_level` 안에서만 기록되고 디스크에 그대로 저장되므로(`files1.c:455–458` `read_crt`는 `hpmax`를 로드만, `update_ply`는 재계산 안 함), 이 증분값이 **실제 관측·저장되는 값**이다 — "일시적 미세 드리프트"가 아니라 영구적인 어긋남이다.
 >
@@ -123,7 +123,7 @@ hpcur = hpmax;  mpcur = mpmax           (레벨업 시 완전 회복)
 
 역함수 `exp_to_lev(exp)`(misc.c:472)는 `needed_exp`를 선형 스캔해 레벨을 돌려주며, 직업전환·사망 클램프에서 레벨 재동기화에 쓰인다.
 
-**경험치 획득원**은 [[a5-combat]]의 몬스터 처치 분배(`die`가 공격자 enemy 리스트에 데미지 비례로 분배, creature.c:19–48)와 퀘스트 보상(`quest_exp[]`, global.c)이다. 처치 exp는 참여자 레벨서클 합으로 나눠 분배되고, 마지막 일격에 `crt->experience/10` 보너스가 붙는다.
+**경험치 획득원**은 [[a5-combat]]의 몬스터 처치 분배(`die`가 공격자 enemy 리스트에 데미지 비례로 분배, creature.c:19–48)와 임무 보상(`quest_exp[]`, global.c)이다. 처치 exp는 참여자 레벨 서클 합으로 나눠 분배되고, 마지막 일격에 `crt->experience/10` 보너스가 붙는다.
 
 ---
 
@@ -160,7 +160,7 @@ exp가 임계를 넘어도 자동 레벨업은 없다. 플레이어는 **`연마
 
 `연마` 안에 두 개의 **승급 분기**가 있다(command7.c:606~):
 
-- **레벨 100 + 일반직(class < INVINCIBLE) → 무적(INVINCIBLE)**: `class=INVINCIBLE`, **`level=1`·`experience=0`으로 리셋**. 겉보기 리셋이지만 무적의 `class_stats`는 hpstart=400·mpstart=250으로 점프하므로 즉시 이전보다 강하며, 새 성장 트랙(hp4/mp4/lv)을 다시 오른다. 가족(family)이면 멤버 등급 갱신.
+- **레벨 100 + 일반직(class < INVINCIBLE) → 무적(INVINCIBLE)**: `class=INVINCIBLE`, **`level=1`·`experience=0`으로 리셋**. 겉보기 리셋이지만 무적의 `class_stats`는 hpstart=400·mpstart=250으로 점프하므로 즉시 이전보다 강하며, 새 성장 트랙(hp4/mp4/lv)을 다시 오른다. 패거리(family)이면 멤버 등급 갱신.
 - **레벨 127 + 무적 → 초인(CARETAKER)**: `class=CARETAKER`, `level=127` 고정, **hpmax=800·mpmax=600·근접 4d4+4로 고정 설정**, gold 차감. 전체 브로드캐스트로 축하.
 
 또한 **직업전환**(change class, `chg_class_main` command7.c:1149)이 별도로 존재한다: 특정 방(RTRAIN 비트로 새 직업 지정)에서 **exp 10만 소비** 후 `class`를 바꾸고, `exp_to_lev(experience)`로 목표 레벨을 계산해 초과분만큼 `down_level`을 반복 호출해 레벨을 재동기화한다. 잠력격발(PUPDMG) 상태면 연마·전환 시 자동 해제(hpmax/mpmax −100 복원).
@@ -267,7 +267,7 @@ ac = 100 − 5·bonus[dexterity] − Σ(착용 방어구 armor) − (PPROTE ? 10
 max = 20 + strength×10   (+ 권법가면 circle×10 추가)
 ```
 
-힘이 소지 한계를 직접 지배하고, 권법가만 레벨서클로 추가 보너스를 받는다.
+힘이 소지 한계를 직접 지배하고, 권법가만 레벨 서클로 추가 보너스를 받는다.
 
 ---
 
@@ -323,11 +323,11 @@ PvP 사망(!RSUVIV): 추가로 무기 숙련(proficiency) 손실
 
 | 버프/상태 | 필드 직접 변형 | 만료 역연산(update_ply) |
 |---|---|---|
-| 가속(PHASTE) | dexterity += 15 | dexterity −= 15 (366행) |
-| 완력(PPOWER) | strength += 3 | strength −= 3 (376행) |
+| 활보법(PHASTE) | dexterity += 15 | dexterity −= 15 (366행) |
+| 기공집결(PPOWER) | strength += 3 | strength −= 3 (376행) |
 | 참선(PMEDIT) | intelligence += 3 | intelligence −= 3 (409행) |
-| 기도(PPRAYD) | piety += 5 | piety −= 5 (420행) |
-| 살기(PSLAYE) | thaco −= 3 | thaco += 3 (398행) |
+| 신원법(PPRAYD) | piety += 5 | piety −= 5 (420행) |
+| 살기충전(PSLAYE) | thaco −= 3 | thaco += 3 (398행) |
 | 잠력격발(PUPDMG) | pdice+5·hpmax/mpmax+100 | 각 역연산(386–388), 연마·전환 시에도 해제 |
 
 이 구조의 취약점:
@@ -362,7 +362,7 @@ PvP 사망(!RSUVIV): 추가로 무기 숙련(proficiency) 손실
 
 2. **성장 데이터는 선언적 테이블**. class_stats·level_cycle·thaco_list·needed_exp·profic breakpoint·종족 보정·bonus[]는 전부 코드가 아니라 **데이터**(JSON/config)여야 한다. 곡선 튜닝이 코드 수정 없이 가능해지고, [[a6-magic]] §2(spllist/ospell 테이블화)와 같은 원칙이다.
 
-3. **레벨업은 명령이지 자동이 아니다**(§4). 진행 파이프는 "exp 획득(전투/퀘스트) → 임계 충족 → 수련장에서 명시 연마"의 3단이며, 서버는 각 단을 이벤트로 분리한다. 자동 레벨업으로 단순화하면 원본의 수련장 경제(gold 소비·장소 게이트)를 잃는다 — 이식할지 결정 게이트 필요.
+3. **레벨업은 명령이지 자동이 아니다**(§4). 진행 파이프는 "exp 획득(전투/임무) → 임계 충족 → 수련장에서 명시 연마"의 3단이며, 서버는 각 단을 이벤트로 분리한다. 자동 레벨업으로 단순화하면 원본의 수련장 경제(gold 소비·장소 게이트)를 잃는다 — 이식할지 결정 게이트 필요.
 
 4. **승급은 별도 상태 트랙**(§5). 무적·초인은 능력치·곡선·게이트가 다른 "prestige" 계층이다. 신규 스택은 class를 (기본직 8 + prestige 계층)의 태그드 유니온으로 모델링하고, L100/L127 승급을 상태 전이로 명시한다.
 

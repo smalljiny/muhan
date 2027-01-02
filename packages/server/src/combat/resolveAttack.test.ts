@@ -694,6 +694,7 @@ describe('noDamageOutcome — 피해 없는 판정 결과(D8)', () => {
       fumble: false,
       died: false,
       specialAttack: null,
+      droppedWeapon: null,
       messageInputs: { attacks: [] },
     }
     expect(noDamageOutcome(true)).toEqual({ hit: true, ...empty })

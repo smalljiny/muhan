@@ -1,4 +1,4 @@
-// 연결 상태 문구와 수동 재연결 버튼. 재연결은 준비 상태가 아닐 때만 보인다.
+// 넓은 화면의 연결 상태 문구와 수동 재연결 버튼. 좁은 화면에서는 ConnectionPlug가 대신한다. 재연결은 준비 상태가 아닐 때만 보인다.
 // - 문구는 한국어로 줄여 쓰고 원래 값은 data-status에 둔다.
 // - 연결되면 버튼이 사라진다. 버튼에 있던 초점이 문서 처음으로 돌아가지 않게 상태 문구로 옮긴다.
 //   React는 커밋 중의 blur를 알리지 않으므로, 사라진 버튼의 초점은 ref에 남아 있다.
@@ -6,15 +6,9 @@
 import { useLayoutEffect, useRef } from 'react'
 
 import type { ConnectionStatus as ConnectionStatusValue } from '../transport/wsClient'
+import { STATUS_TEXT } from './connectionStatusText'
 import styles from './Header.module.css'
-
-const STATUS_TEXT: Readonly<Record<ConnectionStatusValue, string>> = {
-  disconnected: '끊김',
-  connecting: '연결 중',
-  connected: '연결 중',
-  negotiating: '연결 중',
-  ready: '연결됨',
-}
+import { isRepeatedClick } from './pressOnce'
 
 export interface ConnectionStatusProps {
   status: ConnectionStatusValue
@@ -47,7 +41,10 @@ export function ConnectionStatus({ status, onReconnect }: ConnectionStatusProps)
       {!ready && (
         <button
           type="button"
-          onClick={onReconnect}
+          // 앞 버튼이 사라지며 이 자리로 올 수 있어, 더블클릭의 둘째 click으로는 끊지 않는다.
+          onClick={(event) => {
+            if (!isRepeatedClick(event)) onReconnect()
+          }}
           onFocus={() => {
             buttonFocused.current = true
           }}

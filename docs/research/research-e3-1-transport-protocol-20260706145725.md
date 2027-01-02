@@ -67,7 +67,7 @@
 
 ### 3.2 세 계층의 keep-alive와 server-initiated 원칙
 
-WebSocket keep-alive는 세 계층으로 나뉜다: (1) **프로토콜 레벨 ping/pong**(RFC 6455 opcode 0x9/0xA, 2바이트 오버헤드, 그러나 브라우저 JS에서 접근 불가), (2) **애플리케이션 레벨 heartbeat**(`{"type":"ping"}` 같은 일반 메시지, 브라우저에서 유일하게 보이는 방식, 15~20바이트), (3) **TCP keepalive**(`SO_KEEPIDLE` 기본 7200초로 사실상 무용) ([WebSocket Heartbeat](https://websocket.org/guides/heartbeat/)). **Server-initiated가 올바른 기본값**이다 — 서버가 연결당 리소스를 쥐고 있으므로 어느 연결이 살아있는지 알아야 하고, 서버는 ping을 여러 연결에 stagger할 수 있으며, N개 클라이언트 타이머를 서버의 단일 타이머 루프 하나로 대체할 수 있다. pong이 timeout(10초가 합리적) 내에 안 오면 서버가 연결을 닫고 리소스를 회수한다 ([WebSocket Heartbeat](https://websocket.org/guides/heartbeat/)). 게임 서버는 프로세스 메모리에 방·세션 상태를 쥐므로 이 원칙이 직접 적용된다.
+WebSocket keep-alive는 세 계층으로 나뉜다: (1) **프로토콜 레벨 ping/pong**(RFC 6455 opcode 0x9/0xA, 2바이트 오버헤드, 그러나 브라우저 JS에서 접근 불가), (2) **애플리케이션 레벨 heartbeat**(`{"type":"ping"}` 같은 일반 메시지, 브라우저에서 유일하게 보이는 방식, 15~20바이트), (3) **TCP keepalive**(`SO_KEEPIDLE` 기본 7200초로 사실상 무용) ([WebSocket Heartbeat](https://websocket.org/guides/heartbeat/)). **Server-initiated가 올바른 기본값**이다 — 서버가 연결당 리소스를 쥐고 있으므로 어느 연결이 살아 있는지 알아야 하고, 서버는 ping을 여러 연결에 stagger할 수 있으며, N개 클라이언트 타이머를 서버의 단일 타이머 루프 하나로 대체할 수 있다. pong이 timeout(10초가 합리적) 내에 안 오면 서버가 연결을 닫고 리소스를 회수한다 ([WebSocket Heartbeat](https://websocket.org/guides/heartbeat/)). 게임 서버는 프로세스 메모리에 방·세션 상태를 쥐므로 이 원칙이 직접 적용된다.
 
 ### 3.3 `ws` isAlive/terminate 캐노니컬 패턴과 인터벌 산정
 
@@ -137,7 +137,7 @@ Server-Side Routing 가이드는 이 맵 패턴을 프로덕션 품질로 강화
 7. **버전 협상은 연결 직후 welcome/hello 프레임에** 버전을 실어 불일치 시 명시적 에러 후 close ([Jsonic](https://jsonic.io/guides/json-websocket), [Socket.IO](https://socket.io/docs/v4/how-it-works/)).
 8. **Heartbeat은 server-initiated `isAlive`/`ping`/`terminate` 캐노니컬 패턴** + 75% 규칙(25~45초) + 10초 pong timeout. "3-miss disconnect"는 캐노니컬 패턴에 `missedPongs` 카운터를 더한 변형으로 구현 ([WebSocket Heartbeat](https://websocket.org/guides/heartbeat/), [websockets/ws](https://github.com/websockets/ws)).
 9. **라우터는 `Map<type,handler>` O(1) + lookup 전 allowlist + `MAX_FRAME_BYTES` 거부 + 핸들러 예외 격리 + `WeakMap` 컨텍스트**로 하드닝. 미지 타입 키 차단은 prototype-pollution 방어와 겹친다 ([Server-Side Routing](https://www.real-time-websocket.com/backend-websocket-connection-management/server-side-routing-patterns/)).
-10. **correlationId 에코 요청/응답**으로 단일 소켓 위에서 RPC를 얹되, unsolicited event push 능력은 유지. 질의형 command에 한해 선택 적용 ([Jsonic](https://jsonic.io/guides/json-websocket), [WS-Kit rpc](https://kriasoft.com/ws-kit/specs/schema)).
+10. **correlationId 에코 요청/응답**으로 단일 소켓에서 RPC를 지원하되, unsolicited event push 능력은 유지. 질의형 command에 한해 선택 적용 ([Jsonic](https://jsonic.io/guides/json-websocket), [WS-Kit rpc](https://kriasoft.com/ws-kit/specs/schema)).
 
 ---
 

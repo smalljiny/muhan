@@ -12,6 +12,7 @@ import {
   waitForCommandLanes,
   type CommandLane,
 } from './commandLanes.js'
+import { fakeAdminSessions, fakeAdminStore } from './handlers/admin.testutil.js'
 import { fakeFingerStore } from './handlers/finger.testutil.js'
 import { setupMail } from './handlers/mail.testutil.js'
 import { fakeMemoStore } from './handlers/memo.testutil.js'
@@ -36,6 +37,7 @@ function allStores(): AllStores {
     boardStore: createMemoryBoardStore().store,
     memoStore: fakeMemoStore(),
     fingerStore: fakeFingerStore(),
+    adminStore: fakeAdminStore(),
     voteStore: fakeVoteStore(),
     familyStore: createFakeFamilyStore().store,
     houseInviteStore: { saveInvites: () => Promise.resolve() },
@@ -64,7 +66,8 @@ function buildDeps(stores: Partial<AllStores>, bank?: BankWiringInputs) {
   const character = makeCharacter('char-1', 7)
   const { bundle } = makeBundle(new Map([[7, makeRoom(7)]]), character, stores)
   const wiring = createLiveWorldWiring(bundle)
-  return buildGameCommandDeps(wiring, wiring.liveWorldBinding, bank)
+  const sessions = fakeAdminSessions()
+  return buildGameCommandDeps(wiring, wiring.liveWorldBinding, bank, undefined, sessions)
 }
 
 function isLane(value: object): value is BankLane {
@@ -103,7 +106,7 @@ describe('collectCommandLanes', () => {
     const collected = collectCommandLanes(deps)
 
     const found = findLanes(deps)
-    expect(found.size).toBe(10)
+    expect(found.size).toBe(11)
     // 묶음의 값으로 닿지 않는 레인(클로저에 숨은 것)도 없다.
     expect(created).toHaveLength(found.size)
     expect(created.filter((lane) => !found.has(lane))).toEqual([])
@@ -133,6 +136,7 @@ describe('collectCommandLanes', () => {
     expect(byName.get('board')).toBe(deps?.board?.lane)
     expect(byName.get('vote')).toBe(deps?.vote?.lane)
     expect(byName.get('finger')).toBe(deps?.finger?.lane)
+    expect(byName.get('admin')).toBe(deps?.admin?.lane)
     expect(byName.get('familyPerson')).toBe(deps?.family?.personLane)
     expect(byName.get('family')).toBe(deps?.family?.lane)
     expect(byName.get('marriageLookup')).toBe(deps?.marriage?.lookupLane)

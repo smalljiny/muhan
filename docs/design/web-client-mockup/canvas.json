@@ -1,0 +1,174 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-23T01:00:00Z"
+ },
+ "title": "무한 웹 클라이언트 시안",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 1360,
+   "w": 1440,
+   "h": 900,
+   "title": "평상시 · 광장",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "Combat.dc.html": {
+   "x": 1520,
+   "y": 1360,
+   "w": 1440,
+   "h": 900,
+   "title": "전투 중 · 바닷가",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "Mobile.dc.html": {
+   "x": 3040,
+   "y": 1360,
+   "w": 390,
+   "h": 844,
+   "title": "모바일 · 전투 중",
+   "is_interactive": true
+  },
+  "MobileCast.dc.html": {
+   "x": 3510,
+   "y": 1360,
+   "w": 390,
+   "h": 844,
+   "title": "모바일 · 주문",
+   "is_interactive": true
+  },
+  "Cast.dc.html": {
+   "x": 0,
+   "y": 2720,
+   "w": 1440,
+   "h": 900,
+   "title": "주문 고르기",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "Shop.dc.html": {
+   "x": 1520,
+   "y": 2720,
+   "w": 1440,
+   "h": 900,
+   "title": "무기점 · 품목",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "Options.dc.html": {
+   "x": 3040,
+   "y": 2720,
+   "w": 1440,
+   "h": 900,
+   "title": "설정",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "Board.dc.html": {
+   "x": 0,
+   "y": 3820,
+   "w": 1440,
+   "h": 900,
+   "title": "게시판 읽기",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "Mail.dc.html": {
+   "x": 1520,
+   "y": 3820,
+   "w": 1440,
+   "h": 900,
+   "title": "편지 쓰기",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "Guide.dc.html": {
+   "x": 0,
+   "y": 5180,
+   "w": 1440,
+   "h": 2100,
+   "title": "디자인 기준",
+   "is_interactive": true
+  },
+  "Entry.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "접속",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "Select.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "캐릭터 선택",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "Create.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "캐릭터 만들기",
+   "is_interactive": true,
+   "expand": "fill"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Combat.dc.html",
+  "Mobile.dc.html",
+  "MobileCast.dc.html",
+  "Cast.dc.html",
+  "Shop.dc.html",
+  "Options.dc.html",
+  "Board.dc.html",
+  "Mail.dc.html",
+  "Guide.dc.html",
+  "Entry.dc.html",
+  "Select.dc.html",
+  "Create.dc.html"
+ ],
+ "notes": {
+  "play": {
+   "x": 0,
+   "y": 1120,
+   "text": "플레이",
+   "kind": "title1",
+   "maxW": 3900
+  },
+  "tasks": {
+   "x": 0,
+   "y": 2480,
+   "text": "주문, 상점, 설정, 게시판, 편지",
+   "kind": "title1",
+   "maxW": 4480
+  },
+  "guide": {
+   "x": 0,
+   "y": 4940,
+   "text": "디자인 기준",
+   "kind": "title1",
+   "maxW": 1440
+  },
+  "entry": {
+   "x": 0,
+   "y": -240,
+   "text": "접속과 캐릭터",
+   "kind": "title1",
+   "maxW": 4480
+  }
+ },
+ "designSystems": []
+}

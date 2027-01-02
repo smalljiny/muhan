@@ -153,6 +153,15 @@ describe('registerWebsocket 라이브 월드 묶음 연결', () => {
 
     await app.close()
   })
+
+  it('묶음 미주입 시 creatureLedgerCount는 0이다', async () => {
+    const app = buildApp()
+    await app.ready()
+
+    expect(app.creatureLedgerCount()).toBe(0)
+
+    await app.close()
+  })
 })
 
 // ── evict된 옛 소켓의 라이브 명령 차단(신뢰 경계 회귀) ────────────────────────────────

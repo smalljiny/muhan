@@ -41,10 +41,14 @@ export interface CreatureLedgers {
   forget(instanceId: string, attackerId: string): void
   /**
    * 조회 전용 — 수명 검증용이며 원장을 만들지 않는다. `for()`는 없으면 만들어 캐시하므로 "원장이
-   * 라우터에 남았는가"를 `for()`로 확인하면 확인 행위 자체가 원장을 남긴다. 크기·목록 같은 메트릭은
-   * 노출하지 않는다(#209 운영 트랙).
+   * 라우터에 남았는가"를 `for()`로 확인하면 확인 행위 자체가 원장을 남긴다.
    */
   has(instanceId: string): boolean
+  /**
+   * 조회 전용 — 지금 남아 있는 원장의 수다. 서버 상태 기록이 읽는다. 이 수가 늘기만 하면 원장을 지우는
+   * 길이 빠진 것일 수 있다. 어느 몬스터의 원장인지(목록)는 내보이지 않는다.
+   */
+  count(): number
 }
 
 /** 몬스터별 원장 라우터를 만든다. 반환 객체가 Map을 클로저로 소유한다(전역 싱글턴 미조회). */
@@ -84,6 +88,9 @@ export function createCreatureLedgers(): CreatureLedgers {
     },
     has(instanceId) {
       return ledgers.has(instanceId)
+    },
+    count() {
+      return ledgers.size
     },
   }
 }

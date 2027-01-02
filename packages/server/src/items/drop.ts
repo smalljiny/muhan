@@ -66,8 +66,8 @@ export type DropOutcome =
   | { readonly kind: 'drop'; readonly object: ObjectInstance; readonly sacrifice: boolean }
 
 /**
- * 1행 대상 해석 — 미착용 소지품에서만 찾는다(`find_obj(first_obj)`). 넣기의 넣을 물건 해석(command2.c:1386)도
- * 같은 규칙이라 공유한다.
+ * 1행 대상 해석 — 미착용 소지품에서만 찾는다(`find_obj(first_obj)`). 넣기의 넣을 물건 해석(command2.c:1386)과
+ * 상점의 팔아, 가치, 수리도 같은 규칙이라 공유한다.
  */
 export function resolveUnwornTarget(
   inventory: readonly ObjectInstance[],

@@ -796,4 +796,27 @@ describe('getConfig', () => {
 
     expect(exitSpy).toHaveBeenCalledWith(1)
   })
+
+  it('LOG_LEVEL은 기본 info이고 debug를 받는다', () => {
+    process.env.MONGODB_URI = 'mongodb://localhost:27017'
+    process.env.WS_ALLOWED_ORIGINS = 'http://localhost'
+    delete process.env.LOG_LEVEL
+    expect(getConfig().LOG_LEVEL).toBe('info')
+
+    resetConfigForTests()
+    process.env.LOG_LEVEL = 'debug'
+    expect(getConfig().LOG_LEVEL).toBe('debug')
+  })
+
+  it('LOG_LEVEL이 허용 밖 값이면 fail-fast로 종료한다', () => {
+    process.env.MONGODB_URI = 'mongodb://localhost:27017'
+    process.env.WS_ALLOWED_ORIGINS = 'http://localhost'
+    process.env.LOG_LEVEL = 'verbose'
+    const exitSpy = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never)
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+    getConfig()
+
+    expect(exitSpy).toHaveBeenCalledWith(1)
+  })
 })

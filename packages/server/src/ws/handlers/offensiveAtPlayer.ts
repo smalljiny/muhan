@@ -10,7 +10,7 @@ import { isolateCall, safeLogError, type SafeLogError } from '../isolate.js'
 import { actorRefFor, broadcastToObservers, type ActorRef } from '../observerBroadcast.js'
 import { notifyPlayerDeath } from '../playerDeathNotice.js'
 import { liveMissingError, writeBackCaster } from '../writeBackCaster.js'
-import { writeBackVitals } from './attackCommon.js'
+import { victimHealthBar, writeBackVitals } from './attackCommon.js'
 import { buildMagicCastEvent, type CastExecution } from './castEvents.js'
 import type { CastUnveilResult } from './castUnveil.js'
 import type { CastHandlerDeps } from './combatHandlerDeps.js'
@@ -52,6 +52,7 @@ export type OffensiveAtPlayerDeps = Pick<
   | 'resolveCharacterName'
   | 'resolveActorFlags'
   | 'resolveSightTraits'
+  | 'resolveKnownRoom'
   | 'currentHour'
   | 'logger'
   | 'pvp'
@@ -111,7 +112,13 @@ export function executeOffensiveAtPlayer(
   }
   // 2. 실행 코어 — 사망 seam은 기록만 한다.
   const { result, death } = castAtVictim(deps, scene, victimState)
-  const execution: CastExecution = { kind: 'player', victim: scene.victimRef, result }
+  const execution: CastExecution = {
+    kind: 'player',
+    victim: scene.victimRef,
+    // 사망 처리가 체력을 되살리기 전에 만든다.
+    targetHealth: victimHealthBar(victimState, victim.character, now),
+    result,
+  }
 
   // 3. 피해자·관찰자 통지 — 명중에서만.
   if (result.kind === 'hit') notifyVictimAndObservers(deps, scene, result.outcome)

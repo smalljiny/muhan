@@ -260,6 +260,12 @@ describe('describeEvent fall events', () => {
   })
 })
 
+describe('describeEvent weapon drop event', () => {
+  it('renders combat:weaponDropped with the oracle sentence', () => {
+    expect(describeEvent({ type: 'combat:weaponDropped' })).toBe('당신은 무기를 떨어뜨렸습니다.')
+  })
+})
+
 describe('describeEvent up-damage events', () => {
   const actor = { characterId: 'c2', name: '가람' }
 

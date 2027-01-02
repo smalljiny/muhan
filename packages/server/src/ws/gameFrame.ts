@@ -2,11 +2,14 @@ import type { FastifyBaseLogger } from 'fastify'
 import type { WebSocket } from '@fastify/websocket'
 import type { ServerEvent } from 'shared'
 import type { ConnectionContext } from './connection.js'
+import { getConfig } from '../config/env.js'
+import { readEchoableId } from './frame.js'
 import { handleHandshakeFrame } from './handshake.js'
 import type { Deadline } from './deadline.js'
 import type { RawData } from './rawData.js'
 import { dispatch, type createCommandRegistry } from './router.js'
 import { buildActorContext } from './actorContext.js'
+import { makeErrorEvent } from './serverEvent.js'
 import {
   ConnectionState,
   enterInitialState,
@@ -67,11 +70,15 @@ function buildSession(
     account,
     sessionAuth,
     emit: (event) => send(socket, event),
-    rearmDeadline: () => deadline.rearm(),
+    // 캐릭터를 고르고 만드는 동안은 협상 전보다 오래 기다린다.
+    // 닫힌 뒤에도 줄에 남은 프레임을 처리한다. 그때 걸면 지울 'close'가 이미 지나가 타이머가 남는다.
+    rearmDeadline: () => {
+      if (!ctx.closed) deadline.rearm(getConfig().WS_ENTRY_DEADLINE_MS)
+    },
     clearDeadline: () => deadline.clear(),
     enterWorld: (characterId) => lifecycle.enterWorld(ctx, account.accountId, characterId),
     // close-race 가드 seam — FSM이 포트 await 재개 후 이 콜백으로 죽은 연결을 감지해 등록·상태 대입을 건너뛴다.
-    // 'close' 핸들러가 ctx.closed를 세운다(frameTail 큐와 별개 리스너라 프레임 직렬화로는 못 막는 경로).
+    // 'close' 핸들러와 계정 제한이 ctx.closed를 세운다(frameTail 큐와 별개라 프레임 직렬화로는 못 막는 경로).
     isClosed: () => ctx.closed,
     // 주입된 라이브 월드 의존이 있을 때만 진입 seam을 조립한다. 미주입이면 undefined(T4.5).
     liveWorld: liveWorld === undefined ? undefined : buildSessionLiveWorld(liveWorld),
@@ -88,6 +95,8 @@ export interface FrameProcessorDeps {
   permissionPort: PermissionPort
   liveWorld: LiveWorldBinding | undefined
   safeSend: (socket: WebSocket, event: ServerEvent) => void
+  /** 마지막 명령의 시각을 적는 단조 시계(ms). `SessionLifecycleDeps.now`와 같은 시계다. */
+  now: () => number
   log: Pick<FastifyBaseLogger, 'error'>
 }
 
@@ -113,6 +122,7 @@ export function createFrameProcessor(deps: FrameProcessorDeps) {
     permissionPort,
     liveWorld: effectiveLiveWorld,
     safeSend,
+    now,
     log,
   } = deps
 
@@ -137,8 +147,8 @@ export function createFrameProcessor(deps: FrameProcessorDeps) {
       const result = handleHandshakeFrame(ctx, parsed)
       switch (result.action) {
         case 'accept':
-          // 핸드셰이크 완료 → characterSelect로 진입시킨다. enterInitialState가 characterList + prompt를
-          // 발생시킨다(setImmediate 금지 — 대화 중 클라이언트는 이미 리스너를 붙였다). enterInitialState는
+          // 핸드셰이크 완료 → characterSelect로 진입시킨다. enterInitialState가 characterList를
+          // 발생시킨다(setImmediate 금지 — 협상 중인 클라이언트는 이미 리스너를 붙였다). enterInitialState는
           // 이제 async라 await한다 — 큐가 이 프레임 완결까지 다음 프레임을 막으므로 emit 순서가 보존된다.
           // ctx.state 변이는 FSM(enterState) 단일 지점에서만 일어난다(Lock D).
           ctx.ready = true
@@ -168,7 +178,7 @@ export function createFrameProcessor(deps: FrameProcessorDeps) {
           break
         case 'pass': {
           // 핸드셰이크를 통과한 프레임의 위임처는 세션 상태로 갈린다: command 상태면 라우터(dispatch)로,
-          // 그 이전(characterSelect·create)이면 FSM handleInput으로 보낸다(Lock C). 이미 파싱된 객체를
+          // 그 이전(characterSelect)이면 FSM handleInput으로 보낸다(Lock C). 이미 파싱된 객체를
           // 재파싱 없이 넘긴다.
           if (ctx.state === ConnectionState.command) {
             // command/dispatch 분기는 동기로 유지한다 — permissionPort가 동기라 await가 불필요하며 FSM
@@ -196,12 +206,22 @@ export function createFrameProcessor(deps: FrameProcessorDeps) {
             const result = dispatch(commandRegistry, parsed, actor, permissionPort)
             // 유효 명령 처리 성공(handled)만 무입력 타이머를 재-arm한다 — 거부(rejected:
             // unknown_type·bad_payload·forbidden·internal)가 flood로 타이머를 무한 연장하지 못하게 한다.
-            if (result.outcome === 'handled') ctx.idle?.arm()
+            // 쉰 시간을 재는 시각도 같은 때에만 적는다.
+            if (result.outcome === 'handled') {
+              ctx.idle?.arm()
+              ctx.lastCommandAt = now()
+            }
             for (const event of result.events) safeSend(socket, event)
-            endSessionOnFarewell(result.events, binding, resolveDisconnect)
+            const ended = endSessionOnFarewell(result.events, binding, resolveDisconnect)
+            // 명령으로 바뀐 싸움 상태를 결과 바로 뒤에 본인에게 알린다. 거부된 명령도 일부를 적용했을 수 있어 가리지
+            // 않는다. sync는 스스로 격리해 던지지 않는다.
+            if (!ended) effectiveLiveWorld?.combatState.sync(actor.characterId)
           } else {
+            // 계정을 막으면 `ctx.closed`부터 세운다. 그 전에 줄 선 프레임이 막힌 계정의 캐릭터를 만들거나 지우지
+            // 못하게 한다.
+            if (ctx.closed) break
             // handleSessionFrame은 이제 async라 await한다 — 큐가 프레임 완결 뒤에만 다음 프레임을 태워
-            // 공유 상태(state·createProgress) 동시 변이가 없다.
+            // 공유 상태(state) 동시 변이가 없다.
             await handleSessionFrame(
               ctx,
               buildSession(
@@ -227,11 +247,10 @@ export function createFrameProcessor(deps: FrameProcessorDeps) {
       // 노출하지 않되(정적 internal 메시지), 서버에는 로깅해 운영 신호를 남긴다 — buildSession의 연결
       // 불변식 위반(account null 등)이 여기로 올라오므로 로그 없이는 무증상 실패가 된다.
       log.error({ err: error }, 'ws message handler failed')
-      safeSend(socket, {
-        type: 'error',
-        code: 'internal',
-        message: '메시지 처리 중 서버 오류가 발생했다',
-      })
+      safeSend(
+        socket,
+        makeErrorEvent('internal', '메시지 처리 중 서버 오류가 발생했다', readEchoableId(parsed)),
+      )
     }
   }
 }

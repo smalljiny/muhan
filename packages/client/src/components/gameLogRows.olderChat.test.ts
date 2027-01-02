@@ -24,7 +24,7 @@ const OLDER: readonly LoggedEvent[] = [
 /** 밀려난 대화의 뒤에 남은 로그. 방 띠와 표가 함께 있다. */
 const EVENTS: readonly LoggedEvent[] = [
   { seq: 10, event: roomEvent(makeRoom({ roomId: 1 })) },
-  { seq: 11, event: { type: 'shop:list', items: [{ name: '단검', price: 30 }] } },
+  { seq: 11, event: { type: 'shop:list', items: [{ name: '단검', price: 30, kind: null }] } },
   { seq: 12, event: said('say', 'c2', '남은 말') },
   { seq: 13, event: COMBAT },
   { seq: 14, event: roomEvent(makeEmptyRoom({ roomId: 2 })) },

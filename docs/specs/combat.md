@@ -70,14 +70,16 @@ server에 두고, 순수 공식 하위 모듈로 나눠 테스트하기 쉽게 �
 | `weaponProficiency.ts` | 무기 숙련의 환산(`profic`)·시작값(`weaponProficiencyOf`)·성장(`growWeaponProficiency`)·임무 몫(`addProficiencyShare`) 순수 함수. 아래 "무기 숙련"에서 설명한다. |
 | `proficiencySync.ts` | `syncProficiency(state, character)`. 도망의 숙련 손실과 처치 임무의 숙련 보상을 등록 전투상태의 같은 객체에 대입한다(환산값·영역, THAC0 제외). |
 | `applyVitals.ts` | 전투상태의 hp·mp를 캐릭터 문서에 병합한다(순수, #121). 하한 0 클램프를 담당한다. `combatant.ts`의 피해 차감에는 클램프가 없어 음수가 될 수 있다. 그런데 `characterSchema`와 와이어 `character:stats`가 둘 다 `min(0)`이라 음수 값은 조용한 flush 실패로 이어진다. 되쓰기 지점이 둘(공격 핸들러, 세션 종료)이라 별도 모듈로 뺐다. |
-| `creatureLedgers.ts` | `createCreatureLedgers()`. `Map<instanceId, DamageLedger>` 라우터다(#121). 아래 "ledger per-creature 스코핑" 문제를 해결한다. `for`(없으면 생성)·`discard`(원장 폐기)·`forget`(공격자 항목 하나 제거, 원장을 만들지 않고 비면 라우터에서 삭제)·`has`(조회 전용)와, 적 항목·원장 항목을 짝으로 지우는 `forgetEnemy`를 제공한다. |
+| `creatureLedgers.ts` | `createCreatureLedgers()`. `Map<instanceId, DamageLedger>` 라우터다(#121). 아래 "ledger per-creature 스코핑" 문제를 해결한다. `for`(없으면 생성)·`discard`(원장 폐기)·`forget`(공격자 항목 하나 제거, 원장을 만들지 않고 비면 라우터에서 삭제)·`has`(조회 전용)·`count`(조회 전용, 원장의 수. [서버 상태 기록](runtime-foundation.md)이 읽는다)와, 적 항목·원장 항목을 짝으로 지우는 `forgetEnemy`를 제공한다. |
 | `clearCharacterEnmity.ts` | `clearCharacterEnmity(rooms, ledgers, characterId)`. 주어진 방들의 모든 몬스터에서 한 캐릭터의 적 항목·원장 항목을 짝으로 지운다(세션 종결 정리, 오라클 `clear_enm_crt`). |
 | `playerDeathSeam.ts` | `FirePlayerDeath` 타입. 죽인 주체(`killer`)를 받는 플레이어 사망 seam 4인자 시그니처의 단일 출처다. |
 | `ws/statusGrant.ts` | `createStatusGrant(deps)`. 라운드 통지기 0단계(되쓰기 앞)에서 근접 `specialAttack` 마커(poison·disease·blind)를 표적 라이브 문서 `statusEffects`에 무기한(`INDEFINITE_UNTIL`) 부여한다. 그 라운드에 사망한 표적은 제외한다(D13). |
 | `ws/experienceDrain.ts` | `createExperienceDrain(deps)`. 몬스터가 흡수한 경험치를 라이브 문서에서 빼고 숙련을 줄인 뒤 저장 표시를 한다. 아래 "경험치 흡수의 적용"에서 설명한다. |
+| `ws/weaponDrop.ts` · `weaponDropNotice.ts` | `createWeaponDrop(deps)`는 떨어뜨린 무기의 착용을 풀고 전투상태를 맨손으로 바꾸는 함수를 만들고, `weaponDropEvents`는 본인 알림 이벤트를 만든다. 아래 "무기 떨굼"에서 설명한다. |
 | `ws/weaponGrowth.ts` | `createWeaponGrowth(deps)`. 타격으로 오른 무기 숙련을 라이브 문서와 등록 전투상태에 확정하고 저장 표시를 한다. 아래 "무기 숙련"에서 설명한다. |
 | `ws/refreshCombatState.ts` | statusEffects 변경 뒤 flags 재합성과 carry 보존 재조립을 하는 공용 헬퍼다(`statusGrant`·`healthPulseWiring`과 착용·벗기·무장·쥐기 핸들러의 공용 조각 `ws/handlers/equipCommon.ts`가 공유). |
 | `ws/healthPulseWiring.ts` | 플레이어별 `LT_HEALS` 스케줄 처리기. 아래 "health-pulse 라이브 연결"에서 설명한다. 1Hz 지연 바인딩 슬롯은 `world/healthPulseBinding.ts`다. |
+| `world/combatState.ts` · `ws/combatStateNotifier.ts` | 본인의 싸움 상태를 정하는 순수 함수 `combatStateOf`와, 바뀐 때 `combat:state`를 보내는 통지기다. 1Hz 지연 바인딩 슬롯은 `world/combatStateBinding.ts`다. 아래 "본인의 싸움 상태 알림"에서 설명한다. |
 | `ws/revivalNotice.ts` | `sendRevivalNotice`. 라운드 통지기와 health-pulse가 공유하는 부활 이동 알림 전송이다(stats 전송은 호출자 책임). |
 | `ws/deathDropNotice.ts` | `sendDeathInventory`·`sendDeathRoomView`. 사망 장비 처리(#226) 결과를 알리는 두 전송이다. 본인에게 최신 라이브 소지품 전체로 `inventory:snapshot{reason:'death'}`를, 사망한 방(출발 방) 점유자 중 사망자를 뺀 전원에게 관찰자별 `world:room`을 보낸다. 라운드 통지기와 health-pulse가 공유하며 호출자가 단계별로 격리한다. |
 | `ws/playerDeathNotice.ts` | `notifyPlayerDeath`. 사망 seam(처치자는 호출자의 클로저가 정한다) → 부활 이동 알림 → death 스냅샷 → 사망한 방 `world:room` → 부활 문서 `character:stats`를 단계별로 격리해 보내는 플레이어 사망 통지 헬퍼다. health-pulse·이동 등반 낙상 사망·PvP 사망·대화 주문 사망이 공유한다(사망 seam 자리에 PvP는 `firePvpDeath`를, 대화 주문은 몬스터 처치자를 넘기는 `firePlayerDeath`를 클로저로 꽂는다). |
@@ -114,7 +116,8 @@ PBLIND(42), PFEARS(43), PSILNC(44)는 전부 byte 5에 있어 통째로 사라�
 소스를 discriminated union으로 통일한다.
 
 - 공통 인터페이스 `CombatantBase`(`hpCurrent`·`armor`·`thaco`·`dexterity`·`flags`)만으로 명중 임계를
-  계산할 수 있어 `kind` 비대칭이 드러나지 않는다. `flags`는 양쪽 다 hex string으로 통일해
+  계산할 수 있어 `kind` 비대칭이 드러나지 않는다. 예외로 플레이어의 `thaco`는 전투상태(`state.thaco`)에서 읽는다.
+  공통 필드는 어댑트 시점 사본이라 공격 도중 무기를 떨어뜨려 바뀐 값이 없기 때문이다. `flags`는 양쪽 다 hex string으로 통일해
   `F_ISSET(combatant.flags, bit)` 한 가지 관용으로 읽는다(원작에서도 플레이어는 creature 구조체다).
 - 피해 계산에는 kind별 추가 필드(플레이어는 weapon/class/str, 몬스터는 ndice/sdice/pdice)가 필요하다.
   그래서 공통 인터페이스를 키우지 않고 union이 원본 참조(`state`/`instance`)를 담는다.
@@ -130,7 +133,8 @@ PBLIND(42), PFEARS(43), PSILNC(44)는 전부 byte 5에 있어 통째로 사라�
 
 `resolveAttack`을 한 번 호출하면 다중공격 count만큼 타격 루프를 돈다. 순수 함수라 전역 상태, `Date.now`,
 `Math.random`을 쓰지 않고 모든 랜덤을 `ctx.rng`로만 굴린다. in-place 변형은 defender HP 차감(worldGraph가
-승인한 carve-out)과 ledger 누적뿐이며, `AttackOutcome`은 매번 새 객체다.
+승인한 carve-out)과 ledger 누적뿐이며, `AttackOutcome`은 매번 새 객체다. 공격자의 무기와 THAC0는 주입받은
+`ctx.dropWeapon`이 바꿀 수 있다(아래 "무기 떨굼").
 
 **진입 가드**: defender HP<1이면 굴림 전에 아무것도 하지 않고 반환한다(`DEAD_DEFENDER_NOOP`). 이 가드는
 stale 공격이나 재진입 공격이 사망 뒤에 death seam을 다시 실행하거나 음수 ledger를 쌓는 일을 막는다.
@@ -144,7 +148,7 @@ stale 공격이나 재진입 공격이 사망 뒤에 death seam을 다시 실행
 | 특수공격 훅 | 없음 | 명중 직후 `resolveSpecialAttack` 게이트(아래 절) |
 | 피해 | 무기: `mdice(무기)+bonus[힘]+trunc(profic/10)` · 바바리안/초인: `mdice(self)+bonus+trunc((level+3)/4)` · MAGE/CLERIC override: 숙련·성장 항을 빼고 다시 굴림 | `special.breathDamage ?? (mdice(self) − trunc((70−armor)/5), <1이면 1, MBEFUD면 trunc(n/3))` |
 | 성향 보정 | PALADIN: `alignment<0`→`trunc(n/2)`, `>250`→`n+rng(1,3)` | 없음 |
-| 크리티컬/불발 | `rng(1,100) <= mod_profic` 또는 OALCRT면 `n *= rng(3,6)`. 크리티컬이 아니고 무기를 착용했을 때 `rng(1,100) <= (5−mod_profic)`이고 OCURSE가 아니면 `n=0`, 무기 낙하 | 없음 |
+| 크리티컬/불발 | `rng(1,100) <= mod_profic` 또는 OALCRT면 `n *= rng(3,6)`. 크리티컬이 아니고 무기를 착용했을 때 `rng(1,100) <= (5−mod_profic)`이고 OCURSE가 아니면 `n=0`, 무기 낙하(`ctx.dropWeapon` 호출, 아래 "무기 떨굼") | 없음 |
 | 적용 | 정상타만 `max(1,n)`. 내구도는 `rng(0,3)===0`이면 durabilityHit | breath 발동 시 MBEFUD면 `/3`을 추가 적용(melee path와 별도 분기). 다시 클램프하지 않음 |
 | 다중공격 | PUPDMG(잠력격발 활성)일 때만 `count` 증가 루프. 무적(class 9)은 level>100에서 `trunc((level-97)/10)+rng(0,3)>2`로 +1, 초인(class 10) 이상은 이 조건에 더해 `rng(1,4)==1`로 +1. PUPDMG가 없으면 굴림 없이 1타 | 단타 |
 | 맨손 주사위 | PUPDMG이면 `playerBaseDamage`의 맨손 `selfDice.pdice`에 +5(무적은 맨손 분기, 초인 이상은 바바리안 분기). 무기 분기는 그대로 | 해당 없음 |
@@ -332,7 +336,7 @@ health-pulse는 5초 주기 반복 writer라 write-behind의 field-ownership 위
 - **exp/alignment 소스**: `CreatureInstance.experience`/`alignment` 선택 필드(`?? 0` 폴백). 인스턴스 생성
   시 `creatures.json`(port `readCrt` offset 344/324)의 실제 값을 항상 채운다.
 
-### 전투 AI — 선공 타깃선정·도주
+### 전투 AI — 선공 타깃 선정·도주
 
 `selectAggroTarget(attacker, players, rng)`은 적이 없는 몬스터가 먼저 공격할 대상을 **가중 랜덤**으로 뽑는다.
 (`lowest_piety`라는 이름은 잘못 붙은 것이다. argmin이 아니라 `weight = max(1, C - piety)` 가중 랜덤이다.)
@@ -402,7 +406,7 @@ PFEARS(`ff` 공식 굴림)를 보는 else-if 체인으로 도주 여부를 boole
   틱의 뒤 몬스터는 `room.occupants`에서 도망자를 찾지 못해 공격하지 않는다. 출발 방 비활성화와 도착 방 몬스터의
   같은 틱 행동은 [movement-rooms.md](movement-rooms.md) §도망 경로가 기준이다.
 
-### 몬스터 기반 틱(`onCombatTick`) — #91 라운드순서
+### 몬스터 기반 틱(`onCombatTick`) — #91 라운드 순서
 
 `createCombatTick(deps)`는 deps를 클로저로 묶어 creature-spawn의 `onCombatTick` 핸들러를 만든다.
 `resolveAttack`이 fire-free가 되면서(위 절) 오라클의 근접 라운드 순서를 충실히 재현할 수 있게 됐다.
@@ -467,7 +471,7 @@ deps는 다음과 같다. `rng`·`registry`·`now`·`fireCreatureDeath`·`firePl
 `expDrained`·`statsBefore`를 담는다. `expDrained`는 표적이 흡수로 실제로 잃은 경험치이고, 발동하지 않았거나 seam이
 없으면 `null`, 발동했지만 가진 경험치가 없었으면 0이다. `incoming`은 `IncomingAction`으로 `{ kind: 'melee', outcome: AttackOutcome }` 또는
 `{ kind: 'cast', damage }`다. `counters`는 실제로 굴린 반격만 굴린 순서대로 담고(쿨다운 미도래·stale-dead는
-빠진다), `playerDeaths`는 사망 seam이 실행된 플레이어의 characterId를 실행 순서대로 담으며, `statsBefore`는
+빠진다) 원소마다 그 반격 직후, 사망 처리 전의 몬스터 체력 `creatureHpAfter`를 함께 둔다. `playerDeaths`는 사망 seam이 실행된 플레이어의 characterId를 실행 순서대로 담으며, `statsBefore`는
 라운드 시작 시 present 적 전원의 hp·mp 스냅샷이다. 콜백은 **throw하지 않는 것이 계약**이다(전송 실패는 콜백
 안에서 격리한다). `createCombatTick`은 try/catch를 하지 않고, 프로덕션 조립의 래퍼가 몬스터 단위로 잡는다.
 콜백은 모든 상태 변경 뒤에 불리므로 그 시점의 예외는 통지 누락으로만 나타난다.
@@ -484,7 +488,7 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
 (`defaultCombatRng`), 시계(`bundle.now`)다. 원장이 갈리면 반격 피해가 오프너 처치 보상에서 빠지고, 레지스트리가
 갈리면 반격으로 깎인 hp가 공격 핸들러와 세션 종료에 보이지 않는다. 시전 seam은 `crtSpell`이고, 라운드 보고는
 라운드 통지기(`ws/combatRoundNotifier.ts`)가 받아 수신자별로 `combat:round`·`character:stats` 등을 보낸다
-(수신자 투영은 `ws/combatRoundProjection.ts`, 와이어 계약은 [protocol-events.md](protocol-events.md)).
+(수신자 변환은 `ws/combatRoundProjection.ts`, 와이어 계약은 [protocol-events.md](protocol-events.md)).
 통지기·공격 핸들러·presence 방송기는 `createLiveWorldWiring`이 한 번 만든 **같은 `sendToRoom` 인스턴스**를 쓴다.
 선공 seam `onAggro`에는 선공 통지기(`ws/aggroNotifier.ts`의 `createAggroNotifier`)를 꽂는다. 통지기는 라운드
 통지기와 같은 `sendToRoom`·`resolveCharacterName`을 받아 방 점유자 전원(표적 포함)에게 `combat:aggro`를 보낸다.
@@ -510,7 +514,7 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
 - **투명 공격자의 관찰자 필터(#229)**: 2a `combat:observed`는 공격자가 그 관찰자에게 투명(PINVIS이고 관찰자에게
   PDINVI 없음)이면 그 관찰자에게 보내지 않는다. 공격 시작 시 투명을 푸므로(아래) 근접 공격의 공격자는 해제 뒤라
   통지 시점에는 투명이 아니고, 이 필터는 같은 경로를 쓰는 다른 관찰자 통지(주문 시전)와 공유하는 단일 지점이다.
-  원본처럼 "누군가"로 가리지 않고 노출만 막는다. 2b `world:room`은 이 필터를 쓰지 않고 관찰자별 방 뷰 투영이
+  원본처럼 "누군가"로 가리지 않고 노출만 막는다. 2b `world:room`은 이 필터를 쓰지 않고 관찰자별 방 뷰 변환이
   투명 점유자를 뺀다. 아이템 줍기 관찰 통지와 잠력격발 관찰 통지는 같은 판정으로 비감지 관찰자에게 보내지 않고,
   경험치 흡수 관찰 통지는 표적이 투명하면 같은 판정을 쓴다. 방 채팅 `chat:said`의 say·yell·pose 화자는 수신자에게 투명이면 null 쌍으로 가린다(#259, 상세는
   [magic.md](magic.md) §버프 주문 경로). 잡담·몬스터 라운드·선공 통지는 오라클대로 바꾸지 않는다.
@@ -522,7 +526,7 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
     간다(자기 지목·EUC-KR 바이트 길이 2 미만 질의는 미해석 거부, 아래). 둘 다 없으면 미해석 거부다.
   - `instance`(`instanceId`): `resolveRoomCreatureById`(완전 일치)만 부른다. 몬스터 지목이므로 플레이어
     해석으로 넘어가지 않는다 — 미해석이면(방에 없음·가시성 게이트에 걸림·점유자 id) "그런 것이 여기에
-    없습니다"로 거부한다. 가시성 게이트는 이름 경로와 같은 함수다
+    없습니다"로 거부한다. 이름 경로의 가시성 게이트를 쓰고, 숨은 몬스터(`MHIDDN`)도 거른다
     ([`name-matching.md`](name-matching.md) §id 지목).
   - 스키마가 막는 조합이 핸들러에 오면(`toRoomTargetSelector`가 `undefined`) 라우터와 같은 문구
     (`BAD_PAYLOAD_MESSAGE`)의 `bad_payload`로 끊는다. `target` 없이 `ordinal`만 실린 입력은 스키마가 거부한다.
@@ -565,7 +569,7 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
   각각 격리한다(#226). (c)는 `sendToRoom(출발 방, 뷰, new Set([사망자]))` 한 번이다. 출발 방 ≠ 부활 방이면 사망자는 이미
   점유자가 아니라 exclude가 아무 일도 하지 않고, 같은 방(예: 1008)이면 사망자 본인은 (a)가 이미 방 뷰를 받았으므로
   다른 점유자만 갱신된 바닥을 받는다. 낙하한 것이 없어도(RSUVIV 등) 보낸다. 사망자 라이브 엔트리가 없으면
-  (a)·(b)만 건너뛰고 (c)는 방 노드만으로 투영해 보낸다. 몬스터도 같은 라운드에 죽으면 4단계와 같은 방 뷰가 두 번
+  (a)·(b)만 건너뛰고 (c)는 방 노드만으로 변환해 보낸다. 몬스터도 같은 라운드에 죽으면 4단계와 같은 방 뷰가 두 번
   갈 수 있으나 스냅샷 이벤트라 무해하다.
 - **사망 seam(`firePlayerDeath`) 실처리**: `ws/assembleDeathSeams.ts`가 상태와 장비를 바꾸고 아무것도 전송하지 않는다.
   **준비**와 **확정**으로 나뉜다. 준비는 상태를 바꾸지 않는다: (0) 부활 방(`DEFAULT_REVIVE_ROOM` 1008 또는 주입값)과
@@ -633,7 +637,7 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
 | 3 | 은신·투명 해제, 공격자 전투상태 재조립·등록, 기본 쿨다운 소모 — 몬스터 경로와 같은 헬퍼 | — |
 | 4 | 피해자 재조립 `refreshCombatState` — flags(PCHAOS·PFAMIL·PINVIS)·armor를 현재 문서로 다시 파생하고 hp·mp·쿨다운은 이어받는다 | 결과 없으면 `error{internal}`(쿨다운은 이미 소모) |
 | 5 | `checkPvpGate`(RNOKIL·선악·패거리, 서로 전쟁 중인 두 패거리원이면 `checkWarResult`가 false) | `error{rule_rejected, 게이트 문구}`. 해제·기본 쿨다운은 이미 일어났고 +3은 없다. 피해자·관찰자에게는 아무것도 보내지 않는다 |
-| 6 | 타격 — 기존 `resolveAttack`(다중공격·명중·피해·치명타·떨굼)을 그대로 쓴다. 원장은 일회용 `createDamageLedger()`라 몬스터 원장 라우터에 피해자 항목이 생기지 않고, 숙련·원장 적립·적대 등록은 없다 | — |
+| 6 | 타격 — 기존 `resolveAttack`(다중공격·명중·피해·치명타·떨굼)을 그대로 쓴다. 떨어뜨린 무기의 처리도 몬스터 대상과 같다. 원장은 일회용 `createDamageLedger()`라 몬스터 원장 라우터에 피해자 항목이 생기지 않고, 숙련·원장 적립·적대 등록은 없다 | — |
 | 7 | 통지 — 피해자 `combat:pvpReceived` → 관찰자 `combat:pvpObserved` | 각각 격리 |
 | 8 | 생존이면 피해자 hp·mp를 최신 라이브 문서에 되써 등록·`markCharacterDirty`·`character:stats`. 사망이면 PvP 사망 | — |
 | 9 | 쿨다운 +3, 공격자 재조회·되쓰기 | 기존 그대로 |
@@ -644,7 +648,7 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
 
   | 수신자 | 생존 | 사망 |
   |---|---|---|
-  | 공격자 | (`world:unveiled`) → `combat:pvpAttacked` → `character:stats` (핸들러 반환) | (`world:unveiled`) → `combat:pvpAttacked{died}` → `character:stats` → 피해자 퇴장 presence → `world:room` (전부 push, 반환 없음) |
+  | 공격자 | (`world:unveiled`) → `combat:pvpAttacked` → (무기 떨굼 알림) → `character:stats` (핸들러 반환) | (`world:unveiled`) → `combat:pvpAttacked{died}` → (무기 떨굼 알림) → `character:stats` → 피해자 퇴장 presence → `world:room` (전부 push, 반환 없음) |
   | 피해자 | `combat:pvpReceived` → `character:stats` | `combat:pvpReceived{died}` → 부활 알림 → `inventory:snapshot{death}` → `character:stats` |
   | 관찰자 | `combat:pvpObserved` | `combat:pvpObserved{died}` → 피해자 퇴장 presence → `world:room` |
 
@@ -658,7 +662,7 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
 
 사람에게 죽은 플레이어는 별도 seam `DeathSeams.firePvpDeath(dead, room, now, killerId)`가 처리한다(`ws/assembleDeathSeams.ts`). 기존 `firePlayerDeath`의 `killer?: CreatureInstance`를 넓히지 않는다 — 그러면 `killer === undefined ? 'player' : 'creature'` 판정이 플레이어 처치자를 조용히 몬스터 원인으로 읽는다. `firePlayerDeath`의 준비·확정 단계를 PvP 모드 인자로 공유하고 세 가지만 다르다.
 
-1. **부활 문서**: 라이브 문서에 `applyVitals`로 전투상태 hp·mp를 먼저 얹고(mp 하한이 세션 권위 값을 보게) `applyPlayerDeath(…, { reviveRoom, killedBy: 'player' })`를 적용한다. `killedBy: 'player'`면 경험치 손실·하한 클램프를 건너뛰고(경험치 무손실), 숙련은 대련장이 아니고 처치자가 전쟁 상대도 아니면 몬스터 사망과 같은 식으로 줄이며(아래 "무기 숙련"의 하향), hp는 유효 최대치로 풀회복하며, `mpCurrent = max(현재 mp, trunc(유효 최대 mp / 10))`이다(creature.c:461-462). 독·질병 해제와 부활 방은 같다.
+1. **부활 문서**: 라이브 문서에 `applyVitals`로 전투상태 hp·mp를 먼저 얹고(mp 하한이 세션 기준 값을 보게) `applyPlayerDeath(…, { reviveRoom, killedBy: 'player' })`를 적용한다. `killedBy: 'player'`면 경험치 손실·하한 클램프를 건너뛰고(경험치 무손실), 숙련은 대련장이 아니고 처치자가 전쟁 상대도 아니면 몬스터 사망과 같은 식으로 줄이며(아래 "무기 숙련"의 하향), hp는 유효 최대치로 풀회복하며, `mpCurrent = max(현재 mp, trunc(유효 최대 mp / 10))`이다(creature.c:461-462). 독·질병 해제와 부활 방은 같다.
 2. **장비 낙하 원인은 `'player'`**: 무기는 바닥 temp_perm, 나머지 착용품은 모두 바닥이다. RSUVIV 방이거나 처치자가 전쟁 상대면 장비를 유지한다([items-equipment.md](items-equipment.md) §플레이어 사망 장비 처리).
 3. **`forgetEnemy`를 부르지 않는다**: 처치자가 몬스터가 아니다. 원본 RSUVIV 갈래의 `del_enm_crt(피해자, 처치자 플레이어)`는 플레이어에게 적 목록이 없어 무동작이다. `killerId`는 로그 context에만 싣는다.
 
@@ -719,10 +723,10 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
   stats-core 파생값(`armor=computeAc`, `thaco=computeThaco`)으로 `PlayerCombatState`를 조립한다.
   `piety`(#195)는 `character.stats[4]`를 그대로 싣는다(수정자가 없어 base가 곧 effective). 선공 가중치 입력이다.
 - **가변 carve-out**: 이 객체는 가변이다. 전투 resolver가 `hpCurrent`/`mpCurrent`/`nextAttackAt`을
-  in-place로 갱신하고, 레지스트리는 그 참조를 들고 있다.
+  in-place로 갱신하고, 무기를 떨어뜨리면 `weapon`·`thaco`에 새 값을 대입한다. 레지스트리는 그 참조를 들고 있다.
 - `nextAttackAt`은 몬스터의 `nextActionAt`과 다른 별도 필드(플레이어 세션 액터 타이머)다.
-- `nextKickAt?`(차기 LT_KICK, 선택·부재 = 0)은 `nextAttackAt`과 독립인 별도 슬롯이다. 저장하지 않고 `toCarry`로 재조립을, `combatTimerMemory`로 세션 종결을 넘긴다([class-skills.md](class-skills.md) "대기 슬롯").
-- `nextTurnAt?`(대기 공유 기술 LT_TURNS, 선택·부재 = 0)은 혈도봉쇄·독살포·방혼술·흡성대법이 공유하는 슬롯이다. 저장하지 않고 `toCarry`로 재조립을, `combatTimerMemory`로 세션 종결을 넘기며 `nextAttackAt`은 `max`로만 갱신한다([class-skills.md](class-skills.md) "직업 대기 공유 기술").
+- `nextKickAt?`(차기 LT_KICK, 선택·없음 = 0)은 `nextAttackAt`과 독립인 별도 슬롯이다. 저장하지 않고 `toCarry`로 재조립을, `combatTimerMemory`로 세션 종결을 넘긴다([class-skills.md](class-skills.md) "대기 슬롯").
+- `nextTurnAt?`(대기 공유 기술 LT_TURNS, 선택·없음 = 0)은 혈도봉쇄·독살포·방혼술·흡성대법이 공유하는 슬롯이다. 저장하지 않고 `toCarry`로 재조립을, `combatTimerMemory`로 세션 종결을 넘기며 `nextAttackAt`은 `max`로만 갱신한다([class-skills.md](class-skills.md) "직업 대기 공유 기술").
 - `nextCastAt`(#122)은 재시전 대기시간 타이머다. 시전 핸들러가 `hit`·`self`·`restored`(지원 주문 성공, #228) 뒤 등록 상태에 쓰고, 근접 `nextAttackAt`과 독립이며 저장하지 않는다(재부팅 시 0).
 - **세션을 넘기는 만료 시각(#426)**: `combat/combatTimerMemory.ts`가 `nextAttackAt`·`nextCastAt`·`nextKickAt`·`nextTurnAt`·`charmedUntil`
   다섯 값만 캐릭터별로 기억한다. 진입 래퍼의 `release`가 전투상태를 지우기 직전에 기억하고, 등록된 전투상태가 없는 `place`가
@@ -751,6 +755,56 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
 
 `place`에도 carry가 필요한 이유는 다음과 같다. 진입 코어가 멱등이라 재접속 시
 일찍 반환하는데, 래퍼가 무조건 덮어쓰면 `nextAttackAt`이 0으로 돌아가 재접속으로 쿨다운을 지울 수 있다.
+
+### 대상의 체력 막대
+
+공격이 맞으면 공격한 사람의 결과 이벤트에 대상의 남은 체력을 막대 `targetHealth: { cells, tier }`로 싣는다. 원본 `display_status`(creature.c:897)처럼 칸 수와 색 단계만 보내고 체력 숫자는 보내지 않는다. 칸 수와 단계는 `computeHpBar`가 정한다([info-commands.md](info-commands.md) §체력 막대).
+
+| 경로 | 이벤트 | 막대를 만드는 곳 | 원본 |
+|---|---|---|---|
+| 근접, 몬스터 대상 | `combat:attacked` | `ws/handlers/attack.ts`의 `finishAttack` | command5.c:327 |
+| 근접, 사람 대상 | `combat:pvpAttacked` | `ws/handlers/attackPlayer.ts` | command5.c:327 |
+| 몬스터 라운드의 반격 | `combat:round`의 `counter` | `ws/combatRoundProjection.ts` | command5.c:327 |
+| 차기 | `skill:meleeResult` | `ws/handlers/meleeSkillCreature.ts`, `meleeSkillPlayer.ts` | command8.c:1301 |
+| 남에게 건 공격 주문(두루마리와 지팡이 포함) | `magic:cast{hit}` | `ws/handlers/castEvents.ts`, `offensiveAtPlayer.ts` | magic1.c:1252 |
+
+- **체력을 읽는 때**: 타격이 체력을 깎은 뒤, 사망 처리가 체력을 바꾸기 전이다. 처치하면 0칸 `red`다. 여러 번 때리는 공격은 마지막 타격 뒤의 체력을 한 번 싣는다.
+- **몬스터**: 사망 처리가 `hpcur`를 바꾸지 않으므로 이벤트를 조립할 때 읽는다. 반격은 라운드 보고서의 `creatureHpAfter`를 쓴다. 라운드 끝의 `hpcur`에는 뒤에 때린 사람의 피해가 섞인다.
+- **사람**: PvP 사망이 체력을 되살리므로 그보다 앞에서 `victimHealthBar`(`ws/handlers/attackCommon.ts`)로 만든다. 최대치는 `resolveEffectiveHpMax`라 잠력격발의 +100이 든다.
+- **받는 사람**: 공격한 본인뿐이다. 피해자와 관찰자의 이벤트, 그리고 그 이벤트와 함께 쓰는 판정 함수와 모양에는 넣지 않는다.
+- **없는 때**: 빗나가면 `null`이다. 기습, 맹공, 교란은 성공해도 `null`이다. 자신에게 건 주문과 독약에는 필드가 없다.
+
+로그 줄에 그리는 모양은 [transport-shell.md](transport-shell.md)의 `HealthBar`가 기준이다.
+
+### 본인의 싸움 상태 알림
+
+서버는 본인이 싸우는 중인지와 상대 몬스터를 `combat:state`로 본인에게만 알린다(와이어 계약은 [protocol-events.md](protocol-events.md)).
+
+**판정** — `combatStateOf`(`world/combatState.ts`)가 정한다.
+
+- `fighting`은 도망과 이동을 가르는 `isFightingInRoom`(`world/moveGates.ts`, 원본 `ply_is_attacking`)의 답이다. 사람과의 싸움은 세지 않는다.
+- 상대는 적 목록에 본인이 있고 본인에게 보이는 몬스터다. 보이는지는 방 뷰와 같은 `visibleCreaturesIn`(`world/roomView.ts`)과 같은 입력으로 정한다. 숨었거나 투명한 몬스터의 식별자는 나가지 않고, 눈이 멀었거나 방이 어두우면 상대가 빈다. 이때도 `fighting`은 참이다.
+- 보이는 몬스터는 `fighting`이 참일 때만 계산한다.
+
+**보내는 때** — 통지기(`ws/combatStateNotifier.ts`)가 캐릭터마다 마지막에 보낸 값을 기억한다.
+
+| 때 | 대상 | 동작 |
+|---|---|---|
+| 진입 뷰의 끝(새로 들어옴과 이어짐) | 들어온 본인 | 견주지 않고 늘 보내고 기억한다(`enter`) |
+| 명령의 결과를 보낸 뒤(`ws/gameFrame.ts`) | 명령한 본인 | 다르면 보낸다(`sync`) |
+| 1초 틱의 끝(`combatState` 슬롯) | 라이브 플레이어 전원 | 다르면 보낸다(`syncAll`) |
+| 세션 종결 | 떠난 본인 | 기억을 지운다(`forget`) |
+
+- 슬롯은 등록 순서의 맨 끝이다(`world/registerWorldSlots.ts`). 몬스터 틱과 health-pulse가 같은 틱에 바꾼 결과를 본다.
+- 남이 바꾼 상태(선공, 동료의 처치)와 비동기로 끝나는 명령의 변화는 다음 틱이 알린다. 그래서 최대 1초 늦다.
+- 명령이 `session:farewell`로 세션을 끝냈으면 명령 뒤의 검사를 하지 않는다.
+- 명령 뒤와 틱의 검사는 전송 함수가 `true`를 돌려준 때만 기억을 바꾼다. 연결이 끊겨 유예 중인 사람에게는 보내지 못하므로 기억이 그대로이고, 이어지면 진입 뷰가 새로 보낸다.
+- 통지기는 던지지 않는다. 한 사람의 계산이나 전송이 던지면 `{ err, characterId }`를 로그로 남기고 다음 사람으로 간다.
+- 시야만 바뀌면(실명이 풀림 등) 클라이언트가 가진 방 정보에 없는 식별자가 올 수 있다. 화면은 방 정보에서 찾지 못한 식별자를 건너뛰어야 한다.
+- 쓰는 화면은 셋이다([transport-shell.md](transport-shell.md)). 뒤의 둘은 배치와 상관없이 같다.
+  - 터치 배치의 추천 줄: `fighting`으로 `도망`을 흐리게 두고, 마지막에 마신 약의 `마셔`를 둘지도 정한다. 상대로는 `공격`과 기술, 주문의 싸움 버튼을 정한다.
+  - 방 패널: 상대인 몬스터의 행에 `교전 중`을 적는다.
+  - 입력 영역: `fighting`이면 윗선이 붉고 스크린 리더만 읽는 `교전 중`이 있다.
 
 ### seam 소비·제공
 
@@ -808,8 +862,8 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
 - 몬스터 자체 도주(MFLEER)는 오라클에서 dead code라 이식하지 않았다.
 - 영속 write-back → save 정책. 이 토픽은 인메모리 라이브 상태와 순수 변이만 다룬다.
 - 마법 데미지와 몬스터 시전 공식 → [magic](magic.md).
-- **의도적 미이식(#82 계승)**: 크리 시 무기 파괴 굴림, 불발 시 `compute_thaco` 재계산, 무기
-  아이템의 실제 이동(낙하, 마모)은 플래그로만 드러낸다. PHASTE 가속과 PBLESS thaco는 출시본에서도 동작하지
+- **의도적 미이식(#82 계승)**: 크리 시 무기 파괴 굴림은 없고, 무기 마모(`shotscur` 감소)는
+  플래그로만 드러낸다. PHASTE 가속과 PBLESS thaco는 출시본에서도 동작하지
   않는(as-shipped dead) 코드다. `update.c`의 return 2 라운드 재시작은 이식하지 않았다.
 
 ### 오라클과 다른 구현 (as-built)
@@ -867,6 +921,7 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
   방에 돌아오면 다시 공격하고, 그 몬스터를 잡으면 사망 전 누적 피해가 보상에 포함된다. 죽인 몬스터를 다시 잡으면
   보상은 부활 이후 피해만으로 계산된다.
 - **PvP 출력은 한 줄 요약(의도된 차이)**: 원본은 사람 대상 공격마다 문장을 낸다(대상 "%M%j 당신을 공격합니다!"·"당신은 %M에게서 %d 만큼의 피해를 입었습니다.", 방 "%M%j %M%j 공격합니다!", 공격자 "당신은 %M%j 죽였습니다." 등, 다중공격은 타격마다). 포트는 `combat:pvpAttacked`·`combat:pvpReceived`·`combat:pvpObserved`를 기존 근접 전투 이벤트(`combat:attacked`·`combat:observed`·`combat:round`)와 같은 `<행위자> → <대상>` 한 줄 요약으로 그린다. 로그의 전투 줄 표기를 하나로 맞추고 타격별 문장과 집계 한 줄의 대응 문제를 피하려는 것이다.
+- **체력 막대의 자리(의도된 차이)**: 원본은 피해 문장과 처치 문장 사이에 그린다. 포트는 결과가 한 줄 요약이라 문장 끝에 붙인다. 자신에게 건 공격 주문과 독약의 막대(magic1.c:1000, :1006)는 그리지 않는다. 자기 체력은 화면에 늘 보인다.
 - **피해자 3인칭 문장 생략(의도된 차이)**: 원본은 피해자가 `broadcast_rom`의 3인칭 문장(치명타·무기 떨굼·피해)과 2인칭 문장을 모두 받는다. 포트의 피해자 이벤트는 `attacks[]`에 치명타·떨굼·피해량을 모두 싣고 요약 한 줄(`피격 N`·`피격 빗나감`·`무기 떨굼`·`사망`)로 대신한다. 관찰자(`broadcast_rom2`)는 공격자·피해자를 제외한다.
 - **은신·투명 해제 위치**: 사람 지목 공격은 PvP 게이트 앞에서 은신·투명이 풀리고 기본 쿨다운이 소모된다(원본 :130-145 → :175-201 순서). 자기·짧은 질의 거부는 그 앞이라 해제·쿨다운이 없다.
 - **세션 종결 시 적대 정리 시점(오라클보다 이르다)**: 오라클 `clear_enm_crt`는 활성 몬스터만 돌고, 비활성 방의
@@ -889,6 +944,31 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
 - **rng 순서 divergence(inert)**: 특수공격 게이트 순서(MBRETH→breath|drain→MPOISS→MDISEA→MBLNDR→
   MDISIT)는 오라클과 정확히 같다. 다만 `monsterDamage`(melee)는 오라클처럼 중간에 굴리지 않고, `??` 지연
   때문에 post-status 게이트 **뒤**에 굴린다. status 게이트가 melee 값과 무관하므로 동작에는 영향이 없다(behaviorally inert).
+
+### 무기 떨굼
+
+플레이어가 공격 실수로 무기를 떨어뜨리면 그 순간 착용이 풀리고, 다시 무장할 때까지 맨손으로 싸운다(command5.c:302-313).
+`공격` 명령, 자동 반격, 사람 대상 공격에 똑같이 적용한다. 기습·맹공 같은 기술에는 원본처럼 떨굼이 없다. 떨굼 확률은 아래
+"무기 숙련"의 표를 따른다.
+
+**처리** — 타격 판정이 떨굼을 정하면 `resolveAttack`이 `ctx.dropWeapon(state)`를 부르고, `ws/weaponDrop.ts`가 다음 순서로 처리한다.
+
+1. 라이브 문서에서 든 무기를 찾아 `equipped: false`, `slot: null`로 바꾼 새 문서를 만든다. 소지품 안의 위치는 그대로다.
+2. 바뀐 소지품으로 `assemblePlayerCombatState`를 불러 THAC0를 구한다. 기존 조립과 같은 규칙이라 살기충전의 −3도 유지된다.
+3. 라이브 문서를 등록하고, **같은 전투상태 객체**의 `weapon`을 `null`로, `thaco`를 새 값으로 바꾼다. 다중공격의 남은 타격부터 맨손의 피해·치명타·THAC0를 쓴다. `armor`는 원본처럼 다음 재조립 때 바뀐다.
+4. 무기 문서에 `markObjectDirty`를 부른다. 다시 접속해도 벗은 상태가 유지된다.
+
+바꿀 값을 모두 계산한 뒤 반영한다. 라이브 문서나 든 무기가 없거나 계산이 실패하면 오류를 기록하고, 무기를 든 채 전투를 계속하며 알림을 보내지 않는다. 저장 표시만 실패하면 이미 벗긴 상태를 유지하고 알림도 보낸다.
+
+**알림** — `AttackOutcome.droppedWeapon`에 실린 무기 문서로 `inventory:updated`와 `combat:weaponDropped`를 만들어 떨어뜨린 본인에게만 보낸다. 관찰자와 상대는 `attacks[].weaponDropped`의 요약 문구로 안다.
+
+| 경로 | 본인이 받는 순서 |
+|---|---|
+| `공격` 명령(몬스터) | `combat:attacked` → `inventory:updated` → `combat:weaponDropped` → `character:stats` |
+| `공격` 명령(사람) | `combat:pvpAttacked` → `inventory:updated` → `combat:weaponDropped` → `character:stats` |
+| 자동 반격 | `combat:round` → `inventory:updated{refresh: true}` → `combat:weaponDropped` → (체력·도력·경험치가 바뀌었으면) `character:stats` |
+
+자동 반격의 알림은 같은 라운드에 죽어도 사망 알림보다 먼저 나간다. `refresh`는 본인 명령 없이 온 갱신이라는 표지이며, 화면이 떠 있는 오류 문구를 지우지 않게 한다([protocol-events.md](protocol-events.md)).
 
 ### 무기 숙련
 
@@ -994,8 +1074,8 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
   (command1.c:217) 뒤 `init_ply`(player.c:92, 121-126)로 `LT_HEALS={ltime:t, interval:0}`에서 시작하고, 기존 캐릭터는
   저장된 잔여 대기를 이어받는다. 평가는 진입 시 `init_ply`의 `update_ply`(player.c:219 — 재생 조건 `t > LT(...)`는
   엄격 비교라 같은 초면 거짓이고 초 경계를 넘었으면 통과할 수 있다, player.c:587), `update_users` 20초 정기 호출
-  (update.c:49-50), 종료 경로(command5.c:1093, player.c:325)에서 일어나 포트의 1Hz 평가와 다르다. 상수 정합은 재생
-  주기 정합과 함께 다룰 후속이며 담당 이슈 미등록이다. 첫 간격은 서버를 시작한 뒤 처음 보는 캐릭터에게만 쓰인다. 다시
+  (update.c:49-50), 종료 경로(command5.c:1093, player.c:325)에서 일어나 포트의 1Hz 평가와 다르다. 상수 일치는 재생
+  주기 일치와 함께 다룰 후속이며 담당 이슈 미등록이다. 첫 간격은 서버를 시작한 뒤 처음 보는 캐릭터에게만 쓰인다. 다시
   로그인하면 원본처럼 남은 일정을 잇는다(#429). 원본과 달리 나가 있는 동안에도 시각이 흐르고, 일정을 메모리에만 두므로
   서버를 다시 시작하면 처음부터 잡힌다.
 - **OQ2 — statusEffects 와이어 미노출(유보)**: `character:stats`는 자원·레벨·경험치·능력치·금화를 싣지만 `statusEffects`는
@@ -1057,13 +1137,13 @@ PvP 게이트 개방(#248, `pvp-gate-opening`)의 결정이다.
 | 성향 D2 중립값: 0 | 원본 생성은 구조체를 0으로 채운다(command1.c:217). 신규 캐릭터와 dev 시드 모두 0에서 출발한다 |
 | 성향 D3 기존 1\|2 마이그레이션: v8 backfill(`backfillCharacterV8`)이 v7 이하 문서의 `alignment`를 무조건 0으로 되돌린다 | v7 이하의 값은 전부 생성 선택 코드나 sentinel이었다(처치 적립이 꺼져 있었다). 조건부로 두면 1·2가 스칼라로 오인된다. 0은 옛 스키마에서도 유효해 되돌린 코드도 v8 문서를 parse한다 |
 | 성향 D4 기존 "악"(2) 캐릭터의 `chaos`: backfill이 켜지 않는다(기존 값 유지) | 옛 생성 화면에는 PvP 동의 안내가 없었다. 그 선택을 `chaos`로 옮기면 본인 동의 없이 PvP 대상이 된다. 원하면 물약으로 켤 수 있다 |
-| 성향 D5 생성 선택 필드 이름: `create:alignment`·`CreateCharacterInput.alignment` 이름을 유지하고 JSDoc으로 의미(PCHAOS 동의 선택)를 적는다 | promptId는 와이어 문자열이라 바꾸면 `PROTOCOL_VERSION`이 오른다. DTO 이름만 바꾸면 FSM 단계 키와 어긋나고 이득이 문서뿐이다 |
+| 성향 D5 생성 선택 필드 이름: 만들기 명령과 `CreateCharacterInput`의 `alignment`를 유지하고 JSDoc으로 의미(PCHAOS 동의 선택)를 적는다 | 와이어 필드라 이름을 바꾸면 `PROTOCOL_VERSION`이 오르고, 이득은 문서뿐이다 |
 | 성향 D6 전투상태 반영: 등록 전투상태의 `alignment`를 사망 seam이 같은 객체에 in-place 대입한다(`syncCombatAlignment`, 가변 carve-out) | 원본은 매 판정에 `ply->alignment`를 읽는다. 새 객체로 교체하면 호출자가 쥔 옛 참조의 `nextAttackAt`·`hpCurrent` 갱신이 유실된다(`attack.ts:389`). 처치는 flags를 바꾸지 않아 `refreshCombatState`가 필요 없다 |
 | 성향 D7 처치 적립 순서·원자성: 경험치와 같은 적립 문서·같은 `register`·같은 `markCharacterDirty`로 확정한다 | 원본은 같은 루프에서 경험치와 성향을 함께 바꾼다(creature.c:300-309). `register` 실패 시 둘 다 미적용인 #197 규칙을 그대로 받는다 |
 | 성향 D8 조립: `PlayerDeathDeps.combatRegistry`를 `get \| register`로 넓혀 재사용하고 `liveWorldWiring.ts`는 바꾸지 않는다 | 프로덕션은 이미 같은 인스턴스를 넘긴다. 조립 파일을 키우지 않고 병행 토픽과의 충돌면을 없앤다 |
 | 성향 D9 연마 성향 실패의 비법서 처리: 거부(아이템 잔류)를 유지하고 원본의 바닥 이동·화염 문구(magic1.c:314-316)는 후속으로 둔다 | 연마용 튕김 통지는 `item:bounced.action`에 `study`가 없어 와이어 변경이 필요하다. 게이트 판정 자체는 원본대로 동작한다 |
 | 성향 D10 PALADIN 문구: 피해 보정만 동작하고 원본 문구(command5.c:271·275)는 후속으로 둔다 | 공격 결과 이벤트에 대응 필드가 없어 와이어 변경이 필요하다 |
-| 성향 D11 클라이언트 안내 문구: `create:alignment` 단계에 원문 동의 안내와 정수 응답 형식을 보여 준다 | 신규 "악" 선택이 PCHAOS가 되므로 원본과 같은 동의를 받아야 한다. 다른 단계의 안내 형식(`STEP_GUIDANCE`)을 따른다 |
+| 성향 D11 클라이언트 안내 문구: 만들기 화면의 선함과 악함 아래에 원작의 동의 문구와 뜻이 같은 안내를 적는다 | "악함" 선택이 PCHAOS가 되므로 원본과 같은 동의를 받아야 한다. 그래서 기본값도 두지 않는다 |
 
 무기 숙련(#396)의 결정이다.
 
@@ -1111,3 +1191,31 @@ PvP 게이트 개방(#248, `pvp-gate-opening`)의 결정이다.
 | D2 나가 있는 시간: 나가 있는 동안에도 시각이 흐른다 | 세션을 넘기는 대기(#426)와 같은 규칙이다. 원본은 멈추지만, 지난 일정을 첫 tick에 처리하므로 피해를 피하는 길은 되지 않는다. 회복도 한 번뿐이라 접속해 있을 때보다 늘지 않는다 |
 | D3 지난 일정: 지우지 않고 남긴다 | 지우면 나갔다 들어오는 것으로 다시 미룰 수 있다 |
 | D4 밀린 횟수: 한 번만 처리한다 | 원본도 들어올 때 한 번 평가해 시각이 지났을 때만 처리한다(`player.c:219`, `player.c:587`). 몰아서 처리하면 오래 쉰 사람이 들어오자마자 죽는다 |
+
+무기 떨굼(#554)의 결정이다.
+
+| Decision | Rationale |
+|----------|-----------|
+| 처리 시점: 떨어뜨린 순간 | 같은 라운드에 죽어도 무기가 소지품에 남는다(원본 순서) |
+| 전투 상태: 같은 객체의 값을 바꾼다 | 진행 중인 라운드가 그 객체를 쥐고 있다 |
+| 무기가 가는 곳: 소지품 | 원본 `add_obj_crt` |
+| 알림: 원본 문장 한 줄 | 자동 반격은 `반격 불발`만 나와 알 수 없다 |
+| 기존 요약 문구: 그대로 둔다 | 관찰자와 상대도 쓰는 문구다 |
+| 대상의 체력 막대를 보이는 자리: 로그의 결과 줄 끝(#553) | 원본은 피해 문장과 함께 그린다. 줄이 늘지 않고 결과와 체력을 한눈에 본다. 한곳에 고정하면 싸우는 대상이 여럿일 때 무엇을 보일지, 싸움이 끝난 때를 어떻게 알지 새로 정해야 한다. 문장 가운데에 넣으면 좁은 화면에서 문장이 끊긴다 |
+| 막대의 정확도: 칸 수와 색 단계만 보낸다(#553) | 원본은 숫자를 보이지 않는다. 숫자를 와이어에 실으면 화면에 안 그려도 알 수 있다 |
+| 빗나간 공격의 막대: 그리지 않는다(#553) | 원본과 같다. 체력이 바뀌지 않았다 |
+| 실명한 공격자의 막대: 막지 않는다(#553) | 원본의 `display_status`와 부르는 쪽 모두 실명을 보지 않는다. 직접 때려 얻은 결과라 `상태` 명령의 거부와 다르다 |
+| 구경꾼과 피해자: 막대를 보내지 않는다(#553) | 원본은 공격자에게만 그린다 |
+| 싸우지 않는 동안의 회복: 다음에 맞혔을 때 새 값으로 나온다(#553) | 원본과 같다. 그 사이에는 `상태` 명령으로 본다 |
+| 사람 대상의 막대: 그린다(#553) | 원본은 대상 종류를 가리지 않는다 |
+| 기습, 맹공, 교란, 혈도봉쇄의 막대: 그리지 않는다(#553) | 원본에서 `display_status`를 부르지 않는다. 이어지는 반격이나 공격이 맞으면 막대가 나온다 |
+| 처치한 공격의 막대: 빈 막대를 그린다(#553) | 원본은 죽음을 처리하기 전에 그린다. "맞으면 막대가 있다"는 규칙도 예외 없이 지켜진다 |
+| 막대를 읽어 주는 말: 짧은 이름 하나로 읽는다(#553) | 눈으로 보는 것과 같은 정보를 주되 기호를 하나씩 읽지 않게 한다 |
+| `targetHealth`: 선택 필드가 아니라 `null`을 허용하는 필수 필드로 둔다(#553) | 조립에서 빠뜨리면 컴파일과 검증에서 드러난다 |
+| 싸움 상태의 판정: 같은 방 몬스터의 적 목록으로 정한다(#559) | 원본 `ply_is_attacking`과 같다. 도망이 거부되는 때와 버튼이 어긋나지 않는다 |
+| 싸움 상태를 보내는 방법: `world:room`에 싣지 않고 따로 보낸다(#559) | `world:room`은 방의 전원에게 가고 전투마다 오지 않는다. 본인의 상태는 본인에게만 보내는 편이 새지 않는다 |
+| 싸움 상태가 바뀐 것을 아는 방법: 명령 뒤와 틱 끝에 견준다(#559) | 적 목록을 바꾸는 자리가 흩어져 있다. 견주면 앞으로 늘어나는 자리도 빠지지 않는다 |
+| 싸움 상태의 늦어짐: 남이 바꾼 것은 최대 1초다(#559) | 몬스터의 행동도 1초 틱이다. 버튼이 1초 늦게 바뀌어도 잘못 누른 명령은 서버가 거부한다 |
+| 보이지 않는 상대: 식별자를 빼고 `fighting`만 참으로 둔다(#559) | 도망 명령으로도 싸우는 중인지는 알 수 있다. 누구인지는 방 화면이 감추는 것이라 알리지 않는다 |
+| 사람과의 싸움: 싸움 상태로 세지 않는다(#559) | 원본의 도망과 이동이 보지 않는다. 세면 `도망`을 눌러도 거부된다 |
+| 싸움 상태의 상대: 이름 없이 식별자만 싣는다(#559) | 같은 이름의 번호는 화면이 방 정보로 붙인다. 두 곳에서 오면 어긋난다 |

@@ -12,6 +12,7 @@ export const COMBAT_EVENT_SAMPLES = {
     fumble: false,
     died: false,
     attacks: [],
+    targetHealth: { cells: 8, tier: 'yellow' },
   },
   'combat:round': {
     type: 'combat:round',
@@ -44,6 +45,7 @@ export const COMBAT_EVENT_SAMPLES = {
     target: { characterId: 'c1', name: '개발전사' },
   },
   'combat:flee': { type: 'combat:flee', outcome: { kind: 'failed' }, expLost: 0 },
+  'combat:weaponDropped': { type: 'combat:weaponDropped' },
   'combat:upDmgResult': { type: 'combat:upDmgResult', succeeded: true },
   'combat:upDmgObserved': {
     type: 'combat:upDmgObserved',
@@ -66,6 +68,7 @@ export const COMBAT_EVENT_SAMPLES = {
     succeeded: true,
     damage: 7,
     died: false,
+    targetHealth: null,
   },
   'skill:meleeReceived': {
     type: 'skill:meleeReceived',
@@ -111,6 +114,7 @@ export const COMBAT_EVENT_SAMPLES = {
     died: false,
     attacks: [],
     fumble: false,
+    targetHealth: { cells: 8, tier: 'yellow' },
   },
   'combat:pvpReceived': {
     type: 'combat:pvpReceived',

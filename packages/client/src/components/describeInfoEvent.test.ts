@@ -190,12 +190,15 @@ describe('describeInfoEvent 위임', () => {
         name: '광장',
         longDesc: '',
         exits: [],
+        exitPlaces: [],
         occupants: [
           { characterId: 'c1', name: '용사' },
           { characterId: 'c2', name: '무한도사' },
         ],
         items: [],
         creatures: [],
+        trainingClass: null,
+        services: [],
       },
     }
 
@@ -221,7 +224,17 @@ describe('describeInfoEvent 위임', () => {
       type: 'info:result',
       action: 'who',
       layout: 'wide',
-      players: [{ name: '홍길동', marked: false, level: 5, class: 2, race: 5, familyId: null, familyName: null }],
+      players: [
+        {
+          name: '홍길동',
+          marked: false,
+          level: 5,
+          class: 2,
+          race: 5,
+          familyId: null,
+          familyName: null,
+        },
+      ],
     } as const satisfies ServerEvent
 
     expect(describeInfoEvent(event)).toBe(describeWho(event))

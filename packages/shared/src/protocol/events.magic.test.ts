@@ -24,6 +24,7 @@ describe('serverEventSchema (주문 시전 이벤트)', () => {
       targetName: '고블린',
       damage: 12,
       killed: false,
+      targetHealth: { cells: 8, tier: 'yellow' },
     }
     const validSelf = {
       type: 'magic:cast',

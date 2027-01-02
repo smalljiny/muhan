@@ -2,10 +2,13 @@ import { z } from 'zod'
 import {
   commandIdSchema,
   correlationIdFieldSchema,
+  hasExactlyOneRoomTarget,
+  hasOrdinalOnlyWithTarget,
   targetOrdinalPayloadSchema,
   CHARACTER_NAME_MAX,
   CHAT_TEXT_MAX,
   COMMAND_TARGET_MAX,
+  type RoomTargetFields,
 } from './payloads.js'
 import { clearOptionCommandSchema, setOptionCommandSchema } from './accountCommands.js'
 import { quitCommandSchema, saveCommandSchema } from './accountCommands.js'
@@ -23,6 +26,7 @@ import * as groupCommands from './groupCommands.js'
 import * as familyCommands from './familyCommands.js'
 import * as marriageCommands from './marriageCommands.js'
 import * as houseCommands from './houseCommands.js'
+import { mapViewCommandSchema } from './mapEvents.js'
 import * as boardCommands from './boardCommands.js'
 import * as classChangeCommands from './classChangeCommands.js'
 import * as titleDescriptionCommands from './titleDescriptionCommands.js'
@@ -38,6 +42,8 @@ import { itemRememberCommandSchema, itemRenameCommandSchema } from './renameReme
 import { memoWriteCommandSchema } from './memoCommands.js'
 import { statUpgradeCommandSchema } from './statUpgradeCommands.js'
 import { fingerLookupCommandSchema } from './fingerCommands.js'
+import { adminRunCommandSchema } from './adminCommands.js'
+import * as sessionCommands from './sessionCommands.js'
 import { voteCastCommandSchema, voteOpenCommandSchema } from './voteCommands.js'
 
 // 설정 키 스키마는 accountCommands.ts로 옮겼다 — 기존 import 경로를 지키려고 재노출한다.
@@ -56,6 +62,13 @@ export const doorActionSchema = z.enum(['open', 'close', 'lock', 'unlock', 'pick
  * action 목록의 단일 출처를 지킨다, doorActionSchema 선례).
  */
 export const shopActionSchema = z.enum(['list', 'buy', 'sell', 'value', 'repair'])
+
+/** 본인 소지품을 가리키는 상점 명령 — 이 action만 objectId를 받는다. */
+const CARRIED_SHOP_ACTIONS: ReadonlySet<ShopAction> = new Set<ShopAction>([
+  'sell',
+  'value',
+  'repair',
+])
 
 /**
  * 몬스터 상점 명령 종류 — 선택(list)·구입(buy)(원본 command10.c:597-653·:492-588). 방 상점 item:shop과
@@ -90,21 +103,6 @@ function hasKeyOrdinalOnlyWithKey(command: DoorKeyFields): boolean {
 function hasKeyOnlyForKeyedAction(command: DoorKeyFields): boolean {
   const hasKeyField = command.key !== undefined || command.keyOrdinal !== undefined
   return !hasKeyField || KEYED_DOOR_ACTIONS.has(command.action)
-}
-
-/**
- * 방 대상 지목 규칙 — 이름(`target`, 선택 `ordinal`)과 개체 id(`instanceId`) 중 **정확히 하나**를 싣는다.
- * ordinal은 같은 이름 대상의 서수라 target이 있을 때만 뜻이 있다. combat:attack이 쓰고, 같은 지목 형태를
- * 가진 명령이 공유하도록 모듈 로컬 술어로 둔다(복제 금지).
- */
-type RoomTargetFields = { target?: string; ordinal?: number; instanceId?: string }
-
-function hasExactlyOneRoomTarget(command: RoomTargetFields): boolean {
-  return (command.target === undefined) !== (command.instanceId === undefined)
-}
-
-function hasOrdinalOnlyWithTarget(command: RoomTargetFields): boolean {
-  return command.ordinal === undefined || command.target !== undefined
 }
 
 /** 몬스터 서수는 몬스터 이름이 있을 때만 의미가 있다 — item:merchant 전용 술어. */
@@ -321,21 +319,14 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     text: z.string().min(1).max(CHAT_TEXT_MAX),
     id: correlationIdFieldSchema,
   }),
-  // 세션 prompt 응답 — promptId가 지목한 질문에 value로 답한다. id는 응답을 짝짓는 상관 키.
-  // value는 자유 사용자 입력(이름·선택값)이라 거친 외곽 상한(256)을 둔다 — 도메인별 세부 상한은
-  // 각 prompt 핸들러(예: 캐릭터 이름 max 40)가 추가로 강제한다(다층 방어).
-  z.strictObject({
-    type: z.literal('session:reply'),
-    promptId: commandIdSchema,
-    value: z.string().min(1).max(256),
-    id: correlationIdFieldSchema,
-  }),
   // 캐릭터 선택 — characterId로 입장할 캐릭터를 지목한다. id는 응답을 짝짓는 상관 키.
   z.strictObject({
     type: z.literal('session:selectCharacter'),
     characterId: commandIdSchema,
     id: correlationIdFieldSchema,
   }),
+  sessionCommands.createCharacterCommandSchema,
+  sessionCommands.deleteCharacterCommandSchema,
   // 채팅·감정표현·전역·개인 채팅 명령 — 규칙은 chatCommands.ts 머리말이 담당한다.
   chatMessageCommandSchema,
   chatActionCommandSchema,
@@ -387,18 +378,20 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     .refine(hasKeyOnlyForKeyedAction, { message: 'key·keyOrdinal은 lock·unlock에서만 허용한다' }),
   // 상점 명령(v32, shop-commands D2) — 다섯 명령이 물건 지목 형태를 공유하므로 variant 하나에 action으로 가른다.
   // target은 선택이다 — 대상이 비면 서버 판정 표가 "무엇을 사시려구요?" 같은 원문으로 거부한다. 형태·상한·서수
-  // (1..99)는 기존 지목 필드(itemNameShape)를 그대로 쓰고, ordinal은 target이 있을 때만 받는다. list는 target을 받되 서버가 무시한다.
+  // (1..99)는 기존 지목 필드(usedItemShape)를 그대로 쓰고, ordinal은 target이 있을 때만 받는다. list는 target을 받되 서버가 무시한다.
+  // 소지품을 가리키는 sell·value·repair는 이름 대신 소지품 항목 id(objectId, v100)로도 지목한다. 둘을 함께 싣지 못한다.
   // 결과는 상관 키 없는 상태 이벤트(shop:list·shop:result)이고 거부만 error가 이 id를 반향한다.
   z
     .strictObject({
       type: z.literal('item:shop'),
       action: shopActionSchema,
-      ...itemNameShape,
+      ...usedItemShape,
       id: correlationIdFieldSchema,
     })
-    .refine(hasOrdinalOnlyWithTarget, {
-      path: ['ordinal'],
-      message: 'ordinal은 target이 있을 때만 허용한다',
+    .refine(hasAtMostOneUsedItem, { message: USED_ITEM_MESSAGE })
+    .refine(({ action, objectId }) => objectId === undefined || CARRIED_SHOP_ACTIONS.has(action), {
+      path: ['objectId'],
+      message: 'objectId는 sell·value·repair에서만 허용한다',
     }),
   // 몬스터 상점 명령(v34, monster-shop-purchase D3) — 몬스터 지목·매진 칸·문구가 방 상점과 달라 item:shop을
   // 넓히지 않고 별도 명령으로 둔다. merchant(몬스터)·target(물건)은 선택이다 — 비면 서버가 원문으로 거부한다.
@@ -594,6 +587,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   statUpgradeCommandSchema,
   // 사용자정보(user-finger-lookup §3.6) — 판정 분담은 fingerCommands.ts 머리말.
   fingerLookupCommandSchema,
+  adminRunCommandSchema, // 관리 명령(essential-admin-commands §3.1)
   // 투표(vote-booth-ballot §3.6) — 판정 분담은 voteCommands.ts 머리말.
   voteOpenCommandSchema,
   voteCastCommandSchema,
@@ -775,6 +769,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   ...familyCommands.FAMILY_COMMAND_SCHEMAS, // 패거리(family-guild-membership §3.6)
   ...marriageCommands.MARRIAGE_COMMAND_SCHEMAS, // 결혼·이혼·사랑말(marriage-commands §3.5)
   ...houseCommands.HOUSE_COMMAND_SCHEMAS, // 초대(private-house-invite §3.4)
+  mapViewCommandSchema, // 지역 지도(region-map-exploration §3.4)
   // 게시판 목록·쓰기 시작·확정·읽기·글삭제(room-bulletin-boards G5) — 규칙은 boardCommands.ts 머리말이 담당한다.
   boardCommands.boardListCommandSchema,
   boardCommands.boardComposeCommandSchema,

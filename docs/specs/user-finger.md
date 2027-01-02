@@ -84,7 +84,7 @@
 
 1. **동기**: 라이브 없음 → `error{internal}`. 빈 이름 → F1 거부. 그 밖은 캐릭터별 사용자정보 레인(진행 1 + 대기 4)에 넣는다. 가득 차면 `busy` 거부.
 2. **레인 차례**: 관찰자 라이브가 없으면(세션 종료) 아무것도 보내지 않는다.
-3. **접속 중 찾기**: `findWhoTarget`으로 레지스트리를 본다(사용자검색과 같은 기준, link-dead 유예 포함). 찾으면 5로.
+3. **접속 중 찾기**: `findWhoTarget`으로 레지스트리를 본다(사용자검색과 같은 기준, link-dead 여유 포함). 찾으면 5로.
 4. **저장소**: 프로필이 없으면 F3 거부. 있고 그 `_id`가 지금 레지스트리에 있으면(조회 사이 접속) 그 라이브 엔트리로 5를, 없으면 6을 탄다.
 5. **접속 갈래** `judgeFingerOnline`: 거부(F10), 위장(F9 — `mail: null`, 편지를 조회하지 않음), 표시(F11 → 7).
 6. **비접속 갈래** `judgeFingerOffline`: 거부(F4), 표시(F6·F7 → 7).
@@ -103,7 +103,7 @@
 - `presence`: `{kind: 'online'}` 또는 `{kind: 'offline', lastSeenAt: epoch ms | null}`.
 - `mail`: `{kind: 'none'}`, `{kind: 'arrived', at: epoch ms}`, 또는 `null`(편지 줄 없음 — F9 위장).
 
-`FINGER_TEXT`에는 원문 문구와 포트 문구 셋이 있다: `lastSeenUnknown` "기록 없음", `busy` "사용자 정보를 찾고 있습니다. 잠시 후 다시 하세요.", `internal` "사용자 정보를 처리할 수 없습니다". 접두 문구(`lastSeenPrefix`·`newMailPrefix`)는 끝 공백 없이 두고 표시 쪽이 한 칸을 붙인다. 프로토콜 번호는 [`transport-protocol.md`](transport-protocol.md)가 소유한다.
+`FINGER_TEXT`에는 원문 문구와 포트 문구 셋이 있다: `lastSeenUnknown` "기록 없음", `busy` "사용자 정보를 찾고 있습니다. 잠시 후 다시 하세요.", `internal` "사용자 정보를 처리할 수 없습니다". 접두 문구(`lastSeenPrefix`·`newMailPrefix`)는 끝 공백 없이 두고 표시 쪽이 한 칸을 붙인다. 프로토콜 번호는 [`transport-protocol.md`](transport-protocol.md)가 담당한다.
 
 ## 입력란·표시
 
@@ -127,7 +127,7 @@
 
 - 로그아웃 스냅샷이 저장되기 전(기본 주기 최대 120초)에 조회하면 그 전에 저장된 시각을 보인다. 그 값은 직전 세션의 것일 수 있다.
 - F9 위장의 시각은 원본에서 초기화되지 않은 값이었고, 포트는 라이브에 남은 직전 접속 시각을 보인다. 라이브에 `lastSeenAtMs`가 없으면(필드 도입 전 문서나 새 캐릭터의 첫 접속) hydrate가 맞춘 `lastSeenTick`으로 근사하므로 이번 로그인 시각이 보인다.
-- link-dead 유예 중인 캐릭터는 접속 중으로 보인다. 원본은 연결이 살아 있는 플레이어만 접속 중으로 본다.
+- link-dead 여유 중인 캐릭터는 접속 중으로 보인다. 원본은 연결이 살아 있는 플레이어만 접속 중으로 본다.
 - 읽은 편지를 구분하지 않는다. 원본 F13은 쓴 뒤 **읽힌** 편지에 "읽지 않은"이라고 적어 문구의 뜻이 뒤집혀 있다.
 
 ## 결정

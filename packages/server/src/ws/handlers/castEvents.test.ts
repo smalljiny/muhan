@@ -187,9 +187,11 @@ describe('buildBuffObservedEvent', () => {
 
 describe('공격 주문 사람 대상 — buildMagicCastEvent·buildMagicObservedEvent(D14)', () => {
   const victim = { characterId: 'char-2', name: '피해자' }
+  const BAR = { cells: 8, tier: 'yellow' } as const
   const playerHit = (died: boolean): CastExecution => ({
     kind: 'player',
     victim,
+    targetHealth: BAR,
     result: { kind: 'hit', outcome: { dmg: 9, died, realmGrowth: 0 } },
   })
 
@@ -202,12 +204,18 @@ describe('공격 주문 사람 대상 — buildMagicCastEvent·buildMagicObserve
       targetName: '피해자',
       damage: 9,
       killed: died,
+      targetHealth: BAR,
     })
     expect(serverEventSchema.safeParse(event).success).toBe(true)
   })
 
   it.each([['failed'], ['mage-only']] as const)('%s는 기존 outcome 그대로다', (kind) => {
-    const event = buildMagicCastEvent('삭풍', { kind: 'player', victim, result: { kind } })
+    const event = buildMagicCastEvent('삭풍', {
+      kind: 'player',
+      victim,
+      targetHealth: BAR,
+      result: { kind },
+    })
     expect(event).toEqual({ type: 'magic:cast', outcome: kind, spellName: '삭풍' })
   })
 

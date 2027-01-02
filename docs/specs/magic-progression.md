@@ -186,7 +186,7 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 
 `debuff` family는 정확히 6주문 {`SFEARS`·`SSILNC`·`SCHARM`·`SBEFUD`·`SBLIND`·`SDREXP`}(`debuffEffects.ts`)이다. 대상(적 `Combatant`)에 대한 결과를 순수 보고용 `DebuffOutcome`으로 반환한다. 실제 write는 디버프 시전 연결(#230)이 담당한다(offensiveSpell이 realmGrowth를 보고하는 방식과 같은 선례). fear/silence/charm은 `computeDebuffDur`(G4)로 dur을 구한다.
 
-- **fear**: dur을 굴린 뒤 대상이 `MPERMT`면 완전히 면역이다(`applied:false`). dur 굴림은 면역 판정 前에 소비된다(roll-then-guard, 오라클의 굴림 소비 횟수와 일치).
+- **fear**: dur을 굴린 뒤 대상이 `MPERMT`면 완전히 면역이다(`applied:false`). dur 굴림은 면역 판정 전에 소비된다(roll-then-guard, 오라클의 굴림 소비 횟수와 일치).
 - **charm**: dur을 굴린 뒤 `caster.level < target.level`(엄격한 `<`)이거나 `MNOCHA`면 완전히 튕겨 낸다(`applied:false`).
 - **silence**: dur 3600 고정.
 - **befuddle**: `computeDebuffDur`에 등록되지 않아 별도 모델을 쓴다. `dur = intBonus + dice(2,6,0)`이고, 대상이 `MRMAGI||MRBEFD`면 `dur=3`(단축), 아니면 `max(5,dur)`다.

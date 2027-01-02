@@ -1,4 +1,4 @@
-import type { CharacterSummary } from 'shared'
+import { MAX_CHARACTERS_PER_ACCOUNT, type CharacterSummary } from 'shared'
 
 /**
  * 세션 인증 포트 — server 도메인이 담당하는 계정·캐릭터 세션 어휘의 단일 계약.
@@ -18,12 +18,6 @@ import type { CharacterSummary } from 'shared'
  */
 
 /**
- * 한 계정이 가질 수 있는 살아 있는 캐릭터 수. 지운 캐릭터는 세지 않는다.
- * 값을 바꾸면 `ws/fsm/sessionFsm.ts`의 `characterLimitError` 문구도 함께 고친다.
- */
-export const MAX_CHARACTERS_PER_ACCOUNT = 5
-
-/**
  * 검증된 세션 쿠키가 식별하는 계정 신원. 필요한 최소 필드(accountId)만 담는다.
  * E5에서 실 firebase 클레임(이메일·표시명 등)이 필요해지면 이 타입을 확장한다.
  */
@@ -32,10 +26,10 @@ export interface AccountIdentity {
 }
 
 /**
- * 캐릭터 생성 입력 DTO — create_ply 인터뷰(Story 6)가 수집한 전체 필드.
+ * 캐릭터 생성 입력 DTO — 만들기 명령이 싣는 create_ply의 전체 필드.
  *
  * `stats`는 포인트바이 raw 배분 [힘,민첩,맷집,지식,신앙심]이며 종족 보정 *전* 값이다 — 어댑터가
- * `applyRaceModifiers(stats, race)`로 저장 스탯을 만든다(종족 수학은 server E5 코드 담당). gender(1=남/2=여)·
+ * `applyRaceModifiers(stats, race)`로 저장 스탯을 만든다(종족 보정표는 shared). gender(1=남/2=여)·
  * weapon(1~5)은 생성 선택을 담는 최소 스칼라다. alignment는 선악 선택 코드(1=선/2=악) — PCHAOS 동의
  * 선택이고 성향 스칼라가 아니다(command1.c:302-316). level 등 파생 값은 어댑터가 채운다.
  */
@@ -53,26 +47,26 @@ export type CreateCharacterInput = {
  * 세션 인증 포트 계약. 구현체는 자체 저장소를 생성자로 소유한다(서비스 로케이터·전역 싱글턴 금지).
  */
 export interface SessionAuthPort {
-  /** 세션 쿠키를 검증해 계정 신원을 반환한다. 유효하지 않으면 null. */
+  /** 검증할 세션 쿠키의 이름. 없으면 개발용 이름이다. */
+  readonly cookieName?: string
+
+  /**
+   * 세션 쿠키를 검증해 계정 신원을 반환한다. 쿠키가 유효하지 않거나 계정이 정지됐으면 null.
+   * 검증 백엔드나 저장소의 장애는 null이 아니라 reject다.
+   */
   validateSessionCookie(cookie: string): Promise<AccountIdentity | null>
 
   /** account가 보유한 캐릭터 요약 목록을 반환한다. 없으면 빈 배열. */
   listCharacters(accountId: string): Promise<CharacterSummary[]>
 
   /**
-   * ASCII 대소문자를 접어 같은 이름의 캐릭터가 이미 있는지. 미리 알리는 용도이고 최종 판정은
-   * createCharacter가 한다 — 확인한 뒤에도 다른 연결이 그 이름을 먼저 만들 수 있다.
-   */
-  isCharacterNameTaken(name: string): Promise<boolean>
-
-  /**
    * account에 최소 필드 dto로 캐릭터를 생성하고 그 요약을 반환한다.
    * 입력 검증(이름 비어있지 않음·클래스/종족 정수)은 호출자 계약이다 — 어댑터는 유효 DTO를
-   * 가정한다. Story 5의 create 상태 핸들러가 Zod로 검증한 뒤 호출한다. 클래스/종족 코드의
+   * 가정한다. 만들기 처리기가 명령 스키마로 검증한 뒤 호출한다. 클래스/종족 코드의
    * 범위·유효성 제약은 코드 테이블이 확정되는 E5로 보류한다(E3엔 테이블이 없어 강제하지 않는다).
    * 계정의 살아 있는 캐릭터가 MAX_CHARACTERS_PER_ACCOUNT 이상이면 CharacterLimitError로 reject한다.
    * 이름보다 먼저 판정하고, 같은 계정이 동시에 여러 번 불러도 상한을 넘지 않는다.
-   * 이미 있는 이름이면 CharacterNameTakenError로 reject한다.
+   * ASCII 대소문자를 접어 같은 이름의 캐릭터가 이미 있으면 CharacterNameTakenError로 reject한다.
    */
   createCharacter(accountId: string, dto: CreateCharacterInput): Promise<CharacterSummary>
 

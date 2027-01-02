@@ -18,7 +18,12 @@ function logged(events: readonly ServerEvent[]): LoggedEvent[] {
 
 const gameLog = () => screen.getByRole('log', { name: '기록' })
 const typeOf = (row: HTMLElement) => row.getAttribute('data-event-type')
-const sentenceOf = (row: HTMLElement) => row.querySelector('code')?.textContent
+// 대상의 체력 막대와 그 앞의 빈칸은 문장이 아니다. 막대는 GameLog.healthBar.test.tsx가 본다.
+function sentenceOf(row: HTMLElement): string | undefined {
+  const text = row.querySelector('code')?.textContent
+  const bar = row.querySelector('code [role="img"]')?.textContent
+  return bar === undefined ? text : text?.replace(` ${bar}`, '')
+}
 
 describe('GameLog', () => {
   it('renders received events in reception order', () => {
@@ -261,6 +266,7 @@ describe('GameLog 분류 이름과 문장', () => {
     ['이야기', SERVER_EVENT_SAMPLES['chat:told'], 'tell'],
     ['물건', SERVER_EVENT_SAMPLES['item:got'], 'item'],
     ['이동', SERVER_EVENT_SAMPLES['world:presence'], 'move'],
+    ['이동', SERVER_EVENT_SAMPLES['world:wandered'], 'move'],
     ['알림', SERVER_EVENT_SAMPLES['mail:waiting'], 'notice'],
   ])('%s 줄은 분류 이름과 문장을 따로 그리고 분류의 색 클래스를 쓴다', (label, event, tone) => {
     render(<GameLog events={logged([event])} selfCharacterId="c1" />)
@@ -268,7 +274,7 @@ describe('GameLog 분류 이름과 문장', () => {
     const row = screen.getByRole('listitem')
     expect(row.children).toHaveLength(2)
     expect(row.firstElementChild).toHaveTextContent(new RegExp(`^${label}$`))
-    expect(row.lastElementChild?.textContent).toBe(describeEvent(event, 'c1'))
+    expect(sentenceOf(row)).toBe(describeEvent(event, 'c1'))
     expect(row).toHaveClass(styles[tone] ?? '')
     expect(row.getAttribute('style')).toBeNull()
   })

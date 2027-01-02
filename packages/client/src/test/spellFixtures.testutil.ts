@@ -10,6 +10,12 @@ export function makeSpell(patch: Partial<Spell> = {}): Spell {
 }
 
 export const HEAL = makeSpell()
+export const FLAME = makeSpell({
+  name: '화염',
+  group: 'attack',
+  manaCost: 5,
+  targets: ['creature'],
+})
 export const BOLT = makeSpell({ name: '삭풍', group: 'attack', manaCost: 3, targets: ['creature'] })
 
 export function spellsEvent(...spells: Spell[]): SpellsEvent {

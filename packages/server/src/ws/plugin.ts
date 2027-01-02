@@ -7,6 +7,7 @@ import { gameAuthPreValidation } from './gameAuthPreValidation.js'
 import { createCommandRegistry } from './router.js'
 import { buildGameCommandDeps } from './commandRegistryDeps.js'
 import { COMMAND_LANE_WAIT_MS, collectCommandLanes, waitForCommandLanes } from './commandLanes.js'
+import { createAdminSessions } from './adminSessions.js'
 import { createResolveLiveConnection } from './chatSessionState.js'
 import type { BankWiringInputs } from './bankDeps.js'
 import { getConfig } from '../config/env.js'
@@ -57,6 +58,8 @@ export const MAX_FRAME_BYTES = 64 * 1024
 declare module 'fastify' {
   interface FastifyInstance {
     wsConnections: Map<WebSocket, ConnectionContext>
+    // 지금 남아 있는 몬스터 원장의 수. 부를 때마다 읽으며, 라이브 월드 묶음이 없으면 0이다.
+    creatureLedgerCount(): number
     wsLifecyclePort: SessionLifecyclePort
     // characterId → SessionBinding 색인. 진단·재연결·테스트 관찰의 단일 출처(wsConnections 관례 미러).
     wsSessionRegistry: SessionRegistry
@@ -114,8 +117,8 @@ function socketForContext(
  *
  * `permissionPort`는 검증된 명령을 어느 actor가 실행할 자격이 있는지 판정하는 포트다. 미주입 시 항상
  * allow하는 permissive 어댑터를 기본으로 세우며, 프로덕션도 이 기본값을 쓴다(`buildApp`이 넘기지 않음).
- * 실 RBAC 어댑터는 DM·빌더 명령 연결(A13 트랙, 담당 이슈 미등록) 때 이 자리에 주입한다 — E5는 인가 seam
- * (`assertRole`)만 두었다. dispatch가 payload 검증 성공 후·핸들러 전에 이 포트로 권한을 검사한다.
+ * 관리 명령의 권한은 이 포트가 아니라 처리기(`handlers/admin.ts`)가 `assertRole`로 본다 — 이 포트의 거부는
+ * `forbidden`으로 나가 명령이 있다는 것을 드러낸다. dispatch가 payload 검증 성공 후·핸들러 전에 이 포트를 부른다.
  *
  * `liveWorldDeps`(Story 7)는 라이브 월드 의존 묶음이다 — 주입 시 `createLiveWorldWiring`이 진입 seam·이동
  * seam·세션 수명 어댑터·방 리졸버를 파생한다. 파생 결과로 (a) `channelPort`를 실 방 채널 어댑터로,
@@ -149,6 +152,8 @@ export function registerWebsocket(
   // 캡처해 멤버 소켓을 역참조하므로, createCommandRegistry가 채널 포트를 받기 전에 존재해야 한다. per-connection이
   // 아니라 registerWebsocket 1회 인스턴스다(재연결이 이전 소켓의 바인딩을 찾으려면 하나의 색인이어야 한다).
   const registry = createSessionRegistry()
+  // 마지막 명령의 시각을 적는 두 곳과 쉰 시간을 재는 곳이 함께 쓰는 단조 시계.
+  const now = (): number => performance.now()
   // presence 전송과 방 채팅 포트가 같은 소켓 역참조를 공유한다(하나의 결합 지점).
   const resolveSocket = (connection: ConnectionContext): WebSocket | undefined =>
     socketForContext(connections, connection)
@@ -192,33 +197,6 @@ export function registerWebsocket(
   // 진입 바인딩은 묶음 파생 하나다(채널·수명 포트의 3단계 우선순위와 다르다). 묶음이 없으면 undefined(T4.5).
   const effectiveLiveWorld = wiring?.liveWorldBinding
 
-  // 명령 레지스트리는 무상태 핸들러의 연결표라 연결 간 공유 안전하다 — 채널 포트·명령 deps 번들을
-  // 클로저 주입해 1회 조립한다. 진입·이동·명령 seam은 모두 같은 `wiring`에서 파생된다(단일 출처) —
-  // buildGameCommandDeps에는 `wiring?.liveWorldBinding`(effectiveLiveWorld)만 넘긴다. 묶음이 있으면 규칙 명령이
-  // 등록되고, 없으면 미등록(unknown_type)이다. 채팅 화자 이름 출처는 진입 seam과 같은 리졸버다(불변식 #3) —
-  // 라이브 월드가 없으면 발화를 전달하지 않는다.
-  const commandDeps = buildGameCommandDeps(
-    wiring,
-    effectiveLiveWorld,
-    bankWiringInputs,
-    createResolveLiveConnection(registry),
-  )
-  const commandRegistry = createCommandRegistry(effectiveChannelPort, commandDeps)
-  // 레지스트리와 같은 묶음의 레인을 기다린다.
-  const lanes = collectCommandLanes(commandDeps)
-  app.decorate('commandLanes', {
-    waitUntilIdle: () =>
-      waitForCommandLanes(lanes, {
-        timeoutMs: COMMAND_LANE_WAIT_MS,
-        logger: { warn: (context, message) => app.log.warn(context, message) },
-      }),
-  })
-  app.decorate('wsConnections', connections)
-  app.decorate('wsLifecyclePort', effectiveLifecyclePort)
-
-  // 종결 seam·수명주기 조율기는 위에서 hoist한 registry를 공유한다.
-  app.decorate('wsSessionRegistry', registry)
-
   // 등록된 바인딩의 단일 종결 함수. teardown은 종결 대상 바인딩의 ctx로 소켓을 역참조해 transport를 정리하고
   // 소켓을 닫는다 — 소켓은 registry가 아니라 셸의 connections(WebSocket→ctx)에만 있으므로 역방향으로 찾는다.
   // 소켓을 못 찾으면(이미 drop된 grace 경로) no-op으로 스킵한다(포트 호출은 resolveDisconnect가 이미 완료).
@@ -233,6 +211,41 @@ export function registerWebsocket(
     },
     logPortFailure: (err) => app.log.error({ err }, 'session lifecycle port onSessionEnd failed'),
   })
+
+  // 명령 레지스트리는 무상태 핸들러의 연결표라 연결 간 공유 안전하다 — 채널 포트·명령 deps 번들을
+  // 클로저 주입해 1회 조립한다. 진입·이동·명령 seam은 모두 같은 `wiring`에서 파생된다(단일 출처) —
+  // buildGameCommandDeps에는 `wiring?.liveWorldBinding`(effectiveLiveWorld)만 넘긴다. 묶음이 있으면 규칙 명령이
+  // 등록되고, 없으면 미등록(unknown_type)이다. 채팅 화자 이름 출처는 진입 seam과 같은 리졸버다(불변식 #3) —
+  // 라이브 월드가 없으면 발화를 전달하지 않는다.
+  const commandDeps = buildGameCommandDeps(
+    wiring,
+    effectiveLiveWorld,
+    bankWiringInputs,
+    createResolveLiveConnection(registry),
+    createAdminSessions({
+      registry,
+      connections,
+      resolveDisconnect,
+      now,
+      logFailure: (err) => app.log.error({ err }, '제한한 계정의 접속을 끊지 못했다'),
+    }),
+  )
+  const commandRegistry = createCommandRegistry(effectiveChannelPort, commandDeps)
+  // 레지스트리와 같은 묶음의 레인을 기다린다.
+  const lanes = collectCommandLanes(commandDeps)
+  app.decorate('commandLanes', {
+    waitUntilIdle: () =>
+      waitForCommandLanes(lanes, {
+        timeoutMs: COMMAND_LANE_WAIT_MS,
+        logger: { warn: (context, message) => app.log.warn(context, message) },
+      }),
+  })
+  app.decorate('wsConnections', connections)
+  app.decorate('creatureLedgerCount', () => wiring?.attackDeps.ledgers.count() ?? 0)
+  app.decorate('wsLifecyclePort', effectiveLifecyclePort)
+
+  // 종결 seam·수명주기 조율기는 위에서 hoist한 registry를 공유한다.
+  app.decorate('wsSessionRegistry', registry)
 
   // 서버 주도 일괄 종료 조율기. registry.listBindings 스냅샷을 resolveDisconnect(reason:'shutdown')로 일괄
   // 종결한다. registerWebsocket 1회에 조립해 app.wsShutdown으로 노출한다 — index.ts 신호 핸들러가 종료 시퀀스
@@ -257,6 +270,7 @@ export function registerWebsocket(
     resolveDisconnect,
     graceMs: () => getConfig().WS_RECONNECT_GRACE_MS,
     idleMs: () => getConfig().WS_IDLE_TIMEOUT_MS,
+    now,
   })
 
   // 동시 접속 정원. lifecycle/registry 관례처럼 registerWebsocket 1회에 인스턴스화해 연결 간 공유한다
@@ -300,6 +314,7 @@ export function registerWebsocket(
     permissionPort,
     liveWorld: effectiveLiveWorld,
     safeSend,
+    now,
     log: app.log,
   })
   const handleGameSocket = createGameSocketHandler({

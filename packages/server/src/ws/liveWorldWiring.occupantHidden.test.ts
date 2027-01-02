@@ -7,13 +7,14 @@ import { makeRoom } from '../world/roomFixtures.testutil.js'
 import { createCombatRoundNotifier } from './combatRoundNotifier.js'
 import { createHealthPulseHandler } from './healthPulseWiring.js'
 import { createRoomChangedNotifier } from './roomChangedNotifier.js'
+import { createWanderNoticeNotifier } from './wanderNoticeNotifier.js'
 import { createLiveWorldWiring, type LiveWorldWiringBundle } from './liveWorldWiring.js'
 import { buildSessionLiveWorld } from './liveWorldBinding.js'
 
 /**
- * liveWorldWiring — 노출되지 않는 world:room 생산자(라운드 통지기·health-pulse 부활 알림·방 변화 통지기)도
- * 노출된 deps와 **같은** 캐릭터 flags 리졸버(`resolveActorFlags`) 참조를 받는지 고정한다(#247 #3). 팩토리 인자를
- * 보려고 세 팩토리를 원본 동작 그대로의 spy로 감싼다. 같은 리졸버가 라이브 문서의 은둔법(SINVIS)·은둔감지술
+ * liveWorldWiring — 노출되지 않는 world:room 생산자(라운드 통지기·health-pulse 부활 알림·방 변화 통지기)와 배회
+ * 통지기도 노출된 deps와 **같은** 캐릭터 flags 리졸버(`resolveActorFlags`) 참조를 받는지 고정한다(#247 #3). 팩토리
+ * 인자를 보려고 네 팩토리를 원본 동작 그대로의 spy로 감싼다. 같은 리졸버가 라이브 문서의 은둔법(SINVIS)·은둔감지술
  * (SDINVI) 버프로 `world:room` 점유자 투명 필터를 움직이는지도 확인한다(#229).
  */
 
@@ -28,6 +29,10 @@ vi.mock('./healthPulseWiring.js', async (importOriginal) => {
 vi.mock('./roomChangedNotifier.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./roomChangedNotifier.js')>()
   return { ...actual, createRoomChangedNotifier: vi.fn(actual.createRoomChangedNotifier) }
+})
+vi.mock('./wanderNoticeNotifier.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./wanderNoticeNotifier.js')>()
+  return { ...actual, createWanderNoticeNotifier: vi.fn(actual.createWanderNoticeNotifier) }
 })
 
 function makeBundle(
@@ -56,6 +61,7 @@ function makeBundle(
     bindHealthPulse: vi.fn(),
     bindUpDmgExpiry: vi.fn(),
     bindRoomChanged: vi.fn(),
+    bindCreatureWandered: vi.fn(),
     logger: { warn: vi.fn(), error: vi.fn() },
   }
 }
@@ -77,6 +83,15 @@ describe('createLiveWorldWiring — 노출되지 않는 생산자의 resolveActo
     )
     expect(vi.mocked(createRoomChangedNotifier)).toHaveBeenCalledTimes(1)
     expect(vi.mocked(createRoomChangedNotifier).mock.calls[0]?.[0].resolveActorFlags).toBe(shared)
+  })
+
+  it('배회 통지기가 노출 deps와 같은 resolveActorFlags를 받는다', () => {
+    const wiring = createLiveWorldWiring(makeBundle())
+
+    expect(vi.mocked(createWanderNoticeNotifier)).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(createWanderNoticeNotifier).mock.calls[0]?.[0].resolveActorFlags).toBe(
+      wiring.liveWorldBinding.resolveActorFlags,
+    )
   })
 
   it('라운드 통지기와 health-pulse 부활 알림은 노출 deps와 같은 이름 리졸버·presence 방송기를 받는다', () => {

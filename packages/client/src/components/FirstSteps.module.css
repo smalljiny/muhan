@@ -6,7 +6,7 @@
   margin: -2px 0 -2px auto;
 }
 
-/* 칠 글의 칸은 제 글만큼, 하는 일이 나머지를 쓴다. */
+/* 앞 칸은 제 글만큼, 하는 일이 나머지를 쓴다. */
 .steps {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

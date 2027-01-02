@@ -4,7 +4,9 @@ import type { ServerEvent } from 'shared/protocol'
 import { makeItemView, inventorySnapshotEvent } from '../src/test/inventoryFixtures.testutil'
 import { makeRoom, roomEvent } from '../src/test/roomFixtures.testutil'
 import { makeStats, statsEvent } from '../src/test/statsFixtures.testutil'
+import { hiddenLastLine } from './bannerLines'
 import { serveGame } from './fakeGameServer'
+import { pickMenu } from './screenFit'
 
 // 글쓰기 칸 e2e — jsdom에는 레이아웃과 inert의 동작이 없어 단위 테스트가 볼 수 없는 것(버튼이 화면 안에 있는지, 막은
 // 곳에 초점이 가는지)과 실제 Enter 키를 본다. 우체국과 게시판까지 걸어가지 않도록 게임 소켓을 가짜 서버로 바꾼다.
@@ -21,9 +23,9 @@ const LINE_HEIGHT = 29.75
 
 const MAIL: ServerEvent = { type: 'mail:composing', recipient: '나래' }
 const BOARD: ServerEvent = { type: 'board:composing' }
-const REJECTED: ServerEvent = {
+const ERROR: ServerEvent = {
   type: 'error',
-  code: 'rule_rejected',
+  code: 'internal',
   message: '그 사람의 우편함이 가득 찼습니다.',
 }
 
@@ -40,11 +42,11 @@ const RESUMED: readonly ServerEvent[] = [
   ...ENTRY.slice(1),
 ]
 
-/** 세 줄짜리 오류. */
-const LONG_REJECTED: ServerEvent = {
+/** 낮은 로그의 칸을 넘치는 오류. */
+const LONG_ERROR: ServerEvent = {
   type: 'error',
-  code: 'rule_rejected',
-  message: '못 올렸습니다.\n글이 많습니다.\n다시 올리세요.',
+  code: 'internal',
+  message: Array.from({ length: 12 }, (_, index) => `${index + 1}번째 까닭입니다.`).join('\n'),
 }
 
 /** 들어올 때 클라이언트가 스스로 보내는 프레임. */
@@ -138,7 +140,7 @@ for (const [name, viewport] of [
     await body(page).pressSequentially(lines(40).join('\n'))
     await expectReachable(page)
 
-    send(REJECTED)
+    send(ERROR)
     await expect(page.getByRole('alert')).toBeInViewport({ ratio: 1 })
     await expectReachable(page)
 
@@ -150,24 +152,11 @@ for (const [name, viewport] of [
   })
 }
 
-/** 스크롤한 배너에서 문구의 마지막 줄이 위나 아래로 잘린 높이. */
-function hiddenLastLine(banner: Locator): Promise<number> {
-  return banner.evaluate((it) => {
-    const range = document.createRange()
-    const message = it.querySelector('p:last-of-type')
-    if (message !== null) range.selectNodeContents(message)
-    const last = [...range.getClientRects()].at(-1)
-    if (last === undefined) throw new Error('배너의 문구가 없다')
-    const top = it.getBoundingClientRect().top + it.clientTop
-    return Math.max(top - last.top, last.bottom - (top + it.clientHeight))
-  })
-}
-
 for (const [name, events] of [
   ['들어온 뒤', ENTRY],
   ['재접속한 뒤', RESUMED],
 ] as const) {
-  test(`키보드가 올라온 휴대폰, ${name}: 세 줄짜리 오류가 떠도 글 칸이 보이고 배너를 읽고 닫는다`, async ({
+  test(`키보드가 올라온 휴대폰, ${name}: 긴 오류가 떠도 글 칸이 보이고 배너를 읽고 닫는다`, async ({
     page,
   }) => {
     const { send } = await enter(page, PHONE_KEYBOARD, events)
@@ -175,7 +164,7 @@ for (const [name, events] of [
     await title(page).fill('가'.repeat(20))
     await body(page).pressSequentially(lines(40).join('\n'))
 
-    send(LONG_REJECTED)
+    send(LONG_ERROR)
     const banner = page.getByRole('alert')
     await expect(banner).toBeInViewport({ ratio: 1 })
     await expectReachable(page)
@@ -186,14 +175,16 @@ for (const [name, events] of [
     expect(overflow).toBeGreaterThan(0)
     await expect(dismiss).toBeInViewport({ ratio: 1 })
 
-    // 이웃의 여백에 걸친 배너가 연결 상태와 체력을 가리지 않는다.
+    // 로그의 칸을 다 덮는 배너도 연결 아이콘과 체력, 탭을 가리지 않는다.
     const shown = await rectOf(banner)
-    const status = await rectOf(page.getByRole('status', { name: '연결 상태' }))
-    const vitals = page.getByRole('group', { name: '체력과 도력' })
-    expect(status.y + status.height).toBeLessThanOrEqual(shown.y)
-    expect((await rectOf(vitals.getByText('체력'))).y).toBeGreaterThanOrEqual(
-      shown.y + shown.height,
-    )
+    for (const above of [
+      page.getByRole('button', { name: '연결됨, 길게 눌러 끊기' }),
+      page.getByRole('group', { name: '체력과 도력' }),
+      page.getByRole('group', { name: '보기' }),
+    ]) {
+      const { y, height } = await rectOf(above)
+      expect(y + height).toBeLessThanOrEqual(shown.y)
+    }
 
     // scrollTo는 스크롤을 막은 칸도 움직이므로 휠로 내린다.
     await banner.hover()
@@ -223,16 +214,16 @@ test('재접속 안내는 낮은 화면에서만 숨는다', async ({ page }) =>
   await expect(notice).toBeVisible()
 })
 
-test('키보드가 올라온 휴대폰: 연결되기 전에 뜬 배너는 `재연결`을 가리지 않는다', async ({
+test('키보드가 올라온 휴대폰: 연결되기 전에 뜬 배너는 연결 아이콘을 가리지 않는다', async ({
   page,
 }) => {
   await page.setViewportSize(PHONE_KEYBOARD)
-  await serveGame(page, [LONG_REJECTED])
+  await serveGame(page, [LONG_ERROR])
   await page.goto('/')
 
   const banner = await rectOf(page.getByRole('alert'))
-  const reconnect = await rectOf(page.getByRole('button', { name: '재연결' }))
-  expect(reconnect.y + reconnect.height).toBeLessThanOrEqual(banner.y)
+  const plug = await rectOf(page.getByRole('button', { name: '연결 중, 길게 눌러 끊기' }))
+  expect(plug.y + plug.height).toBeLessThanOrEqual(banner.y)
 })
 
 test('편지는 내용에서 시작해 실제 Enter와 `.`으로 한 번 보내고 치던 글로 돌아온다', async ({
@@ -274,7 +265,7 @@ test('게시글은 제목에서 시작하고 Enter로 내용에 가서 `.`으로
 
 for (const [name, viewport, blocked] of [
   ['넓은 화면', DESKTOP, ['#self-panel', '#room-panel', 'details']],
-  ['좁은 화면', PHONE, ['[aria-label="이동"]', 'details', 'div:has(> [aria-controls])']],
+  ['좁은 화면', PHONE, ['[aria-label="이동"]', '[aria-label="이동"] button[aria-expanded]']],
 ] as const) {
   test(`${name}: Tab으로 돌아도 막은 곳에 초점이 가지 않고 눌리지 않는다`, async ({ page }) => {
     const { frames, send } = await enter(page, viewport)
@@ -313,7 +304,7 @@ for (const [name, viewport, blocked] of [
 
 test('좁은 화면: 칸이 열리면 열린 패널이 닫히고 초점은 칸에 있다', async ({ page }) => {
   const { send } = await enter(page, PHONE)
-  await page.getByRole('button', { name: '방', exact: true }).click()
+  await pickMenu(page, '방')
   await expect(page.locator('#room-panel')).toBeVisible()
 
   send(MAIL)
@@ -321,6 +312,20 @@ test('좁은 화면: 칸이 열리면 열린 패널이 닫히고 초점은 칸�
   await expect(body(page)).toBeFocused()
   await expect(page.locator('#room-panel')).toBeHidden()
   await expectReachable(page)
+})
+
+test('쓰는 동안 머리글의 `로그아웃`에 초점을 둔 채 좁아지면, 메뉴가 막혀 있으므로 글 칸으로 옮긴다', async ({
+  page,
+}) => {
+  const { send } = await enter(page, DESKTOP)
+  send(MAIL)
+  await expect(body(page)).toBeFocused()
+  await page.getByRole('button', { name: '로그아웃' }).focus()
+
+  await page.setViewportSize(PHONE)
+
+  await expect(page.getByRole('button', { name: '로그아웃' })).toHaveCount(0)
+  await expect(body(page)).toBeFocused()
 })
 
 test('넓고 낮은 화면: 추가 입력을 펼쳐 둔 채 써도 로그와 버튼이 남는다', async ({ page }) => {

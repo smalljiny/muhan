@@ -3,15 +3,17 @@ import { composeCharacterFlags } from '../character/flags.js'
 import { applyVitals } from '../combat/applyVitals.js'
 import type { CombatRegistry } from '../combat/combatRegistry.js'
 import type { CombatRng } from '../combat/dice.js'
-import { resolveHealthPulse } from '../combat/healthPulse.js'
+import { resolveHealthPulse, type HealthPulseResult } from '../combat/healthPulse.js'
 import type { PlayerCombatState } from '../combat/playerState.js'
+import { hasFlag } from '../world/door.js'
+import { RHEALR } from '../world/roomFlags.js'
 import type { HealthPulseHandler } from '../world/healthPulseBinding.js'
 import type { EntryLogger } from '../world/entryLogger.js'
 import type { LiveCharacter, LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import type { DeathSeams } from './assembleDeathSeams.js'
 import { characterStatsEvent } from './characterStatsEvent.js'
-import { safeLogError, type SafeLogError } from './isolate.js'
+import { safeLogDebug, safeLogError, type SafeLogError } from './isolate.js'
 import { refreshCombatState } from './refreshCombatState.js'
 import { notifyPlayerDeath, type PlayerDeathNoticeDeps } from './playerDeathNotice.js'
 import type { SendToRoom } from './roomBroadcast.js'
@@ -45,7 +47,7 @@ import type { SendToRoom } from './roomBroadcast.js'
  *      `ws/deathDropNotice.ts`, 출발 방 = 부활 방이어도 보낸다) → 부활 문서 `character:stats`.
  *      6단계 생략. 각 단계는 각각 격리한다(앞 전송이 실패해도 뒤 전송은 나간다).
  *      - 순서가 라운드 통지기(stats → 이동 알림)와 반대인 것은 스펙 §3.3 5단계 순서를 따른 것이다. 통지기는
- *        `combat:round` 다음에 바로 stats를 묶어 보내야 하지만, pulse에는 앞선 라운드 이벤트가 없다.
+ *        `combat:round` 다음에 stats를 묶어 보내야 하지만, pulse에는 앞선 라운드 이벤트가 없다.
  *      - 사망 seam이 조립 오류로 조기 반환하면(부활 방·라이브 엔트리 없음, seam이 로그) 레지스트리의 현재
  *        문서를 그대로 알리고 보낸다. death 스냅샷도 현재 라이브 소지품으로 보낸다(사망 1건 = 스냅샷 1건).
  *   6. 생존이면 최신 라이브 문서에 `applyVitals`로 되써 등록·마킹하고, hp·mp가 바뀌었을 때만 stats(D10).
@@ -185,6 +187,29 @@ function writeBackSurvivor(
   }
 }
 
+/** hp·mp가 바뀐 pulse만 앞뒤 값을 남긴다 — 회복실이 전투 피해를 가리는 상황을 로그로 알 수 있다. */
+function logPulse(
+  ctx: PulseContext,
+  room: RoomNode,
+  before: Character,
+  result: HealthPulseResult,
+): void {
+  const { character: after, intervalSec, died } = result
+  if (after.hpCurrent === before.hpCurrent && after.mpCurrent === before.mpCurrent) return
+  safeLogDebug(ctx.deps.logger)(
+    () => ({
+      characterId: before._id,
+      roomId: room.roomId,
+      healRoom: hasFlag(room.flags, RHEALR),
+      hp: [before.hpCurrent, after.hpCurrent],
+      mp: [before.mpCurrent, after.mpCurrent],
+      intervalSec,
+      died,
+    }),
+    '회복 pulse',
+  )
+}
+
 /** 도래한 플레이어 한 명의 pulse(2~6단계). */
 function pulsePlayer(ctx: PulseContext, id: string): void {
   const { deps, now } = ctx
@@ -222,6 +247,7 @@ function pulsePlayer(ctx: PulseContext, id: string): void {
   }
   state.hpCurrent = result.character.hpCurrent
   state.mpCurrent = result.character.mpCurrent
+  logPulse(ctx, room, input, result)
   if (result.attackCooldownSec !== null) state.nextAttackAt = now + result.attackCooldownSec
   ctx.schedules.set(id, { lastAt: now, interval: result.intervalSec })
 

@@ -3,7 +3,10 @@ import { withJosa } from '../naming/josa.js'
 import { containsForbiddenChatChars } from './chatText.js'
 import {
   COMMAND_TARGET_MAX,
+  commandIdSchema,
   correlationIdFieldSchema,
+  hasExactlyOneRoomTarget,
+  hasOrdinalOnlyWithTarget,
   targetOrdinalPayloadSchema,
 } from './payloads.js'
 
@@ -23,17 +26,29 @@ export const talkKeywordSchema = z
  *
  * - `target`·`ordinal` — 같은 방 몬스터의 이름 접두와 서수. 형태·상한은 기존 지목 필드
  *   (targetOrdinalPayloadSchema: 1..COMMAND_TARGET_MAX자, 서수 1..99·생략 = 1)를 그대로 쓴다.
- * - `keyword` — 물어볼 말. 없으면 기본 대화다(원본 `cmnd->num == 2`).
+ * - `instanceId` — 같은 방 몬스터의 개체 id. 이름이 같은 몬스터가 여럿이어도 그 몬스터와 대화한다.
+ *   `target`과 `instanceId` 중 정확히 하나를 싣고 `ordinal`은 `target`과만 쓴다(combat:attack과 같은 규칙).
+ * - `keyword` — 물어볼 말. 없으면 기본 대화다(원본 `cmnd->num == 2`). 두 지목 방식 모두와 쓸 수 있다.
  *
  * id는 상관 키(선택) — 결과는 상관 키 없는 상태 이벤트(talk:replied)이고 거부만 error가 이 id를
  * correlationId로 반향한다.
  */
-export const talkAskCommandSchema = z.strictObject({
-  type: z.literal('talk:ask'),
-  ...targetOrdinalPayloadSchema.shape,
-  keyword: talkKeywordSchema.optional(),
-  id: correlationIdFieldSchema,
-})
+export const talkAskCommandSchema = z
+  .strictObject({
+    type: z.literal('talk:ask'),
+    target: targetOrdinalPayloadSchema.shape.target.optional(),
+    ordinal: targetOrdinalPayloadSchema.shape.ordinal,
+    instanceId: commandIdSchema.optional(),
+    keyword: talkKeywordSchema.optional(),
+    id: correlationIdFieldSchema,
+  })
+  .refine(hasExactlyOneRoomTarget, {
+    message: 'target·instanceId 중 정확히 하나가 필요하다',
+  })
+  .refine(hasOrdinalOnlyWithTarget, {
+    path: ['ordinal'],
+    message: 'ordinal은 target이 있을 때만 허용한다',
+  })
 
 export type TalkAskCommand = z.infer<typeof talkAskCommandSchema>
 

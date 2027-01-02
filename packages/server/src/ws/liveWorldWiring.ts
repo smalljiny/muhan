@@ -4,6 +4,10 @@ import { createCombatRegistry, type CombatRegistry } from '../combat/combatRegis
 import { createCombatTimerMemory } from '../combat/combatTimerMemory.js'
 import { createCreatureLedgers } from '../combat/creatureLedgers.js'
 import { defaultCombatRng } from '../combat/dice.js'
+import {
+  createExplorationRecorder,
+  type RecordExploredRoom,
+} from '../exploration/explorationRecorder.js'
 import { createMarkCharacterDirty, type MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import {
   createRoomPlayerByIdResolver,
@@ -25,6 +29,8 @@ import type { ReleaseStealth } from './stealthRelease.js'
 import { createRoomBroadcast } from './roomBroadcast.js'
 import { createRoomChangedNotifier } from './roomChangedNotifier.js'
 import { createRoomViewSources } from './roomViewSources.js'
+import { createCombatStateNotifier } from './combatStateNotifier.js'
+import { createWanderNoticeNotifier } from './wanderNoticeNotifier.js'
 import {
   createCreatureRemovedHandler,
   createReleaseEnmityCleanup,
@@ -94,6 +100,8 @@ import type { FollowRegistry } from '../group/followRegistry.js'
  * 캐릭터의 원장 항목이 남아 다음 처치 보상에 섞인다.
  * 방 표시 변화(wander-out·scavenge·random 배회 진입) 통지기도 같은 방 송신기·이름 리졸버로 1회 만든다 — 갈리면
  * 틱 경로의 방 뷰만 다른 점유자 이름·격리 규칙을 탄다.
+ * 배회 통지기(`world:wandered`)도 같은 방 송신기·flags 리졸버로 1회 만든다 — flags 리졸버가 갈리면 투명 몬스터의
+ * 퇴장 알림을 받는 사람과 `world:room`에서 그 몬스터를 보던 사람이 달라진다.
  *
  * 플레이어 health-pulse(재생·DoT) 처리기도 1회 조립한다. 공격 핸들러·전투 tick과 **같은 인스턴스**를 공유하는
  * 대상은 라이브·전투 레지스트리·사망 seam(firePlayerDeath)·굴림 seam(defaultCombatRng)·시계(bundle.now)이고,
@@ -164,6 +172,8 @@ export interface LiveWorldWiring {
   readonly memoStore?: LiveWorldWiringBundle['memoStore']
   /** 사용자정보 저장소(`fingerStore`) — 묶음 값 그대로(없으면 사용자정보 명령 미등록). */
   readonly fingerStore?: LiveWorldWiringBundle['fingerStore']
+  /** 관리 명령 저장소(`adminStore`) — 묶음 값 그대로(없으면 관리 명령 미등록). */
+  readonly adminStore?: LiveWorldWiringBundle['adminStore']
   /** 투표 저장소(`voteStore`) — 묶음 값 그대로(없으면 투표 명령 미등록). */
   readonly voteStore?: LiveWorldWiringBundle['voteStore']
   /** 패거리 저장소(`familyStore`) — 묶음 값 그대로(없으면 패거리 명령 미등록). */
@@ -196,13 +206,17 @@ export interface LiveWorldWiring {
    * 세션 종료(되쓰기 후 제거)가 같은 참조를 본다. 세 소비자가 갈리면 hp가 갈래마다 다르게 보인다.
    */
   readonly combatRegistry: CombatRegistry
-  /** 세션 종료 수명 어댑터(전투상태 되쓰기 → markCharacterDirty → release(적대 정리 → 점유 해제 → 남은 대기 기억 → 전투상태 제거)). liveWorldBinding.entry.release와 같은 인스턴스를 배후에 둔다. */
+  /** 세션 종료 수명 어댑터(전투상태 되쓰기 → markCharacterDirty → 싸움 상태 기억 지움 → release(적대 정리 → 점유 해제 → 남은 대기 기억 → 전투상태 제거)). liveWorldBinding.entry.release와 같은 인스턴스를 배후에 둔다. */
   readonly lifecyclePort: SessionLifecyclePort
   /**
    * characters 전체 문서 스냅샷 seam(bundle.markDirty를 1회 감싼 단일 인스턴스). moveDeps·lifecyclePort가
    * 같은 인스턴스를 공유하며, 후속 라이브 호출처(train 등)도 이것을 소비한다.
    */
   readonly markCharacterDirty: MarkCharacterDirty
+  /** 가 본 방 기록기 — 진입 훅·재접속·사망 부활·`봐`·`지도`가 같은 참조를 쓴다(#3). 묶음에 지역 배치가 없으면 없다. */
+  readonly recordExploredRoom?: RecordExploredRoom
+  /** 묶음의 지역 배치. 없으면 `map:view`를 등록하지 않는다. */
+  readonly worldMap?: LiveWorldWiringBundle['worldMap']
   /** 발화자(characterId) 현재 방 리졸버 — 방 채널 어댑터가 fan-out 대상 방을 얻는 데 쓴다. */
   readonly resolveRoom: (characterId: string) => RoomNode | undefined
   /**
@@ -274,6 +288,8 @@ export function createLiveWorldWiring(
     liveRegistry: bundle.liveRegistry,
     now: bundle.now,
     currentHour: bundle.currentHour,
+    worldMap: bundle.worldMap,
+    resolveRoom: resolveRoomById,
   })
   const { resolveCharacterName, resolveActorFlags } = roomViewSources
 
@@ -303,8 +319,26 @@ export function createLiveWorldWiring(
     }),
   )
 
+  // 배회 통지기 — 위 방 송신기·flags 리졸버 인스턴스로 만들어 꽂는다(#3). 통지기는 던지지 않는다.
+  bundle.bindCreatureWandered?.(
+    createWanderNoticeNotifier({ sendToRoom, resolveActorFlags, logger: bundle.logger }),
+  )
+
+  // 가 본 방 기록기 — 방 뷰와 같은 시야 입력으로 **1회** 만든다(#3).
+  const recordExploredRoom =
+    bundle.worldMap === undefined
+      ? undefined
+      : createExplorationRecorder({
+          worldMap: bundle.worldMap,
+          liveRegistry: bundle.liveRegistry,
+          sightSources: roomViewSources,
+          markCharacterDirty,
+          logger: bundle.logger,
+        })
+
   // 방 훅 격리 — **1회** 감싸 진입 코어와 이동 seam이 같은 참조를 쓴다(#3). 훅이 던져도 이동·접속·해제가 끝난다.
-  const roomHooks = isolateRoomHooks(bundle, bundle.logger)
+  // 들어올 때 가 본 방도 기록한다.
+  const roomHooks = isolateRoomHooks(bundle, bundle.logger, recordExploredRoom)
 
   // 진입 코어 — 단일 인스턴스로 생성해 liveWorldBinding·lifecyclePort가 공유한다(#3). 'characters' 좁힘은 조립 쪽 1곳.
   const entryCore = assembleLiveEntry(bundle, {
@@ -312,6 +346,7 @@ export function createLiveWorldWiring(
     broadcastJoin: presence.broadcastJoin,
     broadcastLeave: presence.broadcastLeave,
     ...roomHooks,
+    recordExploredRoom,
   })
 
   // 몬스터별 데미지 원장 라우터 — **1회** 생성해 공격 누적(attackDeps.ledgers)과 사망 분배
@@ -368,12 +403,22 @@ export function createLiveWorldWiring(
     resolveActorFlags,
   )
 
+  // 싸움 상태 통지기 — 방 뷰와 같은 시야 입력으로 **1회** 만들어 진입 바인딩, 세션 종결, 틱 슬롯이 공유한다(#3).
+  const combatState = createCombatStateNotifier({
+    liveRegistry: bundle.liveRegistry,
+    resolveRoom,
+    sightSources: roomViewSources,
+    sendToCharacter,
+    logger: bundle.logger,
+  })
+
   const liveWorldBinding: LiveWorldBinding = {
     entry,
     resolveRoom: resolveRoomById,
     ...roomViewSources,
     // 진입 뷰 `character:stats` 유효 최대치 판정 시계 — 배치 래퍼·핸들러와 같은 묶음 시계다.
     now: bundle.now,
+    combatState,
   }
 
   // 이동 방송 seam — 진입 코어와 같은 presence 방송기 인스턴스를 넣는다(moved-out·moved-in).
@@ -406,11 +451,15 @@ export function createLiveWorldWiring(
     wallNowMs: bundle.wallNowMs ?? systemWallClockMs,
     logger: bundle.logger,
   })
-  // 세션 종료 수명 어댑터 — release는 진입 코어의 것을 그대로 주입해 같은 레지스트리/방을 정리한다(#3).
+  // 세션 종료 수명 어댑터 — release는 진입 코어의 것을 주입해 같은 레지스트리/방을 정리한다(#3). 싸움 상태의 기억을
+  // 먼저 지워 뒤 단계가 던져도 남지 않는다.
   // combatRegistry도 같은 인스턴스를 주어 종료 시 전투로 깎인 hp·mp가 캐릭터 문서로 되쓰인다.
   const lifecyclePort = createLiveSessionLifecycleAdapter({
     liveRegistry: bundle.liveRegistry,
-    release: (characterId) => entry.release(characterId),
+    release: (characterId) => {
+      combatState.forget(characterId)
+      entry.release(characterId)
+    },
     markCharacterDirty,
     combatRegistry,
     settlePlayTime: playTime.settle,
@@ -480,8 +529,8 @@ export function createLiveWorldWiring(
     },
     logger: bundle.logger,
     // 플레이어 사망(§3.5) — 공격 핸들러와 같은 전투 레지스트리·방 해석기, 아이템 명령과 같은 objects
-    // 마킹 두 개를 넘긴다(#3). 방 훅은 사망 seam이 스스로 격리하므로 묶음 값 그대로다. 전송은 사망 seam이 하지
-    // 않는다(seam 헤더 D10).
+    // 마킹 두 개를 넘긴다(#3). 방 훅은 사망 seam이 스스로 격리하므로 묶음 값 그대로다. 그 훅은 기록하지 않아
+    // 기록기를 따로 넘긴다. 전송은 사망 seam이 하지 않는다(seam 헤더 D10).
     playerDeathDeps: {
       resolveRoom: resolveRoomById,
       combatRegistry,
@@ -490,6 +539,7 @@ export function createLiveWorldWiring(
       markObjectDirty: itemDeps.markObjectDirty,
       markObjectDeleted,
     },
+    recordExploredRoom,
   })
 
   const { attackDeps, castDeps, fleeDeps } = assembleCombatCommands(sharedParts, {
@@ -523,6 +573,7 @@ export function createLiveWorldWiring(
     awardCollector,
     resolveActorFlags,
     fleeDeps,
+    markObjectDirty: itemDeps.markObjectDirty,
     notifierDeps: {
       liveRegistry: bundle.liveRegistry,
       combatRegistry,
@@ -577,6 +628,8 @@ export function createLiveWorldWiring(
   })
   // 접속 시간 누적 처리기 — 위 수명 어댑터와 같은 원장이다.
   bundle.bindPlayTime?.(() => playTime.tick())
+  // 틱 끝의 싸움 상태 검사 — 진입·명령 뒤의 검사와 같은 통지기라 같은 기억과 견준다.
+  bundle.bindCombatState?.(() => combatState.syncAll())
 
   return {
     liveWorldBinding,
@@ -596,6 +649,7 @@ export function createLiveWorldWiring(
     boardStore: bundle.boardStore,
     memoStore: bundle.memoStore,
     fingerStore: bundle.fingerStore,
+    adminStore: bundle.adminStore,
     voteStore: bundle.voteStore,
     familyStore: bundle.familyStore,
     houseDirectory: bundle.houseDirectory,
@@ -610,6 +664,8 @@ export function createLiveWorldWiring(
     resolveRoom,
     releaseStealth,
     markCharacterDirty,
+    recordExploredRoom,
+    worldMap: bundle.worldMap,
     // 크리처 리졸버는 의존이 없어 모듈 함수를 그대로 노출한다(재생성 없음 — 참조가 곧 단일 인스턴스).
     resolveRoomCreature,
     resolveRoomPlayer,

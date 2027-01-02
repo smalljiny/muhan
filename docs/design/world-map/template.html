@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>무한대전 전체 지도 미리보기</title>
+<style>
+@font-face{font-family:"Nanum Gothic Coding";src:url(../../../packages/client/src/assets/fonts/NanumGothicCoding-Regular.woff2)}
+@font-face{font-family:"Nanum Gothic Coding";font-weight:700;src:url(../../../packages/client/src/assets/fonts/NanumGothicCoding-Bold.woff2)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:grid;grid-template-columns:minmax(0,1fr) 340px;background:#0b0e13;color:#cdd3dc;font:16px/1.5 "Nanum Gothic Coding",D2Coding,Menlo,monospace}
+#stage{position:relative;overflow:hidden;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+canvas.drag{cursor:grabbing}
+:focus-visible{outline:2px solid #f2d35e;outline-offset:2px}
+canvas:focus-visible{outline-offset:-3px}
+#zoom{position:absolute;left:12px;top:12px;display:flex;gap:6px}
+#tip{position:absolute;pointer-events:none;background:#10141b;border:1px solid #3a4554;padding:3px 8px;font-size:14px;white-space:nowrap;display:none;color:#f4f6fa}
+aside{background:#10141b;border-left:1px solid #2a323e;overflow:auto;padding:16px;min-height:0}
+section+section{margin-top:18px;padding-top:16px;border-top:1px solid #2a323e}
+h1{font-size:18px;margin:0 0 12px;color:#f4f6fa}
+h2{font-size:16px;margin:0 0 8px;color:#f4f6fa}
+p{margin:0 0 8px}
+.small{font-size:14px;color:#aeb6c2}
+select{width:100%;margin:2px 0 6px}#links button{text-align:left;font-size:14px}
+button,select,input[type=search]{font:inherit;color:#cdd3dc;background:#1b222c;border:1px solid #3a4554;border-radius:4px;padding:6px 10px;min-height:36px}
+button{cursor:pointer}button:hover:not(:disabled){border-color:#56637a}
+button:disabled{color:#7c8798;background:#161c25;border-color:#2a323e;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+#modes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;border:0;padding:0;margin:0 0 10px}
+#modes label{position:relative;text-align:center;padding:8px 2px;border:1px solid #3a4554;border-radius:4px;background:#1b222c;cursor:pointer;font-size:14px}
+#modes input{position:absolute;opacity:0}
+#modes label:has(:checked){background:#1b2a6b;border-color:#4b66a8;color:#a9c4ff}
+#modes label:has(:focus-visible){outline:2px solid #f2d35e;outline-offset:2px}
+#exits button{background:#1b2a6b;border-color:#3f55b5;color:#c3cef5}
+#exits button:disabled{background:#161c25;border-color:#1d242e;color:#7c8798}
+#exits button.seen{background:#1b222c;border-color:#3a4554}
+#desc{white-space:pre-wrap;max-height:11em;overflow:auto;font-size:14px;overflow-wrap:anywhere}
+#q{width:100%}
+#hits{list-style:none;margin:6px 0 0;padding:0;max-height:220px;overflow:auto}
+#hits button{width:100%;text-align:left;border:0;background:none;padding:4px 6px;min-height:32px}
+#hits button:hover{background:#2b3340}
+.leg{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:14px;cursor:pointer}
+.leg svg{flex:none}.leg .n{margin-left:auto;color:#8f99a8}
+input[type=range],input[type=checkbox]{accent-color:#4b66a8}
+#nearBox{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:14px}#nearBox input{flex:1;min-width:0}
+[hidden]{display:none!important}
+@media(max-width:760px){body{grid-template-columns:1fr;grid-template-rows:52vh minmax(0,1fr)}aside{border-left:0;border-top:1px solid #2a323e}}
+</style></head><body>
+<main id="stage"><canvas id="c" tabindex="0" aria-label="방 지도. 방향키로 걷고, 끌어서 옮기고, 휠로 확대합니다."></canvas>
+<div id="zoom"><button id="zin" aria-label="확대">+</button><button id="zout" aria-label="축소">−</button><button id="fit">전체 보기</button><button id="here">내 위치</button></div>
+<div id="tip"></div></main>
+<aside>
+<section><h1>무한대전 전체 지도</h1>
+<fieldset id="modes" aria-label="보기"><label><input type="radio" name="m" value="region" checked>지역별</label><label><input type="radio" name="m" value="all">전체</label><label><input type="radio" name="m" value="near">주변 몇 칸</label></fieldset>
+<div id="regBox"><label for="reg" class="small">지역 선택</label><select id="reg"></select></div>
+<label class="leg" id="visBox"><input type="checkbox" id="only">가 본 방만 보기</label>
+<div id="nearBox" hidden><label for="near">거리</label><input id="near" type="range" min="1" max="7" value="3"><output id="nearOut">3칸</output></div>
+<p class="small" id="modeText"></p>
+<div class="row"><button id="walk">50걸음 걸어 보기</button><button id="reset">처음부터</button></div></section>
+<section aria-live="polite"><h2 id="name"></h2><p class="small" id="meta"></p><div class="row" id="exits"></div><p id="desc" style="margin-top:10px"></p></section>
+<section id="linkBox"><h2>이 지도에서 갈 수 있는 곳</h2><div class="row" id="links"></div></section>
+<section id="find"><label for="q"><h2>방 찾기</h2></label><input id="q" type="search" placeholder="이름이나 번호" autocomplete="off"><ul id="hits"></ul></section>
+<section><h2>표시할 출구</h2><div id="legend"></div></section>
+</aside>
+<script>
+const DATA=/*DATA*/null;
+const $=id=>document.getElementById(id),c=$('c'),g=c.getContext('2d'),R=new Map(DATA.rooms.map(r=>[r.i,r]));
+const label=r=>r.n||'이름 없는 방';
+const KINDS=[['방위와 맞음','#7288e8',[]],['맞지만 길게 늘임','#7288e8',[]],['그림의 방향과 다름','#ff8a80',[5,4]],['방위 없는 이름 (밖, 문 등)','#7fd4dc',[2,4]],['위, 밑','#d9a8f0',[7,3]]];
+const show=[true,true,true,true,true],opt={hidden:false};
+let cur=DATA.start,visited=new Set([cur]),mode='region',only=false,near=3,scale=20,ox=0,oy=0,W=0,H=0,hover=null,raf=0;
+// 이름이 같은 이웃끼리 묶어 멀리서 보일 지역 이름을 만든다.
+const labels=[];{const seen=new Set();for(const r of DATA.rooms){if(seen.has(r.i)||!r.n)continue;const q=[r];seen.add(r.i);for(let i=0;i<q.length;i++)for(const [,to,k] of q[i].e){const t=R.get(to);if(k>=0&&k<2&&t&&t.n===r.n&&!seen.has(to)){seen.add(to);q.push(t)}}
+ if(q.length>=4){const mx=q.reduce((s,a)=>s+a.x,0)/q.length,my=q.reduce((s,a)=>s+a.y,0)/q.length;labels.push({t:r.n,n:q.length,x:mx,y:my,ids:q.map(a=>a.i)})}}labels.sort((a,b)=>b.n-a.n)}
+const V={'동':[1,0],'서':[-1,0],'남':[0,1],'북':[0,-1],'북동':[1,-1],'북서':[-1,-1],'남동':[1,1],'남서':[-1,1]};
+const RING=[];for(let x=-9;x<=9;x++)for(let y=-9;y<=9;y++)if(x||y)RING.push([x,y]);RING.sort((a,b)=>Math.hypot(...a)-Math.hypot(...b));
+for(const r of DATA.rooms){r.gx=r.x;r.gy=r.y;for(const e of r.e)e[4]=e[2]}
+let localIds=[];
+function relayout(){for(const id of localIds){const r=R.get(id);r.x=r.gx;r.y=r.gy;for(const e of r.e)e[2]=e[4]}localIds=[];if(mode==='region'){const z=R.get(cur).z,rs=DATA.rooms.filter(r=>r.z===z);localIds=rs.map(r=>r.i);for(const r of rs){r.x=r.u;r.y=r.v}for(const a of rs)for(const e of a.e){const v=V[e[0]],b=R.get(e[1]);if(!v||e[2]<0||b.z!==z)continue;const dx=b.x-a.x,dy=b.y-a.y,l=Math.max(Math.abs(dx),Math.abs(dy));e[2]=l&&dx===v[0]*l&&dy===v[1]*l?(l===1?0:1):2}return}
+ if(mode!=='near')return;
+ const s=R.get(cur),x0=s.gx,y0=s.gy,cell=new Set([x0+','+y0]),seen=new Set([cur]);localIds=[cur];let q=[s];
+ const put=(t,x,y)=>{t.x=x;t.y=y;cell.add(x+','+y);seen.add(t.i);localIds.push(t.i)};
+ for(let d=0;d<near;d++){const n=[];for(const named of [false,true])for(const u of q)for(const e of u.e){const v=V[e[0]];if(!!v===named||!usable(e)||seen.has(e[1]))continue;const t=R.get(e[1]);let done=false;
+   if(v)for(let k=1;k<=3&&!done;k++)if(!cell.has((u.x+v[0]*k)+','+(u.y+v[1]*k))){put(t,u.x+v[0]*k,u.y+v[1]*k);done=true}
+   if(!done){const f=RING.find(([a,b])=>!cell.has((u.x+a)+','+(u.y+b)));if(!f)continue;put(t,u.x+f[0],u.y+f[1])}n.push(t)}q=n}
+ for(const id of localIds){const a=R.get(id);for(const e of a.e){const v=V[e[0]],b=R.get(e[1]);if(!v||e[2]<0)continue;if(!seen.has(e[1])){e[2]=0;continue}const dx=b.x-a.x,dy=b.y-a.y,l=Math.max(Math.abs(dx),Math.abs(dy));e[2]=l&&dx===v[0]*l&&dy===v[1]*l?(l===1?0:1):2}}}
+const usable=e=>e[2]>=0&&(!e[3]||opt.hidden);
+function visible(){if(mode==='region'){const z=R.get(cur).z;return new Set(DATA.rooms.filter(r=>r.z===z&&(!only||visited.has(r.i))).map(r=>r.i))}if(mode==='all')return only?visited:null;
+ const s=new Set([cur]);let q=[cur];for(let d=0;d<near;d++){const n=[];for(const u of q)for(const e of R.get(u).e)if(usable(e)&&!s.has(e[1])){s.add(e[1]);n.push(e[1])}q=n}return s}
+const sx=x=>x*scale+ox,sy=y=>y*scale+oy;
+function draw(){raf=0;const dpr=devicePixelRatio||1;g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#0b0e13';g.fillRect(0,0,W,H);
+ const vis=visible(),on=r=>!vis||vis.has(r.i),inView=r=>{const x=sx(r.x),y=sy(r.y);return x>-scale&&y>-scale&&x<W+scale&&y<H+scale};
+ const box=scale*.62,h=box/2;
+ for(const k of [3,4,2,1,0]){if(!show[k])continue;g.strokeStyle=KINDS[k][1];g.setLineDash(KINDS[k][2]);g.lineWidth=k<2?Math.max(1,Math.min(3,scale/14)):1;
+  for(const hid of [0,1]){if(hid&&!opt.hidden)continue;g.beginPath();
+   for(const r of DATA.rooms){if(!on(r))continue;for(const e of r.e){if(e[2]!==k||e[3]!==hid)continue;const t=R.get(e[1]);
+     if(mode==='region'&&t.z!==r.z)continue;if(on(t)){const x=sx(r.x),y=sy(r.y),a=sx(t.x),b=sy(t.y);if(Math.max(x,a)<0||Math.max(y,b)<0||Math.min(x,a)>W||Math.min(y,b)>H)continue;g.moveTo(x,y);g.lineTo(a,b)}
+     else if(inView(r)){const v=V[e[0]];if(!v)continue;const [dx,dy]=v,l=1;g.moveTo(sx(r.x),sy(r.y));g.lineTo(sx(r.x+dx/l*.62),sy(r.y+dy/l*.62))}}}
+   g.globalAlpha=k<2?.75:.42;g.stroke()}}
+ g.setLineDash([]);g.globalAlpha=1;
+ // 지금 방의 출구는 멀리 이어져도 알아볼 수 있게 한 번 더 그린다.
+ g.strokeStyle='#f2d35e';g.lineWidth=2;g.beginPath();for(const e of R.get(cur).e){if(!usable(e)||!show[e[2]])continue;const t=R.get(e[1]);if(!on(t))continue;const r=R.get(cur);if(mode==='region'&&t.z!==r.z)continue;g.moveTo(sx(r.x),sy(r.y));g.lineTo(sx(t.x),sy(t.y))}g.stroke();
+ g.textAlign='center';g.textBaseline='middle';
+ if(mode==='region')for(const p of ports()){const r=R.get(p[0]),x=sx(p[3]),y=sy(p[4]);g.strokeStyle='#f2d35e';g.globalAlpha=.6;g.lineWidth=1;g.setLineDash([3,3]);g.beginPath();g.moveTo(sx(r.x),sy(r.y));g.lineTo(x,y);g.stroke();g.setLineDash([]);g.globalAlpha=1;g.fillStyle='#0b0e13';g.fillRect(x-h*1.2,y-h*.8,box*1.2,box*.8);g.strokeStyle=p===hoverP?'#f4f6fa':'#f2d35e';g.strokeRect(x-h*1.2,y-h*.8,box*1.2,box*.8);
+  if(scale>=52){const px=Math.min(13,scale/6.5);g.font=px+'px "Nanum Gothic Coding",monospace';g.fillStyle='#f2d35e';const s=[...(p[2]+': '+portName(p))],per=Math.floor(box*1.15/px),ls=[];for(let i=0;i<s.length&&ls.length<3;i+=per)ls.push(s.slice(i,i+per).join(''));ls.forEach((t,i)=>g.fillText(t,x,y+(i-(ls.length-1)/2)*px*1.1))}}
+ for(const r of DATA.rooms){if(!on(r)||!inView(r))continue;const x=sx(r.x),y=sy(r.y),me=r.i===cur;
+  g.fillStyle=me?'#f2d35e':visited.has(r.i)?'#1b2a6b':'#232a35';g.fillRect(x-h,y-h,box,box);
+  if(scale>9){g.strokeStyle=r===hover?'#f4f6fa':me?'#f2d35e':mode==='region'&&r.a?'#7fd4dc':visited.has(r.i)?'#7288e8':'#56637a';g.lineWidth=1;g.strokeRect(x-h,y-h,box,box)}
+  if(scale>=52){const px=Math.min(14,scale/6.5);g.font=px+'px "Nanum Gothic Coding",monospace';g.fillStyle=me?'#0b0e13':'#cdd3dc';const per=Math.max(2,Math.floor(box/px)),s=[...label(r)];
+   const lines=[];for(let i=0;i<s.length&&lines.length<3;i+=per)lines.push(s.slice(i,i+per).join(''));lines.forEach((t,i)=>g.fillText(t,x,y+(i-(lines.length-1)/2)*px*1.15))}}
+ if(vis){g.font=Math.max(10,scale*.4)+'px monospace';for(const id of vis){const r=R.get(id);if(!inView(r))continue;for(const e of r.e){if(!usable(e)||!show[e[2]]||vis.has(e[1])||!V[e[0]]||(mode==='region'&&R.get(e[1]).z!==r.z))continue;const [dx,dy]=V[e[0]],l=1;g.fillStyle='#8f99a8';if(scale>14)g.fillText('?',sx(r.x+dx/l*.78),sy(r.y+dy/l*.78))}}}
+ if(scale<64&&mode==='all'){const used=[];g.font='bold 14px "Nanum Gothic Coding",monospace';for(const l of labels){if(vis&&!l.ids.some(i=>vis.has(i)))continue;if(l.n*scale<90)continue;const x=sx(l.x),y=sy(l.y),w=g.measureText(l.t).width+10;if(x<-w||y<-20||x>W+w||y>H+20)continue;
+   if(used.some(u=>Math.abs(u[0]-x)<(u[2]+w)/2&&Math.abs(u[1]-y)<20))continue;used.push([x,y,w]);g.fillStyle='rgba(11,14,19,.82)';g.fillRect(x-w/2,y-10,w,20);g.fillStyle='#f4f6fa';g.fillText(l.t,x,y+1)}}
+}
+let hoverP=null;const ports=()=>DATA.regions[R.get(cur).z].p.filter(p=>(!p[5]||opt.hidden)&&(!only||visited.has(p[0])));
+const known=z=>!only||DATA.rooms.some(r=>r.z===z&&visited.has(r.i));
+const portName=p=>known(R.get(p[1]).z)?DATA.regions[R.get(p[1]).z].n:'?';
+const hitPort=(x,y)=>{if(mode!=='region')return null;const h=scale*.31;return ports().find(p=>Math.abs(sx(p[3])-x)<h*1.2&&Math.abs(sy(p[4])-y)<h*.8)||null};
+function view(){fit();if(scale<52)center(cur,72)}
+const redraw=()=>{if(!raf)raf=requestAnimationFrame(draw)};
+function center(id,s){const r=R.get(id);if(s)scale=s;ox=W/2-r.x*scale;oy=H/2-r.y*scale;redraw()}
+function fit(){const v=visible(),rs=v?[...v].map(i=>R.get(i)):DATA.rooms.slice();if(mode==='region')for(const p of ports())rs.push({x:p[3],y:p[4]});const xs=rs.map(r=>r.x),ys=rs.map(r=>r.y),a=Math.min(...xs),b=Math.max(...xs),p=Math.min(...ys),q=Math.max(...ys);
+ scale=Math.min(80,(W-40)/(b-a+2),(H-40)/(q-p+2));ox=W/2-(a+b)/2*scale;oy=H/2-(p+q)/2*scale;redraw()}
+function zoomAt(f,x,y){const s=Math.min(130,Math.max(3,scale*f));ox=x-(x-ox)*s/scale;oy=y-(y-oy)*s/scale;scale=s;redraw()}
+function goTo(id,keep){const z0=R.get(cur).z;cur=id;visited.add(id);relayout();panel();if(mode==='region'&&R.get(id).z!==z0){view();return}if(mode==='near'){center(id);return}const r=R.get(id),x=sx(r.x),y=sy(r.y);if(!keep&&(x<60||y<60||x>W-60||y>H-60))center(id);redraw()}
+function panel(){const r=R.get(cur);$('name').textContent=label(r);$('meta').textContent=`방 번호 ${r.i}${r.m?'':', 시작 방에서 이어지지 않음'}`;$('desc').textContent=r.d.trim()||'설명이 없습니다.';
+ $('exits').replaceChildren(...r.e.filter(e=>!e[3]||opt.hidden).map(e=>{const b=document.createElement('button');b.textContent=e[0]+(e[3]?' (숨음)':'');if(e[2]<0){b.disabled=true;b.title='이어진 방이 없습니다'}else{b.title=only&&mode!=='near'&&!visited.has(e[1])?'안 가 본 곳':label(R.get(e[1]));if(visited.has(e[1]))b.className='seen';b.onclick=()=>{goTo(e[1]);$('exits').querySelector('button')?.focus()}}return b}));
+ const z=r.z,rg=DATA.regions[z];$('modeText').textContent=mode==='region'?`방 ${rg.c}개${only?` 중 ${DATA.rooms.filter(a=>a.z===z&&visited.has(a.i)).length}개를 가 봤습니다`:''}. 노란 테두리는 다른 지도로 가는 출구, 하늘색 테두리는 문으로 들어가는 방입니다. 누르면 그곳으로 갑니다.`:mode==='all'?(only?`가 본 방 ${visited.size}개. 안 가 본 출구는 ?로 보입니다.`:'모든 방을 한 장에 보입니다. 방을 누르면 그곳으로 옮겨 갑니다.'):'가 보지 않아도 이 거리 안의 방은 보입니다. 지금 방을 가운데 두고 걸을 때마다 새로 그립니다.';
+ $('find').hidden=mode==='near'||only;$('regBox').hidden=$('linkBox').hidden=mode!=='region';$('visBox').hidden=mode==='near';if(mode==='region'){
+  const ps=ports();$('links').replaceChildren(...ps.map(p=>{const b=document.createElement('button');b.textContent=`${portName(p)} (${label(R.get(p[0]))}에서 ${p[2]})`;b.onclick=()=>goTo(p[1]);return b}));if(!ps.length)$('links').textContent=only?'아직 찾은 곳이 없습니다.':'다른 지도로 가는 출구가 없습니다.';
+  const known2=only?new Set([...visited].map(i=>R.get(i).z)):null;$('reg').replaceChildren(...DATA.regions.map((a,i)=>[a,i]).filter(([a,i])=>i===z||(known2?known2.has(i):a.c>1)).sort((a,b)=>a[0].n.localeCompare(b[0].n,'ko')).map(([a,i])=>new Option(`${a.n} · ${a.c}`,i,false,i===z)))}}
+function setMode(m){mode=m;relayout();$('nearBox').hidden=m!=='near';panel();if(m==='all')fit();else if(m==='region')view();else if(m==='near')center(cur,72);else{fit();if(scale>72)center(cur,72)}}
+document.querySelectorAll('[name=m]').forEach(i=>i.onchange=()=>setMode(i.value));
+$('only').onchange=e=>{only=e.target.checked;panel();if(mode==='region')view();else if(only){fit();if(scale>72)center(cur,72)}else fit()};
+$('reg').onchange=e=>{const z=+e.target.value;if(z===R.get(cur).z)return;const rs=DATA.rooms.filter(r=>r.z===z&&(!only||visited.has(r.i)));rs.sort((a,b)=>b.e.length-a.e.length);goTo(rs[0].i)};
+$('near').oninput=e=>{near=+e.target.value;relayout();$('nearOut').textContent=near+'칸';redraw()};
+$('walk').onclick=()=>{let u=cur;const count=new Map();for(let i=0;i<50;i++){const es=R.get(u).e.filter(e=>usable(e)&&R.get(e[1]).e.some(usable));if(!es.length)break;count.set(u,(count.get(u)||0)+1);const fresh=es.filter(e=>!visited.has(e[1]));
+ const pool=fresh.length?fresh:es.filter(e=>(count.get(e[1])||0)===Math.min(...es.map(a=>count.get(a[1])||0)));u=pool[Math.floor(Math.random()*pool.length)][1];visited.add(u)}goTo(u,true);if(mode==='region')view();else if(mode==='all'&&only){fit();if(scale>72)center(cur,72)}else center(u)};
+$('reset').onclick=()=>{cur=DATA.start;visited=new Set([cur]);relayout();panel();mode==='region'?view():mode==='all'&&!only?fit():center(cur,72)};
+$('zin').onclick=()=>zoomAt(1.4,W/2,H/2);$('zout').onclick=()=>zoomAt(1/1.4,W/2,H/2);$('fit').onclick=fit;$('here').onclick=()=>center(cur,Math.max(scale,72));
+$('q').oninput=e=>{const q=e.target.value.trim();$('hits').replaceChildren(...(!q?[]:DATA.rooms.filter(r=>String(r.i)===q||r.n.includes(q)).slice(0,60)).map(r=>{const li=document.createElement('li'),b=document.createElement('button');b.textContent=`${label(r)} ${r.i}`;b.onclick=()=>{goTo(r.i,true);center(r.i,Math.max(scale,72))};li.append(b);return li}));
+ if(q&&!$('hits').children.length){const li=document.createElement('li');li.className='small';li.textContent='맞는 방이 없습니다.';$('hits').append(li)}};
+KINDS.concat([['숨은 출구 (비밀, 투명)',null]]).forEach(([t,col,dash],k)=>{const l=document.createElement('label'),i=document.createElement('input');l.className='leg';i.type='checkbox';i.checked=col?show[k]:opt.hidden;i.onchange=()=>{if(col)show[k]=i.checked;else opt.hidden=i.checked;relayout();panel();redraw()};l.append(i);
+ if(col)l.insertAdjacentHTML('beforeend',`<svg width="26" height="8" aria-hidden="true"><line x1="0" y1="4" x2="26" y2="4" stroke="${col}" stroke-width="${k<2?3:2}" stroke-dasharray="${dash.join(' ')}"/></svg>`);
+ l.append(t);const n=document.createElement('span');n.className='n';n.textContent=(col?DATA.stat[k]:DATA.rooms.reduce((s,r)=>s+r.e.filter(e=>e[3]).length,0)).toLocaleString();l.append(n);$('legend').append(l)});
+function hit(x,y){const v=visible(),a=(x-ox)/scale,b=(y-oy)/scale;let best=null,bd=.5;for(const r of DATA.rooms){const d=Math.max(Math.abs(r.x-a),Math.abs(r.y-b));if(d<bd&&(!v||v.has(r.i))){bd=d;best=r}}return best}
+const pts=new Map();let moved=0,pinch=0;const at=e=>{const b=c.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]};
+c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);pts.set(e.pointerId,at(e));if(pts.size===1)moved=0;pinch=0};
+c.onpointermove=e=>{const p=at(e),o=pts.get(e.pointerId);
+ if(o){pts.set(e.pointerId,p);if(pts.size===2){const [a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoomAt(d/pinch,(a[0]+b[0])/2,(a[1]+b[1])/2);pinch=d;moved=99}else{moved+=Math.hypot(p[0]-o[0],p[1]-o[1]);if(moved>4){c.classList.add('drag');ox+=p[0]-o[0];oy+=p[1]-o[1];redraw()}}}
+ const h=pts.size?null:hit(...p),hp=pts.size||h?null:hitPort(...p),t=$('tip');if(h!==hover||hp!==hoverP){hover=h;hoverP=hp;redraw()}t.style.display=h||hp?'block':'none';if(h||hp){t.textContent=h?`${label(h)} (${h.i})`:`${label(R.get(hp[0]))}에서 ${hp[2]}: ${portName(hp)}`;t.style.left=Math.max(0,Math.min(p[0]+14,W-t.offsetWidth-4))+'px';t.style.top=Math.min(p[1]+16,H-34)+'px'}};
+c.onpointerup=e=>{const one=pts.size===1;pts.delete(e.pointerId);c.classList.remove('drag');if(one&&moved<=4){const h=hit(...at(e));if(h)goTo(h.i,true);else{const p=hitPort(...at(e));if(p)goTo(p[1])}}};
+c.onpointercancel=e=>{pts.delete(e.pointerId);c.classList.remove('drag')};
+c.onpointerleave=()=>{$('tip').style.display='none';hover=null;redraw()};
+c.addEventListener('wheel',e=>{e.preventDefault();zoomAt(Math.exp(-e.deltaY*(e.ctrlKey?.01:.002)),...at(e))},{passive:false});
+addEventListener('keydown',e=>{if(e.target.matches('input')||e.metaKey||e.ctrlKey||e.altKey)return;const n={ArrowUp:'북',ArrowDown:'남',ArrowLeft:'서',ArrowRight:'동'}[e.key];if(!n)return;const x=R.get(cur).e.find(a=>a[0]===n&&usable(a));e.preventDefault();if(x)goTo(x[1])});
+let first=true;new ResizeObserver(()=>{const b=$('stage').getBoundingClientRect(),d=devicePixelRatio||1;ox+=(b.width-W)/2;oy+=(b.height-H)/2;W=b.width;H=b.height;c.width=W*d;c.height=H*d;if(first){first=false;relayout();view()}draw()}).observe($('stage'));
+panel();document.fonts?.ready.then(redraw);
+</script></body></html>

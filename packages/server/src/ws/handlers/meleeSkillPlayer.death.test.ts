@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { serverEventSchema, type ServerEvent } from 'shared'
-import { receivedBy } from './attack.testutil.js'
+import { resolveEffectiveHpMax, serverEventSchema, type ServerEvent } from 'shared'
+import { receivedBy, receivedByOthers } from './attack.testutil.js'
 import { ACTOR, NOW, OBSERVER, barbarian, types } from './meleeSkillCreature.testutil.js'
 import { VICTIM, arrange, victimDoc, type Run } from './meleeSkillPlayer.testutil.js'
 
@@ -51,6 +51,23 @@ describe('사망 — PvP 사망 seam과 처치자 공지(D16)', () => {
     for (const [, event] of r.h.sendToCharacter.mock.calls) {
       expect(serverEventSchema.safeParse(event).success, JSON.stringify(event)).toBe(true)
     }
+  })
+
+  it('공격자는 빈 막대를 받는다 — 되살아난 뒤의 체력이 아니다', () => {
+    const r = lethal()
+
+    r.exec()
+
+    const revived = r.h.liveRegistry.get(VICTIM)?.character
+    if (revived === undefined) throw new Error('피해자 엔트리 없음')
+    expect(revived.hpCurrent).toBe(resolveEffectiveHpMax(revived, NOW))
+    expect(receivedBy(r.h.sendToCharacter, ACTOR)[0]).toMatchObject({
+      died: true,
+      targetHealth: { cells: 0, tier: 'red' },
+    })
+    const others = receivedByOthers(r.h.sendToCharacter, ACTOR)
+    expect(others.length).toBeGreaterThan(0)
+    expect(JSON.stringify(others)).not.toContain('targetHealth')
   })
 
   it('수신자 간 순서 — 피해자 Received → 관찰자 Observed → 공격자 result → firePvpDeath', () => {

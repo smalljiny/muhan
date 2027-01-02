@@ -4,6 +4,7 @@ import type { CreatureLedgers } from '../combat/creatureLedgers.js'
 import { defaultCombatRng } from '../combat/dice.js'
 import { createCombatTick } from '../combat/combatTick.js'
 import { crtSpell } from '../magic/crtSpell.js'
+import type { MarkObjectDirty } from '../save/markObjectDirty.js'
 import type { OnCombatTick } from '../world/creatureTick.js'
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import type { DeathSeams } from './assembleDeathSeams.js'
@@ -17,6 +18,7 @@ import { createHealthPulseHandler, type HealthPulseWiringDeps } from './healthPu
 import { safeLogError } from './isolate.js'
 import type { LiveWorldWiringBundle } from './liveWorldWiringBundle.js'
 import type { SendToRoom } from './roomBroadcast.js'
+import { createWeaponDrop } from './weaponDrop.js'
 import { createWeaponGrowth } from './weaponGrowth.js'
 
 /**
@@ -36,6 +38,8 @@ export interface CombatTickParts {
   readonly resolveActorFlags: (characterId: string) => string
   /** 도망 실행 코어 의존 — 도망 명령 핸들러와 같은 `fleeDeps` 인스턴스다(#3, 자동 도주 PD3). */
   readonly fleeDeps: FleeHandlerDeps
+  /** 바뀐 물건 문서 저장 표시 — 아이템 명령 묶음과 같은 참조다(#3). */
+  readonly markObjectDirty: MarkObjectDirty
 }
 
 /**
@@ -87,6 +91,12 @@ export function assembleAndBindCombatTick(
     }),
     // 반격 타격의 숙련 성장 — 라운드 되쓰기와 같은 레지스트리·저장 표시를 쓴다.
     growWeaponProficiency: createWeaponGrowth({ ...parts.notifierDeps, logger: bundle.logger }),
+    // 반격에서 떨어뜨린 무기의 착용 해제 — 공격 명령과 같은 레지스트리·저장 표시를 쓴다.
+    dropWeapon: createWeaponDrop({
+      liveRegistry: bundle.liveRegistry,
+      markObjectDirty: parts.markObjectDirty,
+      logger: bundle.logger,
+    }),
     // 몬스터의 경험치 흡수 — 통지기는 사망 처리 뒤에 돌므로 차감은 전투 틱 안에서 한다.
     drainExperience: createExperienceDrain({ ...parts.notifierDeps, logger: bundle.logger }),
   })

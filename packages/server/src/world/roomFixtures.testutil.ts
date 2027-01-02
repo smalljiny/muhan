@@ -152,7 +152,7 @@ export function makeRoom(overrides: Partial<RoomNode> = {}): RoomNode {
 }
 
 /**
- * 방 뷰 입력 묶음 기본값 팩토리 — 이름 그대로, flags 없음, 시야 특성 기본, 낮(12시).
+ * 방 뷰 입력 묶음 기본값 팩토리 — 이름 그대로, flags 없음, 시야 특성 기본, 낮(12시), 아는 방 없음.
  * 필요한 리졸버만 `overrides`로 바꾼다.
  */
 export function makeRoomViewSources(overrides: Partial<RoomViewSources> = {}): RoomViewSources {
@@ -161,6 +161,7 @@ export function makeRoomViewSources(overrides: Partial<RoomViewSources> = {}): R
     resolveActorFlags: () => '',
     resolveSightTraits: () => ({ race: 0, charClass: 0, hasLight: false }),
     currentHour: () => 12,
+    resolveKnownRoom: () => undefined,
     ...overrides,
   }
 }

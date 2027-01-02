@@ -6,6 +6,7 @@ import { describeEvent } from './describeEvent'
 import { describeSystemEvent } from './describeSystemEvent'
 
 type PresenceEvent = Extract<ServerEvent, { type: 'world:presence' }>
+type WanderedEvent = Extract<ServerEvent, { type: 'world:wandered' }>
 
 const presence = (change: PresenceEvent['change']): PresenceEvent => ({
   type: 'world:presence',
@@ -49,6 +50,18 @@ describe('describeSystemEvent world:presence', () => {
   })
 })
 
+describe('describeSystemEvent world:wandered', () => {
+  it.each<[string, WanderedEvent['change'], string]>([
+    ['건달', { change: 'arrived', count: 1 }, '건달이 도착하였습니다.'],
+    ['건달', { change: 'arrived', count: 3 }, '(x3) 건달이 도착하였습니다.'],
+    ['건달', { change: 'left' }, '건달이 주위를 방황하다 떠났습니다.'],
+    ['왕박쥐', { change: 'arrived', count: 1 }, '왕박쥐가 도착하였습니다.'],
+    ['왕박쥐', { change: 'left' }, '왕박쥐가 주위를 방황하다 떠났습니다.'],
+  ])('%s의 %o는 배회 문장이다', (name, change, expected) => {
+    expectText({ type: 'world:wandered', roomId: 1, name, change }, expected)
+  })
+})
+
 describe('describeSystemEvent error·debug:echo:result', () => {
   it('error는 message를 그대로 쓴다', () => {
     expectText(
@@ -78,8 +91,8 @@ describe('describeSystemEvent 그리지 않는 이벤트', () => {
   it.each([
     'system:hello',
     'system:reload',
-    'session:prompt',
     'session:characterList',
+    'session:nameRejected',
     'session:entered',
     'session:resumed',
     'inventory:added',
@@ -114,15 +127,17 @@ describe('describeEvent 전체 표본', () => {
       'character:options',
       'character:spells',
       'character:stats',
+      'combat:state',
       'group:members',
       'inventory:added',
       'inventory:removed',
       'inventory:updated',
       'mail:composing',
       'mail:letters',
+      'map:result',
       'session:characterList',
       'session:entered',
-      'session:prompt',
+      'session:nameRejected',
       'session:resumed',
       'shop:list',
       'system:hello',

@@ -6,7 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import { driveToEntered, emit, makeFakeSocket } from './test/appHarness.testutil'
 import { inventorySnapshotEvent, makeItemView } from './test/inventoryFixtures.testutil'
+import { noticeTexts } from './test/noticeRows.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
+import { invincibleStats, statsEvent } from './test/statsFixtures.testutil'
 import { stubViewport } from './test/viewport.testutil'
 import type { SocketLike } from './transport/wsClient'
 
@@ -18,14 +20,15 @@ const DESKTOP = 1440
 
 const ROOM = makeRoom({
   creatures: [
-    { instanceId: 'm1', name: '늙은 해적', level: 3 },
-    { instanceId: 'm2', name: '늙은 해적', level: 3 },
+    { instanceId: 'm1', name: '늙은 해적', level: 3, unkillable: false },
+    { instanceId: 'm2', name: '늙은 해적', level: 3, unkillable: false },
   ],
   occupants: [
     { characterId: 'c1', name: '용사' },
     { characterId: 'c2', name: '타이' },
   ],
   items: [],
+  trainingClass: 1,
 })
 
 beforeEach(() => {
@@ -44,6 +47,7 @@ function renderInRoom(entries: AliasEntry[] = []) {
   driveToEntered(socket)
   emit(socket, { type: 'alias:table', reason: 'sync', entries })
   emit(socket, inventorySnapshotEvent('entry', [makeItemView({ id: 'o1', name: '단검' })]))
+  emit(socket, statsEvent(invincibleStats()))
   emit(socket, roomEvent(ROOM))
   send.mockClear()
   const frames = () => send.mock.calls.map(([data]) => JSON.parse(data) as unknown)
@@ -76,7 +80,8 @@ describe('App 이름 버튼', () => {
     expect([input().selectionStart, input().selectionEnd]).toEqual([5, 5])
     expect(frames()).toEqual([])
     expect(commandTexts()).toEqual([])
-    expect(labels()).toEqual(['도망', '주문', '공격', '봐'])
+    // 좁은 화면의 `주문`은 메뉴에 있다.
+    expect(labels()).toEqual(['도망', ...(width === PHONE ? [] : ['주문']), '공격', '봐'])
   })
 
   it('같은 이름을 다시 눌러도 초점과 커서를 끝에 둔다', async () => {
@@ -225,7 +230,7 @@ describe('App 동작 버튼', () => {
     await user.click(button('말'))
 
     expect(frames()).toEqual([])
-    expect(screen.getByRole('alert')).toHaveTextContent('너무 깁니다.')
+    expect(noticeTexts()).toEqual(['너무 깁니다.'])
     expect(input()).toHaveValue('')
     await user.keyboard('{ArrowUp}')
     expect(input()).toHaveValue(`${long} 말`)

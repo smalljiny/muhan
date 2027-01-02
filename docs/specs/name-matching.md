@@ -27,7 +27,7 @@
 | `shared/src/naming/matchTarget.ts` | shared | 대상 규칙 — 4필드 순수 접두 + 서수 선택 |
 | `server/src/chat/tellTarget.ts` | chat | 이야기 대상 규칙(`findTellTarget`) — 완전 일치 우선 + 등록 순서의 마지막 접두 일치, DM 투명 제외 |
 | `shared/src/magic/catalog.ts` | shared | `spellByName(query)` — `SPELL_CATALOG`를 바인딩한 얇은 래퍼 |
-| `server/src/world/roomTargetResolvers.ts` | world | 방 스코프 크리처·플레이어·아이템 리졸버(이름 경로·id 경로) + `RoomTargetSelector` + `find_crt`·`find_obj` 가시성 게이트 |
+| `server/src/world/roomTargetResolvers.ts` | world | 방 스코프 몬스터·플레이어·아이템 리졸버(이름 경로·id 경로) + `RoomTargetSelector` + `find_crt`·`find_obj` 가시성 게이트 |
 | `server/src/ws/targetSelector.ts` | ws | 와이어 명령의 지목 필드(`target`·`ordinal`·`instanceId`)를 `RoomTargetSelector`로 접는다(`toRoomTargetSelector`) |
 | `server/src/ws/liveWorldWiring.ts` | ws | 리졸버를 확장 지점(seam)으로 노출 (1회 생성 공유) |
 | `port/templates.js`·`parseRoom.js` | port | `key[3][20]` 추출 (OBJ 오프셋 160 · CRT 오프셋 255, 3×20B) |
@@ -44,13 +44,13 @@ matchTarget(candidates, query, ordinal = 1) → T | undefined
 
 // 방 스코프 리졸버
 resolveRoomCreature(room, query, observerFlags, ordinal = 1) → CreatureInstance | undefined
-createRoomPlayerResolver(resolveCharacterName)(room, query, ordinal = 1) → characterId | undefined
+createRoomPlayerResolver(resolveCharacterName, resolveActorFlags)(room, query, observer, ordinal = 1) → characterId | undefined
 resolveRoomItem(room, query, observerFlags, ordinal = 1) → ItemInstance | undefined
 
 // 방 스코프 id 리졸버 — instanceId·characterId 완전 일치(접두·서수 없음)
 resolveRoomCreatureById(room, instanceId, observerFlags) → CreatureInstance | undefined
 resolveRoomItemById(room, instanceId, observerFlags) → ItemInstance | undefined
-createRoomPlayerByIdResolver(resolveCharacterName)(room, characterId) → characterId | undefined
+createRoomPlayerByIdResolver(resolveCharacterName, resolveActorFlags)(room, characterId, observer) → characterId | undefined
 
 // 지목 selector — 호출부가 kind로 이름 리졸버와 id 리졸버 중 하나를 고른다
 type RoomTargetSelector =
@@ -64,9 +64,9 @@ type RoomTargetSelector =
 
 `CreatureInstance.keys?: string[]`·`ItemInstance.keys?: string[]` — 원본 `char key[3][20]`을 위생 처리한 배열.
 
-**선택 필드**로 둔다(`experience`/`alignment` 선례) — required면 흩어진 인라인 리터럴 테스트 픽스처가 전부 컴파일 실패한다. 다만 프로덕션 리더·인스턴스 생성은 **항상 배열을 채운다**(없으면 `[]`, `undefined` 금지) — 매처가 두 경우를 따로 처리하지 않도록.
+**선택 필드**로 둔다(`experience`/`alignment` 선례) — required면 흩어진 인라인 리터럴 테스트 fixture가 전부 컴파일 실패한다. 다만 프로덕션 리더·인스턴스 생성은 **항상 배열을 채운다**(없으면 `[]`, `undefined` 금지) — 매처가 두 경우를 따로 처리하지 않도록.
 
-실데이터 보유율: creature 681중 607(89%, name과 다른 진짜 별칭 359) · object 744중 666(90%). 실례 — `작은 거미`→`거미` · `야바단의 유령`→`유령`·`야바단`·`nildredge` · `검의 달인`→`달인`.
+실데이터 보유율: creature 681 중 607(89%, name과 다른 진짜 별칭 359) · object 744 중 666(90%). 실례 — `작은 거미`→`거미` · `야바단의 유령`→`유령`·`야바단`·`nildredge` · `검의 달인`→`달인`.
 
 ## 동작
 
@@ -91,7 +91,7 @@ else if(!strncmp(str, spllist[c].splstr, strlen(str))) { match++; splno = c; }
 
 - **DM 투명** — `class >= CARETAKER(10)`와 비트 10의 **결합(AND)**이다. `creatures.json` 실측으로 `class >= 10`은 52마리, 비트 10은 50마리지만 **교집합은 0건**이라 `class` 단독으로 축약하면 52마리가 잘못 스킵된다.
   - 비트 10의 정체 주의: C `F_ISSET`은 구조체 무관 매크로라 오라클도 몬스터 순회에서 `PDMINV`를 그대로 호출하지만, `PDMINV`는 P-flag 공간의 "DM Invisibility"이고 몬스터 M-flag 공간의 같은 비트 10은 `MFLEER`다. 위 "50마리"는 DM 투명이 아니라 `MFLEER` 보유 몬스터다. 이 비트 겹침은 오라클의 성질이므로 그대로 이식한다.
-- **투명** — 관찰자가 `PDINVI`(투명 감지)를 들면 무조건 통과, 아니면 몬스터의 `MINVIS`가 없어야 한다.
+- **투명** — 관찰자가 `PDINVI`(은둔감지)를 들면 무조건 통과, 아니면 몬스터의 `MINVIS`가 없어야 한다.
 
 게이트가 `match++` 앞이라는 점이 곧 구현 계약이다 — 매칭 *후에* 거르면 투명 후보가 앞에 있을 때 `고블린 2`가 엉뚱한 대상을 고른다.
 
@@ -109,11 +109,17 @@ else if(!strncmp(str, spllist[c].splstr, strlen(str))) { match++; splno = c; }
 
 `resolveRoomItem`은 `room.items`의 최상위 아이템만 후보로 삼는다(중첩 `contains`는 후보가 아니다). 오라클 `find_obj`(object.c:143-147)처럼 관찰자가 `PDINVI`가 없으면 `OINVIS` 아이템을 **먼저 걸러** 서수 슬롯을 차지하지 않게 한 뒤 `matchTarget`에 넘긴다. `OHIDDN` 아이템은 후보로 남는다. 서수 기준은 `room.items` 배열 순서이고, 반환값은 그 배열 원소의 참조 그대로다 — 금화 줍기 핸들러가 참조 동일성으로 제거한다. 소비자는 금화 줍기 게이트 `resolveGet`이며 판정 순서는 [`items-equipment.md`](items-equipment.md) §금화 줍기가 기준이다.
 
-`resolveRoomItemById`는 같은 후보(`room.items` 최상위)에서 `instanceId` 완전 일치로 찾고, `OINVIS` 게이트(`isItemTargetable`)를 이름 경로와 같은 함수로 적용한다. 반환값도 `room.items` 원소 참조 그대로다.
+`resolveRoomItemById`는 같은 후보(`room.items` 최상위)에서 `instanceId` 완전 일치로 찾고, `OINVIS` 게이트(`isItemTargetable`)를 이름 경로와 같은 함수로 적용한다. 이름 경로와 달리 숨은 물건(`OHIDDN`)도 거른다(§id 지목). 반환값도 `room.items` 원소 참조 그대로다.
 
 ### id 지목
 
-id 지목은 대상 해석 단계만 이름 지목과 갈린다. `resolveRoomCreatureById`·`resolveRoomItemById`·`createRoomPlayerByIdResolver`는 이름·서수 매칭 대신 id **완전 일치**로 찾고, 후보 자격은 이름 리졸버와 같은 함수(`isCreatureTargetable`·`isItemTargetable`·`resolveOccupantName`)로 거른다. 그래서 DM 투명·`MINVIS`·`OINVIS`에 걸린 개체는 id를 알아도 찾히지 않고, 이름이 해석되지 않는 점유자는 id로도 지목되지 않는다. 사람 id 리졸버는 `room.occupants`에 있는 characterId만 돌려준다. 명령의 앞 게이트와 뒤 판정은 호출부가 이름 경로와 같은 코드·같은 순서로 태운다.
+id 지목은 대상 해석 단계만 이름 지목과 갈린다. `resolveRoomCreatureById`·`resolveRoomItemById`·`createRoomPlayerByIdResolver`는 이름·서수 매칭 대신 id **완전 일치**로 찾고, 후보 자격은 이름 리졸버가 쓰는 함수(`isCreatureTargetable`·`isItemTargetable`·`resolveTargetableOccupantName`)로 거른다. 그래서 DM 투명·`MINVIS`·`OINVIS`에 걸린 개체는 id를 알아도 찾히지 않고, 이름이 해석되지 않거나 관찰자에게 투명한 점유자는 id로도 지목되지 않는다. 사람 id 리졸버는 `room.occupants`에 있는 characterId만 돌려준다. 명령의 앞 게이트와 뒤 판정은 호출부가 이름 경로와 같은 코드·같은 순서로 태운다. 몬스터를 id로 지목하는 명령은 공격(`combat:attack`), 주문(`progress:cast`), 대화(`talk:ask`)와 주문이 든 물건의 사용(`item:read`·`item:zap`·`item:use`)이다.
+
+몬스터와 물건의 id 지목에는 이름 지목에 없는 게이트가 하나 더 있다. `resolveRoomCreatureById`는 숨은 몬스터(`MHIDDN`)를, `resolveRoomItemById`는 숨은 물건(`OHIDDN`)을 거르며, 관찰자가 투명체를 감지해도(`PDINVI`) 같다. 월드가 놓아둔 몬스터와 바닥 물건의 id는 `<방 번호>:c<순번>`, `<방 번호>:<순번>` 형식이라 조작한 클라이언트가 추측할 수 있기 때문이다. 은신한 사람(`PHIDDN`)과 장면물(`OSCENE`)은 id 지목에서도 거르지 않는다.
+
+몬스터를 id로 지목하는 위 명령은 모두 `resolveRoomCreatureById`를 쓰므로, 숨은 몬스터의 id를 보내면 거부 문구와 은신 해제, 대기 시간 소모, 관찰자 통지가 모두 없는 id를 보냈을 때와 같다. 바닥 물건을 id로 지목하는 명령은 줍기(`item:get`), 넣기와 꺼내기의 바닥 컨테이너(`containerInstanceId`), 물건 숨기기(`world:hideItem`)이고 모두 `resolveRoomItemById`를 쓴다. 숨은 물건의 id를 보내도 결과가 없는 id와 같고, 물건은 바닥에 숨은 채로 남는다. 보이던 물건이 숨으면 방 목록에서 받아 둔 id도 그때부터 거부된다.
+
+남는 한계가 있다. 어두운 방이나 실명으로 방 내용이 가려져도 id 지목은 막지 않으므로, 추측한 id로 숨지 않은 보통 몬스터를 지목하면 응답에서 그 이름을 알 수 있다. 또 방 목록에 보이는 개체의 순번에 빈자리가 있으면 숨은 개체가 있다고 짐작할 수는 있지만, 그 이름은 알 수 없고 id로 지목할 수도 없다.
 
 ### 연결 (1회 생성 공유)
 
@@ -149,7 +155,7 @@ id 지목은 대상 해석 단계만 이름 지목과 갈린다. `resolveRoomCre
 매처·리졸버에 의도적으로 넣지 않은 것들이다. 미리 넣으면 소비 토픽의 게이트와 중복·충돌한다.
 
 - **플레이어 후보 가시성 게이트** — 투명(`PINVIS`) 점유자는 걸러지고(#229) `PHIDDN`·`PDMINV` 점유자 필터는 지목 경로에 없다. 플레이어 리졸버(이름·id 모두)는 관찰자 flags를 받아 관찰자에게 `isInvisibleTo`(점유자 `PINVIS`이고 관찰자 `PDINVI` 없음, `world/occupantVisibility.ts`)인 점유자를 매칭 **전에** 뺀다. 걸러진 후보는 서수 슬롯을 쓰지 않고, 본인은 투명이어도 자기 이름·id로 지목된다(원본 `find_crt`에는 본인 예외가 없는 의도적 차이). 숨은(`PHIDDN`) 플레이어는 방 목록에서는 빠지지만 이름 지목·공격·시전 대상 해석은 여전히 후보로 싣는다(원본 `find_crt`도 `PHIDDN`을 거르지 않는다). 투명 게이트에 걸린 후보를 지목하면 호출처의 대상 없음 처리로 간다.
-  - 남은 비트: `PDMINV`는 `dmInvisible` 필드에서 파생되나 켜는 명령이 없어 현재 0이라 DM 투명 명령 트랙(#533)이 표시 경로와 함께 담당한다(#129는 광원·실명 몫만 구현했다). `PINVIS`는 은둔법 시전(#229, [magic.md](magic.md) §버프 주문 경로)이 켠다. 리졸버는 투명이 아닌 점유자를 이름이 해석되는 한 후보로 싣는다 — 크리처 리졸버와 **비대칭**이다.
+  - 남은 비트: `PDMINV`는 `dmInvisible` 필드에서 파생되나 켜는 명령이 없어 현재 0이라 DM 투명 명령 트랙(#533)이 표시 경로와 함께 담당한다(#129는 광원·실명 몫만 구현했다). `PINVIS`는 은둔법 시전(#229, [magic.md](magic.md) §버프 주문 경로)이 켠다. 리졸버는 투명이 아닌 점유자를 이름이 해석되는 한 후보로 싣는다 — 몬스터 리졸버와 **비대칭**이다.
 - **자기 자신 제외 · `strlen(str) < 2` 거부** — `command5.c:79`의 2단 해석 조건은 공격 핸들러(`ws/handlers/attack.ts`)가 적용한다. 몬스터를 먼저 찾고 없을 때 사람을 찾으며, 사람이 해석돼도 `victimId === attackerId`이거나 질의의 EUC-KR 바이트 길이가 2 미만이면 not-found로 처리한다(은신·쿨다운 불변). 바이트 길이는 순수 함수 `eucKrByteLength(query)`(`world/eucKrByteLength.ts`)가 센다 — 코드 포인트 ≤ 0x7F는 1바이트, 그 밖은 2바이트(KS X 1001 완성형 기준)라 한글 한 글자는 통과하고 빈 문자열과 ASCII 한 글자만 거부된다. 공격 질의 전용이며 리졸버(`roomTargetResolvers.ts`)는 이 조건을 모른다(주문 대상은 아래 §주문 대상 이름 질의 길이 경계가 시전 리졸버에서 적용한다). 리졸버에서 질의가 빈 문자열이면 `strncmp(a,b,0)===0`이라 첫 후보에 매치한다(오라클 그대로).
 - **주문 대상 이름 질의 길이 경계**(pvp-spell-debuff-opening D8) — 시전 리졸버(`ws/castGates.ts`·`ws/debuffCastGates.ts`)가 같은 `eucKrByteLength`로 원본 `strlen` 검사를 사람 후보에 적용한다. 몬스터를 먼저 찾고 없을 때만 사람을 보며, 사람이 해석돼도 길이가 모자라면 주문별 없음 처리다. 순수 판정(리졸버 자체는 길이를 모른다)은 시전 리졸버가 한다.
 
@@ -162,7 +168,7 @@ id 지목은 대상 해석 단계만 이름 지목과 갈린다. `resolveRoomCre
 
   자기 지목은 공격 주문·몬스터 먼저 디버프에서 없음이고, 사람 먼저 디버프에서는 "아직 쓸 수 없는 주문입니다."(미연결)다.
 - **질의 전처리** — `command5.c:76`의 첫 바이트 대문자화는 영문 플레이어명 관례이며 한글에 무효라 이식하지 않는다. 서수 토큰 분해·SOV 어순 처리도 입력 계층 담당이다.
-- **생존·은신 게이트** — `hpcur > 0`과 `MHIDDN`은 `find_crt`에 없어 두지 않는다. 결과적으로 **숨은 몬스터는 방 목록에 안 보여도 이름으로는 지목된다** — 표시 경로(`roomView.isCreatureHidden`)와 의도된 비대칭이다. id 경로(`resolveRoomCreatureById`)도 `MHIDDN`을 거르지 않아 숨은 몬스터가 `instanceId`로 찾힌다. 방 목록에 안 보이는 개체의 id를 클라이언트가 알 경로는 표시 경로(`roomView`)가 막고, 리졸버가 따로 막지는 않는다.
+- **생존·은신 게이트** — `hpcur > 0`과 `MHIDDN`은 `find_crt`에 없어 두지 않는다. 결과적으로 **숨은 몬스터는 방 목록에 안 보여도 이름으로는 지목된다** — 표시 경로(`roomView.isCreatureHidden`)와 의도된 비대칭이다. id 지목(`resolveRoomCreatureById`)은 `MHIDDN`을 거른다(§id 지목). 생존 게이트는 id 지목에도 없다.
 
 ### 미연결 소비자
 
@@ -189,3 +195,14 @@ id 지목은 대상 해석 단계만 이름 지목과 갈린다. `resolveRoomCre
 | 클라이언트 점유자 삽입: 공용 `compareEucKr`(`shared/naming`)로 제자리 삽입하고 와이어에 위치를 싣지 않는다 | 위치 필드를 더하면 스키마 변경·버전 상향이 필요하다. 표 데이터가 클라이언트 번들에 들어가지만(gzip 약 22KB) 비교 결과가 서버와 같다는 보장이 더 중요하다 |
 | 범위: 방 바닥·컨테이너 내용물도 같은 규칙으로 고친다 | 같은 오라클 삽입 코드와 같은 비교 함수라 함께 고쳐야 기준 문서의 순서 기록이 한 규칙으로 정리된다 |
 | unsigned char: `strcmp`를 unsigned char 비교로 본다 | C89 7.11.4.2가 차이의 부호를 unsigned char 값으로 정한다. 키 바이트를 `Uint8Array`로 비교하는 것이 이와 같다 |
+| 숨은 몬스터의 id 지목: 리졸버가 `MHIDDN`을 거른다 | 한 함수가 몬스터를 id로 지목하는 모든 경로를 함께 막는다. id를 추측할 수 없는 값으로 바꾸면 id 형식에 기대는 소지품 id(`<instanceId>:i<n>`)와 금화 id까지 고쳐야 하고, 정상 버튼이 얻는 것은 같다 |
+| 숨은 몬스터의 이름 지목: 거르지 않는다 | 원본 `find_crt`에 은신 검사가 없다(`creature.c:29-60`) |
+| 투명체 감지: `PDINVI`여도 숨은 몬스터는 id로 찾지 못한다 | 방 목록이 `PDINVI` 관찰자에게도 숨은 몬스터를 보내지 않는다(`room.c:672-673`). id 지목은 목록에 보인 것을 고르는 수단이다 |
+| 어두운 방과 실명: id 지목을 더 막지 않는다 | 방이 가려지기 전에 받은 id로 싸움을 잇는 것은 정상 사용이다. 원본도 어둠과 실명에서 이름 지목을 막지 않는다 |
+| 숨은 몬스터의 거부 문구: 각 명령의 없음 문구를 그대로 쓴다 | 다른 문구를 주면 그 id에 숨은 몬스터가 있다는 것이 드러난다 |
+| 숨은 물건의 id 지목: 리졸버가 `OHIDDN`을 거른다 | 숨은 몬스터와 같은 방법이다. 한 함수가 줍기, 바닥 컨테이너, 물건 숨기기를 함께 막고 id 형식은 그대로다 |
+| 숨은 물건의 이름 지목: 거르지 않는다 | 원본 `find_obj`가 `OHIDDN`을 보지 않는다(`object.c:134-161`) |
+| 숨은 물건과 투명체 감지: `PDINVI`여도 숨은 물건은 id로 찾지 못한다 | 방 목록이 `PDINVI` 관찰자에게도 숨은 물건을 보내지 않는다. id 지목은 목록에 보인 것을 고르는 수단이다 |
+| 장면물의 id 지목: `OSCENE`을 거르지 않는다 | 월드의 장면물은 모두 `ONOTAK`이 함께 있어 줍기와 숨기기가 이미 거부된다. 누구나 이름으로 쓰는 물건이라 숨은 정보가 아니다. 거르면 장면물 컨테이너를 id로 쓰는 길만 없어진다 |
+| 보이다가 숨은 물건: 목록에서 받은 id여도 숨은 뒤에는 거부한다 | 새 방 목록이 버튼을 없앤다. 그 직전에 누른 요청만 거부되고, 이때의 없음 문구는 화면과 맞다 |
+| 숨은 물건의 거부 문구: 각 명령의 없음 문구를 그대로 쓴다 | 다른 문구를 주면 그 id에 숨은 물건이 있다는 것이 드러난다 |

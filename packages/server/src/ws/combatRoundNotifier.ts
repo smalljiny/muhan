@@ -14,10 +14,11 @@ import { sendDeathInventory, sendDeathRoomView } from './deathDropNotice.js'
 import { settleWarDefeat } from './familyWarDeath.js'
 import { killQuestEventsFor } from './killQuestEvents.js'
 import { sendRevivalNotice } from './revivalNotice.js'
-import { safeLogError, type SafeLogError } from './isolate.js'
+import { safeLogDebug, safeLogError, type SafeLogError } from './isolate.js'
 import { broadcastToObservers } from './observerBroadcast.js'
 import type { PresenceBroadcaster } from './presenceBroadcaster.js'
 import type { SendToRoom } from './roomBroadcast.js'
+import { weaponDropEvents } from './weaponDropNotice.js'
 import { sendDeathNotice } from './worldNotice.js'
 
 /**
@@ -32,7 +33,8 @@ import { sendDeathNotice } from './worldNotice.js'
  *      마킹이 상태를 포함한 최종 스냅샷이 된다.
  *   1. 생존한 상태 변경자 되쓰기(전송 없음)
  *   1'. 경험치 흡수가 발동했으면 싸운 방에서 표적을 뺀 점유자에게 `combat:drainObserved`(원본이 피해보다 먼저 알린다)
- *   2. 라운드 수신자 각자에게 수신자별 투영 `combat:round`
+ *   2. 라운드 수신자 각자에게 수신자별 투영 `combat:round`. 반격에서 무기를 떨어뜨린 사람에게는 그 바로 뒤에
+ *      `inventory:updated` → `combat:weaponDropped`를 보낸다. 세 전송은 각각 격리한다.
  *   3. 상태 변경자 ∪ 흡수로 경험치를 잃은 표적 ∪ 경험치 수령자에게 `character:stats` 1건씩(최신 라이브 문서에서 변환).
  *      처치 임무를 받은 사람에게는 그 바로 뒤에 임무 이벤트를 보낸다. 수집기 범위가 몬스터마다 열려 처치마다 한
  *      번이고, 꺼내면 비워지는 것은 추가 방어다. 스탯과 따로 격리해, 스탯 전송이 던져도 보낸다.
@@ -66,7 +68,7 @@ import { sendDeathNotice } from './worldNotice.js'
  */
 
 /** 통지기 logger seam — presence 방송기와 같은 `EntryLogger['error']`(라이브 월드 묶음 logger와 호환). */
-type CombatRoundNotifierLogger = Pick<EntryLogger, 'error'>
+type CombatRoundNotifierLogger = Pick<EntryLogger, 'error' | 'debug'>
 
 export interface CombatRoundNotifierDeps extends RoomViewSources {
   /** 라이브 캐릭터 단일 출처 — 되쓰기·스탯 변환·이동 알림마다 다시 읽는다. `list`가 없으면 사망 공지 생략(OQ4). */
@@ -163,6 +165,15 @@ function sendDrainObserved(ctx: RoundContext, report: CombatRoundReport): void {
   })
 }
 
+/** (2) 이번 라운드 반격에서 무기를 떨어뜨린 사람이면 본인에게 알린다. */
+function sendWeaponDrop(ctx: RoundContext, report: CombatRoundReport, characterId: string): void {
+  const counter = report.counters.find((entry) => entry.characterId === characterId)
+  if (counter === undefined) return
+  for (const event of weaponDropEvents(counter.outcome, { refresh: true })) {
+    isolate(ctx, characterId, 'weapon-drop', () => ctx.deps.sendToCharacter(characterId, event))
+  }
+}
+
 /** (3) 되쓰기 뒤 최신 문서에서 변환한다 — 사망자는 부활 후 값이 나간다. */
 function sendStats(ctx: RoundContext, characterId: string): void {
   const live = readLive(ctx, characterId, 'stats')
@@ -200,6 +211,7 @@ function revivalStep(ctx: RoundContext, characterId: string, from: RoomNode): vo
       resolveCharacterName: deps.resolveCharacterName,
       resolveActorFlags: deps.resolveActorFlags,
       resolveSightTraits: deps.resolveSightTraits,
+      resolveKnownRoom: deps.resolveKnownRoom,
       currentHour: deps.currentHour,
       presence: deps.presence,
       sendToCharacter: deps.sendToCharacter,
@@ -238,6 +250,34 @@ function deathInventoryStep(ctx: RoundContext, characterId: string): void {
   sendDeathInventory(ctx.deps, characterId, live)
 }
 
+/**
+ * 라운드 1건의 진단 필드 — `creatureHp`·`targetHp`는 라운드가 끝난 시점 값이다. 표적이 죽은 라운드의
+ * `targetHp`는 부활한 뒤의 체력이므로 `playerDeaths`와 함께 읽는다.
+ */
+function roundLogFields(ctx: RoundContext, report: CombatRoundReport): Record<string, unknown> {
+  const { creature, incoming } = report
+  return {
+    roomId: report.room.roomId,
+    creatureInstanceId: creature.instanceId,
+    creatureName: creature.name,
+    creatureHp: creature.hpcur,
+    targetId: report.targetId,
+    incoming:
+      incoming.kind === 'melee'
+        ? { kind: 'melee', hit: incoming.outcome.hit, damage: incoming.outcome.damage }
+        : incoming,
+    targetHpBefore: report.statsBefore.get(report.targetId)?.hpCurrent,
+    targetHp: ctx.deps.combatRegistry.get(report.targetId)?.hpCurrent,
+    counters: report.counters.map(({ characterId, outcome }) => ({
+      characterId,
+      hit: outcome.hit,
+      damage: outcome.damage,
+    })),
+    monsterDied: report.monsterDied,
+    playerDeaths: report.playerDeaths,
+  }
+}
+
 /** §3.4 0~5단계를 순서대로 실행한다. 단계 안에서는 수신자 단위로 격리한다. */
 function notifyRound(ctx: RoundContext, report: CombatRoundReport): void {
   const { deps } = ctx
@@ -253,6 +293,7 @@ function notifyRound(ctx: RoundContext, report: CombatRoundReport): void {
   if (report.expDrained !== null) sendDrainObserved(ctx, report)
   for (const id of audience.roundRecipients) {
     isolate(ctx, id, 'round', () => deps.sendToCharacter(id, projectCombatRound(report, id)))
+    isolate(ctx, id, 'weapon-drop', () => sendWeaponDrop(ctx, report, id))
   }
   // 임무 결과를 받은 사람은 경험치 수령자이기도 해서 늘 스탯 수신자에 든다.
   const quests = deps.takeKillQuests()
@@ -277,9 +318,12 @@ export function createCombatRoundNotifier(
   deps: CombatRoundNotifierDeps,
 ): (report: CombatRoundReport) => void {
   const logError = safeLogError(deps.logger)
+  const logDebug = safeLogDebug(deps.logger)
   return (report) => {
     try {
-      notifyRound({ deps, logError, missingLogged: new Set(), now: deps.now() }, report)
+      const ctx = { deps, logError, missingLogged: new Set<string>(), now: deps.now() }
+      logDebug(() => roundLogFields(ctx, report), '전투 라운드')
+      notifyRound(ctx, report)
     } catch (err) {
       // 최후 방어선 — 집합 계산·수집분 조회 등 수신자 단위 격리 밖에서 난 예외.
       logError(

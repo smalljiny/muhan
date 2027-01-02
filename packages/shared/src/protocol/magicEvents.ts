@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { itemDeliverySchema } from './delivery.js'
+import { healthBarSchema } from './healthBar.js'
 import { occupantRefShape } from './occupantRef.js'
 
 /**
@@ -159,6 +160,7 @@ const LIGHT_SELF_ONLY = { path: ['target'], message: '발광(light)은 self 대�
 // 주문 시전 본인 결과 — progress:cast가 시전 판정까지 간 경우 **본인에게만** 1회 발생시킨다(핸들러 반환).
 // outcome으로 결과 형태를 가른다(오라클 magic1.c 문구에 대응 — 표시는 클라 describeEvent 담당).
 // - hit: 몬스터 대상 시전. targetName은 대상 표시 이름, damage는 준 피해, killed는 이번 시전으로 처치했는지.
+//   targetHealth는 맞은 뒤 대상의 체력 막대다(v95). 명중에만 있는 갈래라 null이 없다.
 // - self: 자기대상 시전. damage는 준 피해, clampedToOne은 HP가 1에서 멈췄는지(자기대상은 사망이 없다).
 // - failed: 주문 실패(magic8.c spell_fail). mage-only: 도술사 전용 주문(tier5)을 다른 클래스가 시전.
 // - restored: 지원 주문(회복·치유) 성공. target은 자기·플레이어·방 전체, effect는 supportEffectSchema다.
@@ -175,6 +177,7 @@ export const magicCastEventSchema = z.discriminatedUnion('outcome', [
     targetName: z.string().min(1),
     damage: z.int(),
     killed: z.boolean(),
+    targetHealth: healthBarSchema,
     ...deliveryField,
   }),
   z.strictObject({

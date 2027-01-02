@@ -346,8 +346,8 @@ function buildHarness(creature: CreatureInstance): AttackHarness {
 }
 
 /**
- * 소켓을 connect→hello→ready→characterList→prompt→selectCharacter→entered→world:room→inventory:snapshot
- * →character:spells→character:stats까지 왕복시킨다(형제 스위트 `enterWorld` 미러 — 배치가 발생시키는 여분 `world:room`·진입 인벤
+ * 소켓을 connect→hello→ready→characterList→selectCharacter→entered→world:room→inventory:snapshot
+ * →character:spells→character:stats→combat:state까지 왕복시킨다(형제 스위트 `enterWorld` 미러 — 배치가 발생시키는 여분 `world:room`·진입 인벤
  * 스냅샷 `inventory:snapshot{reason:'entry'}`·진입 스탯 스냅샷 `character:stats` 프레임을 명시 소비하고,
  * 두 스냅샷은 `inventory`·`stats`로 돌려준다).
  */
@@ -366,13 +366,13 @@ async function enterWorld(
   await reader.next() // system:hello
   client.send(JSON.stringify({ type: 'system:ready', protocolVersion: PROTOCOL_VERSION }))
   await reader.next() // session:characterList
-  await reader.next() // session:prompt(selectCharacter)
   client.send(JSON.stringify({ type: 'session:selectCharacter', characterId }))
   const entered = await reader.next() // session:entered
   const room = await reader.next() // world:room(배치 통지)
   const inventory = await reader.next() // inventory:snapshot{reason:'entry'}(진입 인벤 동기화)
   await reader.next() // character:spells(배운 주문 목록)
   const stats = await reader.next() // character:stats(진입 스탯 스냅샷)
+  await reader.next() // combat:state(진입 싸움 상태)
   return { reader, entered, room, inventory, stats }
 }
 
@@ -477,6 +477,7 @@ describe('공격 end-to-end (실 소켓 · 실 월드 틱)', () => {
       creatures: [{ instanceId: CREATURE_ID, name: CREATURE_NAME }],
     })
     await waitFor(() => h.room.occupants.has(CHAR))
+    expect(h.app.creatureLedgerCount()).toBe(0)
 
     // ── 2) 타격 — 방 목록에 보인 그 이름으로 지목한다. `id`를 실어 보낸다: 상태 이벤트가 상관 키를
     //      반향하지 **않는다**는 아래 단언은 명령에 id가 있어야 의미를 갖는다(없으면 자동 통과다).
@@ -493,6 +494,8 @@ describe('공격 end-to-end (실 소켓 · 실 월드 틱)', () => {
       critical: false,
       fumble: false,
     })
+    // 공격이 쌓은 원장이 보인다 — app이 전투와 같은 원장을, 부를 때마다 읽는다.
+    expect(h.app.creatureLedgerCount()).toBe(1)
     // 상태 이벤트라 상관 키를 반향하지 않는다(progress:trained·progress:studied 선례).
     // 명령에 id: 'atk-1'을 실었는데도 없어야 한다.
     expect(attacked).not.toHaveProperty('correlationId')
@@ -513,6 +516,12 @@ describe('공격 end-to-end (실 소켓 · 실 월드 틱)', () => {
       level: CHAR_LEVEL,
       experience: CHAR_EXPERIENCE, // 생존 = 보상 없음.
       hpCurrent: CHAR_HP, // 몬스터가 반격하지 않으므로 공격자 HP는 불변이다.
+    })
+    // 살아남은 몬스터가 공격자를 적으로 두어 싸움 상태가 바뀐다.
+    expect(await s.reader.next()).toEqual({
+      type: 'combat:state',
+      fighting: true,
+      opponentIds: [CREATURE_ID],
     })
 
     // 몬스터는 살아남았고 실제로 피해를 입었다(라이브 방 노드 관측 — 프레임의 died:false와 일치).
@@ -569,6 +578,8 @@ describe('공격 end-to-end (실 소켓 · 실 월드 틱)', () => {
     // 라이브 방 노드에서도 제거됐다 — 프레임이 비어 있는 이유가 표시 필터가 아니라 실제 제거임을
     // 구분한다(`roomView`는 hpcur<=0도 거르므로 프레임만으로는 둘이 구별되지 않는다).
     expect(h.room.creatures).toHaveLength(0)
+    // 죽은 몬스터의 원장도 지워졌다.
+    expect(h.app.creatureLedgerCount()).toBe(0)
   })
 
   it('같은 방의 두 번째 소켓이 combat:observed → world:room을 받고, 공격자는 combat:observed를 받지 않는다', async () => {
@@ -650,6 +661,11 @@ describe('공격 end-to-end (실 소켓 · 실 월드 틱)', () => {
     expect(await s.reader.next()).toMatchObject({ type: 'combat:attacked', hit: true, died: false })
     const before = await s.reader.next()
     expect(before).toMatchObject({ type: 'character:stats', hpCurrent: CHAR_HP })
+    expect(await s.reader.next()).toEqual({
+      type: 'combat:state',
+      fighting: true,
+      opponentIds: [CREATURE_ID],
+    })
 
     // ── 2) 월드 틱 진행 — 쿨다운(1초)을 넉넉히 넘긴다. ───────────────────────────
     const ticks = ATTACK_COOLDOWN_INTERVAL + 5

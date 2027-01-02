@@ -113,7 +113,7 @@ async function enterAndSync(
     const event = serverEventSchema.parse(JSON.parse(String(data)))
     if (event.type === 'system:hello') {
       ws.send(JSON.stringify({ type: 'system:ready', protocolVersion: PROTOCOL_VERSION }))
-    } else if (event.type === 'session:prompt') {
+    } else if (event.type === 'session:characterList') {
       ws.send(JSON.stringify({ type: 'session:selectCharacter', characterId: a.character._id }))
     } else if (event.type === 'session:entered' || event.type === 'session:resumed') {
       ws.send(JSON.stringify({ type: 'alias:list', purpose: 'sync', id: 'sync-1' }))

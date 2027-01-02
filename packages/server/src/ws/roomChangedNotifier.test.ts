@@ -140,9 +140,12 @@ describe('createRoomChangedNotifier', () => {
       name: '',
       longDesc: '',
       exits: [],
+      exitPlaces: [],
       occupants: [],
       items: [],
       creatures: [],
+      trainingClass: null,
+      services: [],
       obscured: 'blind',
       refresh: true,
     })

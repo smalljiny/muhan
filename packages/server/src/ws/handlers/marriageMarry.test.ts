@@ -312,6 +312,95 @@ describe('createMarryHandler — 성혼(M12)', () => {
   })
 })
 
+describe('createMarryHandler — 공지의 대기시간', () => {
+  type Setup = ReturnType<typeof setupMarriage>
+  const marry = (h: Setup, target = BRIDE_NAME) =>
+    h.fire(createMarryHandler, GROOM, { type: 'marriage:marry', target, id: 'm1' })
+
+  /** 신랑이 `NOW`에 공지를 냈고 그 뒤 `seconds`초가 지났다. */
+  function noticed(seconds: number, options: MarriageSetupOptions = {}): Setup {
+    const h = setupMarriage(options)
+    h.deps.noticeCooldown.record(GROOM, NOW)
+    h.now.mockReturnValue(NOW + seconds)
+    return h
+  }
+
+  it.each([
+    [0, '60초동안 기다리세요.'],
+    [59, '1초만 기다리세요.'],
+  ])('공지를 내고 %i초 뒤의 성혼은 아무것도 바꾸지 않고 거부한다', (seconds, message) => {
+    const h = noticed(seconds, BRIDE_PROPOSED)
+
+    expect(marry(h)).toEqual(rejected(message))
+
+    expect([h.spouseOf(GROOM), h.spouseOf(BRIDE)]).toEqual([undefined, undefined])
+    expect(h.ledger.proposalOf(BRIDE)).toBe(GROOM)
+    expect(h.sent).toEqual([])
+    expect(h.markCharacterDirty).not.toHaveBeenCalled()
+  })
+
+  it('거부된 시도는 대기시간을 늘리지 않아 60초에는 성혼한다', () => {
+    const h = noticed(30, BRIDE_PROPOSED)
+    expect(marry(h)).toEqual(rejected('30초동안 기다리세요.'))
+
+    h.now.mockReturnValue(NOW + 60)
+
+    expect(marry(h)).toEqual([result({ kind: 'accepted', name: BRIDE_NAME }), MARRIED])
+    expect([h.spouseOf(GROOM), h.spouseOf(BRIDE)]).toEqual([BRIDE_NAME, GROOM_NAME])
+  })
+
+  it('성혼은 받은 사람의 대기시간만 시작하고 시계를 한 번만 읽는다', () => {
+    const h = setupMarriage(BRIDE_PROPOSED)
+
+    marry(h)
+
+    expect(h.now).toHaveBeenCalledTimes(1)
+    expect(h.deps.noticeCooldown.remaining(GROOM, NOW)).toBe(60)
+    expect(h.deps.noticeCooldown.remaining(BRIDE, NOW)).toBe(0)
+  })
+
+  it('청혼한 사람이 대기 중이어도 받는 사람은 성혼한다', () => {
+    const h = setupMarriage(BRIDE_PROPOSED)
+    h.deps.noticeCooldown.record(BRIDE, NOW)
+
+    expect(marry(h)).toEqual([result({ kind: 'accepted', name: BRIDE_NAME }), MARRIED])
+  })
+
+  describe.each<{
+    name: string
+    options?: MarriageSetupOptions
+    target?: string
+    events: readonly unknown[]
+  }>([
+    { name: '청혼', events: [result({ kind: 'proposed', name: BRIDE_NAME })] },
+    {
+      name: '청혼 취소',
+      options: { proposals: [[GROOM, BRIDE]] },
+      events: [result({ kind: 'proposalCancelled' })],
+    },
+    {
+      name: '원래 판정의 거부',
+      options: BRIDE_PROPOSED,
+      target: '없는이름',
+      events: rejected(MARRIAGE_TEXT.notFound),
+    },
+  ])('$name', ({ options, target, events }) => {
+    it('대기 중에도 그대로 되고 남은 시간을 바꾸지 않는다', () => {
+      const h = noticed(30, options)
+
+      expect(marry(h, target)).toEqual(events)
+      expect(h.deps.noticeCooldown.remaining(GROOM, NOW + 30)).toBe(30)
+    })
+
+    it('대기시간을 시작하지 않는다', () => {
+      const h = setupMarriage(options)
+
+      expect(marry(h, target)).toEqual(events)
+      expect(h.deps.noticeCooldown.remaining(GROOM, NOW)).toBe(0)
+    })
+  })
+})
+
 describe('createMarryHandler — 대소문자만 다른 이름', () => {
   const LOWER: Person = { _id: 'lower', name: 'kim', gender: FEMALE }
   const UPPER: Person = { _id: 'upper', name: 'Kim', gender: FEMALE }

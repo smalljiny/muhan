@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>게시판</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<style>
+body{margin:0;background:#0B0E13}
+a{color:#7FD4DC}a:hover{color:#F4F6FA}
+.app button,.app input,.app textarea{font:inherit}
+.app button:not(:disabled){cursor:pointer}
+.app button:not(:disabled):hover,.app a:hover{filter:brightness(1.25)}
+form:focus-within{border-color:#F2D35E!important}
+.app :focus-visible{outline:2px solid #F2D35E;outline-offset:2px}
+@keyframes blink{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.app *{animation:none!important}}
+@media (max-width:1080px){.body{grid-template-columns:minmax(0,1fr)!important}.desk{display:none!important}.mob{display:flex!important}.side{display:none!important}.side[data-open="1"]{display:flex!important;position:absolute;left:0;right:0;bottom:0;max-height:72%;z-index:5;border-top:2px solid #F4F6FA!important}.app button{min-height:44px}.log{padding:12px 14px!important}.drawer{max-height:210px;overflow-y:auto}}
+</style>
+</helmet>
+<div class="app" style="position: relative; height: 100vh; min-height: 620px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; background: #0B0E13; color: #CDD3DC; font-family: 'Nanum Gothic Coding', 'D2Coding', Menlo, monospace; font-size: 16px; line-height: 1.6">
+<header style="flex: none; height: 48px; padding: 0 16px; display: flex; align-items: center; gap: 16px; background: #0B0E13; border-bottom: 1px solid #2A323E">
+<svg viewBox="0 0 65 16" role="img" aria-label="무한대전" shape-rendering="crispEdges" style="height: 18px; width: 73px; flex: none"><path fill="#F2D35E" d="M2 0h10v2h-10zM2 5h10v2h-10zM2 0h2v7h-2zM10 0h2v7h-2zM0 9h14v2h-14zM6 9h2v7h-2zM19 0h4v1h-4zM17 2h8v1h-8zM18 4h6v1h-6zM18 8h6v1h-6zM18 4h2v5h-2zM22 4h2v5h-2zM27 0h2v10h-2zM29 4h2v2h-2zM19 11h2v5h-2zM19 14h11v2h-11zM34 2h2v11h-2zM34 2h6v2h-6zM34 11h6v2h-6zM42 0h2v16h-2zM46 0h2v16h-2zM42 7h6v2h-6zM51 1h8v2h-8zM54 3h2v2h-2zM52 5h2v2h-2zM56 5h2v2h-2zM51 7h2v2h-2zM57 7h2v2h-2zM62 0h2v11h-2zM59 4h3v2h-3zM53 12h2v4h-2zM53 14h11v2h-11z"></path></svg>
+<span class="desk" style="color: #8F99A8; font-size: 14px">{{ roomName }}</span>
+<span style="margin-left: auto; color: #8FD694; font-size: 14px; white-space: nowrap">연결됨</span>
+<button class="desk" type="button" onClick="{{ openOptions }}" style="min-height: 34px; padding: 0 10px; background: transparent; color: #CDD3DC; border: 1px solid #2A323E; font-size: 14px">설정</button>
+<a class="desk" href="Select.dc.html" style="color: #CDD3DC; font-size: 14px; text-decoration: none; padding: 6px 10px; border: 1px solid #2A323E">끝</a>
+</header>
+<div class="mob" style="display: none; flex: none; gap: 14px; padding: 8px 14px; font-size: 14px; border-bottom: 1px solid #2A323E">
+<div style="flex: 1; display: flex; flex-direction: column; gap: 3px"><span>체력 <b style="color: {{ hpColor }}">{{ hp }}</b>/380</span><span aria-hidden="true" style="height: 6px; background: #232A35; display: block"><span style="display: block; height: 6px; width: {{ hpPct }}; background: {{ hpColor }}"></span></span></div>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 3px"><span>도력 <b style="color: #8DB4FF">{{ mp }}</b>/120</span><span aria-hidden="true" style="height: 6px; background: #232A35; display: block"><span style="display: block; height: 6px; width: {{ mpPct }}; background: #8DB4FF"></span></span></div>
+</div>
+<div class="body" style="flex: 1; min-height: 0; display: grid; grid-template-columns: 272px minmax(0, 1fr) 296px">
+
+<aside class="side" aria-label="나" data-open="{{ meOpen }}" style="opacity: {{ sideOp }}; pointer-events: {{ sidePe }}; min-height: 0; overflow-y: auto; box-sizing: border-box; padding: 18px 16px; display: flex; flex-direction: column; gap: 22px; background: #10141B; border-right: 1px solid #2A323E">
+<button class="mob" type="button" onClick="{{ closePanel }}" style="display: none; flex: none; align-items: center; justify-content: center; background: #1B222C; color: #CDD3DC; border: 1px solid #2A323E">닫기</button>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h2 style="margin: 0; font-size: 20px; line-height: 1.3; color: #F4F6FA">가람</h2>
+<span style="font-size: 14px; color: #8F99A8">Lv.72 검사 · 검성</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 5px">
+<div style="display: flex; justify-content: space-between"><span>체력</span><span><b style="color: {{ hpColor }}">{{ hp }}</b> / 380</span></div>
+<div aria-hidden="true" style="display: flex; gap: 2px"><sc-for list="{{ hpCells }}" as="c" hint-placeholder-count="20"><span style="flex: 1; height: 14px; background: {{ c.bg }}"></span></sc-for></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 5px">
+<div style="display: flex; justify-content: space-between"><span>도력</span><span><b style="color: #8DB4FF">{{ mp }}</b> / 120</span></div>
+<div aria-hidden="true" style="display: flex; gap: 2px"><sc-for list="{{ mpCells }}" as="c" hint-placeholder-count="20"><span style="flex: 1; height: 14px; background: {{ c.bg }}"></span></sc-for></div>
+</div>
+</div>
+<dl style="margin: 0; display: grid; grid-template-columns: 1fr auto; row-gap: 3px; font-size: 15px">
+<dt style="color: #8F99A8">경험치</dt><dd style="margin: 0">{{ exp }}</dd>
+<dt style="color: #8F99A8">돈</dt><dd style="margin: 0; color: #F2D35E">{{ gold }}냥</dd>
+<dt style="color: #8F99A8">힘 / 민첩 / 맷집</dt><dd style="margin: 0">21 / 18 / 19</dd>
+<dt style="color: #8F99A8">지식 / 신앙심</dt><dd style="margin: 0">11 / 13</dd>
+</dl>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h3 style="margin: 0; font-size: 14px; color: #8F99A8; font-weight: 400">소지품</h3>
+<sc-for list="{{ bag }}" as="it" hint-placeholder-count="3"><button type="button" onClick="{{ it.pick }}" style="display: flex; align-items: center; justify-content: space-between; min-height: 36px; padding: 0 10px; background: {{ it.bg }}; color: #CDD3DC; border: 1px solid {{ it.bd }}; text-align: left"><span>{{ it.name }}</span><span style="color: #8F99A8">{{ it.count }}</span></button></sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h3 style="margin: 0; font-size: 14px; color: #8F99A8; font-weight: 400">착용 장비</h3>
+<dl style="margin: 0; display: grid; grid-template-columns: 48px 1fr; row-gap: 3px; font-size: 15px">
+<dt style="color: #8F99A8">무기</dt><dd style="margin: 0">청홍검</dd>
+<dt style="color: #8F99A8">몸</dt><dd style="margin: 0">강철 용 비늘 갑옷</dd>
+<dt style="color: #8F99A8">방패</dt><dd style="margin: 0">황금 용의 방패</dd>
+<dt style="color: #8F99A8">발</dt><dd style="margin: 0">사피 장화</dd>
+</dl>
+</div>
+</aside>
+
+<section aria-label="게임 화면" style="min-width: 0; min-height: 0; display: flex; flex-direction: column">
+<div role="group" aria-label="보기" style="flex: none; display: flex; gap: 4px; padding: 0 12px; border-bottom: 1px solid #2A323E">
+<sc-for list="{{ tabs }}" as="t" hint-placeholder-count="3"><button type="button" aria-pressed="{{ t.on }}" onClick="{{ t.pick }}" style="min-height: 40px; padding: 0 14px; background: transparent; border: 0; border-bottom: 2px solid {{ t.line }}; color: {{ t.color }}">{{ t.label }}</button></sc-for>
+</div>
+<div class="log" role="log" aria-label="기록" tabindex="0" ref="{{ logRef }}" style="flex: 1; min-height: 0; overflow-y: auto; padding: 18px 28px">
+<div style="max-width: 860px; min-height: 100%; margin: 0 auto; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px">
+<sc-for list="{{ log }}" as="l" hint-placeholder-count="8">
+<sc-if value="{{ l.isRoom }}" hint-placeholder-val="{{ false }}"><div style="margin: 12px 0 8px; display: flex; flex-direction: column; gap: 10px">
+<div style="border-top: 2px solid {{ l.rule }}; background: {{ l.band }}; padding: 5px 14px; display: flex; flex-wrap: wrap; column-gap: 20px; align-items: baseline"><h2 style="margin: 0; font-size: 18px; line-height: 1.6; color: {{ l.nameColor }}">{{ l.name }}</h2><span style="font-size: 14px; color: {{ l.exitColor }}">{{ l.exits }}</span></div>
+<p style="margin: 0; padding: 0 14px; white-space: pre-line; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.75; color: {{ l.descColor }}">{{ l.desc }}</p>
+</div></sc-if>
+<sc-if value="{{ l.isCmd }}" hint-placeholder-val="{{ false }}"><div style="margin-top: 10px; padding: 0 14px; color: #8F99A8"><span aria-hidden="true" style="color: #F2D35E">&gt; </span>{{ l.text }}</div></sc-if>
+<sc-if value="{{ l.isBlock }}" hint-placeholder-val="{{ false }}"><section aria-label="{{ l.title }}" style="margin: 10px 0; border: 1px solid #3A4554; background: #10141B">
+<div style="padding: 7px 14px; display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 20px; background: #1B222C"><h3 style="margin: 0; font-size: 16px; line-height: 1.6; color: #F4F6FA">{{ l.title }}</h3><span style="font-size: 14px; line-height: 26px; color: #AEB6C2">{{ l.note }}</span></div>
+<sc-for list="{{ l.rows }}" as="r" hint-placeholder-count="0"><button type="button" onClick="{{ r.act }}" style="width: 100%; min-height: 42px; padding: 6px 14px; display: flex; flex-wrap: wrap; align-items: center; column-gap: 14px; background: {{ r.bg }}; color: {{ r.color }}; border: 0; border-top: 1px solid #232A35; text-align: left"><span style="flex: 1 1 150px; min-width: 0; word-break: keep-all">{{ r.name }}</span><span style="flex: none; font-size: 14px; color: #8F99A8">{{ r.meta }}</span><span style="flex: none; min-width: 84px; text-align: right; color: {{ r.valueColor }}">{{ r.value }}</span></button></sc-for>
+<sc-if value="{{ l.body }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 14px; white-space: pre-line; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.75">{{ l.body }}</p></sc-if>
+<sc-if value="{{ l.hasActs }}" hint-placeholder-val="{{ false }}"><div style="padding: 8px 14px 10px; display: flex; flex-wrap: wrap; gap: 6px; border-top: 1px solid #232A35"><sc-for list="{{ l.acts }}" as="a" hint-placeholder-count="0"><button type="button" onClick="{{ a.act }}" style="min-height: 36px; padding: 0 12px; background: #1B222C; color: #F2D35E; border: 1px solid #3A4554">{{ a.label }}</button></sc-for></div></sc-if>
+</section></sc-if>
+<sc-if value="{{ l.isLine }}" hint-placeholder-val="{{ true }}"><div style="padding: 0 14px; display: grid; grid-template-columns: 56px minmax(0, 1fr)"><span style="color: {{ l.tagColor }}; font-size: 14px; line-height: 26px">{{ l.tag }}</span><span style="color: {{ l.color }}; font-weight: {{ l.weight }}; word-break: keep-all; overflow-wrap: anywhere">{{ l.text }}</span></div></sc-if>
+</sc-for>
+</div>
+</div>
+<div style="flex: none; border-top: 2px solid {{ barColor }}; background: #10141B; padding: 10px 16px 14px">
+<div style="max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px">
+<sc-if value="{{ composing }}" hint-placeholder-val="{{ false }}"><form onSubmit="{{ sendDraft }}" style="margin: 0; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 20px"><b style="color: #F2D35E">{{ draftTitle }}</b><span style="font-size: 14px; line-height: 26px; color: {{ draftCountColor }}">{{ draftCount }}</span></div>
+<sc-if value="{{ needsTitle }}" hint-placeholder-val="{{ false }}"><label style="display: flex; align-items: center; gap: 10px; padding: 0 14px; background: #0B0E13; border: 1px solid #3A4554"><span style="color: #8F99A8">제목</span><input value="{{ draftSubject }}" onChange="{{ typeSubject }}" maxlength="20" autocomplete="off" style="flex: 1; min-width: 0; height: 44px; background: transparent; border: 0; color: #F4F6FA; caret-color: #F2D35E; outline: none"></label></sc-if>
+<textarea aria-label="내용" value="{{ draftText }}" onChange="{{ typeDraft }}" onKeyDown="{{ draftKeys }}" rows="8" spellcheck="false" placeholder="내용을 쓰세요" style="box-sizing: border-box; width: 100%; resize: vertical; padding: 12px 14px; background: #0B0E13; border: 1px solid #3A4554; color: #F4F6FA; caret-color: #F2D35E; font: inherit; font-size: 17px; line-height: 1.7"></textarea>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><span style="flex: 1 1 220px; font-size: 14px; color: #8F99A8; word-break: keep-all">새 줄에 마침표(.)만 쓰고 Enter를 눌러도 {{ draftVerb }}.</span><button type="button" onClick="{{ dropDraft }}" style="min-height: 40px; padding: 0 14px; background: #1B222C; color: #CDD3DC; border: 1px solid #3A4554">그만두기</button><button type="submit" disabled="{{ draftEmpty }}" style="min-height: 40px; padding: 0 16px; background: {{ sendBg }}; color: {{ sendColor }}; border: 0; font-weight: 700">{{ draftSend }}</button></div>
+</form></sc-if>
+<sc-if value="{{ notComposing }}" hint-placeholder-val="{{ true }}">
+<sc-if value="{{ drawer }}" hint-placeholder-val="{{ false }}"><div role="group" aria-label="주문 고르기" class="drawer" style="display: flex; flex-direction: column; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid #2A323E">
+<sc-for list="{{ spellGroups }}" as="g" hint-placeholder-count="3"><div style="display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: start"><span style="font-size: 14px; line-height: 36px; color: #8F99A8">{{ g.title }}</span><div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{ g.rows }}" as="p" hint-placeholder-count="4"><button type="button" disabled="{{ p.off }}" onClick="{{ p.pick }}" style="min-height: 36px; padding: 0 10px; display: flex; align-items: center; gap: 8px; background: {{ p.bg }}; color: {{ p.color }}; border: 1px solid {{ p.bd }}"><span>{{ p.name }}</span><span style="font-size: 14px; color: {{ p.costColor }}">{{ p.cost }}</span></button></sc-for></div></div></sc-for>
+<span style="font-size: 14px; color: #8F99A8">숫자는 쓰는 도력입니다. 지금 도력으로 쓸 수 없는 주문은 흐리게 보입니다.</span>
+</div></sc-if>
+<div class="mob" aria-label="출구" role="group" style="display: none; gap: 6px; overflow-x: auto"><sc-for list="{{ exitChips }}" as="e" hint-placeholder-count="4"><button type="button" onClick="{{ e.go }}" style="flex: none; min-width: 44px; padding: 0 12px; background: #1B2A6B; color: #F4F6FA; border: 0">{{ e.name }}</button></sc-for></div>
+<div role="group" aria-label="이어 쓸 말" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px">
+<sc-if value="{{ fighting }}" hint-placeholder-val="{{ false }}"><span style="color: #FF8A80; font-weight: 700; padding-right: 6px">교전 중</span></sc-if>
+<button type="button" aria-expanded="{{ drawerOn }}" onClick="{{ toggleDrawer }}" style="min-height: 36px; padding: 0 12px; background: {{ drawerBg }}; color: #A9C4FF; border: 1px solid #4B66A8">주문</button>
+<sc-for list="{{ chips }}" as="c" hint-placeholder-count="4"><button type="button" onClick="{{ c.run }}" style="min-height: 36px; padding: 0 12px; background: #1B222C; color: {{ c.color }}; border: 1px solid #3A4554">{{ c.label }}</button></sc-for>
+<sc-if value="{{ hint }}" hint-placeholder-val="{{ false }}"><span style="font-size: 14px; color: #8F99A8">{{ hint }}</span></sc-if>
+</div>
+<form onSubmit="{{ submit }}" style="margin: 0; display: flex; align-items: center; gap: 10px; background: #0B0E13; border: 1px solid #3A4554; padding: 0 6px 0 14px">
+<label for="cmd" style="color: #F2D35E; font-weight: 700" aria-hidden="true">&gt;</label>
+<input id="cmd" aria-label="명령" ref="{{ inputRef }}" value="{{ cmd }}" onChange="{{ type }}" onKeyDown="{{ keys }}" autocomplete="off" spellcheck="false" placeholder="명령이나 할 말을 쓰세요" style="flex: 1; min-width: 0; height: 46px; background: transparent; border: 0; color: #F4F6FA; caret-color: #F2D35E; outline: none; font-size: 17px">
+<button type="submit" style="min-height: 36px; padding: 0 14px; background: #F2D35E; color: #0B0E13; border: 0; font-weight: 700">보내기</button>
+</form>
+<div class="mob" style="display: none; gap: 8px"><button type="button" onClick="{{ openRoom }}" style="flex: 1; background: #1B222C; color: #CDD3DC; border: 1px solid #2A323E">방</button><button type="button" onClick="{{ openMe }}" style="flex: 1; background: #1B222C; color: #CDD3DC; border: 1px solid #2A323E">나 · 소지품</button><button type="button" onClick="{{ openOptions }}" style="flex: 1; background: #1B222C; color: #CDD3DC; border: 1px solid #2A323E">설정</button></div>
+</sc-if>
+</div>
+</div>
+</section>
+
+<aside class="side" aria-label="방" data-open="{{ roomOpen }}" style="opacity: {{ sideOp }}; pointer-events: {{ sidePe }}; min-height: 0; overflow-y: auto; box-sizing: border-box; padding: 18px 16px; display: flex; flex-direction: column; gap: 22px; background: #10141B; border-left: 1px solid #2A323E">
+<button class="mob" type="button" onClick="{{ closePanel }}" style="display: none; flex: none; align-items: center; justify-content: center; background: #1B222C; color: #CDD3DC; border: 1px solid #2A323E">닫기</button>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<h3 style="margin: 0; font-size: 14px; color: #8F99A8; font-weight: 400">출구</h3>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px"><sc-for list="{{ compass }}" as="d" hint-placeholder-count="12"><button type="button" disabled="{{ d.off }}" aria-hidden="{{ d.blank }}" onClick="{{ d.go }}" style="height: 44px; padding: 0; background: {{ d.bg }}; color: {{ d.color }}; border: 1px solid {{ d.bd }}; visibility: {{ d.vis }}">{{ d.name }}</button></sc-for></div>
+<div style="display: flex; flex-wrap: wrap; gap: 4px"><sc-for list="{{ others }}" as="e" hint-placeholder-count="2"><button type="button" onClick="{{ e.go }}" style="min-height: 36px; padding: 0 12px; background: #1B2A6B; color: #F4F6FA; border: 1px solid #3F55B5">{{ e.name }}</button></sc-for></div>
+</div>
+<sc-for list="{{ groups }}" as="g" hint-placeholder-count="2"><div style="display: flex; flex-direction: column; gap: 6px">
+<h3 style="margin: 0; font-size: 14px; color: #8F99A8; font-weight: 400">{{ g.title }}</h3>
+<sc-for list="{{ g.rows }}" as="m" hint-placeholder-count="2"><button type="button" onClick="{{ m.pick }}" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; padding: 0 10px; background: {{ m.bg }}; color: {{ g.color }}; border: 1px solid {{ m.bd }}; text-align: left"><span>{{ m.label }}</span><span style="font-size: 14px; color: {{ m.noteColor }}; white-space: nowrap">{{ m.note }}</span></button></sc-for>
+</div></sc-for>
+</aside>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"scene":{"editor":"enum","options":["calm","combat","cast","shop","options","board","mail"],"default":"board"},"$preview":{"width":1440,"height":900}}'>
+const ROOMS = {"1001":{"n":"광장","d":"생명의 나무 아래에 펼쳐진 광장이다. 광장의 중앙에는 지존관을 수호하는 관성제군의 신상이 서 있고, 바닥에는 비취빛을 뿜는 벽돌이 깔려 있다. 중간계에서 갓 들어온 자들과 고수들이 모여 문전성시를 이루고 있다.\n생명의 나무가 당신의 몸에 활기를 불어넣어 당신은 새로운 힘이 몸안에서 회복되는것을 느낀다. 돌기둥위에 종족 소개서가 놓여있고, 한편에 표지판이 서 있다.","x":[["서",1003],["위",1014],["밑",1070],["동",1002],["나가는길",49],["휴게실",1007]],"m":[["계석치무",25]],"i":["종족 소개서","표지판"]},"1003":{"n":"서쪽 상가 1층","d":"이곳에 허기진 배를 채울 수 있는 식당들이 즐비하게 널려있다.\n\" 엇.. ! 바로옆에 치료소도 있네... 밥먹다가 체할 염려는 없겠군.. \"","x":[["한식집",1012],["주막",1010],["치료소",1008],["위",1022],["동",1001]],"m":[],"i":[]},"1014":{"n":"본관 2층","d":"각종 검술과 무공을 배울 수 있는 도장들이 위치 해 있는 곳이다. 복도에는 도장으로 들어 갈려는 사람들과 힘기르기를 마친 사람들로 붐빈다.\n\" 윽... 여기도 고수 ... 저기도 고수... 으.. 나도 힘을 길러야지... \"","x":[["서",1022],["자객객잔",1019],["위",1033],["검무관",1017],["국술관",1015],["밑",1001],["동",1021]],"m":[],"i":[]},"1070":{"n":"본관 지하1층","d":"이곳에 죄를 지으면 들어오는 감옥이 있어서인지 돌아다니는 사람이 뜸하다. 가끔 죄를 지은자들을 가두는 철창소리가 들려온다.","x":[["감옥",1073],["위",1001],["대화방",1075],["일대일대화방",1076],["기념품점",4000]],"m":[],"i":[]},"1002":{"n":"동쪽 상가 1층","d":"복도에 많은 사람들이 각자의 볼일을 보기위해 바쁘게 움직이고 있다.\n\" 바쁘다.. 바뻐~~~~ \"\n무한대전의 게시판이 서 있습니다.","x":[["서",1001],["위",1021],["제사장",1006],["전당포",1004],["빈민구제소",1079]],"m":[],"i":["무한대전 게시판"]},"49":{"n":"동쪽대로","d":"많은 사람들이 돌아다니는 동쪽대로이다. 서쪽에서 비취색 돌이 깔린 길이 광장으로 이어지고 있으며, 북쪽과 남쪽으로 뻗어있는 동쪽대로와 연결되고 있다. 지존관의 밝은 빛이 이곳을 감싸고 있어 안전한듯 아이들이 웃음꽃을 피우며 뛰어다니고 있다.","x":[["광장",1001],["남",69],["북",61],["청사화",3351]],"m":[],"i":[]},"1007":{"n":"휴게실","d":"생명의 나무 아래에 있는 조그마한 휴게실입니다. 옆으로 광장이 바라다 보이며, 나무들이 시원스럽게 햇빛을 가려 주고 있습니다. 계속되는 전투로 지친 사람들이 이곳에서 휴식을 취하고 있습니다.\n생명의 나무에서 나오는 기운이 당신의 몸에 힘을 북돋아주는 것이 느껴집니다. 옆의 돌기둥에는 종족소개서와 표지판이 서 있고, 한쪽 구석에는 \"금연\"이라는 글이 붙어 있습니다.\n버그나 건의사항을 적는 게시판이 한쪽에 서 있습니다.","x":[["밖",1001],["무한카페",3]],"m":[],"i":["관리용 게시판","금연","종족 소개서","표지판"]},"1012":{"n":"한식집","d":"구수한 된장국 냄새와 불고기 냄새가 당신을 유혹해 정신을 못차릴 정도이다. 가게안에는 고기는 꿉는 듯한 연기가 자욱하고 그아래에는 사람들이 열심히 고기를 뜯고 있다.","x":[["밖",1003]],"m":[["주인아줌마",1]],"i":["쓰레기통"]},"1010":{"n":"주 막","d":"가계안에 들어오자마자 주모가 쫓아나와 몸을 비비 꼬면서 자리에 앉기를 권하고 있다.\n\" 흥..흥.. 어서오셔요. 이리로.. \"\n옆자리에 도깨비족인듯한 사람이 술을 벌컥벌컥 마시고있다.","x":[["밖",1003]],"m":[["주모",10]],"i":["쓰레기통"]},"1008":{"n":"치료소","d":"상처 입은 영능력자들을 치료할 수 있는 곳이다. 은은한 향기를 풍기는 약이 벽장에 진열되어 있고, 저승과 중간계의 영혼들을 구제한다는 아미타불이 약병들을 정리하고 있다.\n\" 어디가 아파서 이곳에 왔는가.. ? \"","x":[["밖",1003]],"m":[["아미타불",25]],"i":[]},"1022":{"n":"서쪽 상가 2층","d":"다른곳과 마찬가지로 많은 사람들이 북적대는 상가의 복도이다. 옷가지 같은 물품들을 구할 수 있는 가게들이 모여 있다.","x":[["장신구점",1031],["방어구점",1029],["무기점",1077],["위",1051],["밑",1003],["동",1014]],"m":[],"i":[]},"1019":{"n":"자객객잔","d":"중간계의 자객들이 모두 이곳에 모여 자신의 기술과 정보를 교환하고 있다. 암살의 고수들은 조용히 자리에 앉아 술을 마시고 있지만, 갓 들어온 자객들은 자신들의 능력을 올리기 위해 이곳저곳에서 칼부림을 하고 있다 객잔의 한쪽 구석에 일지매가 파천검을 만지작 거리고 있다.","x":[["밖",1014]],"m":[["일지매",1]],"i":[]},"1033":{"n":"본관 3층","d":"각종 도술과 불법을 배울 수 있는 도관들이 위치한 곳이다. 이곳에도 각자의 능력을 올리기 위해 많은 사람들이 북적거리고 있다.","x":[["서",1051],["포도청",1038],["위",1052],["영불사",1036],["밑",1014],["도선관",1034],["동",1050]],"m":[],"i":[]},"1017":{"n":"검무관","d":"이곳은 강한 공격력을 가지고 있는 검술을 배울 수 있는 도관이다. 검술 수련을 위해 많은 빛들이 하늘을 교차하고 불꽃이 번쩍인다. 조심하라...! 잘못하면 당신의 목이 달아 날수도 있다. 이곳에 화산파 검술 장로인 독고패가 앉아 있다.","x":[["밖",1014]],"m":[["독고패",1]],"i":[]},"1015":{"n":"국술관","d":"권법의 고수들이 이곳에서 수련을 하고 있고 도장의 벽에 여러 동작의 권법 자세들이 그려져 있다. 권법가들이 힘을 기르기 위한 기합소리가 여기저기서 들려온다.\n\" 요~~~오.. 빠쑈~~~~ \"\n이곳에 무영각의 고수인 황비홍이 서 있다.","x":[["밖",1014]],"m":[["황비홍",25]],"i":[]},"1021":{"n":"동쪽 상가 2층","d":"많은 영능력자들이 자신들의 돈과 귀금속을 들고 가게를 드나들고 있다. 많은 돈을 가지고 다니면 잃어버릴 염려가 있으니 은행에 입금하는 것이 좋을 것 같다.","x":[["서",1014],["위",1050],["밑",1002],["은행",1027],["수리점",1025],["귀금속점",1023]],"m":[],"i":[]},"2529":{"n":"해적선이 정박한 바닷가","d":"여기는 해적선이 정박해 있는 곳 입니다. 정박해 있는 배로 올라갈 수 있는 나무로 만들어진 다리가 백사장과 연결되어 있으며,배는 무척 낡아 보입니다. 당신이 이곳의 주위를 살피고 있는 동안 무서워 보이는 해적들이 당신의 주위를 감싼채 칼을 들고 당신을 노려 보고 있습니다. \"이봐..여긴 왜 왔지..?\" \"보아하니 탐험가 같은데..가진것을 모두 놓아두고 사라지는게 좋아..\"","x":[["동",2531],["서",2528],["남",2530],["북",2526],["다리",2543]],"m":[["해적",72],["해적",72]],"i":[]},"2531":{"n":"백사장의 남동쪽","d":"백사장의 한편에서 누군가가 불을 지펴 밥을한 흔적이 나 있는 곳입니다. 북쪽으론 해적선이 보이고 있으며,밥을한 흔적을 보아서 그런지는 몰라도 왠지 시장기를 느끼게 됩니다.","x":[["동",2526],["서",2530],["남",2533],["북",2529]],"m":[],"i":[]},"2528":{"n":"해적선 서쪽 백사장","d":"동쪽으론 험상궂게 생긴 사람들이 서성이고 있는 것이 보이며,서쪽으론 많은 나무들이 길을 가로막아 그쪽으론 도저히 갈 수 없어 보입니다. 백사장엔 커다란 발자욱들이 흩어져 있고,백사장의 한편엔 피가 뭍은것 처럼 보이는 붉어진 모래가 있습니다.","x":[["동",2529],["남",2530],["북",2525]],"m":[["모래괴물",64]],"i":[]},"2530":{"n":"백사장의 남서쪽","d":"하얀 백사장이 햇빛을 받아 금빛으로 반짝이는 곳입니다. 조개 껍질과 소라 껍질이 예쁘게 흩어져 있으며,가끔씩 조그만 게들이 모래 밭에서 머리를 내밀며 당신을 조심 스럽게 쳐다 보고 있습니다.","x":[["동",2531],["서",2532],["남",2533],["북",2528]],"m":[],"i":[]},"2526":{"n":"해적선 북쪽 백사장","d":"해적들이 정박한 백사장의 북쪽 입니다. 남쪽에선 해적들이 싸우는 소리와 이야기 소리가 시끄럽게 들려오고 있으며, 바다위엔 배가 떠 있는 것이 보입니다.배 위엔 해골 마크의 깃발이 바람에 흩날리고 있습니다.","x":[["동",2531],["서",2525],["남",2529],["북",2524]],"m":[],"i":[]},"2543":{"n":"배로 놓여진 다리","d":"이곳은 백사장과 배를 연결하는 조그만 다리 입니다. 해적들이 커다란 칼을 뽑아들고 당신을 공격하려 하고,별로 안좋은 느낌이 당신의 뇌리를 스칩니다.다리도 너무 낡아서 빨리 건너지 않는다면 부서져 버릴것만 같습니다.","x":[["동",2544],["서",2529]],"m":[],"i":[]},"2533":{"n":"안개낀 백사장","d":"아름답기는 하지만 왠지 기분이 좋지 않은 곳입니다. 모래 바람이 심하게 불어와 눈을 뜨는것 조차 힘이 들고,신기루로 보이는 많은 것들이 당신의 눈앞에 어른 거리는것 같습니다. 그리고 뭔지 모를 형체들이 당신을 감싸 버리려 합니다.","x":[["동",2522],["서",2532],["남",2535],["북",2530]],"m":[],"i":[]},"2525":{"n":"숲이 보이는 백사장","d":"서쪽으론 여전히 숲이 펼쳐져 있고,동쪽에선 사람들의 목소리가 들려오고 있습니다.숲쪽이라서 그런지 바다쪽의 백사장 보다는 따분한 느낌을 가지게 됩니다.푸른 바다가 보고 싶다는 생각이 당신의 마음을 사로 잡습니다.","x":[["동",2526],["서",2528],["남",2524],["북",2523]],"m":[],"i":[]},"2532":{"n":"숲과 연결된 백사장","d":"이곳은 숲과 연결되어 있는 곳입니다. 모래의 색깔이 서쪽 숲의 나무 그늘 때문인지는 몰라도 유난히 검게 보이며, 서쪽숲은 별로 기분이 좋지는 않지만 상쾌한 바람이 그곳으로 부터 불어와서 이곳까지 오느라 지쳐버린 당신의 땀을 식혀주고 있습니다.","x":[["동",2533],["서",2582],["남",2534],["북",2530]],"m":[],"i":[]},"1077":{"n":"무기점","d":"기본적인 무기들을 구할수 있는 무기점이다. 가끔 아주 강한 재질로 만든 무기가 눈에 띈다. 이곳의 주인인 불호면이 서 있다.\n\" 강한 무기가 필요한가? 그럼 돈이 많이 필요 할것이네.. \" ","x":[["밖",1022]],"m":[],"i":["쓰레기통"]},"1040":{"n":"우체국","d":"다른 플레이어들에게 편지를 보낼 수 있는 우체국이다. 하지만 편지가 영적에너지로 상대방에게 전달되기 때문에 우표와 주소가 필요 없을것 같다. ","x":[["밖",1050]],"m":[],"i":[]},"1050":{"n":"동쪽 상가 3층","d":"다른 곳과 마찬가지로 많은 인파가 몰리는 상가의 복도이다. 특수한 물건을 만들려는 사람들과 편지를 붙이려는 사람들로 복도가 매우 붐비는 모양이다..\n\" 악~~ 어떤놈이 내발을 밟았어...? .. 누구얏~~ \" ","x":[["서",1033],["위",1057],["밑",1021],["대장간",1042],["우체국",1040]],"m":[],"i":[]}};
+const DIRS = ['북서', '북', '북동', '위', '서', '', '동', '', '남서', '남', '남동', '밑'];
+const KIND = {
+  move: ['이동', '#8F99A8', '#AEB6C2'], hit: ['공격', '#8FD694', '#CDD3DC'], hurt: ['피격', '#FF8A80', '#FF8A80'],
+  cast: ['주문', '#8DB4FF', '#CDD3DC'], kill: ['처치', '#F2D35E', '#F2D35E'], say: ['말', '#7FD4DC', '#F4F6FA'], chat: ['잡담', '#7FD4DC', '#A9E3E8'],
+  tell: ['이야기', '#D9A8F0', '#E6C6F5'], sys: ['알림', '#8F99A8', '#AEB6C2'], heal: ['회복', '#8FD694', '#8FD694'], item: ['물건', '#F2D35E', '#CDD3DC'],
+};
+const TAB = { all: null, battle: ['hit', 'hurt', 'kill', 'heal', 'cast'], talk: ['say', 'chat', 'tell'] };
+const SPELLS = [
+  ['공격', [['화선도', 3, 6], ['화궁', 7, 15], ['화풍술', 10, 21], ['주작현', 15, 27]]],
+  ['회복', [['회복', 2, 14], ['원기회복', 4, 32], ['완치', 20, 380], ['해독', 6, 0]]],
+  ['보조', [['수호진', 10, 0], ['성현진', 10, 0], ['방열진', 12, 0], ['치료', 12, 0]]],
+];
+const SPELL = {};
+SPELLS.forEach(([group, rows]) => rows.forEach(([name, cost, power]) => { SPELL[name] = { name, cost, power, group }; }));
+const GOODS = [['거대한 번개봉', 40000, '봉'], ['단도', 5, '도'], ['단봉', 100, '봉'], ['보석장식 검', 50000, '검'], ['새침', 8, '궁'], ['작은 검', 800, '검'], ['작은 몽둥이', 1000, '봉'], ['죽봉', 3000, '봉'], ['창', 400, '창'], ['필사 장창', 50000, '창']];
+const POSTS = [
+  [12, '나래', '12/22', 41, '해적선 같이 가실 분 구합니다', '오늘 밤 아홉 시에 광장에서 모입니다.\n약병은 각자 챙겨 오세요.\n해적이 둘씩 나와서 혼자는 위험합니다.'],
+  [11, '온새', '12/21', 28, '휴게실 표지판 읽어 보세요', '처음 오신 분은 휴게실 표지판부터 읽으세요.\n광장에서 휴게실로 들어가면 바로 있습니다.'],
+  [10, '마루', '12/20', 63, '사피 장화 팝니다', '사피 장화 한 켤레 남습니다.\n이야기로 연락 주세요.'],
+  [9, '도담', '12/18', 77, '초보는 어디서 사냥하나요', '이제 3레벨입니다.\n약병 없이 갈 만한 곳이 있을까요?'],
+];
+const SHOP = 1077, BOARD = 1002, POST = 1040;
+const LETTER = { k: 'letter', title: '나래에게서 온 편지', note: '12월 22일 21시 40분', body: '어제는 덕분에 해적선까지 잘 다녀왔어요.\n다음에는 도담도 데려가려고 합니다.\n시간 되는 날을 알려 주세요.', reply: '나래' };
+const OPTS = [['tells', '이야기듣기', '다른 사람의 이야기를 받습니다'], ['chat', '잡담듣기', '모두에게 하는 말을 봅니다'], ['cheer', '환호듣기', '환호를 봅니다'], ['wimpy', '도망수치', '체력이 이보다 낮아지면 도망칩니다'], ['recall', '패거리귀환', '귀환할 때 패거리 존으로 갑니다']];
+const wide = (t) => [...t].reduce((n, c) => n + (c.charCodeAt(0) > 127 ? 2 : 1), 0);
+const lineCount = (t) => (t === '' ? 0 : t.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(wide(l) / 78)), 0));
+const DMG = [48, 61, 0, 73, 55], TAKEN = [17, 0, 23, 12, 19];
+const PEOPLE = { 1001: ['나래', '도담'], 1007: ['온새'], 1002: ['마루'] };
+const J = (w, a, b) => w + ((w.charCodeAt(w.length - 1) - 44032) % 28 > 0 ? a : b);
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = this.scene(props.scene || 'board');
+    this.hist = [];
+    this.stick = true;
+    this.logRef = (el) => {
+      if (this.watch) this.watch.disconnect();
+      this.logEl = el;
+      if (!el) return;
+      el.onscroll = () => { this.stick = el.scrollHeight - el.scrollTop - el.clientHeight < 40; };
+      this.watch = new ResizeObserver(() => { if (this.stick) this.toEnd(); });
+      this.watch.observe(el);
+      if (el.firstElementChild) this.watch.observe(el.firstElementChild);
+      this.toEnd();
+    };
+    this.inputRef = (el) => { this.inputEl = el; };
+  }
+  mobsOf(id) {
+    return ROOMS[id].m.map(([name, lv], i) => ({ id: id + ':' + i, name, lv, hp: 180, fight: false }));
+  }
+  scene(which) {
+    const combat = which === 'combat' || which === 'cast', room = combat ? 2529 : { shop: SHOP, board: BOARD, mail: POST }[which] || 1001;
+    const base = { scene: which, room, cmd: '', tab: 'all', panel: '', turn: 0, hp: combat ? 236 : 380, mp: combat ? 74 : 120, exp: 1284300, bag: [['약병', 3], ['귀환약', 2], ['안약', 1]], gold: 12480, drawer: false, compose: null, opts: { tells: true, chat: true, cheer: false, wimpy: 100, recall: false }, taken: {}, mobs: { [room]: this.mobsOf(room) } };
+    if (combat) {
+      base.mobs[room][0].fight = true; base.mobs[room][0].hp = 71;
+      base.log = [
+        { k: 'cmd', text: '동' }, { k: 'room', id: room },
+        { k: 'hurt', text: '해적이 당신을 공격합니다.' }, { k: 'hurt', text: '해적 · 피격 23 · 반격 31' },
+        { k: 'cmd', text: '해적 공격' }, { k: 'hit', text: '당신 → 해적 · 피해 48' }, { k: 'hurt', text: '해적 · 피격 17 · 반격 빗나감' },
+        { k: 'tell', text: '나래가 당신에게 "거기 해적 둘이라 위험해요"라고 이야기합니다.' },
+        { k: 'cmd', text: '해적 공격' }, { k: 'hit', text: '당신 → 해적 · 피해 61 치명', b: true }, { k: 'hurt', text: '해적 · 피격 빗나감' },
+      ];
+      if (which === 'cast') {
+        base.drawer = true; base.cmd = '화궁 '; base.mp = 11;
+        base.log = [...base.log.slice(0, 4), { k: 'cmd', text: '화궁 해적 주문' }, { k: 'cast', text: '당신은 화궁 주문을 해적에게 걸었습니다. 주문이 15만큼의 피해를 주었습니다.' }, { k: 'hurt', text: '해적 · 피격 17 · 반격 빗나감' }, { k: 'cmd', text: '회복 주문' }, { k: 'heal', text: '체력이 14만큼 회복되었습니다.' }];
+      }
+    } else if (which === 'shop') {
+      base.log = [{ k: 'cmd', text: '무기점 가' }, { k: 'room', id: SHOP }, { k: 'cmd', text: '품목' }, { k: 'goods' }];
+    } else if (which === 'board') {
+      base.log = [{ k: 'cmd', text: '동' }, { k: 'room', id: BOARD }, { k: 'cmd', text: '게시판' }, { k: 'posts' }, { k: 'cmd', text: '12 읽어' }, { k: 'post', n: 12 }];
+    } else if (which === 'mail') {
+      base.compose = { kind: 'mail', to: '나래', title: '', text: '토요일 밤이면 좋겠습니다.\n도담에게는 제가 약병을 챙겨 주겠습니다.\n' };
+      base.log = [{ k: 'cmd', text: '우체국 가' }, { k: 'room', id: POST }, { k: 'cmd', text: '편지받기' }, LETTER, { k: 'cmd', text: '나래 편지보내기' }];
+    } else if (which === 'options') {
+      base.log = [{ k: 'cmd', text: '광장 가' }, { k: 'room', id: 1001 }, { k: 'chat', text: '마루: 해적선 같이 가실 분 계신가요' }, { k: 'cmd', text: '설정' }, { k: 'opts' }];
+    } else {
+      base.log = [
+        { k: 'cmd', text: '남' }, { k: 'room', id: 49 }, { k: 'cmd', text: '광장 가' }, { k: 'room', id: 1001 },
+        { k: 'chat', text: '마루: 해적선 같이 가실 분 계신가요' }, { k: 'say', text: '나래: 어서 오세요' },
+        { k: 'move', text: '도담이 도착했습니다.' },
+      ];
+    }
+    return base;
+  }
+  componentDidUpdate(prev) {
+    if ((prev.scene || '') !== (this.props.scene || '') && this.props.scene) { this.setState(this.scene(this.props.scene)); return; }
+    if (this.lastLog !== this.state.log || this.lastTab !== this.state.tab) this.toEnd();
+    this.lastLog = this.state.log; this.lastTab = this.state.tab;
+  }
+  componentWillUnmount() { if (this.watch) this.watch.disconnect(); }
+  toEnd() { if (this.logEl) this.logEl.scrollTop = this.logEl.scrollHeight; }
+  mobs(s) {
+    const seen = {};
+    return (s.mobs[s.room] || []).filter((m) => m.hp > 0).map((m) => { seen[m.name] = (seen[m.name] || 0) + 1; return { ...m, key: seen[m.name] > 1 ? m.name + ' ' + seen[m.name] : m.name }; });
+  }
+  people(s) { return PEOPLE[s.room] || []; }
+  items(s) { return ROOMS[s.room].i.filter((n) => !(s.taken[s.room] || []).includes(n)); }
+  nouns(s) {
+    const goods = s.room === SHOP ? GOODS.map(([n]) => ({ key: n, verbs: ['사'] })) : [];
+    return [...goods, ...Object.keys(SPELL).map((n) => ({ key: n, verbs: [], spell: SPELL[n] })), { key: '도망수치', verbs: ['50 설정', '100 설정', '150 설정', '해제'], option: true }, ...this.mobs(s).map((m) => ({ key: m.key, verbs: ['공격', '봐'] })), ...this.people(s).map((n) => ({ key: n, verbs: ['봐', '따라'], person: true })),
+      ...s.bag.map(([n]) => ({ key: n, verbs: n === '약병' ? ['마셔', '버려'] : ['봐', '버려'] })), ...this.items(s).map((n) => ({ key: n, verbs: ['봐', '주워'] }))];
+  }
+  fill(text) { if (this.state.compose) return; this.setState({ cmd: text, panel: '' }); if (this.inputEl) this.inputEl.focus(); }
+  enter(s, id, before) {
+    if (!ROOMS[id]) return { log: [...s.log, ...before, { k: 'sys', text: '이 시안에 담지 않은 방입니다. 다른 출구로 가 보세요.' }] };
+    const mobs = {}; Object.keys(s.mobs).forEach((k) => { mobs[k] = s.mobs[k].map((m) => ({ ...m, fight: false })); });
+    if (!mobs[id]) mobs[id] = this.mobsOf(id);
+    return { room: id, mobs, log: [...s.log, ...before, { k: 'room', id }] };
+  }
+  run(raw) {
+    const text = raw.trim().replace(/\s+/g, ' ');
+    if (!text || this.state.compose) return;
+    this.hist.push(text); this.histAt = this.hist.length;
+    this.setState((s) => ({ cmd: '', panel: '', tab: 'all', ...this.exec(s, text) }));
+  }
+  exec(s, text) {
+    const echo = { k: 'cmd', text }, room = ROOMS[s.room];
+    const add = (...l) => ({ log: [...s.log, echo, ...l].slice(-80) });
+    const parts = text.split(' '), verb = parts[parts.length - 1], head = parts.slice(0, -1).join(' ');
+    const exit = room.x.find(([n]) => n === text || (n === head && (verb === '가' || verb === '들어가')));
+    if (exit) return this.enter(s, exit[1], [echo]);
+    if (text === '봐') return add({ k: 'room', id: s.room });
+    if (text === '소지품') return add({ k: 'item', text: '소지품: ' + s.bag.map(([n, c]) => (c > 1 ? n + ' ' + c + '개' : n)).join(', ') + '.' });
+    if (text === '도망') {
+      const way = room.x.find(([n]) => DIRS.includes(n)) || room.x[0];
+      return this.enter(s, way[1], [echo, { k: 'move', text: '당신은 줄행랑을 칩니다.' }]);
+    }
+    if (text === '설정') return add({ k: 'opts' });
+    const opt = OPTS.find(([, n]) => n === parts[0]);
+    if (opt && opt[0] === 'wimpy' && verb === '해제') return { ...add({ k: 'sys', text: '도망수치 설정이 해제되었습니다.' }), opts: { ...s.opts, wimpy: 0 } };
+    if (opt && opt[0] === 'wimpy' && verb === '설정') { const n = Math.max(2, parseInt(parts[1], 10) || 10); return { ...add({ k: 'sys', text: '도망수치: ' + n }), opts: { ...s.opts, wimpy: n } }; }
+    if (opt && verb === '설정') { const on = !s.opts[opt[0]]; return { ...add({ k: 'sys', text: opt[1] + ': ' + (on ? '설정' : '미설정') }), opts: { ...s.opts, [opt[0]]: on } }; }
+    if (text === '품목') return add(s.room === SHOP ? { k: 'goods' } : { k: 'sys', text: '여기는 상점이 아닙니다.' });
+    if (verb === '사' && s.room === SHOP) {
+      const g = GOODS.find(([n]) => n === head);
+      if (!g) return add({ k: 'sys', text: head ? '그런 물건은 팔지 않습니다.' : '무엇을 사시려구요?' });
+      if (g[1] > s.gold) return add({ k: 'sys', text: '돈도 없으면서... 외상사절!' });
+      const own = s.bag.some(([n]) => n === head);
+      return { ...add({ k: 'item', text: '당신은 ' + J(head, '을', '를') + ' 샀습니다' }), gold: s.gold - g[1], bag: own ? s.bag.map(([n, c]) => [n, n === head ? c + 1 : c]) : [...s.bag, [head, 1]] };
+    }
+    if (['게시판', '써'].includes(text) || (verb === '읽어' && /^\d+$/.test(head))) {
+      if (s.room !== BOARD) return add({ k: 'sys', text: '이곳에는 게시판이 없습니다.' });
+      if (text === '게시판') return add({ k: 'posts' });
+      if (text === '써') return { ...add(), compose: { kind: 'board', title: '', text: '' } };
+      return add(POSTS.some(([n]) => n === +head) ? { k: 'post', n: +head } : { k: 'sys', text: '범위에 벗어나는 게시물입니다.' });
+    }
+    if (['편지받기', '편지보내기', '편지삭제'].includes(verb)) {
+      if (s.room !== POST) return add({ k: 'sys', text: '이곳은 우체국이 아닙니다.' });
+      if (verb === '편지받기') return add(s.noMail ? { k: 'sys', text: '받은 편지가 없습니다.' } : LETTER);
+      if (verb === '편지삭제') return { ...add({ k: 'sys', text: '편지가 삭제되었습니다.' }), noMail: true };
+      return head ? { ...add(), compose: { kind: 'mail', to: parts[0], title: '', text: '' } } : add({ k: 'sys', text: '누구한테 편지를 보내시려구요?' });
+    }
+    if (verb === '주문') {
+      const sp = SPELL[parts[0]], to = parts.slice(1, -1).join(' ');
+      if (!sp) return add({ k: 'sys', text: '어떤 주술을 펼치실겁니까?' });
+      if (sp.cost > s.mp) return add({ k: 'sys', text: '당신의 도력이 부족합니다.' });
+      const foe = this.mobs(s).find((m) => m.key === to), mp = s.mp - sp.cost;
+      if (to && !foe && !this.people(s).includes(to)) return add({ k: 'sys', text: '그런 것은 여기에 존재하지 않습니다.' });
+      if (sp.group === '공격') {
+        if (!foe) return add({ k: 'sys', text: '누구에게 걸지 이어서 써 주세요. 예) ' + sp.name + ' 해적 주문' });
+        const left = foe.hp - sp.power, dead = left <= 0, lines = [{ k: 'cast', text: '당신은 ' + sp.name + ' 주문을 ' + foe.name + '에게 걸었습니다. 주문이 ' + sp.power + '만큼의 피해를 주었습니다.' }];
+        if (dead) lines.push({ k: 'kill', b: true, text: foe.name + ' 처치' });
+        return { ...add(...lines), mp, mobs: { ...s.mobs, [s.room]: s.mobs[s.room].map((m) => (m.id === foe.id ? { ...m, hp: left, fight: !dead } : m)) }, exp: dead ? s.exp + 1450 : s.exp };
+      }
+      if (sp.power && !to) { const up = Math.min(sp.power, 380 - s.hp); return { ...add({ k: 'heal', text: '체력이 ' + up + '만큼 회복되었습니다.' }), mp, hp: s.hp + up }; }
+      return { ...add({ k: 'cast', text: '당신은 ' + (to || '자신') + '에게 ' + sp.name + ' 주문을 겁니다.' }), mp };
+    }
+    const mob = this.mobs(s).find((m) => m.key === head);
+    if (mob && ['공격', '때려', '쳐'].includes(verb)) {
+      const d = DMG[s.turn % 5], t = TAKEN[s.turn % 5], left = mob.hp - d, dead = left <= 0, hp = dead ? s.hp : Math.max(1, s.hp - t);
+      const lines = [{ k: 'hit', b: d > 60, text: '당신 → ' + mob.name + (d ? ' · 피해 ' + d + (d > 60 ? ' 치명' : '') : ' · 빗나감') }];
+      lines.push(dead ? { k: 'kill', b: true, text: mob.name + ' 처치' } : { k: 'hurt', text: mob.name + (t ? ' · 피격 ' + t : ' · 피격 빗나감') });
+      const mobs = { ...s.mobs, [s.room]: s.mobs[s.room].map((m) => (m.id === mob.id ? { ...m, hp: left, fight: !dead } : m)) };
+      return { ...add(...lines), mobs, hp, turn: s.turn + 1, exp: dead ? s.exp + 1450 : s.exp };
+    }
+    if (mob && verb === '봐') return add({ k: 'sys', text: mob.name + ' · Lv.' + mob.lv });
+    const has = s.bag.find(([n]) => n === head);
+    if (has && (verb === '마셔' || verb === '버려') && !(verb === '마셔' && head !== '약병')) {
+      const bag = s.bag.map(([n, c]) => [n, n === head ? c - 1 : c]).filter(([, c]) => c > 0);
+      if (verb === '버려') return { ...add({ k: 'item', text: J(head, '을', '를') + ' 버렸습니다.' }), bag };
+      const up = Math.min(60, 380 - s.hp);
+      return { ...add({ k: 'heal', text: '체력이 ' + up + '만큼 회복되었습니다.' }), bag, hp: s.hp + up };
+    }
+    if (this.items(s).includes(head) && verb === '주워') return add({ k: 'sys', text: J(head, '은', '는') + ' 가져갈 수 없습니다.' });
+    if ((has || this.items(s).includes(head)) && verb === '봐') return add({ k: 'item', text: J(head, '을', '를') + ' 살펴봅니다.' });
+    const who = this.people(s).find((n) => parts[0] === n);
+    if (who && verb === '이야기' && parts.length > 2) return add({ k: 'tell', text: '당신은 ' + who + '에게 "' + parts.slice(1, -1).join(' ') + '"라고 이야기합니다.' });
+    if (who && head === who && verb === '따라') return add({ k: 'move', text: J(who, '을', '를') + ' 따라다니기 시작합니다.' });
+    if (who && head === who && verb === '봐') return add({ k: 'sys', text: J(who, '이', '가') + ' 서 있습니다.' });
+    if (head && verb === '말') return add({ k: 'say', text: '가람: ' + head });
+    if (head && verb === '잡담') return add({ k: 'chat', text: '가람: ' + head });
+    return add({ k: 'sys', text: '무슨 뜻인지 모르겠습니다. 대상을 먼저, 동작을 나중에 써 보세요. 예) 해적 공격' });
+  }
+  chips(s) {
+    const C = { verb: '#F2D35E', noun: '#F4F6FA' }, go = (label, color) => ({ label, color: color || C.verb, run: () => this.run(label) });
+    const text = s.cmd.replace(/\s+/g, ' ').replace(/^ /, ''), nouns = this.nouns(s), bare = text.trim();
+    if (!bare) {
+      const foe = this.mobs(s).find((m) => m.fight);
+      if (foe) return { list: [go(foe.key + ' 공격'), ...(s.bag.some(([n]) => n === '약병') ? [go('약병 마셔')] : []), go('도망')] };
+      const here = { [SHOP]: ['품목'], [BOARD]: ['게시판', '써'], [POST]: ['편지받기', '편지삭제'] }[s.room];
+      if (here) return { list: [...here.map((v) => go(v)), go('봐'), go('소지품')], hint: s.room === POST ? '받을 사람 이름을 쓰면 편지를 보낼 수 있습니다' : '' };
+      return { list: [go('봐'), go('소지품'), ...nouns.filter((n) => !n.spell && !n.option).slice(0, 3).map((n) => ({ label: n.key, color: C.noun, run: () => this.fill(n.key + ' ') }))] };
+    }
+    const own = nouns.filter((n) => bare === n.key || text.startsWith(n.key + ' ')).sort((a, b) => b.key.length - a.key.length)[0];
+    if (own) {
+      const rest = text.slice(own.key.length).trim();
+      if (own.spell) {
+        const foes = this.mobs(s).map((m) => m.key), pals = this.people(s);
+        const to = own.spell.group === '공격' ? foes : ['', ...pals];
+        const list = to.filter((t) => t.startsWith(rest) || (rest && rest.startsWith(t) && t)).map((t) => ({ label: (t || '나') + '에게 주문', color: '#A9C4FF', run: () => this.run([own.key, t, '주문'].filter(Boolean).join(' ')) }));
+        return { list, hint: list.length ? '도력 ' + own.spell.cost : '걸 수 있는 상대가 없습니다' };
+      }
+      if (own.option && /^\d+$/.test(rest)) return { list: [{ label: rest + ' 설정', color: C.verb, run: () => this.run(own.key + ' ' + rest + ' 설정') }] };
+      if (own.person && rest && !own.verbs.includes(rest)) return { list: [{ label: '이야기', color: C.verb, run: () => this.run(bare + ' 이야기') }] };
+      const list = own.verbs.filter((v) => v.startsWith(rest)).map((v) => ({ label: v, color: C.verb, run: () => this.run(own.key + ' ' + v) }));
+      return { list, hint: own.person ? '할 말을 이어 쓰면 이야기로 보냅니다' : '' };
+    }
+    const near = nouns.filter((n) => n.key.startsWith(bare)).slice(0, 5);
+    if (near.length) return { list: near.map((n) => ({ label: n.key, color: C.noun, run: () => this.fill(n.key + ' ') })) };
+    if (s.room === POST && !bare.includes(' ')) return { list: [{ label: '편지보내기', color: C.verb, run: () => this.run(bare + ' 편지보내기') }] };
+    if (ROOMS[s.room].x.some(([n]) => n === bare)) return { list: [{ label: '가', color: C.verb, run: () => this.run(bare) }] };
+    return { list: ['말', '잡담'].map((v) => ({ label: v, color: '#7FD4DC', run: () => this.run(bare + ' ' + v) })), hint: '이 문장을 어디에 말할까요?' };
+  }
+  block(s, l) {
+    const base = { k: l.k, isBlock: true, title: '', note: '', rows: [], acts: [], hasActs: false, body: '' };
+    const row = (r) => ({ bg: 'transparent', color: '#CDD3DC', meta: '', value: '', valueColor: '#CDD3DC', ...r });
+    if (l.k === 'goods') return { ...base, title: '상품들', note: '가진 돈 ' + s.gold.toLocaleString('ko-KR') + '냥', rows: GOODS.map(([n, p, kind]) => { const ok = p <= s.gold; return row({ name: n, meta: kind, value: p.toLocaleString('ko-KR') + '냥', color: ok ? '#CDD3DC' : '#8F99A8', valueColor: ok ? '#F2D35E' : '#8F99A8', bg: s.cmd.trim() === n ? '#2B3340' : 'transparent', act: () => this.fill(n + ' ') }); }) };
+    if (l.k === 'opts') return { ...base, title: '현재 설정 상태', note: '눌러서 바꿉니다', rows: OPTS.map(([id, n, about]) => { const v = s.opts[id]; return row({ name: n, meta: about, value: id === 'wimpy' && v ? String(v) : v ? '설정' : '미설정', valueColor: v ? '#8FD694' : '#8F99A8', act: () => (id === 'wimpy' ? this.fill(n + ' ') : this.run(n + ' 설정')) }); }) };
+    if (l.k === 'posts') return { ...base, title: '무한대전 게시판', note: '글 ' + POSTS.length + '개', rows: POSTS.map(([n, who, day, seen, title]) => row({ name: n + '  ' + title, meta: day + ' · 조회 ' + seen, value: who, act: () => this.run(n + ' 읽어') })), acts: [{ label: '써', act: () => this.run('써') }], hasActs: true };
+    if (l.k === 'post') {
+      const at = POSTS.findIndex(([n]) => n === l.n), [n, who, day, seen, title, body] = POSTS[at], next = POSTS[at + 1];
+      return { ...base, title: n + '  ' + title, note: who + ' · ' + day + ' · 조회 ' + seen, body, acts: [...(next ? [{ label: next[0] + ' 읽어', act: () => this.run(next[0] + ' 읽어') }] : []), { label: '게시판', act: () => this.run('게시판') }], hasActs: true };
+    }
+    return { ...base, title: l.title, note: l.note, body: l.body, acts: [{ label: '답장 쓰기', act: () => this.run(l.reply + ' 편지보내기') }], hasActs: true };
+  }
+  sendDraft() {
+    this.setState((s) => {
+      const d = s.compose;
+      if (!d || !d.text.replace(/\n?\.$/, '').trim() || (d.kind === 'board' && !d.title.trim())) return {};
+      return { compose: null, log: [...s.log, { k: 'sys', text: d.kind === 'mail' ? '편지를 보냈습니다.' : '게시물이 등록되었습니다.' }] };
+    });
+  }
+  renderVals() {
+    const s = this.state, room = ROOMS[s.room], mobs = this.mobs(s), ch = this.chips(s), fighting = mobs.some((m) => m.fight);
+    const r = s.hp / 380, hpColor = r > 0.8 ? '#7FD4DC' : r > 0.6 ? '#8FD694' : r > 0.4 ? '#F2D35E' : r > 0.2 ? '#E79BE0' : '#FF8A80';
+    const cells = (ratio, color) => Array.from({ length: 20 }, (_, i) => ({ bg: i < Math.ceil(ratio * 20) ? color : '#232A35' }));
+    const filled = s.cmd.trim(), pickRow = (key) => ({ pick: () => this.fill(key + ' '), bg: filled.startsWith(key) && (filled === key || filled[key.length] === ' ') ? '#2B3340' : '#161C25', bd: filled === key ? '#F2D35E' : '#2A323E' });
+    const lastRoom = s.log.map((l) => l.k).lastIndexOf('room'), allow = TAB[s.tab];
+    const exits = room.x.map(([name]) => ({ name, go: () => this.run(DIRS.includes(name) ? name : name + ' 가') }));
+    const log = s.log.map((l, i) => {
+      if (l.k === 'room') {
+        const o = ROOMS[l.id], now = i === lastRoom;
+        return { k: l.k, isRoom: true, name: o.n, desc: o.d, exits: o.x.map(([n]) => n).join(' · '), band: now ? '#1B2A6B' : '#161C25', rule: now ? '#F4F6FA' : '#3A4554', nameColor: now ? '#F4F6FA' : '#8F99A8', exitColor: now ? '#C3CEF5' : '#8F99A8', descColor: now ? '#CDD3DC' : '#8F99A8' };
+      }
+      if (['goods', 'opts', 'posts', 'post', 'letter'].includes(l.k)) return this.block(s, l);
+      if (l.k === 'cmd') return { k: l.k, isCmd: true, text: l.text };
+      const [tag, tagColor, color] = KIND[l.k];
+      return { k: l.k, isLine: true, tag, tagColor, color, text: l.text, weight: l.b ? 700 : 400 };
+    }).filter((l) => !allow || allow.includes(l.k));
+    const groups = [
+      { title: '몬스터', color: '#FFB3AB', rows: mobs.map((m) => ({ label: m.key, note: m.fight ? 'Lv.' + m.lv + ' 교전 중' : 'Lv.' + m.lv, noteColor: m.fight ? '#FF8A80' : '#8F99A8', ...pickRow(m.key) })) },
+      { title: '사람', color: '#A9E3E8', rows: this.people(s).map((n) => ({ label: n, note: '', noteColor: '#8F99A8', ...pickRow(n) })) },
+      { title: '사물', color: '#CDD3DC', rows: this.items(s).map((n) => ({ label: n, note: '', noteColor: '#8F99A8', ...pickRow(n) })) },
+    ].filter((g) => g.rows.length);
+    const d = s.compose, max = d && d.kind === 'board' ? 100 : 40, used = d ? lineCount(d.text) : 0, noDraft = !d || !d.text.trim() || (d.kind === 'board' && !d.title.trim()) || used > max;
+    const edit = (patch) => this.setState((p) => ({ compose: p.compose && { ...p.compose, ...patch } }));
+    const spellGroups = SPELLS.map(([title, rows]) => ({ title, rows: rows.map(([name, cost]) => { const off = cost > s.mp, on = filled.split(' ')[0] === name; return { name, cost, off, bg: on ? '#1B2A6B' : '#161C25', bd: on ? '#A9C4FF' : '#2A323E', color: off ? '#7C8798' : '#F4F6FA', costColor: off ? '#7C8798' : '#A9C4FF', pick: () => this.fill(name + ' ') }; }) }));
+    return {
+      gold: s.gold.toLocaleString('ko-KR'), drawer: s.drawer, drawerOn: s.drawer ? 'true' : 'false', drawerBg: s.drawer ? '#1B2A6B' : '#1B222C', spellGroups, toggleDrawer: () => this.setState({ drawer: !s.drawer }),
+      openOptions: () => this.run('설정'), sideOp: d ? '0.45' : '1', sidePe: d ? 'none' : 'auto',
+      composing: !!d, notComposing: !d, needsTitle: !!d && d.kind === 'board', draftTitle: d ? (d.kind === 'mail' ? d.to + '에게 편지를 쓰는 중' : '게시판에 글을 쓰는 중') : '', draftCount: used + ' / ' + max + '줄', draftCountColor: used > max ? '#FF8A80' : '#8F99A8',
+      draftSubject: d ? d.title : '', draftText: d ? d.text : '', draftVerb: d && d.kind === 'board' ? '글을 올립니다' : '편지를 보냅니다', draftSend: d && d.kind === 'board' ? '올리기' : '보내기', draftEmpty: noDraft, sendBg: noDraft ? '#2A323E' : '#F2D35E', sendColor: noDraft ? '#8F99A8' : '#0B0E13',
+      typeSubject: (e) => edit({ title: e.target.value }), typeDraft: (e) => edit({ text: e.target.value }), dropDraft: () => this.setState((p) => ({ compose: null, log: [...p.log, { k: 'sys', text: d.kind === 'board' ? '게시물 작성을 취소합니다.' : '편지를 보내지 않았습니다.' }] })),
+      sendDraft: (e) => { e.preventDefault(); this.sendDraft(); },
+      draftKeys: (e) => { if (e.nativeEvent && e.nativeEvent.isComposing) return; if (e.key === 'Enter' && /\n\.$/.test(this.state.compose.text) && !noDraft) { e.preventDefault(); this.sendDraft(); } },
+      roomName: room.n, hp: s.hp, mp: s.mp, hpColor, hpPct: Math.round(r * 100) + '%', mpPct: Math.round((s.mp / 120) * 100) + '%',
+      hpCells: cells(r, hpColor), mpCells: cells(s.mp / 120, '#8DB4FF'), exp: s.exp.toLocaleString('ko-KR'),
+      bag: s.bag.map(([name, c]) => ({ name, count: c > 1 ? c + '개' : '', ...pickRow(name) })),
+      tabs: [['all', '전체'], ['battle', '전투'], ['talk', '대화']].map(([id, label]) => ({ label, on: s.tab === id ? 'true' : 'false', line: s.tab === id ? '#F2D35E' : 'transparent', color: s.tab === id ? '#F4F6FA' : '#8F99A8', pick: () => this.setState({ tab: id }) })),
+      log, groups, chips: ch.list, hint: ch.hint || '', fighting, barColor: fighting ? '#FF8A80' : '#2A323E', cmd: s.cmd, exitChips: exits, others: exits.filter((e) => !DIRS.includes(e.name)),
+      compass: DIRS.map((name) => { const e = name && exits.find((x) => x.name === name); return { name, off: !e, blank: name ? 'false' : 'true', vis: name ? 'visible' : 'hidden', go: e ? e.go : () => {}, bg: e ? '#1B2A6B' : 'transparent', color: e ? '#F4F6FA' : '#5B6676', bd: e ? '#3F55B5' : '#1D242E' }; }),
+      meOpen: s.panel === 'me' ? '1' : '0', roomOpen: s.panel === 'room' ? '1' : '0',
+      openMe: () => this.setState({ panel: 'me' }), openRoom: () => this.setState({ panel: 'room' }), closePanel: () => this.setState({ panel: '' }),
+      type: (e) => this.setState({ cmd: e.target.value }), submit: (e) => { e.preventDefault(); this.run(this.state.cmd); },
+      keys: (e) => {
+        if (e.nativeEvent && e.nativeEvent.isComposing) return;
+        if (e.key === 'ArrowUp' && this.hist.length) { e.preventDefault(); this.histAt = Math.max(0, (this.histAt || 0) - 1); this.setState({ cmd: this.hist[this.histAt] }); }
+        if (e.key === 'Escape') this.setState({ cmd: '' });
+      },
+      logRef: this.logRef, inputRef: this.inputRef,
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -5,8 +5,8 @@
  * 이 함수에만 의존하며 firebase-admin을 직접 import하지 않는다 — 실제 firebase-admin 기반
  * verifier(verifySessionCookie 래핑)는 부팅 시점(Story 7)에 조립돼 어댑터에 주입된다.
  *
- * 계약: 쿠키가 유효하면 계정 UID를 담은 { uid }를 resolve, 무효면 null을 resolve한다.
- * 검증 실패를 throw로 표현하는 백엔드(firebase-admin은 만료·위조 시 throw)도 있으므로,
- * 어댑터가 throw를 null과 동일하게 취급(swallow)한다.
+ * 계약: 쿠키가 유효하면 계정 UID를 담은 { uid }를 resolve한다. 쿠키가 무효·만료·취소됐거나 사용자가
+ * 중지·삭제됐으면 null을 resolve한다. 백엔드에 닿지 못한 것 같은 그 밖의 실패는 reject하며, 어댑터는
+ * 그것을 삼키지 않는다(인증 실패가 아니라 장애다).
  */
 export type SessionCookieVerifier = (cookie: string) => Promise<{ uid: string } | null>

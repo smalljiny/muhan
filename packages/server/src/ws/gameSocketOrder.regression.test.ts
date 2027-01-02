@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { WebSocket } from 'ws'
 import { getConfig, resetConfigForTests } from '../config/env.js'
-import type { ConnectionContext } from './connection.js'
+import { cleanupConnection, type ConnectionContext } from './connection.js'
 import type { RateVerdict } from './messageRateLimiter.js'
 import {
   buildSeededApp,
@@ -266,6 +266,20 @@ describe('게임 소켓 연결의 처리 순서', () => {
       expect(ctx.frameTail !== tailBefore).toBe(queued)
     },
   )
+
+  it('서버가 닫기로 한 연결은 그 뒤에 온 프레임을 버린다', async () => {
+    await app.ready()
+    await connect()
+    const [socket, ctx] = onlyConnection()
+    // 계정 제한처럼 서버가 closed를 세우고 정리한 뒤, 상대가 close 프레임에 답하지 않은 동안이다.
+    ctx.closed = true
+    cleanupConnection(app.wsConnections, socket)
+    const tailBefore = ctx.frameTail
+
+    socket.emit('message', Buffer.from('{ not json'), false)
+
+    expect(ctx.frameTail).toBe(tailBefore)
+  })
 
   it('close 정리는 ctx.closed를 가장 먼저 세운다', async () => {
     await app.ready()

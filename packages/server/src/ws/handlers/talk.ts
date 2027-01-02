@@ -21,12 +21,13 @@ import { judgeGive, planSocial, type GiveOutcome, type SocialPlan } from '../../
 import { findTalkEntries } from '../../talk/talkCorpus.js'
 import { executeTalkCast } from './talkCast.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
-import { resolveRoomCreature } from '../../world/roomTargetResolvers.js'
+import { resolveRoomCreature, resolveRoomCreatureById } from '../../world/roomTargetResolvers.js'
 import type { ActorContext } from '../actorContext.js'
 import { isolateCall, pushThenRun, safeLogError } from '../isolate.js'
 import { actorObservedForFlags } from '../observerBroadcast.js'
-import { makeErrorEvent } from '../serverEvent.js'
+import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from '../serverEvent.js'
 import type { TalkHandlerDeps } from '../talkDeps.js'
+import { toRoomTargetSelector } from '../targetSelector.js'
 import { insertAllWithEvents, resolveLiveScope, type HandlerResult } from './itemHandlerCommon.js'
 import {
   commitQuestCompletion,
@@ -35,12 +36,13 @@ import {
 } from './questCommit.js'
 
 /**
- * `talk:ask{target, ordinal?, keyword?, id?}` — 같은 방 몬스터와 이야기한다(오라클 `talk`·`talk_action`,
- * `legacy/muhan/src/command8.c:798-1010`, monster-keyword-talk 스펙 §3.7).
+ * `talk:ask{target, ordinal?, keyword?, id?}` 또는 `talk:ask{instanceId, keyword?, id?}` — 같은 방 몬스터와
+ * 이야기한다(오라클 `talk`·`talk_action`, `legacy/muhan/src/command8.c:798-1010`, monster-keyword-talk 스펙 §3.7).
  *
  * ## 처리 순서(스펙 §3.7 표 0~8)
  * 0. narrow → `resolveLiveScope`(라이브·방 없으면 `error{internal}`) → 행위자 flags 합성(은신을 풀면 다시 합성).
- * 1. `resolveRoomCreature` 없음 → `notHere`(:816-822). 사람은 찾지 않는다. 은신도 풀지 않는다.
+ * 1. `resolveTalkTarget` 없음 → `notHere`(:816-822). 사람은 찾지 않는다. 은신도 풀지 않는다. 이름 지목과 id 지목은
+ *    이 단계만 다르다.
  * 2. `releaseStealth`(:824) — 이후 단계는 해제된 엔트리를 쓴다.
  * 3. `judgeTalk`(:826-868). 키워드는 이어진 결합 문자를 셋까지만 남긴 값으로 답을 찾고, 7의 관찰자에게도 같은
  *    값을 보낸다. 와이어를 통과한 키워드는 정리해도 비지 않는다.
@@ -237,6 +239,26 @@ function notifyObservers(
   })
 }
 
+/** 대상 해석 결과 — 찾은 몬스터이거나 거부 사유다. */
+type TargetResolution =
+  | { readonly ok: true; readonly creature: CreatureInstance }
+  | { readonly ok: false; readonly reason: 'not-found' | 'bad-payload' }
+
+/**
+ * 단계 1 — 대화할 몬스터를 이름(접두·서수)이나 `instanceId`(완전 일치)로 찾는다. 숨은 몬스터(`MHIDDN`)는
+ * 이름으로만 찾히고 `instanceId`로는 찾히지 않는다. 그 밖의 가시성 게이트는 두 경로에 똑같이 적용한다.
+ * 지목 필드가 없거나 둘 다 있으면 `bad-payload`다(스키마 refine이 막아 라이브 도달 불가).
+ */
+function resolveTalkTarget(room: RoomNode, command: TalkCommand, flags: string): TargetResolution {
+  const selector = toRoomTargetSelector(command)
+  if (selector === undefined) return { ok: false, reason: 'bad-payload' }
+  const creature =
+    selector.kind === 'instance'
+      ? resolveRoomCreatureById(room, selector.instanceId, flags)
+      : resolveRoomCreature(room, selector.query, flags, selector.ordinal)
+  return creature === undefined ? { ok: false, reason: 'not-found' } : { ok: true, creature }
+}
+
 /** 단계 0~8 — 대화 한 건을 처리하고 본인에게 돌려줄 이벤트를 만든다. */
 function talk(
   deps: TalkHandlerDeps,
@@ -249,10 +271,13 @@ function talk(
   const now = deps.now()
   const flags = composeCharacterFlags(scope.live.character, now)
 
-  const creature = resolveRoomCreature(room, command.target, flags, command.ordinal)
-  if (creature === undefined) {
-    return makeErrorEvent('rule_rejected', TALK_TEXT.notHere, command.id)
+  const resolved = resolveTalkTarget(room, command, flags)
+  if (!resolved.ok) {
+    return resolved.reason === 'bad-payload'
+      ? makeErrorEvent('bad_payload', BAD_PAYLOAD_MESSAGE, command.id)
+      : makeErrorEvent('rule_rejected', TALK_TEXT.notHere, command.id)
   }
+  const { creature } = resolved
 
   const live = deps.releaseStealth(actorId) ?? scope.live
   const sceneFlags = live === scope.live ? flags : composeCharacterFlags(live.character, now)

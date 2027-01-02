@@ -5,6 +5,7 @@ import { makeRoom, roomEvent } from '../src/test/roomFixtures.testutil'
 import { makeStats, statsEvent } from '../src/test/statsFixtures.testutil'
 import { brokenText } from './brokenText'
 import { serveGame } from './fakeGameServer'
+import { openSettings } from './screenFit'
 
 // 이야기 소리 e2e — 브라우저가 사람의 조작 뒤에 소리를 풀어 주는지와 체크박스의 배치는 jsdom이 모른다. 게임 소켓을 가짜
 // 서버로 바꿔 compose 스택과 dev 로그인이 없어도 된다.
@@ -26,12 +27,12 @@ const checkbox = (page: Page) => page.getByRole('checkbox', { name: '이야기�
 const tab = (page: Page, name: RegExp) =>
   page.getByRole('group', { name: '보기' }).getByRole('button', { name })
 
-/** 게임에 들어가 `추가 입력`을 펼친 화면. */
+/** 게임에 들어가 `설정` 패널을 연 화면. 폭은 모두 좁은 화면이다. */
 async function enter(page: Page, viewport: { width: number; height: number }) {
   const { send } = await serveGame(page, ENTRY)
   await page.setViewportSize(viewport)
   await page.goto('/')
-  await page.getByText('추가 입력').click()
+  await openSettings(page)
   await expect(checkbox(page)).toBeVisible()
   return { send }
 }
@@ -89,5 +90,6 @@ test('폭 320px, 더 크게: 체크박스가 가로로 넘치지 않는다', asy
     return [label, scroller, document.documentElement].map((el) => el.scrollWidth - el.clientWidth)
   })
   expect(overflow).toEqual([0, 0, 0])
-  expect(await brokenText(page.locator('body'))).toEqual([])
+  // 연 패널의 뒤에 있는 글이나, 스크롤해도 남는 `닫기`와 겹친 것은 세지 않게 체크박스의 줄만 본다.
+  expect(await brokenText(page.locator('label').filter({ has: checkbox(page) }))).toEqual([])
 })

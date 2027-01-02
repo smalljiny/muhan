@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { Account } from 'shared'
-import { assertRole, RoleError } from './assertRole.js'
+import { assertRole, outranks, RoleError } from './assertRole.js'
 
 /**
  * RBAC assertRole 인가 seam 단위 스펙 — 계정 role에 대한 계층적 권한 게이트.
@@ -42,6 +42,25 @@ describe('계층 경계 잠금 (builder < dm, swap 회귀 방어)', () => {
   it('builder→dm은 던지고 dm→builder는 통과한다 (순서 방향 고정)', () => {
     expect(() => assertRole(roleOf('builder'), 'dm')).toThrow(RoleError)
     expect(() => assertRole(roleOf('dm'), 'builder')).not.toThrow()
+  })
+})
+
+describe('outranks (등급이 더 높을 때만 참)', () => {
+  const ROLES: readonly Account['role'][] = ['player', 'builder', 'dm', 'admin']
+  const pairs = ROLES.flatMap((actor, a) =>
+    ROLES.map((target, t) => ({ actor, target, expected: a > t })),
+  )
+
+  it.each(pairs)('$actor → $target: $expected', ({ actor, target, expected }) => {
+    expect(outranks(roleOf(actor), roleOf(target))).toBe(expected)
+  })
+
+  it.each(['owner', '', 'constructor'])('모르는 역할 "%s"가 섞이면 거짓이다', (name) => {
+    const unknown = roleOf(name as Account['role'])
+
+    expect(outranks(unknown, roleOf('player'))).toBe(false)
+    expect(outranks(roleOf('admin'), unknown)).toBe(false)
+    expect(outranks(unknown, unknown)).toBe(false)
   })
 })
 

@@ -17,7 +17,7 @@ import {
   roomFlags,
   makeRoomViewSources,
 } from '../world/roomFixtures.testutil.js'
-import { RPHARM, RPPOIS } from '../world/roomFlags.js'
+import { RHEALR, RPHARM, RPPOIS } from '../world/roomFlags.js'
 import { buildSpawnTemplateIndex, createInstanceIdAllocator } from '../world/spawn.js'
 import { assembleDeathSeams } from './assembleDeathSeams.js'
 import { createRoomBroadcast } from './roomBroadcast.js'
@@ -75,6 +75,7 @@ function setup(options: SetupOptions = {}) {
   const logger = {
     warn: vi.fn(),
     error: vi.fn<(context: Record<string, unknown>, message: string) => void>(),
+    debug: vi.fn(),
   }
   const sent: Array<{ to: string; event: ServerEvent }> = []
   const sendToCharacter = vi.fn((to: string, event: ServerEvent) => {
@@ -200,6 +201,29 @@ describe('createHealthPulseHandler', () => {
 
     h.runAt(FIRST_DUE)
     expect(h.markCharacterDirty).toHaveBeenCalledTimes(1)
+  })
+
+  it('hp·mp가 바뀐 pulse만 회복실 여부와 앞뒤 체력을 디버그 로그로 남긴다', () => {
+    const h = setup({ pulseRoomFlags: roomFlags(RHEALR) })
+    h.enter(woundedPlayer())
+    h.enter(fullPlayer(Q))
+
+    h.runAt(ENTER)
+    h.runAt(FIRST_DUE)
+
+    const healed = h.liveDoc(P)
+    expect(h.logger.debug).toHaveBeenCalledExactlyOnceWith(
+      {
+        characterId: P,
+        roomId: PULSE_ROOM,
+        healRoom: true,
+        hp: [1, healed.hpCurrent],
+        mp: [0, healed.mpCurrent],
+        intervalSec: 1,
+        died: false,
+      },
+      '회복 pulse',
+    )
   })
 
   it('다음 pulse는 결과 intervalSec 기준이고, 처리기 호출마다 now를 1회만 읽는다', () => {

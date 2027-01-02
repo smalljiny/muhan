@@ -15,7 +15,8 @@ import type { WeaponIndex } from './weaponProficiency.js'
  * hpCurrent/mpCurrent/nextAttackAt/nextCastAt/charmedUntil을 in-place로 차감·갱신하고
  * (charmList·charmedPlayers는 새 배열로 재대입), 몬스터 처치 성향 적립은 사망 seam이
  * alignment를, 무기 숙련 성장은 `ws/weaponGrowth.ts`가 환산값을, 도망의 숙련 손실은 `combat/proficiencySync.ts`가
- * 환산값과 realm(새 배열)을 in-place로 대입한다. 레지스트리는 그 참조를 보유한다.
+ * 환산값과 realm(새 배열)을 in-place로 대입한다. 공격 도중 무기를 떨어뜨리면 weapon과 thaco에 새 값을 대입한다.
+ * 레지스트리는 그 참조를 보유한다.
  * 조립 헬퍼(toPlayerCombatState)는 새 객체를 반환하지만(조립 자체는 불변), 반환 객체는 freeze하지
  * 않는다.
  */
@@ -39,8 +40,11 @@ export type PlayerCombatState = {
   readonly effectiveIntelligence: number
   /** 파생 방어도(computeAc 결과). */
   readonly armor: number
-  /** 파생 THAC0(computeThaco 결과 + 살기충전 PSLAYE −3, 클램프 뒤 가산 — D5). */
-  readonly thaco: number
+  /**
+   * 파생 THAC0(computeThaco 결과 + 살기충전 PSLAYE −3, 클램프 뒤 가산 — D5).
+   * 가변 — 명중 판정(hitThreshold)이 타격마다 읽는다.
+   */
+  thaco: number
   /** 유효 민첩(effectiveContext.effectiveDexterity). */
   readonly dexterity: number
   /**
@@ -72,8 +76,8 @@ export type PlayerCombatState = {
   readonly piety: number
   /** 성향 — PALADIN 보정·성향형 선공이 읽는다. 처치 적립이 사망 seam에서 in-place 대입(가변). */
   alignment: number
-  /** 무기 데미지 서술자 — 미착용이면 null(맨손 분기). mdice(weapon)은 착용 시에만 소비. */
-  readonly weapon: WeaponDamage | null
+  /** 무기 데미지 서술자 — 미착용이면 null(맨손 분기). mdice(weapon)은 착용 시에만 소비. 가변. */
+  weapon: WeaponDamage | null
   /**
    * 봉 숙련 환산값(%) — 맨손의 치명타 판정이 읽는다. 조립기가 늘 채우고, 없으면 0이다.
    * 타격 성장과 도망의 손실이 같은 객체에 대입한다(가변, `alignment` 선례).

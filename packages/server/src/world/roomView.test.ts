@@ -9,6 +9,7 @@ import {
   MHIDDN,
   MINVIS,
   MPERMT,
+  MUNKIL,
   PBLIND,
   PHIDDN,
   PINVIS,
@@ -76,6 +77,7 @@ describe('projectRoomView — 비필터 방 전량 변환', () => {
       name: '작은 방',
       longDesc: '먼지 쌓인 작은 방이다.',
       exits: ['동', '북'],
+      exitPlaces: [null, null],
       occupants: [
         { characterId: 'c1', name: '이름:c1' },
         { characterId: 'c2', name: '이름:c2' },
@@ -85,9 +87,11 @@ describe('projectRoomView — 비필터 방 전량 변환', () => {
         { instanceId: '42:1', name: '단검' },
       ],
       creatures: [
-        { instanceId: '42:m0', name: '좀도둑', level: 3 },
-        { instanceId: '42:m1', name: '들쥐', level: 3 },
+        { instanceId: '42:m0', name: '좀도둑', level: 3, unkillable: false },
+        { instanceId: '42:m1', name: '들쥐', level: 3, unkillable: false },
       ],
+      trainingClass: null,
+      services: [],
     })
   })
 
@@ -111,7 +115,7 @@ describe('projectRoomView — 비필터 방 전량 변환', () => {
     })
 
     expect(projectRoomView(room, sourcesOf(resolveAll, NO_HIDDEN), OBSERVER).creatures).toEqual([
-      { instanceId: '1:m0', name: '고정몹', level: 3 },
+      { instanceId: '1:m0', name: '고정몹', level: 3, unkillable: false },
     ])
   })
 })
@@ -177,7 +181,7 @@ describe('projectRoomView — 몬스터 가시성·생존 필터', () => {
     })
 
     expect(projectRoomView(room, sourcesOf(resolveAll, NO_HIDDEN), OBSERVER).creatures).toEqual([
-      { instanceId: '1:m0', name: '들쥐', level: 3 },
+      { instanceId: '1:m0', name: '들쥐', level: 3, unkillable: false },
     ])
   })
 
@@ -190,7 +194,7 @@ describe('projectRoomView — 몬스터 가시성·생존 필터', () => {
     })
 
     expect(projectRoomView(room, sourcesOf(resolveAll, NO_HIDDEN), OBSERVER).creatures).toEqual([
-      { instanceId: '1:m0', name: '들쥐', level: 3 },
+      { instanceId: '1:m0', name: '들쥐', level: 3, unkillable: false },
     ])
   })
 
@@ -198,7 +202,39 @@ describe('projectRoomView — 몬스터 가시성·생존 필터', () => {
     const room = makeRoom({ creatures: [makeCreature('1:m0', '빈사 들쥐', { hpcur: 1 })] })
 
     expect(projectRoomView(room, sourcesOf(resolveAll, NO_HIDDEN), OBSERVER).creatures).toEqual([
-      { instanceId: '1:m0', name: '빈사 들쥐', level: 3 },
+      { instanceId: '1:m0', name: '빈사 들쥐', level: 3, unkillable: false },
+    ])
+  })
+})
+
+describe('projectRoomView — 해칠 수 없는 몬스터', () => {
+  it('MUNKIL 비트가 있으면 unkillable이 true, 없으면 false다', () => {
+    const room = makeRoom({
+      creatures: [
+        makeCreature('1:m0', '사부', { flags: flagsHex(MUNKIL) }),
+        makeCreature('1:m1', '들쥐'),
+        makeCreature('1:m2', '고정몹', { flags: flagsHex(MPERMT) }),
+      ],
+    })
+
+    expect(projectRoomView(room, sourcesOf(resolveAll, NO_HIDDEN), OBSERVER).creatures).toEqual([
+      { instanceId: '1:m0', name: '사부', level: 3, unkillable: true },
+      { instanceId: '1:m1', name: '들쥐', level: 3, unkillable: false },
+      { instanceId: '1:m2', name: '고정몹', level: 3, unkillable: false },
+    ])
+  })
+
+  it('이름이 같아도 몬스터마다 제 비트로 정한다', () => {
+    const room = makeRoom({
+      creatures: [
+        makeCreature('1:m0', '경비병'),
+        makeCreature('1:m1', '경비병', { flags: flagsHex(MUNKIL) }),
+      ],
+    })
+
+    expect(projectRoomView(room, sourcesOf(resolveAll, NO_HIDDEN), OBSERVER).creatures).toEqual([
+      { instanceId: '1:m0', name: '경비병', level: 3, unkillable: false },
+      { instanceId: '1:m1', name: '경비병', level: 3, unkillable: true },
     ])
   })
 })
@@ -490,9 +526,12 @@ describe('createRoomViewProjector — 시야 게이트', () => {
     name: '',
     longDesc: '',
     exits: [],
+    exitPlaces: [],
     occupants: [],
     items: [],
     creatures: [],
+    trainingClass: null,
+    services: [],
     obscured,
   })
 

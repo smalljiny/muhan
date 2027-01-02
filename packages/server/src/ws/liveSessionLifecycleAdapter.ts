@@ -65,8 +65,8 @@ import type { CombatRegistry } from '../combat/combatRegistry.js'
  * 최종 값이 잡힌다. 따라서 삭제하면 안 되는 teardown 정합선이다.
  *
  * ── reason 미분기(T6.4) ────────────────────────────────────────────
- * `SessionEndContext.reason`(evictedByNewLogin·graceExpired·idleTimeout·shutdown)은 읽지 않는다.
- * 네 사유 모두 "세션이 끝났으니 위치를 저장하고 점유를 푼다"는 동일 후처리를 요구하므로 분기가 없다.
+ * `SessionEndContext.reason`(evictedByNewLogin·graceExpired·idleTimeout·shutdown·quit·restricted)은 읽지 않는다.
+ * 모든 사유가 "세션이 끝났으니 위치를 저장하고 점유를 푼다"는 동일 후처리를 요구하므로 분기가 없다.
  * 미등록 characterId(get이 undefined)는 no-op으로 조용히 반환한다 — 이미 종결됐거나 배치되지 않은
  * 세션의 중복 종료 통지를 안전하게 흡수한다.
  *

@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest'
 import type { Character, ServerEvent } from 'shared'
 import { CHARACTERS_COLLECTION } from '../../world/markCharacterDirty.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
-import { ConnectionState, CREATE_CONFIRM_VALUE, CREATE_PROMPT_IDS } from './sessionFsm.js'
+import { CREATE } from './characterRequests.testutil.js'
+import { ConnectionState } from './sessionFsm.js'
 import {
   CHAR,
   createTakeoverHarness,
@@ -82,7 +83,13 @@ function expectProgressKept(h: TakeoverHarness, b: Client): void {
   })
 }
 
-const ENTRY_VIEW = ['world:room', 'inventory:snapshot', 'character:spells', 'character:stats']
+const ENTRY_VIEW = [
+  'world:room',
+  'inventory:snapshot',
+  'character:spells',
+  'character:stats',
+  'combat:state',
+]
 
 describe('접속 중인 옛 세션의 인계', () => {
   it('함께 읽기 시작한 B는 먼저 들어온 A의 마지막 금화·소지품·방으로 시작한다', async () => {
@@ -218,26 +225,9 @@ describe('캐릭터 생성 완료', () => {
     const visitor = await h.entry.hydrate(CREATED)
     h.findById.mockClear()
     const client = h.connect()
-    client.ctx.state = ConnectionState.create
-    client.ctx.createProgress = {
-      step: 'confirm',
-      collected: {
-        name: '아무개',
-        gender: 1,
-        class: 2,
-        stats: [10, 10, 10, 10, 10],
-        weapon: 2,
-        alignment: 1,
-        race: 3,
-      },
-    }
     const first = h.holdRead()
     const reread = h.holdRead()
-    const entering = client.frame({
-      type: 'session:reply',
-      promptId: CREATE_PROMPT_IDS.confirm,
-      value: CREATE_CONFIRM_VALUE,
-    })
+    const entering = client.frame(CREATE)
     await first.reached
     h.entry.place(visitor)
     h.entry.release(CREATED)
@@ -259,14 +249,14 @@ describe('캐릭터 생성 완료', () => {
     expect(typesOf(client)).toEqual(['session:entered', ...ENTRY_VIEW])
   })
 
-  it('다시 읽는 사이 소켓이 닫히면 생성 단계에 머문다', async () => {
+  it('다시 읽는 사이 소켓이 닫히면 선택 상태에 머문다', async () => {
     const { h, client, reread, entering } = await createWithStaleRead()
 
     client.drop()
     reread.open()
     await entering
 
-    expect(client.ctx.state).toBe(ConnectionState.create)
+    expect(client.ctx.state).toBe(ConnectionState.characterSelect)
     expect(client.enterWorld).not.toHaveBeenCalled()
     expect(client.events).toEqual([])
     expect(h.liveRegistry.has(CREATED)).toBe(false)

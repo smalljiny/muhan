@@ -30,6 +30,8 @@ export interface SessionLifecycleDeps {
    * 연결(월드 진입) 시점에 지연 조회한다. 셸은 `() => getConfig().WS_IDLE_TIMEOUT_MS`로 연결한다.
    */
   readonly idleMs: () => number
+  /** 마지막 명령의 시각(`ConnectionContext.lastCommandAt`)을 적는 단조 시계(ms). */
+  readonly now: () => number
   /**
    * idle 타이머 팩토리 seam — 만료 위임 콜백(onExpire)을 받아 IdleTimer를 만든다. 미주입 시 createIdleTimer로
    * 기본 연결한다(idleMs·setTimeoutFn·clearTimeoutFn 주입). **grace의 setTimeoutFn과 분리된 seam**이라
@@ -92,12 +94,13 @@ export function createSessionLifecycle(deps: SessionLifecycleDeps): SessionLifec
   /**
    * 월드 진입한 바인딩에 idle 타이머를 걸어 ctx에 연결하고 arm한다. onExpire는 캡처한 바인딩으로
    * resolveDisconnect(idleTimeout)을 호출한다 — resolveDisconnect의 identity 가드가 stale(evict/rebind로
-   * 교체된 옛 바인딩)을 걸러 no-op으로 만든다.
+   * 교체된 옛 바인딩)을 걸러 no-op으로 만든다. 쉰 시간도 이때부터 재도록 시각을 함께 적는다.
    */
   function armIdle(ctx: ConnectionContext, binding: SessionBinding): void {
     const idle = createIdle(() => deps.resolveDisconnect(binding, 'idleTimeout'))
     ctx.idle = idle
     idle.arm()
+    ctx.lastCommandAt = deps.now()
   }
 
   function enterWorld(
@@ -108,7 +111,11 @@ export function createSessionLifecycle(deps: SessionLifecycleDeps): SessionLifec
     const existing = deps.registry.get(characterId)
     // link-dead + 같은 account면 재연결(rebind). rebind가 null이면 register로 폴백한다 — 단일 스레드 동기 경로라
     // get→rebind 사이 교체가 없어 실제로는 도달 불가하지만, rebind의 nullable 계약을 방어적으로 존중한다.
-    if (existing !== undefined && existing.link === 'link-dead' && existing.accountId === accountId) {
+    if (
+      existing !== undefined &&
+      existing.link === 'link-dead' &&
+      existing.accountId === accountId
+    ) {
       // 옛 바인딩의 idle을 방어적으로 clear한다(drop 시 이미 clear됐으나 idempotent). 새 ctx는 아래에서 arm.
       existing.connection.idle?.clear()
       const rebound = deps.registry.rebind(existing, ctx)

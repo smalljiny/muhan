@@ -1,7 +1,7 @@
 // 버튼으로 한 일을 다시 칠 수 있는 명령 글로 적는다(web-client-command-log 스펙 §3.3). 버튼은 이 글을
 // 로그에만 쓰고 프레임은 id로 지목한다. 추천 버튼은 이 글을 그대로 보낸다(web-client-suggestions 스펙 §3.1).
 //   품목 표에서 고른 상품의 `사`와 받은 편지의 답장도 그렇다(web-client-log-tables 스펙 §3.3, web-client-letter-table
-//   스펙 §3.2).
+//   스펙 §3.2). 싸움 버튼의 기술도 이 글을 보낸다(fight-buttons 스펙 §3.1).
 // - 대상은 이름의 첫 단어와 번호로 적는다. 입력줄은 공백에서 인자를 나누고 서버는 이름의 앞부분이 맞는 대상을
 //   차례로 센다(matchTarget).
 // - 그렇게 부를 수 있는지는 만든 글을 입력줄 해석기로 풀어 본다. 규칙을 여기 따로 두면 해석기와 어긋난다.
@@ -9,16 +9,23 @@
 // - 주문 이름은 확인하지 않는다. 받은 그대로 적는다.
 // - 이름 목록은 부르는 쪽이 서버가 그 동사로 찾는 종류와 순서대로 넘긴다.
 
-import type { ClientCommand, ItemUseVerb } from 'shared/protocol'
+import type { ClientCommand, ItemEquipVerb, ItemUseVerb, ShopAction } from 'shared/protocol'
 
 import { interpretCommandLine } from './interpretCommandLine.js'
+import type { MeleeSkill } from './interpretMeleeSkillCommand.js'
+import type { TurnCooldownSkill } from './interpretTurnCooldownSkillCommand.js'
+import { MAP_COMMAND_TEXT } from './mapCommand.js'
 
 /** 대상을 받는 동사와, 그 글이 풀려야 하는 명령. */
 const COMMAND_TYPES = {
   공격: 'combat:attack',
+  대화: 'talk:ask',
   주워: 'item:get',
   버려: 'item:drop',
   벗어: 'item:remove',
+  입어: 'item:wear',
+  무장: 'item:wield',
+  쥐어: 'item:hold',
   마셔: 'item:drink',
   읽어: 'item:read',
   사용: 'item:use',
@@ -27,17 +34,68 @@ const COMMAND_TYPES = {
   가: 'world:go',
   주문: 'progress:cast',
   사: 'item:shop',
+  가치: 'item:shop',
+  팔아: 'item:shop',
+  수리: 'item:shop',
+  교란: 'skill:melee',
+  차기: 'skill:melee',
+  혈도봉쇄: 'skill:turnCooldown',
+  독살포: 'skill:turnCooldown',
+  방혼술: 'skill:turnCooldown',
+  흡성대법: 'skill:turnCooldown',
 } as const satisfies Readonly<Record<string, ClientCommand['type']>>
 
 export type CallableVerb = keyof typeof COMMAND_TYPES
-/** `<대상> <동사>`로 적는 동사. 출구와 주문은 글의 모양이 달라 따로 만든다. */
-export type TargetVerb = Exclude<CallableVerb, '가' | '주문'>
+
+/**
+ * 싸움을 여는 기술. 이미 나와 싸우는 몬스터에게 쓰면 서버가 늘 거부한다(command7.c:383 `기습`, command8.c:529 `맹공`).
+ */
+type OpeningSkill = 'backstab' | 'bash'
+
+export function isOpeningSkill(skill: MeleeSkill | TurnCooldownSkill): skill is OpeningSkill {
+  return skill === 'backstab' || skill === 'bash'
+}
+
+/** 싸우는 동안 되풀이하는 기술의 와이어 이름마다 쓰는 동사. 싸움을 여는 기술은 없다. */
+export const SKILL_VERBS = {
+  circle: '교란',
+  kick: '차기',
+  magic_stop: '혈도봉쇄',
+  poison_mon: '독살포',
+  turn: '방혼술',
+  absorb: '흡성대법',
+} as const satisfies Readonly<
+  Record<Exclude<MeleeSkill, OpeningSkill> | TurnCooldownSkill, CallableVerb>
+>
+
+export type SkillVerb = (typeof SKILL_VERBS)[keyof typeof SKILL_VERBS]
+
+/**
+ * `<대상> <동사>`로 적는 동사. 출구와 주문은 글의 모양이 달라 따로 만든다. 기술은 부를 수 있을 때만 적으므로 이름
+ * 전체로 물러나는 글(targetCommandText)에 쓰지 않는다.
+ */
+export type TargetVerb = Exclude<CallableVerb, '가' | '주문' | SkillVerb>
+
+/** 착용하는 명령의 종류마다 쓰는 동사. */
+export const ITEM_EQUIP_VERBS: Readonly<Record<ItemEquipVerb, TargetVerb>> = {
+  wear: '입어',
+  wield: '무장',
+  hold: '쥐어',
+}
 
 /** 소지품의 종류마다 쓰는 동사. */
 export const ITEM_USE_VERBS: Readonly<Record<ItemUseVerb, TargetVerb>> = {
   drink: '마셔',
   read: '읽어',
   zap: '사용',
+}
+
+/** 대상을 받는 상점 명령의 action마다 쓰는 동사. */
+export const SHOP_VERBS: Readonly<Record<Exclude<ShopAction, 'list'>, TargetVerb>> = {
+  buy: '사',
+  sell: '팔아',
+  value: '가치',
+  repair: '수리',
 }
 
 /** 대상도 값도 없는 조작의 글. */
@@ -47,7 +105,11 @@ export const PLAIN_COMMAND_TEXT = {
   hide: '숨어',
   upDmg: '잠력격발',
   options: '설정',
+  help: '도움말',
   clearWimpy: '도망수치 해제',
+  map: MAP_COMMAND_TEXT,
+  /** 버튼은 고른 편지만 지우지만, 이 글을 치면 받은 편지를 모두 지운다. */
+  deleteLetters: '편지삭제',
 } as const
 
 /** 글을 풀면 그 동사의 명령이 같은 이름과 번호로 나오는지. */
@@ -61,8 +123,18 @@ export function callsTarget(
   if (result.kind !== 'command' || result.command.type !== COMMAND_TYPES[verb]) return false
   // info:query는 상태, 비교 같은 다른 동사도 쓴다.
   if (result.command.type === 'info:query' && result.command.action !== 'look') return false
-  // item:shop은 품목, 팔아 같은 다른 동사도 쓴다.
-  if (result.command.type === 'item:shop' && result.command.action !== 'buy') return false
+  // 상점의 동사는 여럿이 같은 종류의 명령을 쓴다. 품목은 대상이 없다.
+  if (result.command.type === 'item:shop') {
+    const { action } = result.command
+    if (action === 'list' || SHOP_VERBS[action] !== verb) return false
+  }
+  // 이름의 뒷말이 물어볼 말로 읽히면 기본 대화가 아니다.
+  if (result.command.type === 'talk:ask' && result.command.keyword !== undefined) return false
+  // 기술은 여럿이 같은 종류의 명령을 쓴다.
+  if (result.command.type === 'skill:melee' || result.command.type === 'skill:turnCooldown') {
+    const { skill } = result.command
+    if (isOpeningSkill(skill) || SKILL_VERBS[skill] !== verb) return false
+  }
   const fields: Readonly<Record<string, unknown>> = result.command
   const [name, number] =
     verb === '가' ? [fields.exit, fields.exitOrdinal] : [fields.target, fields.ordinal]
@@ -179,15 +251,15 @@ export function castCommandText(
 }
 
 /**
- * 편지를 보낸 사람에게 답장하는 글. 풀었을 때 받는 사람이 그 사람이 아니면 null이다. 해석기가 영문을 소문자로 바꾸고
- * 서버가 되돌려 찾으므로 대소문자의 차이는 같은 이름으로 본다.
+ * 이 사람에게 편지를 쓰는 글. 받은 편지의 `답장 쓰기`와 우체국의 추천 `편지보내기`가 쓴다. 풀었을 때 받는 사람이 그
+ * 사람이 아니면 null이다. 해석기가 영문을 소문자로 바꾸고 서버가 되돌려 찾으므로 대소문자의 차이는 같은 이름으로 본다.
  */
-export function replyCommandText(sender: string): string | null {
-  if (sender.includes(';')) return null
-  const text = `${sender} 편지보내기`
+export function mailCommandText(name: string): string | null {
+  if (name.includes(';')) return null
+  const text = `${name} 편지보내기`
   const result = interpretCommandLine(text)
   if (result.kind !== 'command' || result.command.type !== 'mail:compose') return null
-  return result.command.recipient?.toLowerCase() === sender.toLowerCase() ? text : null
+  return result.command.recipient?.toLowerCase() === name.toLowerCase() ? text : null
 }
 
 /** 도망수치를 값으로 설정하는 글. */

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { occupantRefShape } from './occupantRef.js'
-import { roomViewShape } from './roomView.js'
+import { hasPairedExitPlaces, roomViewShape } from './roomView.js'
 
 /**
  * 방 스냅샷·입퇴장·은신·투명 해제 이벤트와 해제 원인. events.ts가 상한에 가까워 doorEvents.ts 선례대로 따로 둔다.
@@ -26,7 +26,7 @@ export const unveilCauseSchema = z.enum([
 // 방 통지 — 이동/입장 성공 시 본인에게 1회 발생하는 방 스냅샷. 몬스터가 죽으면 같은 방의 다른
 // 점유자에게도 방 스냅샷이 간다 — 공격 명령 경로에서는 공격자를 제외하고(핸들러 반환으로 받는다),
 // tick 경로에서는 점유자 전원에게 간다(#186 D5). 방 id·이름·설명·출구 이름 목록에
-// 더해 눈에 보이는 점유자·바닥 아이템·몬스터를 싣는다(서버 `projectRoomView`가 오라클 방 표시 규칙으로
+// 더해 눈에 보이는 점유자·바닥 아이템·몬스터, 수련장의 직업, 시설을 싣는다(서버 `projectRoomView`가 오라클 방 표시 규칙으로
 // 숨김 개체·비밀 출구를 이미 걸러 낸다). 스냅샷이지 실시간 델타가 아니다 — 다른 사람의 입·퇴장 델타는
 // world:presence가 담당하고, 점유자 목록은 다음 world:room 스냅샷에서 다시 수렴한다.
 //
@@ -42,11 +42,13 @@ export const unveilCauseSchema = z.enum([
 //
 // `obscured`('dark'|'blind')는 어둠·실명으로 방을 볼 수 없다는 표지다 — 있으면 서버가 내용 필드를
 // 비우고 클라이언트는 원문 문구만 그린다.
-export const worldRoomEventSchema = z.strictObject({
-  type: z.literal('world:room'),
-  ...roomViewShape,
-  refresh: z.literal(true).optional(),
-})
+export const worldRoomEventSchema = z
+  .strictObject({
+    type: z.literal('world:room'),
+    ...roomViewShape,
+    refresh: z.literal(true).optional(),
+  })
+  .refine(hasPairedExitPlaces)
 
 // 방 입·퇴장 통지 — 같은 방의 다른 사람이 들어오거나 나갈 때 그 방에 있는 수신자에게 발생하는 델타.
 // roomId는 통지가 일어난 방(수신자가 지금 있는 방)이다.
@@ -89,6 +91,20 @@ export const worldPresenceEventSchema = z.strictObject({
     z.strictObject({ change: z.literal('exited'), announce: z.literal(false) }),
     z.strictObject({ change: z.literal('concealed'), announce: z.literal(false) }),
     z.strictObject({ change: z.literal('revealed'), announce: z.literal(false) }),
+  ]),
+})
+
+// 배회 몬스터 통지 — 배회 몬스터가 방에 나타나거나 방을 떠날 때 그 방에 있는 사람에게 발생한다(#555). roomId는
+// 통지가 일어난 방, name은 몬스터 이름이다. 등장의 count는 한 번에 실제로 나타난 마릿수이고, 퇴장은 한 마리에
+// 한 건이라 count가 없다. 문장 전용이라 방의 몬스터 목록은 뒤따르는 world:room이 바꾼다.
+// 투명 몬스터의 등장은 아무에게도 알리지 않고, 퇴장은 투명을 감지하는 사람에게만 알린다.
+export const worldWanderedEventSchema = z.strictObject({
+  type: z.literal('world:wandered'),
+  roomId: z.int().min(0),
+  name: z.string().min(1),
+  change: z.discriminatedUnion('change', [
+    z.strictObject({ change: z.literal('arrived'), count: z.int().min(1) }),
+    z.strictObject({ change: z.literal('left') }),
   ]),
 })
 

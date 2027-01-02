@@ -25,14 +25,12 @@ import { describeLookEvent } from './describeLookEvent'
 import { describeAppraise } from './describeAppraise'
 import { describeHealth, describeInfoSheet } from './describeStatusSheet'
 import { describeWho, describeWhois } from './describeWhoEvent'
+import { healthBarParts } from './healthBarParts'
 
 type InfoResultEvent = Extract<ServerEvent, { type: 'info:result' }>
 type CompareResult = Extract<InfoResultEvent, { action: 'compare' }>
 type StatusResult = Extract<InfoResultEvent, { action: 'status' }>
 type TimeResult = Extract<InfoResultEvent, { action: 'time' }>
-
-// 원본 체력 막대 폭 15칸.
-const HP_BAR_WIDTH = 15
 
 function describeCompare(event: CompareResult): string {
   const subject = withJosa(event.item, '은/는')
@@ -54,7 +52,8 @@ function describeCompare(event: CompareResult): string {
 }
 
 function describeStatus(event: StatusResult): string {
-  return `${event.name} : [${'='.repeat(event.cells)}${' '.repeat(HP_BAR_WIDTH - event.cells)}]`
+  const { filled, empty } = healthBarParts(event.cells)
+  return `${event.name} : [${filled}${empty}]`
 }
 
 function pad2(value: number): string {

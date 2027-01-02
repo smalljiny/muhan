@@ -1,0 +1,164 @@
+/* 길이의 단위는 작은 글자의 em이다. 칸 사이의 거리는 regionMapGeometry의 CELL이고, 칸의 크기를 바꾸면 함께 본다. */
+.view {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  /* hidden이면 브라우저가 화면 밖의 방을 보이려고 안을 스크롤해, 계산한 자리와 어긋난다. */
+  overflow: clip;
+  background: var(--color-bg);
+  cursor: grab;
+  font-size: var(--font-size-small);
+  /* 끄는 동안 글자가 골라지거나 브라우저가 페이지를 옮기고 키우지 않게 한다. */
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.view:active {
+  cursor: grabbing;
+}
+
+/* 틀이 바깥선을 자르지 않게 안쪽에 그린다. */
+.view:focus-visible {
+  outline-offset: -2px;
+}
+
+/* 원점을 가운데 두고, 가운데 올 자리만큼 거꾸로 옮겨 배율을 준다. */
+.layer {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+}
+
+.lines {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1em;
+  height: 1em;
+  overflow: visible;
+  stroke: var(--color-exit-border);
+  stroke-width: 2px;
+}
+
+.lines line {
+  vector-effect: non-scaling-stroke;
+}
+
+/* 그림의 방향을 믿을 수 없는 길이라 가늘고 흐리다. 점선은 모르는 곳에만 쓴다. */
+.lines [data-kind='loosePath'] {
+  stroke: var(--color-border-strong);
+  stroke-width: 1px;
+}
+
+.lines [data-kind='toRegion'],
+.lines [data-kind='toUnknownRegion'] {
+  stroke: var(--color-action);
+  stroke-width: 1px;
+}
+
+.lines [data-kind='unknown'],
+.lines [data-kind='toUnknownRegion'] {
+  stroke-dasharray: 5 4;
+}
+
+/* 다른 칸 뒤로 지나가는 선이 어느 방의 것인지 알아보게, 고른 방의 선을 굵고 밝게 한다. */
+.lines [data-selected] {
+  stroke: var(--color-text-heading);
+  stroke-width: 3px;
+}
+
+.tile {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 6em;
+  height: 4em;
+  padding: 0 2px;
+  border: 1px solid var(--color-exit-border);
+  overflow: hidden;
+  line-height: 1.25;
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.room {
+  background: var(--color-active);
+  color: var(--color-text-heading);
+}
+
+.room,
+.marker[data-region-id] {
+  cursor: pointer;
+}
+
+.room:hover,
+.marker[data-region-id]:hover {
+  filter: brightness(1.25);
+}
+
+.room[data-selected] {
+  outline: 3px solid var(--color-text-heading);
+}
+
+.room[data-here] {
+  border-color: var(--color-action);
+  background: var(--color-action);
+  color: var(--color-bg);
+  font-weight: 700;
+}
+
+.marker {
+  border-color: var(--color-action);
+  background: var(--color-surface);
+  color: var(--color-action);
+}
+
+.marker[data-unknown] {
+  border-style: dashed;
+}
+
+.exitName {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--color-text-notice);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 칸에 다 들어가지 않는 이름은 줄인다. 낱말이 아니라 글자에서 줄을 바꿔 좁은 칸에 더 많이 보인다. */
+.name,
+.region {
+  display: -webkit-box;
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.region {
+  -webkit-line-clamp: 2;
+}
+
+/* 읽을 수 없게 작은 글자는 감춘다. 모르는 곳은 점선으로 남고, 방은 누르면 이름이 나온다. */
+.layer[data-far] :is(.name, .region, .exitName, .unknown) {
+  visibility: hidden;
+}
+
+/* 선 끝에 겹쳐 두고 바탕을 칠해, 글자 뒤로 선이 비치지 않게 한다. */
+.unknown {
+  position: absolute;
+  padding: 0 2px;
+  background: var(--color-bg);
+  color: var(--color-text-notice);
+  font-weight: 700;
+  line-height: 1;
+  transform: translate(-50%, -50%);
+}

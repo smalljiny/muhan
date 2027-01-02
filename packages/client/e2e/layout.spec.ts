@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { menuButton, pickMenu } from './screenFit'
 import { enterAsSeedCharacter, loginWithDevCookie } from './session'
 
 // 화면 크기별 배치 e2e — jsdom에는 레이아웃이 없어 단위 테스트가 볼 수 없는 것(넘침, 화면 안에 있는지, 실제 초점)을 본다.
@@ -82,22 +83,21 @@ test('넓은 화면: 두 패널이 늘 보이고 여는 버튼이 없다', async
   await expect(page.getByRole('button', { name: '방', exact: true })).toHaveCount(0)
 })
 
-test('좁은 화면: 패널을 아래에서 열고 닫으면 연 버튼으로 초점이 돌아간다', async ({ page }) => {
+test('좁은 화면: 패널을 아래에서 열고 닫으면 초점이 메뉴로 돌아간다', async ({ page }) => {
   await page.setViewportSize(PHONE)
   await loginWithDevCookie(page)
   await enterAsSeedCharacter(page)
 
   const panels = [
     { opener: '방', panel: page.getByRole('group', { name: '방', exact: true }) },
-    { opener: '나 · 소지품', panel: page.getByRole('complementary', { name: '나' }) },
+    { opener: '소지품', panel: page.getByRole('complementary', { name: '나' }) },
   ]
   for (const { opener, panel } of panels) {
     await test.step(opener, async () => {
-      const button = page.getByRole('button', { name: opener, exact: true })
       await expect(panel).toBeHidden()
       expect(await lowButtons(page)).toEqual([])
 
-      await button.click()
+      await pickMenu(page, opener)
       await expect(panel).toBeInViewport()
       await expect(panel).toBeFocused()
       await expectNoHorizontalOverflow(page)
@@ -105,13 +105,13 @@ test('좁은 화면: 패널을 아래에서 열고 닫으면 연 버튼으로 �
 
       await panel.getByRole('button', { name: '닫기' }).click()
       await expect(panel).toBeHidden()
-      await expect(button).toBeFocused()
+      await expect(menuButton(page)).toBeFocused()
 
-      await button.click()
+      await pickMenu(page, opener)
       await expect(panel).toBeFocused()
       await page.keyboard.press('Escape')
       await expect(panel).toBeHidden()
-      await expect(button).toBeFocused()
+      await expect(menuButton(page)).toBeFocused()
     })
   }
 })

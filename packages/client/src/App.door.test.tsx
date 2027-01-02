@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { App } from './App'
 import { driveToEntered, emit, makeFakeSocket, sentFramesOfType } from './test/appHarness.testutil'
+import { noticeTexts } from './test/noticeRows.testutil'
 import type { SocketLike } from './transport/wsClient'
 
 // 명령 입력란 문 명령 → world:door 프레임 → 결과·관찰 로그 문구 흐름(#272 G6·T10.3).
@@ -65,12 +66,12 @@ describe('App 문 명령 입력', () => {
     expect(screen.getByText('무한도사가 문쪽 출구를 따려고 합니다.')).toBeInTheDocument()
   })
 
-  it('범위 밖 출구 서수는 프레임 없이 오류 배너에 원문을 보인다', async () => {
+  it('범위 밖 출구 서수는 프레임 없이 로그에 원문을 보인다', async () => {
     const { user, send } = renderEntered()
 
     await user.type(commandInput(), '문 0 따{Enter}')
 
     expect(send).not.toHaveBeenCalled()
-    expect(screen.getByRole('alert')).toHaveTextContent('그런건 여기 없습니다.')
+    expect(noticeTexts()).toEqual(['그런건 여기 없습니다.'])
   })
 })

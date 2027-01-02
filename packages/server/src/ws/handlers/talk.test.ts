@@ -1,13 +1,14 @@
 import { describe, it, expect, vi } from 'vitest'
 import { SPELL_NO, TALK_TEXT, type Character, type ClientCommand } from 'shared'
-import { MDINVI, MINVIS, MTALKS, MTLKAG, PDINVI } from '../../world/hexFlags.js'
-import { flagsHex, NO_FLAGS } from '../../world/roomFixtures.testutil.js'
+import { MDINVI, MHIDDN, MINVIS, MTALKS, MTLKAG, PDINVI } from '../../world/hexFlags.js'
+import { flagsHex, makeRoom, NO_FLAGS } from '../../world/roomFixtures.testutil.js'
 import type { BroadcastVisibility } from '../presenceBroadcaster.js'
 import { createStealthRelease } from '../stealthRelease.js'
 import { ACTOR, ACTOR_ID, NOW, OBSERVER_ID, SEER_ID } from './itemHandler.testutil.js'
 import { createTalkHandler } from './talk.js'
 import {
   ask,
+  askById,
   BASE_TALK,
   entry,
   heardBy,
@@ -92,6 +93,109 @@ describe('createTalkHandler — 몬스터 해석(K2)', () => {
     const { deps } = setupTalk()
 
     expect(createTalkHandler(deps)({ type: 'item:drop', target: '열쇠' }, ACTOR)).toBeUndefined()
+  })
+})
+
+describe('createTalkHandler — instanceId 지목', () => {
+  /** 이름과 레벨이 같고 기본 대화만 다른 두 몬스터. */
+  const twins = () => [mob(), mob({ instanceId: 'mon-2', talk: '둘째요.' })]
+
+  it.each([
+    { instanceId: 'mon-1', text: BASE_TALK },
+    { instanceId: 'mon-2', text: '둘째요.' },
+  ])('이름이 같은 둘 가운데 지목한 $instanceId가 답한다', ({ instanceId, text }) => {
+    const h = runTalk({ creatures: twins() }, askById(instanceId))
+
+    expect(h.events).toEqual([replied({ kind: 'said', text })])
+    expect(heardBy(h, OBSERVER_ID)).toEqual([observed(null, { kind: 'said', text })])
+  })
+
+  it('키워드 행동도 지목한 몬스터가 한다', () => {
+    const creatures = twins()
+    const h = runTalk({ creatures }, askById('mon-2', '덤벼'))
+
+    expect(h.events).toEqual([replied(said('덤벼'), { kind: 'attack' })])
+    expect(creatures.map((creature) => creature.enemies)).toEqual([[], [ACTOR_ID]])
+  })
+
+  it.each([
+    { name: '없는 id', instanceId: 'mon-9', creatures: twins() },
+    { name: '다른 방의 몬스터', instanceId: 'other-1', creatures: twins() },
+    {
+      name: '보이지 않는 몬스터(MINVIS, PDINVI 없음)',
+      instanceId: 'mon-1',
+      creatures: [mob({ flags: flagsHex(MINVIS, MTALKS) })],
+    },
+    { name: '같은 방 사람의 id', instanceId: OBSERVER_ID, creatures: twins() },
+    { name: '몬스터의 이름', instanceId: MOB_NAME, creatures: twins() },
+  ])('$name — 이름 지목과 같은 notHere이고 은신이 남는다', ({ instanceId, creatures }) => {
+    const otherRoom = makeRoom({ roomId: 2, creatures: [mob({ instanceId: 'other-1' })] })
+    const h = setupTalk({ character: HIDDEN, creatures })
+    const before = h.registry.get(ACTOR_ID)
+    const resolveRoom = (id: string) => (id === ACTOR_ID ? h.room : otherRoom)
+
+    expect(h.fire(askById(instanceId), { resolveRoom })).toEqual(rejected(TALK_TEXT.notHere))
+    expect(h.registry.get(ACTOR_ID)).toBe(before)
+    expect(h.deps.releaseStealth).not.toHaveBeenCalled()
+    expect(h.sendToRoom).not.toHaveBeenCalled()
+  })
+
+  it('PDINVI면 MINVIS 몬스터도 지목한다', () => {
+    const creatures = [mob({ flags: flagsHex(MINVIS, MTALKS) })]
+
+    expect(runTalk({ creatures, character: DETECT }, askById('mon-1')).events).toEqual([
+      replied({ kind: 'said', text: BASE_TALK }),
+    ])
+  })
+
+  it('숨은 몬스터(MHIDDN)도 이름으로 지목하면 답한다', () => {
+    const creatures = [mob({ flags: flagsHex(MHIDDN, MTALKS) })]
+
+    expect(runTalk({ creatures }, ask()).events).toEqual([
+      replied({ kind: 'said', text: BASE_TALK }),
+    ])
+  })
+
+  it.each([
+    { name: 'PDINVI 없음', character: HIDDEN },
+    { name: 'PDINVI 있음', character: { ...HIDDEN, ...DETECT } },
+  ])(
+    '숨은 몬스터(MHIDDN)의 id는 없는 id와 같은 notHere이고 은신이 남는다 ($name)',
+    ({ character }) => {
+      const options = { character, creatures: [mob({ flags: flagsHex(MHIDDN, MTALKS) })] }
+      const hidden = runTalk(options, askById('mon-1'))
+      const missing = runTalk(options, askById('mon-9'))
+
+      expect(hidden.events).toEqual(rejected(TALK_TEXT.notHere))
+      expect(hidden.events).toEqual(missing.events)
+      for (const h of [hidden, missing]) {
+        expect(h.registry.get(ACTOR_ID)).toBe(h.before)
+        expect(h.deps.releaseStealth).not.toHaveBeenCalled()
+        expect(h.sendToRoom).not.toHaveBeenCalled()
+      }
+    },
+  )
+
+  it('은신 해제와 관찰자 통지가 이름 지목과 같다', () => {
+    const byName = runTalk({ character: HIDDEN }, ask('안녕'))
+    const byId = runTalk({ character: HIDDEN }, askById('mon-1', '안녕'))
+
+    expect(byId.deps.releaseStealth).toHaveBeenCalledTimes(1)
+    expect(byId.registry.get(ACTOR_ID)?.character.hidden).toBeNull()
+    expect(byId.events).toEqual(byName.events)
+    expect(byId.sendToRoom).toHaveBeenCalledTimes(1)
+    expect(heardBy(byId, OBSERVER_ID)).toEqual(heardBy(byName, OBSERVER_ID))
+    expect(byId.registry.get(ACTOR_ID)).toEqual(byName.registry.get(ACTOR_ID))
+  })
+
+  it.each([
+    { name: '지목 필드가 없음', command: { type: 'talk:ask', id: 'k1' } as const },
+    { name: '둘 다 있음', command: { ...ask(), instanceId: 'mon-1' } },
+  ])('$name — bad_payload로 끊는다(스키마가 막는 방어선)', ({ command }) => {
+    const h = runTalk({ character: HIDDEN }, command)
+
+    expect(h.events).toMatchObject([{ type: 'error', code: 'bad_payload', correlationId: 'k1' }])
+    expect(h.deps.releaseStealth).not.toHaveBeenCalled()
   })
 })
 

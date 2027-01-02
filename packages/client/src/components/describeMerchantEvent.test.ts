@@ -93,7 +93,10 @@ describe('describeMerchantEvent 관찰(merchant:observed)', () => {
 describe('describeMerchantEvent 위임', () => {
   it('몬스터 상점 이벤트가 아니면 undefined를 돌려준다', () => {
     expect(
-      describeMerchantEvent({ type: 'shop:list', items: [{ name: '단검', price: 30 }] }),
+      describeMerchantEvent({
+        type: 'shop:list',
+        items: [{ name: '단검', price: 30, kind: null }],
+      }),
     ).toBeUndefined()
   })
 

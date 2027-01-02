@@ -13,6 +13,8 @@ import { assembleForgeDeps } from './forgeDeps.js'
 import { assembleRenameRememberDeps } from './renameRememberDeps.js'
 import { assembleMemoDeps } from './memoDeps.js'
 import { assembleFingerDeps } from './fingerDeps.js'
+import { assembleAdminDeps } from './adminDeps.js'
+import type { AdminSessions } from './adminSessions.js'
 import { assembleVoteDeps } from './voteDeps.js'
 import { assembleStatUpgradeDeps } from './statUpgradeDeps.js'
 import { assembleTeachDeps } from './teachDeps.js'
@@ -31,8 +33,10 @@ import { assembleGroupDeps } from './groupDeps.js'
 import { assembleFamilyDeps } from './familyDeps.js'
 import { assembleMarriageDeps } from './marriageDeps.js'
 import { assembleHouseDeps } from './houseDeps.js'
+import { assembleMapDeps } from './mapDeps.js'
 import { assembleBoardDeps } from './boardDeps.js'
 import { createWorldAnnouncer } from './worldNotice.js'
+import { createWorldNoticeCooldown } from './worldNoticeCooldown.js'
 
 /** 명령 deps 조립이 읽는 라이브 월드 묶음 필드. */
 export type CommandDepsWiring = Pick<
@@ -61,10 +65,13 @@ export type CommandDepsWiring = Pick<
   | 'boardStore'
   | 'memoStore'
   | 'fingerStore'
+  | 'adminStore'
   | 'voteStore'
   | 'familyStore'
   | 'houseDirectory'
   | 'houseInviteStore'
+  | 'recordExploredRoom'
+  | 'worldMap'
 >
 
 /**
@@ -79,12 +86,14 @@ export type CommandDepsWiring = Pick<
  * 은행 명령은 묶음과 별도 인자 `bankInputs`가 둘 다 있을 때만 싣는다(스펙 D13) — 없으면 `item:bank` 미등록이다.
  * 소셜 채팅(잡담·환호)은 묶음의 시전 deps와 세션 연결 리졸버 `resolveConnection`(D9)으로 조립한다. 리졸버가
  * 없으면 `noConnection`이라 접속 단위 상태(비용 기준 시각)를 기록하지 않는다.
+ * 관리 명령은 묶음의 저장소와 접속 목록 `adminSessions`가 둘 다 있을 때만 싣는다 — 없으면 `admin:run` 미등록이다.
  */
 export function buildGameCommandDeps(
   wiring: CommandDepsWiring | undefined,
   liveWorld: Pick<LiveWorldBinding, 'resolveCharacterName'> | undefined,
   bankInputs?: BankWiringInputs,
   resolveConnection: ResolveConnection = noConnection,
+  adminSessions?: AdminSessions,
 ): GameCommandDeps | undefined {
   if (wiring === undefined) {
     return liveWorld === undefined
@@ -93,6 +102,8 @@ export function buildGameCommandDeps(
   }
   // 게시판 묶음은 한 번만 만든다 — 직렬 레인 인스턴스를 명령 경로와 `봐` 분기가 나눈다(room-bulletin-boards D11).
   const board = assembleBoardDeps(wiring.castDeps, wiring.boardStore)
+  // 전체 공지의 대기시간 표도 한 번만 만든다 — 공지를 내는 명령들이 한 사람의 시각 하나를 본다.
+  const noticeCooldown = createWorldNoticeCooldown()
   // 채팅 은신 해제(#247)는 다른 해제 지점과 같은 헬퍼 참조다(#3). 이름 출처가 없어 발화가 미전달이어도
   // say·yell·소셜의 해제는 일어나야 하므로 이름 리졸버 유무와 무관하게 싣는다.
   return {
@@ -106,6 +117,7 @@ export function buildGameCommandDeps(
     move: createMoveDeps(wiring.moveDeps, wiring.attackDeps),
     train: { ...wiring.trainDeps, announce: createWorldAnnouncer(wiring.castDeps) },
     classChange: wiring.trainDeps,
+    titleDescription: wiring.trainDeps,
     study: wiring.studyDeps,
     teach: assembleTeachDeps(wiring.castDeps),
     attack: wiring.attackDeps,
@@ -133,6 +145,12 @@ export function buildGameCommandDeps(
     memo: assembleMemoDeps(wiring.castDeps, wiring.memoStore),
     statUpgrade: assembleStatUpgradeDeps(wiring.trainDeps, wiring.castDeps),
     finger: assembleFingerDeps(wiring.castDeps, wiring.fingerStore),
+    admin: assembleAdminDeps(
+      wiring.castDeps,
+      wiring.adminStore,
+      adminSessions,
+      wiring.resolveRoomById,
+    ),
     vote: assembleVoteDeps(wiring.castDeps, wiring.voteStore, wiring.resolveRoomById),
     info: assembleInfoDeps(
       wiring.castDeps,
@@ -142,6 +160,7 @@ export function buildGameCommandDeps(
       board,
       wiring.familyStore?.directory,
       wiring.familyStore?.war,
+      wiring.recordExploredRoom,
     ),
     inventory: wiring.inventoryDeps,
     flee: wiring.fleeDeps,
@@ -166,13 +185,21 @@ export function buildGameCommandDeps(
       wiring.followRegistry,
       resolveConnection,
     ),
-    family: assembleFamilyDeps(wiring, resolveConnection),
+    family: assembleFamilyDeps(wiring, resolveConnection, noticeCooldown),
     marriage: assembleMarriageDeps(
       wiring.castDeps,
       wiring.attackDeps.combatRegistry,
       wiring.mailStore,
+      noticeCooldown,
     ),
     house: assembleHouseDeps(wiring.castDeps, wiring.houseDirectory, wiring.houseInviteStore),
+    map: assembleMapDeps(
+      wiring.castDeps,
+      wiring.moveDeps.tryMoveDeps.currentHour,
+      wiring.resolveRoomById,
+      wiring.worldMap,
+      wiring.recordExploredRoom,
+    ),
     board,
   }
 }

@@ -6,14 +6,18 @@ import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
 import { ARMOR } from '../../items/taxonomy.js'
 import { PDINVI, PINVIS } from '../../world/hexFlags.js'
 import { RNOKIL, RSUVIV } from '../../world/moveGates.js'
+import { CARETAKER } from '../../combat/constants.js'
 import { minRollRng } from '../../combat/dice.testutil.js'
 import { grantBlind } from '../../combat/statusEffects.js'
 import { assemblePlayerCombatState } from '../../combat/assemblePlayerCombatState.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import {
   NOW,
+  WEAPON_DROP_NOTICES,
   attackCommand,
+  dropsWeapon,
   receivedBy,
+  receivedByOthers,
   run,
   setup,
   type AttackHarness,
@@ -532,5 +536,125 @@ describe('사람 대상 — 통과와 피해자 생존(§3.5, D7)', () => {
     expect(h.logger.error).toHaveBeenCalledTimes(1)
     expect(receivedBy(h.sendToCharacter, VICTIM).map((e) => e.type)).toEqual(['combat:pvpReceived'])
     expect(h.markCharacterDirty.mock.calls.filter(([id]) => id === VICTIM)).toEqual([])
+  })
+})
+
+// ── 대상의 체력 막대 ────────────────────────────────────────────────────────
+
+describe('사람 대상 — 대상의 체력 막대', () => {
+  /** 기본 최대 체력이 1400인 피해자. 때린 뒤의 체력은 1400에서 9칸, 1500에서 8칸이다. */
+  const sturdy = (over: Partial<Character> = {}): Character =>
+    victim({ class: CARETAKER, hpMaxBonus: 600, hpCurrent: 801, ...over })
+
+  it.each([
+    ['기본 최대치', {}, 9],
+    ['잠력격발 중이면 최대치 +100', { upDmg: { until: NOW + 600, readyAt: NOW + 1200 } }, 8],
+  ])('명중하면 피해를 뺀 체력의 막대를 싣는다 — %s', (_label, over, cells) => {
+    const h = pvpSetup({ others: [sturdy(over), observer()] })
+
+    const events = run(h.handler, attackCommand('홍길동'))
+
+    const hp = h.combatRegistry.get(VICTIM)?.hpCurrent ?? 0
+    // 전제 — 이 범위에서만 두 최대치의 칸 수가 9와 8로 갈린다.
+    expect(hp).toBeGreaterThan(750)
+    expect(hp).toBeLessThan(800)
+    expect(events[0]).toMatchObject({ hit: true, targetHealth: { cells, tier: 'yellow' } })
+  })
+
+  it('빗나가면 null이다', () => {
+    const h = pvpSetup({ rng: minRollRng })
+
+    const events = run(h.handler, attackCommand('홍길동'))
+
+    expect(events[0]).toMatchObject({ hit: false, targetHealth: null })
+  })
+
+  it('공격자만 받고 피해자와 구경꾼에게는 새지 않는다', () => {
+    const h = pvpSetup({ others: [sturdy(), observer()] })
+
+    const events = run(h.handler, attackCommand('홍길동'))
+
+    expect(events[0]).toMatchObject({ targetHealth: { cells: 9, tier: 'yellow' } })
+    expect(receivedBy(h.sendToCharacter, VICTIM).length).toBeGreaterThan(0)
+    expect(receivedBy(h.sendToCharacter, OBSERVER).length).toBeGreaterThan(0)
+    expect(JSON.stringify(receivedByOthers(h.sendToCharacter, ATTACKER))).not.toContain(
+      'targetHealth',
+    )
+  })
+})
+
+// ── 무기 떨굼 ───────────────────────────────────────────────────────────────
+
+describe('사람 대상 — 무기 떨굼 알림', () => {
+  it('공격 결과와 스탯 사이에 소지품 변경과 떨굼 알림을 싣고 피해자·관찰자에게는 보내지 않는다', () => {
+    const h = pvpSetup(dropsWeapon())
+
+    const events = run(h.handler, attackCommand('홍길동'))
+
+    expect(events.map((e) => e.type)).toEqual([
+      'combat:pvpAttacked',
+      'inventory:updated',
+      'combat:weaponDropped',
+      'character:stats',
+    ])
+    expect(events.slice(1, 3)).toEqual(WEAPON_DROP_NOTICES)
+    expect(receivedBy(h.sendToCharacter, ATTACKER)).toEqual([])
+    expect(receivedBy(h.sendToCharacter, VICTIM).map((e) => e.type)).toEqual([
+      'combat:pvpReceived',
+      'character:stats',
+    ])
+    expect(receivedBy(h.sendToCharacter, OBSERVER).map((e) => e.type)).toEqual([
+      'combat:pvpObserved',
+    ])
+  })
+
+  it('떨굼 함수가 undefined를 돌려주면 공격 결과와 스탯만 싣는다', () => {
+    const h = pvpSetup({ ...dropsWeapon(), dropWeapon: () => undefined })
+
+    const events = run(h.handler, attackCommand('홍길동'))
+
+    expect(events.map((e) => e.type)).toEqual(['combat:pvpAttacked', 'character:stats'])
+    expect(events[0]).toMatchObject({ hit: true, fumble: true, damage: 0 })
+  })
+})
+
+// ── 디버그 로그 ─────────────────────────────────────────────────────────────
+
+describe('사람 대상 — 디버그 로그', () => {
+  it('공격 결과와 피해자의 남은 체력을 남긴다', () => {
+    const h = pvpSetup()
+
+    const attacked = run(h.handler, attackCommand('홍길동')).find(
+      (event) => event.type === 'combat:pvpAttacked',
+    )
+
+    expect(attacked).toBeDefined()
+    expect(h.logger.debug).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        characterId: ATTACKER,
+        targetId: VICTIM,
+        targetName: '홍길동',
+        targetHp: h.combatRegistry.get(VICTIM)?.hpCurrent,
+        hit: attacked?.hit,
+        damage: attacked?.damage,
+        died: false,
+      }),
+      '공격',
+    )
+  })
+
+  it('안전지대 거부는 사유를 남긴다', () => {
+    const h = pvpSetup({ roomFlags: roomFlags(RNOKIL) })
+
+    const [rejected] = run(h.handler, attackCommand('홍길동'))
+
+    expect(h.logger.debug).toHaveBeenCalledExactlyOnceWith(
+      {
+        characterId: ATTACKER,
+        code: 'rule_rejected',
+        reason: rejected?.type === 'error' ? rejected.message : undefined,
+      },
+      '공격 거부',
+    )
   })
 })

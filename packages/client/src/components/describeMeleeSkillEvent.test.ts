@@ -28,6 +28,7 @@ function result(
     succeeded,
     damage: succeeded && skill !== 'circle' ? 12 : 0,
     died: false,
+    targetHealth: skill === 'kick' && succeeded ? { cells: 8, tier: 'yellow' } : null,
     ...extra,
   }
 }

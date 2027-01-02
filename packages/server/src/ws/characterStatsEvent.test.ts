@@ -8,8 +8,10 @@ import { characterStatsEvent } from './characterStatsEvent.js'
  *
  * 이 헬퍼는 여러 명령(공격·연마·훈련)이 공유하는 단일 생산자다 — 각자 변환하면 같은 이벤트의
  * 필드 파생 규칙이 갈린다. 그래서 여기서 고정하는 것은 **어느 값이 문서에서 오고 어느 값이
- * 파생인가**다: 최대치(`hpMax`·`mpMax`)를 뺀 필드는 캐릭터 문서 그대로, 최대치는 `resolveHpMax`·`resolveMpMax` 파생이다
- * (저장하지 않는 compute-on-read 계약). 활성 잠력격발은 통지 시점 `now`로 판정해 최대치에 +100을 더한다.
+ * 파생인가**다: 최대치(`hpMax`·`mpMax`), 유효 능력치(`stats`), 칭호를 뺀 필드는 캐릭터 문서 그대로다.
+ * 최대치는 `resolveHpMax`·`resolveMpMax` 파생이고(저장하지 않는 compute-on-read 계약), 활성 잠력격발은
+ * 통지 시점 `now`로 판정해 +100을 더한다. `title`은 저장값을 `emittedTitle`로 거른 고른 칭호이고, 없으면
+ * `null`이다.
  */
 const NOW = 5000
 
@@ -40,6 +42,38 @@ describe('characterStatsEvent', () => {
     expect(event.gold).toBe(537)
     // 라이브 문서 배열을 공유하지 않는다(복사 계약)
     expect(event.stats).not.toBe(character.stats)
+  })
+
+  it.each([4, 9])('class를 캐릭터 문서에서 그대로 싣는다 (직업 %i)', (characterClass) => {
+    expect(characterStatsEvent(makeCharacter({ class: characterClass }), NOW).class).toBe(
+      characterClass,
+    )
+  })
+
+  it('name을 캐릭터 문서에서 그대로 싣는다', () => {
+    expect(characterStatsEvent(makeCharacter({ name: '나래' }), NOW).name).toBe('나래')
+  })
+
+  it.each([
+    ['고른 칭호는 색 표지까지 그대로', '{빨}용사', '{빨}용사'],
+    ['지운 칭호는 null', '', null],
+    ['금지 문자는 지운다', '용\u001b사\u200d', '용사'],
+    ['금지 문자를 지우면 공백뿐이면 null', ' \u001b\u200d ', null],
+  ])('title — %s', (_label, stored, expected) => {
+    const event = characterStatsEvent(makeCharacter({ title: stored }), NOW)
+
+    expect(event.title).toBe(expected)
+    expect(serverEventSchema.safeParse(event).success).toBe(true)
+  })
+
+  it('title — 문서에 키가 없으면 null이다', () => {
+    const character = makeCharacter()
+    expect(Object.hasOwn(character, 'title')).toBe(false)
+
+    const event = characterStatsEvent(character, NOW)
+
+    expect(event.title).toBeNull()
+    expect(serverEventSchema.safeParse(event).success).toBe(true)
   })
 
   it('hpMax·mpMax를 resolveHpMax·resolveMpMax로 파생한다 (저장값 아님)', () => {

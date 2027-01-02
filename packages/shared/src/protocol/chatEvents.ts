@@ -13,7 +13,7 @@ import { socialActionSchema } from './socialActions.js'
  * - `chat:tellSent`·`chat:told` — 이야기·대답의 발신자 확인과 대상 수신(D8 가림).
  * - `chat:ignoreList`·`chat:ignoreChanged` — 듣기거부 목록 조회와 토글 결과.
  * - `chat:acted` — 감정표현 결과의 시점별 통지(social-actions-and-world-notices §3.2).
- * - `chat:notice` — 전 서버 공지(입장·퇴장·사망·레벨 상승·초인 승급, 같은 스펙 §3.2·D10).
+ * - `chat:notice` — 전 서버 공지(같은 스펙 §3.2·D10). 종류는 아래 union에 있다.
  *
  * 모두 상태 통지라 correlationId를 싣지 않는다(거부만 error로 상관 키를 반향한다).
  */
@@ -29,7 +29,7 @@ function chatTextSchema(field: string) {
     })
 }
 
-// 캐릭터 표시 이름 — 금지 문자와 길이는 생성 이름(createNameSchema)과 같은 규칙이고, 공백과 결합 문자는 더 느슨하다.
+// 캐릭터 표시 이름 — 금지 문자와 길이는 생성 이름(checkCharacterName)과 같은 규칙이고, 공백과 결합 문자는 더 느슨하다.
 // 생성은 이름 안쪽의 공백과 넷 이상 이어진 결합 문자를 거부하지만, 그 검사가 생기기 전에 만든 이름에는 남아 있을 수
 // 있어 여기서는 받는다.
 function characterNameSchema(field: string) {
@@ -226,5 +226,10 @@ export const chatNoticeEventSchema = z.strictObject({
     z.strictObject({ kind: z.literal('warCancelled'), family: familyNameSchema }),
     z.strictObject({ kind: z.literal('warAccepted'), family: familyNameSchema }),
     z.strictObject({ kind: z.literal('warLost'), family: familyNameSchema }),
+    // 운영자 공지(essential-admin-commands 스펙 §3.3). 보낸 사람의 이름은 싣지 않는다.
+    z.strictObject({
+      kind: z.literal('announcement'),
+      text: chatTextSchema('chat:notice.text'),
+    }),
   ]),
 })

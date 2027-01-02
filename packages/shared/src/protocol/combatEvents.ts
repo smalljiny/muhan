@@ -1,9 +1,10 @@
 import { z } from 'zod'
+import { TARGET_HEALTH_MISMATCH, hasBarOnlyWhen, healthBarSchema } from './healthBar.js'
 import { occupantRefShape } from './occupantRef.js'
 import { wireAttackSchema } from './wireAttack.js'
 
 /**
- * 전투 라운드·관찰·선공·도망·잠력격발 이벤트. events.ts가 상한에 가까워 doorEvents.ts 선례대로 따로 둔다.
+ * 전투 라운드·관찰·선공·도망·무기 떨굼·잠력격발 이벤트. events.ts가 상한에 가까워 doorEvents.ts 선례대로 따로 둔다.
  */
 
 /**
@@ -17,6 +18,11 @@ const strikeResultShape = {
   critical: z.boolean(),
   fumble: z.boolean(),
 }
+
+/** 반격 결과 — 받은 피해와 달리 때린 사람의 것이라 대상의 막대가 붙는다. 함께 쓰는 모양에는 넣지 않는다. */
+const counterSchema = z
+  .strictObject({ ...strikeResultShape, targetHealth: healthBarSchema.nullable() })
+  .refine((c) => hasBarOnlyWhen(c.hit, c.targetHealth), TARGET_HEALTH_MISMATCH)
 
 // 전투 라운드 결과 통지 — 한 번의 공격 라운드가 확정한 결과를 본인에게 1회 발생시킨다.
 // progress:trained 선례대로 correlationId를 싣지 않는다(상태 이벤트 — 거부만 error로 상관 키를 반향한다).
@@ -42,17 +48,22 @@ const strikeResultShape = {
 // shared는 server를 import할 수 없어(의존 방향이 server → shared) 그 대응을 여기서 강제할 수 없다.
 // 강제는 반대편이 한다 — server/src/combat/attackDescriptorWire.test.ts가 두 타입을 함께 놓고
 // 컴파일 타임에 대조한다. 이 주석만으로는 아무것도 강제되지 않는다.
-export const combatAttackedEventSchema = z.strictObject({
-  type: z.literal('combat:attacked'),
-  targetInstanceId: z.string().min(1),
-  targetName: z.string().min(1),
-  hit: z.boolean(),
-  damage: z.int(),
-  critical: z.boolean(),
-  fumble: z.boolean(),
-  died: z.boolean(),
-  attacks: z.array(wireAttackSchema),
-})
+//
+// targetHealth는 마지막 타격 뒤 대상의 체력 막대다(v95). 빗나가면 null이고, 처치하면 0칸이다.
+export const combatAttackedEventSchema = z
+  .strictObject({
+    type: z.literal('combat:attacked'),
+    targetInstanceId: z.string().min(1),
+    targetName: z.string().min(1),
+    hit: z.boolean(),
+    damage: z.int(),
+    critical: z.boolean(),
+    fumble: z.boolean(),
+    died: z.boolean(),
+    attacks: z.array(wireAttackSchema),
+    targetHealth: healthBarSchema.nullable(),
+  })
+  .refine((e) => hasBarOnlyWhen(e.hit, e.targetHealth), TARGET_HEALTH_MISMATCH)
 
 // 공격 관찰자 통지 — 플레이어 공격 명령이 게이트를 통과할 때마다 **공격자를 뺀** 같은 방 점유자
 // 전원에게 1건씩 발생시킨다. 공격자 본인은 combat:attacked(핸들러 반환)로 받으므로 타입으로 본인/
@@ -61,7 +72,7 @@ export const combatAttackedEventSchema = z.strictObject({
 // 사실을 놓치지 않게 한다. 오라클(첫 교전만 알림)과의 의도된 divergence다.
 //
 // 대상 식별(targetInstanceId·targetName)과 top-level 집계(hit·damage·critical·died)·attacks는
-// combat:attacked와 같은 의미·같은 값이다. 다만 top-level fumble은 싣지 않는다 — 공격자 본인
+// combat:attacked와 같은 의미·같은 값이다. 다만 top-level fumble과 targetHealth는 싣지 않는다 — 공격자 본인
 // 정보라서다. 타격별 fumble은 attacks[]에 그대로 남는다(원소 스키마를 combat:attacked와 공유한다).
 // 관찰자 문장 "무기를 떨어뜨렸습니다"는 원소의 weaponDropped가 대응한다. durabilityHit은 내구도를
 // 1 깎는 굴림 결과일 뿐 파손 신호가 아니다 — 오라클도 이 굴림을 방에 알리지 않는다.
@@ -113,7 +124,8 @@ export const combatDrainObservedEventSchema = z.strictObject({
 //   kind 'melee'(빗맞음은 hit false·damage 0, 사망 취소 상태 표적도 damage 0), 시전은 kind 'cast'에
 //   표적이 실제로 잃은 HP(피해 없는 시전은 0)만 싣는다. 근접의 expDrained는 흡수로 실제로 잃은 경험치다 —
 //   발동하지 않았으면 null, 발동했지만 가진 경험치가 없었으면 0이다.
-// - counter: 수신자가 이번 라운드에 반격을 굴리지 않았으면 null.
+// - counter: 수신자가 이번 라운드에 반격을 굴리지 않았으면 null. targetHealth는 자기 반격 직후 몬스터의 체력
+//   막대다(빗나가면 null, v95).
 // - monsterDied: 이번 라운드에 몬스터가 죽었는지. youDied: 수신자가 이번 라운드에 사망 seam을 거쳤는지.
 //
 // combat:attacked(플레이어 공격 명령에 대한 오프너 응답)와는 별개 이벤트다(D2) — 몬스터 쪽 라운드를
@@ -132,7 +144,7 @@ export const combatRoundEventSchema = z.strictObject({
     }),
     z.strictObject({ kind: z.literal('cast'), damage: z.int() }),
   ]),
-  counter: z.strictObject(strikeResultShape).nullable(),
+  counter: counterSchema.nullable(),
   monsterDied: z.boolean(),
   youDied: z.boolean(),
 })
@@ -158,6 +170,13 @@ export const combatFleeEventSchema = z.strictObject({
     z.strictObject({ kind: z.literal('bounced'), reason: z.string().min(1) }),
   ]),
   expLost: z.int().min(0),
+})
+
+// 무기 떨굼 통지 — 공격 실수로 든 무기를 떨어뜨렸을 때 **본인에게만** 1회 발생한다(오라클 "당신은 무기를
+// 떨어뜨렸습니다."). 원본 문구에 인자가 없어 필드가 없다. 착용이 풀린 무기는 앞서 오는 inventory:updated가
+// 알린다. 상태 이벤트라 correlationId를 싣지 않는다.
+export const combatWeaponDroppedEventSchema = z.strictObject({
+  type: z.literal('combat:weaponDropped'),
 })
 
 // 잠력격발 본인 결과 — combat:upDmg 명령이 성공 굴림까지 간 경우 **본인에게만** 1회 발생시킨다(핸들러

@@ -98,8 +98,8 @@ describe('projectRoomView — 투명체 감지 관찰자의 출구·아이템·�
       { instanceId: '1:1', name: '투명 반지' },
     ])
     expect(view.creatures).toEqual([
-      { instanceId: '1:m0', name: '들쥐', level: 3 },
-      { instanceId: '1:m1', name: '유령', level: 3 },
+      { instanceId: '1:m0', name: '들쥐', level: 3, unkillable: false },
+      { instanceId: '1:m1', name: '유령', level: 3, unkillable: false },
     ])
   })
 
@@ -108,7 +108,9 @@ describe('projectRoomView — 투명체 감지 관찰자의 출구·아이템·�
 
     expect(view.exits).toEqual(['동'])
     expect(view.items).toEqual([{ instanceId: '1:0', name: '동전' }])
-    expect(view.creatures).toEqual([{ instanceId: '1:m0', name: '들쥐', level: 3 }])
+    expect(view.creatures).toEqual([
+      { instanceId: '1:m0', name: '들쥐', level: 3, unkillable: false },
+    ])
   })
 })
 

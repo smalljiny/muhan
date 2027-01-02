@@ -1,4 +1,5 @@
 import type { ServerEvent } from 'shared'
+import { computeHpBar } from '../info/enemyStatus.js'
 import type { AttackOutcome, CombatRoundReport, IncomingAction } from '../combat/index.js'
 
 /** `combat:round` 이벤트 — 와이어 계약에서 파생한다(수기 재선언 금지, `characterStatsEvent` 선례). */
@@ -25,10 +26,12 @@ export interface RoundAudience {
   readonly statsRecipients: ReadonlySet<string>
 }
 
-/** 와이어 타격 필드 — `combat:round`의 `counter`(= melee `received`) 형태에서 파생한다. */
-type StrikeResult = NonNullable<CombatRoundEvent['counter']>
+type CounterResult = NonNullable<CombatRoundEvent['counter']>
 
-/** AttackOutcome에서 와이어 타격 필드 4개만 골라낸다(died·specialAttack·messageInputs는 싣지 않는다). */
+/** 와이어 타격 필드 — 반격과 받은 근접 피해가 함께 쓰는 네 필드. 막대는 반격에만 있어 뺀다. */
+type StrikeResult = Omit<CounterResult, 'targetHealth'>
+
+/** AttackOutcome에서 와이어 타격 필드 4개만 골라낸다(died·specialAttack·droppedWeapon·messageInputs는 싣지 않는다). */
 function toStrike(outcome: AttackOutcome): StrikeResult {
   return {
     hit: outcome.hit,
@@ -47,12 +50,23 @@ function toReceived(
   return { kind: 'melee', ...toStrike(incoming.outcome), expDrained }
 }
 
+/** 반격 결과. 막대는 라운드 끝이 아니라 그 반격 직후의 체력이다 — 뒤에 때린 사람의 피해를 섞지 않는다. */
+function toCounter(
+  { outcome, creatureHpAfter }: CombatRoundReport['counters'][number],
+  hpmax: number,
+): CounterResult {
+  return {
+    ...toStrike(outcome),
+    targetHealth: outcome.hit ? computeHpBar(creatureHpAfter, hpmax) : null,
+  }
+}
+
 /**
  * 라운드 보고서를 수신자 한 명의 `combat:round`로 투영한다(스펙 §3.6). 입력을 변형하지 않는 순수 함수다.
  *
  * - `received`: 수신자가 표적이면 몬스터 행동(근접 빗맞음·사망 취소 표적은 `hit:false, damage:0`,
  *   피해 없는 시전은 `cast, damage:0`), 표적이 아니면 `null`(반격만 한 플레이어).
- * - `counter`: 수신자가 이번 라운드에 굴린 반격 결과. 굴리지 않았으면 `null`.
+ * - `counter`: 수신자가 이번 라운드에 굴린 반격 결과와 그 직후 몬스터의 체력 막대. 굴리지 않았으면 `null`.
  * - `youDied`: 수신자가 이번 라운드에 사망 seam을 거쳤는지(`playerDeaths` 포함 여부).
  */
 export function projectCombatRound(
@@ -66,7 +80,7 @@ export function projectCombatRound(
     creatureName: report.creature.name,
     received:
       recipientId === report.targetId ? toReceived(report.incoming, report.expDrained) : null,
-    counter: counter === undefined ? null : toStrike(counter.outcome),
+    counter: counter === undefined ? null : toCounter(counter, report.creature.hpmax),
     monsterDied: report.monsterDied,
     youDied: report.playerDeaths.includes(recipientId),
   }

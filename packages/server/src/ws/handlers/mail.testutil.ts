@@ -149,6 +149,14 @@ export function setupMail(options: MailSetupOptions = {}): MailHarness {
         boxes.set(id, [])
       }),
     ),
+    deleteLetters: vi.fn<MailStore['deleteLetters']>((id, letterIds) =>
+      gated('deleteLetters', () => {
+        boxes.set(
+          id,
+          boxOf(id).filter((letter) => !letterIds.includes(letter._id)),
+        )
+      }),
+    ),
   }
 
   const logger = { error: vi.fn() }

@@ -355,7 +355,7 @@ describe('SaveEngine (integration)', () => {
     })
 
     it('툼스톤→flush는 문서가 없어도 오류 없이 끝난다(미영속 삭제)', async () => {
-      const logger = { error: vi.fn() }
+      const logger = { error: vi.fn(), info: vi.fn() }
       const engine = makeEngine({}, logger)
 
       seams(engine).markObjectDeleted('never-persisted')
@@ -410,7 +410,7 @@ describe('SaveEngine (integration)', () => {
   })
 
   it('CC#10 — permanent 실패로 폐기된 키도 이후 flush 경로를 막지 않는다', async () => {
-    const logger = { error: vi.fn() }
+    const logger = { error: vi.fn(), info: vi.fn() }
     const engine = makeEngine({}, logger)
     engine.start()
 

@@ -12,6 +12,7 @@ import { createLiveCharacterRegistry } from '../../world/liveCharacterRegistry.j
 import { assembleFamilyDeps, type FamilyHandlerDeps } from '../familyDeps.js'
 import { registerFamilyHandlers } from '../familyRegistration.js'
 import type { HandlerRegistry } from '../commandHandler.js'
+import { createWorldNoticeCooldown } from '../worldNoticeCooldown.js'
 import { connectionOf, NOW, SELF, type Person, type Sent } from './follow.testutil.js'
 import { settle } from './mail.testutil.js'
 
@@ -65,6 +66,7 @@ export function setupFamily(options: FamilySetupOptions = {}) {
 
   const sent: Sent[] = []
   const marks: FamilyMark[] = []
+  let clock = NOW
   const logError: Mock<FamilyHandlerDeps['logger']['error']> = vi.fn()
   const mark = (kind: FamilyMark['kind']) => (id: string) => void marks.push({ kind, id })
   const assembled = assembleFamilyDeps(
@@ -75,10 +77,10 @@ export function setupFamily(options: FamilySetupOptions = {}) {
           expect(serverEventSchema.safeParse(event).success).toBe(true)
           sent.push({ to, event })
         },
-        now: () => NOW,
+        now: () => clock,
         resolveActorFlags: (id) => {
           const live = liveRegistry.get(id)
-          return live === undefined ? '' : composeCharacterFlags(live.character, NOW)
+          return live === undefined ? '' : composeCharacterFlags(live.character, clock)
         },
         markCharacterDirty: mark('dirty'),
         logger: { error: logError },
@@ -87,6 +89,7 @@ export function setupFamily(options: FamilySetupOptions = {}) {
       familyStore,
     },
     (id) => (liveRegistry.has(id) && !linkDead.includes(id) ? connectionOf(id) : undefined),
+    createWorldNoticeCooldown(),
   )
   if (assembled === undefined) throw new Error('저장소를 줬는데 묶음이 없다')
   const deps: FamilyHandlerDeps = { ...assembled, nowDate: () => NOW_DATE }
@@ -101,6 +104,8 @@ export function setupFamily(options: FamilySetupOptions = {}) {
     sent,
     marks,
     logError,
+    /** 월드 시계를 옮긴다. */
+    advance: (seconds: number): void => void (clock += seconds),
     /** 등록된 핸들러를 부르고 동기 반환을 돌려준다. 비동기 결과는 `settle()` 뒤 `sent`에 있다. */
     run: (command: ClientCommand, characterId = SELF) =>
       registry.get(command.type)?.(command, { accountId: `acct-${characterId}`, characterId }),

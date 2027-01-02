@@ -6,7 +6,7 @@
 
 E4-1a 런타임 뼈대(1Hz `WorldClock`·타이머 주입 확장 지점(seam)·graceful shutdown) 위에 무한 월드의 이동·방 서브시스템을 얹는다. 콘텐츠 출처는 `docs/notes/game-analysis-20260625/a4-movement-rooms.md`(A4)이며, 무한 월드가 **좌표 없는 방향성 그래프**, 이동이 **순차 게이트 검사 → 점유자 리스트 재배치**, 문이 별도 엔티티가 아니라 **출구 플래그 상태머신**, 방이 곧 **메시지 채널**이라는 오라클 분석을 충실히 이식한다. 구현 방식(원본 4중 이동 코드 복제·`load_rom` LRU 캐시·연결 리스트·`F_ISSET` 비트 배열)은 신규 스택으로 재설계한다.
 
-진영·인벤토리 게이트, 클라측 automap 렌더는 범위 밖이며 seam으로 남긴다. A4 §1 20단 게이트 순서는 콘텐츠로 보존한다. 거부 게이트는 모두 실 거부하고(침묵·전투·비행·경비·성별·무소지·레벨·정원·패거리·패거리 전용·결혼 포함), 등반(13)은 거부가 아니라 낙상 굴림·피해·사망을 일으키는 부수효과라 은신 유지(14)와 같이 게이트 배열 밖 `tryMove` 단계가 맡는다.
+진영·인벤토리 게이트는 범위 밖이며 seam으로 남긴다. 지도와 가 본 방의 기록은 [`region-map.md`](region-map.md)가 맡는다. A4 §1 20단 게이트 순서는 콘텐츠로 보존한다. 거부 게이트는 모두 실 거부하고(침묵·전투·비행·경비·성별·무소지·레벨·정원·패거리·패거리 전용·결혼 포함), 등반(13)은 거부가 아니라 낙상 굴림·피해·사망을 일으키는 부수효과라 은신 유지(14)와 같이 게이트 배열 밖 `tryMove` 단계가 맡는다.
 
 ## 구조 / 스키마
 
@@ -113,7 +113,7 @@ export function getDirectionHints(room: RoomNode): DirectionHints
 
 `stealth`는 은신 단계 결과(`not-hidden | kept | lost-roll | lost-ineligible`)다.
 
-**`relocateOccupant`** — 이동과 도망이 공유하는 재배치다. 게이트 검사는 호출부 책임이고 이 함수는 검사 없이 재배치만 한다. 순서: `broadcastLeave`(actor가 아직 출발 방 점유자, ctx `{ change: 'moved-out', mode, exit }`) → 출발 방 `occupants.delete` → `onRoomLeft`(delete 後여야 빈 방 deactivate가 성립) → 도착 방 `occupants.add` → `broadcastJoin`(actor가 이미 도착 방 점유자, ctx `{ change: 'moved-in', mode, exit }`) → `onRoomEntered`.
+**`relocateOccupant`** — 이동과 도망이 공유하는 재배치다. 게이트 검사는 호출부 책임이고 이 함수는 검사 없이 재배치만 한다. 순서: `broadcastLeave`(actor가 아직 출발 방 점유자, ctx `{ change: 'moved-out', mode, exit }`) → 출발 방 `occupants.delete` → `onRoomLeft`(delete 후여야 빈 방 deactivate가 성립) → 도착 방 `occupants.add` → `broadcastJoin`(actor가 이미 도착 방 점유자, ctx `{ change: 'moved-in', mode, exit }`) → `onRoomEntered`. 이 훅이 월드 훅 뒤에 가 본 방도 기록한다([`region-map.md`](region-map.md) §기록).
 
 **방 훅 격리** — `currentRoom`은 `relocateOccupant`가 돌아온 뒤에 호출자가 바꾸고 저장 표시한다. 두 훅은 방 활성화·리스폰·출구 재설정을 하므로 던질 수 있어, 라이브 월드 조립(`ws/liveWorldWiring.ts`)이 `isolateRoomHooks`(`ws/isolatedRoomHooks.ts`)로 한 번 감싼 훅을 `tryMoveDeps`에 넣는다. 훅이 던지면 훅 이름·방 번호·캐릭터 id를 오류 로그로 남기고 이동을 끝까지 마친다. 그래서 점유·`currentRoom`·저장 표시가 모두 도착 방을 가리킨다. `tryMoveDeps`를 쓰는 걷기·들어가기·도망(자동 도주 포함)·귀환·축지법(시전·아이템·대화)·초인의 돌에 모두 적용된다. 사망 부활은 사망 seam이 스스로 격리한다([`combat.md`](combat.md)).
 
@@ -197,7 +197,7 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 - **낙상 저항**: `fallResistance(dexterity, inventory)` = `bonusOf(dex)*5 + Σ(착용 중이며 OCLIMB인 아이템) pdice*3`. 착용하지 않은 아이템은 세지 않는다. `TryMoveActor.fallResistance`는 지연 함수라 발동하는 출구에서만 계산한다.
 - **피해·결과**: 피해 `mrand(5, 15 + trunc(fall/10))`. `hpCurrent ≤ 피해`면 `died`, 아니면 `hurt{damage, halts}`다. `halts`는 출구가 `XCLIMB`일 때만 참이다.
 - **이동 중단**: `died`와 `XCLIMB` 부상은 `kind:'fell'`로 멈추고 은신을 굴리지 않는다. `XREPEL` 부상은 피해만 남기고 이동을 이어 가며, 목적지 측 게이트가 거부해도 피해는 남는다.
-- **`applyFall`**: 낙상이면(`outcome.kind ≠ 'none'`) 출발 방 점유 중(leave 방송 前) 1회 부른다. 실 구현 `createApplyFall`(`ws/climbFall.ts`)은 다음과 같다.
+- **`applyFall`**: 낙상이면(`outcome.kind ≠ 'none'`) 출발 방 점유 중(leave 방송 전) 1회 부른다. 실 구현 `createApplyFall`(`ws/climbFall.ts`)은 다음과 같다.
   - 부상: 전투상태 `hpCurrent -= damage`(in-place) → 라이브 엔트리 재조회 → `applyVitals`로 되써 `register`·`markCharacterDirty` 1회 → 관찰자 `died:false`.
   - 사망: 전투상태 `hpCurrent = 0` → 관찰자 `died:true`. 되쓰기·마킹은 하지 않는다 — 뒤이어 부르는 사망 seam이 부활 문서를 등록·마킹한다.
   - 전투상태(부상이면 라이브 엔트리도)가 없으면 아무것도 바꾸지 않고 로그만 남긴다. 던지지 않는다.
@@ -251,7 +251,7 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 
 `PINVIS`는 읽기만 한다(라이브 writer는 은둔법 시전 #229이고 이동·도망 게이트는 합성된 P-flag를 읽는다). 레벨 게이트의 class 면제는 이동에만 있다. 도망 도착 판정에는 면제가 없다. 오라클 `move()`와 `flee()`의 차이를 그대로 옮겼다. 이동 대기(`LT_MOVED`·`LT_ATTCK`·`LT_SPELL`, command2.c:306~325)는 오라클에서 주석으로 꺼져 있어 이식하지 않는다.
 
-**시간 게이트**는 게임시각(`currentHour`, 0~23)으로 strict 비교한다 — `XNGHTO`(야간전용)는 `6<t<20`에 거부(t=6·20 통과), `XDAYON`(주간전용)은 `t<6 || t>20`에 거부. **정원 게이트**는 알려진 근사다 — 원본은 가시 플레이어 수(`PINVIS` 제외)로 판정하나 여기서는 `occupants.size` 전 카운트로 근사한다(E5 가시성 필터 도입 후 정정).
+**시간 게이트**는 게임시각(`currentHour`, 0~23)으로 strict 비교한다 — `XNGHTO`(야간 전용)는 `6<t<20`에 거부(t=6·20 통과), `XDAYON`(주간 전용)은 `t<6 || t>20`에 거부. **정원 게이트**는 알려진 근사다 — 원본은 가시 플레이어 수(`PINVIS` 제외)로 판정하나 여기서는 `occupants.size` 전 카운트로 근사한다(E5 가시성 필터 도입 후 정정).
 
 ### 귀환 (`world/recall.ts`·`ws/handlers/recall.ts`)
 
@@ -339,7 +339,7 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 4. `special !== SP_COMBO(2)`이면 `무얼 하려고 하는데요?.`.
 5. SP_COMBO면 조합 자물쇠(`combo_box`)를 이식하지 않고 `logger.error` + `error{internal}`로 격리한다.
 
-거부는 모두 `error{rule_rejected, 원문}`이고 성공 이벤트가 없다. 문서를 바꾸지 않고 은신·투명 해제와 관찰자 통지가 없다. **SP_COMBO 격리** — SP_COMBO 물건(`objects.json` 30종)은 템플릿에만 있고 `rooms.json` 바닥·`creatures.json` carry에 인스턴스가 0개라 5단계는 도달하지 않는다. `world/spCombo.realData.test.ts`가 이 사실을 고정하고, 인스턴스가 생기면 테스트가 깨지고 로그로 드러난다. 조합 자물쇠는 상주 아이템(`perm_obj`) 적재나 DM 생성으로 인스턴스가 생길 때 이식한다.
+거부는 모두 `error{rule_rejected, 원문}`이고 성공 이벤트가 없다. 문서를 바꾸지 않고 은신·투명 해제와 관찰자 통지가 없다. **SP_COMBO 격리** — SP_COMBO 물건(`objects.json` 30종)은 템플릿에만 있고 `rooms.json` 바닥·`creatures.json` carry에 인스턴스가 0개라 5단계는 도달하지 않는다. `world/spCombo.realData.test.ts`가 이 사실을 고정하고, 인스턴스가 생기면 테스트가 깨지고 로그로 드러난다. 조합 자물쇠는 상주 아이템(`perm_obj`) 로드나 DM 생성으로 인스턴스가 생길 때 이식한다.
 
 ### 물건 숨기기 (`world:hideItem`)
 
@@ -348,7 +348,7 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 1. 라이브 캐릭터·방 해석(없으면 `error{internal}`). 여기서 끝나면 대기를 쓰지 않는다.
 2. 숨기 대기가 남았으면 `N초동안 기다리세요.`(1초면 `1초만 기다리세요.`).
 3. 대기를 쓴다(도둑·자객·포졸 5초, 그 밖 15초). 뒤에서 거부되거나 실패해도 돌려주지 않는다.
-4. 방 바닥에서 물건을 찾는다. `OINVIS`는 PDINVI가 있을 때만, 이미 숨긴 물건은 늘 찾는다. 없으면 `그런것은 여기 없어요.`
+4. 방 바닥에서 물건을 찾는다. `OINVIS`는 PDINVI가 있을 때만, 이미 숨긴 물건은 이름으로만 찾는다(id로는 없는 물건과 같다). 없으면 `그런것은 여기 없어요.`
 5. `ONOTAK`이면 `당신은 그것을 숨길 수 없습니다.` 장면물(`OSCENE`)은 막지 않는다.
 6. `mrand(1,100) <= 확률`이면 `OHIDDN`을 켜고 아니면 끈다. 이미 숨긴 물건에 실패하면 드러난다.
 
@@ -364,7 +364,7 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 - **관찰자**: `world:itemHideObserved` 다음에, `OHIDDN`이 실제로 바뀐 때만 각자 기준의 `world:room`을 보낸다. 투명한 행위자를 감지하지 못하는 관찰자는 통지에서 빠지고 방 목록은 받는다. 통지와 방 목록은 따로 격리해 하나가 실패해도 본인 응답은 간다.
 - **본인**: `world:itemHid`, (바뀌었으면) `world:room` 순서다. 숨긴 사람의 목록에서도 물건이 빠진다.
 - **찾기와 풀기**: 숨긴 물건은 검색이 찾아내고([`thief-search-skills.md`](thief-search-skills.md)), 이름을 알면 주울 수 있으며 주우면 풀린다([`items-equipment.md`](items-equipment.md)).
-- **드러나는 정보**: 통지는 원본처럼 투명한 물건의 이름도 싣는다. `instanceId` 지목은 줍기처럼 숨긴 물건도 받는다.
+- **드러나는 정보**: 통지는 원본처럼 투명한 물건의 이름도 싣는다. `instanceId` 지목은 줍기처럼 숨긴 물건을 거르므로, 추측한 id로는 숨긴 물건의 이름을 알 수 없다([`name-matching.md`](name-matching.md) §id 지목).
 
 ### 문 상태머신 (`door.ts`)
 
@@ -402,11 +402,11 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 | 판정 | 정의 | 쓰는 곳 |
 |------|------|--------|
 | `isInvisibleTo(점유자, 관찰자)` | 점유자 `PINVIS`이고 관찰자에게 `PDINVI`가 없음. 은신은 보지 않는다 | 플레이어 지목 리졸버, 관찰자 이벤트(`broadcastToObservers` 2a), 대상 통지의 `actor` 가리기, `world:hideObserved` 수신자 필터, presence `moved-out`·audience 판정 |
-| `isHiddenFrom(점유자, 관찰자)` | 점유자 `PHIDDN`이거나 `isInvisibleTo` | 방 점유자 투영, presence `moved-in`·`entered`·`exited` |
+| `isHiddenFrom(점유자, 관찰자)` | 점유자 `PHIDDN`이거나 `isInvisibleTo` | 방 점유자 변환, presence `moved-in`·`entered`·`exited` |
 
 - **방 표시 점유자**: `isHiddenFrom`인 점유자를 빼고 이름도 해석하지 않는다. 관찰자 `PDINVI`가 있으면 위 표의 `XINVIS` 출구·`OINVIS` 아이템·`MINVIS` 몬스터도 싣는다.
 - **플레이어 대상 리졸버**(`createRoomPlayerResolver`·`createRoomPlayerByIdResolver`): 관찰자 flags를 받아 `isInvisibleTo` 점유자를 매칭 **전에** 거른다. 서수 슬롯을 쓰지 않고 `PHIDDN`은 거르지 않는다(원본 `find_crt`에 은신 게이트가 없다). 호출처는 공격·공격 주문·지원·디버프·버프다. 본인은 투명이어도 자기 이름·id로 지목된다(원본에는 본인 예외가 없는 의도적 차이).
-- **관찰자 이벤트**: 행위자 또는 플레이어 대상이 그 관찰자에게 `isInvisibleTo`면 그 관찰자는 2a 통지(`combat:observed`·`magic:observed`·`magic:debuffObserved`·`magic:buffObserved`)를 받지 않는다. 사망 방 뷰(2b `world:room`)는 이 필터 없이 관찰자별 방 뷰 투영을 받는다. 숨어 관찰자 통지(`world:hideObserved`)도 행위자가 투명이면 감지 없는 수신자를 건너뛴다.
+- **관찰자 이벤트**: 행위자 또는 플레이어 대상이 그 관찰자에게 `isInvisibleTo`면 그 관찰자는 2a 통지(`combat:observed`·`magic:observed`·`magic:debuffObserved`·`magic:buffObserved`)를 받지 않는다. 사망 방 뷰(2b `world:room`)는 이 필터 없이 관찰자별 방 뷰 변환을 받는다. 숨어 관찰자 통지(`world:hideObserved`)도 행위자가 투명이면 감지 없는 수신자를 건너뛴다.
 - **`world:presence` 수신자별 전달**(PD7): 전달 여부를 수신자마다 판정한다. 문장 억제(`announce`)는 이동자 플래그만 본다.
 
   | change | 그 수신자에게 보내지 않는 조건 |
@@ -420,11 +420,11 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 - **투명 이동자의 도착·출발(D13)**: 오라클은 감지 없는 관찰자에게 "누군가 도착하였습니다."·출발 문장을 낸다. 포트는 `moved-in`·`moved-out` 이벤트 자체를 보내지 않는다(이름을 가리지 않고 노출만 막는다).
 - **은둔감지·투명 변화의 반영**: 오라클은 매 표시마다 판정하므로 은둔감지술을 받으면 즉시 투명 점유자가 보이지만, 포트는 다음 `world:room` 스냅샷에서 반영한다. 은둔감지·투명 만료도 같다.
 
-**광원·실명**은 구현됐다(#129). 관찰자가 `PBLIND`이거나 빛 없는 어두운 방(`RDARKR`, 밤의 `RDARKN`)이면 투영기가 내용 전체를 비운 가려진 뷰(`obscured`)를 낸다. 은신·투명 필터보다 먼저 판정하고, 가려지면 점유자의 은신·투명 판정과 이름 해석을 하지 않는다. 판정 순서·빛의 출처·가려진 뷰 모양은 [world-view.md](world-view.md) §광원·실명 게이트가 기준이다.
+**광원·실명**은 구현됐다(#129). 관찰자가 `PBLIND`이거나 빛 없는 어두운 방(`RDARKR`, 밤의 `RDARKN`)이면 방 뷰 변환기가 내용 전체를 비운 가려진 뷰(`obscured`)를 낸다. 은신·투명 필터보다 먼저 판정하고, 가려지면 점유자의 은신·투명 판정과 이름 해석을 하지 않는다. 판정 순서·빛의 출처·가려진 뷰 모양은 [world-view.md](world-view.md) §광원·실명 게이트가 기준이다.
 
 아직 구현하지 않은 것은 **DM 투명(`PDMINV`)**뿐이다. 오라클은 `PDMINV` 플레이어도 방 표시에서 뺀다. `PDMINV`는 `dmInvisible` 필드에서 파생되나 그 필드를 켜는 명령이 없다. DM 투명 명령을 여는 토픽(#533 트랙)이 writer와 방 목록·presence·지목·누구의 PDMINV 판정을 함께 넣는다.
 
-`world:room`은 방 단위 fan-out 캐시가 아니라 수신자별 페이로드다. 방 단위 전송은 `createRoomViewProjector`로 투영한다([world-view.md](world-view.md)).
+`world:room`은 방 단위 fan-out 캐시가 아니라 수신자별 페이로드다. 방 단위 전송은 `createRoomViewProjector`로 변환한다([world-view.md](world-view.md)).
 
 ### 출구 자동 재잠금 (`checkExits.ts`)
 
@@ -461,7 +461,7 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 - **비밀·투명 출구 이름이 `moved-out` 방향으로 노출된다(as-shipped)** — `world:room`의 `exits`는 `XSECRT`·`XINVIS`·`XNOSEE` 출구를 숨기지만, `tryMove`는 `XSECRT`·`XINVIS` 출구도 통행시키고 그 출구로 나간 이동자의 `moved-out` 통지는 `direction`에 출구 이름(`ExitEdge.name`)을 그대로 싣는다. 원본 `command2.c` `move()`의 `"%M이 %s쪽으로 갔습니다."`도 같은 이름을 출력하므로 원본 동작을 유지한다. 가리는 것은 원본 변경이라 하지 않는다(#129에서 검토 후 as-shipped 유지로 확정).
 - **라이브 상태만 — write-back 없음** — 방 점유자·문 상태는 인메모리 라이브 상태다. 문 상태는 저장하지 않으며 재부팅 시 데이터 초기 상태(`ltime=0`·`interval=0`)로 복귀한다. 그래서 재설정 능력이 없는 닫힌 출구(방 15 '로손' 하나)는 한 번 열면 재부팅 전까지 열린 채다(오라클은 방 캐시 축출로 디스크에 남는다, divergence).
 - **던진 방 훅이 맡은 일은 빠질 수 있다** — 훅이 중간에 던지면 그 방의 활성화·리스폰·출구 재설정 가운데 뒤의 것을 하지 않는다. 나갈 때 던지면 빈 방이 활성으로 남을 수 있다. 되돌리거나 다시 부르지 않으며 다음 입·퇴장이 훅을 다시 부른다. 사망 부활도 같다.
-- **좌표 없음** — 서버가 기준으로 삼는 것은 그래프+방향 힌트뿐이다. automap 좌표 합성·렌더는 클라 파생(E11에서도 미구현 — 현재 방만 렌더한다).
+- **이동은 좌표를 쓰지 않는다** — 이동의 기준은 그래프와 출구 이름뿐이다. 지도에 그리는 방의 자리는 따로 만든 배치 파일 `map.json`에 있다([`region-map.md`](region-map.md)).
 - **방 표시 가시성 필터는 시야(실명·어둠·빛)와 `PHIDDN`·`PINVIS`(+`PDINVI` 예외)까지 관찰자 의존** — `PDMINV`는 구현하지 않는다(DM 투명 명령 트랙 #533). 위 §방 표시 가시성 필터를 따른다.
 - **dangling 1b와 은신 단계 순서(known-divergence)** — 원본은 dangling 출구를 은신 분기 뒤(`command2.c:499-503`)에서 실패시킨다. 포트는 출발 측 게이트 1b에서 거부하므로 굴림이 없고 은신이 유지된다.
 - **flag 52 latent bug 미재현** — A4 §8이 경고한 `F_ISSET(ext, 52)` 경계 밖 접근(비트 52는 4바이트 출구 flags 범위 밖 → ltime 침범)은 어떤 게이트·flee 로직도 읽지 않는다. 그 뒤의 `mrand(1,5) < 2` 굴림도 없다.

@@ -2,6 +2,7 @@ import type { RoomNode } from 'shared'
 import type { OnRoomChanged } from '../world/roomChangedBinding.js'
 import { createRoomViewProjector, type RoomViewSources } from '../world/roomView.js'
 import { safeLogError, type IsolateLogger } from './isolate.js'
+import { readRoomId } from './readRoomId.js'
 import type { SendToRoom } from './roomBroadcast.js'
 
 /**
@@ -50,14 +51,5 @@ export function createRoomChangedNotifier(deps: RoomChangedNotifierDeps): OnRoom
         '방 변화 뷰 전송 실패 — 건너뛴다',
       )
     }
-  }
-}
-
-/** 로그 필드용 방 번호 — 읽기 자체가 던져도 로그를 남길 수 있게 격리한다. */
-function readRoomId(room: RoomNode): number | undefined {
-  try {
-    return room.roomId
-  } catch {
-    return undefined
   }
 }

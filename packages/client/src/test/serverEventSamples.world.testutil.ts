@@ -8,8 +8,8 @@ export const WORLD_EVENT_SAMPLES = {
   'system:reload': { type: 'system:reload', reason: '월드 리로드' },
   'debug:echo:result': { type: 'debug:echo:result', text: 'pong' },
   error: { type: 'error', code: 'rule_rejected', message: '거부' },
-  'session:prompt': { type: 'session:prompt', promptId: 'create:class', kind: 'createField' },
   'session:characterList': { type: 'session:characterList', characters: [] },
+  'session:nameRejected': { type: 'session:nameRejected', reason: 'taken' },
   'session:entered': { type: 'session:entered', characterId: 'c1' },
   'session:resumed': { type: 'session:resumed', characterId: 'c1' },
   'world:room': roomEvent(makeRoom()),
@@ -18,6 +18,12 @@ export const WORLD_EVENT_SAMPLES = {
     roomId: makeRoom().roomId,
     subject: { kind: 'player', characterId: 'c2', name: '개발전사' },
     change: { change: 'moved-in', announce: true },
+  },
+  'world:wandered': {
+    type: 'world:wandered',
+    roomId: makeRoom().roomId,
+    name: '건달',
+    change: { change: 'arrived', count: 1 },
   },
   'world:hid': { type: 'world:hid', succeeded: true },
   'world:hideObserved': {
@@ -158,6 +164,32 @@ export const WORLD_EVENT_SAMPLES = {
   'character:spells': {
     type: 'character:spells',
     spells: [{ name: '회복', group: 'heal', manaCost: 2, targets: ['self', 'player'] }],
+  },
+  'combat:state': { type: 'combat:state', fighting: true, opponentIds: ['m1'] },
+  'map:result': {
+    type: 'map:result',
+    region: {
+      id: 0,
+      name: '상가 1층',
+      rooms: [
+        {
+          roomId: 1001,
+          name: '광장',
+          longDesc: '넓은 광장이다.',
+          x: 0,
+          y: 0,
+          exits: [
+            { kind: 'unknown', name: '동' },
+            { kind: 'region', name: '서', x: -1, y: 0, to: { id: 1, name: '마을 거리' } },
+          ],
+        },
+      ],
+    },
+    knownRegions: [
+      { id: 0, name: '상가 1층' },
+      { id: 1, name: '마을 거리' },
+    ],
+    currentRoomId: 1001,
   },
   'character:options': {
     type: 'character:options',

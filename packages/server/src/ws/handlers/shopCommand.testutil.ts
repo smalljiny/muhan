@@ -32,6 +32,8 @@ export const ACTOR_NAME = '무한도사'
 export const HIDDEN_UNTIL = 10_000
 export const NEW_OBJECT_ID = '650000000000000000000bbb'
 export const SWORD_ID = '650000000000000000000ddd'
+/** 이름이 같은 둘째 물건의 id. */
+export const SECOND_ID = '650000000000000000000dde'
 
 export interface ShopSetupOptions {
   /** 상점 방 flags 비트(RSHOPP·RPAWNS·RREPAI). */

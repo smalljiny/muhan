@@ -1,4 +1,4 @@
-import type { RoomNode } from 'shared'
+import type { CreatureInstance, RoomNode } from 'shared'
 import type { WorldTickSlot } from './worldClock.js'
 import {
   fromTemplate,
@@ -12,6 +12,7 @@ import { scheduleNextAction } from './nextAction.js'
 import { hasFlag } from './door.js'
 import type { SpawnTemplate, SpawnTemplateIndex, InstanceIdAllocator } from './spawn.js'
 import type { OnRoomChanged } from './roomChangedBinding.js'
+import type { OnCreatureWandered } from './wanderNoticeBinding.js'
 import { insertCreature } from './nameOrder.js'
 
 /**
@@ -28,9 +29,12 @@ import { insertCreature } from './nameOrder.js'
  *   5. 각 마리: 팩토리 (b) 인스턴스 생성(소지품 굴림은 값 ±10% 변동 `'jitter'`, 이어서 금화 —
  *      오라클 update.c:160-187) + 타이머 초기화(nextActionAt=now+cadence, scavenge/wander 게이트 = now)
  *      + monotonic idx(D7) → room.creatures 이름 순서 삽입(`insertCreature`, 원본 add_crt_rom).
- *   6. 그 방에 1마리 이상 실제로 push했으면 `onRoomChanged(room)`을 1회 부른다(그룹 스폰도 1회). 스폰이
- *      없으면 부르지 않는다. 플레이어 이동 없이 몬스터가 들어오는 경로라, 같은 방 점유자에게 새 방 뷰를
- *      보낼 계기가 이 통지뿐이다(전송은 `roomChangedBinding.ts`에 지연 바인딩된다).
+ *   6. 그 방에 1마리 이상 실제로 넣었으면 `onCreatureWandered`(배회 등장)와 `onRoomChanged(room)`을 이 순서로
+ *      1회씩 부른다(그룹 스폰도 1회). 스폰이 없으면 둘 다 부르지 않는다. 등장 통지에는 처음 넣은 개체와 실제로
+ *      넣은 마릿수를 넘긴다. 플레이어 이동 없이 몬스터가 들어오는 경로라, 같은 방 점유자가 무엇이 왔는지 알
+ *      계기는 앞의 통지뿐이고 새 방 뷰를 받을 계기는 뒤의 통지뿐이다(각각 `wanderNoticeBinding.ts`와
+ *      `roomChangedBinding.ts`에 지연 바인딩된다). 통지가 던진 예외는 여기서 잡지 않는다 — 삼키는 책임은
+ *      주입하는 쪽에 있다.
  *
  * clock seam은 WorldClock이 담당한다(creatureTick·gameTime 선례). 확률·그룹 크기 mrand 굴림은 주입
  * `SpawnRng` seam이며 기본 stub은 결정적으로 실행되지 않음(traffic 게이트 항상 실패)이라 미연결 부팅이 조용하다.
@@ -77,9 +81,14 @@ export interface RandomSpawnDeps {
   readonly creatureRng?: CreatureRng
   /** 소지품 굴림 seam(기본 빈손). random 배회는 값 ±10% 변동(`'jitter'`)으로 굴린다(오라클 update.c). */
   readonly carryRoller?: CarryRoller
+  /** 배회 등장 통지 — 스폰한 방마다 1회, `onRoomChanged`보다 먼저(기본 no-op). 예외를 삼키는 책임은 주입하는 쪽에 있다. */
+  readonly onCreatureWandered?: OnCreatureWandered
   /** 방 표시 변화 통지 — 스폰한 방마다 1회(기본 no-op). 예외를 삼키는 책임은 주입하는 쪽에 있다. */
   readonly onRoomChanged?: OnRoomChanged
 }
+
+/** 기본 배회 통지 — 아무 것도 하지 않는다. */
+const defaultOnCreatureWandered: OnCreatureWandered = () => undefined
 
 /** 기본 방 표시 변화 통지 — 아무 것도 하지 않는다. */
 const defaultOnRoomChanged: OnRoomChanged = () => undefined
@@ -95,6 +104,7 @@ export function createRandomSpawn(deps: RandomSpawnDeps): WorldTickSlot {
   const rng = deps.rng ?? defaultSpawnRng
   const creatureRng = deps.creatureRng ?? defaultCreatureRng
   const carry: CarrySpawn = { roller: deps.carryRoller ?? defaultCarryRoller, valueMode: 'jitter' }
+  const onCreatureWandered = deps.onCreatureWandered ?? defaultOnCreatureWandered
   const onRoomChanged = deps.onRoomChanged ?? defaultOnRoomChanged
 
   return {
@@ -112,6 +122,8 @@ export function createRandomSpawn(deps: RandomSpawnDeps): WorldTickSlot {
         // (4) 그룹 크기.
         const num = groupSize(room, template, rng)
         let spawned = 0
+        // 이름 순서로 끼워 넣으므로 배열의 첫 원소가 아니라 처음 넣은 개체를 기억한다.
+        let first: CreatureInstance | undefined
         // (5) 각 마리 인스턴스 생성 + 타이머 초기화 + monotonic idx.
         for (let l = 0; l < num; l += 1) {
           const idx = deps.alloc.next(room)
@@ -123,9 +135,12 @@ export function createRandomSpawn(deps: RandomSpawnDeps): WorldTickSlot {
           creature.lastWanderAt = now
           insertCreature(room, creature)
           spawned += 1
+          first ??= creature
         }
-        // (6) 방당 1회 통지 — 실제로 들어온 몬스터가 있을 때만.
-        if (spawned > 0) onRoomChanged(room)
+        // (6) 방당 1회 통지 — 실제로 들어온 몬스터가 있을 때만. 등장이 방 표시 변화보다 먼저다.
+        if (first === undefined) continue
+        onCreatureWandered(room, first, { change: 'arrived', count: spawned })
+        onRoomChanged(room)
       }
     },
   }

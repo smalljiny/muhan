@@ -99,24 +99,42 @@ describe('newTipKinds — 처음인지', () => {
 })
 
 describe('TIPS', () => {
-  it('종류마다 글과 함께 보일 탭이 있다', () => {
+  it('종류마다 글, 터치 배치의 글, 함께 보일 탭이 있다', () => {
     expect(TIPS).toEqual({
-      fight: { text: "위험하면 '도망'을 치거나 '도망' 버튼을 누르세요", tab: 'combat' },
+      fight: {
+        text: "위험하면 '도망'을 치거나 '도망' 버튼을 누르세요",
+        touchText: "위험하면 '도망' 버튼을 누르세요",
+        tab: 'combat',
+      },
       tell: {
         text: "'고마워요 대답'처럼 할 말 뒤에 '대답'을 쓰면 답장이 갑니다",
+        touchText: "'입력'을 누르고 '고마워요 대답'처럼 할 말 뒤에 '대답'을 쓰면 답장이 갑니다",
         tab: 'chat',
       },
-      mail: { text: "우체국에 가서 '편지받기'를 치면 읽을 수 있습니다", tab: 'all' },
+      mail: {
+        text: "우체국에 가서 '편지받기'를 치면 읽을 수 있습니다",
+        touchText: "우체국에 가서 '편지받기' 버튼을 누르면 읽을 수 있습니다",
+        tab: 'all',
+      },
       item: {
         text: "가진 물건은 '소지품'으로 봅니다. 옷은 '입어', 무기는 '무장'을 물건 이름 뒤에 쓰세요",
+        touchText:
+          "가진 물건은 '메뉴'의 '소지품'에 있습니다. 물건 옆의 '입어'나 '무장'을 누르면 장비를 씁니다",
         tab: 'all',
       },
       train: {
         text: "경험치가 찼습니다. 직업에 맞는 수련장에서 '수련'을 치면 레벨이 오릅니다. 돈이 듭니다",
+        touchText:
+          "경험치가 찼습니다. 직업에 맞는 수련장에서 '수련' 버튼을 누르면 레벨이 오릅니다. 돈이 듭니다",
         tab: 'all',
       },
     })
   })
+
+  /** 글에 작은따옴표로 적은 말. 거듭 적은 말은 한 번만 센다. */
+  const quotedWords = (text: string) => [
+    ...new Set(Array.from(text.matchAll(/'([^']+)'/g), ([, word]) => word)),
+  ]
 
   /** 글에 따옴표로 적은 말마다, 그대로 따라 친 줄과 풀리는 명령. */
   const COMMANDS: readonly [TipKind, string, string, string][] = [
@@ -137,11 +155,42 @@ describe('TIPS', () => {
 
   it('글에 따옴표로 적은 말이 위의 명령과 같다', () => {
     const quoted = Object.entries(TIPS).flatMap(([kind, { text }]) =>
-      [...new Set(Array.from(text.matchAll(/'([^']+)'/g), ([, word]) => word))].map(
-        (word) => `${kind} ${word}`,
-      ),
+      quotedWords(text).map((word) => `${kind} ${word}`),
     )
 
     expect(quoted).toEqual(COMMANDS.map(([kind, word]) => `${kind} ${word}`))
   })
+
+  /** 터치 배치의 글에 따옴표로 적은 말 가운데 버튼의 이름. */
+  const TOUCH_BUTTONS: Readonly<Record<TipKind, readonly string[]>> = {
+    fight: ['도망'],
+    tell: ['입력'],
+    mail: ['편지받기'],
+    item: ['메뉴', '소지품', '입어', '무장'],
+    train: ['수련'],
+  }
+  /** 나머지는 입력줄에 쓰는 명령이다. 차례는 COMMANDS와 같다. */
+  const TOUCH_COMMANDS: typeof COMMANDS = [
+    ['tell', '고마워요 대답', '고마워요 대답', 'chat:reply'],
+    ['tell', '대답', '반가워요 대답', 'chat:reply'],
+  ]
+
+  it.each(TOUCH_COMMANDS)(
+    '터치 배치의 글: %s의 %j은 아는 명령이다: %s',
+    (_kind, _quoted, line, type) => {
+      expect(unknownVerbOf(line)).toBeNull()
+      expect(interpretCommandLine(line)).toMatchObject({ kind: 'command', command: { type } })
+    },
+  )
+
+  it.each(Object.keys(TOUCH_BUTTONS) as TipKind[])(
+    '터치 배치의 글: %s에 따옴표로 적은 말이 버튼의 이름과 명령을 합친 것과 같다',
+    (kind) => {
+      const commands = TOUCH_COMMANDS.filter(([of]) => of === kind).map(([, word]) => word)
+
+      expect(quotedWords(TIPS[kind].touchText).sort()).toEqual(
+        [...TOUCH_BUTTONS[kind], ...commands].sort(),
+      )
+    },
+  )
 })

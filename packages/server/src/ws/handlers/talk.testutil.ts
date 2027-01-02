@@ -94,6 +94,12 @@ export function ask(
   return keyword === undefined ? base : { ...base, keyword }
 }
 
+/** 이름 대신 `instanceId`로 지목하는 대화 명령(서수 없음). */
+export function askById(instanceId: string, keyword?: string): ClientCommand {
+  const base = { type: 'talk:ask' as const, instanceId, id: COMMAND_ID }
+  return keyword === undefined ? base : { ...base, keyword }
+}
+
 export interface TalkSetupOptions extends ItemHandlerSetupOptions {
   readonly creatures?: readonly CreatureInstance[]
   readonly templates?: ObjectTemplateIndex
@@ -153,6 +159,7 @@ export function setupTalk(options: TalkSetupOptions = {}) {
       revival: { ...base.deps, presence: { broadcastLeave: vi.fn(), broadcastJoin: vi.fn() } },
     },
     resolveSightTraits: base.deps.resolveSightTraits,
+    resolveKnownRoom: base.deps.resolveKnownRoom,
     currentHour: base.deps.currentHour,
     spellWorld: makeSpellWorld(),
   }

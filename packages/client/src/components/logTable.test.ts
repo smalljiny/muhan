@@ -48,33 +48,60 @@ function shop(...items: ShopListEvent['items']): ShopListEvent {
 
 describe('shopTable', () => {
   it('shows the title, the gold and one row per item', () => {
-    expect(shopTable(shop({ name: '단검', price: 300 }), 12480)).toEqual({
+    expect(shopTable(shop({ name: '단검', price: 300, kind: null }), 12480)).toEqual({
       title: '상품들',
       note: '가진 돈 12,480냥',
-      rows: [{ name: '단검', price: '300냥', affordable: true }],
+      rows: [{ name: '단검', kind: null, price: '300냥', affordable: true }],
     })
   })
 
+  it.each([
+    ['sharp', '도'],
+    ['thrust', '검'],
+    ['blunt', '봉'],
+    ['pole', '창'],
+    ['missile', '궁'],
+    ['armor', '방어구'],
+    ['potion', '약'],
+    ['scroll', '주문서'],
+    ['wand', '주문걸린 물건'],
+    ['container', '담는 종류'],
+    ['key', '열쇠'],
+    ['light', '광원'],
+    [null, null],
+  ] as const)('names the kind %s as %s', (kind, text) => {
+    expect(shopTable(shop({ name: '물건', price: 1, kind }), 10).rows[0]?.kind).toBe(text)
+  })
+
   it('groups price digits by three', () => {
-    expect(shopTable(shop({ name: '보검', price: 1234567 }), 0).rows[0]?.price).toBe('1,234,567냥')
+    expect(shopTable(shop({ name: '보검', price: 1234567, kind: null }), 0).rows[0]?.price).toBe(
+      '1,234,567냥',
+    )
   })
 
   it('marks only items that cost more than the gold as unaffordable', () => {
     const { rows } = shopTable(
-      shop({ name: '가', price: 99 }, { name: '나', price: 100 }, { name: '다', price: 101 }),
+      shop(
+        { name: '가', price: 99, kind: null },
+        { name: '나', price: 100, kind: null },
+        { name: '다', price: 101, kind: null },
+      ),
       100,
     )
     expect(rows.map((row) => row.affordable)).toEqual([true, true, false])
   })
 
   it('keeps zero gold apart from unknown gold', () => {
-    const table = shopTable(shop({ name: '단검', price: 1 }), 0)
+    const table = shopTable(shop({ name: '단검', price: 1, kind: null }), 0)
     expect(table.note).toBe('가진 돈 0냥')
     expect(table.rows[0]?.affordable).toBe(false)
   })
 
   it('leaves the note empty and every item affordable before stats arrive', () => {
-    const table = shopTable(shop({ name: '단검', price: 300 }, { name: '보검', price: 9e9 }), null)
+    const table = shopTable(
+      shop({ name: '단검', price: 300, kind: null }, { name: '보검', price: 9e9, kind: null }),
+      null,
+    )
     expect(table.note).toBeNull()
     expect(table.rows.map((row) => row.affordable)).toEqual([true, true])
   })
@@ -82,18 +109,18 @@ describe('shopTable', () => {
   it('keeps items with the same name as separate rows in the received order', () => {
     const { rows } = shopTable(
       shop(
-        { name: '단검', price: 300 },
-        { name: '갑옷', price: 50 },
-        { name: '단검', price: 300 },
-        { name: '단검', price: 200 },
+        { name: '단검', price: 300, kind: null },
+        { name: '갑옷', price: 50, kind: null },
+        { name: '단검', price: 300, kind: null },
+        { name: '단검', price: 200, kind: null },
       ),
       250,
     )
     expect(rows).toEqual([
-      { name: '단검', price: '300냥', affordable: false },
-      { name: '갑옷', price: '50냥', affordable: true },
-      { name: '단검', price: '300냥', affordable: false },
-      { name: '단검', price: '200냥', affordable: true },
+      { name: '단검', kind: null, price: '300냥', affordable: false },
+      { name: '갑옷', kind: null, price: '50냥', affordable: true },
+      { name: '단검', kind: null, price: '300냥', affordable: false },
+      { name: '단검', kind: null, price: '200냥', affordable: true },
     ])
   })
 

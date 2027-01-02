@@ -9,9 +9,9 @@ import {
   callsTarget,
   castCommandText,
   exitCommandText,
+  mailCommandText,
   PLAIN_COMMAND_TEXT,
   productCall,
-  replyCommandText,
   setWimpyCommandText,
   targetCommandText,
   type TargetVerb,
@@ -26,12 +26,16 @@ function commandOf(text: string | null): ClientCommand | null {
 
 const TARGET_VERBS: readonly (readonly [TargetVerb, ClientCommand['type']])[] = [
   ['공격', 'combat:attack'],
+  ['대화', 'talk:ask'],
   ['주워', 'item:get'],
   ['버려', 'item:drop'],
   ['벗어', 'item:remove'],
   ['마셔', 'item:drink'],
   ['읽어', 'item:read'],
   ['사용', 'item:use'],
+  ['입어', 'item:wear'],
+  ['무장', 'item:wield'],
+  ['쥐어', 'item:hold'],
 ]
 const VERBS = TARGET_VERBS.map(([verb]) => verb)
 
@@ -81,7 +85,7 @@ describe('targetCommandText', () => {
 
   // 전체 지목과 돈은 그렇게 읽는 동사에서만 이름 전체가 남는다.
   it.each<[string, string, readonly TargetVerb[]]>([
-    ['모두 검', '모두', ['주워', '버려', '벗어', '사용']],
+    ['모두 검', '모두', ['주워', '버려', '벗어', '사용', '입어']],
     ['모든 검', '모든', ['주워', '버려']],
     ['모든것의 검', '모든것의', ['주워', '버려']],
     ['백냥 주머니', '백냥', ['버려']],
@@ -91,6 +95,40 @@ describe('targetCommandText', () => {
     const texts = VERBS.map((verb) => targetCommandText(verb, [name], 0))
     expect(texts).toStrictEqual(
       VERBS.map((verb) => `${wholeNameVerbs.includes(verb) ? name : word} ${verb}`),
+    )
+  })
+})
+
+// 소지품 패널의 가치, 팔아, 수리(pawn-repair-buttons 스펙 §3.3). 명령에 action이 있어 위의 표와 따로 둔다.
+describe('targetCommandText: 상점', () => {
+  describe.each([
+    ['가치', 'value'],
+    ['팔아', 'sell'],
+    ['수리', 'repair'],
+  ] as const)('%s', (verb, action) => {
+    const names = ['붉은 검', '푸른 검', '붉은 방패']
+
+    it('첫 단어와 번호로 적고, 그 글이 같은 action으로 풀린다', () => {
+      const first = targetCommandText(verb, names, 0)
+      expect(first).toBe(`붉은 ${verb}`)
+      expect(commandOf(first)).toStrictEqual({ type: 'item:shop', action, target: '붉은' })
+
+      const second = targetCommandText(verb, names, 2)
+      expect(second).toBe(`붉은 2 ${verb}`)
+      expect(commandOf(second)).toStrictEqual({
+        type: 'item:shop',
+        action,
+        target: '붉은',
+        ordinal: 2,
+      })
+    })
+
+    // 글로 부를 수 없어도 적는다. 구현 전에도 통과하는 회귀 시험이다.
+    it.each(['30 백금 조각들', '!표식', 'Old 검', `${'가'.repeat(33)} 검`, '불;검 조각'])(
+      '%s은(는) 이름 전체를 적는다',
+      (name) => {
+        expect(targetCommandText(verb, [name], 0)).toBe(`${name} ${verb}`)
+      },
     )
   })
 })
@@ -120,12 +158,38 @@ describe('callableTargetText: 봐와 따라', () => {
   })
 })
 
+// 싸움 버튼만 쓰는 동사(fight-buttons 스펙 §3.1).
+describe('callableTargetText: 기술', () => {
+  const names = ['작은 거미', '큰 거미', '작은 쥐']
+
+  it.each([
+    ['교란', { type: 'skill:melee', skill: 'circle' }],
+    ['차기', { type: 'skill:melee', skill: 'kick' }],
+    ['혈도봉쇄', { type: 'skill:turnCooldown', skill: 'magic_stop' }],
+    ['독살포', { type: 'skill:turnCooldown', skill: 'poison_mon' }],
+    ['방혼술', { type: 'skill:turnCooldown', skill: 'turn' }],
+    ['흡성대법', { type: 'skill:turnCooldown', skill: 'absorb' }],
+  ] as const)('%s', (verb, command) => {
+    const first = callableTargetText(verb, names, 0)
+    expect(first).toBe(`작은 ${verb}`)
+    expect(commandOf(first)).toStrictEqual({ ...command, target: '작은' })
+
+    const second = callableTargetText(verb, names, 2)
+    expect(second).toBe(`작은 2 ${verb}`)
+    expect(commandOf(second)).toStrictEqual({ ...command, target: '작은', ordinal: 2 })
+
+    expect(callableTargetText(verb, ['30 백금 조각들'], 0)).toBeNull()
+    expect(callableTargetText(verb, ['불;검 조각'], 0)).toBeNull()
+  })
+})
+
 // 줄임말은 본문에 이름을 넣은 뒤 `;`로 명령을 나눈다(expandAlias).
 describe('이름의 ;', () => {
   const SPLIT_NAMES = ['불;검 조각', ';검', '검;'] as const
-  const ALL_VERBS = [...VERBS, '봐', '따라', '가', '사'] as const
+  const ALL_VERBS = [...VERBS, '봐', '따라', '가', '사', '가치', '팔아', '수리'] as const
 
   describe.each(SPLIT_NAMES)('첫 단어에 있는 %j', (name) => {
+    // 가치, 팔아, 수리는 구현 전에도 통과하는 회귀 시험이다.
     it.each(ALL_VERBS)('%s의 대상으로 부를 수 없다', (verb) => {
       expect(callableTargetText(verb, [name], 0)).toBeNull()
     })
@@ -172,6 +236,14 @@ describe('callsTarget', () => {
     expect(callsTarget('단검 팔아', '사', '단검', 1)).toBe(false)
   })
 
+  const SHOP_VERBS = ['사', '가치', '팔아', '수리'] as const
+
+  // `사`는 구현 전에도 통과하는 회귀 시험이다.
+  it.each(SHOP_VERBS)('%s는 상점의 동사 가운데 자기 글만 인정한다', (verb) => {
+    const called = SHOP_VERBS.filter((written) => callsTarget(`단검 ${written}`, verb, '단검', 1))
+    expect(called).toStrictEqual([verb])
+  })
+
   it('봐는 같은 info:query라도 뜻이 다른 상태를 인정하지 않는다', () => {
     expect(commandOf('거미 상태')).toStrictEqual({
       type: 'info:query',
@@ -180,6 +252,25 @@ describe('callsTarget', () => {
     })
     expect(callsTarget('거미 봐', '봐', '거미', 1)).toBe(true)
     expect(callsTarget('거미 상태', '봐', '거미', 1)).toBe(false)
+  })
+
+  it('대화는 이름의 뒷말이 물어볼 말로 읽힌 글을 인정하지 않는다', () => {
+    expect(commandOf('작은 거미 대화')).toStrictEqual({
+      type: 'talk:ask',
+      target: '작은',
+      keyword: '거미',
+    })
+    expect(callsTarget('작은 대화', '대화', '작은', 1)).toBe(true)
+    expect(callsTarget('작은 거미 대화', '대화', '작은', 1)).toBe(false)
+  })
+
+  it('기술은 와이어 종류가 같은 다른 기술을 인정하지 않는다', () => {
+    expect(callsTarget('쥐 교란', '교란', '쥐', 1)).toBe(true)
+    expect(callsTarget('쥐 차기', '교란', '쥐', 1)).toBe(false)
+    expect(callsTarget('쥐 기습', '교란', '쥐', 1)).toBe(false)
+    expect(callsTarget('쥐 맹공', '교란', '쥐', 1)).toBe(false)
+    expect(callsTarget('쥐 독살포', '독살포', '쥐', 1)).toBe(true)
+    expect(callsTarget('쥐 방혼술', '독살포', '쥐', 1)).toBe(false)
   })
 })
 
@@ -281,14 +372,14 @@ describe('castCommandText', () => {
   })
 })
 
-describe('replyCommandText', () => {
+describe('mailCommandText', () => {
   it.each<[string, string]>([
     ['나래', '나래'],
     ['Narae', 'narae'],
     ['나래2', '나래2'],
     ['가'.repeat(MAIL_RECIPIENT_MAX), '가'.repeat(MAIL_RECIPIENT_MAX)],
   ])('%s에게 쓰는 글은 받는 사람이 %s(으)로 풀린다', (sender, recipient) => {
-    const text = replyCommandText(sender)
+    const text = mailCommandText(sender)
     expect(text).toBe(`${sender} 편지보내기`)
     expect(commandOf(text)).toStrictEqual({ type: 'mail:compose', recipient })
   })
@@ -306,7 +397,7 @@ describe('replyCommandText', () => {
     ['금지 문자가 든', '나\u200b래'],
     ['빈', ''],
   ])('%s 이름이면 null이다', (_name, sender) => {
-    expect(replyCommandText(sender)).toBeNull()
+    expect(mailCommandText(sender)).toBeNull()
   })
 })
 
@@ -316,8 +407,11 @@ describe('대상이 없는 글', () => {
     [PLAIN_COMMAND_TEXT.flee, '도망', 'combat:flee'],
     [PLAIN_COMMAND_TEXT.hide, '숨어', 'world:hide'],
     [PLAIN_COMMAND_TEXT.upDmg, '잠력격발', 'combat:upDmg'],
+    [PLAIN_COMMAND_TEXT.map, '지도', 'map:view'],
     [PLAIN_COMMAND_TEXT.clearWimpy, '도망수치 해제', 'character:clearOption'],
     [PLAIN_COMMAND_TEXT.options, '설정', 'character:setOption'],
+    [PLAIN_COMMAND_TEXT.help, '도움말', 'info:query'],
+    [PLAIN_COMMAND_TEXT.deleteLetters, '편지삭제', 'mail:delete'],
     [setWimpyCommandText(30), '도망수치 30 설정', 'character:setOption'],
   ])('%s', (text, expected, type) => {
     expect(text).toBe(expected)

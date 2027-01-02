@@ -59,6 +59,7 @@ import * as groupEvents from './groupEvents.js'
 import * as familyEvents from './familyEvents.js'
 import * as marriageEvents from './marriageEvents.js'
 import * as houseEvents from './houseEvents.js'
+import { mapResultEventSchema } from './mapEvents.js'
 import * as questEvents from './questEvents.js'
 import * as boardEvents from './boardEvents.js'
 import * as forgeEvents from './forgeEvents.js'
@@ -66,7 +67,9 @@ import * as renameRememberEvents from './renameRememberEvents.js'
 import * as memoEvents from './memoEvents.js'
 import * as statUpgradeEvents from './statUpgradeEvents.js'
 import * as spellListEvents from './spellListEvents.js'
+import { combatStateEventSchema } from './combatStateEvents.js'
 import * as fingerEvents from './fingerEvents.js'
+import { adminResultEventSchema } from './adminEvents.js'
 import * as voteEvents from './voteEvents.js'
 import {
   pvpAttackedEventSchema,
@@ -101,8 +104,8 @@ import {
   systemReloadEventSchema,
   debugEchoResultEventSchema,
   errorEventSchema,
-  sessionPromptEventSchema,
   sessionCharacterListEventSchema,
+  sessionNameRejectedEventSchema,
   sessionEnteredEventSchema,
   sessionResumedEventSchema,
   errorCodeSchema,
@@ -110,6 +113,7 @@ import {
 import {
   worldRoomEventSchema,
   worldPresenceEventSchema,
+  worldWanderedEventSchema,
   worldHidEventSchema,
   worldHideObservedEventSchema,
   worldUnveiledEventSchema,
@@ -131,6 +135,7 @@ import {
   combatDrainObservedEventSchema,
   combatRoundEventSchema,
   combatFleeEventSchema,
+  combatWeaponDroppedEventSchema,
   combatUpDmgResultEventSchema,
   combatUpDmgObservedEventSchema,
   combatUpDmgExpiredEventSchema,
@@ -154,12 +159,13 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   systemReloadEventSchema,
   debugEchoResultEventSchema,
   errorEventSchema,
-  sessionPromptEventSchema,
   sessionCharacterListEventSchema,
+  sessionNameRejectedEventSchema,
   sessionEnteredEventSchema,
   sessionResumedEventSchema,
   worldRoomEventSchema,
   worldPresenceEventSchema,
+  worldWanderedEventSchema,
   // 채팅 발화·외침 전파·이야기·듣기거부 통지 — 규칙은 chatEvents.ts 머리말이 담당한다.
   chatEvents.chatSaidEventSchema,
   chatEvents.chatYellEchoedEventSchema,
@@ -291,6 +297,8 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   statUpgradeEvents.statUpgradedEventSchema,
   // 사용자정보 결과(user-finger-lookup §3.6) — 뜻은 fingerEvents.ts 머리말.
   fingerEvents.fingerResultEventSchema,
+  // 관리 명령의 결과(essential-admin-commands §3.4) — 뜻은 adminEvents.ts 머리말.
+  adminResultEventSchema,
   // 투표 문항·기록(vote-booth-ballot §3.6) — 뜻은 voteEvents.ts 머리말.
   voteEvents.voteComposingEventSchema,
   voteEvents.voteRecordedEventSchema,
@@ -302,9 +310,12 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   giveEvents.itemReceivedEventSchema,
   giveEvents.itemGiveObservedEventSchema,
   combatFleeEventSchema,
+  combatWeaponDroppedEventSchema,
   combatUpDmgResultEventSchema,
   combatUpDmgObservedEventSchema,
   combatUpDmgExpiredEventSchema,
+  // 본인의 싸움 상태(combat-state-notice §3.1) — 뜻은 combatStateEvents.ts 머리말.
+  combatStateEventSchema,
   magicCastEventSchema,
   magicReceivedEventSchema,
   magicObservedEventSchema,
@@ -324,6 +335,7 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   ...familyEvents.FAMILY_EVENT_SCHEMAS, // 패거리(family-guild-membership §3.6)
   ...marriageEvents.MARRIAGE_EVENT_SCHEMAS, // 결혼 결과·통지·사랑말(marriage-commands §3.5)
   ...houseEvents.HOUSE_EVENT_SCHEMAS, // 초대(private-house-invite §3.4)
+  mapResultEventSchema, // 지역 지도(region-map-exploration §3.4)
   ...questEvents.QUEST_EVENT_SCHEMAS, // 임무 완료(quest-completion-rewards §3.5)
   // 게시판 목록·쓰기 허락·등록·글·삭제·관찰 통지(room-bulletin-boards G5) — 규칙은 boardEvents.ts 머리말이 담당한다.
   boardEvents.boardListingEventSchema,
