@@ -386,7 +386,9 @@ export class AsyncWriteQueue {
    *
    * 반환 후 **큐가 보유한** 이 키의 미완료 write는 남지 않는다 — coalescing으로 키당 pending 1건,
    * 단일 워커로 in-flight 1건뿐이므로 pending 삭제 + in-flight await로 둘 다 소진된다. 포기 시한 뒤
-   * 상한을 넘긴 시도만 예외다 — 끝나지 않았어도 evict가 풀리고, 그 쓰기는 나중에 반영될 수 있다.
+   * 상한을 넘긴 시도만 예외다 — 끝나지 않았어도 evict가 풀리고, 그 쓰기는 나중에 반영될 수 있다. 이때
+   * 깨어난 은행 작업이 금화를 어긋내려면 그 커밋보다 옛 쓰기가 늦어야 한다. 곧 DB 연결을 닫고 프로세스가
+   * 끝나며, 은행 작업은 옛 쓰기보다 여러 번 더 왕복하므로 일어나기 어렵다.
    *
    * ⚠ 큐가 볼 수 없는 세 번째 상태가 있다. `SaveScheduler.flush()`는 `checkout()` 후 `enqueue`에서
    * capacity backpressure로 블록될 수 있고, 그 창의 엔트리는 tracker의 inProgress에는 있지만 큐의
