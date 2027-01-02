@@ -131,30 +131,31 @@ Story 1~3은 코드이고 서로 다른 단계를 다룬다. Story 2의 종료 �
   저마다 10초 안에 끝나는 쓰기는 시한이 지나도 끝까지 쓴다.
   ```
 
-### [ ] Story 3: DB 연결 닫기에 3초 상한을 둔다
+### [x] Story 3: DB 연결 닫기에 3초 상한을 둔다
 - **Type**: tdd
 - **Goal**: DB 연결이 닫히지 않아도 3초 뒤 경고를 남기고 종료를 이어 간다(G3, 스펙 §3.3).
 - **Tasks**:
-  - [ ] T3.1 — DB 닫기 상한의 실패하는 시험을 쓴다
+  - [x] T3.1 — DB 닫기 상한의 실패하는 시험을 쓴다
     - 파일: `packages/server/src/closeDbWithDeadline.test.ts`. `vi.useFakeTimers`로 시계를 옮기고 끝나지 않는 닫기 함수를 쓴다.
     - 먼저 상한 없이 닫기만 부르는 함수를 두어, 시험이 모듈이 없어서가 아니라 상한이 없어서 실패하게 한다.
-  - [ ] T3.2 — 닫기와 3초 타이머 중 먼저 오는 것을 기다리는 함수를 만든다
+  - [x] T3.2 — 닫기와 3초 타이머 중 먼저 오는 것을 기다리는 함수를 만든다
     - 파일: `packages/server/src/closeDbWithDeadline.ts`. `closeWithDeadline.ts`는 앱 전용이라 고치지 않는다.
     - 상수 `DB_CLOSE_TIMEOUT_MS = 3_000`을 내보낸다. 닫기 함수와 `timeoutMs`, `warn`이 있는 logger를 받는다.
     - 시간 안의 오류는 동기로 던진 것까지 그대로 전달하고, 시간이 지난 뒤의 오류는 삼킨다. 경고가 던져도 정상으로 끝낸다.
-  - [ ] T3.3 — index.ts의 closeDb 단계가 새 함수를 쓰게 한다
+  - [x] T3.3 — index.ts의 closeDb 단계가 새 함수를 쓰게 한다
     - 파일: `packages/server/src/index.ts`. 부팅에 실패했을 때의 `await conn.close()`는 그대로 둔다.
 - **Completion Criteria**:
-  - [ ] T3.1의 상한 없는 함수에서 새 시험(3초에 끝남, 경고, 늦은 오류)이 실패하는 것을 `pnpm --filter server exec vitest run src/closeDbWithDeadline.test.ts`로 확인했다
-  - [ ] 경계: 2,999ms에는 끝나지 않고 경고가 없으며, 3,000ms에 경고 한 번을 남기고 정상으로 끝난다
-  - [ ] 제때 닫히면 경고가 없고 타이머가 남지 않는다(`vi.getTimerCount()`가 0)
-  - [ ] 시간 안의 거부와 동기 오류는 같은 오류로 전달되고 타이머가 남지 않는다
-  - [ ] 시간이 지난 뒤 닫기가 성공하거나 거부해도 경고가 늘지 않고 처리되지 않은 거부가 없다
-  - [ ] 경고가 던져도 정상으로 끝난다
-  - [ ] `grep -n 'closeDb: () => closeDbWithDeadline' packages/server/src/index.ts`가 한 줄을 찾는다
-  - [ ] `grep -c 'await conn.close()' packages/server/src/index.ts`가 1이다(부팅 실패 경로를 바꾸지 않았다)
-  - [ ] `pnpm --filter server exec vitest run src/closeDbWithDeadline.test.ts src/closeWithDeadline.test.ts src/shutdownSequence.test.ts`가 통과한다
-  - [ ] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 통과한다
+  - [x] T3.1의 상한 없는 함수에서 새 시험(3초에 끝남, 경고, 늦은 오류)이 실패하는 것을 `pnpm --filter server exec vitest run src/closeDbWithDeadline.test.ts`로 확인했다
+  - [x] 경계: 2,999ms에는 끝나지 않고 경고가 없으며, 3,000ms에 경고 한 번을 남기고 정상으로 끝난다
+  - [x] 제때 닫히면 경고가 없고 타이머가 남지 않는다(`vi.getTimerCount()`가 0)
+  - [x] 시간 안의 거부와 동기 오류는 같은 오류로 전달되고 타이머가 남지 않는다
+  - [x] 시간이 지난 뒤 닫기가 성공하거나 거부해도 경고가 늘지 않고 처리되지 않은 거부가 없다
+  - [x] 경고가 던져도 정상으로 끝난다
+  - [x] `grep -n 'closeDb: () => closeDbWithDeadline' packages/server/src/index.ts`가 한 줄을 찾는다
+  - [x] `grep -c 'await conn.close()' packages/server/src/index.ts`가 1이다(부팅 실패 경로를 바꾸지 않았다)
+  - [x] `pnpm --filter server exec vitest run src/closeDbWithDeadline.test.ts src/closeWithDeadline.test.ts src/shutdownSequence.test.ts`가 통과한다
+  - [x] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 통과한다
+- **Done**: 5d02f3555bd2331ff7b6926dc5ec6bfe4e4ac253
 - **Commit**: `fix(server): 종료 때 DB 연결 닫기를 3초까지만 기다린다`
   ```
   DB가 답하지 않으면 연결 닫기가 끝나지 않아 종료가 강제 종료까지 이어졌다.
