@@ -4,6 +4,7 @@ import {
   closeWithDeadline,
   trackUpgradeSockets,
 } from './closeWithDeadline.js'
+import { closeDbWithDeadline, DB_CLOSE_TIMEOUT_MS } from './closeDbWithDeadline.js'
 import { runShutdownSequence } from './shutdownSequence.js'
 import { getConfig } from './config/env.js'
 import { DEV_SEED_CHARACTER } from './auth/devSeedSessionAuth.js'
@@ -389,7 +390,7 @@ async function boot(): Promise<void> {
           }),
         waitForCommands: () => app.commandLanes.waitUntilIdle(),
         flushSaves: () => saveEngine.shutdown(),
-        closeDb: () => conn.close(),
+        closeDb: () => closeDbWithDeadline(() => conn.close(), DB_CLOSE_TIMEOUT_MS, app.log),
       })
       process.exit(0)
     })()

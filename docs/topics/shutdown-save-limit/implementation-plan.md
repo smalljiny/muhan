@@ -65,64 +65,65 @@ Story 1~3은 코드이고 서로 다른 단계를 다룬다. Story 2의 종료 �
   결과를 모르는 금화를 덮어쓰면 은행과 캐릭터의 금화가 어긋날 수 있다.
   ```
 
-### [ ] Story 2: 포기 시한 뒤의 쓰기 하나에 10초 상한을 둔다
+### [x] Story 2: 포기 시한 뒤의 쓰기 하나에 10초 상한을 둔다
 - **Type**: tdd
 - **Goal**: 포기 시한이 지난 뒤 답하지 않는 쓰기를 10초까지만 기다리고, 넘으면 그 저장과 남은 저장을 로그에 남기고 버려 `drain()`이 끝나게 한다(G2, G4, G5, 스펙 §3.2).
 - **Tasks**:
-  - [ ] T2.1 — 시험 대역에 쉬기를 시계로 돌리는 선택지와 새 로그의 조회를 더한다
+  - [x] T2.1 — 시험 대역에 쉬기를 시계로 돌리는 선택지와 새 로그의 조회를 더한다
     - 파일: `packages/server/src/save/asyncWriteQueueHarness.testutil.ts`
     - 기본 `sleep`은 지금처럼 곧바로 끝난다. 선택하면 `ManualTimers`로 쉬게 해 재시도 사이에 상한이 지나는 경우를 만든다.
     - 답이 없어 버린 로그를 `giveUpLogs`와 따로 센다.
-  - [ ] T2.2 — 답하지 않는 쓰기의 실패하는 시험을 새 파일에 쓴다
+  - [x] T2.2 — 답하지 않는 쓰기의 실패하는 시험을 새 파일에 쓴다
     - 파일: `packages/server/src/save/asyncWriteQueue.unanswered.test.ts`. 기존 `asyncWriteQueue.outage.test.ts`는 이미 750줄이 넘어 더하지 않는다.
     - 끝나지 않는 시도는 대역의 `hold`로 만든다. 이어서 꺼낸 엔트리도 붙들려면 앞의 것을 놓은 직후 같은 동기 블록에서 다시 `hold`를 부른다.
-  - [ ] T2.3 — 쓰기 하나의 상한을 맡는 모듈을 만든다
+  - [x] T2.3 — 쓰기 하나의 상한을 맡는 모듈을 만든다
     - 파일: `packages/server/src/save/writeLimit.ts`. `dbOutage.ts`처럼 `StartTimer`를 주입받는다.
     - 상수 10초, 지금 시도의 타이머, "손을 놓았다"는 표시를 이 모듈만 안다.
     - 하는 일은 셋이다: 시도를 감싸 결과와 상한 중 먼저 온 것을 돌려준다, 진행 중인 시도에 상한을 건다, 시도가 먼저 끝나면 타이머를 지운다.
     - 손을 놓은 시도가 나중에 거부해도 처리되지 않은 거부가 남지 않게 한다.
-  - [ ] T2.4 — 큐가 포기 시한 뒤의 쓰기에 상한을 걸게 한다
+  - [x] T2.4 — 큐가 포기 시한 뒤의 쓰기에 상한을 걸게 한다
     - 파일: `packages/server/src/save/asyncWriteQueue.ts`
     - 시한의 콜백이 쓰고 있던 시도에 그 순간부터 상한을 건다. 시한이 지난 뒤 꺼낸 엔트리에는 꺼낸 때부터 건다. 시한 전에는 타이머를 만들지 않는다.
     - 상한은 `writeWithRetry` 전체를 감싼다. 재시도와 쉬기마다 새로 재지 않는다.
-  - [ ] T2.5 — 상한을 넘긴 엔트리를 버리고 남은 저장을 포기하게 한다
+  - [x] T2.5 — 상한을 넘긴 엔트리를 버리고 남은 저장을 포기하게 한다
     - `WriteResult`에 답이 없었다는 결과를 더한다. `WriteOutcome`은 늘리지 않고 `discarded`로 통지한다.
     - `settleOrRequeue`에서 로그와 통지를 하고 `closeInFlight`까지 한 동기 블록으로 둔다. 이어서 `await` 없이 `giveUp`을 부른다.
     - `evict`됐거나 floor 이하가 된 엔트리도 상한을 넘겼으면 `discarded`로 끝낸다(스펙 §3.2).
     - 로그는 `collection`과 `id`만 담고, 답이 없어 저장됐는지 알 수 없다고 적는다. logger가 던져도 통지와 포기를 이어 간다.
     - 상한을 넘긴 것은 연결 오류가 아니므로 `outage.failed`를 부르지 않는다.
-  - [ ] T2.6 — 손을 놓은 시도가 큐의 상태를 더 건드리지 않게 한다
+  - [x] T2.6 — 손을 놓은 시도가 큐의 상태를 더 건드리지 않게 한다
     - `writeWithRetry`는 어댑터가 성공한 직후, 실패한 직후, 쉬기가 끝난 직후에 손을 놓았는지 보고 곧바로 끝낸다. 이 검사는 `outage.reached()`, 로그, 재시도보다 앞선다.
     - `inFlight`, `inFlightKey`, `inFlightSettled`는 워커 루프만 닫는다. 늦게 끝난 시도는 이 값에 닿지 않는다.
-  - [ ] T2.7 — 종료 전체의 시간 합을 SaveEngine 시험으로 확인한다
+  - [x] T2.7 — 종료 전체의 시간 합을 SaveEngine 시험으로 확인한다
     - 파일: `packages/server/src/save/saveEngine.outage.test.ts`
     - 풀리지 않는 fence와 끝나지 않는 쓰기를 함께 두고, `shutdown()`이 5초 + 30초 + 10초에 끝나는 것을 본다.
-  - [ ] T2.8 — 주석을 새 동작에 맞춘다
+  - [x] T2.8 — 주석을 새 동작에 맞춘다
     - `asyncWriteQueue.ts`: 설계 결정 4-1의 "DB에 닿는 동안은 시한이 지나도 끝까지 쓴다", `WriteOutcome`의 폐기 목록, `startGiveUpDeadline`과 `drain`의 설명
     - `saveEngine.ts`: `GIVE_UP_DEADLINE_MS`의 설명에 상한들의 합(55초)과 `stop_grace_period`의 관계, shutdown 순서의 (1.7)과 (3)
 - **Completion Criteria**:
-  - [ ] 고치기 전 코드에서 새 동작의 시험(상한에서 끝남, 로그, 남은 저장의 포기, 시간 합)이 실패하는 것을 `pnpm --filter server exec vitest run src/save/asyncWriteQueue.unanswered.test.ts src/save/saveEngine.outage.test.ts`로 확인했다. 지금 동작을 지키는 시험(시한 전 상한 없음, 10초 안에 끝난 쓰기)은 고치기 전에도 통과한다
-  - [ ] 늦게 끝난 시도의 시험은 T2.6의 검사를 잠시 빼면 실패하는 것을 확인했다
-  - [ ] 경계(쓰고 있던 엔트리): 시한이 지난 때부터 9,999ms에는 `drain()`이 끝나지 않고 10,000ms에 끝난다. 시한 전에 쓴 시간은 세지 않는다
-  - [ ] 경계(새로 꺼낸 엔트리): 꺼낸 때부터 9,999ms에는 기다리고 10,000ms에 버린다. 쉬는 중 시한이 지나 깨어난 시도도 같다
-  - [ ] 재시도: 일시 실패 뒤의 재시도와 쉬기를 합쳐 10,000ms에 버린다. 쉬는 중에 상한이 지나면 다시 시도하지 않는다
-  - [ ] 포기 시한이 지나기 전에는 쓰기가 아무리 길어도 상한 타이머가 걸리지 않는다
-  - [ ] 시한이 지난 뒤 여러 쓰기가 저마다 9,999ms에 끝나면 모두 `acked`이고 버린 로그가 없다
-  - [ ] 10초 안에 끝난 쓰기의 폐기와 DB에 닿지 못함은 지금의 규칙을 따른다
-  - [ ] 상한을 넘기면 그 엔트리, pending, 수락 대기 중인 것이 저마다 정확히 한 번 `discarded`로 통지된다. capacity 1에서 대기자가 있어도 `enqueue`와 `drain()`이 모두 끝난다
-  - [ ] 넘긴 엔트리의 로그는 한 줄이고 문구가 다른 폐기와 다르며, `collection`과 `id`만 담고 스냅샷은 없다
-  - [ ] 시도 중 들어온 같은 키의 새 엔트리는 pending의 폐기로 따로 로그와 통지가 남는다
-  - [ ] 그 키를 기다리던 `evict`가 상한에서 풀린다
-  - [ ] logger나 통지 처리기가 던져도 `drain()`이 끝난다
-  - [ ] 손을 놓은 시도가 나중에 성공, 연결 오류, 영구 오류, 일시 오류로 끝나는 네 경우 모두 통지, 로그, 시도 횟수, 타이머가 늘지 않고 처리되지 않은 거부가 없다
-  - [ ] DB에 닿지 못하던 중에 손을 놓은 시도가 나중에 성공해도 "DB에 다시 닿아" 로그가 남지 않는다(`outage.reached()`를 부르지 않는다)
-  - [ ] `drain()` 뒤 새 쓰기가 진행 중일 때 옛 시도가 끝나도, 새 쓰기를 기다리는 `evict`가 먼저 풀리지 않는다
-  - [ ] 성공, 폐기, 상한 초과 어느 쪽이든 `drain()`이 끝나면 `activeDelays`가 `[]`이고 키의 활동이 없다. 그 뒤의 쓰기에는 상한이 없다
-  - [ ] `shutdown()`은 풀리지 않는 fence와 답하지 않는 쓰기가 함께 있어도 44,999ms에는 끝나지 않고 45,000ms에 끝난다
-  - [ ] `settleOrRequeue`와 `closeInFlight`가 한 동기 블록이다(둘 사이에 `await`가 없다)
-  - [ ] `wc -l packages/server/src/save/asyncWriteQueue.ts`가 800 이하다
-  - [ ] `pnpm --filter server exec vitest run src/save/asyncWriteQueue.unanswered.test.ts src/save/asyncWriteQueue.outage.test.ts src/save/asyncWriteQueue.test.ts src/save/saveEngine.outage.test.ts src/save/saveEngine.fence.test.ts`가 통과하고, `asyncWriteQueue.outage.test.ts`는 고치지 않았다
-  - [ ] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 통과한다
+  - [x] 고치기 전 코드에서 새 동작의 시험(상한에서 끝남, 로그, 남은 저장의 포기, 시간 합)이 실패하는 것을 `pnpm --filter server exec vitest run src/save/asyncWriteQueue.unanswered.test.ts src/save/saveEngine.outage.test.ts`로 확인했다. 지금 동작을 지키는 시험(시한 전 상한 없음, 10초 안에 끝난 쓰기)은 고치기 전에도 통과한다
+  - [x] 늦게 끝난 시도의 시험은 T2.6의 검사를 잠시 빼면 실패하는 것을 확인했다
+  - [x] 경계(쓰고 있던 엔트리): 시한이 지난 때부터 9,999ms에는 `drain()`이 끝나지 않고 10,000ms에 끝난다. 시한 전에 쓴 시간은 세지 않는다
+  - [x] 경계(새로 꺼낸 엔트리): 꺼낸 때부터 9,999ms에는 기다리고 10,000ms에 버린다. 쉬는 중 시한이 지나 깨어난 시도도 같다
+  - [x] 재시도: 일시 실패 뒤의 재시도와 쉬기를 합쳐 10,000ms에 버린다. 쉬는 중에 상한이 지나면 다시 시도하지 않는다
+  - [x] 포기 시한이 지나기 전에는 쓰기가 아무리 길어도 상한 타이머가 걸리지 않는다
+  - [x] 시한이 지난 뒤 여러 쓰기가 저마다 9,999ms에 끝나면 모두 `acked`이고 버린 로그가 없다
+  - [x] 10초 안에 끝난 쓰기의 폐기와 DB에 닿지 못함은 지금의 규칙을 따른다
+  - [x] 상한을 넘기면 그 엔트리, pending, 수락 대기 중인 것이 저마다 정확히 한 번 `discarded`로 통지된다. capacity 1에서 대기자가 있어도 `enqueue`와 `drain()`이 모두 끝난다
+  - [x] 넘긴 엔트리의 로그는 한 줄이고 문구가 다른 폐기와 다르며, `collection`과 `id`만 담고 스냅샷은 없다
+  - [x] 시도 중 들어온 같은 키의 새 엔트리는 pending의 폐기로 따로 로그와 통지가 남는다
+  - [x] 그 키를 기다리던 `evict`가 상한에서 풀린다
+  - [x] logger나 통지 처리기가 던져도 `drain()`이 끝난다
+  - [x] 손을 놓은 시도가 나중에 성공, 연결 오류, 영구 오류, 일시 오류로 끝나는 네 경우 모두 통지, 로그, 시도 횟수, 타이머가 늘지 않고 처리되지 않은 거부가 없다
+  - [x] DB에 닿지 못하던 중에 손을 놓은 시도가 나중에 성공해도 "DB에 다시 닿아" 로그가 남지 않는다(`outage.reached()`를 부르지 않는다)
+  - [x] `drain()` 뒤 새 쓰기가 진행 중일 때 옛 시도가 끝나도, 새 쓰기를 기다리는 `evict`가 먼저 풀리지 않는다
+  - [x] 성공, 폐기, 상한 초과 어느 쪽이든 `drain()`이 끝나면 `activeDelays`가 `[]`이고 키의 활동이 없다. 그 뒤의 쓰기에는 상한이 없다
+  - [x] `shutdown()`은 풀리지 않는 fence와 답하지 않는 쓰기가 함께 있어도 44,999ms에는 끝나지 않고 45,000ms에 끝난다
+  - [x] `settleOrRequeue`와 `closeInFlight`가 한 동기 블록이다(둘 사이에 `await`가 없다)
+  - [x] `wc -l packages/server/src/save/asyncWriteQueue.ts`가 800 이하다
+  - [x] `pnpm --filter server exec vitest run src/save/asyncWriteQueue.unanswered.test.ts src/save/asyncWriteQueue.outage.test.ts src/save/asyncWriteQueue.test.ts src/save/saveEngine.outage.test.ts src/save/saveEngine.fence.test.ts`가 통과하고, `asyncWriteQueue.outage.test.ts`는 고치지 않았다
+  - [x] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 통과한다
+- **Done**: c3eb1b1f98d40151667cd204cf59153a8ecf08c3
 - **Commit**: `fix(server): 종료 시한 뒤 답하지 않는 쓰기를 10초까지만 기다린다`
   ```
   DB가 연결은 받고 답하지 않으면 시도가 끝나지 않아 강제 종료가 먼저 올 수 있었다.
