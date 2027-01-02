@@ -10,12 +10,14 @@ import {
   GROOM,
   GROOM_NAME,
   noticeTo,
+  NOW,
   rejected,
   setupMarriage,
   type MarriageSetupOptions,
   type Person,
 } from './marriage.testutil.js'
 import { createDivorceHandler } from './marriageDivorce.js'
+import { createMarryHandler } from './marriageMarry.js'
 
 /** marriage:divorce 핸들러 — 스펙 §3.4 이혼 1~5단계와 §1.1.4 V1~V7(원본 command11.c:1279-1339). */
 
@@ -214,6 +216,109 @@ describe('createDivorceHandler — 수락(V7)', () => {
   })
 })
 
+describe('createDivorceHandler — 공지의 대기시간', () => {
+  /** 신랑이 `NOW`에 신부의 청혼을 받아 방금 공지를 냈다. 그때의 송신과 마킹은 비운다. */
+  function newlyweds(): Setup {
+    const h = setupMarriage({ proposals: [[BRIDE, GROOM]] })
+    h.fire(createMarryHandler, GROOM, { type: 'marriage:marry', target: BRIDE_NAME })
+    expect([h.spouseOf(GROOM), h.spouseOf(BRIDE)]).toEqual([BRIDE_NAME, GROOM_NAME])
+    h.sent.length = 0
+    h.markCharacterDirty.mockClear()
+    return h
+  }
+
+  it('성혼을 받고 59초 뒤의 이혼 수락은 아무것도 바꾸지 않고 거부한다', () => {
+    const h = newlyweds()
+    h.ledger.requestDivorce(BRIDE)
+    h.now.mockReturnValue(NOW + 59)
+
+    expect(divorce(h)).toEqual(rejected('1초만 기다리세요.'))
+
+    expect([h.spouseOf(GROOM), h.spouseOf(BRIDE)]).toEqual([BRIDE_NAME, GROOM_NAME])
+    expect(h.ledger.hasDivorceRequest(BRIDE)).toBe(true)
+    expect(h.sent).toEqual([])
+    expect(h.markCharacterDirty).not.toHaveBeenCalled()
+  })
+
+  it('거부된 시도는 대기시간을 늘리지 않아 60초에는 이혼한다', () => {
+    const h = newlyweds()
+    h.ledger.requestDivorce(BRIDE)
+    h.now.mockReturnValue(NOW + 30)
+    expect(divorce(h)).toEqual(rejected('30초동안 기다리세요.'))
+
+    h.now.mockReturnValue(NOW + 60)
+
+    expect(divorce(h)).toEqual([result({ kind: 'divorced', name: BRIDE_NAME }), DIVORCED])
+    expect([h.spouseOf(GROOM), h.spouseOf(BRIDE)]).toEqual([null, null])
+  })
+
+  it('대기 중인 신랑이 신청해도 신부는 바로 수락하고, 수락한 사람의 시각만 바뀐다', () => {
+    const h = newlyweds()
+    const at = NOW + 30
+    h.now.mockReturnValue(at)
+    expect(divorce(h)).toEqual([result({ kind: 'divorceRequested' })])
+
+    expect(h.fire(createDivorceHandler, BRIDE, DIVORCE)).toContainEqual(
+      result({ kind: 'divorced', name: GROOM_NAME }),
+    )
+
+    expect(h.deps.noticeCooldown.remaining(GROOM, at)).toBe(30)
+    expect(h.deps.noticeCooldown.remaining(BRIDE, at)).toBe(60)
+  })
+
+  describe.each<{
+    name: string
+    options: MarriageSetupOptions
+    requestedBefore?: boolean
+    events: readonly unknown[]
+  }>([
+    { name: '신청', options: COUPLE, events: [result({ kind: 'divorceRequested' })] },
+    {
+      name: '신청 취소',
+      options: COUPLE,
+      requestedBefore: true,
+      events: [result({ kind: 'divorceCancelled' })],
+    },
+    {
+      name: '청혼 취소',
+      options: { proposals: [[GROOM, BRIDE]] },
+      events: [result({ kind: 'proposalCancelled' })],
+    },
+    {
+      name: '어긋난 배우자의 해제',
+      options: { ...COUPLE, bride: { spouseName: null } },
+      events: [result({ kind: 'spouseGone' })],
+    },
+    // 이름 조회의 답은 픽스처 기본값(없음)이다.
+    { name: '삭제된 배우자의 해제', options: ALONE, events: [result({ kind: 'spouseGone' })] },
+    { name: '원래 판정의 거부', options: {}, events: rejected(MARRIAGE_TEXT.notMarried) },
+  ])('$name', ({ options, requestedBefore, events }) => {
+    /** 이혼 명령을 내고 신랑이 받은 것을 모은다. 조회를 거친 결과는 송신으로 온다. */
+    async function received(h: Setup): Promise<readonly unknown[]> {
+      if (requestedBefore === true) h.ledger.requestDivorce(GROOM)
+      const returned = divorce(h)
+      await settle()
+      return [...returned, ...h.sent.filter(({ to }) => to === GROOM).map(({ event }) => event)]
+    }
+
+    it('대기 중에도 그대로 되고 남은 시간을 바꾸지 않는다', async () => {
+      const h = setupMarriage(options)
+      h.deps.noticeCooldown.record(GROOM, NOW)
+      h.now.mockReturnValue(NOW + 30)
+
+      expect(await received(h)).toEqual(events)
+      expect(h.deps.noticeCooldown.remaining(GROOM, NOW + 30)).toBe(30)
+    })
+
+    it('대기시간을 시작하지 않는다', async () => {
+      const h = setupMarriage(options)
+
+      expect(await received(h)).toEqual(events)
+      expect(h.deps.noticeCooldown.remaining(GROOM, NOW)).toBe(0)
+    })
+  })
+})
+
 describe('createDivorceHandler — 불일치 복구(D6)', () => {
   it.each([null, '연적'])('배우자의 배우자가 %s이면 본인만 해제한다', (spouseName) => {
     const h = run({ ...COUPLE, bride: { spouseName } })
@@ -306,6 +411,19 @@ describe('createDivorceHandler — 접속하지 않은 배우자(V4·V5)', () =>
       { to: BRIDE, event: DIVORCED },
       ...toGroom(result({ kind: 'divorced', name: BRIDE_NAME }), DIVORCED),
     ])
+  })
+
+  it('조회 중 신청해 둔 배우자가 접속해도 본인이 대기 중이면 거부만 받는다', async () => {
+    const h = pending()
+    h.deps.noticeCooldown.record(GROOM, NOW)
+    h.ledger.requestDivorce(BRIDE)
+    h.enter({ _id: BRIDE, name: BRIDE_NAME, spouseName: GROOM_NAME })
+    await h.answer(null)
+
+    expect(h.sent).toEqual(toGroom(...rejected('60초동안 기다리세요.')))
+    expect([h.spouseOf(GROOM), h.spouseOf(BRIDE)]).toEqual([BRIDE_NAME, GROOM_NAME])
+    expect(h.ledger.hasDivorceRequest(BRIDE)).toBe(true)
+    expect(h.markCharacterDirty).not.toHaveBeenCalled()
   })
 
   it('조회 중 본인이 해제됐으면 미혼 거부다(V2)', async () => {

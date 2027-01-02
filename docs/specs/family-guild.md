@@ -16,6 +16,7 @@
 | 소속 추적기 `FamilyTracker`(소속 판, 미확인 표시) | `packages/server/src/family/familyTracker.ts` |
 | 전쟁 상태 `FamilyWar`, 선전포고 판정 `findWarTarget`·`judgeWar` | `packages/server/src/family/familyWar.ts`·`familyWarRules.ts` |
 | 전쟁 중의 죽음 `isWarDeath`, 패전 `settleWarDefeat` | `packages/server/src/ws/familyWarDeath.ts` |
+| 전체 공지의 대기시간 표 `createWorldNoticeCooldown`, 확인과 기록 `claimWorldNotice` | `packages/server/src/ws/worldNoticeCooldown.ts`·`handlers/worldNoticeGate.ts` |
 | 소속 주기 점검 `createFamilySweep` | `packages/server/src/ws/familySweep.ts` |
 | 표 캐시와 점검의 부팅 조립 `startFamilyUpkeep` | `packages/server/src/ws/familyUpkeep.ts` |
 | 순수 판정 `judge*`, 금액 계산 `settleSubsidy`·`settleLeaveFee` | `packages/server/src/family/familyRules.ts` |
@@ -155,6 +156,13 @@ J3, W4·W5, M2, F1의 목록은 클라이언트가 로그 안의 표로 그린�
 
 선포는 접속한 모두가 받는다(`broadcast_all`). 취소와 수락은 잡담듣기를 끈 사람이 받지 않는다(`broadcast`).
 
+**공지의 대기시간** (원본에 없음, #411): W7~W9는 같은 사람이 앞서 공지를 낸 뒤 60초가 지나야 된다. 그 전에는 전쟁 상태를 바꾸지도 공지하지도 않고 친 사람에게만 `<n>초동안 기다리세요.`(1초 남았으면 `1초만 기다리세요.`)로 거부한다.
+
+- 원래 판정이 먼저다. W1~W6, W10, W11은 대기시간이 남았어도 그 문구로 거부하고, 대기시간을 시작하지 않는다. 대기시간으로 거부된 시도도 시간을 늘리지 않는다.
+- 성혼과 이혼 성립([`marriage.md`](marriage.md))도 모두에게 공지하므로 시계 하나를 나눠 쓴다. 선포한 두목은 60초 동안 성혼이나 이혼을 받을 수도 없다.
+- 명령을 친 사람만 센다. 선포를 받은 두목은 1분 안에 공지를 낸 적이 없으면 바로 수락할 수 있다.
+- 캐릭터 id로 메모리에 적는다. 재접속에는 남고 서버를 다시 켜면 사라진다.
+
 ## 저장
 
 ```text
@@ -271,7 +279,7 @@ familyNews    { _id: int(1..15) 패거리 번호, lines: string[], updatedAt: Da
 | `family:news{action}` | 정리 → N1 → `write`면 `family:composing{step:'news'}` / `delete`면 N3 → 지우기 → `newsDeleted` / `invalid`면 N5 / `read`면 `family:newsShown` 또는 N7 |
 | `family:newsWrite{lines}` | 정리 → N1 → 줄이 없으면 저장하지 않고 `newsWritten` → 덧붙이기 → 상한을 넘으면 `newsFull` 거부, 아니면 `newsWritten` |
 
-| `family:war{target}` | 정리 → 패거리 표 읽기 → 행위자를 다시 조회 → W1~W11 → 상태 변경 → 공지. 표를 읽은 뒤로는 한 동기 구간이다. 사람 레인만 거친다 |
+| `family:war{target}` | 정리 → 패거리 표 읽기 → 행위자를 다시 조회 → W1~W11 → W7~W9면 대기시간 확인과 기록 → 상태 변경 → 공지. 표를 읽은 뒤로는 한 동기 구간이다. 사람 레인만 거친다 |
 
 - **다시 판정과 되돌리기**: 허가와 탈퇴는 소속 행을 먼저 쓴 뒤 한 동기 구간에서 접속 상태와 소지금을 다시 본다. 어긋나면 행을 원래 시각으로 되돌리고 거부한다. 능력치 이벤트는 상태를 바꾸기 전에 만들고, 만들지 못하면 행을 되돌리고 오류로 끝낸다. 등록을 시작한 뒤에는 되돌리지 않는다. 되돌리지 못하면 원래 행을 오류 로그에 남긴다.
 - **허가의 다시 읽기**: 행을 올린 뒤 소속 판이 바뀌지 않을 때까지 최대 5번 읽는다. 패거리가 없거나 해체됐으면 올린 행을 지우고, 대상이 그 사이 탈퇴했으면 행을 더 건드리지 않고, A4 문구로 거부한다. 이때 금화는 옮기지 않는다. 읽기가 실패하거나 판이 계속 바뀌면 신청으로 되돌리고 오류로 끝낸다. 금액은 다시 읽은 패거리 문서의 가입보조금으로 정한다. 다시 읽은 뒤에 해체가 시작되면 허가가 먼저 끝난 것으로 보고, 거울은 점검이 끈다.
@@ -402,6 +410,7 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 | 선전포고의 취소와 수락 | 친 본인도 잡담듣기를 끄면 아무 답을 받지 못한다 | 친 본인은 늘 공지를 받는다 |
 | 가입 신청자의 전쟁 | 신청 중에도 번호가 있어 전쟁 상대에게 죽으면 장비를 지킨다 | 패거리원만 전쟁의 당사자다 |
 | 선전포고의 대상 이름 | 완전히 같은 이름만 | 없으면 금지 문자를 지우고 영문 대소문자를 무시해 같은 첫 패거리(번호 순). 입력란이 영문을 소문자로 바꾼다 |
+| 선전포고 공지의 되풀이 | 제한 없음 | 한 사람당 60초에 한 번. 결혼과 이혼의 공지와 함께 센다 |
 | 해체한 패거리의 공지 | 파일이 남아 번호를 다시 쓴 패거리가 물려받는다 | 해체할 때 지운다 |
 
 ## 알려진 한계
@@ -412,7 +421,7 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 - 패거리 쓰기에는 시간 제한이 없다. 응답이 오지 않으면 그동안 연결을 하나씩 잡는다. 해체된 행의 삭제가 끝없이 응답하지 않으면 포기한 점검마다 하나씩 남는다. 포기가 되풀이해 기록되면 DB를 확인한다.
 - 접속 직후 소속 정리가 끝날 때까지 이동·PvP·귀환·누구 목록은 저장된 거울을 본다. 패거리말과 전쟁 중의 공격 허용만 막는다. 그래서 정당한 패거리원도 그동안은 전쟁 상대를 선악 검사 없이 치지 못한다.
 - 선포한 두목이 거두지 않고 떠나면 서버를 다시 켜거나 두 패거리 가운데 하나가 해체될 때까지 다른 패거리가 선포하지 못한다. 시간이 지나도 끝나지 않고, 운영자가 끝내는 명령도 없다. 원본과 같다.
-- 선포와 취소를 되풀이하는 데 제한이 없다. 접속마다 걸리는 명령 수 제한까지 모두에게 공지를 보낼 수 있다. 침묵당한 두목도 쓸 수 있다. 원본과 같다.
+- 공지의 대기시간은 사람마다 따로라 두 두목이 번갈아 치면 1분에 두 번까지 모두에게 공지가 간다. 침묵당한 두목도 선전포고를 쓸 수 있다.
 - 운영자가 두목을 바꾸거나 패거리를 해체하면 전쟁은 표 캐시를 따라 많아야 60초 늦게 안다. 그 사이 옛 두목이 죽으면 전쟁이 끝난다.
 - 새 패거리를 만들기 전에 시작한 느린 표 갱신이 그 패거리의 선포 뒤에 끝나면, 표에 그 패거리가 잠깐 없어 전쟁 상태가 공지 없이 사라질 수 있다. 읽기 하나(30초 이내)에 만들기부터 선포까지 들어와야 생긴다.
 - 한 사람은 패거리 레인에서 한 자리만 차지하지만, 같은 패거리의 다섯 명이 함께 명령을 연달아 보내면 두목의 허가·추방이 레인이 찼다는 거부를 받을 수 있다.
@@ -545,6 +554,13 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 | 전쟁의 당사자: 패거리원만이다. 가입 신청자는 아니다 | 거울에는 신청이 없다. 원본도 공격 판정은 가입한 사람만 본다 |
 | 패전의 두목 판정: 표 캐시로 본다 | 죽음 처리는 동기다. 운영자가 두목을 바꾸면 많아야 60초 늦게 따른다 |
 | 누구 목록의 `war`: 선택 키다 | 전쟁이 없는 것이 보통이다 |
+| 공지의 대기시간: 60초 (#411) | 2027-01-02 제품 결정이다 |
+| 대기시간의 시계: 선포, 취소, 수락, 성혼, 이혼 성립이 사람마다 하나를 나눠 쓴다 (#411) | 막으려는 것은 한 사람이 내는 전체 공지의 수다. 명령마다 따로 두면 번갈아 쳐서 더 낼 수 있다 |
+| 대기 중의 선포 취소: 막는다 (#411) | 취소도 모두에게 공지한다. 풀어 두면 1분마다 공지 두 개가 나가고, 공지 없이 거두면 선포가 사라진 까닭을 알 수 없다 |
+| 대기시간을 적는 사람: 명령을 친 사람만이다 (#411) | 내가 하지 않은 일로 내 명령이 막히지 않는다 |
+| 대기시간의 판정 차례: 원래 판정 뒤, 상태를 바꾸기 바로 앞 (#411) | 원본 문구를 그대로 지키고, 공지가 나가지 않는 처리는 영향을 받지 않는다 |
+| 대기시간의 저장: 메모리에만 둔다 (#411) | 1분짜리 기록이다. 전쟁 상태도 서버를 다시 켜면 사라진다 |
+| 대기시간의 거부 문구: `pleaseWaitMessage`를 쓴다 (#411) | 원본 `please_wait`(`misc.c`)를 옮긴 문구로 다른 대기시간과 같다 |
 
 ## 테스트
 
@@ -553,9 +569,9 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 - 저장된 이름과 보내는 이름: `family/familyName.test.ts`, `repo/familyRepository.storedName.test.ts`, `ws/handlers/familyStoredName.test.ts`(이름을 싣는 이벤트 전부)·`familyJoin.storedName.test.ts`(보이는 이름으로 신청)
 - 저장소·캐시: `repo/familyRepository.test.ts`·`familyRepository.writes.test.ts`·`familyRepository.news.test.ts`·`familyRepository.timeout.test.ts`(실 Mongo의 응답을 막아 읽기 제한 확인), `family/familyStore.test.ts`·`familyStore.roster.test.ts`(명부 일괄 읽기)·`familyDirectory.test.ts`, `repo/characterRepository.roster.test.ts`
 - 핸들러: `ws/handlers/familyInfo.test.ts`·`familyJoin.test.ts`·`familyJoin.approve.test.ts`·`familyJoin.race.test.ts`(허가·탈퇴 경쟁)·`familyCommand.lanes.test.ts`(두 레인)·`familyLeave.test.ts`·`familyLeave.expel.test.ts`·`family.caseTwins.test.ts`(대소문자만 다른 이름)·`familyTalk.test.ts`·`familyNews.test.ts`
-- 조립·접속: `ws/familyDeps.test.ts`·`familyEntryWiring.test.ts`·`familyEntryWiring.news.test.ts`·`familyEntryWiring.tokens.test.ts`(접속 표시가 남지 않음)·`router.family.test.ts`
+- 조립·접속: `ws/familyDeps.test.ts`·`familyEntryWiring.test.ts`·`familyEntryWiring.news.test.ts`·`familyEntryWiring.tokens.test.ts`(접속 표시가 남지 않음)·`router.family.test.ts`, `ws/worldNoticeSharing.test.ts`(결혼과 나눠 쓰는 대기시간)
 - 실 Mongo 경쟁과 실소켓: `ws/familyLane.integration.test.ts`·`familyLiveWorld.integration.test.ts`·`familyExpelLiveWorld.integration.test.ts`·`familyTalkNewsLiveWorld.integration.test.ts`
-- 전쟁: `family/familyWar.test.ts`·`familyWarRules.test.ts`, `ws/handlers/familyWar.test.ts`·`familyWar.property.test.ts`(원본 참조 모형과 대조), `ws/familyWarAttack.test.ts`(네 가지 공격과 미확인)·`familyWarDeath.test.ts`(장비, 숙련, 패전)·`familyWarLiveWorld.integration.test.ts`(실소켓), `ws/handlers/infoCommand.whoWar.test.ts`
+- 전쟁: `family/familyWar.test.ts`·`familyWarRules.test.ts`, `ws/handlers/familyWar.test.ts`·`familyWar.property.test.ts`(원본 참조 모형과 대조), `ws/worldNoticeCooldown.test.ts`(대기시간 표), `ws/familyWarAttack.test.ts`(네 가지 공격과 미확인)·`familyWarDeath.test.ts`(장비, 숙련, 패전)·`familyWarLiveWorld.integration.test.ts`(실소켓), `ws/handlers/infoCommand.whoWar.test.ts`
 - 운영 CLI: `ops/familyCli.test.ts`·`familyCli.create.test.ts`·`familyCli.reuse.test.ts`(5분 대기)·`familyCli.order.test.ts`(확인 순서·인덱스·연결 닫기)·`familyCli.names.test.ts`(이름을 찍는 모든 자리)·`opsNames.test.ts`(숨은 문자)·`opsOutput.test.ts`
 - 와이어: `protocol/familyText.test.ts`·`familyCommands.test.ts`·`familyEvents.test.ts`·`familyWire.test.ts`·`familyTalkNews.test.ts`·`chatNotice.family.test.ts`·`familyWar.test.ts`
 - 클라이언트: `interpretFamilyCommand.test.ts`·`.property.test.ts`, `interpretFamilyTalkNews.test.ts`·`.property.test.ts`, `interpretFamilyWar.test.ts`, `describeSocialEvent.war.test.ts`·`describeWhoEvent.war.test.ts`·`GameLog.war.test.tsx`, `composerFamily.test.ts`·`composerFamilyNews.test.ts`, `describeFamilyEvent.test.ts`·`describeFamilyEvent.news.test.ts`, `streamChannel.family.test.ts`, `describeSocialEvent.family.test.ts`, `describeWhoEvent.family.test.ts`, `peopleTable.test.ts`, `GameLog.family.test.tsx`, `e2e/family.spec.ts`, `e2e/peopleTables.spec.ts`

@@ -4,6 +4,7 @@ import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import type { ResolveConnection } from './chatSessionState.js'
 import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
 import { createLoggedLane } from './loggedLane.js'
+import type { WorldNoticeCooldown } from './worldNoticeCooldown.js'
 
 /**
  * 패거리 명령(`family:*`) 의존 묶음(family-guild-membership 스펙 §3.1).
@@ -35,6 +36,8 @@ export type FamilyHandlerDeps = FamilyCastDeps &
     readonly lane: BankLane
     /** 신청·허가 시각 — `now`는 월드 틱이라 저장소에 쓰지 못한다(`boardDeps.ts` 선례). */
     readonly nowDate: () => Date
+    /** 전체 공지의 대기시간 — 선포, 취소, 수락이 본다(world-notice-cooldown 스펙 §3.1). */
+    readonly noticeCooldown: WorldNoticeCooldown
   }
 
 /** 조립이 읽는 라이브 월드 묶음 필드. */
@@ -48,6 +51,7 @@ export interface FamilyWiring {
 export function assembleFamilyDeps(
   { castDeps, itemDeps, familyStore }: FamilyWiring,
   resolveConnection: ResolveConnection,
+  noticeCooldown: WorldNoticeCooldown,
 ): FamilyHandlerDeps | undefined {
   if (familyStore === undefined) return undefined
   const { logger } = castDeps
@@ -74,5 +78,6 @@ export function assembleFamilyDeps(
     personLane,
     lane,
     nowDate: () => new Date(),
+    noticeCooldown,
   }
 }

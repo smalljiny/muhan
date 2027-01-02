@@ -2,6 +2,7 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { FAMILY_TEXT, type ServerEvent } from 'shared'
 import { makeFamily } from '../../family/fakeFamilyStore.testutil.js'
+import { WORLD_NOTICE_INTERVAL_SEC } from '../worldNoticeCooldown.js'
 import { membershipOf, setupFamily } from './family.testutil.js'
 import { settle } from './mail.testutil.js'
 
@@ -180,6 +181,8 @@ describe('family:war — 원본과 같은 상태 기계', () => {
           const args = step.target === '' ? [] : [step.target]
           port.sent.length = 0
 
+          // 원본에는 공지의 대기시간이 없다. 명령마다 그만큼 지나게 한다.
+          port.advance(WORLD_NOTICE_INTERVAL_SEC)
           port.run({ type: 'family:war', target: step.target }, id)
           await settle()
           const expected = original.callWar(step.player, args, names)

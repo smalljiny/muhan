@@ -5,6 +5,7 @@ import { makeBundle, makeCharacter, makeRoom } from './combatWiring.testutil.js'
 import { assembleFamilyDeps } from './familyDeps.js'
 import { settle } from './handlers/mail.testutil.js'
 import { createLiveWorldWiring } from './liveWorldWiring.js'
+import { createWorldNoticeCooldown } from './worldNoticeCooldown.js'
 
 /** 패거리 명령 의존 묶음 — 받은 인스턴스를 참조 그대로 싣고 사람·패거리 레인을 만든다. */
 
@@ -27,13 +28,15 @@ const CAST_KEYS = [
 describe('assembleFamilyDeps', () => {
   it('정해진 필드만 받은 참조 그대로 싣는다', () => {
     const { wiring, bundle } = makeWiring()
+    const noticeCooldown = createWorldNoticeCooldown()
 
-    const deps = assembleFamilyDeps(wiring, noConnection)
+    const deps = assembleFamilyDeps(wiring, noConnection, noticeCooldown)
 
     for (const key of CAST_KEYS) expect(deps?.[key], key).toBe(wiring.castDeps[key])
     expect(deps?.markCharacterDirtyRelocating).toBe(wiring.itemDeps.markCharacterDirtyRelocating)
     expect(deps?.store).toBe(bundle.familyStore)
     expect(deps?.resolveConnection).toBe(noConnection)
+    expect(deps?.noticeCooldown).toBe(noticeCooldown)
     expect(Object.keys(deps ?? {}).sort()).toEqual(
       [
         ...CAST_KEYS,
@@ -43,6 +46,7 @@ describe('assembleFamilyDeps', () => {
         'personLane',
         'lane',
         'nowDate',
+        'noticeCooldown',
       ].sort(),
     )
   })
@@ -50,12 +54,18 @@ describe('assembleFamilyDeps', () => {
   it('패거리 저장소가 없으면 undefined다', () => {
     const { wiring } = makeWiring()
 
-    expect(assembleFamilyDeps({ ...wiring, familyStore: undefined }, noConnection)).toBeUndefined()
+    expect(
+      assembleFamilyDeps(
+        { ...wiring, familyStore: undefined },
+        noConnection,
+        createWorldNoticeCooldown(),
+      ),
+    ).toBeUndefined()
   })
 
   it('레인 작업이 실패하면 로그 1건을 남기고 다음 작업을 돌린다', async () => {
     const { wiring, bundle } = makeWiring()
-    const lane = assembleFamilyDeps(wiring, noConnection)?.lane
+    const lane = assembleFamilyDeps(wiring, noConnection, createWorldNoticeCooldown())?.lane
     const err = new Error('boom')
     const next = vi.fn()
 
@@ -72,7 +82,10 @@ describe('assembleFamilyDeps', () => {
     const { wiring, bundle } = makeWiring()
     const err = new Error('boom')
 
-    assembleFamilyDeps(wiring, noConnection)?.personLane.submit('char-1', () => Promise.reject(err))
+    assembleFamilyDeps(wiring, noConnection, createWorldNoticeCooldown())?.personLane.submit(
+      'char-1',
+      () => Promise.reject(err),
+    )
     await settle()
 
     expect(bundle.logger.error).toHaveBeenCalledTimes(1)

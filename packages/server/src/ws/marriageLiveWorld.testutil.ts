@@ -84,6 +84,8 @@ export class MarriageWorld {
   constructor(
     readonly h: MongoSocketApp,
     private readonly url: string,
+    /** 월드 시계를 옮긴다. 저장 시계 `h.clock`과는 다르다. */
+    readonly advance: (seconds: number) => void,
   ) {}
 
   /** 새로 들어온다. 저장소에서 읽은 새 세션인지 확인한다. */
@@ -221,15 +223,21 @@ export function useMarriageLiveWorld(dbName: string) {
         accountId: `${idOf(person)}-account`,
         character: { characterId: idOf(person), name: person.name, class: 4, race: 1, level: 7 },
       }))
+      let worldSeconds = 0
       const h = buildMongoSocketApp(
         repos,
         [hall],
         accounts,
         { warn: vi.fn(), error: vi.fn() },
-        { mailStore: createMailStore(repos.mails, repos.characters) },
+        {
+          mailStore: createMailStore(repos.mails, repos.characters),
+          now: () => worldSeconds,
+        },
       )
       apps.push(h)
-      return new MarriageWorld(h, await listen(h))
+      return new MarriageWorld(h, await listen(h), (seconds) => {
+        worldSeconds += seconds
+      })
     },
 
     /** 주기 저장을 한 번 돌리고, 저장 문서의 배우자가 `spouseName`이 되고 보류가 빌 때까지 기다린다. */

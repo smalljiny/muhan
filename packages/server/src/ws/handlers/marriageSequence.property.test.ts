@@ -5,6 +5,7 @@ import { FEMALE, MALE } from '../../items/flags.js'
 import { expectAllSeen } from '../../property/expectAllSeen.testutil.js'
 import { resolvePropertySeed } from '../../property/resolvePropertySeed.testutil.js'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
+import { WORLD_NOTICE_INTERVAL_SEC } from '../worldNoticeCooldown.js'
 import { settle } from './mail.testutil.js'
 import { secondsForAge, setupMarriage } from './marriage.testutil.js'
 import { createDivorceHandler } from './marriageDivorce.js'
@@ -112,6 +113,8 @@ function createWorld(males: readonly boolean[], reached: Reached) {
       }[command.type as 'marriage:marry' | 'marriage:divorce' | 'marriage:say']
       const before = h.sent.length
       const spouseName = h.liveRegistry.get(who)?.character.spouseName
+      // 공지의 대기시간이 성혼과 이혼을 막지 않게 명령마다 그만큼 지나게 한다.
+      h.now.mockReturnValue(h.now() + WORLD_NOTICE_INTERVAL_SEC)
       tally(h.fire(create, who, command))
       // 사랑말은 배우자에게만 간다.
       for (const { to, event } of h.sent.slice(before)) {

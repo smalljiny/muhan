@@ -5,6 +5,7 @@ import { createMarriageLedger, type MarriageLedger } from '../marriage/marriageL
 import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
 import { createLoggedLane } from './loggedLane.js'
 import { createWorldAnnouncer, type WorldAnnouncer } from './worldNotice.js'
+import type { WorldNoticeCooldown } from './worldNoticeCooldown.js'
 
 /**
  * 결혼 명령(`marriage:*`) 의존 묶음 — 시전 deps의 부분집합에 전투상태 조회·원장·공지·이름 조회를 더한다
@@ -24,6 +25,8 @@ export type MarriageHandlerDeps = Pick<
   readonly characterNames: Pick<MailStore, 'findActiveByName'>
   /** 이름 조회 전용 직렬 레인 — 이혼을 연달아 보내도 저장소 조회가 쌓이지 않게 한다(`fingerDeps.ts` 선례). */
   readonly lookupLane: BankLane
+  /** 전체 공지의 대기시간 — 성혼과 이혼 성립이 보고, 선전포고와 나눠 쓴다(world-notice-cooldown 스펙 §3.1). */
+  readonly noticeCooldown: WorldNoticeCooldown
 }
 
 /**
@@ -34,6 +37,7 @@ export function assembleMarriageDeps(
   castDeps: CastHandlerDeps,
   combatRegistry: Pick<CombatRegistry, 'get'>,
   mailStore: Pick<MailStore, 'findActiveByName'> | undefined,
+  noticeCooldown: WorldNoticeCooldown,
 ): MarriageHandlerDeps | undefined {
   if (mailStore === undefined) return undefined
   return {
@@ -49,5 +53,6 @@ export function assembleMarriageDeps(
     characterNames: mailStore,
     // 작업 하나의 오류는 레인을 멈추지 않는다. 배우자 이름은 남기지 않는다.
     lookupLane: createLoggedLane(castDeps.logger, '이혼 작업이 예상 밖 오류로 끝났다'),
+    noticeCooldown,
   }
 }
