@@ -5,6 +5,7 @@ import type { CharacterRepository } from '../repo/characterRepository.js'
 import type { ObjectRepository } from '../repo/objectRepository.js'
 import type { WorldRepository } from '../repo/worldRepository.js'
 import { FakeClock } from '../util/clock.testutil.js'
+import { track } from './asyncWriteQueueHarness.testutil.js'
 import { NOOP_LOGGER, type SaveLogger } from './logger.js'
 import { ManualTimers } from './manualTimers.testutil.js'
 import { SaveEngine } from './saveEngine.js'
@@ -18,6 +19,9 @@ const DEADLINE_MS = 30_000
 /** shutdown이 열린 fence의 해제를 기다리는 상한(ms). */
 const FENCE_WAIT_MS = 5_000
 
+/** 시한이 지난 뒤 쓰기 하나를 기다리는 상한(ms). */
+const WRITE_LIMIT_MS = 10_000
+
 const C1 = { collection: 'characters', id: 'c1' } as const
 /** id에 구분자가 든 키 — 로그의 두 값이 `collection:id` 문자열을 쪼갠 값이 아님을 본다. */
 const C2_COLON = { collection: 'characters', id: 'c:2' } as const
@@ -25,15 +29,6 @@ const B1 = { collection: 'bankAccounts', id: 'b1' } as const
 
 /** 백그라운드 워커가 진행하도록 남은 microtask/macrotask를 비운다. */
 const barrier = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
-
-/** Promise가 끝났는지 관측하는 플래그를 단다. */
-function track(promise: Promise<unknown>): { readonly done: boolean } {
-  const state = { done: false }
-  void promise.then(() => {
-    state.done = true
-  })
-  return state
-}
 
 describe('SaveEngine — DB에 닿지 못하는 동안', { timeout: TEST_LIMIT_MS }, () => {
   let clock: FakeClock
@@ -207,6 +202,27 @@ describe('SaveEngine — DB에 닿지 못하는 동안', { timeout: TEST_LIMIT_M
       expect(loggedKeys()).toEqual([C1, B1])
       expect(state.done).toBe(true)
     })
+  })
+
+  it('풀리지 않는 fence와 답하지 않는 쓰기가 함께 있어도 shutdown은 45초에 끝난다', async () => {
+    charUpdate.mockReturnValue(new Promise<void>(() => undefined))
+    await engine.openFence([C2_COLON])
+    const ids = ['c1', 'c3', 'c4']
+    for (const id of ids) engine.markDirty('characters', id, { gold: 1 })
+    const state = track(engine.shutdown())
+    for (const ms of [FENCE_WAIT_MS, DEADLINE_MS, WRITE_LIMIT_MS - 1]) {
+      timers.advance(ms)
+      await barrier()
+    }
+    expect(timers.now()).toBe(44_999)
+    expect(state.done).toBe(false)
+
+    timers.advance(1)
+    await barrier()
+    expect(state.done).toBe(true)
+    expect(charUpdate).toHaveBeenCalledTimes(1)
+    for (const id of ids) expect(engine.peekPending('characters', id)).toBeUndefined()
+    expect(timers.activeDelays).toEqual([])
   })
 
   it('기다리는 중 openFence가 시계를 옮기지 않아도 열린다', async () => {

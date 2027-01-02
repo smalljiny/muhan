@@ -60,14 +60,15 @@
  *       flush도 fence가 열린 키는 쓰지 않는다 — 입금은 트랜잭션 전에 라이브 금화를 먼저 줄이므로,
  *       결과를 모르는 채 캐릭터 문서를 쓰면 은행과 캐릭터의 금화가 어긋날 수 있다.
  *   (1.7) 큐에 포기 시한(30초)을 건다 — 시한이 지난 뒤의 시도가 DB에 닿지 못하면 큐가 남은 저장을
- *       로그에 남기고 버린다. 쉬던 중이었으면 한 번 더 시도해 보고 정한다. (2)의 flush가 capacity를
+ *       로그에 남기고 버린다. 쉬던 중이었으면 한 번 더 시도해 보고 정한다. 시한이 지난 뒤의 쓰기가
+ *       10초 동안 답하지 않아도 그것과 남은 저장을 로그에 남기고 버린다. (2)의 flush가 capacity를
  *       넘는 엔트리의 수락을 기다리므로 flush보다 먼저 건다. fence를 기다리는 시간은 시한에 들지 않는다.
  *   (2) scheduler.flush() 직접 호출 — re-entrancy flushing 플래그를 우회하는 계약(SaveScheduler
  *       doc)에 의도적으로 의존해, 진행 중이던 tick flush와 무관하게 잔여 dirty를 즉시 큐로 넘긴다.
  *   (3) queue.drain() — 수락 대기·pending·in-flight write 완료를 대기해 종료 전 유실을 봉쇄한다.
  *       진행 중이던 tick flush가 backpressure로 아직 수락받지 못한 엔트리도 drain이 소진한다.
- *   DB에 닿는 동안은 시한이 지나도 버리지 않고 끝까지 쓴다 — 큐는 capacity로 bounded돼 무한 성장이
- *   없고, 부분 유실보다 완주를 우선한다. 시한은 닿지 않는 DB를 기다리는 시간만 묶는다.
+ *   쓰기가 저마다 10초 안에 끝나는 동안은 시한이 지나도 버리지 않고 끝까지 쓴다 — 큐는 capacity로
+ *   bounded돼 무한 성장이 없고, 부분 유실보다 완주를 우선한다.
  *
  * Non-goal:
  *   메커니즘만 전달한다 — 게임플레이 호출처(레벨업·거래·로그아웃에서의 markDirty/saveNow)는
@@ -106,8 +107,9 @@ import type { SaveLogger } from './logger.js'
 
 /**
  * 서버를 끌 때 닿지 않는 DB를 기다리는 시한(ms). `compose.prod.yml`의 `stop_grace_period`(60초)보다
- * 짧아야 한다 — 강제 종료가 먼저 오면 무엇을 버렸는지 로그에 남지 않는다. 소켓 닫기, 진행 중인 명령
- * 대기, 시한 뒤에 끝나는 시도 하나의 시간도 그 안에 들어야 한다. 바꿀 때 두 값을 함께 본다.
+ * 짧아야 한다 — 강제 종료가 먼저 오면 무엇을 버렸는지 로그에 남지 않는다. DB가 내내 답하지 않을 때
+ * 상한들의 합은 55초다: 소켓 닫기 2초, 진행 중인 명령 5초, fence 5초, 이 시한 30초, 쓰기 하나 10초,
+ * DB 닫기 3초. 어느 것을 바꾸든 합이 60초 안에 드는지 함께 본다.
  */
 const GIVE_UP_DEADLINE_MS = 30_000
 
@@ -397,7 +399,7 @@ export class SaveEngine {
   /**
    * graceful 종료 — scheduler 정지 → fence 해제 대기(5초까지) → 포기 시한 → 잔여 dirty 강제 flush →
    * queue drain 순으로 진행해 종료 전 pending write 유실을 막는다. 시한이 지난 뒤의 시도가 DB에 닿지
-   * 못하면 남은 저장을 버리고 끝난다(파일 상단 "shutdown 순서" 참조).
+   * 못하거나 답을 받지 못하면 남은 저장을 버리고 끝난다(파일 상단 "shutdown 순서" 참조).
    */
   async shutdown(): Promise<void> {
     this.shuttingDown = true
@@ -411,7 +413,8 @@ export class SaveEngine {
     // 직접 flush()는 flushing 플래그를 우회한다(SaveScheduler 계약) — 진행 중 tick flush와
     // 무관하게 잔여 dirty를 즉시 큐로 넘긴다.
     await this.scheduler.flush()
-    // DB에 닿는 동안은 끝까지 쓴다 — 부분 유실보다 완주를 우선한다. 끝나면 시한도 지워진다.
+    // 쓰기가 저마다 상한 안에 끝나는 동안은 끝까지 쓴다 — 부분 유실보다 완주를 우선한다. 끝나면
+    // 시한도 지워진다.
     await this.queue.drain()
   }
 

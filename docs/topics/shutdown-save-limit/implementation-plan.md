@@ -21,42 +21,43 @@ Story 1~3은 코드이고 서로 다른 단계를 다룬다. Story 2의 종료 �
 
 ## Story List
 
-### [ ] Story 1: fence 해제 대기에 5초 상한을 둔다
+### [x] Story 1: fence 해제 대기에 5초 상한을 둔다
 - **Type**: tdd
 - **Goal**: 은행 작업의 fence가 풀리지 않아도 `SaveEngine.shutdown()`이 5초 뒤 열린 키를 로그에 남기고 다음 단계로 가게 한다(G1, 스펙 §3.1).
 - **Tasks**:
-  - [ ] T1.1 — fence 대기 상한의 실패하는 시험을 쓴다
+  - [x] T1.1 — fence 대기 상한의 실패하는 시험을 쓴다
     - 파일: `packages/server/src/save/saveEngine.outage.test.ts`. 이 파일의 `ManualTimers`를 그대로 쓴다.
     - 로그를 보는 시험을 위해 엔진 생성을 logger를 받는 함수로 뺀다. 기존 시험은 계속 `NOOP_LOGGER`를 쓴다.
     - `id`에 `:`이 든 키를 하나 넣어 로그의 `collection`과 `id`가 문자열을 쪼갠 값이 아님을 본다.
-  - [ ] T1.2 — 포기 시한의 시작을 보는 기존 시험을 포기 시한만 보도록 고친다
+  - [x] T1.2 — 포기 시한의 시작을 보는 기존 시험을 포기 시한만 보도록 고친다
     - "shutdown은 열린 fence를 기다리는 동안 시한을 걸지 않고 해제한 뒤에 건다"의 `activeDelays`가 `[]`라는 단언을 `30_000`이 들어 있지 않다는 단언으로 바꾼다. 나머지 단언은 그대로 둔다.
-  - [ ] T1.3 — KeyFence가 열린 키의 목록을 내주게 한다
+  - [x] T1.3 — KeyFence가 열린 키의 목록을 내주게 한다
     - 파일: `packages/server/src/save/keyFence.ts`
     - `fenced`를 `Set<string>`에서 `Map<string, FenceKey>`로 바꿔 `dirtyKey` 문자열과 함께 `FenceKey`를 보관한다.
     - 열린 키의 복사본을 `readonly FenceKey[]`로 돌려주는 `openKeys`를 더한다. `isFenced`, `openCount`, 해제의 멱등성은 바꾸지 않는다.
-  - [ ] T1.4 — shutdown이 해제와 5초 타이머 중 먼저 오는 것을 기다리게 한다
+  - [x] T1.4 — shutdown이 해제와 5초 타이머 중 먼저 오는 것을 기다리게 한다
     - 파일: `packages/server/src/save/saveEngine.ts`, `packages/server/src/save/asyncWriteQueue.ts`, `packages/server/src/save/dbOutage.ts`
     - 상수 `FENCE_WAIT_MS = 5_000`을 `GIVE_UP_DEADLINE_MS` 옆에 둔다.
     - 타이머는 `options.queueOptions?.startTimer`를 쓰고, 없으면 실제 `setTimeout`을 쓴다. `asyncWriteQueue.ts`의 `realStartTimer`를 `StartTimer` 타입이 있는 `dbOutage.ts`로 옮겨 함께 쓴다. 새 엔진 옵션은 만들지 않는다.
     - 해제가 먼저면 타이머를 지운다. 열린 fence가 없으면 타이머를 걸지 않고 지금처럼 flush에 동기로 들어간다.
     - 타이머가 울리면 그 콜백 안에서 열린 키를 읽어 키마다 error 한 줄을 남긴다. 담는 것은 `collection`과 `id`뿐이다.
     - 로그의 오류는 키마다 삼킨다. 타이머 콜백에서 던지면 프로세스가 죽고, 한 키의 실패가 다른 키의 로그와 종료를 막으면 안 된다.
-  - [ ] T1.5 — 파일 상단과 메서드의 주석을 새 동작에 맞춘다
+  - [x] T1.5 — 파일 상단과 메서드의 주석을 새 동작에 맞춘다
     - `saveEngine.ts`: shutdown 순서의 (1.5)에서 "shutdown도 끝나지 않는다"를 고치고, 상한 뒤에도 fence가 열린 키를 쓰지 않는 까닭(스펙 §3.1)을 적는다.
     - `keyFence.ts`: `shutdown`이 해제를 기다린다는 설명에 상한을 더한다.
 - **Completion Criteria**:
-  - [ ] 고치기 전 코드에서 새 시험(5초에 다음 단계로 감, 키마다 로그, 해제 때 타이머 지움, logger 오류)이 실패하는 것을 `pnpm --filter server exec vitest run src/save/saveEngine.outage.test.ts`로 확인했다
-  - [ ] 경계: 4,999ms에는 로그가 없고 포기 시한 `30_000`이 걸리지 않으며, 5,000ms에 로그가 남고 다음 단계로 간다
-  - [ ] 그때 열려 있는 키마다 error가 한 줄씩이고 내용은 `collection`과 `id`뿐이다. 5초 안에 풀린 키의 로그는 없다
-  - [ ] 상한 뒤의 flush는 fence가 열린 키를 쓰지 않고 다른 키는 쓴다
-  - [ ] 5초 전에 모두 풀리면 로그가 없고 5초 타이머가 지워지며, 보류했던 변경이 저장된다
-  - [ ] 열린 fence가 없으면 5초 타이머를 걸지 않는다
-  - [ ] logger가 던져도 남은 키의 로그를 시도하고 shutdown이 끝난다
-  - [ ] shutdown이 끝나면 `activeDelays`가 `[]`다
-  - [ ] T1.2의 기존 시험이 포기 시한은 fence 대기가 끝난 뒤에 걸린다는 것을 계속 본다
-  - [ ] `pnpm --filter server exec vitest run src/save/saveEngine.outage.test.ts src/save/saveEngine.fence.test.ts src/save/saveEngine.test.ts src/save/asyncWriteQueue.outage.test.ts src/bank/bankGoldCoordinator.test.ts`가 통과한다
-  - [ ] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 통과한다
+  - [x] 고치기 전 코드에서 새 시험(5초에 다음 단계로 감, 키마다 로그, 해제 때 타이머 지움, logger 오류)이 실패하는 것을 `pnpm --filter server exec vitest run src/save/saveEngine.outage.test.ts`로 확인했다
+  - [x] 경계: 4,999ms에는 로그가 없고 포기 시한 `30_000`이 걸리지 않으며, 5,000ms에 로그가 남고 다음 단계로 간다
+  - [x] 그때 열려 있는 키마다 error가 한 줄씩이고 내용은 `collection`과 `id`뿐이다. 5초 안에 풀린 키의 로그는 없다
+  - [x] 상한 뒤의 flush는 fence가 열린 키를 쓰지 않고 다른 키는 쓴다
+  - [x] 5초 전에 모두 풀리면 로그가 없고 5초 타이머가 지워지며, 보류했던 변경이 저장된다
+  - [x] 열린 fence가 없으면 5초 타이머를 걸지 않는다
+  - [x] logger가 던져도 남은 키의 로그를 시도하고 shutdown이 끝난다
+  - [x] shutdown이 끝나면 `activeDelays`가 `[]`다
+  - [x] T1.2의 기존 시험이 포기 시한은 fence 대기가 끝난 뒤에 걸린다는 것을 계속 본다
+  - [x] `pnpm --filter server exec vitest run src/save/saveEngine.outage.test.ts src/save/saveEngine.fence.test.ts src/save/saveEngine.test.ts src/save/asyncWriteQueue.outage.test.ts src/bank/bankGoldCoordinator.test.ts`가 통과한다
+  - [x] `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`이 통과한다
+- **Done**: 652d6bd9a381e6b4fad7e0bcb259290be4e368b0
 - **Commit**: `fix(server): 종료 때 은행 작업의 해제를 5초까지만 기다린다`
   ```
   은행 작업이 끝나지 않으면 종료가 강제 종료까지 멈췄다.
