@@ -68,20 +68,20 @@ export function claimWorldNotice(
 
 ## Story List
 
-### [ ] Story 1: 대기시간 표와 선전포고
+### [x] Story 1: 대기시간 표와 선전포고
 - **Type**: tdd
 - **Goal**: 같은 두목의 선포, 취소, 수락이 앞선 공지 뒤 60초 안이면 상태와 공지 없이 남은 초로 거부된다.
 - **Tasks**:
-  - [ ] T1.1 — 대기시간 표의 실패하는 시험을 쓰고 표 모듈을 만든다
+  - [x] T1.1 — 대기시간 표의 실패하는 시험을 쓰고 표 모듈을 만든다
     - 새 파일: `packages/server/src/ws/worldNoticeCooldown.test.ts`, `worldNoticeCooldown.ts`
     - 경우: 기록이 없으면 0, 시각 0의 기록 직후 60, 59초 뒤 1, 60초 뒤 0, 소수 시각은 올림, 다른 사람은 0, 다시 기록하면 새 시각 기준
     - 정리: `a`를 100에, `b`를 160에 기록한 뒤 `remaining('a', 150)`이 0이면 `a`가 지워진 것이다(남았으면 10). `b`를 159에 기록하면 `remaining('a', 159)`가 1로 남는다
-  - [ ] T1.2 — 패거리 묶음에 대기시간 표를 싣고 시험 하네스에 시계를 넣는다
+  - [x] T1.2 — 패거리 묶음에 대기시간 표를 싣고 시험 하네스에 시계를 넣는다
     - `familyDeps.ts`: `FamilyHandlerDeps`에 `noticeCooldown`을 더하고 `assembleFamilyDeps`의 셋째 인자로 받는다
     - `commandRegistryDeps.ts`: `board`처럼 `return` 앞에서 `createWorldNoticeCooldown()`을 한 번 부르고 패거리 묶음에 넘긴다
     - `handlers/family.testutil.ts`: `NOW`에서 시작하는 시각 변수를 두고 `now`와 `resolveActorFlags`가 함께 읽게 한다. `advance(seconds)`를 돌려준다. 표는 `setupFamily`마다 새로 만든다
     - `familyDeps.test.ts`: 모든 호출에 표를 넘기고, 키 목록과 참조 동일성에 `noticeCooldown`을 더한다
-  - [ ] T1.3 — 선전포고 대기시간의 시험을 쓰고 핸들러를 고치기 전에 실패를 확인한다
+  - [x] T1.3 — 선전포고 대기시간의 시험을 쓰고 핸들러를 고치기 전에 실패를 확인한다
     - 위치: `handlers/familyWar.test.ts`의 새 `describe`. `play`를 쓰지 않고 시계를 직접 옮긴다
     - 선포 59초 뒤의 취소: 본인만 `1초만 기다리세요.`를 `correlationId`와 함께 받고 선포가 남는다. 60초에는 취소된다
     - 취소 직후의 선포: `60초동안 기다리세요.`로 거부되고 상태는 없음이다
@@ -91,19 +91,20 @@ export function claimWorldNotice(
     - 대기 중에도 빈 대상과 없는 이름은 `warNoTarget`, `warNoSuchFamily`가 나간다
     - 30초에 거부된 시도가 있어도 60초에 취소된다. 원래 판정으로 거부된 직후의 선포는 된다
     - 실패해야 하는 것은 대기시간으로 거부하는 시험이다. 수락과 원래 문구처럼 지금도 맞는 것은 회귀 확인이라 처음부터 통과한다
-  - [ ] T1.4 — 선포, 취소, 수락의 상태를 바꾸기 앞에서 대기시간을 확인하고 기록한다
+  - [x] T1.4 — 선포, 취소, 수락의 상태를 바꾸기 앞에서 대기시간을 확인하고 기록한다
     - 새 파일: `handlers/worldNoticeGate.ts`(`claimWorldNotice`)
     - `handlers/familyWar.ts`의 `runWar`: `judgeWar` 결과가 `declare`, `cancel`, `accept`일 때만 `store.war.change` 앞에서 부른다
     - `runWar`가 50줄을 넘지 않게 적용과 공지를 함수로 나눈다. 표를 읽은 뒤의 동기 구간에 `await`를 넣지 않는다
-  - [ ] T1.5 — 잇달아 치는 선전포고 시험의 시계를 60초 옮긴다
+  - [x] T1.5 — 잇달아 치는 선전포고 시험의 시계를 60초 옮긴다
     - 옮기기 전에 두 파일을 돌려 깨지는 시험이 위 표와 같은지 확인한다
     - `familyWar.test.ts`: `play`가 명령마다 끝에 `advance(WORLD_NOTICE_INTERVAL_SEC)`을 부른다. `송신 하나가 실패해도…`는 두 명령 사이에 직접 옮긴다
     - `familyWar.property.test.ts`: `war` 단계마다 `port.run` 앞에서 옮긴다. `numRuns`, 상태와 글과 수신자 수의 비교, `reached.size` 12는 그대로 둔다
 - **Completion Criteria**:
-  - [ ] T1.3의 대기시간 거부 시험이 핸들러를 고치기 전에 단언 실패로 끝난 출력을 확인했다
-  - [ ] `pnpm --filter server exec vitest run src/ws/worldNoticeCooldown.test.ts src/ws/handlers/familyWar.test.ts src/ws/handlers/familyWar.property.test.ts src/ws/familyDeps.test.ts src/ws/router.family.test.ts src/ws/familyWarLiveWorld.integration.test.ts`가 통과한다
-  - [ ] T1.5가 옮긴 시험의 단언이 그대로다(`git diff`에서 지워진 `expect` 줄이 없다)
-  - [ ] 다음이 모두 종료 코드 0이다: `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`
+  - [x] T1.3의 대기시간 거부 시험이 핸들러를 고치기 전에 단언 실패로 끝난 출력을 확인했다
+  - [x] `pnpm --filter server exec vitest run src/ws/worldNoticeCooldown.test.ts src/ws/handlers/familyWar.test.ts src/ws/handlers/familyWar.property.test.ts src/ws/familyDeps.test.ts src/ws/router.family.test.ts src/ws/familyWarLiveWorld.integration.test.ts`가 통과한다
+  - [x] T1.5가 옮긴 시험의 단언이 그대로다(`git diff`에서 지워진 `expect` 줄이 없다)
+  - [x] 다음이 모두 종료 코드 0이다: `pnpm build`, `pnpm type-check`, `pnpm lint`, `pnpm test`, `pnpm deps:check`, `pnpm knip`
+- **Done**: b086b1a3f841e171917da745ae32ff98ccc2d186
 - **Commit**: `feat(server): 선전포고 공지를 한 사람당 1분에 한 번으로 제한한다`
   ```
   두목 한 명이 선포와 취소를 되풀이해 모두에게 공지를 계속 보낼 수 있었다(#411).

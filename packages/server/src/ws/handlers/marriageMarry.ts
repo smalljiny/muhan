@@ -23,6 +23,7 @@ import { subjectFrom } from './groupSubject.js'
 import { resolveLiveScope, type HandlerResult } from './itemHandlerCommon.js'
 import { commitSpouse } from './marriageCommit.js'
 import { notifyMarriage } from './marriageNotify.js'
+import { claimWorldNotice } from './worldNoticeGate.js'
 
 /**
  * 결혼(`marriage:marry`) 핸들러 — 원본 `marriage`(command11.c:1112-1228). 청혼·성혼·청혼 취소를 한 명령이
@@ -136,8 +137,7 @@ export function createMarryHandler(deps: MarriageHandlerDeps): CommandHandler {
     if (target === undefined) {
       return makeErrorEvent('rule_rejected', MARRIAGE_TEXT.notFound, command.id)
     }
-    return verdict.kind === 'proposed'
-      ? propose(deps, live.character, target.character)
-      : accept(deps, live, target)
+    if (verdict.kind === 'proposed') return propose(deps, live.character, target.character)
+    return claimWorldNotice(deps, actor.characterId, now, command.id) ?? accept(deps, live, target)
   }
 }

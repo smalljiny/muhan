@@ -22,6 +22,7 @@ import { normalizeHandlerEvents } from '../router.js'
 import type { CommandHandler } from '../commandHandler.js'
 import { ruleRejected } from '../socialChatDeps.testutil.js'
 import { createWorldAnnouncer } from '../worldNotice.js'
+import { createWorldNoticeCooldown } from '../worldNoticeCooldown.js'
 
 /**
  * 결혼 핸들러 테스트 공용 픽스처 — 진짜 라이브·전투 레지스트리와 원장·공지 송신기를 쓰고, 한 사람에게 가는
@@ -114,6 +115,7 @@ export function setupMarriage(options: MarriageSetupOptions = {}) {
         logError({ err, characterId }, 'lane')
       },
     }),
+    noticeCooldown: createWorldNoticeCooldown(),
   }
 
   /** 핸들러를 한 번 실행한다. 응답과 송신이 모두 와이어 스키마에 맞는지도 확인한다. */

@@ -190,6 +190,7 @@ export function buildGameCommandDeps(
       wiring.castDeps,
       wiring.attackDeps.combatRegistry,
       wiring.mailStore,
+      noticeCooldown,
     ),
     house: assembleHouseDeps(wiring.castDeps, wiring.houseDirectory, wiring.houseInviteStore),
     map: assembleMapDeps(

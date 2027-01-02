@@ -9,6 +9,7 @@ import {
   useMarriageLiveWorld,
   type MarriageSeed,
 } from './marriageLiveWorld.testutil.js'
+import { WORLD_NOTICE_INTERVAL_SEC } from './worldNoticeCooldown.js'
 
 /**
  * 결혼 라이브 월드 통합 테스트(marriage-commands 스펙 §3.10) — 실 소켓·실 Mongo에서 청혼부터 성혼·봐·사랑말·
@@ -155,6 +156,22 @@ describe('결혼 — 청혼부터 이혼까지 (실 소켓 · 실 Mongo)', { tim
       c: [],
       d: [],
     })
+
+    // 이혼 수락 — 성혼을 받은 B는 공지의 대기시간이 지나야 수락할 수 있다.
+    expect(await world.marriageAct(B, { type: 'marriage:divorce', id: 'v7' })).toEqual({
+      a: [],
+      b: [
+        {
+          type: 'error',
+          code: 'rule_rejected',
+          message: '60초동안 기다리세요.',
+          correlationId: 'v7',
+        },
+      ],
+      c: [],
+      d: [],
+    })
+    world.advance(WORLD_NOTICE_INTERVAL_SEC)
 
     // 이혼 수락 — 공지는 잡담 듣기를 끈 C만 받지 않는다.
     expect(await world.marriageAct(B, { type: 'marriage:divorce' })).toEqual({

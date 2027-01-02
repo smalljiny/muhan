@@ -13,6 +13,7 @@ import { submitOrReject } from './laneSteps.js'
 import { commitSpouse } from './marriageCommit.js'
 import { notifyMarriage } from './marriageNotify.js'
 import { findLiveSpouse } from './marriageSpouse.js'
+import { claimWorldNotice } from './worldNoticeGate.js'
 
 /**
  * 이혼(`marriage:divorce`) 핸들러 — 원본 `divorce`(command11.c:1279-1339). 신청·수락·취소를 한 명령이 겸한다.
@@ -174,9 +175,9 @@ function step(
       ? { kind: 'lookup', name: spouseName }
       : done(makeErrorEvent('rule_rejected', MARRIAGE_TEXT.notMarried, command.id))
   }
-  return verdict.kind === 'divorced'
-    ? done(...accept(deps, live, spouse))
-    : done(request(deps, live, spouse))
+  if (verdict.kind !== 'divorced') return done(request(deps, live, spouse))
+  const waiting = claimWorldNotice(deps, characterId, deps.now(), command.id)
+  return waiting === undefined ? done(...accept(deps, live, spouse)) : done(waiting)
 }
 
 /** 레인에서 끝난 결과를 본인에게 순서대로 보낸다. */
